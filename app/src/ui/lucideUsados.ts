@@ -303,6 +303,7 @@ export { default as Ticket } from 'lucide-react-native/icons/ticket';
 export { default as TicketPercent } from 'lucide-react-native/icons/ticket-percent';
 export { default as TicketX } from 'lucide-react-native/icons/ticket-x';
 export { default as Timer } from 'lucide-react-native/icons/timer';
+export { default as TimerOff } from 'lucide-react-native/icons/timer-off';
 export { default as ToggleLeft } from 'lucide-react-native/icons/toggle-left';
 export { default as ToggleRight } from 'lucide-react-native/icons/toggle-right';
 export { default as Trash2 } from 'lucide-react-native/icons/trash';

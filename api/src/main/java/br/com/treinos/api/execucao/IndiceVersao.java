@@ -66,6 +66,8 @@ public final class IndiceVersao {
     private final Set<UUID> sessoesSoGuia = new HashSet<>();
     /** Séries só de guia (aquecimento/preparação sem técnica): anotar é opcional e não vale como treino feito. */
     private final Set<UUID> guias = new HashSet<>();
+    /** Sessões de descanso, descanso ativo e acessórios: feitas ou não, não são treino. */
+    private final Set<UUID> foraDoTreino = new HashSet<>();
 
     IndiceVersao(UUID alunoId, ConteudoTreino conteudo) {
         this(alunoId, null, conteudo);
@@ -80,6 +82,9 @@ public final class IndiceVersao {
         for (Sessao s : conteudo.todasAsSessoes()) {
             if (s.uid() != null) {
                 nomesSessao.put(s.uid(), s.nome());
+                if (s.tipo() != null && !"TREINO".equals(s.tipo())) {
+                    foraDoTreino.add(s.uid());
+                }
                 if (s.diaSemana() != null) {
                     diasDaSessao.put(s.uid(), s.diaSemana());
                 }
@@ -188,6 +193,12 @@ public final class IndiceVersao {
         return Optional.ofNullable(series.get(serieUid));
     }
 
+    /** As séries da sessão (uid e lugar), na ordem do plano. */
+    public List<Map.Entry<UUID, LocalSerie>> seriesEmOrdem(UUID sessaoUid) {
+        return series.entrySet().stream().filter(e -> sessaoUid.equals(e.getValue().sessaoUid()))
+                .sorted(java.util.Comparator.comparingInt(e -> e.getValue().ordem())).toList();
+    }
+
     /** Nome do papel do tipo da série na metodologia desta versão ({@code AQUECIMENTO}...); nulo no cardio ou sem o código nela. */
     public String papel(UUID serieUid) {
         ConfiguracaoConsultoria.Papel papel = papeis.get(serieUid);
@@ -205,6 +216,11 @@ public final class IndiceVersao {
      */
     public boolean sessaoSoGuia(UUID sessaoUid) {
         return sessoesSoGuia.contains(sessaoUid);
+    }
+
+    /** A sessão é um treino (e não descanso, descanso ativo ou acessórios)? Sem a versão, na dúvida sim. */
+    public static boolean sessaoDeTreino(IndiceVersao indice, UUID sessaoUid) {
+        return indice == null || !indice.foraDoTreino.contains(sessaoUid);
     }
 
     /** A série conclui o treino e conta o dia como treinado? A só de guia não; sem a versão, na dúvida sim. */

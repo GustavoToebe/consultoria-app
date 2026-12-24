@@ -481,7 +481,6 @@ public class AlunoService {
      * aluno na hora (versão das credenciais nova, refresh apagados) e bloqueia o login até reativar.
      */
     @Transactional
-    @br.com.treinos.api.auditoria.Auditar(acao="ALUNO_SITUACAO",entidade="ALUNO",resumo="Alterou a situação do aluno.")
     public AlunoDetalhe alterarSituacao(UUID id, boolean ativo) {
         travarConsultoria(); // antes de travar o aluno: a ordem da agenda (D18) e a da vaga do plano
         Aluno aluno = alunos.buscarParaAlterar(id).orElseThrow(AlunoService::naoEncontrado);
@@ -495,8 +494,21 @@ public class AlunoService {
         if (!ativo && aluno.isAtivo() && temContratoFechadoVigente(aluno)) { // inativo segue idempotente; antes de qualquer efeito
             throw new ConflictException(MENSAGEM_CONTRATO_FECHADO_VIGENTE, CODIGO_CONTRATO_FECHADO_VIGENTE);
         }
+        boolean mudou = aluno.isAtivo() != ativo;
         aplicarSituacao(aluno, ativo);
+        if (mudou) { // repetir a mesma situação não é evento: o relatório do aluno lê estes como entrada e saída
+            auditarSituacao(aluno);
+        }
         return detalheDe(alunos.saveAndFlush(aluno));
+    }
+
+    /** Os dois resumos de {@code ALUNO_SITUACAO}: o relatório do aluno lê o sentido por eles. Até 24/12/2026 o evento não dizia. */
+    public static final String RESUMO_INATIVOU = "Inativou o aluno.";
+    public static final String RESUMO_REATIVOU = "Reativou o aluno.";
+
+    /** Depois de {@link #aplicarSituacao}, só para quem mudou de situação. */
+    void auditarSituacao(Aluno aluno) {
+        auditoria.registrarEvento("ALUNO_SITUACAO", "ALUNO", aluno.getId(), aluno.isAtivo() ? RESUMO_REATIVOU : RESUMO_INATIVOU);
     }
 
     static final String CODIGO_CONTRATO_FECHADO_VIGENTE = "CONTRATO_FECHADO_VIGENTE";
@@ -553,8 +565,7 @@ public class AlunoService {
 
     /**
      * A situação pela Importação: as mesmas consequências da rota ({@link #alterarSituacao}) e o mesmo evento
-     * {@code ALUNO_SITUACAO}, só que sem {@code @Auditar}, porque a confirmação já é uma transação que grava um único
-     * {@code IMPORTACAO_CONCLUIDA}. A vaga do plano NÃO é conferida aqui: o gravador já a reservou antes (conferir de novo
+     * {@code ALUNO_SITUACAO}. A vaga do plano NÃO é conferida aqui: o gravador já a reservou antes (conferir de novo
      * contaria duas vezes). Só para aluno que já existe e cuja situação de fato muda.
      */
     public void aplicarSituacaoDaImportacao(Aluno aluno, boolean ativo) {
@@ -562,7 +573,7 @@ public class AlunoService {
             exigirNaoAnonimizado(aluno);
         }
         aplicarSituacao(aluno, ativo);
-        auditoria.registrarEvento("ALUNO_SITUACAO", "ALUNO", aluno.getId(), "Alterou a situação do aluno.");
+        auditarSituacao(aluno);
     }
 
     /** Nulo apaga. Valor fora do enum é 422 no campo, sem repetir o valor. */

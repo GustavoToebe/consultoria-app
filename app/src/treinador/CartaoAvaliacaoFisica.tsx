@@ -1,12 +1,14 @@
-import { Plus } from 'lucide-react-native';
+import { Plus, Send, SlidersHorizontal } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ErroApi } from '../api/cliente';
 import type { AvaliacaoFisica, CampoDaMedida } from '../api/avaliacaoFisicaTipos';
 import type { Marca } from '../api/tipos';
-import { avaliacoesFisicasDoAluno, consultoria, excluirAvaliacaoFisica, minhasAvaliacoesFisicas, pesosAluno, pesosDoAluno } from '../api/rotas';
-import { COMPARAR_MINIMO, medidaEscolhida, opcoesDeMedida, podeBaixarComparativo } from '../dominio/avaliacaoFisica';
+import { avaliacoesFisicasDoAluno, coletasDeAvaliacaoDoAluno, configuracaoDaAvaliacao, consultoria, excluirAvaliacaoFisica, minhasAvaliacoesFisicas, pesosAluno, pesosDoAluno } from '../api/rotas';
+import {
+  BLOCOS_PADRAO, chaveDaSerie, COMPARAR_MINIMO, medidaEscolhida, opcoesDeMedida, podeBaixarComparativo, seriesDasAvaliacoes,
+} from '../dominio/avaliacaoFisica';
 import { dataParaTela } from '../dominio/formatos';
 import { periodoDesdeOPrimeiro } from '../dominio/historicoDoAluno';
 import { noPeriodo, type Periodo } from '../dominio/periodoDaEvolucao';
@@ -14,12 +16,14 @@ import { imprimir } from '../pdf/imprimir';
 import { logoComoDataUri } from '../pdf/logo';
 import { documentoAvaliacaoFisica } from '../pdf/pdfAvaliacaoFisica';
 import { contatoDaEquipe, type ContatoDoPdf } from '../pdf/secoes';
+import { ColetaDoAluno } from '../aluno/coleta/ColetaDoAluno';
 import { useContatoDoPdf } from '../aluno/useContatoDoPdf';
 import { useSessao } from '../sessao/SessaoProvider';
 import { espaco } from '../tema/tokens';
 import { useAviso } from '../ui/Aviso';
 import { Botao } from '../ui/Botao';
 import { Cartao } from '../ui/Cartao';
+import { ChipsDeUmaOpcao } from '../ui/ChipsDeFiltro';
 import { DicaDeTexto } from '../ui/DicaDeTexto';
 import { Esqueleto } from '../ui/Esqueleto';
 import { MensagemErro } from '../ui/Estados';
@@ -27,6 +31,8 @@ import { textoDoErro } from '../ui/erros';
 import { PainelConfirmacao } from '../ui/PainelConfirmacao';
 import { Texto } from '../ui/Texto';
 import { useCarregar } from '../ui/useCarregar';
+import { FolhaBlocos, FolhaPedirColeta } from './avaliacao/BlocosDoFormulario';
+import { ColetaDaFicha } from './avaliacao/ColetaDaFicha';
 import { graficoDoPdfDasMarcadas, seriesDaEvolucao } from './avaliacao/apresentacao';
 import { FolhaComparar } from './avaliacao/CompararAvaliacoes';
 import { EvolucaoDaMedida } from './avaliacao/EvolucaoDaMedida';
@@ -77,6 +83,14 @@ export function CartaoAvaliacaoFisica(p: Props) {
   const pesos = useCarregar(daEquipe ? `peso-da-avaliacao:${p.alunoId}:${p.geracaoPeso ?? 0}:${p.metaDoPeso ?? ''}` : 'peso-da-avaliacao-aluno',
     () => (daEquipe ? pesosDoAluno(p.alunoId) : pesosAluno()));
   const meta = pesos.dados?.find((r) => r.metaDoPeso)?.metaDoPeso;
+  // Blocos e coletas são só da equipe; falha aqui não derruba o cartão (vale o padrão e não há painel do pedido).
+  const config = useCarregar(daEquipe ? 'configuracao-da-avaliacao' : null, configuracaoDaAvaliacao);
+  const coletas = useCarregar(daEquipe ? `coletas-de-avaliacao:${p.alunoId}` : null, () => coletasDeAvaliacaoDoAluno(p.alunoId!));
+  const aberta = coletas.dados?.find((c) => c.situacao === 'PEDIDA' || c.situacao === 'ENVIADA');
+  const blocos = config.dados ?? BLOCOS_PADRAO;
+  const [configurando, setConfigurando] = useState(false);
+  const [pedindo, setPedindo] = useState(false);
+  const [serie, setSerie] = useState<string | null>(null);
   const [comparando, setComparando] = useState(false);
   const [medida, setMedida] = useState<CampoDaMedida | null>(null);
   const [verPar, setVerPar] = useState(true);
@@ -88,9 +102,13 @@ export function CartaoAvaliacaoFisica(p: Props) {
   const todas = dados ?? [];
   const { periodo } = p;
   const lista = periodo ? todas.filter((a) => noPeriodo(a.data, periodo)) : todas;
-  const opcoes = opcoesDeMedida(lista);
+  // A Evolução e o gráfico mostram uma série por vez (mesma origem e unidade): medido e informado não se misturam.
+  const disponiveis = seriesDasAvaliacoes(lista);
+  const serieAtual = disponiveis.find((s) => s.chave === serie)?.chave ?? disponiveis[0]?.chave;
+  const daSerie = lista.filter((a) => chaveDaSerie(a) === serieAtual);
+  const opcoes = opcoesDeMedida(daSerie);
   const campo = medidaEscolhida(opcoes, medida);
-  const series = campo ? seriesDaEvolucao(lista, campo, verPar) : null;
+  const series = campo ? seriesDaEvolucao(daSerie, campo, verPar) : null;
   const semConexao = erro instanceof ErroApi && erro.semConexao;
   // Equipe sem avaliação: o vazio e a explicação numa frase só, na faixa do cartão (sem selo de período nem corpo).
   const vazioDaEquipe = daEquipe && dados?.length === 0;
@@ -146,7 +164,7 @@ export function CartaoAvaliacaoFisica(p: Props) {
             escolhidas: marcadas,
             meta,
             // Só as datas marcadas (as da tabela do PDF), na medida escolhida.
-            grafico: incluirGrafico && campo ? graficoDoPdfDasMarcadas(todas, marcadas, campo, verPar) : undefined,
+            grafico: incluirGrafico && campo ? graficoDoPdfDasMarcadas(todas.filter((a) => chaveDaSerie(a) === serieAtual), marcadas, campo, verPar) : undefined,
             emitidoEm: new Date(),
             contato,
           }),
@@ -161,21 +179,36 @@ export function CartaoAvaliacaoFisica(p: Props) {
       style={p.esticar ? estilos.esticar : undefined}
       titulo="Avaliação física"
       periodo={dados && !vazioDaEquipe && !periodo ? periodoDesdeOPrimeiro(dados.map((a) => a.data)) : undefined}
-      descricao={vazioDaEquipe ? 'Nenhuma avaliação registrada. Circunferências em centímetros, por data.'
-        : daEquipe && !periodo ? 'Circunferências em centímetros, por data.' : undefined}
-      aoLadoDoTitulo={!periodo ? undefined : vazioDaEquipe ? null : <DicaDeTexto rotulo="Sobre a avaliação física" texto="Circunferências em centímetros, por data. O Comparar usa qualquer data, também de fora do período." />}
-      acoes={podeGravar ? <Botao rotulo="Nova avaliação" tipo="acao" Icone={Plus} aoTocar={() => abrirFolha('nova')} /> : null}>
+      descricao={vazioDaEquipe ? 'Nenhuma avaliação registrada. Circunferências e fotos, por data.'
+        : daEquipe && !periodo ? 'Circunferências e fotos, por data.' : undefined}
+      aoLadoDoTitulo={!periodo ? undefined : vazioDaEquipe ? null : <DicaDeTexto rotulo="Sobre a avaliação física" texto="Circunferências e fotos, por data. O Comparar usa qualquer data, também de fora do período." />}
+      acoes={podeGravar ? (
+        <>
+          <Botao rotulo="Configurar blocos" tipo="fantasma" Icone={SlidersHorizontal} desabilitado={!config.dados} aoTocar={() => setConfigurando(true)} />
+          <Botao rotulo="Pedir nova coleta" tipo="secundario" Icone={Send} desabilitado={!!aberta || !config.dados}
+            motivo={aberta ? 'Já há um pedido aberto.' : undefined} aoTocar={() => setPedindo(true)} />
+          <Botao rotulo="Nova avaliação" tipo="acao" Icone={Plus} aoTocar={() => abrirFolha('nova')} />
+        </>
+      ) : null}>
       {erro && !semConexao ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={tentarDeNovo} /> : null}
       {semConexao ? <Texto variante="suave">Sem conexão.</Texto> : null}
       {erroAcao ? <MensagemErro texto={textoDoErro(erroAcao)} /> : null}
       {!dados && carregando ? <Esqueleto cartoes={1} texto="Carregando avaliações" /> : null}
+      {daEquipe && aberta ? (
+        <ColetaDaFicha key={aberta.id} alunoId={p.alunoId} coleta={aberta} avaliacoes={todas} podeGravar={podeGravar}
+          aoMudar={() => { coletas.recarregar(); recarregar(); }} />
+      ) : null}
+      {daEquipe ? null : <ColetaDoAluno />}
       {!daEquipe && dados && dados.length === 0 ? <Texto variante="suave">Nenhuma avaliação registrada.</Texto> : null}
       {todas.length && !lista.length ? <VazioNoPeriodo texto="Nenhuma avaliação neste período." aoVerTudo={p.aoVerTudo} /> : null}
       {lista.length ? (
         <View style={estilos.corpo}>
           {daEquipe ? <Texto variante="bloco" nivel={3}>Evolução por medida</Texto> : null}
+          {disponiveis.length > 1 ? (
+            <ChipsDeUmaOpcao rotulo="Valores" opcoes={disponiveis.map((s) => ({ valor: s.chave, rotulo: s.rotulo }))} valor={serieAtual!} aoMudar={setSerie} />
+          ) : null}
           {campo && series ? (
-            <EvolucaoDaMedida avaliacoes={lista} daEquipe={daEquipe} opcoes={opcoes} campo={campo} aoEscolher={setMedida}
+            <EvolucaoDaMedida key={serieAtual} avaliacoes={daSerie} daEquipe={daEquipe} opcoes={opcoes} campo={campo} aoEscolher={setMedida}
               series={series} verPar={verPar} aoVerPar={setVerPar} meta={meta} acao={comparar}
               comparar={daEquipe ? { aoTocar: () => setComparando(true), motivo: poucas ? 'Com duas avaliações dá para comparar.' : undefined } : undefined} />
           ) : comparar}
@@ -186,6 +219,7 @@ export function CartaoAvaliacaoFisica(p: Props) {
       ) : null}
       {comparando && todas.length ? (
         <FolhaComparar
+          alunoId={daEquipe ? p.alunoId : null}
           avaliacoes={todas}
           meta={meta}
           aoFechar={() => setComparando(false)}
@@ -201,6 +235,8 @@ export function CartaoAvaliacaoFisica(p: Props) {
       {editando && daEquipe ? (
         <FolhaAvaliacao
           alunoId={p.alunoId}
+          config={blocos}
+          aoMudarFotos={recarregar}
           avaliacao={editando === 'nova' ? null : editando}
           avaliacoes={todas}
           // Enquanto a conferência da abertura não volta, nada (o `PesoDaData` não afirma "sem registro" com a lista velha).
@@ -226,6 +262,18 @@ export function CartaoAvaliacaoFisica(p: Props) {
             recarregar();
           }}
         />
+      ) : null}
+      {configurando && config.dados ? (
+        <FolhaBlocos config={config.dados} aoFechar={() => setConfigurando(false)}
+          aoSalvar={(nova) => { config.definir(nova); setConfigurando(false); avisar('Blocos salvos.', 'sucesso'); }} />
+      ) : null}
+      {pedindo && daEquipe && config.dados ? (
+        <FolhaPedirColeta alunoId={p.alunoId} config={config.dados} aoFechar={() => setPedindo(false)}
+          aoPedido={(programada) => {
+            setPedindo(false);
+            avisar(programada ? 'Reavaliação programada.' : 'Coleta pedida ao aluno.', 'sucesso');
+            coletas.recarregar();
+          }} />
       ) : null}
       {/* Sem avaliação não há o que excluir; montado, o painel daria corpo ao cartão vazio (`Cartao` conta os filhos). */}
       {vazioDaEquipe ? null : <PainelConfirmacao

@@ -309,3 +309,18 @@ for (const largura of [360, 390, 430, 1280, 1366, 1920, 2560, 3440]) {
     expect(errosDaPagina).toEqual([]);
   });
 }
+
+for (const largura of [390, 1280]) {
+  test(`"Relatório" ao lado do período abre o relatório do aluno, e a seta volta para a Evolução (${largura})`, async ({ page }) => {
+    await abrir(page, largura);
+    // O período quebra linha em vez de sair da tela.
+    const ultimo = await periodo(page, 'Escolher período').boundingBox();
+    expect((ultimo?.x ?? 0) + (ultimo?.width ?? 0)).toBeLessThanOrEqual(largura);
+    await page.screenshot({ path: `test-results/evolucao/relatorio-entrada-${largura}.png` });
+    await page.getByRole('button', { name: 'Abrir o relatório do aluno' }).click();
+    await expect(page).toHaveURL(new RegExp(`/treinador/alunos/${ID}/relatorio$`));
+    await expect(page.getByRole('heading', { level: 1, name: 'Relatório do aluno' })).toBeVisible();
+    await page.getByRole('button', { name: 'Voltar' }).click();
+    await expect(page.getByTestId('periodo-da-evolucao')).toBeVisible();
+  });
+}

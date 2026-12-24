@@ -81,6 +81,7 @@ public class AnonimizacaoService {
     private final br.com.treinos.api.exames.ExameService exames;
     private final br.com.treinos.api.leitura.Leituras leituras;
     private final br.com.treinos.api.comunidade.TentativasService tentativasDeCampeonato;
+    private final br.com.treinos.api.agenda.ReservaDoAluno reservas;
 
     public AnonimizacaoService(AlunoRepository alunos, ConsultoriaRepository consultorias, UsuarioRepository usuarios, Autenticador autenticador,
                                PasswordEncoder senhas, RegistroPesoRepository pesos,
@@ -108,7 +109,9 @@ public class AnonimizacaoService {
                                br.com.treinos.api.execucao.IndicesDeVersao indicesDeVersao,
                                br.com.treinos.api.exames.ExameService exames,
                                br.com.treinos.api.leitura.Leituras leituras,
-                               br.com.treinos.api.comunidade.TentativasService tentativasDeCampeonato) {
+                               br.com.treinos.api.comunidade.TentativasService tentativasDeCampeonato,
+                               br.com.treinos.api.agenda.ReservaDoAluno reservas) {
+        this.reservas = reservas;
         this.tentativasDeCampeonato = tentativasDeCampeonato;
         this.exames = exames;
         this.leituras = leituras;
@@ -242,6 +245,9 @@ public class AnonimizacaoService {
         nativo.apagarAssistenteDoAluno(consultoriaId, alunoId);
         // A inscrição pelo link que virou este aluno (nome, contato, objetivo e notas) sai inteira. Depois dos pagamentos: é por ela
         // que o aviso de um link pré-aceite sem cobrança é achado, e apagá-la leva os links em cascata.
+        // Reservas online dele (nome, WhatsApp, e-mail e o nome no evento). Antes: a inscrição e o e-mail do aluno as acham.
+        var daInscricao = inscricao.contato(alunoId);
+        reservas.apagarDoAluno(daInscricao.inscricaoId(), aluno.getEmail(), daInscricao.email());
         inscricao.apagarDoAluno(alunoId);
         // Contratos digitais (V105, D16): pendente e cancelado saem (o texto leva CPF e endereço); o assinado fica como prova.
         contratos.apagarDoAluno(alunoId);
@@ -259,6 +265,7 @@ public class AnonimizacaoService {
         satisfacao.apagarDoAluno(alunoId);
         nativo.apagarObservacoesDasExecucoes(consultoriaId, alunoId);
         nativo.apagarGamificacao(consultoriaId, alunoId);
+        nativo.apagarTreinoAoVivo(consultoriaId, alunoId);
         nativo.apagarComentariosDasSessoesConcluidas(consultoriaId, alunoId);
         // Indicações que ele fez (inscrições de outras pessoas perdem o vínculo) e o link antigo dele morre (código novo).
         nativo.desfazerIndicacoes(consultoriaId, alunoId);

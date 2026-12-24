@@ -57,6 +57,8 @@ class ArquiteturaTest {
      * {@code ListaDeEsperaRepositorio} (V138, lista de espera da landing: tabela global, sem tenant, porque quem está nela ainda não é
      * cliente; grava ou atualiza pelo e-mail normalizado e apaga os parados há 12 meses; não lê dado de consultoria nenhuma);
      * {@code ExecucaoUpsert} (registro idempotente do aluno, {@code ON CONFLICT ... WHERE} mais novo);
+     * {@code TreinoAoVivoUpsert} (V300, último sinal de treino do aluno: um upsert, um update condicional, o apagar de quando o
+     * aluno desliga e a leitura da escolha dele com {@code for share}, com consultoria e aluno explícitos, vindos da sessão);
      * {@code MobilidadeRegistroUpsert} (item de mobilidade marcado pelo aluno, idempotente pelo id do aparelho,
      * {@code ON CONFLICT ... WHERE} mais novo; consultoria e aluno vêm da sessão, como no {@code ExecucaoUpsert});
      * {@code SessaoConcluidaUpsert} (sessão do treino concluída pelo aluno, "Concluir treino": idempotente pelo id do aparelho e pela
@@ -144,9 +146,12 @@ class ArquiteturaTest {
             "br.com.treinos.api.auth.EscolhaDeContaRepositorio",
             // V139: link público de uso único da anamnese (descobre a consultoria pelo hash, só PENDENTE)
             "br.com.treinos.api.anamneses.AnamnesePublicaBusca",
+            // V331: convite externo da coleta de avaliação (descobre a consultoria pelo hash, só convite vivo)
+            "br.com.treinos.api.avaliacoes.ColetaPublicaBusca",
             "br.com.treinos.api.listadeespera.ListaDeEsperaRepositorio",
             "br.com.treinos.api.execucao.ExecucaoUpsert",
             "br.com.treinos.api.mobilidade.MobilidadeRegistroUpsert",
+            "br.com.treinos.api.treinoaovivo.TreinoAoVivoUpsert",
             "br.com.treinos.api.sessoesconcluidas.SessaoConcluidaUpsert",
             "br.com.treinos.api.notas.NotaDeExercicioUpsert",
             "br.com.treinos.api.agua.AguaDoDiaUpsert",
@@ -172,6 +177,8 @@ class ArquiteturaTest {
             "br.com.treinos.api.vitrine.VitrinePublicaRepositorio",
             // V290: busca pública de profissionais, entre consultorias (só perfil publicado; junções por consultoria_id)
             "br.com.treinos.api.profissionais.ProfissionaisBusca",
+            // V350/V351: link público de reserva e credencial de gerenciar (descobre só a consultoria, antes de abrir a sessão nela)
+            "br.com.treinos.api.agenda.ReservaBusca",
             "br.com.treinos.api.pagamentos.VerificacaoDasCredenciais",
             "br.com.treinos.api.pagamentos.AvisoDePagamentoRepositorio",
             "br.com.treinos.api.pagamentos.FilaDeCancelamentoAsaas",
@@ -210,7 +217,7 @@ class ArquiteturaTest {
      */
     private static final Set<String> CONTROLLERS_PUBLICOS = Set.of("AuthController", "ConvitePublicoController",
             "MarcaPublicaController", "ConviteEquipePublicoController", "ConfiguracaoPublicaController",
-            "InscricaoPublicaController", "AnamnesePublicaController", "AvisoInfinitePayController", "AvisoKiwifyController", "AvisoAsaasController", "TermosPublicoController", "VitrinePublicaController", "MarketplaceController", "ProfissionaisPublicosController",
+            "InscricaoPublicaController", "AnamnesePublicaController", "ColetaPublicaController", "AvisoInfinitePayController", "AvisoKiwifyController", "AvisoAsaasController", "TermosPublicoController", "VitrinePublicaController", "MarketplaceController", "ProfissionaisPublicosController",
             "WhatsAppWebhookController",
             // Página pública do contrato do responsável (V109): código no corpo, nunca no caminho; marca e título só com o link, texto e PDF só
             // com o CPF do responsável conferido; limite por IP e por código nos erros de CPF (LimiteTentativas); 503 com a chave desligada.
@@ -218,7 +225,9 @@ class ArquiteturaTest {
             // Lista de espera da landing (V138): sem login nem cookie, CORS só do www, Turnstile do www, limite por IP e por e-mail.
             "ListaDeEsperaController",
             // CEP do passo Endereço do cadastro de treinador (15/12): sem login, CEP no corpo, limite por IP, 404 com o cadastro fechado.
-            "CepDoCadastroController");
+            "CepDoCadastroController",
+            // Reserva online (V350/V351): sem login; código do link no caminho, credencial no corpo, limite por IP e por e-mail.
+            "ReservaPublicaController");
 
     @BeforeAll
     static void importar() {
@@ -276,11 +285,13 @@ class ArquiteturaTest {
         classes().that().areAnnotatedWith(RestController.class)
                 .and(DescribedPredicate.describe("rotas da equipe (exceto /eu, /eu/mfa e /termos, que são da própria conta, e rotas públicas/aluno)",
                         (JavaClass c) -> !CONTROLLERS_PUBLICOS.contains(c.getSimpleName())
-                                && !Set.of("EuController", "MfaController", "TermosController", "AlunoAppController", "AtualizacaoAlunoController", "FotoAlunoController",
+                                && !Set.of("EuController", "MfaController", "TermosController", "AlunoAppController", "TreinoAoVivoAlunoController", "AtualizacaoAlunoController", "FotoAlunoController",
                                 // Foto de perfil do próprio aluno (hasRole ALUNO, sempre a da sessão); a da equipe declara PERM_ALUNO_LER.
                                 "FotoPerfilAlunoController",
                                 // Anamnese do próprio aluno e imagens das perguntas que ele responde (hasRole ALUNO, sempre a da sessão).
                                 "AnamneseAlunoController",
+                                // Coleta e fotos de avaliação do próprio aluno (hasRole ALUNO, sempre o da sessão); a da equipe declara PERM_ALUNO_SENSIVEL_LER.
+                                "ColetaAlunoController",
                                 // Itens de mobilidade que o próprio aluno marca (hasRole ALUNO, sempre o da sessão); a leitura do treinador declara PERM_REGISTRO_LER.
                                 "AlunoMobilidadeRegistrosController",
                                 // Sessões que o próprio aluno conclui (hasRole ALUNO, sempre o da sessão); a leitura do treinador declara PERM_REGISTRO_LER.
@@ -515,6 +526,13 @@ class ArquiteturaTest {
     void gravacaoDaMarcacaoDaDietaNaoEPublica() {
         classes().that().haveSimpleName("MarcacaoDaDietaUpsert").should().notBePublic()
                 .because("grava e apaga marcacao_da_dieta e preferencia_de_marcacao com consultoria e aluno explícitos; só o pacote marcacaodieta usa")
+                .check(codigo);
+    }
+
+    @Test
+    void gravacaoDoSinalAoVivoNaoEPublica() {
+        classes().that().haveSimpleName("TreinoAoVivoUpsert").should().notBePublic()
+                .because("grava treino_ao_vivo com consultoria e aluno explícitos; só o pacote treinoaovivo usa")
                 .check(codigo);
     }
 

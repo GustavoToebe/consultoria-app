@@ -1,7 +1,8 @@
 import type { AvaliacaoFisica } from '../api/avaliacaoFisicaTipos';
 import type { Marca, MetaDoPeso } from '../api/tipos';
 import {
-  cmParaTela, valorAnterior, valorDaColuna, VARIACAO_SEM_VALOR, variacaoCurta, type ColunaDoHistorico, type VariacaoCurta,
+  cmParaTela, rotuloDaUnidade, valorAnterior, valorDaColuna, VARIACAO_SEM_VALOR, variacaoCurta, type ColunaDoHistorico, type RotuloDaUnidade,
+  type VariacaoCurta,
 } from '../dominio/avaliacaoFisica';
 import { compararAvaliacoes, formatadorDeDatas, linhaDoPeso, type ColunaComparada } from '../dominio/comparacaoDeAvaliacoes';
 import { dataParaTela } from '../dominio/formatos';
@@ -10,7 +11,7 @@ import { base64DeTexto } from './base64';
 import { cabecalhoDoPdf, cssBase, esc, escLinhas, valoresDoPdf, type Documento } from './html';
 import { cssDasSecoes, rodapeDaConsultoria, secoesMontadas, type ContatoDoPdf } from './secoes';
 
-/** Um ponto real do gráfico: data ISO `AAAA-MM-DD` e valor em cm (sem interpolar data sem medida). */
+/** Um ponto real do gráfico: data ISO `AAAA-MM-DD` e valor na unidade do gráfico (sem interpolar data sem medida). */
 export interface PontoDoGrafico {
   data: string;
   valor: number;
@@ -19,7 +20,7 @@ export interface PontoDoGrafico {
 /** Gráfico opcional do PDF: uma medida (e, no máximo, uma segunda série tracejada, ex.: lado esquerdo). */
 export interface GraficoDoPdf {
   rotulo: string;
-  unidade: 'cm';
+  unidade: RotuloDaUnidade;
   pontos: readonly PontoDoGrafico[];
   serieB?: { rotulo: string; pontos: readonly PontoDoGrafico[] };
 }
@@ -30,7 +31,7 @@ export interface DadosPdfAvaliacaoFisica {
   aluno: string;
   /** TODAS as avaliações do aluno que a tela tem (o PDF escolhe as datas por `escolhidas`, como a tela). */
   avaliacoes: readonly AvaliacaoFisica[];
-  /** Ids escolhidos no Comparar (2 a 4, em qualquer ordem); o PDF sai em ordem cronológica, igual à tela. */
+  /** Ids escolhidos no Comparar (2 a 5, em qualquer ordem); o PDF sai em ordem cronológica, igual à tela. */
   escolhidas: readonly string[];
   /** Sem ele a página não muda. */
   grafico?: GraficoDoPdf;
@@ -63,7 +64,7 @@ function limpos(pontos: readonly PontoDoGrafico[]): PontoDoGrafico[] {
   return pontos.filter((p) => Number.isFinite(p.valor) && Number.isFinite(instante(p.data)) && dataParaTela(p.data) !== '');
 }
 
-function svgDoGrafico(a: PontoDoGrafico[], b: PontoDoGrafico[], titulo: string): string {
+function svgDoGrafico(a: PontoDoGrafico[], b: PontoDoGrafico[], titulo: string, u: RotuloDaUnidade): string {
   const todos = [...a, ...b];
   const tempos = todos.map((p) => instante(p.data));
   const tMin = Math.min(...tempos);
@@ -80,8 +81,8 @@ function svgDoGrafico(a: PontoDoGrafico[], b: PontoDoGrafico[], titulo: string):
     `<text x="${f(px)}" y="${f(py)}" text-anchor="${ancora}" font-size="9" fill="#333">${esc(t)}</text>`;
 
   const rotulosDoEixo = vMax === vMin
-    ? texto(MARGEM.esq - 6, y(vMax) + 3, `${cmParaTela(vMax)} cm`, 'end')
-    : texto(MARGEM.esq - 6, y(vMax) + 3, `${cmParaTela(vMax)} cm`, 'end') + texto(MARGEM.esq - 6, y(vMin) + 3, `${cmParaTela(vMin)} cm`, 'end');
+    ? texto(MARGEM.esq - 6, y(vMax) + 3, `${cmParaTela(vMax)} ${u}`, 'end')
+    : texto(MARGEM.esq - 6, y(vMax) + 3, `${cmParaTela(vMax)} ${u}`, 'end') + texto(MARGEM.esq - 6, y(vMin) + 3, `${cmParaTela(vMin)} ${u}`, 'end');
   const guias = [...new Set([y(vMax), y(vMin)])]
     .map((py) => `<line x1="${MARGEM.esq}" y1="${f(py)}" x2="${LARGURA - MARGEM.dir}" y2="${f(py)}" stroke="#ddd" stroke-width="0.8"/>`)
     .join('');
@@ -149,7 +150,7 @@ function blocoDoGrafico(g: GraficoDoPdf): string {
     `<span>Linha contínua, círculos: ${esc(g.rotulo)}</span>`,
     g.serieB ? `<span>Linha tracejada, quadrados: ${esc(g.serieB.rotulo)}</span>` : '',
   ].join('');
-  return `<div class="grafico"><h3>Evolução: ${esc(titulo)}</h3>${imagemDoGrafico(svgDoGrafico(a, b, `Evolução: ${titulo}`), `Evolução: ${titulo}`)}<div class="legenda pequeno">${legenda}</div></div>`;
+  return `<div class="grafico"><h3>Evolução: ${esc(titulo)}</h3>${imagemDoGrafico(svgDoGrafico(a, b, `Evolução: ${titulo}`, g.unidade), `Evolução: ${titulo}`)}<div class="legenda pequeno">${legenda}</div></div>`;
 }
 
 // ---------- Tabelas ----------
@@ -160,7 +161,7 @@ function colgroup(n: number): string {
 }
 
 function cabecalhoDaTabela(primeira: string, colunas: readonly ColunaComparada[]): string {
-  return `<thead><tr><th>${esc(primeira)}</th>${colunas.map((c) => `<th class="num">${esc(c.dataTexto)}</th>`).join('')}<th class="num">Variação</th></tr></thead>`;
+  return `<thead><tr><th>${esc(primeira)}</th>${colunas.map((c) => `<th class="num">${esc(c.dataTexto)}${c.doAluno ? '<div class="var">aluno</div>' : ''}</th>`).join('')}<th class="num">Variação</th></tr></thead>`;
 }
 
 /**
@@ -197,12 +198,18 @@ export function documentoAvaliacaoFisica(d: DadosPdfAvaliacaoFisica): Documento 
   // Variação de cada célula: desde a anterior com a medida entre TODAS as avaliações (a do histórico da tela).
   const variacaoEm = (coluna: ColunaDoHistorico, i: number): VariacaoCurta => {
     const a = escolhidasEmOrdem[i];
-    return a ? variacaoCurta(coluna, valorAnterior(d.avaliacoes, coluna, a.data, a.id), valorDaColuna(a, coluna), d.meta) : VARIACAO_SEM_VALOR;
+    return a ? variacaoCurta(coluna, valorAnterior(d.avaliacoes, coluna, a.data, a.id, a), valorDaColuna(a, coluna), d.meta, rotuloDaUnidade(a)) : VARIACAO_SEM_VALOR;
   };
 
+  // Uma unidade só vai no cabeçalho; misturando, cada medida já traz a sua no nome.
+  const unidades = [...new Set(escolhidasEmOrdem.map(rotuloDaUnidade))];
+  const unidade = unidades.length === 1 ? unidades[0] : null;
+  const doAluno = colunas.some((col) => col.doAluno);
   const grupos = c.grupos
-    .map((g) => `<section class="grupo-bloco"><h3>${esc(g.titulo)}</h3><table class="comp">${colgroup(colunas.length)}${cabecalhoDaTabela('Medida (cm)', colunas)}<tbody>${g.itens
-      .map((i) => linha(i.rotulo, i.celulas.map((x, k) => ({ texto: x.texto, ausente: x.valor === null, variacao: variacaoEm(i.chave, k) })), i.variacao.texto))
+    .map((g) => `<section class="grupo-bloco"><h3>${esc(g.titulo)}</h3><table class="comp">${colgroup(colunas.length)}${cabecalhoDaTabela(unidade ? `Medida (${unidade})` : 'Medida', colunas)}<tbody>${g.itens
+      .map((i) => linha(i.rotulo, i.celulas.map((x, k) => ({
+        texto: x.texto, ausente: x.valor === null, variacao: x.valor === null ? VARIACAO_SEM_VALOR : variacaoEm(i.chave, k),
+      })), i.variacao.texto))
       .join('')}</tbody></table></section>`)
     .join('');
 
@@ -229,7 +236,7 @@ export function documentoAvaliacaoFisica(d: DadosPdfAvaliacaoFisica): Documento 
     ...secoesMontadas('avaliacaoFisica', valores, {
       MEDIDAS: [
     '<h2>Comparativo de circunferências</h2>',
-    '<p class="pequeno">Medidas em centímetros (cm), como registradas pela equipe.</p>',
+    `<p class="pequeno">${unidade === 'cm' ? 'Medidas em centímetros (cm)' : unidade === 'pol' ? 'Medidas em polegadas (pol)' : 'Medidas na unidade em que foram registradas, sem conversão'}, como registradas ${doAluno ? 'pela equipe; as datas marcadas com "aluno" foram informadas pelo próprio aluno' : 'pela equipe'}.</p>`,
     `<p class="pequeno referencia">${esc(c.referencia)}</p>`,
     // Sem as palavras de juízo (o teste "sem interpretação"): a variação de baixo pode vir de uma data que não está na tabela.
     '<p class="pequeno">Embaixo de cada valor, a diferença desde a avaliação anterior com a medida (▲ subiu, ▼ desceu, 0,0 igual; "Primeira" quando não há anterior), mesmo que essa data não esteja na tabela.</p>',
