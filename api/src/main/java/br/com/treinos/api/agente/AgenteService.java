@@ -5,6 +5,7 @@ import br.com.treinos.api.agente.AgenteDtos.ConversaDetalhe;
 import br.com.treinos.api.agente.AgenteDtos.ConversaResumo;
 import br.com.treinos.api.agente.AgenteDtos.Creditos;
 import br.com.treinos.api.agente.AgenteDtos.MensagemDaConversa;
+import br.com.treinos.api.agente.AgenteDtos.PropostaDoPlano;
 import br.com.treinos.api.agente.AgenteDtos.RespostaDoAgente;
 import br.com.treinos.api.agente.AcessoDaConversa.Proveniencia;
 import br.com.treinos.api.agente.CreditosDoAgente.Reserva;
@@ -46,7 +47,8 @@ import java.util.stream.Collectors;
 
 /**
  * Orquestra uma mensagem do treinador: trava de uso, um turno por conversa e por pessoa, reserva do teto de créditos, laço modelo e
- * ferramentas (na thread da requisição, porque o tenant e a segurança são ThreadLocal), acerto do crédito e proveniência. O assistente só consulta; permissão, carteira e aceite são relidos do
+ * ferramentas (na thread da requisição, porque o tenant e a segurança são ThreadLocal), acerto do crédito e proveniência. O assistente consulta e, no
+ * máximo, propõe uma alteração de rascunho ({@link PropostasDoAgente}), que só a pessoa aplica; permissão, carteira e aceite são relidos do
  * banco durante o turno ({@link AcessoDaConversa}). Não é {@code @Transactional}: nenhuma transação fica aberta durante a
  * chamada ao provedor; cada ferramenta e cada gravação tem a sua transação curta. Nada aqui vai a log (texto, plano e aluno são
  * dado sensível): só contagens e o nome da classe do erro.
@@ -64,6 +66,7 @@ public class AgenteService {
     static final String TEXTO_ACESSO_MUDOU = "Seu acesso mudou enquanto eu respondia, então não vou entregar a resposta.";
     static final String TEXTO_TETO_DA_MENSAGEM = "Parei aqui: esta mensagem chegou ao limite de créditos. Peça em partes menores.";
     static final String TEXTO_SEM_RESPOSTA = "Não consegui chegar a uma resposta. Pode reformular o pedido?";
+    static final String TEXTO_SEM_PROPOSTA = "Não consegui preparar a proposta e nada foi alterado. Peça de novo.";
 
     private final AgenteProperties propriedades;
     private final ProvedorDoAgente provedor;
@@ -72,6 +75,7 @@ public class AgenteService {
     private final ConversasDoAgente conversas;
     private final MemoriaDoAgente memoria;
     private final RascunhosDoAgente rascunhos;
+    private final PropostasDoAgente propostas;
     private final AcessoDaConversa acesso;
     private final LimiteTentativas limite;
     private final AlunoService alunos;
@@ -80,7 +84,7 @@ public class AgenteService {
 
     public AgenteService(AgenteProperties propriedades, ProvedorDoAgente provedor, CreditosDoAgente creditos, CatalogoDeFerramentas catalogo,
                          ConversasDoAgente conversas, MemoriaDoAgente memoria, RascunhosDoAgente rascunhos,
-                         AcessoDaConversa acesso, LimiteTentativas limite, AlunoService alunos, AlunosDoEscopo escopo, JsonMapper json) {
+                         PropostasDoAgente propostas, AcessoDaConversa acesso, LimiteTentativas limite, AlunoService alunos, AlunosDoEscopo escopo, JsonMapper json) {
         this.propriedades = propriedades;
         this.provedor = provedor;
         this.creditos = creditos;
@@ -88,6 +92,7 @@ public class AgenteService {
         this.conversas = conversas;
         this.memoria = memoria;
         this.rascunhos = rascunhos;
+        this.propostas = propostas;
         this.acesso = acesso;
         this.limite = limite;
         this.alunos = alunos;
@@ -133,16 +138,18 @@ public class AgenteService {
         AgenteConversa c = conversas.exigir(conversaId, eu.usuarioId());
         List<AgenteMensagem> ms = conversas.mensagens(conversaId, eu.usuarioId());
         boolean visivel = acesso.visiveis(List.of(conversaId)).containsKey(conversaId);
+        Map<UUID, PropostaDoPlano> doMensagem = !visivel ? Map.of() : propostas.dasMensagens(ms.stream().map(AgenteMensagem::getId).toList());
         Map<UUID, List<Alteracao>> porMensagem = !visivel ? Map.of()
                 : conversas.alteracoesDe(ms.stream().map(AgenteMensagem::getId).toList()).stream()
+                        // a alteração de uma proposta aplicada vai dentro dela
+                        .filter(a -> !doMensagem.containsKey(a.getMensagemId()))
                         .collect(Collectors.groupingBy(AgenteAlteracao::getMensagemId, Collectors.mapping(this::alteracao, Collectors.toList())));
-        // cartões de publicar e de ação não voltam: o assistente não os oferece mais
         return new ConversaDetalhe(c.getId(), visivel ? c.getAlunoContextoId() : null, ms.stream()
                 // resposta ainda em branco (turno em andamento) não tem o que esconder: o app sabe que o pedido chegou
                 .map(m -> {
                     boolean oculta = !visivel && !m.getTexto().isBlank();
                     return new MensagemDaConversa(m.getId(), m.getPapel(), oculta ? "" : m.getTexto(), m.getCriadoEm(),
-                            porMensagem.getOrDefault(m.getId(), List.of()), List.of(), List.of(), oculta);
+                            porMensagem.getOrDefault(m.getId(), List.of()), doMensagem.get(m.getId()), oculta);
                 }).toList());
     }
 
@@ -162,7 +169,7 @@ public class AgenteService {
         Instant chave = conversas.pegarTurno(conversaId, eu.usuarioId(), validadeDoTurno())
                 .orElseThrow(() -> new ConflictException("O assistente ainda está respondendo. Espere terminar.", "AGENTE_EM_ANDAMENTO"));
         try (CreditosDoAgente.Vaga vaga = creditos.ocuparTurno()) {
-            return responder(conversaId, texto, alunoEmFoco);
+            return responder(conversaId, texto, alunoEmFoco, eu.usuarioId());
         } finally {
             conversas.soltarTurno(conversaId, chave);
         }
@@ -174,7 +181,7 @@ public class AgenteService {
     }
 
     /** Com o turno e a vaga na mão. */
-    private RespostaDoAgente responder(UUID conversaId, String texto, UUID alunoEmFoco) {
+    private RespostaDoAgente responder(UUID conversaId, String texto, UUID alunoEmFoco, UUID usuarioId) {
         long inicio = System.nanoTime();
         // antes de gravar a mensagem nova, para o que se escreve agora não entrar na conta; nulo = o histórico não é reenviado
         Proveniencia anterior = acesso.visiveis(List.of(conversaId)).get(conversaId);
@@ -200,6 +207,8 @@ public class AgenteService {
                 if (anterior.carteira().contains(id)) ctx.citar(id);
                 else ctx.citarSemCarteira(id);
             });
+            // o histórico reenviado que leu anamnese, exame ou foto também impede propor nesta mensagem
+            anterior.comAceite().forEach(ctx::leuSaude);
         }
         ctx.exigir("AGENTE_USAR");
         if (alunoEmFoco != null) ctx.exigir("ALUNO_LER");
@@ -291,10 +300,25 @@ public class AgenteService {
             resultado = AgenteMensagem.Resultado.SEM_RESPOSTA;
         }
         long cobrado = concluir(turno, entregue, false, ctx, resultado, inicio, gasto);
+        PropostaDoPlano proposta = null;
+        if (resultado == AgenteMensagem.Resultado.RESPONDIDA && propoe(ctx)) {
+            try {
+                proposta = propostas.criar(conversaId, turno.mensagemDoAssistenteId(), usuarioId, ctx.previa());
+            } catch (RuntimeException e) {
+                LOG.warn("Falha ao gravar a proposta: {}", e.getClass().getSimpleName()); // só a classe: a mensagem pode ter dado
+                entregue = TEXTO_SEM_PROPOSTA; // já cobrado: a resposta não pode anunciar um cartão que não existe
+                conversas.reescrever(turno.mensagemDoAssistenteId(), entregue);
+            }
+        }
         var s = creditos.saldo();
-        // o assistente não altera nada: etapas, alterações, cartões e preferência saem vazios (mesmo formato de antes)
-        return new RespostaDoAgente(turno.mensagemDoAssistenteId(), entregue, List.of(), List.of(), List.of(), List.of(), null,
+        // nada foi alterado: etapas e alterações saem vazias; o que houver a mudar está na proposta, à espera da pessoa
+        return new RespostaDoAgente(turno.mensagemDoAssistenteId(), entregue, List.of(), List.of(), proposta,
                 new Creditos(cobrado, s.disponivelTotal(), s.disponivelMensal(), s.saldoAvulso(), s.percentualDisponivel()));
+    }
+
+    /** Há prévia e nada de saúde entrou depois dela na mesma mensagem. */
+    private static boolean propoe(ContextoDoAgente ctx) {
+        return ctx.previa() != null && !ctx.leuSaude();
     }
 
     /** Grava a resposta com o que ela exige além das ferramentas: o aceite (leu saúde) e a carteira inteira (somou a consultoria). */

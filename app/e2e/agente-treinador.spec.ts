@@ -1,14 +1,14 @@
 import { expect, test } from '@playwright/test';
 
 import type { PreferenciaDoAgente } from '../src/api/tipos';
-import { abrir, ALTERACAO, botao, campo, capturar, CONFIGURACAO, doAgente, enviar, mensagem, OVER, painel, PERMISSOES, SALDO } from './agente-treinador.dados';
+import { abrir, APLICADA, botao, campo, capturar, CONFIGURACAO, doAgente, enviar, mensagem, OVER, painel, PERMISSOES, PROPOSTA, RESPOSTA, SALDO } from './agente-treinador.dados';
 import { erroApi, json, PERMISSOES_TREINADOR } from './api-falsa';
-import { ALUNO_ID, PLANO_ID, planoDetalhe } from './editor-inspetor.dados';
+import { ALUNO_ID } from './editor-inspetor.dados';
 import { CLARO, ESCURO } from '../src/tema/tokens';
 
 /**
  * Assistente de IA do treinador (passo 4 de `docs/planos/assistente-operacional-ia.md`): a conversa numa janela junto do balão
- * (PC) ou na folha (celular), os créditos, os cartões de alteração e a tela em Configurações. O balão está em
+ * (PC) ou na folha (celular), os créditos, a proposta de alteração com antes e depois, e a tela em Configurações. O balão está em
  * `balao-do-assistente.spec`. API simulada, só dados fictícios. Capturas em `E2E_CAPTURAS` quando a variável existe.
  */
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
@@ -30,7 +30,7 @@ for (const largura of [390, 1280]) {
     }
 
     for (const tema of ['CLARO', 'ESCURO'] as const) {
-      test(`pede, vê antes e depois, o editor acompanha e desfaz (${tema.toLowerCase()})`, async ({ page }) => {
+      test(`pede, confere a prévia, aplica, o editor acompanha e desfaz (${tema.toLowerCase()})`, async ({ page }) => {
         const api = await abrir(page, { largura, tema });
         await expect(page.getByText('Supino reto com barra').first()).toBeVisible();
         await capturar(page, `editor-fechado-${largura}-${tema}`);
@@ -53,9 +53,13 @@ for (const largura of [390, 1280]) {
         await campo(page).fill('Troque o supino por outro parecido');
         if (largura >= 1280) await campo(page).press('Enter');
         else await enviar(page).click();
-        await expect(p.getByText('Pronto. Troquei o supino e mantive as séries.')).toBeVisible();
-        await expect(p.getByText('Antes', { exact: true })).toBeVisible();
-        await expect(p.getByText('Supino com halteres', { exact: true })).toBeVisible();
+        await expect(p.getByText(RESPOSTA.resposta)).toBeVisible();
+        const proposta = p.getByTestId('proposta-do-agente');
+        await expect(proposta.getByText('Falta confirmar')).toBeVisible();
+        await expect(proposta.getByText('Antes', { exact: true })).toBeVisible();
+        await expect(proposta.getByText('Depois', { exact: true })).toBeVisible();
+        await expect(proposta.getByText(/Nome: Supino com halteres/)).toBeVisible();
+        await expect(proposta.getByText(/Nada foi gravado/)).toBeVisible();
         // Os créditos acompanham a resposta, sem outra consulta.
         await expect(p.getByRole('button', { name: 'Créditos: 60' })).toBeVisible();
         await expect(anel).toHaveAttribute('aria-valuenow', '24');
@@ -63,8 +67,17 @@ for (const largura of [390, 1280]) {
         expect(api.pedidos.filter((x) => x.caminho === '/agente/creditos')).toHaveLength(1);
         expect(api.pedidos.find((x) => x.metodo === 'POST' && x.caminho === '/agente/conversas')?.corpo).toEqual({ alunoId: ALUNO_ID });
         expect(api.pedidos.find((x) => x.caminho.endsWith('/mensagens'))?.corpo).toEqual({ texto: 'Troque o supino por outro parecido' });
+        // Só a prévia: o editor segue como estava até o clique em Aplicar.
+        await expect(page.getByText('Supino com halteres', { exact: true })).toHaveCount(0);
+        expect(api.pedidos.filter((x) => x.caminho.startsWith('/agente/propostas'))).toEqual([]);
+        expect(await p.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+        await capturar(page, `proposta-${largura}-${tema}`);
+        await proposta.getByRole('button', { name: 'Aplicar no rascunho' }).click();
+        await expect(proposta.getByText('Aplicada')).toBeVisible();
+        await expect(proposta.getByRole('button', { name: 'Aplicar no rascunho' })).toHaveCount(0);
+        expect(api.pedidos.filter((x) => x.caminho.endsWith('/confirmar')).map((x) => x.corpo)).toEqual([null]);
         // No PC o editor ao lado já mostra o rascunho novo.
-        if (largura >= 1280) await expect(page.getByText('Supino com halteres', { exact: true }).and(page.locator(':not([data-testid="conversa-do-assistente"] *)')).first()).toBeVisible();
+        if (largura >= 1280) await expect(page.getByText('Supino com halteres', { exact: true }).first()).toBeVisible();
         await capturar(page, `resposta-${largura}-${tema}`);
 
         await p.getByRole('button', { name: 'Desfazer' }).click();
@@ -76,7 +89,7 @@ for (const largura of [390, 1280]) {
         expect(await page.locator('body').innerText()).not.toMatch(/token/i);
         // (O `/eu` guardado tem os códigos das permissões, por isso não se procura "agente".)
         const guardado = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
-        expect(guardado).not.toMatch(/supino|Troque o|Troquei|conversas|creditos/i);
+        expect(guardado).not.toMatch(/Troque o|Preparei a troca|conversas|creditos/i);
 
         if (largura >= 1280) await page.getByRole('button', { name: 'Minimizar conversa' }).click();
         else await page.keyboard.press('Escape');
@@ -91,20 +104,31 @@ for (const largura of [390, 1280]) {
       });
     }
 
-    test('publicar pergunta antes e avisa que vai o rascunho inteiro', async ({ page }) => {
-      const api = await abrir(page, { largura, rotas: { [`POST /planos-treino/${PLANO_ID}/publicar`]: (_p, r) => json(r, planoDetalhe(false)) } });
-      await botao(page).click();
-      await campo(page).fill('Troque o supino');
-      await enviar(page).click();
-      await painel(page, largura).getByRole('button', { name: 'Publicar treino' }).click();
-      const pergunta = page.getByRole('alertdialog', { name: 'Publicar treino?' });
-      await expect(pergunta.getByText('O aluno passa a ver o rascunho inteiro deste plano, não só o que o assistente mudou.')).toBeVisible();
-      await capturar(page, `publicar-${largura}`);
-      expect(api.pedidos.filter((p) => p.caminho.endsWith('/publicar'))).toEqual([]);
-      await pergunta.getByRole('button', { name: 'Publicar treino' }).click();
-      await expect(painel(page, largura).getByText('Publicado', { exact: true })).toBeVisible();
-      expect(api.pedidos.filter((p) => p.caminho.endsWith('/publicar'))).toHaveLength(1);
-    });
+    for (const [caso, rotas, esperado] of [
+      ['recusar não grava', {}, 'Recusada'],
+      ['o plano mudou depois da prévia: nada é aplicado', {
+        [`POST /agente/propostas/${PROPOSTA.id}/confirmar`]: erroApi(409, 'O plano mudou.', 'CONFLITO_EDICAO'),
+        [`GET /agente/propostas/${PROPOSTA.id}`]: { corpo: { ...PROPOSTA, situacao: 'CONFLITO' } },
+      }, 'Plano mudou'],
+      ['a resposta da confirmação se perdeu: relê e mostra o que ficou', {
+        [`POST /agente/propostas/${PROPOSTA.id}/confirmar`]: erroApi(500, 'Erro interno.'),
+        [`GET /agente/propostas/${PROPOSTA.id}`]: { corpo: APLICADA },
+      }, 'Aplicada'],
+    ] as const) {
+      test(caso, async ({ page }) => {
+        const api = await abrir(page, { largura, rotas });
+        await botao(page).click();
+        await campo(page).fill('Troque o supino');
+        await enviar(page).click();
+        const proposta = painel(page, largura).getByTestId('proposta-do-agente');
+        await proposta.getByRole('button', { name: esperado === 'Recusada' ? 'Recusar' : 'Aplicar no rascunho' }).click();
+        await expect(proposta.getByText(esperado, { exact: true })).toBeVisible();
+        await expect(proposta.getByRole('button', { name: /^(Aplicar no rascunho|Recusar)$/ })).toHaveCount(0);
+        await capturar(page, `proposta-${esperado.toLowerCase().replace(' ', '-')}-${largura}`);
+        expect(api.pedidos.filter((x) => /\/(confirmar|recusar)$/.test(x.caminho))).toHaveLength(1);
+        expect(api.errosDaPagina).toEqual([]);
+      });
+    }
 
     test('erro da API: diz o que houve e devolve o texto ao campo', async ({ page }) => {
       const api = await abrir(page, { largura, rotas: { 'POST /agente/conversas/{id}/mensagens': erroApi(503, 'Provedor fora.', 'AGENTE_PROVEDOR_INDISPONIVEL') } });
@@ -128,7 +152,7 @@ for (const largura of [390, 1280]) {
         rotas: {
           'POST /agente/conversas/{id}/mensagens': (_p, route) => route.abort(),
           'GET /agente/conversas/{id}': { corpo: { id: 'b0000000-0000-4000-8000-000000000001', alunoContextoId: ALUNO_ID, mensagens: [
-            mensagem('m1', 'USUARIO', 'Troque o supino'), mensagem('m2', 'ASSISTENTE', 'Feito.', { alteracoes: [ALTERACAO] }),
+            mensagem('m1', 'USUARIO', 'Troque o supino'), mensagem('m2', 'ASSISTENTE', 'Feito.', { proposta: PROPOSTA }),
           ] } },
         },
       });
@@ -140,6 +164,7 @@ for (const largura of [390, 1280]) {
       await capturar(page, `incerto-${largura}`);
       await page.getByRole('button', { name: 'Atualizar conversa' }).click();
       await expect(page.getByText('Feito.', { exact: true })).toBeVisible();
+      await expect(page.getByTestId('proposta-do-agente')).toBeVisible();
       await expect(campo(page)).toHaveValue('');
       expect(api.pedidos.filter((p) => p.caminho.endsWith('/mensagens'))).toHaveLength(1);
     });
@@ -289,7 +314,7 @@ test('a conversa fica com o aluno com que começou, mesmo noutra tela; o outro p
   await campo(page).fill('Resuma o treino');
   await enviar(page).click();
   const p = painel(page, 1280);
-  await expect(p.getByText('Pronto. Troquei o supino e mantive as séries.')).toBeVisible();
+  await expect(p.getByText(RESPOSTA.resposta)).toBeVisible();
   await page.getByRole('link', { name: /^Biblioteca/ }).click();
   await expect(page).toHaveURL(/\/treinador\/biblioteca/);
   await expect(p.getByText('Contexto: Aluna Fictícia')).toBeVisible();

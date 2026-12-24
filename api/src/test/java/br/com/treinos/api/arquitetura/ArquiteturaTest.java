@@ -520,7 +520,7 @@ class ArquiteturaTest {
             "AutomacoesService.paraRevisar", "AutomacoesService.regras", "CobrancaService.doAluno", "CobrancaService.listar",
             "ComparacaoDeFotosService.baixar", "ComparacaoDeFotosService.linhaDoTempo", "ComparacaoDeFotosService.reduzida",
             "ComunidadeDesafioParticipanteRepository.findByDesafioIdIn", "DesafiosService.listar", "ExameService.listar",
-            "ExercicioRepository.buscarAtivos", "GamificacaoService.doAluno", "MarcaService.exigirAdministrador", "PastaService.listar",
+            "ExercicioRepository.buscarAtivos", "ExercicioRepository.findById", "GamificacaoService.doAluno", "MarcaService.exigirAdministrador", "PastaService.listar",
             "PlanoDietaService.listar", "PlanoTreinoService.listar", "RascunhosDoAgente.lerDieta", "RascunhosDoAgente.lerTreino",
             "RetornosService.pendentes", "SatisfacaoPainelService.painel", "SessaoConcluidaService.doAluno", "TermosService.pendente",
             "TreinosConcluidosService.frequencia");
@@ -535,6 +535,14 @@ class ArquiteturaTest {
         noClasses().that().resideInAPackage("br.com.treinos.api.agente.ferramentas..")
                 .should().dependOnClassesThat().resideInAnyPackage("org.springframework.jdbc..", "jakarta.persistence..")
                 .because("ferramenta do assistente lê pelo service, nunca direto no banco")
+                .check(codigo);
+    }
+
+    /** O modelo só monta prévia: no pacote do assistente, só a confirmação e o Desfazer da pessoa gravam rascunho. */
+    @Test
+    void soOComponenteDeRascunhoDoAssistenteSalvaRascunho() {
+        classes().that().resideInAPackage("br.com.treinos.api.agente..").and().doNotHaveSimpleName("RascunhosDoAgente")
+                .should(naoChamar("salvar rascunho de plano", (dono, metodo) -> metodo.equals("salvarRascunho")))
                 .check(codigo);
     }
 
