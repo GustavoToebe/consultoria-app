@@ -1,13 +1,15 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { Plus } from 'lucide-react-native';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import {
-  ativarRegra, excluirRegra, historicoDeEntregas, listarRegras, paraRevisar, pausarRegra, type RegraDeAutomacao,
+  ativarRegra, excluirRegra, historicoDeEntregas, listarRegras, paraRevisar, pausarRegra, type FiltroDoHistorico, type RegraDeAutomacao,
 } from '../../api/automacoes';
+import { reengajamentoConfiguracao } from '../../api/rotas';
 import { listarTagsDeAlunos } from '../../api/tagsDeAlunos';
-import { resumoDaRegra } from '../../dominio/automacoes';
+import { CANAL, MODOS, NOME_DO_TESTE, previaDaMensagem, quandoRecebe, quemRecebe } from '../../dominio/automacoes';
+import { dataHoraParaTela } from '../../dominio/formatos';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
@@ -16,7 +18,7 @@ import { Cabecalho } from '../../ui/Cabecalho';
 import { Cartao } from '../../ui/Cartao';
 import { ChipsDeUmaOpcao } from '../../ui/ChipsDeFiltro';
 import { Esqueleto } from '../../ui/Esqueleto';
-import { MensagemErro, Vazio } from '../../ui/Estados';
+import { Alerta, MensagemErro, Vazio } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { Grade } from '../../ui/Grade';
 import { Paginacao } from '../../ui/Paginacao';
@@ -27,8 +29,9 @@ import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
 import { CartaoDaEntrega } from './CartaoDaEntrega';
 import { FolhaDaRegra } from './FolhaDaRegra';
+import { ProximosDestinatarios } from './ProximosDestinatarios';
 
-const DESCRICAO = 'Avisos a partir do registro do aluno. Nada é enviado sem uma automação que você criou e ligou.';
+const DESCRICAO = 'Quem recebe o quê e quando? Nada é enviado sem uma automação que você criou e ligou.';
 type Aba = 'revisar' | 'regras' | 'historico';
 /** O mesmo tamanho de página da API. */
 const POR_PAGINA = 50;
@@ -43,13 +46,18 @@ export function TelaAutomacoes() {
   const parametros = useLocalSearchParams<{ aba?: string }>();
   const aba: Aba = parametros.aba === 'historico' ? 'historico' : parametros.aba === 'regras' && podeRegras ? 'regras' : 'revisar';
   const [editando, setEditando] = useState<RegraDeAutomacao | 'nova' | null>(null);
-  const [rodada, setRodada] = useState(0);
   const { avisar } = useAviso();
+  // No topo: a falha de uma regra aparece em qualquer aba.
+  const regras = useCarregar(podeRegras ? 'automacoes-regras' : null, () => listarRegras());
+  const comFalha = (regras.dados ?? []).filter((r) => r.ativa && r.falhouEm);
 
-  const mudarAba = (a: Aba) => router.setParams({ aba: a === 'revisar' ? undefined : a });
+  const mudarAba = (a: Aba) => {
+    if (a === 'regras') regras.recarregar();
+    router.setParams({ aba: a === 'revisar' ? undefined : a });
+  };
   const salvou = (salva: RegraDeAutomacao) => {
     if (editando !== 'nova' && editando?.ativa && !salva.ativa) avisar('Automação salva e desligada. Ligue de novo para voltar a valer.', 'sucesso');
-    setEditando(null); setRodada((n) => n + 1); mudarAba('regras');
+    setEditando(null); mudarAba('regras');
   };
 
   return (
@@ -58,9 +66,12 @@ export function TelaAutomacoes() {
         acoes={podeRegras ? <Botao rotulo="Nova automação" Icone={Plus} aoTocar={() => setEditando('nova')} /> : undefined} />
       <ChipsDeUmaOpcao<Aba> rotulo="Mostrar" valor={aba} aoMudar={mudarAba}
         opcoes={[{ valor: 'revisar', rotulo: 'Para revisar' }, ...(podeRegras ? [{ valor: 'regras' as const, rotulo: 'Automações' }] : []), { valor: 'historico', rotulo: 'Histórico' }]} />
-      {aba === 'regras'
-        ? <Regras key={rodada} aoEditar={setEditando} />
-        : <Entregas key={aba} historico={aba === 'historico'} />}
+      {comFalha.length ? (
+        <Alerta tom="atencao" titulo={comFalha.length === 1 ? 'Uma automação falhou' : `${comFalha.length} automações falharam`}
+          texto={`${comFalha.map((r) => `${r.nome} (${dataHoraParaTela(r.falhouEm)})`).join(', ')}. Nova tentativa na próxima rodada, em até 15 minutos.`} />
+      ) : null}
+      {aba === 'regras' ? <Regras regras={regras} consultoria={marca?.nome} aoEditar={setEditando} />
+        : aba === 'historico' ? <Historico /> : <Entregas />}
       {editando ? (
         <FolhaDaRegra regra={editando === 'nova' ? null : editando} consultoria={marca?.nome} aoFechar={() => setEditando(null)} aoSalvar={salvou} />
       ) : null}
@@ -68,14 +79,36 @@ export function TelaAutomacoes() {
   );
 }
 
-function Entregas({ historico }: { historico: boolean }) {
+const FILTROS: { valor: FiltroDoHistorico; rotulo: string }[] = [
+  { valor: 'TODAS', rotulo: 'Tudo' },
+  { valor: 'RESPOSTAS', rotulo: 'Com resposta' },
+  { valor: 'NAO_ENVIADAS', rotulo: 'Não enviadas' },
+];
+const SEM_AVISOS: Record<FiltroDoHistorico, string> = {
+  TODAS: 'Nenhum aviso ainda.',
+  RESPOSTAS: 'Nenhum aluno respondeu ainda.',
+  NAO_ENVIADAS: 'Nenhum aviso deixou de ser enviado.',
+};
+
+function Historico() {
+  const [filtro, setFiltro] = useState<FiltroDoHistorico>('TODAS');
+  return (
+    <View style={estilos.lista}>
+      <ChipsDeUmaOpcao<FiltroDoHistorico> rotulo="No histórico" valor={filtro} aoMudar={setFiltro} opcoes={FILTROS} />
+      <Entregas key={filtro} filtro={filtro} />
+    </View>
+  );
+}
+
+/** Sem `filtro`, a fila para revisar. */
+function Entregas({ filtro }: { filtro?: FiltroDoHistorico }) {
   const { pode } = useSessao();
   const [pagina, setPagina] = useState(1);
-  const lista = useCarregar(`automacoes-${historico ? 'historico' : 'revisar'}:${pagina}`, () => (historico ? historicoDeEntregas : paraRevisar)(pagina - 1));
+  const lista = useCarregar(`automacoes-${filtro ?? 'revisar'}:${pagina}`, () => (filtro ? historicoDeEntregas(filtro, pagina - 1) : paraRevisar(pagina - 1)));
   if (lista.erro) return <MensagemErro texto={`Não foi possível carregar os avisos. ${textoDoErro(lista.erro)}`} erro={lista.erro} tentarDeNovo={lista.recarregar} />;
   if (!lista.dados) return <Esqueleto texto="Carregando os avisos" cartoes={2} />;
   if (lista.dados.total === 0) {
-    return <Vazio texto={historico ? 'Nenhum aviso ainda.' : 'Nada para revisar. Avisos e respostas dos alunos aparecem aqui.'} />;
+    return <Vazio texto={filtro ? SEM_AVISOS[filtro] : 'Nada para revisar. Avisos e respostas dos alunos aparecem aqui.'} />;
   }
   return (
     <View style={estilos.lista} nativeID="lista-das-automacoes">
@@ -89,12 +122,30 @@ function Entregas({ historico }: { historico: boolean }) {
   );
 }
 
-function Regras({ aoEditar }: { aoEditar: (r: RegraDeAutomacao | 'nova') => void }) {
+/** Uma das perguntas da regra e a resposta. */
+function Resposta({ pergunta, texto }: { pergunta: string; texto: string }) {
+  return (
+    <View style={estilos.resposta}>
+      <Texto variante="rotulo">{pergunta}</Texto>
+      <Texto>{texto}</Texto>
+    </View>
+  );
+}
+
+function Regras({ regras, consultoria, aoEditar }: {
+  regras: { dados?: RegraDeAutomacao[]; erro: unknown; recarregar: () => void }; consultoria: string | null | undefined;
+  aoEditar: (r: RegraDeAutomacao | 'nova') => void;
+}) {
   const { avisar } = useAviso();
-  const regras = useCarregar('automacoes-regras', () => listarRegras());
+  const { height } = useWindowDimensions();
   const tags = useCarregar('automacoes-tags', () => listarTagsDeAlunos());
   const [pergunta, setPergunta] = useState<{ acao: 'ligar' | 'pausar' | 'excluir'; regra: RegraDeAutomacao } | null>(null);
   const [fazendo, setFazendo] = useState(false);
+  const [abertas, setAbertas] = useState<string[]>([]);
+  const ligandoAusencia = pergunta?.acao === 'ligar' && pergunta.regra.evento === 'SEM_TREINO';
+  // O "Aviso para quem sumiu" é outro canal da mesma ausência: ter os dois ligados é escolha explícita.
+  const sumido = useCarregar(ligandoAusencia ? 'automacoes-sumido' : null, () => reengajamentoConfiguracao());
+  const doisAvisos = ligandoAusencia && !!sumido.dados?.ligado;
 
   if (regras.erro) return <MensagemErro texto={`Não foi possível carregar as automações. ${textoDoErro(regras.erro)}`} erro={regras.erro} tentarDeNovo={regras.recarregar} />;
   if (!regras.dados) return <Esqueleto texto="Carregando as automações" cartoes={2} />;
@@ -117,20 +168,29 @@ function Regras({ aoEditar }: { aoEditar: (r: RegraDeAutomacao | 'nova') => void
         <Vazio texto="Nenhuma automação. Comece por um modelo pronto ou do zero: ela nasce desligada." acao={{ rotulo: 'Criar automação', aoTocar: () => aoEditar('nova') }} />
       ) : (
         <Grade gap={espaco(2)} ultimaLinha="esticar">
-          {regras.dados.map((r) => (
-            <Cartao key={r.id} titulo={r.nome} nivel={3} preencher style={estilos.cartao} descricao={resumoDaRegra(r, tags.dados?.find((t) => t.id === r.tagId)?.nome)}
-              aoLadoDoTitulo={<Selo texto={r.ativa ? 'Ligada' : 'Desligada'} tipo={r.ativa ? 'sucesso' : 'neutro'} />}>
-              <View style={estilos.corpo}>
-                <Texto>{r.texto}</Texto>
-                <View style={estilos.acoes}>
-                  <Botao rotulo={r.ativa ? 'Pausar' : 'Ligar'} tipo="secundario" rotuloAcessivel={`${r.ativa ? 'Pausar' : 'Ligar'} ${r.nome}`}
-                    aoTocar={() => setPergunta({ acao: r.ativa ? 'pausar' : 'ligar', regra: r })} />
-                  <Botao rotulo="Editar" tipo="secundario" rotuloAcessivel={`Editar ${r.nome}`} aoTocar={() => aoEditar(r)} />
-                  <Botao rotulo="Excluir" tipo="perigoTexto" rotuloAcessivel={`Excluir ${r.nome}`} aoTocar={() => setPergunta({ acao: 'excluir', regra: r })} />
+          {regras.dados.map((r) => {
+            const aberta = abertas.includes(r.id);
+            const verOuOcultar = aberta ? 'Ocultar destinatários' : 'Ver destinatários';
+            return (
+              <Cartao key={r.id} titulo={r.nome} nivel={3} preencher style={estilos.cartao}
+                aoLadoDoTitulo={<Selo texto={r.ativa ? 'Ligada' : 'Desligada'} tipo={r.ativa ? 'sucesso' : 'neutro'} />}>
+                <View style={estilos.corpo}>
+                  <Resposta pergunta="Quem recebe" texto={quemRecebe(r, tags.dados?.find((t) => t.id === r.tagId)?.nome)} />
+                  <Resposta pergunta={`O quê · ${MODOS.find((m) => m.valor === r.modo)!.titulo}`} texto={r.texto} />
+                  <Resposta pergunta="Quando" texto={quandoRecebe(r)} />
+                  {aberta ? <ProximosDestinatarios regraId={r.id} versao={r.versao} evento={r.evento} maximo={20} /> : null}
+                  <View style={estilos.acoes}>
+                    <Botao rotulo={r.ativa ? 'Pausar' : 'Ligar'} tipo="secundario" rotuloAcessivel={`${r.ativa ? 'Pausar' : 'Ligar'} ${r.nome}`}
+                      aoTocar={() => setPergunta({ acao: r.ativa ? 'pausar' : 'ligar', regra: r })} />
+                    <Botao rotulo="Editar" tipo="secundario" rotuloAcessivel={`Editar ${r.nome}`} aoTocar={() => aoEditar(r)} />
+                    <Botao rotulo={verOuOcultar} tipo="fantasma" rotuloAcessivel={`${verOuOcultar} de ${r.nome}`}
+                      aoTocar={() => setAbertas((a) => (aberta ? a.filter((id) => id !== r.id) : [...a, r.id]))} />
+                    <Botao rotulo="Excluir" tipo="perigoTexto" rotuloAcessivel={`Excluir ${r.nome}`} aoTocar={() => setPergunta({ acao: 'excluir', regra: r })} />
+                  </View>
                 </View>
-              </View>
-            </Cartao>
-          ))}
+              </Cartao>
+            );
+          })}
         </Grade>
       )}
       <PainelConfirmacao visivel={!!pergunta} carregando={fazendo} perigo={pergunta?.acao === 'excluir'}
@@ -141,8 +201,20 @@ function Regras({ aoEditar }: { aoEditar: (r: RegraDeAutomacao | 'nova') => void
             : 'A partir de agora a equipe recebe o aviso para revisar. O aluno só recebe o que alguém enviar.')
           : pergunta?.acao === 'pausar' ? 'Nada mais sai, e os avisos esperando revisão são cancelados.'
             : 'A automação e os avisos que não foram enviados são apagados.'}
-        rotuloConfirmar={pergunta?.acao === 'ligar' ? 'Ligar' : pergunta?.acao === 'pausar' ? 'Pausar' : 'Excluir'}
-        aoConfirmar={confirmar} aoCancelar={() => { if (!fazendo) setPergunta(null); }} />
+        rotuloConfirmar={pergunta?.acao === 'ligar' ? (doisAvisos ? 'Ligar os dois' : 'Ligar') : pergunta?.acao === 'pausar' ? 'Pausar' : 'Excluir'}
+        desabilitado={ligandoAusencia && sumido.carregando} motivo={ligandoAusencia && sumido.carregando ? 'Conferindo o aviso para quem sumiu.' : undefined}
+        aoConfirmar={confirmar} aoCancelar={() => { if (!fazendo) setPergunta(null); }}>
+        {pergunta?.acao === 'ligar' ? (
+          // Rola por dentro: em tela baixa os botões continuam à vista.
+          <ScrollView style={{ maxHeight: height * 0.4 }} contentContainerStyle={estilos.corpo}>
+            {doisAvisos ? <Alerta tom="atencao" texto="O Aviso para quem sumiu também está ligado: o aluno ausente pode receber os dois." /> : null}
+            <Resposta pergunta={`Exemplo com aluno fictício (${NOME_DO_TESTE})`}
+              texto={previaDaMensagem(pergunta.regra.texto, consultoria, String(pergunta.regra.dias ?? ''))} />
+            <Texto variante="suave">{CANAL}</Texto>
+            <ProximosDestinatarios regraId={pergunta.regra.id} versao={pergunta.regra.versao} evento={pergunta.regra.evento} maximo={5} />
+          </ScrollView>
+        ) : null}
+      </PainelConfirmacao>
     </View>
   );
 }
@@ -151,5 +223,6 @@ const estilos = StyleSheet.create({
   lista: { gap: espaco(2) },
   cartao: { flexGrow: 1 },
   corpo: { gap: espaco(1.5) },
+  resposta: { gap: espaco(0.25) },
   acoes: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
 });

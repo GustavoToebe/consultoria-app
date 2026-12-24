@@ -5,7 +5,7 @@ import { criarRegra, salvarRegra, type RegraDeAutomacao } from '../../api/automa
 import { listarAlunos } from '../../api/rotas';
 import { listarTagsDeAlunos } from '../../api/tagsDeAlunos';
 import {
-  corpoDaRegra, DIAS_DA_SEMANA, EVENTOS, HORAS, MAXIMO_DO_TEXTO, MODELOS, MODOS, NOME_DO_TESTE, previaDaMensagem, PUBLICOS,
+  CANAL, corpoDaRegra, DIAS_DA_SEMANA, EVENTOS, HORAS, MAXIMO_DO_TEXTO, MODELOS, MODOS, NOME_DO_TESTE, previaDaMensagem, PUBLICOS,
   rascunhoDaRegra, rascunhoVazio, salvarDesliga, type CampoDaRegra, type Rascunho,
 } from '../../dominio/automacoes';
 import { useFecharComAviso } from '../../comunidade/useFecharComAviso';
@@ -16,6 +16,7 @@ import { Campo, MensagemDeErro } from '../../ui/Campo';
 import { ChipsDeUmaOpcao } from '../../ui/ChipsDeFiltro';
 import { EscolhaSuspensa } from '../../ui/EscolhaSuspensa';
 import { textoDoErro } from '../../ui/erros';
+import { EscolhaEmCartoes } from '../../ui/EscolhaEmCartoes';
 import { MensagemErro } from '../../ui/Estados';
 import { Folha, LARGURA_FOLHA } from '../../ui/Folha';
 import { SelecaoMultiplaSuspensa } from '../../ui/SelecaoMultiplaSuspensa';
@@ -87,20 +88,8 @@ export function FolhaDaRegra({ regra, consultoria, aoFechar, aoSalvar }: {
             opcoes={[{ valor: 'zero', rotulo: 'Do zero' }, ...MODELOS.map((m) => ({ valor: m.chave, rotulo: m.rotulo }))]} />
         )}
         <Campo rotulo="Nome (só a equipe vê)" valor={r.nome} aoMudar={(nome) => mudar({ nome })} maxLength={80} erro={erros.nome} />
-        <EscolhaSuspensa rotulo="Quando" semBusca valor={r.evento} opcoes={EVENTOS} aoMudar={(evento) => mudar({ evento })}
-          desabilitado={!!regra} motivo={regra ? 'O evento não muda depois de criada.' : undefined} />
-        {r.evento === 'SEM_TREINO' ? (
-          <Campo rotulo="Dias sem registrar treino" valor={r.dias} aoMudar={(dias) => mudar({ dias })} numerico keyboardType="number-pad" maxLength={3} erro={erros.dias} />
-        ) : null}
-        {r.evento === 'PERGUNTA_SEMANAL' ? (
-          <EscolhaSuspensa rotulo="Dia da semana" semBusca valor={r.diaDaSemana} opcoes={DIAS_DA_SEMANA} aoMudar={(diaDaSemana) => mudar({ diaDaSemana })} />
-        ) : null}
-        <EscolhaSuspensa rotulo="Enviar a partir de (horário de Brasília, até 21h)" semBusca valor={r.hora} opcoes={HORAS} aoMudar={(hora) => mudar({ hora })} />
-        <EscolhaSuspensa rotulo="Como sai" semBusca valor={r.modo} opcoes={MODOS} aoMudar={(modo) => mudar({ modo })} />
-        <Texto variante="pequeno">
-          {r.modo === 'REVISAR' ? 'Só a equipe é avisada, com o texto sugerido. O aluno não recebe nada até alguém enviar.'
-            : 'O aluno recebe no app, e o celular avisa só que há uma mensagem nova.'}
-        </Texto>
+
+        <Texto variante="bloco" role="heading" aria-level={3}>Quem recebe</Texto>
         <EscolhaSuspensa rotulo="Para quem" semBusca valor={r.publico} opcoes={PUBLICOS} aoMudar={(publico) => mudar({ publico })} />
         {r.publico === 'TAG' ? (
           <>
@@ -118,12 +107,28 @@ export function FolhaDaRegra({ regra, consultoria, aoFechar, aoSalvar }: {
             {erros.alunos ? <MensagemDeErro erro={erros.alunos} /> : null}
           </>
         ) : null}
+
+        <Texto variante="bloco" role="heading" aria-level={3}>O quê</Texto>
+        <EscolhaEmCartoes rotulo="Como sai" valor={r.modo} opcoes={MODOS} aoMudar={(modo) => mudar({ modo })} />
         <Campo rotulo="Mensagem" valor={r.texto} aoMudar={(texto) => mudar({ texto })} linhas={4} maxLength={MAXIMO_DO_TEXTO} erro={erros.texto}
           ajuda={r.evento === 'SEM_TREINO' ? 'Use {primeiro_nome}, {consultoria} e {dias}.' : 'Use {primeiro_nome} e {consultoria}.'} />
         <View style={[estilos.previa, { borderColor: cores.borda, backgroundColor: cores.superficie2 }]}>
           <Texto variante="pequeno">{`Teste com aluno fictício (${NOME_DO_TESTE}), nada é enviado`}</Texto>
           <Texto>{previaDaMensagem(r.texto, consultoria, r.dias) || 'Escreva a mensagem para ver a prévia.'}</Texto>
         </View>
+        <Texto variante="pequeno">{`Canal: ${CANAL}`}</Texto>
+
+        <Texto variante="bloco" role="heading" aria-level={3}>Quando</Texto>
+        <EscolhaSuspensa rotulo="Quando acontecer" semBusca valor={r.evento} opcoes={EVENTOS} aoMudar={(evento) => mudar({ evento })}
+          desabilitado={!!regra} motivo={regra ? 'O evento não muda depois de criada.' : undefined} />
+        {r.evento === 'SEM_TREINO' ? (
+          <Campo rotulo="Dias sem registrar treino" valor={r.dias} aoMudar={(dias) => mudar({ dias })} numerico keyboardType="number-pad" maxLength={3} erro={erros.dias} />
+        ) : null}
+        {r.evento === 'PERGUNTA_SEMANAL' ? (
+          <EscolhaSuspensa rotulo="Dia da semana" semBusca valor={r.diaDaSemana} opcoes={DIAS_DA_SEMANA} aoMudar={(diaDaSemana) => mudar({ diaDaSemana })} />
+        ) : null}
+        <EscolhaSuspensa rotulo="Enviar a partir de (horário de Brasília, até 21h)" semBusca valor={r.hora} opcoes={HORAS} aoMudar={(hora) => mudar({ hora })} />
+        <Texto variante="pequeno">Salvar não liga. Ao ligar, você vê os próximos destinatários antes de confirmar.</Texto>
       </View>
       {perguntaDeSaida}
     </Folha>

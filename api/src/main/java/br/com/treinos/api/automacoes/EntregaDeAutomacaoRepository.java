@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -21,9 +22,14 @@ public interface EntregaDeAutomacaoRepository extends JpaRepository<EntregaDeAut
             + "order by e.criadaEm desc, e.id")
     Page<EntregaDeAutomacao> paraRevisar(UUID responsavel, Pageable pagina);
 
+    /** {@code soRespostas}: só as conversas em que o aluno escreveu (a pergunta semanal respondida). */
     @Query("select e from EntregaDeAutomacao e, Aluno a where a.id = e.alunoId and (:responsavel is null or a.responsavelId = :responsavel) "
-            + "and e.situacao <> br.com.treinos.api.automacoes.EntregaDeAutomacao.Situacao.IGNORADA order by e.criadaEm desc, e.id")
-    Page<EntregaDeAutomacao> historico(UUID responsavel, Pageable pagina);
+            + "and e.situacao in :situacoes and (:soRespostas = false or exists (select 1 from RespostaDeAutomacao r "
+            + "where r.entregaId = e.id and r.doAluno = true)) order by e.criadaEm desc, e.id")
+    Page<EntregaDeAutomacao> historico(UUID responsavel, Collection<Situacao> situacoes, boolean soRespostas, Pageable pagina);
+
+    /** O que já foi gerado para estas ocorrências (a prévia dos próximos destinatários). */
+    List<EntregaDeAutomacao> findByRegraIdAndOcorrenciaIn(UUID regraId, Collection<String> ocorrencias);
 
     /** Para alterar: trava a linha, para dois cliques (ou dois membros) não enviarem duas vezes. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

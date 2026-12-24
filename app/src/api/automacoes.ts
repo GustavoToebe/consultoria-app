@@ -11,6 +11,17 @@ export type EventoDaAutomacao = 'SEM_TREINO' | 'BOAS_VINDAS' | 'TREINO_CONCLUIDO
 export type ModoDaAutomacao = 'REVISAR' | 'AUTOMATICO';
 export type PublicoDaAutomacao = 'TODOS' | 'TAG' | 'ALUNOS';
 export type SituacaoDaEntrega = 'PENDENTE' | 'ENVIADA' | 'MANUAL' | 'DESCARTADA' | 'CANCELADA' | 'IGNORADA';
+/** Por que o aviso cancelado não foi enviado. */
+export type MotivoDoNaoEnvio = 'VOLTOU_A_TREINAR' | 'FORA_DO_PUBLICO' | 'SEM_ACESSO' | 'REGRA_PAUSADA' | 'REGRA_ALTERADA' | 'SUBSTITUIDA';
+export type FiltroDoHistorico = 'TODAS' | 'RESPOSTAS' | 'NAO_ENVIADAS';
+export type NaoRecebe = 'SEM_ACESSO' | 'SEM_TREINO_PUBLICADO' | 'JA_AUSENTE' | 'JA_ENTROU' | 'JA_RECEBEU' | 'SEM_NASCIMENTO';
+
+/** Prévia de quem recebe a seguir; `quando` nulo = depende do aluno. `itens` traz só os primeiros de `total`. */
+export interface ProximosDestinatarios {
+  itens: { alunoId: string; aluno: string; quando: string | null }[];
+  total: number;
+  fora: { motivo: NaoRecebe; total: number }[];
+}
 
 export interface DadosDaRegra {
   nome: string;
@@ -33,6 +44,8 @@ export interface RegraDeAutomacao extends DadosDaRegra {
   id: string;
   ativa: boolean;
   versao: number;
+  /** A última rodada desta regra falhou; a próxima tenta de novo. */
+  falhouEm: string | null;
 }
 
 export interface RespostaDaConversa {
@@ -50,6 +63,7 @@ export interface EntregaDeAutomacao {
   regra: string;
   evento: EventoDaAutomacao;
   situacao: SituacaoDaEntrega;
+  motivo: MotivoDoNaoEnvio | null;
   texto: string;
   criadaEm: string;
   enviadaEm: string | null;
@@ -81,7 +95,9 @@ export const pausarRegra = (id: string) => requisicao<RegraDeAutomacao>(`/automa
 export const excluirRegra = (id: string) => requisicao<void>(`/automacoes/regras/${seg(id)}`, { metodo: 'DELETE' });
 
 export const paraRevisar = (pagina: number) => requisicao<PaginaDeEntregas>(`/automacoes/revisar?pagina=${pagina}`);
-export const historicoDeEntregas = (pagina: number) => requisicao<PaginaDeEntregas>(`/automacoes/historico?pagina=${pagina}`);
+export const historicoDeEntregas = (filtro: FiltroDoHistorico, pagina: number) =>
+  requisicao<PaginaDeEntregas>(`/automacoes/historico?filtro=${filtro}&pagina=${pagina}`);
+export const proximosDaRegra = (id: string) => requisicao<ProximosDestinatarios>(`/automacoes/regras/${seg(id)}/proximos`);
 export const enviarEntrega = (id: string, texto: string) =>
   requisicao<EntregaDeAutomacao>(`/automacoes/entregas/${seg(id)}/enviar`, { metodo: 'POST', corpo: { texto } });
 export const resolverEntrega = (id: string, manual: boolean) =>

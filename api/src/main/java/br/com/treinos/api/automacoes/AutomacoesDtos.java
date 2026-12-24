@@ -1,5 +1,6 @@
 package br.com.treinos.api.automacoes;
 
+import br.com.treinos.api.automacoes.EntregaDeAutomacao.Motivo;
 import br.com.treinos.api.automacoes.EntregaDeAutomacao.Situacao;
 import br.com.treinos.api.automacoes.RegraDeAutomacao.Modo;
 import br.com.treinos.api.automacoes.RegraDeAutomacao.Publico;
@@ -8,6 +9,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -23,10 +25,11 @@ public final class AutomacoesDtos {
     }
 
     public record RegraResponse(UUID id, String nome, Evento evento, Integer dias, Integer diaDaSemana, int hora, Modo modo,
-                                Publico publico, UUID tagId, List<UUID> alunos, String texto, boolean ativa, long versao) {
+                                Publico publico, UUID tagId, List<UUID> alunos, String texto, boolean ativa, long versao,
+                                Instant falhouEm) {
         static RegraResponse de(RegraDeAutomacao r) {
             return new RegraResponse(r.getId(), r.getNome(), r.getEvento(), r.getDias(), r.getDiaDaSemana(), r.getHora(), r.getModo(),
-                    r.getPublico(), r.getTagId(), r.getAlunos(), r.getTexto(), r.isAtiva(), r.getVersao());
+                    r.getPublico(), r.getTagId(), r.getAlunos(), r.getTexto(), r.isAtiva(), r.getVersao(), r.getFalhouEm());
         }
     }
 
@@ -39,7 +42,8 @@ public final class AutomacoesDtos {
 
     /** Uma linha da equipe: para revisar ou do histórico. {@code telefone} serve ao contato manual (a mesma permissão da ficha). */
     public record Entrega(UUID id, UUID alunoId, String aluno, String telefone, String regra, Evento evento, Situacao situacao,
-                          String texto, Instant criadaEm, Instant enviadaEm, boolean aguardaEquipe, List<Resposta> respostas) {
+                          Motivo motivo, String texto, Instant criadaEm, Instant enviadaEm, boolean aguardaEquipe,
+                          List<Resposta> respostas) {
         @Override
         public String toString() {
             return "Entrega[id=" + id + "]";
@@ -47,6 +51,27 @@ public final class AutomacoesDtos {
     }
 
     public record Pagina(List<Entrega> itens, long total) {
+    }
+
+    /** O que a equipe filtra no histórico. */
+    public enum FiltroDoHistorico { TODAS, RESPOSTAS, NAO_ENVIADAS }
+
+    /** Por que alguém do público não está entre os próximos destinatários. */
+    public enum NaoRecebe { SEM_ACESSO, SEM_TREINO_PUBLICADO, JA_AUSENTE, JA_ENTROU, JA_RECEBEU, SEM_NASCIMENTO }
+
+    /** {@code quando} nulo: depende do aluno (primeiro acesso, concluir um treino). */
+    public record Proximo(UUID alunoId, String aluno, LocalDate quando) {
+        @Override
+        public String toString() {
+            return "Proximo[alunoId=" + alunoId + "]";
+        }
+    }
+
+    public record Fora(NaoRecebe motivo, int total) {
+    }
+
+    /** Os primeiros da fila ({@code itens}), quantos são ao todo e quem fica de fora. */
+    public record Proximos(List<Proximo> itens, int total, List<Fora> fora) {
     }
 
     /** O que o aluno vê: só o que foi enviado a ele, sem o nome da regra. */

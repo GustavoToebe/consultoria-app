@@ -7,13 +7,16 @@ import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.alunos.TelefoneDoAluno;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.automacoes.AutomacoesDtos.Entrega;
+import br.com.treinos.api.automacoes.AutomacoesDtos.FiltroDoHistorico;
 import br.com.treinos.api.automacoes.AutomacoesDtos.Mensagem;
 import br.com.treinos.api.automacoes.AutomacoesDtos.MensagemExportada;
 import br.com.treinos.api.automacoes.AutomacoesDtos.Pagina;
+import br.com.treinos.api.automacoes.AutomacoesDtos.Proximos;
 import br.com.treinos.api.automacoes.AutomacoesDtos.RegraRequest;
 import br.com.treinos.api.automacoes.AutomacoesDtos.RegraResponse;
 import br.com.treinos.api.automacoes.AutomacoesDtos.ResponderRequest;
 import br.com.treinos.api.automacoes.AutomacoesDtos.Resposta;
+import br.com.treinos.api.automacoes.EntregaDeAutomacao.Motivo;
 import br.com.treinos.api.automacoes.EntregaDeAutomacao.Situacao;
 import br.com.treinos.api.automacoes.RegraDeAutomacao.Publico;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
@@ -31,6 +34,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -58,6 +63,7 @@ public class AutomacoesService {
     private final RespostaDeAutomacaoRepository respostas;
     private final AutomacoesRepositorio gravacao;
     private final CandidatosDaAutomacao candidatos;
+    private final ProximosDaAutomacao proximos;
     private final AlunoRepository alunos;
     private final TagAlunoRepository tags;
     private final AvisosDaEquipe equipe;
@@ -66,13 +72,15 @@ public class AutomacoesService {
     private final ConsultoriaRepository consultorias;
 
     AutomacoesService(RegraDeAutomacaoRepository regras, EntregaDeAutomacaoRepository entregas, RespostaDeAutomacaoRepository respostas,
-                      AutomacoesRepositorio gravacao, CandidatosDaAutomacao candidatos, AlunoRepository alunos, TagAlunoRepository tags,
+                      AutomacoesRepositorio gravacao, CandidatosDaAutomacao candidatos, ProximosDaAutomacao proximos,
+                      AlunoRepository alunos, TagAlunoRepository tags,
                       AvisosDaEquipe equipe, PushService sino, Auditoria auditoria, ConsultoriaRepository consultorias) {
         this.regras = regras;
         this.entregas = entregas;
         this.respostas = respostas;
         this.gravacao = gravacao;
         this.candidatos = candidatos;
+        this.proximos = proximos;
         this.alunos = alunos;
         this.tags = tags;
         this.equipe = equipe;
@@ -86,6 +94,12 @@ public class AutomacoesService {
     @Transactional(readOnly = true)
     public List<RegraResponse> regras() {
         return regras.emOrdem().stream().map(RegraResponse::de).toList();
+    }
+
+    /** Quem receberia a seguir, ligada ou não. Não grava nem envia nada. */
+    @Transactional(readOnly = true)
+    public Proximos proximos(UUID id) {
+        return proximos.de(regra(id), LocalDateTime.now(Fuso.BRASILIA));
     }
 
     @Transactional
@@ -112,7 +126,7 @@ public class AutomacoesService {
         definir(regra, r);
         boolean desliga = regra.isAtiva() && !antes.equals(regra.alcance());
         if (desliga) {
-            desligar(regra);
+            desligar(regra, Motivo.REGRA_ALTERADA);
         }
         regras.saveAndFlush(regra);
         auditar("AUTOMACAO_ALTERADA", regra, desliga ? "Alterou e desligou uma automação." : "Alterou uma automação.");
@@ -142,7 +156,7 @@ public class AutomacoesService {
         travarConsultoria();
         RegraDeAutomacao regra = regra(id);
         if (regra.isAtiva()) {
-            desligar(regra);
+            desligar(regra, Motivo.REGRA_PAUSADA);
             regras.saveAndFlush(regra);
             auditar("AUTOMACAO_PAUSADA", regra, "Pausou uma automação.");
         }
@@ -175,9 +189,9 @@ public class AutomacoesService {
                 .forEach(c -> gravacao.inserir(consultoriaId, regra.getId(), c.aluno().getId(), c.ocorrencia(), Situacao.IGNORADA, ""));
     }
 
-    private void desligar(RegraDeAutomacao regra) {
+    private void desligar(RegraDeAutomacao regra, Motivo motivo) {
         regra.pausar();
-        entregas.findByRegraIdAndSituacao(regra.getId(), Situacao.PENDENTE).forEach(e -> e.encerrar(Situacao.CANCELADA, null));
+        entregas.findByRegraIdAndSituacao(regra.getId(), Situacao.PENDENTE).forEach(e -> e.cancelar(motivo));
     }
 
     /** Antes de ler regra, entrega ou aluno: a mesma trava e ordem da anonimização; a rotina e a equipe não se cruzam. */
@@ -237,18 +251,27 @@ public class AutomacoesService {
     }
 
     @Transactional(readOnly = true)
-    public Pagina historico(int pagina) {
-        return pagina(entregas.historico(AlunosDoEscopo.responsavel(false, null), PageRequest.of(Math.max(0, pagina), POR_PAGINA)));
+    public Pagina historico(FiltroDoHistorico filtro, int pagina) {
+        EnumSet<Situacao> situacoes = filtro == FiltroDoHistorico.NAO_ENVIADAS
+                ? EnumSet.of(Situacao.CANCELADA, Situacao.DESCARTADA, Situacao.MANUAL)
+                : EnumSet.complementOf(EnumSet.of(Situacao.IGNORADA));
+        return pagina(entregas.historico(AlunosDoEscopo.responsavel(false, null), situacoes, filtro == FiltroDoHistorico.RESPOSTAS,
+                PageRequest.of(Math.max(0, pagina), POR_PAGINA)));
     }
 
-    /** Envia o aviso revisado. Confere de novo na hora: regra ligada, aluno no público e, em "sem treino", o mesmo episódio. */
-    @Transactional
+    /**
+     * Envia o aviso revisado. Confere de novo na hora: regra ligada, aluno no público e, em "sem treino", o mesmo episódio. O que
+     * não vale mais já sai da fila aqui (por isso o conflito não desfaz a transação).
+     */
+    @Transactional(noRollbackFor = ConflictException.class)
     public Feito enviar(UUID id, String texto, UUID eu) {
         travarConsultoria();
         EntregaDeAutomacao e = pendente(id);
         RegraDeAutomacao regra = regra(e.getRegraId());
         Aluno aluno = aluno(e.getAlunoId());
-        if (!candidatos.aindaVale(regra, aluno, e.getOcorrencia())) {
+        Motivo motivo = candidatos.porQueNaoVale(regra, aluno, e.getOcorrencia());
+        if (motivo != null) {
+            e.cancelar(motivo);
             throw new ConflictException("Este aviso não vale mais: o aluno voltou a treinar, saiu do público ou a regra foi pausada.",
                     "AVISO_NAO_VALE_MAIS");
         }
@@ -325,7 +348,7 @@ public class AutomacoesService {
         return lista.stream().map(e -> {
             RegraDeAutomacao regra = dasRegras.get(e.getRegraId());
             return new Entrega(e.getId(), e.getAlunoId(), dosAlunos.get(e.getAlunoId()).getNome(), telefones.get(e.getAlunoId()),
-                    regra.getNome(), regra.getEvento(), e.getSituacao(), e.getTexto(), e.getCriadaEm(), e.getEnviadaEm(),
+                    regra.getNome(), regra.getEvento(), e.getSituacao(), e.getMotivo(), e.getTexto(), e.getCriadaEm(), e.getEnviadaEm(),
                     e.isAguardaEquipe(), conversas.getOrDefault(e.getId(), List.of()));
         }).toList();
     }

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { enviarEntrega, marcarEntregaVista, resolverEntrega, responderEntrega, type EntregaDeAutomacao } from '../../api/automacoes';
-import { MAXIMO_DA_MENSAGEM, SITUACAO_DA_ENTREGA } from '../../dominio/automacoes';
+import { MAXIMO_DA_MENSAGEM, motivoDaEntrega, SITUACAO_DA_ENTREGA } from '../../dominio/automacoes';
 import { dataHoraParaTela } from '../../dominio/formatos';
 import { linkDoWhatsApp } from '../../dominio/telefone';
 import { CaixaDeResposta, Respostas } from '../../mensagens/Conversa';
@@ -14,6 +14,7 @@ import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
 import { Cartao } from '../../ui/Cartao';
 import { textoDoErro } from '../../ui/erros';
+import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 
@@ -27,6 +28,10 @@ export function CartaoDaEntrega({ entrega, podeAgir, aoMudar }: { entrega: Entre
   const [ocupado, setOcupado] = useState<'enviar' | 'manual' | 'descartar' | 'vista' | null>(null);
   const whatsapp = linkDoWhatsApp(entrega.telefone, texto);
   const situacao = SITUACAO_DA_ENTREGA[entrega.situacao];
+  const motivo = motivoDaEntrega(entrega);
+  // Quem abriu o WhatsApp para este aviso só envia no app confirmando: a mesma mensagem não sai em dois canais sem querer.
+  const [abriuWhatsapp, setAbriuWhatsapp] = useState(false);
+  const [confirmando, setConfirmando] = useState(false);
 
   const fazer = (acao: NonNullable<typeof ocupado>, chamada: () => Promise<unknown>, sucesso: string) => {
     if (ocupado) return;
@@ -38,19 +43,26 @@ export function CartaoDaEntrega({ entrega, podeAgir, aoMudar }: { entrega: Entre
     );
   };
 
+  const enviar = () => { setConfirmando(false); fazer('enviar', () => enviarEntrega(entrega.id, texto.trim()), 'Mensagem enviada.'); };
+
   return (
     <Cartao titulo={entrega.aluno} descricao={`${entrega.regra} · ${dataHoraParaTela(entrega.enviadaEm ?? entrega.criadaEm)}`} nivel={3} preencher style={estilos.cartao}
       aoLadoDoTitulo={entrega.aguardaEquipe ? <Selo texto="Resposta nova" tipo="atencao" /> : <Selo texto={situacao.texto} tipo={situacao.tipo} />}>
       <View style={estilos.corpo}>
+        {motivo ? <Texto variante="suave">{motivo}</Texto> : null}
         {entrega.situacao === 'PENDENTE' && podeAgir ? (
           <>
             <Campo rotulo="Mensagem (revise antes de enviar)" valor={texto} aoMudar={setTexto} linhas={3} maxLength={MAXIMO_DA_MENSAGEM} />
             <View style={estilos.acoes}>
               <Botao rotulo="Enviar no app" carregando={ocupado === 'enviar'} desabilitado={!texto.trim()} motivo={!texto.trim() ? 'Escreva a mensagem.' : undefined}
-                aoTocar={() => fazer('enviar', () => enviarEntrega(entrega.id, texto.trim()), 'Mensagem enviada.')} />
+                aoTocar={() => (abriuWhatsapp ? setConfirmando(true) : enviar())} />
               {whatsapp ? (
                 <Botao rotulo="Abrir no WhatsApp" tipo="secundario"
-                  aoTocar={() => { void abrirLinkExterno(whatsapp).then((abriu) => { if (!abriu) avisar('Não foi possível abrir o WhatsApp.', 'perigo'); }); }} />
+                  aoTocar={() => {
+                    void abrirLinkExterno(whatsapp).then((abriu) => {
+                      if (abriu) setAbriuWhatsapp(true); else avisar('Não foi possível abrir o WhatsApp.', 'perigo');
+                    });
+                  }} />
               ) : null}
               <Botao rotulo="Já contatei por fora" tipo="secundario" carregando={ocupado === 'manual'}
                 aoTocar={() => fazer('manual', () => resolverEntrega(entrega.id, true), 'Marcado como contato feito por fora.')} />
@@ -72,6 +84,9 @@ export function CartaoDaEntrega({ entrega, podeAgir, aoMudar }: { entrega: Entre
           <Botao rotulo="Abrir ficha" tipo="fantasma" aoTocar={() => router.navigate(`/treinador/alunos/${entrega.alunoId}` as Href)} />
         </View>
       </View>
+      <PainelConfirmacao visivel={confirmando} titulo="Enviar também no app?"
+        mensagem="Você abriu o WhatsApp para este aviso. Se já mandou por lá, marque como contato feito por fora: enviando no app, o aluno recebe nos dois."
+        rotuloConfirmar="Enviar também no app" aoConfirmar={enviar} aoCancelar={() => setConfirmando(false)} />
     </Cartao>
   );
 }

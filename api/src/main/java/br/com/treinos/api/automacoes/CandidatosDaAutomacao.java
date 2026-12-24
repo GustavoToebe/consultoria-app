@@ -5,6 +5,7 @@ import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.AniversariantesService;
 import br.com.treinos.api.auth.Usuario;
 import br.com.treinos.api.auth.UsuarioRepository;
+import br.com.treinos.api.automacoes.EntregaDeAutomacao.Motivo;
 import br.com.treinos.api.execucao.ExecucaoSerieRepository;
 import br.com.treinos.api.painel.SemRegistroService;
 import br.com.treinos.api.sessoesconcluidas.SessaoConcluidaRepository;
@@ -61,7 +62,12 @@ class CandidatosDaAutomacao {
 
     /** O público da regra entre os que podem receber, em ordem de nome. */
     List<Aluno> publico(RegraDeAutomacao regra) {
-        List<Aluno> todos = alunos.ativosDoEscopo(null).stream().filter(CandidatosDaAutomacao::recebe).toList();
+        return alvo(regra).stream().filter(CandidatosDaAutomacao::recebe).toList();
+    }
+
+    /** Os ativos que a regra mira, com ou sem acesso ao app. */
+    List<Aluno> alvo(RegraDeAutomacao regra) {
+        List<Aluno> todos = alunos.ativosDoEscopo(null);
         if (regra.getPublico() == RegraDeAutomacao.Publico.TODOS) {
             return todos;
         }
@@ -110,13 +116,25 @@ class CandidatosDaAutomacao {
         };
     }
 
-    /** A conferência de novo, antes do envio revisado: a regra ligada, o aluno no público e, em "sem treino", o mesmo episódio. */
-    boolean aindaVale(RegraDeAutomacao regra, Aluno aluno, String ocorrencia) {
+    /** Saiu do público: por ter perdido o acesso ou por não ser mais mirado. */
+    Motivo porQueSaiu(UUID alunoId) {
+        return alunos.findById(alunoId).filter(CandidatosDaAutomacao::recebe).isPresent() ? Motivo.FORA_DO_PUBLICO : Motivo.SEM_ACESSO;
+    }
+
+    /**
+     * A conferência de novo, antes do envio revisado: a regra ligada, o aluno no público e, em "sem treino", o mesmo episódio.
+     * Nulo quando o aviso ainda vale.
+     */
+    Motivo porQueNaoVale(RegraDeAutomacao regra, Aluno aluno, String ocorrencia) {
         if (!regra.isAtiva()) {
-            return false;
+            return Motivo.REGRA_PAUSADA;
         }
         List<Aluno> so = publico(regra).stream().filter(a -> a.getId().equals(aluno.getId())).toList();
-        return !so.isEmpty() && (regra.getEvento() != Evento.SEM_TREINO
-                || de(regra, so, LocalDate.now(Fuso.BRASILIA)).stream().anyMatch(c -> c.ocorrencia().equals(ocorrencia)));
+        if (so.isEmpty()) {
+            return porQueSaiu(aluno.getId());
+        }
+        return regra.getEvento() == Evento.SEM_TREINO
+                && de(regra, so, LocalDate.now(Fuso.BRASILIA)).stream().noneMatch(c -> c.ocorrencia().equals(ocorrencia))
+                ? Motivo.VOLTOU_A_TREINAR : null;
     }
 }

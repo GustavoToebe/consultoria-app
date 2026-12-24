@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { EuResponse } from '../src/api/tipos';
 import { fixarHoje } from './aluno';
-import { ALUNO, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso } from './api-falsa';
+import { ALUNO, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso, type RespostasApi } from './api-falsa';
 import { MENSAGENS, PARA_REVISAR, REGRAS, ROTAS_AUTOMACOES } from './sem-faixa-vazia/dados-b/automacoes';
 
 /**
@@ -21,7 +21,7 @@ const foto = async (page: Page, nome: string) => {
 const semRolagemLateral = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 const gravacoes = (pedidos: PedidoFalso[]) => pedidos.filter((p) => p.metodo !== 'GET' && p.caminho.startsWith('/automacoes'));
 
-async function abrirEquipe(page: Page, largura: number, caminho = '/treinador/automacoes') {
+async function abrirEquipe(page: Page, largura: number, caminho = '/treinador/automacoes', outras: RespostasApi = {}) {
   await page.setViewportSize({ width: largura, height: 900 });
   await fixarHoje(page);
   const api = await simularApi(page, {
@@ -33,6 +33,7 @@ async function abrirEquipe(page: Page, largura: number, caminho = '/treinador/au
     'POST /automacoes/regras/rg2/ativar': { corpo: { ...REGRAS[1], ativa: true } },
     'POST /automacoes/regras': { corpo: { ...REGRAS[1], id: 'rg9' } },
     'PUT /automacoes/regras/rg1': { corpo: { ...REGRAS[0], ativa: false, versao: 2 } },
+    ...outras,
   });
   await page.goto(caminho);
   await expect(page.getByRole('heading', { level: 1, name: 'Automações' })).toBeVisible();
@@ -58,6 +59,51 @@ for (const largura of LARGURAS) {
     expect(api.errosDaPagina).toEqual([]);
   });
 }
+
+for (const [largura, tema] of [[390, 'CLARO'], [390, 'ESCURO'], [1280, 'CLARO'], [1280, 'ESCURO']] as const) {
+  test(`quem recebe o quê e quando em ${largura} px (${tema}): destinatários, dois avisos e motivo do não envio`, async ({ page }) => {
+    await page.addInitScript(([id, t]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: t })), [TREINADOR.id, tema] as const);
+    const api = await abrirEquipe(page, largura, '/treinador/automacoes?aba=regras');
+    await expect(page.getByText('Quem recebe', { exact: true }).first()).toBeVisible();
+    await page.getByRole('button', { name: 'Ver destinatários de Aluno sem treinar' }).click();
+    await expect(page.getByText('Aluno Previsto 01 · 20/10/2026, se não treinar até lá')).toBeVisible();
+    await expect(page.getByText('Não recebem: 2 sem acesso ao app.')).toBeVisible();
+    await foto(page, `automacoes-destinatarios-${largura}-${tema}`);
+    await page.getByRole('button', { name: 'Pausar Aluno sem treinar' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Cancelar' }).click();
+    await page.getByRole('button', { name: 'Ligar Boas-vindas' }).click();
+    const dialogo = page.getByRole('alertdialog', { name: 'Ligar a automação?' });
+    await expect(dialogo.getByText('Não recebem: 3 já entraram no app.')).toBeVisible();
+    await foto(page, `automacoes-ligar-${largura}-${tema}`);
+    await dialogo.getByRole('button', { name: 'Cancelar' }).click();
+    await page.getByRole('radio', { name: 'Histórico' }).or(page.getByRole('button', { name: 'Histórico', exact: true })).first().click();
+    await expect(page.getByText(/a ausência foi encerrada/)).toBeVisible();
+    expect(await semRolagemLateral(page)).toBe(true);
+    await foto(page, `automacoes-historico-${largura}-${tema}`);
+    expect(gravacoes(api.pedidos)).toEqual([]);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+}
+
+test('falha da regra aparece no painel e dois canais para a mesma ausência pedem escolha', async ({ page }) => {
+  await page.addInitScript(() => { window.open = () => window; });
+  const api = await abrirEquipe(page, 390, '/treinador/automacoes', {
+    'GET /automacoes/regras': { corpo: [{ ...REGRAS[0], ativa: false }, { ...REGRAS[2], falhouEm: '2026-10-18T12:00:00Z' }] },
+  });
+  await expect(page.getByText('Uma automação falhou')).toBeVisible();
+  await page.getByRole('button', { name: 'Abrir no WhatsApp' }).first().click();
+  await page.getByRole('button', { name: 'Enviar no app' }).first().click();
+  const doisCanais = page.getByRole('alertdialog', { name: 'Enviar também no app?' });
+  await expect(doisCanais).toBeVisible();
+  await doisCanais.getByRole('button', { name: 'Cancelar' }).click();
+  await page.goto('/treinador/automacoes?aba=regras');
+  await page.getByRole('button', { name: 'Ligar Aluno sem treinar' }).click();
+  const ligar = page.getByRole('alertdialog', { name: 'Ligar a automação?' });
+  await expect(ligar.getByRole('button', { name: 'Ligar os dois' })).toBeVisible();
+  await expect(ligar.getByText(/Aviso para quem sumiu também está ligado/)).toBeVisible();
+  await foto(page, 'automacoes-ligar-dois-avisos-390');
+  expect(gravacoes(api.pedidos)).toEqual([]);
+});
 
 test('enviar o aviso revisado e ligar uma regra só com confirmação', async ({ page }) => {
   const api = await abrirEquipe(page, 1280);

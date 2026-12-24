@@ -1,4 +1,7 @@
-import type { DadosDaRegra, EventoDaAutomacao, ModoDaAutomacao, PublicoDaAutomacao, RegraDeAutomacao, SituacaoDaEntrega } from '../api/automacoes';
+import type {
+  DadosDaRegra, EntregaDeAutomacao, EventoDaAutomacao, ModoDaAutomacao, NaoRecebe, PublicoDaAutomacao, RegraDeAutomacao, SituacaoDaEntrega,
+} from '../api/automacoes';
+import { dataParaTela } from './formatos';
 
 /** Regra pura das Automações (passo 3A). A API valida tudo de novo; aqui é a tela e a prévia. */
 
@@ -14,10 +17,16 @@ export const EVENTOS: readonly { valor: EventoDaAutomacao; rotulo: string }[] = 
   { valor: 'ANIVERSARIO', rotulo: 'Aniversário' },
 ];
 
-export const MODOS: readonly { valor: ModoDaAutomacao; rotulo: string }[] = [
-  { valor: 'REVISAR', rotulo: 'Revisar antes de enviar' },
-  { valor: 'AUTOMATICO', rotulo: 'Enviar sozinho pelo app' },
+export const MODOS: readonly { valor: ModoDaAutomacao; titulo: string; descricao: string }[] = [
+  {
+    valor: 'REVISAR', titulo: 'Rascunho para revisar',
+    descricao: 'Aviso privado só para a equipe, com o texto sugerido. O aluno não recebe nada até alguém enviar.',
+  },
+  { valor: 'AUTOMATICO', titulo: 'Envio automático', descricao: 'Sai sozinho com o texto da mensagem, que você aprova ao ligar.' },
 ];
+
+/** O único canal das automações. WhatsApp é contato à mão, na revisão. */
+export const CANAL = 'Mensagem no app. O celular só avisa "Nova mensagem" se o aluno permitir notificações.';
 
 export const PUBLICOS: readonly { valor: PublicoDaAutomacao; rotulo: string }[] = [
   { valor: 'TODOS', rotulo: 'Todos os alunos ativos' },
@@ -161,12 +170,50 @@ export function textoDoEvento(r: Pick<RegraDeAutomacao, 'evento' | 'dias' | 'dia
   return EVENTOS.find((e) => e.valor === r.evento)!.rotulo;
 }
 
-export function resumoDaRegra(r: RegraDeAutomacao, turma?: string | null): string {
-  const publico = r.publico === 'TODOS' ? 'todos os alunos ativos'
-    : r.publico === 'TAG' ? `turma ${turma ?? 'removida'}`
-      : r.alunos.length === 1 ? '1 aluno' : `${r.alunos.length} alunos`;
-  const modo = r.modo === 'REVISAR' ? 'você revisa antes' : 'envia sozinho';
-  return `${textoDoEvento(r)} · ${publico} · ${modo} · a partir das ${r.hora}h`;
+/** "Quem recebe o quê e quando?": quem. */
+export function quemRecebe(r: Pick<RegraDeAutomacao, 'publico' | 'alunos'>, turma?: string | null): string {
+  if (r.publico === 'TODOS') return 'Todos os alunos ativos com acesso ao app';
+  if (r.publico === 'TAG') return `Turma ${turma ?? 'removida'}`;
+  return r.alunos.length === 1 ? '1 aluno escolhido' : `${r.alunos.length} alunos escolhidos`;
+}
+
+export function quandoRecebe(r: Pick<RegraDeAutomacao, 'evento' | 'dias' | 'diaDaSemana' | 'hora'>): string {
+  return `${textoDoEvento(r)}, das ${r.hora}h às 21h (Brasília)`;
+}
+
+/** A linha de um dos próximos destinatários. */
+export function quandoDoProximo(quando: string | null, evento: EventoDaAutomacao): string {
+  if (quando) return evento === 'SEM_TREINO' ? `${dataParaTela(quando)}, se não treinar até lá` : dataParaTela(quando);
+  return evento === 'BOAS_VINDAS' ? 'no primeiro acesso' : 'quando concluir um treino';
+}
+
+/** Singular e plural. */
+const NAO_RECEBE: Record<NaoRecebe, [string, string]> = {
+  SEM_ACESSO: ['sem acesso ao app', 'sem acesso ao app'],
+  SEM_TREINO_PUBLICADO: ['sem treino publicado', 'sem treino publicado'],
+  JA_AUSENTE: ['já está ausente (só a próxima ausência avisa)', 'já estão ausentes (só a próxima ausência avisa)'],
+  JA_ENTROU: ['já entrou no app', 'já entraram no app'],
+  JA_RECEBEU: ['já tem este aviso', 'já têm este aviso'],
+  SEM_NASCIMENTO: ['sem data de nascimento', 'sem data de nascimento'],
+};
+
+export const textoDeQuemFica = (motivo: NaoRecebe, total: number) => `${total} ${NAO_RECEBE[motivo][total === 1 ? 0 : 1]}`;
+
+/** Por que não saiu e o que acontece depois; nulo quando foi enviada. */
+export function motivoDaEntrega(e: Pick<EntregaDeAutomacao, 'situacao' | 'motivo'>): string | null {
+  if (e.situacao === 'PENDENTE') return 'Rascunho: o aluno ainda não recebeu. Só sai se alguém enviar.';
+  if (e.situacao === 'DESCARTADA') return 'Não enviada: a equipe descartou. Não há nova tentativa.';
+  if (e.situacao === 'MANUAL') return 'Não enviada pelo app: o contato foi feito por fora. Não há nova tentativa.';
+  if (e.situacao !== 'CANCELADA') return null;
+  switch (e.motivo) {
+    case 'VOLTOU_A_TREINAR': return 'Não enviada: o aluno voltou a treinar e a ausência foi encerrada. Uma nova ausência gera outro aviso.';
+    case 'FORA_DO_PUBLICO': return 'Não enviada: o aluno saiu do público. Sem nova tentativa enquanto estiver fora.';
+    case 'SEM_ACESSO': return 'Não enviada: o aluno está inativo ou sem acesso ao app. Sem nova tentativa enquanto estiver assim.';
+    case 'REGRA_PAUSADA': return 'Não enviada: a automação foi pausada. Ao religar, só volta como rascunho, se ainda valer.';
+    case 'REGRA_ALTERADA': return 'Não enviada: a automação mudou e foi desligada. Ao religar, só volta como rascunho, se ainda valer.';
+    case 'SUBSTITUIDA': return 'Não enviada: a pergunta mais nova substituiu esta.';
+    default: return 'Não enviada: cancelada antes do envio.';
+  }
 }
 
 export const SITUACAO_DA_ENTREGA: Record<SituacaoDaEntrega, { texto: string; tipo: 'sucesso' | 'atencao' | 'neutro' }> = {
