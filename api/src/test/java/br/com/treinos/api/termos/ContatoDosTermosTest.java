@@ -79,8 +79,8 @@ class ContatoDosTermosTest {
     void notaInternaSaiDoTextoEFicaSoNaListaDaEquipeSemMexerNoTextoEmVolta() {
         String aviso = Termos.documentos("X").get(1).texto();
         assertThat(aviso).doesNotContain("REVISAR COM ADVOGADO", "base legal da transferência", "base legal e transferência")
-                .contains("não é enviado.\n\n**Assistente por inteligência artificial.**")
-                .contains("citar valores ou pagamentos.\n\n**Google Agenda (opcional, só a equipe).**")
+                .contains("Conta >\nPrivacidade.\n\n**Assistente e inteligência artificial**")
+                .contains("montando o seu plano sem ele.\n\n**Google Agenda (opcional, só a equipe).**")
                 .contains("inclusive os requisitos de uso limitado.\n\n## 6.")
                 .contains("feita com as\nmedidas de segurança descritas abaixo.\n\n## 7.");
         // Na ordem do texto: §5 (importação assistida, assistente, saúde, valores e Google Agenda) e depois §6 (servidor no Canadá).
