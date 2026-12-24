@@ -84,6 +84,41 @@ class ExtratorXlsxCsvTest {
     }
 
     @Test
+    void textoCompartilhadoRepetidoParaNoTetoDeCaracteres() throws IOException {
+        StringBuilder linhas = new StringBuilder();
+        for (int l = 1; l <= 100; l++) {
+            linhas.append("<row r=\"").append(l).append("\">").append("<c t=\"s\"><v>0</v></c>".repeat(10)).append("</row>");
+        }
+        byte[] xlsx;
+        try (ByteArrayOutputStream out = new ByteArrayOutputStream(); ZipOutputStream zos = new ZipOutputStream(out)) {
+            escreverEntrada(zos, "xl/workbook.xml", "<workbook xmlns:r=\"urn:r\"><sheets><sheet name=\"A\" r:id=\"rId1\"/></sheets></workbook>");
+            escreverEntrada(zos, "xl/_rels/workbook.xml.rels",
+                    "<Relationships><Relationship Id=\"rId1\" Target=\"worksheets/sheet1.xml\"/></Relationships>");
+            escreverEntrada(zos, "xl/sharedStrings.xml", "<sst><si><t>" + "a".repeat(4000) + "</t></si></sst>");
+            escreverEntrada(zos, "xl/worksheets/sheet1.xml", "<worksheet><sheetData>" + linhas + "</sheetData></worksheet>");
+            zos.finish();
+            xlsx = out.toByteArray();
+        }
+
+        ResultadoExtracao res = ExtratorXlsxCsv.extrair("grande.xlsx", xlsx);
+
+        // o teto é do texto das células; os separadores ficam por fora
+        assertThat(res.textoCompleto().length()).isLessThanOrEqualTo(ExtratorXlsxCsv.CARACTERES_MAXIMOS + 5000);
+        assertThat(res.metadados()).containsEntry("cobertura", "PARCIAL");
+    }
+
+    @Test
+    void csvDe900KbNuncaECortado() {
+        byte[] csv = ("1;".repeat(99) + "1\n").repeat(4600).getBytes(StandardCharsets.UTF_8);
+        assertThat(csv.length).isGreaterThan(900_000).isLessThanOrEqualTo(900 * 1024);
+
+        ResultadoExtracao res = ExtratorXlsxCsv.extrair("longa.csv", csv);
+
+        assertThat(res.textoCompleto().length()).isGreaterThan(ExtratorXlsxCsv.CARACTERES_MAXIMOS);
+        assertThat(res.metadados()).containsEntry("cobertura", "COMPLETA");
+    }
+
+    @Test
     void planilhaSemConteudoMarcaCoberturaSemTexto() throws IOException {
         byte[] xlsxVazio = criarXlsxFicticio(false);
 

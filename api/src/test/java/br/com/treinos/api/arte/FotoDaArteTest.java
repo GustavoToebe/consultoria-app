@@ -9,6 +9,8 @@ import org.junit.jupiter.api.Test;
 import javax.imageio.ImageIO;
 import java.awt.Color;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -92,5 +94,24 @@ class FotoDaArteTest {
         // Dado de aluno não vai para o disco: o cache do ImageIO (padrão do JDK) cria arquivo temporário. Quem o desliga é a carga deste bean.
         Class.forName(ComparacaoDeFotosService.class.getName(), true, getClass().getClassLoader());
         assertThat(ImageIO.getUseCache()).isFalse();
+    }
+
+    @Test
+    void fotoEstreitaEAltaEReduzidaJaNaDecodificacaoPeloLadoMaior() throws Exception {
+        // Linhas alternadas preta e branca: saltando de 4 em 4 só entram as pretas; decodificada inteira e reduzida, viraria cinza.
+        BufferedImage listras = new BufferedImage(100, 1600, BufferedImage.TYPE_INT_RGB);
+        for (int y = 1; y < 1600; y += 2) {
+            for (int x = 0; x < 100; x++) {
+                listras.setRGB(x, y, Color.WHITE.getRGB());
+            }
+        }
+        var png = new ByteArrayOutputStream();
+        ImageIO.write(listras, "png", png);
+
+        BufferedImage saida = ImageIO.read(new ByteArrayInputStream(FotoDaArte.reduzida(png.toByteArray(), 400)));
+
+        assertThat(saida.getWidth()).isEqualTo(25);
+        assertThat(saida.getHeight()).isEqualTo(400);
+        assertThat(new Color(saida.getRGB(12, 200)).getRed()).isLessThan(40);
     }
 }
