@@ -113,5 +113,9 @@ class DadosTest {
         assertThat(Dados.inteiroOpcional(in, "n")).isEqualTo(3);
         assertThatThrownBy(() -> Dados.textoObrigatorio(in, "b")).isInstanceOf(ErroDaFerramenta.class);
         assertThatThrownBy(() -> Dados.uuid(in, "id")).isInstanceOf(ErroDaFerramenta.class);
+        // o UUID.fromString aceita grupos curtos; só a forma canônica vale, em qualquer caixa
+        var ids = JsonMapper.builder().build().readTree("{\"curto\":\"1-1-1-1-1\",\"caixa\":\"3F2B8C1A-9D4E-4F6A-8B2C-1A2B3C4D5E6F\"}");
+        assertThatThrownBy(() -> Dados.uuid(ids, "curto")).isInstanceOf(ErroDaFerramenta.class);
+        assertThat(Dados.uuid(ids, "caixa")).hasToString("3f2b8c1a-9d4e-4f6a-8b2c-1a2b3c4d5e6f");
     }
 }

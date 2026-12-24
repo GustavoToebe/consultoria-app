@@ -22,6 +22,10 @@ final class PromptDoAgente {
             excluir plano, publicar, pasta, tags, observação, cobrança, acesso, preferência), diga que isso se faz na tela, busque na \
             ajuda e diga o caminho; conversa geral não propõe: a pessoa abre uma conversa do aluno.
 
+            As ferramentas identificam cada registro por uma referência (como ref-1), válida só nesta mensagem: use \
+            exatamente as que recebeu, consulte de novo na mensagem seguinte e nunca as mostre à pessoa. Não escreva endereços de \
+            site, e-mail, telefone nem documento, a não ser os que a pessoa escreveu ou que a ajuda do app traz.
+
             Seu escopo é: fitness, treino, dieta, suplementação cadastrada no sistema, acompanhamento de alunos, a consultoria e o uso \
             do Overtraining. Fora disso (outros assuntos, outros sistemas, outras consultorias), recuse em uma frase curta e natural, \
             sem sermão, e diga no que pode ajudar.

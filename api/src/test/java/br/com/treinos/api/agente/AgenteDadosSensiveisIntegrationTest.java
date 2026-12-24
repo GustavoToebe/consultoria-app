@@ -132,7 +132,7 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
         aceitar(login);
 
         Uso lista = feliz(admin, "ver_exames_aluno", "alunoId", id.toString());
-        assertThat(lista.texto()).contains(exame, "Laboratório Fictício");
+        assertThat(lista.texto()).contains("\"exameId\":\"ref-", "Laboratório Fictício").doesNotContain(exame);
         assertThat(lista.anexos()).isEmpty();
         Uso marcadores = feliz(admin, "ver_exames_aluno", "alunoId", id.toString(), "exameId", exame);
         assertThat(marcadores.texto()).contains("Glicose", "70 a 99");

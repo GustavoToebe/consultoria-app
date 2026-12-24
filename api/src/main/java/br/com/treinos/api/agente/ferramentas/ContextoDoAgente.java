@@ -58,6 +58,8 @@ public final class ContextoDoAgente {
     private PreferenciaSalva preferenciaSalva;
     private UUID propostaId;
     private Previa previa;
+    private final ReferenciasDoTurno referencias = new ReferenciasDoTurno();
+    private boolean somenteConsulta;
 
     /**
      * {@code textoDoTurno}: o que o treinador escreveu NESTA mensagem (não o histórico nem o que o modelo leu de volta).
@@ -114,6 +116,19 @@ public final class ContextoDoAgente {
 
     public Set<OperacaoDoAgente.Sensibilidade> sensibilidades() {
         return sensibilidades;
+    }
+
+    public ReferenciasDoTurno referencias() {
+        return referencias;
+    }
+
+    /** O pedido da pessoa não é de alteração, ou o assistente está suspenso para isso: nenhuma ferramenta de proposta roda. */
+    public void soConsultar() {
+        this.somenteConsulta = true;
+    }
+
+    boolean somenteConsulta() {
+        return somenteConsulta;
     }
 
     public Previa previa() {
