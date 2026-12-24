@@ -88,6 +88,8 @@ async function escolherData(page: Page, qual: 'Primeira data' | 'Segunda data', 
 }
 const semRolagemLateral = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
+const cartaoDaAvaliacao = (page: Page) => page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'Avaliação física', exact: true }) });
+
 /** O gráfico desenhado: quantos pontos, se há traço entre eles e quantas linhas (séries). */
 async function desenhoDoGrafico(page: Page, nome: RegExp) {
   const grafico = page.getByRole('img', { name: nome });
@@ -158,8 +160,9 @@ for (const largura of LARGURAS) {
     await expect(page.getByText('−3,0 cm', { exact: true })).toBeVisible();
     await expect(page.getByText('desde 01/07', { exact: true })).toBeVisible();
     expect(await desenhoDoGrafico(page, /^Gráfico de Cintura com 2 datas\. Escala vertical: \d+ a \d+ cm/)).toMatchObject({ pontos: 2, comLinha: true, series: 1 });
-    // 14/12 (texto A): a linha "Escala vertical" saiu da tela (o eixo já mostra); fica só no nome do gráfico.
-    await expect(page.getByText(/^Escala vertical: /)).toHaveCount(0);
+    // 14/12 (texto A): a linha "Escala vertical" saiu da tela (o eixo já mostra); fica só no nome do gráfico. Só neste
+    // cartão: a do Peso continua, e no cartão largo o gráfico dele já está na tela (23/12).
+    await expect(cartaoDaAvaliacao(page).getByText(/^Escala vertical: /)).toHaveCount(0);
 
     // Quadril: só a data medida vira ponto; a outra aparece com "—" na lista.
     await escolherMedida(page, 'Quadril');
@@ -897,7 +900,7 @@ test.describe('avaliação física na ficha: topo, gráfico, tabela das datas e 
     expect(l.y + l.height).toBeLessThanOrEqual(grafico.y + 2);
     expect(Math.abs(l.x + l.width - (grafico.x + grafico.width))).toBeLessThanOrEqual(2);
     await expect(legenda.getByText('Braço esquerdo', { exact: true })).toBeVisible();
-    await expect(page.getByText(/^Escala vertical: /)).toHaveCount(0);
+    await expect(cartaoDaAvaliacao(page).getByText(/^Escala vertical: /)).toHaveCount(0);
     await expect(page.getByText('Direito e esquerdo iguais em todas as avaliações')).toHaveCount(0);
 
     await page.goto('about:blank');

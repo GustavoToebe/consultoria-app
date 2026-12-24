@@ -247,7 +247,9 @@ for (const largura of [390, 1280]) {
 
     await page.getByRole('tab', { name: 'Evolução', exact: true }).click();
     await expect(page.getByText('Lútea · dia 23')).toBeVisible();
-    await page.getByRole('tab', { name: 'Gráfico' }).click();
+    // Em 1280 o gráfico já está ao lado da lista (23/12).
+    if (largura < 1280) await page.getByRole('tab', { name: 'Gráfico' }).click();
+    await expect(page.getByRole('img', { name: /^Gráfico de peso/ })).toBeVisible();
     await expect(page.getByText('Menstrual').first()).toBeVisible();
 
     await page.getByRole('tab', { name: 'Planos', exact: true }).click();
