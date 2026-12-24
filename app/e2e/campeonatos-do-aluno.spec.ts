@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { Desafio, TentativaDoCampeonato } from '../src/api/comunidadeTipos';
 import { sessaoDeAluno } from './aluno';
-import { ALUNO, erroApi, json, simularApi, type RespostasApi } from './api-falsa';
+import { ALUNO, erroApi, json, simularApi, type RespostasApi, voltaAInternet } from './api-falsa';
 
 /** Campeonatos vistos pelo aluno (regras, inscrição, envio da marca com vídeo, decisão, placar e medalha), com a API e o bucket simulados. Só dados fictícios. */
 const BUCKET = 'https://bucket.exemplo.invalid';
@@ -186,7 +186,7 @@ test('o bucket recusa: nada se perde e a mesma tentativa é reenviada; sem inter
   await envio.getByRole('button', { name: 'Fechar', exact: true }).last().click();
   await expect(page.getByRole('button', { name: /^Sair do campeonato/ })).toBeDisabled();
   await page.context().setOffline(false);
-  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await voltaAInternet(page); // o NetInfo ouve `connection`, que o `setOffline` nem sempre avisa na volta
 
   await page.getByRole('button', { name: 'Enviar marca' }).click();
   await expect(envio.getByLabel(/^Carga/)).toHaveValue('70');
