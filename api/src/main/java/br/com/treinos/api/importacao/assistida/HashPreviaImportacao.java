@@ -23,7 +23,13 @@ final class HashPreviaImportacao {
         sb.append("rev=").append(sessao.getRevisao()).append(';');
         grupos.stream()
                 .sorted(Comparator.comparing(GrupoImportavel::id))
-                .forEach(g -> sb.append(g.id()).append('|')
+                // O toString destes registros é omitido (LGPD): os campos entram um a um.
+                .forEach(g -> sb.append(g.anamnese().stream().map(r -> List.of(r.pergunta(), r.resposta())).toList()).append('|')
+                        // As medidas em ordem fixa: o jsonb reordena as chaves do que foi gravado.
+                        .append(g.avaliacoes().stream()
+                                .map(a -> a.data() + " " + new java.util.TreeMap<>(a.medidas()) + " " + a.observacao())
+                                .toList()).append('|')
+                        .append(g.id()).append('|')
                         .append(nullSafe(g.estado())).append('|')
                         .append(nullSafe(g.destino())).append('|')
                         .append(g.alunoExistenteId() == null ? "" : g.alunoExistenteId().toString()).append('|')

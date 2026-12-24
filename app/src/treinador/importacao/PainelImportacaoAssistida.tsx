@@ -65,6 +65,7 @@ import {
   perguntasDosDocumentos,
   restaurarRevisao,
   revisaoParaSalvar,
+  gruposQueGanharamPagina,
 } from '../../dominio/importacaoDaFicha';
 import {
   aceitarSugestoes,
@@ -221,6 +222,15 @@ export function PainelImportacaoAssistida({ sessaoIdInicial, trazer, colarTexto 
     setAnamnese(salva.anamnese
       ? { questionarioId: salva.anamnese.questionarioId, ligacao: salva.anamnese.perguntas, conferida: true }
       : SEM_LIGACAO);
+  }
+  const [gruposVistos, setGruposVistos] = useState<{ sessaoId: string; grupos: GrupoImportavel[] }>();
+  if (sessao && sessao.grupos !== gruposVistos?.grupos) {
+    setGruposVistos({ sessaoId: sessao.id, grupos: sessao.grupos });
+    const mudaram = gruposVistos?.sessaoId === sessao.id ? gruposQueGanharamPagina(gruposVistos.grupos, sessao.grupos) : [];
+    if (mudaram.length) {
+      setConferidos((atual) => new Set([...atual].filter((id) => !mudaram.includes(id))));
+      setSelecionados((atual) => atual && new Set([...atual].filter((id) => !mudaram.includes(id))));
+    }
   }
   const [gravando, setGravando] = useState<'pendentes' | 'erros'>('pendentes');
 

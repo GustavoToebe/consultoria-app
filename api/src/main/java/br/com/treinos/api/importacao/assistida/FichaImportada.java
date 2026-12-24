@@ -117,7 +117,7 @@ class FichaImportada {
     /** {@code {criadas, respostas que não entraram}}. A ficha do aluno não é preenchida sozinha. */
     int[] gravarAnamnese(List<PropostaResposta> respostas, Anamnese anamnese, UUID alunoId, UUID usuarioId) {
         if (anamnese == null || respostas.isEmpty()) {
-            return new int[] {0, 0};
+            return new int[] {0, respostas.size()};
         }
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
         ObjectNode limpas = json.createObjectNode();
@@ -131,7 +131,9 @@ class FichaImportada {
         if (limpas.isEmpty()) {
             return new int[] {0, ignoradas};
         }
-        anamneses.gravarAnamneseRespondida(alunoId, anamnese.versaoId(), json.writeValueAsString(limpas), usuarioId);
+        if (!anamneses.importarRespondida(alunoId, anamnese.versaoId(), json.writeValueAsString(limpas), usuarioId)) {
+            return new int[] {0, respostas.size()};
+        }
         return new int[] {1, ignoradas};
     }
 

@@ -23,7 +23,7 @@ export const ACOES_AUDITORIA:Record<string,string>={
   PASTA_CRIADA:'Pasta criada',PASTA_REPLICADA:'Pasta replicada',PASTA_COPIADA:'Pasta copiada para outro aluno',PLANO_LIBERACAO_ALTERADA:'Data de liberação do plano alterada',PLANO_LIBERADO_AGORA:'Plano liberado antes da data',PASTA_FINALIZADA:'Pasta finalizada',PASTA_QUESTIONARIO_ALTERADO:'Questionário da pasta alterado',PASTA_ATUALIZACAO_ADICIONADA:'Atualização adicionada à pasta',PASTA_ATUALIZACAO_REMOVIDA:'Atualização removida da pasta',
   QUESTIONARIO_CRIADO:'Questionário criado',QUESTIONARIO_PUBLICADO:'Questionário publicado',QUESTIONARIO_DUPLICADO:'Questionário duplicado',
   QUESTIONARIO_PADRAO_ALTERADO:'Questionário padrão alterado',QUESTIONARIO_ARQUIVADO:'Questionário arquivado',QUESTIONARIO_DESARQUIVADO:'Questionário desarquivado',QUESTIONARIO_EXCLUIDO:'Questionário excluído',
-  ANAMNESE_ATRIBUIDA:'Anamnese enviada ao aluno',ANAMNESE_LINK_GERADO:'Link da anamnese gerado',ANAMNESE_ENVIADA:'Anamnese respondida pelo aluno',ANAMNESE_REVISADA:'Anamnese marcada como revisada',ANAMNESE_DISPENSADA:'Anamnese dispensada',
+  ANAMNESE_ATRIBUIDA:'Anamnese enviada ao aluno',ANAMNESE_LINK_GERADO:'Link da anamnese gerado',ANAMNESE_ENVIADA:'Anamnese respondida pelo aluno',ANAMNESE_REVISADA:'Anamnese marcada como revisada',ANAMNESE_IMPORTADA:'Anamnese importada de documento',ANAMNESE_DISPENSADA:'Anamnese dispensada',
   ANAMNESE_CADASTRO_PREENCHIDO:'Anamnese preencheu campos vazios do cadastro',ANAMNESE_ALTERACAO_APLICADA:'Alteração da anamnese aplicada ao cadastro',ANAMNESE_ALTERACAO_DESCARTADA:'Alteração da anamnese descartada',
   ALUNO_QUESTIONARIO_ALTERADO:'Questionário do aluno alterado',
   LESAO_REGISTRADA:'Lesão registrada',LESAO_ALTERADA:'Lesão editada',PESO_REGISTRADO:'Peso registrado',

@@ -145,6 +145,12 @@ export function restaurarRevisao(salva: RevisaoSalva | null | undefined, grupos:
   };
 }
 
+/** Quem ganhou página (leitura nova ou junção) precisa ser conferido de novo. */
+export function gruposQueGanharamPagina(antes: readonly GrupoImportavel[], depois: readonly GrupoImportavel[]): string[] {
+  const paginas = new Map(antes.map((g) => [g.id, g.paginas?.length ?? 0]));
+  return depois.filter((g) => (g.paginas?.length ?? 0) > (paginas.get(g.id) ?? Infinity)).map((g) => g.id);
+}
+
 export function revisaoParaSalvar(
   conferidos: ReadonlySet<string>,
   selecionados: ReadonlySet<string> | null,

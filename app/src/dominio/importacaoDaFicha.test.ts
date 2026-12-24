@@ -9,6 +9,7 @@ import {
   revisaoParaSalvar,
   sinaisDoGrupo,
   sugestaoDeLigacao,
+  gruposQueGanharamPagina,
 } from './importacaoDaFicha';
 
 const grupo = (extra: Partial<GrupoImportavel> = {}): GrupoImportavel => ({
@@ -77,4 +78,9 @@ test('a revisão volta só com os grupos que ainda existem', () => {
   const voltou = restaurarRevisao(salva, [grupo()]);
   expect([[...voltou.conferidos], [...(voltou.selecionados ?? [])], voltou.partes]).toEqual([['g1'], [], ['TREINO']]);
   expect(restaurarRevisao(null, [grupo()]).selecionados).toBeNull();
+});
+
+test('quem ganhou página volta a ser conferido; grupo novo e o que só perdeu página não', () => {
+  const g = (id: string, n: number) => ({ id, paginas: Array(n).fill({ arquivoId: 'a' }) }) as unknown as GrupoImportavel;
+  expect(gruposQueGanharamPagina([g('1', 1), g('2', 2)], [g('1', 2), g('2', 1), g('3', 1)])).toEqual(['1']);
 });

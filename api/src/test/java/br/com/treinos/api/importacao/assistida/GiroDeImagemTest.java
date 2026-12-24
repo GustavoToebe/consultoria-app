@@ -43,4 +43,30 @@ class GiroDeImagemTest {
         ImageIO.write(new BufferedImage(40, 20, BufferedImage.TYPE_INT_RGB), "png", bytes);
         assertThatThrownBy(() -> GiroDeImagem.girar(bytes.toByteArray(), "PNG", 10)).isInstanceOf(BadRequestException.class);
     }
+
+    @Test
+    void recusaAcimaDe16MpEComVarredurasDemaisESemVaga() throws IOException {
+        ByteArrayOutputStream grande = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(4001, 4000, BufferedImage.TYPE_BYTE_BINARY), "png", grande);
+        assertThatThrownBy(() -> GiroDeImagem.girar(grande.toByteArray(), "PNG", 900_000))
+                .isInstanceOf(BadRequestException.class);
+
+        ByteArrayOutputStream pequeno = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(40, 20, BufferedImage.TYPE_INT_RGB), "jpg", pequeno);
+        byte[] jpeg = pequeno.toByteArray();
+        for (int i = 0; i < 31; i++) {
+            pequeno.write(0xFF);
+            pequeno.write(0xDA);
+        }
+        assertThatThrownBy(() -> GiroDeImagem.girar(pequeno.toByteArray(), "JPG", 900_000))
+                .isInstanceOf(BadRequestException.class);
+
+        int vagas = GiroDeImagem.GIRANDO.drainPermits();
+        try {
+            assertThatThrownBy(() -> GiroDeImagem.girar(jpeg, "JPG", 900_000))
+                    .isInstanceOf(br.com.plataforma.comum.web.ConflictException.class);
+        } finally {
+            GiroDeImagem.GIRANDO.release(vagas);
+        }
+    }
 }

@@ -208,5 +208,66 @@ class MigracaoDaFichaIntegrationTest extends AbstractIntegrationTest {
         assertThat(contar("select count(*) from plano_treino where aluno_id = ?", aluno)).isZero();
         assertThat(contar("select count(*) from automacao_entrega where aluno_id = ? and ocorrencia = 'unica' "
                 + "and situacao = 'IGNORADA'", aluno)).isEqualTo(1);
+
+        // A mesma ficha outra vez, no mesmo aluno: a anamnese igual não se repete.
+        String outra = sessaoCom("Aluno: " + nome + PAGINA_3);
+        String daOutra = BASE + "/" + outra;
+        String g2 = detalhe(outra).path("grupos").get(0).path("id").asString();
+        api.put(daOutra + "/grupos/" + g2, admin,
+                Map.of("destino", "VINCULAR_EXISTENTE", "alunoExistenteId", aluno.toString()), 200);
+        JsonNode atual = detalhe(outra);
+        JsonNode repetida = api.post(daOutra + "/confirmar", admin, Map.of("gruposIds", List.of(g2),
+                "revisaoEsperada", atual.path("revisao").asInt(), "hashPrevia", atual.path("hashPrevia").asString(),
+                "chaveIdempotencia", "outra-" + nome, "partes", List.of("AVALIACOES"), "anamnese",
+                pedido.get("anamnese")), 200);
+        assertThat(repetida.path("anamnesesCriadas").asInt()).isZero();
+        assertThat(repetida.path("respostasIgnoradas").asInt()).isEqualTo(2);
+        assertThat(contar("select count(*) from anamnese where aluno_id = ?", aluno)).isEqualTo(1);
+        assertThat(contar("select count(*) from auditoria a join anamnese n on n.id = a.entidade_id "
+                + "where a.acao = 'ANAMNESE_IMPORTADA' and n.aluno_id = ?", aluno)).isEqualTo(1);
+    }
+
+    @Test
+    void paginaNovaPedeConferenciaEPaginaExcluidaLevaOEmailQueElaTrouxe() throws Exception {
+        String nome = nomeUnico();
+        String segunda = "Aluno: " + nome + "\nE-mail: pagina2@exemplo.test\n\nAvaliação em 10/03/2026\nCintura: 80 cm\n";
+        String sessao = sessaoCom("Aluno: " + nome + TREINO_A);
+        String daSessao = BASE + "/" + sessao;
+        JsonNode antes = detalhe(sessao);
+        String grupo = antes.path("grupos").get(0).path("id").asString();
+        api.put(daSessao + "/revisao", admin, Map.of("conferidos", List.of(grupo)), 200);
+
+        acrescentar(sessao, segunda);
+        JsonNode comDuas = detalhe(sessao);
+        assertThat(comDuas.path("grupos")).hasSize(1);
+        assertThat(comDuas.path("revisao").asInt()).isGreaterThan(antes.path("revisao").asInt() + 1);
+        assertThat(comDuas.path("hashPrevia").asString()).isNotEqualTo(antes.path("hashPrevia").asString());
+        assertThat(comDuas.path("revisaoSalva").path("conferidos")).isEmpty();
+        assertThat(email(comDuas)).isEqualTo("pagina2@exemplo.test");
+
+        assertThat(email(excluir(sessao, "Página nova"))).isEmpty();
+
+        // O e-mail que o treinador digitou fica, saia a página que sair.
+        acrescentar(sessao, segunda);
+        api.put(daSessao + "/grupos/" + grupo, admin, Map.of("email", "digitado@exemplo.test"), 200);
+        assertThat(email(excluir(sessao, "Página nova"))).isEqualTo("digitado@exemplo.test");
+    }
+
+    private void acrescentar(String sessao, String conteudo) throws Exception {
+        api.post(BASE + "/" + sessao + "/textos", admin, Map.of("titulo", "Página nova", "conteudo", conteudo), 200);
+        ler(sessao);
+    }
+
+    private JsonNode excluir(String sessao, String nomeDoArquivo) throws Exception {
+        for (JsonNode a : detalhe(sessao).path("arquivos")) {
+            if (nomeDoArquivo.equals(a.path("nomeOriginal").asString())) {
+                return api.delete(BASE + "/" + sessao + "/arquivos/" + a.path("id").asString(), admin, 200);
+            }
+        }
+        throw new AssertionError("arquivo não encontrado");
+    }
+
+    private static String email(JsonNode sessao) {
+        return sessao.path("grupos").get(0).path("cadastro").path("email").asString("");
     }
 }

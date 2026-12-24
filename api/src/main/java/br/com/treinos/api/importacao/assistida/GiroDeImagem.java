@@ -1,18 +1,26 @@
 package br.com.treinos.api.importacao.assistida;
 
 import br.com.plataforma.comum.web.BadRequestException;
+import br.com.plataforma.comum.web.ConflictException;
+import br.com.treinos.api.fotos.JpegSemMetadados;
 
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
 import javax.imageio.ImageWriteParam;
 import javax.imageio.ImageWriter;
+import javax.imageio.stream.ImageInputStream;
 import javax.imageio.stream.ImageOutputStream;
+import javax.imageio.stream.MemoryCacheImageInputStream;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.util.Iterator;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Gira 90° no sentido horário uma página fotografada de lado. A imagem já passou pela conferência do envio (formato,
@@ -21,12 +29,22 @@ import java.io.IOException;
 final class GiroDeImagem {
 
     private static final float[] QUALIDADES = {0.9f, 0.75f, 0.6f, 0.45f};
+    private static final long PIXELS_MAXIMOS = 16_000_000;
+    /** Cada giro segura dois bitmaps (até 128 MB) e um processador: até dois por vez, como no {@code JpegDoMural}. */
+    static final Semaphore GIRANDO = new Semaphore(Math.clamp(Runtime.getRuntime().availableProcessors() - 1, 1, 2), true);
+    private static final int ESPERA_EM_SEGUNDOS = 2;
 
     private GiroDeImagem() {
     }
 
     static byte[] girar(byte[] bytes, String formato, int teto) {
+        // Cada varredura do JPEG progressivo passa pela imagem toda de novo.
+        if ("JPG".equals(formato) && JpegSemMetadados.varreduras(bytes) > JpegSemMetadados.VARREDURAS_MAXIMAS) {
+            throw recusa();
+        }
+        pegarVaga();
         try {
+            conferirTamanho(bytes);
             BufferedImage origem = ImageIO.read(new ByteArrayInputStream(bytes));
             if (origem == null) {
                 throw recusa();
@@ -75,7 +93,39 @@ final class GiroDeImagem {
             }
         } catch (IOException e) {
             throw recusa();
+        } finally {
+            GIRANDO.release();
         }
+    }
+
+    /** A dimensão pelo cabeçalho, antes de decodificar. */
+    private static void conferirTamanho(byte[] bytes) throws IOException {
+        try (ImageInputStream entrada = new MemoryCacheImageInputStream(new ByteArrayInputStream(bytes))) {
+            Iterator<ImageReader> leitores = ImageIO.getImageReaders(entrada);
+            if (!leitores.hasNext()) {
+                throw recusa();
+            }
+            ImageReader leitor = leitores.next();
+            try {
+                leitor.setInput(entrada, true, true);
+                if ((long) leitor.getWidth(0) * leitor.getHeight(0) > PIXELS_MAXIMOS) {
+                    throw recusa();
+                }
+            } finally {
+                leitor.dispose();
+            }
+        }
+    }
+
+    private static void pegarVaga() {
+        try {
+            if (GIRANDO.tryAcquire(ESPERA_EM_SEGUNDOS, TimeUnit.SECONDS)) {
+                return;
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        throw new ConflictException("Há muitas imagens sendo giradas agora. Tente de novo em instantes.", "GIRO_OCUPADO");
     }
 
     private static BadRequestException recusa() {

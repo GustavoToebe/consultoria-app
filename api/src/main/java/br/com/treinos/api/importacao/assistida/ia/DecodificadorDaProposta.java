@@ -362,6 +362,11 @@ final class DecodificadorDaProposta {
         return t.isEmpty() ? null : t;
     }
 
+    /** Peso e medida que o modelo leu errado (vírgula perdida, número de outra coluna) não chegam à revisão. */
+    private static boolean foraDaFaixa(BigDecimal valor) {
+        return valor.compareTo(BigDecimal.valueOf(5)) < 0 || valor.compareTo(BigDecimal.valueOf(300)) > 0;
+    }
+
     private static List<ResultadoInterpretacao.PropostaPeso> pesos(JsonNode pesosNode, Avisos avisos) {
         List<ResultadoInterpretacao.PropostaPeso> pesos = new ArrayList<>();
         if (!pesosNode.isArray()) {
@@ -377,6 +382,10 @@ final class DecodificadorDaProposta {
             }
             try {
                 BigDecimal valor = new BigDecimal(kg.replace(',', '.'));
+                if (foraDaFaixa(valor)) {
+                    descartados++;
+                    continue;
+                }
                 pesos.add(new ResultadoInterpretacao.PropostaPeso(LocalDate.parse(data), valor,
                         texto(p, "observacao", 300, avisos, "uma observação de peso")));
             } catch (RuntimeException e) {
@@ -384,7 +393,7 @@ final class DecodificadorDaProposta {
             }
         }
         if (descartados > 0) {
-            avisos.add("Pesos sem data ou valor legível não entraram: " + descartados + ".");
+            avisos.add("Pesos sem data ou valor legível entre 5 e 300 kg não entraram: " + descartados + ".");
         }
         return pesos;
     }
@@ -397,7 +406,12 @@ final class DecodificadorDaProposta {
                 String valor = texto(a.path("medidas"), chave);
                 if (valor != null) {
                     try {
-                        medidas.put(chave, new BigDecimal(valor.replace(',', '.')));
+                        BigDecimal medida = new BigDecimal(valor.replace(',', '.'));
+                        if (foraDaFaixa(medida)) {
+                            avisos.add("Uma medida fora de 5 a 300 não entrou.");
+                        } else {
+                            medidas.put(chave, medida);
+                        }
                     } catch (NumberFormatException e) {
                         avisos.add("Uma medida sem número legível não entrou.");
                     }

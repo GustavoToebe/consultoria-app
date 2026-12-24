@@ -156,7 +156,10 @@ public class ImportacaoAssistidaController {
     public SessaoDetalhe girarArquivo(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID id,
                                       @PathVariable UUID arquivoId) {
         limites.importacaoAssistida(eu.usuarioId());
-        return service.girarArquivo(id, arquivoId);
+        // Fora de transação: o giro não segura conexão do banco.
+        var imagem = service.imagemParaGirar(id, arquivoId);
+        byte[] girada = GiroDeImagem.girar(imagem.bytes(), imagem.formato(), ImportacaoAssistidaService.BYTES_POR_ARQUIVO);
+        return service.gravarGiro(id, arquivoId, imagem.hash(), girada);
     }
 
     @IndisponivelNoTeste
