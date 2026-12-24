@@ -10,7 +10,7 @@
  * Espelho de `execucao/RegrasDeMontagem` (Java): os mesmos limites.
  */
 import { pesoDoInventarioValido } from './cargasPossiveis';
-import { CARGA_MAXIMA_KG, textoDaCarga, type UnidadeDeCarga } from './unidadeDeCarga';
+import { CARGA_MAXIMA_KG, textoDaCarga, unidadeColada, type UnidadeDeCarga } from './unidadeDeCarga';
 
 export interface AjusteDoAparelho {
   nome: string;
@@ -178,7 +178,7 @@ export function resumoDasAnilhas(m: MontagemDoAparelho, unidade: UnidadeDeCarga 
   return {
     esquerdo, direito, total,
     assimetrico: total != null && esquerdo !== direito,
-    texto: total == null ? lados : `${lados} • ${textoDaCarga(total, unidade)} de anilhas`,
+    texto: unidadeColada(total == null ? lados : `${lados} • ${textoDaCarga(total, unidade)} de anilhas`),
   };
 }
 
@@ -216,7 +216,7 @@ export function montagensDoAparelho(series: readonly { montagem?: unknown }[], u
   return textos.length ? textos.join('; ') : null;
 }
 
-// ---- A folha "Aparelho" ----
+// ---- A folha "Montagem" ----
 
 export interface FormularioDaMontagem {
   apelido: string;
@@ -261,6 +261,10 @@ export function formularioDaMontagem(m: MontagemDoAparelho | null, semAnilhas = 
 /** As posições que a folha guarda no cadastro: a que ficou sem nome sai. */
 export const perfisDoFormulario = (f: FormularioDaMontagem): PerfilDeResistencia[] =>
   f.perfis.map((p) => ({ id: p.id, rotulo: p.rotulo.trim() })).filter((p) => p.rotulo);
+
+/** Nada do aparelho foi informado: a folha pode gravar só a carga. */
+export const semAparelho = (f: FormularioDaMontagem): boolean =>
+  !f.comAnilhas && !f.apelido.trim() && !perfisDoFormulario(f).length && f.ajustes.every((a) => !a.nome.trim() && a.posicao == null && a.limite == null);
 
 /**
  * O que a folha grava, ou os erros. Linha de ajuste vazia e suporte sem anilha saem; suporte sem nome ganha "Suporte N"; um

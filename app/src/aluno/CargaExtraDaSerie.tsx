@@ -2,12 +2,9 @@ import { Plus, Repeat, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import type { AnilhaNoSuporte } from '../dominio/aparelho';
-import { cargaDasPlacas, erroDasPlacas, placasExatas, textoDasPlacas, textoDoPesoDaPlaca } from '../dominio/cargaEmPlacas';
-import {
-  erroDaCargaExtra, kgParaTela, mascaraDaCarga, mudancaDaMontagem, nomeDaUnidade, somaDasAnilhas, telaParaKg, textoDaCarga, textoDaCargaExtra, textoDoComponente,
-  type CargaExtra, type ComponenteDigitado, type UnidadeDeCarga,
-} from '../dominio/unidadeDeCarga';
+import { cargaDigitada, cargaParaRepetir, leituraDaCarga, semAdicional, textoDaComposicao, type CargaDigitada, type MudancaDaCarga } from '../dominio/cargaDigitada';
+import { textoDoPesoDaPlaca } from '../dominio/cargaEmPlacas';
+import { mascaraDaCarga, nomeDaUnidade, textoDaCarga, type CargaExtra, type UnidadeDeCarga } from '../dominio/unidadeDeCarga';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, RAIO_CONTROLE } from '../tema/tokens';
 import { Botao } from '../ui/Botao';
@@ -17,17 +14,6 @@ import { Escolha } from '../ui/Escolha';
 import { Texto } from '../ui/Texto';
 import { useUnidadeDeCarga } from '../ui/unidadeDeCargaEmUso';
 import { EscolhaDeAnilhas } from './EscolhaDeAnilhas';
-
-/** O que gravar: a soma em kg e a composição; em placas, também quantas são a base (senão nulo). */
-type MudancaDaCargaExtra = { carga: number | null; cargaExtra: CargaExtra | null; placas: number | null };
-
-/** O que está na tela: a base (ou as placas) e o adicional, digitado ou somado de `anilhas` (nulo = digitado). */
-interface Montagem {
-  placas: number | null;
-  base: ComponenteDigitado;
-  adicional: ComponenteDigitado;
-  anilhas: AnilhaNoSuporte[] | null;
-}
 
 const UNIDADES = [{ valor: 'kg' as const, rotulo: 'kg' }, { valor: 'lb' as const, rotulo: 'lb' }];
 
@@ -49,7 +35,7 @@ export function SomaDaCargaExtra({ de, cargaKg }: { de: string; cargaKg: number 
   );
 }
 
-/** Fechada, a carga extra é só este botão: o registro simples não ganha toque nenhum. */
+/** Na etapa, fechada, a carga extra é só este botão: o registro simples não ganha toque nenhum. */
 export function BotaoDaCargaExtra({ de, aoTocar }: { de: string; aoTocar: () => void }) {
   return (
     <View style={estilos.botao}>
@@ -59,64 +45,34 @@ export function BotaoDaCargaExtra({ de, aoTocar }: { de: string; aoTocar: () => 
 }
 
 /**
- * Carga extra da série ou da etapa (`docs/planos/registro-e-acompanhamento-21-12.md` P1 e `videos-plano-unico-23-12.md` E1): a
- * base (kg ou lb; em placas, as placas) e o adicional, digitado ou somado de anilhas, com a soma no lugar do campo da carga
- * (`SomaDaCargaExtra`). Quem usa só a monta aberta, então ela parte sempre do que está gravado. Corrigir é digitar de novo;
- * "Remover carga extra" volta à base; "Usar …" repete a montagem anterior com um toque.
+ * Os campos da carga extra: a base (kg ou lb; em placas, as placas) e o adicional, digitado ou somado de anilhas, com o erro e o
+ * "Usar …" da montagem anterior. Na série ficam na folha "Montagem" (`FolhaDoAparelho`); na etapa, em `BlocoDaCargaExtra`.
  */
-export function BlocoDaCargaExtra({ de, cargaKg, emPlacas = null, cargaExtra, anterior, aoRecolher, aoFechar, aoMudar }: {
+export function CamposDaCargaExtra({ de, carga, pesoDaPlacaKg = null, anterior, aoMudar, aoValidade }: {
   /** De quem é a carga: "da série 1", "do bloco 2 da série 1". */
   de: string;
-  /** A carga de agora (kg): vira a base ao abrir. */
-  cargaKg: number | null;
+  carga: CargaDigitada;
   /** Em placas a base são elas, com o peso da placa que vale na série; nulo = base digitada em kg ou lb. */
-  emPlacas?: { placas: number | null; pesoKg: number } | null;
-  cargaExtra: CargaExtra | null;
+  pesoDaPlacaKg?: number | null;
   /** Montagem para repetir com um toque (série anterior de hoje ou a mesma série da última vez). */
   anterior: CargaExtra | null;
-  /** Fecha o bloco sem mexer na carga (na etapa, em que ele não some com o ✓ da série). */
-  aoRecolher?: () => void;
-  aoFechar: () => void;
-  aoMudar: (m: MudancaDaCargaExtra) => void;
+  aoMudar: (carga: CargaDigitada) => void;
+  /** Texto que não é número na base ou no adicional: quem salva não pode ignorá-lo. */
+  aoValidade?: (ok: boolean) => void;
 }) {
-  const { cores } = useTema();
-  const unidade = useUnidadeDeCarga();
-  const [montagem, setMontagem] = useState<Montagem>(() => ({
-    placas: emPlacas?.placas ?? null,
-    base: cargaExtra ? cargaExtra.base : { valor: kgParaTela(cargaKg, unidade), unidade },
-    adicional: cargaExtra ? cargaExtra.adicional : { valor: null, unidade },
-    anilhas: cargaExtra?.anilhas ?? null,
-  }));
   const [textoInvalido, setTextoInvalido] = useState(false);
-
-  const { anilhas } = montagem;
-  const baseDe = (m: Montagem): ComponenteDigitado => (emPlacas ? { valor: cargaDasPlacas(m.placas, emPlacas.pesoKg), unidade: 'kg' } : m.base);
-  const adicionalDe = (m: Montagem): ComponenteDigitado => (m.anilhas ? { valor: somaDasAnilhas(m.anilhas), unidade: 'kg' } : m.adicional);
-  const mudar = (parcial: Partial<Montagem>) => {
-    const proxima = { ...montagem, ...parcial };
-    setMontagem(proxima);
-    const m = mudancaDaMontagem(baseDe(proxima), adicionalDe(proxima), proxima.anilhas ?? undefined);
-    if (m) aoMudar({ ...m, placas: emPlacas ? proxima.placas : null });
+  const { anilhas } = carga;
+  const { adicional, erro: erroDaCarga, faltaABase, mudanca } = leituraDaCarga(carga, pesoDaPlacaKg);
+  const erro = textoInvalido ? 'Use só números na base e no adicional.' : erroDaCarga;
+  const mudar = (parcial: Partial<CargaDigitada>) => aoMudar({ ...carga, ...parcial });
+  const validar = (ok: boolean) => {
+    setTextoInvalido(!ok);
+    aoValidade?.(ok);
   };
-  const base = baseDe(montagem);
-  const adicional = adicionalDe(montagem);
-  const erroDaBase = emPlacas && montagem.placas != null ? erroDasPlacas(montagem.placas, emPlacas.pesoKg) : null;
-  const completa = base.valor != null && adicional.valor != null
-    ? { base: { valor: base.valor, unidade: base.unidade }, adicional: { valor: adicional.valor, unidade: adicional.unidade }, ...(anilhas && { anilhas }) }
-    : null;
-  const erro = textoInvalido ? 'Use só números na base e no adicional.' : erroDaBase ?? erroDaCargaExtra(completa);
-  const faltaABase = !erro && base.valor == null && adicional.valor != null;
-
-  // Em placas, só repete a base que fecha em placas do peso de agora (arredondar inventaria uma carga).
-  const placasDoAnterior = emPlacas && anterior?.base.unidade === 'kg' ? placasExatas(anterior.base.valor, emPlacas.pesoKg) : null;
-  const repetir = anterior && (!emPlacas || placasDoAnterior != null) && (!cargaExtra || textoDaCargaExtra(anterior) !== textoDaCargaExtra(cargaExtra)) ? anterior : null;
-  const textoDoRepetir = !repetir ? '' : placasDoAnterior != null ? `${textoDasPlacas(placasDoAnterior)} + ${textoDoComponente(repetir.adicional)}` : textoDaCargaExtra(repetir);
-  const remover = () => {
-    aoMudar({ carga: base.valor == null ? null : telaParaKg(base.valor, base.unidade), cargaExtra: null, placas: emPlacas && base.valor != null ? montagem.placas : null });
-    aoFechar();
-  };
+  const textoDoAnterior = anterior && textoDaComposicao(anterior, pesoDaPlacaKg);
+  const atual = mudanca?.cargaExtra ? textoDaComposicao(mudanca.cargaExtra, pesoDaPlacaKg) : null;
   const linha = (chave: 'base' | 'adicional', rotulo: string) => {
-    const c = montagem[chave];
+    const c = carga[chave];
     return (
       <View style={estilos.linha}>
         <View style={estilos.campo}>
@@ -127,7 +83,7 @@ export function BlocoDaCargaExtra({ de, cargaKg, emPlacas = null, cargaExtra, an
             mascara={mascaraDaCarga(c.unidade)}
             valor={c.valor}
             aoMudar={(v) => mudar({ [chave]: { ...c, valor: v } })}
-            aoValidade={(v) => setTextoInvalido(!v)}
+            aoValidade={validar}
             placeholder="—"
           />
         </View>
@@ -137,16 +93,15 @@ export function BlocoDaCargaExtra({ de, cargaKg, emPlacas = null, cargaExtra, an
     );
   };
   return (
-    <View style={[estilos.bloco, { borderColor: cores.divisor }]}>
-      <Texto variante="bloco" nivel={3}>Carga extra</Texto>
-      {emPlacas ? (
-        <CampoNumericoGrande rotulo="Base" rotuloAcessivel={`Placas ${de}`} inteiro sufixo={montagem.placas === 1 ? 'placa' : 'placas'} valor={montagem.placas}
-          aoMudar={(v) => mudar({ placas: v })} aoValidade={(v) => setTextoInvalido(!v)} ajuda={`Conta ${textoDoPesoDaPlaca(emPlacas.pesoKg, 'kg')}.`} />
+    <>
+      {pesoDaPlacaKg != null ? (
+        <CampoNumericoGrande rotulo="Base" rotuloAcessivel={`Placas ${de}`} inteiro sufixo={carga.placas === 1 ? 'placa' : 'placas'} valor={carga.placas}
+          aoMudar={(v) => mudar({ placas: v })} aoValidade={validar} ajuda={`Conta ${textoDoPesoDaPlaca(pesoDaPlacaKg, 'kg')}.`} />
       ) : linha('base', 'Base')}
       <Escolha descricao={`Como é o adicional ${de}`} distribuida valor={anilhas ? 'anilhas' : 'valor'}
         opcoes={[{ valor: 'valor' as const, rotulo: 'Digitar o adicional' }, { valor: 'anilhas' as const, rotulo: 'Somar anilhas' }]}
         aoMudar={(v) => {
-          setTextoInvalido(false);
+          validar(true);
           // Voltar a digitar parte da soma das anilhas, quando há.
           mudar(v === 'anilhas' ? { anilhas: anilhas ?? [] } : { anilhas: null, ...(anilhas?.length && { adicional }) });
         }} />
@@ -157,13 +112,50 @@ export function BlocoDaCargaExtra({ de, cargaKg, emPlacas = null, cargaExtra, an
         </>
       ) : linha('adicional', 'Adicional')}
       {erro ? <MensagemDeErro erro={erro} /> : null}
-      {faltaABase ? <Texto variante="pequeno">{emPlacas ? 'Digite as placas para somar o adicional.' : 'Digite a base para somar o adicional.'}</Texto> : null}
+      {faltaABase && !erro ? <Texto variante="pequeno">{pesoDaPlacaKg != null ? 'Digite as placas para somar o adicional.' : 'Digite a base para somar o adicional.'}</Texto> : null}
+      {anterior && textoDoAnterior && textoDoAnterior !== atual ? (
+        <View style={estilos.acoes}>
+          <Botao rotulo={`Usar ${textoDoAnterior}`} rotuloAcessivel={`Usar a montagem ${textoDoAnterior} ${em(de)}`} tipo="fantasma" tamanho="pequeno" Icone={Repeat}
+            aoTocar={() => { validar(true); aoMudar(cargaParaRepetir(anterior, pesoDaPlacaKg)); }} />
+        </View>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * Carga extra de uma etapa do Cluster ou do Rest-pause (`docs/planos/videos-plano-unico-23-12.md` E1), que grava a cada tecla.
+ * Quem usa só o monta aberto, então ele parte sempre do que está gravado. "Remover carga extra" volta à base.
+ */
+export function BlocoDaCargaExtra({ de, cargaKg, cargaExtra, anterior, aoRecolher, aoFechar, aoMudar }: {
+  de: string;
+  /** A carga de agora (kg): vira a base ao abrir. */
+  cargaKg: number | null;
+  cargaExtra: CargaExtra | null;
+  anterior: CargaExtra | null;
+  /** Fecha o bloco sem mexer na carga. */
+  aoRecolher: () => void;
+  aoFechar: () => void;
+  aoMudar: (m: MudancaDaCarga) => void;
+}) {
+  const { cores } = useTema();
+  const unidade = useUnidadeDeCarga();
+  const [carga, setCarga] = useState(() => cargaDigitada(cargaKg, cargaExtra, unidade));
+  const mudar = (proxima: CargaDigitada) => {
+    setCarga(proxima);
+    const { mudanca } = leituraDaCarga(proxima);
+    if (mudanca) aoMudar(mudanca);
+  };
+  const remover = () => {
+    aoMudar(leituraDaCarga(semAdicional(carga)).mudanca ?? { carga: null, cargaExtra: null, placas: null });
+    aoFechar();
+  };
+  return (
+    <View style={[estilos.bloco, { borderColor: cores.divisor }]}>
+      <Texto variante="bloco" nivel={3}>Carga extra</Texto>
+      <CamposDaCargaExtra de={de} carga={carga} anterior={anterior} aoMudar={mudar} />
       <View style={estilos.acoes}>
-        {aoRecolher ? <Botao rotulo="Pronto" rotuloAcessivel={`Pronto: fechar a carga extra ${de}`} tipo="secundario" tamanho="pequeno" aoTocar={aoRecolher} /> : null}
-        {repetir ? (
-          <Botao rotulo={`Usar ${textoDoRepetir}`} rotuloAcessivel={`Usar a montagem ${textoDoRepetir} ${em(de)}`} tipo="fantasma" tamanho="pequeno" Icone={Repeat}
-            aoTocar={() => mudar({ placas: placasDoAnterior, base: repetir.base, adicional: repetir.adicional, anilhas: repetir.anilhas ?? null })} />
-        ) : null}
+        <Botao rotulo="Pronto" rotuloAcessivel={`Pronto: fechar a carga extra ${de}`} tipo="secundario" tamanho="pequeno" aoTocar={aoRecolher} />
         <Botao rotulo="Remover carga extra" rotuloAcessivel={`Remover carga extra ${de}`} tipo="fantasma" tamanho="pequeno" Icone={X} aoTocar={remover} />
       </View>
     </View>

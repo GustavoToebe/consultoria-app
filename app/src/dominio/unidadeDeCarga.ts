@@ -178,6 +178,9 @@ export function erroDaCargaExtra(c: CargaExtra | null | undefined): string | nul
   return somaDaCargaExtra(c) == null ? `A soma passa de ${CARGA_MAXIMA_KG} kg.` : null;
 }
 
+/** O número não se separa da unidade na quebra de linha ("57,5 kg" com espaço não separável). */
+export const unidadeColada = (texto: string) => texto.replace(/(\d) (?=(?:kg|lb)\b)/g, '$1\u00a0');
+
 /** "2,5 kg": um componente como foi digitado. */
 export const textoDoComponente = (p: ComponenteDeCarga) => `${numeroParaTela(p.valor, CASAS_DO_COMPONENTE[p.unidade])} ${p.unidade}`;
 

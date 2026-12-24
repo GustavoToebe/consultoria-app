@@ -265,7 +265,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
     const daUltimaVez = lerMontagem(anteriorDaSerie(ultima, e, i)?.montagem);
     const anterior = lerMontagem(i > 0 ? p.registroDe(e.series[i - 1]!.uid)?.montagem : null) ?? ultimaMontagemDe(aparelhos, id)
       ?? (aparelhos.some((a) => a.id === daUltimaVez?.aparelhoId && a.arquivado) ? null : daUltimaVez);
-    return { exercicioId: id, exercicio: e.nome, data: p.data, anterior, daUltimaVez };
+    return { exercicioId: id, data: p.data, anterior, daUltimaVez };
   };
   const serieDeTrabalho = e.series.find(ehSerieDeTrabalho);
   // Recorde = bater a WS anterior (`recordeDaWs`), só com o exercício inteiro feito.
@@ -436,6 +436,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
         cargaExtraAnterior={extraAnterior(i)}
         modalidade={e.modalidade}
         aparelho={aparelhoDaSerie(i)}
+        exercicio={e.nome}
         aoRegistrar={(d) => {
           // Marcou a guia: abre a próxima guia por fazer, como nas outras séries; sem ela, volta à série de trabalho.
           if (guia(c.serie) && d.concluida && !feita(c.serie.uid)) setFocoUid(e.series.slice(i + 1).find((s) => guia(s) && !feita(s.uid))?.uid ?? null);
