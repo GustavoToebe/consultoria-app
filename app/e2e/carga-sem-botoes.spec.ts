@@ -5,7 +5,6 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { Serie, Sessao } from '../src/api/tipos';
 import { abrirSerie, sessaoFalsa } from './aluno';
-import { pedirRegistroNasGuias } from './guias-com-registro';
 import { diaComExercicio, EXERCICIO_LEG, LEG, prepararAluno, semRolagemHorizontal, serieFeita, ultimoDaSerie } from './placasDoAluno';
 import { caixaParada } from './layoutEstavel';
 
@@ -100,10 +99,11 @@ for (const largura of [360, 390]) {
     const sufixo = `${largura}-${tema.toLowerCase()}`;
 
     test(`kg: sem − e + em nenhuma série; sugestões inteiras (65, 95, 130, 102,5) e digitar 112,5 no back off grava (${sufixo})`, async ({ page }) => {
-      const api = await prepararAluno(page, { largura, tema, sessoes: plano(), arredondamentoKg: 2.5, estado: { dias: historico(128) } });
-      pedirRegistroNasGuias(api.f.treino);
+      const api = await prepararAluno(page, { largura, tema, sessoes: plano(), eu: { alunosAnotamAquecimento: true }, arredondamentoKg: 2.5, estado: { dias: historico(128) } });
       await page.goto(EXERCICIO_LEG);
       await expect(page.getByRole('heading', { level: 1, name: 'Leg press' })).toBeVisible();
+      // A tela abre na 1ª série de trabalho; o aquecimento abre no toque (23/12).
+      await abrirSerie(page, 1);
       await expect(carga(page, 1)).toHaveAttribute('placeholder', '65');
       await capturar(page, `kg-${sufixo}`);
       // Sanfona (15/12): só a série aberta tem a caixa; abre uma de cada vez para medir.
@@ -133,10 +133,9 @@ for (const largura of [360, 390]) {
 
     test(`placas: sem − e + de placa; "12 placas" sugerido inteiro na WS (57,5 + 2,5 = 60 kg) (${sufixo})`, async ({ page }) => {
       const api = await prepararAluno(page, {
-        largura, tema, sessoes: plano(), arredondamentoKg: 2.5,
+        largura, tema, sessoes: plano(), eu: { alunosAnotamAquecimento: true }, arredondamentoKg: 2.5,
         estado: { dias: historico(57.5), placas: [{ exercicioId: LEG, emPlacas: true, pesoDaPlacaKg: 5, alteradoEm: '2026-10-18T12:00:00Z' }] },
       });
-      pedirRegistroNasGuias(api.f.treino);
       await page.goto(EXERCICIO_LEG);
       await capturar(page, `placas-${sufixo}`);
       // Sanfona (15/12): só a série aberta tem a caixa; abre uma de cada vez para medir.

@@ -161,7 +161,7 @@ class LeitorDeFatos {
         for (ExecucaoSerie e : series) {
             IndiceVersao indice = porVersao.get(e.getPlanoVersaoId());
             // Estrito, como o perfil do colega: série que a versão não confirma simples não entra nem na base.
-            Marca marca = IndiceVersao.simples(indice, e.getSerieUid(), false) && RecordesPessoais.conta(e.getCarga(), e.getRepeticoes())
+            Marca marca = IndiceVersao.simplesParaXp(indice, e.getSerieUid(), e.getData()) && RecordesPessoais.conta(e.getCarga(), e.getRepeticoes())
                     ? new Marca(e.getCarga(), e.getRepeticoes()) : null;
             int ordem = indice == null ? 0 : indice.serie(e.getSerieUid()).map(LocalSerie::ordem).orElse(0);
             porExercicio.computeIfAbsent(RecordesPessoais.chave(e.getExercicioId(), e.getPerfilId()), k -> new ArrayList<>())

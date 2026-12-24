@@ -130,11 +130,15 @@ public interface ExecucaoSerieRepository extends JpaRepository<ExecucaoSerie, UU
             + "group by e.alunoId, e.exercicioId, e.planoVersaoId, e.serieUid, e.perfilId, e.carga")
     List<MelhorRepeticao> melhoresAntesDe(Collection<UUID> alunoIds, Collection<UUID> exercicioIds, LocalDate ate);
 
-    /** Coluna "Anterior" (Engajamento 0.3): a última data, antes de {@code ate}, com série feita de cada exercício. */
-    @Query("select new br.com.treinos.api.execucao.ExecucaoSerieRepository$UltimaVez(e.exercicioId, max(e.data)) "
-            + "from ExecucaoSerie e where e.alunoId = :alunoId and e.exercicioId in :exercicioIds and e.concluida = true "
-            + "and e.data < :ate group by e.exercicioId")
-    List<UltimaVez> ultimaVezDosExercicios(UUID alunoId, Collection<UUID> exercicioIds, LocalDate ate);
+    /** A última data em que uma série do plano foi feita; se ela conta como treino só a versão diz. */
+    record UltimaVezDaSerie(UUID exercicioId, UUID planoVersaoId, UUID serieUid, LocalDate data) {
+    }
+
+    /** Coluna "Anterior" (Engajamento 0.3): a última data, antes de {@code ate}, de cada série feita desses exercícios. */
+    @Query("select new br.com.treinos.api.execucao.ExecucaoSerieRepository$UltimaVezDaSerie(e.exercicioId, e.planoVersaoId, "
+            + "e.serieUid, max(e.data)) from ExecucaoSerie e where e.alunoId = :alunoId and e.exercicioId in :exercicioIds "
+            + "and e.concluida = true and e.data < :ate group by e.exercicioId, e.planoVersaoId, e.serieUid")
+    List<UltimaVezDaSerie> ultimaVezDasSeries(UUID alunoId, Collection<UUID> exercicioIds, LocalDate ate);
 
     /** As séries feitas desses exercícios nessas datas (quem chama casa exercício e data). */
     List<ExecucaoSerie> findByAlunoIdAndExercicioIdInAndConcluidaTrueAndDataIn(

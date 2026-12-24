@@ -6,6 +6,7 @@ import br.com.treinos.api.treino.ConteudoTreino.ExercicioPlano;
 import br.com.treinos.api.treino.ConteudoTreino.Serie;
 import br.com.treinos.api.treino.ConteudoTreino.Sessao;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -30,9 +31,8 @@ public final class IndiceVersao {
      * @param trabalho          carga de trabalho: a base sugerida para o próximo treino ({@code serie_trabalho})
      * @param contaNoProgresso  entra no progresso: papel {@code TRABALHO} na metodologia da versão, ou carga de trabalho
      * @param etapas            quantas etapas o aluno registra dentro da série; {@code null} = a série inteira
-     * @param simples           conta para recorde pessoal (Engajamento 0.2): série sem técnica nenhuma (cluster, rest-pause,
-     *                          drop-set, descritivas...), sem etapas, de exercício com carga em kg, que não é cardio nem
- *                          aquecimento/preparação
+     * @param simples           série sem técnica nenhuma (cluster, rest-pause, drop-set, descritivas...), sem etapas, de
+     *                          exercício com carga em kg, que não é cardio; para recorde pessoal, ver {@link IndiceVersao#simples}
      * @param codigo            código do tipo da série ({@code WORKING}...); {@code null} no cardio (que não tem tipo)
      * @param ordemNoTipo       quantas séries do mesmo código vêm até esta no mesmo exercício (1 = a primeira): é como a
      *                          coluna "Anterior" (Engajamento 0.3) acha "a mesma série" em outra versão do plano
@@ -120,7 +120,7 @@ public final class IndiceVersao {
                                 cardio ? CARDIO : nomeDoTipo(metodologia, x.tipo()), ordem++,
                                 !cardio && (x.deTrabalho() || deTrabalhoNaMetodologia(metodologia, x.tipo())),
                                 cardio ? null : x.etapas(),
-                                !cardio && !preparatoria && "kg".equals(unidade) && x.etapas() == null
+                                !cardio && "kg".equals(unidade) && x.etapas() == null
                                         && (x.tecnica() == null || x.tecnica().tipo() == null),
                                 codigo, ordemNoTipo));
                         ConfiguracaoConsultoria.TipoDeSerie doCodigo = codigo == null ? null : metodologia.tipoPorCodigo(codigo);
@@ -152,12 +152,26 @@ public final class IndiceVersao {
     }
 
     /**
-     * Série simples (recorde pessoal) pela versão executada. Sem a versão ({@code indice} nulo) ou a série no índice (não
-     * deveria acontecer) vale {@code naDuvida}: o pacote do próprio aluno aceita (na dúvida a série só impede uma comemoração),
-     * a carga que outro aluno vê e o período dos recordes da semana não aceitam.
+     * Série simples (recorde pessoal) pela versão executada, fora aquecimento e preparação. Sem a versão ({@code indice} nulo)
+     * ou a série no índice (não deveria acontecer) vale {@code naDuvida}: o pacote do próprio aluno aceita (na dúvida a série só
+     * impede uma comemoração), a carga que outro aluno vê e o período dos recordes da semana não aceitam.
      */
     public static boolean simples(IndiceVersao indice, UUID serieUid, boolean naDuvida) {
-        return indice == null ? naDuvida : indice.serie(serieUid).map(LocalSerie::simples).orElse(naDuvida);
+        return indice == null ? naDuvida
+                : indice.serie(serieUid).map(s -> s.simples() && !indice.preparatoria(serieUid)).orElse(naDuvida);
+    }
+
+    /**
+     * Primeiro dia em que aquecimento e feeder deixam de dar XP de recorde. O extrato é recalculado do zero a cada evento: sem o
+     * corte, o XP que o aluno já ganhou com um feeder antes de a regra mudar seria apagado.
+     */
+    static final LocalDate AQUECIMENTO_SEM_XP_DE_RECORDE_DESDE = LocalDate.of(2026, 12, 25);
+
+    /** Série simples para o XP de recorde: antes do corte vale a regra antiga (aquecimento e feeder contam). */
+    public static boolean simplesParaXp(IndiceVersao indice, UUID serieUid, LocalDate data) {
+        return data.isBefore(AQUECIMENTO_SEM_XP_DE_RECORDE_DESDE)
+                ? indice != null && indice.serie(serieUid).map(LocalSerie::simples).orElse(false)
+                : simples(indice, serieUid, false);
     }
 
     /** Aluno dono do plano desta versão: registro de outro aluno nesta versão é recusado. */

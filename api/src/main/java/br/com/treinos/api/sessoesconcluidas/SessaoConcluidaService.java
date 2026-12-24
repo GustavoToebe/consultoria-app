@@ -124,11 +124,10 @@ public class SessaoConcluidaService {
             // a linha leva so_guia = true e não conta como treino com carga (frequência, XP, painel, comunidade).
             boolean semSerie = motivo == null && Boolean.TRUE.equals(r.concluida())
                     && !comSerieMarcada.contains(new Chave(r.planoVersaoId(), r.sessaoUid(), r.data()));
-            if (semSerie && !indices.get(r.planoVersaoId()).sessaoSoGuia(r.sessaoUid())) {
-                // Reenvio do que já foi aceito (resposta perdida, série desmarcada depois) não é recusa: o app prenderia a mídia.
-                resultados.add(upsert.jaConcluida(consultoriaId, alunoId, r.planoVersaoId(), r.sessaoUid(), r.data(), r.alteradoNoAparelhoEm())
-                        ? new ResultadoRegistro(r.id(), Situacao.IGNORADO_ANTIGO, null)
-                        : new ResultadoRegistro(r.id(), Situacao.RECUSADO, MOTIVO_SEM_SERIES, SEM_SERIES_MARCADAS));
+            // A que já está concluída e aceita segue o caminho normal: o reenvio é ignorado e o comentário ou esforço novo entra.
+            if (semSerie && !indices.get(r.planoVersaoId()).sessaoSoGuia(r.sessaoUid())
+                    && !upsert.jaConcluida(consultoriaId, alunoId, r.planoVersaoId(), r.sessaoUid(), r.data())) {
+                resultados.add(new ResultadoRegistro(r.id(), Situacao.RECUSADO, MOTIVO_SEM_SERIES, SEM_SERIES_MARCADAS));
                 continue;
             }
             if (motivo != null) {

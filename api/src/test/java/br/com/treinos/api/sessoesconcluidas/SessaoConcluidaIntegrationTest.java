@@ -772,10 +772,20 @@ class SessaoConcluidaIntegrationTest extends AbstractIntegrationTest {
         assertThat(situacoes(enviarSemMarcarSerie(List.of(conclusao)))).containsExactly("ACEITO");
         enviarSerie(serie, hoje, false, marcou.plusSeconds(60));
         assertThat(situacoes(enviarSemMarcarSerie(List.of(conclusao)))).containsExactly("IGNORADO_ANTIGO");
-        // Uma conclusão mais nova não é repetição: sem série marcada, é recusada.
+        // A conclusão já aceita continua editável: comentário e esforço novos entram, mesmo sem série que conte.
         conclusao.put("alteradoNoAparelhoEm", marcou.plusSeconds(90).toString());
-        assertThat(situacoes(enviarSemMarcarSerie(List.of(conclusao)))).containsExactly("RECUSADO");
+        conclusao.put("comentario", "Comentário corrigido");
+        conclusao.put("esforco", 7);
+        assertThat(situacoes(enviarSemMarcarSerie(List.of(conclusao)))).containsExactly("ACEITO");
         assertThat(contar()).isEqualTo(1);
+        JsonNode salva = api.get("/aluno/sessoes-concluidas", aluno, 200).get("sessoes").get(0);
+        assertThat(salva.get("comentario").asString()).isEqualTo("Comentário corrigido");
+        assertThat(salva.get("esforco").asInt()).isEqualTo(7);
+        // Reaberta, volta a pedir série para concluir de novo.
+        Map<String, Object> reabertura = registro(UUID.fromString(conclusao.get("id").toString()), hoje, false, null, null, null, marcou.plusSeconds(95));
+        assertThat(situacoes(enviarSemMarcarSerie(List.of(reabertura)))).containsExactly("ACEITO");
+        conclusao.put("alteradoNoAparelhoEm", marcou.plusSeconds(100).toString());
+        assertThat(situacoes(enviarSemMarcarSerie(List.of(conclusao)))).containsExactly("RECUSADO");
     }
 
     @Test

@@ -190,7 +190,7 @@ export default function TreinoConcluido() {
     numeros,
     exercicios: exerciciosDoCartao(doDia, dia.registroDe, dia.config.metodologia),
     melhores: melhoresSeries({
-      exercicios: doDia, registroDe: dia.registroDe, recordesDe: dia.recordesDe, recordesDoPacote: aluno.pacote?.pacote.recordes, registros: aluno.registros,
+      exercicios: doDia, metodologia: dia.config.metodologia, registroDe: dia.registroDe, recordesDe: dia.recordesDe, recordesDoPacote: aluno.pacote?.pacote.recordes, registros: aluno.registros,
       versaoId: dia.treino.versaoId, data,
     }).map((m) => ({ nome: m.nome, recorde: m.recorde, ...textoDaMelhorSerie(m, unidade) })),
     dias: ultimosSeteDias(hoje, mapa.porDia),
