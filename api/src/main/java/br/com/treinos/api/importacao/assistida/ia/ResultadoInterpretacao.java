@@ -67,13 +67,26 @@ public record ResultadoInterpretacao(List<PropostaGrupo> grupos, List<PropostaDu
                                 String telefone, String objetivo, String observacoes,
                                 List<PropostaPeso> pesos, ConteudoTreino treino,
                                 ConteudoDieta dieta, List<String> avisos, OrigemDoNome origemDoNome,
-                                String situacao) {
-        /** {@code situacao} = a situação do aluno como está no documento ("Ativo", "Pausado"); nula = o documento não diz. */
+                                String situacao, List<PropostaAvaliacao> avaliacoes, List<PropostaResposta> anamnese) {
+        /**
+         * {@code situacao} = a situação do aluno como está no documento ("Ativo", "Pausado"); nula = o documento não diz.
+         * {@code avaliacoes} = circunferências por data; {@code anamnese} = pares pergunta e resposta escritos.
+         */
         public PropostaGrupo {
             avisos = avisos == null ? List.of() : List.copyOf(avisos);
+            avaliacoes = avaliacoes == null ? List.of() : List.copyOf(avaliacoes);
+            anamnese = anamnese == null ? List.of() : List.copyOf(anamnese);
             if (origemDoNome == null) {
                 origemDoNome = nomeAluno == null || nomeAluno.isBlank() ? OrigemDoNome.AUSENTE : OrigemDoNome.CONTEUDO;
             }
+        }
+
+        /** Sem avaliação física nem anamnese. */
+        public PropostaGrupo(String identificadorOrigem, String nomeAluno, String email, String telefone,
+                             String objetivo, String observacoes, List<PropostaPeso> pesos, ConteudoTreino treino,
+                             ConteudoDieta dieta, List<String> avisos, OrigemDoNome origemDoNome, String situacao) {
+            this(identificadorOrigem, nomeAluno, email, telefone, objetivo, observacoes, pesos, treino, dieta, avisos,
+                    origemDoNome, situacao, null, null);
         }
 
         /** Sem a situação do aluno (o documento não diz). */
@@ -113,6 +126,25 @@ public record ResultadoInterpretacao(List<PropostaGrupo> grupos, List<PropostaDu
         @Override
         public String toString() {
             return "PropostaPeso";
+        }
+    }
+
+    /** Circunferências em cm de uma data, pelas chaves de {@code AvaliacaoFisicaDtos.Medidas}; nada é completado. */
+    public record PropostaAvaliacao(LocalDate data, java.util.Map<String, BigDecimal> medidas, String observacao) {
+        public static final List<String> CHAVES = List.of("bracoDireito", "bracoEsquerdo", "peitoral", "cintura",
+                "abdomen", "quadril", "coxaDireita", "coxaEsquerda", "panturrilhaDireita", "panturrilhaEsquerda");
+
+        @Override
+        public String toString() {
+            return "PropostaAvaliacao";
+        }
+    }
+
+    /** Uma pergunta e a resposta escritas no documento, como estão. */
+    public record PropostaResposta(String pergunta, String resposta) {
+        @Override
+        public String toString() {
+            return "PropostaResposta";
         }
     }
 

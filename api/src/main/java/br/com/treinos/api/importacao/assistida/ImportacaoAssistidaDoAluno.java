@@ -45,6 +45,10 @@ public class ImportacaoAssistidaDoAluno {
                 } else if (g.candidatos() != null && g.candidatos().stream().anyMatch(c -> alunoId.equals(c.alunoId()))) {
                     novos.add(g.comCandidatos(g.candidatos().stream().filter(c -> !alunoId.equals(c.alunoId())).toList()));
                     mudou = true;
+                } else if (g.paginas().stream().anyMatch(p -> p.lido() != null
+                        && alunoId.equals(p.lido().alunoExistenteId()))) {
+                    novos.add(g.comPaginas(List.of()));
+                    mudou = true;
                 } else {
                     novos.add(g);
                 }

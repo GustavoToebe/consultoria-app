@@ -34,6 +34,17 @@ final class HashPreviaImportacao {
         return sha256(sb.toString());
     }
 
+    /** O pedido inteiro da confirmação: com a mesma chave, outra escolha de partes ou de perguntas é outro pedido. */
+    static String hashPedido(ImportacaoAssistidaDtos.ConfirmarSessaoRequisicao req) {
+        String base = hashPedido(req.revisaoEsperada(), req.hashPrevia(), req.gruposIds());
+        if (req.partes() == null && req.anamnese() == null) {
+            return base;
+        }
+        var anamnese = req.anamnese();
+        return sha256(base + '|' + (req.partes() == null ? "" : new java.util.TreeSet<>(req.partes()))
+                + '|' + (anamnese == null ? "" : anamnese.questionarioId() + new java.util.TreeMap<>(anamnese.perguntas()).toString()));
+    }
+
     static String hashPedido(long revisaoEsperada, String hashPrevia, List<String> gruposIds) {
         StringBuilder sb = new StringBuilder();
         sb.append(revisaoEsperada).append('|').append(nullSafe(hashPrevia)).append('|');

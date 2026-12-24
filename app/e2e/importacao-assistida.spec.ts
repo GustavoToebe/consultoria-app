@@ -118,6 +118,8 @@ async function abrir(page: Page, { tema = 'CLARO', contraste = 'PADRAO', permiss
       return json(route, { ...atual, estado: 'CANCELADA' });
     },
     [`POST ${BASE}/{id}/processar`]: (_p, route) => { atual = lida; return json(route, atual); },
+    // 3A: a tela guarda onde a revisão parou.
+    [`PUT ${BASE}/{id}/revisao`]: { status: 200 },
     [`POST ${BASE}/{id}/respostas`]: (p, route) => {
       const { duvidaId, respostaEscolhida } = p.corpo as { duvidaId: string; respostaEscolhida: string };
       atual = { ...atual, revisao: atual.revisao + 1, duvidas: atual.duvidas.map((d) => (d.id === duvidaId ? { ...d, resolvida: true, respostaEscolhida: respostaEscolhida } : d)) };
@@ -1416,6 +1418,116 @@ for (const largura of [390, 1280]) {
       await expect(page.getByText('Falta: definir situação')).toBeVisible();
       await expect(page.getByRole('radiogroup', { name: 'Situação de “Pausado”' })).toBeVisible();
       expect(api.errosDaPagina).toEqual([]);
+    });
+  });
+}
+
+/** 3A: migração de fichas, página por página, sem refazer o que já está certo. */
+const duasPaginas: SessaoDetalhe = {
+  ...revisando,
+  arquivos: [
+    { ...revisando.arquivos[0], id: 'f1', nomeOriginal: 'Mensagens de teste', formato: 'TEXTO_LIVRE' },
+    { ...revisando.arquivos[0], id: 'f2', nomeOriginal: 'pagina-de-teste.jpg', formato: 'JPG' },
+  ],
+  grupos: [
+    grupo('g1', 'Aluna Fictícia', 'PRONTO', {
+      treino: { sessoes: [{ uid: 's', nome: 'A', exercicios: [{ uid: 'e1', nome: 'sup inc', series: [{ uid: 'r1' }] }] }] },
+      paginas: [{ arquivoId: 'f1' }, { arquivoId: 'f2' }],
+      avaliacoes: [{ data: '2026-03-02', medidas: { cintura: 80 } }],
+      anamnese: [{ pergunta: 'Você fuma?', resposta: 'Não' }],
+    }),
+    grupo('g2', 'Ficha sem nome', 'PRONTO', { arquivosOrigem: ['pagina-de-teste.jpg'] }),
+  ],
+  duvidas: [{ ...revisando.duvidas[0], ocorrenciaIds: ['e1'] }],
+};
+const COM_ANAMNESE = [...TODAS, 'ANAMNESE_LER', 'ANAMNESE_ALTERAR'];
+
+async function abrirMigracao(page: Page, tema = 'CLARO') {
+  await page.addInitScript(([id, tm]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: tm, contraste: 'PADRAO' })), [TREINADOR.id, tema]);
+  let atual = duasPaginas;
+  const responder = (_p: unknown, route: Parameters<typeof json>[0]) => json(route, atual);
+  return simularApi(page, {
+    ...(await sessao(page, TREINADOR, { permissoes: COM_ANAMNESE, migracaoAssistidaHabilitada: true })),
+    'GET /importacoes': { corpo: { itens: [], total: 0, pagina: 0, tamanho: 30 } },
+    'GET /questionarios/opcoes': { corpo: [{ id: 'q1', nome: 'Anamnese de teste', padrao: true }] },
+    'GET /importacoes/assistidas/anamneses/{q}/perguntas': { corpo: [{ id: 'p1', rotulo: 'Você fuma?', tipo: 'SIM_NAO' }] },
+    [`GET ${BASE}`]: { corpo: [] },
+    [`GET ${BASE}/{id}`]: responder,
+    [`PUT ${BASE}/{id}/revisao`]: { status: 200 },
+    [`GET ${BASE}/{id}/arquivos/{a}/conteudo`]: (_p, route) => route.fulfill({ status: 200, contentType: 'text/plain; charset=utf-8', body: 'Aluna Fictícia\nTreino A\nsup inc 4x10\nremada 3x12' }),
+    [`DELETE ${BASE}/{id}/arquivos/{a}`]: (p, route) => {
+      const id = p.caminho.split('/').pop();
+      atual = { ...atual, revisao: atual.revisao + 1, arquivos: atual.arquivos.filter((a) => a.id !== id) };
+      return json(route, atual);
+    },
+    [`POST ${BASE}/{id}/grupos/{g}/separar`]: responder,
+    [`POST ${BASE}/{id}/grupos/{g}/juntar`]: responder,
+    [`POST ${BASE}/{id}/confirmar`]: { corpo: resultado({ gruposImportados: 2, alunosCriados: 2, avaliacoesGravadas: 1, anamnesesCriadas: 1 }) },
+  });
+}
+
+for (const [largura, tema] of [[390, 'CLARO'], [390, 'ESCURO'], [1280, 'CLARO'], [1280, 'ESCURO']] as const) {
+  test.describe(`migração de fichas (3A), ${largura} px, ${tema}`, () => {
+    test.use({ viewport: { width: largura, height: 900 } });
+
+    test('origem da dúvida, página excluída com confirmação, reunir e separar, partes e anamnese na gravação', async ({ page }) => {
+      const api = await abrirMigracao(page, tema);
+      await page.goto('/treinador/importacao/assistida?sessaoId=s1');
+      await expect(page.getByText('Sem correspondência na biblioteca: sup inc.')).toBeVisible();
+      await expect(page.getByText('Série sem repetições no documento: sup inc.')).toBeVisible();
+      await capturar(page, `migracao-revisao-${largura}-${tema}`);
+
+      await page.getByRole('button', { name: 'Ver a origem de sup inc' }).click();
+      await expect(page.getByText('sup inc 4x10', { exact: true }).last()).toBeVisible();
+      await expect(page.getByText('remada 3x12')).toBeVisible();
+      await capturar(page, `migracao-origem-${largura}-${tema}`);
+      await page.keyboard.press('Escape');
+      await expect(page.getByText('remada 3x12')).toHaveCount(0);
+
+      await page.getByRole('button', { name: 'Separar as 2 páginas de Aluna Fictícia' }).click();
+      await page.getByRole('button', { name: 'Reunir Aluna Fictícia com outra ficha' }).click();
+      await page.getByText('Ficha sem nome · pagina-de-teste.jpg').last().click();
+      await expect(page.getByText(/Só reúna se for a mesma pessoa/)).toBeVisible();
+      await page.getByRole('button', { name: 'Reunir', exact: true }).click();
+      await expect.poll(() => api.pedidos.find((p) => p.caminho === `${BASE}/s1/grupos/g1/juntar`)?.corpo).toEqual({ comGrupoId: 'g2', mesmaFicha: true });
+
+      await page.getByRole('button', { name: 'Dietas', exact: true }).click();
+      await page.getByRole('button', { name: /Questionário de anamnese/ }).click();
+      await page.getByText('Anamnese de teste', { exact: true }).last().click();
+      await page.getByRole('button', { name: 'Confirmar perguntas' }).click();
+      await expect(page.getByText('1 pergunta conferida: as respostas vão junto na gravação.')).toBeVisible();
+      await capturar(page, `migracao-anamnese-${largura}-${tema}`);
+      await expect.poll(() => (api.pedidos.filter((p) => p.metodo === 'PUT' && p.caminho === `${BASE}/s1/revisao`).pop()?.corpo as { partes?: string[] } | undefined)?.partes)
+        .toEqual(['TREINO', 'AVALIACOES']);
+
+      await page.getByRole('button', { name: /^Gravar selecionados/ }).click();
+      await expect.poll(() => api.pedidos.find((p) => p.caminho === `${BASE}/s1/confirmar`)?.corpo).toMatchObject({
+        partes: ['TREINO', 'AVALIACOES'], anamnese: { questionarioId: 'q1', perguntas: { 'Você fuma?': 'p1' } },
+      });
+
+      await page.getByRole('button', { name: 'Ver a etapa 1 · Arquivos' }).click();
+      await page.getByRole('button', { name: 'Excluir pagina-de-teste.jpg' }).click();
+      await capturar(page, `migracao-arquivos-${largura}-${tema}`);
+      await page.getByRole('button', { name: 'Excluir', exact: true }).click();
+      await expect(page.getByRole('button', { name: 'Excluir pagina-de-teste.jpg' })).toHaveCount(0);
+      expect(api.naoTratadas).toEqual([]);
+      expect(api.errosDaPagina).toEqual([]);
+    });
+  });
+
+  test.describe(`entrada da migração (3A), ${largura} px, ${tema}`, () => {
+    test.use({ viewport: { width: largura, height: 900 } });
+
+    test('na lista de importações: o que trazer e colar texto levam à conferência com o campo aberto', async ({ page }) => {
+      await abrirMigracao(page, tema);
+      await page.goto('/treinador/importacao');
+      await expect(page.getByText('Trazer alunos, treinos e avaliações')).toBeVisible();
+      await expect(page.getByText('até 20 arquivos, 900 KB cada e 8 MB no total')).toBeVisible();
+      await capturar(page, `migracao-entrada-${largura}-${tema}`);
+      await page.getByRole('radio', { name: 'Só treinos' }).click();
+      await page.getByRole('button', { name: 'Colar texto' }).click();
+      await expect(page).toHaveURL(/trazer=treinos/);
+      await expect(page.getByRole('textbox', { name: /^Texto colado/ })).toBeVisible();
     });
   });
 }

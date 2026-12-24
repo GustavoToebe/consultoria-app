@@ -21,10 +21,14 @@ import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.DuvidaImp
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.GrupoImportavel;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.LeituraEmAndamento;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.ModoProcessamentoResumo;
+import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.MapeamentoDaAnamnese;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.OcorrenciaOrigem;
+import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.PaginaImportada;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.ParceiroDeGrupo;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.PesoImportavel;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.ResponderDuvidaRequisicao;
+import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.RevisaoSalva;
+import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.ConfirmarSessaoRequisicao;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.RespostaDuvidaRequisicao;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.SessaoDetalhe;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.SessaoListaItem;
@@ -400,7 +404,7 @@ public class ImportacaoAssistidaService {
             }
             return new ResultadoInterpretacao.PropostaGrupo(pg.identificadorOrigem(), pg.nomeAluno(), pg.email(),
                     pg.telefone(), pg.objetivo(), pg.observacoes(), pg.pesos(), treino, pg.dieta(), pg.avisos(),
-                    pg.origemDoNome(), pg.situacao());
+                    pg.origemDoNome(), pg.situacao(), pg.avaliacoes(), pg.anamnese());
         }).toList();
         return new RoteadorInterpretadorIa.ExecucaoInterpretacao(
                 new ResultadoInterpretacao(grupos, exec.resultado().duvidas(), exec.resultado().uso(),
@@ -430,7 +434,7 @@ public class ImportacaoAssistidaService {
         List<GrupoImportavel> grupos = new ArrayList<>(SessaoJson.grupos(json, sessao));
         List<DuvidaImportacao> duvidas = new ArrayList<>(SessaoJson.duvidas(json, sessao));
         int seqGrupo = maiorNumeroDeGrupo(grupos);
-        int seqDuvida = duvidas.size();
+        int seqDuvida = maiorNumeroDeDuvida(duvidas);
         ModoProcessamentoResumo modo = lerModoProcessamento(sessao);
 
         for (ResultadoArquivoProcessado item : resultado.itens()) {
@@ -449,12 +453,14 @@ public class ImportacaoAssistidaService {
             boolean unico = item.execucao().resultado().grupos().size() == 1;
             String email = unico ? unico(item.redacao().emails(), false) : null;
             String telefone = unico ? unico(item.redacao().telefones(), true) : null;
+            Set<String> homonimos = homonimos(item.execucao().resultado().grupos());
             for (ResultadoInterpretacao.PropostaGrupo pg : item.execucao().resultado().grupos()) {
                 seqGrupo++;
                 GrupoImportavel novo = montarGrupo(pg, arq, "grupo-" + seqGrupo, email, telefone, resultado.existentes());
                 // Só o nome lido do conteúdo junta sozinho (D6): o substituto (nome do arquivo, título, "Aluno N") repete
                 // entre alunos diferentes, e cada grupo sem nome lido fica separado, com id próprio.
-                if (!novo.nomeLidoDoConteudo() || !juntarAoMesmoAluno(grupos, novo)) {
+                if (!novo.nomeLidoDoConteudo() || homonimos.contains(chaveDoNome(novo.nomeDetectado()))
+                        || !juntarAoMesmoAluno(grupos, novo)) {
                     grupos.add(novo);
                 }
             }
@@ -500,6 +506,30 @@ public class ImportacaoAssistidaService {
         return Math.max(maior, grupos.size());
     }
 
+    private static int maiorNumeroDeDuvida(List<DuvidaImportacao> duvidas) {
+        int maior = duvidas.size();
+        for (DuvidaImportacao d : duvidas) {
+            if (d.id() != null && d.id().matches("duvida-\\d{1,6}")) {
+                maior = Math.max(maior, Integer.parseInt(d.id().substring("duvida-".length())));
+            }
+        }
+        return maior;
+    }
+
+    /** Nomes que aparecem mais de uma vez no mesmo arquivo: podem ser pessoas diferentes, então nada se junta sozinho. */
+    private static Set<String> homonimos(List<ResultadoInterpretacao.PropostaGrupo> grupos) {
+        Set<String> vistos = new HashSet<>();
+        Set<String> repetidos = new HashSet<>();
+        for (ResultadoInterpretacao.PropostaGrupo g : grupos) {
+            String chave = g.origemDoNome() == ResultadoInterpretacao.OrigemDoNome.CONTEUDO
+                    ? chaveDoNome(g.nomeAluno()) : "";
+            if (!chave.isEmpty() && !vistos.add(chave)) {
+                repetidos.add(chave);
+            }
+        }
+        return repetidos;
+    }
+
     /** Grupo de aluno ainda por gravar: o que pode ser juntado a outro do mesmo aluno. */
     private static boolean juntavel(GrupoImportavel g) {
         return !"IMPORTADO".equals(g.estado()) && !"IGNORADO".equals(g.estado()) && DESTINOS_DE_ALUNO.contains(g.destino());
@@ -512,7 +542,9 @@ public class ImportacaoAssistidaService {
      */
     private static boolean juntarAoMesmoAluno(List<GrupoImportavel> grupos, GrupoImportavel novo) {
         String chave = chaveDoNome(novo.nomeDetectado());
-        if (chave.isEmpty() || !novo.nomeLidoDoConteudo()) {
+        // Dois ou mais grupos já com o nome: são homônimos, e o treinador é quem diz de quem é a parte nova.
+        if (chave.isEmpty() || !novo.nomeLidoDoConteudo() || grupos.stream()
+                .filter(g -> juntavel(g) && chave.equals(chaveDoNome(g.nomeDetectado()))).count() > 1) {
             return false;
         }
         for (int i = 0; i < grupos.size(); i++) {
@@ -561,7 +593,46 @@ public class ImportacaoAssistidaService {
                 return true;
             }
         }
+        for (ResultadoInterpretacao.PropostaAvaliacao x : a.avaliacoes()) {
+            for (ResultadoInterpretacao.PropostaAvaliacao y : b.avaliacoes()) {
+                if (x.data() != null && x.data().equals(y.data()) && x.medidas().entrySet().stream()
+                        .anyMatch(m -> y.medidas().get(m.getKey()) != null
+                                && y.medidas().get(m.getKey()).compareTo(m.getValue()) != 0)) {
+                    return true;
+                }
+            }
+        }
         return false;
+    }
+
+    /** Medidas da mesma data numa avaliação só (o que já havia prevalece); datas diferentes somam. */
+    private static List<ResultadoInterpretacao.PropostaAvaliacao> somarAvaliacoes(
+            List<ResultadoInterpretacao.PropostaAvaliacao> a, List<ResultadoInterpretacao.PropostaAvaliacao> b) {
+        List<ResultadoInterpretacao.PropostaAvaliacao> saida = new ArrayList<>(a);
+        for (ResultadoInterpretacao.PropostaAvaliacao nova : b) {
+            int i = 0;
+            while (i < saida.size() && !java.util.Objects.equals(saida.get(i).data(), nova.data())) {
+                i++;
+            }
+            if (i == saida.size()) {
+                saida.add(nova);
+                continue;
+            }
+            ResultadoInterpretacao.PropostaAvaliacao antes = saida.get(i);
+            Map<String, java.math.BigDecimal> medidas = new LinkedHashMap<>(nova.medidas());
+            medidas.putAll(antes.medidas());
+            saida.set(i, new ResultadoInterpretacao.PropostaAvaliacao(antes.data(), medidas,
+                    antes.observacao() != null ? antes.observacao() : nova.observacao()));
+        }
+        return saida;
+    }
+
+    private static List<ResultadoInterpretacao.PropostaResposta> somarRespostas(
+            List<ResultadoInterpretacao.PropostaResposta> a, List<ResultadoInterpretacao.PropostaResposta> b) {
+        Map<String, ResultadoInterpretacao.PropostaResposta> porPergunta = new LinkedHashMap<>();
+        a.forEach(r -> porPergunta.putIfAbsent(r.pergunta(), r));
+        b.forEach(r -> porPergunta.putIfAbsent(r.pergunta(), r));
+        return List.copyOf(porPergunta.values());
     }
 
     /**
@@ -623,7 +694,10 @@ public class ImportacaoAssistidaService {
                 uniao(alvo.arquivosOrigem(), outro.arquivosOrigem()), cadastro, pesos, treino, dieta,
                 uniao(alvo.pendenciasIds(), outro.pendenciasIds()), alvo.estado(), alvo.erroCodigo(),
                 List.copyOf(candidatos.values()), Map.copyOf(ocorrencias), List.copyOf(avisos),
-                alvo.origemDoNome());
+                alvo.origemDoNome())
+                .comPaginas(uniao(primeiro.paginas(), segundo.paginas()))
+                .comFicha(somarAvaliacoes(alvo.avaliacoes(), outro.avaliacoes()),
+                        somarRespostas(alvo.anamnese(), outro.anamnese()));
     }
 
     private static <T> List<T> uniao(List<T> a, List<T> b) {
@@ -826,9 +900,11 @@ public class ImportacaoAssistidaService {
                 telefoneValido(telefone != null ? telefone : pg.telefone()), pg.objetivo(), pg.observacoes(),
                 situacaoLida(pg.situacao()), palavraDaSituacao(pg.situacao()));
         Map<UUID, OcorrenciaOrigem> ocorrencias = extrairOcorrencias(arq.getNomeOriginal(), pg.treino(), pg.dieta());
-        return new GrupoImportavel(id, arq.getNomeOriginal(), nome, destino, alunoExistente,
+        GrupoImportavel grupo = new GrupoImportavel(id, arq.getNomeOriginal(), nome, destino, alunoExistente,
                 List.of(arq.getNomeOriginal()), cadastro, pesos, pg.treino(), pg.dieta(), List.of(), "PRONTO", null,
-                candidatos, ocorrencias, pg.avisos(), origem);
+                candidatos, ocorrencias, pg.avisos(), origem)
+                .comFicha(pg.avaliacoes(), pg.anamnese());
+        return grupo.comPaginas(List.of(new PaginaImportada(arq.getId(), grupo.comoPagina())));
     }
 
     private static Map<UUID, OcorrenciaOrigem> extrairOcorrencias(String nomeArquivo, ConteudoTreino treino,
@@ -1268,6 +1344,12 @@ public class ImportacaoAssistidaService {
      */
     @Transactional
     public SessaoDetalhe juntarGrupos(UUID sessaoId, String grupoId, List<String> outros) {
+        return juntarGrupos(sessaoId, grupoId, outros, false);
+    }
+
+    /** Com {@code mesmaFicha} ("Reunir páginas") o treinador diz que são partes de uma ficha: os planos se somam. */
+    @Transactional
+    public SessaoDetalhe juntarGrupos(UUID sessaoId, String grupoId, List<String> outros, boolean mesmaFicha) {
         ImportacaoSessao sessao = sessaoTravada(sessaoId);
         exigirNaoEncerrada(sessao);
         if (outros == null || outros.isEmpty() || outros.size() > MAXIMO_DE_GRUPOS_JUNTADOS
@@ -1284,7 +1366,8 @@ public class ImportacaoAssistidaService {
         }
         List<GrupoImportavel> todos = new ArrayList<>(juntados);
         todos.add(alvo);
-        boolean partes = partesDoMesmoArquivo(todos, arquivos.findBySessaoIdOrderByCriadoEmAsc(sessaoId));
+        boolean partes = mesmaFicha
+                || partesDoMesmoArquivo(todos, arquivos.findBySessaoIdOrderByCriadoEmAsc(sessaoId));
         GrupoImportavel junto = alvo;
         if (partes && alvo.origemDoNome() != ResultadoInterpretacao.OrigemDoNome.DIGITADO) {
             // O nome que o treinador já deu a uma das partes não se perde ao juntar.
@@ -1329,7 +1412,200 @@ public class ImportacaoAssistidaService {
         }
         SessaoJson.gravarGrupos(json, sessao, comEstadoDasDuvidas(atualizados, SessaoJson.duvidas(json, sessao)));
         sessao.incrementarRevisao();
+        Set<String> mexidos = new HashSet<>(outros);
+        mexidos.add(grupoId);
+        SessaoJson.esquecerNaRevisao(json, sessao, mexidos);
         return detalheDaSessao(sessao);
+    }
+
+    /** Desfaz a junção: cada página volta a ser um grupo, como foi lida. O primeiro fica com o que o treinador escolheu. */
+    @Transactional
+    public SessaoDetalhe separarPaginas(UUID sessaoId, String grupoId) {
+        exigirPermissoesSessaoMista();
+        ImportacaoSessao sessao = sessaoTravada(sessaoId);
+        exigirNaoEncerrada(sessao);
+        List<GrupoImportavel> grupos = new ArrayList<>(SessaoJson.grupos(json, sessao));
+        GrupoImportavel alvo = grupoDaSessao(grupos, grupoId);
+        if (!juntavel(alvo) || alvo.paginas().size() < 2) {
+            throw new ConflictException("Este aluno não tem páginas para separar.", "GRUPO_SEM_PAGINAS");
+        }
+        List<Aluno> existentes = alunos.findAll();
+        int seq = maiorNumeroDeGrupo(grupos);
+        List<GrupoImportavel> separados = new ArrayList<>();
+        separados.add(remontar(alvo, List.of(alvo.paginas().getFirst())));
+        for (PaginaImportada pagina : alvo.paginas().subList(1, alvo.paginas().size())) {
+            GrupoImportavel lido = pagina.lido();
+            String email = lido.cadastro() == null ? null : lido.cadastro().email();
+            separados.add(lido.comId("grupo-" + (++seq))
+                    .comCandidatos(candidatos(lido.nomeDetectado(), email, existentes))
+                    .comPaginas(List.of(pagina)));
+        }
+        int posicao = grupos.indexOf(alvo);
+        grupos.remove(posicao);
+        grupos.addAll(posicao, separados);
+        gravarReorganizacao(sessao, grupos, SessaoJson.duvidas(json, sessao), SessaoJson.decisoes(json, sessao),
+                Set.of(grupoId));
+        return detalheDaSessao(sessao);
+    }
+
+    /**
+     * Página que não serve: o arquivo sai da sessão com o que só ele trouxe (grupos, dúvidas e decisões); o resto da
+     * revisão fica. Com a página nova, o envio comum lê só ela.
+     */
+    @Transactional
+    public SessaoDetalhe excluirArquivo(UUID sessaoId, UUID arquivoId) {
+        exigirPermissoesSessaoMista();
+        ImportacaoSessao sessao = sessaoTravada(sessaoId);
+        exigirNaoEncerrada(sessao);
+        ImportacaoArquivo arquivo = arquivos.findByIdAndSessaoId(arquivoId, sessaoId)
+                .orElseThrow(() -> new NaoEncontradoException("Arquivo não encontrado na sessão."));
+        arquivos.delete(arquivo);
+        List<ImportacaoArquivo> restantes = arquivos.findBySessaoIdOrderByCriadoEmAsc(sessaoId);
+        esquecerLeitura(sessao, arquivo, restantes);
+        if (restantes.isEmpty()) {
+            sessao.atualizarEstado("RECEBENDO");
+        }
+        return detalheDaSessao(sessao);
+    }
+
+    /** Página de lado: gira 90°, sai o que ela tinha trazido e ela fica esperando a próxima leitura. */
+    @Transactional
+    public SessaoDetalhe girarArquivo(UUID sessaoId, UUID arquivoId) {
+        exigirPermissoesSessaoMista();
+        ImportacaoSessao sessao = sessaoTravada(sessaoId);
+        exigirNaoEncerrada(sessao);
+        ImportacaoArquivo arquivo = arquivos.findByIdAndSessaoId(arquivoId, sessaoId)
+                .orElseThrow(() -> new NaoEncontradoException("Arquivo não encontrado na sessão."));
+        if (!"JPG".equals(arquivo.getFormato()) && !"PNG".equals(arquivo.getFormato())) {
+            throw new BadRequestException("Só dá para girar imagem.", "ARQUIVO_SEM_GIRO");
+        }
+        if (arquivo.getConteudoBytes() == null) {
+            throw new ResourceNotFoundException("Conteúdo do arquivo indisponível.", "CONTEUDO_INDISPONIVEL");
+        }
+        byte[] girada = GiroDeImagem.girar(arquivo.getConteudoBytes(), arquivo.getFormato(), BYTES_POR_ARQUIVO);
+        esquecerLeitura(sessao, arquivo, arquivos.findBySessaoIdOrderByCriadoEmAsc(sessaoId).stream()
+                .filter(a -> !arquivoId.equals(a.getId())).toList());
+        arquivo.substituirConteudo(girada, calcularSha256(girada));
+        return detalheDaSessao(sessao);
+    }
+
+    /** O que só este arquivo trouxe (páginas de grupos, dúvidas e decisões) sai; o resto da revisão fica. */
+    private void esquecerLeitura(ImportacaoSessao sessao, ImportacaoArquivo arquivo, List<ImportacaoArquivo> restantes) {
+        UUID arquivoId = arquivo.getId();
+        String nomeDoArquivo = arquivo.getNomeOriginal();
+        Set<String> removidas = new HashSet<>();
+        Set<String> mexidos = new HashSet<>();
+        List<GrupoImportavel> grupos = new ArrayList<>();
+        for (GrupoImportavel g : SessaoJson.grupos(json, sessao)) {
+            List<PaginaImportada> ficam = new ArrayList<>();
+            for (PaginaImportada p : g.paginas()) {
+                if (arquivoId.equals(p.arquivoId())) {
+                    p.lido().ocorrencias().keySet().forEach(id -> removidas.add(id.toString()));
+                } else {
+                    ficam.add(p);
+                }
+            }
+            if (ficam.size() == g.paginas().size()) {
+                grupos.add(g);
+                continue;
+            }
+            mexidos.add(g.id());
+            if (!ficam.isEmpty()) {
+                grupos.add(remontar(g, ficam));
+            }
+        }
+
+        boolean nomeSaiu = restantes.stream().noneMatch(a -> nomeDoArquivo.equals(a.getNomeOriginal()));
+        List<DuvidaImportacao> duvidas = new ArrayList<>();
+        Set<String> duvidasFora = new HashSet<>();
+        for (DuvidaImportacao d : SessaoJson.duvidas(json, sessao)) {
+            if (DUVIDA_DE_SITUACAO.equals(d.tipo())) {
+                duvidas.add(d); // recalculada pelos grupos que ficaram
+                continue;
+            }
+            List<String> ids = d.ocorrenciaIds().stream().filter(id -> !removidas.contains(id)).toList();
+            if (d.ocorrenciaIds().isEmpty() ? nomeSaiu && nomeDoArquivo.equals(d.arquivoOrigem()) : ids.isEmpty()) {
+                duvidasFora.add(d.id());
+                continue;
+            }
+            String origem = nomeSaiu && nomeDoArquivo.equals(d.arquivoOrigem())
+                    ? arquivoDaOcorrencia(grupos, ids.getFirst()) : d.arquivoOrigem();
+            duvidas.add(new DuvidaImportacao(d.id(), d.tipo(), d.termoOriginal(), d.trechoOriginal(), origem,
+                    ids.isEmpty() ? d.ocorrencias() : ids.size(), d.sugestoes(), d.resolvida(), d.respostaEscolhida(),
+                    ids));
+        }
+        List<DecisaoImportacao> decisoes = new ArrayList<>();
+        for (DecisaoImportacao d : SessaoJson.decisoes(json, sessao)) {
+            List<String> ids = d.ocorrenciaIds().stream().filter(id -> !removidas.contains(id)).toList();
+            if (!duvidasFora.contains(d.duvidaId()) && (d.ocorrenciaIds().isEmpty() || !ids.isEmpty())) {
+                decisoes.add(new DecisaoImportacao(d.decisaoId(), d.duvidaId(), ids, d.tipo(), d.valorExtraido(),
+                        d.valorAplicado(), d.referenciaId(), d.ativa()));
+            }
+        }
+        gravarReorganizacao(sessao, grupos, duvidas, decisoes, mexidos);
+    }
+
+    private static String arquivoDaOcorrencia(List<GrupoImportavel> grupos, String ocorrenciaId) {
+        UUID id = UUID.fromString(ocorrenciaId);
+        return grupos.stream().map(g -> g.ocorrencias().get(id)).filter(java.util.Objects::nonNull).findFirst()
+                .map(o -> o.origem().split(" — ")[0]).orElse("");
+    }
+
+    /** O grupo refeito só destas páginas, sem perder o que o treinador escolheu (destino, aluno, nome e contato). */
+    private static GrupoImportavel remontar(GrupoImportavel atual, List<PaginaImportada> paginas) {
+        GrupoImportavel novo = paginas.getFirst().lido();
+        for (PaginaImportada p : paginas.subList(1, paginas.size())) {
+            novo = juntar(novo, p.lido(), true, false);
+        }
+        CadastroImportavel cad = atual.cadastro();
+        return novo.comId(atual.id())
+                .comDestino(atual.destino(), atual.alunoExistenteId(), atual.nomeDetectado(),
+                        cad == null ? null : cad.email(), cad == null ? null : cad.telefone())
+                .comOrigemDoNome(atual.origemDoNome())
+                .comCandidatos(atual.candidatos())
+                .comPaginas(paginas);
+    }
+
+    /** Grupos mudaram de composição: situação, decisões e estado das dúvidas voltam a valer sobre eles. */
+    private void gravarReorganizacao(ImportacaoSessao sessao, List<GrupoImportavel> grupos,
+                                     List<DuvidaImportacao> duvidas, List<DecisaoImportacao> decisoes,
+                                     Set<String> mexidos) {
+        duvidas = duvidasDeSituacao(grupos, duvidas);
+        if (!decisoes.isEmpty()) {
+            grupos = reconstruirGrupos(grupos, decisoes, null, null);
+        }
+        grupos = comEstadoDasDuvidas(comSituacoesDecididas(grupos, duvidas), duvidas);
+        sessao.aplicarRespostas(json.writeValueAsString(decisoes), json.writeValueAsString(grupos),
+                json.writeValueAsString(duvidas));
+        SessaoJson.esquecerNaRevisao(json, sessao, mexidos);
+    }
+
+    /** Onde o treinador parou (conferidos, marcados, partes e anamnese): não muda a leitura nem a revisão da sessão. */
+    @Transactional
+    public void salvarRevisao(UUID sessaoId, RevisaoSalva revisao) {
+        exigirPermissoesSessaoMista();
+        ImportacaoSessao sessao = sessaoTravada(sessaoId);
+        exigirNaoEncerrada(sessao);
+        if (revisao == null || listaInvalida(revisao.conferidos()) || listaInvalida(revisao.selecionados())
+                || !partesValidas(revisao.partes()) || !mapeamentoValido(revisao.anamnese())) {
+            throw new BadRequestException("Revisão inválida.", "REVISAO_INVALIDA");
+        }
+        SessaoJson.gravarRevisaoSalva(json, sessao, revisao);
+    }
+
+    private static boolean listaInvalida(List<String> ids) {
+        return ids != null && (ids.size() > 500 || ids.stream().anyMatch(id -> id == null || id.length() > 40));
+    }
+
+    static boolean partesValidas(List<String> partes) {
+        return partes == null || (partes.size() <= ConfirmarSessaoRequisicao.PARTES.size()
+                && partes.stream().allMatch(p -> p != null && ConfirmarSessaoRequisicao.PARTES.contains(p)));
+    }
+
+    static boolean mapeamentoValido(MapeamentoDaAnamnese m) {
+        return m == null || (m.questionarioId() != null && m.perguntas() != null && m.perguntas().size() <= 200
+                && m.perguntas().entrySet().stream().allMatch(e -> e.getKey() != null && e.getKey().length() <= 300
+                && e.getValue() != null && e.getValue().length() <= 60));
     }
 
     private static GrupoImportavel grupoDaSessao(List<GrupoImportavel> grupos, String id) {
@@ -1372,6 +1648,7 @@ public class ImportacaoAssistidaService {
         }
         SessaoJson.gravarGrupos(json, sessao, limpos);
         sessao.aplicarRespostas("[]", null, "[]");
+        SessaoJson.gravarRevisaoSalva(json, sessao, null);
         SessaoJson.marcarFlagProgresso(json, sessao, "cancelada", true);
         sessao.atualizarEstado("CONCLUIDA");
         arquivos.esquecerArquivosDaSessao(sessaoId);
@@ -1801,11 +2078,12 @@ public class ImportacaoAssistidaService {
         boolean treinoLer = AcessoAtual.pode("TREINO_LER");
         boolean dietaLer = AcessoAtual.pode("DIETA_LER");
         boolean ergogenicoLer = AcessoAtual.pode("ERGOGENICO_LER");
+        boolean anamneseLer = AcessoAtual.pode("ANAMNESE_LER");
         List<ArquivoResumo> arqs = arquivos.findBySessaoIdOrderByCriadoEmAsc(sessao.getId()).stream()
                 .map(this::resumo).toList();
         List<GrupoImportavel> gruposBrutos = SessaoJson.grupos(json, sessao);
         List<GrupoImportavel> grupos = comParceiros(gruposBrutos).stream()
-                .map(g -> g.paraLeitura(sensivel, treinoLer, dietaLer, ergogenicoLer)).toList();
+                .map(g -> g.paraLeitura(sensivel, treinoLer, dietaLer, ergogenicoLer, anamneseLer)).toList();
         List<DuvidaImportacao> duvidas = SessaoJson.duvidas(json, sessao).stream()
                 .filter(d -> dietaLer || d.tipo() == null || !d.tipo().startsWith("ALIMENTO"))
                 .filter(d -> treinoLer || d.tipo() == null || !d.tipo().startsWith("EXERCICIO"))
@@ -1818,7 +2096,14 @@ public class ImportacaoAssistidaService {
         String hashPrevia = "REVISANDO".equals(estadoAtual) ? HashPreviaImportacao.calcular(sessao, gruposBrutos) : null;
         return new SessaoDetalhe(sessao.getId(), estadoAtual, sessao.getRevisao(), arqs,
                 grupos, duvidas, sessao.getCriadoEm(), sessao.getExpiraEm(), lerModoProcessamento(sessao),
-                decisoes, hashPrevia, "PROCESSANDO".equals(estadoAtual) ? lerLeitura(sessao) : null);
+                decisoes, hashPrevia, "PROCESSANDO".equals(estadoAtual) ? lerLeitura(sessao) : null,
+                revisaoSalva(sessao, sensivel && anamneseLer));
+    }
+
+    /** As perguntas do documento só saem para quem lê a anamnese. */
+    private RevisaoSalva revisaoSalva(ImportacaoSessao sessao, boolean anamnese) {
+        RevisaoSalva r = SessaoJson.revisaoSalva(json, sessao);
+        return r == null || anamnese ? r : new RevisaoSalva(r.conferidos(), r.selecionados(), r.partes(), null);
     }
 
     /**

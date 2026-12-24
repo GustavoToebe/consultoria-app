@@ -40,6 +40,13 @@ final class DecodificadorDaProposta {
               "pesos": [{"data": "AAAA-MM-DD", "kg": número, "observacao": texto ou null}],
             """;
 
+    private static final String CAMPO_FICHA = """
+              "avaliacoes": [{"data": "AAAA-MM-DD" ou null, "medidas": {"bracoDireito": cm ou null, "bracoEsquerdo",
+                "peitoral", "cintura", "abdomen", "quadril", "coxaDireita", "coxaEsquerda", "panturrilhaDireita",
+                "panturrilhaEsquerda"}, "observacao": texto ou null}],
+              "anamnese": [{"pergunta": a pergunta como está escrita, "resposta": a resposta como está escrita}],
+            """;
+
     private static final String CAMPO_TREINO = """
               "treino": {"sessoes": [{"nome": texto, "diaSemana": 1 (segunda) a 7 (domingo) ou null,
                 "exercicios": [{"nome": texto como está no documento,
@@ -107,7 +114,8 @@ final class DecodificadorDaProposta {
             Não invente: o que não estiver escrito fica null.
             """;
 
-    static final String FORMATO_DA_RESPOSTA = CABECALHO + CAMPO_PESOS + CAMPO_TREINO + CAMPO_DIETA + UM_POR_ALUNO
+    static final String FORMATO_DA_RESPOSTA = CABECALHO + CAMPO_PESOS + CAMPO_FICHA
+            + CAMPO_TREINO + CAMPO_DIETA + UM_POR_ALUNO
             + REGRAS_DO_TREINO + REGRAS_GERAIS + REGRAS_DOS_COMPLEMENTOS + SEM_INVENTAR;
 
     private static final String FORMATO_DA_MOBILIDADE = """
@@ -316,7 +324,13 @@ final class DecodificadorDaProposta {
                 ConteudoDieta dieta = dieta(g.path("dieta"), avisos);
                 boolean temTreino = treino != null && treino.sessoes() != null && !treino.sessoes().isEmpty();
                 boolean temDieta = dieta != null; // dieta() já devolve nulo sem refeição, suplemento nem medicação
-                if (nome == null && pesos.isEmpty() && !temTreino && !temDieta) {
+                boolean soAlvo = contexto.alvo() != null;
+                List<ResultadoInterpretacao.PropostaAvaliacao> avaliacoes =
+                        soAlvo ? List.of() : avaliacoes(g.path("avaliacoes"), avisos);
+                List<ResultadoInterpretacao.PropostaResposta> anamnese =
+                        soAlvo ? List.of() : respostas(g.path("anamnese"), avisos);
+                if (nome == null && pesos.isEmpty() && !temTreino && !temDieta && avaliacoes.isEmpty()
+                        && anamnese.isEmpty()) {
                     continue; // item que não decodificou em nada viraria um aluno sem nome e vazio
                 }
                 // Sem nome no documento fica nulo: o substituto para a tela é do serviço (nunca junta sozinho).
@@ -327,7 +341,7 @@ final class DecodificadorDaProposta {
                         nome != null ? ResultadoInterpretacao.OrigemDoNome.CONTEUDO
                                 : ResultadoInterpretacao.OrigemDoNome.semNomeNoConteudo(contexto.nomeArquivo(),
                                         contexto.formato()),
-                        texto(g, "situacao")));
+                        texto(g, "situacao"), avaliacoes, anamnese));
             }
         }
         if (grupos.isEmpty()) {
@@ -373,6 +387,48 @@ final class DecodificadorDaProposta {
             avisos.add("Pesos sem data ou valor legível não entraram: " + descartados + ".");
         }
         return pesos;
+    }
+
+    private static List<ResultadoInterpretacao.PropostaAvaliacao> avaliacoes(JsonNode no, Avisos avisos) {
+        List<ResultadoInterpretacao.PropostaAvaliacao> avaliacoes = new ArrayList<>();
+        for (JsonNode a : lista(no, 24, avisos, "Avaliações: só as 24 primeiras entraram.")) {
+            Map<String, BigDecimal> medidas = new java.util.LinkedHashMap<>();
+            for (String chave : ResultadoInterpretacao.PropostaAvaliacao.CHAVES) {
+                String valor = texto(a.path("medidas"), chave);
+                if (valor != null) {
+                    try {
+                        medidas.put(chave, new BigDecimal(valor.replace(',', '.')));
+                    } catch (NumberFormatException e) {
+                        avisos.add("Uma medida sem número legível não entrou.");
+                    }
+                }
+            }
+            if (medidas.isEmpty()) {
+                continue;
+            }
+            LocalDate data = null;
+            try {
+                String escrita = texto(a, "data");
+                data = escrita == null ? null : LocalDate.parse(escrita);
+            } catch (java.time.format.DateTimeParseException e) {
+                avisos.add("Uma avaliação veio sem data legível.");
+            }
+            avaliacoes.add(new ResultadoInterpretacao.PropostaAvaliacao(data, medidas,
+                    texto(a, "observacao", 1000, avisos, "uma observação de avaliação")));
+        }
+        return avaliacoes;
+    }
+
+    private static List<ResultadoInterpretacao.PropostaResposta> respostas(JsonNode no, Avisos avisos) {
+        List<ResultadoInterpretacao.PropostaResposta> respostas = new ArrayList<>();
+        for (JsonNode r : lista(no, 60, avisos, "Anamnese: só as 60 primeiras perguntas entraram.")) {
+            String pergunta = texto(r, "pergunta", 300, avisos, "uma pergunta");
+            String resposta = texto(r, "resposta", 4000, avisos, "uma resposta");
+            if (pergunta != null && resposta != null) {
+                respostas.add(new ResultadoInterpretacao.PropostaResposta(pergunta, resposta));
+            }
+        }
+        return respostas;
     }
 
     private static ConteudoTreino treino(JsonNode no, Avisos avisos) {

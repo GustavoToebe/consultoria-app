@@ -10,7 +10,9 @@ import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.Confirmac
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.ConfirmarSessaoRequisicao;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.CriarApelidoRequisicao;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.JuntarGruposRequisicao;
+import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.PerguntaDaAnamnese;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.ResponderDuvidaRequisicao;
+import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.RevisaoSalva;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.AceitarSugestoesRequisicao;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.RevogarDecisaoRequisicao;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.SessaoDetalhe;
@@ -55,11 +57,13 @@ public class ImportacaoAssistidaController {
     private final ConfirmacaoDaImportacaoAssistida confirmacao;
     private final ProcessamentoAssincronoImportacao processamento;
     private final LimiteTentativas limites;
+    private final FichaImportada ficha;
 
     public ImportacaoAssistidaController(ImportacaoAssistidaService service,
                                          ConfirmacaoDaImportacaoAssistida confirmacao,
                                          ProcessamentoAssincronoImportacao processamento,
-                                         LimiteTentativas limites) {
+                                         LimiteTentativas limites, FichaImportada ficha) {
+        this.ficha = ficha;
         this.service = service;
         this.confirmacao = confirmacao;
         this.processamento = processamento;
@@ -125,6 +129,8 @@ public class ImportacaoAssistidaController {
         MediaType mediaType = switch (conteudo.formato()) {
             case "PDF" -> MediaType.APPLICATION_PDF;
             case "TEXTO_LIVRE", "CSV" -> new MediaType("text", "plain", java.nio.charset.StandardCharsets.UTF_8);
+            case "JPG" -> MediaType.IMAGE_JPEG;
+            case "PNG" -> MediaType.IMAGE_PNG;
             default -> MediaType.APPLICATION_OCTET_STREAM;
         };
         return ResponseEntity.ok()
@@ -133,6 +139,33 @@ public class ImportacaoAssistidaController {
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + nomeSeguro + "\"")
                 .contentType(mediaType)
                 .body(conteudo.bytes());
+    }
+
+    @IndisponivelNoTeste
+    @DeleteMapping("/sessoes/{id}/arquivos/{arquivoId}")
+    @PreAuthorize("hasAuthority('PERM_ALUNO_ALTERAR')")
+    public SessaoDetalhe excluirArquivo(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID id,
+                                        @PathVariable UUID arquivoId) {
+        limites.importacaoAssistida(eu.usuarioId());
+        return service.excluirArquivo(id, arquivoId);
+    }
+
+    @IndisponivelNoTeste
+    @PostMapping("/sessoes/{id}/arquivos/{arquivoId}/girar")
+    @PreAuthorize("hasAuthority('PERM_ALUNO_ALTERAR')")
+    public SessaoDetalhe girarArquivo(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID id,
+                                      @PathVariable UUID arquivoId) {
+        limites.importacaoAssistida(eu.usuarioId());
+        return service.girarArquivo(id, arquivoId);
+    }
+
+    @IndisponivelNoTeste
+    @PutMapping("/sessoes/{id}/revisao")
+    @PreAuthorize("hasAuthority('PERM_ALUNO_ALTERAR')")
+    public void salvarRevisao(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID id,
+                              @RequestBody RevisaoSalva revisao) {
+        limites.revisaoDaImportacao(eu.usuarioId());
+        service.salvarRevisao(id, revisao);
     }
 
     @PostMapping("/sessoes/{id}/cancelar")
@@ -185,7 +218,16 @@ public class ImportacaoAssistidaController {
     public SessaoDetalhe juntarGrupos(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID id,
                                       @PathVariable String grupoId, @RequestBody JuntarGruposRequisicao req) {
         limites.importacaoAssistida(eu.usuarioId());
-        return service.juntarGrupos(id, grupoId, req.outros());
+        return service.juntarGrupos(id, grupoId, req.outros(), Boolean.TRUE.equals(req.mesmaFicha()));
+    }
+
+    @IndisponivelNoTeste
+    @PostMapping("/sessoes/{id}/grupos/{grupoId}/separar")
+    @PreAuthorize("hasAuthority('PERM_ALUNO_ALTERAR')")
+    public SessaoDetalhe separarPaginas(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID id,
+                                        @PathVariable String grupoId) {
+        limites.importacaoAssistida(eu.usuarioId());
+        return service.separarPaginas(id, grupoId);
     }
 
     @IndisponivelNoTeste
@@ -196,6 +238,12 @@ public class ImportacaoAssistidaController {
                                           @RequestBody ConfirmarSessaoRequisicao req) {
         limites.importacaoAssistida(eu.usuarioId());
         return confirmacao.confirmar(id, eu.usuarioId(), req);
+    }
+
+    @GetMapping("/anamneses/{questionarioId}/perguntas")
+    @PreAuthorize("hasAuthority('PERM_ALUNO_ALTERAR') and hasAuthority('PERM_ANAMNESE_LER')")
+    public List<PerguntaDaAnamnese> perguntasDaAnamnese(@PathVariable UUID questionarioId) {
+        return ficha.perguntas(questionarioId);
     }
 
     @GetMapping("/apelidos")
