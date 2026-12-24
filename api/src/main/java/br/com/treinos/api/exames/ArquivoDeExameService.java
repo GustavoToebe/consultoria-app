@@ -89,7 +89,7 @@ public class ArquivoDeExameService {
 
     /** PDF escaneado maior que isto (bytes ou páginas) não vai ao assistente: abre-se na tela. */
     private static final int PDF_PARA_IA_BYTES = 3 * 1024 * 1024;
-    private static final int PDF_PARA_IA_PAGINAS = 10;
+    private static final int PDF_PARA_IA_PAGINAS = 5;
     private static final int TEXTO_PARA_IA = 8_000;
     private static final int LADO_PARA_IA = 1568;
 

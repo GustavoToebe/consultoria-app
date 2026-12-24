@@ -48,7 +48,8 @@ class AvisoDePrivacidadeDaIaTest {
     void secaoCincoDizTudoQueOAssistenteConsultaEOQueEDadoDeSaude() {
         assertThat(aviso().replaceAll("\\s+", " "))
                 .contains("a presença e as faltas", "os treinos feitos", "as atualizações pendentes", "os desafios", "a gamificação")
-                .contains("o nome de interessados", "as cobranças (valor, vencimento e situação)")
+                .contains("o nome de interessados", "as cobranças (valor, vencimento, situação, data do pagamento, nome do plano, tipo, competência e dias de atraso)",
+                        "nem a forma de pagamento, cartão ou chaves")
                 .contains("já aceitou a versão atual deste aviso", "respostas da anamnese", "arquivos de exames", "as fotos de progresso")
                 .contains("São dados de saúde", "transferência internacional")
                 // o que deixou de ser verdade quando ele passou a ler as cobranças

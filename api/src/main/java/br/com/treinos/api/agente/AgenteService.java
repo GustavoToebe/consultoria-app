@@ -31,6 +31,7 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -56,6 +57,7 @@ public class AgenteService {
     static final String TEXTO_DA_RECUSA = "Não posso ajudar com esse pedido.";
     /** Ferramentas por rodada: o resto recebe erro (todo tool_use precisa de um resultado) sem ser executado. */
     static final int FERRAMENTAS_MAXIMAS_POR_RODADA = 8;
+    static final String TEXTO_SEM_SALDO = "Parei aqui: os créditos de IA da consultoria acabaram. Confira o que já foi alterado.";
     static final String TEXTO_SEM_RESPOSTA = "Não consegui chegar a uma resposta. Pode reformular o pedido?";
 
     private final AgenteProperties propriedades;
@@ -153,8 +155,7 @@ public class AgenteService {
         String textoAnterior = turno.historico().stream().filter(m -> AgenteMensagem.USUARIO.equals(m.getPapel()))
                 .reduce((a, b) -> b).map(AgenteMensagem::getTexto).orElse("");
         ContextoDoAgente ctx = new ContextoDoAgente(turno.mensagemDoAssistenteId(), alunoEmFoco, texto, textoAnterior);
-        UsoDoProvedor uso = UsoDoProvedor.ZERO;
-        UsoDoProvedor usoDePlano = UsoDoProvedor.ZERO; // cobrado no preço do modelo de plano
+        BigDecimal gasto = BigDecimal.ZERO; // USD, somado chamada a chamada no preço do modelo e da faixa de cada uma
         boolean dePlano = false;
         String resposta = null;
         boolean falhou = false;
@@ -170,6 +171,11 @@ public class AgenteService {
                     falhou = true;
                     break;
                 }
+                // o que já se gastou passou do que há (a reserva mais o saldo): não há nova chamada
+                if (gasto.signum() > 0 && CustoDoAgente.creditos(gasto, propriedades) > 1 + creditos.saldo().disponivelTotal()) {
+                    resposta = TEXTO_SEM_SALDO;
+                    break;
+                }
                 // a definição das ferramentas segue na última rodada (o provedor a exige com tool_use no histórico); o resultado dela é ignorado
                 boolean ultima = rodada == propriedades.getRodadasDeFerramentasMaximas();
                 // o prazo é conferido acima, antes de cada HTTP, e o que sobra limita o tempo da chamada (nunca passa do total)
@@ -178,8 +184,7 @@ public class AgenteService {
                         dePlano ? propriedades.getMaxTokensPorRodadaDePlano() : propriedades.getMaxTokensPorRodada(),
                         Duration.ofNanos(limiteDeTempo - System.nanoTime()), dePlano);
                 var r = provedor.completar(pedido);
-                if (dePlano) usoDePlano = usoDePlano.mais(r.uso());
-                else uso = uso.mais(r.uso());
+                gasto = gasto.add(CustoDoAgente.usd(r.uso(), dePlano, propriedades));
                 resposta = textoDe(r.conteudo());
                 if ("refusal".equals(r.paradaPor())) {
                     resposta = TEXTO_DA_RECUSA;
@@ -212,15 +217,15 @@ public class AgenteService {
         if (falhou) {
             // sem nenhuma rodada concluída o provedor não consumiu nada: devolve tudo. Com rodadas já consumidas (a falha veio depois,
             // por tempo ou rede), cobra só o que elas custaram: o provedor já nos cobrou por elas.
-            long cobrado = UsoDoProvedor.ZERO.equals(uso) ? devolvendo(reserva)
-                    : creditos.liquidar(reserva, CustoDoAgente.creditos(uso, usoDePlano, propriedades));
+            long cobrado = gasto.signum() == 0 ? devolvendo(reserva)
+                    : creditos.liquidar(reserva, CustoDoAgente.creditos(gasto, propriedades));
             conversas.concluirTurno(turno.mensagemDoAssistenteId(), TEXTO_DA_FALHA, (int) cobrado, ctx);
             if (!mudouAlgo) {
                 throw new AgenteProvedorIndisponivelException();
             }
             return montar(turno.mensagemDoAssistenteId(), TEXTO_DA_FALHA, ctx, cobrado);
         }
-        long cobrado = creditos.liquidar(reserva, CustoDoAgente.creditos(uso, usoDePlano, propriedades));
+        long cobrado = creditos.liquidar(reserva, CustoDoAgente.creditos(gasto, propriedades));
         String texto2 = resposta == null || resposta.isBlank() ? TEXTO_SEM_RESPOSTA : resposta;
         conversas.concluirTurno(turno.mensagemDoAssistenteId(), texto2, (int) cobrado, ctx);
         return montar(turno.mensagemDoAssistenteId(), texto2, ctx, cobrado);

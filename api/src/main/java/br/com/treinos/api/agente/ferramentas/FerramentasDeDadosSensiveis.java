@@ -49,7 +49,7 @@ class FerramentasDeDadosSensiveis implements GrupoDeFerramentas {
     private static final int EXAMES = 10;
     private static final int MARCADORES = 80;
     private static final int FOTOS_NA_LISTA = 40;
-    private static final int ARQUIVOS_POR_CHAMADA = 3;
+    private static final int ARQUIVOS_POR_CHAMADA = 3; // e ContextoDoAgente.ANEXOS_POR_MENSAGEM no total
     private static final int LADO_DA_FOTO = 1024;
     /** O resultado inteiro tem teto ({@code CatalogoDeFerramentas}); as respostas param antes e continuam em outra chamada. */
     private static final int CARACTERES_DAS_RESPOSTAS = 8_000;
@@ -90,7 +90,7 @@ class FerramentasDeDadosSensiveis implements GrupoDeFerramentas {
         return List.of(
                 new FerramentaDoAgente("ver_financeiro",
                         "Cobranças e situação de pagamento: com alunoId, as cobranças do aluno (em aberto primeiro); sem ele, os totais "
-                                + "da consultoria e a lista das vencidas ou a vencer. Sem dados de pagamento nem documentos.",
+                                + "da consultoria e a lista das vencidas ou a vencer. Sem forma de pagamento, cartão, chaves nem documentos.",
                         """
                         {"type":"object","properties":{"alunoId":{"type":"string"},"situacao":{"type":"string","enum":["VENCIDA","A_VENCER"],"description":"Só sem alunoId. Padrão: VENCIDA."}}}""",
                         this::podeFinanceiro, this::verFinanceiro),
@@ -101,9 +101,9 @@ class FerramentasDeDadosSensiveis implements GrupoDeFerramentas {
                         this::podeAnamnese, this::verAnamnese),
                 new FerramentaDoAgente("ver_exames_aluno",
                         "Exames de um aluno: sem exameId, a lista; com exameId, os marcadores digitados. abrirArquivos=true anexa até "
-                                + ARQUIVOS_POR_CHAMADA + " arquivos do exame (só quando a pergunta precisar do arquivo). Dado de saúde.",
+                                + ARQUIVOS_POR_CHAMADA + " arquivos do exame por chamada (só quando a pergunta precisar do arquivo). Dado de saúde.",
                         """
-                        {"type":"object","properties":{"alunoId":{"type":"string"},"exameId":{"type":"string"},"abrirArquivos":{"type":"boolean"}},"required":["alunoId"]}""",
+                        {"type":"object","properties":{"alunoId":{"type":"string"},"exameId":{"type":"string"},"abrirArquivos":{"type":"boolean"},"aPartirDe":{"type":"integer","description":"Continuação: o proximoArquivo da resposta anterior."}},"required":["alunoId"]}""",
                         this::podeExames, this::verExames),
                 new FerramentaDoAgente("ver_fotos_aluno",
                         "Fotos de progresso e de anamnese de um aluno: sem fotoIds, a lista (mais novas primeiro); com fotoIds (até "
@@ -169,15 +169,21 @@ class FerramentasDeDadosSensiveis implements GrupoDeFerramentas {
     // ---- dado de saúde ----
 
     /** Permissão já conferida: o aluno é da consultoria (e de quem pede, com a trava) e aceitou o aviso de privacidade atual. */
-    private UUID alunoComAceite(JsonNode entrada) {
+    private UUID alunoComAceite(JsonNode entrada, ContextoDoAgente ctx) {
         UUID alunoId = Dados.uuid(entrada, "alunoId");
         escopo.exigir(alunoId);
         Aluno aluno = alunos.findById(alunoId).orElseThrow(() -> new ErroDaFerramenta("Aluno não encontrado."));
         exigirAceite(aluno);
+        ctx.leuSaude(alunoId);
         return alunoId;
     }
 
     private void exigirAceite(Aluno aluno) {
+        // desativar o acesso (ou inativar) é como a equipe atende quem retira o consentimento: o aceite antigo deixa de valer aqui
+        if (!aluno.isAtivo() || aluno.isAnonimizado() || aluno.getAcessoDesativadoEm() != null) {
+            throw new ErroDaFerramenta("Não posso consultar anamnese, exames nem fotos deste aluno: ele está inativo ou com o "
+                    + "acesso desativado. Os dados continuam disponíveis nas telas da ficha.");
+        }
         if (aluno.getUsuarioId() == null || termos.pendente(aluno.getUsuarioId())) {
             throw new ErroDaFerramenta("Não posso consultar anamnese, exames nem fotos deste aluno: ele ainda não aceitou a versão "
                     + "atual do aviso de privacidade no aplicativo. Os dados continuam disponíveis nas telas da ficha.");
@@ -191,7 +197,7 @@ class FerramentasDeDadosSensiveis implements GrupoDeFerramentas {
     private JsonNode verAnamnese(JsonNode entrada, ContextoDoAgente ctx) {
         AcessoAtual.exigir("ANAMNESE_LER");
         AcessoAtual.exigir("ALUNO_SENSIVEL_LER");
-        UUID alunoId = alunoComAceite(entrada);
+        UUID alunoId = alunoComAceite(entrada, ctx);
         Integer pedida = Dados.inteiroNaFaixa(entrada, "aPartirDe", 0, 1_000);
         int inicio = pedida == null ? 0 : pedida;
         Optional<AnamneseResumo> enviada = anamneses.doAluno(alunoId).stream()
@@ -270,7 +276,7 @@ class FerramentasDeDadosSensiveis implements GrupoDeFerramentas {
     private JsonNode verExames(JsonNode entrada, ContextoDoAgente ctx) {
         AcessoAtual.exigir("EXAME_LER");
         AcessoAtual.exigir("ALUNO_SENSIVEL_LER");
-        UUID alunoId = alunoComAceite(entrada);
+        UUID alunoId = alunoComAceite(entrada, ctx);
         UUID exameId = Dados.uuidOpcional(entrada, "exameId");
         List<ExameResponse> todos = exames.listar(alunoId).exames();
         ObjectNode r = Dados.objeto();
@@ -291,7 +297,8 @@ class FerramentasDeDadosSensiveis implements GrupoDeFerramentas {
             if (m.foraDaFaixaNoLaudo()) o.put("foraDaFaixaNoLaudo", true);
         });
         if (entrada.path("abrirArquivos").asBoolean(false) && !exame.arquivos().isEmpty()) {
-            anexarArquivos(r, ctx, alunoId, exame);
+            Integer inicio = Dados.inteiroNaFaixa(entrada, "aPartirDe", 0, exame.arquivos().size() - 1);
+            anexarArquivos(r, ctx, alunoId, exame, inicio == null ? 0 : inicio);
         }
         return r;
     }
@@ -303,14 +310,14 @@ class FerramentasDeDadosSensiveis implements GrupoDeFerramentas {
         return o;
     }
 
-    private void anexarArquivos(ObjectNode r, ContextoDoAgente ctx, UUID alunoId, ExameResponse exame) {
-        int cabem = Math.min(Math.min(ARQUIVOS_POR_CHAMADA, exame.arquivos().size()), ctx.vagasDeAnexo());
+    private void anexarArquivos(ObjectNode r, ContextoDoAgente ctx, UUID alunoId, ExameResponse exame, int inicio) {
+        int cabem = Math.min(Math.min(ARQUIVOS_POR_CHAMADA, exame.arquivos().size() - inicio), ctx.vagasDeAnexo());
         if (cabem <= 0) throw new ErroDaFerramenta("O limite de arquivos desta mensagem acabou: peça em outra mensagem.");
         var prontos = arquivosDeExame.paraOAssistente(alunoId, exame.id(),
-                exame.arquivos().stream().limit(cabem).map(ArquivoResponse::id).toList());
+                exame.arquivos().stream().skip(inicio).limit(cabem).map(ArquivoResponse::id).toList());
         ArrayNode abertos = r.putArray("abertos");
         for (int i = 0; i < prontos.size(); i++) {
-            String nome = "Arquivo " + (i + 1) + " do exame";
+            String nome = "Arquivo " + (inicio + i + 1) + " do exame";
             var arquivo = prontos.get(i);
             if (arquivo.isEmpty()) {
                 abertos.add(nome + ": grande demais ou ilegível; abra pela tela da ficha");
@@ -324,7 +331,7 @@ class FerramentasDeDadosSensiveis implements GrupoDeFerramentas {
             }
             abertos.add(nome + ": anexado");
         }
-        if (exame.arquivos().size() > cabem) r.put("arquivosDeFora", exame.arquivos().size() - cabem);
+        if (inicio + cabem < exame.arquivos().size()) r.put("proximoArquivo", inicio + cabem);
     }
 
     private boolean podeFotos() {
@@ -334,7 +341,7 @@ class FerramentasDeDadosSensiveis implements GrupoDeFerramentas {
     private JsonNode verFotos(JsonNode entrada, ContextoDoAgente ctx) {
         AcessoAtual.exigir("ATUALIZACAO_LER");
         AcessoAtual.exigir("ALUNO_SENSIVEL_LER");
-        UUID alunoId = alunoComAceite(entrada);
+        UUID alunoId = alunoComAceite(entrada, ctx);
         List<ComparacaoDeFotosService.Item> linha = comparacao.linhaDoTempo(alunoId);
         ObjectNode r = Dados.objeto();
         List<String> pedidas = entrada.path("fotoIds").valueStream().map(n -> n.asString("")).distinct().toList();

@@ -39,8 +39,9 @@ para responder, dentro do que a pessoa da equipe já pode ver: o nome do aluno, 
 ter dados de saúde), os planos de treino e de dieta, a presença e as faltas nos compromissos da agenda, os treinos
 feitos, as atualizações pendentes, os desafios, a gamificação, os avisos automáticos esperando revisão, os números da
 pesquisa de satisfação (sem os comentários), o nome de interessados com retorno pendente, o nome de quem da equipe é
-responsável, as cobranças (valor, vencimento e situação) e as preferências de trabalho da consultoria. O assistente não
-consulta o telefone, o e-mail, o CPF nem o endereço do cadastro, nem dados de pagamento ou chaves. Os dados servem para
+responsável, as cobranças (valor, vencimento, situação, data do pagamento, nome do plano, tipo, competência e dias de
+atraso) e os totais em aberto e em atraso e as preferências de trabalho da consultoria. O assistente não consulta o
+telefone, o e-mail, o CPF nem o endereço do cadastro, nem a forma de pagamento, cartão ou chaves. Os dados servem para
 responder e preparar o que a equipe pediu, e não para propaganda. As conversas são apagadas depois de 90 dias. [REVISAR COM ADVOGADO: dados de alunos e de interessados enviados ao provedor de IA e transferência internacional]
 
 **Dados de saúde no assistente.** Quando a equipe pede e o aluno já aceitou a versão atual deste aviso, o assistente

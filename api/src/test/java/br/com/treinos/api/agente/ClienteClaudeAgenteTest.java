@@ -1,6 +1,7 @@
 package br.com.treinos.api.agente;
 
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -35,7 +36,11 @@ class ClienteClaudeAgenteTest {
         assertThat(raiz.path("system").get(1).path("cache_control").path("type").asString()).isEqualTo("ephemeral");
         assertThat(raiz.path("tools").size()).isEqualTo(1);
         assertThat(raiz.path("tool_choice").path("type").asString()).isEqualTo("auto");
-        assertThat(raiz.path("messages").get(0).path("content").asString()).isEqualTo("Troque o exercício");
+        JsonNode ultimo = raiz.path("messages").get(0).path("content").get(0);
+        assertThat(ultimo.path("text").asString()).isEqualTo("Troque o exercício");
+        assertThat(ultimo.path("cache_control").path("type").asString()).isEqualTo("ephemeral");
+        // a lista é a mesma em toda rodada: a marca vai numa cópia
+        assertThat(mensagens.get(0).path("content").asString()).isEqualTo("Troque o exercício");
         assertThat(corpo).doesNotContain("chave-ficticia");
         assertThat(pedido.toString()).doesNotContain("Troque");
     }

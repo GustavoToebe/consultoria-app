@@ -6,6 +6,8 @@ import java.math.RoundingMode;
 /** Custo real da mensagem (contadores do provedor × preços da configuração) convertido em créditos inteiros, no mínimo 1. */
 public final class CustoDoAgente {
 
+    private static final long PROMPT_LONGO = 100_000;
+    private static final BigDecimal FATOR_DO_PROMPT_LONGO = BigDecimal.valueOf(5);
     private static final BigDecimal MILHAO = new BigDecimal("1000000");
 
     private CustoDoAgente() {
@@ -13,15 +15,28 @@ public final class CustoDoAgente {
 
     /** {@code max(1, ceil(custoUsd / custoBaseCreditoUsd))}. */
     public static long creditos(UsoDoProvedor uso, AgenteProperties p) {
-        return creditos(uso, p.getPrecoEntradaUsdPorMilhao(), p.getPrecoSaidaUsdPorMilhao(), p.getPrecoCacheLeituraUsdPorMilhao(),
-                p.getPrecoCacheEscritaUsdPorMilhao(), p.getCustoBaseCreditoUsd());
+        return creditos(usd(uso, false, p), p);
     }
 
-    /** A mensagem que passou pelo modelo de plano: cada uso no preço do modelo que rodou, somados antes de arredondar. */
-    public static long creditos(UsoDoProvedor conversa, UsoDoProvedor plano, AgenteProperties p) {
-        return emCreditos(usd(conversa, p.getPrecoEntradaUsdPorMilhao(), p.getPrecoSaidaUsdPorMilhao(), p.getPrecoCacheLeituraUsdPorMilhao(),
-                p.getPrecoCacheEscritaUsdPorMilhao()).add(usd(plano, p.getPrecoPlanoEntradaUsdPorMilhao(), p.getPrecoPlanoSaidaUsdPorMilhao(),
-                p.getPrecoPlanoCacheLeituraUsdPorMilhao(), p.getPrecoPlanoCacheEscritaUsdPorMilhao())), p.getCustoBaseCreditoUsd());
+    /**
+     * O custo de UMA chamada, no preço do modelo que rodou. O Haiku 5.5 tem duas tabelas pelo tamanho do prompt: acima de 100 mil
+     * tokens (entrada + cache), tudo custa 5 vezes mais (tabela de preços da Anthropic, 23/12).
+     */
+    public static BigDecimal usd(UsoDoProvedor uso, boolean dePlano, AgenteProperties p) {
+        if (dePlano) {
+            return usd(uso, p.getPrecoPlanoEntradaUsdPorMilhao(), p.getPrecoPlanoSaidaUsdPorMilhao(),
+                    p.getPrecoPlanoCacheLeituraUsdPorMilhao(), p.getPrecoPlanoCacheEscritaUsdPorMilhao());
+        }
+        BigDecimal valor = usd(uso, p.getPrecoEntradaUsdPorMilhao(), p.getPrecoSaidaUsdPorMilhao(), p.getPrecoCacheLeituraUsdPorMilhao(),
+                p.getPrecoCacheEscritaUsdPorMilhao());
+        boolean promptLongo = p.getModelo().startsWith("claude-haiku-5-5")
+                && uso.entrada() + uso.cacheLido() + uso.cacheGravado() > PROMPT_LONGO;
+        return promptLongo ? valor.multiply(FATOR_DO_PROMPT_LONGO) : valor;
+    }
+
+    /** Créditos do que se gastou na mensagem, somado chamada a chamada: um arredondamento só. */
+    public static long creditos(BigDecimal usd, AgenteProperties p) {
+        return emCreditos(usd, p.getCustoBaseCreditoUsd());
     }
 
     /** A mesma conta com os preços (US$ por milhão) de outro modelo: a leitura com IA tem o dela. */

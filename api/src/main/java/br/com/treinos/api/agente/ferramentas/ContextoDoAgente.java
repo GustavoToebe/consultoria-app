@@ -25,11 +25,12 @@ public final class ContextoDoAgente {
     public static final int ALUNOS_COM_ESCRITA_MAXIMOS = 3;
 
     /** Teto de arquivos (fotos e exames) anexados numa mesma mensagem: cada um custa crédito e volta ao provedor a cada rodada. */
-    public static final int ANEXOS_POR_MENSAGEM = 6;
+    public static final int ANEXOS_POR_MENSAGEM = 4;
 
     private final List<ObjectNode> anexos = new ArrayList<>();
     private int anexados;
     private final Set<UUID> alunosComEscrita = new LinkedHashSet<>();
+    private final Set<UUID> alunosComSaudeLida = new LinkedHashSet<>();
     private final Map<UUID, Publicacao> publicacoes = new LinkedHashMap<>();
     private final Set<UUID> alunosCitados = new LinkedHashSet<>();
     private final UUID mensagemId;
@@ -96,8 +97,21 @@ public final class ContextoDoAgente {
         return prontos;
     }
 
+    /** Anamnese, exame ou foto do aluno entrou nesta mensagem: texto escondido ali não pode mandar gravar em outro lugar. */
+    public void leuSaude(UUID alunoId) {
+        alunosComSaudeLida.add(alunoId);
+    }
+
+    public boolean leuSaude() {
+        return !alunosComSaudeLida.isEmpty();
+    }
+
     /** Chamar logo antes de gravar em algo do aluno. */
     public void reservarEscrita(UUID alunoId) {
+        if (leuSaude() && !alunosComSaudeLida.equals(Set.of(alunoId))) {
+            throw new ErroDaFerramenta("Nesta mensagem li anamnese, exame ou foto de outro aluno: peça esta alteração em outra "
+                    + "mensagem. Nada foi gravado.");
+        }
         if (!alunosComEscrita.contains(alunoId) && alunosComEscrita.size() >= ALUNOS_COM_ESCRITA_MAXIMOS) {
             throw new ErroDaFerramenta("Só altero até " + ALUNOS_COM_ESCRITA_MAXIMOS + " alunos por mensagem. Nada foi gravado para este.");
         }

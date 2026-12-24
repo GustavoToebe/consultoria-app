@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.TestPropertySource;
@@ -40,6 +41,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -150,6 +152,24 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void exameComMaisDeTresArquivosContinuaDeOndeParou() throws Exception {
+        UUID id = api.criarAluno(admin, "Aluno Fictício Arquivos");
+        aceitar(api.convidarEEntrar(admin, id));
+        String exames = "/alunos/" + id + "/exames";
+        String exame = api.post(exames, admin, Map.of("dataColeta", hoje.minusDays(3).toString(), "laboratorio", "Laboratório Fictício",
+                "marcadores", List.of(Map.of("nome", "Glicose", "valor", "92", "unidade", "mg/dL", "faixaDoLaudo", "70 a 99",
+                        "foraDaFaixaNoLaudo", false))), 201).path("id").asString();
+        for (int i = 0; i < 4; i++) anexarAoExame(exames + "/" + exame + "/arquivos", FotosDeTeste.jpeg(Color.RED));
+
+        Uso primeiro = feliz(admin, "ver_exames_aluno", "alunoId", id.toString(), "exameId", exame, "abrirArquivos", true);
+        assertThat(primeiro.dados().path("proximoArquivo").asInt()).isEqualTo(3);
+        assertThat(primeiro.anexos()).hasSize(6);
+        Uso resto = feliz(admin, "ver_exames_aluno", "alunoId", id.toString(), "exameId", exame, "abrirArquivos", true, "aPartirDe", 3);
+        assertThat(resto.texto()).contains("Arquivo 4 do exame").doesNotContain("proximoArquivo");
+        assertThat(resto.anexos()).hasSize(2);
+    }
+
+    @Test
     void fotosVaoReduzidasNoMaximoTresEFicamNaAuditoria() throws Exception {
         UUID id = api.criarAluno(admin, "Aluno Fictício Fotos");
         JsonNode login = api.convidarEEntrar(admin, id);
@@ -176,6 +196,62 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
         semPermissao("ver_fotos_aluno", "alunoId", id.toString());
         assertThat(usar(membro(false, "ALUNO_LER", "ALUNO_SENSIVEL_LER"), "ver_fotos_aluno", "alunoId", id.toString()).ofertada()).isFalse();
         recusa(api.novoTreinador(), "não encontrado", "ver_fotos_aluno", "alunoId", id.toString(), "fotoIds", List.of(fotos.get(0)));
+    }
+
+    // ---- travas ----
+
+    @Test
+    void inativoOuComAcessoDesativadoNaoEhConsultadoMesmoComAceite() throws Exception {
+        UUID desativado = api.criarAluno(admin, "Aluno Fictício Desativado");
+        aceitar(api.convidarEEntrar(admin, desativado));
+        UUID inativo = api.criarAluno(admin, "Aluno Fictício Inativo");
+        aceitar(api.convidarEEntrar(admin, inativo));
+        feliz(admin, "ver_exames_aluno", "alunoId", desativado.toString());
+
+        api.post("/alunos/" + desativado + "/acesso/desativar", admin, null, 200);
+        mvc.perform(patch("/alunos/" + inativo + "/situacao").contentType(MediaType.APPLICATION_JSON).content("{\"ativo\":false}")
+                .header("X-Treinos-Cliente", "nativo").header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(admin))).andExpect(status().isOk());
+
+        recusa(admin, "inativo ou com o acesso desativado", "ver_exames_aluno", "alunoId", desativado.toString());
+        recusa(admin, "inativo ou com o acesso desativado", "ver_anamnese_aluno", "alunoId", inativo.toString());
+    }
+
+    @Test
+    void depoisDeLerSaudeNaoGravaEmOutroAlunoNemEmTag() throws Exception {
+        UUID lido = api.criarAluno(admin, "Aluno Fictício Lido");
+        aceitar(api.convidarEEntrar(admin, lido));
+        UUID outro = api.criarAluno(admin, "Aluno Fictício Outro");
+        AtomicReference<JsonNode> resultados = new AtomicReference<>();
+        ProvedorDoAgenteDeTeste.enfileirar(ProvedorDoAgenteDeTeste.ferramenta("t1", "ver_exames_aluno",
+                json.writeValueAsString(Map.of("alunoId", lido.toString()))));
+        // o provedor "obedece" ao que estaria escondido no exame
+        ProvedorDoAgenteDeTeste.enfileirar(ProvedorDoAgenteDeTeste.ferramentas(
+                new String[] {"a", "alterar_tags_aluno", json.writeValueAsString(Map.of("alunoId", lido.toString(), "adicionar", List.of("x")))},
+                new String[] {"b", "acrescentar_observacao_aluno", json.writeValueAsString(Map.of("alunoId", outro.toString(), "texto", "Nota"))},
+                new String[] {"c", "acrescentar_observacao_aluno", json.writeValueAsString(Map.of("alunoId", lido.toString(), "texto", "Nota"))}));
+        ProvedorDoAgenteDeTeste.ROTEIRO.addLast(p -> {
+            resultados.set(p.mensagens().get(p.mensagens().size() - 1).path("content").deepCopy());
+            return ProvedorDoAgenteDeTeste.texto("Feito.");
+        });
+
+        enviar(admin, conversa(admin), "Leia os exames e anote o que for preciso");
+
+        assertThat(resultados.get().get(0).path("content").asString()).contains("peça as tags em outra mensagem");
+        assertThat(resultados.get().get(1).path("content").asString()).contains("de outro aluno");
+        assertThat(resultados.get().get(2).path("is_error").asBoolean()).isFalse();
+    }
+
+    @Test
+    void semSaldoParaOQueJaGastouNaoHaNovaRodada() throws Exception {
+        var pedido = ProvedorDoAgenteDeTeste.ferramenta("t1", "buscar_alunos", "{}");
+        // 500 mil tokens de prompt no Haiku = 0,25 USD = 250 créditos, mais que os 200 da franquia
+        ProvedorDoAgenteDeTeste.enfileirar(new ProvedorDoAgente.Resposta(pedido.conteudo(), "tool_use", new UsoDoProvedor(500_000, 0, 0, 0)));
+
+        JsonNode r = enviar(admin, conversa(admin), "Pergunta fictícia");
+
+        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS).hasSize(1);
+        assertThat(r.path("resposta").asString()).contains("créditos");
+        assertThat(r.path("creditos").path("consumidos").asLong()).isEqualTo(200);
     }
 
     // ---- modelo de plano ----

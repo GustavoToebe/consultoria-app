@@ -213,6 +213,10 @@ class FerramentasDeFicha implements GrupoDeFerramentas {
 
     private JsonNode alterarTags(JsonNode in, ContextoDoAgente ctx) {
         AcessoAtual.exigir("ALUNO_ALTERAR");
+        // tag mexe em quem recebe automação: nada que veio de anamnese, exame ou foto pode pedir
+        if (ctx.leuSaude()) {
+            throw new ErroDaFerramenta("Nesta mensagem li anamnese, exame ou foto: peça as tags em outra mensagem. Nada foi gravado.");
+        }
         UUID alunoId = alunoAlcancado(in);
         Set<UUID> entram = tagsPeloNome(in.path("adicionar"));
         Set<UUID> saem = tagsPeloNome(in.path("remover"));
