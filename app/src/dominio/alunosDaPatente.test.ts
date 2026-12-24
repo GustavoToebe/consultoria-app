@@ -1,4 +1,4 @@
-import { regrasDaEquipe } from '../../e2e/regrasDaGamificacao';
+import { PATENTES_DA_TEMPORADA, regrasDaEquipe } from '../../e2e/regrasDaGamificacao';
 import {
   alunosDaPatente, colunasDosAlunos, falaDoAluno, filtrarAlunosDaPatente, maisPertoDaPatente, ordensNaPatente, type FiltroNaPatente,
 } from './alunosDaPatente';
@@ -34,6 +34,11 @@ describe('alunos da patente', () => {
   it('o "Quase lá" vale até 20 XP', () => {
     const { patentes: p } = regrasDaEquipe({ FERRO: [aluno('Vinte', 60), aluno('Vinte e um', 59)] });
     expect(alunosDaPatente(p, 'FERRO').map((a) => a.quaseLa)).toEqual([true, false]);
+  });
+
+  it('na temporada, usa os inícios da temporada', () => {
+    const p = PATENTES_DA_TEMPORADA.map((x) => ({ ...x, alunos: x.codigo === 'BRONZE' ? [aluno('Ana', 200)] : [] }));
+    expect(alunosDaPatente(p, 'BRONZE')[0]).toMatchObject({ degrau: { divisao: 3, inicio: 150 }, feito: 50, total: 58, progresso: 'Faltam 8 XP para Bronze II' });
   });
 
   it('fala a linha inteira', () => {

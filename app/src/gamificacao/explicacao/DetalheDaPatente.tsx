@@ -3,7 +3,7 @@ import { ArrowRight, Check } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import type { PatenteDasRegras, PatenteDoAluno, ResumoDaGamificacao } from '../../api/gamificacaoTipos';
+import type { ModoDaGamificacao, PatenteDasRegras, PatenteDoAluno, ResumoDaGamificacao } from '../../api/gamificacaoTipos';
 import { alunosDaPatente, filtrarAlunosDaPatente } from '../../dominio/alunosDaPatente';
 import { degraus, RITMO_DA_ESTIMATIVA, tempoEstimado, textoDosAlunos } from '../../dominio/explicacaoDaGamificacao';
 import { listaDaPatente } from '../../dominio/filtrosDeAlunos';
@@ -20,6 +20,7 @@ import { AlunosDaPatente, PatenteSemAlunos, type FiltroComPagina } from './Aluno
 const DIVISAO_NUMA_LINHA = 900;
 
 interface Props {
+  modo: ModoDaGamificacao;
   patentes: readonly PatenteDasRegras[];
   patente: PatenteDasRegras;
   /** Largura do corpo do cartão. */
@@ -31,12 +32,12 @@ interface Props {
 }
 
 /** A patente aberta: nome e tempo estimado, as divisões e, só para a equipe, os alunos dela (as divisões viram filtro). */
-export function DetalheDaPatente({ patentes, patente: p, largura, emLinha, meu, comLinkDaLista }: Props) {
+export function DetalheDaPatente({ modo, patentes, patente: p, largura, emLinha, meu, comLinkDaLista }: Props) {
   const { cores, fatorTexto } = useTema();
   const emDuasLinhas = emLinha && largura < DIVISAO_NUMA_LINHA * fatorTexto;
   const [filtro, setFiltro] = useState<FiltroComPagina>({ divisao: null, busca: '', ordem: 'SUBIR', pagina: 1 });
   const mudar = (parte: Partial<FiltroComPagina>) => setFiltro((f) => ({ ...f, pagina: 1, ...parte }));
-  const tempo = tempoEstimado(p.semanasEstimadas);
+  const tempo = tempoEstimado(p.semanasEstimadas, modo);
   const divisoes = degraus([p]);
   const alunos = p.alunos ? alunosDaPatente(patentes, p.codigo) : null;
   const escolhida = divisoes.find((d) => d.inicio === filtro.divisao);
@@ -48,7 +49,7 @@ export function DetalheDaPatente({ patentes, patente: p, largura, emLinha, meu, 
           {comLinkDaLista && alunos?.length ? <VerNaLista codigo={p.codigo} /> : null}
         </View>
         <Texto variante="suave">
-          {tempo ? `Leva cerca de ${tempo} para chegar, ${RITMO_DA_ESTIMATIVA}.` : 'É onde todo mundo começa.'}
+          {tempo ? `Leva cerca de ${tempo} para chegar, ${RITMO_DA_ESTIMATIVA[modo]}.` : 'É onde todo mundo começa.'}
         </Texto>
       </View>
       {divisoes.length > 1 ? (

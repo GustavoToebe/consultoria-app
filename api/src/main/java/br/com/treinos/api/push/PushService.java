@@ -167,7 +167,21 @@ public class PushService {
     @Transactional(propagation = Propagation.MANDATORY)
     public boolean enfileirarPatente(UUID consultoriaId, UUID alunoId, String corpo, String chave) {
         TipoDePush tipo = TipoDePush.EMBLEMAS;
-        boolean novo = notificacoes.registrarParaAluno(consultoriaId, alunoId, tipo.name(), tipo.titulo(), corpo,
+        return enfileirarUmaVez(consultoriaId, alunoId, tipo.titulo(), corpo, chave);
+    }
+
+    /**
+     * Fim de temporada chegando ou resultado: o mesmo tipo {@code EMBLEMAS} (um tipo novo pediria refazer o CHECK de
+     * {@code push_envio}); no sino o título é "Temporada". A {@code chave} é da temporada e do momento.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean enfileirarTemporada(UUID consultoriaId, UUID alunoId, String corpo, String chave) {
+        return enfileirarUmaVez(consultoriaId, alunoId, "Temporada", corpo, chave);
+    }
+
+    private boolean enfileirarUmaVez(UUID consultoriaId, UUID alunoId, String titulo, String corpo, String chave) {
+        TipoDePush tipo = TipoDePush.EMBLEMAS;
+        boolean novo = notificacoes.registrarParaAluno(consultoriaId, alunoId, tipo.name(), titulo, corpo,
                 tipo.destinoNoApp(), chave);
         if (novo && propriedades.habilitado()) {
             repositorio.enfileirarEmblemas(consultoriaId, alunoId, corpo);

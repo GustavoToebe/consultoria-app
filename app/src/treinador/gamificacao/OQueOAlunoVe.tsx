@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import type { ConfiguracaoDaGamificacao } from '../../api/gamificacaoTipos';
-import { EXEMPLO_DA_PATENTE, EXEMPLO_DO_RANKING, EXEMPLO_DOS_EMBLEMAS } from '../../dominio/explicacaoDaGamificacao';
+import type { ConfiguracaoDaGamificacao, ModoDaGamificacao } from '../../api/gamificacaoTipos';
+import { EXEMPLO_DA_PATENTE, exemploDoRanking, EXEMPLO_DOS_EMBLEMAS } from '../../dominio/explicacaoDaGamificacao';
 import { nomeDaPatente, textoDoXp } from '../../dominio/gamificacao';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
@@ -21,9 +21,15 @@ const LADO_A_LADO = 640;
 /** Largura de cada cartão em que as frases e o motivo cabem numa linha. */
 const FRASE_NUMA_LINHA = 440;
 
-/** As duas chaves da consultoria, gravadas ao marcar, cada uma no seu cartão com um exemplo fixo do que o aluno vê. */
-export function OQueOAlunoVe({ dados, salvando, falha, aoSalvar, largura }: {
-  dados: ConfiguracaoDaGamificacao; salvando: boolean; falha: unknown; aoSalvar: (nova: ConfiguracaoDaGamificacao) => void; largura: number;
+const RANKING: Record<ModoDaGamificacao, string> = { PERMANENTE: 'Ranking do mês', TEMPORADA: 'Ranking da temporada' };
+
+/**
+ * As duas chaves da consultoria, gravadas ao marcar, cada uma no seu cartão com um exemplo fixo do que o aluno vê. Sem o `modo`
+ * (regras carregando ou com falha), o exemplo sai sem XP: não se sabe qual das duas regras vale.
+ */
+export function OQueOAlunoVe({ dados, modo, salvando, falha, aoSalvar, largura }: {
+  dados: ConfiguracaoDaGamificacao; modo?: ModoDaGamificacao; salvando: boolean; falha: unknown;
+  aoSalvar: (nova: ConfiguracaoDaGamificacao) => void; largura: number;
 }) {
   const { fatorTexto } = useTema();
   const emLinha = largura >= LADO_A_LADO * fatorTexto;
@@ -36,14 +42,14 @@ export function OQueOAlunoVe({ dados, salvando, falha, aoSalvar, largura }: {
           <CaixaSelecao emCartao={linhas} rotulo="Patentes e emblemas" ajuda="Patente no Início, emblemas e aviso a cada conquista."
             marcado={dados.gamificacaoAtiva} desabilitado={salvando} aoMudar={(v) => aoSalvar({ ...dados, gamificacaoAtiva: v })} />
         )}>
-          <ExemploDaPatente />
+          <ExemploDaPatente modo={modo} />
         </CartaoDaChave>
         <CartaoDaChave testID="chave-ranking" emLinha={emLinha} ligado={ranking} chave={(
-          <CaixaSelecao emCartao={linhas} rotulo="Ranking do mês"
+          <CaixaSelecao emCartao={linhas} rotulo={modo ? RANKING[modo] : 'Ranking'}
             ajuda={dados.gamificacaoAtiva ? 'Só quem escolhe participar aparece.' : 'Ligue "Patentes e emblemas" para usar o ranking.'}
             marcado={ranking} desabilitado={salvando || !dados.gamificacaoAtiva} aoMudar={(v) => aoSalvar({ ...dados, rankingAtivo: v })} />
         )}>
-          <ExemploDoRanking />
+          <ExemploDoRanking modo={modo} />
         </CartaoDaChave>
       </View>
       {falha ? <MensagemErro texto={textoDoErro(falha)} erro={falha} /> : null}
@@ -69,15 +75,15 @@ function CartaoDaChave({ testID, chave, emLinha, ligado, children }: { testID: s
   );
 }
 
-function ExemploDaPatente() {
+function ExemploDaPatente({ modo }: { modo?: ModoDaGamificacao }) {
   const { cores } = useTema();
-  const { xp, patente } = EXEMPLO_DA_PATENTE;
+  const { xp, patente } = EXEMPLO_DA_PATENTE[modo ?? 'PERMANENTE'];
   return (
     <View style={estilos.conteudo}>
       <View style={estilos.linha}>
         <Patente patente={patente} tamanho={32} />
         <Texto style={[estilos.semi, estilos.cresce]}>{nomeDaPatente(patente)}</Texto>
-        <Texto numerico>{textoDoXp(xp)}</Texto>
+        {modo ? <Texto numerico>{textoDoXp(xp)}</Texto> : null}
       </View>
       <View aria-hidden>
         <BarraProgresso feitas={xp - patente.inicio} total={patente.proximo - patente.inicio} cor={cores.conquista} trilho={cores.faixaForte} />
@@ -94,14 +100,14 @@ function ExemploDaPatente() {
   );
 }
 
-function ExemploDoRanking() {
+function ExemploDoRanking({ modo }: { modo?: ModoDaGamificacao }) {
   return (
     <View style={estilos.conteudo}>
-      {EXEMPLO_DO_RANKING.map((p) => (
+      {exemploDoRanking(modo ?? 'PERMANENTE').map((p) => (
         <View key={p.posicao} style={estilos.linha}>
           <Texto numerico style={estilos.posicao}>{`${p.posicao}º`}</Texto>
           <Texto style={[estilos.cresce, p.ehVoce ? estilos.semi : null]}>{p.ehVoce ? `${p.nome} (você)` : p.nome}</Texto>
-          <Texto numerico>{textoDoXp(p.xp)}</Texto>
+          {modo ? <Texto numerico>{textoDoXp(p.xp)}</Texto> : null}
         </View>
       ))}
     </View>
