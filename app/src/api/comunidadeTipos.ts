@@ -306,7 +306,7 @@ export type TipoDoDesafio = 'CONSTANCIA' | 'MARCA';
 
 /** `voce`: a linha é de quem pediu (só no aluno). Os campos de marca vêm só no campeonato de marca. */
 export interface ColocadoNoDesafio {
-  posicao: number; nome: string; treinos: number; voce: boolean;
+  posicao: number; nome: string; treinos: number | null; voce: boolean;
   cargaKg?: number; repeticoes?: number; categoria?: CategoriaDaMedalha; posicaoCategoria?: number; videoTentativaId?: string;
 }
 

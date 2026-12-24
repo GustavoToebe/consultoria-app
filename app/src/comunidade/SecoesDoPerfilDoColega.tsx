@@ -1,7 +1,9 @@
+import { Medal } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import type { ConquistaDoColega, ConquistaRecente, DestaqueDoColega, RecordeDoColega } from '../api/comunidadeTipos';
+import type { ConquistaDoColega, ConquistaRecente, DestaqueDoColega, MedalhaDoCampeonato, RecordeDoColega } from '../api/comunidadeTipos';
+import { CATEGORIAS } from '../dominio/campeonatoDeMarca';
 import { dataParaTela } from '../dominio/formatos';
 import { gradeDaAtividade } from '../dominio/perfilDoColega';
 import { textoDaCarga } from '../dominio/unidadeDeCarga';
@@ -35,6 +37,28 @@ export function Destaques({ destaques, tom }: { destaques: readonly DestaqueDoCo
           <View key={d.tipo} style={[estilos.destaque, { backgroundColor: cores.superficie2, borderColor: tom }]}>
             <Emblema face={d} tamanho={64} />
             <Texto variante="bloco" style={estilos.centro}>{d.titulo}</Texto>
+          </View>
+        ))}
+      </View>
+    </Secao>
+  );
+}
+
+/** Medalhas de campeonato (1º a 3º lugar), que ficam para sempre. A colocação é dita em texto; sem medalha, o bloco não aparece. */
+export function Medalhas({ medalhas }: { medalhas: readonly MedalhaDoCampeonato[] }) {
+  const { cores } = useTema();
+  if (!medalhas.length) return null;
+  return (
+    <Secao titulo="Medalhas de campeonato">
+      <View style={estilos.linhas}>
+        {medalhas.map((m, i) => (
+          <View key={`${m.titulo}:${m.data}:${m.categoria}:${i}`} style={[estilos.linhaDaLista, i > 0 && { borderTopWidth: 1, borderTopColor: cores.divisor }]}>
+            <Medal size={24} color={cores.conquista} aria-hidden />
+            <View style={estilos.encolher}>
+              <Texto variante="bloco">{`${m.posicao}º lugar · ${m.titulo}`}</Texto>
+              {m.categoria === 'GERAL' ? null : <Texto variante="pequeno">{CATEGORIAS[m.categoria]}</Texto>}
+            </View>
+            <Texto variante="suave" numerico>{dataParaTela(m.data)}</Texto>
           </View>
         ))}
       </View>

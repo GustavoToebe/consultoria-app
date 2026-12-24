@@ -74,8 +74,8 @@ function EstadoDaFonte({ carregando, erro, vazio, textoVazio, recarregar, acaoVa
 const RASCUNHO_VAZIO: RascunhoDoPost = { tipo: TIPO_PADRAO_DO_POST, texto: '' };
 
 /**
- * Comunidade do aluno: mural do time, aulões, desafios, a patente, o ranking do mês (quem escolheu participar) e os colegas com perfil visível. Tudo vem da API e nada fica no aparelho:
- * sem conexão a tela só avisa. O nome do autor chega montado pela API (a escolha dele, V085); tocar num autor que é aluno abre o perfil dele.
+ * Comunidade do aluno: mural do time, aulões, campeonatos, a patente, o ranking do mês (quem escolheu participar) e os colegas com perfil visível. Tudo vem da API e nada fica no aparelho:
+ * sem conexão a tela só avisa (os campeonatos já lidos ficam à vista, para o aluno preencher a marca e enviar depois). O nome do autor chega montado pela API (a escolha dele, V085); tocar num autor que é aluno abre o perfil dele.
  */
 export default function ComunidadeAluno() {
   const { online } = useAluno();
@@ -248,24 +248,26 @@ export default function ComunidadeAluno() {
       <Cabecalho titulo="Comunidade" descricao="Mural do time, vídeos, ranking e colegas da sua consultoria." />
       <AvisoDoPerfilNaComunidade online={online} />
 
-      {!online ? (
-        <Cartao>
-          <Vazio Icone={WifiOff} texto="Sem conexão. O mural, os vídeos, os desafios, o ranking e os colegas aparecem quando o aparelho voltar a ter internet." />
-        </Cartao>
-      ) : (
-        <>
-          <Abas<AbaComunidade>
-            ativa={aba}
-            aoMudar={setAba}
-            abas={[
-              { valor: 'mural', rotulo: 'Mural' },
-              { valor: 'auloes', rotulo: 'Vídeos' },
-              { valor: 'desafios', rotulo: 'Desafios' },
-              ...(temRanking ? [{ valor: 'ranking', rotulo: 'Ranking' } as const] : []),
-              { valor: 'colegas', rotulo: 'Colegas' },
-            ]}
-          />
+      <Abas<AbaComunidade>
+        ativa={aba}
+        aoMudar={setAba}
+        abas={[
+          { valor: 'mural', rotulo: 'Mural' },
+          { valor: 'auloes', rotulo: 'Vídeos' },
+          { valor: 'desafios', rotulo: 'Campeonatos' },
+          ...(temRanking ? [{ valor: 'ranking', rotulo: 'Ranking' } as const] : []),
+          { valor: 'colegas', rotulo: 'Colegas' },
+        ]}
+      />
+      {/* Fora da condição da conexão: a queda no meio do preenchimento da marca não desmonta a folha. */}
+      {aba === 'desafios' ? <DesafiosDoAluno /> : null}
 
+      {!online ? (aba === 'desafios' ? null : (
+        <Cartao>
+          <Vazio Icone={WifiOff} texto="Sem conexão. O mural, os vídeos, o ranking e os colegas aparecem quando o aparelho voltar a ter internet." />
+        </Cartao>
+      )) : (
+        <>
           {aba === 'mural' && !noCelular ? (
             <View style={estilos.blocos}>
               {/* Web (26/11): o escopo ("Qual mural") em cima, os textos dele, e uma linha só de controles na largura do feed,
@@ -326,8 +328,6 @@ export default function ComunidadeAluno() {
               ) : null}
             </View>
           ) : null}
-
-          {aba === 'desafios' ? <DesafiosDoAluno /> : null}
 
           {aba === 'ranking' && temRanking ? (
             // O ranking na principal e a patente no apoio (fixo ao rolar), como as outras telas do aluno.
