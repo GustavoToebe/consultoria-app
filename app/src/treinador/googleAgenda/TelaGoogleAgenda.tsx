@@ -92,8 +92,9 @@ function Conteudo() {
         <Cartao titulo="Sua conta do Google" acoes={<Selo texto={cartao.selo} tipo={cartao.tipo} />}>
           <Texto>{cartao.texto}</Texto>
           <Texto variante="suave">
-            Vão só o tipo (por exemplo, “Consulta”), a data, o horário, o local e o link da chamada. O nome do aluno e as observações não vão.
-            O local e o link vão como foram escritos: evite nomes neles. A sincronização é só daqui para o Google.
+            Vão só o tipo (por exemplo, “Consulta”, “Compromisso” ou “Retorno”), a data, o horário, o local e o link da chamada. O título
+            que você escreveu, os nomes e as observações não vão. O retorno vai como dia inteiro. O local e o link vão como foram escritos:
+            evite nomes neles. A sincronização é só daqui para o Google.
           </Texto>
           {cartao.acao === 'desconectar' ? (
             <LinhaDeAcoes>
@@ -112,7 +113,7 @@ function Conteudo() {
       <PainelConfirmacao
         visivel={confirmar}
         titulo="Desconectar o Google Agenda?"
-        mensagem="A agenda “Overtraining” é apagada da sua conta do Google. Os compromissos continuam aqui."
+        mensagem="A agenda “Overtraining” é apagada da sua conta do Google. Sua agenda continua aqui."
         rotuloConfirmar="Desconectar"
         perigo
         carregando={ocupado}
