@@ -97,7 +97,7 @@ public class ColegasDaComunidadeService {
         if (!RegrasDoPerfil.mostraTudo(ehVoce, reservado)) {
             return PerfilResponse.soONome(autorId, nome, null);
         }
-        int treinos = (int) sessoes.countByAlunoIdAndSituacaoAndConcluidaTrue(aluno.getId(), "ACEITO");
+        int treinos = (int) sessoes.contarConcluidas(aluno.getId());
         boolean gamificada = gamificacao.configuracao().gamificacaoAtiva();
         List<ConquistaAluno> ganhas = gamificada ? visiveis(aluno, ehVoce) : List.of();
         // Só o próprio aluno recebe o id e o instante; o colega vê só o que a conquista é (o horário revelaria o uso do app).

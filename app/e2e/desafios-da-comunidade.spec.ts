@@ -9,6 +9,7 @@ const DESAFIO: Desafio = {
   id: 'd1', titulo: 'Desafio de constância', descricao: 'Quem treinar mais vezes no mês.', premio: 'Uma camiseta do time.',
   empate: 'Sorteio entre os empatados.', inicio: '2026-12-01', fim: '2026-12-31', sincronizaAte: '2027-01-03T03:00:00Z', podId: null,
   podNome: null, situacao: 'EM_ANDAMENTO', participantes: 3, participando: false, placar: [], premioEntregueEm: null, revisao: null,
+  paraConferir: [],
   tipo: 'CONSTANCIA',
 };
 const PLACAR = [
@@ -74,7 +75,10 @@ test('treinador cria o rascunho, publica com confirmação e acompanha o placar'
       return json(route, lista[0]);
     },
     'POST /comunidade/desafios/{id}/publicar': (_p, route) => {
-      lista = [{ ...lista[0], situacao: 'EM_ANDAMENTO', participantes: 3, placar: PLACAR.map((l) => ({ ...l, voce: false })) }];
+      lista = [{
+        ...lista[0], situacao: 'EM_ANDAMENTO', participantes: 3, placar: PLACAR.map((l) => ({ ...l, voce: false })),
+        paraConferir: [{ nome: 'Carla', data: '2026-12-10' }],
+      }];
       return json(route, lista[0]);
     },
   });
@@ -106,4 +110,6 @@ test('treinador cria o rascunho, publica com confirmação e acompanha o placar'
   const detalhe = page.getByRole('dialog', { name: DESAFIO.titulo });
   await expect(detalhe.getByLabel('3º lugar, Aluno, 4 treinos')).toBeVisible();
   await expect(detalhe.getByRole('button', { name: 'Cancelar campeonato' })).toBeVisible();
+  await expect(detalhe.getByText('Para conferir')).toBeVisible();
+  await expect(detalhe.getByText('10/12/2026')).toBeVisible();
 });

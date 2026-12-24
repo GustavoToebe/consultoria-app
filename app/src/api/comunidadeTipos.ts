@@ -314,11 +314,16 @@ export interface ColocadoNoDesafio {
   cargaKg?: number; repeticoes?: number; categoria?: CategoriaDaMedalha; posicaoCategoria?: number; videoTentativaId?: string;
 }
 
+/** Treino fora do placar por não haver o horário da conclusão (registro antigo); a equipe confere. */
+export interface TreinoParaConferir { nome: string; data: string }
+
 /** `placar` vazio para o aluno que não aderiu; `sincronizaAte` é o prazo para o treino feito sem internet contar. */
 export interface Desafio {
   id: string; titulo: string; descricao: string | null; premio: string; empate: string; inicio: string; fim: string; sincronizaAte: string;
   podId: string | null; podNome: string | null; situacao: SituacaoDoDesafio; participantes: number; participando: boolean;
   placar: ColocadoNoDesafio[]; premioEntregueEm: string | null; revisao: string | null;
+  /** Sempre vazio para o aluno. */
+  paraConferir: TreinoParaConferir[];
   tipo: TipoDoDesafio;
   /** Campos abaixo só no campeonato de marca; `paraValidar` e `semSexo` só para a equipe, e os três de aluno só para o aluno. */
   marca?: MarcaDoDesafio; podeParticipar?: boolean; mostrarVideo?: boolean; minhasTentativas?: TentativaDoCampeonato[];

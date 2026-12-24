@@ -436,17 +436,20 @@ public final class ComunidadeDtos {
     public record MarcaDoDesafio(UUID exercicioId, String exercicioNome, String criterio, BigDecimal cargaDefinidaKg,
                                  int tentativasMaximas, boolean placarEscondido, boolean separaPorSexo) {}
 
+    /** Treino fora do placar por não haver o horário da conclusão (gravado sem transição ou anterior à V260), para a equipe conferir. */
+    public record ParaConferir(String nome, java.time.LocalDate data) {}
+
     /**
      * {@code situacao}: {@code RASCUNHO, AGENDADO, EM_ANDAMENTO, PROVISORIO} (Constância) ou {@code EM_VALIDACAO} (Marca),
      * {@code ENCERRADO, CANCELADO}. Datas no horário de Brasília; treino sincronizado ou tentativa que chega depois de
      * {@code sincronizaAte} não conta. {@code placar} vazio para o aluno que não aderiu e, no placar escondido, até o resultado.
      * {@code marca}, {@code podeParticipar}, {@code mostrarVideo} e {@code minhasTentativas} só na Marca (os três últimos, para o
-     * aluno); {@code paraValidar} e {@code semSexo} só na Marca, para a equipe.
+     * aluno); {@code paraValidar} e {@code semSexo} só na Marca, para a equipe. {@code paraConferir} sempre vazio para o aluno.
      */
     public record DesafioResponse(UUID id, String titulo, String descricao, String premio, String empate, java.time.LocalDate inicio,
                                   java.time.LocalDate fim, Instant sincronizaAte, UUID podId, String podNome, String situacao,
                                   int participantes, boolean participando, List<Colocado> placar, Instant premioEntregueEm,
-                                  String revisao, String tipo,
+                                  String revisao, List<ParaConferir> paraConferir, String tipo,
                                   @JsonInclude(JsonInclude.Include.NON_NULL) MarcaDoDesafio marca,
                                   @JsonInclude(JsonInclude.Include.NON_NULL) Boolean podeParticipar,
                                   @JsonInclude(JsonInclude.Include.NON_NULL) Boolean mostrarVideo,

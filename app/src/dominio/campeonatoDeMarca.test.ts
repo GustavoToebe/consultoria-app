@@ -14,7 +14,7 @@ const tentativa = (extra: Partial<TentativaDoCampeonato> = {}): TentativaDoCampe
 const campeonato = (extra: Partial<Desafio> = {}): Desafio => ({
   id: 'd1', tipo: 'MARCA', titulo: 'Supino de janeiro', descricao: 'Pausa no peito.', premio: 'Camiseta', empate: '', inicio: '2027-01-04', fim: '2027-01-31',
   sincronizaAte: '2027-02-01T03:00:00Z', podId: null, podNome: null, situacao: 'EM_ANDAMENTO', participantes: 2, participando: true, placar: [],
-  premioEntregueEm: null, revisao: null, marca: CARGA, podeParticipar: true, mostrarVideo: false, minhasTentativas: [], ...extra,
+  premioEntregueEm: null, revisao: null, paraConferir: [], marca: CARGA, podeParticipar: true, mostrarVideo: false, minhasTentativas: [], ...extra,
 });
 
 test('o prazo é a chegada ao servidor, no fim do último dia de Brasília', () => {

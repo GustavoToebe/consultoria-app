@@ -287,7 +287,7 @@ public class SessaoConcluidaService {
         if (inicio.isAfter(fim) || ChronoUnit.DAYS.between(inicio, fim) > PERIODO_MAXIMO_DIAS) {
             throw new BadRequestException("Período inválido (até 1 ano).");
         }
-        return new SessoesConcluidasResponse(registros.countByAlunoIdAndSituacaoAndConcluidaTrue(alunoId, ACEITO),
+        return new SessoesConcluidasResponse(registros.contarConcluidas(alunoId),
                 carregar(alunoId, inicio, fim, sensivel));
     }
 
