@@ -9,6 +9,37 @@ export interface PatenteDoAluno {
   proximo?: number | null;
 }
 
+/** Patente e divisão, sem XP: o que basta para o histórico e para os colegas. */
+export type Rank = Pick<PatenteDoAluno, 'codigo' | 'nome' | 'divisao'>;
+
+/** Em `PERMANENTE` vale a regra de antes das temporadas. Quem decide é a API: o app nunca calcula temporada nem olha a data. */
+export type ModoDaGamificacao = 'PERMANENTE' | 'TEMPORADA';
+
+/** A temporada em andamento; `diasRestantes` 0 = termina hoje. */
+export interface Temporada { codigo: number; nome: string; inicio: string; fim: string; diasRestantes: number }
+
+/** Uma linha do histórico. `inicio` nulo na Pré-temporada; `encerrada` falso enquanto o resultado ainda pode mudar. */
+export interface TemporadaDoHistorico {
+  codigo: number;
+  nome: string;
+  inicio?: string | null;
+  fim: string;
+  rank: Rank;
+  xp: number;
+  semanasCumpridas: number;
+  treinos: number;
+  recordes: number;
+  encerrada: boolean;
+}
+
+/** `itens` sem a atual, da mais nova para a mais antiga; `melhor` considera também a atual. */
+export interface HistoricoDeTemporadas { melhor?: TemporadaDoHistorico | null; itens: TemporadaDoHistorico[] }
+
+export interface FimDeTemporada { encerrada: TemporadaDoHistorico; nova: Temporada }
+
+/** O rank final da temporada anterior como moldura da foto. */
+export interface MolduraDaTemporada { temporada: string; rank: Rank; emUso: boolean }
+
 export interface SequenciaDoAluno { atual: number; maior: number; folgas: number }
 
 export interface ResumoDaGamificacao {
@@ -21,6 +52,11 @@ export interface ResumoDaGamificacao {
   participaDoRanking: boolean;
   podeParticipar: boolean;
   avisarEmblemas: boolean;
+  modo: ModoDaGamificacao;
+  /** Nula em `PERMANENTE`. */
+  temporada?: Temporada | null;
+  /** Nula sem temporada anterior encerrada. */
+  molduraDaTemporada?: MolduraDaTemporada | null;
 }
 
 export type Raridade = 'COMUM' | 'RARO' | 'EPICO' | 'LENDARIO';
@@ -58,20 +94,26 @@ export interface NovidadesDaGamificacao {
   xpDeHoje: LancamentoDeXp[];
   conquistasAtualizadas: boolean;
   patenteNova?: PatenteNova | null;
+  fimDeTemporada?: FimDeTemporada | null;
 }
 
-export interface PosicaoDoMes { posicao: number; nome: string; xp: number; ehVoce: boolean }
+export interface PosicaoNoRanking { posicao: number; nome: string; xp: number; ehVoce: boolean }
 
-export interface RankingDoMes {
-  mes: string;
+export type PeriodoDoRanking = 'TEMPORADA' | 'MES';
+
+export interface Ranking {
+  /** O que a API respondeu: em `PERMANENTE`, pedir `TEMPORADA` devolve `MES`. */
+  periodo: PeriodoDoRanking;
+  /** `AAAA-MM`; nulo no da temporada. */
+  mes?: string | null;
   ativo: boolean;
   participa: boolean;
   podeParticipar: boolean;
-  primeiros: PosicaoDoMes[];
-  voce?: PosicaoDoMes | null;
+  primeiros: PosicaoNoRanking[];
+  voce?: PosicaoNoRanking | null;
 }
 
-export interface GamificacaoDoAluno { resumo: ResumoDaGamificacao; emblemas: Emblema[] }
+export interface GamificacaoDoAluno { resumo: ResumoDaGamificacao; emblemas: Emblema[]; temporadas: HistoricoDeTemporadas }
 
 export interface ConfiguracaoDaGamificacao { gamificacaoAtiva: boolean; rankingAtivo: boolean }
 
@@ -82,6 +124,8 @@ export interface RegrasDaGamificacao {
   sequencia: { tetoDiasSemDiaFixo: number; semanasPorFolga: number; maximoDeFolgas: number };
   emblemas: EmblemaDasRegras[];
   ranking: { tamanho: number; xpDeEmblemaConta: boolean; participantes?: number | null };
+  modo: ModoDaGamificacao;
+  temporada?: Temporada | null;
 }
 
 export interface PatenteDasRegras {
@@ -93,17 +137,15 @@ export interface PatenteDasRegras {
   semanasEstimadas: number;
   total?: number | null;
   /** Nulo para a equipe = sem permissão de ver aluno. */
-  alunos?: { id: string; nome: string }[] | null;
+  alunos?: { id: string; nome: string; xp: number }[] | null;
 }
 
-export interface XpDasRegras {
-  treinoCompleto: number;
-  treinoParcial: number;
-  semanaCumprida: number;
-  recorde: number;
-  recordesPorDia: number;
-  emblema: Record<Raridade, number>;
-}
+interface XpComum { semanaCumprida: number; recorde: number; emblema: Record<Raridade, number> }
+
+/** Cada modo manda os próprios campos: os do outro vêm ausentes. */
+export type XpDasRegras =
+  | XpComum & { treinoCompleto: number; treinoParcial: number; recordesPorDia: number; treinosNaSemana?: undefined }
+  | XpComum & { treinosNaSemana: number; recordesPorSemana: number; maximoNaSemana: number };
 
 export interface EmblemaDasRegras {
   codigo: string;

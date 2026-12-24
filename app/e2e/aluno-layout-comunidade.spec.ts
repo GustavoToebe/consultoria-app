@@ -3,7 +3,7 @@ import path from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { AulaDaComunidade, ColegaDaLista, PaginaDoMural, PodDoAluno, PostDoMural } from '../src/api/comunidadeTipos';
-import type { RankingDoMes } from '../src/api/gamificacaoTipos';
+import type { Ranking } from '../src/api/gamificacaoTipos';
 import { fixarHoje, sessaoDeAluno } from './aluno';
 import { ALUNO, erroApi, json, PATENTE_BRONZE, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 
@@ -70,8 +70,8 @@ const POSTS: PostDoMural[] = Array.from({ length: 6 }, (_, i) => ({
   texto: `Publicação fictícia ${i + 1}: treino de teste concluído, cargas registradas e a semana fechada com constância.`,
 }));
 const AVISO: PostDoMural = { ...POST, id: 'av', autorEhAluno: false, autorNome: 'Treinadora Teste', tipo: 'AVISO', fixado: true, texto: 'Aviso fictício fixado: a academia fecha mais cedo na sexta.' };
-const RANKING: RankingDoMes = {
-  mes: '2026-10', ativo: true, participa: true, podeParticipar: true, voce: null,
+const RANKING: Ranking = {
+  periodo: 'MES', mes: '2026-10', ativo: true, participa: true, podeParticipar: true, voce: null,
   primeiros: Array.from({ length: 6 }, (_, i) => ({ posicao: i + 1, nome: `Colega Fictício ${i + 1}`, xp: 300 - i * 30, ehVoce: i === 1 })),
 };
 const AULA: AulaDaComunidade = {

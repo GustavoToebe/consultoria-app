@@ -2,7 +2,7 @@ import { useId } from 'react';
 import { View } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
-import type { PatenteDoAluno } from '../api/gamificacaoTipos';
+import type { Rank } from '../api/gamificacaoTipos';
 import type { FaceDaPatente } from '../dominio/comemoracaoDaPatente';
 import { barrasDoNumero, caminho, estrela, facetas, MIOLO, pontosDaPatente } from '../dominio/desenhoDaPatente';
 import { nomeDaPatente } from '../dominio/gamificacao';
@@ -51,7 +51,7 @@ export function DesenhoDaPatente({ patente, semNumero = false }: { patente: Face
  * O desenho da patente, com a divisão em romano no meio. Sem `rotulado` é decorativo (o nome está escrito ao lado); com
  * `rotulado`, leva o nome para o leitor de tela.
  */
-export function Patente({ patente, tamanho = 64, rotulado = false }: { patente: PatenteDoAluno; tamanho?: number; rotulado?: boolean }) {
+export function Patente({ patente, tamanho = 64, rotulado = false }: { patente: Rank; tamanho?: number; rotulado?: boolean }) {
   return (
     <View
       aria-hidden={!rotulado}
