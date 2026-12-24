@@ -14,7 +14,7 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 - [Campeonatos](campeonatos.md) · Em andamento (branch `campeonatos-24-12`; API e telas prontas, esperando o lote). A aba Desafios vira Campeonatos: Constância (o desafio de hoje) ou Marca, com vídeo validado pela equipe, placar e medalhas.
 
 - [E2e sem corrida de medida e clique](e2e-sem-corrida-23-12.md) · Em andamento (falta a CI). Testes de tela esperam o layout assentar antes de medir ou clicar.
-- [Over: reforma de segurança](seguranca-over.md) · Em andamento (passo 3 na branch `over-seguranca-3-24-12`). Só consulta e proposta com prévia, permissões no servidor, histórico e limites.
+- [Over: reforma de segurança](seguranca-over.md) · Em andamento (passo 4 na branch `over-seguranca-4-24-12`). Só consulta e proposta com prévia, permissões no servidor, histórico e limites.
 - [Over: grupos e "Como usar" no chat](over-chat-guia-23-12.md) · Em andamento (branch `over-chat-guia-23-12`; feito no código, falta PR e CI). Grupos de pedidos prontos, guia dentro da conversa e o nome Over para todas as consultorias.
 - [Over: anel de créditos e leitura do plano grande](over-anel-e-plano-grande.md) · Em andamento (branch `over-plano-grande-23-12`). Anel que esvazia no lugar do número de créditos, detalhe com barra, e o Over lendo o plano por resumo + um dia por vez.
 - [Inscrição pública: cor do time e layout das perguntas](inscricao-cor-e-layout-23-12.md) · Em andamento (branch `inscricao-cor-layout-23-12`; falta a CI). Escolhido na cor da marca, lista e grade de opções, "(opcional)" que desmarca, Editar e Voltar, rolagem até a obrigatória que falta e as duas prévias.

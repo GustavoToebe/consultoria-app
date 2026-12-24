@@ -1,5 +1,6 @@
 package br.com.treinos.api.agente.ferramentas;
 
+import br.com.treinos.api.agente.ValidadorDaResposta;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
@@ -42,10 +43,13 @@ public final class Dados {
     public static UUID uuid(JsonNode entrada, String campo) {
         String t = textoObrigatorio(entrada, campo);
         try {
-            return UUID.fromString(t);
+            UUID id = UUID.fromString(t);
+            // o fromString aceita grupos curtos ("1-1-1-1-1"): só a forma canônica vale
+            if (id.toString().equalsIgnoreCase(t)) return id;
         } catch (IllegalArgumentException e) {
-            throw new ErroDaFerramenta("O campo '" + campo + "' não é um identificador válido.");
+            // cai no erro abaixo
         }
+        throw new ErroDaFerramenta("O campo '" + campo + "' não é um identificador válido.");
     }
 
     public static UUID uuidOpcional(JsonNode entrada, String campo) {
@@ -90,6 +94,16 @@ public final class Dados {
             throw new ErroDaFerramenta("O campo '" + campo + "' tem caractere não permitido.");
         }
         return t;
+    }
+
+    /** Texto que o modelo escreve no plano passa pela mesma checagem da resposta; o que a pessoa escreveu é conhecido. */
+    static void conferirTextoDoModelo(ContextoDoAgente ctx, String... textos) {
+        for (String t : textos) {
+            if (t != null && ValidadorDaResposta.temDadoEstranho(t, ctx.textoDoTurno())) {
+                throw new ErroDaFerramenta("O texto tem endereço, contato, documento ou identificador que a pessoa não escreveu. "
+                        + "Nada foi preparado.");
+            }
+        }
     }
 
     public static java.math.BigDecimal decimal(JsonNode entrada, String campo) {

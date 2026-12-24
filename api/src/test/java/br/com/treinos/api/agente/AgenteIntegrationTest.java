@@ -684,7 +684,8 @@ class AgenteIntegrationTest extends AbstractIntegrationTest {
         JsonNode r = enviar(admin, novaConversa(admin, aluno), "Revise o treino do aluno Seis Dias", 200);
 
         assertThat(r.path("resposta").asString()).isEqualTo("Revisei os seis dias.");
-        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS.getLast()).contains(ultimaSerie).doesNotContain("\"is_error\":true");
+        // o sexto dia inteiro chegou, com referências no lugar dos uids
+        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS.getLast()).contains("Treino fictício 6").doesNotContain(ultimaSerie, "\"is_error\":true");
     }
 
     // ---- anonimização ----

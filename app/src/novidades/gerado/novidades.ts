@@ -3,6 +3,42 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2026-12-campeonatos",
+    "data": "2026-12-24",
+    "titulo": "Os Desafios viraram Campeonatos, com marca validada por vídeo",
+    "tipo": "novidade",
+    "destaque": true,
+    "publico": "treinador",
+    "area": "Alunos",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Além da constância, você pode criar campeonato de maior carga ou mais repetições: o aluno envia o vídeo e a equipe valida antes de entrar no placar.",
+    "corpo": "- Em **Novo campeonato**, escolha Constância ou Marca.\n- Os vídeos à espera aparecem em **Para validar**, na aba Campeonatos e no Início.\n- Só tentativa validada entra no placar.\n- Para competir por marca o aluno precisa ter 18 anos ou mais e a data de nascimento no cadastro.",
+    "prs": []
+  },
+  {
+    "id": "nov-2026-12-temporadas",
+    "data": "2026-12-24",
+    "titulo": "A gamificação passa a valer por temporadas a partir de 04/01/2027",
+    "tipo": "novidade",
+    "destaque": true,
+    "publico": "treinador",
+    "area": "Alunos",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "De 04/01/2027 em diante, XP e patente valem por temporada de 13 semanas e todos recomeçam em Ferro III. O que veio antes fica guardado como Pré-temporada 2026.",
+    "corpo": "Cada semana vale até **100 XP**:\n\n- treinos, até 70, na proporção da meta da semana;\n- semana cumprida, 20;\n- recorde de carga, 5, até dois por semana.\n\nO ranking passa a somar o XP da temporada. O detalhe está na Ajuda, em **Temporadas da gamificação**.",
+    "prs": [
+      534
+    ]
+  },
+  {
     "id": "nov-2026-12-alunos-de-cada-patente",
     "data": "2026-12-23",
     "titulo": "Veja quem está perto de subir em cada patente",
