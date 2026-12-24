@@ -141,7 +141,7 @@ class LeituraDeExameServiceTest {
                 .thenReturn(List.of(new SimpleGrantedAuthority(PermissoesDoUsuario.ESCOPO_SO_ALUNOS_PROPRIOS)));
         var exames = new ExameService(null, null, null, alunos, null, null, null, null, usuarios, permissoes,
                 mock(ImportacaoApelidoConsultoriaRepository.class),
-                new SaudeNaIa(mock(TermosService.class), mock(PoliticaDeAcesso.class)));
+                new SaudeNaIa(mock(TermosService.class), mock(PoliticaDeAcesso.class), mock(br.com.treinos.api.alunos.AlunoRepository.class)));
 
         when(aluno.getResponsavelId()).thenReturn(UUID.randomUUID());
         assertThatThrownBy(() -> exames.reconferirLeitura(alunoId, membro, false)).isInstanceOf(NaoEncontradoException.class);
@@ -162,7 +162,7 @@ class LeituraDeExameServiceTest {
         when(aluno.getUsuarioId()).thenReturn(UUID.randomUUID());
         var exames = new ExameService(null, null, null, alunos, null, null, null, null, null, null,
                 mock(ImportacaoApelidoConsultoriaRepository.class),
-                new SaudeNaIa(termos, politica));
+                new SaudeNaIa(termos, politica, mock(br.com.treinos.api.alunos.AlunoRepository.class)));
 
         assertThat(exames.reconferirLeitura(alunoId, UUID.randomUUID(), true).impedimento()).isNull();
         when(politica.encerrado(any(), any())).thenReturn(true);

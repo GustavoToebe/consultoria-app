@@ -1,9 +1,11 @@
 package br.com.treinos.api.alunos;
 
 import br.com.treinos.api.termos.TermosService;
+import br.com.treinos.api.web.NaoEncontradoException;
 import org.springframework.stereotype.Component;
 
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Dado de saúde de um aluno só vai a um provedor de IA se nada aqui impedir: todo caminho que envia (o assistente e a leitura
@@ -36,9 +38,17 @@ public class SaudeNaIa {
     private final TermosService termos;
     private final PoliticaDeAcesso politica;
 
-    public SaudeNaIa(TermosService termos, PoliticaDeAcesso politica) {
+    private final AlunoRepository alunos;
+
+    public SaudeNaIa(TermosService termos, PoliticaDeAcesso politica, AlunoRepository alunos) {
+        this.alunos = alunos;
         this.termos = termos;
         this.politica = politica;
+    }
+
+    /** Para quem só tem o id: 404 se o aluno não existe nesta consultoria. */
+    public Optional<Impedimento> impedimentoDe(UUID alunoId) {
+        return impedimento(alunos.findById(alunoId).orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado.")));
     }
 
     public Optional<Impedimento> impedimento(Aluno a) {

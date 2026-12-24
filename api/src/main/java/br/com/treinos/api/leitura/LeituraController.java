@@ -1,7 +1,6 @@
 package br.com.treinos.api.leitura;
 
 import br.com.plataforma.comum.web.BadRequestException;
-import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.alunos.SaudeNaIa;
 import br.com.treinos.api.auth.LimiteTentativas;
@@ -10,7 +9,6 @@ import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.importacao.assistida.LeitorDoPlano;
 import br.com.treinos.api.migracao.ExigeMigracaoAssistida;
 import br.com.treinos.api.security.UsuarioAutenticado;
-import br.com.treinos.api.web.NaoEncontradoException;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -47,13 +45,11 @@ public class LeituraController {
     private final LeitorDoPlano leitor;
     private final LimiteTentativas limites;
 
-    private final AlunoRepository alunos;
     private final AlunosDoEscopo escopo;
     private final SaudeNaIa saudeNaIa;
 
-    public LeituraController(Leituras leituras, LeitorDoPlano leitor, LimiteTentativas limites, AlunoRepository alunos,
-                             AlunosDoEscopo escopo, SaudeNaIa saudeNaIa) {
-        this.alunos = alunos;
+    public LeituraController(Leituras leituras, LeitorDoPlano leitor, LimiteTentativas limites, AlunosDoEscopo escopo,
+                             SaudeNaIa saudeNaIa) {
         this.escopo = escopo;
         this.saudeNaIa = saudeNaIa;
         this.leituras = leituras;
@@ -78,12 +74,12 @@ public class LeituraController {
         }
         if (alunoId != null) {
             escopo.exigir(alunoId);
-            if (!alunos.existsById(alunoId)) throw new NaoEncontradoException("Aluno não encontrado.");
+            saudeNaIa.impedimentoDe(alunoId); // de outra consultoria é 404 já no pedido
         }
         limites.leituraUnica(eu.consultoriaId(), eu.usuarioId());
         // no editor de um aluno, o texto dele só vai à IA pelo portão do dado de saúde, conferido na hora de ler
         var trabalho = leitor.preparar(alvo, texto, arquivo, AcessoAtual.pode("ERGOGENICO_LER"), () -> alunoId == null ? null
-                : alunos.findById(alunoId).flatMap(saudeNaIa::impedimento).map(SaudeNaIa.Impedimento::motivo).orElse(null));
+                : saudeNaIa.impedimentoDe(alunoId).map(SaudeNaIa.Impedimento::motivo).orElse(null));
         return leituras.iniciar(alvo, eu.usuarioId(), alunoId,
                 codigos -> codigos.contains(doAlvo) || codigos.contains("MODELO_ALTERAR"), trabalho);
     }
