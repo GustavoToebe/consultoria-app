@@ -1,6 +1,7 @@
 package br.com.treinos.api.agente.ferramentas;
 
 import br.com.plataforma.comum.web.ApiException;
+import br.com.treinos.api.agente.politica.OperacaoDoAgente;
 import br.com.treinos.api.web.ValidacaoException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,7 +20,8 @@ import java.util.UUID;
 
 /**
  * Reúne as ferramentas e as executa com as travas: só as permitidas a quem está logado vão ao modelo, e a execução confere a
- * permissão de novo (o modelo pode inventar o nome de uma ferramenta que não recebeu).
+ * permissão de novo (o modelo pode inventar o nome de uma ferramenta que não recebeu). Cada ferramenta precisa de uma linha em
+ * {@link OperacaoDoAgente}, que dá a permissão exigida: sem a linha, a API não sobe.
  */
 @Component
 public class CatalogoDeFerramentas {
@@ -30,13 +32,10 @@ public class CatalogoDeFerramentas {
     public static final int RESULTADO_MAXIMO_CARACTERES = 12_000;
 
     /**
-     * Pedir uma destas é montar ou revisar treino ou dieta (todo ajuste começa lendo o plano): a mensagem passa ao modelo de plano
+     * Pedir uma destas é revisar treino ou dieta: a mensagem passa ao modelo de plano
      * ({@code treinos.agente.modelo-de-plano}).
      */
-    public static final Set<String> DE_PLANO = Set.of("ler_plano_treino", "ler_plano_dieta", "substituir_exercicio_treino",
-            "adicionar_exercicio_treino", "remover_exercicio_treino", "ajustar_series_exercicio", "alterar_cabecalho_sessao",
-            "substituir_item_refeicao", "ajustar_quantidade_item_dieta", "adicionar_item_refeicao", "remover_item_refeicao",
-            "definir_orientacao_dieta");
+    public static final Set<String> DE_PLANO = Set.of("ler_plano_treino", "ler_plano_dieta");
 
     /** {@code conteudo}: texto do resultado, já no envelope de dado do sistema; {@code anexos}: blocos de imagem, documento ou texto. */
     public record Resultado(String conteudo, boolean erro, List<ObjectNode> anexos) {
@@ -49,9 +48,17 @@ public class CatalogoDeFerramentas {
         this.json = json;
         for (GrupoDeFerramentas g : grupos) {
             for (FerramentaDoAgente f : g.ferramentas()) {
-                if (porNome.put(f.nome(), f) != null) throw new IllegalStateException("Ferramenta repetida: " + f.nome());
+                if (porNome.put(f.nome(), sobAPolitica(f)) != null) throw new IllegalStateException("Ferramenta repetida: " + f.nome());
             }
         }
+    }
+
+    /** A permissão é a da política; a da própria ferramenta só restringe mais (chave desligada, perfil Administrador). */
+    private static FerramentaDoAgente sobAPolitica(FerramentaDoAgente f) {
+        OperacaoDoAgente operacao = OperacaoDoAgente.de(f.nome()).orElseThrow(
+                () -> new IllegalStateException("Ferramenta sem linha na política do assistente: " + f.nome()));
+        return new FerramentaDoAgente(f.nome(), f.descricao(), f.esquema(),
+                () -> operacao.permitida() && f.permitida().getAsBoolean(), f.executor());
     }
 
     public int total() {

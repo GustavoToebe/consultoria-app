@@ -37,11 +37,12 @@ class AvisoDePrivacidadeDaIaTest {
     }
 
     @Test
-    void secaoCincoDizQueAcaoSensivelSoSaiComConfirmacao() {
-        assertThat(aviso())
-                .contains("Ações do assistente sobre cobrança, exclusão e acesso")
-                .contains("duas confirmações")
-                .contains("pode citar valores");
+    void secaoCincoDizQueOAssistenteSoConsulta() {
+        // Reforma de 23/12: o assistente perdeu as ações e as escritas; o aviso diz o que ele não faz.
+        assertThat(aviso().replaceAll("\\s+", " "))
+                .contains("O que o assistente não faz", "não grava nem publica", "não muda cobrança, acesso ou permissões")
+                .contains("pode citar valores")
+                .doesNotContain("duas confirmações");
     }
 
     @Test

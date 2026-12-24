@@ -56,7 +56,7 @@ class FerramentasDeConsultaTest {
 
     @BeforeEach
     void entrar() {
-        var permissoes = Stream.of("ALUNO_LER", "TREINO_LER", "DIETA_LER").map(p -> new SimpleGrantedAuthority("PERM_" + p)).toList();
+        var permissoes = Stream.of("AGENTE_USAR", "ALUNO_LER", "TREINO_LER", "DIETA_LER").map(p -> new SimpleGrantedAuthority("PERM_" + p)).toList();
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken("teste", null, permissoes));
     }
 
@@ -280,7 +280,7 @@ class FerramentasDeConsultaTest {
     @Test
     void objetivoEObservacoesSoVaoDeAlunoAtivoComAcesso() {
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken("teste", null,
-                Stream.of("ALUNO_LER", "ALUNO_SENSIVEL_LER").map(p -> new SimpleGrantedAuthority("PERM_" + p)).toList()));
+                Stream.of("AGENTE_USAR", "ALUNO_LER", "ALUNO_SENSIVEL_LER").map(p -> new SimpleGrantedAuthority("PERM_" + p)).toList()));
         AlunoDetalhe detalhe = mock(AlunoDetalhe.class);
         when(detalhe.id()).thenReturn(aluno);
         when(detalhe.nome()).thenReturn("Aluno Fictício");

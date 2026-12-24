@@ -53,13 +53,9 @@ as fotos vão como imagem ou arquivo, e podem mostrar o nome e outros dados impr
 o que está escrito ou aparece, sem diagnóstico. Os arquivos e as imagens não são guardados na conversa, e a abertura de
 arquivo de exame e de foto fica registrada. [REVISAR COM ADVOGADO: dado de saúde (anamnese, exames e fotos) enviado ao provedor de IA; base legal e transferência internacional]
 
-**Ações do assistente sobre cobrança, exclusão e acesso.** Quando a equipe pede, o assistente pode propor: mudar o
-vencimento de uma cobrança, registrar um pagamento já recebido, excluir um treino ou uma dieta que nunca foi publicado
-e desativar ou reativar o acesso do aluno ao aplicativo. A ação só é feita depois de duas confirmações de uma pessoa da
-equipe que tenha permissão para isso. Vai ao provedor o que a equipe escreveu na conversa, que pode citar valores ou
-pagamentos. Ao propor uma destas ações, o assistente recebe só se o cartão de confirmação foi mostrado ou uma recusa de
-texto fixo; a consulta das cobranças está descrita acima. Ficam registrados quem pediu e confirmou, qual foi a ação e
-quando. [REVISAR COM ADVOGADO: valores e pagamentos de alunos citados pela equipe na conversa e enviados ao provedor de IA]
+**O que o assistente não faz.** O assistente consulta e explica. Ele não grava nem publica treino ou dieta, não exclui
+nada, não muda cobrança, acesso ou permissões e não envia mensagens: isso é feito pela equipe nas telas. O que a equipe
+escreve na conversa vai ao provedor e pode citar valores ou pagamentos. [REVISAR COM ADVOGADO: valores e pagamentos de alunos citados pela equipe na conversa e enviados ao provedor de IA]
 
 **Google Agenda (opcional, só a equipe).** Cada pessoa da equipe pode ligar a própria conta do Google para ver nela os
 compromissos em que é a responsável, os próprios eventos pessoais e os retornos de interessados sob sua

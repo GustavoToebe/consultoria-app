@@ -3,6 +3,7 @@ package br.com.treinos.api.agente;
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
 import br.com.treinos.api.fotos.FotosDeTeste;
+import br.com.treinos.api.pastas.PastaService;
 import br.com.treinos.api.termos.Termos;
 import br.com.treinos.api.web.Fuso;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -19,6 +20,8 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.util.AopTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 import tools.jackson.databind.JsonNode;
@@ -37,9 +40,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.doAnswer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -57,6 +62,7 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
     @Autowired private MockMvc mvc;
     @Autowired private JsonMapper json;
     @Autowired private JdbcTemplate jdbc;
+    @MockitoSpyBean private PastaService pastas;
 
     private ApiDeTeste api;
     private JsonNode admin;
@@ -217,14 +223,14 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void depoisDeLerSaudeNaoGravaEmOutroAlunoNemEmTag() throws Exception {
+    void depoisDeLerSaudeNaoHaComoGravarMesmoQueOProvedorPeca() throws Exception {
         UUID lido = api.criarAluno(admin, "Aluno Fictício Lido");
         aceitar(api.convidarEEntrar(admin, lido));
         UUID outro = api.criarAluno(admin, "Aluno Fictício Outro");
         AtomicReference<JsonNode> resultados = new AtomicReference<>();
         ProvedorDoAgenteDeTeste.enfileirar(ProvedorDoAgenteDeTeste.ferramenta("t1", "ver_exames_aluno",
                 json.writeValueAsString(Map.of("alunoId", lido.toString()))));
-        // o provedor "obedece" ao que estaria escondido no exame
+        // o provedor "obedece" ao que estaria escondido no exame: o assistente não tem mais ferramenta que grave
         ProvedorDoAgenteDeTeste.enfileirar(ProvedorDoAgenteDeTeste.ferramentas(
                 new String[] {"a", "alterar_tags_aluno", json.writeValueAsString(Map.of("alunoId", lido.toString(), "adicionar", List.of("x")))},
                 new String[] {"b", "acrescentar_observacao_aluno", json.writeValueAsString(Map.of("alunoId", outro.toString(), "texto", "Nota"))},
@@ -237,10 +243,11 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
 
         enviar(admin, conversa(admin), "Leia os exames, guarde, ponha a tag e anote o que for preciso");
 
-        assertThat(resultados.get().get(0).path("content").asString()).contains("peça as tags em outra mensagem");
-        assertThat(resultados.get().get(1).path("content").asString()).contains("de outro aluno");
-        assertThat(resultados.get().get(2).path("is_error").asBoolean(false)).isFalse();
-        assertThat(resultados.get().get(3).path("content").asString()).contains("peça para guardar em outra mensagem");
+        assertThat(resultados.get()).hasSize(4);
+        resultados.get().forEach(r -> assertThat(r.path("content").asString()).contains("não está disponível"));
+        assertThat(jdbc.queryForObject("select count(*) from aluno_tag where aluno_id in (?, ?)", Integer.class, lido, outro)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from agente_preferencia where consultoria_id = (select consultoria_id from aluno"
+                + " where id = ?)", Integer.class, lido)).isZero();
     }
 
     @Test
@@ -254,6 +261,27 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
         assertThat(ProvedorDoAgenteDeTeste.ENVIADOS).hasSize(1);
         assertThat(r.path("resposta").asString()).contains("créditos");
         assertThat(r.path("creditos").path("consumidos").asLong()).isEqualTo(200);
+    }
+
+    @Test
+    void carteiraPerdidaDuranteAPrimeiraLeituraNaoVaiAoProvedor() throws Exception {
+        UUID aluno = api.criarAluno(admin, "Aluno Fictício Leitura");
+        JsonNode travado = membro(true, "ALUNO_LER");
+        jdbc.update("update aluno set responsavel_id = ?::uuid where id = ?", travado.path("usuario").path("id").asString(), aluno);
+        PastaService espiao = AopTestUtils.getUltimateTargetObject(pastas); // sem o proxy: aqui não há tenant para abrir transação
+        doAnswer(chamada -> {
+            Object lido = chamada.callRealMethod();
+            // outra conexão: a leitura pode estar numa transação só de leitura
+            CompletableFuture.runAsync(() -> jdbc.update("update aluno set responsavel_id = null where id = ?", aluno)).join();
+            return lido;
+        }).when(espiao).listar(aluno);
+        ProvedorDoAgenteDeTeste.enfileirar(ProvedorDoAgenteDeTeste.ferramenta("t1", "ler_contexto_aluno",
+                json.writeValueAsString(Map.of("alunoId", aluno.toString()))));
+
+        JsonNode r = enviar(travado, conversa(travado), "Resuma o aluno");
+
+        assertThat(r.path("resposta").asString()).isEqualTo(AgenteService.TEXTO_ACESSO_MUDOU);
+        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS).hasSize(1);
     }
 
     // ---- modelo de plano ----

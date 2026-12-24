@@ -218,15 +218,14 @@ export function sugestoes(aluno: AlunoDoContexto | null, plano: TipoPlano | null
       ...se('BIBLIOTECA_LER', 'Ver os macros de um alimento', 'Quais são os macros de '),
     ];
   }
+  // O assistente só consulta: as sugestões não pedem alteração.
   const treino = [
     ...se('TREINO_LER', 'Revisar o rascunho do treino', 'Revise o rascunho do treino e aponte o que falta ou se repete'),
-    ...se('TREINO_ALTERAR', 'Trocar um exercício por outro parecido', 'Troque um exercício do treino por outro parecido: '),
-    ...se('TREINO_ALTERAR', 'Ajustar as séries de um exercício', 'Ajuste as séries do exercício '),
+    ...se('TREINO_LER', 'Resumir o treino por dia', 'Resuma o treino por dia'),
   ];
   const dieta = [
     ...se('DIETA_LER', 'Revisar o rascunho da dieta', 'Revise o rascunho da dieta e aponte o que falta ou se repete'),
-    ...se('DIETA_ALTERAR', 'Trocar um alimento por outro equivalente', 'Troque por um alimento equivalente: '),
-    ...se('DIETA_ALTERAR', 'Ajustar a quantidade de um alimento', 'Ajuste a quantidade de '),
+    ...se('DIETA_LER', 'Resumir a dieta por refeição', 'Resuma a dieta por refeição'),
   ];
   if (plano === 'treino') return treino;
   if (plano === 'dieta') return dieta;

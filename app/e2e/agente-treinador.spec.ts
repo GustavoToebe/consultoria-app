@@ -47,8 +47,8 @@ for (const largura of [390, 1280]) {
         await expect(p.getByText('O que fazer com Aluna Fictícia?')).toBeVisible();
         await capturar(page, `vazio-${largura}-${tema}`);
 
-        await p.getByRole('button', { name: 'Trocar um exercício por outro parecido' }).click();
-        await expect(campo(page)).toHaveValue('Troque um exercício do treino por outro parecido: ');
+        await p.getByRole('button', { name: 'Resumir o treino por dia' }).click();
+        await expect(campo(page)).toHaveValue('Resuma o treino por dia');
         await campo(page).fill('Troque o supino por outro parecido');
         if (largura >= 1280) await campo(page).press('Enter');
         else await enviar(page).click();

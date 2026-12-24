@@ -146,7 +146,7 @@ it('sugestões só do que o perfil pode ver', () => {
   expect(sugestoes(null, null, () => false)).toEqual([]);
   expect(sugestoes(null, null, () => true)).toHaveLength(4);
   expect(sugestoes(ana, null, () => true)).toHaveLength(4);
-  expect(sugestoes(ana, null, (c) => c === 'TREINO_LER').map((s) => s.rotulo)).toEqual(['Revisar o rascunho do treino']);
+  expect(sugestoes(ana, null, (c) => c === 'TREINO_LER').map((s) => s.rotulo)).toEqual(['Revisar o rascunho do treino', 'Resumir o treino por dia']);
   expect(sugestoes(ana, 'treino', () => true).every((s) => !/dieta|alimento/i.test(s.rotulo))).toBe(true);
   expect(sugestoes(ana, 'dieta', () => true).every((s) => !/treino|exercício/i.test(s.rotulo))).toBe(true);
 });

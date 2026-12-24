@@ -19,7 +19,7 @@ O modelo só lê o escopo autorizado ou monta uma prévia. Prompt e classificaç
 ## Passos
 Numeração de migration só no merge.
 
-- [ ] 1. Superfície no servidor: política de operações que nega por padrão (teste impede ferramenta sem política), só consulta, permissão relida durante a conversa, histórico conferido. Sem migration. — commit/run: —
+- [x] 1. Superfície no servidor: política de operações que nega por padrão (teste impede ferramenta sem política), só consulta, permissão relida durante a conversa, histórico conferido. Sem migration. — commit: este lote; testes do assistente, exames e arquitetura verdes no PC (23/12)
 - [ ] 2. Isolamento: conversa geral ou de um aluno, proveniência de cada resposta, limites de uso e de custo. — commit/run: —
 - [ ] 3. Proposta imutável de uso único para treino e dieta, com antes e depois completo e confirmação na tela. — commit/run: —
 - [ ] 4. Restrição de assunto, validação da resposta, referências no lugar de IDs, suspensão de emergência e métricas. — commit/run: —
