@@ -11,6 +11,8 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 
 ## Planejamento de 21/12/2026
 
+- [Campeonatos](campeonatos.md) · Em andamento (branch `campeonatos-24-12`; API e telas prontas, esperando o lote). A aba Desafios vira Campeonatos: Constância (o desafio de hoje) ou Marca, com vídeo validado pela equipe, placar e medalhas.
+
 - [E2e sem corrida de medida e clique](e2e-sem-corrida-23-12.md) · Em andamento (falta a CI). Testes de tela esperam o layout assentar antes de medir ou clicar.
 - [Over: reforma de segurança](seguranca-over.md) · Em andamento (passo 5 na branch `over-seguranca-5-24-12`). Só consulta e proposta com prévia, permissões no servidor, histórico e limites.
 - [Over: grupos e "Como usar" no chat](over-chat-guia-23-12.md) · Em andamento (branch `over-chat-guia-23-12`; feito no código, falta PR e CI). Grupos de pedidos prontos, guia dentro da conversa e o nome Over para todas as consultorias.

@@ -21,6 +21,7 @@ import br.com.treinos.api.comunidade.dto.ComunidadeDtos.ConquistaDoPerfil;
 import br.com.treinos.api.comunidade.dto.ComunidadeDtos.ConquistaResponse;
 import br.com.treinos.api.comunidade.dto.ComunidadeDtos.DestaqueDoPerfil;
 import br.com.treinos.api.comunidade.dto.ComunidadeDtos.PaginaDeColegas;
+import br.com.treinos.api.comunidade.dto.ComunidadeDtos.MedalhaResponse;
 import br.com.treinos.api.comunidade.dto.ComunidadeDtos.PerfilResponse;
 import br.com.treinos.api.comunidade.dto.ComunidadeDtos.RecordeDoColega;
 import br.com.treinos.api.comunidade.dto.ComunidadeDtos.RedesDoColega;
@@ -64,10 +65,12 @@ public class ColegasDaComunidadeService {
     private final RecordesService recordes;
     private final ExercicioRepository exercicios;
     private final GamificacaoService gamificacao;
+    private final CampeonatoMedalhaRepository medalhas;
 
     public ColegasDaComunidadeService(AlunoRepository alunos, SessaoConcluidaRepository sessoes, ConquistaAlunoRepository conquistas,
                                       FotoPerfilService fotos, RecordesService recordes, ExercicioRepository exercicios,
-                                      GamificacaoService gamificacao) {
+                                      GamificacaoService gamificacao, CampeonatoMedalhaRepository medalhas) {
+        this.medalhas = medalhas;
         this.alunos = alunos;
         this.sessoes = sessoes;
         this.conquistas = conquistas;
@@ -112,7 +115,15 @@ public class ColegasDaComunidadeService {
                 fotos.temFoto(aluno.getId()), atividade(aluno, ganhas, hoje), recordes(aluno),
                 ehVoce || (aluno.isRedesNaComunidade() && RegrasDoPerfil.maiorDeIdade(aluno.getDataNascimento(), hoje))
                         ? RedesDoColega.de(aluno) : null,
-                doColega == null ? null : doColega.temporadas(), doColega == null ? null : doColega.moldura());
+                doColega == null ? null : doColega.temporadas(), doColega == null ? null : doColega.moldura(),
+                medalhas(aluno));
+    }
+
+    /** As medalhas de campeonato (independem da gamificação); sem nenhuma, o campo nem sai. */
+    private List<MedalhaResponse> medalhas(Aluno aluno) {
+        List<MedalhaResponse> lista = medalhas.findByAlunoIdOrderByDataDescTituloAsc(aluno.getId()).stream()
+                .map(m -> new MedalhaResponse(m.getTitulo(), m.getData(), m.getPosicao(), m.getCategoria())).toList();
+        return lista.isEmpty() ? null : lista;
     }
 
     /**

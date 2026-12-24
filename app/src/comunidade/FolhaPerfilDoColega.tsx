@@ -32,13 +32,13 @@ import { Texto } from '../ui/Texto';
 import { textoDoErro } from '../ui/erros';
 import { useCarregar } from '../ui/useCarregar';
 import { FotoDoColega, fotoDoColega } from './FotoDoColega';
-import { AtividadeRecente, Destaques, Insignias, RanksDasTemporadas, RecordesDeCarga } from './SecoesDoPerfilDoColega';
+import { AtividadeRecente, Destaques, Insignias, Medalhas, RanksDasTemporadas, RecordesDeCarga } from './SecoesDoPerfilDoColega';
 
 const FOTO = 88;
 
 /**
  * Perfil de um colega na Comunidade, no estilo do Steam (plano `perfil-estilo-steam`): capa com a foto na moldura e na cor
- * que ele escolheu, nome (já montado pelo servidor pela escolha do colega), patente e treinos; depois os ranks das temporadas (sem XP), destaques, atividade dos últimos 30 dias, insígnias e recordes de
+ * que ele escolheu, nome (já montado pelo servidor pela escolha do colega), patente e treinos; depois os ranks das temporadas (sem XP), destaques, medalhas de campeonato, atividade dos últimos 30 dias, insígnias e recordes de
  * carga. Aberto pelo autor de um post ou comentário e pela lista de colegas. Só com internet e nada fica no aparelho: sem
  * conexão a folha diz isso e não mostra o que tinha lido. Reservado e visto por outro aluno: só nome e iniciais. O
  * próprio aluno vê tudo e ganha o atalho "Editar meu perfil". Nunca peso corporal, medidas, dieta, saúde nem horário.
@@ -148,6 +148,7 @@ function PerfilAberto({ perfil, aoEditar }: { perfil: PerfilDaComunidade; aoEdit
         <>
           <RanksDasTemporadas temporadas={perfil.temporadas ?? []} />
           <Destaques destaques={perfil.destaques ?? []} tom={tom} />
+          <Medalhas medalhas={perfil.medalhas ?? []} />
           {atividade ? (
             <AtividadeRecente dias={atividade.diasTreinadosUltimos30} conquistas={atividade.ultimasConquistas} hoje={hojeEmBrasilia()} tom={tom} />
           ) : null}
