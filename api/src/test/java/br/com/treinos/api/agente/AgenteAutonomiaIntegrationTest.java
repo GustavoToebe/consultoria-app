@@ -183,6 +183,21 @@ class AgenteAutonomiaIntegrationTest extends AbstractIntegrationTest {
         assertThat(eventos(admin, "AGENTE_RASCUNHO_DESFEITO").get(0).path("aPedidoDe").isNull()).isFalse();
     }
 
+    @Test
+    void desfazerComOPlanoRemovidoDa409DeConflito() throws Exception {
+        UUID aluno = api.criarAluno(admin, "Aluno Fictício Plano Removido");
+        JsonNode plano = api.post("/alunos/" + aluno + "/planos-treino", admin, Map.of("titulo", "Plano de antes"), 200);
+        String planoId = plano.path("plano").path("id").asString();
+        String mensagem = enviar(admin, novaConversa(admin), "Pedido fictício").path("mensagemId").asString();
+        String alteracao = alteracaoAntiga(mensagem, "TREINO", aluno.toString(), planoId, "Plano de antes",
+                json.writeValueAsString(plano.path("rascunho")), plano.path("plano").path("versao").asLong());
+        api.delete("/planos-treino/" + planoId, admin, 204);
+
+        assertThat(api.post("/agente/alteracoes/" + alteracao + "/desfazer", admin, null, 409).path("codigo").asString())
+                .isEqualTo("CONFLITO_EDICAO");
+        assertThat(eventos(admin, "AGENTE_RASCUNHO_DESFEITO")).isEmpty();
+    }
+
     // ---- conversas ----
 
     @Test

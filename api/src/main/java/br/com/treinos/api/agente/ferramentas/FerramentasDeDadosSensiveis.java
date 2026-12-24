@@ -351,6 +351,8 @@ class FerramentasDeDadosSensiveis implements GrupoDeFerramentas {
         AcessoAtual.exigir("ALUNO_SENSIVEL_LER");
         UUID alunoId = alunoComAceite(entrada, ctx);
         List<ComparacaoDeFotosService.Item> linha = comparacao.linhaDoTempo(alunoId);
+        // foto da anamnese só vem com a permissão: perdê-la esconde a conversa que a mostrou
+        if (linha.stream().anyMatch(f -> "ANAMNESE".equals(f.origem()))) ctx.exigir("ANAMNESE_LER");
         ObjectNode r = Dados.objeto();
         List<String> pedidas = entrada.path("fotoIds").valueStream().map(n -> n.asString("")).distinct().toList();
         if (pedidas.isEmpty()) {

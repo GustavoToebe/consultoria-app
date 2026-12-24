@@ -121,7 +121,11 @@ public class RascunhosDoAgente {
     }
 
     private <C> void restaurar(PlanoServiceBase<?, ?, C> servico, Class<C> classe, AgenteAlteracao a) {
-        exigirDoAluno(servico, a.getAlunoId(), a.getPlanoId());
+        try {
+            exigirDoAluno(servico, a.getAlunoId(), a.getPlanoId());
+        } catch (ErroDaFerramenta e) { // fora de ferramenta ela sairia como erro interno
+            throw new ConflictException("O plano foi removido depois da alteração do assistente.", "CONFLITO_EDICAO");
+        }
         var atual = servico.detalhe(a.getPlanoId()).plano();
         if (atual.versao() == null || atual.versao() != a.getVersaoDepois()) {
             throw new ConflictException("O plano foi editado depois da alteração do assistente.", "CONFLITO_EDICAO");

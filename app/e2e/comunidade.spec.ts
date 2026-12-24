@@ -336,7 +336,9 @@ for (const largura of [390, 1280]) {
 
       await page.context().setOffline(true);
       await expect(page.getByText(/^Sem conexão\. O mural/)).toBeVisible();
-      await expect(page.getByRole('tab', { name: 'Mural' })).toHaveCount(0);
+      // As abas ficam (dá para ir aos campeonatos já lidos); o conteúdo das outras some.
+      await expect(page.getByRole('tab', { name: 'Campeonatos' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Participar do ranking' })).toHaveCount(0);
       await capturar(page, `aluno-offline-${largura}`);
       await page.context().setOffline(false);
       expect(api.errosDaPagina).toEqual([]);

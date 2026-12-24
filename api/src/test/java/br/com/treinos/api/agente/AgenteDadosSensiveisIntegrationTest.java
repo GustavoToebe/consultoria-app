@@ -204,6 +204,36 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
         semAlcance(api.novoTreinador(), id, "ver_fotos_aluno", "alunoId", id.toString(), "fotoIds", List.of(fotos.get(0)));
     }
 
+    @Test
+    void perderAAnamneseOcultaAConversaQueAbriuFotoDela() throws Exception {
+        UUID id = api.criarAluno(admin, "Aluno Fictício Foto de Anamnese");
+        JsonNode login = api.convidarEEntrar(admin, id);
+        aceitar(login);
+        String foto = fotoDaAnamnese(id, login);
+        JsonNode membro = membro(false, "ALUNO_LER", "ALUNO_SENSIVEL_LER", "ATUALIZACAO_LER", "ANAMNESE_LER");
+        String conversa = conversaDe(membro, id);
+        ProvedorDoAgenteDeTeste.enfileirar(ProvedorDoAgenteDeTeste.ferramenta("t1", "ver_fotos_aluno",
+                json.writeValueAsString(Map.of("alunoId", id.toString(), "fotoIds", List.of(foto)))),
+                ProvedorDoAgenteDeTeste.texto("RESPOSTA-RESERVADA"));
+        enviar(membro, conversa, "PERGUNTA-RESERVADA");
+        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS.getLast()).contains("\"base64\""); // a foto da anamnese foi mesmo aberta
+        assertThat(api.get("/agente/conversas/" + conversa, membro, 200).toString()).contains("RESPOSTA-RESERVADA");
+
+        Map<String, Object> perfil = jdbc.queryForMap("select p.id::text as id, p.nome, p.versao from perfil p"
+                + " join usuario u on u.perfil_id = p.id where u.id = ?::uuid", membro.path("usuario").path("id").asString());
+        JsonNode salvo = api.put("/perfis/" + perfil.get("id"), admin, Map.of("nome", perfil.get("nome"), "versao", perfil.get("versao"),
+                "permissoes", Set.of("ALUNO_LER", "ALUNO_SENSIVEL_LER", "ATUALIZACAO_LER", "AGENTE_USAR"), "soAlunosProprios", false), 200);
+        assertThat(salvo.path("permissoes").toString()).contains("ALUNO_SENSIVEL_LER").doesNotContain("ANAMNESE_LER");
+        // mudar o perfil encerra a sessão: o membro entra de novo
+        membro = api.post("/auth/login", null, Map.of("email", jdbc.queryForObject("select email from usuario where id = ?::uuid",
+                String.class, membro.path("usuario").path("id").asString()), "senha", ApiDeTeste.SENHA), 200);
+
+        assertThat(api.get("/agente/conversas/" + conversa, membro, 200).toString()).contains("\"oculta\":true").doesNotContain("RESERVADA");
+        ProvedorDoAgenteDeTeste.limpar();
+        enviar(membro, conversa, "Outra pergunta");
+        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS.getFirst()).doesNotContain("RESERVADA");
+    }
+
     // ---- travas ----
 
     @Test
@@ -447,6 +477,26 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
         api.post("/aluno/anamnese/" + a.path("id").asString() + "/enviar", login, Map.of("questionarioVersaoId",
                 a.path("questionarioVersaoId").asString(), "respostas", Map.of("lesao",
                         "Joelho fictício, falar em pessoa@exemplo.test", "objetivo", "o1", "fone", TELEFONE, "grade", Map.of("l1", "c2"))), 200);
+    }
+
+    /** Uma anamnese só de fotos, enviada pelo aluno; devolve o id da foto. */
+    private String fotoDaAnamnese(UUID alunoId, JsonNode login) throws Exception {
+        JsonNode q = api.post("/questionarios", admin, Map.of("nome", "Anamnese com foto", "origem", "VAZIO", "finalidade", "ANAMNESE"), 200);
+        String base = "/questionarios/" + q.path("id").asString();
+        JsonNode salvo = api.put(base, admin, Map.of("nome", "Anamnese com foto", "versao", q.path("versao").asLong(), "conteudo",
+                Map.of("instrucoes", List.of(), "secoes", List.of(Map.of("uid", "s1", "titulo", "Geral", "perguntas",
+                        List.of(Map.of("id", "fotos", "tipo", "FOTOS", "rotulo", "Foto de costas", "obrigatoria", true, "max", 1)))))), 200);
+        api.post(base + "/publicar", admin, Map.of("versao", salvo.path("versao").asLong(), "confirmarAvisos", true), 200);
+        JsonNode a = api.post("/alunos/" + alunoId + "/anamneses", admin, Map.of("questionarioId", q.path("id").asString()), 200)
+                .path("anamnese");
+        var pedido = multipart("/aluno/fotos");
+        pedido.param("anamneseId", a.path("id").asString());
+        String foto = api.ler(mvc.perform(pedido.file(new MockMultipartFile("arquivo", "foto.jpg", "image/jpeg", FotosDeTeste.jpeg(Color.CYAN)))
+                        .header("X-Treinos-Cliente", "nativo").header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(login)))
+                .andExpect(status().isOk()).andReturn()).path("id").asString();
+        api.post("/aluno/anamnese/" + a.path("id").asString() + "/enviar", login, Map.of("questionarioVersaoId",
+                a.path("questionarioVersaoId").asString(), "respostas", Map.of("fotos", List.of(foto))), 200);
+        return foto;
     }
 
     private void anexarAoExame(String caminho, byte[] bytes) throws Exception {
