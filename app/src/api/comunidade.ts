@@ -5,10 +5,11 @@ import { type LarguraDaFoto, PUBLICACOES_POR_PAGINA } from '../dominio/publicaco
 import { requisicao } from './cliente';
 import type {
   AlvoDosComentarios, AulaDaComunidade, CodigoDeReacao, ComentarioDoMural, ConfiguracaoDaComunidade, ConfiguracaoDoAluno,
-  CriarPostRequest, Desafio, DesafioPedido, EnqueteDoMural, FiltrosDoMural, FiltrosDoMuralEmPaginas, MotivoDeDenuncia, NovaAula, PaginaDeColegas,
-  PaginaDeComentarios, PaginaDoMural, PerfilDaComunidade, PlaylistDaComunidade, PodResumo, PostDoMural, PreferenciasDoPerfil,
-  VotosDaEnquete,
+  CorrecaoDeTentativa, CriarPostRequest, Desafio, DesafioPedido, EnqueteDoMural, EnvioDeTentativa, FiltrosDoMural, FiltrosDoMuralEmPaginas,
+  FilaDeValidacao, MotivoDeDenuncia, NovaAula, PaginaDeColegas, PaginaDeComentarios, PaginaDoMural, PerfilDaComunidade, PlaylistDaComunidade,
+  PodResumo, PostDoMural, PreferenciasDoPerfil, RecusaDeTentativa, TentativaDoCampeonato, VotosDaEnquete,
 } from './comunidadeTipos';
+import type { IniciarVideoResponse, LinkDoVideo } from './tipos';
 
 // Rotas reais da API (`AlunoComunidadeController` e `ComunidadeController`). Erro é erro: a tela mostra o aviso com
 // "Tentar de novo"; nenhum dado de exemplo entra no lugar de uma resposta.
@@ -303,5 +304,33 @@ export const registrarPremioEntregue = (id: string) => requisicao<Desafio>(`${de
 export const revisarDesafio = (id: string, texto: string) => requisicao<Desafio>(`${desafio(id)}/revisao`, { metodo: 'PUT', corpo: { texto } });
 
 export const listarDesafiosDoAluno = () => requisicao<Desafio[]>('/aluno/comunidade/desafios');
-export const participarDoDesafio = (id: string) => requisicao<void>(participacao(id), { metodo: 'PUT' });
+/** `aceitouRegras` só no campeonato de marca (Constância manda `{}`). */
+export const participarDoDesafio = (id: string, aceitouRegras?: boolean) =>
+  requisicao<void>(participacao(id), { metodo: 'PUT', corpo: { aceitouRegras } });
 export const sairDoDesafio = (id: string) => requisicao<void>(participacao(id), { metodo: 'DELETE' });
+
+// ---- Campeonato de marca: rotas da equipe (fila "Para validar") e do aluno (envio e vídeo) ----
+
+const tentativaDaEquipe = (tentativaId: string) => `/comunidade/desafios/tentativas/${encodeURIComponent(tentativaId)}`;
+const tentativaDoAluno = (id: string, tentativaId: string) =>
+  `/aluno/comunidade/desafios/${encodeURIComponent(id)}/tentativas/${encodeURIComponent(tentativaId)}`;
+
+export const encerrarDesafio = (id: string) => requisicao<Desafio>(`${desafio(id)}/encerrar`, { metodo: 'POST' });
+export const listarFilaDeValidacao = () => requisicao<FilaDeValidacao>('/comunidade/desafios/tentativas');
+export const linkDaTentativaDaEquipe = (tentativaId: string) => requisicao<LinkDoVideo>(`${tentativaDaEquipe(tentativaId)}/link`);
+export const validarTentativa = (tentativaId: string, corpo: CorrecaoDeTentativa) =>
+  requisicao<FilaDeValidacao>(`${tentativaDaEquipe(tentativaId)}/validar`, { metodo: 'POST', corpo });
+export const recusarTentativa = (tentativaId: string, corpo: RecusaDeTentativa) =>
+  requisicao<FilaDeValidacao>(`${tentativaDaEquipe(tentativaId)}/recusar`, { metodo: 'POST', corpo });
+
+export const mostrarVideoDoDesafio = (id: string, mostrar: boolean) =>
+  requisicao<void>(`/aluno/comunidade/desafios/${encodeURIComponent(id)}/video-publico`, { metodo: 'PUT', corpo: { mostrar } });
+/** O endereço de envio é do bucket: o PUT do arquivo vai sem token (como no vídeo do treino). */
+export const iniciarEnvioDaTentativa = (id: string, tentativaId: string, corpo: EnvioDeTentativa) =>
+  requisicao<IniciarVideoResponse>(tentativaDoAluno(id, tentativaId), { metodo: 'PUT', corpo });
+export const confirmarTentativa = (id: string, tentativaId: string) =>
+  requisicao<TentativaDoCampeonato>(`${tentativaDoAluno(id, tentativaId)}/confirmar`, { metodo: 'POST' });
+export const apagarTentativa = (id: string, tentativaId: string) =>
+  requisicao<void>(tentativaDoAluno(id, tentativaId), { metodo: 'DELETE' });
+export const linkDaTentativa = (id: string, tentativaId: string) =>
+  requisicao<LinkDoVideo>(`${tentativaDoAluno(id, tentativaId)}/link`);

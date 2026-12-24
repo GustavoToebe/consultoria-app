@@ -24,7 +24,6 @@ import { nomeComDia } from '../../dominio/semana';
 import { serieDePreparacao } from '../../dominio/totaisDoTreino';
 import { duracaoFalada, resumoDeSeries, seriesMarcadas, textoDoVolumeAoVivo, volumeDaSessao } from '../../dominio/treinoAoVivo';
 import { apagarVideoCortado } from '../../../modules/cortar-video';
-import type { JanelaDeCorte } from '../../dominio/cortarVideo';
 import { useAluno } from '../../offline/AlunoProvider';
 import type { RegistroLocal } from '../../offline/repositorioLocal';
 import { useSessao } from '../../sessao/SessaoProvider';
@@ -44,12 +43,12 @@ import { buscarConfiguracaoDeFotos } from '../atualizacao/fotos/configuracaoSalv
 import { FotoRecusada, type OrigemDaFoto } from '../atualizacao/fotos/prepararFoto';
 import { caminhoDaConclusao, caminhoDaSessao } from '../useSessaoDoDia';
 import { ComentarioEEsforco } from './ComentarioEEsforco';
-import { escolherFotosDoTreino, escolherVideoDaGaleria, cortarVideoDoTreino, midiaDoVideo, videoPedeCorte, type VideoDaGaleria } from './escolherMidia';
-import { FolhaDeCorte } from './FolhaDeCorte';
+import { escolherFotosDoTreino } from './escolherMidia';
 import { InicioEDuracao } from './InicioEDuracao';
 import { MidiaDoTreino } from './MidiaDoTreino';
 import { chaveDoRascunho, esquecerRascunho, type MudancaDoSalvar, useRascunhoDoSalvar } from './rascunhoDoSalvar';
 import { ResumoDoSalvar } from './ResumoDoSalvar';
+import { useVideoComCorte } from './useVideoComCorte';
 
 /**
  * Foco num campo depois de fechar um `PainelConfirmacao`. Na web o painel devolve o foco a quem o abriu (o "Salvar") só
@@ -134,10 +133,6 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
   const [salvando, setSalvando] = useState(false);
   const [descartando, setDescartando] = useState(false);
   const [escolhendo, setEscolhendo] = useState(false);
-  // Vídeo acima de 30 s esperando o aluno escolher o trecho (folha de corte); `cortando` = o módulo nativo está cortando.
-  const [paraCortar, setParaCortar] = useState<VideoDaGaleria | null>(null);
-  const [cortando, setCortando] = useState(false);
-  const [erroDoCorte, setErroDoCorte] = useState<string | null>(null);
   const [midiaLigada, setMidiaLigada] = useState(false);
   const emCurso = useRef(false);
   const refNome = useRef<TextInput>(null);
@@ -324,33 +319,15 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
   };
   const adicionarFotos = (origem: OrigemDaFoto) =>
     void adicionar(() => escolherFotosDoTreino(origem, Math.max(1, 4 - form.midias.filter((m) => m.tipo === 'FOTO').length)));
+  const video = useVideoComCorte((cortado) => {
+    // Depois da conferência de hoje (25 MB, um vídeo só); a que não passa tem o arquivo cortado apagado.
+    guardarMidias([cortado], null).forEach((m) => void apagarVideoCortado(m.uri));
+  });
   const adicionarVideo = () =>
     void adicionar(async () => {
-      const v = await escolherVideoDaGaleria();
-      if (!v) return { midias: [], recusa: null };
-      // Acima de 30 s (e com o módulo de corte): a folha abre e o vídeo só entra depois do corte; senão segue como sempre.
-      if (videoPedeCorte(v)) {
-        setErroDoCorte(null);
-        setParaCortar(v);
-        return { midias: [], recusa: null };
-      }
-      return { midias: [midiaDoVideo(v)], recusa: null };
+      const v = await video.escolher();
+      return { midias: v ? [v] : [], recusa: null };
     });
-  const usarTrecho = async (janela: JanelaDeCorte) => {
-    if (!paraCortar || cortando) return;
-    setCortando(true);
-    setErroDoCorte(null);
-    try {
-      const cortado = await cortarVideoDoTreino(paraCortar, janela);
-      // Depois da conferência de hoje (25 MB, um vídeo só); a que não passa tem o arquivo cortado apagado.
-      guardarMidias([cortado], null).forEach((m) => void apagarVideoCortado(m.uri));
-      setParaCortar(null);
-    } catch {
-      setErroDoCorte('Não deu para cortar o vídeo. Tente de novo ou escolha outro trecho.');
-    } finally {
-      setCortando(false);
-    }
-  };
   const tirarMidia = (id: string) => {
     const m = form.midias.find((x) => x.id === id);
     if (m?.tipo === 'VIDEO') void apagarVideoCortado(m.uri);
@@ -438,12 +415,7 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
         rotuloConfirmar="Descartar treino" perigo carregando={descartando}
         aoConfirmar={() => void descartar()} aoCancelar={() => setPergunta(null)}
       />
-      {paraCortar && paraCortar.duracaoSegundos != null ? (
-        <FolhaDeCorte
-          aberta uri={paraCortar.uri} duracaoMs={Math.round(paraCortar.duracaoSegundos * 1000)} cortando={cortando} erro={erroDoCorte}
-          aoUsar={(janela) => void usarTrecho(janela)} aoCancelar={() => setParaCortar(null)}
-        />
-      ) : null}
+      {video.folhaDeCorte}
     </Tela>
   );
 }

@@ -9,6 +9,8 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import org.springframework.data.domain.Page;
 
+import br.com.treinos.api.fotos.SessaoMidiaDtos.PedidoDeVideo;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -289,12 +291,13 @@ public final class ComunidadeDtos {
             List<RecordeDoColega> recordes,
             RedesDoColega redes,
             List<br.com.treinos.api.gamificacao.GamificacaoDtos.TemporadaDoColega> temporadas,
-            br.com.treinos.api.gamificacao.GamificacaoDtos.MolduraDoColega molduraDaTemporada) {
+            br.com.treinos.api.gamificacao.GamificacaoDtos.MolduraDoColega molduraDaTemporada,
+            List<MedalhaResponse> medalhas) {
 
         /** A resposta de quem não pode ver mais que o nome e o apelido. */
         public static PerfilResponse soONome(UUID autorId, String nome, String apelido) {
             return new PerfilResponse(autorId, nome, apelido, false, true, null, null, null, null, null, null, null, null, null, null,
-                    null, null);
+                    null, null, null);
         }
     }
 
@@ -390,30 +393,99 @@ public final class ComunidadeDtos {
             List<DenunciaExportada> denuncias,
             List<ConquistaResponse> conquistas,
             boolean truncado,
-            List<DesafioExportado> desafios) {}
+            List<DesafioExportado> desafios,
+            List<TentativaExportada> tentativasDeCampeonato,
+            List<MedalhaResponse> medalhas) {}
 
-    /** Desafio a que o aluno aderiu; {@code treinos} e {@code posicao} nulos até o resultado ser fechado. */
-    public record DesafioExportado(String titulo, Instant aderiuEm, Integer treinos, Integer posicao) {}
+    /**
+     * Desafio a que o aluno aderiu; {@code treinos} (Constância) e {@code posicao} nulos até o resultado ser fechado;
+     * {@code mostrarVideo} é a opção dele no campeonato de marca.
+     */
+    public record DesafioExportado(String titulo, Instant aderiuEm, Integer treinos, Integer posicao, String tipo, boolean mostrarVideo) {}
+
+    /** Uma tentativa do aluno na exportação LGPD; o vídeo não sai. */
+    public record TentativaExportada(String campeonato, BigDecimal cargaKg, int repeticoes, BigDecimal cargaValidadaKg,
+                                     Integer repeticoesValidadas, String situacao, String motivo, String observacao, Instant enviadaEm,
+                                     Instant decididaEm) {}
 
     // ---- Desafios (V218) ----
 
-    /** Validado no serviço (422 {@code DESAFIO_INVALIDO} por campo); {@code podId} nulo = todos os alunos. */
+    /**
+     * Validado no serviço (422 {@code DESAFIO_INVALIDO} por campo); {@code podId} nulo = todos os alunos. {@code tipo} nulo =
+     * {@code CONSTANCIA}, que ignora os campos de marca. Na {@code MARCA}, {@code descricao} são as regras de execução (obrigatórias),
+     * {@code empate} é opcional e {@code tentativasMaximas} nulo = 3.
+     */
     public record DesafioRequest(String titulo, String descricao, String premio, String empate, java.time.LocalDate inicio,
-                                 java.time.LocalDate fim, UUID podId) {}
+                                 java.time.LocalDate fim, UUID podId, String tipo, UUID exercicioId, String criterio,
+                                 BigDecimal cargaDefinidaKg, Integer tentativasMaximas, Boolean placarEscondido, Boolean separaPorSexo) {}
 
     public record RevisaoDoDesafioRequest(String texto) {}
 
-    /** {@code voce}: a linha é do aluno que pediu (sempre falso para a equipe). */
-    public record Colocado(int posicao, String nome, int treinos, boolean voce) {}
+    /**
+     * {@code voce}: a linha é do aluno que pediu (sempre falso para a equipe). Constância traz {@code treinos}; Marca, a marca, a
+     * categoria (só quando separa por sexo e o cadastro tem) e {@code videoTentativaId} quando quem pede pode ver o vídeo.
+     */
+    public record Colocado(int posicao, String nome, @JsonInclude(JsonInclude.Include.NON_NULL) Integer treinos, boolean voce,
+                           @JsonInclude(JsonInclude.Include.NON_NULL) BigDecimal cargaKg,
+                           @JsonInclude(JsonInclude.Include.NON_NULL) Integer repeticoes,
+                           @JsonInclude(JsonInclude.Include.NON_NULL) String categoria,
+                           @JsonInclude(JsonInclude.Include.NON_NULL) Integer posicaoCategoria,
+                           @JsonInclude(JsonInclude.Include.NON_NULL) UUID videoTentativaId) {}
+
+    /** As regras do campeonato de marca; {@code criterio}: {@code CARGA} ou {@code REPETICOES} (com {@code cargaDefinidaKg}). */
+    public record MarcaDoDesafio(UUID exercicioId, String exercicioNome, String criterio, BigDecimal cargaDefinidaKg,
+                                 int tentativasMaximas, boolean placarEscondido, boolean separaPorSexo) {}
 
     /**
-     * {@code situacao}: {@code RASCUNHO, AGENDADO, EM_ANDAMENTO, PROVISORIO, ENCERRADO, CANCELADO}. Datas no horário de Brasília;
-     * treino sincronizado depois de {@code sincronizaAte} não conta. {@code placar} vazio para o aluno que não aderiu.
+     * {@code situacao}: {@code RASCUNHO, AGENDADO, EM_ANDAMENTO, PROVISORIO} (Constância) ou {@code EM_VALIDACAO} (Marca),
+     * {@code ENCERRADO, CANCELADO}. Datas no horário de Brasília; treino sincronizado ou tentativa que chega depois de
+     * {@code sincronizaAte} não conta. {@code placar} vazio para o aluno que não aderiu e, no placar escondido, até o resultado.
+     * {@code marca}, {@code podeParticipar}, {@code mostrarVideo} e {@code minhasTentativas} só na Marca (os três últimos, para o
+     * aluno); {@code paraValidar} e {@code semSexo} só na Marca, para a equipe.
      */
     public record DesafioResponse(UUID id, String titulo, String descricao, String premio, String empate, java.time.LocalDate inicio,
                                   java.time.LocalDate fim, Instant sincronizaAte, UUID podId, String podNome, String situacao,
                                   int participantes, boolean participando, List<Colocado> placar, Instant premioEntregueEm,
-                                  String revisao) {}
+                                  String revisao, String tipo,
+                                  @JsonInclude(JsonInclude.Include.NON_NULL) MarcaDoDesafio marca,
+                                  @JsonInclude(JsonInclude.Include.NON_NULL) Boolean podeParticipar,
+                                  @JsonInclude(JsonInclude.Include.NON_NULL) Boolean mostrarVideo,
+                                  @JsonInclude(JsonInclude.Include.NON_NULL) List<TentativaResponse> minhasTentativas,
+                                  @JsonInclude(JsonInclude.Include.NON_NULL) Integer paraValidar,
+                                  @JsonInclude(JsonInclude.Include.NON_NULL) Integer semSexo) {}
+
+    // ---- Campeonato de marca (V245) ----
+
+    public record ParticipacaoRequest(Boolean aceitouRegras) {}
+
+    public record MostrarVideoRequest(Boolean mostrar) {}
+
+    /** O vídeo vai depois, direto ao bucket, como o do treino. */
+    public record EnvioDeTentativaRequest(BigDecimal cargaKg, Integer repeticoes, PedidoDeVideo video) {}
+
+    /** Nulo = como o aluno enviou; diferente = corrigir e validar (o enviado fica). */
+    public record ValidarTentativaRequest(BigDecimal cargaKg, Integer repeticoes) {}
+
+    public record RecusarTentativaRequest(String motivo, String observacao) {}
+
+    /** {@code situacao}: {@code ENVIANDO, AGUARDANDO, VALIDADA, RECUSADA}; o que se envia fica, e a correção vem nas validadas. */
+    public record TentativaResponse(UUID id, String situacao, BigDecimal cargaKg, int repeticoes, BigDecimal cargaValidadaKg,
+                                    Integer repeticoesValidadas, String motivo, String observacao, Instant enviadaEm, Instant decididaEm,
+                                    boolean temVideo) {}
+
+    /**
+     * Uma tentativa na fila "Para validar", com o que o treinador precisa ao lado do vídeo. {@code lesaoAtiva} só para quem lê dado
+     * sensível (ausente para os demais); {@code anteriores} são as outras tentativas do aluno no campeonato.
+     */
+    public record TentativaParaValidar(UUID id, UUID desafioId, String titulo, String regras, String exercicioNome, String criterio,
+                                       BigDecimal cargaDefinidaKg, UUID alunoId, String alunoNome, BigDecimal cargaKg, int repeticoes,
+                                       Instant enviadaEm, @JsonInclude(JsonInclude.Include.NON_NULL) Boolean lesaoAtiva,
+                                       List<TentativaResponse> anteriores) {}
+
+    public record FilaDeValidacao(int total, List<TentativaParaValidar> itens) {}
+
+    /** Medalha de campeonato; {@code categoria}: {@code GERAL, MASCULINO, FEMININO}. */
+    public record MedalhaResponse(String titulo, java.time.LocalDate data, int posicao, String categoria) {}
 
     /** {@code podId} nulo = mural geral. */
     public record PostExportado(UUID id, String tipo, String texto, String videoUrl, boolean fixado, boolean oculto, Instant criadoEm,
