@@ -57,8 +57,15 @@ public final class Calculo {
     public record Treino(LocalDate data, String resultado, UUID versaoId, UUID sessaoUid) {
     }
 
-    /** Os treinos previstos por uma versão do plano numa semana do plano: todas as sessões TREINO e as que têm dia fixo. */
-    public record SemanaDaVersao(Set<UUID> sessoes, Set<UUID> comDiaFixo) {
+    /**
+     * Os treinos previstos por uma versão do plano numa semana do plano: todas as sessões TREINO e as que têm dia fixo.
+     * {@code diasFixos} = dias distintos da semana entre as de dia fixo (a meta da temporada, que conta um treino por dia).
+     */
+    public record SemanaDaVersao(Set<UUID> sessoes, Set<UUID> comDiaFixo, int diasFixos) {
+        /** Uma sessão de dia fixo por dia. */
+        public SemanaDaVersao(Set<UUID> sessoes, Set<UUID> comDiaFixo) {
+            this(sessoes, comDiaFixo, comDiaFixo.size());
+        }
     }
 
     /**
@@ -192,7 +199,10 @@ public final class Calculo {
                     pago = ate;
                 }
             }
-            LocalDate cumprida = cumpridaEm(semana, previstas);
+            // Plano trocado no meio da semana: os dias fixos das versões não se completam; valem os dias contra a menor meta.
+            LocalDate cumprida = previstas.size() > 1
+                    ? semana.stream().map(Treino::data).distinct().skip(meta - 1L).findFirst().orElse(null)
+                    : cumpridaEm(semana, previstas);
             if (cumprida != null) {
                 lancamentos.add(new Lancamento("SEMANA:" + segunda, "SEMANA", XP_SEMANA_CUMPRIDA, cumprida));
             }
@@ -239,7 +249,7 @@ public final class Calculo {
     }
 
     private static int meta(SemanaDaVersao w) {
-        return w.comDiaFixo().isEmpty() ? Math.min(w.sessoes().size(), TETO_DE_DIAS_SEM_DIA_FIXO) : w.comDiaFixo().size();
+        return w.comDiaFixo().isEmpty() ? Math.min(w.sessoes().size(), TETO_DE_DIAS_SEM_DIA_FIXO) : w.diasFixos();
     }
 
     /** O dia do treino que fechou a semana, ou nulo. */

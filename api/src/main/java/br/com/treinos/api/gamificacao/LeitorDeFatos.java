@@ -131,7 +131,8 @@ class LeitorDeFatos {
                         .filter(s -> s.uid() != null && ConteudoTreino.TREINO.equals(s.tipo())).toList();
                 return new SemanaDaVersao(treinos.stream().map(ConteudoTreino.Sessao::uid).collect(Collectors.toSet()),
                         treinos.stream().filter(s -> s.diaSemana() != null).map(ConteudoTreino.Sessao::uid)
-                                .collect(Collectors.toSet()));
+                                .collect(Collectors.toSet()),
+                        (int) treinos.stream().map(ConteudoTreino.Sessao::diaSemana).filter(Objects::nonNull).distinct().count());
             }).toList());
         }
         return mapa;

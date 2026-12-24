@@ -328,7 +328,7 @@ public class GamificacaoService {
         LocalDate de = daTemporada ? atual.inicio() : doMes.atDay(1);
         LocalDate ate = daTemporada ? atual.fim() : doMes.atEndOfMonth();
         // No mês em que as temporadas começam não se somam as duas regras.
-        if (de.isBefore(Temporada.INICIO) && !ate.isBefore(Temporada.INICIO)) {
+        if (!atual.ehPre() && de.isBefore(Temporada.INICIO) && !ate.isBefore(Temporada.INICIO)) {
             de = Temporada.INICIO;
         }
         Consultoria consultoria = consultoria();

@@ -15,7 +15,7 @@ Substitui o XP e os limites de patente de `gamificacao-ranks-e-emblemas-22-12.md
 | T4 | Fechamento | 72 h depois do fim; fechada, não muda | Gustavo |
 | T5 | Transição | Por data no servidor: antes de 04/01/2027 00:00 de Brasília vale a regra de hoje; depois, a temporada. "Pré-temporada 2026" é gravada pela regra antiga, com o mesmo fechamento de 72 h | Coordenador |
 | T6 | Treino por dia | Conta um por dia (o melhor), como hoje | Execução |
-| T7 | Plano mudou na semana | Entram as versões treinadas e as vigentes em algum dia da semana (vigente = do dia da publicação, ou do `inicio` se posterior, até a próxima publicação); vale a menor meta, também para a semana cumprida | Execução |
+| T7 | Plano mudou na semana | Entram as versões treinadas e as vigentes em algum dia da semana (vigente = do dia da publicação, ou do `inicio` se posterior, até a próxima publicação); vale a menor meta. Com mais de uma versão prevista, a semana é cumprida no dia em que os dias treinados alcançam a menor meta. Com dia fixo, a meta são os dias da semana distintos | Execução |
 | T8 | Aviso | Reaproveita o tipo `EMBLEMAS` (mesma preferência, migration só aditiva): o título do push é "Conquista nova" | Execução, a confirmar |
 | T9 | Moldura do rank | Não é um valor novo de `moldura`: é uma escolha à parte (`molduraDaTemporada`), com o rank da temporada anterior já fechada; a moldura comum continua valendo por baixo | Execução |
 | T10 | Pré-temporada no fim | Também mostra a tela de fim e o aviso de resultado em 07/01; não há aviso de 7 dias antes dela | Execução, a confirmar |
@@ -78,7 +78,7 @@ resultado (depois das 72 h).
 
 ## Passos
 - [x] 1. Parte 1: regras, migration V239, motor, rotas, privacidade, testes e docs — commit/run: — (24/12, local: 17 classes das áreas tocadas verdes; `mvn verify` fica para o lote)
-- [ ] 2. Parte 2: telas do aluno (Início, Conquistas, perfil do colega, fim de temporada, moldura, ranking, Como funciona, Ajuda do aluno) — commit/run: —
+- [x] 2. Parte 2: telas do aluno (Início, Conquistas, perfil do colega, fim de temporada, moldura, ranking, Como funciona, Ajuda do aluno) — commit/run: — (24/12, local; `e2e/temporadas.spec.ts`; a moldura começa desligada e o aluno liga em Meu perfil)
 - [ ] 3. Parte 3: telas do treinador (Configurações, ficha, filtro, Ajuda do treinador) — commit/run: —
 
 As três sobem juntas: nenhuma tela pode ficar no ar com a regra antiga e a nova misturadas.
@@ -89,7 +89,7 @@ As três sobem juntas: nenhuma tela pode ficar no ar com a regra antiga e a nova
 ## O que ficou para trás
 - Ajuda do aluno e do treinador: entram com as telas (partes 2 e 3).
 - App nativo antigo depois de 04/01 não conhece os campos novos: precisa de OTA ou APK junto.
-- A confirmar: com dia fixo, duas sessões no mesmo dia contam um treino (quem faz 3 sessões em 2 dias ganha a semana cumprida e 47 de 70).
+- Depois de 04/01/2027, o ranking de janeiro ignora 01–03/01: não se somam as duas regras.
 - A confirmar: a partir de 2028 as temporadas seguem emendadas de 13 em 13 semanas, então o início anda para trás no calendário ("Temporada 1 · 2032" começa em 29/12/2031).
 - Aluno inativo desde antes da gamificação (sem linha nela) não ganha Pré-temporada: não tinha rank calculado.
 - Os emblemas de semana cumprida e ciclo fechado seguem a regra de antes (só as versões treinadas); o XP e o histórico da temporada usam a menor meta.

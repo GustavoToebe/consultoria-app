@@ -301,4 +301,17 @@ class TemporadaIntegrationTest extends AbstractIntegrationTest {
         assertThat(mes.get("voce").get("xp").asLong()).isEqualTo(90);
         api.get("/aluno/gamificacao/ranking?periodo=ANO", loginAna, 422);
     }
+
+    @Test
+    void rankingDeJaneiroAntesDaTransicaoContaDesdeODiaPrimeiro() throws Exception {
+        agora("2027-01-02T10:00:00-03:00");
+        treinou("2027-01-01");
+        calcular();
+        jdbc.update("update aluno set data_nascimento = ? where id = ?", LocalDate.parse("1990-01-01"), ana);
+        jdbc.update("update aluno set perfil_reservado = false where id = ?", ana);
+        api.put("/aluno/gamificacao/ranking/participacao", loginAna, Map.of("participa", true), 204);
+
+        JsonNode mes = api.get("/aluno/gamificacao/ranking?periodo=MES", loginAna, 200);
+        assertThat(mes.get("voce").get("xp").asLong()).isEqualTo(resumo().get("xp").asLong()).isPositive();
+    }
 }

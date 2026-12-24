@@ -125,6 +125,35 @@ class CalculoDaTemporadaTest {
     }
 
     @Test
+    void duasSessoesNoMesmoDiaDaSemanaContamUmNaMeta() {
+        UUID tres = UUID.randomUUID();
+        Set<UUID> sessoes = Set.copyOf(SESSOES.subList(0, 3));
+        var treinos = List.of(new Treino(SEGUNDA, "COMPLETA", tres, SESSOES.get(0)),
+                new Treino(SEGUNDA, "COMPLETA", tres, SESSOES.get(1)), new Treino(SEGUNDA.plusDays(3), "COMPLETA", tres, SESSOES.get(2)));
+
+        var semana = calcular(treinos, Map.of(tres, List.of(new SemanaDaVersao(sessoes, sessoes, 2))), List.of(), List.of());
+
+        assertThat(soma(semana, "TREINO")).isEqualTo(70);
+        assertThat(soma(semana, "SEMANA")).isEqualTo(20);
+    }
+
+    @Test
+    void trocaDePlanoComDiaFixoNoMeioDaSemanaNaoTiraASemanaCumprida() {
+        UUID antiga = UUID.randomUUID();
+        UUID nova = UUID.randomUUID();
+        Set<UUID> outras = Set.copyOf(SESSOES.subList(3, 6));
+        Map<UUID, List<SemanaDaVersao>> versoes = Map.of(antiga, fixas(3), nova, List.of(new SemanaDaVersao(outras, outras)));
+        List<Periodo> planos = List.of(publicada(antiga, -7), publicada(nova, 2));
+        var dois = dias(antiga, 2);
+        var tres = Stream.concat(dois.stream(), Stream.of(new Treino(SEGUNDA.plusDays(2), "COMPLETA", nova, SESSOES.get(3)))).toList();
+
+        assertThat(soma(calcular(dois, versoes, planos, List.of()), "SEMANA")).isZero();
+        var cumprida = calcular(tres, versoes, planos, List.of());
+        assertThat(soma(cumprida, "TREINO")).isEqualTo(70);
+        assertThat(soma(cumprida, "SEMANA")).isEqualTo(20);
+    }
+
+    @Test
     void semanaSemPlanoUsaAMetaDoUltimo() {
         UUID tres = UUID.randomUUID();
         UUID vazia = UUID.randomUUID();
