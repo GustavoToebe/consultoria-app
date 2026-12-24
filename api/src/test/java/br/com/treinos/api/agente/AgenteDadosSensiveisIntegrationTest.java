@@ -1,6 +1,7 @@
 package br.com.treinos.api.agente;
 
 import br.com.treinos.api.AbstractIntegrationTest;
+import br.com.treinos.api.agente.ferramentas.CatalogoDeFerramentas;
 import br.com.treinos.api.ApiDeTeste;
 import br.com.treinos.api.fotos.FotosDeTeste;
 import br.com.treinos.api.pastas.PastaService;
@@ -247,10 +248,10 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
         aceitar(login);
 
         Uso lesoes = feliz(admin, "ver_lesoes_aluno", "alunoId", id.toString());
-        assertThat(lesoes.texto()).contains("Ombro fictício", "registro de lesão").doesNotContain(TELEFONE);
+        assertThat(lesoes.texto()).contains("Ombro fictício", "\"fonte\":\"F1\"").doesNotContain(TELEFONE);
         assertThat(auditorias("LESAO_LIDA_POR_IA")).isOne();
         Uso respostas = feliz(admin, "ver_respostas_atualizacoes", "alunoId", id.toString());
-        assertThat(respostas.texto()).contains("80.5", "atualização de");
+        assertThat(respostas.texto()).contains("80.5", "\"fonte\":\"F1\"", "enviadaEm");
         assertThat(auditorias("ATUALIZACAO_LIDA_POR_IA")).isOne();
 
         for (String ferramenta : List.of("ver_lesoes_aluno", "ver_respostas_atualizacoes")) {
@@ -556,6 +557,10 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
             ofertadas.set(p.ferramentas().toString());
             return ProvedorDoAgenteDeTeste.ferramenta("t1", ferramenta, json.writeValueAsString(pedido));
         });
+        // ferramenta de plano troca de modelo: a mesma rodada é pedida de novo antes de executar
+        if (CatalogoDeFerramentas.DE_PLANO.contains(ferramenta)) {
+            ProvedorDoAgenteDeTeste.enfileirar(ProvedorDoAgenteDeTeste.ferramenta("t1", ferramenta, json.writeValueAsString(pedido)));
+        }
         ProvedorDoAgenteDeTeste.ROTEIRO.addLast(p -> {
             resultado.set(p.mensagens().get(p.mensagens().size() - 1).path("content").get(0).deepCopy());
             return ProvedorDoAgenteDeTeste.texto("Feito.");
