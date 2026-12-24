@@ -115,6 +115,15 @@ public class EventoAgendaService {
     }
 
     /**
+     * Só os trechos tomados pelos eventos do membro (dia inteiro toma o dia), sem texto: base dos horários livres da reserva
+     * online. {@code ignorar} é o evento da própria reserva, ao remarcar.
+     */
+    List<HorariosLivres.Ocupado> ocupados(UUID dono, LocalDate de, LocalDate ate, UUID ignorar) {
+        return efetivas(dono, de, ate, null).stream().filter(f -> !f.evento().getId().equals(ignorar))
+                .map(f -> new HorariosLivres.Ocupado(f.inicio(), f.fim())).toList();
+    }
+
+    /**
      * Quantas ocorrências tocam cada dia de [{@code de}, {@code ate}] (uma ocorrência conta em todo dia que ela toca).
      * Só contagem: nada de texto. Quem chama já limitou o período.
      */
