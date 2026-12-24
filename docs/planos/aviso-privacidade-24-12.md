@@ -7,8 +7,9 @@ frase é verdadeira naquele dia. Gemini só pode ser ligado na importação depo
 Termos do provedor conferidos em 24/12: os Commercial Terms, seção B, proíbem treinar com o conteúdo; a página de retenção
 (atualizada em 01/07/2026) diz 30 dias, com exceção de lei e apuração de uso indevido.
 
-**Pendente do Gustavo antes de publicar:** duas frases sobre envio sem o aceite (importação e material; o que a equipe digita). Sem
-elas, o título "Dados de saúde, só depois que você aceita" não é verdadeiro nesses dois caminhos.
+Aprovado pelo Gustavo em 24/12: as duas frases sobre envio sem o aceite. A frase de "Pontos de atenção" entrou na mesma aprovação,
+mas ele ainda não leu o texto: mostrar. Vai junto, no código, o lembrete no chat "Não escreva dados de saúde deste aluno" quando não há
+aceite ou a opção da ficha está ligada.
 
 ## Assistente e inteligência artificial (entra em "Com quem compartilhamos")
 
@@ -35,7 +36,8 @@ elas, o título "Dados de saúde, só depois que você aceita" não é verdadeir
   e preferências de trabalho.
 
 **Dados de saúde**, só depois que você aceita a versão atual deste aviso
-- Respostas da anamnese e das atualizações, lesões, exames e fotos de progresso e da anamnese.
+- Respostas da anamnese e das atualizações, lesões, alergias, condições de saúde, cirurgias, medicamentos, dores, gestação e
+  pós-parto, exames e fotos de progresso e da anamnese.
 - Servem para ajudar a montar e ajustar o seu plano. Quem decide é sempre o seu treinador.
 - O assistente relata o que está escrito ou aparece, sem diagnóstico.
 
@@ -50,7 +52,10 @@ elas, o título "Dados de saúde, só depois que você aceita" não é verdadeir
   estiverem no arquivo; se for escaneado ou imagem, vai o arquivo inteiro. O nome do arquivo não vai.
 - O material da consultoria pode citar alunos. Antes de guardar, o sistema apaga CPF, e-mail, telefone, CEP e nome completo de aluno; o
   primeiro nome sozinho pode continuar. Imagem e PDF escaneado vão inteiros para serem lidos.
-- O que a equipe escreve na conversa também vai, e pode citar valores ou pagamentos.
+- O que a equipe escreve na conversa e nas preferências do assistente também vai, como foi escrito, e pode citar valores, pagamentos ou
+  saúde, mesmo sem o seu aceite.
+- Na importação assistida e no material da consultoria, o envio não depende do seu aceite: o arquivo pode ser de antes de você usar o
+  aplicativo.
 
 **O que o assistente faz e não faz**
 - Consulta, explica e prepara propostas. Só a equipe aplica, e só em rascunho.
@@ -62,6 +67,14 @@ elas, o título "Dados de saúde, só depois que você aceita" não é verdadeir
 - Você pode retirar o consentimento para o uso dos seus dados de saúde pelo assistente falando com a consultoria. Seu treinador continua
   montando o seu plano sem ele.
 
+## Cuidados de saúde e ciclo (entra em "Que dados tratamos")
+
+- **Cuidados de saúde:** alergias e intolerâncias, lesões, dores, condições de saúde, cirurgias, medicamentos, gestação e pós-parto,
+  outras restrições e a liberação médica, informados por você ou cadastrados pela equipe. São dados sensíveis e servem para o seu
+  treinador montar e ajustar o seu plano.
+- **Ciclo menstrual:** se você informar o seu momento (anticoncepcional hormonal, gestação, pós-parto, menopausa ou sem menstruar),
+  ele é tratado como os demais dados do ciclo.
+
 ## Treinando agora
 Enquanto você treina, seu treinador e a equipe autorizada podem ver que você está treinando: o treino, os exercícios, as séries feitas
 com carga e repetições, o volume, a duração e o horário da última atualização. Você pode desligar isso quando quiser, em Conta >
@@ -70,3 +83,8 @@ Privacidade.
 ## Reserva online
 Ao reservar um horário, usamos seu nome, contato e o horário escolhido para confirmar a reserva e organizar a agenda do profissional. O
 registro é apagado 90 dias depois do horário.
+
+## Pontos de atenção
+Quando uma resposta sua numa atualização bate com uma regra criada pela consultoria, o aplicativo marca um ponto de atenção para a
+equipe. Essas marcas e os ajustes de regra feitos para você saem na sua exportação de dados e são apagados quando a sua conta é excluída
+ou anonimizada.

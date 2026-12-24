@@ -468,13 +468,22 @@ for (const largura of [360, 390, 430, 1280, 1366, 1920, 2560, 3440]) {
     await semRolagemLateral(page);
     const salvar = (await page.getByRole('button', { name: 'Salvar rascunho' }).boundingBox())!;
     const altura = page.viewportSize()!.height;
-    if (largura < 768) expect(salvar.y).toBeGreaterThan(altura - 120);
-    else {
+    if (largura < 768) {
+      expect(salvar.y).toBeGreaterThan(altura - 120);
+      // Na primeira vista, o balão do Over não cobre as ações da página nem o "+".
+      await expect.poll(async () => {
+        const balao = (await page.getByTestId('balao-do-assistente').boundingBox())!;
+        const caixasDasAcoes = await Promise.all(['Adicionar página', 'Duplicar página', 'Apagar página'].map((name) => page.getByRole('button', { name, exact: true }).boundingBox()));
+        return caixasDasAcoes.some((c) => c!.x < balao.x + balao.width && c!.x + c!.width > balao.x && c!.y < balao.y + balao.height && c!.y + c!.height > balao.y);
+      }).toBe(false);
+    } else {
       expect(salvar.y).toBeLessThan(160);
       const previa = (await page.getByRole('group', { name: /^Prévia da página 2/ }).boundingBox())!;
       const campo = (await page.getByLabel('Título da página').boundingBox())!;
       expect(campo.width).toBeLessThanOrEqual(480);
       expect(previa.width).toBeGreaterThan(campo.width);
+      // Na tela grande a página usa a altura: nada de um terço da janela vazio embaixo dela.
+      if (largura >= 1920) expect(previa.height).toBeGreaterThan(altura * 0.7);
       // A página e a fila de ações cabem na janela sem rolar.
       const apagar = (await page.getByRole('button', { name: 'Apagar página' }).boundingBox())!;
       expect(apagar.y + apagar.height).toBeLessThanOrEqual(altura);
@@ -504,6 +513,11 @@ for (const [largura, altura] of [[390, 844], [1280, 800], [1920, 1080], [2560, 1
       await page.getByLabel('Texto da página').fill('Marque os horários que já são seus e avise quem precisa saber.');
       await page.getByRole('heading', { level: 1 }).click();
       await capturar(page, `pronta-editor-${nome}`);
+      if (largura === 2560) {
+        await page.goto('/treinador/posts/novo');
+        await page.getByLabel('Título da página').fill('Uma página só');
+        await capturar(page, `pronta-uma-pagina-${nome}`);
+      }
       if (largura === 390) await capturarInteira(page, `pronta-editor-inteiro-${nome}`, 1900);
       if (largura < 2560) {
         await page.getByRole('tab', { name: 'Aparência' }).click();

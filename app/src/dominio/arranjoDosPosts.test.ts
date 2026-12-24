@@ -2,18 +2,30 @@ import { arranjoDoEditorDePost, capasPorLinha, paginasNaMesa, sugestoesNaTela, V
 
 const VAO = 24;
 
+const arranjo = (largura: number, janela: number) => arranjoDoEditorDePost({ largura, alturaMaxima: janela - 232, moldura: 148 });
+
 test('a prévia é sempre a maior coluna e os painéis ficam de 400 a 480', () => {
-  for (let largura = 960; largura <= 3400; largura += 20) {
-    const { aoLado, semAbas, painel } = arranjoDoEditorDePost(largura);
-    expect(aoLado).toBe(true);
-    expect(painel).toBeGreaterThanOrEqual(400);
-    expect(painel).toBeLessThanOrEqual(480);
-    const previa = largura - (semAbas ? 3 : 1) * (painel + VAO);
-    expect([largura, previa > painel]).toEqual([largura, true]);
+  for (const janela of [720, 1080, 1440, 2160]) {
+    for (let largura = 960; largura <= 3400; largura += 20) {
+      const { aoLado, colunas, painel } = arranjo(largura, janela);
+      expect(aoLado).toBe(true);
+      expect(painel).toBeGreaterThanOrEqual(400);
+      expect(painel).toBeLessThanOrEqual(480);
+      const previa = largura - colunas * (painel + VAO);
+      expect([largura, janela, previa > painel]).toEqual([largura, janela, true]);
+    }
   }
-  expect(arranjoDoEditorDePost(720).aoLado).toBe(false);
-  expect(arranjoDoEditorDePost(1648).semAbas).toBe(false);
-  expect(arranjoDoEditorDePost(2288).semAbas).toBe(true);
+  expect(arranjo(720, 1080).aoLado).toBe(false);
+});
+
+test('três colunas só onde a página fica alta; senão duas, e a página cresce', () => {
+  // Conteúdo de 1920, 2560 e 3440 px com o menu aberto e recolhido.
+  expect([1623, 1791].map((l) => arranjo(l, 1080).colunas)).toEqual([1, 1]);
+  expect([2263, 2431].map((l) => arranjo(l, 1080).colunas)).toEqual([3, 3]);
+  expect([2263, 2431].map((l) => arranjo(l, 1440).colunas)).toEqual([2, 2]);
+  expect([3143, 3311].map((l) => arranjo(l, 1440).colunas)).toEqual([3, 3]);
+  const { colunas, painel } = arranjo(2263, 1440);
+  expect(paginasNaMesa({ largura: 2263 - colunas * (painel + VAO) - 148, alturaMaxima: 1208, proporcao: 4 / 5, alturaFixa: false }).altura).toBeGreaterThan(1000);
 });
 
 test('as páginas cabem na mesa em qualquer formato; vizinhas inteiras, na altura da página e nunca maiores que a metade', () => {

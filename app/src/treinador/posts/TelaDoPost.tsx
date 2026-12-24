@@ -27,6 +27,7 @@ import { DicaDoBotao } from '../../ui/DicaDoBotao';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { Alerta, MensagemErro } from '../../ui/Estados';
 import { errosPorCampo, textoDoErro } from '../../ui/erros';
+import { Flutuante } from '../../ui/Flutuante';
 import { useGuardaDeSaida } from '../../ui/GuardaDeSaida';
 import { depoisDeFecharAsFolhas } from '../../ui/historicoDasFolhas';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
@@ -57,8 +58,10 @@ const RECUO = espaco(2);
 /** Em volta da página, na janela do PC: o topo da tela, o recuo da mesa e a fila de ações. */
 const EM_VOLTA_DA_PAGINA = 232;
 const GRUDADA = (Platform.OS === 'web' ? { position: 'sticky', top: espaco(2) } : {}) as unknown as ViewStyle;
-const ABAS = ['pagina', 'aparencia', 'legenda'] as const;
-type Aba = (typeof ABAS)[number];
+type Aba = 'pagina' | 'aparencia' | 'legenda';
+/** Sem abas: cada item é uma coluna de cartões. */
+const EM_TRES: readonly Aba[][] = [['pagina'], ['aparencia'], ['legenda']];
+const EM_DUAS: readonly Aba[][] = [['pagina'], ['aparencia', 'legenda']];
 /** O endereço do post que ainda não existe no servidor: `/treinador/posts/novo`. */
 export const POST_NOVO = 'novo';
 const ESPERE_A_IMAGEM = 'Aguarde a imagem terminar de enviar.';
@@ -276,11 +279,14 @@ function EditorDoPost({ inicial, base: baseInicial, escrever = false, aoCriar }:
   );
 
   // ---- Prévia ----
-  const { aoLado, semAbas, painel } = arranjoDoEditorDePost(largura);
-  const larguraDaMesa = aoLado ? largura - (semAbas ? 3 : 1) * (painel + VAO) : largura;
-  const centro = larguraDaMesa - 2 * RECUO - 2 - (aoLado ? LARGURA_DA_COLUNA_DE_PAGINAS + RECUO : 0);
+  const moldura = 2 * RECUO + 2;
+  const comMiniaturas = moldura + LARGURA_DA_COLUNA_DE_PAGINAS + RECUO;
   // Inteira na janela, com a fila de ações: empilhada, sobra lugar para a tira e o começo das opções.
-  const alturaMaxima = aoLado ? Math.max(320, janela.height - EM_VOLTA_DA_PAGINA) : Math.max(240, Math.min(420, janela.height * 0.42));
+  const alturaAoLado = Math.max(320, janela.height - EM_VOLTA_DA_PAGINA);
+  const { aoLado, colunas, painel } = arranjoDoEditorDePost({ largura, alturaMaxima: alturaAoLado, moldura: comMiniaturas });
+  const larguraDaMesa = aoLado ? largura - colunas * (painel + VAO) : largura;
+  const centro = larguraDaMesa - (aoLado ? comMiniaturas : moldura);
+  const alturaMaxima = aoLado ? alturaAoLado : Math.max(240, Math.min(420, janela.height * 0.42));
   const mesa = paginasNaMesa({ largura: centro, alturaMaxima, proporcao: LARGURA_DA_ARTE / ALTURAS[documento.formato], alturaFixa: !aoLado });
   const travada = enviando ? ESPERE_A_IMAGEM : null;
   const adicionar = () => { trocarPaginas([...paginas, novaPagina()], paginas.length); setAba('pagina'); };
@@ -288,6 +294,12 @@ function EditorDoPost({ inicial, base: baseInicial, escrever = false, aoCriar }:
     <TiraDePaginas documento={documento} atual={atual} comProblema={aVista.map((p) => p.length > 0)} marca={marca} baixar={imagens.baixar} travada={travada} sobra={mesa.sobra}
       altura={aoLado ? mesa.altura + espaco(1) + ALVO_TOQUE : undefined} aoEscolher={setEscolhida}
       aoAdicionar={adicionar} />
+  );
+  const acoesDaPagina = (
+    <AcoesDaPagina atual={atual} total={paginas.length} travada={travada}
+      aoMover={(sentido) => trocarPaginas(moverPagina(paginas, atual, atual + sentido), atual + sentido)}
+      aoDuplicar={() => trocarPaginas(duplicarPagina(paginas, atual), atual + 1)}
+      aoApagar={apagar} />
   );
   const vizinhas = vizinhasDaPagina(atual, paginas.length);
 
@@ -308,7 +320,7 @@ function EditorDoPost({ inicial, base: baseInicial, escrever = false, aoCriar }:
       ),
     },
     aparencia: { titulo: 'Aparência', conteudo: <AbaDaAparencia documento={documento} indice={atual} marca={marca} baixar={imagens.baixar} aoMudar={mudarDocumento} /> },
-    legenda: { titulo: 'Legenda', conteudo: <AbaDaLegenda legenda={rascunho.legenda ?? ''} linhas={semAbas ? 22 : undefined} aoMudar={(legenda) => mudar({ legenda })} /> },
+    legenda: { titulo: 'Legenda', conteudo: <AbaDaLegenda legenda={rascunho.legenda ?? ''} linhas={colunas === 3 ? 22 : undefined} aoMudar={(legenda) => mudar({ legenda })} /> },
   };
   const camposComErro = erro ? Object.values(errosPorCampo(erro)) : [];
 
@@ -356,15 +368,14 @@ function EditorDoPost({ inicial, base: baseInicial, escrever = false, aoCriar }:
                     </View>
                   ) : null}
                 </View>
-                {aoLado ? null : tira}
-                <AcoesDaPagina atual={atual} total={paginas.length} travada={travada}
-                  aoMover={(sentido) => trocarPaginas(moverPagina(paginas, atual, atual + sentido), atual + sentido)}
-                  aoDuplicar={() => trocarPaginas(duplicarPagina(paginas, atual), atual + 1)}
-                  aoApagar={apagar} />
+                {/* No celular o balão do Over desvia da tira e das ações: na primeira vista elas ficam bem no canto dele. */}
+                {aoLado ? acoesDaPagina : <Flutuante style={estilos.embaixo}>{tira}{acoesDaPagina}</Flutuante>}
               </View>
             </View>
-            {semAbas ? ABAS.map((a) => (
-              <View key={a} style={{ width: painel }}><Cartao titulo={paineis[a].titulo}>{paineis[a].conteudo}</Cartao></View>
+            {colunas > 1 ? (colunas === 3 ? EM_TRES : EM_DUAS).map((abas) => (
+              <View key={abas[0]} style={[estilos.empilhado, { width: painel }]}>
+                {abas.map((a) => <Cartao key={a} titulo={paineis[a].titulo}>{paineis[a].conteudo}</Cartao>)}
+              </View>
             )) : (
               <View style={[estilos.opcoes, aoLado ? { width: painel } : null, { backgroundColor: cores.superficie, borderColor: cores.divisor, boxShadow: cores.sombra }]}>
                 <Abas<Aba> ativa={aba} aoMudar={setAba} vao={espaco(2.5)} abas={[
@@ -426,6 +437,7 @@ const estilos = StyleSheet.create({
   mesaAoLado: { flexDirection: 'row', gap: RECUO },
   palco: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 0, alignItems: 'center', gap: espaco(1) },
   paginas: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-evenly', gap: VAO },
+  embaixo: { alignSelf: 'stretch', alignItems: 'center', gap: espaco(1) },
   moldura: { borderWidth: 1 },
   opcoes: { borderWidth: 1, borderRadius: RAIO, padding: espaco(2) },
 });

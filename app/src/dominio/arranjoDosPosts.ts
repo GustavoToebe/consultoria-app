@@ -1,6 +1,7 @@
 /** Medidas das telas de posts (24/12): quem cresce é sempre a prévia; as opções ficam de 400 a 480 px. Sem tela aqui. */
 
 const VAO = 24;
+const FEED = 4 / 5;
 const PAINEL = { minimo: 400, maximo: 480 } as const;
 /** Prévia (com as miniaturas) mais o vão e as opções no mínimo: abaixo disto a prévia ficaria menor que as opções. */
 const LADO_A_LADO = 960;
@@ -9,15 +10,28 @@ const TRES_PAINEIS = 2 * PAINEL.minimo + 3 * (PAINEL.minimo + VAO);
 
 const entre = (minimo: number, valor: number, maximo: number) => Math.round(Math.max(minimo, Math.min(maximo, valor)));
 
-/** `largura`: a da área de conteúdo. `painel`: a largura de cada painel de opções; o resto é da prévia. */
-export function arranjoDoEditorDePost(largura: number): { aoLado: boolean; semAbas: boolean; painel: number } {
-  if (largura >= TRES_PAINEIS) return { aoLado: true, semAbas: true, painel: entre(PAINEL.minimo, (largura * 0.55 - 3 * VAO) / 3, PAINEL.maximo) };
-  return { aoLado: largura >= LADO_A_LADO, semAbas: false, painel: entre(PAINEL.minimo, largura * 0.3, PAINEL.maximo) };
+/** A altura em que a página, o vão e uma vizinha com metade dela (menos o vão entre as duas) somam `largura`; e o caminho de volta. */
+const alturaPelaLargura = (largura: number, proporcao: number) => (largura - VAO + (VAO / 2) * proporcao) / (1.5 * proporcao);
+const larguraPelaAltura = (altura: number, proporcao: number) => 1.5 * proporcao * altura + VAO - (VAO / 2) * proporcao;
+/** Abaixo desta fração da altura da janela, três painéis deixariam a página pequena com a tela vazia embaixo dela. */
+const PAGINA_ALTA = 0.8;
+
+/**
+ * `largura`: a da área de conteúdo; `alturaMaxima`: a que a janela deixa para a página; `moldura`: o que a mesa gasta fora das
+ * páginas (recuo e miniaturas). `colunas` de opções: 1 (com abas; embaixo da prévia sem `aoLado`), 2 (Legenda embaixo de
+ * Aparência) ou 3. `painel`: a largura de cada coluna; o resto é da prévia. A conta usa sempre o Feed: trocar o formato não
+ * muda os painéis de lugar.
+ */
+export function arranjoDoEditorDePost({ largura, alturaMaxima, moldura }: { largura: number; alturaMaxima: number; moldura: number }): { aoLado: boolean; colunas: 1 | 2 | 3; painel: number } {
+  if (largura < TRES_PAINEIS) return { aoLado: largura >= LADO_A_LADO, colunas: 1, painel: entre(PAINEL.minimo, largura * 0.3, PAINEL.maximo) };
+  const painelEm = (colunas: number) => entre(PAINEL.minimo, (largura - moldura - larguraPelaAltura(alturaMaxima, FEED)) / colunas - VAO, PAINEL.maximo);
+  const comTres = painelEm(3);
+  const colunas = alturaPelaLargura(largura - 3 * (comTres + VAO) - moldura, FEED) >= alturaMaxima * PAGINA_ALTA ? 3 : 2;
+  return { aoLado: true, colunas, painel: painelEm(colunas) };
 }
 
 /** Daqui para cima as vizinhas aparecem sempre; abaixo, só quando a página quase não encolhe por causa delas. */
 const LARGURA_PARA_VIZINHAS = 760;
-const FEED = 4 / 5;
 
 /**
  * Tamanhos dentro da mesa da prévia: a página aberta e, à direita dela, uma coluna com duas vizinhas inteiras, uma sobre a outra,
@@ -31,8 +45,7 @@ export function paginasNaMesa({ largura, alturaMaxima, proporcao, alturaFixa }: 
   // O Quadrado é mais largo que o Feed da altura fixa: a conta da largura usa o maior dos dois.
   const folga = Math.max(base, proporcao);
   const sozinha = Math.min(alturaMaxima, largura / base);
-  // Página + vão + vizinha com metade da altura (menos o vão entre as duas) = a largura toda.
-  const acompanhada = Math.min(alturaMaxima, (largura - VAO + (VAO / 2) * folga) / (1.5 * folga));
+  const acompanhada = Math.min(alturaMaxima, alturaPelaLargura(largura, folga));
   const comVizinhas = largura >= LARGURA_PARA_VIZINHAS || (!alturaFixa && acompanhada >= sozinha * 0.8);
   const altura = Math.floor(comVizinhas ? acompanhada : sozinha);
   const pagina = Math.floor(Math.min(largura, altura * proporcao));

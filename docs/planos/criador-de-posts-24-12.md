@@ -116,7 +116,7 @@ Com os tokens dos resultados: cerca de **US$ 2 a 3 por mês no Haiku**, ou US$ 1
 Preços da tabela da Anthropic em 24/12/2026; a busca na web precisa estar ligada no console da API (vem ligada).
 
 ## Passos
-- [ ] 0. Post só nasce ao salvar; depois o editor e a lista no desenho do Gustavo. Publica sozinho, sem esperar os vídeos — commit/run: —
+- [x] 0. Post só nasce ao salvar; depois o editor e a lista no desenho do Gustavo. Publica sozinho, sem esperar os vídeos — commit/run: PR #544
 - [ ] 1. B0 e B1: desenho em dados, 4 estilos, tipos de página, logo (em paralelo com as fontes do Over) — commit/run: —
 - [ ] 2. B2: do tema ao carrossel, revisão antes de baixar — commit/run: —
 - [ ] 3. B3: temas de hoje — commit/run: —
