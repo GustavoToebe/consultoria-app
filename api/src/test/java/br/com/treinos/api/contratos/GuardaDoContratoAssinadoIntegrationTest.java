@@ -42,7 +42,8 @@ class GuardaDoContratoAssinadoIntegrationTest extends AbstractIntegrationTest {
     private static final String FRASE_SIGILOSA = "Cláusula sigilosa da guarda fictícia";
     private static final String TEXTO = FRASE_SIGILOSA + " de {aluno_nome}, CPF {aluno_cpf}.";
     private static final List<String> EVIDENCIAS = List.of("texto", "assinado_em", "assinado_por_usuario_id", "assinante_nome",
-            "assinante_cpf", "assinante_ip", "assinante_agente", "assinante_declarou_responsavel", "link_hash", "link_expira_em");
+            "assinante_cpf", "assinante_ip", "assinante_agente", "assinante_declarou_responsavel", "link_hash", "link_expira_em",
+            "responsavel_cpf_hash");
 
     private record Aluno(UUID id, String nome, JsonNode login) { }
 
@@ -137,8 +138,14 @@ class GuardaDoContratoAssinadoIntegrationTest extends AbstractIntegrationTest {
                 Date.valueOf(dia), contratacaoId);
     }
 
+    /** Anonimizado há muito tempo, para não ser a anonimização a referência da guarda. */
     private void anonimizado(Aluno aluno) {
-        jdbc.update("update aluno set anonimizado_em = now() where id = ?::uuid", aluno.id().toString());
+        anonimizadoEm(aluno, HOJE.minusYears(20));
+    }
+
+    private void anonimizadoEm(Aluno aluno, LocalDate dia) {
+        jdbc.update("update aluno set anonimizado_em = (?::date + time '12:00') at time zone 'America/Sao_Paulo' where id = ?::uuid",
+                Date.valueOf(dia), aluno.id().toString());
     }
 
     private void comPdf(Contrato c, UUID daConsultoria) {
@@ -248,6 +255,23 @@ class GuardaDoContratoAssinadoIntegrationTest extends AbstractIntegrationTest {
             assertThat(l.get("apagado_em")).isNull();
             assertThat(l.get("situacao")).isEqualTo(e.getValue()); // a resposta do gerar é anterior ao cancelar
         }
+    }
+
+    @Test
+    void semContratacaoOsCincoAnosContamDaAnonimizacaoQuandoElaEPosteriorAAssinatura() throws Exception {
+        Aluno noLimite = novoAluno(admin);
+        Aluno quaseLa = novoAluno(admin);
+        Contrato cinco = assinado(admin, noLimite, modelo, null);
+        Contrato quatro = assinado(admin, quaseLa, modelo, null);
+        assinadoEm(cinco, HOJE.minusYears(10));
+        assinadoEm(quatro, HOJE.minusYears(10));
+        anonimizadoEm(noLimite, HOJE.minusYears(5));
+        anonimizadoEm(quaseLa, HOJE.minusYears(5).plusDays(1));
+
+        assertThat(guarda.rodarNa(consultoria, HOJE)).isEqualTo(1);
+
+        confereApagado(cinco);
+        confereGuardado(quatro);
     }
 
     // ---- com contratação: a referência é o fim dela ----

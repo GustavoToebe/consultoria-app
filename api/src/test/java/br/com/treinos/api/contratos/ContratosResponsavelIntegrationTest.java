@@ -418,6 +418,44 @@ class ContratosResponsavelIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void responsavelTrocadoDepoisDeGerarInvalidaOLinkEOContratoNovoServeAoNovo() throws Exception {
+        JsonNode criado = gerarParaOResponsavel();
+        String id = criado.get("id").asString();
+        String codigo = codigoDe(criado);
+        // No banco só o hash lento do CPF, nunca os dígitos; e ele não sai em nenhuma leitura.
+        String hash = jdbc.queryForObject("select responsavel_cpf_hash from contrato_aluno where id = ?::uuid", String.class, id);
+        assertThat(hash).startsWith("{bcrypt}").doesNotContain(Documentos.semPontuacao(cpfDoResponsavel));
+        assertThat(api.get("/contratos/" + id, admin, 200).toString()).doesNotContain(hash);
+        assertThat(api.get("/alunos/" + aluno + "/exportacao", admin, 200).toString()).doesNotContain(hash);
+
+        String outroCpf = Documentos.cpf();
+        definirResponsavel(aluno, "Outro Responsavel", outroCpf);
+
+        // Nem o CPF do anterior nem o do novo abrem: sempre o mesmo 404, sem contar tentativa (nunca 429).
+        for (int i = 0; i < 7; i++) {
+            abrir(codigo, i % 2 == 0 ? cpfDoResponsavel : outroCpf, 404);
+        }
+        assinarPeloLink(codigo, outroCpf, criado.get("sha256").asString(), 404);
+        arquivoPublico(codigo, outroCpf, 404);
+        assertThat(api.post("/contratos/" + id + "/link", admin, Map.of(), 409).get("codigo").asString())
+                .isEqualTo("CONTRATO_RESPONSAVEL_MUDOU");
+
+        JsonNode novo = gerarParaOResponsavel();
+        assertThat(abrir(codigoDe(novo), outroCpf, 200).get("sha256").asString()).isEqualTo(novo.get("sha256").asString());
+        assinarPeloLink(codigoDe(novo), outroCpf, novo.get("sha256").asString(), 200);
+    }
+
+    @Test
+    void contratoSemHashSegueConferindoSoOCadastroAtual() throws Exception {
+        JsonNode criado = gerarParaOResponsavel();
+        jdbc.update("update contrato_aluno set responsavel_cpf_hash = null where id = ?::uuid", criado.get("id").asString());
+        String outroCpf = Documentos.cpf();
+        definirResponsavel(aluno, "Outro Responsavel", outroCpf);
+
+        assertThat(abrir(codigoDe(criado), outroCpf, 200).get("sha256").asString()).isEqualTo(criado.get("sha256").asString());
+    }
+
+    @Test
     void hashTrocadoE409EAceiteDeclaracaoENomeFaltandoSao422SemGravarNada() throws Exception {
         JsonNode criado = gerarParaOResponsavel();
         String id = criado.get("id").asString();

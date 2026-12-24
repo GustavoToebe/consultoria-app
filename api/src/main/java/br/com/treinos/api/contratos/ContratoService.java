@@ -27,6 +27,7 @@ import br.com.treinos.api.contratos.ContratoDtos.LinkDoContrato;
 import br.com.treinos.api.contratos.ContratoDtos.PreviaDoContrato;
 import br.com.treinos.api.contratos.ContratoDtos.ProrrogarRequest;
 import br.com.treinos.api.inscricoes.CodigoDeInscricao;
+import br.com.treinos.api.pagamentos.PagamentosDoAluno;
 import br.com.treinos.api.pagamentos.PagamentosProperties;
 import br.com.treinos.api.security.OpaqueTokenGenerator;
 import br.com.treinos.api.security.UsuarioAutenticado;
@@ -37,6 +38,7 @@ import br.com.treinos.api.web.NaoEncontradoException;
 import br.com.treinos.api.web.ValidacaoException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -83,11 +85,14 @@ public class ContratoService {
     private final UsuarioRepository usuarios;
     private final Auditoria auditoria;
     private final PagamentosProperties pagamentos;
+    private final PagamentosDoAluno pagamentosDoAluno;
+    private final PasswordEncoder encoder;
 
     public ContratoService(ContratoAlunoRepository contratos, ContratoArquivoRepository arquivos, ContratoModeloService modelos,
                            PreenchimentoDoContrato preenchimento, RenderizadorPdfContrato renderizadorPdf,
                            AlunoRepository alunos, AlunosDoEscopo alunosDoEscopo, ConsultoriaRepository consultorias,
-                           UsuarioRepository usuarios, Auditoria auditoria, PagamentosProperties pagamentos) {
+                           UsuarioRepository usuarios, Auditoria auditoria, PagamentosProperties pagamentos,
+                           PagamentosDoAluno pagamentosDoAluno, PasswordEncoder encoder) {
         this.contratos = contratos;
         this.arquivos = arquivos;
         this.modelos = modelos;
@@ -99,6 +104,8 @@ public class ContratoService {
         this.usuarios = usuarios;
         this.auditoria = auditoria;
         this.pagamentos = pagamentos;
+        this.pagamentosDoAluno = pagamentosDoAluno;
+        this.encoder = encoder;
     }
 
     /** O que {@link #gerar} fez: {@code criado} é 201; repetido pelo mesmo {@code pedidoId} é 200 com o mesmo contrato. */
@@ -242,6 +249,11 @@ public class ContratoService {
         ContratoAluno responsavel = m.quem() == Quem.PAR
                 ? novo(m, alunoId, Signatario.RESPONSAVEL, eu, pedidoDoResponsavel(pedidoId), grupo, hash, linkExpiraEm, agora)
                 : null;
+        if (comLink) {
+            // S12: o CPF de quem o texto cita fica em hash lento (pouca entropia); trocar o responsável invalida o link.
+            String cpf = preenchimento.responsavelDoAluno(aluno).orElseThrow().cpf();
+            (responsavel != null ? responsavel : principal).esperarResponsavel(encoder.encode(ContratoPublicoAcoes.digitos(cpf)));
+        }
         principal = gravar(principal, pdf);
         if (responsavel != null) {
             responsavel = gravar(responsavel, pdf);
@@ -542,7 +554,8 @@ public class ContratoService {
     /**
      * Gera um código novo para o link do responsável (S5): o anterior deixa de valer na hora e o novo só aparece nesta resposta. Só o
      * contrato {@code RESPONSAVEL} pendente tem link: de aluno 409 {@code CONTRATO_SEM_LINK}, assinado ou cancelado 409
-     * {@code CONTRATO_NAO_PENDENTE}. A validade segue a regra do gerar (prazo no futuro, senão 30 dias).
+     * {@code CONTRATO_NAO_PENDENTE}. A validade segue a regra do gerar (prazo no futuro, senão 30 dias). Se o cadastro já tem outro
+     * responsável que o de quando o contrato foi gerado (S12), nenhum link serviria: 409 {@code CONTRATO_RESPONSAVEL_MUDOU}.
      */
     @Transactional
     public LinkDoContrato renovarLink(UUID id) {
@@ -552,6 +565,12 @@ public class ContratoService {
         }
         if (c.getSituacao() != Situacao.PENDENTE) {
             throw new ConflictException("Só o contrato pendente tem link.", "CONTRATO_NAO_PENDENTE");
+        }
+        String cpfAtual = pagamentosDoAluno.responsavelParaContrato(c.getAlunoId())
+                .map(r -> ContratoPublicoAcoes.digitos(r.cpf())).orElse("");
+        if (!cpfAtual.isEmpty() && !c.aceitaResponsavel(cpfAtual, encoder)) {
+            throw new ConflictException("O responsável do cadastro mudou desde que este contrato foi gerado. Gere um contrato novo.",
+                    "CONTRATO_RESPONSAVEL_MUDOU");
         }
         Instant agora = Instant.now().truncatedTo(ChronoUnit.MICROS);
         String codigo = CodigoDeInscricao.novo();
@@ -575,7 +594,7 @@ public class ContratoService {
     }
 
     /**
-     * Anonimização e "Excluir minha conta" (D16): o pendente e o cancelado saem; o assinado fica (texto, PDF e evidências), pela base de
+     * Anonimização e "Excluir minha conta" (D16): o pendente e o cancelado saem (com o hash do CPF esperado); o assinado fica (texto, PDF e evidências), pela base de
      * exercício regular de direitos, com prazo de guarda a definir pelo jurídico. Quem chama já travou o aluno.
      */
     @Transactional(propagation = Propagation.MANDATORY)
