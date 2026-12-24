@@ -9,6 +9,8 @@ export const PERMISSOES = [...PERMISSOES_TREINADOR, 'AGENTE_USAR', 'TREINO_LER',
 const PASTA_ID = 'f0000000-0000-4000-8000-0000000000a1';
 export const EDITOR = `/treinador/treinos/${PLANO_ID}/editar`;
 export const CONFIGURACAO = '/treinador/configuracoes/assistente-de-ia';
+/** O jeito de responder e as preferências, atrás do botão "Aparência do Over" da tela das fontes. */
+export const APARENCIA = `${CONFIGURACAO}?ver=aparencia`;
 export const OVER: IdentidadeDoAgente = { nome: 'Over', estiloAvatar: 'ORBE', tom: 'DIRETO', temAvatarProprio: false, versao: null };
 export const SALDO: SaldoDoAgente = { franquiaMensal: 200, usadosNoCiclo: 70, disponivelMensal: 130, saldoAvulso: 50, disponivelTotal: 180, percentualDisponivel: 72, renovaEm: '2027-01-01' };
 export const ALTERACAO: AlteracaoDoAgente = { id: 'd0000000-0000-4000-8000-000000000001', tipo: 'TREINO', planoId: PLANO_ID, alunoId: ALUNO_ID, desfeita: false };
@@ -16,18 +18,19 @@ export const PROPOSTA: PropostaDoPlano = {
   id: 'e0000000-0000-4000-8000-000000000001', tipo: 'TREINO', planoId: PLANO_ID, alunoId: ALUNO_ID, aluno: 'Aluna Fictícia', plano: 'Treino de novembro',
   diferencas: [{ onde: 'Sessão A · Supino reto com barra', antes: 'Nome: Supino reto com barra\nSéries:\n  1. Tipo NORMAL · Repetições mín. 8',
     depois: 'Nome: Supino com halteres\nSéries:\n  1. Tipo NORMAL · Repetições mín. 8' }],
+  consideracoes: [{ dado: 'Relatou dor no ombro direito: o desenvolvimento ficou de fora', origem: 'anamnese de 12/12/2026' }],
   situacao: 'ABERTA', expiraEm: new Date(Date.now() + 15 * 60_000).toISOString(), alteracaoId: null, desfeita: false,
 };
 export const APLICADA: PropostaDoPlano = { ...PROPOSTA, situacao: 'APLICADA', alteracaoId: ALTERACAO.id };
 export const RESPOSTA: RespostaDoAgente = {
   mensagemId: 'c0000000-0000-4000-8000-000000000001', resposta: 'Preparei a troca do supino, mantendo as séries. Confira e aplique.',
-  proposta: PROPOSTA,
+  citacoes: [], proposta: PROPOSTA,
   creditos: { consumidos: 3, disponivelTotal: 60, disponivelMensal: 10, saldoAvulso: 50, percentualDisponivel: 24 },
 };
 
 /** Uma mensagem como o `GET` da conversa devolve. */
 export const mensagem = (id: string, papel: 'USUARIO' | 'ASSISTENTE', texto: string, extra: Partial<ConversaDoAgente['mensagens'][number]> = {}): ConversaDoAgente['mensagens'][number] =>
-  ({ id, papel, texto, criadoEm: '2026-12-21T12:00:00Z', proposta: null, ...extra });
+  ({ id, papel, texto, criadoEm: '2026-12-21T12:00:00Z', citacoes: [], proposta: null, ...extra });
 
 export interface Opcoes { largura: number; chave?: boolean; permissoes?: string[]; tema?: 'CLARO' | 'ESCURO'; rotas?: RespostasApi; caminho?: string; eu?: Partial<EuResponse> }
 
@@ -60,6 +63,7 @@ export async function abrir(page: Page, o: Opcoes) {
     'GET /agente/configuracao': { corpo: OVER },
     'GET /agente/creditos': { corpo: SALDO },
     'GET /agente/preferencias': { corpo: [] },
+    'GET /agente/fontes': { corpo: [] },
     'POST /agente/conversas': { status: 201, corpo: { id: 'b0000000-0000-4000-8000-000000000001' } },
     'POST /agente/conversas/{id}/mensagens': { corpo: RESPOSTA },
     [`POST /agente/propostas/${PROPOSTA.id}/confirmar`]: (_p, route) => { trocado = true; return json(route, APLICADA); },

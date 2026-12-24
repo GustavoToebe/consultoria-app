@@ -525,6 +525,7 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita, 
         unica={unica}
         nomeDoAluno={nomeDoAluno}
         planoId={id}
+        alunoId={modelo ? null : estado.plano.alunoId}
         salvar={editor.salvar}
         alimentos={alimentos}
         alimentosCarregando={cargaDosAlimentos.carregando && !cargaDosAlimentos.dados}

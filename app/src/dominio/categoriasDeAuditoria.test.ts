@@ -26,6 +26,7 @@ describe('categorias da auditoria', () => {
       ['ALUNO_ACESSO_PAUSADO', 'FINANCEIRO'], ['ALUNO_QUESTIONARIO_ALTERADO', 'ALUNOS'], ['PASTA_QUESTIONARIO_ALTERADO', 'PLANOS'],
       ['MFA_ATIVADO', 'ACESSO'], ['TAG_ALUNO_CRIADA', 'CONFIGURACOES'], ['ALUNO_TAGS_ALTERADAS', 'ALUNOS'], ['PERFIL_CRIADO', 'EQUIPE'], ['GRUPOS_MUSCULARES_UNIDOS', 'PLANOS'],
       ['TEXTO_DA_FASE_DO_CICLO_ALTERADO', 'CONFIGURACOES'], ['POD_EXCLUIDO', 'CONFIGURACOES'],
+      ['AGENTE_FONTE_ENVIADA', 'CONFIGURACOES'], ['AGENTE_FONTE_ALTERADA', 'CONFIGURACOES'], ['AGENTE_FONTE_EXCLUIDA', 'CONFIGURACOES'], ['LEITURA_IA_FALHOU', 'CONFIGURACOES'],
       ['ALUNO_PAUSA_AUTOMATICA_ALTERADA', 'FINANCEIRO'], ['ALUNO_ACESSO_PAUSADO_AUTOMATICAMENTE', 'FINANCEIRO'],
     ];
     for (const [codigo, categoria] of casos) expect([codigo, categoriaDaAcao(codigo)]).toEqual([codigo, categoria]);
@@ -37,8 +38,8 @@ describe('categorias da auditoria', () => {
     const tamanhos = Object.fromEntries((['ALUNOS', 'PLANOS', 'FINANCEIRO', 'EQUIPE'] as const).map((a) => [a, acoesDoAtalho(a, ACOES_AUDITORIA)!.length]));
     // Planos: 31 com o modelo aplicado pelo assistente (`AGENTE_MODELO_APLICADO`) e a exclusão de plano (`PLANO_EXCLUIDO`), as duas de 22/12; 29 com as duas ações de rascunho do assistente (`AGENTE_RASCUNHO_ALTERADO` e `_DESFEITO`, 21/12); 27 com as atualizações da pasta (`PASTA_ATUALIZACAO_ADICIONADA` e `_REMOVIDA`, 11/12). Alunos: 86 com o compromisso cancelado excluído (`COMPROMISSO_EXCLUIDO`, 22/12); 85 com as duas ações em lote de interessados (`INSCRICAO_RESPONSAVEL_LOTE` e `INSCRICAO_ENCERRADA_LOTE`, 22/12); 82 com o arquivo do laudo removido (`EXAME_ARQUIVO_REMOVIDO`, 22/12); 82 com o interessado cadastrado à mão (`INSCRICAO_CRIADA_MANUAL`, 22/12); 81 com as notas para ver marcadas como vistas (`NOTAS_MARCADAS_VISTAS`, 21/12),  a foto antiga adicionada e removida (`FOTO_HISTORICA_ADICIONADA` e `_REMOVIDA`, 2), a meta de água (`AGUA_META_*`, 2) e os exames de sangue (`EXAME_*`, 21/12; antes 70 com a atualização marcada como revisada sem feedback (`ATUALIZACAO_REVISADA`, 10/12); 69 com o acesso liberado pelo e-mail (`ALUNO_ACESSO_LIBERADO`), o link da anamnese (`ANAMNESE_LINK_GERADO`) e a aprovação em um passo (`INSCRICAO_APROVADA`, 04/12; antes 66 com `PESO_DA_PLACA_ALTERADO`, 01/12). Financeiro: 59 com a inadimplência
     // (pausa automática, exceção por aluno, vencimento e desconto, 30/11); 63 com o link de pagamento do interessado (`COBRANCA_ONLINE_*` e `PAGAMENTO_ONLINE_VINCULADO`, 22/12). Equipe: 12 com o código do aceite do convite (`CONVITE_EQUIPE_CODIGO_ENVIADO`, 10/12).
-    // +5 ações sensíveis do assistente em Alunos (22/12). +2: foto de evolução baixada e excluída (`FOTO_BAIXADA`, `FOTO_EXCLUIDA`, 23/12). +2: proposta do assistente aplicada e recusada (Planos). +1: anamnese importada de documento (`ANAMNESE_IMPORTADA`, 24/12).
-    expect(tamanhos).toEqual({ ALUNOS: 96, PLANOS: 33, FINANCEIRO: 63, EQUIPE: 12 });
+    // +5 ações sensíveis do assistente em Alunos (22/12). +2: foto de evolução baixada e excluída (`FOTO_BAIXADA`, `FOTO_EXCLUIDA`, 23/12). +2: proposta do assistente aplicada e recusada (Planos). +1: anamnese importada de documento (`ANAMNESE_IMPORTADA`, 24/12). +2: lesões e respostas de atualização lidas pelo assistente (`LESAO_LIDA_POR_IA`, `ATUALIZACAO_LIDA_POR_IA`, 24/12). +1: opção da ficha sobre IA com dados de saúde (`ALUNO_IA_NA_SAUDE_ALTERADA`, 24/12).
+    expect(tamanhos).toEqual({ ALUNOS: 99, PLANOS: 33, FINANCEIRO: 63, EQUIPE: 12 });
     for (const n of Object.values(tamanhos)) expect(n).toBeLessThanOrEqual(100);
     expect(ACOES_DE_LOGIN.length).toBeLessThanOrEqual(50);
   });

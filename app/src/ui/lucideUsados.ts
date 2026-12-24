@@ -83,6 +83,7 @@ export { default as CircleX } from 'lucide-react-native/icons/circle-x';
 export { default as ClipboardCheck } from 'lucide-react-native/icons/clipboard-check';
 export { default as ClipboardList } from 'lucide-react-native/icons/clipboard-list';
 export { default as ClipboardPaste } from 'lucide-react-native/icons/clipboard-paste';
+export { default as ClipboardType } from 'lucide-react-native/icons/clipboard-type';
 export { default as Clock } from 'lucide-react-native/icons/clock';
 export { default as CloudOff } from 'lucide-react-native/icons/cloud-off';
 export { default as CloudUpload } from 'lucide-react-native/icons/cloud-upload';
@@ -123,6 +124,7 @@ export { default as FileSpreadsheet } from 'lucide-react-native/icons/file-sprea
 export { default as FileText } from 'lucide-react-native/icons/file-text';
 export { default as FileType } from 'lucide-react-native/icons/file-type';
 export { default as FileUp } from 'lucide-react-native/icons/file-up';
+export { default as FileX } from 'lucide-react-native/icons/file-x';
 export { default as FileX2 } from 'lucide-react-native/icons/file-x-corner';
 export { default as Files } from 'lucide-react-native/icons/files';
 export { default as Film } from 'lucide-react-native/icons/film';

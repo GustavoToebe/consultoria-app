@@ -229,7 +229,9 @@ class AgenteTurnoEProvenienciaIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void cadaRespostaGuardaOQueExigeEAsMetricas() throws Exception {
-        UUID aluno = api.criarAluno(admin, "Aluno Fictício Métricas");
+        UUID aluno = UUID.fromString(api.post("/alunos", admin, Map.of("nome", "Aluno Fictício Métricas", "objetivo", "Objetivo fictício"), 200)
+                .path("id").asString());
+        api.post("/termos/aceite", api.convidarEEntrar(admin, aluno), Map.of("versao", Termos.VERSAO), 200);
         UUID conversa = novaConversa(aluno);
         usar("ler_contexto_aluno", "{}", "Li.");
         enviar(admin, conversa, "Resuma", 200);
@@ -239,7 +241,7 @@ class AgenteTurnoEProvenienciaIntegrationTest extends AbstractIntegrationTest {
                 + " where conversa_id = ? and papel = 'ASSISTENTE'", conversa);
         // as do perfil que a ferramenta leu a mais (objetivo, planos) entram junto das da política
         assertThat((String) m.get("exigidas")).contains("AGENTE_USAR", "ALUNO_LER", "ALUNO_SENSIVEL_LER", "TREINO_LER", "DIETA_LER")
-                .doesNotContain("ACEITE_DO_ALUNO", "TODOS_OS_ALUNOS");
+                .contains("ACEITE_DO_ALUNO").doesNotContain("TODOS_OS_ALUNOS");
         assertThat((String) m.get("sensibilidades")).contains("SAUDE");
         assertThat((String) m.get("alunos")).contains(aluno.toString());
         assertThat(m).containsEntry("modo", "CONSULTA").containsEntry("resultado", "RESPONDIDA");

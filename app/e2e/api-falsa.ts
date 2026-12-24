@@ -226,6 +226,8 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     },
     // Meta de água do treinador no cadastro (21/12): nenhuma nos testes que não conferem isso (`agua-do-aluno.spec.ts` troca).
     'GET /alunos/{id}/agua/meta': { corpo: { metaMl: null, atualizadaEm: null } },
+    // Lembrete de saúde da conversa com o assistente: liberado nos testes que não conferem isso.
+    'GET /agente/alunos/{id}/saude': { corpo: { bloqueada: false } },
     ...respostas,
   };
   const rotas = Object.keys(mapa).sort((a, b) => b.length - a.length);

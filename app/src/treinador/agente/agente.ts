@@ -44,11 +44,12 @@ export interface Agente {
   escrever: (texto: string) => void;
   /** O pedido que está no servidor agora. */
   enviando: string | null;
-  enviar: (texto: string) => void;
+  /** `outro`: começa a conversa daquele aluno com este pedido. */
+  enviar: (texto: string, outro?: AlunoDoContexto) => void;
   /** Para de esperar. O servidor não cancela: o pedido pode ser atendido mesmo assim. */
   parar: () => void;
   /** `incerto`: o pedido saiu e a resposta não chegou; só reler a conversa diz se ele foi atendido. `repetir`: enviar de novo pode dar certo. */
-  falha: { incerto: boolean; mensagem: string; pedido: string; repetir?: boolean } | null;
+  falha: { incerto: boolean; mensagem: string; pedido: string; repetir?: boolean; para?: AlunoDoContexto } | null;
   relerConversa: () => void;
   relendo: boolean;
   contexto: AlunoDoContexto | null;

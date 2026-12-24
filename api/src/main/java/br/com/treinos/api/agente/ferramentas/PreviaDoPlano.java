@@ -16,8 +16,8 @@ import java.util.function.Consumer;
 
 /**
  * Onde as ferramentas de proposta mexem: uma cópia em memória do rascunho de UM plano do aluno da conversa, guardada no
- * {@link ContextoDoAgente} até o fim da mensagem. Nada daqui vai ao banco; quem grava é a confirmação da pessoa. Mensagem que leu
- * anamnese, exame ou foto (ela mesma ou o histórico reenviado) não propõe: texto escondido ali não pode virar alteração.
+ * {@link ContextoDoAgente} até o fim da mensagem. Nada daqui vai ao banco; quem grava é a confirmação da pessoa, que vê o antes e o
+ * depois inteiros. Ler anamnese, exame ou foto não impede a prévia (decisão do Gustavo, 24/12, {@code docs/planos/seguranca-over.md}).
  */
 @Component
 class PreviaDoPlano {
@@ -42,10 +42,6 @@ class PreviaDoPlano {
 
     private <C> JsonNode alterar(ContextoDoAgente ctx, JsonNode entrada, String tipo, Class<C> classe,
                                  BiFunction<UUID, UUID, PlanoDetalhe<C>> ler, Consumer<ObjectNode> mudanca) {
-        if (ctx.leuSaude()) {
-            throw new ErroDaFerramenta("Esta conversa leu anamnese, exame ou foto: não preparo alteração nela. Peça em uma conversa nova "
-                    + "do aluno. Nada foi preparado.");
-        }
         UUID alunoId = ctx.alunoContextoId();
         UUID planoId = Dados.uuid(entrada, "planoId");
         ContextoDoAgente.Previa p = ctx.previa();

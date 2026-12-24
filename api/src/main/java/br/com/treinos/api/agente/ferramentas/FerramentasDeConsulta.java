@@ -1,5 +1,6 @@
 package br.com.treinos.api.agente.ferramentas;
 
+import br.com.treinos.api.agente.AgenteDtos.Consideracao;
 import br.com.treinos.api.agente.RascunhosDoAgente;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.AlunoService;
@@ -70,6 +71,21 @@ class FerramentasDeConsulta implements GrupoDeFerramentas {
                         """
                         {"type":"object","properties":{"busca":{"type":"string","description":"Parte do nome do aluno."}},"required":["busca"]}""",
                         () -> AcessoAtual.pode("ALUNO_LER"), this::buscarAlunos),
+                new FerramentaDoAgente("oferecer_conversa_do_aluno",
+                        "Só na conversa geral, quando o pedido é sobre um aluno: mostra o botão para continuar na conversa dele levando o "
+                                + "pedido. quem = a referência que a busca de alunos devolveu.",
+                        """
+                        {"type":"object","properties":{"quem":{"type":"string"}},"required":["quem"]}""",
+                        () -> AcessoAtual.pode("ALUNO_LER"), this::oferecerConversa),
+                new FerramentaDoAgente("anotar_o_que_levei_em_conta",
+                        "Ao preparar a prévia: cada dado lido nesta mensagem que pesou no ajuste. Vai para o cartão da proposta, no bloco "
+                                + "O que levei em conta.",
+                        """
+                        {"type":"object","properties":{"itens":{"type":"array","maxItems":10,"items":{"type":"object","properties":{\
+                        "fonte":{"type":"string","description":"O campo fonte que a consulta devolveu, como F1."},\
+                        "dado":{"type":"string","maxLength":300,"description":"O dado e o que você fez por causa dele."}},\
+                        "required":["fonte","dado"]}}},"required":["itens"]}""",
+                        () -> AcessoAtual.pode("ALUNO_LER"), this::anotar),
                 new FerramentaDoAgente("ler_contexto_aluno",
                         "Resumo de um aluno: nome, pastas (ciclos) e planos de treino e dieta com seus ids. Objetivo e observações só aparecem se o perfil permitir.",
                         """
@@ -119,7 +135,8 @@ class FerramentasDeConsulta implements GrupoDeFerramentas {
 
     static void exigirLiberado(AlunoRepository cadastro, UUID alunoId) {
         if (!liberado(cadastro, alunoId)) {
-            throw new ErroDaFerramenta("O cadastro deste aluno está inativo ou com o acesso desativado: não leio a dieta dele.");
+            throw new ErroDaFerramenta("O cadastro deste aluno está inativo ou com o acesso desativado: não leio a dieta dele. Para "
+                    + "eu ler, reative o aluno ou o acesso dele na ficha.");
         }
     }
 
@@ -136,6 +153,36 @@ class FerramentasDeConsulta implements GrupoDeFerramentas {
         return r;
     }
 
+    private JsonNode oferecerConversa(JsonNode entrada, ContextoDoAgente ctx) {
+        AcessoAtual.exigir("ALUNO_LER");
+        if (ctx.alunoContextoId() != null) throw new ErroDaFerramenta("Esta conversa já é de um aluno.");
+        UUID alunoId = Dados.uuid(entrada, "quem");
+        escopo.exigir(alunoId);
+        AlunoDetalhe a = alunos.detalhe(alunoId);
+        ctx.citar(alunoId);
+        ctx.sugerir(alunoId, a.nome());
+        return Dados.objeto().put("oferecido", true)
+                .put("observacao", "O botão para continuar na conversa deste aluno aparece abaixo da sua resposta.");
+    }
+
+    /** A origem é a que o servidor registrou ao ler; o modelo não inventa fonte. */
+    private JsonNode anotar(JsonNode entrada, ContextoDoAgente ctx) {
+        List<Consideracao> novas = new ArrayList<>();
+        for (JsonNode item : entrada.path("itens")) {
+            String origem = ctx.origem(Dados.textoObrigatorio(item, "fonte")).orElseThrow(() -> new ErroDaFerramenta(
+                    "Essa fonte não foi lida nesta mensagem: consulte antes e use o campo fonte que vier. Nada foi anotado."));
+            String dado = Dados.textoAte(item, "dado", 300);
+            if (dado == null) throw new ErroDaFerramenta("Falta o campo 'dado'.");
+            Dados.conferirTextoDoModelo(ctx, dado);
+            novas.add(new Consideracao(dado, origem));
+        }
+        if (ctx.consideracoes().size() + novas.size() > ContextoDoAgente.CONSIDERACOES_POR_MENSAGEM) {
+            throw new ErroDaFerramenta("No máximo " + ContextoDoAgente.CONSIDERACOES_POR_MENSAGEM + " itens. Nada foi anotado.");
+        }
+        ctx.consideracoes().addAll(novas);
+        return Dados.objeto().put("anotado", novas.size());
+    }
+
     private JsonNode contextoDoAluno(JsonNode entrada, ContextoDoAgente ctx) {
         AcessoAtual.exigir("ALUNO_LER");
         UUID alunoId = Dados.uuid(entrada, "alunoId");
@@ -144,14 +191,21 @@ class FerramentasDeConsulta implements GrupoDeFerramentas {
         ObjectNode r = Dados.objeto();
         r.put("id", a.id().toString()).put("nome", Dados.neutro(a.nome())).put("ativo", a.ativo());
         // pela entidade: o DTO esconde a situação do acesso conforme o perfil
-        if (AcessoAtual.pode("ALUNO_SENSIVEL_LER") && liberado(cadastro, alunoId)) {
+        if (AcessoAtual.pode("ALUNO_SENSIVEL_LER") && ctx.saudeBloqueada() != null) {
+            r.put("objetivoEObservacoes", "Não enviados. " + ctx.saudeBloqueada());
+        } else if (AcessoAtual.pode("ALUNO_SENSIVEL_LER") && liberado(cadastro, alunoId)) {
             ctx.exigir("ALUNO_SENSIVEL_LER"); // além da linha da política: sem ela a resposta deixa de ser mostrada
+            if (a.objetivo() != null || a.observacoes() != null) ctx.marcarSaude();
             if (a.objetivo() != null) r.put("objetivo", Dados.neutro(a.objetivo()));
             if (a.observacoes() != null) r.put("observacoes", Dados.neutro(a.observacoes()));
+            if (a.objetivo() != null || a.observacoes() != null) r.put("fonte", ctx.fonte("ficha do aluno (objetivo e observações)"));
         }
+        // com a saúde barrada, título de pasta e planos de dieta ficam: podem dizer a condição do aluno
+        boolean barrada = ctx.saudeBloqueada() != null;
         ArrayNode ps = r.putArray("pastas");
         pastas.listar(alunoId).forEach(p -> {
-            ObjectNode o = ps.addObject().put("id", p.id().toString()).put("titulo", Dados.neutro(p.titulo()));
+            ObjectNode o = ps.addObject().put("id", p.id().toString())
+                    .put("titulo", barrada ? p.inicio() + " a " + p.fim() : Dados.neutro(p.titulo()));
             o.put("inicio", String.valueOf(p.inicio())).put("fim", String.valueOf(p.fim())).put("concluida", p.concluidaEm() != null);
         });
         if (AcessoAtual.pode("TREINO_LER")) {
@@ -159,11 +213,13 @@ class FerramentasDeConsulta implements GrupoDeFerramentas {
             ArrayNode ts = r.putArray("planosDeTreino");
             treinos.listar(alunoId).forEach(p -> plano(ts, p));
         }
-        if (AcessoAtual.pode("DIETA_LER")) {
+        if (AcessoAtual.pode("DIETA_LER") && !barrada) {
             ctx.exigir("DIETA_LER");
             ArrayNode ds = r.putArray("planosDeDieta");
             dietas.listar(alunoId).forEach(p -> plano(ds, p));
+            if (!ds.isEmpty()) ctx.marcarSaude();
         }
+        if (!barrada && !ps.isEmpty()) ctx.marcarSaude();
         caber(r);
         return r;
     }

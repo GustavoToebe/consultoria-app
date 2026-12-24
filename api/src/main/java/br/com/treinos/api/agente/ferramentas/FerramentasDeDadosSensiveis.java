@@ -1,12 +1,11 @@
 package br.com.treinos.api.agente.ferramentas;
 
-import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
-import br.com.treinos.api.alunos.PoliticaDeAcesso;
 import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.anamneses.AnamneseDtos.AnamneseResumo;
 import br.com.treinos.api.anamneses.AnamneseService;
 import br.com.treinos.api.arte.FotoDaArte;
+import br.com.treinos.api.atualizacoes.AtualizacaoService;
 import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.exames.ArquivoDeExameService;
 import br.com.treinos.api.exames.ExameDtos.ArquivoResponse;
@@ -16,11 +15,12 @@ import br.com.treinos.api.exames.ExameService;
 import br.com.treinos.api.fotos.ComparacaoDeFotosService;
 import br.com.treinos.api.fotos.FotosProperties;
 import br.com.treinos.api.importacao.assistida.RedatorLgpdImportacao;
+import br.com.treinos.api.lesoes.LesaoDtos.LesaoResponse;
+import br.com.treinos.api.lesoes.LesaoService;
 import br.com.treinos.api.pagamentos.CobrancaService;
 import br.com.treinos.api.pagamentos.CobrancaService.FiltroDeCobrancas;
 import br.com.treinos.api.pagamentos.PagamentosDtos.CobrancaResponse;
 import br.com.treinos.api.pagamentos.PagamentosProperties;
-import br.com.treinos.api.termos.TermosService;
 import br.com.treinos.api.web.Fuso;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
@@ -28,21 +28,24 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
 /**
- * Leitura de financeiro, anamnese, exames e fotos. Cada ferramenta exige a permissão (e a chave) da tela que mostra o dado e usa o
- * serviço dela. Anamnese, exames e fotos são dado de saúde: só de aluno que aceitou a versão atual do aviso de privacidade
- * ({@link #exigirAceite}). Arquivo e foto só saem quando pedidos, poucos por vez, como anexo do resultado, que não é gravado.
+ * Leitura de financeiro, anamnese, lesões, respostas das atualizações, exames e fotos. Cada ferramenta exige a permissão (e a chave) da tela que mostra o dado e usa o
+ * serviço dela. Tudo menos o financeiro é dado de saúde: o catálogo só as deixa rodar se o dado puder ir ao provedor
+ * ({@code SaudeNaIa}). Arquivo e foto só saem quando pedidos, poucos por vez, como anexo do resultado, que não é gravado.
  */
 @Component
 class FerramentasDeDadosSensiveis implements GrupoDeFerramentas {
@@ -56,6 +59,9 @@ class FerramentasDeDadosSensiveis implements GrupoDeFerramentas {
     /** O resultado inteiro tem teto ({@code CatalogoDeFerramentas}); as respostas param antes e continuam em outra chamada. */
     private static final int CARACTERES_DAS_RESPOSTAS = 8_000;
     private static final int CARACTERES_DA_RESPOSTA = 800;
+    private static final int LESOES = 20;
+    private static final int ATUALIZACOES = 3;
+    private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     /** Contato e documento não vão ao provedor; o resto da lista não é resposta. */
     private static final Set<String> TIPOS_FORA = Set.of("TELEFONE", "EMAIL", "ENDERECO", "INFORMATIVO", "ACEITE",
             "DATA_AUTOMATICA", "ITENS_DO_PLANO");
@@ -63,7 +69,6 @@ class FerramentasDeDadosSensiveis implements GrupoDeFerramentas {
 
     private final AlunosDoEscopo escopo;
     private final AlunoRepository alunos;
-    private final TermosService termos;
     private final CobrancaService cobrancas;
     private final PagamentosProperties pagamentos;
     private final AnamneseService anamneses;
@@ -71,16 +76,17 @@ class FerramentasDeDadosSensiveis implements GrupoDeFerramentas {
     private final ArquivoDeExameService arquivosDeExame;
     private final ComparacaoDeFotosService comparacao;
     private final FotosProperties fotos;
-    private final PoliticaDeAcesso politica;
+    private final LesaoService lesoes;
+    private final AtualizacaoService atualizacoes;
 
-    FerramentasDeDadosSensiveis(AlunosDoEscopo escopo, AlunoRepository alunos, TermosService termos, CobrancaService cobrancas,
+    FerramentasDeDadosSensiveis(AlunosDoEscopo escopo, AlunoRepository alunos, CobrancaService cobrancas,
                                 PagamentosProperties pagamentos, AnamneseService anamneses, ExameService exames,
                                 ArquivoDeExameService arquivosDeExame, ComparacaoDeFotosService comparacao, FotosProperties fotos,
-                                PoliticaDeAcesso politica) {
-        this.politica = politica;
+                                LesaoService lesoes, AtualizacaoService atualizacoes) {
+        this.lesoes = lesoes;
+        this.atualizacoes = atualizacoes;
         this.escopo = escopo;
         this.alunos = alunos;
-        this.termos = termos;
         this.cobrancas = cobrancas;
         this.pagamentos = pagamentos;
         this.anamneses = anamneses;
@@ -106,16 +112,28 @@ class FerramentasDeDadosSensiveis implements GrupoDeFerramentas {
                         this::podeAnamnese, this::verAnamnese),
                 new FerramentaDoAgente("ver_exames_aluno",
                         "Exames de um aluno: sem exameId, a lista; com exameId, os marcadores digitados. abrirArquivos=true anexa até "
-                                + ARQUIVOS_POR_CHAMADA + " arquivos do exame por chamada (só quando a pergunta precisar do arquivo). Dado de saúde.",
+                                + ARQUIVOS_POR_CHAMADA + " arquivos do exame por chamada (quando o arquivo puder ajudar). Dado de saúde.",
                         """
                         {"type":"object","properties":{"alunoId":{"type":"string"},"exameId":{"type":"string"},"abrirArquivos":{"type":"boolean"},"aPartirDe":{"type":"integer","description":"Continuação: o proximoArquivo da resposta anterior."}},"required":["alunoId"]}""",
                         this::podeExames, this::verExames),
                 new FerramentaDoAgente("ver_fotos_aluno",
                         "Fotos de progresso e de anamnese de um aluno: sem fotoIds, a lista (mais novas primeiro); com fotoIds (até "
-                                + ARQUIVOS_POR_CHAMADA + "), anexa as imagens. Abra só quando a pergunta precisar ver. Dado de saúde.",
+                                + ARQUIVOS_POR_CHAMADA + "), anexa as imagens. Para comparar, peça uma data por chamada, na mesma rodada. "
+                                + "Dado de saúde.",
                         """
                         {"type":"object","properties":{"alunoId":{"type":"string"},"fotoIds":{"type":"array","items":{"type":"string"},"maxItems":3}},"required":["alunoId"]}""",
-                        this::podeFotos, this::verFotos));
+                        this::podeFotos, this::verFotos),
+                new FerramentaDoAgente("ver_lesoes_aluno",
+                        "Lesões registradas na ficha do aluno: região, situação, datas, descrição e observação. Dado de saúde.",
+                        """
+                        {"type":"object","properties":{"alunoId":{"type":"string"}},"required":["alunoId"]}""",
+                        () -> AcessoAtual.pode("ALUNO_SENSIVEL_LER"), this::verLesoes),
+                new FerramentaDoAgente("ver_respostas_atualizacoes",
+                        "Respostas das " + ATUALIZACOES + " últimas atualizações (questionários) que o aluno enviou, sem contato nem "
+                                + "documentos. Dado de saúde.",
+                        """
+                        {"type":"object","properties":{"alunoId":{"type":"string"}},"required":["alunoId"]}""",
+                        () -> AcessoAtual.pode("ATUALIZACAO_LER") && AcessoAtual.pode("ALUNO_SENSIVEL_LER"), this::verRespostas));
     }
 
     // ---- financeiro ----
@@ -173,30 +191,12 @@ class FerramentasDeDadosSensiveis implements GrupoDeFerramentas {
 
     // ---- dado de saúde ----
 
-    /** Permissão já conferida: o aluno é da consultoria (e de quem pede, com a trava) e aceitou o aviso de privacidade atual. */
-    private UUID alunoComAceite(JsonNode entrada, ContextoDoAgente ctx) {
+    /** Permissão já conferida: o aluno é da consultoria (e de quem pede, com a trava). O aceite e a opção da ficha são do catálogo. */
+    private UUID alunoDaConversa(JsonNode entrada) {
         UUID alunoId = Dados.uuid(entrada, "alunoId");
         escopo.exigir(alunoId);
-        Aluno aluno = alunos.findById(alunoId).orElseThrow(() -> new ErroDaFerramenta("Aluno não encontrado."));
-        exigirAceite(aluno);
-        ctx.leuSaude(alunoId);
+        if (alunos.findById(alunoId).isEmpty()) throw new ErroDaFerramenta("Aluno não encontrado.");
         return alunoId;
-    }
-
-    private void exigirAceite(Aluno aluno) {
-        // desativar o acesso (ou inativar) é como a equipe atende quem retira o consentimento: o aceite antigo deixa de valer aqui
-        if (!aluno.isAtivo() || aluno.isAnonimizado() || aluno.getAcessoDesativadoEm() != null) {
-            throw new ErroDaFerramenta("Não posso consultar anamnese, exames nem fotos deste aluno: ele está inativo ou com o "
-                    + "acesso desativado. Os dados continuam disponíveis nas telas da ficha.");
-        }
-        if (politica.encerrado(aluno.getConsultoriaId(), aluno.getId())) {
-            throw new ErroDaFerramenta("Não posso consultar anamnese, exames nem fotos deste aluno: o prazo de acesso dele "
-                    + "terminou. Os dados continuam disponíveis nas telas da ficha.");
-        }
-        if (aluno.getUsuarioId() == null || termos.pendente(aluno.getUsuarioId())) {
-            throw new ErroDaFerramenta("Não posso consultar anamnese, exames nem fotos deste aluno: ele ainda não aceitou a versão "
-                    + "atual do aviso de privacidade no aplicativo. Os dados continuam disponíveis nas telas da ficha.");
-        }
     }
 
     private boolean podeAnamnese() {
@@ -206,7 +206,7 @@ class FerramentasDeDadosSensiveis implements GrupoDeFerramentas {
     private JsonNode verAnamnese(JsonNode entrada, ContextoDoAgente ctx) {
         AcessoAtual.exigir("ANAMNESE_LER");
         AcessoAtual.exigir("ALUNO_SENSIVEL_LER");
-        UUID alunoId = alunoComAceite(entrada, ctx);
+        UUID alunoId = alunoDaConversa(entrada);
         Integer pedida = Dados.inteiroNaFaixa(entrada, "aPartirDe", 0, 1_000);
         int inicio = pedida == null ? 0 : pedida;
         Optional<AnamneseResumo> enviada = anamneses.doAluno(alunoId).stream()
@@ -216,15 +216,8 @@ class FerramentasDeDadosSensiveis implements GrupoDeFerramentas {
         var d = anamneses.detalhe(enviada.get().id());
         r.put("questionario", Dados.neutro(d.questionarioNome())).put("situacao", d.situacao())
                 .put("enviadaEm", String.valueOf(d.enviadaEm()));
-        List<String[]> respondidas = new ArrayList<>();
-        for (JsonNode secao : d.modelo().path("secoes")) {
-            for (JsonNode p : secao.path("perguntas")) {
-                String tipo = p.path("tipo").asString("");
-                if (TIPOS_FORA.contains(tipo) || DESTINOS_FORA.contains(p.path("destino").asString(""))) continue;
-                String resposta = resposta(tipo, p, d.respostas().path(p.path("id").asString("")));
-                if (resposta != null) respondidas.add(new String[] {p.path("rotulo").asString(""), resposta});
-            }
-        }
+        r.put("fonte", ctx.fonte(d.enviadaEm() == null ? "anamnese do aluno" : "anamnese de " + dia(d.enviadaEm())));
+        List<String[]> respondidas = respondidas(d.modelo(), d.respostas());
         r.put("respondidas", respondidas.size());
         ArrayNode lista = r.putArray("respostas");
         int caracteres = 0;
@@ -238,6 +231,76 @@ class FerramentasDeDadosSensiveis implements GrupoDeFerramentas {
             lista.addObject().put("pergunta", Dados.neutro(par[0])).put("resposta", par[1]);
         }
         return r;
+    }
+
+    /** Pergunta e resposta, sem contato, documento, endereço nem o que não é resposta. */
+    private static List<String[]> respondidas(JsonNode modelo, JsonNode respostas) {
+        List<String[]> respondidas = new ArrayList<>();
+        for (JsonNode secao : modelo.path("secoes")) {
+            for (JsonNode p : secao.path("perguntas")) {
+                String tipo = p.path("tipo").asString("");
+                if (TIPOS_FORA.contains(tipo) || DESTINOS_FORA.contains(p.path("destino").asString(""))) continue;
+                String resposta = resposta(tipo, p, respostas.path(p.path("id").asString("")));
+                if (resposta != null) respondidas.add(new String[] {p.path("rotulo").asString(""), resposta});
+            }
+        }
+        return respondidas;
+    }
+
+    private JsonNode verLesoes(JsonNode entrada, ContextoDoAgente ctx) {
+        AcessoAtual.exigir("ALUNO_SENSIVEL_LER");
+        List<LesaoResponse> todas = lesoes.listarParaOAssistente(alunoDaConversa(entrada));
+        ObjectNode r = Dados.objeto();
+        r.put("total", todas.size());
+        ArrayNode lista = r.putArray("lesoes");
+        int caracteres = 0;
+        for (LesaoResponse l : todas.stream().limit(LESOES).toList()) {
+            ObjectNode o = Dados.objeto();
+            o.put("fonte", ctx.fonte(l.dataInicio() == null ? "registro de lesão na ficha" : "registro de lesão de " + DIA.format(l.dataInicio())))
+                    .put("regiao", livre(l.regiao())).put("situacao", l.situacao().name());
+            if (l.dataInicio() != null) o.put("inicio", l.dataInicio().toString());
+            if (l.dataFim() != null) o.put("fim", l.dataFim().toString());
+            if (l.descricao() != null) o.put("descricao", livre(l.descricao()));
+            if (l.observacao() != null) o.put("observacao", livre(l.observacao()));
+            caracteres += o.toString().length();
+            if (caracteres > CARACTERES_DAS_RESPOSTAS) break;
+            lista.add(o);
+        }
+        return r;
+    }
+
+    private JsonNode verRespostas(JsonNode entrada, ContextoDoAgente ctx) {
+        AcessoAtual.exigir("ATUALIZACAO_LER");
+        AcessoAtual.exigir("ALUNO_SENSIVEL_LER");
+        var enviadas = atualizacoes.enviadasParaOAssistente(alunoDaConversa(entrada));
+        ObjectNode r = Dados.objeto();
+        r.put("enviadas", enviadas.size());
+        ArrayNode lista = r.putArray("atualizacoes");
+        int caracteres = 0;
+        for (var d : enviadas.stream().limit(ATUALIZACOES).toList()) {
+            ObjectNode o = lista.addObject().put("fonte", ctx.fonte("atualização de " + dia(d.enviadaEm())))
+                    .put("enviadaEm", String.valueOf(d.enviadaEm()));
+            ArrayNode respostas = o.putArray("respostas");
+            for (String[] par : respondidas(d.modelo(), d.respostas())) {
+                caracteres += par[0].length() + par[1].length() + 30;
+                // shortcut: sem continuação; o que for cortado se lê na tela
+                if (caracteres > CARACTERES_DAS_RESPOSTAS) {
+                    r.put("cortado", true);
+                    return r;
+                }
+                respostas.addObject().put("pergunta", Dados.neutro(par[0])).put("resposta", par[1]);
+            }
+        }
+        return r;
+    }
+
+    private static String dia(Instant quando) {
+        return DIA.format(LocalDate.ofInstant(quando, Fuso.BRASILIA));
+    }
+
+    /** Texto livre que vai ao provedor: sem contato nem documento, e sem fechar o envelope. */
+    private static String livre(String texto) {
+        return Dados.neutro(RedatorLgpdImportacao.redigir(texto).textoRedigido());
     }
 
     /** A resposta em texto, com o rótulo das opções; nulo = sem resposta (ou formato que não se descreve). */
@@ -268,7 +331,7 @@ class FerramentasDeDadosSensiveis implements GrupoDeFerramentas {
             if (pergunta.hasNonNull("unidade")) texto += " " + pergunta.path("unidade").asString("");
         }
         if (texto.isBlank()) return null;
-        texto = Dados.neutro(RedatorLgpdImportacao.redigir(texto).textoRedigido());
+        texto = livre(texto);
         return texto.length() > CARACTERES_DA_RESPOSTA ? texto.substring(0, CARACTERES_DA_RESPOSTA) + " (cortada)" : texto;
     }
 
@@ -285,7 +348,7 @@ class FerramentasDeDadosSensiveis implements GrupoDeFerramentas {
     private JsonNode verExames(JsonNode entrada, ContextoDoAgente ctx) {
         AcessoAtual.exigir("EXAME_LER");
         AcessoAtual.exigir("ALUNO_SENSIVEL_LER");
-        UUID alunoId = alunoComAceite(entrada, ctx);
+        UUID alunoId = alunoDaConversa(entrada);
         UUID exameId = Dados.uuidOpcional(entrada, "exameId");
         List<ExameResponse> todos = exames.listar(alunoId).exames();
         ObjectNode r = Dados.objeto();
@@ -298,6 +361,7 @@ class FerramentasDeDadosSensiveis implements GrupoDeFerramentas {
         ExameResponse exame = todos.stream().filter(e -> e.id().equals(exameId)).findFirst()
                 .orElseThrow(() -> new ErroDaFerramenta("Exame não encontrado."));
         exame(r, exame);
+        r.put("fonte", ctx.fonte(exame.dataColeta() == null ? "exame sem data" : "exame de " + DIA.format(exame.dataColeta())));
         ArrayNode marcadores = r.putArray("marcadores");
         exame.marcadores().stream().limit(MARCADORES).forEach((MarcadorResponse m) -> {
             ObjectNode o = marcadores.addObject().put("nome", Dados.neutro(m.nome())).put("valor", Dados.neutro(m.valor()));
@@ -350,7 +414,7 @@ class FerramentasDeDadosSensiveis implements GrupoDeFerramentas {
     private JsonNode verFotos(JsonNode entrada, ContextoDoAgente ctx) {
         AcessoAtual.exigir("ATUALIZACAO_LER");
         AcessoAtual.exigir("ALUNO_SENSIVEL_LER");
-        UUID alunoId = alunoComAceite(entrada, ctx);
+        UUID alunoId = alunoDaConversa(entrada);
         List<ComparacaoDeFotosService.Item> linha = comparacao.linhaDoTempo(alunoId);
         // foto da anamnese só vem com a permissão: perdê-la esconde a conversa que a mostrou
         if (linha.stream().anyMatch(f -> "ANAMNESE".equals(f.origem()))) ctx.exigir("ANAMNESE_LER");
@@ -375,7 +439,9 @@ class FerramentasDeDadosSensiveis implements GrupoDeFerramentas {
             byte[] jpeg = FotoDaArte.reduzida(comparacao.baixar(alunoId, f.fotoId()), LADO_DA_FOTO);
             ctx.anexar(blocoDeTexto("Foto de " + f.data() + ", " + f.posicao() + ":"),
                     blocoBase64("image", "image/jpeg", Base64.getEncoder().encodeToString(jpeg)));
-            foto(abertas.addObject(), f);
+            ObjectNode aberta = abertas.addObject();
+            foto(aberta, f);
+            aberta.put("fonte", ctx.fonte("foto de " + DIA.format(f.data()) + " (" + f.posicao().toLowerCase(Locale.ROOT) + ")"));
         }
         return r;
     }
@@ -392,6 +458,8 @@ class FerramentasDeDadosSensiveis implements GrupoDeFerramentas {
     private static ObjectNode blocoBase64(String tipo, String mediaType, String dados) {
         ObjectNode bloco = Dados.objeto().put("type", tipo);
         bloco.putObject("source").put("type", "base64").put("media_type", mediaType).put("data", dados);
+        // as fontes vão com citação ligada na mesma mensagem, e a API não aceita documento com e sem citação misturados
+        if ("document".equals(tipo)) bloco.putObject("citations").put("enabled", true);
         return bloco;
     }
 }

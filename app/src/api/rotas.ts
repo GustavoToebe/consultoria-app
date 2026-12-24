@@ -3248,6 +3248,12 @@ export const darDesconto = (id: string, corpo: DarDescontoRequest) =>
     metodo: "POST",
     corpo,
   });
+/** "Não usar IA com os dados de saúde deste aluno" (`ALUNO_ALTERAR` e `ALUNO_SENSIVEL_LER`). */
+export const definirIaNaSaude = (alunoId: string, naoUsar: boolean) =>
+  requisicao<AlunoDetalhe>(`/alunos/${seg(alunoId)}/ia-nos-dados-de-saude`, {
+    metodo: "PUT",
+    corpo: { naoUsar },
+  });
 /** "Nunca pausar automaticamente este aluno" (`FINANCEIRO_ALTERAR`). */
 export const definirPausaAutomatica = (alunoId: string, nunca: boolean) =>
   requisicao<AlunoDetalhe>(`/alunos/${seg(alunoId)}/pausa-automatica`, {
@@ -3606,6 +3612,8 @@ export const enviarAoAgente = (conversaId: string, corpo: { texto: string }, sin
     limiteMs: 110_000,
     sinal,
   });
+export const saudeDoAlunoNoAgente = (alunoId: string) =>
+  requisicao<{ bloqueada: boolean }>(`/agente/alunos/${seg(alunoId)}/saude`);
 export const saldoDoAgente = () =>
   requisicao<import("./tipos").SaldoDoAgente>("/agente/creditos");
 export const desfazerAlteracaoDoAgente = (id: string) =>
@@ -3634,3 +3642,25 @@ export const alterarPreferenciaDoAgente = (id: string, corpo: Omit<import("./tip
   requisicao<import("./tipos").PreferenciaDoAgente>(`/agente/preferencias/${seg(id)}`, { metodo: "PUT", corpo });
 export const apagarPreferenciaDoAgente = (id: string) =>
   requisicao<void>(`/agente/preferencias/${seg(id)}`, { metodo: "DELETE" });
+
+/** Um PDF de 10 MB numa rede lenta de celular. */
+const LIMITE_DA_FONTE_MS = 180_000;
+/** Fontes do Over. Ver: TREINO_ALTERAR, DIETA_ALTERAR ou MARCA_ALTERAR; gravar e prever: MARCA_ALTERAR e AGENTE_USAR. As mais novas primeiro. */
+export const fontesDoAgente = () =>
+  requisicao<import("./tipos").FonteDoAgente[]>("/agente/fontes");
+export const detalheDaFonte = (id: string) =>
+  requisicao<import("./tipos").DetalheDaFonte>(`/agente/fontes/${seg(id)}`);
+/** `dados`: FormData com `arquivo`. Lê sem gravar nada. */
+export const preverFonte = (dados: FormData) =>
+  requisicao<import("./tipos").PrevisaoDaFonte>("/agente/fontes/previsao", { metodo: "POST", corpoBruto: dados, limiteMs: LIMITE_DA_FONTE_MS });
+/** `dados`: FormData com `arquivo`, `pedidoId` (o mesmo na nova tentativa não grava nem cobra de novo), `possoUsar` e os três usos. */
+export const enviarFonte = (dados: FormData) =>
+  requisicao<import("./tipos").FonteDoAgente>("/agente/fontes", { metodo: "POST", corpoBruto: dados, limiteMs: LIMITE_DA_FONTE_MS });
+export const enviarTextoComoFonte = (corpo: { pedidoId: string; nome: string; texto: string; possoUsar: boolean } & import("./tipos").UsosDaFonte) =>
+  requisicao<import("./tipos").FonteDoAgente>("/agente/fontes/texto", { metodo: "POST", corpo });
+export const alterarFonte = (id: string, corpo: Pick<import("./tipos").FonteDoAgente, "versao" | "nome" | "ligada" | keyof import("./tipos").UsosDaFonte>) =>
+  requisicao<import("./tipos").FonteDoAgente>(`/agente/fontes/${seg(id)}`, { metodo: "PUT", corpo });
+export const corrigirTrechoDaFonte = (id: string, trechoId: string, corpo: Pick<import("./tipos").TrechoDaFonte, "versao" | "titulo" | "texto">) =>
+  requisicao<import("./tipos").TrechoDaFonte>(`/agente/fontes/${seg(id)}/trechos/${seg(trechoId)}`, { metodo: "PUT", corpo });
+export const excluirFonte = (id: string) =>
+  requisicao<void>(`/agente/fontes/${seg(id)}`, { metodo: "DELETE" });

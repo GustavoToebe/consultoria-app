@@ -1,4 +1,4 @@
-import type { CategoriaDaPreferencia, ConversaDoAgente, PreferenciaDoAgente, PropostaDoPlano, RespostaDoAgente, ResumoDaConversa, SaldoDoAgente, SituacaoDaProposta, TipoPlano, TomDoAgente } from '../api/tipos';
+import type { CategoriaDaPreferencia, CitacaoDoAgente, ConversaDoAgente, PreferenciaDoAgente, PropostaDoPlano, RespostaDoAgente, ResumoDaConversa, SaldoDoAgente, SituacaoDaProposta, TipoPlano, TomDoAgente } from '../api/tipos';
 import { BOTOES_DO_OVER, GRUPOS_DO_OVER } from '../ajuda/conteudo';
 import { dataSemAnoCorrente } from './periodoCurto';
 import { inteiroComMilhar } from './formatos';
@@ -98,9 +98,13 @@ export interface MensagemNaTela {
   id: string;
   papel: 'USUARIO' | 'ASSISTENTE';
   texto: string;
+  /** As fontes dos números "[1]" do texto. */
+  citacoes?: readonly CitacaoDoAgente[];
   proposta: PropostaDoPlano | null;
   /** O aluno que ia com o pedido: o nome dele na resposta vira o caminho da ficha. */
   aluno?: AlunoDoContexto | null;
+  /** Continuar na conversa do aluno citado, levando o pedido; só na resposta que acabou de chegar. */
+  oferta?: { aluno: AlunoDoContexto; pedido: string };
 }
 
 export const TEXTO_MAXIMO_DO_PEDIDO = 2000;
@@ -124,7 +128,7 @@ function textoDaMensagem(m: MensagemGuardada): string {
 export function trocaDaResposta(texto: string, r: RespostaDoAgente, aluno: AlunoDoContexto | null = null): MensagemNaTela[] {
   return [
     { id: `pedido:${r.mensagemId}`, papel: 'USUARIO', texto, proposta: null },
-    { id: r.mensagemId, papel: 'ASSISTENTE', texto: r.resposta, proposta: r.proposta, aluno },
+    { id: r.mensagemId, papel: 'ASSISTENTE', texto: r.resposta, citacoes: r.citacoes, proposta: r.proposta, aluno, ...(r.alunoSugerido ? { oferta: { aluno: r.alunoSugerido, pedido: texto } } : null) },
   ];
 }
 
@@ -133,9 +137,10 @@ export function trocaDaResposta(texto: string, r: RespostaDoAgente, aluno: Aluno
  * mensagem, então mantém o que já estava. `aluno`: o da conversa reaberta.
  */
 export function conversaRelida(c: ConversaDoAgente, antes: readonly MensagemNaTela[], aluno: AlunoDoContexto | null = null): MensagemNaTela[] {
-  return c.mensagens.map((m) => ({
-    id: m.id, papel: m.papel, texto: textoDaMensagem(m), proposta: m.proposta, aluno: antes.find((a) => a.id === m.id)?.aluno ?? aluno,
-  }));
+  return c.mensagens.map((m) => {
+    const vista = antes.find((a) => a.id === m.id);
+    return { id: m.id, papel: m.papel, texto: textoDaMensagem(m), citacoes: m.citacoes, proposta: m.proposta, aluno: vista?.aluno ?? aluno, ...(vista?.oferta ? { oferta: vista.oferta } : null) };
+  });
 }
 
 /** O pedido que ficou sem confirmação chegou ao servidor? (o último pedido da conversa é ele) */
