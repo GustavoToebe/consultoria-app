@@ -162,10 +162,12 @@ public class ConversasDoAgente {
      */
     @Transactional
     public long concluirTurno(UUID mensagemDoAssistenteId, String texto, Reserva reserva, boolean semCusto, long custoEmCreditos,
-                              ContextoDoAgente ctx, AgenteMensagem.Resultado resultado, long duracaoMs, BigDecimal custoUsd) {
+                              ContextoDoAgente ctx, AgenteMensagem.Resultado resultado, long duracaoMs, BigDecimal custoUsd,
+                              Duration validade) {
         creditos.travar();
         AgenteMensagem m = mensagens.findById(mensagemDoAssistenteId).orElse(null); // nula: a conversa saiu no meio do turno
-        Reserva gravada = m == null ? reserva : m.retirarReserva();
+        // sem a linha, só vale a reserva em memória dentro do prazo: depois dele ela pode já ter voltado (devolveria em dobro)
+        Reserva gravada = m == null ? (duracaoMs < validade.toMillis() ? reserva : null) : m.retirarReserva();
         // sem reserva na linha, o turno passou do prazo e ela já voltou: cobra o custo sem devolver de novo
         Reserva aberta = gravada != null ? gravada : new Reserva(0, 0, reserva.cicloInicio());
         long cobrado = 0;
@@ -188,6 +190,7 @@ public class ConversasDoAgente {
      */
     @Transactional
     public int apagarAntesDe(Instant limite) {
+        devolverReservasVencidas(Duration.between(limite, Instant.now())); // a linha leva a reserva junto: devolve antes
         mensagens.apagarAntesDe(limite);
         return conversas.apagarVaziasAntesDe(limite);
     }

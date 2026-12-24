@@ -309,7 +309,7 @@ public class AgenteService {
         if (ctx.operacoes().contains(OperacaoDoAgente.VER_AUTOMACOES_LIGADAS)) ctx.exigir(AcessoDaConversa.ADMINISTRADOR);
         ctx.semCarteira().forEach(id -> ctx.exigir(AcessoDaConversa.SEM_CARTEIRA + id));
         return conversas.concluirTurno(turno.mensagemDoAssistenteId(), texto, turno.reserva(), semCusto,
-                CustoDoAgente.creditos(custoUsd, propriedades), ctx, resultado, (System.nanoTime() - inicio) / 1_000_000, custoUsd);
+                CustoDoAgente.creditos(custoUsd, propriedades), ctx, resultado, (System.nanoTime() - inicio) / 1_000_000, custoUsd, validadeDoTurno());
     }
 
     private Alteracao alteracao(AgenteAlteracao a) {
