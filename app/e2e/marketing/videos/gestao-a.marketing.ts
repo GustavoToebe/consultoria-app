@@ -479,15 +479,12 @@ test('P10 Evolução do aluno', async ({ page }) => {
   const tituloPeso = page.getByRole('heading', { name: 'Peso', exact: true });
   await expect(tituloPeso).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Avaliação física', exact: true })).toBeVisible();
-  const abaGrafico = page.getByRole('tab', { name: 'Gráfico' });
   await g.quadro({
     passo: 'peso-em-lista',
-    descricao: 'Ficha de Lucas Almeida › Evolução: o cartão Peso com os 8 registros semanais em lista (meta: ganhar peso)',
-    foco: tituloPeso.locator('xpath=ancestor::*[.//*[@role="tab"]][1]'),
-    toque: abaGrafico,
+    descricao: 'Ficha de Lucas Almeida › Evolução: o cartão Peso com os 8 registros semanais em lista (meta: ganhar peso), ao lado do gráfico',
+    foco: page.getByLabel('Registros de peso'),
   });
 
-  await abaGrafico.click();
   const graficoPeso = page.getByRole('img', { name: /^Gráfico de peso com 8 registros/ });
   await expect(graficoPeso).toBeVisible();
   await g.quadro({

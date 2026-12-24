@@ -49,7 +49,7 @@ for (const largura of [390, 1280]) {
     test('não conectada: o botão leva à tela de consentimento do Google', async ({ page }) => {
       const { pedidos, errosDaPagina } = await abrir(page, largura, 'DESCONECTADA');
       await expect(page.getByText('Não conectada', { exact: true })).toBeVisible();
-      await expect(page.getByText('O nome do aluno e as observações não vão.', { exact: false })).toBeVisible();
+      await expect(page.getByText('os nomes e as observações não vão.', { exact: false })).toBeVisible();
       await page.screenshot({ path: captura(`desconectada-${largura}`) });
 
       const google = page.waitForRequest((r) => r.url().startsWith('https://accounts.google.com/'));
