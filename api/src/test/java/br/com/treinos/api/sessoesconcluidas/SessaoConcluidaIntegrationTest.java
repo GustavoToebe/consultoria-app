@@ -735,7 +735,7 @@ class SessaoConcluidaIntegrationTest extends AbstractIntegrationTest {
         assertThat(doAluno.get("totalConcluidos").asLong()).isZero();
         assertThat(contagensDoTreinador(outroAlunoId)).containsExactly(0L, 0L);
 
-        // O treino normal (com série marcada) soma; a só-guia que ganha uma série marcada depois passa a contar.
+        // O treino normal (com série marcada) soma; anotar o aquecimento da sessão só-guia não a faz contar.
         api.marcarSerie(outro, versao, comTrabalho, hoje);
         deTrabalho.put("alteradoNoAparelhoEm", Instant.now().toString());
         assertThat(situacoes(api.post("/aluno/sessoes-concluidas", outro, Map.of("registros", List.of(deTrabalho)), 200)))
@@ -746,8 +746,8 @@ class SessaoConcluidaIntegrationTest extends AbstractIntegrationTest {
         assertThat(situacoes(api.post("/aluno/sessoes-concluidas", outro, Map.of("registros", List.of(deGuia)), 200)))
                 .containsExactly("ACEITO");
         assertThat(jdbc.queryForObject("select so_guia from sessao_concluida where aluno_id = ? and sessao_uid = ?", Boolean.class,
-                outroAlunoId, guiaUid)).isFalse();
-        assertThat(contagensDoTreinador(outroAlunoId)).containsExactly(2L, 2L);
+                outroAlunoId, guiaUid)).isTrue();
+        assertThat(contagensDoTreinador(outroAlunoId)).containsExactly(1L, 1L);
 
         // Registro antigo da sessão só-guia (contava, sem série): salvar de novo não o tira da contagem.
         LocalDate ontem = hoje.minusDays(1);
@@ -760,7 +760,7 @@ class SessaoConcluidaIntegrationTest extends AbstractIntegrationTest {
                 .containsExactly("ACEITO");
         assertThat(jdbc.queryForObject("select so_guia from sessao_concluida where aluno_id = ? and data = ?", Boolean.class,
                 outroAlunoId, ontem)).isFalse();
-        assertThat(contagensDoTreinador(outroAlunoId)).containsExactly(3L, 3L);
+        assertThat(contagensDoTreinador(outroAlunoId)).containsExactly(2L, 2L);
     }
 
     @Test

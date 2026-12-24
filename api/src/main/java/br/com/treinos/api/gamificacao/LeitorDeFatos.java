@@ -75,7 +75,7 @@ class LeitorDeFatos {
                 fatos.periodosDePlano(id).stream()
                         .map(p -> new Periodo(p.inicio() != null ? p.inicio() : dia(p.publicadoEm()), p.fim())).toList(),
                 recordes(id),
-                fatos.series(id),
+                series(id),
                 fatos.diasDeMobilidade(id),
                 fatos.diasDeDieta(id).stream().filter(d -> d.marcadas() != null && !"[]".equals(d.marcadas().strip()))
                         .map(FatosRepository.DiaMarcado::data).toList(),
@@ -86,6 +86,15 @@ class LeitorDeFatos {
                         .map(FatosRepository.Envio::combinada).toList(),
                 primeiraVoz(aluno.getUsuarioId()),
                 enquetes(aluno.getUsuarioId()));
+    }
+
+    /** Os dias das séries que contam para os emblemas: anotar aquecimento ou feeder é opcional e não soma. */
+    private List<LocalDate> series(UUID alunoId) {
+        List<FatosRepository.SerieMarcada> marcadas = fatos.series(alunoId);
+        Map<UUID, IndiceVersao> porVersao = indices.carregar(
+                marcadas.stream().map(FatosRepository.SerieMarcada::planoVersaoId).distinct().toList());
+        return marcadas.stream().filter(s -> IndiceVersao.contaComoSerie(porVersao.get(s.planoVersaoId()), s.serieUid()))
+                .map(FatosRepository.SerieMarcada::data).toList();
     }
 
     static LocalDate dia(Instant quando) {

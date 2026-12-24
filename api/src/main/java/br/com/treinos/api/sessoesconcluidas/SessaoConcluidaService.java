@@ -114,7 +114,7 @@ public class SessaoConcluidaService {
                 .map(RegistroSessaoConcluida::id).filter(Objects::nonNull).distinct().toList());
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
         Instant limiteFuturo = Instant.now().plus(Duration.ofDays(2));
-        Set<Chave> comSerieMarcada = sessoesComSerieMarcada(alunoId, lote);
+        Set<Chave> comSerieMarcada = sessoesComSerieMarcada(alunoId, lote, indices);
         List<ResultadoRegistro> resultados = new ArrayList<>();
         for (RegistroSessaoConcluida r : lote) {
             String motivo = motivoParaRecusar(r, alunoId, indices, existentes, hoje, limiteFuturo);
@@ -147,7 +147,9 @@ public class SessaoConcluidaService {
                     r.planoVersaoId(), r.sessaoUid(), r.data(), r.concluida(), r.resultado(),
                     r.duracaoSegundos() == null ? null : r.duracaoSegundos().intValue(), textoOuNulo(r.nome()), r.inicioEm(),
                     r.esforco() == null ? null : r.esforco().intValue(), textoOuNulo(r.comentario()),
-                    ACEITO, null, r.alteradoNoAparelhoEm(), semSerie));
+                    // Sessão só de guia nunca conta como treino com carga, mesmo que o aluno anote o aquecimento.
+                    ACEITO, null, r.alteradoNoAparelhoEm(),
+                    r.concluida() && indices.get(r.planoVersaoId()).sessaoSoGuia(r.sessaoUid())));
             existentes.putIfAbsent(r.id(), chaveDe(alunoId, r));
             resultados.add(new ResultadoRegistro(r.id(), gravou ? Situacao.ACEITO : Situacao.IGNORADO_ANTIGO, null));
         }
@@ -158,14 +160,18 @@ public class SessaoConcluidaService {
     private record Chave(UUID planoVersaoId, UUID sessaoUid, LocalDate data) {
     }
 
-    /** (versão, sessão, dia) do aluno com ao menos uma série {@code concluida = true}, numa consulta só para os dias do lote. */
-    private Set<Chave> sessoesComSerieMarcada(UUID alunoId, List<RegistroSessaoConcluida> lote) {
+    /**
+     * (versão, sessão, dia) do aluno com ao menos uma série {@code concluida = true} que não seja só de guia (aquecimento ou
+     * feeder anotado não conclui o treino), numa consulta só para os dias do lote.
+     */
+    private Set<Chave> sessoesComSerieMarcada(UUID alunoId, List<RegistroSessaoConcluida> lote, Map<UUID, IndiceVersao> indices) {
         List<LocalDate> datas = lote.stream().filter(r -> Boolean.TRUE.equals(r.concluida()) && r.data() != null)
                 .map(RegistroSessaoConcluida::data).distinct().sorted().toList();
         if (datas.isEmpty()) {
             return Set.of();
         }
         return series.seriesFeitasPorSessao(List.of(alunoId), datas.get(0), datas.get(datas.size() - 1)).stream()
+                .filter(s -> IndiceVersao.contaComoTreino(indices.get(s.planoVersaoId()), s.serieUid()))
                 .map(s -> new Chave(s.planoVersaoId(), s.sessaoUid(), s.data())).collect(Collectors.toSet());
     }
 
@@ -196,9 +202,10 @@ public class SessaoConcluidaService {
         LocalDate ate = linhas.getFirst().data();
         List<UUID> ids = linhas.stream().map(SessaoConcluidaLinha::id).toList();
         Map<UUID, String> quemViu = nomesDeQuemViu(ids);
-        Map<Chave, Long> feitas = series.seriesFeitasPorSessao(List.of(alunoId), de, ate).stream().collect(Collectors.toMap(
-                s -> new Chave(s.planoVersaoId(), s.sessaoUid(), s.data()), ExecucaoSerieRepository.SeriesFeitas::feitas));
         Map<UUID, IndiceVersao> versoes = indicesDeVersao.carregar(linhas.stream().map(SessaoConcluidaLinha::planoVersaoId).distinct().toList());
+        Map<Chave, Long> feitas = series.seriesFeitasPorSessao(List.of(alunoId), de, ate).stream()
+                .filter(s -> IndiceVersao.contaComoSerie(versoes.get(s.planoVersaoId()), s.serieUid()))
+                .collect(Collectors.groupingBy(s -> new Chave(s.planoVersaoId(), s.sessaoUid(), s.data()), Collectors.counting()));
         Set<NotaDeExercicioRepository.ChaveDaSessao> notaComDor = sensivel ? notas.sessoesComDor(alunoId, de, ate) : Set.of();
         Map<UUID, SessaoConcluidaDtos.Capa> capas = sensivel ? upsert.capas(TenantContext.get(), alunoId, ids) : Map.of();
         return linhas.stream().map(l -> {

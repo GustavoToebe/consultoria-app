@@ -31,7 +31,8 @@ public final class IndiceVersao {
      * @param contaNoProgresso  entra no progresso: papel {@code TRABALHO} na metodologia da versão, ou carga de trabalho
      * @param etapas            quantas etapas o aluno registra dentro da série; {@code null} = a série inteira
      * @param simples           conta para recorde pessoal (Engajamento 0.2): série sem técnica nenhuma (cluster, rest-pause,
-     *                          drop-set, descritivas...), sem etapas, de exercício com carga em kg e que não é cardio
+     *                          drop-set, descritivas...), sem etapas, de exercício com carga em kg, que não é cardio nem
+ *                          aquecimento/preparação
      * @param codigo            código do tipo da série ({@code WORKING}...); {@code null} no cardio (que não tem tipo)
      * @param ordemNoTipo       quantas séries do mesmo código vêm até esta no mesmo exercício (1 = a primeira): é como a
      *                          coluna "Anterior" (Engajamento 0.3) acha "a mesma série" em outra versão do plano
@@ -41,7 +42,7 @@ public final class IndiceVersao {
                              String codigo, int ordemNoTipo) {
     }
 
-    /** Um exercício do plano na sessão; {@code pedeRegistro} falso = só guia (nenhuma série dele tem o que marcar). */
+    /** Um exercício do plano na sessão; {@code pedeRegistro} falso = só guia (nenhuma série dele é obrigatória). */
     public record ExercicioDaSessao(UUID exercicioUid, UUID exercicioId, String nome, boolean pedeRegistro) {
     }
 
@@ -61,8 +62,10 @@ public final class IndiceVersao {
     /** Id da biblioteca de cada exercício do plano (por uid; nulo = exercício livre) e os de cardio: a troca livre. */
     private final Map<UUID, UUID> idsDoPlano = new HashMap<>();
     private final Set<UUID> cardios = new HashSet<>();
-    /** Sessões em que nenhuma série é "de verdade": todas são só guia (aquecimento/preparação sem registro) ou não há série. */
+    /** Sessões em que nenhuma série é "de verdade": todas são só guia (aquecimento/preparação sem técnica) ou não há série. */
     private final Set<UUID> sessoesSoGuia = new HashSet<>();
+    /** Séries só de guia (aquecimento/preparação sem técnica): anotar é opcional e não vale como treino feito. */
+    private final Set<UUID> guias = new HashSet<>();
 
     IndiceVersao(UUID alunoId, ConteudoTreino conteudo) {
         this(alunoId, null, conteudo);
@@ -103,9 +106,12 @@ public final class IndiceVersao {
                 Map<String, Integer> porCodigo = new HashMap<>();
                 for (Serie x : e.seriesOuVazio()) {
                     ConfiguracaoConsultoria.TipoDeSerie tipoDaSerie = x.tipo() == null ? null : metodologia.tipoPorCodigo(x.tipo());
-                    // Só guia: aquecimento/preparação sem técnica nem cardio, a que o app mostra sem botão de registrar.
-                    if (cardio || x.tecnica() != null || tipoDaSerie == null || !tipoDaSerie.somenteGuiaEfetivo()) {
-                        pedeRegistro = true;
+                    boolean preparatoria = !cardio && tipoDaSerie != null && tipoDaSerie.preparatorio();
+                    // Só guia: aquecimento/preparação sem técnica nem cardio, nunca exigida (o registro dela é opcional).
+                    boolean guia = preparatoria && x.tecnica() == null;
+                    pedeRegistro |= !guia;
+                    if (guia && x.uid() != null) {
+                        guias.add(x.uid());
                     }
                     String codigo = cardio ? null : x.tipo();
                     int ordemNoTipo = codigo == null ? 0 : porCodigo.merge(codigo, 1, Integer::sum);
@@ -114,7 +120,7 @@ public final class IndiceVersao {
                                 cardio ? CARDIO : nomeDoTipo(metodologia, x.tipo()), ordem++,
                                 !cardio && (x.deTrabalho() || deTrabalhoNaMetodologia(metodologia, x.tipo())),
                                 cardio ? null : x.etapas(),
-                                !cardio && "kg".equals(unidade) && x.etapas() == null
+                                !cardio && !preparatoria && "kg".equals(unidade) && x.etapas() == null
                                         && (x.tecnica() == null || x.tecnica().tipo() == null),
                                 codigo, ordemNoTipo));
                         ConfiguracaoConsultoria.TipoDeSerie doCodigo = codigo == null ? null : metodologia.tipoPorCodigo(codigo);
@@ -187,6 +193,22 @@ public final class IndiceVersao {
         return sessoesSoGuia.contains(sessaoUid);
     }
 
+    /** A série conclui o treino e conta o dia como treinado? A só de guia não; sem a versão, na dúvida sim. */
+    public static boolean contaComoTreino(IndiceVersao indice, UUID serieUid) {
+        return indice == null || !indice.guias.contains(serieUid);
+    }
+
+    /** Aquecimento ou preparação (feeder), com ou sem técnica: fica fora do "x de y séries" e dos emblemas de séries. */
+    public boolean preparatoria(UUID serieUid) {
+        ConfiguracaoConsultoria.Papel papel = papeis.get(serieUid);
+        return papel == ConfiguracaoConsultoria.Papel.AQUECIMENTO || papel == ConfiguracaoConsultoria.Papel.PREPARACAO;
+    }
+
+    /** A série entra nas contas de séries? Sem a versão ({@code indice} nulo), na dúvida entra. */
+    public static boolean contaComoSerie(IndiceVersao indice, UUID serieUid) {
+        return indice == null || !indice.preparatoria(serieUid);
+    }
+
     public String nomeSessao(UUID sessaoUid) {
         return nomesSessao.getOrDefault(sessaoUid, "Sessão");
     }
@@ -205,9 +227,10 @@ public final class IndiceVersao {
         return exerciciosDasSessoes.getOrDefault(sessaoUid, List.of());
     }
 
-    /** Quantas séries a sessão tem nesta versão (todas, aquecimento e cardio inclusive): o "de quantas" do treino concluído. */
+    /** Quantas séries a sessão tem nesta versão, sem aquecimento e preparação: o "de quantas" do treino concluído. */
     public int seriesDaSessao(UUID sessaoUid) {
-        return (int) series.values().stream().filter(x -> sessaoUid.equals(x.sessaoUid())).count();
+        return (int) series.entrySet().stream()
+                .filter(x -> sessaoUid.equals(x.getValue().sessaoUid()) && !preparatoria(x.getKey())).count();
     }
 
     /** O exercício da biblioteca é alternativa válida deste exercício do plano, nesta versão. */

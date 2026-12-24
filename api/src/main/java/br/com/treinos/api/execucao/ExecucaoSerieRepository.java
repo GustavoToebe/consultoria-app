@@ -18,8 +18,8 @@ public interface ExecucaoSerieRepository extends JpaRepository<ExecucaoSerie, UU
     record UltimaVez(UUID exercicioId, LocalDate data) {
     }
 
-    /** Um dia em que o aluno concluiu alguma série. */
-    record DiaComTreino(UUID alunoId, LocalDate data) {
+    /** Uma série concluída num dia; se ela faz o dia contar (não é só de guia) só a versão diz. */
+    record DiaComTreino(UUID alunoId, LocalDate data, UUID planoVersaoId, UUID serieUid) {
     }
 
     /** Maior repetição feita com uma carga, numa série do plano de uma versão (recordes da semana: base de antes do período). */
@@ -27,8 +27,11 @@ public interface ExecucaoSerieRepository extends JpaRepository<ExecucaoSerie, UU
                             Integer repeticoes) {
     }
 
-    /** Os dias com série concluída de vários alunos num período, numa leitura só (a lista de atualizações conta por janela em memória). */
-    @Query("select distinct new br.com.treinos.api.execucao.ExecucaoSerieRepository$DiaComTreino(e.alunoId, e.data) "
+    /**
+     * As séries concluídas de vários alunos num período, numa leitura só (a lista de atualizações conta por janela em memória).
+     * shortcut: uma linha por série; se a lista pesar, guardar o papel na própria série e voltar ao distinct por dia.
+     */
+    @Query("select new br.com.treinos.api.execucao.ExecucaoSerieRepository$DiaComTreino(e.alunoId, e.data, e.planoVersaoId, e.serieUid) "
             + "from ExecucaoSerie e where e.alunoId in :alunoIds and e.concluida = true and e.data between :de and :ate")
     List<DiaComTreino> diasComTreino(Collection<UUID> alunoIds, LocalDate de, LocalDate ate);
 
@@ -99,15 +102,18 @@ public interface ExecucaoSerieRepository extends JpaRepository<ExecucaoSerie, UU
             + "and e.carga is not null and e.repeticoes is not null and e.etapas is null and e.exercicioId is not null")
     List<UUID> exerciciosComSerieFeita(UUID alunoId);
 
-    /** Séries feitas de uma sessão num dia: o "N de M séries" da lista de treinos concluídos. */
-    record SeriesFeitas(UUID alunoId, UUID planoVersaoId, UUID sessaoUid, LocalDate data, long feitas) {
+    /** Uma série feita: o "N de M séries" da lista de treinos concluídos e a conclusão do treino. */
+    record SerieFeita(UUID alunoId, UUID planoVersaoId, UUID sessaoUid, LocalDate data, UUID serieUid) {
     }
 
-    /** Quantas séries feitas cada (aluno, versão, sessão, dia) tem no período, de vários alunos. */
-    @Query("select new br.com.treinos.api.execucao.ExecucaoSerieRepository$SeriesFeitas(e.alunoId, e.planoVersaoId, e.sessaoUid, "
-            + "e.data, count(e)) from ExecucaoSerie e where e.alunoId in :alunoIds and e.concluida = true "
-            + "and e.data between :de and :ate group by e.alunoId, e.planoVersaoId, e.sessaoUid, e.data")
-    List<SeriesFeitas> seriesFeitasPorSessao(Collection<UUID> alunoIds, LocalDate de, LocalDate ate);
+    /**
+     * As séries feitas do período, de vários alunos. Sem agrupar no banco: se a série é de aquecimento só a versão diz.
+     * shortcut: uma linha por série; se um período longo pesar, guardar o papel na própria série e voltar a agrupar.
+     */
+    @Query("select new br.com.treinos.api.execucao.ExecucaoSerieRepository$SerieFeita(e.alunoId, e.planoVersaoId, e.sessaoUid, "
+            + "e.data, e.serieUid) from ExecucaoSerie e where e.alunoId in :alunoIds and e.concluida = true "
+            + "and e.data between :de and :ate")
+    List<SerieFeita> seriesFeitasPorSessao(Collection<UUID> alunoIds, LocalDate de, LocalDate ate);
 
     /** Recordes da semana (Engajamento 0.5): as séries simples candidatas do período, de vários alunos. */
     List<ExecucaoSerie> findByAlunoIdInAndConcluidaTrueAndCargaNotNullAndRepeticoesNotNullAndEtapasIsNullAndDataBetween(

@@ -177,7 +177,8 @@ public class TreinosConcluidosService {
         Map<UUID, IndiceVersao> porVersao = indices.carregar(versoes, daPagina.stream().map(SessaoConcluida::getPlanoVersaoId).distinct().toList());
         Map<ChaveDaSessao, Long> feitas = new HashMap<>();
         execucoes.seriesFeitasPorSessao(daPagina.stream().map(SessaoConcluida::getAlunoId).distinct().toList(), p.de(), p.ate())
-                .forEach(x -> feitas.put(new ChaveDaSessao(x.alunoId(), x.planoVersaoId(), x.sessaoUid(), x.data()), x.feitas()));
+                .stream().filter(x -> IndiceVersao.contaComoSerie(porVersao.get(x.planoVersaoId()), x.serieUid()))
+                .forEach(x -> feitas.merge(new ChaveDaSessao(x.alunoId(), x.planoVersaoId(), x.sessaoUid(), x.data()), 1L, Long::sum));
         List<TreinoConcluido> itens = new ArrayList<>();
         for (int i = 0; i < daPagina.size(); i++) {
             SessaoConcluida s = daPagina.get(i);
