@@ -58,8 +58,10 @@ function Conteudo({ subida, aoMostrar, aoFechar }: Props) {
   const margem = useMargemDaJanela();
   const parado = useMovimentoReduzido();
   const tempos = temposDaPatente(para.codigo);
-  const [acabou, setAcabou] = useState(parado);
-  const [comBotoes, setComBotoes] = useState(parado);
+  const [cenaAcabou, setAcabou] = useState(false);
+  const [botoesNaTela, setComBotoes] = useState(false);
+  // "Reduzir animações" pode ser ligado com a tela aberta: vale na hora.
+  const [acabou, comBotoes] = [cenaAcabou || parado, botoesNaTela || parado];
   const [engasgou, setEngasgou] = useState(false);
   const { cena, vida, pular } = useRelogioDaCena({
     fim: tempos.fim, marca: tempos.estoura, parado, continua: true,
@@ -70,15 +72,13 @@ function Conteudo({ subida, aoMostrar, aoFechar }: Props) {
   useFolhaNoHistorico(aoFechar, { nome: portal, elemento: null });
 
   useEffect(() => {
-    if (parado) return;
     const espera = setTimeout(() => setComBotoes(true), BOTOES_EM * 1000);
     return () => clearTimeout(espera);
-  }, [parado]);
-  // Uma vez, na abertura: sem o relógio andando, a vibração acompanha o símbolo que já está na tela.
-  const abertura = useRef({ parado, falado: textos.falado, aoMostrar });
+  }, []);
+  // Uma vez, na abertura.
+  const abertura = useRef({ falado: textos.falado, aoMostrar });
   useEffect(() => {
     abertura.current.aoMostrar?.();
-    if (abertura.current.parado) vibrar.sucesso();
     if (Platform.OS !== 'web') AccessibilityInfo.announceForAccessibility(abertura.current.falado);
   }, []);
   // Web: o foco entra no diálogo (o nome dele é a frase inteira) e volta para onde estava ao fechar.

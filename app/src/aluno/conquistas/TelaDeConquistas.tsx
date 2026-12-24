@@ -42,7 +42,7 @@ export function TelaDeConquistas() {
   const [explicando, setExplicando] = useState(false);
   const largo = useWindowDimensions().width >= LARGURA_MENU_LATERAL;
   const dados = resumo.dados;
-  const comemoracao = useComemoracaoDaPatente(dados?.ativa ? 'novidades-na-galeria' : null, !!useTreinoEmAndamentoAtual()?.andamento);
+  const comemoracao = useComemoracaoDaPatente(dados?.ativa ? 'novidades-na-galeria' : null, { ocupado: !!useTreinoEmAndamentoAtual()?.andamento });
   /** Tocar no símbolo passa a animação de novo; não grava nada. */
   const [revendo, setRevendo] = useState(false);
 

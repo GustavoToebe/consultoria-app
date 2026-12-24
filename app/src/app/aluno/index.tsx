@@ -91,7 +91,7 @@ export default function InicioAluno() {
   // sessão do Hoje é a que entra na conta da semana; um treino extra de outra divisão não contradiz a comemoração.
   const andamento = useTreinoEmAndamento(treino?.versaoId ?? null, completo, hoje);
   // Subiu de patente e não viu (fechou antes, estava sem internet): comemora aqui, uma vez, fora de treino e com a fila enviada.
-  const comemoracao = useComemoracaoDaPatente(online && retornoHabilitado && pendentes === 0 ? 'novidades-no-inicio' : null, !!andamento);
+  const comemoracao = useComemoracaoDaPatente(online && retornoHabilitado && pendentes === 0 ? 'novidades-no-inicio' : null, { ocupado: !!andamento, divisaoSoAVista: true });
   const andamentoNoHoje = !!andamento && estadoHoje.tipo === 'treino' && estadoHoje.sessao.uid === andamento.sessao.uid;
 
   // Na web larga (`largo`) a vitrine leva o "Ver tudo" no cabeçalho do cartão e o Hoje, a Dieta e a Água ganham o desenho

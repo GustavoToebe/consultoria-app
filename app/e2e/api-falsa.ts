@@ -115,7 +115,7 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     // Gamificação: o cartão "Sua patente" (Início, mural, perfil) e as novidades do "Mandou bem!"; o `gamificacao.spec.ts` troca.
     'GET /aluno/gamificacao': { corpo: RESUMO_SEM_TREINO },
     'GET /aluno/gamificacao/novidades': { corpo: { emblemas: [], xpDeHoje: [], conquistasAtualizadas: false, patenteNova: null } },
-    'POST /aluno/gamificacao/patente/comemorada': { corpo: { comemorar: false } },
+    'POST /aluno/gamificacao/patente/comemorada': { corpo: { patenteNova: null } },
     'GET /aluno/gamificacao/ranking': { corpo: RANKING_FORA },
     'GET /aluno/gamificacao/emblemas': { corpo: [] },
     'GET /aluno/gamificacao/regras': { corpo: REGRAS_DO_ALUNO },

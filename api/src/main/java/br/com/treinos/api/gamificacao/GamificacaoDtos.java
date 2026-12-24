@@ -61,8 +61,8 @@ public final class GamificacaoDtos {
                             PatenteNova patenteNova) {
     }
 
-    /** Verdadeiro só para a chamada que registrou a patente como vista: é quem mostra a comemoração. */
-    public record Comemoracao(boolean comemorar) {
+    /** O que mostrar, só para a chamada que registrou a patente como vista; nulo, nada. */
+    public record Comemoracao(PatenteNova patenteNova) {
     }
 
     public record Posicao(int posicao, String nome, long xp, boolean ehVoce) {

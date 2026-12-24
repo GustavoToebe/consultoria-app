@@ -210,8 +210,12 @@ class GamificacaoIntegrationTest extends AbstractIntegrationTest {
         return api.get("/aluno/gamificacao/novidades", loginAna, 200).get("patenteNova");
     }
 
+    private JsonNode comemorada() throws Exception {
+        return api.post("/aluno/gamificacao/patente/comemorada", loginAna, Map.of(), 200).get("patenteNova");
+    }
+
     private boolean comemorar() throws Exception {
-        return api.post("/aluno/gamificacao/patente/comemorada", loginAna, Map.of(), 200).get("comemorar").asBoolean();
+        return !comemorada().isNull();
     }
 
     private long vista() {
@@ -249,12 +253,18 @@ class GamificacaoIntegrationTest extends AbstractIntegrationTest {
         patente(nova.get("para"), "BRONZE", 3);
         patente(nova.get("seguinte"), "BRONZE", 2);
         assertThat(nova.get("xp").asLong()).isEqualTo(260);
-        assertThat(comemorar()).isTrue();
+        // O XP mudou entre as novidades e a reserva: volta a patente que foi marcada, não a que o app leu.
+        xpGravado(420);
+        nova = comemorada();
+        patente(nova.get("de"), "FERRO", 2);
+        patente(nova.get("para"), "BRONZE", 2);
+        assertThat(nova.get("xp").asLong()).isEqualTo(420);
+        assertThat(vista()).isEqualTo(410);
 
         // Pulou várias de uma vez: uma só, da primeira para a última; na Lenda não há seguinte.
         xpGravado(12000);
         nova = patenteNova();
-        patente(nova.get("de"), "BRONZE", 3);
+        patente(nova.get("de"), "BRONZE", 2);
         assertThat(nova.get("para").get("codigo").asString()).isEqualTo("LENDA");
         assertThat(nova.get("para").get("divisao").isNull()).isTrue();
         assertThat(nova.get("seguinte").isNull()).isTrue();

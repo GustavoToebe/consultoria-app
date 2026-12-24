@@ -36,10 +36,9 @@ export function SubiuDeDivisao({ nova, ganho = 0, aoMostrar }: { nova: PatenteNo
   const [saiu, chegou] = [fracaoDaBarra(xp - ganho, de), fracaoDaBarra(xp, para)];
   const { cena, vida } = useRelogioDaCena({ fim, marca: troca, parado, aoMarcar: vibrar.sucesso });
   // Uma vez, ao aparecer: avisa o leitor de tela (na web, o `status` de quem mostra; no Android, a região viva do cartão).
-  const abertura = useRef({ parado, titulo, aoMostrar });
+  const abertura = useRef({ titulo, aoMostrar });
   useEffect(() => {
     abertura.current.aoMostrar();
-    if (abertura.current.parado) vibrar.sucesso();
     if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(abertura.current.titulo);
   }, []);
 

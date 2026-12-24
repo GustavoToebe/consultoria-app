@@ -4,7 +4,7 @@ import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 import type { NovidadesDaGamificacao, PatenteDoAluno, PatenteNova, ResumoDaGamificacao } from '../src/api/gamificacaoTipos';
-import { fazerSerie, fixarHoje, sessaoDeAluno, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
+import { fazerSerie, fixarHoje, sessaoDeAluno, sessaoDeAlunoComTreino, sessaoFalsa, SESSOES_COM_DIAS } from './aluno';
 import { ALUNO, json, RESUMO_SEM_TREINO, sessao, simularApi, type RespostasApi } from './api-falsa';
 
 /**
@@ -52,7 +52,7 @@ function rotas(nova: PatenteNova | null, extra: Partial<NovidadesDaGamificacao> 
     'GET /aluno/gamificacao/emblemas': { corpo: [EMBLEMA] },
     'GET /aluno/gamificacao/novidades': (_p, route) => json(route, { ...cheias, emblemas: conta.vistas ? [] : cheias.emblemas, patenteNova: conta.comemoradas ? null : cheias.patenteNova }),
     'POST /aluno/gamificacao/novidades/vistas': (_p, route) => { conta.vistas += 1; return json(route, {}, 204); },
-    'POST /aluno/gamificacao/patente/comemorada': (_p, route) => { conta.comemoradas += 1; return json(route, { comemorar: conta.comemoradas === 1 }); },
+    'POST /aluno/gamificacao/patente/comemorada': (_p, route) => { conta.comemoradas += 1; return json(route, { patenteNova: conta.comemoradas === 1 ? cheias.patenteNova ?? null : null }); },
   };
   return { conta, respostas };
 }
@@ -89,14 +89,19 @@ async function concluirTreino(page: Page, daGamificacao: RespostasApi) {
 const tela = (page: Page) => page.getByTestId('patente-nova');
 const semConfete = (page: Page) => expect(page.locator('[data-testid*="confete" i], [id*="confete" i]')).toHaveCount(0);
 
-/** Nada do símbolo nem dos enfeites sai da janela, e a página não rola de lado. */
+/**
+ * Nada do símbolo nem dos enfeites sai da janela, e a página não rola de lado. Mede pontos do contorno: a caixa de
+ * `getBoundingClientRect` de uma pena girada é maior que a pena.
+ */
 async function semCorte(page: Page) {
   const fora = await page.evaluate(() => {
     const [largura, altura] = [window.innerWidth, window.innerHeight];
-    const formas = document.querySelectorAll('[data-testid="simbolo-novo"] svg path, [data-testid="simbolo-novo"] svg circle');
-    return [...formas].map((f) => f.getBoundingClientRect())
-      .filter((r) => r.left < -1 || r.top < -1 || r.right > largura + 1 || r.bottom > altura + 1)
-      .map((r) => [r.left, r.top, r.right, r.bottom].map(Math.round));
+    const formas = document.querySelectorAll<SVGGeometryElement>('[data-testid="simbolo-novo"] svg path, [data-testid="simbolo-novo"] svg circle');
+    if (!formas.length) throw new Error('Sem símbolo na tela.');
+    return [...formas].flatMap((f) => {
+      const [naTela, total] = [f.getScreenCTM()!, f.getTotalLength()];
+      return Array.from({ length: 61 }, (_, i) => f.getPointAtLength((total * i) / 60).matrixTransform(naTela));
+    }).filter((q) => q.x < -1 || q.y < -1 || q.x > largura + 1 || q.y > altura + 1).map((q) => [q.x, q.y].map(Math.round));
   });
   expect(fora).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -168,10 +173,44 @@ test('quem não viu vê no Início, uma vez: Esc fecha e recarregar não repete'
   await expect(page).toHaveURL(/\/aluno$/);
   // Os emblemas continuam novos: quem os mostra é a tela Conquistas.
   expect(conta).toEqual({ vistas: 0, comemoradas: 1 });
+  // O `history.go(-1)` da tela que fechou assenta antes do reload (senão ele aborta: net::ERR_ABORTED).
+  await expect.poll(() => page.evaluate(() => (history.state as { folhaNivel?: number } | null)?.folhaNivel ?? 0)).toBe(0);
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Sua patente', exact: true })).toBeVisible();
   await expect(tela(page)).toHaveCount(0);
   expect(api.errosDaPagina).toEqual([]);
+});
+
+test('no Início, a divisão espera o cartão entrar na tela para ser pedida e animar, e não repete', async ({ page }) => {
+  await preparar(page, 360, 'CLARO');
+  // Com plano (a ordem de verdade do Início) e a barra de endereço do navegador, o cartão começa fora da janela.
+  await page.setViewportSize({ width: 360, height: 560 });
+  const { conta, respostas } = rotas(DIVISAO);
+  const api = await noInicio(page, { ...(await sessaoDeAlunoComTreino(page, SESSOES_COM_DIAS)), ...(await sessao(page, ALUNO, { retornoHabilitado: true })), ...respostas });
+  await page.goto('/aluno');
+  const cartao = page.getByRole('heading', { name: 'Sua patente', exact: true });
+  await expect(cartao).toBeVisible();
+  await expect(cartao).not.toBeInViewport();
+  await page.waitForTimeout(1_000);
+  expect(conta.comemoradas).toBe(0);
+  const subiu = page.getByTestId('subiu-de-divisao');
+  await expect(subiu).toHaveCount(0);
+  await cartao.evaluate((no) => no.scrollIntoView({ block: 'center' }));
+  await expect(subiu.getByRole('heading', { name: 'Você subiu para Bronze I' })).toBeInViewport();
+  expect(conta.comemoradas).toBe(1);
+  await page.reload();
+  await expect(cartao).toBeVisible();
+  await cartao.evaluate((no) => no.scrollIntoView({ block: 'center' }));
+  await page.waitForTimeout(1_000);
+  await expect(subiu).toHaveCount(0);
+  expect(api.errosDaPagina).toEqual([]);
+});
+
+test('mostra a patente que a API marcou, não a das novidades', async ({ page }) => {
+  await preparar(page, 390, 'ESCURO');
+  await noInicio(page, { ...rotas(PRATA).respostas, 'POST /aluno/gamificacao/patente/comemorada': { corpo: { patenteNova: { ...PRATA, para: PRATA_II, seguinte: p('PRATA', 'Prata', 1, 1310, 1600), xp: 1040 } } } });
+  await page.goto('/aluno');
+  await expect(page.getByRole('dialog', { name: /^Você chegou à Prata II\. Faltam 270 XP para Prata I\.$/ })).toBeVisible();
 });
 
 test('o voltar do navegador fecha a comemoração e fica na tela', async ({ page }) => {
@@ -201,6 +240,8 @@ test('em Conquistas, tocar no símbolo passa a animação de novo e não grava n
 
 test('"Baixar imagem" gera o cartão da patente', async ({ page }) => {
   await preparar(page, 390, 'ESCURO');
+  // Navegador que não compartilha arquivo (com Chrome completo o botão seria "Compartilhar").
+  await page.addInitScript(() => Object.defineProperty(navigator, 'canShare', { value: () => false, configurable: true }));
   await noInicio(page, rotas(SUBIDAS[2]).respostas);
   await page.goto('/aluno');
   const botao = page.getByRole('button', { name: 'Baixar imagem' });
@@ -240,7 +281,7 @@ test('gamificação desligada: nada aparece', async ({ page }) => {
 });
 
 for (const [caso, resposta] of [
-  ['outro aparelho já comemorou', { corpo: { comemorar: false } }], ['a chamada falhou', { status: 503, corpo: { status: 503, message: 'Fora do ar.', codigo: null, fieldErrors: [] } }],
+  ['outro aparelho já comemorou', { corpo: { patenteNova: null } }], ['a chamada falhou', { status: 503, corpo: { status: 503, message: 'Fora do ar.', codigo: null, fieldErrors: [] } }],
 ] as const) {
   test(`${caso}: não mostra agora, e o Início segue normal`, async ({ page }) => {
     await preparar(page, 390, 'CLARO');
@@ -266,7 +307,7 @@ for (const [largura, tema] of PASSAGENS) {
     await noInicio(page, {
       ...rotas(null).respostas,
       'GET /aluno/gamificacao/novidades': (_q, route) => json(route, { emblemas: [], xpDeHoje: [{ origem: 'TREINO', pontos: 40, data: '2026-10-19' }], conquistasAtualizadas: false, patenteNova: atual }),
-      'POST /aluno/gamificacao/patente/comemorada': { corpo: { comemorar: true } },
+      'POST /aluno/gamificacao/patente/comemorada': (_q, route) => json(route, { patenteNova: atual }),
     });
     for (const subida of SUBIDAS) {
       atual = subida;

@@ -9,7 +9,7 @@ interface Opcoes {
   fim: number;
   /** O instante da vibração (o símbolo novo). */
   marca: number;
-  /** "Reduzir animações": já nasce no fim e não anda. */
+  /** "Reduzir animações": nasce no fim, ou pula para lá se for ligado no meio, e não anda. */
   parado: boolean;
   /** A cena da divisão acaba no fim; a tela cheia continua viva. */
   continua?: boolean;
@@ -56,6 +56,16 @@ export function useRelogioDaCena({ fim, marca, parado, continua = false, aoMarca
       if (aoAcabar) scheduleOnRN(aoAcabar);
     }
   }, !parado);
-  useEffect(() => { quadros.setActive(!parado); }, [quadros, parado]);
+  useEffect(() => {
+    if (parado) {
+      cena.set(fim);
+      vida.set(fim);
+      const antes = passo.get();
+      passo.set(2);
+      if (antes === 0) aoMarcar();
+      if (antes < 2) aoAcabar?.();
+    }
+    quadros.setActive(!parado);
+  }, [quadros, parado, fim, cena, vida, passo, aoMarcar, aoAcabar]);
   return { cena, vida, pular: () => pulado.set(true) };
 }

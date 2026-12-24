@@ -164,18 +164,18 @@ public class GamificacaoService {
     }
 
     /**
-     * Reserva a comemoração da patente antes de o app mostrá-la: verdadeiro só para a chamada que subiu o visto. Trava o aluno
-     * como o motor, então dois aparelhos entram em fila.
+     * Reserva a comemoração da patente antes de o app mostrá-la: devolve a patente só à chamada que subiu o visto, do mesmo XP
+     * que marcou. Trava o aluno como o motor, então dois aparelhos entram em fila.
      */
     public Comemoracao comemorarPatente(UUID alunoId) {
         alunos.buscarParaAlterar(alunoId).filter(a -> !a.isAnonimizado())
                 .orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado."));
         GamificacaoAluno estado = consultoria().isGamificacaoAtiva() ? estados.findById(alunoId).orElse(null) : null;
-        boolean comemorar = estado != null && patenteNova(estado) != null;
-        if (comemorar) {
+        PatenteNova nova = estado == null ? null : patenteNova(estado);
+        if (nova != null) {
             estado.verPatente(estado.getXpTotal());
         }
-        return new Comemoracao(comemorar);
+        return new Comemoracao(nova);
     }
 
     private static PatenteNova patenteNova(GamificacaoAluno estado) {
