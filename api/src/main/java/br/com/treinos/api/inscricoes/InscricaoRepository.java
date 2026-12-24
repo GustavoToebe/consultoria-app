@@ -106,6 +106,9 @@ public interface InscricaoRepository extends JpaRepository<Inscricao, UUID>, Jpa
 
     Optional<Inscricao> findByPedidoId(UUID pedidoId);
 
+    /** A inscrição em atendimento mais nova com este WhatsApp (já no formato gravado). */
+    Optional<Inscricao> findFirstByWhatsappAndSituacaoInOrderByCriadaEmDesc(String whatsapp, Collection<SituacaoInscricao> situacoes);
+
     /** Inscrições da consultoria recebidas desde {@code inicio} (teto diário do link público). */
     long countByOrigemCadastroAndCriadaEmAfter(Crm.OrigemCadastro origemCadastro, Instant inicio);
 

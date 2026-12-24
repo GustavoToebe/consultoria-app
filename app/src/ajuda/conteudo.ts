@@ -608,6 +608,7 @@ const TREINADOR: Guia = {
       soComVitrine: true,
       itens: [
         { titulo: 'Vitrine', texto: 'Fica no menu lateral, grupo Vendas (no celular, pela busca). Serve para mostrar aos alunos itens da consultoria (planilhas, roupas, produtos), com nome, descrição, tipo (digital ou físico), preço, preço especial com data final, cupom, link e foto. Até 30 itens; para criar outro no teto é preciso excluir um (desativar não libera vaga). "Item ativo" desligado esconde o item dos alunos sem apagar. Subir/Descer muda a ordem. O preço especial vale até o fim do dia escolhido e depois o item volta ao preço normal sozinho. O app não vende nem cobra pela vitrine: o link abre fora do app. Quem vê: perfil com "Vitrine: ver"; quem edita: "Vitrine: alterar".' },
+        { titulo: 'Perfil profissional', texto: 'Na Vitrine, em **Perfil profissional**, preencha nome, apresentação, formação, especialidades e como você atende (online ou presencial, com cidade e UF). Preço, avaliação inicial, foto, WhatsApp e registro são opcionais. Salve, confira a prévia e toque em **Publicar perfil**. **Retirar do ar** tira o perfil da busca na hora, e **Excluir perfil** apaga os dados e a foto. Mostrar os planos da consultoria pede a permissão de ver o Financeiro, e o preço deles só aparece se o formulário de inscrição padrão mostrar preço. O selo **Registro conferido** só aparece depois da conferência pela equipe da Overtraining, e sai se você mudar o nome ou o registro.' },
       ],
     },
     {

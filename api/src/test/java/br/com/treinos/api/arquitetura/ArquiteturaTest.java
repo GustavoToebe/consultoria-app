@@ -166,6 +166,8 @@ class ArquiteturaTest {
             "br.com.treinos.api.fotos.FotoRemocaoRepositorio",
             "br.com.treinos.api.inscricoes.InscricaoBusca",
             "br.com.treinos.api.vitrine.VitrinePublicaRepositorio",
+            // V290: busca pública de profissionais, entre consultorias (só perfil publicado; junções por consultoria_id)
+            "br.com.treinos.api.profissionais.ProfissionaisBusca",
             "br.com.treinos.api.pagamentos.VerificacaoDasCredenciais",
             "br.com.treinos.api.pagamentos.AvisoDePagamentoRepositorio",
             "br.com.treinos.api.pagamentos.FilaDeCancelamentoAsaas",
@@ -204,7 +206,7 @@ class ArquiteturaTest {
      */
     private static final Set<String> CONTROLLERS_PUBLICOS = Set.of("AuthController", "ConvitePublicoController",
             "MarcaPublicaController", "ConviteEquipePublicoController", "ConfiguracaoPublicaController",
-            "InscricaoPublicaController", "AnamnesePublicaController", "AvisoInfinitePayController", "AvisoKiwifyController", "AvisoAsaasController", "TermosPublicoController", "VitrinePublicaController", "MarketplaceController",
+            "InscricaoPublicaController", "AnamnesePublicaController", "AvisoInfinitePayController", "AvisoKiwifyController", "AvisoAsaasController", "TermosPublicoController", "VitrinePublicaController", "MarketplaceController", "ProfissionaisPublicosController",
             "WhatsAppWebhookController",
             // Página pública do contrato do responsável (V109): código no corpo, nunca no caminho; marca e título só com o link, texto e PDF só
             // com o CPF do responsável conferido; limite por IP e por código nos erros de CPF (LimiteTentativas); 503 com a chave desligada.
@@ -344,6 +346,11 @@ class ArquiteturaTest {
                             if (c.getSimpleName().equals("GoogleAgendaController") && m.getName().equals("desconectar")
                                     && m.isAnnotatedWith(PreAuthorize.class)
                                     && m.getAnnotationOfType(PreAuthorize.class).value().equals("hasRole('TREINADOR')"))
+                                return;
+                            // Só este método: apagar o próprio perfil profissional (sempre o da sessão) não depende de permissão.
+                            if (c.getSimpleName().equals("PerfilProfissionalController") && m.getName().equals("excluir")
+                                    && m.isAnnotatedWith(PreAuthorize.class)
+                                    && m.getAnnotationOfType(PreAuthorize.class).value().equals("hasRole('TREINADOR') and !hasAuthority('SUPORTE')"))
                                 return;
                             if (!m.isAnnotatedWith(PreAuthorize.class)
                                     || !m.getAnnotationOfType(PreAuthorize.class).value().contains("hasAuthority('PERM_"))

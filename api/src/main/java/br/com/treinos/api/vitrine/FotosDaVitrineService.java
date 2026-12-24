@@ -104,7 +104,8 @@ public class FotosDaVitrineService {
         return new NaoEncontradoException("Foto não encontrada.");
     }
 
-    private static byte[] limpar(byte[] recebido) {
+    /** A regra da foto pública: só JPEG, sem metadados, até {@value #BYTES_MAXIMO} bytes. Também a do perfil profissional. */
+    public static byte[] limpar(byte[] recebido) {
         if (recebido == null || recebido.length == 0) {
             throw FotoException.invalida();
         }
