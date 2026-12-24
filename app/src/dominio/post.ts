@@ -1,4 +1,4 @@
-import type { CoresDoPost, DadosDoPost, DocumentoDoPost, PaginaDoPost, Post, TextoGerado } from '../api/posts';
+import type { CoresDoPost, DadosDoPost, DocumentoDoPost, PaginaDoPost, TextoGerado } from '../api/posts';
 import type { Marca } from '../api/tipos';
 import { contraste, textoSobre } from '../tema/tokens';
 import { ajustarTexto, ALTURAS, escreveNaFonte, FORMATOS_DA_ARTE, LARGURA_DA_ARTE, limparTexto, type Arte, type ElementoDaArte, type FonteDaArte, type FormatoDaArte, type TextoDaArte } from './arte';
@@ -56,6 +56,12 @@ export const mesmasCores = (a: CoresDoPost, b: CoresDoPost) =>
 
 export const novaPagina = (mudanca: Partial<PaginaDoPost> = {}): PaginaDoPost =>
   ({ titulo: '', texto: '', textoAlternativo: '', fundo: 'LISO', imagemId: null, foco: 'CENTRO', posicao: 'MEIO', ...mudanca });
+
+/** `mexida`: a pessoa mudou esta página nesta tela; só aí o "Confira a página" aparece. `dadosDoPost` não a envia. */
+export interface PaginaEmEdicao extends PaginaDoPost { mexida?: boolean }
+export interface PostEmEdicao extends DadosDoPost { documento: Omit<DocumentoDoPost, 'paginas'> & { paginas: PaginaEmEdicao[] } }
+
+export const NOME_DO_POST_NOVO = 'Novo post';
 
 /** Rascunho novo, com a marca da consultoria. */
 export function novoPost(marca: MarcaDoPost, base: { titulo: string; objetivo?: string; publico?: string; legenda?: string; paginas?: Partial<PaginaDoPost>[] }): DadosDoPost {
@@ -233,16 +239,18 @@ export const dadosDoPost = (p: DadosDoPost): DadosDoPost => ({
   legenda: p.legenda?.trim() || null,
   documento: {
     ...p.documento,
+    // Campo a campo, na ordem de `novaPagina`: o que é só da tela não vai junto.
     paginas: p.documento.paginas.map((x) => ({
-      ...x, titulo: x.titulo.trim(), texto: x.texto.trim(), textoAlternativo: x.textoAlternativo.trim(), imagemId: x.fundo === 'IMAGEM' ? x.imagemId : null,
+      titulo: x.titulo.trim(), texto: x.texto.trim(), textoAlternativo: x.textoAlternativo.trim(),
+      fundo: x.fundo, imagemId: x.fundo === 'IMAGEM' ? x.imagemId : null, foco: x.foco, posicao: x.posicao,
     })),
   },
 });
-export const postAlterado = (rascunho: DadosDoPost, salvo: Post): boolean =>
+export const postAlterado = (rascunho: DadosDoPost, salvo: DadosDoPost): boolean =>
   JSON.stringify(dadosDoPost(rascunho)) !== JSON.stringify(dadosDoPost(rascunhoDe(salvo)));
 
 /** Cada página em ordem fixa de chaves: a comparação acima é por texto. */
-export const rascunhoDe = (p: Post): DadosDoPost => ({
+export const rascunhoDe = (p: DadosDoPost): DadosDoPost => ({
   titulo: p.titulo, objetivo: p.objetivo, publico: p.publico, legenda: p.legenda,
   documento: {
     formato: p.documento.formato, fonte: p.documento.fonte,

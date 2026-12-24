@@ -1,12 +1,12 @@
-import { ArrowLeft, ArrowRight, Copy, Plus, Trash2, TriangleAlert } from 'lucide-react-native';
+import { Plus, TriangleAlert } from 'lucide-react-native';
 import { useEffect, useRef } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import type { DocumentoDoPost } from '../../api/posts';
+import { ALTURAS, LARGURA_DA_ARTE } from '../../dominio/arte';
 import { PAGINAS_MAXIMAS, type MarcaDoPost } from '../../dominio/post';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
-import { Botao } from '../../ui/Botao';
+import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { coresDaEdicao } from '../../ui/selecao';
 import { sobre } from '../../ui/sobre';
@@ -15,46 +15,67 @@ import { PreviaDaPagina } from './PreviaDaPagina';
 
 const LARGURA = 72;
 /** A miniatura com a borda dela, a folga e o contorno do item. */
-const LARGURA_DO_ITEM = LARGURA + 2 + 2 * espaco(0.5) + 4;
+const larguraDoItem = (miniatura: number) => miniatura + 2 + 2 * espaco(0.5) + 4;
+/** A coluna com a miniatura no mínimo e o lugar da barra de rolagem. */
+export const LARGURA_DA_COLUNA_DE_PAGINAS = larguraDoItem(LARGURA) + espaco(1.5);
+/** Quanto a miniatura em pé pode crescer com o que sobra na mesa. */
+const CRESCE_ATE = 48;
 
-/** Todas as páginas na ordem do arquivo, com o número, o alerta das que têm problema e as ações da escolhida. */
-export function TiraDePaginas({ documento, atual, comProblema, marca, travada, baixar, aoEscolher, aoMover, aoDuplicar, aoApagar, aoAdicionar }: {
+/** Todas as páginas na ordem do arquivo, com o número e o alerta das que têm problema: em coluna ao lado da prévia (com `altura`) ou deitada embaixo dela. */
+export function TiraDePaginas({ documento, atual, comProblema, marca, altura, sobra = 0, travada, baixar, aoEscolher, aoAdicionar }: {
   documento: DocumentoDoPost;
   atual: number;
   comProblema: readonly boolean[];
   marca: MarcaDoPost;
-  /** Por que a ordem não muda agora (a imagem ainda está subindo); `null` libera. */
+  /** Em pé, com esta altura no máximo; sem ela, deitada. */
+  altura?: number;
+  /** O que sobra na largura da mesa: em pé, a miniatura cresce com ele. */
+  sobra?: number;
+  /** Por que não dá para incluir página agora (a imagem ainda está subindo); `null` libera. */
   travada: string | null;
   baixar: (imagemId: string) => Promise<Blob>;
   aoEscolher: (i: number) => void;
-  aoMover: (sentido: -1 | 1) => void;
-  aoDuplicar: () => void;
-  aoApagar: () => void;
   aoAdicionar: () => void;
 }) {
-  const { cores } = useTema();
+  const { cores, modo, preferencias } = useTema();
+  const emPe = altura !== undefined;
+  const cresce = emPe ? Math.min(CRESCE_ATE, sobra) : 0;
+  const miniatura = LARGURA + cresce;
+  const doItem = { width: larguraDoItem(miniatura) };
   const total = documento.paginas.length;
-  const cheio = total >= PAGINAS_MAXIMAS ? `O post tem até ${PAGINAS_MAXIMAS} páginas.` : null;
+  const cheio = total >= PAGINAS_MAXIMAS;
   const rolagem = useRef<ScrollView>(null);
+  // A borda da miniatura, a folga e o contorno do item, e a linha do número.
+  const passo = emPe ? (miniatura * ALTURAS[documento.formato]) / LARGURA_DA_ARTE + 14 + espaco(3) : doItem.width + espaco(1);
   // A página nova ou movida pode estar fora da tira: ela vem para a vista sem mexer na rolagem da tela.
   useEffect(() => {
-    const x = atual * (LARGURA_DO_ITEM + espaco(1)) - LARGURA_DO_ITEM;
-    rolagem.current?.scrollTo({ x: Math.max(0, x), animated: false });
-  }, [atual, total]);
+    const lugar = Math.max(0, (atual - 1) * passo);
+    rolagem.current?.scrollTo({ x: emPe ? 0 : lugar, y: emPe ? lugar : 0, animated: false });
+  }, [atual, total, emPe, passo]);
   const edicao = coresDaEdicao(cores);
+  // Em pé, ela termina junto com a página ao lado: a marca diz isso ao guarda de rolagem interna (e2e).
+  const fina = { dataSet: { rolagemFina: modo === 'ESCURO' && !preferencias.barrasEscuras ? 'clara' : 'tema', ...(emPe && { rolagemNaAlturaDoVizinho: 'sim' }) } } as object;
+  const adicionar = (
+    <View style={emPe ? [estilos.maisEmPe, doItem] : estilos.maisDeitado}>
+      <IconeBotao moldura Icone={Plus} rotulo="Adicionar página" dica="Adicionar página" cor={cores.acao} aoTocar={aoAdicionar}
+        desabilitado={travada !== null || cheio} motivo={travada ?? `O post tem até ${PAGINAS_MAXIMAS} páginas.`} />
+      {cheio ? <Texto variante="pequeno" style={estilos.limite}>{`Até ${PAGINAS_MAXIMAS} páginas.`}</Texto> : null}
+    </View>
+  );
   return (
-    <View style={estilos.bloco}>
-      <ScrollView ref={rolagem} horizontal showsHorizontalScrollIndicator={Platform.OS === 'web'} contentContainerStyle={estilos.tira}>
-        <View role="list" aria-label="Páginas do post" style={estilos.tira}>
+    <View style={emPe ? { width: LARGURA_DA_COLUNA_DE_PAGINAS + cresce, maxHeight: altura } : estilos.deitada}>
+      <ScrollView ref={rolagem} horizontal={!emPe} style={emPe ? estilos.rolagemEmPe : null} contentContainerStyle={emPe ? null : estilos.linha}
+        showsHorizontalScrollIndicator={Platform.OS === 'web'} {...fina}>
+        <View role="list" aria-label="Páginas do post" style={emPe ? estilos.coluna : estilos.linha}>
           {documento.paginas.map((pagina, i) => {
             const aberta = i === atual;
             return (
-              <View role="listitem" key={i}>
+              <View role="listitem" key={i} style={doItem}>
                 <Pressable accessibilityRole="button" aria-current={aberta ? 'page' : undefined} accessibilityState={{ selected: aberta }}
                   accessibilityLabel={`Página ${i + 1} de ${total}${aberta ? ', aberta' : ''}${comProblema[i] ? ', com alerta' : ''}`} onPress={() => aoEscolher(i)}
                   style={(estado) => [estilos.pagina, { borderColor: aberta ? edicao.borda : sobre(estado) ? cores.bordaCampo : 'transparent', backgroundColor: aberta ? edicao.fundo : 'transparent' }]}>
-                  <View aria-hidden importantForAccessibility="no-hide-descendants" style={[estilos.miniatura, { borderColor: cores.divisor }]}>
-                    <PreviaDaPagina documento={documento} pagina={pagina} marca={marca} largura={LARGURA} nome={`Página ${i + 1}`} baixar={baixar} />
+                  <View aria-hidden importantForAccessibility="no-hide-descendants" style={[estilos.miniatura, { width: miniatura + 2, borderColor: cores.divisor }]}>
+                    <PreviaDaPagina documento={documento} pagina={pagina} marca={marca} largura={miniatura} nome={`Página ${i + 1}`} baixar={baixar} />
                   </View>
                   <View aria-hidden style={estilos.numero}>
                     {comProblema[i] ? <TriangleAlert size={14} color={cores.atencao} strokeWidth={2.25} /> : null}
@@ -65,27 +86,23 @@ export function TiraDePaginas({ documento, atual, comProblema, marca, travada, b
             );
           })}
         </View>
+        {emPe ? null : adicionar}
       </ScrollView>
-      <View style={estilos.acoes}>
-        <View style={estilos.icones}>
-          <IconeBotao Icone={ArrowLeft} rotulo="Mover página para antes" aoTocar={() => aoMover(-1)} desabilitado={travada !== null || atual === 0} motivo={travada ?? 'Já é a primeira página.'} />
-          <IconeBotao Icone={ArrowRight} rotulo="Mover página para depois" aoTocar={() => aoMover(1)} desabilitado={travada !== null || atual === total - 1} motivo={travada ?? 'Já é a última página.'} />
-          <IconeBotao Icone={Copy} rotulo="Duplicar página" aoTocar={aoDuplicar} desabilitado={travada !== null || cheio !== null} motivo={travada ?? cheio ?? undefined} />
-          <IconeBotao Icone={Trash2} rotulo="Apagar página" cor={cores.perigo} aoTocar={aoApagar} desabilitado={travada !== null || total === 1} motivo={travada ?? 'O post precisa de uma página.'} />
-        </View>
-        <Botao rotulo="Página" rotuloAcessivel="Adicionar página" Icone={Plus} tipo="acao" aoTocar={aoAdicionar} desabilitado={travada !== null || cheio !== null} motivo={cheio ?? undefined} />
-      </View>
+      {emPe ? adicionar : null}
     </View>
   );
 }
 
 const estilos = StyleSheet.create({
-  bloco: { gap: espaco(1), alignSelf: 'stretch' },
-  tira: { flexDirection: 'row', gap: espaco(1) },
+  deitada: { alignSelf: 'stretch' },
+  rolagemEmPe: { flexGrow: 0, flexShrink: 1 },
+  linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
+  coluna: { gap: espaco(0.5) },
   pagina: { padding: espaco(0.5), borderWidth: 2, borderRadius: RAIO_CONTROLE, gap: espaco(0.5) },
-  miniatura: { borderWidth: 1, borderRadius: 6, overflow: 'hidden', width: LARGURA + 2 },
+  miniatura: { borderWidth: 1, borderRadius: 6, overflow: 'hidden' },
   numero: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: espaco(0.5) },
   forte: { fontFamily: fontes.semi },
-  acoes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: espaco(1) },
-  icones: { flexDirection: 'row' },
+  maisEmPe: { alignItems: 'center', paddingTop: espaco(1), flexShrink: 0 },
+  maisDeitado: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), minWidth: ALVO_TOQUE },
+  limite: { textAlign: 'center' },
 });

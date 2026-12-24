@@ -225,6 +225,8 @@ export const ROTAS_B: RotaDoPainel[] = [
 
   // Editor de posts (24/12): a lista e o editor na aba Página e na mais curta, a Legenda (de 2560 em diante os três painéis ficam lado a lado, sem abas).
   { arquivo: 'treinador/posts/index', nome: 'Posts', caminho: '/treinador/posts', ...posts, pronta: '12 rascunhos guardados na consultoria.' },
+  { arquivo: 'treinador/posts/[id]', nome: 'Posts · Novo', caminho: '/treinador/posts/novo', ...posts, pronta: 'Título da página',
+    faixaAceitaEm: Object.fromEntries(['1920×1080', '2560×1080', '3440×1440'].flatMap((tela) => ['aberto', 'recolhido'].map((menu) => [`${tela} · ${menu}`, 'coluna das miniaturas de um post novo: só há uma página, e a coluna enche com as que forem incluídas']))) },
   { arquivo: 'treinador/posts/[id]', nome: 'Posts · Editor', caminho: `/treinador/posts/${POST_ABERTO.id}`, ...posts, pronta: 'Título da página' },
   { arquivo: 'treinador/posts/[id]', nome: 'Posts · Editor · Legenda', caminho: `/treinador/posts/${POST_ABERTO.id}`, ...posts, pronta: 'Título da página',
     depoisDeAbrir: async (page) => { if (page.viewportSize()!.width < 2560) await page.getByRole('tab', { name: 'Legenda' }).click(); } },

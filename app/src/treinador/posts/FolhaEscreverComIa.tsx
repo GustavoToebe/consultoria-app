@@ -22,22 +22,27 @@ const PAGINAS = Array.from({ length: PAGINAS_MAXIMAS }, (_, i) => ({ valor: i + 
  * Rascunho de texto escrito com IA: mostra o consumo antes, devolve uma sugestão para revisar e só muda o post em "Usar no
  * post". A `chave` fica a mesma enquanto o pedido é o mesmo e não deu certo: repetir depois de cair a internet não cobra duas vezes.
  */
-export function FolhaEscreverComIa({ visivel, postId, rascunho, aoFechar, aoUsar }: {
-  visivel: boolean; postId: string; rascunho: DadosDoPost; aoFechar: () => void; aoUsar: (texto: TextoGerado) => void;
+export function FolhaEscreverComIa({ visivel, garantir, rascunho, aoMudar, aoFechar, aoUsar }: {
+  visivel: boolean;
+  /** O id do post no servidor, que é criado agora se ainda não existe. */
+  garantir: () => Promise<string>;
+  rascunho: DadosDoPost;
+  /** Objetivo e público são do post: ficam guardados com ele. */
+  aoMudar: (mudanca: Pick<Partial<DadosDoPost>, 'objetivo' | 'publico'>) => void;
+  aoFechar: () => void;
+  aoUsar: (texto: TextoGerado) => void;
 }) {
   const consumo = useCarregar(visivel ? 'consumo' : null, () => consumoDaEscrita());
   const [ideia, setIdeia] = useState('');
-  const [objetivo, setObjetivo] = useState<string | null>(null);
-  const [publico, setPublico] = useState<string | null>(null);
   const [paginas, setPaginas] = useState<number | null>(null);
   const [tentativa, setTentativa] = useState<{ chave: string; pedido: string } | null>(null);
   const [gerando, setGerando] = useState(false);
   const [erro, setErro] = useState<unknown>(null);
   const [pronto, setPronto] = useState<{ sugestao: TextoGerado; creditos: number } | null>(null);
 
-  // Até a pessoa mexer, valem os campos do próprio post.
+  // Até a pessoa mexer, vale o número de páginas do post.
   const pedido: Omit<PedidoDeTexto, 'chave'> = {
-    ideia: ideia.trim(), objetivo: (objetivo ?? rascunho.objetivo ?? '').trim() || null, publico: (publico ?? rascunho.publico ?? '').trim() || null,
+    ideia: ideia.trim(), objetivo: rascunho.objetivo?.trim() || null, publico: rascunho.publico?.trim() || null,
     paginas: paginas ?? rascunho.documento.paginas.length,
   };
   const campos: Record<string, string> = erro ? errosPorCampo(erro) : {};
@@ -56,7 +61,7 @@ export function FolhaEscreverComIa({ visivel, postId, rascunho, aoFechar, aoUsar
     setGerando(true);
     setErro(null);
     try {
-      setPronto(await escreverPostComIa(postId, { ...pedido, chave }));
+      setPronto(await escreverPostComIa(await garantir(), { ...pedido, chave }));
       setTentativa(null);
       consumo.recarregar();
     } catch (e) {
@@ -85,8 +90,8 @@ export function FolhaEscreverComIa({ visivel, postId, rascunho, aoFechar, aoUsar
           ) : null}
           <Campo rotulo="Ideia do post" valor={ideia} aoMudar={setIdeia} linhas={4} maxLength={LIMITES_DO_POST.ideia} erro={campos.ideia}
             ajuda="Não escreva nome, foto, resultado ou saúde de aluno: este texto vai para a IA." />
-          <Campo rotulo="Objetivo (opcional)" valor={objetivo ?? rascunho.objetivo ?? ''} aoMudar={setObjetivo} maxLength={LIMITES_DO_POST.curto} erro={campos.objetivo} />
-          <Campo rotulo="Público (opcional)" valor={publico ?? rascunho.publico ?? ''} aoMudar={setPublico} maxLength={LIMITES_DO_POST.curto} erro={campos.publico} />
+          <Campo rotulo="Objetivo (opcional)" valor={rascunho.objetivo ?? ''} aoMudar={(objetivo) => aoMudar({ objetivo })} maxLength={LIMITES_DO_POST.curto} erro={campos.objetivo} placeholder="Ex.: divulgar vagas" />
+          <Campo rotulo="Público (opcional)" valor={rascunho.publico ?? ''} aoMudar={(publico) => aoMudar({ publico })} maxLength={LIMITES_DO_POST.curto} erro={campos.publico} placeholder="Ex.: quem ainda não é aluno" />
           <EscolhaSuspensa rotulo="Número de páginas" semBusca valor={pedido.paginas} opcoes={PAGINAS} aoMudar={setPaginas} />
           {saldo ? (
             <Texto>{`${textoDoConsumo(saldo)}. A consultoria tem ${saldo.disponivel}. Se a IA falhar, nada é cobrado.`}</Texto>
