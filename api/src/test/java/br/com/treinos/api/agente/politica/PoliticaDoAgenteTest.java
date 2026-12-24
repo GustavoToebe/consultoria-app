@@ -33,6 +33,9 @@ class PoliticaDoAgenteTest {
         assertThat(Arrays.stream(OperacaoDoAgente.values()).map(o -> String.join(" ", o.nome(), o.tipo().name(), o.escopo().name(),
                 o.sensibilidade().name(), String.valueOf(o.chave()), String.join("+", o.permissoes())))).containsExactly(
                 "buscar_ajuda CONSULTA NENHUM GERAL null AGENTE_USAR",
+                "indice_das_fontes CONSULTA NENHUM GERAL null AGENTE_USAR",
+                "buscar_nas_fontes CONSULTA NENHUM GERAL null AGENTE_USAR",
+                "ler_parte_da_fonte CONSULTA NENHUM GERAL null AGENTE_USAR",
                 "buscar_alunos CONSULTA CONSULTORIA_COM_CARTEIRA GERAL null AGENTE_USAR+ALUNO_LER",
                 "oferecer_conversa_do_aluno CONSULTA CONSULTORIA_COM_CARTEIRA GERAL null AGENTE_USAR+ALUNO_LER",
                 "ver_desafios CONSULTA CONSULTORIA_COM_CARTEIRA GERAL null AGENTE_USAR+TREINO_LER",

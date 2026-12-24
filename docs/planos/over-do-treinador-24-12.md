@@ -80,6 +80,8 @@ Em segundo plano ficam o resumo, as perguntas, as sugestões e a leitura de imag
 - **Medida dos 30 casos:** teste fixo, com material fictício, procurando só com as palavras da própria pergunta (pior caso, sem ajuda do modelo);
   acerto = trecho certo entre os 5 primeiros. Abaixo de 85%, paro e trago a alternativa (busca por vetor) com o custo. Medir com o modelo real
   precisa de uma chave de teste e custa cerca de US$ 0,20.
+- Medido em 24/12 (A2, `BuscaNasFontesIntegrationTest`): 30 de 30. Leitura otimista: material fictício curto (63 trechos) e perguntas
+  com palavras próximas às do trecho; falta conferir com material real.
 
 ## Sugestões (A3): de onde vêm e quando aparecem
 | Origem | Conta | Mínimo para sugerir | Custo |

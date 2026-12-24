@@ -2,11 +2,13 @@ package br.com.treinos.api.agente.fontes;
 
 import br.com.plataforma.comum.web.ApiError;
 import br.com.plataforma.comum.web.ConflictException;
+import br.com.treinos.api.agente.AgenteDtos;
 import br.com.treinos.api.agente.AgenteProperties;
 import br.com.treinos.api.agente.CreditosDoAgente;
 import br.com.treinos.api.agente.CustoDoAgente;
 import br.com.treinos.api.agente.SuspensaoDoAgente;
 import br.com.treinos.api.agente.UsoDoProvedor;
+import br.com.treinos.api.agente.ferramentas.ContextoDoAgente;
 import br.com.treinos.api.agente.fontes.AgenteFonte.Situacao;
 import br.com.treinos.api.agente.fontes.AgenteFonte.Tarefa;
 import br.com.treinos.api.agente.fontes.AgenteFonte.Tipo;
@@ -211,6 +213,25 @@ public class FontesDoAgente {
     public void excluir(UUID id) {
         fontes.delete(fonte(id));
         auditoria.registrarEvento("AGENTE_FONTE_EXCLUIDA", "AGENTE_FONTE", id, "Excluiu uma fonte do assistente.");
+    }
+
+    /** As citações de uma resposta com o que há hoje de cada trecho citado (fonte excluída = só o número). */
+    @Transactional(readOnly = true)
+    public List<AgenteDtos.Citacao> citacoes(List<ContextoDoAgente.Citavel> citadas) {
+        if (citadas.isEmpty()) return List.of();
+        Map<UUID, AgenteFonteTrecho> lidos = trechos.findAllById(citadas.stream().map(ContextoDoAgente.Citavel::trechoId).toList())
+                .stream().collect(Collectors.toMap(t -> t.id, t -> t));
+        Map<UUID, AgenteFonte> de = fontes.findAllById(citadas.stream().map(ContextoDoAgente.Citavel::fonteId).toList())
+                .stream().collect(Collectors.toMap(x -> x.id, x -> x));
+        List<AgenteDtos.Citacao> citacoes = new ArrayList<>();
+        for (var citada : citadas) {
+            AgenteFonteTrecho t = lidos.get(citada.trechoId());
+            AgenteFonte x = t == null ? null : de.get(t.fonteId);
+            int numero = citacoes.size() + 1;
+            citacoes.add(x == null ? new AgenteDtos.Citacao(numero, null, null, null, null, null)
+                    : new AgenteDtos.Citacao(numero, x.id, t.id, x.nome, t.titulo, t.pagina));
+        }
+        return citacoes;
     }
 
     // ---------- o que o processador também usa ----------

@@ -27,6 +27,10 @@ import static br.com.treinos.api.agente.politica.OperacaoDoAgente.Tipo.PROPOSTA;
 public enum OperacaoDoAgente {
 
     BUSCAR_AJUDA("buscar_ajuda", CONSULTA, NENHUM, GERAL, null),
+    // fontes do treinador: a ferramenta só libera a quem vê a tela Fontes (uma de três permissões, que a linha não sabe dizer)
+    INDICE_DAS_FONTES("indice_das_fontes", CONSULTA, NENHUM, GERAL, null),
+    BUSCAR_NAS_FONTES("buscar_nas_fontes", CONSULTA, NENHUM, GERAL, null),
+    LER_PARTE_DA_FONTE("ler_parte_da_fonte", CONSULTA, NENHUM, GERAL, null),
     BUSCAR_ALUNOS("buscar_alunos", CONSULTA, CONSULTORIA_COM_CARTEIRA, GERAL, null, "ALUNO_LER"),
     OFERECER_CONVERSA_DO_ALUNO("oferecer_conversa_do_aluno", CONSULTA, CONSULTORIA_COM_CARTEIRA, GERAL, null, "ALUNO_LER"),
     VER_DESAFIOS("ver_desafios", CONSULTA, CONSULTORIA_COM_CARTEIRA, GERAL, null, "TREINO_LER"),

@@ -135,6 +135,8 @@ class ArquiteturaTest {
             "br.com.treinos.api.agente.SuspensaoDoAgente",
             // V360: fila das fontes do Over (FOR UPDATE SKIP LOCKED) e retenção dos bytes temporários; consultoria_id em tudo
             "br.com.treinos.api.agente.fontes.FilaDasFontes",
+            // A2: busca textual do PostgreSQL nas fontes (to_tsquery); consultoria_id nas duas tabelas
+            "br.com.treinos.api.agente.fontes.BuscaNasFontes",
             "br.com.treinos.api.auth.CadastroPendenteRepositorio",
             // V139: código de 6 dígitos do aluno por e-mail (tabela global, só o hash; consultoria descoberta pelo usuário)
             "br.com.treinos.api.auth.CodigoLoginEmailRepositorio",

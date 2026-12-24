@@ -77,14 +77,25 @@ public final class AgenteDtos {
     public record Creditos(long consumidos, long disponivelTotal, long disponivelMensal, long saldoAvulso, int percentualDisponivel) {
     }
 
+    /**
+     * O trecho de fonte por trás do "[numero]" do texto. Fonte excluída depois: só o número, o resto nulo. O texto do trecho vem de
+     * {@code GET /agente/fontes/{fonteId}}, pelo {@code trechoId}.
+     */
+    public record Citacao(int numero, UUID fonteId, UUID trechoId, String fonte, String titulo, Integer pagina) {
+        @Override
+        public String toString() {
+            return "Citacao[" + numero + "]";
+        }
+    }
+
     /** Resposta do assistente a uma mensagem. {@code proposta} nula = ele não propôs alteração. */
-    public record RespostaDoAgente(UUID mensagemId, String resposta, PropostaDoPlano proposta, AlunoSugerido alunoSugerido,
-                                   Creditos creditos) {
+    public record RespostaDoAgente(UUID mensagemId, String resposta, List<Citacao> citacoes, PropostaDoPlano proposta,
+                                   AlunoSugerido alunoSugerido, Creditos creditos) {
     }
 
     /** {@code oculta}: o acesso de hoje não mostra a conversa; {@code texto} vem vazio. */
-    public record MensagemDaConversa(UUID id, String papel, String texto, Instant criadoEm, PropostaDoPlano proposta,
-                                     boolean oculta) {
+    public record MensagemDaConversa(UUID id, String papel, String texto, List<Citacao> citacoes, Instant criadoEm,
+                                     PropostaDoPlano proposta, boolean oculta) {
     }
 
     public record ConversaDetalhe(UUID id, UUID alunoContextoId, List<MensagemDaConversa> mensagens) {

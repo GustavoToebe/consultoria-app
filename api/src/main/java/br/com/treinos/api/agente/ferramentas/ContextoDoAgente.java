@@ -36,6 +36,12 @@ public final class ContextoDoAgente {
     public static final int ANEXOS_POR_MENSAGEM = 10;
     static final int CONSIDERACOES_POR_MENSAGEM = 10;
 
+    /** Trecho de fonte que foi ao provedor nesta mensagem: a única coisa que uma citação pode apontar. */
+    public record Citavel(UUID fonteId, UUID trechoId) {
+    }
+
+    private final Map<String, Citavel> citaveis = new LinkedHashMap<>();
+    private final List<Citavel> citacoes = new ArrayList<>();
     private final List<ObjectNode> anexos = new ArrayList<>();
     private int anexados;
     private boolean leuSaude;
@@ -128,6 +134,30 @@ public final class ContextoDoAgente {
     public void anexar(ObjectNode... blocos) {
         anexos.addAll(List.of(blocos));
         anexados++;
+    }
+
+    /** Bloco {@code search_result} que vai no resultado da ferramenta em execução; não conta como arquivo. */
+    public void enviarTrecho(ObjectNode bloco) {
+        anexos.add(bloco);
+    }
+
+    /** A chave ({@code source}) que o modelo recebe no lugar do identificador do trecho; o mesmo trecho mantém a chave. */
+    public String citavel(UUID fonteId, UUID trechoId) {
+        Citavel novo = new Citavel(fonteId, trechoId);
+        String chave = citaveis.entrySet().stream().filter(c -> c.getValue().equals(novo)).map(Map.Entry::getKey).findFirst()
+                .orElseGet(() -> "trecho-" + (citaveis.size() + 1));
+        citaveis.put(chave, novo);
+        return chave;
+    }
+
+    /** Nulo = chave que o servidor não enviou nesta mensagem. */
+    public Citavel citado(String chave) {
+        return citaveis.get(chave);
+    }
+
+    /** As citações da resposta, na ordem dos números: a primeira é a "[1]". */
+    public List<Citavel> citacoes() {
+        return citacoes;
     }
 
     List<ObjectNode> retirarAnexos() {

@@ -1,6 +1,7 @@
 package br.com.treinos.api.agente;
 
 import br.com.treinos.api.agente.AgenteDtos.Alteracao;
+import br.com.treinos.api.agente.AgenteDtos.Citacao;
 import br.com.treinos.api.agente.AgenteDtos.ConversaDetalhe;
 import br.com.treinos.api.agente.AgenteDtos.ConversaResumo;
 import br.com.treinos.api.agente.AgenteDtos.Creditos;
@@ -11,6 +12,8 @@ import br.com.treinos.api.agente.AcessoDaConversa.Proveniencia;
 import br.com.treinos.api.agente.CreditosDoAgente.Reserva;
 import br.com.treinos.api.agente.ferramentas.CatalogoDeFerramentas;
 import br.com.treinos.api.agente.ferramentas.ContextoDoAgente;
+import br.com.treinos.api.agente.ferramentas.ContextoDoAgente.Citavel;
+import br.com.treinos.api.agente.fontes.FontesDoAgente;
 import br.com.treinos.api.agente.identidade.MemoriaDoAgente;
 import br.com.treinos.api.agente.politica.OperacaoDoAgente;
 import br.com.plataforma.comum.web.ConflictException;
@@ -41,9 +44,11 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -76,6 +81,9 @@ public class AgenteService {
     /** A referência do turno ({@code ref-1}) não diz nada à pessoa: sai da resposta, sozinha ou entre parênteses. */
     private static final Pattern REFERENCIA = Pattern.compile(
             "(?i)[ \\t]*(?:[(\\[`]\\s*ref-\\d+(?:\\s*,\\s*ref-\\d+)*\\s*[)\\]`]|\\bref-\\d+\\b)");
+    /** "[3]", "[1, 2]": número de citação é o servidor que escreve. */
+    private static final Pattern NUMERO_DE_CITACAO =
+            Pattern.compile("[ \\t]*\\[\\s*\\d{1,3}(?:\\s*[,;–-]\\s*\\d{1,3})*\\s*]");
     /** Ferramentas por rodada: o resto recebe erro (todo tool_use precisa de um resultado) sem ser executado. */
     static final int FERRAMENTAS_MAXIMAS_POR_RODADA = 8;
     static final String TEXTO_SEM_SALDO = "Parei aqui: os créditos de IA da consultoria acabaram.";
@@ -101,11 +109,14 @@ public class AgenteService {
     private final JsonMapper json;
     private final ClassificadorDeAssunto classificador;
     private final SuspensaoDoAgente suspensao;
+    private final FontesDoAgente fontes;
 
     public AgenteService(AgenteProperties propriedades, ProvedorDoAgente provedor, CreditosDoAgente creditos, CatalogoDeFerramentas catalogo,
                          ConversasDoAgente conversas, MemoriaDoAgente memoria, RascunhosDoAgente rascunhos,
                          PropostasDoAgente propostas, AcessoDaConversa acesso, LimiteTentativas limite, AlunoService alunos, AlunosDoEscopo escopo, JsonMapper json,
-                         ClassificadorDeAssunto classificador, SuspensaoDoAgente suspensao, AlunoRepository cadastro, SaudeNaIa saudeNaIa) {
+                         ClassificadorDeAssunto classificador, SuspensaoDoAgente suspensao, AlunoRepository cadastro, SaudeNaIa saudeNaIa,
+                         FontesDoAgente fontes) {
+        this.fontes = fontes;
         this.cadastro = cadastro;
         this.saudeNaIa = saudeNaIa;
         this.propriedades = propriedades;
@@ -174,7 +185,10 @@ public class AgenteService {
                 // resposta ainda em branco (turno em andamento) não tem o que esconder: o app sabe que o pedido chegou
                 .map(m -> {
                     boolean oculta = !visivel && !m.getTexto().isBlank();
-                    return new MensagemDaConversa(m.getId(), m.getPapel(), oculta ? "" : m.getTexto(), m.getCriadoEm(),
+                    // quem não vê a conversa não vê nem de onde a resposta saiu
+                    List<Citacao> citacoes = !visivel || m.getCitacoes() == null ? List.of()
+                            : fontes.citacoes(List.of(json.readValue(m.getCitacoes(), Citavel[].class)));
+                    return new MensagemDaConversa(m.getId(), m.getPapel(), oculta ? "" : m.getTexto(), citacoes, m.getCriadoEm(),
                             doMensagem.get(m.getId()), oculta);
                 }).toList());
     }
@@ -297,7 +311,7 @@ public class AgenteService {
                         Duration.ofNanos(limiteDeTempo - System.nanoTime()), dePlano);
                 var r = provedor.completar(pedido);
                 gasto = gasto.add(CustoDoAgente.usd(r.uso(), dePlano, propriedades));
-                resposta = textoDe(r.conteudo());
+                resposta = textoDe(r.conteudo(), ctx);
                 if ("refusal".equals(r.paradaPor())) {
                     resposta = TEXTO_DA_RECUSA;
                     resultado = AgenteMensagem.Resultado.RECUSADA;
@@ -355,6 +369,7 @@ public class AgenteService {
                 resultado = AgenteMensagem.Resultado.BLOQUEADA;
             }
         }
+        if (resultado != AgenteMensagem.Resultado.RESPONDIDA) ctx.citacoes().clear(); // texto fixo do servidor não cita nada
         long cobrado = concluir(turno, entregue, false, ctx, resultado, inicio, gasto.add(classificacao));
         if (bloqueio != null) suspensao.registrarBloqueio(conversaId, bloqueio.name());
         if (resultado == AgenteMensagem.Resultado.ABUSO) tratarAbuso(conversaId, usuarioId);
@@ -366,12 +381,13 @@ public class AgenteService {
             } catch (RuntimeException e) {
                 LOG.warn("Falha ao gravar a proposta: {}", e.getClass().getSimpleName()); // só a classe: a mensagem pode ter dado
                 entregue = TEXTO_SEM_PROPOSTA; // já cobrado: a resposta não pode anunciar um cartão que não existe
+                ctx.citacoes().clear();
                 conversas.reescrever(turno.mensagemDoAssistenteId(), entregue);
             }
         }
         var s = creditos.saldo();
         // nada foi alterado: o que houver a mudar está na proposta, à espera da pessoa
-        return new RespostaDoAgente(turno.mensagemDoAssistenteId(), entregue, proposta, respondida ? ctx.alunoSugerido() : null,
+        return new RespostaDoAgente(turno.mensagemDoAssistenteId(), entregue, fontes.citacoes(ctx.citacoes()), proposta, respondida ? ctx.alunoSugerido() : null,
                 new Creditos(cobrado, s.disponivelTotal(), s.disponivelMensal(), s.saldoAvulso(), s.percentualDisponivel()));
     }
 
@@ -432,7 +448,10 @@ public class AgenteService {
         ArrayNode ms = json.createArrayNode();
         for (AgenteMensagem m : historico) {
             if (m.getTexto().isBlank()) continue; // turno que falhou antes de responder
-            ms.addObject().put("role", AgenteMensagem.USUARIO.equals(m.getPapel()) ? "user" : "assistant").put("content", m.getTexto());
+            boolean daPessoa = AgenteMensagem.USUARIO.equals(m.getPapel());
+            // os números das respostas antigas não voltam: nesta mensagem não apontam para nada
+            ms.addObject().put("role", daPessoa ? "user" : "assistant")
+                    .put("content", daPessoa ? m.getTexto() : NUMERO_DE_CITACAO.matcher(m.getTexto()).replaceAll(""));
         }
         String foco = alunoEmFoco == null ? "" : "[Aluno em foco: " + ctx.referencias().de(alunoEmFoco) + "]\n";
         // preferência é dado, não instrução: vai aqui, envelopada, e nunca no system
@@ -460,7 +479,10 @@ public class AgenteService {
             } else {
                 // imagem e documento só existem nesta mensagem: a conversa guarda o texto, nunca o resultado de ferramenta
                 ArrayNode blocos = res.putArray("content");
-                blocos.addObject().put("type", "text").put("text", r.conteudo());
+                // o resultado de busca vai sozinho: search_result não se mistura com outro tipo de bloco
+                if (!"search_result".equals(r.anexos().getFirst().path("type").asText(""))) {
+                    blocos.addObject().put("type", "text").put("text", r.conteudo());
+                }
                 r.anexos().forEach(blocos::add);
             }
             if (r.erro()) res.put("is_error", true);
@@ -475,10 +497,29 @@ public class AgenteService {
         return false;
     }
 
-    private static String textoDe(ArrayNode conteudo) {
+    /**
+     * O texto da resposta, com o número no ponto de cada citação. Só vale citação presa a um trecho enviado nesta mensagem; número
+     * escrito à mão pelo modelo sai.
+     */
+    private static String textoDe(ArrayNode conteudo, ContextoDoAgente ctx) {
+        ctx.citacoes().clear();
         StringBuilder sb = new StringBuilder();
         for (JsonNode b : conteudo) {
-            if ("text".equals(b.path("type").asText(""))) sb.append(b.path("text").asText(""));
+            if (!"text".equals(b.path("type").asText(""))) continue;
+            String texto = NUMERO_DE_CITACAO.matcher(b.path("text").asText("")).replaceAll("");
+            Set<Integer> numeros = new LinkedHashSet<>();
+            for (JsonNode c : b.path("citations")) {
+                if (!"search_result_location".equals(c.path("type").asText(""))) continue;
+                Citavel citado = ctx.citado(c.path("source").asText(""));
+                if (citado == null) continue;
+                if (!ctx.citacoes().contains(citado)) ctx.citacoes().add(citado);
+                numeros.add(ctx.citacoes().indexOf(citado) + 1);
+            }
+            int fim = texto.stripTrailing().length();
+            sb.append(texto, 0, fim);
+            if (!numeros.isEmpty()) sb.append(' ');
+            numeros.forEach(n -> sb.append('[').append(n).append(']'));
+            sb.append(texto, fim, texto.length());
         }
         return sb.toString().strip();
     }
