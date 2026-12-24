@@ -82,6 +82,30 @@ class LeituraIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void noEditorDeUmAlunoOAlunoPrecisaSerAlcancadoEOPortaoDeSaudeBarraAIa() throws Exception {
+        UUID aluno = api.criarAluno(treinador, "Aluno Fictício Sem Aceite");
+        String texto = "Treino A\nSupino fictício 3x10";
+
+        lerDoAluno(api.novoTreinador(), aluno, texto, 404);
+        String id = lerDoAluno(treinador, aluno, texto, 202).path("id").asString();
+
+        JsonNode leitura = api.get("/leituras/" + id, treinador, 200);
+        for (int i = 0; i < 300 && !List.of("PRONTA", "FALHOU").contains(leitura.path("estado").asString()); i++) {
+            Thread.sleep(100);
+            leitura = api.get("/leituras/" + id, treinador, 200);
+        }
+        assertThat(leitura.path("resultado").path("aviso").asString()).isEqualTo("IA_BLOQUEADA");
+        assertThat(leitura.path("resultado").path("avisos").get(0).asString()).contains("aviso de privacidade");
+        assertThat(leitura.path("resultado").path("texto").asString()).isEqualTo(texto);
+    }
+
+    private JsonNode lerDoAluno(JsonNode login, UUID aluno, String texto, int esperado) throws Exception {
+        return api.ler(mvc.perform(multipart("/leituras").param("alvo", "TREINO").param("texto", texto).param("alunoId", aluno.toString())
+                        .header("X-Treinos-Cliente", "nativo").header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(login)))
+                .andExpect(status().is(esperado)).andReturn());
+    }
+
+    @Test
     void caractereNuloNoTextoNaoDerrubaAGravacao() throws Exception {
         String id = ler(treinador, "TREINO", "Treino A\u0000\nRemada fictícia \\u0000 3x10", 202).path("id").asString();
 

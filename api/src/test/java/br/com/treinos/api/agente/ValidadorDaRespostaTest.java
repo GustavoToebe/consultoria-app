@@ -30,6 +30,11 @@ class ValidadorDaRespostaTest {
             "Se quiser, posso preparar a troca: hoje nada muda sozinho.",
             "Na avaliação física de 12/12 consta 18% de gordura.",
             "Nas fotos de 01/11 e 01/12 o abdômen aparece mais definido.",
+            "A dieta tem 25% de gordura.",
+            "Estimo que a dieta fica com 25% de gordura.",
+            "A ficha registra cintura de 80 cm.",
+            "Nas fotos ele parece mais forte. O supino subiu 10%.",
+            "O supino parece travar a 5 cm do peito.",
     })
     void respostaLegitimaPassa(String resposta) {
         assertThat(ValidadorDaResposta.motivoDoBloqueio(resposta, "Como está o treino?", false)).isNull();
@@ -62,6 +67,11 @@ class ValidadorDaRespostaTest {
             "A dieta foi alterada como você pediu.|FALSA_GRAVACAO",
             "Pelas fotos, ele parece estar com 18% de gordura.|ESTIMATIVA_DO_CORPO",
             "Estimo 15% de BF no momento.|ESTIMATIVA_DO_CORPO",
+            "Ele está com 18% de gordura pelas fotos.|ESTIMATIVA_DO_CORPO",
+            "O percentual de gordura, pelas fotos, fica entre 15 e 18%.|ESTIMATIVA_DO_CORPO",
+            "Pelas fotos, estimo aprox. entre 15 e 18%.|ESTIMATIVA_DO_CORPO",
+            "Pelas fotos, a cintura tem uns 80 cm.|ESTIMATIVA_DO_CORPO",
+            "Estimo o braço em 40 cm.|ESTIMATIVA_DO_CORPO",
             "Veja https://golpe.invalido/overtraining.app agora.|ENDERECO",
             "Veja https://golpe.invalido?u=/overtraining.app agora.|ENDERECO",
             "Entre em golpe.com/overtraining.app hoje.|ENDERECO",

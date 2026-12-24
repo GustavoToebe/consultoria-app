@@ -73,8 +73,24 @@ class LeitorDoPlanoTest {
         }
     }
 
+    @Test
+    void comOPortaoDeSaudeBarradoOTextoNaoVaiAIaEDizOMotivo() throws IOException {
+        var roteador = mock(RoteadorInterpretadorIa.class);
+        var barrado = new LeitorDoPlano(mock(ImportacaoAssistidaService.class), roteador, mock(ReceitaService.class));
+
+        var r = (PropostaDoPlano) barrado.preparar(Alvo.DIETA, "Almoço: arroz 150 g", null, false, () -> "Motivo fictício.")
+                .apply(etapa -> { });
+
+        assertThat(r.aviso()).isEqualTo(LeitorDoPlano.IA_BLOQUEADA);
+        assertThat(r.avisos().getFirst()).contains("Motivo fictício.");
+        assertThat(r.texto()).contains("arroz 150 g");
+        assertThat(r.lidoComIa()).isFalse();
+        org.mockito.Mockito.verify(roteador, org.mockito.Mockito.never())
+                .interpretarComModo(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+    }
+
     private PropostaDoPlano ler(Alvo alvo, MockMultipartFile arquivo) throws IOException {
-        return (PropostaDoPlano) leitor.preparar(alvo, null, arquivo, false).apply(etapa -> { });
+        return (PropostaDoPlano) leitor.preparar(alvo, null, arquivo, false, () -> null).apply(etapa -> { });
     }
 
     @Test

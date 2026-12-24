@@ -69,7 +69,8 @@ public final class ContextoDoAgente {
     void usou(OperacaoDoAgente operacao) {
         operacoes.add(operacao);
         permissoesExigidas.addAll(operacao.permissoes());
-        sensibilidades.add(operacao.sensibilidade());
+        // SAUDE só entra quando o dado entrou de fato (marcarSaude): leitura bloqueada ou vazia não conta
+        if (operacao.sensibilidade() != OperacaoDoAgente.Sensibilidade.SAUDE) sensibilidades.add(operacao.sensibilidade());
     }
 
     /** As operações que rodaram NESTA mensagem (o que veio do histórico não conta). */
@@ -147,6 +148,7 @@ public final class ContextoDoAgente {
     /** Dado de saúde do aluno entrou nesta mensagem: a resposta passa a exigir o aceite do aviso para ser lida. */
     void marcarSaude() {
         leuSaude = true;
+        sensibilidades.add(OperacaoDoAgente.Sensibilidade.SAUDE);
     }
 
     public boolean leuSaude() {

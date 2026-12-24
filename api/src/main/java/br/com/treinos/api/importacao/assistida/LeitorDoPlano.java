@@ -26,6 +26,7 @@ import java.util.Set;
 import java.util.concurrent.Semaphore;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
@@ -38,6 +39,8 @@ public class LeitorDoPlano {
 
     /** O mesmo teto do texto colado no app. */
     static final int TEXTO_MAXIMO = 30_000;
+    /** {@code aviso} quando o portão de saúde do aluno barra a IA; o primeiro item de {@code avisos} diz o motivo. */
+    static final String IA_BLOQUEADA = "IA_BLOQUEADA";
     private static final Set<String> FORMATOS = Set.of("PDF", "DOCX", "JPG", "PNG");
     /** Extrações ao mesmo tempo na API toda: a fila é por consultoria e sozinha não limita a memória. */
     private static final Semaphore EXTRAINDO = new Semaphore(2, true);
@@ -66,7 +69,7 @@ public class LeitorDoPlano {
 
     /** Confere a entrada e carrega o que é da consultoria, no pedido; devolve o trabalho que roda na fila. */
     public Function<Consumer<String>, Object> preparar(Alvo alvo, String texto, MultipartFile arquivo,
-                                                       boolean ergogenicos) throws IOException {
+                                                       boolean ergogenicos, Supplier<String> bloqueio) throws IOException {
         boolean colado = texto != null && !texto.isBlank();
         if (colado == (arquivo != null)) {
             throw new BadRequestException("Envie o texto ou o arquivo.", "ENTRADA_INVALIDA");
@@ -103,11 +106,11 @@ public class LeitorDoPlano {
                 ? metodologia.configuracao() : ConfiguracaoConsultoria.padrao();
         var preparo = new ImportacaoAssistidaService.PreparoProcessamento(null, dicionario, List.of(), List.of(), metodologia,
                 configuracao, alimentos);
-        return etapa -> ler(alvo, formato, bytes, preparo, ergogenicos, etapa);
+        return etapa -> ler(alvo, formato, bytes, preparo, ergogenicos, bloqueio.get(), etapa);
     }
 
     PropostaDoPlano ler(Alvo alvo, String formato, byte[] bytes, ImportacaoAssistidaService.PreparoProcessamento preparo,
-                        boolean ergogenicos, Consumer<String> etapa) {
+                        boolean ergogenicos, String bloqueada, Consumer<String> etapa) {
         etapa.accept("TEXTO");
         ResultadoExtracao extracao;
         EXTRAINDO.acquireUninterruptibly();
@@ -130,9 +133,19 @@ public class LeitorDoPlano {
         if (alvo == Alvo.MOBILIDADE && !roteador.iaLigada()) {
             return semIa(texto, "ENVIO_DESLIGADO", incompleto);
         }
-        etapa.accept(roteador.iaLigada() ? "IA" : "CODIGO");
-        RoteadorInterpretadorIa.ExecucaoInterpretacao execucao = ImportacaoAssistidaService.comTiposDaMetodologia(
-                roteador.interpretarComModo(contexto, null, preparo.configuracao()), preparo);
+        RoteadorInterpretadorIa.ExecucaoInterpretacao execucao;
+        if (bloqueada == null) {
+            etapa.accept(roteador.iaLigada() ? "IA" : "CODIGO");
+            execucao = roteador.interpretarComModo(contexto, null, preparo.configuracao());
+        } else {
+            // só o que o código lê sozinho
+            etapa.accept("CODIGO");
+            var conhecido = roteador.lerFormatoConhecido(contexto, preparo.configuracao());
+            if (conhecido == null) return barrada(texto, bloqueada, incompleto);
+            execucao = new RoteadorInterpretadorIa.ExecucaoInterpretacao(conhecido, "REGRAS", "regras", false,
+                    LeitorDeFormatoConhecido.MOTIVO);
+        }
+        execucao = ImportacaoAssistidaService.comTiposDaMetodologia(execucao, preparo);
         boolean comIa = "IA".equals(execucao.modoEfetivo());
         if (!comIa && !LeitorDeFormatoConhecido.MOTIVO.equals(execucao.motivoFallback())) {
             return semIa(texto, execucao.motivoFallback() == null ? "ENVIO_DESLIGADO" : execucao.motivoFallback(), incompleto);
@@ -190,6 +203,14 @@ public class LeitorDoPlano {
                     "ARQUIVO_SEM_TEXTO", List.of());
         }
         return new PropostaDoPlano(null, null, null, texto, false, motivo, avisos(incompleto, List.of()));
+    }
+
+    private static PropostaDoPlano barrada(String texto, String motivo, boolean incompleto) {
+        String frase = "A IA não leu. " + motivo;
+        if (texto.isBlank()) {
+            throw new ValidacaoException(frase + " Este arquivo não tem texto selecionável: cole o texto.", "ARQUIVO_SEM_TEXTO", List.of());
+        }
+        return new PropostaDoPlano(null, null, null, texto, false, IA_BLOQUEADA, avisos(incompleto, List.of(frase)));
     }
 
     private static List<String> avisos(boolean incompleto, List<String> daLeitura) {

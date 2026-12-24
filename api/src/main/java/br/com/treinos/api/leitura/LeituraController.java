@@ -1,12 +1,16 @@
 package br.com.treinos.api.leitura;
 
 import br.com.plataforma.comum.web.BadRequestException;
+import br.com.treinos.api.alunos.AlunoRepository;
+import br.com.treinos.api.alunos.AlunosDoEscopo;
+import br.com.treinos.api.alunos.SaudeNaIa;
 import br.com.treinos.api.auth.LimiteTentativas;
 import br.com.treinos.api.conta.IndisponivelNoTeste;
 import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.importacao.assistida.LeitorDoPlano;
 import br.com.treinos.api.migracao.ExigeMigracaoAssistida;
 import br.com.treinos.api.security.UsuarioAutenticado;
+import br.com.treinos.api.web.NaoEncontradoException;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -43,7 +47,15 @@ public class LeituraController {
     private final LeitorDoPlano leitor;
     private final LimiteTentativas limites;
 
-    public LeituraController(Leituras leituras, LeitorDoPlano leitor, LimiteTentativas limites) {
+    private final AlunoRepository alunos;
+    private final AlunosDoEscopo escopo;
+    private final SaudeNaIa saudeNaIa;
+
+    public LeituraController(Leituras leituras, LeitorDoPlano leitor, LimiteTentativas limites, AlunoRepository alunos,
+                             AlunosDoEscopo escopo, SaudeNaIa saudeNaIa) {
+        this.alunos = alunos;
+        this.escopo = escopo;
+        this.saudeNaIa = saudeNaIa;
         this.leituras = leituras;
         this.leitor = leitor;
         this.limites = limites;
@@ -55,7 +67,8 @@ public class LeituraController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     public LeituraDto criar(@AuthenticationPrincipal UsuarioAutenticado eu, @RequestParam Alvo alvo,
                             @RequestParam(required = false) String texto,
-                            @RequestPart(required = false) MultipartFile arquivo) throws IOException {
+                            @RequestPart(required = false) MultipartFile arquivo,
+                            @RequestParam(required = false) UUID alunoId) throws IOException {
         if (alvo == Alvo.EXAME) {
             throw new BadRequestException("Alvo inválido.", "ALVO_INVALIDO");
         }
@@ -63,9 +76,15 @@ public class LeituraController {
         if (!AcessoAtual.pode("MODELO_ALTERAR")) {
             AcessoAtual.exigir(doAlvo);
         }
+        if (alunoId != null) {
+            escopo.exigir(alunoId);
+            if (!alunos.existsById(alunoId)) throw new NaoEncontradoException("Aluno não encontrado.");
+        }
         limites.leituraUnica(eu.consultoriaId(), eu.usuarioId());
-        var trabalho = leitor.preparar(alvo, texto, arquivo, AcessoAtual.pode("ERGOGENICO_LER"));
-        return leituras.iniciar(alvo, eu.usuarioId(), null,
+        // no editor de um aluno, o texto dele só vai à IA pelo portão do dado de saúde, conferido na hora de ler
+        var trabalho = leitor.preparar(alvo, texto, arquivo, AcessoAtual.pode("ERGOGENICO_LER"), () -> alunoId == null ? null
+                : alunos.findById(alunoId).flatMap(saudeNaIa::impedimento).map(SaudeNaIa.Impedimento::motivo).orElse(null));
+        return leituras.iniciar(alvo, eu.usuarioId(), alunoId,
                 codigos -> codigos.contains(doAlvo) || codigos.contains("MODELO_ALTERAR"), trabalho);
     }
 

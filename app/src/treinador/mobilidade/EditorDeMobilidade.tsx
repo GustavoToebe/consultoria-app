@@ -206,6 +206,7 @@ export default function EditorDeMobilidade({ leitura }: {
       {folha === 'pronto' ? (
         <FolhaTrazerMobilidade
           conteudo={estado.conteudo}
+          alunoId={planoNaTela?.alunoId}
           chaveDaLeitura={`mobilidade:${id}`}
           aoFechar={() => setFolha(null)}
           aoTrazer={(lidas) => {

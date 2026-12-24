@@ -200,9 +200,12 @@ class FerramentasDeConsulta implements GrupoDeFerramentas {
             if (a.observacoes() != null) r.put("observacoes", Dados.neutro(a.observacoes()));
             if (a.objetivo() != null || a.observacoes() != null) r.put("fonte", ctx.fonte("ficha do aluno (objetivo e observações)"));
         }
+        // com a saúde barrada, título de pasta e planos de dieta ficam: podem dizer a condição do aluno
+        boolean barrada = ctx.saudeBloqueada() != null;
         ArrayNode ps = r.putArray("pastas");
         pastas.listar(alunoId).forEach(p -> {
-            ObjectNode o = ps.addObject().put("id", p.id().toString()).put("titulo", Dados.neutro(p.titulo()));
+            ObjectNode o = ps.addObject().put("id", p.id().toString())
+                    .put("titulo", barrada ? p.inicio() + " a " + p.fim() : Dados.neutro(p.titulo()));
             o.put("inicio", String.valueOf(p.inicio())).put("fim", String.valueOf(p.fim())).put("concluida", p.concluidaEm() != null);
         });
         if (AcessoAtual.pode("TREINO_LER")) {
@@ -210,11 +213,13 @@ class FerramentasDeConsulta implements GrupoDeFerramentas {
             ArrayNode ts = r.putArray("planosDeTreino");
             treinos.listar(alunoId).forEach(p -> plano(ts, p));
         }
-        if (AcessoAtual.pode("DIETA_LER")) {
+        if (AcessoAtual.pode("DIETA_LER") && !barrada) {
             ctx.exigir("DIETA_LER");
             ArrayNode ds = r.putArray("planosDeDieta");
             dietas.listar(alunoId).forEach(p -> plano(ds, p));
+            if (!ds.isEmpty()) ctx.marcarSaude();
         }
+        if (!barrada && !ps.isEmpty()) ctx.marcarSaude();
         caber(r);
         return r;
     }

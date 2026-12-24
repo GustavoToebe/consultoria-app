@@ -247,8 +247,11 @@ public class AgenteService {
             List<AgenteMensagem> historico = anterior == null ? List.of() : semAbuso(turno.historico());
             // o prazo do turno vale desde antes da classificação
             long limiteDeTempo = System.nanoTime() + propriedades.getTempoLimiteSegundos() * 1_000_000_000L;
-            var assunto = classificador.classificar(historico.stream().filter(m -> AgenteMensagem.USUARIO.equals(m.getPapel()))
-                    .map(AgenteMensagem::getTexto).toList(), texto);
+            // o histórico já segue na primeira chamada: nada vai ao provedor se o acesso caiu desde que ele foi lido
+            revogado = !vigia.continua(ctx.alunosCitados());
+            var assunto = revogado ? new ClassificadorDeAssunto.Classificacao(ClassificadorDeAssunto.Assunto.CONSULTA, new UsoDoProvedor(0, 0, 0, 0))
+                    : classificador.classificar(historico.stream().filter(m -> AgenteMensagem.USUARIO.equals(m.getPapel()))
+                            .map(AgenteMensagem::getTexto).toList(), texto);
             classificacao = CustoDoAgente.usd(assunto.uso(), false, propriedades);
             if (soConsulta || assunto.assunto() != ClassificadorDeAssunto.Assunto.ALTERACAO) ctx.soConsultar();
             // fora do assunto e abuso nem chegam ao assistente (o laço não roda)
@@ -263,7 +266,7 @@ public class AgenteService {
             ArrayNode mensagens = mensagensIniciais(historico, texto, alunoEmFoco, ctx);
             // sem o dia de hoje, "passa para dia 20" não vira data
             String sistemaDaConsultoria = memoria.textoDoSistema() + "\n\nHoje é " + HOJE.format(LocalDate.now(Fuso.BRASILIA)) + ".";
-            for (int rodada = 0; resultado == AgenteMensagem.Resultado.RESPONDIDA && rodada <= propriedades.getRodadasDeFerramentasMaximas(); rodada++) {
+            for (int rodada = 0; !revogado && resultado == AgenteMensagem.Resultado.RESPONDIDA && rodada <= propriedades.getRodadasDeFerramentasMaximas(); rodada++) {
                 if (System.nanoTime() > limiteDeTempo) {
                     falhou = true;
                     break;

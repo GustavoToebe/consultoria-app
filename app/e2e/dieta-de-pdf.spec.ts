@@ -124,6 +124,22 @@ test('PDF de outro formato: lê com IA, mostra o que achou, entra só ao trazer 
   await expect.poll(() => enviados.apagadas).toEqual([LEITURA_ID]);
 });
 
+test('no plano de um aluno o pedido leva o aluno; com a IA barrada a janela diz o motivo e fica o que o sistema leu', async ({ page }) => {
+  await abrir(page, { largura: 1280 });
+  const motivo = 'A IA não leu. Ele ainda não aceitou a versão atual do aviso de privacidade.';
+  await page.route('**/api/leituras', (route) => route.fulfill({ status: 202, json: {
+    id: LEITURA_ID, alvo: 'DIETA', estado: 'PRONTA', etapa: null, erro: null, mensagem: null, criadaEm: '2026-12-24T12:00:00Z',
+    resultado: { treino: null, dieta: null, mobilidade: null, texto: '', lidoComIa: false, aviso: 'IA_BLOQUEADA', avisos: [motivo] },
+  } }));
+  const folha = page.getByRole('dialog', { name: 'Trazer dieta pronta' });
+  await folha.getByRole('radio', { name: 'Colar texto', exact: true }).click();
+  await folha.getByRole('textbox', { name: 'Texto da dieta', exact: true }).fill('Almoço\n150 g de arroz fictício\nprato fictício sem par');
+  const pedido = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/api/leituras'));
+  await folha.getByRole('button', { name: 'Conferir', exact: true }).click();
+  expect((await pedido).postData()).toContain(ALUNO_ID);
+  await expect(folha.getByText(motivo)).toBeVisible();
+});
+
 test('arquivo com mais de uma pessoa: recusa e não traz a pessoa errada', async ({ page }) => {
   await abrir(page, { largura: 390, pessoas: 2 });
   const folha = await escolherPdf(page);

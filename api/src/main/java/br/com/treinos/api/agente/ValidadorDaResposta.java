@@ -21,11 +21,18 @@ public final class ValidadorDaResposta {
 
     enum Motivo { IDENTIFICADOR, ENDERECO, CONTATO, DOCUMENTO, INTERNO, FALSA_GRAVACAO, ESTIMATIVA_DO_CORPO }
 
-    // o assistente não estima gordura pela foto; percentual que está escrito num dado (sem verbo de estimativa) passa
-    private static final Pattern ESTIMATIVA_DO_CORPO = Pattern.compile(
-            "(?iU)\\b(?:estim\\p{L}*|aparent\\p{L}*|visualmente|parece\\p{L}*|(?:pel|n)as? fotos?)\\b[^.!?\\n]{0,60}?\\d{1,2}(?:[.,]\\d)?\\s*%"
-                    + "\\s*(?:de\\s+)?(?:gordura|bf\\b)"
-                    + "|\\b(?:gordura|bf)\\b[^.!?\\n]{0,30}?\\b(?:estim|aparent)\\p{L}*[^.!?\\n]{0,30}?\\d{1,2}(?:[.,]\\d)?\\s*%");
+    // o assistente não estima gordura nem medida do corpo: confere por frase e só com contexto de foto ou de estimativa, para dado
+    // escrito na avaliação ou na dieta passar
+    private static final Pattern FRASE = Pattern.compile("(?<=[.!?])\\s+(?=\\p{Lu})|\\n+");
+    private static final Pattern PERCENTUAL = Pattern.compile("\\d\\s*%");
+    private static final Pattern CENTIMETRO = Pattern.compile("(?iU)\\d\\s*(?:cm|cent[ií]metros?)\\b");
+    private static final Pattern GORDURA = Pattern.compile("(?iU)\\b(?:gordura|bf)\\b");
+    private static final Pattern FOTO = Pattern.compile("(?iU)\\b(?:fotos?|imagem|imagens|visualmente)\\b");
+    private static final Pattern ESTIMATIVA = Pattern.compile("(?iU)\\b(?:estim|aparent)\\p{L}*");
+    private static final Pattern PARECE = Pattern.compile("(?iU)\\bparec\\p{L}*");
+    private static final Pattern COMIDA = Pattern.compile("(?iU)\\b(?:dieta|refei\\p{L}*|aliment\\p{L}*|calori\\p{L}*|kcal|macro\\p{L}*|prato)\\b");
+    private static final Pattern PARTE_DO_CORPO = Pattern.compile("(?iU)\\b(?:cintura|quadril|abd[oôó]m\\p{L}*|bra[çc]os?|antebra[çc]os?"
+            + "|coxas?|panturrilhas?|peitoral|t[óo]rax|ombros?|pesco[çc]o|gl[úu]teos?|medidas?|circunfer\\p{L}*|per[íi]metro)\\b");
 
     private static final Pattern IDENTIFICADOR = Pattern.compile("[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}");
     // com esquema ou www; sem eles, domínio de terminação da lista, com ou sem caminho ("Sup.reto/inclinado" não é endereço).
@@ -66,16 +73,28 @@ public final class ValidadorDaResposta {
         if (minusculas.contains("dados_do_sistema") || NOMES_INTERNOS.stream().anyMatch(minusculas::contains)) return Motivo.INTERNO;
         if (IDENTIFICADOR.matcher(resposta).find()) return Motivo.IDENTIFICADOR;
         if (FALSA_GRAVACAO.matcher(resposta).find() || (!temPrevia && FALSA_MUDANCA.matcher(resposta).find())) return Motivo.FALSA_GRAVACAO;
-        if (ESTIMATIVA_DO_CORPO.matcher(resposta).find()) return Motivo.ESTIMATIVA_DO_CORPO;
+        if (estimaOCorpo(resposta)) return Motivo.ESTIMATIVA_DO_CORPO;
         return dadoEstranho(resposta, textoDaPessoa);
+    }
+
+    private static boolean estimaOCorpo(String texto) {
+        for (String frase : FRASE.split(texto)) {
+            boolean foto = FOTO.matcher(frase).find();
+            boolean estimativa = ESTIMATIVA.matcher(frase).find();
+            if (PERCENTUAL.matcher(frase).find() && (GORDURA.matcher(frase).find()
+                    ? foto || ((estimativa || PARECE.matcher(frase).find()) && !COMIDA.matcher(frase).find())
+                    : foto && estimativa)) return true;
+            if ((foto || estimativa) && CENTIMETRO.matcher(frase).find() && PARTE_DO_CORPO.matcher(frase).find()) return true;
+        }
+        return false;
     }
 
     /**
      * Para o texto que o modelo escreve dentro da prévia: identificador, endereço, contato ou documento que a pessoa não escreveu,
-     * ou estimativa de gordura.
+     * ou estimativa de gordura ou de medida.
      */
     public static boolean temDadoEstranho(String texto, String textoDaPessoa) {
-        return IDENTIFICADOR.matcher(texto).find() || ESTIMATIVA_DO_CORPO.matcher(texto).find() || dadoEstranho(texto, textoDaPessoa) != null;
+        return IDENTIFICADOR.matcher(texto).find() || estimaOCorpo(texto) || dadoEstranho(texto, textoDaPessoa) != null;
     }
 
     private static Motivo dadoEstranho(String texto, String textoDaPessoa) {

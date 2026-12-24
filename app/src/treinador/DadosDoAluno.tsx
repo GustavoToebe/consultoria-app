@@ -172,7 +172,7 @@ function IaNosDadosDeSaude({ aluno, aoAlterar }: { aluno: AlunoDetalhe; aoAltera
   };
   return (
     <Interruptor rotulo="Não usar IA com os dados de saúde deste aluno" valor={marcada} aoMudar={mudar}
-      ajuda="Marque quando o aluno pedir. Vale para o Over e para a leitura de exame." />
+      ajuda="Marque quando o aluno pedir. Vale para o Over e para a leitura de exame. O que a equipe digita na conversa e nas preferências vai à IA como foi escrito." />
   );
 }
 
