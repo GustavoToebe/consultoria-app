@@ -41,6 +41,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 /**
  * Leitura de financeiro, anamnese, lesões, respostas das atualizações, exames e fotos. Cada ferramenta exige a permissão (e a chave) da tela que mostra o dado e usa o
@@ -300,7 +301,15 @@ class FerramentasDeDadosSensiveis implements GrupoDeFerramentas {
 
     /** Texto livre que vai ao provedor: sem contato nem documento, e sem fechar o envelope. */
     private static String livre(String texto) {
-        return Dados.neutro(RedatorLgpdImportacao.redigir(texto).textoRedigido());
+        return Dados.neutro(semEndereco(RedatorLgpdImportacao.redigir(texto).textoRedigido()));
+    }
+
+    // shortcut: só logradouro seguido de número; rua sem número passa (o aviso diz "quando reconhecidos")
+    private static final Pattern ENDERECO = Pattern.compile("(?iu)\\b(?:rua|r\\.|avenida|av\\.?|travessa|alameda|rodovia|estrada|pra[çc]a)\\s+"
+            + "[^\\n;:!?]{2,60}?(?:,\\s*(?:n[º°o.]*\\s*)?|\\s+(?:n[º°.]+|n[úu]mero)\\s*)\\d{1,5}(?!\\d|[.,]\\d|\\s*(?:km|m\\b|min|x\\b|vezes|kg|h\\b|%))");
+
+    static String semEndereco(String texto) {
+        return ENDERECO.matcher(texto).replaceAll("[ENDERECO_EXTRAIDO]");
     }
 
     /** A resposta em texto, com o rótulo das opções; nulo = sem resposta (ou formato que não se descreve). */
