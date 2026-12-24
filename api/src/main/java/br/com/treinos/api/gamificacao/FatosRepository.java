@@ -27,8 +27,13 @@ interface FatosRepository extends Repository<Aluno, UUID> {
     record PeriodoDePlano(LocalDate inicio, LocalDate fim, Instant publicadoEm, UUID versaoId) {
     }
 
-    @Query("select e.data from ExecucaoSerie e where e.alunoId = :alunoId and e.concluida = true")
-    List<LocalDate> series(UUID alunoId);
+    /** Uma série feita, com o que a versão precisa para dizer se é aquecimento ou preparação. */
+    record SerieMarcada(LocalDate data, UUID planoVersaoId, UUID serieUid) {
+    }
+
+    @Query("select new br.com.treinos.api.gamificacao.FatosRepository$SerieMarcada(e.data, e.planoVersaoId, e.serieUid) "
+            + "from ExecucaoSerie e where e.alunoId = :alunoId and e.concluida = true")
+    List<SerieMarcada> series(UUID alunoId);
 
     @Query("select distinct r.data from MobilidadeRegistro r where r.alunoId = :alunoId and r.feito = true and r.situacao = 'ACEITO'")
     List<LocalDate> diasDeMobilidade(UUID alunoId);

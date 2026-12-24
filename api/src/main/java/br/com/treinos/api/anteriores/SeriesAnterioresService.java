@@ -27,7 +27,7 @@ import java.util.UUID;
  * A última vez de cada exercício do plano, para o pacote do aluno (Engajamento 0.3): com ela o app mostra a coluna
  * "Anterior" de cada série sem internet. Como os recordes (0.2), só entra o que foi feito <b>antes de hoje</b>
  * (Brasília, {@code ate}): o que o aluno marca hoje o app já conhece. Duas consultas fixas: a data da última vez de
- * cada exercício e as séries feitas nessas datas. Nada é gravado nem estimado.
+ * cada série e as séries feitas nessas datas. Nada é gravado nem estimado.
  */
 @Service
 public class SeriesAnterioresService {
@@ -53,17 +53,23 @@ public class SeriesAnterioresService {
         if (exercicioIds.isEmpty()) {
             return new AnterioresDoPacote(ate, Map.of());
         }
-        Map<UUID, LocalDate> ultimaVez = new HashMap<>();
-        for (ExecucaoSerieRepository.UltimaVez u : execucoes.ultimaVezDosExercicios(alunoId, exercicioIds, ate)) {
-            ultimaVez.put(u.exercicioId(), u.data());
-        }
-        if (ultimaVez.isEmpty()) {
+        List<ExecucaoSerieRepository.UltimaVezDaSerie> porSerie = execucoes.ultimaVezDasSeries(alunoId, exercicioIds, ate);
+        if (porSerie.isEmpty()) {
             return new AnterioresDoPacote(ate, Map.of());
         }
+        Map<UUID, IndiceVersao> porVersao = indices.carregar(cacheDeIndices,
+                porSerie.stream().map(ExecucaoSerieRepository.UltimaVezDaSerie::planoVersaoId).distinct().toList());
+        // Dia só com aquecimento ou feeder não esconde a última série de trabalho; exercício que só tem guia usa a data dela.
+        Map<UUID, LocalDate> ultimaVez = new HashMap<>();
+        Map<UUID, LocalDate> soDeGuia = new HashMap<>();
+        for (ExecucaoSerieRepository.UltimaVezDaSerie u : porSerie) {
+            (IndiceVersao.contaComoTreino(porVersao.get(u.planoVersaoId()), u.serieUid()) ? ultimaVez : soDeGuia)
+                    .merge(u.exercicioId(), u.data(), (a, b) -> a.isAfter(b) ? a : b);
+        }
+        soDeGuia.forEach(ultimaVez::putIfAbsent);
         Set<LocalDate> datas = new HashSet<>(ultimaVez.values());
         List<ExecucaoSerie> lista = execucoes.findByAlunoIdAndExercicioIdInAndConcluidaTrueAndDataIn(alunoId, ultimaVez.keySet(), datas)
                 .stream().filter(e -> e.getData().equals(ultimaVez.get(e.getExercicioId()))).toList();
-        Map<UUID, IndiceVersao> porVersao = indices.carregar(cacheDeIndices, lista.stream().map(ExecucaoSerie::getPlanoVersaoId).distinct().toList());
         List<Feita> feitas = new ArrayList<>();
         for (ExecucaoSerie e : lista) {
             IndiceVersao indice = porVersao.get(e.getPlanoVersaoId());
@@ -72,7 +78,8 @@ public class SeriesAnterioresService {
             }
             indice.serie(e.getSerieUid()).ifPresent(local -> feitas.add(new Feita(e.getExercicioId(), e.getData(),
                     e.getExercicioUid(), local.ordem(), local.codigo(), local.ordemNoTipo(), e.getCarga(), e.getRepeticoes(),
-                    lerEtapas(e.getEtapas()), e.getPlacas(), e.getPesoDaPlacaKg(), e.getCargaExtra(), lerMontagem(e.getMontagem()))));
+                    lerEtapas(e.getEtapas()), e.getPlacas(), e.getPesoDaPlacaKg(), e.getCargaExtra(), lerMontagem(e.getMontagem()),
+                    IndiceVersao.contaComoTreino(indice, e.getSerieUid()))));
         }
         return new AnterioresDoPacote(ate, SeriesAnteriores.escolher(feitas));
     }

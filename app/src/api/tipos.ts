@@ -139,6 +139,8 @@ export interface EuResponse {
   totaisContam?: TotaisContam;
   /** Só do aluno: pode trocar o exercício do dia por qualquer um da biblioteca da consultoria (V131). Ausente = ligada (padrão). */
   alunoTrocaLivre?: boolean;
+  /** Só do aluno: o padrão da consultoria para "Anotar aquecimento e feeder". Ausente = desligado. */
+  alunosAnotamAquecimento?: boolean;
   /** Só do treinador: modo do editor de treino da conta. A API omite a chave quando é nula: ausente = segue o padrão da consultoria. */
   modoDoEditor?: ModoDoEditor | null;
   usuario: UsuarioResumo;
@@ -257,7 +259,7 @@ export interface TipoDeSerie {
   /** Só `PREPARACAO`: chave = quantas séries ("1" a "10"); valor = a faixa de cada uma. */
   regraPercentuais: Record<string, FaixaPercentual[]> | null;
   explicacao: string | null;
-  /** AQUECIMENTO/PREPARACAO: `false` = pede registro; nulo/ausente/true = so guia (ligado por padrao). */
+  /** Opção antiga do tipo: lida sem erro, não decide mais nada (23/12; vale `alunosAnotamAquecimento` da consultoria). */
   somenteGuia?: boolean | null;
   /** Cor do tipo escolhida pelo treinador (`#RRGGBB`, um HEX só para todos os temas); nulo/ausente = a cor padrão do papel. */
   cor?: string | null;
@@ -303,6 +305,8 @@ export interface ConsultoriaResponse {
   totaisContam?: TotaisContam;
   /** O aluno pode trocar o exercício do dia por qualquer um da biblioteca (padrão ligada); PUT /consultoria/marca: ausente mantém. */
   alunoTrocaLivre?: boolean;
+  /** "Alunos anotam aquecimento e feeder" (padrão desligada); grava pelo PUT /consultoria/alunos-anotam-aquecimento. */
+  alunosAnotamAquecimento?: boolean;
   /** Modo padrão do editor de treino para quem não escolheu o próprio; PUT /consultoria/marca: ausente ou nulo mantém. A API sempre manda; ausente (API antiga) = Avançado. */
   modoDoEditor?: ModoDoEditor;
   /** Ciclo de atualização padrão (1 a 365 dias): aluno sem valor próprio usa este; nulo = sem padrão. */
@@ -2875,14 +2879,18 @@ export interface RespostaDoAgente {
 
 export interface ConversaDoAgente {
   id: string;
+  /** O aluno fixado na criação; nulo = conversa geral. */
   alunoContextoId: string | null;
-  mensagens: { id: string; papel: 'USUARIO' | 'ASSISTENTE'; texto: string; criadoEm: string; alteracoes: AlteracaoDoAgente[]; publicacoes: PublicacaoDoAgente[]; acoes: AcaoDoAgente[] }[];
+  /** `oculta`: o acesso de agora não permite mais ler; vem sem `texto`. */
+  mensagens: { id: string; papel: 'USUARIO' | 'ASSISTENTE'; texto: string | null; oculta?: boolean; criadoEm: string; alteracoes: AlteracaoDoAgente[]; publicacoes: PublicacaoDoAgente[]; acoes: AcaoDoAgente[] }[];
 }
 
 /** Uma linha de `GET /agente/conversas`: só as da própria pessoa. `titulo` = o começo do primeiro pedido. */
 export interface ResumoDaConversa {
   id: string;
-  titulo: string;
+  /** Nulo ou vazio quando `oculta`. */
+  titulo: string | null;
+  oculta?: boolean;
   alunoContextoId: string | null;
   criadoEm: string;
   atualizadoEm: string;

@@ -123,6 +123,40 @@ class GamificacaoIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void recordeAntigoSoComFeederContinuaComXpNoRecalculo() throws Exception {
+        LocalDate primeiro = hoje.minusDays(9);
+        LocalDate segundo = hoje.minusDays(7);
+        api.post("/aluno/execucoes/lote", loginAna, Map.of("registros", List.of(feeder(primeiro, "40"), feeder(segundo, "50"))), 200);
+        // Datas fixas, dos dois lados do corte de 25/12/2026: o teste não depende do dia em que roda.
+        jdbc.update("update execucao_serie set data = date '2026-12-10' where aluno_id = ? and data = ?", ana, primeiro);
+        jdbc.update("update execucao_serie set data = date '2026-12-12' where aluno_id = ? and data = ?", ana, segundo);
+        String recordes = "select count(*) from xp_lancamento where aluno_id = ? and origem = 'RECORDE'";
+        UUID consultoria = jdbc.queryForObject("select consultoria_id from aluno where id = ?", UUID.class, ana);
+        for (int i = 0; i < 2; i++) {
+            TenantContext.executarComo(consultoria, () -> {
+                motor.reconciliar(ana, MotorDeGamificacao.Modo.REPARO);
+                return null;
+            });
+            assertThat(contar(recordes, ana)).isEqualTo(1);
+        }
+    }
+
+    private Map<String, Object> feeder(LocalDate data, String carga) {
+        Map<String, Object> s = new LinkedHashMap<>();
+        s.put("id", UUID.randomUUID().toString());
+        s.put("planoVersaoId", versao);
+        s.put("sessaoUid", treino.sessaoUid().toString());
+        s.put("exercicioUid", treino.exercicioUid().toString());
+        s.put("serieUid", treino.fsUid().toString());
+        s.put("data", data.toString());
+        s.put("carga", carga);
+        s.put("repeticoes", 3);
+        s.put("concluida", true);
+        s.put("alteradoNoAparelhoEm", Instant.now().toString());
+        return s;
+    }
+
+    @Test
     void motorNaoDesfazAEscolhaGravadaDepoisDaLeitura() throws Exception {
         api.marcarSerie(loginAna, versao, treino, hoje);
         concluir(true, Instant.now());

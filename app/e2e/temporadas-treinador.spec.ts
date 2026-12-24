@@ -16,8 +16,8 @@ const BASE = process.env.E2E_CAPTURAS;
 const LARGURAS = [360, 390, 430, 1280, 1366, 1920, 2560, 3440];
 const CARTOES = 'css:[data-testid="cartao"]';
 
-const ALUNOS: Partial<Record<string, { id: string; nome: string }[]>> = {
-  FERRO: [{ id: 'a1', nome: 'Pessoa Um' }, { id: 'a2', nome: 'Pessoa Dois' }], BRONZE: [{ id: 'a3', nome: 'Pessoa Três' }],
+const ALUNOS: Partial<Record<string, { id: string; nome: string; xp: number }[]>> = {
+  FERRO: [{ id: 'a1', nome: 'Pessoa Um', xp: 0 }, { id: 'a2', nome: 'Pessoa Dois', xp: 88 }], BRONZE: [{ id: 'a3', nome: 'Pessoa Três', xp: 200 }],
 };
 const REGRAS: RegrasDaGamificacao = {
   ...REGRAS_DA_TEMPORADA,
@@ -107,7 +107,10 @@ test('Configurações › Gamificação na temporada: só a regra dela, com os n
   await assentar(page);
 
   await expect(page.getByText('Temporada 2 · 2027: 05/04/2027 a 04/07/2027. Termina em 23 dias.')).toBeVisible();
-  await expect(page.getByTestId('previa-do-inicio')).toContainText('Termina em 23 dias');
+  // Os exemplos usam a escala da temporada, e o ranking soma o mesmo XP da patente.
+  await expect(page.getByTestId('chave-patentes').getByText('Bronze II', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('chave-patentes').getByText('227 XP', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('chave-ranking').getByText('227 XP', { exact: true })).toBeVisible();
   await expect(page.getByRole('checkbox', { name: 'Ranking da temporada' })).toBeChecked();
   await expect(page.getByRole('heading', { name: 'Ranking da temporada', exact: true })).toBeVisible();
   for (const [codigo, xp, alunos] of [['FERRO', '0 XP', '2 alunos'], ['BRONZE', '150 XP', '1 aluno'], ['MESTRE', '1.000 XP', '0 alunos'], ['LENDA', '1.150 XP', '0 alunos']]) {
@@ -189,6 +192,8 @@ test('da patente em Configurações à lista de alunos filtrada pela temporada a
   await page.goto('/treinador/configuracoes/gamificacao');
   await assentar(page);
   await page.getByTestId('patente-BRONZE').click();
+  await expect(page.getByTestId('detalhe-BRONZE')).toContainText('Leva cerca de 2 semanas para chegar, cumprindo a semana inteira');
+  await expect(page.getByRole('link', { name: 'Pessoa Três, Bronze III, faltam 8 XP para Bronze II. Abrir ficha.' })).toBeVisible();
   await page.getByTestId('detalhe-BRONZE').getByRole('link', { name: 'Ver na lista de alunos' }).click();
   await expect(page.getByRole('button', { name: 'Tirar filtro: Patente: Bronze' })).toBeVisible();
   await expect.poll(() => api.pedidos.filter((p) => p.metodo === 'GET' && p.caminho === '/alunos').at(-1)?.busca.get('patente')).toBe('BRONZE');

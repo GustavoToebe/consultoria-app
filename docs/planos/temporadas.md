@@ -77,7 +77,7 @@ Aviso: sino e push `conquistas` (destino `/aluno/conquistas`), às 10h de Brasí
 resultado (depois das 72 h).
 
 ## Passos
-- [x] 1. Parte 1: regras, migration V239, motor, rotas, privacidade, testes e docs — commit/run: — (24/12, local: 17 classes das áreas tocadas verdes; `mvn verify` fica para o lote)
+- [x] 1. Parte 1: regras, migration V243, motor, rotas, privacidade, testes e docs — commit/run: — (24/12, local: 17 classes das áreas tocadas verdes; `mvn verify` fica para o lote)
 - [x] 2. Parte 2: telas do aluno (Início, Conquistas, perfil do colega, fim de temporada, moldura, ranking, Como funciona, Ajuda do aluno) — commit/run: — (24/12, local; `e2e/temporadas.spec.ts`; a moldura começa desligada e o aluno liga em Meu perfil)
 - [ ] 3. Parte 3: telas do treinador (Configurações, ficha, filtro, Ajuda do treinador) — commit/run: —
 

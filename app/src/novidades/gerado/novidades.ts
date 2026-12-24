@@ -3,6 +3,42 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2026-12-alunos-de-cada-patente",
+    "data": "2026-12-23",
+    "titulo": "Veja quem está perto de subir em cada patente",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Configurações",
+    "para": [
+      "COMUNIDADE_MODERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/configuracoes/gamificacao",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Configurações › Gamificação, toque numa patente: os alunos aparecem em linhas, com quanto falta para cada um subir, busca, ordem e filtro por divisão.",
+    "corpo": "- **Divisões como filtro:** toque em Ferro III, por exemplo, para ver só os alunos dela. Toque de novo para voltar a todos.\n- **Mais perto de subir:** a lista já vem nessa ordem. Você também pode ordenar por nome.\n- **Quase lá:** marca quem está a 20 XP ou menos da próxima divisão.\n- Toque na linha para abrir a ficha do aluno.",
+    "prs": []
+  },
+  {
+    "id": "nov-2026-12-anotar-aquecimento-e-feeder",
+    "data": "2026-12-23",
+    "titulo": "Aquecimento e feeder: o aluno anota se quiser, e você escolhe o padrão",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Treino",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador/planejamento?aba=treino&tipo=metodologia",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Metodologias, uma opção só diz se os alunos anotam carga e repetições no aquecimento e no feeder. Vale na hora, sem publicar de novo, e cada aluno pode mudar no próprio app.",
+    "corpo": "- **Um lugar só:** no topo de Metodologias, ligue ou desligue **Alunos anotam aquecimento e feeder**. A opção que ficava dentro de cada tipo de série saiu.\n- **O aluno decide:** no exercício e nas preferências dele há **Anotar aquecimento e feeder**. Enquanto ele não mexer, vale o seu padrão.\n- **Sempre opcional:** em branco, o treino conclui do mesmo jeito. O que ele anotar aparece no histórico dele e no \"Ver treino\", e não entra em recordes.\n- **Primeira vez no exercício:** o app pergunta qual carga o aluno vai usar na série de trabalho e já calcula as sugestões do aquecimento.",
+    "prs": []
+  },
+  {
     "id": "nov-2026-12-subida-de-patente",
     "data": "2026-12-23",
     "titulo": "Subir de patente ganhou uma comemoração em tela cheia",

@@ -1687,6 +1687,13 @@ export const alterarMarca = (dados: {
     corpo: dados,
   });
 
+/** "Alunos anotam aquecimento e feeder", o padrão da consultoria. Pede a permissão de editar metodologias, não a da marca. */
+export const alterarAlunosAnotamAquecimento = (alunosAnotamAquecimento: boolean) =>
+  requisicao<unknown>("/consultoria/alunos-anotam-aquecimento", {
+    metodo: "PUT",
+    corpo: { alunosAnotamAquecimento },
+  });
+
 /** `arquivo`: FormData já montado (web: File; nativo: objeto com bytes(), `anexarArquivoDoAparelho`). */
 export const enviarLogo = (arquivo: FormData) =>
   requisicao<Marca>("/consultoria/marca/logo", {
@@ -3564,15 +3571,15 @@ export const marcarTodasNotificacoesLidas = () =>
 // ---- Assistente de IA do treinador (só com `agenteHabilitado` e AGENTE_USAR; desligado, 503 `AGENTE_INDISPONIVEL`) ----
 
 /** Sem repetição na troca de versão: cada envio cria conversa ou edita rascunho, e repetir faria duas vezes. */
-export const criarConversaDoAgente = (alunoContextoId: string | null, sinal?: AbortSignal) =>
-  requisicao<{ id: string }>("/agente/conversas", { metodo: "POST", corpo: { alunoContextoId }, semRepetir: true, sinal });
+export const criarConversaDoAgente = (alunoId: string | null, sinal?: AbortSignal) =>
+  requisicao<{ id: string }>("/agente/conversas", { metodo: "POST", corpo: { alunoId }, semRepetir: true, sinal });
 /** As da própria pessoa, as mais recentes primeiro (até 50). */
 export const conversasDoAgente = () =>
   requisicao<import("./tipos").ResumoDaConversa[]>("/agente/conversas");
 export const conversaDoAgente = (id: string) =>
   requisicao<import("./tipos").ConversaDoAgente>(`/agente/conversas/${seg(id)}`);
 /** A resposta chega inteira (sem fluxo): o servidor trabalha até 90 s, então o prazo aqui é maior que o dele. */
-export const enviarAoAgente = (conversaId: string, corpo: { texto: string; alunoContextoId: string | null }, sinal?: AbortSignal) =>
+export const enviarAoAgente = (conversaId: string, corpo: { texto: string }, sinal?: AbortSignal) =>
   requisicao<import("./tipos").RespostaDoAgente>(`/agente/conversas/${seg(conversaId)}/mensagens`, {
     metodo: "POST",
     corpo,
@@ -3611,8 +3618,8 @@ export const executarAcaoDoAgente = (propostaId: string, r: import("./tipos").Re
 
 export const identidadeDoAgente = () =>
   requisicao<import("./tipos").IdentidadeDoAgente>("/agente/configuracao");
-/** MARCA_ALTERAR. */
-export const salvarIdentidadeDoAgente = (corpo: Pick<import("./tipos").IdentidadeDoAgente, "nome" | "estiloAvatar" | "tom">) =>
+/** MARCA_ALTERAR. O nome é "Over" para todos, e a API ignora o que vier. */
+export const salvarIdentidadeDoAgente = (corpo: Pick<import("./tipos").IdentidadeDoAgente, "tom">) =>
   requisicao<import("./tipos").IdentidadeDoAgente>("/agente/configuracao", { metodo: "PUT", corpo });
 
 /** TREINO_ALTERAR, DIETA_ALTERAR ou MARCA_ALTERAR. */

@@ -129,6 +129,8 @@ interface ValorSessao {
   totaisContam: EuResponse['totaisContam'] | null;
   /** Só do aluno: "Trocar por outro exercício" da biblioteca liberado pela consultoria; ausente ou sem perfil = ligada (padrão). */
   alunoTrocaLivre: boolean;
+  /** Só do aluno: o padrão da consultoria para "Anotar aquecimento e feeder"; ausente ou sem perfil = desligado. */
+  alunosAnotamAquecimento: boolean;
   /**
    * Só do treinador: o modo do editor gravado na conta (`GET /eu`; nulo = segue o padrão da consultoria). Offline é o do
    * perfil salvo, velho: quem sincroniza (`TemaProvider`) só o usa com a sessão confirmada no servidor.
@@ -651,6 +653,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       redesSociaisDaConsultoria:perfil?.redesSociaisDaConsultoria??null,
       totaisContam:perfil?.totaisContam??null,
       alunoTrocaLivre:perfil?.alunoTrocaLivre!==false,
+      alunosAnotamAquecimento:perfil?.alunosAnotamAquecimento===true,
       modoDoEditorDaConta:perfil?.modoDoEditor??null,
       acessoPausado:perfil?.acessoPausado===true,
       contratoPendenteVencido:perfil?.contratosHabilitados===true&&perfil?.contratoPendenteVencido===true,

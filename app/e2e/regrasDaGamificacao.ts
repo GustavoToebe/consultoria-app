@@ -76,7 +76,7 @@ export const REGRAS_DA_TEMPORADA: RegrasDaGamificacao = {
 };
 
 /** O que a equipe recebe. `alunos`: nomes fictícios por patente; sem nenhum, tudo zero. */
-export function regrasDaEquipe(alunos: Partial<Record<PatenteDasRegras['codigo'], { id: string; nome: string }[]>> = {}, participantes = 0): RegrasDaGamificacao {
+export function regrasDaEquipe(alunos: Partial<Record<PatenteDasRegras['codigo'], { id: string; nome: string; xp: number }[]>> = {}, participantes = 0): RegrasDaGamificacao {
   const ha = Object.values(alunos).flat().length > 0;
   return {
     ...BASE,

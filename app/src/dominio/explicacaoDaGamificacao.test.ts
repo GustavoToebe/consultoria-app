@@ -4,8 +4,8 @@ import {
   constante, EMBLEMAS_DAS_REGRAS, PATENTES, PATENTES_DA_TEMPORADA, REGRAS_DA_TEMPORADA, REGRAS_DO_ALUNO, regrasDaEquipe, TEMPORADA_ATUAL,
 } from '../../e2e/regrasDaGamificacao';
 import {
-  degraus, emblemasPorFamilia, fontesDeXp, HORAS_ATE_O_RESULTADO, regrasDasPatentes, regrasDaSemana, regrasDaSequencia, regrasDaTemporada, regrasDoRanking,
-  resumoDeExemplo, SEMANAS_DA_TEMPORADA, semanaDeExemplo, tempoEstimado, textoDeQuemGanhou, textoDosParticipantes, TREINOS_DA_SEMANA_DE_EXEMPLO,
+  degraus, emblemasPorFamilia, EXEMPLO_DA_PATENTE, exemploDoRanking, fontesDeXp, HORAS_ATE_O_RESULTADO, regrasDasPatentes, regrasDaSemana, regrasDaSequencia, regrasDaTemporada, regrasDoRanking,
+  SEMANAS_DA_TEMPORADA, semanaDeExemplo, tempoEstimado, textoDeQuemGanhou, textoDosParticipantes, TREINOS_DA_SEMANA_DE_EXEMPLO,
 } from './explicacaoDaGamificacao';
 
 /** As regras de exemplo saem do Java (`e2e/regrasDaGamificacao`): se um valor mudar lá, a frase muda junto. */
@@ -47,13 +47,17 @@ describe('explicação da gamificação', () => {
     expect([0, 1, 2].map(textoDeQuemGanhou)).toEqual(['Ninguém ganhou ainda', '1 aluno ganhou', '2 alunos ganharam']);
   });
 
-  it('monta a prévia num degrau que existe, e nada sem patentes', () => {
-    const exemplo = resumoDeExemplo(regras)!;
-    expect(exemplo.patente).toEqual({ codigo: 'BRONZE', nome: 'Bronze', divisao: 2, inicio: 410, proximo: 580 });
-    expect(exemplo.xp).toBeGreaterThan(410);
-    expect(exemplo.xp).toBeLessThan(580);
+  it('o exemplo fixo usa uma divisão que existe em cada modo, com o XP dentro dela', () => {
+    for (const [modo, patentes] of [['PERMANENTE', PATENTES], ['TEMPORADA', PATENTES_DA_TEMPORADA]] as const) {
+      const { xp, patente } = EXEMPLO_DA_PATENTE[modo];
+      expect(degraus(patentes)).toContainEqual(patente);
+      expect(xp).toBeGreaterThan(patente.inicio);
+      expect(xp).toBeLessThan(patente.proximo);
+      const doRanking = exemploDoRanking(modo).map((p) => p.xp);
+      expect(doRanking).toEqual([...doRanking].sort((a, b) => b - a));
+    }
+    expect(exemploDoRanking('TEMPORADA')[1].xp).toBe(EXEMPLO_DA_PATENTE.TEMPORADA.xp);
     expect(degraus(PATENTES).at(-1)?.proximo).toBeNull();
-    expect(resumoDeExemplo({ ...regras, patentes: [] })).toBeNull();
   });
 
   it('na temporada, escreve só a regra da temporada', () => {
@@ -69,7 +73,6 @@ describe('explicação da gamificação', () => {
     expect(regrasDoRanking(r, 'aluno')[0]).toBe('Só entra quem escolheu participar e ganhou XP na temporada.');
     expect(regrasDoRanking(r, 'aluno')[3]).not.toContain('emblema');
     expect(regrasDaTemporada(TEMPORADA_ATUAL, 'aluno')[0]).toBe('Temporada 2 · 2027: 05/04/2027 a 04/07/2027. Termina em 23 dias.');
-    expect(resumoDeExemplo(r)).toMatchObject({ modo: 'TEMPORADA', temporada: TEMPORADA_ATUAL, patente: { codigo: 'BRONZE', divisao: 2, inicio: 208 } });
   });
 
   it('a duração e a espera do resultado são as do Temporada.java', () => {
