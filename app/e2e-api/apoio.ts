@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, type APIRequestContext, type Page, type Request } from '@playwright/test';
 
 /** Contas do seed de demonstração da API (`SeedDemo`): duas consultorias fictícias, um treinador e um aluno em cada. */
 export const TREINADOR_A = 'saraiva@demo.local';
@@ -44,6 +44,12 @@ const VAZIOS = /^404 GET (\/aluno\/(foto-perfil|atualizacao|indicacao|mobilidade
  */
 export function vigiar(page: Page, esperados: RegExp[] = []) {
   const problemas: string[] = [];
+  const emVoo = new Set<Request>();
+  page.on('request', (r) => {
+    if (new URL(r.url()).pathname.startsWith('/api/')) emVoo.add(r);
+  });
+  page.on('requestfinished', (r) => emVoo.delete(r));
+  page.on('requestfailed', (r) => emVoo.delete(r));
   page.on('pageerror', (e) => problemas.push(`exceção na tela: ${e.message}`));
   page.on('response', (r) => {
     const url = new URL(r.url());
@@ -52,7 +58,12 @@ export function vigiar(page: Page, esperados: RegExp[] = []) {
     if (linha === '401 POST /auth/refresh' || VAZIOS.test(linha) || esperados.some((e) => e.test(linha))) return;
     problemas.push(linha);
   });
-  return { conferir: () => expect(problemas, 'respostas de erro da API e exceções da tela').toEqual([]) };
+  return {
+    // No lugar do `networkidle`, que estoura o teste sem dizer qual pedido ficou preso: espera só as chamadas à API.
+    esperar: () =>
+      expect.poll(() => [...emVoo].map((r) => `${r.method()} ${new URL(r.url()).pathname}`), { message: 'chamadas à API sem resposta' }).toEqual([]),
+    conferir: () => expect(problemas, 'respostas de erro da API e exceções da tela').toEqual([]),
+  };
 }
 
 /** O passeio do primeiro acesso é do aparelho (localStorage) e cobriria a tela. */
