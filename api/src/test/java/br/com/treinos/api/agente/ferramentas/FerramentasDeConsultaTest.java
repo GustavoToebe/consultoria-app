@@ -110,11 +110,13 @@ class FerramentasDeConsultaTest {
             if (extras[i + 1] instanceof Integer n) in.put((String) extras[i], n.intValue());
             else in.put((String) extras[i], extras[i + 1].toString());
         }
-        var r = catalogo.executar(ferramenta, in, new ContextoDoAgente(null, aluno, "", ""));
+        ContextoDoAgente ctx = new ContextoDoAgente(null, aluno, "", "");
+        // como o modelo: a entrada vai por referência e o resultado volta com referências
+        var r = catalogo.executar(ferramenta, json.readTree(ctx.referencias().ocultar(in.toString())), ctx);
         assertThat(r.erro()).as(r.conteudo()).isFalse();
         String miolo = r.conteudo().substring("<dados_do_sistema>".length(), r.conteudo().length() - "</dados_do_sistema>".length());
         assertThat(miolo.length()).isLessThanOrEqualTo(CatalogoDeFerramentas.RESULTADO_MAXIMO_CARACTERES);
-        return json.readTree(miolo);
+        return ctx.referencias().resolver(json.readTree(miolo));
     }
 
     // ---- dieta só de aluno liberado ----
@@ -122,8 +124,8 @@ class FerramentasDeConsultaTest {
     @Test
     void dietaDeAlunoSemAcessoNaoELida() {
         when(cadastro.findById(aluno)).thenReturn(Optional.empty());
-        var r = catalogo.executar("ler_plano_dieta", json.createObjectNode().put("planoId", plano.toString()),
-                new ContextoDoAgente(null, aluno, "", ""));
+        ContextoDoAgente ctx = new ContextoDoAgente(null, aluno, "", "");
+        var r = catalogo.executar("ler_plano_dieta", json.createObjectNode().put("planoId", ctx.referencias().de(plano)), ctx);
         assertThat(r.erro()).isTrue();
         assertThat(r.conteudo()).contains("inativo ou com o acesso desativado");
         verifyNoInteractions(rascunhos);
@@ -214,8 +216,9 @@ class FerramentasDeConsultaTest {
     @Test
     void parteInexistenteEErroClaro() {
         treino(List.of(sessao(0, 1, 1)), null);
-        var r = catalogo.executar("ler_plano_treino", json.createObjectNode().put("alunoId", aluno.toString())
-                .put("planoId", plano.toString()).put("sessaoUid", "nao-existe"), new ContextoDoAgente(null, aluno, "", ""));
+        ContextoDoAgente ctx = new ContextoDoAgente(null, aluno, "", "");
+        var r = catalogo.executar("ler_plano_treino", json.createObjectNode().put("alunoId", ctx.referencias().de(aluno))
+                .put("planoId", ctx.referencias().de(plano)).put("sessaoUid", "nao-existe"), ctx);
         assertThat(r.erro()).isTrue();
         assertThat(r.conteudo()).contains("Sessão não encontrada");
     }

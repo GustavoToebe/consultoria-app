@@ -114,6 +114,11 @@ public class ConversasDoAgente {
         return a;
     }
 
+    @Transactional(readOnly = true)
+    public long abusosDesde(UUID usuarioId, Instant desde) {
+        return mensagens.abusosDesde(usuarioId, desde);
+    }
+
     /** Um turno por conversa e por pessoa; vazio = já há um em andamento. Devolve a chave para {@link #soltarTurno}. */
     @Transactional
     public Optional<Instant> pegarTurno(UUID conversaId, UUID usuarioId, Duration duracao) {
@@ -173,7 +178,8 @@ public class ConversasDoAgente {
         long cobrado = 0;
         if (semCusto) creditos.devolver(aberta);
         else cobrado = creditos.liquidar(aberta, custoEmCreditos);
-        AgenteMensagem.Modo modo = ctx.previa() != null ? AgenteMensagem.Modo.PROPOR
+        AgenteMensagem.Modo modo = resultado == AgenteMensagem.Resultado.FORA || resultado == AgenteMensagem.Resultado.ABUSO
+                ? AgenteMensagem.Modo.FORA : ctx.previa() != null ? AgenteMensagem.Modo.PROPOR
                 : ctx.operacoes().equals(Set.of(OperacaoDoAgente.BUSCAR_AJUDA)) ? AgenteMensagem.Modo.AJUDA : AgenteMensagem.Modo.CONSULTA;
         if (m != null) {
             m.concluir(texto, (int) cobrado, null,
