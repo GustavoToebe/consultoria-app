@@ -21,8 +21,39 @@ Descartadas:
 - Prévia desenhada no servidor: cada troca de cor vira uma ida à API e disputa as duas vagas de desenho.
 - Arquivo gerado no aparelho: pede biblioteca nova no celular e passa para o aparelho o ZIP dos três formatos.
 
+## Editor e lista: desenho do Gustavo (24/12)
+```
+Editor:
+┌ ← Posts › [Novo post ✎]      Não salvo   [Escrever com o Over] [Salvar] [Baixar] ┐
+│ ┌──┐ │                                     │ Página 1 │ Aparência │ Legenda        │
+│ │01│ │         ┌───────────────┐           │ Título                               │
+│ ├──┤ │         │               │           │ [______________________]             │
+│ │02│ │         │    PRÉVIA     │           │ Texto                                │
+│ ├──┤ │         │    GRANDE     │           │ [______________________]             │
+│ │03│ │         │               │           │ Fundo     Liso  Destaque  Imagem     │
+│ └──┘ │         └───────────────┘           │ Posição   Cima  Meio  Embaixo        │
+│ [+]  │      ←  →  Duplicar  Apagar         │ ▸ Texto alternativo                  │
+└──────────────────────────────────────────────────────────────────────────────────┘
+Lista:
+ Sugestões de hoje                    Seus posts
+ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐      ┌─────┐ ┌─────┐ ┌─────┐
+ │capa │ │capa │ │capa │ │capa │      │  +  │ │capa │ │capa │
+ └─────┘ └─────┘ └─────┘ └─────┘      │Novo │ └─────┘ └─────┘
+ Título  Título  Título  Título       └─────┘ Título ⋯ Título ⋯
+```
+Muda em relação a hoje:
+- Miniaturas em coluna à esquerda (hoje: tira embaixo da prévia); as ações da página ficam embaixo da prévia.
+- Nome editado no cabeçalho (hoje na aba Legenda); "Salvar" sobe para o cabeçalho e a barra de baixo sai.
+- Texto alternativo recolhido.
+- Lista em capas grandes; "+ Novo" é o primeiro cartão e excluir vai para o ⋯.
+
+Adaptações:
+- Celular: miniaturas deitadas embaixo da prévia; capas em 2 colunas.
+- 2560 e 3440: as três abas continuam lado a lado, como hoje, para não sobrar faixa vazia.
+- Temas de hoje (passo 3): a grade mostra capa e título; o toque abre resumo, fonte, data e "Criar".
+
 ## Telas
-1. **Lista de posts:** "Criar com o Over", "Em branco" e a faixa "Temas de hoje".
+1. **Lista de posts:** o "+ Novo" abre "Criar com o Over" ou "Em branco"; a faixa de cima vira "Temas de hoje".
 2. **Criar (um fluxo só):** tema ou ideia → formato → estilo → créditos previstos → Gerar. "Sem ideia?": até 3 perguntas com opções.
 3. **Gerando:** as páginas aparecem uma a uma. Sair não perde: o post já existe e continua sendo preenchido.
 4. **Editor:** miniaturas do post inteiro; estilo, cor, formato e letra trocam sem crédito e sem perder texto. Por página: Refazer (com o consumo),
@@ -69,6 +100,7 @@ Com os tokens dos resultados: cerca de **US$ 2 a 3 por mês no Haiku**, ou US$ 1
 Preços da tabela da Anthropic em 24/12/2026; a busca na web precisa estar ligada no console da API (vem ligada).
 
 ## Passos
+- [ ] 0. Editor e lista no desenho do Gustavo (só tela, sem API nova) — commit/run: —
 - [ ] 1. B0 e B1: desenho em dados, 4 estilos, tipos de página, logo (em paralelo com as fontes do Over) — commit/run: —
 - [ ] 2. B2: do tema ao carrossel, revisão antes de baixar — commit/run: —
 - [ ] 3. B3: temas de hoje — commit/run: —
