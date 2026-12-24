@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import type { PreferenciaDoAgente } from '../src/api/tipos';
-import { abrir, APLICADA, botao, campo, capturar, CONFIGURACAO, doAgente, enviar, mensagem, OVER, painel, PERMISSOES, PROPOSTA, RESPOSTA, SALDO } from './agente-treinador.dados';
+import { abrir, APARENCIA, APLICADA, botao, campo, capturar, CONFIGURACAO, doAgente, enviar, mensagem, OVER, painel, PERMISSOES, PROPOSTA, RESPOSTA, SALDO } from './agente-treinador.dados';
 import { erroApi, json, PERMISSOES_TREINADOR } from './api-falsa';
 import { ALUNO_ID } from './editor-inspetor.dados';
 import { CLARO, ESCURO } from '../src/tema/tokens';
@@ -60,6 +60,7 @@ for (const largura of [390, 1280]) {
         await expect(proposta.getByText('Depois', { exact: true })).toBeVisible();
         await expect(proposta.getByText(/Nome: Supino com halteres/)).toBeVisible();
         await expect(proposta.getByText(/Nada foi gravado/)).toBeVisible();
+        await expect(proposta.getByTestId('o-que-levei-em-conta').getByText('De onde veio: anamnese de 12/12/2026')).toBeVisible();
         // Os créditos acompanham a resposta, sem outra consulta.
         await expect(p.getByRole('button', { name: 'Créditos: 60' })).toBeVisible();
         await expect(anel).toHaveAttribute('aria-valuenow', '24');
@@ -194,7 +195,7 @@ for (const largura of [390, 1280]) {
         const permissoes = [...PERMISSOES, 'MARCA_ALTERAR'];
         const lista: PreferenciaDoAgente[] = [];
         const api = await abrir(page, {
-          largura, tema, permissoes, caminho: CONFIGURACAO,
+          largura, tema, permissoes, caminho: APARENCIA,
           rotas: {
             'GET /agente/preferencias': (_p, r) => json(r, lista),
             'POST /agente/preferencias': (p, r) => {
@@ -207,7 +208,7 @@ for (const largura of [390, 1280]) {
             'PUT /agente/configuracao': (p, r) => json(r, { ...OVER, ...(p.corpo as object), versao: 1 }),
           },
         });
-        await expect(page.getByRole('heading', { level: 1, name: 'Assistente de IA' })).toBeVisible();
+        await expect(page.getByRole('heading', { level: 1, name: 'Aparência do Over' })).toBeVisible();
         await expect(page.getByText('Nenhuma preferência ainda')).toBeVisible();
         await capturar(page, `config-vazia-${largura}-${tema}`, true);
 
@@ -285,7 +286,7 @@ for (const largura of [390, 1280]) {
 
     test('Configurações: erro ao carregar oferece tentar de novo', async ({ page }) => {
       let falhar = true;
-      await abrir(page, { largura, permissoes: [...PERMISSOES, 'MARCA_ALTERAR'], caminho: CONFIGURACAO, rotas: { 'GET /agente/configuracao': (_p, r) => (falhar ? json(r, erroApi(500, 'Erro interno.').corpo, 500) : json(r, OVER)) } });
+      await abrir(page, { largura, permissoes: [...PERMISSOES, 'MARCA_ALTERAR'], caminho: APARENCIA, rotas: { 'GET /agente/configuracao': (_p, r) => (falhar ? json(r, erroApi(500, 'Erro interno.').corpo, 500) : json(r, OVER)) } });
       await expect(page.getByText(/Não foi possível carregar o assistente/)).toBeVisible();
       falhar = false;
       await page.getByRole('button', { name: /Tentar de novo/i }).click();
@@ -293,6 +294,29 @@ for (const largura of [390, 1280]) {
     });
   });
 }
+
+test('na conversa sem aluno, um toque continua na conversa do aluno citado com o mesmo pedido', async ({ page }) => {
+  let primeira = true;
+  const api = await abrir(page, { largura: 390, caminho: CONFIGURACAO, rotas: {
+    'POST /agente/conversas/{id}/mensagens': (_p, route) => {
+      const sugestao = primeira ? { alunoSugerido: { id: ALUNO_ID, nome: 'Aluna Fictícia' } } : null;
+      primeira = false;
+      return json(route, { ...RESPOSTA, proposta: null, resposta: 'Posso continuar na conversa dela.', ...sugestao });
+    },
+  } });
+  await botao(page).click();
+  const p = painel(page, 390);
+  await campo(page).fill('Ajuste o treino da Aluna Fictícia');
+  await enviar(page).click();
+  await p.getByRole('button', { name: 'Continuar na conversa de Aluna Fictícia' }).click();
+  await expect(p.getByText('Contexto: Aluna Fictícia')).toBeVisible();
+  await expect(p.getByRole('button', { name: /^Continuar na conversa/ })).toHaveCount(0);
+  await expect.poll(() => api.pedidos.filter((x) => x.metodo === 'POST' && x.caminho === '/agente/conversas').map((x) => x.corpo))
+    .toEqual([{ alunoId: null }, { alunoId: ALUNO_ID }]);
+  await expect.poll(() => api.pedidos.filter((x) => x.caminho.endsWith('/mensagens')).map((x) => x.corpo))
+    .toEqual([{ texto: 'Ajuste o treino da Aluna Fictícia' }, { texto: 'Ajuste o treino da Aluna Fictícia' }]);
+  expect(api.errosDaPagina).toEqual([]);
+});
 
 test('com a conversa aberta, alteração não salva no editor bloqueia o envio até salvar', async ({ page }) => {
   await abrir(page, { largura: 1280 });
@@ -306,6 +330,40 @@ test('com a conversa aberta, alteração não salva no editor bloqueia o envio a
   await page.getByRole('button', { name: 'Salvar rascunho do editor' }).click();
   await expect(enviar(page)).toBeEnabled();
   await expect(campo(page)).toHaveValue('Troque o supino');
+});
+
+for (const [largura, tema] of [[360, 'CLARO'], [3440, 'ESCURO']] as const) {
+  test(`saúde do aluno fora da IA: o lembrete fica junto do campo, sem o motivo (${largura} px)`, async ({ page }) => {
+    const api = await abrir(page, { largura, tema, rotas: { [`GET /agente/alunos/${ALUNO_ID}/saude`]: { corpo: { bloqueada: true } } } });
+    await botao(page).click();
+    const p = painel(page, largura);
+    await expect(p.getByText('Não escreva dados de saúde deste aluno.')).toBeVisible();
+    await expect(campo(page)).toBeVisible();
+    expect(await p.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await capturar(page, `lembrete-de-saude-${largura}-${tema}`);
+    // Sem o aluno no contexto, some.
+    await p.getByRole('button', { name: 'Tirar Aluna Fictícia do contexto' }).click();
+    await expect(p.getByText('Não escreva dados de saúde deste aluno.')).toHaveCount(0);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+}
+
+test('saúde do aluno fora da IA: a releitura que falha não apaga o lembrete', async ({ page }) => {
+  let leituras = 0;
+  const api = await abrir(page, { largura: 1280, rotas: { [`GET /agente/alunos/${ALUNO_ID}/saude`]: (_p, r) => {
+    leituras += 1;
+    return leituras === 1 ? json(r, { bloqueada: true }) : json(r, erroApi(500, 'Erro interno.').corpo, 500);
+  } } });
+  await botao(page).click();
+  const lembrete = painel(page, 1280).getByText('Não escreva dados de saúde deste aluno.');
+  await expect(lembrete).toBeVisible();
+  await campo(page).fill('Resuma o treino');
+  await enviar(page).click();
+  await expect(painel(page, 1280).getByText(RESPOSTA.resposta)).toBeVisible();
+  await expect.poll(() => leituras).toBeGreaterThan(1);
+  await page.waitForTimeout(300);
+  await expect(lembrete).toBeVisible();
+  expect(api.errosDaPagina).toEqual([]);
 });
 
 test('a conversa fica com o aluno com que começou, mesmo noutra tela; o outro pede conversa nova', async ({ page }) => {
@@ -356,7 +414,7 @@ test('outro turno em andamento: diz o que o servidor disse e mantém o texto', a
 
 test('quem só vê as preferências não tem botão de criar nem de mudar, nem exemplo', async ({ page }) => {
   let lista: PreferenciaDoAgente[] = [{ id: 'f1', categoria: 'TREINO', texto: '3 séries nos isolados' }];
-  await abrir(page, { largura: 390, caminho: CONFIGURACAO, rotas: { 'GET /agente/preferencias': (_p, r) => json(r, lista) } });
+  await abrir(page, { largura: 390, caminho: APARENCIA, rotas: { 'GET /agente/preferencias': (_p, r) => json(r, lista) } });
   await expect(page.getByText('3 séries nos isolados')).toBeVisible();
   await expect(page.getByRole('button', { name: /^Mais ações da preferência|^Adicionar preferência/ })).toHaveCount(0);
   lista = [];

@@ -65,8 +65,12 @@ public final class Crm {
     static String origemLinkValida(String valor) {
         if (valor == null) return null;
         String limpo = valor.trim().toLowerCase(java.util.Locale.ROOT);
-        return limpo.matches("[a-z0-9_-]{1,40}") ? limpo : null;
+        // A da reserva é do servidor: vinda de fora, fugiria do teto diário do link público.
+        return limpo.matches("[a-z0-9_-]{1,40}") && !limpo.equals(ORIGEM_DA_RESERVA) ? limpo : null;
     }
+
+    /** {@code origem_link} do interessado criado por uma reserva online. */
+    static final String ORIGEM_DA_RESERVA = "reserva-online";
 
     /** {@code R$ 1.234,56} (texto do histórico da proposta). */
     static String reais(long centavos) {

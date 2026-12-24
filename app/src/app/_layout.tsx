@@ -131,7 +131,7 @@ function Conteudo() {
     // O perfil do profissional escreve o próprio título (com o nome dele).
     if (caminho.startsWith('/profissionais/')) return;
     // A vitrine de consultorias e a busca de profissionais são de todos: não levam o nome da consultoria de quem está logado.
-    document.title = tituloDaPagina(caminho, caminho === '/consultorias' || caminho === '/profissionais' ? null : marca?.nome);
+    document.title = tituloDaPagina(caminho, caminho === '/consultorias' || caminho === '/profissionais' || caminho.startsWith('/reservar') ? null : marca?.nome);
   }, [caminho, marca?.nome]);
   // A fonte do nome da marca da sessão começa a carregar assim que a marca chega (depois do login): o menu a usa direto.
   const fonteDaMarca = marca ? FAMILIAS[marca.fonteTitulo] : undefined;

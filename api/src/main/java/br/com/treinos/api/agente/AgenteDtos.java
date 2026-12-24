@@ -23,6 +23,10 @@ public final class AgenteDtos {
     public record EnviarMensagem(@NotBlank @Size(max = 2000) String texto) {
     }
 
+    /** Para o lembrete junto do campo: a saúde deste aluno está fora da IA hoje. Sem o motivo. */
+    public record SaudeNaConversa(boolean bloqueada) {
+    }
+
     /** O registro que o Desfazer usa. */
     public record Alteracao(UUID id, String tipo, UUID planoId, UUID alunoId, boolean desfeita) {
     }
@@ -35,13 +39,30 @@ public final class AgenteDtos {
         }
     }
 
+    /** "O que levei em conta": o dado, nas palavras do modelo, e de onde veio, escrito pelo servidor a partir do que foi lido. */
+    public record Consideracao(String dado, String origem) {
+        @Override
+        public String toString() {
+            return "Consideracao[...]";
+        }
+    }
+
+    /** Na conversa geral: o aluno em cuja conversa dá para continuar o pedido. */
+    public record AlunoSugerido(UUID id, String nome) {
+        @Override
+        public String toString() {
+            return "AlunoSugerido[...]";
+        }
+    }
+
     /**
      * Prévia do que o assistente quer mudar no rascunho de um plano; nada muda sem a confirmação da pessoa. {@code tipo}: TREINO ou
      * DIETA. {@code situacao}: ABERTA, APLICADA, RECUSADA, VENCIDA ou CONFLITO (o plano mudou depois da prévia). Aplicada, leva o id
      * da alteração, para o Desfazer.
      */
     public record PropostaDoPlano(UUID id, String tipo, UUID planoId, UUID alunoId, String aluno, String plano,
-                                  List<Diferenca> diferencas, String situacao, Instant expiraEm, UUID alteracaoId, boolean desfeita) {
+                                  List<Diferenca> diferencas, List<Consideracao> consideracoes, String situacao, Instant expiraEm,
+                                  UUID alteracaoId, boolean desfeita) {
         @Override
         public String toString() {
             return "PropostaDoPlano[...]";
@@ -56,13 +77,25 @@ public final class AgenteDtos {
     public record Creditos(long consumidos, long disponivelTotal, long disponivelMensal, long saldoAvulso, int percentualDisponivel) {
     }
 
+    /**
+     * O trecho de fonte por trás do "[numero]" do texto. Fonte excluída depois: só o número, o resto nulo. O texto do trecho vem de
+     * {@code GET /agente/fontes/{fonteId}}, pelo {@code trechoId}.
+     */
+    public record Citacao(int numero, UUID fonteId, UUID trechoId, String fonte, String titulo, Integer pagina) {
+        @Override
+        public String toString() {
+            return "Citacao[" + numero + "]";
+        }
+    }
+
     /** Resposta do assistente a uma mensagem. {@code proposta} nula = ele não propôs alteração. */
-    public record RespostaDoAgente(UUID mensagemId, String resposta, PropostaDoPlano proposta, Creditos creditos) {
+    public record RespostaDoAgente(UUID mensagemId, String resposta, List<Citacao> citacoes, PropostaDoPlano proposta,
+                                   AlunoSugerido alunoSugerido, Creditos creditos) {
     }
 
     /** {@code oculta}: o acesso de hoje não mostra a conversa; {@code texto} vem vazio. */
-    public record MensagemDaConversa(UUID id, String papel, String texto, Instant criadoEm, PropostaDoPlano proposta,
-                                     boolean oculta) {
+    public record MensagemDaConversa(UUID id, String papel, String texto, List<Citacao> citacoes, Instant criadoEm,
+                                     PropostaDoPlano proposta, boolean oculta) {
     }
 
     public record ConversaDetalhe(UUID id, UUID alunoContextoId, List<MensagemDaConversa> mensagens) {

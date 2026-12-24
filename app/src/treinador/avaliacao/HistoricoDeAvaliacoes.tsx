@@ -4,8 +4,8 @@ import { Platform, ScrollView, StyleSheet, View, type ViewStyle } from 'react-na
 
 import type { AvaliacaoFisica } from '../../api/avaliacaoFisicaTipos';
 import type { MetaDoPeso } from '../../api/tipos';
-import type { VariacaoCurta } from '../../dominio/avaliacaoFisica';
-import { GRUPOS_DO_HISTORICO, linhaDoHistorico, maisRecentesPrimeiro, type CelulaDoHistorico } from '../../dominio/comparacaoDeAvaliacoes';
+import { origemDa, rotuloDaUnidade, unidadeDa, type VariacaoCurta } from '../../dominio/avaliacaoFisica';
+import { gruposDoHistorico, linhaDoHistorico, maisRecentesPrimeiro, type CelulaDoHistorico } from '../../dominio/comparacaoDeAvaliacoes';
 import { dataParaTela, SEM_DADO } from '../../dominio/formatos';
 import { escalar } from '../../dominio/preferencias';
 import { useTema } from '../../tema/TemaProvider';
@@ -27,11 +27,12 @@ const MINIMO_DO_VALOR = 52;
 const VAO = espaco(0.75);
 const RECUO = espaco(1.5);
 const LARGURA_DAS_ACOES = ALVO_TOQUE * 2;
-const COLUNAS = GRUPOS_DO_HISTORICO.flatMap((g) => g.colunas);
+type Grupos = ReturnType<typeof gruposDoHistorico>;
 
-/** Abaixo disso as 11 colunas cortariam os números: a tabela rola na horizontal com a coluna Data fixa (14/12). */
-function larguraDaTabela(fatorTexto: number, comAcoes: boolean, estreita = false): number {
-  return escalar((estreita ? DATA_FIXA_ESTREITA : MINIMO_DA_DATA) + COLUNAS.length * MINIMO_DO_VALOR, fatorTexto) + VAO * (COLUNAS.length + 1) + 2 * RECUO + (comAcoes ? LARGURA_DAS_ACOES + VAO : 0);
+/** Abaixo disso as colunas cortariam os números: a tabela rola na horizontal com a coluna Data fixa (14/12). */
+function larguraDaTabela(grupos: Grupos, fatorTexto: number, comAcoes: boolean, estreita = false): number {
+  const n = grupos.reduce((soma, g) => soma + g.colunas.length, 0);
+  return escalar((estreita ? DATA_FIXA_ESTREITA : MINIMO_DA_DATA) + n * MINIMO_DO_VALOR, fatorTexto) + VAO * (n + 1) + 2 * RECUO + (comAcoes ? LARGURA_DAS_ACOES + VAO : 0);
 }
 
 /** Na web, a coluna Data fica parada enquanto o resto da tabela rola na horizontal; no nativo ela rola junto. */
@@ -75,12 +76,15 @@ export function HistoricoDeAvaliacoes({ avaliacoes, todasAsDatas = avaliacoes, m
   const ordenadas = maisRecentesPrimeiro(avaliacoes);
   const maisRecente = ordenadas[0]?.id ?? null;
   const visiveis = todas ? ordenadas : ordenadas.slice(0, LINHAS_INICIAIS);
+  // As colunas e a unidade dos títulos saem da lista inteira (não mudam ao abrir "Mostrar todas").
+  const grupos = gruposDoHistorico(avaliacoes);
+  const unidadesMistas = new Set(avaliacoes.map(unidadeDa)).size > 1;
   const linhas = visiveis.map((a) => ({ a, celulas: linhaDoHistorico(todasAsDatas, a, meta) }));
-  const larguraMinima = larguraDaTabela(fatorTexto, podeGravar);
+  const larguraMinima = larguraDaTabela(grupos, fatorTexto, podeGravar);
   const emTabela = largura !== null && largura >= larguraMinima;
 
   const data = (a: AvaliacaoFisica, estreita = false) => (
-    <DataDaAvaliacao a={a} maisRecente={a.id === maisRecente} estreita={estreita} aoMudarDica={(aberta) => setComDica((atual) => (aberta ? a.id : atual === a.id ? null : atual))} />
+    <DataDaAvaliacao a={a} maisRecente={a.id === maisRecente} estreita={estreita} comUnidade={unidadesMistas} aoMudarDica={(aberta) => setComDica((atual) => (aberta ? a.id : atual === a.id ? null : atual))} />
   );
   const acoes = (a: AvaliacaoFisica) => {
     if (!podeGravar) return null;
@@ -98,11 +102,11 @@ export function HistoricoDeAvaliacoes({ avaliacoes, todasAsDatas = avaliacoes, m
       <Texto variante="bloco" nivel={3}>Histórico</Texto>
       <View onLayout={(e) => setLargura(e.nativeEvent.layout.width)} style={comDica ? estilos.porCima : null}>
         {largura === null ? null : emTabela ? (
-          <TabelaDoHistorico linhas={linhas} data={data} acoes={podeGravar ? acoes : null} comDica={comDica} />
+          <TabelaDoHistorico grupos={grupos} linhas={linhas} data={data} acoes={podeGravar ? acoes : null} comDica={comDica} />
         ) : (
           <ScrollView horizontal testID="historico-rolagem" {...barraFina}>
-            <View style={{ width: larguraDaTabela(fatorTexto, podeGravar, true) }}>
-              <TabelaDoHistorico linhas={linhas} data={data} acoes={podeGravar ? acoes : null} comDica={comDica} dataFixa />
+            <View style={{ width: larguraDaTabela(grupos, fatorTexto, podeGravar, true) }}>
+              <TabelaDoHistorico grupos={grupos} linhas={linhas} data={data} acoes={podeGravar ? acoes : null} comDica={comDica} dataFixa />
             </View>
           </ScrollView>
         )}
@@ -125,7 +129,9 @@ export function HistoricoDeAvaliacoes({ avaliacoes, todasAsDatas = avaliacoes, m
  * Data, o selo "Mais recente" e o ⓘ da observação numa linha só (14/12): o ⓘ fica no fim da coluna, na mesma posição em
  * todas as linhas. O ⓘ só existe com observação (é o único conteúdo dele).
  */
-function DataDaAvaliacao({ a, maisRecente, estreita, aoMudarDica }: { a: AvaliacaoFisica; maisRecente: boolean; estreita: boolean; aoMudarDica: (aberta: boolean) => void }) {
+function DataDaAvaliacao({ a, maisRecente, estreita, comUnidade, aoMudarDica }: {
+  a: AvaliacaoFisica; maisRecente: boolean; estreita: boolean; comUnidade: boolean; aoMudarDica: (aberta: boolean) => void;
+}) {
   const d = dataParaTela(a.data);
   const selo = maisRecente ? <View style={estreita ? null : estilos.noMeio}><Selo texto="Mais recente" pilula /></View> : null;
   const linha = (
@@ -135,8 +141,16 @@ function DataDaAvaliacao({ a, maisRecente, estreita, aoMudarDica }: { a: Avaliac
       {a.observacao ? <View style={estilos.dicaNoFim}><DicaDeTexto rotulo={`Observação de ${d}`} texto={a.observacao} aoMudar={aoMudarDica} /></View> : null}
     </View>
   );
+  // Quem informou (quando não foi o profissional) e a unidade (quando a lista mistura) vão escritos embaixo da data.
+  const origem = [origemDa(a) === 'ALUNO' ? 'Informado pelo aluno' : null, comUnidade ? `em ${rotuloDaUnidade(a)}` : null].filter(Boolean).join(' · ');
   // Estreita: a coluna Data fixa não comporta o selo ao lado (ela ocuparia metade da tela parada); ele desce para baixo da data.
-  return estreita && selo ? <View style={estilos.dataEstreita}>{linha}{selo}</View> : linha;
+  return (estreita && selo) || origem ? (
+    <View style={estilos.dataEstreita}>
+      {linha}
+      {origem ? <Texto variante="pequeno">{origem}</Texto> : null}
+      {estreita ? selo : null}
+    </View>
+  ) : linha;
 }
 
 function Variacao({ v }: { v: VariacaoCurta }) {
@@ -166,8 +180,8 @@ type Linha = { a: AvaliacaoFisica; celulas: Record<string, CelulaDoHistorico> };
  * embaixo, e o corpo repete a mesma caixa (as bordas batem sem medir). O título do grupo sai da leitura; cada cabeçalho
  * de coluna tem o nome inteiro com a unidade ("Cintura (cm)").
  */
-function TabelaDoHistorico({ linhas, data, acoes, comDica, dataFixa }: {
-  linhas: Linha[]; data: (a: AvaliacaoFisica, estreita?: boolean) => ReactNode; acoes: ((a: AvaliacaoFisica) => ReactNode) | null; comDica: string | null;
+function TabelaDoHistorico({ grupos, linhas, data, acoes, comDica, dataFixa }: {
+  grupos: Grupos; linhas: Linha[]; data: (a: AvaliacaoFisica, estreita?: boolean) => ReactNode; acoes: ((a: AvaliacaoFisica) => ReactNode) | null; comDica: string | null;
   /** Rolando na horizontal: a coluna Data fica parada, com o fundo da linha por baixo. */
   dataFixa?: boolean;
 }) {
@@ -178,14 +192,14 @@ function TabelaDoHistorico({ linhas, data, acoes, comDica, dataFixa }: {
     <View role="table" accessibilityLabel="Histórico de avaliações" style={[estilos.tabela, { borderWidth: bordas.bloco, borderColor: cores.divisor }]}>
       <View role="row" style={[estilos.linha, estilos.cabecalho, { backgroundColor: cores.superficie3, borderColor: cores.bordaCampo, borderTopLeftRadius: RAIO - bordas.bloco, borderTopRightRadius: RAIO - bordas.bloco }]}>
         <View role="columnheader" style={[minimoDaData, fixa(cores.superficie3), estilos.celulaDaData, estilos.fundoDoCabecalho]}><Texto variante="secao">Data</Texto></View>
-        {GRUPOS_DO_HISTORICO.map((g) => (
+        {grupos.map((g) => (
           <View key={g.titulo} style={[estilos.grupo, { flex: g.colunas.length }]}>
             <View aria-hidden style={[estilos.tituloDoGrupo, { borderColor: cores.divisor }]}>
               <Texto variante="pequeno" numberOfLines={1} style={estilos.forte}>{g.titulo}</Texto>
             </View>
             <View style={estilos.colunasDoGrupo}>
               {g.colunas.map((c) => (
-                <View key={c.chave} role="columnheader" aria-label={`${c.nome} (${c.chave === 'peso' ? 'kg' : 'cm'})`} style={estilos.celula}>
+                <View key={c.chave} role="columnheader" aria-label={c.chave === 'peso' ? `${c.nome} (kg)` : g.titulo.endsWith(')') ? `${c.nome} ${g.titulo.slice(g.titulo.lastIndexOf('('))}` : c.nome} style={estilos.celula}>
                   <Texto variante="secao" numberOfLines={1} style={estilos.textoADireita}>{c.curto}</Texto>
                 </View>
               ))}
@@ -197,7 +211,7 @@ function TabelaDoHistorico({ linhas, data, acoes, comDica, dataFixa }: {
       {linhas.map(({ a, celulas }, i) => (
         <View key={a.id} role="row" style={[estilos.linha, i < linhas.length - 1 ? { borderBottomWidth: 1, borderColor: cores.divisor } : null, comDica === a.id ? estilos.porCima : null]}>
           <View role="cell" style={[minimoDaData, fixa(cores.superficie), estilos.celulaDaData]}>{data(a, dataFixa)}</View>
-          {GRUPOS_DO_HISTORICO.map((g) => (
+          {grupos.map((g) => (
             <View key={g.titulo} style={[estilos.colunasDoGrupo, { flex: g.colunas.length }]}>
               {g.colunas.map((c) => (
                 <View key={c.chave} role="cell" aria-label={falado(c.nome, celulas[c.chave])} style={estilos.celula}>

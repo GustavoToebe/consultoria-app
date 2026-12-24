@@ -28,7 +28,8 @@ const EXEMPLO = 'Café da manhã (07:00)\n2 fatias de pão integral\n1 banana ou
 const NADA_NO_TEXTO = 'Nenhum alimento reconhecido. Ponha a refeição numa linha e os alimentos nas seguintes, um por linha: “Almoço” e “Arroz 150 g”.';
 
 /** "Trazer pronto" do editor de dieta: a janela é a `FolhaTrazerPronto`; aqui, a dieta lida e o que se corrige nela. */
-export function FolhaTrazerDieta({ conteudo, refeicoesDaSecao, variacaoAberta, alimentos: daBiblioteca, bibliotecaCarregando, bibliotecaIndisponivel, comArquivo, chaveDaLeitura, aoTrazer, aoFechar }: {
+export function FolhaTrazerDieta({ conteudo, refeicoesDaSecao, variacaoAberta, alimentos: daBiblioteca, bibliotecaCarregando, bibliotecaIndisponivel, comArquivo, alunoId, chaveDaLeitura, aoTrazer, aoFechar }: {
+  alunoId: string | null;
   chaveDaLeitura: string;
   conteudo: ConteudoDieta;
   /** Quantas refeições a seção aberta já tem (acrescentar respeita o limite de 12). */
@@ -92,6 +93,7 @@ export function FolhaTrazerDieta({ conteudo, refeicoesDaSecao, variacaoAberta, a
       }}
       nadaNoTexto={NADA_NO_TEXTO}
       alvo="DIETA"
+      alunoId={alunoId}
       chaveDaLeitura={chaveDaLeitura}
       daProposta={(proposta) => {
         const l = dietaDaProposta(proposta, { alimentos: daBiblioteca, dicionario: dicionario.dicionario, achar: procuradorDeAlimento(daBiblioteca, dicionario.dicionario) });

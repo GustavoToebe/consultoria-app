@@ -190,6 +190,7 @@ public class ConversasDoAgente {
         if (m != null) {
             m.concluir(texto, (int) cobrado,
                     ctx.alunosCitados().isEmpty() ? null : json.writeValueAsString(ctx.alunosCitados()));
+            m.citar(ctx.citacoes().isEmpty() ? null : json.writeValueAsString(ctx.citacoes()));
             m.provar(json.writeValueAsString(ctx.permissoesExigidas()), json.writeValueAsString(ctx.sensibilidades()));
             m.medir(modo, resultado, duracaoMs, custoUsd);
         }

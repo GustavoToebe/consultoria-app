@@ -64,6 +64,7 @@ public class TravaDosAlunosProprios implements HandlerInterceptor, WebMvcConfigu
             new Recurso("/anamneses/{id}", "id", "Anamnese", "Anamnese não encontrada."),
             new Recurso("/anamneses/{anamneseId}", "anamneseId", "Anamnese", "Foto não encontrada."),
             new Recurso("/avaliacoes-fisicas/{id}", "id", "AvaliacaoFisica", "Avaliação não encontrada."),
+            new Recurso("/coletas-de-avaliacao/{id}", "id", "ColetaDeAvaliacao", "Coleta não encontrada."),
             new Recurso("/cobrancas/{id}", "id", "CobrancaAluno", "Cobrança não encontrada."),
             new Recurso("/cobrancas/acordos/{acordoId}", "acordoId", "AcordoDeCobranca", "Acordo não encontrado."),
             new Recurso("/contratacoes/{id}", "id", "ContratacaoAluno", "Contratação não encontrada."),
@@ -92,7 +93,7 @@ public class TravaDosAlunosProprios implements HandlerInterceptor, WebMvcConfigu
      */
     static final List<String> NEGADAS = List.of("/numeros", "/financeiro/numeros", "/financeiro/alunos-em-atraso",
             "/financeiro/conferencias", "/financeiro/exportacao", "/importacoes", "/auditoria", "/satisfacao/pedir",
-            "PUT /satisfacao/configuracao");
+            "PUT /satisfacao/configuracao", "PUT /avaliacao-configuracao");
 
     private final AlunosDoEscopo escopo;
     private final EntityManager em;

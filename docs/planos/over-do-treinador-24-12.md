@@ -80,6 +80,8 @@ Em segundo plano ficam o resumo, as perguntas, as sugestões e a leitura de imag
 - **Medida dos 30 casos:** teste fixo, com material fictício, procurando só com as palavras da própria pergunta (pior caso, sem ajuda do modelo);
   acerto = trecho certo entre os 5 primeiros. Abaixo de 85%, paro e trago a alternativa (busca por vetor) com o custo. Medir com o modelo real
   precisa de uma chave de teste e custa cerca de US$ 0,20.
+- Medido em 24/12 (A2, `BuscaNasFontesIntegrationTest`): 30 de 30. Leitura otimista: material fictício curto (63 trechos) e perguntas
+  com palavras próximas às do trecho; falta conferir com material real.
 
 ## Sugestões (A3): de onde vêm e quando aparecem
 | Origem | Conta | Mínimo para sugerir | Custo |
@@ -125,7 +127,7 @@ Com 1.000 créditos cabem de 5 a 10 planos novos por mês. São estimativas; a p
 ## Passos
 - [ ] 0. A0 O Over sem trava — commit/run: —
 - [ ] 1. A1 Fontes: tabelas, envio, leitura, ocultação, tela — commit/run: —
-- [ ] 2. A2 Respostas com citação e os 30 casos — commit/run: —
+- [x] 2. A2 Respostas com citação e os 30 casos — commit/run: 3b4d0e135, 949f41883, 9fc48eccf (PR #553; falta testar com o modelo real)
 - [ ] 3. A3 Como eu trabalho, Começo rápido e O que o Over percebeu — commit/run: —
 - [ ] 4. A4 Montar treino e dieta com prévia — commit/run: —
 

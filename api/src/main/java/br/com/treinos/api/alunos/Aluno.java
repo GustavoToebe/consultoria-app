@@ -74,6 +74,12 @@ public class Aluno {
     @Column(nullable = false)
     private boolean ativo = true;
 
+    /** Opção da ficha: nenhum dado de saúde deste aluno vai a um provedor de IA ({@link SaudeNaIa}). */
+    @Column(name = "sem_ia_na_saude", nullable = false)
+    private boolean semIaNaSaude;
+    public boolean isSemIaNaSaude() { return semIaNaSaude; }
+    public void naoUsarIaNaSaude(boolean naoUsar) { semIaNaSaude = naoUsar; atualizadoEm = Instant.now(); }
+
     @Column(name = "inativado_em")
     private Instant inativadoEm;
 
@@ -84,6 +90,13 @@ public class Aluno {
     /** Quando o aluno autorizou o uso das fotos de evolução para divulgação. Nulo = não autorizado. */
     @Column(name = "uso_de_imagem_autorizado_em")
     private Instant usoDeImagemAutorizadoEm;
+
+    /**
+     * Quando o aluno desligou o "Treinando agora" (V301); nulo = ligado. Só leitura na JPA: quem grava é o update dirigido do
+     * {@code AlunoRepository}, para uma ficha lida antes e salva depois nunca religar o que o aluno desligou.
+     */
+    @Column(name = "treino_ao_vivo_desligado_em", insertable = false, updatable = false)
+    private Instant treinoAoVivoDesligadoEm;
 
     /**
      * Acesso ao app desativado (V100; ATRASO desde a V104), sem apagar nada; nulo = acesso normal. As duas colunas andam juntas.
@@ -385,9 +398,10 @@ public class Aluno {
         this.atualizadoEm = Instant.now();
     }
 
+    /** Inativar de novo quem já está inativo mantém a data da primeira vez. */
     public void alterarSituacao(boolean ativo, Instant quando) {
         this.ativo = ativo;
-        this.inativadoEm = ativo ? null : quando;
+        this.inativadoEm = ativo ? null : this.inativadoEm == null ? quando : this.inativadoEm;
         this.atualizadoEm = quando;
     }
 
@@ -566,6 +580,10 @@ public class Aluno {
     /** Marca o cadastro como alterado (sobe a versão) quando a mudança foi só fora desta linha, como o telefone no usuário. */
     public void tocar() {
         this.atualizadoEm = Instant.now();
+    }
+
+    public Instant getTreinoAoVivoDesligadoEm() {
+        return treinoAoVivoDesligadoEm;
     }
 
     public Instant getUsoDeImagemAutorizadoEm() {

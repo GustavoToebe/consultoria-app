@@ -73,8 +73,28 @@ class LeitorDoPlanoTest {
         }
     }
 
+    @Test
+    void comOPortaoDeSaudeBarradoOTextoNaoVaiAIaEDizOMotivo() throws IOException {
+        var roteador = mock(RoteadorInterpretadorIa.class);
+        var barrado = new LeitorDoPlano(mock(ImportacaoAssistidaService.class), roteador, mock(ReceitaService.class));
+
+        var ordem = new java.util.ArrayList<String>();
+        var r = (PropostaDoPlano) barrado.preparar(Alvo.DIETA, "Almoço: arroz 150 g", null, false, () -> {
+            ordem.add("portão");
+            return "Motivo fictício.";
+        }).apply(ordem::add);
+        assertThat(ordem).containsExactly("TEXTO", "portão", "CODIGO"); // conferido na hora do envio, depois da extração
+
+        assertThat(r.aviso()).isEqualTo(LeitorDoPlano.IA_BLOQUEADA);
+        assertThat(r.avisos().getFirst()).contains("Motivo fictício.");
+        assertThat(r.texto()).contains("arroz 150 g");
+        assertThat(r.lidoComIa()).isFalse();
+        org.mockito.Mockito.verify(roteador, org.mockito.Mockito.never())
+                .interpretarComModo(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+    }
+
     private PropostaDoPlano ler(Alvo alvo, MockMultipartFile arquivo) throws IOException {
-        return (PropostaDoPlano) leitor.preparar(alvo, null, arquivo, false).apply(etapa -> { });
+        return (PropostaDoPlano) leitor.preparar(alvo, null, arquivo, false, () -> null).apply(etapa -> { });
     }
 
     @Test

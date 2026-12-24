@@ -1,6 +1,7 @@
 import { requisicao } from "./cliente";
 import type { CorpoDaLiberacao } from "./liberacaoDePlano";
 import type { AniversarianteDoAluno } from "./aniversariosTipos";
+import type { RelatorioDoAluno } from "./relatorioTipos";
 import type { PedidoDeComparacao } from "../dominio/comparacaoDeFotos";
 import type { CorpoDoCadastro } from "../dominio/cadastroDeTreinador";
 import type {
@@ -1923,6 +1924,10 @@ export const reativarAcessoPausadoDoAluno = (id: string) =>
 export const execucoesDoAluno = (id: string, de: string, ate: string) =>
   requisicao<DiaDeTreino[]>(`/alunos/${seg(id)}/execucoes?de=${de}&ate=${ate}`);
 
+/** Relatório da ficha: a mesma resposta serve à prévia e ao PDF. `de` nulo = desde o início. Nada é gravado nem publicado. */
+export const relatorioDoAluno = (id: string, de: string | null, ate: string) =>
+  requisicao<RelatorioDoAluno>(`/alunos/${seg(id)}/relatorio?${de ? `de=${de}&` : ""}ate=${ate}`);
+
 export const mobilidadeFeitaDoAluno = (id: string, de: string, ate: string) =>
   requisicao<RegistroMobilidadeFeito[]>(
     `/alunos/${seg(id)}/mobilidade/registros?de=${de}&ate=${ate}`,
@@ -3248,6 +3253,12 @@ export const darDesconto = (id: string, corpo: DarDescontoRequest) =>
     metodo: "POST",
     corpo,
   });
+/** "Não usar IA com os dados de saúde deste aluno" (`ALUNO_ALTERAR` e `ALUNO_SENSIVEL_LER`). */
+export const definirIaNaSaude = (alunoId: string, naoUsar: boolean) =>
+  requisicao<AlunoDetalhe>(`/alunos/${seg(alunoId)}/ia-nos-dados-de-saude`, {
+    metodo: "PUT",
+    corpo: { naoUsar },
+  });
 /** "Nunca pausar automaticamente este aluno" (`FINANCEIRO_ALTERAR`). */
 export const definirPausaAutomatica = (alunoId: string, nunca: boolean) =>
   requisicao<AlunoDetalhe>(`/alunos/${seg(alunoId)}/pausa-automatica`, {
@@ -3424,6 +3435,102 @@ export const alterarAvaliacaoFisica = (
 export const excluirAvaliacaoFisica = (id: string, versao: number) =>
   requisicao<void>(`/avaliacoes-fisicas/${seg(id)}?versao=${seg(versao)}`, {
     metodo: "DELETE",
+  });
+
+// Blocos do formulário, coleta e fotos da avaliação (mesmas permissões da avaliação; o aluno só a própria).
+export const configuracaoDaAvaliacao = () =>
+  requisicao<import("./avaliacaoFisicaTipos").ConfiguracaoDaAvaliacao>("/avaliacao-configuracao");
+export const salvarConfiguracaoDaAvaliacao = (
+  corpo: import("./avaliacaoFisicaTipos").ConfiguracaoDaAvaliacao,
+) =>
+  requisicao<import("./avaliacaoFisicaTipos").ConfiguracaoDaAvaliacao>("/avaliacao-configuracao", {
+    metodo: "PUT",
+    corpo,
+  });
+export const coletasDeAvaliacaoDoAluno = (alunoId: string) =>
+  requisicao<import("./avaliacaoFisicaTipos").ColetaDeAvaliacao[]>(
+    `/alunos/${seg(alunoId)}/coletas-de-avaliacao`,
+  );
+export const pedirColetaDeAvaliacao = (
+  alunoId: string,
+  corpo: import("./avaliacaoFisicaTipos").PedidoDeColeta,
+) =>
+  requisicao<import("./avaliacaoFisicaTipos").ColetaDeAvaliacao>(
+    `/alunos/${seg(alunoId)}/coletas-de-avaliacao`,
+    { metodo: "POST", corpo },
+  );
+export const gerarConviteDeColeta = (id: string) =>
+  requisicao<{ link: string; expiraEm: string }>(
+    `/coletas-de-avaliacao/${seg(id)}/link`,
+    { metodo: "POST" },
+  );
+export const cancelarColetaDeAvaliacao = (id: string, versao: number) =>
+  requisicao<void>(`/coletas-de-avaliacao/${seg(id)}/cancelar`, {
+    metodo: "POST",
+    corpo: { versao },
+  });
+export const recusarColetaDeAvaliacao = (id: string, versao: number) =>
+  requisicao<void>(`/coletas-de-avaliacao/${seg(id)}/recusar`, {
+    metodo: "POST",
+    corpo: { versao },
+  });
+export const incorporarColetaDeAvaliacao = (
+  id: string,
+  versao: number,
+  data: string | null,
+) =>
+  requisicao<void>(`/coletas-de-avaliacao/${seg(id)}/incorporar`, {
+    metodo: "POST",
+    corpo: { versao, data },
+  });
+export const enviarFotoDaAvaliacao = (
+  avaliacaoId: string,
+  vista: import("./avaliacaoFisicaTipos").VistaDaFoto,
+  arquivo: FormData,
+) =>
+  requisicao<{ id: string }>(
+    `/avaliacoes-fisicas/${seg(avaliacaoId)}/fotos?vista=${vista}`,
+    { metodo: "POST", corpoBruto: arquivo, limiteMs: 60000 },
+  );
+export const baixarFotoDeAvaliacao = (alunoId: string, fotoId: string) =>
+  requisicao<Blob>(
+    `/alunos/${seg(alunoId)}/avaliacao-fotos/${seg(fotoId)}`,
+    { binario: true, limiteMs: 30000 },
+  );
+export const excluirFotoDeAvaliacao = (alunoId: string, fotoId: string) =>
+  requisicao<void>(
+    `/alunos/${seg(alunoId)}/avaliacao-fotos/${seg(fotoId)}`,
+    { metodo: "DELETE" },
+  );
+/** 204 (sem corpo) = nenhuma coleta para agora. */
+export const minhaColetaDeAvaliacao = () =>
+  requisicao<import("./avaliacaoFisicaTipos").ColetaDeAvaliacao | undefined>("/aluno/coleta-de-avaliacao");
+export const enviarFotoDaMinhaColeta = (
+  id: string,
+  vista: import("./avaliacaoFisicaTipos").VistaDaFoto,
+  arquivo: FormData,
+) =>
+  requisicao<{ id: string }>(
+    `/aluno/coleta-de-avaliacao/${seg(id)}/fotos?vista=${vista}`,
+    { metodo: "POST", corpoBruto: arquivo, limiteMs: 60000 },
+  );
+export const excluirFotoDaMinhaColeta = (id: string, fotoId: string) =>
+  requisicao<void>(
+    `/aluno/coleta-de-avaliacao/${seg(id)}/fotos/${seg(fotoId)}`,
+    { metodo: "DELETE" },
+  );
+export const enviarMinhaColeta = (
+  id: string,
+  corpo: import("./avaliacaoFisicaTipos").EnvioDaColeta,
+) =>
+  requisicao<void>(`/aluno/coleta-de-avaliacao/${seg(id)}/enviar`, {
+    metodo: "POST",
+    corpo,
+  });
+export const baixarMinhaFotoDeAvaliacao = (fotoId: string) =>
+  requisicao<Blob>(`/aluno/avaliacao-fotos/${seg(fotoId)}`, {
+    binario: true,
+    limiteMs: 30000,
   });
 /** As do próprio aluno, só leitura. */
 export const minhasAvaliacoesFisicas = () =>
@@ -3606,6 +3713,8 @@ export const enviarAoAgente = (conversaId: string, corpo: { texto: string }, sin
     limiteMs: 110_000,
     sinal,
   });
+export const saudeDoAlunoNoAgente = (alunoId: string) =>
+  requisicao<{ bloqueada: boolean }>(`/agente/alunos/${seg(alunoId)}/saude`);
 export const saldoDoAgente = () =>
   requisicao<import("./tipos").SaldoDoAgente>("/agente/creditos");
 export const desfazerAlteracaoDoAgente = (id: string) =>
@@ -3634,3 +3743,25 @@ export const alterarPreferenciaDoAgente = (id: string, corpo: Omit<import("./tip
   requisicao<import("./tipos").PreferenciaDoAgente>(`/agente/preferencias/${seg(id)}`, { metodo: "PUT", corpo });
 export const apagarPreferenciaDoAgente = (id: string) =>
   requisicao<void>(`/agente/preferencias/${seg(id)}`, { metodo: "DELETE" });
+
+/** Um PDF de 10 MB numa rede lenta de celular. */
+const LIMITE_DA_FONTE_MS = 180_000;
+/** Fontes do Over. Ver: TREINO_ALTERAR, DIETA_ALTERAR ou MARCA_ALTERAR; gravar e prever: MARCA_ALTERAR e AGENTE_USAR. As mais novas primeiro. */
+export const fontesDoAgente = () =>
+  requisicao<import("./tipos").FonteDoAgente[]>("/agente/fontes");
+export const detalheDaFonte = (id: string) =>
+  requisicao<import("./tipos").DetalheDaFonte>(`/agente/fontes/${seg(id)}`);
+/** `dados`: FormData com `arquivo`. Lê sem gravar nada. */
+export const preverFonte = (dados: FormData) =>
+  requisicao<import("./tipos").PrevisaoDaFonte>("/agente/fontes/previsao", { metodo: "POST", corpoBruto: dados, limiteMs: LIMITE_DA_FONTE_MS });
+/** `dados`: FormData com `arquivo`, `pedidoId` (o mesmo na nova tentativa não grava nem cobra de novo), `possoUsar` e os três usos. */
+export const enviarFonte = (dados: FormData) =>
+  requisicao<import("./tipos").FonteDoAgente>("/agente/fontes", { metodo: "POST", corpoBruto: dados, limiteMs: LIMITE_DA_FONTE_MS });
+export const enviarTextoComoFonte = (corpo: { pedidoId: string; nome: string; texto: string; possoUsar: boolean } & import("./tipos").UsosDaFonte) =>
+  requisicao<import("./tipos").FonteDoAgente>("/agente/fontes/texto", { metodo: "POST", corpo });
+export const alterarFonte = (id: string, corpo: Pick<import("./tipos").FonteDoAgente, "versao" | "nome" | "ligada" | keyof import("./tipos").UsosDaFonte>) =>
+  requisicao<import("./tipos").FonteDoAgente>(`/agente/fontes/${seg(id)}`, { metodo: "PUT", corpo });
+export const corrigirTrechoDaFonte = (id: string, trechoId: string, corpo: Pick<import("./tipos").TrechoDaFonte, "versao" | "titulo" | "texto">) =>
+  requisicao<import("./tipos").TrechoDaFonte>(`/agente/fontes/${seg(id)}/trechos/${seg(trechoId)}`, { metodo: "PUT", corpo });
+export const excluirFonte = (id: string) =>
+  requisicao<void>(`/agente/fontes/${seg(id)}`, { metodo: "DELETE" });

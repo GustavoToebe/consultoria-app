@@ -31,7 +31,9 @@ const chaveDaMobilidade = (termo: string) => chaveDoTermo('MOBILIDADE', termo);
  * "Trazer pronto" do editor de mobilidade: a janela é a `FolhaTrazerPronto`; aqui, a mobilidade lida e o que se corrige nela.
  * O arquivo vai à leitura única (IA quando ligada); sem ela, o texto extraído passa pelo mesmo leitor do texto colado.
  */
-export function FolhaTrazerMobilidade({ conteudo, chaveDaLeitura, aoTrazer, aoFechar }: {
+export function FolhaTrazerMobilidade({ conteudo, alunoId, chaveDaLeitura, aoTrazer, aoFechar }: {
+  /** Só no editor do plano de um aluno. */
+  alunoId: string | null;
   chaveDaLeitura: string;
   conteudo: ConteudoMobilidade;
   aoTrazer: (secoes: SecaoMobilidade[]) => void;
@@ -78,6 +80,7 @@ export function FolhaTrazerMobilidade({ conteudo, chaveDaLeitura, aoTrazer, aoFe
       }}
       nadaNoTexto={NADA_NO_TEXTO}
       alvo="MOBILIDADE"
+      alunoId={alunoId}
       chaveDaLeitura={chaveDaLeitura}
       daProposta={(proposta) => {
         const l = mobilidadeDaProposta(proposta, nomes);
