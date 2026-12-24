@@ -1,5 +1,8 @@
 import { Fragment, type ReactNode } from 'react';
-import { Text as SvgTexto } from 'react-native-svg';
+import { Image as SvgImagem, Rect, Text as SvgTexto } from 'react-native-svg';
+
+import { coresDoFundo, corLegivel, textoQueCabe } from '../../dominio/cartaoDoTreino';
+import { iniciais } from '../../dominio/fotoDePerfil';
 
 /**
  * O pouco de "flexbox" que o cartão precisa: o SVG não empilha nada, então cada bloco sabe a própria altura e se desenha a
@@ -67,4 +70,33 @@ export function texto(conteudo: string, { tamanho, peso = 400, cor, opacidade = 
       );
     },
   };
+}
+
+export const VERMELHO = '#E11D2A';
+
+type CorESombra = Pick<Escrita, 'cor' | 'sombra'>;
+
+/** A logo (ou as iniciais) e o nome da consultoria, no alto do cartão. `borda`: contorno da placa branca no fundo claro. */
+export function consultoriaNoCartao({ nome, logo, corPrimaria, borda = false, grande = false, ...estilo }: CorESombra & {
+  nome: string; logo: string | null; corPrimaria: string | null; borda?: boolean; grande?: boolean;
+}): Bloco {
+  const lado = grande ? 36 : 32;
+  const tamanho = grande ? 14 : 13;
+  const cabe = textoQueCabe(nome.toLocaleUpperCase('pt-BR'), (UTIL - lado - 10) * 0.95, tamanho, 700, 1);
+  return linha([
+    { altura: lado, desenhar: (y) => <Rect x={MARGEM} y={y} width={lado} height={lado} rx={grande ? 9 : 8} fill="#FFFFFF" stroke={borda ? '#DADCE0' : 'none'} strokeWidth={1} /> },
+    logo
+      ? { altura: lado - 6, desenhar: (y) => <SvgImagem x={MARGEM + 3} y={y} width={lado - 6} height={lado - 6} href={logo} preserveAspectRatio="xMidYMid meet" /> }
+      : texto(iniciais(nome), { tamanho: grande ? 12 : 11, peso: 800, cor: corLegivel(coresDoFundo('marca', corPrimaria).fundo, '#FFFFFF', 4.5), x: MARGEM + lado / 2, ancora: 'middle' }),
+    coluna(0, cabe.linhas.map((l) => texto(l, { ...estilo, tamanho: cabe.fonte, peso: 700, x: MARGEM + lado + 10, entreLetras: grande ? 0.02 : 0.04 }))),
+  ]);
+}
+
+/** O símbolo e "Overtraining", no pé do cartão. */
+export function rodapeOvertraining({ corDoSimbolo, ...estilo }: CorESombra & { corDoSimbolo: string }): Bloco {
+  return linha([
+    texto('Overtraining', { ...estilo, tamanho: 11, peso: 600, entreLetras: 0.04, x: LARGURA - MARGEM, ancora: 'end' }),
+    // 72 é a largura do nome na referência.
+    { altura: 12, desenhar: (y) => [0, 4.5, 9].map((dy) => <Rect key={dy} x={LARGURA - MARGEM - 72 - 20} y={y + dy} width={14} height={3} rx={1} fill={corDoSimbolo} />) },
+  ]);
 }

@@ -1,6 +1,7 @@
 package br.com.treinos.api.agente.ferramentas;
 
 import br.com.treinos.api.agente.RascunhosDoAgente;
+import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.AlunoService;
 import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.alunos.dto.AlunoDtos.AlunoDetalhe;
@@ -27,7 +28,7 @@ import java.util.UUID;
 
 /**
  * Ferramentas de LEITURA. Cada uma exige a permissão da rota equivalente do treinador e devolve só o mínimo para o modelo: nome do
- * aluno, nunca CPF, endereço, e-mail nem telefone; objetivo e observações só com {@code ALUNO_SENSIVEL_LER}; nunca ergogênicos.
+ * aluno, nunca CPF, endereço, e-mail nem telefone; objetivo e observações só com {@code ALUNO_SENSIVEL_LER} e de aluno ativo com acesso; nunca ergogênicos.
  */
 @Component
 class FerramentasDeConsulta implements GrupoDeFerramentas {
@@ -44,9 +45,11 @@ class FerramentasDeConsulta implements GrupoDeFerramentas {
     private final ExercicioRepository exercicios;
     private final AlimentoRepository alimentos;
     private final JsonMapper json;
+    private final AlunoRepository cadastro;
 
     FerramentasDeConsulta(AlunoService alunos, AlunosDoEscopo escopo, RascunhosDoAgente rascunhos, PastaService pastas,
-                          PlanoTreinoService treinos, PlanoDietaService dietas, ExercicioRepository exercicios, AlimentoRepository alimentos, JsonMapper json) {
+                          PlanoTreinoService treinos, PlanoDietaService dietas, ExercicioRepository exercicios, AlimentoRepository alimentos, JsonMapper json,
+                          AlunoRepository cadastro) {
         this.alunos = alunos;
         this.escopo = escopo;
         this.rascunhos = rascunhos;
@@ -56,6 +59,7 @@ class FerramentasDeConsulta implements GrupoDeFerramentas {
         this.exercicios = exercicios;
         this.alimentos = alimentos;
         this.json = json;
+        this.cadastro = cadastro;
     }
 
     @Override
@@ -107,6 +111,18 @@ class FerramentasDeConsulta implements GrupoDeFerramentas {
                         () -> AcessoAtual.pode("BIBLIOTECA_LER"), this::buscarAlimentos));
     }
 
+    /** Dado sensível só se lê de aluno ativo, não anonimizado e com o acesso ligado. */
+    private static boolean liberado(AlunoRepository cadastro, UUID alunoId) {
+        return cadastro.findById(alunoId).filter(x -> x.isAtivo() && !x.isAnonimizado() && x.getAcessoDesativadoEm() == null)
+                .isPresent();
+    }
+
+    static void exigirLiberado(AlunoRepository cadastro, UUID alunoId) {
+        if (!liberado(cadastro, alunoId)) {
+            throw new ErroDaFerramenta("O cadastro deste aluno está inativo ou com o acesso desativado: não leio a dieta dele.");
+        }
+    }
+
     private JsonNode buscarAlunos(JsonNode entrada, ContextoDoAgente ctx) {
         AcessoAtual.exigir("ALUNO_LER");
         PaginaAlunos pagina = alunos.listar(Dados.textoObrigatorio(entrada, "busca"), "ATIVO", 0, LIMITE_DE_ALUNOS);
@@ -127,7 +143,9 @@ class FerramentasDeConsulta implements GrupoDeFerramentas {
         AlunoDetalhe a = alunos.detalhe(alunoId);
         ObjectNode r = Dados.objeto();
         r.put("id", a.id().toString()).put("nome", Dados.neutro(a.nome())).put("ativo", a.ativo());
-        if (AcessoAtual.pode("ALUNO_SENSIVEL_LER")) {
+        // pela entidade: o DTO esconde a situação do acesso conforme o perfil
+        if (AcessoAtual.pode("ALUNO_SENSIVEL_LER") && liberado(cadastro, alunoId)) {
+            ctx.exigir("ALUNO_SENSIVEL_LER"); // além da linha da política: sem ela a resposta deixa de ser mostrada
             if (a.objetivo() != null) r.put("objetivo", Dados.neutro(a.objetivo()));
             if (a.observacoes() != null) r.put("observacoes", Dados.neutro(a.observacoes()));
         }
@@ -137,10 +155,12 @@ class FerramentasDeConsulta implements GrupoDeFerramentas {
             o.put("inicio", String.valueOf(p.inicio())).put("fim", String.valueOf(p.fim())).put("concluida", p.concluidaEm() != null);
         });
         if (AcessoAtual.pode("TREINO_LER")) {
+            ctx.exigir("TREINO_LER");
             ArrayNode ts = r.putArray("planosDeTreino");
             treinos.listar(alunoId).forEach(p -> plano(ts, p));
         }
         if (AcessoAtual.pode("DIETA_LER")) {
+            ctx.exigir("DIETA_LER");
             ArrayNode ds = r.putArray("planosDeDieta");
             dietas.listar(alunoId).forEach(p -> plano(ds, p));
         }
@@ -199,7 +219,9 @@ class FerramentasDeConsulta implements GrupoDeFerramentas {
 
     private JsonNode lerDieta(JsonNode entrada, ContextoDoAgente ctx) {
         AcessoAtual.exigir("ALUNO_LER");
-        var d = rascunhos.lerDieta(Dados.uuid(entrada, "alunoId"), Dados.uuid(entrada, "planoId"));
+        UUID alunoId = Dados.uuid(entrada, "alunoId");
+        exigirLiberado(cadastro, alunoId);
+        var d = rascunhos.lerDieta(alunoId, Dados.uuid(entrada, "planoId"));
         ObjectNode raiz = (ObjectNode) json.valueToTree(d.rascunho());
         ObjectNode r = Dados.objeto();
         r.put("titulo", Dados.neutro(d.plano().titulo())).put("versao", d.plano().versao());
