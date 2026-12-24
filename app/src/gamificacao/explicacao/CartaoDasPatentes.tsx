@@ -34,7 +34,7 @@ export function CartaoDasPatentes({ regras, largura, meu, comLinkDaLista }: Prop
   const [aberta, setAberta] = useState<string | null>(meu?.patente.codigo ?? null);
   const emLinha = largura >= LARGURA_EM_LINHA * fatorTexto;
   const detalhe = (p: PatenteDasRegras) => (
-    <DetalheDaPatente key={p.codigo} patentes={patentes} patente={p} largura={largura} emLinha={emLinha} meu={meu} comLinkDaLista={comLinkDaLista} />
+    <DetalheDaPatente key={p.codigo} modo={regras.modo} patentes={patentes} patente={p} largura={largura} emLinha={emLinha} meu={meu} comLinkDaLista={comLinkDaLista} />
   );
   const botao = (p: PatenteDasRegras) => (
     <BotaoDaPatente patente={p} emLinha={emLinha} aberta={p.codigo === aberta} minha={p.codigo === meu?.patente.codigo}
@@ -60,7 +60,7 @@ export function CartaoDasPatentes({ regras, largura, meu, comLinkDaLista }: Prop
           ))}
         </View>
       )}
-      <ListaComIcones compacta itens={comIcones(regrasDasPatentes(regras.xp), [ArrowUp, ShieldCheck, Undo2])} />
+      <ListaComIcones compacta itens={comIcones(regrasDasPatentes(regras), [ArrowUp, ShieldCheck, Undo2])} />
     </Cartao>
   );
 }

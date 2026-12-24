@@ -1,7 +1,7 @@
 import type { PatenteDoAluno } from '../api/gamificacaoTipos';
 import {
   BOTOES_EM, degrauAnterior, DURACAO_DO_CLARAO, ENFEITES_DA_PATENTE, faltaPouco, fracaoDaBarra, LIMITE_DE_PARTICULAS, particulasDe,
-  subiuDeDivisao, TEMPOS_DA_DIVISAO, temposDaPatente, textosDaPatente, textosDoCartaoDaPatente, type CodigoDaPatente,
+  subiuDeDivisao, TEMPOS_DA_DIVISAO, temposDaPatente, textosDaPatente, textosDoCartaoDaPatente, textosDoFimDeTemporada, type CodigoDaPatente,
 } from './comemoracaoDaPatente';
 
 const patente = (codigo: CodigoDaPatente, nome: string, divisao: number | null, inicio: number, proximo: number | null): PatenteDoAluno =>
@@ -79,5 +79,20 @@ describe('subida de patente', () => {
     expect(textosDaPatente(LENDA, 12000)).toMatchObject({ antes: 'Você é', nome: 'Lenda', falado: 'Você é Lenda. É a patente mais alta.' });
     expect(textosDoCartaoDaPatente(PRATA_III, 'Ana')).toEqual({ antes: 'Ana chegou à', nome: 'Prata III' });
     expect(textosDoCartaoDaPatente(LENDA, '')).toEqual({ antes: 'Eu sou', nome: 'Lenda' });
+  });
+
+  it('conta o fim da temporada em dois passos: o rank final e a nova', () => {
+    const textos = textosDoFimDeTemporada({
+      encerrada: {
+        codigo: 20271, nome: 'Temporada 1 · 2027', inicio: '2027-01-04', fim: '2027-04-04', rank: { codigo: 'OURO', nome: 'Ouro', divisao: 1 }, xp: 630,
+        semanasCumpridas: 7, treinos: 28, recordes: 5, encerrada: true,
+      },
+      nova: { codigo: 20272, nome: 'Temporada 2 · 2027', inicio: '2027-04-05', fim: '2027-07-04', diasRestantes: 88 },
+    });
+    expect(textos.encerrada).toEqual({
+      antes: 'Temporada 1 · 2027 encerrada', nome: 'Ouro I', falta: 'Seu rank final', falado: 'Temporada 1 · 2027 encerrada. Seu rank final: Ouro I.',
+    });
+    expect(textos.nova.falado).toBe('Nova temporada: Temporada 2 · 2027. Todo mundo recomeçou em Ferro III, com 0 XP. Termina em 88 dias.');
+    expect(textos.nova.moldura).toContain('moldura de Ouro I');
   });
 });

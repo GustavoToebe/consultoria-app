@@ -1352,7 +1352,8 @@ Texto explicativo de 2+ ideias (D17) não vai mais como texto corrido no painel 
 - **Treinador (Configurações › Gamificação):** as chaves ficam no topo; os outros cinco cartões vão em 2 colunas
   a partir de 1240 px de área (patentes e emblemas à esquerda; XP, sequência e ranking à direita) e em 1 abaixo disso.
 - **"O que o aluno vê" (23/12):** dois cartões iguais, um por chave (`CaixaSelecao emCartao`), cada um com a frase e um exemplo fixo
-  (fictício, `EXEMPLO_*` em `dominio/explicacaoDaGamificacao`; não espera as regras). Lado a lado a partir de 640 px de cartão, um por
+  (fictício, `EXEMPLO_*` em `dominio/explicacaoDaGamificacao`; não espera as regras). O XP do exemplo e o nome do ranking seguem o
+  `modo` das regras; enquanto elas não chegam, o exemplo sai sem XP. Lado a lado a partir de 640 px de cartão, um por
   linha abaixo. Desligado, o exemplo se apaga e o cartão não muda de altura, nem quando a frase dá lugar ao motivo.
 - **Patente aberta (23/12):** topo com o nome, a frase do tempo logo embaixo e "Ver na lista de alunos" com seta à direita. Divisões em
   peças baixas ("Ferro III · 0 XP · 96 alunos"): para a equipe são filtro (`aria-pressed`, contorno `bordaCampo` e ✓ fora do
@@ -1369,6 +1370,10 @@ Texto explicativo de 2+ ideias (D17) não vai mais como texto corrido no painel 
   enfeites da patente (`ui/EnfeitesDaPatente`), a barra até a próxima, "Compartilhar" e "Continuar"; sem confete, no máximo 40
   partículas (20 em aparelho fraco ou janela pequena, 0 com movimento reduzido). Subir só de divisão não abre tela: fica no cartão
   Conquistas.
+- **Temporadas (24/12; plano `docs/planos/temporadas.md`):** um número só na tela, o XP da temporada; o total da vida nunca aparece
+  ao lado. Em Conquistas a atual vem em destaque (símbolo de 96 px) e "Suas temporadas" logo abaixo, com blocos em até 4 colunas que
+  dividem a linha toda. O fim da temporada usa a mesma cena da subida de patente, sem barra, em dois passos (rank final com os
+  números; "Nova temporada" parada). Moldura do rank: dois anéis nas cores da patente e o símbolo embaixo, com o nome escrito.
 
 ## 5. Os problemas de design que estamos resolvendo
 

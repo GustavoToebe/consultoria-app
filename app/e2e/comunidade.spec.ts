@@ -4,7 +4,7 @@ import type {
   AulaDaComunidade, ComentarioDoMural, ConquistaDoAluno, EnqueteDoMural, PaginaDeComentarios, PaginaDoMural, PerfilDaComunidade, PlaylistDaComunidade,
   PostDoMural, VotosDaEnquete,
 } from '../src/api/comunidadeTipos';
-import type { RankingDoMes } from '../src/api/gamificacaoTipos';
+import type { Ranking } from '../src/api/gamificacaoTipos';
 import type { EuResponse } from '../src/api/tipos';
 import { MEUS_DADOS_VAZIOS, sessaoDeAluno } from './aluno';
 import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso, type Resposta, type RespostasApi, PATENTE_BRONZE } from './api-falsa';
@@ -63,8 +63,8 @@ const PERFIL: PerfilDaComunidade = {
   conquistas: CONQUISTAS.map(({ tipo, titulo, descricao, familia, grau, raridade }) => ({ tipo, titulo, descricao, familia, grau, raridade })), destaques: [],
   temFoto: false, atividade: { diasTreinadosUltimos30: [], ultimasConquistas: [] }, recordes: [],
 };
-const RANKING: RankingDoMes = {
-  mes: '2026-10', ativo: true, participa: true, podeParticipar: true, voce: { posicao: 2, nome: 'Aluno Fictício', xp: 80, ehVoce: true },
+const RANKING: Ranking = {
+  periodo: 'MES', mes: '2026-10', ativo: true, participa: true, podeParticipar: true, voce: { posicao: 2, nome: 'Aluno Fictício', xp: 80, ehVoce: true },
   primeiros: [{ posicao: 1, nome: NOME_DO_COLEGA, xp: 130, ehVoce: false }, { posicao: 2, nome: 'Aluno Fictício', xp: 80, ehVoce: true }],
 };
 

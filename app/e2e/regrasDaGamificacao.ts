@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-import type { EmblemaDasRegras, PatenteDasRegras, Raridade, RegrasDaGamificacao } from '../src/api/gamificacaoTipos';
+import type { EmblemaDasRegras, PatenteDasRegras, Raridade, RegrasDaGamificacao, Temporada } from '../src/api/gamificacaoTipos';
 
 /**
  * A resposta de `GET .../gamificacao/regras` montada com os valores do Java que calcula (`gamificacao/regras/*.java`), para os
@@ -22,15 +22,19 @@ const RARIDADE = Object.fromEntries(
 ) as Record<Raridade, { nome: string; xp: number }>;
 const FAMILIA = Object.fromEntries([...ler('Familia').matchAll(/([A-Z_]+)\("([^"]+)"\)/g)].map(([, codigo, nome]) => [codigo, nome]));
 
-const SEMANA = constante('TREINOS_DA_SEMANA_DE_EXEMPLO') * constante('XP_TREINO_COMPLETO') + constante('XP_SEMANA_CUMPRIDA') + constante('XP_RECORDE');
+const inteiros = (lista: string) => lista.split(',').map(Number);
+const DEGRAUS = [...ler('Patente').matchAll(/^ {4}([A-Z]+)\("([^"]+)", new long\[\] \{([\d, ]+)\}, new long\[\] \{([\d, ]+)\}\)/gm)]
+  .map(([, codigo, nome, permanente, temporada]) => ({ codigo: codigo as PatenteDasRegras['codigo'], nome, permanente: inteiros(permanente), temporada: inteiros(temporada) }));
 
-export const PATENTES: PatenteDasRegras[] = [...ler('Patente').matchAll(/^ {4}([A-Z]+)\("([^"]+)", ([\d, ]+)\)/gm)].map(([, codigo, nome, inicios]) => {
-  const xps = inicios.split(',').map(Number);
-  return {
-    codigo: codigo as PatenteDasRegras['codigo'], nome, semanasEstimadas: Math.ceil(xps[0] / SEMANA), total: null, alunos: null,
-    divisoes: xps.map((xp, i) => ({ divisao: xps.length === 1 ? null : 3 - i, xp })),
-  };
-});
+const patentes = (escala: 'permanente' | 'temporada', xpDaSemana: number): PatenteDasRegras[] => DEGRAUS.map((p) => ({
+  codigo: p.codigo, nome: p.nome, semanasEstimadas: Math.ceil(p[escala][0] / xpDaSemana), total: null, alunos: null,
+  divisoes: p[escala].map((xp, i) => ({ divisao: p[escala].length === 1 ? null : 3 - i, xp })),
+}));
+
+export const PATENTES = patentes('permanente',
+  constante('TREINOS_DA_SEMANA_DE_EXEMPLO') * constante('XP_TREINO_COMPLETO') + constante('XP_SEMANA_CUMPRIDA') + constante('XP_RECORDE'));
+export const PATENTES_DA_TEMPORADA = patentes('temporada',
+  constante('XP_TREINOS_NA_SEMANA') + constante('XP_SEMANA_CUMPRIDA') + constante('XP_RECORDE_NA_TEMPORADA'));
 
 export const EMBLEMAS_DAS_REGRAS: EmblemaDasRegras[] = [
   ...ler('Emblema').matchAll(/^ {4}([A-Z0-9_]+)\((?:Familia\.)?([A-Z_]+), (?:Criterio\.)?[A-Z_]+, \d+, (\d+), ([A-Z]+), "([^"]+)", "([^"]+)"\)/gm),
@@ -50,10 +54,26 @@ const BASE: Omit<RegrasDaGamificacao, 'patentes' | 'emblemas'> = {
     tetoDiasSemDiaFixo: constante('TETO_DE_DIAS_SEM_DIA_FIXO'), semanasPorFolga: constante('SEMANAS_POR_FOLGA'), maximoDeFolgas: constante('MAXIMO_DE_FOLGAS'),
   },
   ranking: { tamanho: 10, xpDeEmblemaConta: true, participantes: null },
+  modo: 'PERMANENTE', temporada: null,
 };
 
 /** O que o aluno recebe: sem secretos e sem contagem nenhuma. */
 export const REGRAS_DO_ALUNO: RegrasDaGamificacao = { ...BASE, patentes: PATENTES, emblemas: EMBLEMAS_DAS_REGRAS.filter((e) => !e.secreto) };
+
+/** Uma temporada fictícia em andamento, como a API manda. */
+export const TEMPORADA_ATUAL: Temporada = { codigo: 20272, nome: 'Temporada 2 · 2027', inicio: '2027-04-05', fim: '2027-07-04', diasRestantes: 23 };
+
+/** O que o aluno recebe com as temporadas valendo: outra escala, outros pontos e emblema sem XP. */
+export const REGRAS_DA_TEMPORADA: RegrasDaGamificacao = {
+  ...BASE, modo: 'TEMPORADA', temporada: TEMPORADA_ATUAL, patentes: PATENTES_DA_TEMPORADA,
+  emblemas: REGRAS_DO_ALUNO.emblemas.map((e) => ({ ...e, xp: 0 })),
+  ranking: { ...BASE.ranking, xpDeEmblemaConta: false },
+  xp: {
+    semanaCumprida: constante('XP_SEMANA_CUMPRIDA'), recorde: constante('XP_RECORDE_NA_TEMPORADA'), emblema: { COMUM: 0, RARO: 0, EPICO: 0, LENDARIO: 0 },
+    treinosNaSemana: constante('XP_TREINOS_NA_SEMANA'), recordesPorSemana: constante('RECORDES_COM_XP_POR_SEMANA'),
+    maximoNaSemana: constante('XP_TREINOS_NA_SEMANA') + constante('XP_SEMANA_CUMPRIDA') + constante('RECORDES_COM_XP_POR_SEMANA') * constante('XP_RECORDE_NA_TEMPORADA'),
+  },
+};
 
 /** O que a equipe recebe. `alunos`: nomes fictícios por patente; sem nenhum, tudo zero. */
 export function regrasDaEquipe(alunos: Partial<Record<PatenteDasRegras['codigo'], { id: string; nome: string; xp: number }[]>> = {}, participantes = 0): RegrasDaGamificacao {

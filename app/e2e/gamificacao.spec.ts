@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import type { Emblema, PaginaDoExtrato, RankingDoMes, ResumoDaGamificacao } from '../src/api/gamificacaoTipos';
+import type { Emblema, PaginaDoExtrato, Ranking, ResumoDaGamificacao } from '../src/api/gamificacaoTipos';
 import type { AlunoDetalhe, PainelAluno, RegistroSessaoConcluidaEnvio } from '../src/api/tipos';
 import { fazerSerie, fixarHoje, sessaoDeAluno, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
 import { ALUNO, json, PATENTE_BRONZE, PERMISSOES_TREINADOR, RESUMO_SEM_TREINO, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
@@ -43,8 +43,8 @@ const EXTRATO: PaginaDoExtrato = {
   ],
 };
 
-const RANKING: RankingDoMes = {
-  mes: '2026-10', ativo: true, participa: true, podeParticipar: true,
+const RANKING: Ranking = {
+  periodo: 'MES', mes: '2026-10', ativo: true, participa: true, podeParticipar: true,
   primeiros: [
     { posicao: 1, nome: 'Pessoa Um', xp: 210, ehVoce: false },
     { posicao: 2, nome: ALUNO.nome, xp: 165, ehVoce: true },

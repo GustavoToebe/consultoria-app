@@ -2,6 +2,7 @@ package br.com.treinos.api.gamificacao;
 
 import br.com.treinos.api.gamificacao.regras.Calculo.Sequencia;
 import br.com.treinos.api.gamificacao.regras.Patente;
+import br.com.treinos.api.gamificacao.regras.Temporada;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -54,6 +55,23 @@ public class GamificacaoAluno {
     @Column(name = "patente_vista_xp")
     private Long patenteVistaXp;
 
+    /** A temporada que {@code xpTotal} conta; nula pela regra permanente. */
+    private Integer temporada;
+
+    /** Última vez que o motor calculou pela temporada: a que fechou depois disso não muda mais. */
+    @Column(name = "temporada_calculada_em")
+    private Instant temporadaCalculadaEm;
+
+    @Column(name = "patente_vista_temporada")
+    private Integer patenteVistaTemporada;
+
+    /** O código do último fim de temporada já mostrado. */
+    @Column(name = "temporada_vista")
+    private Integer temporadaVista;
+
+    @Column(name = "moldura_de_temporada", nullable = false)
+    private boolean molduraDeTemporada;
+
     @Column(name = "atualizado_em", nullable = false)
     private Instant atualizadoEm = Instant.now();
 
@@ -64,23 +82,42 @@ public class GamificacaoAluno {
         this.alunoId = alunoId;
     }
 
-    void atualizar(long xp, Sequencia s) {
+    /** {@code atual}: a temporada que {@code xp} conta; a Pré-temporada é a regra permanente. */
+    void atualizar(long xp, Sequencia s, Temporada atual) {
         if (xp != xpTotal || s.atual() != sequenciaAtual || s.maior() != sequenciaMaior || s.folgas() != folgas) {
             atualizadoEm = Instant.now();
         }
+        temporada = atual.ehPre() ? null : atual.codigo();
         xpTotal = xp;
         sequenciaAtual = s.atual();
         sequenciaMaior = s.maior();
         folgas = s.folgas();
     }
 
-    /** Nunca baixa: quem cai e volta não comemora de novo. Quem chama trava a linha do aluno. */
-    void verPatente(long xp) {
-        long inicio = Patente.de(xp).inicio();
-        if (patenteVistaXp == null || inicio > patenteVistaXp) {
-            patenteVistaXp = inicio;
-        }
+    /** O XP de {@code atual}: na temporada, o que ainda não foi calculado nela é zero. */
+    public long xpEm(Temporada atual) {
+        return atual.ehPre() || Integer.valueOf(atual.codigo()).equals(temporada) ? xpTotal : 0;
     }
+
+    /** A maior patente/divisão já vista em {@code atual}; nula só em linha anterior à V236. */
+    Long vistaEm(Temporada atual) {
+        if (atual.ehPre()) {
+            return patenteVistaXp;
+        }
+        return Integer.valueOf(atual.codigo()).equals(patenteVistaTemporada) ? patenteVistaXp : Long.valueOf(0);
+    }
+
+    /** Nunca baixa dentro da temporada: quem cai e volta não comemora de novo. Quem chama trava a linha do aluno. */
+    void verPatente(long xp, Temporada atual) {
+        long inicio = Patente.de(xp, atual.escala()).inicio();
+        Long vista = vistaEm(atual);
+        patenteVistaXp = vista == null || inicio > vista ? inicio : vista;
+        patenteVistaTemporada = atual.ehPre() ? null : atual.codigo();
+    }
+
+    void calculadaNaTemporada(Instant quando) { this.temporadaCalculadaEm = quando; }
+    void verTemporada(int codigo) { this.temporadaVista = codigo; }
+    void usarMolduraDeTemporada(boolean usar) { this.molduraDeTemporada = usar; }
 
     void participar(boolean participa) { this.participaDoRanking = participa; }
     void avisar(boolean avisar) { this.avisarEmblemas = avisar; }
@@ -95,4 +132,7 @@ public class GamificacaoAluno {
     public boolean isAvisarEmblemas() { return avisarEmblemas; }
     public boolean isConquistasAtualizadas() { return conquistasAtualizadas; }
     public Long getPatenteVistaXp() { return patenteVistaXp; }
+    public Instant getTemporadaCalculadaEm() { return temporadaCalculadaEm; }
+    public Integer getTemporadaVista() { return temporadaVista; }
+    public boolean isMolduraDeTemporada() { return molduraDeTemporada; }
 }

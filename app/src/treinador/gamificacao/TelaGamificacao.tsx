@@ -4,7 +4,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { alterarConfiguracaoDaGamificacao, obterConfiguracaoDaGamificacao, obterRegrasDaGamificacao } from '../../api/gamificacao';
 import type { ConfiguracaoDaGamificacao } from '../../api/gamificacaoTipos';
 import { CartaoDasPatentes } from '../../gamificacao/explicacao/CartaoDasPatentes';
-import { CartaoDaSequencia, CartaoDoRanking, CartaoDoXp } from '../../gamificacao/explicacao/CartoesDasRegras';
+import { CartaoDaSequencia, CartaoDaTemporada, CartaoDoRanking, CartaoDoXp } from '../../gamificacao/explicacao/CartoesDasRegras';
 import { espaco, LARGURA_LISTA, LARGURA_MENU_LATERAL } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Cabecalho } from '../../ui/Cabecalho';
@@ -23,12 +23,13 @@ const VAO = espaco(3);
 
 /**
  * Configurações › Gamificação: as duas chaves da consultoria (gravadas ao marcar) com a prévia do aluno e a explicação das
- * regras, que continua com a gamificação desligada. Exige `COMUNIDADE_MODERAR`. Todo número vem da API.
+ * regras, que continua com a gamificação desligada. Exige `COMUNIDADE_MODERAR`. Todo número vem da API, e o `modo` dela
+ * escolhe a regra inteira (permanente ou da temporada).
  */
 export function TelaGamificacao() {
   return (
     <Tela largura={LARGURA_LISTA} bordas={['top']}>
-      <Cabecalho titulo="Gamificação" descricao="Patentes, emblemas e o ranking do mês que os seus alunos veem no app." />
+      <Cabecalho titulo="Gamificação" descricao="Patentes, emblemas e o ranking que os seus alunos veem no app." />
       <Conteudo />
     </Tela>
   );
@@ -60,7 +61,7 @@ function Conteudo() {
 
   const topo = () => {
     if (chaves.dados && area) {
-      return <OQueOAlunoVe dados={chaves.dados} salvando={salvando} falha={falha} aoSalvar={(v) => void salvar(v)} largura={area - recuo} />;
+      return <OQueOAlunoVe dados={chaves.dados} modo={regras.dados?.modo} salvando={salvando} falha={falha} aoSalvar={(v) => void salvar(v)} largura={area - recuo} />;
     }
     return chaves.erro
       ? <MensagemErro texto={textoDoErro(chaves.erro)} erro={chaves.erro} tentarDeNovo={chaves.recarregar} />
@@ -77,17 +78,18 @@ function Conteudo() {
     const duas = area >= DUAS_COLUNAS;
     const largura = (duas ? (area - VAO) / 2 : area) - recuo;
     const semRanking = !!chaves.dados && !(chaves.dados.gamificacaoAtiva && chaves.dados.rankingAtivo);
+    const temporada = <CartaoDaTemporada regras={r} leitor="equipe" largura={largura} />;
     const patentes = <CartaoDasPatentes regras={r} largura={largura} comLinkDaLista={!!chaves.dados?.gamificacaoAtiva} />;
     const xp = <CartaoDoXp regras={r} />;
     const sequencia = <CartaoDaSequencia regras={r} leitor="equipe" largura={largura} />;
-    const emblemas = <CartaoDosEmblemas emblemas={r.emblemas} />;
+    const emblemas = <CartaoDosEmblemas emblemas={r.emblemas} modo={r.modo} />;
     const ranking = <CartaoDoRanking regras={r} leitor="equipe" largura={largura} desligado={semRanking} />;
-    if (!duas) return <View style={estilos.coluna}>{patentes}{xp}{sequencia}{emblemas}{ranking}</View>;
+    if (!duas) return <View style={estilos.coluna}>{temporada}{patentes}{xp}{sequencia}{emblemas}{ranking}</View>;
     // Coluna fixa por cartão: abrir uma patente ou uma família nunca troca ninguém de lado.
     return (
       <View style={estilos.colunas} {...({ dataSet: { colunasLivres: 'sim' } } as object)}>
         <View testID="gamificacao-coluna-1" style={[estilos.coluna, estilos.metade]}>{patentes}{emblemas}</View>
-        <View testID="gamificacao-coluna-2" style={[estilos.coluna, estilos.metade]}>{xp}{sequencia}{ranking}</View>
+        <View testID="gamificacao-coluna-2" style={[estilos.coluna, estilos.metade]}>{temporada}{xp}{sequencia}{ranking}</View>
       </View>
     );
   };

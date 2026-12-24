@@ -11,7 +11,7 @@ import { DescartarTreinoEmAndamento } from '../../aluno/DescartarTreinoEmAndamen
 import { FaixaTreinoEmAndamento, useTreinoEmAndamento } from '../../aluno/FaixaTreinoEmAndamento';
 import { MapaDeTreinos } from '../../aluno/MapaDeTreinos';
 import { CartaoDaPatente } from '../../aluno/conquistas/CartaoDaPatente';
-import { ComemoracaoDaPatente } from '../../aluno/conquistas/patente/ComemoracaoDaPatente';
+import { ComemoracaoDaPatente, ComemoracaoDoFimDeTemporada } from '../../aluno/conquistas/patente/ComemoracaoDaPatente';
 import { useComemoracaoDaPatente } from '../../aluno/conquistas/patente/useComemoracaoDaPatente';
 import { ParaFazer } from '../../aluno/ParaFazer';
 import { ProgressoSemana } from '../../aluno/ProgressoSemana';
@@ -91,7 +91,7 @@ export default function InicioAluno() {
   // sessão do Hoje é a que entra na conta da semana; um treino extra de outra divisão não contradiz a comemoração.
   const andamento = useTreinoEmAndamento(treino?.versaoId ?? null, completo, hoje);
   // Subiu de patente e não viu (fechou antes, estava sem internet): comemora aqui, uma vez, fora de treino e com a fila enviada.
-  const comemoracao = useComemoracaoDaPatente(online && retornoHabilitado && pendentes === 0 ? 'novidades-no-inicio' : null, { ocupado: !!andamento, divisaoSoAVista: true });
+  const comemoracao = useComemoracaoDaPatente(online && retornoHabilitado && pendentes === 0 ? 'novidades-no-inicio' : null, { ocupado: !!andamento, divisaoSoAVista: true, comFimDeTemporada: true });
   const andamentoNoHoje = !!andamento && estadoHoje.tipo === 'treino' && estadoHoje.sessao.uid === andamento.sessao.uid;
 
   // Na web larga (`largo`) a vitrine leva o "Ver tudo" no cabeçalho do cartão e o Hoje, a Dieta e a Água ganham o desenho
@@ -214,6 +214,7 @@ export default function InicioAluno() {
       />
       {/* Depois do corpo: em 390 o botão do treino de hoje continua na primeira tela. Só na web (no Android com APK, o APK). */}
       <CartaoInstalarPwa onde="inicio" />
+      <ComemoracaoDoFimDeTemporada {...comemoracao.fimDeTemporada} />
       <ComemoracaoDaPatente subida={comemoracao.telaCheia} aoMostrar={comemoracao.aoMostrar} aoFechar={comemoracao.fechar} />
     </TelaDoAluno>
   );
