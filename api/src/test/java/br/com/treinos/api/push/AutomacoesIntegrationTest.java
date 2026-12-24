@@ -18,6 +18,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.sql.Date;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -419,5 +420,147 @@ class AutomacoesIntegrationTest extends AbstractIntegrationTest {
                 Map.of("id", UUID.randomUUID().toString(), "texto", "Intruso."), 404);
         assertThat(mensagens(fabio)).hasSize(1);
         api.get("/automacoes/revisar", fabio.login(), 403);
+    }
+
+    private List<String> motivos(Aluno a) {
+        return jdbc.queryForList("select coalesce(motivo, '') from automacao_entrega where aluno_id = ? order by motivo", String.class, a.id());
+    }
+
+    private Map<String, Integer> fora(JsonNode previa) {
+        Map<String, Integer> m = new HashMap<>();
+        previa.path("fora").forEach(f -> m.put(f.path("motivo").asString(), f.path("total").asInt()));
+        return m;
+    }
+
+    @Test
+    void aPreviaDizQuemRecebeQuandoEQuemFicaDeForaSemGravarNadaNemVazarParaOutros() throws Exception {
+        Aluno ada = parado(admin, "Ada Fictícia Auto", 20);
+        Aluno bento = parado(admin, "Bento Fictício Auto", 5);
+        aluno(admin, "Cida Fictícia Auto"); // sem treino publicado
+        api.criarAluno(admin, "Davi Fictício Auto"); // sem acesso ao app
+        String id = regra(admin, corpo("SEM_TREINO", "AUTOMATICO", "Oi."));
+
+        JsonNode previa = api.get("/automacoes/regras/" + id + "/proximos", admin, 200);
+        assertThat(previa.path("total").asInt()).isEqualTo(1);
+        assertThat(previa.path("itens").get(0).path("alunoId").asString()).isEqualTo(bento.id().toString());
+        // 5 dias parado, limite de 7: conta como ausente daqui a 3 dias.
+        assertThat(previa.path("itens").get(0).path("quando").asString()).isEqualTo(hoje.plusDays(3).toString());
+        assertThat(fora(previa)).isEqualTo(Map.of("JA_AUSENTE", 1, "SEM_TREINO_PUBLICADO", 1, "SEM_ACESSO", 1));
+
+        String boasVindas = regra(admin, corpo("BOAS_VINDAS", "AUTOMATICO", "Oi."));
+        JsonNode dasBoasVindas = api.get("/automacoes/regras/" + boasVindas + "/proximos", admin, 200);
+        assertThat(dasBoasVindas.path("total").asInt()).isZero();
+        assertThat(fora(dasBoasVindas)).isEqualTo(Map.of("JA_ENTROU", 3, "SEM_ACESSO", 1));
+
+        assertThat(jdbc.queryForObject("select count(*) from automacao_entrega where regra_id in (?::uuid, ?::uuid)", Integer.class,
+                id, boasVindas)).isZero();
+        // Importado (boas-vindas ignoradas sem nunca ter entrado) e prazo de acesso encerrado.
+        jdbc.update("update usuario set ultimo_login_em = null where id = (select usuario_id from aluno where id = ?)", bento.id());
+        jdbc.update("insert into automacao_entrega (id, consultoria_id, regra_id, aluno_id, ocorrencia, situacao, texto) "
+                + "select gen_random_uuid(), consultoria_id, id, ?, 'unica', 'IGNORADA', '' from automacao_regra where id = ?::uuid",
+                bento.id(), boasVindas);
+        jdbc.update("update aluno set acesso_ate = ?, acesso_origem = 'TESTE', acesso_definido_em = now() where id = ?",
+                Date.valueOf(hoje.minusDays(1)), ada.id());
+        assertThat(fora(api.get("/automacoes/regras/" + boasVindas + "/proximos", admin, 200)))
+                .isEqualTo(Map.of("JA_ENTROU", 1, "VEIO_DA_IMPORTACAO", 1, "SEM_ACESSO", 2));
+        api.get("/automacoes/regras/" + id + "/proximos", api.novoTreinador(), 404);
+        api.get("/automacoes/regras/" + id + "/proximos", membro(Set.of("MARCA_ALTERAR"), false), 403);
+        api.get("/automacoes/regras/" + id + "/proximos", bento.login(), 403);
+    }
+
+    @Test
+    void aPreviaSegueAFolgaDeTresDiasDaRotinaEContaCanceladaEInativoFora() throws Exception {
+        String id = ligada("SEM_TREINO", "AUTOMATICO", "Oi.");
+        Aluno noLimite = parado(admin, "Eva Fictícia Auto", 10); // 7 + 3: ainda sai
+        parado(admin, "Ivo Fictício Auto", 11); // 7 + 4: já não sai
+        Aluno cancelado = parado(admin, "Lia Fictícia Auto", 9);
+        jdbc.update("insert into automacao_entrega (id, consultoria_id, regra_id, aluno_id, ocorrencia, situacao, texto) "
+                + "select gen_random_uuid(), consultoria_id, id, ?, ?, 'CANCELADA', 'Oi.' from automacao_regra where id = ?::uuid",
+                cancelado.id(), String.valueOf(hoje.minusDays(9)), id);
+
+        JsonNode previa = api.get("/automacoes/regras/" + id + "/proximos", admin, 200);
+        // Depois das 21h o primeiro envio é amanhã, e amanhã o do limite já passou da folga.
+        boolean depoisDas21 = LocalTime.now(Fuso.BRASILIA).getHour() >= 21;
+        assertThat(previa.path("total").asInt()).isEqualTo(depoisDas21 ? 0 : 1);
+        if (!depoisDas21) {
+            assertThat(previa.path("itens").get(0).path("alunoId").asString()).isEqualTo(noLimite.id().toString());
+        }
+        assertThat(fora(previa)).isEqualTo(Map.of("JA_AUSENTE", depoisDas21 ? 3 : 2));
+
+        Map<String, Object> escolhidos = corpo("SEM_TREINO", "REVISAR", "Oi.");
+        escolhidos.put("publico", "ALUNOS");
+        escolhidos.put("alunos", List.of(noLimite.id(), cancelado.id()));
+        String outra = regra(admin, escolhidos);
+        jdbc.update("update aluno set ativo = false where id = ?", cancelado.id());
+        assertThat(fora(api.get("/automacoes/regras/" + outra + "/proximos", admin, 200))).isEqualTo(Map.of("SEM_ACESSO", 1));
+    }
+
+    @Test
+    void oAvisoQueSaiDaFilaGuardaOMotivoEOTreinoQueChegaAntesDoEnvioCancelaNaHora() throws Exception {
+        Aluno rui = parado(admin, "Rui Fictício Auto", 20);
+        Aluno sol = parado(admin, "Sol Fictícia Auto", 20);
+        String id = ligada("SEM_TREINO", "REVISAR", "Oi.");
+        rotina.rodar(as(10));
+        String deRui = jdbc.queryForObject("select id::text from automacao_entrega where aluno_id = ?", String.class, rui.id());
+
+        // O treino (até o registrado sem internet) chega antes do envio: o envio é recusado e o lembrete já sai da fila.
+        jdbc.update("update execucao_serie set data = ? where aluno_id = ?", Date.valueOf(hoje), rui.id());
+        api.post("/automacoes/entregas/" + deRui + "/enviar", admin, Map.of("texto", "Oi."), 409);
+        assertThat(motivos(rui)).containsExactly("VOLTOU_A_TREINAR");
+        assertThat(mensagens(rui)).isEmpty();
+
+        api.post("/alunos/" + sol.id() + "/acesso/desativar", admin, Map.of("motivo", "MANUAL"), 200);
+        rotina.rodar(as(10));
+        assertThat(motivos(sol)).containsExactly("SEM_ACESSO");
+
+        JsonNode naoEnviadas = api.get("/automacoes/historico?filtro=NAO_ENVIADAS", admin, 200);
+        assertThat(naoEnviadas.path("total").asInt()).isEqualTo(2);
+        assertThat(api.get("/automacoes/historico?filtro=RESPOSTAS", admin, 200).path("total").asInt()).isZero();
+
+        api.post("/automacoes/regras/" + id + "/pausar", admin, null, 200);
+        assertThat(motivos(sol)).containsExactly("SEM_ACESSO");
+    }
+
+    @Test
+    void aPerguntaDaSemanaNovaSubstituiARevisaoAntigaEAsRespostasTemFiltro() throws Exception {
+        Aluno teo = aluno(admin, "Téo Fictício Auto");
+        Map<String, Object> corpo = corpo("PERGUNTA_SEMANAL", "REVISAR", "Como foi a semana?");
+        corpo.put("diaDaSemana", hoje.getDayOfWeek().getValue());
+        acao(regra(admin, corpo), "ativar");
+        rotina.rodar(as(10));
+        rotina.rodar(as(10).plusWeeks(1));
+        assertThat(naFila(admin)).isEqualTo(1);
+        assertThat(situacoes(teo)).isEqualTo("CANCELADA,PENDENTE");
+        assertThat(motivos(teo)).contains("SUBSTITUIDA");
+
+        String pendente = api.get("/automacoes/revisar", admin, 200).path("itens").get(0).path("id").asString();
+        api.post("/automacoes/entregas/" + pendente + "/enviar", admin, Map.of("texto", "Como foi?"), 200);
+        api.post("/aluno/mensagens/" + pendente + "/respostas", teo.login(),
+                Map.of("id", UUID.randomUUID().toString(), "texto", "Foi bem."), 200);
+        JsonNode comResposta = api.get("/automacoes/historico?filtro=RESPOSTAS", admin, 200);
+        assertThat(comResposta.path("total").asInt()).isEqualTo(1);
+        assertThat(comResposta.path("itens").get(0).path("id").asString()).isEqualTo(pendente);
+    }
+
+    @Test
+    void aRegraQueFalhaApareceNoPainelEAProximaRodadaBoaLimpa() throws Exception {
+        aluno(admin, "Uli Fictício Auto");
+        UUID consultoria = jdbc.queryForObject("select consultoria_id from aluno where nome = 'Uli Fictício Auto' "
+                + "order by criado_em desc limit 1", UUID.class);
+        // Texto montado maior que a coluna: a regra falha inteira.
+        jdbc.update("update consultoria set nome = ? where id = ?", "x".repeat(100), consultoria);
+        ligada("BOAS_VINDAS", "AUTOMATICO", "{consultoria}".repeat(30));
+        aluno(admin, "Vivi Fictícia Auto");
+        assertThat(rotina.rodar(as(10)).falhas()).isPositive();
+        assertThat(api.get("/automacoes/regras", admin, 200).get(0).path("falhouEm").isNull()).isFalse();
+
+        jdbc.update("update consultoria set nome = 'Curta' where id = ?", consultoria);
+        rotina.rodar(as(10));
+        assertThat(api.get("/automacoes/regras", admin, 200).get(0).path("falhouEm").isNull()).isTrue();
+
+        // "Ligar" também limpa a falha antiga.
+        String id = api.get("/automacoes/regras", admin, 200).get(0).path("id").asString();
+        jdbc.update("update automacao_regra set falhou_em = now() where id = ?::uuid", id);
+        assertThat(api.post("/automacoes/regras/" + id + "/ativar", admin, null, 200).path("falhouEm").isNull()).isTrue();
     }
 }
