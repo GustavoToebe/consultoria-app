@@ -61,6 +61,10 @@ class AgentePropostaIntegrationTest extends AbstractIntegrationTest {
 
     // ---- apoio ----
 
+    private void consentir(UUID aluno) throws Exception {
+        api.post("/termos/aceite", api.convidarEEntrar(admin, aluno), Map.of("versao", br.com.treinos.api.termos.Termos.VERSAO), 200);
+    }
+
     private String conversa(JsonNode login, UUID aluno) throws Exception {
         return api.post("/agente/conversas", login, aluno == null ? Map.of() : Map.of("alunoId", aluno), 200).path("id").asString();
     }
@@ -332,6 +336,7 @@ class AgentePropostaIntegrationTest extends AbstractIntegrationTest {
         assertThat(alheio.path("proposta").isNull()).isTrue();
 
         String dieta = dieta(c.aluno());
+        consentir(c.aluno());
         ProvedorDoAgenteDeTeste.enfileirar(ProvedorDoAgenteDeTeste.ferramentas(
                         new String[] {"a", "alterar_cabecalho_sessao",
                                 entrada("planoId", c.plano(), "sessaoUid", c.treino().sessaoUid(), "observacao", NOTA)},
@@ -343,20 +348,18 @@ class AgentePropostaIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void conversaQueLeuExameNaoPropoeNemNaMensagemSeguinte() throws Exception {
+    void conversaQueLeuExamePropoeNaMesmaMensagemENaSeguinte() throws Exception {
         Cena c = cena(admin);
         ProvedorDoAgenteDeTeste.enfileirar(ProvedorDoAgenteDeTeste.ferramenta("e", "ver_exames_aluno", "{}"),
                 ProvedorDoAgenteDeTeste.ferramenta("p", "alterar_cabecalho_sessao",
                         entrada("planoId", c.plano(), "sessaoUid", c.treino().sessaoUid(), "observacao", NOTA)),
-                ProvedorDoAgenteDeTeste.texto("Li."));
+                ProvedorDoAgenteDeTeste.texto("A prévia está no cartão."));
         // o aviso de privacidade aceito, para o exame ser lido
-        JsonNode login = api.convidarEEntrar(admin, c.aluno());
-        api.post("/termos/aceite", login, Map.of("versao", br.com.treinos.api.termos.Termos.VERSAO), 200);
+        consentir(c.aluno());
 
-        JsonNode mesma = api.post("/agente/conversas/" + c.conversa() + "/mensagens", admin, Map.of("texto", "Veja o exame"), 200);
-        assertThat(mesma.path("proposta").isNull()).isTrue();
-        assertThat(proporNota(admin, c).isNull()).isTrue();
-        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS.getLast()).contains("em uma conversa nova");
+        JsonNode mesma = api.post("/agente/conversas/" + c.conversa() + "/mensagens", admin, Map.of("texto", "Veja o exame e ajuste"), 200);
+        assertThat(mesma.at("/proposta/tipo").asString()).isEqualTo("TREINO");
+        assertThat(proporNota(admin, c).path("tipo").asString()).isEqualTo("TREINO");
     }
 
     // ---- dieta ----
@@ -380,6 +383,7 @@ class AgentePropostaIntegrationTest extends AbstractIntegrationTest {
     void dietaMostraOTextoInteiroEPreservaOQueAPreviaNaoMostra() throws Exception {
         UUID aluno = api.criarAluno(admin, "Aluno Fictício Dieta");
         String dieta = dieta(aluno);
+        consentir(aluno);
         String conversa = conversa(admin, aluno);
         JsonNode antes = plano("planos-dieta", dieta);
         String texto = "Orientação fictícia longa. " + "Beber água ao longo do dia. ".repeat(20);
@@ -437,7 +441,7 @@ class AgentePropostaIntegrationTest extends AbstractIntegrationTest {
     @Test
     void falhaAoGravarAPropostaRespondeComTextoFixo() throws Exception {
         Cena c = cena(admin);
-        doThrow(new IllegalStateException("falha fictícia")).when(propostas).criar(any(), any(), any(), any());
+        doThrow(new IllegalStateException("falha fictícia")).when(propostas).criar(any(), any(), any(), any(), any());
 
         JsonNode resposta = comFerramenta(admin, c.conversa(), "alterar_cabecalho_sessao",
                 entrada("planoId", c.plano(), "sessaoUid", c.treino().sessaoUid(), "observacao", NOTA));

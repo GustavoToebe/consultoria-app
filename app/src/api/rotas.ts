@@ -3248,6 +3248,12 @@ export const darDesconto = (id: string, corpo: DarDescontoRequest) =>
     metodo: "POST",
     corpo,
   });
+/** "Não usar IA com os dados de saúde deste aluno" (`ALUNO_ALTERAR` e `ALUNO_SENSIVEL_LER`). */
+export const definirIaNaSaude = (alunoId: string, naoUsar: boolean) =>
+  requisicao<AlunoDetalhe>(`/alunos/${seg(alunoId)}/ia-nos-dados-de-saude`, {
+    metodo: "PUT",
+    corpo: { naoUsar },
+  });
 /** "Nunca pausar automaticamente este aluno" (`FINANCEIRO_ALTERAR`). */
 export const definirPausaAutomatica = (alunoId: string, nunca: boolean) =>
   requisicao<AlunoDetalhe>(`/alunos/${seg(alunoId)}/pausa-automatica`, {

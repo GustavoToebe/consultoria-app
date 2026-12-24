@@ -35,13 +35,30 @@ public final class AgenteDtos {
         }
     }
 
+    /** "O que levei em conta": o dado, nas palavras do modelo, e de onde veio, escrito pelo servidor a partir do que foi lido. */
+    public record Consideracao(String dado, String origem) {
+        @Override
+        public String toString() {
+            return "Consideracao[...]";
+        }
+    }
+
+    /** Na conversa geral: o aluno em cuja conversa dá para continuar o pedido. */
+    public record AlunoSugerido(UUID id, String nome) {
+        @Override
+        public String toString() {
+            return "AlunoSugerido[...]";
+        }
+    }
+
     /**
      * Prévia do que o assistente quer mudar no rascunho de um plano; nada muda sem a confirmação da pessoa. {@code tipo}: TREINO ou
      * DIETA. {@code situacao}: ABERTA, APLICADA, RECUSADA, VENCIDA ou CONFLITO (o plano mudou depois da prévia). Aplicada, leva o id
      * da alteração, para o Desfazer.
      */
     public record PropostaDoPlano(UUID id, String tipo, UUID planoId, UUID alunoId, String aluno, String plano,
-                                  List<Diferenca> diferencas, String situacao, Instant expiraEm, UUID alteracaoId, boolean desfeita) {
+                                  List<Diferenca> diferencas, List<Consideracao> consideracoes, String situacao, Instant expiraEm,
+                                  UUID alteracaoId, boolean desfeita) {
         @Override
         public String toString() {
             return "PropostaDoPlano[...]";
@@ -57,7 +74,8 @@ public final class AgenteDtos {
     }
 
     /** Resposta do assistente a uma mensagem. {@code proposta} nula = ele não propôs alteração. */
-    public record RespostaDoAgente(UUID mensagemId, String resposta, PropostaDoPlano proposta, Creditos creditos) {
+    public record RespostaDoAgente(UUID mensagemId, String resposta, PropostaDoPlano proposta, AlunoSugerido alunoSugerido,
+                                   Creditos creditos) {
     }
 
     /** {@code oculta}: o acesso de hoje não mostra a conversa; {@code texto} vem vazio. */

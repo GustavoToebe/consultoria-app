@@ -17,6 +17,15 @@ const resposta = (p: Partial<RespostaDoAgente> = {}): RespostaDoAgente => ({
   creditos: { consumidos: 3, disponivelTotal: 177, disponivelMensal: 127, saldoAvulso: 50, percentualDisponivel: 71 }, ...p,
 });
 
+it('a oferta de continuar na conversa do aluno leva o pedido e sobrevive à releitura', () => {
+  const aluno = { id: 'a1', nome: 'Aluno Fictício' };
+  const troca = trocaDaResposta('Ajuste o treino', resposta({ alunoSugerido: aluno }));
+  expect(troca[0].oferta).toBeUndefined();
+  expect(troca[1].oferta).toEqual({ aluno, pedido: 'Ajuste o treino' });
+  const c = { id: 'c1', alunoContextoId: null, mensagens: troca.map((m) => ({ id: m.id, papel: m.papel, texto: m.texto, criadoEm: '2026-12-24T12:00:00Z', proposta: null })) };
+  expect(conversaRelida(c, troca)[1].oferta).toEqual(troca[1].oferta);
+});
+
 it('aparece só com a chave e a permissão', () => {
   expect(assistenteVisivel(true, (c) => c === 'AGENTE_USAR')).toBe(true);
   expect(assistenteVisivel(false, () => true)).toBe(false);

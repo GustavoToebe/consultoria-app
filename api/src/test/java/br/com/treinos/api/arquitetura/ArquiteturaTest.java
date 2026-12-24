@@ -534,8 +534,9 @@ class ArquiteturaTest {
             "ComparacaoDeFotosService.baixar", "ComparacaoDeFotosService.linhaDoTempo",
             "ComunidadeDesafioParticipanteRepository.findByDesafioIdIn", "DesafiosService.listar", "ExameService.listar",
             "ExercicioRepository.buscarAtivos", "ExercicioRepository.findById", "GamificacaoService.doAluno", "MarcaService.exigirAdministrador", "PastaService.listar",
-            "PlanoDietaService.listar", "PlanoTreinoService.listar", "PoliticaDeAcesso.encerrado", "RascunhosDoAgente.lerDieta", "RascunhosDoAgente.lerTreino",
-            "RetornosService.pendentes", "SatisfacaoPainelService.painel", "SessaoConcluidaService.doAluno", "TermosService.pendente",
+            "PlanoDietaService.listar", "PlanoTreinoService.listar", "RascunhosDoAgente.lerDieta", "RascunhosDoAgente.lerTreino",
+            "RetornosService.pendentes", "SatisfacaoPainelService.painel", "SessaoConcluidaService.doAluno",
+            "LesaoService.listarParaOAssistente", "AtualizacaoService.enviadasParaOAssistente",
             "TreinosConcluidosService.frequencia");
 
     @Test

@@ -249,6 +249,11 @@ function Resposta({ mensagem: m }: { mensagem: MensagemNaTela }) {
         <TextoDaResposta texto={m.texto} aluno={m.aluno ?? null} />
       </Fala>
       {m.proposta ? <CartaoDaProposta proposta={m.proposta} bloqueio={bloqueio(m.proposta.planoId)} /> : null}
+      {m.oferta ? (
+        <Botao rotulo={`Continuar na conversa de ${m.oferta.aluno.nome}`} tipo="secundario" tamanho="pequeno" cheio={false}
+          desabilitado={agente.enviando !== null || naoSalvos.length > 0} motivo={agente.enviando !== null ? ESPERE : naoSalvos.length ? 'Salve ou descarte o que você mudou no editor.' : undefined}
+          aoTocar={() => agente.enviar(m.oferta!.pedido, m.oferta!.aluno)} />
+      ) : null}
     </View>
   );
 }
@@ -295,7 +300,7 @@ function Avisos() {
       {falha ? (
         <Alerta tom={falha.incerto ? 'atencao' : 'perigo'} titulo={falha.incerto ? undefined : 'Não consegui responder'} texto={falha.mensagem}>
           {falha.incerto ? <Botao rotulo="Atualizar conversa" tipo="secundario" tamanho="pequeno" cheio={false} carregando={agente.relendo} aoTocar={agente.relerConversa} />
-            : falha.repetir && !naoSalvos.length ? <Botao rotulo="Tentar de novo" tipo="secundario" tamanho="pequeno" cheio={false} aoTocar={() => agente.enviar(falha.pedido)} /> : null}
+            : falha.repetir && !naoSalvos.length ? <Botao rotulo="Tentar de novo" tipo="secundario" tamanho="pequeno" cheio={false} aoTocar={() => agente.enviar(falha.pedido, falha.para)} /> : null}
         </Alerta>
       ) : null}
       {naoSalvos.length && !agente.enviando ? (

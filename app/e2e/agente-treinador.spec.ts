@@ -60,6 +60,7 @@ for (const largura of [390, 1280]) {
         await expect(proposta.getByText('Depois', { exact: true })).toBeVisible();
         await expect(proposta.getByText(/Nome: Supino com halteres/)).toBeVisible();
         await expect(proposta.getByText(/Nada foi gravado/)).toBeVisible();
+        await expect(proposta.getByTestId('o-que-levei-em-conta').getByText('De onde veio: anamnese de 12/12/2026')).toBeVisible();
         // Os créditos acompanham a resposta, sem outra consulta.
         await expect(p.getByRole('button', { name: 'Créditos: 60' })).toBeVisible();
         await expect(anel).toHaveAttribute('aria-valuenow', '24');
@@ -293,6 +294,29 @@ for (const largura of [390, 1280]) {
     });
   });
 }
+
+test('na conversa sem aluno, um toque continua na conversa do aluno citado com o mesmo pedido', async ({ page }) => {
+  let primeira = true;
+  const api = await abrir(page, { largura: 390, caminho: CONFIGURACAO, rotas: {
+    'POST /agente/conversas/{id}/mensagens': (_p, route) => {
+      const sugestao = primeira ? { alunoSugerido: { id: ALUNO_ID, nome: 'Aluna Fictícia' } } : null;
+      primeira = false;
+      return json(route, { ...RESPOSTA, proposta: null, resposta: 'Posso continuar na conversa dela.', ...sugestao });
+    },
+  } });
+  await botao(page).click();
+  const p = painel(page, 390);
+  await campo(page).fill('Ajuste o treino da Aluna Fictícia');
+  await enviar(page).click();
+  await p.getByRole('button', { name: 'Continuar na conversa de Aluna Fictícia' }).click();
+  await expect(p.getByText('Contexto: Aluna Fictícia')).toBeVisible();
+  await expect(p.getByRole('button', { name: /^Continuar na conversa/ })).toHaveCount(0);
+  await expect.poll(() => api.pedidos.filter((x) => x.metodo === 'POST' && x.caminho === '/agente/conversas').map((x) => x.corpo))
+    .toEqual([{ alunoId: null }, { alunoId: ALUNO_ID }]);
+  await expect.poll(() => api.pedidos.filter((x) => x.caminho.endsWith('/mensagens')).map((x) => x.corpo))
+    .toEqual([{ texto: 'Ajuste o treino da Aluna Fictícia' }, { texto: 'Ajuste o treino da Aluna Fictícia' }]);
+  expect(api.errosDaPagina).toEqual([]);
+});
 
 test('com a conversa aberta, alteração não salva no editor bloqueia o envio até salvar', async ({ page }) => {
   await abrir(page, { largura: 1280 });

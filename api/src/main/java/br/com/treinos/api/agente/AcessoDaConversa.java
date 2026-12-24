@@ -162,12 +162,12 @@ class AcessoDaConversa {
         return ACEITE.equals(exigida) || AcessoAtual.pode(exigida);
     }
 
-    /** Destes alunos, os que hoje não têm o aceite da versão atual do aviso. */
+    /** Destes alunos, os que hoje não têm o aceite do aviso atual ou pediram para não usar IA com os dados de saúde. */
     private Set<UUID> semAceite(Set<UUID> alunoIds) {
         List<Aluno> lista = alunos.findAllById(alunoIds);
         Set<UUID> aceitaram = envolvidos.quemAceitou(
                 lista.stream().map(Aluno::getUsuarioId).filter(Objects::nonNull).toList(), Termos.VERSAO);
-        return lista.stream().filter(a -> a.getUsuarioId() == null || !aceitaram.contains(a.getUsuarioId())).map(Aluno::getId)
+        return lista.stream().filter(a -> a.isSemIaNaSaude() || a.getUsuarioId() == null || !aceitaram.contains(a.getUsuarioId())).map(Aluno::getId)
                 .collect(Collectors.toSet());
     }
 
@@ -204,7 +204,7 @@ class AcessoDaConversa {
             if (!a.isAtivo() || retirado(a)) continue;
             provas.add("aluno " + a.getId());
             // a pausa por atraso no meio do turno também derruba a resposta
-            if (a.getAcessoDesativadoEm() == null && (a.getUsuarioId() == null || aceitaram.contains(a.getUsuarioId()))) {
+            if (a.getAcessoDesativadoEm() == null && !a.isSemIaNaSaude() && (a.getUsuarioId() == null || aceitaram.contains(a.getUsuarioId()))) {
                 provas.add("aceite " + a.getId());
             }
         }

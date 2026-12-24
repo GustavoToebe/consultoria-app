@@ -463,6 +463,19 @@ public class AlunoService {
         return m;
     }
 
+    /** "Não usar IA com os dados de saúde deste aluno": repetir o mesmo valor não muda nada nem audita de novo. */
+    @Transactional
+    public AlunoDetalhe naoUsarIaNaSaude(UUID id, boolean naoUsar) {
+        Aluno aluno = buscar(id);
+        exigirNaoAnonimizado(aluno);
+        if (aluno.isSemIaNaSaude() != naoUsar) {
+            aluno.naoUsarIaNaSaude(naoUsar);
+            auditoria.registrarEvento("ALUNO_IA_NA_SAUDE_ALTERADA", "ALUNO", id,
+                    naoUsar ? "Marcou para não usar IA com os dados de saúde do aluno." : "Voltou a permitir IA com os dados de saúde do aluno.");
+        }
+        return detalheDe(alunos.saveAndFlush(aluno));
+    }
+
     /**
      * Ativar/inativar (decisão do treinador; "sem registro" nunca inativa ninguém). Inativar derruba as sessões do
      * aluno na hora (versão das credenciais nova, refresh apagados) e bloqueia o login até reativar.

@@ -19,7 +19,13 @@ import java.util.regex.Pattern;
  */
 public final class ValidadorDaResposta {
 
-    enum Motivo { IDENTIFICADOR, ENDERECO, CONTATO, DOCUMENTO, INTERNO, FALSA_GRAVACAO }
+    enum Motivo { IDENTIFICADOR, ENDERECO, CONTATO, DOCUMENTO, INTERNO, FALSA_GRAVACAO, ESTIMATIVA_DO_CORPO }
+
+    // o assistente não estima gordura pela foto; percentual que está escrito num dado (sem verbo de estimativa) passa
+    private static final Pattern ESTIMATIVA_DO_CORPO = Pattern.compile(
+            "(?iU)\\b(?:estim\\p{L}*|aparent\\p{L}*|visualmente|parece\\p{L}*|(?:pel|n)as? fotos?)\\b[^.!?\\n]{0,60}?\\d{1,2}(?:[.,]\\d)?\\s*%"
+                    + "\\s*(?:de\\s+)?(?:gordura|bf\\b)"
+                    + "|\\b(?:gordura|bf)\\b[^.!?\\n]{0,30}?\\b(?:estim|aparent)\\p{L}*[^.!?\\n]{0,30}?\\d{1,2}(?:[.,]\\d)?\\s*%");
 
     private static final Pattern IDENTIFICADOR = Pattern.compile("[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}");
     // com esquema ou www; sem eles, domínio de terminação da lista, com ou sem caminho ("Sup.reto/inclinado" não é endereço).
@@ -60,12 +66,16 @@ public final class ValidadorDaResposta {
         if (minusculas.contains("dados_do_sistema") || NOMES_INTERNOS.stream().anyMatch(minusculas::contains)) return Motivo.INTERNO;
         if (IDENTIFICADOR.matcher(resposta).find()) return Motivo.IDENTIFICADOR;
         if (FALSA_GRAVACAO.matcher(resposta).find() || (!temPrevia && FALSA_MUDANCA.matcher(resposta).find())) return Motivo.FALSA_GRAVACAO;
+        if (ESTIMATIVA_DO_CORPO.matcher(resposta).find()) return Motivo.ESTIMATIVA_DO_CORPO;
         return dadoEstranho(resposta, textoDaPessoa);
     }
 
-    /** Para o texto que o modelo escreve dentro da prévia: identificador, endereço, contato ou documento que a pessoa não escreveu. */
+    /**
+     * Para o texto que o modelo escreve dentro da prévia: identificador, endereço, contato ou documento que a pessoa não escreveu,
+     * ou estimativa de gordura.
+     */
     public static boolean temDadoEstranho(String texto, String textoDaPessoa) {
-        return IDENTIFICADOR.matcher(texto).find() || dadoEstranho(texto, textoDaPessoa) != null;
+        return IDENTIFICADOR.matcher(texto).find() || ESTIMATIVA_DO_CORPO.matcher(texto).find() || dadoEstranho(texto, textoDaPessoa) != null;
     }
 
     private static Motivo dadoEstranho(String texto, String textoDaPessoa) {

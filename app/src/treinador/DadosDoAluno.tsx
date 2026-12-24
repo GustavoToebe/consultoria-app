@@ -3,7 +3,7 @@ import { Fragment, useState, type ComponentProps, type ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { ErroApi } from '../api/cliente';
-import { alterarAluno, escolherQuestionarioDoAluno, opcoesDeQuestionario, responsaveisEquipe } from '../api/rotas';
+import { alterarAluno, definirIaNaSaude, escolherQuestionarioDoAluno, opcoesDeQuestionario, responsaveisEquipe } from '../api/rotas';
 import type { AlunoDetalhe, MetaDoPeso } from '../api/tipos';
 import { enderecoParaLeitura, NAO_INFORMADO, NOTA_TELEFONE_SEM_ACESSO, SECOES_DO_ALUNO } from '../dominio/cadastroDoAluno';
 import { pecaQueEstica, SECOES_DOS_DADOS, type SecaoDosDados } from '../dominio/colunasDaFicha';
@@ -21,6 +21,7 @@ import { espaco } from '../tema/tokens';
 import { abrirLinkExterno } from '../ui/abrirLinkExterno';
 import { useAviso } from '../ui/Aviso';
 import { Botao } from '../ui/Botao';
+import { Interruptor } from '../ui/Campos';
 import { Cartao } from '../ui/Cartao';
 import { MensagemErro } from '../ui/Estados';
 import { codigoApi, textoDoErro } from '../ui/erros';
@@ -145,6 +146,36 @@ function medidasDoFormulario(colunas: ColunaDaFicha[] | undefined): readonly [nu
   return esquerda && direita ? [esquerda, direita] : undefined;
 }
 
+/** A opção que a equipe marca quando o aluno pede: o servidor deixa de enviar os dados de saúde dele à IA. */
+function IaNosDadosDeSaude({ aluno, aoAlterar }: { aluno: AlunoDetalhe; aoAlterar: (a: AlunoDetalhe) => void }) {
+  const { pode } = useSessao();
+  const { avisar } = useAviso();
+  const [mudando, setMudando] = useState<boolean | null>(null);
+  const marcada = mudando ?? aluno.semIaNaSaude ?? false;
+  if (aluno.anonimizado || !pode('ALUNO_ALTERAR')) {
+    return marcada ? <Texto variante="suave">A IA não usa os dados de saúde deste aluno.</Texto> : null;
+  }
+  const mudar = (naoUsar: boolean) => {
+    if (mudando !== null) return;
+    setMudando(naoUsar);
+    definirIaNaSaude(aluno.id, naoUsar).then(
+      (novo) => {
+        aoAlterar(novo);
+        setMudando(null);
+        avisar(naoUsar ? 'A IA não vai mais usar os dados de saúde deste aluno.' : 'A IA voltou a poder usar os dados de saúde deste aluno.', 'sucesso');
+      },
+      (e: unknown) => {
+        setMudando(null);
+        avisar(textoDoErro(e), 'perigo');
+      },
+    );
+  };
+  return (
+    <Interruptor rotulo="Não usar IA com os dados de saúde deste aluno" valor={marcada} aoMudar={mudar}
+      ajuda="Marque quando o aluno pedir. Vale para o Over e para a leitura de exame." />
+  );
+}
+
 function Leitura({ aluno, padrao, metaPadrao, questionario, aoAlterar, editando, colunas, aoEditar }: {
   aluno: AlunoDetalhe; padrao: number | null; metaPadrao: MetaDoPeso | null; questionario: CargaDosQuestionarios | null; aoAlterar: (a: AlunoDetalhe) => void;
   editando: boolean; colunas?: ColunaDaFicha[];
@@ -235,6 +266,7 @@ function Leitura({ aluno, padrao, metaPadrao, questionario, aoAlterar, editando,
               <Par rotulo="Observações" valor={aluno.observacoes}
                 conteudo={aluno.observacoes?.trim() ? <TextoComVerMais texto={aluno.observacoes} /> : undefined} />
             </ListaDeDados>
+            <IaNosDadosDeSaude aluno={aluno} aoAlterar={aoAlterar} />
           </Cartao>
     ) : null,
   };

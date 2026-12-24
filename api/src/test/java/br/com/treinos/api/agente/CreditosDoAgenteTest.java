@@ -84,7 +84,7 @@ class CreditosDoAgenteTest {
     void aMensagemReservaOTetoOuOQueSobraEOAcertoDevolveOResto() {
         var saldo = new AgenteSaldo(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31), Instant.parse("2026-12-01T12:00:00Z"));
         saldo.devolverAoAvulso(50, Instant.parse("2026-12-01T12:00:00Z"));
-        var creditos = em("2026-12-15T15:00:00Z", saldo, 300);
+        var creditos = em("2026-12-15T15:00:00Z", saldo, 400);
 
         var primeira = creditos.reservarMensagem();
         var segunda = creditos.reservarMensagem();

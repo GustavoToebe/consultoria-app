@@ -3,6 +3,7 @@ package br.com.treinos.api.exames;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.PoliticaDeAcesso;
+import br.com.treinos.api.alunos.SaudeNaIa;
 import br.com.treinos.api.auth.Usuario;
 import br.com.treinos.api.auth.UsuarioRepository;
 import br.com.treinos.api.equipe.PermissoesDoUsuario;
@@ -62,10 +63,10 @@ class LeituraDeExameServiceTest {
         when(ia.disponivel()).thenReturn(true);
         when(ia.ler(any(), any())).thenReturn(List.of());
         var service = new LeituraDeExameService(null, null, ia, null);
-        var contexto = new ExameService.ContextoDaLeitura("Aluno Ficticio", new MarcadoresConhecidos(Map.of()), true);
+        var contexto = new ExameService.ContextoDaLeitura("Aluno Ficticio", new MarcadoresConhecidos(Map.of()), null);
 
         PropostaDoExame proposta = service.ler(List.of(new Original("PDF", laudo("Glicose 92 mg/dL", "Exame inventado 10"))),
-                contexto, etapa -> { });
+                contexto, false, etapa -> { });
 
         assertThat(proposta.aviso()).isEqualTo("IA_FALHOU");
         assertThat(proposta.lidoComIa()).isFalse();
@@ -79,14 +80,14 @@ class LeituraDeExameServiceTest {
         when(ia.disponivel()).thenReturn(true);
         when(ia.ler(any(), any())).thenThrow(new br.com.plataforma.comum.web.ConflictException("Sem saldo.", "CREDITOS_IA_ESGOTADOS"));
         var service = new LeituraDeExameService(null, null, ia, null);
-        var contexto = new ExameService.ContextoDaLeitura("Aluno Ficticio", new MarcadoresConhecidos(Map.of()), true);
+        var contexto = new ExameService.ContextoDaLeitura("Aluno Ficticio", new MarcadoresConhecidos(Map.of()), null);
 
         PropostaDoExame proposta = service.ler(List.of(new Original("PDF", laudo("Glicose 92 mg/dL", "Exame inventado 10"))),
-                contexto, etapa -> { });
+                contexto, false, etapa -> { });
 
         assertThat(proposta.aviso()).isEqualTo("CREDITOS_IA_ESGOTADOS");
         assertThat(proposta.coletas()).isNotEmpty();
-        assertThatThrownBy(() -> service.ler(List.of(new Original("JPEG", new byte[] {1})), contexto, etapa -> { }))
+        assertThatThrownBy(() -> service.ler(List.of(new Original("JPEG", new byte[] {1})), contexto, false, etapa -> { }))
                 .hasMessageStartingWith("Seus créditos de IA acabaram");
     }
 
@@ -95,15 +96,34 @@ class LeituraDeExameServiceTest {
         LeitorDeExameIa ia = mock(LeitorDeExameIa.class);
         when(ia.disponivel()).thenReturn(true);
         var service = new LeituraDeExameService(null, null, ia, null);
-        var contexto = new ExameService.ContextoDaLeitura("Aluno Ficticio", new MarcadoresConhecidos(Map.of()), false);
+        var contexto = new ExameService.ContextoDaLeitura("Aluno Ficticio", new MarcadoresConhecidos(Map.of()), SaudeNaIa.Impedimento.SEM_ACEITE);
 
         PropostaDoExame proposta = service.ler(List.of(new Original("PDF", laudo("Glicose 92 mg/dL", "Exame inventado 10"))),
-                contexto, etapa -> { });
+                contexto, false, etapa -> { });
 
         assertThat(proposta.lidoComIa()).isFalse();
         assertThat(proposta.coletas()).isNotEmpty();
-        assertThatThrownBy(() -> service.ler(List.of(new Original("JPEG", new byte[] {1})), contexto, etapa -> { }))
+        assertThatThrownBy(() -> service.ler(List.of(new Original("JPEG", new byte[] {1})), contexto, false, etapa -> { }))
                 .hasMessageContaining("aviso de privacidade");
+        verify(ia, never()).ler(any(), any());
+        assertThat(proposta.aviso()).isEqualTo("IA_SEM_ACEITE");
+    }
+
+    @Test
+    void comAOpcaoDaFichaOLaudoNaoVaiAoProvedorEDizOMotivo() throws IOException {
+        LeitorDeExameIa ia = mock(LeitorDeExameIa.class);
+        when(ia.disponivel()).thenReturn(true);
+        var service = new LeituraDeExameService(null, null, ia, null);
+        var contexto = new ExameService.ContextoDaLeitura("Aluno Ficticio", new MarcadoresConhecidos(Map.of()),
+                SaudeNaIa.Impedimento.DESLIGADA_NA_FICHA);
+
+        PropostaDoExame proposta = service.ler(List.of(new Original("PDF", laudo("Glicose 92 mg/dL", "Exame inventado 10"))),
+                contexto, false, etapa -> { });
+
+        assertThat(proposta.lidoComIa()).isFalse();
+        assertThat(proposta.aviso()).isEqualTo("IA_DESLIGADA_NA_FICHA");
+        assertThatThrownBy(() -> service.ler(List.of(new Original("JPEG", new byte[] {1})), contexto, false, etapa -> { }))
+                .hasMessageContaining("marcada para não usar IA");
         verify(ia, never()).ler(any(), any());
     }
 
@@ -120,13 +140,14 @@ class LeituraDeExameServiceTest {
         when(permissoes.autoridades(any()))
                 .thenReturn(List.of(new SimpleGrantedAuthority(PermissoesDoUsuario.ESCOPO_SO_ALUNOS_PROPRIOS)));
         var exames = new ExameService(null, null, null, alunos, null, null, null, null, usuarios, permissoes,
-                mock(ImportacaoApelidoConsultoriaRepository.class), mock(TermosService.class), null);
+                mock(ImportacaoApelidoConsultoriaRepository.class),
+                new SaudeNaIa(mock(TermosService.class), mock(PoliticaDeAcesso.class)));
 
         when(aluno.getResponsavelId()).thenReturn(UUID.randomUUID());
         assertThatThrownBy(() -> exames.reconferirLeitura(alunoId, membro, false)).isInstanceOf(NaoEncontradoException.class);
 
         when(aluno.getResponsavelId()).thenReturn(membro);
-        assertThat(exames.reconferirLeitura(alunoId, membro, false).aceitouOAviso()).isFalse();
+        assertThat(exames.reconferirLeitura(alunoId, membro, false).impedimento()).isNotNull();
     }
 
     @Test
@@ -140,10 +161,11 @@ class LeituraDeExameServiceTest {
         when(aluno.isAtivo()).thenReturn(true);
         when(aluno.getUsuarioId()).thenReturn(UUID.randomUUID());
         var exames = new ExameService(null, null, null, alunos, null, null, null, null, null, null,
-                mock(ImportacaoApelidoConsultoriaRepository.class), termos, politica);
+                mock(ImportacaoApelidoConsultoriaRepository.class),
+                new SaudeNaIa(termos, politica));
 
-        assertThat(exames.reconferirLeitura(alunoId, UUID.randomUUID(), true).aceitouOAviso()).isTrue();
+        assertThat(exames.reconferirLeitura(alunoId, UUID.randomUUID(), true).impedimento()).isNull();
         when(politica.encerrado(any(), any())).thenReturn(true);
-        assertThat(exames.reconferirLeitura(alunoId, UUID.randomUUID(), true).aceitouOAviso()).isFalse();
+        assertThat(exames.reconferirLeitura(alunoId, UUID.randomUUID(), true).impedimento()).isEqualTo(SaudeNaIa.Impedimento.PRAZO_ENCERRADO);
     }
 }

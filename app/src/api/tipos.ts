@@ -542,6 +542,8 @@ export interface AlunoDetalhe {
   acessoDesativadoMotivo?: 'MANUAL' | 'ATRASO' | null;
   /** `true` = nunca pausar este aluno automaticamente por atraso. Só com `FINANCEIRO_LER`; ausente = falso. */
   pausaAutomaticaNunca?: boolean;
+  /** "Não usar IA com os dados de saúde deste aluno". Só com `ALUNO_SENSIVEL_LER`; ausente = falso. */
+  semIaNaSaude?: boolean;
   /** Usuário (sem `@`) no Instagram e no TikTok; opcionais, só quem lê dados de contato (`ALUNO_LER`). */
   instagram?: string | null;
   tiktok?: string | null;
@@ -2841,6 +2843,8 @@ export interface PropostaDoPlano {
   aluno: string;
   plano: string;
   diferencas: DiferencaDoPlano[];
+  /** "O que levei em conta": o dado e a origem, que o servidor conferiu ter sido lida. */
+  consideracoes?: { dado: string; origem: string }[];
   situacao: SituacaoDaProposta;
   expiraEm: string;
   /** Depois de aplicada: o registro que o Desfazer usa. */
@@ -2863,6 +2867,8 @@ export interface RespostaDoAgente {
   mensagemId: string;
   resposta: string;
   proposta: PropostaDoPlano | null;
+  /** Só na conversa geral: o aluno citado, para a pessoa continuar na conversa dele. */
+  alunoSugerido?: { id: string; nome: string } | null;
   creditos: Pick<SaldoDoAgente, 'disponivelTotal' | 'disponivelMensal' | 'saldoAvulso' | 'percentualDisponivel'> & { consumidos: number };
 }
 

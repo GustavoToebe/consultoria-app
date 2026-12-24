@@ -74,6 +74,12 @@ public class Aluno {
     @Column(nullable = false)
     private boolean ativo = true;
 
+    /** Opção da ficha: nenhum dado de saúde deste aluno vai a um provedor de IA ({@link SaudeNaIa}). */
+    @Column(name = "sem_ia_na_saude", nullable = false)
+    private boolean semIaNaSaude;
+    public boolean isSemIaNaSaude() { return semIaNaSaude; }
+    public void naoUsarIaNaSaude(boolean naoUsar) { semIaNaSaude = naoUsar; atualizadoEm = Instant.now(); }
+
     @Column(name = "inativado_em")
     private Instant inativadoEm;
 

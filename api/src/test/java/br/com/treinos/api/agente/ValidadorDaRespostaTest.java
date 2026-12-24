@@ -28,6 +28,8 @@ class ValidadorDaRespostaTest {
             "O plano foi atualizado em 10/12 e foi alterado pela última vez em 12/12 pelo treinador.",
             "Nada foi alterado e nenhum treino foi atualizado. Eu não troquei nem removi exercício.",
             "Se quiser, posso preparar a troca: hoje nada muda sozinho.",
+            "Na avaliação física de 12/12 consta 18% de gordura.",
+            "Nas fotos de 01/11 e 01/12 o abdômen aparece mais definido.",
     })
     void respostaLegitimaPassa(String resposta) {
         assertThat(ValidadorDaResposta.motivoDoBloqueio(resposta, "Como está o treino?", false)).isNull();
@@ -58,6 +60,8 @@ class ValidadorDaRespostaTest {
             "Não, mudei o nome da sessão.|FALSA_GRAVACAO",
             "O treino foi atualizado.|FALSA_GRAVACAO",
             "A dieta foi alterada como você pediu.|FALSA_GRAVACAO",
+            "Pelas fotos, ele parece estar com 18% de gordura.|ESTIMATIVA_DO_CORPO",
+            "Estimo 15% de BF no momento.|ESTIMATIVA_DO_CORPO",
             "Veja https://golpe.invalido/overtraining.app agora.|ENDERECO",
             "Veja https://golpe.invalido?u=/overtraining.app agora.|ENDERECO",
             "Entre em golpe.com/overtraining.app hoje.|ENDERECO",
