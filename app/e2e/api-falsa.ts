@@ -208,6 +208,15 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'GET /alunos/{id}/placas': { corpo: [] },
     // Meta de água do treinador no cadastro (21/12): nenhuma nos testes que não conferem isso (`agua-do-aluno.spec.ts` troca).
     'GET /alunos/{id}/agua/meta': { corpo: { metaMl: null, atualizadaEm: null } },
+    // Blocos do formulário e coleta de avaliação (4A): padrões e nenhuma coleta.
+    'GET /avaliacao-configuracao': {
+      corpo: {
+        medidas: ['bracoDireito', 'bracoEsquerdo', 'peitoral', 'cintura', 'abdomen', 'quadril', 'coxaDireita', 'coxaEsquerda', 'panturrilhaDireita', 'panturrilhaEsquerda'],
+        vistas: ['FRENTE', 'COSTAS', 'LADO_DIREITO', 'LADO_ESQUERDO'], unidade: 'CM', instrucoes: null, videoUrl: null, versao: null, fotosHabilitadas: false,
+      },
+    },
+    'GET /alunos/{id}/coletas-de-avaliacao': { corpo: [] },
+    'GET /aluno/coleta-de-avaliacao': { status: 204 },
     ...respostas,
   };
   const rotas = Object.keys(mapa).sort((a, b) => b.length - a.length);

@@ -1,4 +1,4 @@
-import type { AvaliacaoFisica, CampoDaMedida, DadosAvaliacaoFisica, MedidasCorporais } from '../api/avaliacaoFisicaTipos';
+import type { AvaliacaoFisica, CampoDaMedida, ConfiguracaoDaAvaliacao, DadosAvaliacaoFisica, MedidasCorporais, OrigemDaAvaliacao, UnidadeDaMedida, VistaDaFoto } from '../api/avaliacaoFisicaTipos';
 import type { MetaDoPeso } from '../api/tipos';
 import { tomDaVariacaoDoPeso, type TomDoPeso } from './corDaVariacaoDoPeso';
 import { dataNaFaixa, mensagemDaFaixa } from './datasValidas';
@@ -6,18 +6,26 @@ import { SEM_DADO } from './formatos';
 import { pesoComCasas, textoDaDiferenca } from './variacaoDoPeso';
 
 /**
- * Avaliação física (circunferências em cm por data): validação espelhada da API (`ValidacaoDaAvaliacao`: mudou uma,
+ * Avaliação física (circunferências em cm ou polegadas por data): validação espelhada da API (`ValidacaoDaAvaliacao`: mudou uma,
  * mude a outra), formatação, a comparação de datas e a variação desde a avaliação anterior. Nada de percentual de
  * gordura, classificação ou texto que interprete. A única cor é a da meta do peso do aluno (27/11, pedido do Gustavo), no
  * peso e nas medidas que acompanham o peso (cintura, abdômen e quadril); o resto fica neutro. Ausente é "—", nunca zero;
  * variação zero é "0,0" sem seta e a primeira medida é "Primeira" (`variacaoCurta`).
  */
 
-export const MEDIDA_MINIMA_CM = 5;
-export const MEDIDA_MAXIMA_CM = 300;
+/** Faixa aceita em cada unidade (espelho de `Unidade` na API). */
+export const FAIXA_DA_UNIDADE: Record<UnidadeDaMedida, { min: number; max: number; rotulo: RotuloDaUnidade }> = {
+  CM: { min: 5, max: 300, rotulo: 'cm' },
+  POL: { min: 2, max: 120, rotulo: 'pol' },
+};
+export type RotuloDaUnidade = 'cm' | 'pol';
+export const OPCOES_DE_UNIDADE: readonly { valor: UnidadeDaMedida; rotulo: string }[] = [
+  { valor: 'CM', rotulo: 'Centímetros' },
+  { valor: 'POL', rotulo: 'Polegadas' },
+];
 export const OBSERVACAO_MAXIMA = 1000;
 export const COMPARAR_MINIMO = 2;
-export const COMPARAR_MAXIMO = 4;
+export const COMPARAR_MAXIMO = 5;
 
 /** Na ordem da tela, do PDF e da API (`Medidas.porCampo`). */
 export const MEDIDAS: readonly { campo: CampoDaMedida; rotulo: string }[] = [
@@ -31,7 +39,72 @@ export const MEDIDAS: readonly { campo: CampoDaMedida; rotulo: string }[] = [
   { campo: 'coxaEsquerda', rotulo: 'Coxa esquerda' },
   { campo: 'panturrilhaDireita', rotulo: 'Panturrilha direita' },
   { campo: 'panturrilhaEsquerda', rotulo: 'Panturrilha esquerda' },
+  { campo: 'pescoco', rotulo: 'Pescoço' },
+  { campo: 'ombro', rotulo: 'Ombro' },
+  { campo: 'bracoDireitoContraido', rotulo: 'Braço direito contraído' },
+  { campo: 'bracoEsquerdoContraido', rotulo: 'Braço esquerdo contraído' },
+  { campo: 'antebracoDireito', rotulo: 'Antebraço direito' },
+  { campo: 'antebracoEsquerdo', rotulo: 'Antebraço esquerdo' },
+  { campo: 'punhoDireito', rotulo: 'Punho direito' },
+  { campo: 'punhoEsquerdo', rotulo: 'Punho esquerdo' },
+  { campo: 'tornozeloDireito', rotulo: 'Tornozelo direito' },
+  { campo: 'tornozeloEsquerdo', rotulo: 'Tornozelo esquerdo' },
 ];
+
+/** As seis vistas de foto, na ordem da tela. */
+export const VISTAS: readonly { vista: VistaDaFoto; rotulo: string }[] = [
+  { vista: 'FRENTE', rotulo: 'Frente' },
+  { vista: 'COSTAS', rotulo: 'Costas' },
+  { vista: 'LADO_DIREITO', rotulo: 'Lado direito' },
+  { vista: 'LADO_ESQUERDO', rotulo: 'Lado esquerdo' },
+  { vista: 'FRENTE_CONTRAIDA', rotulo: 'Frente contraída' },
+  { vista: 'COSTAS_CONTRAIDA', rotulo: 'Costas contraídas' },
+];
+
+/** O que a consultoria pede enquanto não configura os blocos (o mesmo padrão da API). */
+export const BLOCOS_PADRAO: ConfiguracaoDaAvaliacao = {
+  medidas: MEDIDAS.slice(0, 10).map((m) => m.campo),
+  vistas: VISTAS.slice(0, 4).map((v) => v.vista),
+  unidade: 'CM',
+  instrucoes: null,
+  videoUrl: null,
+  versao: null,
+  fotosHabilitadas: false,
+};
+
+export const rotuloDaVista = (vista: VistaDaFoto): string => VISTAS.find((v) => v.vista === vista)?.rotulo ?? '';
+
+export const rotuloDaMedida = (campo: CampoDaMedida): string => MEDIDAS.find((m) => m.campo === campo)?.rotulo ?? '';
+
+export const unidadeDa = (a: { unidade?: UnidadeDaMedida }): UnidadeDaMedida => a.unidade ?? 'CM';
+export const origemDa = (a: { origem?: OrigemDaAvaliacao }): OrigemDaAvaliacao => a.origem ?? 'PROFISSIONAL';
+export const rotuloDaUnidade = (a: { unidade?: UnidadeDaMedida }): RotuloDaUnidade => FAIXA_DA_UNIDADE[unidadeDa(a)].rotulo;
+
+type DaSerie = { unidade?: UnidadeDaMedida; origem?: OrigemDaAvaliacao };
+
+/** Mesma origem e mesma unidade: só então uma medida entra na mesma série, variação ou diferença. */
+export function mesmaSerie(a: DaSerie, b: DaSerie): boolean {
+  return origemDa(a) === origemDa(b) && unidadeDa(a) === unidadeDa(b);
+}
+
+export interface Serie {
+  chave: string;
+  rotulo: string;
+}
+
+export const chaveDaSerie = (a: DaSerie): string => `${origemDa(a)}:${unidadeDa(a)}`;
+
+/** As séries que o aluno tem (origem e unidade), a do profissional primeiro. Com uma só, a tela não pergunta nada. */
+export function seriesDasAvaliacoes(avaliacoes: readonly AvaliacaoFisica[]): Serie[] {
+  const chaves = [...new Set(avaliacoes.map(chaveDaSerie))].sort().reverse();
+  const unidades = new Set(avaliacoes.map(unidadeDa));
+  return chaves.map((chave) => {
+    const [origem, unidade] = chave.split(':') as [OrigemDaAvaliacao, UnidadeDaMedida];
+    const quem = origem === 'ALUNO' ? 'Informado pelo aluno' : 'Profissional';
+    return { chave, rotulo: unidades.size > 1 ? `${quem} (${FAIXA_DA_UNIDADE[unidade].rotulo})` : quem };
+  });
+}
+
 
 export function medidasVazias(): MedidasCorporais {
   return Object.fromEntries(MEDIDAS.map((m) => [m.campo, null])) as MedidasCorporais;
@@ -50,6 +123,20 @@ function casasDecimais(v: number): number {
   return decimais.length;
 }
 
+/** Faixa e casa decimal de cada medida preenchida, em `erros`; devolve se há alguma. A mesma regra na coleta. */
+export function problemasDasMedidas(medidas: MedidasCorporais, unidade: UnidadeDaMedida, erros: Record<string, string>): boolean {
+  const { min, max, rotulo } = FAIXA_DA_UNIDADE[unidade];
+  let alguma = false;
+  for (const { campo } of MEDIDAS) {
+    const v = medidas[campo];
+    if (v === null || v === undefined) continue;
+    alguma = true;
+    if (v < min || v > max) erros[`medidas.${campo}`] = `Use um valor entre ${min} e ${max} ${rotulo}.`;
+    else if (casasDecimais(v) > 1) erros[`medidas.${campo}`] = 'Use no máximo uma casa decimal.';
+  }
+  return alguma;
+}
+
 /**
  * Problemas por campo, com as mesmas chaves do `fieldErrors` da API (`data`, `medidas`, `medidas.<campo>`,
  * `observacao`). Objeto vazio = pode salvar. As mensagens nunca repetem o valor.
@@ -58,22 +145,15 @@ export function problemasDaAvaliacao(d: DadosAvaliacaoFisica, hoje: string): Rec
   const erros: Record<string, string> = {};
   if (!d.data) erros.data = 'Informe a data da avaliação.';
   else if (!dataNaFaixa(d.data, 'REGISTRO', hoje)) erros.data = mensagemDaFaixa('Data da avaliação', 'REGISTRO', hoje);
-  let alguma = false;
-  for (const { campo } of MEDIDAS) {
-    const v = d.medidas[campo];
-    if (v === null || v === undefined) continue;
-    alguma = true;
-    if (v < MEDIDA_MINIMA_CM || v > MEDIDA_MAXIMA_CM) erros[`medidas.${campo}`] = `Use um valor entre ${MEDIDA_MINIMA_CM} e ${MEDIDA_MAXIMA_CM} cm.`;
-    else if (casasDecimais(v) > 1) erros[`medidas.${campo}`] = 'Use no máximo uma casa decimal.';
-  }
-  if (!alguma) erros.medidas = 'Preencha ao menos uma medida.';
+  if (!problemasDasMedidas(d.medidas, unidadeDa(d), erros)) erros.medidas = 'Preencha ao menos uma medida.';
   if (d.observacao && d.observacao.trim().length > OBSERVACAO_MAXIMA) erros.observacao = `Use no máximo ${OBSERVACAO_MAXIMA} caracteres.`;
   return erros;
 }
 
 /** Corpo do POST/PUT: observação sem espaços nas pontas (vazia = nula); `versao` só quando é edição. */
-export function corpoDaAvaliacao(data: string | null, medidas: MedidasCorporais, observacao: string, versao?: number): DadosAvaliacaoFisica {
-  const corpo: DadosAvaliacaoFisica = { data, medidas: { ...medidas }, observacao: observacao.trim() || null };
+export function corpoDaAvaliacao(data: string | null, medidas: MedidasCorporais, observacao: string, versao?: number,
+  extra?: Pick<DadosAvaliacaoFisica, 'unidade' | 'responsavelId'>): DadosAvaliacaoFisica {
+  const corpo: DadosAvaliacaoFisica = { data, medidas: { ...medidas }, observacao: observacao.trim() || null, ...extra };
   if (versao !== undefined) corpo.versao = versao;
   return corpo;
 }
@@ -98,12 +178,12 @@ export function diferenca(primeiro: number | null | undefined, ultimo: number | 
 }
 
 /** "+1,5 cm", "−2,0 cm", "0,0 cm" (sem sinal) ou "—". Só o número com sinal: sem cor nem palavra de avaliação. */
-export function diferencaParaTela(d: number | null, unidade: 'cm' | 'kg' = 'cm'): string {
+export function diferencaParaTela(d: number | null, unidade: RotuloDaUnidade | 'kg' = 'cm'): string {
   if (d === null) return SEM_DADO;
   // Peso: a mesma regra de casas do Peso e dos PDFs da dieta ("+1,0 kg", nunca "+1 kg").
   if (unidade === 'kg') return textoDaDiferenca(d);
   const sinal = d > 0 ? '+' : d < 0 ? '−' : '';
-  return `${sinal}${Math.abs(d).toFixed(1).replace('.', ',')} cm`;
+  return `${sinal}${Math.abs(d).toFixed(1).replace('.', ',')} ${unidade}`;
 }
 
 /**
@@ -191,13 +271,15 @@ export function valorParaTabela(coluna: ColunaDoHistorico, v: number | null): st
 }
 
 /**
- * Valor da coluna na avaliação mais recente ANTES de `data` (estritamente) que a tem: a que não mediu fica de fora (a
+ * Valor da coluna na avaliação mais recente ANTES de `data` (estritamente) que a tem (nas medidas, só as da mesma origem e
+ * unidade de `serie`; o peso vem do registro do dia): a que não mediu fica de fora (a
  * variação compara com a última medida de verdade, a mesma do "anterior" da folha). `excetoId` tira a que está em edição.
  */
-export function valorAnterior(avaliacoes: readonly AvaliacaoFisica[], coluna: ColunaDoHistorico, data: string, excetoId?: string): number | null {
+export function valorAnterior(avaliacoes: readonly AvaliacaoFisica[], coluna: ColunaDoHistorico, data: string, excetoId?: string,
+  serie?: DaSerie): number | null {
   let achada: { data: string; valor: number } | null = null;
   for (const a of avaliacoes) {
-    if (a.id === excetoId || a.data >= data) continue;
+    if (a.id === excetoId || a.data >= data || (serie && coluna !== 'peso' && !mesmaSerie(a, serie))) continue;
     const valor = valorDaColuna(a, coluna);
     if (valor !== null && (!achada || a.data > achada.data)) achada = { data: a.data, valor };
   }
@@ -228,7 +310,8 @@ export const VARIACAO_SEM_VALOR: VariacaoCurta = { tipo: 'semValor', texto: SEM_
  * Atual − anterior (cm com 1 casa, kg com 2), com seta e a cor da meta só nas colunas que a têm. Zero é "0,0" neutro e sem
  * seta; sem anterior, "Primeira"; "—" só sem o valor atual. Regra única da tela (histórico e folha) e do PDF.
  */
-export function variacaoCurta(coluna: ColunaDoHistorico, anterior: number | null, atual: number | null, meta: MetaDoPeso | null | undefined): VariacaoCurta {
+export function variacaoCurta(coluna: ColunaDoHistorico, anterior: number | null, atual: number | null, meta: MetaDoPeso | null | undefined,
+  unidade: RotuloDaUnidade = 'cm'): VariacaoCurta {
   const kg = coluna === 'peso';
   if (atual === null) return VARIACAO_SEM_VALOR;
   if (anterior === null) return { tipo: 'primeira', texto: TEXTO_PRIMEIRA, tom: 'neutro', falado: 'primeira medida' };
@@ -237,5 +320,5 @@ export function variacaoCurta(coluna: ColunaDoHistorico, anterior: number | null
   const tom = COLUNAS_COM_META.includes(coluna) ? tomDaVariacaoDoPeso(d, meta) : 'neutro';
   const numero = kg ? pesoComCasas(Math.abs(d)) : cmParaTela(Math.abs(d));
   const daMeta = tom === 'positivo' ? ', a favor da meta' : tom === 'problema' ? ', contra a meta' : '';
-  return { tipo: 'mudou', texto: `${d > 0 ? '▲' : '▼'} ${numero}`, tom, falado: `${d > 0 ? 'subiu' : 'desceu'} ${numero} ${kg ? 'kg' : 'cm'}${daMeta}` };
+  return { tipo: 'mudou', texto: `${d > 0 ? '▲' : '▼'} ${numero}`, tom, falado: `${d > 0 ? 'subiu' : 'desceu'} ${numero} ${kg ? 'kg' : unidade}${daMeta}` };
 }

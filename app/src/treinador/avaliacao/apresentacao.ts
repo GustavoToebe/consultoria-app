@@ -1,5 +1,5 @@
 import type { AvaliacaoFisica, CampoDaMedida } from '../../api/avaliacaoFisicaTipos';
-import { cmParaTela, diferenca, diferencaParaTela, MEDIDAS, serieDaMedida } from '../../dominio/avaliacaoFisica';
+import { cmParaTela, diferenca, diferencaParaTela, MEDIDAS, rotuloDaUnidade, serieDaMedida, type RotuloDaUnidade } from '../../dominio/avaliacaoFisica';
 import { formatadorDeDatas, PARES_DIREITA_ESQUERDA, seriesDoPar, type SeriesDoPar } from '../../dominio/comparacaoDeAvaliacoes';
 import { dataParaTela } from '../../dominio/formatos';
 import type { GraficoDoPdf } from '../../pdf/pdfAvaliacaoFisica';
@@ -31,8 +31,8 @@ export function seriesDaEvolucao(avaliacoes: readonly AvaliacaoFisica[], campo: 
 }
 
 /** O gráfico opcional do PDF é o mesmo que a Evolução mostra (no par, `pontos` = direita e `serieB` = esquerda). */
-export function graficoDoPdf(s: SeriesDaEvolucao): GraficoDoPdf {
-  return { rotulo: s.a.rotulo, unidade: 'cm', pontos: s.a.pontos, serieB: s.b ? { rotulo: s.b.rotulo, pontos: s.b.pontos } : undefined };
+export function graficoDoPdf(s: SeriesDaEvolucao, unidade: RotuloDaUnidade = 'cm'): GraficoDoPdf {
+  return { rotulo: s.a.rotulo, unidade, pontos: s.a.pontos, serieB: s.b ? { rotulo: s.b.rotulo, pontos: s.b.pontos } : undefined };
 }
 
 /**
@@ -40,7 +40,8 @@ export function graficoDoPdf(s: SeriesDaEvolucao): GraficoDoPdf {
  * Evolução, mas só com as avaliações marcadas, mantendo a medida escolhida e o modo direito × esquerdo.
  */
 export function graficoDoPdfDasMarcadas(avaliacoes: readonly AvaliacaoFisica[], marcadas: readonly string[], campo: CampoDaMedida, verPar: boolean): GraficoDoPdf {
-  return graficoDoPdf(seriesDaEvolucao(avaliacoes.filter((a) => marcadas.includes(a.id)), campo, verPar));
+  const doGrafico = avaliacoes.filter((a) => marcadas.includes(a.id));
+  return graficoDoPdf(seriesDaEvolucao(doGrafico, campo, verPar), rotuloDaUnidade(doGrafico[0] ?? {}));
 }
 
 /**
@@ -56,8 +57,8 @@ export function escalaDoGrafico(valores: readonly number[]): { min: number; max:
 }
 
 /** "Escala vertical: 79 a 84 cm, não começa em zero." O guia pede dizer os limites quando a escala não começa em zero. */
-export function textoDaEscala({ min, max }: { min: number; max: number }): string {
-  return min > 0 ? `Escala vertical: ${min} a ${max} cm, não começa em zero.` : `Escala vertical: ${min} a ${max} cm.`;
+export function textoDaEscala({ min, max }: { min: number; max: number }, unidade: RotuloDaUnidade = 'cm'): string {
+  return min > 0 ? `Escala vertical: ${min} a ${max} ${unidade}, não começa em zero.` : `Escala vertical: ${min} a ${max} ${unidade}.`;
 }
 
 /**
@@ -70,12 +71,13 @@ export function linhasDaDica(
   indice: number,
   serie?: string,
   formatar: (iso: string) => string = formatadorDeDatas(pontos.map((p) => p.data)),
+  unidade: RotuloDaUnidade = 'cm',
 ): string[] {
   const ponto = pontos[indice];
   if (!ponto) return [];
   const primeiro = pontos[0];
-  const referencia = indice === 0 ? 'Primeiro registro' : `${diferencaParaTela(diferenca(primeiro.valor, ponto.valor))} desde ${formatar(primeiro.data)}`;
-  return [...(serie ? [serie] : []), `${dataParaTela(ponto.data)} · ${cmParaTela(ponto.valor)} cm`, referencia];
+  const referencia = indice === 0 ? 'Primeiro registro' : `${diferencaParaTela(diferenca(primeiro.valor, ponto.valor), unidade)} desde ${formatar(primeiro.data)}`;
+  return [...(serie ? [serie] : []), `${dataParaTela(ponto.data)} · ${cmParaTela(ponto.valor)} ${unidade}`, referencia];
 }
 
 /**

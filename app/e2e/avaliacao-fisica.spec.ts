@@ -8,7 +8,7 @@ import { sessaoDeAluno } from './aluno';
 
 /**
  * Avaliação física (Evolução por medida, histórico em tabela com a variação desde a anterior, "Comparar" de 2 a 4 datas e a
- * folha com o anterior e a variação ao vivo): o treinador registra e compara na ficha; o aluno só consulta no Histórico.
+ * folha com o anterior e a variação ao vivo; o Comparar vai até 5 datas): o treinador registra e compara na ficha; o aluno só consulta no Histórico.
  * Dados fictícios.
  */
 const ALUNO_ID = 'a0000000-0000-4000-8000-000000000002';
@@ -813,7 +813,7 @@ for (const largura of LARGURAS) {
     await page.setViewportSize({ width: largura, height: 900 });
     const { errosDaPagina } = await fichaDoTreinador(page, []);
     const faixa = faixaDoCartao(page);
-    await expect(faixa.getByText('Nenhuma avaliação registrada. Circunferências em centímetros, por data.', { exact: true })).toBeVisible();
+    await expect(faixa.getByText('Nenhuma avaliação registrada. Circunferências e fotos, por data.', { exact: true })).toBeVisible();
     await expect(faixa.getByText('Desde o primeiro registro')).toHaveCount(0);
     await expect(page.getByText('Nenhuma avaliação registrada.', { exact: true })).toHaveCount(0);
     await expect(page.getByRole('tab', { name: 'Evolução por medida' })).toHaveCount(0);

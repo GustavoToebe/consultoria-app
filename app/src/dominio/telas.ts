@@ -320,6 +320,7 @@ const TITULOS_FORA_DO_CATALOGO: readonly [string, string][] = [
   ['/aluno/entrar', 'Entrar'],
   ['/contrato', 'Contrato'],
   ['/anamnese', 'Anamnese'],
+  ['/coleta-de-avaliacao', 'Coleta de avaliação'],
   ['/treinador/entrar', 'Entrar'],
   ['/aluno/satisfacao', 'Avaliação'],
   ['/aluno/treino', 'Treino'],

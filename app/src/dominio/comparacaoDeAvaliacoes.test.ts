@@ -1,7 +1,7 @@
 import type { AvaliacaoFisica, CampoDaMedida, MedidasCorporais } from '../api/avaliacaoFisicaTipos';
 import { MEDIDAS, medidasVazias } from './avaliacaoFisica';
 import {
-  agruparMedidas, compararAvaliacoes, diferencaEntre, GRUPOS_DO_HISTORICO, linhaDoHistorico, formatadorDeDatas, GRUPOS_DE_MEDIDAS, idsDasDuasUltimas,
+  agruparMedidas, compararAvaliacoes, diferencaEntre, GRUPOS_DO_HISTORICO, gruposDoHistorico, linhaDoHistorico, formatadorDeDatas, GRUPOS_DE_MEDIDAS, idsDasDuasUltimas,
   linhaDoPeso, maisRecentesPrimeiro, PARES_DIREITA_ESQUERDA, resumoDaMedida, seriesDoPar, type ComparacaoDeAvaliacoes, type LinhaComparada,
 } from './comparacaoDeAvaliacoes';
 
@@ -23,7 +23,7 @@ function linha(c: ComparacaoDeAvaliacoes, chave: CampoDaMedida): LinhaComparada 
 describe('grupos', () => {
   it('ordem fixa: Tronco, Braços, Pernas, com as medidas na ordem do grupo (não a da entrada)', () => {
     expect(GRUPOS_DE_MEDIDAS.map((g) => g.titulo)).toEqual(['Tronco', 'Braços', 'Pernas']);
-    expect(GRUPOS_DE_MEDIDAS[0].campos).toEqual(['peitoral', 'cintura', 'abdomen', 'quadril']);
+    expect(GRUPOS_DE_MEDIDAS[0].campos).toEqual(['pescoco', 'ombro', 'peitoral', 'cintura', 'abdomen', 'quadril']);
     const itens = [...MEDIDAS].reverse().map((m) => ({ chave: m.campo }));
     const { grupos, semGrupo } = agruparMedidas(itens);
     expect(semGrupo).toEqual([]);
@@ -44,7 +44,7 @@ describe('grupos', () => {
   });
 });
 
-describe('comparação de 2 a 4 datas', () => {
+describe('comparação de 2 a 5 datas', () => {
   const a = av('a', '2026-11-01', { cintura: 90, peitoral: 100, bracoDireito: 34.4 });
   const b = av('b', '2026-11-05', { cintura: 88, peitoral: 101 });
   const c = av('c', '2026-11-09', { cintura: 89.5, peitoral: 100 });
@@ -153,7 +153,7 @@ describe('comparação de 2 a 4 datas', () => {
     expect(compararAvaliacoes(todas, ['a', 'a'])).toMatchObject({ estado: 'invalido', motivo: 'poucas' });
     expect(compararAvaliacoes(todas, ['a', 'zzz'])).toMatchObject({ estado: 'invalido', motivo: 'poucas' });
     const cinco = [...todas, av('e', '2026-11-14', { cintura: 86 })];
-    expect(compararAvaliacoes(cinco, ['a', 'b', 'c', 'd', 'e'])).toMatchObject({ estado: 'invalido', motivo: 'muitas', mensagem: 'Compare no máximo 4 datas.' });
+    expect(compararAvaliacoes([...cinco, av('f', '2026-11-30', { cintura: 80 })], ['a', 'b', 'c', 'd', 'e', 'f'])).toMatchObject({ estado: 'invalido', motivo: 'muitas', mensagem: 'Compare no máximo 5 datas.' });
   });
 });
 
@@ -310,7 +310,7 @@ describe('histórico em tabela', () => {
     const linhas = diferencaEntre([b, a], ['b', 'a'], 'AUMENTAR');
     expect(linhas.map((l) => l.chave)).toEqual(['peso', 'bracoDireito', 'peitoral', 'cintura']);
     expect(linhas.find((l) => l.chave === 'cintura')).toEqual({
-      chave: 'cintura', nome: 'Cintura', valores: '90,0 → 88,5', variacao: { tipo: 'mudou', texto: '▼ 1,5 cm', tom: 'problema', falado: 'desceu 1,5 cm, contra a meta' },
+      chave: 'cintura', nome: 'Cintura', unidade: 'cm', valores: '90,0 → 88,5', variacao:{ tipo: 'mudou', texto: '▼ 1,5 cm', tom: 'problema', falado: 'desceu 1,5 cm, contra a meta' },
     });
     expect(linhas.find((l) => l.chave === 'peso')).toMatchObject({ valores: '82,0 → —', variacao: { texto: '—' } });
     // A data mais antiga sem a medida: "—" (não "Primeira", que seria falso entre duas datas escolhidas).
@@ -334,5 +334,38 @@ describe('histórico em tabela', () => {
     expect(tres.find((l) => l.chave === 'bracoDireito')).toMatchObject({ valores: '— → 34,0 → —', variacao: { texto: '—' } });
     expect(diferencaEntre(todas, ['d', 'c', 'b', 'a'], null).find((l) => l.chave === 'cintura'))
       .toMatchObject({ valores: '90,0 → 93,0 → 88,0 → 87,0', variacao: { texto: '▼ 3,0 cm' } });
+  });
+});
+
+describe('origem e unidade', () => {
+  const profissional = av('p', '2026-11-01', { cintura: 90, pescoco: 38 });
+  const doAluno: AvaliacaoFisica = { ...av('q', '2026-11-20', { cintura: 87 }), origem: 'ALUNO' };
+  const emPolegadas: AvaliacaoFisica = { ...av('r', '2026-11-25', { cintura: 34 }), unidade: 'POL' };
+
+  it('origens diferentes: os valores aparecem, a diferença não sai', () => {
+    const r = ok(compararAvaliacoes([profissional, doAluno], ['p', 'q']));
+    expect(linha(r, 'cintura').variacao.texto).toBe('Indisponível');
+    expect(r.colunas.map((c) => !!c.doAluno)).toEqual([false, true]);
+    const cintura = diferencaEntre([profissional, doAluno], ['p', 'q'], null).find((l) => l.chave === 'cintura')!;
+    expect(cintura).toMatchObject({ valores: '90,0 → 87,0', variacao: { tipo: 'semValor' } });
+  });
+
+  it('unidades diferentes: uma linha por unidade, com lacuna e sem conversão', () => {
+    const linhas = diferencaEntre([profissional, emPolegadas], ['p', 'r'], null).filter((l) => l.chave === 'cintura');
+    expect(linhas.map((l) => [l.nome, l.valores, l.variacao.tipo])).toEqual([
+      ['Cintura (cm)', '90,0 → —', 'semValor'],
+      ['Cintura (pol)', '— → 34,0', 'semValor'],
+    ]);
+  });
+
+  it('o histórico só compara com a anterior da mesma origem e unidade', () => {
+    const depois: AvaliacaoFisica = { ...av('s', '2026-11-28', { cintura: 89 }) };
+    expect(linhaDoHistorico([profissional, doAluno, emPolegadas, depois], depois, null).cintura.variacao.texto).toBe('▼ 1,0');
+    expect(linhaDoHistorico([profissional, doAluno], doAluno, null).cintura.variacao.tipo).toBe('primeira');
+  });
+
+  it('colunas novas só quando há valor; unidade mista sai do título', () => {
+    expect(gruposDoHistorico([profissional]).map((g) => g.titulo)).toEqual([...GRUPOS_DO_HISTORICO.map((g) => g.titulo), 'Pescoço e ombro (cm)']);
+    expect(gruposDoHistorico([profissional, emPolegadas]).map((g) => g.titulo)).toContain('Tronco');
   });
 });
