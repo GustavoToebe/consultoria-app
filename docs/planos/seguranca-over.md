@@ -1,6 +1,6 @@
 # Over: reforma de segurança
 
-Situação: Em andamento · Onde: branch `over-seguranca-4-24-12` (passo 4, em cima do passo 3) · Atualizado: 24/12/2026
+Situação: Em andamento · Onde: branch `over-seguranca-5-24-12` (passo 5, em cima do passo 4 e das temporadas) · Atualizado: 24/12/2026
 
 ## Objetivo
 O Over continua útil e natural, mas só fala do universo do Overtraining, só lê o que a pessoa pode ler e não grava nada sozinho.
@@ -23,7 +23,7 @@ Numeração de migration só no merge.
 - [ ] 2. Isolamento: conversa geral ou de um aluno, proveniência de cada resposta, limites de uso e de custo. — commit/run: —
 - [ ] 3. Proposta imutável de uso único para treino e dieta, com antes e depois completo e confirmação na tela. API, tela e testes prontos no PC (24/12); falta commit, CI e revisão. — commit/run: —
 - [ ] 4. Restrição de assunto, validação da resposta, referências no lugar de IDs, suspensão de emergência e métricas. API e testes prontos no PC (24/12); falta commit, CI, revisão e medir a recusa indevida com o provedor real. — commit/run: —
-- [ ] 5. Limpeza do que a proposta antiga deixou, revisão de segurança independente e relatório final. — commit/run: —
+- [ ] 5. Limpeza do que a proposta antiga deixou, revisão de segurança independente e relatório final. Limpeza, crédito da leitura com IA (V247, aditiva, número provisório), temporada no `ver_gamificacao_aluno` e o assistente na exportação do aluno prontos no PC (24/12); faltam commit, CI, a revisão independente e o relatório. — commit/run: —
 
 Entre os passos 1 e 3 o Over fica só de consulta.
 
@@ -50,5 +50,5 @@ instrução maliciosa em conteúdo consultado e modelo desobediente. Sempre conf
 
 ## O que ficou para trás
 - Passo 4 (24/12): medir a recusa indevida do classificador com o provedor real, com frases em português e erros de digitação (meta abaixo de 2%); rótulos novos da auditoria sem jest no PC. Tela para suspender não existe: é por SQL.
-- Passo 3 (24/12): a exportação de dados do aluno não leva as propostas (as conversas também não saem nela); a tabela e as classes da proposta antiga, os dois cabeçalhos e o cartão de alteração antiga ficam para o passo 5. (também em "Pendências soltas" no README)
+- Passo 5 (24/12): `DROP` da tabela `agente_proposta` (hoje só a anonimização a lê) e das colunas sem uso `agente_mensagem.publicacoes` e `agente_alteracao.descricoes`/`campos` num deploy próprio, não aditivo. Alteração gravada antes das propostas não mostra mais cartão no chat; a rota do Desfazer continua. (também em "Pendências soltas" no README)
 - Risco residual aceito (24/12): o objetivo e as observações do aluno seguem em `ler_contexto_aluno`; antes de qualquer gravação a pessoa confere a prévia.

@@ -74,10 +74,10 @@ class DadosTest {
         var pequena = new FerramentaDoAgente("buscar_ajuda", "d", "{\"type\":\"object\"}", () -> true,
                 (e, c) -> json.createObjectNode().put("texto", "ok"));
         var catalogo = new CatalogoDeFerramentas(java.util.List.of(() -> java.util.List.of(grande, pequena)), json);
-        var r = catalogo.executar("buscar_alunos", json.createObjectNode(), new ContextoDoAgente(null, null, "", ""));
+        var r = catalogo.executar("buscar_alunos", json.createObjectNode(), new ContextoDoAgente(null, ""));
         assertThat(r.erro()).isTrue();
         assertThat(r.conteudo()).contains("Resultado cortado").contains("Peça menos").doesNotContain("yyyy");
-        assertThat(catalogo.executar("buscar_ajuda", json.createObjectNode(), new ContextoDoAgente(null, null, "", "")).erro()).isFalse();
+        assertThat(catalogo.executar("buscar_ajuda", json.createObjectNode(), new ContextoDoAgente(null, "")).erro()).isFalse();
     }
 
     @Test
@@ -95,12 +95,12 @@ class DadosTest {
         var lista = grande.putObject("dentro").putArray("ids");
         for (int i = 0; i <= CatalogoDeFerramentas.LISTA_MAXIMA; i++) lista.add(i);
 
-        var recusada = catalogo.executar("buscar_alunos", grande, new ContextoDoAgente(null, null, "", ""));
+        var recusada = catalogo.executar("buscar_alunos", grande, new ContextoDoAgente(null, ""));
         assertThat(recusada.erro()).isTrue();
         assertThat(recusada.conteudo()).contains("Lista grande demais");
         assertThat(rodadas).hasValue(0);
 
-        var r = catalogo.executar("buscar_alunos", json.createObjectNode(), new ContextoDoAgente(null, null, "", ""));
+        var r = catalogo.executar("buscar_alunos", json.createObjectNode(), new ContextoDoAgente(null, ""));
         assertThat(r.erro()).isTrue();
         assertThat(r.conteudo()).contains("não permitiu").doesNotContain("DADO-RESERVADO", "CODIGO_QUALQUER");
     }

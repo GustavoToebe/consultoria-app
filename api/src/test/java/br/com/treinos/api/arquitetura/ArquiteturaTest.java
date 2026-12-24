@@ -548,10 +548,7 @@ class ArquiteturaTest {
                 .check(codigo);
     }
 
-    /**
-     * Vale para chamadas: o tipo {@code FormaDePagamento} continua na entidade da proposta antiga, e o Financeiro é lido (nunca
-     * alterado) pela ferramenta {@code ver_financeiro}.
-     */
+    /** Vale para chamadas: o Financeiro é lido (nunca alterado) pela ferramenta {@code ver_financeiro}. */
     @Test
     void assistenteNaoPublicaNaoExcluiNemMexeEmCobrancaAcessoOuEquipe() {
         classes().that().resideInAPackage("br.com.treinos.api.agente..")
