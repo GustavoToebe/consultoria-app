@@ -10,7 +10,7 @@ import { resumoDeAtrasadas } from '../../dominio/agenda';
 import { type AgendaExtra, coresDaEquipe, extraDaApi, type ExtraDaAgenda, feriadosDoPeriodo } from '../../dominio/agendaExtras';
 import {
   AGENDA_ATUALIZACOES, AGENDA_COMPROMISSOS, AGENDA_RETORNOS, type AgendaDoPainel, agendasDoPainel, agendasOcultasValidas, agendasParaBuscar,
-  atualizacoesDaBusca, atualizacoesSemData, contagemDoAno, contagemPorDia, type ContagemDoDia, itensDoPeriodo, type ItemDoCalendario, janelaDaBusca, janelasVizinhas, mesclarItens,
+  atualizacoesDaBusca, atualizacoesSemData, contagemDoAno, contagemPorDia, type ContagemDoDia, itensDoPeriodo, type ItemDoCalendario, janelaDaBusca, janelaNaFaixa, janelasVizinhas, mesclarItens,
   periodoDoCalendario, type PeriodoDoCalendario, retornosDaBusca, type VisaoDoCalendario,
 } from '../../dominio/agendaCalendario';
 import { buscarDaSessao, envelhecerDaSessao, esquecerDaSessao, lerNaVersao, preCarregar, useCarregarDaSessao, useVersaoDaSessao } from '../../ui/cacheDaSessao';
@@ -142,10 +142,16 @@ export function useCalendario(permissoes: PermissoesDoCalendario, f: FiltrosDoCa
   const eventosDe = (j: PeriodoDoCalendario) => [`${CACHE}e:${j.de}:${j.ate}:${idsDasAgendas}`, () => listarEventos({ ...j, agendas: escolha.ids })] as const;
   // Atualizações do período (D14/D19): "Meus" vai como `meus`; um membro, como `responsavel`.
   const atualizacoesDe = (j: PeriodoDoCalendario) => [`${CACHE}a:${j.de}:${j.ate}:${f.meus}:${f.membro ?? ''}`,
-    () => listarAtualizacoes('PROXIMAS', f.meus, { responsavel: f.membro, ...j })] as const;
+    async () => {
+      const aceita = janelaNaFaixa(j);
+      return aceita ? listarAtualizacoes('PROXIMAS', f.meus, { responsavel: f.membro, ...aceita }) : [];
+    }] as const;
   // A rota só conhece "meus": o retorno de um membro escolhido é separado aqui.
   const retornosDe = (j: PeriodoDoCalendario) => [`${CACHE}i:${j.de}:${j.ate}:${f.meus}:${f.membro ?? ''}`,
-    async () => (await retornosPendentes(f.meus, j)).filter((r) => !f.membro || r.responsavelId === f.membro)] as const;
+    async () => {
+      const aceita = janelaNaFaixa(j);
+      return aceita ? (await retornosPendentes(f.meus, aceita)).filter((r) => !f.membro || r.responsavelId === f.membro) : [];
+    }] as const;
   const resumoDe = (j: PeriodoDoCalendario) => [`${CACHE}r:${j.de}:${responsavel ?? ''}:${chaveDasSituacoes}:${idsDasAgendas}`,
     async () => (await resumoDaAgenda({ ...j, responsavel, situacoes: f.situacoes, agendas: escolha.ids })).dias] as const;
 
