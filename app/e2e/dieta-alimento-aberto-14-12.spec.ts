@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { Alimento, ConteudoDieta, ItemDieta, PlanoDetalhe } from '../src/api/tipos';
 import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, erroApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Hotfix de 14/12 (pedido do Gustavo): o alimento aberto no editor de dieta e a janela "Medida caseira". Só arrumação: no
@@ -66,7 +67,7 @@ async function abrir(page: Page, largura: number, tema?: 'ESCURO' | 'AREIA') {
 
 const linha = (page: Page, nome: string) => page.getByRole('button', { name: new RegExp(`^${nome}, (quantidade|falta a quantidade)`) });
 const editor = (page: Page, nome: string) => page.getByRole('region', { name: `Editando ${nome}` });
-const caixa = async (l: Locator) => (await l.boundingBox())!;
+const caixa = async (l: Locator) => (await caixaParada(l))!;
 async function abrirAlimento(page: Page, nome: string) {
   await linha(page, nome).click();
   await expect(linha(page, nome)).toHaveAttribute('aria-expanded', 'true');

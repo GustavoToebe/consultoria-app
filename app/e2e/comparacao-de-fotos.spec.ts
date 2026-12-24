@@ -6,6 +6,7 @@ import { ajustePadrao, girarAjuste, moverPorTeclado, zoomPorPasso, type Geometri
 import { ALUNO, json, MARCA, PERMISSOES_TREINADOR, type Resposta, sessao, simularApi, TREINADOR } from './api-falsa';
 import { sessaoDeAluno } from './aluno';
 import { pngDeTeste } from './fotoDeTeste';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Comparação de fotos na ficha e no Histórico. A API é falsa e as fotos são um JPEG mínimo,
@@ -77,7 +78,7 @@ for (const largura of [390, 1280, 3440]) {
     const previa = page.getByLabel('Prévia da comparação');
     const caixas = await previa.locator('> div').all();
     expect(caixas.length).toBe(4);
-    const pontos = await Promise.all(caixas.map(async (c) => c.boundingBox()));
+    const pontos = await Promise.all(caixas.map(async (c) => caixaParada(c)));
     const ys = pontos.map((p) => p?.y ?? 0);
     const xs = pontos.map((p) => p?.x ?? 0);
     expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(8);
@@ -104,7 +105,7 @@ for (const largura of [390, 1280, 3440]) {
     await page.getByRole('button', { name: 'Gerar imagem' }).click();
     await expect(page.getByText('Aluno autorizou em 01/10/2026')).toBeVisible();
     const dialog = page.getByRole('dialog', { name: 'Gerar imagem' });
-    const caixaDialog = await dialog.boundingBox();
+    const caixaDialog = await caixaParada(dialog);
     expect(caixaDialog).not.toBeNull();
     expect(caixaDialog!.x).toBeGreaterThanOrEqual(-1);
     expect(caixaDialog!.y).toBeGreaterThanOrEqual(-1);
@@ -113,7 +114,7 @@ for (const largura of [390, 1280, 3440]) {
     // A prévia nasce depois de medir o corpo da folha e as fotos chegam pela API: espera as duas.
     await expect(page.getByLabel('Prévia da imagem').getByRole('img')).toHaveCount(2);
     const imagens = await page.getByLabel('Prévia da imagem').getByRole('img').all();
-    const linhas = await Promise.all(imagens.map(async (c) => (await c.boundingBox())?.y ?? 0));
+    const linhas = await Promise.all(imagens.map(async (c) => (await caixaParada(c))?.y ?? 0));
     expect(Math.max(...linhas) - Math.min(...linhas)).toBeLessThan(8);
     await expect(page.getByRole('radio', { name: 'Stories' })).toHaveAttribute('aria-checked', 'true');
     await page.getByRole('radio', { name: 'Os dois' }).click();
@@ -211,7 +212,7 @@ const TEMAS = {
 const AUTORIZADO_EM = '2026-10-01T12:00:00Z';
 
 async function caixa(l: Locator) {
-  const b = await l.boundingBox();
+  const b = await caixaParada(l);
   expect(b).not.toBeNull();
   return b!;
 }

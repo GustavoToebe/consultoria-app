@@ -7,6 +7,7 @@ import { CATALOGO_DE_EXEMPLO } from '../src/dominio/catalogoDePermissoes.exemplo
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { ACESSO_TOTAL, PAINEL_BASE } from './sem-faixa-vazia/base';
 import { PLANO_ID, ROTAS_DOS_EDITORES } from './sem-faixa-vazia/dados-b/editores';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * A janela única "Sair sem salvar?" (pedido de 11/12, `docs/planos/sair-sem-salvar-unico-11-12.md`) em três editores: o
@@ -94,7 +95,7 @@ test.describe('treino do aluno (1280)', () => {
     await expect(linha).toHaveCount(1);
     await expect(botao(dialogo, 'Salvar tudo')).toBeFocused();
     // No PC: "Descartar tudo" à esquerda; "Cancelar" e "Salvar tudo" à direita, na mesma linha.
-    const [descartar, cancelar, salvar] = await Promise.all(['Descartar tudo', 'Cancelar', 'Salvar tudo'].map((n) => botao(dialogo, n).boundingBox()));
+    const [descartar, cancelar, salvar] = await Promise.all(['Descartar tudo', 'Cancelar', 'Salvar tudo'].map((n) => caixaParada(botao(dialogo, n))));
     expect(descartar!.x + descartar!.width).toBeLessThan(cancelar!.x);
     expect(cancelar!.x + cancelar!.width).toBeLessThanOrEqual(salvar!.x);
     expect(Math.abs(descartar!.y - salvar!.y)).toBeLessThan(4);
@@ -195,8 +196,8 @@ test('perfil em 390: botões empilhados na largura toda (Salvar e sair, Continua
   await voltar(page);
   const dialogo = janela(page);
   await expect(botao(dialogo, 'Salvar e sair')).toBeFocused();
-  const painel = (await dialogo.boundingBox())!;
-  const [salvar, continuar, sair] = await Promise.all(['Salvar e sair', 'Continuar editando', 'Sair sem salvar'].map((n) => botao(dialogo, n).boundingBox()));
+  const painel = (await caixaParada(dialogo))!;
+  const [salvar, continuar, sair] = await Promise.all(['Salvar e sair', 'Continuar editando', 'Sair sem salvar'].map((n) => caixaParada(botao(dialogo, n))));
   expect(salvar!.y + salvar!.height).toBeLessThanOrEqual(continuar!.y);
   expect(continuar!.y + continuar!.height).toBeLessThanOrEqual(sair!.y);
   for (const b of [salvar!, continuar!, sair!]) {

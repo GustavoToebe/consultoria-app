@@ -3,6 +3,7 @@ import type { Configuracao, Receita, Serie } from '../src/api/tipos';
 import { CONFIGURACAO_PADRAO } from '../src/dominio/metodologiaPadrao';
 import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { linhaDaSerie } from './linhaDaSerie';
+import { caixaParada } from './layoutEstavel';
 
 // Só modelos e prescrições fictícios; nenhuma chamada chega ao banco.
 const serieInicial: Serie = {
@@ -152,8 +153,8 @@ for (const largura of [390, 1280]) {
       await expect(page.getByText('Arredondar a sugestão de carga do aluno para')).toBeInViewport();
     } else {
       // Sem índice, o Geral vem antes das listas, logo abaixo do "Sobre o modelo".
-      const geral = await page.getByText('Arredondar a sugestão de carga do aluno para').boundingBox();
-      const tipos = await page.getByText(/^Tipos de série · \d+$/).boundingBox();
+      const geral = await caixaParada(page.getByText('Arredondar a sugestão de carga do aluno para'));
+      const tipos = await caixaParada(page.getByText(/^Tipos de série · \d+$/));
       expect(geral!.y).toBeLessThan(tipos!.y);
     }
     await page.getByRole('textbox', { name: '1 série · 1ª mín. (%)', exact: true }).fill('80');
@@ -534,7 +535,7 @@ const serieCom = (uid: string, tipo: string, carga: Serie['carga'], esforco: Ser
   uid, tipo, repsMin: reps[0], repsMax: reps[1], carga, esforco, descansoSegundos: null, tecnica: null,
 });
 const percentualDaWs = (min: number) => ({ modo: 'PERCENTUAL_WS' as const, percentualMin: min, percentualMax: null });
-const caixaDe = async (page: Page, rotulo: string) => (await page.getByLabel(rotulo, { exact: true }).boundingBox())!;
+const caixaDe = async (page: Page, rotulo: string) => (await caixaParada(page.getByLabel(rotulo, { exact: true })))!;
 
 for (const largura of [390, 1280]) {
   test(`Top set: "Acima da anterior" automático por padrão e a faixa digitada grava (${largura}px)`, async ({ page }) => {
@@ -652,7 +653,7 @@ for (const largura of [390, 1280]) {
     const max1 = await caixaDe(page, 'Série 1 · Máximo (%)');
     // Mínimo e máximo na mesma linha, caixas na mesma altura (a ajuda fica embaixo, não dentro de um dos campos).
     if (largura >= 1024) { expect(Math.abs(max1.y - min1.y)).toBeLessThan(1); expect(Math.abs(max1.height - min1.height)).toBeLessThan(1); }
-    const rir1 = (await page.getByRole('button', { name: 'Série 1 · RIR: 2. Escolher.', exact: true }).boundingBox())!;
+    const rir1 = (await caixaParada(page.getByRole('button', { name: 'Série 1 · RIR: 2. Escolher.', exact: true })))!;
     // No PC, Mín, Máx e RIR lado a lado; no celular o RIR desce para a linha de baixo, com o valor inteiro. Sempre antes da série seguinte.
     if (largura >= 1024) expect(Math.abs(rir1.y + rir1.height / 2 - (min1.y + min1.height / 2))).toBeLessThan(40);
     else {

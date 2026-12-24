@@ -4,6 +4,7 @@ import type { PlanoResponse } from '../src/api/financeiroTipos';
 import { fixarHoje } from './aluno';
 import { json, simularApi } from './api-falsa';
 import { estadoFinanceiro, rotasDoFinanceiro, sessaoComFinanceiro, type EstadoFinanceiro } from './financeiro-falso';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Planos comerciais (redesenho de 15/12, `docs/planos/planos-comerciais-redesenho-15-12.md`): a lista em tabela (colunas,
@@ -129,7 +130,7 @@ test.describe('lista', () => {
     // O balão fica por cima da tabela (o texto dele é o que aparece no ponto, não a tabela atrás).
     const frase = page.getByText('Arquivar tira o plano das novas contratações; quem já contratou continua com as cobranças.', { exact: true });
     await expect(frase).toBeVisible();
-    const centro = (await frase.boundingBox())!;
+    const centro = (await caixaParada(frase))!;
     expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.textContent ?? '', [centro.x + 10, centro.y + centro.height / 2] as const)).toContain('Arquivar tira');
     await expect(page.getByRole('switch', { name: 'Mostrar arquivados' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Novo plano' })).toBeVisible();
@@ -238,10 +239,10 @@ test.describe('modal', () => {
     await abrir(page, estadoFinanceiro({ planos: structuredClone(PLANOS) }), 390);
     await page.getByRole('button', { name: 'Abrir plano Anual' }).click();
     const folha = page.getByRole('dialog', { name: 'Editar plano' });
-    const nome = (await folha.getByLabel('Nome do plano').boundingBox())!;
+    const nome = (await caixaParada(folha.getByLabel('Nome do plano')))!;
     const previa = folha.getByRole('region', { name: 'Como aparece na inscrição' });
     await previa.scrollIntoViewIfNeeded();
-    const caixa = (await previa.boundingBox())!;
+    const caixa = (await caixaParada(previa))!;
     expect(caixa.x).toBeLessThan(nome.x + 40);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });

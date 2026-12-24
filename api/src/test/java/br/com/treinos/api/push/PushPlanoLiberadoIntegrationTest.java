@@ -86,7 +86,11 @@ class PushPlanoLiberadoIntegrationTest extends AbstractIntegrationTest {
 
         var minhas = EXPO.chamadas().stream().filter(c -> c.corpo().contains(token)).toList();
         assertThat(minhas).hasSize(1);
-        JsonNode mensagem = json.readTree(minhas.get(0).corpo()).get(0);
+        // O mesmo envio pode levar outro aviso deste aluno (emblemas, conforme o que rodou antes no banco): olha o do plano.
+        var doPlano = json.readTree(minhas.get(0).corpo()).valueStream()
+                .filter(m -> m.path("data").path("tipo").asString().equals("plano")).toList();
+        assertThat(doPlano).hasSize(1);
+        JsonNode mensagem = doPlano.get(0);
         assertThat(mensagem.path("body").asString()).isEqualTo(CORPO);
         assertThat(mensagem.path("title").asString()).isEqualTo("Plano liberado");
         assertThat(mensagem.path("data").path("tipo").asString()).isEqualTo("plano");

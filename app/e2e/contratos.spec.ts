@@ -10,6 +10,7 @@ import type { AlunoDetalhe } from '../src/api/tipos';
 import { sessaoDeAluno } from './aluno';
 import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso, type RespostasApi } from './api-falsa';
 import { ALUNO_FINANCEIRO_ID, estadoDoResponsavel, estadoFinanceiro, rotasDoFinanceiro, rotasDoResponsavel } from './financeiro-falso';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Contrato digital, passo 2 (`docs/planos/contrato-digital-telas.md`): Configurações › Contratos (modelos), o cartão da ficha
@@ -157,7 +158,7 @@ const cartaoDe = (page: Page, titulo: string | RegExp) =>
   page.getByTestId('cartao').filter({ has: page.getByRole('heading', typeof titulo === 'string' ? { name: titulo, exact: true } : { name: titulo }) });
 
 async function caixas(page: Page) {
-  const caixa = async (l: Locator) => { const b = await l.boundingBox(); expect(b).toBeTruthy(); return b!; };
+  const caixa = async (l: Locator) => { const b = await caixaParada(l); expect(b).toBeTruthy(); return b!; };
   return {
     bloco: await caixa(page.getByTestId('bloco-dos-contratos')),
     modelos: await caixa(cartaoDe(page, /^Modelos de contrato/)),
@@ -167,7 +168,7 @@ async function caixas(page: Page) {
 const MODELOS_DO_DESENHO = [MODELO, modelo(2, 'Termo antigo', { arquivadoEm: '2026-11-01T12:00:00Z' })];
 /** Modelos e prazo lado a lado com a mesma altura (14/12: "o cartão do prazo estica até a altura do cartão da esquerda"). */
 async function mesmaAltura(page: Page) {
-  const [m, p] = [await page.getByTestId('coluna-dos-modelos').boundingBox(), await page.getByTestId('coluna-do-prazo').boundingBox()];
+  const [m, p] = [await caixaParada(page.getByTestId('coluna-dos-modelos')), await caixaParada(page.getByTestId('coluna-do-prazo'))];
   expect(Math.abs(m!.y - p!.y)).toBeLessThanOrEqual(1);
   expect(Math.abs(m!.height - p!.height)).toBeLessThanOrEqual(4);
 }
@@ -199,16 +200,16 @@ const caixaDoTexto = (page: Page, texto: string) => page.evaluate((t) => {
  * encostar na borda; o rodapé "Alterações não salvas" numa linha, com Cancelar e Salvar lado a lado à direita.
  */
 async function conferirPrazoAberto(page: Page) {
-  const dias = (await page.getByLabel('Dias para assinar', { exact: true }).boundingBox())!;
+  const dias = (await caixaParada(page.getByLabel('Dias para assinar', { exact: true })))!;
   const unidade = (await caixaDoTexto(page, 'dias'))!;
   expect(Math.abs((unidade.y + unidade.altura / 2) - (dias.y + dias.height / 2))).toBeLessThanOrEqual(4);
   expect(unidade.x).toBeGreaterThan(dias.x + dias.width);
-  const opcao = (await page.getByTestId('opcao-em-cartao').nth(1).boundingBox())!;
+  const opcao = (await caixaParada(page.getByTestId('opcao-em-cartao').nth(1)))!;
   const resto = (await caixaDoTexto(page, 'depois do envio, se o aluno não assinar.'))!;
   // O recuo do cartão (12) mais o do conteúdo (8): nenhuma linha a menos de 16 px da borda de dentro.
   expect(opcao.x + opcao.width - 2 - resto.direita).toBeGreaterThanOrEqual(16);
-  const cancelar = (await page.getByRole('button', { name: 'Cancelar', exact: true }).boundingBox())!;
-  const salvar = (await page.getByRole('button', { name: 'Salvar prazo' }).boundingBox())!;
+  const cancelar = (await caixaParada(page.getByRole('button', { name: 'Cancelar', exact: true })))!;
+  const salvar = (await caixaParada(page.getByRole('button', { name: 'Salvar prazo' })))!;
   const rotulo = (await caixaDoTexto(page, 'Alterações não salvas'))!;
   expect(Math.abs(cancelar.y - salvar.y)).toBeLessThanOrEqual(1);
   expect(salvar.x).toBeGreaterThan(cancelar.x + cancelar.width);
@@ -225,7 +226,7 @@ test('1280 e 1920 dentro das Configurações: modelos e prazo no layout novo de 
     await expect(h1).toBeVisible();
     await expect(page.getByText('Prestação de serviço')).toBeVisible();
     const { modelos, prazo } = await caixas(page);
-    expect(Math.abs((await h1.boundingBox())!.x - modelos.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs((await caixaParada(h1))!.x - modelos.x)).toBeLessThanOrEqual(1);
     if (largura === 1920) {
       expect(Math.abs(prazo.width - LARGURA_DO_PRAZO)).toBeLessThanOrEqual(1);
     } else {
@@ -240,8 +241,8 @@ test('1280 e 1920 dentro das Configurações: modelos e prazo no layout novo de 
     await page.getByRole('button', { name: 'Salvar prazo' }).evaluate((el) => {
       for (let e = el.parentElement; e; e = e.parentElement) if (/(auto|scroll)/.test(getComputedStyle(e).overflowY)) e.scrollTop = e.scrollHeight;
     });
-    const salvar = (await page.getByRole('button', { name: 'Salvar prazo' }).boundingBox())!;
-    const prazoComRodape = (await cartaoDe(page, 'Prazo para assinar').boundingBox())!;
+    const salvar = (await caixaParada(page.getByRole('button', { name: 'Salvar prazo' })))!;
+    const prazoComRodape = (await caixaParada(cartaoDe(page, 'Prazo para assinar')))!;
     expect(salvar.x).toBeGreaterThanOrEqual(prazoComRodape.x - 1);
     expect(salvar.x + salvar.width).toBeLessThanOrEqual(prazoComRodape.x + prazoComRodape.width + 1);
     expect(salvar.y).toBeGreaterThan(prazoComRodape.y + prazoComRodape.height - 1);

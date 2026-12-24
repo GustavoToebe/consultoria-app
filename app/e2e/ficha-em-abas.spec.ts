@@ -4,6 +4,7 @@ import type { AlunoDetalhe, Atualizacao, ItemDeAtividade, Lesao, PastaResumo } f
 import { tituloDaFolhaDaPasta } from '../src/dominio/folhaDaPasta';
 import { CLARO, contraste, coresDeDestaque, misturar } from '../src/tema/tokens';
 import { ALUNO, erroApi, PERMISSOES_TREINADOR as BASE, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Ficha do aluno em cinco abas (`docs/planos/ficha-do-aluno-em-abas.md`, passo 3): `?aba=` no endereço, `?pastaId=` abre a
@@ -116,7 +117,7 @@ test('Resumo: o próximo passo vem antes de tudo; Planejamento e Última mediç�
   const planejamento = page.getByRole('heading', { name: 'Planejamento', exact: true });
   const medicao = page.getByRole('heading', { name: 'Última medição', exact: true });
   await expect(medicao).toBeVisible();
-  const [p, pl, m] = [(await passo.boundingBox())!, (await planejamento.boundingBox())!, (await medicao.boundingBox())!];
+  const [p, pl, m] = [(await caixaParada(passo))!, (await caixaParada(planejamento))!, (await caixaParada(medicao))!];
   expect(pl.y).toBeGreaterThan(p.y);
   expect(m.x).toBeGreaterThan(pl.x + pl.width);
   expect(Math.abs(m.y - pl.y)).toBeLessThan(8);
@@ -125,7 +126,7 @@ test('Resumo: o próximo passo vem antes de tudo; Planejamento e Última mediç�
   // Os dois lidos a cada tentativa: a altura do Planejamento logo depois de estreitar a janela ainda é a do layout largo.
   await expect.poll(async () => (await medicao.boundingBox())!.y - (await planejamento.boundingBox())!.y).toBeGreaterThan(0);
   await expect.poll(async () => Math.abs((await medicao.boundingBox())!.x - (await planejamento.boundingBox())!.x)).toBeLessThan(40);
-  expect((await planejamento.boundingBox())!.y).toBeGreaterThan((await passo.boundingBox())!.y);
+  expect((await caixaParada(planejamento))!.y).toBeGreaterThan((await caixaParada(passo))!.y);
 });
 
 test('Resumo sem pasta: o passo pede a primeira pasta, o Planejamento diz "Nenhuma pasta ainda" e os treinos são uma linha de apoio', async ({ page }) => {
@@ -327,7 +328,7 @@ for (const largura of [390, 1280]) {
     await expect(mobilidade).toHaveAttribute('aria-label', 'Mobilidade esta semana: 1 dia. Semana passada: 0');
     await expect(treinos.getByText('Semana passada: 1', { exact: true })).toBeVisible();
     await expect(page.getByRole('table', { name: 'Frequência e mobilidade' })).toHaveCount(0);
-    const [t, m] = [(await treinos.boundingBox())!, (await mobilidade.boundingBox())!];
+    const [t, m] = [(await caixaParada(treinos))!, (await caixaParada(mobilidade))!];
     // No PC lado a lado e da mesma altura; no celular um embaixo do outro.
     if (largura === 1280) {
       expect(Math.abs(t.y - m.y)).toBeLessThanOrEqual(1);
@@ -354,8 +355,8 @@ test('Frequência e mobilidade sem pasta vigente: só os treinos, zero neutro, e
   await expect(indicador(page, 'Mobilidade esta semana')).toHaveCount(0);
   // Zero é "0 treinos" em `textoSuave` (D14), nunca "Nenhum registro" nem cor.
   expect(await corDe(treinos.getByText('0 treinos', { exact: true }))).toBe(rgb(CLARO.textoSuave));
-  const caixa = (await treinos.boundingBox())!;
-  expect((await nota.boundingBox())!.y).toBeGreaterThan(caixa.y + caixa.height);
+  const caixa = (await caixaParada(treinos))!;
+  expect((await caixaParada(nota))!.y).toBeGreaterThan(caixa.y + caixa.height);
   expect(pediuMobilidade(pedidos)).toBe(false);
 });
 
@@ -583,8 +584,8 @@ for (const largura of [390, 1280]) {
     await expect(colunas.last()).toHaveAttribute('title', nomes[6]);
     await expect(page.getByText('Hoje', { exact: true })).toBeVisible();
     // Zero tem altura mínima (não some) e fica bem abaixo da barra de hoje.
-    const zero = (await colunas.first().getByTestId('barra-da-agua').boundingBox())!;
-    const hoje = (await colunas.last().getByTestId('barra-da-agua').boundingBox())!;
+    const zero = (await caixaParada(colunas.first().getByTestId('barra-da-agua')))!;
+    const hoje = (await caixaParada(colunas.last().getByTestId('barra-da-agua')))!;
     expect(zero.height).toBeGreaterThan(0);
     expect(hoje.height).toBeGreaterThan(zero.height * 10);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

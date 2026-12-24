@@ -2,6 +2,8 @@ package br.com.treinos.api.agente;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -17,6 +19,9 @@ import java.util.UUID;
 @Table(name = "agente_conversa")
 public class AgenteConversa {
 
+    /** Fixado na criação: GERAL, ou de um aluno só ({@code alunoContextoId}). */
+    public enum Tipo { GERAL, ALUNO }
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
@@ -27,6 +32,13 @@ public class AgenteConversa {
     private UUID usuarioId;
     @Column(name = "aluno_contexto_id")
     private UUID alunoContextoId;
+    /** Nulo só nas conversas anteriores à V237. */
+    @Enumerated(EnumType.STRING)
+    @Column(updatable = false, length = 6)
+    private Tipo tipo;
+    /** Trava do turno. O {@code save} da entidade não a escreve: só {@code pegarTurno} e {@code soltarTurno} do repositório. */
+    @Column(name = "turno_ate", insertable = false, updatable = false)
+    private Instant turnoAte;
     @Column(name = "criado_em", nullable = false, updatable = false)
     private Instant criadoEm;
     @Column(name = "atualizado_em", nullable = false)
@@ -40,6 +52,7 @@ public class AgenteConversa {
     AgenteConversa(UUID usuarioId, UUID alunoContextoId, Instant agora) {
         this.usuarioId = usuarioId;
         this.alunoContextoId = alunoContextoId;
+        this.tipo = alunoContextoId == null ? Tipo.GERAL : Tipo.ALUNO;
         this.criadoEm = agora;
         this.atualizadoEm = agora;
     }
@@ -56,6 +69,14 @@ public class AgenteConversa {
         return alunoContextoId;
     }
 
+    /**
+     * Uma conversa ALUNO com {@code alunoContextoId} nulo perdeu o aluno (apagado do banco): não vira GERAL. A anterior à V237
+     * é deduzida do aluno.
+     */
+    public Tipo getTipo() {
+        return tipo != null ? tipo : alunoContextoId == null ? Tipo.GERAL : Tipo.ALUNO;
+    }
+
     public Instant getCriadoEm() {
         return criadoEm;
     }
@@ -64,8 +85,9 @@ public class AgenteConversa {
         return atualizadoEm;
     }
 
+    /** O aluno de uma conversa com tipo é fixo: o pedido só muda o das anteriores à V237. */
     void tocar(UUID alunoContextoId, Instant agora) {
-        if (alunoContextoId != null) this.alunoContextoId = alunoContextoId;
+        if (tipo == null && alunoContextoId != null) this.alunoContextoId = alunoContextoId;
         this.atualizadoEm = agora;
     }
 }

@@ -14,6 +14,7 @@ import {
 import { PLANO_DIETA_ID, rotasDieta } from '../fatia-01-treino-dieta';
 import { estado } from './estado';
 import { GravadorFluxo, prepararPaginaParaVideo, type Caixa } from './gravador-fluxo';
+import { caixaParada } from '../../layoutEstavel';
 
 /**
  * Capturas para vídeos, grupo gestao-b: P14 (convite em lote), P15 (aparência), P16 (importação de planilha),
@@ -28,7 +29,7 @@ async function conferirJanelaDoPainel(page: Page) {
 
 /** Área à direita do menu lateral (a tela não tem `main`): o foco dos quadros que mostram a tela inteira. */
 async function areaDoConteudo(page: Page): Promise<Caixa> {
-  const menu = await page.getByRole('menubar').first().boundingBox();
+  const menu = await caixaParada(page.getByRole('menubar').first());
   const x = menu ? Math.round(menu.x + menu.width) : 0;
   return { x, y: 0, largura: 1920 - x, altura: 1080 };
 }
@@ -231,7 +232,7 @@ test('P15 - Aparência', async ({ page }) => {
   // Próximo passo é rolar: o tema padrão fica sob a barra "Alterações não salvas".
   await g.quadro({ passo: 'logo-trocado', descricao: 'Logo novo enviado: aparece no menu e na prévia', foco: [page.getByRole('button', { name: 'Trocar logo' }), previa] });
   const corDaMarca = page.getByText('Cor da marca', { exact: true });
-  const yAntes = (await corDaMarca.boundingBox())!.y;
+  const yAntes = (await caixaParada(corDaMarca))!.y;
   await page.mouse.move(800, 600);
   await page.mouse.wheel(0, Math.round(yAntes - 23));
   await expect.poll(async () => Math.round((await corDaMarca.boundingBox())!.y)).toBeLessThan(40);

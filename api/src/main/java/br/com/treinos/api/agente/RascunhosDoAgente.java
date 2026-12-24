@@ -1,8 +1,6 @@
 package br.com.treinos.api.agente;
 
 import br.com.plataforma.comum.web.ConflictException;
-import br.com.treinos.api.agente.ferramentas.ContextoDoAgente;
-import br.com.treinos.api.agente.ferramentas.Dados;
 import br.com.treinos.api.agente.ferramentas.ErroDaFerramenta;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.dieta.ConteudoDieta;
@@ -10,7 +8,6 @@ import br.com.treinos.api.dieta.PlanoDietaRepository;
 import br.com.treinos.api.dieta.PlanoDietaService;
 import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.planos.PlanoServiceBase;
-import br.com.treinos.api.planos.ResultadoValidacao;
 import br.com.treinos.api.planos.dto.PlanoDtos.PlanoDetalhe;
 import br.com.treinos.api.planos.dto.PlanoDtos.SalvarRascunhoRequest;
 import br.com.treinos.api.treino.ConteudoTreino;
@@ -20,31 +17,16 @@ import br.com.treinos.api.web.NaoEncontradoException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
-import tools.jackson.databind.node.ArrayNode;
-import tools.jackson.databind.node.ObjectNode;
 
 import java.time.Instant;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Set;
 import java.util.UUID;
-import java.util.function.UnaryOperator;
 
 /**
- * Único caminho pelo qual o assistente altera o conteúdo de um plano: sempre o RASCUNHO, pelo mesmo serviço da rota do treinador (que dá o lock
- * otimista, a pasta e a preservação dos ergogênicos). Nunca publica nem toca versão publicada. Cada edição guarda, na primeira vez
- * por mensagem e plano, o rascunho de antes (Desfazer) e registra um evento de auditoria só com os NOMES dos campos mudados.
+ * Plano visto pelo assistente: lê o rascunho e desfaz o que ele alterou quando ainda alterava. O assistente não grava mais; o único
+ * caminho que grava aqui é o Desfazer, no RASCUNHO e pelo mesmo serviço da rota do treinador (lock otimista, pasta e ergogênicos).
  */
 @Component
 public class RascunhosDoAgente {
-
-    /** {@code erros}/{@code avisos}: "caminho: mensagem" do validador do plano (mensagens fixas, sem valor). */
-    public record Resultado(long versao, List<String> erros, List<String> avisos) {
-    }
-
-    /** O cartão de publicação: título do plano e os avisos do validador ("caminho: mensagem"). */
-    public record Preparo(String titulo, long versao, List<String> avisos) {
-    }
 
     private final PlanoTreinoService treinos;
     private final PlanoDietaService dietas;
@@ -81,76 +63,11 @@ public class RascunhosDoAgente {
         return dietas.detalhe(planoId);
     }
 
-    /** Confere se o plano do aluno pode ser publicado por quem pede. Só leitura: NUNCA publica nem grava. */
-    @Transactional(readOnly = true)
-    public Preparo prepararPublicacao(String tipo, UUID alunoId, UUID planoId) {
-        boolean treino = AgenteAlteracao.TREINO.equals(tipo);
-        AcessoAtual.exigir(treino ? "TREINO_LER" : "DIETA_LER");
-        AcessoAtual.exigir(treino ? "TREINO_PUBLICAR" : "DIETA_PUBLICAR");
-        PlanoServiceBase<?, ?, ?> servico = treino ? treinos : dietas;
-        exigirDoAluno(servico, alunoId, planoId);
-        if (!aPublicar(tipo, planoId)) throw new ErroDaFerramenta("Este plano já está publicado e não tem alteração para publicar.");
-        ResultadoValidacao v = servico.validar(planoId);
-        if (v.temErros()) throw new ErroDaFerramenta("O plano tem erros que impedem a publicação.", textos(v.erros()));
-        var plano = servico.detalhe(planoId).plano();
-        return new Preparo(plano.titulo(), plano.versao(), textos(v.avisos()));
-    }
-
     /** Nunca publicado, ou com o rascunho mudado depois da última publicação (plano removido = não). */
     @Transactional(readOnly = true)
     public boolean aPublicar(String tipo, UUID planoId) {
         var plano = AgenteAlteracao.TREINO.equals(tipo) ? planosDeTreino.findById(planoId) : planosDeDieta.findById(planoId);
         return plano.filter(p -> !p.isArquivado() && (p.getVersaoPublicada() == 0 || p.rascunhoAlteradoDepoisDePublicar())).isPresent();
-    }
-
-    private static List<String> textos(List<ResultadoValidacao.Problema> problemas) {
-        return problemas.stream().map(p -> Dados.problema(p.caminho(), p.mensagem())).distinct().toList();
-    }
-
-    @Transactional
-    public Resultado alterarTreino(ContextoDoAgente ctx, UUID alunoId, UUID planoId, String descricao, List<String> campos,
-                                   UnaryOperator<ObjectNode> mutacao) {
-        AcessoAtual.exigir("TREINO_LER");
-        AcessoAtual.exigir("TREINO_ALTERAR");
-        return alterar(AgenteAlteracao.TREINO, treinos, ConteudoTreino.class, ctx, alunoId, planoId, descricao, campos, mutacao);
-    }
-
-    @Transactional
-    public Resultado alterarDieta(ContextoDoAgente ctx, UUID alunoId, UUID planoId, String descricao, List<String> campos,
-                                  UnaryOperator<ObjectNode> mutacao) {
-        AcessoAtual.exigir("DIETA_LER");
-        AcessoAtual.exigir("DIETA_ALTERAR");
-        return alterar(AgenteAlteracao.DIETA, dietas, ConteudoDieta.class, ctx, alunoId, planoId, descricao, campos, mutacao);
-    }
-
-    private <C> Resultado alterar(String tipo, PlanoServiceBase<?, ?, C> servico, Class<C> classe, ContextoDoAgente ctx,
-                                  UUID alunoId, UUID planoId, String descricao, List<String> campos, UnaryOperator<ObjectNode> mutacao) {
-        exigirDoAluno(servico, alunoId, planoId);
-        PlanoDetalhe<C> antes = servico.detalhe(planoId);
-        ObjectNode arvore = (ObjectNode) json.valueToTree(antes.rascunho());
-        ObjectNode alterada = mutacao.apply(arvore); // lança ErroDaFerramenta: nada foi gravado
-        C novo = json.treeToValue(alterada, classe);
-        var plano = antes.plano();
-        ctx.reservarEscrita(alunoId);
-        PlanoDetalhe<C> depois = servico.salvarRascunho(planoId,
-                new SalvarRascunhoRequest<>(plano.titulo(), plano.inicio(), plano.fim(), novo, plano.versao()));
-
-        AgenteAlteracao a = alteracoes.findByMensagemIdAndPlanoId(ctx.mensagemId(), planoId).orElseGet(() ->
-                new AgenteAlteracao(ctx.mensagemId(), tipo, planoId, alunoId, plano.titulo(), plano.inicio(), plano.fim(),
-                        json.writeValueAsString(antes.rascunho()), depois.plano().versao(), Instant.now()));
-        ArrayNode ds = a.getDescricoes() == null ? json.createArrayNode() : (ArrayNode) json.readTree(a.getDescricoes());
-        ds.add(descricao);
-        Set<String> cs = new LinkedHashSet<>();
-        json.readTree(a.getCampos()).forEach(n -> cs.add(n.asText()));
-        cs.addAll(campos);
-        a.registrar(depois.plano().versao(), ds.toString(), json.writeValueAsString(cs));
-        alteracoes.save(a);
-
-        auditoria.registrarEvento("AGENTE_RASCUNHO_ALTERADO", AgenteAlteracao.TREINO.equals(tipo) ? "PLANO_TREINO" : "PLANO_DIETA",
-                planoId, "Alterou o rascunho de um plano (campos: " + String.join(", ", cs) + ").");
-
-        ResultadoValidacao v = servico.validar(planoId);
-        return new Resultado(depois.plano().versao(), textos(v.erros()), textos(v.avisos()));
     }
 
     /**
@@ -185,7 +102,7 @@ public class RascunhosDoAgente {
                 antes, atual.versao()));
     }
 
-    /** O plano tem de ser de um plano não arquivado do aluno (a listagem já confere o aluno e o alcance do usuário). */
+    /** O plano tem de ser um plano não arquivado do aluno (a listagem já confere o aluno e o alcance do usuário). */
     private static void exigirDoAluno(PlanoServiceBase<?, ?, ?> servico, UUID alunoId, UUID planoId) {
         if (servico.listar(alunoId).stream().noneMatch(p -> p.id().equals(planoId))) {
             throw new ErroDaFerramenta("Plano não encontrado para este aluno.");

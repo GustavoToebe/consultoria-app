@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { PerfilEquipe, PerfilEquipeRequest } from '../src/api/equipeTipos';
 import { CATALOGO_DE_EXEMPLO } from '../src/dominio/catalogoDePermissoes.exemplo';
 import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Configurações › Equipe › Perfis e permissões › Editar perfil numa página própria (plano
@@ -189,7 +190,7 @@ test('índice das seções (1280): contagem, filtro que filtra o índice, toque 
 
   // O índice fica à esquerda das seções, com o filtro acima dele.
   const filtro = page.getByRole('textbox', { name: 'Filtrar permissões' });
-  const [f, n, s] = [(await filtro.boundingBox())!, (await nav.boundingBox())!, (await page.getByRole('button', { name: 'Alunos, recolhido' }).boundingBox())!];
+  const [f, n, s] = [(await caixaParada(filtro))!, (await caixaParada(nav))!, (await caixaParada(page.getByRole('button', { name: 'Alunos, recolhido' })))!];
   expect(f.y).toBeLessThan(n.y);
   expect(n.x + n.width).toBeLessThan(s.x);
 
@@ -220,7 +221,7 @@ test('índice das seções (1280): contagem, filtro que filtra o índice, toque 
 test('matriz alinhada (1280): as colunas no mesmo x em todas as seções, "—" onde a ação não existe e cadeado sem deslocar a caixa', async ({ page }) => {
   await abrir(page, 1280, '/treinador/equipe/perfis/p-est?secao=Alunos,Planos');
   const colunas = async (secao: string) => Promise.all(['Ver', 'Criar e editar', 'Publicar', 'Outras'].map(async (c) =>
-    (await page.getByRole('table', { name: `Permissões da seção ${secao}` }).getByRole('columnheader', { name: c, exact: true }).boundingBox())!.x));
+    (await caixaParada(page.getByRole('table', { name: `Permissões da seção ${secao}` }).getByRole('columnheader', { name: c, exact: true })))!.x));
   expect(await colunas('Alunos')).toEqual(await colunas('Planos'));
   // Privacidade só tem "Outras": Ver, Criar e editar e Publicar com "—".
   const privacidade = page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: /^Privacidade/ }) });
@@ -228,7 +229,7 @@ test('matriz alinhada (1280): as colunas no mesmo x em todas as seções, "—" 
   await expect(page.getByTestId('nivel-Privacidade')).toHaveText('Sem acesso');
   // O cadeado entra por cima da caixa: o "Ver" travado fica no mesmo x do "Ver" livre da linha de baixo.
   await caixa(page, 'Treino: criar e editar').click();
-  const [travado, livre] = [(await caixa(page, 'Treino: ver').boundingBox())!, (await caixa(page, 'Dieta: ver').boundingBox())!];
+  const [travado, livre] = [(await caixaParada(caixa(page, 'Treino: ver')))!, (await caixaParada(caixa(page, 'Dieta: ver')))!];
   expect(Math.abs(travado.x - livre.x)).toBeLessThan(1);
   expect(Math.abs(travado.width - livre.width)).toBeLessThan(1);
 });

@@ -3,6 +3,7 @@ import path from 'node:path';
 
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { ALUNO_ID, BIBLIOTECA, PLANO_ID, planoDetalhe } from './editor-inspetor.dados';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Série aberta do editor de treino (27/11): Tipo e Técnica como selects iguais com o ⓘ, Séries e Descanso como "Digite ou
@@ -55,7 +56,7 @@ for (const largura of [1280, 1920]) {
       const grupo = page.getByRole('group', { name: 'Blocos do exercício' });
       const nova = grupo.getByRole('button', { name: 'Nova série', exact: true });
       await expect(nova).toBeVisible();
-      const [caixaNova, caixaDaUltima, caixaDaTabela] = [await nova.boundingBox(), await linha(page, /^Série 3 · Back off/).boundingBox(), await grupo.boundingBox()];
+      const [caixaNova, caixaDaUltima, caixaDaTabela] = [await caixaParada(nova), await caixaParada(linha(page, /^Série 3 · Back off/)), await caixaParada(grupo)];
       expect(caixaNova!.y).toBeGreaterThan(caixaDaUltima!.y);
       expect(Math.abs(caixaNova!.width - caixaDaTabela!.width)).toBeLessThan(4);
       // A altura de uma linha fechada de duas linhas de texto (Série N e N séries).
@@ -66,7 +67,7 @@ for (const largura of [1280, 1920]) {
       const tipo = page.getByRole('button', { name: /^Tipo da série: WS\. Escolher\.$/ });
       const tecnica = page.getByRole('button', { name: /^Técnica da série: Nenhuma\. Escolher\.$/ });
       await expect(tipo).toBeVisible();
-      const [t, k] = [await tipo.boundingBox(), await tecnica.boundingBox()];
+      const [t, k] = [await caixaParada(tipo), await caixaParada(tecnica)];
       expect(Math.abs(t!.y - k!.y)).toBeLessThan(4);
       expect(Math.abs(t!.width - k!.width)).toBeLessThan(4);
       await page.getByRole('button', { name: 'O que é o tipo WS?', exact: true }).click();
@@ -82,19 +83,19 @@ for (const largura of [1280, 1920]) {
 
       // Faixa (6 a 8): a área das repetições tem largura fixa, o Descanso não pula ao trocar de forma.
       const descanso = page.getByRole('button', { name: 'Descanso: 90 s. Escolher.', exact: true });
-      const x0 = (await descanso.boundingBox())!.x;
+      const x0 = (await caixaParada(descanso))!.x;
       await expect(page.getByRole('textbox', { name: 'Reps mín.', exact: true })).toHaveValue('6');
       await capturar(page, `serie-faixa-${sufixo}.png`, saida);
       await page.getByRole('radio', { name: 'Exata', exact: true }).click();
       await expect(page.getByRole('textbox', { name: 'Repetições', exact: true })).toHaveValue('6');
-      expect((await descanso.boundingBox())!.x).toBeCloseTo(x0, 0);
+      expect((await caixaParada(descanso))!.x).toBeCloseTo(x0, 0);
       await page.getByRole('textbox', { name: 'Repetições', exact: true }).fill('');
       await expect(page.getByText('Sem repetições: o aluno lê a série por tempo.', { exact: true })).toBeVisible();
       await page.getByRole('textbox', { name: 'Repetições', exact: true }).fill('8');
       await capturar(page, `serie-exata-${sufixo}.png`, saida);
       await page.getByRole('radio', { name: 'AMRAP', exact: true }).click();
       await expect(page.getByText('O aluno faz o máximo que conseguir e anota quantas fez.', { exact: true })).toBeVisible();
-      expect((await descanso.boundingBox())!.x).toBeCloseTo(x0, 0);
+      expect((await caixaParada(descanso))!.x).toBeCloseTo(x0, 0);
       // A prévia do aluno saiu da série (01/12, D7): nem os cartões, nem os botões dela, nem a linha "Para o aluno:".
       await expect(page.getByRole('group', { name: 'Prévia para o aluno' })).toHaveCount(0);
       await expect(page.getByRole('button', { name: /^(Minimizar prévia|Mostrar prévia para o aluno)$/ })).toHaveCount(0);
@@ -113,10 +114,10 @@ for (const largura of [1280, 1920]) {
       await capturar(page, `secoes-fechadas-${sufixo}.png`, saida);
       await page.getByRole('button', { name: 'Nome de exibição e instruções', exact: true }).click();
       await page.getByRole('button', { name: 'Alternativas de troca · 0 de 3', exact: true }).click();
-      const nome = await page.getByRole('textbox', { name: 'Nome de exibição', exact: true }).boundingBox();
-      const video = await page.getByRole('textbox', { name: 'Vídeo (link do YouTube, opcional)', exact: true }).boundingBox();
+      const nome = await caixaParada(page.getByRole('textbox', { name: 'Nome de exibição', exact: true }));
+      const video = await caixaParada(page.getByRole('textbox', { name: 'Vídeo (link do YouTube, opcional)', exact: true }));
       expect(Math.abs(nome!.y - video!.y)).toBeLessThan(4);
-      expect((await page.getByRole('textbox', { name: 'Cadência', exact: true }).boundingBox())!.width).toBeLessThan(230);
+      expect((await caixaParada(page.getByRole('textbox', { name: 'Cadência', exact: true })))!.width).toBeLessThan(230);
       await expect(page.getByRole('button', { name: 'Adicionar alternativa a Supino reto com barra', exact: true })).toBeVisible();
       await topoDasSecoes();
       await capturar(page, `secoes-abertas-${sufixo}.png`, saida);
@@ -181,7 +182,7 @@ for (const largura of [1280, 1920]) {
       const pausa = page.getByRole('textbox', { name: 'Pausa entre blocos (s)', exact: true });
       const respiracoes = page.getByRole('textbox', { name: 'Pausa entre blocos em respirações', exact: true });
       await respiracoes.fill('3');
-      expect(Math.abs((await pausa.boundingBox())!.y - (await respiracoes.boundingBox())!.y)).toBeLessThan(4);
+      expect(Math.abs((await caixaParada(pausa))!.y - (await caixaParada(respiracoes))!.y)).toBeLessThan(4);
       await expect(page.getByText(/^O aluno vê ".*3 respirações"/)).toBeVisible();
       await expect(page.getByRole('button', { name: /^Informar também em/ })).toHaveCount(0);
       await capturar(page, `cluster-iguais-${sufixo}.png`, saida);

@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { Alimento, CatalogoAlimento, ConteudoDieta, ItemDieta, PlanoDetalhe } from '../src/api/tipos';
 import { erroApi, json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Janela "Medida caseira" do editor da dieta (19/12): números que só aceitam algarismos e uma vírgula, "Quantas medidas"
@@ -67,7 +68,7 @@ async function abrir(page: Page, largura: number, extra: Parameters<typeof simul
 }
 
 const linha = (page: Page, nome: string) => page.getByRole('button', { name: new RegExp(`^${nome}, (quantidade|falta a quantidade)`) });
-const caixa = async (l: Locator) => (await l.boundingBox())!;
+const caixa = async (l: Locator) => (await caixaParada(l))!;
 async function abrirJanela(page: Page, nome: string) {
   await linha(page, nome).click();
   await expect(linha(page, nome)).toHaveAttribute('aria-expanded', 'true');

@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { ConteudoDieta, Receita, Serie } from '../src/api/tipos';
 import { exercicio, serie, sessao as sessaoDoPlano } from '../src/dominio/exemplosDeTreino.apoioTeste';
 import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * O arraste dos três editores (22/12): a alça ⠿ em cada sessão, seção, opção, variação e bloco de cardio; durante o arraste
@@ -69,13 +70,13 @@ const nomesDe = (l: Locator) => l.getByRole('tab').evaluateAll((els) => els.map(
 const aviso = (page: Page) => page.getByRole('alert').filter({ hasText: 'Ordem alterada.' });
 const desfazer = (page: Page) => aviso(page).getByRole('button', { name: 'Desfazer', exact: true }).click();
 
-const meio = async (l: Locator) => { const c = (await l.boundingBox())!; return { x: c.x + c.width / 2, y: c.y + c.height / 2 }; };
+const meio = async (l: Locator) => { const c = (await caixaParada(l))!; return { x: c.x + c.width / 2, y: c.y + c.height / 2 }; };
 /** Pega `origem` e leva o ponteiro até a borda do fim (ou do começo) de `alvo`; `noMeio` roda com o botão apertado. */
 async function arrastar(page: Page, origem: Locator, alvo: Locator, onde: 'depois' | 'antes', noMeio?: () => Promise<void>, eixo: 'x' | 'y' = 'x') {
   await origem.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'nearest' }));
   await page.waitForTimeout(300);
   const de = await meio(origem);
-  const c = (await alvo.boundingBox())!;
+  const c = (await caixaParada(alvo))!;
   const ate = eixo === 'x' ? { x: onde === 'depois' ? c.x + c.width - 3 : c.x + 3, y: c.y + c.height / 2 } : { x: de.x, y: onde === 'depois' ? c.y + c.height - 3 : c.y + 3 };
   await page.mouse.move(de.x, de.y);
   await page.mouse.down();
@@ -101,7 +102,7 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
     const chips = f.getByRole('tab');
     await expect(alcasDe(f)).toHaveCount(5);
     for (let i = 0; i < 5; i += 1) {
-      const [chip, alca] = [(await chips.nth(i).boundingBox())!, (await alcasDe(f).nth(i).boundingBox())!];
+      const [chip, alca] = [(await caixaParada(chips.nth(i)))!, (await caixaParada(alcasDe(f).nth(i)))!];
       // À esquerda, dentro do chip, com 24 px de largura e a altura dele; e o nome inteiro.
       expect(alca.x - chip.x).toBeGreaterThanOrEqual(0);
       expect(alca.x - chip.x).toBeLessThanOrEqual(3);
@@ -118,8 +119,8 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
     // Para trás: em 390, levar até a borda da direita também rolaria a faixa (o teste de baixo confere).
     await arrastar(page, alcasDe(f).nth(1), chips.nth(0), 'antes', async () => {
       await semSobreposicao(page, f.locator('[role=tab], [aria-label="Adicionar sessão"]'));
-      const espaco = (await page.locator('[data-espaco-do-arraste]').boundingBox())!;
-      const peito = (await f.getByRole('tab', { name: /Peito/ }).boundingBox())!;
+      const espaco = (await caixaParada(page.locator('[data-espaco-do-arraste]')))!;
+      const peito = (await caixaParada(f.getByRole('tab', { name: /Peito/ })))!;
       expect(espaco.x).toBeLessThan(peito.x);
       if (capturas) await page.screenshot({ path: `${capturas}/sessoes-arrastando-${largura}.png` });
     });
@@ -337,7 +338,7 @@ test.describe('com o dedo (390)', () => {
       await abas.first().evaluate((el) => el.scrollIntoView({ inline: 'center', block: 'center' }));
       await page.waitForTimeout(500);
       const p2 = await meio(abas.first());
-      const alvo = (await abas.nth(1).boundingBox())!;
+      const alvo = (await caixaParada(abas.nth(1)))!;
       const fim = Math.min(alvo.x + alvo.width - 4, 375);
       await toque('touchStart', p2);
       await page.waitForTimeout(450);

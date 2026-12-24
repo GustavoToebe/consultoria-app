@@ -4,6 +4,7 @@ import type { CategoriaDaVitrine } from '../src/api/vitrineCategorias';
 import type { ItemDaVitrine } from '../src/api/vitrineTipos';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { pngDeCor } from './imagens-falsas';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Vitrine do treinador (F1.3 de `docs/planos/vitrine-e-loja.md`; grade, foto no cadastro e categorias em
@@ -71,7 +72,7 @@ async function escolherFoto(page: Page, alvo: Locator) {
   await seletor.setFiles({ name: 'foto-ficticia.png', mimeType: 'image/png', buffer: pngDeCor(400, [200, 120, 60]) });
 }
 
-const caixa = async (l: Locator) => (await l.boundingBox())!;
+const caixa = async (l: Locator) => (await caixaParada(l))!;
 
 for (const largura of [390, 1280]) {
   for (const tema of ['CLARO', 'ESCURO'] as const) {

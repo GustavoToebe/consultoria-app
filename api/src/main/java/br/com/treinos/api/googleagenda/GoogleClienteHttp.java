@@ -15,7 +15,9 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.Temporal;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -81,8 +83,11 @@ class GoogleClienteHttp implements GoogleCliente {
         if (e.descricao() != null) {
             corpo.put("description", e.descricao());
         }
-        corpo.putObject("start").put("dateTime", quando(e.inicio())).put("timeZone", Fuso.BRASILIA.getId());
-        corpo.putObject("end").put("dateTime", quando(e.fim())).put("timeZone", Fuso.BRASILIA.getId());
+        quando(corpo.putObject("start"), e.inicio());
+        quando(corpo.putObject("end"), e.fim());
+        if (!e.recorrencia().isEmpty()) {
+            e.recorrencia().forEach(corpo.putArray("recurrence")::add);
+        }
         // PUT substitui o evento inteiro (e traz de volta o apagado); o que ainda não existe é inserido com o nosso id.
         HttpResponse<String> r = enviar(api(eventos(agendaId) + "/" + e.id(), tokenDeAcesso).PUT(corpoJson(corpo)));
         if (r.statusCode() == 404) {
@@ -188,7 +193,13 @@ class GoogleClienteHttp implements GoogleCliente {
         return URLEncoder.encode(valor, StandardCharsets.UTF_8).replace("+", "%20");
     }
 
-    private static String quando(Instant instante) {
-        return DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(instante.atZone(Fuso.BRASILIA));
+    /** Dia inteiro vai como {@code date}; com hora, como {@code dateTime} no fuso de Brasília (a série exige o fuso). */
+    private static void quando(ObjectNode no, Temporal quando) {
+        if (quando instanceof LocalDate dia) {
+            no.put("date", dia.toString());
+        } else {
+            no.put("dateTime", DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(((Instant) quando).atZone(Fuso.BRASILIA)))
+                    .put("timeZone", Fuso.BRASILIA.getId());
+        }
     }
 }

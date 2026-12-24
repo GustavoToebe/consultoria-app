@@ -1,0 +1,298 @@
+package br.com.treinos.api.posts;
+
+import br.com.treinos.api.AbstractIntegrationTest;
+import br.com.treinos.api.agente.ProvedorDoAgenteDeTeste;
+import br.com.treinos.api.equipe.CatalogoPermissoes;
+import br.com.treinos.api.fotos.FotosDeTeste;
+import br.com.treinos.api.ApiDeTeste;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import javax.imageio.ImageIO;
+import java.awt.Color;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/** Editor de posts: rascunho no servidor, imagens, arquivo na ordem e nos três formatos, e o texto com IA. Dados fictícios. */
+@AutoConfigureMockMvc
+class PostsIntegrationTest extends AbstractIntegrationTest {
+
+    private static final String TEXTO_DA_IA = """
+            {"paginas":[{"titulo":"Bastidores","texto":"Como a semana é organizada.","textoAlternativo":"Texto sobre fundo escuro."},
+            {"titulo":"Fale com a gente","texto":"","textoAlternativo":""}],"legenda":"Conheça a rotina."}""";
+
+    @Autowired private MockMvc mvc;
+    @Autowired private JsonMapper json;
+    @Autowired private JdbcTemplate jdbc;
+
+    private ApiDeTeste api;
+    private JsonNode admin;
+
+    @BeforeEach
+    void preparar() throws Exception {
+        ProvedorDoAgenteDeTeste.limpar();
+        api = new ApiDeTeste(mvc, json);
+        admin = api.novoTreinador();
+    }
+
+    private static Map<String, Object> pagina(String titulo, String fundo, String imagemId) {
+        Map<String, Object> p = new LinkedHashMap<>();
+        p.put("titulo", titulo);
+        p.put("texto", "");
+        p.put("textoAlternativo", titulo.isEmpty() ? "" : "Página " + titulo);
+        p.put("fundo", fundo);
+        p.put("imagemId", imagemId);
+        p.put("foco", "CENTRO");
+        p.put("posicao", "MEIO");
+        return p;
+    }
+
+    /** Sem marca e sem título, a página lisa é uma cor só: dá para conferir a ordem pelo pixel. */
+    private static Map<String, Object> corpo(String fundo, String destaque, List<Map<String, Object>> paginas, Long versao) {
+        Map<String, Object> r = new HashMap<>();
+        r.put("titulo", "Post fictício");
+        r.put("objetivo", "Apresentar o atendimento");
+        r.put("publico", "Quem está começando");
+        r.put("legenda", "Legenda do post");
+        r.put("documento", Map.of("formato", "FEED", "fonte", "PADRAO", "cores", Map.of("fundo", fundo, "texto", "#FFFFFF", "destaque", destaque),
+                "comMarca", false, "paginas", paginas));
+        r.put("versao", versao);
+        return r;
+    }
+
+    private JsonNode criar(JsonNode login) throws Exception {
+        return api.post("/posts", login, corpo("#111318", "#C8102E", List.of(pagina("Capa", "LISO", null)), null), 200);
+    }
+
+    private JsonNode enviarImagem(String id, JsonNode login, byte[] jpeg, int esperado) throws Exception {
+        MvcResult r = mvc.perform(multipart("/posts/" + id + "/imagens").file(new MockMultipartFile("arquivo", "foto.jpg", "image/jpeg", jpeg))
+                .header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(login))).andExpect(status().is(esperado)).andReturn();
+        return api.ler(r);
+    }
+
+    private byte[] exportar(String id, JsonNode login, String formato) throws Exception {
+        return mvc.perform(post("/posts/" + id + "/exportar" + (formato == null ? "" : "?formato=" + formato))
+                        .header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(login)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+    }
+
+    private static Map<String, byte[]> abrirZip(byte[] zip) throws Exception {
+        Map<String, byte[]> arquivos = new LinkedHashMap<>();
+        try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(zip))) {
+            for (ZipEntry e = in.getNextEntry(); e != null; e = in.getNextEntry()) {
+                arquivos.put(e.getName(), in.readAllBytes());
+            }
+        }
+        return arquivos;
+    }
+
+    private static BufferedImage imagem(byte[] jpeg) throws Exception {
+        return ImageIO.read(new ByteArrayInputStream(jpeg));
+    }
+
+    /** No alto, e não no meio: a foto de teste tem um quadrado branco no centro. */
+    private static void perto(BufferedImage img, Color esperada) {
+        Color c = new Color(img.getRGB(img.getWidth() / 2, 20));
+        assertThat(Math.abs(c.getRed() - esperada.getRed()) + Math.abs(c.getGreen() - esperada.getGreen())
+                + Math.abs(c.getBlue() - esperada.getBlue())).as("%s perto de %s", c, esperada).isLessThan(30);
+    }
+
+    private JsonNode membro(Set<String> permissoes) throws Exception {
+        String perfil = api.post("/perfis", admin, Map.of("nome", "Perfil " + UUID.randomUUID(),
+                "permissoes", CatalogoPermissoes.comDependencias(permissoes)), 200).get("id").asString();
+        JsonNode convite = api.post("/usuarios/convites", admin,
+                Map.of("nome", "Membro fictício", "email", ApiDeTeste.emailUnico("membro"), "perfilId", perfil), 200);
+        return api.post("/publico/convites-equipe/aceitar", null,
+                Map.of("codigo", convite.get("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
+    }
+
+    @Test
+    void criaTrocaFotoEPaletaReabreEBaixaNaOrdemENosTresFormatos() throws Exception {
+        String id = criar(admin).get("id").asString();
+        String foto = enviarImagem(id, admin, FotosDeTeste.comMetadados(FotosDeTeste.jpeg(Color.GREEN)), 200).get("id").asString();
+        api.put("/posts/" + id, admin, corpo("#0000FF", "#FF0000",
+                List.of(pagina("", "DESTAQUE", null), pagina("", "IMAGEM", foto), pagina("", "LISO", null)), 0L), 200);
+
+        // Outro aparelho: quem entra depois, com o próprio login, abre o mesmo rascunho.
+        JsonNode outro = membro(Set.of("POST_ALTERAR"));
+        JsonNode lido = api.get("/posts/" + id, outro, 200);
+        assertThat(lido.at("/documento/cores/fundo").asString()).isEqualTo("#0000FF");
+        assertThat(lido.at("/documento/paginas/1/imagemId").asString()).isEqualTo(foto);
+        assertThat(lido.get("legenda").asString()).isEqualTo("Legenda do post");
+        JsonNode resumo = api.get("/posts", outro, 200).get(0);
+        assertThat(resumo.get("paginas").asInt()).isEqualTo(3);
+        assertThat(resumo.get("versao").asLong()).isEqualTo(lido.get("versao").asLong());
+        byte[] guardada = mvc.perform(get("/posts/" + id + "/imagens/" + foto).header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(outro)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        assertThat(FotosDeTeste.contem(guardada, "Exif")).isFalse();
+
+        Map<String, byte[]> feed = abrirZip(exportar(id, outro, "FEED"));
+        assertThat(feed.keySet()).containsExactly("01.jpg", "02.jpg", "03.jpg", "legenda.txt");
+        perto(imagem(feed.get("01.jpg")), Color.RED);
+        perto(imagem(feed.get("02.jpg")), Color.GREEN);
+        perto(imagem(feed.get("03.jpg")), Color.BLUE);
+
+        Map<String, byte[]> tudo = abrirZip(exportar(id, outro, null));
+        assertThat(tudo).hasSize(10);
+        assertThat(imagem(tudo.get("Quadrado/01.jpg"))).extracting(BufferedImage::getWidth, BufferedImage::getHeight).containsExactly(1080, 1080);
+        assertThat(imagem(tudo.get("Feed/01.jpg"))).extracting(BufferedImage::getWidth, BufferedImage::getHeight).containsExactly(1080, 1350);
+        assertThat(imagem(tudo.get("Stories/03.jpg"))).extracting(BufferedImage::getWidth, BufferedImage::getHeight).containsExactly(1080, 1920);
+        assertThat(new String(tudo.get("legenda.txt"), StandardCharsets.UTF_8)).startsWith("Legenda do post");
+    }
+
+    @Test
+    void umaPaginaSaiComoJpegComALogoDaMarca() throws Exception {
+        Map<String, Object> r = corpo("#111318", "#C8102E", List.of(pagina("Título", "LISO", null)), null);
+        r.put("documento", Map.of("formato", "FEED", "fonte", "IMPACTO", "cores", Map.of("fundo", "#111318", "texto", "#FFFFFF",
+                "destaque", "#C8102E"), "comMarca", true, "paginas", List.of(pagina("Título", "LISO", null))));
+        String id = api.post("/posts", admin, r, 200).get("id").asString();
+        assertThat(imagem(exportar(id, admin, "QUADRADO")).getHeight()).isEqualTo(1080);
+    }
+
+    @Test
+    void outraConsultoriaNaoVeNemMexe() throws Exception {
+        String id = criar(admin).get("id").asString();
+        String foto = enviarImagem(id, admin, FotosDeTeste.jpeg(Color.GREEN), 200).get("id").asString();
+        JsonNode vizinho = api.novoTreinador();
+        assertThat(api.get("/posts", vizinho, 200).size()).isZero();
+        api.get("/posts/" + id, vizinho, 404);
+        api.put("/posts/" + id, vizinho, corpo("#000000", "#C8102E", List.of(pagina("Invadido", "LISO", null)), 0L), 404);
+        api.delete("/posts/" + id + "?versao=0", vizinho, 404);
+        api.get("/posts/" + id + "/imagens/" + foto, vizinho, 404);
+        api.post("/posts/" + id + "/exportar", vizinho, null, 404);
+        enviarImagem(id, vizinho, FotosDeTeste.jpeg(Color.GREEN), 404);
+        api.post("/posts/" + id + "/gerar", vizinho, pedido(UUID.randomUUID(), "Bastidores"), 404);
+
+        // Nem usando no próprio post o id da imagem do outro.
+        String dele = criar(vizinho).get("id").asString();
+        assertThat(api.put("/posts/" + dele, vizinho, corpo("#000000", "#C8102E", List.of(pagina("", "IMAGEM", foto)), 0L), 422)
+                .get("codigo").asString()).isEqualTo("POST_INVALIDO");
+        assertThat(api.get("/posts/" + id, admin, 200).at("/documento/paginas/0/titulo").asString()).isEqualTo("Capa");
+    }
+
+    @Test
+    void semPermissaoNaoEntra() throws Exception {
+        String id = criar(admin).get("id").asString();
+        JsonNode sem = membro(Set.of("VITRINE_LER"));
+        api.get("/posts", sem, 403);
+        api.post("/posts", sem, corpo("#111318", "#C8102E", List.of(pagina("", "LISO", null)), null), 403);
+        api.post("/posts/" + id + "/exportar", sem, null, 403);
+        // Só os posts não dá direito a gastar os créditos do assistente.
+        JsonNode semAgente = membro(Set.of("POST_ALTERAR"));
+        api.get("/posts/geracao/consumo", semAgente, 403);
+        api.post("/posts/" + id + "/gerar", semAgente, pedido(UUID.randomUUID(), "Bastidores"), 403);
+    }
+
+    @Test
+    void versaoVelhaNaoSobrescreveNemApaga() throws Exception {
+        String id = criar(admin).get("id").asString();
+        api.put("/posts/" + id, admin, corpo("#111318", "#C8102E", List.of(pagina("Segunda", "LISO", null)), 0L), 200);
+        assertThat(api.put("/posts/" + id, admin, corpo("#111318", "#C8102E", List.of(pagina("Atrasada", "LISO", null)), 0L), 409)
+                .get("codigo").asString()).isEqualTo("CONFLITO_EDICAO");
+        api.delete("/posts/" + id + "?versao=0", admin, 409);
+        long versao = api.get("/posts/" + id, admin, 200).get("versao").asLong();
+        api.delete("/posts/" + id + "?versao=" + versao, admin, 204);
+        api.get("/posts/" + id, admin, 404);
+        assertThat(jdbc.queryForObject("select count(*) from post_editorial_imagem where post_id = ?::uuid", Long.class, id)).isZero();
+    }
+
+    @Test
+    void recusaOQueQuebrariaAArte() throws Exception {
+        List<Map<String, Object>> onze = new ArrayList<>();
+        for (int i = 0; i < 11; i++) {
+            onze.add(pagina("P" + i, "LISO", null));
+        }
+        assertThat(api.post("/posts", admin, corpo("#111318", "#C8102E", onze, null), 422).get("codigo").asString()).isEqualTo("POST_INVALIDO");
+        api.post("/posts", admin, corpo("vermelho", "#C8102E", List.of(pagina("", "LISO", null)), null), 422);
+        api.post("/posts", admin, corpo("#111318", "#C8102E", List.of(pagina("x".repeat(121), "LISO", null)), null), 422);
+        String id = criar(admin).get("id").asString();
+        enviarImagem(id, admin, "não é imagem".getBytes(StandardCharsets.UTF_8), 422);
+    }
+
+    private static Map<String, Object> pedido(UUID chave, String ideia) {
+        return Map.of("chave", chave.toString(), "ideia", ideia, "objetivo", "", "publico", "", "paginas", 2);
+    }
+
+    private long usados() throws Exception {
+        return api.get("/agente/creditos", admin, 200).path("usadosNoCiclo").asLong();
+    }
+
+    @Test
+    void textoComIaCobraUmaVezSoPorPedidoENaoGravaNoPost() throws Exception {
+        String id = criar(admin).get("id").asString();
+        JsonNode consumo = api.get("/posts/geracao/consumo", admin, 200);
+        assertThat(consumo.get("minimo").asLong()).isEqualTo(1);
+        assertThat(consumo.get("maximo").asLong()).isGreaterThanOrEqualTo(1);
+        long antes = consumo.get("disponivel").asLong();
+
+        ProvedorDoAgenteDeTeste.enfileirar(ProvedorDoAgenteDeTeste.texto(TEXTO_DA_IA));
+        UUID chave = UUID.randomUUID();
+        JsonNode primeira = api.post("/posts/" + id + "/gerar", admin, pedido(chave, "Bastidores da consultoria"), 200);
+        assertThat(primeira.at("/sugestao/paginas/0/titulo").asString()).isEqualTo("Bastidores");
+        assertThat(primeira.get("creditos").asLong()).isEqualTo(1);
+        // A resposta se perdeu no caminho e a tela repetiu: mesmo resultado, sem chamar nem cobrar de novo.
+        assertThat(api.post("/posts/" + id + "/gerar", admin, pedido(chave, "Bastidores da consultoria"), 200)).isEqualTo(primeira);
+        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS).hasSize(1);
+        assertThat(usados()).isEqualTo(1);
+        assertThat(api.get("/posts/geracao/consumo", admin, 200).get("disponivel").asLong()).isEqualTo(antes - 1);
+
+        // Ao provedor vai só o que a pessoa digitou.
+        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS.getFirst()).contains("Bastidores da consultoria").doesNotContain("Post fictício", "Legenda do post");
+        JsonNode post = api.get("/posts/" + id, admin, 200);
+        assertThat(post.at("/documento/paginas/0/titulo").asString()).isEqualTo("Capa");
+        assertThat(post.get("versao").asLong()).isZero();
+    }
+
+    @Test
+    void falhaDaIaNaoCobraEDeixaTentarDeNovo() throws Exception {
+        String id = criar(admin).get("id").asString();
+        UUID chave = UUID.randomUUID();
+        ProvedorDoAgenteDeTeste.enfileirarFalha();
+        api.post("/posts/" + id + "/gerar", admin, pedido(chave, "Bastidores"), 503);
+        ProvedorDoAgenteDeTeste.enfileirar(ProvedorDoAgenteDeTeste.texto("não veio JSON"));
+        assertThat(api.post("/posts/" + id + "/gerar", admin, pedido(chave, "Bastidores"), 502).get("codigo").asString()).isEqualTo("POST_IA_FALHOU");
+        ProvedorDoAgenteDeTeste.enfileirar(ProvedorDoAgenteDeTeste.texto("{\"recusado\":true}"));
+        assertThat(api.post("/posts/" + id + "/gerar", admin, pedido(chave, "Bastidores"), 422).get("codigo").asString()).isEqualTo("POST_IA_RECUSOU");
+        assertThat(usados()).isZero();
+        ProvedorDoAgenteDeTeste.enfileirar(ProvedorDoAgenteDeTeste.texto(TEXTO_DA_IA));
+        api.post("/posts/" + id + "/gerar", admin, pedido(chave, "Bastidores"), 200);
+        assertThat(usados()).isEqualTo(1);
+    }
+
+    @Test
+    void pedidoComDadoDePessoaNaoSaiDaqui() throws Exception {
+        String id = criar(admin).get("id").asString();
+        api.criarAluno(admin, "Zuleica Fictícia Teste");
+        for (String ideia : List.of("Conte a evolução da zuleica fictícia teste", "Chame no 11 91234-5678", "Escreva para a@exemplo.com")) {
+            assertThat(api.post("/posts/" + id + "/gerar", admin, pedido(UUID.randomUUID(), ideia), 422).get("codigo").asString())
+                    .as(ideia).isEqualTo("POST_PEDIDO_INVALIDO");
+        }
+        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS).isEmpty();
+        assertThat(usados()).isZero();
+    }
+}

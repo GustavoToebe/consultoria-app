@@ -4,6 +4,7 @@ import type { EuResponse, LoginResponse } from '../src/api/tipos';
 import { NAO_E_TELEFONE } from '../src/dominio/textoDoTelefone';
 import { CONTATO_DO_SUPORTE } from '../src/dominio/produto';
 import { erroApi, json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Configurações › Meus dados do treinador (28/11): dois cartões ("Seus dados" com o e-mail de entrada só leitura e o selo do
@@ -58,8 +59,8 @@ for (const largura of [390, 1280]) {
       // O selo do perfil fica colado ao título, fora do h2 (o nome do título continua "Seus dados").
       const selo = page.getByText('Perfil: Administrador', { exact: true });
       await expect(selo).toBeVisible();
-      const titulo = await page.getByRole('heading', { name: 'Seus dados', exact: true }).boundingBox();
-      const caixaDoSelo = await selo.boundingBox();
+      const titulo = await caixaParada(page.getByRole('heading', { name: 'Seus dados', exact: true }));
+      const caixaDoSelo = await caixaParada(selo);
       expect(titulo && caixaDoSelo).toBeTruthy();
       expect(caixaDoSelo!.x).toBeGreaterThanOrEqual(titulo!.x + titulo!.width);
       expect(caixaDoSelo!.x - (titulo!.x + titulo!.width)).toBeLessThan(40);
@@ -186,8 +187,8 @@ for (const largura of [390, 1280]) {
 test('1280: os dois cartões dividem a área, lado a lado, sem faixa vazia à direita', async ({ page }) => {
   await abrir(page, 1280);
   // Sem teto (regra "sem faixa vazia", 07/12): os cartões entram em colunas (`Alvenaria`) e juntos chegam à borda da área.
-  const seus = await page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'Seus dados' }) }).boundingBox();
-  const senha = await page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'Trocar senha' }) }).boundingBox();
+  const seus = await caixaParada(page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'Seus dados' }) }));
+  const senha = await caixaParada(page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'Trocar senha' }) }));
   expect(seus && senha).toBeTruthy();
   expect(senha!.x).toBeGreaterThanOrEqual(seus!.x + seus!.width);
   const direitaDaArea = await page.evaluate(() => document.documentElement.clientWidth);
