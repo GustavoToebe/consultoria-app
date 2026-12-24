@@ -16,7 +16,7 @@ import {
 } from '@plataforma/web';
 
 import { ehAcessoPausado } from '../dominio/acessoPausado';
-import { ehAcessoEncerrado } from '../dominio/prazoDeAcesso';
+import { ehAcessoEncerrado } from '../dominio/acessoEncerrado';
 import { ehContratoPendente } from '../dominio/travaDoContrato';
 import { ehCicloDesligado } from '../dominio/cicloDesligado';
 import { ehLojaDesligada } from '../dominio/lojaDesligada';
