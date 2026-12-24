@@ -15,10 +15,25 @@ rascunho, sempre com prévia e confirmação. O outro plano desta rodada é o [c
 | D4 | Imagem e PDF escaneado | Vão ao provedor, com aviso, consumo mostrado e `TREINOS_IA_ENVIAR_ARQUIVO_AO_PROVEDOR` | Gustavo, 24/12 |
 | D5 | Hormônio e ergogênico em fonte | Trecho "não usado pelo Over": nunca vai ao provedor nas respostas | Gustavo, 24/12 |
 | D6 | Material de terceiros | O treinador confirma que pode usar | Gustavo, 24/12 |
-| P1 | Anamnese na montagem de plano | **Aguarda** | — |
+| D7 | Anamnese, exames e fotos | **Sem trava**: o Over lê e propõe, em plano novo e em ajuste de plano existente, treino e dieta | Gustavo, 24/12 |
 
 Consequência de D3 com D4: na imagem e no PDF escaneado não dá para ocultar antes de enviar. O arquivo vai como está (o aviso
 diz isso) e a ocultação vale sobre o texto lido, antes de guardar e de qualquer outro uso.
+
+## A0. O Over sem trava (decisão D7)
+- Sai a regra "mensagem que leu anamnese, exame ou foto não propõe" (`AgenteService` e `PreviaDoPlano`, inclusive pelo histórico).
+- Antes de montar ou revisar um plano, consulta sozinho o que ajuda: anamnese, lesões, exames, fotos, treinos feitos, atualizações,
+  plano atual, Como eu trabalho e fontes. Muda o "consulte só quando a pergunta precisar" do `PromptDoAgente`.
+- A prévia ganha "O que levei em conta": o dado e de onde veio. O treinador decide.
+- Fotos: compara datas e descreve o que é visível; não estima gordura nem medida. Exames: cita valores e o que o laudo marca fora da
+  faixa; não diagnostica, não interpreta causa, não prescreve.
+- Limite de fotos e arquivos por mensagem sobe para duas datas com frente, lado e costas. Informar o número e o custo.
+- Faltou informação importante: pergunta. Não inventa carga nem valor.
+- Na conversa geral, citado um aluno, oferece continuar na conversa dele com um clique, levando o pedido.
+- **Não sai:** permissões de quem pede, isolamento, "só os próprios alunos"; aceite do aviso e bloqueio de aluno inativo ou sem acesso
+  (dizendo o motivo e o que fazer); CPF, contato e endereço fora do provedor; nada em log; auditoria de foto e exame; texto do aluno é
+  dado (o teste de anamnese maliciosa passa a provar que a proposta sai sem obedecer); prévia, clique, só rascunho, Desfazer.
+- Atualizar `seguranca-over.md`, `docs/regras`, Ajuda e testes; o PR diz quais testes mudaram.
 
 ## Telas (Configurações > Assistente de IA)
 A tela atual (nome, tom, avatar, preferências) vira uma tela com três abas; nome, tom e avatar ficam num botão "Aparência do Over".
@@ -107,6 +122,7 @@ Primeira versão das contas: exercícios por sessão, séries por exercício, de
 Com 1.000 créditos cabem de 5 a 10 planos novos por mês. São estimativas; a primeira semana mede o real.
 
 ## Passos
+- [ ] 0. A0 O Over sem trava — commit/run: —
 - [ ] 1. A1 Fontes: tabelas, envio, leitura, ocultação, tela — commit/run: —
 - [ ] 2. A2 Respostas com citação e os 30 casos — commit/run: —
 - [ ] 3. A3 Como eu trabalho, Começo rápido e O que o Over percebeu — commit/run: —
@@ -117,7 +133,8 @@ permissão, instrução maliciosa, CPF e nome de aluno, "clara de ovo" com uma a
 pedido repetido, citação inventada, exercício fora da biblioteca), `docs/regras`, Ajuda, auditoria, exportação e aviso de privacidade.
 
 ## Aviso de privacidade
-As fontes passam a ir ao provedor: texto novo no aviso e nova `Termos.VERSAO`, o que faz **todo mundo aceitar de novo**. Entra na entrega 1.
+Uma versão só (`Termos.VERSAO`), para o aluno aceitar uma vez, com: treinando agora (e o desligar no app do aluno), reserva online, o
+assistente montando e ajustando planos, e as fontes. Onde o texto do sistema for além do que o Gustavo aprovou em 24/12, ele vê antes.
 
 ## Fora do escopo
 - Publicar em rede social, imagem gerada por IA, modelo próprio, chat para aluno, fonte por aluno, áudio e vídeo como fonte.
