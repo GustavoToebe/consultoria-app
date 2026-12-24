@@ -48,7 +48,8 @@ export function vigiar(page: Page, esperados: RegExp[] = []) {
   page.on('request', (r) => {
     if (new URL(r.url()).pathname.startsWith('/api/')) emVoo.add(r);
   });
-  page.on('requestfinished', (r) => emVoo.delete(r));
+  // Pelo `response`, não pelo `requestfinished`: o app não lê o corpo do 401 do refresh, e aí o Chromium não dá o pedido por encerrado.
+  page.on('response', (r) => emVoo.delete(r.request()));
   page.on('requestfailed', (r) => emVoo.delete(r));
   page.on('pageerror', (e) => problemas.push(`exceção na tela: ${e.message}`));
   page.on('response', (r) => {
