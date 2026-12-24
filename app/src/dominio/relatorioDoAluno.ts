@@ -2,7 +2,7 @@ import type { RecordeDoRelatorio, RelatorioDoAluno } from '../api/relatorioTipos
 import type { DiaDeTreino, SerieFeita } from '../api/tipos';
 import { adesaoDoAluno, type AdesaoDoAluno, type FaixaDeDias, type MotivoSemConta } from './adesaoDoAluno';
 import { lerMontagem, temAnilhas, totalDaMontagem } from './aparelho';
-import { cmParaTela, diferenca, diferencaParaTela, MEDIDAS, pesoParaTela } from './avaliacaoFisica';
+import { chaveDaSerie, cmParaTela, diferenca, diferencaParaTela, MEDIDAS, origemDa, pesoParaTela, rotuloDaUnidade, type RotuloDaUnidade } from './avaliacaoFisica';
 import { dataParaTela, inteiroComMilhar, numeroParaTela, plural, SEM_DADO, somarDias } from './formatos';
 import { dataNaTabela, type Periodo } from './periodoDaEvolucao';
 import { textoDoRecorde } from './recordesPessoais';
@@ -348,13 +348,15 @@ const medidas: Montador = ({ r, hoje }) => {
   const pesos = [...(r.pesos ?? [])].sort((a, b) => a.data.localeCompare(b.data));
   const avaliacoes = [...(r.avaliacoes ?? [])].sort((a, b) => a.data.localeCompare(b.data));
   if (!pesos.length && !avaliacoes.length) return vazia('Nenhum peso nem medida registrada no período.');
-  const linha = (rotulo: string, unidade: 'cm' | 'kg', valores: { data: string; valor: number }[]): Linha[] => {
+  const linha = (rotulo: string, unidade: RotuloDaUnidade | 'kg', valores: { data: string; valor: number }[]): Linha[] => {
     if (!valores.length) return [];
     const [primeiro, ultimo] = [valores[0], valores[valores.length - 1]];
-    const texto = (v: { data: string; valor: number }) => `${unidade === 'cm' ? `${cmParaTela(v.valor)} cm` : pesoParaTela(v.valor)} (${dataNaTabela(v.data, hoje)})`;
+    const texto = (v: { data: string; valor: number }) => `${unidade === 'kg' ? pesoParaTela(v.valor) : `${cmParaTela(v.valor)} ${unidade}`} (${dataNaTabela(v.data, hoje)})`;
     const um = valores.length === 1;
     return [{ celulas: [rotulo, texto(primeiro), um ? SEM_DADO : texto(ultimo), um ? 'Uma medida só' : diferencaParaTela(diferenca(primeiro.valor, ultimo.valor), unidade)] }];
   };
+  // Uma série por origem e unidade, sem converter nem misturar; a do profissional primeiro.
+  const series = [...new Set(avaliacoes.map(chaveDaSerie))].sort().reverse().map((chave) => avaliacoes.filter((a) => chaveDaSerie(a) === chave));
   return {
     vazia: null,
     partes: [{
@@ -362,7 +364,8 @@ const medidas: Montador = ({ r, hoje }) => {
       colunas: [{ titulo: 'Medida', peso: 4 }, { titulo: 'Primeira', numero: true, peso: 4 }, { titulo: 'Última', numero: true, peso: 4 }, { titulo: 'Diferença', numero: true, peso: 3 }],
       linhas: [
         ...linha('Peso', 'kg', pesos.map((p) => ({ data: p.data, valor: p.pesoKg }))),
-        ...MEDIDAS.flatMap(({ campo, rotulo }) => linha(rotulo, 'cm', avaliacoes.flatMap((a) => (a.medidas[campo] == null ? [] : [{ data: a.data, valor: a.medidas[campo] as number }])))),
+        ...MEDIDAS.flatMap(({ campo, rotulo }) => series.flatMap((serie) => linha(origemDa(serie[0]) === 'ALUNO' ? `${rotulo} (informado pelo aluno)` : rotulo,
+          rotuloDaUnidade(serie[0]), serie.flatMap((a) => (a.medidas[campo] == null ? [] : [{ data: a.data, valor: a.medidas[campo] as number }]))))),
       ],
     }],
   };

@@ -1,4 +1,4 @@
-import type { MedidasCorporais } from './avaliacaoFisicaTipos';
+import type { MedidasCorporais, OrigemDaAvaliacao, UnidadeDaMedida } from './avaliacaoFisicaTipos';
 import type { DiaDeTreino } from './tipos';
 
 /** Contrato do relatório da ficha (`relatorio/RelatorioDtos.java`: mudou um, mude o outro). */
@@ -61,6 +61,6 @@ export interface RelatorioDoAluno {
   feitos: TreinoFeito[];
   recordes: RecordeDoRelatorio[];
   /** Nulas sem `ALUNO_SENSIVEL_LER`. */
-  avaliacoes: { data: string; medidas: MedidasCorporais }[] | null;
+  avaliacoes: { data: string; medidas: MedidasCorporais; unidade?: UnidadeDaMedida; origem?: OrigemDaAvaliacao }[] | null;
   pesos: { data: string; pesoKg: number }[] | null;
 }

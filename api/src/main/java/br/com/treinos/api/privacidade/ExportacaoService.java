@@ -64,6 +64,7 @@ public class ExportacaoService {
     private final br.com.treinos.api.agenda.AgendaService agenda;
     private final br.com.treinos.api.agenda.AvisosDeCompromissoService avisosDeCompromisso;
     private final br.com.treinos.api.avaliacoes.AvaliacaoFisicaService avaliacoesFisicas;
+    private final br.com.treinos.api.avaliacoes.ColetaDeAvaliacaoService coletasDeAvaliacao;
     private final br.com.treinos.api.agua.AguaDoDiaService agua;
     private final br.com.treinos.api.marcacaodieta.MarcacaoDaDietaService marcacoesDaDieta;
     private final br.com.treinos.api.push.PushService push;
@@ -96,6 +97,7 @@ public class ExportacaoService {
                              br.com.treinos.api.agenda.AgendaService agenda,
                              br.com.treinos.api.agenda.AvisosDeCompromissoService avisosDeCompromisso,
                              br.com.treinos.api.avaliacoes.AvaliacaoFisicaService avaliacoesFisicas,
+                             br.com.treinos.api.avaliacoes.ColetaDeAvaliacaoService coletasDeAvaliacao,
                              br.com.treinos.api.agua.AguaDoDiaService agua,
                              br.com.treinos.api.marcacaodieta.MarcacaoDaDietaService marcacoesDaDieta,
                              br.com.treinos.api.push.PushService push,
@@ -134,6 +136,7 @@ public class ExportacaoService {
         this.agenda = agenda;
         this.avisosDeCompromisso = avisosDeCompromisso;
         this.avaliacoesFisicas = avaliacoesFisicas;
+        this.coletasDeAvaliacao = coletasDeAvaliacao;
         this.anamneses = anamneses;
         this.inscricao = inscricao;
         this.pagamentos = pagamentos;
@@ -199,6 +202,9 @@ public class ExportacaoService {
         // Mesma permissão da rota que mostra as avaliações ao treinador (GET /alunos/{id}/avaliacoes-fisicas).
         var avaliacaoFisica = secao(AcessoAtual.pode("ALUNO_SENSIVEL_LER"), "avaliacoesFisicas", omitidas,
                 () -> avaliacoesFisicas.listar(alunoId));
+        // Coletas pedidas ao aluno: o que ele informou e a situação; as fotos só pelo id e pela vista.
+        var coletas = secao(AcessoAtual.pode("ALUNO_SENSIVEL_LER"), "coletasDeAvaliacao", omitidas,
+                () -> coletasDeAvaliacao.exportar(alunoId));
         var atualizacao = secao(AcessoAtual.pode("ATUALIZACAO_LER") && AcessoAtual.pode("ALUNO_SENSIVEL_LER"),
                 "atualizacoes", omitidas, () -> atualizacoesExportadas(alunoId));
         var anamnese = secao(AcessoAtual.pode("ANAMNESE_LER") && AcessoAtual.pode("ALUNO_SENSIVEL_LER"),
@@ -279,7 +285,7 @@ public class ExportacaoService {
                 registros, mobilidadeFeita, sessaoConcluida, peso, lesao, atualizacao, anamnese, inscricaoDoAluno, financeiro, fotoDePerfil,
                 cicloMenstrual, compromissos, avisos, avaliacaoFisica, aguaDoDia, pushDoCelular, comunidadeDoAluno, indicacao,
                 tagsDoAluno, avisosWhatsApp, avisosDePlanoLiberado, contratos, regrasDeAtencao, notas, avisosDeNota, placasDosExercicios, satisfacaoDoAluno, marcacoes, preferenciaDeAgua, fotosHistoricas, examesDeSangue,
-                mensagens, gamificacaoDoAluno, aparelhosDoAluno, ultimoSinal, doAssistente);
+                mensagens, gamificacaoDoAluno, coletas, aparelhosDoAluno, ultimoSinal, doAssistente);
     }
 
     private static <T> Secao<T> secao(boolean pode, String nome, List<String> omitidas, Supplier<List<T>> busca) {

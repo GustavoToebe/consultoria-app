@@ -1,6 +1,8 @@
 package br.com.treinos.api.relatorio;
 
-import br.com.treinos.api.avaliacoes.AvaliacaoFisicaDtos.Medidas;
+import br.com.treinos.api.avaliacoes.Medidas;
+import br.com.treinos.api.avaliacoes.Origem;
+import br.com.treinos.api.avaliacoes.Unidade;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.DiaDeTreino;
 import br.com.treinos.api.recordes.RecordesPessoais.Recorde;
 
@@ -53,8 +55,8 @@ public final class RelatorioDtos {
     public record RecordeDoPeriodo(LocalDate data, UUID exercicioId, String exercicio, List<Recorde> recordes) {
     }
 
-    /** Circunferências de um dia, sem a observação da equipe. */
-    public record MedidasDoDia(LocalDate data, Medidas medidas) {
+    /** Circunferências de um dia, sem a observação da equipe; só a mesma origem e unidade se comparam. */
+    public record MedidasDoDia(LocalDate data, Medidas medidas, Unidade unidade, Origem origem) {
     }
 
     public record PesoDoDia(LocalDate data, BigDecimal pesoKg) {

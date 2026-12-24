@@ -1,3 +1,4 @@
+import { medidasVazias } from './avaliacaoFisica';
 import { BLOCOS_DO_RELATORIO, montarRelatorio, periodoDoRelatorio, separarSeries, textoDaTaxa, type BlocoDoRelatorio, type OpcoesDoRelatorio, type Parte } from './relatorioDoAluno';
 import { dia, relatorio, serie, setePorNove } from './relatorioDoAluno.apoioTeste';
 import { telaParaKg } from './unidadeDeCarga';
@@ -53,6 +54,16 @@ describe('relatório do aluno', () => {
     const meses = tabela(secao({ ...setePorNove(), ate: '2026-12-05' }, 'MESES').partes).linhas;
     expect(meses[0]).toEqual({ celulas: ['nov/2026', '7', '7', '2.100 kg', '0'] });
     expect(meses[1]).toEqual({ celulas: ['dez/2026', '0', '0', '—', '0'] });
+  });
+
+  it('medidas do aluno e em polegadas não entram na mesma linha das do profissional', () => {
+    const de = (data: string, cintura: number, extra = {}) => ({ data, medidas: { ...medidasVazias(), cintura }, ...extra });
+    const r = relatorio({ avaliacoes: [de('2026-11-03', 80), de('2026-11-10', 31, { unidade: 'POL' }), de('2026-11-20', 78, { origem: 'ALUNO' })] });
+    expect(tabela(secao(r, 'MEDIDAS').partes).linhas.map((l) => ('celulas' in l ? [l.celulas[0], l.celulas[1], l.celulas[3]] : l))).toEqual([
+      ['Cintura', '31,0 pol (10/11)', 'Uma medida só'],
+      ['Cintura', '80,0 cm (03/11)', 'Uma medida só'],
+      ['Cintura (informado pelo aluno)', '78,0 cm (20/11)', 'Uma medida só'],
+    ]);
   });
 
   it('medidas e fotos só com a seção escolhida; sem permissão a seção não tem dado para vazar', () => {

@@ -133,7 +133,7 @@ public class RelatorioDoAlunoService {
                 recordes.doPeriodo(aluno, inicio, fim).stream()
                         .map(r -> new RecordeDoPeriodo(r.data(), r.exercicioId(), r.exercicioNome(), r.recordes())).toList(),
                 comSensivel ? avaliacoes.listar(alunoId).stream().filter(a -> dentro(a.data(), inicioDasMedidas, fim))
-                        .map(a -> new MedidasDoDia(a.data(), a.medidas())).toList() : null,
+                        .map(a -> new MedidasDoDia(a.data(), a.medidas(), a.unidade(), a.origem())).toList() : null,
                 comSensivel ? pesos.listar(alunoId).stream().filter(p -> dentro(p.data(), inicioDasMedidas, fim))
                         .map(p -> new PesoDoDia(p.data(), p.pesoKg())).toList() : null);
     }

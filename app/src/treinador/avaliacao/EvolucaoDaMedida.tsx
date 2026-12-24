@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import type { AvaliacaoFisica, CampoDaMedida } from '../../api/avaliacaoFisicaTipos';
 import type { MetaDoPeso } from '../../api/tipos';
-import { cmParaTela, graficoDaMedida, serieDaMedida, type OpcaoDeMedida } from '../../dominio/avaliacaoFisica';
+import { cmParaTela, graficoDaMedida, rotuloDaUnidade, serieDaMedida, type OpcaoDeMedida } from '../../dominio/avaliacaoFisica';
 import { formatadorDeDatas, resumoDaMedida, type ResumoDaMedida } from '../../dominio/comparacaoDeAvaliacoes';
 import { corDoTom } from '../../dominio/corDaVariacaoDoPeso';
 import { dataParaTela } from '../../dominio/formatos';
@@ -77,7 +77,9 @@ export function EvolucaoDaMedida({ avaliacoes, daEquipe, opcoes, campo, aoEscolh
   const { a, b, par, nome } = series;
   const grafico = graficoDaMedida(Math.max(a.pontos.length, b?.pontos.length ?? 0), preferencias.graficos);
   const escala = escalaDoGrafico([...a.pontos, ...(b?.pontos ?? [])].map((p) => p.valor));
-  const legenda = textoDaEscala(escala);
+  // Uma série só chega aqui (mesma origem e unidade).
+  const u = rotuloDaUnidade(avaliacoes[0] ?? {});
+  const legenda = textoDaEscala(escala, u);
   const qtd = (n: number) => (n === 1 ? '1 data' : `${n} datas`);
   const descricao = b
     ? `Gráfico de ${a.rotulo} (${qtd(a.pontos.length)}) e ${b.rotulo.toLowerCase()} (${qtd(b.pontos.length)}). ${legenda}`
@@ -94,7 +96,7 @@ export function EvolucaoDaMedida({ avaliacoes, daEquipe, opcoes, campo, aoEscolh
     const outro = (s === 'A' ? b.pontos : a.pontos).find((p) => p.data === ponto.data);
     if (!outro) return null;
     const [direito, esquerdo] = s === 'A' ? [ponto, outro] : [outro, ponto];
-    return linhasDaDicaDosDoisLados(ponto.data, { rotulo: a.rotulo, valor: direito.valor }, { rotulo: b.rotulo, valor: esquerdo.valor });
+    return linhasDaDicaDosDoisLados(ponto.data, { rotulo: a.rotulo, valor: direito.valor }, { rotulo: b.rotulo, valor: esquerdo.valor }, u);
   };
   const lado = largura >= LARGURA_LADO_A_LADO;
   // Só na ficha (texto A, 14/12): a tabela das datas na altura do gráfico, rolando por dentro. O Histórico do aluno continua
@@ -112,7 +114,7 @@ export function EvolucaoDaMedida({ avaliacoes, daEquipe, opcoes, campo, aoEscolh
   };
   // Iguais no aluno: o balão de cada ponto (só a linha do direito) traz os dois lados.
   const dicaDosIguais = (i: number) => (umLadoSo && b
-    ? linhasDaDicaDosDoisLados(a.pontos[i].data, { rotulo: a.rotulo, valor: a.pontos[i].valor }, { rotulo: b.rotulo, valor: b.pontos[i]?.valor ?? a.pontos[i].valor })
+    ? linhasDaDicaDosDoisLados(a.pontos[i].data, { rotulo: a.rotulo, valor: a.pontos[i].valor }, { rotulo: b.rotulo, valor: b.pontos[i]?.valor ?? a.pontos[i].valor }, u)
     : null);
 
   return (
@@ -173,7 +175,7 @@ export function EvolucaoDaMedida({ avaliacoes, daEquipe, opcoes, campo, aoEscolh
               // Medida ou modo par novos montam o gráfico de novo: o balão e o ponto ativo não passam de uma medida para outra.
               key={`${campo}-${b ? 'par' : 'um'}`}
               pontos={comoPontos(a.pontos)}
-              unidade="cm"
+              unidade={u}
               cor={azul}
               descricao={iguais ? `${descricao} ${TEXTO_LADOS_IGUAIS}.` : descricao}
               semUltimo
@@ -190,7 +192,7 @@ export function EvolucaoDaMedida({ avaliacoes, daEquipe, opcoes, campo, aoEscolh
               aoLadoDaLegenda={daEquipe && iguais && serieDoGrafico ? <Selo texto={TEXTO_LADOS_IGUAIS} Icone={Info} pilula /> : undefined}
               deslocamentoDoPonto={deslocamento && serieDoGrafico ? (s, i) => (s === 'A' ? deslocamento.a[i] : deslocamento.b[i]) ?? 0 : undefined}
               textoDaDica={(_p, i, s) => dicaDosIguais(i) ?? dicaDoPar(s, i)
-                ?? (s === 'B' && b ? linhasDaDica(b.pontos, i, b.rotulo, formatar) : linhasDaDica(a.pontos, i, b ? a.rotulo : undefined, formatar))}
+                ?? (s === 'B' && b ? linhasDaDica(b.pontos, i, b.rotulo, formatar, u) : linhasDaDica(a.pontos, i, b ? a.rotulo : undefined, formatar, u))}
             />
           ) : null}
           {daEquipe && grafico === 'ponto' ? <Texto variante="pequeno">Com uma data só, o gráfico mostra o ponto; a linha aparece a partir de duas datas.</Texto> : null}
@@ -321,6 +323,7 @@ function DatasDaMedida({ avaliacoes, series, campo, azul, comObservacao, rolar, 
     return nova;
   });
   const { b, par } = series;
+  const u = rotuloDaUnidade(avaliacoes[0] ?? {});
   const campoA = b && par ? par.direita.campo : campo;
   const linhasA = serieDaMedida(avaliacoes, campoA).linhas;
   const linhasB = b && par ? serieDaMedida(avaliacoes, par.esquerda.campo).linhas : null;
@@ -334,7 +337,7 @@ function DatasDaMedida({ avaliacoes, series, campo, azul, comObservacao, rolar, 
   const valor = { width: escalar(b ? LARGURA_DO_LADO : LARGURA_DO_VALOR, fatorTexto), alignItems: 'flex-end' as const };
   const data = { width: escalar(LARGURA_DA_DATA, fatorTexto), flexShrink: 1, minWidth: 0 };
   const celula = (v: number | null) => (
-    <Texto numerico style={[estilos.forte, estilos.textoADireita]} cor={v === null ? cores.textoSuave : azul}>{v === null ? '—' : `${cmParaTela(v)} cm`}</Texto>
+    <Texto numerico style={[estilos.forte, estilos.textoADireita]} cor={v === null ? cores.textoSuave : azul}>{v === null ? '—' : `${cmParaTela(v)} ${u}`}</Texto>
   );
   return (
     <>
@@ -351,7 +354,7 @@ function DatasDaMedida({ avaliacoes, series, campo, azul, comObservacao, rolar, 
           comparar ? null : { borderTopLeftRadius: RAIO - bordas.bloco, borderTopRightRadius: RAIO - bordas.bloco }]}>
           <View role="columnheader" style={data}><Texto variante="secao">Data</Texto></View>
           {titulos.map((t) => (
-            <View key={t.nome} role="columnheader" aria-label={`${t.nome} (cm)`} style={valor}>
+            <View key={t.nome} role="columnheader" aria-label={`${t.nome} (${u})`} style={valor}>
               <Texto variante="secao" style={estilos.textoADireita}>{t.curto}</Texto>
             </View>
           ))}

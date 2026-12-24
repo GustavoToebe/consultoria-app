@@ -93,6 +93,7 @@ public final class PrivacidadeDtos {
                              Secao<br.com.treinos.api.automacoes.AutomacoesDtos.MensagemExportada> mensagensDasAutomacoes,
                              /** Extrato de XP, patente e escolhas na gamificação, com {@code TREINO_LER}; os emblemas saem em {@code comunidade}. */
                              br.com.treinos.api.gamificacao.GamificacaoDtos.Exportacao gamificacao,
+                             Secao<br.com.treinos.api.avaliacoes.ColetaDtos.Coleta> coletasDeAvaliacao,
                              /** Aparelhos do aluno (V270): com {@code REGISTRO_LER}, como as séries, que já trazem a montagem. */
                              Secao<br.com.treinos.api.aparelhos.AparelhoDtos.Aparelho> aparelhos,
                              /** O último sinal do "Treinando agora" (no máximo um). */

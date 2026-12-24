@@ -142,6 +142,8 @@ class ArquiteturaTest {
             "br.com.treinos.api.auth.EscolhaDeContaRepositorio",
             // V139: link público de uso único da anamnese (descobre a consultoria pelo hash, só PENDENTE)
             "br.com.treinos.api.anamneses.AnamnesePublicaBusca",
+            // V331: convite externo da coleta de avaliação (descobre a consultoria pelo hash, só convite vivo)
+            "br.com.treinos.api.avaliacoes.ColetaPublicaBusca",
             "br.com.treinos.api.listadeespera.ListaDeEsperaRepositorio",
             "br.com.treinos.api.execucao.ExecucaoUpsert",
             "br.com.treinos.api.mobilidade.MobilidadeRegistroUpsert",
@@ -209,7 +211,7 @@ class ArquiteturaTest {
      */
     private static final Set<String> CONTROLLERS_PUBLICOS = Set.of("AuthController", "ConvitePublicoController",
             "MarcaPublicaController", "ConviteEquipePublicoController", "ConfiguracaoPublicaController",
-            "InscricaoPublicaController", "AnamnesePublicaController", "AvisoInfinitePayController", "AvisoKiwifyController", "AvisoAsaasController", "TermosPublicoController", "VitrinePublicaController", "MarketplaceController", "ProfissionaisPublicosController",
+            "InscricaoPublicaController", "AnamnesePublicaController", "ColetaPublicaController", "AvisoInfinitePayController", "AvisoKiwifyController", "AvisoAsaasController", "TermosPublicoController", "VitrinePublicaController", "MarketplaceController", "ProfissionaisPublicosController",
             "WhatsAppWebhookController",
             // Página pública do contrato do responsável (V109): código no corpo, nunca no caminho; marca e título só com o link, texto e PDF só
             // com o CPF do responsável conferido; limite por IP e por código nos erros de CPF (LimiteTentativas); 503 com a chave desligada.
@@ -280,6 +282,8 @@ class ArquiteturaTest {
                                 "FotoPerfilAlunoController",
                                 // Anamnese do próprio aluno e imagens das perguntas que ele responde (hasRole ALUNO, sempre a da sessão).
                                 "AnamneseAlunoController",
+                                // Coleta e fotos de avaliação do próprio aluno (hasRole ALUNO, sempre o da sessão); a da equipe declara PERM_ALUNO_SENSIVEL_LER.
+                                "ColetaAlunoController",
                                 // Itens de mobilidade que o próprio aluno marca (hasRole ALUNO, sempre o da sessão); a leitura do treinador declara PERM_REGISTRO_LER.
                                 "AlunoMobilidadeRegistrosController",
                                 // Sessões que o próprio aluno conclui (hasRole ALUNO, sempre o da sessão); a leitura do treinador declara PERM_REGISTRO_LER.
