@@ -22,7 +22,11 @@ import { Texto } from '../../ui/Texto';
  * Um aviso das Automações: pendente (revisar o texto e enviar, falar por fora ou descartar) ou a conversa enviada (respostas
  * do aluno). Sem `REGISTRO_REAGIR` é só leitura.
  */
-export function CartaoDaEntrega({ entrega, podeAgir, aoMudar }: { entrega: EntregaDeAutomacao; podeAgir: boolean; aoMudar: () => void }) {
+export function CartaoDaEntrega({ entrega, podeAgir, aoMudar, abriuWhatsapp, aoAbrirWhatsapp }: {
+  entrega: EntregaDeAutomacao; podeAgir: boolean; aoMudar: () => void;
+  /** Guardado pela tela: trocar de aba desmonta o cartão. */
+  abriuWhatsapp: boolean; aoAbrirWhatsapp: () => void;
+}) {
   const { avisar } = useAviso();
   const [texto, setTexto] = useState(entrega.texto);
   const [ocupado, setOcupado] = useState<'enviar' | 'manual' | 'descartar' | 'vista' | null>(null);
@@ -30,7 +34,6 @@ export function CartaoDaEntrega({ entrega, podeAgir, aoMudar }: { entrega: Entre
   const situacao = SITUACAO_DA_ENTREGA[entrega.situacao];
   const motivo = motivoDaEntrega(entrega);
   // Quem abriu o WhatsApp para este aviso só envia no app confirmando: a mesma mensagem não sai em dois canais sem querer.
-  const [abriuWhatsapp, setAbriuWhatsapp] = useState(false);
   const [confirmando, setConfirmando] = useState(false);
 
   const fazer = (acao: NonNullable<typeof ocupado>, chamada: () => Promise<unknown>, sucesso: string) => {
@@ -60,7 +63,7 @@ export function CartaoDaEntrega({ entrega, podeAgir, aoMudar }: { entrega: Entre
                 <Botao rotulo="Abrir no WhatsApp" tipo="secundario"
                   aoTocar={() => {
                     void abrirLinkExterno(whatsapp).then((abriu) => {
-                      if (abriu) setAbriuWhatsapp(true); else avisar('Não foi possível abrir o WhatsApp.', 'perigo');
+                      if (abriu) aoAbrirWhatsapp(); else avisar('Não foi possível abrir o WhatsApp.', 'perigo');
                     });
                   }} />
               ) : null}

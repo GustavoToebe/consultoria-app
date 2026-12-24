@@ -18,6 +18,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.sql.Date;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -464,6 +465,33 @@ class AutomacoesIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void aPreviaSegueAFolgaDeTresDiasDaRotinaEContaCanceladaEInativoFora() throws Exception {
+        String id = ligada("SEM_TREINO", "AUTOMATICO", "Oi.");
+        Aluno noLimite = parado(admin, "Eva Fictícia Auto", 10); // 7 + 3: ainda sai
+        parado(admin, "Ivo Fictício Auto", 11); // 7 + 4: já não sai
+        Aluno cancelado = parado(admin, "Lia Fictícia Auto", 9);
+        jdbc.update("insert into automacao_entrega (id, consultoria_id, regra_id, aluno_id, ocorrencia, situacao, texto) "
+                + "select gen_random_uuid(), consultoria_id, id, ?, ?, 'CANCELADA', 'Oi.' from automacao_regra where id = ?::uuid",
+                cancelado.id(), String.valueOf(hoje.minusDays(9)), id);
+
+        JsonNode previa = api.get("/automacoes/regras/" + id + "/proximos", admin, 200);
+        // Depois das 21h o primeiro envio é amanhã, e amanhã o do limite já passou da folga.
+        boolean depoisDas21 = LocalTime.now(Fuso.BRASILIA).getHour() >= 21;
+        assertThat(previa.path("total").asInt()).isEqualTo(depoisDas21 ? 0 : 1);
+        if (!depoisDas21) {
+            assertThat(previa.path("itens").get(0).path("alunoId").asString()).isEqualTo(noLimite.id().toString());
+        }
+        assertThat(fora(previa)).isEqualTo(Map.of("JA_AUSENTE", depoisDas21 ? 3 : 2));
+
+        Map<String, Object> escolhidos = corpo("SEM_TREINO", "REVISAR", "Oi.");
+        escolhidos.put("publico", "ALUNOS");
+        escolhidos.put("alunos", List.of(noLimite.id(), cancelado.id()));
+        String outra = regra(admin, escolhidos);
+        jdbc.update("update aluno set ativo = false where id = ?", cancelado.id());
+        assertThat(fora(api.get("/automacoes/regras/" + outra + "/proximos", admin, 200))).isEqualTo(Map.of("SEM_ACESSO", 1));
+    }
+
+    @Test
     void oAvisoQueSaiDaFilaGuardaOMotivoEOTreinoQueChegaAntesDoEnvioCancelaNaHora() throws Exception {
         Aluno rui = parado(admin, "Rui Fictício Auto", 20);
         Aluno sol = parado(admin, "Sol Fictícia Auto", 20);
@@ -525,5 +553,10 @@ class AutomacoesIntegrationTest extends AbstractIntegrationTest {
         jdbc.update("update consultoria set nome = 'Curta' where id = ?", consultoria);
         rotina.rodar(as(10));
         assertThat(api.get("/automacoes/regras", admin, 200).get(0).path("falhouEm").isNull()).isTrue();
+
+        // "Ligar" também limpa a falha antiga.
+        String id = api.get("/automacoes/regras", admin, 200).get(0).path("id").asString();
+        jdbc.update("update automacao_regra set falhou_em = now() where id = ?::uuid", id);
+        assertThat(api.post("/automacoes/regras/" + id + "/ativar", admin, null, 200).path("falhouEm").isNull()).isTrue();
     }
 }

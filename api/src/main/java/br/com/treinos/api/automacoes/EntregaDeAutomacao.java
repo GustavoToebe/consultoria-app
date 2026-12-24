@@ -21,7 +21,7 @@ public class EntregaDeAutomacao {
 
     public enum Situacao { PENDENTE, ENVIADA, MANUAL, DESCARTADA, CANCELADA, IGNORADA }
 
-    /** Por que o aviso {@code CANCELADA} saiu da fila sem ser enviado (V340). */
+    /** Por que o aviso {@code CANCELADA} saiu da fila sem ser enviado (V295). */
     public enum Motivo { VOLTOU_A_TREINAR, FORA_DO_PUBLICO, SEM_ACESSO, REGRA_PAUSADA, REGRA_ALTERADA, SUBSTITUIDA }
 
     @Id

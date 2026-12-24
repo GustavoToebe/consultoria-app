@@ -104,12 +104,36 @@ test('falha da regra aparece no painel e dois canais para a mesma ausência pede
   const doisCanais = page.getByRole('alertdialog', { name: 'Enviar também no app?' });
   await expect(doisCanais).toBeVisible();
   await doisCanais.getByRole('button', { name: 'Cancelar' }).click();
+  // Trocar de aba desmonta o cartão: a lembrança de que o WhatsApp foi aberto fica.
+  await page.getByRole('radio', { name: 'Histórico' }).or(page.getByRole('button', { name: 'Histórico', exact: true })).first().click();
+  await expect(page.getByText(/a ausência foi encerrada/)).toBeVisible();
+  await page.getByRole('radio', { name: 'Para revisar' }).or(page.getByRole('button', { name: 'Para revisar', exact: true })).first().click();
+  await page.getByRole('button', { name: 'Enviar no app' }).first().click();
+  await expect(doisCanais).toBeVisible();
+  await doisCanais.getByRole('button', { name: 'Cancelar' }).click();
   await page.goto('/treinador/automacoes?aba=regras');
   await page.getByRole('button', { name: 'Ligar Aluno sem treinar' }).click();
   const ligar = page.getByRole('alertdialog', { name: 'Ligar a automação?' });
   await expect(ligar.getByRole('button', { name: 'Ligar os dois' })).toBeVisible();
   await expect(ligar.getByText(/Aviso para quem sumiu também está ligado/)).toBeVisible();
   await foto(page, 'automacoes-ligar-dois-avisos-390');
+  expect(gravacoes(api.pedidos)).toEqual([]);
+});
+
+test('sem conferir o aviso para quem sumiu, "Ligar" fica bloqueado até tentar de novo', async ({ page }) => {
+  const api = await abrirEquipe(page, 390, '/treinador/automacoes?aba=regras', {
+    'GET /automacoes/regras': { corpo: [{ ...REGRAS[0], ativa: false }] },
+    'GET /reengajamento/configuracao': { status: 500, corpo: { mensagem: 'Falha fictícia.' } },
+  });
+  await page.getByRole('button', { name: 'Ligar Aluno sem treinar' }).click();
+  const ligar = page.getByRole('alertdialog', { name: 'Ligar a automação?' });
+  await expect(ligar.getByText(/Não foi possível conferir o Aviso para quem sumiu\./)).toBeVisible();
+  // Desabilitado, o nome acessível do botão leva o motivo.
+  await expect(ligar.getByRole('button', { name: /^Ligar\. Não foi possível conferir/ })).toBeDisabled();
+  await foto(page, 'automacoes-ligar-sem-conferir-390');
+  await page.route('**/api/reengajamento/configuracao', (rota) => rota.fulfill({ json: { ligado: false, dias: 7, texto: 'Oi.', versao: 1 } }));
+  await ligar.getByRole('button', { name: 'Tentar de novo' }).click();
+  await expect(ligar.getByRole('button', { name: 'Ligar', exact: true })).toBeEnabled();
   expect(gravacoes(api.pedidos)).toEqual([]);
 });
 

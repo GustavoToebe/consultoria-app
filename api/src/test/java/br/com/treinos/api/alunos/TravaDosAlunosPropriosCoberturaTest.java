@@ -26,7 +26,9 @@ class TravaDosAlunosPropriosCoberturaTest extends AbstractIntegrationTest {
      */
     private static final List<String> SEM_ALUNO = List.of("/alimentos", "/exercicios", "/ergogenicos", "/receitas", "/pastas-modelos",
             "/questionarios", "/vitrine", "/whatsapp", "/financeiro/planos", "/financeiro/lancamentos", "/financeiro/overtraining-pay",
-            "/minha-conta", "/perfis", "/usuarios", "/tags-de-alunos", "/contratos/modelos", "/layouts", "/notificacoes", "/agente");
+            "/minha-conta", "/perfis", "/usuarios", "/tags-de-alunos", "/contratos/modelos", "/layouts", "/notificacoes", "/agente",
+            // Posts editoriais são da consultoria inteira, sem dado de aluno.
+            "/posts");
 
     /**
      * Sem aluno no id do caminho, padrão exato (rota nova por id sob estes prefixos falha aqui e pede decisão): agenda pessoal do
@@ -38,6 +40,7 @@ class TravaDosAlunosPropriosCoberturaTest extends AbstractIntegrationTest {
             "/agenda/eventos/{id}",
             // Regras das Automações: só o Administrador (acesso total), a quem a trava nunca se aplica.
             "/automacoes/regras/{id}", "/automacoes/regras/{id}/ativar", "/automacoes/regras/{id}/pausar",
+            "/automacoes/regras/{id}/proximos",
             // Leitura única dos editores: sem aluno e só de quem pediu (outra pessoa = 404); a do exame vive sob /alunos/{alunoId}.
             "/leituras/{id}",
             "/catalogo/alimentos/{id}/medidas",

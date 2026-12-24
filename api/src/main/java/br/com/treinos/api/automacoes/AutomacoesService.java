@@ -136,6 +136,8 @@ public class AutomacoesService {
     @Transactional
     public RegraResponse ativar(UUID id) {
         travarConsultoria();
+        // Antes de ler a regra, para a resposta já sair sem a falha antiga.
+        gravacao.limparFalha(TenantContext.get(), id);
         RegraDeAutomacao regra = regra(id);
         if (!regra.isAtiva()) {
             regra.ativar(Instant.now());
@@ -291,6 +293,8 @@ public class AutomacoesService {
 
     @Transactional
     public Entrega resolver(UUID id, boolean manual, UUID eu) {
+        // A mesma trava da rotina: sem ela, o cancelamento dela cobriria o "descartada" ou o "contato por fora".
+        travarConsultoria();
         EntregaDeAutomacao e = pendente(id);
         e.encerrar(manual ? Situacao.MANUAL : Situacao.DESCARTADA, eu);
         return uma(e);

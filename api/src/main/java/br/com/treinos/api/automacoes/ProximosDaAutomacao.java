@@ -60,8 +60,10 @@ class ProximosDaAutomacao {
         List<Aluno> alvo = candidatos.alvo(regra);
         List<Aluno> publico = candidatos.comAcesso(alvo);
         Map<NaoRecebe, Integer> fora = new EnumMap<>(NaoRecebe.class);
-        if (alvo.size() > publico.size()) {
-            fora.put(NaoRecebe.SEM_ACESSO, alvo.size() - publico.size());
+        // O escolhido que foi inativado nem está no alvo (que é de ativos), mas continua na regra.
+        int mirados = regra.getPublico() == RegraDeAutomacao.Publico.ALUNOS ? regra.getAlunos().size() : alvo.size();
+        if (mirados > publico.size()) {
+            fora.put(NaoRecebe.SEM_ACESSO, mirados - publico.size());
         }
         List<Proximo> itens = new ArrayList<>();
         if (!publico.isEmpty()) {
@@ -102,9 +104,11 @@ class ProximosDaAutomacao {
             boolean ausente = !vence.isAfter(hoje);
             // Em automático, a ausência já aberta ao ligar (ou parada há tempos) não recebe.
             boolean ignorada = ausente && regra.getModo() == RegraDeAutomacao.Modo.AUTOMATICO
-                    && (!regra.isAtiva() || vence.plusDays(3).isBefore(hoje));
+                    && (!regra.isAtiva() || vence.plusDays(2).isBefore(primeiro));
             if (jaSaiu(regra, situacao)) {
-                fora.merge(situacao == Situacao.IGNORADA ? NaoRecebe.JA_AUSENTE : NaoRecebe.JA_RECEBEU, 1, Integer::sum);
+                // Cancelada em automático não volta: é a ausência atual, não um aviso recebido.
+                fora.merge(situacao == Situacao.IGNORADA || situacao == Situacao.CANCELADA ? NaoRecebe.JA_AUSENTE : NaoRecebe.JA_RECEBEU,
+                        1, Integer::sum);
             } else if (ignorada) {
                 fora.merge(NaoRecebe.JA_AUSENTE, 1, Integer::sum);
             } else {

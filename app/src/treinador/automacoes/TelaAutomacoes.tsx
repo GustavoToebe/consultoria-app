@@ -52,6 +52,8 @@ export function TelaAutomacoes() {
   const aba: Aba = parametros.aba === 'historico' ? 'historico' : parametros.aba === 'regras' && podeRegras ? 'regras' : 'revisar';
   const [editando, setEditando] = useState<Regra | null>(null);
   const [pergunta, setPergunta] = useState<Pergunta | null>(null);
+  const [noWhatsapp, setNoWhatsapp] = useState<string[]>([]);
+  const whatsapp = { abertos: noWhatsapp, abriu: (id: string) => setNoWhatsapp((ids) => [...ids, id]) };
   const { avisar } = useAviso();
   // No topo: a falha de uma regra aparece em qualquer aba.
   const regras = useCarregar(podeRegras ? 'automacoes-regras' : null, () => listarRegras());
@@ -77,11 +79,11 @@ export function TelaAutomacoes() {
         opcoes={[{ valor: 'revisar', rotulo: 'Para revisar' }, ...(podeRegras ? [{ valor: 'regras' as const, rotulo: 'Automações' }] : []), { valor: 'historico', rotulo: 'Histórico' }]} />
       {comFalha.length ? (
         <Alerta tom="atencao" titulo={comFalha.length === 1 ? 'Uma automação falhou' : `${comFalha.length} automações falharam`}
-          texto={`${comFalha.map((r) => `${r.nome} (${dataHoraParaTela(r.falhouEm)})`).join(', ')}. Nova tentativa na próxima rodada, em até 15 minutos.`} />
+          texto={`${comFalha.map((r) => `${r.nome} (${dataHoraParaTela(r.falhouEm)})`).join(', ')}. Nova tentativa entre a hora da automação e 21h; aniversário e pergunta semanal só no próprio dia.`} />
       ) : null}
       {aba === 'regras'
         ? <Regras regras={regras} aoEditar={setEditando} pergunta={pergunta} setPergunta={setPergunta} />
-        : aba === 'historico' ? <Historico /> : <Entregas />}
+        : aba === 'historico' ? <Historico whatsapp={whatsapp} /> : <Entregas whatsapp={whatsapp} />}
       {editando ? (
         <FolhaDaRegra regra={editando.regra} modeloInicial={editando.modelo} consultoria={marca?.nome} aoFechar={() => setEditando(null)} aoSalvar={salvou} />
       ) : null}
@@ -100,18 +102,21 @@ const SEM_AVISOS: Record<FiltroDoHistorico, string> = {
   NAO_ENVIADAS: 'Nenhum aviso deixou de ser enviado.',
 };
 
-function Historico() {
+/** Os avisos que já foram abertos no WhatsApp nesta visita. */
+type NoWhatsapp = { abertos: string[]; abriu: (id: string) => void };
+
+function Historico({ whatsapp }: { whatsapp: NoWhatsapp }) {
   const [filtro, setFiltro] = useState<FiltroDoHistorico>('TODAS');
   return (
     <View style={estilos.lista}>
       <ChipsDeUmaOpcao<FiltroDoHistorico> rotulo="No histórico" valor={filtro} aoMudar={setFiltro} opcoes={FILTROS} />
-      <Entregas key={filtro} filtro={filtro} />
+      <Entregas key={filtro} filtro={filtro} whatsapp={whatsapp} />
     </View>
   );
 }
 
 /** Sem `filtro`, a fila para revisar. */
-function Entregas({ filtro }: { filtro?: FiltroDoHistorico }) {
+function Entregas({ filtro, whatsapp }: { filtro?: FiltroDoHistorico; whatsapp: NoWhatsapp }) {
   const { pode } = useSessao();
   const [pagina, setPagina] = useState(1);
   const lista = useCarregar(`automacoes-${filtro ?? 'revisar'}:${pagina}`, () => (filtro ? historicoDeEntregas(filtro, pagina - 1) : paraRevisar(pagina - 1)));
@@ -124,7 +129,8 @@ function Entregas({ filtro }: { filtro?: FiltroDoHistorico }) {
     <View style={estilos.lista} nativeID="lista-das-automacoes">
       <Grade gap={espaco(2)} ultimaLinha="esticar">
         {lista.dados.itens.map((e) => (
-          <CartaoDaEntrega key={`${e.id}:${e.situacao}`} entrega={e} podeAgir={pode('REGISTRO_REAGIR')} aoMudar={lista.recarregar} />
+          <CartaoDaEntrega key={`${e.id}:${e.situacao}`} entrega={e} podeAgir={pode('REGISTRO_REAGIR')} aoMudar={lista.recarregar}
+            abriuWhatsapp={whatsapp.abertos.includes(e.id)} aoAbrirWhatsapp={() => whatsapp.abriu(e.id)} />
         ))}
       </Grade>
       <Paginacao total={lista.dados.total} pagina={pagina} aoMudar={setPagina} tamanho={POR_PAGINA} rotulo="Avisos" alvo="lista-das-automacoes" />
@@ -156,7 +162,9 @@ function Regras({ regras, aoEditar, pergunta, setPergunta }: {
   // O "Aviso para quem sumiu" é outro canal da mesma ausência: ter os dois ligados é escolha explícita.
   const sumido = useCarregar(ligandoAusencia ? 'automacoes-sumido' : null, () => reengajamentoConfiguracao());
   const doisAvisos = ligandoAusencia && !!sumido.dados?.ligado;
+  // Sem saber se o outro aviso está ligado não se liga: a escolha pelos dois tem de ser vista.
   const conferindo = ligandoAusencia && sumido.carregando;
+  const naoConferido = ligandoAusencia && !!sumido.erro;
   const previa = (r: RegraDeAutomacao) => previaDaMensagem(r.texto, marca?.nome, String(r.dias ?? ''));
 
   const confirmar = () => {
@@ -217,11 +225,16 @@ function Regras({ regras, aoEditar, pergunta, setPergunta }: {
         rotuloCancelar={pergunta?.recemCriada ? 'Deixar desligada' : undefined}
         rotuloConfirmar={pergunta?.acao === 'pausar' ? 'Pausar' : pergunta?.acao !== 'ligar' ? 'Excluir'
           : doisAvisos ? 'Ligar os dois' : pergunta.recemCriada ? 'Ligar agora' : 'Ligar'}
-        desabilitado={conferindo} motivo={conferindo ? 'Conferindo o aviso para quem sumiu.' : undefined}
+        desabilitado={conferindo || naoConferido}
+        motivo={conferindo ? 'Conferindo o aviso para quem sumiu.' : naoConferido ? 'Não foi possível conferir o aviso para quem sumiu.' : undefined}
         aoConfirmar={confirmar} aoCancelar={() => { if (!fazendo) setPergunta(null); }}>
         {pergunta?.acao === 'ligar' ? (
           // Rola por dentro: em tela baixa os botões continuam à vista.
           <ScrollView style={{ maxHeight: height * 0.4 }} contentContainerStyle={estilos.corpo}>
+            {naoConferido ? (
+              <MensagemErro texto={`Não foi possível conferir o Aviso para quem sumiu. ${textoDoErro(sumido.erro)}`} erro={sumido.erro}
+                tentarDeNovo={sumido.recarregar} />
+            ) : null}
             {doisAvisos ? <Alerta tom="atencao" texto="O Aviso para quem sumiu também está ligado: o aluno ausente pode receber os dois." /> : null}
             <Resposta pergunta={`Exemplo com aluno fictício (${NOME_DO_TESTE})`} texto={previa(pergunta.regra)} />
             <Texto variante="suave">{CANAL}</Texto>
