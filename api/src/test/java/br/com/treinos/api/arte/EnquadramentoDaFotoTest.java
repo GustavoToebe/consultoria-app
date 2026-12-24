@@ -1,4 +1,4 @@
-package br.com.treinos.api.fotos;
+package br.com.treinos.api.arte;
 
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.TestFactory;

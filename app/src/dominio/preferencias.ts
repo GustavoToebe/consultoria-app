@@ -114,7 +114,7 @@ export interface Preferencias {
   diasSemRegistro: number;
   /** Folha do PDF da dieta: Simples ou Detalhado, período e colunas de fator. */
   pdfDieta: PdfDietaPreferida;
-  /** Folha "Gerar imagem": incluir a logo da consultoria. Sem logo, a caixinha fica desligada. */
+  /** Folha "Criar imagem": incluir a logo da consultoria. Sem logo, a caixinha fica desligada. */
   logoNaComparacao: boolean;
   /** Gráfico de peso do treinador: faixas das fases atrás da linha. Ligado por padrão. */
   mostrarFasesDoCiclo: boolean;

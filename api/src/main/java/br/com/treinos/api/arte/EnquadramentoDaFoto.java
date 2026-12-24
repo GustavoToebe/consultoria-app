@@ -1,4 +1,4 @@
-package br.com.treinos.api.fotos;
+package br.com.treinos.api.arte;
 
 /**
  * Enquadramento de uma foto no lugar dela na comparação, com o ajuste do treinador (zoom, centro e giro). Função pura:
