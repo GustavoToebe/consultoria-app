@@ -5,9 +5,8 @@ import { expect, test } from '@playwright/test';
 
 import type { Serie, Sessao } from '../src/api/tipos';
 import { CODIGOS_PALETAS_VISIVEIS, PALETAS } from '../src/tema/tokens';
-import { sessaoFalsa } from './aluno';
+import { abrirSerie, sessaoFalsa } from './aluno';
 import { ALUNO } from './api-falsa';
-import { pedirRegistroNasGuias } from './guias-com-registro';
 import { diaComExercicio, EXERCICIO_LEG, LEG, prepararAluno, semRolagemHorizontal, serieFeita } from './placasDoAluno';
 import { caixaParada } from './layoutEstavel';
 
@@ -50,12 +49,13 @@ for (const alto of [false, true]) {
   for (const tema of CODIGOS_PALETAS_VISIVEIS) {
     test(`${PALETAS[tema].nome} (${rotulo}): série feita, aberta e fechadas, sem rolagem de lado`, async ({ page }) => {
       // Cópia: a API falsa grava o registro na própria lista, e o caso seguinte abria com a série 1 já feita.
-      const api = await prepararAluno(page, { largura: 390, tema, sessoes: plano(), arredondamentoKg: 2.5, estado: { dias: structuredClone(historico) } });
-      pedirRegistroNasGuias(api.f.treino);
+      await prepararAluno(page, { largura: 390, tema, sessoes: plano(), eu: { alunosAnotamAquecimento: true }, arredondamentoKg: 2.5, estado: { dias: structuredClone(historico) } });
       // Depois do init script do tema: este vence e liga o contraste alto e as bordas reforçadas.
       await page.addInitScript(([id, t, a]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: t, contraste: a ? 'ALTO' : 'PADRAO', bordasReforcadas: a })), [ALUNO.id, tema, alto] as const);
       await page.goto(EXERCICIO_LEG);
       await expect(page.getByRole('heading', { level: 1, name: 'Leg press' })).toBeVisible();
+      // A tela abre na 1ª série de trabalho; o aquecimento abre no toque (23/12).
+      await abrirSerie(page, 1);
       await page.getByRole('textbox', { name: 'Carga da série 1, em quilos', exact: true }).fill('65');
       await page.getByRole('textbox', { name: 'Repetições da série 1', exact: true }).fill('10');
       await page.getByRole('checkbox', { name: /^Marcar série 1 como feita/ }).click();

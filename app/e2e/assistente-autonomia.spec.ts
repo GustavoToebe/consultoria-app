@@ -1,42 +1,27 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import type { ConversaDoAgente, PublicacaoDoAgente, ResumoDaConversa } from '../src/api/tipos';
-import { abrir, ALTERACAO, botao, campo, capturar, enviar, mensagem, painel, PERMISSOES, RESPOSTA } from './agente-treinador.dados';
+import type { ConversaDoAgente, ResumoDaConversa } from '../src/api/tipos';
+import { abrir, APLICADA, botao, campo, capturar, enviar, mensagem, painel, PERMISSOES, RESPOSTA } from './agente-treinador.dados';
 import { erroApi, json, type RespostasApi } from './api-falsa';
-import { ALUNO_ID, PLANO_ID, planoDetalhe } from './editor-inspetor.dados';
+import { ALUNO_ID } from './editor-inspetor.dados';
 
-/**
- * Assistente com mais autonomia (`docs/planos/assistente-autonomia.md`): o cartão que publica só com o clique, com a versão que
- * ele conferiu, e as conversas guardadas. API simulada, só dados fictícios. Capturas em `E2E_CAPTURAS`.
- */
+/** As conversas guardadas do assistente (`docs/planos/assistente-autonomia.md`). API simulada, só dados fictícios. Capturas em `E2E_CAPTURAS`. */
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
 const FICHA = `/treinador/alunos/${ALUNO_ID}`;
-const DIETA_ID = 'd1000000-0000-4000-8000-000000000001';
 const CONVERSA = 'b0000000-0000-4000-8000-0000000000aa';
-const TREINO: PublicacaoDoAgente = { tipo: 'TREINO', planoId: PLANO_ID, alunoId: ALUNO_ID, titulo: 'Treino de força', versao: 7, aPublicar: true };
-const DIETA: PublicacaoDoAgente = { tipo: 'DIETA', planoId: DIETA_ID, alunoId: ALUNO_ID, titulo: 'Dieta de manutenção para a fase de transição', versao: 4, aPublicar: true };
-const PREPARADA = { ...RESPOSTA, resposta: 'Deixei os dois planos prontos. Nada foi publicado.', etapas: [], alteracoes: [], publicacoes: [TREINO, DIETA] };
-const TODAS = [...PERMISSOES, 'DIETA_ALTERAR', 'DIETA_PUBLICAR'];
-const PUBLICAR = `POST /planos-treino/${PLANO_ID}/publicar`;
-const doTreino = (page: Page) => page.getByRole('button', { name: 'Publicar treino: Treino de força' });
-const daDieta = (page: Page) => page.getByRole('button', { name: /^Publicar dieta: / });
-
-async function pedirPublicacao(page: Page) {
-  await botao(page).click();
-  await campo(page).fill('Publique as coisas da Aluna Fictícia');
-  await enviar(page).click();
-  await expect(page.getByText('Deixei os dois planos prontos. Nada foi publicado.')).toBeVisible();
-}
+const TODAS = [...PERMISSOES, 'DIETA_ALTERAR'];
 
 const RESUMOS: ResumoDaConversa[] = [
   { id: CONVERSA, titulo: 'Troque o supino e publique o treino', alunoContextoId: ALUNO_ID, criadoEm: '2026-12-21T12:00:00Z', atualizadoEm: '2026-12-21T12:01:00Z' },
   { id: 'b0000000-0000-4000-8000-0000000000bb', titulo: 'Quais exercícios da biblioteca têm no nome remada e servem para quem treina em casa…', alunoContextoId: null, criadoEm: '2026-12-02T12:00:00Z', atualizadoEm: '2026-12-02T12:00:00Z' },
 ];
 const guardada = (mensagens: ConversaDoAgente['mensagens']): ConversaDoAgente => ({ id: CONVERSA, alunoContextoId: ALUNO_ID, mensagens });
-const JA_PUBLICADA = guardada([
+const JA_DECIDIDA = guardada([
   mensagem('m1', 'USUARIO', 'Troque o supino e publique o treino'),
-  mensagem('m2', 'ASSISTENTE', 'Troquei e deixei pronto.', { alteracoes: [{ ...ALTERACAO, aPublicar: false }], publicacoes: [{ ...TREINO, aPublicar: false }] }),
+  mensagem('m2', 'ASSISTENTE', 'Troquei e deixei pronto.'),
+  mensagem('m3', 'USUARIO', 'E o treino B?'),
+  mensagem('m4', 'ASSISTENTE', 'Preparei a troca.', { proposta: APLICADA }),
 ]);
 const conversas = (detalhe: ConversaDoAgente): RespostasApi => ({ 'GET /agente/conversas': { corpo: RESUMOS }, [`GET /agente/conversas/${CONVERSA}`]: { corpo: detalhe } });
 async function abrirConversas(page: Page) {
@@ -45,90 +30,10 @@ async function abrirConversas(page: Page) {
   return page.getByRole('dialog', { name: 'Conversas' });
 }
 
-for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
-  test(`um cartão por plano, e só o clique publica, com a versão do cartão, em ${largura} px`, async ({ page }) => {
-    let cabecalho: string | undefined;
-    const api = await abrir(page, {
-      largura, caminho: FICHA, permissoes: TODAS,
-      rotas: {
-        'POST /agente/conversas/{id}/mensagens': { corpo: PREPARADA },
-        [PUBLICAR]: (_p, r) => { cabecalho = r.request().headers()['x-treinos-agente-mensagem']; return json(r, planoDetalhe(false)); },
-      },
-    });
-    await pedirPublicacao(page);
-    const p = painel(page, largura);
-    await expect(p.getByText('Treino de Aluna Fictícia')).toBeVisible();
-    await expect(p.getByText('Dieta de Aluna Fictícia')).toBeVisible();
-    await expect(daDieta(page)).toBeVisible();
-    expect(await p.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-    await capturar(page, `publicacao-${largura}`);
-
-    await doTreino(page).click();
-    const pergunta = page.getByRole('alertdialog', { name: 'Publicar treino?' });
-    await expect(pergunta.getByText('Aluna Fictícia passa a ver o rascunho inteiro de “Treino de força”.')).toBeVisible();
-    await capturar(page, `publicacao-pergunta-${largura}`);
-    // Cartão e pergunta não publicam nada.
-    expect(api.pedidos.filter((x) => x.caminho.endsWith('/publicar'))).toEqual([]);
-    await pergunta.getByRole('button', { name: 'Publicar treino' }).click();
-    await expect(p.getByText('Publicado', { exact: true })).toBeVisible();
-    await expect(doTreino(page)).toHaveCount(0);
-    await expect(daDieta(page)).toBeVisible();
-    // A versão é a do cartão (7), não a que o app tem do plano.
-    const publicados = api.pedidos.filter((x) => x.caminho.endsWith('/publicar'));
-    expect(publicados.map((x) => x.corpo)).toEqual([{ versao: 7, confirmarAvisos: false }]);
-    expect(cabecalho).toBe(RESPOSTA.mensagemId);
-    await capturar(page, `publicacao-feita-${largura}`);
-    expect(api.errosDaPagina).toEqual([]);
-  });
-}
-
 for (const largura of [390, 1280]) {
   test.describe(`Assistente com autonomia em ${largura} px`, () => {
-    for (const tema of ['CLARO', 'ESCURO'] as const) {
-      test(`o plano mudou depois do cartão: nada é publicado e o cartão diz (${tema.toLowerCase()})`, async ({ page }) => {
-        const api = await abrir(page, {
-          largura, tema, caminho: FICHA, permissoes: TODAS,
-          rotas: { 'POST /agente/conversas/{id}/mensagens': { corpo: PREPARADA }, [PUBLICAR]: erroApi(409, 'O plano mudou.', 'CONFLITO_EDICAO') },
-        });
-        await pedirPublicacao(page);
-        await doTreino(page).click();
-        await page.getByRole('alertdialog').getByRole('button', { name: 'Publicar treino' }).click();
-        await expect(page.getByText('Nada foi publicado: o plano mudou depois deste cartão. Confira o rascunho ou peça de novo ao assistente.')).toBeVisible();
-        await expect(doTreino(page)).toHaveCount(0);
-        await expect(page.getByRole('button', { name: 'Abrir rascunho: Treino de força' })).toBeVisible();
-        await expect(page.getByText('Publicado', { exact: true })).toHaveCount(0);
-        expect(api.pedidos.filter((x) => x.caminho.endsWith('/publicar'))).toHaveLength(1);
-        await capturar(page, `publicacao-conflito-${largura}-${tema}`);
-      });
-    }
-
-    test('com avisos, pergunta de novo e só então confirma', async ({ page }) => {
-      const api = await abrir(page, {
-        largura, caminho: FICHA, permissoes: TODAS,
-        rotas: {
-          'POST /agente/conversas/{id}/mensagens': { corpo: PREPARADA },
-          [PUBLICAR]: (p, r) => ((p.corpo as { confirmarAvisos: boolean }).confirmarAvisos ? json(r, planoDetalhe(false))
-            : json(r, erroApi(422, 'Confira os avisos.', 'CONFIRMAR_AVISOS', [{ field: 'sessoes', message: 'A sessão B está sem exercício.' }]).corpo, 422)),
-        },
-      });
-      await pedirPublicacao(page);
-      await doTreino(page).click();
-      await page.getByRole('alertdialog').getByRole('button', { name: 'Publicar treino' }).click();
-      await expect(page.getByText('• A sessão B está sem exercício.')).toBeVisible();
-      await page.getByRole('button', { name: 'Publicar mesmo assim' }).click();
-      await expect(page.getByText('Publicado', { exact: true })).toBeVisible();
-      expect(api.pedidos.filter((x) => x.caminho.endsWith('/publicar')).map((x) => x.corpo)).toEqual([{ versao: 7, confirmarAvisos: false }, { versao: 7, confirmarAvisos: true }]);
-    });
-
-    test('sem a permissão de publicar, o cartão não oferece o botão', async ({ page }) => {
-      await abrir(page, { largura, caminho: FICHA, permissoes: TODAS.filter((c) => c !== 'TREINO_PUBLICAR'), rotas: { 'POST /agente/conversas/{id}/mensagens': { corpo: PREPARADA } } });
-      await pedirPublicacao(page);
-      await expect(daDieta(page)).toBeVisible();
-      await expect(doTreino(page)).toHaveCount(0);
-    });
-
-    test('recarrega, reabre a conversa anterior em Conversas e continua nela, sem oferecer publicar de novo', async ({ page }) => {
-      const api = await abrir(page, { largura, caminho: FICHA, permissoes: TODAS, rotas: conversas(JA_PUBLICADA) });
+    test('recarrega, reabre a conversa anterior em Conversas e continua nela, sem oferecer publicar nem aplicar de novo', async ({ page }) => {
+      const api = await abrir(page, { largura, caminho: FICHA, permissoes: TODAS, rotas: conversas(JA_DECIDIDA) });
       await botao(page).click();
       await expect(page.getByText('O que fazer com Aluna Fictícia?')).toBeVisible();
       const folha = await abrirConversas(page);
@@ -140,14 +45,16 @@ for (const largura of [390, 1280]) {
       const p = painel(page, largura);
       await expect(p.getByText('Troquei e deixei pronto.')).toBeVisible();
       await expect(p.getByText('Contexto: Aluna Fictícia')).toBeVisible();
-      await expect(p.getByText('Nada a publicar')).toHaveCount(2);
+      await expect(p.getByTestId('proposta-do-agente').getByText('Aplicada')).toBeVisible();
+      await expect(p.getByRole('button', { name: 'Aplicar no rascunho' })).toHaveCount(0);
       await expect(p.getByRole('button', { name: /^Publicar/ })).toHaveCount(0);
-      await expect(p.getByRole('button', { name: 'Desfazer' })).toHaveCount(0);
+      // Só a proposta aplicada continua com Desfazer.
+      await expect(p.getByRole('button', { name: 'Desfazer' })).toHaveCount(1);
       await capturar(page, `conversa-reaberta-${largura}`);
 
       await campo(page).fill('E a dieta?');
       await enviar(page).click();
-      await expect(p.getByText('Pronto. Troquei o supino e mantive as séries.')).toBeVisible();
+      await expect(p.getByText(RESPOSTA.resposta)).toBeVisible();
       await expect(p.getByText('Troquei e deixei pronto.')).toBeVisible();
       const posts = api.pedidos.filter((x) => x.metodo === 'POST' && x.caminho.startsWith('/agente'));
       expect(posts.map((x) => x.caminho)).toEqual([`/agente/conversas/${CONVERSA}/mensagens`]);

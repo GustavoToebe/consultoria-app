@@ -327,7 +327,7 @@ const ALUNO: Readonly<Record<string, ExtraDoPasso>> = {
       { icone: MessageSquare, texto: 'O Mural do time.' },
       { icone: Video, texto: 'Em Vídeos, os vídeos vêm em coleções, na ordem do seu treinador.' },
       { icone: CirclePlay, texto: 'O vídeo do YouTube toca dentro do app ao tocar na capa; "Abrir no YouTube" abre fora.' },
-      { icone: Trophy, texto: 'O Ranking do mês e os Colegas, cada um na sua aba. As suas conquistas abrem pela patente.' },
+      { icone: Trophy, texto: 'O Ranking e os Colegas, cada um na sua aba. As suas conquistas abrem pela patente.' },
     ],
     alvos: ['menu:/aluno/comunidade'],
     nomes: ['Mural', 'Vídeos', 'Ranking', 'Colegas', 'Abrir no YouTube'],

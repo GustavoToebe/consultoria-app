@@ -4,7 +4,7 @@ import { BackHandler, Platform, Pressable, StyleSheet, useWindowDimensions, View
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 
 import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
-import { creditosParaTela, NOME_DO_AGENTE, passosForaDosCartoes, podeAlterarPreferencias, TEXTO_MAXIMO_DO_PEDIDO, type MensagemNaTela } from '../../dominio/agente';
+import { creditosParaTela, NOME_DO_AGENTE, TEXTO_MAXIMO_DO_PEDIDO, type MensagemNaTela } from '../../dominio/agente';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, coresDoBotaoPrincipal, espaco, LARGURA_MENU_LATERAL, RAIO, RAIO_CONTROLE } from '../../tema/tokens';
@@ -29,9 +29,7 @@ import { FolhaDeAcoes } from '../FolhaDeAcoes';
 import { chaveDoItem, useItensDaSessao } from '../plano/sessaoDaPasta';
 import { salvarItemDaPasta } from '../plano/usePlanoEditor';
 import { focarNaConversa, ID_DO_CAMPO, ID_DO_CORPO, useAcoesDoBalao, useAgente, useTamanhoDaConversa } from './agente';
-import { CartaoAcaoSensivel } from './CartaoAcaoSensivel';
-import { CartaoAlteracaoRascunho } from './CartaoAlteracaoRascunho';
-import { CartaoPublicacao } from './CartaoPublicacao';
+import { CartaoDaProposta } from './CartaoDaProposta';
 import { ComecoDaConversa } from './ComecoDaConversa';
 import { useFaixaDaConversa } from './FaixaDaConversa';
 import { Fala, Pedido } from './Falas';
@@ -243,35 +241,14 @@ function Ponto({ ordem }: { ordem: number }) {
 
 function Resposta({ mensagem: m }: { mensagem: MensagemNaTela }) {
   const agente = useAgente()!;
-  const { cores } = useTema();
-  const { pode } = useSessao();
   const naoSalvos = useItensDaSessao().filter((i) => i.pendente).map((i) => i.id);
   const bloqueio = (planoId: string) => (agente.enviando !== null ? ESPERE : naoSalvos.includes(planoId) ? 'Salve ou descarte o que você mudou no editor.' : null);
-  // Com mais de uma alteração não dá para saber de qual plano é cada passo: os nomes ficam numa lista só.
-  const passos = passosForaDosCartoes(m);
-  const preferencia = m.preferencia;
   return (
     <View role="group" aria-label="Resposta do assistente" style={estilos.resposta}>
       <Fala>
         <TextoDaResposta texto={m.texto} aluno={m.aluno ?? null} />
-        {passos.length ? <View role="list" style={estilos.passos}>{passos.map((e, i) => <Texto key={i} role="listitem" variante="suave">• {e}</Texto>)}</View> : null}
       </Fala>
-      {m.alteracoes.map((a) => (
-        <CartaoAlteracaoRascunho key={a.id} mensagem={m} alteracao={a} bloqueio={bloqueio(a.planoId)} />
-      ))}
-      {m.publicacoes.map((p) => <CartaoPublicacao key={p.planoId} mensagem={m} publicacao={p} bloqueio={bloqueio(p.planoId)} />)}
-      {m.acoes.map((a) => <CartaoAcaoSensivel key={a.id} acao={a} />)}
-      {preferencia ? (
-        <View style={[estilos.preferencia, { borderColor: cores.divisor }]}>
-          <View style={estilos.flexivel}>
-            <Texto variante="pequeno">{preferencia.desfeita ? 'Preferência apagada' : 'Preferência guardada para a consultoria'}</Texto>
-            <Texto cor={preferencia.desfeita ? 'suave' : undefined}>{preferencia.texto}</Texto>
-          </View>
-          {preferencia.desfeita || !podeAlterarPreferencias(pode) ? null : (
-            <Botao rotulo="Desfazer" rotuloAcessivel="Desfazer preferência guardada" tipo="secundario" tamanho="pequeno" aoTocar={() => agente.esquecerPreferencia(m.id, preferencia.id)} />
-          )}
-        </View>
-      ) : null}
+      {m.proposta ? <CartaoDaProposta proposta={m.proposta} bloqueio={bloqueio(m.proposta.planoId)} /> : null}
     </View>
   );
 }
@@ -399,8 +376,6 @@ const estilos = StyleSheet.create({
   pontos: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75), minHeight: 22 },
   ponto: { width: 8, height: 8, borderRadius: 4 },
   resposta: { gap: espaco(1.5) },
-  passos: { gap: espaco(0.5) },
-  preferencia: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), borderWidth: 1, borderRadius: RAIO, paddingVertical: espaco(1), paddingHorizontal: espaco(2) },
   envio: { gap: espaco(1) },
   // Embaixo quando o campo cresce, junto da última linha.
   enviar: { width: ALVO_TOQUE, height: ALVO_TOQUE, marginTop: 'auto', alignItems: 'center', justifyContent: 'center' },

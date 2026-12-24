@@ -53,6 +53,17 @@ class DadosTest {
     }
 
     @Test
+    void caractereDeControleERecusadoEQuebraDeLinhaSoNoTextoLongo() {
+        var in = JsonMapper.builder().build().readTree("{\"linhas\":\"a\\nb\",\"nulo\":\"a\\u0000b\",\"tab\":\"a\\tb\"}");
+        assertThat(Dados.textoLongoAte(in, "linhas", 10)).isEqualTo("a\nb");
+        assertThatThrownBy(() -> Dados.textoAte(in, "linhas", 10)).isInstanceOf(ErroDaFerramenta.class);
+        for (String campo : new String[] {"nulo", "tab"}) {
+            assertThatThrownBy(() -> Dados.textoAte(in, campo, 10)).isInstanceOf(ErroDaFerramenta.class);
+            assertThatThrownBy(() -> Dados.textoLongoAte(in, campo, 10)).isInstanceOf(ErroDaFerramenta.class);
+        }
+    }
+
+    @Test
     void resultadoGrandeDemaisViraErroSemJsonCortado() {
         // nomes de ferramentas reais: o catálogo recusa quem não está na política
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken("teste", null,
@@ -63,10 +74,10 @@ class DadosTest {
         var pequena = new FerramentaDoAgente("buscar_ajuda", "d", "{\"type\":\"object\"}", () -> true,
                 (e, c) -> json.createObjectNode().put("texto", "ok"));
         var catalogo = new CatalogoDeFerramentas(java.util.List.of(() -> java.util.List.of(grande, pequena)), json);
-        var r = catalogo.executar("buscar_alunos", json.createObjectNode(), new ContextoDoAgente(null, null, "", ""));
+        var r = catalogo.executar("buscar_alunos", json.createObjectNode(), new ContextoDoAgente(null, ""));
         assertThat(r.erro()).isTrue();
         assertThat(r.conteudo()).contains("Resultado cortado").contains("Peça menos").doesNotContain("yyyy");
-        assertThat(catalogo.executar("buscar_ajuda", json.createObjectNode(), new ContextoDoAgente(null, null, "", "")).erro()).isFalse();
+        assertThat(catalogo.executar("buscar_ajuda", json.createObjectNode(), new ContextoDoAgente(null, "")).erro()).isFalse();
     }
 
     @Test
@@ -84,12 +95,12 @@ class DadosTest {
         var lista = grande.putObject("dentro").putArray("ids");
         for (int i = 0; i <= CatalogoDeFerramentas.LISTA_MAXIMA; i++) lista.add(i);
 
-        var recusada = catalogo.executar("buscar_alunos", grande, new ContextoDoAgente(null, null, "", ""));
+        var recusada = catalogo.executar("buscar_alunos", grande, new ContextoDoAgente(null, ""));
         assertThat(recusada.erro()).isTrue();
         assertThat(recusada.conteudo()).contains("Lista grande demais");
         assertThat(rodadas).hasValue(0);
 
-        var r = catalogo.executar("buscar_alunos", json.createObjectNode(), new ContextoDoAgente(null, null, "", ""));
+        var r = catalogo.executar("buscar_alunos", json.createObjectNode(), new ContextoDoAgente(null, ""));
         assertThat(r.erro()).isTrue();
         assertThat(r.conteudo()).contains("não permitiu").doesNotContain("DADO-RESERVADO", "CODIGO_QUALQUER");
     }
@@ -102,5 +113,9 @@ class DadosTest {
         assertThat(Dados.inteiroOpcional(in, "n")).isEqualTo(3);
         assertThatThrownBy(() -> Dados.textoObrigatorio(in, "b")).isInstanceOf(ErroDaFerramenta.class);
         assertThatThrownBy(() -> Dados.uuid(in, "id")).isInstanceOf(ErroDaFerramenta.class);
+        // o UUID.fromString aceita grupos curtos; só a forma canônica vale, em qualquer caixa
+        var ids = JsonMapper.builder().build().readTree("{\"curto\":\"1-1-1-1-1\",\"caixa\":\"3F2B8C1A-9D4E-4F6A-8B2C-1A2B3C4D5E6F\"}");
+        assertThatThrownBy(() -> Dados.uuid(ids, "curto")).isInstanceOf(ErroDaFerramenta.class);
+        assertThat(Dados.uuid(ids, "caixa")).hasToString("3f2b8c1a-9d4e-4f6a-8b2c-1a2b3c4d5e6f");
     }
 }

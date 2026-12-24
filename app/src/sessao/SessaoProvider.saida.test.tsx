@@ -18,6 +18,7 @@ jest.mock('@react-native-community/netinfo', () => ({ addEventListener: jest.fn(
 const mockLogin = { accessToken: 'a', usuario: { id: 'aluno-1', papel: 'ALUNO', nome: 'Aluno Fictício' } };
 jest.mock('../api/cliente', () => ({
   aoAcessoPausado: jest.fn(),
+  aoAcessoEncerrado: jest.fn(),
   aoContratoPendente: jest.fn(),
   aoTesteEncerrado: jest.fn(),
   aoCicloDesligado: jest.fn(),

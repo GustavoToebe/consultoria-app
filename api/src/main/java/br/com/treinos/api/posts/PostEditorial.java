@@ -15,7 +15,7 @@ import org.hibernate.type.SqlTypes;
 import java.time.Instant;
 import java.util.UUID;
 
-/** Rascunho de post da consultoria (V254). {@code documento} é o {@link DocumentoDoPost} já validado. Sem dado de aluno. */
+/** Rascunho de post da consultoria (V249). {@code documento} é o {@link DocumentoDoPost} já validado. Sem dado de aluno. */
 @Entity
 @Table(name = "post_editorial")
 public class PostEditorial {

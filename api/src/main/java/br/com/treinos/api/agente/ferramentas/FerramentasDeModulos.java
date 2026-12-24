@@ -100,12 +100,13 @@ class FerramentasDeModulos implements GrupoDeFerramentas {
     public List<FerramentaDoAgente> ferramentas() {
         return List.of(
                 new FerramentaDoAgente("ver_gamificacao_aluno",
-                        "Gamificação de um aluno: patente, XP, sequência de semanas com treino e emblemas ganhos.",
+                        "Gamificação de um aluno: patente, XP, sequência de semanas com treino e emblemas ganhos. Com o campo "
+                                + "temporada, XP e patente são só dela (recomeçam na próxima): diga isso na resposta.",
                         """
                         {"type":"object","properties":{"alunoId":{"type":"string"}},"required":["alunoId"]}""",
                         () -> AcessoAtual.pode("ALUNO_LER"), this::gamificacaoDoAluno),
                 new FerramentaDoAgente("ver_desafios",
-                        "Desafios da comunidade (os em andamento primeiro), com prêmio, datas, participantes e o topo do placar.",
+                        "Campeonatos da comunidade (os em andamento primeiro), com prêmio, datas, participantes e o topo do placar.",
                         SEM_PARAMETROS, () -> AcessoAtual.pode("TREINO_LER"), this::verDesafios),
                 new FerramentaDoAgente("ver_retornos_de_interessados",
                         "Retornos pendentes de interessados (quem virar aluno), do mais antigo ao mais novo: nome, data, responsável e "
@@ -152,6 +153,11 @@ class FerramentasDeModulos implements GrupoDeFerramentas {
         var resumo = d.resumo();
         ObjectNode r = Dados.objeto();
         if (!resumo.ativa()) return r.put("gamificacao", "desligada nesta consultoria");
+        var temporada = resumo.temporada();
+        if (temporada != null) {
+            r.put("temporada", temporada.nome() + " (" + temporada.inicio() + " a " + temporada.fim() + ")")
+                    .put("xpEPatenteSao", "desta temporada, não do total do aluno");
+        }
         r.put("patente", posto(resumo.patente())).put("xp", resumo.xp());
         if (resumo.seguinte() != null) {
             r.put("proximaPatente", posto(resumo.seguinte())).put("xpQueFalta", resumo.patente().proximo() - resumo.xp());

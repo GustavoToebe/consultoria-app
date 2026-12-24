@@ -10,9 +10,10 @@ import { textoDoErro } from '../../ui/erros';
 import { MensagemErro } from '../../ui/Estados';
 import { Texto } from '../../ui/Texto';
 import { useCarregarDaFicha } from '../cacheDaFicha';
+import { TemporadasDoAluno } from './TemporadasDoAluno';
 
 /**
- * Resumo da ficha: patente, sequência, últimos emblemas e "falta pouco" do aluno. Gamificação desligada (ou leitura ainda
+ * Resumo da ficha: patente, sequência, histórico de temporadas (só com elas valendo), últimos emblemas e "falta pouco" do aluno. Gamificação desligada (ou leitura ainda
  * não respondida) não ocupa lugar; os emblemas do Diário só chegam com `ALUNO_SENSIVEL_LER` (a API filtra).
  */
 export function CartaoGamificacaoDoAluno({ alunoId }: { alunoId: string }) {
@@ -32,6 +33,7 @@ export function CartaoGamificacaoDoAluno({ alunoId }: { alunoId: string }) {
   return (
     <Cartao titulo="Conquistas">
       <PainelDaPatente resumo={dados.resumo} />
+      {dados.resumo.temporada ? <TemporadasDoAluno historico={dados.temporadas} atual={dados.resumo.temporada.codigo} /> : null}
       <View style={estilos.bloco}>
         <Texto variante="rotulo">Últimos emblemas</Texto>
         {ultimos.length ? <ListaDeEmblemas itens={ultimos} /> : <Texto variante="suave">Nenhum emblema ainda.</Texto>}

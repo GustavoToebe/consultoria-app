@@ -308,7 +308,7 @@ Duas regras. Plano e passos em `docs/planos/auditoria-cores.md`.
    e alerta têm tom próprio, e desabilitado é cinza.
 2. **Uma cor por situação, e âmbar só para quem precisa agir.** Quem espera vê neutro, e o texto diz quem age. Por
    exemplo, a atualização enviada diz "Enviada · aguardando revisão" ao aluno, em neutro, e "Para revisar" ao
-   treinador, em âmbar.
+   treinador, em âmbar. Campeonato de marca depois do fim, à espera de encerrar: "Em validação" é neutro para o aluno e âmbar para a equipe, que valida e encerra.
 
    **Exceção: status de cobrança** (Gustavo, 03/11). Segue os três tons que aluno e treinador já conhecem de outros
    apps, mesmo para quem só espera: A vencer `atencao`, Vencida `perigo`, Paga `sucesso`, Cancelada e Isenta `neutro`
@@ -532,6 +532,11 @@ A seção "Observado no código" de cada padrão são **hipóteses de causa** ac
   lista à vista, só o corpo remonta, o foco vai ao título a cada cobrança e volta a quem abriu ao fechar. O corpo
   (`DetalheDaCobranca`) tem a barra de ações (principal, **Cobrar**, Mudar vencimento e ⋯), a `LinhaDoTempoDaCobranca`
   deitada (em pé quando não cabe) e os blocos em duas colunas quando cabem.
+- **Modal da automação** (23/12, `treinador/automacoes/FolhaDaRegra`): `Folha` de `LARGURA_EDITOR` e `telaCheiaNoCelular`, em duas
+  etapas: os modelos em cartões (`ItemDeLista`, dois por linha; o último ímpar na linha toda) e o formulário. A prévia e o resumo
+  ficam no `aoLado` da folha (40%), fora da rolagem, e a tela desenhada cresce até a base; no celular a prévia vem logo abaixo do
+  campo Mensagem e o resumo fecha o formulário. O complemento do evento e a lista do público têm lugar reservado: trocar a escolha
+  não muda o tamanho da janela, sem medir altura.
 - **Responsivo:** no PC a folha é uma caixa centrada com a largura da variante; no celular ocupa a largura e o rodapé
   fica colado embaixo, com os botões em coluna, o principal em cima, `cheio`.
 - **Conferência visual:** o rodapé está sempre visível sem rolar a página; as ações ficam na mesma borda em todas as
@@ -1344,8 +1349,20 @@ Texto explicativo de 2+ ideias (D17) não vai mais como texto corrido no painel 
 ### 4.21 Gamificação explicada (Gustavo, 23/12/2026; plano `docs/planos/gamificacao-explicada.md`)
 - **Mesmos cartões para treinador e aluno** (`gamificacao/explicacao/`: `CartaoDasPatentes`, `CartoesDasRegras`); os textos e as contas
   moram em `dominio/explicacaoDaGamificacao`. Número nenhum é escrito na tela: tudo vem da rota de regras.
-- **Treinador (Configurações › Gamificação):** as chaves e a prévia do Início ficam no topo; os outros cinco cartões vão em 2 colunas
+- **Treinador (Configurações › Gamificação):** as chaves ficam no topo; os outros cinco cartões vão em 2 colunas
   a partir de 1240 px de área (patentes e emblemas à esquerda; XP, sequência e ranking à direita) e em 1 abaixo disso.
+- **"O que o aluno vê" (23/12):** dois cartões iguais, um por chave (`CaixaSelecao emCartao`), cada um com a frase e um exemplo fixo
+  (fictício, `EXEMPLO_*` em `dominio/explicacaoDaGamificacao`; não espera as regras). O XP do exemplo e o nome do ranking seguem o
+  `modo` das regras; enquanto elas não chegam, o exemplo sai sem XP. Lado a lado a partir de 640 px de cartão, um por
+  linha abaixo. Desligado, o exemplo se apaga e o cartão não muda de altura, nem quando a frase dá lugar ao motivo.
+- **Patente aberta (23/12):** topo com o nome, a frase do tempo logo embaixo e "Ver na lista de alunos" com seta à direita. Divisões em
+  peças baixas ("Ferro III · 0 XP · 96 alunos"): para a equipe são filtro (`aria-pressed`, contorno `bordaCampo` e ✓ fora do
+  fluxo); para o aluno, só texto. Abaixo de 900 px de cartão as três dividem a linha, com o nome em cima do resto. A Lenda não tem divisão.
+- **Alunos da patente:** contagem, busca e ordem numa linha (no celular, a busca desce); 1 a 4 colunas iguais pela largura do
+  cartão (uma a cada 300 px), 12 por página com a `Paginacao`. A linha inteira é o link da ficha: símbolo, nome com reticências,
+  barra e "Faltam N XP para …", seta. Progresso ao lado do nome com 440 px ou mais de coluna; abaixo disso (celular e várias colunas),
+  embaixo. Altura da linha fixa por arranjo: com mais de uma página, a lista guarda a altura da cheia sem medir. "Quase lá" é `Selo`
+  neutro em pílula.
 - **Patentes:** 8 em linha a partir de 600 px de cartão, lista abaixo; o detalhe abre embaixo. Os emblemas seguem a 4.8, com os
   desenhos à vista na família fechada.
 - **Aluno (Conquistas › Como funciona):** folha com os mesmos cartões, a patente dele marcada, sem número de colega nem secreto.
@@ -1353,6 +1370,10 @@ Texto explicativo de 2+ ideias (D17) não vai mais como texto corrido no painel 
   enfeites da patente (`ui/EnfeitesDaPatente`), a barra até a próxima, "Compartilhar" e "Continuar"; sem confete, no máximo 40
   partículas (20 em aparelho fraco ou janela pequena, 0 com movimento reduzido). Subir só de divisão não abre tela: fica no cartão
   Conquistas.
+- **Temporadas (24/12; plano `docs/planos/temporadas.md`):** um número só na tela, o XP da temporada; o total da vida nunca aparece
+  ao lado. Em Conquistas a atual vem em destaque (símbolo de 96 px) e "Suas temporadas" logo abaixo, com blocos em até 4 colunas que
+  dividem a linha toda. O fim da temporada usa a mesma cena da subida de patente, sem barra, em dois passos (rank final com os
+  números; "Nova temporada" parada). Moldura do rank: dois anéis nas cores da patente e o símbolo embaixo, com o nome escrito.
 
 ## 5. Os problemas de design que estamos resolvendo
 

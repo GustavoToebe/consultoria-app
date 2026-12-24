@@ -59,7 +59,7 @@ Código analisado diretamente em origin/main, commit eb69ec9bf, confirmado contr
 - [ ] E4. Integrar avaliação, coleta e comparação de fotos — commit/run: —
 - [ ] E5. Unificar oferta, inscrição, acesso e financeiro — commit/run: —
 - [ ] E6. Conectar descoberta, CRM e agendamento — commit/run: —
-- [ ] E7. Construir o editor de conteúdo da consultoria — commit/run: — (implementado em 24/12 na branch `videos-e7-posts`, V254 e V255 provisórias; falta revisão, commit do lote e CI)
+- [ ] E7. Construir o editor de conteúdo da consultoria — commit/run: — (implementado em 24/12 na branch `videos-e7-posts`, V249 e V250 provisórias; falta revisão, commit do lote e CI)
 
 ### E1 • Uma sessão, uma contagem e uma montagem reproduzível
 

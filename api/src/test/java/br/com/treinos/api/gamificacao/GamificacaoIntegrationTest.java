@@ -4,12 +4,14 @@ import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
 import br.com.treinos.api.gamificacao.regras.Emblema;
 import br.com.treinos.api.tenant.TenantContext;
+import br.com.treinos.api.gamificacao.regras.Temporada;
 import br.com.treinos.api.web.Fuso;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -26,6 +28,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
 
 /**
  * A gamificação pela API: o registro do aluno rende XP e emblema depois do commit, reenviar não duplica, reabrir desconta, o
@@ -37,6 +41,8 @@ class GamificacaoIntegrationTest extends AbstractIntegrationTest {
     @Autowired private MockMvc mvc;
     @Autowired private JsonMapper json;
     @Autowired private JdbcTemplate jdbc;
+    /** Estes testes são da regra permanente, com datas reais: a temporada fica fixa para valerem depois de 04/01/2027. */
+    @MockitoSpyBean private RelogioDaGamificacao relogio;
     @Autowired private MotorDeGamificacao motor;
     @Autowired private GamificacaoAlunoRepository estados;
     @Autowired private PlatformTransactionManager transacoes;
@@ -54,6 +60,7 @@ class GamificacaoIntegrationTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void preparar() throws Exception {
+        doReturn(Temporada.PRE).when(relogio).atual(any());
         api = new ApiDeTeste(mvc, json);
         admin = api.novoTreinador();
         ana = api.criarAluno(admin, "Ana Fictícia Patente");
@@ -113,6 +120,40 @@ class GamificacaoIntegrationTest extends AbstractIntegrationTest {
         concluir(false, Instant.now().plusSeconds(5));
         assertThat(xp()).isEqualTo(30);
         assertThat(contar("select count(*) from conquista_aluno where aluno_id = ?", ana)).isEqualTo(2);
+    }
+
+    @Test
+    void recordeAntigoSoComFeederContinuaComXpNoRecalculo() throws Exception {
+        LocalDate primeiro = hoje.minusDays(9);
+        LocalDate segundo = hoje.minusDays(7);
+        api.post("/aluno/execucoes/lote", loginAna, Map.of("registros", List.of(feeder(primeiro, "40"), feeder(segundo, "50"))), 200);
+        // Datas fixas, dos dois lados do corte de 25/12/2026: o teste não depende do dia em que roda.
+        jdbc.update("update execucao_serie set data = date '2026-12-10' where aluno_id = ? and data = ?", ana, primeiro);
+        jdbc.update("update execucao_serie set data = date '2026-12-12' where aluno_id = ? and data = ?", ana, segundo);
+        String recordes = "select count(*) from xp_lancamento where aluno_id = ? and origem = 'RECORDE'";
+        UUID consultoria = jdbc.queryForObject("select consultoria_id from aluno where id = ?", UUID.class, ana);
+        for (int i = 0; i < 2; i++) {
+            TenantContext.executarComo(consultoria, () -> {
+                motor.reconciliar(ana, MotorDeGamificacao.Modo.REPARO);
+                return null;
+            });
+            assertThat(contar(recordes, ana)).isEqualTo(1);
+        }
+    }
+
+    private Map<String, Object> feeder(LocalDate data, String carga) {
+        Map<String, Object> s = new LinkedHashMap<>();
+        s.put("id", UUID.randomUUID().toString());
+        s.put("planoVersaoId", versao);
+        s.put("sessaoUid", treino.sessaoUid().toString());
+        s.put("exercicioUid", treino.exercicioUid().toString());
+        s.put("serieUid", treino.fsUid().toString());
+        s.put("data", data.toString());
+        s.put("carga", carga);
+        s.put("repeticoes", 3);
+        s.put("concluida", true);
+        s.put("alteradoNoAparelhoEm", Instant.now().toString());
+        return s;
     }
 
     @Test

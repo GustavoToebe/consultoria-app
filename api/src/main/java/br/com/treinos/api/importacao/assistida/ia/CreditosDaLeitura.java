@@ -18,7 +18,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * A leitura com IA (importação assistida, leitura dos editores e laudo de exame) gasta os mesmos créditos do assistente: o saldo
  * da consultoria é o teto do mês. Reserva 1 antes de chamar o provedor e, depois, cobra o custo real pelos preços do modelo de
- * leitura ({@link ConfiguracaoIaImportacao}) ou devolve a reserva quando a chamada não entregou nada.
+ * leitura ({@link ConfiguracaoIaImportacao}) ou devolve a reserva quando a chamada não entregou nada. A reserva fica gravada até
+ * o acerto: processo morto no meio não prende o crédito ({@link CreditosDoAgente#devolverLeiturasVencidas}).
  */
 @Component
 public class CreditosDaLeitura {
@@ -58,7 +59,7 @@ public class CreditosDaLeitura {
 
     /**
      * Cobra o que o provedor contou; nada contado (a chamada falhou) devolve a reserva. Roda também na leitura cancelada, e uma
-     * falha aqui não joga fora o que já foi lido (fica cobrado só o crédito reservado).
+     * falha aqui não joga fora o que já foi lido (a reserva fica gravada e volta depois do prazo).
      */
     public void acertar(Reserva reserva, UsoDoProvedor uso) {
         boolean interrompida = Thread.interrupted();

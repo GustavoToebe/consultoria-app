@@ -1,5 +1,5 @@
 import {
-  ArrowUp, Ban, CircleHelp, Dumbbell, Ellipsis, Library, Maximize2, MessageCircleOff, MessageSquarePlus, Minimize2, Minus, Salad, Search, ShieldCheck, TriangleAlert, UserRound, UsersRound, X, type LucideIcon,
+  ArrowUp, Ban, Check, CircleHelp, Dumbbell, Ellipsis, Library, Maximize2, MessageCircleOff, MessageSquarePlus, Minimize2, Minus, Salad, ShieldCheck, TriangleAlert, UserRound, UsersRound, X, type LucideIcon,
   type LucideProps,
 } from 'lucide-react-native';
 import { forwardRef } from 'react';
@@ -26,6 +26,6 @@ export const ICONES_DOS_GRUPOS: Readonly<Record<ChaveDoGrupo, LucideIcon>> = {
   treino: Dumbbell, dieta: Salad, biblioteca: Library, duvidas: CircleHelp,
 };
 
-export const GARANTIAS = comIcones(GARANTIAS_DO_OVER, [Search, ShieldCheck, ArrowUp]);
+export const GARANTIAS = comIcones(GARANTIAS_DO_OVER, [Check, ShieldCheck, ArrowUp]);
 export const LIMITES = comIcones(LIMITES_DO_OVER, [Ban, MessageCircleOff, TriangleAlert]);
 export const USO_DAS_PREFERENCIAS_NA_TELA = comIcones(USO_DAS_PREFERENCIAS, [UsersRound, MessageSquarePlus, ShieldCheck]);

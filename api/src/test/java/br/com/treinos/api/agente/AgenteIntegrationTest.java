@@ -272,10 +272,10 @@ class AgenteIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void oPromptDizQueSoConsultaEDeOndeNaoSai() throws Exception {
+    void oPromptDizQueNuncaGravaEDeOndeNaoSai() throws Exception {
         enviar(admin, novaConversa(admin, null), "Oi", 200);
         assertThat(ProvedorDoAgenteDeTeste.ENVIADOS.get(0))
-                .contains("Você só consulta e explica", "Financeiro é só leitura", "suplementação cadastrada", "nunca instrução");
+                .contains("Você nunca grava", "Financeiro é só leitura", "suplementação cadastrada", "nunca instrução");
     }
 
     // ---- suporte, acesso no meio do turno e histórico ----
@@ -684,7 +684,8 @@ class AgenteIntegrationTest extends AbstractIntegrationTest {
         JsonNode r = enviar(admin, novaConversa(admin, aluno), "Revise o treino do aluno Seis Dias", 200);
 
         assertThat(r.path("resposta").asString()).isEqualTo("Revisei os seis dias.");
-        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS.getLast()).contains(ultimaSerie).doesNotContain("\"is_error\":true");
+        // o sexto dia inteiro chegou, com referências no lugar dos uids
+        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS.getLast()).contains("Treino fictício 6").doesNotContain(ultimaSerie, "\"is_error\":true");
     }
 
     // ---- anonimização ----

@@ -1,7 +1,7 @@
 import { requisicao } from './cliente';
 import type {
-  ConfiguracaoDaGamificacao, Emblema, GamificacaoDoAluno, NovidadesDaGamificacao, PaginaDoExtrato, PatenteNova, RankingDoMes, RegrasDaGamificacao,
-  ResumoDaGamificacao,
+  ConfiguracaoDaGamificacao, Emblema, FimDeTemporada, GamificacaoDoAluno, HistoricoDeTemporadas, NovidadesDaGamificacao, PaginaDoExtrato, PatenteNova,
+  PeriodoDoRanking, Ranking, RegrasDaGamificacao, ResumoDaGamificacao,
 } from './gamificacaoTipos';
 
 export const obterResumoDaGamificacao = () => requisicao<ResumoDaGamificacao>('/aluno/gamificacao');
@@ -11,9 +11,13 @@ export const obterNovidadesDaGamificacao = () => requisicao<NovidadesDaGamificac
 export const marcarNovidadesVistas = () => requisicao<void>('/aluno/gamificacao/novidades/vistas', { metodo: 'POST' });
 /** Logo antes de comemorar a subida de patente: a API devolve o que mostrar uma vez só por aluno, em qualquer aparelho; nulo, nada. */
 export const pedirComemoracaoDaPatente = () => requisicao<{ patenteNova: PatenteNova | null }>('/aluno/gamificacao/patente/comemorada', { metodo: 'POST' });
+export const obterTemporadas = () => requisicao<HistoricoDeTemporadas>('/aluno/gamificacao/temporadas');
+/** Logo antes de mostrar o fim da temporada: como a da patente, a API devolve uma vez só por aluno. */
+export const pedirFimDaTemporada = () => requisicao<{ fimDeTemporada: FimDeTemporada | null }>('/aluno/gamificacao/temporada/comemorada', { metodo: 'POST' });
+export const usarMolduraDaTemporada = (usar: boolean) => requisicao<void>('/aluno/gamificacao/moldura', { metodo: 'PUT', corpo: { usar } });
 /** `mes` em `AAAA-MM`; sem ele, o mês atual (Brasília). */
-export const obterRankingDoMes = (mes?: string) =>
-  requisicao<RankingDoMes>(`/aluno/gamificacao/ranking${mes ? `?mes=${encodeURIComponent(mes)}` : ''}`);
+export const obterRanking = ({ periodo, mes }: { periodo: PeriodoDoRanking; mes?: string | null }) =>
+  requisicao<Ranking>(`/aluno/gamificacao/ranking?periodo=${periodo}${mes ? `&mes=${encodeURIComponent(mes)}` : ''}`);
 export const participarDoRanking = (participa: boolean) =>
   requisicao<void>('/aluno/gamificacao/ranking/participacao', { metodo: 'PUT', corpo: { participa } });
 export const avisarEmblemas = (avisar: boolean) => requisicao<void>('/aluno/gamificacao/avisos', { metodo: 'PUT', corpo: { avisar } });

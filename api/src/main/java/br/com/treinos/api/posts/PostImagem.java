@@ -13,7 +13,7 @@ import org.hibernate.annotations.TenantId;
 import java.time.Instant;
 import java.util.UUID;
 
-/** Imagem de fundo de um post (V255): JPEG já regravado sem metadados. Os bytes nunca vão a log nem a {@code toString}. */
+/** Imagem de fundo de um post (V250): JPEG já regravado sem metadados. Os bytes nunca vão a log nem a {@code toString}. */
 @Entity
 @Table(name = "post_editorial_imagem")
 public class PostImagem {

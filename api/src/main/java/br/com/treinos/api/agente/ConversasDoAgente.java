@@ -1,6 +1,7 @@
 package br.com.treinos.api.agente;
 
 import br.com.treinos.api.agente.AgenteDtos.ConversaResumo;
+import br.com.treinos.api.agente.AgenteDtos.RegistroExportado;
 import br.com.treinos.api.agente.CreditosDoAgente.Reserva;
 import br.com.treinos.api.agente.ferramentas.ContextoDoAgente;
 import br.com.treinos.api.agente.politica.OperacaoDoAgente;
@@ -20,7 +21,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Persistência das conversas do assistente (cada chamada, uma transação curta: o orquestrador não segura transação durante a
@@ -39,6 +40,7 @@ public class ConversasDoAgente {
     private final AgenteConversaRepository conversas;
     private final AgenteMensagemRepository mensagens;
     private final AgenteAlteracaoRepository alteracoes;
+    private final AgenteEnvolvidosRepository envolvidos;
     private final UsuarioRepository usuarios;
     private final CreditosDoAgente creditos;
     private final JsonMapper json;
@@ -48,10 +50,12 @@ public class ConversasDoAgente {
     private static final int TITULO_MAXIMO = 80;
 
     public ConversasDoAgente(AgenteConversaRepository conversas, AgenteMensagemRepository mensagens, AgenteAlteracaoRepository alteracoes,
-                             UsuarioRepository usuarios, CreditosDoAgente creditos, JsonMapper json) {
+                             AgenteEnvolvidosRepository envolvidos, UsuarioRepository usuarios, CreditosDoAgente creditos,
+                             JsonMapper json) {
         this.conversas = conversas;
         this.mensagens = mensagens;
         this.alteracoes = alteracoes;
+        this.envolvidos = envolvidos;
         this.usuarios = usuarios;
         this.creditos = creditos;
         this.json = json;
@@ -74,15 +78,6 @@ public class ConversasDoAgente {
         return t.length() <= TITULO_MAXIMO ? t : t.substring(0, TITULO_MAXIMO - 1).stripTrailing() + "…";
     }
 
-    /** Planos que a mensagem alterou; vazio se ela não é de uma conversa da pessoa. */
-    @Transactional(readOnly = true)
-    public Set<UUID> planosDaMensagem(UUID mensagemId, UUID usuarioId) {
-        boolean daPessoa = mensagens.findById(mensagemId)
-                .flatMap(m -> conversas.findById(m.getConversaId())).filter(c -> c.getUsuarioId().equals(usuarioId)).isPresent();
-        return daPessoa ? alteracoes.findByMensagemId(mensagemId).stream().map(AgenteAlteracao::getPlanoId).collect(Collectors.toSet())
-                : Set.of();
-    }
-
     @Transactional
     public AgenteConversa criar(UUID usuarioId, UUID alunoContextoId) {
         return conversas.save(new AgenteConversa(usuarioId, alunoContextoId, Instant.now()));
@@ -100,11 +95,6 @@ public class ConversasDoAgente {
         return mensagens.findByConversaIdOrderByCriadoEmAsc(conversaId);
     }
 
-    @Transactional(readOnly = true)
-    public List<AgenteAlteracao> alteracoesDe(List<UUID> mensagemIds) {
-        return mensagemIds.isEmpty() ? List.of() : alteracoes.findByMensagemIdIn(mensagemIds);
-    }
-
     /** A conversa a que a alteração pertence é do usuário? (404 se não: o Desfazer não vale para a conversa de outra pessoa.) */
     @Transactional(readOnly = true)
     public AgenteAlteracao alteracaoDoUsuario(UUID alteracaoId, UUID usuarioId) {
@@ -112,6 +102,26 @@ public class ConversasDoAgente {
         AgenteMensagem m = mensagens.findById(a.getMensagemId()).orElseThrow(() -> new NaoEncontradoException("Alteração não encontrada."));
         exigir(m.getConversaId(), usuarioId);
         return a;
+    }
+
+    @Transactional(readOnly = true)
+    public long abusosDesde(UUID usuarioId, Instant desde) {
+        return mensagens.abusosDesde(usuarioId, desde);
+    }
+
+    /** As conversas e propostas que tratam do aluno, para a exportação dele: só data, quem, tipo e situação, nunca o texto. */
+    @Transactional(readOnly = true)
+    public List<RegistroExportado> exportarDoAluno(UUID alunoId) {
+        Instant agora = Instant.now();
+        return Stream.concat(
+                envolvidos.conversasDoAluno(alunoId, alunoId.toString()).stream()
+                        .map(l -> new RegistroExportado("CONVERSA", (Instant) l[0], (String) l[1], null)),
+                envolvidos.propostasDoAluno(alunoId).stream().map(l -> {
+                    var situacao = (PropostaDePlano.Situacao) l[3];
+                    boolean vencida = situacao == PropostaDePlano.Situacao.ABERTA && !agora.isBefore((Instant) l[4]);
+                    return new RegistroExportado("PROPOSTA_DE_" + l[2], (Instant) l[0], (String) l[1],
+                            vencida ? "VENCIDA" : situacao.name());
+                })).toList();
     }
 
     /** Um turno por conversa e por pessoa; vazio = já há um em andamento. Devolve a chave para {@link #soltarTurno}. */
@@ -133,6 +143,7 @@ public class ConversasDoAgente {
      */
     @Transactional
     public void devolverReservasVencidas(Duration validade) {
+        creditos.devolverLeiturasVencidas(); // as da leitura com IA têm prazo próprio
         Instant limite = Instant.now().minus(validade);
         if (!mensagens.existsByReservaCicloNotNullAndCriadoEmBefore(limite)) return;
         creditos.travar(); // antes de ler as linhas: quem chega depois já as vê sem a reserva
@@ -173,15 +184,22 @@ public class ConversasDoAgente {
         long cobrado = 0;
         if (semCusto) creditos.devolver(aberta);
         else cobrado = creditos.liquidar(aberta, custoEmCreditos);
-        AgenteMensagem.Modo modo = ctx.operacoes().equals(Set.of(OperacaoDoAgente.BUSCAR_AJUDA))
-                ? AgenteMensagem.Modo.AJUDA : AgenteMensagem.Modo.CONSULTA;
+        AgenteMensagem.Modo modo = resultado == AgenteMensagem.Resultado.FORA || resultado == AgenteMensagem.Resultado.ABUSO
+                ? AgenteMensagem.Modo.FORA : ctx.previa() != null ? AgenteMensagem.Modo.PROPOR
+                : ctx.operacoes().equals(Set.of(OperacaoDoAgente.BUSCAR_AJUDA)) ? AgenteMensagem.Modo.AJUDA : AgenteMensagem.Modo.CONSULTA;
         if (m != null) {
-            m.concluir(texto, (int) cobrado, null,
+            m.concluir(texto, (int) cobrado,
                     ctx.alunosCitados().isEmpty() ? null : json.writeValueAsString(ctx.alunosCitados()));
             m.provar(json.writeValueAsString(ctx.permissoesExigidas()), json.writeValueAsString(ctx.sensibilidades()));
             m.medir(modo, resultado, duracaoMs, custoUsd);
         }
         return cobrado;
+    }
+
+    /** Troca o texto de uma resposta já concluída (a proposta que ela anunciava não pôde ser gravada). */
+    @Transactional
+    public void reescrever(UUID mensagemId, String texto) {
+        mensagens.findById(mensagemId).ifPresent(m -> m.reescrever(texto));
     }
 
     /**
