@@ -29,7 +29,7 @@ import { dataParaTela, diaDaSemana, hojeIso } from '../../dominio/formatos';
 import { detalheDaDivisao, ehDeHoje, letraDaDivisao, TEXTO_PACOTE_RECUSADO } from '../../dominio/inicioDoAluno';
 import { mobilidadeParaExibir, temAbaMobilidade } from '../../dominio/mobilidade';
 import { periodoCurto } from '../../dominio/periodoCurto';
-import { contagemDoExercicio, sessoesDaSemana } from '../../dominio/semana';
+import { contagemDoExercicio, exercicioConcluido, sessoesDaSemana } from '../../dominio/semana';
 import { useAluno } from '../../offline/AlunoProvider';
 import { imprimir } from '../../pdf/imprimir';
 import { logoComoDataUri } from '../../pdf/logo';
@@ -244,7 +244,7 @@ function TreinoDaDivisao({ sessao, letra, animar }: { sessao: Sessao; letra: str
   const base = dia.sessao ?? sessao;
   const doDia = { ...base, exercicios: base.exercicios.map((e) => dia.diaDe(e)) };
   const { total, feitas } = contagemDeSeries(base, dia.estaFeita, dia.config.metodologia);
-  const pendente = doDia.exercicios.find((e) => dia.feitas(e) < e.series.length);
+  const pendente = doDia.exercicios.find((e) => !exercicioConcluido(e, dia.estaFeita, dia.config.metodologia));
   const abrir = (exercicioUid?: string) => router.push(caminhoDaSessao(sessao.uid, data, exercicioUid));
   // Outro treino em andamento: pergunta antes de começar este (continuar aquele ou descartá-lo).
   const { comecar, painel } = useComecarTreino();

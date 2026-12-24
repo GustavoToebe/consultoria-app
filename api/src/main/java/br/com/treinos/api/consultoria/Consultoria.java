@@ -151,6 +151,12 @@ public class Consultoria {
     private TotaisContam totaisContam = TotaisContam.TODAS;
 
     /**
+     * "Alunos anotam aquecimento e feeder" (V238), padrão desligado: só mostra os campos no app; anotar nunca é obrigatório.
+     */
+    @Column(name = "alunos_anotam_aquecimento", nullable = false)
+    private boolean alunosAnotamAquecimento;
+
+    /**
      * O aluno pode trocar o exercício do dia por qualquer um da biblioteca da consultoria (V131, "Trocar por outro
      * exercício"); desligada, só pelas alternativas do plano. Padrão Java igual ao do banco (ligada): o Hibernate grava todas
      * as colunas.
@@ -406,6 +412,14 @@ public class Consultoria {
 
     public void definirTotaisContam(TotaisContam totaisContam) {
         this.totaisContam = totaisContam;
+    }
+
+    public boolean isAlunosAnotamAquecimento() {
+        return alunosAnotamAquecimento;
+    }
+
+    public void definirAlunosAnotamAquecimento(boolean alunosAnotamAquecimento) {
+        this.alunosAnotamAquecimento = alunosAnotamAquecimento;
     }
 
     public boolean isAlunoTrocaLivre() {
