@@ -21,10 +21,10 @@ Medido em 23/12: PR 521 (e2e) e run de `testar-api` da branch `over-ve-modulos-2
 | P1 | Monitor da CI decide pelo conteúdo dos checks (saída 8 é pendente) e registra o tempo | `~/.claude/scripts/ci-mesclar.sh` | pendente não vira falha | feito |
 | P2 | Controle de memória e fila de teste pesado | `~/.claude/scripts/pesado.sh` | 1 vaga de 6 a 12 GB livres, 2 acima, 0 abaixo de 6 | feito |
 | P3 | Fila de integração em lotes (5 entregas ou 20 min, um por vez, urgente primeiro) | `~/.claude/scripts/fila.sh` e `lote.sh` | ensaio mostra o lote; nada entra num lote já na CI | feito (falta o primeiro lote real) |
-| P4 | Exportar o Expo uma vez por execução, cache do Chromium, partes do e2e por duração | `.github/workflows/e2e.yml`, `app/playwright.config.ts` | um export por run; nenhum spec fora | em andamento |
-| P5 | `mvn verify` em grupos paralelos balanceados | `.github/workflows/deploy.yml`, `api/pom.xml` | nenhuma classe de teste fora; todas as verificações de hoje mantidas | em andamento |
-| P6 | Regressão rápida com API real (3 a 5 min) | `app/e2e-api/`, `.github/workflows/e2e-api.yml` | login, cadastro, treino, dieta, registro, navegação, permissão e isolamento | em andamento |
-| P7 | Instruções do Claude e do Codex no mesmo fluxo | `~/.claude/CLAUDE.md`, `AGENTS.md`, `docs/regras/codex.md` | sem regra mandando abrir o máximo de agentes | em andamento |
+| P4 | Exportar o Expo uma vez por execução, cache do Chromium, partes do e2e por duração | `.github/workflows/e2e.yml`, `app/playwright.config.ts` | um export por run; nenhum spec fora | implementado, falta a CI provar |
+| P5 | `mvn verify` em grupos paralelos balanceados | `.github/workflows/deploy.yml`, `api/pom.xml` | nenhuma classe de teste fora; todas as verificações de hoje mantidas | implementado, falta a CI provar |
+| P6 | Regressão rápida com API real (3 a 5 min) | `app/e2e-api/`, `.github/workflows/e2e-api.yml` | login, cadastro, treino, dieta, registro, navegação, permissão e isolamento | implementado, falta a CI provar |
+| P7 | Instruções do Claude, do Codex e do Antigravity no mesmo fluxo | `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`, `AGENTS.md`, `docs/regras/codex.md` | sem regra mandando abrir o máximo de agentes | feito (775aa26d8; falta entrar na `main`) |
 | P8 | Testes intermitentes | `app/e2e` | PR #523 verde; instabilidade nova vira passo aqui | em andamento |
 
 ## Fluxo de entrega
