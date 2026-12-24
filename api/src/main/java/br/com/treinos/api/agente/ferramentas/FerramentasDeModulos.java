@@ -105,7 +105,7 @@ class FerramentasDeModulos implements GrupoDeFerramentas {
                         {"type":"object","properties":{"alunoId":{"type":"string"}},"required":["alunoId"]}""",
                         () -> AcessoAtual.pode("ALUNO_LER"), this::gamificacaoDoAluno),
                 new FerramentaDoAgente("ver_desafios",
-                        "Desafios da comunidade (os em andamento primeiro), com prêmio, datas, participantes e o topo do placar.",
+                        "Campeonatos da comunidade (os em andamento primeiro), com prêmio, datas, participantes e o topo do placar.",
                         SEM_PARAMETROS, () -> AcessoAtual.pode("TREINO_LER"), this::verDesafios),
                 new FerramentaDoAgente("ver_retornos_de_interessados",
                         "Retornos pendentes de interessados (quem virar aluno), do mais antigo ao mais novo: nome, data, responsável e "

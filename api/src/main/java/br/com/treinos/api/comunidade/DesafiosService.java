@@ -7,11 +7,16 @@ import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.auth.UsuarioRepository;
+import br.com.treinos.api.biblioteca.Exercicio;
+import br.com.treinos.api.biblioteca.ExercicioRepository;
 import br.com.treinos.api.comunidade.ComunidadeDesafio.Situacao;
 import br.com.treinos.api.comunidade.dto.ComunidadeDtos.Colocado;
 import br.com.treinos.api.comunidade.dto.ComunidadeDtos.DesafioExportado;
 import br.com.treinos.api.comunidade.dto.ComunidadeDtos.DesafioRequest;
 import br.com.treinos.api.comunidade.dto.ComunidadeDtos.DesafioResponse;
+import br.com.treinos.api.comunidade.dto.ComunidadeDtos.MarcaDoDesafio;
+import br.com.treinos.api.comunidade.dto.ComunidadeDtos.MedalhaResponse;
+import br.com.treinos.api.comunidade.dto.ComunidadeDtos.TentativaExportada;
 import br.com.treinos.api.execucao.AlunoAppService;
 import br.com.treinos.api.notificacoes.NotificacaoService;
 import br.com.treinos.api.security.UsuarioAutenticado;
@@ -40,12 +45,14 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Desafios da comunidade: adesão voluntária, um ponto por treino concluído (dia e sessão; sem descartados nem só-guia) feito no
- * período e a partir do dia da adesão, empate na mesma colocação e 48 h de tolerância para sincronizar. Até congelar, o placar é
- * calculado a cada leitura; depois vale o gravado. Só a equipe e quem aderiu veem nomes, e o aluno vê o colega pelo nome que a
- * Comunidade já mostra ({@link NomeExibido}); o membro da equipe travado nos próprios alunos ({@link AlunosDoEscopo}) vê os demais
- * do mesmo jeito. Nada de carga, peso ou outro dado. O prêmio é só texto. Título, prêmio e nomes nunca vão a log, auditoria nem
- * notificação.
+ * Campeonatos da comunidade ("desafios" no código e nas rotas), com adesão voluntária, empate na mesma colocação e prêmio só em
+ * texto. {@code CONSTANCIA}: um ponto por treino concluído (dia e sessão; sem descartados nem só-guia) feito no período e a partir
+ * do dia da adesão, com 48 h de tolerância para sincronizar; fecha sozinha. {@code MARCA}: a melhor tentativa validada
+ * ({@link TentativasService}), com placar que pode ficar escondido e classificação por sexo; só maiores de idade, e quem encerra é
+ * o treinador. Até congelar, o placar é calculado a cada leitura; depois vale o gravado. Só a equipe e quem aderiu veem nomes, e o
+ * aluno vê o colega pelo nome que a Comunidade já mostra ({@link NomeExibido}); o membro da equipe travado nos próprios alunos
+ * ({@link AlunosDoEscopo}) vê os demais do mesmo jeito. Fora a marca do próprio campeonato, nada de carga, peso ou outro dado.
+ * Título, prêmio e nomes nunca vão a log, auditoria nem notificação.
  */
 @Service
 @Transactional
@@ -58,6 +65,9 @@ public class DesafiosService {
     static final int DIAS_MAXIMOS = 366;
     private static final String ENTIDADE = "COMUNIDADE_DESAFIO";
     private static final String DESTINO_DO_ALUNO = "/aluno/comunidade?aba=desafios";
+    // Pelo nome já exibido: ordenar pelo completo revelaria a ordem dos sobrenomes.
+    private static final Comparator<Colocado> ORDEM_DO_PLACAR = Comparator.comparingInt(Colocado::posicao)
+            .thenComparing(Colocado::nome, String.CASE_INSENSITIVE_ORDER);
 
     private final ComunidadeDesafioRepository desafios;
     private final ComunidadeDesafioParticipanteRepository participantes;
@@ -69,11 +79,20 @@ public class DesafiosService {
     private final NotificacaoService notificacoes;
     private final Auditoria auditoria;
     private final AlunosDoEscopo escopo;
+    private final CampeonatoTentativaRepository tentativas;
+    private final CampeonatoMedalhaRepository medalhas;
+    private final ExercicioRepository exercicios;
+    private final TentativasService envios;
 
     public DesafiosService(ComunidadeDesafioRepository desafios, ComunidadeDesafioParticipanteRepository participantes,
                            AlunoRepository alunos, ComunidadePodRepository pods, SessaoConcluidaRepository sessoes,
                            ComunidadeMuralPostRepository posts, UsuarioRepository usuarios, NotificacaoService notificacoes,
-                           Auditoria auditoria, AlunosDoEscopo escopo) {
+                           Auditoria auditoria, AlunosDoEscopo escopo, CampeonatoTentativaRepository tentativas,
+                           CampeonatoMedalhaRepository medalhas, ExercicioRepository exercicios, TentativasService envios) {
+        this.tentativas = tentativas;
+        this.medalhas = medalhas;
+        this.exercicios = exercicios;
+        this.envios = envios;
         this.desafios = desafios;
         this.participantes = participantes;
         this.alunos = alunos;
@@ -136,10 +155,13 @@ public class DesafiosService {
             throw invalido(List.of(new ApiError.FieldError("fim", "O término já passou.")));
         }
         d.publicar(eu.usuarioId());
-        chamarNoMural(d, "Novo desafio: " + d.getTitulo() + ". Veja as regras e participe na aba Desafios.");
+        chamarNoMural(d, "Novo campeonato: " + d.getTitulo() + ". Veja as regras e participe na aba Campeonatos.");
+        LocalDate hoje = hoje();
+        // Só quem pode participar: no de marca, menor de idade fica de fora do aviso.
         alunos.findByAtivoTrueOrderByNomeAsc().stream()
-                .filter(a -> d.getPodId() == null || d.getPodId().equals(a.getPodId()))
-                .forEach(a -> notificacoes.registrarParaAluno(d.getConsultoriaId(), a.getId(), "DESAFIO", "Novo desafio",
+                .filter(a -> (d.getPodId() == null || d.getPodId().equals(a.getPodId()))
+                        && (!d.ehMarca() || RegrasDoPerfil.maiorDeIdade(a.getDataNascimento(), hoje)))
+                .forEach(a -> notificacoes.registrarParaAluno(d.getConsultoriaId(), a.getId(), "DESAFIO", "Novo campeonato",
                         "Abra a Comunidade para ver e participar.", DESTINO_DO_ALUNO, id.toString()));
         auditoria.registrarEvento("DESAFIO_PUBLICADO", ENTIDADE, id, "Publicou um desafio da comunidade.");
         return um(d);
@@ -148,7 +170,7 @@ public class DesafiosService {
     public DesafioResponse cancelar(UUID id) {
         ComunidadeDesafio d = travar(id);
         if (d.getPublicadoEm() == null || d.getEncerradoEm() != null) {
-            throw new ConflictException("Este desafio não pode ser cancelado.", "DESAFIO_SITUACAO");
+            throw new ConflictException("Este campeonato não pode ser cancelado.", "DESAFIO_SITUACAO");
         }
         if (d.getCanceladoEm() == null) {
             d.cancelar();
@@ -182,7 +204,8 @@ public class DesafiosService {
 
     // ---- Adesão (sempre o aluno da sessão) ----
 
-    public void participar(UUID id, UsuarioAutenticado eu) {
+    /** Na Marca, só maior de idade e com o aceite das regras; {@code aderiuEm} é o instante do aceite. */
+    public void participar(UUID id, UsuarioAutenticado eu, Boolean aceitouRegras) {
         Aluno aluno = aluno(AlunoAppService.alunoDaSessao(eu));
         ComunidadeDesafio d = doAluno(id, aluno);
         if (participantes.findByDesafioIdAndAlunoId(id, aluno.getId()).isPresent()) {
@@ -190,7 +213,14 @@ public class DesafiosService {
         }
         Situacao s = d.situacao(hoje());
         if (s != Situacao.AGENDADO && s != Situacao.EM_ANDAMENTO) {
-            throw new ConflictException("Este desafio não aceita mais participantes.", "DESAFIO_ENCERRADO");
+            throw new ConflictException("Este campeonato não aceita mais participantes.", "DESAFIO_ENCERRADO");
+        }
+        if (d.ehMarca()) {
+            exigirMaioridade(aluno);
+            if (!Boolean.TRUE.equals(aceitouRegras)) {
+                throw new ValidacaoException("Leia e aceite as regras para se inscrever.", "CAMPEONATO_REGRAS",
+                        List.of(new ApiError.FieldError("aceitouRegras", "Aceite as regras do campeonato.")));
+            }
         }
         participantes.save(new ComunidadeDesafioParticipante(id, aluno.getId()));
     }
@@ -199,9 +229,13 @@ public class DesafiosService {
         Aluno aluno = aluno(AlunoAppService.alunoDaSessao(eu));
         ComunidadeDesafio d = doAluno(id, aluno);
         if (d.getEncerradoEm() != null) {
-            throw new ConflictException("O resultado deste desafio já foi fechado.", "DESAFIO_ENCERRADO");
+            throw new ConflictException("O resultado deste campeonato já foi fechado.", "DESAFIO_ENCERRADO");
         }
-        participantes.findByDesafioIdAndAlunoId(id, aluno.getId()).ifPresent(participantes::delete);
+        participantes.findByDesafioIdAndAlunoId(id, aluno.getId()).ifPresent(p -> {
+            participantes.delete(p);
+            // O que já foi decidido fica: sair e voltar não zera o limite de tentativas.
+            envios.descartarPendentes(id, aluno.getId());
+        });
     }
 
     // ---- Apuração ----
@@ -219,7 +253,7 @@ public class DesafiosService {
     public boolean encerrar(UUID id, Instant agora) {
         travarPod(id);
         ComunidadeDesafio d = travar(id);
-        if (d.getEncerradoEm() != null || d.getCanceladoEm() != null || agora.isBefore(d.sincronizaAte())) {
+        if (d.ehMarca() || d.getEncerradoEm() != null || d.getCanceladoEm() != null || agora.isBefore(d.sincronizaAte())) {
             return false;
         }
         List<ComunidadeDesafioParticipante> todos = participantes.findByDesafioIdIn(List.of(id));
@@ -228,19 +262,91 @@ public class DesafiosService {
         Map<UUID, Integer> pontos = contar(d, elegiveis);
         elegiveis.forEach(p -> p.congelar(pontos.get(p.getAlunoId()), posicao(pontos, p.getAlunoId())));
         d.encerrar(agora);
-        chamarNoMural(d, "O desafio " + d.getTitulo() + " terminou. O resultado está na aba Desafios.");
-        elegiveis.forEach(p -> notificacoes.registrarParaAluno(d.getConsultoriaId(), p.getAlunoId(), "DESAFIO_RESULTADO",
-                "Desafio encerrado", "O resultado está na Comunidade.", DESTINO_DO_ALUNO, id.toString()));
+        anunciarResultado(d, elegiveis);
         return true;
+    }
+
+    /**
+     * O treinador encerra o campeonato de marca depois do fim, com a fila zerada: congela marcas e colocações, grava as medalhas de 1º
+     * a 3º (pela categoria de quem tem, quando separa por sexo) e avisa no mural e no sino. Repetir devolve o mesmo.
+     */
+    public DesafioResponse encerrarMarca(UUID id) {
+        travarPod(id);
+        ComunidadeDesafio d = travar(id);
+        if (!d.ehMarca() || d.getPublicadoEm() == null || d.getCanceladoEm() != null) {
+            throw new ConflictException("Este campeonato não pode ser encerrado.", "DESAFIO_SITUACAO");
+        }
+        if (d.getEncerradoEm() != null) {
+            return um(d);
+        }
+        if (!RegrasDoCampeonato.podeEncerrar(Instant.now(), d.getFim())) {
+            throw new ConflictException("O campeonato só pode ser encerrado alguns minutos depois do fim do último dia.",
+                    "CAMPEONATO_EM_ANDAMENTO");
+        }
+        List<CampeonatoTentativa> doCampeonato = tentativas.findByDesafioIdInOrderByCriadaEmAsc(List.of(id));
+        long pendentes = doCampeonato.stream().filter(t -> t.getSituacao() == CampeonatoTentativa.Situacao.AGUARDANDO).count();
+        if (pendentes > 0) {
+            throw new ConflictException(pendentes == 1 ? "Falta validar 1 tentativa antes de encerrar."
+                    : "Faltam validar " + pendentes + " tentativas antes de encerrar.", "TENTATIVAS_PENDENTES");
+        }
+        envios.descartarPendentes(id, null);
+        List<ComunidadeDesafioParticipante> todos = participantes.findByDesafioIdIn(List.of(id));
+        Map<UUID, Aluno> porId = alunosDe(todos);
+        List<ComunidadeDesafioParticipante> elegiveis = todos.stream().filter(p -> elegivel(d, porId.get(p.getAlunoId()))).toList();
+        Classificacao c = classificar(d, elegiveis, porId, doCampeonato);
+        for (ComunidadeDesafioParticipante p : elegiveis) {
+            UUID alunoId = p.getAlunoId();
+            RegrasDoCampeonato.Marca marca = c.marcas().get(alunoId);
+            if (marca == null) {
+                continue;
+            }
+            String categoria = c.categorias().get(alunoId);
+            Integer naCategoria = c.naCategoria().get(alunoId);
+            p.congelarMarca(c.geral().get(alunoId), categoria, naCategoria, marca);
+            int colocacao = categoria == null ? c.geral().get(alunoId) : naCategoria;
+            if (colocacao <= 3) {
+                medalhas.save(new CampeonatoMedalha(alunoId, d, colocacao, categoria == null ? "GERAL" : categoria));
+            }
+        }
+        d.encerrar(Instant.now());
+        anunciarResultado(d, elegiveis);
+        auditoria.registrarEvento("CAMPEONATO_ENCERRADO", ENTIDADE, id, "Encerrou um campeonato de marca.");
+        return um(d);
+    }
+
+    /** Sem nomes no mural nem no sino: o texto ficaria depois de o aluno ser anonimizado. */
+    private void anunciarResultado(ComunidadeDesafio d, List<ComunidadeDesafioParticipante> elegiveis) {
+        chamarNoMural(d, "O campeonato " + d.getTitulo() + " terminou. O resultado está na aba Campeonatos.");
+        elegiveis.forEach(p -> notificacoes.registrarParaAluno(d.getConsultoriaId(), p.getAlunoId(), "DESAFIO_RESULTADO",
+                "Campeonato encerrado", "O resultado está na Comunidade.", DESTINO_DO_ALUNO, d.getId().toString()));
     }
 
     /** Exportação do aluno (LGPD): os desafios a que ele aderiu; nada de colega. */
     @Transactional(readOnly = true)
     public List<DesafioExportado> exportarDoAluno(UUID alunoId) {
         return participantes.findByAlunoIdOrderByAderiuEmDesc(alunoId).stream()
-                .map(p -> new DesafioExportado(desafios.findById(p.getDesafioId()).orElseThrow().getTitulo(), p.getAderiuEm(),
-                        p.getTreinos(), p.getPosicao()))
+                .map(p -> {
+                    ComunidadeDesafio d = desafios.findById(p.getDesafioId()).orElseThrow();
+                    return new DesafioExportado(d.getTitulo(), p.getAderiuEm(), p.getTreinos(), p.getPosicao(), d.getTipo().name(),
+                            p.isMostrarVideo());
+                })
                 .toList();
+    }
+
+    /** Exportação do aluno (LGPD): as tentativas dele, sem o vídeo; inclui as de campeonato de que saiu. */
+    @Transactional(readOnly = true)
+    public List<TentativaExportada> exportarTentativas(UUID alunoId) {
+        return tentativas.findByAlunoIdOrderByCriadaEmAsc(alunoId).stream()
+                .map(t -> new TentativaExportada(desafios.findById(t.getDesafioId()).orElseThrow().getTitulo(), t.getCargaKg(),
+                        t.getRepeticoes(), t.getCargaValidadaKg(), t.getRepeticoesValidadas(), t.getSituacao().name(),
+                        t.getMotivo() == null ? null : t.getMotivo().name(), t.getObservacao(), t.getEnviadaEm(), t.getDecididaEm()))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<MedalhaResponse> medalhasDo(UUID alunoId) {
+        return medalhas.findByAlunoIdOrderByDataDescTituloAsc(alunoId).stream()
+                .map(m -> new MedalhaResponse(m.getTitulo(), m.getData(), m.getPosicao(), m.getCategoria())).toList();
     }
 
     // ---- Interno ----
@@ -257,24 +363,104 @@ public class DesafiosService {
         Map<UUID, List<ComunidadeDesafioParticipante>> porDesafio = participantes
                 .findByDesafioIdIn(lista.stream().map(ComunidadeDesafio::getId).toList()).stream()
                 .collect(Collectors.groupingBy(ComunidadeDesafioParticipante::getDesafioId));
+        List<UUID> deMarca = lista.stream().filter(ComunidadeDesafio::ehMarca).map(ComunidadeDesafio::getId).toList();
+        Map<UUID, List<CampeonatoTentativa>> enviadas = deMarca.isEmpty() ? Map.of()
+                : tentativas.findByDesafioIdInOrderByCriadaEmAsc(deMarca).stream()
+                        .collect(Collectors.groupingBy(CampeonatoTentativa::getDesafioId));
         Map<UUID, Aluno> porId = alunosDe(porDesafio.values().stream().flatMap(List::stream).toList());
         Set<UUID> nomeCompleto = alunoId == null ? escopo.alcancaveis(porId.keySet()) : Set.of();
         Map<UUID, String> grupos = pods.findAllById(lista.stream().map(ComunidadeDesafio::getPodId).filter(Objects::nonNull).toList())
                 .stream().collect(Collectors.toMap(ComunidadePod::getId, ComunidadePod::getNome));
         LocalDate hoje = hoje();
+        Aluno eu = alunoId == null ? null : aluno(alunoId);
         return lista.stream().map(d -> {
             Situacao situacao = d.situacao(hoje);
+            boolean marca = d.ehMarca();
+            boolean equipe = alunoId == null;
             List<ComunidadeDesafioParticipante> todos = porDesafio.getOrDefault(d.getId(), List.of());
-            boolean participando = alunoId != null && todos.stream().anyMatch(p -> p.getAlunoId().equals(alunoId));
+            ComunidadeDesafioParticipante meu = todos.stream().filter(p -> p.getAlunoId().equals(alunoId)).findFirst().orElse(null);
+            // Encerrada, a Marca mantém quem se inscreveu e não marcou; a Constância congelou uma linha por pessoa da turma.
             List<ComunidadeDesafioParticipante> contados = todos.stream()
-                    .filter(p -> situacao == Situacao.ENCERRADO ? p.getPosicao() != null : elegivel(d, porId.get(p.getAlunoId())))
+                    .filter(p -> situacao == Situacao.ENCERRADO ? marca || p.getPosicao() != null
+                            : elegivel(d, porId.get(p.getAlunoId())))
                     .toList();
-            boolean comPlacar = (alunoId == null || participando) && situacao != Situacao.CANCELADO && situacao != Situacao.RASCUNHO;
+            boolean comPlacar = (equipe || meu != null) && situacao != Situacao.CANCELADO && situacao != Situacao.RASCUNHO
+                    && (equipe || !d.isPlacarEscondido() || situacao == Situacao.ENCERRADO);
+            List<CampeonatoTentativa> doCampeonato = enviadas.getOrDefault(d.getId(), List.of());
+            List<Colocado> colocados = !comPlacar ? List.of()
+                    : marca ? placarDaMarca(d, contados, porId, alunoId, nomeCompleto, doCampeonato)
+                    : placar(d, contados, porId, alunoId, nomeCompleto);
+            MarcaDoDesafio regras = !marca ? null : new MarcaDoDesafio(d.getExercicioId(), d.getExercicioNome(), d.getCriterio().name(),
+                    d.getCargaDefinidaKg(), d.getTentativasMaximas(), d.isPlacarEscondido(), d.isSeparaPorSexo());
+            boolean paraOAluno = marca && !equipe;
+            boolean aberta = situacao != Situacao.ENCERRADO && situacao != Situacao.CANCELADO;
             return new DesafioResponse(d.getId(), d.getTitulo(), d.getDescricao(), d.getPremio(), d.getEmpate(), d.getInicio(),
                     d.getFim(), d.sincronizaAte(), d.getPodId(), d.getPodId() == null ? null : grupos.get(d.getPodId()),
-                    situacao.name(), contados.size(), participando,
-                    comPlacar ? placar(d, contados, porId, alunoId, nomeCompleto) : List.of(), d.getPremioEntregueEm(), d.getRevisao());
+                    situacao.name(), contados.size(), meu != null, colocados, d.getPremioEntregueEm(), d.getRevisao(),
+                    d.getTipo().name(), regras,
+                    paraOAluno ? RegrasDoPerfil.maiorDeIdade(eu.getDataNascimento(), hoje) : null,
+                    (paraOAluno && meu != null) ? meu.isMostrarVideo() : null,
+                    paraOAluno ? doCampeonato.stream().filter(t -> t.getAlunoId().equals(alunoId)).map(TentativasService::resposta)
+                            .toList() : null,
+                    marca && equipe ? (int) doCampeonato.stream()
+                            .filter(t -> aberta && t.getSituacao() == CampeonatoTentativa.Situacao.AGUARDANDO).count() : null,
+                    marca && equipe && d.isSeparaPorSexo() ? (int) contados.stream()
+                            .filter(p -> RegrasDoCampeonato.categoria(porId.get(p.getAlunoId()).getSexo()) == null).count() : null);
         }).toList();
+    }
+
+    /** Marca e colocação de cada um (por aluno): quem não tem tentativa validada fica de fora do placar. */
+    private record Classificacao(Map<UUID, RegrasDoCampeonato.Marca> marcas, Map<UUID, Integer> geral, Map<UUID, String> categorias,
+                                 Map<UUID, Integer> naCategoria) {}
+
+    private static Classificacao classificar(ComunidadeDesafio d, List<ComunidadeDesafioParticipante> quem, Map<UUID, Aluno> porId,
+                                             List<CampeonatoTentativa> doCampeonato) {
+        Map<UUID, List<RegrasDoCampeonato.Marca>> validadas = doCampeonato.stream()
+                .filter(t -> t.getSituacao() == CampeonatoTentativa.Situacao.VALIDADA)
+                .collect(Collectors.groupingBy(CampeonatoTentativa::getAlunoId,
+                        Collectors.mapping(CampeonatoTentativa::marca, Collectors.toList())));
+        Map<UUID, RegrasDoCampeonato.Marca> marcas = new HashMap<>();
+        quem.forEach(p -> RegrasDoCampeonato.melhor(d.getCriterio(), validadas.getOrDefault(p.getAlunoId(), List.of()))
+                .ifPresent(m -> marcas.put(p.getAlunoId(), m)));
+        Map<UUID, String> categorias = new HashMap<>();
+        if (d.isSeparaPorSexo()) {
+            marcas.keySet().forEach(id -> {
+                String categoria = RegrasDoCampeonato.categoria(porId.get(id).getSexo());
+                if (categoria != null) {
+                    categorias.put(id, categoria);
+                }
+            });
+        }
+        Map<UUID, Integer> naCategoria = new HashMap<>();
+        categorias.values().stream().distinct().forEach(categoria -> naCategoria.putAll(RegrasDoCampeonato.posicoes(d.getCriterio(),
+                marcas.entrySet().stream().filter(e -> categoria.equals(categorias.get(e.getKey())))
+                        .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue)))));
+        return new Classificacao(marcas, RegrasDoCampeonato.posicoes(d.getCriterio(), marcas), categorias, naCategoria);
+    }
+
+    private List<Colocado> placarDaMarca(ComunidadeDesafio d, List<ComunidadeDesafioParticipante> contados, Map<UUID, Aluno> porId,
+                                         UUID alunoId, Set<UUID> nomeCompleto, List<CampeonatoTentativa> doCampeonato) {
+        boolean congelado = d.getEncerradoEm() != null;
+        Classificacao c = congelado ? null : classificar(d, contados, porId, doCampeonato);
+        Set<UUID> comVideo = doCampeonato.stream().filter(t -> t.getVideoId() != null).map(CampeonatoTentativa::getId)
+                .collect(Collectors.toSet());
+        return contados.stream()
+                .filter(p -> congelado ? p.getPosicao() != null : c.marcas().containsKey(p.getAlunoId()))
+                .map(p -> {
+                    UUID quem = p.getAlunoId();
+                    Aluno a = porId.get(quem);
+                    boolean voce = quem.equals(alunoId);
+                    RegrasDoCampeonato.Marca m = congelado
+                            ? new RegrasDoCampeonato.Marca(p.getMarcaTentativaId(), p.getMarcaCargaKg(), p.getMarcaRepeticoes())
+                            : c.marcas().get(quem);
+                    boolean video = comVideo.contains(m.tentativaId())
+                            && (alunoId == null || voce || (p.isMostrarVideo() && a.isAtivo() && !a.isAnonimizado()));
+                    return new Colocado(congelado ? p.getPosicao() : c.geral().get(quem), nome(a, !nomeCompleto.contains(quem)), null,
+                            voce, m.cargaKg(), m.repeticoes(), congelado ? p.getCategoria() : c.categorias().get(quem),
+                            congelado ? p.getPosicaoCategoria() : c.naCategoria().get(quem), video ? m.tentativaId() : null);
+                })
+                .sorted(ORDEM_DO_PLACAR)
+                .toList();
     }
 
     private List<Colocado> placar(ComunidadeDesafio d, List<ComunidadeDesafioParticipante> contados, Map<UUID, Aluno> porId,
@@ -286,9 +472,8 @@ public class DesafiosService {
                         congelado ? p.getPosicao() : posicao(pontos, p.getAlunoId()),
                         nome(porId.get(p.getAlunoId()), !nomeCompleto.contains(p.getAlunoId())),
                         congelado ? p.getTreinos() : pontos.get(p.getAlunoId()),
-                        p.getAlunoId().equals(alunoId)))
-                // Pelo nome já exibido: ordenar pelo completo revelaria a ordem dos sobrenomes.
-                .sorted(Comparator.comparingInt(Colocado::posicao).thenComparing(Colocado::nome, String.CASE_INSENSITIVE_ORDER))
+                        p.getAlunoId().equals(alunoId), null, null, null, null, null))
+                .sorted(ORDEM_DO_PLACAR)
                 .toList();
     }
 
@@ -324,9 +509,18 @@ public class DesafiosService {
         return a.isAnonimizado() ? "Membro" : NomeExibido.paraColegas(a.getExibicaoDoNome(), a.getNome(), a.getApelido());
     }
 
-    /** Na turma hoje: ativo, não anonimizado e, no desafio de grupo, ainda no grupo. */
-    private static boolean elegivel(ComunidadeDesafio d, Aluno a) {
-        return a.isAtivo() && !a.isAnonimizado() && (d.getPodId() == null || d.getPodId().equals(a.getPodId()));
+    /** Na turma hoje: ativo, não anonimizado, no desafio de grupo ainda no grupo e, na Marca, maior de idade. */
+    static boolean elegivel(ComunidadeDesafio d, Aluno a) {
+        return a.isAtivo() && !a.isAnonimizado() && (d.getPodId() == null || d.getPodId().equals(a.getPodId()))
+                && (!d.ehMarca() || RegrasDoPerfil.maiorDeIdade(a.getDataNascimento(), hoje()));
+    }
+
+    /** A mensagem fala da regra, nunca da idade de quem pede. */
+    static void exigirMaioridade(Aluno a) {
+        if (!RegrasDoPerfil.maiorDeIdade(a.getDataNascimento(), hoje())) {
+            throw new ConflictException("Para participar, é preciso ter 18 anos ou mais e a data de nascimento no cadastro. "
+                    + "Fale com seu treinador.", "CAMPEONATO_SO_MAIORES");
+        }
     }
 
     private Map<UUID, Aluno> alunosDe(List<ComunidadeDesafioParticipante> lista) {
@@ -338,7 +532,7 @@ public class DesafiosService {
         return alunos.findById(id).orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado."));
     }
 
-    private static boolean visivel(ComunidadeDesafio d, Aluno a) {
+    static boolean visivel(ComunidadeDesafio d, Aluno a) {
         return d.getPublicadoEm() != null && (d.getPodId() == null || d.getPodId().equals(a.getPodId()));
     }
 
@@ -394,10 +588,34 @@ public class DesafiosService {
         String descricao = limpo(r.descricao());
         String premio = limpo(r.premio());
         String empate = limpo(r.empate());
+        ComunidadeDesafio.Tipo tipo = limpo(r.tipo()).isEmpty() ? ComunidadeDesafio.Tipo.CONSTANCIA
+                : da(ComunidadeDesafio.Tipo.values(), r.tipo());
+        boolean marca = tipo == ComunidadeDesafio.Tipo.MARCA;
         conferir(erros, "titulo", titulo, TITULO_MAXIMO, true);
-        conferir(erros, "descricao", descricao, DESCRICAO_MAXIMA, false);
+        conferir(erros, "descricao", descricao, DESCRICAO_MAXIMA, marca);
         conferir(erros, "premio", premio, TEXTO_MAXIMO, true);
-        conferir(erros, "empate", empate, TEXTO_MAXIMO, true);
+        conferir(erros, "empate", empate, TEXTO_MAXIMO, !marca);
+        if (tipo == null) {
+            erros.add(new ApiError.FieldError("tipo", "Escolha constância ou marca."));
+        }
+        RegrasDoCampeonato.Criterio criterio = marca ? da(RegrasDoCampeonato.Criterio.values(), r.criterio()) : null;
+        boolean porRepeticoes = criterio == RegrasDoCampeonato.Criterio.REPETICOES;
+        Integer maximas = !marca ? null
+                : r.tentativasMaximas() == null ? Integer.valueOf(RegrasDoCampeonato.TENTATIVAS_PADRAO) : r.tentativasMaximas();
+        if (marca) {
+            if (r.exercicioId() == null) {
+                erros.add(new ApiError.FieldError("exercicioId", "Escolha o exercício."));
+            }
+            if (criterio == null) {
+                erros.add(new ApiError.FieldError("criterio", "Escolha o que vale: maior carga ou mais repetições."));
+            }
+            if (porRepeticoes && !RegrasDoCampeonato.cargaValida(r.cargaDefinidaKg())) {
+                erros.add(new ApiError.FieldError("cargaDefinidaKg", "Informe a carga em kg, de 0 a 999,99."));
+            }
+            if (maximas < 1 || maximas > RegrasDoCampeonato.TENTATIVAS_MAXIMO) {
+                erros.add(new ApiError.FieldError("tentativasMaximas", "Use de 1 a " + RegrasDoCampeonato.TENTATIVAS_MAXIMO + "."));
+            }
+        }
         if (r.inicio() == null) {
             erros.add(new ApiError.FieldError("inicio", "Informe o início."));
         }
@@ -412,7 +630,21 @@ public class DesafiosService {
         if (r.podId() != null && pods.findById(r.podId()).isEmpty()) {
             throw new NaoEncontradoException("Pod não encontrado.");
         }
+        String exercicio = !marca ? null : exercicios.findById(r.exercicioId()).filter(Exercicio::isAtivo).map(Exercicio::getNome)
+                .orElseThrow(() -> new NaoEncontradoException("Exercício não encontrado."));
         d.preencher(titulo, descricao.isEmpty() ? null : descricao, premio, empate, r.inicio(), r.fim(), r.podId());
+        d.preencherMarca(tipo, marca ? r.exercicioId() : null, exercicio, criterio, porRepeticoes ? r.cargaDefinidaKg() : null, maximas,
+                marca && Boolean.TRUE.equals(r.placarEscondido()), marca && Boolean.TRUE.equals(r.separaPorSexo()));
+    }
+
+    /** O valor do enum com aquele nome, ou nulo. */
+    private static <E extends Enum<E>> E da(E[] valores, String nome) {
+        for (E e : valores) {
+            if (e.name().equals(nome)) {
+                return e;
+            }
+        }
+        return null;
     }
 
     private static String limpo(String valor) {
@@ -428,7 +660,7 @@ public class DesafiosService {
     }
 
     private static ValidacaoException invalido(List<ApiError.FieldError> erros) {
-        return new ValidacaoException("Confira o desafio.", "DESAFIO_INVALIDO", erros);
+        return new ValidacaoException("Confira o campeonato.", "DESAFIO_INVALIDO", erros);
     }
 
     private static LocalDate hoje() {

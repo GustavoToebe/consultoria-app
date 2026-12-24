@@ -36,7 +36,7 @@ export default function ComunidadeTreinador() {
   // TREINO_LER. A API confere de novo.
   const podePublicar = pode('COMUNIDADE_MODERAR');
   // A aba mora no endereço (`?aba=`). `setParams` e não `push`: o push remonta a tela e perderia a busca e os filtros.
-  const { aba: abaPedida } = useLocalSearchParams<{ aba?: string }>();
+  const { aba: abaPedida, validar } = useLocalSearchParams<{ aba?: string; validar?: string }>();
   const aba: AbaComunidade = abaPedida === 'mural' || abaPedida === 'desafios' ? abaPedida : 'auloes';
   const setAba = (valor: AbaComunidade) => { if (valor !== aba) router.setParams({ aba: valor }); };
 
@@ -55,11 +55,12 @@ export default function ComunidadeTreinador() {
   };
 
   // Uma ação principal por vez, a da aba ativa, no cabeçalho (guia pág. 35); as configurações do mural ficam em segundo plano.
+  // Nos campeonatos a principal é "Validar vídeos" (na aba, quando há fila): criar vai na cor de ação.
   // Nos vídeos o "Coleções" saiu (D3, 19/11): criar, renomear, ordenar e excluir coleção é na própria aba.
   const acoes = !podePublicar ? undefined : aba === 'auloes' ? (
     <Botao rotulo="Novo vídeo" tipo="primario" Icone={Plus} aoTocar={() => videos.abrirNovoVideo()} />
   ) : aba === 'desafios' ? (
-    <Botao rotulo="Novo desafio" tipo="primario" Icone={Plus} aoTocar={() => setCriandoDesafio(true)} />
+    <Botao rotulo="Novo campeonato" tipo="acao" Icone={Plus} aoTocar={() => setCriandoDesafio(true)} />
   ) : (
     <>
       <Botao rotulo="Configurações do mural" tipo="secundario" Icone={Settings} aoTocar={() => mural.setConfigurando(true)} />
@@ -70,13 +71,13 @@ export default function ComunidadeTreinador() {
   return (
     <View style={estilos.raiz} onLayout={areaDosVideos.aoMedir}>
     <Tela bordas={['top']} folga={largo ? FOLGA_NO_PC : undefined}>
-      <Cabecalho titulo="Comunidade" descricao="Vídeos, mural e desafios do time." acoes={acoes} />
+      <Cabecalho titulo="Comunidade" descricao="Vídeos, mural e campeonatos do time." acoes={acoes} />
 
       <Abas<AbaComunidade>
         abas={[
           { valor: 'auloes', rotulo: 'Vídeos' },
           { valor: 'mural', rotulo: 'Mural' },
-          { valor: 'desafios', rotulo: 'Desafios' },
+          { valor: 'desafios', rotulo: 'Campeonatos' },
         ]}
         ativa={aba}
         aoMudar={setAba}
@@ -93,7 +94,7 @@ export default function ComunidadeTreinador() {
       ) : null}
 
       {aba === 'desafios' ? (
-        <AbaDesafios podeGerir={podePublicar} grupos={mural.grupos.dados ?? []} criando={criandoDesafio}
+        <AbaDesafios podeGerir={podePublicar} grupos={mural.grupos.dados ?? []} criando={criandoDesafio} validarAoAbrir={validar === '1'}
           aoFecharCriacao={() => setCriandoDesafio(false)} aoCriar={() => setCriandoDesafio(true)} />
       ) : null}
 

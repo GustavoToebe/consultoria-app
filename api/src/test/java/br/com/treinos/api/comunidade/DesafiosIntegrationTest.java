@@ -220,7 +220,7 @@ class DesafiosIntegrationTest extends AbstractIntegrationTest {
         JsonNode fechado = equipe(id);
         assertThat(fechado.get("situacao").asString()).isEqualTo("ENCERRADO");
         assertThat(placar(fechado)).containsExactly("1 Ana Alfa Fictício 1", "2 Bia Beta Fictício 0");
-        assertThat(contar("select count(*) from comunidade_mural_post where texto like 'O desafio %' and consultoria_id = "
+        assertThat(contar("select count(*) from comunidade_mural_post where texto like 'O campeonato %' and consultoria_id = "
                 + "(select consultoria_id from aluno where id = ?)", alunos.getFirst())).isEqualTo(1);
         assertThat(contar("select count(*) from notificacao where tipo = 'DESAFIO_RESULTADO' and chave = ?", id)).isEqualTo(2);
         api.delete(ALUNO + "/" + id + "/participacao", logins.get(0), 409);
@@ -250,7 +250,7 @@ class DesafiosIntegrationTest extends AbstractIntegrationTest {
         assertThat(api.put(EQUIPE + "/" + id, admin, corpo(null), 409).get("codigo").asString()).isEqualTo("DESAFIO_PUBLICADO");
         api.delete(EQUIPE + "/" + id, admin, 409);
         assertThat(contar("select count(*) from notificacao where tipo = 'DESAFIO' and chave = ?", id)).isEqualTo(7);
-        assertThat(contar("select count(*) from comunidade_mural_post where texto like 'Novo desafio:%' and not fixado and "
+        assertThat(contar("select count(*) from comunidade_mural_post where texto like 'Novo campeonato:%' and not fixado and "
                 + "consultoria_id = (select consultoria_id from aluno where id = ?)", alunos.getFirst())).isEqualTo(1);
         assertThat(contar("select count(*) from auditoria where entidade_id = ?::uuid and resumo like '%constância%'", id)).isZero();
 
