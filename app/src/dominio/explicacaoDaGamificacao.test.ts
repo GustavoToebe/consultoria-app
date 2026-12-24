@@ -1,6 +1,6 @@
 import { constante, EMBLEMAS_DAS_REGRAS, PATENTES, REGRAS_DO_ALUNO, regrasDaEquipe } from '../../e2e/regrasDaGamificacao';
 import {
-  degraus, emblemasPorFamilia, fontesDeXp, regrasDasPatentes, regrasDaSemana, regrasDaSequencia, regrasDoRanking, resumoDeExemplo, semanaDeExemplo, tempoEstimado,
+  degraus, emblemasPorFamilia, EXEMPLO_DA_PATENTE, fontesDeXp, regrasDasPatentes, regrasDaSemana, regrasDaSequencia, regrasDoRanking, semanaDeExemplo, tempoEstimado,
   textoDeQuemGanhou, textoDosParticipantes, TREINOS_DA_SEMANA_DE_EXEMPLO,
 } from './explicacaoDaGamificacao';
 
@@ -43,13 +43,11 @@ describe('explicação da gamificação', () => {
     expect([0, 1, 2].map(textoDeQuemGanhou)).toEqual(['Ninguém ganhou ainda', '1 aluno ganhou', '2 alunos ganharam']);
   });
 
-  it('monta a prévia num degrau que existe, e nada sem patentes', () => {
-    const exemplo = resumoDeExemplo(regras)!;
-    expect(exemplo.patente).toEqual({ codigo: 'BRONZE', nome: 'Bronze', divisao: 2, inicio: 410, proximo: 580 });
-    expect(exemplo.xp).toBeGreaterThan(410);
-    expect(exemplo.xp).toBeLessThan(580);
+  it('o exemplo fixo usa uma divisão que existe, com o XP dentro dela', () => {
+    expect(degraus(PATENTES)).toContainEqual(EXEMPLO_DA_PATENTE.patente);
+    expect(EXEMPLO_DA_PATENTE.xp).toBeGreaterThan(EXEMPLO_DA_PATENTE.patente.inicio);
+    expect(EXEMPLO_DA_PATENTE.xp).toBeLessThan(EXEMPLO_DA_PATENTE.patente.proximo);
     expect(degraus(PATENTES).at(-1)?.proximo).toBeNull();
-    expect(resumoDeExemplo({ ...regras, patentes: [] })).toBeNull();
   });
 
   it('filtra os emblemas por família e raridade', () => {

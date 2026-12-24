@@ -1,5 +1,5 @@
 import type {
-  EmblemaDasRegras, FamiliaDoEmblema, PatenteDasRegras, PatenteDoAluno, Raridade, RegrasDaGamificacao, ResumoDaGamificacao, XpDasRegras,
+  EmblemaDasRegras, FaceDoEmblema, FamiliaDoEmblema, PatenteDasRegras, PatenteDoAluno, PosicaoDoMes, Raridade, RegrasDaGamificacao, XpDasRegras,
 } from '../api/gamificacaoTipos';
 import { NOME_DA_RARIDADE } from './gamificacao';
 
@@ -35,18 +35,14 @@ export function degraus(patentes: readonly PatenteDasRegras[]): PatenteDoAluno[]
   return todos.map((d, i) => ({ ...d, proximo: todos[i + 1]?.inicio ?? null }));
 }
 
-/** Aluno fictício da prévia do treinador, num degrau do meio (Bronze II), com o XP dentro dele. */
-export function resumoDeExemplo(regras: RegrasDaGamificacao): ResumoDaGamificacao | null {
-  const todos = degraus(regras.patentes);
-  const i = Math.min(4, todos.length - 1);
-  const patente = todos[i];
-  if (!patente) return null;
-  return {
-    ativa: true, rankingAtivo: true, patente, seguinte: todos[i + 1] ?? null,
-    xp: patente.inicio + Math.round(((patente.proximo ?? patente.inicio) - patente.inicio) / 3),
-    sequencia: { atual: 6, maior: 9, folgas: 1 }, participaDoRanking: false, podeParticipar: true, avisarEmblemas: true,
-  };
-}
+/** O exemplo fixo de "O que o aluno vê", só com dados fictícios. A divisão é uma das reais (`explicacaoDaGamificacao.test.ts` confere). */
+export const EXEMPLO_DA_PATENTE = { xp: 467, patente: { codigo: 'BRONZE', nome: 'Bronze', divisao: 2, inicio: 410, proximo: 580 } } as const satisfies { xp: number; patente: PatenteDoAluno };
+export const EXEMPLO_DOS_EMBLEMAS: readonly Pick<FaceDoEmblema, 'familia' | 'grau' | 'raridade'>[] = [
+  { familia: 'PRESENCA', grau: 1, raridade: 'COMUM' }, { familia: 'SEQUENCIA', grau: 2, raridade: 'RARO' }, { familia: 'RECORDE', grau: 3, raridade: 'EPICO' },
+];
+export const EXEMPLO_DO_RANKING: readonly PosicaoDoMes[] = [
+  { posicao: 1, nome: 'Aluno A', xp: 240, ehVoce: false }, { posicao: 2, nome: 'Aluno B', xp: 215, ehVoce: true }, { posicao: 3, nome: 'Aluno C', xp: 190, ehVoce: false },
+];
 
 export type FonteDeXp = 'TREINO' | 'PARCIAL' | 'SEMANA' | 'RECORDE' | 'EMBLEMA';
 

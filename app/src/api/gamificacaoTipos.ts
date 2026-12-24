@@ -85,7 +85,7 @@ export interface PatenteDasRegras {
   semanasEstimadas: number;
   total?: number | null;
   /** Nulo para a equipe = sem permissão de ver aluno. */
-  alunos?: { id: string; nome: string }[] | null;
+  alunos?: { id: string; nome: string; xp: number }[] | null;
 }
 
 export interface XpDasRegras {

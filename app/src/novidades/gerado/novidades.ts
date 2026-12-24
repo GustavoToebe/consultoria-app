@@ -3,6 +3,25 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2026-12-alunos-de-cada-patente",
+    "data": "2026-12-23",
+    "titulo": "Veja quem está perto de subir em cada patente",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Configurações",
+    "para": [
+      "COMUNIDADE_MODERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/configuracoes/gamificacao",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Configurações › Gamificação, toque numa patente: os alunos aparecem em linhas, com quanto falta para cada um subir, busca, ordem e filtro por divisão.",
+    "corpo": "- **Divisões como filtro:** toque em Ferro III, por exemplo, para ver só os alunos dela. Toque de novo para voltar a todos.\n- **Mais perto de subir:** a lista já vem nessa ordem. Você também pode ordenar por nome.\n- **Quase lá:** marca quem está a 20 XP ou menos da próxima divisão.\n- Toque na linha para abrir a ficha do aluno.",
+    "prs": []
+  },
+  {
     "id": "nov-2026-12-ajustes-no-treino-do-aluno",
     "data": "2026-12-16",
     "titulo": "Treino do aluno: última carga, carga de hoje e contagem de exercícios acertadas",
