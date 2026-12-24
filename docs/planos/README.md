@@ -11,6 +11,8 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 
 ## Planejamento de 21/12/2026
 
+- [Over do treinador: fontes, método e montagem de plano](over-do-treinador-24-12.md) · Planejando (24/12; aguarda o ok). Arquivos do treinador com citação, "Como eu trabalho", sugestões e treino e dieta em rascunho.
+- [Criador de posts](criador-de-posts-24-12.md) · Planejando (24/12; aguarda o ok). Quatro estilos, do tema ao carrossel, revisão antes de baixar e temas de hoje.
 - [Plano único dos 18 vídeos (E1 a E7)](videos-plano-unico-23-12.md) · Em andamento. Contagem de sessões, montagem sincronizada, acompanhamento ao vivo, relatório, importação, avaliações, inscrição, captação, agenda e editor de posts.
 - [Campeonatos](campeonatos.md) · Em andamento (branch `campeonatos-24-12`; API e telas prontas, esperando o lote). A aba Desafios vira Campeonatos: Constância (o desafio de hoje) ou Marca, com vídeo validado pela equipe, placar e medalhas.
 
