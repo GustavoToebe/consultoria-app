@@ -81,11 +81,11 @@ public class OfertaDeInscricaoService {
             throw new ConflictException("A oferta mudou em outro lugar. Recarregue e tente de novo.", "CONFLITO_EDICAO");
         }
         OfertaDeInscricao nova = ofertas.saveAndFlush(new OfertaDeInscricao(questionarioId,
-                atual == null ? 1 : atual.getVersao() + 1, usuarioId, dados(r, atual)));
+                atual == null ? 1 : atual.getVersao() + 1, usuarioId, dados(questionarioId, r, atual)));
         return resposta(questionarioId, nova);
     }
 
-    private OfertaDeInscricao.Dados dados(OfertaRequest r, OfertaDeInscricao atual) {
+    private OfertaDeInscricao.Dados dados(UUID questionarioId, OfertaRequest r, OfertaDeInscricao atual) {
         if (!r.ativa()) {
             return new OfertaDeInscricao.Dados(false, null, null, null, null, null, null, null, false, null, null, null);
         }
@@ -99,6 +99,11 @@ public class OfertaDeInscricaoService {
         if (r.validaAte() != null && r.validaAte().isBefore(PoliticaDeAcesso.hoje())) {
             throw invalida("validaAte", "Use uma data de hoje em diante.");
         }
+        long entradas = inscricoes.countByQuestionarioIdAndOfertaIdNotNull(questionarioId);
+        if (r.limiteEntradas() != null && r.limiteEntradas() <= entradas) {
+            throw invalida("limiteEntradas",
+                    "Use um número maior que as inscrições que já entraram (" + entradas + ") ou deixe sem limite.");
+        }
 
         // O modelo só se troca (ou se publica sozinho) por quem altera treino; sem mexer nele, a cópia aprovada continua.
         boolean mesmoModelo = atual != null && Objects.equals(atual.getModeloReceitaId(), r.modeloReceitaId())
@@ -106,6 +111,10 @@ public class OfertaDeInscricaoService {
         boolean publicar = r.modeloReceitaId() != null && r.publicarModelo();
         if (!mesmoModelo ? r.modeloReceitaId() != null : publicar != atual.isPublicarModelo()) {
             AcessoAtual.exigir("TREINO_ALTERAR");
+        }
+        // Publicar sozinho na aprovação é publicar: ligar, trocar o modelo ou atualizar a cópia exige quem publica.
+        if (publicar && (!mesmoModelo || !atual.isPublicarModelo())) {
+            AcessoAtual.exigir("TREINO_PUBLICAR");
         }
         String nome = null;
         String conteudo = null;
@@ -188,6 +197,6 @@ public class OfertaDeInscricaoService {
 
     OfertaPublica publica(OfertaDeInscricao o) {
         return new OfertaPublica(o.getCategoria(), o.getDescricao(), o.getDiasDeTeste(), o.getValidaAte(), plano(o),
-                o.getModeloReceitaId() != null, o.getAnamneseQuestionarioId() != null);
+                o.getModeloReceitaId() != null, o.getAnamneseQuestionarioId() != null, o.getVersao());
     }
 }

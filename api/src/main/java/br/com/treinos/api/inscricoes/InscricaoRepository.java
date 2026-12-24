@@ -51,8 +51,8 @@ public interface InscricaoRepository extends JpaRepository<Inscricao, UUID>, Jpa
     long countByQuestionarioIdAndOfertaIdNotNull(UUID questionarioId);
 
     /** O mesmo envio de oferta repetido há pouco (clique duplo ou voltar do navegador): não vira outra inscrição. */
-    boolean existsByQuestionarioIdAndWhatsappAndNomeAndOfertaIdNotNullAndCriadaEmAfter(UUID questionarioId, String whatsapp,
-                                                                                     String nome, Instant desde);
+    List<Inscricao> findByQuestionarioIdAndWhatsappAndNomeAndOfertaIdAndCriadaEmAfter(UUID questionarioId, String whatsapp,
+                                                                                     String nome, UUID ofertaId, Instant desde);
 
     /** Trava a inscrição: dois aceites (ou aceite e recusa) simultâneos ficam em série. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

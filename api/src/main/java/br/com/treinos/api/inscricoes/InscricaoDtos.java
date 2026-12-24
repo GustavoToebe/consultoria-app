@@ -62,7 +62,7 @@ public final class InscricaoDtos {
      * O teste conta da aprovação; {@code validaAte} é o último dia para se inscrever. Nada é cobrado no envio.
      */
     public record OfertaPublica(String categoria, String descricao, Integer diasDeTeste, java.time.LocalDate validaAte,
-                                PlanoDaPagina plano, boolean temTreino, boolean temAnamnese) {
+                                PlanoDaPagina plano, boolean temTreino, boolean temAnamnese, int versao) {
     }
 
     /**
@@ -150,14 +150,16 @@ public final class InscricaoDtos {
              * acima de 120 depois do strip é 422 {@code INSCRICAO_INVALIDA} no campo, com mensagem fixa. Com
              * {@code planoComercialId} é descartado. Dado pessoal: nunca em log nem auditoria.
              */
-            String planoOutroTexto) {
+            String planoOutroTexto,
+            /** {@code oferta.versao} recebida na página (nulo = sem oferta): se mudou, 409 {@code OFERTA_ALTERADA}. */
+            Integer ofertaVersao) {
         public InscricaoPublicaRequest(String nome, String whatsapp, String email, String objetivo,
                                        Boolean cienciaPrivacidade, String textoVersao, String turnstileToken,
                                        String sexo, Interesse interesse, ModalidadeDesejada modalidade,
                                        PrevisaoInicio previsaoInicio, OrigemInformada origem, String origemLink,
                                        UUID questionarioVersaoId, JsonNode respostas) {
             this(nome, whatsapp, email, objetivo, cienciaPrivacidade, textoVersao, turnstileToken, sexo, interesse,
-                    modalidade, previsaoInicio, origem, origemLink, questionarioVersaoId, respostas, null, null, null, null, null);
+                    modalidade, previsaoInicio, origem, origemLink, questionarioVersaoId, respostas, null, null, null, null, null, null);
         }
 
         /** Nada do pedido vai a log: nem o código de indicação (identifica um aluno) nem os dados da pessoa. */

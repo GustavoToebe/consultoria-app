@@ -282,7 +282,8 @@ function useFormulario({ dados, aoFechar, aoAprovado, aoRecarregar, aoAbrirFicha
       semPlano={modo === 'COBRAR_DEPOIS'} planoId={planoId} plano={plano} aoMudarPlano={(id) => { setPlano(id); limpar('planoId'); }}
       valor={valor} aoMudarValor={(t) => { setValor(t); limpar('valor'); }} motivo={motivoValor}
       aoMudarMotivo={(t) => { setMotivoValor(t); limpar('motivoValor'); }} valorDiferente={valorDiferente}
-      valorDaProposta={dados.proposta.valorCentavos} valorPago={valorPago} erros={erros} refPlano={refPlano} refValor={refValor} refMotivo={refMotivo} />
+      valorDaProposta={dados.proposta.valorCentavos} valorPago={valorPago} erros={erros} refPlano={refPlano} refValor={refValor} refMotivo={refMotivo}
+      precoVistoNaOferta={!!planoId && planoId === oferta?.planoComercialId} />
   ) : null;
   const opcoesDoModo: OpcaoEmCartao<ModoFinanceiroDaAprovacao>[] = MODOS_DE_APROVACAO.filter((m) => modos.includes(m.valor)).map((m) => ({
     valor: m.valor,
@@ -358,7 +359,7 @@ function useFormulario({ dados, aoFechar, aoAprovado, aoRecarregar, aoAbrirFicha
 
 /** Plano (com "Sem plano" no "Cobrar depois"), valor e, só com valor diferente do plano, o motivo. Mora dentro do cartão do modo. */
 function CamposDoPlano({ planos, carregando, erroDaLista, aoTentarDeNovo, semPlano, planoId, plano, aoMudarPlano, valor, aoMudarValor,
-  motivo, aoMudarMotivo, valorDiferente, valorDaProposta: proposta, valorPago, erros, refPlano, refValor, refMotivo }: {
+  motivo, aoMudarMotivo, valorDiferente, valorDaProposta: proposta, valorPago, erros, refPlano, refValor, refMotivo, precoVistoNaOferta }: {
   planos: readonly PlanoResponse[];
   carregando: boolean;
   erroDaLista: unknown;
@@ -380,6 +381,8 @@ function CamposDoPlano({ planos, carregando, erroDaLista, aoTentarDeNovo, semPla
   refPlano: RefObject<{ focus: () => void } | null>;
   refValor: RefObject<TextInput | null>;
   refMotivo: RefObject<TextInput | null>;
+  /** O plano é o da oferta do link: a pessoa viu o preço no dia da inscrição (não é guardado). */
+  precoVistoNaOferta: boolean;
 }) {
   if (erroDaLista) return <MensagemErro texto="Não foi possível carregar os planos do Financeiro." erro={erroDaLista} tentarDeNovo={aoTentarDeNovo} />;
   if (carregando) return <Texto variante="suave">Carregando os planos.</Texto>;
@@ -409,6 +412,9 @@ function CamposDoPlano({ planos, carregando, erroDaLista, aoTentarDeNovo, semPla
       ) : plano ? (
         <CampoMoeda ref={refValor} mascara rotulo="Valor (opcional)" texto={valor} aoMudar={aoMudarValor} erro={erros.valor}
           ajuda={`Em branco, vale o do plano: ${centavosParaTela(plano.valorCentavos)}.${propostaDiferente ? ` A proposta combinou ${centavosParaTela(proposta)}.` : ''}`} />
+      ) : null}
+      {plano && precoVistoNaOferta && valorPago === null ? (
+        <Texto variante="pequeno">A pessoa viu o preço do plano no dia da inscrição. Se ele mudou depois, ajuste o valor.</Texto>
       ) : null}
       {plano && valorDiferente ? (
         <Campo ref={refMotivo} rotulo="Motivo do valor diferente" valor={motivo} aoMudar={aoMudarMotivo} erro={erros.motivoValor} maxLength={200}

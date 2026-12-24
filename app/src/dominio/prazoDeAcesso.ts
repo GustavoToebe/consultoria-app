@@ -2,8 +2,10 @@ import { ErroApi } from '@plataforma/web';
 
 import type { OfertaPublica } from '../api/inscricoesTipos';
 import type { AcessoDoAluno, OrigemDoPrazo } from '../api/tipos';
+import { DIAS_FILA_RETIDA } from '../offline/repositorioLocal';
 import { dataParaTela, SEM_DADO } from './formatos';
 import { precoDoPlano } from './planosDaInscricao';
+import { descreverNaoEnviados, naoEnviadosDoAparelho, type FilaDoAparelho } from './treinosNaoEnviados';
 
 /**
  * Prazo de acesso do aluno (teste ou liberação por fora) e os textos da oferta do link. A regra mora na API
@@ -80,4 +82,16 @@ export function linhasDaOferta(o: OfertaPublica): string[] {
     o.temAnamnese ? 'Anamnese para responder depois da aprovação.' : null,
     o.validaAte ? `Inscrições até ${dataParaTela(o.validaAte)}.` : null,
   ].filter((linha): linha is string => linha !== null);
+}
+
+/** Quem está com o prazo vencido e tem registro parado no aparelho, na tela de acesso encerrado; nulo = nada parado. */
+export function avisoDaFilaParada(fila: FilaDoAparelho): string | null {
+  const [treinos, mobilidade, agua, outros] = naoEnviadosDoAparelho(fila);
+  const d = descreverNaoEnviados(treinos, mobilidade, agua, outros);
+  if (!d) return null;
+  // A saída daqui guarda só a fila de registros; foto, vídeo e nota não ficam (`limparDadosDoAluno`).
+  const apaga = (outros.notas ?? 0) + (outros.fotos ?? 0) + (outros.videos ?? 0) > 0;
+  return `Há ${d.texto} ainda não ${d.enviado} neste aparelho. O envio volta quando o acesso for liberado. `
+    + (apaga ? `Se sair, fotos, vídeos e notas de exercício não enviados são apagados; o restante fica guardado por até ${DIAS_FILA_RETIDA} dias.`
+      : `Se sair, fica guardado aqui por até ${DIAS_FILA_RETIDA} dias.`);
 }

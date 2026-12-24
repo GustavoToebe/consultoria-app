@@ -68,6 +68,8 @@ export interface InscricaoPublica {
 
 /** A oferta como a pessoa interessada a vê. O teste conta da aprovação e nada é cobrado no envio. */
 export interface OfertaPublica {
+  /** Só na página pública: volta no envio (409 `OFERTA_ALTERADA` se mudou). */
+  versao?: number;
   categoria: string | null;
   descricao: string | null;
   diasDeTeste: number | null;
@@ -129,6 +131,8 @@ export interface InscricaoPublicaRequest {
   cienciaPrivacidade: boolean;
   /** `textoVersao` da página que a pessoa leu (409 `TEXTO_ALTERADO` se a equipe trocou o texto nesse meio-tempo). */
   textoVersao: string | null;
+  /** `oferta.versao` da página; nulo = a página não tinha oferta. */
+  ofertaVersao?: number | null;
   turnstileToken?: string;
   /** Código do link de indicação de um aluno (UUID, do fragmento do endereço); a API confere em silêncio e nunca recusa por ele. */
   codigoIndicacao?: string;

@@ -24,6 +24,8 @@ import org.hibernate.annotations.TenantId;
 import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
+import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -273,6 +275,11 @@ public class Inscricao {
     public String getNome() { return nome; }
     public String getWhatsapp() { return whatsapp; }
     public String getEmail() { return email; }
+    /** O que a pessoa preencheu, para reconhecer o reenvio; as respostas (JSON) quem chama compara à parte. */
+    List<Object> conteudoDoEnvio() {
+        return Arrays.asList(email, instagram, objetivo, sexo, interesse, modalidadeDesejada, previsaoInicio,
+                origemInformada, indicadoPor, planoComercialId, planoOutroTexto);
+    }
     public String getInstagram() { return instagram; }
     public String getObjetivo() { return objetivo; }
     public String getObservacao() { return observacao; }

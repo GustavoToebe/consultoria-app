@@ -168,6 +168,17 @@ public class InscricaoService {
                 oferta == null ? null : ofertas.publica(oferta));
     }
 
+    private boolean reenvio(UUID questionarioId, UUID ofertaId, Inscricao nova) {
+        return inscricoes.findByQuestionarioIdAndWhatsappAndNomeAndOfertaIdAndCriadaEmAfter(questionarioId, nova.getWhatsapp(),
+                        nova.getNome(), ofertaId, Instant.now().minus(JANELA_DO_REENVIO)).stream()
+                .anyMatch(anterior -> anterior.conteudoDoEnvio().equals(nova.conteudoDoEnvio())
+                        && Objects.equals(arvore(anterior.getRespostas()), arvore(nova.getRespostas())));
+    }
+
+    private JsonNode arvore(String respostas) {
+        return respostas == null ? null : json.readTree(respostas);
+    }
+
     /** {@code perguntar_plano} do link (V139; ausente = pergunta). */
     private boolean perguntaPlano(Questionario q) {
         return perguntarPlano.doLink(q.getId()).orElse(true);
@@ -248,13 +259,10 @@ public class InscricaoService {
         }
         String instagram = ocultos.contains(CampoDaInscricao.INSTAGRAM) ? null : instagramDaInscricao(r.instagram());
         OfertaDeInscricao oferta = ofertas.vigente(q.getId()).orElse(null);
-        if (oferta != null) {
-            // Antes de conferir a oferta: o reenvio de quem ocupou a última vaga responde como o primeiro envio.
-            if (inscricoes.existsByQuestionarioIdAndWhatsappAndNomeAndOfertaIdNotNullAndCriadaEmAfter(q.getId(), whatsapp,
-                    r.nome().trim(), Instant.now().minus(JANELA_DO_REENVIO))) {
-                return codigoDoProximo(q);
-            }
-            ofertas.exigirDisponivel(q.getId(), oferta);
+        // Como o texto: a pessoa só entra na oferta que viu (nulo = a página não tinha oferta).
+        if (!Objects.equals(r.ofertaVersao(), oferta == null ? null : oferta.getVersao())) {
+            throw new ConflictException("A oferta deste link mudou enquanto você preenchia. Confira o que está incluído e envie de novo.",
+                    "OFERTA_ALTERADA");
         }
         Inscricao nova = new Inscricao(r.nome().trim(), whatsapp, email,
                 ocultos.contains(CampoDaInscricao.OBJETIVO) ? null : Buscas.opcional(r.objetivo()),
@@ -282,6 +290,13 @@ public class InscricaoService {
             nova.escreverPlanoOutro(planoOutroDaInscricao(r.planoOutroTexto()));
         }
         responderPerguntas(nova, q, r.questionarioVersaoId(), r.respostas(), !perguntaPlano || r.planoComercialId() != null);
+        if (oferta != null) {
+            // Reenvio do mesmo conteúdo não duplica; antes da vaga, para quem ocupou a última receber a mesma resposta.
+            if (reenvio(q.getId(), oferta.getId(), nova)) {
+                return codigoDoProximo(q);
+            }
+            ofertas.exigirDisponivel(q.getId(), oferta);
+        }
         Inscricao gravada = inscricoes.saveAndFlush(nova);
         // A indicação só depois do INSERT (que já prende a consultoria): a ordem é consultoria, depois aluno, a mesma da
         // anonimização e do inativar. Travar o aluno antes inverteria a ordem e fecharia um círculo (40P01) numa rota pública.
@@ -597,7 +612,8 @@ public class InscricaoService {
         exigirNaoAceita(i);
         exigirVersao(i, r.versao());
         OfertaDeInscricao oferta = ofertas.daInscricao(i);
-        if (oferta != null && (oferta.getDiasDeTeste() != null || oferta.getModeloReceitaId() != null)) {
+        if (oferta != null && (oferta.getDiasDeTeste() != null || oferta.getModeloReceitaId() != null
+                || oferta.getAnamneseQuestionarioId() != null)) {
             throw new ConflictException("Esta inscrição veio de uma oferta: use \"Aprovar aluno\".", "USE_APROVAR");
         }
         if (!semCobranca) {

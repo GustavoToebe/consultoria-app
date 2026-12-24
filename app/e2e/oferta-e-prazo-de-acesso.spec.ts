@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { AprovacaoResponse, OfertaDoLink, OfertaPublica } from '../src/api/inscricoesTipos';
 import type { AcessoDoAluno, AlunoDetalhe } from '../src/api/tipos';
 import { fixarHoje, sessaoDeAluno } from './aluno';
-import { ALUNO, json, sessao, simularApi, TREINADOR } from './api-falsa';
+import { ALUNO, erroApi, json, sessao, simularApi, TREINADOR } from './api-falsa';
 import { abrirEditor, INSCRICAO_ID } from './editor-questionario.dados';
 import { CODIGO, contagensFalsas, detalheFalso, paginaPublica, resumoFalso, rotasDaTela } from './inscricoes-falsas';
 
@@ -22,6 +22,7 @@ const semRolagemLateral = async (page: Page) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
 const OFERTA: OfertaPublica = {
+  versao: 3,
   categoria: 'Consultoria on-line', descricao: 'Acompanhamento com treino montado para você.', diasDeTeste: 7, validaAte: '2027-01-31',
   plano: { id: 'b0000000-0000-4000-8000-000000000e51', nome: 'Consultoria mensal', periodicidade: 'MENSAL', valorCentavos: 39700 },
   temTreino: true, temAnamnese: true,
@@ -41,6 +42,23 @@ for (const largura of [390, 1280]) {
     await capturar(page, `pagina-publica-${largura}`);
     await semRolagemLateral(page);
     expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`${largura} px: o envio leva a versão da oferta; se ela mudou, a página avisa e recarrega`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    const { pedidos, errosDaPagina } = await simularApi(page, {
+      [`GET /publico/inscricoes/${CODIGO}`]: { corpo: paginaPublica({ oferta: OFERTA, perguntarPlano: false, campos: [] }) },
+      [`POST /publico/inscricoes/${CODIGO}`]: erroApi(409, 'A oferta mudou.', 'OFERTA_ALTERADA'),
+    });
+    await page.goto(`/inscricao/${CODIGO}`);
+    await page.getByLabel('Nome').fill('Pessoa Fictícia');
+    await page.getByLabel('WhatsApp com DDD').pressSequentially('11987654321');
+    await page.getByRole('button', { name: 'Enviar inscrição' }).click();
+    await expect(page.getByText('A oferta deste link mudou.', { exact: false })).toBeVisible();
+    expect(pedidos.find((p) => p.metodo === 'POST' && p.caminho.startsWith('/publico/'))?.corpo).toMatchObject({ ofertaVersao: 3 });
+    await expect.poll(() => pedidos.filter((p) => p.metodo === 'GET' && p.caminho === `/publico/inscricoes/${CODIGO}`).length).toBe(2);
+    await expect(page.getByLabel('Nome')).toHaveValue('Pessoa Fictícia');
     expect(errosDaPagina).toEqual([]);
   });
 

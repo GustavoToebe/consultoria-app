@@ -3,6 +3,7 @@ package br.com.treinos.api.exames;
 import br.com.plataforma.comum.web.ApiError;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
+import br.com.treinos.api.alunos.PoliticaDeAcesso;
 import br.com.treinos.api.alunos.AlunoService;
 import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.auditoria.Auditoria;
@@ -74,11 +75,13 @@ public class ExameService {
     private final PermissoesDoUsuario permissoes;
     private final ImportacaoApelidoConsultoriaRepository apelidos;
     private final TermosService termos;
+    private final PoliticaDeAcesso politica;
 
     public ExameService(ExameRepository exames, ExameMarcadorRepository marcadores, ExameArquivoRepository arquivosDoLaudo,
                         AlunoRepository alunos, Auditoria auditoria, ArquivosDeExame arquivos, LeitorDeExameIa leitor,
                         NotificacaoService notificacoes, UsuarioRepository usuarios, PermissoesDoUsuario permissoes,
-                        ImportacaoApelidoConsultoriaRepository apelidos, TermosService termos) {
+                        ImportacaoApelidoConsultoriaRepository apelidos, TermosService termos, PoliticaDeAcesso politica) {
+        this.politica = politica;
         this.apelidos = apelidos;
         this.termos = termos;
         this.exames = exames;
@@ -195,10 +198,10 @@ public class ExameService {
         return new ContextoDaLeitura(aluno.getNome(), conhecidos(), aceitouOAviso(aluno));
     }
 
-    /** Dado de saúde só vai ao provedor de IA com o acesso ativo e a versão atual do aviso de privacidade aceita pelo aluno. */
+    /** Dado de saúde só vai ao provedor de IA com o acesso ativo (e o prazo em dia) e a versão atual do aviso de privacidade aceita pelo aluno. */
     private boolean aceitouOAviso(Aluno a) {
         return a.isAtivo() && !a.isAnonimizado() && a.getAcessoDesativadoEm() == null && a.getUsuarioId() != null
-                && !termos.pendente(a.getUsuarioId());
+                && !termos.pendente(a.getUsuarioId()) && !politica.encerrado(a.getConsultoriaId(), a.getId());
     }
 
     /**

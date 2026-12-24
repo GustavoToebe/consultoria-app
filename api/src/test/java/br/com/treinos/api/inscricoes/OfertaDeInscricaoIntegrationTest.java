@@ -15,6 +15,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -82,6 +83,15 @@ class OfertaDeInscricaoIntegrationTest extends AbstractIntegrationTest {
         JsonNode detalhe = api.get("/inscricoes/" + id, admin, 200);
         assertThat(detalhe.path("planoComercialId").asString()).isEqualTo(plano);
         assertThat(detalhe.path("oferta").path("diasDeTeste").asInt()).isEqualTo(7);
+
+        // Reenvio corrigido não é repetição; oferta que a pessoa não viu (outra versão ou nenhuma) é 409.
+        envio.put("email", "corrigido@teste.local");
+        inscrever(envio, 202);
+        assertThat(api.get("/inscricoes?situacao=TODAS&busca=" + whatsapp, admin, 200).path("itens")).hasSize(2);
+        envio.put("ofertaVersao", 99);
+        inscrever(envio, 409);
+        envio.remove("ofertaVersao");
+        inscrever(envio, 409);
 
         Map<String, Object> aprovacao = new HashMap<>();
         aprovacao.put("versao", detalhe.path("versao").asLong());
@@ -172,6 +182,7 @@ class OfertaDeInscricaoIntegrationTest extends AbstractIntegrationTest {
         inscrever(envio(), 404);
 
         oferta.put("versao", 1);
+        assertThat(salvarOferta(oferta, 422).path("fieldErrors").get(0).path("field").asString()).isEqualTo("limiteEntradas");
         oferta.put("limiteEntradas", null);
         oferta.put("validaAte", PoliticaDeAcesso.hoje().toString());
         salvarOferta(oferta, 200);
@@ -189,6 +200,54 @@ class OfertaDeInscricaoIntegrationTest extends AbstractIntegrationTest {
         api.post("/inscricoes/configuracao/novo-link", admin, Map.of("versao", atual.path("versao").asLong()), 200);
         pagina(404);
         inscrever(envio(), 404);
+    }
+
+    @Test
+    void publicarSozinhoNaOfertaExigeQuemPublicaTreino() throws Exception {
+        String perfil = api.post("/perfis", admin, Map.of("nome", "Perfil fictício " + UUID.randomUUID(), "soAlunosProprios", false,
+                "permissoes", Set.of("INSCRICAO_LER", "INSCRICAO_ALTERAR", "TREINO_LER", "TREINO_ALTERAR", "MODELO_LER")), 200)
+                .path("id").asString();
+        String convite = api.post("/usuarios/convites", admin, Map.of("nome", "Membro fictício",
+                "email", ApiDeTeste.emailUnico("membro"), "perfilId", perfil), 200).path("codigo").asString();
+        JsonNode membro = api.post("/publico/convites-equipe/aceitar", null,
+                Map.of("codigo", convite, "senha", ApiDeTeste.SENHA), 200);
+        String rota = "/questionarios/" + questionario + "/link/oferta";
+        String modelo = criarModelo();
+        Map<String, Object> oferta = oferta();
+        oferta.put("modeloReceitaId", modelo);
+        oferta.put("publicarModelo", true);
+        api.put(rota, membro, oferta, 403);
+        oferta.put("publicarModelo", false);
+        api.put(rota, membro, oferta, 200);
+        oferta.put("versao", 1);
+        oferta.put("publicarModelo", true);
+        api.put(rota, membro, oferta, 403);
+        // Quem publica liga; depois, mexer no resto sem tocar na cópia não exige a permissão.
+        salvarOferta(oferta, 200);
+        oferta.put("versao", 2);
+        oferta.put("categoria", "Consultoria on-line");
+        api.put(rota, membro, oferta, 200);
+        oferta.put("versao", 3);
+        oferta.put("atualizarModelo", true);
+        api.put(rota, membro, oferta, 403);
+    }
+
+    @Test
+    void ofertaSoComAnamneseTambemPedeOAprovar() throws Exception {
+        JsonNode q = api.post("/questionarios", admin, Map.of("nome", "Anamnese Fictícia", "origem", "FABRICA",
+                "modeloFabrica", "ANAMNESE_ESSENCIAL", "finalidade", "ANAMNESE"), 200);
+        String anamnese = q.path("id").asString();
+        api.post("/questionarios/" + anamnese + "/publicar", admin,
+                Map.of("versao", q.path("versao").asLong(), "confirmarAvisos", true), 200);
+        Map<String, Object> oferta = oferta();
+        oferta.put("anamneseQuestionarioId", anamnese);
+        salvarOferta(oferta, 200);
+        Map<String, Object> envio = envio();
+        inscrever(envio, 202);
+        JsonNode item = api.get("/inscricoes?situacao=TODAS&busca=" + envio.get("whatsapp"), admin, 200).path("itens").get(0);
+        JsonNode erro = api.post("/inscricoes/" + item.path("id").asString() + "/aceitar", admin,
+                Map.of("versao", item.path("versao").asLong(), "convidar", false, "semCobranca", true), 409);
+        assertThat(erro.path("codigo").asString()).isEqualTo("USE_APROVAR");
     }
 
     private Map<String, Object> oferta() {
@@ -211,10 +270,18 @@ class OfertaDeInscricaoIntegrationTest extends AbstractIntegrationTest {
         return api.get("/publico/inscricoes/" + codigo, null, esperado);
     }
 
-    private Map<String, Object> envio() {
+    /** A versão da oferta que a "página" tem agora; nulo sem oferta. */
+    private Integer versaoNaTela() throws Exception {
+        JsonNode oferta = lerOferta(200);
+        return oferta.path("ativa").asBoolean() ? oferta.path("versao").asInt() : null;
+    }
+
+    private Map<String, Object> envio() throws Exception {
+        Integer versaoNaTela = versaoNaTela();
         Map<String, Object> corpo = new HashMap<>();
         corpo.put("nome", "Pessoa Fictícia");
         corpo.put("whatsapp", "119" + (10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999)));
+        corpo.put("ofertaVersao", versaoNaTela);
         return corpo;
     }
 

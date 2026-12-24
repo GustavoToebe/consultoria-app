@@ -305,10 +305,10 @@ export default function Inscricao() {
     let falha: unknown;
     try {
       const resposta = await enviarInscricao(codigo,
-        corpoDaInscricao(dados, !!texto && ciencia, token, pagina.dados?.textoVersao ?? null, origemLink, visiveis,
+        { ofertaVersao: pagina.dados?.oferta?.versao, ...corpoDaInscricao(dados, !!texto && ciencia, token, pagina.dados?.textoVersao ?? null, origemLink, visiveis,
           perguntas ? { versaoId: perguntas.versaoId, respostas: modelo ? respostasDaPagina(modelo, doEnvio) : {} } : null,
           indicacaoGuardada(guardaDaGuia()), planoDoEnvio(planoEscolhido),
-          textoDoOutroDoEnvio(planoEscolhido, textoDoOutroPlano, !!doPlano)));
+          textoDoOutroDoEnvio(planoEscolhido, textoDoOutroPlano, !!doPlano)) });
       apagarIndicacao(guardaDaGuia());
       setRecebida(resposta.mensagem);
       if (resposta.proximoQuestionarioCodigo) setProximoCodigo(resposta.proximoQuestionarioCodigo);
@@ -320,6 +320,13 @@ export default function Inscricao() {
         setCiencia(false);
         pagina.recarregar();
         setErro('O texto da consultoria mudou. Leia o texto novo, marque a ciência e envie de novo.');
+        setCampos({});
+        return;
+      }
+      if (codigoApi(e) === 'OFERTA_ALTERADA') {
+        // A consultoria mudou a oferta do link: mostra a nova antes de a pessoa enviar. O digitado fica.
+        pagina.recarregar();
+        setErro('A oferta deste link mudou. Confira o que está incluído e envie de novo.');
         setCampos({});
         return;
       }

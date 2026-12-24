@@ -1,4 +1,4 @@
-import { linhasDaOferta, linhasDoAcesso, prazoVenceu, previaDoPrazo } from './prazoDeAcesso';
+import { linhasDaOferta, linhasDoAcesso, prazoVenceu, previaDoPrazo, avisoDaFilaParada } from './prazoDeAcesso';
 
 describe('prazo de acesso', () => {
   it('o último dia é inclusivo', () => {
@@ -34,4 +34,12 @@ describe('prazo de acesso', () => {
     expect(linhas).toContain('Nada é cobrado agora. A primeira cobrança é combinada com o treinador depois do teste.');
     expect(linhas[linhas.length - 1]).toBe('Inscrições até 10/01/2027.');
   });
+});
+
+it('avisa antes de sair só quando há registro parado, e diz o que a saída apaga', () => {
+  const vazia = { registros: [], sessoesConcluidasNoAparelho: [], mobilidadeNoAparelho: [], aguaNoAparelho: [], notasNoAparelho: [], midias: [] };
+  expect(avisoDaFilaParada(vazia)).toBeNull();
+  const treino = { ...vazia, registros: [{ situacao: 'LOCAL' as const, data: '2026-10-19', sessaoUid: 's1' }] };
+  expect(avisoDaFilaParada(treino)).toContain('fica guardado aqui por até 30 dias');
+  expect(avisoDaFilaParada({ ...treino, midias: [{ tipo: 'FOTO' as const, estado: 'aguardando' as never }] })).toContain('são apagados');
 });

@@ -135,6 +135,9 @@ function FormDaOferta({ id, oferta: o, planos, aoFechar, aoSalvar, aoConflitar }
   const porCampo = errosPorCampo(erro);
   const validaAte = dataDaTela(validade);
   const mesmoModelo = modeloId === (o.modeloReceitaId ?? '');
+  const podePublicar = pode('TREINO_PUBLICAR');
+  // Sem a permissão, só continua publicando a cópia que já publicava (a API recusa o resto com 403).
+  const publicarNoEnvio = !!modeloId && (podePublicar ? publicar : o.publicarModelo && mesmoModelo && !atualizarModelo);
   const nomeDoModelo = (modelos.dados ?? []).find((m) => m.id === modeloId)?.nome ?? (mesmoModelo ? o.modeloNome : null);
 
   const gravar = (ativa: boolean) => {
@@ -143,7 +146,7 @@ function FormDaOferta({ id, oferta: o, planos, aoFechar, aoSalvar, aoConflitar }
     salvarOfertaDoLink(id, {
       versao: o.versao, ativa, planoComercialId: planoId || null, categoria: categoria.trim() || null,
       descricao: descricao.trim() || null, diasDeTeste: dias ? Number(dias) : null, modeloReceitaId: modeloId || null,
-      atualizarModelo, publicarModelo: !!modeloId && publicar, anamneseQuestionarioId: anamneseId || null,
+      atualizarModelo, publicarModelo: publicarNoEnvio, anamneseQuestionarioId: anamneseId || null,
       validaAte: validaAte ?? null, limiteEntradas: limite ? Number(limite) : null,
     }).then(
       (nova) => { avisar(ativa ? 'Oferta salva.' : 'Oferta tirada do link.', 'sucesso'); aoSalvar(nova); },
@@ -188,8 +191,13 @@ function FormDaOferta({ id, oferta: o, planos, aoFechar, aoSalvar, aoConflitar }
           ajuda="Desligado, a oferta segue com a cópia aprovada antes." />
       ) : null}
       {escolheModelo && modeloId ? (
-        <Interruptor rotulo="Publicar o treino ao aprovar" valor={publicar} aoMudar={setPublicar}
-          ajuda="Ligado, o aluno já vê o treino quando for aprovado. Desligado, fica em rascunho até você publicar." />
+        podePublicar ? (
+          <Interruptor rotulo="Publicar o treino ao aprovar" valor={publicar} aoMudar={setPublicar}
+            ajuda="Ligado, o aluno já vê o treino quando for aprovado. Desligado, fica em rascunho até você publicar." />
+        ) : (
+          <Texto variante="suave">{publicarNoEnvio ? 'O treino é publicado para o aluno na aprovação.'
+            : 'O treino fica em rascunho na aprovação: publicar sozinho exige a permissão de publicar treino.'}</Texto>
+        )
       ) : null}
       {porCampo.publicarModelo ? <MensagemErro texto={porCampo.publicarModelo} /> : null}
       {anamneses.dados ? (
