@@ -69,10 +69,26 @@ public final class Dados {
         return n.asInt();
     }
 
-    /** Texto opcional de até {@code maximo} caracteres; maior que isso é {@link ErroDaFerramenta} (o esquema do modelo não basta). */
+    /**
+     * Texto curto opcional: até {@code maximo} caracteres e nenhum de controle; fora disso é {@link ErroDaFerramenta} (o esquema
+     * do modelo não basta).
+     */
     public static String textoAte(JsonNode entrada, String campo, int maximo) {
+        return limitado(entrada, campo, maximo, false);
+    }
+
+    /** Como {@link #textoAte}, para texto longo: só a quebra de linha passa. */
+    public static String textoLongoAte(JsonNode entrada, String campo, int maximo) {
+        return limitado(entrada, campo, maximo, true);
+    }
+
+    private static String limitado(JsonNode entrada, String campo, int maximo, boolean comQuebra) {
         String t = texto(entrada, campo);
-        if (t != null && t.length() > maximo) throw new ErroDaFerramenta("O campo '" + campo + "' pode ter no máximo " + maximo + " caracteres.");
+        if (t == null) return null;
+        if (t.length() > maximo) throw new ErroDaFerramenta("O campo '" + campo + "' pode ter no máximo " + maximo + " caracteres.");
+        if (t.chars().anyMatch(c -> Character.isISOControl(c) && !(comQuebra && c == '\n'))) {
+            throw new ErroDaFerramenta("O campo '" + campo + "' tem caractere não permitido.");
+        }
         return t;
     }
 

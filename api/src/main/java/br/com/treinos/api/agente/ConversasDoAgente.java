@@ -190,6 +190,12 @@ public class ConversasDoAgente {
         return cobrado;
     }
 
+    /** Troca o texto de uma resposta já concluída (a proposta que ela anunciava não pôde ser gravada). */
+    @Transactional
+    public void reescrever(UUID mensagemId, String texto) {
+        mensagens.findById(mensagemId).ifPresent(m -> m.reescrever(texto));
+    }
+
     /**
      * Retenção: apaga as mensagens escritas antes do limite (alterações em cascata) e depois as conversas antigas que ficaram sem
      * mensagem; devolve quantas conversas saíram. Do tenant atual.

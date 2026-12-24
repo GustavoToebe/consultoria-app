@@ -1,5 +1,6 @@
 import type { AnterioresDoPacote } from '../api/tipos';
 import { exercicio, serie } from './exemplosDeTreino.apoioTeste';
+import { CONFIGURACAO_PADRAO } from './metodologiaPadrao';
 import {
   anteriorDaSerie,
   posicoesNoTipo,
@@ -46,6 +47,7 @@ const entrada = (extra: Partial<EntradaDaUltimaVez> = {}): EntradaDaUltimaVez =>
   data: '2026-10-28',
   registros: [],
   exerciciosDaVersao: [supino],
+  metodologia: CONFIGURACAO_PADRAO,
   ...extra,
 });
 
@@ -67,6 +69,33 @@ describe('coluna "Anterior" (Engajamento 0.3, espelho de SeriesAnterioresTest)',
     expect(anteriorDaSerie(u, supino, 3)).toBeNull();
     expect(textoDoAnterior(null, false)).toBe('—');
     expect(textoDaUltimaVez(u)).toBe('Último registro: o que você fez em 24/10.');
+  });
+
+  it('aquecimento e feeders: cada série casa só com ela mesma, mesmo com uma delas sem anotar', () => {
+    const comGuias = exercicio('e1', { exercicioId: 'sup', series: [serie('a1', { tipo: 'WARM_UP' }), serie('f1', { tipo: 'FEEDER' }), serie('f2', { tipo: 'FEEDER' }), serie('w1')] });
+    // Na última vez só o 2º feeder e a de trabalho foram anotados.
+    const u = ultimaVez(entrada({ exercicio: comGuias, exerciciosDaVersao: [comGuias], registros: [reg('f2', '2026-10-27', 60, 3), reg('w1', '2026-10-27', 80, 6)] }));
+    expect([0, 1, 2, 3].map((i) => textoDoAnterior(anteriorDaSerie(u, comGuias, i), false))).toEqual(['—', '—', '60 kg × 3', '80 kg × 6']);
+  });
+
+  it('dia só com feeder não esconde a última série de trabalho, do pacote nem desta versão', () => {
+    const doPacote = ultimaVez(entrada({ registros: [reg('fs', '2026-10-27', 35, 3)] }));
+    expect(doPacote?.data).toBe('2026-10-24');
+    expect(textoDoAnterior(anteriorDaSerie(doPacote, supino, 1), false)).toBe('60 kg × 8');
+    const daVersao = ultimaVez(entrada({ registros: [reg('fs', '2026-10-27', 35, 3), reg('w1', '2026-10-26', 65, 7)] }));
+    expect(daVersao?.data).toBe('2026-10-26');
+    expect(textoDoAnterior(anteriorDaSerie(daVersao, supino, 1), false)).toBe('65 kg × 7');
+    // No mesmo dia, a linha do plano em que só o feeder foi feito também não ganha da que tem série de trabalho.
+    const outra = exercicio('e2', { exercicioId: 'sup', series: [serie('z1')] });
+    const linhas = ultimaVez(entrada({ exerciciosDaVersao: [supino, outra], registros: [reg('fs', '2026-10-27', 35, 3), reg('z1', '2026-10-27', 40, 12, { exercicioUid: 'e2' })] }));
+    expect(textoDoAnterior(anteriorDaSerie(linhas, supino, 1), false)).toBe('40 kg × 12');
+  });
+
+  it('exercício em que só o feeder foi feito, ou que só tem guia, usa a data dele', () => {
+    const semPacote = { ate: '2026-10-28', exercicios: {} };
+    expect(ultimaVez(entrada({ anteriores: semPacote, registros: [reg('fs', '2026-10-27', 35, 3)] }))?.data).toBe('2026-10-27');
+    const soGuia = exercicio('e1', { exercicioId: 'sup', series: [serie('fs', { tipo: 'FEEDER' })] });
+    expect(ultimaVez(entrada({ exercicio: soGuia, exerciciosDaVersao: [soGuia], registros: [reg('fs', '2026-10-27', 35, 3)] }))?.data).toBe('2026-10-27');
   });
 
   it('o plano mudou: a 2ª WS continua casando com a 2ª WS, mesmo com outra série na frente', () => {

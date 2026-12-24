@@ -75,6 +75,7 @@ public class AgenteService {
     static final String TEXTO_ACESSO_MUDOU = "Seu acesso mudou enquanto eu respondia, então não vou entregar a resposta.";
     static final String TEXTO_TETO_DA_MENSAGEM = "Parei aqui: esta mensagem chegou ao limite de créditos. Peça em partes menores.";
     static final String TEXTO_SEM_RESPOSTA = "Não consegui chegar a uma resposta. Pode reformular o pedido?";
+    static final String TEXTO_SEM_PROPOSTA = "Não consegui preparar a proposta e nada foi alterado. Peça de novo.";
 
     private final AgenteProperties propriedades;
     private final ProvedorDoAgente provedor;
@@ -342,8 +343,16 @@ public class AgenteService {
         if (bloqueio != null) suspensao.registrarBloqueio(conversaId, bloqueio.name());
         if (resultado == AgenteMensagem.Resultado.ABUSO) tratarAbuso(conversaId, usuarioId);
         boolean respondida = resultado == AgenteMensagem.Resultado.RESPONDIDA || resultado == AgenteMensagem.Resultado.BLOQUEADA;
-        PropostaDoPlano proposta = !respondida || !propoe(ctx) ? null
-                : propostas.criar(conversaId, turno.mensagemDoAssistenteId(), usuarioId, ctx.previa());
+        PropostaDoPlano proposta = null;
+        if (respondida && propoe(ctx)) {
+            try {
+                proposta = propostas.criar(conversaId, turno.mensagemDoAssistenteId(), usuarioId, ctx.previa());
+            } catch (RuntimeException e) {
+                LOG.warn("Falha ao gravar a proposta: {}", e.getClass().getSimpleName()); // só a classe: a mensagem pode ter dado
+                entregue = TEXTO_SEM_PROPOSTA; // já cobrado: a resposta não pode anunciar um cartão que não existe
+                conversas.reescrever(turno.mensagemDoAssistenteId(), entregue);
+            }
+        }
         var s = creditos.saldo();
         // nada foi alterado: etapas e alterações saem vazias; o que houver a mudar está na proposta, à espera da pessoa
         return new RespostaDoAgente(turno.mensagemDoAssistenteId(), entregue, List.of(), List.of(), proposta,

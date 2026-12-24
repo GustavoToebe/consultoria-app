@@ -168,7 +168,7 @@ class FerramentasDeDieta implements GrupoDeFerramentas {
 
     private JsonNode orientacao(JsonNode in, ContextoDoAgente ctx) {
         String titulo = Dados.textoAte(in, "titulo", 80);
-        String texto = Dados.textoAte(in, "texto", 2000);
+        String texto = Dados.textoLongoAte(in, "texto", 2000);
         if (titulo == null || texto == null) throw new ErroDaFerramenta("Informe o título e o texto da orientação.");
         String chave = Buscas.semAcento(titulo);
         return previas.dieta(ctx, in, raiz -> {

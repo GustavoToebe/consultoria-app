@@ -8,10 +8,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+import br.com.treinos.api.treino.ConteudoTreino;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -24,6 +28,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 
 /**
  * Alteração de treino e dieta pelo assistente: o modelo só monta a prévia; quem grava no rascunho é a pessoa, ao confirmar, uma vez,
@@ -37,6 +43,7 @@ class AgentePropostaIntegrationTest extends AbstractIntegrationTest {
     @Autowired private MockMvc mvc;
     @Autowired private JsonMapper json;
     @Autowired private JdbcTemplate jdbc;
+    @MockitoSpyBean private PropostasDoAgente propostas;
 
     private ApiDeTeste api;
     private JsonNode admin;
@@ -371,6 +378,46 @@ class AgentePropostaIntegrationTest extends AbstractIntegrationTest {
         assertThat(depois.at("/refeicoes/0/opcoes/0/itens")).isEmpty();
         assertThat(depois.at("/orientacoes/0/texto").asString()).isEqualTo(texto.strip());
         assertThat(depois.path("ergogenicos")).isEqualTo(antes.at("/rascunho/ergogenicos"));
+    }
+
+    @Test
+    void exercicioEmGrupoNaoERemovidoPelaProposta() throws Exception {
+        UUID aluno = api.criarAluno(admin, "Aluno Fictício Grupo");
+        ApiDeTeste.TreinoDeTeste treino = ApiDeTeste.treino();
+        ObjectNode conteudo = json.valueToTree(treino.conteudo());
+        ObjectNode sessao = (ObjectNode) conteudo.at("/sessoes/0");
+        ObjectNode primeiro = (ObjectNode) sessao.at("/exercicios/0");
+        ObjectNode segundo = primeiro.deepCopy();
+        segundo.put("uid", UUID.randomUUID().toString());
+        ObjectNode serie = (ObjectNode) segundo.at("/series/1").deepCopy();
+        serie.put("uid", UUID.randomUUID().toString());
+        segundo.putArray("series").add(serie);
+        UUID grupo = UUID.randomUUID();
+        primeiro.put("grupoUid", grupo.toString());
+        segundo.put("grupoUid", grupo.toString());
+        ((ArrayNode) sessao.path("exercicios")).add(segundo);
+        sessao.putArray("grupos").addObject().put("uid", grupo.toString()).put("tecnica", "SUPERSET");
+        String plano = api.publicarTreino(admin, aluno, json.treeToValue(conteudo, ConteudoTreino.class)).at("/plano/id").asString();
+
+        JsonNode resposta = comFerramenta(admin, conversa(admin, aluno), "remover_exercicio_treino",
+                entrada("planoId", plano, "exercicioUid", treino.exercicioUid()));
+
+        assertThat(resposta.path("proposta").isNull()).isTrue();
+        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS.getLast()).contains("ajuste o grupo no editor");
+    }
+
+    @Test
+    void falhaAoGravarAPropostaRespondeComTextoFixo() throws Exception {
+        Cena c = cena(admin);
+        doThrow(new IllegalStateException("falha fictícia")).when(propostas).criar(any(), any(), any(), any());
+
+        JsonNode resposta = comFerramenta(admin, c.conversa(), "alterar_cabecalho_sessao",
+                entrada("planoId", c.plano(), "sessaoUid", c.treino().sessaoUid(), "observacao", NOTA));
+
+        assertThat(resposta.path("proposta").isNull()).isTrue();
+        assertThat(resposta.path("resposta").asString()).isEqualTo(AgenteService.TEXTO_SEM_PROPOSTA);
+        assertThat(api.get("/agente/conversas/" + c.conversa(), admin, 200).at("/mensagens/1/texto").asString())
+                .isEqualTo(AgenteService.TEXTO_SEM_PROPOSTA);
     }
 
     @Test

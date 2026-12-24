@@ -102,6 +102,10 @@ public class AgenteMensagem {
         return s.length() <= TEXTO_MAXIMO ? s : s.substring(0, TEXTO_MAXIMO);
     }
 
+    void reescrever(String texto) {
+        this.texto = limitar(texto);
+    }
+
     void concluir(String texto, int creditos, String publicacoes, String alunosCitados) {
         this.texto = limitar(texto);
         this.creditosConsumidos = creditos;
