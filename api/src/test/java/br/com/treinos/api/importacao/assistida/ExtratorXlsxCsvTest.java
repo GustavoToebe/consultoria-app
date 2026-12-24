@@ -102,8 +102,20 @@ class ExtratorXlsxCsvTest {
 
         ResultadoExtracao res = ExtratorXlsxCsv.extrair("grande.xlsx", xlsx);
 
-        assertThat(res.textoCompleto().length()).isLessThanOrEqualTo(ExtratorPdf.CARACTERES_MAXIMOS + 100);
+        // o teto é do texto das células; os separadores ficam por fora
+        assertThat(res.textoCompleto().length()).isLessThanOrEqualTo(ExtratorXlsxCsv.CARACTERES_MAXIMOS + 5000);
         assertThat(res.metadados()).containsEntry("cobertura", "PARCIAL");
+    }
+
+    @Test
+    void csvDe900KbNuncaECortado() {
+        byte[] csv = ("1;".repeat(99) + "1\n").repeat(4600).getBytes(StandardCharsets.UTF_8);
+        assertThat(csv.length).isGreaterThan(900_000).isLessThanOrEqualTo(900 * 1024);
+
+        ResultadoExtracao res = ExtratorXlsxCsv.extrair("longa.csv", csv);
+
+        assertThat(res.textoCompleto().length()).isGreaterThan(ExtratorXlsxCsv.CARACTERES_MAXIMOS);
+        assertThat(res.metadados()).containsEntry("cobertura", "COMPLETA");
     }
 
     @Test

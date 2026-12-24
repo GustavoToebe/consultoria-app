@@ -81,6 +81,15 @@ class LimpezaDaFonteTest {
     }
 
     @Test
+    void cpfSemVerificadorECepSeparadoPorEspacoSaoNumerosDeTabela() {
+        String tabela = "Almoço 150 200 180 50\nSupino 100 110 120 10\nPassos 10000 300\n12000\n300";
+        Map<String, Integer> ocultado = new LinkedHashMap<>();
+        assertThat(limpeza.limpar(tabela, ocultado)).isEqualTo(tabela);
+        assertThat(ocultado).isEmpty();
+        assertThat(limpeza.limpar("CEP 85800-000 ou 85800000.", ocultado)).isEqualTo("CEP [CEP_EXTRAIDO] ou [CEP_EXTRAIDO].");
+    }
+
+    @Test
     void anonimizacaoTiraSoONomeCompletoDaPessoa() {
         var semNome = LimpezaDaFonte.semONome("Zuleica Prado");
         assertThat(semNome.apply("Treino da ZULEICA PRADO. Zuleica, (45) 99999-8888."))
@@ -96,6 +105,11 @@ class LimpezaDaFonteTest {
 
     @Test
     void imagemGrandeDemaisERecusadaPeloCabecalho() throws Exception {
+        // estreita e alta: passo pelo lado maior, sai com 2000 de altura
+        ByteArrayOutputStream alta = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(3999, 8000, BufferedImage.TYPE_BYTE_BINARY), "png", alta);
+        BufferedImage reduzida = ImageIO.read(new ByteArrayInputStream(LeitorDaFonte.ler("a.png", alta.toByteArray()).paraProvedor()));
+        assertThat(reduzida.getHeight()).isEqualTo(2000);
         for (int[] lado : new int[][] {{8001, 10}, {7000, 6000}}) {
             ByteArrayOutputStream saida = new ByteArrayOutputStream();
             ImageIO.write(new BufferedImage(lado[0], lado[1], BufferedImage.TYPE_BYTE_BINARY), "png", saida);

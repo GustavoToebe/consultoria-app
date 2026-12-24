@@ -3,6 +3,7 @@ package br.com.treinos.api.agente.fontes;
 import br.com.treinos.api.agente.identidade.MemoriaDoAgente;
 import br.com.treinos.api.importacao.assistida.RedatorLgpdImportacao;
 import br.com.treinos.api.web.Buscas;
+import br.com.treinos.api.web.Formatos;
 
 import java.text.Normalizer;
 import java.util.ArrayList;
@@ -43,6 +44,8 @@ public final class LimpezaDaFonte {
             Pattern.CASE_INSENSITIVE);
     private static final Pattern TRACO = Pattern.compile("[\\p{Pd}\\x{2212}]");
     private static final Pattern ESPACO = Pattern.compile("\\p{Zs}");
+    // e CEP pede hífen ou os 8 dígitos juntos ("10000 300" é número de tabela)
+    private static final Pattern CEP = Pattern.compile("\\b\\d{5}-?\\d{3}\\b");
     private static final Pattern CPF_SEPARADO = Pattern.compile("(?<!\\d)\\d{3}[ .]\\d{3}[ .]\\d{3}[ .-]?\\d{2}(?!\\d)");
     // nas fontes há tabela de números ("2100 2300"): telefone pede DDD, hífen ou o 9 inicial e não atravessa linha
     private static final Pattern TELEFONE = Pattern.compile("(?<!\\d)(?:\\+?55[ \\t]?)?(?:"
@@ -107,10 +110,15 @@ public final class LimpezaDaFonte {
         texto = ESPACO.matcher(TRACO.matcher(texto).replaceAll("-")).replaceAll(" ");
         texto = CONTROLE.matcher(texto).replaceAll(" ");
         texto = FAIXA.matcher(texto).replaceAll(m -> m.group(1) != null ? m.group(1) + "–" + m.group(2) : m.group(3) + "–" + m.group(4));
-        int separados = (int) CPF_SEPARADO.matcher(texto).results().count();
-        texto = CPF_SEPARADO.matcher(texto).replaceAll("[CPF_EXTRAIDO]");
-        var redigido = RedatorLgpdImportacao.redigir(texto, TELEFONE);
-        somar(ocultado, "CPF", separados + redigido.cpfs().size());
+        // separado por espaço, só com os verificadores certos: "150 200 180 50" de uma tabela fica
+        int[] separados = {0};
+        texto = CPF_SEPARADO.matcher(texto).replaceAll(m -> {
+            if (!Formatos.cpfValido(m.group().replaceAll("\\D", ""))) return m.group();
+            separados[0]++;
+            return "[CPF_EXTRAIDO]";
+        });
+        var redigido = RedatorLgpdImportacao.redigir(texto, TELEFONE, CEP);
+        somar(ocultado, "CPF", separados[0] + redigido.cpfs().size());
         somar(ocultado, "EMAIL", redigido.emails().size());
         somar(ocultado, "TELEFONE", redigido.telefones().size());
         somar(ocultado, "CEP", redigido.ceps().size());

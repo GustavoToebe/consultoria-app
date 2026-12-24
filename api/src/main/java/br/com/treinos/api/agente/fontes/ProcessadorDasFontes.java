@@ -221,14 +221,17 @@ public class ProcessadorDasFontes {
             long custo = CustoDoAgente.creditos(gasto, propriedades);
             // a limpeza vem antes da transação e da trava da consultoria
             var texto = FontesDoAgente.preparar(fonte.tipo, partes, transacao.execute(s -> servico.limpeza()), new LinkedHashMap<>());
-            cobrada = seAindaMinha(fonte.id, reserva, f -> {
+            // a consultoria é travada antes da fonte, na mesma ordem da anonimização
+            cobrada = Boolean.TRUE.equals(transacao.execute(s -> {
                 consultorias.travar(TenantContext.get());
-                servico.gravarTexto(f, texto);
-                f.situacao = Situacao.PRONTA;
-                f.proxima(Tarefa.RESUMO);
-                cobrar(f, saldo, custo);
-                arquivos.deleteById(f.id);
-            });
+                return seAindaMinha(fonte.id, reserva, f -> {
+                    servico.gravarTexto(f, texto);
+                    f.situacao = Situacao.PRONTA;
+                    f.proxima(Tarefa.RESUMO);
+                    cobrar(f, saldo, custo);
+                    arquivos.deleteById(f.id);
+                });
+            }));
         } catch (ApiException e) {
             desistir(fonte, reserva, e.getMessage());
         } catch (RuntimeException e) {

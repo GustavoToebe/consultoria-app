@@ -24,6 +24,7 @@ class AnonimizacaoRepositorio {
 
     static final String TITULO_DO_PLANO = "Plano anonimizado";
     static final String TITULO_DA_PASTA = "Pasta anonimizada";
+    static final String LEITURA_CANCELADA = "A leitura foi cancelada porque um aluno foi anonimizado. Envie o arquivo de novo.";
 
     private final JdbcTemplate jdbc;
     private final JsonMapper json;
@@ -64,9 +65,13 @@ class AnonimizacaoRepositorio {
     /**
      * Fontes do Over (V360, V361): o material do treinador pode citar o aluno (cadastrado depois do envio). O nome completo sai do
      * texto, do nome, do resumo e das perguntas, e o primeiro nome sai da lista a conferir. Roda antes de o nome do aluno mudar.
-     * A versão sobe, para uma correção aberta antes não devolver o nome.
+     * A versão sobe, para uma correção aberta antes não devolver o nome. Imagem e PDF escaneado ainda por ler falham e os bytes
+     * saem: a transcrição viria depois de o nome sumir da lista da limpeza. A leitura em curso perde a reserva e não grava.
      */
     void apagarNomeDasFontes(UUID consultoriaId, String nome) {
+        jdbc.update("delete from agente_fonte_arquivo where consultoria_id = ?", consultoriaId);
+        jdbc.update("update agente_fonte set situacao = 'FALHOU', motivo = ?, tarefa = null, reserva_id = null, reservada_ate = null, "
+                + "versao = versao + 1 where consultoria_id = ? and situacao = 'LENDO'", LEITURA_CANCELADA, consultoriaId);
         UnaryOperator<String> semNome = LimpezaDaFonte.semONome(nome);
         Set<UUID> mudadas = new HashSet<>();
         var trechos = jdbc.query("select id, fonte_id, titulo, texto from agente_fonte_trecho where consultoria_id = ?",

@@ -144,7 +144,12 @@ public final class FotoDaArte {
 
     /** O JPEG com o lado maior até {@code ladoMaximo}, sem metadados: o tamanho que vai ao assistente de IA. */
     public static byte[] reduzida(byte[] jpeg, int ladoMaximo) {
-        BufferedImage origem = decodificar(jpeg, List.of(new Alvo(ladoMaximo, ladoMaximo)));
+        // o alvo tem a proporção da foto, para o passo sair do lado maior: passo 1 só abaixo de 2x o lado, e uma foto estreita
+        // e alta não é decodificada inteira
+        Alvo tamanho = dimensoes(jpeg);
+        double proporcao = ladoMaximo / (double) Math.max(tamanho.largura(), tamanho.altura());
+        BufferedImage origem = decodificar(jpeg, List.of(new Alvo((int) Math.round(tamanho.largura() * proporcao),
+                (int) Math.round(tamanho.altura() * proporcao))));
         double escala = Math.min(1, ladoMaximo / (double) Math.max(origem.getWidth(), origem.getHeight()));
         BufferedImage saida = new BufferedImage(Math.max(1, (int) Math.round(origem.getWidth() * escala)),
                 Math.max(1, (int) Math.round(origem.getHeight() * escala)), BufferedImage.TYPE_INT_RGB);

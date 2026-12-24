@@ -415,6 +415,22 @@ class FontesDoAgenteIntegrationTest extends AbstractIntegrationTest {
         assertThat(detalhe(f).path("fonte").path("situacao").asString()).isEqualTo("FALHOU");
     }
 
+    @Test
+    void anonimizarFalhaAsLeiturasPendentesEApagaOsBytes() throws Exception {
+        UUID aluno = api.criarAluno(admin, "Zuleica Prado");
+        JsonNode f = enviar("um.png", LimpezaDaFonteTest.png(), 200);
+
+        api.patch("/alunos/" + aluno + "/situacao", admin, Map.of("ativo", false), 200);
+        api.post("/alunos/" + aluno + "/anonimizar", admin, Map.of("nomeConfirmado", "Zuleica Prado"), 200);
+        processador.rodar();
+
+        assertThat(bytesGuardados()).isZero();
+        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS).isEmpty();
+        JsonNode d = detalhe(f).path("fonte");
+        assertThat(d.path("situacao").asString()).isEqualTo("FALHOU");
+        assertThat(d.path("motivo").asString()).contains("anonimizado");
+    }
+
     // ---------- permissões, correção e limites ----------
 
     @Test
