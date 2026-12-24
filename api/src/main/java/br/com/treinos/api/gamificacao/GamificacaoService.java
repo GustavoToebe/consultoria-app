@@ -267,7 +267,7 @@ public class GamificacaoService {
         Map<String, Long> ganharam = conquistas.quantosGanharam(alcance).stream()
                 .collect(Collectors.toMap(Ganharam::tipo, Ganharam::alunos));
         Map<Patente, List<AlunoNaPatente>> porPatente = meus.stream().collect(Collectors.groupingBy(a -> Patente.de(a.xp()).patente(),
-                Collectors.mapping(a -> new AlunoNaPatente(a.alunoId(), a.nome()), Collectors.toList())));
+                Collectors.mapping(a -> new AlunoNaPatente(a.alunoId(), a.nome(), a.xp()), Collectors.toList())));
         int participantes = (int) meus.stream()
                 .filter(a -> a.participaDoRanking() && podeParticipar(a.dataNascimento(), a.perfilReservado())).count();
         List<PatenteDasRegras> patentes = Arrays.stream(Patente.values()).map(p -> {

@@ -1,22 +1,18 @@
-import { router, type Href } from 'expo-router';
 import { ArrowUp, ChevronDown, ChevronUp, ShieldCheck, Undo2 } from 'lucide-react-native';
 import { Fragment, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { PatenteDasRegras, RegrasDaGamificacao, ResumoDaGamificacao } from '../../api/gamificacaoTipos';
-import { degraus, regrasDasPatentes, RITMO_DA_ESTIMATIVA, tempoEstimado, textoDosAlunos } from '../../dominio/explicacaoDaGamificacao';
-import { listaDaPatente } from '../../dominio/filtrosDeAlunos';
+import { regrasDasPatentes, textoDosAlunos } from '../../dominio/explicacaoDaGamificacao';
 import { nomeDaPatente, progressoDaPatente, textoDoXp } from '../../dominio/gamificacao';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
 import { Cartao } from '../../ui/Cartao';
 import { comIcones, ListaComIcones } from '../../ui/ListaComIcones';
 import { PatenteComEnfeites } from '../../ui/EnfeitesDaPatente';
-import { MostrarMais, useMostrarMais } from '../../ui/MostrarMais';
-import { Patente } from '../../ui/Patente';
-import { propsDeLink } from '../../ui/propsDeLink';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
+import { DetalheDaPatente } from './DetalheDaPatente';
 
 /** Largura do corpo do cartão em que as oito cabem lado a lado, no tamanho de texto padrão. */
 const LARGURA_EM_LINHA = 600;
@@ -37,7 +33,9 @@ export function CartaoDasPatentes({ regras, largura, meu, comLinkDaLista }: Prop
   const { fatorTexto } = useTema();
   const [aberta, setAberta] = useState<string | null>(meu?.patente.codigo ?? null);
   const emLinha = largura >= LARGURA_EM_LINHA * fatorTexto;
-  const detalhe = patentes.find((p) => p.codigo === aberta);
+  const detalhe = (p: PatenteDasRegras) => (
+    <DetalheDaPatente key={p.codigo} patentes={patentes} patente={p} largura={largura} emLinha={emLinha} meu={meu} comLinkDaLista={comLinkDaLista} />
+  );
   const botao = (p: PatenteDasRegras) => (
     <BotaoDaPatente patente={p} emLinha={emLinha} aberta={p.codigo === aberta} minha={p.codigo === meu?.patente.codigo}
       aoTocar={() => setAberta(p.codigo === aberta ? null : p.codigo)} />
@@ -50,14 +48,14 @@ export function CartaoDasPatentes({ regras, largura, meu, comLinkDaLista }: Prop
           <View role="list" aria-label="Da menor para a maior" style={estilos.fila}>
             {patentes.map((p) => <View key={p.codigo} role="listitem" style={estilos.celula}>{botao(p)}</View>)}
           </View>
-          {detalhe ? <Detalhe patente={detalhe} meu={meu} comLinkDaLista={comLinkDaLista} /> : null}
+          {patentes.filter((p) => p.codigo === aberta).map(detalhe)}
         </>
       ) : (
         <View style={estilos.lista}>
           {patentes.map((p) => (
             <Fragment key={p.codigo}>
               {botao(p)}
-              {p.codigo === aberta ? <Detalhe patente={p} meu={meu} comLinkDaLista={comLinkDaLista} /> : null}
+              {p.codigo === aberta ? detalhe(p) : null}
             </Fragment>
           ))}
         </View>
@@ -94,61 +92,6 @@ function BotaoDaPatente({ patente: p, emLinha, aberta, minha, aoTocar }: {
   );
 }
 
-function Detalhe({ patente: p, meu, comLinkDaLista }: { patente: PatenteDasRegras; meu?: ResumoDaGamificacao; comLinkDaLista?: boolean }) {
-  const { cores } = useTema();
-  const tempo = tempoEstimado(p.semanasEstimadas);
-  const minhaDivisao = meu?.patente.codigo === p.codigo ? meu.patente.inicio : null;
-  return (
-    <View testID={`detalhe-${p.codigo}`} role="group" aria-label={p.nome} style={[estilos.detalhe, { borderColor: cores.divisor }]}>
-      <View style={estilos.divisoes}>
-        {degraus([p]).map((d) => (
-          <View key={d.inicio} style={estilos.divisao}>
-            <Patente patente={d} tamanho={56} />
-            <Texto style={[estilos.nome, estilos.centrado]}>{nomeDaPatente(d)}</Texto>
-            <Texto variante="pequeno" numerico style={estilos.centrado}>{textoDoXp(d.inicio)}</Texto>
-            {d.inicio === minhaDivisao ? <Texto variante="pequeno" cor={cores.texto} style={[estilos.marca, estilos.centrado]}>Você está aqui</Texto> : null}
-          </View>
-        ))}
-      </View>
-      <Texto variante="suave">
-        {tempo ? `Leva cerca de ${tempo} para chegar, ${RITMO_DA_ESTIMATIVA}.` : 'É onde todo mundo começa.'}
-      </Texto>
-      {p.alunos ? <AlunosDaPatente key={p.codigo} alunos={p.alunos} lista={comLinkDaLista ? listaDaPatente(p.codigo) : undefined} /> : null}
-    </View>
-  );
-}
-
-function AlunosDaPatente({ alunos, lista }: { alunos: readonly { id: string; nome: string }[]; lista?: Href }) {
-  const { cores } = useTema();
-  const { limite, mostrarMais } = useMostrarMais('alunos-da-patente');
-  if (!alunos.length) return <Texto variante="suave">Nenhum aluno nesta patente agora.</Texto>;
-  return (
-    <View style={estilos.alunos}>
-      <Texto variante="rotulo">Alunos nesta patente</Texto>
-      <View role="list" style={estilos.nomes}>
-        {alunos.slice(0, limite).map((a) => {
-          const ficha = `/treinador/alunos/${a.id}` as Href;
-          return (
-            <View key={a.id} role="listitem" style={estilos.itemDoNome}>
-              <Pressable accessibilityRole="link" accessibilityLabel={a.nome} {...propsDeLink(ficha, () => router.push(ficha))}
-                style={(estado) => [estilos.link, { backgroundColor: sobre(estado) ? cores.sobre : 'transparent' }]}>
-                <Texto numberOfLines={1} style={estilos.sublinhado}>{a.nome}</Texto>
-              </Pressable>
-            </View>
-          );
-        })}
-      </View>
-      <MostrarMais limite={limite} total={alunos.length} aoMostrarMais={mostrarMais} />
-      {lista ? (
-        <Pressable accessibilityRole="link" {...propsDeLink(lista, () => router.push(lista))}
-          style={(estado) => [estilos.link, estilos.verNaLista, { backgroundColor: sobre(estado) ? cores.sobre : 'transparent' }]}>
-          <Texto style={estilos.sublinhado}>Ver na lista de alunos</Texto>
-        </Pressable>
-      ) : null}
-    </View>
-  );
-}
-
 const estilos = StyleSheet.create({
   fila: { flexDirection: 'row', gap: espaco(0.5) },
   celula: { flex: 1, minWidth: 0 },
@@ -161,14 +104,4 @@ const estilos = StyleSheet.create({
   marca: { fontFamily: fontes.semi },
   setaEmbaixo: { marginTop: 'auto' },
   centrado: { textAlign: 'center' },
-  detalhe: { borderWidth: 1, borderRadius: RAIO_CONTROLE, padding: espaco(2), gap: espaco(2) },
-  divisoes: { flexDirection: 'row', gap: espaco(1) },
-  divisao: { flex: 1, minWidth: 0, alignItems: 'center', gap: espaco(0.25) },
-  alunos: { gap: espaco(0.5) },
-  // O recuo negativo alinha o primeiro nome com o rótulo; o fundo do hover fica com folga.
-  nomes: { flexDirection: 'row', flexWrap: 'wrap', columnGap: espaco(1), marginHorizontal: -espaco(1) },
-  itemDoNome: { maxWidth: '100%' },
-  link: { minHeight: ALVO_TOQUE, justifyContent: 'center', paddingHorizontal: espaco(1), borderRadius: RAIO_CONTROLE },
-  sublinhado: { textDecorationLine: 'underline' },
-  verNaLista: { alignSelf: 'flex-start', marginHorizontal: -espaco(1) },
 });
