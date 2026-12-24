@@ -1,9 +1,9 @@
 package br.com.treinos.api.exames;
 
+import br.com.treinos.api.arte.FotoDaArte;
 import br.com.treinos.api.exames.ExameDtos.ExameResponse;
 import br.com.treinos.api.exames.ExameService.Localizado;
 import br.com.treinos.api.fotos.ArquivosDeExame;
-import br.com.treinos.api.fotos.ComparacaoDeFotosService;
 import br.com.treinos.api.fotos.JpegSemMetadados;
 import org.apache.pdfbox.Loader;
 import org.springframework.stereotype.Service;
@@ -114,7 +114,7 @@ public class ArquivoDeExameService {
 
     private static Optional<ParaIa> paraIa(Original arquivo, ExameService.ContextoDaLeitura contexto) {
         if (!"PDF".equals(arquivo.tipo())) {
-            return Optional.of(new ParaIa("image", arquivo.contentType(), base64(ComparacaoDeFotosService.reduzida(arquivo.bytes(), LADO_PARA_IA))));
+            return Optional.of(new ParaIa("image", arquivo.contentType(), base64(FotoDaArte.reduzida(arquivo.bytes(), LADO_PARA_IA))));
         }
         String texto = LeituraDeExameService.textoDo(arquivo);
         if (texto != null) {

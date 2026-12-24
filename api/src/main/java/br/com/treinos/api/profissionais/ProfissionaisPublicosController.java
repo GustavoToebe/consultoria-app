@@ -1,5 +1,6 @@
 package br.com.treinos.api.profissionais;
 
+import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.auth.LimiteTentativas;
 import br.com.treinos.api.auth.VerificacaoHumana;
 import br.com.treinos.api.fotos.RespostaDeFoto;
@@ -108,6 +109,9 @@ public class ProfissionaisPublicosController {
         var alvo = alvo(codigo);
         String whatsapp = TenantContext.executarComo(alvo.consultoriaId(), () -> {
             var contato = perfis.contato(alvo.perfilId());
+            if (!contato.consentimento().equals(request.textoConsentimento())) {
+                throw new ConflictException("O texto da autorização mudou. Recarregue a página e confira.", "CONSENTIMENTO_MUDOU");
+            }
             inscricoes.registrarInteresse(nome, request.whatsapp(), contato.consentimento(), contato.usuarioId(), contato.nome());
             return contato.whatsapp();
         });

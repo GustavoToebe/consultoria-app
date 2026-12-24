@@ -1,5 +1,3 @@
-import { ErroApi } from '@plataforma/web';
-
 import type { OfertaPublica } from '../api/inscricoesTipos';
 import type { AcessoDoAluno, OrigemDoPrazo } from '../api/tipos';
 import { DIAS_FILA_RETIDA } from '../offline/repositorioLocal';
@@ -7,17 +5,12 @@ import { dataParaTela, SEM_DADO } from './formatos';
 import { precoDoPlano } from './planosDaInscricao';
 import { descreverNaoEnviados, naoEnviadosDoAparelho, type FilaDoAparelho } from './treinosNaoEnviados';
 
+export { CODIGO_ACESSO_ENCERRADO, ehAcessoEncerrado } from './acessoEncerrado';
+
 /**
  * Prazo de acesso do aluno (teste ou liberação por fora) e os textos da oferta do link. A regra mora na API
  * (`PoliticaDeAcesso`); aqui só o que a tela diz e o bloqueio sem internet. O último dia é inclusivo. Prazo nunca cobra.
  */
-
-/** 403 de qualquer rota do aluno fora da lista quando o prazo terminou. */
-export const CODIGO_ACESSO_ENCERRADO = 'ACESSO_ENCERRADO';
-
-export function ehAcessoEncerrado(erro: unknown): boolean {
-  return erro instanceof ErroApi && erro.status === 403 && erro.codigo === CODIGO_ACESSO_ENCERRADO;
-}
 
 /** `hoje` é o dia de Brasília (`hojeEmBrasilia()`). */
 export const prazoVenceu = (ate: string | null | undefined, hoje: string): boolean => !!ate && ate < hoje;

@@ -134,6 +134,7 @@ export { default as FlaskConical } from 'lucide-react-native/icons/flask-conical
 export { default as Folder } from 'lucide-react-native/icons/folder';
 export { default as FolderCheck } from 'lucide-react-native/icons/folder-check';
 export { default as FolderCog } from 'lucide-react-native/icons/folder-cog';
+export { default as FolderHeart } from 'lucide-react-native/icons/folder-heart';
 export { default as FolderInput } from 'lucide-react-native/icons/folder-input';
 export { default as FolderMinus } from 'lucide-react-native/icons/folder-minus';
 export { default as FolderOpen } from 'lucide-react-native/icons/folder-open';

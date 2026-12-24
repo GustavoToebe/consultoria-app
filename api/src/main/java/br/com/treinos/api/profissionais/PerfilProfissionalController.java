@@ -28,7 +28,8 @@ import java.util.UUID;
 
 /**
  * Perfil profissional pela equipe. O próprio perfil: {@code VITRINE_ALTERAR} (é o que a consultoria mostra ao público), sempre o do
- * usuário da sessão e nunca pelo suporte, porque publicar é escolha da pessoa. Os da equipe: ver com {@code VITRINE_LER} e tirar do
+ * usuário da sessão e nunca pelo suporte, porque publicar é escolha da pessoa. Retirar do ar e excluir o próprio valem para
+ * qualquer membro, com ou sem a permissão. Os da equipe: ver com {@code VITRINE_LER} e tirar do
  * ar com {@code VITRINE_ALTERAR}. A conferência do registro é só da sessão de suporte da plataforma: a consultoria não se dá o selo.
  */
 @RestController
@@ -36,6 +37,10 @@ import java.util.UUID;
 public class PerfilProfissionalController {
 
     private static final String PROPRIO = "hasAuthority('PERM_VITRINE_ALTERAR') and !hasAuthority('SUPORTE')";
+    private static final String DO_PROPRIO_MEMBRO = "hasRole('TREINADOR') and !hasAuthority('SUPORTE')";
+    // Retirar o próprio perfil do ar não depende de permissão; publicar, sim.
+    private static final String PUBLICAR_OU_RETIRAR = DO_PROPRIO_MEMBRO
+            + " and (!#request.publicado() or hasAuthority('PERM_VITRINE_ALTERAR'))";
     private static final String SO_SUPORTE = "hasAuthority('PERM_VITRINE_ALTERAR') and hasAuthority('SUPORTE')";
 
     private final PerfilProfissionalService perfis;
@@ -56,10 +61,17 @@ public class PerfilProfissionalController {
         return perfis.salvar(eu.usuarioId(), request);
     }
 
-    @PreAuthorize(PROPRIO)
+    @PreAuthorize(PUBLICAR_OU_RETIRAR)
     @PutMapping("/perfil-profissional/publicacao")
     public PerfilResponse publicar(@AuthenticationPrincipal UsuarioAutenticado eu, @RequestBody PublicacaoRequest request) {
         return perfis.publicar(eu.usuarioId(), request.publicado());
+    }
+
+    @PreAuthorize(DO_PROPRIO_MEMBRO)
+    @DeleteMapping("/perfil-profissional")
+    public ResponseEntity<Void> excluir(@AuthenticationPrincipal UsuarioAutenticado eu) {
+        perfis.excluir(eu.usuarioId());
+        return ResponseEntity.noContent().build();
     }
 
     @PreAuthorize(PROPRIO)

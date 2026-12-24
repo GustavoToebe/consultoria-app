@@ -2,6 +2,9 @@ package br.com.treinos.api.fotos;
 
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
+import br.com.treinos.api.arte.FonteDaArte;
+import br.com.treinos.api.arte.FormatoDaArte;
+import br.com.treinos.api.arte.VagaDeDesenho;
 import br.com.treinos.api.equipe.CatalogoPermissoes;
 import br.com.treinos.api.web.Fuso;
 import br.com.treinos.api.web.NaoEncontradoException;
@@ -136,16 +139,17 @@ class ComparacaoDeFotosIntegrationTest extends AbstractIntegrationTest {
         enviarLogo();
         MvcResult comLogo = comparar(List.of(azul, verde), true, 200);
         BufferedImage marcada = ImageIO.read(new ByteArrayInputStream(comLogo.getResponse().getContentAsByteArray()));
-        var layout = LayoutDaComparacao.montar(LayoutDaComparacao.Formato.STORIES, 2, true, 20, 20);
+        var layout = LayoutDaComparacao.montar(FormatoDaArte.STORIES, 2, true, 20, 20);
         int px = marcada.getRGB(layout.logo().x() + layout.logo().largura() / 2, layout.logo().y() + layout.logo().altura() / 2);
         assertThat((px >> 16) & 0xFF).isGreaterThan(150);
         assertThat(px & 0xFF).isLessThan(80);
 
-        MvcResult ambos = postar(List.of(Map.of("fotoIds", List.of(azul, verde))), "AMBOS", false, 200);
-        assertThat(ambos.getResponse().getContentType()).isEqualTo("application/zip");
-        assertThat(ambos.getResponse().getHeader("Content-Disposition")).contains("comparacao.zip");
-        Map<String, byte[]> pacote = lerZip(ambos.getResponse().getContentAsByteArray());
-        assertThat(pacote).containsOnlyKeys("Stories/01-fotos-em-jejum.jpg", "Feed/01-fotos-em-jejum.jpg");
+        MvcResult todos = postar(List.of(Map.of("fotoIds", List.of(azul, verde))), "TODOS", false, 200);
+        assertThat(todos.getResponse().getContentType()).isEqualTo("application/zip");
+        assertThat(todos.getResponse().getHeader("Content-Disposition")).contains("comparacao.zip");
+        Map<String, byte[]> pacote = lerZip(todos.getResponse().getContentAsByteArray());
+        assertThat(pacote).containsOnlyKeys("Quadrado/01-fotos-em-jejum.jpg", "Feed/01-fotos-em-jejum.jpg",
+                "Stories/01-fotos-em-jejum.jpg");
         assertThat(JpegSemMetadados.temMetadados(pacote.get("Stories/01-fotos-em-jejum.jpg"))).isFalse();
         assertThat(ImageIO.read(new ByteArrayInputStream(pacote.get("Stories/01-fotos-em-jejum.jpg"))).getHeight()).isEqualTo(1920);
         assertThat(ImageIO.read(new ByteArrayInputStream(pacote.get("Feed/01-fotos-em-jejum.jpg"))).getHeight()).isEqualTo(1350);
@@ -158,7 +162,7 @@ class ComparacaoDeFotosIntegrationTest extends AbstractIntegrationTest {
         BufferedImage costas = ImageIO.read(new ByteArrayInputStream(varias.get("Feed/02-costas.jpg")));
         assertThat(costas.getWidth()).isEqualTo(1080);
         assertThat(costas.getHeight()).isEqualTo(1350);
-        var lugares = LayoutDaComparacao.montar(LayoutDaComparacao.Formato.FEED, 2, false, 0, 0).fotos();
+        var lugares = LayoutDaComparacao.montar(FormatoDaArte.FEED, 2, false, 0, 0).fotos();
         int esquerda = costas.getRGB(lugares.get(0).x() + lugares.get(0).largura() / 2, 8);
         int direita = costas.getRGB(lugares.get(1).x() + lugares.get(1).largura() / 2, 8);
         assertThat((esquerda >> 16) & 0xFF).isLessThan(80);
@@ -217,7 +221,7 @@ class ComparacaoDeFotosIntegrationTest extends AbstractIntegrationTest {
             return chamada.callRealMethod();
         }).when(bucket).ler(anyString());
 
-        postar(List.of(Map.of("fotoIds", List.of(fotos[0], fotos[1]))), "AMBOS", false, 200);
+        postar(List.of(Map.of("fotoIds", List.of(fotos[0], fotos[1]))), "TODOS", false, 200);
 
         assertThat(transacaoAtiva).isNotEmpty().doesNotContain(true);
     }
@@ -235,17 +239,18 @@ class ComparacaoDeFotosIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void cadaFotoELidaEDecodificadaUmaVezMesmoComOsDoisFormatos() throws Exception {
+    void cadaFotoELidaEDecodificadaUmaVezMesmoComTodosOsFormatos() throws Exception {
         UUID[] fotos = autorizarEEnviarFotos(4);
         clearInvocations(bucket);
 
-        MvcResult ambos = postar(List.of(Map.of("fotoIds", List.of(fotos[0], fotos[1])),
-                Map.of("fotoIds", List.of(fotos[2], fotos[3]))), "AMBOS", false, 200);
+        MvcResult todos = postar(List.of(Map.of("fotoIds", List.of(fotos[0], fotos[1])),
+                Map.of("fotoIds", List.of(fotos[2], fotos[3]))), "TODOS", false, 200);
 
         verify(bucket, times(4)).ler(anyString());
-        assertThat(lerZip(ambos.getResponse().getContentAsByteArray())).containsOnlyKeys(
+        assertThat(lerZip(todos.getResponse().getContentAsByteArray())).containsOnlyKeys(
                 "Stories/01-fotos-em-jejum.jpg", "Stories/02-fotos-em-jejum.jpg",
-                "Feed/01-fotos-em-jejum.jpg", "Feed/02-fotos-em-jejum.jpg");
+                "Feed/01-fotos-em-jejum.jpg", "Feed/02-fotos-em-jejum.jpg",
+                "Quadrado/01-fotos-em-jejum.jpg", "Quadrado/02-fotos-em-jejum.jpg");
     }
 
     @Test
@@ -300,13 +305,13 @@ class ComparacaoDeFotosIntegrationTest extends AbstractIntegrationTest {
         assertThat(cor(menor, 268, 1300)).isEqualTo("azul");
         assertThat(cor(menor, 268, 1850)).isEqualTo("preto");
 
-        // "Os dois" e carrossel: o mesmo ajuste vale em Stories e em Feed.
-        MvcResult ambos = postarComAjustes(par, "AMBOS", List.of(ajuste(quadros, 2, 1, 1, 0)), 200);
-        Map<String, byte[]> pacote = lerZip(ambos.getResponse().getContentAsByteArray());
+        // Todos os formatos: o mesmo ajuste vale em cada um.
+        MvcResult todos = postarComAjustes(par, "TODOS", List.of(ajuste(quadros, 2, 1, 1, 0)), 200);
+        Map<String, byte[]> pacote = lerZip(todos.getResponse().getContentAsByteArray());
         assertThat(cor(ImageIO.read(new ByteArrayInputStream(pacote.get("Stories/01-fotos-em-jejum.jpg"))), 268, 960)).isEqualTo("amarelo");
         assertThat(cor(ImageIO.read(new ByteArrayInputStream(pacote.get("Feed/01-fotos-em-jejum.jpg"))), 268, 675)).isEqualTo("amarelo");
-        // O mínimo de Feed (536×1350) é 0,5956: o zoom 0,5 que vale em Stories não vale com os dois formatos.
-        assertThat(campoRecusado(postarComAjustes(par, "AMBOS", List.of(ajuste(quadros, 0.5, 0.5, 0.5, 0)), 422)))
+        // O mínimo de Feed (536×1350) é 0,5956: o zoom 0,5 que vale em Stories não vale com todos os formatos.
+        assertThat(campoRecusado(postarComAjustes(par, "TODOS", List.of(ajuste(quadros, 0.5, 0.5, 0.5, 0)), 422)))
                 .isEqualTo("ajustes[0].zoom");
     }
 
@@ -364,6 +369,83 @@ class ComparacaoDeFotosIntegrationTest extends AbstractIntegrationTest {
         api.put("/aluno/uso-de-imagem", loginAluno, Map.of("autorizado", false), 200);
         assertThat(api.ler(postarComAjustes(par, "STORIES", valido, 409)).path("codigo").asString()).isEqualTo("USO_DE_IMAGEM_NAO_AUTORIZADO");
         postarComAjustes(par, "STORIES", List.of(ajuste(fotos[0], 9, 0.5, 0.5, 45)), 409);
+    }
+
+    @Test
+    void molduraTituloMarcaEEtiquetasNoArquivo() throws Exception {
+        AnamneseEnviada anamnese = anamneseComFoto();
+        banco.update("update anamnese set enviada_em = now() - interval '10 days' where id = ?::uuid", anamnese.id());
+        UUID[] fotos = autorizarEEnviarFotos(1);
+        banco.update("update consultoria set nome = 'Equipe Fictícia', cor_primaria = '#0000FF' where id = (select consultoria_id from aluno where id = ?::uuid)", aluno);
+        // Invertido: a mais nova à esquerda. "Depois" é mais larga que "Antes", então a etiqueta diz qual data está em cada lado.
+        List<UUID> invertido = List.of(fotos[0], UUID.fromString(anamnese.foto()));
+
+        MvcResult r = criar(invertido, "QUADRADO", "MARCA", "10 dias de evolução", 200);
+        assertThat(r.getResponse().getHeader("Content-Disposition")).contains("quadrado.jpg");
+        byte[] bytes = r.getResponse().getContentAsByteArray();
+        assertThat(JpegSemMetadados.temMetadados(bytes)).isFalse();
+        BufferedImage imagem = ImageIO.read(new ByteArrayInputStream(bytes));
+        assertThat(imagem.getWidth()).isEqualTo(1080);
+        assertThat(imagem.getHeight()).isEqualTo(1080);
+        assertThat(cor(imagem, 10, 500)).isEqualTo("azul");
+        // Título em cima e, sem logo, o nome da consultoria embaixo: letra branca sobre a cor da marca.
+        assertThat(brancos(imagem, 64, 24, 952, 108)).isGreaterThan(2000);
+        assertThat(brancos(imagem, 240, 984, 600, 76)).isGreaterThan(1000);
+        // Etiquetas na cor da moldura, no alto de cada foto (y 168 a 220).
+        assertThat(cor(imagem, 40 + 20 + 14, 194)).isEqualTo("azul");
+        assertThat(cor(imagem, 546 + 20 + 14, 194)).isEqualTo("azul");
+        int depois = FonteDaArte.TEXTO.largura("Depois") * 30 / 1000 + 44;
+        assertThat(cor(imagem, 40 + 20 + depois - 8, 194)).isEqualTo("azul");
+        assertThat(cor(imagem, 546 + 20 + depois - 2, 194)).isNotEqualTo("azul");
+
+        // A imagem sai do app: nem nome do aluno, nem peso ou medida no título; a mensagem não repete o que veio.
+        for (String proibido : List.of("O Fictício em 10 dias", "Menos 8 kg", "Cintura 80cm", "De 80 para 72", "Evolução \uD83D\uDD25", "x".repeat(41))) {
+            JsonNode erro = api.ler(criar(invertido, "QUADRADO", "MARCA", proibido, 422));
+            assertThat(erro.path("codigo").asString()).isEqualTo("TITULO_INVALIDO");
+            assertThat(erro.path("fieldErrors").get(0).path("field").asString()).isEqualTo("titulo");
+            assertThat(erro.toString()).doesNotContain(proibido);
+        }
+        banco.update("update aluno set apelido = 'Tigrão' where id = ?::uuid", aluno);
+        assertThat(api.ler(criar(invertido, "QUADRADO", "MARCA", "Evolução do Tigrao", 422)).path("codigo").asString()).isEqualTo("TITULO_INVALIDO");
+        // A vaga é a mesma da exportação de posts: sem nenhuma livre, 429; solta, volta a gerar.
+        int vagas = VagaDeDesenho.DESENHANDO.drainPermits();
+        try {
+            assertThat(api.ler(criar(invertido, "QUADRADO", "MARCA", "10 dias de evolução", 429)).path("codigo").asString()).isEqualTo("DESENHO_OCUPADO");
+        } finally {
+            VagaDeDesenho.DESENHANDO.release(vagas);
+        }
+        // Sem moldura não há título: nada a recusar.
+        criar(invertido, "FEED", null, "Menos 8 kg", 200);
+
+        api.put("/aluno/uso-de-imagem", loginAluno, Map.of("autorizado", false), 200);
+        criar(invertido, "QUADRADO", "MARCA", "10 dias de evolução", 409);
+    }
+
+    private MvcResult criar(List<UUID> ids, String formato, String moldura, String titulo, int esperado) throws Exception {
+        Map<String, Object> corpo = new LinkedHashMap<>(Map.of("formato", formato, "comLogo", moldura != null, "titulo", titulo,
+                "etiquetas", true, "imagens", List.of(Map.of("fotoIds", ids))));
+        if (moldura != null) {
+            corpo.put("moldura", moldura);
+        }
+        return mvc.perform(post("/alunos/" + aluno + "/fotos/comparacao")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(corpo))
+                        .header("X-Treinos-Cliente", "nativo")
+                        .header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(treinador)))
+                .andExpect(status().is(esperado)).andReturn();
+    }
+
+    private static int brancos(BufferedImage imagem, int x, int y, int largura, int altura) {
+        int n = 0;
+        for (int i = x; i < x + largura; i++) {
+            for (int j = y; j < y + altura; j++) {
+                Color c = new Color(imagem.getRGB(i, j));
+                if (c.getRed() > 200 && c.getGreen() > 200 && c.getBlue() > 200) {
+                    n++;
+                }
+            }
+        }
+        return n;
     }
 
     private static Map<String, Object> ajuste(UUID fotoId, double zoom, double centroX, double centroY, int rotacao) {

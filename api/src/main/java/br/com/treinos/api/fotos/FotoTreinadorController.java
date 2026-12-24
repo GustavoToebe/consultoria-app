@@ -33,10 +33,13 @@ public class FotoTreinadorController {
     public record GrupoComparacao(@NotNull @Size(min = 2, max = 4) List<@NotNull UUID> fotoIds) {
     }
 
-    /** {@code ajustes} é opcional: ausente ou vazio, cada foto cobre o lugar centralizada e sem giro. Conferido no serviço (422). */
+    /**
+     * {@code ajustes} é opcional: ausente ou vazio, cada foto cobre o lugar centralizada e sem giro. {@code moldura} ausente = só as
+     * fotos; {@code titulo} só sai com moldura. Conferidos no serviço (422).
+     */
     public record PedidoComparacao(@NotNull FormatoPedido formato, boolean comLogo,
                                    @NotNull @Size(min = 1, max = 6) List<@NotNull @Valid GrupoComparacao> imagens,
-                                   List<Ajuste> ajustes) {
+                                   List<Ajuste> ajustes, LayoutDaComparacao.Moldura moldura, String titulo, Boolean etiquetas) {
     }
 
     private final FotoService fotos;
@@ -57,7 +60,8 @@ public class FotoTreinadorController {
     @PostMapping("/alunos/{alunoId}/fotos/comparacao")
     public ResponseEntity<byte[]> comparar(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID alunoId,
                                            @Valid @RequestBody PedidoComparacao pedido) {
-        ArquivoComparacao arquivo = comparacao.gerar(eu, alunoId, pedido.formato(), pedido.comLogo(),
+        ArquivoComparacao arquivo = comparacao.gerar(eu, alunoId, pedido.formato(),
+                new ComparacaoDeFotosService.Aparencia(pedido.moldura(), pedido.titulo(), pedido.comLogo(), Boolean.TRUE.equals(pedido.etiquetas())),
                 pedido.imagens().stream().map(GrupoComparacao::fotoIds).toList(), pedido.ajustes());
         return ResponseEntity.ok()
                 .contentType(arquivo.tipo())

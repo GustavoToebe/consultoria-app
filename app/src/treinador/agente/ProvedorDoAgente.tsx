@@ -261,7 +261,6 @@ function Provedor({ children }: { children: ReactNode }) {
     try {
       await desfazerAlteracaoDoAgente(id);
       desfeita();
-      await mostrarNoEditor([p]);
       avisar('Alteração desfeita.', 'sucesso');
     } catch (e) {
       if (codigoApi(e) === 'ALTERACAO_JA_DESFEITA') desfeita();

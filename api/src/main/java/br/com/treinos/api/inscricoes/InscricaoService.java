@@ -407,7 +407,7 @@ public class InscricaoService {
     /** Planos à mostra na inscrição, com preço: o perfil profissional público mostra os mesmos. */
     @Transactional(readOnly = true)
     public List<InscricaoDtos.PlanoDaPagina> planosAMostrar() {
-        return planosComerciais.ativos(true);
+        return planosComerciais.doFormularioPadrao();
     }
 
     /**
@@ -429,6 +429,7 @@ public class InscricaoService {
                 List.of(SituacaoInscricao.NOVA, SituacaoInscricao.EM_CONTATO, SituacaoInscricao.EM_NEGOCIACAO));
         if (aberta.isPresent()) {
             Inscricao i = aberta.get();
+            i.registrarCiencia(consentimento);
             if (!historico.registradoDesde(i.getId(), resumo, Instant.now().minus(JANELA_DO_TETO))) {
                 historico.registrar(i, TipoEvento.CRIADA, null, null, resumo, null);
                 historico.atividade(i.getId());

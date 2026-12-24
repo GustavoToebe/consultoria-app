@@ -66,6 +66,39 @@ class SessaoConcluidaUpsert {
             returning id
             """;
 
+    /**
+     * Uma linha em {@code sessao_concluida_transicao} só quando muda o "conta como treino concluído": reenvio e edição de nota
+     * preservam o instante da primeira aceitação; reabrir e concluir de novo são transições próprias. A ordem é a do id (o upsert
+     * já travou a linha da sessão nesta transação).
+     */
+    private static final String TRANSICAO = """
+            insert into sessao_concluida_transicao (consultoria_id, sessao_concluida_id, treino_concluido, em)
+            select s.consultoria_id, s.id, s.concluida and not s.so_guia, s.atualizado_em from sessao_concluida s
+            where s.id = ? and s.consultoria_id = ? and s.situacao = 'ACEITO'
+              and (s.concluida and not s.so_guia) is distinct from coalesce((select t.treino_concluido
+                from sessao_concluida_transicao t where t.consultoria_id = s.consultoria_id and t.sessao_concluida_id = s.id
+                order by t.id desc limit 1), false)
+            """;
+
+    /** A linha que o upsert vai atualizar, travada em instrução própria: a seguinte já vê a transição de quem esperamos. */
+    private static final String TRAVA = """
+            select id from sessao_concluida
+            where consultoria_id = ? and aluno_id = ? and plano_versao_id = ? and sessao_uid = ? and data = ? for update
+            """;
+
+    /**
+     * A API anterior (que atende durante o deploy) e os registros antigos gravam sem transição. Antes de sobrescrever a linha, o
+     * estado dela que difere da última transição (ou sem nenhuma) é guardado com a hora daquela gravação e {@code em_exato} falso.
+     */
+    private static final String ESTADO_SEM_TRANSICAO = """
+            insert into sessao_concluida_transicao (consultoria_id, sessao_concluida_id, treino_concluido, em, em_exato)
+            select s.consultoria_id, s.id, s.concluida and not s.so_guia, s.atualizado_em, false from sessao_concluida s
+            where s.id = ? and s.consultoria_id = ? and s.situacao = 'ACEITO'
+              and (s.concluida and not s.so_guia) is distinct from (select t.treino_concluido
+                from sessao_concluida_transicao t where t.consultoria_id = s.consultoria_id and t.sessao_concluida_id = s.id
+                order by t.id desc limit 1)
+            """;
+
     private final JdbcTemplate jdbc;
 
     SessaoConcluidaUpsert(JdbcTemplate jdbc) {
@@ -74,10 +107,14 @@ class SessaoConcluidaUpsert {
 
     /** {@code true} se gravou ou atualizou (o registro recebido era o mais recente); {@code false} se era antigo. */
     boolean gravar(Linha l) {
+        jdbc.query(TRAVA, (rs, n) -> rs.getObject(1, UUID.class),
+                        l.consultoriaId(), l.alunoId(), l.planoVersaoId(), l.sessaoUid(), l.data())
+                .forEach(id -> jdbc.update(ESTADO_SEM_TRANSICAO, id, l.consultoriaId()));
         List<UUID> gravados = jdbc.query(SQL, (rs, n) -> rs.getObject(1, UUID.class),
                 l.id(), l.consultoriaId(), l.alunoId(), l.planoVersaoId(), l.sessaoUid(), l.data(), l.concluida(),
                 l.resultado(), l.duracaoSegundos(), l.nome(), l.inicioEm() == null ? null : Timestamp.from(l.inicioEm()),
                 l.esforco(), l.comentario(), l.situacao(), l.motivo(), Timestamp.from(l.alteradoNoAparelhoEm()), l.soGuia());
+        gravados.forEach(id -> jdbc.update(TRANSICAO, id, l.consultoriaId()));
         return !gravados.isEmpty();
     }
 

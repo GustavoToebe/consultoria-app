@@ -188,10 +188,13 @@ class FerramentasDeModulos implements GrupoDeFerramentas {
         ObjectNode r = Dados.objeto();
         r.put("total", todos.size());
         lista(r, "desafios", todos, DESAFIOS, (d, o) -> {
-            o.put("titulo", Dados.neutro(d.titulo())).put("situacao", d.situacao()).put("premio", Dados.neutro(d.premio()))
+            o.put("tipo", String.valueOf(d.tipo())).put("titulo", Dados.neutro(d.titulo())).put("situacao", d.situacao()).put("premio", Dados.neutro(d.premio()))
                     .put("inicio", String.valueOf(d.inicio())).put("fim", String.valueOf(d.fim())).put("participantes", d.participantes());
             lista(o, "placar", d.placar(), COLOCADOS,
-                    (c, l) -> l.put("posicao", c.posicao()).put("nome", Dados.neutro(c.nome())).put("treinos", c.treinos()));
+                    (c, l) -> {
+                        l.put("posicao", c.posicao()).put("nome", Dados.neutro(c.nome()));
+                        if (c.treinos() != null) l.put("treinos", c.treinos()); // campeonato de marca não conta treinos
+                    });
         });
         return r;
     }

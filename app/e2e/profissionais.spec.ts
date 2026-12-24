@@ -90,7 +90,9 @@ for (const largura of [390, 1280]) {
       await page.getByRole('button', { name: 'Quero conversar' }).click();
       await expect(page.getByRole('button', { name: 'Abrir WhatsApp' })).toBeVisible();
       await capturar(page, `enviado-${tema}-${largura}`);
-      expect(enviados().map((p) => p.corpo)).toEqual([{ nome: 'Pessoa Fictícia', whatsapp: '(45) 97777-6666', ciencia: true }]);
+      expect(enviados().map((p) => p.corpo)).toEqual([
+        { nome: 'Pessoa Fictícia', whatsapp: '(45) 97777-6666', ciencia: true, textoConsentimento: PUBLICO.textoConsentimento },
+      ]);
       expect(await semRolagemLateral(page)).toBe(true);
       expect(naoTratadas).toEqual([]);
       expect(errosDaPagina).toEqual([]);
@@ -125,6 +127,7 @@ for (const largura of [390, 1280]) {
         'PUT /perfil-profissional': { corpo: { ...PERFIL, cidade: 'São Fictício', versao: 2 } },
         'PUT /perfil-profissional/publicacao': { corpo: { ...PERFIL, cidade: 'São Fictício', publicado: true, versao: 3 } },
         'GET /perfil-profissional/previa': { corpo: PUBLICO },
+        'DELETE /perfil-profissional': { status: 204 },
       });
       await page.goto('/treinador/vitrine/perfil-profissional');
       await expect(page.getByRole('heading', { level: 1, name: 'Perfil profissional' })).toBeVisible();
@@ -141,6 +144,12 @@ for (const largura of [390, 1280]) {
       await page.getByRole('button', { name: 'Ver prévia' }).click();
       await expect(page.getByRole('heading', { name: PUBLICO.nome }).last()).toBeVisible();
       await capturar(page, `previa-${tema.toLowerCase()}-${largura}`);
+      // Excluir pede confirmação no painel antes de chamar a API.
+      await page.reload();
+      await page.getByRole('button', { name: 'Excluir perfil' }).click();
+      expect(pedidos.filter((p) => p.metodo === 'DELETE')).toEqual([]);
+      await page.getByRole('button', { name: 'Excluir perfil' }).last().click();
+      await expect.poll(() => pedidos.filter((p) => p.metodo === 'DELETE').map((p) => p.caminho)).toEqual(['/perfil-profissional']);
       expect(naoTratadas).toEqual([]);
       expect(errosDaPagina).toEqual([]);
     });

@@ -116,6 +116,9 @@ class ProfissionaisIntegrationTest extends AbstractIntegrationTest {
         c.put("nome", nome);
         c.put("whatsapp", whatsapp);
         c.put("ciencia", ciencia);
+        // Perfil fora do ar não tem página: qualquer texto serve para chegar ao 404.
+        MvcResult pagina = mvc.perform(get(BUSCA + "/" + codigo)).andReturn();
+        c.put("textoConsentimento", pagina.getResponse().getStatus() == 200 ? consentimento(codigo) : "Texto fictício");
         return api.post(BUSCA + "/" + codigo + "/interesse", null, c, esperado);
     }
 
@@ -187,27 +190,42 @@ class ProfissionaisIntegrationTest extends AbstractIntegrationTest {
         String perfil = publicado(a, "Isolado " + id).get("id").asString();
         api.delete("/perfis-profissionais/" + perfil + "/publicacao", b.admin(), 404);
         assertThat(api.get("/perfis-profissionais", b.admin(), 200).toString()).doesNotContain(perfil);
-        api.put("/perfis-profissionais/" + perfil + "/verificacao", suporte(b), verificacao("CREF 000000-G/PR"), 404);
+        api.put("/perfis-profissionais/" + perfil + "/verificacao", suporte(b), verificacao("CREF 000000-G/PR", perfil), 404);
         // A consultoria não se dá o selo.
-        api.put("/perfis-profissionais/" + perfil + "/verificacao", a.admin(), verificacao("CREF 000000-G/PR"), 403);
+        api.put("/perfis-profissionais/" + perfil + "/verificacao", a.admin(), verificacao("CREF 000000-G/PR", perfil), 403);
 
-        String perfilDeAcesso = api.post("/perfis", a.admin(), Map.of("nome", "Só leitura " + id,
-                "permissoes", CatalogoPermissoes.comDependencias(Set.of("VITRINE_LER"))), 200).get("id").asString();
-        JsonNode convite = api.post("/usuarios/convites", a.admin(), Map.of("nome", "Membro Fictício",
-                "email", ApiDeTeste.emailUnico("membro"), "perfilId", perfilDeAcesso), 200);
-        JsonNode membro = api.post("/publico/convites-equipe/aceitar", null,
-                Map.of("codigo", convite.get("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
-        api.get("/perfis-profissionais", membro, 200);
+        JsonNode membro = membro(a, Set.of("VITRINE_LER"));
+        // Os dos outros vêm sem o número.
+        assertThat(api.get("/perfis-profissionais", membro, 200).toString()).contains(perfil).doesNotContain("98888");
         api.put(MEU, membro, corpo("Outro " + id), 403);
+        api.put(PUBLICACAO, membro, Map.of("publicado", true), 403);
+        api.put(PUBLICACAO, membro, Map.of("publicado", false), 422); // sem perfil salvo
         api.delete("/perfis-profissionais/" + perfil + "/publicacao", membro, 403);
 
         assertThat(api.delete("/perfis-profissionais/" + perfil + "/publicacao", a.admin(), 200).get("publicado").asBoolean()).isFalse();
         assertThat(buscar("").get("total").asInt()).isZero();
     }
 
-    private static Map<String, Object> verificacao(String registro) {
+    private Map<String, Object> verificacao(String registro, String perfilId) {
         return Map.of("registroProfissional", registro, "fonte", "Consulta fictícia ao conselho",
-                "validaAte", LocalDate.now(Fuso.BRASILIA).plusMonths(6).toString());
+                "validaAte", LocalDate.now(Fuso.BRASILIA).plusMonths(6).toString(), "versao", versao(perfilId));
+    }
+
+    private long versao(String perfilId) {
+        return jdbc.queryForObject("select versao from perfil_profissional where id = ?::uuid", Long.class, perfilId);
+    }
+
+    private String consentimento(String codigo) throws Exception {
+        return api.get(BUSCA + "/" + codigo, null, 200).get("textoConsentimento").asString();
+    }
+
+    private JsonNode membro(Conta c, Set<String> permissoes) throws Exception {
+        String perfilDeAcesso = api.post("/perfis", c.admin(), Map.of("nome", "Perfil " + UUID.randomUUID(),
+                "permissoes", CatalogoPermissoes.comDependencias(permissoes)), 200).get("id").asString();
+        JsonNode convite = api.post("/usuarios/convites", c.admin(), Map.of("nome", "Membro Fictício",
+                "email", ApiDeTeste.emailUnico("membro"), "perfilId", perfilDeAcesso), 200);
+        return api.post("/publico/convites-equipe/aceitar", null,
+                Map.of("codigo", convite.get("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
     }
 
     @Test
@@ -219,8 +237,8 @@ class ProfissionaisIntegrationTest extends AbstractIntegrationTest {
         JsonNode suporte = suporte(c);
         api.put(MEU, suporte, corpo("Selo " + id), 403); // publicar e editar é escolha da pessoa
 
-        api.put("/perfis-profissionais/" + perfilId + "/verificacao", suporte, verificacao("OUTRO NÚMERO"), 409);
-        JsonNode conferido = api.put("/perfis-profissionais/" + perfilId + "/verificacao", suporte, verificacao("CREF 000000-G/PR"), 200);
+        api.put("/perfis-profissionais/" + perfilId + "/verificacao", suporte, verificacao("OUTRO NÚMERO", perfilId), 409);
+        JsonNode conferido = api.put("/perfis-profissionais/" + perfilId + "/verificacao", suporte, verificacao("CREF 000000-G/PR", perfilId), 200);
         assertThat(conferido.path("verificacao").path("vigente").asBoolean()).isTrue();
         assertThat(api.get(BUSCA + "/" + codigo, null, 200).get("registroConferidoEm").isNull()).isFalse();
         assertThat(buscar("").path("profissionais").get(0).get("registroConferidoEm").isNull()).isFalse();
@@ -232,7 +250,7 @@ class ProfissionaisIntegrationTest extends AbstractIntegrationTest {
         assertThat(api.get(BUSCA + "/" + codigo, null, 200).get("registroConferidoEm").isNull()).isTrue();
         assertThat(buscar("").path("profissionais").get(0).get("registroConferidoEm").isNull()).isTrue();
 
-        api.put("/perfis-profissionais/" + perfilId + "/verificacao", suporte, verificacao("CREF 000000-G/PR"), 200);
+        api.put("/perfis-profissionais/" + perfilId + "/verificacao", suporte, verificacao("CREF 000000-G/PR", perfilId), 200);
         Map<String, Object> outro = corpo("Selo " + id);
         outro.put("registroProfissional", "CREF 111111-G/PR");
         outro.put("versao", api.get(MEU, c.admin(), 200).get("versao").asLong());
@@ -294,5 +312,90 @@ class ProfissionaisIntegrationTest extends AbstractIntegrationTest {
         assertThat(buscar("").get("total").asInt()).isZero();
         api.get(BUSCA + "/" + codigo, null, 404);
         mvc.perform(get(BUSCA + "/" + codigo + "/foto")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void verificacaoVelhaERegistroDeOutroRecusam() throws Exception {
+        Conta c = conta();
+        String perfilId = publicado(c, "Versão " + id).get("id").asString();
+        Map<String, Object> lida = verificacao("CREF 000000-G/PR", perfilId);
+        Map<String, Object> mudado = corpo("Versão " + id);
+        mudado.put("formacao", "Outra formação fictícia");
+        mudado.put("versao", versao(perfilId));
+        api.put(MEU, c.admin(), mudado, 200);
+        JsonNode suporte = suporte(c);
+        api.put("/perfis-profissionais/" + perfilId + "/verificacao", suporte, lida, 409);
+        JsonNode conferido = api.put("/perfis-profissionais/" + perfilId + "/verificacao", suporte,
+                verificacao("CREF 000000-G/PR", perfilId), 200);
+        assertThat(conferido.get("whatsapp").isNull()).isTrue();
+    }
+
+    @Test
+    void planosPedemPermissaoEOPrecoSegueOFormularioPadrao() throws Exception {
+        Conta c = conta();
+        JsonNode semFinanceiro = membro(c, Set.of("VITRINE_ALTERAR"));
+        api.put(MEU, semFinanceiro, corpo("Sem financeiro " + id), 403); // corpo() liga os planos
+        Map<String, Object> desligado = corpo("Sem financeiro " + id);
+        desligado.put("mostrarPlanos", false);
+        api.put(MEU, semFinanceiro, desligado, 200);
+
+        String codigo = publicado(c, "Planos " + id).get("codigo").asString();
+        jdbc.update("insert into plano_comercial (id, consultoria_id, nome, periodicidade, valor_centavos, mostrar_na_inscricao) "
+                + "values (gen_random_uuid(), ?, 'Plano Fictício', 'MENSAL', 30000, true)", c.consultoria());
+        jdbc.update("update questionario set mostrar_preco_dos_planos = false where consultoria_id = ?", c.consultoria());
+        JsonNode plano = api.get(BUSCA + "/" + codigo, null, 200).get("planos").get(0);
+        assertThat(plano.get("nome").asString()).isEqualTo("Plano Fictício");
+        assertThat(plano.get("valorCentavos").isNull()).isTrue();
+        jdbc.update("update questionario set mostrar_preco_dos_planos = true where consultoria_id = ?", c.consultoria());
+        assertThat(api.get(BUSCA + "/" + codigo, null, 200).get("planos").get(0).get("valorCentavos").asLong()).isEqualTo(30000);
+    }
+
+    @Test
+    void consentimentoVelhoRecusaEReenvioPreencheACiencia() throws Exception {
+        Conta c = conta();
+        String codigo = publicado(c, "Ciência " + id).get("codigo").asString();
+        Map<String, Object> envio = Map.of("nome", "Pessoa Fictícia", "whatsapp", "(45) 97777-6666", "ciencia", true,
+                "textoConsentimento", consentimento(codigo));
+        jdbc.update("update consultoria set nome = ? where id = ?", "Consultoria Renomeada " + id, c.consultoria());
+        assertThat(api.post(BUSCA + "/" + codigo + "/interesse", null, envio, 409).get("codigo").asString())
+                .isEqualTo("CONSENTIMENTO_MUDOU");
+        assertThat(inscricoes(c.consultoria())).isZero();
+
+        interesse(codigo, "Pessoa Fictícia", "(45) 97777-6666", true, 202);
+        jdbc.update("update inscricao set ciencia_em = null, ciencia_texto = null where consultoria_id = ?", c.consultoria());
+        interesse(codigo, "Pessoa Fictícia", "(45) 97777-6666", true, 202);
+        assertThat(jdbc.queryForObject("select count(*) from inscricao where consultoria_id = ? and ciencia_em is not null "
+                + "and ciencia_texto like '%Renomeada%'", Integer.class, c.consultoria())).isEqualTo(1);
+    }
+
+    @Test
+    void membroDesativadoOuSemPermissaoSaiDoArERetiraEExcluiOProprio() throws Exception {
+        Conta c = conta();
+        JsonNode membro = membro(c, Set.of("VITRINE_ALTERAR"));
+        String usuarioId = membro.path("usuario").path("id").asString();
+        Map<String, Object> corpo = corpo("Membro " + id);
+        corpo.put("mostrarPlanos", false);
+        api.put(MEU, membro, corpo, 200);
+        api.put(PUBLICACAO, membro, Map.of("publicado", true), 200);
+        assertThat(buscar("").get("total").asInt()).isEqualTo(1);
+
+        String soLeitura = api.post("/perfis", c.admin(), Map.of("nome", "Só leitura " + id,
+                "permissoes", CatalogoPermissoes.comDependencias(Set.of("VITRINE_LER"))), 200).get("id").asString();
+        api.put("/usuarios/" + usuarioId, c.admin(), Map.of("nome", "Membro Fictício", "perfilId", soLeitura, "ativo", true), 200);
+        assertThat(buscar("").get("total").asInt()).isZero();
+        assertThat(jdbc.queryForObject("select publicado from perfil_profissional where usuario_id = ?::uuid", Boolean.class, usuarioId))
+                .isFalse();
+
+        // Sem a permissão (e com sessão nova), ainda retira e exclui o próprio.
+        JsonNode semPermissao = api.post("/auth/login", null, Map.of("email", membro.path("usuario").path("email").asString(),
+                "senha", ApiDeTeste.SENHA), 200);
+        api.put(PUBLICACAO, semPermissao, Map.of("publicado", false), 200);
+        api.delete(MEU, semPermissao, 204);
+        assertThat(jdbc.queryForObject("select count(*) from perfil_profissional where usuario_id = ?::uuid", Integer.class, usuarioId))
+                .isZero();
+
+        String proprio = publicado(c, "Admin " + id).get("codigo").asString();
+        api.delete(MEU, c.admin(), 204);
+        api.get(BUSCA + "/" + proprio, null, 404);
     }
 }

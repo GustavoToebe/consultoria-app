@@ -12,4 +12,6 @@ interface PerfilProfissionalRepository extends JpaRepository<PerfilProfissional,
     Optional<PerfilProfissional> findByUsuarioId(UUID usuarioId);
 
     List<PerfilProfissional> findAllByOrderByNomePublicoAscIdAsc();
+
+    List<PerfilProfissional> findByPublicadoTrue();
 }

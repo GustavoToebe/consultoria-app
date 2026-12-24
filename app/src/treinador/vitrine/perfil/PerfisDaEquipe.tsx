@@ -91,7 +91,9 @@ function Conferencia({ perfil, aoFechar, aoMudar }: { perfil: PerfilProfissional
     if (!dados) return;
     setEnviando(true);
     setErro(null);
-    conferirRegistroProfissional(perfil.id as string, { registroProfissional: perfil.registroProfissional as string, ...dados }).then(
+    conferirRegistroProfissional(perfil.id as string, {
+      registroProfissional: perfil.registroProfissional as string, versao: perfil.versao as number, ...dados,
+    }).then(
       () => { avisar('Conferência registrada.', 'sucesso'); aoMudar(); aoFechar(); },
       (e: unknown) => { setEnviando(false); setErro(textoDoErro(e)); aoMudar(); },
     );

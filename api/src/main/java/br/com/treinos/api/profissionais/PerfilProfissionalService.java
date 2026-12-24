@@ -9,6 +9,8 @@ import br.com.treinos.api.auth.UsuarioRepository;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.consultoria.MarcaPublica;
 import br.com.treinos.api.consultoria.MarcaService;
+import br.com.treinos.api.equipe.AcessoAtual;
+import br.com.treinos.api.equipe.PermissoesDoUsuario;
 import br.com.treinos.api.fotos.FotoException;
 import br.com.treinos.api.inscricoes.CodigoDeInscricao;
 import br.com.treinos.api.inscricoes.InscricaoService;
@@ -63,11 +65,13 @@ public class PerfilProfissionalService {
     private final VitrineProperties vitrine;
     private final LimiteTentativas limite;
     private final Auditoria auditoria;
+    private final PermissoesDoUsuario permissoes;
 
     public PerfilProfissionalService(PerfilProfissionalRepository perfis, PerfilProfissionalFotoRepository fotos,
                                      UsuarioRepository usuarios, ConsultoriaRepository consultorias, MarcaService marcas,
                                      InscricaoService inscricoes, VitrinePaginaService loja, VitrineProperties vitrine,
-                                     LimiteTentativas limite, Auditoria auditoria) {
+                                     LimiteTentativas limite, Auditoria auditoria, PermissoesDoUsuario permissoes) {
+        this.permissoes = permissoes;
         this.perfis = perfis;
         this.fotos = fotos;
         this.usuarios = usuarios;
@@ -96,6 +100,10 @@ public class PerfilProfissionalService {
         if (existente.isEmpty() ? r.versao() != null : !existente.get().getVersao().equals(r.versao())) {
             throw conflito();
         }
+        // Ligar os planos publica dado comercial da consultoria: pede a permissão de quem o vê.
+        if (dados.mostrarPlanos() && !existente.map(PerfilProfissional::isMostrarPlanos).orElse(false)) {
+            AcessoAtual.exigir("FINANCEIRO_LER");
+        }
         PerfilProfissional p = existente.orElseGet(() -> new PerfilProfissional(usuarioId, CodigoDeInscricao.novo()));
         p.alterar(dados);
         if (p.isPublicado()) {
@@ -121,7 +129,26 @@ public class PerfilProfissionalService {
         travar();
         PerfilProfissional p = buscar(perfilId);
         mudarPublicacao(p, false);
-        return resposta(p);
+        return resposta(p).semWhatsapp();
+    }
+
+    /** O próprio membro apaga o perfil (a foto sai pela FK em cascata). Repetir não grava nem audita. */
+    @Transactional
+    public void excluir(UUID usuarioId) {
+        travar();
+        perfis.findByUsuarioId(usuarioId).ifPresent(p -> {
+            perfis.delete(p);
+            auditoria.registrarEvento("PERFIL_PROFISSIONAL_EXCLUIDO", "PERFIL_PROFISSIONAL", p.getId(), "Excluiu o próprio perfil profissional.");
+        });
+    }
+
+    /** Chamado pela equipe quando alguém é desativado ou perde permissão: o perfil dele sai do ar e não volta sozinho. */
+    @Transactional
+    public void despublicarSemAcesso() {
+        perfis.findByPublicadoTrue().stream()
+                .filter(p -> usuarios.findById(p.getUsuarioId()).filter(Usuario::isAtivo)
+                        .filter(u -> permissoes.codigos(u).contains("VITRINE_ALTERAR")).isEmpty())
+                .forEach(p -> mudarPublicacao(p, false));
     }
 
     private void mudarPublicacao(PerfilProfissional p, boolean publicar) {
@@ -142,7 +169,7 @@ public class PerfilProfissionalService {
         List<PerfilProfissional> todos = perfis.findAllByOrderByNomePublicoAscIdAsc();
         Map<UUID, Instant> comFoto = fotos.quaisTemFoto(todos.stream().map(PerfilProfissional::getId).toList()).stream()
                 .collect(Collectors.toMap(PerfilProfissionalFotoRepository.ComFoto::perfilId, PerfilProfissionalFotoRepository.ComFoto::atualizadaEm));
-        return todos.stream().map(p -> resposta(p, comFoto.get(p.getId()))).toList();
+        return todos.stream().map(p -> resposta(p, comFoto.get(p.getId())).semWhatsapp()).toList();
     }
 
     @Transactional
@@ -161,13 +188,14 @@ public class PerfilProfissionalService {
         }
         travar();
         PerfilProfissional p = buscar(perfilId);
-        if (p.getRegistroProfissional() == null || !p.getRegistroProfissional().equals(Buscas.opcional(r.registroProfissional()))) {
+        if (!p.getVersao().equals(r.versao()) || p.getRegistroProfissional() == null
+                || !p.getRegistroProfissional().equals(Buscas.opcional(r.registroProfissional()))) {
             throw conflito();
         }
         p.verificar(hoje, r.validaAte(), fonte, suporteId);
         perfis.saveAndFlush(p);
         auditoria.registrarEvento("PERFIL_PROFISSIONAL_VERIFICADO", "PERFIL_PROFISSIONAL", p.getId(), "Registrou a conferência de um registro profissional.");
-        return resposta(p);
+        return resposta(p).semWhatsapp();
     }
 
     @Transactional
@@ -180,7 +208,7 @@ public class PerfilProfissionalService {
             auditoria.registrarEvento("PERFIL_PROFISSIONAL_VERIFICACAO_REMOVIDA", "PERFIL_PROFISSIONAL", p.getId(),
                     "Removeu a conferência de um registro profissional.");
         }
-        return resposta(p);
+        return resposta(p).semWhatsapp();
     }
 
     /** Mesmo formato e teto da foto da vitrine (só JPEG sem metadados); o perfil precisa já ter sido salvo. */

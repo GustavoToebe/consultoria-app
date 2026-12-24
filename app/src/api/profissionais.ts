@@ -137,8 +137,13 @@ export const perfilPublicoDoProfissional = (codigo: string) =>
 export const caminhoDaFotoDoProfissional = (codigo: string, versao?: string | null) =>
   `/publico/profissionais/${seg(codigo)}/foto${versao ? `?v=${seg(versao)}` : ''}`;
 
-/** 202 com o WhatsApp do profissional (nulo se ele não informou). 400 `CIENCIA_OBRIGATORIA` sem o consentimento. */
-export const queroConversar = (codigo: string, corpo: { nome: string; whatsapp: string; ciencia: boolean; turnstileToken?: string }) =>
+/**
+ * 202 com o WhatsApp do profissional (nulo se ele não informou). 400 `CIENCIA_OBRIGATORIA` sem o consentimento; 409
+ * `CONSENTIMENTO_MUDOU` se o texto visto já não é o atual.
+ */
+export const queroConversar = (codigo: string, corpo: {
+  nome: string; whatsapp: string; ciencia: boolean; textoConsentimento: string; turnstileToken?: string;
+}) =>
   requisicao<{ mensagem: string; whatsapp: string | null }>(`/publico/profissionais/${seg(codigo)}/interesse`, {
     metodo: 'POST',
     corpo,
@@ -150,6 +155,7 @@ export const queroConversar = (codigo: string, corpo: { nome: string; whatsapp: 
 export const meuPerfilProfissional = () => requisicao<PerfilProfissional>('/perfil-profissional');
 export const salvarPerfilProfissional = (corpo: PerfilProfissionalCorpo) =>
   requisicao<PerfilProfissional>('/perfil-profissional', { metodo: 'PUT', corpo });
+export const excluirPerfilProfissional = () => requisicao<void>('/perfil-profissional', { metodo: 'DELETE' });
 /** Publicar exige perfil completo (422); retirar vale sempre, na hora. */
 export const publicarPerfilProfissional = (publicado: boolean) =>
   requisicao<PerfilProfissional>('/perfil-profissional/publicacao', { metodo: 'PUT', corpo: { publicado } });
@@ -163,7 +169,9 @@ export const perfisProfissionaisDaEquipe = () => requisicao<PerfilProfissional[]
 export const retirarPerfilProfissional = (id: string) =>
   requisicao<PerfilProfissional>(`/perfis-profissionais/${seg(id)}/publicacao`, { metodo: 'DELETE' });
 /** Só na sessão de suporte da plataforma. `validaAte` AAAA-MM-DD. */
-export const conferirRegistroProfissional = (id: string, corpo: { registroProfissional: string; fonte: string; validaAte: string }) =>
+export const conferirRegistroProfissional = (id: string, corpo: {
+  registroProfissional: string; fonte: string; validaAte: string; versao: number;
+}) =>
   requisicao<PerfilProfissional>(`/perfis-profissionais/${seg(id)}/verificacao`, { metodo: 'PUT', corpo });
 export const removerConferenciaDoRegistro = (id: string) =>
   requisicao<PerfilProfissional>(`/perfis-profissionais/${seg(id)}/verificacao`, { metodo: 'DELETE' });

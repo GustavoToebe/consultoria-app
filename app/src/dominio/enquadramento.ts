@@ -1,7 +1,7 @@
 /**
  * Enquadramento de cada foto na imagem da comparação: zoom, centro e giro. Mesma conta do servidor (contrato do
  * `PedidoDeComparacao.ajustes`): gira primeiro (90° no sentido horário por passo); `w'`×`h'` são as dimensões depois do
- * giro; o quadro `qw`×`qh` é o de `layoutDaImagem`; `s0 = max(qw/w', qh/h')` cobre o quadro e `sInt = min(qw/w', qh/h')`
+ * giro; o quadro `qw`×`qh` é o lugar da foto na arte (`arteDaComparacao`); `s0 = max(qw/w', qh/h')` cobre o quadro e `sInt = min(qw/w', qh/h')`
  * mostra a foto inteira; o zoom é relativo a `s0`, na faixa `[sInt/s0, 3]`; a janela visível na foto girada mede
  * `qw/s × qh/s` (com `s = s0·zoom`) e o centro dela é a fração `centroX`, `centroY` da foto girada, preso para a janela
  * ficar dentro da foto no eixo em que cabe e fixo em 0,5 no eixo em que ela é maior que a foto (faixas pretas).
@@ -31,7 +31,7 @@ export interface Tamanho {
 export interface Geometria {
   foto: Tamanho;
   quadro: Tamanho;
-  /** Outros quadros em que a mesma foto sai ("Os dois": o do Feed, além do Stories da prévia); o ajuste vale em todos. */
+  /** Outros quadros em que a mesma foto sai (os três formatos: os que não estão na prévia); o ajuste vale em todos. */
   outrosQuadros?: readonly Tamanho[];
 }
 
@@ -100,7 +100,7 @@ export function limitarAjuste(e: Enquadramento, g: Geometria): Enquadramento {
 }
 
 /**
- * Prende contra vários quadros de uma vez ("Os dois" formatos: o quadro do Stories e o do Feed têm alturas diferentes):
+ * Prende contra vários quadros de uma vez (os três formatos: cada quadro tem uma altura):
  * o zoom mínimo é o maior dos mínimos e o centro tem de valer em todos. Os intervalos do centro contêm 0,5, então prender
  * um depois do outro dá a interseção.
  */

@@ -345,6 +345,11 @@ class ArquiteturaTest {
                                     && m.isAnnotatedWith(PreAuthorize.class)
                                     && m.getAnnotationOfType(PreAuthorize.class).value().equals("hasRole('TREINADOR')"))
                                 return;
+                            // Só este método: apagar o próprio perfil profissional (sempre o da sessão) não depende de permissão.
+                            if (c.getSimpleName().equals("PerfilProfissionalController") && m.getName().equals("excluir")
+                                    && m.isAnnotatedWith(PreAuthorize.class)
+                                    && m.getAnnotationOfType(PreAuthorize.class).value().equals("hasRole('TREINADOR') and !hasAuthority('SUPORTE')"))
+                                return;
                             if (!m.isAnnotatedWith(PreAuthorize.class)
                                     || !m.getAnnotationOfType(PreAuthorize.class).value().contains("hasAuthority('PERM_"))
                                 eventos.add(SimpleConditionEvent.violated(m, m.getFullName()+" não declara permissão"));
@@ -524,7 +529,7 @@ class ArquiteturaTest {
             "AlunosDoEscopo.responsavelTravado", "AnamneseService.detalhe", "AnamneseService.doAluno",
             "ArquivoDeExameService.paraOAssistente", "AtualizacaoService.contar", "AtualizacaoService.listar",
             "AutomacoesService.paraRevisar", "AutomacoesService.regras", "CobrancaService.doAluno", "CobrancaService.listar",
-            "ComparacaoDeFotosService.baixar", "ComparacaoDeFotosService.linhaDoTempo", "ComparacaoDeFotosService.reduzida",
+            "ComparacaoDeFotosService.baixar", "ComparacaoDeFotosService.linhaDoTempo",
             "ComunidadeDesafioParticipanteRepository.findByDesafioIdIn", "DesafiosService.listar", "ExameService.listar",
             "ExercicioRepository.buscarAtivos", "ExercicioRepository.findById", "GamificacaoService.doAluno", "MarcaService.exigirAdministrador", "PastaService.listar",
             "PlanoDietaService.listar", "PlanoTreinoService.listar", "PoliticaDeAcesso.encerrado", "RascunhosDoAgente.lerDieta", "RascunhosDoAgente.lerTreino",

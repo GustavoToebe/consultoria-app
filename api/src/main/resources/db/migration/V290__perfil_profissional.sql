@@ -1,5 +1,5 @@
 -- Perfil profissional público (E6A de docs/planos/videos-plano-unico-23-12.md): quem atende, separado da marca da consultoria.
--- Um por membro da equipe, publicado só por escolha dele. Só tabelas novas: aditiva. Sem GRANT (ALTER DEFAULT PRIVILEGES).
+-- Um por membro da equipe, publicado só por escolha dele. Só tabela nova: aditiva. Sem GRANT (ALTER DEFAULT PRIVILEGES).
 -- O CHECK é a rede do banco; a regra completa (tamanhos, UF, o que falta para publicar) é da API.
 CREATE TABLE perfil_profissional (
     id                         uuid PRIMARY KEY,
@@ -41,17 +41,6 @@ CREATE TABLE perfil_profissional (
         num_nonnulls(registro_verificado_em, registro_verificado_ate, registro_verificado_fonte, registro_verificado_por) IN (0, 4))
 );
 CREATE INDEX ix_perfil_profissional_busca ON perfil_profissional (uf, cidade_busca) WHERE publicado;
-
--- Foto do profissional, 1:1, no banco como a do item da vitrine: JPEG já regravado sem metadados.
-CREATE TABLE perfil_profissional_foto (
-    perfil_id      uuid PRIMARY KEY,
-    consultoria_id uuid        NOT NULL,
-    jpeg           bytea       NOT NULL,
-    tamanho        integer     NOT NULL CHECK (tamanho > 0),
-    atualizada_em  timestamptz NOT NULL,
-    CONSTRAINT fk_perfil_profissional_foto FOREIGN KEY (consultoria_id, perfil_id)
-        REFERENCES perfil_profissional (consultoria_id, id) ON DELETE CASCADE
-);
 
 ALTER TABLE perfil_profissional ADD CONSTRAINT fk_perfil_profissional_usuario FOREIGN KEY (consultoria_id, usuario_id)
     REFERENCES usuario (consultoria_id, id) ON DELETE CASCADE;

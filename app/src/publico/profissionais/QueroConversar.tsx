@@ -50,7 +50,9 @@ export function QueroConversar({ codigo, consentimento, nomeDoProfissional }: { 
     setEnviando(true);
     let falha: unknown;
     try {
-      setRecebido(await queroConversar(codigo, { nome: nome.trim(), whatsapp, ciencia, turnstileToken: token ?? undefined }));
+      setRecebido(await queroConversar(codigo, {
+        nome: nome.trim(), whatsapp, ciencia, textoConsentimento: consentimento, turnstileToken: token ?? undefined,
+      }));
     } catch (e) {
       falha = e;
       const separados = separarErros(e, ['nome', 'whatsapp'], mensagemDaVerificacao(e) ?? textoDoErro(e));

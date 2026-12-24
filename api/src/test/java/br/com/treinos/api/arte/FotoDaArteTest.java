@@ -1,6 +1,7 @@
 package br.com.treinos.api.arte;
 
 import br.com.treinos.api.arte.FotoDaArte.Alvo;
+import br.com.treinos.api.fotos.ComparacaoDeFotosService;
 import br.com.treinos.api.fotos.FotosDeTeste;
 import br.com.treinos.api.web.ValidacaoException;
 import org.junit.jupiter.api.Test;
@@ -88,8 +89,8 @@ class FotoDaArteTest {
 
     @Test
     void imageIoNaoGravaArquivoTemporarioParaOStream() throws Exception {
-        // Dado de aluno não vai para o disco: o cache do ImageIO (padrão do JDK) cria arquivo temporário.
-        Class.forName(FotoDaArte.class.getName(), true, getClass().getClassLoader());
+        // Dado de aluno não vai para o disco: o cache do ImageIO (padrão do JDK) cria arquivo temporário. Quem o desliga é a carga deste bean.
+        Class.forName(ComparacaoDeFotosService.class.getName(), true, getClass().getClassLoader());
         assertThat(ImageIO.getUseCache()).isFalse();
     }
 }

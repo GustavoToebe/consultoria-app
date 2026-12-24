@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { Desafio, TentativaDoCampeonato } from '../src/api/comunidadeTipos';
 import { sessaoDeAluno } from './aluno';
-import { ALUNO, erroApi, json, simularApi, type RespostasApi } from './api-falsa';
+import { ALUNO, erroApi, json, simularApi, type RespostasApi, voltaAInternet } from './api-falsa';
 
 /** Campeonatos vistos pelo aluno (regras, inscrição, envio da marca com vídeo, decisão, placar e medalha), com a API e o bucket simulados. Só dados fictícios. */
 const BUCKET = 'https://bucket.exemplo.invalid';
@@ -10,7 +10,7 @@ const REGRAS = 'Barra encosta no peito, pausa de um segundo e braços estendidos
 const SUPINO: Desafio = {
   id: 'c1', titulo: 'Supino de dezembro', descricao: REGRAS, premio: 'Uma camiseta do time.', empate: '', inicio: '2026-12-01', fim: '2026-12-31',
   sincronizaAte: '2027-01-01T03:00:00Z', podId: null, podNome: null, situacao: 'EM_ANDAMENTO', participantes: 3, participando: false, placar: [],
-  premioEntregueEm: null, revisao: null, tipo: 'MARCA', podeParticipar: true, mostrarVideo: false, minhasTentativas: [],
+  premioEntregueEm: null, revisao: null, paraConferir: [], tipo: 'MARCA', podeParticipar: true, mostrarVideo: false, minhasTentativas: [],
   marca: { exercicioId: 'e1', exercicioNome: 'Supino reto com barra', criterio: 'CARGA', cargaDefinidaKg: null, tentativasMaximas: 3, placarEscondido: false, separaPorSexo: true },
 };
 const tentativa = (id: string, extra: Partial<TentativaDoCampeonato> = {}): TentativaDoCampeonato => ({
@@ -186,7 +186,7 @@ test('o bucket recusa: nada se perde e a mesma tentativa é reenviada; sem inter
   await envio.getByRole('button', { name: 'Fechar', exact: true }).last().click();
   await expect(page.getByRole('button', { name: /^Sair do campeonato/ })).toBeDisabled();
   await page.context().setOffline(false);
-  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await voltaAInternet(page); // o NetInfo ouve `connection`, que o `setOffline` nem sempre avisa na volta
 
   await page.getByRole('button', { name: 'Enviar marca' }).click();
   await expect(envio.getByLabel(/^Carga/)).toHaveValue('70');

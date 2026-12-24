@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import {
-  baixarFotoDoPerfil, meuPerfilProfissional, previaDoPerfilProfissional, publicarPerfilProfissional, removerFotoDoPerfil,
+  baixarFotoDoPerfil, excluirPerfilProfissional, meuPerfilProfissional, previaDoPerfilProfissional, publicarPerfilProfissional, removerFotoDoPerfil,
   salvarPerfilProfissional, trocarFotoDoPerfil, type PerfilProfissional,
 } from '../../../api/profissionais';
 import { anexarFoto } from '../../../aluno/atualizacao/fotos/enviarFotoDoAparelho';
@@ -19,6 +19,7 @@ import {
 } from '../../../dominio/profissionais';
 import { DICA_DA_FOTO_DA_VITRINE, LIMITES_FOTO_DA_VITRINE } from '../../../dominio/vitrine';
 import { FotoPublicaDoProfissional, PerfilDoProfissional } from '../../../publico/profissionais/PerfilDoProfissional';
+import { useSessao } from '../../../sessao/SessaoProvider';
 import { espaco, LARGURA_FOLHA_LARGA } from '../../../tema/tokens';
 import { AreaDeFoto } from '../../../ui/AreaDeFoto';
 import { useAviso } from '../../../ui/Aviso';
@@ -35,6 +36,7 @@ import { Folha } from '../../../ui/Folha';
 import { useGuardaDeSaida } from '../../../ui/GuardaDeSaida';
 import { ImagemProtegida } from '../../../ui/ImagemProtegida';
 import { LinhaDeAcoes } from '../../../ui/LinhaDeAcoes';
+import { PainelConfirmacao } from '../../../ui/PainelConfirmacao';
 import { Selo } from '../../../ui/Selo';
 import { Texto } from '../../../ui/Texto';
 import { useCarregar } from '../../../ui/useCarregar';
@@ -58,6 +60,9 @@ export function EditorDoPerfil({ perfil, definir, aoMudar }: {
   aoMudar: () => void;
 }) {
   const { avisar } = useAviso();
+  const { pode } = useSessao();
+  const [excluindo, setExcluindo] = useState(false);
+  const [apagando, setApagando] = useState(false);
   const [r, setR] = useState(() => rascunhoDoPerfil(perfil));
   const [erros, setErros] = useState<Record<string, string>>({});
   const [erro, setErro] = useState<string | null>(null);
@@ -127,6 +132,24 @@ export function EditorDoPerfil({ perfil, definir, aoMudar }: {
       await falhar(e);
     } finally {
       setPublicando(false);
+    }
+  };
+
+  const excluir = async () => {
+    setApagando(true);
+    setErro(null);
+    try {
+      await excluirPerfilProfissional();
+      const vazio = await meuPerfilProfissional();
+      definir(vazio);
+      setR(rascunhoDoPerfil(vazio));
+      avisar('Perfil excluído.', 'sucesso');
+      aoMudar();
+    } catch (e) {
+      setErro(textoDoErro(e));
+    } finally {
+      setApagando(false);
+      setExcluindo(false);
     }
   };
 
@@ -235,8 +258,10 @@ export function EditorDoPerfil({ perfil, definir, aoMudar }: {
             aoMudar={(t) => mudar('preco', mascaraDeMoeda(r.preco, t))} erro={erros.precoMensalCentavos ?? null} />
         </CamposEmLinha>
         {erros.uf ? <MensagemErro texto={erros.uf} /> : null}
-        <Interruptor rotulo="Mostrar os planos da consultoria" valor={r.mostrarPlanos} aoMudar={(v) => mudar('mostrarPlanos', v)}
-          ajuda="Os planos ativos marcados para a inscrição, com nome e preço." />
+        {pode('FINANCEIRO_LER') || perfil.mostrarPlanos ? (
+          <Interruptor rotulo="Mostrar os planos da consultoria" valor={r.mostrarPlanos} aoMudar={(v) => mudar('mostrarPlanos', v)}
+            ajuda="Os planos ativos da inscrição. O preço só aparece se o formulário de inscrição padrão mostrar preço." />
+        ) : null}
       </Cartao>
 
       <Cartao titulo="Contato e registro">
@@ -250,9 +275,14 @@ export function EditorDoPerfil({ perfil, definir, aoMudar }: {
       </Cartao>
 
       <LinhaDeAcoes alinhar="fim">
+        {salvo ? <Botao rotulo="Excluir perfil" tipo="perigoTexto" desabilitado={ocupado} aoTocar={() => setExcluindo(true)} /> : null}
         <Botao rotulo="Salvar perfil" carregando={salvando} desabilitado={(salvo && !mudou) || publicando} motivo="Nada mudou."
           aoTocar={() => void salvar()} />
       </LinhaDeAcoes>
+
+      <PainelConfirmacao visivel={excluindo} titulo="Excluir o perfil?" perigo carregando={apagando}
+        mensagem="Os dados e a foto são apagados e a página pública deixa de abrir." rotuloConfirmar="Excluir perfil"
+        aoConfirmar={() => void excluir()} aoCancelar={() => setExcluindo(false)} />
 
       {previa ? <Previa aoFechar={() => setPrevia(false)} /> : null}
     </View>

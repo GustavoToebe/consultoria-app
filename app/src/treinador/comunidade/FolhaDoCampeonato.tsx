@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import type { Desafio } from '../../api/comunidadeTipos';
 import { oQueVale } from '../../dominio/campeonatoDeMarca';
 import { avisoDoPrazo, CRITERIO_DO_DESAFIO, periodoDoDesafio, seloDoDesafio } from '../../dominio/desafios';
-import { dataHoraParaTela } from '../../dominio/formatos';
+import { dataHoraParaTela, dataParaTela } from '../../dominio/formatos';
 import { espaco, LARGURA_FOLHA_LARGA } from '../../tema/tokens';
 import { Alerta } from '../../ui/Estados';
 import { Folha } from '../../ui/Folha';
@@ -27,6 +27,15 @@ export function FolhaDoCampeonato({ desafio: d, acoes, aoFechar }: { desafio: De
       <View style={estilos.secoes}>
         {aviso ? <Alerta tom="atencao" texto={aviso} /> : null}
         {comecou || d.placar.length ? <PlacarDoCampeonato desafio={d} /> : null}
+        {d.paraConferir?.length ? (
+          <View>
+            <SubtituloDeDados>Para conferir</SubtituloDeDados>
+            <Texto variante="suave">Sem o horário da conclusão, estes treinos ficaram fora do placar.</Texto>
+            <ListaDeDados>
+              {d.paraConferir.map((t, i) => <LinhaDeDado key={i} rotulo={t.nome} valor={dataParaTela(t.data)} numerico />)}
+            </ListaDeDados>
+          </View>
+        ) : null}
         {d.descricao ? (
           <View>
             <SubtituloDeDados>{m ? 'Regras' : 'Descrição'}</SubtituloDeDados>

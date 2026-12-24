@@ -24,8 +24,8 @@ public final class ProfissionaisDtos {
 
     public record PublicacaoRequest(boolean publicado) { }
 
-    /** {@code registroProfissional} é o número que foi conferido: se o perfil já mudou, 409. */
-    public record VerificacaoRequest(String registroProfissional, String fonte, LocalDate validaAte) { }
+    /** O número conferido e a {@code versao} lida: se o perfil mudou desde então, 409. */
+    public record VerificacaoRequest(String registroProfissional, String fonte, LocalDate validaAte, Long versao) { }
 
     public record Verificacao(LocalDate verificadoEm, LocalDate validaAte, String fonte, boolean vigente) { }
 
@@ -34,7 +34,15 @@ public final class ProfissionaisDtos {
                                  String especialidades, boolean atendeOnline, boolean atendePresencial, String cidade, String uf,
                                  Long precoMensalCentavos, boolean mostrarPlanos, String avaliacaoInicial, String whatsapp,
                                  String registroProfissional, Verificacao verificacao, boolean temFoto, Instant fotoAtualizadaEm,
-                                 Long versao) { }
+                                 Long versao) {
+
+        /** Para a equipe ver os dos outros: o número só interessa ao dono (e a quem consentiu o contato). */
+        PerfilResponse semWhatsapp() {
+            return new PerfilResponse(id, codigo, publicado, nomePublico, apresentacao, formacao, especialidades, atendeOnline,
+                    atendePresencial, cidade, uf, precoMensalCentavos, mostrarPlanos, avaliacaoInicial, null, registroProfissional,
+                    verificacao, temFoto, fotoAtualizadaEm, versao);
+        }
+    }
 
     public record PlanoDoPerfil(String nome, String periodicidade, Long valorCentavos) { }
 
@@ -55,7 +63,7 @@ public final class ProfissionaisDtos {
     public record ProfissionaisResponse(List<CartaoDoProfissional> profissionais, long total, int pagina, int tamanho) { }
 
     public record InteresseRequest(@NotBlank @Size(max = 120) String nome, @NotBlank @Size(max = 30) String whatsapp,
-                                   Boolean ciencia, String turnstileToken) {
+                                   Boolean ciencia, String turnstileToken, @NotBlank @Size(max = 500) String textoConsentimento) {
         @Override
         public String toString() {
             return "InteresseRequest[...]";
