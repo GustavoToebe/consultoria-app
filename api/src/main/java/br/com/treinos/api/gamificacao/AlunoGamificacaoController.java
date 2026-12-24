@@ -2,6 +2,7 @@ package br.com.treinos.api.gamificacao;
 
 import br.com.treinos.api.execucao.AlunoAppService;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.Avisos;
+import br.com.treinos.api.gamificacao.GamificacaoDtos.Comemoracao;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.EmblemaDto;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.Novidades;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.PaginaDoExtrato;
@@ -70,6 +71,12 @@ public class AlunoGamificacaoController {
     public ResponseEntity<Void> vistas(@AuthenticationPrincipal UsuarioAutenticado eu) {
         gamificacao.marcarVistas(AlunoAppService.alunoDaSessao(eu));
         return ResponseEntity.noContent().build();
+    }
+
+    @PreAuthorize("hasRole('ALUNO')")
+    @PostMapping("/aluno/gamificacao/patente/comemorada")
+    public ResponseEntity<Comemoracao> comemorada(@AuthenticationPrincipal UsuarioAutenticado eu) {
+        return semCache(gamificacao.comemorarPatente(AlunoAppService.alunoDaSessao(eu)));
     }
 
     @PreAuthorize("hasRole('ALUNO')")

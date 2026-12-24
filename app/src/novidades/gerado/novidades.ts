@@ -3,6 +3,23 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2026-12-subida-de-patente",
+    "data": "2026-12-23",
+    "titulo": "Subir de patente ganhou uma comemoração em tela cheia",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "aluno",
+    "area": "Treino",
+    "para": [],
+    "status": "publicado",
+    "link": "/aluno/conquistas",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Quando você sobe de patente, o app mostra o símbolo novo, quanto falta para a próxima e um cartão para compartilhar. Dá para rever em Conquistas.",
+    "corpo": "",
+    "prs": []
+  },
+  {
     "id": "nov-2026-12-ajustes-no-treino-do-aluno",
     "data": "2026-12-16",
     "titulo": "Treino do aluno: última carga, carga de hoje e contagem de exercícios acertadas",

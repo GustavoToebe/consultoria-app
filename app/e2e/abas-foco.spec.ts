@@ -75,7 +75,8 @@ function rgb(hex: string): [number, number, number] {
 }
 
 for (const tema of ['claro', 'escuro'] as const) {
-  for (const largura of [390, 1280]) {
+  // 1024: PC com o cartão Peso ainda em abas (em 1280 a lista e o gráfico ficam lado a lado, sem abas, 23/12).
+  for (const largura of [390, 1024]) {
     test.describe(`tema ${tema} em ${largura}px`, () => {
       test('foco por teclado na aba Gráfico: anel de 2 px com folga de 2 px na cor anelFoco', async ({ page }) => {
         const { abaGrafico, errosDaPagina } = await abrirFicha(page, largura, tema);

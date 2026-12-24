@@ -80,13 +80,20 @@ class ContatoDosTermosTest {
         String aviso = Termos.documentos("X").get(1).texto();
         assertThat(aviso).doesNotContain("REVISAR COM ADVOGADO", "base legal da transferência", "base legal e transferência")
                 .contains("não é enviado.\n\n**Assistente por inteligência artificial.**")
-                .contains("qual foi a ação e quando.\n\n## 6.")
+                .contains("citar valores ou pagamentos.\n\n**Google Agenda (opcional, só a equipe).**")
+                .contains("inclusive os requisitos de uso limitado.\n\n## 6.")
                 .contains("feita com as\nmedidas de segurança descritas abaixo.\n\n## 7.");
-        // Na ordem do texto: §5 (provedor de IA da importação assistida e das ações do assistente) e depois §6 (servidor no Canadá).
+        // Na ordem do texto: §5 (importação assistida, assistente, saúde, valores e Google Agenda) e depois §6 (servidor no Canadá).
         assertThat(Termos.notasInternas()).containsExactly(
                 new Termos.NotaInterna("AVISO_PRIVACIDADE", "Aviso de privacidade", "base legal e transferência internacional para o provedor de IA"),
                 new Termos.NotaInterna("AVISO_PRIVACIDADE", "Aviso de privacidade",
+                        "dados de alunos e de interessados enviados ao provedor de IA e transferência internacional"),
+                new Termos.NotaInterna("AVISO_PRIVACIDADE", "Aviso de privacidade",
+                        "dado de saúde (anamnese, exames e fotos) enviado ao provedor de IA; base legal e transferência internacional"),
+                new Termos.NotaInterna("AVISO_PRIVACIDADE", "Aviso de privacidade",
                         "valores e pagamentos de alunos citados pela equipe na conversa e enviados ao provedor de IA"),
+                new Termos.NotaInterna("AVISO_PRIVACIDADE", "Aviso de privacidade",
+                        "envio de dados de compromisso ao Google e transferência internacional"),
                 new Termos.NotaInterna("AVISO_PRIVACIDADE", "Aviso de privacidade", "base legal da transferência internacional"));
     }
 }
