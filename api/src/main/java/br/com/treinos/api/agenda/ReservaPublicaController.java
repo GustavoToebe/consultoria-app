@@ -76,9 +76,9 @@ public class ReservaPublicaController {
         }
         String whatsapp = Formatos.telefone(pedido.whatsapp());
         String email = Emails.normalizar(pedido.email());
-        // Depois do Turnstile: três tokens falsos não travam o e-mail de outra pessoa.
-        limite.reservaPorEmail(email);
-        var retida = noLink(codigo, () -> service.reter(codigo, pedido.inicio(), nome, whatsapp, email));
+        // Os tetos por e-mail são conferidos no serviço, depois do Turnstile: token falso não gasta a cota de ninguém.
+        var retida = noLink(codigo, () -> service.reter(codigo, pedido.inicio(), nome, whatsapp, email, pedido.anterior(),
+                http.getRemoteAddr()));
         emails.enviar(retida.email());
         return new ReservaRetida(retida.reserva(), (int) CodigoDeSeisDigitos.VALIDADE.toMinutes());
     }
@@ -88,7 +88,7 @@ public class ReservaPublicaController {
     public ReservaConfirmada confirmar(@PathVariable String codigo, @RequestBody @Valid ConfirmacaoRequest request,
                                        HttpServletRequest http) {
         limite.reservaConfirmacao(http.getRemoteAddr());
-        var confirmada = noLink(codigo, () -> service.confirmar(codigo, request.reserva(), request.codigo()))
+        var confirmada = noLink(codigo, () -> service.confirmar(codigo, request.reserva(), request.codigo(), http.getRemoteAddr()))
                 .orElseThrow(() -> new BadRequestException("Código inválido ou vencido. Confira ou peça outro.", "CODIGO_INVALIDO"));
         emails.enviar(confirmada.email());
         return new ReservaConfirmada(confirmada.credencial());

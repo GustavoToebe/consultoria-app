@@ -100,7 +100,9 @@ function Reserva({ credencial, reserva, aoMudar, recarregar, recemConfirmada }: 
             ) : null}
             <Botao rotulo="Cancelar reserva" tipo="perigoTexto" cheio aoTocar={() => setCancelando(true)} desabilitado={enviando} />
           </>
-        ) : null}
+        ) : reserva.cancelada ? null : (
+          <Texto variante="pequeno">Para mudar ou cancelar este horário, fale com o profissional.</Texto>
+        )}
         {erro ? <MensagemErro texto={erro} /> : null}
       </Cartao>
 

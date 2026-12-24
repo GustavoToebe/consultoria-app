@@ -10,6 +10,8 @@ import br.com.treinos.api.agenda.AgendaCalendarioDtos.OcorrenciaDeEvento;
 import br.com.treinos.api.agenda.AgendaCalendarioDtos.RepeticaoDeEvento;
 import br.com.treinos.api.agenda.RecorrenciaDeEvento.Regra;
 import br.com.treinos.api.auditoria.Auditoria;
+import br.com.treinos.api.consultoria.ConsultoriaRepository;
+import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.Buscas;
 import br.com.treinos.api.web.Fuso;
 import br.com.treinos.api.web.NaoEncontradoException;
@@ -56,8 +58,8 @@ import java.util.UUID;
  * Evento avulso só aceita {@code ESTA} (que o altera ou exclui por inteiro). Toda mudança sobe a {@code versao} do evento,
  * inclusive as que só mexem em exceções.
  *
- * <p><b>Privacidade.</b> Título, local e descrição nunca vão a log nem à auditoria (resumos fixos). Não trava a consultoria
- * (o plano dispensa para evento pessoal). Nenhuma consulta nativa.
+ * <p><b>Privacidade.</b> Título, local e descrição nunca vão a log nem à auditoria (resumos fixos). Criar e alterar travam a
+ * consultoria: a reserva online confere estes horários com a mesma trava. Nenhuma consulta nativa.
  */
 @Service
 public class EventoAgendaService {
@@ -84,9 +86,12 @@ public class EventoAgendaService {
     private final AgendaPessoalService agendas;
     private final CompromissoRepository compromissos;
     private final Auditoria auditoria;
+    private final ConsultoriaRepository consultorias;
 
     public EventoAgendaService(EventoAgendaRepository eventos, ExcecaoDeEventoRepository excecoes,
-                               AgendaPessoalService agendas, CompromissoRepository compromissos, Auditoria auditoria) {
+                               AgendaPessoalService agendas, CompromissoRepository compromissos, Auditoria auditoria,
+                               ConsultoriaRepository consultorias) {
+        this.consultorias = consultorias;
         this.eventos = eventos;
         this.excecoes = excecoes;
         this.agendas = agendas;
@@ -220,6 +225,7 @@ public class EventoAgendaService {
 
     @Transactional
     public EventoResponse criar(UUID dono, EventoRequest r) {
+        travar();
         Conteudo c = conteudo(r);
         agendas.buscar(dono, r.agendaId());
         Regra regra = regraDe(r.repeticao());
@@ -242,6 +248,7 @@ public class EventoAgendaService {
      */
     @Transactional
     public EventoResponse alterar(UUID dono, UUID id, EventoRequest r, EscopoDaSerie escopo, LocalDate ocorrencia) {
+        travar();
         EventoAgenda e = buscar(dono, id);
         exigirVersao(e, r.versao());
         Conteudo c = conteudo(r);
@@ -327,6 +334,12 @@ public class EventoAgendaService {
             }
         }
         auditoria.registrarEvento("EVENTO_EXCLUIDO", "EVENTO_AGENDA", id, "Excluiu um evento da agenda pessoal.");
+    }
+
+    private void travar() {
+        if (consultorias.travar(TenantContext.get()).isEmpty()) {
+            throw new NaoEncontradoException("Consultoria não encontrada.");
+        }
     }
 
     // ---- Aplicação dos escopos ----

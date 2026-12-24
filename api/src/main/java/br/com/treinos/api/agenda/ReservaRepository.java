@@ -4,6 +4,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -23,8 +24,18 @@ public interface ReservaRepository extends JpaRepository<Reserva, UUID> {
             + "and r.eventoId is not null and r.fim > :agora")
     long futurasDoEmail(String email, Instant agora);
 
-    /** Retenções vencidas e as antigas (terminadas antes de {@code corte}): o que a retenção apaga. */
+    /**
+     * O que a retenção olha: retenções vencidas e reservas antigas. As criadas antes de {@code corte} entram mesmo com
+     * {@code fim} posterior: o treinador pode ter movido o evento, e é o horário dele que decide.
+     */
     @Query("select r from Reserva r where (r.situacao = br.com.treinos.api.agenda.Reserva.Situacao.PENDENTE and r.expiraEm <= :agora) "
-            + "or r.fim < :corte")
-    List<Reserva> vencidas(Instant agora, Instant corte);
+            + "or (r.situacao <> br.com.treinos.api.agenda.Reserva.Situacao.PENDENTE and (r.fim < :corte or r.criadaEm < :corte))")
+    List<Reserva> aLimpar(Instant agora, Instant corte);
+
+    /** As reservas de uma pessoa (privacidade do aluno): pela inscrição que virou ele ou por um dos e-mails dele. */
+    @Query("select r from Reserva r where r.inscricaoId = :inscricaoId or lower(r.email) in :emails order by r.criadaEm, r.id")
+    List<Reserva> daPessoa(UUID inscricaoId, Collection<String> emails);
+
+    @Query("select r.eventoId from Reserva r where r.eventoId is not null")
+    List<UUID> eventosDeReservas();
 }

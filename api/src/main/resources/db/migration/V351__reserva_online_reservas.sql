@@ -18,6 +18,8 @@ CREATE TABLE reserva (
     alteracoes     smallint     NOT NULL DEFAULT 0,
     evento_id      uuid,                         -- o horário vale o do evento; evento apagado = reserva cancelada
     inscricao_id   uuid,
+    origem_hash    varchar(80)  NOT NULL,        -- IP + profissional, com sal (teto por pessoa); nunca o IP
+    ciencia_texto  varchar(400) NOT NULL,        -- o aviso de privacidade mostrado; a hora e criada_em
     criada_em      timestamptz  NOT NULL DEFAULT now(),
     CONSTRAINT ck_reserva_situacao CHECK (situacao IN ('PENDENTE', 'CONFIRMADA', 'CANCELADA'))
 );

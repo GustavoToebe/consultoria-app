@@ -7,12 +7,14 @@ import br.com.treinos.api.agenda.ReservaDtos.PaginaDaReserva;
 import br.com.treinos.api.auth.CadastroTreinadorService;
 import br.com.treinos.api.auth.CodigoDeSeisDigitos;
 import br.com.treinos.api.auth.CodigoIndisponivelException;
+import br.com.treinos.api.auth.LimiteTentativas;
 import br.com.treinos.api.auth.Papel;
 import br.com.treinos.api.auth.Usuario;
 import br.com.treinos.api.auth.UsuarioRepository;
 import br.com.treinos.api.consultoria.Consultoria;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.consultoria.MarcaService;
+import br.com.treinos.api.equipe.PermissoesDoUsuario;
 import br.com.treinos.api.inscricoes.ContatoDaReserva;
 import br.com.treinos.api.questionarios.Finalidade;
 import br.com.treinos.api.questionarios.Questionario;
@@ -48,6 +50,8 @@ public class ReservaPublicaService {
 
     /** Retenções ainda válidas por membro: pedidos sem confirmação não fecham a agenda inteira. */
     static final int RETENCOES_POR_MEMBRO = 10;
+    /** E da mesma origem (IP) com o mesmo profissional: uma pessoa só não fecha a agenda. */
+    static final int RETENCOES_POR_ORIGEM = 2;
     static final int RESERVAS_FUTURAS_POR_EMAIL = 3;
     static final int REMARCACOES = 3;
     static final String LINK_INVALIDO = "Link de agendamento inválido ou encerrado.";
@@ -75,12 +79,17 @@ public class ReservaPublicaService {
     private final ContatoDaReserva contato;
     private final CadastroTreinadorService cadastro;
     private final ReservaEmail emails;
+    private final LimiteTentativas limite;
+    private final PermissoesDoUsuario permissoes;
 
     public ReservaPublicaService(ReservaLinkRepository links, ReservaRepository reservas, ReservaConfigService config,
                                  CompromissoRepository compromissos, EventoAgendaService ocupacao, EventoAgendaRepository eventos,
                                  AgendaPessoalRepository agendas, ConsultoriaRepository consultorias, UsuarioRepository usuarios,
                                  MarcaService marcas, QuestionarioRepository questionarios, ContatoDaReserva contato,
-                                 CadastroTreinadorService cadastro, ReservaEmail emails) {
+                                 CadastroTreinadorService cadastro, ReservaEmail emails, LimiteTentativas limite,
+                                 PermissoesDoUsuario permissoes) {
+        this.limite = limite;
+        this.permissoes = permissoes;
         this.links = links;
         this.reservas = reservas;
         this.config = config;
@@ -104,29 +113,44 @@ public class ReservaPublicaService {
         // Sem envio de e-mail ninguém consegue confirmar: não se oferece horário.
         List<Instant> horarios = cadastro.emailDisponivel() ? livres(link, agora, agora, null, null) : List.of();
         return new PaginaDaReserva(marcas.marcaComRedes(TenantContext.get()), profissional(link), link.getNome(),
-                link.getDuracaoMinutos(), link.getLocal(), config.disponibilidadeDe(link.getMembroId()).fuso(), horarios);
+                link.getDuracaoMinutos(), link.getLocal(), config.disponibilidadeDe(link.getMembroId()).fuso(), horarios,
+                ciencia());
     }
 
-    /** Separa o horário e manda o código. Um novo pedido do mesmo e-mail no mesmo link troca o anterior. */
+    /** O aviso de privacidade mostrado na página e gravado com a reserva. Texto do servidor, nunca o que o cliente mandar. */
+    private String ciencia() {
+        return "Seu nome, WhatsApp e e-mail vão para " + marcas.marcaComRedes(TenantContext.get()).nome()
+                + ", para esta reserva e para o contato sobre ela.";
+    }
+
+    /** Separa o horário e manda o código. Só a retenção {@code anterior}, de quem a recebeu, é trocada. */
     @Transactional
-    public Retida reter(String codigo, Instant inicio, String nome, String whatsapp, String email) {
+    public Retida reter(String codigo, Instant inicio, String nome, String whatsapp, String email, UUID anterior, String ip) {
         Consultoria consultoria = travar();
         ReservaLink link = linkAberto(codigo);
         if (!cadastro.emailDisponivel()) {
             throw new CodigoIndisponivelException();
         }
+        limite.reservaCodigoCabe(consultoria.getId(), email);
         Instant agora = Instant.now();
-        reservas.retidas(link.getMembroId(), agora).stream()
-                .filter(r -> r.getLinkId().equals(link.getId()) && r.getEmail().equals(email)).forEach(reservas::delete);
-        reservas.flush();
-        if (reservas.retidas(link.getMembroId(), agora).size() >= RETENCOES_POR_MEMBRO) {
+        if (anterior != null) {
+            reservas.findById(anterior)
+                    .filter(r -> r.getLinkId().equals(link.getId()) && r.getSituacao() == Reserva.Situacao.PENDENTE)
+                    .ifPresent(reservas::delete);
+            reservas.flush();
+        }
+        String origem = limite.reservaOrigem(link.getMembroId(), ip);
+        List<Reserva> retidas = reservas.retidas(link.getMembroId(), agora);
+        if (retidas.size() >= RETENCOES_POR_MEMBRO
+                || retidas.stream().filter(r -> r.getOrigemHash().equals(origem)).count() >= RETENCOES_POR_ORIGEM) {
             throw new MuitasRequisicoesException(CodigoDeSeisDigitos.VALIDADE.toSeconds());
         }
         if (!livres(link, agora, agora, null, null).contains(inicio)) {
             throw ocupado();
         }
         Reserva reserva = reservas.saveAndFlush(new Reserva(link, inicio, nome, whatsapp, email,
-                agora.plus(CodigoDeSeisDigitos.VALIDADE)));
+                agora.plus(CodigoDeSeisDigitos.VALIDADE), origem, ciencia()));
+        limite.reservaCodigoContou(consultoria.getId(), email);
         String numero = CodigoDeSeisDigitos.gerar();
         reserva.definirCodigo(hashDoCodigo(reserva, numero));
         return new Retida(reserva.getId(), emails.codigo(consultoria, email, numero, atendimento(link), inicio, fuso(link)));
@@ -137,7 +161,7 @@ public class ReservaPublicaService {
      * conferido de novo e vira evento na agenda do membro, contato no CRM e credencial de gerenciar.
      */
     @Transactional
-    public Optional<Confirmada> confirmar(String codigoDoLink, UUID reservaId, String numero) {
+    public Optional<Confirmada> confirmar(String codigoDoLink, UUID reservaId, String numero, String ip) {
         Consultoria consultoria = travar();
         ReservaLink link = linkAberto(codigoDoLink);
         Instant agora = Instant.now();
@@ -158,6 +182,8 @@ public class ReservaPublicaService {
             throw new ConflictException("Você já tem " + RESERVAS_FUTURAS_POR_EMAIL
                     + " reservas marcadas. Cancele uma para marcar outra.", "RESERVA_LIMITE");
         }
+        String origem = limite.reservaOrigem(link.getMembroId(), ip);
+        limite.reservaConfirmacaoCabe(origem);
         // A antecedência vale a partir do pedido, não de quando o código chegou.
         Instant pedidoEm = reserva.getExpiraEm().minus(CodigoDeSeisDigitos.VALIDADE);
         if (!reserva.getInicio().isAfter(agora)
@@ -172,7 +198,8 @@ public class ReservaPublicaService {
         evento.definirLembretes(List.of(LEMBRETE_MINUTOS));
         evento = eventos.saveAndFlush(evento);
         UUID inscricao = contato.registrar(reserva.getNome(), reserva.getWhatsapp(), reserva.getEmail(), link.getMembroId(),
-                "Reservou " + link.getNome() + " para " + quando(reserva.getInicio()) + ".");
+                "Reservou " + link.getNome() + " para " + quando(reserva.getInicio()) + ".", reserva.getCienciaTexto());
+        limite.reservaConfirmou(origem);
         String credencial = OpaqueTokenGenerator.gerar();
         reserva.confirmar(evento.getId(), inscricao, OpaqueTokenGenerator.hash(credencial));
         return Optional.of(new Confirmada(credencial,
@@ -241,6 +268,11 @@ public class ReservaPublicaService {
             return evento == null;
         }
 
+        /** O treinador fez o evento repetir: daí em diante só ele mexe. */
+        boolean serie() {
+            return evento != null && evento.repete();
+        }
+
         Instant inicio() {
             return evento == null || evento.isDiaInteiro() ? reserva.getInicio()
                     : evento.getDataInicio().atTime(evento.getHoraInicio()).atZone(Fuso.BRASILIA).toInstant();
@@ -269,6 +301,9 @@ public class ReservaPublicaService {
         if (atual.cancelada()) {
             throw new ConflictException("Esta reserva está cancelada.", "RESERVA_CANCELADA");
         }
+        if (atual.serie()) {
+            throw new ConflictException("Este horário agora se repete na agenda. Fale com o profissional.", "FALE_COM_O_PROFISSIONAL");
+        }
         if (!atual.inicio().isAfter(Instant.now())) {
             throw new ConflictException("O atendimento já começou.", "RESERVA_PASSADA");
         }
@@ -276,7 +311,7 @@ public class ReservaPublicaService {
 
     private MinhaReserva resposta(Atual a) {
         Instant agora = Instant.now();
-        boolean podeCancelar = !a.cancelada() && a.inicio().isAfter(agora);
+        boolean podeCancelar = !a.cancelada() && !a.serie() && a.inicio().isAfter(agora);
         int restantes = podeCancelar && aberto(a.link()) ? Math.max(0, REMARCACOES - a.reserva().getAlteracoes()) : 0;
         List<Instant> horarios = restantes > 0 ? livres(a.link(), agora, agora, null, a.evento().getId()) : List.of();
         return new MinhaReserva(marcas.marcaComRedes(TenantContext.get()), profissional(a.link()), a.link().getNome(),
@@ -311,10 +346,11 @@ public class ReservaPublicaService {
         return links.findByCodigo(codigo).filter(this::aberto).orElseThrow(() -> new NaoEncontradoException(LINK_INVALIDO));
     }
 
-    /** Link não revogado de quem ainda é da equipe ativa. */
+    /** Link não revogado de quem ainda é da equipe ativa e mexe na agenda. */
     private boolean aberto(ReservaLink link) {
         return !link.isRevogado() && membro(link.getMembroId())
-                .filter(u -> u.isAtivo() && u.getPapel() == Papel.TREINADOR && !u.isTecnico()).isPresent();
+                .filter(u -> u.isAtivo() && u.getPapel() == Papel.TREINADOR && !u.isTecnico()
+                        && permissoes.codigos(u).contains("AGENDA_ALTERAR")).isPresent();
     }
 
     private Optional<Usuario> membro(UUID id) {
@@ -349,7 +385,7 @@ public class ReservaPublicaService {
         return abertos.size() == 1 ? abertos.getFirst().getCodigoPublico() : null;
     }
 
-    private static String titulo(String nome) {
+    static String titulo(String nome) {
         String titulo = "Reserva: " + nome;
         return titulo.length() <= AgendaCalendarioDtos.TITULO_MAXIMO ? titulo
                 : titulo.substring(0, AgendaCalendarioDtos.TITULO_MAXIMO);

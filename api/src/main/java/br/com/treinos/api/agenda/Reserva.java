@@ -79,13 +79,22 @@ public class Reserva {
     @Column(name = "inscricao_id")
     private UUID inscricaoId;
 
+    @Column(name = "origem_hash", nullable = false, updatable = false)
+    private String origemHash;
+
+    @Column(name = "ciencia_texto", nullable = false, updatable = false)
+    private String cienciaTexto;
+
     @Column(name = "criada_em", nullable = false, updatable = false)
     private Instant criadaEm = Instant.now();
 
     protected Reserva() {
     }
 
-    Reserva(ReservaLink link, Instant inicio, String nome, String whatsapp, String email, Instant expiraEm) {
+    Reserva(ReservaLink link, Instant inicio, String nome, String whatsapp, String email, Instant expiraEm,
+            String origemHash, String cienciaTexto) {
+        this.origemHash = origemHash;
+        this.cienciaTexto = cienciaTexto;
         this.linkId = link.getId();
         this.membroId = link.getMembroId();
         this.inicio = inicio;
@@ -110,6 +119,9 @@ public class Reserva {
     int getAlteracoes() { return alteracoes; }
     UUID getEventoId() { return eventoId; }
     UUID getInscricaoId() { return inscricaoId; }
+    String getOrigemHash() { return origemHash; }
+    String getCienciaTexto() { return cienciaTexto; }
+    Instant getCriadaEm() { return criadaEm; }
 
     void definirCodigo(String hash) {
         this.codigoHash = hash;

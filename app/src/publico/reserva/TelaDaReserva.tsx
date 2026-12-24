@@ -55,6 +55,8 @@ function Pedido({ codigo, pagina, recarregar, aoConfirmar }: {
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [retida, setRetida] = useState<string | null>(null);
+  // A retenção já pedida por esta pessoa: o próximo pedido a substitui.
+  const [anterior, setAnterior] = useState<string | undefined>(undefined);
   const [numero, setNumero] = useState('');
 
   const mudar = (campo: keyof ContatoDigitado) => (valor: string) => {
@@ -86,10 +88,11 @@ function Pedido({ codigo, pagina, recarregar, aoConfirmar }: {
     try {
       const resposta = await pedirReserva(codigo, {
         inicio, nome: contato.nome.trim(), whatsapp: contato.whatsapp, email: contato.email.trim(),
-        turnstileToken: token ?? undefined,
+        turnstileToken: token ?? undefined, anterior,
       });
       setNumero('');
       setRetida(resposta.reserva);
+      setAnterior(resposta.reserva);
     } catch (e) {
       falha = e;
       const separados = separarErros(e, ['nome', 'whatsapp', 'email'], mensagemDaVerificacao(e) ?? textoDoErro(e));
@@ -147,7 +150,7 @@ function Pedido({ codigo, pagina, recarregar, aoConfirmar }: {
               <CampoDeTelefone rotulo="Seu WhatsApp" valor={contato.whatsapp} aoMudar={mudar('whatsapp')} erro={erros.whatsapp ?? null} />
               <Campo rotulo="Seu e-mail" valor={contato.email} aoMudar={mudar('email')} erro={erros.email ?? null} maxLength={254}
                 keyboardType="email-address" inputMode="email" autoCapitalize="none" autoComplete="email" textContentType="emailAddress" />
-              <Texto variante="pequeno">{`Seu nome, WhatsApp e e-mail vão para ${pagina.marca.nome}, para esta reserva e para o contato sobre ela.`}</Texto>
+              <Texto variante="pequeno">{pagina.ciencia}</Texto>
               {erro ? <MensagemErro texto={erro} /> : null}
               {verificacao.exigida ? (
                 <VerificacaoHumana siteKey={verificacao.siteKey} onToken={verificacao.aoReceberToken} chave={verificacao.chave}

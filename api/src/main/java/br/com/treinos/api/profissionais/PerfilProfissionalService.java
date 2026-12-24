@@ -295,9 +295,16 @@ public class PerfilProfissionalService {
                 p.getRegistroProfissional(), p.registroVerificado(hoje) ? p.getVerificadoEm() : null, foto != null, foto,
                 p.getWhatsapp() != null, planos,
                 new MarcaDaLoja(m.nome(), m.corPrimaria(), m.fonteTitulo(), m.temaPadrao(), m.logoUrl()), codigoDaLoja,
-                consentimento(m.nome()), reservas.findByMembroIdOrderByCriadoEmAscIdAsc(p.getUsuarioId()).stream()
-                        .filter(l -> !l.isRevogado())
-                        .map(l -> new AtendimentoDoPerfil(l.getCodigo(), l.getNome(), l.getDuracaoMinutos())).toList());
+                consentimento(m.nome()), atendimentos(p.getUsuarioId()));
+    }
+
+    /** Os links de reserva ativos, só de quem ainda pode mexer na agenda (senão o link responde 404). */
+    private List<AtendimentoDoPerfil> atendimentos(UUID usuarioId) {
+        if (usuarios.findById(usuarioId).filter(u -> u.isAtivo() && permissoes.codigos(u).contains("AGENDA_ALTERAR")).isEmpty()) {
+            return List.of();
+        }
+        return reservas.findByMembroIdOrderByCriadoEmAscIdAsc(usuarioId).stream().filter(l -> !l.isRevogado())
+                .map(l -> new AtendimentoDoPerfil(l.getCodigo(), l.getNome(), l.getDuracaoMinutos())).toList();
     }
 
     private MarcaPublica marcaDaSessao() {

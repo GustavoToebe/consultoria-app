@@ -11,10 +11,12 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Duration;
 import java.time.Instant;
 
+import br.com.treinos.api.web.Fuso;
+
 /**
  * Retenção (LGPD): apaga as retenções de horário vencidas e, 90 dias depois do atendimento, a reserva (nome, WhatsApp e
- * e-mail), tirando também o nome do título do evento, que continua na agenda do membro. O contato no CRM segue a regra das
- * inscrições. Uma consultoria por vez, cada uma na própria transação.
+ * e-mail) e o evento dela, pelo horário atual do evento. O evento que o treinador transformou em série é dele e fica, só sem
+ * o nome. O contato no CRM segue a regra das inscrições. Uma consultoria por vez, cada uma na própria transação.
  */
 @Component
 public class ReservaRetencao {
@@ -24,13 +26,15 @@ public class ReservaRetencao {
     private final ConsultoriaRepository consultorias;
     private final ReservaRepository reservas;
     private final EventoAgendaRepository eventos;
+    private final ReservaDoAluno pessoa;
     private final TransactionTemplate transacao;
 
     public ReservaRetencao(ConsultoriaRepository consultorias, ReservaRepository reservas, EventoAgendaRepository eventos,
-                           PlatformTransactionManager transacoes) {
+                           ReservaDoAluno pessoa, PlatformTransactionManager transacoes) {
         this.consultorias = consultorias;
         this.reservas = reservas;
         this.eventos = eventos;
+        this.pessoa = pessoa;
         this.transacao = new TransactionTemplate(transacoes);
     }
 
@@ -50,14 +54,30 @@ public class ReservaRetencao {
     }
 
     private int limparDa(Instant agora) {
-        var vencidas = reservas.vencidas(agora, agora.minus(PRAZO));
-        for (Reserva r : vencidas) {
-            if (r.getEventoId() != null) {
-                eventos.findById(r.getEventoId()).ifPresent(e -> e.definirConteudo(e.getAgendaId(), "Reserva", e.getDescricao(),
-                        e.getLocal(), e.getDataInicio(), e.getHoraInicio(), e.getDuracaoMinutos()));
+        consultorias.travar(TenantContext.get());
+        Instant corte = agora.minus(PRAZO);
+        int total = 0;
+        for (Reserva r : reservas.aLimpar(agora, corte)) {
+            if (r.getSituacao() != Reserva.Situacao.PENDENTE) {
+                EventoAgenda e = r.getEventoId() == null ? null : eventos.findById(r.getEventoId()).orElse(null);
+                if (!(e == null ? r.getFim() : fimDe(e)).isBefore(corte)) {
+                    continue;
+                }
+                pessoa.tirarNome(r);
+                if (e != null && !e.repete()) {
+                    eventos.delete(e);
+                }
             }
+            reservas.delete(r);
+            total++;
         }
-        reservas.deleteAll(vencidas);
-        return vencidas.size();
+        return total;
+    }
+
+    /** Fim do evento como está hoje; numa série, o da primeira ocorrência. */
+    private static Instant fimDe(EventoAgenda e) {
+        return e.isDiaInteiro() ? e.getDataInicio().plusDays(1).atStartOfDay(Fuso.BRASILIA).toInstant()
+                : e.getDataInicio().atTime(e.getHoraInicio()).atZone(Fuso.BRASILIA).toInstant()
+                        .plus(Duration.ofMinutes(e.getDuracaoMinutos()));
     }
 }

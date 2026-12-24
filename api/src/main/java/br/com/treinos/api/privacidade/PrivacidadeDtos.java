@@ -94,7 +94,9 @@ public final class PrivacidadeDtos {
                              /** Extrato de XP, patente e escolhas na gamificação, com {@code TREINO_LER}; os emblemas saem em {@code comunidade}. */
                              br.com.treinos.api.gamificacao.GamificacaoDtos.Exportacao gamificacao,
                              /** Conversas e propostas do assistente de IA sobre o aluno: metadados, sem o texto (retenção de 90 dias). */
-                             Secao<br.com.treinos.api.agente.AgenteDtos.RegistroExportado> assistente) { }
+                             Secao<br.com.treinos.api.agente.AgenteDtos.RegistroExportado> assistente,
+                             /** Reservas online feitas por ele (nome, contato, horário e o aviso de privacidade): com {@code AGENDA_LER}. */
+                             Secao<br.com.treinos.api.agenda.ReservaDtos.ReservaExportada> reservas) { }
 
     /**
      * O código do link de indicação do próprio aluno (V081) e nada mais: a lista de quem ele indicou é dado de terceiros (nome e

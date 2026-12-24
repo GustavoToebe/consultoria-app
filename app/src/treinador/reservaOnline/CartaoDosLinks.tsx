@@ -64,7 +64,7 @@ export function CartaoDosLinks({ links, podeAlterar, semHorarios, recarregar }: 
   };
 
   return (
-    <Cartao titulo="Links de reserva" descricao="Um link para cada tipo de atendimento. Quem abre vê só os horários livres.">
+    <Cartao titulo="Links de reserva" descricao="Um link para cada tipo de atendimento. Quem abre vê só os horários livres. O link também aparece no seu perfil profissional, quando ele estiver publicado.">
       {semHorarios && ativos.length > 0 ? <Texto variante="suave">Sem horários de atendimento salvos, o link não oferece nada.</Texto> : null}
       {ativos.length === 0 && editando !== 'novo' ? (
         <Vazio titulo="Nenhum link ainda" texto="Crie o primeiro, por exemplo “Avaliação inicial”, e envie a quem quiser marcar." />

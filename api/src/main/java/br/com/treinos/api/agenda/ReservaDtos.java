@@ -51,12 +51,18 @@ public final class ReservaDtos {
 
     /** A página do link: só os inícios livres, sem dizer por que os outros não estão. */
     public record PaginaDaReserva(MarcaComRedes marca, String profissional, String tipo, int duracaoMinutos, String local,
-                                  String fuso, List<Instant> horarios) { }
+                                  String fuso, List<Instant> horarios, String ciencia) { }
 
     public record PedidoDeReserva(@NotNull Instant inicio, @NotBlank @Size(max = 120) String nome,
                                   @NotBlank @Size(max = 30) String whatsapp, @NotBlank @Email @Size(max = 254) String email,
                                   /** Token do Turnstile (uso único); só é exigido com a verificação humana ligada. */
-                                  @Size(max = 2048) String turnstileToken) { }
+                                  @Size(max = 2048) String turnstileToken,
+                                  /** A retenção que este pedido substitui; sem ela, nada de outro pedido é apagado. */
+                                  UUID anterior) { }
+
+    /** Seção da exportação de dados do aluno (LGPD). */
+    public record ReservaExportada(Instant criadaEm, String atendimento, Instant inicio, Instant fim, String situacao,
+                                   String nome, String whatsapp, String email, String cienciaTexto) { }
 
     public record ReservaRetida(UUID reserva, int validadeMinutos) { }
 

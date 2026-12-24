@@ -55,6 +55,8 @@ export interface PaginaDaReserva {
   fuso: string;
   /** Só os inícios livres (instantes ISO), sem dizer por que os outros faltam. */
   horarios: string[];
+  /** O aviso de privacidade, escrito pelo servidor e gravado com a reserva. */
+  ciencia: string;
 }
 
 export interface MinhaReserva {
@@ -84,6 +86,8 @@ export const paginaDaReserva = (codigo: string) => publico<PaginaDaReserva>(seg(
 /** 202: o horário fica separado e o código vai ao e-mail. 409 `HORARIO_INDISPONIVEL`. */
 export const pedirReserva = (codigo: string, corpo: {
   inicio: string; nome: string; whatsapp: string; email: string; turnstileToken?: string;
+  /** A retenção que este pedido substitui. */
+  anterior?: string;
 }) => publico<{ reserva: string; validadeMinutos: number }>(seg(codigo), corpo);
 
 /** 400 `CODIGO_INVALIDO`; 409 `HORARIO_INDISPONIVEL` ou `RESERVA_LIMITE`. */

@@ -271,6 +271,21 @@ class ProfissionaisIntegrationTest extends AbstractIntegrationTest {
 
         assertThat(atendimentos).hasSize(1);
         assertThat(atendimentos.get(0).get("codigo").asString()).isEqualTo(ativo);
+
+        // Quem perde a permissão de agenda deixa de oferecer horário, mesmo com o perfil ainda publicado.
+        JsonNode membro = membro(c, Set.of("VITRINE_ALTERAR", "AGENDA_ALTERAR"));
+        Map<String, Object> corpo = corpo("Membro Agenda " + id);
+        corpo.put("mostrarPlanos", false);
+        api.put(MEU, membro, corpo, 200);
+        String dele = api.put(PUBLICACAO, membro, Map.of("publicado", true), 200).get("codigo").asString();
+        api.post("/agenda/reservas/links", membro, link, 201);
+        assertThat(api.get(BUSCA + "/" + dele, null, 200).get("atendimentos")).hasSize(1);
+
+        String semAgenda = api.post("/perfis", c.admin(), Map.of("nome", "Sem agenda " + id,
+                "permissoes", CatalogoPermissoes.comDependencias(Set.of("VITRINE_ALTERAR"))), 200).get("id").asString();
+        api.put("/usuarios/" + membro.path("usuario").path("id").asString(), c.admin(),
+                Map.of("nome", "Membro Fictício", "perfilId", semAgenda, "ativo", true), 200);
+        assertThat(api.get(BUSCA + "/" + dele, null, 200).get("atendimentos")).isEmpty();
     }
 
     @Test

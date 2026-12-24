@@ -23,6 +23,7 @@ const HORARIOS = ['2027-03-01T12:00:00Z', '2027-03-01T13:00:00Z', '2027-03-02T12
 const PAGINA: PaginaDaReserva = {
   marca, profissional: 'Profissional Fictício', tipo: 'Avaliação inicial', duracaoMinutos: 60, local: 'Sala 1',
   fuso: 'America/Sao_Paulo', horarios: HORARIOS,
+  ciencia: 'Seu nome, WhatsApp e e-mail vão para Equipe Aurora, para esta reserva e para o contato sobre ela.',
 };
 const MINHA: MinhaReserva = {
   marca, profissional: PAGINA.profissional, tipo: PAGINA.tipo, local: 'Sala 1', fuso: PAGINA.fuso, inicio: HORARIOS[0],
@@ -63,6 +64,7 @@ for (const largura of [390, 1280]) {
       const { pedidos, naoTratadas, errosDaPagina } = await abrirPublico(page, `/reservar/${CODIGO}`, { largura, escuro });
       await expect(page.getByRole('heading', { level: 1, name: 'Agendar com Profissional Fictício' })).toBeVisible();
       await page.getByRole('radio', { name: '09:00' }).click();
+      await expect(page.getByText(PAGINA.ciencia)).toBeVisible();
       await page.getByRole('button', { name: 'Receber código por e-mail' }).click();
       await expect(page.getByText('Informe seu nome.')).toBeVisible();
       await page.getByRole('textbox', { name: 'Seu nome' }).fill('Pessoa Fictícia');
@@ -90,6 +92,30 @@ for (const largura of [390, 1280]) {
     });
   }
 }
+
+test('o pedido de outro código substitui a própria retenção', async ({ page }) => {
+  const { pedidos } = await abrirPublico(page, `/reservar/${CODIGO}`);
+  await page.getByRole('radio', { name: '09:00' }).click();
+  await page.getByRole('textbox', { name: 'Seu nome' }).fill('Pessoa Fictícia');
+  await page.getByRole('textbox', { name: 'Seu WhatsApp' }).fill('45977776666');
+  await page.getByRole('textbox', { name: 'Seu e-mail' }).fill('pessoa@exemplo.test');
+  await page.getByRole('button', { name: 'Receber código por e-mail' }).click();
+  await page.getByRole('button', { name: 'Voltar e pedir outro código' }).click();
+  await page.getByRole('button', { name: 'Receber código por e-mail' }).click();
+  await expect(page.getByRole('textbox', { name: 'Código de 6 dígitos' })).toBeVisible();
+  const enviados = pedidos.filter((p) => p.metodo === 'POST' && p.caminho === `/publico/agenda/${CODIGO}`)
+    .map((p) => (p.corpo as { anterior?: string }).anterior);
+  expect(enviados).toEqual([undefined, 'r0000000-0000-4000-8000-000000000001']);
+});
+
+test('sem poder cancelar, a reserva manda falar com o profissional', async ({ page }) => {
+  await abrirPublico(page, `/reservar/gerenciar#token=${CREDENCIAL}`, {
+    largura: 390,
+    extra: { 'POST /publico/agenda/gerenciar': { corpo: { ...MINHA, podeCancelar: false, remarcacoesRestantes: 0, horarios: [] } } },
+  });
+  await expect(page.getByText('Para mudar ou cancelar este horário, fale com o profissional.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Cancelar reserva' })).toHaveCount(0);
+});
 
 test('horário tomado volta à escolha com o aviso', async ({ page }) => {
   await abrirPublico(page, `/reservar/${CODIGO}`, {
@@ -164,6 +190,7 @@ for (const largura of [390, 1280]) {
       });
       await page.goto('/treinador/reserva-online');
       await expect(page.getByRole('heading', { level: 1, name: 'Reserva online' })).toBeVisible();
+      await expect(page.getByText(/O link também aparece no seu perfil profissional/)).toBeVisible();
       await expect(page.getByRole('textbox', { name: 'Segunda' })).toHaveValue('08:00-12:00');
       await page.getByRole('textbox', { name: 'Terça' }).fill('14:00-18:00');
       await page.getByRole('button', { name: 'Salvar horários' }).click();
