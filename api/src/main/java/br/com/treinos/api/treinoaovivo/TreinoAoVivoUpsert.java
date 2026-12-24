@@ -43,10 +43,25 @@ class TreinoAoVivoUpsert {
               and (sequencia < ? or recebido_em <= ?)
             """;
 
+    /** Trava a linha do aluno até o commit: o desligar espera o sinal em voo (e apaga depois) ou o sinal já o lê desligado. */
+    private static final String LIGADO = """
+            select 1 from aluno where consultoria_id = ? and id = ? and treino_ao_vivo_desligado_em is null for share
+            """;
+
+    private static final String APAGAR = "delete from treino_ao_vivo where consultoria_id = ? and aluno_id = ?";
+
     private final JdbcTemplate jdbc;
 
     TreinoAoVivoUpsert(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
+    }
+
+    boolean ligado(UUID consultoriaId, UUID alunoId) {
+        return !jdbc.queryForList(LIGADO, Integer.class, consultoriaId, alunoId).isEmpty();
+    }
+
+    void apagar(UUID consultoriaId, UUID alunoId) {
+        jdbc.update(APAGAR, consultoriaId, alunoId);
     }
 
     /** {@code inicio}: o informado pelo aparelho, já conferido, ou nulo (mantém o do mesmo treino, senão agora). */

@@ -88,6 +88,7 @@ Código analisado diretamente em origin/main, commit eb69ec9bf, confirmado contr
 1. Reusar início, gravação da série e conclusão. Criar projeção temporária por sessão e consultoria com estado, sequência e horário de recebimento. Enviar sinal ao iniciar e ao retomar, renovar enquanto ativo e encerrar ao concluir ou descartar. Evitar uma segunda gravação das cargas.
 2. Consultar a cada 30 s só com painel visível, pausando em segundo plano. Proposta inicial de indicar atraso após 90 s e retirar do grupo ativo após cinco minutos sem atualização. Conservar na ficha o último horário recebido. Medir consumo antes de considerar conexão contínua.
 3. Respeitar equipe, acesso ao aluno e permissão para detalhes sensíveis. Não transportar fotos ou observações no resumo. Retomar pelo último evento confirmado. Um lote offline de ontem não deve abrir presença agora.
+4. O aluno desliga quando quiser (Conta › Privacidade, V301 provisória; decisão do Gustavo de 24/12): o servidor apaga o sinal e descarta os seguintes. Pronto na árvore, sem commit.
 
 **Aceite.** Dois alunos simultâneos, rede interrompida, retomada, troca de exercício, conclusão e descarte. A ordem das séries se mantém, o treinador identifica informação atrasada e nenhuma consulta continua ao fechar o painel. Remover permissão invalida o acesso na próxima requisição.
 

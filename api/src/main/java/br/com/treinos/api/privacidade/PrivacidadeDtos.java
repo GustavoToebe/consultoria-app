@@ -98,6 +98,8 @@ public final class PrivacidadeDtos {
                              Secao<br.com.treinos.api.aparelhos.AparelhoDtos.Aparelho> aparelhos,
                              /** O último sinal do "Treinando agora" (no máximo um). */
                              Secao<br.com.treinos.api.treinoaovivo.TreinoAoVivoDtos.SinalExportado> ultimoSinalDeTreino,
+                             /** Quando o aluno desligou o "Treinando agora"; nulo = ligado. */
+                             Instant treinandoAgoraDesligadoEm,
                              /** Conversas e propostas do assistente de IA sobre o aluno: metadados, sem o texto (retenção de 90 dias). */
                              Secao<br.com.treinos.api.agente.AgenteDtos.RegistroExportado> assistente,
                              /** Reservas online feitas por ele (nome, contato, horário e o aviso de privacidade): com {@code AGENDA_LER}. */

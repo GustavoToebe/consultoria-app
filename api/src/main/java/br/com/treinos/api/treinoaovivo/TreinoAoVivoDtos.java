@@ -22,6 +22,10 @@ public final class TreinoAoVivoDtos {
                         Instant iniciadoEm, @NotNull Boolean ativo, @NotNull Long sequencia) {
     }
 
+    /** Escolha do próprio aluno: desligado, nenhum sinal dele é guardado nem mostrado à equipe. */
+    public record Preferencia(@NotNull Boolean ligado) {
+    }
+
     /** Uma linha do "Treinando agora". */
     public record Treinando(UUID alunoId, String nome, String sessao, String exercicio, int seriesFeitas, int seriesTotal,
                             long atualizadoHaSegundos, boolean atrasado) {
@@ -45,12 +49,12 @@ public final class TreinoAoVivoDtos {
                           int seriesFeitas, int seriesTotal, BigDecimal volumeKg, List<Exercicio> exercicios) {
     }
 
-    /** {@code treino} nulo = o aluno não está treinando agora. */
     /** O último sinal guardado, para a exportação LGPD do aluno. */
     public record SinalExportado(LocalDate data, UUID planoVersaoId, UUID sessaoUid, UUID exercicioUid, Instant iniciadoEm,
                                  Instant recebidoEm, boolean encerrado) {
     }
 
+    /** {@code treino} nulo = o aluno não está treinando agora (ou desligou o acompanhamento). */
     public record DoAluno(Detalhe treino) {
     }
 }

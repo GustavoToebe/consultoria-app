@@ -67,6 +67,33 @@ export function enviarSinal(treino: Treino, ativo: boolean): Promise<void> {
   return sinalDoTreino({ ...treino, ativo, sequencia }).catch(() => undefined);
 }
 
+/** A escolha do próprio aluno (`TreinoAoVivoDtos.Preferencia`); `undefined` = ainda não lida, e aí o app não envia sinal. */
+let escolha: boolean | undefined;
+const ouvintes = new Set<() => void>();
+
+function guardarEscolha(ligado: boolean | undefined) {
+  escolha = ligado;
+  // Desligado: o servidor já apagou o sinal, não há fim a mandar.
+  if (ligado === false) aberto = null;
+  ouvintes.forEach((avisar) => avisar());
+}
+
+export const escolhaDoAoVivo = () => escolha;
+export const esquecerEscolhaDoAoVivo = () => guardarEscolha(undefined);
+export function ouvirEscolhaDoAoVivo(avisar: () => void) {
+  ouvintes.add(avisar);
+  return () => { ouvintes.delete(avisar); };
+}
+
+const CAMINHO_DA_ESCOLHA = '/aluno/treino-ao-vivo/preferencia';
+const guardar = (resposta: { ligado: boolean }) => {
+  guardarEscolha(resposta.ligado);
+  return resposta;
+};
+export const lerEscolhaDoAoVivo = () => requisicao<{ ligado: boolean }>(CAMINHO_DA_ESCOLHA).then(guardar);
+export const definirEscolhaDoAoVivo = (ligado: boolean) =>
+  requisicao<{ ligado: boolean }>(CAMINHO_DA_ESCOLHA, { metodo: 'PUT', corpo: { ligado } }).then(guardar);
+
 /** Fim do sinal aberto, se houver. Nunca rejeita. */
 export const encerrarSinalAberto = (): Promise<void> => (aberto ? enviarSinal(aberto, false) : Promise.resolve());
 

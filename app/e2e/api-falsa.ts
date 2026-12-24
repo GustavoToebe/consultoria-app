@@ -106,6 +106,7 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'GET /aluno/execucoes': { corpo: [] },
     // "Treinando agora": o sinal do aluno e o bloco do Início; ninguém nos testes que não conferem isso.
     'POST /aluno/treino-ao-vivo': { status: 204 },
+    'GET /aluno/treino-ao-vivo/preferencia': { corpo: { ligado: true } },
     'GET /painel/treinando-agora': { corpo: { itens: [] } },
     'GET /aluno/satisfacao/pendente': { corpo: { disponivel: false, conviteId: null, expiraEm: null, areas: [] } },
     // Idem para os itens de mobilidade já marcados no servidor.

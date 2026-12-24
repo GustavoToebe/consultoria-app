@@ -197,6 +197,8 @@ public class ExportacaoService {
                 .map(t -> new br.com.treinos.api.treinoaovivo.TreinoAoVivoDtos.SinalExportado(t.getData(), t.getPlanoVersaoId(),
                         t.getSessaoUid(), t.getExercicioUid(), t.getIniciadoEm(), t.getRecebidoEm(), t.isEncerrado()))
                 .toList());
+        var aoVivoDesligadoEm = alunosRepositorio.findById(alunoId)
+                .map(br.com.treinos.api.alunos.Aluno::getTreinoAoVivoDesligadoEm).orElse(null);
         // Água marcada pelo aluno: dado de dieta, com a mesma permissão da rota da equipe (GET /alunos/{id}/agua).
         var aguaDoDia = secao(AcessoAtual.pode("REGISTRO_LER") && AcessoAtual.pode("ALUNO_SENSIVEL_LER"), "agua", omitidas,
                 () -> agua.completoDoAluno(alunoId));
@@ -292,7 +294,7 @@ public class ExportacaoService {
                 registros, mobilidadeFeita, sessaoConcluida, peso, lesao, atualizacao, anamnese, inscricaoDoAluno, financeiro, fotoDePerfil,
                 cicloMenstrual, compromissos, avisos, avaliacaoFisica, aguaDoDia, pushDoCelular, comunidadeDoAluno, indicacao,
                 tagsDoAluno, avisosWhatsApp, avisosDePlanoLiberado, contratos, regrasDeAtencao, notas, avisosDeNota, placasDosExercicios, satisfacaoDoAluno, marcacoes, preferenciaDeAgua, fotosHistoricas, examesDeSangue,
-                mensagens, gamificacaoDoAluno, coletas, aparelhosDoAluno, ultimoSinal, doAssistente, reservasOnline);
+                mensagens, gamificacaoDoAluno, coletas, aparelhosDoAluno, ultimoSinal, aoVivoDesligadoEm, doAssistente, reservasOnline);
     }
 
     private static <T> Secao<T> secao(boolean pode, String nome, List<String> omitidas, Supplier<List<T>> busca) {

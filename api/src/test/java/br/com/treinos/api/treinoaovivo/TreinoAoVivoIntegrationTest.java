@@ -27,6 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class TreinoAoVivoIntegrationTest extends AbstractIntegrationTest {
 
     private static final String GRUPO = "/painel/treinando-agora";
+    private static final String ESCOLHA = "/aluno/treino-ao-vivo/preferencia";
 
     @Autowired
     private MockMvc mvc;
@@ -198,7 +199,66 @@ class TreinoAoVivoIntegrationTest extends AbstractIntegrationTest {
         api.get(doAluno(ana), membro, 401);
     }
 
+    @Test
+    void oAlunoDesligaOSinalSomeDaEquipeENaoVoltaAteReligar() throws Exception {
+        Praticante bia = praticante("Bia Fictícia Ao Vivo");
+        assertThat(api.get(ESCOLHA, ana.login(), 200).get("ligado").asBoolean()).isTrue();
+        sinal(ana, true);
+        sinal(bia, true);
+
+        api.put(ESCOLHA, ana.login(), Map.of("ligado", false), 200);
+        api.put(ESCOLHA, ana.login(), Map.of("ligado", false), 200);
+        // Some na hora de toda leitura da equipe, e só o dela.
+        assertThat(total()).isEqualTo(1);
+        assertThat(api.get(doAluno(ana), treinador, 200).get("treino").isNull()).isTrue();
+        assertThat(api.get("/alunos/" + ana.id() + "/sessoes-concluidas", treinador, 200).has("ultimoSinalAoVivoEm")).isFalse();
+        // App antigo ou envio atrasado: aceito e descartado, no começo e no fim.
+        sinal(ana, true);
+        sinal(ana, false);
+        assertThat(sinaisGuardados(ana)).isZero();
+        assertThat(total()).isEqualTo(1);
+        JsonNode exportado = api.get("/alunos/" + ana.id() + "/exportacao", treinador, 200);
+        assertThat(exportado.get("treinandoAgoraDesligadoEm").isNull()).isFalse();
+        assertThat(exportado.get("ultimoSinalDeTreino").get("itens").size()).isZero();
+
+        api.put(ESCOLHA, ana.login(), Map.of("ligado", true), 200);
+        assertThat(api.get(ESCOLHA, ana.login(), 200).get("ligado").asBoolean()).isTrue();
+        sinal(ana, true);
+        assertThat(total()).isEqualTo(2);
+        assertThat(jdbc.queryForList("select acao from auditoria where entidade_id = ? and acao like 'TREINO_AO_VIVO%' order by acao",
+                String.class, ana.id())).containsExactly("TREINO_AO_VIVO_DESLIGADO", "TREINO_AO_VIVO_LIGADO");
+    }
+
+    @Test
+    void aEscolhaESoDoProprioAlunoEAAnonimizacaoAZera() throws Exception {
+        sinal(ana, true);
+        api.get(ESCOLHA, treinador, 403);
+        api.put(ESCOLHA, treinador, Map.of("ligado", false), 403);
+
+        // Outro aluno da consultoria e aluno de outra: desligar não muda nada na Ana, nem com o id dela no corpo.
+        Praticante bia = praticante("Bia Fictícia Ao Vivo");
+        api.put(ESCOLHA, bia.login(), Map.of("ligado", false, "alunoId", ana.id()), 200);
+        JsonNode outra = api.novoTreinador();
+        Praticante caio = praticante(outra, "Caio Fictício Ao Vivo");
+        api.put(ESCOLHA, caio.login(), Map.of("ligado", false), 200);
+        assertThat(api.get(ESCOLHA, ana.login(), 200).get("ligado").asBoolean()).isTrue();
+        assertThat(total()).isEqualTo(1);
+
+        jdbc.update("update aluno set ativo = false where id = ?", bia.id());
+        api.post("/alunos/" + bia.id() + "/anonimizar", treinador, Map.of("nomeConfirmado", "Bia Fictícia Ao Vivo"), 200);
+        assertThat(jdbc.queryForObject("select treino_ao_vivo_desligado_em is null from aluno where id = ?", Boolean.class, bia.id()))
+                .isTrue();
+    }
+
+    private int sinaisGuardados(Praticante p) {
+        return jdbc.queryForObject("select count(*) from treino_ao_vivo where aluno_id = ?", Integer.class, p.id());
+    }
+
     private Praticante praticante(String nome) throws Exception {
+        return praticante(treinador, nome);
+    }
+
+    private Praticante praticante(JsonNode treinador, String nome) throws Exception {
         UUID id = api.criarAluno(treinador, nome);
         ApiDeTeste.TreinoDeTeste treino = ApiDeTeste.treino();
         api.publicarTreino(treinador, id, treino.conteudo());

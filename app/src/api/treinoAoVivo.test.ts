@@ -1,5 +1,5 @@
 import { requisicao } from './cliente';
-import { encerrarSinalAberto, enviarSinal, treinandoAgora } from './treinoAoVivo';
+import { definirEscolhaDoAoVivo, encerrarSinalAberto, enviarSinal, escolhaDoAoVivo, treinandoAgora } from './treinoAoVivo';
 
 jest.mock('./cliente', () => ({ requisicao: jest.fn(() => Promise.resolve()) }));
 
@@ -22,4 +22,14 @@ test('a consulta do painel falha na hora, para o aviso aparecer', async () => {
   pedidos.mockClear();
   await treinandoAgora(false);
   expect(pedidos).toHaveBeenCalledWith('/painel/treinando-agora?meus=false', { semRepetir: true });
+});
+
+test('desligar guarda a escolha e não manda o fim de um sinal que o servidor já apagou', async () => {
+  await enviarSinal(treino, true);
+  pedidos.mockClear();
+  pedidos.mockResolvedValueOnce({ ligado: false });
+  await definirEscolhaDoAoVivo(false);
+  await encerrarSinalAberto();
+  expect(escolhaDoAoVivo()).toBe(false);
+  expect(pedidos.mock.calls.map(([caminho]) => caminho)).toEqual(['/aluno/treino-ao-vivo/preferencia']);
 });
