@@ -1,6 +1,7 @@
 import type { CoresDoPost, DadosDoPost, DocumentoDoPost, PaginaDoPost, TextoGerado } from '../api/posts';
 import type { Marca } from '../api/tipos';
 import { contraste, textoSobre } from '../tema/tokens';
+import desenhos from './desenhoDoPost.json';
 import { ajustarTexto, ALTURAS, escreveNaFonte, FORMATOS_DA_ARTE, LARGURA_DA_ARTE, limparTexto, type Arte, type ElementoDaArte, type FonteDaArte, type FormatoDaArte, type TextoDaArte } from './arte';
 
 /** Regras do editor de posts (sem tela). Os tetos são os de `ValidacaoDoPost` na API. */
@@ -95,24 +96,25 @@ export const duplicarPagina = (paginas: readonly PaginaDoPost[], i: number): Pag
 export const comTextoGerado = (d: DocumentoDoPost, texto: TextoGerado): DocumentoDoPost =>
   ({ ...d, paginas: texto.paginas.map((p, i) => ({ ...(d.paginas[i] ?? novaPagina()), ...p })) });
 
-// ---- Arte: a mesma conta de `ArteDoPost` na API (`paridade-post/casos.json` trava as duas) ----
+// ---- Arte: o mesmo interpretador de `ArteDoPost` na API (`paridade-post/casos.json` trava os dois) ----
 
-const MARGEM = 80;
-/** O Instagram cobre o topo e o pé do Stories com os botões dele. */
-const MARGEM_DO_STORIES = 250;
-const PAINEL_X = 60;
-const RECUO = 40;
-const TEXTO_X = PAINEL_X + RECUO;
-const TEXTO_LARGURA = LARGURA_DA_ARTE - 2 * TEXTO_X;
-const RAIO_DO_PAINEL = 24;
-const BARRA_LARGURA = 120;
-const BARRA_ALTURA = 12;
-const ESPACO = 36;
-const MARCA_X = 240;
-const MARCA_ALTURA = 128;
-const MARCA_RECUO = 16;
-const TITULO = { maximo: 112, minimo: 52, linhas: 6 };
-const TEXTO = { maximo: 52, minimo: 36, linhas: 16 };
+type Campo = 'titulo' | 'texto';
+type Papel = 'fundo' | 'texto' | 'enfeite';
+type Cores = Record<Papel, keyof CoresDoPost | 'sobreDestaque'>;
+type Fonte = FonteDaArte | 'POST';
+type BlocoDeTexto = { tipo: 'texto'; campo: Campo; x: number; largura: number; fonte: Fonte; cor: Papel; maximo: number; minimo: number; linhas: number };
+type Bloco = { tipo: 'forma'; se?: Campo; x: number; largura: number; altura: number; raio: number; cor: Papel } | BlocoDeTexto;
+/** Cada chave está explicada em `scripts/arte/gerar-desenho-do-post.mjs`. */
+interface Desenho {
+  margem: number;
+  cores: Cores;
+  noDestaque: Cores;
+  marca: { x: number; largura: number; altura: number; recuoX: number; recuoY: number; espaco: number; raio: number; nome: { fonte: Fonte; cor: Papel; maximo: number; minimo: number } };
+  painel: { x: number; largura: number; recuo: number; raio: number; alturaMaxima: number };
+  espaco: number;
+  pilha: Bloco[];
+}
+const { formatos: porFormato, ...base } = desenhos.padrao.texto as unknown as Desenho & { formatos?: Partial<Record<FormatoDaArte, Partial<Desenho>>> };
 
 /** O editor confere todas as páginas nos três formatos a cada tecla; só a página que mudou refaz a conta. */
 const ajustes = new Map<string, ReturnType<typeof ajustarTexto>>();
@@ -133,52 +135,71 @@ function alturaDoTexto(t: TextoDaArte): number {
   return Math.floor((r.linhas.length * r.tamanho * 115 + 99) / 100);
 }
 
-/** Sobre a imagem o texto vai num painel da cor de fundo: o contraste é o das cores escolhidas, qualquer que seja a foto. */
-export function arteDoPost(d: DocumentoDoPost, p: PaginaDoPost, formato: FormatoDaArte, marca: { nome: string; temLogo: boolean }): Arte {
+/** A arte e qual elemento escreve cada campo. Sobre a imagem o texto vai num painel da cor de fundo: o contraste é o das cores escolhidas. */
+function montar(d: DocumentoDoPost, p: PaginaDoPost, formato: FormatoDaArte, marca: { nome: string; temLogo: boolean }): { arte: Arte; textos: { campo: Campo; elemento: TextoDaArte }[] } {
+  const desenho: Desenho = { ...base, ...porFormato?.[formato] };
   const altura = ALTURAS[formato];
   const comImagem = p.fundo === 'IMAGEM' && p.imagemId !== null;
-  const destaque = p.fundo === 'DESTAQUE';
-  const fundo = destaque ? d.cores.destaque : d.cores.fundo;
-  const cor = destaque ? textoSobre(d.cores.destaque) : d.cores.texto;
-  const margem = formato === 'STORIES' ? MARGEM_DO_STORIES : MARGEM;
+  const papeis = p.fundo === 'DESTAQUE' ? desenho.noDestaque : desenho.cores;
+  const doPost = { ...d.cores, sobreDestaque: textoSobre(d.cores.destaque) };
+  const cor = (papel: Papel) => doPost[papeis[papel]];
+  const fonte = (f: Fonte): FonteDaArte => (f === 'POST' ? d.fonte : f);
+  const fundo = cor('fundo');
+  const campos: Record<Campo, string> = { titulo: limparTexto(p.titulo), texto: limparTexto(p.texto) };
+  const { margem } = desenho;
   let fim = altura - margem;
   const elementos: ElementoDaArte[] = [];
-  const pronta = (): Arte => ({ largura: LARGURA_DA_ARTE, altura, fundo, elementos });
-  const linhaDeTitulo = (texto: string, y: number, h: number): TextoDaArte =>
-    ({ tipo: 'texto', lugar: { x: TEXTO_X, y, largura: TEXTO_LARGURA, altura: h }, texto, fonte: d.fonte, cor, ...TITULO });
-  const linhaDeTexto = (texto: string, y: number, h: number): TextoDaArte =>
-    ({ tipo: 'texto', lugar: { x: TEXTO_X, y, largura: TEXTO_LARGURA, altura: h }, texto, fonte: 'TEXTO', cor, ...TEXTO });
+  const textos: { campo: Campo; elemento: TextoDaArte }[] = [];
+  const pronta = () => ({ arte: { largura: LARGURA_DA_ARTE, altura, fundo, elementos }, textos });
+  const escrito = (b: BlocoDeTexto, y: number, h: number): TextoDaArte =>
+    ({ tipo: 'texto', lugar: { x: b.x, y, largura: b.largura, altura: h }, texto: campos[b.campo], fonte: fonte(b.fonte), cor: cor(b.cor), maximo: b.maximo, minimo: b.minimo, linhas: b.linhas });
 
   if (comImagem) elementos.push({ tipo: 'foto', lugar: { x: 0, y: 0, largura: LARGURA_DA_ARTE, altura }, raio: 0, indice: 0 });
   if (d.comMarca) {
-    const y = fim - MARCA_ALTURA;
-    if (comImagem) elementos.push({ tipo: 'forma', lugar: { x: MARCA_X, y, largura: LARGURA_DA_ARTE - 2 * MARCA_X, altura: MARCA_ALTURA }, cor: fundo, raio: RAIO_DO_PAINEL });
-    const lugar = { x: MARCA_X + RECUO, y: y + MARCA_RECUO, largura: LARGURA_DA_ARTE - 2 * (MARCA_X + RECUO), altura: MARCA_ALTURA - 2 * MARCA_RECUO };
-    elementos.push(marca.temLogo ? { tipo: 'logo', lugar } : { tipo: 'texto', lugar, texto: marca.nome, fonte: d.fonte, cor, maximo: 48, minimo: 24, linhas: 1 });
-    fim = y - ESPACO;
+    const m = desenho.marca;
+    const y = fim - m.altura;
+    if (comImagem) elementos.push({ tipo: 'forma', lugar: { x: m.x, y, largura: m.largura, altura: m.altura }, cor: fundo, raio: m.raio });
+    const lugar = { x: m.x + m.recuoX, y: y + m.recuoY, largura: m.largura - 2 * m.recuoX, altura: m.altura - 2 * m.recuoY };
+    elementos.push(marca.temLogo ? { tipo: 'logo', lugar }
+      : { tipo: 'texto', lugar, texto: marca.nome, fonte: fonte(m.nome.fonte), cor: cor(m.nome.cor), maximo: m.nome.maximo, minimo: m.nome.minimo, linhas: 1 });
+    fim = y - m.espaco;
   }
-  const recuo = comImagem ? RECUO : 0;
+  const blocos = desenho.pilha.filter((b) => {
+    const campo = b.tipo === 'texto' ? b.campo : b.se;
+    return !campo || campos[campo] !== '';
+  });
+  if (!blocos.length) return pronta();
+  const recuo = comImagem ? desenho.painel.recuo : 0;
   const area = fim - margem;
   // Sobre a imagem o texto não toma a página inteira: a foto precisa aparecer.
-  const cabe = (comImagem ? Math.floor((area * 7) / 10) : area) - 2 * recuo;
-  const titulo = limparTexto(p.titulo);
-  const texto = limparTexto(p.texto);
-  if (!titulo && !texto) return pronta();
-  const barra = titulo ? BARRA_ALTURA + ESPACO : 0;
-  const alturaDoTitulo = titulo ? alturaDoTexto(linhaDeTitulo(titulo, 0, texto ? Math.floor((cabe - barra) / 2) : cabe - barra)) : 0;
-  const entre = titulo && texto ? ESPACO : 0;
-  const alturaDoCorpo = texto ? alturaDoTexto(linhaDeTexto(texto, 0, cabe - barra - alturaDoTitulo - entre)) : 0;
-  const bloco = barra + alturaDoTitulo + entre + alturaDoCorpo + 2 * recuo;
+  const cabe = (comImagem ? Math.floor((area * desenho.painel.alturaMaxima) / 100) : area) - 2 * recuo;
+  let usado = blocos.reduce((soma, b) => soma + (b.tipo === 'forma' ? b.altura : 0), 0);
+  let faltam = blocos.filter((b) => b.tipo === 'texto').length;
+  const alturas = blocos.map((b, i) => {
+    if (b.tipo === 'forma') return b.altura;
+    // Cada texto toma no máximo a sua parte do que ainda sobra.
+    const h = alturaDoTexto(escrito(b, 0, Math.floor((cabe - usado - i * desenho.espaco) / faltam--)));
+    usado += h;
+    return h;
+  });
+  const bloco = alturas.reduce((soma, h) => soma + h, 0) + (alturas.length - 1) * desenho.espaco + 2 * recuo;
   const topo = margem + (p.posicao === 'TOPO' ? 0 : p.posicao === 'BASE' ? area - bloco : Math.floor((area - bloco) / 2));
-  if (comImagem) elementos.push({ tipo: 'forma', lugar: { x: PAINEL_X, y: topo, largura: LARGURA_DA_ARTE - 2 * PAINEL_X, altura: bloco }, cor: fundo, raio: RAIO_DO_PAINEL });
-  const y = topo + recuo;
-  if (titulo) {
-    elementos.push({ tipo: 'forma', lugar: { x: (LARGURA_DA_ARTE - BARRA_LARGURA) / 2, y, largura: BARRA_LARGURA, altura: BARRA_ALTURA }, cor: destaque ? cor : d.cores.destaque, raio: BARRA_ALTURA / 2 });
-    elementos.push(linhaDeTitulo(titulo, y + barra, alturaDoTitulo));
-  }
-  if (texto) elementos.push(linhaDeTexto(texto, y + barra + alturaDoTitulo + entre, alturaDoCorpo));
+  if (comImagem) elementos.push({ tipo: 'forma', lugar: { x: desenho.painel.x, y: topo, largura: desenho.painel.largura, altura: bloco }, cor: fundo, raio: desenho.painel.raio });
+  let y = topo + recuo;
+  blocos.forEach((b, i) => {
+    if (b.tipo === 'forma') elementos.push({ tipo: 'forma', lugar: { x: b.x, y, largura: b.largura, altura: b.altura }, cor: cor(b.cor), raio: b.raio });
+    else {
+      const elemento = escrito(b, y, alturas[i]);
+      elementos.push(elemento);
+      textos.push({ campo: b.campo, elemento });
+    }
+    y += alturas[i] + desenho.espaco;
+  });
   return pronta();
 }
+
+export const arteDoPost = (d: DocumentoDoPost, p: PaginaDoPost, formato: FormatoDaArte, marca: { nome: string; temLogo: boolean }): Arte =>
+  montar(d, p, formato, marca).arte;
 
 // ---- O que conferir antes de baixar ----
 
@@ -197,16 +218,17 @@ export function problemasDaPagina(d: DocumentoDoPost, p: PaginaDoPost, marca: { 
   if (p.fundo === 'IMAGEM' && !p.imagemId) problemas.push({ tipo: 'semImagem' });
   else if (!titulo && !texto && p.fundo !== 'IMAGEM') problemas.push({ tipo: 'vazia' });
   const cortados = { titulo: [] as FormatoDaArte[], texto: [] as FormatoDaArte[] };
+  const fontes: Partial<Record<Campo, FonteDaArte>> = {};
   for (const formato of FORMATOS_DA_ARTE) {
-    for (const e of arteDoPost(d, p, formato, marca).elementos) {
-      if (e.tipo !== 'texto' || e.linhas === 1 || !ajustar(e).cortado) continue;
-      cortados[e.linhas === TITULO.linhas ? 'titulo' : 'texto'].push(formato);
+    for (const { campo, elemento } of montar(d, p, formato, marca).textos) {
+      fontes[campo] = elemento.fonte;
+      if (ajustar(elemento).cortado) cortados[campo].push(formato);
     }
   }
   for (const campo of ['titulo', 'texto'] as const) {
     if (cortados[campo].length) problemas.push({ tipo: 'cortado', campo, formatos: cortados[campo] });
-    const fonte = campo === 'titulo' ? d.fonte : 'TEXTO';
-    const letras = [...new Set(campo === 'titulo' ? titulo : texto)].filter((l) => !escreveNaFonte(l, fonte)).join(' ').trim();
+    const fonte = fontes[campo];
+    const letras = fonte ? [...new Set(campo === 'titulo' ? titulo : texto)].filter((l) => !escreveNaFonte(l, fonte)).join(' ').trim() : '';
     if (letras) problemas.push({ tipo: 'letra', campo, letras });
   }
   return problemas;
