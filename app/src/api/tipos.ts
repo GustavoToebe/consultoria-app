@@ -2814,6 +2814,65 @@ export interface PreferenciaDoAgente {
   texto: string;
 }
 
+export type TipoDaFonte = 'PDF' | 'DOCX' | 'PLANILHA' | 'TEXTO' | 'IMAGEM' | 'PDF_ESCANEADO';
+export type DadoOcultado = 'CPF' | 'EMAIL' | 'TELEFONE' | 'CEP' | 'NOME_DE_ALUNO';
+export interface UsosDaFonte {
+  usarEmTreinos: boolean;
+  usarEmDietas: boolean;
+  usarEmPosts: boolean;
+}
+/** Material da consultoria que o Over leu (`docs/planos/over-do-treinador-24-12.md`, A1): já sem documento, contato e nome de aluno. */
+export interface FonteDoAgente extends UsosDaFonte {
+  id: string;
+  /** Vai de volta em toda alteração (409 `CONFLITO_EDICAO` se outra pessoa mudou antes). */
+  versao: number;
+  nome: string;
+  tipo: TipoDaFonte;
+  situacao: 'LENDO' | 'PRONTA' | 'FALHOU';
+  /** Só com `FALHOU`. */
+  motivo: string | null;
+  resumo: string | null;
+  /** Até 3, prontas para o chat. */
+  perguntas: string[];
+  resumoPendente: boolean;
+  ligada: boolean;
+  paginas: number | null;
+  caracteres: number;
+  creditosGastos: number;
+  trechosBloqueados: number;
+  nomesAConferir: number;
+  enviadaEm: string;
+  confirmadaPor: string | null;
+  confirmadaEm: string;
+}
+export interface TrechoDaFonte {
+  id: string;
+  versao: number;
+  ordem: number;
+  titulo: string | null;
+  pagina: number | null;
+  texto: string;
+  /** Fala de hormônio ou ergogênico: o Over não usa. */
+  bloqueado: boolean;
+}
+export interface DetalheDaFonte {
+  fonte: FonteDoAgente;
+  /** Quantos saíram de cada tipo; o valor não é guardado. */
+  ocultado: Partial<Record<DadoOcultado, number>>;
+  nomesAConferir: string[];
+  trechos: TrechoDaFonte[];
+}
+/** O que o envio vai custar, sem gravar nada. */
+export interface PrevisaoDaFonte {
+  tipo: TipoDaFonte;
+  /** Imagem e PDF escaneado: o arquivo vai inteiro ao provedor de IA. */
+  precisaDoProvedor: boolean;
+  paginas: number | null;
+  creditosPrevistos: number;
+  creditosDisponiveis: number;
+  envioPermitido: boolean;
+}
+
 /** O registro que o Desfazer de uma proposta aplicada usa. */
 export interface AlteracaoDoAgente {
   id: string;

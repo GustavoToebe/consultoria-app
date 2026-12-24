@@ -13,7 +13,8 @@ import java.util.regex.Pattern;
 public final class RedatorLgpdImportacao {
 
     private static final Pattern CPF_REGEX = Pattern.compile("\\b\\d{3}\\.?\\d{3}\\.?\\d{3}-?\\d{2}\\b");
-    private static final Pattern EMAIL_REGEX = Pattern.compile("\\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}\\b");
+    // parte local limitada a 64 (RFC 5321): sem o teto a busca é quadrática. Sem o \b inicial, para a maior que isso não passar inteira
+    private static final Pattern EMAIL_REGEX = Pattern.compile("[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}\\b");
     private static final Pattern TELEFONE_REGEX = Pattern.compile(
             "(?:\\+?55\\s?)?(?:\\(?([1-9][0-9])\\)?\\s?)?(?:9\\s?[0-9]{4}[-\\s]?[0-9]{4}|[2-8][0-9]{3}[-\\s]?[0-9]{4})\\b");
     private static final Pattern CEP_REGEX = Pattern.compile("\\b\\d{5}[-\\s]?\\d{3}\\b");
@@ -40,6 +41,11 @@ public final class RedatorLgpdImportacao {
      * Substitui dados sensíveis por marcadores neutros e retorna o texto limpo com as listas de dados extraídos.
      */
     public static RedacaoResultado redigir(String textoOriginal) {
+        return redigir(textoOriginal, TELEFONE_REGEX, CEP_REGEX);
+    }
+
+    /** {@code telefone} e {@code cep}: quem tem tabela de números no texto (as fontes do Over) passa expressões mais exigentes. */
+    public static RedacaoResultado redigir(String textoOriginal, Pattern telefone, Pattern cep) {
         if (textoOriginal == null || textoOriginal.isBlank()) {
             return new RedacaoResultado("", List.of(), List.of(), List.of(), List.of());
         }
@@ -70,7 +76,7 @@ public final class RedatorLgpdImportacao {
         texto = sbCpf.toString();
 
         // 3. CEPs
-        Matcher mCep = CEP_REGEX.matcher(texto);
+        Matcher mCep = cep.matcher(texto);
         StringBuilder sbCep = new StringBuilder();
         while (mCep.find()) {
             ceps.add(mCep.group());
@@ -80,7 +86,7 @@ public final class RedatorLgpdImportacao {
         texto = sbCep.toString();
 
         // 4. Telefones
-        Matcher mTel = TELEFONE_REGEX.matcher(texto);
+        Matcher mTel = telefone.matcher(texto);
         StringBuilder sbTel = new StringBuilder();
         while (mTel.find()) {
             String achado = mTel.group();
