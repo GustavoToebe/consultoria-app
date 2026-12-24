@@ -32,6 +32,7 @@ Entre os passos 1 e 3 o Over fica só de consulta.
 - `GET /agente/propostas/{id}`, `POST .../confirmar` e `POST .../recusar` (sem corpo) devolvem a proposta. 404 fora do dono; 409 `CONFLITO_EDICAO`, `PROPOSTA_EXPIRADA`, `PROPOSTA_JA_USADA`.
 - Uma por mensagem, um plano só, 15 minutos; grava apenas o rascunho e é desfeita por `POST /agente/alteracoes/{alteracaoId}/desfazer`.
 - Migration `V242__agente_proposta_de_plano` (aditiva, número provisório).
+- A proposta só existe se toda a mudança aparece nas diferenças; exercício em grupo não é removido por ela (ajuste no editor).
 
 ## Testes
 Provedor simulado e dados fictícios: duas consultorias, carteiras diferentes, perda de permissão durante a conversa, concorrência,
@@ -42,3 +43,4 @@ instrução maliciosa em conteúdo consultado e modelo desobediente. Sempre conf
 
 ## O que ficou para trás
 - Passo 3 (24/12): a exportação de dados do aluno não leva as propostas (as conversas também não saem nela); a tabela e as classes da proposta antiga, os dois cabeçalhos e o cartão de alteração antiga ficam para o passo 5. (também em "Pendências soltas" no README)
+- Risco residual aceito (24/12): o objetivo e as observações do aluno seguem em `ler_contexto_aluno`; antes de qualquer gravação a pessoa confere a prévia.

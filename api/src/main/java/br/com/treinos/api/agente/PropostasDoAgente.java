@@ -75,11 +75,17 @@ public class PropostasDoAgente {
         this.transacao = new TransactionTemplate(transacoes);
     }
 
-    /** Grava a prévia da mensagem; nulo se o depois é igual ao antes. O plano não é tocado. */
+    /**
+     * Grava a prévia da mensagem; nulo se o depois é igual ao antes. Mudança que não saiu nas diferenças é erro: a pessoa só
+     * confirma o que vê. O plano não é tocado.
+     */
     PropostaDoPlano criar(UUID conversaId, UUID mensagemId, UUID usuarioId, Previa previa) {
         List<Diferenca> diferencas = AgenteAlteracao.TREINO.equals(previa.tipo())
                 ? DiferencasDoPlano.treino(previa.antes(), previa.depois()) : DiferencasDoPlano.dieta(previa.antes(), previa.depois());
-        if (diferencas.isEmpty()) return null;
+        if (diferencas.isEmpty()) {
+            if (DiferencasDoPlano.mudou(previa.antes(), previa.depois())) throw new IllegalStateException("Mudança sem diferença visível");
+            return null;
+        }
         var depois = previa.depois().deepCopy();
         depois.remove("ergogenicos"); // a prévia não mexe neles: não há por que guardar
         Instant agora = Instant.now();

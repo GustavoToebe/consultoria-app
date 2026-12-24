@@ -145,6 +145,8 @@ class FerramentasDeTreino implements GrupoDeFerramentas {
         String uid = Dados.textoObrigatorio(in, "exercicioUid");
         return previas.treino(ctx, in, raiz -> {
             var a = ArvoreDoPlano.exercicio(raiz, uid);
+            // tirar um membro deixaria o grupo incompleto e o rascunho sem poder publicar
+            if (a.no().hasNonNull("grupoUid")) throw new ErroDaFerramenta("Este exercício faz parte de um grupo: ajuste o grupo no editor.");
             a.lista().remove(a.posicao());
         });
     }
@@ -211,7 +213,7 @@ class FerramentasDeTreino implements GrupoDeFerramentas {
     private JsonNode cabecalho(JsonNode in, ContextoDoAgente ctx) {
         String sessaoUid = Dados.textoObrigatorio(in, "sessaoUid");
         String nome = Dados.textoAte(in, "nome", NOME_DA_SESSAO_MAXIMO);
-        String obs = Dados.textoAte(in, "observacao", OBSERVACAO_DA_SESSAO_MAXIMA);
+        String obs = Dados.textoLongoAte(in, "observacao", OBSERVACAO_DA_SESSAO_MAXIMA);
         if (nome == null && obs == null) throw new ErroDaFerramenta("Informe o nome ou a observação.");
         return previas.treino(ctx, in, raiz -> {
             ObjectNode s = ArvoreDoPlano.sessao(raiz, sessaoUid).no();

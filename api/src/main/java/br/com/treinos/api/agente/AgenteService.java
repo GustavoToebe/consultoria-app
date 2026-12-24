@@ -66,6 +66,7 @@ public class AgenteService {
     static final String TEXTO_ACESSO_MUDOU = "Seu acesso mudou enquanto eu respondia, então não vou entregar a resposta.";
     static final String TEXTO_TETO_DA_MENSAGEM = "Parei aqui: esta mensagem chegou ao limite de créditos. Peça em partes menores.";
     static final String TEXTO_SEM_RESPOSTA = "Não consegui chegar a uma resposta. Pode reformular o pedido?";
+    static final String TEXTO_SEM_PROPOSTA = "Não consegui preparar a proposta e nada foi alterado. Peça de novo.";
 
     private final AgenteProperties propriedades;
     private final ProvedorDoAgente provedor;
@@ -299,8 +300,16 @@ public class AgenteService {
             resultado = AgenteMensagem.Resultado.SEM_RESPOSTA;
         }
         long cobrado = concluir(turno, entregue, false, ctx, resultado, inicio, gasto);
-        PropostaDoPlano proposta = resultado != AgenteMensagem.Resultado.RESPONDIDA || !propoe(ctx) ? null
-                : propostas.criar(conversaId, turno.mensagemDoAssistenteId(), usuarioId, ctx.previa());
+        PropostaDoPlano proposta = null;
+        if (resultado == AgenteMensagem.Resultado.RESPONDIDA && propoe(ctx)) {
+            try {
+                proposta = propostas.criar(conversaId, turno.mensagemDoAssistenteId(), usuarioId, ctx.previa());
+            } catch (RuntimeException e) {
+                LOG.warn("Falha ao gravar a proposta: {}", e.getClass().getSimpleName()); // só a classe: a mensagem pode ter dado
+                entregue = TEXTO_SEM_PROPOSTA; // já cobrado: a resposta não pode anunciar um cartão que não existe
+                conversas.reescrever(turno.mensagemDoAssistenteId(), entregue);
+            }
+        }
         var s = creditos.saldo();
         // nada foi alterado: etapas e alterações saem vazias; o que houver a mudar está na proposta, à espera da pessoa
         return new RespostaDoAgente(turno.mensagemDoAssistenteId(), entregue, List.of(), List.of(), proposta,
