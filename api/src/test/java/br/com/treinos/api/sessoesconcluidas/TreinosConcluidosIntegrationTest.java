@@ -138,7 +138,7 @@ class TreinosConcluidosIntegrationTest extends AbstractIntegrationTest {
         assertThat(linha.path("sessao").path("duracaoSegundos").asInt()).isEqualTo(3000);
         assertThat(linha.path("sessaoDiaSemana").asInt()).isEqualTo(1);
         assertThat(linha.path("seriesFeitas").asLong()).isEqualTo(2);
-        assertThat(linha.path("seriesPrevistas").asInt()).isEqualTo(3);
+        assertThat(linha.path("seriesPrevistas").asInt()).isEqualTo(2); // o feeder do treino de teste não conta
         assertThat(linha.path("recordes")).hasSize(1);
         assertThat(linha.path("recordes").get(0).path("exercicioNome").asString()).isEqualTo("Remada baixa na polia");
         assertThat(linha.path("recordes").get(0).path("recordes").valueStream().map(r -> r.path("tipo").asString()))
@@ -227,7 +227,7 @@ class TreinosConcluidosIntegrationTest extends AbstractIntegrationTest {
         JsonNode linha = lista.path("itens").get(0);
         assertThat(linha.path("sessao").path("sessaoNome").asString()).isEqualTo("Treino A");
         assertThat(linha.path("sessaoDiaSemana").isNull()).isTrue();
-        assertThat(linha.path("seriesPrevistas").asInt()).isEqualTo(3);
+        assertThat(linha.path("seriesPrevistas").asInt()).isEqualTo(2); // o feeder do treino de teste não conta
     }
 
     /** A única linha da página {@code pagina} (tamanho 1), conferindo o total com os {@code filtros}. */

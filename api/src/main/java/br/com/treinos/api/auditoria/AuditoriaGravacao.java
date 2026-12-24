@@ -37,7 +37,7 @@ public class AuditoriaGravacao {
         if(!TransactionSynchronizationManager.isActualTransactionActive()) throw new IllegalStateException("Auditoria exige a transação da ação.");
         jdbc.update("insert into auditoria(id,consultoria_id,usuario_id,acao,entidade,entidade_id,resumo,ip,user_agent,criado_em,suporte_id,campos_alterados,agente_nome) values (?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 UUID.randomUUID(),cid,usuarioId,acao,entidade,entidadeId,resumo,ip,userAgent,Timestamp.from(Instant.now()),suporteId,
-                campos==null||campos.isEmpty()?null:String.join(",",campos),usuarioId==null?null:ViaAssistente.nomePara(entidadeId));
+                campos==null||campos.isEmpty()?null:String.join(",",campos),usuarioId==null?null:ViaAssistente.nome());
     }
     public int limpar(UUID cid,Instant antes) {
         return jdbc.update("delete from auditoria where consultoria_id=? and criado_em<?",cid,Timestamp.from(antes));

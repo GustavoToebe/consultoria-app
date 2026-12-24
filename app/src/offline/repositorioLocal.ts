@@ -6,6 +6,7 @@ import { aplicarRascunho, chaveDoRascunhoDaSerie, podarRascunhos, type MudancaDo
 import { cargaDasPlacas, pesoEfetivoDaPlaca } from '../dominio/cargaEmPlacas';
 import { somaDaCargaExtra, type CargaExtra } from '../dominio/unidadeDeCarga';
 import { montagemDaSerie, type MontagemDoAparelho } from '../dominio/aparelho';
+import { lerAparelhosLocais, reenviarAparelhos, type AparelhoLocal } from '../dominio/aparelhoSincronizado';
 import type { ChaveValor } from './armazenamento';
 import { pacoteNoFormatoAtual } from './formatoDoPacote';
 import type { PlacasSalvas } from './placasDoAluno';
@@ -75,9 +76,11 @@ export type DadosRegistro = Omit<RegistroLocal, 'id' | 'alteradoEm' | 'situacao'
 export function registroComPlacas<T extends DadosRegistro>(
   dados: T,
 ): T & { placas: number | null; pesoDaPlacaKg: number | null; cargaExtra: CargaExtra | null; montagem: MontagemDoAparelho | null } {
-  const emPlacas = dados.placas != null && !dados.etapas && !!dados.exercicioId && cargaDasPlacas(dados.placas, dados.pesoDaPlacaKg) === dados.carga;
-  // Carga extra: só com a carga igual à soma, sem etapas e sem placas (o servidor recusaria o resto); senão volta à carga simples.
-  const comExtra = !emPlacas && !dados.etapas && dados.cargaExtra != null && dados.carga != null && somaDaCargaExtra(dados.cargaExtra) === dados.carga;
+  // Carga extra: só com a carga igual à soma e sem etapas (nelas a composição é de cada etapa); senão volta à carga simples.
+  const comExtra = !dados.etapas && dados.cargaExtra != null && dados.carga != null && somaDaCargaExtra(dados.cargaExtra) === dados.carga;
+  // Com anilhas por cima das placas, quem confere com `placas × peso` é a base, em kg.
+  const dasPlacas = comExtra ? (dados.cargaExtra!.base.unidade === 'kg' ? dados.cargaExtra!.base.valor : null) : dados.carga;
+  const emPlacas = dados.placas != null && !dados.etapas && !!dados.exercicioId && cargaDasPlacas(dados.placas, dados.pesoDaPlacaKg) === dasPlacas;
   const montagem = dados.etapas ? null : montagemDaSerie(dados.montagem, { carga: dados.carga, semAnilhas: emPlacas || comExtra });
   return { ...dados, placas: emPlacas ? dados.placas! : null, pesoDaPlacaKg: emPlacas ? pesoEfetivoDaPlaca(dados.pesoDaPlacaKg) : null, cargaExtra: comExtra ? dados.cargaExtra! : null, montagem };
 }
@@ -401,6 +404,11 @@ export interface RepositorioLocal {
    */
   lerPlacas(): Promise<unknown>;
   salvarPlacas(placas: PlacasSalvas): Promise<void>;
+
+  // ---- Aparelhos do aluno (memória sincronizada; `situacao` LOCAL = na fila) ----
+  lerAparelhos(): Promise<AparelhoLocal[]>;
+  /** Lê, muda e grava numa operação só (o envio não atropela a edição feita enquanto está no ar). Devolve o gravado. */
+  alterarAparelhos(mudar: (atuais: AparelhoLocal[]) => AparelhoLocal[]): Promise<AparelhoLocal[]>;
   /** Fila de mídia (D6): fotos e vídeo do treino, enviados só depois de o servidor aceitar a sessão concluída. */
   listarMidias(): Promise<MidiaPendente[]>;
   adicionarMidia(dados: DadosMidia): Promise<MidiaPendente>;
@@ -1168,6 +1176,19 @@ export class RepositorioChaveValor implements RepositorioLocal {
     return this.emFila(() => this.gravarJson('placasDoAluno', placas));
   }
 
+  lerAparelhos(): Promise<AparelhoLocal[]> {
+    return this.emFila(async () => lerAparelhosLocais(await this.lerJson<unknown>('aparelhos', [])));
+  }
+
+  alterarAparelhos(mudar: (atuais: AparelhoLocal[]) => AparelhoLocal[]): Promise<AparelhoLocal[]> {
+    return this.emFila(async () => {
+      if (this.encerrado) return [];
+      const novos = mudar(lerAparelhosLocais(await this.lerJson<unknown>('aparelhos', [])));
+      await this.gravarJson('aparelhos', novos);
+      return novos;
+    });
+  }
+
   // ---- Fila de mídia do treino (só no aparelho; o envio espera a sessão concluída ser aceita) ----
 
   listarMidias(): Promise<MidiaPendente[]> {
@@ -1296,7 +1317,10 @@ export class RepositorioChaveValor implements RepositorioLocal {
         }
         if (mudou) await this.gravarJson(nome, lista);
       }
-      return n;
+      const aparelhos = lerAparelhosLocais(await this.lerJson<unknown>('aparelhos', []));
+      const falhos = aparelhos.filter((a) => a.situacao === 'FALHOU').length;
+      if (falhos) await this.gravarJson('aparelhos', reenviarAparelhos(aparelhos));
+      return n + falhos;
     });
   }
 
@@ -1320,14 +1344,15 @@ export class RepositorioChaveValor implements RepositorioLocal {
       const marcacoes = (await this.lerJson<MarcacaoDoDiaLocal[]>('marcacoesDaDieta', [])).filter((r) => r.situacao === 'LOCAL');
       const preferenciaPendente = (await this.lerJson<PreferenciaDeMarcacaoLocal | null>('preferenciaDeMarcacao', null))?.situacao === 'LOCAL';
       const aguaPendente = (await this.lerJson<PreferenciaDeAguaLocal | null>('preferenciaDeAgua', null))?.situacao === 'LOCAL';
-      const total = series.length + mobilidade.length + conclusoes.length + agua.length + marcacoes.length + (preferenciaPendente ? 1 : 0) + (aguaPendente ? 1 : 0);
+      const aparelhos = aparelhosRetidos(lerAparelhosLocais(await this.lerJson<unknown>('aparelhos', [])));
+      const total = series.length + mobilidade.length + conclusoes.length + agua.length + marcacoes.length + aparelhos.length + (preferenciaPendente ? 1 : 0) + (aguaPendente ? 1 : 0);
       // Grava a fila e a marca antes de apagar o resto: uma falha no meio não perde registro. Os depósitos ficam
       // só com o que está LOCAL (um vazio sai de vez: a chave entra na lista do que fica e levaria os enviados junto).
       // O início do treino (`iniciosDeTreino`) não é fila: sai junto com o resto.
       if (total) {
         for (const [nome, lista] of [
           ['registros', series], ['registrosMobilidade', mobilidade], ['sessoesConcluidas', conclusoes], ['registrosAgua', agua],
-          ['marcacoesDaDieta', marcacoes],
+          ['marcacoesDaDieta', marcacoes], ['aparelhos', aparelhos],
         ] as const) {
           if (lista.length) await this.kv.gravar(this.chave(nome), JSON.stringify(lista));
           else await this.kv.apagar([this.chave(nome)]);
@@ -1392,11 +1417,16 @@ export const prefixoDoUsuario = (usuarioId: string) => `treinos:${usuarioId}:`;
  */
 export const SOBREVIVEM_AO_SAIR: readonly string[] = ['preferencias', 'passeioVisto', 'primeirosPassos'];
 
-/** O que fica no aparelho quando o servidor recusa a sessão: os registros não enviados (séries, mobilidade, conclusões, água, marcação da dieta, a preferência de marcar e a da água) e a marca com a data. */
+/** O que fica no aparelho quando o servidor recusa a sessão: os registros não enviados (séries, mobilidade, conclusões, água, marcação da dieta, a preferência de marcar, a da água e os aparelhos não enviados) e a marca com a data. */
 /** Linha guardada antes de a marcação virar por refeição (sem `refeicoesMarcadas`): é descartada, nunca lida. */
 const noFormatoAtual = (r: MarcacaoDoDiaLocal) => Array.isArray(r.refeicoesMarcadas);
 
-export const CHAVES_DA_FILA_RETIDA: readonly string[] = ['registros', 'registrosMobilidade', 'sessoesConcluidas', 'registrosAgua', 'marcacoesDaDieta', 'preferenciaDeMarcacao', 'preferenciaDeAgua', 'filaRetida'];
+export const CHAVES_DA_FILA_RETIDA: readonly string[] = ['registros', 'registrosMobilidade', 'sessoesConcluidas', 'registrosAgua', 'marcacoesDaDieta', 'preferenciaDeMarcacao', 'preferenciaDeAgua', 'aparelhos', 'filaRetida'];
+
+/** Na sessão recusada ficam os aparelhos com edição ainda não enviada, sem as últimas montagens (o servidor as tem nas séries). */
+export const aparelhosRetidos = (aparelhos: readonly AparelhoLocal[]): AparelhoLocal[] =>
+  aparelhos.filter((a) => a.situacao === 'LOCAL' || a.situacao === 'CONFLITO')
+    .map((a) => ({ ...a, ultimas: {}, ...(a.conflito && { conflito: { ...a.conflito, ultimas: {} } }) }));
 
 /** `tambemFicam` = nomes (sem o prefixo do usuário) que `SOBREVIVEM_AO_SAIR` não cobre e que não devem sair. */
 export async function apagarChavesDoUsuario(

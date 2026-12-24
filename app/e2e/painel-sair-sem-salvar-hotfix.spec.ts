@@ -6,6 +6,7 @@ import { carga, exercicio, rir, serie, sessao as sessaoDeTreino } from '../src/d
 import { CONFIGURACAO_PADRAO } from '../src/dominio/metodologiaPadrao';
 import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { linhaDaSerie } from './linhaDaSerie';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Hotfix (01/12): o painel "Sair sem salvar?" tem três ações (Continuar editando · Sair sem salvar · Salvar e sair) e, com o
@@ -69,7 +70,7 @@ for (const largura of LARGURAS) for (const tema of TEMAS) {
     const caixas = await Promise.all(['Continuar editando', 'Sair sem salvar', 'Salvar e sair'].map(async (nome) => {
       const botao = painel.getByRole('button', { name: nome, exact: true });
       await expect(botao).toBeVisible();
-      return (await botao.boundingBox())!;
+      return (await caixaParada(botao))!;
     }));
     const [a, b, c] = caixas;
     if (largura >= 768) {
@@ -84,7 +85,7 @@ for (const largura of LARGURAS) for (const tema of TEMAS) {
       expect(c.y).toBeLessThan(a.y);
       expect(a.y).toBeLessThan(b.y);
     }
-    const limite = (await painel.boundingBox())!;
+    const limite = (await caixaParada(painel))!;
     for (const x of caixas) { expect(x.x).toBeGreaterThanOrEqual(limite.x - 1); expect(x.x + x.width).toBeLessThanOrEqual(limite.x + limite.width + 1); }
     if (PASTA) await page.screenshot({ path: path.join(PASTA, `sair-sem-salvar-${largura}-${tema}.png`) });
   });

@@ -7,6 +7,7 @@ import type { AgendaPessoal, Compromisso, OcorrenciaDeEvento, SituacaoCompromiss
 import type { AtualizacaoDaLista } from '../src/api/tipos';
 import { fixarHoje } from './aluno';
 import { erroApi, json, PERMISSOES_TREINADOR, type PedidoFalso, type RespostasApi, sessao, simularApi, TREINADOR } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Etapa visual da Agenda (`docs/planos/agenda-visual-22-12.md`): o Dia em duas áreas, a faixa de dia inteiro da Semana com
@@ -92,7 +93,7 @@ const foto = async (page: Page, nome: string) => {
   await page.waitForTimeout(400);
   await page.screenshot({ path: path.join(PASTA, `${nome}.png`) });
 };
-const caixa = async (l: Locator) => (await l.boundingBox())!;
+const caixa = async (l: Locator) => (await caixaParada(l))!;
 const semRolagemLateral = (page: Page) => expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 /** O círculo de hoje: preenchido, com o número 19. */
 async function hojeNoCirculo(onde: Locator) {

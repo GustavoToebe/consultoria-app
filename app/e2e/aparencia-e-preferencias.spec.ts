@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { MEUS_DADOS_VAZIOS, sessaoDeAluno } from './aluno';
 import { colunasEstaveis } from './alturasDeColunas';
-import { conferirVaosEntreCartoes } from './layoutEstavel';
+import { caixaParada, conferirVaosEntreCartoes } from './layoutEstavel';
 import { maiorVazioNosCartoes, VAZIO_MAXIMO_NO_CARTAO } from './sem-faixa-vazia/vazio-nos-cartoes';
 import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type Resposta } from './api-falsa';
 
@@ -56,7 +56,7 @@ async function capturar(page: Page, nome: string, inteira = true) {
 }
 
 async function caixa(alvo: Locator) {
-  const c = await alvo.boundingBox();
+  const c = await caixaParada(alvo);
   if (!c) throw new Error('elemento sem caixa');
   return c;
 }

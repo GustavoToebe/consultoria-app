@@ -631,7 +631,7 @@ export function PainelImportacaoAssistida({ sessaoIdInicial, trazer, colarTexto 
     if (!sessao || acaoAtual.current) return;
     setJuntando(grupo.id);
     void noGrupo('juntar', grupo, async () => {
-      setSessao(await juntarGrupos(sessao.id, grupo.id, outras, true));
+      setSessao(await juntarGrupos(sessao.id, grupo.id, outras));
       esquecer(grupo.id);
     }).finally(() => setJuntando(null));
   };
@@ -847,7 +847,10 @@ export function PainelImportacaoAssistida({ sessaoIdInicial, trazer, colarTexto 
           {importacaoPorImagemHabilitada ? <DicaDeTexto rotulo="Aviso de privacidade" texto={AVISO_DA_LEITURA_POR_IMAGEM} /> : null}
         </View>
       ) : undefined}
-      sempre={<>{erroEm('entrada')}{loteNaTela}<ResultadosDoEnvio resultados={envios} /></>}
+      // Um fragmento vazio ainda abriria o corpo do cartão: sem nada a mostrar, nada.
+      sempre={erro?.onde === 'entrada' || loteNaTela || envios.length > 0
+        ? <>{erroEm('entrada')}{loteNaTela}<ResultadosDoEnvio resultados={envios} /></>
+        : null}
     >
       <ArquivosDaImportacao arquivos={sessao.arquivos} acoes={aceitaArquivos ? {
         ocupado: acao !== null,

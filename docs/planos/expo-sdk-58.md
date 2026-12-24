@@ -5,7 +5,7 @@ Situação: Planejando · Onde: — (branch própria quando começar) · Atualiz
 ## Objetivo
 Subir o app do Expo SDK 57 para o 58 (React Native 0.88). É a correção de fundo dos avisos de segurança que hoje ficam
 aceitos com validade no `.trivyignore` e no plano [dependabot-28-10.md](dependabot-28-10.md): o expo-router 58 não usa mais o
-`query-string`, então o `decode-uri-component` sai do app, e as ferramentas do Expo trazem versões novas de `glob`,
+`query-string`, então a ponte do `decode-uri-component` (abaixo, passo 6) sai do app, e as ferramentas do Expo trazem versões novas de `glob`,
 `minimatch`, `uuid` e `zod`. Também mantém o app num SDK que as lojas aceitam.
 
 ## Decisões
@@ -21,7 +21,7 @@ aceitos com validade no `.trivyignore` e no plano [dependabot-28-10.md](dependab
 - [ ] 3. `npm test` inteiro e os e2e (`npm run e2e`), com atenção a navegação, Folhas e voltar do navegador (`ui/historicoDasFolhas`), guarda de saída e aluno offline — commit: —
 - [ ] 4. `npx expo export --platform web` e `--platform android`; imagem web local com o `app/Dockerfile` (fotos do catálogo e CSP) — commit: —
 - [ ] 5. APK de teste (`npx eas-cli build --profile preview --platform android`) e o roteiro de `docs/build-celular.md`; iPhone quando houver build — Gustavo
-- [ ] 6. `npm audit` e `trivy fs` de novo: tirar do `.trivyignore` as exceções que deixaram de valer (`CVE-2026-118664` do `decode-uri-component`; `CVE-2023-54404` do `zod`, se o `@expo/cli` 58 já usa o zod 4.6.6) e fechar as decisões 3, 4, 11 e 12 do plano do Dependabot — commit: —
+- [ ] 6. `npm audit` e `trivy fs` de novo: tirar o que ficou só pelo SDK 57 (override de `query-string` no `package.json`, `src/lib/decodeUriComponent.js` e o teste, a troca no `metro.config.js`, `moduleNameMapper` e `transformIgnorePatterns` do jest; rever os overrides de `react-native-svg` e `@expo/fingerprint`) e do `.trivyignore` as exceções que deixaram de valer (`CVE-2023-54404` do `zod`, se o `@expo/cli` 58 já usa o zod 4.6.6) e fechar as decisões 3, 4, 11 e 12 do plano do Dependabot — commit: —
 - [ ] 7. AGENTS.md (versões do Stack) e PR; merge e publicar só com o ok do Gustavo — commit/run: —
 
 ## Riscos

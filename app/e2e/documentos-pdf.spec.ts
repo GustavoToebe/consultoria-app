@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { ConsultoriaResponse, EuResponse } from '../src/api/tipos';
 import { erroApi, json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Documentos (PDF), galeria de modelos ("Nova direção" de `docs/planos/documentos-pdf-motor.md`, D-F1 a D-F4 e D24; seção
@@ -63,7 +64,7 @@ const escritas = (pedidos: { metodo: string; caminho: string }[]) => pedidos.fil
 
 /** Cartões por linha, pela posição na tela (a grade não diz quantas colunas usou). */
 async function colunas(page: Page) {
-  const topos = await Promise.all(MODELOS.map(async (m) => Math.round((await cartao(page, m).boundingBox())?.y ?? -1)));
+  const topos = await Promise.all(MODELOS.map(async (m) => Math.round((await caixaParada(cartao(page, m)))?.y ?? -1)));
   // Tolerância de 2 px: o cartão "Em uso" (borda de 2 px, margem 0) fica 1 px acima dos outros (borda de 1 px, margem 1).
   return topos.filter((y) => Math.abs(y - topos[0]) <= 2).length;
 }
@@ -104,10 +105,10 @@ for (const caso of MATRIZ) {
     await expect(cartao(page, 'Clássico')).toHaveAccessibleName(/^Usar o modelo Clássico, em uso\. /);
     // Célula de pelo menos 220 quando há mais de uma por linha, e sem teto (08/12, "sem faixa vazia"): a última da linha
     // chega à borda direita da grade, que é a do "Baixar PDF de exemplo" no cabeçalho da lista.
-    const caixa = await cartao(page, 'Minimalista').boundingBox();
+    const caixa = await caixaParada(cartao(page, 'Minimalista'));
     if (caso.colunas > 1) expect(caixa?.width ?? 0).toBeGreaterThanOrEqual(218);
-    const ultimo = await cartao(page, caso.colunas === 6 ? 'Esportivo' : caso.colunas === 3 ? 'Marcante' : 'Clássico').boundingBox();
-    const baixar = await page.getByRole('button', { name: 'Baixar PDF de exemplo' }).boundingBox();
+    const ultimo = await caixaParada(cartao(page, caso.colunas === 6 ? 'Esportivo' : caso.colunas === 3 ? 'Marcante' : 'Clássico'));
+    const baixar = await caixaParada(page.getByRole('button', { name: 'Baixar PDF de exemplo' }));
     // (Com 1 ou 2 por linha o botão fica na linha de baixo do cabeçalho, à esquerda: a comparação só vale de 3 em diante.)
     if (caso.colunas >= 3) expect(Math.abs(((ultimo?.x ?? 0) + (ultimo?.width ?? 0)) - ((baixar?.x ?? 0) + (baixar?.width ?? 0)))).toBeLessThanOrEqual(3);
     // A miniatura é decorativa e a folha não traz um segundo h1.

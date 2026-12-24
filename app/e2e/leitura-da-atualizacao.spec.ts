@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { Atualizacao, ConteudoQuestionario } from '../src/api/tipos';
 import { sessaoDeAluno } from './aluno';
 import { ALUNO, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Leitura das respostas da atualização (bloco B de `docs/planos/atualizacao-pasta-e-questionarios.md`): a mesma peça para
@@ -129,9 +130,9 @@ async function conferirLeitura(page: Page, largura: number, quem: 'aluno' | 'tre
   await expect(linha('Pergunta de uma versão nova').getByText('Atualize o app para ver esta resposta.', { exact: true })).toBeVisible();
   // Cartão a partir de 760 px: pergunta à esquerda (até 320) e resposta à direita, pelo topo; abaixo, resposta embaixo.
   // No treinador a pergunta fica sempre em cima da resposta, no cartão dela.
-  const cartao = await page.getByTestId('cartao').filter({ has: page.getByText('Como está sua energia?', { exact: true }) }).boundingBox();
-  const rotulo = await linha('Como está sua energia?').getByText('Como está sua energia?', { exact: true }).boundingBox();
-  const valor = await linha('Como está sua energia?').getByText('4/10', { exact: true }).boundingBox();
+  const cartao = await caixaParada(page.getByTestId('cartao').filter({ has: page.getByText('Como está sua energia?', { exact: true }) }));
+  const rotulo = await caixaParada(linha('Como está sua energia?').getByText('Como está sua energia?', { exact: true }));
+  const valor = await caixaParada(linha('Como está sua energia?').getByText('4/10', { exact: true }));
   if (quem === 'aluno' && (cartao?.width ?? 0) >= 760) {
     expect(Math.abs((valor?.y ?? 0) - (rotulo?.y ?? 0))).toBeLessThan(12);
     expect((valor?.x ?? 0) - (rotulo?.x ?? 0)).toBeLessThanOrEqual(320 + 16 + 1);

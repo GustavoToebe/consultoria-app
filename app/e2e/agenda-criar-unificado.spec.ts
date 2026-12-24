@@ -4,6 +4,7 @@ import type { AgendaPessoal, Compromisso, EventoRequest } from '../src/api/agend
 import type { AlunoResumo } from '../src/api/tipos';
 import { json, PERMISSOES_TREINADOR, type PedidoFalso, sessao, simularApi, TREINADOR } from './api-falsa';
 import { fixarHoje } from './aluno';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * agenda: criar unificado (23/11; `docs/planos/agenda-criar-unificado.md`): o "Criar" no topo da coluna da esquerda (PC) ou
@@ -47,7 +48,7 @@ async function abrir(page: Page, compromissos: Compromisso[] = []) {
 }
 
 const corpos = (pedidos: PedidoFalso[], metodo: string, caminho: string) => pedidos.filter((p) => p.metodo === metodo && p.caminho === caminho).map((p) => p.corpo);
-const caixa = async (l: Locator) => (await l.boundingBox())!;
+const caixa = async (l: Locator) => (await caixaParada(l))!;
 const centroY = (b: { y: number; height: number }) => b.y + b.height / 2;
 
 async function abrirCriar(page: Page, tipo: 'Compromisso com aluno' | 'Evento pessoal'): Promise<Locator> {

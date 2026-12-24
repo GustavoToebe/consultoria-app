@@ -5,6 +5,7 @@ import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, typ
 import { RESOLUCOES } from './sem-faixa-vazia/base';
 import { medirFaixasInternas } from './sem-faixa-vazia/faixas';
 import { limiteDeSobra, medirSobra, vazaParaOLado } from './sem-faixa-vazia/medida';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Importação assistida (texto colado → ler → conferir → escolher → gravar rascunhos), com a API simulada e só dados fictícios.
@@ -428,7 +429,7 @@ for (const largura of [390, 1280]) {
       await colarELer(page);
       // No cabeçalho da página, acima da trilha das etapas.
       const cancelar = page.getByRole('button', { name: 'Cancelar importação' });
-      expect((await cancelar.boundingBox())!.y).toBeLessThan((await page.getByRole('list', { name: 'Etapas da importação' }).boundingBox())!.y);
+      expect((await caixaParada(cancelar))!.y).toBeLessThan((await caixaParada(page.getByRole('list', { name: 'Etapas da importação' })))!.y);
       await cancelar.click();
       const painel = page.getByRole('alertdialog', { name: 'Cancelar a importação?' });
       await expect(painel).toBeVisible();
@@ -585,7 +586,7 @@ for (const largura of [390, 1280]) {
       const enviar = page.getByRole('heading', { name: ETAPA1 });
       const abertas = page.getByRole('heading', { name: 'Importações em aberto' });
       await expect(abertas).toBeVisible();
-      expect((await enviar.boundingBox())!.y).toBeLessThan((await abertas.boundingBox())!.y);
+      expect((await caixaParada(enviar))!.y).toBeLessThan((await caixaParada(abertas))!.y);
       // 2.1: a sessão sem nenhum arquivo não aparece na lista.
       await expect(page.getByRole('list', { name: 'Importações em aberto' }).getByRole('listitem')).toHaveCount(2);
       await expect(page.getByRole('radiogroup', { name: 'O que importar' })).toHaveCount(0);
@@ -690,7 +691,7 @@ test.describe('área de soltar, etapas, termos, destino e seleção, 1280 px', (
     await expect(trilha(page).locator('[aria-current="step"]')).toContainText('Arquivos');
     await expect(naTrilha(page, 'Etapa 1 de 5: Arquivos, etapa atual')).toBeVisible();
     // Acima da primeira seção.
-    expect((await trilha(page).boundingBox())!.y).toBeLessThan((await page.getByRole('heading', { name: ETAPA1 }).boundingBox())!.y);
+    expect((await caixaParada(trilha(page)))!.y).toBeLessThan((await caixaParada(page.getByRole('heading', { name: ETAPA1 })))!.y);
     // As futuras ficam à vista, apagadas, com o que liberam.
     await expect(page.getByText('Libera escolher o destino de cada aluno e quem entra na gravação.')).toBeVisible();
     await lerEConferir(page);
@@ -732,8 +733,8 @@ test.describe('área de soltar, etapas, termos, destino e seleção, 1280 px', (
     await expect(termos.getByText('Sem sugestão segura').first()).toBeVisible();
     await expect(page.getByRole('button', { name: 'Usar sugestão para whey iso' })).toBeDisabled();
     // A ação segmentada cabe na tabela (ou nos cartões): nada passa da borda direita.
-    const caixaDosTermos = (await termos.boundingBox())!;
-    const manter = (await page.getByRole('button', { name: 'Manter whey iso como está no documento' }).boundingBox())!;
+    const caixaDosTermos = (await caixaParada(termos))!;
+    const manter = (await caixaParada(page.getByRole('button', { name: 'Manter whey iso como está no documento' })))!;
     expect(manter.x + manter.width).toBeLessThanOrEqual(caixaDosTermos.x + caixaDosTermos.width + 1);
     await aceitar.click();
     await expect.poll(() => aceitou).toBe(true);
@@ -803,7 +804,7 @@ test.describe('trilha das etapas, 1920 px', () => {
   test('não gruda ao rolar: a trilha sai da janela com a página', async ({ page }) => {
     const api = await abrir(page);
     await lerEConferir(page);
-    const antes = (await trilha(page).boundingBox())!;
+    const antes = (await caixaParada(trilha(page)))!;
     await page.mouse.move(900, 700);
     await page.mouse.wheel(0, 1500);
     await expect.poll(async () => (await trilha(page).boundingBox())?.y ?? 0).toBeLessThan(antes.y - 200);
@@ -1120,8 +1121,8 @@ test.describe('cartões de destino (15/12)', () => {
     // "Abrir a ficha" na linha da descrição, em outra aba.
     const link = ficha.getByRole('link', { name: /Abrir a ficha/ });
     await expect(link).toHaveAttribute('target', '_blank');
-    const caixaDaDescricao = (await ficha.getByText('Parecido pelo mesmo nome', { exact: true }).boundingBox())!;
-    const caixaDoLink = (await link.boundingBox())!;
+    const caixaDaDescricao = (await caixaParada(ficha.getByText('Parecido pelo mesmo nome', { exact: true })))!;
+    const caixaDoLink = (await caixaParada(link))!;
     expect(Math.abs((caixaDoLink.y + caixaDoLink.height / 2) - (caixaDaDescricao.y + caixaDaDescricao.height / 2))).toBeLessThan(6);
     // A descrição do rádio leva o que vai ser gravado.
     await expect(page.getByRole('radio', { name: 'Criar aluno novo' }).first()).toHaveAccessibleDescription(/Aluno novo com: treino \(4 divisões\)/);
@@ -1312,8 +1313,8 @@ for (const largura of [1920, 2560]) {
       await expect(page.getByRole('group', { name: 'Ação para leg prss' })).toHaveCount(0);
       const resumo = linhas.nth(2).getByText('Corrigiu', { exact: true });
       const desfazer = linhas.nth(2).getByRole('button', { name: 'Desfazer a resposta de leg prss' });
-      const a = (await resumo.boundingBox())!;
-      const b = (await desfazer.boundingBox())!;
+      const a = (await caixaParada(resumo))!;
+      const b = (await caixaParada(desfazer))!;
       expect(Math.abs((a.y + a.height / 2) - (b.y + b.height / 2))).toBeLessThan(6);
       expect(b.x).toBeGreaterThan(a.x + a.width);
       await expect(linhas.nth(2)).toContainText('Ficou como: Leg press 45');

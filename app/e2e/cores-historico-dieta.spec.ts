@@ -6,6 +6,7 @@ import { PALETA_DE_IDENTIFICACAO } from '../src/tema/tokens';
 import { ALUNO, json, simularApi } from './api-falsa';
 import { sessaoDeAluno } from './aluno';
 import { transbordos } from './transbordo';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Frente G, passo 5 (D13, D14 e D15): a dieta do aluno com a cor da refeição na barra e na etiqueta da quantidade, e o
@@ -149,8 +150,8 @@ for (const nomeDoTema of ['claro', 'escuro'] as const) {
       await expect(etiqueta).toBeVisible();
       await expect(page.getByText(SEM_ESPACOS, { exact: true })).toBeVisible();
       const cartao = page.getByTestId('cartao').filter({ has: etiqueta }).first();
-      const c = await cartao.boundingBox();
-      const e = await etiqueta.boundingBox();
+      const c = await caixaParada(cartao);
+      const e = await caixaParada(etiqueta);
       // A etiqueta da quantidade continua inteira dentro do cartão, à direita do nome.
       expect(c && e && e.x + e.width <= c.x + c.width + 1).toBe(true);
       // A linha do item (nome, valores e etiqueta) e o total não transbordam (as abas das opções não são deste caso).
@@ -176,14 +177,14 @@ for (const nomeDoTema of ['claro', 'escuro'] as const) {
       await expect(pilula).toBeVisible();
       await expect(page.getByText(/^Mostrando /)).toHaveCount(0);
       // Uma barra só: no PC, abas, período e "Filtros" na mesma linha; no celular, o período e o "Filtros" juntos embaixo das abas.
-      const meio = async (l: ReturnType<Page['getByText']>) => { const c = await l.boundingBox(); return c ? c.y + c.height / 2 : -1; };
+      const meio = async (l: ReturnType<Page['getByText']>) => { const c = await caixaParada(l); return c ? c.y + c.height / 2 : -1; };
       const filtrosDaBarra = page.getByRole('button', { name: /^Filtros, / });
       expect(Math.abs((await meio(pilula)) - (await meio(filtrosDaBarra)))).toBeLessThan(4);
       if (largura >= 1280) expect(Math.abs((await meio(pilula)) - (await meio(page.getByRole('tab', { name: 'Por dia', exact: true }))))).toBeLessThan(8);
       const chipDoProgresso = page.getByLabel('Período: 12 meses', { exact: true });
       await expect(chipDoProgresso).toBeVisible();
       // O chip cabe numa linha só (texto 12/13 px + 6 de respiro + 2 de borda): a altura não passa de 34 px em nenhuma largura.
-      expect((await chipDoProgresso.boundingBox())?.height ?? 999).toBeLessThanOrEqual(34);
+      expect((await caixaParada(chipDoProgresso))?.height ?? 999).toBeLessThanOrEqual(34);
 
       // Por divisão: A azul, B magenta, na barra; o nome lido não repete "Treino A".
       await expect(page.getByRole('button', { name: /^Treino A - Peito, 1 exercício · último em 13\/10\/2026, aberta$/ })).toBeVisible();

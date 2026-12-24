@@ -4,6 +4,7 @@ import type { AlunoDetalhe, AnamneseDetalhe, Atualizacao, CicloDaAluna, DiaDeCic
 import { ALUNO, erroApi, json, MARCA, sessao, simularApi, TREINADOR } from './api-falsa';
 import { sessaoDeAluno } from './aluno';
 import { paginaPublica } from './inscricoes-falsas';
+import { caixaParada } from './layoutEstavel';
 
 const ALUNO_ID = 'a0000000-0000-4000-8000-000000000002';
 const ANAMNESE_ID = 'n0000000-0000-4000-8000-000000000001';
@@ -247,7 +248,9 @@ for (const largura of [390, 1280]) {
 
     await page.getByRole('tab', { name: 'Evolução', exact: true }).click();
     await expect(page.getByText('Lútea · dia 23')).toBeVisible();
-    await page.getByRole('tab', { name: 'Gráfico' }).click();
+    // Em 1280 o gráfico já está ao lado da lista (23/12).
+    if (largura < 1280) await page.getByRole('tab', { name: 'Gráfico' }).click();
+    await expect(page.getByRole('img', { name: /^Gráfico de peso/ })).toBeVisible();
     await expect(page.getByText('Menstrual').first()).toBeVisible();
 
     await page.getByRole('tab', { name: 'Planos', exact: true }).click();
@@ -451,7 +454,7 @@ test('faixa do ciclo na pasta: a menstruação fica na data certa, depois dos di
   const menstrual = page.getByRole('button', { name: 'Menstrual', exact: true }).first();
   await expect(menstrual).toBeVisible();
   const trilho = menstrual.locator('xpath=..');
-  const [caixa, moldura] = [await menstrual.boundingBox(), await trilho.boundingBox()];
+  const [caixa, moldura] = [await caixaParada(menstrual), await caixaParada(trilho)];
   // O período tem 49 dias e a menstruação começa no 11º: cerca de 20% da largura, não colada à esquerda.
   const deslocamento = ((caixa?.x ?? 0) - (moldura?.x ?? 0)) / (moldura?.width ?? 1);
   expect(deslocamento).toBeGreaterThan(0.18);

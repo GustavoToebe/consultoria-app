@@ -7,7 +7,6 @@ import { BORDA_BLOCO, BORDA_ITEM, CODIGOS_DA_COR_DE_ACAO, contraste, misturar, t
 import { normalizarPassoDoTutorial } from './tutorial';
 import { UNIDADES_DE_CARGA, type UnidadeDeCarga } from './unidadeDeCarga';
 import { normalizarAcademia, normalizarTiposDosExercicios, type Academia, type TipoDeEquipamento } from './cargasPossiveis';
-import { normalizarAparelhos, type Aparelho } from './aparelho';
 import {
   AVISOS_DO_DESCANSO, INTENSIDADES_DA_VIBRACAO, PREFERENCIAS_DO_TREINO_FORA_PADRAO as TREINO_FORA, type AvisoDoDescanso, type IntensidadeDaVibracao,
 } from './treinoForaDoApp';
@@ -93,6 +92,8 @@ export interface Preferencias {
    * `offline/modoDoEditorDaConta`); `null` = segue o padrão da consultoria. A regra de abertura é `modoDoEditorEfetivo`.
    */
   modoDoEditor: ModoDoEditor | null;
+  /** Só aluno: "Anotar aquecimento e feeder"; `null` = nunca mexeu, segue o padrão da consultoria (`anotaAquecimento`). */
+  anotarAquecimento: boolean | null;
   movimento: Movimento;
   /** Só aparece no celular: um padrão por intensidade, dentro do app e no canal do aviso do fim do descanso (`dominio/treinoForaDoApp`). */
   vibracao: IntensidadeDaVibracao;
@@ -173,8 +174,6 @@ export interface Preferencias {
   academia: Academia | null;
   /** Só aluno: o tipo de equipamento escolhido por exercício da biblioteca (vale mais que a sugestão do campo Equipamento). */
   tipoDeEquipamentoPorExercicio: Record<string, TipoDeEquipamento>;
-  /** Só aluno, só neste aparelho (`dominio/aparelho`): os aparelhos com apelido e a última montagem de cada exercício. */
-  aparelhos: Aparelho[];
 }
 
 /** Teto de itens e de tamanho de cada um em `agendasOcultas` (20 agendas pessoais + 3 fixas cabem com folga). */
@@ -199,6 +198,7 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   modoDaltonico: false,
   previaNoEditor: 'AUTOMATICA',
   modoDoEditor: null,
+  anotarAquecimento: null,
   movimento: 'SISTEMA',
   vibracao: TREINO_FORA.vibracao,
   notificacaoDoTreino: TREINO_FORA.notificacaoDoTreino,
@@ -228,7 +228,6 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   passoDoTutorial: null,
   academia: null,
   tipoDeEquipamentoPorExercicio: {},
-  aparelhos: [],
 };
 
 const TEMAS: readonly TemaEscolhido[] = [
@@ -257,6 +256,9 @@ const MODOS_DO_EDITOR: readonly string[] = ['SIMPLES', 'AVANCADO'];
 export function ehModoDoEditor(valor: unknown): valor is ModoDoEditor {
   return typeof valor === 'string' && MODOS_DO_EDITOR.includes(valor);
 }
+
+/** O aluno vê os campos do aquecimento e do feeder? A escolha dele, se já mexeu; senão, o padrão da consultoria. */
+export const anotaAquecimento = (escolhaDoAluno: boolean | null | undefined, padraoDaConsultoria: boolean): boolean => escolhaDoAluno ?? padraoDaConsultoria;
 
 /**
  * Modo em que o editor de treino abre (`docs/planos/modo-simples-padrao-e-conta.md`): `?modo=simples|avancado` no endereço,
@@ -297,6 +299,7 @@ export function normalizarPreferencias(qualquer: unknown): Preferencias {
     modoDaltonico: typeof o.modoDaltonico === 'boolean' ? o.modoDaltonico : PREFERENCIAS_PADRAO.modoDaltonico,
     previaNoEditor: entre(o.previaNoEditor, PREVIAS_NO_EDITOR, PREFERENCIAS_PADRAO.previaNoEditor),
     modoDoEditor: ehModoDoEditor(o.modoDoEditor) ? o.modoDoEditor : null,
+    anotarAquecimento: typeof o.anotarAquecimento === 'boolean' ? o.anotarAquecimento : null,
     movimento: entre(o.movimento, MOVIMENTOS, PREFERENCIAS_PADRAO.movimento),
     // `false` do formato de antes (liga/desliga) vira "sem vibração"; qualquer outro valor desconhecido volta ao padrão.
     vibracao: o.vibracao === false ? 'SEM' : entre(o.vibracao, INTENSIDADES_DA_VIBRACAO, PREFERENCIAS_PADRAO.vibracao),
@@ -327,7 +330,6 @@ export function normalizarPreferencias(qualquer: unknown): Preferencias {
     passoDoTutorial: normalizarPassoDoTutorial(o.passoDoTutorial),
     academia: normalizarAcademia(o.academia),
     tipoDeEquipamentoPorExercicio: normalizarTiposDosExercicios(o.tipoDeEquipamentoPorExercicio),
-    aparelhos: normalizarAparelhos(o.aparelhos),
   };
 }
 

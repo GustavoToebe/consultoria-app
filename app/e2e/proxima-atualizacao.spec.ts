@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { Atualizacao, FaseAtualizacao } from '../src/api/tipos';
 import { simularApi } from './api-falsa';
 import { dietaFalsa, fixarHoje, sessaoDeAlunoComTreino, SESSOES_COM_DIAS } from './aluno';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * O aviso da atualização no topo do Início do aluno (pedido do Saraiva, 01/12; textos de 23/12;
@@ -46,7 +47,7 @@ for (const largura of [360, 390, 1366, 2560]) {
       const item = proxima(page);
       await expect(item).toHaveAccessibleName('Próxima atualização: 26/10, em 7 dias. Ver a atualização');
       await expect(item.getByText('26/10, em 7 dias', { exact: true })).toBeVisible();
-      expect((await item.boundingBox())!.y).toBeLessThan((await page.getByRole('heading', { name: /^Hoje$/ }).first().boundingBox())!.y);
+      expect((await caixaParada(item))!.y).toBeLessThan((await caixaParada(page.getByRole('heading', { name: /^Hoje$/ }).first()))!.y);
       // Não vira pendência: longe da data, "Suas pendências" continua sem a atualização.
       await expect(page.getByRole('link', { name: /^Atualização do período/ })).toHaveCount(0);
       // No celular o botão do treino de hoje continua na primeira tela.
@@ -58,14 +59,14 @@ for (const largura of [360, 390, 1366, 2560]) {
     test('atrasada: "Enviar atualização" numa linha só, o selo "Atrasada", "Era para dd/mm" e "Enviar" abre a atualização', async ({ page }) => {
       await abrirInicio(page, atualizacao('2026-10-17', 'NENHUMA'));
       const cartao = aEnviar(page);
-      expect((await cartao.getByRole('heading', { name: 'Enviar atualização' }).boundingBox())!.height).toBeLessThan(30);
-      expect((await cartao.getByText('Era para 17/10', { exact: true }).boundingBox())!.height).toBeLessThan(30);
+      expect((await caixaParada(cartao.getByRole('heading', { name: 'Enviar atualização' })))!.height).toBeLessThan(30);
+      expect((await caixaParada(cartao.getByText('Era para 17/10', { exact: true })))!.height).toBeLessThan(30);
       await expect(cartao.getByText('Atrasada', { exact: true })).toBeVisible();
       await expect(proxima(page)).toHaveCount(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       const enviar = cartao.getByRole('button', { name: 'Enviar a atualização', exact: true });
-      expect((await enviar.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-      const [b, c] = [(await enviar.boundingBox())!, (await cartao.boundingBox())!];
+      expect((await caixaParada(enviar))!.height).toBeGreaterThanOrEqual(44);
+      const [b, c] = [(await caixaParada(enviar))!, (await caixaParada(cartao))!];
       expect(b.width, 'na largura do cartão').toBeGreaterThan(c.width - 45);
       if (process.env.E2E_CAPTURAS) await page.screenshot({ path: `${process.env.E2E_CAPTURAS}/atualizacao-atrasada-${largura}.png` });
       await enviar.click();
@@ -82,11 +83,11 @@ for (const largura of [360, 390, 1366, 2560]) {
     test('no computador a faixa não passa da largura de uma coluna do Início', async ({ page }) => {
       test.skip(largura < 1000, 'só no computador');
       await abrirInicio(page, atualizacao('2026-10-26'));
-      const faixa = (await proxima(page).boundingBox())!;
-      const hoje = (await page.getByRole('heading', { name: /^Hoje$/ }).first().boundingBox())!;
+      const faixa = (await caixaParada(proxima(page)))!;
+      const hoje = (await caixaParada(page.getByRole('heading', { name: /^Hoje$/ }).first()))!;
       // Duas colunas (1366): a da principal, a mesma do cartão Hoje; colunas (2560): uma das três. Nunca a linha toda.
       expect(faixa.x).toBeCloseTo(hoje.x, 0);
-      const coluna = (await page.getByTestId(largura === 1366 ? 'inicio-principal' : 'inicio-coluna-hoje').boundingBox())!;
+      const coluna = (await caixaParada(page.getByTestId(largura === 1366 ? 'inicio-principal' : 'inicio-coluna-hoje')))!;
       expect(faixa.width).toBeLessThanOrEqual(coluna.width + 1);
       expect(faixa.width).toBeLessThan(largura * 0.6);
     });

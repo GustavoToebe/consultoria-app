@@ -1,0 +1,298 @@
+import { expect, test, type Page } from '@playwright/test';
+
+import type { DadosDoPost, Post } from '../src/api/posts';
+import { novoPost } from '../src/dominio/post';
+import { erroApi, json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
+import { pngDeCor } from './imagens-falsas';
+
+/**
+ * Editor de posts (E7 de `docs/planos/videos-plano-unico-23-12.md`): criar do zero e de uma sugestão, trocar imagem e paleta,
+ * salvar, reabrir, páginas, alertas, baixar nos formatos, copiar a legenda, escrita com IA (consumo antes, falha sem cobrar,
+ * indisponível) e os estados vazio, erro e conflito. O servidor é simulado e guarda o post. Só dados fictícios.
+ */
+test.use({ contextOptions: { reducedMotion: 'reduce' }, permissions: ['clipboard-read', 'clipboard-write'] });
+
+const LARGURAS = [390, 1280] as const;
+const ID = 'd0000000-0000-4000-8000-000000000001';
+const IMAGEM = 'e0000000-0000-4000-8000-000000000001';
+const PNG = pngDeCor(400, [40, 120, 90]);
+const VERSOES = { atualizadoEm: '2026-12-23T12:00:00Z' };
+
+const POST: Post = {
+  ...novoPost(MARCA, {
+    titulo: 'Semana corrida', objetivo: 'Ajudar na organização', publico: 'Alunos', legenda: 'Salve para a próxima semana.',
+    paginas: [{ titulo: 'Semana corrida? Organize assim' }, { titulo: 'Olhe a agenda no domingo', texto: 'Marque os horários que já são seus.' }, { titulo: 'Não deu? Me avisa', fundo: 'DESTAQUE' }],
+  }),
+  id: ID, versao: 3, ...VERSOES,
+};
+
+async function abrir(page: Page, { largura, tema = 'CLARO', posts = [POST], caminho = '/treinador/posts', over = false, rotas = {} }: {
+  largura: number; tema?: 'CLARO' | 'ESCURO'; posts?: Post[]; caminho?: string; over?: boolean; rotas?: RespostasApi;
+}) {
+  let guardados = [...posts];
+  const achar = (caminhoDaApi: string) => guardados.find((p) => caminhoDaApi.includes(p.id));
+  await page.setViewportSize({ width: largura, height: 900 });
+  await page.addInitScript(([id, t]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: t })), [TREINADOR.id, tema]);
+  const api = await simularApi(page, {
+    ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'POST_ALTERAR', ...(over ? ['AGENTE_USAR'] : [])], agenteHabilitado: over })),
+    'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
+    'GET /inscricoes': { corpo: { itens: [], total: 0 } },
+    'GET /agente/configuracao': erroApi(503, 'Indisponível.', 'AGENTE_INDISPONIVEL'),
+    'GET /agente/creditos': erroApi(503, 'Indisponível.', 'AGENTE_INDISPONIVEL'),
+    'GET /posts': (_p, route) => json(route, guardados.map((p) => ({
+      id: p.id, titulo: p.titulo, paginas: p.documento.paginas.length, capa: { ...p.documento, paginas: p.documento.paginas.slice(0, 1) }, atualizadoEm: p.atualizadoEm, versao: p.versao,
+    }))),
+    'POST /posts': (p, route) => {
+      const novo: Post = { ...(p.corpo as DadosDoPost), id: 'd0000000-0000-4000-8000-000000000009', versao: 0, ...VERSOES };
+      guardados = [novo, ...guardados];
+      return json(route, novo);
+    },
+    'GET /posts/{id}': (p, route) => { const post = achar(p.caminho); return post ? json(route, post) : json(route, { message: 'Post não encontrado.', codigo: 'NAO_ENCONTRADO' }, 404); },
+    'PUT /posts/{id}': (p, route) => {
+      const antes = achar(p.caminho)!;
+      const { versao, ...dados } = p.corpo as DadosDoPost & { versao: number };
+      if (versao !== antes.versao) return json(route, { message: 'Este post foi alterado em outro aparelho.', codigo: 'CONFLITO_EDICAO' }, 409);
+      const novo: Post = { ...dados, id: antes.id, versao: versao + 1, ...VERSOES };
+      guardados = guardados.map((x) => (x.id === novo.id ? novo : x));
+      return json(route, novo);
+    },
+    'DELETE /posts/{id}': (p, route) => { guardados = guardados.filter((x) => !p.caminho.includes(x.id)); return route.fulfill({ status: 204 }); },
+    'POST /posts/{id}/imagens': { corpo: { id: IMAGEM } },
+    'GET /posts/{id}/imagens/{imagemId}': (_p, route) => route.fulfill({ status: 200, contentType: 'image/png', body: PNG }),
+    'POST /posts/{id}/exportar': (_p, route) => route.fulfill({ status: 200, contentType: 'application/zip', body: Buffer.from('PK') }),
+    'GET /posts/geracao/consumo': { corpo: { minimo: 1, maximo: 2, disponivel: 40 } },
+    ...rotas,
+  });
+  await page.goto(caminho);
+  return { ...api, servidor: { guardados: () => guardados, trocar: (p: Post) => { guardados = guardados.map((x) => (x.id === p.id ? p : x)); } } };
+}
+
+async function capturar(page: Page, nome: string) {
+  if (!process.env.E2E_CAPTURAS) return;
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${process.env.E2E_CAPTURAS}/${nome}.png` });
+}
+
+/** A página inteira no papel: a tela rola dentro de um contêiner, então cresce a janela. */
+async function capturarInteira(page: Page, nome: string, altura = 1900) {
+  if (!process.env.E2E_CAPTURAS) return;
+  const antes = page.viewportSize()!;
+  await page.setViewportSize({ width: antes.width, height: altura });
+  await capturar(page, nome);
+  await page.setViewportSize(antes);
+}
+
+const semRolagemLateral = (page: Page) => expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+
+for (const largura of LARGURAS) {
+  test.describe(`${largura}px`, () => {
+    test('de uma sugestão: troca imagem e paleta, salva, reabre e baixa nos três formatos', async ({ page }) => {
+      const api = await abrir(page, { largura });
+      await expect(page.getByRole('heading', { level: 1, name: 'Posts' })).toBeVisible();
+      const sugestoes = page.getByRole('list', { name: 'Sugestões de hoje' });
+      await expect(sugestoes.getByRole('listitem')).toHaveCount(3);
+      await expect(page.getByText(/popular|em alta|tend[eê]ncia/i)).toHaveCount(0);
+      await semRolagemLateral(page);
+      await capturarInteira(page, `lista-${largura}-claro`, 1300);
+
+      await sugestoes.getByRole('button', { name: /^Usar a sugestão/ }).first().click();
+      await expect(page.getByRole('button', { name: 'Baixar imagens' })).toBeVisible();
+      await expect(page.getByRole('group', { name: /^Prévia da página 1/ })).toBeVisible();
+
+      await page.getByRole('radio', { name: 'Imagem', exact: true }).click();
+      const [seletor] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: /^Imagem da página: escolher foto/ }).click()]);
+      await seletor.setFiles({ name: 'foto-ficticia.png', mimeType: 'image/png', buffer: PNG });
+      await expect(page.getByRole('button', { name: 'Trocar imagem da página' })).toBeVisible();
+      await page.getByRole('tab', { name: 'Aparência' }).click();
+      await page.getByRole('radio', { name: 'Areia' }).click();
+      await semRolagemLateral(page);
+      await capturarInteira(page, `editor-imagem-aparencia-${largura}-claro`);
+
+      await page.getByRole('button', { name: 'Salvar rascunho' }).click();
+      await expect(page.getByText('Rascunho salvo.')).toBeVisible();
+      await expect(page.getByText('Alterações não salvas')).toHaveCount(0);
+
+      // Outro aparelho: a página abre do zero, só com o que está no servidor.
+      await page.reload();
+      await page.getByRole('tab', { name: 'Aparência' }).click();
+      await expect(page.getByRole('radio', { name: 'Areia' })).toHaveAttribute('aria-checked', 'true');
+      await page.getByRole('tab', { name: /^Página 1/ }).click();
+      await expect(page.getByRole('button', { name: 'Trocar imagem da página' })).toBeVisible();
+
+      await page.getByRole('button', { name: 'Baixar imagens' }).click();
+      const folha = page.getByRole('dialog', { name: 'Baixar imagens' });
+      await folha.getByRole('radio', { name: 'Os três' }).click();
+      await expect(folha.getByText(/uma pasta por formato/)).toBeVisible();
+      await capturar(page, `baixar-${largura}-claro`);
+      const [arquivo] = await Promise.all([page.waitForEvent('download'), folha.getByRole('button', { name: 'Baixar', exact: true }).click()]);
+      expect(arquivo.suggestedFilename()).toMatch(/^[a-z0-9-]+\.zip$/);
+      expect(api.naoTratadas).toEqual([]);
+      expect(api.errosDaPagina).toEqual([]);
+    });
+
+    test('do zero: páginas, desfazer, texto longo avisa o corte e baixar salva antes', async ({ page }) => {
+      const api = await abrir(page, { largura, posts: [] });
+      await expect(page.getByText('Nenhum post ainda')).toBeVisible();
+      await capturarInteira(page, `lista-vazia-${largura}-claro`, 1300);
+      await page.getByRole('button', { name: 'Novo post' }).click();
+      const titulo = page.getByLabel('Título da página');
+      await titulo.fill('Primeira');
+      await page.getByRole('button', { name: 'Duplicar página' }).click();
+      await titulo.fill('Segunda');
+      await page.getByRole('button', { name: 'Mover página para antes' }).click();
+      await page.getByRole('button', { name: 'Adicionar página' }).click();
+      const paginas = page.getByRole('list', { name: 'Páginas do post' }).getByRole('button');
+      await expect(paginas).toHaveCount(3);
+      await expect(page.getByRole('button', { name: /^Página 3 de 3, aberta, com alerta/ })).toBeVisible();
+      await page.getByRole('button', { name: 'Apagar página' }).click();
+      await expect(paginas).toHaveCount(2);
+      await page.getByRole('button', { name: 'Desfazer' }).click();
+      await expect(paginas).toHaveCount(3);
+      await titulo.fill('Palavra muito comprida para caber '.repeat(4).slice(0, 120));
+      await page.getByLabel('Texto da página').fill('Um texto longo de propósito, para conferir o aviso de corte. '.repeat(9).slice(0, 500));
+      await expect(page.getByText(/sai cortado em/)).toBeVisible();
+      await semRolagemLateral(page);
+      await capturarInteira(page, `texto-longo-${largura}-claro`);
+
+      await page.getByRole('button', { name: 'Baixar imagens' }).click();
+      const folha = page.getByRole('dialog', { name: 'Baixar imagens' });
+      // No Feed este texto cabe: o alerta é só do formato que corta.
+      await expect(folha.getByText(/sai cortado/)).toHaveCount(0);
+      await folha.getByRole('radio', { name: 'Quadrado 1:1' }).click();
+      await expect(folha.getByText(/^Página 3: .*sai cortado em Quadrado/)).toBeVisible();
+      await capturar(page, `baixar-com-alerta-${largura}-claro`);
+      await Promise.all([page.waitForEvent('download'), folha.getByRole('button', { name: 'Salvar e baixar' }).click()]);
+      const metodos = api.pedidos.filter((p) => p.caminho.startsWith('/posts/') && p.metodo !== 'GET').map((p) => p.metodo);
+      expect(metodos).toEqual(['PUT', 'POST']);
+      expect(api.servidor.guardados()[0].documento.paginas.map((p) => p.titulo.split(' ')[0])).toEqual(['Segunda', 'Primeira', 'Palavra']);
+    });
+
+    test('contraste baixo avisa e corrige, a legenda copia e o nome vazio não salva', async ({ page }) => {
+      const claro = { ...POST, documento: { ...POST.documento, cores: { fundo: '#FFFFFF', texto: '#DDDDDD', destaque: '#B91C1C' } } };
+      await abrir(page, { largura, posts: [claro], caminho: `/treinador/posts/${ID}` });
+      await page.getByRole('tab', { name: 'Aparência' }).click();
+      await expect(page.getByText('Texto difícil de ler')).toBeVisible();
+      await page.getByRole('button', { name: 'Corrigir contraste' }).click();
+      await expect(page.getByText('Texto difícil de ler')).toHaveCount(0);
+      await page.getByRole('tab', { name: 'Legenda' }).click();
+      await page.getByRole('button', { name: 'Copiar legenda' }).click();
+      await expect(page.getByText('Legenda copiada.')).toBeVisible();
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Salve para a próxima semana.');
+      await page.getByLabel('Nome do post').fill('');
+      await expect(page.getByRole('button', { name: 'Salvar rascunho' })).toBeDisabled();
+      await expect(page.getByText('Dê um nome ao post para salvar.').first()).toBeVisible();
+      await capturarInteira(page, `legenda-${largura}-claro`);
+    });
+
+    test('outro aparelho salvou antes: nada se perde, a pessoa escolhe', async ({ page }) => {
+      const api = await abrir(page, { largura, caminho: `/treinador/posts/${ID}` });
+      await page.getByLabel('Título da página').fill('A minha versão');
+      api.servidor.trocar({ ...POST, versao: 4, legenda: 'De outro aparelho' });
+      await page.getByRole('button', { name: 'Salvar rascunho' }).click();
+      await expect(page.getByText('Este post mudou em outro aparelho')).toBeVisible();
+      await expect(page.getByLabel('Título da página')).toHaveValue('A minha versão');
+      await capturar(page, `conflito-${largura}-claro`);
+      await page.getByRole('button', { name: 'Manter a minha' }).click();
+      await expect(page.getByText('Rascunho salvo.')).toBeVisible();
+      if (largura === 390) await page.getByRole('button', { name: 'Voltar' }).click();
+      else await page.getByRole('link', { name: 'Posts' }).first().click();
+      await expect(page.getByRole('heading', { level: 1, name: 'Posts' })).toBeVisible();
+      expect(api.servidor.guardados()[0].documento.paginas[0].titulo).toBe('A minha versão');
+    });
+
+    test('erro da API: a lista e o download dizem o que houve e deixam tentar de novo', async ({ page }) => {
+      let falhar = true;
+      await abrir(page, { largura, rotas: {
+        'GET /posts': (_p, route) => (falhar ? json(route, { message: 'Não foi possível carregar agora.' }, 500) : json(route, [])),
+        'POST /posts/{id}/exportar': (_p, route) => (falhar ? json(route, { message: 'Não foi possível montar as imagens.', codigo: 'IMAGEM_INVALIDA' }, 422) : route.fulfill({ status: 200, contentType: 'application/zip', body: Buffer.from('PK') })),
+      } });
+      await expect(page.getByRole('button', { name: 'Tentar de novo' })).toBeVisible();
+      await expect(page.getByRole('list', { name: 'Sugestões de hoje' })).toBeVisible();
+      falhar = false;
+      await page.getByRole('button', { name: 'Tentar de novo' }).click();
+      await expect(page.getByText('Nenhum post ainda')).toBeVisible();
+
+      falhar = true;
+      await page.goto(`/treinador/posts/${ID}`);
+      await page.getByRole('button', { name: 'Baixar imagens' }).click();
+      const folha = page.getByRole('dialog', { name: 'Baixar imagens' });
+      await folha.getByRole('button', { name: 'Baixar', exact: true }).click();
+      await expect(folha.getByText('Não foi possível montar as imagens.')).toBeVisible();
+      await capturar(page, `baixar-erro-${largura}-claro`);
+      falhar = false;
+      await Promise.all([page.waitForEvent('download'), folha.getByRole('button', { name: 'Baixar', exact: true }).click()]);
+    });
+
+    test('exclui com confirmação', async ({ page }) => {
+      await abrir(page, { largura });
+      await page.getByRole('button', { name: 'Excluir Semana corrida' }).click();
+      await expect(page.getByText('Excluir este post?')).toBeVisible();
+      await page.getByRole('button', { name: 'Excluir post' }).click();
+      await expect(page.getByText('Nenhum post ainda')).toBeVisible();
+    });
+
+    test('escreve com o Over: consumo antes, falha não cobra, repete com a mesma chave e só muda o post ao usar', async ({ page }) => {
+      let falhar = true;
+      const api = await abrir(page, { largura, over: true, caminho: `/treinador/posts/${ID}`, rotas: {
+        'POST /posts/{id}/gerar': (_p, route) => (falhar ? json(route, { message: 'A IA não conseguiu escrever agora. Tente de novo.', codigo: 'POST_IA_FALHOU' }, 502)
+          : json(route, { sugestao: { paginas: [{ titulo: 'Texto do Over', texto: 'Para revisar.', textoAlternativo: '' }, { titulo: 'Fale com a gente', texto: '', textoAlternativo: '' }], legenda: 'Legenda do Over' }, creditos: 1 })),
+      } });
+      await page.getByRole('button', { name: 'Escrever com o Over' }).click();
+      const folha = page.getByRole('dialog');
+      await expect(folha.getByText('Gasta de 1 a 2 créditos. A consultoria tem 40.', { exact: false })).toBeVisible();
+      await folha.getByLabel('Ideia do post').fill('Bastidores da consultoria');
+      await capturar(page, `over-pedido-${largura}-claro`);
+      await folha.getByRole('button', { name: 'Escrever texto' }).click();
+      await expect(folha.getByText(/Nenhum crédito foi gasto/)).toBeVisible();
+      falhar = false;
+      await folha.getByRole('button', { name: 'Escrever texto' }).click();
+      await expect(folha.getByText('Texto do Over')).toBeVisible();
+      const chaves = api.pedidos.filter((p) => p.caminho.endsWith('/gerar')).map((p) => (p.corpo as { chave: string }).chave);
+      expect(chaves).toHaveLength(2);
+      expect(new Set(chaves).size).toBe(1);
+      await capturar(page, `over-revisar-${largura}-claro`);
+      await folha.getByRole('button', { name: 'Usar no post' }).click();
+      await expect(page.getByLabel('Título da página')).toHaveValue('Texto do Over');
+      await page.getByRole('button', { name: 'Desfazer' }).click();
+      await expect(page.getByLabel('Título da página')).toHaveValue('Semana corrida? Organize assim');
+      expect(api.pedidos.filter((p) => p.metodo === 'PUT')).toHaveLength(0);
+    });
+
+    test('Over fora do ar: explica e o editor segue funcionando', async ({ page }) => {
+      await abrir(page, { largura, over: true, caminho: `/treinador/posts/${ID}`, rotas: { 'GET /posts/geracao/consumo': erroApi(503, 'O assistente não está disponível.', 'AGENTE_INDISPONIVEL') } });
+      await page.getByRole('button', { name: 'Escrever com o Over' }).click();
+      const folha = page.getByRole('dialog');
+      await expect(folha.getByText('Você pode escrever, ajustar e baixar o post normalmente sem ele.')).toBeVisible();
+      await expect(folha.getByRole('button', { name: 'Escrever texto' })).toBeDisabled();
+      await page.keyboard.press('Escape');
+      await page.getByLabel('Título da página').fill('Sem IA');
+      await page.getByRole('button', { name: 'Salvar rascunho' }).click();
+      await expect(page.getByText('Rascunho salvo.')).toBeVisible();
+    });
+
+    test('sem o Over habilitado o botão não aparece', async ({ page }) => {
+      await abrir(page, { largura, caminho: `/treinador/posts/${ID}` });
+      await expect(page.getByRole('button', { name: 'Baixar imagens' })).toBeVisible();
+      await expect(page.getByRole('button', { name: /Over/ })).toHaveCount(0);
+    });
+
+    test('tema escuro (capturas)', async ({ page }) => {
+      test.skip(!process.env.E2E_CAPTURAS, 'só com E2E_CAPTURAS');
+      const comImagem: Post = { ...POST, documento: { ...POST.documento, paginas: POST.documento.paginas.map((p, i) => (i === 1 ? { ...p, fundo: 'IMAGEM', imagemId: IMAGEM } : p)) } };
+      await abrir(page, { largura, tema: 'ESCURO', posts: [comImagem], over: true });
+      await capturarInteira(page, `lista-${largura}-escuro`, 1300);
+      await page.getByRole('link', { name: /^Abrir Semana corrida/ }).click();
+      await page.getByRole('button', { name: 'Página 2 de 3' }).click();
+      await capturar(page, `editor-${largura}-escuro`);
+      await capturarInteira(page, `editor-inteiro-${largura}-escuro`);
+      await page.getByRole('tab', { name: 'Aparência' }).click();
+      await capturarInteira(page, `aparencia-${largura}-escuro`);
+    });
+  });
+}
+
+test('sem a permissão POST_ALTERAR a tela não abre', async ({ page }) => {
+  const api = await abrir(page, { largura: 1280, rotas: await sessao(page, TREINADOR, { permissoes: PERMISSOES_TREINADOR }) });
+  await expect(page.getByRole('heading', { name: 'Posts' })).toHaveCount(0);
+  expect(api.pedidos.filter((p) => p.caminho.startsWith('/posts'))).toHaveLength(0);
+});

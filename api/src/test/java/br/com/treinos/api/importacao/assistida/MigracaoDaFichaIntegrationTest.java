@@ -97,15 +97,14 @@ class MigracaoDaFichaIntegrationTest extends AbstractIntegrationTest {
     void fichaDeTresPaginasReuneSeparaETrocaSoAPaginaComProblema() throws Exception {
         String nome = nomeUnico();
         String sessao = sessaoCom("Aluno: " + nome + TREINO_A, "Aluno: " + nome + TREINO_B, "Aluno: " + nome + PAGINA_3);
-        // Dois treinos com o mesmo nome não se juntam sozinhos; a página sem treino entra na primeira.
+        // Dois treinos com o mesmo nome são homônimos: nada se junta sozinho, nem a página sem treino.
         JsonNode grupos = detalhe(sessao).path("grupos");
-        assertThat(grupos).hasSize(2);
+        assertThat(grupos).hasSize(3);
         String g1 = grupos.get(0).path("id").asString();
-        String g2 = grupos.get(1).path("id").asString();
         String rota = BASE + "/" + sessao + "/grupos/";
 
-        JsonNode junto = api.post(rota + g1 + "/juntar", admin, Map.of("comGrupoId", g2, "mesmaFicha", true), 200)
-                .path("grupos");
+        JsonNode junto = api.post(rota + g1 + "/juntar", admin,
+                Map.of("comGruposIds", ids(grupos).subList(1, 3), "mesmaFicha", true), 200).path("grupos");
         assertThat(junto).hasSize(1);
         assertThat(junto.get(0).path("treino").path("sessoes")).hasSize(2);
         assertThat(junto.get(0).path("paginas")).hasSize(3);

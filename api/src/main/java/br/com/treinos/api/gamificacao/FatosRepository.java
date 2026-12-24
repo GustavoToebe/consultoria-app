@@ -24,11 +24,16 @@ interface FatosRepository extends Repository<Aluno, UUID> {
     record Voto(UUID postId, Instant votadoEm) {
     }
 
-    record PeriodoDePlano(LocalDate inicio, LocalDate fim, Instant publicadoEm) {
+    record PeriodoDePlano(LocalDate inicio, LocalDate fim, Instant publicadoEm, UUID versaoId) {
     }
 
-    @Query("select e.data from ExecucaoSerie e where e.alunoId = :alunoId and e.concluida = true")
-    List<LocalDate> series(UUID alunoId);
+    /** Uma série feita, com o que a versão precisa para dizer se é aquecimento ou preparação. */
+    record SerieMarcada(LocalDate data, UUID planoVersaoId, UUID serieUid) {
+    }
+
+    @Query("select new br.com.treinos.api.gamificacao.FatosRepository$SerieMarcada(e.data, e.planoVersaoId, e.serieUid) "
+            + "from ExecucaoSerie e where e.alunoId = :alunoId and e.concluida = true")
+    List<SerieMarcada> series(UUID alunoId);
 
     @Query("select distinct r.data from MobilidadeRegistro r where r.alunoId = :alunoId and r.feito = true and r.situacao = 'ACEITO'")
     List<LocalDate> diasDeMobilidade(UUID alunoId);
@@ -44,8 +49,8 @@ interface FatosRepository extends Repository<Aluno, UUID> {
             + "from Atualizacao a where a.alunoId = :alunoId and a.enviadaEm is not null")
     List<Envio> atualizacoesEnviadas(UUID alunoId);
 
-    @Query("select new br.com.treinos.api.gamificacao.FatosRepository$PeriodoDePlano(v.inicio, v.fim, v.publicadoEm) "
-            + "from PlanoTreinoVersao v, PlanoTreino p where p.id = v.planoId and p.alunoId = :alunoId")
+    @Query("select new br.com.treinos.api.gamificacao.FatosRepository$PeriodoDePlano(v.inicio, v.fim, v.publicadoEm, v.id) "
+            + "from PlanoTreinoVersao v, PlanoTreino p where p.id = v.planoId and p.alunoId = :alunoId order by v.publicadoEm")
     List<PeriodoDePlano> periodosDePlano(UUID alunoId);
 
     @Query("select min(p.criadoEm) from ComunidadeMuralPost p where p.autorId = :usuarioId")

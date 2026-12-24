@@ -59,7 +59,7 @@ Código analisado diretamente em origin/main, commit eb69ec9bf, confirmado contr
 - [ ] E4. Integrar avaliação, coleta e comparação de fotos — commit/run: —
 - [ ] E5. Unificar oferta, inscrição, acesso e financeiro — commit/run: —
 - [ ] E6. Conectar descoberta, CRM e agendamento — commit/run: —
-- [ ] E7. Construir o editor de conteúdo da consultoria — commit/run: —
+- [ ] E7. Construir o editor de conteúdo da consultoria — commit/run: — (implementado em 24/12 na branch `videos-e7-posts`, V249 e V250 provisórias; falta revisão, commit do lote e CI)
 
 ### E1 • Uma sessão, uma contagem e uma montagem reproduzível
 
@@ -109,6 +109,8 @@ Código analisado diretamente em origin/main, commit eb69ec9bf, confirmado contr
 4. Confirmar por item com chave de reenvio e resultado individual. Criar rascunhos, manter convites separados e impedir efeitos de boas-vindas ou desafios por histórico importado. Repetir somente recusados. Aplicar retenção e exclusão dos arquivos temporários.
 
 **Aceite.** Uma lista e três fichas geram exatamente os cadastros e rascunhos selecionados. Interromper e retomar no celular não perde a revisão. Reenviar a confirmação não duplica dados nem dispara convites. Comparar quantidade de correções e tempo por ficha com o fluxo atual.
+
+**3A, onde a importação falhava (24/12).** Homônimos sem conflito se fundiam; ficha em 3 páginas com treino era recusada ao juntar; não havia excluir, girar nem trocar uma página; retomar perdia a conferência; as regras inventavam 8 a 12 repetições e 60 s; avaliação e anamnese não eram importadas; a dúvida não mostrava a origem; não havia câmera. Ainda sem prova: prints sobrepostos e foto inclinada (só com o provedor de IA real) e a comparação de correções e tempo por ficha (precisa de uso real). No modo sem IA, uma lista num arquivo só vira um grupo (listas vão pela planilha).
 
 **3B. Automações (04).** CandidatosDaAutomacao.java:80–106 e AutomacoesIntegrationTest.java:116,179 já tratam ausência, entrada, conclusão, semana, aniversário, horário e revisão. Reorganizar a tela pela pergunta “Quem recebe o quê e quando?”. Permitir partir de modelo, personalizar público, horário, canal e texto, testar com dados fictícios e visualizar os próximos destinatários antes de ativar. Mostrar a diferença entre aviso privado, rascunho para revisão e envio automático previamente aprovado.
 

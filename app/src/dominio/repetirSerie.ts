@@ -1,7 +1,8 @@
 import type { Serie } from '../api/tipos';
 import { montagemDaSerie, type MontagemDoAparelho } from './aparelho';
-import { foiEmPlacas, textoDasPlacas } from './cargaEmPlacas';
-import { lerCargaExtra, somaDaCargaExtra, textoDaCarga, textoDaCargaExtra, type CargaExtra, type UnidadeDeCarga } from './unidadeDeCarga';
+import { cargaDasPlacas, foiEmPlacas, textoDasPlacas } from './cargaEmPlacas';
+import type { SerieAnteriorComPlacas } from './seriesAnteriores';
+import { lerCargaExtra, somaDaCargaExtra, textoDaCarga, textoDaCargaExtra, textoDoComponente, type CargaExtra, type UnidadeDeCarga } from './unidadeDeCarga';
 
 /** Mesma prescrição: tipo, repetições, AMRAP, carga, esforço, técnica, cardio e alvo extra iguais (o % de cada série de preparação muda). */
 export function mesmaPrescricao(a: Serie, b: Serie): boolean {
@@ -70,13 +71,36 @@ export function repeticaoDaAnterior(
   const repeticoes = registroAnterior.repeticoes;
   if (carga === null && repeticoes === null) return null;
   const placas = carga !== null && emPlacas && foiEmPlacas(registroAnterior) ? registroAnterior.placas as number : null;
-  // Carga extra da anterior vai junto (fora das placas): repete a montagem, não só a soma.
-  const extra = carga !== null && placas === null && !emPlacas ? lerCargaExtra(registroAnterior.cargaExtra) : null;
+  // Carga extra da anterior vai junto (em placas, as anilhas por cima delas): repete a montagem, não só a soma.
+  const extra = carga !== null && (placas !== null || !emPlacas) ? lerCargaExtra(registroAnterior.cargaExtra) : null;
   const cargaExtra = extra && somaDaCargaExtra(extra) === carga ? extra : null;
   const partes: string[] = [];
-  if (carga !== null) partes.push(placas !== null ? textoDasPlacas(placas) : cargaExtra ? textoDaCargaExtra(cargaExtra) : textoDaCarga(carga, unidade));
+  if (carga !== null) partes.push(placas !== null ? `${textoDasPlacas(placas)}${cargaExtra ? ` + ${textoDoComponente(cargaExtra.adicional)}` : ''}` : cargaExtra ? textoDaCargaExtra(cargaExtra) : textoDaCarga(carga, unidade));
   if (repeticoes !== null) partes.push(carga !== null ? `× ${repeticoes}` : `${repeticoes} ${repeticoes === 1 ? 'rep' : 'reps'}`);
   return { carga, repeticoes, placas, pesoDaPlacaKg: placas !== null ? registroAnterior.pesoDaPlacaKg as number : null, cargaExtra, montagem: montagemDaSerie(registroAnterior.montagem, { carga, semAnilhas: placas !== null || cargaExtra !== null }), rotulo: `Repetir ${partes.join(' ')}` };
+}
+
+/**
+ * "Repetir" do aquecimento e do feeder: os valores desta mesma série da última vez (`anteriorDaSerie`), que só preenchem os
+ * campos (quem marca é o ✓). Com o exercício em placas (`pesoDaPlacaKg`), só quando a carga fecha num número inteiro de
+ * placas de agora: arredondar inventaria uma carga. Nulo = nada para preencher.
+ */
+export function repeticaoDaUltimaVez(anterior: SerieAnteriorComPlacas | null, semCarga: boolean, pesoDaPlacaKg: number | null): Omit<Repeticao, 'rotulo'> | null {
+  if (!anterior || anterior.etapas) return null;
+  const carga = semCarga ? null : anterior.carga;
+  const { repeticoes } = anterior;
+  if (carga == null) return repeticoes == null ? null : { carga: null, repeticoes, placas: null, pesoDaPlacaKg: null, cargaExtra: null, montagem: null };
+  const extra = lerCargaExtra(anterior.cargaExtra);
+  const cargaExtra = extra && somaDaCargaExtra(extra) === carga ? extra : null;
+  if (pesoDaPlacaKg != null) {
+    // Com carga extra, as placas são só a base em kg (a regra do servidor); sem ela, a carga inteira.
+    const base = !cargaExtra ? carga : cargaExtra.base.unidade === 'kg' ? cargaExtra.base.valor : null;
+    if (base == null) return null;
+    const placas = Math.round(base / pesoDaPlacaKg);
+    if (cargaDasPlacas(placas, pesoDaPlacaKg) !== base) return null;
+    return { carga, repeticoes, placas, pesoDaPlacaKg, cargaExtra, montagem: montagemDaSerie(anterior.montagem, { carga, semAnilhas: true }) };
+  }
+  return { carga, repeticoes, placas: null, pesoDaPlacaKg: null, cargaExtra, montagem: montagemDaSerie(anterior.montagem, { carga, semAnilhas: cargaExtra !== null }) };
 }
 
 /** Carga `NENHUMA` sem parâmetros é o mesmo que não ter carga. */

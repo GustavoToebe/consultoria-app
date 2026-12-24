@@ -2,7 +2,7 @@ import type { CargaDaEtapa, EtapaRegistrada, OrigemDaReferencia, Retomada, Serie
 import { faixa } from './agrupamento';
 import { arredondar } from './cargas';
 import { blocosValidos } from './blocos';
-import { textoDaCarga, type UnidadeDeCarga } from './unidadeDeCarga';
+import { somaDaCargaExtra, textoDaCarga, type CargaExtra, type UnidadeDeCarga } from './unidadeDeCarga';
 import { textoDasRepeticoesDaSerie } from './resumoDaSerie';
 
 /**
@@ -243,8 +243,10 @@ export interface RegistroAtual {
 }
 
 export type AcaoNaEtapa =
-  | { tipo: 'FEITA'; posicao: number; repeticoes: number | null; carga: number | null }
-  | { tipo: 'EDITAR'; posicao: number; repeticoes?: number | null; carga?: number | null }
+  // Com `cargaExtra` válida, a carga da etapa é a soma dela (o `carga` da ação é ignorado).
+  | { tipo: 'FEITA'; posicao: number; repeticoes: number | null; carga: number | null; cargaExtra?: CargaExtra | null }
+  // `cargaExtra` nulo tira a composição; ausente, ela fica enquanto a carga não mudar.
+  | { tipo: 'EDITAR'; posicao: number; repeticoes?: number | null; carga?: number | null; cargaExtra?: CargaExtra | null }
   | { tipo: 'NAO_REALIZADA'; posicao: number }
   | { tipo: 'DESFAZER'; posicao: number }
   | { tipo: 'CONCLUIR' }
@@ -281,7 +283,7 @@ export function baseDaProximaAcao(
   return { base: ultimo.gravacao, alcancou: false };
 }
 
-/** Mesmas etapas (posição, situação, repetições e carga), mesma conclusão e mesma referência congelada. */
+/** Mesmas etapas (posição, situação, repetições, carga e composição), mesma conclusão e mesma referência congelada. */
 function mesmoRegistro(registro: RegistroAtual | null | undefined, local: GravacaoDeEtapas): boolean {
   if (!registro) return false;
   if (!!registro.concluida !== local.concluida) return false;
@@ -291,8 +293,14 @@ function mesmoRegistro(registro: RegistroAtual | null | undefined, local: Gravac
   if (deles.length !== nossas.length) return false;
   return deles.every((e, i) => {
     const n = nossas[i];
-    return e.posicao === n.posicao && e.situacao === n.situacao && (e.repeticoes ?? null) === (n.repeticoes ?? null) && (e.carga ?? null) === (n.carga ?? null);
+    return e.posicao === n.posicao && e.situacao === n.situacao && (e.repeticoes ?? null) === (n.repeticoes ?? null) && (e.carga ?? null) === (n.carga ?? null)
+      && JSON.stringify(e.cargaExtra ?? null) === JSON.stringify(n.cargaExtra ?? null);
   });
+}
+
+function cargaDaAcao(carga: number | null, extra: CargaExtra | null | undefined): Pick<EtapaRegistrada, 'carga' | 'cargaExtra'> {
+  const soma = somaDaCargaExtra(extra);
+  return soma == null ? { carga } : { carga: soma, cargaExtra: extra };
 }
 
 /**
@@ -312,7 +320,7 @@ export function aplicarAcao(
   let referenciaOrigem = atual?.referenciaOrigem ?? null;
   switch (acao.tipo) {
     case 'FEITA':
-      etapas = comEtapa(etapas, { posicao: acao.posicao, repeticoes: acao.repeticoes, carga: acao.carga, situacao: 'FEITA' });
+      etapas = comEtapa(etapas, { posicao: acao.posicao, repeticoes: acao.repeticoes, situacao: 'FEITA', ...cargaDaAcao(acao.carga, acao.cargaExtra) });
       if (referenciaCarga == null && referenciaAgora) {
         referenciaCarga = referenciaAgora.valor;
         referenciaOrigem = referenciaAgora.origem;
@@ -321,10 +329,13 @@ export function aplicarAcao(
     case 'EDITAR': {
       const existente = etapas.find((e) => e.posicao === acao.posicao);
       if (!existente || existente.situacao !== 'FEITA') return null;
+      const { cargaExtra: antes, ...resto } = existente;
+      const carga = acao.carga !== undefined ? acao.carga : existente.carga;
+      const extra = acao.cargaExtra !== undefined ? acao.cargaExtra : carga === existente.carga ? antes : null;
       etapas = comEtapa(etapas, {
-        ...existente,
+        ...resto,
         repeticoes: acao.repeticoes !== undefined ? acao.repeticoes : existente.repeticoes,
-        carga: acao.carga !== undefined ? acao.carga : existente.carga,
+        ...cargaDaAcao(carga, extra),
       });
       break;
     }

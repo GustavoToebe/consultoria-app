@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { Receita } from '../src/api/tipos';
 import { CONFIGURACAO_PADRAO } from '../src/dominio/metodologiaPadrao';
 import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 // Rodapé da `ui/Folha` (A3 de 21/12): nas folhas "Técnicas do catálogo" e "Colar treino" a ajuda do rodapé, a ação e o
 // motivo da ação indisponível ficavam colados e o rodapé parecia cortado. Dados fictícios, API simulada.
@@ -73,8 +74,8 @@ for (const { largura, altura, tema } of CASOS) {
     // A nota é a situação do rodapé: à esquerda da ação no PC (a ação na ponta direita), acima dela no celular.
     const cNota = await caixaDoTexto(page, nota);
     const cMotivo = await caixaDoTexto(page, motivo);
-    const botao = (await dialogo.getByRole('button', { name: /^Adicionar \(0\)/ }).boundingBox())!;
-    const rodape = (await page.locator('[data-rodape-da-folha]').boundingBox())!;
+    const botao = (await caixaParada(dialogo.getByRole('button', { name: /^Adicionar \(0\)/ })))!;
+    const rodape = (await caixaParada(page.locator('[data-rodape-da-folha]')))!;
     if (largura < 768) {
       expect(cNota.y + cNota.height).toBeLessThanOrEqual(botao.y);
       // O motivo fica mais perto do próprio botão do que a nota fica dele (P5: o motivo é do botão).
@@ -99,8 +100,8 @@ for (const { largura, altura, tema } of CASOS) {
     const dialogo = page.getByRole('dialog', { name: 'Trazer treino pronto' });
     await expect(dialogo.getByText('Cole o texto primeiro.', { exact: true })).toBeVisible();
     const motivo = await caixaDoTexto(page, 'Cole o texto primeiro.');
-    const trazer = (await dialogo.getByRole('button', { name: 'Conferir', exact: true }).boundingBox())!;
-    const cancelar = (await dialogo.getByRole('button', { name: 'Cancelar', exact: true }).boundingBox())!;
+    const trazer = (await caixaParada(dialogo.getByRole('button', { name: 'Conferir', exact: true })))!;
+    const cancelar = (await caixaParada(dialogo.getByRole('button', { name: 'Cancelar', exact: true })))!;
     // 22/12: o motivo fica à esquerda, na linha dos botões (embaixo do botão ele aumentava o rodapé); no celular, acima deles.
     if (largura < 768) expect(motivo.y + motivo.height).toBeLessThanOrEqual(Math.min(trazer.y, cancelar.y));
     else {

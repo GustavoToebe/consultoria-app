@@ -5,6 +5,7 @@ import { AREIA, CLARO, ESCURO } from '../src/tema/tokens';
 import { fixarHoje, sessaoDeAluno } from './aluno';
 import { ALUNO, json, simularApi } from './api-falsa';
 import { limiteDeSobra, medirSobra } from './sem-faixa-vazia/medida';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Marcação por refeição na Dieta do aluno (18/12; o item a item saiu, decisão do Gustavo): o check no cabeçalho de cada
@@ -85,7 +86,7 @@ const checkDaRefeicao = (page: Page, nome: string) =>
 
 /** O alvo tem 44 ou mais nos dois lados e cabe inteiro na largura da janela. */
 async function alvoInteiro(page: Page, alvo: ReturnType<Page['getByRole']>) {
-  const caixa = (await alvo.boundingBox())!;
+  const caixa = (await caixaParada(alvo))!;
   expect(caixa.width).toBeGreaterThanOrEqual(44);
   expect(caixa.height).toBeGreaterThanOrEqual(44);
   expect(caixa.x + caixa.width).toBeLessThanOrEqual(page.viewportSize()!.width);
@@ -263,10 +264,10 @@ for (const largura of [1280, 1366, 1920, 2560, 3440]) {
     expect(medida!.esquerda, `sobra à esquerda (${medida!.maisADireita})`).toBeLessThanOrEqual(limite);
     expect(medida!.direita, `sobra à direita (${medida!.maisADireita})`).toBeLessThanOrEqual(limite);
     // A barra tem altura fixa: marcar não move o que vem depois dela.
-    const antes = await page.getByTestId('barra-de-calorias').boundingBox();
+    const antes = await caixaParada(page.getByTestId('barra-de-calorias'));
     await checkDaRefeicao(page, 'Jantar').click();
     await expect(page.getByText('820 / 820 kcal', { exact: true })).toBeVisible();
-    expect((await page.getByTestId('barra-de-calorias').boundingBox())!.height).toBe(antes!.height);
+    expect((await caixaParada(page.getByTestId('barra-de-calorias')))!.height).toBe(antes!.height);
     if (CAPTURAS) await page.screenshot({ path: `${CAPTURAS}/marcar-dieta-${largura}.png`, fullPage: true });
   });
 }

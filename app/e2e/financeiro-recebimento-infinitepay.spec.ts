@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { ITENS_DA_CHAVE_DO_RECEBIMENTO, TEXTO_JUROS_DO_PARCELAMENTO } from '../src/dominio/financeiro';
 import { simularApi, TREINADOR } from './api-falsa';
-import { conferirLayoutEstavel, esperarAssentar } from './layoutEstavel';
+import { caixaParada, conferirLayoutEstavel, esperarAssentar } from './layoutEstavel';
 import { maiorVazioNosCartoes, VAZIO_MAXIMO_NO_CARTAO } from './sem-faixa-vazia/vazio-nos-cartoes';
 import { fixarHoje } from './aluno';
 import {
@@ -41,7 +41,7 @@ const cartaoDaInfinitePay = (page: Page) => cartaoCom(page, 'Recebimento online 
 const CHIP_DA_CHAVE = 'precisa da API Key';
 
 async function caixa(alvo: Locator) {
-  const c = await alvo.boundingBox();
+  const c = await caixaParada(alvo);
   if (!c) throw new Error('elemento sem caixa');
   return c;
 }
