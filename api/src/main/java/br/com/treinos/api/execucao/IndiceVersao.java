@@ -168,6 +168,12 @@ public final class IndiceVersao {
         return Optional.ofNullable(series.get(serieUid));
     }
 
+    /** As séries da sessão (uid e lugar), na ordem do plano. */
+    public List<Map.Entry<UUID, LocalSerie>> seriesEmOrdem(UUID sessaoUid) {
+        return series.entrySet().stream().filter(e -> sessaoUid.equals(e.getValue().sessaoUid()))
+                .sorted(java.util.Comparator.comparingInt(e -> e.getValue().ordem())).toList();
+    }
+
     /** Nome do papel do tipo da série na metodologia desta versão ({@code AQUECIMENTO}...); nulo no cardio ou sem o código nela. */
     public String papel(UUID serieUid) {
         ConfiguracaoConsultoria.Papel papel = papeis.get(serieUid);

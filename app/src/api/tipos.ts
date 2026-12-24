@@ -2282,6 +2282,8 @@ export interface ChaveDaTroca {
 export interface SessoesConcluidasResponse {
   totalConcluidos: number;
   sessoes: SessaoConcluidaDoServidor[];
+  /** Só na ficha: o último sinal de treino em andamento. */
+  ultimoSinalAoVivoEm?: string | null;
 }
 
 export type SituacaoEnvio = 'ACEITO' | 'IGNORADO_ANTIGO' | 'RECUSADO';

@@ -246,6 +246,7 @@ public class AnonimizacaoService {
         satisfacao.apagarDoAluno(alunoId);
         nativo.apagarObservacoesDasExecucoes(consultoriaId, alunoId);
         nativo.apagarGamificacao(consultoriaId, alunoId);
+        nativo.apagarTreinoAoVivo(consultoriaId, alunoId);
         nativo.apagarComentariosDasSessoesConcluidas(consultoriaId, alunoId);
         // Indicações que ele fez (inscrições de outras pessoas perdem o vínculo) e o link antigo dele morre (código novo).
         nativo.desfazerIndicacoes(consultoriaId, alunoId);

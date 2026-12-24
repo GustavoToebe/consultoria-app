@@ -261,7 +261,7 @@ class ArquiteturaTest {
         classes().that().areAnnotatedWith(RestController.class)
                 .and(DescribedPredicate.describe("rotas da equipe (exceto /eu, /eu/mfa e /termos, que são da própria conta, e rotas públicas/aluno)",
                         (JavaClass c) -> !CONTROLLERS_PUBLICOS.contains(c.getSimpleName())
-                                && !Set.of("EuController", "MfaController", "TermosController", "AlunoAppController", "AtualizacaoAlunoController", "FotoAlunoController",
+                                && !Set.of("EuController", "MfaController", "TermosController", "AlunoAppController", "TreinoAoVivoAlunoController", "AtualizacaoAlunoController", "FotoAlunoController",
                                 // Foto de perfil do próprio aluno (hasRole ALUNO, sempre a da sessão); a da equipe declara PERM_ALUNO_LER.
                                 "FotoPerfilAlunoController",
                                 // Anamnese do próprio aluno e imagens das perguntas que ele responde (hasRole ALUNO, sempre a da sessão).
