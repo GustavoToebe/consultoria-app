@@ -1687,6 +1687,13 @@ export const alterarMarca = (dados: {
     corpo: dados,
   });
 
+/** "Alunos anotam aquecimento e feeder", o padrão da consultoria. Pede a permissão de editar metodologias, não a da marca. */
+export const alterarAlunosAnotamAquecimento = (alunosAnotamAquecimento: boolean) =>
+  requisicao<unknown>("/consultoria/alunos-anotam-aquecimento", {
+    metodo: "PUT",
+    corpo: { alunosAnotamAquecimento },
+  });
+
 /** `arquivo`: FormData já montado (web: File; nativo: objeto com bytes(), `anexarArquivoDoAparelho`). */
 export const enviarLogo = (arquivo: FormData) =>
   requisicao<Marca>("/consultoria/marca/logo", {

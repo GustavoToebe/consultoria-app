@@ -56,6 +56,11 @@ describe('perfilDoEu', () => {
     expect(perfilDoEu(EU).redesSociaisDaConsultoria).toBeUndefined();
   });
 
+  it('guarda o padrão "Alunos anotam aquecimento e feeder" (o que o aluno offline segue)', () => {
+    expect(perfilDoEu({ ...EU, alunosAnotamAquecimento: true }).alunosAnotamAquecimento).toBe(true);
+    expect(perfilAtualizado(perfilDoEu({ ...EU, alunosAnotamAquecimento: true }), perfilDoEu({ ...EU, alunosAnotamAquecimento: false }))?.alunosAnotamAquecimento).toBe(false);
+  });
+
   it('guarda a troca livre do aluno (alunoTrocaLivre); ausente fica ausente (a sessão a lê como ligada)', () => {
     expect(perfilDoEu({ ...EU, alunoTrocaLivre: false }).alunoTrocaLivre).toBe(false);
     expect(perfilDoEu({ ...EU, alunoTrocaLivre: true }).alunoTrocaLivre).toBe(true);

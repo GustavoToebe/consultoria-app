@@ -1,12 +1,12 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import type { PainelAluno, RegistroEnvio, Sessao } from '../src/api/tipos';
+import type { RegistroEnvio, Sessao } from '../src/api/tipos';
 import { coresDaAcao, PALETA_DE_IDENTIFICACAO, PALETAS } from '../src/tema/tokens';
-import { fixarHoje, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
+import { abrirSerie, fixarHoje, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
 import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { ALUNO_ID, BIBLIOTECA, PLANO_ID, planoDetalhe } from './editor-inspetor.dados';
 import { linhaDaSerie } from './linhaDaSerie';
-import { pedirRegistroNasGuias } from './guias-com-registro';
+import { ligarAnotacaoDoAquecimento } from './guias-com-registro';
 
 /**
  * Séries do treino pintadas (25/11) no montar e no executar, e a preferência "Cor das séries" (Ajustes do treinador e
@@ -132,12 +132,14 @@ test('tela do exercício (390) em Cor de ação: as séries na cor de ação, o 
   const base = { repsMin: 6, repsMax: 8, descansoSegundos: null, esforco: null, tecnica: null, carga: null };
   s.exercicios[0] = { ...s.exercicios[0], uid: 'supino', nome: 'Supino de teste', series: [{ ...base, uid: 'aq', tipo: 'WARM_UP' }, { ...base, uid: 'back', tipo: 'BACK_OFF' }] };
   const rotas = await sessaoDeAlunoComTreino(page, [s]);
-  pedirRegistroNasGuias((rotas['GET /aluno/painel'] as { corpo: PainelAluno }).corpo.treino);
+  ligarAnotacaoDoAquecimento(rotas);
   await simularApi(page, {
     ...rotas,
     'POST /aluno/execucoes/lote': (p, route) => json(route, { resultados: (p.corpo as { registros: RegistroEnvio[] }).registros.map((r) => ({ id: r.id, situacao: 'ACEITO', motivo: null })) }),
   });
   await page.goto('/aluno/sessao/cores/supino?data=2026-10-19');
+  // A tela abre na 1ª série que não é aquecimento (23/12): o toque abre o Aquecimento.
+  await abrirSerie(page, 1);
   // A ativa (Aquecimento) com a faixa na cor de ação cheia; o nome do tipo continua, sem a cor de identificação.
   expect(await fundo(page.getByTestId('serie-aq-faixa'))).toBe(rgb(ACAO_NO_CLARO));
   const nome = page.getByTestId('serie-aq').getByText('Aquecimento', { exact: true });
