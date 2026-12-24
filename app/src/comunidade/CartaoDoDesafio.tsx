@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import type { ColocadoNoDesafio, Desafio } from '../api/comunidadeTipos';
 import { avisoDoPrazo, CRITERIO_DO_DESAFIO, periodoDoDesafio, seloDoDesafio } from '../dominio/desafios';
-import { dataHoraParaTela, plural } from '../dominio/formatos';
+import { dataHoraParaTela, dataParaTela, plural } from '../dominio/formatos';
 import { useTema } from '../tema/TemaProvider';
 import { espaco } from '../tema/tokens';
 import { Cartao } from '../ui/Cartao';
@@ -56,6 +56,15 @@ export function CartaoDoDesafio({ desafio, acoes }: { desafio: Desafio; acoes?: 
       </ListaDeDados>
       {aviso ? <Alerta tom="atencao" texto={aviso} /> : null}
       {desafio.placar.length ? <Placar linhas={desafio.placar} /> : null}
+      {desafio.paraConferir.length ? (
+        <View>
+          <SubtituloDeDados>Para conferir</SubtituloDeDados>
+          <Texto variante="suave">Sem o horário da conclusão, estes treinos ficaram fora do placar.</Texto>
+          <ListaDeDados>
+            {desafio.paraConferir.map((t, i) => <LinhaDeDado key={i} rotulo={t.nome} valor={dataParaTela(t.data)} numerico />)}
+          </ListaDeDados>
+        </View>
+      ) : null}
     </Cartao>
   );
 }

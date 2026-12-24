@@ -302,11 +302,16 @@ export type SituacaoDoDesafio = 'RASCUNHO' | 'AGENDADO' | 'EM_ANDAMENTO' | 'PROV
 /** `voce`: a linha é de quem pediu (só no aluno). */
 export interface ColocadoNoDesafio { posicao: number; nome: string; treinos: number; voce: boolean }
 
+/** Treino fora do placar por não haver o horário da conclusão (registro antigo); a equipe confere. */
+export interface TreinoParaConferir { nome: string; data: string }
+
 /** `placar` vazio para o aluno que não aderiu; `sincronizaAte` é o prazo para o treino feito sem internet contar. */
 export interface Desafio {
   id: string; titulo: string; descricao: string | null; premio: string; empate: string; inicio: string; fim: string; sincronizaAte: string;
   podId: string | null; podNome: string | null; situacao: SituacaoDoDesafio; participantes: number; participando: boolean;
   placar: ColocadoNoDesafio[]; premioEntregueEm: string | null; revisao: string | null;
+  /** Sempre vazio para o aluno. */
+  paraConferir: TreinoParaConferir[];
 }
 
 /** `podId` nulo = todos os alunos. */

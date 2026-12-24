@@ -12,6 +12,7 @@ import br.com.treinos.api.comunidade.dto.ComunidadeDtos.Colocado;
 import br.com.treinos.api.comunidade.dto.ComunidadeDtos.DesafioExportado;
 import br.com.treinos.api.comunidade.dto.ComunidadeDtos.DesafioRequest;
 import br.com.treinos.api.comunidade.dto.ComunidadeDtos.DesafioResponse;
+import br.com.treinos.api.comunidade.dto.ComunidadeDtos.ParaConferir;
 import br.com.treinos.api.execucao.AlunoAppService;
 import br.com.treinos.api.notificacoes.NotificacaoService;
 import br.com.treinos.api.security.UsuarioAutenticado;
@@ -41,8 +42,9 @@ import java.util.stream.Collectors;
 
 /**
  * Desafios da comunidade: adesão voluntária, um ponto por treino concluído (dia e sessão; sem descartados nem só-guia) feito no
- * período e a partir do dia da adesão, empate na mesma colocação e 48 h de tolerância para sincronizar. Até congelar, o placar é
- * calculado a cada leitura; depois vale o gravado. Só a equipe e quem aderiu veem nomes, e o aluno vê o colega pelo nome que a
+ * período e a partir do dia da adesão, empate na mesma colocação e 48 h de tolerância para sincronizar. Vale o estado da sessão no
+ * corte (V236): o que se edita, reabre ou conclui depois não muda o placar. Até congelar, ele é calculado a cada leitura; depois
+ * vale o gravado, e a correção é só a revisão com o motivo, que não reabre o prêmio entregue. Só a equipe e quem aderiu veem nomes, e o aluno vê o colega pelo nome que a
  * Comunidade já mostra ({@link NomeExibido}); o membro da equipe travado nos próprios alunos ({@link AlunosDoEscopo}) vê os demais
  * do mesmo jeito. Nada de carga, peso ou outro dado. O prêmio é só texto. Título, prêmio e nomes nunca vão a log, auditoria nem
  * notificação.
@@ -273,7 +275,8 @@ public class DesafiosService {
             return new DesafioResponse(d.getId(), d.getTitulo(), d.getDescricao(), d.getPremio(), d.getEmpate(), d.getInicio(),
                     d.getFim(), d.sincronizaAte(), d.getPodId(), d.getPodId() == null ? null : grupos.get(d.getPodId()),
                     situacao.name(), contados.size(), participando,
-                    comPlacar ? placar(d, contados, porId, alunoId, nomeCompleto) : List.of(), d.getPremioEntregueEm(), d.getRevisao());
+                    comPlacar ? placar(d, contados, porId, alunoId, nomeCompleto) : List.of(), d.getPremioEntregueEm(), d.getRevisao(),
+                    comPlacar && alunoId == null ? paraConferir(d, contados, porId, nomeCompleto) : List.of());
         }).toList();
     }
 
@@ -294,21 +297,39 @@ public class DesafiosService {
 
     private Map<UUID, Integer> contar(ComunidadeDesafio d, List<ComunidadeDesafioParticipante> quem) {
         Map<UUID, Set<String>> feitos = new HashMap<>();
-        Map<UUID, LocalDate> adesao = new HashMap<>();
-        quem.forEach(p -> {
-            feitos.put(p.getAlunoId(), new HashSet<>());
-            adesao.put(p.getAlunoId(), LocalDate.ofInstant(p.getAderiuEm(), Fuso.BRASILIA));
-        });
+        quem.forEach(p -> feitos.put(p.getAlunoId(), new HashSet<>()));
         if (!quem.isEmpty()) {
-            Instant limite = d.sincronizaAte();
-            for (SessaoConcluida s : sessoes.concluidasDosAlunos(feitos.keySet(), d.getInicio(), d.getFim())) {
-                // atualizado_em = quando o servidor recebeu a conclusão (ou a última edição dela); ver ApuracaoDosDesafios.
-                if (s.getAtualizadoEm().isBefore(limite) && !s.getData().isBefore(adesao.get(s.getAlunoId()))) {
-                    feitos.get(s.getAlunoId()).add(s.getData() + " " + s.getSessaoUid());
-                }
-            }
+            doPeriodo(quem, sessoes.contavamEm(feitos.keySet(), d.getInicio(), d.getFim(), d.sincronizaAte()))
+                    .forEach(s -> feitos.get(s.getAlunoId()).add(identidade(s)));
         }
         return feitos.entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey, e -> e.getValue().size()));
+    }
+
+    /** Só a equipe, depois do corte: os treinos sem o horário da conclusão (anteriores à V236), que ficaram fora do placar. */
+    private List<ParaConferir> paraConferir(ComunidadeDesafio d, List<ComunidadeDesafioParticipante> quem, Map<UUID, Aluno> porId,
+                                            Set<UUID> nomeCompleto) {
+        if (quem.isEmpty() || Instant.now().isBefore(d.sincronizaAte())) {
+            return List.of();
+        }
+        List<UUID> ids = quem.stream().map(ComunidadeDesafioParticipante::getAlunoId).toList();
+        return doPeriodo(quem, sessoes.semComprovacaoEm(ids, d.getInicio(), d.getFim(), d.sincronizaAte())).stream()
+                .collect(Collectors.toMap(s -> s.getAlunoId() + " " + identidade(s), Function.identity(), (a, b) -> a)).values()
+                .stream()
+                .map(s -> new ParaConferir(nome(porId.get(s.getAlunoId()), !nomeCompleto.contains(s.getAlunoId())), s.getData()))
+                .sorted(Comparator.comparing(ParaConferir::data).thenComparing(ParaConferir::nome, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+    }
+
+    /** Só as sessões a partir do dia (de Brasília) em que o dono delas aderiu. */
+    private static List<SessaoConcluida> doPeriodo(List<ComunidadeDesafioParticipante> quem, List<SessaoConcluida> lista) {
+        Map<UUID, LocalDate> adesao = quem.stream().collect(Collectors.toMap(ComunidadeDesafioParticipante::getAlunoId,
+                p -> LocalDate.ofInstant(p.getAderiuEm(), Fuso.BRASILIA)));
+        return lista.stream().filter(s -> !s.getData().isBefore(adesao.get(s.getAlunoId()))).toList();
+    }
+
+    /** A mesma sessão no mesmo dia vale um ponto, mesmo que registrada em duas versões do plano. */
+    private static String identidade(SessaoConcluida s) {
+        return s.getData() + " " + s.getSessaoUid();
     }
 
     /** Empate divide a colocação: 1, 1, 3. */

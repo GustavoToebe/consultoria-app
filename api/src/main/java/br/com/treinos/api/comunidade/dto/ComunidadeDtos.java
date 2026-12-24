@@ -403,14 +403,18 @@ public final class ComunidadeDtos {
     /** {@code voce}: a linha é do aluno que pediu (sempre falso para a equipe). */
     public record Colocado(int posicao, String nome, int treinos, boolean voce) {}
 
+    /** Treino fora do placar por não haver o horário da conclusão (registro anterior à V236), para a equipe conferir. */
+    public record ParaConferir(String nome, java.time.LocalDate data) {}
+
     /**
      * {@code situacao}: {@code RASCUNHO, AGENDADO, EM_ANDAMENTO, PROVISORIO, ENCERRADO, CANCELADO}. Datas no horário de Brasília;
-     * treino sincronizado depois de {@code sincronizaAte} não conta. {@code placar} vazio para o aluno que não aderiu.
+     * treino sincronizado depois de {@code sincronizaAte} não conta. {@code placar} vazio para o aluno que não aderiu;
+     * {@code paraConferir} sempre vazio para o aluno.
      */
     public record DesafioResponse(UUID id, String titulo, String descricao, String premio, String empate, java.time.LocalDate inicio,
                                   java.time.LocalDate fim, Instant sincronizaAte, UUID podId, String podNome, String situacao,
                                   int participantes, boolean participando, List<Colocado> placar, Instant premioEntregueEm,
-                                  String revisao) {}
+                                  String revisao, List<ParaConferir> paraConferir) {}
 
     /** {@code podId} nulo = mural geral. */
     public record PostExportado(UUID id, String tipo, String texto, String videoUrl, boolean fixado, boolean oculto, Instant criadoEm,
