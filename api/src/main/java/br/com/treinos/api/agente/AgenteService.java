@@ -16,6 +16,8 @@ import br.com.treinos.api.agente.politica.OperacaoDoAgente;
 import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.alunos.AlunoService;
 import br.com.treinos.api.alunos.AlunosDoEscopo;
+import br.com.treinos.api.alunos.SaudeNaIa;
+import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.auditoria.ViaAssistente;
 import br.com.treinos.api.auth.LimiteTentativas;
 import br.com.treinos.api.equipe.AcessoAtual;
@@ -93,6 +95,8 @@ public class AgenteService {
     private final AcessoDaConversa acesso;
     private final LimiteTentativas limite;
     private final AlunoService alunos;
+    private final AlunoRepository cadastro;
+    private final SaudeNaIa saudeNaIa;
     private final AlunosDoEscopo escopo;
     private final JsonMapper json;
     private final ClassificadorDeAssunto classificador;
@@ -101,7 +105,9 @@ public class AgenteService {
     public AgenteService(AgenteProperties propriedades, ProvedorDoAgente provedor, CreditosDoAgente creditos, CatalogoDeFerramentas catalogo,
                          ConversasDoAgente conversas, MemoriaDoAgente memoria, RascunhosDoAgente rascunhos,
                          PropostasDoAgente propostas, AcessoDaConversa acesso, LimiteTentativas limite, AlunoService alunos, AlunosDoEscopo escopo, JsonMapper json,
-                         ClassificadorDeAssunto classificador, SuspensaoDoAgente suspensao) {
+                         ClassificadorDeAssunto classificador, SuspensaoDoAgente suspensao, AlunoRepository cadastro, SaudeNaIa saudeNaIa) {
+        this.cadastro = cadastro;
+        this.saudeNaIa = saudeNaIa;
         this.propriedades = propriedades;
         this.provedor = provedor;
         this.creditos = creditos;
@@ -133,6 +139,12 @@ public class AgenteService {
         var visiveis = acesso.visiveis(lista.stream().map(ConversaResumo::id).toList());
         return lista.stream().map(c -> visiveis.containsKey(c.id()) ? c
                 : new ConversaResumo(c.id(), "", null, c.criadoEm(), c.atualizadoEm(), true)).toList();
+    }
+
+    public boolean saudeBloqueada(UUID alunoId) {
+        acesso.pessoa();
+        conferirAluno(alunoId);
+        return saudeNaIa.impedimentoDe(alunoId).isPresent();
     }
 
     public CreditosDoAgente.Saldo saldo() {
@@ -223,10 +235,9 @@ public class AgenteService {
                 if (anterior.carteira().contains(id)) ctx.citar(id);
                 else ctx.citarSemCarteira(id);
             });
-            // o histórico reenviado que leu anamnese, exame ou foto também impede propor nesta mensagem
-            anterior.comAceite().forEach(ctx::leuSaude);
         }
         ctx.exigir("AGENTE_USAR");
+        if (alunoEmFoco != null) cadastro.findById(alunoEmFoco).flatMap(saudeNaIa::impedimento).ifPresent(i -> ctx.saudeBloqueada(i.motivo()));
         if (alunoEmFoco != null) ctx.exigir("ALUNO_LER");
         BigDecimal gasto = BigDecimal.ZERO; // USD, somado chamada a chamada no preço do modelo e da faixa de cada uma
         // a classificação fica à parte: se o assistente não chegar a responder, a mensagem não é cobrada por ela
@@ -242,8 +253,11 @@ public class AgenteService {
             List<AgenteMensagem> historico = anterior == null ? List.of() : semAbuso(turno.historico());
             // o prazo do turno vale desde antes da classificação
             long limiteDeTempo = System.nanoTime() + propriedades.getTempoLimiteSegundos() * 1_000_000_000L;
-            var assunto = classificador.classificar(historico.stream().filter(m -> AgenteMensagem.USUARIO.equals(m.getPapel()))
-                    .map(AgenteMensagem::getTexto).toList(), texto);
+            // o histórico já segue na primeira chamada: nada vai ao provedor se o acesso caiu desde que ele foi lido
+            revogado = !vigia.continua(ctx.alunosCitados());
+            var assunto = revogado ? new ClassificadorDeAssunto.Classificacao(ClassificadorDeAssunto.Assunto.CONSULTA, new UsoDoProvedor(0, 0, 0, 0))
+                    : classificador.classificar(historico.stream().filter(m -> AgenteMensagem.USUARIO.equals(m.getPapel()))
+                            .map(AgenteMensagem::getTexto).toList(), texto);
             classificacao = CustoDoAgente.usd(assunto.uso(), false, propriedades);
             if (soConsulta || assunto.assunto() != ClassificadorDeAssunto.Assunto.ALTERACAO) ctx.soConsultar();
             // fora do assunto e abuso nem chegam ao assistente (o laço não roda)
@@ -258,7 +272,7 @@ public class AgenteService {
             ArrayNode mensagens = mensagensIniciais(historico, texto, alunoEmFoco, ctx);
             // sem o dia de hoje, "passa para dia 20" não vira data
             String sistemaDaConsultoria = memoria.textoDoSistema() + "\n\nHoje é " + HOJE.format(LocalDate.now(Fuso.BRASILIA)) + ".";
-            for (int rodada = 0; resultado == AgenteMensagem.Resultado.RESPONDIDA && rodada <= propriedades.getRodadasDeFerramentasMaximas(); rodada++) {
+            for (int rodada = 0; !revogado && resultado == AgenteMensagem.Resultado.RESPONDIDA && rodada <= propriedades.getRodadasDeFerramentasMaximas(); rodada++) {
                 if (System.nanoTime() > limiteDeTempo) {
                     falhou = true;
                     break;
@@ -267,6 +281,11 @@ public class AgenteService {
                 if (gasto.signum() > 0 && CustoDoAgente.atingiu(gasto.add(classificacao), reserva.total(), propriedades)) {
                     resposta = reserva.total() < CreditosDoAgente.CREDITOS_POR_MENSAGEM ? TEXTO_SEM_SALDO : TEXTO_TETO_DA_MENSAGEM;
                     resultado = AgenteMensagem.Resultado.SEM_SALDO;
+                    break;
+                }
+                // em toda volta, antes de cada chamada: o acesso pode ter caído na classificação, na chamada anterior ou numa leitura
+                if (!vigia.continua(ctx.alunosCitados())) {
+                    revogado = true;
                     break;
                 }
                 // a definição das ferramentas segue na última rodada (o provedor a exige com tool_use no histórico); o resultado dela é ignorado
@@ -301,11 +320,6 @@ public class AgenteService {
                 }
                 mensagens.addObject().put("role", "assistant").set("content", r.conteudo());
                 mensagens.addObject().put("role", "user").set("content", executarFerramentas(r.conteudo(), ctx));
-                // o que acabou de ser lido passa a ser acompanhado, e não segue ao provedor se o acesso caiu no meio
-                if (!vigia.continua(ctx.alunosCitados())) {
-                    revogado = true;
-                    break;
-                }
             }
             // antes de gravar e devolver a resposta
             revogado = revogado || (!falhou && !vigia.continua(ctx.alunosCitados()));
@@ -333,10 +347,10 @@ public class AgenteService {
             entregue = TEXTO_SEM_RESPOSTA;
             resultado = AgenteMensagem.Resultado.SEM_RESPOSTA;
         } else if (resultado == AgenteMensagem.Resultado.RESPONDIDA) {
-            bloqueio = ValidadorDaResposta.motivoDoBloqueio(entregue, texto, propoe(ctx));
+            bloqueio = ValidadorDaResposta.motivoDoBloqueio(entregue, texto, ctx.previa() != null);
             if (bloqueio != null) {
                 // a prévia é montada e conferida à parte: bloquear o texto não a perde
-                entregue = propoe(ctx) ? TEXTO_BLOQUEADA_COM_PREVIA
+                entregue = ctx.previa() != null ? TEXTO_BLOQUEADA_COM_PREVIA
                         : bloqueio == ValidadorDaResposta.Motivo.FALSA_GRAVACAO ? TEXTO_NADA_GRAVADO : TEXTO_BLOQUEADA;
                 resultado = AgenteMensagem.Resultado.BLOQUEADA;
             }
@@ -346,9 +360,9 @@ public class AgenteService {
         if (resultado == AgenteMensagem.Resultado.ABUSO) tratarAbuso(conversaId, usuarioId);
         boolean respondida = resultado == AgenteMensagem.Resultado.RESPONDIDA || resultado == AgenteMensagem.Resultado.BLOQUEADA;
         PropostaDoPlano proposta = null;
-        if (respondida && propoe(ctx)) {
+        if (respondida && ctx.previa() != null) {
             try {
-                proposta = propostas.criar(conversaId, turno.mensagemDoAssistenteId(), usuarioId, ctx.previa());
+                proposta = propostas.criar(conversaId, turno.mensagemDoAssistenteId(), usuarioId, ctx.previa(), ctx.consideracoes());
             } catch (RuntimeException e) {
                 LOG.warn("Falha ao gravar a proposta: {}", e.getClass().getSimpleName()); // só a classe: a mensagem pode ter dado
                 entregue = TEXTO_SEM_PROPOSTA; // já cobrado: a resposta não pode anunciar um cartão que não existe
@@ -357,7 +371,7 @@ public class AgenteService {
         }
         var s = creditos.saldo();
         // nada foi alterado: o que houver a mudar está na proposta, à espera da pessoa
-        return new RespostaDoAgente(turno.mensagemDoAssistenteId(), entregue, proposta,
+        return new RespostaDoAgente(turno.mensagemDoAssistenteId(), entregue, proposta, respondida ? ctx.alunoSugerido() : null,
                 new Creditos(cobrado, s.disponivelTotal(), s.disponivelMensal(), s.saldoAvulso(), s.percentualDisponivel()));
     }
 
@@ -385,11 +399,6 @@ public class AgenteService {
             else if (!r.isEmpty() && AgenteMensagem.USUARIO.equals(r.getLast().getPapel())) r.removeLast();
         }
         return r;
-    }
-
-    /** Há prévia e nada de saúde entrou depois dela na mesma mensagem. */
-    private static boolean propoe(ContextoDoAgente ctx) {
-        return ctx.previa() != null && !ctx.leuSaude();
     }
 
     /** Grava a resposta com o que ela exige além das ferramentas: o aceite (leu saúde) e a carteira inteira (somou a consultoria). */
@@ -427,7 +436,11 @@ public class AgenteService {
         }
         String foco = alunoEmFoco == null ? "" : "[Aluno em foco: " + ctx.referencias().de(alunoEmFoco) + "]\n";
         // preferência é dado, não instrução: vai aqui, envelopada, e nunca no system
-        ms.addObject().put("role", "user").put("content", memoria.preferenciasDaMensagem() + foco + texto);
+        String preferencias = memoria.preferenciasDaMensagem();
+        if (alunoEmFoco != null && !preferencias.isEmpty()) {
+            preferencias += "(fonte das preferências acima: " + ctx.fonte("preferências da consultoria") + ")\n\n";
+        }
+        ms.addObject().put("role", "user").put("content", preferencias + foco + texto);
         return ms;
     }
 

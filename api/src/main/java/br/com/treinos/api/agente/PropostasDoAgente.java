@@ -1,6 +1,7 @@
 package br.com.treinos.api.agente;
 
 import br.com.plataforma.comum.web.ConflictException;
+import br.com.treinos.api.agente.AgenteDtos.Consideracao;
 import br.com.treinos.api.agente.AgenteDtos.Diferenca;
 import br.com.treinos.api.agente.AgenteDtos.PropostaDoPlano;
 import br.com.treinos.api.agente.PropostaDePlano.Situacao;
@@ -20,6 +21,7 @@ import br.com.treinos.api.web.NaoEncontradoException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Duration;
@@ -81,7 +83,7 @@ public class PropostasDoAgente {
      * Grava a prévia da mensagem; nulo se o depois é igual ao antes. Mudança que não saiu nas diferenças é erro: a pessoa só
      * confirma o que vê. O plano não é tocado.
      */
-    PropostaDoPlano criar(UUID conversaId, UUID mensagemId, UUID usuarioId, Previa previa) {
+    PropostaDoPlano criar(UUID conversaId, UUID mensagemId, UUID usuarioId, Previa previa, List<Consideracao> consideracoes) {
         List<Diferenca> diferencas = AgenteAlteracao.TREINO.equals(previa.tipo())
                 ? DiferencasDoPlano.treino(previa.antes(), previa.depois()) : DiferencasDoPlano.dieta(previa.antes(), previa.depois());
         if (diferencas.isEmpty()) {
@@ -92,7 +94,8 @@ public class PropostasDoAgente {
         depois.remove("ergogenicos"); // a prévia não mexe neles: não há por que guardar
         Instant agora = Instant.now();
         return transacao.execute(s -> dto(propostas.save(new PropostaDePlano(conversaId, mensagemId, usuarioId, previa.alunoId(),
-                previa.tipo(), previa.planoId(), previa.versaoBase(), depois.toString(), json.writeValueAsString(diferencas),
+                previa.tipo(), previa.planoId(), previa.versaoBase(), depois.toString(),
+                json.writeValueAsString(Map.of("diferencas", diferencas, "consideracoes", consideracoes)),
                 agora, agora.plus(PRAZO)))));
     }
 
@@ -168,14 +171,15 @@ public class PropostasDoAgente {
         String situacao = p.getSituacao() != Situacao.ABERTA ? p.getSituacao().name()
                 : vencida(p) ? "VENCIDA" : rascunhos.naVersao(p) ? "ABERTA" : "CONFLITO";
         Optional<? extends PlanoBase> plano = treino ? planosDeTreino.findById(p.getPlanoId()) : planosDeDieta.findById(p.getPlanoId());
+        // a coluna guarda as diferenças e o "O que levei em conta"; a proposta de antes dele é só a lista
+        JsonNode guardado = json.readTree(p.getDiferencas());
+        boolean soLista = guardado.isArray();
         return new PropostaDoPlano(p.getId(), p.getTipo(), p.getPlanoId(), p.getAlunoId(),
                 alunos.findById(p.getAlunoId()).map(Aluno::getNome).orElse(""), plano.map(PlanoBase::getTitulo).orElse(""),
-                diferencas(p), situacao, p.getExpiraEm(), alteracao == null ? null : alteracao.getId(),
+                Arrays.asList(json.treeToValue(soLista ? guardado : guardado.path("diferencas"), Diferenca[].class)),
+                soLista ? List.of() : Arrays.asList(json.treeToValue(guardado.path("consideracoes"), Consideracao[].class)),
+                situacao, p.getExpiraEm(), alteracao == null ? null : alteracao.getId(),
                 alteracao != null && alteracao.getDesfeitoEm() != null);
-    }
-
-    private List<Diferenca> diferencas(PropostaDePlano p) {
-        return Arrays.asList(json.readValue(p.getDiferencas(), Diferenca[].class));
     }
 
     private void auditar(PropostaDePlano p, String acao, String resumo) {

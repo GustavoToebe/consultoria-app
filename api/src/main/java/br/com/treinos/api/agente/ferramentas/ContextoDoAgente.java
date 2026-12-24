@@ -1,12 +1,17 @@
 package br.com.treinos.api.agente.ferramentas;
 
+import br.com.treinos.api.agente.AgenteDtos.AlunoSugerido;
+import br.com.treinos.api.agente.AgenteDtos.Consideracao;
 import br.com.treinos.api.agente.politica.OperacaoDoAgente;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -24,12 +29,21 @@ public final class ContextoDoAgente {
         }
     }
 
-    /** Teto de arquivos (fotos e exames) anexados numa mesma mensagem: cada um custa crédito e volta ao provedor a cada rodada. */
-    public static final int ANEXOS_POR_MENSAGEM = 4;
+    /**
+     * Teto de arquivos (fotos e exames) anexados numa mesma mensagem: cada um custa crédito e volta ao provedor a cada rodada.
+     * Cabem duas datas com frente, lado e costas e mais quatro arquivos de exame.
+     */
+    public static final int ANEXOS_POR_MENSAGEM = 10;
+    static final int CONSIDERACOES_POR_MENSAGEM = 10;
 
     private final List<ObjectNode> anexos = new ArrayList<>();
     private int anexados;
-    private final Set<UUID> alunosComSaudeLida = new LinkedHashSet<>();
+    private boolean leuSaude;
+    private String saudeBloqueada;
+    /** Rótulo (escrito pelo servidor) para o código que o modelo cita. Só entra o que foi lido nesta mensagem. */
+    private final Map<String, String> fontes = new LinkedHashMap<>();
+    private final List<Consideracao> consideracoes = new ArrayList<>();
+    private AlunoSugerido alunoSugerido;
     private final Set<UUID> alunosCitados = new LinkedHashSet<>();
     private final Set<UUID> semCarteira = new LinkedHashSet<>();
     private final Set<OperacaoDoAgente> operacoes = EnumSet.noneOf(OperacaoDoAgente.class);
@@ -55,7 +69,8 @@ public final class ContextoDoAgente {
     void usou(OperacaoDoAgente operacao) {
         operacoes.add(operacao);
         permissoesExigidas.addAll(operacao.permissoes());
-        sensibilidades.add(operacao.sensibilidade());
+        // SAUDE só entra quando o dado entrou de fato (marcarSaude): leitura bloqueada ou vazia não conta
+        if (operacao.sensibilidade() != OperacaoDoAgente.Sensibilidade.SAUDE) sensibilidades.add(operacao.sensibilidade());
     }
 
     /** As operações que rodaram NESTA mensagem (o que veio do histórico não conta). */
@@ -121,13 +136,45 @@ public final class ContextoDoAgente {
         return prontos;
     }
 
-    /** Anamnese, exame ou foto do aluno entrou nesta mensagem: texto escondido ali não pode mandar gravar em outro lugar. */
-    public void leuSaude(UUID alunoId) {
-        alunosComSaudeLida.add(alunoId);
+    /** Por que o dado de saúde do aluno da conversa não pode ir ao provedor nesta mensagem (nulo = pode). */
+    public void saudeBloqueada(String motivo) {
+        this.saudeBloqueada = motivo;
+    }
+
+    String saudeBloqueada() {
+        return saudeBloqueada;
+    }
+
+    /** Dado de saúde do aluno entrou nesta mensagem: a resposta passa a exigir o aceite do aviso para ser lida. */
+    void marcarSaude() {
+        leuSaude = true;
+        sensibilidades.add(OperacaoDoAgente.Sensibilidade.SAUDE);
     }
 
     public boolean leuSaude() {
-        return !alunosComSaudeLida.isEmpty();
+        return leuSaude;
+    }
+
+    public String fonte(String rotulo) {
+        return fontes.computeIfAbsent(rotulo, r -> "F" + (fontes.size() + 1));
+    }
+
+    Optional<String> origem(String codigo) {
+        return fontes.entrySet().stream().filter(f -> f.getValue().equals(codigo)).map(Map.Entry::getKey).findFirst();
+    }
+
+    /** O bloco "O que levei em conta" da proposta. */
+    public List<Consideracao> consideracoes() {
+        return consideracoes;
+    }
+
+    /** Na conversa geral: o aluno (já conferido pelo servidor) em cuja conversa a pessoa pode continuar. */
+    public AlunoSugerido alunoSugerido() {
+        return alunoSugerido;
+    }
+
+    void sugerir(UUID alunoId, String nome) {
+        alunoSugerido = new AlunoSugerido(alunoId, nome);
     }
 
     /** Id de quem teve o nome levado à conversa: o aluno ou, para interessado, a inscrição (a anonimização procura os dois). */

@@ -5,6 +5,7 @@ import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withDelay,
 
 import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
 import { creditosParaTela, NOME_DO_AGENTE, TEXTO_MAXIMO_DO_PEDIDO, type MensagemNaTela } from '../../dominio/agente';
+import { saudeDoAlunoNoAgente } from '../../api/rotas';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, coresDoBotaoPrincipal, espaco, LARGURA_MENU_LATERAL, RAIO, RAIO_CONTROLE } from '../../tema/tokens';
@@ -24,6 +25,7 @@ import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { RolagemComTopo, useRolagem } from '../../ui/RolagemComTopo';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
+import { useCarregar } from '../../ui/useCarregar';
 import { useMovimentoReduzido } from '../../ui/useMovimentoReduzido';
 import { FolhaDeAcoes } from '../FolhaDeAcoes';
 import { chaveDoItem, useItensDaSessao } from '../plano/sessaoDaPasta';
@@ -249,6 +251,11 @@ function Resposta({ mensagem: m }: { mensagem: MensagemNaTela }) {
         <TextoDaResposta texto={m.texto} aluno={m.aluno ?? null} />
       </Fala>
       {m.proposta ? <CartaoDaProposta proposta={m.proposta} bloqueio={bloqueio(m.proposta.planoId)} /> : null}
+      {m.oferta ? (
+        <Botao rotulo={`Continuar na conversa de ${m.oferta.aluno.nome}`} tipo="secundario" tamanho="pequeno" cheio={false}
+          desabilitado={agente.enviando !== null || naoSalvos.length > 0} motivo={agente.enviando !== null ? ESPERE : naoSalvos.length ? 'Salve ou descarte o que você mudou no editor.' : undefined}
+          aoTocar={() => agente.enviar(m.oferta!.pedido, m.oferta!.aluno)} />
+      ) : null}
     </View>
   );
 }
@@ -263,9 +270,15 @@ function Contexto() {
   const { cores } = useTema();
   const [perguntar, setPerguntar] = useState(false);
   const { contexto } = agente;
+  // Relê a cada resposta. shortcut: mudar a ficha com a conversa aberta só aparece na próxima resposta ou ao reabrir.
+  const saude = useCarregar(contexto ? `${contexto.id}/${agente.mensagens.length}` : null, async (chave) => {
+    const alunoId = chave.split('/')[0];
+    return { alunoId, ...(await saudeDoAlunoNoAgente(alunoId)) };
+  });
   const Pessoa = ICONES_DOS_BOTOES.contexto;
   if (!contexto) return null;
   return (
+    <>
     <View testID="contexto-do-agente" style={[estilos.contexto, { backgroundColor: cores.superficie2 }]}>
       <Pessoa size={16} color={cores.textoSuave} aria-hidden />
       <Texto variante="suave" cor={cores.texto} numberOfLines={1} style={estilos.flexivel}>Contexto: {contexto.nome}</Texto>
@@ -273,6 +286,8 @@ function Contexto() {
         aoTocar={() => (agente.tirarApagaConversa ? setPerguntar(true) : agente.tirarContexto())} />
       <PerguntaDaConversaNova visivel={perguntar} semAluno={contexto.nome} aoCancelar={() => setPerguntar(false)} aoConfirmar={() => { setPerguntar(false); agente.tirarContexto(); }} />
     </View>
+    {saude.dados?.alunoId === contexto.id && saude.dados.bloqueada ? <Alerta tom="atencao" texto="Não escreva dados de saúde deste aluno." /> : null}
+    </>
   );
 }
 
@@ -295,7 +310,7 @@ function Avisos() {
       {falha ? (
         <Alerta tom={falha.incerto ? 'atencao' : 'perigo'} titulo={falha.incerto ? undefined : 'Não consegui responder'} texto={falha.mensagem}>
           {falha.incerto ? <Botao rotulo="Atualizar conversa" tipo="secundario" tamanho="pequeno" cheio={false} carregando={agente.relendo} aoTocar={agente.relerConversa} />
-            : falha.repetir && !naoSalvos.length ? <Botao rotulo="Tentar de novo" tipo="secundario" tamanho="pequeno" cheio={false} aoTocar={() => agente.enviar(falha.pedido)} /> : null}
+            : falha.repetir && !naoSalvos.length ? <Botao rotulo="Tentar de novo" tipo="secundario" tamanho="pequeno" cheio={false} aoTocar={() => agente.enviar(falha.pedido, falha.para)} /> : null}
         </Alerta>
       ) : null}
       {naoSalvos.length && !agente.enviando ? (

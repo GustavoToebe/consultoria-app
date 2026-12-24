@@ -225,7 +225,8 @@ test('atalhos: viram a lista de ações, combinam com o filtro Ação e o confli
   // +2 de 23/12: foto de evolução baixada e excluída (`FOTO_BAIXADA`, `FOTO_EXCLUIDA`).
   // +1 de 24/12: prazo de acesso do aluno alterado (`ALUNO_ACESSO_PRAZO_ALTERADO`).
   // +1 de 24/12: anamnese importada (`ANAMNESE_IMPORTADA`).
-  expect(ultimo().getAll('acao').length).toBe(96);
+  // +3 de 24/12 (Over): lesões e respostas lidas pelo assistente e a opção da ficha sobre IA com dados de saúde.
+  expect(ultimo().getAll('acao').length).toBe(99);
 
   // Equipe com a Ação "Aluno cadastrado" e "Perfil editado": fica só o que está nos dois.
   await page.goto('/treinador/auditoria?atalho=equipe&acao=ALUNO_CRIADO,PERFIL_ALTERADO', { waitUntil: 'domcontentloaded' });

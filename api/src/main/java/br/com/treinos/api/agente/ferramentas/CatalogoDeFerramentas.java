@@ -111,6 +111,15 @@ public class CatalogoDeFerramentas {
         }
         citarAluno(entrada, contexto);
         contexto.usou(operacao); // mesmo que a ferramenta falhe: na dúvida, a resposta exige mais
+        // Toda ferramenta de saúde do aluno passa por aqui; o resumo do aluno omite sozinho só o objetivo e as observações.
+        if (operacao.sensibilidade() == OperacaoDoAgente.Sensibilidade.SAUDE && operacao.escopo() == OperacaoDoAgente.Escopo.ALUNO_DA_CONVERSA
+                && operacao != OperacaoDoAgente.LER_CONTEXTO_ALUNO) {
+            if (contexto.saudeBloqueada() != null) {
+                return erro("Não posso consultar os dados de saúde deste aluno. " + contexto.saudeBloqueada()
+                        + " Os dados continuam disponíveis nas telas da ficha.", List.of());
+            }
+            contexto.marcarSaude();
+        }
         try {
             JsonNode resultado = f.executor().executar(entrada, contexto);
             String corpo = contexto.referencias().ocultar(json.writeValueAsString(resultado));

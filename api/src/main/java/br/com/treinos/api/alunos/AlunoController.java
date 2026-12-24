@@ -8,6 +8,7 @@ import br.com.treinos.api.alunos.dto.AlunoDtos.DefinirAcessoRequest;
 import br.com.treinos.api.alunos.dto.AlunoDtos.DesativarAcessoRequest;
 import br.com.treinos.api.alunos.dto.AlunoDtos.EmailDeAcessoAlteradoResponse;
 import br.com.treinos.api.alunos.dto.AlunoDtos.PaginaAlunos;
+import br.com.treinos.api.alunos.dto.AlunoDtos.IaNaSaudeRequest;
 import br.com.treinos.api.alunos.dto.AlunoDtos.SituacaoRequest;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -92,6 +93,13 @@ public class AlunoController {
     @PatchMapping("/{id}/situacao")
     public AlunoDetalhe situacao(@PathVariable UUID id, @RequestBody @Valid SituacaoRequest request) {
         return alunos.alterarSituacao(id, request.ativo());
+    }
+
+    /** A opção da ficha "Não usar IA com os dados de saúde deste aluno": quem a marca edita a ficha e vê dado sensível. */
+    @PreAuthorize("hasAuthority('PERM_ALUNO_ALTERAR') and hasAuthority('PERM_ALUNO_SENSIVEL_LER')")
+    @PutMapping("/{id}/ia-nos-dados-de-saude")
+    public AlunoDetalhe iaNosDadosDeSaude(@PathVariable UUID id, @RequestBody @Valid IaNaSaudeRequest request) {
+        return alunos.naoUsarIaNaSaude(id, request.naoUsar());
     }
 
     /** Pausa por atraso (ATRASO): o aluno entra, mas só nas rotas liberadas; 409 {@code ACESSO_JA_DESATIVADO} se a equipe já desativou. */

@@ -125,6 +125,8 @@ export const rotuloDaColeta = (c: ColetaLida): string =>
 
 export const AVISOS_DA_PROPOSTA = {
   IA_DESLIGADA: 'Só o que o sistema reconheceu foi preenchido. Confira se falta algum valor.',
+  IA_SEM_ACEITE: 'Só o que o sistema reconheceu foi preenchido: a inteligência artificial só lê depois que o aviso de privacidade é aceito no app do aluno. Confira se falta algum valor.',
+  IA_DESLIGADA_NA_FICHA: 'Só o que o sistema reconheceu foi preenchido: a inteligência artificial está desligada para os dados de saúde deste aluno. Confira se falta algum valor.',
   IA_FALHOU: 'A inteligência artificial não respondeu: só o que o sistema reconheceu foi preenchido. Confira se falta algum valor.',
   CREDITOS_IA_ESGOTADOS: 'Os créditos de IA acabaram: só o que o sistema reconheceu foi preenchido. Confira se falta algum valor.',
 } as const;

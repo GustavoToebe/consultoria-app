@@ -28,7 +28,8 @@ const EXEMPLO = 'TREINO A - PEITO E OMBRO\n\nSupino inclinado máquina\n2x3 a 5 
 const NADA_NO_TEXTO = 'Nenhum exercício reconhecido. Ponha o nome numa linha e as séries nas seguintes, ou tudo junto: “Supino - 3x8 a 10 - WS”.';
 
 /** "Trazer pronto" do editor de treino: a janela é a `FolhaTrazerPronto`; aqui, o treino lido e o que se corrige nele. */
-export function FolhaTrazerTreino({ conteudo, config, biblioteca, bibliotecaCarregando, bibliotecaIndisponivel, unica, comArquivo, comecarPeloTexto, chaveDaLeitura, aoTrazer, aoFechar }: {
+export function FolhaTrazerTreino({ conteudo, config, biblioteca, bibliotecaCarregando, bibliotecaIndisponivel, unica, comArquivo, comecarPeloTexto, alunoId, chaveDaLeitura, aoTrazer, aoFechar }: {
+  alunoId: string | null;
   chaveDaLeitura: string;
   conteudo: ConteudoTreino;
   config: Configuracao;
@@ -79,6 +80,7 @@ export function FolhaTrazerTreino({ conteudo, config, biblioteca, bibliotecaCarr
       }}
       nadaNoTexto={NADA_NO_TEXTO}
       alvo="TREINO"
+      alunoId={alunoId}
       chaveDaLeitura={chaveDaLeitura}
       daProposta={(proposta) => {
         const l = treinoDaProposta(proposta, { config, biblioteca, unica, dicionario: dicionario.dicionario, achar: procuradorDeExercicio(biblioteca, dicionario.dicionario) });

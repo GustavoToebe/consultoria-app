@@ -83,6 +83,19 @@ export function CartaoDaProposta({ proposta: p, bloqueio }: { proposta: Proposta
     <View ref={cartao} tabIndex={Platform.OS === 'web' ? -1 : undefined} role="group" aria-label={titulo} testID="proposta-do-agente">
       <Cartao titulo={titulo} nivel={3} aoLadoDoTitulo={p.desfeita ? <Selo texto="Desfeita" /> : <Selo texto={textos.selo} tipo={textos.tom} />}>
         <Texto style={estilos.forte}>{p.aluno} · {p.plano}</Texto>
+        {p.consideracoes?.length ? (
+          <View testID="o-que-levei-em-conta" style={estilos.consideracoes}>
+            <Texto style={estilos.forte}>O que levei em conta</Texto>
+            <View role="list" aria-label="O que levei em conta" style={estilos.consideracoes}>
+              {p.consideracoes.map((c, i) => (
+                <View key={i} role="listitem">
+                  <Texto>{c.dado}</Texto>
+                  <Texto variante="pequeno">De onde veio: {c.origem}</Texto>
+                </View>
+              ))}
+            </View>
+          </View>
+        ) : null}
         <View role="list">
           {p.diferencas.map((d, i) => (
             <View key={i} role="listitem" style={[estilos.bloco, { borderTopColor: cores.divisor }]}>
@@ -133,5 +146,6 @@ export function CartaoDaProposta({ proposta: p, bloqueio }: { proposta: Proposta
 
 const estilos = StyleSheet.create({
   forte: { fontFamily: fontes.semi },
+  consideracoes: { gap: espaco(1) },
   bloco: { borderTopWidth: 1, paddingVertical: espaco(1), gap: espaco(0.5) },
 });

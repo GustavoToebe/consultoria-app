@@ -5,7 +5,6 @@ import org.springframework.data.repository.Repository;
 
 import java.util.Collection;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 
 /** De quais alunos cada conversa fala (para o {@link AcessoDaConversa} e a exportação) e quem aceitou o aviso. Do tenant atual. */
@@ -38,8 +37,4 @@ public interface AgenteEnvolvidosRepository extends Repository<AgenteMensagem, U
     @Query("select p.criadoEm, u.nome, p.tipo, p.situacao, p.expiraEm from PropostaDePlano p, Usuario u where u.id = p.usuarioId"
             + " and p.alunoId = :alunoId order by p.criadoEm")
     List<Object[]> propostasDoAluno(UUID alunoId);
-
-    /** Destes usuários, os que aceitaram a versão do aviso. */
-    @Query("select a.usuarioId from AceiteTermo a where a.usuarioId in :usuarioIds and a.versao = :versao")
-    Set<UUID> quemAceitou(Collection<UUID> usuarioIds, String versao);
 }

@@ -16,6 +16,7 @@ export const PROPOSTA: PropostaDoPlano = {
   id: 'e0000000-0000-4000-8000-000000000001', tipo: 'TREINO', planoId: PLANO_ID, alunoId: ALUNO_ID, aluno: 'Aluna Fictícia', plano: 'Treino de novembro',
   diferencas: [{ onde: 'Sessão A · Supino reto com barra', antes: 'Nome: Supino reto com barra\nSéries:\n  1. Tipo NORMAL · Repetições mín. 8',
     depois: 'Nome: Supino com halteres\nSéries:\n  1. Tipo NORMAL · Repetições mín. 8' }],
+  consideracoes: [{ dado: 'Relatou dor no ombro direito: o desenvolvimento ficou de fora', origem: 'anamnese de 12/12/2026' }],
   situacao: 'ABERTA', expiraEm: new Date(Date.now() + 15 * 60_000).toISOString(), alteracaoId: null, desfeita: false,
 };
 export const APLICADA: PropostaDoPlano = { ...PROPOSTA, situacao: 'APLICADA', alteracaoId: ALTERACAO.id };

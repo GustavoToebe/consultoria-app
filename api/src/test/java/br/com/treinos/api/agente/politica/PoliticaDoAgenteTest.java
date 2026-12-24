@@ -34,6 +34,7 @@ class PoliticaDoAgenteTest {
                 o.sensibilidade().name(), String.valueOf(o.chave()), String.join("+", o.permissoes())))).containsExactly(
                 "buscar_ajuda CONSULTA NENHUM GERAL null AGENTE_USAR",
                 "buscar_alunos CONSULTA CONSULTORIA_COM_CARTEIRA GERAL null AGENTE_USAR+ALUNO_LER",
+                "oferecer_conversa_do_aluno CONSULTA CONSULTORIA_COM_CARTEIRA GERAL null AGENTE_USAR+ALUNO_LER",
                 "ver_desafios CONSULTA CONSULTORIA_COM_CARTEIRA GERAL null AGENTE_USAR+TREINO_LER",
                 "ver_retornos_de_interessados CONSULTA NENHUM GERAL null AGENTE_USAR+INSCRICAO_LER",
                 "ver_automacoes_ligadas CONSULTA NENHUM GERAL null AGENTE_USAR+MARCA_ALTERAR",
@@ -54,6 +55,9 @@ class PoliticaDoAgenteTest {
                 "ver_anamnese_aluno CONSULTA ALUNO_DA_CONVERSA SAUDE null AGENTE_USAR+ANAMNESE_LER+ALUNO_SENSIVEL_LER",
                 "ver_exames_aluno CONSULTA ALUNO_DA_CONVERSA SAUDE null AGENTE_USAR+EXAME_LER+ALUNO_SENSIVEL_LER",
                 "ver_fotos_aluno CONSULTA ALUNO_DA_CONVERSA SAUDE fotos AGENTE_USAR+ATUALIZACAO_LER+ALUNO_SENSIVEL_LER",
+                "ver_lesoes_aluno CONSULTA ALUNO_DA_CONVERSA SAUDE null AGENTE_USAR+ALUNO_SENSIVEL_LER",
+                "ver_respostas_atualizacoes CONSULTA ALUNO_DA_CONVERSA SAUDE null AGENTE_USAR+ATUALIZACAO_LER+ALUNO_SENSIVEL_LER",
+                "anotar_o_que_levei_em_conta PROPOSTA ALUNO_DA_CONVERSA GERAL null AGENTE_USAR+ALUNO_LER",
                 "substituir_exercicio_treino PROPOSTA ALUNO_DA_CONVERSA GERAL null AGENTE_USAR+ALUNO_LER+TREINO_LER+TREINO_ALTERAR+BIBLIOTECA_LER",
                 "adicionar_exercicio_treino PROPOSTA ALUNO_DA_CONVERSA GERAL null AGENTE_USAR+ALUNO_LER+TREINO_LER+TREINO_ALTERAR+BIBLIOTECA_LER",
                 "remover_exercicio_treino PROPOSTA ALUNO_DA_CONVERSA GERAL null AGENTE_USAR+ALUNO_LER+TREINO_LER+TREINO_ALTERAR",
