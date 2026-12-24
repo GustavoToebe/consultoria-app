@@ -18,8 +18,13 @@ public class AgenteProperties {
     private String claudeApiKey = "";
     private String modelo = "claude-haiku-5-5";
     private String esforco = "high";
-    /** Créditos mensais da franquia. shortcut: valor único da configuração, no passo 5 vem dos direitos da Central por consultoria. */
+    /** Créditos mensais de quem não tem plano aplicado ou está num plano que o app não conhece. */
     private long franquiaMensalPadrao;
+    // Franquia por plano (decisão do Gustavo, 24/12). shortcut: mapeada aqui pelo código do plano; quando a Central mandar
+    // limites.creditos_ia (passo 5 de docs/planos/assistente-operacional-ia.md), ela passa a vir dos direitos.
+    private long franquiaTeste = 500;
+    private long franquiaEntrada = 1500;
+    private long franquiaCompleto = 3000;
     /** 9 = achar o aluno, achar o plano, o resumo e um dia por rodada num treino de 6 dias; é teto, não gasto. */
     private int rodadasDeFerramentasMaximas = 9;
     private int maxTokensPorRodada = 1536;
@@ -78,6 +83,25 @@ public class AgenteProperties {
 
     public long getFranquiaMensalPadrao() { return franquiaMensalPadrao; }
     public void setFranquiaMensalPadrao(long franquiaMensalPadrao) { this.franquiaMensalPadrao = Math.max(0, franquiaMensalPadrao); }
+    public void setFranquiaTeste(long v) { this.franquiaTeste = Math.max(0, v); }
+    public void setFranquiaEntrada(long v) { this.franquiaEntrada = Math.max(0, v); }
+    public void setFranquiaCompleto(long v) { this.franquiaCompleto = Math.max(0, v); }
+
+    /**
+     * Franquia do mês pelo plano da Central ({@code direitos_locais.plano_codigo} e {@code situacao}). Os códigos são os do
+     * catálogo TREINOS da Central. {@code TRIAL} nos planos assináveis ainda é teste grátis (plano pedido e não pago);
+     * {@code SARAIVA_TEAM} não é teste mesmo em {@code TRIAL} (a Central cria assim por padrão). Código desconhecido vale o padrão.
+     */
+    public long franquiaDoPlano(String planoCodigo, String situacao) {
+        boolean teste = "TRIAL".equals(situacao);
+        return switch (planoCodigo) {
+            case "TESTE" -> franquiaTeste;
+            case "STARTER" -> teste ? franquiaTeste : franquiaEntrada;
+            case "PREMIUM", "PRO" -> teste ? franquiaTeste : franquiaCompleto;
+            case "SARAIVA_TEAM" -> franquiaCompleto;
+            default -> franquiaMensalPadrao;
+        };
+    }
 
     public int getRodadasDeFerramentasMaximas() { return rodadasDeFerramentasMaximas; }
     public void setRodadasDeFerramentasMaximas(int valor) { this.rodadasDeFerramentasMaximas = Math.max(1, valor); }
