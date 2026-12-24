@@ -12,6 +12,7 @@ import {
   posicoesDe,
   primeiraEUltima,
   rotuloDaData,
+  problemaDoTitulo,
   sugestoesDeTitulo,
   textoDaDiferenca,
   tituloForaDoIntervalo,
@@ -117,6 +118,8 @@ describe('criar imagem', () => {
     expect(sugestoesDeTitulo(entre('2025-11-10', '2026-02-10'))).toEqual(['92 dias de evolução', '3 meses de evolução', 'Antes e depois']);
     expect(sugestoesDeTitulo(entre('2026-01-10', '2026-02-10'))).toContain('1 mês de evolução');
     expect(sugestoesDeTitulo(entre('2026-01-01', '2026-01-02'))[0]).toBe('1 dia de evolução');
+    // O que o app sugere, ele aceita.
+    for (const t of [...sugestoesDeTitulo(entre('2026-01-01', '2026-02-26')), ...sugestoesDeTitulo(entre('2026-01-10', '2026-02-10'))]) expect(problemaDoTitulo(t, 'PADRAO')).toBeNull();
   });
 
   it('avisa quando o título fala de outro tempo', () => {

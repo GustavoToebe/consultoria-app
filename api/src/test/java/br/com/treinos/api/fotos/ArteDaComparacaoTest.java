@@ -55,7 +55,7 @@ class ArteDaComparacaoTest {
     @TestFactory
     Stream<DynamicTest> tituloIgualAoDoApp() {
         return casos.path("titulos").valueStream().map(caso -> DynamicTest.dynamicTest(caso.path("titulo").asString(), () ->
-                assertThat(TituloDaComparacao.problema(caso.path("titulo").asString(), "Outro Nome Fictício", FonteDaArte.valueOf(caso.path("fonte").asString())))
+                assertThat(TituloDaComparacao.problema(caso.path("titulo").asString(), "Outro Nome Fictício", null, FonteDaArte.valueOf(caso.path("fonte").asString())))
                         .isEqualTo(caso.path("esperado").isNull() ? null : caso.path("esperado").asString())));
     }
 
@@ -68,7 +68,28 @@ class ArteDaComparacaoTest {
         assertThat(problema("Anatomia do treino", "Ana Dias")).isNull();
     }
 
+    @Test
+    void nomeCurtoColadoOuApelidoTambemNaoSai() {
+        for (String titulo : new String[] {"Foco da Li", "Li: 90 dias"}) {
+            assertThat(problema(titulo, "Li Exemplo")).as(titulo).isEqualTo(TituloDaComparacao.COM_NOME);
+        }
+        for (String titulo : new String[] {"#AnaSilva", "Ana90dias", "AnaDaSilva", "SilvaAna", "#TimeAnaSilva", "ana_silva", "A força da Silva"}) {
+            assertThat(problema(titulo, "Ana da Silva")).as(titulo).isEqualTo(TituloDaComparacao.COM_NOME);
+        }
+        assertThat(problema("#AnaDias", "Ana Dias")).isEqualTo(TituloDaComparacao.COM_NOME);
+        assertThat(problema("Evolução do Tigrão", "Ana Dias", "Tigrão_90")).isEqualTo(TituloDaComparacao.COM_NOME);
+        assertThat(problema("#TigraoForte", "Ana Dias", "Tigrão Forte")).isEqualTo(TituloDaComparacao.COM_NOME);
+        // O que o próprio app sugere passa com inicial solta no nome, partícula e apelido que é palavra comum.
+        assertThat(problema("Antes e depois", "E. Dias")).isNull();
+        assertThat(problema("90 dias de evolução", "Ana Dias", "Dias")).isNull();
+        assertThat(problema("Canadá da semana", "Ana da Silva")).isNull();
+    }
+
     private static String problema(String titulo, String nome) {
-        return TituloDaComparacao.problema(titulo, nome, FonteDaArte.PADRAO);
+        return problema(titulo, nome, null);
+    }
+
+    private static String problema(String titulo, String nome, String apelido) {
+        return TituloDaComparacao.problema(titulo, nome, apelido, FonteDaArte.PADRAO);
     }
 }

@@ -12,6 +12,7 @@ import br.com.treinos.api.arte.FormatoDaArte;
 import br.com.treinos.api.arte.FotoDaArte;
 import br.com.treinos.api.arte.RenderizadorDeArte;
 import br.com.treinos.api.arte.Retangulo;
+import br.com.treinos.api.arte.VagaDeDesenho;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.auth.LimiteTentativas;
 import br.com.treinos.api.consultoria.Consultoria;
@@ -223,13 +224,21 @@ public class ComparacaoDeFotosService {
      * <p>
      * NÃO é transacional, de propósito. (1) O limite conta primeiro, sem transação: a tentativa que falha continua contada.
      * (2) Uma transação curta só lê o banco. (3) O bucket, a decodificação, o desenho e o ZIP rodam sem transação nem conexão
-     * do banco presa. (4) A auditoria é uma escrita curta no fim, só se a imagem foi gerada.
+     * do banco presa, numa {@link VagaDeDesenho} (429 sem vaga). (4) A auditoria é uma escrita curta no fim, só se a imagem foi gerada.
      */
     public ArquivoComparacao gerar(UsuarioAutenticado eu, UUID alunoId, FormatoPedido formato, Aparencia aparencia,
                                    List<List<UUID>> imagens, List<Ajuste> ajustes) {
         limite.comparacaoDeFotos(eu.usuarioId());
         List<Ajuste> pedidos = ajustes == null ? List.of() : ajustes;
         Preparo preparo = leitura.execute(status -> preparar(alunoId, aparencia, imagens, pedidos));
+        ArquivoComparacao arquivo = VagaDeDesenho.comVaga(() -> desenhar(preparo, formato, aparencia, imagens, pedidos));
+        gravacao.executeWithoutResult(status ->
+                auditoria.registrarEvento("COMPARACAO_DE_FOTOS_GERADA", "ALUNO", alunoId, RESUMO_GERADA));
+        return arquivo;
+    }
+
+    private static ArquivoComparacao desenhar(Preparo preparo, FormatoPedido formato, Aparencia aparencia, List<List<UUID>> imagens,
+                                              List<Ajuste> pedidos) {
         Map<UUID, Integer> indiceDoAjuste = new HashMap<>();
         for (int k = 0; k < pedidos.size(); k++) {
             indiceDoAjuste.put(pedidos.get(k).fotoId(), k);
@@ -270,16 +279,11 @@ public class ComparacaoDeFotosService {
                 arquivos.get(q).add(RenderizadorDeArte.jpeg(artes.get(q), fotosDaImagem, logo));
             }
         }
-        ArquivoComparacao arquivo;
         if (imagens.size() == 1 && formatos.size() == 1) {
-            arquivo = new ArquivoComparacao(arquivos.get(0).get(0), formatos.get(0).arquivo(), MediaType.IMAGE_JPEG);
-        } else {
-            arquivo = new ArquivoComparacao(zip(caminhos.stream().flatMap(List::stream).toList(),
-                    arquivos.stream().flatMap(List::stream).toList()), "comparacao.zip", MediaType.parseMediaType("application/zip"));
+            return new ArquivoComparacao(arquivos.get(0).get(0), formatos.get(0).arquivo(), MediaType.IMAGE_JPEG);
         }
-        gravacao.executeWithoutResult(status ->
-                auditoria.registrarEvento("COMPARACAO_DE_FOTOS_GERADA", "ALUNO", alunoId, RESUMO_GERADA));
-        return arquivo;
+        return new ArquivoComparacao(zip(caminhos.stream().flatMap(List::stream).toList(),
+                arquivos.stream().flatMap(List::stream).toList()), "comparacao.zip", MediaType.parseMediaType("application/zip"));
     }
 
     private static FotoDaArte.Enquadramento enquadramento(Ajuste a) {
@@ -301,7 +305,7 @@ public class ComparacaoDeFotosService {
                 .orElseThrow(() -> new NaoEncontradoException("Consultoria não encontrada."));
         FonteDaArte fonte = FonteDaArte.valueOf(marca.getFonteTitulo().name());
         // Sem moldura não há onde escrever: o título é ignorado, como na prévia.
-        String titulo = aparencia.moldura() == null ? null : TituloDaComparacao.validar(aparencia.titulo(), aluno.getNome(), fonte);
+        String titulo = aparencia.moldura() == null ? null : TituloDaComparacao.validar(aparencia.titulo(), aluno.getNome(), aluno.getApelido(), fonte);
         boolean comAnamnese = AcessoAtual.pode("ANAMNESE_LER");
         Map<UUID, Item> itens = new HashMap<>();
         for (Item item : montar(alunoId, comAnamnese)) {

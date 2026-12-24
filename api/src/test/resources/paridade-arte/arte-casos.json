@@ -1121,6 +1121,131 @@
    "titulo": "Foco na cintura",
    "fonte": "PADRAO",
    "esperado": null
+  },
+  {
+   "titulo": "1 dia de evolução",
+   "fonte": "PADRAO",
+   "esperado": null
+  },
+  {
+   "titulo": "12 semanas de evolução",
+   "fonte": "PADRAO",
+   "esperado": null
+  },
+  {
+   "titulo": "1 mês de evolução",
+   "fonte": "PADRAO",
+   "esperado": null
+  },
+  {
+   "titulo": "90-dias de foco",
+   "fonte": "PADRAO",
+   "esperado": null
+  },
+  {
+   "titulo": "Do dia 1 ao dia 90",
+   "fonte": "PADRAO",
+   "esperado": null
+  },
+  {
+   "titulo": "12ª semana",
+   "fonte": "PADRAO",
+   "esperado": null
+  },
+  {
+   "titulo": "Verão 2026",
+   "fonte": "PADRAO",
+   "esperado": null
+  },
+  {
+   "titulo": "De 2019 a 2026",
+   "fonte": "PADRAO",
+   "esperado": null
+  },
+  {
+   "titulo": "2 anos de constância",
+   "fonte": "PADRAO",
+   "esperado": null
+  },
+  {
+   "titulo": "De 80 para 72",
+   "fonte": "PADRAO",
+   "esperado": "Use número só para o tempo (90 dias, 3 meses) ou o ano (2026): a imagem de divulgação não leva dado do aluno."
+  },
+  {
+   "titulo": "Menos 8",
+   "fonte": "PADRAO",
+   "esperado": "Use número só para o tempo (90 dias, 3 meses) ou o ano (2026): a imagem de divulgação não leva dado do aluno."
+  },
+  {
+   "titulo": "Do 44 ao 38",
+   "fonte": "PADRAO",
+   "esperado": "Use número só para o tempo (90 dias, 3 meses) ou o ano (2026): a imagem de divulgação não leva dado do aluno."
+  },
+  {
+   "titulo": "90 dias, 72",
+   "fonte": "PADRAO",
+   "esperado": "Use número só para o tempo (90 dias, 3 meses) ou o ano (2026): a imagem de divulgação não leva dado do aluno."
+  },
+  {
+   "titulo": "1 mês 72",
+   "fonte": "PADRAO",
+   "esperado": "Use número só para o tempo (90 dias, 3 meses) ou o ano (2026): a imagem de divulgação não leva dado do aluno."
+  },
+  {
+   "titulo": "72,5",
+   "fonte": "PADRAO",
+   "esperado": "Use número só para o tempo (90 dias, 3 meses) ou o ano (2026): a imagem de divulgação não leva dado do aluno."
+  },
+  {
+   "titulo": "2126",
+   "fonte": "PADRAO",
+   "esperado": "Use número só para o tempo (90 dias, 3 meses) ou o ano (2026): a imagem de divulgação não leva dado do aluno."
+  },
+  {
+   "titulo": "20260",
+   "fonte": "PADRAO",
+   "esperado": "Use número só para o tempo (90 dias, 3 meses) ou o ano (2026): a imagem de divulgação não leva dado do aluno."
+  },
+  {
+   "titulo": "80 diárias",
+   "fonte": "PADRAO",
+   "esperado": "Use número só para o tempo (90 dias, 3 meses) ou o ano (2026): a imagem de divulgação não leva dado do aluno."
+  },
+  {
+   "titulo": "90diasde80",
+   "fonte": "PADRAO",
+   "esperado": "Use número só para o tempo (90 dias, 3 meses) ou o ano (2026): a imagem de divulgação não leva dado do aluno."
+  },
+  {
+   "titulo": "Dez por cento a menos",
+   "fonte": "PADRAO",
+   "esperado": "Tire o peso e as medidas: a imagem de divulgação não leva dado do aluno."
+  },
+  {
+   "titulo": "Menos dez quilos",
+   "fonte": "PADRAO",
+   "esperado": "Tire o peso e as medidas: a imagem de divulgação não leva dado do aluno."
+  },
+  {
+   "titulo": "2000 kcal",
+   "fonte": "PADRAO",
+   "esperado": "Tire o peso e as medidas: a imagem de divulgação não leva dado do aluno."
+  },
+  {
+   "titulo": "2000 g por dia",
+   "fonte": "PADRAO",
+   "esperado": "Tire o peso e as medidas: a imagem de divulgação não leva dado do aluno."
+  },
+  {
+   "titulo": "Cinco polegadas a menos",
+   "fonte": "PADRAO",
+   "esperado": "Tire o peso e as medidas: a imagem de divulgação não leva dado do aluno."
+  },
+  {
+   "titulo": "2 litros por dia",
+   "fonte": "PADRAO",
+   "esperado": "Tire o peso e as medidas: a imagem de divulgação não leva dado do aluno."
   }
  ]
 }

@@ -4,6 +4,7 @@ import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
 import br.com.treinos.api.arte.FonteDaArte;
 import br.com.treinos.api.arte.FormatoDaArte;
+import br.com.treinos.api.arte.VagaDeDesenho;
 import br.com.treinos.api.equipe.CatalogoPermissoes;
 import br.com.treinos.api.web.Fuso;
 import br.com.treinos.api.web.NaoEncontradoException;
@@ -398,11 +399,20 @@ class ComparacaoDeFotosIntegrationTest extends AbstractIntegrationTest {
         assertThat(cor(imagem, 546 + 20 + depois - 2, 194)).isNotEqualTo("azul");
 
         // A imagem sai do app: nem nome do aluno, nem peso ou medida no título; a mensagem não repete o que veio.
-        for (String proibido : List.of("O Fictício em 10 dias", "Menos 8 kg", "Cintura 80cm", "Evolução \uD83D\uDD25", "x".repeat(41))) {
+        for (String proibido : List.of("O Fictício em 10 dias", "Menos 8 kg", "Cintura 80cm", "De 80 para 72", "Evolução \uD83D\uDD25", "x".repeat(41))) {
             JsonNode erro = api.ler(criar(invertido, "QUADRADO", "MARCA", proibido, 422));
             assertThat(erro.path("codigo").asString()).isEqualTo("TITULO_INVALIDO");
             assertThat(erro.path("fieldErrors").get(0).path("field").asString()).isEqualTo("titulo");
             assertThat(erro.toString()).doesNotContain(proibido);
+        }
+        banco.update("update aluno set apelido = 'Tigrão' where id = ?::uuid", aluno);
+        assertThat(api.ler(criar(invertido, "QUADRADO", "MARCA", "Evolução do Tigrao", 422)).path("codigo").asString()).isEqualTo("TITULO_INVALIDO");
+        // A vaga é a mesma da exportação de posts: sem nenhuma livre, 429; solta, volta a gerar.
+        int vagas = VagaDeDesenho.DESENHANDO.drainPermits();
+        try {
+            assertThat(api.ler(criar(invertido, "QUADRADO", "MARCA", "10 dias de evolução", 429)).path("codigo").asString()).isEqualTo("DESENHO_OCUPADO");
+        } finally {
+            VagaDeDesenho.DESENHANDO.release(vagas);
         }
         // Sem moldura não há título: nada a recusar.
         criar(invertido, "FEED", null, "Menos 8 kg", 200);

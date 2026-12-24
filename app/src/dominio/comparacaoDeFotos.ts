@@ -220,14 +220,20 @@ export function tituloForaDoIntervalo(titulo: string, intervalo: IntervaloDasFot
   return certo ? null : `Entre as fotos há ${contagem(intervalo.dias, 'dia', 'dias')}.`;
 }
 
-const MEDIDA = /%|(?<![a-z])(kg|kgs|kilos?|quilos?|quilogramas?|gramas?|cm|cms|centimetros?|mm|lbs?|libras?|imc|bf)(?![a-z])/;
+const MEDIDA = /%|(?<![a-z])(kgs?|kilos?|quilos?|quilogramas?|mg|grs?|gramas?|cms?|centimetros?|mm|milimetros?|metros?|polegadas?|lbs?|libras?|arrobas?|kcals?|cal|calorias?|litros?|imc|bf|por ?cento|percentual|porcentagem)(?![a-z])|\d ?[gml](?![a-z])/;
+/** O único número aceito: com a unidade de tempo ("90 dias", "12ª semana", "dia 90") ou como ano (19xx e 20xx). */
+const NUMERO_DE_TEMPO = /\d+[ºª]?[ -]?(dias?|semanas?|mes(es)?|anos?)(?![a-z])|(?<![a-z])(dia|semana|mes|ano) \d{1,3}(?!\d)|(?<!\d)(19|20)\d\d(?!\d)/g;
 
 /** Mesma regra de `TituloDaComparacao` no servidor, que ainda recusa o nome do aluno. `null` = pode. */
 export function problemaDoTitulo(titulo: string, fonte: Fonte): string | null {
   const limpo = limparTexto(titulo);
   if (limpo.length > MAXIMO_TITULO) return 'Use até 40 caracteres.';
   if (!escreveNaFonte(limpo, fonte)) return 'Use só letras, números e pontuação: a fonte da imagem não tem emoji nem outros símbolos.';
-  if (MEDIDA.test(rotuloNormalizado(limpo))) return 'Tire o peso e as medidas: a imagem de divulgação não leva dado do aluno.';
+  const simples = rotuloNormalizado(limpo);
+  if (MEDIDA.test(simples)) return 'Tire o peso e as medidas: a imagem de divulgação não leva dado do aluno.';
+  if (/\p{N}/u.test(simples.replace(NUMERO_DE_TEMPO, ' '))) {
+    return 'Use número só para o tempo (90 dias, 3 meses) ou o ano (2026): a imagem de divulgação não leva dado do aluno.';
+  }
   return null;
 }
 
