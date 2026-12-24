@@ -46,7 +46,7 @@ public class MemoriaDoAgente {
     static final Set<String> CATEGORIAS = Set.of("TREINO", "DIETA", "APELIDO", "ESTILO");
     private static final Pattern SEPARADOR = Pattern.compile("[^a-z]+");
     /** Um cadastro "Aluno Teste" não pode recusar toda preferência que diga "aluno". */
-    private static final Set<String> NAO_SAO_NOME = Set.of("aluno", "aluna", "teste", "cliente", "atleta", "treino", "treinador",
+    public static final Set<String> NAO_SAO_NOME = Set.of("aluno", "aluna", "teste", "cliente", "atleta", "treino", "treinador",
             "treinadora", "dieta", "personal", "professor", "professora", "coach");
     private static final Pattern PARECE_DADO_PESSOAL = Pattern.compile("@|\\d{6,}|\\d{3}\\.\\d{3}\\.\\d{3}");
     // tenta mexer nas regras, na publicação ou no alcance do assistente (comparado sem acento, minúsculo)

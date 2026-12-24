@@ -14,14 +14,22 @@
 		-Server
 	}
 
-	# Só o laudo (anexar arquivo e ler, do aluno e do treinador) passa de 6 MiB. Os matchers se excluem: com os dois
-	# limites no mesmo pedido valeria o menor. MiB é binário; MB, no Caddy, é decimal. O caminho aqui ainda tem /api.
+	# Só o laudo (anexar arquivo e ler, do aluno e do treinador) e as fontes do assistente (arquivo de até 10 MB mais o
+	# envelope do multipart) passam de 6 MiB. Os matchers se excluem: com os dois limites no mesmo pedido valeria o menor.
+	# MiB é binário; MB, no Caddy, é decimal. O caminho aqui ainda tem /api. O nome @resto já é usado mais abaixo.
 	@laudo path_regexp ^/api/(alunos/[^/]+|aluno)/exames/([^/]+/arquivos|leituras)$
 	request_body @laudo {
 		max_size 22MiB
 	}
-	@semLaudo not path_regexp ^/api/(alunos/[^/]+|aluno)/exames/([^/]+/arquivos|leituras)$
-	request_body @semLaudo {
+	@fontes path /api/agente/fontes /api/agente/fontes/previsao
+	request_body @fontes {
+		max_size 11MB
+	}
+	@comum {
+		not path_regexp ^/api/(alunos/[^/]+|aluno)/exames/([^/]+/arquivos|leituras)$
+		not path /api/agente/fontes /api/agente/fontes/previsao
+	}
+	request_body @comum {
 		max_size 6MiB
 	}
 

@@ -115,8 +115,14 @@ public class CreditosDoAgente {
     /** 1 crédito: a leitura com IA (importação, editores e laudo). A reserva fica gravada até o acerto. */
     @Transactional
     public Reserva reservar() {
+        return reservar(1);
+    }
+
+    /** Como {@link #reservar()}, com a previsão de uma leitura maior (fontes do Over); vem o que houver do saldo, até ela. */
+    @Transactional
+    public Reserva reservar(long previsao) {
         devolverLeiturasVencidas();
-        Reserva r = reservarAte(1);
+        Reserva r = reservarAte(previsao);
         var registro = leituras.save(new AgenteReservaDeLeitura(r, relogio.instant()));
         return new Reserva(r.deMensal(), r.deAvulso(), r.cicloInicio(), registro.reserva().leitura());
     }

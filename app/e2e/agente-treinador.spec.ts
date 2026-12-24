@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import type { PreferenciaDoAgente } from '../src/api/tipos';
-import { abrir, APLICADA, botao, campo, capturar, CONFIGURACAO, doAgente, enviar, mensagem, OVER, painel, PERMISSOES, PROPOSTA, RESPOSTA, SALDO } from './agente-treinador.dados';
+import { abrir, APARENCIA, APLICADA, botao, campo, capturar, CONFIGURACAO, doAgente, enviar, mensagem, OVER, painel, PERMISSOES, PROPOSTA, RESPOSTA, SALDO } from './agente-treinador.dados';
 import { erroApi, json, PERMISSOES_TREINADOR } from './api-falsa';
 import { ALUNO_ID } from './editor-inspetor.dados';
 import { CLARO, ESCURO } from '../src/tema/tokens';
@@ -195,7 +195,7 @@ for (const largura of [390, 1280]) {
         const permissoes = [...PERMISSOES, 'MARCA_ALTERAR'];
         const lista: PreferenciaDoAgente[] = [];
         const api = await abrir(page, {
-          largura, tema, permissoes, caminho: CONFIGURACAO,
+          largura, tema, permissoes, caminho: APARENCIA,
           rotas: {
             'GET /agente/preferencias': (_p, r) => json(r, lista),
             'POST /agente/preferencias': (p, r) => {
@@ -208,7 +208,7 @@ for (const largura of [390, 1280]) {
             'PUT /agente/configuracao': (p, r) => json(r, { ...OVER, ...(p.corpo as object), versao: 1 }),
           },
         });
-        await expect(page.getByRole('heading', { level: 1, name: 'Assistente de IA' })).toBeVisible();
+        await expect(page.getByRole('heading', { level: 1, name: 'Aparência do Over' })).toBeVisible();
         await expect(page.getByText('Nenhuma preferência ainda')).toBeVisible();
         await capturar(page, `config-vazia-${largura}-${tema}`, true);
 
@@ -286,7 +286,7 @@ for (const largura of [390, 1280]) {
 
     test('Configurações: erro ao carregar oferece tentar de novo', async ({ page }) => {
       let falhar = true;
-      await abrir(page, { largura, permissoes: [...PERMISSOES, 'MARCA_ALTERAR'], caminho: CONFIGURACAO, rotas: { 'GET /agente/configuracao': (_p, r) => (falhar ? json(r, erroApi(500, 'Erro interno.').corpo, 500) : json(r, OVER)) } });
+      await abrir(page, { largura, permissoes: [...PERMISSOES, 'MARCA_ALTERAR'], caminho: APARENCIA, rotas: { 'GET /agente/configuracao': (_p, r) => (falhar ? json(r, erroApi(500, 'Erro interno.').corpo, 500) : json(r, OVER)) } });
       await expect(page.getByText(/Não foi possível carregar o assistente/)).toBeVisible();
       falhar = false;
       await page.getByRole('button', { name: /Tentar de novo/i }).click();
@@ -396,7 +396,7 @@ test('outro turno em andamento: diz o que o servidor disse e mantém o texto', a
 
 test('quem só vê as preferências não tem botão de criar nem de mudar, nem exemplo', async ({ page }) => {
   let lista: PreferenciaDoAgente[] = [{ id: 'f1', categoria: 'TREINO', texto: '3 séries nos isolados' }];
-  await abrir(page, { largura: 390, caminho: CONFIGURACAO, rotas: { 'GET /agente/preferencias': (_p, r) => json(r, lista) } });
+  await abrir(page, { largura: 390, caminho: APARENCIA, rotas: { 'GET /agente/preferencias': (_p, r) => json(r, lista) } });
   await expect(page.getByText('3 séries nos isolados')).toBeVisible();
   await expect(page.getByRole('button', { name: /^Mais ações da preferência|^Adicionar preferência/ })).toHaveCount(0);
   lista = [];

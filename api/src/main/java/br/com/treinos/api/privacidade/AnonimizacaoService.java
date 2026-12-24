@@ -236,6 +236,8 @@ public class AnonimizacaoService {
         // Contratação encerrada, abertas canceladas e o texto livre do treinador sobre a cobrança apagado; valores ficam.
         pagamentos.encerrarPorAnonimizacao(alunoId);
         pagamentos.apagarDoAluno(alunoId);
+        // Fontes do Over (V360): o material pode citar o aluno. Precisa do nome de antes (aluno.anonimizar vem no fim).
+        nativo.apagarNomeDasFontes(consultoriaId, aluno.getNome());
         // Antes da inscrição: é por ela que a conversa que só citou o interessado é achada.
         nativo.apagarAssistenteDoAluno(consultoriaId, alunoId);
         // A inscrição pelo link que virou este aluno (nome, contato, objetivo e notas) sai inteira. Depois dos pagamentos: é por ela

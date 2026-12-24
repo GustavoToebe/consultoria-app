@@ -133,6 +133,8 @@ class ArquiteturaTest {
             "br.com.treinos.api.auth.ContadorBanco",
             // V244: suspensão do Over (a linha global não tem consultoria; a leitura e a gravação filtram a consultoria atual)
             "br.com.treinos.api.agente.SuspensaoDoAgente",
+            // V360: fila das fontes do Over (FOR UPDATE SKIP LOCKED) e retenção dos bytes temporários; consultoria_id em tudo
+            "br.com.treinos.api.agente.fontes.FilaDasFontes",
             "br.com.treinos.api.auth.CadastroPendenteRepositorio",
             // V139: código de 6 dígitos do aluno por e-mail (tabela global, só o hash; consultoria descoberta pelo usuário)
             "br.com.treinos.api.auth.CodigoLoginEmailRepositorio",
