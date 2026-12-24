@@ -168,7 +168,7 @@ public class GamificacaoService {
      * que marcou. Trava o aluno como o motor, então dois aparelhos entram em fila.
      */
     public Comemoracao comemorarPatente(UUID alunoId) {
-        alunos.buscarParaAlterar(alunoId).filter(a -> !a.isAnonimizado())
+        var unused = alunos.buscarParaAlterar(alunoId).filter(a -> !a.isAnonimizado())
                 .orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado."));
         GamificacaoAluno estado = consultoria().isGamificacaoAtiva() ? estados.findById(alunoId).orElse(null) : null;
         PatenteNova nova = estado == null ? null : patenteNova(estado);
