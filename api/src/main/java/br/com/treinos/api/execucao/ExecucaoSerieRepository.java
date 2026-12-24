@@ -34,6 +34,10 @@ public interface ExecucaoSerieRepository extends JpaRepository<ExecucaoSerie, UU
 
     List<ExecucaoSerie> findByAlunoIdAndDataBetweenOrderByDataDesc(UUID alunoId, LocalDate de, LocalDate ate);
 
+    /** O primeiro dia com registro do aluno (relatório "desde o início"); nulo = nunca registrou. */
+    @Query("select min(e.data) from ExecucaoSerie e where e.alunoId = :alunoId")
+    LocalDate primeiroDia(UUID alunoId);
+
     /**
      * Séries concluídas do período, de um ou vários alunos (em lotes), para achar as feitas em exercício trocado (quem chama
      * compara com o plano da versão).

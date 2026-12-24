@@ -45,6 +45,11 @@ public interface AuditoriaRepository extends JpaRepository<RegistroAuditoria,UUI
             + "order by a.criadoEm desc,a.id desc")
     Page<RegistroAuditoria> buscar(Instant de,Instant ate,boolean filtraUsuarios,Collection<UUID> usuarios,boolean sistema,
                                    boolean filtraAcoes,Collection<String> acoes,boolean filtraExceto,Collection<String> exceto,Busca b,Pageable pagina);
+    /** Eventos de um objeto (só ação, id e instante), do mais antigo ao mais novo; a consultoria sai do {@code @TenantId}. */
+    record Marco(String acao,UUID entidadeId,Instant quando) { }
+    @Query("select new br.com.treinos.api.auditoria.AuditoriaRepository$Marco(a.acao,a.entidadeId,a.criadoEm) from RegistroAuditoria a "
+            + "where a.entidade=:entidade and a.entidadeId in :ids and a.acao in :acoes order by a.criadoEm,a.id")
+    java.util.List<Marco> marcos(String entidade,Collection<UUID> ids,Collection<String> acoes);
     /** Nome do perfil de acesso do autor, com a consultoria explícita (só o nome; nunca as permissões). */
     @Query("select p.nome from Perfil p where p.id=:perfilId and p.consultoriaId=:consultoriaId")
     java.util.Optional<String> nomeDoPerfil(UUID perfilId,UUID consultoriaId);
