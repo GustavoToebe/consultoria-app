@@ -6,7 +6,10 @@ jest.mock('../tema/TemaProvider', () => ({
   useTema: () => ({ cores: require('../tema/tokens').ESCURO, fatorTexto: 1 }),
 }));
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
-jest.mock('./Campo', () => ({ Campo: () => null }));
+jest.mock('./Campo', () => ({
+  Campo: () => null, useAnunciarErro: () => undefined,
+  MensagemDeErro: ({ erro }: { erro: string }) => require('react').createElement(require('react-native').Text, null, erro),
+}));
 jest.mock('./Folha', () => ({ Folha: ({ children }: { children?: unknown }) => require('react').createElement(require('react-native').View, null, children) }));
 jest.mock('./Texto', () => ({
   Texto: ({ children }: { children?: unknown }) => require('react').createElement(require('react-native').Text, null, children),
@@ -70,6 +73,23 @@ describe('EscolhaSuspensa', () => {
     const estilo = RN.StyleSheet.flatten(botao().props.style({ pressed: false, hovered: false }));
     expect(estilo).toMatchObject({ backgroundColor: cores.superficie3, borderColor: cores.borda });
     expect(bolinhas()).toHaveLength(1);
+  });
+
+  it('sem escolha mostra o convite de quem chama ("Escolher") uma vez só; sem o convite, o "—" de sempre', () => {
+    const { raiz, botao } = montar({ rotulo: 'Posição', rotuloAcessivel: 'Posição da foto 2', valor: null, semEscolha: 'Escolher' });
+    expect(botao().props.accessibilityLabel).toBe('Posição da foto 2: Escolher.');
+    expect(raiz.root.findAllByType(RN.Text).some((t) => t.props.children === 'Escolher')).toBe(true);
+    expect(montar({ valor: null }).botao().props.accessibilityLabel).toBe('Tipo: —. Escolher.');
+  });
+
+  it('erro: borda de perigo, inválido, mensagem embaixo e na dica; sem erro não há marca nenhuma', () => {
+    const cores = require('../tema/tokens').ESCURO;
+    const { raiz, botao } = montar({ erro: 'Escolha a posição.' });
+    expect(RN.StyleSheet.flatten(botao().props.style({ pressed: false, hovered: false }))).toMatchObject({ borderColor: cores.perigo, borderWidth: 2 });
+    expect(botao().props['aria-invalid']).toBe(true);
+    expect(botao().props.accessibilityHint).toBe('Escolha a posição.');
+    expect(raiz.root.findAllByType(RN.Text).some((t) => t.props.children === 'Escolha a posição.')).toBe(true);
+    expect(montar().botao().props['aria-invalid']).toBeUndefined();
   });
 
   it('sem desabilitado, nada muda (sem dica e com o fundo do campo)', () => {

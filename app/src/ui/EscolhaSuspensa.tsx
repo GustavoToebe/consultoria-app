@@ -1,12 +1,12 @@
 import { Check, ChevronDown } from 'lucide-react-native';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type NativeSyntheticEvent, type StyleProp, type TextInput, type TextInputKeyPressEventData, type ViewStyle } from 'react-native';
 
 import { comDigitado, destaqueInicial, filtrarOpcoesSuspensas, moverDestaque, posicaoDaLista, VAO_DO_PAINEL, type OpcaoSuspensa } from '../dominio/escolhaSuspensa';
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, LARGURA_MENU_LATERAL, RAIO, RAIO_CONTROLE } from '../tema/tokens';
 import type { Ancora } from './Calendario';
-import { Campo } from './Campo';
+import { Campo, MensagemDeErro, useAnunciarErro } from './Campo';
 import { coresDoDesabilitado } from './desabilitado';
 import { Folha } from './Folha';
 import { sobre } from './sobre';
@@ -55,6 +55,12 @@ interface Props<T> {
   iconeDaOpcao?: (opcao: OpcaoSuspensa<T>) => ReactNode;
   /** Depois de escolher, o foco vai aqui em vez de voltar ao botão (o número, no `CampoDeTelefone`); o Esc continua voltando ao botão. */
   focarDepoisDeEscolher?: () => void;
+  /** Texto do botão enquanto nenhuma opção está escolhida ("Escolher"); padrão "—". */
+  semEscolha?: string;
+  /** Borda de erro e a mensagem embaixo do botão (quem usa deixa o campo numa coluna). */
+  erro?: string | null;
+  /** Para levar o foco ao botão (o primeiro campo que falta). */
+  ref?: Ref<{ focus: () => void } | null>;
 }
 
 const LARGURA_MINIMA = 300;
@@ -71,7 +77,7 @@ const ALTURA_DA_BUSCA = 92;
  */
 export function EscolhaSuspensa<T extends string | number | null>({
   rotulo, valor, opcoes, aoMudar, titulo, semBusca, rotuloDaBusca, textoVazio, digitado, linhasDoValor = 1, rotuloAcessivel, style, desabilitado, motivo, gatilho, rotuloFora,
-  iconeDaOpcao, focarDepoisDeEscolher,
+  iconeDaOpcao, focarDepoisDeEscolher, semEscolha, erro, ref,
 }: Props<T>) {
   const { cores } = useTema();
   const { width } = useWindowDimensions();
@@ -79,13 +85,22 @@ export function EscolhaSuspensa<T extends string | number | null>({
   const [aberta, setAberta] = useState<Ancora | 'folha' | null>(null);
   const botao = useRef<View>(null);
   const escolhida = opcoes.find((o) => o.valor === valor);
-  const texto = escolhida?.rotulo ?? '—';
+  const texto = escolhida?.rotulo ?? semEscolha ?? '—';
+  const convite = !escolhida && !!semEscolha;
+  const nome = rotuloAcessivel ?? rotulo;
   const inativo = coresDoDesabilitado(cores);
   const semCorte = useRotuloSemCorte(rotulo);
   const abrir = () => {
     if (width < LARGURA_MENU_LATERAL) setAberta('folha');
     else botao.current?.measureInWindow((x, y, w, h) => setAberta({ x, y, w, h }));
   };
+  const focar = () => {
+    if (Platform.OS !== 'web') return;
+    const no = botao.current as unknown as HTMLElement | null;
+    // Com `gatilho`, o `botao` é a caixa em volta do botão de quem chama: o foco vai ao botão de dentro.
+    (gatilho ? no?.querySelector<HTMLElement>('[role="button"],[role="tab"],button') : no)?.focus?.();
+  };
+  useImperativeHandle(ref, () => ({ focus: focar }));
   const fechar = (escolheu = false) => {
     setAberta(null);
     // O foco volta ao botão que abriu a lista (teclado e leitor de tela continuam de onde estavam), ou vai a quem chama pediu
@@ -94,11 +109,7 @@ export function EscolhaSuspensa<T extends string | number | null>({
       requestAnimationFrame(focarDepoisDeEscolher);
       return;
     }
-    if (Platform.OS === 'web') requestAnimationFrame(() => {
-      const no = botao.current as unknown as HTMLElement | null;
-      // Com `gatilho`, o `botao` é a caixa em volta do botão de quem chama: o foco volta ao botão de dentro.
-      (gatilho ? no?.querySelector<HTMLElement>('[role="button"],[role="tab"],button') : no)?.focus?.();
-    });
+    if (Platform.OS === 'web') requestAnimationFrame(focar);
   };
   return (
     <>
@@ -106,14 +117,16 @@ export function EscolhaSuspensa<T extends string | number | null>({
         ref={botao}
         collapsable={false}
         accessibilityRole="button"
-        accessibilityLabel={`${rotuloAcessivel ?? rotulo}: ${texto}. Escolher.`}
+        accessibilityLabel={convite ? `${nome}: ${texto}.` : `${nome}: ${texto}. Escolher.`}
         accessibilityState={{ expanded: !!aberta, disabled: !!desabilitado }}
-        accessibilityHint={desabilitado ? motivo : undefined}
+        accessibilityHint={desabilitado ? motivo : erro ?? undefined}
+        aria-invalid={erro ? true : undefined}
         aria-haspopup="listbox"
         disabled={desabilitado}
         onPress={abrir}
         style={(estado) => [estilos.botao, rotuloFora ? estilos.botaoSoValor : null, desabilitado ? { borderColor: inativo.borda, backgroundColor: inativo.fundo }
-          : { borderColor: cores.bordaCampo, backgroundColor: sobre(estado) ? cores.sobre : cores.campo }, style]}>
+          : { borderColor: cores.bordaCampo, backgroundColor: sobre(estado) ? cores.sobre : cores.campo },
+          erro && !desabilitado ? [estilos.comErro, { borderColor: cores.perigo }] : null, style]}>
         <View style={estilos.textos}>
           {rotuloFora ? null : <View onLayout={semCorte.aoMedir}><Texto variante="pequeno">{semCorte.texto}</Texto></View>}
           {escolhida?.cor ? (
@@ -121,10 +134,11 @@ export function EscolhaSuspensa<T extends string | number | null>({
               <Bolinha cor={escolhida.cor} />
               <Texto style={[estilos.valor, estilos.encolhe]} cor={desabilitado ? inativo.texto : undefined} numberOfLines={linhasDoValor}>{texto}</Texto>
             </View>
-          ) : <Texto style={[estilos.valor, rotuloFora ? estilos.valorComRotuloFora : null]} cor={desabilitado ? inativo.texto : undefined} numberOfLines={linhasDoValor}>{texto}</Texto>}
+          ) : <Texto style={[estilos.valor, rotuloFora ? estilos.valorComRotuloFora : null]} cor={desabilitado ? inativo.texto : convite ? cores.textoSuave : undefined} numberOfLines={linhasDoValor}>{texto}</Texto>}
         </View>
         <ChevronDown size={18} color={cores.textoSuave} strokeWidth={2} />
       </Pressable>}
+      {erro ? <ErroDaEscolha erro={erro} nome={nome} /> : null}
       {aberta ? (
         <Lista ancora={aberta === 'folha' ? null : aberta} rotulo={titulo ?? rotulo} valor={valor} opcoes={opcoes} aoFechar={() => fechar()}
           semBusca={!!semBusca} rotuloDaBusca={rotuloDaBusca ?? 'Buscar campo'} textoVazio={textoVazio ?? 'Nenhum campo encontrado.'} digitado={digitado}
@@ -132,6 +146,11 @@ export function EscolhaSuspensa<T extends string | number | null>({
       ) : null}
     </>
   );
+}
+
+function ErroDaEscolha({ erro, nome }: { erro: string; nome: string }) {
+  useAnunciarErro(erro, nome);
+  return <View style={estilos.erro}><MensagemDeErro erro={erro} /></View>;
 }
 
 /** Chama o `gatilho` dentro de um componente (os `props` chegam por JSX, sem passar o `ref` a uma função na render). */
@@ -287,6 +306,9 @@ const estilos = StyleSheet.create({
     borderWidth: 1,
     borderRadius: RAIO_CONTROLE,
   },
+  // Borda de 2 px, como no `Campo`: o respiro cede 1 px e nada mexe.
+  comErro: { borderWidth: 2, paddingHorizontal: espaco(1.5) - 1, paddingVertical: espaco(0.5) - 1 },
+  erro: { marginTop: espaco(0.5) },
   // Só o valor (o rótulo fora): a altura de um campo, para ficar igual aos outros da linha.
   botaoSoValor: { minHeight: ALVO_TOQUE },
   textos: { flex: 1, gap: 1 },
