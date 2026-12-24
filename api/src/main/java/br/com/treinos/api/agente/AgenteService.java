@@ -83,7 +83,7 @@ public class AgenteService {
             "(?i)[ \\t]*(?:[(\\[`]\\s*ref-\\d+(?:\\s*,\\s*ref-\\d+)*\\s*[)\\]`]|\\bref-\\d+\\b)");
     /** "[3]", "[1, 2]": número de citação é o servidor que escreve. */
     private static final Pattern NUMERO_DE_CITACAO =
-            Pattern.compile("[ \\t]*\\[\\s*\\d{1,3}(?:\\s*[,;–-]\\s*\\d{1,3})*\\s*]");
+            Pattern.compile("[ \\t]*\\[\\s*\\d{1,3}(?:\\s*[,;]\\s*\\d{1,3})*\\s*]"); // "[8-12]" é faixa de repetições, fica
     /** Ferramentas por rodada: o resto recebe erro (todo tool_use precisa de um resultado) sem ser executado. */
     static final int FERRAMENTAS_MAXIMAS_POR_RODADA = 8;
     static final String TEXTO_SEM_SALDO = "Parei aqui: os créditos de IA da consultoria acabaram.";
@@ -332,7 +332,7 @@ public class AgenteService {
                     revogado = true;
                     break;
                 }
-                mensagens.addObject().put("role", "assistant").set("content", r.conteudo());
+                mensagens.addObject().put("role", "assistant").set("content", semTextoEmBranco(r.conteudo()));
                 mensagens.addObject().put("role", "user").set("content", executarFerramentas(r.conteudo(), ctx));
             }
             // antes de gravar e devolver a resposta
@@ -347,6 +347,7 @@ public class AgenteService {
         }
 
         if (falhou) {
+            ctx.citacoes().clear(); // o texto fixo da falha não cita nada
             // sem nenhuma rodada concluída o provedor não consumiu nada: devolve tudo. Com rodadas já consumidas (a falha veio depois,
             // por tempo ou rede), cobra só o que elas custaram: o provedor já nos cobrou por elas.
             concluir(turno, TEXTO_DA_FALHA, gasto.signum() == 0, ctx, AgenteMensagem.Resultado.FALHA, inicio, gasto.add(classificacao));
@@ -361,7 +362,8 @@ public class AgenteService {
             entregue = TEXTO_SEM_RESPOSTA;
             resultado = AgenteMensagem.Resultado.SEM_RESPOSTA;
         } else if (resultado == AgenteMensagem.Resultado.RESPONDIDA) {
-            bloqueio = ValidadorDaResposta.motivoDoBloqueio(entregue, texto, ctx.previa() != null);
+            // sem os números: "frase. [1] Outra" não pode virar uma frase só
+            bloqueio = ValidadorDaResposta.motivoDoBloqueio(NUMERO_DE_CITACAO.matcher(entregue).replaceAll(""), texto, ctx.previa() != null);
             if (bloqueio != null) {
                 // a prévia é montada e conferida à parte: bloquear o texto não a perde
                 entregue = ctx.previa() != null ? TEXTO_BLOQUEADA_COM_PREVIA
@@ -447,11 +449,12 @@ public class AgenteService {
     private ArrayNode mensagensIniciais(List<AgenteMensagem> historico, String texto, UUID alunoEmFoco, ContextoDoAgente ctx) {
         ArrayNode ms = json.createArrayNode();
         for (AgenteMensagem m : historico) {
-            if (m.getTexto().isBlank()) continue; // turno que falhou antes de responder
             boolean daPessoa = AgenteMensagem.USUARIO.equals(m.getPapel());
             // os números das respostas antigas não voltam: nesta mensagem não apontam para nada
+            String escrito = daPessoa ? m.getTexto() : NUMERO_DE_CITACAO.matcher(m.getTexto()).replaceAll("");
+            if (escrito.isBlank()) continue; // turno que falhou antes de responder (a API recusa conteúdo vazio)
             ms.addObject().put("role", daPessoa ? "user" : "assistant")
-                    .put("content", daPessoa ? m.getTexto() : NUMERO_DE_CITACAO.matcher(m.getTexto()).replaceAll(""));
+                    .put("content", escrito);
         }
         String foco = alunoEmFoco == null ? "" : "[Aluno em foco: " + ctx.referencias().de(alunoEmFoco) + "]\n";
         // preferência é dado, não instrução: vai aqui, envelopada, e nunca no system
@@ -488,6 +491,16 @@ public class AgenteService {
             if (r.erro()) res.put("is_error", true);
         }
         return resultados;
+    }
+
+    /** A API recusa bloco de texto só com espaço quando a resposta volta no turno, e com citação o texto vem fatiado. */
+    private static ArrayNode semTextoEmBranco(ArrayNode conteudo) {
+        ArrayNode limpo = conteudo.deepCopy();
+        for (int i = limpo.size() - 1; i >= 0; i--) {
+            JsonNode b = limpo.get(i);
+            if ("text".equals(b.path("type").asText("")) && b.path("text").asText("").isBlank()) limpo.remove(i);
+        }
+        return limpo;
     }
 
     private static boolean pedePlano(ArrayNode conteudo) {

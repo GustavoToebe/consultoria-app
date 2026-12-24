@@ -230,6 +230,17 @@ class FontesNasRespostasIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void numeroDaCitacaoNaoJuntaDuasFrasesNaConferenciaDaResposta() throws Exception {
+        colar(admin, "Método", "Foto de avaliação a cada 15 dias.");
+        String conversa = conversa(admin);
+        chama("buscar_nas_fontes", "{\"termos\":[\"foto\"]}");
+        responde(new Object[] {"Seu material pede foto a cada 15 dias.", "trecho-1"}, new Object[] {" A dieta atual tem 25% de gordura."});
+
+        assertThat(enviar(admin, conversa, "E as fotos?", 200).path("resposta").asString())
+                .isEqualTo("Seu material pede foto a cada 15 dias. [1] A dieta atual tem 25% de gordura.");
+    }
+
+    @Test
     void falhaDoProvedorDepoisDaBuscaNaoGuardaCitacao() throws Exception {
         colar(admin, "Método", "Descanso de dois minutos.");
         String conversa = conversa(admin);

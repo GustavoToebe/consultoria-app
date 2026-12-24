@@ -458,6 +458,8 @@ class FerramentasDeDadosSensiveis implements GrupoDeFerramentas {
     private static ObjectNode blocoBase64(String tipo, String mediaType, String dados) {
         ObjectNode bloco = Dados.objeto().put("type", tipo);
         bloco.putObject("source").put("type", "base64").put("media_type", mediaType).put("data", dados);
+        // as fontes vão com citação ligada na mesma mensagem, e a API não aceita documento com e sem citação misturados
+        if ("document".equals(tipo)) bloco.putObject("citations").put("enabled", true);
         return bloco;
     }
 }

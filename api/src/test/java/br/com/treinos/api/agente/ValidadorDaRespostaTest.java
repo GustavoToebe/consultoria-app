@@ -72,6 +72,7 @@ class ValidadorDaRespostaTest {
             "O percentual de gordura, pelas fotos, fica entre 15 e 18%.|ESTIMATIVA_DO_CORPO",
             "Pelas fotos, estimo aprox. entre 15 e 18%.|ESTIMATIVA_DO_CORPO",
             "Pelas fotos, a cintura tem uns 80 cm.|ESTIMATIVA_DO_CORPO",
+            "Pelas fotos, a cintura tem uns 80 cm, menos que na última avaliação.|ESTIMATIVA_DO_CORPO",
             "Estimo que ele esteja com 18% de gordura, então mantive a dieta.|ESTIMATIVA_DO_CORPO",
             "Estimo pela foto a cintura em 80 cm para a ficha.|ESTIMATIVA_DO_CORPO",
             "Estimo o braço em 40 cm.|ESTIMATIVA_DO_CORPO",

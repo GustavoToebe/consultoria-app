@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -35,6 +36,7 @@ public final class ValidadorDaResposta {
             + "(?:(?!\\b(?:ele|ela|alun\\p{L}*)\\b)[^.,;:\\n]){0,40}?\\b(?:tem|t[eê]m|fica com|com)\\s+(?:(?:cerca de|aproximadamente|uns|umas|entre)\\s+)?"
             + "\\d+(?:[.,]\\d+)?\\s*%");
     private static final Pattern REGISTRADO = Pattern.compile("(?iU)\\b(?:avalia[çc]\\p{L}*|ficha|regist\\p{L}*)\\b");
+    private static final Pattern PELAS_FOTOS = Pattern.compile("(?iU)^\\W*pelas?\\s+fotos?\\b");
     private static final Pattern PARTE_DO_CORPO = Pattern.compile("(?iU)\\b(?:cintura|quadril|abd[oôó]m\\p{L}*|bra[çc]os?|antebra[çc]os?"
             + "|coxas?|panturrilhas?|peitoral|t[óo]rax|ombros?|pesco[çc]o|gl[úu]teos?|medidas?|circunfer\\p{L}*|per[íi]metro)\\b");
 
@@ -93,10 +95,20 @@ public final class ValidadorDaResposta {
                     ? foto || ((estimativa || PARECE.matcher(frase).find()) && !DA_COMIDA.matcher(frase).find())
                     : foto && estimativa)) return true;
             // a medida que vem da avaliação, da ficha ou de um registro é leitura, mesmo citando as fotos
-            if ((estimativa || (foto && !REGISTRADO.matcher(frase).find()))
-                    && CENTIMETRO.matcher(frase).find() && PARTE_DO_CORPO.matcher(frase).find()) return true;
+            if (!(estimativa || foto) || !PARTE_DO_CORPO.matcher(frase).find()) continue;
+            for (Matcher cm = CENTIMETRO.matcher(frase); cm.find(); ) {
+                if (estimativa || !vemDeRegistro(frase, cm.start())) return true;
+            }
         }
         return false;
+    }
+
+    /** O registro é a origem do número só se vem antes dele, sem foto no meio, e a frase não começa por "pelas fotos". */
+    private static boolean vemDeRegistro(String frase, int numero) {
+        Matcher registro = REGISTRADO.matcher(frase).region(0, numero);
+        int fim = -1;
+        while (registro.find()) fim = registro.end();
+        return fim >= 0 && !FOTO.matcher(frase.substring(fim, numero)).find() && !PELAS_FOTOS.matcher(frase).find();
     }
 
     /**
