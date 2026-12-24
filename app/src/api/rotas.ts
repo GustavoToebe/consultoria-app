@@ -63,6 +63,8 @@ import type {
   AceiteInscricao,
   AprovacaoResponse,
   AprovarInscricaoRequest,
+  OfertaDoLink,
+  SalvarOfertaRequest,
   CampoDaInscricao,
   AcaoDaMensagem,
   AlterarInscricaoRequest,
@@ -151,7 +153,9 @@ import type {
   Alimento,
   AlimentoRequest,
   FatoresDoAlimento,
+  AcessoDoAluno,
   AlunoDetalhe,
+  OrigemDoPrazo,
   EmailDeAcessoAlterado,
   AlunoRequest,
   MeusDadosRequest,
@@ -514,6 +518,17 @@ export const salvarQuestionario = (
     metodo: "PUT",
     corpo,
   });
+export const ofertaDoLink = (questionarioId: string) =>
+  requisicao<OfertaDoLink>(`/questionarios/${seg(questionarioId)}/link/oferta`);
+export const salvarOfertaDoLink = (questionarioId: string, corpo: SalvarOfertaRequest) =>
+  requisicao<OfertaDoLink>(`/questionarios/${seg(questionarioId)}/link/oferta`, { metodo: "PUT", corpo });
+
+/** Prazo de acesso do aluno (`ALUNO_LER` lê; `ALUNO_CONVITE` muda). Nunca gera cobrança. */
+export const acessoDoAlunoAte = (alunoId: string) =>
+  requisicao<AcessoDoAluno>(`/alunos/${seg(alunoId)}/acesso-ate`);
+export const definirPrazoDeAcesso = (alunoId: string, corpo: { ate: string | null; origem: OrigemDoPrazo | null }) =>
+  requisicao<AcessoDoAluno>(`/alunos/${seg(alunoId)}/acesso-ate`, { metodo: "PUT", corpo });
+
 export const publicarQuestionario = (
   id: string,
   versao: number,
@@ -1687,6 +1702,13 @@ export const alterarMarca = (dados: {
     corpo: dados,
   });
 
+/** "Alunos anotam aquecimento e feeder", o padrão da consultoria. Pede a permissão de editar metodologias, não a da marca. */
+export const alterarAlunosAnotamAquecimento = (alunosAnotamAquecimento: boolean) =>
+  requisicao<unknown>("/consultoria/alunos-anotam-aquecimento", {
+    metodo: "PUT",
+    corpo: { alunosAnotamAquecimento },
+  });
+
 /** `arquivo`: FormData já montado (web: File; nativo: objeto com bytes(), `anexarArquivoDoAparelho`). */
 export const enviarLogo = (arquivo: FormData) =>
   requisicao<Marca>("/consultoria/marca/logo", {
@@ -2132,6 +2154,15 @@ export const guardarPlacasDoAluno = (
     `/aluno/placas/${seg(exercicioId)}`,
     { metodo: "PUT", corpo },
   );
+/** Aluno: os aparelhos dele, com a versão e a última montagem de cada exercício. */
+export const aparelhosDoAluno = () =>
+  requisicao<import("../dominio/aparelhoSincronizado").AparelhoDoServidor[]>("/aluno/aparelhos");
+/** Aluno: edições do cadastro de aparelhos (até 100). Reenviar o mesmo não duplica; versão antiga e diferente volta `CONFLITO`. */
+export const enviarAparelhosDoAluno = (aparelhos: import("../dominio/aparelhoSincronizado").EdicaoDoAparelho[]) =>
+  requisicao<{ resultados: import("../dominio/aparelhoSincronizado").ResultadoDoAparelho[] }>("/aluno/aparelhos", {
+    metodo: "POST",
+    corpo: { aparelhos },
+  });
 /** Treinador (`REGISTRO_LER`): a escolha e o peso da placa dos exercícios do aluno. */
 export const placasDoAlunoParaTreinador = (alunoId: string) =>
   requisicao<import("./tipos").PlacasDoExercicio[]>(
@@ -2521,21 +2552,16 @@ export const validarPlano = (tipo: TipoPlano, id: string) =>
     metodo: "POST",
   });
 
-/**
- * `liberacao` (bloco E): `{}` = libera na hora e avisa o aluno (o padrão da API); ver `api/liberacaoDePlano.ts`.
- * `mensagemDoAgente`: o clique veio de um cartão do assistente; só muda o rótulo da auditoria.
- */
+/** `liberacao` (bloco E): `{}` = libera na hora e avisa o aluno (o padrão da API); ver `api/liberacaoDePlano.ts`. */
 export const publicarPlano = <C>(
   tipo: TipoPlano,
   id: string,
   versao: number,
   confirmarAvisos: boolean,
   liberacao: CorpoDaLiberacao = {},
-  mensagemDoAgente?: string,
 ) =>
   requisicao<PlanoDetalhe<C>>(`/${seg(prefixo(tipo))}/${seg(id)}/publicar`, {
     metodo: "POST",
-    cabecalhos: mensagemDoAgente ? { "X-Treinos-Agente-Mensagem": mensagemDoAgente } : undefined,
     corpo: { versao, confirmarAvisos, ...liberacao },
   });
 
@@ -3564,15 +3590,15 @@ export const marcarTodasNotificacoesLidas = () =>
 // ---- Assistente de IA do treinador (só com `agenteHabilitado` e AGENTE_USAR; desligado, 503 `AGENTE_INDISPONIVEL`) ----
 
 /** Sem repetição na troca de versão: cada envio cria conversa ou edita rascunho, e repetir faria duas vezes. */
-export const criarConversaDoAgente = (alunoContextoId: string | null, sinal?: AbortSignal) =>
-  requisicao<{ id: string }>("/agente/conversas", { metodo: "POST", corpo: { alunoContextoId }, semRepetir: true, sinal });
+export const criarConversaDoAgente = (alunoId: string | null, sinal?: AbortSignal) =>
+  requisicao<{ id: string }>("/agente/conversas", { metodo: "POST", corpo: { alunoId }, semRepetir: true, sinal });
 /** As da própria pessoa, as mais recentes primeiro (até 50). */
 export const conversasDoAgente = () =>
   requisicao<import("./tipos").ResumoDaConversa[]>("/agente/conversas");
 export const conversaDoAgente = (id: string) =>
   requisicao<import("./tipos").ConversaDoAgente>(`/agente/conversas/${seg(id)}`);
 /** A resposta chega inteira (sem fluxo): o servidor trabalha até 90 s, então o prazo aqui é maior que o dele. */
-export const enviarAoAgente = (conversaId: string, corpo: { texto: string; alunoContextoId: string | null }, sinal?: AbortSignal) =>
+export const enviarAoAgente = (conversaId: string, corpo: { texto: string }, sinal?: AbortSignal) =>
   requisicao<import("./tipos").RespostaDoAgente>(`/agente/conversas/${seg(conversaId)}/mensagens`, {
     metodo: "POST",
     corpo,
@@ -3585,34 +3611,18 @@ export const saldoDoAgente = () =>
 export const desfazerAlteracaoDoAgente = (id: string) =>
   requisicao<import("./tipos").AlteracaoDoAgente>(`/agente/alteracoes/${seg(id)}/desfazer`, { metodo: "POST", semRepetir: true });
 
-// Ações sensíveis: 404 para quem não é dono da proposta.
+// Proposta de alteração no rascunho: 404 para quem não é dono dela. Confirmar não leva corpo (aplica o que a prévia mostrou).
 export const propostaDoAgente = (id: string) =>
-  requisicao<import("./tipos").AcaoDoAgente>(`/agente/propostas/${seg(id)}`);
-export const recusarPropostaDoAgente = (id: string) =>
-  requisicao<import("./tipos").AcaoDoAgente>(`/agente/propostas/${seg(id)}/recusar`, { metodo: "POST", semRepetir: true });
-/** Primeira confirmação: a proposta relida. Pode repetir até a segunda. */
+  requisicao<import("./tipos").PropostaDoPlano>(`/agente/propostas/${seg(id)}`);
 export const confirmarPropostaDoAgente = (id: string) =>
-  requisicao<import("./tipos").AcaoDoAgente>(`/agente/propostas/${seg(id)}/confirmar`, { metodo: "POST", corpo: { etapa: 1 }, semRepetir: true });
-/** Segunda confirmação: devolve a requisição que `executarAcaoDoAgente` faz. `nomeDigitado` só com `exigeNome`. */
-export const reconfirmarPropostaDoAgente = (id: string, nomeDigitado?: string) =>
-  requisicao<{ requisicao: import("./tipos").RequisicaoDaAcao }>(`/agente/propostas/${seg(id)}/confirmar`, { metodo: "POST", corpo: { etapa: 2, nomeDigitado }, semRepetir: true });
-/**
- * A ação confirmada duas vezes, na rota comum e com a permissão da pessoa. Sai UMA vez: não repete na troca de versão nem
- * depois de renovar a sessão (a segunda confirmação acabou de passar com o mesmo token).
- */
-export const executarAcaoDoAgente = (propostaId: string, r: import("./tipos").RequisicaoDaAcao) =>
-  requisicao<unknown>(r.caminho, {
-    metodo: r.metodo,
-    corpo: r.corpo ?? undefined,
-    cabecalhos: { "X-Treinos-Agente-Proposta": propostaId },
-    semRepetir: true,
-    semRenovar: true,
-  });
+  requisicao<import("./tipos").PropostaDoPlano>(`/agente/propostas/${seg(id)}/confirmar`, { metodo: "POST", semRepetir: true });
+export const recusarPropostaDoAgente = (id: string) =>
+  requisicao<import("./tipos").PropostaDoPlano>(`/agente/propostas/${seg(id)}/recusar`, { metodo: "POST", semRepetir: true });
 
 export const identidadeDoAgente = () =>
   requisicao<import("./tipos").IdentidadeDoAgente>("/agente/configuracao");
-/** MARCA_ALTERAR. */
-export const salvarIdentidadeDoAgente = (corpo: Pick<import("./tipos").IdentidadeDoAgente, "nome" | "estiloAvatar" | "tom">) =>
+/** MARCA_ALTERAR. O nome é "Over" para todos, e a API ignora o que vier. */
+export const salvarIdentidadeDoAgente = (corpo: Pick<import("./tipos").IdentidadeDoAgente, "tom">) =>
   requisicao<import("./tipos").IdentidadeDoAgente>("/agente/configuracao", { metodo: "PUT", corpo });
 
 /** TREINO_ALTERAR, DIETA_ALTERAR ou MARCA_ALTERAR. */

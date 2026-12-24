@@ -6,6 +6,7 @@ import { RAIO_CONTROLE } from '../src/tema/tokens';
 import { ALUNO_ID, BIBLIOTECA, PLANO_ID, planoDetalhe } from './editor-inspetor.dados';
 import { tocarNaBarra } from './barra-do-editor-apoio';
 import { segmentoDoModo } from './modo-simples.dados';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Topo do editor de treino do aluno (pedido de 09/12, faixa de estado desfeita em 10/12):
@@ -68,7 +69,7 @@ async function abrir(page: Page, comProblema: boolean) {
   return api;
 }
 
-const caixa = async (l: Locator) => (await l.boundingBox())!;
+const caixa = async (l: Locator) => (await caixaParada(l))!;
 const centro = (c: { y: number; height: number }) => c.y + c.height / 2;
 /** Mesma linha (o centro vertical) e, com `mesmaAltura`, a mesma altura; 1 px de folga de arredondamento. */
 async function alinhados(itens: Locator[], mesmaAltura = true) {

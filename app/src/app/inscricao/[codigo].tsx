@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
-import { ChevronLeft, CircleCheck, Pencil } from 'lucide-react-native';
+import { Check, ChevronLeft, CircleCheck, Pencil } from 'lucide-react-native';
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, BackHandler, findNodeHandle, Platform, StyleSheet, View, type TextInput } from 'react-native';
 
@@ -76,6 +76,8 @@ import { useCarregar } from '../../ui/useCarregar';
 import { useSemFragmentoNoEndereco } from '../../ui/useSemFragmentoNoEndereco';
 import { useVerificacaoHumana } from '../../ui/useVerificacaoHumana';
 import { VerificacaoHumana } from '../../ui/VerificacaoHumana';
+import { linhasDaOferta } from '../../dominio/prazoDeAcesso';
+import { ListaComIcones } from '../../ui/ListaComIcones';
 
 /**
  * Inscrição pública pelo link da consultoria (`/inscricao/<codigo>`), sem conta: nome e WhatsApp sempre, os campos fixos
@@ -303,10 +305,10 @@ export default function Inscricao() {
     let falha: unknown;
     try {
       const resposta = await enviarInscricao(codigo,
-        corpoDaInscricao(dados, !!texto && ciencia, token, pagina.dados?.textoVersao ?? null, origemLink, visiveis,
+        { ofertaVersao: pagina.dados?.oferta?.versao, ...corpoDaInscricao(dados, !!texto && ciencia, token, pagina.dados?.textoVersao ?? null, origemLink, visiveis,
           perguntas ? { versaoId: perguntas.versaoId, respostas: modelo ? respostasDaPagina(modelo, doEnvio) : {} } : null,
           indicacaoGuardada(guardaDaGuia()), planoDoEnvio(planoEscolhido),
-          textoDoOutroDoEnvio(planoEscolhido, textoDoOutroPlano, !!doPlano)));
+          textoDoOutroDoEnvio(planoEscolhido, textoDoOutroPlano, !!doPlano)) });
       apagarIndicacao(guardaDaGuia());
       setRecebida(resposta.mensagem);
       if (resposta.proximoQuestionarioCodigo) setProximoCodigo(resposta.proximoQuestionarioCodigo);
@@ -318,6 +320,13 @@ export default function Inscricao() {
         setCiencia(false);
         pagina.recarregar();
         setErro('O texto da consultoria mudou. Leia o texto novo, marque a ciência e envie de novo.');
+        setCampos({});
+        return;
+      }
+      if (codigoApi(e) === 'OFERTA_ALTERADA') {
+        // A consultoria mudou a oferta do link: mostra a nova antes de a pessoa enviar. O digitado fica.
+        pagina.recarregar();
+        setErro('A oferta deste link mudou. Confira o que está incluído e envie de novo.');
         setCampos({});
         return;
       }
@@ -405,6 +414,14 @@ export default function Inscricao() {
   // Seções do cartão, na ordem: cada uma com subtítulo e divisória (nunca cartão dentro do cartão).
   // `solta`: o conteúdo já traz as próprias seções (as perguntas do treinador) e entra no cartão sem outra casca.
   const secoes: { chave: string; titulo?: string; descricao?: string; solta?: boolean; conteudo: ReactNode }[] = [];
+  // Oferta do link (V248): o que a pessoa recebe, quanto custa, quando é cobrada e até quando vale, antes de ela preencher.
+  const oferta = pagina.dados.oferta;
+  if (naParte1 && oferta) {
+    secoes.push({
+      chave: 'oferta', titulo: oferta.categoria || 'O que está incluído', descricao: oferta.descricao ?? undefined,
+      conteudo: <ListaComIcones itens={linhasDaOferta(oferta).map((texto) => ({ icone: Check, texto }))} />,
+    });
+  }
   if (naParte1) {
     secoes.push({
       chave: 'contato', titulo: duasPartes ? undefined : PARTES[0], conteudo: <>

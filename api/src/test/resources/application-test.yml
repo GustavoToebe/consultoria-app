@@ -91,6 +91,8 @@ treinos:
     claude-api-key: chave-ficticia-de-teste
     franquia-mensal-padrao: 5
     retencao-agendada: false
+    # igual ao modelo da conversa = sem troca: os roteiros contam uma chamada por resposta. AgenteDadosSensiveisIntegrationTest liga.
+    modelo-de-plano: claude-haiku-5-5
   # Cardio intervalado ligado na suíte; o modo desligado tem a sua classe (CardioIntervaladoDesligadoIntegrationTest).
   cardio:
     intervalado-habilitado: true

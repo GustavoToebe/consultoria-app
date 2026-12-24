@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { ConfiguracaoInscricao } from '../src/api/inscricoesTipos';
 import { erroApi, json, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { CODIGO, rotasDaTela } from './inscricoes-falsas';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Folha "Configurar o link de inscrição" de Interessados, reorganizada em 07/12: seções com título (Recebimento, Texto de
@@ -42,7 +43,7 @@ async function abrir(page: Page, largura: number, config: ConfiguracaoInscricao 
 }
 
 const rodapeDe = (folha: Locator) => folha.locator('[data-rodape-da-folha]');
-const altura = async (l: Locator) => (await l.boundingBox())?.height ?? 0;
+const altura = async (l: Locator) => (await caixaParada(l))?.height ?? 0;
 
 for (const largura of [1280, 1920, 2560]) {
   test.describe(`${largura}px`, () => {
@@ -62,11 +63,11 @@ for (const largura of [1280, 1920, 2560]) {
       await expect(rodape.getByRole('button')).toHaveCount(2);
       await expect(rodape.getByRole('button', { name: 'Cancelar' })).toBeVisible();
       await expect(rodape.getByRole('button', { name: 'Gerar novo link' })).toHaveCount(0);
-      const caixaDoRodape = await rodape.boundingBox();
+      const caixaDoRodape = await caixaParada(rodape);
       expect((caixaDoRodape?.y ?? 0) + (caixaDoRodape?.height ?? 0)).toBeLessThanOrEqual(1000);
 
       // Folha centralizada no monitor, sem rolagem lateral da página.
-      const caixa = await folha.boundingBox();
+      const caixa = await caixaParada(folha);
       expect(Math.abs((caixa?.x ?? 0) + (caixa?.width ?? 0) / 2 - largura / 2)).toBeLessThanOrEqual(2);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
@@ -98,8 +99,8 @@ for (const largura of [1280, 1920, 2560]) {
       const { folha } = await abrir(page, largura);
       const perguntar = folha.getByRole('switch', { name: 'Perguntar o plano' });
       const preco = folha.getByRole('switch', { name: 'Mostrar o preço dos planos' });
-      const xPergunta = (await folha.getByText('Perguntar o plano', { exact: true }).boundingBox())?.x ?? 0;
-      const xPreco = (await folha.getByText('Mostrar o preço dos planos', { exact: true }).boundingBox())?.x ?? 0;
+      const xPergunta = (await caixaParada(folha.getByText('Perguntar o plano', { exact: true })))?.x ?? 0;
+      const xPreco = (await caixaParada(folha.getByText('Mostrar o preço dos planos', { exact: true })))?.x ?? 0;
       expect(xPreco - xPergunta).toBeGreaterThanOrEqual(16);
       await expect(preco).toBeEnabled();
       await perguntar.click();

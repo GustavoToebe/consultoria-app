@@ -60,6 +60,8 @@ for (const { largura, escuro } of [{ largura: 1280, escuro: false }, { largura: 
     await expect(page.getByText('50 kg × 10')).toBeVisible();
     await expect(page.getByText('Por fazer')).toBeVisible();
     await expect(page.getByText('(11) 90000-0000')).toBeVisible();
+    // O relógio falso congela a entrada da folha: avança antes da captura.
+    await page.clock.runFor(1_000);
     await page.screenshot({ path: info.outputPath(`detalhe-${largura}.png`) });
     // Nada sai sozinho: abrir o detalhe e o contato só lê.
     expect(api.pedidos.filter((p) => p.metodo !== 'GET' && !p.caminho.startsWith('/auth/') && !p.caminho.includes('preferencias'))).toEqual([]);

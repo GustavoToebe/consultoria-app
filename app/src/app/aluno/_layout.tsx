@@ -25,6 +25,7 @@ import { baixarImagemDoAluno } from '../../api/rotas';
 import { useAnamnese } from '../../aluno/anamnese/useAnamnese';
 import { FinanceiroDoAlunoProvider, useFinanceiroDoAluno } from '../../aluno/financeiro/FinanceiroDoAlunoProvider';
 import { TelaAcessoPausado } from '../../aluno/financeiro/TelaAcessoPausado';
+import { TelaAcessoEncerrado } from '../../aluno/TelaAcessoEncerrado';
 import { CompromissosDoAlunoProvider, useCompromissosDoAluno } from '../../aluno/compromissos/CompromissosDoAlunoProvider';
 import { itemDoContrato, temAvisoDeCompromisso } from '../../dominio/paraFazer';
 import { ContratosDoAlunoProvider, useContratosDoAluno } from '../../aluno/contratos/ContratosDoAlunoProvider';
@@ -55,7 +56,7 @@ const ITENS: ItemMenu[] = [
 ];
 
 export default function LayoutAluno() {
-  const { usuario, acessoPausado, contratoPendenteVencido } = useSessao();
+  const { usuario, acessoPausado, acessoEncerrado, contratoPendenteVencido } = useSessao();
   // A trava do contrato vem antes da pausa por atraso (D21) e fica DENTRO do AlunoProvider, para a fila continuar enviando (D19).
   const tela = situacaoDaTrava({ contratoPendenteVencido, acessoPausado }).tela;
   const travado = tela === 'contrato';
@@ -65,6 +66,9 @@ export default function LayoutAluno() {
         tela === 'pausa' ? (
           // Acesso pausado por atraso: bloqueio total antes do AlunoProvider (não lê SQLite/localStorage nem sincroniza).
           <TelaAcessoPausado />
+        ) : tela === 'nenhuma' && acessoEncerrado ? (
+          // Teste ou liberação terminou: a mesma ordem do servidor (contrato, atraso, prazo).
+          <TelaAcessoEncerrado origem={acessoEncerrado} />
         ) : (
           // Um provedor por usuário: trocar de conta nunca mistura registros.
           <AlunoProvider key={usuario.id} usuarioId={usuario.id}>

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { obterExtratoDeXp } from '../../api/gamificacao';
-import type { PaginaDoExtrato } from '../../api/gamificacaoTipos';
+import type { ModoDaGamificacao, PaginaDoExtrato } from '../../api/gamificacaoTipos';
 import { dataParaTela } from '../../dominio/formatos';
 import { textoDoLancamento, textoDoXp } from '../../dominio/gamificacao';
 import { useTema } from '../../tema/TemaProvider';
@@ -15,8 +15,8 @@ import { MensagemErro, Vazio } from '../../ui/Estados';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
 
-/** De onde veio cada XP, do mais novo para o mais antigo, em páginas. */
-export function ExtratoDeXp() {
+/** De onde veio cada XP, do mais novo para o mais antigo, em páginas; na temporada, só o dela (a API filtra). */
+export function ExtratoDeXp({ modo }: { modo: ModoDaGamificacao }) {
   const { cores } = useTema();
   const primeira = useCarregar('extrato-de-xp', () => obterExtratoDeXp(0));
   const [mais, setMais] = useState<PaginaDoExtrato[]>([]);
@@ -30,7 +30,7 @@ export function ExtratoDeXp() {
   }
   const paginas = [primeira.dados, ...mais];
   const itens = paginas.flatMap((p) => p.itens);
-  if (!itens.length) return <Vazio texto="Seu primeiro XP vem no próximo treino concluído." />;
+  if (!itens.length) return <Vazio texto={`Seu primeiro XP${modo === 'TEMPORADA' ? ' da temporada' : ''} vem no próximo treino concluído.`} />;
   const verMais = async () => {
     setBuscando(true);
     setFalha(null);

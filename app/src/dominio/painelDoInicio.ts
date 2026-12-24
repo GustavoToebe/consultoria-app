@@ -1,5 +1,6 @@
 import type { Painel as PainelFinanceiro, PaginaInadimplentes } from '../api/financeiroTipos';
 import type { AvisosDeNotaNoTreino } from '../api/avisosDeNota';
+import type { FilaDeValidacao } from '../api/comunidadeTipos';
 import type { ContagensInscricoes } from '../api/inscricoesTipos';
 import type { PainelDaSatisfacao } from '../api/satisfacao';
 import type { PaginaDeAtualizacoes, PainelTreinador, RecordesDaSemana, TrocasPendentes } from '../api/tipos';
@@ -391,6 +392,8 @@ export interface FontesDoPainel {
   satisfacao?: Fonte<PainelDaSatisfacao>;
   /** `GET /atualizacoes/pagina?situacao=PARA_REVISAR` (página 0): a lista do bloco Atualizações, só com `linhas` > 0. */
   revisar?: Fonte<PaginaDeAtualizacoes>;
+  /** `GET /comunidade/desafios/tentativas` (sem "Meus"): só o `total` importa aqui. */
+  validacao?: Fonte<FilaDeValidacao>;
 }
 
 // ---- Consultas ----
@@ -404,6 +407,7 @@ export type ConsultaDoPainel =
   | { fonte: 'satisfacao'; meus: false; de: string; ate: string }
   | { fonte: 'inadimplentes'; meus: boolean }
   | { fonte: 'revisar'; meus: boolean }
+  | { fonte: 'validacao'; meus: false }
   | { fonte: 'financeiro'; meus: boolean; de: string; ate: string };
 
 /** Chave estável da consulta: dois blocos com a mesma chave compartilham a resposta (uma chamada só). */
@@ -417,6 +421,7 @@ export function chaveDaConsulta(c: ConsultaDoPainel): string {
     case 'satisfacao': return `satisfacao:${c.de}:${c.ate}`;
     case 'inadimplentes': return `inadimplentes:${c.meus ? 'meus' : 'todos'}`;
     case 'revisar': return `revisar:${c.meus ? 'meus' : 'todos'}`;
+    case 'validacao': return 'validacao';
     case 'financeiro': return `financeiro:${c.meus ? 'meus' : 'todos'}:${c.de}:${c.ate}`;
   }
 }
@@ -444,13 +449,23 @@ export interface OpcoesDoBloco {
   linhas?: number;
 }
 
+/** A fila "Para validar" dos campeonatos: a mesma consulta no bloco Atualizações e no Próximo passo. */
+export const CONSULTA_DA_VALIDACAO: ConsultaDoPainel = { fonte: 'validacao', meus: false };
+/** A aba Campeonatos com a fila já aberta. */
+export const ENDERECO_DA_VALIDACAO = '/treinador/comunidade?aba=desafios&validar=1';
+
 /** As consultas que o bloco precisa agora (vazio se o bloco não existe para a pessoa). */
 export function consultasDoBloco(id: BlocoDoPainelId, ctx: ContextoDoPainel, o: OpcoesDoBloco): ConsultaDoPainel[] {
   if (!blocoDisponivel(id, ctx)) return [];
   const { meus } = o;
   switch (id) {
     // A lista "Para revisar" (tela alta e larga) é o único pedido a mais das listas: as outras vêm do `/painel` e dos inadimplentes.
-    case 'atualizacoes': return o.linhas ? [{ fonte: 'painel', meus, dias: o.dias }, { fonte: 'revisar', meus }] : [{ fonte: 'painel', meus, dias: o.dias }];
+    case 'atualizacoes': {
+      const lista: ConsultaDoPainel[] = [{ fonte: 'painel', meus, dias: o.dias }];
+      if (o.linhas) lista.push({ fonte: 'revisar', meus });
+      if (ctx.pode('COMUNIDADE_MODERAR')) lista.push(CONSULTA_DA_VALIDACAO);
+      return lista;
+    }
     case 'semRegistro':
     case 'pastas':
     case 'alunos': return [{ fonte: 'painel', meus, dias: o.dias }];
@@ -848,6 +863,8 @@ function listaParaRevisar(o: Entrada, verTodos: DestinoDoCartao): ListaDoBloco |
 function blocoAtualizacoes(o: Entrada): BlocoDoPainel {
   const sit = situacaoDe(o.fontes.painel);
   const p = dadosDe(o.fontes.painel);
+  // O cartão dos vídeos só existe com algum esperando: sem campeonato de marca (ou se a busca falhar), o bloco é o de sempre.
+  const videos = dadosDe(o.fontes.validacao)?.total ?? 0;
   const base = { situacao: sit };
   const ir = (situacao: 'PARA_REVISAR' | 'ATRASADAS' | 'PROXIMAS'): DestinoDoCartao => ({ tipo: 'endereco', href: caminhoListaAtualizacoes(situacao, o.meus) });
   const bloco = fechar(cabecalho('atualizacoes', o.meus), {
@@ -855,6 +872,7 @@ function blocoAtualizacoes(o: Entrada): BlocoDoPainel {
     cartoes: [
       cartao({ ...base, chave: 'atualizacoes.paraRevisar', rotulo: 'Para revisar', nome: 'Atualizações para revisar', valor: p?.atualizacoesParaRevisar, destaque: 'ambar', destino: ir('PARA_REVISAR'), nuloEPermissao: true }),
       cartao({ ...base, chave: 'atualizacoes.atrasadas', rotulo: 'Atrasadas', nome: 'Atualizações atrasadas', valor: p?.atualizacoesAtrasadas, destaque: 'vermelho', destino: ir('ATRASADAS'), nuloEPermissao: true }),
+      ...(videos > 0 ? [cartao({ chave: 'atualizacoes.paraValidar', rotulo: 'Vídeos para validar', nome: 'Vídeos de campeonato para validar', situacao: 'pronta', valor: videos, destaque: 'ambar', destino: { tipo: 'endereco', href: ENDERECO_DA_VALIDACAO }, largo: true })] : []),
     ],
     linha: cartao({ ...base, chave: 'atualizacoes.proximas', rotulo: 'Nos próximos 7 dias', nome: 'Atualizações nos próximos 7 dias', valor: p?.atualizacoesProximas, destaque: 'azul', destino: ir('PROXIMAS'), nuloEPermissao: true }),
   });

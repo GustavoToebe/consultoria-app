@@ -6,6 +6,7 @@ import { ACESSO_TOTAL } from './sem-faixa-vazia/base';
 import { RESOLUCOES } from './sem-faixa-vazia/base';
 import { medirColunasQueAcabamCedo } from './sem-faixa-vazia/colunas';
 import { maiorVazioNosCartoes, VAZIO_MAXIMO_NO_CARTAO } from './sem-faixa-vazia/vazio-nos-cartoes';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Marca › Identidade › Logo (15/12, `docs/planos/configuracoes-tres-telas-15-12.md`, lote B): a prévia da logo nos fundos
@@ -56,7 +57,7 @@ test('com logo: a prévia nos fundos escuro e claro, centrada; remover pede conf
   await expect(escuro).toBeVisible();
   await expect(claro).toBeVisible();
   // Lado a lado, com os fundos dos temas escuro e claro.
-  const [ce, cc] = [(await escuro.boundingBox())!, (await claro.boundingBox())!];
+  const [ce, cc] = [(await caixaParada(escuro))!, (await caixaParada(claro))!];
   expect(Math.abs(ce.y - cc.y)).toBeLessThan(2);
   expect(ce.x).toBeLessThan(cc.x);
   const fundos = await Promise.all([escuro, claro].map((q) => q.evaluate((el) => getComputedStyle(el).backgroundColor)));
@@ -64,7 +65,7 @@ test('com logo: a prévia nos fundos escuro e claro, centrada; remover pede conf
   // A logo no tamanho de uso (160 × 64), centrada no quadro.
   const img = escuro.locator('img').first();
   await expect(img).toBeVisible();
-  const ci = (await img.boundingBox())!;
+  const ci = (await caixaParada(img))!;
   expect(Math.round(ci.width)).toBeLessThanOrEqual(160);
   expect(Math.abs(ci.x + ci.width / 2 - (ce.x + ce.width / 2))).toBeLessThan(3);
   await expect(page.getByRole('button', { name: 'Trocar logo' })).toBeVisible();

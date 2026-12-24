@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { Alimento, ConteudoDieta, ItemDieta, PlanoDetalhe, Refeicao } from '../src/api/tipos';
 import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, erroApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Opções em abas (19/11; 25/11 à noite: a barra aparece também com uma opção, com o "+ Nova opção" tracejado no fim e o
@@ -160,7 +161,7 @@ for (const largura of [1280, 390, 1920]) {
       while (no && !(getComputedStyle(no).borderTopLeftRadius === '12px' && getComputedStyle(no).borderTopWidth === '1px')) no = no.parentElement;
       return no?.getBoundingClientRect().width ?? 0;
     });
-    expect(Math.abs((await novo.boundingBox())!.width - larguraDaFaixa)).toBeLessThan(2);
+    expect(Math.abs((await caixaParada(novo))!.width - larguraDaFaixa)).toBeLessThan(2);
     await expect.poll(async () => (await circuloDa(page, 'A')).fundo === (await sublinhadoDa(page, 'A'))).toBe(true);
     expect((await circuloDa(page, 'A')).letra).toBe('A');
     await expect.poll(async () => (await circuloDa(page, 'B')).fundo).toBe('rgba(0, 0, 0, 0)');
@@ -174,9 +175,9 @@ for (const largura of [1280, 390, 1920]) {
     await expect(almoco.getByRole('group', { name: 'Total da opção A' })).toHaveCount(0);
     await expect(almoco.getByText(FRANGO.nome, { exact: true })).toHaveCount(0);
     // A aba aberta cabe inteira na faixa das abas (o selo da A vai na linha de baixo); em 1280, as três cabem.
-    const faixa = (await almoco.getByTestId('faixa-das-abas').boundingBox())!;
+    const faixa = (await caixaParada(almoco.getByTestId('faixa-das-abas')))!;
     const dentro = async (rotulo: string) => {
-      const c = (await aba(page, rotulo).boundingBox())!;
+      const c = (await caixaParada(aba(page, rotulo)))!;
       return c.x >= faixa.x - 1 && c.x + c.width <= faixa.x + faixa.width + 1;
     };
     expect(await dentro('B')).toBe(true);
@@ -187,18 +188,18 @@ for (const largura of [1280, 390, 1920]) {
       // Tabela (em 1280 com o menu aberto desde 20/11): cada número do total e da linha recolhida embaixo da coluna dele;
       // o "Trocar alimento" no formulário da linha aberta (o arroz, a primeira), abaixo dela.
       await aba(page, 'A').click();
-      const titulo = (await almoco.getByTestId('cabecalho-dos-alimentos').getByText('Kcal', { exact: true }).boundingBox())!;
+      const titulo = (await caixaParada(almoco.getByTestId('cabecalho-dos-alimentos').getByText('Kcal', { exact: true })))!;
       // O total (01/12) leva a unidade junto do número ("383 kcal"): é ela que termina na borda da coluna.
-      const total = (await almoco.getByRole('group', { name: 'Total da opção A' }).getByText('kcal', { exact: true }).boundingBox())!;
+      const total = (await caixaParada(almoco.getByRole('group', { name: 'Total da opção A' }).getByText('kcal', { exact: true })))!;
       expect(Math.abs(total.x + total.width - (titulo.x + titulo.width))).toBeLessThan(2);
-      const kcalDoFrango = (await linhaDo(almoco, FRANGO.nome).getByText('191', { exact: true }).boundingBox())!;
+      const kcalDoFrango = (await caixaParada(linhaDo(almoco, FRANGO.nome).getByText('191', { exact: true })))!;
       expect(Math.abs(kcalDoFrango.x + kcalDoFrango.width - (titulo.x + titulo.width))).toBeLessThan(2);
       // Pela linha: em 1920 a prévia do aluno pode abrir ao lado e repetir o nome.
       // Nada nasce aberto (11/12): abre o arroz.
       await linhaDo(almoco, ARROZ.nome).click();
-      const nome = (await linhaDo(almoco, ARROZ.nome).getByText(ARROZ.nome, { exact: true }).boundingBox())!;
+      const nome = (await caixaParada(linhaDo(almoco, ARROZ.nome).getByText(ARROZ.nome, { exact: true })))!;
       const editor = almoco.getByRole('region', { name: `Editando ${ARROZ.nome}` });
-      const trocar = (await editor.getByRole('button', { name: `Trocar alimento: ${ARROZ.nome}` }).boundingBox())!;
+      const trocar = (await caixaParada(editor.getByRole('button', { name: `Trocar alimento: ${ARROZ.nome}` })))!;
       expect(trocar.y).toBeGreaterThan(nome.y + nome.height - 1);
       expect(trocar.x).toBeGreaterThanOrEqual(nome.x - 2);
     }

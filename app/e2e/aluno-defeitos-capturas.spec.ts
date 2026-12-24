@@ -5,6 +5,7 @@ import path from 'node:path';
 import type { DiaDeTreino, PastaDoAluno, SerieFeita } from '../src/api/tipos';
 import { ALUNO, erroApi, simularApi } from './api-falsa';
 import { fixarHoje, sessaoDeAlunoComTreino, sessaoFalsa, SESSOES_COM_DIAS } from './aluno';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Três defeitos do app do aluno achados nas capturas para vídeo de 04/12 (`docs/planos/aluno-defeitos-capturas.md`):
@@ -100,7 +101,7 @@ for (const [largura, tema] of LARGURAS) {
     await expect(reps).toBeVisible();
     await expect(series).toBeVisible();
     await series.scrollIntoViewIfNeeded();
-    const [r, s] = [await reps.boundingBox(), await series.boundingBox()];
+    const [r, s] = [await caixaParada(reps), await caixaParada(series)];
     expect(r && s).toBeTruthy();
     // Tabela larga: o cabeçalho é uma linha só e um termina antes de o outro começar (respiro de 2 px). Tabela estreita
     // (360 px): vira cartões "rótulo: valor", um embaixo do outro. Nunca os dois rótulos podem se cruzar.

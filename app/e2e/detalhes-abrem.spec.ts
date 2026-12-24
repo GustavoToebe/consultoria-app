@@ -6,7 +6,7 @@ import { fixarHoje, MEUS_DADOS_VAZIOS, sessaoDeAluno } from './aluno';
 import { ALUNO, erroApi, sessao, simularApi, TREINADOR } from './api-falsa';
 import { COBRANCA_ATRASADA, estadoFinanceiro, rotasDoFinanceiro, sessaoComFinanceiro } from './financeiro-falso';
 import { modalDaCobranca } from './modal-da-cobranca';
-import { esperarAssentar } from './layoutEstavel';
+import { caixaParada, esperarAssentar } from './layoutEstavel';
 
 /**
  * Preferência "Detalhes abrem" (Ajustes › Aparência): Na lateral (padrão, como antes) ou No centro, só no PC. No centro a
@@ -74,7 +74,7 @@ async function abrirMeusDados(page: Page, largura: number, modo: Modo) {
 }
 
 const caixa = async (l: Locator) => {
-  const c = (await l.boundingBox())!;
+  const c = (await caixaParada(l))!;
   return { x: Math.round(c.x), largura: Math.round(c.width), direita: Math.round(c.x + c.width), altura: Math.round(c.height) };
 };
 /** A camada em volta do painel: no centro é o próprio véu (`VEU`); na lateral fica transparente e o véu é uma camada irmã. */
@@ -113,7 +113,7 @@ test('1280 px, cobrança No centro: o mesmo modal (não segue a escolha), véu, 
   // D18: a barra de ações (sem rodapé fixo) numa linha só, dentro da janela.
   const acoes = folha.getByRole('button', { name: /^(Registrar pagamento|Cobrar: escolher como|Mais ações da cobrança)$/ });
   await expect(acoes).toHaveCount(3);
-  const topos = new Set(await Promise.all((await acoes.all()).map(async (b) => Math.round((await b.boundingBox())!.y))));
+  const topos = new Set(await Promise.all((await acoes.all()).map(async (b) => Math.round((await caixaParada(b))!.y))));
   expect(topos.size).toBe(1);
   await expect(acoes.last()).toBeInViewport();
   const semRolagemLateral = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
@@ -143,7 +143,7 @@ test('1280 px, Meus dados: Na lateral encosta à direita com 460 px; No centro, 
   expect(await fundoDaCamada(centro.folha)).not.toBe(TRANSPARENTE);
   // Botão de ação não estica na largura da janela.
   const editar = centro.folha.getByRole('button', { name: 'Editar' });
-  expect((await editar.boundingBox())!.width).toBeLessThan(400);
+  expect((await caixaParada(editar))!.width).toBeLessThan(400);
   await outra.keyboard.press('Escape');
   await expect(centro.folha).toBeHidden();
   await expect(centro.gatilho).toBeFocused();
@@ -179,7 +179,7 @@ for (const modo of [null, 'CENTRO'] as const) {
     await expect(tabela).toBeVisible();
     // A largura da tabela ainda assenta quando os cartões chegam: mede só com ela parada.
     await esperarAssentar(page, 'css:[role="table"]');
-    const antes = Math.round((await tabela.boundingBox())!.width);
+    const antes = Math.round((await caixaParada(tabela))!.width);
     await page.getByRole('button', { name: 'Abrir cobrança de Bruna Teste' }).click();
     // D18: o painel fixo de 480 px saiu; nas duas escolhas é o modal, por cima da tabela, que não encolhe.
     const folha = modalDaCobranca(page, 'Bruna Teste');
@@ -189,7 +189,7 @@ for (const modo of [null, 'CENTRO'] as const) {
     expect(c.largura).toBe(LARGURA_DO_MODAL_DA_COBRANCA);
     expect(c.x).toBe((3440 - LARGURA_DO_MODAL_DA_COBRANCA) / 2);
     expect(await fundoDaCamada(folha)).not.toBe(TRANSPARENTE);
-    expect(Math.round((await tabela.boundingBox())!.width)).toBe(antes);
+    expect(Math.round((await caixaParada(tabela))!.width)).toBe(antes);
     await capturar(page, `cobranca-ultralarga-${modo ? 'no-centro' : 'padrao'}-escuro-3440`);
     expect(errosDaPagina).toEqual([]);
   });

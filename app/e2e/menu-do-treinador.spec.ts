@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { menuDaConta } from './menuDaConta';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Menu do treinador (auditoria-ficha, N29 e o menu do tablet): grupos com título e fio vertical no PC, rótulo curto embaixo
@@ -96,14 +97,14 @@ test('PC (1280×720): sem barra de topo; uma linha no topo com a marca e, à dir
   // A tela aberta é a Ajuda, perto do fim da lista: o item ativo rola a lista sozinho, então o Início volta antes de medir.
   await menu(page).getByRole('link', { name: 'Início', exact: true }).scrollIntoViewIfNeeded();
   const [caixaRec, caixaBusca, caixaInicio, caixaConta, caixaMenu] = [
-    await recolher.boundingBox(),
-    await botaoDaBusca(page).boundingBox(),
-    await menu(page).getByRole('link', { name: 'Início', exact: true }).boundingBox(),
-    await botaoDaConta(page).boundingBox(),
-    await menu(page).boundingBox(),
+    await caixaParada(recolher),
+    await caixaParada(botaoDaBusca(page)),
+    await caixaParada(menu(page).getByRole('link', { name: 'Início', exact: true })),
+    await caixaParada(botaoDaConta(page)),
+    await caixaParada(menu(page)),
   ];
   // Ícones ao lado do logo (24/11): marca, recolher e lupa na mesma linha, nessa ordem, os dois ícones dentro do menu.
-  const marca = await menu(page).getByText(MARCA.nome, { exact: true }).boundingBox();
+  const marca = await caixaParada(menu(page).getByText(MARCA.nome, { exact: true }));
   const meio = (c: { y: number; height: number }) => c.y + c.height / 2;
   expect(Math.abs(meio(caixaRec!) - meio(marca!))).toBeLessThanOrEqual(4);
   expect(Math.abs(meio(caixaBusca!) - meio(caixaRec!))).toBeLessThanOrEqual(1);
@@ -127,7 +128,7 @@ test('PC (1280×720): sem barra de topo; uma linha no topo com a marca e, à dir
   expect(caixaConta!.height).toBeGreaterThanOrEqual(44);
   // Nada de faixa no topo do conteúdo: o título da tela começa no respiro da Tela (8 de folga do painel + 16). Com a barra
   // de 52 a 56 px ele ficava abaixo de 76; o teto de 72 separa os dois casos (a Ajuda no PC não tem nada antes do título).
-  const titulo = await page.getByRole('heading', { level: 1 }).boundingBox();
+  const titulo = await caixaParada(page.getByRole('heading', { level: 1 }));
   expect(titulo!.y).toBeLessThan(72);
   // Rolar a lista até o fim não tira a busca nem a conta da tela.
   const numeros = menu(page).getByRole('link', { name: 'Números', exact: true });
@@ -169,7 +170,7 @@ test('PC (1280): nome longo da consultoria ocupa até duas linhas, corta com ret
   }));
   expect(medida).toEqual({ linhas: 2, cortado: true });
   const recolher = menu(page).getByRole('button', { name: 'Recolher barra lateral' });
-  const [t, busca, rec, coluna] = [await texto.boundingBox(), await botaoDaBusca(page).boundingBox(), await recolher.boundingBox(), await menu(page).boundingBox()];
+  const [t, busca, rec, coluna] = [await caixaParada(texto), await caixaParada(botaoDaBusca(page)), await caixaParada(recolher), await caixaParada(menu(page))];
   expect(rec!.x).toBeGreaterThanOrEqual(t!.x + t!.width);
   expect(busca!.x + busca!.width).toBeLessThanOrEqual(coluna!.x + coluna!.width);
   expect(coluna!.width).toBe(240);
@@ -179,7 +180,7 @@ test('PC (1280): nome longo da consultoria ocupa até duas linhas, corta com ret
   await expect(expandir).toHaveAttribute('aria-expanded', 'false');
   const logo = menu(page).getByRole('img', { name: nome });
   await expect(logo).toBeVisible();
-  const [caixaLogo, seta, lupa, colunaMin] = [await logo.boundingBox(), await expandir.boundingBox(), await botaoDaBusca(page).boundingBox(), await menu(page).boundingBox()];
+  const [caixaLogo, seta, lupa, colunaMin] = [await caixaParada(logo), await caixaParada(expandir), await caixaParada(botaoDaBusca(page)), await caixaParada(menu(page))];
   const centro = (c: { x: number; width: number }) => c.x + c.width / 2;
   expect(colunaMin!.width).toBeLessThanOrEqual(73);
   for (const c of [seta!, lupa!]) {
@@ -189,7 +190,7 @@ test('PC (1280): nome longo da consultoria ocupa até duas linhas, corta com ret
   }
   expect(caixaLogo!.y + caixaLogo!.height).toBeLessThanOrEqual(seta!.y);
   expect(seta!.y + seta!.height).toBeLessThanOrEqual(lupa!.y);
-  const inicio = await menu(page).getByRole('link', { name: 'Início', exact: true }).boundingBox();
+  const inicio = await caixaParada(menu(page).getByRole('link', { name: 'Início', exact: true }));
   expect(lupa!.y + lupa!.height).toBeLessThanOrEqual(inicio!.y);
   expect(errosDaPagina).toEqual([]);
 });
@@ -201,15 +202,15 @@ const sobrepoe = (a: Caixa, b: Caixa) => a.x < b.x + b.width && a.x + a.width > 
 
 test('PC (1280): dica com o atalho no mouse e no foco dos ícones do topo, sem cobrir o título; Esc dispensa', async ({ page }) => {
   const { errosDaPagina } = await abrir(page, 1280, 900);
-  const tituloDaTela = (await page.getByRole('heading', { name: 'Ajuda', exact: true }).first().boundingBox())!;
+  const tituloDaTela = (await caixaParada(page.getByRole('heading', { name: 'Ajuda', exact: true }).first()))!;
   const recolher = menu(page).getByRole('button', { name: 'Recolher barra lateral' });
-  const caixaMenu = (await menu(page).boundingBox())!;
+  const caixaMenu = (await caixaParada(menu(page)))!;
   // Aberto: a dica fica abaixo do ícone, alinhada pela direita dele, dentro da coluna do menu.
   for (const [botao, texto, atalho] of [[recolher, 'Recolher barra lateral', 'Ctrl+B'], [botaoDaBusca(page), 'Buscar', 'Ctrl+K']] as const) {
     await botao.hover();
     await expect(dicaDoMenu(page, texto)).toBeVisible();
     await expect(dicaDoMenu(page, atalho)).toBeVisible();
-    const [dica, caixa, doAtalho] = [(await dicaDoMenu(page, texto).boundingBox())!, (await botao.boundingBox())!, (await dicaDoMenu(page, atalho).boundingBox())!];
+    const [dica, caixa, doAtalho] = [(await caixaParada(dicaDoMenu(page, texto)))!, (await caixaParada(botao))!, (await caixaParada(dicaDoMenu(page, atalho)))!];
     expect(dica.y).toBeGreaterThanOrEqual(caixa.y + caixa.height);
     expect(dica.x).toBeGreaterThanOrEqual(caixaMenu.x);
     expect(doAtalho.x + doAtalho.width).toBeLessThanOrEqual(caixaMenu.x + caixaMenu.width);
@@ -230,7 +231,7 @@ test('PC (1280): dica com o atalho no mouse e no foco dos ícones do topo, sem c
   for (const [botao, texto] of [[expandir, 'Expandir barra lateral'], [botaoDaBusca(page), 'Buscar']] as const) {
     await botao.hover();
     await expect(dicaDoMenu(page, texto)).toBeVisible();
-    const [dica, caixa, menuMin] = [(await dicaDoMenu(page, texto).boundingBox())!, (await botao.boundingBox())!, (await menu(page).boundingBox())!];
+    const [dica, caixa, menuMin] = [(await caixaParada(dicaDoMenu(page, texto)))!, (await caixaParada(botao))!, (await caixaParada(menu(page)))!];
     expect(dica.x).toBeGreaterThanOrEqual(menuMin.x + menuMin.width);
     expect(Math.abs(dica.y + dica.height / 2 - (caixa.y + caixa.height / 2))).toBeLessThan(caixa.height / 2);
     expect(sobrepoe(dica, tituloDaTela)).toBe(false);
@@ -241,7 +242,7 @@ test('PC (1280): dica com o atalho no mouse e no foco dos ícones do topo, sem c
 
 test('PC (1280): Ctrl+B alterna a barra (não com o foco num campo nem com Shift); o recolher pelo teclado mantém o foco; a escolha fica ao recarregar', async ({ page }) => {
   const { errosDaPagina } = await abrir(page, 1280, 900);
-  const largura = async () => Math.round((await menu(page).boundingBox())!.width);
+  const largura = async () => Math.round((await caixaParada(menu(page)))!.width);
   const recolher = menu(page).getByRole('button', { name: 'Recolher barra lateral' });
   const expandir = menu(page).getByRole('button', { name: 'Expandir barra lateral' });
   await page.keyboard.press('Control+b');
@@ -310,7 +311,7 @@ test('PC (1280): títulos dos grupos em 14 px semibold, menores que o item de 15
   // A seta dos grupos (abertos e o recolhido, com a contagem) termina na mesma coluna em todos.
   const direitas: number[] = [];
   for (const botao of [botaoDoGrupo(page, 'Recolher', 'Acompanhamento'), botaoDoGrupo(page, 'Recolher', 'Conteúdo'), botaoDoGrupo(page, 'Abrir', 'Vendas')]) {
-    const seta = await botao.locator('svg').last().boundingBox();
+    const seta = await caixaParada(botao.locator('svg').last());
     direitas.push(seta!.x + seta!.width);
   }
   expect(Math.max(...direitas) - Math.min(...direitas)).toBeLessThanOrEqual(1);
@@ -327,7 +328,7 @@ test('PC (1280): Ctrl+K abre a busca em qualquer tela, Esc fecha; a estrela favo
   await campo.fill('alunos');
   const estrela = folha.getByRole('button', { name: 'Favoritar Alunos', exact: true });
   await expect(estrela).toBeVisible();
-  const caixa = await estrela.boundingBox();
+  const caixa = await caixaParada(estrela);
   expect(caixa!.width).toBeGreaterThanOrEqual(44);
   expect(caixa!.height).toBeGreaterThanOrEqual(44);
   await estrela.click();
@@ -354,12 +355,12 @@ test('PC minimizado (1280): a busca vira a lupa com nome e a conta, só as inici
   await expect(menu(page).getByText('Buscar', { exact: true })).toBeVisible();
   await expect(menu(page).getByText(/^(Ctrl\+K|⌘K)$/)).toBeVisible();
   const conta = botaoDaConta(page);
-  const caixaDaConta = await conta.boundingBox();
+  const caixaDaConta = await caixaParada(conta);
   await conta.click();
   const opcoes = page.getByRole('menu', { name: 'Conta' });
   await expect(opcoes.getByRole('menuitem', { name: 'Sair' })).toBeVisible();
   // Recolhido, o menu abre para o lado, sem sair da janela.
-  const caixaDoMenu = await opcoes.boundingBox();
+  const caixaDoMenu = await caixaParada(opcoes);
   expect(caixaDoMenu!.x).toBeGreaterThan(caixaDaConta!.x + caixaDaConta!.width);
   expect(caixaDoMenu!.y + caixaDoMenu!.height).toBeLessThanOrEqual(900);
   // submenu dos grupos (18/11): captura do menu da conta, a peça irmã do submenu dos grupos.
@@ -402,9 +403,9 @@ test('PC (1280×720): o menu da conta traz Configurações, Ajuda e Novidades no
   expect(divisores).toEqual([3, nomes.length - 1]);
   for (const altura of await itens.evaluateAll((ls) => ls.map((l) => l.getBoundingClientRect().height))) expect(altura).toBeGreaterThanOrEqual(44);
   // Com três linhas a mais o menu continua inteiro na janela baixa, acima do botão.
-  const caixa = (await opcoes.boundingBox())!;
+  const caixa = (await caixaParada(opcoes))!;
   expect(caixa.y).toBeGreaterThanOrEqual(0);
-  expect(caixa.y + caixa.height).toBeLessThanOrEqual((await conta.boundingBox())!.y + 1);
+  expect(caixa.y + caixa.height).toBeLessThanOrEqual((await caixaParada(conta))!.y + 1);
   // Nenhuma linha marcada como a tela aberta (Números não mora aqui).
   expect(await itens.evaluateAll((ls) => ls.filter((l) => l.getAttribute('aria-current')).length)).toBe(0);
   await page.screenshot({ path: test.info().outputPath('menu-conta-aberto-1280x720.png') });
@@ -436,7 +437,7 @@ test('PC (1280×720), Administrador com Assinatura e Marca: o menu da conta mais
     const opcoes = menuDaConta(page);
     await expect(opcoes.getByRole('menuitem', { name: 'Marca', exact: true })).toBeVisible();
     await expect(opcoes.getByRole('menuitem', { name: 'Assinatura e faturas', exact: true })).toBeVisible();
-    const caixa = (await opcoes.boundingBox())!;
+    const caixa = (await caixaParada(opcoes))!;
     expect(caixa.y).toBeGreaterThanOrEqual(0);
     expect(caixa.y + caixa.height).toBeLessThanOrEqual(720);
     await page.keyboard.press('Escape');
@@ -458,7 +459,7 @@ for (const [largura, onde] of [[1024, 'menu aberto'], [911, 'trilho']] as const)
     const opcoes = menuDaConta(page);
     await expect(opcoes.getByRole('menuitem', { name: 'Configurações', exact: true })).toBeInViewport({ ratio: 1 });
     await expect(opcoes.getByRole('menuitem', { name: 'Sair', exact: true })).toBeInViewport({ ratio: 1 });
-    const caixa = (await opcoes.boundingBox())!;
+    const caixa = (await caixaParada(opcoes))!;
     expect(caixa.y).toBeGreaterThanOrEqual(0);
     expect(caixa.y + caixa.height).toBeLessThanOrEqual(430);
     await page.screenshot({ path: test.info().outputPath(`menu-conta-janela-baixa-${largura}.png`) });
@@ -676,7 +677,7 @@ test('PC minimizado por escolha: só ícone e a dica ao passar o mouse, como ant
   // A dica mora no trilho, fora da lista que rola (D20), e aparece ao lado do item.
   const dica = menu(page).getByText('Início', { exact: true });
   await expect(dica).toBeVisible();
-  const [caixaDoItem, caixaDaDica] = [await biblioteca.boundingBox(), await dica.boundingBox()];
+  const [caixaDoItem, caixaDaDica] = [await caixaParada(biblioteca), await caixaParada(dica)];
   expect(caixaDaDica!.x).toBeGreaterThan(caixaDoItem!.x + caixaDoItem!.width);
   expect(Math.abs(caixaDaDica!.y + caixaDaDica!.height / 2 - (caixaDoItem!.y + caixaDoItem!.height / 2))).toBeLessThan(caixaDoItem!.height / 2);
   await page.mouse.move(640, 400);
@@ -702,7 +703,7 @@ test('PC minimizado em janela baixa (1280×720): o "Expandir" fica à vista e o 
   await expect(submenu.getByRole('menuitem', { name: 'Números', exact: true })).toBeInViewport({ ratio: 1 });
   // A conta (com Configurações e Ajuda dentro, 14/12) continua à vista no trilho minimizado.
   await expect(botaoDaConta(page)).toBeInViewport({ ratio: 1 });
-  const [caixaDoIcone, caixaDoSubmenu] = [await gestao.boundingBox(), await submenu.boundingBox()];
+  const [caixaDoIcone, caixaDoSubmenu] = [await caixaParada(gestao), await caixaParada(submenu)];
   expect(caixaDoSubmenu!.x).toBeGreaterThan(caixaDoIcone!.x + caixaDoIcone!.width);
   expect(caixaDoSubmenu!.y + caixaDoSubmenu!.height).toBeLessThanOrEqual(720);
   await page.screenshot({ path: test.info().outputPath('menu-submenu-ultimo-grupo-1280x720.png') });
@@ -718,7 +719,7 @@ test('PC (1280): recolher um grupo esconde os itens, mostra a contagem no títul
   const { errosDaPagina } = await abrir(page, 1280, 900, TODAS, {}, { revisar: 3, novas: 1 });
   const recolher = botaoDoGrupo(page, 'Recolher', 'Acompanhamento');
   await expect(recolher).toHaveAttribute('aria-expanded', 'true');
-  const caixa = await recolher.boundingBox();
+  const caixa = await caixaParada(recolher);
   expect(caixa!.height).toBeGreaterThanOrEqual(44);
   await recolher.click();
   // O mesmo botão, agora "Abrir", com a soma das contagens no nome e o número visível no título; os itens saem.
@@ -781,7 +782,7 @@ test('PC (1280): o grupo da tela aberta também recolhe; recolhido, o título le
   // Em Interessados (Vendas) o título do grupo da tela é botão como os outros: seta, aria-expanded e alvo de 44 px.
   const recolher = botaoDoGrupo(page, 'Recolher', 'Vendas');
   await expect(recolher).toHaveAttribute('aria-expanded', 'true');
-  expect((await recolher.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect((await caixaParada(recolher))!.height).toBeGreaterThanOrEqual(44);
   // Aberto, quem tem a barrinha e o aria-current é o item atual, não o título.
   await expect(recolher).not.toHaveAttribute('aria-current');
   expect(await recolher.evaluate(corDaBarrinha)).toBeNull();
@@ -1046,7 +1047,7 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
     const pasta = process.env.CAPTURAS;
     const foto = (nome: string) => page.screenshot({ path: `${pasta}/menu-${tema.toLowerCase()}-${nome}.png` });
     // Recorte só do menu lateral, para conferir a largura do trilho (72 minimizado, 88 no tablet) e o alinhamento.
-    const recorte = async (nome: string) => page.screenshot({ path: `${pasta}/menu-${tema.toLowerCase()}-${nome}.png`, clip: (await menu(page).boundingBox())! });
+    const recorte = async (nome: string) => page.screenshot({ path: `${pasta}/menu-${tema.toLowerCase()}-${nome}.png`, clip: (await caixaParada(menu(page)))! });
     const preparar = async (largura: number, prefs: object, marca = MARCA) => {
       await page.setViewportSize({ width: largura, height: 900 });
       await page.evaluate(([id, p]) => { localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify(p)); localStorage.removeItem('menu-lateral-recolhido'); }, [TREINADOR.id, { tema, ...prefs }] as const);

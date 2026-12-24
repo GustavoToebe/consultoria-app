@@ -1,6 +1,6 @@
 import {
   aparelhosDoExercicio, APARELHOS_MAXIMO, arquivarAparelho, comAnilha, lembrarMontagem, lerMontagem, montagemDaSerie, normalizarAparelhos, subtotalDoLado,
-  textoDaMontagem, totalDaMontagem, ultimaMontagemDe, chaveDoRecorde, comCadastro, mudancaDePosicao, perfilNovo, formularioDaMontagem, montagemDoFormulario, suporteNovo, type Aparelho, type MontagemDoAparelho, type SuporteDeAnilhas,
+  textoDaMontagem, totalDaMontagem, ultimaMontagemDe, chaveDoRecorde, grupoDaMontagem, resumoDasAnilhas, comCadastro, mudancaDePosicao, perfilNovo, formularioDaMontagem, montagemDoFormulario, suporteNovo, type Aparelho, type MontagemDoAparelho, type SuporteDeAnilhas,
 } from './aparelho';
 
 const suporte = (nome: string, kg: number, quantidade = 1): SuporteDeAnilhas => ({ nome, anilhas: [{ kg, quantidade }] });
@@ -82,6 +82,18 @@ describe('folha do aparelho', () => {
   });
 });
 
+describe('total das anilhas', () => {
+  const lado = (...kg: number[]) => [{ nome: 'Suporte 1', anilhas: kg.map((k) => ({ kg: k, quantidade: 1 })) }];
+  const com = (e: number[], d: number[]) => montagem({ esquerdo: e.length ? lado(...e) : [], direito: d.length ? lado(...d) : [] });
+
+  it('lados iguais, um lado só e assimetria', () => {
+    expect(resumoDasAnilhas(com([20, 20, 17.5], [20, 20, 17.5]))).toMatchObject({ total: 115, assimetrico: false, texto: '57,5 kg por lado • 115 kg de anilhas' });
+    expect(resumoDasAnilhas(com([20], []))).toEqual({ esquerdo: 20, direito: null, total: null, assimetrico: false, texto: 'só o lado esquerdo: 20 kg' });
+    expect(resumoDasAnilhas(com([20], [17.5]))).toMatchObject({ total: 37.5, assimetrico: true, texto: 'esquerdo 20 kg, direito 17,5 kg • 37,5 kg de anilhas' });
+    expect(resumoDasAnilhas(com([], []))).toBeNull();
+  });
+});
+
 describe('aparelhos do aluno', () => {
   const b = montagem({ aparelhoId: 'b1', apelido: 'Inclinado B', ajustes: [{ nome: 'Banco', posicao: 1, limite: null }] });
   let aparelhos: Aparelho[] = [];
@@ -113,10 +125,12 @@ describe('aparelhos do aluno', () => {
     expect(normalizarAparelhos(JSON.parse(JSON.stringify(aparelhos)))).toEqual(aparelhos);
     expect(normalizarAparelhos('lixo')).toEqual([]);
     expect(normalizarAparelhos([{ id: 'x' }, { id: 'y', apelido: 'Y', ultimas: { sup: { data: '2026-01-01', em: 'a', montagem: {} } } }])).toEqual([{ id: 'y', apelido: 'Y', arquivado: false, ultimas: {} }]);
+    // Lista cheia: o novo não entra (o servidor recusaria) e nada é descartado.
     let cheio: Aparelho[] = [];
     for (let i = 0; i <= APARELHOS_MAXIMO; i++) cheio = lembrarMontagem(cheio, 'sup', montagem({ aparelhoId: `id${i}` }), '2026-10-19', String(i).padStart(3, '0'));
     expect(cheio).toHaveLength(APARELHOS_MAXIMO);
-    expect(cheio.some((a) => a.id === `id${APARELHOS_MAXIMO}`)).toBe(true);
+    expect(cheio.some((a) => a.id === 'id0')).toBe(true);
+    expect(cheio.some((a) => a.id === `id${APARELHOS_MAXIMO}`)).toBe(false);
   });
 });
 
@@ -129,8 +143,11 @@ describe('perfil de resistência (seletor)', () => {
     expect(lerMontagem(JSON.stringify(com('p5', '5')))).toEqual(com('p5', '5'));
     expect(lerMontagem({ ...pino, perfil: null })).toEqual(pino);
     expect(lerMontagem(com('p5', 'x'.repeat(21)))).toBeNull();
-    expect(chaveDoRecorde('e', com('p5', '5'))).toBe('e|p5');
-    expect(chaveDoRecorde('e', pino)).toBe('e');
+    // Aparelho e posição; aparelho sem posição; sem montagem (sem identificação).
+    expect(chaveDoRecorde('e', com('p5', '5'))).toBe('e|a1|p5');
+    expect(chaveDoRecorde('e', pino)).toBe('e|a1');
+    expect(chaveDoRecorde('e', null)).toBe('e');
+    expect(grupoDaMontagem(null)).toBeUndefined();
   });
 
   it('o cadastro guarda as posições; renomear muda a sugestão, não a série registrada', () => {

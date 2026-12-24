@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from 'react';
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, BORDA_BLOCO, espaco, RAIO } from '../tema/tokens';
@@ -72,6 +72,10 @@ interface Props<T> {
    * lista de alunos (decidido pelo Gustavo em 14/12, D18.3). A caixa marcada continua dizendo o estado.
    */
   selecionada?: (linha: T) => boolean;
+  /** A caixa cresce até a base de quem a contém (lista ao lado de um gráfico); as linhas ficam na altura delas. Só na tabela larga. */
+  preencher?: boolean;
+  /** Com mais linhas que isto, a tabela fica da altura das primeiras N e o resto rola dentro dela, com o cabeçalho fixo. Só na tabela larga. */
+  rolarDepoisDe?: number;
 }
 
 /** Largura em que a tabela ainda cabe em colunas; abaixo disso vira cartões. */
@@ -82,8 +86,8 @@ export const LARGURA_TABELA = 520;
  * empilhados no celular, cada um com os pares "rótulo: valor" (nenhuma coluna some, nada rola na horizontal). A
  * coluna `principal` é o título do cartão e a coluna `acao` fica no canto dele.
  */
-export function Tabela<T>({ colunas, linhas, chave, larguraMinima = LARGURA_TABELA, detalhe, rotulo, aoTocarLinha, rotuloDaLinha, inicio, fim, rotuloDoFim = 'Ações', larguraDoFim, vao, alinharLinhas, larguraMaxima, tingida, selecionada }: Props<T>) {
-  const { cores, bordas, variante } = useTema();
+export function Tabela<T>({ colunas, linhas, chave, larguraMinima = LARGURA_TABELA, detalhe, rotulo, aoTocarLinha, rotuloDaLinha, inicio, fim, rotuloDoFim = 'Ações', larguraDoFim, vao, alinharLinhas, larguraMaxima, tingida, selecionada, preencher, rolarDepoisDe }: Props<T>) {
+  const { cores, bordas, variante, modo, preferencias } = useTema();
   const [largura, setLargura] = useState<number | null>(null);
   const empilhada = largura !== null && largura < larguraMinima;
   const espacoDasColunas = vao === undefined ? null : { gap: vao };
@@ -103,6 +107,43 @@ export function Tabela<T>({ colunas, linhas, chave, larguraMinima = LARGURA_TABE
   const topo = alinharLinhas === 'topo';
   const comLados = inicio !== undefined || fim !== undefined;
   const marcada = (l: T) => !!selecionada?.(l);
+  const cabecalho = (
+    <View role="row" style={[estilos.linha, espacoDasColunas, estilos.cabecalho, inicio ? estilos.semRecuo : null, fim ? estilos.semRecuoAoFim : null, { backgroundColor: cores.superficie3, borderColor: cores.bordaCampo }]}>
+      {inicio ? <View role="columnheader" style={estilos.inicio} /> : null}
+      {colunas.map((c) => (
+        <View key={c.chave} role="columnheader" style={estiloColuna(c)}>
+          {c.acao && !c.tituloNaTabela ? null : (
+            <Texto variante="secao" style={c.alinhar === 'centro' ? estilos.textoCentro : c.alinhar === 'direita' ? estilos.textoDireita : null}>
+              {c.titulo}
+            </Texto>
+          )}
+        </View>
+      ))}
+      {fim ? <View role="columnheader" aria-label={rotuloDoFim} style={[estilos.fim, larguraDoFim ? { width: larguraDoFim } : null]} /> : null}
+    </View>
+  );
+  const fileiras = (quais: readonly T[]) => quais.map((l, i) => {
+    // Um fio só entre duas linhas (o de baixo da de cima), sempre o das divisórias (borda neutra, 26/11): a linha
+    // tingida não leva borda própria, que dobraria a da caixa nas laterais e embaixo.
+    const t = tinta(l, 'superficie');
+    const divisoria = i < quais.length - 1 && { borderColor: cores.divisor, borderBottomWidth: 1 };
+    const fundo = t ? { backgroundColor: t.fundo } : marcada(l) ? { backgroundColor: cores.sobre } : null;
+    return (
+      // O `vao` também entre a caixa e a primeira coluna: no cabeçalho a célula vazia do `inicio` já leva esse vão.
+      <ComLados key={chave(l)} inicio={inicio?.(l)} fim={fim?.(l)} larguraDoFim={larguraDoFim} comLados={comLados} estilo={[estilos.linhaComInicio, espacoDasColunas, divisoria, fundo]} papel="row" topo={topo}
+        realce={aoTocarLinha && !t ? cores.sobre : undefined}>
+        <Toque linha={l} aoTocar={aoTocarLinha} rotulo={rotuloDaLinha} papel={comLados ? undefined : 'row'}
+          style={(ativo) => [estilos.corpoLinha, comLados ? estilos.resto : null, ativo && !t ? { backgroundColor: cores.sobre } : null, !comLados && divisoria, !comLados && fundo]}>
+          <View style={[estilos.linha, espacoDasColunas, topo ? estilos.topo : null, inicio ? estilos.semRecuo : null, fim ? estilos.semRecuoAoFim : null]}>
+            {colunas.map((c) => (
+              <View key={c.chave} role="cell" style={estiloColuna(c)}>{c.render(l)}</View>
+            ))}
+          </View>
+          {detalhe ? <View style={estilos.detalhe}>{detalhe(l)}</View> : null}
+        </Toque>
+      </ComLados>
+    );
+  });
   return (
     <View
       // Na web o papel "list" troca o `div` por `ul`, e o react-native-web não observa o `onLayout` do elemento novo: remontar.
@@ -111,7 +152,7 @@ export function Tabela<T>({ colunas, linhas, chave, larguraMinima = LARGURA_TABE
       role={empilhada ? undefined : 'table'}
       accessibilityLabel={rotulo}
       onLayout={(e) => setLargura(e.nativeEvent.layout.width)}
-      style={empilhada ? estilos.cartoes : [estilos.tabela, larguraMaxima !== undefined ? { maxWidth: larguraMaxima } : null, { borderWidth: bordas.bloco, borderColor: cores.divisor }]}>
+      style={empilhada ? estilos.cartoes : [estilos.tabela, preencher ? estilos.preencher : null, larguraMaxima !== undefined ? { maxWidth: larguraMaxima } : null, { borderWidth: bordas.bloco, borderColor: cores.divisor }]}>
       {largura === null ? null : empilhada ? (
         linhas.map((l) => (
           <ComLados key={chave(l)} inicio={inicio?.(l)} fim={fim?.(l)} larguraDoFim={larguraDoFim} comLados={comLados} estilo={estilos.cartaoComInicio}>
@@ -136,43 +177,24 @@ export function Tabela<T>({ colunas, linhas, chave, larguraMinima = LARGURA_TABE
             </Toque>
           </ComLados>
         ))
+      ) : rolarDepoisDe !== undefined && linhas.length > rolarDepoisDe ? (
+        <>
+          {/* O molde das primeiras linhas dá a altura pelo layout (nada medido em JS); a lista inteira rola por cima dele. */}
+          <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={INVISIVEL}>
+            {cabecalho}
+            {fileiras(linhas.slice(0, rolarDepoisDe))}
+          </View>
+          {/* `tabIndex`: sem botão nas linhas, é o que deixa rolar pelo teclado. */}
+          <ScrollView style={StyleSheet.absoluteFill} stickyHeaderIndices={[0]} nestedScrollEnabled
+            {...(Platform.OS === 'web' ? { tabIndex: 0, dataSet: { rolagemFina: modo === 'ESCURO' && !preferencias.barrasEscuras ? 'clara' : 'tema', rolagemNaAlturaDoVizinho: 'sim' } } as object : null)}>
+            {cabecalho}
+            {fileiras(linhas)}
+          </ScrollView>
+        </>
       ) : (
         <>
-          <View role="row" style={[estilos.linha, espacoDasColunas, estilos.cabecalho, inicio ? estilos.semRecuo : null, fim ? estilos.semRecuoAoFim : null, { backgroundColor: cores.superficie3, borderColor: cores.bordaCampo }]}>
-            {inicio ? <View role="columnheader" style={estilos.inicio} /> : null}
-            {colunas.map((c) => (
-              <View key={c.chave} role="columnheader" style={estiloColuna(c)}>
-                {c.acao && !c.tituloNaTabela ? null : (
-                  <Texto variante="secao" style={c.alinhar === 'centro' ? estilos.textoCentro : c.alinhar === 'direita' ? estilos.textoDireita : null}>
-                    {c.titulo}
-                  </Texto>
-                )}
-              </View>
-            ))}
-            {fim ? <View role="columnheader" aria-label={rotuloDoFim} style={[estilos.fim, larguraDoFim ? { width: larguraDoFim } : null]} /> : null}
-          </View>
-          {linhas.map((l, i) => {
-            // Um fio só entre duas linhas (o de baixo da de cima), sempre o das divisórias (borda neutra, 26/11): a linha
-            // tingida não leva borda própria, que dobraria a da caixa nas laterais e embaixo.
-            const t = tinta(l, 'superficie');
-            const divisoria = i < linhas.length - 1 && { borderColor: cores.divisor, borderBottomWidth: 1 };
-            const fundo = t ? { backgroundColor: t.fundo } : marcada(l) ? { backgroundColor: cores.sobre } : null;
-            return (
-              // O `vao` também entre a caixa e a primeira coluna: no cabeçalho a célula vazia do `inicio` já leva esse vão.
-              <ComLados key={chave(l)} inicio={inicio?.(l)} fim={fim?.(l)} larguraDoFim={larguraDoFim} comLados={comLados} estilo={[estilos.linhaComInicio, espacoDasColunas, divisoria, fundo]} papel="row" topo={topo}
-                realce={aoTocarLinha && !t ? cores.sobre : undefined}>
-                <Toque linha={l} aoTocar={aoTocarLinha} rotulo={rotuloDaLinha} papel={comLados ? undefined : 'row'}
-                  style={(ativo) => [estilos.corpoLinha, comLados ? estilos.resto : null, ativo && !t ? { backgroundColor: cores.sobre } : null, !comLados && divisoria, !comLados && fundo]}>
-                  <View style={[estilos.linha, espacoDasColunas, topo ? estilos.topo : null, inicio ? estilos.semRecuo : null, fim ? estilos.semRecuoAoFim : null]}>
-                    {colunas.map((c) => (
-                      <View key={c.chave} role="cell" style={estiloColuna(c)}>{c.render(l)}</View>
-                    ))}
-                  </View>
-                  {detalhe ? <View style={estilos.detalhe}>{detalhe(l)}</View> : null}
-                </Toque>
-              </ComLados>
-            );
-          })}
+          {cabecalho}
+          {fileiras(linhas)}
         </>
       )}
     </View>
@@ -226,7 +248,11 @@ function Toque<T>({ linha, aoTocar, rotulo, papel, style, children }: {
   );
 }
 
+/** Fora da tela, do teclado e do leitor de tela, mas ocupando o lugar. */
+const INVISIVEL = (Platform.OS === 'web' ? { visibility: 'hidden' } : { opacity: 0 }) as ViewStyle;
+
 const estilos = StyleSheet.create({
+  preencher: { flexGrow: 1 },
   tabela: { borderWidth: BORDA_BLOCO, borderRadius: RAIO, overflow: 'hidden' },
   linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), paddingHorizontal: espaco(1.5), minHeight: 48 },
   cabecalho: { borderBottomWidth: 1, minHeight: 40 },

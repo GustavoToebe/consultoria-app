@@ -4,6 +4,7 @@ import type { Atualizacao, ConteudoDieta, PlanoDetalhe, Receita } from '../src/a
 import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { ALUNO_ID as ALUNO_ID_EDITOR, BIBLIOTECA, PLANO_ID, planoDetalhe } from './editor-inspetor.dados';
 import { abrirEditor } from './editor-questionario.dados';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * O ⓘ "Sobre esta tela" do cabeçalho de página (`ui/AjudaDoCabecalho`, pedido de 25/11): a descrição sai da tela e vai
@@ -39,7 +40,7 @@ const balao = (page: Page) => page.getByRole('dialog', { name: 'Sobre esta tela'
 
 /** O balão inteiro dentro da janela, com no máximo 320 px de largura. */
 async function dentroDaJanela(page: Page, largura: number) {
-  const c = await balao(page).boundingBox();
+  const c = await caixaParada(balao(page));
   expect(c).not.toBeNull();
   expect(c!.x).toBeGreaterThanOrEqual(0);
   expect(c!.x + c!.width).toBeLessThanOrEqual(largura);
@@ -58,8 +59,8 @@ for (const largura of [1280, 390]) {
       await expect(icone(page)).toHaveAccessibleDescription(texto);
       await expect(icone(page)).toHaveAttribute('aria-expanded', 'false');
       // Na mesma linha do título, logo depois dele; alvo de 44 px.
-      const t = (await h1.boundingBox())!;
-      const i = (await icone(page).boundingBox())!;
+      const t = (await caixaParada(h1))!;
+      const i = (await caixaParada(icone(page)))!;
       expect(i.x).toBeGreaterThanOrEqual(t.x + t.width - 8);
       expect(i.y).toBeLessThan(t.y + t.height);
       expect(i.y + i.height).toBeGreaterThan(t.y);
@@ -87,7 +88,7 @@ for (const largura of [1280, 390]) {
       await icone(page).click();
       await expect(balao(page)).toBeVisible();
       // Um ponto vazio à direita do título, fora do balão.
-      const t = (await page.getByRole('heading', { level: 1 }).boundingBox())!;
+      const t = (await caixaParada(page.getByRole('heading', { level: 1 })))!;
       await page.mouse.click(largura - 30, t.y + 4);
       await expect(balao(page)).toBeHidden();
     });

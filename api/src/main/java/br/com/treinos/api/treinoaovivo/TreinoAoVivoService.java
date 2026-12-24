@@ -175,6 +175,7 @@ public class TreinoAoVivoService {
                 .collect(Collectors.toMap(br.com.treinos.api.biblioteca.Exercicio::getId,
                         br.com.treinos.api.biblioteca.Exercicio::getNome));
         var doPlano = versao.seriesEmOrdem(l.getSessaoUid());
+        // Aquecimento e feeder aparecem na sequência, mas ficam fora do "x de y séries" e do volume, como no treino concluído.
         int feitas = 0;
         BigDecimal volume = null;
         List<Exercicio> exercicios = new ArrayList<>();
@@ -193,10 +194,9 @@ public class TreinoAoVivoService {
                 if (gravada != null && gravada.getExercicioId() != null) {
                     trocado = gravada.getExercicioId();
                 }
-                if (feita) {
+                if (feita && !versao.preparatoria(par.getKey())) {
                     feitas++;
-                    String papel = versao.papel(par.getKey());
-                    if (!"nenhuma".equals(par.getValue().unidade()) && !"AQUECIMENTO".equals(papel) && !"PREPARACAO".equals(papel)) {
+                    if (!"nenhuma".equals(par.getValue().unidade())) {
                         if (etapas == null) {
                             volume = somar(volume, gravada.getCarga(), gravada.getRepeticoes());
                         } else {
@@ -219,7 +219,7 @@ public class TreinoAoVivoService {
         Duration semSinal = Duration.between(l.getRecebidoEm(), agora);
         return new Detalhe(versao.nomeSessao(l.getSessaoUid()), l.getIniciadoEm(),
                 Math.max(0, Duration.between(l.getIniciadoEm(), agora).toSeconds()), Math.max(0, semSinal.toSeconds()),
-                semSinal.compareTo(ATRASO) > 0, feitas, doPlano.size(), volume, exercicios);
+                semSinal.compareTo(ATRASO) > 0, feitas, versao.seriesDaSessao(l.getSessaoUid()), volume, exercicios);
     }
 
     private static BigDecimal somar(BigDecimal total, BigDecimal carga, Integer repeticoes) {

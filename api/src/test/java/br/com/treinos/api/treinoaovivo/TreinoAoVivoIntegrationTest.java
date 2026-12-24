@@ -56,7 +56,7 @@ class TreinoAoVivoIntegrationTest extends AbstractIntegrationTest {
         Praticante bia = praticante("Bia Fictícia Ao Vivo");
         sinal(ana, true);
         sinal(bia, true);
-        // Fora de ordem no envio (back off antes da WS): a leitura segue a ordem do plano. O aquecimento (feeder) não soma.
+        // Fora de ordem no envio (back off antes da WS): a leitura segue a ordem do plano. O aquecimento (feeder) aparece na sequência, mas não conta nem soma.
         enviar(ana, serie(ana, ana.treino().backOffUid(), hoje, "50", 8, "Observação fictícia que não pode sair"),
                 serie(ana, ana.treino().wsUid(), hoje, "60", 10, null),
                 serie(ana, ana.treino().fsUid(), hoje, "30", 3, null));
@@ -67,8 +67,8 @@ class TreinoAoVivoIntegrationTest extends AbstractIntegrationTest {
         JsonNode linha = itens.get(0);
         assertThat(linha.get("sessao").asString()).isEqualTo("Segunda - Costas");
         assertThat(linha.get("exercicio").asString()).isEqualTo("Remada baixa na polia");
-        assertThat(linha.get("seriesFeitas").asInt()).isEqualTo(3);
-        assertThat(linha.get("seriesTotal").asInt()).isEqualTo(3);
+        assertThat(linha.get("seriesFeitas").asInt()).isEqualTo(2);
+        assertThat(linha.get("seriesTotal").asInt()).isEqualTo(2);
         assertThat(linha.get("atrasado").asBoolean()).isFalse();
         assertThat(itens.get(1).get("seriesFeitas").asInt()).isZero();
 

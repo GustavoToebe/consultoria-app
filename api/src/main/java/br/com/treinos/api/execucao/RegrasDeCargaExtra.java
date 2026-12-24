@@ -38,10 +38,18 @@ public final class RegrasDeCargaExtra {
         return "lb".equals(c.unidade()) ? c.valor().multiply(KG_POR_LIBRA) : c.valor();
     }
 
-    /** Os dois componentes valem e a soma cabe em 2000 kg. */
+    /** Os dois componentes valem, as anilhas (se informadas) formam o adicional e a soma cabe em 2000 kg. */
     public static boolean valida(CargaExtra extra) {
         return extra != null && componenteValido(extra.base()) && componenteValido(extra.adicional())
-                && soma(extra).compareTo(CARGA_MAXIMA) <= 0;
+                && anilhasConferem(extra) && soma(extra).compareTo(CARGA_MAXIMA) <= 0;
+    }
+
+    private static boolean anilhasConferem(CargaExtra extra) {
+        var anilhas = extra.anilhas();
+        return anilhas == null || ("kg".equals(extra.adicional().unidade()) && !anilhas.isEmpty()
+                && anilhas.size() <= RegrasDeMontagem.ANILHAS_POR_SUPORTE_MAXIMO
+                && anilhas.stream().allMatch(a -> a != null && RegrasDeMontagem.anilhaValida(a))
+                && RegrasDeMontagem.soma(anilhas.stream()).compareTo(extra.adicional().valor()) == 0);
     }
 
     /** {@code base + adicional} em kg, 2 casas, meio para cima; só chamar com composição que {@link #componenteValido}. */

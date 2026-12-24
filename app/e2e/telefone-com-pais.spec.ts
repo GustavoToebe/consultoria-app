@@ -4,6 +4,7 @@ import type { AlunoDetalhe, ConsultoriaResponse, EuResponse, MeusDadosRequest, M
 import { ALUNO, json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { fixarHoje, MEUS_DADOS_VAZIOS, sessaoDeAluno } from './aluno';
 import { estadoDoResponsavel, estadoFinanceiro, rotasDoFinanceiro, rotasDoResponsavel } from './financeiro-falso';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Telefone com país (14/12, `ui/CampoDeTelefone`): bandeira + seta à esquerda, lista com busca (nome sem acento e DDI),
@@ -57,7 +58,7 @@ async function bordaDoConteudo(page: Page, titulo: string) {
 }
 
 async function caixa(l: Locator) {
-  const c = await l.boundingBox();
+  const c = await caixaParada(l);
   if (!c) throw new Error('sem caixa');
   return c;
 }

@@ -1,6 +1,7 @@
 package br.com.treinos.api.googleagenda;
 
-import java.time.Instant;
+import java.time.temporal.Temporal;
+import java.util.List;
 
 /**
  * O que a API usa do Google (OAuth 2 e Calendar v3, escopo {@code calendar.app.created}). SEMPRE fora de transação. Nenhum
@@ -18,8 +19,13 @@ interface GoogleCliente {
         }
     }
 
-    /** Um compromisso como vai ao Google: título só com o tipo, sem nome de aluno nem observação. */
-    record Evento(String id, String titulo, String local, String descricao, Instant inicio, Instant fim) {
+    /**
+     * Um evento como vai ao Google: título só com o tipo, sem nome nem observação. {@code inicio} e {@code fim} são os dois
+     * {@code Instant} ou, no dia inteiro, os dois {@code LocalDate} (o fim é o dia seguinte); {@code recorrencia} são as
+     * linhas RRULE e EXDATE (vazia = evento avulso).
+     */
+    record Evento(String id, String titulo, String local, String descricao, Temporal inicio, Temporal fim,
+                  List<String> recorrencia) {
         @Override
         public String toString() {
             return "Evento[" + id + "]";

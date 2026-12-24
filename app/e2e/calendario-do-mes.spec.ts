@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { SessoesConcluidasResponse } from '../src/api/tipos';
 import { ALUNO, erroApi, sessao, simularApi, type RespostasApi } from './api-falsa';
 import { dietaFalsa, fixarHoje, sessaoDeAlunoComTreino, SESSOES_COM_DIAS } from './aluno';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Dias de treino do aluno (plano `calendario-do-mes-18-12`): o calendário do mês no lugar do mapa anual. Hoje fixo:
@@ -64,7 +65,7 @@ for (const largura of [360, 390, 430]) {
     const dias = await grade.getByRole('button').all();
     expect(dias.length).toBe(19);
     for (const dia of dias) {
-      const c = (await dia.boundingBox())!;
+      const c = (await caixaParada(dia))!;
       expect(c.width).toBeGreaterThanOrEqual(40);
       expect(c.height).toBeGreaterThanOrEqual(40);
     }
@@ -99,9 +100,9 @@ test('390: navega até o primeiro mês com treino (agosto, 6 linhas, cabe sem ro
   await expect(grade.getByRole('button', { name: '3 de agosto, treino concluído', exact: true })).toBeVisible();
 
   // Seis linhas: 1º/08 é sábado e 31/08 é segunda; a grade inteira cabe na janela, sem rolagem de lado.
-  const caixa = (await grade.boundingBox())!;
-  const primeiro = (await grade.getByRole('button', { name: /^1 de agosto,/ }).boundingBox())!;
-  const ultimo = (await grade.getByRole('button', { name: /^31 de agosto,/ }).boundingBox())!;
+  const caixa = (await caixaParada(grade))!;
+  const primeiro = (await caixaParada(grade.getByRole('button', { name: /^1 de agosto,/ })))!;
+  const ultimo = (await caixaParada(grade.getByRole('button', { name: /^31 de agosto,/ })))!;
   expect(Math.round((ultimo.y - primeiro.y) / primeiro.height)).toBe(5);
   expect(caixa.height).toBeLessThanOrEqual(844);
   expect(ultimo.y + ultimo.height).toBeLessThanOrEqual(caixa.y + caixa.height + 1);

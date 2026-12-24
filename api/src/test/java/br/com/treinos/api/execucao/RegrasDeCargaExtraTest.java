@@ -1,5 +1,6 @@
 package br.com.treinos.api.execucao;
 
+import br.com.treinos.api.execucao.dto.ExecucaoDtos.AnilhaNoSuporte;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.CargaExtra;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.ComponenteDeCarga;
 import org.junit.jupiter.api.Test;
@@ -49,6 +50,19 @@ class RegrasDeCargaExtraTest {
     @Test
     void zerosADireitaNaoContamNaPrecisao() {
         soma(c("230.0", "lb", "2.50", "kg"), "106.83");
+    }
+
+    @Test
+    void anilhasTemDeFormarOAdicionalEmKg() {
+        var base = new ComponenteDeCarga(new BigDecimal("100"), "kg");
+        var adicional = new ComponenteDeCarga(new BigDecimal("2.5"), "kg");
+        var duas = java.util.List.of(new AnilhaNoSuporte(new BigDecimal("1.25"), 2));
+        assertThat(RegrasDeCargaExtra.valida(new CargaExtra(base, adicional, duas))).isTrue();
+        soma(new CargaExtra(base, adicional, duas), "102.5");
+        assertThat(RegrasDeCargaExtra.valida(new CargaExtra(base, adicional,
+                java.util.List.of(new AnilhaNoSuporte(new BigDecimal("1.25"), 1))))).isFalse();
+        assertThat(RegrasDeCargaExtra.valida(new CargaExtra(base, new ComponenteDeCarga(new BigDecimal("2.5"), "lb"), duas))).isFalse();
+        assertThat(RegrasDeCargaExtra.valida(new CargaExtra(base, adicional, java.util.List.of()))).isFalse();
     }
 
     @Test

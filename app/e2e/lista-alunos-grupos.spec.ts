@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { AlunoDetalhe, AlunoResumo, SituacaoDaAtualizacao } from '../src/api/tipos';
 import { CLARO } from '../src/tema/tokens';
 import { PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Lista de alunos em grupos e colunas (D1 a D3 de `docs/planos/telas-do-aluno-visual.md`): um cartão por grupo (Para
@@ -51,7 +52,7 @@ async function abrir(page: Page, { veAtualizacao = true, veRegistro = true, alun
 
 const rgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
 const corDe = (l: Locator) => l.evaluate((e) => getComputedStyle(e).color);
-const topo = async (l: Locator) => (await l.boundingBox())?.y ?? Number.NaN;
+const topo = async (l: Locator) => (await caixaParada(l))?.y ?? Number.NaN;
 const linkDe = (page: Page, nome: string) => page.getByRole('link', { name: new RegExp(`^Abrir ${nome}`) });
 const grupo = (page: Page, titulo: string) => page.getByRole('heading', { name: titulo, exact: true, level: 2 });
 
@@ -133,9 +134,9 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
 
       const lapis = page.getByRole('button', { name: 'Editar cadastro de Ana Fictícia', exact: true });
       // C2: alvo de 44×44 (0,5 px de folga de subpixel), com a moldura de 40 centrada por dentro.
-      const alvo = (await lapis.boundingBox())!;
+      const alvo = (await caixaParada(lapis))!;
       expect(Math.min(alvo.width, alvo.height)).toBeGreaterThanOrEqual(43.5);
-      const desenho = (await lapis.locator(':scope > div').first().boundingBox())!;
+      const desenho = (await caixaParada(lapis.locator(':scope > div').first()))!;
       expect([Math.round(desenho.width), Math.round(desenho.height)]).toEqual([40, 40]);
       await lapis.click();
 
@@ -165,8 +166,8 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       const seta = linkAna.getByTestId('seta-da-linha');
       await expect(seta).toHaveCount(1);
       const lapis = page.getByRole('button', { name: 'Editar cadastro de Ana Fictícia', exact: true });
-      const caixaDoLapis = await lapis.boundingBox();
-      const caixaDaSeta = await seta.boundingBox();
+      const caixaDoLapis = await caixaParada(lapis);
+      const caixaDaSeta = await caixaParada(seta);
       expect(caixaDoLapis && caixaDaSeta).toBeTruthy();
       expect(caixaDoLapis!.x + caixaDoLapis!.width).toBeLessThanOrEqual(caixaDaSeta!.x);
       // O lápis é irmão do link (nunca filho), por cima do lugar que o link deixa vazio antes da seta.
@@ -188,8 +189,8 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
         anterior = atual;
         return parou;
       }, { intervals: [100] }).toBe(true);
-      const doLink = await linkAna.boundingBox();
-      const lapisDeNovo = await lapis.boundingBox();
+      const doLink = await caixaParada(linkAna);
+      const lapisDeNovo = await caixaParada(lapis);
       await page.mouse.click(lapisDeNovo!.x + lapisDeNovo!.width / 2, doLink!.y + 3);
       await expect(page).toHaveURL(new RegExp(`/treinador/alunos/${id(1)}$`));
       await expect(page.getByRole('button', { name: 'Salvar', exact: true })).toHaveCount(0);
@@ -221,8 +222,8 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
 
         // O texto da coluna "Plano em uso" começa onde começa o rótulo dela, com o lápis e no Selecionar.
         const alinhado = async () => {
-          const rotulo = await page.getByText('Plano em uso', { exact: true }).first().boundingBox();
-          const celula = await page.getByText('Treino de outubro', { exact: true }).first().boundingBox();
+          const rotulo = await caixaParada(page.getByText('Plano em uso', { exact: true }).first());
+          const celula = await caixaParada(page.getByText('Treino de outubro', { exact: true }).first());
           return Math.abs((rotulo?.x ?? 0) - (celula?.x ?? 1000));
         };
         expect(await alinhado()).toBeLessThanOrEqual(1);

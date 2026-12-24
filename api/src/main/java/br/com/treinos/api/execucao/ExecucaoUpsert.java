@@ -1,6 +1,7 @@
 package br.com.treinos.api.execucao;
 
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.CargaExtra;
+import tools.jackson.databind.json.JsonMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -53,8 +54,8 @@ class ExecucaoUpsert {
               serie_uid, exercicio_id, serie_trabalho, data, carga, unidade, repeticoes, concluida, observacao,
               alterado_no_aparelho_em, conta_no_progresso, etapas, referencia_carga, referencia_origem, placas,
               peso_da_placa_kg, carga_base_valor, carga_base_unidade, carga_adicional_valor, carga_adicional_unidade,
-              montagem)
-            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, cast(? as jsonb), ?, ?, ?, ?, ?, ?, ?, ?, cast(? as jsonb))
+              montagem, carga_adicional_anilhas)
+            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, cast(? as jsonb), ?, ?, ?, ?, ?, ?, ?, ?, cast(? as jsonb), cast(? as jsonb))
             on conflict (aluno_id, plano_versao_id, serie_uid, data) do update set
               exercicio_id = excluded.exercicio_id,
               carga = excluded.carga,
@@ -74,11 +75,14 @@ class ExecucaoUpsert {
               carga_adicional_valor = excluded.carga_adicional_valor,
               carga_adicional_unidade = excluded.carga_adicional_unidade,
               montagem = excluded.montagem,
+              carga_adicional_anilhas = excluded.carga_adicional_anilhas,
               recebido_em = now()
             where excluded.alterado_no_aparelho_em > execucao_serie.alterado_no_aparelho_em
               and execucao_serie.consultoria_id = excluded.consultoria_id
             returning id
             """;
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final JdbcTemplate jdbc;
 
@@ -97,7 +101,8 @@ class ExecucaoUpsert {
                 l.cargaExtra() == null ? null : l.cargaExtra().base().unidade(),
                 l.cargaExtra() == null ? null : l.cargaExtra().adicional().valor(),
                 l.cargaExtra() == null ? null : l.cargaExtra().adicional().unidade(),
-                l.montagemJson());
+                l.montagemJson(),
+                l.cargaExtra() == null || l.cargaExtra().anilhas() == null ? null : JSON.writeValueAsString(l.cargaExtra().anilhas()));
         return !gravados.isEmpty();
     }
 

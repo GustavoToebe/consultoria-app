@@ -24,42 +24,47 @@ const PROPORCAO = 16 / 9;
  * bucket (`link`), que o player toca direto, sem o token nem o cookie da API. Cada abertura pede um endereço novo (o
  * anterior vence). "Abrir em outra aba" (só na web, onde o player do navegador pode recusar) e o erro com "Tentar de novo".
  */
-export function VideoDoTreino({ midia, buscarLink, jaAberto }: {
-  midia: MidiaDaSessao; buscarLink: () => Promise<{ url: string }>;
+export function VideoDoTreino({ midia, buscarLink, jaAberto, altura }: {
+  midia: Pick<MidiaDaSessao, 'id' | 'duracaoSegundos'>; buscarLink: () => Promise<{ url: string }>;
   /** Quem abriu já tocou no vídeo (a miniatura da lista): sem o segundo "Assistir vídeo". */
   jaAberto?: boolean;
+  /** Altura fixa da caixa no lugar do 16:9: o vídeo em pé fica grande (a fila "Para validar"). */
+  altura?: number;
 }) {
   const { cores } = useTema();
   const [vez, setVez] = useState(jaAberto ? 1 : 0);
   const duracao = duracaoDoVideo(midia.duracaoSegundos);
   const titulo = duracao ? `Vídeo · ${duracao}` : 'Vídeo';
+  const caixa = altura ? { height: altura, aspectRatio: undefined } : null;
   if (vez === 0) {
     return (
-      <View style={[estilos.caixa, estilos.centro, { backgroundColor: cores.superficie2, borderColor: cores.divisor }]}>
+      <View style={[estilos.caixa, caixa, estilos.centro, { backgroundColor: cores.superficie2, borderColor: cores.divisor }]}>
         <Texto variante="bloco" numerico>{titulo}</Texto>
-        <Botao rotulo="Assistir vídeo" tipo="secundario" Icone={Play} aoTocar={() => setVez(1)} />
+        <Botao rotulo="Assistir vídeo" tipo="secundario" Icone={Play} style={estilos.noCentro} aoTocar={() => setVez(1)} />
       </View>
     );
   }
-  return <VideoCarregado key={vez} chave={`video:${midia.id}:${vez}`} titulo={titulo} buscarLink={buscarLink} aoRepetir={() => setVez((v) => v + 1)} />;
+  return <VideoCarregado key={vez} chave={`video:${midia.id}:${vez}`} titulo={titulo} caixa={caixa} buscarLink={buscarLink} aoRepetir={() => setVez((v) => v + 1)} />;
 }
 
-function VideoCarregado({ chave, titulo, buscarLink, aoRepetir }: { chave: string; titulo: string; buscarLink: () => Promise<{ url: string }>; aoRepetir: () => void }) {
+type Caixa = { height: number; aspectRatio: undefined } | null;
+
+function VideoCarregado({ chave, titulo, caixa, buscarLink, aoRepetir }: { chave: string; titulo: string; caixa: Caixa; buscarLink: () => Promise<{ url: string }>; aoRepetir: () => void }) {
   const { cores } = useTema();
   const link = useCarregar(chave, buscarLink);
   if (link.erro) return <MensagemErro texto={textoDoErro(link.erro)} erro={link.erro} tentarDeNovo={aoRepetir} />;
   if (!link.dados) {
     return (
       <View accessibilityRole="progressbar" accessibilityLabel="Carregando o vídeo"
-        style={[estilos.caixa, estilos.centro, { backgroundColor: cores.superficie2, borderColor: cores.divisor }]}>
+        style={[estilos.caixa, caixa, estilos.centro, { backgroundColor: cores.superficie2, borderColor: cores.divisor }]}>
         <Texto variante="suave">Carregando o vídeo…</Texto>
       </View>
     );
   }
-  return <Player url={link.dados.url} titulo={titulo} aoRepetir={aoRepetir} />;
+  return <Player url={link.dados.url} titulo={titulo} caixa={caixa} aoRepetir={aoRepetir} />;
 }
 
-function Player({ url, titulo, aoRepetir }: { url: string; titulo: string; aoRepetir: () => void }) {
+function Player({ url, titulo, caixa, aoRepetir }: { url: string; titulo: string; caixa: Caixa; aoRepetir: () => void }) {
   const { cores } = useTema();
   const { avisar } = useAviso();
   const player = useVideoPlayer(url);
@@ -78,7 +83,7 @@ function Player({ url, titulo, aoRepetir }: { url: string; titulo: string; aoRep
   }
   return (
     <View style={estilos.coluna}>
-      <View style={[estilos.caixa, { backgroundColor: ESCURO.fundo, borderColor: cores.divisor }]}>
+      <View style={[estilos.caixa, caixa, { backgroundColor: ESCURO.fundo, borderColor: cores.divisor }]}>
         <VideoView player={player} nativeControls contentFit="contain" style={estilos.video} accessibilityLabel={titulo} />
         {status === 'loading' ? (
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, estilos.centro]} accessibilityRole="progressbar" accessibilityLabel="Carregando o vídeo">
@@ -95,5 +100,6 @@ const estilos = StyleSheet.create({
   coluna: { gap: espaco(1), alignItems: 'flex-start' },
   caixa: { width: '100%', aspectRatio: PROPORCAO, borderRadius: RAIO, borderWidth: 1, overflow: 'hidden' },
   centro: { alignItems: 'center', justifyContent: 'center', gap: espaco(1), padding: espaco(2) },
+  noCentro: { alignSelf: 'center' },
   video: { width: '100%', height: '100%' },
 });

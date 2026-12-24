@@ -4,6 +4,7 @@ import type { FinalidadeQuestionario, QuestionarioDetalhe } from '../src/api/tip
 import { colunasDoQuestionario } from '../src/dominio/colunasDoQuestionario';
 import { json } from './api-falsa';
 import { abrirEditor, ANAMNESE, ANAMNESE_ID, ATUALIZACAO_ID, INSCRICAO, INSCRICAO_ID, medirArea } from './editor-questionario.dados';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Editores de questionário (Atualização, Anamnese e Perguntas da inscrição) na tela larga, pedido do Gustavo de 07/12:
@@ -163,16 +164,16 @@ for (const largura of [1366, 1600]) {
     await page.getByRole('button', { name: 'Abrir todas', exact: true }).click();
     const secao = page.locator('#questionario-secao-0');
     await expect(secao.getByLabel('Texto da pergunta').first()).toBeVisible();
-    const coluna = (await page.locator('#questionario-instrucoes').boundingBox())!;
+    const coluna = (await caixaParada(page.locator('#questionario-instrucoes')))!;
     for (const botao of [secao.getByRole('button', { name: /^Remover a seção/ }).first(), secao.getByRole('button', { name: 'Remover a pergunta 1', exact: true })]) {
-      const caixa = (await botao.boundingBox())!;
+      const caixa = (await caixaParada(botao))!;
       expect(caixa.x).toBeGreaterThanOrEqual(coluna.x - 1);
       expect(caixa.x + caixa.width).toBeLessThanOrEqual(coluna.x + coluna.width + 1);
     }
     const semRolagemLateral = await secao.evaluate((el) => [el, ...el.querySelectorAll<HTMLElement>('*')]
       .every((x) => !/(auto|scroll)/.test(getComputedStyle(x).overflowX) || x.scrollWidth <= x.clientWidth + 1));
     expect(semRolagemLateral).toBe(true);
-    expect((await secao.boundingBox())!.width).toBeLessThanOrEqual(coluna.width + 1);
+    expect((await caixaParada(secao))!.width).toBeLessThanOrEqual(coluna.width + 1);
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });

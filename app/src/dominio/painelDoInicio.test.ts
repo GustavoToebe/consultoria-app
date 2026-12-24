@@ -7,7 +7,7 @@ import {
   chaveDaConsulta, consultasDoBloco, contarAlteracoes, definirOpcaoDoBloco, diasDoBlocoAniversarios,
   enderecoDoBloco, textoDaBarra, textoDaPosicao, FONTE_CARREGANDO, FONTE_DESLIGADA,
   FONTE_FALHOU, fontePronta, folhaPastasARenovar, folhaRecordes, folhaSemRegistro, folhaTrocas, fonteDaConsulta, inicioSemAlunos, listaDaFolha, moverBloco, moverBlocoPara, MOTIVO_EDITAR_SEM_ALUNOS, motivoDoEditar,
-  montarBloco, mostrarBloco, PAINEL_DO_INICIO_PADRAO, periodoDoFinanceiroNoPainel, reaisSemCentavos, redimensionarBloco, restaurarPadrao,
+  CONSULTA_DA_VALIDACAO, ENDERECO_DA_VALIDACAO, montarBloco, mostrarBloco, PAINEL_DO_INICIO_PADRAO, periodoDoFinanceiroNoPainel, reaisSemCentavos, redimensionarBloco, restaurarPadrao,
   resumoDaFolha, roscaDosAlunos,
   type BlocoDoPainel, type BlocoDoPainelId, type ContextoDoPainel, type FontesDoPainel, type OpcoesDoBloco, type PainelDoInicioPreferido,
 } from './painelDoInicio';
@@ -97,6 +97,17 @@ describe('permissões e chaves do /eu decidem quais blocos existem', () => {
     expect(blocoDisponivel(id, ctx)).toBe(false);
     expect(montarBloco(id, ctx, { ...opcoes(), fontes: fontes() })).toBeNull();
     expect(consultasDoBloco(id, ctx, opcoes())).toEqual([]);
+  });
+
+  it('vídeos para validar: só com COMUNIDADE_MODERAR, em âmbar e só com algum esperando', () => {
+    const ctx = ctxCom([...TODAS, 'COMUNIDADE_MODERAR']);
+    expect(consultasDoBloco('atualizacoes', ctx, opcoes())).toContainEqual(CONSULTA_DA_VALIDACAO);
+    expect(consultasDoBloco('atualizacoes', ctxCom(), opcoes())).not.toContainEqual(CONSULTA_DA_VALIDACAO);
+    const c = cartaoDe(bloco('atualizacoes', fontes({ validacao: fontePronta({ total: 2, itens: [] }) }), ctx), 'atualizacoes.paraValidar');
+    expect(c).toMatchObject({ texto: '2', enfase: 'ambar', falado: 'Vídeos de campeonato para validar: 2', destino: { href: ENDERECO_DA_VALIDACAO } });
+    for (const f of [fontes(), fontes({ validacao: fontePronta({ total: 0, itens: [] }) }), fontes({ validacao: { situacao: 'falhou' } })]) {
+      expect(bloco('atualizacoes', f, ctx).cartoes).toHaveLength(2);
+    }
   });
 
   it('financeiro desligado na plataforma (/eu) esconde Financeiro e Recebido, mesmo com a permissão', () => {

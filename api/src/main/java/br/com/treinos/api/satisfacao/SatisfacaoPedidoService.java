@@ -3,6 +3,7 @@ package br.com.treinos.api.satisfacao;
 import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
+import br.com.treinos.api.alunos.PoliticaDeAcesso;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.push.PushService;
 import br.com.treinos.api.push.TipoDePush;
@@ -38,9 +39,11 @@ public class SatisfacaoPedidoService {
     private final SatisfacaoConviteRepository convites;
     private final Auditoria auditoria;
     private final PushService sino;
+    private final PoliticaDeAcesso politica;
 
     public SatisfacaoPedidoService(SatisfacaoConfiguracaoService configuracao, AlunoRepository alunos,
-                                   SatisfacaoConviteRepository convites, Auditoria auditoria, PushService sino) {
+                                   SatisfacaoConviteRepository convites, Auditoria auditoria, PushService sino, PoliticaDeAcesso politica) {
+        this.politica = politica;
         this.configuracao = configuracao;
         this.alunos = alunos;
         this.convites = convites;
@@ -86,11 +89,13 @@ public class SatisfacaoPedidoService {
         List<Aluno> convidar = new ArrayList<>();
         int recente = 0;
         int semApp = 0;
-        for (Aluno a : alunos.ativosDoEscopo(null)) {
+        List<Aluno> ativos = alunos.ativosDoEscopo(null);
+        List<Aluno> comPrazo = politica.comAcesso(ativos);
+        for (Aluno a : ativos) {
             if (a.isAnonimizado()) {
                 continue;
             }
-            if (a.getUsuarioId() == null || a.getAcessoDesativadoEm() != null) {
+            if (a.getUsuarioId() == null || a.getAcessoDesativadoEm() != null || !comPrazo.contains(a)) {
                 semApp++;
             } else if (recentes.contains(a.getId())) {
                 recente++;

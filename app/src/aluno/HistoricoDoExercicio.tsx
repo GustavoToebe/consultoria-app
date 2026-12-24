@@ -92,9 +92,9 @@ function ConteudoDoHistorico(p: DadosDoHistorico) {
  * próximo exercício (`ExercicioAluno`), sem folha.
  */
 export function RecentesDoHistorico({ exercicio: e, ultimaVez, ultima }: DadosDoHistorico) {
-  const { cores, preferencias } = useTema();
+  const { cores } = useTema();
   const unidade = useUnidadeDeCarga();
-  const { pacote } = useAluno();
+  const { pacote, aparelhos: cadastrados } = useAluno();
   const { retornoHabilitado } = useSessao();
   const semCarga = e.unidade === 'nenhuma';
   // O pacote só traz os recordes com "Concluir treino" ligado; a seção some sem ele (como a medalha das séries).
@@ -137,7 +137,7 @@ export function RecentesDoHistorico({ exercicio: e, ultimaVez, ultima }: DadosDo
         <View style={estilos.secao}>
           <Texto variante="rotulo" cor={cores.texto}>Recordes</Texto>
           <Texto variante="pequeno">Séries sem técnica, feitas antes de {dataParaTela(recordes.ate)}.</Texto>
-          {gruposDeRecordes(recordes.exercicios, exercicioId, preferencias.aparelhos).map((g) => (
+          {gruposDeRecordes(recordes.exercicios, exercicioId, cadastrados).map((g) => (
             <View key={g.chave} style={estilos.secao}>
               {g.titulo ? <Texto numerico variante="pequeno">{g.titulo}</Texto> : null}
               <View style={[estilos.tabela, { borderColor: cores.borda, backgroundColor: cores.superficie }]}>

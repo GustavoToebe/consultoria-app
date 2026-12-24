@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { AlunoDetalhe, AnamneseDetalhe, AnamneseResumo, Atualizacao, ConteudoQuestionario, PastaResumo } from '../src/api/tipos';
 import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { sessaoDeAluno } from './aluno';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * CPF, endereço e telefone no cadastro do aluno: ficha (leitura, edição, CPF repetido) e anamnese (pergunta de
@@ -377,7 +378,7 @@ for (const { largura, altura } of [{ largura: 1280, altura: 900 }, { largura: 39
       [`GET /alunos/${ALUNO_ID}`]: { corpo: FICHA },
     });
     await page.goto(`/treinador/alunos/${ALUNO_ID}?aba=ficha`);
-    const topo = async (alvo: ReturnType<typeof page.getByText>) => (await alvo.boundingBox())!.y;
+    const topo = async (alvo: ReturnType<typeof page.getByText>) => (await caixaParada(alvo))!.y;
     // Na aba Ficha do aluno, os Dados do aluno são o cartão de cima, logo abaixo das abas.
     const abas = page.getByRole('tab', { name: 'Ficha do aluno', exact: true });
     const dados = page.getByRole('heading', { name: 'Dados do aluno' });
@@ -393,7 +394,7 @@ for (const { largura, altura } of [{ largura: 1280, altura: 900 }, { largura: 39
     // As quatro seções na ordem do pedido de 12/11, iguais na leitura e na edição: no PC 1 e 2 à esquerda e 3 e 4 à
     // direita (1 e 3 no mesmo topo); no celular uma embaixo da outra, 1, 2, 3, 4.
     const conferirSecoes = async () => {
-      const c = await Promise.all(SECOES_DO_ALUNO.map(async (s) => (await page.getByRole('heading', { name: s, exact: true }).boundingBox())!));
+      const c = await Promise.all(SECOES_DO_ALUNO.map(async (s) => (await caixaParada(page.getByRole('heading', { name: s, exact: true })))!));
       if (largura >= 1100) {
         expect(Math.abs(c[0].y - c[2].y)).toBeLessThan(2);
         expect(c[1].y).toBeGreaterThan(c[0].y);
@@ -448,8 +449,8 @@ const sairSemSalvar = (page: Page) => page.getByText('Sair sem salvar?', { exact
 
 /** Alvo do botão de ícone (o `Pressable`) e o desenho dentro dele, arredondados. */
 async function medidas(botao: Locator) {
-  const alvo = (await botao.boundingBox())!;
-  const desenho = (await botao.locator(':scope > div').first().boundingBox())!;
+  const alvo = (await caixaParada(botao))!;
+  const desenho = (await caixaParada(botao.locator(':scope > div').first()))!;
   return { alvo: [Math.round(alvo.width), Math.round(alvo.height)], desenho: [Math.round(desenho.width), Math.round(desenho.height)] };
 }
 

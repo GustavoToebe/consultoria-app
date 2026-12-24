@@ -10,6 +10,7 @@ import { ehSerieDeTrabalho, melhorUltimaCarga } from '../dominio/cargas';
 import { configDoTreino } from '../dominio/metodologia';
 import { semCargaNaSerieIlegivel } from '../dominio/modoDeCarga';
 import { normalizarTreino } from '../dominio/editorTreino';
+import { grupoDaMontagem } from '../dominio/aparelho';
 import { chaveDaBaseDoDia, exercicioDoDia, foiTrocado, podeTrocarNoDia } from '../dominio/exercicioDoDia';
 import { hojeIso } from '../dominio/formatos';
 import { rascunhoDaSerie, type MudancaDoRascunho, type ReferenciaDaSerie } from '../dominio/rascunhoDaSerie';
@@ -55,7 +56,6 @@ export function useSessaoDoDia(uid: string | undefined, dataDaRota: string | und
   }, [carregarSemanaDoServidor, data]);
 
   const registroDe = (serieUid: string) => (treino ? aluno.registroDe(treino.versaoId, serieUid, data) : undefined);
-  const feitas = (e: ExercicioPlano) => e.series.filter((s) => registroDe(s.uid)?.concluida).length;
   /** A série está concluída nesta data (o `feita` das contagens de `dominio/semana` e `dominio/conclusaoDoTreino`). */
   const estaFeita = (serieUid: string) => !!registroDe(serieUid)?.concluida;
   // Troca do dia (Lote B): `e` é o exercício do dia (`diaDe`); trocado = o `exercicioId` difere do que o plano traz.
@@ -114,7 +114,7 @@ export function useSessaoDoDia(uid: string | undefined, dataDaRota: string | und
     let ultima: UltimaCarga | null = doServidor && doServidor.data < data ? doServidor : null;
     for (const r of aluno.registros) {
       if ((exercicioId ? r.exercicioId === exercicioId : r.exercicioUid === uidLivre) && r.trabalho && r.carga != null && r.data < data) {
-        ultima = melhorUltimaCarga(ultima, { carga: r.carga, repeticoes: r.repeticoes, data: r.data, placas: r.placas ?? null, pesoDaPlacaKg: r.pesoDaPlacaKg ?? null, cargaExtra: r.cargaExtra ?? null, ...(r.montagem?.perfil && { perfilId: r.montagem.perfil.id }) });
+        ultima = melhorUltimaCarga(ultima, { carga: r.carga, repeticoes: r.repeticoes, data: r.data, placas: r.placas ?? null, pesoDaPlacaKg: r.pesoDaPlacaKg ?? null, cargaExtra: r.cargaExtra ?? null, ...(r.montagem && { perfilId: grupoDaMontagem(r.montagem) }) });
       }
     }
     return ultima;
@@ -125,7 +125,7 @@ export function useSessaoDoDia(uid: string | undefined, dataDaRota: string | und
     let melhor: UltimaCarga | null = null;
     for (const r of aluno.registros) {
       if (r.exercicioUid === e.uid && r.data === data && r.trabalho && r.concluida && r.carga != null) {
-        melhor = melhorUltimaCarga(melhor, { carga: r.carga, repeticoes: r.repeticoes, data: r.data, placas: r.placas ?? null, pesoDaPlacaKg: r.pesoDaPlacaKg ?? null, cargaExtra: r.cargaExtra ?? null, ...(r.montagem?.perfil && { perfilId: r.montagem.perfil.id }) });
+        melhor = melhorUltimaCarga(melhor, { carga: r.carga, repeticoes: r.repeticoes, data: r.data, placas: r.placas ?? null, pesoDaPlacaKg: r.pesoDaPlacaKg ?? null, cargaExtra: r.cargaExtra ?? null, ...(r.montagem && { perfilId: grupoDaMontagem(r.montagem) }) });
       }
     }
     return melhor;
@@ -146,7 +146,7 @@ export function useSessaoDoDia(uid: string | undefined, dataDaRota: string | und
   /** Recordes de cada série do exercício nesta data (por `serieUid`; só as que têm). `marcacao` = a que ainda vai ser gravada. */
   const recordesDe = (e: ExercicioPlano, marcacao?: Parameters<typeof recordesDoExercicio>[0]['marcacao']): Record<string, Recorde[]> =>
     treino
-      ? recordesDoExercicio({ recordes: recordesDoPacote, exercicio: e, versaoId: treino.versaoId, data, registros: aluno.registros, serieDaVersao, marcacao })
+      ? recordesDoExercicio({ recordes: recordesDoPacote, exercicio: e, metodologia: config.metodologia, versaoId: treino.versaoId, data, registros: aluno.registros, serieDaVersao, marcacao })
       : {};
   /** Séries com recorde no dia (a contagem do resumo), cada uma pelo exercício que valeu (a alternativa, se trocado). */
   const recordesNoDia = sessao ? seriesComRecorde(sessao.exercicios.map((e) => recordesDe(diaDe(e)))) : 0;
@@ -154,7 +154,7 @@ export function useSessaoDoDia(uid: string | undefined, dataDaRota: string | und
   // Coluna "Anterior" (Engajamento 0.3): a última vez de cada exercício, do pacote e do que o app conhece desta versão.
   const anterioresDoPacote = retornoHabilitado ? aluno.pacote?.pacote.anteriores : undefined;
   const ultimaVezDe = (e: ExercicioPlano) =>
-    treino ? ultimaVez({ anteriores: anterioresDoPacote, exercicio: e, versaoId: treino.versaoId, data, registros: aluno.registros, exerciciosDaVersao }) : null;
+    treino ? ultimaVez({ anteriores: anterioresDoPacote, exercicio: e, versaoId: treino.versaoId, data, registros: aluno.registros, exerciciosDaVersao, metodologia: config.metodologia }) : null;
 
   /** Grava a série e devolve os recordes que ela bate (vazio se nenhum), para a tela avisar na hora. */
   const registrar = (e: ExercicioPlano, serieUid: string, dadosDaTela: DadosSerie): Recorde[] => {
@@ -221,7 +221,6 @@ export function useSessaoDoDia(uid: string | undefined, dataDaRota: string | und
     sessao,
     config,
     registroDe,
-    feitas,
     estaFeita,
     cargaDoDia,
     placasDoCartao,

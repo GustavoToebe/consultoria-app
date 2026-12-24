@@ -4,6 +4,7 @@ import type { AniversarianteDoAluno } from '../src/api/aniversariosTipos';
 import type { PainelTreinador } from '../src/api/tipos';
 import { fixarHoje } from './aluno';
 import { erroApi, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Bloco "Aniversários" do Início do treinador (`docs/planos/aniversarios.md`, T-012 de 25/11): um bloco da grade como os
@@ -82,7 +83,7 @@ for (const largura of [390, 1280]) {
     const frase = page.getByText('Nenhum aniversário nos próximos 15 dias', { exact: true });
     await expect(frase).toBeVisible();
     // Uma linha, também em 390.
-    const caixa = (await frase.boundingBox())!;
+    const caixa = (await caixaParada(frase))!;
     const linha = await frase.evaluate((e) => parseFloat(getComputedStyle(e).lineHeight));
     expect(caixa.height).toBeLessThan(linha * 1.5);
   });
@@ -232,11 +233,11 @@ for (const largura of [390, 1280]) {
       await expect(ultimo).toBeVisible();
       await expect(linhasDoBloco(page)).toHaveCount(Math.min(n, 5));
       await expect(cartao.getByText(/^Ver todos os aniversários \(\d+\)$/)).toHaveCount(n === 6 ? 1 : 0);
-      const c = (await cartao.boundingBox())!;
-      const u = (await ultimo.boundingBox())!;
+      const c = (await caixaParada(cartao))!;
+      const u = (await caixaParada(ultimo))!;
       if (largura === 1280) {
         // Linhas como na edição (08/12, `b82277f1`): na linha dos Alunos o cartão estica à altura do maior, como no modo edição.
-        const a = (await cartaoDe(page, 'Alunos').boundingBox())!;
+        const a = (await caixaParada(cartaoDe(page, 'Alunos')))!;
         expect(Math.abs(a.y - c.y)).toBeLessThan(2);
         expect(Math.abs(a.height - c.height)).toBeLessThan(2);
       } else {

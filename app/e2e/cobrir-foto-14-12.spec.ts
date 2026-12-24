@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { AnamneseDetalhe, ConteudoQuestionario, PerguntaAtualizacao } from '../src/api/tipos';
 import { json, simularApi } from './api-falsa';
 import { sessaoDeAluno } from './aluno';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * "Cobrir área" no "Ajustar foto" (docs/planos/cobrir-foto-14-12.md; pedido 18 de 15/12): a pessoa desenha a tarja com o
@@ -121,7 +122,7 @@ async function arrastar(page: Page, c: { x: number; y: number; width: number; he
 }
 
 async function caixaDe(locator: import('@playwright/test').Locator) {
-  const c = await locator.boundingBox();
+  const c = await caixaParada(locator);
   expect(c).not.toBeNull();
   return c!;
 }

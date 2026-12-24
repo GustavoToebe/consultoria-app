@@ -1,3 +1,5 @@
+import type { AnilhaNoSuporte } from './aparelho';
+import { pesoDoInventarioValido } from './cargasPossiveis';
 import { numeroParaTela } from './formatos';
 
 /**
@@ -115,6 +117,8 @@ export interface ComponenteDeCarga {
 export interface CargaExtra {
   base: ComponenteDeCarga;
   adicional: ComponenteDeCarga;
+  /** As anilhas que formam o adicional (aí ele é em kg e igual à soma delas). O peso do equipamento não entra. */
+  anilhas?: AnilhaNoSuporte[];
 }
 
 /** Teto da carga de qualquer série (`SincronizacaoService.CARGA_MAXIMA` e o CHECK do banco). */
@@ -139,13 +143,26 @@ function componenteValido(c: ComponenteDeCarga | null | undefined): c is Compone
   return Math.abs(c.valor * f - Math.round(c.valor * f)) < 1e-6;
 }
 
+/** Os mesmos limites de `RegrasDeMontagem.anilhaValida`. */
+const ANILHAS_NO_ADICIONAL_MAXIMO = 12;
+const QUANTIDADE_DA_ANILHA_MAXIMA = 20;
+
+/** Soma das anilhas em kg, ou `null` se a lista não vale. */
+export function somaDasAnilhas(anilhas: readonly AnilhaNoSuporte[]): number | null {
+  if (!anilhas.length || anilhas.length > ANILHAS_NO_ADICIONAL_MAXIMO) return null;
+  if (anilhas.some((a) => !a || !pesoDoInventarioValido(a.kg) || !Number.isInteger(a.quantidade) || a.quantidade < 1 || a.quantidade > QUANTIDADE_DA_ANILHA_MAXIMA)) return null;
+  return anilhas.reduce((t, a) => t + Math.round(a.kg * 100) * a.quantidade, 0) / 100;
+}
+
+const anilhasConferem = (c: CargaExtra) => c.anilhas == null || (c.adicional.unidade === 'kg' && somaDasAnilhas(c.anilhas) === c.adicional.valor);
+
 /**
  * Soma em kg (2 casas), arredondada UMA vez ao fim (meio para cima, como o `HALF_UP` do servidor), ou `null` quando a
  * composição não vale: unidade desconhecida, valor ausente, zero, negativo ou fora da precisão (kg 2 casas, lb 1 casa), ou
  * soma acima de 2000 kg. 230 lb + 2,5 kg = 106,83 kg; 100 kg + 1,25 kg = 101,25 kg.
  */
 export function somaDaCargaExtra(c: CargaExtra | null | undefined): number | null {
-  if (!c || !componenteValido(c.base) || !componenteValido(c.adicional)) return null;
+  if (!c || !componenteValido(c.base) || !componenteValido(c.adicional) || !anilhasConferem(c)) return null;
   const cents = Math.floor((emNanoKg(c.base) + emNanoKg(c.adicional) + NANO_KG_POR_CENTESIMO_DE_KG / 2) / NANO_KG_POR_CENTESIMO_DE_KG);
   return cents / 100 <= CARGA_MAXIMA_KG ? cents / 100 : null;
 }
@@ -157,13 +174,16 @@ export function erroDaCargaExtra(c: CargaExtra | null | undefined): string | nul
   for (const k of ['base', 'adicional'] as const) {
     if (!componenteValido(c[k])) return `Confira ${nome(k)}: número maior que zero, com ${CASAS_EM_LIBRA} casa em lb e ${CASAS_GUARDADAS_KG} em kg.`;
   }
+  if (!anilhasConferem(c)) return 'As anilhas não conferem com o adicional.';
   return somaDaCargaExtra(c) == null ? `A soma passa de ${CARGA_MAXIMA_KG} kg.` : null;
 }
 
+/** "2,5 kg": um componente como foi digitado. */
+export const textoDoComponente = (p: ComponenteDeCarga) => `${numeroParaTela(p.valor, CASAS_DO_COMPONENTE[p.unidade])} ${p.unidade}`;
+
 /** "230 lb + 2,5 kg": a montagem como foi digitada, sem converter. */
 export function textoDaCargaExtra(c: CargaExtra): string {
-  const parte = (p: ComponenteDeCarga) => `${numeroParaTela(p.valor, CASAS_DO_COMPONENTE[p.unidade])} ${p.unidade}`;
-  return `${parte(c.base)} + ${parte(c.adicional)}`;
+  return `${textoDoComponente(c.base)} + ${textoDoComponente(c.adicional)}`;
 }
 
 /**
@@ -181,11 +201,13 @@ export function lerCargaExtra(qualquer: unknown): CargaExtra | null {
   }
   if (!o || typeof o !== 'object') return null;
   const { base, adicional } = o as Partial<Record<'base' | 'adicional', Partial<ComponenteDeCarga> | null>>;
+  const { anilhas } = o as { anilhas?: unknown };
   const componente = (c: Partial<ComponenteDeCarga> | null | undefined): ComponenteDeCarga | null =>
     c && typeof c.valor === 'number' && (c.unidade === 'kg' || c.unidade === 'lb') ? { valor: c.valor, unidade: c.unidade } : null;
   const b = componente(base);
   const a = componente(adicional);
-  const lida = b && a ? { base: b, adicional: a } : null;
+  if (anilhas != null && !Array.isArray(anilhas)) return null;
+  const lida: CargaExtra | null = b && a ? { base: b, adicional: a, ...(anilhas != null && { anilhas: anilhas as AnilhaNoSuporte[] }) } : null;
   return lida && somaDaCargaExtra(lida) != null ? lida : null;
 }
 
@@ -204,12 +226,23 @@ export interface ComponenteDigitado {
 /**
  * O que gravar a cada tecla do bloco "Carga extra": com base e adicional válidos, a soma (kg) e a montagem; só a base, a carga
  * simples (o adicional ainda vazio); fora disso nada (o bloco mostra o erro). Cada parte fica na unidade em que foi digitada.
+ * Com `anilhas` (não vazia), o adicional é a soma delas em kg e o digitado não conta.
  */
-export function mudancaDaMontagem(base: ComponenteDigitado, adicional: ComponenteDigitado): { carga: number | null; cargaExtra: CargaExtra | null } | null {
+export function mudancaDaMontagem(
+  base: ComponenteDigitado, adicional: ComponenteDigitado, anilhas?: readonly AnilhaNoSuporte[],
+): { carga: number | null; cargaExtra: CargaExtra | null } | null {
+  const soma = anilhas?.length ? somaDasAnilhas(anilhas) : null;
+  if (anilhas?.length) {
+    if (soma == null || base.valor == null) return null;
+    adicional = { valor: soma, unidade: 'kg' };
+  }
   if (base.valor != null && adicional.valor != null) {
-    const montagem: CargaExtra = { base: { valor: base.valor, unidade: base.unidade }, adicional: { valor: adicional.valor, unidade: adicional.unidade } };
-    const soma = somaDaCargaExtra(montagem);
-    return soma == null ? null : { carga: soma, cargaExtra: montagem };
+    const montagem: CargaExtra = {
+      base: { valor: base.valor, unidade: base.unidade }, adicional: { valor: adicional.valor, unidade: adicional.unidade },
+      ...(anilhas?.length && { anilhas: [...anilhas] }),
+    };
+    const carga = somaDaCargaExtra(montagem);
+    return carga == null ? null : { carga, cargaExtra: montagem };
   }
   if (base.valor != null) return { carga: telaParaKg(base.valor, base.unidade), cargaExtra: null };
   return null;
