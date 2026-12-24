@@ -3,7 +3,7 @@ import {
   analisarRascunho, anteriorDoMarcador, avisoDaFaixa, avisoDaUnidade, avisoDeExameRepetido, comMarcadores, contagemDeMarcadores, exameRepetido, GRUPOS_DE_MARCADORES,
   laboratoriosConhecidos, linhaVazia, marcadoresConhecidos, marcadorPeloNome, nomeDoArquivoBaixado, nomeDoArquivoGravado, podeAlterarOExame, podeConferirOExame, pontosDoGrafico,
   rascunhoAlterado, outraDataNoLaudo, rascunhoDaProposta, rascunhoDoExame, rotuloDaColeta, rascunhoVazio, serieTemGrafico, seriesNaOrdem, seloDoExame, sugestoesPara, textoDaFaixa, textoDoAnterior, textoDoResultado,
-  textoDosArquivos, tipoDoArquivoEscolhido, tituloDoExame, ultimoComMarcadores, unidadeDaSerie, AVISO_DOS_VALORES, AVISOS_DA_LEITURA_POR_IA, COMO_FUNCIONA_DOS_EXAMES,
+  erroDoTamanhoDaLeitura, textoDosArquivos, tipoDoArquivoEscolhido, tituloDoExame, ultimoComMarcadores, unidadeDaSerie, AVISO_DOS_VALORES, AVISOS_DA_LEITURA_POR_IA, COMO_FUNCIONA_DOS_EXAMES,
   PRIVACIDADE_DO_EXAME, TEXTO_FORA_DA_FAIXA,
 } from './exames';
 
@@ -274,5 +274,10 @@ describe('arquivo do laudo', () => {
     expect(tipoDoArquivoEscolhido({ nome: 'foto.png', tamanho: MB10 * 3, inicio: new Uint8Array([0xff, 0xd8, 0xff, 0]) })).toEqual({ tipo: 'JPEG' });
     expect(tipoDoArquivoEscolhido({ nome: 'laudo.pdf', tamanho: 10, inicio: new TextEncoder().encode('<html>') })).toEqual({ erro: '“laudo.pdf” não é PDF nem foto. Escolha outro arquivo.' });
     expect(tipoDoArquivoEscolhido({ nome: 'vazio.pdf', tamanho: 0, inicio: new Uint8Array() })).toHaveProperty('erro');
+  });
+
+  it('a leitura aceita até 20 MB somados', () => {
+    expect(erroDoTamanhoDaLeitura([{ tamanho: MB10 }, { tamanho: MB10 }, { tamanho: null }])).toBeNull();
+    expect(erroDoTamanhoDaLeitura([{ tamanho: MB10 }, { tamanho: MB10 }, { tamanho: 1 }])).toMatch(/20 MB somados/);
   });
 });
