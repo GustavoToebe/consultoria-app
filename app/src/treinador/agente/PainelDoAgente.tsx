@@ -72,8 +72,9 @@ function AreaDaConversa({ papel, estilo }: { papel: 'dialog' | 'complementary'; 
       const aparelho = BackHandler.addEventListener('hardwareBackPress', () => { voltar.current(); return true; });
       return () => aparelho.remove();
     }
-    // Aberta já no guia, o foco é do Voltar dele.
-    if (!guiaAoAbrir.current) focarNaConversa(ID_DO_CAMPO);
+    // Aberta já no guia, o foco é do Voltar dele. O campo já está montado: foco na hora, porque com a espera do
+    // `focarNaConversa` o Esc apertado logo ao abrir caía fora da conversa.
+    if (!guiaAoAbrir.current) document.getElementById(ID_DO_CAMPO)?.focus();
     // Esc com o foco na conversa. No nó, e não no `document`: a dica e a janela abertas por cima tratam o Esc delas antes.
     const no = elementoDaWeb(caixa.current);
     const aoTeclar = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.isComposing) voltar.current(); };
