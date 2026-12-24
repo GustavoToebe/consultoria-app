@@ -32,7 +32,7 @@ public class AgenteMensagem {
     public enum Modo { AJUDA, CONSULTA, PROPOR, ESCLARECER, FORA }
 
     /** Como o turno terminou. Vai para a coluna pelo nome. */
-    public enum Resultado { RESPONDIDA, SEM_RESPOSTA, RECUSADA, SEM_SALDO, ACESSO_MUDOU, FALHA }
+    public enum Resultado { RESPONDIDA, SEM_RESPOSTA, RECUSADA, SEM_SALDO, ACESSO_MUDOU, FALHA, FORA, ABUSO, BLOQUEADA }
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -52,10 +52,6 @@ public class AgenteMensagem {
     private int creditosConsumidos;
     @Column(name = "criado_em", nullable = false, updatable = false)
     private Instant criadoEm;
-    /** Cartões "Publicar" desta resposta (lista de {@code ContextoDoAgente.Publicacao}). */
-    @JdbcTypeCode(SqlTypes.JSON)
-    @Column(columnDefinition = "jsonb")
-    private String publicacoes;
     /** Ids dos alunos que as ferramentas tocaram: a anonimização deles apaga a conversa. */
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "alunos_citados", columnDefinition = "jsonb")
@@ -102,10 +98,13 @@ public class AgenteMensagem {
         return s.length() <= TEXTO_MAXIMO ? s : s.substring(0, TEXTO_MAXIMO);
     }
 
-    void concluir(String texto, int creditos, String publicacoes, String alunosCitados) {
+    void reescrever(String texto) {
+        this.texto = limitar(texto);
+    }
+
+    void concluir(String texto, int creditos, String alunosCitados) {
         this.texto = limitar(texto);
         this.creditosConsumidos = creditos;
-        this.publicacoes = publicacoes;
         this.alunosCitados = alunosCitados;
     }
 
@@ -142,6 +141,10 @@ public class AgenteMensagem {
         this.custoUsd = custoUsd.setScale(6, RoundingMode.HALF_UP);
     }
 
+    Resultado getResultado() {
+        return resultado;
+    }
+
     public UUID getAlunoId() {
         return alunoId;
     }
@@ -156,10 +159,6 @@ public class AgenteMensagem {
 
     public String getSensibilidades() {
         return sensibilidades;
-    }
-
-    public String getPublicacoes() {
-        return publicacoes;
     }
 
     public UUID getId() {

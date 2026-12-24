@@ -58,7 +58,7 @@ public final class InscricaoDtos {
     }
 
     /**
-     * A oferta como a pessoa interessada a vê (V245). {@code plano} nulo = ela escolhe (ou a inscrição não fala de plano).
+     * A oferta como a pessoa interessada a vê (V248). {@code plano} nulo = ela escolhe (ou a inscrição não fala de plano).
      * O teste conta da aprovação; {@code validaAte} é o último dia para se inscrever. Nada é cobrado no envio.
      */
     public record OfertaPublica(String categoria, String descricao, Integer diasDeTeste, java.time.LocalDate validaAte,
@@ -352,7 +352,7 @@ public final class InscricaoDtos {
                                     * permissões ou com a inscrição paga, encerrada ou aceita.
                                     */
                                    List<String> provedoresDoLink,
-                                   /** A oferta do link por onde entrou (V245); nulo sem oferta. */
+                                   /** A oferta do link por onde entrou (V248); nulo sem oferta. */
                                    OfertaDaEntrada oferta) {
     }
 

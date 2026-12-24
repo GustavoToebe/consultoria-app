@@ -131,6 +131,8 @@ class ArquiteturaTest {
      */
     private static final Set<String> SQL_NATIVO_PERMITIDO = Set.of(
             "br.com.treinos.api.auth.ContadorBanco",
+            // V244: suspensão do Over (a linha global não tem consultoria; a leitura e a gravação filtram a consultoria atual)
+            "br.com.treinos.api.agente.SuspensaoDoAgente",
             "br.com.treinos.api.auth.CadastroPendenteRepositorio",
             // V139: código de 6 dígitos do aluno por e-mail (tabela global, só o hash; consultoria descoberta pelo usuário)
             "br.com.treinos.api.auth.CodigoLoginEmailRepositorio",
@@ -147,7 +149,7 @@ class ArquiteturaTest {
             "br.com.treinos.api.marcacaodieta.MarcacaoDaDietaUpsert",
             "br.com.treinos.api.consultoria.LogoRepositorio",
             "br.com.treinos.api.alunos.ConviteBusca",
-            // V245: prazo de acesso; só pergunta se há contrato posterior (nunca valor nem dívida), sem depender de pagamentos/
+            // V248: prazo de acesso; só pergunta se há contrato posterior (nunca valor nem dívida), sem depender de pagamentos/
             "br.com.treinos.api.alunos.PoliticaDeAcesso",
             "br.com.treinos.api.contratos.ContratoPublicoBusca",
             "br.com.treinos.api.contratos.ContratoGuardaRepository",
@@ -522,7 +524,7 @@ class ArquiteturaTest {
             "AutomacoesService.paraRevisar", "AutomacoesService.regras", "CobrancaService.doAluno", "CobrancaService.listar",
             "ComparacaoDeFotosService.baixar", "ComparacaoDeFotosService.linhaDoTempo", "ComparacaoDeFotosService.reduzida",
             "ComunidadeDesafioParticipanteRepository.findByDesafioIdIn", "DesafiosService.listar", "ExameService.listar",
-            "ExercicioRepository.buscarAtivos", "GamificacaoService.doAluno", "MarcaService.exigirAdministrador", "PastaService.listar",
+            "ExercicioRepository.buscarAtivos", "ExercicioRepository.findById", "GamificacaoService.doAluno", "MarcaService.exigirAdministrador", "PastaService.listar",
             "PlanoDietaService.listar", "PlanoTreinoService.listar", "PoliticaDeAcesso.encerrado", "RascunhosDoAgente.lerDieta", "RascunhosDoAgente.lerTreino",
             "RetornosService.pendentes", "SatisfacaoPainelService.painel", "SessaoConcluidaService.doAluno", "TermosService.pendente",
             "TreinosConcluidosService.frequencia");
@@ -540,10 +542,15 @@ class ArquiteturaTest {
                 .check(codigo);
     }
 
-    /**
-     * Vale para chamadas: o tipo {@code FormaDePagamento} continua na entidade da proposta antiga, e o Financeiro é lido (nunca
-     * alterado) pela ferramenta {@code ver_financeiro}.
-     */
+    /** O modelo só monta prévia: no pacote do assistente, só a confirmação e o Desfazer da pessoa gravam rascunho. */
+    @Test
+    void soOComponenteDeRascunhoDoAssistenteSalvaRascunho() {
+        classes().that().resideInAPackage("br.com.treinos.api.agente..").and().doNotHaveSimpleName("RascunhosDoAgente")
+                .should(naoChamar("salvar rascunho de plano", (dono, metodo) -> metodo.equals("salvarRascunho")))
+                .check(codigo);
+    }
+
+    /** Vale para chamadas: o Financeiro é lido (nunca alterado) pela ferramenta {@code ver_financeiro}. */
     @Test
     void assistenteNaoPublicaNaoExcluiNemMexeEmCobrancaAcessoOuEquipe() {
         classes().that().resideInAPackage("br.com.treinos.api.agente..")
@@ -555,7 +562,7 @@ class ArquiteturaTest {
                         return !Set.of("AcessoAtual", "PermissoesDoUsuario").contains(dono.getSimpleName());
                     }
                     if (!eBean(dono)) return false;
-                    // só a pergunta "o prazo terminou?" (V245), para não levar dado de saúde de quem saiu ao provedor
+                    // só a pergunta "o prazo terminou?" (V248), para não levar dado de saúde de quem saiu ao provedor
                     if ("PoliticaDeAcesso.encerrado".equals(dono.getSimpleName() + "." + metodo)) return false;
                     if (dono.getSimpleName().matches(".*(Acesso|Convite|Senha|Auth|Mfa|Otp).*")) return true;
                     return dono.getPackageName().startsWith("br.com.treinos.api.pagamentos")

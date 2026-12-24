@@ -16,7 +16,7 @@ import java.util.UUID;
 
 /**
  * O que o assistente mudou no RASCUNHO de um plano numa mensagem (um plano por linha): o rascunho de antes (para o Desfazer) e a
- * versão do plano logo depois. {@code snapshot_antes} e {@code descricoes} têm dado do aluno: nunca em log nem em auditoria.
+ * versão do plano logo depois. {@code snapshot_antes} tem dado do aluno: nunca em log nem em auditoria.
  */
 @Entity
 @Table(name = "agente_alteracao")
@@ -50,6 +50,7 @@ public class AgenteAlteracao {
     private String snapshotAntes;
     @Column(name = "versao_depois", nullable = false)
     private long versaoDepois;
+    // descricoes e campos: NOT NULL no banco desde a V175; nada mais as usa
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(nullable = false, columnDefinition = "jsonb")
     private String descricoes = "[]";
@@ -76,12 +77,6 @@ public class AgenteAlteracao {
         this.snapshotAntes = snapshotAntes;
         this.versaoDepois = versaoDepois;
         this.criadoEm = agora;
-    }
-
-    void registrar(long versaoDepois, String descricoes, String campos) {
-        this.versaoDepois = versaoDepois;
-        this.descricoes = descricoes;
-        this.campos = campos;
     }
 
     void desfazer(Instant agora) {
@@ -126,14 +121,6 @@ public class AgenteAlteracao {
 
     public long getVersaoDepois() {
         return versaoDepois;
-    }
-
-    public String getDescricoes() {
-        return descricoes;
-    }
-
-    public String getCampos() {
-        return campos;
     }
 
     public Instant getDesfeitoEm() {

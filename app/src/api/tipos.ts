@@ -139,6 +139,8 @@ export interface EuResponse {
   totaisContam?: TotaisContam;
   /** Só do aluno: pode trocar o exercício do dia por qualquer um da biblioteca da consultoria (V131). Ausente = ligada (padrão). */
   alunoTrocaLivre?: boolean;
+  /** Só do aluno: o padrão da consultoria para "Anotar aquecimento e feeder". Ausente = desligado. */
+  alunosAnotamAquecimento?: boolean;
   /** Só do treinador: modo do editor de treino da conta. A API omite a chave quando é nula: ausente = segue o padrão da consultoria. */
   modoDoEditor?: ModoDoEditor | null;
   usuario: UsuarioResumo;
@@ -261,7 +263,7 @@ export interface TipoDeSerie {
   /** Só `PREPARACAO`: chave = quantas séries ("1" a "10"); valor = a faixa de cada uma. */
   regraPercentuais: Record<string, FaixaPercentual[]> | null;
   explicacao: string | null;
-  /** AQUECIMENTO/PREPARACAO: `false` = pede registro; nulo/ausente/true = so guia (ligado por padrao). */
+  /** Opção antiga do tipo: lida sem erro, não decide mais nada (23/12; vale `alunosAnotamAquecimento` da consultoria). */
   somenteGuia?: boolean | null;
   /** Cor do tipo escolhida pelo treinador (`#RRGGBB`, um HEX só para todos os temas); nulo/ausente = a cor padrão do papel. */
   cor?: string | null;
@@ -307,6 +309,8 @@ export interface ConsultoriaResponse {
   totaisContam?: TotaisContam;
   /** O aluno pode trocar o exercício do dia por qualquer um da biblioteca (padrão ligada); PUT /consultoria/marca: ausente mantém. */
   alunoTrocaLivre?: boolean;
+  /** "Alunos anotam aquecimento e feeder" (padrão desligada); grava pelo PUT /consultoria/alunos-anotam-aquecimento. */
+  alunosAnotamAquecimento?: boolean;
   /** Modo padrão do editor de treino para quem não escolheu o próprio; PUT /consultoria/marca: ausente ou nulo mantém. A API sempre manda; ausente (API antiga) = Avançado. */
   modoDoEditor?: ModoDoEditor;
   /** Ciclo de atualização padrão (1 a 365 dias): aluno sem valor próprio usa este; nulo = sem padrão. */
@@ -2808,50 +2812,38 @@ export interface PreferenciaDoAgente {
   texto: string;
 }
 
-/** Uma alteração que o assistente fez no rascunho de um plano (nunca no publicado). */
+/** O registro que o Desfazer de uma proposta aplicada usa. */
 export interface AlteracaoDoAgente {
   id: string;
   tipo: 'TREINO' | 'DIETA';
   planoId: string;
   alunoId: string;
-  descricoes: string[];
   desfeita: boolean;
-  /** O plano ainda tem rascunho não publicado. */
-  aPublicar: boolean;
 }
 
-/** O que o assistente preparou para publicar; nada foi publicado. `versao`: a do rascunho que ele conferiu. */
-export interface PublicacaoDoAgente {
+export interface DiferencaDoPlano {
+  onde: string;
+  /** Nulo = não existia. */
+  antes: string | null;
+  /** Nulo = sai do plano. */
+  depois: string | null;
+}
+/** `VENCIDA` e `CONFLITO` (o plano mudou depois da prévia) não dão mais para aplicar. */
+export type SituacaoDaProposta = 'ABERTA' | 'APLICADA' | 'RECUSADA' | 'VENCIDA' | 'CONFLITO';
+/** Alteração no rascunho que o assistente propôs (`docs/planos/seguranca-over.md`): nada muda antes de a pessoa aplicar. */
+export interface PropostaDoPlano {
+  id: string;
   tipo: 'TREINO' | 'DIETA';
   planoId: string;
   alunoId: string;
-  titulo: string;
-  versao: number;
-  aPublicar: boolean;
-}
-
-export type AcaoSensivel = 'COBRANCA_VENCIMENTO' | 'COBRANCA_PAGAMENTO' | 'TREINO_EXCLUIR' | 'DIETA_EXCLUIR' | 'ACESSO_DESATIVAR' | 'ACESSO_REATIVAR';
-export type SituacaoDaAcao = 'PROPOSTA' | 'CONFIRMADA' | 'LIBERADA' | 'EXECUTANDO' | 'EXECUTADA' | 'FALHOU' | 'RECUSADA' | 'EXPIRADA';
-/** Ação sensível que o assistente propôs (`docs/planos/assistente-acoes-sensiveis.md`); nada muda antes das duas confirmações. */
-export interface AcaoDoAgente {
-  id: string;
-  acao: AcaoSensivel;
-  area: 'DINHEIRO' | 'EXCLUSAO' | 'PERMISSOES';
-  alunoId: string;
-  titulo: string;
-  /** "Ana Souza · treino "Ciclo 1"", do banco com a permissão de agora; sem ela, nulo e `efeito` vazio. */
-  alvo: string | null;
-  efeito: string[];
-  /** A pessoa digita o nome do aluno para confirmar. */
-  exigeNome: boolean;
-  situacao: SituacaoDaAcao;
+  aluno: string;
+  plano: string;
+  diferencas: DiferencaDoPlano[];
+  situacao: SituacaoDaProposta;
   expiraEm: string;
-}
-/** O que o app faz UMA vez depois da segunda confirmação, na rota comum. `corpo` nulo = sem corpo. */
-export interface RequisicaoDaAcao {
-  metodo: 'POST' | 'DELETE';
-  caminho: string;
-  corpo: Record<string, unknown> | null;
+  /** Depois de aplicada: o registro que o Desfazer usa. */
+  alteracaoId: string | null;
+  desfeita: boolean;
 }
 
 export interface SaldoDoAgente {
@@ -2868,12 +2860,7 @@ export interface SaldoDoAgente {
 export interface RespostaDoAgente {
   mensagemId: string;
   resposta: string;
-  /** O que ele fez, em ordem ("Trocou Supino reto por Supino inclinado"). Só vem aqui, nunca no `GET` da conversa. */
-  etapas: string[];
-  alteracoes: AlteracaoDoAgente[];
-  publicacoes: PublicacaoDoAgente[];
-  acoes: AcaoDoAgente[];
-  preferenciaSalva: { id: string; texto: string } | null;
+  proposta: PropostaDoPlano | null;
   creditos: Pick<SaldoDoAgente, 'disponivelTotal' | 'disponivelMensal' | 'saldoAvulso' | 'percentualDisponivel'> & { consumidos: number };
 }
 
@@ -2882,7 +2869,7 @@ export interface ConversaDoAgente {
   /** O aluno fixado na criação; nulo = conversa geral. */
   alunoContextoId: string | null;
   /** `oculta`: o acesso de agora não permite mais ler; vem sem `texto`. */
-  mensagens: { id: string; papel: 'USUARIO' | 'ASSISTENTE'; texto: string | null; oculta?: boolean; criadoEm: string; alteracoes: AlteracaoDoAgente[]; publicacoes: PublicacaoDoAgente[]; acoes: AcaoDoAgente[] }[];
+  mensagens: { id: string; papel: 'USUARIO' | 'ASSISTENTE'; texto: string | null; oculta?: boolean; criadoEm: string; proposta: PropostaDoPlano | null }[];
 }
 
 /** Uma linha de `GET /agente/conversas`: só as da própria pessoa. `titulo` = o começo do primeiro pedido. */

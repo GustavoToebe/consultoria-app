@@ -93,7 +93,7 @@ public class Inscricao {
     @Column(name = "aceita_em")
     private Instant aceitaEm;
 
-    /** Versão da oferta do link por onde entrou (V245). */
+    /** Versão da oferta do link por onde entrou (V248). */
     @Column(name = "oferta_id", updatable = false)
     private UUID ofertaId;
 

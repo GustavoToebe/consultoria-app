@@ -5,7 +5,7 @@ import type {
   PesoSugeridoDaPasta, PlacasDoExercicio, PlanoPuladoNaCopia, PlanoResumo, RegistroEnvio, TipoPlano, TreinoAtual, TrocaDeExercicio,
   UltimaCarga, UsuarioResumo,
 } from '../src/api/tipos';
-import type { RankingDoMes, ResumoDaGamificacao } from '../src/api/gamificacaoTipos';
+import type { HistoricoDeTemporadas, Ranking, ResumoDaGamificacao } from '../src/api/gamificacaoTipos';
 import { NOVIDADES_FICTICIAS } from '../src/novidades/ficticias';
 import { vigiarConfirmacoes } from './confirmacaoPorCima';
 import { REGRAS_DO_ALUNO, regrasDaEquipe } from './regrasDaGamificacao';
@@ -39,7 +39,7 @@ export const MARCA: Marca = {
 };
 
 /** `GET /consultoria` padrão (a opção da troca livre ligada, como a V131); `rotasDaConsultoria` grava o PUT. */
-export const CONSULTORIA: ConsultoriaResponse = { marca: MARCA, versao: 1, diasAtualizacaoPadrao: null, metaDoPeso: 'REDUZIR', alunoTrocaLivre: true };
+export const CONSULTORIA: ConsultoriaResponse = { marca: MARCA, versao: 1, diasAtualizacaoPadrao: null, metaDoPeso: 'REDUZIR', alunoTrocaLivre: true, alunosAnotamAquecimento: false };
 
 export const TREINADOR: UsuarioResumo = {
   id: 'u0000000-0000-4000-8000-000000000001',
@@ -81,14 +81,15 @@ export const RESUMO_SEM_TREINO: ResumoDaGamificacao = {
   patente: { codigo: 'FERRO', nome: 'Ferro', divisao: 3, inicio: 0, proximo: 80 },
   seguinte: { codigo: 'FERRO', nome: 'Ferro', divisao: 2, inicio: 80, proximo: 160 },
   sequencia: { atual: 0, maior: 0, folgas: 0 },
-  participaDoRanking: false, podeParticipar: true, avisarEmblemas: true,
+  participaDoRanking: false, podeParticipar: true, avisarEmblemas: true, modo: 'PERMANENTE', temporada: null, molduraDaTemporada: null,
 };
 
 /** Patentes fictícias dos colegas. */
 export const PATENTE_BRONZE: ResumoDaGamificacao['patente'] = { codigo: 'BRONZE', nome: 'Bronze', divisao: 2, inicio: 410, proximo: 580 };
 export const PATENTE_FERRO = RESUMO_SEM_TREINO.patente;
 
-const RANKING_FORA: RankingDoMes = { mes: '2026-10', ativo: true, participa: false, podeParticipar: true, primeiros: [], voce: null };
+const SEM_TEMPORADAS: HistoricoDeTemporadas = { melhor: null, itens: [] };
+const RANKING_FORA: Ranking = { periodo: 'MES', mes: '2026-10', ativo: true, participa: false, podeParticipar: true, primeiros: [], voce: null };
 
 export async function simularApi(page: Page, respostas: RespostasApi = {}) {
   const naoTratadas: string[] = [];
@@ -114,13 +115,15 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'GET /aluno/comunidade/perfil': { corpo: { perfilReservado: false, reservadoEfetivo: false, destaques: [], cor: 'AZUL', moldura: 'SIMPLES', opcoesDeDestaque: [] } },
     // Gamificação: o cartão "Sua patente" (Início, mural, perfil) e as novidades do "Mandou bem!"; o `gamificacao.spec.ts` troca.
     'GET /aluno/gamificacao': { corpo: RESUMO_SEM_TREINO },
-    'GET /aluno/gamificacao/novidades': { corpo: { emblemas: [], xpDeHoje: [], conquistasAtualizadas: false, patenteNova: null } },
+    'GET /aluno/gamificacao/novidades': { corpo: { emblemas: [], xpDeHoje: [], conquistasAtualizadas: false, patenteNova: null, fimDeTemporada: null } },
     'POST /aluno/gamificacao/patente/comemorada': { corpo: { patenteNova: null } },
+    'POST /aluno/gamificacao/temporada/comemorada': { corpo: { fimDeTemporada: null } },
+    'GET /aluno/gamificacao/temporadas': { corpo: SEM_TEMPORADAS },
     'GET /aluno/gamificacao/ranking': { corpo: RANKING_FORA },
     'GET /aluno/gamificacao/emblemas': { corpo: [] },
     'GET /aluno/gamificacao/regras': { corpo: REGRAS_DO_ALUNO },
     // Ficha e Configurações do treinador: desligada nos testes que não conferem isso (o cartão da ficha some).
-    'GET /alunos/{id}/gamificacao': { corpo: { resumo: { ...RESUMO_SEM_TREINO, ativa: false }, emblemas: [] } },
+    'GET /alunos/{id}/gamificacao': { corpo: { resumo: { ...RESUMO_SEM_TREINO, ativa: false }, emblemas: [], temporadas: SEM_TEMPORADAS } },
     'GET /consultoria/gamificacao': { corpo: { gamificacaoAtiva: true, rankingAtivo: true } },
     'GET /consultoria/gamificacao/regras': { corpo: regrasDaEquipe() },
     // Coleções dos vídeos (V088): nenhuma nos testes que não conferem isso (sem elas, a tela não mostra o filtro por coleção).
@@ -316,7 +319,7 @@ export async function sessao(page: Page, usuario: UsuarioResumo, extra: Partial<
     contratosHabilitados: false,
     ...(usuario.papel === 'TREINADOR'
       ? { perfil: { id: 'p1', nome: 'Treinador', acessoTotal: false }, permissoes: PERMISSOES_TREINADOR }
-      : { aluno: { id: 'a0000000-0000-4000-8000-000000000002', nome: usuario.nome }, alunoTrocaLivre: true }),
+      : { aluno: { id: 'a0000000-0000-4000-8000-000000000002', nome: usuario.nome }, alunoTrocaLivre: true, alunosAnotamAquecimento: false }),
     ...extra,
   };
   // O Início do treinador conta os interessados novos e os retornos pelas contagens da fila (zeradas aqui; o teste que
@@ -530,12 +533,16 @@ export interface ConsultoriaFalsa {
 /**
  * `GET /consultoria` e `PUT /consultoria/marca` como a API (PUT parcial, revisão de 30/11): `versao` diferente da gravada =
  * 409 `CONFLITO_EDICAO` sem gravar; campo ausente mantém, `null` limpa (o `alunoTrocaLivre`, coluna NOT NULL, ignora o `null`);
- * campos da marca vão para `marca`. Cada PUT aceito sobe a versão.
+ * campos da marca vão para `marca`. Cada PUT aceito sobe a versão. `PUT /consultoria/alunos-anotam-aquecimento` grava só a opção.
  */
 export function rotasDaConsultoria(c: ConsultoriaFalsa): RespostasApi {
   const camposDaMarca = new Set(['nome', 'corPrimaria', 'fonteTitulo', 'temaPadrao', 'logoUrl', 'temaPdf', 'opcoesPdf', 'mostrarViaOvertraining']);
   return {
     'GET /consultoria': (_p, route) => json(route, c.consultoria),
+    'PUT /consultoria/alunos-anotam-aquecimento': (pedido, route) => {
+      c.consultoria = { ...c.consultoria, ...(pedido.corpo as { alunosAnotamAquecimento: boolean }) };
+      return json(route, c.consultoria);
+    },
     'PUT /consultoria/marca': (pedido, route) => {
       if (c.outraAbaSalvou) {
         c.outraAbaSalvou = false;

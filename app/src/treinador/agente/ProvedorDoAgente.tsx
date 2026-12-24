@@ -3,11 +3,11 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { ErroApi } from '../../api/cliente';
-import { aluno as buscarAluno, apagarPreferenciaDoAgente, conversaDoAgente, criarConversaDoAgente, desfazerAlteracaoDoAgente, enviarAoAgente, saldoDoAgente } from '../../api/rotas';
-import type { AlteracaoDoAgente, ConversaDoAgente } from '../../api/tipos';
+import { aluno as buscarAluno, conversaDoAgente, criarConversaDoAgente, desfazerAlteracaoDoAgente, enviarAoAgente, saldoDoAgente } from '../../api/rotas';
+import type { ConversaDoAgente, PropostaDoPlano } from '../../api/tipos';
 import {
-  ALUNO_DESTA_TELA, alunoEmFoco, alunoFixado, assistenteVisivel, comPlanoPublicado, contextoDaRota, conversaRelida, falhaDoEnvio, modoDaConversa, pedidoChegou, PRAZO_DO_SERVIDOR, respostaEmBranco,
-  respostaPendente, saldoDepoisDaResposta, semOPlano, tipoDoPlano, trocaDaResposta, type AlunoDoContexto, type MensagemNaTela,
+  ALUNO_DESTA_TELA, alunoEmFoco, alunoFixado, assistenteVisivel, contextoDaRota, conversaRelida, falhaDoEnvio, modoDaConversa, pedidoChegou, PRAZO_DO_SERVIDOR, respostaEmBranco,
+  respostaPendente, saldoDepoisDaResposta, tipoDoPlano, trocaDaResposta, type AlunoDoContexto, type MensagemNaTela,
 } from '../../dominio/agente';
 import { FOLGA_DO_BALAO } from '../../dominio/balaoDoAgente';
 import { useSessao } from '../../sessao/SessaoProvider';
@@ -18,7 +18,7 @@ import { codigoApi, textoDoErro } from '../../ui/erros';
 import { FolgaDoBalao } from '../../ui/Flutuante';
 import { useCarregar } from '../../ui/useCarregar';
 import { buscarPlanoNaSessao, chaveDoAluno, chaveDoPlano } from '../plano/cacheDosPlanos';
-import { ContextoDoAgente, focarGatilho, focarNaConversa, idDoGrupo, relerPreferencias, useAgente, type Agente, type PassoDoComeco } from './agente';
+import { ContextoDoAgente, focarGatilho, focarNaConversa, idDoGrupo, useAgente, type Agente, type PassoDoComeco } from './agente';
 import { CamadaDoAgente } from './CamadaDoAgente';
 import { ColunaDoAgente, FolhaDoAgente } from './PainelDoAgente';
 import { usePreferenciasDoBalao } from './preferenciasDoBalao';
@@ -130,8 +130,8 @@ function Provedor({ children }: { children: ReactNode }) {
     else AccessibilityInfo.announceForAccessibility(`Assistente: ${texto}`);
   };
 
-  const mostrarNoEditor = async (alteracoes: readonly AlteracaoDoAgente[]) => {
-    for (const a of alteracoes) {
+  const mostrarNoEditor = async (mudados: readonly Pick<PropostaDoPlano, 'tipo' | 'planoId'>[]) => {
+    for (const a of mudados) {
       // Falhar ao reler não desfaz nada: o editor segue com o que tinha e salvar cai no conflito de sempre.
       const ok = await relerRascunho(tipoDoPlano(a), a.planoId).catch(() => false);
       setForaDoEditor((s) => {
@@ -167,9 +167,7 @@ function Provedor({ children }: { children: ReactNode }) {
       setMensagens((m) => [...m, ...trocaDaResposta(pedido, r, aluno)]);
       if (saldo.dados) saldo.definir(saldoDepoisDaResposta(saldo.dados, r.creditos));
       else saldo.recarregar();
-      if (r.preferenciaSalva) relerPreferencias();
       avisarNoBalao('Resposta nova');
-      void mostrarNoEditor(r.alteracoes);
     } catch (e) {
       // O pedido volta ao campo: nada do que se escreveu se perde.
       setRascunho((r) => r || pedido);
@@ -207,8 +205,6 @@ function Provedor({ children }: { children: ReactNode }) {
       if (chegou) setRascunho((r) => (r.trim() === pedido ? '' : r));
       setFalha(null);
       saldo.recarregar();
-      const ultima = c.mensagens.at(-1);
-      if (ultima) void mostrarNoEditor(ultima.alteracoes);
     } catch (e) {
       if (conversaAgora.current !== conversa.id) return;
       setFalha({ incerto: true, pedido: falha?.pedido ?? '', mensagem: `Não deu para atualizar a conversa. ${textoDoErro(e)}` });
@@ -252,18 +248,23 @@ function Provedor({ children }: { children: ReactNode }) {
     setDispensado(contexto.id);
   };
 
-  const trocarAlteracao = (nova: AlteracaoDoAgente) =>
-    setMensagens((ms) => ms.map((m) => ({ ...m, alteracoes: m.alteracoes.map((a) => (a.id === nova.id ? nova : a)) })));
+  const mudarProposta = (nova: PropostaDoPlano) => {
+    setMensagens((ms) => ms.map((m) => (m.proposta?.id === nova.id ? { ...m, proposta: nova } : m)));
+    if (nova.situacao === 'APLICADA') void mostrarNoEditor([nova]);
+  };
 
-  const desfazer = async (a: AlteracaoDoAgente) => {
-    if (desfazendo) return;
-    setDesfazendo(a.id);
+  const desfazer = async (p: PropostaDoPlano) => {
+    const id = p.alteracaoId;
+    if (desfazendo || !id) return;
+    setDesfazendo(id);
+    const desfeita = () => mudarProposta({ ...p, desfeita: true });
     try {
-      trocarAlteracao(await desfazerAlteracaoDoAgente(a.id));
-      await mostrarNoEditor([a]);
+      await desfazerAlteracaoDoAgente(id);
+      desfeita();
+      await mostrarNoEditor([p]);
       avisar('Alteração desfeita.', 'sucesso');
     } catch (e) {
-      if (codigoApi(e) === 'ALTERACAO_JA_DESFEITA') trocarAlteracao({ ...a, desfeita: true });
+      if (codigoApi(e) === 'ALTERACAO_JA_DESFEITA') desfeita();
       else if (codigoApi(e) === 'CONFLITO_EDICAO') avisar('Não deu para desfazer: o plano mudou depois desta alteração. Ajuste no editor.', 'atencao');
       else if (codigoApi(e) === 'AGENTE_INDISPONIVEL') desligado();
       else avisar(`Não deu para desfazer. ${textoDoErro(e)}`, 'perigo');
@@ -272,30 +273,13 @@ function Provedor({ children }: { children: ReactNode }) {
     }
   };
 
-  const esquecerPreferencia = async (mensagemId: string, preferenciaId: string) => {
-    try {
-      await apagarPreferenciaDoAgente(preferenciaId);
-    } catch (e) {
-      // 404: alguém já a apagou nas Configurações, que é o que se queria.
-      if (!(e instanceof ErroApi && e.status === 404)) {
-        avisar(`Não deu para desfazer. ${textoDoErro(e)}`, 'perigo');
-        return;
-      }
-    }
-    relerPreferencias();
-    setMensagens((ms) => ms.map((m) => (m.id === mensagemId && m.preferencia ? { ...m, preferencia: { ...m.preferencia, desfeita: true } } : m)));
-  };
-
   const valor: Agente = {
     aberto, abrir, fechar, guia, abrirGuia, passo, irAoPasso: setPasso, voltar, escolherAluno, modo, novidade,
     mensagens, rascunho, escrever: setRascunho, enviando, enviar: (t) => void enviar(t), parar: () => espera.current?.controle.abort(), falha, relerConversa: () => void relerConversa(), relendo,
     contexto, tirarContexto, tirarApagaConversa: !!contexto && mensagens.length > 0, novaConversa,
     conversaId: conversa?.id ?? null, reabrirConversa, desligado,
     saldo: saldo.dados, erroDoSaldo: saldo.erro, relerSaldo: saldo.recarregar,
-    desfazendo, desfazer: (a) => void desfazer(a), esquecerPreferencia: (m, p) => void esquecerPreferencia(m, p),
-    mudarAcao: (id, mudanca) => setMensagens((ms) => ms.map((m) => ({ ...m, acoes: m.acoes.map((a) => (a.id === id ? { ...a, ...mudanca } : a)) }))), foraDoEditor,
-    marcarPublicado: (planoId) => setMensagens((ms) => comPlanoPublicado(ms, planoId)),
-    marcarExcluido: (planoId) => setMensagens((ms) => semOPlano(ms, planoId)),
+    desfazendo, desfazer: (p) => void desfazer(p), mudarProposta, foraDoEditor,
   };
   return (
     <ContextoDoAgente.Provider value={valor}>

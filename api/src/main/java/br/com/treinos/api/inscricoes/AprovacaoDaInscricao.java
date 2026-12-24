@@ -41,7 +41,7 @@ import java.util.UUID;
  * ({@code PAGAMENTO_MANUAL_REGISTRADO}) e da anamnese ({@code ANAMNESE_ATRIBUIDA}), todas na mesma transação.
  *
  * <p>{@code TESTE}: sem contrato nem cobrança, o aluno acessa por N dias contando hoje ({@link PoliticaDeAcesso}). Com modelo
- * de treino na oferta da inscrição (V245), a mesma transação entrega uma cópia ao aluno ({@link EntregaDaOferta}).
+ * de treino na oferta da inscrição (V248), a mesma transação entrega uma cópia ao aluno ({@link EntregaDaOferta}).
  */
 @Service
 public class AprovacaoDaInscricao {

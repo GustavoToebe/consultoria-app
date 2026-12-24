@@ -1,5 +1,5 @@
-import type { PatenteDoAluno } from '../api/gamificacaoTipos';
-import { nomeDaPatente, progressoDaPatente, textoDoXp } from './gamificacao';
+import type { FimDeTemporada, PatenteDoAluno, Rank } from '../api/gamificacaoTipos';
+import { nomeDaPatente, progressoDaPatente, textoDoFimDaTemporada, textoDoXp } from './gamificacao';
 
 /** A subida de patente (23/12): os tempos, os enfeites, os limites e os textos. Quem diz que subiu é a API. Tempos em segundos. */
 
@@ -77,7 +77,7 @@ const ORDEM: readonly (readonly [CodigoDaPatente, string])[] = [
 ];
 
 /** O símbolo que racha ao rever a animação; no primeiro degrau, ele mesmo. */
-export function degrauAnterior({ codigo, nome, divisao }: PatenteDoAluno): FaceDaPatente & { nome: string } {
+export function degrauAnterior({ codigo, nome, divisao }: Rank): FaceDaPatente & { nome: string } {
   if (divisao && divisao < 3) return { codigo, nome, divisao: divisao + 1 };
   const antes = ORDEM[ORDEM.findIndex(([c]) => c === codigo) - 1];
   return antes ? { codigo: antes[0], nome: antes[1], divisao: 1 } : { codigo, nome, divisao };
@@ -107,6 +107,21 @@ export function textosDaPatente(para: PatenteDoAluno, xp: number, seguinte?: Pat
   if (para.codigo === 'LENDA') return { antes: 'Você é', nome, falta: 'É a patente mais alta.', falado: 'Você é Lenda. É a patente mais alta.' };
   const falta = progressoDaPatente(xp, para, seguinte).texto;
   return { antes: 'Você chegou à patente', nome, falta, falado: `Você chegou ${ARTIGO[para.codigo]} ${nome}. ${falta}.` };
+}
+
+/** O fim da temporada em dois passos: o rank final e a temporada nova. */
+export function textosDoFimDeTemporada({ encerrada, nova }: FimDeTemporada) {
+  const nome = nomeDaPatente(encerrada.rank);
+  const recomeco = 'Todo mundo recomeçou em Ferro III, com 0 XP.';
+  const fim = `${textoDoFimDaTemporada(nova)}.`;
+  return {
+    encerrada: { antes: `${encerrada.nome} encerrada`, nome, falta: 'Seu rank final', falado: `${encerrada.nome} encerrada. Seu rank final: ${nome}.` },
+    nova: {
+      antes: 'Nova temporada', nome: nova.nome, recomeco, fim,
+      moldura: `Durante ela, a moldura de ${nome} fica liberada para a sua foto, em Meu perfil.`,
+      falado: `Nova temporada: ${nova.nome}. ${recomeco} ${fim}`,
+    },
+  };
 }
 
 /** O cartão dos Stories: só o primeiro nome e a patente. */

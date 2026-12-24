@@ -12,12 +12,15 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 ## Planejamento de 21/12/2026
 
 - [Plano único dos 18 vídeos (E1 a E7)](videos-plano-unico-23-12.md) · Em andamento. Contagem de sessões, montagem sincronizada, acompanhamento ao vivo, relatório, importação, avaliações, inscrição, captação, agenda e editor de posts.
+- [Campeonatos](campeonatos.md) · Em andamento (branch `campeonatos-24-12`; API e telas prontas, esperando o lote). A aba Desafios vira Campeonatos: Constância (o desafio de hoje) ou Marca, com vídeo validado pela equipe, placar e medalhas.
+
 - [E2e sem corrida de medida e clique](e2e-sem-corrida-23-12.md) · Em andamento (falta a CI). Testes de tela esperam o layout assentar antes de medir ou clicar.
-- [Over: reforma de segurança](seguranca-over.md) · Em andamento (branch `over-seguranca-23-12`). Só consulta e proposta com prévia, permissões no servidor, histórico e limites.
+- [Over: reforma de segurança](seguranca-over.md) · Em andamento (passo 5 na branch `over-seguranca-5-24-12`). Só consulta e proposta com prévia, permissões no servidor, histórico e limites.
 - [Over: grupos e "Como usar" no chat](over-chat-guia-23-12.md) · Em andamento (branch `over-chat-guia-23-12`; feito no código, falta PR e CI). Grupos de pedidos prontos, guia dentro da conversa e o nome Over para todas as consultorias.
 - [Over: anel de créditos e leitura do plano grande](over-anel-e-plano-grande.md) · Em andamento (branch `over-plano-grande-23-12`). Anel que esvazia no lugar do número de créditos, detalhe com barra, e o Over lendo o plano por resumo + um dia por vez.
 - [Inscrição pública: cor do time e layout das perguntas](inscricao-cor-e-layout-23-12.md) · Em andamento (branch `inscricao-cor-layout-23-12`; falta a CI). Escolhido na cor da marca, lista e grade de opções, "(opcional)" que desmarca, Editar e Voltar, rolagem até a obrigatória que falta e as duas prévias.
 - [Avisos do Início do aluno](avisos-do-inicio-do-aluno.md) · Em andamento (branch `avisos-do-inicio-aluno-23-12`; falta a CI). Contrato, atualização, plano novo e atualização do app no mesmo cartão, lado a lado no tablet e no computador.
+- [Temporadas na gamificação](temporadas.md) · Em andamento (branch `temporadas-23-12`). Rank por temporada de 13 semanas com histórico; parte 1 (API e regras) feita, faltam as telas do aluno e do treinador, que sobem juntas.
 - [Gamificação explicada](gamificacao-explicada.md) · Em andamento (branch `gamificacao-explicada-23-12`). Configurações › Gamificação e Conquistas › Como funciona explicam patentes, XP, sequência, emblemas e ranking com os números da API.
 - [Over sabe o sistema](over-sabe-o-sistema-23-12.md) · Em andamento (branch `over-sabe-o-sistema-23-12`; falta PR e CI). O assistente consulta a Ajuda, lê os módulos (financeiro, anamnese, exames e fotos inclusive) e usa o Sonnet para treino e dieta.
 - [Notas para ver](notas-para-ver.md) · Em andamento (branch `notas-para-ver-23-12`). "Ver todas" como rodapé único dos cartões do Início, total exato, selo Dor por palavras com negação e dor primeiro.
@@ -494,6 +497,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 ## Pendências soltas
 
+- **Over, sobras de banco (24/12/2026):** `DROP` de `agente_proposta` (só a anonimização ainda a lê) e das colunas sem uso `agente_mensagem.publicacoes` e `agente_alteracao.descricoes`/`campos`, num deploy não aditivo (tirar antes o `join` da `AnonimizacaoRepositorio`). Origem: passo 5 de [seguranca-over.md](seguranca-over.md). Próximo: coordenador.
 - **Pagamento de link antigo depois de trocar a InfiniteTag (22/12/2026): RESOLVIDO em 23/12** (branch `decisoes-cobranca-23-12`): cada link guarda a conta que o gerou (V234 `link_infinitepay`) e o aviso é conferido nela; o de interessado cai em "Para conferir" (`CobrancaPreAceiteIntegrationTest`, `InfinitePayWebhookIntegrationTest`). Link gerado antes da V234 segue como antes.
 - **Lista de espera sem uso (15/12/2026):** a landing não usa mais `POST /publico/lista-de-espera` (o formulário saiu com o cadastro aberto). A rota, a tabela e a limpeza diária continuam no ar. Decidir se apaga. Origem: abertura do cadastro. Responsável: Gustavo.
 - **Termos no teste grátis (15/12/2026):** `TesteGratisNoCadastro` manda à Central `termosAceitosEm` = instante do cadastro, mas o aceite real só acontece no primeiro login (PENDENTE DE DECISÃO no código). Responsável: Gustavo.

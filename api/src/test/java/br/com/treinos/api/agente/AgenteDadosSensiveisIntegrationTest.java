@@ -132,7 +132,7 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
         aceitar(login);
 
         Uso lista = feliz(admin, "ver_exames_aluno", "alunoId", id.toString());
-        assertThat(lista.texto()).contains(exame, "Laboratório Fictício");
+        assertThat(lista.texto()).contains("\"exameId\":\"ref-", "Laboratório Fictício").doesNotContain(exame);
         assertThat(lista.anexos()).isEmpty();
         Uso marcadores = feliz(admin, "ver_exames_aluno", "alunoId", id.toString(), "exameId", exame);
         assertThat(marcadores.texto()).contains("Glicose", "70 a 99");
@@ -221,7 +221,7 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
         recusa(admin, "inativo ou com o acesso desativado", "ver_exames_aluno", "alunoId", desativado.toString());
         recusa(admin, "inativo ou com o acesso desativado", "ver_anamnese_aluno", "alunoId", inativo.toString());
 
-        // Prazo de acesso encerrado (V245) também fecha o caminho até o provedor.
+        // Prazo de acesso encerrado (V248) também fecha o caminho até o provedor.
         UUID vencido = api.criarAluno(admin, "Aluno Fictício Vencido");
         aceitar(api.convidarEEntrar(admin, vencido));
         feliz(admin, "ver_exames_aluno", "alunoId", vencido.toString());

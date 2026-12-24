@@ -31,7 +31,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * A oferta de um link de inscrição (V245): plano fixo ou à escolha, categoria, dias de teste, modelo de treino, anamnese,
+ * A oferta de um link de inscrição (V248): plano fixo ou à escolha, categoria, dias de teste, modelo de treino, anamnese,
  * validade e limite de entradas. Cada salvar grava uma versão nova. Oferta vencida, lotada ou com o plano fora do ar faz o
  * link responder o mesmo 404 do link fechado.
  */

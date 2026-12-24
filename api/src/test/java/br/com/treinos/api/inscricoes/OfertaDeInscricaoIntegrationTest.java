@@ -22,7 +22,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * V245: oferta no link de inscrição (plano, teste, modelo de treino, validade e limite) e prazo de acesso do aluno (teste
+ * V248: oferta no link de inscrição (plano, teste, modelo de treino, validade e limite) e prazo de acesso do aluno (teste
  * e liberação por fora). Cinco caminhos com dados fictícios: cadastro sem cobrança, teste que vence sem conversão,
  * conversão paga, liberação por fora renovada e link revogado. Nenhuma operação financeira real.
  */

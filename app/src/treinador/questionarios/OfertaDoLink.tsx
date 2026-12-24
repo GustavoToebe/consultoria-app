@@ -26,7 +26,7 @@ import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
 
 /**
- * "Oferta do link" no editor da Inscrição (V245): plano, teste, treino, anamnese, validade e limite de quem entra por este
+ * "Oferta do link" no editor da Inscrição (V248): plano, teste, treino, anamnese, validade e limite de quem entra por este
  * link, com o resumo do que a pessoa vê. Cada salvar vale na hora e não muda quem já se inscreveu.
  */
 export function OfertaDoLink({ id, editavel }: { id: string; editavel: boolean }) {

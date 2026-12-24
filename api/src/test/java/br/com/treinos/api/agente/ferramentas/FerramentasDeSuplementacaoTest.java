@@ -41,7 +41,7 @@ class FerramentasDeSuplementacaoTest {
     private final AlunoRepository alunos = mock(AlunoRepository.class);
     private final Aluno ficha = mock(Aluno.class);
     private final CatalogoDeFerramentas catalogo = new CatalogoDeFerramentas(
-            List.of(new FerramentasDeDieta(null, escopo, dietas, rascunhos, alunos)), json);
+            List.of(new FerramentasDeDieta(null, escopo, dietas, rascunhos, alunos, null)), json);
     private final UUID aluno = UUID.randomUUID();
 
     @BeforeEach
@@ -74,7 +74,7 @@ class FerramentasDeSuplementacaoTest {
     }
 
     private CatalogoDeFerramentas.Resultado ler(UUID foco, String entrada) {
-        return catalogo.executar("ler_suplementacao", json.readTree(entrada), new ContextoDoAgente(null, foco, "", ""));
+        return catalogo.executar("ler_suplementacao", json.readTree(entrada), new ContextoDoAgente(foco, ""));
     }
 
     private JsonNode dados(CatalogoDeFerramentas.Resultado r) {

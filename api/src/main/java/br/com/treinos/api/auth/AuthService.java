@@ -442,6 +442,7 @@ public class AuthService {
                 contato.map(br.com.treinos.api.consultoria.Consultoria::redesPreenchidas).orElse(null),
                 contato.map(c -> c.getTotaisContam().name()).orElse(null),
                 contato.map(br.com.treinos.api.consultoria.Consultoria::isAlunoTrocaLivre).orElse(null),
+                contato.map(br.com.treinos.api.consultoria.Consultoria::isAlunosAnotamAquecimento).orElse(null),
                 modoDoEditor, temSenha, suporteResumo, bloqueio, plano.emTeste(consultoriaId), dadosCobrancaPendentes, prazoTeste,
                 agente.disponivel() && Papel.TREINADOR.name().equals(usuario.papel()),
                 googleAgenda.habilitado() && Papel.TREINADOR.name().equals(usuario.papel()));

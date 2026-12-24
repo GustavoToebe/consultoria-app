@@ -48,7 +48,7 @@ const ABAS_DA_BIBLIOTECA = [
 ] as const;
 
 export const ROTAS_A: RotaDoPainel[] = [
-  { arquivo: 'treinador/index', nome: 'Início', caminho: '/treinador', ...comRelogio, api: { ...API_INICIO_E_ALUNOS, ...API_DA_AGENDA, 'GET /alunos': API_INICIO_E_ALUNOS['GET /alunos'], ...INSCRICOES, ...API_DO_SEM_REGISTRO }, pronta: '4 cobranças' },
+  { arquivo: 'treinador/index', nome: 'Início', caminho: '/treinador', ...comRelogio, api: { ...API_INICIO_E_ALUNOS, ...API_DA_AGENDA, 'GET /alunos': API_INICIO_E_ALUNOS['GET /alunos'], ...INSCRICOES, ...API_DO_SEM_REGISTRO, 'GET /comunidade/desafios/tentativas': { corpo: { total: 0, itens: [] } } }, pronta: '4 cobranças' },
 
   // 14/12: a tela "Sem registro" (tabela a partir de 1024 px, cartões abaixo), com dados e vazia.
   { arquivo: 'treinador/sem-registro', nome: 'Sem registro', caminho: '/treinador/sem-registro?meus=false', api: API_DO_SEM_REGISTRO, ...comRelogio, pronta: '5 alunos · Sem registrar há duas semanas ou mais.' },

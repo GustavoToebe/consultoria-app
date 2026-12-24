@@ -53,7 +53,18 @@ class PoliticaDoAgenteTest {
                 "ler_suplementacao CONSULTA ALUNO_DA_CONVERSA SAUDE null AGENTE_USAR+DIETA_LER+ALUNO_LER",
                 "ver_anamnese_aluno CONSULTA ALUNO_DA_CONVERSA SAUDE null AGENTE_USAR+ANAMNESE_LER+ALUNO_SENSIVEL_LER",
                 "ver_exames_aluno CONSULTA ALUNO_DA_CONVERSA SAUDE null AGENTE_USAR+EXAME_LER+ALUNO_SENSIVEL_LER",
-                "ver_fotos_aluno CONSULTA ALUNO_DA_CONVERSA SAUDE fotos AGENTE_USAR+ATUALIZACAO_LER+ALUNO_SENSIVEL_LER");
+                "ver_fotos_aluno CONSULTA ALUNO_DA_CONVERSA SAUDE fotos AGENTE_USAR+ATUALIZACAO_LER+ALUNO_SENSIVEL_LER",
+                "substituir_exercicio_treino PROPOSTA ALUNO_DA_CONVERSA GERAL null AGENTE_USAR+ALUNO_LER+TREINO_LER+TREINO_ALTERAR+BIBLIOTECA_LER",
+                "adicionar_exercicio_treino PROPOSTA ALUNO_DA_CONVERSA GERAL null AGENTE_USAR+ALUNO_LER+TREINO_LER+TREINO_ALTERAR+BIBLIOTECA_LER",
+                "remover_exercicio_treino PROPOSTA ALUNO_DA_CONVERSA GERAL null AGENTE_USAR+ALUNO_LER+TREINO_LER+TREINO_ALTERAR",
+                "ajustar_series_exercicio PROPOSTA ALUNO_DA_CONVERSA GERAL null AGENTE_USAR+ALUNO_LER+TREINO_LER+TREINO_ALTERAR",
+                "alterar_cabecalho_sessao PROPOSTA ALUNO_DA_CONVERSA GERAL null AGENTE_USAR+ALUNO_LER+TREINO_LER+TREINO_ALTERAR",
+                "substituir_item_refeicao PROPOSTA ALUNO_DA_CONVERSA SAUDE null AGENTE_USAR+ALUNO_LER+DIETA_LER+DIETA_ALTERAR+BIBLIOTECA_LER",
+                "ajustar_quantidade_item_dieta PROPOSTA ALUNO_DA_CONVERSA SAUDE null AGENTE_USAR+ALUNO_LER+DIETA_LER+DIETA_ALTERAR+BIBLIOTECA_LER",
+                "adicionar_item_refeicao PROPOSTA ALUNO_DA_CONVERSA SAUDE null AGENTE_USAR+ALUNO_LER+DIETA_LER+DIETA_ALTERAR+BIBLIOTECA_LER",
+                "remover_item_refeicao PROPOSTA ALUNO_DA_CONVERSA SAUDE null AGENTE_USAR+ALUNO_LER+DIETA_LER+DIETA_ALTERAR",
+                "definir_agua_dieta PROPOSTA ALUNO_DA_CONVERSA SAUDE null AGENTE_USAR+ALUNO_LER+DIETA_LER+DIETA_ALTERAR",
+                "definir_orientacao_dieta PROPOSTA ALUNO_DA_CONVERSA SAUDE null AGENTE_USAR+ALUNO_LER+DIETA_LER+DIETA_ALTERAR");
     }
 
     @Test
@@ -90,7 +101,7 @@ class PoliticaDoAgenteTest {
     }
 
     private CatalogoDeFerramentas.Resultado executar(CatalogoDeFerramentas catalogo) {
-        return catalogo.executar("ver_agenda", json.createObjectNode(), new ContextoDoAgente(null, null, "", ""));
+        return catalogo.executar("ver_agenda", json.createObjectNode(), new ContextoDoAgente(null, ""));
     }
 
     private static void entrar(String... permissoes) {

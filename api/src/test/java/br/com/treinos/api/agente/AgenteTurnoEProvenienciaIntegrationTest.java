@@ -2,6 +2,7 @@ package br.com.treinos.api.agente;
 
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
+import br.com.treinos.api.agente.ferramentas.ContextoDoAgente;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.termos.Termos;
 import org.junit.jupiter.api.BeforeEach;
@@ -432,6 +433,30 @@ class AgenteTurnoEProvenienciaIntegrationTest extends AbstractIntegrationTest {
         enviar(admin, conversa, "Demorado", 200);
         assertThat(saldo("saldo_avulso")).isEqualTo(1000 - cobradoNaUltima(conversa));
         assertThat(reservasAbertas()).isZero();
+    }
+
+    @Test
+    void conversaApagadaNoMeioDoTurnoDevolveAReservaUmaVezSo() throws Exception {
+        UUID conversa = novaConversa(null);
+        enviar(admin, conversa, "Oi", 200);
+        jdbc.update("update agente_saldo set usados_no_ciclo = 0, saldo_avulso = 1000 where consultoria_id = ?", consultoria);
+
+        TenantContext.executarComo(consultoria, () -> {
+            var turno = doAgente.abrirTurno(conversa, "Demorado", null, PRAZO);
+            // passou do prazo, a reserva voltou e a conversa saiu (retenção ou anonimização)
+            jdbc.update("update agente_mensagem set criado_em = now() - interval '1 hour' where id = ?", turno.mensagemDoAssistenteId());
+            doAgente.devolverReservasVencidas(PRAZO);
+            assertThat(saldo("saldo_avulso") + 5 - saldo("usados_no_ciclo")).isEqualTo(1005);
+            jdbc.update("delete from agente_conversa where id = ?", conversa);
+
+            long cobrado = doAgente.concluirTurno(turno.mensagemDoAssistenteId(), "Pronto.", turno.reserva(), false, 1,
+                    new ContextoDoAgente(null, ""), AgenteMensagem.Resultado.RESPONDIDA,
+                    PRAZO.toMillis() + 1, BigDecimal.ZERO, PRAZO);
+
+            assertThat(cobrado).isEqualTo(1);
+            assertThat(saldo("saldo_avulso") + 5 - saldo("usados_no_ciclo")).isEqualTo(1005 - cobrado);
+            return null;
+        });
     }
 
     private static void esperar(CountDownLatch trava) {

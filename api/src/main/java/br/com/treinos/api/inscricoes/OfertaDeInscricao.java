@@ -15,7 +15,7 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 /**
- * Uma versão da oferta de um link de inscrição (V245). Nunca muda: salvar grava a versão seguinte, e a inscrição aponta a
+ * Uma versão da oferta de um link de inscrição (V248). Nunca muda: salvar grava a versão seguinte, e a inscrição aponta a
  * que a pessoa viu. {@code modeloConteudo} é a cópia do modelo de treino aprovada pelo treinador; editar o modelo depois
  * não muda a oferta nem o plano já entregue.
  */

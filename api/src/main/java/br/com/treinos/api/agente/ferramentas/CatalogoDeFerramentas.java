@@ -87,6 +87,15 @@ public class CatalogoDeFerramentas {
             return erro("Lista grande demais na entrada (no máximo " + LISTA_MAXIMA + " itens). Peça menos por vez.", List.of());
         }
         OperacaoDoAgente operacao = OperacaoDoAgente.de(nome).orElseThrow();
+        if (operacao.tipo() == OperacaoDoAgente.Tipo.PROPOSTA && contexto.somenteConsulta()) {
+            return erro("Nesta mensagem só consulto, não preparo alteração. Se a pessoa quiser mudar algo, peça que escreva o que "
+                    + "quer alterar.", List.of());
+        }
+        try {
+            entrada = contexto.referencias().resolver(entrada);
+        } catch (ErroDaFerramenta e) {
+            return erro(e.getMessage(), List.of());
+        }
         // o aluno é o da conversa: o id que o modelo escrever só vale se for o dele
         UUID foco = contexto.alunoContextoId();
         String pedido = entrada.path("alunoId").asText("");
@@ -104,7 +113,7 @@ public class CatalogoDeFerramentas {
         contexto.usou(operacao); // mesmo que a ferramenta falhe: na dúvida, a resposta exige mais
         try {
             JsonNode resultado = f.executor().executar(entrada, contexto);
-            String corpo = json.writeValueAsString(resultado);
+            String corpo = contexto.referencias().ocultar(json.writeValueAsString(resultado));
             // devolve um erro orientando a pedir menos, nunca um JSON cortado no meio
             if (corpo.length() > RESULTADO_MAXIMO_CARACTERES) {
                 return erro("Resultado cortado: grande demais para devolver inteiro. Peça menos itens por vez ou restrinja a busca.", List.of());

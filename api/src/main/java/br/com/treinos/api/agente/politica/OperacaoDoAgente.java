@@ -16,6 +16,7 @@ import static br.com.treinos.api.agente.politica.OperacaoDoAgente.Sensibilidade.
 import static br.com.treinos.api.agente.politica.OperacaoDoAgente.Sensibilidade.GERAL;
 import static br.com.treinos.api.agente.politica.OperacaoDoAgente.Sensibilidade.SAUDE;
 import static br.com.treinos.api.agente.politica.OperacaoDoAgente.Tipo.CONSULTA;
+import static br.com.treinos.api.agente.politica.OperacaoDoAgente.Tipo.PROPOSTA;
 
 /**
  * Tudo o que o assistente pode fazer, negando por padrão: ferramenta sem linha aqui impede a API de subir
@@ -51,9 +52,32 @@ public enum OperacaoDoAgente {
     LER_SUPLEMENTACAO("ler_suplementacao", CONSULTA, ALUNO_DA_CONVERSA, SAUDE, null, "DIETA_LER", "ALUNO_LER"),
     VER_ANAMNESE_ALUNO("ver_anamnese_aluno", CONSULTA, ALUNO_DA_CONVERSA, SAUDE, null, "ANAMNESE_LER", "ALUNO_SENSIVEL_LER"),
     VER_EXAMES_ALUNO("ver_exames_aluno", CONSULTA, ALUNO_DA_CONVERSA, SAUDE, null, "EXAME_LER", "ALUNO_SENSIVEL_LER"),
-    VER_FOTOS_ALUNO("ver_fotos_aluno", CONSULTA, ALUNO_DA_CONVERSA, SAUDE, "fotos", "ATUALIZACAO_LER", "ALUNO_SENSIVEL_LER");
+    VER_FOTOS_ALUNO("ver_fotos_aluno", CONSULTA, ALUNO_DA_CONVERSA, SAUDE, "fotos", "ATUALIZACAO_LER", "ALUNO_SENSIVEL_LER"),
 
-    /** PROPOSTA só monta prévia; nada grava sem a confirmação da pessoa. Ainda não há nenhuma. */
+    SUBSTITUIR_EXERCICIO_TREINO("substituir_exercicio_treino", PROPOSTA, ALUNO_DA_CONVERSA, GERAL, null,
+            "ALUNO_LER", "TREINO_LER", "TREINO_ALTERAR", "BIBLIOTECA_LER"),
+    ADICIONAR_EXERCICIO_TREINO("adicionar_exercicio_treino", PROPOSTA, ALUNO_DA_CONVERSA, GERAL, null,
+            "ALUNO_LER", "TREINO_LER", "TREINO_ALTERAR", "BIBLIOTECA_LER"),
+    REMOVER_EXERCICIO_TREINO("remover_exercicio_treino", PROPOSTA, ALUNO_DA_CONVERSA, GERAL, null,
+            "ALUNO_LER", "TREINO_LER", "TREINO_ALTERAR"),
+    AJUSTAR_SERIES_EXERCICIO("ajustar_series_exercicio", PROPOSTA, ALUNO_DA_CONVERSA, GERAL, null,
+            "ALUNO_LER", "TREINO_LER", "TREINO_ALTERAR"),
+    ALTERAR_CABECALHO_SESSAO("alterar_cabecalho_sessao", PROPOSTA, ALUNO_DA_CONVERSA, GERAL, null,
+            "ALUNO_LER", "TREINO_LER", "TREINO_ALTERAR"),
+    SUBSTITUIR_ITEM_REFEICAO("substituir_item_refeicao", PROPOSTA, ALUNO_DA_CONVERSA, SAUDE, null,
+            "ALUNO_LER", "DIETA_LER", "DIETA_ALTERAR", "BIBLIOTECA_LER"),
+    AJUSTAR_QUANTIDADE_ITEM_DIETA("ajustar_quantidade_item_dieta", PROPOSTA, ALUNO_DA_CONVERSA, SAUDE, null,
+            "ALUNO_LER", "DIETA_LER", "DIETA_ALTERAR", "BIBLIOTECA_LER"),
+    ADICIONAR_ITEM_REFEICAO("adicionar_item_refeicao", PROPOSTA, ALUNO_DA_CONVERSA, SAUDE, null,
+            "ALUNO_LER", "DIETA_LER", "DIETA_ALTERAR", "BIBLIOTECA_LER"),
+    REMOVER_ITEM_REFEICAO("remover_item_refeicao", PROPOSTA, ALUNO_DA_CONVERSA, SAUDE, null,
+            "ALUNO_LER", "DIETA_LER", "DIETA_ALTERAR"),
+    DEFINIR_AGUA_DIETA("definir_agua_dieta", PROPOSTA, ALUNO_DA_CONVERSA, SAUDE, null,
+            "ALUNO_LER", "DIETA_LER", "DIETA_ALTERAR"),
+    DEFINIR_ORIENTACAO_DIETA("definir_orientacao_dieta", PROPOSTA, ALUNO_DA_CONVERSA, SAUDE, null,
+            "ALUNO_LER", "DIETA_LER", "DIETA_ALTERAR");
+
+    /** PROPOSTA só monta prévia; nada grava sem a confirmação da pessoa. */
     public enum Tipo { CONSULTA, PROPOSTA }
 
     public enum Escopo { NENHUM, CONSULTORIA_COM_CARTEIRA, ALUNO_DA_CONVERSA }

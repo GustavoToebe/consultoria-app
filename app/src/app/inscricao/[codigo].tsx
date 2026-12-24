@@ -414,7 +414,7 @@ export default function Inscricao() {
   // Seções do cartão, na ordem: cada uma com subtítulo e divisória (nunca cartão dentro do cartão).
   // `solta`: o conteúdo já traz as próprias seções (as perguntas do treinador) e entra no cartão sem outra casca.
   const secoes: { chave: string; titulo?: string; descricao?: string; solta?: boolean; conteudo: ReactNode }[] = [];
-  // Oferta do link (V245): o que a pessoa recebe, quanto custa, quando é cobrada e até quando vale, antes de ela preencher.
+  // Oferta do link (V248): o que a pessoa recebe, quanto custa, quando é cobrada e até quando vale, antes de ela preencher.
   const oferta = pagina.dados.oferta;
   if (naParte1 && oferta) {
     secoes.push({

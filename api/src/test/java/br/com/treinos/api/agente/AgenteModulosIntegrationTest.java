@@ -252,6 +252,11 @@ class AgenteModulosIntegrationTest extends AbstractIntegrationTest {
 
         String aluno = api.post("/inscricoes/" + inscricao + "/aceitar", admin,
                 Map.of("convidar", false, "versao", item.path("versao").asLong(), "semCobranca", true), 200).path("alunoId").asString();
+        // na exportação, a conversa que só o citou como interessado entra como metadado; a da outra consultoria, não
+        JsonNode exportada = api.get("/alunos/" + aluno + "/exportacao", admin, 200).at("/assistente/itens");
+        assertThat(exportada).hasSize(1);
+        assertThat(exportada.get(0).path("tipo").asString()).isEqualTo("CONVERSA");
+        api.get("/alunos/" + aluno + "/exportacao", outro, 404);
         api.patch("/alunos/" + aluno + "/situacao", admin, Map.of("ativo", false), 200);
         api.post("/alunos/" + aluno + "/anonimizar", admin, Map.of("nomeConfirmado", "Interessada Fictícia"), 200);
 
