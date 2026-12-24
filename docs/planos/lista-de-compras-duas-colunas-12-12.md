@@ -47,5 +47,14 @@ A mudança é só visual. Cálculo, quantidades, conversões (cru/cozido, limpo/
 - Largura `LARGURA_EDITOR` para a folha (mais espaço para as opções): fica como sugestão.
 
 ## O que ficou para trás
-- **Decisão do Gustavo:** lista longa (cerca de 20 itens ou mais) em monitor alto (3440×1440). A coluna das opções fica vazia embaixo, e o guarda acusa a faixa (ressalva acima). Caminhos possíveis: aceitar com `faixaAceitaEm` só nessa resolução, como o índice da Inscrição; ou, na folha alta, pôr a lista em duas colunas quando ela é longa. Nada foi mudado.
+- ~~Decisão do Gustavo: lista longa em monitor alto (3440×1440).~~ Decidida e feita em 24/12 (seção abaixo).
+- Lista muito longa (perto de 40 itens ou mais) com poucas refeições de escolha: mesmo em duas colunas a lista passa da folha e a faixa sob as opções pode voltar em 3440×1440. Não medido.
 - Temas escuro e areia e a largura de 390 px não foram vistos em captura. Usam só tokens (`superficie3`, `divisor`, `textoSuave`), e o e2e de 390 px confere o empilhamento.
+
+## Lista longa em duas colunas (24/12, aprovado pelo Gustavo)
+Branch `vaos-tela-larga` (base `origin/main` afbe8a69f), sem commit no momento do registro.
+- Longa = 16 itens ou mais com as opções iniciais (`FolhaListaDeCompras`), em qualquer largura; trocar a opção não muda a largura da folha.
+- Com refeição de escolha, a folha passa de 800 para `LARGURA_EDITOR` (1040) e a coluna das opções para em 280: a lista fica com os 640 px que as duas colunas pedem. Sem escolha, a folha continua em 800, onde já cabem.
+- Um grupo só, ou um com mais de 60% da lista (`dominio/alvenaria.grupoDomina`): os itens de cada grupo vão em duas colunas, linha a linha. Grupos parecidos seguem em duas colunas de grupos. Sem largura, uma coluna, só por CSS.
+- Guarda: entrada nova "Modelo · Dieta · Lista de compras longa" (25 itens), verde nas cinco resoluções com o menu aberto e recolhido; a de 9 itens também. `lista-de-compras.spec.ts` (com dois casos novos, 390 e 1280) e `lista-de-compras-estavel.spec.ts` verdes.
+- Capturas vistas: 1280, 2560 e 3440 claro; 1920 escuro.
