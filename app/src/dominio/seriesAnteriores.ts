@@ -1,5 +1,5 @@
 import type { AnteriorDoExercicio, AnterioresDoPacote, Configuracao, EtapaRegistrada, ExercicioPlano, SerieAnterior } from '../api/tipos';
-import { foiEmPlacas, textoDasPlacas } from './cargaEmPlacas';
+import { foiEmPlacas, textoDoRegistro } from './cargaEmPlacas';
 import { dataCurta } from './formatos';
 import { ehSerieSomenteGuia } from './metodologia';
 import { TEXTO_FEITO_SEM_CARGA } from './relatorio';
@@ -138,7 +138,7 @@ export function textoDoAnterior(s: SerieAnteriorComPlacas | null, semCarga: bool
   }
   // Carga extra: a montagem como foi digitada ("100 kg + 1,25 kg × 8"), sem converter para a unidade de agora.
   const extra = lerCargaExtra(s.cargaExtra);
-  const peso = foiEmPlacas(s) ? textoDasPlacas(s.placas as number) : extra ? textoDaCargaExtra(extra) : textoDaCarga(s.carga, unidade);
+  const peso = foiEmPlacas(s) ? textoDoRegistro(s, unidade, 'aluno') : extra ? textoDaCargaExtra(extra) : textoDaCarga(s.carga, unidade);
   return `${peso} × ${s.repeticoes ?? 'sem repetições'}`;
 }
 

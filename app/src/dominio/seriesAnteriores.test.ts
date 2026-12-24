@@ -166,6 +166,8 @@ describe('anterior com carga extra', () => {
   it('mostra a montagem como foi digitada, sem converter', () => {
     const extra = { base: { valor: 230, unidade: 'lb' as const }, adicional: { valor: 2.5, unidade: 'kg' as const } };
     expect(textoDoAnterior({ tipo: 'WORKING', ordem: 1, carga: 106.83, repeticoes: 8, etapas: null, cargaExtra: extra }, false, 'kg')).toBe('230 lb + 2,5 kg × 8');
+    const emPlacas = { base: { valor: 30, unidade: 'kg' as const }, adicional: { valor: 2.5, unidade: 'kg' as const } };
+    expect(textoDoAnterior({ tipo: 'WORKING', ordem: 1, carga: 32.5, repeticoes: 8, etapas: null, placas: 6, pesoDaPlacaKg: 5, cargaExtra: emPlacas }, false, 'kg')).toBe('6 placas + 2,5 kg × 8');
     expect(textoDoAnterior({ tipo: 'WORKING', ordem: 1, carga: 106.83, repeticoes: 8, etapas: null, cargaExtra: null }, false, 'kg')).toBe('106,83 kg × 8');
   });
 });

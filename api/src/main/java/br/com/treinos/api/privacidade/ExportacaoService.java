@@ -74,6 +74,7 @@ public class ExportacaoService {
     private final br.com.treinos.api.contratos.ContratoService contratosDoAluno;
     private final br.com.treinos.api.atencao.AtencaoDaAtualizacao atencao;
     private final br.com.treinos.api.placas.PlacasDoExercicioService placas;
+    private final br.com.treinos.api.aparelhos.AparelhoService aparelhos;
     private final br.com.treinos.api.satisfacao.SatisfacaoDoAluno satisfacao;
     private final br.com.treinos.api.exames.ExameService exames;
     private final br.com.treinos.api.automacoes.AutomacoesService automacoes;
@@ -104,6 +105,7 @@ public class ExportacaoService {
                              br.com.treinos.api.contratos.ContratoService contratosDoAluno,
                              br.com.treinos.api.atencao.AtencaoDaAtualizacao atencao,
                              br.com.treinos.api.placas.PlacasDoExercicioService placas,
+                             br.com.treinos.api.aparelhos.AparelhoService aparelhos,
                              br.com.treinos.api.satisfacao.SatisfacaoDoAluno satisfacao,
                              br.com.treinos.api.exames.ExameService exames,
                              br.com.treinos.api.automacoes.AutomacoesService automacoes,
@@ -115,6 +117,7 @@ public class ExportacaoService {
         this.exames = exames;
         this.satisfacao = satisfacao;
         this.placas = placas;
+        this.aparelhos = aparelhos;
         this.atencao = atencao;
         this.avisosDePlano = avisosDePlano;
         this.contratosDoAluno = contratosDoAluno;
@@ -178,6 +181,8 @@ public class ExportacaoService {
         // Placas por exercício (V131): a mesma permissão da rota da equipe (GET /alunos/{id}/placas); sem texto livre.
         var placasDosExercicios = secao(AcessoAtual.pode("REGISTRO_LER"), "placasDosExercicios", omitidas,
                 () -> placas.doAluno(alunoId));
+        // Aparelhos (V270): apelido, ajustes, posições e anilhas da última vez; o que as séries já mostram, no cadastro do aluno.
+        var aparelhosDoAluno = secao(AcessoAtual.pode("REGISTRO_LER"), "aparelhos", omitidas, () -> aparelhos.doAluno(alunoId));
         // Água marcada pelo aluno: dado de dieta, com a mesma permissão da rota da equipe (GET /alunos/{id}/agua).
         var aguaDoDia = secao(AcessoAtual.pode("REGISTRO_LER") && AcessoAtual.pode("ALUNO_SENSIVEL_LER"), "agua", omitidas,
                 () -> agua.completoDoAluno(alunoId));
@@ -266,7 +271,7 @@ public class ExportacaoService {
                 registros, mobilidadeFeita, sessaoConcluida, peso, lesao, atualizacao, anamnese, inscricaoDoAluno, financeiro, fotoDePerfil,
                 cicloMenstrual, compromissos, avisos, avaliacaoFisica, aguaDoDia, pushDoCelular, comunidadeDoAluno, indicacao,
                 tagsDoAluno, avisosWhatsApp, avisosDePlanoLiberado, contratos, regrasDeAtencao, notas, avisosDeNota, placasDosExercicios, satisfacaoDoAluno, marcacoes, preferenciaDeAgua, fotosHistoricas, examesDeSangue,
-                mensagens, gamificacaoDoAluno, doAssistente);
+                mensagens, gamificacaoDoAluno, aparelhosDoAluno, doAssistente);
     }
 
     private static <T> Secao<T> secao(boolean pode, String nome, List<String> omitidas, Supplier<List<T>> busca) {

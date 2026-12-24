@@ -1,8 +1,8 @@
 import type { Serie } from '../api/tipos';
 import { montagemDaSerie, type MontagemDoAparelho } from './aparelho';
-import { cargaDasPlacas, foiEmPlacas, textoDasPlacas } from './cargaEmPlacas';
+import { foiEmPlacas, placasExatas, textoDasPlacas } from './cargaEmPlacas';
 import type { SerieAnteriorComPlacas } from './seriesAnteriores';
-import { lerCargaExtra, somaDaCargaExtra, textoDaCarga, textoDaCargaExtra, type CargaExtra, type UnidadeDeCarga } from './unidadeDeCarga';
+import { lerCargaExtra, somaDaCargaExtra, textoDaCarga, textoDaCargaExtra, textoDoComponente, type CargaExtra, type UnidadeDeCarga } from './unidadeDeCarga';
 
 /** Mesma prescrição: tipo, repetições, AMRAP, carga, esforço, técnica, cardio e alvo extra iguais (o % de cada série de preparação muda). */
 export function mesmaPrescricao(a: Serie, b: Serie): boolean {
@@ -71,11 +71,11 @@ export function repeticaoDaAnterior(
   const repeticoes = registroAnterior.repeticoes;
   if (carga === null && repeticoes === null) return null;
   const placas = carga !== null && emPlacas && foiEmPlacas(registroAnterior) ? registroAnterior.placas as number : null;
-  // Carga extra da anterior vai junto (fora das placas): repete a montagem, não só a soma.
-  const extra = carga !== null && placas === null && !emPlacas ? lerCargaExtra(registroAnterior.cargaExtra) : null;
+  // Carga extra da anterior vai junto (em placas, as anilhas por cima delas): repete a montagem, não só a soma.
+  const extra = carga !== null && (placas !== null || !emPlacas) ? lerCargaExtra(registroAnterior.cargaExtra) : null;
   const cargaExtra = extra && somaDaCargaExtra(extra) === carga ? extra : null;
   const partes: string[] = [];
-  if (carga !== null) partes.push(placas !== null ? textoDasPlacas(placas) : cargaExtra ? textoDaCargaExtra(cargaExtra) : textoDaCarga(carga, unidade));
+  if (carga !== null) partes.push(placas !== null ? `${textoDasPlacas(placas)}${cargaExtra ? ` + ${textoDoComponente(cargaExtra.adicional)}` : ''}` : cargaExtra ? textoDaCargaExtra(cargaExtra) : textoDaCarga(carga, unidade));
   if (repeticoes !== null) partes.push(carga !== null ? `× ${repeticoes}` : `${repeticoes} ${repeticoes === 1 ? 'rep' : 'reps'}`);
   return { carga, repeticoes, placas, pesoDaPlacaKg: placas !== null ? registroAnterior.pesoDaPlacaKg as number : null, cargaExtra, montagem: montagemDaSerie(registroAnterior.montagem, { carga, semAnilhas: placas !== null || cargaExtra !== null }), rotulo: `Repetir ${partes.join(' ')}` };
 }
@@ -90,13 +90,16 @@ export function repeticaoDaUltimaVez(anterior: SerieAnteriorComPlacas | null, se
   const carga = semCarga ? null : anterior.carga;
   const { repeticoes } = anterior;
   if (carga == null) return repeticoes == null ? null : { carga: null, repeticoes, placas: null, pesoDaPlacaKg: null, cargaExtra: null, montagem: null };
-  if (pesoDaPlacaKg != null) {
-    const placas = Math.round(carga / pesoDaPlacaKg);
-    if (cargaDasPlacas(placas, pesoDaPlacaKg) !== carga) return null;
-    return { carga, repeticoes, placas, pesoDaPlacaKg, cargaExtra: null, montagem: montagemDaSerie(anterior.montagem, { carga, semAnilhas: true }) };
-  }
   const extra = lerCargaExtra(anterior.cargaExtra);
   const cargaExtra = extra && somaDaCargaExtra(extra) === carga ? extra : null;
+  if (pesoDaPlacaKg != null) {
+    // Com carga extra, as placas são só a base em kg (a regra do servidor); sem ela, a carga inteira.
+    const base = !cargaExtra ? carga : cargaExtra.base.unidade === 'kg' ? cargaExtra.base.valor : null;
+    if (base == null) return null;
+    const placas = placasExatas(base, pesoDaPlacaKg);
+    if (placas == null) return null;
+    return { carga, repeticoes, placas, pesoDaPlacaKg, cargaExtra, montagem: montagemDaSerie(anterior.montagem, { carga, semAnilhas: true }) };
+  }
   return { carga, repeticoes, placas: null, pesoDaPlacaKg: null, cargaExtra, montagem: montagemDaSerie(anterior.montagem, { carga, semAnilhas: cargaExtra !== null }) };
 }
 

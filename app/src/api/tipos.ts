@@ -1849,6 +1849,8 @@ export interface EtapaRegistrada {
   repeticoes: number | null;
   carga: number | null;
   situacao: SituacaoDaEtapa;
+  /** A composição da carga desta etapa (série com etapas; a série em si não leva `cargaExtra`). `carga` é a soma em kg. */
+  cargaExtra?: CargaExtra | null;
 }
 
 /** De onde veio a referência da carga congelada ao registrar a primeira etapa. */

@@ -115,6 +115,9 @@ public interface ExecucaoSerieRepository extends JpaRepository<ExecucaoSerie, UU
             + "and e.data between :de and :ate")
     List<SerieFeita> seriesFeitasPorSessao(Collection<UUID> alunoIds, LocalDate de, LocalDate ate);
 
+    /** A última montagem de cada exercício por aparelho ({@code AparelhoService}), pela ordem da execução. */
+    List<ExecucaoSerie> findTop2000ByAlunoIdAndMontagemNotNullAndExercicioIdNotNullOrderByDataDescAlteradoNoAparelhoEmDesc(UUID alunoId);
+
     /** Recordes da semana (Engajamento 0.5): as séries simples candidatas do período, de vários alunos. */
     List<ExecucaoSerie> findByAlunoIdInAndConcluidaTrueAndCargaNotNullAndRepeticoesNotNullAndEtapasIsNullAndDataBetween(
             Collection<UUID> alunoIds, LocalDate de, LocalDate ate);

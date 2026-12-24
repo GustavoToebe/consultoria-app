@@ -1,5 +1,6 @@
 package br.com.treinos.api.execucao;
 
+import br.com.treinos.api.execucao.dto.ExecucaoDtos.AnilhaNoSuporte;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.CargaExtra;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.ComponenteDeCarga;
 import jakarta.persistence.Column;
@@ -11,10 +12,12 @@ import org.hibernate.annotations.Immutable;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.TenantId;
 import org.hibernate.type.SqlTypes;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -26,6 +29,8 @@ import java.util.UUID;
 @Immutable
 @Table(name = "execucao_serie")
 public class ExecucaoSerie {
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
 
     @Id
     private UUID id;
@@ -88,8 +93,11 @@ public class ExecucaoSerie {
     @Column(columnDefinition = "jsonb")
     private String montagem;
 
-    /** Posição do seletor de resistência, derivada da montagem (só leitura): separa os recordes por posição. */
-    @Formula("jsonb_extract_path_text(montagem, 'perfil', 'id')")
+    /**
+     * O grupo de comparação derivado da montagem (só leitura): {@code aparelhoId} e, se informada, {@code |posição}. Recordes e
+     * histórico só comparam o mesmo grupo; nulo = sem aparelho. Espelho de {@code grupoDaMontagem} no app.
+     */
+    @Formula("nullif(concat_ws('|', jsonb_extract_path_text(montagem, 'aparelhoId'), jsonb_extract_path_text(montagem, 'perfil', 'id')), '')")
     private String perfilId;
 
     @Column(name = "referencia_carga")
@@ -116,6 +124,10 @@ public class ExecucaoSerie {
 
     @Column(name = "carga_adicional_unidade")
     private String cargaAdicionalUnidade;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "carga_adicional_anilhas", columnDefinition = "jsonb")
+    private String cargaAdicionalAnilhas;
 
     protected ExecucaoSerie() {
     }
@@ -224,6 +236,7 @@ public class ExecucaoSerie {
     /** A composição da carga (V168), ou nulo quando a carga é simples. */
     public CargaExtra getCargaExtra() {
         return cargaBaseValor == null ? null : new CargaExtra(new ComponenteDeCarga(cargaBaseValor, cargaBaseUnidade),
-                new ComponenteDeCarga(cargaAdicionalValor, cargaAdicionalUnidade));
+                new ComponenteDeCarga(cargaAdicionalValor, cargaAdicionalUnidade),
+                cargaAdicionalAnilhas == null ? null : List.of(JSON.readValue(cargaAdicionalAnilhas, AnilhaNoSuporte[].class)));
     }
 }
