@@ -450,7 +450,7 @@ class AgenteTurnoEProvenienciaIntegrationTest extends AbstractIntegrationTest {
             jdbc.update("delete from agente_conversa where id = ?", conversa);
 
             long cobrado = doAgente.concluirTurno(turno.mensagemDoAssistenteId(), "Pronto.", turno.reserva(), false, 1,
-                    new ContextoDoAgente(turno.mensagemDoAssistenteId(), null, "", ""), AgenteMensagem.Resultado.RESPONDIDA,
+                    new ContextoDoAgente(null, ""), AgenteMensagem.Resultado.RESPONDIDA,
                     PRAZO.toMillis() + 1, BigDecimal.ZERO, PRAZO);
 
             assertThat(cobrado).isEqualTo(1);

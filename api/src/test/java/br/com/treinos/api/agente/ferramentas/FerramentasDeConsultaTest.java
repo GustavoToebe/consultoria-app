@@ -110,7 +110,7 @@ class FerramentasDeConsultaTest {
             if (extras[i + 1] instanceof Integer n) in.put((String) extras[i], n.intValue());
             else in.put((String) extras[i], extras[i + 1].toString());
         }
-        ContextoDoAgente ctx = new ContextoDoAgente(null, aluno, "", "");
+        ContextoDoAgente ctx = new ContextoDoAgente(aluno, "");
         // como o modelo: a entrada vai por referência e o resultado volta com referências
         var r = catalogo.executar(ferramenta, json.readTree(ctx.referencias().ocultar(in.toString())), ctx);
         assertThat(r.erro()).as(r.conteudo()).isFalse();
@@ -124,7 +124,7 @@ class FerramentasDeConsultaTest {
     @Test
     void dietaDeAlunoSemAcessoNaoELida() {
         when(cadastro.findById(aluno)).thenReturn(Optional.empty());
-        ContextoDoAgente ctx = new ContextoDoAgente(null, aluno, "", "");
+        ContextoDoAgente ctx = new ContextoDoAgente(aluno, "");
         var r = catalogo.executar("ler_plano_dieta", json.createObjectNode().put("planoId", ctx.referencias().de(plano)), ctx);
         assertThat(r.erro()).isTrue();
         assertThat(r.conteudo()).contains("inativo ou com o acesso desativado");
@@ -216,7 +216,7 @@ class FerramentasDeConsultaTest {
     @Test
     void parteInexistenteEErroClaro() {
         treino(List.of(sessao(0, 1, 1)), null);
-        ContextoDoAgente ctx = new ContextoDoAgente(null, aluno, "", "");
+        ContextoDoAgente ctx = new ContextoDoAgente(aluno, "");
         var r = catalogo.executar("ler_plano_treino", json.createObjectNode().put("alunoId", ctx.referencias().de(aluno))
                 .put("planoId", ctx.referencias().de(plano)).put("sessaoUid", "nao-existe"), ctx);
         assertThat(r.erro()).isTrue();

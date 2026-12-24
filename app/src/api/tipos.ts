@@ -2808,16 +2808,13 @@ export interface PreferenciaDoAgente {
   texto: string;
 }
 
-/** Uma alteração que o assistente fez no rascunho de um plano (nunca no publicado). */
+/** O registro que o Desfazer de uma proposta aplicada usa. */
 export interface AlteracaoDoAgente {
   id: string;
   tipo: 'TREINO' | 'DIETA';
   planoId: string;
   alunoId: string;
-  descricoes: string[];
   desfeita: boolean;
-  /** O plano ainda tem rascunho não publicado. */
-  aPublicar: boolean;
 }
 
 export interface DiferencaDoPlano {
@@ -2859,9 +2856,6 @@ export interface SaldoDoAgente {
 export interface RespostaDoAgente {
   mensagemId: string;
   resposta: string;
-  /** O que ele fez, em ordem ("Trocou Supino reto por Supino inclinado"). Só vem aqui, nunca no `GET` da conversa. */
-  etapas: string[];
-  alteracoes: AlteracaoDoAgente[];
   proposta: PropostaDoPlano | null;
   creditos: Pick<SaldoDoAgente, 'disponivelTotal' | 'disponivelMensal' | 'saldoAvulso' | 'percentualDisponivel'> & { consumidos: number };
 }
@@ -2871,7 +2865,7 @@ export interface ConversaDoAgente {
   /** O aluno fixado na criação; nulo = conversa geral. */
   alunoContextoId: string | null;
   /** `oculta`: o acesso de agora não permite mais ler; vem sem `texto`. */
-  mensagens: { id: string; papel: 'USUARIO' | 'ASSISTENTE'; texto: string | null; oculta?: boolean; criadoEm: string; alteracoes: AlteracaoDoAgente[]; proposta: PropostaDoPlano | null }[];
+  mensagens: { id: string; papel: 'USUARIO' | 'ASSISTENTE'; texto: string | null; oculta?: boolean; criadoEm: string; proposta: PropostaDoPlano | null }[];
 }
 
 /** Uma linha de `GET /agente/conversas`: só as da própria pessoa. `titulo` = o começo do primeiro pedido. */

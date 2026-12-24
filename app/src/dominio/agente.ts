@@ -1,4 +1,4 @@
-import type { AlteracaoDoAgente, CategoriaDaPreferencia, ConversaDoAgente, PreferenciaDoAgente, PropostaDoPlano, RespostaDoAgente, ResumoDaConversa, SaldoDoAgente, SituacaoDaProposta, TipoPlano, TomDoAgente } from '../api/tipos';
+import type { CategoriaDaPreferencia, ConversaDoAgente, PreferenciaDoAgente, PropostaDoPlano, RespostaDoAgente, ResumoDaConversa, SaldoDoAgente, SituacaoDaProposta, TipoPlano, TomDoAgente } from '../api/tipos';
 import { BOTOES_DO_OVER, GRUPOS_DO_OVER } from '../ajuda/conteudo';
 import { dataSemAnoCorrente } from './periodoCurto';
 import { inteiroComMilhar } from './formatos';
@@ -98,8 +98,6 @@ export interface MensagemNaTela {
   id: string;
   papel: 'USUARIO' | 'ASSISTENTE';
   texto: string;
-  etapas: string[];
-  alteracoes: AlteracaoDoAgente[];
   proposta: PropostaDoPlano | null;
   /** O aluno que ia com o pedido: o nome dele na resposta vira o caminho da ficha. */
   aluno?: AlunoDoContexto | null;
@@ -125,22 +123,19 @@ function textoDaMensagem(m: MensagemGuardada): string {
 /** O par pedido e resposta que entra na conversa depois de um envio. */
 export function trocaDaResposta(texto: string, r: RespostaDoAgente, aluno: AlunoDoContexto | null = null): MensagemNaTela[] {
   return [
-    { id: `pedido:${r.mensagemId}`, papel: 'USUARIO', texto, etapas: [], alteracoes: [], proposta: null },
-    { id: r.mensagemId, papel: 'ASSISTENTE', texto: r.resposta, etapas: r.etapas, alteracoes: r.alteracoes, proposta: r.proposta, aluno },
+    { id: `pedido:${r.mensagemId}`, papel: 'USUARIO', texto, proposta: null },
+    { id: r.mensagemId, papel: 'ASSISTENTE', texto: r.resposta, proposta: r.proposta, aluno },
   ];
 }
 
 /**
- * A conversa lida do servidor (a rede caiu no meio do envio, ou ela foi reaberta em Conversas): ela não traz as etapas, então
- * mantém as que já estavam. `aluno`: o da conversa reaberta.
+ * A conversa lida do servidor (a rede caiu no meio do envio, ou ela foi reaberta em Conversas): ela não traz o aluno de cada
+ * mensagem, então mantém o que já estava. `aluno`: o da conversa reaberta.
  */
 export function conversaRelida(c: ConversaDoAgente, antes: readonly MensagemNaTela[], aluno: AlunoDoContexto | null = null): MensagemNaTela[] {
-  return c.mensagens.map((m) => {
-    // O que já estava na tela de uma mensagem agora oculta (as etapas) sai junto.
-    const tinha = m.oculta ? undefined : antes.find((a) => a.id === m.id);
-    return { id: m.id, papel: m.papel, texto: textoDaMensagem(m), etapas: tinha?.etapas ?? [],
-      alteracoes: m.alteracoes, proposta: m.proposta, aluno: tinha?.aluno ?? aluno };
-  });
+  return c.mensagens.map((m) => ({
+    id: m.id, papel: m.papel, texto: textoDaMensagem(m), proposta: m.proposta, aluno: antes.find((a) => a.id === m.id)?.aluno ?? aluno,
+  }));
 }
 
 /** O pedido que ficou sem confirmação chegou ao servidor? (o último pedido da conversa é ele) */
@@ -161,37 +156,7 @@ export function quandoDaConversa(instante: string, hoje: string): string {
   return dia ? `${tituloDoDia(dia, hoje)}, ${horaEmBrasilia(instante)}` : '—';
 }
 
-export type LinhaDaMudanca = { antes: string; depois: string } | { texto: string };
-
-/** "Trocou Supino reto por Supino inclinado" vira antes e depois; o que não der para partir sem dúvida fica como frase. */
-export function lerMudanca(frase: string): LinhaDaMudanca {
-  const m = /^Trocou (.+) por (.+)$/.exec(frase);
-  // "Trocou Desenvolvimento por trás por Arnold": com mais de um " por " não dá para saber onde o nome acaba.
-  return m && frase.split(' por ').length === 2 ? { antes: m[1], depois: m[2] } : { texto: frase };
-}
-
-/**
- * As linhas do cartão de cada alteração. As etapas têm os nomes ("Trocou X por Y") e as descrições não, mas a API não diz de
- * qual plano é cada etapa: só com uma alteração na mensagem e a mesma contagem elas são dela com certeza.
- */
-export function linhasDaAlteracao(m: Pick<MensagemNaTela, 'etapas' | 'alteracoes'>, a: AlteracaoDoAgente): LinhaDaMudanca[] {
-  return (etapasSaoDoCartao(m) ? m.etapas : a.descricoes).map(lerMudanca);
-}
-const etapasSaoDoCartao = (m: Pick<MensagemNaTela, 'etapas' | 'alteracoes'>) =>
-  m.alteracoes.length === 1 && m.etapas.length === m.alteracoes[0].descricoes.length;
-
-/** O que ele fez e nenhum cartão mostra (pasta criada, tags, observação, ou mudanças em mais de um plano): vira lista na resposta. */
-export const passosForaDosCartoes = (m: Pick<MensagemNaTela, 'etapas' | 'alteracoes'>): string[] => (etapasSaoDoCartao(m) ? [] : m.etapas);
-
-export const MOTIVO_NAO_DESFAZ = 'O plano mudou depois desta alteração.';
-
-/** Só a última alteração de cada plano dá para desfazer: depois de outra (mesmo desfeita) a versão do plano já não é a dela. */
-export function podeDesfazer(mensagens: readonly Pick<MensagemNaTela, 'alteracoes'>[], a: AlteracaoDoAgente): boolean {
-  if (a.desfeita) return false;
-  return mensagens.flatMap((m) => m.alteracoes).filter((x) => x.planoId === a.planoId && x.tipo === a.tipo).at(-1)?.id === a.id;
-}
-
-export const tipoDoPlano = (a: Pick<AlteracaoDoAgente, 'tipo'>): 'treino' | 'dieta' => (a.tipo === 'TREINO' ? 'treino' : 'dieta');
+export const tipoDoPlano = (a: Pick<PropostaDoPlano, 'tipo'>): 'treino' | 'dieta' => (a.tipo === 'TREINO' ? 'treino' : 'dieta');
 
 // ---- Tela inicial: grupos de pedidos prontos ----
 

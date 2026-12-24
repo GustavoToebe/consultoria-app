@@ -74,7 +74,7 @@ class FerramentasDeSuplementacaoTest {
     }
 
     private CatalogoDeFerramentas.Resultado ler(UUID foco, String entrada) {
-        return catalogo.executar("ler_suplementacao", json.readTree(entrada), new ContextoDoAgente(null, foco, "", ""));
+        return catalogo.executar("ler_suplementacao", json.readTree(entrada), new ContextoDoAgente(foco, ""));
     }
 
     private JsonNode dados(CatalogoDeFerramentas.Resultado r) {

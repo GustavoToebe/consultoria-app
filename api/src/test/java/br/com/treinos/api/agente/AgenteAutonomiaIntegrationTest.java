@@ -6,10 +6,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -23,12 +21,9 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * O assistente não grava (reforma de segurança; o que sobrou de treino e dieta só propõe, ver {@code AgentePropostaIntegrationTest}): pedir qualquer ferramenta removida não muda o banco, e o que ele fez antes
- * continua valendo para a pessoa (Desfazer e rótulo na auditoria ao publicar). Conversas só da própria pessoa. Provedor simulado;
- * dados fictícios.
- *
- * <p>Os testes de publicar pelo cartão, anotar, etiquetar, repetir pasta, aplicar modelo, editar dieta e do teto de alunos por
- * mensagem saíram: as ferramentas não existem mais, e {@code nenhumaFerramentaRemovidaGravaNada} cobre todas.</p>
+ * O assistente não grava (reforma de segurança; o que sobrou de treino e dieta só propõe, ver {@code AgentePropostaIntegrationTest}):
+ * pedir qualquer ferramenta removida não muda o banco, e o Desfazer segue valendo. Conversas só da própria pessoa. Provedor
+ * simulado; dados fictícios.
  */
 @AutoConfigureMockMvc
 class AgenteAutonomiaIntegrationTest extends AbstractIntegrationTest {
@@ -84,30 +79,6 @@ class AgenteAutonomiaIntegrationTest extends AbstractIntegrationTest {
 
     private String ultimoResultado() {
         return ProvedorDoAgenteDeTeste.ENVIADOS.get(ProvedorDoAgenteDeTeste.ENVIADOS.size() - 1);
-    }
-
-    /** Aluno com treino publicado e o rascunho alterado depois (há o que publicar). */
-    private String[] treinoAPublicar(JsonNode login, String nome) throws Exception {
-        UUID aluno = api.criarAluno(login, nome);
-        String plano = api.publicarTreino(login, aluno, ApiDeTeste.treino().conteudo()).path("plano").path("id").asString();
-        alterarRascunho(login, plano);
-        return new String[] {aluno.toString(), plano};
-    }
-
-    private void alterarRascunho(JsonNode login, String plano) throws Exception {
-        JsonNode d = api.get("/planos-treino/" + plano, login, 200);
-        api.put("/planos-treino/" + plano + "/rascunho", login,
-                ApiDeTeste.rascunho("Plano de teste", d.path("rascunho"), d.path("plano").path("versao").asLong()), 200);
-    }
-
-    private JsonNode publicarComCabecalho(JsonNode login, String plano, String mensagemId) throws Exception {
-        long versao = api.get("/planos-treino/" + plano, login, 200).path("plano").path("versao").asLong();
-        var r = mvc.perform(MockMvcRequestBuilders.post("/planos-treino/" + plano + "/publicar")
-                .header("X-Treinos-Cliente", "nativo").header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(login))
-                .header(OrigemDoChat.CABECALHO, mensagemId).contentType("application/json")
-                .content(json.writeValueAsString(Map.of("versao", versao, "confirmarAvisos", true)))).andReturn();
-        assertThat(r.getResponse().getStatus()).isEqualTo(200);
-        return api.ler(r);
     }
 
     private JsonNode eventos(JsonNode login, String acao) throws Exception {
@@ -176,8 +147,7 @@ class AgenteAutonomiaIntegrationTest extends AbstractIntegrationTest {
             JsonNode r = enviar(admin, conversa, "Lembre, anote, apague, publique e desative o que pedi");
 
             assertThat(ultimoResultado().split("Esta ação não está disponível", -1)).as("%s", lote).hasSize(lote.size() + 1);
-            assertThat(r.path("alteracoes").isArray()).isTrue();
-            assertThat(r.path("alteracoes")).isEmpty();
+            assertThat(r.has("alteracoes")).isFalse();
             assertThat(r.has("proposta")).isTrue();
             assertThat(r.path("proposta").isNull()).isTrue();
             String oferecidas = ProvedorDoAgenteDeTeste.ENVIADOS.getFirst();
@@ -214,45 +184,18 @@ class AgenteAutonomiaIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void publicarOQueOAssistenteAlterouAntesAindaLevaORotulo() throws Exception {
-        String[] p = treinoAPublicar(admin, "Aluno Fictício Publicação");
-        String conversa = novaConversa(admin);
-        String mensagem = enviar(admin, conversa, "Pedido fictício").path("mensagemId").asString();
-        alteracaoAntiga(mensagem, "TREINO", p[0], p[1], "Plano de teste", "{}", 0);
+    void desfazerComOPlanoRemovidoDa409DeConflito() throws Exception {
+        UUID aluno = api.criarAluno(admin, "Aluno Fictício Plano Removido");
+        JsonNode plano = api.post("/alunos/" + aluno + "/planos-treino", admin, Map.of("titulo", "Plano de antes"), 200);
+        String planoId = plano.path("plano").path("id").asString();
+        String mensagem = enviar(admin, novaConversa(admin), "Pedido fictício").path("mensagemId").asString();
+        String alteracao = alteracaoAntiga(mensagem, "TREINO", aluno.toString(), planoId, "Plano de antes",
+                json.writeValueAsString(plano.path("rascunho")), plano.path("plano").path("versao").asLong());
+        api.delete("/planos-treino/" + planoId, admin, 204);
 
-        publicarComCabecalho(admin, p[1], mensagem);
-
-        JsonNode publicacoes = eventos(admin, "TREINO_PUBLICADO");
-        String pessoa = publicacoes.get(1).path("nomeUsuario").asString();
-        assertThat(publicacoes.get(1).path("aPedidoDe").isNull()).isTrue();
-        assertThat(publicacoes.get(0).path("nomeUsuario").asString()).isEqualTo("Over");
-        assertThat(publicacoes.get(0).path("aPedidoDe").asString()).isEqualTo(pessoa);
-        assertThat(publicacoes.get(0).path("origem").asString()).isEqualTo("Over, a pedido de " + pessoa);
-        assertThat(publicacoes.get(0).path("usuarioId").asString()).isEqualTo(admin.path("usuario").path("id").asString());
-        // A busca acha pelo nome do assistente.
-        assertThat(api.get("/auditoria?acao=TREINO_PUBLICADO&busca=over", admin, 200).path("total").asInt()).isEqualTo(1);
-    }
-
-    @Test
-    void cabecalhoDeOutraPessoaOutroPlanoOuOutraConsultoriaEhIgnorado() throws Exception {
-        String[] p = treinoAPublicar(admin, "Aluno Fictício Cabeçalho");
-        String[] outroPlano = treinoAPublicar(admin, "Aluna Fictícia Sem Proposta");
-        String conversa = novaConversa(admin);
-        String mensagem = enviar(admin, conversa, "Pedido fictício").path("mensagemId").asString();
-        alteracaoAntiga(mensagem, "TREINO", p[0], p[1], "Plano de teste", "{}", 0);
-        JsonNode outroAdmin = membro(jdbc.queryForObject("select id::text from perfil where nome = 'Administrador' and consultoria_id ="
-                + " (select consultoria_id from usuario where id = ?::uuid)", String.class, admin.path("usuario").path("id").asString()));
-
-        publicarComCabecalho(outroAdmin, p[1], mensagem);
-        publicarComCabecalho(admin, outroPlano[1], mensagem);
-        publicarComCabecalho(admin, outroPlano[1], "não é um id");
-        JsonNode adminB = api.novoTreinador();
-        String[] deB = treinoAPublicar(adminB, "Aluno Fictício de B");
-        publicarComCabecalho(adminB, deB[1], mensagem);
-
-        for (JsonNode login : List.of(admin, adminB)) {
-            eventos(login, "TREINO_PUBLICADO").forEach(e -> assertThat(e.path("aPedidoDe").isNull()).isTrue());
-        }
+        assertThat(api.post("/agente/alteracoes/" + alteracao + "/desfazer", admin, null, 409).path("codigo").asString())
+                .isEqualTo("CONFLITO_EDICAO");
+        assertThat(eventos(admin, "AGENTE_RASCUNHO_DESFEITO")).isEmpty();
     }
 
     // ---- conversas ----
@@ -298,25 +241,20 @@ class AgenteAutonomiaIntegrationTest extends AbstractIntegrationTest {
         api.post("/alunos/" + aluno + "/anonimizar", admin, Map.of("nomeConfirmado", nome), 200);
     }
 
+    /** A tabela da proposta antiga ainda existe (dropar não é aditivo): a anonimização segue apagando o que houver nela. */
     @Test
-    void publicarAPastaDeUmaAlteracaoAntigaTambemLevaORotulo() throws Exception {
-        UUID aluno = api.criarAluno(admin, "Aluno Fictício Pasta");
-        String pasta = api.post("/alunos/" + aluno + "/pastas", admin,
-                Map.of("titulo", "Ciclo fictício", "inicio", "2026-10-01", "fim", "2026-10-30"), 200).path("id").asString();
-        String plano = api.post("/alunos/" + aluno + "/planos-treino", admin,
-                Map.of("titulo", "Treino fictício", "pastaId", pasta), 200).path("plano").path("id").asString();
-        long versao = api.put("/planos-treino/" + plano + "/rascunho", admin, ApiDeTeste.rascunho("Treino fictício",
-                ApiDeTeste.treino().conteudo(), api.get("/planos-treino/" + plano, admin, 200).path("plano").path("versao").asLong()), 200)
-                .path("plano").path("versao").asLong();
-        String mensagem = enviar(admin, novaConversa(admin), "Pedido fictício").path("mensagemId").asString();
-        alteracaoAntiga(mensagem, "TREINO", aluno.toString(), plano, "Treino fictício", "{}", versao);
+    void anonimizarApagaAConversaLigadaAoAlunoSoPelaTabelaAntiga() throws Exception {
+        UUID aluno = api.criarAluno(admin, "Paula Fictícia");
+        String conversa = novaConversa(admin);
+        String mensagem = enviar(admin, conversa, "Pedido fictício").path("mensagemId").asString();
+        jdbc.update("insert into agente_proposta (id, consultoria_id, mensagem_id, usuario_id, aluno_id, acao, alvo_id, versao_vista,"
+                        + " situacao, expira_em) select gen_random_uuid(), consultoria_id, id, ?::uuid, ?, 'ACESSO_DESATIVAR', ?, 0,"
+                        + " 'LIBERADA', now() + interval '10 minutes' from agente_mensagem where id = ?::uuid",
+                admin.path("usuario").path("id").asString(), aluno, aluno, mensagem);
 
-        var resposta = mvc.perform(MockMvcRequestBuilders.post("/pastas/" + pasta + "/publicar")
-                .header("X-Treinos-Cliente", "nativo").header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(admin))
-                .header(OrigemDoChat.CABECALHO, mensagem).contentType("application/json")
-                .content(json.writeValueAsString(Map.of("confirmarAvisos", true, "versoes", Map.of(plano, versao))))).andReturn();
+        anonimizar(aluno, "Paula Fictícia");
 
-        assertThat(resposta.getResponse().getStatus()).isEqualTo(200);
-        assertThat(eventos(admin, "TREINO_PUBLICADO").get(0).path("nomeUsuario").asString()).isEqualTo("Over");
+        api.get("/agente/conversas/" + conversa, admin, 404);
+        assertThat(jdbc.queryForObject("select count(*) from agente_proposta where aluno_id = ?", Integer.class, aluno)).isZero();
     }
 }

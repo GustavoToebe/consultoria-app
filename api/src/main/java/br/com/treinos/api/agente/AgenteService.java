@@ -44,7 +44,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 
 /**
  * Orquestra uma mensagem do treinador: suspensão, trava de uso, um turno por conversa e por pessoa, reserva do teto de créditos,
@@ -145,7 +144,7 @@ public class AgenteService {
     /** Desfaz uma alteração do assistente (só de conversa do próprio usuário); 409 {@code CONFLITO_EDICAO} se o plano mudou depois. */
     public Alteracao desfazer(UUID alteracaoId) {
         conversas.alteracaoDoUsuario(alteracaoId, acesso.pessoa().usuarioId());
-        ViaAssistente.marcar(memoria.identidade().nome(), null);
+        ViaAssistente.marcar(memoria.identidade().nome());
         try {
             return alteracao(rascunhos.desfazer(alteracaoId));
         } finally {
@@ -159,17 +158,12 @@ public class AgenteService {
         List<AgenteMensagem> ms = conversas.mensagens(conversaId, eu.usuarioId());
         boolean visivel = acesso.visiveis(List.of(conversaId)).containsKey(conversaId);
         Map<UUID, PropostaDoPlano> doMensagem = !visivel ? Map.of() : propostas.dasMensagens(ms.stream().map(AgenteMensagem::getId).toList());
-        Map<UUID, List<Alteracao>> porMensagem = !visivel ? Map.of()
-                : conversas.alteracoesDe(ms.stream().map(AgenteMensagem::getId).toList()).stream()
-                        // a alteração de uma proposta aplicada vai dentro dela
-                        .filter(a -> !doMensagem.containsKey(a.getMensagemId()))
-                        .collect(Collectors.groupingBy(AgenteAlteracao::getMensagemId, Collectors.mapping(this::alteracao, Collectors.toList())));
         return new ConversaDetalhe(c.getId(), visivel ? c.getAlunoContextoId() : null, ms.stream()
                 // resposta ainda em branco (turno em andamento) não tem o que esconder: o app sabe que o pedido chegou
                 .map(m -> {
                     boolean oculta = !visivel && !m.getTexto().isBlank();
                     return new MensagemDaConversa(m.getId(), m.getPapel(), oculta ? "" : m.getTexto(), m.getCriadoEm(),
-                            porMensagem.getOrDefault(m.getId(), List.of()), doMensagem.get(m.getId()), oculta);
+                            doMensagem.get(m.getId()), oculta);
                 }).toList());
     }
 
@@ -220,7 +214,7 @@ public class AgenteService {
         // 409 CREDITOS_IA_ESGOTADOS sem saldo
         ConversasDoAgente.Turno turno = conversas.abrirTurno(conversaId, texto, alunoEmFoco, validadeDoTurno());
         Reserva reserva = turno.reserva();
-        ContextoDoAgente ctx = new ContextoDoAgente(turno.mensagemDoAssistenteId(), alunoEmFoco, texto, "");
+        ContextoDoAgente ctx = new ContextoDoAgente(alunoEmFoco, texto);
         // a resposta que recebe o histórico pode repeti-lo: herda o que ele exige, mesmo que a retenção apague a origem depois
         if (anterior != null) {
             anterior.exigidas().forEach(ctx::exigir);
@@ -244,7 +238,7 @@ public class AgenteService {
         boolean revogado = false;
         try {
             // tudo que as ferramentas gravarem sai na auditoria com o nome do assistente, a pedido de quem escreveu
-            ViaAssistente.marcar(memoria.identidade().nome(), null);
+            ViaAssistente.marcar(memoria.identidade().nome());
             List<AgenteMensagem> historico = anterior == null ? List.of() : semAbuso(turno.historico());
             // o prazo do turno vale desde antes da classificação
             long limiteDeTempo = System.nanoTime() + propriedades.getTempoLimiteSegundos() * 1_000_000_000L;
@@ -362,8 +356,8 @@ public class AgenteService {
             }
         }
         var s = creditos.saldo();
-        // nada foi alterado: etapas e alterações saem vazias; o que houver a mudar está na proposta, à espera da pessoa
-        return new RespostaDoAgente(turno.mensagemDoAssistenteId(), entregue, List.of(), List.of(), proposta,
+        // nada foi alterado: o que houver a mudar está na proposta, à espera da pessoa
+        return new RespostaDoAgente(turno.mensagemDoAssistenteId(), entregue, proposta,
                 new Creditos(cobrado, s.disponivelTotal(), s.disponivelMensal(), s.saldoAvulso(), s.percentualDisponivel()));
     }
 
@@ -413,11 +407,8 @@ public class AgenteService {
                 CustoDoAgente.creditos(custoUsd, propriedades), ctx, resultado, (System.nanoTime() - inicio) / 1_000_000, custoUsd, validadeDoTurno());
     }
 
-    private Alteracao alteracao(AgenteAlteracao a) {
-        List<String> ds = new ArrayList<>();
-        json.readTree(a.getDescricoes()).forEach(n -> ds.add(n.asText()));
-        return new Alteracao(a.getId(), a.getTipo(), a.getPlanoId(), a.getAlunoId(), ds, a.getDesfeitoEm() != null,
-                rascunhos.aPublicar(a.getTipo(), a.getPlanoId()));
+    private static Alteracao alteracao(AgenteAlteracao a) {
+        return new Alteracao(a.getId(), a.getTipo(), a.getPlanoId(), a.getAlunoId(), a.getDesfeitoEm() != null);
     }
 
     /** O aluno em foco tem de ser de quem pode lê-lo (outra consultoria ou fora do escopo da pessoa = 404). */

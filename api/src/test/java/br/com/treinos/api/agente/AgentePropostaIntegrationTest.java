@@ -157,10 +157,38 @@ class AgentePropostaIntegrationTest extends AbstractIntegrationTest {
                 .isEqualTo("PROPOSTA_JA_USADA");
         // a alteração da proposta vai dentro dela, com o Desfazer de sempre
         JsonNode mensagem = api.get("/agente/conversas/" + c.conversa(), admin, 200).at("/mensagens/1");
-        assertThat(mensagem.path("alteracoes")).isEmpty();
+        assertThat(mensagem.has("alteracoes")).isFalse();
         api.post("/agente/alteracoes/" + aplicada.path("alteracaoId").asString() + "/desfazer", admin, null, 200);
         assertThat(plano("planos-treino", c.plano()).path("rascunho")).isEqualTo(antes.path("rascunho"));
         assertThat(api.get("/agente/propostas/" + p.path("id").asString(), admin, 200).path("desfeita").asBoolean()).isTrue();
+    }
+
+    @Test
+    void exportacaoDoAlunoLevaConversasEPropostasSoComoMetadadoESoDele() throws Exception {
+        Cena c = cena(admin);
+        proporNota(admin, c);
+        Cena colega = cena(admin); // outro aluno da mesma consultoria
+        proporNota(admin, colega);
+        // isolamento: nem com o id dele gravado numa conversa de outra consultoria ela entra
+        JsonNode outro = api.novoTreinador();
+        String alheia = conversa(outro, null);
+        ProvedorDoAgenteDeTeste.enfileirar(ProvedorDoAgenteDeTeste.texto("Resposta fictícia."));
+        api.post("/agente/conversas/" + alheia + "/mensagens", outro, Map.of("texto", "Pedido fictício"), 200);
+        jdbc.update("update agente_mensagem set alunos_citados = ?::jsonb where conversa_id = ?::uuid", "[\"" + c.aluno() + "\"]", alheia);
+
+        JsonNode exportado = api.get("/alunos/" + c.aluno() + "/exportacao", admin, 200).path("assistente").path("itens");
+
+        assertThat(exportado.valueStream().map(i -> i.path("tipo").asString())).containsExactly("CONVERSA", "PROPOSTA_DE_TREINO");
+        assertThat(exportado.get(1).path("situacao").asString()).isEqualTo("ABERTA");
+        String quem = jdbc.queryForObject("select nome from usuario where id = ?::uuid", String.class,
+                admin.path("usuario").path("id").asString());
+        exportado.forEach(i -> {
+            assertThat(i.path("quem").asString()).isEqualTo(quem);
+            assertThat(i.path("data").asString()).isNotBlank();
+            assertThat(i.propertyNames()).containsExactlyInAnyOrder("tipo", "data", "quem", "situacao");
+        });
+        assertThat(exportado.toString()).doesNotContain(NOTA, "Pedido fictício");
+        api.get("/alunos/" + c.aluno() + "/exportacao", outro, 404);
     }
 
     @Test

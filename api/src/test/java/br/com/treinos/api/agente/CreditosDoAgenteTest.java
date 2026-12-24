@@ -14,6 +14,8 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.AdditionalAnswers.returnsFirstArg;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -26,7 +28,9 @@ class CreditosDoAgenteTest {
         when(repo.daConsultoria()).thenReturn(Optional.of(saldo));
         var propriedades = new AgenteProperties();
         propriedades.setFranquiaMensalPadrao(franquia);
-        return new CreditosDoAgente(repo, propriedades, Clock.fixed(Instant.parse(instanteUtc), ZoneOffset.UTC));
+        var leituras = mock(AgenteReservaDeLeituraRepository.class);
+        when(leituras.save(any())).then(returnsFirstArg()); // sem id: a reserva não é acompanhada aqui
+        return new CreditosDoAgente(repo, leituras, propriedades, Clock.fixed(Instant.parse(instanteUtc), ZoneOffset.UTC));
     }
 
     private static AgenteSaldo dezembroTodoUsado() {

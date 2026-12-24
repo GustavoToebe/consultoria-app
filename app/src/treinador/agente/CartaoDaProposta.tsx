@@ -121,8 +121,7 @@ export function CartaoDaProposta({ proposta: p, bloqueio }: { proposta: Proposta
             ) : null}
             {alteracaoId ? (
               <Botao rotulo="Desfazer" tipo="secundario" tamanho="pequeno" carregando={agente.desfazendo === alteracaoId} desabilitado={motivo !== null}
-                motivo={motivo ?? undefined}
-                aoTocar={() => agente.desfazer({ id: alteracaoId, tipo: p.tipo, planoId: p.planoId, alunoId: p.alunoId, descricoes: [], desfeita: false, aPublicar: true })} />
+                motivo={motivo ?? undefined} aoTocar={() => agente.desfazer(p)} />
             ) : null}
             {nestaTela ? null : <Botao rotulo="Abrir rascunho" tipo="secundario" tamanho="pequeno" aoTocar={() => irPara(destino as Href)} />}
           </LinhaDeAcoes>

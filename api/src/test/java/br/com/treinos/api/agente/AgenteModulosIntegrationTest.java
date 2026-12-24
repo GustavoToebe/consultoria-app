@@ -13,6 +13,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -163,6 +167,7 @@ class AgenteModulosIntegrationTest extends AbstractIntegrationTest {
 
         Uso r = feliz(admin, "ver_desafios");
         JsonNode desafio = r.dados().path("desafios").get(0);
+        assertThat(desafio.path("tipo").asString()).isEqualTo("CONSTANCIA");
         assertThat(desafio.path("titulo").asString()).isEqualTo("Desafio fictício");
         assertThat(desafio.path("placar").get(0).path("nome").asString()).isEqualTo("Ana Alfa Fictícia");
         assertThat(citado(ana.id())).isTrue();
@@ -170,6 +175,36 @@ class AgenteModulosIntegrationTest extends AbstractIntegrationTest {
         semPermissao("ver_desafios");
         assertThat(feliz(membro(true, "TREINO_LER"), "ver_desafios").texto()).doesNotContain("Alfa");
         assertThat(feliz(api.novoTreinador(), "ver_desafios").dados().path("total").asInt()).isZero();
+    }
+
+    @Test
+    void campeonatoDeMarcaTrazOTipoESemContagemDeTreinos() throws Exception {
+        Aluno ana = aluno("Ana Alfa Fictícia");
+        jdbc.update("update aluno set data_nascimento = ?, sexo = 'FEMININO' where id = ?", hoje.minusYears(30), ana.id());
+        String id = api.post("/comunidade/desafios", admin, Map.of("tipo", "MARCA", "titulo", "Supino fictício", "premio", "Uma camiseta",
+                "descricao", "Barra toca o peito.", "inicio", hoje.minusDays(2).toString(), "fim", hoje.plusDays(5).toString(),
+                "exercicioId", api.criarExercicio(admin, "Supino fictício").toString(), "criterio", "CARGA"), 200).path("id").asString();
+        api.post("/comunidade/desafios/" + id + "/publicar", admin, Map.of(), 200);
+        api.put("/aluno/comunidade/desafios/" + id + "/participacao", ana.login(), Map.of("aceitouRegras", true), 204);
+        // o placar só tem quem teve tentativa validada: envia um vídeo de mentira (só a assinatura de MP4) e valida
+        byte[] video = new byte[2048];
+        System.arraycopy(new byte[]{0, 0, 0, 24, 'f', 't', 'y', 'p', 'i', 's', 'o', 'm'}, 0, video, 0, 12);
+        UUID tentativa = UUID.randomUUID();
+        String caminho = "/aluno/comunidade/desafios/" + id + "/tentativas/" + tentativa;
+        JsonNode iniciado = api.put(caminho, ana.login(), Map.of("cargaKg", "60", "repeticoes", 1,
+                "video", Map.of("tamanho", video.length, "contentType", "video/mp4", "duracaoSegundos", 20)), 200);
+        HttpRequest.Builder envio = HttpRequest.newBuilder(URI.create(iniciado.path("urlPut").asString()))
+                .PUT(HttpRequest.BodyPublishers.ofByteArray(video));
+        iniciado.path("cabecalhos").properties().forEach(e -> envio.header(e.getKey(), e.getValue().asString()));
+        assertThat(HttpClient.newHttpClient().send(envio.build(), HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(200);
+        api.post(caminho + "/confirmar", ana.login(), null, 200);
+        api.post("/comunidade/desafios/tentativas/" + tentativa + "/validar", admin, Map.of(), 200);
+
+        JsonNode desafio = feliz(admin, "ver_desafios").dados().path("desafios").get(0);
+
+        assertThat(desafio.path("tipo").asString()).isEqualTo("MARCA");
+        assertThat(desafio.path("placar").get(0).path("nome").asString()).isEqualTo("Ana Alfa Fictícia");
+        assertThat(desafio.path("placar").get(0).has("treinos")).isFalse();
     }
 
     private boolean oculta(JsonNode login, String conversa) throws Exception {
@@ -252,6 +287,11 @@ class AgenteModulosIntegrationTest extends AbstractIntegrationTest {
 
         String aluno = api.post("/inscricoes/" + inscricao + "/aceitar", admin,
                 Map.of("convidar", false, "versao", item.path("versao").asLong(), "semCobranca", true), 200).path("alunoId").asString();
+        // na exportação, a conversa que só o citou como interessado entra como metadado; a da outra consultoria, não
+        JsonNode exportada = api.get("/alunos/" + aluno + "/exportacao", admin, 200).at("/assistente/itens");
+        assertThat(exportada).hasSize(1);
+        assertThat(exportada.get(0).path("tipo").asString()).isEqualTo("CONVERSA");
+        api.get("/alunos/" + aluno + "/exportacao", outro, 404);
         api.patch("/alunos/" + aluno + "/situacao", admin, Map.of("ativo", false), 200);
         api.post("/alunos/" + aluno + "/anonimizar", admin, Map.of("nomeConfirmado", "Interessada Fictícia"), 200);
 

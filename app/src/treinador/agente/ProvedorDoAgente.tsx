@@ -4,7 +4,7 @@ import { AccessibilityInfo, Platform, StyleSheet, useWindowDimensions, View } fr
 
 import { ErroApi } from '../../api/cliente';
 import { aluno as buscarAluno, conversaDoAgente, criarConversaDoAgente, desfazerAlteracaoDoAgente, enviarAoAgente, saldoDoAgente } from '../../api/rotas';
-import type { AlteracaoDoAgente, ConversaDoAgente, PropostaDoPlano } from '../../api/tipos';
+import type { ConversaDoAgente, PropostaDoPlano } from '../../api/tipos';
 import {
   ALUNO_DESTA_TELA, alunoEmFoco, alunoFixado, assistenteVisivel, contextoDaRota, conversaRelida, falhaDoEnvio, modoDaConversa, pedidoChegou, PRAZO_DO_SERVIDOR, respostaEmBranco,
   respostaPendente, saldoDepoisDaResposta, tipoDoPlano, trocaDaResposta, type AlunoDoContexto, type MensagemNaTela,
@@ -130,8 +130,8 @@ function Provedor({ children }: { children: ReactNode }) {
     else AccessibilityInfo.announceForAccessibility(`Assistente: ${texto}`);
   };
 
-  const mostrarNoEditor = async (alteracoes: readonly Pick<AlteracaoDoAgente, 'tipo' | 'planoId'>[]) => {
-    for (const a of alteracoes) {
+  const mostrarNoEditor = async (mudados: readonly Pick<PropostaDoPlano, 'tipo' | 'planoId'>[]) => {
+    for (const a of mudados) {
       // Falhar ao reler não desfaz nada: o editor segue com o que tinha e salvar cai no conflito de sempre.
       const ok = await relerRascunho(tipoDoPlano(a), a.planoId).catch(() => false);
       setForaDoEditor((s) => {
@@ -168,7 +168,6 @@ function Provedor({ children }: { children: ReactNode }) {
       if (saldo.dados) saldo.definir(saldoDepoisDaResposta(saldo.dados, r.creditos));
       else saldo.recarregar();
       avisarNoBalao('Resposta nova');
-      void mostrarNoEditor(r.alteracoes);
     } catch (e) {
       // O pedido volta ao campo: nada do que se escreveu se perde.
       setRascunho((r) => r || pedido);
@@ -206,8 +205,6 @@ function Provedor({ children }: { children: ReactNode }) {
       if (chegou) setRascunho((r) => (r.trim() === pedido ? '' : r));
       setFalha(null);
       saldo.recarregar();
-      const ultima = c.mensagens.at(-1);
-      if (ultima) void mostrarNoEditor(ultima.alteracoes);
     } catch (e) {
       if (conversaAgora.current !== conversa.id) return;
       setFalha({ incerto: true, pedido: falha?.pedido ?? '', mensagem: `Não deu para atualizar a conversa. ${textoDoErro(e)}` });
@@ -251,28 +248,22 @@ function Provedor({ children }: { children: ReactNode }) {
     setDispensado(contexto.id);
   };
 
-  const trocarAlteracao = (nova: AlteracaoDoAgente) =>
-    setMensagens((ms) => ms.map((m) => ({
-      ...m,
-      alteracoes: m.alteracoes.map((a) => (a.id === nova.id ? nova : a)),
-      // A alteração de uma proposta aplicada mora no cartão dela.
-      proposta: m.proposta?.alteracaoId === nova.id ? { ...m.proposta, desfeita: nova.desfeita } : m.proposta,
-    })));
-
   const mudarProposta = (nova: PropostaDoPlano) => {
     setMensagens((ms) => ms.map((m) => (m.proposta?.id === nova.id ? { ...m, proposta: nova } : m)));
     if (nova.situacao === 'APLICADA') void mostrarNoEditor([nova]);
   };
 
-  const desfazer = async (a: AlteracaoDoAgente) => {
-    if (desfazendo) return;
-    setDesfazendo(a.id);
+  const desfazer = async (p: PropostaDoPlano) => {
+    const id = p.alteracaoId;
+    if (desfazendo || !id) return;
+    setDesfazendo(id);
+    const desfeita = () => mudarProposta({ ...p, desfeita: true });
     try {
-      trocarAlteracao(await desfazerAlteracaoDoAgente(a.id));
-      await mostrarNoEditor([a]);
+      await desfazerAlteracaoDoAgente(id);
+      desfeita();
       avisar('Alteração desfeita.', 'sucesso');
     } catch (e) {
-      if (codigoApi(e) === 'ALTERACAO_JA_DESFEITA') trocarAlteracao({ ...a, desfeita: true });
+      if (codigoApi(e) === 'ALTERACAO_JA_DESFEITA') desfeita();
       else if (codigoApi(e) === 'CONFLITO_EDICAO') avisar('Não deu para desfazer: o plano mudou depois desta alteração. Ajuste no editor.', 'atencao');
       else if (codigoApi(e) === 'AGENTE_INDISPONIVEL') desligado();
       else avisar(`Não deu para desfazer. ${textoDoErro(e)}`, 'perigo');
@@ -287,7 +278,7 @@ function Provedor({ children }: { children: ReactNode }) {
     contexto, tirarContexto, tirarApagaConversa: !!contexto && mensagens.length > 0, novaConversa,
     conversaId: conversa?.id ?? null, reabrirConversa, desligado,
     saldo: saldo.dados, erroDoSaldo: saldo.erro, relerSaldo: saldo.recarregar,
-    desfazendo, desfazer: (a) => void desfazer(a), mudarProposta, foraDoEditor,
+    desfazendo, desfazer: (p) => void desfazer(p), mudarProposta, foraDoEditor,
   };
   return (
     <ContextoDoAgente.Provider value={valor}>
