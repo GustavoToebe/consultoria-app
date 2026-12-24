@@ -11,6 +11,8 @@ import type { PropsDaPrevia } from '../documentos/PreviaDoDocumento';
 const LARGURA_A4 = 794;
 const ALTURA_A4 = 1123;
 const VAO = 24;
+/** Ampliação máxima da folha quando a coluna passa da largura dela. */
+const ESCALA_MAXIMA = 1.25;
 const ALTURA_UTIL = ALTURA_A4 - 2 * 14 * (96 / 25.4);
 
 interface PedacoDoCorpo extends Pedaco {
@@ -44,6 +46,7 @@ function montarPagina(pedacos: readonly PedacoDoCorpo[], chave: string, contorno
   papel.className = 'previa-pdf';
   papel.dataset.previa = chave;
   papel.dataset.testid = 'pagina-do-pdf';
+  papel.style.width = `${LARGURA_A4}px`;
   papel.style.height = `${ALTURA_A4}px`;
   papel.style.overflow = 'hidden';
   // O papel branco não some sobre a página clara.
@@ -82,9 +85,14 @@ export function PreviaPaginada({ documento, rotulo }: PropsDaPrevia) {
   const chave = `paginas-${useId().replace(/[^a-z0-9]/gi, '').toLowerCase()}`;
   const caixa = useRef<HTMLDivElement>(null);
   const folhas = useRef<HTMLDivElement>(null);
-  const [escala, setEscala] = useState(1);
+  const [largura, setLargura] = useState(0);
   const [total, setTotal] = useState(0);
-  const alturaTotal = total * ALTURA_A4 + Math.max(0, total - 1) * VAO;
+  // Tela larga: páginas lado a lado (quantas couberem perto do tamanho real), em vez de uma folha no meio do vazio.
+  const colunas = Math.max(1, Math.min(total, Math.round(largura / (LARGURA_A4 + VAO))));
+  const larguraDasFolhas = colunas * LARGURA_A4 + (colunas - 1) * VAO;
+  const escala = largura ? Math.min(ESCALA_MAXIMA, largura / larguraDasFolhas) : 1;
+  const linhas = Math.ceil(total / colunas);
+  const alturaTotal = linhas * ALTURA_A4 + Math.max(0, linhas - 1) * VAO;
   const contorno = useTema().cores.divisor;
   const { css, corpo } = documento;
 
@@ -120,7 +128,7 @@ export function PreviaPaginada({ documento, rotulo }: PropsDaPrevia) {
   useEffect(() => {
     const alvo = caixa.current;
     if (!alvo) return;
-    const medir = () => setEscala(Math.min(1, alvo.clientWidth / LARGURA_A4));
+    const medir = () => setLargura(alvo.clientWidth);
     medir();
     const observador = new ResizeObserver(medir);
     observador.observe(alvo);
@@ -135,7 +143,8 @@ export function PreviaPaginada({ documento, rotulo }: PropsDaPrevia) {
           style={{
             // `transform`, não `zoom`: o `zoom` refaz as linhas no tamanho reduzido, e a página medida deixaria de caber.
             transform: `scale(${escala})`, transformOrigin: 'top left', marginBottom: (escala - 1) * alturaTotal,
-            width: LARGURA_A4, marginInline: 'auto', display: 'flex', flexDirection: 'column', gap: VAO, textAlign: 'left',
+            width: larguraDasFolhas, marginLeft: Math.max(0, (largura - escala * larguraDasFolhas) / 2),
+            display: 'flex', flexWrap: 'wrap', gap: VAO, textAlign: 'left',
           }} />
       </div>
     </div>

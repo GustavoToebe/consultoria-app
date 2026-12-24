@@ -9,7 +9,7 @@ import { OPCOES_DIAS_ANIVERSARIO } from './aniversariosDosAlunos';
  * Ordem padrão do painel (a do protótipo; o "Sem registro" logo depois do Próximo passo, 14/12); bloco novo entra no fim para
  * quem já tem layout salvo (a normalização o acrescenta sem mexer na ordem que a pessoa escolheu).
  */
-export const BLOCOS_DO_PAINEL = ['treinando', 'semRegistro', 'atualizacoes', 'interessados', 'treinos', 'pastas', 'agenda', 'financeiro', 'recebido', 'alunos', 'aniversarios', 'notas', 'satisfacao'] as const;
+export const BLOCOS_DO_PAINEL = ['semRegistro', 'atualizacoes', 'interessados', 'treinos', 'pastas', 'agenda', 'financeiro', 'recebido', 'alunos', 'aniversarios', 'notas', 'satisfacao', 'treinando'] as const;
 export type BlocoDoPainelId = (typeof BLOCOS_DO_PAINEL)[number];
 
 /** Tamanho do bloco = colunas da grade que ele ocupa: Pequeno 1, Médio 2, Grande 3 (D2 e D5 de `docs/planos/inicio-editavel.md`). */
@@ -18,7 +18,7 @@ export const TAMANHOS_DO_BLOCO: readonly TamanhoDoBloco[] = [1, 2, 3];
 export const ROTULOS_DOS_TAMANHOS: Record<TamanhoDoBloco, string> = { 1: 'Pequeno', 2: 'Médio', 3: 'Grande' };
 export const ehTamanhoDoBloco = (valor: unknown): valor is TamanhoDoBloco => valor === 1 || valor === 2 || valor === 3;
 
-/** Tamanho de fábrica (D9 do painel): Treinando agora, Sem registro, Agenda, Financeiro, Aniversários e Notas para ver 2, as barras 3, o resto 1. */
+/** Tamanho de fábrica (D9 do painel): Sem registro, Agenda, Financeiro, Aniversários, Notas para ver e Treinando agora 2, as barras 3, o resto 1. */
 export const TAMANHO_PADRAO_DO_BLOCO: Record<BlocoDoPainelId, TamanhoDoBloco> = {
   treinando: 2, semRegistro: 2, atualizacoes: 1, interessados: 1, treinos: 1, pastas: 1, agenda: 2, financeiro: 2, recebido: 3, alunos: 1, aniversarios: 2, notas: 2, satisfacao: 2,
 };

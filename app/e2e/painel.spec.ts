@@ -510,7 +510,7 @@ test('preferência gravada antes dos tamanhos e do bloco Aniversários: ordem e 
   expect(errosDaPagina).toEqual([]);
 });
 
-test('preferência gravada antes do bloco Notas para ver: o bloco entra por último, visível e médio, sem mexer no resto', async ({ page }) => {
+test('preferência gravada antes do bloco Notas para ver: o bloco entra no fim, visível e médio, sem mexer no resto', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await preferir(page, { painelDoInicio: { ordem: ['alunos', 'atualizacoes', 'interessados', 'treinos', 'pastas', 'agenda', 'financeiro', 'recebido', 'aniversarios'], escondidos: ['treinos'], meus: {}, tamanhos: { alunos: 2 } } });
   const { errosDaPagina } = await abrir(page, {
@@ -522,8 +522,8 @@ test('preferência gravada antes do bloco Notas para ver: o bloco entra por últ
     },
   });
   await expect(page.getByRole('heading', { name: 'Notas para ver', level: 2 })).toBeVisible();
-  // Os que faltam na ordem gravada entram depois dela, na ordem de fábrica: Sem registro e, por último, Notas para ver.
-  expect(await titulosDosBlocos(page)).toEqual(['Alunos', 'Atualizações', 'Interessados', 'Pastas', 'Agenda', 'Financeiro', 'Recebido e lançamentos', 'Aniversários', 'Sem registro', 'Notas para ver']);
+  // Os que faltam na ordem gravada entram depois dela, na ordem de fábrica: Sem registro, Notas para ver e Treinando agora.
+  expect(await titulosDosBlocos(page)).toEqual(['Alunos', 'Atualizações', 'Interessados', 'Pastas', 'Agenda', 'Financeiro', 'Recebido e lançamentos', 'Aniversários', 'Sem registro', 'Notas para ver', 'Treinando agora']);
   await expect(page.getByText('Nenhuma nota para ver nos últimos 14 dias.', { exact: true })).toBeVisible();
   await botaoEditar(page).click();
   await expect(tamanho(page, 'Notas para ver', 'Médio')).toHaveAttribute('aria-checked', 'true');

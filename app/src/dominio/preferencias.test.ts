@@ -183,26 +183,26 @@ describe('preferências pessoais', () => {
   it('painel do Início: padrão com todos os blocos na ordem do protótipo e nenhum escondido', () => {
     expect(PREFERENCIAS_PADRAO.painelDoInicio).toEqual({ ordem: [...BLOCOS_DO_PAINEL], escondidos: [], meus: {}, tamanhos: {}, opcoes: { aniversarios: { dias: 7 } } });
     expect(PREFERENCIAS_PADRAO.painelDoInicio.ordem).toHaveLength(13);
-    expect(PREFERENCIAS_PADRAO.painelDoInicio.ordem.at(-1)).toBe('satisfacao');
+    expect(PREFERENCIAS_PADRAO.painelDoInicio.ordem.at(-1)).toBe('treinando');
     expect(normalizarPreferencias({}).painelDoInicio).toEqual(PREFERENCIAS_PADRAO.painelDoInicio);
   });
 
   it('painel do Início: ordem salva vale; id desconhecido e repetido saem; bloco que falta entra no fim, na ordem padrão', () => {
     const r = normalizarPreferencias({ painelDoInicio: { ordem: ['alunos', 'xis', 'alunos', 7, 'agenda'], escondidos: ['agenda', 'agenda', 'xis', null] } }).painelDoInicio;
-    expect(r.ordem).toEqual(['alunos', 'agenda', 'treinando', 'semRegistro', 'atualizacoes', 'interessados', 'treinos', 'pastas', 'financeiro', 'recebido', 'aniversarios', 'notas', 'satisfacao']);
+    expect(r.ordem).toEqual(['alunos', 'agenda', 'semRegistro', 'atualizacoes', 'interessados', 'treinos', 'pastas', 'financeiro', 'recebido', 'aniversarios', 'notas', 'satisfacao', 'treinando']);
     expect(r.escondidos).toEqual(['agenda']);
   });
 
   it('painel do Início: o layout salvo antes do bloco Notas para ver o recebe no fim, visível, sem mexer no resto', () => {
     const antes = { ordem: ['financeiro', 'alunos', 'atualizacoes', 'interessados', 'treinos', 'pastas', 'agenda', 'recebido', 'aniversarios'], escondidos: ['agenda'], meus: { agenda: true }, tamanhos: { alunos: 3 } };
     const r = normalizarPreferencias({ painelDoInicio: antes }).painelDoInicio;
-    expect(r.ordem).toEqual([...antes.ordem, 'treinando', 'semRegistro', 'notas', 'satisfacao']);
+    expect(r.ordem).toEqual([...antes.ordem, 'semRegistro', 'notas', 'satisfacao', 'treinando']);
     expect(r.escondidos).toEqual(['agenda']);
     expect(r).toMatchObject({ meus: { agenda: true }, tamanhos: { alunos: 3 } });
   });
 
   it('painel do Início: o Sem registro que a pessoa já moveu e salvou fica onde ela pôs', () => {
-    const ordem = ['treinando', 'atualizacoes', 'interessados', 'treinos', 'semRegistro', 'pastas', 'agenda', 'financeiro', 'recebido', 'alunos', 'aniversarios', 'notas', 'satisfacao'];
+    const ordem = ['atualizacoes', 'interessados', 'treinos', 'semRegistro', 'pastas', 'agenda', 'financeiro', 'recebido', 'alunos', 'aniversarios', 'notas', 'satisfacao', 'treinando'];
     expect(normalizarPreferencias({ painelDoInicio: { ordem, escondidos: [] } }).painelDoInicio.ordem).toEqual(ordem);
   });
 
@@ -341,7 +341,7 @@ describe('aniversários como bloco do painel', () => {
 
   it('quem já tinha layout salvo recebe o bloco no fim, visível', () => {
     const r = normalizarPreferencias({ painelDoInicio: { ordem: ['alunos', 'agenda'], escondidos: ['treinos'] } }).painelDoInicio;
-    expect(r.ordem.slice(-3)).toEqual(['aniversarios', 'notas', 'satisfacao']);
+    expect(r.ordem.slice(-4)).toEqual(['aniversarios', 'notas', 'satisfacao', 'treinando']);
     expect(r.escondidos).toEqual(['treinos']);
   });
 

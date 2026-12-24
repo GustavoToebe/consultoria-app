@@ -136,20 +136,20 @@ describe('permissões e chaves do /eu decidem quais blocos existem', () => {
 
 describe('ordem e escondidos (Editar)', () => {
   it('padrão: a ordem do protótipo e nenhum escondido', () => {
-    expect(blocosVisiveis(ctxCom())).toEqual(['treinando', 'semRegistro', 'atualizacoes', 'interessados', 'treinos', 'pastas', 'agenda', 'financeiro', 'recebido', 'alunos', 'aniversarios']);
+    expect(blocosVisiveis(ctxCom())).toEqual(['semRegistro', 'atualizacoes', 'interessados', 'treinos', 'pastas', 'agenda', 'financeiro', 'recebido', 'alunos', 'aniversarios', 'treinando']);
   });
 
   it('preferência reordena e esconde; bloco sem permissão não entra nem na lista do Editar', () => {
     const pref: PainelDoInicioPreferido = { ordem: ['alunos', 'agenda', ...BLOCOS_DO_PAINEL.filter((b) => b !== 'alunos' && b !== 'agenda')], escondidos: ['agenda'], meus: {} };
     const ctx = ctxCom(TODAS.filter((c) => c !== 'INSCRICAO_LER'));
-    expect(blocosVisiveis(ctx, pref)).toEqual(['alunos', 'treinando', 'semRegistro', 'atualizacoes', 'treinos', 'pastas', 'financeiro', 'recebido', 'aniversarios']);
-    expect(blocosPermitidos(ctx, pref)).toEqual(['alunos', 'agenda', 'treinando', 'semRegistro', 'atualizacoes', 'treinos', 'pastas', 'financeiro', 'recebido', 'aniversarios']);
+    expect(blocosVisiveis(ctx, pref)).toEqual(['alunos', 'semRegistro', 'atualizacoes', 'treinos', 'pastas', 'financeiro', 'recebido', 'aniversarios', 'treinando']);
+    expect(blocosPermitidos(ctx, pref)).toEqual(['alunos', 'agenda', 'semRegistro', 'atualizacoes', 'treinos', 'pastas', 'financeiro', 'recebido', 'aniversarios', 'treinando']);
     const lista = blocosParaEditar(ctx, pref);
     expect(lista.map((b) => b.id)).not.toContain('interessados');
     // O oculto fica fora da contagem: Subir e Descer andam entre os que aparecem.
     expect(lista.find((b) => b.id === 'agenda')).toMatchObject({ ligado: false, posicao: null, podeSubir: false, podeDescer: false });
     expect(lista[0]).toMatchObject({ id: 'alunos', posicao: 1, total: 9, podeSubir: false, podeDescer: true });
-    expect(lista[9]).toMatchObject({ id: 'aniversarios', posicao: 9, podeSubir: true, podeDescer: false });
+    expect(lista[9]).toMatchObject({ id: 'treinando', posicao: 9, podeSubir: true, podeDescer: false });
     expect(lista.find((b) => b.id === 'agenda')?.tamanho).toBe(2);
   });
 
@@ -182,8 +182,8 @@ describe('ordem e escondidos (Editar)', () => {
   it('moverBlocoPara leva o bloco à posição e não tira do lugar o oculto nem o sem permissão', () => {
     const pref = mostrarBloco(PAINEL_DO_INICIO_PADRAO, 'treinos', false);
     const visiveis = BLOCOS_DO_PAINEL.filter((b) => b !== 'treinos' && b !== 'interessados' && b !== 'satisfacao');
-    // alunos vai para o topo; interessados (sem permissão, 4º) e treinos (oculto, 5º) ficam onde estavam.
-    expect(moverBlocoPara(pref, 'alunos', 0, visiveis).ordem).toEqual(['alunos', 'treinando', 'semRegistro', 'interessados', 'treinos', 'atualizacoes', 'pastas', 'agenda', 'financeiro', 'recebido', 'aniversarios', 'notas', 'satisfacao']);
+    // alunos vai para o topo; interessados (sem permissão, 3º) e treinos (oculto, 4º) ficam onde estavam.
+    expect(moverBlocoPara(pref, 'alunos', 0, visiveis).ordem).toEqual(['alunos', 'semRegistro', 'interessados', 'treinos', 'atualizacoes', 'pastas', 'agenda', 'financeiro', 'recebido', 'aniversarios', 'notas', 'satisfacao', 'treinando']);
     expect(moverBlocoPara(pref, 'alunos', 99, visiveis)).toBe(pref);
     expect(moverBlocoPara(pref, 'treinos', 0, visiveis)).toBe(pref);
   });
@@ -201,7 +201,7 @@ describe('ordem e escondidos (Editar)', () => {
     expect(r).toEqual(PAINEL_DO_INICIO_PADRAO);
     r.ordem.reverse();
     r.escondidos.push('agenda');
-    expect(PAINEL_DO_INICIO_PADRAO.ordem[0]).toBe('treinando');
+    expect(PAINEL_DO_INICIO_PADRAO.ordem[0]).toBe('semRegistro');
     expect(PAINEL_DO_INICIO_PADRAO.escondidos).toEqual([]);
   });
 
@@ -209,9 +209,9 @@ describe('ordem e escondidos (Editar)', () => {
     const permitidos = BLOCOS_DO_PAINEL.filter((b) => b !== 'interessados' && b !== 'satisfacao');
     // Descer "atualizacoes" passa por cima de "interessados" (não permitido) e cai depois de "treinos".
     const r = moverBloco(PAINEL_DO_INICIO_PADRAO, 'atualizacoes', 1, permitidos);
-    expect(r.ordem).toEqual(['treinando', 'semRegistro', 'treinos', 'interessados', 'atualizacoes', 'pastas', 'agenda', 'financeiro', 'recebido', 'alunos', 'aniversarios', 'notas', 'satisfacao']);
-    expect(moverBloco(PAINEL_DO_INICIO_PADRAO, 'treinando', -1, permitidos)).toBe(PAINEL_DO_INICIO_PADRAO);
-    expect(moverBloco(PAINEL_DO_INICIO_PADRAO, 'notas', 1, permitidos)).toBe(PAINEL_DO_INICIO_PADRAO);
+    expect(r.ordem).toEqual(['semRegistro', 'treinos', 'interessados', 'atualizacoes', 'pastas', 'agenda', 'financeiro', 'recebido', 'alunos', 'aniversarios', 'notas', 'satisfacao', 'treinando']);
+    expect(moverBloco(PAINEL_DO_INICIO_PADRAO, 'semRegistro', -1, permitidos)).toBe(PAINEL_DO_INICIO_PADRAO);
+    expect(moverBloco(PAINEL_DO_INICIO_PADRAO, 'treinando', 1, permitidos)).toBe(PAINEL_DO_INICIO_PADRAO);
   });
 });
 
@@ -239,9 +239,9 @@ describe('aniversários como bloco do painel', () => {
   });
 
   it('entra por último (antes das Notas para ver, que vieram depois), visível, médio e com a opção Mostrar aniversários de (7 dias)', () => {
-    expect(BLOCOS_DO_PAINEL.slice(-3)).toEqual(['aniversarios', 'notas', 'satisfacao']);
-    const ultimo = blocosParaEditar(ctxCom(), PAINEL_DO_INICIO_PADRAO).at(-1);
-    expect(ultimo).toMatchObject({ id: 'aniversarios', titulo: 'Aniversários', descricao: 'Quem faz aniversário nos próximos dias.', ligado: true, posicao: 11, total: 11, tamanho: 2, podeSubir: true, podeDescer: false });
+    expect(BLOCOS_DO_PAINEL.slice(-4)).toEqual(['aniversarios', 'notas', 'satisfacao', 'treinando']);
+    const ultimo = blocosParaEditar(ctxCom(), PAINEL_DO_INICIO_PADRAO).at(-2);
+    expect(ultimo).toMatchObject({ id: 'aniversarios', titulo: 'Aniversários', descricao: 'Quem faz aniversário nos próximos dias.', ligado: true, posicao: 10, total: 11, tamanho: 2, podeSubir: true, podeDescer: true });
     expect(ultimo?.opcoes).toEqual([{
       chave: 'dias', rotulo: 'Mostrar aniversários de', atual: 7,
       valores: [{ valor: 0, rotulo: 'Só hoje' }, { valor: 3, rotulo: '3 dias' }, { valor: 7, rotulo: '7 dias' }, { valor: 15, rotulo: '15 dias' }],
@@ -253,7 +253,7 @@ describe('aniversários como bloco do painel', () => {
     const base: PainelDoInicioPreferido = { ...PAINEL_DO_INICIO_PADRAO, meus: { agenda: true }, tamanhos: { treinos: 3 } };
     const r = definirOpcaoDoBloco(base, 'aniversarios', 'dias', 15);
     expect(diasDoBlocoAniversarios(r)).toBe(15);
-    expect(blocosParaEditar(ctxCom(), r).at(-1)?.opcoes?.[0].atual).toBe(15);
+    expect(blocosParaEditar(ctxCom(), r).at(-2)?.opcoes?.[0].atual).toBe(15);
     expect(r).toMatchObject({ meus: { agenda: true }, tamanhos: { treinos: 3 }, ordem: base.ordem });
     expect(diasDoBlocoAniversarios(base)).toBe(7);
     // Gravar o padrão também fica explícito (senão o diasAniversario antigo seria migrado de novo).
@@ -280,16 +280,16 @@ describe('aniversários como bloco do painel', () => {
     // Sem as regras de atenção (o `ctxCom`), as Notas para ver não são permitidas e não contam na posição.
     const semNotas = BLOCOS_DO_PAINEL.filter((b) => b !== 'notas' && b !== 'satisfacao');
     const subiu = moverBloco(PAINEL_DO_INICIO_PADRAO, 'aniversarios', -1, semNotas);
-    expect(subiu.ordem.slice(-4)).toEqual(['aniversarios', 'alunos', 'notas', 'satisfacao']);
-    expect(moverBloco(PAINEL_DO_INICIO_PADRAO, 'aniversarios', 1, semNotas)).toBe(PAINEL_DO_INICIO_PADRAO);
+    expect(subiu.ordem.slice(-5)).toEqual(['aniversarios', 'alunos', 'notas', 'satisfacao', 'treinando']);
+    expect(moverBloco(PAINEL_DO_INICIO_PADRAO, 'treinando', 1, semNotas)).toBe(PAINEL_DO_INICIO_PADRAO);
     expect(moverBlocoPara(PAINEL_DO_INICIO_PADRAO, 'aniversarios', 0, semNotas).ordem[0]).toBe('aniversarios');
     // Sem ALUNO_LER, 'alunos' e 'aniversarios' ficam no lugar; o resto anda entre si.
     const permitidos = semNotas.filter((b) => b !== 'aniversarios' && b !== 'alunos');
-    expect(moverBloco(PAINEL_DO_INICIO_PADRAO, 'recebido', 1, permitidos)).toBe(PAINEL_DO_INICIO_PADRAO);
+    expect(moverBloco(PAINEL_DO_INICIO_PADRAO, 'treinando', 1, permitidos)).toBe(PAINEL_DO_INICIO_PADRAO);
     const oculto = mostrarBloco(PAINEL_DO_INICIO_PADRAO, 'aniversarios', false);
     expect(blocosVisiveis(ctxCom(), oculto)).not.toContain('aniversarios');
-    expect(blocosParaEditar(ctxCom(), oculto).at(-1)).toMatchObject({ id: 'aniversarios', ligado: false, posicao: null });
-    expect(blocosVisiveis(ctxCom(), mostrarBloco(oculto, 'aniversarios', true)).at(-1)).toBe('aniversarios');
+    expect(blocosParaEditar(ctxCom(), oculto).at(-2)).toMatchObject({ id: 'aniversarios', ligado: false, posicao: null });
+    expect(blocosVisiveis(ctxCom(), mostrarBloco(oculto, 'aniversarios', true)).at(-2)).toBe('aniversarios');
     expect(redimensionarBloco(PAINEL_DO_INICIO_PADRAO, 'aniversarios', 2)).toEqual(PAINEL_DO_INICIO_PADRAO);
     expect(redimensionarBloco(PAINEL_DO_INICIO_PADRAO, 'aniversarios', 3).tamanhos).toEqual({ aniversarios: 3 });
   });
@@ -313,10 +313,10 @@ describe('notas para ver como bloco do painel', () => {
   });
 
   it('entra por último, visível e médio para quem pode ver; consulta os avisos no escopo do bloco', () => {
-    expect(BLOCOS_DO_PAINEL.at(-2)).toBe('notas');
-    expect(blocosVisiveis(ctxNotas()).at(-1)).toBe('notas');
-    expect(blocosParaEditar(ctxNotas(), PAINEL_DO_INICIO_PADRAO).at(-1)).toMatchObject({
-      id: 'notas', titulo: 'Notas para ver', descricao: 'Notas dos alunos nos exercícios que você ainda não abriu.', ligado: true, posicao: 12, total: 12, tamanho: 2,
+    expect(BLOCOS_DO_PAINEL.at(-3)).toBe('notas');
+    expect(blocosVisiveis(ctxNotas()).at(-2)).toBe('notas');
+    expect(blocosParaEditar(ctxNotas(), PAINEL_DO_INICIO_PADRAO).at(-2)).toMatchObject({
+      id: 'notas', titulo: 'Notas para ver', descricao: 'Notas dos alunos nos exercícios que você ainda não abriu.', ligado: true, posicao: 11, total: 12, tamanho: 2,
     });
     expect(consultasDoBloco('notas', ctxNotas(), opcoes({ meus: true }))).toEqual([{ fonte: 'notas', meus: true }]);
     expect(chaveDaConsulta({ fonte: 'notas', meus: false })).toBe('notas:todos');
@@ -343,11 +343,11 @@ describe('satisfação como bloco do painel', () => {
   const montar = (f: FontesDoPainel, permissoes: readonly string[] = COM) => montarBloco('satisfacao', ctxCom(permissoes), { ...opcoes(), fontes: f });
 
   it('entra por último, médio, e só existe com PAINEL_VER e SATISFACAO_LER', () => {
-    expect(BLOCOS_DO_PAINEL.at(-1)).toBe('satisfacao');
+    expect(BLOCOS_DO_PAINEL.at(-2)).toBe('satisfacao');
     expect(blocoDisponivel('satisfacao', ctxCom(COM))).toBe(true);
     expect(blocoDisponivel('satisfacao', ctxCom())).toBe(false);
     expect(blocoDisponivel('satisfacao', ctxCom(COM.filter((c) => c !== 'PAINEL_VER')))).toBe(false);
-    expect(blocosParaEditar(ctxCom(COM), PAINEL_DO_INICIO_PADRAO).at(-1)).toMatchObject({
+    expect(blocosParaEditar(ctxCom(COM), PAINEL_DO_INICIO_PADRAO).at(-2)).toMatchObject({
       id: 'satisfacao', titulo: 'Satisfação', descricao: 'Avaliações dos alunos que precisam de atenção.', ligado: true, tamanho: 2,
     });
     expect(montar({}, TODAS)).toBeNull();
