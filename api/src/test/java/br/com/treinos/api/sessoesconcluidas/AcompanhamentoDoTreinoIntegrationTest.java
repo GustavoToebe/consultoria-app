@@ -68,7 +68,7 @@ class AcompanhamentoDoTreinoIntegrationTest extends AbstractIntegrationTest {
         assertThat(l.get("comentarioComDor").asBoolean()).isTrue();
         assertThat(l.get("notaComDor").asBoolean()).isFalse();
         assertThat(l.get("seriesFeitas").asInt()).isEqualTo(1);
-        assertThat(l.get("seriesPrevistas").asInt()).isEqualTo(3);
+        assertThat(l.get("seriesPrevistas").asInt()).isEqualTo(2); // o feeder do treino de teste não conta
         assertThat(l.get("capa").get("id").asString()).isEqualTo(video.toString());
         assertThat(l.get("capa").get("tipo").asString()).isEqualTo("VIDEO");
         assertThat(l.get("vistoPorNome").asString()).isNotBlank();

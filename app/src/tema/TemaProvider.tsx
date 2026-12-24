@@ -226,14 +226,23 @@ export function TemaProvider({ children }: { children: ReactNode }) {
  * (14/12). Só para o conteúdo da folha; quem está em volta segue o tema da pessoa.
  */
 export function PapelClaro({ children }: { children: ReactNode }) {
+  return <ComPaleta nome="CLARO">{children}</ComPaleta>;
+}
+
+/** A tela cheia da patente nova (23/12): fundo escuro nos dois temas, com os textos e botões da paleta escura. */
+export function PalcoEscuro({ children }: { children: ReactNode }) {
+  return <ComPaleta nome="ESCURO">{children}</ComPaleta>;
+}
+
+function ComPaleta({ nome, children }: { nome: 'CLARO' | 'ESCURO'; children: ReactNode }) {
   const valor = useTema();
-  const claro = paletaDe('CLARO');
-  const papel = useMemo<ValorTema>(() => ({
-    ...valor, modo: claro.modo, variante: claro.variante, cores: claro.cores, vidro: vidroDe(claro.modo),
-    marcaTexto: marcaParaTexto(valor.marca, claro.cores.superficie3),
-    identificacao: { ...coresDeIdentificacao(claro.cores, claro.variante), AGUA: corDaAgua(claro.cores, claro.variante) },
-  }), [valor, claro]);
-  return <Contexto.Provider value={papel}>{children}</Contexto.Provider>;
+  const paleta = paletaDe(nome);
+  const trocado = useMemo<ValorTema>(() => ({
+    ...valor, modo: paleta.modo, variante: paleta.variante, cores: paleta.cores, vidro: vidroDe(paleta.modo),
+    marcaTexto: marcaParaTexto(valor.marca, paleta.cores.superficie3),
+    identificacao: { ...coresDeIdentificacao(paleta.cores, paleta.variante), AGUA: corDaAgua(paleta.cores, paleta.variante) },
+  }), [valor, paleta]);
+  return <Contexto.Provider value={trocado}>{children}</Contexto.Provider>;
 }
 
 /** Pinta o que está dentro com outra cor de ação (`null` = a da pessoa): a prévia enquanto se escolhe a "Personalizada". */

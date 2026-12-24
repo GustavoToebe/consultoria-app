@@ -167,7 +167,7 @@ async function nadaVaza(page: Page) {
 async function marcarCartaoDasPlacas(page: Page) {
   return page.evaluate(() => {
     const tela = document.querySelector('[data-testid="previa-do-aluno"]');
-    const titulo = Array.from(tela?.querySelectorAll('h1, h2, h3, [role="heading"]') ?? []).find((h) => h.textContent?.trim() === 'Carga de trabalho de hoje');
+    const titulo = Array.from(tela?.querySelectorAll('h1, h2, h3, [role="heading"]') ?? []).find((h) => h.textContent?.trim() === 'Qual carga vai usar hoje na série de trabalho?');
     for (let el = titulo?.parentElement ?? null; el && el !== tela; el = el.parentElement) {
       const e = getComputedStyle(el);
       if (parseFloat(e.borderTopWidth) > 0 && parseFloat(e.borderTopLeftRadius) > 0) {

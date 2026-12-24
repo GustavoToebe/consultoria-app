@@ -6,6 +6,7 @@ import { crc32, deflateSync } from 'node:zlib';
 import type { ContratoDetalhe, ContratoDoAlunoDetalhe, ContratoDoAlunoResumo, ContratoResumo } from '../src/api/contratos';
 import type { LayoutDeEnvio } from '../src/api/layouts';
 import type { PedidoFalso } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Peças comuns dos e2e de Layouts e Contratos 2.0 (`layouts-e-contratos.spec.ts`, `contratos-aluno.spec.ts`). Só dados
@@ -48,7 +49,7 @@ export async function capturar(page: Page, nome: string) {
  */
 export async function dentroDaColuna(page: Page, largura: number) {
   for (const alvo of [page.getByLabel('Páginas do documento'), page.getByRole('button', { name: 'Baixar PDF' })]) {
-    const caixa = await alvo.boundingBox();
+    const caixa = await caixaParada(alvo);
     expect(caixa).toBeTruthy();
     expect(caixa!.x).toBeGreaterThanOrEqual(0);
     expect(caixa!.x + caixa!.width).toBeLessThanOrEqual(largura + 0.5);

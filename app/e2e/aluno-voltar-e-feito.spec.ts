@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { SessaoConcluidaDoServidor, SessoesConcluidasResponse } from '../src/api/tipos';
 import { fazerSerie, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
 import { ALUNO, json, sessao, simularApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Rodada 2 do APK (01/12): a seta do exercício volta UMA tela, para a divisão (e não empilha outra: a seta da divisão e o
@@ -99,7 +100,7 @@ for (const largura of [360, 390]) test(`treino concluído: selo e resultado numa
   const resumo = page.getByText('Fiz em parte · 45 min', { exact: true }).first();
   const verResumo = page.getByRole('button', { name: 'Ver o resumo do treino' }).first();
   const reabrir = page.getByRole('button', { name: 'Reabrir o treino' }).first();
-  const [s, r, v, b] = [await selo.boundingBox(), await resumo.boundingBox(), await verResumo.boundingBox(), await reabrir.boundingBox()];
+  const [s, r, v, b] = [await caixaParada(selo), await caixaParada(resumo), await caixaParada(verResumo), await caixaParada(reabrir)];
   if (!s || !r || !v || !b) throw new Error('sem caixa');
   expect(v.y + v.height).toBeLessThanOrEqual(Math.min(s.y, r.y));
   // Uma linha só (16 px de altura de linha): o selo nunca quebra palavra.
@@ -125,7 +126,7 @@ for (const largura of [390, 1280]) test(`treino de hoje concluído: o principal 
   // O principal vem antes do secundário e os dois têm alvo de toque de 44 px ou mais. Na web o resumo fica no apoio, que
   // vem depois da lista no DOM: o principal é o "Ver resumo" de lá (o outro é o do rodapé da lista).
   const area = largura < 768 ? page : page.getByRole('complementary', { name: 'Resumo do treino' });
-  const [p, s] = [await area.getByRole('button', { name: 'Ver o resumo do treino' }).first().boundingBox(), await deNovo.boundingBox()];
+  const [p, s] = [await caixaParada(area.getByRole('button', { name: 'Ver o resumo do treino' }).first()), await caixaParada(deNovo)];
   if (!p || !s) throw new Error('sem caixa');
   expect(s.y).toBeGreaterThan(p.y);
   expect(Math.min(p.height, s.height)).toBeGreaterThanOrEqual(44);

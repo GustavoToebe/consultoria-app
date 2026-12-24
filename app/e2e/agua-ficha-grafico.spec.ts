@@ -6,6 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { AguaRegistrada, AlunoDetalhe, PlanoResumo } from '../src/api/tipos';
 import { dietaFalsa } from './aluno';
 import { ALUNO, erroApi, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Gráfico da Água na ficha (27/11): barras em azul-água na largura toda do cartão, valor em cima, ✓ no dia que chegou à
@@ -83,10 +84,10 @@ for (const largura of [390, 1280, 1920]) {
     await expect(cartaoDaAgua(page).getByText('Hoje', { exact: true })).toBeVisible();
 
     // Largura toda do cartão e barras entre 40 e 56 px a partir do PC (no celular encolhem com a coluna).
-    const caixaDoCartao = (await cartaoDaAgua(page).boundingBox())!;
-    const caixaDoGrafico = (await grafico(page).boundingBox())!;
+    const caixaDoCartao = (await caixaParada(cartaoDaAgua(page)))!;
+    const caixaDoGrafico = (await caixaParada(grafico(page)))!;
     expect(caixaDoGrafico.width).toBeGreaterThan(caixaDoCartao.width * 0.7);
-    const caixaDaBarra = (await barra.getByTestId('barra-da-agua').boundingBox())!;
+    const caixaDaBarra = (await caixaParada(barra.getByTestId('barra-da-agua')))!;
     expect(caixaDaBarra.width).toBeLessThanOrEqual(56);
     if (largura >= 1280) expect(caixaDaBarra.width).toBeGreaterThanOrEqual(40);
     expect(caixaDoGrafico.x + caixaDoGrafico.width).toBeLessThanOrEqual(caixaDoCartao.x + caixaDoCartao.width);
@@ -101,8 +102,8 @@ test('cinco dias, um batendo a meta: só ele tem o ✓ e a escala cabe a barra m
   await expect(page.getByRole('img', { name: '27/11 · 1,3 L de 5,0 L (5 copos)' })).toBeVisible();
   await expect(page.getByRole('img', { name: /· sem registro$/ })).toHaveCount(2);
   // O valor da barra mais alta fica dentro do gráfico (a folga de cima não deixa cortar).
-  const valor = (await page.getByRole('img', { name: /^24\/11/ }).getByText('5,0 L', { exact: true }).boundingBox())!;
-  const caixa = (await grafico(page).boundingBox())!;
+  const valor = (await caixaParada(page.getByRole('img', { name: /^24\/11/ }).getByText('5,0 L', { exact: true })))!;
+  const caixa = (await caixaParada(grafico(page)))!;
   expect(valor.y).toBeGreaterThanOrEqual(caixa.y);
   expect(errosDaPagina).toEqual([]);
 });

@@ -80,6 +80,7 @@ public class ExportacaoService {
     private final br.com.treinos.api.automacoes.AutomacoesService automacoes;
 
     private final br.com.treinos.api.gamificacao.GamificacaoService gamificacao;
+    private final br.com.treinos.api.agente.ConversasDoAgente assistente;
 
     public ExportacaoService(AlunoService alunos, PastaRepository pastas, PlanoTreinoService treinos,
                              PlanoDietaService dietas, PlanoMobilidadeService mobilidades, HistoricoService historico,
@@ -108,7 +109,9 @@ public class ExportacaoService {
                              br.com.treinos.api.satisfacao.SatisfacaoDoAluno satisfacao,
                              br.com.treinos.api.exames.ExameService exames,
                              br.com.treinos.api.automacoes.AutomacoesService automacoes,
-                             br.com.treinos.api.gamificacao.GamificacaoService gamificacao) {
+                             br.com.treinos.api.gamificacao.GamificacaoService gamificacao,
+                             br.com.treinos.api.agente.ConversasDoAgente assistente) {
+        this.assistente = assistente;
         this.automacoes = automacoes;
         this.gamificacao = gamificacao;
         this.exames = exames;
@@ -178,7 +181,7 @@ public class ExportacaoService {
         // Placas por exercício (V131): a mesma permissão da rota da equipe (GET /alunos/{id}/placas); sem texto livre.
         var placasDosExercicios = secao(AcessoAtual.pode("REGISTRO_LER"), "placasDosExercicios", omitidas,
                 () -> placas.doAluno(alunoId));
-        // Aparelhos (V237): apelido, ajustes, posições e anilhas da última vez; o que as séries já mostram, no cadastro do aluno.
+        // Aparelhos (V270): apelido, ajustes, posições e anilhas da última vez; o que as séries já mostram, no cadastro do aluno.
         var aparelhosDoAluno = secao(AcessoAtual.pode("REGISTRO_LER"), "aparelhos", omitidas, () -> aparelhos.doAluno(alunoId));
         // Água marcada pelo aluno: dado de dieta, com a mesma permissão da rota da equipe (GET /alunos/{id}/agua).
         var aguaDoDia = secao(AcessoAtual.pode("REGISTRO_LER") && AcessoAtual.pode("ALUNO_SENSIVEL_LER"), "agua", omitidas,
@@ -261,11 +264,14 @@ public class ExportacaoService {
         if (gamificacaoDoAluno == null) {
             omitidas.add("gamificacao");
         }
+        // Assistente de IA: só data, quem da equipe, tipo e situação, nunca o texto. A rota já exige ALUNO_LER (dependência de
+        // ALUNO_EXPORTAR); roda com a chave do assistente desligada também.
+        var doAssistente = secao(true, "assistente", omitidas, () -> assistente.exportarDoAluno(alunoId));
         return new Exportacao(Instant.now(), List.copyOf(omitidas), cadastro, pastasDoAluno, treino, dieta, mobilidade,
                 registros, mobilidadeFeita, sessaoConcluida, peso, lesao, atualizacao, anamnese, inscricaoDoAluno, financeiro, fotoDePerfil,
                 cicloMenstrual, compromissos, avisos, avaliacaoFisica, aguaDoDia, pushDoCelular, comunidadeDoAluno, indicacao,
                 tagsDoAluno, avisosWhatsApp, avisosDePlanoLiberado, contratos, regrasDeAtencao, notas, avisosDeNota, placasDosExercicios, satisfacaoDoAluno, marcacoes, preferenciaDeAgua, fotosHistoricas, examesDeSangue,
-                mensagens, gamificacaoDoAluno, aparelhosDoAluno);
+                mensagens, gamificacaoDoAluno, aparelhosDoAluno, doAssistente);
     }
 
     private static <T> Secao<T> secao(boolean pode, String nome, List<String> omitidas, Supplier<List<T>> busca) {

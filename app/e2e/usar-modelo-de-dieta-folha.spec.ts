@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { ConteudoDieta, ItemDieta, PlanoDetalhe, Receita, Refeicao } from '../src/api/tipos';
 import { erroApi, json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /*
  * Folha "Modelo de dieta" do editor de dieta (01/12, no padrão da "Usar semana de treino"): no PC, lista (busca, abas Todos ·
@@ -96,7 +97,7 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
     test(`modelo de dieta no PC: abas, chips, prévia com total e variação, setas + Enter e desfazer (${largura}px, ${tema.toLowerCase()})`, async ({ page }) => {
       const api = await abrir(page, { largura, tema });
       const f = folha(page);
-      expect(Math.round((await f.boundingBox())!.width)).toBe(1100);
+      expect(Math.round((await caixaParada(f))!.width)).toBe(1100);
       await expect(f.getByRole('tab', { name: 'Todos (4)', exact: true })).toHaveAttribute('aria-selected', 'true');
       await expect(f.getByRole('tab', { name: 'Padrão do app (2)', exact: true })).toBeVisible();
       await expect(f.getByRole('tab', { name: 'Da consultoria (2)', exact: true })).toBeVisible();
@@ -221,8 +222,8 @@ test('modelo de dieta: rodapé parado em 1366×768, busca e chip sem resultado, 
   const api = await abrir(page, { largura: 1366, altura: 768, tema: 'CLARO' });
   const f = folha(page);
   const usar = f.getByRole('button', { name: /^Usar este modelo/ });
-  const antes = (await usar.boundingBox())!;
-  const pe = async () => { const b = (await f.boundingBox())!; return b.y + b.height; };
+  const antes = (await caixaParada(usar))!;
+  const pe = async () => { const b = (await caixaParada(f))!; return b.y + b.height; };
   const peAntes = await pe();
   expect(antes.y + antes.height).toBeLessThanOrEqual(768);
   // O corpo da folha não rola: só a lista e a prévia (as partes têm altura fixa).
@@ -234,7 +235,7 @@ test('modelo de dieta: rodapé parado em 1366×768, busca e chip sem resultado, 
   const busca = f.getByRole('textbox', { name: 'Buscar modelo', exact: true });
   await f.getByRole('radio', { name: 'Ganho de massa', exact: true }).click();
   await expect(f.getByRole('option')).toHaveCount(1);
-  expect((await usar.boundingBox())!.y).toBe(antes.y);
+  expect((await caixaParada(usar))!.y).toBe(antes.y);
   await f.getByRole('radio', { name: 'Todos', exact: true }).click();
   await busca.fill('nada assim');
   await expect(f.getByText('Nenhum modelo com essa busca.', { exact: true })).toBeVisible();
@@ -243,13 +244,13 @@ test('modelo de dieta: rodapé parado em 1366×768, busca e chip sem resultado, 
   expect(await pe()).toBe(peAntes);
   expect(await corpoRola()).toBe(false);
   await f.getByRole('button', { name: 'Limpar busca', exact: true }).click();
-  expect((await usar.boundingBox())!.y).toBe(antes.y);
+  expect((await caixaParada(usar))!.y).toBe(antes.y);
   await f.getByRole('radio', { name: 'Ganho de massa', exact: true }).click();
   await busca.fill('emagrecimento');
   await expect(f.getByText('Nenhum modelo de ganho de massa nessa busca.', { exact: true })).toBeVisible();
   await f.getByRole('button', { name: 'Mostrar todos os objetivos', exact: true }).click();
   await expect(opcao(page, 'Emagrecimento 1800 kcal')).toBeVisible();
-  expect((await usar.boundingBox())!.y).toBe(antes.y);
+  expect((await caixaParada(usar))!.y).toBe(antes.y);
   await f.getByRole('button', { name: 'Cancelar', exact: true }).click();
   await expect(f).toHaveCount(0);
   await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)2 refeiç/ })).toBeVisible();

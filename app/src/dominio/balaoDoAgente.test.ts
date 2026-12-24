@@ -8,7 +8,7 @@ const pe = (p: { y: number }) => p.y + 56;
 it('lê o que foi guardado e ignora o estragado', () => {
   expect(lerPreferenciasDoBalao(null)).toEqual(PREFERENCIAS_DO_BALAO);
   expect(lerPreferenciasDoBalao('{nada')).toEqual(PREFERENCIAS_DO_BALAO);
-  expect(lerPreferenciasDoBalao('{"visivel":false,"expandida":true,"lado":"esquerda","base":300}')).toEqual({ visivel: false, expandida: true, lado: 'esquerda', base: 300 });
+  expect(lerPreferenciasDoBalao('{"visivel":false,"expandida":true,"lado":"esquerda","base":300,"guiaVisto":true}')).toEqual({ visivel: false, expandida: true, lado: 'esquerda', base: 300, guiaVisto: true });
   expect(lerPreferenciasDoBalao('{"visivel":"não","lado":"cima","base":-50}')).toEqual(PREFERENCIAS_DO_BALAO);
 });
 

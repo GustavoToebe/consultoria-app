@@ -93,8 +93,10 @@ public final class PrivacidadeDtos {
                              Secao<br.com.treinos.api.automacoes.AutomacoesDtos.MensagemExportada> mensagensDasAutomacoes,
                              /** Extrato de XP, patente e escolhas na gamificação, com {@code TREINO_LER}; os emblemas saem em {@code comunidade}. */
                              br.com.treinos.api.gamificacao.GamificacaoDtos.Exportacao gamificacao,
-                             /** Aparelhos do aluno (V237): com {@code REGISTRO_LER}, como as séries, que já trazem a montagem. */
-                             Secao<br.com.treinos.api.aparelhos.AparelhoDtos.Aparelho> aparelhos) { }
+                             /** Aparelhos do aluno (V270): com {@code REGISTRO_LER}, como as séries, que já trazem a montagem. */
+                             Secao<br.com.treinos.api.aparelhos.AparelhoDtos.Aparelho> aparelhos,
+                             /** Conversas e propostas do assistente de IA sobre o aluno: metadados, sem o texto (retenção de 90 dias). */
+                             Secao<br.com.treinos.api.agente.AgenteDtos.RegistroExportado> assistente) { }
 
     /**
      * O código do link de indicação do próprio aluno (V081) e nada mais: a lista de quem ele indicou é dado de terceiros (nome e

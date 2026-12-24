@@ -10,6 +10,7 @@ import type { ItemDaVitrine } from '../src/api/vitrineTipos';
 import { fixarHoje, sessaoDeAluno } from './aluno';
 import { ALUNO, erroApi, json, PATENTE_BRONZE, PERMISSOES_TREINADOR, RESUMO_SEM_TREINO, type PedidoFalso, sessao, simularApi, TREINADOR } from './api-falsa';
 import { pngDeCor } from './imagens-falsas';
+import { caixaParada } from './layoutEstavel';
 
 /** O sino fica no canto de cima à direita de todo cabeçalho do treinador (N4, 21/12): a borda direita da área é a dele. */
 const sino = (page: Page) => page.getByRole('button', { name: /^(Notificações|\d+ notificaç(ão não lida|ões não lidas))$/ });
@@ -51,7 +52,7 @@ async function preparar(page: Page, largura: number, altura: number, tema: 'ESCU
 }
 
 const caixa = async (l: Locator) => {
-  const c = await l.boundingBox();
+  const c = await caixaParada(l);
   if (!c) throw new Error('elemento sem caixa');
   return c;
 };

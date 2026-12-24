@@ -2,7 +2,7 @@
 
 Situação: Em andamento · Onde: main · Atualizado: 23/12/2026
 
-Publicação: **sem push, deploy ou publicação desta frente sem autorização expressa do Gustavo.** Commits ficam locais.
+Publicação: **push, merge e publicação autorizados pelo Gustavo em 23/12**, por entrega pronta, só com a CI verde e, em migration, permissão ou dado sensível, depois de revisão independente.
 
 ## Objetivo
 
@@ -59,7 +59,7 @@ Código analisado diretamente em origin/main, commit eb69ec9bf, confirmado contr
 - [ ] E4. Integrar avaliação, coleta e comparação de fotos — commit/run: —
 - [ ] E5. Unificar oferta, inscrição, acesso e financeiro — commit/run: —
 - [ ] E6. Conectar descoberta, CRM e agendamento — commit/run: —
-- [ ] E7. Construir o editor de conteúdo da consultoria — commit/run: —
+- [ ] E7. Construir o editor de conteúdo da consultoria — commit/run: — (implementado em 24/12 na branch `videos-e7-posts`, V249 e V250 provisórias; falta revisão, commit do lote e CI)
 
 ### E1 • Uma sessão, uma contagem e uma montagem reproduzível
 

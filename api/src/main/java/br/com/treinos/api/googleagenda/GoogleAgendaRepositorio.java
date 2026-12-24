@@ -1,21 +1,31 @@
 package br.com.treinos.api.googleagenda;
 
 import br.com.treinos.api.conta.ContaLocalRepositorio;
+import br.com.treinos.api.inscricoes.SituacaoInscricao;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Time;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Calendar;
 import java.util.List;
 import java.util.Optional;
+import java.util.TimeZone;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * SQL nativo do Google Agenda ({@code google_agenda_conexao} e {@code google_agenda_fila}), permitido no
  * {@code ArquiteturaTest}: o job reserva e envia de todas as consultorias, sem {@code TenantContext}. Toda consulta e escrita
  * leva {@code consultoria_id} explícito; as globais ({@link #conectadas}, {@link #paraEncerrar} e {@link #reservar}) só
- * devolvem ids, o token cifrado e o andamento. A fila nasce pelo gatilho {@code compromisso_google_agenda} (V233).
+ * devolvem ids, o token cifrado e o andamento. A fila nasce pelos gatilhos da V233 (compromisso) e da V235 (evento pessoal,
+ * ocorrência alterada e retorno de interessado).
  */
 @Component
 class GoogleAgendaRepositorio {
@@ -34,13 +44,32 @@ class GoogleAgendaRepositorio {
         }
     }
 
-    record Item(UUID consultoriaId, UUID conexaoId, UUID compromissoId, long geracao) { }
+    /** {@code compromissoId} é o id do item da {@code origem} (compromisso, evento, ocorrência ou retorno). */
+    record Item(UUID consultoriaId, UUID conexaoId, UUID compromissoId, long geracao, String origem) { }
 
     /** Só o que vai ao Google: nem aluno nem observação são lidos. */
     record Compromisso(Instant inicio, Instant fim, String tipo, String local, String link) { }
 
+    /** Evento pessoal sem título nem descrição, que nunca são lidos. {@code hora} nula = dia inteiro. */
+    record Serie(LocalDate data, LocalTime hora, Integer duracao, String local, String recorrencia, int dias, LocalDate ate,
+                 Integer vezes) { }
+
+    /** Alteração de uma ocorrência: campo nulo herda da série. */
+    record Excecao(LocalDate dataOriginal, boolean cancelada, LocalDate dataNova, Boolean diaInteiro, LocalTime hora,
+                   Integer duracao, String local) { }
+
+    record Ocorrencia(Serie serie, Excecao excecao) { }
+
     private static final String COLUNAS = "c.id, c.consultoria_id, c.usuario_id, c.token_cifrado, c.agenda_id, c.erro, "
             + "c.encerrar_em is not null as encerrando";
+
+    private static final String SERIE = "e.data_inicio, e.hora_inicio, e.duracao_minutos, e.local, e.recorrencia, "
+            + "e.dias_da_semana, e.repete_ate, e.repete_vezes";
+    private static final String EXCECAO = "x.data_original, x.cancelada, x.data_nova, x.dia_inteiro, "
+            + "x.hora_inicio as x_hora, x.duracao_minutos as x_duracao, x.local as x_local";
+    private static final String HOJE = "(now() at time zone 'America/Sao_Paulo')::date";
+    private static final String ABERTAS = SituacaoInscricao.ABERTAS.stream().map(s -> "'" + s.name() + "'")
+            .collect(Collectors.joining(", "));
 
     private final JdbcTemplate jdbc;
 
@@ -86,12 +115,26 @@ class GoogleAgendaRepositorio {
                 tokenCifrado, agendaId, consultoriaId, id) == 1;
     }
 
-    /** Copia para a fila os compromissos do membro que ainda não terminaram. */
+    /**
+     * Copia para a fila o que o membro ainda tem pela frente: compromissos, eventos pessoais (a série que ainda não acabou
+     * vai inteira), ocorrências alteradas e retornos pendentes de inscrições abertas.
+     */
     void enfileirarFuturos(UUID consultoriaId, UUID id) {
-        jdbc.update("insert into google_agenda_fila (consultoria_id, conexao_id, compromisso_id) "
-                + "select c.consultoria_id, c.id, k.id from google_agenda_conexao c join compromisso k "
-                + "on k.consultoria_id = c.consultoria_id and k.responsavel_id = c.usuario_id "
-                + "where c.consultoria_id = ? and c.id = ? and not k.cancelado and k.fim > now() "
+        jdbc.update("insert into google_agenda_fila (consultoria_id, conexao_id, compromisso_id, origem) "
+                + "select c.consultoria_id, c.id, f.id, f.origem from google_agenda_conexao c join ("
+                + "select consultoria_id, responsavel_id as usuario_id, id, 'COMPROMISSO' as origem from compromisso "
+                + "where not cancelado and fim > now() "
+                + "union all select consultoria_id, dono_id, id, 'EVENTO' from evento_agenda "
+                + "where case when recorrencia = 'NENHUMA' then data_inicio >= " + HOJE
+                + " else repete_ate is null or repete_ate >= " + HOJE + " end "
+                + "union all select x.consultoria_id, e.dono_id, x.id, 'OCORRENCIA' from evento_agenda_excecao x "
+                + "join evento_agenda e on e.consultoria_id = x.consultoria_id and e.id = x.evento_id "
+                + "where not x.cancelada and coalesce(x.data_nova, x.data_original) >= " + HOJE + " "
+                + "union all select r.consultoria_id, r.responsavel_id, r.id, 'RETORNO' from inscricao_retorno r "
+                + "join inscricao i on i.consultoria_id = r.consultoria_id and i.id = r.inscricao_id "
+                + "where r.concluido_em is null and i.situacao in (" + ABERTAS + ") and r.data >= " + HOJE
+                + ") f on f.consultoria_id = c.consultoria_id and f.usuario_id = c.usuario_id "
+                + "where c.consultoria_id = ? and c.id = ? "
                 + "on conflict (conexao_id, compromisso_id) do update set geracao = google_agenda_fila.geracao + 1, "
                 + "tentativas = 0, proxima_tentativa = now()", consultoriaId, id);
     }
@@ -173,18 +216,64 @@ class GoogleAgendaRepositorio {
                 + "and c.id = g.conexao_id and c.token_cifrado is not null and c.encerrar_em is null) "
                 + "and not " + ContaLocalRepositorio.suspensaSql("g.consultoria_id")
                 + " order by g.proxima_tentativa limit ? for update skip locked) "
-                + "returning f.consultoria_id, f.conexao_id, f.compromisso_id, f.geracao",
+                + "returning f.consultoria_id, f.conexao_id, f.compromisso_id, f.geracao, f.origem",
                 (rs, n) -> new Item(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getObject(3, UUID.class),
-                        rs.getLong(4)), (double) segundos, limite);
+                        rs.getLong(4), rs.getString(5)), (double) segundos, limite);
     }
 
     /** O compromisso que deve estar no Google deste membro; vazio = apagado, cancelado ou de outro responsável. */
-    Optional<Compromisso> paraEnviar(UUID consultoriaId, UUID usuarioId, UUID compromissoId) {
+    Optional<Compromisso> compromisso(UUID consultoriaId, UUID usuarioId, UUID compromissoId) {
         return jdbc.query("select inicio, fim, tipo, local, link_chamada from compromisso "
                 + "where consultoria_id = ? and id = ? and responsavel_id = ? and not cancelado",
                 (rs, n) -> new Compromisso(rs.getObject(1, OffsetDateTime.class).toInstant(),
                         rs.getObject(2, OffsetDateTime.class).toInstant(), rs.getString(3), rs.getString(4), rs.getString(5)),
                 consultoriaId, compromissoId, usuarioId).stream().findFirst();
+    }
+
+    /** O evento pessoal deste membro; vazio = apagado ou de outro dono. */
+    Optional<Serie> serie(UUID consultoriaId, UUID usuarioId, UUID eventoId) {
+        return jdbc.query("select " + SERIE + " from evento_agenda e where e.consultoria_id = ? and e.id = ? and e.dono_id = ?",
+                (rs, n) -> serie(rs), consultoriaId, eventoId, usuarioId).stream().findFirst();
+    }
+
+    List<Excecao> excecoes(UUID consultoriaId, UUID eventoId) {
+        return jdbc.query("select " + EXCECAO + " from evento_agenda_excecao x where x.consultoria_id = ? and x.evento_id = ? "
+                + "order by x.data_original", (rs, n) -> excecao(rs), consultoriaId, eventoId);
+    }
+
+    Optional<Ocorrencia> ocorrencia(UUID consultoriaId, UUID usuarioId, UUID excecaoId) {
+        return jdbc.query("select " + SERIE + ", " + EXCECAO + " from evento_agenda_excecao x join evento_agenda e "
+                + "on e.consultoria_id = x.consultoria_id and e.id = x.evento_id "
+                + "where x.consultoria_id = ? and x.id = ? and e.dono_id = ?",
+                (rs, n) -> new Ocorrencia(serie(rs), excecao(rs)), consultoriaId, excecaoId, usuarioId).stream().findFirst();
+    }
+
+    /** A data do retorno pendente, de inscrição aberta, com este responsável. A descrição nunca é lida. */
+    Optional<LocalDate> retorno(UUID consultoriaId, UUID usuarioId, UUID retornoId) {
+        return jdbc.query("select r.data from inscricao_retorno r join inscricao i "
+                + "on i.consultoria_id = r.consultoria_id and i.id = r.inscricao_id "
+                + "where r.consultoria_id = ? and r.id = ? and r.responsavel_id = ? and r.concluido_em is null "
+                + "and i.situacao in (" + ABERTAS + ")",
+                (rs, n) -> rs.getObject(1, LocalDate.class), consultoriaId, retornoId, usuarioId).stream().findFirst();
+    }
+
+    /** O Hibernate grava a coluna {@code time} em UTC ({@code hibernate.jdbc.time_zone}): lê igual, em qualquer fuso da JVM. */
+    private static LocalTime hora(ResultSet rs, String coluna) throws SQLException {
+        Time t = rs.getTime(coluna, Calendar.getInstance(TimeZone.getTimeZone("UTC")));
+        return t == null ? null : t.toLocalTime();
+    }
+
+    private static Serie serie(ResultSet rs) throws SQLException {
+        return new Serie(rs.getObject("data_inicio", LocalDate.class), hora(rs, "hora_inicio"),
+                rs.getObject("duracao_minutos", Integer.class), rs.getString("local"), rs.getString("recorrencia"),
+                rs.getInt("dias_da_semana"), rs.getObject("repete_ate", LocalDate.class),
+                rs.getObject("repete_vezes", Integer.class));
+    }
+
+    private static Excecao excecao(ResultSet rs) throws SQLException {
+        return new Excecao(rs.getObject("data_original", LocalDate.class), rs.getBoolean("cancelada"),
+                rs.getObject("data_nova", LocalDate.class), rs.getObject("dia_inteiro", Boolean.class),
+                hora(rs, "x_hora"), rs.getObject("x_duracao", Integer.class), rs.getString("x_local"));
     }
 
     /** Sai da fila, a menos que o compromisso tenha mudado enquanto era enviado (aí volta já). */

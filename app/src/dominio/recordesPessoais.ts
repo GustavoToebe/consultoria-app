@@ -1,6 +1,8 @@
-import type { ExercicioPlano, MelhoresDoExercicio, RecordesDoPacote, Serie } from '../api/tipos';
-import { chaveDoRecorde, grupoDaMontagem } from './aparelho';
+import type { Configuracao, ExercicioPlano, MelhoresDoExercicio, RecordesDoPacote, Serie } from '../api/tipos';
+import { chaveDoRecorde, grupoDaMontagem, lerMontagem } from './aparelho';
 import { foiEmPlacas, textoDasPlacas } from './cargaEmPlacas';
+import { papelDe } from './metodologia';
+import { serieDePreparacao } from './totaisDoTreino';
 import { lerCargaExtra, somaDaCargaExtra, textoDaCarga, textoDaCargaExtra, type CargaExtra, type UnidadeDeCarga } from './unidadeDeCarga';
 
 
@@ -8,7 +10,7 @@ import { lerCargaExtra, somaDaCargaExtra, textoDaCarga, textoDaCargaExtra, type 
  * Recordes pessoais (frente Engajamento, passo 0.2, decisões P3 e P10). A regra é o espelho de
  * `api/.../recordes/RecordesPessoais.java` (mudou uma, mude a outra; os testes dos dois lados usam os mesmos casos):
  * - só série simples conta: sem técnica nenhuma (cluster, rest-pause, drop-set, descritivas...), sem etapas, com carga
- *   em kg e repetições maiores que zero, feita, e exercício que não é cardio;
+ *   em kg e repetições maiores que zero, feita, e exercício que não é cardio; aquecimento e preparação (feeder) nunca contam;
  * - três tipos, contra o melhor de antes: maior carga do exercício, mais repetições com a MESMA carga e maior volume de
  *   uma série (carga × repetições);
  * - sem nada antes não há recorde: o primeiro dia do exercício não conta; empate não é recorde;
@@ -114,9 +116,9 @@ export function doDia(base: MelhoresDoExercicio | null, emOrdem: readonly (Marca
   });
 }
 
-/** Série simples pela prescrição: sem técnica, sem cardio e com carga (o exercício não é "sem carga"). */
-export function serieSimples(e: Pick<ExercicioPlano, 'modalidade' | 'unidade'>, s: Pick<Serie, 'tecnica' | 'cardio'>): boolean {
-  return e.modalidade !== 'CARDIO' && e.unidade !== 'nenhuma' && !s.cardio && !s.tecnica?.tipo;
+/** Série simples pela prescrição: sem técnica, sem cardio, com carga (o exercício não é "sem carga") e que não é aquecimento nem preparação. */
+export function serieSimples(e: Pick<ExercicioPlano, 'modalidade' | 'unidade'>, s: Pick<Serie, 'tecnica' | 'cardio' | 'tipo'>, metodologia: Configuracao | null | undefined): boolean {
+  return e.modalidade !== 'CARDIO' && e.unidade !== 'nenhuma' && !s.cardio && !s.tecnica?.tipo && !serieDePreparacao(papelDe(metodologia, s.tipo));
 }
 
 /** O pedaço de um registro (aparelho ou servidor) que a regra usa. */
@@ -152,6 +154,8 @@ export interface EntradaDoExercicio {
   recordes: RecordesDoPacote | null | undefined;
   /** O exercício na versão em uso e a versão. */
   exercicio: ExercicioPlano;
+  /** A metodologia da versão: diz quais tipos são aquecimento e preparação. */
+  metodologia: Configuracao | null | undefined;
   versaoId: string;
   /** Data da sessão na tela. */
   data: string;
@@ -176,7 +180,7 @@ export function recordesDoExercicio(entrada: EntradaDoExercicio): Record<string,
   if (!doPacote || !exercicio.exercicioId || data < doPacote.ate) return resultado;
   const simplesNaVersao = (r: RegistroParaRecorde) => {
     const achada = entrada.serieDaVersao(r.planoVersaoId, r.serieUid);
-    return achada ? serieSimples(achada.exercicio, achada.serie) : true;
+    return achada ? serieSimples(achada.exercicio, achada.serie, entrada.metodologia) : true;
   };
   const doDiaNaTela = (r: RegistroParaRecorde) => r.data === data && r.planoVersaoId === versaoId && r.exercicioUid === exercicio.uid;
   // Base: o pacote mais o que o app conhece depois do corte e antes desta linha do treino (dias anteriores, e no mesmo
@@ -193,7 +197,7 @@ export function recordesDoExercicio(entrada: EntradaDoExercicio): Record<string,
     bases.set(chave, acumular(baseDe(chave), marca));
   }
   const marcas = exercicio.series.map((s) => {
-    if (!serieSimples(exercicio, s)) return null;
+    if (!serieSimples(exercicio, s, entrada.metodologia)) return null;
     if (entrada.marcacao?.serieUid === s.uid) return marcaDoRegistro({ ...entrada.marcacao, etapas: null });
     return marcaDoRegistro(entrada.registros.find((r) => doDiaNaTela(r) && r.serieUid === s.uid));
   });

@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { ALUNO, erroApi, sessao, simularApi } from './api-falsa';
 import { sessaoDeAluno } from './aluno';
 import { abrirAceiteDoAluno, abrirTermosDaEquipe, COLCHETE_DE_MODELO, TERMOS, TERMOS_DO_ALUNO } from './termos-falsos';
+import { caixaParada } from './layoutEstavel';
 
 /** O sino fica no canto de cima à direita de todo cabeçalho do treinador (N4, 21/12): a borda direita da área é a dele. */
 const sino = (page: Page) => page.getByRole('button', { name: /^(Notificações|\d+ notificaç(ão não lida|ões não lidas))$/ });
@@ -89,10 +90,10 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440] as const) {
       await expect(pdf).toBeEnabled();
       if (largura > 390) {
         // "Baixar PDF" à direita do título, encostado no sino (8 px), que fecha o conjunto na borda direita.
-        const caixaDoPdf = (await pdf.boundingBox())!;
-        const bloco = (await page.getByTestId('bloco-dos-termos').boundingBox())!;
-        expect(caixaDoPdf.x).toBeGreaterThan((await h1.boundingBox())!.x + 200);
-        const fim = (await sino(page).boundingBox())!;
+        const caixaDoPdf = (await caixaParada(pdf))!;
+        const bloco = (await caixaParada(page.getByTestId('bloco-dos-termos')))!;
+        expect(caixaDoPdf.x).toBeGreaterThan((await caixaParada(h1))!.x + 200);
+        const fim = (await caixaParada(sino(page)))!;
         expect(Math.abs(caixaDoPdf.x + caixaDoPdf.width + 8 - fim.x)).toBeLessThanOrEqual(2);
         expect(Math.abs(fim.x + fim.width - (bloco.x + bloco.width))).toBeLessThanOrEqual(2);
       }
@@ -105,7 +106,7 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440] as const) {
       await expect(page.getByText('(45) 99999-8888')).toBeVisible();
       await expect(page.getByText(/PREENCHER|REVISAR COM ADVOGADO|RASCUNHO \[|\{\{/)).toHaveCount(0);
       expect(COLCHETE_DE_MODELO.test(await page.locator('body').innerText())).toBe(false);
-      const leitura = (await page.getByTestId('leitura-dos-termos').boundingBox())!;
+      const leitura = (await caixaParada(page.getByTestId('leitura-dos-termos')))!;
       expect(leitura.width).toBeLessThanOrEqual(721);
       if (largura >= 1920) expect(leitura.width).toBeGreaterThanOrEqual(680);
       // Tipografia de leitura: corpo de 16 com entrelinha de ~1,6.
@@ -133,7 +134,7 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440] as const) {
         await expect(indice).toBeVisible();
         await expect(notas).toBeVisible();
         await expect(notas.getByText('base legal da transferência internacional')).toBeVisible();
-        const [i, n, b] = [(await indice.boundingBox())!, (await notas.boundingBox())!, (await page.getByTestId('bloco-dos-termos').boundingBox())!];
+        const [i, n, b] = [(await caixaParada(indice))!, (await caixaParada(notas))!, (await caixaParada(page.getByTestId('bloco-dos-termos')))!];
         expect(Math.abs(leitura.x - (i.x + i.width + VAO))).toBeLessThanOrEqual(2);
         expect(Math.abs(n.x - (leitura.x + leitura.width + VAO))).toBeLessThanOrEqual(2);
         expect(Math.abs(i.x - b.x)).toBeLessThanOrEqual(2);
@@ -150,8 +151,8 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440] as const) {
         await expect(indice).toHaveCount(0);
         await expect(notas).toHaveCount(0);
         await expect(page.getByRole('button', { name: 'Ir para seção' })).toHaveAttribute('aria-expanded', 'false');
-        const caixaDasNotas = (await page.getByText('Notas para a revisão do advogado').boundingBox())!;
-        expect(caixaDasNotas.y + caixaDasNotas.height).toBeLessThan((await page.getByRole('tablist').boundingBox())!.y);
+        const caixaDasNotas = (await caixaParada(page.getByText('Notas para a revisão do advogado')))!;
+        expect(caixaDasNotas.y + caixaDasNotas.height).toBeLessThan((await caixaParada(page.getByRole('tablist')))!.y);
         await expect(page.getByText('base legal da transferência internacional')).toBeVisible();
       }
 
@@ -214,13 +215,13 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440] as const) {
       expect(await botao('4. Uso adequado').getAttribute('aria-current')).toBe('location');
       await expect(page.getByRole('heading', { level: 3, name: '4. Uso adequado' })).toBeInViewport();
       // Rolando à mão até o fim: marca o último; o índice e as notas continuam à vista, na lateral, sem cobrir o texto.
-      const texto = (await page.getByTestId('leitura-dos-termos').boundingBox())!;
+      const texto = (await caixaParada(page.getByTestId('leitura-dos-termos')))!;
       await page.mouse.move(texto.x + texto.width / 2, 500);
       await page.mouse.wheel(0, 20000);
       await expect(botao('8. Contato')).toHaveAttribute('aria-current', 'location');
       await cabeNaJanela(indice);
       await expect(page.getByRole('complementary', { name: 'Notas para a revisão do advogado' })).toBeInViewport();
-      const [i, t] = [(await indice.boundingBox())!, (await page.getByTestId('leitura-dos-termos').boundingBox())!];
+      const [i, t] = [(await caixaParada(indice))!, (await caixaParada(page.getByTestId('leitura-dos-termos')))!];
       expect(i.x + i.width).toBeLessThanOrEqual(t.x - VAO + 2);
       // Trocar de aba lá embaixo volta ao começo do documento novo (as abas não grudam: o clique as traz para a vista).
       await page.getByRole('tab', { name: 'Aviso de privacidade' }).click();
@@ -277,13 +278,13 @@ test('rota inteira em 1280 (menu aberto): índice ao lado do texto, sem notas à
   const indice = page.getByRole('navigation', { name: 'Nesta página' });
   await expect(indice).toBeVisible();
   await expect(page.getByRole('complementary', { name: 'Notas para a revisão do advogado' })).toHaveCount(0);
-  const notas = (await page.getByText('Notas para a revisão do advogado').boundingBox())!;
-  expect(notas.y + notas.height).toBeLessThan((await page.getByRole('tablist').boundingBox())!.y);
-  const [i, t] = [(await indice.boundingBox())!, (await page.getByTestId('leitura-dos-termos').boundingBox())!];
+  const notas = (await caixaParada(page.getByText('Notas para a revisão do advogado')))!;
+  expect(notas.y + notas.height).toBeLessThan((await caixaParada(page.getByRole('tablist')))!.y);
+  const [i, t] = [(await caixaParada(indice))!, (await caixaParada(page.getByTestId('leitura-dos-termos')))!];
   expect(Math.abs(t.x - (i.x + i.width + VAO))).toBeLessThanOrEqual(2);
   expect(t.width).toBeLessThanOrEqual(721);
   // As notas no topo ocupam a largura do bloco: começam com o índice e terminam com o texto.
-  const caixa = (await page.getByTestId('notas-no-topo').boundingBox())!;
+  const caixa = (await caixaParada(page.getByTestId('notas-no-topo')))!;
   expect(Math.abs(caixa.x - i.x)).toBeLessThanOrEqual(2);
   expect(Math.abs(caixa.x + caixa.width - (t.x + t.width))).toBeLessThanOrEqual(2);
   const bloco = await page.getByTestId('bloco-dos-termos').evaluate(margens);
@@ -340,7 +341,7 @@ for (const largura of [390, 1920, 3440] as const) {
     await expect(page.getByRole('heading', { level: 3, name: '1. O que é este aplicativo' })).toBeVisible();
     await expect(page.getByRole('complementary', { name: 'Notas para a revisão do advogado' })).toHaveCount(0);
     await expect(page.getByText(/Rascunho em revisão|Notas para a revisão do advogado|base legal/)).toHaveCount(0);
-    expect((await page.getByTestId('leitura-dos-termos').boundingBox())!.width).toBeLessThanOrEqual(721);
+    expect((await caixaParada(page.getByTestId('leitura-dos-termos')))!.width).toBeLessThanOrEqual(721);
     if (largura >= 1920) {
       // Sem notas, índice + texto centralizados.
       await expect(page.getByRole('navigation', { name: 'Nesta página' })).toBeVisible();

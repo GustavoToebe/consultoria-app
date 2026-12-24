@@ -3,6 +3,7 @@
 Toda frente nova ganha um arquivo nesta pasta **antes do primeiro commit de código**. Aqui fica o que está aberto, o que
 foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 
+- [Produtividade de desenvolvimento](produtividade-23-12.md) · Em andamento (branch `produtividade-23-12`). Fila de lotes, um teste pesado por vez, export único e e2e mais rápido, back em grupos e regressão rápida com API real.
 - [Criar na montagem](criar-na-montagem.md) — formulários rápidos nos seletores de treino e dieta.
 - [Outras datas sem dia fixo](outras-datas-sem-dia-fixo.md) — aluno registra/retoma treino em outra data também em divisão sem dia fixo.
 - [Trocar alimento: estética](trocar-alimento-estetica-17-12.md) — cartão do candidato, topo fixo, cores da diferença e painel em uma coluna; grupos repetidos aguardam aprovação.
@@ -10,12 +11,18 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 
 ## Planejamento de 21/12/2026
 
-- [Plano único dos 18 vídeos (E1 a E7)](videos-plano-unico-23-12.md) · Em andamento (local, sem push). Contagem de sessões, montagem sincronizada, acompanhamento ao vivo, relatório, importação, avaliações, inscrição, captação, agenda e editor de posts.
+- [Plano único dos 18 vídeos (E1 a E7)](videos-plano-unico-23-12.md) · Em andamento. Contagem de sessões, montagem sincronizada, acompanhamento ao vivo, relatório, importação, avaliações, inscrição, captação, agenda e editor de posts.
+- [Campeonatos](campeonatos.md) · Em andamento (branch `campeonatos-24-12`; API e telas prontas, esperando o lote). A aba Desafios vira Campeonatos: Constância (o desafio de hoje) ou Marca, com vídeo validado pela equipe, placar e medalhas.
+
+- [E2e sem corrida de medida e clique](e2e-sem-corrida-23-12.md) · Em andamento (falta a CI). Testes de tela esperam o layout assentar antes de medir ou clicar.
+- [Over: reforma de segurança](seguranca-over.md) · Em andamento (passo 5 na branch `over-seguranca-5-24-12`). Só consulta e proposta com prévia, permissões no servidor, histórico e limites.
+- [Over: grupos e "Como usar" no chat](over-chat-guia-23-12.md) · Em andamento (branch `over-chat-guia-23-12`; feito no código, falta PR e CI). Grupos de pedidos prontos, guia dentro da conversa e o nome Over para todas as consultorias.
 - [Over: anel de créditos e leitura do plano grande](over-anel-e-plano-grande.md) · Em andamento (branch `over-plano-grande-23-12`). Anel que esvazia no lugar do número de créditos, detalhe com barra, e o Over lendo o plano por resumo + um dia por vez.
 - [Inscrição pública: cor do time e layout das perguntas](inscricao-cor-e-layout-23-12.md) · Em andamento (branch `inscricao-cor-layout-23-12`; falta a CI). Escolhido na cor da marca, lista e grade de opções, "(opcional)" que desmarca, Editar e Voltar, rolagem até a obrigatória que falta e as duas prévias.
 - [Avisos do Início do aluno](avisos-do-inicio-do-aluno.md) · Em andamento (branch `avisos-do-inicio-aluno-23-12`; falta a CI). Contrato, atualização, plano novo e atualização do app no mesmo cartão, lado a lado no tablet e no computador.
+- [Temporadas na gamificação](temporadas.md) · Em andamento (branch `temporadas-23-12`). Rank por temporada de 13 semanas com histórico; parte 1 (API e regras) feita, faltam as telas do aluno e do treinador, que sobem juntas.
 - [Gamificação explicada](gamificacao-explicada.md) · Em andamento (branch `gamificacao-explicada-23-12`). Configurações › Gamificação e Conquistas › Como funciona explicam patentes, XP, sequência, emblemas e ranking com os números da API.
-- [Over sabe o sistema](over-sabe-o-sistema-23-12.md) · Em andamento (branch `over-sabe-o-sistema-23-12`; falta PR e CI). O assistente consulta a Ajuda e tira dúvidas sobre o app.
+- [Over sabe o sistema](over-sabe-o-sistema-23-12.md) · Em andamento (branch `over-sabe-o-sistema-23-12`; falta PR e CI). O assistente consulta a Ajuda, lê os módulos (financeiro, anamnese, exames e fotos inclusive) e usa o Sonnet para treino e dieta.
 - [Notas para ver](notas-para-ver.md) · Em andamento (branch `notas-para-ver-23-12`). "Ver todas" como rodapé único dos cartões do Início, total exato, selo Dor por palavras com negação e dor primeiro.
 - [Área de enviar arquivo](area-de-envio.md) · Em andamento (branch `area-de-envio-23-12`; feito no código, falta PR e CI). `ui/AreaDeEnvio` no "Trazer pronto", fotos antigas, exame, planilha, PDF do contrato e logo.
 - [Acabamento visual que ficou para trás](acabamento-visual-23-12.md) · Em andamento (branch `acabamento-23-12`; falta a CI). Lembretes sem pular ao salvar, "Salvar como receita" inteiro no celular, contorno das escolhas sem resposta e coluna fixa sem o topo cortado.
@@ -31,7 +38,7 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 - [Arraste igual nos três editores](arraste-dos-editores-22-12.md) · Em andamento (falta conferir no aparelho e decidir a ordem por dia fixo no app do aluno). Alça, teclado e "Mover para…" em Treino, Dieta e Mobilidade.
 - [Treino concluído: nunca com 0 séries, um selo só e cartão de compartilhar](treino-concluido-e-compartilhar-21-12.md) · Em andamento (branch `treino-concluido-21-12`). Concluir exige série marcada no app e na API; selo único; cartão só com números que existem; botões e foto em grade.
 - [Divisão do AGENTS.md](divisao-do-agents-md.md) · Concluída. Núcleo de 16 KB no `AGENTS.md` (eram 733 KB) e o detalhe de cada módulo em `docs/regras/`; falta levar os trechos dos PRs abertos que ainda editam o `AGENTS.md`.
-- [Cartão do treino com a foto do aluno](cartao-do-treino-com-foto-21-12.md) · Em andamento (falta conferir em aparelho e a OTA). Escolher a foto na tela "Mandou bem!", modelo novo com foto e exercícios, ajuste de posição e topo livre para o cabeçalho do Instagram.
+- [Cartão do treino com a foto do aluno](cartao-do-treino-com-foto-21-12.md) · Em andamento (conferido e aprovado pelo Gustavo em 23/12; confirmar a OTA). Escolher a foto na tela "Mandou bem!", modelo novo com foto e exercícios, ajuste de posição e topo livre para o cabeçalho do Instagram.
 - [Vídeos 04 e 15 a 18 — registro de treino e acompanhamento](registro-e-acompanhamento-21-12.md) · Planejando. Carga extra, aparelhos, automações e importação, desafios e perfis de resistência.
 - [Reformulação e Simplificação do Fluxo Comercial da Central](reformulacao-fluxo-central.md) · Planejando (o e-mail de boas-vindas ao cliente, no app, está feito). Fim da colisão `Em teste` × WhatsApp ("Ativar assinatura" em 1 clique sem duplicar cliente), correção do bug `R16`, motor único de troca de plano + Anual com `USO_MENSAL` de alunos, Ficha 360° da Consultoria e menu lateral enxuto na Central.
 - [Over: ações sensíveis (dinheiro, exclusão, acesso)](assistente-acoes-sensiveis.md) · Em andamento (passos 1 a 5 prontos; faltam revisão e suíte completa). O assistente propõe, a pessoa confirma duas vezes e tudo fica nos logs.
@@ -490,6 +497,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 ## Pendências soltas
 
+- **Over, sobras de banco (24/12/2026):** `DROP` de `agente_proposta` (só a anonimização ainda a lê) e das colunas sem uso `agente_mensagem.publicacoes` e `agente_alteracao.descricoes`/`campos`, num deploy não aditivo (tirar antes o `join` da `AnonimizacaoRepositorio`). Origem: passo 5 de [seguranca-over.md](seguranca-over.md). Próximo: coordenador.
 - **Pagamento de link antigo depois de trocar a InfiniteTag (22/12/2026): RESOLVIDO em 23/12** (branch `decisoes-cobranca-23-12`): cada link guarda a conta que o gerou (V234 `link_infinitepay`) e o aviso é conferido nela; o de interessado cai em "Para conferir" (`CobrancaPreAceiteIntegrationTest`, `InfinitePayWebhookIntegrationTest`). Link gerado antes da V234 segue como antes.
 - **Lista de espera sem uso (15/12/2026):** a landing não usa mais `POST /publico/lista-de-espera` (o formulário saiu com o cadastro aberto). A rota, a tabela e a limpeza diária continuam no ar. Decidir se apaga. Origem: abertura do cadastro. Responsável: Gustavo.
 - **Termos no teste grátis (15/12/2026):** `TesteGratisNoCadastro` manda à Central `termosAceitosEm` = instante do cadastro, mas o aceite real só acontece no primeiro login (PENDENTE DE DECISÃO no código). Responsável: Gustavo.

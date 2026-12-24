@@ -12,12 +12,12 @@ describe('aprovar aluno', () => {
   it('só de etapa aberta; os três modos existem na ordem da folha', () => {
     expect(['NOVA', 'EM_CONTATO', 'EM_NEGOCIACAO'].every((s) => podeAprovar(s as never))).toBe(true);
     expect(['ACEITA', 'RECUSADA', 'DESISTIU'].some((s) => podeAprovar(s as never))).toBe(false);
-    expect(MODOS_DE_APROVACAO.map((m) => m.valor)).toEqual(['PAGO_AGORA', 'COBRAR_DEPOIS', 'CORTESIA']);
+    expect(MODOS_DE_APROVACAO.map((m) => m.valor)).toEqual(['PAGO_AGORA', 'COBRAR_DEPOIS', 'TESTE', 'CORTESIA']);
   });
   it('sem Financeiro ligado ou sem FINANCEIRO_ALTERAR, só a cortesia', () => {
-    expect(modosDeAprovacao({ financeiroLigado: true, financeiroAlterar: true })).toEqual(['PAGO_AGORA', 'COBRAR_DEPOIS', 'CORTESIA']);
-    expect(modosDeAprovacao({ financeiroLigado: true, financeiroAlterar: false })).toEqual(['CORTESIA']);
-    expect(modosDeAprovacao({ financeiroLigado: false, financeiroAlterar: true })).toEqual(['CORTESIA']);
+    expect(modosDeAprovacao({ financeiroLigado: true, financeiroAlterar: true })).toEqual(['PAGO_AGORA', 'COBRAR_DEPOIS', 'TESTE', 'CORTESIA']);
+    expect(modosDeAprovacao({ financeiroLigado: true, financeiroAlterar: false })).toEqual(['TESTE', 'CORTESIA']);
+    expect(modosDeAprovacao({ financeiroLigado: false, financeiroAlterar: true })).toEqual(['TESTE', 'CORTESIA']);
   });
   it('e-mail de acesso: vazio vale (o da inscrição), preenchido precisa ser válido', () => {
     expect(erroDoEmailDaAprovacao('')).toBeNull();
@@ -49,6 +49,10 @@ describe('aprovar aluno', () => {
     expect(Number.isInteger(diferente.valorCentavos)).toBe(true);
     expect(diferente.motivoValor).toBe('Desconto');
     expect(corpoDaAprovacao(f({ planoId: null }), 1, null)).toEqual({ versao: 1, email: null, modoFinanceiro: 'COBRAR_DEPOIS', anamneseQuestionarioId: null });
+    // Teste: sem plano nem valor, com os dias; o treino pendente só vai quando marcado.
+    expect(errosDaAprovacao(f({ modo: 'TESTE', diasDeTeste: '91' }), PLANO).diasDeTeste).toBeDefined();
+    expect(corpoDaAprovacao(f({ modo: 'TESTE', diasDeTeste: '7', valor: '10,00', entregarTreino: false }), 2, PLANO))
+      .toEqual({ versao: 2, email: null, modoFinanceiro: 'TESTE', anamneseQuestionarioId: null, diasDeTeste: 7, entregarTreino: false });
   });
 });
 

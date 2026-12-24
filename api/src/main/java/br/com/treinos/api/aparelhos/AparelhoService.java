@@ -28,7 +28,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Memória de aparelhos sincronizada (V237). Quem grava trava o aluno ({@code buscarParaAlterar}): serializa dois celulares e a
+ * Memória de aparelhos sincronizada (V270). Quem grava trava o aluno ({@code buscarParaAlterar}): serializa dois celulares e a
  * anonimização. Reenviar o que já está gravado não muda nada; editar sobre uma versão antiga devolve {@code CONFLITO} com a
  * cópia do servidor, para o aluno escolher. A "última montagem" sai das séries registradas, pela ordem da execução: envio
  * atrasado de um treino antigo nunca substitui a de um treino posterior.

@@ -1134,15 +1134,19 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       // "Salvar" acabou de marcar as preenchidas e o estado da tela ainda não as tem. O servidor confere de novo.
       const plano = pacote?.pacote.treino;
       const daVersao = plano?.versaoId === dados.planoVersaoId ? todasAsSessoes(plano.conteudo).find((x) => x.uid === dados.sessaoUid) : undefined;
-      const temSerie = treinoTemSerieMarcada(fundirComServidor(await repositorio.listar(), doServidor), dados);
-      const soGuia = !temSerie && !!daVersao && sessaoSoGuia(daVersao, plano?.conteudo.metodologia?.configuracao);
-      if (!temSerie && !soGuia) {
+      const metodologia = plano?.conteudo.metodologia?.configuracao;
+      // Só pela sessão, como o servidor: anotar o aquecimento de uma sessão só-guia não a faz contar como treino com carga.
+      const soGuia = !!daVersao && sessaoSoGuia(daVersao, metodologia);
+      const locais = await repositorio.listarSessoesConcluidas();
+      // A que já está concluída só é atualizada (comentário, esforço): não pede série de novo.
+      const jaConcluida = !!conclusaoDe(fundirConclusoes(locais, conclusoesDoServidor), dados.planoVersaoId, dados.sessaoUid, dados.data)?.concluida;
+      if (!soGuia && !jaConcluida && !treinoTemSerieMarcada(fundirComServidor(await repositorio.listar(), doServidor), dados, daVersao, metodologia)) {
         return { ok: false, problemas: { geral: `${MOTIVO_SEM_SERIES} para concluir o treino.` } };
       }
       // A mídia é conferida antes de gravar a conclusão: nada fica pela metade. Concluir de novo o mesmo treino conta o que já
       // está na fila dele (o mesmo registro), para não passar de 4 fotos nem de um vídeo.
       const novas = dados.midias ?? [];
-      const existente = (await repositorio.listarSessoesConcluidas()).find((c) => chaveDaSessaoConcluida(c) === chaveDaSessaoConcluida(dados));
+      const existente = locais.find((c) => chaveDaSessaoConcluida(c) === chaveDaSessaoConcluida(dados));
       const jaNaFila = existente ? (await repositorio.listarMidias()).filter((m) => m.sessaoConcluidaId === existente.id) : [];
       const jaNoTreino = { fotos: jaNaFila.filter((m) => m.tipo === 'FOTO').length, video: jaNaFila.some((m) => m.tipo === 'VIDEO') };
       for (const m of novas) {
@@ -1174,7 +1178,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       agendarEnvio();
       return naoAdicionadas ? { ok: true, registro, midiasNaoAdicionadas: naoAdicionadas } : { ok: true, registro };
     },
-    [repositorio, recarregarRegistros, agendarEnvio, guardarEnfileirandoMidia, pacote, doServidor],
+    [repositorio, recarregarRegistros, agendarEnvio, guardarEnfileirandoMidia, pacote, doServidor, conclusoesDoServidor],
   );
 
   const reabrirTreino = useCallback(

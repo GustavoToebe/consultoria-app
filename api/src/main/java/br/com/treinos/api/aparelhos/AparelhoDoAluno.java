@@ -14,7 +14,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Cadastro de um aparelho do aluno (V237): o id é o do celular que o criou e a {@code versao} sobe a cada mudança aceita.
+ * Cadastro de um aparelho do aluno (V270): o id é o do celular que o criou e a {@code versao} sobe a cada mudança aceita.
  * Some com o aluno (cascade) e na anonimização.
  */
 @Entity

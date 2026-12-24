@@ -12,6 +12,7 @@ import {
   espessurasDasBordas,
   fatorDoGrafico,
   fatorDoTexto,
+  anotaAquecimento,
   modoDoEditorEfetivo,
   normalizarPreferencias,
   PREFERENCIAS_PADRAO,
@@ -26,7 +27,7 @@ describe('preferências pessoais', () => {
   });
 
   it('aceita o objeto e o texto salvo, valor por valor', () => {
-    const salvo = { tema: 'SISTEMA', contraste: 'ALTO', tamanhoTexto: 'EXTRA', larguraConteudo: 'LIMITADA', detalhesAbrem: 'CENTRO', corDasSeries: 'ACAO', modoDaltonico: true, previaNoEditor: 'SEMPRE_MINIMIZADA', modoDoEditor: 'SIMPLES', movimento: 'REDUZIDO', vibracao: 'FORTE', notificacaoDoTreino: false, cargaNoBloqueio: false, botaoConcluirSerie: false, avisoDoDescanso: 'SO_BARRA', somDoAviso: false, barraNoApp: false, graficos: false, bordasReforcadas: true, barrasEscuras: false, diasSemRegistro: 14, mostrarFasesDoCiclo: true, pdfDieta: { modo: 'DETALHADO', periodo: 'mes', fatores: false }, logoNaComparacao: false, lembretesCompromisso: true, avisoNoCelular: true, agendasOcultas: ['compromissos', 'a1'], agendasExtras: ['extra:feriados'], corPorResponsavel: true, horarioDeTrabalho: { inicio: 7, fim: 20 }, agruparAtualizacoes: false, gruposRecolhidos: ['Acompanhamento', 'Gestão'], paineisRecolhidos: ['editor:lista-de-exercicios'], unidadeDeCarga: 'lb', academia: { anilhasKg: [20, 10, 5, 2.5], pilha: { passoKg: 5, maximoKg: 100, auxiliaresKg: [1.25, 2.5] }, halteresKg: [10, 12] }, tipoDeEquipamentoPorExercicio: { ex1: 'HALTER' }, passoDoTutorial: 4, corDeAcao: 'VIOLETA', corDeAcaoPersonalizada: '#12AB34', painelDoInicio: { ordem: ['financeiro', 'alunos', 'atualizacoes', 'interessados', 'treinos', 'pastas', 'agenda', 'recebido', 'aniversarios', 'notas', 'satisfacao', 'semRegistro'], escondidos: ['agenda', 'recebido'], meus: { agenda: true, interessados: false }, tamanhos: { alunos: 3 }, opcoes: { aniversarios: { dias: 3 } } } };
+    const salvo = { tema: 'SISTEMA', contraste: 'ALTO', tamanhoTexto: 'EXTRA', larguraConteudo: 'LIMITADA', detalhesAbrem: 'CENTRO', corDasSeries: 'ACAO', modoDaltonico: true, previaNoEditor: 'SEMPRE_MINIMIZADA', modoDoEditor: 'SIMPLES', anotarAquecimento: false, movimento: 'REDUZIDO', vibracao: 'FORTE', notificacaoDoTreino: false, cargaNoBloqueio: false, botaoConcluirSerie: false, avisoDoDescanso: 'SO_BARRA', somDoAviso: false, barraNoApp: false, graficos: false, bordasReforcadas: true, barrasEscuras: false, diasSemRegistro: 14, mostrarFasesDoCiclo: true, pdfDieta: { modo: 'DETALHADO', periodo: 'mes', fatores: false }, logoNaComparacao: false, lembretesCompromisso: true, avisoNoCelular: true, agendasOcultas: ['compromissos', 'a1'], agendasExtras: ['extra:feriados'], corPorResponsavel: true, horarioDeTrabalho: { inicio: 7, fim: 20 }, agruparAtualizacoes: false, gruposRecolhidos: ['Acompanhamento', 'Gestão'], paineisRecolhidos: ['editor:lista-de-exercicios'], unidadeDeCarga: 'lb', academia: { anilhasKg: [20, 10, 5, 2.5], pilha: { passoKg: 5, maximoKg: 100, auxiliaresKg: [1.25, 2.5] }, halteresKg: [10, 12] }, tipoDeEquipamentoPorExercicio: { ex1: 'HALTER' }, passoDoTutorial: 4, corDeAcao: 'VIOLETA', corDeAcaoPersonalizada: '#12AB34', painelDoInicio: { ordem: ['financeiro', 'alunos', 'atualizacoes', 'interessados', 'treinos', 'pastas', 'agenda', 'recebido', 'aniversarios', 'notas', 'satisfacao', 'semRegistro'], escondidos: ['agenda', 'recebido'], meus: { agenda: true, interessados: false }, tamanhos: { alunos: 3 }, opcoes: { aniversarios: { dias: 3 } } } };
     expect(normalizarPreferencias(salvo)).toEqual(salvo);
     expect(normalizarPreferencias(JSON.stringify(salvo))).toEqual(salvo);
     expect(normalizarPreferencias({ tema: 'CLARO' })).toEqual({ ...PREFERENCIAS_PADRAO, tema: 'CLARO' });
@@ -111,6 +112,16 @@ describe('preferências pessoais', () => {
     expect(normalizarPreferencias({ modoDoEditor: 'SIMPLES' }).modoDoEditor).toBe('SIMPLES');
     expect(normalizarPreferencias(JSON.stringify({ modoDoEditor: 'AVANCADO' })).modoDoEditor).toBe('AVANCADO');
     for (const v of ['simples', 'BASICO', 1, null, true, undefined]) expect(normalizarPreferencias({ modoDoEditor: v }).modoDoEditor).toBeNull();
+  });
+
+  it('anotar aquecimento e feeder: quem nunca mexeu segue o treinador, quem mexeu fica com a escolha dele', () => {
+    expect(PREFERENCIAS_PADRAO.anotarAquecimento).toBeNull();
+    for (const v of ['true', 1, null, undefined]) expect(normalizarPreferencias({ anotarAquecimento: v }).anotarAquecimento).toBeNull();
+    expect(normalizarPreferencias(JSON.stringify({ anotarAquecimento: false })).anotarAquecimento).toBe(false);
+    // O treinador muda o padrão depois: só quem nunca mexeu acompanha.
+    expect([false, true].map((padrao) => anotaAquecimento(null, padrao))).toEqual([false, true]);
+    expect([false, true].map((padrao) => anotaAquecimento(true, padrao))).toEqual([true, true]);
+    expect([false, true].map((padrao) => anotaAquecimento(false, padrao))).toEqual([false, false]);
   });
 
   describe('modoDoEditorEfetivo: URL > conta > padrão da consultoria > Avançado', () => {

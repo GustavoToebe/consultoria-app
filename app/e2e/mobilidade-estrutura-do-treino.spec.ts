@@ -5,6 +5,7 @@ import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, typ
 import { pngDeCor } from './imagens-falsas';
 import { abrirRota } from './sem-faixa-vazia/base';
 import { ROTAS_DO_PAINEL } from './sem-faixa-vazia/rotas';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * A mobilidade na estrutura do editor de treino (14/12, `docs/planos/leitura-pelo-editor-e-mobilidade-14-12.md`): seções em
@@ -83,8 +84,8 @@ const abasDasSecoes = (page: Page) => page.getByRole('tablist', { name: 'Seçõe
 
 async function arrastar(page: Page, alca: Locator, alvo: Locator) {
   await page.waitForTimeout(300);
-  const de = (await alca.boundingBox())!;
-  const ate = (await alvo.boundingBox())!;
+  const de = (await caixaParada(alca))!;
+  const ate = (await caixaParada(alvo))!;
   const x = de.x + de.width / 2;
   const y0 = de.y + de.height / 2;
   // Subindo: soltar no topo do alvo põe o item antes dele.

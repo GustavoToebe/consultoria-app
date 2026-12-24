@@ -7,6 +7,7 @@ import type {
 import type { AlunoResumo, AtualizacaoDaLista } from '../src/api/tipos';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso, type RespostasApi } from './api-falsa';
 import { fixarHoje } from './aluno';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Agenda em calendário (passo 14 de `docs/planos/agenda-calendario.md`): as visões no endereço
@@ -494,7 +495,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await expect(hoje).toBeVisible();
 
       // O centro vertical do "Hoje" e o das setas coincidem (a barra não desalinha em 390 px).
-      const centro = async (l: Locator) => { const b = (await l.boundingBox())!; return b.y + b.height / 2; };
+      const centro = async (l: Locator) => { const b = (await caixaParada(l))!; return b.y + b.height / 2; };
       const setas = [page.getByRole('button', { name: 'Semana anterior', exact: true }), page.getByRole('button', { name: 'Próxima semana', exact: true })];
       for (const seta of setas) expect(Math.abs((await centro(seta)) - (await centro(hoje)))).toBeLessThanOrEqual(1);
       await expect(page.getByText('Hoje já está na tela.')).toHaveCount(0);
@@ -1016,12 +1017,12 @@ test.describe('filtros da agenda no painel (1280 px)', () => {
     await expect(page.getByRole('heading', { name: 'Minhas agendas', level: 2, exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Filtros', level: 2, exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Nova agenda', exact: true })).toBeVisible();
-    const lateral = (await page.getByTestId('lateral-da-agenda').boundingBox())!;
+    const lateral = (await caixaParada(page.getByTestId('lateral-da-agenda')))!;
     // A linha dos dias, não o último dia: ela tem à direita o lugar da barra de rolagem das horas (22/12), para as colunas baterem.
-    const linhaDosDias = (await dias.last().locator('xpath=../..').boundingBox())!;
-    const visao = (await page.getByRole('radiogroup', { name: 'Visão do calendário' }).boundingBox())!;
-    const hojeBotao = (await page.getByRole('button', { name: 'Hoje', exact: true }).boundingBox())!;
-    const filtros = (await botaoDeFiltros(page).boundingBox())!;
+    const linhaDosDias = (await caixaParada(dias.last().locator('xpath=../..')))!;
+    const visao = (await caixaParada(page.getByRole('radiogroup', { name: 'Visão do calendário' })))!;
+    const hojeBotao = (await caixaParada(page.getByRole('button', { name: 'Hoje', exact: true })))!;
+    const filtros = (await caixaParada(botaoDeFiltros(page)))!;
     // A grade vai até a borda direita da barra, e a área da agenda começa logo depois da lateral (24 px de vão).
     expect(Math.abs(linhaDosDias.x + linhaDosDias.width - (visao.x + visao.width))).toBeLessThanOrEqual(4);
     expect(hojeBotao.x - (lateral.x + lateral.width)).toBeLessThanOrEqual(32);
@@ -1030,7 +1031,7 @@ test.describe('filtros da agenda no painel (1280 px)', () => {
     expect(Math.abs(centro(filtros) - centro(hojeBotao))).toBeLessThanOrEqual(4);
     expect(filtros.x).toBeGreaterThan(hojeBotao.x);
     expect(filtros.x + filtros.width).toBeLessThanOrEqual(visao.x);
-    expect(filtros.y).toBeLessThan((await dias.first().boundingBox())!.y);
+    expect(filtros.y).toBeLessThan((await caixaParada(dias.first()))!.y);
     await semRolagemHorizontal(page);
   });
 });
@@ -1052,7 +1053,7 @@ test.describe('filtros da agenda no painel (390 px)', () => {
     const painel = await abrirFiltros(page);
     // Regra única dos filtros (28/11): as situações são chips de várias escolhas no painel.
     const lista = painel.getByRole('group', { name: 'Compromissos', exact: true });
-    for (const caixa of await lista.getByRole('button').all()) expect((await caixa.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    for (const caixa of await lista.getByRole('button').all()) expect((await caixaParada(caixa))?.height ?? 0).toBeGreaterThanOrEqual(44);
     await lista.getByRole('button', { name: 'Agendados', exact: true }).click();
     await expect(lista.getByRole('button', { name: 'Agendados', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expect(painel).toBeVisible();
@@ -1068,7 +1069,7 @@ test.describe('filtros da agenda no painel (390 px)', () => {
     await page.goto('/treinador/agenda');
     const painel = await abrirFiltros(page);
     const radios = painel.getByRole('radiogroup', { name: 'Responsável' }).getByRole('radio');
-    for (const r of await radios.all()) expect((await r.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    for (const r of await radios.all()) expect((await caixaParada(r))?.height ?? 0).toBeGreaterThanOrEqual(44);
     await painel.getByRole('radio', { name: 'Só os meus', exact: true }).click();
     await expect(painel).toBeVisible();
     await semRolagemHorizontal(page);
@@ -1299,7 +1300,7 @@ for (const largura of [360, 390, 430, 1280, 1366, 1920, 2560, 3440]) {
     const motivo = folha.getByText('Dê um nome à agenda.', { exact: true });
     await expect(motivo).toBeVisible();
     if (largura >= 768) {
-      const [m, c] = [(await motivo.boundingBox())!, (await criar.boundingBox())!];
+      const [m, c] = [(await caixaParada(motivo))!, (await caixaParada(criar))!];
       expect(Math.abs(m.y + m.height / 2 - (c.y + c.height / 2))).toBeLessThan(6);
       expect(m.x + m.width).toBeLessThan(c.x);
     }

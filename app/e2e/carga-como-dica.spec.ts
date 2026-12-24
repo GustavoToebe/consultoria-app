@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { AnterioresDoPacote, Carga, DiaDeTreino, PainelAluno, RegistroEnvio, Serie, SessoesConcluidasResponse } from '../src/api/tipos';
 import { abrirSerie, fixarHoje, linhaFechada, sessaoDeAlunoComTreino, sessaoFalsa, fazerSerie } from './aluno';
 import { ALUNO, json, sessao, simularApi } from './api-falsa';
-import { pedirRegistroNasGuias } from './guias-com-registro';
+import { ligarAnotacaoDoAquecimento } from './guias-com-registro';
 
 /**
  * Carga como dica (passo 3 de `docs/planos/execucao-referencia-e-progressao.md`, D1, D2, D4, D5, D6 e D7, 02/11): o campo de
@@ -54,11 +54,11 @@ async function abrir(page: Page, ligada: boolean) {
   sessoes[0]!.exercicios[0] = { ...sessoes[0]!.exercicios[0]!, exercicioId: 'x1', nome: 'Supino de teste', series: [aquecimento(1), aquecimento(2), ws(1), ws(2), ws(3), ws(4)] };
   const base = await sessaoDeAlunoComTreino(page, sessoes);
   const painel = (base['GET /aluno/painel'] as { corpo: PainelAluno }).corpo;
-  pedirRegistroNasGuias(painel.treino);
+  ligarAnotacaoDoAquecimento(base);
   const enviados: RegistroEnvio[] = [];
   const api = await simularApi(page, {
     ...base,
-    ...(ligada ? await sessao(page, ALUNO, { retornoHabilitado: true }) : {}),
+    ...(ligada ? await sessao(page, ALUNO, { retornoHabilitado: true, alunosAnotamAquecimento: true }) : {}),
     'GET /aluno/painel': { corpo: { ...painel, ultimasCargas: { x1: { carga: 60, repeticoes: 7, data: '2026-10-16' } }, ...(ligada ? { anteriores: ANTERIORES } : {}) } },
     'POST /aluno/execucoes/lote': (p, route) => {
       const lote = (p.corpo as { registros: RegistroEnvio[] }).registros;

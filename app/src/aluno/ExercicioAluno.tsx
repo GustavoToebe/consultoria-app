@@ -1,5 +1,5 @@
 import { BookOpen, Play, StickyNotePlus, Trophy } from 'lucide-react-native';
-import { useRef, useState, type ReactNode } from 'react';
+import { Fragment, useRef, useState, type ReactNode } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
 import type { AnteriorDoExercicio, Configuracao, DemonstracaoDoAluno, EtapaRegistrada, ExercicioPlano, OrigemDaReferencia, Serie, UltimaCarga } from '../api/tipos';
@@ -11,13 +11,14 @@ import { cargasPossiveisDoExercicio } from '../dominio/cargasPossiveis';
 
 import { calcularCargasDoExercicio, cargaQueContaComoReferencia, ehSerieDeTrabalho, textoDaOrigem, passoDaCarga, usaCargaDeTrabalho } from '../dominio/cargas';
 import { ehSerieSomenteGuia, papelDe } from '../dominio/metodologia';
+import { InterruptorDoAquecimento } from './InterruptorDoAquecimento';
 import { LinhaSomenteGuia } from './LinhaSomenteGuia';
 import { contagemDoExercicio, seriesDaContagem } from '../dominio/semana';
 import { etapasDaSerie } from '../dominio/etapas';
 import { textosDeExecucao } from '../dominio/execucaoDoExercicio';
 import { aplicarRascunho, type MudancaDoRascunho, type RascunhosDeSerie, type ValoresDoRascunho } from '../dominio/rascunhoDaSerie';
 import type { Recorde } from '../dominio/recordesPessoais';
-import { repeticaoDaAnterior } from '../dominio/repetirSerie';
+import { repeticaoDaAnterior, repeticaoDaUltimaVez } from '../dominio/repetirSerie';
 import { anteriorDaSerie, textoDoAnterior } from '../dominio/seriesAnteriores';
 import { cabecalhoDoExercicio, contaEmBlocos, indiceDaSerieAtiva, placasDaBase, melhorWsDeHoje, metaDaLinhaDaSerie, recordeDaWs, textoDasSeriesFeitas, textoDoRecordeDaWs } from '../dominio/telaDoExercicio';
 import { acompanharPendente, digitarPendente, type ValorPendente } from '../dominio/valorPendente';
@@ -121,6 +122,10 @@ interface Props {
   placasDaPrevia?: { emPlacas: boolean; pesoDaPlacaKg: number | null } | null;
   /** Na prévia: o botão Nota no lugar (desabilitado), quando a tela do aluno o teria ("Concluir treino" ligado). */
   notaNaPrevia?: boolean;
+  /** "Anotar aquecimento e feeder" (`useAnotarAquecimento`; na prévia, o padrão da consultoria): essas séries ganham os campos. */
+  anotarAquecimento?: boolean;
+  /** Muda a escolha do aluno; sem ela (prévia) o interruptor fica desabilitado. */
+  aoAnotarAquecimento?: (ligado: boolean) => void;
   /**
    * Web larga, decidida pela rota com a mesma régua (`exercicio/colunasDoExercicio`): o exercício numa coluna de apoio à
    * esquerda, fixa ao rolar (`topo` da rota, meta com o Histórico e as seções Descanso, Vídeo embutido e "Como fazer"
@@ -224,14 +229,17 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   });
   const progressaoDeHoje = !temCargaManual ? calculadas.find((c) => c.progressao === 'SUBIR_CARGA') : undefined;
   const feita = (uid: string) => !!p.registroDe(uid)?.concluida;
-  // `feitas` (todas as séries) só decide a vibração do último ✓; o contador na tela é `contagem` (D6).
-  const feitas = e.series.filter((s) => feita(s.uid)).length;
   const contagem = contagemDoExercicio(e, feita, p.config.metodologia);
   const guia = (s: Serie) => ehSerieSomenteGuia(s, e, p.config.metodologia);
+  // Aquecimento e feeder: com a anotação desligada só a linha da guia, menos o que já foi marcado, que continua à vista.
+  const soLeitura = (s: Serie) => guia(s) && !p.anotarAquecimento && !feita(s.uid);
+  const primeiraGuia = e.series.findIndex(guia);
+  // A aberta de partida é sempre a de trabalho: a guia abre só com o toque.
   const ativa = indiceDaSerieAtiva(e.series, feita, guia);
-  const registraveis = e.series.filter((s) => !guia(s)).length;
+  // Só decide a vibração do último ✓; a guia em branco nunca é "a que falta".
+  const faltaUma = e.series.filter((s) => !guia(s) && !feita(s.uid)).length === 1;
   // O foco só vale enquanto a série tocada segue pendente: ao marcá-la, a sanfona volta para a primeira não feita.
-  const focada = focoUid ? e.series.findIndex((s) => s.uid === focoUid && !feita(s.uid)) : -1;
+  const focada = focoUid ? e.series.findIndex((s) => s.uid === focoUid && !feita(s.uid) && !soLeitura(s)) : -1;
   const editada = editandoUid ? e.series.findIndex((s) => s.uid === editandoUid && feita(s.uid)) : -1;
   const aberta = editada >= 0 ? editada : focada >= 0 ? focada : ativa;
   const abrirSerie = (uid: string) => { setEditandoUid(null); setFocoUid(uid); };
@@ -299,6 +307,8 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
     </View>
   );
   const seloDoTrabalho = serieDeTrabalho ? selosDaSerie(serieDeTrabalho, p.config.metodologia, preferencias).tipo : null;
+  // Sem carga anterior, as guias em % não têm de onde sair: o bloco vira uma pergunta só, logo antes da primeira delas.
+  const perguntaACarga = p.ultima?.carga == null && e.series.some((s) => guia(s) && s.carga?.modo === 'PERCENTUAL_WS');
   const blocoDaCarga = usaCargaDeTrabalho(e) ? (
     <BlocoDaCargaDeTrabalho
       tipoTrabalho={p.config.tipoTrabalho}
@@ -312,8 +322,10 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
       placas={emPlacas ? { pesoKg: pesoEfetivoDaPlaca(pesoDaPlacaKg), informado: pesoDaPlacaKg != null } : null}
       aoInformarPeso={p.previa ? undefined : escolhaDePlacas.abrirPeso}
       nomeDoExercicio={e.nome}
+      pergunta={perguntaACarga}
     />
   ) : null;
+  const blocoNoTopo = perguntaACarga ? null : blocoDaCarga;
   // Com a academia cadastrada, o equipamento que decide as cargas possíveis (some na prévia, em placas, em cardio e sem carga).
   const equipamento = !p.previa && !semCarga && !cardio && !emPlacas ? <EquipamentoDoExercicio exercicio={e} /> : null;
   const contadas = seriesDaContagem(e, p.config.metodologia);
@@ -352,10 +364,10 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
       ? { valorKg: ajustadoKg, sugestaoKg: kg, pesoKg: pesoDaPlaca, passo, aoMudarKg: (v: number | null) => p.salvarRascunho?.(c.serie.uid, { carga: v, placas: v == null ? null : placasDaBase(v, pesoDaPlaca) }) }
       : undefined;
     const repsTexto = c.sugestaoReps != null ? `${c.sugestaoReps} reps` : metaDaLinhaDaSerie(c.serie);
-    return { ajustado: ajustadoKg != null, ajuste, peso: pesoTexto, reps: repsTexto, origem: textoDaOrigem(c, { metodologia: p.config.metodologia, tipoTrabalho: p.config.tipoTrabalho }), esperaCarga: !semCarga && !cargaIlegivel(c.serie) && c.serie.carga?.modo === 'PERCENTUAL_WS' };
+    return { ajustado: ajustadoKg != null, ajuste, peso: pesoTexto, reps: repsTexto, origem: textoDaOrigem(c, { metodologia: p.config.metodologia, tipoTrabalho: p.config.tipoTrabalho }) };
   };
   const cartoes = calculadas.map((c, i) =>
-    guia(c.serie) ? (
+    soLeitura(c.serie) ? (
       <LinhaSomenteGuia key={c.serie.uid} serie={c.serie} numero={i + 1} tipo={selosDaSerie(c.serie, p.config.metodologia, preferencias).tipo} {...previaDoGuia(c)} />
     ) : cardio ? (
       <CartaoSerieDeCardio
@@ -365,7 +377,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
         feita={feita(c.serie.uid)}
         ativa={i === aberta}
         aoAbrir={() => abrirSerie(c.serie.uid)}
-        ultimaDoExercicio={feitas === registraveis - 1}
+        ultimaDoExercicio={faltaUma && !guia(c.serie)}
         emBlocos={emBlocos}
         aoMarcar={(concluida) => p.aoRegistrar(c.serie.uid, { carga: null, repeticoes: null, concluida })}
       />
@@ -408,10 +420,13 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
         registro={p.registroDe(c.serie.uid)}
         rascunho={p.rascunhoDe?.(c.serie.uid) ?? null}
         salvarRascunho={(m) => p.salvarRascunho?.(c.serie.uid, m)}
-        repetir={i > 0 ? repeticaoDaAnterior(e.series[i - 1], c.serie, p.registroDe(e.series[i - 1]!.uid), semCarga || cargaIlegivel(c.serie), unidade, emPlacas) : null}
-        ultimaDoExercicio={feitas === registraveis - 1}
+        repetir={i > 0 && !guia(c.serie) ? repeticaoDaAnterior(e.series[i - 1], c.serie, p.registroDe(e.series[i - 1]!.uid), semCarga || cargaIlegivel(c.serie), unidade, emPlacas) : null}
+        ultimaDoExercicio={faltaUma && !guia(c.serie)}
         recordes={p.recordes?.[c.serie.uid] ?? null}
-        anterior={anterior(i)}
+        // Na guia, sem nada anotado na última vez não há o que dizer ("Sem registro anterior" soaria como pendência).
+        anterior={guia(c.serie) && !anteriorDaSerie(ultima, e, i) ? null : anterior(i)}
+        guia={guia(c.serie)}
+        repetirUltimaVez={guia(c.serie) ? repeticaoDaUltimaVez(anteriorDaSerie(ultima, e, i), semCarga || cargaIlegivel(c.serie), emPlacas ? pesoEfetivoDaPlaca(pesoDaPlacaKg) : null) : null}
         arredondamentoKg={p.config.arredondamentoKg}
         emPlacas={emPlacas}
         pesoDaPlacaKg={pesoDaPlacaKg}
@@ -419,11 +434,23 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
         cargaExtraAnterior={extraAnterior(i)}
         modalidade={e.modalidade}
         aparelho={aparelhoDaSerie(i)}
-        aoRegistrar={(d) => p.aoRegistrar(c.serie.uid, d)}
+        aoRegistrar={(d) => {
+          // Marcou a guia: abre a próxima guia por fazer, como nas outras séries; sem ela, volta à série de trabalho.
+          if (guia(c.serie) && d.concluida && !feita(c.serie.uid)) setFocoUid(e.series.slice(i + 1).find((s) => guia(s) && !feita(s.uid))?.uid ?? null);
+          p.aoRegistrar(c.serie.uid, d);
+        }}
         aoIniciarPausa={p.aoIniciarPausa}
       />
     ),
   );
+  const series = primeiraGuia < 0 ? cartoes : [
+    ...cartoes.slice(0, primeiraGuia),
+    <Fragment key="antes-das-guias">
+      {perguntaACarga && blocoDaCarga ? <View style={estilos.carga}>{blocoDaCarga}</View> : null}
+      <InterruptorDoAquecimento ligado={!!p.anotarAquecimento} aoMudar={p.previa ? undefined : p.aoAnotarAquecimento} />
+    </Fragment>,
+    ...cartoes.slice(primeiraGuia),
+  ];
   const avisoDeRecorde = recorde && textoDoRecorde ? (
     <View accessible accessibilityRole="summary" accessibilityLabel={`${textoDoRecorde.titulo}: ${textoDoRecorde.detalhe}`}
       style={[estilos.recorde, fundoPintado(pintadoDoRecorde), { borderColor: pintadoDoRecorde.borda }]}>
@@ -448,14 +475,14 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
     const { proximo = null, historico = null, alturaForaDaRolagem } = p.emColunas;
     const c = colunasDoExercicio(area.largura || null, area.faixa, { proximo: !!proximo, historico: !!historico });
     const extras = c?.colunasDosExtras ?? 0;
-    const series = (
+    const colunaDasSeries = (
       <View testID="coluna-das-series" style={estilos.colunaDasSeries}>
         <View style={estilos.exercicio}>
           {equipamento}
-          {blocoDaCarga ? <View style={estilos.carga}>{blocoDaCarga}</View> : null}
+          {blocoNoTopo ? <View style={estilos.carga}>{blocoNoTopo}</View> : null}
           {tituloDasSeries(null)}
           {escolhaDePlacas.linha}
-          <View style={estilos.series}>{cartoes}</View>
+          <View style={estilos.series}>{series}</View>
           {avisoDeRecorde}
         </View>
         {p.emColunas.fim}
@@ -513,10 +540,10 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
             alturaForaDaRolagem={alturaForaDaRolagem}
             rotuloDoApoio="Próximo exercício e histórico"
             idDoApoio="coluna-dos-extras"
-            principal={series}
+            principal={colunaDasSeries}
             apoio={terceira}
           />
-        ) : series}
+        ) : colunaDasSeries}
       />
     );
   }
@@ -534,12 +561,12 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
         {conteudoDoComoFazer}
       </Folha>
       {equipamento}
-      {blocoDaCarga}
+      {blocoNoTopo}
       {tituloDasSeries(p.acaoHistorico)}
 
       {escolhaDePlacas.linha}
       {/* Uma coluna só, na ordem (1, 2, 3...), também no tablet e na prévia: duas colunas liam 1-2 / 3-4. */}
-      <View style={estilos.series}>{cartoes}</View>
+      <View style={estilos.series}>{series}</View>
       {avisoDeRecorde}
     </View>
   );

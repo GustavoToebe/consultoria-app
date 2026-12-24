@@ -22,7 +22,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Memória de aparelhos sincronizada (V237, E1 1C): reenvio não duplica, edição sobre versão antiga vira conflito, a última
+ * Memória de aparelhos sincronizada (V270, E1 1C): reenvio não duplica, edição sobre versão antiga vira conflito, a última
  * montagem segue a ordem da execução, cada aluno só vê os seus e a anonimização apaga. Dados fictícios.
  */
 @AutoConfigureMockMvc

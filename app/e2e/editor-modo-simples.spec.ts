@@ -9,6 +9,7 @@ import {
   painelDeVoltar, paralelasRestPause, radioDoModo, segmentoDoModo, semRolagemHorizontal, supersetDoAvancado, supinoSimples,
 } from './modo-simples.dados';
 import { esperarSelos, linhaDoCabecalho, totaisDoCabecalho, totaisDoResumo } from './selosDeContagem';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Modo Simples do editor de treino como lista única (`docs/planos/modo-simples-lista-unica.md`, antes
@@ -52,8 +53,8 @@ async function cortados(alvo: Locator) {
 async function arrastar(page: Page, alca: Locator, alvo: Locator) {
   await alca.scrollIntoViewIfNeeded();
   await page.waitForTimeout(400);
-  const de = (await alca.boundingBox())!;
-  const y = (await alvo.boundingBox())!.y + 4;
+  const de = (await caixaParada(alca))!;
+  const y = (await caixaParada(alvo))!.y + 4;
   const x = de.x + de.width / 2;
   const y0 = de.y + de.height / 2;
   await page.mouse.move(x, y0);
@@ -543,9 +544,9 @@ test('largura: 1280 com carga e RIR na linha sem corte e o ⓘ inteiro na janela
   await expect(pesada.getByText('RIR 0 (Falha)', { exact: true })).toBeVisible();
   expect(await cortados(pesada)).toEqual([]);
   // Na linha do PC: os três campos ao lado do nome, dentro da linha.
-  const caixa = (await pesada.boundingBox())!;
+  const caixa = (await caixaParada(pesada))!;
   for (const campo of ['Séries', 'Repetições', 'Descanso'] as const) {
-    const b = (await controle(pesada, campo).boundingBox())!;
+    const b = (await caixaParada(controle(pesada, campo)))!;
     expect(b.x + b.width).toBeLessThanOrEqual(caixa.x + caixa.width + 1);
     expect(b.y + b.height).toBeLessThanOrEqual(caixa.y + caixa.height + 1);
   }
@@ -553,7 +554,7 @@ test('largura: 1280 com carga e RIR na linha sem corte e o ⓘ inteiro na janela
   await pesada.getByRole('button', { name: 'Sobre o RIR', exact: true }).click();
   const balao = page.getByText(/^RIR é quantas repetições você ainda conseguiria fazer/).last();
   await expect(balao).toBeVisible();
-  const b = (await balao.boundingBox())!;
+  const b = (await caixaParada(balao))!;
   expect(b.x).toBeGreaterThanOrEqual(0);
   expect(b.x + b.width).toBeLessThanOrEqual(1280);
   await page.keyboard.press('Escape');
@@ -564,12 +565,12 @@ test('largura: 1280 com carga e RIR na linha sem corte e o ⓘ inteiro na janela
   for (const nome of ['Supino reto', 'Crucifixo', 'Crucifixo com carga']) {
     const linha = linhaSimples(page, nome);
     await linha.scrollIntoViewIfNeeded();
-    const nomeDaLinha = (await linha.getByText(nome, { exact: true }).first().boundingBox())!;
+    const nomeDaLinha = (await caixaParada(linha.getByText(nome, { exact: true }).first()))!;
     for (const campo of ['Séries', 'Repetições', 'Descanso'] as const) {
       const botao = controle(linha, campo);
       await botao.scrollIntoViewIfNeeded();
       await expect(botao).toBeVisible();
-      const c = (await botao.boundingBox())!;
+      const c = (await caixaParada(botao))!;
       expect(c.x).toBeGreaterThanOrEqual(0);
       expect(c.x + c.width).toBeLessThanOrEqual(390);
       expect(c.height).toBeGreaterThanOrEqual(44);

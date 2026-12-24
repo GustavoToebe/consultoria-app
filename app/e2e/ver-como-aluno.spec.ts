@@ -4,6 +4,7 @@ import type { ConteudoDieta, ConteudoTreino, FatoresDoAlimento, PlanoDetalhe, Pl
 import { exercicio, serie, sessao as sessaoDeTreino } from '../src/dominio/exemplosDeTreino.apoioTeste';
 import { erroApi, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { tocarNaBarra } from './barra-do-editor-apoio';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * "Ver como o aluno" (C34, plano `ver-como-aluno`): o botão da barra do editor abre a Folha com a prévia só de leitura,
@@ -373,9 +374,9 @@ for (const largura of [390, 1280]) {
     const botao = page.getByRole('button', { name: 'Ver como o aluno', exact: true });
     await expect(botao).toHaveCount(1);
     // No PC, na faixa do título (cabeçalho único); no celular, o olho na barra do modelo, que não passa da tela.
-    const caixa = (await botao.boundingBox())!;
+    const caixa = (await caixaParada(botao))!;
     if (largura >= 1280) {
-      const titulo = (await page.getByRole('heading', { level: 1 }).boundingBox())!;
+      const titulo = (await caixaParada(page.getByRole('heading', { level: 1 })))!;
       expect(Math.abs((caixa.y + caixa.height / 2) - (titulo.y + titulo.height / 2))).toBeLessThan(40);
     }
     expect(caixa.x + caixa.width).toBeLessThanOrEqual(largura);

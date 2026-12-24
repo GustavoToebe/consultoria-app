@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /** Itens de navegação são links de verdade na web: botão direito e Ctrl+clique abrem em nova guia. Só dados fictícios. */
 const ID = 'f0000000-0000-4000-8000-000000000001';
@@ -181,7 +182,7 @@ test('no editor de modelo de treino (tema escuro, menu minimizado): hover, cliqu
   await expect(menu.getByRole('menu')).toHaveCount(0);
   await grupo('Vendas').hover();
   await conferirAbertoEVisivel('Vendas');
-  const caixaIconeVendas = (await grupo('Vendas').boundingBox())!;
+  const caixaIconeVendas = (await caixaParada(grupo('Vendas')))!;
   await page.mouse.move(caixaIconeVendas.x + caixaIconeVendas.width + 8, caixaIconeVendas.y + caixaIconeVendas.height / 2);
   await page.waitForTimeout(260);
   await conferirAbertoEVisivel('Vendas');
@@ -195,9 +196,9 @@ test('no editor de modelo de treino (tema escuro, menu minimizado): hover, cliqu
   await expect(menu.getByRole('menu')).toHaveCount(0);
   await grupo('Vendas').hover();
   await conferirAbertoEVisivel('Vendas');
-  const caixaVendasHover = (await grupo('Vendas').boundingBox())!;
+  const caixaVendasHover = (await caixaParada(grupo('Vendas')))!;
   const ultimoItemVendas = submenu('Vendas').getByRole('menuitem').last();
-  const caixaUltimoVendas = (await ultimoItemVendas.boundingBox())!;
+  const caixaUltimoVendas = (await caixaParada(ultimoItemVendas))!;
   await page.mouse.move(caixaVendasHover.x + caixaVendasHover.width / 2, caixaVendasHover.y + caixaVendasHover.height / 2);
   await page.mouse.move(caixaUltimoVendas.x + caixaUltimoVendas.width / 2, caixaUltimoVendas.y + caixaUltimoVendas.height / 2, { steps: 20 });
   await conferirAbertoEVisivel('Vendas');
@@ -209,9 +210,9 @@ test('no editor de modelo de treino (tema escuro, menu minimizado): hover, cliqu
   await expect(menu.getByRole('menu')).toHaveCount(0);
   await grupo('Gestão').hover();
   await conferirAbertoEVisivel('Gestão');
-  const caixaConfig = (await grupo('Gestão').boundingBox())!;
+  const caixaConfig = (await caixaParada(grupo('Gestão')))!;
   const primeiroItemConfig = submenu('Gestão').getByRole('menuitem').first();
-  const caixaPrimeiroConfig = (await primeiroItemConfig.boundingBox())!;
+  const caixaPrimeiroConfig = (await caixaParada(primeiroItemConfig))!;
   await page.mouse.move(caixaConfig.x + caixaConfig.width / 2, caixaConfig.y + caixaConfig.height / 2);
   await page.mouse.move(caixaPrimeiroConfig.x + caixaPrimeiroConfig.width / 2, caixaPrimeiroConfig.y + caixaPrimeiroConfig.height / 2, { steps: 20 });
   await conferirAbertoEVisivel('Gestão');
@@ -223,9 +224,9 @@ test('no editor de modelo de treino (tema escuro, menu minimizado): hover, cliqu
   await expect(menu.getByRole('menu')).toHaveCount(0);
   await grupo('Gestão').click();
   await conferirAbertoEVisivel('Gestão');
-  const caixaGestaoClique = (await grupo('Gestão').boundingBox())!;
+  const caixaGestaoClique = (await caixaParada(grupo('Gestão')))!;
   const ultimoDestino = submenu('Gestão').getByRole('menuitem').last();
-  const caixaUltimoDestino = (await ultimoDestino.boundingBox())!;
+  const caixaUltimoDestino = (await caixaParada(ultimoDestino))!;
   await page.mouse.move(caixaGestaoClique.x + caixaGestaoClique.width / 2, caixaGestaoClique.y + caixaGestaoClique.height / 2);
   await page.mouse.move(caixaUltimoDestino.x + caixaUltimoDestino.width / 2, caixaUltimoDestino.y + caixaUltimoDestino.height / 2, { steps: 20 });
   await conferirAbertoEVisivel('Gestão');
