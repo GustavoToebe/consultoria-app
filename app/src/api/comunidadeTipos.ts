@@ -1,5 +1,5 @@
-import type { FaceDoEmblema, PatenteDoAluno } from './gamificacaoTipos';
-import type { RedeDaConsultoria } from './tipos';
+import type { FaceDoEmblema, MolduraDaTemporada, PatenteDoAluno, TemporadaDoHistorico } from './gamificacaoTipos';
+import type { IniciarVideoRequest, RedeDaConsultoria } from './tipos';
 
 
 /**
@@ -254,6 +254,10 @@ export interface PerfilDaComunidade {
   treinosConcluidos?: number;
   /** Ausente com a gamificação desligada. Nunca vem XP nem extrato de outro aluno. */
   patente?: PatenteDoAluno;
+  /** Os ranks das temporadas passadas, da mais nova para a mais antiga, sem XP; ausente sem nenhuma. */
+  temporadas?: Pick<TemporadaDoHistorico, 'codigo' | 'nome' | 'rank'>[];
+  /** O rank da temporada anterior como moldura, no lugar de `moldura`; ausente se o colega não a usa. */
+  molduraDaTemporada?: Omit<MolduraDaTemporada, 'emUso'>;
   conquistas?: ConquistaDoColega[];
   destaques?: DestaqueDoColega[];
   cor?: string;
@@ -264,6 +268,8 @@ export interface PerfilDaComunidade {
   recordes?: RecordeDoColega[];
   /** V129: as redes do colega, só quando ele ligou a opção em Meus dados e o perfil não está reservado (formato em `redesNaComunidade`). */
   redes?: RedesDoColega;
+  /** Medalhas de campeonato; ausente quando não há ou o perfil está reservado para quem vê. */
+  medalhas?: MedalhaDoCampeonato[];
 }
 
 /** Colega na lista (`GET /aluno/comunidade/perfis`): só quem não reservou o perfil, `nome` já montado pela escolha dele. Sem cor nem moldura. */
@@ -297,10 +303,16 @@ export type RedesDoColega = Partial<Record<Exclude<RedeDaConsultoria, 'x' | 'sit
 
 // ---- Desafios (`DesafiosController`) ----
 
-export type SituacaoDoDesafio = 'RASCUNHO' | 'AGENDADO' | 'EM_ANDAMENTO' | 'PROVISORIO' | 'ENCERRADO' | 'CANCELADO';
+export type SituacaoDoDesafio = 'RASCUNHO' | 'AGENDADO' | 'EM_ANDAMENTO' | 'EM_VALIDACAO' | 'PROVISORIO' | 'ENCERRADO' | 'CANCELADO';
 
-/** `voce`: a linha é de quem pediu (só no aluno). */
-export interface ColocadoNoDesafio { posicao: number; nome: string; treinos: number; voce: boolean }
+/** `CONSTANCIA` (o desafio de hoje) ou `MARCA` (campeonato de marca com vídeo). */
+export type TipoDoDesafio = 'CONSTANCIA' | 'MARCA';
+
+/** `voce`: a linha é de quem pediu (só no aluno). Os campos de marca vêm só no campeonato de marca. */
+export interface ColocadoNoDesafio {
+  posicao: number; nome: string; treinos: number | null; voce: boolean;
+  cargaKg?: number; repeticoes?: number; categoria?: CategoriaDaMedalha; posicaoCategoria?: number; videoTentativaId?: string;
+}
 
 /** Treino fora do placar por não haver o horário da conclusão (registro antigo); a equipe confere. */
 export interface TreinoParaConferir { nome: string; data: string }
@@ -312,9 +324,58 @@ export interface Desafio {
   placar: ColocadoNoDesafio[]; premioEntregueEm: string | null; revisao: string | null;
   /** Sempre vazio para o aluno. */
   paraConferir: TreinoParaConferir[];
+  tipo: TipoDoDesafio;
+  /** Campos abaixo só no campeonato de marca; `paraValidar` e `semSexo` só para a equipe, e os três de aluno só para o aluno. */
+  marca?: MarcaDoDesafio; podeParticipar?: boolean; mostrarVideo?: boolean; minhasTentativas?: TentativaDoCampeonato[];
+  paraValidar?: number; semSexo?: number;
 }
 
-/** `podId` nulo = todos os alunos. */
+/** `podId` nulo = todos os alunos. Sem `tipo` = `CONSTANCIA`; os campos de marca só valem com `tipo: 'MARCA'`. */
 export interface DesafioPedido {
   titulo: string; descricao: string; premio: string; empate: string; inicio: string | null; fim: string | null; podId: string | null;
+  tipo?: TipoDoDesafio; exercicioId?: string | null; criterio?: CriterioDaMarca | null; cargaDefinidaKg?: number | null;
+  tentativasMaximas?: number | null; placarEscondido?: boolean; separaPorSexo?: boolean;
 }
+
+// ---- Campeonato de marca (`DesafiosController`, `AlunoComunidadeController`, V245 e V246) ----
+
+/** `CARGA` = maior carga; `REPETICOES` = mais repetições com `cargaDefinidaKg` (0 = peso corporal). */
+export type CriterioDaMarca = 'CARGA' | 'REPETICOES';
+
+export interface MarcaDoDesafio {
+  exercicioId: string; exercicioNome: string; criterio: CriterioDaMarca; cargaDefinidaKg: number | null;
+  tentativasMaximas: number; placarEscondido: boolean; separaPorSexo: boolean;
+}
+
+/** `ENVIANDO` (ainda sobe o vídeo), `AGUARDANDO` (para validar), `VALIDADA` ou `RECUSADA`. */
+export type SituacaoDaTentativa = 'ENVIANDO' | 'AGUARDANDO' | 'VALIDADA' | 'RECUSADA';
+
+/** O que o aluno enviou fica; a correção (`cargaValidadaKg`, `repeticoesValidadas`) vem nas validadas. */
+export interface TentativaDoCampeonato {
+  id: string; situacao: SituacaoDaTentativa; cargaKg: number; repeticoes: number; cargaValidadaKg: number | null;
+  repeticoesValidadas: number | null; motivo: string | null; observacao: string | null; enviadaEm: string; decididaEm: string | null;
+  temVideo: boolean;
+}
+
+/** Uma tentativa na fila "Para validar". `lesaoAtiva` só para quem lê dado sensível (ausente para os demais). */
+export interface TentativaParaValidar {
+  id: string; desafioId: string; titulo: string; regras: string; exercicioNome: string; criterio: CriterioDaMarca;
+  cargaDefinidaKg: number | null; alunoId: string; alunoNome: string; cargaKg: number; repeticoes: number; enviadaEm: string;
+  lesaoAtiva?: boolean; anteriores: TentativaDoCampeonato[];
+}
+
+/** `total` é o contador âmbar e o do Início. */
+export interface FilaDeValidacao { total: number; itens: TentativaParaValidar[] }
+
+/** Envio da tentativa; `video` nulo = sem vídeo. O vídeo vai depois, direto ao bucket (`IniciarVideoResponse`). */
+export interface EnvioDeTentativa { cargaKg: number; repeticoes: number; video?: IniciarVideoRequest | null }
+
+/** Corrigir e validar: campo ausente = como o aluno enviou. */
+export interface CorrecaoDeTentativa { cargaKg?: number; repeticoes?: number }
+
+export interface RecusaDeTentativa { motivo: string; observacao?: string | null }
+
+/** Medalha de campeonato; `GERAL`, `MASCULINO` ou `FEMININO`. */
+export type CategoriaDaMedalha = 'GERAL' | 'MASCULINO' | 'FEMININO';
+
+export interface MedalhaDoCampeonato { titulo: string; data: string; posicao: number; categoria: CategoriaDaMedalha }

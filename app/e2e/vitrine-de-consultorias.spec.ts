@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { ItemDaVitrine, ItemDoMarketplace, LojaDoMarketplace, MarketplaceResposta, PaginaDaVitrine } from '../src/api/vitrineTipos';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { pngDeCor } from './imagens-falsas';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Vitrine de consultorias (F3.2 de `docs/planos/vitrine-e-loja.md`): a tela pública `/consultorias` (pronta, uma só, "Carregar
@@ -80,8 +81,8 @@ for (const largura of [390, 1280]) {
       await expect(page.getByTestId(`consultoria-${CEDRO.codigo}`).getByText(/Mais \d+ ite/)).toHaveCount(0);
       const ver = page.getByRole('link', { name: 'Ver página de Equipe Aurora' });
       await expect(ver).toHaveAttribute('href', `/loja/${AURORA.codigo}`);
-      expect((await ver.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-      const [a, b] = await Promise.all([AURORA, BRISA].map(async (l) => (await page.getByTestId(`consultoria-${l.codigo}`).boundingBox())!));
+      expect((await caixaParada(ver))!.height).toBeGreaterThanOrEqual(44);
+      const [a, b] = await Promise.all([AURORA, BRISA].map(async (l) => (await caixaParada(page.getByTestId(`consultoria-${l.codigo}`)))!));
       if (largura === 1280) {
         // Duas colunas, cartões da mesma linha com a mesma altura.
         expect(Math.abs(a.y - b.y)).toBeLessThan(2);

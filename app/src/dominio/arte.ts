@@ -1,0 +1,140 @@
+import type { Fonte } from '../api/tipos';
+import dados from './largurasDasFontes.json';
+
+/**
+ * Descrição de uma imagem para redes sociais, igual ao pacote `arte` da API: medidas, fundo e elementos na ordem do desenho.
+ * A prévia (`arte/PreviaDaArte`) desenha esta descrição na tela e o servidor (`RenderizadorDeArte`) desenha a mesma no JPEG;
+ * `paridade-arte/arte-casos.json` trava os dois. Medidas em px do arquivo; cores em `#RRGGBB` (cor de arquivo, não de tela).
+ */
+export type FormatoDaArte = 'QUADRADO' | 'FEED' | 'STORIES';
+/** `TEXTO` é a letra do app; as outras são as do nome da consultoria. */
+export type FonteDaArte = Fonte | 'TEXTO';
+
+export const LARGURA_DA_ARTE = 1080;
+export const ALTURAS: Record<FormatoDaArte, number> = { QUADRADO: 1080, FEED: 1350, STORIES: 1920 };
+export const FORMATOS_DA_ARTE: readonly FormatoDaArte[] = ['QUADRADO', 'FEED', 'STORIES'];
+
+export interface Retangulo {
+  x: number;
+  y: number;
+  largura: number;
+  altura: number;
+}
+
+export type ElementoDaArte =
+  | { tipo: 'forma'; lugar: Retangulo; cor: string; raio: number }
+  | { tipo: 'foto'; lugar: Retangulo; raio: number; indice: number }
+  | { tipo: 'logo'; lugar: Retangulo }
+  | TextoDaArte;
+
+/** Centralizado: o maior tamanho entre `minimo` e `maximo` que cabe em até `linhas`. */
+export interface TextoDaArte {
+  tipo: 'texto';
+  lugar: Retangulo;
+  texto: string;
+  fonte: FonteDaArte;
+  cor: string;
+  maximo: number;
+  minimo: number;
+  linhas: number;
+}
+
+export interface Arte {
+  largura: number;
+  altura: number;
+  fundo: string;
+  elementos: ElementoDaArte[];
+}
+
+/** `base` é a linha de base, em px da arte. `cortado`: nem no menor tamanho coube, e o fim virou reticências. */
+export interface TextoAjustado {
+  tamanho: number;
+  linhas: { texto: string; base: number }[];
+  cortado: boolean;
+}
+
+const ENTRELINHA = 115;
+const PASSO = 2;
+const RETICENCIAS = '…';
+
+const posicoes = new Map([...dados.caracteres].map((c, i) => [c, i]));
+const fontes: Record<FonteDaArte, { capitular: number; larguras: number[] }> = dados.fontes;
+
+function larguraDaLetra(letra: string, fonte: FonteDaArte): number {
+  const i = posicoes.get(letra);
+  return i === undefined ? 0 : fontes[fonte].larguras[i];
+}
+
+/** Largura do texto em milésimos do tamanho da fonte (sem kerning, como no arquivo). */
+export function larguraDoTexto(texto: string, fonte: FonteDaArte): number {
+  let soma = 0;
+  for (const letra of texto) soma += larguraDaLetra(letra, fonte);
+  return soma;
+}
+
+/** Toda letra existe na fonte (emoji e outros alfabetos, não). */
+export function escreveNaFonte(texto: string, fonte: FonteDaArte): boolean {
+  return [...texto].every((letra) => larguraDaLetra(letra, fonte) > 0);
+}
+
+/** Espaços repetidos, quebras de linha e o espaço rígido viram um espaço só. */
+export function limparTexto(texto: string): string {
+  return texto.replace(/[\s\u00a0]+/g, ' ').trim();
+}
+
+const cabe = (linha: string, t: TextoDaArte, tamanho: number) => larguraDoTexto(linha, t.fonte) * tamanho <= t.lugar.largura * 1000;
+
+/** Linhas cheias da esquerda para a direita; `null` se uma palavra sozinha não cabe. */
+function quebrar(palavras: readonly string[], t: TextoDaArte, tamanho: number): string[] | null {
+  const linhas: string[] = [];
+  let atual = '';
+  for (const palavra of palavras) {
+    if (!cabe(palavra, t, tamanho)) return null;
+    const junta = atual ? `${atual} ${palavra}` : palavra;
+    if (cabe(junta, t, tamanho)) atual = junta;
+    else {
+      linhas.push(atual);
+      atual = palavra;
+    }
+  }
+  return [...linhas, atual];
+}
+
+/** No menor tamanho: as linhas que cabem, e na última o que cabe com reticências. */
+function cortar(palavras: readonly string[], t: TextoDaArte): string[] {
+  const maximo = Math.max(1, Math.min(t.linhas, Math.floor((t.lugar.altura * 100) / (t.minimo * ENTRELINHA))));
+  const linhas: string[] = [];
+  let i = 0;
+  while (linhas.length < maximo - 1 && i < palavras.length && cabe(palavras[i], t, t.minimo)) {
+    let linha = palavras[i++];
+    while (i < palavras.length && cabe(`${linha} ${palavras[i]}`, t, t.minimo)) linha += ` ${palavras[i++]}`;
+    linhas.push(linha);
+  }
+  let resto = palavras.slice(i).join(' ');
+  while (resto && !cabe(resto + RETICENCIAS, t, t.minimo)) resto = resto.slice(0, -1).trimEnd();
+  return [...linhas, resto + RETICENCIAS];
+}
+
+/** Onde cada linha sai: a mesma conta de `TextoDaArte.ajustar` no servidor. */
+export function ajustarTexto(t: TextoDaArte): TextoAjustado {
+  const palavras = limparTexto(t.texto).split(' ');
+  let tamanho = t.maximo;
+  let linhas: string[] | null = null;
+  for (; tamanho >= t.minimo; tamanho -= PASSO) {
+    linhas = quebrar(palavras, t, tamanho);
+    if (linhas && linhas.length <= t.linhas && linhas.length * tamanho * ENTRELINHA <= t.lugar.altura * 100) break;
+    linhas = null;
+  }
+  const cortado = linhas === null;
+  const prontas = linhas ?? cortar(palavras, t);
+  if (cortado) tamanho = t.minimo;
+  const alturaDaLinha = (tamanho * ENTRELINHA) / 100;
+  const topo = t.lugar.y + (t.lugar.altura - prontas.length * alturaDaLinha) / 2;
+  const ateABase = alturaDaLinha / 2 + (fontes[t.fonte].capitular * tamanho) / 2000;
+  return { tamanho, linhas: prontas.map((texto, i) => ({ texto, base: topo + i * alturaDaLinha + ateABase })), cortado };
+}
+
+/** Os lugares das fotos, na ordem dos índices. */
+export function lugaresDasFotos(arte: Arte): Retangulo[] {
+  return arte.elementos.flatMap((e) => (e.tipo === 'foto' ? [e] : [])).sort((a, b) => a.indice - b.indice).map((e) => e.lugar);
+}

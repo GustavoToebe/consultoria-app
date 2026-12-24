@@ -1,0 +1,208 @@
+package br.com.treinos.api.posts;
+
+import br.com.plataforma.comum.web.ApiError;
+import br.com.plataforma.comum.web.ConflictException;
+import br.com.treinos.api.auditoria.Auditoria;
+import br.com.treinos.api.auth.LimiteTentativas;
+import br.com.treinos.api.consultoria.ConsultoriaRepository;
+import br.com.treinos.api.fotos.FotoException;
+import br.com.treinos.api.fotos.JpegSemMetadados;
+import br.com.treinos.api.posts.PostDtos.PostRequest;
+import br.com.treinos.api.posts.PostDtos.PostResponse;
+import br.com.treinos.api.posts.PostDtos.PostResumo;
+import br.com.treinos.api.tenant.TenantContext;
+import br.com.treinos.api.web.Exigir;
+import br.com.treinos.api.web.NaoEncontradoException;
+import br.com.treinos.api.web.ValidacaoException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Rascunhos de post da consultoria e as imagens deles ({@code POST_ALTERAR}, conferida na rota). Post de outra consultoria some
+ * pelo filtro do tenant (404). Salvar e apagar levam a {@code versao} (409 {@code CONFLITO_EDICAO}). Nada aqui publica em rede
+ * social. A auditoria leva um resumo fixo, nunca o texto do post.
+ */
+@Service
+public class PostsService {
+
+    static final int POSTS = 100;
+    static final int IMAGENS_POR_POST = 30;
+    static final int IMAGENS_POR_DIA = 100;
+    static final int IMAGENS_POR_CONSULTORIA = 300;
+    static final int BYTES_DA_IMAGEM = 700_000;
+    static final int LADO_DA_IMAGEM = 1920;
+    private static final Duration ATE_APAGAR = Duration.ofDays(1);
+    private static final String ENTIDADE = "POST_EDITORIAL";
+
+    private final PostEditorialRepository posts;
+    private final PostImagemRepository imagens;
+    private final ConsultoriaRepository consultorias;
+    private final LimiteTentativas limite;
+    private final Auditoria auditoria;
+    private final JsonMapper json;
+
+    public PostsService(PostEditorialRepository posts, PostImagemRepository imagens, ConsultoriaRepository consultorias,
+                        LimiteTentativas limite, Auditoria auditoria, JsonMapper json) {
+        this.posts = posts;
+        this.imagens = imagens;
+        this.consultorias = consultorias;
+        this.limite = limite;
+        this.auditoria = auditoria;
+        this.json = json;
+    }
+
+    /** Do mais recente para o mais antigo. Cabe numa resposta: o teto é {@link #POSTS}. */
+    @Transactional(readOnly = true)
+    public List<PostResumo> listar() {
+        return posts.todos().stream().map(p -> {
+            DocumentoDoPost d = documento(p);
+            return new PostResumo(p.getId(), p.getTitulo(), d.paginas().size(), new DocumentoDoPost(d.formato(), d.fonte(), d.cores(),
+                    d.comMarca(), d.paginas().subList(0, 1)), p.getAtualizadoEm(), p.getVersao());
+        }).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public PostResponse buscar(UUID id) {
+        return resposta(posts.findById(id).orElseThrow(PostsService::naoEncontrado));
+    }
+
+    /** Trava a consultoria: dois pedidos juntos não passam do teto. */
+    @Transactional
+    public PostResponse criar(PostRequest r) {
+        ValidacaoDoPost.Valido v = comJson(ValidacaoDoPost.validar(r));
+        conferirImagens(v.documento(), Set.of());
+        Exigir.existe(consultorias.travar(TenantContext.get()), () -> new NaoEncontradoException("Consultoria não encontrada."));
+        if (posts.count() >= POSTS) {
+            throw new ConflictException("A consultoria pode guardar até " + POSTS + " posts. Apague um antes.", "POSTS_LIMITE");
+        }
+        PostEditorial post = posts.saveAndFlush(new PostEditorial(v));
+        auditoria.registrarEvento("POST_EDITORIAL_CRIADO", ENTIDADE, post.getId(), "Criou um post.");
+        return resposta(post);
+    }
+
+    /** Ordem das recusas: 404, 409 de versão, 422. */
+    @Transactional
+    public PostResponse alterar(UUID id, PostRequest r) {
+        PostEditorial post = travado(id);
+        exigirVersao(post, r.versao());
+        ValidacaoDoPost.Valido v = comJson(ValidacaoDoPost.validar(r));
+        Set<UUID> usadas = conferirImagens(v.documento(), new HashSet<>(imagens.idsDoPost(id)));
+        post.alterar(v);
+        posts.saveAndFlush(post);
+        // "not in ()" não é SQL válido: um id que nenhuma imagem tem faz o papel da lista vazia.
+        imagens.apagarSemUso(id, usadas.isEmpty() ? Set.of(id) : usadas, Instant.now().minus(ATE_APAGAR));
+        auditoria.registrarEvento("POST_EDITORIAL_ALTERADO", ENTIDADE, id, "Alterou um post.");
+        return resposta(post);
+    }
+
+    @Transactional
+    public void excluir(UUID id, Long versao) {
+        PostEditorial post = travado(id);
+        exigirVersao(post, versao);
+        posts.delete(post);
+        posts.flush();
+        auditoria.registrarEvento("POST_EDITORIAL_EXCLUIDO", ENTIDADE, id, "Excluiu um post.");
+    }
+
+    /** Guarda a imagem no post; ela só aparece quando o rascunho salvo apontar para ela. */
+    @Transactional
+    public UUID enviarImagem(UUID id, byte[] recebido) {
+        Exigir.existe(posts.buscarParaAlterar(id), PostsService::naoEncontrado);
+        byte[] jpeg = limpar(recebido);
+        if (imagens.idsDoPost(id).size() >= IMAGENS_POR_POST) {
+            throw PostException.imagensDemais(IMAGENS_POR_POST);
+        }
+        // Trava a consultoria: envios juntos em posts diferentes não passam do teto.
+        Exigir.existe(consultorias.travar(TenantContext.get()), () -> new NaoEncontradoException("Consultoria não encontrada."));
+        if (imagens.count() >= IMAGENS_POR_CONSULTORIA) {
+            throw PostException.imagensDaConsultoria(IMAGENS_POR_CONSULTORIA);
+        }
+        if (!limite.imagemDePostCabe(Objects.requireNonNull(TenantContext.get()), IMAGENS_POR_DIA)) {
+            throw FotoException.limiteDoDia();
+        }
+        return imagens.saveAndFlush(new PostImagem(id, jpeg)).getId();
+    }
+
+    @Transactional(readOnly = true)
+    public byte[] lerImagem(UUID id, UUID imagemId) {
+        return imagens.doPost(id, imagemId).map(PostImagem::getJpeg)
+                .orElseThrow(() -> new NaoEncontradoException("Imagem não encontrada."));
+    }
+
+    DocumentoDoPost documento(PostEditorial post) {
+        return json.readValue(post.getDocumento(), DocumentoDoPost.class);
+    }
+
+    private ValidacaoDoPost.Valido comJson(ValidacaoDoPost.Valido v) {
+        return v.comJson(json.writeValueAsString(v.documento()));
+    }
+
+    private PostResponse resposta(PostEditorial p) {
+        return new PostResponse(p.getId(), p.getTitulo(), p.getObjetivo(), p.getPublico(), p.getLegenda(), documento(p),
+                p.getAtualizadoEm(), p.getVersao());
+    }
+
+    /** Toda imagem usada é do próprio post: nem de outro, nem de outra consultoria. Devolve as usadas. */
+    private static Set<UUID> conferirImagens(DocumentoDoPost d, Set<UUID> doPost) {
+        Set<UUID> usadas = new HashSet<>();
+        List<ApiError.FieldError> erros = new ArrayList<>();
+        for (int i = 0; i < d.paginas().size(); i++) {
+            UUID imagem = d.paginas().get(i).imagemId();
+            if (imagem == null) {
+                continue;
+            }
+            usadas.add(imagem);
+            if (!doPost.contains(imagem)) {
+                erros.add(new ApiError.FieldError("documento.paginas[" + i + "].imagemId", "Envie a imagem de novo."));
+            }
+        }
+        if (!erros.isEmpty()) {
+            throw new ValidacaoException("Uma das imagens não está mais no post.", "POST_INVALIDO", erros);
+        }
+        return usadas;
+    }
+
+    private PostEditorial travado(UUID id) {
+        return posts.buscarParaAlterar(id).orElseThrow(PostsService::naoEncontrado);
+    }
+
+    private static void exigirVersao(PostEditorial post, Long versao) {
+        if (versao == null || !versao.equals(post.getVersao())) {
+            throw new ConflictException("Este post foi alterado em outro aparelho ou por outra pessoa.", "CONFLITO_EDICAO");
+        }
+    }
+
+    static NaoEncontradoException naoEncontrado() {
+        return new NaoEncontradoException("Post não encontrado.");
+    }
+
+    private static byte[] limpar(byte[] recebido) {
+        if (recebido == null || recebido.length == 0) {
+            throw FotoException.invalida();
+        }
+        if (recebido.length > BYTES_DA_IMAGEM) {
+            throw FotoException.grandeDemais();
+        }
+        byte[] jpeg;
+        try {
+            jpeg = JpegSemMetadados.limpar(recebido, LADO_DA_IMAGEM);
+        } catch (IllegalArgumentException e) {
+            throw FotoException.invalida();
+        }
+        // CMYK e varreduras demais custam caro (ou falham) só na hora de desenhar: recusa já no envio.
+        if (JpegSemMetadados.componentes(jpeg) == 4 || JpegSemMetadados.varreduras(jpeg) > JpegSemMetadados.VARREDURAS_MAXIMAS) {
+            throw FotoException.invalida();
+        }
+        return jpeg;
+    }
+}

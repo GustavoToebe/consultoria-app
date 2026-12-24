@@ -70,7 +70,7 @@ public class SessaoConcluida {
     @Column(name = "criado_em", nullable = false, insertable = false, updatable = false)
     private Instant criadoEm;
 
-    /** Instante em que o servidor gravou a última mudança; o da conclusão é o da transição (V236). Só leitura. */
+    /** Instante em que o servidor gravou a última mudança; o da conclusão é o da transição (V260). Só leitura. */
     @Column(name = "atualizado_em", nullable = false, insertable = false, updatable = false)
     private Instant atualizadoEm;
 

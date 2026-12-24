@@ -27,7 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * V218/V219: desafios da comunidade. Sete alunos fictícios com acesso; as sessões concluídas são gravadas direto (o que vale é a
- * sessão e a transição dela, V236), sobre a versão publicada de um treino de teste.
+ * sessão e a transição dela, V260), sobre a versão publicada de um treino de teste.
  */
 @AutoConfigureMockMvc
 class DesafiosIntegrationTest extends AbstractIntegrationTest {
@@ -283,7 +283,7 @@ class DesafiosIntegrationTest extends AbstractIntegrationTest {
         aderir(0, id, hoje.minusDays(12));
         aderir(1, id, hoje.minusDays(12));
         Instant corte = terminado(id);
-        // Registros anteriores à V236: só se sabe a última gravação. Antes do corte prova a conclusão; depois, não.
+        // Registros anteriores à V260: só se sabe a última gravação. Antes do corte prova a conclusão; depois, não.
         transicao(linha(0, versao, UUID.randomUUID(), hoje.minusDays(7), true, false, corte.minusSeconds(9000),
                 corte.minusSeconds(60)), corte.minusSeconds(60), false);
         LocalDate duvidoso = hoje.minusDays(6);
@@ -400,7 +400,7 @@ class DesafiosIntegrationTest extends AbstractIntegrationTest {
         JsonNode fechado = equipe(id);
         assertThat(fechado.get("situacao").asString()).isEqualTo("ENCERRADO");
         assertThat(placar(fechado)).containsExactly("1 Ana Alfa Fictício 1", "2 Bia Beta Fictício 0");
-        assertThat(contar("select count(*) from comunidade_mural_post where texto like 'O desafio %' and consultoria_id = "
+        assertThat(contar("select count(*) from comunidade_mural_post where texto like 'O campeonato %' and consultoria_id = "
                 + "(select consultoria_id from aluno where id = ?)", alunos.getFirst())).isEqualTo(1);
         assertThat(contar("select count(*) from notificacao where tipo = 'DESAFIO_RESULTADO' and chave = ?", id)).isEqualTo(2);
         api.delete(ALUNO + "/" + id + "/participacao", logins.get(0), 409);
@@ -430,7 +430,7 @@ class DesafiosIntegrationTest extends AbstractIntegrationTest {
         assertThat(api.put(EQUIPE + "/" + id, admin, corpo(null), 409).get("codigo").asString()).isEqualTo("DESAFIO_PUBLICADO");
         api.delete(EQUIPE + "/" + id, admin, 409);
         assertThat(contar("select count(*) from notificacao where tipo = 'DESAFIO' and chave = ?", id)).isEqualTo(7);
-        assertThat(contar("select count(*) from comunidade_mural_post where texto like 'Novo desafio:%' and not fixado and "
+        assertThat(contar("select count(*) from comunidade_mural_post where texto like 'Novo campeonato:%' and not fixado and "
                 + "consultoria_id = (select consultoria_id from aluno where id = ?)", alunos.getFirst())).isEqualTo(1);
         assertThat(contar("select count(*) from auditoria where entidade_id = ?::uuid and resumo like '%constância%'", id)).isZero();
 

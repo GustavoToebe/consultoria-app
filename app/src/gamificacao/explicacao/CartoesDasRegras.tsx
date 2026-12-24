@@ -1,12 +1,14 @@
 import {
-  Award, Ban, CalendarCheck, CalendarDays, CirclePause, CircleSlash, Dumbbell, Flame, ListOrdered, Sparkles, Ticket, Trophy, UserCheck, UserX,
+  Award, Ban, CalendarCheck, CalendarClock, CalendarDays, CalendarRange, CirclePause, CircleSlash, Dumbbell, Flame, Gauge, History, ListOrdered, Sparkles, Ticket,
+  Trophy, UserCheck, UserX,
   type LucideIcon,
 } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import type { RegrasDaGamificacao } from '../../api/gamificacaoTipos';
 import {
-  fontesDeXp, NUNCA_CONTA, regrasDaSemana, regrasDaSequencia, regrasDoRanking, semanaDeExemplo, textoDosParticipantes, type FonteDeXp, type Leitor,
+  fontesDeXp, limitesDaTemporada, NUNCA_CONTA, regrasDaSemana, regrasDaSequencia, regrasDaTemporada, regrasDoRanking, semanaDeExemplo, textoDosParticipantes,
+  type FonteDeXp, type Leitor,
 } from '../../dominio/explicacaoDaGamificacao';
 import { textoDoXp } from '../../dominio/gamificacao';
 import { useTema } from '../../tema/TemaProvider';
@@ -19,6 +21,17 @@ import { Texto } from '../../ui/Texto';
 const ICONE_DO_XP: Record<FonteDeXp, LucideIcon> = {
   TREINO: Dumbbell, PARCIAL: CircleSlash, SEMANA: CalendarCheck, RECORDE: Trophy, EMBLEMA: Award,
 };
+
+/** "A temporada" em andamento: as datas, o fechamento e o que fica dela. Sem temporada (regra permanente), nada. */
+export function CartaoDaTemporada({ regras, leitor, largura }: { regras: RegrasDaGamificacao; leitor: Leitor; largura: number }) {
+  if (!regras.temporada) return null;
+  return (
+    <Cartao titulo="A temporada">
+      <ListaComIcones compacta colunas="auto" larguraDisponivel={largura}
+        itens={comIcones(regrasDaTemporada(regras.temporada, leitor), [CalendarRange, CalendarDays, CalendarClock, History])} />
+    </Cartao>
+  );
+}
 
 /** "Como se ganha XP": uma linha por fonte, com os pontos à direita, e uma semana pronta de exemplo. */
 export function CartaoDoXp({ regras }: { regras: RegrasDaGamificacao }) {
@@ -45,7 +58,10 @@ export function CartaoDoXp({ regras }: { regras: RegrasDaGamificacao }) {
         <Texto variante="rotulo">Exemplo de uma semana</Texto>
         <Texto>{`${exemplo.conta} = `}<Texto style={estilos.forte}>{`${textoDoXp(exemplo.total)} na semana`}</Texto></Texto>
       </View>
-      <ListaComIcones itens={[{ icone: Ban, texto: NUNCA_CONTA }]} />
+      <ListaComIcones itens={[
+        ...(regras.xp.treinosNaSemana === undefined ? [] : comIcones(limitesDaTemporada(regras.xp.maximoNaSemana), [Gauge, Award])),
+        { icone: Ban, texto: NUNCA_CONTA },
+      ]} />
     </Cartao>
   );
 }
@@ -55,23 +71,23 @@ export function CartaoDaSequencia({ regras, leitor, largura }: { regras: RegrasD
   return (
     <Cartao titulo="Semana cumprida e sequência">
       <ListaComIcones compacta colunas="auto" larguraDisponivel={largura} titulo="Semana cumprida"
-        itens={comIcones(regrasDaSemana(regras.sequencia), [CalendarCheck, CalendarDays, CircleSlash])} />
+        itens={comIcones(regrasDaSemana(regras), [CalendarCheck, CalendarDays, CircleSlash])} />
       <ListaComIcones compacta colunas="auto" larguraDisponivel={largura} titulo="Sequência"
         itens={comIcones(regrasDaSequencia(regras.sequencia, leitor), [Flame, Ticket, CirclePause, Ban])} />
     </Cartao>
   );
 }
 
-/** "Ranking do mês". `desligado`: a consultoria desligou (só a equipe lê a explicação nesse caso). */
+/** "Ranking do mês", ou da temporada. `desligado`: a consultoria desligou (só a equipe lê a explicação nesse caso). */
 export function CartaoDoRanking({ regras, leitor, largura, desligado = false }: {
   regras: RegrasDaGamificacao; leitor: Leitor; largura: number; desligado?: boolean;
 }) {
   const { participantes } = regras.ranking;
   return (
-    <Cartao titulo="Ranking do mês" aoLadoDoTitulo={desligado ? <Selo texto="Desligado" /> : null}
+    <Cartao titulo={regras.modo === 'TEMPORADA' ? 'Ranking da temporada' : 'Ranking do mês'} aoLadoDoTitulo={desligado ? <Selo texto="Desligado" /> : null}
       resumo={desligado || participantes == null ? undefined : textoDosParticipantes(participantes)}>
       <ListaComIcones compacta colunas="auto" larguraDisponivel={largura}
-        itens={comIcones(regrasDoRanking(regras.ranking, leitor), [UserCheck, UserX, ListOrdered, Sparkles])} />
+        itens={comIcones(regrasDoRanking(regras, leitor), [UserCheck, UserX, ListOrdered, Sparkles])} />
     </Cartao>
   );
 }

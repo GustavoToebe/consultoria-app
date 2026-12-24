@@ -15,7 +15,8 @@ import java.util.UUID;
 /**
  * Fecha, de hora em hora, o resultado dos desafios cuja tolerância de 48 h acabou, uma consultoria por vez dentro do
  * {@link TenantContext} e um desafio por transação. Atrasar não muda o resultado: vale o estado de cada sessão no corte, pelas
- * transições que o servidor gravou (V236). Só a contagem vai a log.
+ * transições que o servidor gravou (V260). Só a contagem vai a log. A mesma volta descarta os envios de vídeo de campeonato
+ * abandonados; o campeonato de marca não fecha aqui.
  */
 @Component
 class ApuracaoDosDesafios {
@@ -24,8 +25,10 @@ class ApuracaoDosDesafios {
 
     private final DesafiosService desafios;
     private final ConsultoriaRepository consultorias;
+    private final TentativasService tentativas;
 
-    ApuracaoDosDesafios(DesafiosService desafios, ConsultoriaRepository consultorias) {
+    ApuracaoDosDesafios(DesafiosService desafios, ConsultoriaRepository consultorias, TentativasService tentativas) {
+        this.tentativas = tentativas;
         this.desafios = desafios;
         this.consultorias = consultorias;
     }
@@ -39,6 +42,11 @@ class ApuracaoDosDesafios {
     int apurar(Instant agora) {
         int total = 0;
         for (Consultoria c : consultorias.findAll()) {
+            try {
+                TenantContext.executarComo(c.getId(), () -> tentativas.limparAbandonados(agora));
+            } catch (RuntimeException e) {
+                falhou(e);
+            }
             try {
                 for (UUID id : TenantContext.executarComo(c.getId(), () -> desafios.terminados(agora))) {
                     try {

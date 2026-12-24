@@ -32,6 +32,7 @@ import {
   prepararTreinadoraAurora,
 } from './seed-base-aurora';
 import { salvarCapturaMarketing } from './verificador-marketing';
+import { caixaParada } from '../layoutEstavel';
 
 export const PLANO_TREINO_ID = 'b1000000-0000-4000-8000-000000000001';
 export const PLANO_DIETA_ID = 'b1000000-0000-4000-8000-000000000002';
@@ -1161,8 +1162,8 @@ export function registrarCapturasTreinoDieta(test: typeof import('@playwright/te
     const previa = page.getByRole('group', { name: 'Prévia para o aluno' });
     await expect(previa).toBeVisible();
 
-    const caixaPrevia = await previa.boundingBox();
-    const caixaTipo = await page.getByRole('button', { name: /^Tipo da série: / }).boundingBox();
+    const caixaPrevia = await caixaParada(previa);
+    const caixaTipo = await caixaParada(page.getByRole('button', { name: /^Tipo da série: / }));
     expect(caixaPrevia).toBeTruthy();
     expect(caixaTipo).toBeTruthy();
     expect(caixaPrevia!.x).toBeGreaterThan(caixaTipo!.x + caixaTipo!.width);

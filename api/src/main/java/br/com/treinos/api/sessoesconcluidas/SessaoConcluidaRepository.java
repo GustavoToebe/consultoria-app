@@ -17,7 +17,7 @@ public interface SessaoConcluidaRepository extends JpaRepository<SessaoConcluida
     /**
      * A única definição de "treino concluído" (apelido {@code s}): aceita, não reaberta, completa ou parcial, sem a conclusão de
      * sessão só de guia sem série marcada ({@code so_guia}, V183), que não é treino com carga. Vale para frequência, XP, painel,
-     * ranking, perfil da comunidade, atividade recente, automação e (no instante do corte, V236) desafio. Cada um põe o seu filtro.
+     * ranking, perfil da comunidade, atividade recente, automação e (no instante do corte, V260) desafio. Cada um põe o seu filtro.
      */
     String TREINO_CONCLUIDO = "s.situacao = 'ACEITO' and s.concluida = true and s.soGuia = false";
 
@@ -68,7 +68,7 @@ public interface SessaoConcluidaRepository extends JpaRepository<SessaoConcluida
     List<SessaoConcluida> contavamEm(Collection<UUID> alunoIds, LocalDate de, LocalDate ate, java.time.Instant corte);
 
     /**
-     * Registros anteriores à V236 cuja única prova de conclusão é posterior ao {@code corte}, embora já existissem antes dele: não
+     * Registros anteriores à V260 cuja única prova de conclusão é posterior ao {@code corte}, embora já existissem antes dele: não
      * dá para saber se estavam concluídos no corte. Ficam fora do placar e vão para a equipe conferir.
      */
     @Query("select s from SessaoConcluida s where s.alunoId in :alunoIds and s.data between :de and :ate and s.criadoEm < :corte "

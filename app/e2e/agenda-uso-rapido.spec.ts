@@ -7,6 +7,7 @@ import type { AgendaPessoal, Compromisso, CompromissoRequest, OcorrenciaDeEvento
 import type { AtualizacaoDaLista } from '../src/api/tipos';
 import { fixarHoje } from './aluno';
 import { erroApi, json, PERMISSOES_TREINADOR, type PedidoFalso, type RespostasApi, sessao, simularApi, TREINADOR } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Uso rápido da Agenda (`docs/planos/agenda-uso-rapido-22-12.md`): criar pelo horário vazio (clique e arraste), arrastar e esticar
@@ -114,7 +115,7 @@ const foto = async (page: Page, nome: string) => {
   await page.waitForTimeout(400);
   await page.screenshot({ path: path.join(PASTA, `${nome}.png`) });
 };
-const caixa = async (l: Locator) => (await l.boundingBox())!;
+const caixa = async (l: Locator) => (await caixaParada(l))!;
 const semRolagemLateral = (page: Page) => expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 async function dentroDaJanela(page: Page, balao: Locator) {
   await expect(balao).toBeVisible();

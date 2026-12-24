@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { Alimento, ConteudoDieta, ItemDieta, PlanoDetalhe, SubstitutoDieta } from '../src/api/tipos';
 import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, erroApi } from './api-falsa';
 import { arranjoDosSubstitutos, VAO_DA_GRADE } from '../src/dominio/gradeDosSubstitutos';
-import { esperarAssentar } from './layoutEstavel';
+import { caixaParada, esperarAssentar } from './layoutEstavel';
 import { RESOLUCOES } from './sem-faixa-vazia/base';
 
 /**
@@ -71,7 +71,7 @@ async function abrir(page: Page, largura: number, substitutos: SubstitutoDieta[]
   return { ...api, aberto: page.getByRole('region', { name: `Editando ${ARROZ.nome}` }) };
 }
 
-const caixa = async (l: Locator) => (await l.boundingBox())!;
+const caixa = async (l: Locator) => (await caixaParada(l))!;
 type Caixa = { x: number; y: number; width: number; height: number };
 /** O cartão (a célula da grade) de um substituto: a caixa arrastável em volta da `linha-do-substituto`. */
 const cartao = (linha: Locator) => linha.locator('xpath=..');

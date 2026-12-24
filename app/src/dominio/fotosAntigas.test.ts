@@ -41,7 +41,7 @@ describe('dataDaFotoParaCampo', () => {
 
 describe('errosDaFotoAntiga', () => {
   it('pede data e posição', () => {
-    expect(errosDaFotoAntiga({ data: '', posicao: null }, HOJE)).toEqual({ data: 'Falta a data', posicao: 'Falta a posição' });
+    expect(errosDaFotoAntiga({ data: '', posicao: null }, HOJE)).toEqual({ data: 'Falta a data', posicao: 'Escolha a posição.' });
   });
   it('recusa data inválida, futura e muito antiga; aceita hoje', () => {
     expect(errosDaFotoAntiga({ data: '31/02/2025', posicao: 'FRENTE' }, HOJE).data).toBe('Data inválida.');

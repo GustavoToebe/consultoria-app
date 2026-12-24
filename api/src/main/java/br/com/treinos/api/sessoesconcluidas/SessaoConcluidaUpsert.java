@@ -96,11 +96,11 @@ class SessaoConcluidaUpsert {
         return !gravados.isEmpty();
     }
 
-    /** O dia já está concluído e aceito numa versão tão nova quanto a recebida (ou mais): o envio é uma repetição. */
-    boolean jaConcluida(UUID consultoriaId, UUID alunoId, UUID planoVersaoId, UUID sessaoUid, LocalDate data, Instant alteradoNoAparelhoEm) {
+    /** A sessão do dia já está concluída e aceita: salvar de novo só a atualiza, sem pedir série outra vez. */
+    boolean jaConcluida(UUID consultoriaId, UUID alunoId, UUID planoVersaoId, UUID sessaoUid, LocalDate data) {
         return !jdbc.queryForList("select 1 from sessao_concluida where consultoria_id = ? and aluno_id = ? and plano_versao_id = ? "
-                        + "and sessao_uid = ? and data = ? and situacao = 'ACEITO' and concluida and alterado_no_aparelho_em >= ?",
-                Integer.class, consultoriaId, alunoId, planoVersaoId, sessaoUid, data, Timestamp.from(alteradoNoAparelhoEm)).isEmpty();
+                        + "and sessao_uid = ? and data = ? and situacao = 'ACEITO' and concluida",
+                Integer.class, consultoriaId, alunoId, planoVersaoId, sessaoUid, data).isEmpty();
     }
 
     /**

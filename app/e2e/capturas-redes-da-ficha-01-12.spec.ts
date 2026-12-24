@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { AlunoDetalhe, Atualizacao } from '../src/api/tipos';
 import { ALUNO, erroApi, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Capturas do cartão "Redes sociais" da ficha do aluno (lote aluno-telas-01-12, item 12): com três redes (uma de nome longo),
@@ -63,8 +64,8 @@ for (const largura of [1366, 390]) {
         await contato.scrollIntoViewIfNeeded();
         await page.waitForTimeout(300);
         // O "Contato e endereço" e, quando existe, o "Redes sociais" logo abaixo, numa imagem só.
-        const a = (await contato.boundingBox())!;
-        const b = (await redes.count()) ? (await redes.boundingBox())! : a;
+        const a = (await caixaParada(contato))!;
+        const b = (await redes.count()) ? (await caixaParada(redes))! : a;
         const x = Math.max(0, Math.min(a.x, b.x) - 16);
         const y = Math.max(0, Math.min(a.y, b.y) - 16);
         const direita = Math.min(largura, Math.max(a.x + a.width, b.x + b.width) + 16);

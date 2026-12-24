@@ -9,6 +9,7 @@ import {
   CHAVE_PIX_FALSA, CHAVE_PIX_FALSA_MASCARADA, estadoFinanceiro, FORMAS_COM_PIX, LEMBRETES_PADRAO, RECEBIMENTO_CONFIGURADO, rotasDoFinanceiro, sessaoComFinanceiro,
   type EstadoFinanceiro,
 } from './financeiro-falso';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Lembretes e recebimento (19/11): as abas Lembretes e Recebimento do Financeiro (Lembretes com a barra de salvar no rodapé do
@@ -24,7 +25,7 @@ async function capturar(page: Page, nome: string) {
 }
 
 async function caixa(alvo: Locator) {
-  const c = await alvo.boundingBox();
+  const c = await caixaParada(alvo);
   if (!c) throw new Error('elemento sem caixa');
   return c;
 }

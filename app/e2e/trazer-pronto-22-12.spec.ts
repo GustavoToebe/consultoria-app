@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { Alimento, ConteudoDieta, ConteudoMobilidadeApi, ConteudoTreino, Exercicio, Receita, Refeicao, Sessao } from '../src/api/tipos';
 import { CONFIGURACAO_PADRAO } from '../src/dominio/metodologiaPadrao';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /*
  * "Trazer pronto" (22/12, `docs/planos/trazer-pronto-22-12.md`): a janela única do treino, da dieta e da mobilidade (Origem →
@@ -303,18 +304,18 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
       const conferir = async (passo: number, nome: string, acao: string) => {
         if (largura >= 768) await expect(folha.locator('[aria-current=step]')).toHaveAttribute('aria-label', `Etapa ${passo} de 3: ${nome}`);
         else await expect(folha.getByText(`Etapa ${passo} de 3 · ${nome}`, { exact: true })).toBeVisible();
-        const caixa = (await folha.boundingBox())!;
+        const caixa = (await caixaParada(folha))!;
         expect(caixa.x).toBeGreaterThanOrEqual(0);
         expect(caixa.x + caixa.width).toBeLessThanOrEqual(largura);
         if (largura >= 1280) expect(caixa.width).toBe(800);
-        const botao = (await folha.getByRole('button', { name: acao, exact: true }).boundingBox())!;
+        const botao = (await caixaParada(folha.getByRole('button', { name: acao, exact: true })))!;
         expect(botao.y + botao.height).toBeLessThanOrEqual(caixa.y + caixa.height);
         expect(await semRolagemLateral(page)).toBe(true);
       };
       await conferir(1, 'Origem', 'Cancelar');
       // O aviso de IA fica na linha dos itens da lista, com o "Saiba mais" ao lado, também no celular.
       if (tipo !== 'mobilidade') {
-        const [aviso, regra, saiba] = await Promise.all([folha.getByText(/^PDF escaneado e prints/), folha.getByText('Dá para desfazer.', { exact: true }), folha.getByRole('button', { name: /^Saiba mais/ })].map(async (l) => (await l.boundingBox())!));
+        const [aviso, regra, saiba] = await Promise.all([folha.getByText(/^PDF escaneado e prints/), folha.getByText('Dá para desfazer.', { exact: true }), folha.getByRole('button', { name: /^Saiba mais/ })].map(async (l) => (await caixaParada(l))!));
         expect(Math.abs(aviso.x - regra.x)).toBeLessThanOrEqual(1);
         expect(saiba.x).toBeGreaterThanOrEqual(aviso.x + aviso.width);
       }
@@ -346,7 +347,7 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
 
 // Altura fixa da janela (22/12): trocar de aba, abrir o exemplo, colar muito texto, escolher um arquivo ou errar não a mexem.
 const JANELAS = [[360, 800], [390, 844], [430, 932], [1280, 720], [1366, 768], [1920, 1080], [2560, 1080], [3440, 1440]] as const;
-const caixaDe = async (l: Locator) => { const c = (await l.boundingBox())!; return [c.x, c.y, c.width, c.height].map(Math.round); };
+const caixaDe = async (l: Locator) => { const c = (await caixaParada(l))!; return [c.x, c.y, c.width, c.height].map(Math.round); };
 async function medidas(page: Page, folha: Locator) {
   return {
     janela: await caixaDe(folha), abas: await caixaDe(folha.getByRole('radiogroup')), entrada: await caixaDe(folha.getByTestId('entrada-do-trazer')),
@@ -379,9 +380,9 @@ for (const [largura, altura] of JANELAS) {
       }
       // O motivo do desabilitado fica à esquerda, na linha dos botões (no celular, acima deles).
       await abaDo('Colar texto').click();
-      const motivo = (await folha.getByText('Cole o texto primeiro.', { exact: true }).boundingBox())!;
-      const cancelar = (await folha.getByRole('button', { name: 'Cancelar', exact: true }).boundingBox())!;
-      const conferir = (await folha.getByRole('button', { name: 'Conferir', exact: true }).boundingBox())!;
+      const motivo = (await caixaParada(folha.getByText('Cole o texto primeiro.', { exact: true })))!;
+      const cancelar = (await caixaParada(folha.getByRole('button', { name: 'Cancelar', exact: true })))!;
+      const conferir = (await caixaParada(folha.getByRole('button', { name: 'Conferir', exact: true })))!;
       if (largura >= 768) {
         expect(motivo.x + motivo.width).toBeLessThanOrEqual(cancelar.x);
         expect(Math.abs(motivo.y + motivo.height / 2 - conferir.y - conferir.height / 2)).toBeLessThanOrEqual(1);

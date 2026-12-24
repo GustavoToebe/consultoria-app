@@ -7,6 +7,7 @@ import { fixarHoje } from './aluno';
 import {
   ALUNO_FINANCEIRO_ID, COBRANCA_ATRASADA, estadoFinanceiro, PERMISSOES_FINANCEIRO, rotasDoFinanceiro, sessaoComFinanceiro,
 } from './financeiro-falso';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Painel lateral de filtros (`docs/planos/filtros-laterais.md`, passos 1 e 2): Financeiro › Cobranças e Biblioteca ›
@@ -259,19 +260,19 @@ test('Cobranças (B3): reabrir logo depois de Aplicar não copia o valor antigo 
 test('Cobranças em 1280px: o painel encosta à direita na altura da janela, a tabela não muda de largura e a página atrás não rola', async ({ page }) => {
   const { errosDaPagina } = await abrirCobrancas(page, 1280);
   const cabecalho = page.getByRole('columnheader', { name: 'Valor' });
-  const antes = (await cabecalho.boundingBox())!;
+  const antes = (await caixaParada(cabecalho))!;
   const painel = await abrirPainel(page);
-  const caixa = (await painel.boundingBox())!;
+  const caixa = (await caixaParada(painel))!;
   expect(Math.round(caixa.x + caixa.width)).toBe(1280);
   expect(Math.round(caixa.width)).toBe(460);
   expect(Math.round(caixa.height)).toBe(900);
-  const titulo = (await page.getByRole('heading', { name: 'Financeiro', level: 1 }).boundingBox())!;
+  const titulo = (await caixaParada(page.getByRole('heading', { name: 'Financeiro', level: 1 })))!;
   await page.mouse.move(200, 600);
   await page.mouse.wheel(0, 800);
   await page.waitForTimeout(200);
-  expect((await page.getByRole('heading', { name: 'Financeiro', level: 1 }).boundingBox())!.y).toBe(titulo.y);
+  expect((await caixaParada(page.getByRole('heading', { name: 'Financeiro', level: 1 })))!.y).toBe(titulo.y);
   await painel.getByRole('button', { name: 'Cancelar' }).click();
-  const depois = (await cabecalho.boundingBox())!;
+  const depois = (await caixaParada(cabecalho))!;
   expect([depois.x, depois.width]).toEqual([antes.x, antes.width]);
   expect(errosDaPagina).toEqual([]);
 });

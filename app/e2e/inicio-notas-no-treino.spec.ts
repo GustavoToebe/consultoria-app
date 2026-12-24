@@ -6,6 +6,7 @@ import type { AvisoDeNotaNoTreino, AvisosDeNotaNoTreino } from '../src/api/aviso
 import type { DiaDeTreino, NotasDoExercicioParaTreinadorResponse, PainelTreinador, SessoesConcluidasResponse } from '../src/api/tipos';
 import { fixarHoje } from './aluno';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type Resposta } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Bloco "Notas para ver" do Início do treinador (D7 e D15, regra `NOTA_NO_TREINO`; `treinador/painel/CartaoNotasNoTreino`):
@@ -133,7 +134,7 @@ for (const largura of [390, 1280]) {
       const verTodas = page.getByRole('button', { name: 'Ver todas as notas (6)', exact: true });
       await expect(verTodas).toHaveText('Ver todas as notas (6)');
       // Alvo de toque mínimo de 44 px.
-      expect((await linhaDaAna(page).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      expect((await caixaParada(linhaDaAna(page)))!.height).toBeGreaterThanOrEqual(44);
       await semRolagemHorizontal(page);
       await titulo(page).scrollIntoViewIfNeeded();
       await capturar(page, sufixo);
@@ -303,7 +304,7 @@ for (const largura of [390, 1280]) {
     await page.goto('/treinador');
     await expect(linhaDaAna(page)).toBeVisible();
     const marcar = page.getByRole('button', { name: 'Marcar como vista: Ana Fictícia' });
-    expect((await marcar.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect((await caixaParada(marcar))!.height).toBeGreaterThanOrEqual(44);
     await marcar.click();
     await expect(linhaDaAna(page)).toHaveCount(0);
     await expect(page.getByText('Nota marcada como vista.')).toBeVisible();
@@ -334,7 +335,7 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
       const nome = page.getByText(aluno, { exact: true });
       const quando = page.getByText(`Ontem · ${hora}`, { exact: true });
       await expect(nome).toBeVisible();
-      const [n, q] = [(await nome.boundingBox())!, (await quando.boundingBox())!];
+      const [n, q] = [(await caixaParada(nome))!, (await caixaParada(quando))!];
       expect(Math.abs(q.x - n.x)).toBeLessThanOrEqual(1);
       expect(Math.round(q.y - (n.y + n.height))).toBeGreaterThanOrEqual(0);
       expect(q.y - (n.y + n.height)).toBeLessThanOrEqual(4);
@@ -492,15 +493,15 @@ for (const largura of [390, 820, 1280, 1366, 1920, 2560, 3440]) {
     await expect.poll(async () => (await vaosEntreCartoes(outras)).colunas).toBe(largura >= 1280 ? 2 : 1);
     // Em `poll`: a alvenaria fica invisível até medir os cartões, e antes disso eles ainda estão sobrepostos.
     await expect.poll(async () => new Set((await vaosEntreCartoes(outras)).vaos)).toEqual(new Set([8]));
-    const [a, o] = [(await atencao.boundingBox())!, (await outras.boundingBox())!];
+    const [a, o] = [(await caixaParada(atencao))!, (await caixaParada(outras))!];
     expect(Math.abs(a.width - o.width)).toBeLessThanOrEqual(1);
     expect(a.y + a.height).toBeLessThan(o.y);
     // Na Ana a nota de dor vem antes da outra.
     await expect(atencao.getByRole('button', { name: /^Ana Fictícia.*Ver treino$/ }).first()).toHaveAttribute('aria-label', /Remada curva/);
     if (largura >= 1280) {
-      expect((await lista.boundingBox())!.width).toBeLessThanOrEqual(1100);
+      expect((await caixaParada(lista))!.width).toBeLessThanOrEqual(1100);
       // Uma linha só: resumo, filtro, busca e "Marcar todas" na mesma altura.
-      const centro = async (l: Locator) => { const c = (await l.boundingBox())!; return c.y + c.height / 2; };
+      const centro = async (l: Locator) => { const c = (await caixaParada(l))!; return c.y + c.height / 2; };
       const meio = await centro(topo.getByText(/notas · últimos/));
       for (const l of [topo.getByRole('radio').first(), topo.getByRole('searchbox'), topo.getByRole('button', { name: 'Marcar todas como vistas' })]) {
         expect(Math.abs((await centro(l)) - meio)).toBeLessThanOrEqual(2);
@@ -509,9 +510,9 @@ for (const largura of [390, 820, 1280, 1366, 1920, 2560, 3440]) {
     await capturar(page, `modal-${largura}`);
 
     // Só a lista rola: o topo fica onde estava.
-    const antes = (await topo.boundingBox())!.y;
+    const antes = (await caixaParada(topo))!.y;
     await outras.getByRole('listitem').last().scrollIntoViewIfNeeded();
-    expect((await topo.boundingBox())!.y).toBe(antes);
+    expect((await caixaParada(topo))!.y).toBe(antes);
     await expect(topo.getByRole('searchbox')).toBeInViewport();
     await semRolagemHorizontal(page);
     expect(await lista.evaluate((d) => [d, ...d.querySelectorAll('*')].filter((e) => ['auto', 'scroll'].includes(getComputedStyle(e).overflowX) && e.scrollWidth > e.clientWidth + 1).length)).toBe(0);
@@ -520,7 +521,7 @@ for (const largura of [390, 820, 1280, 1366, 1920, 2560, 3440]) {
     // Filtrar não faz o topo pular de lugar.
     await lista.getByRole('radio', { name: 'Só dor 2' }).click();
     await expect(lista.getByRole('heading', { name: /^Outras notas/ })).toHaveCount(0);
-    expect(Math.abs((await topo.boundingBox())!.y - antes)).toBeLessThanOrEqual(2);
+    expect(Math.abs((await caixaParada(topo))!.y - antes)).toBeLessThanOrEqual(2);
     // Nem deixa a lista curta rolada, com o título da seção cortado sob o topo.
     await expect.poll(async () => (await lista.getByRole('heading', { name: /^Precisa de atenção/ }).boundingBox())!.y - (await topo.boundingBox())!.y - (await topo.boundingBox())!.height).toBeGreaterThan(8);
     await capturar(page, `modal-${largura}-so-dor`);
@@ -569,12 +570,12 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
     expect(await borda(davi)).not.toBe(await borda(bruno));
 
     // Alinhamentos: o ícone do "Marcar" com o texto da nota, o "Ver todas" com a borda dos cartões; ✓ com 44.
-    const esquerda = async (l: Locator) => (await l.boundingBox())!.x;
+    const esquerda = async (l: Locator) => (await caixaParada(l))!.x;
     const textoDaNota = await esquerda(bruno.getByText('Exercício 1', { exact: true }));
     expect(Math.abs((await esquerda(bruno.getByRole('button', { name: /^Marcar as 3/ }).locator('svg'))) - textoDaNota)).toBeLessThanOrEqual(1);
     const verTodas = page.getByRole('button', { name: `Ver todas as notas (${MISTURADAS.length})` });
     expect(Math.abs((await esquerda(verTodas.getByText(/^Ver todas/))) - (await esquerda(davi)))).toBeLessThanOrEqual(1);
-    const visto = (await bruno.getByRole('button', { name: 'Marcar como vista: Bruno Fictício, Exercício 1' }).boundingBox())!;
+    const visto = (await caixaParada(bruno.getByRole('button', { name: 'Marcar como vista: Bruno Fictício, Exercício 1' })))!;
     expect(Math.min(visto.width, visto.height)).toBeGreaterThanOrEqual(44);
     await semRolagemHorizontal(page);
     await titulo(page).scrollIntoViewIfNeeded();
@@ -626,7 +627,7 @@ for (const largura of [360, 390, 430, 1280, 1366, 1920, 2560, 3440]) {
       const [quadro, lista, rodape, botao, texto] = await Promise.all([
         page.getByTestId('cartao').filter({ has: titulo(page) }), bloco, page.getByTestId('rodape-ver-todos').filter({ has: verTodasAsNotas(page) }),
         verTodasAsNotas(page), verTodasAsNotas(page).getByText(/^Ver todas/),
-      ].map(async (l) => (await l.boundingBox())!));
+      ].map(async (l) => (await caixaParada(l))!));
       // 16 px acima e abaixo da linha; a borda do quadro fica longe do botão.
       expect(Math.abs(rodape.y - (lista.y + lista.height) - 16)).toBeLessThanOrEqual(1);
       expect(Math.abs(botao.y - rodape.y - 1 - 16)).toBeLessThanOrEqual(1);
@@ -699,7 +700,7 @@ for (const largura of [390, 1280]) {
     await expect(realce).not.toHaveCSS('border-top-color', TRANSPARENTE);
     expect(await contorno()).toBe(true);
     const [quadro, anel, rodape] = await Promise.all([page.getByTestId('cartao').filter({ has: titulo(page) }), realce, page.getByTestId('rodape-ver-todos').filter({ has: botao })]
-      .map(async (l) => (await l.boundingBox())!));
+      .map(async (l) => (await caixaParada(l))!));
     expect(anel.x).toBeGreaterThan(quadro.x + 1);
     expect(anel.x + anel.width).toBeLessThan(quadro.x + quadro.width - 1);
     expect(anel.y).toBeGreaterThan(rodape.y + 1);

@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { fixarHoje } from './aluno';
 import { abrirRota, ACESSO_TOTAL } from './sem-faixa-vazia/base';
 import { apiDaFicha, ID_DA_FICHA } from './sem-faixa-vazia/dados-a/ficha';
+import { caixaParada } from './layoutEstavel';
 
 /** Texto D2 (15/12): o sublinhado da aba ativa desliza até a nova. */
 const eu = { permissoes: [...ACESSO_TOTAL] };
@@ -15,8 +16,8 @@ const abrir = (page: Page) => abrirRota(page, {
 const abasDaFicha = (page: Page) => page.getByRole('tablist').filter({ has: page.getByRole('tab', { name: 'Resumo', exact: true }) });
 
 async function indicadorEAba(page: Page, rotulo: string) {
-  const ind = await abasDaFicha(page).getByTestId('indicador-das-abas').boundingBox();
-  const aba = await page.getByRole('tab', { name: rotulo, exact: true }).boundingBox();
+  const ind = await caixaParada(abasDaFicha(page).getByTestId('indicador-das-abas'));
+  const aba = await caixaParada(page.getByRole('tab', { name: rotulo, exact: true }));
   return { ind, aba };
 }
 
@@ -42,7 +43,7 @@ test('o sublinhado fica sob a aba ativa e desliza até a nova (e só há um)', a
   }).toBe(true);
   await confere('Resumo');
   const antes = (await indicadorEAba(page, 'Resumo')).ind!;
-  const destino = (await page.getByRole('tab', { name: 'Evolução', exact: true }).boundingBox())!;
+  const destino = (await caixaParada(page.getByRole('tab', { name: 'Evolução', exact: true })))!;
   await amostrarTraco(page);
   await page.getByRole('tab', { name: 'Evolução', exact: true }).click();
   await confere('Evolução');

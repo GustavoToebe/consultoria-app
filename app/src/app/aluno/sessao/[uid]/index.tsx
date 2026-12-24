@@ -87,7 +87,7 @@ export default function SessaoAluno() {
     );
   }
 
-  // "x de y séries" conta só trabalho e pós-trabalho (D6); o exercício pendente continua olhando todas as séries.
+  // "x de y séries" conta só trabalho e pós-trabalho (D6), e o exercício pendente segue a mesma conta.
   const { total, feitas } = contagemDeSeries(sessao, dia.estaFeita, dia.config.metodologia);
   // Cada exercício como vale hoje (a alternativa, quando a troca já tem série marcada): nomes, cargas e equipamentos seguem ele.
   const doDia = { ...sessao, exercicios: sessao.exercicios.map((e) => dia.diaDe(e)) };

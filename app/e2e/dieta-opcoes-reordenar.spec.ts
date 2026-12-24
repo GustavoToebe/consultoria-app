@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { ConteudoDieta, ItemDieta, PlanoDetalhe, Refeicao } from '../src/api/tipos';
 import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, erroApi } from './api-falsa';
 import { conferirSombra } from './sombraDoArraste';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Reordenar as opções da refeição (26/11) nos dois lugares, que mostram a mesma ordem: arrastar a aba (pela alça
@@ -76,8 +77,8 @@ const aviso = (page: Page, texto: string) => page.getByRole('alert').filter({ ha
 async function arrastar(page: Page, alca: Locator, ponto: (alvo: { x: number; y: number; width: number; height: number }) => { x: number; y: number }, alvo: Locator) {
   await alca.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'nearest' }));
   await page.waitForTimeout(300);
-  const a = (await alca.boundingBox())!;
-  const fim = ponto((await alvo.boundingBox())!);
+  const a = (await caixaParada(alca))!;
+  const fim = ponto((await caixaParada(alvo))!);
   const x0 = a.x + a.width / 2;
   const y0 = a.y + a.height / 2;
   await page.mouse.move(x0, y0);

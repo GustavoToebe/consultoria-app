@@ -5,6 +5,7 @@ import { CONFIGURACAO_PADRAO } from '../src/dominio/metodologiaPadrao';
 import { CLARO, ESCURO, PALETA_DE_IDENTIFICACAO } from '../src/tema/tokens';
 import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { esperarSelos, totaisDoCabecalho } from './selosDeContagem';
+import { caixaParada } from './layoutEstavel';
 
 // Clareza do editor de treino (reunião de 30/10): posição do exercício por extenso, mover exercício × mover grupo,
 // percentuais por série e a folha de receitas de séries. Só dados fictícios; nada chega ao banco.
@@ -133,10 +134,10 @@ for (const largura of [390, 1280]) {
     expect(await semRolagemDeLado(page)).toBe(true);
     // C2: o botão de excluir do exercício tem 44 px ou mais de alvo. 26/11: "Excluir exercício" tonal (`perigo`), ao lado do ⋯.
     const lixo = page.getByRole('button', { name: 'Excluir exercício: Agachamento fictício', exact: true });
-    const alvo = (await lixo.boundingBox())!;
+    const alvo = (await caixaParada(lixo))!;
     expect(Math.min(alvo.width, alvo.height)).toBeGreaterThanOrEqual(43.5);
     await expect(lixo.getByText('Excluir exercício', { exact: true })).toBeVisible();
-    const mais = (await page.getByRole('button', { name: 'Mais ações de Agachamento fictício', exact: true }).boundingBox())!;
+    const mais = (await caixaParada(page.getByRole('button', { name: 'Mais ações de Agachamento fictício', exact: true })))!;
     expect(Math.abs(mais.y + mais.height / 2 - (alvo.y + alvo.height / 2))).toBeLessThan(4);
     await page.screenshot({ path: testInfo.outputPath('editor-clareza.png'), fullPage: true });
     // Descer a série 1 (o grupo FS) muda só a ordem das séries do exercício.
@@ -370,8 +371,8 @@ for (const largura of [390, 1280]) {
     await page.getByRole('button', { name: 'Adicionar sessão', exact: true }).click();
     await expect(excluir).toHaveCount(1);
     await expect(excluir.getByText('Excluir sessão', { exact: true })).toBeVisible();
-    const mais = (await page.getByRole('button', { name: /^Mais ações da sessão/ }).first().boundingBox())!;
-    const lixo = (await excluir.boundingBox())!;
+    const mais = (await caixaParada(page.getByRole('button', { name: /^Mais ações da sessão/ }).first()))!;
+    const lixo = (await caixaParada(excluir))!;
     expect(Math.abs(mais.y + mais.height / 2 - (lixo.y + lixo.height / 2))).toBeLessThan(4);
     expect(lixo.x).toBeGreaterThan(mais.x);
     expect(await semRolagemDeLado(page)).toBe(true);
@@ -382,9 +383,9 @@ for (const largura of [390, 1280]) {
     // cardio" (10/11).
     await expect(page.getByText('Monte esta sessão', { exact: true })).toBeVisible();
     const antes = (a: { x: number; y: number }, b: { x: number; y: number }) => a.y < b.y || (a.y === b.y && a.x < b.x);
-    const adicionar = (await page.getByRole('button', { name: 'Adicionar exercício', exact: true }).boundingBox())!;
-    const modelos = (await page.getByRole('button', { name: 'Usar modelo', exact: true }).boundingBox())!;
-    const cardio = (await page.getByRole('button', { name: 'Adicionar cardio', exact: true }).boundingBox())!;
+    const adicionar = (await caixaParada(page.getByRole('button', { name: 'Adicionar exercício', exact: true })))!;
+    const modelos = (await caixaParada(page.getByRole('button', { name: 'Usar modelo', exact: true })))!;
+    const cardio = (await caixaParada(page.getByRole('button', { name: 'Adicionar cardio', exact: true })))!;
     expect(antes(adicionar, modelos)).toBe(true);
     expect(antes(modelos, cardio)).toBe(true);
     await excluir.click();

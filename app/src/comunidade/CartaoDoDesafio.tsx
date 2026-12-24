@@ -1,76 +1,56 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
 
-import type { ColocadoNoDesafio, Desafio } from '../api/comunidadeTipos';
+import type { ColocadoNoDesafio, Desafio, MarcaDoDesafio } from '../api/comunidadeTipos';
+import { PlacarDoAluno } from '../aluno/campeonatos/PlacarDoAluno';
+import { oQueVale, prazoDoEnvio } from '../dominio/campeonatoDeMarca';
 import { avisoDoPrazo, CRITERIO_DO_DESAFIO, periodoDoDesafio, seloDoDesafio } from '../dominio/desafios';
-import { dataHoraParaTela, dataParaTela, plural } from '../dominio/formatos';
-import { useTema } from '../tema/TemaProvider';
-import { espaco } from '../tema/tokens';
+import { dataHoraParaTela, plural } from '../dominio/formatos';
 import { Cartao } from '../ui/Cartao';
 import { Alerta } from '../ui/Estados';
-import { LinhaDeDado, ListaDeDados, SubtituloDeDados } from '../ui/ListaDeDados';
-import { MostrarMais, useMostrarMais } from '../ui/MostrarMais';
+import { LinhaDeDado, ListaDeDados } from '../ui/ListaDeDados';
 import { Selo } from '../ui/Selo';
 import { Texto } from '../ui/Texto';
+import { useUnidadeDeCarga } from '../ui/unidadeDeCargaEmUso';
 
-/** Colocação, nome e treinos; a linha de quem está olhando é dita em texto, não só em destaque. */
-function Placar({ linhas }: { linhas: ColocadoNoDesafio[] }) {
-  const { cores } = useTema();
-  const { limite, mostrarMais } = useMostrarMais('placar');
-  return (
-    <View>
-      <SubtituloDeDados>Placar</SubtituloDeDados>
-      {linhas.slice(0, limite).map((l, i) => {
-        const treinos = plural(l.treinos, 'treino', 'treinos');
-        const nome = l.voce ? `${l.nome} (você)` : l.nome;
-        return (
-          <View key={i} accessible accessibilityLabel={`${l.posicao}º lugar, ${nome}, ${treinos}`}
-            style={[estilos.linha, { borderBottomColor: cores.divisor }, l.voce ? { backgroundColor: cores.superficie2 } : null]}>
-            <Texto numerico style={estilos.posicao}>{`${l.posicao}º`}</Texto>
-            <Texto style={estilos.nome}>{nome}</Texto>
-            <Texto variante="suave" numerico>{treinos}</Texto>
-          </View>
-        );
-      })}
-      <MostrarMais limite={limite} total={linhas.length} aoMostrarMais={mostrarMais} />
-    </View>
-  );
-}
+const classificacao = (m: MarcaDoDesafio) => `${m.separaPorSexo ? 'Geral, feminino e masculino' : 'Geral'}. Empate divide a colocação.`
+  + (m.placarEscondido ? ' O placar só aparece junto com o resultado.' : '');
 
-/** Um desafio como a equipe e o aluno o veem: regras antes de entrar, prazo e placar; `acoes` é de quem usa. */
-export function CartaoDoDesafio({ desafio, acoes }: { desafio: Desafio; acoes?: ReactNode }) {
+/**
+ * Um campeonato como o aluno o vê (a equipe tem o `CartaoDoCampeonato`): o que é dele primeiro (`children`), as regras, o prazo e o
+ * placar; `acoes` é de quem usa.
+ */
+export function CartaoDoDesafio({ desafio, acoes, children, aoVerVideo }: {
+  desafio: Desafio; acoes?: ReactNode; children?: ReactNode; aoVerVideo: (l: ColocadoNoDesafio) => void;
+}) {
+  const unidade = useUnidadeDeCarga();
   const selo = seloDoDesafio(desafio.situacao);
   const aviso = avisoDoPrazo(desafio);
+  const { marca } = desafio;
   return (
     <Cartao titulo={desafio.titulo} acoes={<Selo texto={selo.texto} tipo={selo.tipo} />} rodape={acoes}>
-      {desafio.descricao ? <Texto>{desafio.descricao}</Texto> : null}
+      {children}
+      {!marca && desafio.descricao ? <Texto>{desafio.descricao}</Texto> : null}
+      {marca && desafio.situacao === 'EM_VALIDACAO' ? (
+        <Texto variante="suave">Os envios fecharam. A equipe está validando os vídeos, e o resultado sai quando ela encerrar o campeonato.</Texto>
+      ) : null}
       <ListaDeDados>
+        {marca ? <LinhaDeDado rotulo="Exercício" valor={marca.exercicioNome} /> : null}
+        {marca ? <LinhaDeDado rotulo="O que vale" valor={oQueVale(marca, unidade)} numerico /> : null}
         <LinhaDeDado rotulo="Período" valor={periodoDoDesafio(desafio)} numerico />
-        <LinhaDeDado rotulo="Como conta" valor={CRITERIO_DO_DESAFIO} />
+        {marca && (desafio.situacao === 'AGENDADO' || desafio.situacao === 'EM_ANDAMENTO') ? <LinhaDeDado rotulo="Envio do vídeo" valor={prazoDoEnvio(desafio)} numerico /> : null}
+        {marca ? <LinhaDeDado rotulo="Regras" valor={desafio.descricao} /> : <LinhaDeDado rotulo="Como conta" valor={CRITERIO_DO_DESAFIO} />}
+        {marca ? <LinhaDeDado rotulo="Tentativas" valor={`${plural(marca.tentativasMaximas, 'tentativa', 'tentativas')} por pessoa; vale a melhor validada`} numerico /> : null}
+        {marca ? <LinhaDeDado rotulo="Classificação" valor={classificacao(marca)} /> : null}
         <LinhaDeDado rotulo="Prêmio" valor={desafio.premio} />
-        <LinhaDeDado rotulo="No empate" valor={desafio.empate} />
+        {!marca || desafio.empate ? <LinhaDeDado rotulo="No empate" valor={desafio.empate} /> : null}
         {desafio.podNome ? <LinhaDeDado rotulo="Só o grupo" valor={desafio.podNome} /> : null}
         <LinhaDeDado rotulo="Participantes" valor={String(desafio.participantes)} numerico />
         {desafio.premioEntregueEm ? <LinhaDeDado rotulo="Prêmio entregue" valor={dataHoraParaTela(desafio.premioEntregueEm)} numerico /> : null}
         {desafio.revisao ? <LinhaDeDado rotulo="Revisão do treinador" valor={desafio.revisao} /> : null}
       </ListaDeDados>
       {aviso ? <Alerta tom="atencao" texto={aviso} /> : null}
-      {desafio.placar.length ? <Placar linhas={desafio.placar} /> : null}
-      {desafio.paraConferir.length ? (
-        <View>
-          <SubtituloDeDados>Para conferir</SubtituloDeDados>
-          <Texto variante="suave">Sem o horário da conclusão, estes treinos ficaram fora do placar.</Texto>
-          <ListaDeDados>
-            {desafio.paraConferir.map((t, i) => <LinhaDeDado key={i} rotulo={t.nome} valor={dataParaTela(t.data)} numerico />)}
-          </ListaDeDados>
-        </View>
-      ) : null}
+      {/* A API só manda o placar a quem participa. */}
+      {desafio.placar.length || (marca && desafio.participando) ? <PlacarDoAluno desafio={desafio} aoVerVideo={aoVerVideo} /> : null}
     </Cartao>
   );
 }
-
-const estilos = StyleSheet.create({
-  linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), paddingVertical: espaco(1), borderBottomWidth: StyleSheet.hairlineWidth },
-  posicao: { minWidth: espaco(5) },
-  nome: { flex: 1, minWidth: 0 },
-});

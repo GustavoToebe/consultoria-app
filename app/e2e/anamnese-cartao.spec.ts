@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { AnamneseDetalhe, AnamneseResumo, ConteudoQuestionario } from '../src/api/tipos';
 import { ALUNO, json, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Cartão "Anamnese" da ficha (pedido do Gustavo, 15/12; `docs/planos/anamnese-cartao-e-modal-15-12.md`): "Enviar anamnese"
@@ -59,7 +60,7 @@ async function ficha(page: Page, largura: number, rotas: RespostasApi = {}) {
 }
 
 const caixa = async (l: Locator) => {
-  const b = await l.boundingBox();
+  const b = await caixaParada(l);
   expect(b).not.toBeNull();
   return b!;
 };

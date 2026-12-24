@@ -5,9 +5,12 @@ import br.com.treinos.api.comunidade.dto.ComunidadeDtos.*;
 import br.com.plataforma.comum.web.BadRequestException;
 import br.com.treinos.api.execucao.AlunoAppService;
 import br.com.treinos.api.fotos.RespostaDeFoto;
+import br.com.treinos.api.fotos.SessaoMidiaDtos.LinkDoVideo;
+import br.com.treinos.api.fotos.SessaoMidiaDtos.VideoIniciado;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
+import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -37,12 +40,14 @@ public class AlunoComunidadeController {
     private final CapasDaComunidadeService capas;
     private final PlaylistsService playlists;
     private final DesafiosService desafios;
+    private final TentativasService tentativas;
 
     public AlunoComunidadeController(ComunidadeService comunidade, ApelidoDoAlunoService apelidos, PerfilDoAlunoService perfil,
                                      ColegasDaComunidadeService colegas, LimiteTentativas limite, FotosDoMuralService fotos,
                                      DenunciasDoMuralService denuncias, ConfiguracaoDaComunidadeService configuracao,
                                      ReacoesDoMuralService reacoes, EnquetesDoMuralService enquetes, CapasDaComunidadeService capas,
-                                     PlaylistsService playlists, DesafiosService desafios) {
+                                     PlaylistsService playlists, DesafiosService desafios, TentativasService tentativas) {
+        this.tentativas = tentativas;
         this.desafios = desafios;
         this.playlists = playlists;
         this.reacoes = reacoes;
@@ -287,9 +292,11 @@ public class AlunoComunidadeController {
 
     @PreAuthorize("hasRole('ALUNO')")
     @PutMapping("/desafios/{id}/participacao")
-    public ResponseEntity<Void> participarDoDesafio(@PathVariable UUID id, @AuthenticationPrincipal UsuarioAutenticado eu) {
+    public ResponseEntity<Void> participarDoDesafio(@PathVariable UUID id,
+                                                    @RequestBody(required = false) ParticipacaoRequest request,
+                                                    @AuthenticationPrincipal UsuarioAutenticado eu) {
         limite.comunidade(eu.usuarioId());
-        desafios.participar(id, eu);
+        desafios.participar(id, eu, request == null ? null : request.aceitouRegras());
         return ResponseEntity.noContent().build();
     }
 
@@ -299,5 +306,50 @@ public class AlunoComunidadeController {
         limite.comunidade(eu.usuarioId());
         desafios.sair(id, eu);
         return ResponseEntity.noContent().build();
+    }
+
+    // ---- Campeonato de marca: tentativas com vídeo ----
+
+    @PreAuthorize("hasRole('ALUNO')")
+    @PutMapping("/desafios/{id}/video-publico")
+    public ResponseEntity<Void> mostrarMeuVideo(@PathVariable UUID id, @RequestBody MostrarVideoRequest request,
+                                                @AuthenticationPrincipal UsuarioAutenticado eu) {
+        limite.comunidade(eu.usuarioId());
+        tentativas.mostrarVideo(id, eu, request.mostrar());
+        return ResponseEntity.noContent().build();
+    }
+
+    /** O {@code tentativaId} nasce no aparelho e torna o envio idempotente; o arquivo vai depois, por PUT na URL devolvida. */
+    @PreAuthorize("hasRole('ALUNO')")
+    @PutMapping("/desafios/{id}/tentativas/{tentativaId}")
+    public VideoIniciado iniciarTentativa(@PathVariable UUID id, @PathVariable UUID tentativaId,
+                                          @RequestBody EnvioDeTentativaRequest request,
+                                          @AuthenticationPrincipal UsuarioAutenticado eu) {
+        limite.comunidade(eu.usuarioId());
+        return tentativas.iniciar(id, tentativaId, eu, request);
+    }
+
+    @PreAuthorize("hasRole('ALUNO')")
+    @PostMapping("/desafios/{id}/tentativas/{tentativaId}/confirmar")
+    public TentativaResponse confirmarTentativa(@PathVariable UUID id, @PathVariable UUID tentativaId,
+                                                @AuthenticationPrincipal UsuarioAutenticado eu) {
+        limite.comunidade(eu.usuarioId());
+        return tentativas.confirmar(id, tentativaId, eu);
+    }
+
+    @PreAuthorize("hasRole('ALUNO')")
+    @DeleteMapping("/desafios/{id}/tentativas/{tentativaId}")
+    public ResponseEntity<Void> apagarTentativa(@PathVariable UUID id, @PathVariable UUID tentativaId,
+                                                @AuthenticationPrincipal UsuarioAutenticado eu) {
+        limite.comunidade(eu.usuarioId());
+        tentativas.apagar(id, tentativaId, eu);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PreAuthorize("hasRole('ALUNO')")
+    @GetMapping("/desafios/{id}/tentativas/{tentativaId}/link")
+    public ResponseEntity<LinkDoVideo> linkDaTentativa(@PathVariable UUID id, @PathVariable UUID tentativaId,
+                                                       @AuthenticationPrincipal UsuarioAutenticado eu) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(tentativas.link(id, tentativaId, eu));
     }
 }

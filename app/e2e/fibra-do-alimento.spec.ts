@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { Alimento, ConteudoDieta, ItemDieta, PlanoDetalhe, VersaoDetalhe } from '../src/api/tipos';
 import { ALUNO, erroApi, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { sessaoDeAluno } from './aluno';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Fibra (18/11, V089; plano `docs/planos/fibra-do-alimento.md`): campo "Fibras (g)" opcional no alimento (vazio = nulo,
@@ -92,9 +93,9 @@ test('macros do alimento e cor da fibra (19/11): em 560 px os quatro numa linha 
   const { naoTratadas, errosDaPagina } = await abrirBiblioteca(page);
   await page.getByRole('button', { name: `Editar ${ARROZ.nome}` }).click();
   const folha = page.getByRole('dialog', { name: 'Editar alimento' });
-  const caixas = await Promise.all(['Proteína (g)', 'Carboidrato (g)', 'Gordura (g)', 'Fibras (g)'].map(async (r) => (await folha.getByLabel(r, { exact: true }).boundingBox())!));
+  const caixas = await Promise.all(['Proteína (g)', 'Carboidrato (g)', 'Gordura (g)', 'Fibras (g)'].map(async (r) => (await caixaParada(folha.getByLabel(r, { exact: true })))!));
   for (const b of caixas) expect(Math.abs(b.y - caixas[0].y)).toBeLessThanOrEqual(1);
-  const k = (await folha.getByLabel('Kcal (calculada): 124,2', { exact: true }).boundingBox())!;
+  const k = (await caixaParada(folha.getByLabel('Kcal (calculada): 124,2', { exact: true })))!;
   expect(k.y + k.height).toBeLessThanOrEqual(caixas[0].y);
   await capturar(page, 'editar-alimento-macros-560-claro', folha.getByText('Porção e macronutrientes'));
   expect(naoTratadas).toEqual([]);
@@ -159,7 +160,7 @@ for (const [largura, escuro] of [[1280, false], [1280, true], [390, false], [390
     const { naoTratadas, errosDaPagina } = await abrirBiblioteca(page);
     await page.getByRole('button', { name: `Editar ${ARROZ.nome}` }).click();
     const folha = page.getByRole('dialog', { name: 'Editar alimento' });
-    const caixa = async (rotulo: string) => (await folha.getByLabel(rotulo, { exact: true }).boundingBox())!;
+    const caixa = async (rotulo: string) => (await caixaParada(folha.getByLabel(rotulo, { exact: true })))!;
     const [p, c, g, f] = await Promise.all(['Proteína (g)', 'Carboidrato (g)', 'Gordura (g)', 'Fibras (g)'].map(caixa));
     // Uma kcal só, com o mesmo nome acessível de antes; a fibra tem a nota fora do campo, ligada a ele.
     const kcal = folha.getByLabel('Kcal (calculada): 124,2', { exact: true });
@@ -167,7 +168,7 @@ for (const [largura, escuro] of [[1280, false], [1280, true], [390, false], [390
     await expect(folha.getByLabel('Fibras (g)', { exact: true })).toHaveAccessibleDescription('Fibras são opcionais e não entram na kcal.');
     await expect(folha.getByText('Opcional. Não entra na kcal.')).toHaveCount(0);
     expect(await marcasDaFibra(folha, escuro)).toBeGreaterThanOrEqual(1);
-    const k = (await kcal.boundingBox())!;
+    const k = (await caixaParada(kcal))!;
     if (largura >= 1280) {
       // Modal largo: kcal | P | C | G | F na mesma linha, colunas iguais, e o resto bate nas mesmas bordas.
       for (const b of [c, g, f]) expect(Math.abs(b.y - p.y)).toBeLessThanOrEqual(1);
@@ -178,14 +179,14 @@ for (const [largura, escuro] of [[1280, false], [1280, true], [390, false], [390
       expect(Math.abs((await caixa('Gramas por unidade (opcional)')).x - g.x)).toBeLessThanOrEqual(1);
       expect(Math.abs((await caixa('Fonte dos valores (opcional)')).x - g.x)).toBeLessThanOrEqual(1);
       // Lista de compras (24/11): FC e FCc um por linha, na largura toda do cartão (a mesma borda da Quantidade-base).
-      const fc = (await folha.getByRole('button', { name: /^Descarte e limpeza antes do preparo \(FC\)/ }).boundingBox())!;
-      const fcc = (await folha.getByRole('button', { name: /^Estado na dieta e cocção \(FCc\)/ }).boundingBox())!;
+      const fc = (await caixaParada(folha.getByRole('button', { name: /^Descarte e limpeza antes do preparo \(FC\)/ })))!;
+      const fcc = (await caixaParada(folha.getByRole('button', { name: /^Estado na dieta e cocção \(FCc\)/ })))!;
       expect(Math.abs(fc.x - fcc.x)).toBeLessThanOrEqual(1);
       expect(Math.abs(fc.width - fcc.width)).toBeLessThanOrEqual(1);
       expect(fcc.y).toBeGreaterThanOrEqual(fc.y + fc.height);
       expect(Math.abs(fc.height - fcc.height)).toBeLessThanOrEqual(1);
       expect(fc.x + fc.width).toBeGreaterThan(f.x + f.width - 2);
-      const painel = (await folha.boundingBox())!;
+      const painel = (await caixaParada(folha))!;
       expect(painel.width).toBe(800);
     } else {
       // Folha estreita: kcal na linha do título e os quatro em 2 + 2, nas mesmas colunas.

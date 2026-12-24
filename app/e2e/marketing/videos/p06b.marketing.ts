@@ -6,6 +6,7 @@ import { validarTextoMarketing } from '../verificador-marketing';
 import { novoEstadoDoLucas, rotasDoLucas } from './aluno-geral-dados';
 import { type Caixa, GravadorFluxo, prepararPaginaParaVideo } from './gravador-fluxo';
 import { paginasDoPdfEmPng } from './treino-pdf';
+import { caixaParada } from '../../layoutEstavel';
 
 /**
  * P06b · Lista de compras: editor da dieta do Lucas (painel 1920×1080 @2, escuro) com a folha "Lista de compras" aberta em
@@ -39,7 +40,7 @@ async function uniao(...alvos: (Locator | Caixa)[]): Promise<Caixa> {
       caixas.push(a);
       continue;
     }
-    const b = await a.first().boundingBox();
+    const b = await caixaParada(a.first());
     if (!b) throw new Error(`Alvo sem caixa visível: ${String(a)}`);
     caixas.push({ x: b.x, y: b.y, largura: b.width, altura: b.height });
   }

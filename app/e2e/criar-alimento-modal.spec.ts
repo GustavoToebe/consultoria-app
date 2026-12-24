@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { Alimento, ConteudoDieta, ItemDieta, PlanoDetalhe } from '../src/api/tipos';
 import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, erroApi, json, type RespostasApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * "Criar alimento" reorganizado (pedido do Gustavo, 18/12; `docs/planos/criar-alimento-18-12.md`): explicação no topo,
@@ -68,8 +69,8 @@ for (const [largura, altura] of [[1280, 800], [1366, 768], [1920, 1080], [2560, 
   test(`criar alimento em ${largura} px: sem rolagem horizontal, rodapé fixo à vista e o que falta`, async ({ page }) => {
     const { api, folha } = await abrirCriar(page, largura, altura);
     // Explicação logo abaixo do título, antes do Nome.
-    const explicacao = (await folha.getByText('Fica salvo na biblioteca da consultoria.').boundingBox())!;
-    const nome = (await folha.getByRole('textbox', { name: 'Nome' }).boundingBox())!;
+    const explicacao = (await caixaParada(folha.getByText('Fica salvo na biblioteca da consultoria.')))!;
+    const nome = (await caixaParada(folha.getByRole('textbox', { name: 'Nome' })))!;
     expect(explicacao.y).toBeLessThan(nome.y);
     await folha.getByRole('radiogroup', { name: 'Base dos valores' }).getByRole('radio', { name: 'Por porção da embalagem' }).click();
     await expect(folha.getByRole('textbox', { name: 'Porção (g)' })).toBeVisible();
@@ -78,12 +79,12 @@ for (const [largura, altura] of [[1280, 800], [1366, 768], [1920, 1080], [2560, 
     await expect(folha.getByText('Falta: peso da porção, calorias')).toBeVisible();
     await expect(folha.getByRole('button', { name: 'Cancelar' })).toBeVisible();
     for (const botao of [salvar(folha), folha.getByRole('button', { name: 'Cancelar' })]) {
-      const caixa = (await botao.boundingBox())!;
+      const caixa = (await caixaParada(botao))!;
       expect(caixa.y + caixa.height).toBeLessThanOrEqual(altura);
       expect(caixa.x + caixa.width).toBeLessThanOrEqual(largura);
     }
     // P · C · G na mesma linha no PC; 2 + 1 no celular.
-    const topo = async (rotulo: string) => Math.round((await folha.getByRole('textbox', { name: rotulo }).boundingBox())!.y);
+    const topo = async (rotulo: string) => Math.round((await caixaParada(folha.getByRole('textbox', { name: rotulo })))!.y);
     const [p, c, g] = [await topo('Proteína (g)'), await topo('Carboidrato (g)'), await topo('Gordura (g)')];
     expect(p).toBe(c);
     if (largura >= 768) expect(g).toBe(p); else expect(g).toBeGreaterThan(p);
@@ -93,9 +94,9 @@ for (const [largura, altura] of [[1280, 800], [1366, 768], [1920, 1080], [2560, 
     });
     expect(estouro.every((x) => x <= 1)).toBe(true);
     // O corpo rola por dentro: o fim do formulário chega à vista com o rodapé no mesmo lugar.
-    const antes = (await salvar(folha).boundingBox())!.y;
+    const antes = (await caixaParada(salvar(folha)))!.y;
     await folha.getByRole('button', { name: /^Grupo na lista de compras: / }).scrollIntoViewIfNeeded();
-    expect((await salvar(folha).boundingBox())!.y).toBe(antes);
+    expect((await caixaParada(salvar(folha)))!.y).toBe(antes);
     expect(api.errosDaPagina).toEqual([]);
   });
 }

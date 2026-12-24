@@ -2,6 +2,7 @@ package br.com.treinos.api.automacoes;
 
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
+import br.com.treinos.api.alunos.PoliticaDeAcesso;
 import br.com.treinos.api.alunos.AniversariantesService;
 import br.com.treinos.api.auth.Usuario;
 import br.com.treinos.api.auth.UsuarioRepository;
@@ -43,9 +44,12 @@ class CandidatosDaAutomacao {
     private final SemRegistroService semRegistro;
     private final SessaoConcluidaRepository sessoes;
     private final UsuarioRepository usuarios;
+    private final PoliticaDeAcesso politica;
 
     CandidatosDaAutomacao(AlunoRepository alunos, AlunoTagRepository tags, ExecucaoSerieRepository execucoes,
-                          SemRegistroService semRegistro, SessaoConcluidaRepository sessoes, UsuarioRepository usuarios) {
+                          SemRegistroService semRegistro, SessaoConcluidaRepository sessoes, UsuarioRepository usuarios,
+                          PoliticaDeAcesso politica) {
+        this.politica = politica;
         this.alunos = alunos;
         this.tags = tags;
         this.execucoes = execucoes;
@@ -54,14 +58,14 @@ class CandidatosDaAutomacao {
         this.usuarios = usuarios;
     }
 
-    /** Só quem pode receber: ativo, não anonimizado, com acesso ao app (nem desativado nem pausado por atraso). */
+    /** Só quem pode receber: ativo, não anonimizado, com acesso ao app (nem desativado, pausado por atraso ou com o prazo encerrado). */
     static boolean recebe(Aluno a) {
         return a.isAtivo() && !a.isAnonimizado() && a.getUsuarioId() != null && a.getAcessoDesativadoEm() == null;
     }
 
     /** O público da regra entre os que podem receber, em ordem de nome. */
     List<Aluno> publico(RegraDeAutomacao regra) {
-        List<Aluno> todos = alunos.ativosDoEscopo(null).stream().filter(CandidatosDaAutomacao::recebe).toList();
+        List<Aluno> todos = politica.comAcesso(alunos.ativosDoEscopo(null).stream().filter(CandidatosDaAutomacao::recebe).toList());
         if (regra.getPublico() == RegraDeAutomacao.Publico.TODOS) {
             return todos;
         }

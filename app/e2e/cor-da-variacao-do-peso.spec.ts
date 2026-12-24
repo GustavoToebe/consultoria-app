@@ -53,10 +53,13 @@ async function corNoResumo(page: Page, texto: string): Promise<string> {
 
 /**
  * Balão do gráfico no ponto `rotulo` ("26/10: 80,5 kg"): cor da variação (seta e número), fundo do balão e miolo do
- * ponto em foco. O gráfico abre pela aba; o ponto em foco é o único de raio 6.
+ * ponto em foco. No cartão estreito o gráfico abre pela aba; no largo (a ficha em 1280) já está ao lado da lista. O ponto
+ * em foco é o único de raio 6.
  */
-async function balaoNoPonto(page: Page, rotulo: string, variacao: string) {
-  await page.getByRole('tab', { name: 'Gráfico' }).click();
+async function balaoNoPonto(page: Page, rotulo: string, variacao: string, comAbas: boolean) {
+  const aba = page.getByRole('tab', { name: 'Gráfico' });
+  if (comAbas) await aba.click();
+  else await expect(aba).toHaveCount(0);
   const ponto = page.getByRole('button', { name: rotulo, exact: true });
   await ponto.scrollIntoViewIfNeeded();
   await ponto.hover();
@@ -122,15 +125,16 @@ for (const tema of Object.keys(TEMAS) as NomeDoTema[]) {
       test('gráfico com REDUZIR: balão e ponto em foco com a cor da lista, balão na superfície do cartão', async ({ page }) => {
         await preparar(page, largura, tema, TREINADOR.id);
         const { errosDaPagina } = await abrirFicha(page, 'REDUZIR');
-        const desceu = await balaoNoPonto(page, '26/10: 80,5 kg', '▼ −0,7 kg');
+        const desceu = await balaoNoPonto(page, '26/10: 80,5 kg', '▼ −0,7 kg', largura < 1280);
         expect(desceu).toEqual({ cor: rgb(cores.sucesso), fundo: rgb(cores.superficie), miolo: rgb(cores.sucesso) });
         // O leitor de tela ouve a direção e a meta, sem a seta.
         await expect(page.getByText('26/10/2026, 80,5 kg. Desceu 0,7 kg desde 19/10, a favor da meta', { exact: true })).toBeAttached();
-        const subiu = await balaoNoPonto(page, '19/10: 81,2 kg', '▲ +1,2 kg');
+        const subiu = await balaoNoPonto(page, '19/10: 81,2 kg', '▲ +1,2 kg', largura < 1280);
         expect(subiu).toEqual({ cor: rgb(cores.perigo), fundo: rgb(cores.superficie), miolo: rgb(cores.perigo) });
         // Primeiro registro: sem variação, ponto neutro.
         await page.getByRole('button', { name: '12/10: 80 kg', exact: true }).hover();
-        await expect(page.getByText('Sem registro anterior', { exact: true })).toBeVisible();
+        // Dentro do balão: ao lado, a lista também diz "Sem registro anterior".
+        await expect(page.getByText('12/10/2026 · 80,0 kg', { exact: true }).locator('..').getByText('Sem registro anterior', { exact: true })).toBeVisible();
         expect(await page.getByRole('img', { name: /^Gráfico de peso/ }).locator('circle[r="6"]').evaluate((e) => getComputedStyle(e).fill)).toBe(rgb(cores.texto));
         expect(errosDaPagina).toEqual([]);
       });
@@ -143,7 +147,7 @@ for (const tema of Object.keys(TEMAS) as NomeDoTema[]) {
         expect(await corNoResumo(page, '▼ −0,7 kg')).toBe(rgb(cores.texto));
         await expect(page.getByText(/Cores pela meta/)).toHaveCount(0);
         // No gráfico também: sem meta, balão e ponto neutros (nada de verde ou vermelho inventado).
-        const balao = await balaoNoPonto(page, '26/10: 80,5 kg', '▼ −0,7 kg');
+        const balao = await balaoNoPonto(page, '26/10: 80,5 kg', '▼ −0,7 kg', largura < 1280);
         expect(balao).toEqual({ cor: rgb(cores.texto), fundo: rgb(cores.superficie), miolo: rgb(cores.texto) });
         expect(errosDaPagina).toEqual([]);
       });
@@ -169,7 +173,7 @@ for (const tema of Object.keys(TEMAS) as NomeDoTema[]) {
         expect(await legenda.evaluate((e) => [...e.querySelectorAll('div')].map((d) => getComputedStyle(d).backgroundColor))).toContain(rgb(cores.sucesso));
         await expect(page.getByText(/Cores pela meta/)).toHaveCount(0);
         // A inversão vale no balão: com AUMENTAR a queda é vermelha.
-        const balao = await balaoNoPonto(page, '26/10: 80,5 kg', '▼ −0,7 kg');
+        const balao = await balaoNoPonto(page, '26/10: 80,5 kg', '▼ −0,7 kg', true);
         expect(balao).toEqual({ cor: rgb(cores.perigo), fundo: rgb(cores.superficie), miolo: rgb(cores.perigo) });
         expect(errosDaPagina).toEqual([]);
       });

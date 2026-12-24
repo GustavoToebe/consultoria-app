@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { PainelTreinador } from '../src/api/tipos';
 import { fixarHoje, sessaoDeAluno } from './aluno';
 import { ALUNO, erroApi, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * "Instalar o app" (plano de 14/12, D8 / W1-A): cartão no Início do treinador (abaixo do Próximo passo), item fixo no rodapé
@@ -74,8 +75,8 @@ for (const largura of [390, 1280]) {
     await expect(cartao(page)).toBeVisible();
     await expect(cartao(page).getByRole('heading', { name: 'Instalar o app', exact: true })).toBeVisible();
     // O cartão fica depois do Próximo passo (ou dos Primeiros passos, que ocupam o lugar dele no primeiro acesso).
-    const passo = await page.getByTestId('proximo-passo').boundingBox();
-    if (passo) expect((await cartao(page).boundingBox())!.y).toBeGreaterThan(passo.y);
+    const passo = await caixaParada(page.getByTestId('proximo-passo'));
+    if (passo) expect((await caixaParada(cartao(page)))!.y).toBeGreaterThan(passo.y);
     // "Instalar app" é secundário: o único primário da área segue sendo o do Próximo passo.
     await expect(cartao(page).getByRole('button', { name: 'Instalar app', exact: true })).toBeVisible();
     await page.screenshot({ path: captura(`instalar-inicio-treinador-${largura}.png`), fullPage: true });
@@ -136,8 +137,8 @@ test('menu lateral do treinador (1280): item fixo no rodapé, aberto e minimizad
   const item = page.getByRole('button', { name: 'Instalar o app', exact: true });
   await expect(item).toBeVisible();
   // Acima da conta, no rodapé fixo.
-  const conta = await page.getByRole('button', { name: /^Conta de / }).boundingBox();
-  expect((await item.boundingBox())!.y).toBeLessThan(conta!.y);
+  const conta = await caixaParada(page.getByRole('button', { name: /^Conta de / }));
+  expect((await caixaParada(item))!.y).toBeLessThan(conta!.y);
   await page.screenshot({ path: captura('instalar-menu-1280-aberto.png') });
 
   await page.getByRole('button', { name: 'Recolher barra lateral' }).click();

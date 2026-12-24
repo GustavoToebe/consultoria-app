@@ -11,8 +11,8 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Quando a sessão passou a contar como treino concluído, ou deixou de contar (V236). Só leitura pelo JPA: grava o
- * {@link SessaoConcluidaUpsert}, na transação do registro. {@code emExato} falso = registro anterior à V236, em que {@code em} é a
+ * Quando a sessão passou a contar como treino concluído, ou deixou de contar (V260). Só leitura pelo JPA: grava o
+ * {@link SessaoConcluidaUpsert}, na transação do registro. {@code emExato} falso = registro anterior à V260, em que {@code em} é a
  * última gravação conhecida (o treino estava concluído até ali; o instante da conclusão não existe).
  */
 @Entity

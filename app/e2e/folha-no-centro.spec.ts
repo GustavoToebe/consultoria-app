@@ -5,6 +5,7 @@ import type { ItemDaVitrine } from '../src/api/vitrineTipos';
 import { PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { fixarHoje } from './aluno';
 import { estadoFinanceiro, PAINEL_COM_DADOS, rotasDoFinanceiro, sessaoComFinanceiro } from './financeiro-falso';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Folha "No centro" (PC) na altura do conteúdo (25/11): com `largura`, a folha não tem mais a altura fixa de 90% da janela;
@@ -64,7 +65,7 @@ async function abrirAlimento(page: Page, largura: number, altura: number, tema: 
   return { ...api, folha };
 }
 
-const caixa = async (l: Locator) => (await l.boundingBox())!;
+const caixa = async (l: Locator) => (await caixaParada(l))!;
 const rodapeDa = (folha: Locator) => folha.locator('[data-rodape-da-folha="sim"]');
 /** O elemento que rola dentro da folha (o corpo). */
 const rolagem = (folha: Locator) => folha.evaluate((el) => {

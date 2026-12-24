@@ -91,9 +91,12 @@ public record ConfiguracaoConsultoria(
             this(codigo, nome, papel, repeticoes, cargaPadrao, esforcoPadrao, regraPercentuais, explicacao, somenteGuia, null);
         }
 
-        /** Aquecimento e preparação são só guia por padrão (sem registro de carga); {@code false} pede o registro. */
-        public boolean somenteGuiaEfetivo() {
-            return (papel == Papel.AQUECIMENTO || papel == Papel.PREPARACAO) && !Boolean.FALSE.equals(somenteGuia);
+        /**
+         * Aquecimento e preparação (feeder): o registro é sempre opcional (quem liga os campos é a consultoria, V238).
+         * {@code somenteGuia} segue lido do JSON já gravado, mas não decide mais nada.
+         */
+        public boolean preparatorio() {
+            return papel == Papel.AQUECIMENTO || papel == Papel.PREPARACAO;
         }
     }
 
@@ -340,9 +343,6 @@ public record ConfiguracaoConsultoria(
             }
             carga(nome, t.cargaPadrao());
             esforco(nome, t.esforcoPadrao());
-            if (Boolean.TRUE.equals(t.somenteGuia()) && t.papel() != Papel.AQUECIMENTO && t.papel() != Papel.PREPARACAO) {
-                throw new BadRequestException("Só guia vale apenas para aquecimento e preparação (" + nome + ").");
-            }
             regra(t, nome);
             if (t.cor() != null && !COR_DO_TIPO.matcher(t.cor()).matches()) {
                 throw new BadRequestException("Cor de " + nome + ": use o formato #RRGGBB.");

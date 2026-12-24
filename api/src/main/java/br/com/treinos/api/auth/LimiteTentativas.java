@@ -459,6 +459,20 @@ public class LimiteTentativas {
         }
     }
 
+    /** Baixar as imagens de um post: 60 por usuário por hora (cada uma desenha até 30 imagens). */
+    public void exportacaoDePost(java.util.UUID usuarioId) {
+        long agora = clock.millis();
+        var estado = contador.tentar(chave("post-exportacao", usuarioId == null ? "" : usuarioId.toString()), agora, 3_600_000L);
+        if (estado.tentativas() > 60) {
+            throw new MuitasRequisicoesException(segundosAte(estado.ateMs(), agora));
+        }
+    }
+
+    /** Imagem de fundo de post: {@code limite} envios por consultoria em 24 h, sem lançar, como o {@link #fotoDaVitrineCabe}. */
+    public boolean imagemDePostCabe(java.util.UUID consultoriaId, int limite) {
+        return contador.tentar(chave("post-imagem", consultoriaId.toString()), clock.millis(), 86_400_000L).tentativas() <= limite;
+    }
+
     /**
      * Escrita do aluno na comunidade (post, comentário, reação): 120 por usuário por hora, contadas fora da transação e antes de
      * gravar, então a tentativa recusada também conta. Passa disso, 429 com {@code Retry-After}.
