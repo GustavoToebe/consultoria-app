@@ -161,6 +161,21 @@ public class PushService {
     }
 
     /**
+     * Patente nova: o mesmo tipo {@code EMBLEMAS} (e a mesma escolha do aluno). A {@code chave} é da patente: se o XP cair e
+     * voltar, o sino não repete e o push não sai. Devolve se o aviso entrou.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean enfileirarPatente(UUID consultoriaId, UUID alunoId, String corpo, String chave) {
+        TipoDePush tipo = TipoDePush.EMBLEMAS;
+        boolean novo = notificacoes.registrarParaAluno(consultoriaId, alunoId, tipo.name(), tipo.titulo(), corpo,
+                tipo.destinoNoApp(), chave);
+        if (novo && propriedades.habilitado()) {
+            repositorio.enfileirarEmblemas(consultoriaId, alunoId, corpo);
+        }
+        return novo;
+    }
+
+    /**
      * Item do sino do aluno para os avisos que saem direto, fora da fila ({@code REENGAJAMENTO} e {@code SATISFACAO}): texto fixo do
      * tipo (nunca o texto da consultoria, que leva o nome). Quem chama é dono do evento e dá a {@code chave} dele.
      */

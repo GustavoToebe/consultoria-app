@@ -11,6 +11,7 @@ import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
 import { Cartao } from '../../ui/Cartao';
 import { comIcones, ListaComIcones } from '../../ui/ListaComIcones';
+import { PatenteComEnfeites } from '../../ui/EnfeitesDaPatente';
 import { MostrarMais, useMostrarMais } from '../../ui/MostrarMais';
 import { Patente } from '../../ui/Patente';
 import { propsDeLink } from '../../ui/propsDeLink';
@@ -81,7 +82,7 @@ function BotaoDaPatente({ patente: p, emLinha, aberta, minha, aoTocar }: {
         backgroundColor: aberta || sobre(estado) ? cores.sobre : cores.superficie2,
         borderColor: aberta || minha ? cores.bordaCampo : 'transparent',
       }]}>
-      <Patente patente={{ codigo: p.codigo, nome: p.nome, inicio: p.divisoes[0].xp }} tamanho={emLinha ? 48 : 40} />
+      <PatenteComEnfeites patente={{ codigo: p.codigo }} tamanho={64} />
       <View style={emLinha ? null : estilos.textos}>
         <Texto style={[estilos.nome, centro]}>{p.nome}</Texto>
         <Texto variante="pequeno" numerico style={centro}>{xp}</Texto>
