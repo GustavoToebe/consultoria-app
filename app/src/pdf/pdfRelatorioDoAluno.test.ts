@@ -3,7 +3,7 @@ import type { Marca } from '../api/tipos';
 import { BLOCOS_DO_RELATORIO, montarRelatorio, type Celula, type SecaoDoRelatorio } from '../dominio/relatorioDoAluno';
 import { dia, relatorio, serie, sessao, setePorNove, trecho } from '../dominio/relatorioDoAluno.apoioTeste';
 import { montarCorpo } from './imprimir.web';
-import { documentoRelatorioDoAluno } from './pdfRelatorioDoAluno';
+import { AVISO_DE_FOTOS, documentoRelatorioDoAluno } from './pdfRelatorioDoAluno';
 
 const MARCA = { nome: 'Consultoria Fictícia', corPrimaria: '#3355aa', logoUrl: null } as Marca;
 const todas = (r = setePorNove(), omitirVazias = false, fotos: Parameters<typeof montarRelatorio>[1]['fotos'] = []) =>
@@ -42,6 +42,12 @@ describe('PDF do relatório da ficha', () => {
         posicao = achado + t.length;
       }
     }
+  });
+
+  it('avisa que tem fotos do aluno só quando há foto no documento', () => {
+    const foto = (uri: string | null) => [{ posicao: 'Frente', data: '2026-11-02', uri }];
+    expect(pagina(todas(setePorNove(), false, foto('data:image/jpeg;base64,AAAA'))).textContent).toContain(AVISO_DE_FOTOS);
+    for (const semFoto of [[], foto(null)]) expect(pagina(todas(setePorNove(), false, semFoto)).textContent).not.toContain(AVISO_DE_FOTOS);
   });
 
   it('texto do usuário não vira HTML', () => {

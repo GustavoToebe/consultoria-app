@@ -19,6 +19,7 @@ export interface DadosPdfRelatorioDoAluno {
 }
 
 export const NOTA_DO_RELATORIO = 'Feito com o que o aluno registrou no app. O que não foi registrado aparece como "—".';
+export const AVISO_DE_FOTOS = 'Este arquivo contém fotos do aluno.';
 
 const larguras = (colunas: readonly Coluna[]) => {
   const total = colunas.reduce((n, c) => n + (c.peso ?? 1), 0);
@@ -60,11 +61,13 @@ const secao = (s: SecaoDoRelatorio) => `<h2>${esc(s.titulo)}</h2>${s.vazia !== n
  */
 export function documentoRelatorioDoAluno(d: DadosPdfRelatorioDoAluno): Documento {
   const { valores, texto: marcaTexto } = coresDoPdf(d.marca);
+  const comFotos = d.secoes.some((s) => s.partes.some((p) => p.tipo === 'fotos' && p.pares.some((par) => par.fotos.some((f) => f.uri))));
   const corpo = [
     cabecalhoDoPdf({
       marca: d.marca, logoDataUri: d.logoDataUri, documento: 'Relatório do aluno', aluno: d.aluno,
       periodo: `${dataParaTela(d.de)} a ${dataParaTela(d.ate)}`, emitidoEm: d.geradoEm,
     }),
+    comFotos ? `<p class="nota">${AVISO_DE_FOTOS}</p>` : '',
     ...d.secoes.map(secao),
     `<div class="rodape">${esc(NOTA_DO_RELATORIO)}</div>${rodapeDaConsultoria(valores, d.geradoEm, d.contato)}`,
   ].join('');

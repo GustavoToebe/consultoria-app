@@ -57,8 +57,7 @@ import { AbaDasFotos } from './AbaDasFotos';
 import { AbaDoTitulo } from './AbaDoTitulo';
 import { MiniaturasDaFoto } from './MiniaturasDaFoto';
 
-/** Também no relatório da ficha: a mesma autorização vale para as fotos dele. */
-export const SEM_AUTORIZACAO = 'O aluno ainda não autorizou o uso das fotos para divulgação. Ele libera em Conta\u00a0› Privacidade\u00a0› Uso das suas fotos.';
+const SEM_AUTORIZACAO = 'O aluno ainda não autorizou o uso das fotos para divulgação. Ele libera em Conta\u00a0› Privacidade\u00a0› Uso das suas fotos.';
 const ACOMPANHAMENTO_NAO_VALE = 'Foto de acompanhamento não libera divulgação.';
 const AVISO_DE_SAIDA = 'Ao baixar ou compartilhar, a imagem sai do app e quem receber pode guardá-la.';
 const SOBRE_A_AUTORIZACAO = [
