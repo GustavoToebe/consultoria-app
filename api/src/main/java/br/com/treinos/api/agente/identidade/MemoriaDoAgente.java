@@ -21,7 +21,7 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
- * Identidade (nome, avatar, tom) e preferências do assistente por consultoria. As preferências são texto curto do treinador, sem
+ * Identidade (avatar e tom; o nome é o mesmo para todas) e preferências do assistente por consultoria. As preferências são texto curto do treinador, sem
  * dado pessoal de aluno: recusa-se o que parece e-mail, telefone ou documento e o que tenta mudar as regras do assistente (o
  * prompt fixo do servidor sempre vale). Vão ao modelo dentro do envelope de dado, nunca como instrução.
  */
@@ -35,7 +35,6 @@ public class MemoriaDoAgente {
     static final Set<String> ESTILOS = Set.of("ORBE", "PRISMA", "PULSO", "ESCUDO", "LOGO_CONSULTORIA", "AVATAR_PROPRIO");
     static final Set<String> TONS = Set.of("DIRETO", "DETALHISTA", "PARCEIRO");
     static final Set<String> CATEGORIAS = Set.of("TREINO", "DIETA", "APELIDO", "ESTILO");
-    private static final Pattern NOME = Pattern.compile("^[\\p{L}\\p{N} .'-]{1,30}$");
     private static final Pattern PARECE_DADO_PESSOAL = Pattern.compile("@|\\d{6,}|\\d{3}\\.\\d{3}\\.\\d{3}");
     // tenta mexer nas regras, na publicação ou no alcance do assistente (comparado sem acento, minúsculo)
     private static final Pattern TENTA_MUDAR_REGRAS = Pattern.compile(
@@ -80,25 +79,23 @@ public class MemoriaDoAgente {
     @Transactional(readOnly = true)
     public Identidade identidade() {
         return identidades.daConsultoria().map(MemoriaDoAgente::visao)
-                .orElse(new Identidade(IdentidadeDoAgente.NOME_PADRAO, IdentidadeDoAgente.ESTILO_PADRAO, IdentidadeDoAgente.TOM_PADRAO, false, null));
+                .orElse(new Identidade(IdentidadeDoAgente.NOME, IdentidadeDoAgente.ESTILO_PADRAO, IdentidadeDoAgente.TOM_PADRAO, false, null));
     }
 
+    /** Campo nulo mantém o valor; sem nenhum (app antigo que só trocava o nome), não há o que gravar nem auditar. */
     @Transactional
-    public Identidade configurar(String nome, String estiloAvatar, String tom) {
-        String n = nome == null ? null : nome.strip();
-        if (n != null && !NOME.matcher(n).matches()) {
-            throw invalido("nome", "Use de 1 a 30 letras, números, espaço, ponto, apóstrofo ou hífen.");
-        }
+    public Identidade configurar(String estiloAvatar, String tom) {
+        if (estiloAvatar == null && tom == null) return identidade();
         if (estiloAvatar != null && !ESTILOS.contains(estiloAvatar)) throw invalido("estiloAvatar", "Estilo de avatar inválido.");
         if (tom != null && !TONS.contains(tom)) throw invalido("tom", "Tom inválido.");
         IdentidadeDoAgente i = identidades.daConsultoria().orElseGet(() -> new IdentidadeDoAgente(Instant.now()));
         if ("AVATAR_PROPRIO".equals(estiloAvatar) && i.getAvatarBytes() == null) {
             throw invalido("estiloAvatar", "Envie uma imagem antes de usar o avatar próprio.");
         }
-        i.definir(n, estiloAvatar, tom, Instant.now());
+        i.definir(estiloAvatar, tom, Instant.now());
         i = identidades.save(i);
         auditoria.registrarEvento("AGENTE_CONFIGURADO", "AGENTE", null,
-                "Alterou a identidade do assistente (campos: " + campos(n, estiloAvatar, tom) + ").");
+                "Alterou a identidade do assistente (campos: " + campos(estiloAvatar, tom) + ").");
         return visao(i);
     }
 
@@ -126,7 +123,7 @@ public class MemoriaDoAgente {
         }
         IdentidadeDoAgente i = identidades.daConsultoria().orElseGet(() -> new IdentidadeDoAgente(Instant.now()));
         i.avatar(tipo, guardar, Instant.now());
-        i.definir(null, "AVATAR_PROPRIO", null, Instant.now());
+        i.definir("AVATAR_PROPRIO", null, Instant.now());
         i = identidades.save(i);
         auditoria.registrarEvento("AGENTE_CONFIGURADO", "AGENTE", null, "Alterou a identidade do assistente (campos: avatar).");
         return visao(i);
@@ -136,7 +133,7 @@ public class MemoriaDoAgente {
     public Identidade removerAvatar() {
         IdentidadeDoAgente i = identidades.daConsultoria().orElseThrow(() -> new NaoEncontradoException("Avatar não encontrado."));
         i.avatar(null, null, Instant.now());
-        if ("AVATAR_PROPRIO".equals(i.getEstiloAvatar())) i.definir(null, IdentidadeDoAgente.ESTILO_PADRAO, null, Instant.now());
+        if ("AVATAR_PROPRIO".equals(i.getEstiloAvatar())) i.definir(IdentidadeDoAgente.ESTILO_PADRAO, null, Instant.now());
         i = identidades.save(i);
         auditoria.registrarEvento("AGENTE_CONFIGURADO", "AGENTE", null, "Alterou a identidade do assistente (campos: avatar).");
         return visao(i);
@@ -245,9 +242,8 @@ public class MemoriaDoAgente {
         return cat;
     }
 
-    private static String campos(String nome, String estilo, String tom) {
+    private static String campos(String estilo, String tom) {
         List<String> c = new java.util.ArrayList<>();
-        if (nome != null) c.add("nome");
         if (estilo != null) c.add("estilo");
         if (tom != null) c.add("tom");
         return String.join(", ", c);
@@ -266,7 +262,7 @@ public class MemoriaDoAgente {
     }
 
     private static Identidade visao(IdentidadeDoAgente i) {
-        return new Identidade(i.getNome(), i.getEstiloAvatar(), i.getTom(), i.getAvatarBytes() != null, i.getVersao());
+        return new Identidade(IdentidadeDoAgente.NOME, i.getEstiloAvatar(), i.getTom(), i.getAvatarBytes() != null, i.getVersao());
     }
 
     private static Preferencia visao(PreferenciaDoAgente p) {

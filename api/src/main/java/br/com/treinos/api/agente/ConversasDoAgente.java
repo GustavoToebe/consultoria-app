@@ -2,7 +2,6 @@ package br.com.treinos.api.agente;
 
 import br.com.treinos.api.agente.AgenteDtos.ConversaResumo;
 import br.com.treinos.api.agente.ferramentas.ContextoDoAgente;
-import br.com.treinos.api.agente.ferramentas.ContextoDoAgente.Publicacao;
 import br.com.treinos.api.web.NaoEncontradoException;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
@@ -11,11 +10,11 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Persistência das conversas do assistente (cada chamada, uma transação curta: o orquestrador não segura transação durante a
@@ -65,21 +64,13 @@ public class ConversasDoAgente {
         return t.length() <= TITULO_MAXIMO ? t : t.substring(0, TITULO_MAXIMO - 1).stripTrailing() + "…";
     }
 
-    public List<Publicacao> publicacoes(AgenteMensagem m) {
-        return m.getPublicacoes() == null ? List.of() : List.of(json.readValue(m.getPublicacoes(), Publicacao[].class));
-    }
-
-    /** Planos que a mensagem propôs publicar ou alterou; vazio se ela não é de uma conversa da pessoa. */
+    /** Planos que a mensagem alterou; vazio se ela não é de uma conversa da pessoa. */
     @Transactional(readOnly = true)
     public Set<UUID> planosDaMensagem(UUID mensagemId, UUID usuarioId) {
-        AgenteMensagem m = mensagens.findById(mensagemId)
-                .filter(x -> conversas.findById(x.getConversaId()).filter(c -> c.getUsuarioId().equals(usuarioId)).isPresent())
-                .orElse(null);
-        if (m == null) return Set.of();
-        Set<UUID> planos = new HashSet<>();
-        publicacoes(m).forEach(p -> planos.add(p.planoId()));
-        alteracoes.findByMensagemId(mensagemId).forEach(a -> planos.add(a.getPlanoId()));
-        return planos;
+        boolean daPessoa = mensagens.findById(mensagemId)
+                .flatMap(m -> conversas.findById(m.getConversaId())).filter(c -> c.getUsuarioId().equals(usuarioId)).isPresent();
+        return daPessoa ? alteracoes.findByMensagemId(mensagemId).stream().map(AgenteAlteracao::getPlanoId).collect(Collectors.toSet())
+                : Set.of();
     }
 
     @Transactional
@@ -113,7 +104,7 @@ public class ConversasDoAgente {
         return a;
     }
 
-    /** Grava a pergunta e uma resposta ainda vazia (as alterações apontam para o id dela desde a primeira ferramenta). */
+    /** Grava a pergunta e uma resposta ainda vazia, preenchida ao fim do turno. */
     @Transactional
     public Turno abrirTurno(UUID conversaId, String texto, UUID alunoContextoId) {
         Instant agora = Instant.now();
@@ -129,14 +120,8 @@ public class ConversasDoAgente {
 
     @Transactional
     public void concluirTurno(UUID mensagemDoAssistenteId, String texto, int creditos, ContextoDoAgente ctx) {
-        mensagens.findById(mensagemDoAssistenteId).ifPresent(m -> m.concluir(texto, creditos,
-                ctx.publicacoes().isEmpty() ? null : json.writeValueAsString(ctx.publicacoes()),
+        mensagens.findById(mensagemDoAssistenteId).ifPresent(m -> m.concluir(texto, creditos, null,
                 ctx.alunosCitados().isEmpty() ? null : json.writeValueAsString(ctx.alunosCitados())));
-    }
-
-    @Transactional(readOnly = true)
-    public List<AgenteAlteracao> alteracoesDaMensagem(UUID mensagemId) {
-        return alteracoes.findByMensagemId(mensagemId);
     }
 
     /**

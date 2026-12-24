@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { aluno as buscarAluno, conversaDoAgente, conversasDoAgente } from '../../api/rotas';
 import type { ResumoDaConversa } from '../../api/tipos';
 import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
-import { comArtigo, quandoDaConversa, type AlunoDoContexto } from '../../dominio/agente';
+import { ALUNO_DA_CONVERSA, NOME_DO_AGENTE, quandoDaConversa, type AlunoDoContexto } from '../../dominio/agente';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco } from '../../tema/tokens';
 import { codigoApi, textoDoErro } from '../../ui/erros';
@@ -14,12 +14,11 @@ import { MensagemErro, Vazio } from '../../ui/Estados';
 import { Folha } from '../../ui/Folha';
 import { ItemDeLista } from '../../ui/ItemDeLista';
 import { useCarregar } from '../../ui/useCarregar';
-import { useAgente, useIdentidadeDoAgente } from './agente';
+import { useAgente } from './agente';
 
 /** As conversas guardadas de quem está logado (o servidor as mantém por 90 dias): tocar reabre, e o próximo pedido continua nela. */
 export function FolhaDeConversas({ aoFechar }: { aoFechar: () => void }) {
   const agente = useAgente()!;
-  const { nome } = useIdentidadeDoAgente();
   const { pode } = useSessao();
   const [abrindo, setAbrindo] = useState<string | null>(null);
   const [erroAoAbrir, setErroAoAbrir] = useState<unknown>(null);
@@ -39,7 +38,7 @@ export function FolhaDeConversas({ aoFechar }: { aoFechar: () => void }) {
     if (!id) return null;
     const ficha = pode('ALUNO_LER') ? await buscarAluno(id).catch(() => null) : null;
     // O servidor continua no aluno da conversa mesmo sem a ficha: o contexto aparece, sem o nome.
-    return { id, nome: ficha?.nome ?? 'Aluno da conversa' };
+    return { id, nome: ficha?.nome ?? ALUNO_DA_CONVERSA };
   };
   const abrir = async (c: ResumoDaConversa) => {
     if (c.id === agente.conversaId) {
@@ -66,7 +65,7 @@ export function FolhaDeConversas({ aoFechar }: { aoFechar: () => void }) {
       {erroAoAbrir ? <MensagemErro texto={`Não deu para abrir a conversa. ${textoDoErro(erroAoAbrir)}`} erro={erroAoAbrir} /> : null}
       {lista.erro ? <MensagemErro texto={`Não deu para carregar as conversas. ${textoDoErro(lista.erro)}`} erro={lista.erro} tentarDeNovo={lista.recarregar} />
         : !lista.dados ? <Esqueleto texto="Carregando conversas" cartoes={2} />
-          : !lista.dados.length ? <Vazio Icone={MessagesSquare} titulo="Nenhuma conversa ainda" texto={`O que você conversar com ${comArtigo(nome)} fica guardado aqui por 90 dias.`} />
+          : !lista.dados.length ? <Vazio Icone={MessagesSquare} titulo="Nenhuma conversa ainda" texto={`O que você conversar com o ${NOME_DO_AGENTE} fica guardado aqui por 90 dias.`} />
             : (
               <View role="list" aria-label="Conversas anteriores" style={estilos.lista}>
                 {lista.dados.map((c) => (

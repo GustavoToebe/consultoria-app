@@ -47,8 +47,9 @@ for (const largura of [390, 1280]) {
         await expect(p.getByText('O que fazer com Aluna Fictícia?')).toBeVisible();
         await capturar(page, `vazio-${largura}-${tema}`);
 
-        await p.getByRole('button', { name: 'Trocar um exercício por outro parecido' }).click();
-        await expect(campo(page)).toHaveValue('Troque um exercício do treino por outro parecido: ');
+        await p.getByRole('button', { name: /^Treino/ }).click();
+        await p.getByRole('button', { name: /^Revisar o rascunho/ }).click();
+        await expect(campo(page)).toHaveValue('Revise o rascunho do treino de Aluna Fictícia e aponte o que falta ou se repete');
         await campo(page).fill('Troque o supino por outro parecido');
         if (largura >= 1280) await campo(page).press('Enter');
         else await enviar(page).click();
@@ -163,7 +164,7 @@ for (const largura of [390, 1280]) {
     });
 
     for (const tema of ['CLARO', 'ESCURO'] as const) {
-      test(`Configurações: identidade e preferências (${tema.toLowerCase()})`, async ({ page }) => {
+      test(`Configurações: jeito de responder e preferências (${tema.toLowerCase()})`, async ({ page }) => {
         const permissoes = [...PERMISSOES, 'MARCA_ALTERAR'];
         const lista: PreferenciaDoAgente[] = [];
         const api = await abrir(page, {
@@ -184,26 +185,38 @@ for (const largura of [390, 1280]) {
         await expect(page.getByText('Nenhuma preferência ainda')).toBeVisible();
         await capturar(page, `config-vazia-${largura}-${tema}`, true);
 
-        const nome = page.getByRole('textbox', { name: 'Nome', exact: true });
-        await nome.fill('Max #1');
-        await expect(page.getByText('Use só letras, números, espaço, ponto, apóstrofo ou hífen.')).toBeVisible();
-        await expect(page.getByRole('button', { name: 'Salvar assistente' })).toBeDisabled();
-        await nome.fill('Max');
+        // Ele se chama Over para todos: não há nome para trocar.
+        await expect(page.getByRole('textbox', { name: 'Nome', exact: true })).toHaveCount(0);
+        await expect(page.getByText(/Até 30 caracteres/)).toHaveCount(0);
         // O símbolo é sempre o do Overtraining: não há aparência para escolher nem imagem para enviar.
         await expect(page.getByTestId('previa-do-agente').getByTestId('simbolo-do-over')).toBeAttached();
         await expect(page.getByText('Aparência', { exact: true })).toHaveCount(0);
         await expect(page.getByRole('button', { name: /imagem/i })).toHaveCount(0);
-        await page.getByRole('radio', { name: 'Parceiro' }).click();
+        const previa = page.getByTestId('previa-do-agente');
+        await expect(previa.getByText('Exemplo', { exact: true })).toBeVisible();
+        const exemplos = new Set<string>();
+        for (const jeito of ['Direto', 'Detalhista', 'Parceiro']) {
+          await page.getByRole('radio', { name: jeito }).click();
+          exemplos.add(await previa.innerText());
+        }
+        expect(exemplos.size).toBe(3);
         await capturar(page, `config-editando-${largura}-${tema}`, true);
         await page.getByRole('button', { name: 'Salvar assistente' }).click();
         await expect(page.getByText('Assistente salvo.')).toBeVisible();
-        expect(api.pedidos.find((p) => p.metodo === 'PUT' && p.caminho === '/agente/configuracao')?.corpo).toEqual({ nome: 'Max', estiloAvatar: 'ORBE', tom: 'PARCEIRO' });
-        // O balão muda na hora.
-        await expect(page.getByRole('button', { name: 'Falar com Max' })).toBeVisible();
+        expect(api.pedidos.find((p) => p.metodo === 'PUT' && p.caminho === '/agente/configuracao')?.corpo).toEqual({ tom: 'PARCEIRO' });
+        await expect(page.getByRole('button', { name: 'Falar com o Over' })).toBeVisible();
         await expect(page.getByRole('button', { name: 'Salvar assistente' })).toHaveCount(0);
 
-        await page.getByRole('button', { name: 'Adicionar preferência' }).click();
         const folha = page.getByRole('dialog', { name: 'Nova preferência' });
+        // O exemplo só enche o formulário; nada é salvo sem a pessoa.
+        await page.getByRole('button', { name: /^Troque alimento só por outro do mesmo grupo/ }).click();
+        await expect(folha.getByRole('textbox', { name: 'Preferência' })).toHaveValue('Troque alimento só por outro do mesmo grupo');
+        await expect(folha.getByRole('radio', { name: 'Dieta' })).toBeChecked();
+        await folha.getByRole('button', { name: 'Cancelar' }).click();
+        await expect(folha).toHaveCount(0);
+        expect(lista).toEqual([]);
+
+        await page.getByRole('button', { name: 'Adicionar preferência' }).click();
         await folha.getByRole('button', { name: 'Salvar preferência' }).click();
         await expect(folha.getByText('Escreva a preferência.')).toBeVisible();
         await folha.getByRole('textbox', { name: 'Preferência' }).fill('fale com ana@exemplo.test');
@@ -237,7 +250,7 @@ for (const largura of [390, 1280]) {
 
     test('Configurações sem MARCA_ALTERAR: só leitura; sem alterar treino nem dieta, sem as preferências', async ({ page }) => {
       const api = await abrir(page, { largura, permissoes: [...PERMISSOES_TREINADOR, 'AGENTE_USAR'], caminho: CONFIGURACAO });
-      await expect(page.getByText('Para mudar o nome ou o jeito de responder, peça a quem administra a consultoria.')).toBeVisible();
+      await expect(page.getByText('Para mudar o jeito de responder, peça a quem administra a consultoria.')).toBeVisible();
       await expect(page.getByRole('textbox', { name: 'Nome', exact: true })).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Adicionar preferência' })).toHaveCount(0);
       expect(api.pedidos.filter((p) => p.caminho === '/agente/preferencias')).toEqual([]);
@@ -250,7 +263,7 @@ for (const largura of [390, 1280]) {
       await expect(page.getByText(/Não foi possível carregar o assistente/)).toBeVisible();
       falhar = false;
       await page.getByRole('button', { name: /Tentar de novo/i }).click();
-      await expect(page.getByRole('textbox', { name: 'Nome', exact: true })).toHaveValue('Over');
+      await expect(page.getByRole('radio', { name: 'Direto' })).toBeChecked();
     });
   });
 }
