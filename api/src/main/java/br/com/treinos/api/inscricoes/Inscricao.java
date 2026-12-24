@@ -24,6 +24,8 @@ import org.hibernate.annotations.TenantId;
 import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
+import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -90,6 +92,10 @@ public class Inscricao {
 
     @Column(name = "aceita_em")
     private Instant aceitaEm;
+
+    /** Versão da oferta do link por onde entrou (V248). */
+    @Column(name = "oferta_id", updatable = false)
+    private UUID ofertaId;
 
     @Column(name = "aceita_sem_cobranca", nullable = false)
     private boolean aceitaSemCobranca;
@@ -269,6 +275,11 @@ public class Inscricao {
     public String getNome() { return nome; }
     public String getWhatsapp() { return whatsapp; }
     public String getEmail() { return email; }
+    /** O que a pessoa preencheu, para reconhecer o reenvio; as respostas (JSON) quem chama compara à parte. */
+    List<Object> conteudoDoEnvio() {
+        return Arrays.asList(email, instagram, objetivo, sexo, interesse, modalidadeDesejada, previsaoInicio,
+                origemInformada, indicadoPor, planoComercialId, planoOutroTexto);
+    }
     public String getInstagram() { return instagram; }
     public String getObjetivo() { return objetivo; }
     public String getObservacao() { return observacao; }
@@ -286,6 +297,10 @@ public class Inscricao {
     public Long getVersao() { return versao; }
     public Instant getAceitaEm() { return aceitaEm; }
     public boolean isAceitaSemCobranca() { return aceitaSemCobranca; }
+
+    public UUID getOfertaId() { return ofertaId; }
+
+    void daOferta(UUID ofertaId) { this.ofertaId = ofertaId; }
     public int getCiclo() { return ciclo; }
     public MotivoEncerramento getMotivoEncerramento() { return motivoEncerramento; }
     public String getMotivoDetalhe() { return motivoDetalhe; }

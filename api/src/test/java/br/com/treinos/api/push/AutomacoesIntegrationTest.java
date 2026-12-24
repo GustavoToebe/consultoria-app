@@ -388,6 +388,10 @@ class AutomacoesIntegrationTest extends AbstractIntegrationTest {
                     + "resultado, alterado_no_aparelho_em) select ?, consultoria_id, id, ?::uuid, ?, ?, true, 'COMPLETA', now() "
                     + "from aluno where id = ?", UUID.randomUUID(), versao, treino.sessaoUid(), Date.valueOf(dia), antigo.id());
         }
+        // Só de guia não é treino concluído (a mesma definição do placar e da frequência): não elogia.
+        jdbc.update("insert into sessao_concluida (id, consultoria_id, aluno_id, plano_versao_id, sessao_uid, data, concluida, "
+                + "resultado, so_guia, alterado_no_aparelho_em) select ?, consultoria_id, id, ?::uuid, ?, ?, true, 'COMPLETA', true, "
+                + "now() from aluno where id = ?", UUID.randomUUID(), versao, UUID.randomUUID(), Date.valueOf(hoje), antigo.id());
         rotina.rodar(as(10));
         rotina.rodar(as(10));
         assertThat(mensagens(antigo)).extracting(m -> m.path("texto").asString())

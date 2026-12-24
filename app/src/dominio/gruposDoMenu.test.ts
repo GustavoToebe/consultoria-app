@@ -155,7 +155,7 @@ describe('MENU_DO_TREINADOR', () => {
     const porGrupo = (g: GrupoDoMenu) => MENU_DO_TREINADOR.filter((m) => m.grupo === g).map((m) => m.caminho.replace('/treinador/', ''));
     expect(porGrupo('Acompanhamento')).toEqual(['alunos', 'atualizacoes', 'sem-registro', 'agenda', 'comunidade', 'satisfacao', 'automacoes']);
     expect(porGrupo('Conteúdo')).toEqual(['planejamento', 'biblioteca']);
-    expect(porGrupo('Vendas')).toEqual(['interessados', 'vitrine']);
+    expect(porGrupo('Vendas')).toEqual(['interessados', 'vitrine', 'posts']);
     expect(porGrupo('Gestão')).toEqual(['financeiro', 'contratos', 'numeros']);
     expect(MENU_DO_TREINADOR.filter((m) => m.rodape).map((m) => m.caminho)).toEqual(['/treinador/configuracoes', '/treinador/ajuda', '/treinador/novidades', '/treinador/perfil']);
     const caminhos = MENU_DO_TREINADOR.flatMap((m) => [m.caminho, ...(m.tambem ?? [])]);

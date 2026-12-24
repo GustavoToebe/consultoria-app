@@ -10,6 +10,7 @@ import { MUITOS_PLANOS, rotasDoFinanceiroB } from './dados-b/financeiro';
 import { INTERESSADO_ABERTO, ROTAS_AUDITORIA, ROTAS_CONTRATOS, ROTAS_EQUIPE, ROTAS_INTERESSADOS, ROTAS_LAYOUTS, ROTAS_VITRINE, ROTAS_WHATSAPP } from './dados-b/gestao';
 import { ROTAS_IMPORTACAO } from './dados-b/importacao';
 import { ROTAS_AUTOMACOES } from './dados-b/automacoes';
+import { POST_ABERTO, ROTAS_POSTS } from './dados-b/posts';
 import { ROTAS_SATISFACAO, ROTAS_SATISFACAO_NAO_CONFIGURADA, ROTAS_SATISFACAO_SEM_RESPOSTAS } from './dados-b/satisfacao';
 import { MODELO, ROTAS_DO_PLANEJAMENTO } from './dados-b/planejamento';
 import { QUESTIONARIO_ID, ROTAS_DOS_QUESTIONARIOS } from './dados-b/questionarios';
@@ -68,7 +69,9 @@ const financeiro = (nome: string, aba: string, pronta: string | RegExp): RotaDoP
 const interessados = (nome: string, visao: string, pronta: string | RegExp): RotaDoPainel =>
   ({ arquivo: 'treinador/interessados/index', nome: `Interessados · ${nome}`, caminho: `/treinador/interessados?visao=${visao}`, api: ROTAS_INTERESSADOS, preparar: fixarHoje, pronta });
 
-/** Grupo B do teste-guarda: Planejamento, editores, Financeiro, Interessados, Vitrine, WhatsApp, Equipe, Auditoria, Contratos, Layouts, Documentos e Importação. */
+const posts = { api: ROTAS_POSTS, eu: { permissoes: [...ACESSO_TOTAL, 'POST_ALTERAR'] }, preparar: fixarHoje };
+
+/** Grupo B do teste-guarda: Planejamento, editores, Financeiro, Interessados, Posts, Vitrine, WhatsApp, Equipe, Auditoria, Contratos, Layouts, Documentos e Importação. */
 export const ROTAS_B: RotaDoPainel[] = [
   // ---- Planejamento: uma entrada por aba ----
   planejamento('Treino', /^Semana fictícia/),
@@ -220,6 +223,11 @@ export const ROTAS_B: RotaDoPainel[] = [
     },
   },
 
+  // Editor de posts (24/12): a lista e o editor na aba Página e na mais curta, a Legenda (de 2560 em diante os três painéis ficam lado a lado, sem abas).
+  { arquivo: 'treinador/posts/index', nome: 'Posts', caminho: '/treinador/posts', ...posts, pronta: '12 rascunhos guardados na consultoria.' },
+  { arquivo: 'treinador/posts/[id]', nome: 'Posts · Editor', caminho: `/treinador/posts/${POST_ABERTO.id}`, ...posts, pronta: 'Título da página' },
+  { arquivo: 'treinador/posts/[id]', nome: 'Posts · Editor · Legenda', caminho: `/treinador/posts/${POST_ABERTO.id}`, ...posts, pronta: 'Título da página',
+    depoisDeAbrir: async (page) => { if (page.viewportSize()!.width < 2560) await page.getByRole('tab', { name: 'Legenda' }).click(); } },
   { arquivo: 'treinador/vitrine', nome: 'Vitrine', caminho: '/treinador/vitrine', api: ROTAS_VITRINE, eu: { lojaHabilitada: true, marketplaceHabilitado: true }, pronta: 'Item fictício 01' },
   { arquivo: 'treinador/whatsapp', nome: 'WhatsApp', caminho: '/treinador/whatsapp', api: ROTAS_WHATSAPP, pronta: 'Lembrete antes do vencimento' },
   { arquivo: 'treinador/marca/dominio-de-email', nome: 'Domínio de e-mail · sem domínio', caminho: '/treinador/marca/dominio-de-email', eu: { emailDominioProprioHabilitado: true },

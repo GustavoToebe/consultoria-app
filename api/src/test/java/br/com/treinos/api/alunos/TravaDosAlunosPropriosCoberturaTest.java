@@ -36,6 +36,8 @@ class TravaDosAlunosPropriosCoberturaTest extends AbstractIntegrationTest {
      */
     private static final List<String> SEM_ALUNO_EXATAS = List.of("/agenda/agendas/{id}", "/agenda/agendas/{id}/contagem",
             "/agenda/eventos/{id}",
+            // Posts: o rascunho é da consultoria inteira, como o mural; o id é do post, não de aluno.
+            "/posts/{id}", "/posts/{id}/exportar", "/posts/{id}/gerar", "/posts/{id}/imagens", "/posts/{id}/imagens/{imagemId}",
             // Regras das Automações: só o Administrador (acesso total), a quem a trava nunca se aplica.
             "/automacoes/regras/{id}", "/automacoes/regras/{id}/ativar", "/automacoes/regras/{id}/pausar",
             // Leitura única dos editores: sem aluno e só de quem pediu (outra pessoa = 404); a do exame vive sob /alunos/{alunoId}.

@@ -11,6 +11,7 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 
 ## Planejamento de 21/12/2026
 
+- [Plano único dos 18 vídeos (E1 a E7)](videos-plano-unico-23-12.md) · Em andamento. Contagem de sessões, montagem sincronizada, acompanhamento ao vivo, relatório, importação, avaliações, inscrição, captação, agenda e editor de posts.
 - [Campeonatos](campeonatos.md) · Em andamento (branch `campeonatos-24-12`; API e telas prontas, esperando o lote). A aba Desafios vira Campeonatos: Constância (o desafio de hoje) ou Marca, com vídeo validado pela equipe, placar e medalhas.
 
 - [E2e sem corrida de medida e clique](e2e-sem-corrida-23-12.md) · Em andamento (falta a CI). Testes de tela esperam o layout assentar antes de medir ou clicar.

@@ -9,7 +9,7 @@ const REGRAS = 'Barra encosta no peito, pausa de um segundo e braços estendidos
 const SUPINO: Desafio = {
   id: 'c1', titulo: 'Supino de dezembro', descricao: REGRAS, premio: 'Uma camiseta do time.', empate: '', inicio: '2026-12-01', fim: '2026-12-20',
   sincronizaAte: '2026-12-21T03:00:00Z', podId: null, podNome: null, situacao: 'EM_VALIDACAO', participantes: 4, participando: false, placar: [],
-  premioEntregueEm: null, revisao: null, tipo: 'MARCA', paraValidar: 3, semSexo: 1,
+  premioEntregueEm: null, revisao: null, paraConferir: [], tipo: 'MARCA', paraValidar: 3, semSexo: 1,
   marca: { exercicioId: 'e1', exercicioNome: 'Supino reto com barra', criterio: 'CARGA', cargaDefinidaKg: null, tentativasMaximas: 3, placarEscondido: true, separaPorSexo: true },
 };
 const tentativa = (id: string, alunoNome: string, cargaKg: number, extra: Partial<TentativaParaValidar> = {}): TentativaParaValidar => ({

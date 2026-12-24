@@ -1,4 +1,4 @@
-import { BookOpen, CalendarDays, ChartColumn, CircleHelp, CircleUserRound, ClipboardCheck, ContactRound, FileSignature, House, Inbox, NotebookTabs, Settings, UsersRound, Smile, Sparkles, Store, UserX, Wallet, Zap } from 'lucide-react-native';
+import { BookOpen, CalendarDays, ChartColumn, CircleHelp, CircleUserRound, ClipboardCheck, ContactRound, FileSignature, GalleryHorizontalEnd, House, Inbox, NotebookTabs, Settings, UsersRound, Smile, Sparkles, Store, UserX, Wallet, Zap } from 'lucide-react-native';
 
 import { Navigator, Redirect, Slot, usePathname } from 'expo-router';
 import { Platform, View } from 'react-native';
@@ -62,6 +62,7 @@ const ITENS: ItemMenu[] = naOrdemDoMenu<ItemMenu>([
   { rotulo: 'Biblioteca', href: '/treinador/biblioteca', caminho: '/treinador/biblioteca', Icone: BookOpen },
   { rotulo: 'Interessados', href: '/treinador/interessados', caminho: '/treinador/interessados', Icone: Inbox, soLateral: true },
   { rotulo: 'Vitrine', href: '/treinador/vitrine', caminho: '/treinador/vitrine', Icone: Store, soLateral: true },
+  { rotulo: 'Posts', href: '/treinador/posts', caminho: '/treinador/posts', Icone: GalleryHorizontalEnd, soLateral: true },
   { rotulo: 'Financeiro', href: '/treinador/financeiro', caminho: '/treinador/financeiro', Icone: Wallet, soLateral: true },
   { rotulo: 'Contratos', href: '/treinador/contratos', caminho: '/treinador/contratos', Icone: FileSignature, soLateral: true },
   { rotulo: 'Números', href: '/treinador/numeros', caminho: '/treinador/numeros', Icone: ChartColumn, soLateral: true },

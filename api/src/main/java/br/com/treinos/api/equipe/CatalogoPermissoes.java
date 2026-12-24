@@ -67,6 +67,7 @@ public final class CatalogoPermissoes {
         new Permissao("SATISFACAO_ALTERAR","Consultoria","Satisfação","Configurar e pedir: pesquisa de satisfação (ligar, áreas e convidar os alunos).",true),
         new Permissao("LAYOUT_LER","Consultoria","Layouts","Consultar: layouts de comunicação da consultoria.",false),
         new Permissao("LAYOUT_ALTERAR","Consultoria","Layouts","Criar, editar e definir padrão: layouts de comunicação da consultoria.",false),
+        new Permissao("POST_ALTERAR","Consultoria","Posts","Criar, editar, baixar e apagar: posts e carrosséis da consultoria.",false),
         new Permissao("AGENTE_USAR","Consultoria","Assistente de IA","Usar: o assistente de IA da consultoria. Cada mensagem gasta créditos; ele só mostra e edita o que as outras permissões do perfil permitem.",true));
     public static final Set<String> CODIGOS=CATALOGO.stream().map(Permissao::codigo).collect(Collectors.toUnmodifiableSet());
     public static final Map<String,Set<String>> DEPENDENCIAS=Map.ofEntries(

@@ -46,9 +46,9 @@ interface Props {
   /** De onde vem a foto: baixada pela API com o token (`carregar`) ou já no aparelho (`endereco`, `file:`/`blob:`/`data:`). */
   carregar?: () => Promise<Blob>;
   endereco?: string;
-  /** Retângulo do quadro na tela (px da tela). */
-  estilo: { left: number; top: number; width: number; height: number };
-  /** O mesmo quadro em px do arquivo, e os outros em que a foto sai ("Os dois"). */
+  /** Retângulo do quadro na tela (px da tela); numa arte, também o canto e o preto de fundo do arquivo. */
+  estilo: { left: number; top: number; width: number; height: number; borderRadius?: number; backgroundColor?: string };
+  /** O mesmo quadro em px do arquivo, e os outros em que a foto sai (os três formatos). */
   quadro: Tamanho;
   outrosQuadros: readonly Tamanho[];
   ajuste: Enquadramento;
@@ -66,7 +66,7 @@ interface Props {
   nome?: string;
   /**
    * Celular: o arrasto anda nos dois eixos desde o começo (folha que não rola, como o "Ajustar foto"). Sem isto ele começa
-   * só na horizontal, para o vertical continuar rolando a folha de "Gerar imagem".
+   * só na horizontal, para o vertical continuar rolando a folha "Criar imagem".
    */
   arrastoLivre?: boolean;
 }

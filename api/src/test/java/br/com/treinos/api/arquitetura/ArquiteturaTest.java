@@ -149,6 +149,8 @@ class ArquiteturaTest {
             "br.com.treinos.api.marcacaodieta.MarcacaoDaDietaUpsert",
             "br.com.treinos.api.consultoria.LogoRepositorio",
             "br.com.treinos.api.alunos.ConviteBusca",
+            // V248: prazo de acesso; só pergunta se há contrato posterior (nunca valor nem dívida), sem depender de pagamentos/
+            "br.com.treinos.api.alunos.PoliticaDeAcesso",
             "br.com.treinos.api.contratos.ContratoPublicoBusca",
             "br.com.treinos.api.contratos.ContratoGuardaRepository",
             "br.com.treinos.api.equipe.ConviteEquipeBusca",
@@ -520,10 +522,10 @@ class ArquiteturaTest {
             "AlunosDoEscopo.responsavelTravado", "AnamneseService.detalhe", "AnamneseService.doAluno",
             "ArquivoDeExameService.paraOAssistente", "AtualizacaoService.contar", "AtualizacaoService.listar",
             "AutomacoesService.paraRevisar", "AutomacoesService.regras", "CobrancaService.doAluno", "CobrancaService.listar",
-            "ComparacaoDeFotosService.baixar", "ComparacaoDeFotosService.linhaDoTempo", "ComparacaoDeFotosService.reduzida",
+            "ComparacaoDeFotosService.baixar", "ComparacaoDeFotosService.linhaDoTempo",
             "ComunidadeDesafioParticipanteRepository.findByDesafioIdIn", "DesafiosService.listar", "ExameService.listar",
             "ExercicioRepository.buscarAtivos", "ExercicioRepository.findById", "GamificacaoService.doAluno", "MarcaService.exigirAdministrador", "PastaService.listar",
-            "PlanoDietaService.listar", "PlanoTreinoService.listar", "RascunhosDoAgente.lerDieta", "RascunhosDoAgente.lerTreino",
+            "PlanoDietaService.listar", "PlanoTreinoService.listar", "PoliticaDeAcesso.encerrado", "RascunhosDoAgente.lerDieta", "RascunhosDoAgente.lerTreino",
             "RetornosService.pendentes", "SatisfacaoPainelService.painel", "SessaoConcluidaService.doAluno", "TermosService.pendente",
             "TreinosConcluidosService.frequencia");
 
@@ -560,6 +562,8 @@ class ArquiteturaTest {
                         return !Set.of("AcessoAtual", "PermissoesDoUsuario").contains(dono.getSimpleName());
                     }
                     if (!eBean(dono)) return false;
+                    // só a pergunta "o prazo terminou?" (V248), para não levar dado de saúde de quem saiu ao provedor
+                    if ("PoliticaDeAcesso.encerrado".equals(dono.getSimpleName() + "." + metodo)) return false;
                     if (dono.getSimpleName().matches(".*(Acesso|Convite|Senha|Auth|Mfa|Otp).*")) return true;
                     return dono.getPackageName().startsWith("br.com.treinos.api.pagamentos")
                             && !Set.of("CobrancaService.doAluno", "CobrancaService.listar").contains(dono.getSimpleName() + "." + metodo);

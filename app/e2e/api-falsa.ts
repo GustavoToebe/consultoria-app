@@ -131,6 +131,12 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'GET /aluno/comunidade/playlists': { corpo: [] },
     // A faixa do ciclo na pasta e nos editores do aluno consulta isto; desligado não desenha nada.
     'GET /alunos/{id}/ciclo': { corpo: { ativo: false, registros: [], dias: [] } },
+    // Ficha: o cartão "Prazo de acesso" (V245). Sem prazo nos testes que não conferem isso.
+    'GET /alunos/{id}/acesso-ate': { corpo: { motivoBloqueio: null, ate: null, origem: null, contrato: null, financeiroVisivel: false } },
+    // Editor da Inscrição: o cartão "Oferta do link", sem oferta por padrão.
+    'GET /questionarios/{id}/link/oferta': { corpo: { versao: null, ativa: false, planoComercialId: null, categoria: null, descricao: null,
+      diasDeTeste: null, modeloReceitaId: null, modeloNome: null, modeloDesatualizado: false, publicarModelo: false,
+      anamneseQuestionarioId: null, validaAte: null, limiteEntradas: null, entradas: 0 } },
     // "Atividade recente" do Resumo da ficha: vazia nos testes que não conferem isso.
     'GET /alunos/{id}/atividade-recente': { corpo: { itens: [] } },
     // A ficha pré-carrega as outras abas 800 ms depois de abrir (texto D, 15/12, `treinador/preCarregarDaFicha`): listas vazias
