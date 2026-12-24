@@ -21,6 +21,12 @@ Descartadas:
 - Prévia desenhada no servidor: cada troca de cor vira uma ida à API e disputa as duas vagas de desenho.
 - Arquivo gerado no aparelho: pede biblioteca nova no celular e passa para o aparelho o ZIP dos três formatos.
 
+Feito na parte B0 (24/12): a fonte é `api/src/main/resources/arte/desenho-do-post.json` (estilo → tipo de página → desenho, com troca por
+formato), copiada para o app por `scripts/arte/gerar-desenho-do-post.mjs`; há só `padrao`/`texto`, o desenho de hoje. Formato no
+cabeçalho do script. O que o B1 ainda precisa: estilo e tipo de página no documento e a escolha por eles (hoje fixos nos dois
+interpretadores), campos novos (itens, duas colunas, hashtags), o que o desenho ainda não diz (alinhamento, segundo logo) e as letras
+que cada estilo fixa.
+
 ## Primeiro item: o post não nasce no clique (antes do layout)
 Hoje "Novo post" e "Usar sugestão" gravam no servidor no clique; entrar e sair deixa um post vazio na lista.
 - O post nasce só na memória. Vai ao servidor em Salvar, ao enviar imagem, ao gerar com o Over ou ao baixar.

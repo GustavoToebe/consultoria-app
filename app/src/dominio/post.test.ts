@@ -16,7 +16,7 @@ const LONGO = 'Organizar a semana ajuda a manter a rotina mesmo quando aparecem 
 const documento = (paginas: Partial<PaginaDoPost>[], mudanca: Partial<DocumentoDoPost> = {}): DocumentoDoPost =>
   ({ ...novoPost(MARCA, { titulo: 'Teste', paginas }).documento, ...mudanca });
 
-/** Os mesmos casos de `ArteDoPostTest` na API. `GERAR_PARIDADE=1` regrava o arquivo depois de mudar o layout dos dois lados. */
+/** Os mesmos casos de `ArteDoPostTest` na API. `GERAR_PARIDADE=1` regrava o arquivo depois de mudar o desenho ou o interpretador. */
 const ARQUIVO = resolve(__dirname, '../../../api/src/test/resources/paridade-post/casos.json');
 const IMAGEM = '00000000-0000-4000-8000-000000000001';
 const PAGINAS: Partial<PaginaDoPost>[] = [
@@ -38,6 +38,11 @@ const casos = () => PAGINAS.flatMap((p) => FORMATOS_DA_ARTE.flatMap((formato) =>
 test('a arte é a mesma do servidor (paridade-post/casos.json)', () => {
   if (process.env.GERAR_PARIDADE || !existsSync(ARQUIVO)) writeFileSync(ARQUIVO, `[\n${casos().map((c) => JSON.stringify(c)).join(',\n')}\n]\n`);
   expect(casos()).toEqual(JSON.parse(readFileSync(ARQUIVO, 'utf8')));
+});
+
+test('o desenho do app é a cópia do da API (node scripts/arte/gerar-desenho-do-post.mjs)', () => {
+  const ler = (caminho: string) => JSON.parse(readFileSync(resolve(__dirname, caminho), 'utf8'));
+  expect(ler('./desenhoDoPost.json')).toEqual(ler('../../../api/src/main/resources/arte/desenho-do-post.json'));
 });
 
 test('medir de novo no espaço justo dá o mesmo ajuste, e nada sai da página', () => {
