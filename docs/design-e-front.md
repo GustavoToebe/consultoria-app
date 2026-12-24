@@ -1349,6 +1349,10 @@ Texto explicativo de 2+ ideias (D17) não vai mais como texto corrido no painel 
 - **Patentes:** 8 em linha a partir de 600 px de cartão, lista abaixo; o detalhe abre embaixo. Os emblemas seguem a 4.8, com os
   desenhos à vista na família fechada.
 - **Aluno (Conquistas › Como funciona):** folha com os mesmos cartões, a patente dele marcada, sem número de colega nem secreto.
+- **Subida de patente (23/12; `aluno/conquistas/patente/`):** tela cheia escura nos dois temas, uma vez por aluno, com o símbolo, os
+  enfeites da patente (`ui/EnfeitesDaPatente`), a barra até a próxima, "Compartilhar" e "Continuar"; sem confete, no máximo 40
+  partículas (20 em aparelho fraco ou janela pequena, 0 com movimento reduzido). Subir só de divisão não abre tela: fica no cartão
+  Conquistas.
 
 ## 5. Os problemas de design que estamos resolvendo
 

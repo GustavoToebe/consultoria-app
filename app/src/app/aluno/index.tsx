@@ -11,6 +11,8 @@ import { DescartarTreinoEmAndamento } from '../../aluno/DescartarTreinoEmAndamen
 import { FaixaTreinoEmAndamento, useTreinoEmAndamento } from '../../aluno/FaixaTreinoEmAndamento';
 import { MapaDeTreinos } from '../../aluno/MapaDeTreinos';
 import { CartaoDaPatente } from '../../aluno/conquistas/CartaoDaPatente';
+import { ComemoracaoDaPatente } from '../../aluno/conquistas/patente/ComemoracaoDaPatente';
+import { useComemoracaoDaPatente } from '../../aluno/conquistas/patente/useComemoracaoDaPatente';
 import { ParaFazer } from '../../aluno/ParaFazer';
 import { ProgressoSemana } from '../../aluno/ProgressoSemana';
 import { AvisosDoInicio } from '../../aluno/inicio/AvisosDoInicio';
@@ -58,7 +60,7 @@ import { PrincipalComApoio } from '../../ui/PrincipalComApoio';
  * a mobilidade ficam na aba Treino. Sempre o plano em uso. Em 390 o botão do treino de hoje precisa aparecer na primeira tela.
  */
 export default function InicioAluno() {
-  const { pacote, carregando, erroPacote, pacoteRecusado, tentarDeNovo, sessaoConcluidaDe, atualizacao } = useAluno();
+  const { pacote, carregando, erroPacote, pacoteRecusado, tentarDeNovo, sessaoConcluidaDe, atualizacao, online, pendentes } = useAluno();
   const { usuario, retornoHabilitado } = useSessao();
   const dieta = useDietaDoAluno();
   const vitrine = useVitrineDoAluno().dados;
@@ -88,6 +90,8 @@ export default function InicioAluno() {
   // mesmo destino); sendo outro, a faixa aparece. O "Sua semana" segura o "Semana completa" só no primeiro caso: a
   // sessão do Hoje é a que entra na conta da semana; um treino extra de outra divisão não contradiz a comemoração.
   const andamento = useTreinoEmAndamento(treino?.versaoId ?? null, completo, hoje);
+  // Subiu de patente e não viu (fechou antes, estava sem internet): comemora aqui, uma vez, fora de treino e com a fila enviada.
+  const comemoracao = useComemoracaoDaPatente(online && retornoHabilitado && pendentes === 0 ? 'novidades-no-inicio' : null, !!andamento);
   const andamentoNoHoje = !!andamento && estadoHoje.tipo === 'treino' && estadoHoje.sessao.uid === andamento.sessao.uid;
 
   // Na web larga (`largo`) a vitrine leva o "Ver tudo" no cabeçalho do cartão e o Hoje, a Dieta e a Água ganham o desenho
@@ -126,7 +130,7 @@ export default function InicioAluno() {
       case 'pendencias': return pacote ? <ParaFazer estreito={largo} /> : null;
       case 'compromissos': return <CartaoCompromissos />;
       case 'semana': return pacote ? <ProgressoSemana hoje={hoje} treinoEmAndamento={andamentoNoHoje} /> : null;
-      case 'nivel': return <CartaoDaPatente />;
+      case 'nivel': return <CartaoDaPatente comemoracao={comemoracao} />;
       case 'vitrine': return largo ? <CartaoVitrineLarga itens={vitrine} /> : <CartaoVitrineDoInicio itens={vitrine} />;
       case 'mapa': return <MapaDeTreinos />;
       // Celular e tablet: lado a lado e da mesma altura (a linha estica os dois): nenhum vão embaixo do mais curto.
@@ -135,7 +139,7 @@ export default function InicioAluno() {
           <View style={estilos.linha}>
             {/* Sem plano de treino a semana não aparece e o nível ocupa o lugar dela; ele fica na mesma posição (não remonta). */}
             {pacote ? <ProgressoSemana hoje={hoje} treinoEmAndamento={andamentoNoHoje} style={estilos.metade} /> : null}
-            <CartaoDaPatente style={estilos.metade} />
+            <CartaoDaPatente style={estilos.metade} comemoracao={comemoracao} />
           </View>
         );
     }
@@ -210,6 +214,7 @@ export default function InicioAluno() {
       />
       {/* Depois do corpo: em 390 o botão do treino de hoje continua na primeira tela. Só na web (no Android com APK, o APK). */}
       <CartaoInstalarPwa onde="inicio" />
+      <ComemoracaoDaPatente subida={comemoracao.telaCheia} aoMostrar={comemoracao.aoMostrar} aoFechar={comemoracao.fechar} />
     </TelaDoAluno>
   );
 }

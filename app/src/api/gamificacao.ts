@@ -9,6 +9,8 @@ export const listarEmblemas = () => requisicao<Emblema[]>('/aluno/gamificacao/em
 export const obterExtratoDeXp = (pagina: number) => requisicao<PaginaDoExtrato>(`/aluno/gamificacao/extrato?pagina=${pagina}`);
 export const obterNovidadesDaGamificacao = () => requisicao<NovidadesDaGamificacao>('/aluno/gamificacao/novidades');
 export const marcarNovidadesVistas = () => requisicao<void>('/aluno/gamificacao/novidades/vistas', { metodo: 'POST' });
+/** Logo antes de comemorar a subida de patente: a API diz sim uma vez só por aluno, em qualquer aparelho. */
+export const pedirComemoracaoDaPatente = () => requisicao<{ comemorar: boolean }>('/aluno/gamificacao/patente/comemorada', { metodo: 'POST' });
 /** `mes` em `AAAA-MM`; sem ele, o mês atual (Brasília). */
 export const obterRankingDoMes = (mes?: string) =>
   requisicao<RankingDoMes>(`/aluno/gamificacao/ranking${mes ? `?mes=${encodeURIComponent(mes)}` : ''}`);
