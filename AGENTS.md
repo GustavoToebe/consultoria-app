@@ -87,13 +87,15 @@ Quem coordena envia aos subagentes o escopo e as regras pertinentes.
 
 ## Testes, push e pastas de trabalho
 Detalhe e casos especiais em `docs/regras/fluxo-de-entrega.md`.
-- **Cada lote roda só o que mexeu (14/12):** `typecheck`, `lint` e `jest` sempre; as specs e2e das áreas tocadas; e, se tocou em `api/`,
-  as classes de teste da área. A e2e inteira e o `mvn verify` inteiro rodam **uma vez por subida**.
+- **Níveis de teste (23/12):** quem desenvolve roda só o unitário relacionado, o e2e da tela mexida e a classe Java da área.
+  `typecheck`, `lint`, `jest`, a e2e inteira e o `mvn verify` inteiro são do **lote de integração**, uma vez, de preferência na CI.
+- **Fila de lotes (23/12):** entrega pronta entra por `sh ~/.claude/scripts/fila.sh por <branch>`; `fila.sh rodar` junta até 5 (ou 20 min)
+  num PR e mescla com tudo verde. CI por `ci-mesclar.sh`; teste pesado no PC por `pesado.sh`. De 4 a 6 agentes de edição, no máximo.
 - **A e2e inteira roda sozinha em todo pull request que mexe em `app/` (22/12).** Antes do merge, espere-a ficar verde.
 - **Bateria completa no próprio lote:** migration, auth/sessão/permissões/tenant, contrato da API, deploy/CI, atualização de dependências
   e build para as lojas. Mudança só de docs não roda e2e.
-- Trabalhe na `main`; não crie branch sem o Gustavo pedir. **Push na `main` publica produção:** pronto e verde sobe sem pedir, avisando
-  depois (21/12). Um push por lote; não reexecute job que falhou sem corrigir a causa.
+- **Push na `main` publica produção:** pronto e verde sobe sem pedir, avisando depois (21/12). Cada entrega vive na própria branch
+  até o lote (23/12). Não reexecute job que falhou sem corrigir a causa.
 - Push só de `*.md`, `docs/`, `site/` ou `site-testes/` não roda a CI.
 - Pasta separada (`git worktree`) precisa do próprio `npm ci` em `app/`: `node_modules` em atalho (junction) faz o export sair sem rotas.
   **Antes de apagar uma pasta assim, desfaça o atalho com `rmdir` no `node_modules`**, senão o da pasta principal vai junto.
