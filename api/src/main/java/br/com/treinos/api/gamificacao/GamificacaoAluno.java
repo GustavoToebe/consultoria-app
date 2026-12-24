@@ -1,6 +1,7 @@
 package br.com.treinos.api.gamificacao;
 
 import br.com.treinos.api.gamificacao.regras.Calculo.Sequencia;
+import br.com.treinos.api.gamificacao.regras.Patente;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -49,6 +50,10 @@ public class GamificacaoAluno {
     @Column(name = "conquistas_atualizadas", nullable = false)
     private boolean conquistasAtualizadas;
 
+    /** XP em que começa a maior patente/divisão já vista comemorada; nulo só em linha anterior à V236. */
+    @Column(name = "patente_vista_xp")
+    private Long patenteVistaXp;
+
     @Column(name = "atualizado_em", nullable = false)
     private Instant atualizadoEm = Instant.now();
 
@@ -69,6 +74,14 @@ public class GamificacaoAluno {
         folgas = s.folgas();
     }
 
+    /** Nunca baixa: quem cai e volta não comemora de novo. Quem chama trava a linha do aluno. */
+    void verPatente(long xp) {
+        long inicio = Patente.de(xp).inicio();
+        if (patenteVistaXp == null || inicio > patenteVistaXp) {
+            patenteVistaXp = inicio;
+        }
+    }
+
     void participar(boolean participa) { this.participaDoRanking = participa; }
     void avisar(boolean avisar) { this.avisarEmblemas = avisar; }
     void marcarConquistasAtualizadas(boolean pendente) { this.conquistasAtualizadas = pendente; }
@@ -81,4 +94,5 @@ public class GamificacaoAluno {
     public boolean isParticipaDoRanking() { return participaDoRanking; }
     public boolean isAvisarEmblemas() { return avisarEmblemas; }
     public boolean isConquistasAtualizadas() { return conquistasAtualizadas; }
+    public Long getPatenteVistaXp() { return patenteVistaXp; }
 }

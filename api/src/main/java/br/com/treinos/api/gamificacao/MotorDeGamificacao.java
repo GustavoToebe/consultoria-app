@@ -7,6 +7,7 @@ import br.com.treinos.api.gamificacao.regras.Calculo;
 import br.com.treinos.api.gamificacao.regras.Calculo.Lancamento;
 import br.com.treinos.api.gamificacao.regras.Calculo.Resultado;
 import br.com.treinos.api.gamificacao.regras.Emblema;
+import br.com.treinos.api.gamificacao.regras.Patente;
 import br.com.treinos.api.push.PushService;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.Fuso;
@@ -100,9 +101,26 @@ public class MotorDeGamificacao {
             estado.marcarConquistasAtualizadas(true);
         }
 
-        estado.atualizar(gravarExtrato(alunoId, resultado, tidos), resultado.sequencia());
+        // Linha anterior à V236: a patente que o aluno já tinha conta como vista, antes de o XP mudar.
+        if (estado.getPatenteVistaXp() == null) {
+            estado.verPatente(estado.getXpTotal());
+        }
+        long antes = Math.max(estado.getPatenteVistaXp(), estado.getXpTotal());
+        long xp = gravarExtrato(alunoId, resultado, tidos);
+        estado.atualizar(xp, resultado.sequencia());
+        // Carga inicial é silenciosa; desligada, não se acumula comemoração para quando religar.
+        if (cargaInicial || !ativa) {
+            estado.verPatente(xp);
+        }
 
-        if (modo == Modo.EVENTO && !novos.isEmpty() && estado.isAvisarEmblemas()) {
+        if (modo != Modo.EVENTO || !estado.isAvisarEmblemas()) {
+            return;
+        }
+        // Só patente nova (nunca divisão) e um aviso só: ele substitui o dos emblemas do mesmo cálculo.
+        Patente patente = Patente.de(xp).patente();
+        boolean avisouPatente = ativa && !cargaInicial && patente.compareTo(Patente.de(antes).patente()) > 0
+                && push.enfileirarPatente(consultoriaId, alunoId, patente.chegada(), "patente:" + patente.name());
+        if (!avisouPatente && !novos.isEmpty()) {
             long anteriores = gravadas.stream().filter(c -> c.getVistoEm() == null && Emblema.de(c.getTipo()).isPresent()).count();
             push.enfileirarEmblemas(consultoriaId, alunoId, novos.size(), (int) anteriores + novos.size(),
                     "emblemas:" + novos.getFirst().name());
