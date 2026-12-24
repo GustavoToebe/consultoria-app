@@ -60,7 +60,7 @@ public final class CatalogoPermissoes {
         new Permissao("FINANCEIRO_ALTERAR","Consultoria","Financeiro","Criar, editar e registrar pagamento: planos comerciais, contratações, cobranças e lançamentos.",true),
         new Permissao("WHATSAPP_ALTERAR","Consultoria","WhatsApp","Configurar: conexão e modelos de mensagem do WhatsApp da consultoria.",true),
         new Permissao("VITRINE_LER","Consultoria","Vitrine","Consultar: itens da vitrine.",false),
-        new Permissao("VITRINE_ALTERAR","Consultoria","Vitrine","Criar, editar, ordenar e apagar: itens da vitrine e fotos.",false),
+        new Permissao("VITRINE_ALTERAR","Consultoria","Vitrine","Criar, editar, ordenar e apagar: itens da vitrine e fotos. Publicar o próprio perfil profissional.",false),
         new Permissao("CONTRATO_LER","Consultoria","Contratos","Consultar: modelos de contrato e contratos dos alunos (o texto leva CPF e endereço).",true),
         new Permissao("CONTRATO_ALTERAR","Consultoria","Contratos","Criar, editar e gerar: modelos de contrato e contratos dos alunos; cancelar e prorrogar o prazo.",true),
         new Permissao("SATISFACAO_LER","Consultoria","Satisfação","Consultar: respostas, NPS e médias da pesquisa de satisfação (motivos e relatos dos alunos).",true),
