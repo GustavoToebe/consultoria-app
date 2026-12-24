@@ -7,12 +7,14 @@ import br.com.treinos.api.gamificacao.regras.Emblema;
 import br.com.treinos.api.gamificacao.regras.Familia;
 import br.com.treinos.api.gamificacao.regras.Patente;
 import br.com.treinos.api.gamificacao.regras.Raridade;
+import br.com.treinos.api.gamificacao.regras.Temporada;
 import br.com.treinos.api.web.Fuso;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -25,6 +27,8 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
 
 /** A explicação das regras: os números são os do cálculo, o aluno não vê secreto nem contagem e a contagem é da consultoria. */
 @AutoConfigureMockMvc
@@ -36,12 +40,15 @@ class GamificacaoRegrasIntegrationTest extends AbstractIntegrationTest {
     @Autowired private MockMvc mvc;
     @Autowired private JsonMapper json;
     @Autowired private JdbcTemplate jdbc;
+    /** Estes testes são da regra permanente, com datas reais: a temporada fica fixa para valerem depois de 04/01/2027. */
+    @MockitoSpyBean private RelogioDaGamificacao relogio;
 
     private ApiDeTeste api;
     private JsonNode admin;
 
     @BeforeEach
     void preparar() throws Exception {
+        doReturn(Temporada.PRE).when(relogio).atual(any());
         api = new ApiDeTeste(mvc, json);
         admin = api.novoTreinador();
     }
@@ -69,7 +76,7 @@ class GamificacaoRegrasIntegrationTest extends AbstractIntegrationTest {
             // Cada XP anunciado é mesmo o começo daquela divisão no cálculo.
             for (JsonNode d : divisoes) {
                 long xp = d.get("xp").asLong();
-                Patente.Posto posto = Patente.de(xp);
+                Patente.Posto posto = Patente.de(xp, Patente.Escala.PERMANENTE);
                 assertThat(posto.patente()).isEqualTo(patente);
                 assertThat(posto.inicio()).isEqualTo(xp);
                 assertThat(d.get("divisao").isNull() ? null : d.get("divisao").asInt()).isEqualTo(posto.divisao());
@@ -180,6 +187,8 @@ class GamificacaoRegrasIntegrationTest extends AbstractIntegrationTest {
         assertThat(por(regras.get("patentes"), "BRONZE").get("total").asInt()).isEqualTo(2);
         assertThat(por(regras.get("patentes"), "BRONZE").get("alunos").valueStream().map(a -> a.get("id").asString()))
                 .containsExactly(ana.toString(), caio.toString());
+        assertThat(por(regras.get("patentes"), "BRONZE").get("alunos").valueStream().map(a -> a.get("xp").asLong()))
+                .containsExactly(250L, 250L);
         assertThat(por(regras.get("emblemas"), "PRIMEIRO_TREINO").get("ganharam").asInt()).isEqualTo(2);
         // O menor marcou a chave no banco, mas não entra no ranking.
         assertThat(regras.get("ranking").get("participantes").asInt()).isEqualTo(1);

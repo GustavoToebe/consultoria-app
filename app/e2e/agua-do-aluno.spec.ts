@@ -7,6 +7,7 @@ import type { AlunoDetalhe, AguaRegistrada, MetaDeAguaDoTreinador, PlanoResumo, 
 import { dietaFalsa, fixarHoje, sessaoDeAluno } from './aluno';
 import { PALETA_DA_AGUA } from '../src/tema/tokens';
 import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Água do dia (docs/planos/agua-do-aluno.md; desde 18/12 com recipientes, lista e meta do aluno,
@@ -38,7 +39,7 @@ const COPO = 'Somar Copo, 250 ml';
 
 /** "Água de hoje" sempre empilhada (25/11): título, números, barra e botões em coluna, os botões embaixo dos números. */
 async function esperarEmpilhada(page: Page) {
-  const caixa = async (l: import('@playwright/test').Locator) => (await l.boundingBox())!;
+  const caixa = async (l: import('@playwright/test').Locator) => (await caixaParada(l))!;
   const titulo = await caixa(page.getByRole('heading', { name: 'Água de hoje' }));
   const numeros = await caixa(page.getByText(/ de 3,00 L$/));
   const copo = await caixa(page.getByRole('button', { name: COPO }));

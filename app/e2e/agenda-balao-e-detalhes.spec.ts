@@ -5,6 +5,7 @@ import type { AlunoResumo } from '../src/api/tipos';
 import type { EventoDoHistorico } from '../src/dominio/agendaItem';
 import { json, PERMISSOES_TREINADOR, type RespostasApi, sessao, simularApi, TREINADOR } from './api-falsa';
 import { fixarHoje } from './aluno';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Bloco, balão e detalhes da Agenda (30/11, plano `docs/planos/agenda-lista-e-editor-unificado-30-11.md`, G2): evento e
@@ -113,8 +114,8 @@ for (const [largura, altura, escuro] of [[1280, 900, false], [1280, 900, true], 
       await expect(balao.getByText('—', { exact: true })).toHaveCount(0);
       await expect(balao.getByText(/^Local|Não se repete|Descrição/)).toHaveCount(0);
       // Ao lado do bloco, sem cobri-lo; nada de botão vermelho de largura toda.
-      const b = (await evento.boundingBox())!;
-      const r = (await balao.boundingBox())!;
+      const b = (await caixaParada(evento))!;
+      const r = (await caixaParada(balao))!;
       expect(r.x >= b.x + b.width - 1 || r.x + r.width <= b.x + 1).toBe(true);
       await page.screenshot({ path: captura(`balao-evento-${largura}-${tema}.png`) });
       await page.keyboard.press('Escape');
@@ -155,7 +156,7 @@ test.describe('1280 px: ações do balão', () => {
     // Dois botões de 44 px, nenhum marcado antes de tocar; o escolhido fica marcado para o leitor de tela e o outro não.
     for (const nome of ['Realizado', 'Falta']) {
       await expect(presenca.getByRole('radio', { name: nome })).not.toBeChecked();
-      expect((await presenca.getByRole('radio', { name: nome }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      expect((await caixaParada(presenca.getByRole('radio', { name: nome })))!.height).toBeGreaterThanOrEqual(44);
     }
     await presenca.getByRole('radio', { name: 'Realizado' }).click();
     await expect(presenca.getByRole('radio', { name: 'Realizado' })).toBeChecked();
@@ -259,7 +260,7 @@ test.describe(`Abrir detalhes, tema ${tema}`, () => {
     await expect(folha).toBeVisible();
     await expect(page.getByTestId('painel-do-item')).toHaveCount(0);
     await expect(folha.getByText('Sem histórico para este compromisso.', { exact: true })).toBeVisible();
-    const caixa = (await folha.boundingBox())!;
+    const caixa = (await caixaParada(folha))!;
     expect(Math.abs(caixa.x + caixa.width / 2 - 960)).toBeLessThan(200);
     await page.screenshot({ path: captura(`detalhes-centro-1920-${tema}.png`) });
   });

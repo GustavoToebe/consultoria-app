@@ -63,6 +63,31 @@ class InterpretadorPorRegrasTest {
     }
 
     @Test
+    void naoInventaRepeticoesNemDescansoELeAvaliacaoEAnamneseEscritas() {
+        String texto = """
+                Aluno: Fulana Fictícia
+                Treino A - Peito
+                1. Supino reto - 4x10
+                Avaliação em 10/03/2026
+                Cintura: 80 cm
+                Braço direito 35,5
+                Tem alguma lesão? Não
+                """;
+        List<BlocoTexto> blocos = List.of(new BlocoTexto("Geral", texto, "ficha.txt", 1));
+        ResultadoInterpretacao.PropostaGrupo g = interpretador.interpretar(
+                new ContextoIa("ficha.txt", "TEXTO_LIVRE", blocos, texto, List.of("WS"), Map.of())).grupos().getFirst();
+
+        var serie = g.treino().sessoes().getFirst().exercicios().getFirst().series().getFirst();
+        assertThat(serie.descansoSegundos()).isNull();
+        assertThat(serie.repsMin()).isEqualTo(10);
+        assertThat(g.avaliacoes()).singleElement().satisfies(a -> {
+            assertThat(a.data()).isEqualTo(java.time.LocalDate.of(2026, 3, 10));
+            assertThat(a.medidas()).containsOnlyKeys("cintura", "bracoDireito");
+        });
+        assertThat(g.anamnese()).singleElement().satisfies(r -> assertThat(r.resposta()).isEqualTo("Não"));
+    }
+
+    @Test
     void pesoComDataEscritaNaLinhaGuardaADataDaLinha() {
         String texto = "Aluno: Carla Souza\nPeso: 61,5 kg em 12/03/2026\n";
         ContextoIa contexto = new ContextoIa("carla.txt", "TEXTO_LIVRE",

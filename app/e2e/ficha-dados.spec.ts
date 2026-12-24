@@ -6,6 +6,7 @@ import { PALETAS } from '../src/tema/tokens';
 import { ALUNO, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { fixarHoje } from './aluno';
 import { ALUNO_FINANCEIRO_ID, COBRANCA_ATRASADA, estadoDoResponsavel, estadoFinanceiro, rotasDoFinanceiro, rotasDoResponsavel } from './financeiro-falso';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Ficha do aluno › Dados (23/11, `docs/planos/ficha-do-aluno-dados.md`): duas colunas independentes (3:2) a partir da faixa
@@ -96,7 +97,7 @@ const rgb = (hex: string) => `rgb(${parseInt(hex.slice(1, 3), 16)}, ${parseInt(h
 const ESQUERDA = ['Identificação', 'Contato e endereço', 'Redes sociais', 'Plano contratado'];
 const DIREITA = ['Configuração do acompanhamento', 'Objetivo e observações', 'Acesso ao app'];
 const caixaDoCartao = async (page: Page, titulo: string) =>
-  (await page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: titulo, exact: true }) }).first().boundingBox())!;
+  (await caixaParada(page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: titulo, exact: true }) }).first()))!;
 const vaos = (caixas: { y: number; height: number }[]) => caixas.slice(1).map((c, i) => Math.round(c.y - (caixas[i].y + caixas[i].height)));
 
 for (const largura of [1280, 1920]) {
@@ -376,17 +377,17 @@ for (const largura of [390, 1280]) {
     expect(await fundo('Ombro direito')).not.toBe('rgba(0, 0, 0, 0)');
     if (emTabela) expect(await fundo('Joelho esquerdo')).toBe('rgba(0, 0, 0, 0)');
     // A ativa vem antes da recuperada (no celular, no cartão do topo).
-    const ativa = (await page.getByText('Ombro direito', { exact: true }).boundingBox())!;
-    const recuperada = (await page.getByText('Joelho esquerdo', { exact: true }).boundingBox())!;
+    const ativa = (await caixaParada(page.getByText('Ombro direito', { exact: true })))!;
+    const recuperada = (await caixaParada(page.getByText('Joelho esquerdo', { exact: true })))!;
     expect(ativa.y).toBeLessThan(recuperada.y);
     // Observação com rótulo, em duas linhas, e o texto inteiro ao pedir.
     const observacao = page.getByLabel(`Cuidados no treino: ${OBSERVACAO_LONGA}`);
     await expect(observacao).toBeVisible();
     await expect(observacao).toContainText('Cuidados no treino:');
-    const fechada = (await observacao.boundingBox())!.height;
+    const fechada = (await caixaParada(observacao))!.height;
     expect(fechada).toBeLessThanOrEqual(40);
     await page.getByRole('button', { name: 'Ver cuidados inteiros' }).click();
-    expect((await observacao.boundingBox())!.height).toBeGreaterThan(fechada);
+    expect((await caixaParada(observacao))!.height).toBeGreaterThan(fechada);
     await expect(page.getByRole('button', { name: 'Ver menos' })).toBeVisible();
 
     // ⋯ › Editar abre a folha; ⋯ › Excluir lesão pede confirmação e só então apaga.

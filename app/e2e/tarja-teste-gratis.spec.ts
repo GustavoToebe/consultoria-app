@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { sessaoDeAluno } from './aluno';
+import { caixaParada } from './layoutEstavel';
 
 const prazoTeste = { terminaEm: '2026-12-22T03:00:00Z', servidorEm: '2026-12-15T03:00:00Z' };
 const permissoes = [...new Set([...PERMISSOES_TREINADOR, 'ALUNO_LER', 'CONTA_LER'])];
@@ -22,12 +23,12 @@ for (const width of [390, 1280, 1366, 1920, 2560, 3440]) {
     const tarja = page.getByTestId('rodape-teste-gratis');
     const ativa = tarja.getByRole('button', { name: 'Teste grátis · faltam 7 dias' });
     await expect(ativa).toBeVisible();
-    const areaDaTarja = (await tarja.boundingBox())!;
-    const titulo = (await page.getByRole('heading', { name: 'Alunos', exact: true }).first().boundingBox())!;
+    const areaDaTarja = (await caixaParada(tarja))!;
+    const titulo = (await caixaParada(page.getByRole('heading', { name: 'Alunos', exact: true }).first()))!;
     expect(titulo.y + titulo.height).toBeLessThan(areaDaTarja.y);
     expect(areaDaTarja.y + areaDaTarja.height).toBeLessThanOrEqual(850);
     if (width === 390) {
-      const menu = (await page.getByRole('menubar').boundingBox())!;
+      const menu = (await caixaParada(page.getByRole('menubar')))!;
       expect(areaDaTarja.y + areaDaTarja.height).toBeLessThanOrEqual(menu.y + 1);
     }
     await expect(tarja.getByRole('progressbar')).toBeVisible();

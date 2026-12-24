@@ -44,6 +44,9 @@ public class InterpretadorPorRegras implements InterpretadorIa {
     private static final Pattern SERIE_REGEX = Pattern.compile(
             "([0-9]{1,2})\\s*[xX*]\\s*([0-9]{1,2}(?:\\s*[-–—aA]\\s*[0-9]{1,2})?)");
 
+    /** Descanso só quando escrito depois das séries ("4x10 - 60s"). */
+    private static final Pattern DESCANSO_REGEX = Pattern.compile("(?i)\\b(\\d{2,3})\\s*(?:s|seg|segundos)\\b");
+
     private static final Pattern REFEICAO_REGEX = Pattern.compile(
             "(?im)^(?:refei[çc][aã]o\\s*([0-9]+)|caf[eé]\\s*(?:da\\s*manh[aã])?|almo[çc]o|jantar|lanche(?:\\s*[0-9]+)?|ceia|pr[eé][- ]treino|p[oó]s[- ]treino)");
 
@@ -144,7 +147,9 @@ public class InterpretadorPorRegras implements InterpretadorIa {
                 dieta,
                 List.of(),
                 origem,
-                PistaDeIdentidade.situacaoDoCabecalho(textoCompleto)
+                PistaDeIdentidade.situacaoDoCabecalho(textoCompleto),
+                LeituraDeFicha.avaliacoes(textoCompleto),
+                LeituraDeFicha.anamnese(textoCompleto)
         );
 
         return new ResultadoInterpretacao(List.of(grupo), List.copyOf(duvidas));
@@ -162,7 +167,7 @@ public class InterpretadorPorRegras implements InterpretadorIa {
             ConteudoDieta dieta = ligarAlimentos(g.dieta(), contexto, duvidas);
             grupos.add(java.util.Objects.equals(dieta, g.dieta()) ? g : new ResultadoInterpretacao.PropostaGrupo(g.identificadorOrigem(),
                     g.nomeAluno(), g.email(), g.telefone(), g.objetivo(), g.observacoes(), g.pesos(), g.treino(), dieta,
-                    g.avisos(), g.origemDoNome(), g.situacao()));
+                    g.avisos(), g.origemDoNome(), g.situacao(), g.avaliacoes(), g.anamnese()));
         }
         return new ResultadoInterpretacao(List.copyOf(grupos), List.copyOf(duvidas), resultado.uso(), resultado.mobilidade());
     }
@@ -252,13 +257,16 @@ public class InterpretadorPorRegras implements InterpretadorIa {
                     }
 
                     List<ConteudoTreino.Serie> series = new ArrayList<>();
-                    int repMin = 8;
-                    int repMax = 12;
+                    Integer repMin = null;
+                    Integer repMax = null;
+                    Matcher mDescanso = DESCANSO_REGEX.matcher(limpa.substring(mSerie.end()));
+                    Integer descanso = mDescanso.find() ? Integer.valueOf(mDescanso.group(1)) : null;
                     try {
                         if (repsStr.contains("-")) {
                             String[] partes = repsStr.split("-");
-                            repMin = Integer.parseInt(partes[0].strip());
+                            int menor = Integer.parseInt(partes[0].strip());
                             repMax = Integer.parseInt(partes[1].strip());
+                            repMin = menor;
                         } else {
                             repMin = Integer.parseInt(repsStr.strip());
                             repMax = repMin;
@@ -268,7 +276,7 @@ public class InterpretadorPorRegras implements InterpretadorIa {
                     }
 
                     for (int s = 1; s <= Math.min(qtdSeries, 10); s++) {
-                        series.add(new ConteudoTreino.Serie(UUID.randomUUID(), "WS", repMin, repMax, null, null, null, 60, null, null, null));
+                        series.add(new ConteudoTreino.Serie(UUID.randomUUID(), "WS", repMin, repMax, null, null, null, descanso, null, null, null));
                     }
 
                     exerciciosDaSessao.add(new ConteudoTreino.ExercicioPlano(UUID.randomUUID(), null, nomeExercicio,

@@ -8,7 +8,7 @@ import {
 } from '../../api/automacoes';
 import { reengajamentoConfiguracao } from '../../api/rotas';
 import { listarTagsDeAlunos } from '../../api/tagsDeAlunos';
-import { CANAL, MODOS, NOME_DO_TESTE, previaDaMensagem, quandoRecebe, quemRecebe } from '../../dominio/automacoes';
+import { CANAL, MODOS, NOME_DO_TESTE, previaDaMensagem, quandoRecebe, quemRecebe, type ChaveDoModelo } from '../../dominio/automacoes';
 import { dataHoraParaTela } from '../../dominio/formatos';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco } from '../../tema/tokens';
@@ -21,6 +21,7 @@ import { Esqueleto } from '../../ui/Esqueleto';
 import { Alerta, MensagemErro, Vazio } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { Grade } from '../../ui/Grade';
+import { depoisDeFecharAsFolhas } from '../../ui/historicoDasFolhas';
 import { Paginacao } from '../../ui/Paginacao';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Selo } from '../../ui/Selo';
@@ -28,24 +29,29 @@ import { Tela } from '../../ui/Tela';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
 import { CartaoDaEntrega } from './CartaoDaEntrega';
+import { CartoesDeModelo, PERGUNTA_DO_MODELO } from './CartoesDeModelo';
 import { FolhaDaRegra } from './FolhaDaRegra';
 import { ProximosDestinatarios } from './ProximosDestinatarios';
 
 const DESCRICAO = 'Quem recebe o quê e quando? Nada é enviado sem uma automação que você criou e ligou.';
 type Aba = 'revisar' | 'regras' | 'historico';
+/** `recemCriada`: a pergunta de ligar que abre sozinha depois de criar. */
+type Pergunta = { acao: 'ligar' | 'pausar' | 'excluir'; regra: RegraDeAutomacao; recemCriada?: boolean };
+type Regra = { regra: RegraDeAutomacao | null; modelo?: ChaveDoModelo };
 /** O mesmo tamanho de página da API. */
 const POR_PAGINA = 50;
 
 /**
- * Automações (passo 3A): o que espera a equipe (avisos para revisar e respostas), as regras e o histórico. As regras são de quem
- * administra a marca (`MARCA_ALTERAR` e Administrador, o mesmo do reengajamento); a caixa segue as permissões de aluno e registro.
+ * Automações (passos 3A e 3B): o que espera a equipe (avisos para revisar e respostas), as regras e o histórico. As regras são de
+ * quem administra a marca (`MARCA_ALTERAR` e Administrador, o mesmo do reengajamento); a caixa segue as permissões de aluno e registro.
  */
 export function TelaAutomacoes() {
   const { pode, perfilEquipe, marca } = useSessao();
   const podeRegras = !!perfilEquipe?.acessoTotal && pode('MARCA_ALTERAR');
   const parametros = useLocalSearchParams<{ aba?: string }>();
   const aba: Aba = parametros.aba === 'historico' ? 'historico' : parametros.aba === 'regras' && podeRegras ? 'regras' : 'revisar';
-  const [editando, setEditando] = useState<RegraDeAutomacao | 'nova' | null>(null);
+  const [editando, setEditando] = useState<Regra | null>(null);
+  const [pergunta, setPergunta] = useState<Pergunta | null>(null);
   const { avisar } = useAviso();
   // No topo: a falha de uma regra aparece em qualquer aba.
   const regras = useCarregar(podeRegras ? 'automacoes-regras' : null, () => listarRegras());
@@ -56,24 +62,28 @@ export function TelaAutomacoes() {
     router.setParams({ aba: a === 'revisar' ? undefined : a });
   };
   const salvou = (salva: RegraDeAutomacao) => {
-    if (editando !== 'nova' && editando?.ativa && !salva.ativa) avisar('Automação salva e desligada. Ligue de novo para voltar a valer.', 'sucesso');
-    setEditando(null); mudarAba('regras');
+    if (editando?.regra?.ativa && !salva.ativa) avisar('Automação salva e desligada. Ligue de novo para voltar a valer.', 'sucesso');
+    if (!editando?.regra) setPergunta({ acao: 'ligar', regra: salva, recemCriada: true });
+    setEditando(null);
+    // Com a folha ainda no histórico, a troca de aba cairia na entrada dela e seria desfeita ao fechar.
+    depoisDeFecharAsFolhas(() => mudarAba('regras'));
   };
 
   return (
     <Tela bordas={['top']}>
       <Cabecalho titulo="Automações" descricao={DESCRICAO} mostrarMarca="celular"
-        acoes={podeRegras ? <Botao rotulo="Nova automação" Icone={Plus} aoTocar={() => setEditando('nova')} /> : undefined} />
+        acoes={podeRegras ? <Botao rotulo="Nova automação" Icone={Plus} aoTocar={() => setEditando({ regra: null })} /> : undefined} />
       <ChipsDeUmaOpcao<Aba> rotulo="Mostrar" valor={aba} aoMudar={mudarAba}
         opcoes={[{ valor: 'revisar', rotulo: 'Para revisar' }, ...(podeRegras ? [{ valor: 'regras' as const, rotulo: 'Automações' }] : []), { valor: 'historico', rotulo: 'Histórico' }]} />
       {comFalha.length ? (
         <Alerta tom="atencao" titulo={comFalha.length === 1 ? 'Uma automação falhou' : `${comFalha.length} automações falharam`}
           texto={`${comFalha.map((r) => `${r.nome} (${dataHoraParaTela(r.falhouEm)})`).join(', ')}. Nova tentativa na próxima rodada, em até 15 minutos.`} />
       ) : null}
-      {aba === 'regras' ? <Regras regras={regras} consultoria={marca?.nome} aoEditar={setEditando} />
+      {aba === 'regras'
+        ? <Regras regras={regras} aoEditar={setEditando} pergunta={pergunta} setPergunta={setPergunta} />
         : aba === 'historico' ? <Historico /> : <Entregas />}
       {editando ? (
-        <FolhaDaRegra regra={editando === 'nova' ? null : editando} consultoria={marca?.nome} aoFechar={() => setEditando(null)} aoSalvar={salvou} />
+        <FolhaDaRegra regra={editando.regra} modeloInicial={editando.modelo} consultoria={marca?.nome} aoFechar={() => setEditando(null)} aoSalvar={salvou} />
       ) : null}
     </Tela>
   );
@@ -132,23 +142,22 @@ function Resposta({ pergunta, texto }: { pergunta: string; texto: string }) {
   );
 }
 
-function Regras({ regras, consultoria, aoEditar }: {
-  regras: { dados?: RegraDeAutomacao[]; erro: unknown; recarregar: () => void }; consultoria: string | null | undefined;
-  aoEditar: (r: RegraDeAutomacao | 'nova') => void;
+function Regras({ regras, aoEditar, pergunta, setPergunta }: {
+  regras: { dados?: RegraDeAutomacao[]; erro: unknown; recarregar: () => void };
+  aoEditar: (r: Regra) => void; pergunta: Pergunta | null; setPergunta: (p: Pergunta | null) => void;
 }) {
   const { avisar } = useAviso();
+  const { marca } = useSessao();
   const { height } = useWindowDimensions();
   const tags = useCarregar('automacoes-tags', () => listarTagsDeAlunos());
-  const [pergunta, setPergunta] = useState<{ acao: 'ligar' | 'pausar' | 'excluir'; regra: RegraDeAutomacao } | null>(null);
   const [fazendo, setFazendo] = useState(false);
   const [abertas, setAbertas] = useState<string[]>([]);
   const ligandoAusencia = pergunta?.acao === 'ligar' && pergunta.regra.evento === 'SEM_TREINO';
   // O "Aviso para quem sumiu" é outro canal da mesma ausência: ter os dois ligados é escolha explícita.
   const sumido = useCarregar(ligandoAusencia ? 'automacoes-sumido' : null, () => reengajamentoConfiguracao());
   const doisAvisos = ligandoAusencia && !!sumido.dados?.ligado;
-
-  if (regras.erro) return <MensagemErro texto={`Não foi possível carregar as automações. ${textoDoErro(regras.erro)}`} erro={regras.erro} tentarDeNovo={regras.recarregar} />;
-  if (!regras.dados) return <Esqueleto texto="Carregando as automações" cartoes={2} />;
+  const conferindo = ligandoAusencia && sumido.carregando;
+  const previa = (r: RegraDeAutomacao) => previaDaMensagem(r.texto, marca?.nome, String(r.dias ?? ''));
 
   const confirmar = () => {
     if (!pergunta || fazendo) return;
@@ -164,8 +173,12 @@ function Regras({ regras, consultoria, aoEditar }: {
 
   return (
     <View style={estilos.lista}>
-      {regras.dados.length === 0 ? (
-        <Vazio texto="Nenhuma automação. Comece por um modelo pronto ou do zero: ela nasce desligada." acao={{ rotulo: 'Criar automação', aoTocar: () => aoEditar('nova') }} />
+      {regras.erro ? (
+        <MensagemErro texto={`Não foi possível carregar as automações. ${textoDoErro(regras.erro)}`} erro={regras.erro} tentarDeNovo={regras.recarregar} />
+      ) : !regras.dados ? <Esqueleto texto="Carregando as automações" cartoes={2} /> : regras.dados.length === 0 ? (
+        <Cartao titulo={PERGUNTA_DO_MODELO} descricao="Nenhuma automação ainda. Escolha um modelo para começar: ela nasce desligada.">
+          <CartoesDeModelo aoEscolher={(modelo) => aoEditar({ regra: null, modelo })} />
+        </Cartao>
       ) : (
         <Grade gap={espaco(2)} ultimaLinha="esticar">
           {regras.dados.map((r) => {
@@ -176,13 +189,13 @@ function Regras({ regras, consultoria, aoEditar }: {
                 aoLadoDoTitulo={<Selo texto={r.ativa ? 'Ligada' : 'Desligada'} tipo={r.ativa ? 'sucesso' : 'neutro'} />}>
                 <View style={estilos.corpo}>
                   <Resposta pergunta="Quem recebe" texto={quemRecebe(r, tags.dados?.find((t) => t.id === r.tagId)?.nome)} />
-                  <Resposta pergunta={`O quê · ${MODOS.find((m) => m.valor === r.modo)!.titulo}`} texto={r.texto} />
+                  <Resposta pergunta={`O quê · ${MODOS.find((m) => m.valor === r.modo)!.titulo}`} texto={previa(r)} />
                   <Resposta pergunta="Quando" texto={quandoRecebe(r)} />
                   {aberta ? <ProximosDestinatarios regraId={r.id} versao={r.versao} evento={r.evento} maximo={20} /> : null}
                   <View style={estilos.acoes}>
                     <Botao rotulo={r.ativa ? 'Pausar' : 'Ligar'} tipo="secundario" rotuloAcessivel={`${r.ativa ? 'Pausar' : 'Ligar'} ${r.nome}`}
                       aoTocar={() => setPergunta({ acao: r.ativa ? 'pausar' : 'ligar', regra: r })} />
-                    <Botao rotulo="Editar" tipo="secundario" rotuloAcessivel={`Editar ${r.nome}`} aoTocar={() => aoEditar(r)} />
+                    <Botao rotulo="Editar" tipo="secundario" rotuloAcessivel={`Editar ${r.nome}`} aoTocar={() => aoEditar({ regra: r })} />
                     <Botao rotulo={verOuOcultar} tipo="fantasma" rotuloAcessivel={`${verOuOcultar} de ${r.nome}`}
                       aoTocar={() => setAbertas((a) => (aberta ? a.filter((id) => id !== r.id) : [...a, r.id]))} />
                     <Botao rotulo="Excluir" tipo="perigoTexto" rotuloAcessivel={`Excluir ${r.nome}`} aoTocar={() => setPergunta({ acao: 'excluir', regra: r })} />
@@ -201,15 +214,16 @@ function Regras({ regras, consultoria, aoEditar }: {
             : 'A partir de agora a equipe recebe o aviso para revisar. O aluno só recebe o que alguém enviar.')
           : pergunta?.acao === 'pausar' ? 'Nada mais sai, e os avisos esperando revisão são cancelados.'
             : 'A automação e os avisos que não foram enviados são apagados.'}
-        rotuloConfirmar={pergunta?.acao === 'ligar' ? (doisAvisos ? 'Ligar os dois' : 'Ligar') : pergunta?.acao === 'pausar' ? 'Pausar' : 'Excluir'}
-        desabilitado={ligandoAusencia && sumido.carregando} motivo={ligandoAusencia && sumido.carregando ? 'Conferindo o aviso para quem sumiu.' : undefined}
+        rotuloCancelar={pergunta?.recemCriada ? 'Deixar desligada' : undefined}
+        rotuloConfirmar={pergunta?.acao === 'pausar' ? 'Pausar' : pergunta?.acao !== 'ligar' ? 'Excluir'
+          : doisAvisos ? 'Ligar os dois' : pergunta.recemCriada ? 'Ligar agora' : 'Ligar'}
+        desabilitado={conferindo} motivo={conferindo ? 'Conferindo o aviso para quem sumiu.' : undefined}
         aoConfirmar={confirmar} aoCancelar={() => { if (!fazendo) setPergunta(null); }}>
         {pergunta?.acao === 'ligar' ? (
           // Rola por dentro: em tela baixa os botões continuam à vista.
           <ScrollView style={{ maxHeight: height * 0.4 }} contentContainerStyle={estilos.corpo}>
             {doisAvisos ? <Alerta tom="atencao" texto="O Aviso para quem sumiu também está ligado: o aluno ausente pode receber os dois." /> : null}
-            <Resposta pergunta={`Exemplo com aluno fictício (${NOME_DO_TESTE})`}
-              texto={previaDaMensagem(pergunta.regra.texto, consultoria, String(pergunta.regra.dias ?? ''))} />
+            <Resposta pergunta={`Exemplo com aluno fictício (${NOME_DO_TESTE})`} texto={previa(pergunta.regra)} />
             <Texto variante="suave">{CANAL}</Texto>
             <ProximosDestinatarios regraId={pergunta.regra.id} versao={pergunta.regra.versao} evento={pergunta.regra.evento} maximo={5} />
           </ScrollView>

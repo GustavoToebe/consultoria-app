@@ -26,8 +26,9 @@ const ABAS: { valor: DocumentoDeTermos['id']; rotulo: string; link: string }[] =
   { valor: 'TERMO_USO', rotulo: 'Termo de uso', link: 'termo-de-uso' },
   { valor: 'AVISO_PRIVACIDADE', rotulo: 'Aviso de privacidade', link: 'aviso-de-privacidade' },
 ];
-/** O topo da página: trocar de aba volta para cá (o começo do documento novo fica à vista). */
+/** Trocar de aba volta ao começo do documento novo: o topo da página ou, com as notas em cima, as abas. */
 const TOPO_DOS_TERMOS = 'topo-dos-termos';
+const ABAS_DOS_TERMOS = 'abas-dos-termos';
 
 /**
  * Releitura do termo de uso e do aviso de privacidade (já aceitos), na equipe e no aluno (pedido de 11/12). Cabeçalho que
@@ -63,10 +64,12 @@ function CorpoDosTermos({ equipe, embutida }: { equipe: boolean; embutida: boole
   const notas = equipe && dados?.notasInternas?.length ? dados : null;
   // Carregando, o arranjo conta com o índice e (na equipe) com as notas: o cabeçalho não muda de largura quando o texto chega.
   const colunas = colunasDosTermos(largura, { indice: !dados || secoes.length > 0, notas: dados ? !!notas : equipe });
+  // As notas em cima das abas podem passar de uma janela inteira no celular: voltar ao topo esconderia o documento.
+  const notasNoTopo = colunas.arranjo !== 'notas' ? notas : null;
   const trocarDeAba = (valor: DocumentoDeTermos['id']) => {
     if (valor === aba.valor) return;
     router.setParams({ aba: ABAS.find((a) => a.valor === valor)?.link });
-    rolarAte([TOPO_DOS_TERMOS]);
+    rolarAte([notasNoTopo ? ABAS_DOS_TERMOS : TOPO_DOS_TERMOS]);
   };
   return (
     <View testID="bloco-dos-termos" style={[estilos.bloco, embutida && estilos.aoLadoDoMenu, { maxWidth: colunas.conjunto }]}>
@@ -82,14 +85,16 @@ function CorpoDosTermos({ equipe, embutida }: { equipe: boolean; embutida: boole
         <Carregando />
       ) : (
         <>
-          {notas && colunas.arranjo !== 'notas' ? <View testID="notas-no-topo" style={estilos.notasNoTopo}><NotasParaOAdvogado termos={notas} /></View> : null}
-          <Abas abas={ABAS} ativa={aba.valor} aoMudar={trocarDeAba} vao={espaco(3)}>
-            {!documento ? (
-              <MensagemErro texto="Não foi possível carregar o texto." tentarDeNovo={termos.recarregar} />
-            ) : (
-              <Leitura key={documento.id} documento={documento} secoes={secoes} colunas={colunas} notas={colunas.arranjo === 'notas' ? notas : null} />
-            )}
-          </Abas>
+          {notasNoTopo ? <View testID="notas-no-topo" style={estilos.notasNoTopo}><NotasParaOAdvogado termos={notasNoTopo} /></View> : null}
+          <AlvoDeRolagem chave={ABAS_DOS_TERMOS}>
+            <Abas abas={ABAS} ativa={aba.valor} aoMudar={trocarDeAba} vao={espaco(3)}>
+              {!documento ? (
+                <MensagemErro texto="Não foi possível carregar o texto." tentarDeNovo={termos.recarregar} />
+              ) : (
+                <Leitura key={documento.id} documento={documento} secoes={secoes} colunas={colunas} notas={colunas.arranjo === 'notas' ? notas : null} />
+              )}
+            </Abas>
+          </AlvoDeRolagem>
         </>
       )}
     </View>

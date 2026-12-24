@@ -5,6 +5,7 @@ import { PERMISSOES_TREINADOR, simularApi } from './api-falsa';
 import { escolherNoMenuDaConta } from './menuDaConta';
 import { GUIAS } from '../src/ajuda/conteudo';
 import { abrirAjuda, noPasso, painel, PASSOS } from './tutorialDoPainel';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Tutorial passo a passo em painel lateral (pedido de 11/12, `docs/planos/tutorial-painel-lateral-11-12.md`): o painel
@@ -15,7 +16,7 @@ import { abrirAjuda, noPasso, painel, PASSOS } from './tutorialDoPainel';
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
 const caixa = async (l: import('@playwright/test').Locator) => {
-  const c = await l.boundingBox();
+  const c = await caixaParada(l);
   if (!c) throw new Error('elemento sem caixa');
   return c;
 };

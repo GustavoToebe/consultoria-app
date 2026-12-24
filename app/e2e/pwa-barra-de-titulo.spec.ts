@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { fixarHoje, sessaoDeAluno } from './aluno';
 import { ALUNO, json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { COBRANCA_ATRASADA, estadoFinanceiro, PERMISSOES_FINANCEIRO, rotasDoFinanceiro } from './financeiro-falso';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Barra de título do PWA instalado no PC (Window Controls Overlay, `pwa/BarraDeTituloPwa`). O Playwright não instala
@@ -43,14 +44,14 @@ async function abrirCobrancas(page: Page, largura: number) {
 }
 
 const faixa = (page: Page) => page.locator('#faixa-da-janela');
-const topoDo = async (page: Page, nome: string) => (await page.getByRole('heading', { name: nome, level: 1 }).boundingBox())!.y;
-const topoDoMenu = async (page: Page) => (await page.getByRole('menubar').boundingBox())!;
+const topoDo = async (page: Page, nome: string) => (await caixaParada(page.getByRole('heading', { name: nome, level: 1 })))!.y;
+const topoDoMenu = async (page: Page) => (await caixaParada(page.getByRole('menubar')))!;
 
 test('1280px com a barra de título: faixa arrastável no topo, conteúdo, menu e painel lateral abaixo dela', async ({ page }, info) => {
   await simularBarraDeTitulo(page, 1280);
   const { errosDaPagina } = await abrirCobrancas(page, 1280);
 
-  const caixa = await faixa(page).boundingBox();
+  const caixa = await caixaParada(faixa(page));
   expect(caixa).toEqual({ x: 0, y: 0, width: 1280, height: ALTURA });
   expect(await faixa(page).evaluate((no) => getComputedStyle(no).getPropertyValue('-webkit-app-region'))).toBe('drag');
   expect(await faixa(page).getAttribute('aria-hidden')).toBe('true');
@@ -67,7 +68,7 @@ test('1280px com a barra de título: faixa arrastável no topo, conteúdo, menu 
   // do menu e o título descem para baixo da faixa.
   expect((await topoDoMenu(page)).y).toBe(0);
   expect(await page.getByRole('menubar').evaluate((no) => getComputedStyle(no).paddingTop)).toBe(`${ALTURA}px`);
-  const recolher = await page.getByRole('button', { name: 'Recolher barra lateral' }).boundingBox();
+  const recolher = await caixaParada(page.getByRole('button', { name: 'Recolher barra lateral' }));
   expect(recolher!.y).toBeGreaterThanOrEqual(ALTURA);
   const tituloComFaixa = await topoDo(page, 'Financeiro');
   expect(tituloComFaixa).toBeGreaterThanOrEqual(ALTURA);
@@ -77,8 +78,8 @@ test('1280px com a barra de título: faixa arrastável no topo, conteúdo, menu 
   await page.getByRole('button', { name: /^Filtros, / }).click();
   const painel = page.getByRole('dialog', { name: 'Filtros de cobranças' });
   await expect(painel).toBeVisible();
-  expect((await painel.boundingBox())!.y).toBeGreaterThanOrEqual(ALTURA);
-  const fechar = await painel.getByRole('button', { name: 'Fechar', exact: true }).boundingBox();
+  expect((await caixaParada(painel))!.y).toBeGreaterThanOrEqual(ALTURA);
+  const fechar = await caixaParada(painel.getByRole('button', { name: 'Fechar', exact: true }));
   expect(fechar!.y).toBeGreaterThanOrEqual(ALTURA);
   await page.screenshot({ path: info.outputPath('barra-de-titulo-1280-painel.png') });
   await painel.getByRole('button', { name: 'Fechar', exact: true }).click();
@@ -112,7 +113,7 @@ test('1280px com a barra de título: entrada (start_url) e início do aluno come
   const titulo = page.getByRole('heading', { level: 1 }).first();
   await expect(titulo).toBeVisible();
   await expect(faixa(page)).toHaveCount(1);
-  expect((await titulo.boundingBox())!.y).toBeGreaterThanOrEqual(ALTURA);
+  expect((await caixaParada(titulo))!.y).toBeGreaterThanOrEqual(ALTURA);
   await page.screenshot({ path: info.outputPath('barra-de-titulo-1280-entrar.png') });
 });
 
@@ -124,7 +125,7 @@ test('1280px com a barra de título: app do aluno no PC abaixo da faixa', async 
   await page.goto('/aluno');
   const titulo = page.getByRole('heading', { level: 1 }).first();
   await expect(titulo).toBeVisible();
-  expect((await titulo.boundingBox())!.y).toBeGreaterThanOrEqual(ALTURA);
+  expect((await caixaParada(titulo))!.y).toBeGreaterThanOrEqual(ALTURA);
   const menu = page.getByRole('menubar');
   if (await menu.count()) expect(await menu.evaluate((no) => getComputedStyle(no).paddingTop)).toBe(`${ALTURA}px`);
   await page.screenshot({ path: info.outputPath('barra-de-titulo-1280-aluno.png') });

@@ -4,12 +4,14 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { definirMeuApelido, salvarMeuPerfilDaComunidade } from '../../api/comunidade';
 import type { PreferenciasDoPerfil } from '../../api/comunidadeTipos';
+import { obterResumoDaGamificacao, usarMolduraDaTemporada } from '../../api/gamificacao';
 import { baixarFotoDePerfil } from '../../api/rotas';
 import type { MeusDadosResponse } from '../../api/tipos';
 import { useFecharComAviso } from '../../comunidade/useFecharComAviso';
-import { MolduraDaFoto } from '../../comunidade/MolduraDaFoto';
+import { MolduraDaFoto, MolduraDoRank } from '../../comunidade/MolduraDaFoto';
 import { apelidoParaEnviar, erroDoApelido } from '../../dominio/comunidade';
 import { envioDoMeuPerfil, SEM_EDICAO_DO_PERFIL, type EdicaoDoMeuPerfil } from '../../dominio/contaDoAluno';
+import { nomeDaPatente } from '../../dominio/gamificacao';
 import {
   AJUDA_DO_RESERVAR, alternarDestaque, contadorDeDestaques, CORES_DO_PERFIL, corDoPerfil, corpoDoManterVisivel, MAXIMO_DE_DESTAQUES,
   molduraDoPerfil, MOLDURAS_DO_PERFIL, mostrarAvisoDoPerfil, nomeParaColegas, notaDoReservar, reservadoNaTela, type EdicaoDoPerfil,
@@ -28,6 +30,7 @@ import { Alerta, MensagemErro, Vazio } from '../../ui/Estados';
 import { codigoApi, separarErros, textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
 import { FotoDePerfil } from '../../ui/FotoDePerfil';
+import { useCarregar } from '../../ui/useCarregar';
 import { useRolagem } from '../../ui/RolagemComTopo';
 import { coresDaSelecao } from '../../ui/selecao';
 import { Selo } from '../../ui/Selo';
@@ -48,7 +51,7 @@ const ALVO_DO_RESERVAR = 'reservar-meu-perfil';
  * Detalhe "Meu perfil" da Conta (23/11): junta o que eram os cartões Comunidade (apelido) e Meu perfil. A prévia fica fixa
  * no topo da folha; embaixo, apelido, como o nome aparece, destaques, cor e moldura (escolhas compactas) e "Reservar meu
  * perfil". Um "Salvar perfil" só, no rodapé da folha ("Tudo salvo" / "Alterações não salvas" + Descartar + Salvar perfil):
- * manda o apelido e depois o perfil (`envioDoMeuPerfil`), e cada parte é gravada quando a sua rota responde. Fechar com
+ * manda o apelido, depois o perfil e a moldura da temporada anterior, se houver (`envioDoMeuPerfil`), e cada parte é gravada quando a sua rota responde. Fechar com
  * alteração pergunta "Sair sem salvar?". Só com internet: sem conexão, as escolhas ficam e o salvar espera a rede.
  * `focarReservar` (atalho da Comunidade) rola até o interruptor.
  */
@@ -71,7 +74,10 @@ export function DetalheMeuPerfil({ perfil, dados, online, focarReservar, aoFecha
   const lido = perfil.dados;
   const meus = dados.dados;
   const salvo = meus?.apelido ?? null;
-  const envio = lido && meus ? envioDoMeuPerfil(salvo, lido, edicao) : {};
+  // A moldura do rank só existe com uma temporada anterior encerrada; sem o resumo (falhou, desligada), a opção não aparece.
+  const resumo = useCarregar(online ? 'moldura-da-temporada' : null, () => obterResumoDaGamificacao());
+  const daTemporada = resumo.dados?.molduraDaTemporada ?? null;
+  const envio = lido && meus ? envioDoMeuPerfil(salvo, lido, edicao, daTemporada?.emUso ?? null) : {};
   const mudou = Object.keys(envio).length > 0;
   const { fechar, aviso } = useFecharComAviso(true, mudou, aoFechar);
 
@@ -125,6 +131,23 @@ export function DetalheMeuPerfil({ perfil, dados, online, focarReservar, aoFecha
         return;
       }
     }
+    if (envio.daTemporada !== undefined && resumo.dados && daTemporada) {
+      try {
+        await usarMolduraDaTemporada(envio.daTemporada);
+        resumo.definir({ ...resumo.dados, molduraDaTemporada: { ...daTemporada, emUso: envio.daTemporada } });
+        setEdicao((atual) => ({ ...atual, daTemporada: null }));
+      } catch (erro) {
+        setSalvando(null);
+        if (codigoApi(erro) === 'ALUNO_ANONIMIZADO') return anonimizado(erro);
+        // A temporada virou com a tela aberta: a opção é outra, ou não há mais.
+        if (codigoApi(erro) === 'MOLDURA_INDISPONIVEL') {
+          setEdicao((atual) => ({ ...atual, daTemporada: null }));
+          resumo.recarregar();
+        }
+        avisar(textoDoErro(erro), 'perigo');
+        return;
+      }
+    }
     setSalvando(null);
     avisar('Perfil salvo.', 'sucesso');
   };
@@ -137,7 +160,7 @@ export function DetalheMeuPerfil({ perfil, dados, online, focarReservar, aoFecha
         setSalvando(null);
         perfil.definir(resposta);
         // "Entendi" só grava a escolha de não reservar; o resto que o aluno mexia continua na tela.
-        setEdicao(({ apelido, perfil: { reservado: _ignorado, ...resto } }) => ({ apelido, perfil: resto }));
+        setEdicao(({ perfil: { reservado: _ignorado, ...resto }, ...outras }) => ({ ...outras, perfil: resto }));
         avisar('Pronto: seu perfil continua visível para os colegas.', 'sucesso');
       },
       (erro: unknown) => {
@@ -152,6 +175,8 @@ export function DetalheMeuPerfil({ perfil, dados, online, focarReservar, aoFecha
   const reservado = lido ? reservadoNaTela(lido, edicao.perfil) : false;
   const cor = corDoPerfil(edicao.perfil.cor ?? lido?.cor);
   const moldura = molduraDoPerfil(edicao.perfil.moldura ?? lido?.moldura);
+  const rankNaFoto = daTemporada && (edicao.daTemporada ?? daTemporada.emUso) ? daTemporada.rank : null;
+  const descricaoDaMoldura = rankNaFoto ? `moldura de ${nomeDaPatente(rankNaFoto)}` : `moldura ${moldura.nome.toLowerCase()} na cor ${cor.nome.toLowerCase()}`;
   const destaques = edicao.perfil.destaques ?? lido?.destaques ?? [];
   const exibicao = edicao.perfil.exibicaoDoNome ?? lido?.exibicaoDoNome ?? 'NOME';
   // O nome da prévia segue o apelido digitado (ainda sem salvar), como a escolha do nome.
@@ -168,14 +193,13 @@ export function DetalheMeuPerfil({ perfil, dados, online, focarReservar, aoFecha
   const motivoDoSalvar = !online ? 'Sem conexão.' : erroLocalDoApelido ? 'Corrija o apelido.' : salvando === 'entender' ? 'Gravando sua escolha.' : undefined;
   const erroDoGrupo = (campo: string) => (erros[campo] ? <MensagemDeErro erro={erros[campo]} /> : null);
 
+  const foto = <FotoDePerfil chave={`perfil:${versaoDaFoto}`} carregar={baixarFotoDePerfil} nome={nomeNaPrevia} tamanho={FOTO} />;
   const previa = carregado ? (
     <View style={estilos.previa} accessible
-      accessibilityLabel={reservado ? `Prévia: ${nomeNaPrevia}, perfil reservado, os colegas veem só o nome.` : `Prévia do perfil: ${nomeNaPrevia}, moldura ${moldura.nome.toLowerCase()} na cor ${cor.nome.toLowerCase()}.`}>
-      {reservado ? null : (
-        <MolduraDaFoto moldura={moldura.valor} cor={tom} tamanho={FOTO}>
-          <FotoDePerfil chave={`perfil:${versaoDaFoto}`} carregar={baixarFotoDePerfil} nome={nomeNaPrevia} tamanho={FOTO} />
-        </MolduraDaFoto>
-      )}
+      accessibilityLabel={reservado ? `Prévia: ${nomeNaPrevia}, perfil reservado, os colegas veem só o nome.` : `Prévia do perfil: ${nomeNaPrevia}, ${descricaoDaMoldura}.`}>
+      {reservado ? null : rankNaFoto
+        ? <MolduraDoRank rank={rankNaFoto} tamanho={FOTO}>{foto}</MolduraDoRank>
+        : <MolduraDaFoto moldura={moldura.valor} cor={tom} tamanho={FOTO}>{foto}</MolduraDaFoto>}
       <View style={estilos.textosDaPrevia}>
         <Texto variante="secao">Prévia</Texto>
         <Texto variante="bloco" numberOfLines={1}>{nomeNaPrevia}</Texto>
@@ -268,6 +292,11 @@ export function DetalheMeuPerfil({ perfil, dados, online, focarReservar, aoFecha
               </View>
             </View>
             {erroDoGrupo('moldura')}
+            {daTemporada ? (
+              <Interruptor rotulo={`Usar a moldura de ${nomeDaPatente(daTemporada.rank)}`} valor={edicao.daTemporada ?? daTemporada.emUso}
+                ajuda={`Seu rank final na ${daTemporada.temporada}. Fica no lugar da moldura acima até esta temporada terminar.`}
+                aoMudar={(v) => setEdicao((atual) => ({ ...atual, daTemporada: v }))} />
+            ) : null}
             <AlvoDeRolagem chave={ALVO_DO_RESERVAR}>
               <View style={estilos.grupo}>
                 <Interruptor rotulo="Reservar meu perfil" ajuda={AJUDA_DO_RESERVAR} valor={reservado} aoMudar={(v) => mudar({ reservado: v })} />

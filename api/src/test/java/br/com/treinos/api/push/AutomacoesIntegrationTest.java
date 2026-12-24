@@ -429,7 +429,7 @@ class AutomacoesIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void aPreviaDizQuemRecebeQuandoEQuemFicaDeForaSemGravarNadaNemVazarParaOutros() throws Exception {
-        parado(admin, "Ada Fictícia Auto", 20);
+        Aluno ada = parado(admin, "Ada Fictícia Auto", 20);
         Aluno bento = parado(admin, "Bento Fictício Auto", 5);
         aluno(admin, "Cida Fictícia Auto"); // sem treino publicado
         api.criarAluno(admin, "Davi Fictício Auto"); // sem acesso ao app
@@ -449,6 +449,15 @@ class AutomacoesIntegrationTest extends AbstractIntegrationTest {
 
         assertThat(jdbc.queryForObject("select count(*) from automacao_entrega where regra_id in (?::uuid, ?::uuid)", Integer.class,
                 id, boasVindas)).isZero();
+        // Importado (boas-vindas ignoradas sem nunca ter entrado) e prazo de acesso encerrado.
+        jdbc.update("update usuario set ultimo_login_em = null where id = (select usuario_id from aluno where id = ?)", bento.id());
+        jdbc.update("insert into automacao_entrega (id, consultoria_id, regra_id, aluno_id, ocorrencia, situacao, texto) "
+                + "select gen_random_uuid(), consultoria_id, id, ?, 'unica', 'IGNORADA', '' from automacao_regra where id = ?::uuid",
+                bento.id(), boasVindas);
+        jdbc.update("update aluno set acesso_ate = ?, acesso_origem = 'TESTE', acesso_definido_em = now() where id = ?",
+                Date.valueOf(hoje.minusDays(1)), ada.id());
+        assertThat(fora(api.get("/automacoes/regras/" + boasVindas + "/proximos", admin, 200)))
+                .isEqualTo(Map.of("JA_ENTROU", 1, "VEIO_DA_IMPORTACAO", 1, "SEM_ACESSO", 2));
         api.get("/automacoes/regras/" + id + "/proximos", api.novoTreinador(), 404);
         api.get("/automacoes/regras/" + id + "/proximos", membro(Set.of("MARCA_ALTERAR"), false), 403);
         api.get("/automacoes/regras/" + id + "/proximos", bento.login(), 403);

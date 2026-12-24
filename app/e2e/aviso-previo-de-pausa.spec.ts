@@ -5,6 +5,7 @@ import { CLARO } from '../src/tema/tokens';
 import { fixarHoje, sessaoDeAluno } from './aluno';
 import { ALUNO, json, sessao, simularApi } from './api-falsa';
 import { estadoFinanceiro, rotasDoFinanceiro } from './financeiro-falso';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Aviso prévio da pausa automática (30/11, `docs/planos/inadimplencia.md`, item 4 do aluno): com `avisoDePausa` no `GET
@@ -94,8 +95,8 @@ for (const largura of [390, 1280]) {
         await expect(alerta).toHaveCount(1);
         await expect(alerta).toBeVisible();
         await expect.poll(() => alerta.evaluate((e) => getComputedStyle(e).color)).toBe(rgbCss(CLARO.atencao));
-        const topoDoAlerta = (await alerta.boundingBox())!.y;
-        const topoDoPlano = (await page.getByText('Consultoria Mensal', { exact: true }).filter({ visible: true }).boundingBox())!.y;
+        const topoDoAlerta = (await caixaParada(alerta))!.y;
+        const topoDoPlano = (await caixaParada(page.getByText('Consultoria Mensal', { exact: true }).filter({ visible: true })))!.y;
         expect(topoDoAlerta).toBeLessThan(topoDoPlano);
         if (largura === 390 && aviso.diasRestantes === 3) await capturar(page, 'aviso-previo-de-pausa-meu-plano-390');
         expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);

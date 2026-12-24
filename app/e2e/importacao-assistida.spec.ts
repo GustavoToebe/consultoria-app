@@ -5,6 +5,7 @@ import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, typ
 import { RESOLUCOES } from './sem-faixa-vazia/base';
 import { medirFaixasInternas } from './sem-faixa-vazia/faixas';
 import { limiteDeSobra, medirSobra, vazaParaOLado } from './sem-faixa-vazia/medida';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Importação assistida (texto colado → ler → conferir → escolher → gravar rascunhos), com a API simulada e só dados fictícios.
@@ -118,6 +119,8 @@ async function abrir(page: Page, { tema = 'CLARO', contraste = 'PADRAO', permiss
       return json(route, { ...atual, estado: 'CANCELADA' });
     },
     [`POST ${BASE}/{id}/processar`]: (_p, route) => { atual = lida; return json(route, atual); },
+    // 3A: a tela guarda onde a revisão parou.
+    [`PUT ${BASE}/{id}/revisao`]: { status: 200 },
     [`POST ${BASE}/{id}/respostas`]: (p, route) => {
       const { duvidaId, respostaEscolhida } = p.corpo as { duvidaId: string; respostaEscolhida: string };
       atual = { ...atual, revisao: atual.revisao + 1, duvidas: atual.duvidas.map((d) => (d.id === duvidaId ? { ...d, resolvida: true, respostaEscolhida: respostaEscolhida } : d)) };
@@ -426,7 +429,7 @@ for (const largura of [390, 1280]) {
       await colarELer(page);
       // No cabeçalho da página, acima da trilha das etapas.
       const cancelar = page.getByRole('button', { name: 'Cancelar importação' });
-      expect((await cancelar.boundingBox())!.y).toBeLessThan((await page.getByRole('list', { name: 'Etapas da importação' }).boundingBox())!.y);
+      expect((await caixaParada(cancelar))!.y).toBeLessThan((await caixaParada(page.getByRole('list', { name: 'Etapas da importação' })))!.y);
       await cancelar.click();
       const painel = page.getByRole('alertdialog', { name: 'Cancelar a importação?' });
       await expect(painel).toBeVisible();
@@ -583,7 +586,7 @@ for (const largura of [390, 1280]) {
       const enviar = page.getByRole('heading', { name: ETAPA1 });
       const abertas = page.getByRole('heading', { name: 'Importações em aberto' });
       await expect(abertas).toBeVisible();
-      expect((await enviar.boundingBox())!.y).toBeLessThan((await abertas.boundingBox())!.y);
+      expect((await caixaParada(enviar))!.y).toBeLessThan((await caixaParada(abertas))!.y);
       // 2.1: a sessão sem nenhum arquivo não aparece na lista.
       await expect(page.getByRole('list', { name: 'Importações em aberto' }).getByRole('listitem')).toHaveCount(2);
       await expect(page.getByRole('radiogroup', { name: 'O que importar' })).toHaveCount(0);
@@ -688,7 +691,7 @@ test.describe('área de soltar, etapas, termos, destino e seleção, 1280 px', (
     await expect(trilha(page).locator('[aria-current="step"]')).toContainText('Arquivos');
     await expect(naTrilha(page, 'Etapa 1 de 5: Arquivos, etapa atual')).toBeVisible();
     // Acima da primeira seção.
-    expect((await trilha(page).boundingBox())!.y).toBeLessThan((await page.getByRole('heading', { name: ETAPA1 }).boundingBox())!.y);
+    expect((await caixaParada(trilha(page)))!.y).toBeLessThan((await caixaParada(page.getByRole('heading', { name: ETAPA1 })))!.y);
     // As futuras ficam à vista, apagadas, com o que liberam.
     await expect(page.getByText('Libera escolher o destino de cada aluno e quem entra na gravação.')).toBeVisible();
     await lerEConferir(page);
@@ -730,8 +733,8 @@ test.describe('área de soltar, etapas, termos, destino e seleção, 1280 px', (
     await expect(termos.getByText('Sem sugestão segura').first()).toBeVisible();
     await expect(page.getByRole('button', { name: 'Usar sugestão para whey iso' })).toBeDisabled();
     // A ação segmentada cabe na tabela (ou nos cartões): nada passa da borda direita.
-    const caixaDosTermos = (await termos.boundingBox())!;
-    const manter = (await page.getByRole('button', { name: 'Manter whey iso como está no documento' }).boundingBox())!;
+    const caixaDosTermos = (await caixaParada(termos))!;
+    const manter = (await caixaParada(page.getByRole('button', { name: 'Manter whey iso como está no documento' })))!;
     expect(manter.x + manter.width).toBeLessThanOrEqual(caixaDosTermos.x + caixaDosTermos.width + 1);
     await aceitar.click();
     await expect.poll(() => aceitou).toBe(true);
@@ -801,7 +804,7 @@ test.describe('trilha das etapas, 1920 px', () => {
   test('não gruda ao rolar: a trilha sai da janela com a página', async ({ page }) => {
     const api = await abrir(page);
     await lerEConferir(page);
-    const antes = (await trilha(page).boundingBox())!;
+    const antes = (await caixaParada(trilha(page)))!;
     await page.mouse.move(900, 700);
     await page.mouse.wheel(0, 1500);
     await expect.poll(async () => (await trilha(page).boundingBox())?.y ?? 0).toBeLessThan(antes.y - 200);
@@ -1118,8 +1121,8 @@ test.describe('cartões de destino (15/12)', () => {
     // "Abrir a ficha" na linha da descrição, em outra aba.
     const link = ficha.getByRole('link', { name: /Abrir a ficha/ });
     await expect(link).toHaveAttribute('target', '_blank');
-    const caixaDaDescricao = (await ficha.getByText('Parecido pelo mesmo nome', { exact: true }).boundingBox())!;
-    const caixaDoLink = (await link.boundingBox())!;
+    const caixaDaDescricao = (await caixaParada(ficha.getByText('Parecido pelo mesmo nome', { exact: true })))!;
+    const caixaDoLink = (await caixaParada(link))!;
     expect(Math.abs((caixaDoLink.y + caixaDoLink.height / 2) - (caixaDaDescricao.y + caixaDaDescricao.height / 2))).toBeLessThan(6);
     // A descrição do rádio leva o que vai ser gravado.
     await expect(page.getByRole('radio', { name: 'Criar aluno novo' }).first()).toHaveAccessibleDescription(/Aluno novo com: treino \(4 divisões\)/);
@@ -1310,8 +1313,8 @@ for (const largura of [1920, 2560]) {
       await expect(page.getByRole('group', { name: 'Ação para leg prss' })).toHaveCount(0);
       const resumo = linhas.nth(2).getByText('Corrigiu', { exact: true });
       const desfazer = linhas.nth(2).getByRole('button', { name: 'Desfazer a resposta de leg prss' });
-      const a = (await resumo.boundingBox())!;
-      const b = (await desfazer.boundingBox())!;
+      const a = (await caixaParada(resumo))!;
+      const b = (await caixaParada(desfazer))!;
       expect(Math.abs((a.y + a.height / 2) - (b.y + b.height / 2))).toBeLessThan(6);
       expect(b.x).toBeGreaterThan(a.x + a.width);
       await expect(linhas.nth(2)).toContainText('Ficou como: Leg press 45');
@@ -1416,6 +1419,116 @@ for (const largura of [390, 1280]) {
       await expect(page.getByText('Falta: definir situação')).toBeVisible();
       await expect(page.getByRole('radiogroup', { name: 'Situação de “Pausado”' })).toBeVisible();
       expect(api.errosDaPagina).toEqual([]);
+    });
+  });
+}
+
+/** 3A: migração de fichas, página por página, sem refazer o que já está certo. */
+const duasPaginas: SessaoDetalhe = {
+  ...revisando,
+  arquivos: [
+    { ...revisando.arquivos[0], id: 'f1', nomeOriginal: 'Mensagens de teste', formato: 'TEXTO_LIVRE' },
+    { ...revisando.arquivos[0], id: 'f2', nomeOriginal: 'pagina-de-teste.jpg', formato: 'JPG' },
+  ],
+  grupos: [
+    grupo('g1', 'Aluna Fictícia', 'PRONTO', {
+      treino: { sessoes: [{ uid: 's', nome: 'A', exercicios: [{ uid: 'e1', nome: 'sup inc', series: [{ uid: 'r1' }] }] }] },
+      paginas: [{ arquivoId: 'f1' }, { arquivoId: 'f2' }],
+      avaliacoes: [{ data: '2026-03-02', medidas: { cintura: 80 } }],
+      anamnese: [{ pergunta: 'Você fuma?', resposta: 'Não' }],
+    }),
+    grupo('g2', 'Ficha sem nome', 'PRONTO', { arquivosOrigem: ['pagina-de-teste.jpg'] }),
+  ],
+  duvidas: [{ ...revisando.duvidas[0], ocorrenciaIds: ['e1'] }],
+};
+const COM_ANAMNESE = [...TODAS, 'ANAMNESE_LER', 'ANAMNESE_ALTERAR'];
+
+async function abrirMigracao(page: Page, tema = 'CLARO') {
+  await page.addInitScript(([id, tm]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: tm, contraste: 'PADRAO' })), [TREINADOR.id, tema]);
+  let atual = duasPaginas;
+  const responder = (_p: unknown, route: Parameters<typeof json>[0]) => json(route, atual);
+  return simularApi(page, {
+    ...(await sessao(page, TREINADOR, { permissoes: COM_ANAMNESE, migracaoAssistidaHabilitada: true })),
+    'GET /importacoes': { corpo: { itens: [], total: 0, pagina: 0, tamanho: 30 } },
+    'GET /questionarios/opcoes': { corpo: [{ id: 'q1', nome: 'Anamnese de teste', padrao: true }] },
+    'GET /importacoes/assistidas/anamneses/{q}/perguntas': { corpo: [{ id: 'p1', rotulo: 'Você fuma?', tipo: 'SIM_NAO' }] },
+    [`GET ${BASE}`]: { corpo: [] },
+    [`GET ${BASE}/{id}`]: responder,
+    [`PUT ${BASE}/{id}/revisao`]: { status: 200 },
+    [`GET ${BASE}/{id}/arquivos/{a}/conteudo`]: (_p, route) => route.fulfill({ status: 200, contentType: 'text/plain; charset=utf-8', body: 'Aluna Fictícia\nTreino A\nsup inc 4x10\nremada 3x12' }),
+    [`DELETE ${BASE}/{id}/arquivos/{a}`]: (p, route) => {
+      const id = p.caminho.split('/').pop();
+      atual = { ...atual, revisao: atual.revisao + 1, arquivos: atual.arquivos.filter((a) => a.id !== id) };
+      return json(route, atual);
+    },
+    [`POST ${BASE}/{id}/grupos/{g}/separar`]: responder,
+    [`POST ${BASE}/{id}/grupos/{g}/juntar`]: responder,
+    [`POST ${BASE}/{id}/confirmar`]: { corpo: resultado({ gruposImportados: 2, alunosCriados: 2, avaliacoesGravadas: 1, anamnesesCriadas: 1 }) },
+  });
+}
+
+for (const [largura, tema] of [[390, 'CLARO'], [390, 'ESCURO'], [1280, 'CLARO'], [1280, 'ESCURO']] as const) {
+  test.describe(`migração de fichas (3A), ${largura} px, ${tema}`, () => {
+    test.use({ viewport: { width: largura, height: 900 } });
+
+    test('origem da dúvida, página excluída com confirmação, reunir e separar, partes e anamnese na gravação', async ({ page }) => {
+      const api = await abrirMigracao(page, tema);
+      await page.goto('/treinador/importacao/assistida?sessaoId=s1');
+      await expect(page.getByText('Sem correspondência na biblioteca: sup inc.')).toBeVisible();
+      await expect(page.getByText('Série sem repetições no documento: sup inc.')).toBeVisible();
+      await capturar(page, `migracao-revisao-${largura}-${tema}`);
+
+      await page.getByRole('button', { name: 'Ver a origem de sup inc' }).click();
+      await expect(page.getByText('sup inc 4x10', { exact: true }).last()).toBeVisible();
+      await expect(page.getByText('remada 3x12')).toBeVisible();
+      await capturar(page, `migracao-origem-${largura}-${tema}`);
+      await page.keyboard.press('Escape');
+      await expect(page.getByText('remada 3x12')).toHaveCount(0);
+
+      await page.getByRole('button', { name: 'Separar as 2 páginas de Aluna Fictícia' }).click();
+      await page.getByRole('button', { name: 'Reunir Aluna Fictícia com outra ficha' }).click();
+      await page.getByText('Ficha sem nome · pagina-de-teste.jpg').last().click();
+      await expect(page.getByText(/Só reúna se for a mesma pessoa/)).toBeVisible();
+      await page.getByRole('button', { name: 'Reunir', exact: true }).click();
+      await expect.poll(() => api.pedidos.find((p) => p.caminho === `${BASE}/s1/grupos/g1/juntar`)?.corpo).toEqual({ comGrupoId: 'g2', mesmaFicha: true });
+
+      await page.getByRole('button', { name: 'Dietas', exact: true }).click();
+      await page.getByRole('button', { name: /Questionário de anamnese/ }).click();
+      await page.getByText('Anamnese de teste', { exact: true }).last().click();
+      await page.getByRole('button', { name: 'Confirmar perguntas' }).click();
+      await expect(page.getByText('1 pergunta conferida: as respostas vão junto na gravação.')).toBeVisible();
+      await capturar(page, `migracao-anamnese-${largura}-${tema}`);
+      await expect.poll(() => (api.pedidos.filter((p) => p.metodo === 'PUT' && p.caminho === `${BASE}/s1/revisao`).pop()?.corpo as { partes?: string[] } | undefined)?.partes)
+        .toEqual(['TREINO', 'AVALIACOES']);
+
+      await page.getByRole('button', { name: /^Gravar selecionados/ }).click();
+      await expect.poll(() => api.pedidos.find((p) => p.caminho === `${BASE}/s1/confirmar`)?.corpo).toMatchObject({
+        partes: ['TREINO', 'AVALIACOES'], anamnese: { questionarioId: 'q1', perguntas: { 'Você fuma?': 'p1' } },
+      });
+
+      await page.getByRole('button', { name: 'Ver a etapa 1 · Arquivos' }).click();
+      await page.getByRole('button', { name: 'Excluir pagina-de-teste.jpg' }).click();
+      await capturar(page, `migracao-arquivos-${largura}-${tema}`);
+      await page.getByRole('button', { name: 'Excluir', exact: true }).click();
+      await expect(page.getByRole('button', { name: 'Excluir pagina-de-teste.jpg' })).toHaveCount(0);
+      expect(api.naoTratadas).toEqual([]);
+      expect(api.errosDaPagina).toEqual([]);
+    });
+  });
+
+  test.describe(`entrada da migração (3A), ${largura} px, ${tema}`, () => {
+    test.use({ viewport: { width: largura, height: 900 } });
+
+    test('na lista de importações: o que trazer e colar texto levam à conferência com o campo aberto', async ({ page }) => {
+      await abrirMigracao(page, tema);
+      await page.goto('/treinador/importacao');
+      await expect(page.getByText('Trazer alunos, treinos e avaliações')).toBeVisible();
+      await expect(page.getByText('até 20 arquivos, 900 KB cada e 8 MB no total')).toBeVisible();
+      await capturar(page, `migracao-entrada-${largura}-${tema}`);
+      await page.getByRole('radio', { name: 'Só treinos' }).click();
+      await page.getByRole('button', { name: 'Colar texto' }).click();
+      await expect(page).toHaveURL(/trazer=treinos/);
+      await expect(page.getByRole('textbox', { name: /^Texto colado/ })).toBeVisible();
     });
   });
 }

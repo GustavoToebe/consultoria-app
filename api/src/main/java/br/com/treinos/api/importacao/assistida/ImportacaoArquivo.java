@@ -137,6 +137,16 @@ public class ImportacaoArquivo {
         this.conteudoBytes = null;
     }
 
+    /** Conteúdo novo da mesma página (girada): volta a esperar leitura. */
+    public void substituirConteudo(byte[] novo, String hash) {
+        this.conteudoBytes = novo;
+        this.tamanhoBytes = novo.length;
+        this.hashSha256 = hash;
+        this.estado = "RECEBIDO";
+        this.erroCodigo = null;
+        this.extracaoJson = null;
+    }
+
     @Override
     public String toString() {
         return "ImportacaoArquivo[id=" + id + ", formato=" + formato + ", estado=" + estado + "]";

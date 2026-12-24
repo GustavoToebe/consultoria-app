@@ -9,17 +9,17 @@ export function cartaoDaSituacao(situacao: SituacaoGoogleAgenda): {
 } {
   switch (situacao) {
     case 'CONECTADA':
-      return { selo: 'Conectada', tipo: 'sucesso', texto: 'Os compromissos em que você é o responsável vão para a agenda “Overtraining” da sua conta do Google.', acao: 'desconectar' };
+      return { selo: 'Conectada', tipo: 'sucesso', texto: 'Seus compromissos, eventos pessoais e retornos de interessados vão para a agenda “Overtraining” da sua conta do Google.', acao: 'desconectar' };
     case 'DESCONECTANDO':
       return { selo: 'Desconectando', tipo: 'neutro', texto: 'Já paramos de enviar. Falta o Google confirmar; depois disso você pode conectar de novo.', acao: null };
     case 'FALHA_NO_ENVIO':
-      return { selo: 'Com falha', tipo: 'atencao', texto: 'Algum compromisso não chegou ao Google depois de várias tentativas. Desconecte e conecte de novo para reenviar.', acao: 'desconectar' };
+      return { selo: 'Com falha', tipo: 'atencao', texto: 'Algum item da sua agenda não chegou ao Google depois de várias tentativas. Desconecte e conecte de novo para reenviar.', acao: 'desconectar' };
     case 'REVOGADO':
       return { selo: 'Parou de sincronizar', tipo: 'atencao', texto: 'O acesso foi retirado no Google. Conecte de novo para voltar a sincronizar.', acao: 'conectar' };
     case 'AGENDA_APAGADA':
       return { selo: 'Parou de sincronizar', tipo: 'atencao', texto: 'A agenda “Overtraining” foi apagada no Google. Conecte de novo para criá-la outra vez.', acao: 'conectar' };
     default:
-      return { selo: 'Não conectada', tipo: 'neutro', texto: 'Ligue a sua conta para ver no Google os compromissos em que você é o responsável.', acao: 'conectar' };
+      return { selo: 'Não conectada', tipo: 'neutro', texto: 'Ligue a sua conta para ver no Google seus compromissos, eventos pessoais e retornos de interessados.', acao: 'conectar' };
   }
 }
 

@@ -12,6 +12,13 @@ Trecho do `AGENTS.md` movido em 21/12/2026. Três trechos foram atualizados na m
   `../central-unificada/central-api-back/deploy/`; não executar scripts de produção como teste.
   Acesso ao outro repo não autoriza mudanças fora do escopo solicitado.
 - VPS: as regras de acesso do Claude estão no `AGENTS.md` da Central, item "Acesso do Claude à VPS" (`../central-unificada/AGENTS.md`).
+- **Fila de lotes e níveis de teste (Gustavo, 23/12; vale sobre o item "Verificações locais" onde conflitar).** Quem desenvolve roda só
+  o que se liga à mudança: unitário, e2e da tela, classe Java. Suítes completas são do lote, uma vez, na CI. Equipe: 1 coordenador, 4 a 6
+  desenvolvedores, 1 ou 2 revisores. Entrega pronta: `sh ~/.claude/scripts/fila.sh por <branch>` (`urgente` passa na frente); o integrador
+  roda `fila.sh rodar`, que fecha o lote com 5 entregas ou 20 min sobre a `main`, abre um PR e mescla com tudo verde. Um lote pesado de
+  front na CI por vez, um só de back pode ir junto; nada entra num lote em teste; lote vermelho tem a entrega culpada retirada. Migration,
+  auth, pagamento, LGPD e integração sensível só entram depois de revisão separada. CI pelo `ci-mesclar.sh` (saída 8 do `gh pr checks` é
+  pendente, não falha); teste pesado no PC pelo `pesado.sh` (memória livre decide). Passos e tempos em `docs/planos/produtividade-23-12.md`.
 - Verificações locais: `mvn verify` em `api/` (JDK 25, Docker/Testcontainers);
   `npm run typecheck`, `npm run lint` e `npm test` em `app/`. Dependências Expo
   seguem `npx expo install`; preservar a exceção documentada de `@plataforma/web`.
@@ -23,7 +30,7 @@ Trecho do `AGENTS.md` movido em 21/12/2026. Três trechos foram atualizados na m
   pronto e verde sobe sem pedir, avisando depois (Gustavo, 21/12); subagente nunca faz push.
 - O coordenador lê o núcleo (`AGENTS.md`) e o arquivo do módulo e envia aos subagentes o escopo e as regras pertinentes. Não tratar
   uma saída truncada como leitura completa; relatar comando, resultado e lacunas.
-- **Memória dos testes da API na CI (23/12, PR #505):** o `testar-api` roda 2 JVMs, cada uma com o seu Postgres em tmpfs, num runner de 16 GB. Sem teto, os contextos fechados do Spring ficam em cache "soft" (e os de `@MockitoSpyBean` podem ficar presos de vez), o heap vai a 4 GB por JVM e o runner para de responder: o job estoura 1 h, sem passos finais no log. Por isso o `deploy.yml` passa `-Xmx2500m`, `SoftRefLRUPolicyMSPerMB=50` e `ExitOnOutOfMemoryError`; não aumente `forkCount` nem o heap sem refazer a conta. `.github/scripts/vigia-dos-testes.sh` mostra a memória a cada minuto (`[vigia` no log) e, aos 35 min, pilhas e travas.
+- **Memória dos testes da API na CI (23/12, PR #505):** o `testar-api-grupo` roda as classes em 4 grupos (`.github/scripts/api-grupos.sh`, divididas pelo tempo de `api-tempos.txt`; o `testar-api` junta a cobertura e fecha), cada grupo com 2 JVMs, cada uma com o seu Postgres em tmpfs, num runner de 16 GB. Sem teto, os contextos fechados do Spring ficam em cache "soft" (e os de `@MockitoSpyBean` podem ficar presos de vez), o heap vai a 4 GB por JVM e o runner para de responder: o job estoura 1 h, sem passos finais no log. Por isso o `deploy.yml` passa `-Xmx2500m`, `SoftRefLRUPolicyMSPerMB=50` e `ExitOnOutOfMemoryError`; não aumente `forkCount` nem o heap sem refazer a conta. `.github/scripts/vigia-dos-testes.sh` mostra a memória a cada minuto (`[vigia` no log) e, aos 15 min, pilhas e travas.
 **O repositório é público, sem cobrança de minutos do GitHub Actions, mas cada push na `main` refaz teste e deploy:** rode os testes locais antes de
 subir (`npm run typecheck && npm run lint && npm test`; `mvn verify` quando mexer na API), junte os commits e faça **um push por
 lote**, não um por commit; não dispare workflow à mão nem reexecute job que falhou sem antes corrigir a causa. Push só de

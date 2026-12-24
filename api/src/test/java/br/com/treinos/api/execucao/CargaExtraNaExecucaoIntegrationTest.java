@@ -126,7 +126,7 @@ class CargaExtraNaExecucaoIntegrationTest extends AbstractIntegrationTest {
         comPlacas.put("pesoDaPlacaKg", "20.25");
         Map<String, Object> comEtapas = comExtra(registro(UUID.randomUUID(), cluster, "101.25", agora), "100", "kg", "1.25", "kg");
         comEtapas.put("etapas", List.of(etapa(1), etapa(2)));
-        // Rest-pause também não aceita (decisão do Gustavo de 21/12: Cluster e Rest-pause sem carga extra).
+        // Em etapas a composição é por etapa, nunca na série (E1, 1B).
         Map<String, Object> noRestPause = comExtra(registro(UUID.randomUUID(), restPause, "101.25", agora), "100", "kg", "1.25", "kg");
         noRestPause.put("etapas", List.of(etapa(1), etapa(2)));
         Map<String, Object> valido = comExtra(registro(UUID.randomUUID(), ws, "101.25", agora), "100", "kg", "1.25", "kg");
@@ -141,9 +141,10 @@ class CargaExtraNaExecucaoIntegrationTest extends AbstractIntegrationTest {
         assertThat(motivos.get(2)).startsWith("Carga extra inválida").doesNotContain("oz");
         assertThat(motivos.get(3)).startsWith("Carga extra inválida").doesNotContain("100.005");
         assertThat(motivos.get(5)).startsWith("Carga extra inválida");
-        assertThat(motivos.get(6)).isEqualTo("Carga extra não se combina com registro em placas.");
-        assertThat(motivos.get(7)).isEqualTo("Série com etapas não aceita carga extra.");
-        assertThat(motivos.get(8)).isEqualTo("Série com etapas não aceita carga extra.");
+        // Em placas, quem confere com elas é a base (100 não é 5 × 20,25).
+        assertThat(motivos.get(6)).isEqualTo("A carga não confere com as placas.");
+        assertThat(motivos.get(7)).isEqualTo("Série com etapas leva a carga extra em cada etapa.");
+        assertThat(motivos.get(8)).isEqualTo("Série com etapas leva a carga extra em cada etapa.");
         assertThat(jdbc.queryForObject("select count(*) from execucao_serie where aluno_id = ?", Integer.class, alunoId))
                 .isEqualTo(1);
 
@@ -151,6 +152,50 @@ class CargaExtraNaExecucaoIntegrationTest extends AbstractIntegrationTest {
         Map<String, Object> etapasSemExtra = registro(UUID.randomUUID(), cluster, "30", agora);
         etapasSemExtra.put("etapas", List.of(etapa(1), etapa(2)));
         assertThat(situacoes(enviar(etapasSemExtra))).containsExactly("ACEITO");
+    }
+
+    /** E1, 1B: anilhas por cima das placas (a base são as placas) formam o adicional; a soma é conferida. */
+    @Test
+    void anilhasPorCimaDasPlacasFormamOAdicionalSemContarOEquipamento() throws Exception {
+        Instant agora = Instant.now();
+        Map<String, Object> naoConfere = comExtra(registro(UUID.randomUUID(), ws, "102.5", agora), "100", "kg", "2.5", "kg");
+        comAnilhas(naoConfere, 1.25, 1);
+        naoConfere.put("placas", 5);
+        naoConfere.put("pesoDaPlacaKg", "20");
+        UUID id = UUID.randomUUID();
+        Map<String, Object> certa = comExtra(registro(id, ws, "102.5", agora), "100", "kg", "2.5", "kg");
+        comAnilhas(certa, 1.25, 2);
+        certa.put("placas", 5);
+        certa.put("pesoDaPlacaKg", "20");
+        assertThat(situacoes(enviar(naoConfere, certa))).containsExactly("RECUSADO", "ACEITO");
+
+        JsonNode serie = api.get("/alunos/" + alunoId + "/execucoes", treinador, 200).get(0).get("sessoes").get(0)
+                .get("exercicios").get(0).get("series").get(0);
+        assertThat(serie.get("placas").asInt()).isEqualTo(5);
+        assertThat(serie.get("cargaExtra").get("anilhas").get(0).get("quantidade").asInt()).isEqualTo(2);
+        assertThat(serie.get("cargaExtra").get("anilhas").get(0).get("kg").decimalValue()).isEqualByComparingTo("1.25");
+    }
+
+    /** E1, 1B: Cluster e Rest-pause guardam a composição em cada etapa, com a soma conferida; 230 lb + 2,5 kg = 106,83 kg. */
+    @Test
+    void serieComEtapasGuardaAComposicaoPorEtapa() throws Exception {
+        Instant agora = Instant.now();
+        Map<String, Object> errada = registro(UUID.randomUUID(), restPause, null, agora);
+        errada.put("etapas", List.of(etapaComExtra(1, "107"), etapaComExtra(2, "107")));
+        UUID id = UUID.randomUUID();
+        Map<String, Object> certa = registro(id, cluster, null, agora);
+        certa.put("etapas", List.of(etapaComExtra(1, "106.83"), etapaComExtra(2, "106.83")));
+        certa.put("referenciaCarga", "100");
+        certa.put("referenciaOrigem", "BASE_DO_DIA");
+        JsonNode resposta = enviar(errada, certa);
+        assertThat(resposta.get("resultados").valueStream().map(r -> r.get("situacao").asString()))
+                .containsExactly("RECUSADO", "ACEITO");
+        assertThat(resposta.get("resultados").get(0).get("motivo").asString()).isEqualTo("A carga da etapa não confere com a base e o adicional.");
+        assertThat(jdbc.queryForObject("select carga from execucao_serie where id = ?", BigDecimal.class, id)).isEqualByComparingTo("106.83");
+
+        JsonNode etapas = api.get("/alunos/" + alunoId + "/execucoes", treinador, 200).get(0).get("sessoes").get(0)
+                .get("exercicios").get(0).get("series").get(0).get("etapas");
+        assertThat(etapas.get(1).get("cargaExtra").get("base").get("unidade").asString()).isEqualTo("lb");
     }
 
     /** Aparelho e anilhas por lado (V202): a cópia vai com a série, volta no histórico e a carga é o total dos dois lados. */
@@ -203,13 +248,14 @@ class CargaExtraNaExecucaoIntegrationTest extends AbstractIntegrationTest {
                 .get("montagem").get("perfil").get("rotulo").asString())).containsExactly("Alongado", "5");
 
         JsonNode progresso = api.get("/alunos/" + alunoId + "/progresso?exercicioId=" + exercicioId, treinador, 200);
-        assertThat(progresso.valueStream().map(p -> p.get("perfilId").asString())).containsExactly("p5", "p3");
+        // O grupo de comparação é o aparelho e, se informada, a posição.
+        assertThat(progresso.valueStream().map(p -> p.get("perfilId").asString())).containsExactly("a1|p5", "a1|p3");
         assertThat(progresso.get(0).get("perfil").asString()).isEqualTo("Inclinado A · Perfil 5");
 
         JsonNode recordes = api.get("/aluno/painel", aluno, 200).get("recordes").get("exercicios");
         assertThat(recordes.get(exercicioId.toString())).isNull();
-        assertThat(recordes.get(exercicioId + "|p5").get("maiorCarga").decimalValue()).isEqualByComparingTo("65");
-        assertThat(recordes.get(exercicioId + "|p3").get("maiorCarga").decimalValue()).isEqualByComparingTo("80");
+        assertThat(recordes.get(exercicioId + "|a1|p5").get("maiorCarga").decimalValue()).isEqualByComparingTo("65");
+        assertThat(recordes.get(exercicioId + "|a1|p3").get("maiorCarga").decimalValue()).isEqualByComparingTo("80");
         // 80 kg na posição 3 não é recorde sobre os 65 kg da posição 5: é o primeiro dia daquela posição.
         assertThat(api.get("/recordes/semana", treinador, 200).get("total").asInt()).isZero();
     }
@@ -239,6 +285,18 @@ class CargaExtraNaExecucaoIntegrationTest extends AbstractIntegrationTest {
         r.put("cargaExtra", Map.of("base", Map.of("valor", baseValor, "unidade", baseUnidade),
                 "adicional", Map.of("valor", extraValor, "unidade", extraUnidade)));
         return r;
+    }
+
+    private static void comAnilhas(Map<String, Object> r, double kg, int quantidade) {
+        Map<Object, Object> extra = new LinkedHashMap<>((Map<?, ?>) r.get("cargaExtra"));
+        extra.put("anilhas", List.of(Map.of("kg", kg, "quantidade", quantidade)));
+        r.put("cargaExtra", extra);
+    }
+
+    private static Map<String, Object> etapaComExtra(int posicao, String carga) {
+        Map<String, Object> e = etapa(posicao);
+        e.put("carga", carga);
+        return comExtra(e, "230", "lb", "2.5", "kg");
     }
 
     private static Map<String, Object> etapa(int posicao) {

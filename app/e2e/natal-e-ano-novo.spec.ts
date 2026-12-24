@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 
 import { FUNDO_CLARO, TEXTOS_DA_FESTA } from '../src/abertura/festas';
 import { TEXTOS } from '../src/abertura/medidas';
+import { abrir, botao, capturar, painel } from './agente-treinador.dados';
 import { simularApi } from './api-falsa';
 
 /**
@@ -99,4 +100,49 @@ test('movimento reduzido: os enfeites aparecem parados', async ({ page }) => {
   await page.goto('/', { waitUntil: 'commit' });
   await expect(page.locator('#abertura .carga')).toHaveCSS('opacity', '1', { timeout: 4_000 });
   for (const peca of ['.queda i', '.varal.lz']) await expect(page.locator(`#abertura ${peca}`).first()).toHaveCSS('animation-name', 'none');
+});
+
+const NENHUM_CHAPEU = '[data-testid="over-natal"], [data-testid="over-ano-novo"]';
+
+for (const largura of [390, 1280]) {
+  for (const tema of ['CLARO', 'ESCURO'] as const) {
+    for (const festa of FESTAS) {
+      test(`Over com o enfeite de ${festa} no balão, no topo e na saudação em ${largura} px, ${tema.toLowerCase()}`, async ({ page }) => {
+        await page.clock.setFixedTime(new Date(DIAS[festa]));
+        const api = await abrir(page, { largura, tema, caminho: '/treinador' });
+        const chapeu = botao(page).getByTestId(`over-${festa}`);
+        await expect(chapeu).toBeVisible();
+        // Sobe além do disco, sem mudar o tamanho do balão nem sair da janela.
+        const disco = (await botao(page).getByTestId('simbolo-do-over').boundingBox())!;
+        const c = (await chapeu.boundingBox())!;
+        expect([disco.width, disco.height]).toEqual([56, 56]);
+        expect(c.y).toBeLessThan(disco.y);
+        expect(c.x + c.width).toBeLessThanOrEqual(largura);
+        await capturar(page, `over-${festa}-balao-${largura}-${tema}`);
+        await botao(page).click();
+        await expect(painel(page, largura).getByTestId(`over-${festa}`)).toHaveCount(2);
+        expect(await semRolagem(page)).toBe(true);
+        await capturar(page, `over-${festa}-conversa-${largura}-${tema}`);
+        expect(api.errosDaPagina).toEqual([]);
+      });
+    }
+  }
+}
+
+test('com o app aberto desde antes, o Over troca de enfeite no dia 28/12 e volta ao normal em 05/01 quando a pessoa volta à aba', async ({ page }) => {
+  const voltarEm = async (dia: string) => {
+    await page.clock.setFixedTime(new Date(dia));
+    await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); });
+  };
+  await page.clock.setFixedTime(new Date('2026-12-27T23:59:00-03:00'));
+  await abrir(page, { largura: 1280, caminho: '/treinador' });
+  await expect(botao(page).getByTestId('over-natal')).toBeVisible();
+  await voltarEm('2026-12-28T00:00:00-03:00');
+  await expect(botao(page).getByTestId('over-ano-novo')).toBeVisible();
+  await expect(botao(page).getByTestId('over-natal')).toHaveCount(0);
+  await voltarEm('2027-01-04T23:59:00-03:00');
+  await expect(botao(page).getByTestId('over-ano-novo')).toBeVisible();
+  await voltarEm(DIAS.normal);
+  await expect(botao(page).locator(NENHUM_CHAPEU)).toHaveCount(0);
+  await expect(botao(page).getByTestId('simbolo-do-over')).toBeVisible();
 });

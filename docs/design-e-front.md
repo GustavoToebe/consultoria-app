@@ -291,7 +291,7 @@ Uso de cada nível (11/11):
 | `corDoNumero` (`ui/indicador.ts`) | Número solto fora de cartão de indicador: comum em `texto`, atrasado em `perigo`, zero em `textoSuave`, nunca a marca. Número em cartão de indicador segue o `CartaoDeIndicador` (linha abaixo). |
 | `CartaoDeIndicador` / `GradeDeIndicadores` (23/11, pintado) | Rótulo + número grande + detalhe. Com `tom` (`sucesso`, `atencao`, `perigo`, `informacao`, `conquista`) ou `corDeCategoria` (identificação), o cartão é **pintado** por `ui/superficiePintada` (regra de 26/11 na 4.5): fundo da cor misturada à base a 14%, **liso** nas claras e em degradê de 135° até a base pura em 70% no escuro, borda neutra de 1 px (`divisor`), ponto com brilho (ou `Icone`), valor na cor quando ela passa 4,5:1 sobre o fundo (senão `texto`); rótulo e detalhe neutros, em `textoSuave`. Neutro (sem significado), zero e indisponível: base, borda `divisor`, sem ponto. `lugar="cartao"` usa o poço `superficie2` como base. Contrato para outras peças: `superficiePintada(cor, base, variante, cores)` → `{ base, forte, degrade, borda, texto }` (`degrade` é `null` nas claras) e `fundoPintado(p)` (estilo do fundo: liso nas claras, degradê no escuro). `textual` (24/11): valor em frase, fonte normal, para o que não é número ("Ontem", "Sem atualização pendente"). Cor de categoria pode ser o azul ou o ciano de destaque (`useDestaques()`) quando não há token de categoria; a situação vence a categoria quando o dado já tem uma. Resumo da ficha: três cartões lado a lado na mesma grade; em texto grande a grade empilha. |
 | `EscolhaSuspensa` / `EscolhaEmFolha` | Escolha com busca: lista suspensa no PC, folha no celular. |
-| `ui/EscolhaSuspensa` (`cor`, `rotuloAcessivel`) | Lista suspensa com `cor` (tom do campo) e `rotuloAcessivel` (nome para o leitor de tela quando o rótulo visível não basta). |
+| `ui/EscolhaSuspensa` (`cor`, `rotuloAcessivel`, `semEscolha`, `erro`, `ref`) | Lista suspensa com `cor` (tom do campo) e `rotuloAcessivel` (nome para o leitor de tela quando o rótulo visível não basta). Desde 23/12: `semEscolha` (o texto sem opção escolhida, "Escolher"; padrão "—"), `erro` (borda e mensagem embaixo) e `ref` com `focus()`. |
 | `ui/DicaDoBotao` | Dica de botão desabilitado: o motivo aparece na dica a partir de 768 px na web; abaixo disso, escrito embaixo do botão. |
 | `ui/CampoQueCresce` (27/11) | Campo de várias linhas que cresce com o texto de `linhas` até `maximoDeLinhas` (depois rola), sem a alça de redimensionar; com 1 linha tem a altura de um campo comum (44). Mobilidade, refeição (observação e preparo), Configuração do plano de treino, folhas de novo modelo, Observações do exercício e da avaliação física. `shortcut:` na web a altura vai no `textarea` pelo DOM. |
 | `ui/DicaDeTexto` (27/11) | ⓘ com balão de texto e nome acessível próprio (`rotulo`, "Variações de Panturrilha"), no comportamento do `AjudaDoCabecalho` (mouse, foco, toque, Esc fecha só o balão antes da `Folha`; o texto é a descrição acessível). Variações dos grupos musculares, observação da avaliação física, rodapé da pasta. `desenhoDoMeio` (23/12): no popover, um desenho entre o título e o texto (a barra dos créditos do Over). |
@@ -308,7 +308,7 @@ Duas regras. Plano e passos em `docs/planos/auditoria-cores.md`.
    e alerta têm tom próprio, e desabilitado é cinza.
 2. **Uma cor por situação, e âmbar só para quem precisa agir.** Quem espera vê neutro, e o texto diz quem age. Por
    exemplo, a atualização enviada diz "Enviada · aguardando revisão" ao aluno, em neutro, e "Para revisar" ao
-   treinador, em âmbar.
+   treinador, em âmbar. Campeonato de marca depois do fim, à espera de encerrar: "Em validação" é neutro para o aluno e âmbar para a equipe, que valida e encerra.
 
    **Exceção: status de cobrança** (Gustavo, 03/11). Segue os três tons que aluno e treinador já conhecem de outros
    apps, mesmo para quem só espera: A vencer `atencao`, Vencida `perigo`, Paga `sucesso`, Cancelada e Isenta `neutro`
@@ -532,6 +532,11 @@ A seção "Observado no código" de cada padrão são **hipóteses de causa** ac
   lista à vista, só o corpo remonta, o foco vai ao título a cada cobrança e volta a quem abriu ao fechar. O corpo
   (`DetalheDaCobranca`) tem a barra de ações (principal, **Cobrar**, Mudar vencimento e ⋯), a `LinhaDoTempoDaCobranca`
   deitada (em pé quando não cabe) e os blocos em duas colunas quando cabem.
+- **Modal da automação** (23/12, `treinador/automacoes/FolhaDaRegra`): `Folha` de `LARGURA_EDITOR` e `telaCheiaNoCelular`, em duas
+  etapas: os modelos em cartões (`ItemDeLista`, dois por linha; o último ímpar na linha toda) e o formulário. A prévia e o resumo
+  ficam no `aoLado` da folha (40%), fora da rolagem, e a tela desenhada cresce até a base; no celular a prévia vem logo abaixo do
+  campo Mensagem e o resumo fecha o formulário. O complemento do evento e a lista do público têm lugar reservado: trocar a escolha
+  não muda o tamanho da janela, sem medir altura.
 - **Responsivo:** no PC a folha é uma caixa centrada com a largura da variante; no celular ocupa a largura e o rodapé
   fica colado embaixo, com os botões em coluna, o principal em cima, `cheio`.
 - **Conferência visual:** o rodapé está sempre visível sem rolar a página; as ações ficam na mesma borda em todas as
@@ -1344,11 +1349,31 @@ Texto explicativo de 2+ ideias (D17) não vai mais como texto corrido no painel 
 ### 4.21 Gamificação explicada (Gustavo, 23/12/2026; plano `docs/planos/gamificacao-explicada.md`)
 - **Mesmos cartões para treinador e aluno** (`gamificacao/explicacao/`: `CartaoDasPatentes`, `CartoesDasRegras`); os textos e as contas
   moram em `dominio/explicacaoDaGamificacao`. Número nenhum é escrito na tela: tudo vem da rota de regras.
-- **Treinador (Configurações › Gamificação):** as chaves e a prévia do Início ficam no topo; os outros cinco cartões vão em 2 colunas
+- **Treinador (Configurações › Gamificação):** as chaves ficam no topo; os outros cinco cartões vão em 2 colunas
   a partir de 1240 px de área (patentes e emblemas à esquerda; XP, sequência e ranking à direita) e em 1 abaixo disso.
+- **"O que o aluno vê" (23/12):** dois cartões iguais, um por chave (`CaixaSelecao emCartao`), cada um com a frase e um exemplo fixo
+  (fictício, `EXEMPLO_*` em `dominio/explicacaoDaGamificacao`; não espera as regras). O XP do exemplo e o nome do ranking seguem o
+  `modo` das regras; enquanto elas não chegam, o exemplo sai sem XP. Lado a lado a partir de 640 px de cartão, um por
+  linha abaixo. Desligado, o exemplo se apaga e o cartão não muda de altura, nem quando a frase dá lugar ao motivo.
+- **Patente aberta (23/12):** topo com o nome, a frase do tempo logo embaixo e "Ver na lista de alunos" com seta à direita. Divisões em
+  peças baixas ("Ferro III · 0 XP · 96 alunos"): para a equipe são filtro (`aria-pressed`, contorno `bordaCampo` e ✓ fora do
+  fluxo); para o aluno, só texto. Abaixo de 900 px de cartão as três dividem a linha, com o nome em cima do resto. A Lenda não tem divisão.
+- **Alunos da patente:** contagem, busca e ordem numa linha (no celular, a busca desce); 1 a 4 colunas iguais pela largura do
+  cartão (uma a cada 300 px), 12 por página com a `Paginacao`. A linha inteira é o link da ficha: símbolo, nome com reticências,
+  barra e "Faltam N XP para …", seta. Progresso ao lado do nome com 440 px ou mais de coluna; abaixo disso (celular e várias colunas),
+  embaixo. Altura da linha fixa por arranjo: com mais de uma página, a lista guarda a altura da cheia sem medir. "Quase lá" é `Selo`
+  neutro em pílula.
 - **Patentes:** 8 em linha a partir de 600 px de cartão, lista abaixo; o detalhe abre embaixo. Os emblemas seguem a 4.8, com os
   desenhos à vista na família fechada.
 - **Aluno (Conquistas › Como funciona):** folha com os mesmos cartões, a patente dele marcada, sem número de colega nem secreto.
+- **Subida de patente (23/12; `aluno/conquistas/patente/`):** tela cheia escura nos dois temas, uma vez por aluno, com o símbolo, os
+  enfeites da patente (`ui/EnfeitesDaPatente`), a barra até a próxima, "Compartilhar" e "Continuar"; sem confete, no máximo 40
+  partículas (20 em aparelho fraco ou janela pequena, 0 com movimento reduzido). Subir só de divisão não abre tela: fica no cartão
+  Conquistas.
+- **Temporadas (24/12; plano `docs/planos/temporadas.md`):** um número só na tela, o XP da temporada; o total da vida nunca aparece
+  ao lado. Em Conquistas a atual vem em destaque (símbolo de 96 px) e "Suas temporadas" logo abaixo, com blocos em até 4 colunas que
+  dividem a linha toda. O fim da temporada usa a mesma cena da subida de patente, sem barra, em dois passos (rank final com os
+  números; "Nova temporada" parada). Moldura do rank: dois anéis nas cores da patente e o símbolo embaixo, com o nome escrito.
 
 ## 5. Os problemas de design que estamos resolvendo
 
@@ -1401,7 +1426,7 @@ fluidez, mas **dependeu de explicação para se achar**. O diagnóstico é de **
   só como referência.
 - Quantidade sem fator de cocção era lida como "compra em cru"; agora o item mostra "Sem fator" / "(como na dieta)".
   Na pendência: separar escrito "Conforme a dieta" de "Estimativa para compra".
-- O gráfico de peso "sumia" com um registro só; hoje (13/11) ele aparece com um registro, mostrando só o ponto, e a linha vem a partir de dois. O cartão Peso começa por um resumo acima de Lista e Gráfico ("Último registro" e "Desde o registro anterior"); a Lista tem Data, Peso, Variação e Ações, com a observação (só da equipe) como detalhe do registro e a meta escrita abaixo do resumo. A legenda das setas saiu: seta e sinal já dizem a direção. A Avaliação física abre pela Evolução (abas Evolução e Comparar com 2 ou mais avaliações; plano `docs/planos/avaliacao-fisica-visual.md`).
+- O gráfico de peso "sumia" com um registro só; hoje (13/11) ele aparece com um registro, mostrando só o ponto, e a linha vem a partir de dois. O cartão Peso começa por um resumo acima da lista e do gráfico, lado a lado no cartão largo e em abas no estreito (23/12) ("Último registro" e "Desde o registro anterior"); a Lista tem Data, Peso, Variação e Ações, com a observação (só da equipe) como detalhe do registro e a meta escrita abaixo do resumo. A legenda das setas saiu: seta e sinal já dizem a direção. A Avaliação física abre pela Evolução (abas Evolução e Comparar com 2 ou mais avaliações; plano `docs/planos/avaliacao-fisica-visual.md`).
 - **Princípio:** linguagem do treinador, não do banco. Se dois conceitos podem ser confundidos, os nomes têm de ser
   visivelmente diferentes.
 

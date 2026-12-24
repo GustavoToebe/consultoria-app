@@ -8,6 +8,7 @@ import { fixarHoje } from './aluno';
 import { ALUNO, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { estadoFinanceiro, INADIMPLENTE, rotasDoFinanceiro, sessaoComFinanceiro } from './financeiro-falso';
 import { SEM_COMERCIAIS, resumoFalso, rotasDaTela } from './inscricoes-falsas';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Tela larga: revisão (24/11) de Interessados, Financeiro e Importação (`docs/planos/tela-larga-revisao-interessados-financeiro-importacao.md`,
@@ -25,7 +26,7 @@ async function capturar(page: Page, nome: string) {
 }
 
 async function caixa(alvo: Locator) {
-  const c = await alvo.boundingBox();
+  const c = await caixaParada(alvo);
   if (!c) throw new Error('elemento sem caixa');
   return c;
 }

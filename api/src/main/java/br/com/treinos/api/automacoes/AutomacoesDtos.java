@@ -57,7 +57,7 @@ public final class AutomacoesDtos {
     public enum FiltroDoHistorico { TODAS, RESPOSTAS, NAO_ENVIADAS }
 
     /** Por que alguém do público não está entre os próximos destinatários. */
-    public enum NaoRecebe { SEM_ACESSO, SEM_TREINO_PUBLICADO, JA_AUSENTE, JA_ENTROU, JA_RECEBEU, SEM_NASCIMENTO }
+    public enum NaoRecebe { SEM_ACESSO, SEM_TREINO_PUBLICADO, JA_AUSENTE, JA_ENTROU, VEIO_DA_IMPORTACAO, JA_RECEBEU, SEM_NASCIMENTO }
 
     /** {@code quando} nulo: depende do aluno (primeiro acesso, concluir um treino). */
     public record Proximo(UUID alunoId, String aluno, LocalDate quando) {

@@ -15,13 +15,18 @@ import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro } from '../../ui/Estados';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
+import { SubiuDeDivisao } from './patente/SubiuDeDivisao';
+import { useAVista } from './patente/useAVista';
+import type { useComemoracaoDaPatente } from './patente/useComemoracaoDaPatente';
 
 /**
  * "Sua patente" no Início e no próprio perfil (gamificação, G7). Some com o retorno desligado ou a gamificação desligada
  * pela consultoria. Nada fica no aparelho: sem internet mostra o último valor lido nesta abertura, avisando; aberto já sem
- * internet, não aparece. Lê de novo a cada vez que a aba ganha o foco (a volta do "Mandou bem!").
+ * internet, não aparece. Lê de novo a cada vez que a aba ganha o foco (a volta do "Mandou bem!"). No Início recebe a
+ * `comemoracao`: subiu de divisão e ainda não viu, comemora aqui, quando o
+ * cartão entra na tela.
  */
-export function CartaoDaPatente({ style }: { style?: StyleProp<ViewStyle> } = {}) {
+export function CartaoDaPatente({ style, comemoracao }: { style?: StyleProp<ViewStyle>; comemoracao?: ReturnType<typeof useComemoracaoDaPatente> } = {}) {
   const { online } = useAluno();
   const { retornoHabilitado } = useSessao();
   const largo = useWindowDimensions().width >= LARGURA_MENU_LATERAL;
@@ -34,6 +39,8 @@ export function CartaoDaPatente({ style }: { style?: StyleProp<ViewStyle> } = {}
     if (montou.current) recarregar();
     montou.current = true;
   }, [recarregar]));
+
+  const miolo = useAVista(!!comemoracao?.esperaVista, () => comemoracao?.aoVer());
 
   if (!retornoHabilitado) return null;
   const dados = leitura.dados;
@@ -53,7 +60,9 @@ export function CartaoDaPatente({ style }: { style?: StyleProp<ViewStyle> } = {}
   // Na tela larga o botão vai na faixa do título (o cartão baixo mantém as colunas do Início niveladas); no celular ali ele quebraria de linha.
   return (
     <Cartao titulo="Sua patente" style={style} acoes={largo ? verConquistas : undefined}>
-      <PainelDaPatente resumo={dados} />
+      <View ref={miolo} collapsable={false}>
+        {comemoracao?.divisao ? <SubiuDeDivisao nova={comemoracao.divisao} aoMostrar={comemoracao.aoMostrar} /> : <PainelDaPatente resumo={dados} />}
+      </View>
       {!online ? <Texto variante="pequeno">Sem conexão: mostrando o último valor lido.</Texto> : null}
       {largo ? null : verConquistas}
     </Cartao>

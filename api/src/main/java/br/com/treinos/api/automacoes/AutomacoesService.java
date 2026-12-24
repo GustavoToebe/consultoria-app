@@ -150,6 +150,14 @@ public class AutomacoesService {
         return RegraResponse.de(regra);
     }
 
+    /** Aluno trazido pela importação já é aluno do treinador: as boas-vindas que existem não são para ele. */
+    // shortcut: vale para as regras que existem agora; uma de boas-vindas criada depois ainda alcança quem não entrou no app.
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void naoDarBoasVindas(UUID alunoId) {
+        regras.emOrdem().stream().filter(r -> r.getEvento() == Evento.BOAS_VINDAS)
+                .forEach(r -> gravacao.inserir(TenantContext.get(), r.getId(), alunoId, "unica", Situacao.IGNORADA, ""));
+    }
+
     /** Pausar cancela o que estava esperando revisão: regra pausada não envia pendências. */
     @Transactional
     public RegraResponse pausar(UUID id) {

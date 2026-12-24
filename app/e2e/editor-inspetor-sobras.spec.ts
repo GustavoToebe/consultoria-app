@@ -4,6 +4,7 @@ import type { ConteudoDieta, ConteudoMobilidadeApi, ItemDieta, PlanoDetalhe } fr
 import { erroApi, json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { ALUNO_ID, BIBLIOTECA, PLANO_ID, planoDetalhe } from './editor-inspetor.dados';
 import { linhaDaSerie } from './linhaDaSerie';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Sobras do editor em lista + inspetor (`docs/planos/editor-treino-inspetor.md`, S1 a S5): o grupo de exercícios abre no
@@ -85,7 +86,7 @@ for (const [largura, escuro] of [[1920, false], [1920, true], [1440, false], [12
     const aberta = page.getByRole('region', { name: /^Editando série 1(,|$)/ });
     await expect(aberta).toBeVisible();
     const caixa = async (b: ReturnType<Page['getByRole']>, nome: string) => {
-      const r = await b.first().boundingBox();
+      const r = await caixaParada(b.first());
       if (!r) throw new Error(`sem ${nome}`);
       return r;
     };
@@ -173,7 +174,7 @@ for (const [largura, escuro] of [[1920, false], [1920, true], [1440, false], [12
       if (largura === 1920) {
         // Sem teto de 1440: a linha de "Refeições" vai até a beirada da área útil (1920 − 16 de recuo).
         // A última ação da linha (15/12: a "Lista de compras" saiu da dieta do aluno; o "Trazer pronto" ficou no fim).
-        const compras = await page.getByRole('button', { name: 'Trazer pronto', exact: true }).boundingBox();
+        const compras = await caixaParada(page.getByRole('button', { name: 'Trazer pronto', exact: true }));
         expect((compras?.x ?? 0) + (compras?.width ?? 0)).toBeGreaterThan(1850);
       }
       // Adicionar escolhe a refeição nova.

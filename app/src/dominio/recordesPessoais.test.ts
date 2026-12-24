@@ -1,5 +1,6 @@
 import type { ExercicioPlano, RecordesDoPacote, Serie } from '../api/tipos';
 import { exercicio, serie, tecnica } from './exemplosDeTreino.apoioTeste';
+import { CONFIGURACAO_PADRAO } from './metodologiaPadrao';
 import {
   acumular,
   conta,
@@ -80,12 +81,14 @@ describe('regra dos recordes (espelho da API)', () => {
 describe('série simples e marca do registro', () => {
   it('técnica, cardio ou exercício sem carga não contam', () => {
     const e = exercicio('e');
-    expect(serieSimples(e, serie('a'))).toBe(true);
-    expect(serieSimples(e, serie('a', { tecnica: tecnica('DROP_SET', { quedas: 1 }) }))).toBe(false);
-    expect(serieSimples(e, serie('a', { tecnica: tecnica('NEGATIVA') }))).toBe(false);
-    expect(serieSimples(e, serie('a', { tecnica: tecnica('CLUSTER', { blocos: [3, 3] }) }))).toBe(false);
-    expect(serieSimples(exercicio('e', { modalidade: 'CARDIO' }), serie('a'))).toBe(false);
-    expect(serieSimples(exercicio('e', { unidade: 'nenhuma' }), serie('a'))).toBe(false);
+    expect(serieSimples(e, serie('a'), CONFIGURACAO_PADRAO)).toBe(true);
+    expect(serieSimples(e, serie('a', { tecnica: tecnica('DROP_SET', { quedas: 1 }) }), CONFIGURACAO_PADRAO)).toBe(false);
+    expect(serieSimples(e, serie('a', { tecnica: tecnica('NEGATIVA') }), CONFIGURACAO_PADRAO)).toBe(false);
+    expect(serieSimples(e, serie('a', { tecnica: tecnica('CLUSTER', { blocos: [3, 3] }) }), CONFIGURACAO_PADRAO)).toBe(false);
+    expect(serieSimples(exercicio('e', { modalidade: 'CARDIO' }), serie('a'), CONFIGURACAO_PADRAO)).toBe(false);
+    expect(serieSimples(exercicio('e', { unidade: 'nenhuma' }), serie('a'), CONFIGURACAO_PADRAO)).toBe(false);
+    expect(serieSimples(e, serie('a', { tipo: 'WARM_UP' }), CONFIGURACAO_PADRAO)).toBe(false);
+    expect(serieSimples(e, serie('a', { tipo: 'FEEDER' }), CONFIGURACAO_PADRAO)).toBe(false);
   });
 
   it('registro só conta feito, sem etapas e com carga e repetições', () => {
@@ -126,6 +129,7 @@ describe('recordesDoExercicio (na tela do aluno, sem internet)', () => {
   const entrada = (extra: Partial<EntradaDoExercicio>): EntradaDoExercicio => ({
     recordes: doPacote(),
     exercicio: supino,
+    metodologia: CONFIGURACAO_PADRAO,
     versaoId: 'v1',
     data: HOJE,
     registros: [],
@@ -163,6 +167,17 @@ describe('recordesDoExercicio (na tela do aluno, sem internet)', () => {
     expect(tipos(recordesDoExercicio(entrada({ recordes: { ...doPacote(), ate: '2026-10-27' }, registros })).s1!)).toEqual(['MAIOR_CARGA']);
   });
 
+  it('aquecimento e feeder anotados não são recorde nem entram na base (23/12)', () => {
+    const comFeeder = { ...supino, series: [serie('f1', { tipo: 'FEEDER' }), s1] };
+    const achar = (_v: string, uid: string) => { const s = comFeeder.series.find((x) => x.uid === uid); return s ? { exercicio: comFeeder, serie: s } : null; };
+    const recordes = { ...doPacote(), ate: '2026-10-27' };
+    // Ontem um feeder de 100 kg; hoje outro de 120 kg e a de trabalho com 72,5 kg: só ela bate os 70 kg do histórico.
+    const registros = [reg('f1', 100, 3, { data: '2026-10-27' }), reg('f1', 120, 3), reg('s1', 72.5, 5)];
+    const r = recordesDoExercicio(entrada({ recordes, exercicio: comFeeder, registros, serieDaVersao: achar }));
+    expect(Object.keys(r)).toEqual(['s1']);
+    expect(tipos(r.s1!)).toEqual(['MAIOR_CARGA']);
+  });
+
   it('sem histórico do exercício (primeiro dia), sem pacote, sem exercício da biblioteca ou antes do corte: nada', () => {
     const registros = [reg('s1', 100, 10)];
     expect(recordesDoExercicio(entrada({ recordes: doPacote({}), registros }))).toEqual({});
@@ -173,7 +188,7 @@ describe('recordesDoExercicio (na tela do aluno, sem internet)', () => {
 
   it('posição do seletor: cada uma compara só com ela; a primeira vez na posição não é recorde', () => {
     const na = (id: string) => ({ montagem: { aparelhoId: 'a', apelido: 'A', ajustes: [], esquerdo: [], direito: [], perfil: { id, rotulo: id } } });
-    const pacote = doPacote({ 'x1|p5': melhores([m(60, 10)])! });
+    const pacote = doPacote({ 'x1|a|p5': melhores([m(60, 10)])! });
     const r = recordesDoExercicio(entrada({ recordes: pacote, registros: [reg('s1', 80, 5, na('p3')), reg('s2', 65, 10, na('p5'))] }));
     expect(Object.keys(r)).toEqual(['s2']);
     // Sem posição informada também não herda o recorde de quem tem.

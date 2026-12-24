@@ -58,7 +58,7 @@ class ProximosDaAutomacao {
 
     Proximos de(RegraDeAutomacao regra, LocalDateTime agora) {
         List<Aluno> alvo = candidatos.alvo(regra);
-        List<Aluno> publico = alvo.stream().filter(CandidatosDaAutomacao::recebe).toList();
+        List<Aluno> publico = candidatos.comAcesso(alvo);
         Map<NaoRecebe, Integer> fora = new EnumMap<>(NaoRecebe.class);
         if (alvo.size() > publico.size()) {
             fora.put(NaoRecebe.SEM_ACESSO, alvo.size() - publico.size());
@@ -121,7 +121,9 @@ class ProximosDaAutomacao {
         for (Aluno a : publico) {
             Situacao situacao = ja.get(chave(a, "unica"));
             if (jaSaiu(regra, situacao)) {
-                fora.merge(situacao == Situacao.IGNORADA ? NaoRecebe.JA_ENTROU : NaoRecebe.JA_RECEBEU, 1, Integer::sum);
+                NaoRecebe motivo = situacao != Situacao.IGNORADA ? NaoRecebe.JA_RECEBEU
+                        : entraram.contains(a.getUsuarioId()) ? NaoRecebe.JA_ENTROU : NaoRecebe.VEIO_DA_IMPORTACAO;
+                fora.merge(motivo, 1, Integer::sum);
             } else if (!entraram.contains(a.getUsuarioId())) {
                 itens.add(proximo(a, null));
             } else if (regra.isAtiva() || situacao != null) {

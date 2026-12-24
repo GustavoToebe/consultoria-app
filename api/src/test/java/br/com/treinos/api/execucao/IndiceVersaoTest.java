@@ -11,6 +11,7 @@ import br.com.treinos.api.treino.ConteudoTreino.Serie;
 import br.com.treinos.api.treino.ConteudoTreino.Sessao;
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -44,6 +45,22 @@ class IndiceVersaoTest {
         assertThat(indice.papel(t.fsUid())).isEqualTo("PREPARACAO");
         assertThat(indice.papel(t.wsUid())).isEqualTo("TRABALHO");
         assertThat(indice.papel(t.backOffUid())).isEqualTo("POS_TRABALHO");
+    }
+
+    @Test
+    void feederSoDaXpDeRecordeAntesDoCorte() {
+        ApiDeTeste.TreinoDeTeste t = ApiDeTeste.treino();
+        IndiceVersao indice = new IndiceVersao(UUID.randomUUID(), t.conteudo());
+        LocalDate corte = LocalDate.of(2026, 12, 25);
+        assertThat(IndiceVersao.simplesParaXp(indice, t.fsUid(), corte.minusDays(1))).as("regra antiga").isTrue();
+        assertThat(IndiceVersao.simplesParaXp(indice, t.fsUid(), corte)).as("regra nova").isFalse();
+        assertThat(IndiceVersao.simplesParaXp(indice, t.wsUid(), corte.minusDays(1))).isTrue();
+        assertThat(IndiceVersao.simplesParaXp(indice, t.wsUid(), corte)).isTrue();
+        // Na dúvida (sem a versão ou sem a série nela) não dá XP, dos dois lados do corte.
+        assertThat(IndiceVersao.simplesParaXp(null, t.wsUid(), corte.minusDays(1))).isFalse();
+        assertThat(IndiceVersao.simplesParaXp(indice, UUID.randomUUID(), corte)).isFalse();
+        // O recorde mostrado na tela não tem corte: feeder não entra.
+        assertThat(IndiceVersao.simples(indice, t.fsUid(), true)).isFalse();
     }
 
     @Test

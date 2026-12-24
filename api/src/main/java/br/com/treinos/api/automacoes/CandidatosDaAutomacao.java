@@ -2,6 +2,7 @@ package br.com.treinos.api.automacoes;
 
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
+import br.com.treinos.api.alunos.PoliticaDeAcesso;
 import br.com.treinos.api.alunos.AniversariantesService;
 import br.com.treinos.api.auth.Usuario;
 import br.com.treinos.api.auth.UsuarioRepository;
@@ -44,9 +45,12 @@ class CandidatosDaAutomacao {
     private final SemRegistroService semRegistro;
     private final SessaoConcluidaRepository sessoes;
     private final UsuarioRepository usuarios;
+    private final PoliticaDeAcesso politica;
 
     CandidatosDaAutomacao(AlunoRepository alunos, AlunoTagRepository tags, ExecucaoSerieRepository execucoes,
-                          SemRegistroService semRegistro, SessaoConcluidaRepository sessoes, UsuarioRepository usuarios) {
+                          SemRegistroService semRegistro, SessaoConcluidaRepository sessoes, UsuarioRepository usuarios,
+                          PoliticaDeAcesso politica) {
+        this.politica = politica;
         this.alunos = alunos;
         this.tags = tags;
         this.execucoes = execucoes;
@@ -55,14 +59,19 @@ class CandidatosDaAutomacao {
         this.usuarios = usuarios;
     }
 
-    /** Só quem pode receber: ativo, não anonimizado, com acesso ao app (nem desativado nem pausado por atraso). */
+    /** Só quem pode receber: ativo, não anonimizado, com acesso ao app (nem desativado, pausado por atraso ou com o prazo encerrado). */
     static boolean recebe(Aluno a) {
         return a.isAtivo() && !a.isAnonimizado() && a.getUsuarioId() != null && a.getAcessoDesativadoEm() == null;
     }
 
     /** O público da regra entre os que podem receber, em ordem de nome. */
     List<Aluno> publico(RegraDeAutomacao regra) {
-        return alvo(regra).stream().filter(CandidatosDaAutomacao::recebe).toList();
+        return comAcesso(alvo(regra));
+    }
+
+    /** Entre os mirados, quem pode receber agora (inclusive o prazo de acesso, que é da política). */
+    List<Aluno> comAcesso(List<Aluno> alvo) {
+        return politica.comAcesso(alvo.stream().filter(CandidatosDaAutomacao::recebe).toList());
     }
 
     /** Os ativos que a regra mira, com ou sem acesso ao app. */
@@ -118,7 +127,8 @@ class CandidatosDaAutomacao {
 
     /** Saiu do público: por ter perdido o acesso ou por não ser mais mirado. */
     Motivo porQueSaiu(UUID alunoId) {
-        return alunos.findById(alunoId).filter(CandidatosDaAutomacao::recebe).isPresent() ? Motivo.FORA_DO_PUBLICO : Motivo.SEM_ACESSO;
+        return alunos.findById(alunoId).filter(a -> !comAcesso(List.of(a)).isEmpty()).isPresent() ? Motivo.FORA_DO_PUBLICO
+                : Motivo.SEM_ACESSO;
     }
 
     /**

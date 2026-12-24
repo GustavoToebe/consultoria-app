@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { PainelAluno, SessoesConcluidasResponse } from '../src/api/tipos';
 import { fazerSerie, fixarHoje, linhaFechada, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
 import { ALUNO, json, sessao, simularApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Execução do treino (pedidos 1 e 2 de 30/11, `docs/planos/execucao-e-fim-do-treino-30-11.md`): o resumo ao vivo fixo
@@ -54,12 +55,12 @@ async function capturar(page: Page, caso: string, largura: number, tema: Tema) {
 /** Rola a área do conteúdo (a `Tela`, não a janela) e confere que o resumo ficou onde estava e o conteúdo andou. */
 async function resumoFixoAoRolar(page: Page, conteudo: ReturnType<Page['getByText']>) {
   await expect(conteudo).toBeVisible();
-  const antes = (await resumo(page).boundingBox())!;
-  const conteudoAntes = (await conteudo.boundingBox())!;
+  const antes = (await caixaParada(resumo(page)))!;
+  const conteudoAntes = (await caixaParada(conteudo))!;
   await page.mouse.move(antes.x + antes.width / 2, antes.y + antes.height + 200);
   await page.mouse.wheel(0, 400);
   await expect.poll(async () => (await conteudo.boundingBox())?.y ?? conteudoAntes.y).toBeLessThan(conteudoAntes.y - 50);
-  const depois = (await resumo(page).boundingBox())!;
+  const depois = (await caixaParada(resumo(page)))!;
   expect(Math.abs(depois.y - antes.y)).toBeLessThan(1);
   await expect(resumo(page)).toBeInViewport();
 }

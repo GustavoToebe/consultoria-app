@@ -7,6 +7,7 @@ import { medirColunasQueAcabamCedo } from './sem-faixa-vazia/colunas';
 import { medirFaixasInternas } from './sem-faixa-vazia/faixas';
 import { limiteDeSobra, medirSobra, vazaParaOLado } from './sem-faixa-vazia/medida';
 import { ROTAS_DO_PAINEL } from './sem-faixa-vazia/rotas';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Editor do tipo de série na metodologia (11/12, `docs/planos/editor-tipo-de-serie-11-12.md`): blocos com título, código
@@ -114,7 +115,7 @@ for (const largura of [390, 1280]) {
     if (largura === 1280) {
       await expect(coluna).toBeVisible();
       for (const n of ['1 série', '2 séries', '3 séries']) {
-        const [x, celula] = [(await coluna.boundingBox())?.x, (await page.getByRole('textbox', { name: `${n} · 1ª mín. (%)`, exact: true }).boundingBox())?.x];
+        const [x, celula] = [(await caixaParada(coluna))?.x, (await caixaParada(page.getByRole('textbox', { name: `${n} · 1ª mín. (%)`, exact: true })))?.x];
         expect(Math.abs((x ?? 0) - (celula ?? -99))).toBeLessThanOrEqual(4);
       }
       await expect(page.getByText('3ª (%)', { exact: true })).toBeVisible();

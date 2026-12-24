@@ -14,7 +14,7 @@ export type SituacaoDaEntrega = 'PENDENTE' | 'ENVIADA' | 'MANUAL' | 'DESCARTADA'
 /** Por que o aviso cancelado não foi enviado. */
 export type MotivoDoNaoEnvio = 'VOLTOU_A_TREINAR' | 'FORA_DO_PUBLICO' | 'SEM_ACESSO' | 'REGRA_PAUSADA' | 'REGRA_ALTERADA' | 'SUBSTITUIDA';
 export type FiltroDoHistorico = 'TODAS' | 'RESPOSTAS' | 'NAO_ENVIADAS';
-export type NaoRecebe = 'SEM_ACESSO' | 'SEM_TREINO_PUBLICADO' | 'JA_AUSENTE' | 'JA_ENTROU' | 'JA_RECEBEU' | 'SEM_NASCIMENTO';
+export type NaoRecebe = 'SEM_ACESSO' | 'SEM_TREINO_PUBLICADO' | 'JA_AUSENTE' | 'JA_ENTROU' | 'VEIO_DA_IMPORTACAO' | 'JA_RECEBEU' | 'SEM_NASCIMENTO';
 
 /** Prévia de quem recebe a seguir; `quando` nulo = depende do aluno. `itens` traz só os primeiros de `total`. */
 export interface ProximosDestinatarios {

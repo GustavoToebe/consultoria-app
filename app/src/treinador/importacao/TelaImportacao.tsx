@@ -38,6 +38,7 @@ import { Esqueleto } from '../../ui/Esqueleto';
 import { Alerta, MensagemErro, Vazio } from '../../ui/Estados';
 import { Folha } from '../../ui/Folha';
 import { useGuardaDeSaida, useSairSemPerguntar, useSaidaGuardada } from '../../ui/GuardaDeSaida';
+import { EntradaDaImportacao } from './EntradaDaImportacao';
 import { FolhaNovaImportacao } from './FolhaNovaImportacao';
 import { ImportacoesAssistidasEmAberto } from './ImportacoesAssistidasEmAberto';
 import { corDoNumero } from '../../ui/indicador';
@@ -98,7 +99,7 @@ const tituloDoDetalhe = (destino: string) => (destino === 'assistida' ? ROTULO_A
  * filtros, no endereço (`?destino=&situacao=&arquivo=&de=&ate=`; `docs/planos/filtros-nas-listas.md`, D10 e lote 2).
  */
 export function TelaImportacao() {
-  const { pode, migracaoAssistidaHabilitada, pagamentosHabilitados } = useSessao();
+  const { pode, migracaoAssistidaHabilitada, pagamentosHabilitados, emTeste } = useSessao();
   const router = useRouter();
   const permitidos = destinosPermitidos(pode, pagamentosHabilitados);
   const filtros = lerDoEndereco(useLocalSearchParams<Record<keyof ParametrosDoEndereco, string>>(), permitidos);
@@ -123,6 +124,7 @@ export function TelaImportacao() {
         <Botao rotulo="Nova importação" Icone={FileUp} aoTocar={() => setEscolhendo(true)} />
         <Botao rotulo="Modelos de planilha" tipo="secundario" aoTocar={() => setModelos(true)} />
       </LinhaDeAcoes>
+      {pode('ALUNO_ALTERAR') && migracaoAssistidaHabilitada && !emTeste ? <EntradaDaImportacao /> : null}
       {/* 2.6: a importação assistida em aberto se retoma daqui também (a rota dela pede ALUNO_ALTERAR; desligada, a API dá 503). */}
       {pode('ALUNO_ALTERAR') && migracaoAssistidaHabilitada ? (
         <ImportacoesAssistidasEmAberto aoRetomar={(id) => router.push({ pathname: '/treinador/importacao/assistida', params: { sessaoId: id } })} />

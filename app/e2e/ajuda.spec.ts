@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { ALUNO, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { sessaoDeAluno } from './aluno';
-import { esperarAssentar } from './layoutEstavel';
+import { caixaParada, esperarAssentar } from './layoutEstavel';
 
 /**
  * Ajuda em formato de documentação (28/11): página inicial "Começar a usar" (tutorial, passeio, Primeiros passos e a
@@ -126,7 +126,7 @@ test('treinador no PC (1280): página inicial, busca em lista com o trecho, Ente
 
 const perguntasAoLado = (page: Page) => page.getByRole('complementary', { name: 'Perguntas frequentes' });
 const caixaDe = async (alvo: ReturnType<Page['locator']>) => {
-  const c = await alvo.boundingBox();
+  const c = await caixaParada(alvo);
   if (!c) throw new Error('elemento sem caixa');
   return c;
 };

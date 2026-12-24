@@ -4,6 +4,7 @@ import type { DiaDeTreino, PaginaDeTreinosConcluidos, SerieFeita, TreinoConcluid
 import { PALETAS } from '../src/tema/tokens';
 import { fixarHoje } from './aluno';
 import { ALUNO, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Lista "Treinos concluídos" e o registro em modal (11/12, `docs/planos/treinos-concluidos-modal-11-12.md`): selos em chip na
@@ -154,7 +155,7 @@ test('modal pela linha: números, recordes, observação, exercícios com 🏆, 
   const modal = registro(page);
   await expect(modal).toHaveAccessibleName(`${ALUNO.nome}, Segunda · Costas · 19/10/2026`);
   // ~900 px no PC, centralizado.
-  expect((await modal.boundingBox())?.width).toBe(900);
+  expect((await caixaParada(modal))?.width).toBe(900);
   await expect(modal.getByRole('heading', { name: ALUNO.nome, level: 2 })).toBeVisible();
   await expect(modal.getByRole('link', { name: 'Abrir ficha do aluno' })).toBeVisible();
 
@@ -281,10 +282,10 @@ test('celular: o modal ocupa a tela toda, números em duas colunas e a ficha no 
   await linha(page, ALUNO.nome).first().click();
   const modal = registro(page);
   await expect(modal.getByText('Remada baixa na polia').first()).toBeVisible();
-  const caixa = await modal.boundingBox();
+  const caixa = await caixaParada(modal);
   expect(caixa && [Math.round(caixa.x), Math.round(caixa.y), Math.round(caixa.width), Math.round(caixa.height)]).toEqual([0, 0, 390, 844]);
   // Duas colunas: "Início" e "Duração" lado a lado, "Séries" na linha de baixo.
-  const topo = async (texto: string) => (await modal.getByText(texto, { exact: true }).first().boundingBox())?.y ?? -1;
+  const topo = async (texto: string) => (await caixaParada(modal.getByText(texto, { exact: true }).first()))?.y ?? -1;
   expect(await topo('Início')).toBe(await topo('Duração'));
   expect(await topo('Séries')).toBeGreaterThan(await topo('Início'));
   await expect(modal.getByRole('button', { name: 'Próximo treino' })).toBeVisible();
