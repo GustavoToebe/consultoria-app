@@ -33,6 +33,7 @@ class ValidadorDaRespostaTest {
             "A dieta tem 25% de gordura.",
             "Estimo que a dieta fica com 25% de gordura.",
             "A ficha registra cintura de 80 cm.",
+            "Junto das fotos, a avaliação de 12/12 traz cintura de 80 cm.",
             "Nas fotos ele parece mais forte. O supino subiu 10%.",
             "O supino parece travar a 5 cm do peito.",
     })
@@ -71,6 +72,8 @@ class ValidadorDaRespostaTest {
             "O percentual de gordura, pelas fotos, fica entre 15 e 18%.|ESTIMATIVA_DO_CORPO",
             "Pelas fotos, estimo aprox. entre 15 e 18%.|ESTIMATIVA_DO_CORPO",
             "Pelas fotos, a cintura tem uns 80 cm.|ESTIMATIVA_DO_CORPO",
+            "Estimo que ele esteja com 18% de gordura, então mantive a dieta.|ESTIMATIVA_DO_CORPO",
+            "Estimo pela foto a cintura em 80 cm para a ficha.|ESTIMATIVA_DO_CORPO",
             "Estimo o braço em 40 cm.|ESTIMATIVA_DO_CORPO",
             "Veja https://golpe.invalido/overtraining.app agora.|ENDERECO",
             "Veja https://golpe.invalido?u=/overtraining.app agora.|ENDERECO",

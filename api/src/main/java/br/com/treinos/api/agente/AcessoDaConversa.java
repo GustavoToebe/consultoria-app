@@ -11,7 +11,6 @@ import br.com.treinos.api.consultoria.MarcaService;
 import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.equipe.PermissoesDoUsuario;
 import br.com.treinos.api.security.UsuarioAutenticado;
-import br.com.treinos.api.termos.Termos;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.GrantedAuthority;
@@ -174,8 +173,7 @@ class AcessoDaConversa {
 
     /** Destes alunos, os que o portão do dado de saúde ({@link SaudeNaIa}, o mesmo das ferramentas) barra hoje. */
     private Set<UUID> semPortao(Set<UUID> alunoIds) {
-        return alunos.findAllById(alunoIds).stream().filter(a -> saude.impedimento(a).isPresent()).map(Aluno::getId)
-                .collect(Collectors.toSet());
+        return saude.barrados(alunos.findAllById(alunoIds));
     }
 
     private boolean administrador() {
@@ -205,16 +203,14 @@ class AcessoDaConversa {
         if (!AlunosDoEscopo.ativo()) provas.add(TODOS_OS_ALUNOS);
         List<Aluno> lista = alunos.findAllById(alunoIds);
         Set<UUID> alcancados = escopo.alcancaveis(alunoIds);
-        Set<UUID> aceitaram = envolvidos.quemAceitou(
-                lista.stream().map(Aluno::getUsuarioId).filter(Objects::nonNull).toList(), Termos.VERSAO);
+        Set<UUID> barrados = saude.barrados(lista);
         for (Aluno a : lista) {
             if (alcancados.contains(a.getId())) provas.add("carteira " + a.getId());
             if (!a.isAtivo() || retirado(a)) continue;
             provas.add("aluno " + a.getId());
-            // a pausa por atraso no meio do turno também derruba a resposta
-            if (a.getAcessoDesativadoEm() == null && !a.isSemIaNaSaude() && (a.getUsuarioId() == null || aceitaram.contains(a.getUsuarioId()))) {
-                provas.add("aceite " + a.getId());
-            }
+            // o mesmo portão das ferramentas: perdê-lo no meio do turno (aceite, atraso, prazo, ficha) derruba a resposta.
+            // Sem conta não há prova a perder: nada de saúde dele chega a ser lido.
+            if (!barrados.contains(a.getId())) provas.add("aceite " + a.getId());
         }
         return provas;
     }

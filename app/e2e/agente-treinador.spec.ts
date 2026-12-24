@@ -332,6 +332,22 @@ test('com a conversa aberta, alteração não salva no editor bloqueia o envio a
   await expect(campo(page)).toHaveValue('Troque o supino');
 });
 
+for (const [largura, tema] of [[360, 'CLARO'], [3440, 'ESCURO']] as const) {
+  test(`saúde do aluno fora da IA: o lembrete fica junto do campo, sem o motivo (${largura} px)`, async ({ page }) => {
+    const api = await abrir(page, { largura, tema, rotas: { [`GET /agente/alunos/${ALUNO_ID}/saude`]: { corpo: { bloqueada: true } } } });
+    await botao(page).click();
+    const p = painel(page, largura);
+    await expect(p.getByText('Não escreva dados de saúde deste aluno.')).toBeVisible();
+    await expect(campo(page)).toBeVisible();
+    expect(await p.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await capturar(page, `lembrete-de-saude-${largura}-${tema}`);
+    // Sem o aluno no contexto, some.
+    await p.getByRole('button', { name: 'Tirar Aluna Fictícia do contexto' }).click();
+    await expect(p.getByText('Não escreva dados de saúde deste aluno.')).toHaveCount(0);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+}
+
 test('a conversa fica com o aluno com que começou, mesmo noutra tela; o outro pede conversa nova', async ({ page }) => {
   await abrir(page, { largura: 1280 });
   await botao(page).click();

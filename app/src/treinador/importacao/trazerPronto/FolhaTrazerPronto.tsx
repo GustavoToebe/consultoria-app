@@ -53,7 +53,7 @@ export function FolhaTrazerPronto<L>({
   avisoDaBiblioteca: string | null;
   alvo: AlvoDoPlano;
   /** Editor do plano de um aluno: o servidor só manda à IA se o portão de saúde dele deixar. */
-  alunoId?: string | null;
+  alunoId: string | null;
   /** Uma por editor: a leitura que ficou pendente ao fechar só aparece na mesma janela. */
   chaveDaLeitura: string;
   /** O que o texto diz, ou `null` quando nada foi reconhecido (aí vale o `nadaNoTexto`). */
@@ -126,6 +126,8 @@ export function FolhaTrazerPronto<L>({
     esquecerLeitura(chaveDaLeitura);
     void leiturasDoPlano.cancelar(id).catch(() => undefined);
   };
+  // Sem aluno é um modelo: a API recusa o pedido que não diz de quem é.
+  const dizerDeQuem = (dados: FormData) => dados.append(alunoId ? 'alunoId' : 'modelo', alunoId || 'true');
   const acompanhar = async (iniciar: () => Promise<LeituraDto<PropostaDoPlano>>, aoPronta: (p: PropostaDoPlano) => void, aoFalhar: (erro: unknown) => void) => {
     vez.current += 1;
     const esta = vez.current;
@@ -188,7 +190,7 @@ export function FolhaTrazerPronto<L>({
       const dados = new FormData();
       dados.append('alvo', alvo);
       dados.append('texto', texto);
-      if (alunoId) dados.append('alunoId', alunoId);
+      dizerDeQuem(dados);
       return iniciarLeituraDoPlano(dados);
     }, (proposta) => {
       if (!proposta.lidoComIa) {
@@ -239,7 +241,7 @@ export function FolhaTrazerPronto<L>({
     void acompanhar(async () => {
       const dados = await formulario(escolhido);
       dados.append('alvo', alvo);
-      if (alunoId) dados.append('alunoId', alunoId);
+      dizerDeQuem(dados);
       return iniciarLeituraDoPlano(dados);
     }, conferirProposta(escolhido.nome, escolhido.tamanho), (erro) => setArquivo({ estado: 'erro', nome: escolhido.nome, erro }));
   };

@@ -78,8 +78,12 @@ class LeitorDoPlanoTest {
         var roteador = mock(RoteadorInterpretadorIa.class);
         var barrado = new LeitorDoPlano(mock(ImportacaoAssistidaService.class), roteador, mock(ReceitaService.class));
 
-        var r = (PropostaDoPlano) barrado.preparar(Alvo.DIETA, "Almoço: arroz 150 g", null, false, () -> "Motivo fictício.")
-                .apply(etapa -> { });
+        var ordem = new java.util.ArrayList<String>();
+        var r = (PropostaDoPlano) barrado.preparar(Alvo.DIETA, "Almoço: arroz 150 g", null, false, () -> {
+            ordem.add("portão");
+            return "Motivo fictício.";
+        }).apply(ordem::add);
+        assertThat(ordem).containsExactly("TEXTO", "portão", "CODIGO"); // conferido na hora do envio, depois da extração
 
         assertThat(r.aviso()).isEqualTo(LeitorDoPlano.IA_BLOQUEADA);
         assertThat(r.avisos().getFirst()).contains("Motivo fictício.");

@@ -49,7 +49,7 @@ class LeituraIntegrationTest extends AbstractIntegrationTest {
     }
 
     private JsonNode ler(JsonNode login, String alvo, String texto, int esperado) throws Exception {
-        return api.ler(mvc.perform(multipart("/leituras").param("alvo", alvo).param("texto", texto)
+        return api.ler(mvc.perform(multipart("/leituras").param("alvo", alvo).param("texto", texto).param("modelo", "true")
                         .header("X-Treinos-Cliente", "nativo").header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(login)))
                 .andExpect(status().is(esperado)).andReturn());
     }
@@ -86,6 +86,10 @@ class LeituraIntegrationTest extends AbstractIntegrationTest {
         UUID aluno = api.criarAluno(treinador, "Aluno Fictício Sem Aceite");
         String texto = "Treino A\nSupino fictício 3x10";
 
+        // nem de um aluno nem de um modelo: recusado
+        mvc.perform(multipart("/leituras").param("alvo", "TREINO").param("texto", texto)
+                        .header("X-Treinos-Cliente", "nativo").header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(treinador)))
+                .andExpect(status().isBadRequest());
         lerDoAluno(api.novoTreinador(), aluno, texto, 404);
         String id = lerDoAluno(treinador, aluno, texto, 202).path("id").asString();
 

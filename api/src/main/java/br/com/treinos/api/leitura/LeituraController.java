@@ -64,13 +64,18 @@ public class LeituraController {
     public LeituraDto criar(@AuthenticationPrincipal UsuarioAutenticado eu, @RequestParam Alvo alvo,
                             @RequestParam(required = false) String texto,
                             @RequestPart(required = false) MultipartFile arquivo,
-                            @RequestParam(required = false) UUID alunoId) throws IOException {
+                            @RequestParam(required = false) UUID alunoId,
+                            @RequestParam(defaultValue = "false") boolean modelo) throws IOException {
         if (alvo == Alvo.EXAME) {
             throw new BadRequestException("Alvo inválido.", "ALVO_INVALIDO");
         }
         String doAlvo = permissaoDo(alvo);
         if (!AcessoAtual.pode("MODELO_ALTERAR")) {
             AcessoAtual.exigir(doAlvo);
+        }
+        // sem dizer de quem é, o texto de um aluno passaria por fora do portão
+        if (alunoId == null && !modelo) {
+            throw new BadRequestException("Informe o aluno, ou que o plano é um modelo.", "ALUNO_OU_MODELO");
         }
         if (alunoId != null) {
             escopo.exigir(alunoId);

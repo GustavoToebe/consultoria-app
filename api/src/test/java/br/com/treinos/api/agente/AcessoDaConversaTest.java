@@ -12,7 +12,6 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -50,11 +49,11 @@ class AcessoDaConversaTest {
                 ? List.of(aluno) : List.of());
         when(escopo.alcancaveis(any())).thenReturn(Set.of(id));
         when(envolvidos.dasConversas(any())).thenReturn(List.of(linha(conversa, id, "[\"SAUDE\"]"), linha(semSaude, id, "[\"GERAL\"]")));
-        when(saude.impedimento(aluno)).thenReturn(Optional.empty());
+        when(saude.barrados(any())).thenReturn(Set.of());
 
         assertThat(acesso.visiveis(List.of(conversa, semSaude))).containsOnlyKeys(conversa, semSaude);
 
-        when(saude.impedimento(aluno)).thenReturn(Optional.of(SaudeNaIa.Impedimento.DESLIGADA_NA_FICHA));
+        when(saude.barrados(any())).thenReturn(Set.of(id));
         assertThat(acesso.visiveis(List.of(conversa, semSaude))).containsOnlyKeys(semSaude);
     }
 

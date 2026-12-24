@@ -5,6 +5,7 @@ import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withDelay,
 
 import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
 import { creditosParaTela, NOME_DO_AGENTE, TEXTO_MAXIMO_DO_PEDIDO, type MensagemNaTela } from '../../dominio/agente';
+import { saudeDoAlunoNoAgente } from '../../api/rotas';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, coresDoBotaoPrincipal, espaco, LARGURA_MENU_LATERAL, RAIO, RAIO_CONTROLE } from '../../tema/tokens';
@@ -24,6 +25,7 @@ import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { RolagemComTopo, useRolagem } from '../../ui/RolagemComTopo';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
+import { useCarregar } from '../../ui/useCarregar';
 import { useMovimentoReduzido } from '../../ui/useMovimentoReduzido';
 import { FolhaDeAcoes } from '../FolhaDeAcoes';
 import { chaveDoItem, useItensDaSessao } from '../plano/sessaoDaPasta';
@@ -268,9 +270,15 @@ function Contexto() {
   const { cores } = useTema();
   const [perguntar, setPerguntar] = useState(false);
   const { contexto } = agente;
+  // Relê a cada resposta. shortcut: mudar a ficha com a conversa aberta só aparece na próxima resposta ou ao reabrir.
+  const saude = useCarregar(contexto ? `${contexto.id}/${agente.mensagens.length}` : null, async (chave) => {
+    const alunoId = chave.split('/')[0];
+    return { alunoId, ...(await saudeDoAlunoNoAgente(alunoId)) };
+  });
   const Pessoa = ICONES_DOS_BOTOES.contexto;
   if (!contexto) return null;
   return (
+    <>
     <View testID="contexto-do-agente" style={[estilos.contexto, { backgroundColor: cores.superficie2 }]}>
       <Pessoa size={16} color={cores.textoSuave} aria-hidden />
       <Texto variante="suave" cor={cores.texto} numberOfLines={1} style={estilos.flexivel}>Contexto: {contexto.nome}</Texto>
@@ -278,6 +286,8 @@ function Contexto() {
         aoTocar={() => (agente.tirarApagaConversa ? setPerguntar(true) : agente.tirarContexto())} />
       <PerguntaDaConversaNova visivel={perguntar} semAluno={contexto.nome} aoCancelar={() => setPerguntar(false)} aoConfirmar={() => { setPerguntar(false); agente.tirarContexto(); }} />
     </View>
+    {saude.dados?.alunoId === contexto.id && saude.dados.bloqueada ? <Alerta tom="atencao" texto="Não escreva dados de saúde deste aluno." /> : null}
+    </>
   );
 }
 

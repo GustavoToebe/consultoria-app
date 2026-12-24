@@ -106,11 +106,11 @@ public class LeitorDoPlano {
                 ? metodologia.configuracao() : ConfiguracaoConsultoria.padrao();
         var preparo = new ImportacaoAssistidaService.PreparoProcessamento(null, dicionario, List.of(), List.of(), metodologia,
                 configuracao, alimentos);
-        return etapa -> ler(alvo, formato, bytes, preparo, ergogenicos, bloqueio.get(), etapa);
+        return etapa -> ler(alvo, formato, bytes, preparo, ergogenicos, bloqueio, etapa);
     }
 
     PropostaDoPlano ler(Alvo alvo, String formato, byte[] bytes, ImportacaoAssistidaService.PreparoProcessamento preparo,
-                        boolean ergogenicos, String bloqueada, Consumer<String> etapa) {
+                        boolean ergogenicos, Supplier<String> bloqueio, Consumer<String> etapa) {
         etapa.accept("TEXTO");
         ResultadoExtracao extracao;
         EXTRAINDO.acquireUninterruptibly();
@@ -134,6 +134,7 @@ public class LeitorDoPlano {
             return semIa(texto, "ENVIO_DESLIGADO", incompleto);
         }
         RoteadorInterpretadorIa.ExecucaoInterpretacao execucao;
+        String bloqueada = bloqueio.get(); // o mais perto possível do envio: a espera e a extração já passaram
         if (bloqueada == null) {
             etapa.accept(roteador.iaLigada() ? "IA" : "CODIGO");
             execucao = roteador.interpretarComModo(contexto, null, preparo.configuracao());

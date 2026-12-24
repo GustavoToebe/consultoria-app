@@ -23,6 +23,10 @@ public final class AgenteDtos {
     public record EnviarMensagem(@NotBlank @Size(max = 2000) String texto) {
     }
 
+    /** Para o lembrete junto do campo: a saúde deste aluno está fora da IA hoje. Sem o motivo. */
+    public record SaudeNaConversa(boolean bloqueada) {
+    }
+
     /** O registro que o Desfazer usa. */
     public record Alteracao(UUID id, String tipo, UUID planoId, UUID alunoId, boolean desfeita) {
     }

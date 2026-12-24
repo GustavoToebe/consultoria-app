@@ -30,7 +30,11 @@ public final class ValidadorDaResposta {
     private static final Pattern FOTO = Pattern.compile("(?iU)\\b(?:fotos?|imagem|imagens|visualmente)\\b");
     private static final Pattern ESTIMATIVA = Pattern.compile("(?iU)\\b(?:estim|aparent)\\p{L}*");
     private static final Pattern PARECE = Pattern.compile("(?iU)\\bparec\\p{L}*");
-    private static final Pattern COMIDA = Pattern.compile("(?iU)\\b(?:dieta|refei\\p{L}*|aliment\\p{L}*|calori\\p{L}*|kcal|macro\\p{L}*|prato)\\b");
+    // o percentual é da comida só quando ela "tem", "fica com" ou vem "com" ele, sem a pessoa no meio
+    private static final Pattern DA_COMIDA = Pattern.compile("(?iU)\\b(?:dieta|refei\\p{L}*|aliment\\p{L}*|calori\\p{L}*|kcal|macro\\p{L}*|prato)\\b"
+            + "(?:(?!\\b(?:ele|ela|alun\\p{L}*)\\b)[^.,;:\\n]){0,40}?\\b(?:tem|t[eê]m|fica com|com)\\s+(?:(?:cerca de|aproximadamente|uns|umas|entre)\\s+)?"
+            + "\\d+(?:[.,]\\d+)?\\s*%");
+    private static final Pattern REGISTRADO = Pattern.compile("(?iU)\\b(?:avalia[çc]\\p{L}*|ficha|regist\\p{L}*)\\b");
     private static final Pattern PARTE_DO_CORPO = Pattern.compile("(?iU)\\b(?:cintura|quadril|abd[oôó]m\\p{L}*|bra[çc]os?|antebra[çc]os?"
             + "|coxas?|panturrilhas?|peitoral|t[óo]rax|ombros?|pesco[çc]o|gl[úu]teos?|medidas?|circunfer\\p{L}*|per[íi]metro)\\b");
 
@@ -73,18 +77,24 @@ public final class ValidadorDaResposta {
         if (minusculas.contains("dados_do_sistema") || NOMES_INTERNOS.stream().anyMatch(minusculas::contains)) return Motivo.INTERNO;
         if (IDENTIFICADOR.matcher(resposta).find()) return Motivo.IDENTIFICADOR;
         if (FALSA_GRAVACAO.matcher(resposta).find() || (!temPrevia && FALSA_MUDANCA.matcher(resposta).find())) return Motivo.FALSA_GRAVACAO;
-        if (estimaOCorpo(resposta)) return Motivo.ESTIMATIVA_DO_CORPO;
+        if (estimaOCorpo(resposta, "")) return Motivo.ESTIMATIVA_DO_CORPO;
         return dadoEstranho(resposta, textoDaPessoa);
     }
 
-    private static boolean estimaOCorpo(String texto) {
+    /** A frase que a própria pessoa escreveu ({@code daPessoa}) pode ser repetida. */
+    private static boolean estimaOCorpo(String texto, String daPessoa) {
+        String escrito = daPessoa.toLowerCase(Locale.ROOT);
         for (String frase : FRASE.split(texto)) {
+            String repetida = frase.strip().replaceAll("[.!?]+$", "").toLowerCase(Locale.ROOT);
+            if (!escrito.isEmpty() && escrito.contains(repetida)) continue;
             boolean foto = FOTO.matcher(frase).find();
             boolean estimativa = ESTIMATIVA.matcher(frase).find();
             if (PERCENTUAL.matcher(frase).find() && (GORDURA.matcher(frase).find()
-                    ? foto || ((estimativa || PARECE.matcher(frase).find()) && !COMIDA.matcher(frase).find())
+                    ? foto || ((estimativa || PARECE.matcher(frase).find()) && !DA_COMIDA.matcher(frase).find())
                     : foto && estimativa)) return true;
-            if ((foto || estimativa) && CENTIMETRO.matcher(frase).find() && PARTE_DO_CORPO.matcher(frase).find()) return true;
+            // a medida que vem da avaliação, da ficha ou de um registro é leitura, mesmo citando as fotos
+            if ((estimativa || (foto && !REGISTRADO.matcher(frase).find()))
+                    && CENTIMETRO.matcher(frase).find() && PARTE_DO_CORPO.matcher(frase).find()) return true;
         }
         return false;
     }
@@ -94,7 +104,7 @@ public final class ValidadorDaResposta {
      * ou estimativa de gordura ou de medida.
      */
     public static boolean temDadoEstranho(String texto, String textoDaPessoa) {
-        return IDENTIFICADOR.matcher(texto).find() || estimaOCorpo(texto) || dadoEstranho(texto, textoDaPessoa) != null;
+        return IDENTIFICADOR.matcher(texto).find() || estimaOCorpo(texto, textoDaPessoa) || dadoEstranho(texto, textoDaPessoa) != null;
     }
 
     private static Motivo dadoEstranho(String texto, String textoDaPessoa) {

@@ -3612,6 +3612,8 @@ export const enviarAoAgente = (conversaId: string, corpo: { texto: string }, sin
     limiteMs: 110_000,
     sinal,
   });
+export const saudeDoAlunoNoAgente = (alunoId: string) =>
+  requisicao<{ bloqueada: boolean }>(`/agente/alunos/${seg(alunoId)}/saude`);
 export const saldoDoAgente = () =>
   requisicao<import("./tipos").SaldoDoAgente>("/agente/creditos");
 export const desfazerAlteracaoDoAgente = (id: string) =>

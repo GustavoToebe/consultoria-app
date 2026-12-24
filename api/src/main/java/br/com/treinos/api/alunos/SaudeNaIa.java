@@ -4,8 +4,13 @@ import br.com.treinos.api.termos.TermosService;
 import br.com.treinos.api.web.NaoEncontradoException;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
+import java.util.stream.Collectors;
 
 /**
  * Dado de saúde de um aluno só vai a um provedor de IA se nada aqui impedir: todo caminho que envia (o assistente e a leitura
@@ -52,11 +57,25 @@ public class SaudeNaIa {
     }
 
     public Optional<Impedimento> impedimento(Aluno a) {
-        Impedimento i = a.isSemIaNaSaude() ? Impedimento.DESLIGADA_NA_FICHA
+        return Optional.ofNullable(portao(a, () -> politica.encerrado(a.getConsultoriaId(), a.getId()),
+                () -> termos.pendente(a.getUsuarioId())));
+    }
+
+    /** Em lote (histórico e vigia), com uma consulta de prazo e uma de aceite: os ids que o portão barra hoje. Alunos de uma consultoria só. */
+    public Set<UUID> barrados(List<Aluno> lista) {
+        if (lista.isEmpty()) return Set.of();
+        Set<UUID> encerrados = politica.encerrados(lista.getFirst().getConsultoriaId());
+        Set<UUID> aceitaram = termos.quemAceitou(lista.stream().map(Aluno::getUsuarioId).filter(Objects::nonNull).toList());
+        return lista.stream()
+                .filter(a -> portao(a, () -> encerrados.contains(a.getId()), () -> !aceitaram.contains(a.getUsuarioId())) != null)
+                .map(Aluno::getId).collect(Collectors.toSet());
+    }
+
+    private static Impedimento portao(Aluno a, BooleanSupplier prazoEncerrado, BooleanSupplier aceitePendente) {
+        return a.isSemIaNaSaude() ? Impedimento.DESLIGADA_NA_FICHA
                 : !a.isAtivo() || a.isAnonimizado() || a.getAcessoDesativadoEm() != null ? Impedimento.ACESSO_DESATIVADO
-                : politica.encerrado(a.getConsultoriaId(), a.getId()) ? Impedimento.PRAZO_ENCERRADO
-                : a.getUsuarioId() == null || termos.pendente(a.getUsuarioId()) ? Impedimento.SEM_ACEITE
+                : prazoEncerrado.getAsBoolean() ? Impedimento.PRAZO_ENCERRADO
+                : a.getUsuarioId() == null || aceitePendente.getAsBoolean() ? Impedimento.SEM_ACEITE
                 : null;
-        return Optional.ofNullable(i);
     }
 }

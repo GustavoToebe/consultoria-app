@@ -141,6 +141,12 @@ public class AgenteService {
                 : new ConversaResumo(c.id(), "", null, c.criadoEm(), c.atualizadoEm(), true)).toList();
     }
 
+    public boolean saudeBloqueada(UUID alunoId) {
+        acesso.pessoa();
+        conferirAluno(alunoId);
+        return saudeNaIa.impedimentoDe(alunoId).isPresent();
+    }
+
     public CreditosDoAgente.Saldo saldo() {
         // a tela trava o envio com saldo zero: sem isto a reserva de um turno morto podia nunca voltar
         conversas.devolverReservasVencidas(validadeDoTurno());
@@ -277,6 +283,11 @@ public class AgenteService {
                     resultado = AgenteMensagem.Resultado.SEM_SALDO;
                     break;
                 }
+                // em toda volta, antes de cada chamada: o acesso pode ter caído na classificação, na chamada anterior ou numa leitura
+                if (!vigia.continua(ctx.alunosCitados())) {
+                    revogado = true;
+                    break;
+                }
                 // a definição das ferramentas segue na última rodada (o provedor a exige com tool_use no histórico); o resultado dela é ignorado
                 boolean ultima = rodada == propriedades.getRodadasDeFerramentasMaximas();
                 // o prazo é conferido acima, antes de cada HTTP, e o que sobra limita o tempo da chamada (nunca passa do total)
@@ -309,11 +320,6 @@ public class AgenteService {
                 }
                 mensagens.addObject().put("role", "assistant").set("content", r.conteudo());
                 mensagens.addObject().put("role", "user").set("content", executarFerramentas(r.conteudo(), ctx));
-                // o que acabou de ser lido passa a ser acompanhado, e não segue ao provedor se o acesso caiu no meio
-                if (!vigia.continua(ctx.alunosCitados())) {
-                    revogado = true;
-                    break;
-                }
             }
             // antes de gravar e devolver a resposta
             revogado = revogado || (!falhou && !vigia.continua(ctx.alunosCitados()));

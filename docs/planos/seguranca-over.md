@@ -51,6 +51,7 @@ Entre os passos 1 e 3 o Over fica só de consulta.
 - Contrato: `proposta.consideracoes: [{dado, origem}]`, `alunoSugerido: {id, nome}` na resposta, `AlunoDetalhe.semIaNaSaude` e `PUT /alunos/{id}/ia-nos-dados-de-saude {naoUsar}`.
 - A proteção contra instrução em texto do aluno é o que já valia: texto lido é dado, ferramenta com permissão e escopo da pessoa, prévia completa, clique, só rascunho e Desfazer.
 - Portão único do dado de saúde: `alunos/SaudeNaIa` (aceite, ativo, acesso ligado, opção da ficha), nas ferramentas, no histórico que leu saúde, na leitura de exame e no "Trazer pronto" do plano de um aluno.
+- Lembrete na conversa: com o aluno em foco barrado pelo portão, o campo avisa para não escrever dados de saúde dele (`GET /agente/alunos/{alunoId}/saude`, só `bloqueada`).
 - Limites conhecidos: o servidor confere que a origem citada foi lida na mensagem, não que o texto do dado esteja certo; o que a equipe digita na conversa e nas preferências vai à IA como foi escrito; a importação assistida de documentos não identifica aluno, então não há o que conferir nela.
 
 ## Testes

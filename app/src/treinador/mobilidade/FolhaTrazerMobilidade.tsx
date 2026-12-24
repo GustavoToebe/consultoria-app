@@ -33,7 +33,7 @@ const chaveDaMobilidade = (termo: string) => chaveDoTermo('MOBILIDADE', termo);
  */
 export function FolhaTrazerMobilidade({ conteudo, alunoId, chaveDaLeitura, aoTrazer, aoFechar }: {
   /** Só no editor do plano de um aluno. */
-  alunoId?: string;
+  alunoId: string | null;
   chaveDaLeitura: string;
   conteudo: ConteudoMobilidade;
   aoTrazer: (secoes: SecaoMobilidade[]) => void;
