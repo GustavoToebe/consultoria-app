@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { ConteudoQuestionario } from '../src/api/tipos';
 import { colunasDoQuestionario } from '../src/dominio/colunasDoQuestionario';
 import { abrirEditor, ANAMNESE, medirArea } from './editor-questionario.dados';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Editor de questionário em tela larga (`docs/design-e-front.md` 4.10, "editor com índice e prévia ao vivo"). A medida
@@ -27,8 +28,8 @@ for (const largura of [390, 768, 1280]) {
 
 test('1280 px: o editor começa à esquerda, junto do menu, e a barra tem a largura do conteúdo', async ({ page }) => {
   await abrirEditor(page, { qual: 'anamnese', largura: 1280 });
-  const nome = (await page.getByLabel('Nome do questionário').boundingBox())!;
-  const barra = (await page.locator('#barra-do-editor').boundingBox())!;
+  const nome = (await caixaParada(page.getByLabel('Nome do questionário')))!;
+  const barra = (await caixaParada(page.locator('#barra-do-editor')))!;
   // Menu de 240 + recuo de 16 (+ o recuo do cartão): nada de faixa vazia à esquerda.
   expect(nome.x).toBeLessThan(240 + 16 + 40);
   expect(barra.x).toBeLessThanOrEqual(241);
@@ -60,8 +61,8 @@ test('1920 px: três colunas, abas somem; o índice rola e abre a seção, marca
   await expect(treino).toHaveAttribute('aria-current', 'location');
   // A seção fica logo abaixo da barra fixa (a 8 px, partindo do topo da página, com a barra ainda não grudada) e o foco
   // vai para o título dela.
-  const secao = (await page.locator('#questionario-secao-2').boundingBox())!;
-  const barra = (await page.locator('#barra-do-editor').boundingBox())!;
+  const secao = (await caixaParada(page.locator('#questionario-secao-2')))!;
+  const barra = (await caixaParada(page.locator('#barra-do-editor')))!;
   expect(Math.abs(secao.y - (barra.y + barra.height) - 8)).toBeLessThanOrEqual(2);
   await expect.poll(() => page.evaluate(() => document.activeElement?.closest('#questionario-secao-2') !== null)).toBe(true);
   // A anamnese é em páginas: a prévia foi para a página da seção.
@@ -117,7 +118,7 @@ test('1920 px, Atualização (prévia sem páginas): o índice leva a prévia at
   await expect(previa(page).getByText('Qual seu objetivo principal?')).toBeInViewport();
   // A coluna rolou por dentro: o cabeçalho da prévia saiu de vista, e a prévia continua inteira na janela.
   await expect(previa(page).getByText('Prévia · como o aluno vê o rascunho', { exact: true })).not.toBeInViewport();
-  const caixa = (await previa(page).boundingBox())!;
+  const caixa = (await caixaParada(previa(page)))!;
   expect(caixa.y).toBeGreaterThanOrEqual(0);
   expect(naoTratadas).toEqual([]);
   expect(errosDaPagina).toEqual([]);

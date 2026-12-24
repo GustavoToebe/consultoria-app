@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { Alimento, Exercicio } from '../src/api/tipos';
 import { json, paginaDeExerciciosFalsa, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso } from './api-falsa';
 import { GIF_FALSO, pngDeCor } from './imagens-falsas';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Biblioteca (24/11): "■ Fibra" na legenda dos macros; em Exercícios a cor por modalidade (bolinha + legenda só das que
@@ -71,7 +72,7 @@ test('alimentos: a legenda dos macros traz "■ Fibra" depois do "G = gordura"',
   const fibra = gordura.locator('xpath=../..').getByText('Fibra', { exact: true });
   await expect(fibra).toBeVisible();
   // Na mesma linha e depois da gordura.
-  const [g, f] = [(await gordura.boundingBox())!, (await fibra.boundingBox())!];
+  const [g, f] = [(await caixaParada(gordura))!, (await caixaParada(fibra))!];
   expect(Math.abs(f.y - g.y)).toBeLessThanOrEqual(2);
   expect(f.x).toBeGreaterThan(g.x);
   expect(naoTratadas).toEqual([]);
@@ -183,7 +184,7 @@ const PANTURRILHA = exercicio(4, 'Panturrilha em pé fictícia', { grupoMuscular
 const DICA_DO_VIDEO = 'Cole o link do vídeo (youtube.com ou youtu.be)';
 const TEXTO_DO_CATALOGO = 'Fotos do catálogo: o aluno vê estas enquanto não houver imagem própria.';
 
-const caixaDe = async (l: Locator) => (await l.boundingBox())!;
+const caixaDe = async (l: Locator) => (await caixaParada(l))!;
 /** A caixa da mídia (com o contorno) em volta da imagem da demonstração: a prévia da imagem, para comparar com a área do vídeo. */
 const quadroDe = (l: Locator) => l.evaluate((el) => {
   let no: Element | null = el;

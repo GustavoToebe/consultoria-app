@@ -28,7 +28,7 @@ describe('grupos', () => {
     const { grupos, semGrupo } = agruparMedidas(itens);
     expect(semGrupo).toEqual([]);
     expect(grupos.map((g) => g.id)).toEqual(['tronco', 'bracos', 'pernas']);
-    expect(grupos[2].itens.map((i) => i.chave)).toEqual(['coxaDireita', 'coxaEsquerda', 'panturrilhaDireita', 'panturrilhaEsquerda']);
+    expect(grupos[2].itens.map((i) => i.chave)).toEqual(['coxaDireita', 'coxaEsquerda', 'panturrilhaDireita', 'panturrilhaEsquerda', 'tornozeloDireito', 'tornozeloEsquerdo']);
   });
 
   it('toda medida do código está em exatamente um grupo', () => {
@@ -37,9 +37,9 @@ describe('grupos', () => {
   });
 
   it('chave desconhecida não some: vai em semGrupo; grupo vazio não aparece', () => {
-    const { grupos, semGrupo } = agruparMedidas([{ chave: 'peso' }, { chave: 'cintura' }, { chave: 'pescoco' }]);
+    const { grupos, semGrupo } = agruparMedidas([{ chave: 'peso' }, { chave: 'cintura' }, { chave: 'altura' }]);
     expect(grupos.map((g) => g.id)).toEqual(['tronco']);
-    expect(semGrupo.map((i) => i.chave)).toEqual(['peso', 'pescoco']);
+    expect(semGrupo.map((i) => i.chave)).toEqual(['peso', 'altura']);
     expect(agruparMedidas([])).toEqual({ grupos: [], semGrupo: [] });
   });
 });
@@ -256,8 +256,8 @@ describe('pares direita × esquerda', () => {
     av('b', '2026-11-05', { bracoEsquerdo: 35, bracoDireito: 35.5 }),
   ];
 
-  it('só braço, coxa e panturrilha', () => {
-    expect(PARES_DIREITA_ESQUERDA.map((p) => p.id)).toEqual(['braco', 'coxa', 'panturrilha']);
+  it('só os membros são pares', () => {
+    expect(PARES_DIREITA_ESQUERDA.map((p) => p.id)).toEqual(['braco', 'coxa', 'panturrilha', 'bracoContraido', 'antebraco', 'punho', 'tornozelo']);
     // @ts-expect-error cintura não é par
     expect(seriesDoPar(lista, 'cintura')).toBeNull();
   });
@@ -282,9 +282,9 @@ describe('pares direita × esquerda', () => {
 });
 
 describe('histórico em tabela', () => {
-  it('as colunas cobrem o peso e as 10 medidas uma vez, na ordem do pedido', () => {
+  it('as colunas fixas são o peso e as 10 medidas de sempre, na ordem do pedido', () => {
     const chaves = GRUPOS_DO_HISTORICO.flatMap((g) => g.colunas.map((c) => c.chave));
-    expect(chaves).toEqual(['peso', ...MEDIDAS.map((m) => m.campo)]);
+    expect(chaves).toEqual(['peso', ...MEDIDAS.slice(0, 10).map((m) => m.campo)]);
     expect(GRUPOS_DO_HISTORICO.map((g) => g.titulo)).toEqual(['Peso', 'Braço (cm)', 'Tronco (cm)', 'Coxa (cm)', 'Panturrilha (cm)']);
   });
 

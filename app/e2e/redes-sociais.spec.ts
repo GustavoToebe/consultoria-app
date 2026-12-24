@@ -5,6 +5,7 @@ import type {
 } from '../src/api/tipos';
 import { MEUS_DADOS_VAZIOS, sessaoDeAluno } from './aluno';
 import { ALUNO, erroApi, json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso, type RespostasApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Redes sociais (T-107, `docs/planos/ajustes-da-tarde-25-11.md`; 26/11, peça única `ui/RedesSociais`): em leitura, a fileira
@@ -52,7 +53,7 @@ async function editarRede(page: Page, rede: string) {
 
 /** O desenho mínimo de um botão de rede: alvo de 44 px. */
 async function alvoDe44(botao: Locator) {
-  const caixa = (await botao.boundingBox())!;
+  const caixa = (await caixaParada(botao))!;
   expect(Math.min(caixa.width, caixa.height)).toBeGreaterThanOrEqual(44);
   return caixa;
 }
@@ -437,8 +438,8 @@ for (const largura of [390, 1280]) {
     const { errosDaPagina } = await abrirFicha(page, COM_TRES_REDES, largura);
     const titulo = page.getByRole('heading', { name: 'Redes sociais', exact: true });
     await expect(titulo).toBeVisible();
-    const contato = (await page.getByRole('heading', { name: 'Contato e endereço', exact: true }).boundingBox())!;
-    const redes = (await titulo.boundingBox())!;
+    const contato = (await caixaParada(page.getByRole('heading', { name: 'Contato e endereço', exact: true })))!;
+    const redes = (await caixaParada(titulo))!;
     // Na mesma coluna (mesma borda esquerda) e depois do Contato.
     expect(Math.abs(redes.x - contato.x)).toBeLessThanOrEqual(1);
     expect(redes.y).toBeGreaterThan(contato.y);
@@ -617,7 +618,7 @@ test('cadastro (390): as seis redes à mostra, uma por linha, sem rolagem latera
   const { errosDaPagina } = await abrirCadastro(page, 390);
   let base = 0;
   for (const rede of ['Instagram', 'TikTok', 'YouTube', 'Facebook', 'LinkedIn', 'Telegram']) {
-    const caixa = (await campo(page, rede).boundingBox())!;
+    const caixa = (await caixaParada(campo(page, rede)))!;
     expect(caixa.x + caixa.width).toBeLessThanOrEqual(390);
     expect(caixa.y).toBeGreaterThan(base);
     base = caixa.y + caixa.height;

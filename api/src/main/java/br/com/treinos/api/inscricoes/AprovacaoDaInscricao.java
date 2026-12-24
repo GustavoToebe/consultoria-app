@@ -2,6 +2,7 @@ package br.com.treinos.api.inscricoes;
 
 import br.com.plataforma.comum.web.ApiError.FieldError;
 import br.com.plataforma.comum.web.ConflictException;
+import br.com.treinos.api.alunos.PoliticaDeAcesso;
 import br.com.treinos.api.alunos.dto.AlunoDtos.AlunoDetalhe;
 import br.com.treinos.api.anamneses.AnamneseService;
 import br.com.treinos.api.auditoria.Auditoria;
@@ -21,6 +22,7 @@ import br.com.treinos.api.web.ValidacaoException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -37,6 +39,9 @@ import java.util.UUID;
  * Financeiro) e anamnese. Auditoria só com resumo fixo (sem nome, valor, e-mail nem link): {@code ALUNO_CRIADO},
  * {@code INSCRICAO_APROVADA}, e as do contrato ({@code CONTRATACAO_CRIADA}), da cobrança paga
  * ({@code PAGAMENTO_MANUAL_REGISTRADO}) e da anamnese ({@code ANAMNESE_ATRIBUIDA}), todas na mesma transação.
+ *
+ * <p>{@code TESTE}: sem contrato nem cobrança, o aluno acessa por N dias contando hoje ({@link PoliticaDeAcesso}). Com modelo
+ * de treino na oferta da inscrição (V248), a mesma transação entrega uma cópia ao aluno ({@link EntregaDaOferta}).
  */
 @Service
 public class AprovacaoDaInscricao {
@@ -51,12 +56,19 @@ public class AprovacaoDaInscricao {
     private final ConsultoriaRepository consultorias;
     private final Auditoria auditoria;
     private final PagamentosProperties pagamentos;
+    private final OfertaDeInscricaoService ofertas;
+    private final EntregaDaOferta entrega;
+    private final PoliticaDeAcesso politica;
 
-    public AprovacaoDaInscricao(InscricaoRepository inscricoes, InscricaoService base, HistoricoDaInscricao historico,
+    AprovacaoDaInscricao(InscricaoRepository inscricoes, InscricaoService base, HistoricoDaInscricao historico,
                                 AnamneseService anamneses, QuestionarioService questionarios,
                                 ContratacaoDaAprovacao contratacoes, CobrancaOnlineDaInscricao cobrancaOnline,
                                 ConsultoriaRepository consultorias, Auditoria auditoria,
-                                PagamentosProperties pagamentos) {
+                                PagamentosProperties pagamentos, OfertaDeInscricaoService ofertas, EntregaDaOferta entrega,
+                                PoliticaDeAcesso politica) {
+        this.ofertas = ofertas;
+        this.entrega = entrega;
+        this.politica = politica;
         this.inscricoes = inscricoes;
         this.base = base;
         this.historico = historico;
@@ -74,8 +86,10 @@ public class AprovacaoDaInscricao {
         ModoFinanceiro modo = r.modoFinanceiro();
         boolean pagoAgora = modo == ModoFinanceiro.PAGO_AGORA;
         boolean cortesia = modo == ModoFinanceiro.CORTESIA;
-        // Cortesia não cobra: plano e valor do corpo são ignorados (a tela pode ter deixado o plano da inscrição preenchido).
-        UUID planoId = cortesia ? null : r.planoComercialId();
+        boolean teste = modo == ModoFinanceiro.TESTE;
+        boolean semCobrar = cortesia || teste;
+        // Cortesia e teste não cobram: plano e valor do corpo são ignorados (a tela pode ter deixado o plano preenchido).
+        UUID planoId = semCobrar ? null : r.planoComercialId();
         UUID questionarioId = r.anamneseQuestionarioId();
 
         if (pagoAgora || planoId != null) {
@@ -97,11 +111,21 @@ public class AprovacaoDaInscricao {
         InscricaoService.exigirNaoAceita(i);
         InscricaoService.exigirVersao(i, r.versao());
         boolean pagoOnline = i.getPagamento() == PagamentoInscricao.PAGO_ONLINE;
-        if ((cortesia && i.getPagamento().confirmado()) || (pagoOnline && !pagoAgora)) {
+        if ((semCobrar && i.getPagamento().confirmado()) || (pagoOnline && !pagoAgora)) {
             throw new ConflictException("O pagamento desta inscrição já foi confirmado; escolha outra opção.",
                     "PAGAMENTO_JA_CONFIRMADO");
         }
         if (questionarioId != null) questionarios.exigirAnamneseUsavel(questionarioId);
+        OfertaDeInscricao oferta = ofertas.daInscricao(i);
+        Integer diasDeTeste = !teste ? null : r.diasDeTeste() != null ? r.diasDeTeste()
+                : oferta == null ? null : oferta.getDiasDeTeste();
+        if (teste && diasDeTeste == null) {
+            throw new ValidacaoException("Confira os dados da aprovação.", "APROVACAO_INVALIDA",
+                    List.of(new FieldError("diasDeTeste", "Informe quantos dias dura o teste.")));
+        }
+        boolean temModelo = oferta != null && oferta.getModeloReceitaId() != null;
+        boolean entregar = temModelo && !Boolean.FALSE.equals(r.entregarTreino());
+        if (entregar) EntregaDaOferta.exigirPermissoes();
         String informado = Buscas.opcional(r.email());
         String email = informado != null ? informado : i.getEmail();
         InscricaoService.exigirEmailSemAluno(inscricoes, email);
@@ -120,7 +144,8 @@ public class AprovacaoDaInscricao {
         cobrancaOnline.cancelarAberto(i, usuarioId);
         inscricoes.saveAndFlush(i);
         historico.registrar(i, TipoEvento.ACEITA, de, SituacaoInscricao.ACEITA.name(),
-                cortesia ? "Aceita sem cobrança (cortesia)" : null, usuarioId);
+                cortesia ? "Aceita sem cobrança (cortesia)" : teste ? "Aceita em período de teste, sem cobrança" : null,
+                usuarioId);
         auditoria.registrarEvento("INSCRICAO_APROVADA", "INSCRICAO", i.getId(),
                 "Aprovou uma inscrição em um passo e cadastrou o aluno.");
 
@@ -139,8 +164,16 @@ public class AprovacaoDaInscricao {
             anamneseId = base.anamneseDasRespostas(i, aluno.id(), usuarioId);
         }
 
+        LocalDate acessoAte = null;
+        if (teste) {
+            // Hoje é o primeiro dia e o último é inclusivo.
+            acessoAte = PoliticaDeAcesso.hoje().plusDays(diasDeTeste - 1L);
+            politica.definir(TenantContext.get(), aluno.id(), acessoAte, PoliticaDeAcesso.Origem.TESTE);
+        }
+        String treino = !temModelo ? null : entregar ? entrega.entregar(oferta, aluno.id(), usuarioId) : "PENDENTE";
+
         boolean acessoLiberado = aluno.emailDeAcesso() != null;
         return new AprovacaoResponse(i.getId(), aluno.id(), i.getWhatsapp(), aluno.emailDeAcesso(), acessoLiberado,
-                email != null && !acessoLiberado, contratacaoId, anamneseId, anamneseLink, !acessoLiberado);
+                email != null && !acessoLiberado, contratacaoId, anamneseId, anamneseLink, !acessoLiberado, treino, acessoAte);
     }
 }

@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { ErgogenicoDaBiblioteca, ErgogenicoDaBibliotecaRequest } from '../src/api/tipos';
 import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Biblioteca › Outros (24/11): na lista, o título é o nome e, só se for outro (sem caixa nem acento), " / princípio
@@ -67,7 +68,7 @@ for (const [nome, largura, altura] of [['PC 1280', 1280, 900], ['celular 390', 3
       const categoria = folha.getByRole('button', { name: /^Categoria: / });
       const nomeDoItem = folha.getByRole('textbox', { name: 'Nome', exact: true });
       await expect(categoria).toHaveAccessibleName('Categoria: Sem categoria. Escolher.');
-      const [yCategoria, yNome] = await Promise.all([categoria.boundingBox(), nomeDoItem.boundingBox()]);
+      const [yCategoria, yNome] = await Promise.all([caixaParada(categoria), caixaParada(nomeDoItem)]);
       expect(yCategoria!.y).toBeGreaterThan(yNome!.y);
       await expect(folha.getByText(/Vazio fica em/)).toHaveCount(0);
 
@@ -123,8 +124,8 @@ for (const [nome, largura, altura] of [['PC 1280', 1280, 900], ['celular 390', 3
       await expect(folha.getByText('Observação (opcional)', { exact: true })).toHaveCount(0);
       const pares = [['Nome', 'Princípio ativo (opcional)'], ['Concentração (opcional)', 'Apresentação (opcional)']] as const;
       for (const [esquerda, direita] of pares) {
-        const a = (await folha.getByRole('textbox', { name: esquerda, exact: true }).boundingBox())!;
-        const b = (await folha.getByRole('textbox', { name: direita, exact: true }).boundingBox())!;
+        const a = (await caixaParada(folha.getByRole('textbox', { name: esquerda, exact: true })))!;
+        const b = (await caixaParada(folha.getByRole('textbox', { name: direita, exact: true })))!;
         if (largura < 768) expect(b.y).toBeGreaterThan(a.y + a.height);
         else {
           expect(Math.abs(b.y - a.y)).toBeLessThanOrEqual(1);

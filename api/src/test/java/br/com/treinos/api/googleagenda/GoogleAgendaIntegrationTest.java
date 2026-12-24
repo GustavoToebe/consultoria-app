@@ -25,6 +25,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -34,9 +35,9 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Google Agenda, só ida (V233), contra um Google de mentira local: ligar (state de uso único, do mesmo membro e
+ * Google Agenda, só ida (V233 e V235), contra um Google de mentira local: ligar (state de uso único, do mesmo membro e
  * consultoria), o que sai do app (só o tipo no título, nunca nome de aluno nem observação), criar, remarcar, cancelar,
- * excluir e anonimizar pela fila, reenvio quando o Google falha, acesso retirado, agenda apagada, desligar e membro
+ * excluir e anonimizar pela fila, evento pessoal e retorno de interessado, reenvio quando o Google falha, acesso retirado, agenda apagada, desligar e membro
  * desativado. Só dados fictícios; o job é chamado à mão.
  */
 @AutoConfigureMockMvc
@@ -191,7 +192,223 @@ class GoogleAgendaIntegrationTest extends AbstractIntegrationTest {
         banco.update("update google_agenda_conexao set proxima_tentativa = now() where consultoria_id = ?", consultoria);
     }
 
+    private static String hex(Object id) {
+        return id.toString().replace("-", "");
+    }
+
+    /** O último corpo gravado no Google para o item {@code id}. */
+    private JsonNode enviado(Object id) {
+        String marca = "\"id\":\"" + hex(id) + "\"";
+        return json.readTree(GOOGLE.chamadas.stream().filter(c -> c.corpo().contains(marca)).toList().getLast().corpo());
+    }
+
+    private static List<String> recorrencia(JsonNode evento) {
+        List<String> linhas = new ArrayList<>();
+        evento.path("recurrence").forEach(l -> linhas.add(l.asString()));
+        return linhas;
+    }
+
+    private String agendaPessoal() throws Exception {
+        return api.post("/agenda/agendas", admin, Map.of("nome", "Pessoal", "cor", "AZUL"), 200).path("id").asString();
+    }
+
+    private Map<String, Object> pedidoDeEvento(String agendaPessoal, LocalDate data, String hora, String titulo) {
+        Map<String, Object> corpo = new HashMap<>();
+        corpo.put("agendaId", agendaPessoal);
+        corpo.put("titulo", titulo);
+        corpo.put("descricao", OBSERVACAO);
+        corpo.put("local", "Sala 3");
+        corpo.put("data", data.toString());
+        corpo.put("diaInteiro", hora == null);
+        if (hora != null) {
+            corpo.put("hora", hora);
+            corpo.put("duracaoMinutos", 60);
+        }
+        return corpo;
+    }
+
+    private JsonNode alterarOcorrencia(JsonNode serie, Map<String, Object> corpo, LocalDate ocorrencia) throws Exception {
+        String id = serie.path("id").asString();
+        corpo.put("versao", api.get("/agenda/eventos/" + id, admin, 200).path("versao").asLong());
+        return api.put("/agenda/eventos/" + id + "?escopo=ESTA&ocorrencia=" + ocorrencia, admin, corpo, 200);
+    }
+
+    private void excluirEvento(JsonNode evento, String escopo, LocalDate ocorrencia) throws Exception {
+        String id = evento.path("id").asString();
+        long versao = api.get("/agenda/eventos/" + id, admin, 200).path("versao").asLong();
+        api.delete("/agenda/eventos/" + id + "?versao=" + versao + "&escopo=" + escopo
+                + (ocorrencia == null ? "" : "&ocorrencia=" + ocorrencia), admin, 204);
+    }
+
+    private Object excecao(JsonNode serie, LocalDate dia) {
+        return banco.queryForObject("select id from evento_agenda_excecao where evento_id = ?::uuid and data_original = ?",
+                UUID.class, serie.path("id").asString(), dia);
+    }
+
     // ---- testes ----
+
+    @Test
+    void eventoPessoalVaiComoCompromissoComARegraDaSerieENuncaOTitulo() throws Exception {
+        LocalDate dia = LocalDate.now(Fuso.BRASILIA).plusDays(10);
+        String pessoal = agendaPessoal();
+        Map<String, Object> semanal = pedidoDeEvento(pessoal, dia, "09:00", "Dentista fictício");
+        semanal.put("repeticao", Map.of("tipo", "SEMANAL", "diasDaSemana", List.of(dia.getDayOfWeek().name()), "vezes", 4));
+        JsonNode serie = api.post("/agenda/eventos", admin, semanal, 200);
+        JsonNode inteiro = api.post("/agenda/eventos", admin, pedidoDeEvento(pessoal, dia.plusDays(1), null, "Folga fictícia"),
+                200);
+        api.post("/agenda/eventos", admin, pedidoDeEvento(pessoal, dia.minusDays(20), "08:00", "Passado fictício"), 200);
+
+        String agenda = conectar(admin);
+        job.rodar();
+
+        String daSerie = agenda + "/" + hex(serie.path("id").asString());
+        String doInteiro = agenda + "/" + hex(inteiro.path("id").asString());
+        assertThat(GOOGLE.eventos).containsExactlyInAnyOrder(daSerie, doInteiro);
+        String byday = dia.getDayOfWeek().name().substring(0, 2);
+        JsonNode enviada = enviado(serie.path("id").asString());
+        assertThat(enviada.path("summary").asString()).isEqualTo("Compromisso");
+        assertThat(enviada.path("location").asString()).isEqualTo("Sala 3");
+        assertThat(enviada.has("description")).isFalse();
+        assertThat(enviada.path("start").path("dateTime").asString()).isEqualTo(dia + "T09:00:00-03:00");
+        assertThat(enviada.path("start").path("timeZone").asString()).isEqualTo("America/Sao_Paulo");
+        assertThat(recorrencia(enviada)).containsExactly("RRULE:FREQ=WEEKLY;BYDAY=" + byday + ";COUNT=4");
+        JsonNode diaTodo = enviado(inteiro.path("id").asString());
+        assertThat(diaTodo.path("start").path("date").asString()).isEqualTo(dia.plusDays(1).toString());
+        assertThat(diaTodo.path("end").path("date").asString()).isEqualTo(dia.plusDays(2).toString());
+        assertThat(diaTodo.has("recurrence")).isFalse();
+
+        // Remarcada: sai da série e vai à parte. Excluída: só data de exceção. Só o título mudado: nada muda no Google.
+        LocalDate remarcada = dia.plusWeeks(1);
+        alterarOcorrencia(serie, pedidoDeEvento(pessoal, remarcada, "14:00", "Dentista fictício"), remarcada);
+        excluirEvento(serie, "ESTA", dia.plusWeeks(2));
+        alterarOcorrencia(serie, pedidoDeEvento(pessoal, dia.plusWeeks(3), "09:00", "Outro título fictício"), dia.plusWeeks(3));
+        job.rodar();
+        Object excecao = excecao(serie, remarcada);
+        assertThat(GOOGLE.eventos).containsExactlyInAnyOrder(daSerie, doInteiro, agenda + "/" + hex(excecao));
+        assertThat(recorrencia(enviado(serie.path("id").asString()))).hasSize(3).contains(
+                "EXDATE;TZID=America/Sao_Paulo:" + remarcada.format(DateTimeFormatter.BASIC_ISO_DATE) + "T090000",
+                "EXDATE;TZID=America/Sao_Paulo:" + dia.plusWeeks(2).format(DateTimeFormatter.BASIC_ISO_DATE) + "T090000");
+        assertThat(enviado(excecao).path("summary").asString()).isEqualTo("Compromisso");
+        assertThat(enviado(excecao).path("start").path("dateTime").asString()).isEqualTo(remarcada + "T14:00:00-03:00");
+
+        excluirEvento(serie, "TODAS", null);
+        job.rodar();
+        assertThat(GOOGLE.eventos).containsExactly(doInteiro);
+
+        // Excluir a agenda pessoal leva os eventos (cascade) e tira do Google.
+        api.delete("/agenda/agendas/" + pessoal + "?versao=" + api.get("/agenda/agendas", admin, 200).get(0).path("versao")
+                .asLong(), admin, 204);
+        job.rodar();
+        assertThat(GOOGLE.eventos).isEmpty();
+        assertThat(naFila(admin)).isZero();
+        assertThat(GOOGLE.chamadas).allSatisfy(chamada -> assertThat(chamada.corpo())
+                .doesNotContain("fictíci", "Dentista", "Folga", "Observa", "attendees"));
+    }
+
+    @Test
+    void serieComOPrimeiroDiaExcluidoEORestoCortadoSaiDoGoogle() throws Exception {
+        LocalDate dia = LocalDate.now(Fuso.BRASILIA).plusDays(10);
+        String agenda = conectar(admin);
+        Map<String, Object> diaria = pedidoDeEvento(agendaPessoal(), dia, "09:00", "Série fictícia");
+        diaria.put("repeticao", Map.of("tipo", "DIARIA"));
+        JsonNode serie = api.post("/agenda/eventos", admin, diaria, 200);
+        job.rodar();
+        assertThat(GOOGLE.eventos).containsExactly(agenda + "/" + hex(serie.path("id").asString()));
+
+        excluirEvento(serie, "ESTA", dia);
+        excluirEvento(serie, "SEGUINTES", dia.plusDays(1));
+        job.rodar();
+
+        assertThat(GOOGLE.eventos).isEmpty();
+        assertThat(naFila(admin)).isZero();
+    }
+
+    @Test
+    void serieComTodasAsOcorrenciasRemarcadasSaiDoGoogleEAsRemarcadasFicam() throws Exception {
+        LocalDate dia = LocalDate.now(Fuso.BRASILIA).plusDays(10);
+        String agenda = conectar(admin);
+        String pessoal = agendaPessoal();
+        Map<String, Object> duas = pedidoDeEvento(pessoal, dia, "09:00", "Série fictícia");
+        duas.put("repeticao", Map.of("tipo", "DIARIA", "vezes", 2));
+        JsonNode serie = api.post("/agenda/eventos", admin, duas, 200);
+        job.rodar();
+
+        for (LocalDate d : List.of(dia, dia.plusDays(1))) {
+            alterarOcorrencia(serie, pedidoDeEvento(pessoal, d, "14:00", "Série fictícia"), d);
+        }
+        job.rodar();
+
+        assertThat(GOOGLE.eventos).containsExactlyInAnyOrder(agenda + "/" + hex(excecao(serie, dia)),
+                agenda + "/" + hex(excecao(serie, dia.plusDays(1))));
+        assertThat(naFila(admin)).isZero();
+    }
+
+    @Test
+    void retornoDeInteressadoVaiComoDiaInteiroParaOResponsavelSoEnquantoEstiverPendente() throws Exception {
+        LocalDate dia = LocalDate.now(Fuso.BRASILIA).plusDays(10);
+        JsonNode inscricao = api.post("/inscricoes", admin, Map.of("pedidoId", UUID.randomUUID().toString(),
+                "nome", "Interessada Inventada", "whatsapp", "11987654321"), 201);
+        String id = inscricao.path("id").asString();
+        api.post("/inscricoes/" + id + "/retornos", admin, Map.of("descricao", "Ligar para Zuleica", "data",
+                dia.toString()), 200);
+        JsonNode marcado = api.post("/inscricoes/" + id + "/retornos", admin, Map.of("descricao", "Ligar para Zuleica",
+                "data", dia.toString(), "responsavelId", usuarioId(admin)), 200);
+        JsonNode retorno = null;
+        for (JsonNode r : marcado.path("retornos")) {
+            if (!r.path("responsavelId").isNull()) {
+                retorno = r;
+            }
+        }
+        String retornoId = retorno.path("id").asString();
+
+        String agenda = conectar(admin);
+        job.rodar();
+
+        String noGoogle = agenda + "/" + hex(retornoId);
+        assertThat(GOOGLE.eventos).as("o retorno sem responsável não vai").containsExactly(noGoogle);
+        JsonNode enviada = enviado(retornoId);
+        assertThat(enviada.path("summary").asString()).isEqualTo("Retorno");
+        assertThat(enviada.path("start").path("date").asString()).isEqualTo(dia.toString());
+        assertThat(enviada.path("end").path("date").asString()).isEqualTo(dia.plusDays(1).toString());
+        assertThat(enviada.has("location")).isFalse();
+        assertThat(enviada.has("description")).isFalse();
+
+        JsonNode membro = outroMembro();
+        JsonNode trocado = api.put("/inscricoes/retornos/" + retornoId, admin, Map.of("descricao", "Ligar", "data",
+                dia.toString(), "responsavelId", usuarioId(membro), "versao", retorno.path("versao").asLong()), 200);
+        job.rodar();
+        assertThat(GOOGLE.eventos).isEmpty();
+        api.put("/inscricoes/retornos/" + retornoId, admin, Map.of("descricao", "Ligar", "data", dia.toString(),
+                "responsavelId", usuarioId(admin), "versao", versaoDoRetorno(trocado, retornoId)), 200);
+        job.rodar();
+        assertThat(GOOGLE.eventos).containsExactly(noGoogle);
+
+        JsonNode encerrada = api.post("/inscricoes/" + id + "/encerrar", admin, Map.of("situacao", "RECUSADA", "motivo",
+                "PRECO", "versao", api.get("/inscricoes/" + id, admin, 200).path("versao").asLong()), 200);
+        job.rodar();
+        assertThat(GOOGLE.eventos).isEmpty();
+        JsonNode reaberta = api.post("/inscricoes/" + id + "/reabrir", admin, Map.of("motivo", "Voltou.", "versao",
+                encerrada.path("versao").asLong()), 200);
+        job.rodar();
+        assertThat(GOOGLE.eventos).containsExactly(noGoogle);
+
+        api.post("/inscricoes/retornos/" + retornoId + "/concluir", admin,
+                Map.of("versao", versaoDoRetorno(reaberta, retornoId)), 200);
+        job.rodar();
+        assertThat(GOOGLE.eventos).isEmpty();
+        assertThat(naFila(admin)).isZero();
+        assertThat(GOOGLE.chamadas).allSatisfy(chamada -> assertThat(chamada.corpo())
+                .doesNotContain("Zuleica", "Interessada", "Ligar", "11987654321", "attendees"));
+    }
+
+    private static long versaoDoRetorno(JsonNode detalhe, String retornoId) {
+        for (JsonNode r : detalhe.path("retornos")) {
+            if (r.path("id").asString().equals(retornoId)) {
+                return r.path("versao").asLong();
+            }
+        }
+        throw new AssertionError("Retorno ausente do detalhe.");
+    }
 
     @Test
     void conectarCopiaOsFuturosSoComOTipoNoTituloEGuardaOTokenCifrado(CapturedOutput saida) throws Exception {

@@ -10,7 +10,7 @@ import java.util.Map;
 
 /**
  * Os vinte perímetros, na unidade da linha ({@link Unidade}). Nulo = não medido (nunca zero). São as colunas da avaliação e da
- * coleta (V245/V246) e o {@code medidas} do JSON. Espelho em {@code app/src/dominio/avaliacaoFisica.ts}. Dado sensível: nunca em log.
+ * coleta (V330/V331) e o {@code medidas} do JSON. Espelho em {@code app/src/dominio/avaliacaoFisica.ts}. Dado sensível: nunca em log.
  */
 @Embeddable
 public record Medidas(

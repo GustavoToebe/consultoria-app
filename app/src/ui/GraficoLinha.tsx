@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, type DimensionValue, type LayoutChangeEvent } from 'react-native';
 import Svg, { Circle, G, Line, Path, Rect, Text as SvgTexto } from 'react-native-svg';
 
 import { faixasSobrePontos, type FaixaDoGrafico } from '../dominio/cicloMenstrual';
@@ -72,6 +72,8 @@ function areaDeToque(ordenados: CentroDoPonto[], i: number) {
 
 const ALTURA_BASE = 240;
 const MARGEM_BASE = { topo: 14, base: 24, esq: 58, dir: 18 };
+/** `preencher`: respiro acima e abaixo do desenho na altura mínima (as datas ficam numa faixa própria, embaixo). */
+const RESPIRO_AO_PREENCHER = 6;
 const LARGURA_DICA = 120;
 /** Balão com mais de uma linha (texto da tela ou duas séries): cabe "01/09/2026 · 87,0 cm" e a referência. */
 const LARGURA_DICA_LARGA = 208;
@@ -102,7 +104,7 @@ const LINHA_B_POR_CIMA = 2;
 export function GraficoLinha({
   pontos, unidade, descricao, semUltimo, faixas, escala, cor, larguraInicial = 0,
   segmentos = 'suaves', semArea, serieB, rotuloA, textoDaDica, faladoDaDica, corDoPonto, legendaDaEscala, destacarUltimo, deslocamentoDoPonto,
-  estiloDaSerieB = 'tracejada', legendaNoTopo, aoLadoDaLegenda, rotuloDoPonto, linhasNaData,
+  estiloDaSerieB = 'tracejada', legendaNoTopo, aoLadoDaLegenda, rotuloDoPonto, linhasNaData, preencher,
 }: {
   pontos: PontoGrafico[]; unidade: string; descricao: string; semUltimo?: boolean; faixas?: FaixaDoGrafico[];
   /** Cor da série (curva, área e pontos), com contraste de 3:1 sobre a superfície do cartão. Sem ela, a cor do texto. */
@@ -151,6 +153,12 @@ export function GraficoLinha({
   rotuloDoPonto?: (ponto: PontoGrafico, indice: number) => { texto: string; marca?: string };
   /** Linhas verticais finas numa data dentro do gráfico (a pasta que mudou). Só com data em todo ponto; quem chama diz em texto o que são. */
   linhasNaData?: readonly { data: string }[];
+  /**
+   * O gráfico cresce até a base de quem o contém (a lista ao lado, no cartão Peso), nunca menor que a altura de sempre. A
+   * altura vem do layout: a vertical inteira vai em % da caixa, sem medir. Só para uma série em segmentos retos, sem área
+   * nem `rotuloDoPonto` (caminho de SVG não aceita %).
+   */
+  preencher?: boolean;
 }) {
   const { cores, fatorTexto } = useTema();
   const linha = cor ?? cores.texto;
@@ -161,8 +169,17 @@ export function GraficoLinha({
   // Em cima do ponto, uma linha para a `marca` e outra para o texto: a margem do topo cresce para o ponto mais alto não cortar.
   const linhaDoRotulo = fonte + 4;
   const linhasDeRotulo = rotulos.some((r) => r.marca) ? 2 : rotulos.length ? 1 : 0;
-  const MARGEM = { ...MARGEM_BASE, topo: MARGEM_BASE.topo + linhasDeRotulo * linhaDoRotulo, base: escalar(MARGEM_BASE.base, fatorEixo), esq: escalar(MARGEM_BASE.esq, fatorEixo) };
-  const ALTURA = ALTURA_BASE + (MARGEM.base - MARGEM_BASE.base) + (MARGEM.topo - MARGEM_BASE.topo);
+  const faixaDasDatas = escalar(MARGEM_BASE.base, fatorEixo);
+  const MARGEM = {
+    ...MARGEM_BASE, esq: escalar(MARGEM_BASE.esq, fatorEixo),
+    topo: preencher ? RESPIRO_AO_PREENCHER : MARGEM_BASE.topo + linhasDeRotulo * linhaDoRotulo,
+    base: preencher ? RESPIRO_AO_PREENCHER : faixaDasDatas,
+  };
+  // Ao preencher, é a altura mínima do desenho, sem a faixa das datas.
+  const ALTURA = preencher ? ALTURA_BASE - MARGEM_BASE.base : ALTURA_BASE + (MARGEM.base - MARGEM_BASE.base) + (MARGEM.topo - MARGEM_BASE.topo);
+  const pct = (px: number) => `${(px / ALTURA) * 100}%` as const;
+  /** Toda vertical do desenho passa por aqui: px na altura fixa, % da caixa ao preencher. */
+  const v = (px: number) => (preencher ? pct(px) : px);
   const [largura, setLargura] = useState(larguraInicial);
   const [ativo, setAtivo] = useState<string | null>(null);
   const [medida, setMedida] = useState<{ texto: string; altura: number } | null>(null);
@@ -248,6 +265,10 @@ export function GraficoLinha({
   const cabeAcima = cyAtivo - alturaDica - ESPACO_DICA >= MARGEM_SEGURA;
   const dicaTop = cabeAcima ? cyAtivo - alturaDica - ESPACO_DICA : cyAtivo + ESPACO_DICA;
 
+  // Ao preencher, `cabeAcima` vale pela altura mínima: numa caixa maior só sobra mais espaço.
+  const verticalDaDica: { top?: DimensionValue; bottom?: DimensionValue; marginTop?: number; marginBottom?: number } = !preencher ? { top: dicaTop }
+    : cabeAcima ? { bottom: pct(ALTURA - cyAtivo), marginBottom: ESPACO_DICA } : { top: pct(cyAtivo), marginTop: ESPACO_DICA };
+
   const fecharSeFor = (chave: string) => setAtivo((a) => (a === chave ? null : a));
   const teclar = (posicao: number) => (e: { key: string; preventDefault?: () => void; stopPropagation?: () => void }) => {
     if (e.key === 'Escape') {
@@ -287,10 +308,10 @@ export function GraficoLinha({
     }
     return (
       <G key={`${s}${p.rotulo}${i}`}>
-        {selecionado ? <Circle cx={cx} cy={y(p.valor)} r={10} fill={corDaSerie} fillOpacity={0.18} /> : null}
+        {selecionado ? <Circle cx={cx} cy={v(y(p.valor))} r={10} fill={corDaSerie} fillOpacity={0.18} /> : null}
         <Circle
           cx={cx}
-          cy={y(p.valor)}
+          cy={v(y(p.valor))}
           r={selecionado ? 6 : destacado ? 5.5 : 4}
           fill={miolo}
           stroke={vazado ? corDaSerie : cores.superficie}
@@ -322,33 +343,43 @@ export function GraficoLinha({
     </View>
   ) : null;
 
+  const datas = datasDoEixo.map((d, i) =>
+    i % passoRotulo === 0 || i === datasDoEixo.length - 1 ? (
+      <SvgTexto key={`r${i}`} x={d.x} y={(preencher ? faixaDasDatas : ALTURA) - 6} fontSize={fonte} fill={cores.textoSuave} textAnchor="middle">
+        {d.rotulo}
+      </SvgTexto>
+    ) : null,
+  );
+
   return (
-    <View onLayout={aoMedir} style={{ gap: espaco(0.5) }}>
+    <View onLayout={aoMedir} style={[{ gap: espaco(0.5) }, preencher ? estilos.preencher : null]}>
       {legendaNoTopo === 'direita' ? (
         legenda || aoLadoDaLegenda ? <View testID="legenda-do-grafico" style={estilos.topoADireita}>{aoLadoDaLegenda}{legenda}</View> : null
       ) : legendaNoTopo ? legenda : null}
       {largura > 0 ? (
-        <View style={{ position: 'relative', width: w, height: ALTURA }}>
+        <View style={[{ position: 'relative', width: w }, preencher ? [estilos.preencher, { minHeight: ALTURA }] : { height: ALTURA }]}>
           {/* Só o desenho é a imagem: os pontos ficam fora dela para o leitor de tela e o teclado chegarem neles. */}
-          <View accessible accessibilityRole="image" accessibilityLabel={descricao}>
-            <Svg width={w} height={ALTURA} aria-hidden>
+          <View accessible accessibilityRole="image" accessibilityLabel={descricao} style={preencher ? StyleSheet.absoluteFill : null}>
+            <Svg width={w} height={preencher ? '100%' : ALTURA} aria-hidden>
               {bandas.map((f) => (
-                <Rect key={`${f.rotulo}${f.de}`} x={Math.max(MARGEM.esq, x(f.de) - meio)} y={MARGEM.topo}
+                <Rect key={`${f.rotulo}${f.de}`} x={Math.max(MARGEM.esq, x(f.de) - meio)} y={v(MARGEM.topo)}
                   width={Math.max(4, Math.min(w - MARGEM.dir, x(f.ate) + meio) - Math.max(MARGEM.esq, x(f.de) - meio))}
-                  height={areaH} fill={f.tom} fillOpacity={0.45} />
+                  height={v(areaH)} fill={f.tom} fillOpacity={0.45} />
               ))}
               {marcas.map((m) => (
-                <Line key={m} x1={MARGEM.esq} x2={w - MARGEM.dir} y1={y(m)} y2={y(m)} stroke={cores.borda} strokeWidth={1} />
+                <Line key={m} x1={MARGEM.esq} x2={w - MARGEM.dir} y1={v(y(m))} y2={v(y(m))} stroke={cores.borda} strokeWidth={1} />
               ))}
               {marcas.map((m) => (
-                <SvgTexto key={`t${m}`} x={MARGEM.esq - 6} y={y(m) + 4} fontSize={fonte} fill={cores.textoSuave} textAnchor="end">
+                <SvgTexto key={`t${m}`} x={MARGEM.esq - 6} y={preencher ? v(y(m)) : y(m) + 4} dy={preencher ? 4 : undefined} fontSize={fonte} fill={cores.textoSuave} textAnchor="end">
                   {formato(m)} {unidade}
                 </SvgTexto>
               ))}
               {semArea ? null : (
                 <Path d={`${curva}L${x(pontos.length - 1)},${y(min)}L${x(0)},${y(min)}Z`} fill={linha} fillOpacity={0.08} />
               )}
-              <Path d={curva} fill="none" stroke={linha} strokeWidth={comDuas && quadrado ? LINHA_SOB_B : 2.5} strokeLinejoin="round" strokeLinecap="round" />
+              {preencher ? pontos.slice(1).map((p, i) => (
+                <Line key={`s${i}`} x1={x(i)} y1={v(y(pontos[i].valor))} x2={x(i + 1)} y2={v(y(p.valor))} stroke={linha} strokeWidth={2.5} strokeLinecap="round" />
+              )) : <Path d={curva} fill="none" stroke={linha} strokeWidth={comDuas && quadrado ? LINHA_SOB_B : 2.5} strokeLinejoin="round" strokeLinecap="round" />}
               {serieB && pontosB.length > 0 ? (
                 <Path d={curvaB} fill="none" stroke={serieB.cor} strokeWidth={quadrado ? LINHA_B_POR_CIMA : 2.5}
                   strokeDasharray={quadrado ? undefined : TRACEJADO} strokeLinejoin="round" strokeLinecap={quadrado ? 'round' : undefined} />
@@ -357,8 +388,8 @@ export function GraficoLinha({
                 <Line
                   x1={atual.cx}
                   x2={atual.cx}
-                  y1={MARGEM.topo}
-                  y2={ALTURA - MARGEM.base}
+                  y1={v(MARGEM.topo)}
+                  y2={v(ALTURA - MARGEM.base)}
                   stroke={cores.divisor}
                   strokeWidth={1}
                   strokeDasharray="3 3"
@@ -378,13 +409,7 @@ export function GraficoLinha({
                   </G>
                 );
               })}
-              {datasDoEixo.map((d, i) =>
-                i % passoRotulo === 0 || i === datasDoEixo.length - 1 ? (
-                  <SvgTexto key={`r${i}`} x={d.x} y={ALTURA - 6} fontSize={fonte} fill={cores.textoSuave} textAnchor="middle">
-                    {d.rotulo}
-                  </SvgTexto>
-                ) : null,
-              )}
+              {preencher ? null : datas}
             </Svg>
           </View>
           {alvos.map((a, posicao) => (
@@ -404,6 +429,7 @@ export function GraficoLinha({
               style={{
                 position: 'absolute',
                 ...areasDeToque[posicao],
+                ...(preencher ? { top: pct(a.cy), marginTop: areasDeToque[posicao].top - a.cy } : null),
                 borderRadius: Math.min(areasDeToque[posicao].width, areasDeToque[posicao].height) / 2,
                 cursor: 'pointer',
               }}
@@ -423,7 +449,7 @@ export function GraficoLinha({
                   backgroundColor: cores.superficie,
                   borderColor: cores.borda,
                   left: dicaLeft,
-                  top: dicaTop,
+                  ...verticalDaDica,
                 },
               ]}
             >
@@ -447,8 +473,9 @@ export function GraficoLinha({
           ) : null}
         </View>
       ) : (
-        <View style={{ height: ALTURA }} />
+        <View style={preencher ? [estilos.preencher, { minHeight: ALTURA + faixaDasDatas }] : { height: ALTURA }} />
       )}
+      {preencher && largura > 0 ? <Svg width={w} height={faixaDasDatas} aria-hidden>{datas}</Svg> : null}
       {/* O ponto que mudou é anunciado; os valores continuam na tabela da tela, nunca só aqui. */}
       <Texto style={estilos.soParaLeitor} accessibilityLiveRegion="polite">
         {faladoJunto}
@@ -475,6 +502,7 @@ export function GraficoLinha({
 }
 
 const estilos = StyleSheet.create({
+  preencher: { flexGrow: 1 },
   dica: {
     position: 'absolute',
     paddingHorizontal: espaco(1),

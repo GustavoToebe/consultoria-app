@@ -52,9 +52,10 @@ export function ColetaDaFicha({ alunoId, coleta, avaliacoes, podeGravar, aoMudar
     setOcupado(true);
     gerarConviteDeColeta(coleta.id).then(setLink, falhou).finally(() => setOcupado(false));
   };
-  const copiar = () => {
+  // Recebe o texto: `link!.link` aqui dentro o React Compiler leva para o render, com `link` nulo (tela branca).
+  const copiar = (texto: string) => {
     const recusada = () => avisar('Não deu para copiar. Selecione o link e copie.', 'perigo');
-    Clipboard.setStringAsync(link!.link).then((ok) => (ok === false ? recusada() : avisar('Link copiado.', 'sucesso')), recusada);
+    Clipboard.setStringAsync(texto).then((ok) => (ok === false ? recusada() : avisar('Link copiado.', 'sucesso')), recusada);
   };
 
   return (
@@ -83,7 +84,7 @@ export function ColetaDaFicha({ alunoId, coleta, avaliacoes, podeGravar, aoMudar
       {link && !enviada ? (
         <View style={estilos.convite}>
           <Texto selectable numberOfLines={2} variante="pequeno">{link.link}</Texto>
-          <Botao rotulo="Copiar link" tipo="secundario" tamanho="pequeno" Icone={Copy} style={estilos.aoComeco} aoTocar={copiar} />
+          <Botao rotulo="Copiar link" tipo="secundario" tamanho="pequeno" Icone={Copy} style={estilos.aoComeco} aoTocar={() => copiar(link.link)} />
           <Texto variante="pequeno">
             {`Vale uma vez, até ${dataParaTela(link.expiraEm.slice(0, 10))}. Quem abrir confirma a identidade e não vê o histórico. O link só aparece agora.`}
           </Texto>
@@ -201,7 +202,7 @@ const estilos = StyleSheet.create({
   data: { width: 200, maxWidth: '100%' },
   tabela: { borderTopWidth: 1, borderBottomWidth: 1 },
   linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), paddingVertical: espaco(1), minHeight: 44 },
-  nome: { flex: 2, minWidth: 0 },
+  nome: { flex: 1.3, minWidth: 0 },
   numero: { flex: 1, minWidth: 0, alignItems: 'flex-end' },
   forte: { fontFamily: fontes.semi },
   observacao: { gap: espaco(0.25) },

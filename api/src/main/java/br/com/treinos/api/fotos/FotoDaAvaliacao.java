@@ -14,7 +14,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Foto de uma vista da avaliação física ou da coleta que o aluno está respondendo (dado sensível, LGPD; V246). Ao incorporar a
+ * Foto de uma vista da avaliação física ou da coleta que o aluno está respondendo (dado sensível, LGPD; V331). Ao incorporar a
  * coleta, a mesma linha passa a apontar a avaliação. O arquivo fica no bucket privado ({@link ChaveDeFoto}); nunca em log.
  */
 @Entity

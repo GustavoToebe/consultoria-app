@@ -1,4 +1,6 @@
-import type { FotoDaLinha } from '../api/tipos';
+import type { Fonte, FotoDaLinha } from '../api/tipos';
+import { textoSobre } from '../tema/tokens';
+import { ALTURAS, escreveNaFonte, larguraDoTexto, LARGURA_DA_ARTE, limparTexto, type Arte, type ElementoDaArte, type FormatoDaArte, type Retangulo } from './arte';
 import type { AjusteDaFoto } from './enquadramento';
 import { dataCurta, dataParaTela } from './formatos';
 import { pesoComCasas } from './variacaoDoPeso';
@@ -7,35 +9,25 @@ export const MINIMO_DATAS = 2;
 export const MAXIMO_DATAS = 4;
 /** Teto de imagens do carrossel, o mesmo das perguntas de foto do questionário. */
 export const MAXIMO_IMAGENS = 6;
-export const LARGURA_IMAGEM = 1080;
-export const ALTURA_STORIES = 1920;
-export const ALTURA_FEED = 1350;
-export const ESPACO_IMAGEM = 8;
-export const MARGEM_LOGO = 24;
+/** O mesmo teto do servidor (`TituloDaComparacao`). */
+export const MAXIMO_TITULO = 40;
 
-export type FormatoDaImagem = 'STORIES' | 'FEED';
-export type FormatoComparacao = 'STORIES' | 'FEED' | 'AMBOS';
+export type FormatoComparacao = FormatoDaArte | 'TODOS';
+/** Cor do fundo da moldura: a da consultoria, quase preta ou branca. */
+export type MolduraDaImagem = 'MARCA' | 'ESCURA' | 'CLARA';
 
 export interface PedidoDeComparacao {
   formato: FormatoComparacao;
+  /** A logo; com moldura e sem logo, o nome da consultoria. */
   comLogo: boolean;
   imagens: { fotoIds: string[] }[];
   /** Enquadramento por foto (`dominio/enquadramento`); foto sem item, ou sem a lista, sai coberta e centralizada. */
   ajustes?: AjusteDaFoto[];
-}
-
-export interface RetanguloDaImagem {
-  x: number;
-  y: number;
-  largura: number;
-  altura: number;
-}
-
-export interface LayoutDaImagem {
-  largura: number;
-  altura: number;
-  fotos: RetanguloDaImagem[];
-  logo: RetanguloDaImagem | null;
+  /** Ausente = só as fotos, sem título. */
+  moldura?: MolduraDaImagem;
+  titulo?: string;
+  /** "Antes" e "Depois" pela data de cada foto, nas imagens de duas. */
+  etiquetas?: boolean;
 }
 
 export interface PosicaoDasFotos {
@@ -155,53 +147,207 @@ export function diasEntre(de: string, ate: string): number {
   return Math.round((Date.UTC(a2, m2 - 1, d2) - Date.UTC(a1, m1 - 1, d1)) / 86_400_000);
 }
 
-export function alturaDoFormato(formato: FormatoDaImagem): number {
-  return formato === 'FEED' ? ALTURA_FEED : ALTURA_STORIES;
-}
-
-/** Com os dois formatos, a prévia mostra o Stories. */
-export function formatoDaPrevia(formato: FormatoComparacao): FormatoDaImagem {
-  return formato === 'FEED' ? 'FEED' : 'STORIES';
-}
-
-/** ZIP quando há mais de uma imagem ou os dois formatos. */
+/** ZIP quando há mais de uma imagem ou todos os formatos. */
 export function comparacaoEmZip(formato: FormatoComparacao, imagens: number): boolean {
-  return imagens > 1 || formato === 'AMBOS';
+  return imagens > 1 || formato === 'TODOS';
 }
 
 export function nomeDaComparacao(formato: FormatoComparacao, imagens: number): string {
-  if (comparacaoEmZip(formato, imagens)) return 'comparacao.zip';
-  return formato === 'FEED' ? 'feed.jpg' : 'stories.jpg';
+  return comparacaoEmZip(formato, imagens) ? 'comparacao.zip' : `${formato.toLowerCase()}.jpg`;
 }
 
-/** Mesma conta de `LayoutDaComparacao` no servidor: 1080 px, Stories ou Feed, 8 px, logo a 30%. */
-export function layoutDaImagem(formato: FormatoDaImagem, quantidade: number, comLogo: boolean, logoLargura = 0, logoAltura = 0): LayoutDaImagem {
-  if (quantidade < 1 || quantidade > 4) throw new Error('A imagem usa de 1 a 4 fotos.');
-  const altura = alturaDoFormato(formato);
-  const tileLargura = Math.floor((LARGURA_IMAGEM - (quantidade - 1) * ESPACO_IMAGEM) / quantidade);
-  const usado = quantidade * tileLargura + (quantidade - 1) * ESPACO_IMAGEM;
-  const origemX = Math.floor((LARGURA_IMAGEM - usado) / 2);
-  const fotos: RetanguloDaImagem[] = [];
-  for (let i = 0; i < quantidade; i++) {
-    fotos.push({
-      x: origemX + i * (tileLargura + ESPACO_IMAGEM),
-      y: 0,
-      largura: tileLargura,
-      altura,
-    });
+/**
+ * Uma imagem por pose com foto nas duas datas (e uma por foto, na pose que tem várias), na ordem pedida: `esquerda` sai à esquerda.
+ */
+export function imagensPorPose(grupos: readonly PosicaoDasFotos[], esquerda: string, direita: string): ImagemDaComparacao[] {
+  if (esquerda === direita) return [];
+  return grupos.flatMap((g) => {
+    const pares = paresNaOrdem(g.fotos, esquerda, direita);
+    return pares.map((par, i) => ({ ...par, chave: `${g.chave}:${i}`, rotulo: pares.length > 1 ? `${g.rotulo}, ${i + 1}` : g.rotulo }));
+  }).slice(0, MAXIMO_IMAGENS);
+}
+
+/** Qual das duas fotos é a mais antiga (0 ou 1); `null` quando não são duas ou têm a mesma data: sem "Antes" e "Depois". */
+export function indiceDoAntes(fotos: readonly FotoDaLinha[]): 0 | 1 | null {
+  if (fotos.length !== 2 || fotos[0].data === fotos[1].data) return null;
+  return fotos[0].data < fotos[1].data ? 0 : 1;
+}
+
+export interface IntervaloDasFotos {
+  de: string;
+  ate: string;
+  dias: number;
+}
+
+/** Da foto mais antiga à mais nova, seja qual for a ordem na imagem; `null` com uma data só. */
+export function intervaloDas(fotos: readonly FotoDaLinha[]): IntervaloDasFotos | null {
+  const datas = datasDaPosicao(fotos);
+  if (datas.length < 2) return null;
+  const [de, ate] = primeiraEUltima(datas);
+  return { de, ate, dias: diasEntre(de, ate) };
+}
+
+/** Meses cheios entre as datas (mesmo dia do mês); `null` quando não fecha. */
+function mesesExatos({ de, ate }: IntervaloDasFotos): number | null {
+  const [a1, m1, d1] = de.split('-').map(Number);
+  const [a2, m2, d2] = ate.split('-').map(Number);
+  return d1 === d2 ? (a2 - a1) * 12 + m2 - m1 : null;
+}
+
+const contagem = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+
+/** Títulos prontos com o intervalo real das fotos: semanas e meses só quando fecham exatos. O primeiro é o que entra sozinho. */
+export function sugestoesDeTitulo(intervalo: IntervaloDasFotos | null): string[] {
+  if (!intervalo) return [];
+  const { dias } = intervalo;
+  const sugestoes = [`${contagem(dias, 'dia', 'dias')} de evolução`];
+  if (dias >= 14 && dias % 7 === 0) sugestoes.push(`${dias / 7} semanas de evolução`);
+  const meses = mesesExatos(intervalo);
+  if (meses) sugestoes.push(`${contagem(meses, 'mês', 'meses')} de evolução`);
+  return [...sugestoes, 'Antes e depois'];
+}
+
+/** O título fala de um tempo que não é o das fotos ("90 dias" em fotos com 62): só avisa, quem decide é o treinador. */
+export function tituloForaDoIntervalo(titulo: string, intervalo: IntervaloDasFotos | null): string | null {
+  const achado = /(\d+)\s*(dias?|semanas?|mes(?:es)?|anos?)(?![a-z])/.exec(rotuloNormalizado(titulo));
+  if (!achado || !intervalo) return null;
+  const n = Number(achado[1]);
+  const meses = mesesExatos(intervalo);
+  const certo = achado[2].startsWith('dia') ? n === intervalo.dias
+    : achado[2].startsWith('semana') ? n === Math.round(intervalo.dias / 7)
+      : achado[2].startsWith('mes') ? n === (meses ?? Math.round(intervalo.dias / 30.44))
+        : n === Math.round(intervalo.dias / 365.25);
+  return certo ? null : `Entre as fotos há ${contagem(intervalo.dias, 'dia', 'dias')}.`;
+}
+
+const MEDIDA = /%|(?<![a-z])(kgs?|kilos?|quilos?|quilogramas?|mg|grs?|gramas?|cms?|centimetros?|mm|milimetros?|metros?|polegadas?|lbs?|libras?|arrobas?|kcals?|cal|calorias?|litros?|imc|bf|por ?cento|percentual|porcentagem)(?![a-z])|\d ?[gml](?![a-z])/;
+/** O único número aceito: com a unidade de tempo ("90 dias", "12ª semana", "dia 90") ou como ano (19xx e 20xx). */
+const NUMERO_DE_TEMPO = /\d+[ºª]?[ -]?(dias?|semanas?|mes(es)?|anos?)(?![a-z])|(?<![a-z])(dia|semana|mes|ano) \d{1,3}(?!\d)|(?<!\d)(19|20)\d\d(?!\d)/g;
+
+/** Mesma regra de `TituloDaComparacao` no servidor, que ainda recusa o nome do aluno. `null` = pode. */
+export function problemaDoTitulo(titulo: string, fonte: Fonte): string | null {
+  const limpo = limparTexto(titulo);
+  if (limpo.length > MAXIMO_TITULO) return 'Use até 40 caracteres.';
+  if (!escreveNaFonte(limpo, fonte)) return 'Use só letras, números e pontuação: a fonte da imagem não tem emoji nem outros símbolos.';
+  const simples = rotuloNormalizado(limpo);
+  if (MEDIDA.test(simples)) return 'Tire o peso e as medidas: a imagem de divulgação não leva dado do aluno.';
+  if (/\p{N}/u.test(simples.replace(NUMERO_DE_TEMPO, ' '))) {
+    return 'Use número só para o tempo (90 dias, 3 meses) ou o ano (2026): a imagem de divulgação não leva dado do aluno.';
   }
-  let logo: RetanguloDaImagem | null = null;
-  if (comLogo && logoLargura > 0 && logoAltura > 0) {
-    const larguraLogo = Math.floor((LARGURA_IMAGEM * 30) / 100);
-    const alturaLogo = Math.max(1, Math.floor((logoAltura * larguraLogo) / logoLargura));
-    logo = {
-      x: Math.floor((LARGURA_IMAGEM - larguraLogo) / 2),
-      y: Math.max(0, altura - MARGEM_LOGO - alturaLogo),
-      largura: larguraLogo,
-      altura: alturaLogo,
-    };
+  return null;
+}
+
+/** O que vai em volta das fotos: as mesmas opções de `LayoutDaComparacao.Opcoes`. */
+export interface OpcoesDaArte {
+  /** `null` = só as fotos, sem título, com a logo por cima. */
+  moldura: MolduraDaImagem | null;
+  titulo: string | null;
+  /** `indiceDoAntes`; `null` = sem etiquetas. */
+  antes: 0 | 1 | null;
+  comMarca: boolean;
+  /** Medidas naturais da logo; 0 = sem logo (com moldura sai o nome da consultoria). */
+  logoLargura: number;
+  logoAltura: number;
+  nomeDaMarca: string;
+  corDaMarca: string;
+  fonteDaMarca: Fonte;
+}
+
+const ESPACO_SEM_MOLDURA = 8;
+const MARGEM_DA_LOGO = 24;
+const MARGEM = 40;
+const VAO = 12;
+/** No Stories, o Instagram cobre as pontas da tela: nada de texto nem logo antes daqui. */
+const RESERVA_DO_STORIES = 250;
+const PRETO = '#000000';
+const BRANCO = '#FFFFFF';
+const QUASE_PRETO = '#111111';
+
+interface MedidasComMoldura { topo: [number, number]; base: [number, number]; titulo: Retangulo; maximo: number; marca: Retangulo }
+/** `topo` e `base`: com o título ou a marca, e sem. */
+const COM_MOLDURA: Record<FormatoDaArte, MedidasComMoldura> = {
+  QUADRADO: {
+    topo: [148, MARGEM], base: [116, MARGEM], maximo: 84,
+    titulo: { x: 64, y: 24, largura: 952, altura: 108 }, marca: { x: 240, y: 984, largura: 600, altura: 76 },
+  },
+  FEED: {
+    topo: [188, MARGEM], base: [136, MARGEM], maximo: 100,
+    titulo: { x: 64, y: 32, largura: 952, altura: 132 }, marca: { x: 240, y: 1236, largura: 600, altura: 92 },
+  },
+  STORIES: {
+    topo: [440, RESERVA_DO_STORIES], base: [360, RESERVA_DO_STORIES], maximo: 124,
+    titulo: { x: 64, y: RESERVA_DO_STORIES, largura: 952, altura: 166 }, marca: { x: 240, y: 1584, largura: 600, altura: 86 },
+  },
+};
+
+/** Fundo e letra da moldura (cores do arquivo). */
+export function coresDaMoldura(moldura: MolduraDaImagem, corDaMarca: string): { fundo: string; texto: string } {
+  if (moldura === 'MARCA') return { fundo: corDaMarca, texto: textoSobre(corDaMarca) };
+  return moldura === 'ESCURA' ? { fundo: QUASE_PRETO, texto: BRANCO } : { fundo: BRANCO, texto: QUASE_PRETO };
+}
+
+/** De 1 a 4 fotos numa fileira só, dividindo a largura que sobra da margem. */
+function fileira(quantidade: number, margem: number, vao: number, y: number, altura: number): Retangulo[] {
+  const largura = Math.floor((LARGURA_DA_ARTE - 2 * margem - (quantidade - 1) * vao) / quantidade);
+  const inicio = Math.floor((LARGURA_DA_ARTE - quantidade * largura - (quantidade - 1) * vao) / 2);
+  return Array.from({ length: quantidade }, (_, i) => ({ x: inicio + i * (largura + vao), y, largura, altura }));
+}
+
+const elementosDasFotos = (lugares: readonly Retangulo[], raio: number): ElementoDaArte[] =>
+  lugares.map((lugar, indice) => ({ tipo: 'foto', lugar, raio, indice }));
+
+/** No alto da foto: embaixo cobririam os pés, e a logo sem moldura também fica lá. */
+function etiquetas(lugares: readonly Retangulo[], antes: 0 | 1 | null, reserva: number, cores: { fundo: string; texto: string }): ElementoDaArte[] {
+  if (antes === null || lugares.length !== 2) return [];
+  return lugares.flatMap((foto, i): ElementoDaArte[] => {
+    const texto = antes === i ? 'Antes' : 'Depois';
+    const lugar = { x: foto.x + 20, y: foto.y + Math.max(20, reserva), largura: Math.floor((larguraDoTexto(texto, 'TEXTO') * 30) / 1000) + 44, altura: 52 };
+    return [
+      { tipo: 'forma', lugar, cor: cores.fundo, raio: 26 },
+      { tipo: 'texto', lugar, texto, fonte: 'TEXTO', cor: cores.texto, maximo: 30, minimo: 30, linhas: 1 },
+    ];
+  });
+}
+
+/** A imagem de comparação: mesma conta de `LayoutDaComparacao.arte` no servidor (a prévia mostra o que o arquivo terá). */
+export function arteDaComparacao(formato: FormatoDaArte, quantidade: number, o: OpcoesDaArte): Arte {
+  if (quantidade < 1 || quantidade > MAXIMO_DATAS) throw new Error('A imagem usa de 1 a 4 fotos.');
+  const altura = ALTURAS[formato];
+  const temLogo = o.comMarca && o.logoLargura > 0 && o.logoAltura > 0;
+  if (!o.moldura) {
+    const lugares = fileira(quantidade, 0, ESPACO_SEM_MOLDURA, 0, altura);
+    const elementos = [
+      ...elementosDasFotos(lugares, 0),
+      ...etiquetas(lugares, o.antes, formato === 'STORIES' ? RESERVA_DO_STORIES : 0, { fundo: PRETO, texto: BRANCO }),
+    ];
+    if (temLogo) {
+      const largura = Math.floor((LARGURA_DA_ARTE * 30) / 100);
+      const alturaDaLogo = Math.max(1, Math.floor((o.logoAltura * largura) / o.logoLargura));
+      elementos.push({
+        tipo: 'logo',
+        lugar: { x: Math.floor((LARGURA_DA_ARTE - largura) / 2), y: Math.max(0, altura - MARGEM_DA_LOGO - alturaDaLogo), largura, altura: alturaDaLogo },
+      });
+    }
+    return { largura: LARGURA_DA_ARTE, altura, fundo: PRETO, elementos };
   }
-  return { largura: LARGURA_IMAGEM, altura, fotos, logo };
+  const cores = coresDaMoldura(o.moldura, o.corDaMarca);
+  const m = COM_MOLDURA[formato];
+  const topo = m.topo[o.titulo === null ? 1 : 0];
+  const base = m.base[o.comMarca ? 0 : 1];
+  const lugares = fileira(quantidade, MARGEM, VAO, topo, altura - topo - base);
+  const elementos: ElementoDaArte[] = [];
+  // Filete no alto: a cor da consultoria aparece também na moldura neutra.
+  if (o.moldura !== 'MARCA') elementos.push({ tipo: 'forma', lugar: { x: 0, y: 0, largura: LARGURA_DA_ARTE, altura: 14 }, cor: o.corDaMarca, raio: 0 });
+  if (o.titulo !== null) {
+    elementos.push({ tipo: 'texto', lugar: m.titulo, texto: o.titulo, fonte: o.fonteDaMarca, cor: cores.texto, maximo: m.maximo, minimo: 36, linhas: 2 });
+  }
+  elementos.push(...elementosDasFotos(lugares, 20), ...etiquetas(lugares, o.antes, 0, cores));
+  if (o.comMarca) {
+    elementos.push(temLogo
+      ? { tipo: 'logo', lugar: m.marca }
+      : { tipo: 'texto', lugar: m.marca, texto: o.nomeDaMarca, fonte: o.fonteDaMarca, cor: cores.texto, maximo: 48, minimo: 24, linhas: 1 });
+  }
+  return { largura: LARGURA_DA_ARTE, altura, fundo: cores.fundo, elementos };
 }
 
 /** Na tela, as fotos marcadas ficam sempre na mesma fileira. */

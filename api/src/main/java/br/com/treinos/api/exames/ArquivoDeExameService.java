@@ -1,12 +1,17 @@
 package br.com.treinos.api.exames;
 
+import br.com.treinos.api.arte.FotoDaArte;
 import br.com.treinos.api.exames.ExameDtos.ExameResponse;
 import br.com.treinos.api.exames.ExameService.Localizado;
 import br.com.treinos.api.fotos.ArquivosDeExame;
 import br.com.treinos.api.fotos.JpegSemMetadados;
+import org.apache.pdfbox.Loader;
 import org.springframework.stereotype.Service;
 
+import java.io.IOException;
+import java.util.Base64;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -80,6 +85,53 @@ public class ArquivoDeExameService {
             throw ExameException.leituraIndisponivel();
         }
         return exames.localizarParaLeitura(alunoId, exameId, doAluno).stream().map(this::doBucket).toList();
+    }
+
+    /** PDF escaneado maior que isto (bytes ou páginas) não vai ao assistente: abre-se na tela. */
+    private static final int PDF_PARA_IA_BYTES = 3 * 1024 * 1024;
+    private static final int PDF_PARA_IA_PAGINAS = 5;
+    private static final int TEXTO_PARA_IA = 8_000;
+    private static final int LADO_PARA_IA = 1568;
+
+    /** Um arquivo do laudo como vai ao provedor: {@code bloco} {@code text} (o conteúdo), {@code image} ou {@code document} (base64). */
+    public record ParaIa(String bloco, String mediaType, String conteudo) {
+        @Override
+        public String toString() {
+            return "ParaIa[***]";
+        }
+    }
+
+    /**
+     * Os arquivos pedidos pelo assistente, pela mesma regra da leitura do laudo ({@link LeitorDeExameIa}): do PDF com texto só o
+     * texto, sem a identificação; foto (reduzida) e PDF escaneado vão inteiros. Vazio = grande demais ou ilegível. Abrir fica na
+     * auditoria, uma vez por chamada. Quem chama já conferiu permissão, "só os próprios alunos" e o aceite do aviso.
+     */
+    public List<Optional<ParaIa>> paraOAssistente(UUID alunoId, UUID exameId, List<UUID> arquivoIds) {
+        List<Original> originais = arquivoIds.stream().map(id -> original(alunoId, exameId, id)).toList();
+        ExameService.ContextoDaLeitura contexto = exames.prepararLeitura(alunoId, exameId, true);
+        return originais.stream().map(a -> paraIa(a, contexto)).toList();
+    }
+
+    private static Optional<ParaIa> paraIa(Original arquivo, ExameService.ContextoDaLeitura contexto) {
+        if (!"PDF".equals(arquivo.tipo())) {
+            return Optional.of(new ParaIa("image", arquivo.contentType(), base64(FotoDaArte.reduzida(arquivo.bytes(), LADO_PARA_IA))));
+        }
+        String texto = LeituraDeExameService.textoDo(arquivo);
+        if (texto != null) {
+            String limpo = LaudoEmTexto.semIdentificacao(texto, contexto.nomeDoAluno(), contexto.conhecidos());
+            return Optional.of(new ParaIa("text", "text/plain", limpo.length() > TEXTO_PARA_IA ? limpo.substring(0, TEXTO_PARA_IA) : limpo));
+        }
+        if (arquivo.bytes().length > PDF_PARA_IA_BYTES) return Optional.empty();
+        try (var documento = Loader.loadPDF(arquivo.bytes())) {
+            if (documento.getNumberOfPages() > PDF_PARA_IA_PAGINAS) return Optional.empty();
+        } catch (IOException e) {
+            return Optional.empty();
+        }
+        return Optional.of(new ParaIa("document", arquivo.contentType(), base64(arquivo.bytes())));
+    }
+
+    private static String base64(byte[] bytes) {
+        return Base64.getEncoder().encodeToString(bytes);
     }
 
     /** Um arquivo do laudo para baixar. */

@@ -1,5 +1,6 @@
 import type { Painel as PainelFinanceiro, PaginaInadimplentes } from '../api/financeiroTipos';
 import type { AvisosDeNotaNoTreino } from '../api/avisosDeNota';
+import type { FilaDeValidacao } from '../api/comunidadeTipos';
 import type { ContagensInscricoes } from '../api/inscricoesTipos';
 import type { PainelDaSatisfacao } from '../api/satisfacao';
 import type { PaginaDeAtualizacoes, PainelTreinador, RecordesDaSemana, TrocasPendentes } from '../api/tipos';
@@ -49,6 +50,7 @@ export type { BlocoDoPainelId, DiasDoAniversario, PainelDoInicioPreferido, Taman
 // ---- Blocos ----
 
 export const TITULOS_DOS_BLOCOS: Record<BlocoDoPainelId, string> = {
+  treinando: 'Treinando agora',
   semRegistro: 'Sem registro',
   atualizacoes: 'Atualizações',
   interessados: 'Interessados',
@@ -65,6 +67,7 @@ export const TITULOS_DOS_BLOCOS: Record<BlocoDoPainelId, string> = {
 
 /** Frase pequena do "Editar" sob o nome de cada bloco. */
 export const DESCRICOES_DOS_BLOCOS: Record<BlocoDoPainelId, string> = {
+  treinando: 'Quem está com o treino aberto, atualizado sozinho',
   semRegistro: 'Alunos que pararam de registrar treino',
   atualizacoes: 'Para revisar, atrasadas e próximos 7 dias',
   interessados: 'Novos, retornos e em contato ou negociação',
@@ -141,6 +144,8 @@ export interface ContextoDoPainel {
 export function blocoDisponivel(id: BlocoDoPainelId, ctx: ContextoDoPainel): boolean {
   const { pode } = ctx;
   switch (id) {
+    // A presença nasce do treino em andamento do app, que só existe com o "Concluir treino" ligado.
+    case 'treinando': return pode('PAINEL_VER') && pode('REGISTRO_LER') && pode('ALUNO_LER') && ctx.retornoHabilitado;
     case 'atualizacoes': return pode('PAINEL_VER') && pode('ATUALIZACAO_LER') && pode('ALUNO_SENSIVEL_LER');
     case 'interessados': return pode('INSCRICAO_LER');
     // "Sem registro" vem do mesmo `/painel` do Treinos: as mesmas permissões (o servidor só manda a lista com `REGISTRO_LER`).
@@ -379,12 +384,16 @@ export interface FontesDoPainel {
   financeiro?: Fonte<PainelFinanceiro>;
   /** `GET /alunos/aniversariantes?dias=&meus=` (consulta própria da tela, fora das vagas): só a situação importa aqui. */
   aniversarios?: Fonte<unknown>;
+  /** `GET /painel/treinando-agora?meus=` (consulta própria da tela, a cada 30 s): só a situação importa aqui. */
+  treinando?: Fonte<unknown>;
   /** `GET /notas-de-exercicio/avisos?meus=`: só a situação importa aqui; a lista é o corpo do bloco. */
   notas?: Fonte<AvisosDeNotaNoTreino>;
   /** `GET /satisfacao/painel` dos últimos 30 dias, sem "Meus": da consultoria toda, ou só dos próprios alunos no perfil com a trava. */
   satisfacao?: Fonte<PainelDaSatisfacao>;
   /** `GET /atualizacoes/pagina?situacao=PARA_REVISAR` (página 0): a lista do bloco Atualizações, só com `linhas` > 0. */
   revisar?: Fonte<PaginaDeAtualizacoes>;
+  /** `GET /comunidade/desafios/tentativas` (sem "Meus"): só o `total` importa aqui. */
+  validacao?: Fonte<FilaDeValidacao>;
 }
 
 // ---- Consultas ----
@@ -398,6 +407,7 @@ export type ConsultaDoPainel =
   | { fonte: 'satisfacao'; meus: false; de: string; ate: string }
   | { fonte: 'inadimplentes'; meus: boolean }
   | { fonte: 'revisar'; meus: boolean }
+  | { fonte: 'validacao'; meus: false }
   | { fonte: 'financeiro'; meus: boolean; de: string; ate: string };
 
 /** Chave estável da consulta: dois blocos com a mesma chave compartilham a resposta (uma chamada só). */
@@ -411,6 +421,7 @@ export function chaveDaConsulta(c: ConsultaDoPainel): string {
     case 'satisfacao': return `satisfacao:${c.de}:${c.ate}`;
     case 'inadimplentes': return `inadimplentes:${c.meus ? 'meus' : 'todos'}`;
     case 'revisar': return `revisar:${c.meus ? 'meus' : 'todos'}`;
+    case 'validacao': return 'validacao';
     case 'financeiro': return `financeiro:${c.meus ? 'meus' : 'todos'}:${c.de}:${c.ate}`;
   }
 }
@@ -438,13 +449,23 @@ export interface OpcoesDoBloco {
   linhas?: number;
 }
 
+/** A fila "Para validar" dos campeonatos: a mesma consulta no bloco Atualizações e no Próximo passo. */
+export const CONSULTA_DA_VALIDACAO: ConsultaDoPainel = { fonte: 'validacao', meus: false };
+/** A aba Campeonatos com a fila já aberta. */
+export const ENDERECO_DA_VALIDACAO = '/treinador/comunidade?aba=desafios&validar=1';
+
 /** As consultas que o bloco precisa agora (vazio se o bloco não existe para a pessoa). */
 export function consultasDoBloco(id: BlocoDoPainelId, ctx: ContextoDoPainel, o: OpcoesDoBloco): ConsultaDoPainel[] {
   if (!blocoDisponivel(id, ctx)) return [];
   const { meus } = o;
   switch (id) {
     // A lista "Para revisar" (tela alta e larga) é o único pedido a mais das listas: as outras vêm do `/painel` e dos inadimplentes.
-    case 'atualizacoes': return o.linhas ? [{ fonte: 'painel', meus, dias: o.dias }, { fonte: 'revisar', meus }] : [{ fonte: 'painel', meus, dias: o.dias }];
+    case 'atualizacoes': {
+      const lista: ConsultaDoPainel[] = [{ fonte: 'painel', meus, dias: o.dias }];
+      if (o.linhas) lista.push({ fonte: 'revisar', meus });
+      if (ctx.pode('COMUNIDADE_MODERAR')) lista.push(CONSULTA_DA_VALIDACAO);
+      return lista;
+    }
     case 'semRegistro':
     case 'pastas':
     case 'alunos': return [{ fonte: 'painel', meus, dias: o.dias }];
@@ -478,6 +499,8 @@ export function consultasDoBloco(id: BlocoDoPainelId, ctx: ContextoDoPainel, o: 
     }
     // A lista de aniversariantes tem consulta própria, fora das vagas do painel.
     case 'aniversarios': return [];
+    // Consulta própria, renovada a cada 30 s (`treinador/treinoAoVivo/useCarregarAoVivo`).
+    case 'treinando': return [];
   }
 }
 
@@ -599,7 +622,7 @@ export const enderecoDosConcluidos = (meus: boolean) => comConsulta('/treinador/
 export const enderecoDasCobrancasEm7Dias = (meus: boolean) => comConsulta('/treinador/financeiro', 'aba=cobrancas', 'situacao=A_VENCER', 'vencimento=PROXIMOS_7_DIAS', meusQ(meus));
 
 /** Destino do ícone "abrir a tela" da faixa de cada bloco; nulo = o bloco não tem tela própria (Notas para ver: a lista é o bloco). */
-export function enderecoDoBloco(id: Exclude<BlocoDoPainelId, 'notas'>, meus: boolean): string;
+export function enderecoDoBloco(id: Exclude<BlocoDoPainelId, 'notas' | 'treinando'>, meus: boolean): string;
 export function enderecoDoBloco(id: BlocoDoPainelId, meus: boolean): string | null;
 export function enderecoDoBloco(id: BlocoDoPainelId, meus: boolean): string | null {
   switch (id) {
@@ -614,7 +637,8 @@ export function enderecoDoBloco(id: BlocoDoPainelId, meus: boolean): string | nu
     // As barras vêm do mesmo `/financeiro/painel` da Visão geral, que respeita `?meus=`; a aba Lançamentos não filtra por aluno.
     case 'recebido': return comConsulta('/treinador/financeiro', 'aba=visao', meusQ(meus));
     case 'semRegistro': return enderecoDoSemRegistro(meus);
-    case 'notas': return null;
+    case 'notas':
+    case 'treinando': return null;
     case 'satisfacao': return comConsulta('/treinador/satisfacao', 'periodo=30');
   }
 }
@@ -757,6 +781,7 @@ const dadosDe = <T>(f: Fonte<T> | undefined): T | null => (f && f.situacao === '
 export function montarBloco(id: BlocoDoPainelId, ctx: ContextoDoPainel, o: OpcoesDoBloco & { fontes: FontesDoPainel }): BlocoDoPainel | null {
   if (!blocoDisponivel(id, ctx)) return null;
   switch (id) {
+    case 'treinando': return blocoTreinando(o);
     case 'atualizacoes': return blocoAtualizacoes(o);
     case 'interessados': return blocoInteressados(o);
     case 'semRegistro': return blocoSemRegistro(o);
@@ -785,6 +810,12 @@ function blocoAniversarios(o: Entrada): BlocoDoPainel {
     ...fechar(cabecalho('aniversarios', o.meus, { periodo: descricaoDaJanela(o.diasDoAniversario ?? DIAS_PADRAO_DO_ANIVERSARIO) }), {}),
     carregando: sit === 'carregando', falhou: sit === 'falhou',
   };
+}
+
+/** Treinando agora: como os Aniversários, só a faixa e a situação; a lista é o corpo (`treinador/painel/CartaoTreinandoAgora`). */
+function blocoTreinando(o: Entrada): BlocoDoPainel {
+  const sit = situacaoDe(o.fontes.treinando);
+  return { ...fechar(cabecalho('treinando', o.meus), {}), carregando: sit === 'carregando', falhou: sit === 'falhou' };
 }
 
 /**
@@ -832,6 +863,8 @@ function listaParaRevisar(o: Entrada, verTodos: DestinoDoCartao): ListaDoBloco |
 function blocoAtualizacoes(o: Entrada): BlocoDoPainel {
   const sit = situacaoDe(o.fontes.painel);
   const p = dadosDe(o.fontes.painel);
+  // O cartão dos vídeos só existe com algum esperando: sem campeonato de marca (ou se a busca falhar), o bloco é o de sempre.
+  const videos = dadosDe(o.fontes.validacao)?.total ?? 0;
   const base = { situacao: sit };
   const ir = (situacao: 'PARA_REVISAR' | 'ATRASADAS' | 'PROXIMAS'): DestinoDoCartao => ({ tipo: 'endereco', href: caminhoListaAtualizacoes(situacao, o.meus) });
   const bloco = fechar(cabecalho('atualizacoes', o.meus), {
@@ -839,6 +872,7 @@ function blocoAtualizacoes(o: Entrada): BlocoDoPainel {
     cartoes: [
       cartao({ ...base, chave: 'atualizacoes.paraRevisar', rotulo: 'Para revisar', nome: 'Atualizações para revisar', valor: p?.atualizacoesParaRevisar, destaque: 'ambar', destino: ir('PARA_REVISAR'), nuloEPermissao: true }),
       cartao({ ...base, chave: 'atualizacoes.atrasadas', rotulo: 'Atrasadas', nome: 'Atualizações atrasadas', valor: p?.atualizacoesAtrasadas, destaque: 'vermelho', destino: ir('ATRASADAS'), nuloEPermissao: true }),
+      ...(videos > 0 ? [cartao({ chave: 'atualizacoes.paraValidar', rotulo: 'Vídeos para validar', nome: 'Vídeos de campeonato para validar', situacao: 'pronta', valor: videos, destaque: 'ambar', destino: { tipo: 'endereco', href: ENDERECO_DA_VALIDACAO }, largo: true })] : []),
     ],
     linha: cartao({ ...base, chave: 'atualizacoes.proximas', rotulo: 'Nos próximos 7 dias', nome: 'Atualizações nos próximos 7 dias', valor: p?.atualizacoesProximas, destaque: 'azul', destino: ir('PROXIMAS'), nuloEPermissao: true }),
   });

@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { Exercicio, Modalidade } from '../src/api/tipos';
 import { exercicio as exercicioDoPlano, serie } from '../src/dominio/exemplosDeTreino.apoioTeste';
 import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Etapa "Filtros de exercícios" da folha "Escolher exercício" (pedido de 27/11): folha média em duas colunas (Grupo muscular
@@ -65,7 +66,7 @@ const etapaDe = (page: Page) => page.getByRole('dialog', { name: 'Filtros de exe
   .or(page.getByRole('dialog').filter({ has: page.getByRole('region', { name: 'Filtros de exercícios' }) }));
 const regiaoDe = (page: Page) => page.getByRole('region', { name: 'Filtros de exercícios' });
 const captura = async (page: Page, nome: string) => { if (BASE) await page.screenshot({ path: `${BASE}/${nome}.png` }); };
-const caixa = async (l: Locator) => (await l.boundingBox())!;
+const caixa = async (l: Locator) => (await caixaParada(l))!;
 
 /** Chips que quebram só quando não cabem: cada um que abre uma fileira nova não caberia no fim da anterior (vão de 6 px). */
 async function quebraSoSeNaoCouber(grupo: Locator, chips: Locator) {

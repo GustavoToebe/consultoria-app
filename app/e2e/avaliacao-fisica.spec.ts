@@ -5,6 +5,7 @@ import type { AlunoDetalhe, ConsultoriaResponse, RegistroPeso } from '../src/api
 import { medidasVazias } from '../src/dominio/avaliacaoFisica';
 import { ALUNO, erroApi, json, MARCA, PERMISSOES_TREINADOR, semInternet, sessao, simularApi, TREINADOR, type Resposta, type RespostasApi } from './api-falsa';
 import { sessaoDeAluno } from './aluno';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Avaliação física (Evolução por medida, histórico em tabela com a variação desde a anterior, "Comparar" de 2 a 4 datas e a
@@ -88,6 +89,8 @@ async function escolherData(page: Page, qual: 'Primeira data' | 'Segunda data', 
 }
 const semRolagemLateral = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
+const cartaoDaAvaliacao = (page: Page) => page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'Avaliação física', exact: true }) });
+
 /** O gráfico desenhado: quantos pontos, se há traço entre eles e quantas linhas (séries). */
 async function desenhoDoGrafico(page: Page, nome: RegExp) {
   const grafico = page.getByRole('img', { name: nome });
@@ -158,8 +161,9 @@ for (const largura of LARGURAS) {
     await expect(page.getByText('−3,0 cm', { exact: true })).toBeVisible();
     await expect(page.getByText('desde 01/07', { exact: true })).toBeVisible();
     expect(await desenhoDoGrafico(page, /^Gráfico de Cintura com 2 datas\. Escala vertical: \d+ a \d+ cm/)).toMatchObject({ pontos: 2, comLinha: true, series: 1 });
-    // 14/12 (texto A): a linha "Escala vertical" saiu da tela (o eixo já mostra); fica só no nome do gráfico.
-    await expect(page.getByText(/^Escala vertical: /)).toHaveCount(0);
+    // 14/12 (texto A): a linha "Escala vertical" saiu da tela (o eixo já mostra); fica só no nome do gráfico. Só neste
+    // cartão: a do Peso continua, e no cartão largo o gráfico dele já está na tela (23/12).
+    await expect(cartaoDaAvaliacao(page).getByText(/^Escala vertical: /)).toHaveCount(0);
 
     // Quadril: só a data medida vira ponto; a outra aparece com "—" na lista.
     await escolherMedida(page, 'Quadril');
@@ -690,7 +694,7 @@ for (const largura of LARGURAS) {
     await expect(page.getByText(/linha tracejada/)).toHaveCount(0);
     await expect(page.getByText(/^Escala vertical:/)).toHaveCount(0);
     // O selo do período cabe numa linha no topo do cartão (o "Comparar" não divide mais a faixa com ele).
-    const periodo = await faixaDoCartao(page).getByLabel(/^Período: Desde o primeiro registro \(01\/07\/2026\)/).boundingBox();
+    const periodo = await caixaParada(faixaDoCartao(page).getByLabel(/^Período: Desde o primeiro registro \(01\/07\/2026\)/));
     expect(periodo?.height ?? 99).toBeLessThan(32);
 
     // Braço direito 34,4 → 35,2 → 34,4; esquerdo 34 → 34,6 → 34,6. Uma linha por lado: última, desde a anterior, desde a primeira.
@@ -708,8 +712,8 @@ for (const largura of LARGURAS) {
     const grafico = page.getByRole('img', { name: /^Gráfico de Braço direito \(3 datas\) e braço esquerdo \(3 datas\)\./ });
     await expect(grafico.locator('path[stroke-dasharray]')).toHaveCount(0);
     await expect(grafico.locator('rect')).toHaveCount(3);
-    const legenda = await page.getByText('Braço esquerdo', { exact: true }).first().boundingBox();
-    const desenho = await grafico.boundingBox();
+    const legenda = await caixaParada(page.getByText('Braço esquerdo', { exact: true }).first());
+    const desenho = await caixaParada(grafico);
     expect((legenda?.y ?? 9999)).toBeLessThan(desenho?.y ?? 0);
 
     // A tabela das datas: o ícone de nota só nas datas com observação; o texto abre dentro da linha, sem cobrir a de baixo.
@@ -724,8 +728,8 @@ for (const largura of LARGURAS) {
     await expect(nota).toHaveAttribute('aria-expanded', 'true');
     const aberta = tabela.getByText(texto, { exact: true });
     await expect(aberta).toBeVisible();
-    const caixaDoTexto = await aberta.boundingBox();
-    const linhaDeBaixo = await tabela.getByRole('row').filter({ hasText: '01/07/2026' }).boundingBox();
+    const caixaDoTexto = await caixaParada(aberta);
+    const linhaDeBaixo = await caixaParada(tabela.getByRole('row').filter({ hasText: '01/07/2026' }));
     expect((caixaDoTexto?.y ?? 0) + (caixaDoTexto?.height ?? 0)).toBeLessThanOrEqual(linhaDeBaixo?.y ?? 0);
     expect(await semRolagemLateral(page)).toBe(true);
     await nota.click();
@@ -865,7 +869,7 @@ test.describe('avaliação física na ficha: topo, gráfico, tabela das datas e 
       antes = agora;
       return parou;
     }, { intervals: [150] }).toBe(true);
-    const b = await l.boundingBox();
+    const b = await caixaParada(l);
     if (!b) throw new Error('sem caixa');
     return b;
   };
@@ -897,7 +901,7 @@ test.describe('avaliação física na ficha: topo, gráfico, tabela das datas e 
     expect(l.y + l.height).toBeLessThanOrEqual(grafico.y + 2);
     expect(Math.abs(l.x + l.width - (grafico.x + grafico.width))).toBeLessThanOrEqual(2);
     await expect(legenda.getByText('Braço esquerdo', { exact: true })).toBeVisible();
-    await expect(page.getByText(/^Escala vertical: /)).toHaveCount(0);
+    await expect(cartaoDaAvaliacao(page).getByText(/^Escala vertical: /)).toHaveCount(0);
     await expect(page.getByText('Direito e esquerdo iguais em todas as avaliações')).toHaveCount(0);
 
     await page.goto('about:blank');
@@ -967,3 +971,84 @@ test.describe('avaliação física na ficha: topo, gráfico, tabela das datas e 
     expect(errosDaPagina).toEqual([]);
   });
 });
+
+/** 4A: blocos, coleta e revisão. Dados fictícios. */
+const CODIGO_DO_CONVITE = 'Zx8vQ2_pLm4Tr7Wk-Ab3Cd9Ef1Gh';
+
+const coleta = (extra: Record<string, unknown> = {}) => ({
+  id: 'col1', situacao: 'PEDIDA', disponivelEm: '2026-12-20', anamneseId: null, data: null, valores: medidasVazias(), observacao: null,
+  medidas: ['bracoDireito', 'bracoEsquerdo', 'cintura', 'quadril'], vistas: ['FRENTE', 'COSTAS', 'LADO_DIREITO', 'LADO_ESQUERDO'], unidade: 'CM',
+  instrucoes: 'Meça de manhã, com a fita firme sem apertar.', videoUrl: 'https://exemplo.test/como-medir', fotos: [], conviteExpiraEm: null,
+  criadoEm: '2026-12-20T12:00:00Z', enviadoEm: null, avaliacaoId: null, versao: 0, fotosHabilitadas: true, ...extra,
+});
+
+for (const largura of LARGURAS) {
+  test.describe(`coleta de avaliação em ${largura}px`, () => {
+    test.use({ viewport: { width: largura, height: 900 } });
+
+    test('convite externo: confirma a identidade, envia só o pedido e o convite acaba', async ({ page }) => {
+      const { errosDaPagina, pedidos } = await simularApi(page, {
+        'POST /publico/coletas-de-avaliacao/consultar': { corpo: { consultoria: MARCA, confirmacao: 'DATA_DE_NASCIMENTO' } },
+        'POST /publico/coletas-de-avaliacao/abrir': { corpo: { primeiroNome: 'Ana', coleta: coleta() } },
+        'POST /publico/coletas-de-avaliacao/enviar': { status: 204 },
+      });
+      await page.goto(`/coleta-de-avaliacao#codigo=${CODIGO_DO_CONVITE}`);
+      await page.getByRole('textbox', { name: 'Data de nascimento' }).fill('01/02/1990');
+      await page.getByRole('button', { name: 'Abrir o formulário' }).click();
+      await expect(page.getByText('Olá, Ana!')).toBeVisible();
+      await medida(page, 'Cintura').fill('80,5');
+      expect(await semRolagemLateral(page)).toBe(true);
+      await page.getByRole('button', { name: 'Enviar avaliação' }).click();
+      await expect(page.getByText('Avaliação enviada')).toBeVisible();
+      const envio = pedidos.find((p) => p.caminho.endsWith('/enviar'))?.corpo as { medidas: { cintura: number }; codigo: string };
+      expect(envio.medidas.cintura).toBe(80.5);
+      expect(envio.codigo).toBe(CODIGO_DO_CONVITE);
+      expect(page.url()).not.toContain(CODIGO_DO_CONVITE);
+      expect(errosDaPagina).toEqual([]);
+    });
+
+    test('o treinador revisa o envio do aluno antes de entrar no histórico', async ({ page }) => {
+      const enviada = coleta({ situacao: 'ENVIADA', data: '2026-12-19', valores: { ...medidasVazias(), cintura: 85, quadril: 98 }, observacao: 'Medi em jejum.', versao: 2 });
+      const { errosDaPagina, pedidos } = await fichaDoTreinador(page, DUAS, {
+        [`GET /alunos/${ALUNO_ID}/coletas-de-avaliacao`]: { corpo: [enviada] },
+        'POST /coletas-de-avaliacao/col1/incorporar': { status: 204 },
+      });
+      await page.getByRole('button', { name: 'Revisar', exact: true }).click();
+      const revisao = page.getByRole('dialog', { name: 'Revisar o que o aluno informou' });
+      await expect(revisao.getByRole('table', { name: 'Medidas informadas pelo aluno' }).getByText('85,0 cm')).toBeVisible();
+      await expect(revisao.getByText('87,0 cm')).toBeVisible();
+      expect(await semRolagemLateral(page)).toBe(true);
+      await revisao.getByRole('button', { name: 'Incorporar' }).click();
+      await expect(revisao).toBeHidden();
+      expect(pedidos.some((p) => p.caminho.endsWith('/incorporar'))).toBe(true);
+      expect(errosDaPagina).toEqual([]);
+    });
+
+    test('pedido aberto: a ficha abre e o convite externo aparece para copiar', async ({ page }) => {
+      const { errosDaPagina } = await fichaDoTreinador(page, DUAS, {
+        [`GET /alunos/${ALUNO_ID}/coletas-de-avaliacao`]: { corpo: [coleta()] },
+        'POST /coletas-de-avaliacao/col1/link': { corpo: { link: `https://exemplo.test/coleta-de-avaliacao#codigo=${CODIGO_DO_CONVITE}`, expiraEm: '2026-12-27T12:00:00Z' } },
+      });
+      await page.getByRole('button', { name: 'Gerar convite externo' }).click();
+      await expect(page.getByRole('button', { name: 'Copiar link' })).toBeVisible();
+      expect(await semRolagemLateral(page)).toBe(true);
+      expect(errosDaPagina).toEqual([]);
+    });
+
+    test('blocos, pedido de coleta e nova avaliação abrem sem rolagem lateral', async ({ page }) => {
+      const { errosDaPagina } = await fichaDoTreinador(page, DUAS);
+      for (const [botao, titulo] of [
+        ['Pedir nova coleta', 'Pedir nova coleta'], ['Configurar blocos', 'Blocos do formulário'],
+        ['Nova avaliação', 'Nova avaliação física'],
+      ]) {
+        await page.getByRole('button', { name: botao, exact: true }).click();
+        const folha = page.getByRole('dialog', { name: titulo });
+        await expect(folha).toBeVisible();
+        expect(await semRolagemLateral(page)).toBe(true);
+        await folha.getByRole('button', { name: 'Cancelar', exact: true }).click();
+        await expect(folha).toBeHidden();
+      }
+      expect(errosDaPagina).toEqual([]);
+    });
+  });
+}

@@ -39,6 +39,16 @@ consultorias/<consultoriaId>/treino/<midiaId>.mp4   (vídeo, mp4 ou mov)
   apaga tenta as duas chaves (`.jpg` e `.mp4`); apagar o que não existe não é erro.
 - Está sob o mesmo prefixo `consultorias/<consultoriaId>/`: o procedimento abaixo apaga também a mídia do treino.
 
+## Vídeo de campeonato (24/12, V245; plano `docs/planos/campeonatos.md`)
+Uma tentativa de campeonato de marca leva um vídeo, no mesmo bucket e com as mesmas regras do vídeo do treino (`fotos/VideoCurto`:
+MP4 ou MOV, até 30 s e 25 MB, PUT e leitura de 5 min). Metadados em `campeonato_tentativa`.
+```
+consultorias/<consultoriaId>/campeonato/<videoId>.mp4
+```
+Tentativa recusada, apagada, abandonada há mais de 1 h, do grupo excluído ou do aluno anonimizado enfileira em `foto_remocao` (quem
+apaga tenta também esta chave). Se a URL de envio ainda puder valer (20 min desde a emissão), a remoção é agendada para depois,
+senão o PUT em curso deixaria o arquivo órfão.
+
 ## Quando uma consultoria sair: apagar tudo dela pelo prefixo
 Tudo o que a consultoria tem no bucket está sob `consultorias/<consultoriaId>/`. Para encerrar:
 
@@ -66,7 +76,7 @@ Fora da regra, foto fora do pedido ou repetida: 422 `AJUSTE_INVALIDO` com `ajust
 ## Fotos antigas do aluno (21/12, V196 provisória; plano `docs/planos/fotos-antigas-do-aluno-21-12.md`)
 O treinador sobe fotos de antes do app, com a data original, para quem migra de outra plataforma. Tabela própria `foto_historica` (`@TenantId`; data, posição, quem enviou, tamanho; sem pasta, anamnese nem pergunta, então a limpeza de pendentes e o limite diário do aluno não as veem). Mesma chave no bucket (`consultorias/<consultoria>/fotos/<id>.jpg`), mesma limpeza de metadados (`FotoService.limpar`, 1 MB). `POST /alunos/{id}/fotos/historicas` (multipart `arquivo`, `data` AAAA-MM-DD entre 1900 e hoje, `posicao` FRENTE, LADO_ESQUERDO, LADO_DIREITO, LADO, COSTAS ou LIVRE), `DELETE` e `GET` do arquivo na mesma rota com `/{fotoId}`; escrita exige `FOTO_HISTORICA_ALTERAR` (sensível, depende de `ATUALIZACAO_LER`; Administrador tem acesso total e o perfil Treinador padrão a recebe) e leitura `ATUALIZACAO_LER` + `ALUNO_SENSIVEL_LER`. Entram nas linhas do tempo (`origem` `HISTORICO`, com o peso do dia), na comparação e no `/aluno/fotos/{id}` do aluno (que não as remove). Remover apaga a linha e enfileira o objeto em `foto_remocao`; anonimizar e excluir a conta fazem o mesmo; a exportação traz só `fotosHistoricas` (data, posição, envio). Auditoria `FOTO_HISTORICA_ADICIONADA` e `_REMOVIDA`, resumo fixo, sem foto nem data. Limite de 100 por aluno por dia (`FotoHistoricaService.POR_DIA`, provisório). Erros: 422 `FOTO_HISTORICA_INVALIDA` (`fieldErrors` `data`/`posicao`), 422 `FOTOS_HISTORICAS_LIMITE_DIARIO`, 409 `ALUNO_ANONIMIZADO`, 503 sem Fotos ligadas. App: `fotos/FolhaFotosAntigas` ("Adicionar fotos antigas" no `CartaoFotos`, sobe uma por vez e mantém as que falharam), regra em `dominio/fotosAntigas.ts`. Testes: `FotosHistoricasIntegrationTest`, `e2e/fotos-antigas-do-aluno.spec.ts`.
 
-**Janela (23/12):** sem fotos, a `ui/AreaDeEnvio`; com fotos, a grade por dia (duas colunas no PC), que aceita soltar e termina em "Adicionar mais". Na web, clicar usa o seletor de arquivos (não o da galeria), para o erro dizer o nome de cada foto recusada sem perder as outras. "Até 1 MB cada (o app reduz)" é o teto do que sobe (`LIMITES_FOTO.bytesMaximo`): o original pode ser maior.
+**Janela (23/12):** sem fotos, a `ui/AreaDeEnvio`; com fotos, a grade por dia (duas colunas no PC), que aceita soltar e termina em "Adicionar mais". Cada cartão tem a prévia de 96 × 128 na altura das três linhas: "Foto N" e o X; o campo "Posição" (`ui/EscolhaSuspensa`, uma opção só); a situação e "Mudar data" (só com mais de uma foto no dia; separa a foto num grupo sem data). Nenhuma metade fica vazia: "Adicionar mais" ocupa a metade que sobra no último grupo ou vira uma faixa baixa, e nos outros grupos a foto ímpar ocupa a linha. Durante o envio e depois dele o campo e "Mudar data" ficam travados, não somem, para o cartão não mudar de tamanho. Na web, clicar usa o seletor de arquivos (não o da galeria), para o erro dizer o nome de cada foto recusada sem perder as outras. "Até 1 MB cada (o app reduz)" é o teto do que sobe (`LIMITES_FOTO.bytesMaximo`): o original pode ser maior.
 
 ## Variáveis
 `TREINOS_FOTOS_HABILITADO` (padrão `false`), `TREINOS_FOTOS_ENDPOINT`, `TREINOS_FOTOS_BUCKET`, `TREINOS_FOTOS_CHAVE`,

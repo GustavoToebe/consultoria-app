@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { PastaModelo, Receita, TipoReceita } from '../src/api/tipos';
 import { erroApi, json, PERMISSOES_TREINADOR, type RespostasApi, sessao, simularApi, TREINADOR } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Planejamento agrupado por coleção: um cartão por coleção em ordem alfabética, "Sem coleção" por último, a busca
@@ -92,7 +93,7 @@ async function abrirOrganizar(page: Page, colecoes: PastaModelo[] = [
 }
 
 async function topo(alvo: Locator): Promise<number> {
-  const caixa = await alvo.boundingBox();
+  const caixa = await caixaParada(alvo);
   expect(caixa).not.toBeNull();
   return caixa!.y;
 }
@@ -274,8 +275,8 @@ for (const [nome, largura, altura] of [['PC 1280', 1280, 900], ['celular 390', 3
         await expect(folha.getByRole('button', { name: `Excluir coleção ${nome}`, exact: true })).toBeVisible();
       }
       // A linha não estoura a folha: as ações cabem na largura dela.
-      const caixa = (await folha.boundingBox())!;
-      const excluir = (await folha.getByRole('button', { name: 'Excluir coleção Hipertrofia', exact: true }).boundingBox())!;
+      const caixa = (await caixaParada(folha))!;
+      const excluir = (await caixaParada(folha.getByRole('button', { name: 'Excluir coleção Hipertrofia', exact: true })))!;
       expect(excluir.x + excluir.width).toBeLessThanOrEqual(caixa.x + caixa.width);
       // O texto explicativo continua.
       await expect(folha.getByText('Coleções só organizam seus modelos. Para aplicar treinos e dietas juntos a um aluno, use um pacote.', { exact: true })).toBeVisible();

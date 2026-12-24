@@ -14,7 +14,7 @@ import { papelDe } from '../dominio/metodologia';
 import { serieDePreparacao } from '../dominio/totaisDoTreino';
 import type { MudancaDoRascunho, ValoresDoRascunho } from '../dominio/rascunhoDaSerie';
 import type { Recorde } from '../dominio/recordesPessoais';
-import type { repeticaoDaAnterior } from '../dominio/repetirSerie';
+import type { repeticaoDaAnterior, repeticaoDaUltimaVez } from '../dominio/repetirSerie';
 import { metaDaLinhaDaSerie, repsRapidas } from '../dominio/telaDoExercicio';
 import { lerCargaExtra, numeroDaCarga, textoDaCarga, textoDaCargaExtra, type CargaExtra } from '../dominio/unidadeDeCarga';
 import { acompanharPendente, digitarPendente, valorExibido, type ValorPendente } from '../dominio/valorPendente';
@@ -74,6 +74,8 @@ export function LinhaDaSerie({
   rascunho,
   salvarRascunho,
   repetir,
+  guia = false,
+  repetirUltimaVez = null,
   aoRegistrar,
   ultimaDoExercicio,
   aoIniciarPausa,
@@ -107,6 +109,9 @@ export function LinhaDaSerie({
   rascunho: ValoresDoRascunho | null;
   salvarRascunho: (mudanca: MudancaDoRascunho | null) => void;
   repetir: ReturnType<typeof repeticaoDaAnterior>;
+  /** Aquecimento ou feeder (anotar é opcional): o rodapé diz "Última vez: 60 kg × 3" e o "Repetir" só preenche os campos. */
+  guia?: boolean;
+  repetirUltimaVez?: ReturnType<typeof repeticaoDaUltimaVez>;
   aoRegistrar: (d: DadosSerie) => void;
   ultimaDoExercicio: boolean;
   aoIniciarPausa?: (segundos: number) => void;
@@ -225,6 +230,12 @@ export function LinhaDaSerie({
     if (comMontagem) aoRegistrar(emPlacasNaLinha ? comPlacas(comMontagem, pesoDaLinha) : { ...comMontagem, ...(extraAtual && { cargaExtra: extraAtual }) });
     // Desmarcar devolve os campos: a série desmarcada vira a aberta, mesmo com o foco em outra.
     if (feita) aoAbrir();
+  };
+  const preencherUltimaVez = (v: NonNullable<typeof repetirUltimaVez>) => {
+    setCargaInvalida(false);
+    setRepsInvalidas(false);
+    if (registro) return aoRegistrar({ ...v, concluida: false });
+    salvarRascunho({ carga: v.carga, repeticoes: v.repeticoes, placas: v.placas, cargaExtra: v.cargaExtra, montagem: v.montagem });
   };
   const editar = () => {
     if (!registro) return;
@@ -401,10 +412,13 @@ export function LinhaDaSerie({
               <View style={estilos.rodapeEsq}>
                 {editando ? (
                   <Botao rotulo="Cancelar" rotuloAcessivel={`Cancelar edição da série ${numero}`} tipo="secundario" tamanho="pequeno" Icone={X} aoTocar={cancelarEdicao} />
-                ) : anterior != null ? <LinhaDoUltimoRegistro texto={anterior} numero={numero} /> : null}
+                ) : anterior != null ? <LinhaDoUltimoRegistro texto={anterior} numero={numero} rotulo={guia ? 'Última vez' : undefined} /> : null}
               </View>
               <View style={estilos.rodapeDir}>
                 {rapidas.length ? <RepsRapidas numeros={rapidas} numero={numero} selecionado={reps} aoEscolher={(n) => mudar({ repeticoes: n })} /> : null}
+                {repetirUltimaVez && !feita ? (
+                  <Botao rotulo="Repetir" rotuloAcessivel={`Repetir a última vez na série ${numero}, sem marcar`} tipo="fantasma" tamanho="pequeno" Icone={Repeat} aoTocar={() => preencherUltimaVez(repetirUltimaVez)} />
+                ) : null}
                 {repetir && !feita ? (
                   <Botao rotulo={repetir.rotulo} rotuloAcessivel={`${repetir.rotulo} da série ${indice} e marcar a série ${numero} como feita`} tipo="fantasma" tamanho="pequeno" Icone={Repeat}
                     aoTocar={() => aoRegistrar({ carga: repetir.carga, repeticoes: repetir.repeticoes, placas: repetir.placas, pesoDaPlacaKg: repetir.pesoDaPlacaKg, ...(repetir.cargaExtra && { cargaExtra: repetir.cargaExtra }), ...(repetir.montagem && { montagem: repetir.montagem }), concluida: true })

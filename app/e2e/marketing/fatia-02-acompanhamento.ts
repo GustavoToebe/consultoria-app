@@ -1111,7 +1111,6 @@ export function registrarCapturasAcompanhamento(test: typeof import('@playwright
     await expect(page.getByRole('heading', { name: 'Peso', exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Avaliação física', exact: true })).toBeVisible();
 
-    await page.getByRole('tab', { name: 'Gráfico' }).click();
     await expect(page.getByRole('img', { name: /^Gráfico de peso com 8 registros/ })).toBeVisible();
     await expect(page.getByRole('img', { name: /^Gráfico de Braço direito/ })).toBeVisible();
 

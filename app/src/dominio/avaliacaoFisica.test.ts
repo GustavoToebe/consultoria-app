@@ -71,7 +71,7 @@ describe('formatação', () => {
     expect(corpoDaAvaliacao(HOJE, medidas({ cintura: 80 }), '  ')).toEqual({ data: HOJE, medidas: medidas({ cintura: 80 }), observacao: null });
     expect(corpoDaAvaliacao(HOJE, medidas({}), ' obs ', 3)).toEqual({ data: HOJE, medidas: medidasVazias(), observacao: 'obs', versao: 3 });
     expect(medidasPreenchidas(medidas({ cintura: 80, quadril: 90 }))).toBe(2);
-    expect(MEDIDAS).toHaveLength(10);
+    expect(MEDIDAS).toHaveLength(20);
   });
 });
 

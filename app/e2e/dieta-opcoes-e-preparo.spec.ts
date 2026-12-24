@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { ConteudoDieta, ItemDieta, PlanoDetalhe, VersaoDetalhe } from '../src/api/tipos';
 import { ALUNO, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, erroApi } from './api-falsa';
 import { sessaoDeAluno } from './aluno';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Dieta de 28/10: o almoço tem duas opções (alternativas, cada uma com o próprio total, "—" no que falta) e o modo de
@@ -223,8 +224,8 @@ for (const [largura, tema] of [[1920, 'ESCURO'], [1920, 'CLARO'], [390, 'CLARO']
     await expect(cartao.getByRole('button', { name: /^Mais ações da opção/ })).toHaveCount(0);
     await expect(cartao.getByRole('group', { name: 'Comparação das opções' })).toHaveCount(0);
     await expect(cartao.getByText('Conta no total do dia')).toHaveCount(0);
-    const [caixaA, caixaNova, titulo, painel] = await Promise.all([aba('A').boundingBox(), nova.boundingBox(),
-      cartao.getByText('Alimentos (1)', { exact: true }).boundingBox(), cartao.getByTestId('opcoes-da-refeicao').boundingBox()]);
+    const [caixaA, caixaNova, titulo, painel] = await Promise.all([caixaParada(aba('A')), caixaParada(nova),
+      caixaParada(cartao.getByText('Alimentos (1)', { exact: true })), caixaParada(cartao.getByTestId('opcoes-da-refeicao'))]);
     if (!caixaA || !caixaNova || !titulo || !painel) throw new Error('sem caixa');
     // À esquerda, acima da tabela, e o "+ Nova opção" colado à última aba (não na ponta da faixa).
     expect(Math.abs(caixaA.x - painel.x)).toBeLessThan(4);
@@ -242,7 +243,7 @@ for (const [largura, tema] of [[1920, 'ESCURO'], [1920, 'CLARO'], [390, 'CLARO']
     expect(await novoAlimento.evaluate((el) => getComputedStyle(el).borderTopStyle)).toBe('dashed');
     expect(await fundoDe(cartao.getByRole('button', { name: 'Item manual', exact: true }))).not.toBe(corDeAcao);
     // A linha tracejada fica depois do último alimento.
-    const [linhaDoArroz, caixaDoNovo] = [(await cartao.getByRole('button', { name: /^Arroz fictício, quantidade/ }).boundingBox())!, (await novoAlimento.boundingBox())!];
+    const [linhaDoArroz, caixaDoNovo] = [(await caixaParada(cartao.getByRole('button', { name: /^Arroz fictício, quantidade/ })))!, (await caixaParada(novoAlimento))!];
     expect(caixaDoNovo.y).toBeGreaterThan(linhaDoArroz.y + linhaDoArroz.height);
     // A aba tracejada é discreta: sem fundo, contorno tracejado e o texto na cor de ação.
     const tracejado = await nova.evaluate((el) => {
@@ -272,7 +273,7 @@ for (const [largura, tema] of [[1920, 'ESCURO'], [1920, 'CLARO'], [390, 'CLARO']
     // O ⋯ fica na ponta da aba aberta.
     const menuA = cartao.getByRole('button', { name: 'Mais ações da opção A' });
     await expect(menuA).toBeVisible();
-    const [abaAberta, caixaMenu] = [(await aba('A').boundingBox())!, (await menuA.boundingBox())!];
+    const [abaAberta, caixaMenu] = [(await caixaParada(aba('A')))!, (await caixaParada(menuA))!];
     expect(caixaMenu.x).toBeGreaterThanOrEqual(abaAberta.x);
     expect(caixaMenu.x + caixaMenu.width).toBeLessThanOrEqual(abaAberta.x + abaAberta.width + 1);
     if (PASTA_OPCOES) {
@@ -366,8 +367,8 @@ for (const [largura, escuro] of [[390, false], [390, true], [1280, false]] as co
       await excluirB();
       const aviso = page.getByText('Opção B removida.');
       await expect(aviso).toBeInViewport();
-      const [topo, caixa, lista] = [await cabecalho.boundingBox(), await aviso.boundingBox(),
-        await page.getByRole('button', { name: /^Refeição 1 de 3/ }).boundingBox()];
+      const [topo, caixa, lista] = [await caixaParada(cabecalho), await caixaParada(aviso),
+        await caixaParada(page.getByRole('button', { name: /^Refeição 1 de 3/ }))];
       if (!topo || !caixa || !lista) throw new Error('sem caixa');
       expect(caixa.y).toBeGreaterThan(topo.y);
       expect(caixa.y).toBeLessThan(lista.y);
@@ -380,7 +381,7 @@ for (const [largura, escuro] of [[390, false], [390, true], [1280, false]] as co
       await page.getByRole('button', { name: 'Excluir refeição: 19:00 · Jantar' }).click();
       const avisoDaRefeicao = page.getByText('Refeição “Jantar” removida.');
       await expect(avisoDaRefeicao).toBeInViewport();
-      const [caixa2, lista2] = [await avisoDaRefeicao.boundingBox(), await page.getByRole('button', { name: /^Refeição 1 de 2/ }).boundingBox()];
+      const [caixa2, lista2] = [await caixaParada(avisoDaRefeicao), await caixaParada(page.getByRole('button', { name: /^Refeição 1 de 2/ }))];
       if (!caixa2 || !lista2) throw new Error('sem caixa');
       expect(caixa2.y).toBeGreaterThan(topo.y);
       expect(caixa2.y).toBeLessThan(lista2.y);

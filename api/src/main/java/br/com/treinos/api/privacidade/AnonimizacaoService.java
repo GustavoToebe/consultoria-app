@@ -74,11 +74,13 @@ public class AnonimizacaoService {
     private final br.com.treinos.api.atencao.AtencaoDaAtualizacao atencao;
     private final br.com.treinos.api.fotos.SessaoMidiaService midiasDasSessoes;
     private final br.com.treinos.api.placas.PlacasDoExercicioService placas;
+    private final br.com.treinos.api.aparelhos.AparelhoService aparelhos;
     private final br.com.treinos.api.satisfacao.SatisfacaoDoAluno satisfacao;
     private final br.com.treinos.api.auth.CodigoLoginEmailRepositorio codigosDeLogin;
     private final br.com.treinos.api.execucao.IndicesDeVersao indicesDeVersao;
     private final br.com.treinos.api.exames.ExameService exames;
     private final br.com.treinos.api.leitura.Leituras leituras;
+    private final br.com.treinos.api.comunidade.TentativasService tentativasDeCampeonato;
 
     public AnonimizacaoService(AlunoRepository alunos, ConsultoriaRepository consultorias, UsuarioRepository usuarios, Autenticador autenticador,
                                PasswordEncoder senhas, RegistroPesoRepository pesos,
@@ -100,17 +102,21 @@ public class AnonimizacaoService {
                                br.com.treinos.api.atencao.AtencaoDaAtualizacao atencao,
                                br.com.treinos.api.fotos.SessaoMidiaService midiasDasSessoes,
                                br.com.treinos.api.placas.PlacasDoExercicioService placas,
+                               br.com.treinos.api.aparelhos.AparelhoService aparelhos,
                                br.com.treinos.api.auth.CodigoLoginEmailRepositorio codigosDeLogin,
                                br.com.treinos.api.satisfacao.SatisfacaoDoAluno satisfacao,
                                br.com.treinos.api.execucao.IndicesDeVersao indicesDeVersao,
                                br.com.treinos.api.exames.ExameService exames,
-                               br.com.treinos.api.leitura.Leituras leituras) {
+                               br.com.treinos.api.leitura.Leituras leituras,
+                               br.com.treinos.api.comunidade.TentativasService tentativasDeCampeonato) {
+        this.tentativasDeCampeonato = tentativasDeCampeonato;
         this.exames = exames;
         this.leituras = leituras;
         this.indicesDeVersao = indicesDeVersao;
         this.satisfacao = satisfacao;
         this.codigosDeLogin = codigosDeLogin;
         this.placas = placas;
+        this.aparelhos = aparelhos;
         this.midiasDasSessoes = midiasDasSessoes;
         this.atencao = atencao;
         this.avisosDePlano = avisosDePlano;
@@ -216,6 +222,8 @@ public class AnonimizacaoService {
         // Fotos e vídeos dos treinos concluídos (V199): as linhas saem e os objetos vão para a mesma fila. Antes de o aluno sair,
         // porque o cascade do banco levaria as linhas sem enfileirar os objetos.
         midiasDasSessoes.apagarTodasDoAluno(consultoriaId, alunoId);
+        // Campeonatos (V245/V246): tentativas, vídeos (para a mesma fila) e medalhas saem.
+        tentativasDeCampeonato.apagarDoAluno(consultoriaId, alunoId);
         // Exames de sangue (V169): as linhas saem e os arquivos originais vão para a mesma fila de remoção do bucket.
         exames.apagarDoAluno(consultoriaId, alunoId);
         leituras.apagarDoAluno(consultoriaId, alunoId);
@@ -228,6 +236,8 @@ public class AnonimizacaoService {
         // Contratação encerrada, abertas canceladas e o texto livre do treinador sobre a cobrança apagado; valores ficam.
         pagamentos.encerrarPorAnonimizacao(alunoId);
         pagamentos.apagarDoAluno(alunoId);
+        // Antes da inscrição: é por ela que a conversa que só citou o interessado é achada.
+        nativo.apagarAssistenteDoAluno(consultoriaId, alunoId);
         // A inscrição pelo link que virou este aluno (nome, contato, objetivo e notas) sai inteira. Depois dos pagamentos: é por ela
         // que o aviso de um link pré-aceite sem cobrança é achado, e apagá-la leva os links em cascata.
         inscricao.apagarDoAluno(alunoId);
@@ -237,15 +247,17 @@ public class AnonimizacaoService {
         avisosPeloWhatsApp.cancelarPendentesDoAluno(consultoriaId, alunoId, "ALUNO_ANONIMIZADO");
         // As tags do aluno (V093): o nome é texto livre do treinador e pode identificar a pessoa; a ligação sai e a tag da consultoria fica.
         nativo.apagarTagsDoAluno(consultoriaId, alunoId);
-        nativo.apagarAssistenteDoAluno(consultoriaId, alunoId);
         // Automações (V222): as mensagens e respostas dele saem, e ele deixa o público das regras.
         automacoes.apagarDoAluno(consultoriaId, alunoId);
         // Placas por exercício (V131): preferência de quem não usa mais o app; as séries guardam as placas de cada registro e ficam.
         placas.apagarDoAluno(consultoriaId, alunoId);
+        // Aparelhos (V270): o apelido é texto do aluno; a cópia nas séries é apagada com os textos livres abaixo.
+        aparelhos.apagarDoAluno(consultoriaId, alunoId);
         // Pesquisa de satisfação (V142): o motivo e o relato são texto livre sensível e o aceite de contato some; as notas ficam nos agregados.
         satisfacao.apagarDoAluno(alunoId);
         nativo.apagarObservacoesDasExecucoes(consultoriaId, alunoId);
         nativo.apagarGamificacao(consultoriaId, alunoId);
+        nativo.apagarTreinoAoVivo(consultoriaId, alunoId);
         nativo.apagarComentariosDasSessoesConcluidas(consultoriaId, alunoId);
         // Indicações que ele fez (inscrições de outras pessoas perdem o vínculo) e o link antigo dele morre (código novo).
         nativo.desfazerIndicacoes(consultoriaId, alunoId);

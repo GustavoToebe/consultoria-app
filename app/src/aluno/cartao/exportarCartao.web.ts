@@ -10,6 +10,9 @@ export interface Dimensoes {
   altura: number;
 }
 
+/** Outro cartão que sai pelo mesmo caminho (a patente nova): o `id` de quem o envolve e o título do compartilhar. */
+export interface OutroCartao { id: string; titulo: string }
+
 export const SEM_PERMISSAO_DA_GALERIA = '';
 export const SALVE_PELO_COMPARTILHAR = '';
 
@@ -32,8 +35,8 @@ export function modosDeSaida(): ModoDeSaida[] {
  * que a CSP permite em `img-src`. A logo e a foto já estão dentro do SVG como data URI (SVG como imagem não carrega
  * endereço externo nem `blob:`). A fonte é a do sistema (o SVG como imagem não usa as fontes da página).
  */
-async function gerarPng(d: Dimensoes): Promise<Blob> {
-  const svg = document.getElementById(ID_DO_CARTAO)?.querySelector('svg');
+async function gerarPng(d: Dimensoes, id = ID_DO_CARTAO): Promise<Blob> {
+  const svg = document.getElementById(id)?.querySelector('svg');
   if (!svg) throw new ErroDoCartao('O cartão ainda não está pronto.');
   const copia = svg.cloneNode(true) as SVGSVGElement;
   copia.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
@@ -69,13 +72,13 @@ export async function pngDoCartao(_svg: Svg | null, d: Dimensoes): Promise<strin
   });
 }
 
-export async function exportarCartao(_svg: Svg | null, nome: string, modo: ModoDeSaida, d: Dimensoes): Promise<string | null> {
-  const blob = await gerarPng(d);
+export async function exportarCartao(_svg: Svg | null, nome: string, modo: ModoDeSaida, d: Dimensoes, outro?: OutroCartao): Promise<string | null> {
+  const blob = await gerarPng(d, outro?.id);
   if (modo !== 'baixar') {
     const arquivo = new File([blob], nome, { type: 'image/png' });
     try {
       // shortcut: sem App ID da Meta, o Stories usa o compartilhar do sistema; trocar quando houver o App ID.
-      await navigator.share({ files: [arquivo], title: 'Treino concluído' });
+      await navigator.share({ files: [arquivo], title: outro?.titulo ?? 'Treino concluído' });
     } catch (erro) {
       // Fechar o compartilhar não é erro.
       if (erro instanceof DOMException && erro.name === 'AbortError') return null;

@@ -413,17 +413,16 @@ function resultadoDoErro(erro: unknown): ResultadoDoItem {
 
 /**
  * Publica agora (e avisa o aluno, o padrão da API) um plano da pasta que NÃO é o aberto: salva antes o que está só na
- * sessão e publica com a versão que a tela conhece (`versao` da lista, se ele nunca foi aberto aqui). `doChat`: o clique
- * num cartão do assistente; com `versao`, só vale a que ele conferiu (rascunho mudado depois = conflito).
+ * sessão e publica com a versão que a tela conhece (`versao` da lista, se ele nunca foi aberto aqui).
  */
-export async function publicarItemDaPasta(tipo: TipoPlano, planoId: string, versaoDaLista: number, confirmarAvisos: boolean, doChat?: { mensagemId: string; versao?: number }): Promise<ResultadoDoItem> {
+export async function publicarItemDaPasta(tipo: TipoPlano, planoId: string, versaoDaLista: number, confirmarAvisos: boolean): Promise<ResultadoDoItem> {
   const chave = chaveDoItem(tipo, planoId);
   if (lerItem(chave)?.pendente && !(await salvarItemDaPasta(chave))) {
     const item = lerItem(chave);
     return item?.conflito ? { tipo: 'conflito' } : { tipo: 'falha', mensagem: item?.falha ?? 'Confira o título e as datas.' };
   }
   try {
-    const d = await publicarPlano<unknown>(tipo, planoId, doChat?.versao ?? lerItem(chave)?.versao ?? versaoDaLista, confirmarAvisos, undefined, doChat?.mensagemId);
+    const d = await publicarPlano<unknown>(tipo, planoId, lerItem(chave)?.versao ?? versaoDaLista, confirmarAvisos);
     const item = lerItem(chave);
     if (item) {
       const e = item.estado as Estado<unknown> | undefined;

@@ -8,7 +8,7 @@ jest.mock('./TreinoEmAndamento', () => ({ useTreinoEmAndamentoAtual: () => mockE
 jest.mock('../../tema/TemaProvider', () => ({
   useTema: () => ({ cores: { superficie: '#fff', superficie2: '#eee', divisor: '#ccc', perigo: '#f00', texto: '#000' }, marcaPeca: '#0a0', preferencias: { barraNoApp: mockBarraNoApp } }),
 }));
-jest.mock('../useSessaoDoDia', () => ({ useSessaoDoDia: () => ({ sessao: null, hoje: '2026-12-04', diaDe: (e: unknown) => e, feitas: () => 0 }) }));
+jest.mock('../useSessaoDoDia', () => ({ useSessaoDoDia: () => ({ sessao: null, hoje: '2026-12-04', diaDe: (e: unknown) => e, estaFeita: () => false, config: {} }) }));
 jest.mock('../ResumoAoVivo', () => ({ useDuracaoAoVivo: () => null }));
 jest.mock('../../ui/useMovimentoReduzido', () => ({ useMovimentoReduzido: () => true }));
 jest.mock('lucide-react-native', () => ({ ChevronUp: () => null, Trash2: () => null }));

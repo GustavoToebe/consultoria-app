@@ -92,7 +92,7 @@ export function FolhaAvaliacao({ alunoId, config, aoMudarFotos, avaliacao, avali
   const [responsavel, setResponsavel] = useState<string | null>(null);
   const [todas, setTodas] = useState(false);
   const [fotos, setFotos] = useState<FotoDeAvaliacao[]>(avaliacao?.fotos ?? []);
-  const [locais, setLocais] = useState<Partial<Record<VistaDaFoto, FotoPronta>>>({});
+  const [fotosLocais, setFotosLocais] = useState<Partial<Record<VistaDaFoto, FotoPronta>>>({});
   const equipe = useCarregar('responsaveis-da-avaliacao', responsaveisEquipe);
   const u = FAIXA_DA_UNIDADE[unidade].rotulo;
   const visivel = (c: CampoDaMedida) => todas || config.medidas.includes(c) || (avaliacao?.medidas[c] ?? null) !== null;
@@ -127,7 +127,7 @@ export function FolhaAvaliacao({ alunoId, config, aoMudarFotos, avaliacao, avali
     setErro(null);
     const gravacao = avaliacao ? alterarAvaliacaoFisica(avaliacao.id, corpo) : registrarAvaliacaoFisica(alunoId, corpo).then(async (nova) => {
       // As fotos escolhidas sobem depois de a avaliação existir; a que falhar não desfaz o que já foi salvo.
-      const envios = await Promise.allSettled(Object.entries(locais).flatMap(([vista, foto]) => (foto ? [subir(nova.id, vista as VistaDaFoto, foto)] : [])));
+      const envios = await Promise.allSettled(Object.entries(fotosLocais).flatMap(([vista, foto]) => (foto ? [subir(nova.id, vista as VistaDaFoto, foto)] : [])));
       if (envios.some((e) => e.status === 'rejected')) avisar('Avaliação salva, mas uma foto não subiu. Abra Editar para enviar de novo.', 'perigo');
       return nova;
     });
@@ -144,7 +144,7 @@ export function FolhaAvaliacao({ alunoId, config, aoMudarFotos, avaliacao, avali
       rotuloAcessivel={oculto ? rotuloDaMedida(campo) : undefined}
       unidade={u}
       largura={larguraDoCampo}
-      valor={medidas[campo]}
+      valor={medidas[campo] ?? null}
       aoMudar={(v) => setMedidas((m) => ({ ...m, [campo]: v }))}
       anterior={valorAnterior(avaliacoes, campo, referencia, avaliacao?.id, { unidade, origem: avaliacao?.origem })}
       campo={campo}
@@ -228,14 +228,14 @@ export function FolhaAvaliacao({ alunoId, config, aoMudarFotos, avaliacao, avali
             vistas={vistas}
             fotos={fotos}
             carregar={(id) => baixarFotoDeAvaliacao(alunoId, id)}
-            locais={locais}
+            locais={fotosLocais}
             aoEscolher={async (vista, foto) => {
               if (avaliacao) {
                 const id = await subir(avaliacao.id, vista, foto);
                 setFotos((atuais) => [...atuais.filter((f) => f.vista !== vista), { id, vista }]);
                 aoMudarFotos();
               }
-              setLocais((atuais) => ({ ...atuais, [vista]: foto }));
+              setFotosLocais((atuais) => ({ ...atuais, [vista]: foto }));
             }}
             aoRemover={async (vista) => {
               const gravada = fotos.find((f) => f.vista === vista);
@@ -244,7 +244,7 @@ export function FolhaAvaliacao({ alunoId, config, aoMudarFotos, avaliacao, avali
                 setFotos((atuais) => atuais.filter((f) => f.vista !== vista));
                 aoMudarFotos();
               }
-              setLocais((atuais) => ({ ...atuais, [vista]: undefined }));
+              setFotosLocais((atuais) => ({ ...atuais, [vista]: undefined }));
             }}
           />
         </View>

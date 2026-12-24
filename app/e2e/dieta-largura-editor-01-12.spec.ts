@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { ConteudoDieta, ItemDieta, PlanoDetalhe, Receita } from '../src/api/tipos';
 import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, erroApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Editor de dieta em tela larga (01/12, `docs/planos/editores-planejamento-01-12.md`, D3), no plano do aluno e no modelo:
@@ -38,7 +39,7 @@ const DETALHE: PlanoDetalhe<ConteudoDieta> = {
 const MODELO: Receita = { id: MODELO_ID, tipo: 'PLANO_DIETA', origem: 'CONSULTORIA', nome: 'Dieta fictícia', descricao: null, pastaId: null, ordem: 1, versao: 1, conteudo: CONTEUDO };
 
 const caixa = async (l: Locator) => {
-  const b = (await l.boundingBox())!;
+  const b = (await caixaParada(l))!;
   return { ...b, direita: b.x + b.width, base: b.y + b.height };
 };
 

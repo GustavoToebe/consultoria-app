@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { SessoesConcluidasResponse } from '../src/api/tipos';
 import { dietaFalsa, fazerSerie, fixarHoje, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
 import { ALUNO, json, sessao, simularApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Treino em andamento (pedidos de 30/11, `docs/planos/execucao-e-fim-do-treino-30-11.md`): a navegação de baixo some na
@@ -62,7 +63,7 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
     await expect(barra(page)).toHaveCount(0);
     const proximo = page.getByRole('button', { name: /^Próximo: / });
     await expect(proximo).toBeInViewport({ ratio: 1 });
-    expect((await proximo.boundingBox())!.y + (await proximo.boundingBox())!.height).toBeLessThanOrEqual(844);
+    expect((await caixaParada(proximo))!.y + (await caixaParada(proximo))!.height).toBeLessThanOrEqual(844);
     await capturar(page, 'execucao-sem-navegacao', tema.toLowerCase());
     await fazerSerie(page, 1, '40', '8');
 

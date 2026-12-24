@@ -6,6 +6,7 @@ import { fixarHoje } from './aluno';
 import { barraDeSelecao, esperarAcaoApagada, MAIS_DO_LOTE, nomesDasAcoesDoLote } from './barra-de-selecao';
 import { AJUSTE_PERMITIDO, COBRANCA_ATRASADA, estadoFinanceiro, RECEBIMENTO_CONFIGURADO, rotasDoFinanceiro, sessaoComFinanceiro, type EstadoFinanceiro } from './financeiro-falso';
 import { modalDaCobranca } from './modal-da-cobranca';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Financeiro › Cobranças, redesenho D18 (parte 1): a barra de seleção no topo (contagem, total exato, "Limpar seleção",
@@ -86,8 +87,8 @@ for (const largura of [1280, 390]) {
     await expect(barra.getByRole('button', { name: 'Selecionar todas desta página' })).toBeVisible();
     expect(await nomesDasAcoesDoLote(page)).toEqual(['Registrar pagamento (2)', 'Gerar links', 'Lembrar no WhatsApp', 'Renegociar', 'Exportar', 'Cancelar']);
     // Empilhada no celular, as ações vêm logo abaixo dos links (antes, um vão de ~200 px entre eles).
-    const ultimoLink = (await barra.getByRole('button', { name: 'Selecionar todas desta página' }).boundingBox())!;
-    const principal = (await barra.getByRole('button', { name: 'Registrar pagamento (2)' }).boundingBox())!;
+    const ultimoLink = (await caixaParada(barra.getByRole('button', { name: 'Selecionar todas desta página' })))!;
+    const principal = (await caixaParada(barra.getByRole('button', { name: 'Registrar pagamento (2)' })))!;
     expect(principal.y - (ultimoLink.y + ultimoLink.height)).toBeLessThan(40);
 
     // A linha marcada usa a seleção neutra do app (D18.3, decidido pelo Gustavo): só o fundo muda, sem borda de 3 px na cor de ação.
@@ -184,18 +185,18 @@ for (const largura of [1280, 390]) {
     const flutuante = grupos.nth(1);
     await expect(flutuante).toContainText('1 selecionada');
     await expect(flutuante.getByRole('button', { name: 'Registrar pagamento (1)' })).toBeVisible();
-    const topo = await grupos.first().boundingBox();
+    const topo = await caixaParada(grupos.first());
     expect((topo?.y ?? 0) + (topo?.height ?? 0)).toBeLessThanOrEqual(0);
-    expect((await caixaDa('25').boundingBox())?.y ?? 0).toBeGreaterThan(alturaDaJanela);
-    const noMeio = await flutuante.boundingBox();
+    expect((await caixaParada(caixaDa('25')))?.y ?? 0).toBeGreaterThan(alturaDaJanela);
+    const noMeio = await caixaParada(flutuante);
     expect(noMeio?.y ?? -1).toBeGreaterThanOrEqual(0);
     expect((noMeio?.y ?? 0) + (noMeio?.height ?? 0)).toBeLessThanOrEqual(alturaDaJanela);
     await page.screenshot({ path: `${CAPTURAS}/flutuante-meio-${largura}.png` });
 
     // No fim: a compacta ocupa o lugar dela depois da lista (não cobre a última linha nem a paginação).
     await rolarAteOFim(page);
-    const ultima = await caixaDa('25').boundingBox();
-    const barra = await flutuante.boundingBox();
+    const ultima = await caixaParada(caixaDa('25'));
+    const barra = await caixaParada(flutuante);
     expect((ultima?.y ?? 0) + (ultima?.height ?? 0)).toBeLessThanOrEqual(barra?.y ?? 0);
     await page.screenshot({ path: `${CAPTURAS}/flutuante-${largura}.png` });
 
@@ -369,13 +370,13 @@ for (const { nome, preferencias } of [
     await page.getByRole('checkbox', { name: /^Selecionar cobrança de Aluno Ficticio 13/ }).scrollIntoViewIfNeeded();
     const flutuante = page.getByRole('group', { name: 'Cobranças selecionadas' }).nth(1);
     await expect(flutuante.getByRole('button', { name: 'Registrar pagamento (1)' })).toBeVisible();
-    const caixa = (await flutuante.boundingBox())!;
+    const caixa = (await caixaParada(flutuante))!;
     // A contagem continua à vista (não encolhe até sumir).
-    const contagem = (await flutuante.getByText(/^1 selecionada/).boundingBox())!;
+    const contagem = (await caixaParada(flutuante.getByText(/^1 selecionada/)))!;
     expect(contagem.width).toBeGreaterThan(60);
     // Nenhum botão passa da borda da barra nem da janela.
     for (const botao of await flutuante.getByRole('button').all()) {
-      const b = (await botao.boundingBox())!;
+      const b = (await caixaParada(botao))!;
       expect(b.x).toBeGreaterThanOrEqual(caixa.x - 0.5);
       expect(b.x + b.width).toBeLessThanOrEqual(caixa.x + caixa.width + 0.5);
       expect(b.x + b.width).toBeLessThanOrEqual(janela.width);

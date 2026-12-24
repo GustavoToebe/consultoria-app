@@ -1,0 +1,130 @@
+package br.com.treinos.api.agente;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.annotations.TenantId;
+import org.hibernate.type.SqlTypes;
+
+import java.time.Instant;
+import java.util.UUID;
+
+/**
+ * Prévia de alteração no rascunho de UM plano, à espera da pessoa. Imutável no conteúdo: só a situação muda, uma vez. O conteúdo
+ * e as diferenças podem ter dieta: nunca vão a log nem à auditoria.
+ */
+@Entity
+@Table(name = "agente_proposta_de_plano")
+public class PropostaDePlano {
+
+    public enum Situacao { ABERTA, APLICADA, RECUSADA }
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
+    @TenantId
+    @Column(name = "consultoria_id", nullable = false, updatable = false)
+    private UUID consultoriaId;
+    @Column(name = "conversa_id", nullable = false, updatable = false)
+    private UUID conversaId;
+    @Column(name = "mensagem_id", nullable = false, updatable = false)
+    private UUID mensagemId;
+    @Column(name = "usuario_id", nullable = false, updatable = false)
+    private UUID usuarioId;
+    @Column(name = "aluno_id", nullable = false, updatable = false)
+    private UUID alunoId;
+    @Column(nullable = false, updatable = false, length = 6)
+    private String tipo;
+    @Column(name = "plano_id", nullable = false, updatable = false)
+    private UUID planoId;
+    @Column(name = "versao_base", nullable = false, updatable = false)
+    private long versaoBase;
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "conteudo_depois", nullable = false, updatable = false, columnDefinition = "jsonb")
+    private String conteudoDepois;
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(nullable = false, updatable = false, columnDefinition = "jsonb")
+    private String diferencas;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 8)
+    private Situacao situacao = Situacao.ABERTA;
+    @Column(name = "expira_em", nullable = false, updatable = false)
+    private Instant expiraEm;
+    @Column(name = "criado_em", nullable = false, updatable = false)
+    private Instant criadoEm;
+    @Column(name = "decidida_em")
+    private Instant decididaEm;
+
+    protected PropostaDePlano() {
+    }
+
+    PropostaDePlano(UUID conversaId, UUID mensagemId, UUID usuarioId, UUID alunoId, String tipo, UUID planoId, long versaoBase,
+                    String conteudoDepois, String diferencas, Instant agora, Instant expiraEm) {
+        this.conversaId = conversaId;
+        this.mensagemId = mensagemId;
+        this.usuarioId = usuarioId;
+        this.alunoId = alunoId;
+        this.tipo = tipo;
+        this.planoId = planoId;
+        this.versaoBase = versaoBase;
+        this.conteudoDepois = conteudoDepois;
+        this.diferencas = diferencas;
+        this.criadoEm = agora;
+        this.expiraEm = expiraEm;
+    }
+
+    void decidir(Situacao situacao, Instant agora) {
+        this.situacao = situacao;
+        this.decididaEm = agora;
+    }
+
+    public UUID getId() {
+        return id;
+    }
+
+    public UUID getConversaId() {
+        return conversaId;
+    }
+
+    public UUID getMensagemId() {
+        return mensagemId;
+    }
+
+    public UUID getAlunoId() {
+        return alunoId;
+    }
+
+    public String getTipo() {
+        return tipo;
+    }
+
+    public UUID getPlanoId() {
+        return planoId;
+    }
+
+    public long getVersaoBase() {
+        return versaoBase;
+    }
+
+    public String getConteudoDepois() {
+        return conteudoDepois;
+    }
+
+    public String getDiferencas() {
+        return diferencas;
+    }
+
+    public Situacao getSituacao() {
+        return situacao;
+    }
+
+    public Instant getExpiraEm() {
+        return expiraEm;
+    }
+}
