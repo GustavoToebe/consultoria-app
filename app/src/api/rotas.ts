@@ -1,6 +1,7 @@
 import { requisicao } from "./cliente";
 import type { CorpoDaLiberacao } from "./liberacaoDePlano";
 import type { AniversarianteDoAluno } from "./aniversariosTipos";
+import type { RelatorioDoAluno } from "./relatorioTipos";
 import type { PedidoDeComparacao } from "../dominio/comparacaoDeFotos";
 import type { CorpoDoCadastro } from "../dominio/cadastroDeTreinador";
 import type {
@@ -1922,6 +1923,10 @@ export const reativarAcessoPausadoDoAluno = (id: string) =>
 
 export const execucoesDoAluno = (id: string, de: string, ate: string) =>
   requisicao<DiaDeTreino[]>(`/alunos/${seg(id)}/execucoes?de=${de}&ate=${ate}`);
+
+/** Relatório da ficha: a mesma resposta serve à prévia e ao PDF. `de` nulo = desde o início. Nada é gravado nem publicado. */
+export const relatorioDoAluno = (id: string, de: string | null, ate: string) =>
+  requisicao<RelatorioDoAluno>(`/alunos/${seg(id)}/relatorio?${de ? `de=${de}&` : ""}ate=${ate}`);
 
 export const mobilidadeFeitaDoAluno = (id: string, de: string, ate: string) =>
   requisicao<RegistroMobilidadeFeito[]>(

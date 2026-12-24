@@ -61,6 +61,11 @@ class AnonimizacaoRepositorio {
         jdbc.update("delete from conquista_aluno where consultoria_id = ? and aluno_id = ?", consultoriaId, alunoId);
     }
 
+    /** O último sinal do "Treinando agora" (V300): quando o aluno treinou pela última vez com o app aberto. */
+    void apagarTreinoAoVivo(UUID consultoriaId, UUID alunoId) {
+        jdbc.update("delete from treino_ao_vivo where consultoria_id = ? and aluno_id = ?", consultoriaId, alunoId);
+    }
+
     /** A observação da série e os nomes da montagem são texto livre do aluno (dado sensível); carga, repetições e datas ficam. */
     void apagarObservacoesDasExecucoes(UUID consultoriaId, UUID alunoId) {
         jdbc.update("update execucao_serie set observacao = null, montagem = null where consultoria_id = ? and aluno_id = ?",

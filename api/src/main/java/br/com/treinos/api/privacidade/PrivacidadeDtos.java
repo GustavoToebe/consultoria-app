@@ -95,6 +95,8 @@ public final class PrivacidadeDtos {
                              br.com.treinos.api.gamificacao.GamificacaoDtos.Exportacao gamificacao,
                              /** Aparelhos do aluno (V270): com {@code REGISTRO_LER}, como as séries, que já trazem a montagem. */
                              Secao<br.com.treinos.api.aparelhos.AparelhoDtos.Aparelho> aparelhos,
+                             /** O último sinal do "Treinando agora" (no máximo um). */
+                             Secao<br.com.treinos.api.treinoaovivo.TreinoAoVivoDtos.SinalExportado> ultimoSinalDeTreino,
                              /** Conversas e propostas do assistente de IA sobre o aluno: metadados, sem o texto (retenção de 90 dias). */
                              Secao<br.com.treinos.api.agente.AgenteDtos.RegistroExportado> assistente) { }
 
