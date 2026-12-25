@@ -8,6 +8,7 @@ import br.com.treinos.api.posts.PostDtos.PostRequest;
 import br.com.treinos.api.posts.PostDtos.PostResponse;
 import br.com.treinos.api.posts.PostDtos.PostResumo;
 import br.com.treinos.api.posts.PostDtos.RevisarRequest;
+import br.com.treinos.api.posts.PostDtos.TemasResponse;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
@@ -36,10 +37,19 @@ public class PostsController {
 
     private final PostsService posts;
     private final ExportacaoDePostService exportacao;
+    private final TemasDoDia temas;
 
-    public PostsController(PostsService posts, ExportacaoDePostService exportacao) {
+    public PostsController(PostsService posts, ExportacaoDePostService exportacao, TemasDoDia temas) {
         this.posts = posts;
         this.exportacao = exportacao;
+        this.temas = temas;
+    }
+
+    /** Fora do {@code @ExigeAgente}: sem temas (assistente desligado, busca que falhou), a lista vem vazia. */
+    @PreAuthorize("hasAuthority('PERM_POST_ALTERAR')")
+    @GetMapping("/posts/temas")
+    public TemasResponse temas() {
+        return temas.deHoje();
     }
 
     @PreAuthorize("hasAuthority('PERM_POST_ALTERAR')")

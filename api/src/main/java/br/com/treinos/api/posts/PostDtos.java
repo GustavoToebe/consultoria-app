@@ -1,6 +1,7 @@
 package br.com.treinos.api.posts;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -60,6 +61,19 @@ public final class PostDtos {
      * {@code hashtags[0]}. {@code bloqueia}: número que a IA escreveu sem fonte; o download espera editar ou tirar.
      */
     public record Alerta(Integer pagina, String campo, TipoDeAlerta tipo, String trecho, boolean bloqueia) {
+    }
+
+    public enum CategoriaDeTema { TREINO, ALIMENTACAO, ROTINA, MERCADO }
+
+    /**
+     * Um assunto de hoje, com a fonte. {@code link}: sempre {@code https}, um dos que a busca devolveu. {@code dataDaFonte}: a da
+     * página, nula quando a busca não diz.
+     */
+    public record Tema(String titulo, String resumo, CategoriaDeTema categoria, String link, LocalDate dataDaFonte) {
+    }
+
+    /** {@code data}: hoje em Brasília. {@code temas}: até 8; vazia = a tela mostra as sugestões fixas. */
+    public record TemasResponse(LocalDate data, List<Tema> temas) {
     }
 
     /** Antes de gastar: faixa de créditos de um pedido e quanto a consultoria ainda tem. */

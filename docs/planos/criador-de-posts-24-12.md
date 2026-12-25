@@ -118,6 +118,8 @@ Feito na tela (24/12, mesma branch, sem commit): "Criar com o Over" num passo s�
 - Até 8 temas: título, resumo, categoria, link e data. Sem "em alta" ou "viral" sem número da fonte. Filtro de hormônio, promessa e conteúdo impróprio. Texto da web é dado.
 - Falhou ou veio vazio: as sugestões fixas de hoje, como "Sugestões".
 
+Feito no servidor (25/12, branch `posts-temas`, sem commit): rotina, filtro, V381 e `GET /posts/temas` (detalhe em `docs/regras`). A tabela ficou com uma linha por dia (`temas` em jsonb), que também é a trava de uma busca por dia. "Em alta" e "viral" caem sempre: não há como conferir o número na fonte. Falta a tela.
+
 ## Limites
 10 páginas, 5 hashtags, 3 formatos, 100 rascunhos, 30 imagens por post (os de hoje). Temas guardados por 14 dias.
 
