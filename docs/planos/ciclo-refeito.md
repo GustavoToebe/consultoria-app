@@ -1,0 +1,361 @@
+# Ciclo menstrual refeito (frente B)
+
+Situação: Planejando (aguarda o ok do Gustavo) · Onde: branch `planos-saude-e-ciclo` · Atualizado: 25/12/2026
+
+Fonte: pedido do Gustavo de 24/12, frente B. Código conferido em 25/12 sobre `13e0a7778` (`main`). Independe da frente A
+(`cuidados-de-saude.md`); a única ligação entre as duas é a entrega E6.
+
+## Objetivo
+A aluna abre uma tela só, vê em que dia está, registra o dia em toques e decide o que o treinador vê. O treinador lê o que ela
+liberou, como informação. O app não diagnostica, não muda carga, volume ou dieta por causa do ciclo e não afirma desempenho por fase.
+
+## O que existe hoje (conferido)
+
+Confirmado:
+- `app/aluno/ciclo.tsx` é uma pilha de cartões e botões; o dia abre numa folha, com "Salvar".
+- `dominio/cicloMenstrual.ts` estima fase para qualquer pessoa. O anticoncepcional só aparece num texto de ajuda.
+- O treinador recebe tudo (24 meses de datas, dias, sintomas e observação) ou nada.
+- Só com sexo Feminino, consentimento (versão 1), estimativa só no app, "apagar tudo" e nada do ciclo guardado no aparelho.
+- Nenhum push cita ciclo.
+
+Diferente do que o pedido supõe:
+
+| Ponto | O que já existe | Efeito no plano |
+| --- | --- | --- |
+| Fases atrás do gráfico de peso | `CartaoPeso` já desenha as faixas e tem o interruptor "Mostrar fases do ciclo", na ficha e na Evolução da revisão | Só trocar a regra e respeitar o nível |
+| Faixa nos editores | `CartaoCicloNoPeriodo` já está nos editores de treino e dieta e na pasta | Trocar "período da pasta" por "próximas semanas" e deixar discreta |
+| Atalho no Início | Já há uma linha de texto no cabeçalho, para quem ligou | Vira atalho com anel; o convite é novo |
+| Lembrete | Já existe: 20h, opcional, "Lembrete: registre seu dia no app" | Só ganha um segundo lugar para ligar |
+| Ciclos irregulares | Ciclos fora de 21 a 45 dias são descartados da média | A variação real some da conta. A regra muda (abaixo) |
+| Atualização | Há um aviso "Confira se sua última menstruação está registrada" e uma linha com sintomas para o treinador | Também precisam seguir momento e nível |
+| Textos de ajuda | A Ajuda do aluno cita o ciclo para qualquer sexo | Entra em B5 |
+| Meus dados | Não explica que o ciclo depende do campo Sexo | Entra em B5 |
+
+## Decisões
+| # | Decisão | Valor | Quem decidiu |
+| --- | --- | --- | --- |
+| C1 | Momentos | Ciclo natural, Anticoncepcional hormonal, Gestante, Pós-parto, Menopausa, Sem menstruar, Prefiro não dizer; com início e histórico | Gustavo, 24/12 |
+| C2 | Fase e previsão | Só no Ciclo natural, sempre em intervalo | Gustavo, 24/12 |
+| C3 | Níveis | Nada, Só o momento e a fase, Tudo; o servidor corta os campos | Gustavo, 24/12 |
+| C4 | Quem já usa | Continua como está (nível Tudo) e recebe aviso para revisar | Gustavo, 24/12 |
+| C5 | Estimativa | Continua só no app, em regra pura; a API não calcula fase | Gustavo, 24/12 |
+| C6 | Nenhuma opção de nível vem marcada ao ligar | Ela escolhe; o botão só habilita depois | plano |
+| C7 | Campos novos (momento, energia, sono, humor) | Só depois do aceite da versão 2 | plano |
+| C8 | Marcar período no calendário | Arrastar de lado já troca o mês: o período começa ao segurar o dia (celular) ou arrastar com o mouse (PC) | plano |
+| C9 | O Over não lê o ciclo | Nenhuma ferramenta nova; teste garante | plano |
+| D1 a D6 | Ver "Decisões para o Gustavo" | — | a decidir |
+
+## Regra da previsão (`dominio/cicloMenstrual.ts`, pura, com teste)
+
+Entrada: registros, momentos, duração habitual, "hoje" de Brasília. Limites em constantes com nome. São critérios de exibição, não clínicos.
+
+1. **Ciclo que conta:** diferença entre dois inícios seguidos, de 15 a 90 dias, os dois dentro do mesmo período de Ciclo natural.
+   Trocar de momento recomeça a conta. Valem os seis últimos.
+2. **Três ciclos ou mais:** `menor` e `maior` são o ciclo mais curto e o mais longo desses. Se a diferença for menor que 2 dias, usa a média com 1 dia
+   para cada lado. Nunca sai data única.
+3. **Menos de três ciclos:** com a duração habitual informada, usa ela com 3 dias para cada lado e diz "pela duração que você informou".
+   Sem ela: "Registre mais ciclos para ver a previsão". (D6)
+4. **Previsão:** entre `início + menor` e `início + maior`.
+5. **Fases do ciclo atual**, só se `maior − menor` for até 7 dias e os dois ficarem entre 21 e 45:
+   - Menstrual: o período registrado (em andamento, até hoje, no máximo 15 dias depois do início).
+   - Folicular: do dia seguinte até a véspera da ovulatória.
+   - Ovulatória: de `início + menor − 14` a `início + maior − 14`.
+   - Lútea: do dia seguinte até `início + menor − 1`.
+   - Nos dias da previsão não há fase, só "Previsão da menstruação".
+   - Se os dias se cruzarem, a menstruação registrada vence.
+6. **Variação de 8 a 14 dias:** mostra o intervalo e o dia do ciclo, sem fase. "Seus ciclos variam. Por isso não mostramos a fase."
+7. **Variação acima de 14 dias:** sem previsão. "Seus últimos ciclos variaram de 24 a 52 dias. Ainda não dá para prever."
+8. **Passou da previsão:** "A previsão era entre 23 e 25/01", sem fase, sem dizer atraso e sem sugerir motivo.
+9. **Sem registro recente:** passados 60 dias do último início, ou `maior + 15` se for mais. Só a previsão e o dia somem.
+10. **Ciclo passado (fechado por um início real):** fases pela data real, com ovulatória de 3 dias (de 15 a 13 dias antes do próximo início).
+    Fora de 21 a 45 dias, só a menstruação.
+11. **Próximas semanas:** o ciclo `n` à frente usa `n × menor` e `n × maior`. A fase aparece enquanto o intervalo somado for de até 7 dias;
+    depois, "Sem estimativa".
+12. **Outro momento:** sem dia do ciclo, fase ou previsão. Os dias registrados e o histórico continuam à vista.
+13. **Quem já usa e ainda não informou o momento:** conta como Ciclo natural até revisar (C4).
+
+Exemplo que vira teste: inícios 01/10, 29/10, 28/11 e 26/12 dão ciclos de 28, 30 e 28 dias. Com a menstruação até 30/12: folicular de
+31/12 a 08/01, ovulatória de 09 a 11/01, lútea de 12 a 22/01, previsão entre 23 e 25/01.
+
+Texto fixo perto da previsão: "Estimativa pelos seus registros. Não serve para evitar nem para planejar gravidez."
+
+## Telas da aluna
+
+### Ligar (uma folha)
+- Lista com ícones: é opcional; quem pode ver; para quê; dá para desligar e apagar.
+- **Meu momento** (7 opções) e "Desde quando" (padrão: hoje).
+- Duração habitual, só no Ciclo natural, opcional.
+- **O que meu treinador vê**, cada opção com o que inclui:
+  - Nada: "Seu treinador vê apenas que o ciclo não é compartilhado."
+  - Só o momento e a fase: "O momento, as datas da menstruação, o dia, a fase e a previsão. Sem fluxo, sintomas e observações."
+  - Tudo: "Inclui fluxo, sintomas, como você se sentiu, observações e o histórico de momentos."
+- Botão "Aceitar e ligar", desabilitado com o motivo enquanto faltar momento ou nível.
+
+### Tela do ciclo (`/aluno/ciclo`)
+
+Celular (360, 390 e 430), uma coluna:
+```
+‹ Ciclo menstrual                         [engrenagem]
+[aviso de revisão, só para quem já usava]
+        ( anel: Dia 9 · Folicular, estimativa )
+   Próxima menstruação entre 23 e 25/01
+   [ Começou hoje ]     Outra data
+   texto do treinador para a fase, se houver
+Hoje, 03/01                               Salvo · Desfazer
+   Fluxo    [ ] [ ] [ ] [ ]     Cólica  [ ] [ ] [ ] [ ]
+   Energia  [ ] [ ] [ ]         Sono    [ ] [ ] [ ]
+   Humor    [ ] [ ] [ ] [ ] [ ]
+   Sintomas [ ícones com nome, quebram linha ]
+   Observação
+‹ janeiro 2027 ›    calendário e legenda
+Resumo              duração, barras, sintomas por fase
+```
+
+Computador, pela faixa da área de conteúdo (`useFaixaDaTela`, `ColunasMedidas`), sem teto de largura:
+- 1280 e 1366: duas colunas. Esquerda: anel e registro do dia. Direita: calendário e resumo.
+- 1920, 2560 e 3440: três colunas: anel e registro, calendário e histórico, resumo. O espaço extra vai por proporção, sem faixa vazia.
+
+Peças:
+- **Anel** (`ui/AnelDoCiclo`, novo): arcos das fases com `corDaFase`, a janela da previsão tracejada e o dia no centro, em texto de verdade. O
+  `AnelProgresso` só faz uma volta de uma cor; por isso a peça nova. Sem previsão, só o trilho e "Dia 9".
+- **Botão principal:** "Começou hoje"; com período aberto, "Terminou hoje"; aberto há mais de 15 dias, "Informar quando terminou".
+- **Registro do dia:** ícone com nome embaixo, alvo de 44, um toque marca e outro desmarca. Tocar num dia do calendário troca o dia desse bloco, com
+  "Voltar para hoje".
+- **Salvar sozinho:** um envio por vez por dia, sempre com o último estado. "Salvando", "Salvo" ou "Não salvou. Tentar de novo". Desfazer
+  volta ao estado anterior do dia. Dia sem nada marcado é apagado.
+- **Fluxo sem período aberto:** sugestão em linha, "Sua menstruação começou neste dia? Marcar". Nunca grava sozinho.
+- **Calendário:** usa `ui/MesEmGrade` (já desliza, tem setas e teclado) no lugar da grade própria.
+  - Menstruação cheia, previsão tracejada, ponto nos dias com registro; legenda em texto.
+  - Segurar e arrastar (ou mouse) marca início e fim e pede "Salvar período". O mesmo por toque: botão "Marcar período", primeiro dia, último dia.
+  - Dia futuro desabilitado, com o motivo no rótulo.
+- **Resumo:** duração média e variação, últimos seis ciclos em `ui/GraficoBarras`, cinco sintomas mais marcados por fase, só como contagem
+  ("Cólica: 6 dias"). Com menos de três ciclos: "Registre mais ciclos para ver".
+- **Sintomas:** entram Ondas de calor e Suor noturno. Cansaço, Alteração do sono e Alteração de humor saem da escolha (viraram Energia, Sono e
+  Humor), mas continuam legíveis nos dias antigos.
+
+Nos outros momentos:
+- No lugar do anel, "Gestante · desde 10/10/2026" e "Mudar momento". Sem contar semanas.
+- Registro do dia, calendário dos dias registrados e resumo dos sintomas sem fase. O fluxo continua disponível.
+- Trocar de momento com menstruação aberta pede a data do fim antes.
+
+### Configurações (folha)
+Meu momento e histórico · Duração habitual · Mostrar fases · Lembrete diário · O que meu treinador vê · Baixar meus registros ·
+Desligar · Apagar tudo (as duas últimas com confirmação na tela).
+
+O lembrete usa a rota e o texto de hoje. No navegador: "O lembrete chega no aplicativo do celular."
+
+### Estados
+| Estado | O que aparece |
+| --- | --- |
+| Carregando | Esqueleto do anel e do registro |
+| Sem internet | "Precisa de conexão." Nada é guardado no aparelho nem entra na fila |
+| Erro de leitura | Mensagem com "Tentar de novo" |
+| Erro ao salvar | O dia fica como ela marcou, com "Não salvou. Tentar de novo" |
+| Ligado sem registro | "Quando começou sua última menstruação?" com a data |
+| Módulo desligado (503) ou sexo diferente | A rota volta para a Conta, sem consulta e sem mensagem |
+
+### Início
+- Quem ligou: atalho com anel pequeno, dia e fase (ou o momento). Abre a tela. Some sem internet.
+- Quem não ligou: convite "Acompanhe seu ciclo. É opcional e você decide o que o treinador vê.", com "Conhecer" e "Agora não".
+  "Agora não" vale em todos os aparelhos e não volta.
+
+## Telas do treinador (só leitura)
+
+| Onde | Nada, ou não ligou | Só o momento e a fase | Tudo |
+| --- | --- | --- | --- |
+| Ficha, linha "Ciclo menstrual" | "A aluna não compartilha o ciclo" | Momento, dia, fase e previsão | + sintomas dos últimos 7 dias |
+| Folha "Ver ciclo" | não abre | Calendário com menstruação, previsão e fases | + dias, observações, resumo e histórico de momentos |
+| Editores de treino e dieta, e pasta | nada | Faixa das próximas 6 semanas | igual |
+| Gráfico de peso | nada | Fases atrás da linha, com o interruptor de hoje | igual |
+| Revisão da atualização | nada | Fase na data | + contagem de sintomas do período |
+
+- **Folha no celular:** uma coluna, resumo primeiro. **No PC:** resumo e dia à esquerda, calendário à direita.
+- **Faixa nos editores:** uma linha fina, recolhível, título "Ciclo nas próximas semanas (estimativa)". Tocar na fase abre o texto que o próprio treinador
+  escreveu. Nenhum botão muda o plano. Em outro momento, só "Momento informado: Gestante".
+- Campo não liberado não aparece como vazio: em "Só o momento e a fase", nada de "Nenhum sintoma registrado".
+- "Momento não informado" para "Prefiro não dizer" e para quem ainda não revisou.
+- Textos das fases continuam em Padrões do acompanhamento. A prévia "Como a aluna vê" passa a usar o cartão novo.
+- Sem `ALUNO_SENSIVEL_LER`: nada aparece e a API recusa, como hoje.
+- PDF, relatório e "Ver como o aluno" continuam sem ciclo.
+
+## Só para mulheres (B5)
+- Masculino, Outro ou não informado: nada na ficha, nos editores, no Início, na Conta ou na Ajuda do aluno. O app nem consulta o ciclo quando o perfil diz
+  outro sexo; o servidor continua decidindo.
+- Sexo não informado: em Meus dados, sob o campo Sexo, "Alguns recursos, como o ciclo menstrual, dependem deste campo."
+- Sexo trocado depois: desliga na mesma transação, zera o nível e desliga o lembrete. Os registros ficam invisíveis; ela ainda pode apagar ou baixar. Se
+  voltar a Feminino, liga de novo com novo aceite.
+- A Ajuda e os Padrões do treinador continuam citando o recurso: são da consultoria, não de um aluno.
+
+## Dados
+
+Número das migrations: provisório, definido no merge. Toda tabela com `consultoria_id` e `@TenantId`; consulta nativa filtra consultoria e aluno.
+
+**E2, só aditiva**
+- `aluno`: `ciclo_compartilhamento varchar(20)`, `ciclo_consentimento_em timestamptz`, `ciclo_convite_dispensado_em timestamptz`, todas nulas. Sem CHECK,
+  porque a tabela já existe; o valor é conferido no serviço (`NADA`, `MOMENTO_E_FASE`, `TUDO`).
+- `ciclo_momento` (nova): `id uuid`, `consultoria_id`, `aluno_id`, `tipo varchar(30)` com CHECK dos sete, `inicio date`, `criado_em`, `alterado_em`. Único
+  por `(aluno_id, inicio)`. O fim de um momento é o início do seguinte, sem coluna.
+- Nível nulo: vale `TUDO` só para quem está ligada com o consentimento 1; em qualquer outro caso, `NADA`. Dispensa `UPDATE` na migration e falha para o
+  lado fechado.
+
+**E3, muda CHECK (D5)**
+- `ciclo_dia`: `energia` (`BAIXA`, `MEDIA`, `ALTA`), `sono` (`RUIM`, `REGULAR`, `BOM`), `humor` (`BEM`, `ESTAVEL`, `PARA_BAIXO`, `IRRITADA`, `ANSIOSA`).
+- Refazer `ck_ciclo_dia_preenchido` (dia só com energia é válido) e `ck_ciclo_dia_sintomas` (dois sintomas novos).
+
+**Privacidade**
+- **Exportação:** a seção `cicloMenstrual` ganha momentos, nível, versão e data do aceite, energia, sono e humor. A que a equipe baixa segue o nível; a da
+  própria aluna sai completa (D2).
+- **Anonimização e excluir conta:** apagam `ciclo_registro`, `ciclo_dia` e `ciclo_momento` e limpam as colunas `ciclo_*` do aluno.
+- **Apagar tudo:** o mesmo, vale com qualquer sexo e desliga. O convite não volta.
+- **Desligar:** mantém os registros, zera o nível e desliga o lembrete.
+- Nada do ciclo em log, URL (só ids e datas, como hoje), push, auditoria com conteúdo ou mensagem de erro.
+
+## Rotas
+
+Todas com `@ExigeCiclo` e `@PreAuthorize`. As da aluna usam sempre o aluno da sessão (`hasRole('ALUNO')`).
+
+| Rota | Mudança |
+| --- | --- |
+| `GET /aluno/ciclo` | + momento, momentos, nível, versão aceita, `revisaoPendente`, `mostrarConvite` |
+| `POST /aluno/ciclo/ativar` | Pede versão 2, momento e nível. Já ligada com a versão 1: serve de revisão, sem perder nada |
+| `PUT /aluno/ciclo/compartilhamento` | Nova. Reduzir o nível funciona mesmo sem aceitar a versão 2 |
+| `POST`, `PUT` e `DELETE /aluno/ciclo/momentos[/{id}]` | Novas. Id do cliente e reenvio sem duplicar; o único momento não pode ser apagado |
+| `POST /aluno/ciclo/convite/dispensar` | Nova, idempotente |
+| `GET /aluno/ciclo/exportacao` | Nova, sem cache, com qualquer sexo |
+| `PUT /aluno/ciclo/dias/{data}` | + energia, sono e humor (E3) |
+| `POST` e `PUT /aluno/ciclo/registros` | Recusa início dentro de um momento sem ciclo |
+| `GET /alunos/{id}/ciclo` | Continua com `ALUNO_LER` e `ALUNO_SENSIVEL_LER`; resposta cortada pelo nível |
+
+Erros: id de outra aluna ou de outra consultoria, 404; versão antiga, 409 `CICLO_CONSENTIMENTO_DESATUALIZADO`; sexo diferente, 409
+`CICLO_INDISPONIVEL`; trocar de momento com menstruação aberta, 409 `CICLO_EM_ANDAMENTO`.
+
+### Corte no servidor (`GET /alunos/{id}/ciclo`)
+
+| Campo | Sexo diferente | Nada, ou não ligou | Só o momento e a fase | Tudo |
+| --- | --- | --- | --- | --- |
+| `situacao` | `INDISPONIVEL` | `NAO_COMPARTILHA` | `COMPARTILHA` | `COMPARTILHA` |
+| Momento atual e início | — | — | sim | sim |
+| Início e fim da menstruação | — | — | só do período natural atual | 24 meses |
+| Duração habitual, mostrar fases | — | — | sim | sim |
+| Dias (fluxo, cólica, sintomas, energia, sono, humor, observação) | — | — | **não vai** | 24 meses |
+| Histórico de momentos | — | — | **não vai** | sim |
+
+- O corte fica num lugar só do serviço, com um DTO por nível: o campo não existe na resposta, em vez de ir nulo.
+- Fora do Ciclo natural, "Só o momento e a fase" vai sem datas de menstruação.
+- "Mostrar fases" desligado vale também para o treinador, como hoje.
+
+## Consentimento, versão 2
+
+Texto, em lista com ícones:
+- "É opcional. Só você liga, registra e apaga."
+- "Guardamos o seu momento, as datas, o fluxo, os sintomas, como você se sentiu e as suas observações."
+- "Você escolhe o que o seu treinador e a equipe com acesso a dados sensíveis veem. Pode trocar quando quiser."
+- "Serve para acompanhar o seu treino e a sua dieta. O app não faz diagnóstico e não muda o seu plano sozinho."
+- "Fase e previsão são estimativas. Não servem para evitar nem para planejar gravidez."
+- "Você pode desligar e apagar tudo quando quiser."
+
+Quem já usa (versão 1):
+- Continua com os registros, a tela e o nível Tudo. Nada é desligado nem apagado.
+- Vê no topo da tela: "Agora você escolhe o que o seu treinador vê." com "Revisar". O aviso também aparece uma vez no Início.
+- Revisar abre a folha de ligar, já com a duração dela. O nível atual é mostrado como "Hoje: Tudo", sem opção marcada.
+- Enquanto não revisar, momento, energia, sono e humor não aparecem e a API os recusa. Reduzir o nível é sempre possível.
+
+Quem estava desligada e quer voltar: aceita a versão 2 do zero.
+
+## Lembrete
+Sem mudança na API. Texto fixo "Lembrete: registre seu dia no app"; nada no título, no tipo, nos dados ou no log diz do que é. Vale em
+qualquer momento. O interruptor aparece também em Configurações do ciclo, com a mesma preferência. Não há aviso de previsão.
+
+## Ligação com os cuidados de saúde (E6, opcional)
+- Ao escolher Gestante ou Pós-parto, depois de salvar: "Quer informar também nos cuidados de saúde?" com "Informar" e "Agora não".
+- Diz antes: "Seu treinador vai ver esse cuidado, mesmo que você não compartilhe o ciclo."
+- "Informar" cria o cuidado "gestação e pós-parto" pela rota da frente A, como Informado pela aluna. O módulo do ciclo não importa nada dela.
+- Sem vínculo entre as tabelas: mudar de momento ou apagar o ciclo não mexe no cuidado, e a tela diz isso.
+- E1 a E5 vão ao ar sem a pergunta. A E6 só começa com o cadastro da frente A na `main`.
+
+## Aviso de privacidade
+
+Conferido em `origin/publicacao-aviso` (`c90e42f5a`): `docs/planos/aviso-privacidade-24-12.md` e o texto que vai ao ar,
+`termos/aviso-de-privacidade.md`, versão `2026-12-24`, ainda fora da `main`.
+
+| Assunto | Cobre? |
+| --- | --- |
+| Momento, gestação, pós-parto, menopausa, anticoncepcional, sem menstruar | Sim |
+| O que o treinador vê | Em parte: diz que ele vê tudo. Não fala da escolha |
+| Energia, sono e humor | Não |
+| Cuidado de saúde criado a partir do momento | Não |
+| Assistente de IA | A lista do que ele consulta não inclui o ciclo, mas não diz que fica de fora |
+
+Frase para **trocar** o item "Ciclo menstrual (opcional)" antes de a versão sair. É verdadeira hoje e depois desta frente, então ninguém aceita de novo:
+
+> **Ciclo menstrual (opcional):** só a própria aluna liga o acompanhamento, registra e apaga. Podemos tratar o seu momento (ciclo natural,
+> anticoncepcional hormonal, gestação, pós-parto, menopausa ou sem menstruar), as datas da menstruação, o fluxo, os sintomas, como você se sentiu
+> (energia, sono e humor) e as suas observações. São dados sensíveis. Com eles, o aplicativo estima a fase e a próxima menstruação; isso não é
+> diagnóstico. O treinador e a equipe com acesso a dados sensíveis podem ver esses dados. Quando o aplicativo oferecer a escolha "O que meu treinador
+> vê", eles verão só o que você liberar: nada, só o momento e a fase (com as datas da menstruação), ou tudo. Os registros do ciclo não são consultados
+> pelo assistente de inteligência artificial. Se você aceitar, a gestação ou o pós-parto também entra nos seus cuidados de saúde e segue as regras
+> deles. Você pode desligar e apagar quando quiser.
+
+## Passos
+
+Uma branch por entrega, cada uma completa. Ordem: E1, E2, E3; depois E4 e E5 em paralelo; E6 quando a frente A permitir.
+
+- [ ] 0. Aviso: trocar a frase na `publicacao-aviso`, depois do ok (D1) — commit/run: —
+- [ ] E1. **Previsão em intervalo** (`ciclo-e1-previsao`) nas telas de hoje da aluna e do treinador, sem migration — commit/run: —
+  - Executor: `executor`. Arquivos: `dominio/cicloMenstrual.ts`, `CalendarioDoCiclo`, `FaixaDoCiclo`, `CicloNaFicha`, `ciclo.tsx`.
+  - Jest: exemplo acima; ciclos iguais; irregulares de 8 a 14 dias e acima de 14; um e dois ciclos, com e sem duração habitual; ciclo longo de 60 dias;
+    passou da previsão; sem registro recente; projeção de três ciclos; virada de ano.
+  - E2e: `ciclo-menstrual.spec.ts`, previsão em intervalo e faixa.
+- [ ] E2. **Momento, privacidade e consentimento 2** (`ciclo-e2-privacidade`): migration, rotas, corte, folha de ligar, revisão, configurações, textos da ficha e
+  B5 — commit/run: —
+  - Executor: `executor` (API e regra), depois `executor-front` (folhas). Revisão de segurança separada antes do lote.
+  - API: os três níveis campo a campo no JSON; não ligou igual a Nada; os sete momentos; nível nulo com versão 1 e sem versão; versão antiga
+    recusada; reduzir sem aceitar; sexo trocado e destrocado; sem permissão, 403; outra consultoria e outra aluna, 404; reenvio sem duplicar;
+    exportação da equipe por nível e da aluna completa; anonimização, excluir conta e apagar tudo sem sobra; auditoria e log sem conteúdo; o Over sem ferramenta
+    que leia o ciclo; lembrete em cada momento e desligado junto.
+  - Jest: fase só no Ciclo natural; troca de momento reinicia a conta; sem momento informado.
+  - E2e: ligar escolhendo nível; quem já usa vê o aviso e nada muda; masculino, Outro e não informado sem nada do ciclo; Meus dados explica.
+- [ ] E3. **Tela da aluna** (`ciclo-e3-tela`): anel, registro do dia, calendário, Início e convite; migration de `ciclo_dia` — commit/run: —
+  - Executor: `executor` (migration, campos e regra de salvar), depois `executor-front`.
+  - Jest: fila de salvar (um por vez, vale o último), Desfazer, dia vazio apaga, seleção do período.
+  - API: dia só com energia; valores inválidos; sintomas antigos legíveis; aceite da versão 2 exigido.
+  - E2e: "Começou hoje" e "Terminou hoje"; marcar, "Salvo", Desfazer; falha e nova tentativa; arrastar o período e o caminho sem arrastar; dia futuro; cada momento
+    sem fase; teclado; convite dispensado não volta; nada do ciclo no armazenamento do navegador; oito larguras, claro e escuro.
+- [ ] E4. **Resumo** (`ciclo-e4-resumo`): duração, barras e sintomas por fase — commit/run: —
+  - Executor: `executor` (contagem), depois `executor-front`. Jest: menos de três ciclos, fase sem registro, momento sem fase. E2e: vazio e cheio.
+- [ ] E5. **Treinador** (`ciclo-e5-treinador`): ficha, folha, faixa das próximas semanas, gráfico e revisão — commit/run: —
+  - Executor: `executor-front`. Jest: textos por nível. E2e: cada nível em cada lugar da tabela; sem permissão; o plano não muda ao tocar na faixa.
+- [ ] E6. **Ligação com os cuidados** (`ciclo-e6-cuidados`), depois do cadastro da frente A — commit/run: —
+  - Executor: `executor`. API: só cria com o sim; recusar não cria; apagar o ciclo não apaga o cuidado. E2e: as duas respostas.
+
+Entre a E2 e a E5 a ficha já mostra o texto certo por nível, na linha e na folha de hoje. Nenhuma tela anuncia o que ainda não existe.
+
+Em toda entrega: Ajuda (`conteudo.ts` e o arquivo gerado do assistente), `docs/ciclo-menstrual.md`, o item Ciclo menstrual de
+`docs/regras/api-aluno-ficha-e-dados.md`, contagem de migrations e tipos do app.
+
+### Testes que mudam porque a regra mudou (dizer no PR)
+- `cicloMenstrual.test.ts`: "ciclo regular de 28 dias", "ciclo de 35 dias" e "ciclo curto inválido" (ovulatória vira janela, menos de três ciclos), "conta sintomas
+  do período e a previsão" (data única vira intervalo) e a faixa do período.
+- `ciclo-menstrual.spec.ts`: ligar (momento e nível), registro do dia (sem folha nem "Salvar"), calendário e faixa da pasta.
+- `CicloMenstrualIntegrationTest`: ativar com a versão 2, resposta do treinador e exportação.
+- Continuam iguais: dono do registro, sobreposição, "hoje" de Brasília, limite de 15 dias, módulo desligado e sexo.
+
+## Fora do escopo
+- Aviso de menstruação prevista, janela fértil, contagem de semanas de gestação e qualquer sugestão de treino ou dieta por fase.
+- Gráfico que relacione ciclo com carga, volume ou rendimento.
+- Importar de outros aplicativos e registrar sem internet.
+- Dar o ciclo ao Over. Se um dia for pedido, muda o aviso de privacidade.
+
+## O que ficou para trás
+- Entrada desta frente em `docs/planos/README.md` (o coordenador inclui, junto com a da frente A).
+
+## Decisões para o Gustavo
+
+| # | Pergunta | Recomendação | Alternativa |
+| --- | --- | --- | --- |
+| D1 | A frase do aviso acima entra na versão que está saindo? | **Sim, agora.** Evita um segundo aceite de todos os alunos | Publicar como está e pedir novo aceite na E2 |
+| D2 | A exportação que a equipe baixa leva o ciclo? | **Só o que o nível permite.** A aluna baixa o arquivo completo em "Baixar meus registros" | A equipe exporta tudo, com aviso para a aluna |
+| D3 | O treinador pode saber que ela usa o ciclo e escolheu Nada? | **Não.** O mesmo texto para "Nada" e para "não ligou", e ligar ou desligar deixa de aparecer na auditoria da equipe; a prova do aceite (versão e data) fica no cadastro dela | Textos diferentes, auditoria como hoje |
+| D4 | "Só o momento e a fase" manda ao treinador as datas da menstruação? | **Sim, com isso escrito na opção.** O app precisa delas para estimar, e o dia do ciclo já as revela | Calcular a fase no servidor e mandar só o resultado: outra regra para manter e contra "estimativa no app" |
+| D5 | Energia, sono e humor pedem mudar duas regras da tabela `ciclo_dia`. Pode? | **Sim, fora do horário de uso.** A tabela fica única e limpa, mas o deploy para a API por cerca de 1 minuto e foge do "só aditiva" | Tabela auxiliar só para os três: sem parada, com o dia dividido em duas tabelas |
+| D6 | Com menos de três ciclos, mostrar previsão pela duração que ela informou? | **Sim, com 3 dias para cada lado e a origem escrita** | Não mostrar previsão até o terceiro ciclo |
