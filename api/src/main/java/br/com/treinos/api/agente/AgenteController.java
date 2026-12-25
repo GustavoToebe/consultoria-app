@@ -9,6 +9,7 @@ import br.com.treinos.api.agente.AgenteDtos.NovaConversa;
 import br.com.treinos.api.agente.AgenteDtos.PropostaDoPlano;
 import br.com.treinos.api.agente.AgenteDtos.RespostaDoAgente;
 import br.com.treinos.api.agente.AgenteDtos.SaldoDeCreditos;
+import br.com.treinos.api.agente.AgenteDtos.SaudeNaConversa;
 import br.com.treinos.api.agente.identidade.MemoriaDoAgente;
 import jakarta.validation.Valid;
 import org.springframework.http.CacheControl;
@@ -68,6 +69,12 @@ public class AgenteController {
     @PostMapping("/agente/conversas/{id}/mensagens")
     public ResponseEntity<RespostaDoAgente> enviar(@PathVariable UUID id, @RequestBody @Valid EnviarMensagem corpo) {
         return semCache(agente.enviar(id, corpo.texto()));
+    }
+
+    @PreAuthorize(USAR)
+    @GetMapping("/agente/alunos/{alunoId}/saude")
+    public ResponseEntity<SaudeNaConversa> saudeDoAluno(@PathVariable UUID alunoId) {
+        return semCache(new SaudeNaConversa(agente.saudeBloqueada(alunoId)));
     }
 
     @PreAuthorize(USAR)

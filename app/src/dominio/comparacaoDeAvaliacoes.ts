@@ -1,8 +1,9 @@
 import type { AvaliacaoFisica, CampoDaMedida } from '../api/avaliacaoFisicaTipos';
 import type { MetaDoPeso } from '../api/tipos';
 import {
-  COMPARAR_MAXIMO, COMPARAR_MINIMO, cmParaTela, diferenca, diferencaParaTela, MEDIDAS, pesoParaTela, serieDaMedida, valorAnterior, valorDaColuna,
-  valorDaMedida, valorParaTabela, VARIACAO_SEM_VALOR, variacaoCurta, type ColunaDoHistorico, type VariacaoCurta,
+  COMPARAR_MAXIMO, COMPARAR_MINIMO, cmParaTela, diferenca, diferencaParaTela, mesmaSerie, MEDIDAS, origemDa, pesoParaTela, rotuloDaUnidade,
+  serieDaMedida, unidadeDa, valorAnterior, valorDaColuna, valorDaMedida, valorParaTabela, VARIACAO_SEM_VALOR, variacaoCurta,
+  type ColunaDoHistorico, type RotuloDaUnidade, type VariacaoCurta,
 } from './avaliacaoFisica';
 import { dataCurta, dataParaTela } from './formatos';
 
@@ -23,9 +24,12 @@ export type IdDoGrupo = 'tronco' | 'bracos' | 'pernas';
 
 /** Ordem fixa da tela e do PDF (D2). Cada medida de `MEDIDAS` está em exatamente um grupo (testado). */
 export const GRUPOS_DE_MEDIDAS: readonly { id: IdDoGrupo; titulo: string; campos: readonly CampoDaMedida[] }[] = [
-  { id: 'tronco', titulo: 'Tronco', campos: ['peitoral', 'cintura', 'abdomen', 'quadril'] },
-  { id: 'bracos', titulo: 'Braços', campos: ['bracoDireito', 'bracoEsquerdo'] },
-  { id: 'pernas', titulo: 'Pernas', campos: ['coxaDireita', 'coxaEsquerda', 'panturrilhaDireita', 'panturrilhaEsquerda'] },
+  { id: 'tronco', titulo: 'Tronco', campos: ['pescoco', 'ombro', 'peitoral', 'cintura', 'abdomen', 'quadril'] },
+  {
+    id: 'bracos', titulo: 'Braços',
+    campos: ['bracoDireito', 'bracoEsquerdo', 'bracoDireitoContraido', 'bracoEsquerdoContraido', 'antebracoDireito', 'antebracoEsquerdo', 'punhoDireito', 'punhoEsquerdo'],
+  },
+  { id: 'pernas', titulo: 'Pernas', campos: ['coxaDireita', 'coxaEsquerda', 'panturrilhaDireita', 'panturrilhaEsquerda', 'tornozeloDireito', 'tornozeloEsquerdo'] },
 ];
 
 export interface GrupoDeItens<T> {
@@ -59,15 +63,15 @@ export interface VariacaoDaMedida {
   texto: string;
 }
 
-function variacaoEntre(primeiro: number | null, ultimo: number | null, unidade: 'cm' | 'kg' = 'cm'): VariacaoDaMedida {
-  const valor = diferenca(primeiro, ultimo, unidade === 'cm' ? 1 : 2);
+function variacaoEntre(primeiro: number | null, ultimo: number | null, unidade: RotuloDaUnidade | 'kg' = 'cm'): VariacaoDaMedida {
+  const valor = diferenca(primeiro, ultimo, unidade === 'kg' ? 2 : 1);
   if (valor === null) return { valor: null, direcao: 'indisponivel', texto: TEXTO_INDISPONIVEL };
   return { valor, direcao: valor > 0 ? 'aumento' : valor < 0 ? 'reducao' : 'igual', texto: diferencaParaTela(valor, unidade) };
 }
 
-const emCm = (v: number): string => `${cmParaTela(v)} cm`;
+const comUnidade = (v: number, u: RotuloDaUnidade): string => `${cmParaTela(v)} ${u}`;
 
-// ---------- Comparação de 2 a 4 datas ----------
+// ---------- Comparação de 2 a 5 datas ----------
 
 export interface ColunaComparada {
   id: string;
@@ -75,6 +79,8 @@ export interface ColunaComparada {
   data: string;
   /** "dd/mm" quando todas as datas escolhidas são do mesmo ano; "dd/mm/aaaa" quando abrangem mais de um ano. */
   dataTexto: string;
+  /** Informada pelo aluno (a diferença só sai entre datas da mesma origem). */
+  doAluno?: boolean;
 }
 
 /**
@@ -95,6 +101,8 @@ export interface CelulaComparada {
 export interface LinhaComparada {
   chave: CampoDaMedida;
   rotulo: string;
+  /** A unidade desta linha: a mesma medida em cm e em polegadas vai em linhas separadas. */
+  unidade: RotuloDaUnidade;
   /** Uma célula por coluna, na ordem das colunas (cronológica). */
   celulas: CelulaComparada[];
   /** Última coluna − primeira. */
@@ -107,7 +115,7 @@ export type ComparacaoDeAvaliacoes =
       estado: 'ok';
       /** Em ordem cronológica, qualquer que tenha sido a ordem da seleção. */
       colunas: ColunaComparada[];
-      /** "Variação = 13/11 menos 01/11." (2 datas) ou com "(primeira e última datas selecionadas)" (3 ou 4); com anos diferentes as datas levam o ano. */
+      /** "Variação = 13/11 menos 01/11." (2 datas) ou com "(primeira e última datas selecionadas)" (3 a 5); com anos diferentes as datas levam o ano. */
       referencia: string;
       /** Só circunferências (o peso fica fora dos grupos), grupos e medidas na ordem fixa. Medida sem valor em nenhuma das datas não aparece. */
       grupos: GrupoDeItens<LinhaComparada>[];
@@ -123,8 +131,9 @@ export function fraseDaReferencia(colunas: readonly ColunaComparada[]): string {
 }
 
 /**
- * Compara as avaliações de `escolhidas` (ids; id que não está em `todas` e repetido são ignorados). Fora de 2 a 4 devolve
- * `estado: 'invalido'` com a mensagem (nunca lança). A variação é a da ÚLTIMA data menos a da PRIMEIRA.
+ * Compara as avaliações de `escolhidas` (ids; id que não está em `todas` e repetido são ignorados). Fora de 2 a 5 devolve
+ * `estado: 'invalido'` com a mensagem (nunca lança). A variação é a da ÚLTIMA data menos a da PRIMEIRA, só quando as duas
+ * têm a mesma origem. Cada linha é uma medida numa unidade: a data em outra unidade fica como lacuna, sem conversão.
  */
 export function compararAvaliacoes(todas: readonly AvaliacaoFisica[], escolhidas: readonly string[]): ComparacaoDeAvaliacoes {
   const ids = new Set(escolhidas);
@@ -132,17 +141,20 @@ export function compararAvaliacoes(todas: readonly AvaliacaoFisica[], escolhidas
   if (avaliacoes.length < COMPARAR_MINIMO) return { estado: 'invalido', motivo: 'poucas', mensagem: `Escolha pelo menos ${COMPARAR_MINIMO} datas para comparar.` };
   if (avaliacoes.length > COMPARAR_MAXIMO) return { estado: 'invalido', motivo: 'muitas', mensagem: `Compare no máximo ${COMPARAR_MAXIMO} datas.` };
   const formatar = formatadorDeDatas(avaliacoes.map((a) => a.data));
-  const colunas = avaliacoes.map((a) => ({ id: a.id, data: a.data, dataTexto: formatar(a.data) }));
-  const linhas = MEDIDAS.flatMap(({ campo, rotulo }): LinhaComparada[] => {
-    const valores = avaliacoes.map((a) => valorDaMedida(a, campo));
+  const colunas = avaliacoes.map((a) => ({ id: a.id, data: a.data, dataTexto: formatar(a.data), ...(origemDa(a) === 'ALUNO' ? { doAluno: true } : null) }));
+  const unidades = [...new Set(avaliacoes.map(rotuloDaUnidade))];
+  const mesmaOrigem = origemDa(avaliacoes[0]) === origemDa(avaliacoes[avaliacoes.length - 1]);
+  const linhas = MEDIDAS.flatMap(({ campo, rotulo }) => unidades.flatMap((u): LinhaComparada[] => {
+    const valores = avaliacoes.map((a) => (rotuloDaUnidade(a) === u ? valorDaMedida(a, campo) : null));
     if (valores.every((v) => v === null)) return [];
     return [{
       chave: campo,
-      rotulo,
-      celulas: valores.map((valor) => ({ valor, texto: valor === null ? TEXTO_NAO_REGISTRADA : emCm(valor) })),
-      variacao: variacaoEntre(valores[0], valores[valores.length - 1]),
+      rotulo: unidades.length > 1 ? `${rotulo} (${u})` : rotulo,
+      unidade: u,
+      celulas: valores.map((valor) => ({ valor, texto: valor === null ? TEXTO_NAO_REGISTRADA : comUnidade(valor, u) })),
+      variacao: variacaoEntre(mesmaOrigem ? valores[0] : null, valores[valores.length - 1], u),
     }];
-  });
+  }));
   return { estado: 'ok', colunas, referencia: fraseDaReferencia(colunas), grupos: agruparMedidas(linhas).grupos };
 }
 
@@ -182,11 +194,13 @@ export function resumoDaMedida(avaliacoes: readonly AvaliacaoFisica[], campo: Ca
   if (!pontos.length) return { pontos: 0, ultima: null, variacao: null, desde: null };
   const primeiro = pontos[0];
   const ultimo = pontos[pontos.length - 1];
+  // Quem chama manda uma série só (mesma origem e unidade).
+  const u = rotuloDaUnidade(avaliacoes[0]);
   // `dataTexto` segue dd/mm (a tela e o PDF dependem dele); `dataCompleta` é sempre dd/mm/aaaa.
-  const ultima = { valor: ultimo.valor, data: ultimo.data, dataTexto: dataCurta(ultimo.data), dataCompleta: dataParaTela(ultimo.data), texto: emCm(ultimo.valor) };
+  const ultima = { valor: ultimo.valor, data: ultimo.data, dataTexto: dataCurta(ultimo.data), dataCompleta: dataParaTela(ultimo.data), texto: comUnidade(ultimo.valor, u) };
   if (pontos.length < 2) return { pontos: 1, ultima, variacao: null, desde: null };
   const formatar = formatadorDeDatas(pontos.map((p) => p.data));
-  return { pontos: pontos.length, ultima, variacao: variacaoEntre(primeiro.valor, ultimo.valor), desde: `desde ${formatar(primeiro.data)}` };
+  return { pontos: pontos.length, ultima, variacao: variacaoEntre(primeiro.valor, ultimo.valor, u), desde: `desde ${formatar(primeiro.data)}` };
 }
 
 // ---------- Seleção do Comparar ----------
@@ -205,13 +219,17 @@ export function idsDasDuasUltimas(avaliacoes: readonly AvaliacaoFisica[]): strin
 
 // ---------- Pares direita × esquerda (2ª entrega) ----------
 
-export type IdDoPar = 'braco' | 'coxa' | 'panturrilha';
+export type IdDoPar = 'braco' | 'coxa' | 'panturrilha' | 'bracoContraido' | 'antebraco' | 'punho' | 'tornozelo';
 
 /** Só estes pares fazem sentido (lados do mesmo segmento); peitoral, cintura, abdômen e quadril não têm par. */
 export const PARES_DIREITA_ESQUERDA: readonly { id: IdDoPar; rotulo: string; direita: CampoDaMedida; esquerda: CampoDaMedida }[] = [
   { id: 'braco', rotulo: 'Braço', direita: 'bracoDireito', esquerda: 'bracoEsquerdo' },
   { id: 'coxa', rotulo: 'Coxa', direita: 'coxaDireita', esquerda: 'coxaEsquerda' },
   { id: 'panturrilha', rotulo: 'Panturrilha', direita: 'panturrilhaDireita', esquerda: 'panturrilhaEsquerda' },
+  { id: 'bracoContraido', rotulo: 'Braço contraído', direita: 'bracoDireitoContraido', esquerda: 'bracoEsquerdoContraido' },
+  { id: 'antebraco', rotulo: 'Antebraço', direita: 'antebracoDireito', esquerda: 'antebracoEsquerdo' },
+  { id: 'punho', rotulo: 'Punho', direita: 'punhoDireito', esquerda: 'punhoEsquerdo' },
+  { id: 'tornozelo', rotulo: 'Tornozelo', direita: 'tornozeloDireito', esquerda: 'tornozeloEsquerdo' },
 ];
 
 export interface SerieDoLado {
@@ -281,6 +299,30 @@ export const GRUPOS_DO_HISTORICO: readonly GrupoDoHistorico[] = [
   { titulo: 'Panturrilha (cm)', colunas: [coluna('panturrilhaDireita', 'D', 'Panturrilha D'), coluna('panturrilhaEsquerda', 'E', 'Panturrilha E')] },
 ];
 
+/** Os perímetros novos: coluna só quando alguma avaliação da lista tem o valor. */
+const GRUPOS_EXTRAS: readonly { titulo: string; colunas: readonly ColunaDoGrupo[] }[] = [
+  { titulo: 'Pescoço e ombro', colunas: [coluna('pescoco', 'Pescoço'), coluna('ombro', 'Ombro')] },
+  { titulo: 'Braço contraído', colunas: [coluna('bracoDireitoContraido', 'D', 'Braço contraído D'), coluna('bracoEsquerdoContraido', 'E', 'Braço contraído E')] },
+  { titulo: 'Antebraço', colunas: [coluna('antebracoDireito', 'D', 'Antebraço D'), coluna('antebracoEsquerdo', 'E', 'Antebraço E')] },
+  { titulo: 'Punho', colunas: [coluna('punhoDireito', 'D', 'Punho D'), coluna('punhoEsquerdo', 'E', 'Punho E')] },
+  { titulo: 'Tornozelo', colunas: [coluna('tornozeloDireito', 'D', 'Tornozelo D'), coluna('tornozeloEsquerdo', 'E', 'Tornozelo E')] },
+];
+
+/**
+ * As colunas do histórico para esta lista: as de sempre e as novas que têm valor. O título leva a unidade quando é uma só;
+ * misturando centímetros e polegadas ele sai sem unidade, e cada linha diz a sua.
+ */
+export function gruposDoHistorico(avaliacoes: readonly AvaliacaoFisica[]): GrupoDoHistorico[] {
+  const tem = (c: ColunaDoGrupo) => avaliacoes.some((a) => valorDaColuna(a, c.chave) !== null);
+  const unidades = new Set(avaliacoes.map(unidadeDa));
+  const sufixo = unidades.size > 1 ? '' : ` (${avaliacoes[0] ? rotuloDaUnidade(avaliacoes[0]) : 'cm'})`;
+  const extras = GRUPOS_EXTRAS.flatMap((g) => {
+    const colunas = g.colunas.filter(tem);
+    return colunas.length ? [{ titulo: `${g.titulo}${sufixo}`, colunas }] : [];
+  });
+  return [...GRUPOS_DO_HISTORICO.map((g) => ({ ...g, titulo: g.titulo.replace(' (cm)', sufixo) })), ...extras];
+}
+
 export interface CelulaDoHistorico {
   /** "39,5", "90,0" ou "—". */
   texto: string;
@@ -291,9 +333,9 @@ export interface CelulaDoHistorico {
 /** As células de uma avaliação do histórico: valor e variação desde a anterior que mediu (a ausente não vira zero). */
 export function linhaDoHistorico(avaliacoes: readonly AvaliacaoFisica[], a: AvaliacaoFisica, meta: MetaDoPeso | null | undefined): Record<ColunaDoHistorico, CelulaDoHistorico> {
   const celulas = {} as Record<ColunaDoHistorico, CelulaDoHistorico>;
-  for (const g of GRUPOS_DO_HISTORICO) for (const { chave } of g.colunas) {
+  for (const g of gruposDoHistorico(avaliacoes)) for (const { chave } of g.colunas) {
     const atual = valorDaColuna(a, chave);
-    celulas[chave] = { texto: valorParaTabela(chave, atual), variacao: variacaoCurta(chave, valorAnterior(avaliacoes, chave, a.data, a.id), atual, meta) };
+    celulas[chave] = { texto: valorParaTabela(chave, atual), variacao: variacaoCurta(chave, valorAnterior(avaliacoes, chave, a.data, a.id, a), atual, meta, rotuloDaUnidade(a)) };
   }
   return celulas;
 }
@@ -301,6 +343,7 @@ export function linhaDoHistorico(avaliacoes: readonly AvaliacaoFisica[], a: Aval
 export interface LinhaDaDiferenca {
   chave: ColunaDoHistorico;
   nome: string;
+  unidade: RotuloDaUnidade | 'kg';
   /** "87,0 → 85,5" (uma por data, da mais antiga à mais nova; "—" na que não mediu). */
   valores: string;
   /** "▼ 1,5 cm"/"▲ 0,4 kg" ou "—"; com a cor da meta só nas colunas que a têm. */
@@ -313,19 +356,31 @@ export function escolhidasEmOrdem(avaliacoes: readonly AvaliacaoFisica[], ids: r
 }
 
 /**
- * Comparar de 2 a 4 datas (o botão do histórico): a diferença da mais nova menos a mais antiga, qualquer que seja a ordem
+ * Comparar de 2 a 5 datas (o botão do histórico): a diferença da mais nova menos a mais antiga, qualquer que seja a ordem
  * escolhida, com o valor de cada data. Fica de fora a coluna sem valor em nenhuma. Vazio com menos de duas avaliações distintas.
+ * Cada linha é uma medida numa unidade (a data em outra unidade é "—", sem conversão) e a diferença só sai entre datas da
+ * mesma origem.
  */
 export function diferencaEntre(avaliacoes: readonly AvaliacaoFisica[], ids: readonly string[], meta: MetaDoPeso | null | undefined): LinhaDaDiferenca[] {
   const datas = escolhidasEmOrdem(avaliacoes, ids);
   if (datas.length < COMPARAR_MINIMO) return [];
-  return GRUPOS_DO_HISTORICO.flatMap((g) => g.colunas).flatMap(({ chave, nome }): LinhaDaDiferenca[] => {
-    const valores = datas.map((a) => valorDaColuna(a, chave));
-    if (valores.every((x) => x === null)) return [];
-    const de = valores[0];
-    // Aqui um lado vazio é a medida não preenchida numa das datas escolhidas (não a "Primeira"): "—".
-    const v = de === null ? VARIACAO_SEM_VALOR : variacaoCurta(chave, de, valores[valores.length - 1], meta);
-    const unidade = chave === 'peso' ? 'kg' : 'cm';
-    return [{ chave, nome, valores: valores.map((x) => valorParaTabela(chave, x)).join(' → '), variacao: v.tipo === 'mudou' || v.tipo === 'igual' ? { ...v, texto: `${v.texto} ${unidade}` } : v }];
+  const unidades = [...new Set(datas.map(rotuloDaUnidade))];
+  const primeira = datas[0];
+  const ultima = datas[datas.length - 1];
+  return gruposDoHistorico(datas).flatMap((g) => g.colunas).flatMap(({ chave, nome }) => {
+    const kg = chave === 'peso';
+    // O peso é sempre em kg (registro do dia): uma linha só, qualquer que seja a origem ou a unidade das medidas.
+    return (kg ? (['kg'] as const) : unidades).flatMap((u): LinhaDaDiferenca[] => {
+      const valores = datas.map((a) => (kg || rotuloDaUnidade(a) === u ? valorDaColuna(a, chave) : null));
+      if (valores.every((x) => x === null)) return [];
+      const de = kg || mesmaSerie(primeira, ultima) ? valores[0] : null;
+      // Aqui um lado vazio é a medida não preenchida numa das datas escolhidas (não a "Primeira"): "—".
+      const v = de === null ? VARIACAO_SEM_VALOR : variacaoCurta(chave, de, valores[valores.length - 1], meta, u === 'kg' ? 'cm' : u);
+      return [{
+        chave, nome: !kg && unidades.length > 1 ? `${nome} (${u})` : nome, unidade: u,
+        valores: valores.map((x) => valorParaTabela(chave, x)).join(' → '),
+        variacao: v.tipo === 'mudou' || v.tipo === 'igual' ? { ...v, texto: `${v.texto} ${u}` } : v,
+      }];
+    });
   });
 }

@@ -61,6 +61,14 @@ class FotoRemocaoRepositorio {
                 + "insert into foto_remocao (objeto, consultoria_id) select id, consultoria_id from p on conflict (objeto) do nothing", em(agora), em(limite));
     }
 
+    /** Fotos de coleta que o aluno não enviou dentro do prazo: saem do banco e entram na fila, na mesma transação. */
+    int removerDeColetasParadas(Instant limite) {
+        return jdbc.update("with p as (delete from avaliacao_foto f using avaliacao_coleta c where c.id = f.coleta_id "
+                + "and c.consultoria_id = f.consultoria_id and c.situacao = 'PEDIDA' and f.avaliacao_id is null "
+                + "and f.criada_em < ? returning f.id, f.consultoria_id) "
+                + "insert into foto_remocao (objeto, consultoria_id) select id, consultoria_id from p on conflict (objeto) do nothing", em(limite));
+    }
+
     /**
      * Fotos pendentes do mural (sem post) criadas antes de {@code limite}. Os bytes moram no banco, então não há fila nem bucket:
      * sai a linha. Varre todas as consultorias de uma vez (é a manutenção, sem {@code TenantContext}) e devolve só a contagem.
@@ -111,7 +119,8 @@ class FotoRemocaoRepositorio {
         // quem assiste): tudo sai pela fila e o id da mídia vem do aparelho.
         return Boolean.TRUE.equals(jdbc.queryForObject("select exists (select 1 from atualizacao_foto where id = ?) "
                 + "or exists (select 1 from foto_historica where id = ?) or exists (select 1 from exame_arquivo where id = ?) "
-                + "or exists (select 1 from campeonato_tentativa where video_id = ?)", Boolean.class, id, id, id, id));
+                + "or exists (select 1 from campeonato_tentativa where video_id = ?) "
+                + "or exists (select 1 from avaliacao_foto where id = ?)", Boolean.class, id, id, id, id, id));
     }
 
     long naFila() {

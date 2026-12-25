@@ -63,6 +63,8 @@ export interface PlanoDoPerfil {
 
 /** A página pública (e a prévia). Sem o WhatsApp: o número só vem depois do consentimento. */
 export interface PerfilPublico {
+  /** Links de reserva ativos do profissional (`/reservar/<codigo>`). */
+  atendimentos?: { codigo: string; nome: string; duracaoMinutos: number }[];
   codigo: string;
   nome: string;
   apresentacao: string | null;

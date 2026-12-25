@@ -1,6 +1,7 @@
-import { CalendarDays, ClipboardList, FileSignature, FileText, CirclePause, Wallet } from 'lucide-react-native';
+import { CalendarDays, ClipboardList, Ruler, FileSignature, FileText, CirclePause, Wallet } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
+import { minhaColetaDeAvaliacao } from '../api/rotas';
 import { mostrarCartaoAnamnese } from '../dominio/anamnese';
 import { mostrarCartaoAtualizacao } from '../dominio/atualizacao';
 import { contagem } from '../dominio/contagens';
@@ -12,11 +13,13 @@ import { Grade } from '../ui/Grade';
 import { ItemDeLista } from '../ui/ItemDeLista';
 import { LinkTexto } from '../ui/LinkTexto';
 import { useRolagem } from '../ui/RolagemComTopo';
+import { useCarregar } from '../ui/useCarregar';
 import { Selo } from '../ui/Selo';
 import { Texto } from '../ui/Texto';
 import { useAnamnese } from './anamnese/useAnamnese';
 import { PermissaoLembrete } from './atualizacao/PermissaoLembrete';
 import { useAtualizacao } from './atualizacao/useAtualizacao';
+import { CHAVE_DA_COLETA } from './coleta/ColetaDoAluno';
 import { CHAVE_DOS_COMPROMISSOS } from './CartaoCompromissos';
 import { useCompromissosDoAluno } from './compromissos/CompromissosDoAlunoProvider';
 import { useContratosDoAluno, useRecarregarContratosAoFocar } from './contratos/ContratosDoAlunoProvider';
@@ -51,7 +54,9 @@ export function ParaFazer({ estreito = false }: {
   const { avisos, marcarVisto } = useCompromissosDoAluno();
   const { rolarAte } = useRolagem();
   const { itens: avisosVisiveis, ocultos, total: totalDeAvisos } = avisosDoInicio(avisos, hojeEmBrasilia());
-  if (!contrato && !comAnamnese && !comAtualizacao && !pausa && !pagamento && totalDeAvisos === 0) return null;
+  // Avaliação pedida pelo treinador (sem rede, nada: a coleta só sobe com internet).
+  const coletaPedida = useCarregar(CHAVE_DA_COLETA, minhaColetaDeAvaliacao).dados?.situacao === 'PEDIDA';
+  if (!contrato && !comAnamnese && !comAtualizacao && !coletaPedida && !pausa && !pagamento && totalDeAvisos === 0) return null;
   const item = comAtualizacao ? itemDaAtualizacao(atualizacao) : null;
   // Estreito: o selo vai como filho do item (embaixo do detalhe); senão, à direita, como sempre.
   // O nome acessível do item continua com o selo ("…, Atrasada"), como no desenho de sempre.
@@ -62,7 +67,7 @@ export function ParaFazer({ estreito = false }: {
         children: selo ? <View style={estilos.seloEmbaixo}><Selo texto={selo.texto} tipo={selo.tipo} Icone={selo.Icone} /></View> : null,
       }
     : { selo: selo ?? undefined });
-  const total = (contrato ? 1 : 0) + (comAnamnese ? 1 : 0) + (item ? 1 : 0) + (pausa ? 1 : 0) + (pagamento ? 1 : 0) + totalDeAvisos;
+  const total = (contrato ? 1 : 0) + (comAnamnese ? 1 : 0) + (item ? 1 : 0) + (coletaPedida ? 1 : 0) + (pausa ? 1 : 0) + (pagamento ? 1 : 0) + totalDeAvisos;
   return (
     <SecaoDoInicio titulo="Suas pendências" direita={<Contador total={total} />}>
       <Grade>
@@ -77,6 +82,7 @@ export function ParaFazer({ estreito = false }: {
           />
         ) : null}
         {item ? <ItemDeLista titulo={item.titulo} detalhe={item.detalhe} Icone={FileText} {...comSelo(item)} href="/aluno/atualizacao" /> : null}
+        {coletaPedida ? <ItemDeLista titulo="Nova avaliação pedida" detalhe="Medidas e fotos para o seu treinador" Icone={Ruler} href="/aluno/historico?aba=corpo" /> : null}
         {pausa ? <ItemDeLista titulo={pausa.titulo} detalhe={pausa.detalhe} Icone={CirclePause} {...comSelo(pausa)} href="/aluno/conta" /> : null}
         {pagamento ? <ItemDeLista titulo={pagamento.titulo} detalhe={pagamento.detalhe} Icone={Wallet} {...comSelo(pagamento)} href="/aluno/conta" /> : null}
         {avisosVisiveis.map((aviso) => (

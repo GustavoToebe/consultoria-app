@@ -72,6 +72,15 @@ test('Objetivo e observações: o padrão da meta escrito, a observação longa 
   await expect(page.getByRole('button', { name: 'Salvar', exact: true })).toBeVisible();
 });
 
+test('"Não usar IA com os dados de saúde": desligada por padrão e um toque grava na ficha', async ({ page }) => {
+  await abrir(page, 'ficha', 1920);
+  const opcao = cartaoObjetivo(page).getByRole('switch', { name: 'Não usar IA com os dados de saúde deste aluno' });
+  await expect(opcao).not.toBeChecked();
+  const pedido = page.waitForRequest((r) => r.method() === 'PUT' && r.url().endsWith(`/alunos/${ID_DA_FICHA}/ia-nos-dados-de-saude`));
+  await opcao.click();
+  expect((await pedido).postDataJSON()).toEqual({ naoUsar: true });
+});
+
 test('observação curta: sem "Ver mais"', async ({ page }) => {
   await abrir(page, 'ficha', 1920);
   await expect(cartaoObjetivo(page).getByText('Prefere treinar de manhã.', { exact: false })).toBeVisible();

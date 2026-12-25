@@ -67,6 +67,13 @@ treinos:
     anamnese-publica-foto-ip: 100000
     # Troca do código de suporte da Central: o limite baixo tem o seu teste (SuporteDaCentralIntegrationTest, IP próprio).
     suporte-ip: 100000
+    # Reserva online: a suíte sai de um IP só; os tetos por e-mail e por pessoa ficam os de produção (cada teste cria a
+    # própria consultoria), e o total do dia, que é da suíte inteira, fica alto.
+    reserva-consulta-ip: 100000
+    reserva-pedido-ip: 100000
+    reserva-confirmacao-ip: 100000
+    reserva-gerenciar-ip: 100000
+    reserva-dia-total: 100000
   # Fotos ligadas em toda a suíte (o bucket é um MinIO de teste, registrado por MinioDeTeste); o modo desligado tem a sua
   # classe (FotosDesligadasIntegrationTest), que sobrescreve esta chave.
   fotos:
@@ -91,6 +98,7 @@ treinos:
     claude-api-key: chave-ficticia-de-teste
     franquia-mensal-padrao: 5
     retencao-agendada: false
+    fila-das-fontes-agendada: false
     # igual ao modelo da conversa = sem troca: os roteiros contam uma chamada por resposta. AgenteDadosSensiveisIntegrationTest liga.
     modelo-de-plano: claude-haiku-5-5
   # Cardio intervalado ligado na suíte; o modo desligado tem a sua classe (CardioIntervaladoDesligadoIntegrationTest).

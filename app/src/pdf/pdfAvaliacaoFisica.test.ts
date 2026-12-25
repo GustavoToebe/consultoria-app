@@ -293,7 +293,7 @@ describe('PDF da avaliação física', () => {
     }
   });
 
-  it('seleção fora de 2 a 4 datas lança (a tela só habilita o botão com seleção válida)', () => {
+  it('seleção fora de 2 a 5 datas lança (a tela só habilita o botão com seleção válida)', () => {
     expect(() => gerar(['a'])).toThrow(/pelo menos/);
     expect(() => gerar(['a', 'b', 'c', 'd', 'x'].concat('e'))).not.toThrow(); // ids desconhecidos são ignorados, como na tela
   });

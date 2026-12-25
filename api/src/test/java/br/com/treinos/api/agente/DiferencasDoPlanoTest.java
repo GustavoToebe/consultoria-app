@@ -66,8 +66,8 @@ class DiferencasDoPlanoTest {
         JsonNode escondida = no("{'sessoes':[{'uid':'s','nome':'A','exercicios':[{'uid':'e','nome':'X','grupoUid':'g'}]}]}");
         JsonNode soVazios = no("{'sessoes':[{'uid':'s','nome':'A','exercicios':[{'uid':'e','nome':'X','alternativas':[],'equipamento':null}]}]}");
 
-        assertThatThrownBy(() -> servico.criar(null, null, null, previa(antes, escondida))).isInstanceOf(IllegalStateException.class);
-        assertThat(servico.criar(null, null, null, previa(antes, soVazios))).isNull();
+        assertThatThrownBy(() -> servico.criar(null, null, null, previa(antes, escondida), java.util.List.of())).isInstanceOf(IllegalStateException.class);
+        assertThat(servico.criar(null, null, null, previa(antes, soVazios), java.util.List.of())).isNull();
     }
 
     private static Previa previa(JsonNode antes, JsonNode depois) {

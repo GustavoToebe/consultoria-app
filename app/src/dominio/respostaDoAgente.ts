@@ -1,3 +1,4 @@
+import type { CitacaoDoAgente } from '../api/tipos';
 import type { AlunoDoContexto } from './agente';
 import { linhaFormatada, type LinhaFormatada } from './textoFormatado';
 
@@ -12,7 +13,8 @@ export type BlocoDaResposta =
   | { tipo: 'lista'; itens: ItemDaLista[] };
 
 const emLinha = (t: string): LinhaFormatada => linhaFormatada(t
-  .replace(/!?\[([^\]]+)\]\([^)]*\)/g, '$1')
+  // "[1](" é a citação seguida de parênteses, não um link.
+  .replace(/!?\[(?!\d+\])([^\]]+)\]\([^)]*\)/g, '$1')
   .replace(/`([^`]+)`/g, '$1')
   .replace(/__(\S(?:.*?\S)?)__/g, '**$1**')
   // Itálico: o app não tem; fica o texto sem o asterisco. "3*4" e "** " não casam.
@@ -50,6 +52,38 @@ export function blocosDaResposta(texto: string): BlocoDaResposta[] {
   }
   return blocos;
 }
+
+/** Um pedaço do texto e as citações logo depois dele. */
+export interface ParteDoTexto { texto: string; citacoes: CitacaoDoAgente[] }
+
+/** Parte o texto nas marcas "[1]" que têm citação, sem o espaço antes delas; número sem citação fica como texto comum. */
+export function partirPelasCitacoes(texto: string, citacoes: readonly CitacaoDoAgente[]): ParteDoTexto[] {
+  const partes: ParteDoTexto[] = [];
+  let fim = 0;
+  for (const m of texto.matchAll(/\s*\[(\d+)\]/g)) {
+    const citacao = citacoes.find((c) => c.numero === Number(m[1]));
+    if (!citacao) continue;
+    if (m.index > fim || !partes.length) partes.push({ texto: texto.slice(fim, m.index), citacoes: [] });
+    partes.at(-1)!.citacoes.push(citacao);
+    fim = m.index + m[0].length;
+  }
+  if (fim < texto.length || !partes.length) partes.push({ texto: texto.slice(fim), citacoes: [] });
+  return partes;
+}
+
+/** A última palavra, que não se separa do número depois dela; comprida demais para isso, ou sem palavra no fim, vazia. */
+export function separarUltimaPalavra(texto: string): [inicio: string, palavra: string] {
+  const palavra = /\S+$/.exec(texto)?.[0] ?? '';
+  return palavra.length > 24 ? [texto, ''] : [texto.slice(0, texto.length - palavra.length), palavra];
+}
+
+export const FONTE_EXCLUIDA = 'Fonte excluída';
+/** A fonte ainda existe: há o que abrir. */
+export const citacaoAbre = (c: CitacaoDoAgente): c is CitacaoDoAgente & { fonteId: string; trechoId: string } => !!c.fonteId && !!c.trechoId;
+export const nomeDaCitacao = (c: CitacaoDoAgente): string => (citacaoAbre(c) ? c.fonte || 'Sem nome' : FONTE_EXCLUIDA);
+/** "Descanso · Página 3"; vazio sem título nem página. */
+export const lugarDaCitacao = (c: Pick<CitacaoDoAgente, 'titulo' | 'pagina'>): string =>
+  [c.titulo, c.pagina ? `Página ${c.pagina}` : null].filter(Boolean).join(' · ');
 
 const escapar = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 

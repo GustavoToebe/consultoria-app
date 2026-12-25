@@ -49,6 +49,7 @@ public class ExportacaoService {
     private final HistoricoService historico;
     private final br.com.treinos.api.mobilidade.MobilidadeRegistroService mobilidadeRegistros;
     private final br.com.treinos.api.sessoesconcluidas.SessaoConcluidaService sessoesConcluidas;
+    private final br.com.treinos.api.treinoaovivo.TreinoAoVivoRepository aoVivo;
     private final br.com.treinos.api.notas.NotaDeExercicioService notasDeExercicio;
     private final PesoService pesos;
     private final LesaoService lesoes;
@@ -63,6 +64,7 @@ public class ExportacaoService {
     private final br.com.treinos.api.agenda.AgendaService agenda;
     private final br.com.treinos.api.agenda.AvisosDeCompromissoService avisosDeCompromisso;
     private final br.com.treinos.api.avaliacoes.AvaliacaoFisicaService avaliacoesFisicas;
+    private final br.com.treinos.api.avaliacoes.ColetaDeAvaliacaoService coletasDeAvaliacao;
     private final br.com.treinos.api.agua.AguaDoDiaService agua;
     private final br.com.treinos.api.marcacaodieta.MarcacaoDaDietaService marcacoesDaDieta;
     private final br.com.treinos.api.push.PushService push;
@@ -81,6 +83,7 @@ public class ExportacaoService {
 
     private final br.com.treinos.api.gamificacao.GamificacaoService gamificacao;
     private final br.com.treinos.api.agente.ConversasDoAgente assistente;
+    private final br.com.treinos.api.agenda.ReservaDoAluno reservas;
 
     public ExportacaoService(AlunoService alunos, PastaRepository pastas, PlanoTreinoService treinos,
                              PlanoDietaService dietas, PlanoMobilidadeService mobilidades, HistoricoService historico,
@@ -95,6 +98,7 @@ public class ExportacaoService {
                              br.com.treinos.api.agenda.AgendaService agenda,
                              br.com.treinos.api.agenda.AvisosDeCompromissoService avisosDeCompromisso,
                              br.com.treinos.api.avaliacoes.AvaliacaoFisicaService avaliacoesFisicas,
+                             br.com.treinos.api.avaliacoes.ColetaDeAvaliacaoService coletasDeAvaliacao,
                              br.com.treinos.api.agua.AguaDoDiaService agua,
                              br.com.treinos.api.marcacaodieta.MarcacaoDaDietaService marcacoesDaDieta,
                              br.com.treinos.api.push.PushService push,
@@ -110,7 +114,11 @@ public class ExportacaoService {
                              br.com.treinos.api.exames.ExameService exames,
                              br.com.treinos.api.automacoes.AutomacoesService automacoes,
                              br.com.treinos.api.gamificacao.GamificacaoService gamificacao,
-                             br.com.treinos.api.agente.ConversasDoAgente assistente) {
+                             br.com.treinos.api.agente.ConversasDoAgente assistente,
+                             br.com.treinos.api.treinoaovivo.TreinoAoVivoRepository aoVivo,
+                             br.com.treinos.api.agenda.ReservaDoAluno reservas) {
+        this.aoVivo = aoVivo;
+        this.reservas = reservas;
         this.assistente = assistente;
         this.automacoes = automacoes;
         this.gamificacao = gamificacao;
@@ -131,6 +139,7 @@ public class ExportacaoService {
         this.agenda = agenda;
         this.avisosDeCompromisso = avisosDeCompromisso;
         this.avaliacoesFisicas = avaliacoesFisicas;
+        this.coletasDeAvaliacao = coletasDeAvaliacao;
         this.anamneses = anamneses;
         this.inscricao = inscricao;
         this.pagamentos = pagamentos;
@@ -183,6 +192,13 @@ public class ExportacaoService {
                 () -> placas.doAluno(alunoId));
         // Aparelhos (V270): apelido, ajustes, posições e anilhas da última vez; o que as séries já mostram, no cadastro do aluno.
         var aparelhosDoAluno = secao(AcessoAtual.pode("REGISTRO_LER"), "aparelhos", omitidas, () -> aparelhos.doAluno(alunoId));
+        // Presença do "Treinando agora": quando ele treinou pela última vez com o app aberto, na permissão dos registros.
+        var ultimoSinal = secao(AcessoAtual.pode("REGISTRO_LER"), "ultimoSinalDeTreino", omitidas, () -> aoVivo.findById(alunoId).stream()
+                .map(t -> new br.com.treinos.api.treinoaovivo.TreinoAoVivoDtos.SinalExportado(t.getData(), t.getPlanoVersaoId(),
+                        t.getSessaoUid(), t.getExercicioUid(), t.getIniciadoEm(), t.getRecebidoEm(), t.isEncerrado()))
+                .toList());
+        var aoVivoDesligadoEm = alunosRepositorio.findById(alunoId)
+                .map(br.com.treinos.api.alunos.Aluno::getTreinoAoVivoDesligadoEm).orElse(null);
         // Água marcada pelo aluno: dado de dieta, com a mesma permissão da rota da equipe (GET /alunos/{id}/agua).
         var aguaDoDia = secao(AcessoAtual.pode("REGISTRO_LER") && AcessoAtual.pode("ALUNO_SENSIVEL_LER"), "agua", omitidas,
                 () -> agua.completoDoAluno(alunoId));
@@ -191,6 +207,9 @@ public class ExportacaoService {
         // Mesma permissão da rota que mostra as avaliações ao treinador (GET /alunos/{id}/avaliacoes-fisicas).
         var avaliacaoFisica = secao(AcessoAtual.pode("ALUNO_SENSIVEL_LER"), "avaliacoesFisicas", omitidas,
                 () -> avaliacoesFisicas.listar(alunoId));
+        // Coletas pedidas ao aluno: o que ele informou e a situação; as fotos só pelo id e pela vista.
+        var coletas = secao(AcessoAtual.pode("ALUNO_SENSIVEL_LER"), "coletasDeAvaliacao", omitidas,
+                () -> coletasDeAvaliacao.exportar(alunoId));
         var atualizacao = secao(AcessoAtual.pode("ATUALIZACAO_LER") && AcessoAtual.pode("ALUNO_SENSIVEL_LER"),
                 "atualizacoes", omitidas, () -> atualizacoesExportadas(alunoId));
         var anamnese = secao(AcessoAtual.pode("ANAMNESE_LER") && AcessoAtual.pode("ALUNO_SENSIVEL_LER"),
@@ -267,11 +286,15 @@ public class ExportacaoService {
         // Assistente de IA: só data, quem da equipe, tipo e situação, nunca o texto. A rota já exige ALUNO_LER (dependência de
         // ALUNO_EXPORTAR); roda com a chave do assistente desligada também.
         var doAssistente = secao(true, "assistente", omitidas, () -> assistente.exportarDoAluno(alunoId));
+        // Reservas online feitas por ele (pela inscrição e pelo e-mail), com a permissão dos compromissos.
+        var daInscricao = inscricao.contato(alunoId);
+        var reservasOnline = secao(AcessoAtual.pode("AGENDA_LER"), "reservas", omitidas,
+                () -> reservas.exportar(daInscricao.inscricaoId(), cadastro.email(), daInscricao.email()));
         return new Exportacao(Instant.now(), List.copyOf(omitidas), cadastro, pastasDoAluno, treino, dieta, mobilidade,
                 registros, mobilidadeFeita, sessaoConcluida, peso, lesao, atualizacao, anamnese, inscricaoDoAluno, financeiro, fotoDePerfil,
                 cicloMenstrual, compromissos, avisos, avaliacaoFisica, aguaDoDia, pushDoCelular, comunidadeDoAluno, indicacao,
                 tagsDoAluno, avisosWhatsApp, avisosDePlanoLiberado, contratos, regrasDeAtencao, notas, avisosDeNota, placasDosExercicios, satisfacaoDoAluno, marcacoes, preferenciaDeAgua, fotosHistoricas, examesDeSangue,
-                mensagens, gamificacaoDoAluno, aparelhosDoAluno, doAssistente);
+                mensagens, gamificacaoDoAluno, coletas, aparelhosDoAluno, ultimoSinal, aoVivoDesligadoEm, doAssistente, reservasOnline);
     }
 
     private static <T> Secao<T> secao(boolean pode, String nome, List<String> omitidas, Supplier<List<T>> busca) {

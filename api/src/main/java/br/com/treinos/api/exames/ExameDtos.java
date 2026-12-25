@@ -122,7 +122,7 @@ public final class ExameDtos {
 
     /**
      * O que a leitura propõe, uma entrada por data de coleta: nada é gravado até a pessoa conferir e salvar. {@code aviso}:
-     * {@code IA_DESLIGADA} ou {@code IA_FALHOU} quando só o código leu e pode ter faltado valor.
+     * {@code IA_DESLIGADA}, {@code IA_SEM_ACEITE}, {@code IA_DESLIGADA_NA_FICHA} ou {@code IA_FALHOU} quando só o código leu e pode ter faltado valor.
      */
     public record PropostaDoExame(List<Coleta> coletas, boolean lidoComIa, String aviso) {
         @Override

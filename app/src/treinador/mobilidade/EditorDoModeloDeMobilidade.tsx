@@ -145,6 +145,7 @@ export function EditorDoModeloDeMobilidade({ receita: r, aoRecarregar, salvoAs, 
       {trazendo ? (
         <FolhaTrazerMobilidade
           conteudo={mob}
+          alunoId={null}
           chaveDaLeitura={`mobilidade:modelo:${r.id}`}
           aoFechar={() => setTrazendo(false)}
           aoTrazer={(lidas) => {

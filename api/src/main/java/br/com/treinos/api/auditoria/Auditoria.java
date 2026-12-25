@@ -153,15 +153,15 @@ public class Auditoria {
     /** {@code usuarioId=sistema}: os eventos sem autor (do sistema, como a baixa confirmada pela InfinitePay). */
     public static final String SISTEMA = "sistema";
     private static final java.util.regex.Pattern ACAO = java.util.regex.Pattern.compile("[A-Z][A-Z0-9_]{0,79}");
-    /** Teto de {@code acao} neste endpoint (os atalhos do app mandam até 62 códigos); {@code acaoExceto} usa o teto padrão (50). */
-    private static final int MAXIMO_ACOES = 100;
+    /** Teto de {@code acao} neste endpoint (o maior atalho do app, Alunos, passa de 100 códigos); {@code acaoExceto} usa o teto padrão (50). */
+    private static final int MAXIMO_ACOES = 150;
     private static final int MAXIMO_BUSCA = 100;
     private static final UUID NINGUEM = new UUID(0L, 0L);
 
     /**
      * Lista paginada, mais recentes primeiro. Filtros opcionais e combinados com E: período (dias de Brasília),
      * {@code usuarioId} repetível (ids de usuários desta consultoria, senão 404, e/ou {@value #SISTEMA}) e {@code acao}
-     * repetível (códigos em maiúsculas; outro formato = 400 {@code FILTRO_INVALIDO}, sem repetir o valor; até 100) e
+     * repetível (códigos em maiúsculas; outro formato = 400 {@code FILTRO_INVALIDO}, sem repetir o valor; até 150) e
      * {@code acaoExceto} repetível (mesmo formato, até 50): exclui essas ações, combinada com os demais filtros, e {@code busca}: texto
      * livre que contém-se, sem caixa nem acento, no resumo, no nome do autor, no nome do objeto (o que o leitor pode ver) e na origem;
      * em branco é ignorada, mais de {@value #MAXIMO_BUSCA} caracteres = 400 {@code FILTRO_INVALIDO}.

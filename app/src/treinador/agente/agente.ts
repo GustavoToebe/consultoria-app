@@ -3,8 +3,9 @@ import { createContext, useContext } from 'react';
 import { Platform, useWindowDimensions } from 'react-native';
 
 import type { ConversaDoAgente, PropostaDoPlano, SaldoDoAgente } from '../../api/tipos';
-import { modoDaConversa, NOME_DO_AGENTE, type AlunoDoContexto, type ChaveDoGrupo, type MensagemNaTela, type ModoDaConversa, type PedidoPronto } from '../../dominio/agente';
+import { modoDaConversa, NOME_DO_AGENTE, type AlunoDoContexto, type ChaveDoGrupo, type MensagemNaTela, type ModoDaConversa, type PedidoPronto, type SituacaoDoCombinado } from '../../dominio/agente';
 import { useAviso } from '../../ui/Aviso';
+import { codigoApi } from '../../ui/erros';
 import { LARGURA_MENU_LATERAL } from '../../tema/tokens';
 import type { AcaoDoMenu } from '../FolhaDeAcoes';
 import { usePreferenciasDoBalao } from './preferenciasDoBalao';
@@ -12,7 +13,6 @@ import { usePreferenciasDoBalao } from './preferenciasDoBalao';
 const web = Platform.OS === 'web';
 
 export const CHAVE_DA_IDENTIDADE = 'agente-identidade';
-export const CHAVE_DAS_PREFERENCIAS = 'agente-preferencias';
 
 /** A parte da tela inicial em que a pessoa está: os pedidos de um grupo e, com `pedido`, a busca do aluno dele. */
 export interface PassoDoComeco {
@@ -44,11 +44,12 @@ export interface Agente {
   escrever: (texto: string) => void;
   /** O pedido que está no servidor agora. */
   enviando: string | null;
-  enviar: (texto: string) => void;
+  /** `outro`: começa a conversa daquele aluno com este pedido. */
+  enviar: (texto: string, outro?: AlunoDoContexto) => void;
   /** Para de esperar. O servidor não cancela: o pedido pode ser atendido mesmo assim. */
   parar: () => void;
   /** `incerto`: o pedido saiu e a resposta não chegou; só reler a conversa diz se ele foi atendido. `repetir`: enviar de novo pode dar certo. */
-  falha: { incerto: boolean; mensagem: string; pedido: string; repetir?: boolean } | null;
+  falha: { incerto: boolean; mensagem: string; pedido: string; repetir?: boolean; para?: AlunoDoContexto } | null;
   relerConversa: () => void;
   relendo: boolean;
   contexto: AlunoDoContexto | null;
@@ -70,6 +71,10 @@ export interface Agente {
   desfazer: (p: PropostaDoPlano) => void;
   /** A proposta como o servidor a deixou: mora na conversa, não no cartão, que some quando ela é minimizada. */
   mudarProposta: (p: PropostaDoPlano) => void;
+  /** O que a pessoa fez com o cartão "Guardar isso?" daquela resposta; mora na conversa, como a proposta. */
+  resolverCombinado: (mensagemId: string, situacao: SituacaoDoCombinado) => void;
+  /** Sobe a cada combinado guardado pela conversa: o "Como eu trabalho" aberto por trás relê. */
+  combinadosGuardados: number;
   /** Planos que o assistente mudou e o editor aberto não mostra, porque tem alteração não salva. */
   foraDoEditor: ReadonlySet<string>;
 }
@@ -78,6 +83,18 @@ export const ContextoDoAgente = createContext<Agente | null>(null);
 
 /** Nulo = o assistente não existe para esta pessoa (chave desligada ou sem a permissão). */
 export const useAgente = () => useContext(ContextoDoAgente);
+
+/** Verdadeiro = o erro diz que o assistente foi desligado: quem chama não mostra mais nada, a área some. */
+export function useDesligou(): (e: unknown) => boolean {
+  const agente = useAgente();
+  return (e) => {
+    if (codigoApi(e) !== 'AGENTE_INDISPONIVEL') return false;
+    agente?.desligado();
+    return true;
+  };
+}
+/** 409: outra pessoa (ou outra aba) mudou antes. */
+export const ehConflito = (e: unknown): boolean => codigoApi(e) === 'CONFLITO_EDICAO';
 
 /** O balão e o ícone do topo (só um existe por vez): o foco volta aqui quando a conversa fecha. */
 export const ID_DO_GATILHO = 'gatilho-do-assistente';
