@@ -52,7 +52,7 @@ public final class RenderizadorDeArte {
                         g.fill(arredondado(f.lugar(), f.raio()));
                     }
                     case Arte.Foto f -> desenharFoto(g, f, fotos.get(f.indice()));
-                    case Arte.Logo l -> desenharLogo(g, l.lugar(), logo);
+                    case Arte.Logo l -> desenharLogo(g, l, logo);
                     case Arte.Texto t -> escrever(g, t);
                 }
             }
@@ -78,7 +78,8 @@ public final class RenderizadorDeArte {
         g.fill(arredondado(l, f.raio()));
     }
 
-    private static void desenharLogo(Graphics2D g, Retangulo l, BufferedImage logo) {
+    private static void desenharLogo(Graphics2D g, Arte.Logo elemento, BufferedImage logo) {
+        Retangulo l = elemento.lugar();
         double escala = Math.min(l.largura() / (double) logo.getWidth(), l.altura() / (double) logo.getHeight());
         int largura = (int) Math.max(1, Math.round(logo.getWidth() * escala));
         int altura = (int) Math.max(1, Math.round(logo.getHeight() * escala));
@@ -92,7 +93,9 @@ public final class RenderizadorDeArte {
             m.dispose();
             atual = metade;
         }
-        g.drawImage(atual, l.x() + (l.largura() - largura) / 2, l.y() + (l.altura() - altura) / 2, largura, altura, null);
+        int sobra = l.largura() - largura;
+        int x = l.x() + (elemento.alinhar() == Arte.Alinhamento.ESQUERDA ? 0 : elemento.alinhar() == Arte.Alinhamento.DIREITA ? sobra : sobra / 2);
+        g.drawImage(atual, x, l.y() + (l.altura() - altura) / 2, largura, altura, null);
     }
 
     private static void escrever(Graphics2D g, Arte.Texto t) {

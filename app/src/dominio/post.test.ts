@@ -3,10 +3,10 @@ import { resolve } from 'node:path';
 
 import type { DocumentoDoPost, EstiloDoPost, PaginaDoPost, Post, TamanhoDaMarca, TipoDePagina } from '../api/posts';
 import { contraste } from '../tema/tokens';
-import { ajustarTexto, FORMATOS_DA_ARTE, type TextoDaArte } from './arte';
+import { ajustarTexto, entrelinhaDoTexto, FORMATOS_DA_ARTE, type Arte, type ElementoDaArte, type TextoDaArte } from './arte';
 import {
-  arteDoPost, CAMPOS_DO_TIPO, comContrasteCorrigido, comTextoGerado, contrasteBaixo, dadosDoPost, duplicarPagina, escritoNaPagina, LIMITES_DO_POST, logoDaPagina, logoEscura,
-  moverPagina, nomeDoArquivo, novaPagina, novoPost, paletasDoPost, postAlterado, problemasDaPagina, rascunhoDe, textoDoConsumo, textoDoProblema, type PostEmEdicao,
+  arrobaDe, arteDoPost, CAMPOS_DO_TIPO, comContrasteCorrigido, comEstilo, comTextoGerado, contrasteBaixo, dadosDoPost, duplicarPagina, escritoNaPagina, LIMITES_DO_POST, logoDaPagina, logoEscura,
+  hashtagsDe, legendaParaColar, moverPagina, nomeDoArquivo, novaPagina, novoPost, paletasDoPost, posicoesDoTexto, postAlterado, problemasDaPagina, rascunhoDe, textoDoConsumo, textoDoProblema, type PostEmEdicao,
 } from './post';
 import { SUGESTOES, sugestoesDoDia } from './sugestoesDePost';
 
@@ -57,7 +57,7 @@ const casos = () => [
     documento([p], { formato, comMarca: temLogo || formato !== 'FEED' }),
     documento([p], { formato, fonte: 'CONDENSADA', cores: paletasDoPost('#F2C94C')[2].cores }),
   ].map((d) => gerar(d, formato, temLogo))))),
-  ...TIPOS.flatMap((tipo) => FORMATOS_DA_ARTE.flatMap((formato) => (['MINIMALISTA', 'TEXTO', 'IMPACTO'] as const).flatMap((estilo) => [
+  ...TIPOS.flatMap((tipo) => FORMATOS_DA_ARTE.flatMap((formato) => ESTILOS.flatMap((estilo) => [
     gerar(documento([completa(tipo, false)], { estilo, formato, tamanhoDaMarca: 'PEQUENA', cores: paletasDoPost('#C8102E')[1].cores }), formato, true),
     gerar(documento([{ ...completa(tipo, true), fundo: 'IMAGEM', imagemId: IMAGEM }], { estilo, formato, tamanhoDaMarca: 'GRANDE', autor: AUTOR }), formato, false),
   ]))),
@@ -74,14 +74,27 @@ test('o desenho do app é a cópia do da API (node scripts/arte/gerar-desenho-do
   expect(ler('./desenhoDoPost.json')).toEqual(ler('../../../api/src/main/resources/arte/desenho-do-post.json'));
 });
 
+const naPagina = ({ lugar }: ElementoDaArte, arte: Arte) => {
+  expect(Math.min(lugar.x, lugar.y, lugar.largura - 1, lugar.altura - 1)).toBeGreaterThanOrEqual(0);
+  expect(lugar.x + lugar.largura).toBeLessThanOrEqual(arte.largura);
+  expect(lugar.y + lugar.altura).toBeLessThanOrEqual(arte.altura);
+};
+/** Texto, logo e foto de quem assina: um nunca cobre o outro. As aspas do desenho ficam de fora: a letra ocupa só o alto da linha. */
+const semCobrir = (arte: Arte) => {
+  const lugares = arte.elementos.filter((e) => e.tipo === 'texto' ? e.texto !== '“' : e.tipo === 'logo' || (e.tipo === 'foto' && e.indice === 1)).map((e) => e.lugar);
+  lugares.forEach((a, i) => lugares.slice(i + 1).forEach((b) => {
+    const cobre = a.x < b.x + b.largura && b.x < a.x + a.largura && a.y < b.y + b.altura && b.y < a.y + a.altura;
+    if (cobre) throw new Error(`um texto cobre o outro: ${JSON.stringify([a, b])}`);
+  }));
+};
+
 test('medir de novo no espaço justo dá o mesmo ajuste, e nada sai da página', () => {
   for (const { arte } of casos()) {
     for (const e of arte.elementos) {
-      expect(e.lugar.y).toBeGreaterThanOrEqual(0);
-      expect(e.lugar.y + e.lugar.altura).toBeLessThanOrEqual(arte.altura);
+      naPagina(e, arte);
       if (e.tipo !== 'texto') continue;
       const { linhas, tamanho } = ajustarTexto(e);
-      expect(linhas.length * tamanho * 1.15).toBeLessThanOrEqual(e.lugar.altura + 0.01);
+      expect((linhas.length * tamanho * entrelinhaDoTexto(e)) / 100).toBeLessThanOrEqual(e.lugar.altura + 0.01);
     }
   }
 });
@@ -93,8 +106,8 @@ test('cada tipo de página desenha todos os seus campos, em todo estilo e format
       const pagina = d.paginas[0];
       expect([tipo, estilo, problemasDaPagina(d, pagina, NA_ARTE)]).toEqual([tipo, estilo, []]);
       for (const formato of FORMATOS_DA_ARTE) {
-        const escrito = arteDoPost(d, pagina, formato, NA_ARTE).elementos.flatMap((e) => (e.tipo === 'texto' ? ajustarTexto(e).linhas.map((l) => l.texto) : [])).join(' ');
-        for (const palavra of escritoNaPagina(pagina).split(/[.\s]+/).filter(Boolean)) expect(escrito).toContain(palavra);
+        const escrito = arteDoPost(d, pagina, formato, NA_ARTE).elementos.flatMap((e) => (e.tipo === 'texto' ? ajustarTexto(e).linhas.map((l) => l.texto) : [])).join(' ').toLowerCase();
+        for (const palavra of escritoNaPagina(pagina).toLowerCase().split(/[.\s]+/).filter(Boolean)) expect(escrito).toContain(palavra);
       }
     }
   }
@@ -110,10 +123,10 @@ test('no máximo que a API aceita nada sai da página, e o que não coube é avi
           let cortou = false;
           for (const formato of FORMATOS_DA_ARTE) {
             const arte = arteDoPost(d, d.paginas[0], formato, NA_ARTE);
+            semCobrir(arte);
             for (const e of arte.elementos) {
-              expect(e.lugar.y).toBeGreaterThanOrEqual(0);
-              expect(e.lugar.y + e.lugar.altura).toBeLessThanOrEqual(arte.altura);
-              if (e.tipo === 'texto' && ajustarTexto(e).cortado && e.texto !== MARCA.nome) cortou = true;
+              naPagina(e, arte);
+              if (e.tipo === 'texto' && ajustarTexto(e).cortado && e.texto.toUpperCase() !== MARCA.nome.toUpperCase()) cortou = true;
             }
           }
           expect(avisados).toBe(cortou);
@@ -123,10 +136,13 @@ test('no máximo que a API aceita nada sai da página, e o que não coube é avi
   }
 });
 
-test('estilo sem desenho próprio sai como o minimalista; o Post de texto leva foto, nome e @, sem a marca no pé', () => {
+test('cada estilo tem o seu desenho; o Post de texto leva foto, nome e @, sem a marca no pé', () => {
   const d = documento([completa('CAPA', false)], { autor: AUTOR });
   const arte = (estilo: EstiloDoPost) => arteDoPost({ ...d, estilo }, d.paginas[0], 'FEED', NA_ARTE);
-  expect(arte('IMPACTO')).toEqual(arte('MINIMALISTA'));
+  for (const tipo of TIPOS) {
+    const p = novaPagina(completa(tipo, false));
+    expect(new Set(ESTILOS.map((estilo) => JSON.stringify(arteDoPost({ ...d, estilo }, p, 'FEED', NA_ARTE)))).size).toBe(ESTILOS.length);
+  }
   const elementos = arte('TEXTO').elementos;
   expect(elementos).toContainEqual(expect.objectContaining({ tipo: 'foto', indice: 1 }));
   expect(elementos.flatMap((e) => (e.tipo === 'texto' ? [e.texto] : []))).toEqual(['Consultoria Fictícia', '@consultoria.ficticia', 'Organize a sua semana', 'Um passo de cada vez.']);
@@ -163,9 +179,57 @@ test('avisa o que não coube, em quais formatos, e o que a letra não escreve', 
   expect(problemas).toContainEqual({ tipo: 'letra', campo: 'texto', letras: '💪' });
   expect(textoDoProblema({ tipo: 'cortado', campo: 'titulo', formatos: ['QUADRADO', 'FEED'] }))
     .toBe('O título não coube e sai cortado em Quadrado e Feed. Encurte ou divida em duas páginas.');
-  expect(problemasDaPagina(d, novaPagina(), NA_ARTE)).toEqual([{ tipo: 'vazia' }]);
+  expect(problemasDaPagina(d, novaPagina(), NA_ARTE)).toEqual([{ tipo: 'vazia', falta: 'texto' }]);
+  // Lista e colunas só com o título também estão incompletas, com imagem ou sem.
+  expect(problemasDaPagina(d, novaPagina({ tipo: 'LISTA', titulo: 'Oi', texto: 'guardado', itens: [' '], fundo: 'IMAGEM', imagemId: IMAGEM }), NA_ARTE)).toEqual([{ tipo: 'vazia', falta: 'itens' }]);
+  expect(problemasDaPagina(d, novaPagina({ tipo: 'MITO_REALIDADE', titulo: 'Oi' }), NA_ARTE)).toEqual([{ tipo: 'vazia', falta: 'colunas' }]);
+  expect(problemasDaPagina(d, novaPagina({ tipo: 'COMPARACAO', colunas: [{ titulo: 'A', itens: ['a'] }, { titulo: 'B', itens: [] }] }), NA_ARTE)).toEqual([{ tipo: 'vazia', falta: 'colunas' }]);
   expect(problemasDaPagina(d, novaPagina({ fundo: 'IMAGEM' }), NA_ARTE)).toEqual([{ tipo: 'semImagem' }]);
   expect(problemasDaPagina(d, novaPagina({ titulo: 'Curto' }), NA_ARTE)).toEqual([]);
+});
+
+test('trocar o estilo troca a letra, menos a que a pessoa escolheu', () => {
+  const d = documento([{ titulo: 'Oi' }], { fonte: 'CONDENSADA' });
+  const marca = { fonteTitulo: 'CONDENSADA' } as const;
+  const impacto = comEstilo(d, 'IMPACTO', marca);
+  expect(impacto).toMatchObject({ estilo: 'IMPACTO', fonte: 'BLOCO' });
+  expect(comEstilo(impacto, 'MINIMALISTA', marca)).toEqual(d);
+  expect(comEstilo({ ...impacto, fonte: 'PINCEL' }, 'ELEGANTE', marca).fonte).toBe('PINCEL');
+});
+
+test('no estilo que divide a página com a foto o texto fica em cima ou embaixo', () => {
+  const com = (estilo: EstiloDoPost, mudanca: Partial<PaginaDoPost>) => { const d = documento([mudanca], { estilo }); return posicoesDoTexto(d, d.paginas[0]); };
+  expect(com('MODERNO', { fundo: 'IMAGEM' })).toEqual({ opcoes: ['TOPO', 'BASE'], atual: 'BASE' });
+  expect(com('TEXTO', { fundo: 'IMAGEM' }).atual).toBe('TOPO');
+  expect(com('MODERNO', {}).opcoes).toHaveLength(3);
+  expect(com('IMPACTO', { fundo: 'IMAGEM' }).opcoes).toHaveLength(3);
+});
+
+test('o @ e as hashtags saem como a API aceita, do jeito que a pessoa escrever', () => {
+  expect(['@marina.treina', 'https://exemplo.test/marina_treina/?a=1', ' marina treina! '].map(arrobaDe)).toEqual(['marina.treina', 'marina_treina', 'marinatreina']);
+  expect(hashtagsDe('#treino, Rotina  #constância#TREINO bem-estar !')).toEqual(['treino', 'Rotina', 'constância', 'bemestar']);
+  expect(legendaParaColar(' Oi ', ['a', 'b'])).toBe('Oi\n\n#a #b');
+  expect([legendaParaColar('', ['a']), legendaParaColar('Oi', [])]).toEqual(['#a', 'Oi']);
+});
+
+test('as cores que saem das três do post se leem, com qualquer marca', () => {
+  for (const cor of ['#C8102E', '#F2C94C', '#7A7A7A', '#0A0A0A', '#FFFFFF', '#4F5BD5']) {
+    for (const { cores } of paletasDoPost(cor)) {
+      for (const estilo of ESTILOS) for (const tipo of TIPOS) for (const fundo of ['LISO', 'DESTAQUE'] as const) {
+        const d = documento([{ ...completa(tipo, false), fundo }], { estilo, cores });
+        const { elementos, fundo: atras } = arteDoPost(d, d.paginas[0], 'FEED', NA_ARTE);
+        elementos.forEach((e, i) => {
+          if (e.tipo !== 'texto') return;
+          // A forma mais de cima, entre as de baixo do texto, que cobre o meio dele.
+          const x = e.lugar.x + (e.alinhar === 'ESQUERDA' ? 4 : e.lugar.largura / 2), y = e.lugar.y + e.lugar.altura / 2;
+          const sob = elementos.slice(0, i).filter((f) => f.tipo === 'forma' && f.lugar.x <= x && x <= f.lugar.x + f.lugar.largura && f.lugar.y <= y && y <= f.lugar.y + f.lugar.altura).at(-1);
+          const { tamanho } = ajustarTexto(e);
+          const c = contraste(e.cor, sob?.tipo === 'forma' ? sob.cor : atras);
+          if (c < (tamanho >= 60 ? 3 : 4.5)) throw new Error(`${estilo} ${tipo} ${fundo} ${JSON.stringify(cores)} "${e.texto}" ${e.cor}: ${c.toFixed(2)}`);
+        });
+      }
+    }
+  }
 });
 
 test('paletas prontas contrastam, e corrigir o contraste resolve', () => {

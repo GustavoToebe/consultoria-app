@@ -1,8 +1,8 @@
-import type { ColunaDaPagina, CoresDoPost, DadosDoPost, DocumentoDoPost, EstiloDoPost, PaginaDoPost, TamanhoDaMarca, TextoGerado, TipoDePagina } from '../api/posts';
+import type { ColunaDaPagina, CoresDoPost, DadosDoPost, DocumentoDoPost, EstiloDoPost, PaginaDoPost, PosicaoDoTexto, TamanhoDaMarca, TextoGerado, TipoDePagina } from '../api/posts';
 import type { Marca } from '../api/tipos';
 import { contraste, textoSobre } from '../tema/tokens';
 import desenhos from './desenhoDoPost.json';
-import { ajustarTexto, ALTURAS, escreveNaFonte, FORMATOS_DA_ARTE, LARGURA_DA_ARTE, limparTexto, type Arte, type ElementoDaArte, type FonteDaArte, type FormatoDaArte, type TextoDaArte } from './arte';
+import { ajustarTexto, ALTURAS, entrelinhaDoTexto, escreveNaFonte, FORMATOS_DA_ARTE, LARGURA_DA_ARTE, larguraDoTexto, limparTexto, type Alinhamento, type Arte, type ElementoDaArte, type FonteDaArte, type FormatoDaArte, type TextoDaArte } from './arte';
 
 /** Regras do editor de posts (sem tela). Os tetos são os de `ValidacaoDoPost` na API. */
 export const PAGINAS_MAXIMAS = 10;
@@ -29,6 +29,7 @@ export const LETRAS: readonly { valor: FonteDaArte; rotulo: string }[] = [
   { valor: 'TECNICA', rotulo: 'Técnica' },
   { valor: 'UNIVERSITARIA', rotulo: 'Universitária' },
   { valor: 'ELEGANTE', rotulo: 'Elegante' },
+  { valor: 'SERIFADA', rotulo: 'Serifada' },
   { valor: 'ARREDONDADA', rotulo: 'Arredondada' },
   { valor: 'FUTURISTA', rotulo: 'Futurista' },
   { valor: 'QUADRINHOS', rotulo: 'Quadrinhos' },
@@ -36,6 +37,27 @@ export const LETRAS: readonly { valor: FonteDaArte; rotulo: string }[] = [
   { valor: 'METAL', rotulo: 'Metal' },
   { valor: 'GOTICA', rotulo: 'Gótica' },
   { valor: 'PINCEL', rotulo: 'Pincel' },
+];
+
+/** Na ordem da tela. `letra`: a dos títulos que o estilo pede; sem ela, a da marca. */
+export const ESTILOS_DO_POST: readonly { valor: EstiloDoPost; rotulo: string; letra?: FonteDaArte }[] = [
+  { valor: 'MINIMALISTA', rotulo: 'Minimalista' },
+  { valor: 'IMPACTO', rotulo: 'Impacto', letra: 'BLOCO' },
+  { valor: 'ELEGANTE', rotulo: 'Elegante', letra: 'SERIFADA' },
+  { valor: 'MODERNO', rotulo: 'Moderno', letra: 'PADRAO' },
+  { valor: 'TEXTO', rotulo: 'Post de texto', letra: 'PADRAO' },
+];
+export const TIPOS_DE_PAGINA: readonly { valor: TipoDePagina; rotulo: string }[] = [
+  { valor: 'CAPA', rotulo: 'Capa' },
+  { valor: 'TEXTO', rotulo: 'Texto' },
+  { valor: 'LISTA', rotulo: 'Lista' },
+  { valor: 'MITO_REALIDADE', rotulo: 'Mito x Realidade' },
+  { valor: 'COMPARACAO', rotulo: 'Comparação' },
+  { valor: 'FRASE', rotulo: 'Frase' },
+  { valor: 'CHAMADA_FINAL', rotulo: 'Chamada final' },
+];
+export const TAMANHOS_DA_MARCA: readonly { valor: TamanhoDaMarca; rotulo: string }[] = [
+  { valor: 'PEQUENA', rotulo: 'Pequena' }, { valor: 'MEDIA', rotulo: 'Média' }, { valor: 'GRANDE', rotulo: 'Grande' }, { valor: 'SO_NOME', rotulo: 'Só o nome' },
 ];
 
 export type MarcaDoPost = Pick<Marca, 'nome' | 'corPrimaria' | 'fonteTitulo' | 'logoUrl' | 'logoEscuraUrl'>;
@@ -67,7 +89,7 @@ export interface PostEmEdicao extends DadosDoPost { documento: Omit<DocumentoDoP
 
 export const NOME_DO_POST_NOVO = 'Novo post';
 
-/** Rascunho novo, com a marca da consultoria. */
+/** Rascunho novo, com a marca da consultoria. O carrossel começa por uma capa. */
 export function novoPost(marca: MarcaDoPost, base: { titulo: string; objetivo?: string; publico?: string; legenda?: string; paginas?: Partial<PaginaDoPost>[] }): DadosDoPost {
   return {
     titulo: base.titulo,
@@ -83,9 +105,15 @@ export function novoPost(marca: MarcaDoPost, base: { titulo: string; objetivo?: 
       tamanhoDaMarca: 'MEDIA',
       autor: { nome: '', arroba: '', imagemId: null },
       hashtags: [],
-      paginas: (base.paginas ?? [{}]).map(novaPagina),
+      paginas: (base.paginas ?? [{}]).map((p, i, todas) => novaPagina({ tipo: i === 0 && todas.length > 1 ? 'CAPA' : 'TEXTO', ...p })),
     },
   };
+}
+
+/** Troca o estilo e, com ele, a letra dos títulos; a letra que a pessoa escolheu fica. */
+export function comEstilo(d: DocumentoDoPost, estilo: EstiloDoPost, marca: Pick<MarcaDoPost, 'fonteTitulo'>): DocumentoDoPost {
+  const letra = (e: EstiloDoPost) => ESTILOS_DO_POST.find((x) => x.valor === e)?.letra ?? marca.fonteTitulo;
+  return { ...d, estilo, fonte: d.fonte === letra(d.estilo) ? letra(estilo) : d.fonte };
 }
 
 // ---- Páginas ----
@@ -131,6 +159,34 @@ export function escritoNaPagina(p: PaginaDoPost): string {
     : campo === 'colunas' ? p.colunas.flatMap(textosDaColuna) : [limparTexto(p[campo])])).filter(Boolean).join('. ');
 }
 
+const COLUNA_VAZIA: ColunaDaPagina = { titulo: '', itens: [] };
+/** Sempre duas: a página que nunca teve colunas começa com elas em branco. */
+export const colunasDaPagina = (p: PaginaDoPost): ColunaDaPagina[] => (p.colunas.length === 2 ? p.colunas : [COLUNA_VAZIA, COLUNA_VAZIA]);
+
+/** Para mostrar um estilo antes de a pessoa escrever: a página em branco ganha um texto de exemplo. */
+export const paginaParaMostrar = (p: PaginaDoPost): PaginaDoPost => (escritoNaPagina(p) ? p : {
+  ...p, titulo: 'O seu título', texto: 'O seu texto entra aqui.', itens: ['Primeiro item', 'Segundo item', 'Terceiro item'],
+  colunas: [{ titulo: 'Um lado', itens: ['Um item'] }, { titulo: 'O outro', itens: ['Outro item'] }],
+});
+
+// ---- Autor e hashtags ----
+
+/** O "@" como a API guarda: aceita com o "@" ou o endereço do perfil colado inteiro. */
+export const arrobaDe = (escrito: string): string =>
+  (escrito.trim().split('?')[0].replace(/\/+$/, '').split('/').pop() ?? '').replace(/[^A-Za-z0-9._]/g, '').slice(0, LIMITES_DO_POST.arroba);
+
+/** As hashtags de um texto livre ("#treino, rotina"), sem o "#", sem repetir e só com o que uma hashtag aceita. */
+export const hashtagsDe = (escrito: string): string[] => {
+  const vistas = new Set<string>();
+  return escrito.split(/[\s,;#]+/).map((h) => h.replace(/[^\p{L}\p{M}\p{N}_]/gu, '').slice(0, LIMITES_DO_POST.hashtag))
+    .filter((h) => h && !vistas.has(h.toLowerCase()) && vistas.add(h.toLowerCase()));
+};
+export const hashtagsEscritas = (hashtags: readonly string[]): string => hashtags.map((h) => `#${h}`).join(' ');
+export const hashtagsDemais = (hashtags: readonly string[]): boolean => hashtags.length > LIMITES_DO_POST.hashtags;
+/** O que se cola na rede social: a legenda e, embaixo, as hashtags. */
+export const legendaParaColar = (legenda: string, hashtags: readonly string[]): string =>
+  [legenda.trim(), hashtagsEscritas(hashtags)].filter(Boolean).join('\n\n');
+
 // ---- Arte: o mesmo interpretador de `ArteDoPost` na API (`paridade-post/casos.json` trava os dois) ----
 
 /** Índices das fotos na arte: a imagem de fundo da página e a de quem assina o "Post de texto". */
@@ -140,27 +196,38 @@ export const FOTO_DO_AUTOR = 1;
 type Campo = 'titulo' | 'texto';
 /** O campo que um texto da arte escreve, para o aviso de "não coube". */
 type CampoEscrito = Campo | 'itens' | 'colunas' | 'autor';
-type Papel = 'fundo' | 'texto' | 'enfeite';
-type Cores = Record<Papel, keyof CoresDoPost | 'sobreDestaque'>;
+type DaPagina = 'fundo' | 'texto' | 'enfeite';
+type Papel = DaPagina | 'suave' | 'sobreSuave' | 'apagado' | 'sobreEnfeite' | 'vivo';
+type Cores = Record<DaPagina, keyof CoresDoPost | 'sobreDestaque'>;
 type Fonte = FonteDaArte | 'POST';
-type Alinhar = TextoDaArte['alinhar'];
-interface Letra { fonte: Fonte; cor: Papel; maximo: number; minimo: number; linhas: number; alinhar?: Alinhar }
-type Itens = Letra & { x: number; largura: number; vao: number; marcador?: number };
-type BlocoDeAutor = { tipo: 'autor'; x: number; largura: number; altura: number; vao: number; nome: Letra; arroba: Letra };
-type Bloco =
+interface Caixa { forma: 'BLOCO' | 'JUSTA' | 'LINHAS'; cor: Papel; recuoX: number; recuoY: number; raio: number; borda?: number }
+interface Letra { fonte: Fonte; cor: Papel; maximo: number; minimo: number; linhas: number; alinhar?: Alinhamento; entrelinha?: number; maiusculas?: boolean; caixa?: Caixa }
+interface Itens extends Omit<Letra, 'caixa' | 'maiusculas'> {
+  x: number; largura: number; vao: number; marcador?: number;
+  numeros?: { fonte: Fonte; cor: Papel; escala: number; largura: number; vao: number; circulo?: Papel };
+  cartao?: { cor: Papel; recuoX: number; recuoY: number; raio: number };
+  divisa?: { altura: number; cor: Papel };
+}
+interface CartaoDaColuna { fundo: Papel; titulo: Papel; texto: Papel; enfeite: Papel }
+type BlocoDeAutor = { tipo: 'autor'; x: number; largura: number; altura: number; vao: number; depois?: number; nome: Letra; arroba: Letra; circulo?: Papel; inicial?: Letra };
+type Bloco = ({ depois?: number } & (
   | { tipo: 'forma'; se?: Campo; x: number; largura: number; altura: number; raio: number; cor: Papel }
-  | (Letra & { tipo: 'texto'; campo: Campo; x: number; largura: number })
+  | (Letra & { tipo: 'texto'; campo: Campo; x: number; largura: number; fixo?: string })
   | (Itens & { tipo: 'lista' })
-  | (Itens & { tipo: 'colunas'; entre: number; titulo: Letra; rotulos?: string[] })
-  | BlocoDeAutor;
+  | (Itens & { tipo: 'colunas'; entre: number; titulo: Letra; rotulos?: string[]; cartoes?: CartaoDaColuna[]; recuo?: number; raio?: number; cheia?: boolean; divisoria?: { largura: number; cor: Papel } })
+)) | BlocoDeAutor;
 interface Medidas { x: number; largura: number; altura: number; recuoX: number; recuoY: number; nome: Omit<Letra, 'linhas'> }
+interface Enfeite { x: number; largura: number; topo?: number; base?: number; altura?: number; raio: number; cor: Papel; acimaDaMarca?: boolean }
 /** Cada chave está explicada em `scripts/arte/gerar-desenho-do-post.mjs`. */
 interface Desenho {
   margem: number;
+  pe?: number;
   cores: Cores;
   noDestaque: Cores;
-  marca: (Medidas & { espaco: number; raio: number; tamanhos?: Partial<Record<TamanhoDaMarca, Medidas>> }) | null;
-  painel: { x: number; largura: number; recuo: number; raio: number; alturaMaxima: number };
+  enfeites?: Enfeite[];
+  marca: (Medidas & { espaco: number; raio: number; alinhar?: Alinhamento; tamanhos?: Partial<Record<TamanhoDaMarca, Medidas>> }) | null;
+  painel: { x: number; largura: number; recuo: number; raio: number; alturaMaxima: number; semFundo?: boolean };
+  foto?: { x: number; largura: number; topo: number; base?: number; vao: number; raio: number; meio: 'TOPO' | 'BASE' } | null;
   espaco: number;
   autor?: BlocoDeAutor | null;
   pilha: Bloco[];
@@ -170,17 +237,27 @@ const RAIZ = desenhos as unknown as Partial<Record<EstiloDoPost, Partial<Record<
 
 function desenhoDe(estilo: EstiloDoPost, tipo: TipoDePagina, formato: FormatoDaArte): Desenho {
   const estilos: EstiloDoPost[] = estilo === 'MINIMALISTA' ? [estilo] : ['MINIMALISTA', estilo];
-  const { formatos, ...base } = Object.assign({}, ...estilos.flatMap((e) => [RAIZ[e]?.['*'], RAIZ[e]?.[tipo]])) as Camada;
-  return { ...base, ...formatos?.[formato] } as Desenho;
+  // Os formatos também se somam por camada: o do tipo não apaga o do estilo.
+  const soma = estilos.flatMap((e) => [RAIZ[e]?.['*'], RAIZ[e]?.[tipo]]).reduce<{ base: Camada; doFormato: Camada }>(({ base, doFormato }, camada) => {
+    const { formatos, ...resto } = camada ?? {};
+    return { base: { ...base, ...resto }, doFormato: { ...doFormato, ...formatos?.[formato] } };
+  }, { base: {}, doFormato: {} });
+  return { ...soma.base, ...soma.doFormato } as Desenho;
+}
+
+/** Onde o texto pode ficar. No estilo que divide a página com a foto não há meio: a foto fica do outro lado. */
+export function posicoesDoTexto(d: DocumentoDoPost, p: PaginaDoPost): { opcoes: PosicaoDoTexto[]; atual: PosicaoDoTexto } {
+  const foto = p.fundo === 'IMAGEM' ? desenhoDe(d.estilo, p.tipo, d.formato).foto : null;
+  return foto ? { opcoes: ['TOPO', 'BASE'], atual: p.posicao === 'MEIO' ? foto.meio : p.posicao } : { opcoes: ['TOPO', 'MEIO', 'BASE'], atual: p.posicao };
 }
 
 /** O editor confere todas as páginas nos três formatos a cada tecla; só a página que mudou refaz a conta. */
 const ajustes = new Map<string, ReturnType<typeof ajustarTexto>>();
 function ajustar(t: TextoDaArte): ReturnType<typeof ajustarTexto> {
-  const chave = [t.fonte, t.maximo, t.minimo, t.linhas, t.lugar.y, t.lugar.largura, t.lugar.altura, t.texto].join('|');
+  const chave = [t.fonte, t.maximo, t.minimo, t.linhas, t.entrelinha, t.lugar.y, t.lugar.largura, t.lugar.altura, t.texto].join('|');
   let pronto = ajustes.get(chave);
   if (!pronto) {
-    if (ajustes.size > 1000) ajustes.clear();
+    if (ajustes.size > 2000) ajustes.clear();
     pronto = ajustarTexto(t);
     ajustes.set(chave, pronto);
   }
@@ -188,9 +265,14 @@ function ajustar(t: TextoDaArte): ReturnType<typeof ajustarTexto> {
 }
 
 /** Altura das linhas depois do ajuste, para cima: com ela, o mesmo ajuste dá o mesmo tamanho. */
-function alturaDoTexto(r: ReturnType<typeof ajustarTexto>): number {
-  return Math.floor((r.linhas.length * r.tamanho * 115 + 99) / 100);
+function alturaDoTexto(t: TextoDaArte): number {
+  const r = ajustar(t);
+  return Math.floor((r.linhas.length * r.tamanho * entrelinhaDoTexto(t) + 99) / 100);
 }
+
+/** O canto nunca passa da metade do lado: a tela e o arquivo reduzem canto grande demais cada um de um jeito. */
+const forma = (x: number, y: number, largura: number, altura: number, cor: string, raio: number): ElementoDaArte =>
+  ({ tipo: 'forma', lugar: { x, y, largura, altura }, cor, raio: Math.max(0, Math.min(raio, Math.floor(Math.min(largura, altura) / 2))) });
 
 const descer = (e: ElementoDaArte, y: number): ElementoDaArte => ({ ...e, lugar: { ...e.lugar, y: e.lugar.y + y } });
 
@@ -207,7 +289,7 @@ function juntar(em: Parte, de: Parte, y: number) {
   }
 }
 
-/** A arte e qual elemento escreve cada campo. Sobre a imagem o texto vai num painel da cor de fundo: o contraste é o das cores escolhidas. */
+/** A arte e qual elemento escreve cada campo. Texto sobre imagem vai sempre em cima de uma cor do post: o contraste não depende da foto. */
 function montar(d: DocumentoDoPost, p: PaginaDoPost, formato: FormatoDaArte, marca: { nome: string; temLogo: boolean }): { arte: Arte; textos: Parte['textos'] } {
   const desenho = desenhoDe(d.estilo, p.tipo, formato);
   const altura = ALTURAS[formato];
@@ -219,110 +301,165 @@ function montar(d: DocumentoDoPost, p: PaginaDoPost, formato: FormatoDaArte, mar
   const campos: Record<Campo, string> = { titulo: limparTexto(p.titulo), texto: limparTexto(p.texto) };
   const { margem } = desenho;
   let fim = altura - margem;
+  const daMarca: ElementoDaArte[] = [];
   const elementos: ElementoDaArte[] = [];
   const textos: Parte['textos'] = [];
-  const pronta = () => ({ arte: { largura: LARGURA_DA_ARTE, altura, fundo, elementos }, textos });
 
   const elemento = (l: Letra, escrito: string, x: number, y: number, largura: number, h: number): TextoDaArte => ({
-    tipo: 'texto', lugar: { x, y, largura, altura: h }, texto: escrito, fonte: fonte(l.fonte), cor: cor(l.cor),
-    maximo: l.maximo, minimo: l.minimo, linhas: l.linhas, ...(l.alinhar ? { alinhar: l.alinhar } : {}),
+    tipo: 'texto', lugar: { x, y, largura, altura: h }, texto: l.maiusculas ? escrito.toUpperCase() : escrito, fonte: fonte(l.fonte), cor: cor(l.cor),
+    maximo: l.maximo, minimo: l.minimo, linhas: l.linhas, ...(l.alinhar ? { alinhar: l.alinhar } : {}), ...(l.entrelinha ? { entrelinha: l.entrelinha } : {}),
   });
-  const por = (em: Parte, campo: CampoEscrito, t: TextoDaArte) => {
+  /** `campo` nulo: o que o desenho escreve sozinho (número, aspas), que não entra no aviso. */
+  const por = (em: Parte, campo: CampoEscrito | null, t: TextoDaArte) => {
     em.elementos.push(t);
-    em.textos.push({ campo, elemento: t });
-  };
-  /** Um texto no alto do bloco; devolve a altura que ele tomou. */
-  const texto = (em: Parte, campo: CampoEscrito, l: Letra, escrito: string, x: number, largura: number, disponivel: number): number => {
-    const h = alturaDoTexto(ajustar(elemento(l, escrito, x, 0, largura, disponivel)));
-    por(em, campo, elemento(l, escrito, x, 0, largura, h));
-    return h;
+    if (campo) em.textos.push({ campo, elemento: t });
   };
 
-  const cabem = (b: Itens, listas: string[][], largura: number, disponivel: number, tamanho: number): boolean => listas.every((itens) => {
-    let soma = (itens.length - 1) * b.vao;
-    for (const item of itens) {
-      const r = ajustar(elemento({ ...b, maximo: tamanho, minimo: tamanho }, item, 0, 0, largura, disponivel));
-      if (r.cortado) return false;
-      soma += alturaDoTexto(r);
-    }
-    return soma <= disponivel;
-  });
+  /** A cor atrás de um texto: do bloco inteiro, da linha mais larga ou de cada linha. */
+  const caixa = (em: Parte, c: Caixa, t: TextoDaArte, x: number, largura: number) => {
+    const { linhas, tamanho } = ajustar(t);
+    const uma = (larguraDaCaixa: number, y: number, h: number) => {
+      const doX = x + (t.alinhar === 'ESQUERDA' ? 0 : t.alinhar === 'DIREITA' ? largura - larguraDaCaixa : Math.floor((largura - larguraDaCaixa) / 2));
+      em.elementos.push(forma(doX, y, larguraDaCaixa, h, cor(c.cor), c.raio));
+      if (c.borda) em.elementos.push(forma(doX + c.borda, y + c.borda, larguraDaCaixa - 2 * c.borda, h - 2 * c.borda, fundo, c.raio - c.borda));
+    };
+    const larguras = linhas.map((l) => Math.floor((larguraDoTexto(l.texto, t.fonte) * tamanho + 999) / 1000) + 2 * c.recuoX);
+    if (c.forma === 'LINHAS') {
+      const ate = (i: number) => (i === 0 ? 0 : i === linhas.length ? t.lugar.altura + 2 * c.recuoY : c.recuoY + Math.floor((i * tamanho * entrelinhaDoTexto(t)) / 100));
+      larguras.forEach((l, i) => uma(l, ate(i), ate(i + 1) - ate(i)));
+    } else uma(c.forma === 'JUSTA' ? Math.max(...larguras) : largura, 0, t.lugar.altura + 2 * c.recuoY);
+  };
+
+  /** Um texto no alto do bloco, com a caixa dele; devolve a altura que ele tomou. */
+  const texto = (em: Parte, campo: CampoEscrito | null, l: Letra, escrito: string, x: number, largura: number, disponivel: number): number => {
+    const { recuoX = 0, recuoY = 0 } = l.caixa ?? {};
+    const dentro = largura - 2 * recuoX;
+    const h = alturaDoTexto(elemento(l, escrito, x + recuoX, 0, dentro, disponivel - 2 * recuoY));
+    const t = elemento(l, escrito, x + recuoX, recuoY, dentro, h);
+    if (l.caixa) caixa(em, l.caixa, t, x, largura);
+    por(em, campo, t);
+    return h + 2 * recuoY;
+  };
+
+  /** As medidas de uma lista neste tamanho: o que fica antes do texto e em volta dele. `parte`: a altura de cada item. */
+  const medidas = (b: Itens, tamanho: number, parte: number) => {
+    const { recuoX = 0, recuoY = 0 } = b.cartao ?? {};
+    const n = b.numeros;
+    const numero = n ? Math.max(1, Math.min(Math.floor((tamanho * n.escala) / 100), parte - 2 * recuoY)) : 0;
+    const larguraDoNumero = n ? Math.max(numero, Math.floor((tamanho * n.largura) / 100)) : 0;
+    return { recuoX, recuoY, numero, larguraDoNumero, ateOTexto: n ? larguraDoNumero + n.vao : 2 * (b.marcador ?? 0) };
+  };
+  const cabem = (b: Itens, listas: string[][], largura: number, disponivel: number, tamanho: number): boolean => {
+    const m = medidas(b, tamanho, disponivel);
+    return listas.every((itens) => {
+      let soma = (itens.length - 1) * b.vao;
+      for (const item of itens) {
+        const t = elemento({ ...b, maximo: tamanho, minimo: tamanho }, item, 0, 0, largura - 2 * m.recuoX - m.ateOTexto, disponivel);
+        if (ajustar(t).cortado) return false;
+        soma += Math.max(alturaDoTexto(t), m.numero) + 2 * m.recuoY;
+      }
+      return soma <= disponivel;
+    });
+  };
 
   /**
    * Uma ou duas listas lado a lado, todos os itens no mesmo tamanho: o maior em que a mais alta cabe. Nem no menor: cada item
    * fica com a sua parte da altura e o que passar vira reticências (o app avisa). Devolve a altura da mais alta.
    */
-  const empilhar = (em: Parte, campo: CampoEscrito, b: Itens, listas: string[][], x: number, largura: number, entre: number, disponivel: number): number => {
-    const marcador = b.marcador ?? 0;
-    const ateOTexto = 2 * marcador;
+  const empilhar = (em: Parte, campo: CampoEscrito, b: Itens, listas: string[][], x: number, largura: number, entre: number, disponivel: number, cartoes?: CartaoDaColuna[]): number => {
     let tamanho = b.maximo;
-    while (tamanho > b.minimo && !cabem(b, listas, largura - ateOTexto, disponivel, tamanho)) tamanho -= 2;
+    while (tamanho > b.minimo && !cabem(b, listas, largura, disponivel, tamanho)) tamanho -= 2;
     tamanho = Math.max(tamanho, b.minimo);
-    const cabe = cabem(b, listas, largura - ateOTexto, disponivel, tamanho);
+    const cabe = cabem(b, listas, largura, disponivel, tamanho);
     let maior = 0;
     listas.forEach((itens, c) => {
       const doX = x + c * (largura + entre);
+      const letra: Letra = { ...b, cor: cartoes?.[c].texto ?? b.cor, maximo: tamanho, minimo: tamanho };
+      const enfeite = cor(cartoes?.[c].enfeite ?? 'enfeite');
       let y = 0;
-      for (const item of itens) {
+      itens.forEach((item, i) => {
         const parte = cabe ? disponivel : Math.trunc((disponivel - (itens.length - 1) * b.vao) / itens.length);
-        if (marcador > 0) {
-          // No meio da primeira linha.
-          const doMarcador = y + Math.floor((tamanho * 115 - marcador * 100) / 200);
-          em.elementos.push({ tipo: 'forma', lugar: { x: doX, y: doMarcador, largura: marcador, altura: marcador }, cor: cor('enfeite'), raio: Math.floor(marcador / 2) });
-        }
+        const m = medidas(b, tamanho, parte);
+        const larguraDoTextoDoItem = largura - 2 * m.recuoX - m.ateOTexto;
         const um = vazia();
-        const h = texto(um, campo, { ...b, maximo: tamanho, minimo: tamanho }, item, doX + ateOTexto, largura - ateOTexto, parte);
-        juntar(em, um, y);
-        y += h + b.vao;
-      }
+        const h = texto(um, campo, letra, item, doX + m.recuoX + m.ateOTexto, larguraDoTextoDoItem, parte - 2 * m.recuoY);
+        const dentro = Math.max(h, m.numero);
+        const doTexto = y + m.recuoY + Math.floor((dentro - h) / 2);
+        if (b.cartao) em.elementos.push(forma(doX, y, largura, dentro + 2 * m.recuoY, cor(b.cartao.cor), b.cartao.raio));
+        if (b.numeros) {
+          const n = b.numeros;
+          const doNumero = y + m.recuoY + Math.floor((dentro - m.numero) / 2);
+          if (n.circulo) em.elementos.push(forma(doX + m.recuoX, doNumero, m.numero, m.numero, cor(n.circulo), m.numero));
+          const tamanhoDoNumero = n.circulo ? Math.floor((m.numero * 55) / 100) : m.numero;
+          por(em, null, elemento({ fonte: n.fonte, cor: n.cor, maximo: tamanhoDoNumero, minimo: tamanhoDoNumero, linhas: 1, entrelinha: 100, ...(n.circulo ? {} : { alinhar: 'ESQUERDA' }) },
+            String(i + 1), doX + m.recuoX, doNumero, n.circulo ? m.numero : m.larguraDoNumero, m.numero));
+        } else if (b.marcador) {
+          // No meio da primeira linha.
+          const { marcador } = b;
+          em.elementos.push({ tipo: 'forma', lugar: { x: doX + m.recuoX, y: doTexto + Math.floor((tamanho * (b.entrelinha ?? 115) - marcador * 100) / 200), largura: marcador, altura: marcador }, cor: enfeite, raio: Math.floor(marcador / 2) });
+        }
+        juntar(em, um, doTexto);
+        y += dentro + 2 * m.recuoY;
+        if (b.divisa && i < itens.length - 1) em.elementos.push(forma(doX, y + Math.floor((b.vao - b.divisa.altura) / 2), largura, b.divisa.altura, cor(b.divisa.cor), 0));
+        y += b.vao;
+      });
       maior = Math.max(maior, y - b.vao);
     });
     return maior;
   };
 
-  /** Os cabeçalhos na mesma linha e, embaixo, os itens das duas colunas começando juntos. */
+  /** Os cabeçalhos na mesma linha e, embaixo, os itens das duas colunas começando juntos; com `cartoes`, cada coluna na sua cor. */
   const colunas = (em: Parte, b: Extract<Bloco, { tipo: 'colunas' }>, disponivel: number): number => {
     const largura = Math.floor((b.largura - b.entre) / 2);
+    const recuo = b.cartoes ? b.recuo ?? 0 : 0;
+    const dentro = largura - 2 * recuo;
+    const cabe = disponivel - 2 * recuo;
+    const doX = (i: number) => b.x + i * (largura + b.entre);
+    const conteudo = vazia();
     let cabecalho = 0;
     const listas = p.colunas.map((c, i) => {
       const titulo = limparTexto(c.titulo) || b.rotulos?.[i] || '';
-      if (titulo) cabecalho = Math.max(cabecalho, texto(em, 'colunas', b.titulo, titulo, b.x + i * (largura + b.entre), largura, Math.trunc(disponivel / 3)));
+      const letra = { ...b.titulo, cor: b.cartoes?.[i].titulo ?? b.titulo.cor };
+      if (titulo) cabecalho = Math.max(cabecalho, texto(conteudo, 'colunas', letra, titulo, doX(i) + recuo, dentro, Math.trunc(cabe / 3)));
       return preenchidos(c.itens);
     });
-    if (listas.every((itens) => !itens.length)) return cabecalho;
-    const inicio = cabecalho === 0 ? 0 : cabecalho + b.vao;
-    const dosItens = vazia();
-    const h = empilhar(dosItens, 'colunas', b, listas, b.x, largura, b.entre, disponivel - inicio);
-    juntar(em, dosItens, inicio);
-    return inicio + h;
+    let h = cabecalho;
+    if (listas.some((itens) => itens.length)) {
+      const inicio = cabecalho === 0 ? 0 : cabecalho + b.vao;
+      const dosItens = vazia();
+      h = inicio + empilhar(dosItens, 'colunas', b, listas, b.x + recuo, dentro, b.entre + 2 * recuo, cabe - inicio, b.cartoes);
+      juntar(conteudo, dosItens, inicio);
+    }
+    const total = b.cheia ? disponivel : h + 2 * recuo;
+    b.cartoes?.forEach((c, i) => em.elementos.push(forma(doX(i), 0, largura, total, cor(c.fundo), b.raio ?? 0)));
+    if (b.divisoria) em.elementos.push(forma(b.x + largura + Math.floor((b.entre - b.divisoria.largura) / 2), 0, b.divisoria.largura, total, cor(b.divisoria.cor), 0));
+    juntar(em, conteudo, recuo);
+    return total;
   };
 
-  /** Foto ou logo num círculo, com o nome e o @ ao lado. */
+  /** Foto ou logo num círculo, com o nome e o @ ao lado; sem nenhuma das duas, a inicial. */
   const autor = (em: Parte, b: BlocoDeAutor): number => {
     const avatar = { x: b.x, y: 0, largura: b.altura, altura: b.altura };
+    const nome = limparTexto(d.autor.nome) || marca.nome;
+    const arroba = limparTexto(d.autor.arroba);
+    const inicial = b.inicial && [...nome][0];
     const comFoto = d.autor.imagemId !== null;
     if (comFoto) em.elementos.push({ tipo: 'foto', lugar: avatar, raio: Math.floor(b.altura / 2), indice: FOTO_DO_AUTOR });
-    else if (comLogo) em.elementos.push({ tipo: 'logo', lugar: avatar });
-    const recuo = comFoto || comLogo ? b.altura + b.vao : 0;
-    const nome = limparTexto(d.autor.nome);
-    const arroba = limparTexto(d.autor.arroba);
+    else if (comLogo) {
+      if (b.circulo) em.elementos.push(forma(b.x, 0, b.altura, b.altura, cor(b.circulo), b.altura));
+      const folga = b.circulo ? Math.floor((b.altura * 16) / 100) : 0;
+      em.elementos.push({ tipo: 'logo', lugar: { x: b.x + folga, y: folga, largura: b.altura - 2 * folga, altura: b.altura - 2 * folga } });
+    } else if (b.inicial && inicial) {
+      em.elementos.push(forma(b.x, 0, b.altura, b.altura, cor('enfeite'), b.altura));
+      por(em, null, elemento({ ...b.inicial, linhas: 1 }, inicial, b.x, 0, b.altura, b.altura));
+    }
+    const recuo = comFoto || comLogo || inicial ? b.altura + b.vao : 0;
     const doNome = arroba ? Math.floor((b.altura * 3) / 5) : b.altura;
-    por(em, 'autor', elemento({ ...b.nome, linhas: 1 }, nome || marca.nome, b.x + recuo, 0, b.largura - recuo, doNome));
+    por(em, 'autor', elemento({ ...b.nome, linhas: 1 }, nome, b.x + recuo, 0, b.largura - recuo, doNome));
     if (arroba) por(em, 'autor', elemento({ ...b.arroba, linhas: 1 }, `@${arroba}`, b.x + recuo, doNome, b.largura - recuo, b.altura - doNome));
     return b.altura;
   };
 
-  if (comImagem) elementos.push({ tipo: 'foto', lugar: { x: 0, y: 0, largura: LARGURA_DA_ARTE, altura }, raio: 0, indice: FOTO_DA_PAGINA });
-  if (d.comMarca && desenho.marca) {
-    const { espaco, raio, tamanhos, ...basica } = desenho.marca;
-    const m = tamanhos?.[d.tamanhoDaMarca] ?? basica;
-    const y = fim - m.altura;
-    if (comImagem) elementos.push({ tipo: 'forma', lugar: { x: m.x, y, largura: m.largura, altura: m.altura }, cor: fundo, raio });
-    const lugar = { x: m.x + m.recuoX, y: y + m.recuoY, largura: m.largura - 2 * m.recuoX, altura: m.altura - 2 * m.recuoY };
-    elementos.push(comLogo ? { tipo: 'logo', lugar }
-      : elemento({ ...m.nome, linhas: 1 }, marca.nome, lugar.x, lugar.y, lugar.largura, lugar.altura));
-    fim = y - espaco;
-  }
   const temConteudo = (b: Bloco): boolean => {
     switch (b.tipo) {
       case 'forma': return !b.se || campos[b.se] !== '';
@@ -333,14 +470,43 @@ function montar(d: DocumentoDoPost, p: PaginaDoPost, formato: FormatoDaArte, mar
     }
   };
   const blocos: Bloco[] = [...(desenho.autor ? [desenho.autor] : []), ...desenho.pilha.filter(temConteudo)];
+  /** A foto numa parte da página e o texto na outra, em vez da página inteira. */
+  const dividida = comImagem && blocos.length ? desenho.foto ?? null : null;
+  const sobreAFoto = comImagem && !dividida;
+  const { painel } = desenho;
+
+  if (d.comMarca && desenho.marca) {
+    const { espaco, raio, alinhar, tamanhos, ...basica } = desenho.marca;
+    const m = tamanhos?.[d.tamanhoDaMarca] ?? basica;
+    const y = altura - (desenho.pe ?? margem) - m.altura;
+    if (sobreAFoto) daMarca.push({ tipo: 'forma', lugar: { x: m.x, y, largura: m.largura, altura: m.altura }, cor: fundo, raio });
+    const lugar = { x: m.x + m.recuoX, y: y + m.recuoY, largura: m.largura - 2 * m.recuoX, altura: m.altura - 2 * m.recuoY };
+    const aoLado = alinhar && !sobreAFoto ? { alinhar } : {};
+    daMarca.push(comLogo ? { tipo: 'logo', lugar, ...aoLado }
+      : elemento({ ...m.nome, linhas: 1, ...aoLado }, marca.nome, lugar.x, lugar.y, lugar.largura, lugar.altura));
+    fim = y - espaco;
+  }
+  for (const e of desenho.enfeites ?? []) {
+    const chao = (e.acimaDaMarca ? fim : altura) - (e.base ?? 0);
+    const y = e.topo ?? chao - (e.altura ?? 0);
+    elementos.push(forma(e.x, y, e.largura, e.altura ?? chao - y, cor(e.cor), e.raio));
+  }
+  if (sobreAFoto) elementos.push({ tipo: 'foto', lugar: { x: 0, y: 0, largura: LARGURA_DA_ARTE, altura }, raio: 0, indice: FOTO_DA_PAGINA });
+  elementos.push(...daMarca);
+  const pronta = () => ({ arte: { largura: LARGURA_DA_ARTE, altura, fundo, elementos }, textos });
   if (!blocos.length) return pronta();
+
   const alturaFixa = (b: Bloco): number => (b.tipo === 'forma' || b.tipo === 'autor' ? b.altura : 0);
-  const recuo = comImagem ? desenho.painel.recuo : 0;
+  const recuo = sobreAFoto ? painel.recuo : 0;
   const area = fim - margem;
-  // Sobre a imagem o texto não toma a página inteira: a foto precisa aparecer.
-  const cabe = (comImagem ? Math.trunc((area * desenho.painel.alturaMaxima) / 100) : area) - 2 * recuo;
+  // Com imagem o texto não toma a página inteira: a foto precisa aparecer.
+  const cabe = (comImagem ? Math.trunc((area * painel.alturaMaxima) / 100) : area) - 2 * recuo;
+  const vaos = blocos.map((b, i) => (i === blocos.length - 1 ? 0 : b.depois ?? desenho.espaco));
   let usado = blocos.reduce((soma, b) => soma + alturaFixa(b), 0);
-  let faltam = blocos.filter((b) => b.tipo !== 'forma' && b.tipo !== 'autor').length;
+  const comTexto = blocos.flatMap((b, i) => (b.tipo === 'forma' || b.tipo === 'autor' ? [] : [i]));
+  // Os vãos depois do último texto já têm dono; os de antes entram conforme a pilha desce.
+  usado += vaos.slice(comTexto.at(-1) ?? 0).reduce((soma, v) => soma + v, 0);
+  let faltam = comTexto.length;
   const partes = blocos.map((b, i) => {
     const parte = vazia();
     if (b.tipo === 'forma') {
@@ -349,29 +515,56 @@ function montar(d: DocumentoDoPost, p: PaginaDoPost, formato: FormatoDaArte, mar
     }
     if (b.tipo === 'autor') return { ...parte, altura: autor(parte, b) };
     // Cada texto toma no máximo a sua parte do que ainda sobra.
-    const disponivel = Math.trunc((cabe - usado - i * desenho.espaco) / faltam--);
-    const h = b.tipo === 'texto' ? texto(parte, b.campo, b, campos[b.campo], b.x, b.largura, disponivel)
+    const antes = vaos.slice(0, i).reduce((soma, v) => soma + v, 0);
+    const disponivel = Math.trunc((cabe - usado - antes) / faltam--);
+    const h = b.tipo === 'texto' ? texto(parte, b.fixo ? null : b.campo, b, b.fixo ?? campos[b.campo], b.x, b.largura, disponivel)
       : b.tipo === 'lista' ? empilhar(parte, 'itens', b, [preenchidos(p.itens)], b.x, b.largura, 0, disponivel)
         : colunas(parte, b, disponivel);
     usado += h;
     return { ...parte, altura: h };
   });
-  const bloco = partes.reduce((soma, parte) => soma + parte.altura, 0) + (partes.length - 1) * desenho.espaco + 2 * recuo;
-  const topo = margem + (p.posicao === 'TOPO' ? 0 : p.posicao === 'BASE' ? area - bloco : Math.trunc((area - bloco) / 2));
-  if (comImagem) elementos.push({ tipo: 'forma', lugar: { x: desenho.painel.x, y: topo, largura: desenho.painel.largura, altura: bloco }, cor: fundo, raio: desenho.painel.raio });
+  const bloco = partes.reduce((soma, parte) => soma + parte.altura, 0) + vaos.reduce((soma, v) => soma + v, 0) + 2 * recuo;
+  const posicao = dividida && p.posicao === 'MEIO' ? dividida.meio : p.posicao;
+  const topo = margem + (posicao === 'TOPO' ? 0 : posicao === 'BASE' ? area - bloco : Math.trunc((area - bloco) / 2));
+  if (dividida) {
+    const y = posicao === 'TOPO' ? topo + bloco + dividida.vao : dividida.topo;
+    const ate = posicao === 'TOPO' ? fim + (dividida.base ?? 0) : topo - dividida.vao;
+    elementos.push({ tipo: 'foto', lugar: { x: dividida.x, y, largura: dividida.largura, altura: ate - y }, raio: dividida.raio, indice: FOTO_DA_PAGINA });
+  }
+  if (sobreAFoto && !painel.semFundo) elementos.push({ tipo: 'forma', lugar: { x: painel.x, y: topo, largura: painel.largura, altura: bloco }, cor: fundo, raio: painel.raio });
   let y = topo + recuo;
   const tudo: Parte = { elementos, textos };
-  for (const parte of partes) {
+  partes.forEach((parte, i) => {
     juntar(tudo, parte, y);
-    y += parte.altura + desenho.espaco;
-  }
+    y += parte.altura + vaos[i];
+  });
   return pronta();
 }
 
+const canais = (cor: string) => [1, 3, 5].map((i) => parseInt(cor.slice(i, i + 2), 16));
+/** `quanto`% de `a` sobre `b`. */
+const mistura = (a: string, b: string, quanto: number): string => {
+  const de = canais(b);
+  return `#${canais(a).map((c, i) => Math.floor((c * quanto + de[i] * (100 - quanto) + 50) / 100).toString(16).padStart(2, '0')).join('').toUpperCase()}`;
+};
+
+/** As três cores da página vêm do post; as outras saem delas, sempre legíveis (como `ArteDoPost.cor`). */
 function corDaPagina(d: DocumentoDoPost, p: PaginaDoPost, desenho: Desenho): (papel: Papel) => string {
   const papeis = p.fundo === 'DESTAQUE' ? desenho.noDestaque : desenho.cores;
   const doPost = { ...d.cores, sobreDestaque: textoSobre(d.cores.destaque) };
-  return (papel) => doPost[papeis[papel]];
+  const da = (papel: DaPagina) => doPost[papeis[papel]];
+  const seLer = (cor: string, sobre: string, minimo: number, senao: string) => (contraste(cor, sobre) >= minimo ? cor : senao);
+  return (papel) => {
+    switch (papel) {
+      case 'suave': return mistura(da('texto'), da('fundo'), 9);
+      case 'sobreSuave': { const suave = mistura(da('texto'), da('fundo'), 9); return seLer(da('texto'), suave, 4.5, textoSobre(suave)); }
+      case 'apagado': return seLer(mistura(da('texto'), da('fundo'), 68), da('fundo'), 4.5, da('texto'));
+      case 'sobreEnfeite': return textoSobre(da('enfeite'));
+      // Só em letra grande: 3:1.
+      case 'vivo': return seLer(da('enfeite'), da('fundo'), 3, da('texto'));
+      default: return da(papel);
+    }
+  };
 }
 
 /** Fundo escuro pede a segunda logo, quando a consultoria tem (`ArteDoPost.logoEscura`). */
@@ -388,7 +581,8 @@ export const arteDoPost = (d: DocumentoDoPost, p: PaginaDoPost, formato: Formato
 // ---- O que conferir antes de baixar ----
 
 export type ProblemaDaPagina =
-  | { tipo: 'vazia' }
+  /** Falta o que a página tem para dizer: tudo, os itens da lista ou os de uma das colunas. */
+  | { tipo: 'vazia'; falta: 'texto' | 'itens' | 'colunas' }
   | { tipo: 'semImagem' }
   /** O texto não coube nem no menor tamanho: sai com reticências nestes formatos. */
   | { tipo: 'cortado'; campo: CampoEscrito; formatos: FormatoDaArte[] }
@@ -400,7 +594,12 @@ const CAMPOS_ESCRITOS: readonly CampoEscrito[] = ['titulo', 'texto', 'itens', 'c
 export function problemasDaPagina(d: DocumentoDoPost, p: PaginaDoPost, marca: { nome: string; temLogo: boolean }): ProblemaDaPagina[] {
   const problemas: ProblemaDaPagina[] = [];
   if (p.fundo === 'IMAGEM' && !p.imagemId) problemas.push({ tipo: 'semImagem' });
-  else if (!escritoNaPagina(p) && p.fundo !== 'IMAGEM') problemas.push({ tipo: 'vazia' });
+  const campos = CAMPOS_DO_TIPO[p.tipo];
+  if (campos.includes('itens')) {
+    if (!preenchidos(p.itens).length) problemas.push({ tipo: 'vazia', falta: 'itens' });
+  } else if (campos.includes('colunas')) {
+    if (colunasDaPagina(p).some((c) => !preenchidos(c.itens).length)) problemas.push({ tipo: 'vazia', falta: 'colunas' });
+  } else if (!escritoNaPagina(p) && p.fundo !== 'IMAGEM') problemas.push({ tipo: 'vazia', falta: 'texto' });
   const cortados = new Map<CampoEscrito, Set<FormatoDaArte>>();
   const semLetra = new Map<CampoEscrito, Set<string>>();
   for (const formato of FORMATOS_DA_ARTE) {
@@ -425,9 +624,13 @@ const NOME_DO_CAMPO: Record<CampoEscrito, string> = {
   titulo: 'O título', texto: 'O texto', itens: 'Um item da lista', colunas: 'Um texto das colunas', autor: 'O nome ou o @',
 };
 
+const FALTA = {
+  texto: 'Página sem título e sem texto.', itens: 'A lista está vazia. Escreva pelo menos um item.', colunas: 'Escreva pelo menos um item em cada coluna.',
+} as const;
+
 export function textoDoProblema(p: ProblemaDaPagina): string {
   switch (p.tipo) {
-    case 'vazia': return 'Página sem título e sem texto.';
+    case 'vazia': return FALTA[p.falta];
     case 'semImagem': return 'Escolha a imagem ou troque o fundo. Sem ela, sai a cor de fundo.';
     case 'cortado': return `${NOME_DO_CAMPO[p.campo]} não coube e sai cortado em ${lista(p.formatos.map((f) => NOMES_DO_FORMATO[f]))}. Encurte ou divida em duas páginas.`;
     case 'letra': return `${NOME_DO_CAMPO[p.campo]} tem caractere que a letra não escreve: ${p.letras}. Apague ou troque a letra.`;

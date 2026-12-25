@@ -9,7 +9,8 @@ import { pngDeCor } from './imagens-falsas';
  * Editor de posts (E7 de `docs/planos/videos-plano-unico-23-12.md`; passo 0 de `docs/planos/criador-de-posts-24-12.md`): o post nasce
  * na memória e só vai ao servidor ao salvar, enviar imagem, escrever com o Over ou baixar; a saída pergunta e "Sair sem salvar"
  * apaga o que só existia por causa disso. Também: criar do zero e de uma sugestão, imagem e paleta, reabrir, páginas, alertas,
- * baixar nos formatos, legenda, escrita com IA e os estados vazio, erro e conflito. O servidor é simulado. Só dados fictícios.
+ * baixar nos formatos, legenda, escrita com IA e os estados vazio, erro e conflito. Desde o B1: estilo, tipo da página, itens,
+ * colunas, quem assina e hashtags. O servidor é simulado. Só dados fictícios.
  */
 test.use({ contextOptions: { reducedMotion: 'reduce' }, permissions: ['clipboard-read', 'clipboard-write'] });
 
@@ -93,6 +94,13 @@ async function enviarImagem(page: Page) {
   await page.getByRole('radio', { name: 'Imagem', exact: true }).click();
   const [seletor] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: /^Imagem da página: escolher foto/ }).click()]);
   await seletor.setFiles({ name: 'foto-ficticia.png', mimeType: 'image/png', buffer: PNG });
+}
+
+const previa = (page: Page) => page.getByRole('group', { name: /^Prévia da página/ });
+async function escolherTipo(page: Page, tipo: string) {
+  await page.getByRole('button', { name: /^Tipo da página: / }).click();
+  await page.getByRole('option', { name: tipo, exact: true }).or(page.getByRole('radio', { name: tipo, exact: true })).click();
+  await expect(page.getByRole('button', { name: `Tipo da página: ${tipo}. Escolher.` })).toBeVisible();
 }
 
 const semRolagemLateral = (page: Page) => expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
@@ -434,6 +442,107 @@ for (const largura of LARGURAS) {
       await expect(page.getByText('Rascunho salvo.')).toBeVisible();
     });
 
+    test('estilo, tipo da página, lista e colunas: a prévia acompanha e o que o tipo não usa fica guardado', async ({ page }) => {
+      const api = await abrir(page, { largura, posts: [] });
+      await page.getByRole('link', { name: 'Novo post' }).click();
+      await page.getByRole('tab', { name: 'Aparência' }).click();
+      const estilos = page.getByRole('radiogroup', { name: 'Estilo' });
+      await expect(estilos.getByRole('radio')).toHaveCount(5);
+      await expect(estilos.getByRole('radio', { name: 'Minimalista' })).toHaveAttribute('aria-checked', 'true');
+      await capturarInteira(page, `estilos-em-branco-${largura}-claro`, 2000);
+      await estilos.getByRole('radio', { name: 'Impacto' }).click();
+      await expect(estilos.getByRole('radio', { name: 'Impacto' })).toHaveAttribute('aria-checked', 'true');
+      // A letra dos títulos vem com o estilo; a que a pessoa escolhe fica.
+      await expect(page.getByRole('button', { name: /^Letra dos títulos: Bloco/ })).toBeVisible();
+      await page.getByRole('radio', { name: 'Pequena' }).click();
+
+      await page.getByRole('tab', { name: /^Página 1/ }).click();
+      await page.getByLabel('Texto da página').fill('Este fica guardado');
+      await escolherTipo(page, 'Lista');
+      await expect(page.getByLabel('Texto da página')).toHaveCount(0);
+      await page.getByLabel('Título da página').fill('Antes da semana');
+      await expect(page.getByText('A lista está vazia. Escreva pelo menos um item.')).toBeVisible();
+      await page.getByLabel('Itens da lista, 1', { exact: true }).fill('Separe a roupa');
+      await page.keyboard.press('Enter');
+      await expect(page.getByLabel('Itens da lista, 2', { exact: true })).toBeFocused();
+      await page.keyboard.type('Escolha os horários');
+      await page.getByRole('button', { name: 'Adicionar item em Itens da lista' }).click();
+      await page.getByLabel('Itens da lista, 3', { exact: true }).fill('Vai sair');
+      await page.getByRole('button', { name: 'Remover item 3' }).click();
+      await expect(page.getByLabel('Itens da lista, 2', { exact: true })).toBeFocused();
+      await expect(page.getByText(/^Confira a página/)).toHaveCount(0);
+      await expect(previa(page).first()).toHaveAccessibleName(/Antes da semana\. Separe a roupa\. Escolha os horários/);
+      await semRolagemLateral(page);
+      await capturarInteira(page, `lista-de-itens-${largura}-claro`, 1700);
+
+      await escolherTipo(page, 'Mito x Realidade');
+      await expect(page.getByText('Escreva pelo menos um item em cada coluna.')).toBeVisible();
+      await expect(page.getByText('Vazio, sai “Mito”.')).toBeVisible();
+      await page.getByLabel('Itens da primeira coluna, 1', { exact: true }).fill('Só vale uma hora');
+      await page.getByLabel('Itens da segunda coluna, 1', { exact: true }).fill('O curto também conta');
+      await expect(page.getByText(/^Confira a página/)).toHaveCount(0);
+      await semRolagemLateral(page);
+      await capturarInteira(page, `colunas-${largura}-claro`, 2000);
+
+      await page.getByRole('button', { name: 'Salvar rascunho' }).click();
+      await expect(page.getByText('Rascunho salvo.')).toBeVisible();
+      const { documento } = api.servidor.guardados()[0];
+      expect(documento).toMatchObject({ estilo: 'IMPACTO', fonte: 'BLOCO', tamanhoDaMarca: 'PEQUENA' });
+      expect(documento.paginas[0]).toMatchObject({ tipo: 'MITO_REALIDADE', texto: 'Este fica guardado', itens: ['Separe a roupa', 'Escolha os horários'], colunas: [{ titulo: '', itens: ['Só vale uma hora'] }, { titulo: '', itens: ['O curto também conta'] }] });
+      await page.reload();
+      await escolherTipo(page, 'Texto');
+      await expect(page.getByLabel('Texto da página')).toHaveValue('Este fica guardado');
+      expect(api.errosDaPagina).toEqual([]);
+    });
+
+    test('Post de texto: foto que falha tenta de novo, nome, @ colado e sem a marca embaixo', async ({ page }) => {
+      let falhar = true;
+      const api = await abrir(page, { largura, posts: [], rotas: {
+        'POST /posts/{id}/imagens': (_p, route) => (falhar ? json(route, { message: 'Não foi possível guardar a imagem.' }, 500) : json(route, { id: IMAGEM })),
+      } });
+      await page.getByRole('link', { name: 'Novo post' }).click();
+      await page.getByLabel('Título da página').fill('Uma nota');
+      await page.getByRole('tab', { name: 'Aparência' }).click();
+      await page.getByRole('radio', { name: /^Post de texto/ }).click();
+      const quem = page.getByRole('group', { name: 'Quem assina' });
+      await expect(page.getByRole('switch', { name: /^Mostrar/ })).toHaveCount(0);
+      const [seletor] = await Promise.all([page.waitForEvent('filechooser'), quem.getByRole('button', { name: /^Foto de quem assina: escolher foto/ }).click()]);
+      await seletor.setFiles({ name: 'foto-ficticia.png', mimeType: 'image/png', buffer: PNG });
+      await expect(quem.getByRole('button', { name: 'Tentar de novo' })).toBeVisible();
+      falhar = false;
+      await quem.getByRole('button', { name: 'Tentar de novo' }).click();
+      await expect(quem.getByRole('button', { name: 'Trocar foto de quem assina' })).toBeVisible();
+      await quem.getByLabel('Nome de quem assina').fill('Marina Duarte');
+      await quem.getByLabel('@ do perfil').fill('https://exemplo.test/marina.treina/');
+      await expect(quem.getByLabel('@ do perfil')).toHaveValue('marina.treina');
+      await semRolagemLateral(page);
+      await capturarInteira(page, `post-de-texto-${largura}-claro`, 2100);
+      await page.getByRole('button', { name: 'Salvar rascunho' }).click();
+      await expect(page.getByText('Rascunho salvo.')).toBeVisible();
+      expect(api.servidor.guardados()[0].documento).toMatchObject({ estilo: 'TEXTO', autor: { nome: 'Marina Duarte', arroba: 'marina.treina', imagemId: IMAGEM } });
+      // A imagem de quem assina não mexe no fundo da página.
+      expect(api.servidor.guardados()[0].documento.paginas[0]).toMatchObject({ fundo: 'LISO', imagemId: null });
+    });
+
+    test('hashtags: aceita do jeito que vier, trava acima de cinco e vai junto ao copiar', async ({ page }) => {
+      const api = await abrir(page, { largura, caminho: `/treinador/posts/${ID}` });
+      await page.getByRole('tab', { name: 'Legenda' }).click();
+      const campo = page.getByLabel('Hashtags');
+      await campo.pressSequentially('treino, #rotina bem-estar');
+      await expect(campo).toHaveValue('treino, #rotina bem-estar');
+      await expect(page.getByText('Vão embaixo da legenda: #treino #rotina #bemestar')).toBeVisible();
+      await page.getByRole('button', { name: 'Copiar legenda' }).click();
+      expect((await page.evaluate(() => navigator.clipboard.readText())).split('\r\n').join('\n')).toBe('Salve para a próxima semana.\n\n#treino #rotina #bemestar');
+      await campo.fill('#a #b #c #d #e #f');
+      await expect(page.getByText('Deixe até 5 hashtags. Agora são 6.')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Salvar rascunho' })).toBeDisabled();
+      await capturarInteira(page, `hashtags-demais-${largura}-claro`, 1500);
+      await campo.fill('#a #b');
+      await page.getByRole('button', { name: 'Salvar rascunho' }).click();
+      await expect(page.getByText('Rascunho salvo.')).toBeVisible();
+      expect(api.servidor.guardados()[0].documento.hashtags).toEqual(['a', 'b']);
+    });
+
     test('sem o Over habilitado o botão não aparece', async ({ page }) => {
       await abrir(page, { largura, caminho: `/treinador/posts/${ID}` });
       await expect(page.getByRole('button', { name: 'Baixar imagens' })).toBeVisible();
@@ -495,6 +604,67 @@ for (const largura of [360, 390, 430, 1280, 1366, 1920, 2560, 3440]) {
       }
     }
   });
+}
+
+for (const largura of [360, 390, 430, 768, 1366, 1920, 2560, 3440]) {
+  test(`estilos, colunas e quem assina cabem em ${largura}px`, async ({ page }) => {
+    const nota: Post = { ...POST, documento: { ...POST.documento, estilo: 'TEXTO', paginas: [{ ...POST.documento.paginas[0], tipo: 'COMPARACAO', colunas: [{ titulo: 'Sem plano', itens: ['Decide na hora'] }, { titulo: 'Com plano', itens: ['Já sabe o que fazer'] }] }] } };
+    await abrir(page, { largura, posts: [nota], caminho: `/treinador/posts/${ID}` });
+    await expect(page.getByLabel('Itens da segunda coluna, 1', { exact: true })).toBeVisible();
+    await semRolagemLateral(page);
+    if (largura < 2560) await page.getByRole('tab', { name: 'Aparência' }).click();
+    const caixas = await page.getByRole('radiogroup', { name: 'Estilo' }).getByRole('radio').evaluateAll((nos) => nos.map((n) => { const c = n.getBoundingClientRect(); return { y: Math.round(c.y), altura: c.height, largura: c.width }; }));
+    // Os quatro estilos numa linha; o Post de texto na linha dele, na largura toda.
+    expect(new Set(caixas.slice(0, 4).map((c) => c.y)).size).toBe(1);
+    expect(caixas[4].y).toBeGreaterThan(caixas[0].y);
+    for (const c of caixas) expect(Math.min(c.altura, c.largura)).toBeGreaterThanOrEqual(44);
+    // A foto e os campos lado a lado: nada sobra ao lado da foto.
+    const foto = (await page.getByRole('button', { name: /^Foto de quem assina/ }).boundingBox())!;
+    const nome = (await page.getByLabel('Nome de quem assina').boundingBox())!;
+    expect(nome.x).toBeGreaterThan(foto.x + foto.width);
+    await semRolagemLateral(page);
+  });
+}
+
+/** Só com `E2E_CAPTURAS`: os estilos, os tipos e quem assina, para aprovar o visual. */
+for (const [largura, altura] of [[390, 1900], [1366, 1500], [2560, 1500]] as const) {
+  for (const tema of ['CLARO', 'ESCURO'] as const) {
+    test(`captura B1 ${largura} ${tema}`, async ({ page }) => {
+      test.skip(!process.env.E2E_CAPTURAS, 'só com E2E_CAPTURAS');
+      const nome = `${largura}-${tema.toLowerCase()}`;
+      const paginas = novoPost(MARCA, { titulo: '', paginas: [
+        { titulo: '5 erros que travam a sua semana de treino', texto: 'E como resolver cada um sem complicar a rotina.' },
+        { tipo: 'LISTA', titulo: 'Antes de começar a semana', itens: ['Separe a roupa na noite anterior', 'Escolha três horários possíveis', 'Combine com quem divide a casa'] },
+        { tipo: 'MITO_REALIDADE', titulo: 'Sobre voltar a treinar', colunas: [{ titulo: '', itens: ['Só vale com uma hora livre', 'Preciso esperar a segunda'] }, { titulo: '', itens: ['O treino curto também conta', 'Hoje já é um bom dia'] }] },
+        { tipo: 'FRASE', titulo: 'Constância é voltar no dia seguinte, sem drama.', texto: 'Equipe Aurora', fundo: 'IMAGEM', imagemId: IMAGEM },
+        { tipo: 'CHAMADA_FINAL', titulo: 'Quer um plano que cabe na sua rotina?', texto: 'Mande “QUERO” no direct' },
+      ] }).documento.paginas;
+      const base: Post = { ...POST, documento: { ...POST.documento, estilo: 'IMPACTO', fonte: 'BLOCO', hashtags: ['treino', 'rotina'], paginas } };
+      await abrir(page, { largura, tema, posts: [base], caminho: `/treinador/posts/${ID}` });
+      await page.setViewportSize({ width: largura, height: altura });
+      const aba = async (a: string | RegExp) => { if (largura < 2560) await page.getByRole('tab', { name: a }).click(); };
+      await capturar(page, `b1-capa-impacto-${nome}`);
+      await page.getByRole('button', { name: 'Página 2 de 5' }).click();
+      await capturar(page, `b1-lista-impacto-${nome}`);
+      await page.getByRole('button', { name: 'Página 3 de 5' }).click();
+      await aba('Aparência');
+      await page.getByRole('radio', { name: 'Moderno' }).click();
+      await capturar(page, `b1-aparencia-moderno-${nome}`);
+      await aba(/^Página/);
+      await capturar(page, `b1-colunas-moderno-${nome}`);
+      await aba('Aparência');
+      await page.getByRole('radio', { name: 'Elegante' }).click();
+      await page.getByRole('button', { name: 'Página 4 de 5' }).click();
+      await capturar(page, `b1-elegante-${nome}`);
+      await page.getByRole('radio', { name: /^Post de texto/ }).click();
+      await page.getByRole('button', { name: 'Página 1 de 5' }).click();
+      await page.getByLabel('Nome de quem assina').fill('Marina Duarte');
+      await page.getByLabel('@ do perfil').fill('marina.treina');
+      await capturar(page, `b1-post-de-texto-${nome}`);
+      await aba('Legenda');
+      await capturar(page, `b1-legenda-${nome}`);
+    });
+  }
 }
 
 /** Só com `E2E_CAPTURAS`: a tela pronta nas quatro larguras, clara e escura, do tamanho da janela. */

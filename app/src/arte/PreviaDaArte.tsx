@@ -1,12 +1,14 @@
 import { Image } from 'expo-image';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Text as SvgTexto } from 'react-native-svg';
+import Svg, { Rect, Text as SvgTexto } from 'react-native-svg';
 
 import { ajustarTexto, type Arte, type FonteDaArte, type Retangulo, type TextoDaArte } from '../dominio/arte';
-import { useFamiliaCarregada } from '../tema/fontesDaMarca';
+import { FAMILIA_SERIFADA, useFamiliaCarregada } from '../tema/fontesDaMarca';
 import { fontes } from '../tema/tokens';
 import { FAMILIAS } from '../ui/MarcaTitulo';
+
+const FAMILIAS_DA_ARTE: Record<FonteDaArte, string> = { ...FAMILIAS, TEXTO: fontes.semi, TEXTO_LEVE: fontes.normal, SERIFADA: FAMILIA_SERIFADA };
 
 /** Lugar de uma foto na tela, já na escala; o canto e o preto de fundo são os do arquivo. */
 export interface LugarNaTela {
@@ -46,11 +48,23 @@ export function PreviaDaArte({ arte, largura, nome, logoUrl, aoMedirLogo, foto }
           return foto(e.indice, { ...naTela(e.lugar), borderRadius: e.raio * escala, backgroundColor: '#000' }, e.lugar);
         }
         if (e.tipo === 'forma') {
-          return <View key={i} pointerEvents="none" style={[estilos.absoluto, naTela(e.lugar), { backgroundColor: e.cor, borderRadius: e.raio * escala }]} />;
+          if (e.raio > 0) {
+            // No SVG, uma forma dentro da outra (o contorno do botão) guarda a borda igual dos quatro lados; arredondar o pixel comeria um deles.
+            const { x, y, largura: w, altura: h } = e.lugar;
+            return (
+              <View key={i} pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
+                <Svg width={largura} height={altura} viewBox={`0 0 ${arte.largura} ${arte.altura}`}><Rect x={x} y={y} width={w} height={h} rx={Math.min(e.raio, w / 2, h / 2)} fill={e.cor} /></Svg>
+              </View>
+            );
+          }
+          const lugar = naTela(e.lugar);
+          // Fio fino não some na miniatura.
+          const tamanho = { width: Math.max(1, lugar.width), height: Math.max(1, lugar.height) };
+          return <View key={i} pointerEvents="none" style={[estilos.absoluto, lugar, tamanho, { backgroundColor: e.cor }]} />;
         }
         if (e.tipo === 'logo') {
           return logoUrl ? (
-            <Image key={i} source={{ uri: logoUrl }} contentFit="contain" accessibilityLabel="Logo da consultoria" pointerEvents="none"
+            <Image key={i} source={{ uri: logoUrl }} contentFit="contain" contentPosition={e.alinhar === 'ESQUERDA' ? 'left' : e.alinhar === 'DIREITA' ? 'right' : 'center'} accessibilityLabel="Logo da consultoria" pointerEvents="none"
               onLoad={({ source }) => { if (source.width > 0 && source.height > 0) aoMedirLogo?.(source.width, source.height); }}
               style={[estilos.absoluto, naTela(e.lugar)]} />
           ) : null;
@@ -76,7 +90,7 @@ function ancora({ lugar, alinhar }: TextoDaArte): { x: number; ancorado: 'start'
 function LinhasDeTexto({ fonte, cor, tamanho, linhas, x, ancorado, largura, altura, proporcao }: {
   fonte: FonteDaArte; cor: string; tamanho: number; linhas: { texto: string; base: number }[]; x: number; ancorado: 'start' | 'middle' | 'end'; largura: number; altura: number; proporcao: string;
 }) {
-  const familia = useFamiliaCarregada(fonte === 'TEXTO' ? fontes.semi : FAMILIAS[fonte]);
+  const familia = useFamiliaCarregada(FAMILIAS_DA_ARTE[fonte]);
   return (
     <View pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
       <Svg width={largura} height={altura} viewBox={proporcao}>

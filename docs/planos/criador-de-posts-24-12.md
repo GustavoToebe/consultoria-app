@@ -28,9 +28,11 @@ interpretadores), campos novos (itens, duas colunas, hashtags), o que o desenho 
 que cada estilo fixa.
 
 Base do B1 (24/12, branch `posts-estilos`, sem commit): estilo, tipo de página, campos novos, hashtags, alinhamento, lista, colunas,
-autor do "Post de texto" e segunda logo (V370) já existem no documento, na API e nos dois interpretadores. Falta desenhar `IMPACTO`,
-`ELEGANTE` e `MODERNO` no JSON (e as letras que cada um fixa) e as telas: seletor de estilo e tipo, campos por tipo, envio da foto do
-autor e da segunda logo.
+autor do "Post de texto" e segunda logo (V370) já existem no documento, na API e nos dois interpretadores.
+
+B1, desenho e telas (24/12, mesma branch, sem commit): `IMPACTO`, `ELEGANTE`, `MODERNO` e `TEXTO` desenhados no JSON para os sete tipos e os
+três formatos; duas letras novas só dos posts (Geist 400 e Playfair Display 500); no editor, estilo com miniaturas, tipo da página, itens,
+colunas, quem assina, hashtags e tamanho da marca; em Marca, a segunda logo. Falta o Gustavo aprovar o visual pelas folhas de amostra.
 
 ## Primeiro item: o post não nasce no clique (antes do layout)
 Hoje "Novo post" e "Usar sugestão" gravam no servidor no clique; entrar e sair deixa um post vazio na lista.

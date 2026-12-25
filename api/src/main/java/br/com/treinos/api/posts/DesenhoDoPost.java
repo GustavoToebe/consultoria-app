@@ -20,10 +20,19 @@ import java.util.Map;
  * Um desenho de {@code arte/desenho-do-post.json} (estilo, tipo de página e formato), o mesmo que o app lê. O que cada chave quer
  * dizer, e como estilo, tipo e formato se somam, está em {@code scripts/arte/gerar-desenho-do-post.mjs}.
  */
-record DesenhoDoPost(int margem, Map<String, String> cores, Map<String, String> noDestaque, Marca marca, Painel painel, int espaco,
-                     Bloco autor, List<Bloco> pilha) {
+record DesenhoDoPost(int margem, Integer pe, Map<String, String> cores, Map<String, String> noDestaque, List<Enfeite> enfeites, Marca marca,
+                     Painel painel, Foto foto, int espaco, Bloco autor, List<Bloco> pilha) {
 
-    record Marca(int x, int largura, int altura, int recuoX, int recuoY, int espaco, int raio, Letra nome,
+    DesenhoDoPost {
+        enfeites = enfeites == null ? List.of() : enfeites;
+    }
+
+    /** Uma forma no fundo da página, medida das bordas dela. */
+    record Enfeite(int x, int largura, Integer topo, Integer base, Integer altura, int raio, String cor,
+                   boolean acimaDaMarca) {
+    }
+
+    record Marca(int x, int largura, int altura, int recuoX, int recuoY, int espaco, int raio, Arte.Alinhamento alinhar, Letra nome,
                  Map<String, Medidas> tamanhos) {
     }
 
@@ -31,16 +40,63 @@ record DesenhoDoPost(int margem, Map<String, String> cores, Map<String, String> 
     record Medidas(int x, int largura, int altura, int recuoX, int recuoY, Letra nome) {
     }
 
-    /** A letra de um texto que não é um bloco: nome da marca, cabeçalho de coluna, nome e @. */
-    record Letra(String fonte, String cor, int maximo, int minimo, int linhas, Arte.Alinhamento alinhar) {
+    /** A cor atrás de um texto. {@code forma}: BLOCO, JUSTA (na linha mais larga) ou LINHAS (uma por linha). */
+    record Caixa(String forma, String cor, int recuoX, int recuoY, int raio, int borda) {
     }
 
-    record Painel(int x, int largura, int recuo, int raio, int alturaMaxima) {
+    /** Como um texto é escrito, seja um bloco, o nome da marca, o cabeçalho de uma coluna, o nome ou o @. */
+    record Letra(String fonte, String cor, int maximo, int minimo, int linhas, Arte.Alinhamento alinhar, Integer entrelinha,
+                 boolean maiusculas, Caixa caixa) {
+
+        Letra naCor(String outra) {
+            return new Letra(fonte, outra, maximo, minimo, linhas, alinhar, entrelinha, maiusculas, caixa);
+        }
+
+        Letra noTamanho(int tamanho) {
+            return new Letra(fonte, cor, tamanho, tamanho, linhas, alinhar, entrelinha, maiusculas, caixa);
+        }
+
+        Letra alinhada(Arte.Alinhamento lado) {
+            return new Letra(fonte, cor, maximo, minimo, linhas, lado, entrelinha, maiusculas, caixa);
+        }
     }
 
-    record Bloco(String tipo, String campo, String se, int x, int largura, int altura, int raio, String fonte, String cor, int maximo,
-                 int minimo, int linhas, Arte.Alinhamento alinhar, int vao, int marcador, int entre, Letra titulo,
-                 List<String> rotulos, Letra nome, Letra arroba) {
+    record Painel(int x, int largura, int recuo, int raio, int alturaMaxima, boolean semFundo) {
+    }
+
+    /** A foto numa parte da página; {@code meio}: onde o texto fica quando a posição é o meio. */
+    record Foto(int x, int largura, int topo, int base, int vao, int raio, DocumentoDoPost.Posicao meio) {
+    }
+
+    record Numeros(String fonte, String cor, int escala, int largura, int vao, String circulo) {
+    }
+
+    record Cartao(String cor, int recuoX, int recuoY, int raio) {
+    }
+
+    record Divisa(int altura, String cor) {
+    }
+
+    record Divisoria(int largura, String cor) {
+    }
+
+    /** As cores de uma das duas colunas. */
+    record CartaoDaColuna(String fundo, String titulo, String texto, String enfeite) {
+    }
+
+    record Bloco(String tipo, String campo, String fixo, String se, int x, int largura, int altura, int raio, Integer depois,
+                 String fonte, String cor, int maximo, int minimo, int linhas, Arte.Alinhamento alinhar, Integer entrelinha,
+                 boolean maiusculas, Caixa caixa, int vao, int marcador, Numeros numeros, Cartao cartao, Divisa divisa, int entre,
+                 Letra titulo, List<String> rotulos, List<CartaoDaColuna> cartoes, int recuo, boolean cheia, Divisoria divisoria,
+                 Letra nome, Letra arroba, String circulo, Letra inicial) {
+
+        Letra letra() {
+            return new Letra(fonte, cor, maximo, minimo, linhas, alinhar, entrelinha, maiusculas, caixa);
+        }
+
+        boolean alturaFixa() {
+            return tipo.equals("forma") || tipo.equals("autor");
+        }
     }
 
     private record Chave(Estilo estilo, TipoDePagina tipo, FormatoDaArte formato) {
@@ -62,17 +118,16 @@ record DesenhoDoPost(int margem, Map<String, String> cores, Map<String, String> 
             Map<Chave, DesenhoDoPost> prontos = new HashMap<>();
             for (Estilo estilo : Estilo.values()) {
                 for (TipoDePagina tipo : TipoDePagina.values()) {
-                    ObjectNode base = json.createObjectNode();
-                    somar(base, raiz.path(Estilo.MINIMALISTA.name()), tipo);
-                    if (estilo != Estilo.MINIMALISTA) {
-                        somar(base, raiz.path(estilo.name()), tipo);
-                    }
-                    JsonNode formatos = base.remove("formatos");
                     for (FormatoDaArte formato : FormatoDaArte.values()) {
-                        ObjectNode desenho = base.deepCopy();
-                        if (formatos != null && formatos.path(formato.name()) instanceof ObjectNode troca) {
-                            desenho.setAll(troca);
+                        ObjectNode desenho = json.createObjectNode();
+                        // As trocas do formato também se somam por camada, e valem mais que as de qualquer uma.
+                        ObjectNode doFormato = json.createObjectNode();
+                        somar(desenho, doFormato, raiz.path(Estilo.MINIMALISTA.name()), tipo, formato);
+                        if (estilo != Estilo.MINIMALISTA) {
+                            somar(desenho, doFormato, raiz.path(estilo.name()), tipo, formato);
                         }
+                        desenho.setAll(doFormato);
+                        desenho.remove("formatos");
                         prontos.put(new Chave(estilo, tipo, formato), json.treeToValue(desenho, DesenhoDoPost.class));
                     }
                 }
@@ -83,10 +138,13 @@ record DesenhoDoPost(int margem, Map<String, String> cores, Map<String, String> 
         }
     }
 
-    private static void somar(ObjectNode base, JsonNode doEstilo, TipoDePagina tipo) {
+    private static void somar(ObjectNode base, ObjectNode doFormato, JsonNode doEstilo, TipoDePagina tipo, FormatoDaArte formato) {
         for (String chave : new String[] {"*", tipo.name()}) {
             if (doEstilo.path(chave) instanceof ObjectNode parte) {
                 base.setAll(parte);
+                if (parte.path("formatos").path(formato.name()) instanceof ObjectNode troca) {
+                    doFormato.setAll(troca);
+                }
             }
         }
     }

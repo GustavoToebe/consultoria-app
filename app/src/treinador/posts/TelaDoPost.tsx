@@ -2,14 +2,14 @@ import { Download, Plus, Sparkles } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { buscarPost, criarPost, enviarImagemDoPost, excluirPost, salvarPost, type DadosDoPost, type DocumentoDoPost, type PaginaDoPost, type Post } from '../../api/posts';
+import { buscarPost, criarPost, enviarImagemDoPost, excluirPost, salvarPost, type AutorDoPost, type DadosDoPost, type DocumentoDoPost, type PaginaDoPost, type Post } from '../../api/posts';
 import { anexarFoto } from '../../aluno/atualizacao/fotos/enviarFotoDoAparelho';
 import { escolherFoto, FotoRecusada, prepararArquivosDeFoto, type FotoPronta } from '../../aluno/atualizacao/fotos/prepararFoto';
 import { assistenteVisivel, NOME_DO_AGENTE } from '../../dominio/agente';
 import { arranjoDoEditorDePost, paginasNaMesa, vizinhasDaPagina } from '../../dominio/arranjoDosPosts';
 import { ALTURAS, LARGURA_DA_ARTE } from '../../dominio/arte';
 import {
-  comTextoGerado, duplicarPagina, PAGINAS_MAXIMAS, LIMITES_DA_IMAGEM_DO_POST, LIMITES_DO_POST, moverPagina, NOME_DO_POST_NOVO, novaPagina, novoPost, problemasDaPagina, rascunhoDe,
+  comTextoGerado, duplicarPagina, hashtagsDemais, logoDaPagina, PAGINAS_MAXIMAS, LIMITES_DA_IMAGEM_DO_POST, LIMITES_DO_POST, moverPagina, NOME_DO_POST_NOVO, novaPagina, novoPost, problemasDaPagina, rascunhoDe,
   type PaginaEmEdicao, type PostEmEdicao,
 } from '../../dominio/post';
 import { postNoServidor, salvoHoje, situacaoDoPost } from '../../dominio/postNoServidor';
@@ -64,6 +64,8 @@ const EM_TRES: readonly Aba[][] = [['pagina'], ['aparencia'], ['legenda']];
 const EM_DUAS: readonly Aba[][] = [['pagina'], ['aparencia', 'legenda']];
 /** O endereço do post que ainda não existe no servidor: `/treinador/posts/novo`. */
 export const POST_NOVO = 'novo';
+/** Para onde vai a imagem que sobe: a página ou quem assina o "Post de texto". */
+type Alvo = number | 'autor';
 const ESPERE_A_IMAGEM = 'Aguarde a imagem terminar de enviar.';
 
 /** `sugestao`: por onde o post novo começa. `escrever`: já abre a folha do Over. `aoCriar`: o post novo foi salvo e tem endereço. */
@@ -107,7 +109,7 @@ function EditorDoPost({ inicial, base: baseInicial, escrever = false, aoCriar }:
   const [salvando, setSalvando] = useState(false);
   const [saindo, setSaindo] = useState(false);
   const [erro, setErro] = useState<unknown>(null);
-  const [envio, setEnvio] = useState<{ pagina: number; enviando: boolean; erro: string | null; pronta?: FotoPronta } | null>(null);
+  const [envio, setEnvio] = useState<{ alvo: Alvo; enviando: boolean; erro: string | null; pronta?: FotoPronta } | null>(null);
   const [baixando, setBaixando] = useState(false);
   const comOver = assistenteVisivel(agenteHabilitado, pode);
   const [escrevendo, setEscrevendo] = useState(escrever && comOver);
@@ -124,15 +126,17 @@ function EditorDoPost({ inicial, base: baseInicial, escrever = false, aoCriar }:
   const titulo = nome || 'Post sem nome';
   const enviando = !!envio?.enviando;
   const { situacao, perdeAoSair } = situacaoDoPost({ rascunho, base, salvo, guardado });
-  const problemas = paginas.map((p) => problemasDaPagina(documento, p, { nome: marca.nome, temLogo: !!marca.logoUrl }));
+  const problemas = paginas.map((p) => problemasDaPagina(documento, p, { nome: marca.nome, temLogo: !!logoDaPagina(documento, p, marca) }));
   // Página em branco não é erro: o alerta espera a pessoa mexer nela ou tentar baixar.
   const aVista = problemas.map((p, i) => (tentouBaixar || paginas[i].mexida ? p : []));
-  const motivoParaNaoSalvar = enviando ? ESPERE_A_IMAGEM : nome ? null : 'Dê um nome ao post para salvar.';
+  const motivoParaNaoSalvar = enviando ? ESPERE_A_IMAGEM : !nome ? 'Dê um nome ao post para salvar.' : hashtagsDemais(documento.hashtags) ? `Deixe até ${LIMITES_DO_POST.hashtags} hashtags para salvar.` : null;
 
   const mudar = (mudanca: Partial<DadosDoPost>) => setRascunho((r) => ({ ...r, ...mudanca }));
   const mudarDocumento = (mudanca: Partial<PostEmEdicao['documento']>) => setRascunho((r) => ({ ...r, documento: { ...r.documento, ...mudanca } }));
   const mudarPagina = (i: number, mudanca: Partial<PaginaDoPost>) =>
     setRascunho((r) => ({ ...r, documento: { ...r.documento, paginas: r.documento.paginas.map((p, x) => (x === i ? { ...p, ...mudanca, mexida: true } : p)) } }));
+  const mudarAutor = (mudanca: Partial<AutorDoPost>) =>
+    setRascunho((r) => ({ ...r, documento: { ...r.documento, autor: { ...r.documento.autor, ...mudanca } } }));
   /** Troca a lista de páginas e abre uma; o aviso de erro da imagem é da posição antiga. */
   const trocarPaginas = (novas: PaginaEmEdicao[], abrir: number) => { setEnvio(null); mudarDocumento({ paginas: novas }); setEscolhida(abrir); };
 
@@ -207,30 +211,40 @@ function EditorDoPost({ inicial, base: baseInicial, escrever = false, aoCriar }:
   }, [idParaOEndereco, aoCriar]);
 
   // ---- Imagem própria ----
-  const enviar = async (i: number, pronta: FotoPronta) => {
-    setEnvio({ pagina: i, enviando: true, erro: null });
+  const enviar = async (alvo: Alvo, pronta: FotoPronta) => {
+    setEnvio({ alvo, enviando: true, erro: null });
     try {
       const dados = new FormData();
       await anexarFoto(dados, pronta);
       const { id: imagemId } = await enviarImagemDoPost(await garantir(), dados);
       if (pronta.arquivo) imagens.guardar(imagemId, pronta.arquivo);
-      mudarPagina(i, { fundo: 'IMAGEM', imagemId });
+      if (alvo === 'autor') mudarAutor({ imagemId });
+      else mudarPagina(alvo, { fundo: 'IMAGEM', imagemId });
       setEnvio(null);
     } catch (e) {
-      setEnvio({ pagina: i, enviando: false, erro: textoDoErro(e), pronta });
+      setEnvio({ alvo, enviando: false, erro: textoDoErro(e), pronta });
     }
   };
-  const usar = async (escolher: () => Promise<FotoPronta | null>) => {
+  const usar = async (alvo: Alvo, escolher: () => Promise<FotoPronta | null>) => {
     try {
       const pronta = await escolher();
       // Quem saiu enquanto a foto era preparada não ganha um post novo.
-      if (pronta && montada.current) await enviar(atual, pronta);
+      if (pronta && montada.current) await enviar(alvo, pronta);
     } catch (e) {
-      setEnvio({ pagina: atual, enviando: false, erro: e instanceof FotoRecusada ? e.message : textoDoErro(e) });
+      setEnvio({ alvo, enviando: false, erro: e instanceof FotoRecusada ? e.message : textoDoErro(e) });
     }
   };
-  const daPagina = envio?.pagina === atual ? envio : null;
-  const { pronta: imagemPendente } = daPagina ?? {};
+  const escolherImagem = (alvo: Alvo) => void usar(alvo, () => escolherFoto('galeria', LIMITES_DA_IMAGEM_DO_POST));
+  const soltarImagem = (alvo: Alvo, arquivo: File) => void usar(alvo, async () => {
+    const { fotos, recusa } = await prepararArquivosDeFoto([arquivo], LIMITES_DA_IMAGEM_DO_POST);
+    if (recusa) throw new FotoRecusada(recusa);
+    return fotos[0] ?? null;
+  });
+  const envioDe = (alvo: Alvo) => {
+    if (envio?.alvo !== alvo) return { enviando: false, erro: null };
+    const { pronta } = envio;
+    return { enviando: envio.enviando, erro: envio.erro, tentarDeNovo: pronta ? () => void enviar(alvo, pronta) : undefined };
+  };
 
   // ---- Topo ----
   const noCelular = janela.width < LARGURA_MENU_LATERAL;
@@ -308,19 +322,20 @@ function EditorDoPost({ inicial, base: baseInicial, escrever = false, aoCriar }:
       titulo: `Página ${atual + 1}`,
       conteudo: (
         <AbaDaPagina key={atual} documento={documento} indice={atual} problemas={aVista[atual]} baixar={imagens.baixar}
-          envio={{ enviando: !!daPagina?.enviando, erro: daPagina?.erro ?? null, tentarDeNovo: imagemPendente ? () => void enviar(atual, imagemPendente) : undefined }}
+          envio={envioDe(atual)}
           alternativoAberto={alternativoAberto} aoAbrirAlternativo={setAlternativoAberto}
           aoMudar={(mudanca) => mudarPagina(atual, mudanca)}
-          aoEscolherImagem={() => void usar(() => escolherFoto('galeria', LIMITES_DA_IMAGEM_DO_POST))}
-          aoSoltarImagem={(arquivo) => void usar(async () => {
-            const { fotos, recusa } = await prepararArquivosDeFoto([arquivo], LIMITES_DA_IMAGEM_DO_POST);
-            if (recusa) throw new FotoRecusada(recusa);
-            return fotos[0] ?? null;
-          })} />
+          aoEscolherImagem={() => escolherImagem(atual)} aoSoltarImagem={(arquivo) => soltarImagem(atual, arquivo)} />
       ),
     },
-    aparencia: { titulo: 'Aparência', conteudo: <AbaDaAparencia documento={documento} indice={atual} marca={marca} baixar={imagens.baixar} aoMudar={mudarDocumento} /> },
-    legenda: { titulo: 'Legenda', conteudo: <AbaDaLegenda legenda={rascunho.legenda ?? ''} linhas={colunas === 3 ? 22 : undefined} aoMudar={(legenda) => mudar({ legenda })} /> },
+    aparencia: {
+      titulo: 'Aparência',
+      conteudo: (
+        <AbaDaAparencia documento={documento} indice={atual} marca={marca} baixar={imagens.baixar} aoMudar={mudarDocumento}
+          envio={envioDe('autor')} aoMudarAutor={mudarAutor} aoEscolherFoto={() => escolherImagem('autor')} aoSoltarFoto={(arquivo) => soltarImagem('autor', arquivo)} />
+      ),
+    },
+    legenda: { titulo: 'Legenda', conteudo: <AbaDaLegenda legenda={rascunho.legenda ?? ''} hashtags={documento.hashtags} linhas={colunas === 3 ? 22 : undefined} aoMudar={(legenda) => mudar({ legenda })} aoMudarHashtags={(hashtags) => mudarDocumento({ hashtags })} /> },
   };
   const camposComErro = erro ? Object.values(errosPorCampo(erro)) : [];
 

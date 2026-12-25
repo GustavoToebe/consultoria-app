@@ -23,21 +23,26 @@ public record Arte(int largura, int altura, String fundo, List<Elemento> element
     public record Foto(Retangulo lugar, int raio, int indice) implements Elemento {
     }
 
-    /** A logo inteira, no meio do lugar. */
-    public record Logo(Retangulo lugar) implements Elemento {
-    }
-
     public enum Alinhamento { ESQUERDA, DIREITA }
+
+    /** A logo inteira, no meio do lugar ou encostada num lado com {@code alinhar}. */
+    public record Logo(Retangulo lugar, @JsonInclude(JsonInclude.Include.NON_NULL) Alinhamento alinhar) implements Elemento {
+
+        public Logo(Retangulo lugar) {
+            this(lugar, null);
+        }
+    }
 
     /**
      * Texto no meio do lugar, ou encostado num lado com {@code alinhar}: o maior tamanho entre {@code minimo} e {@code maximo} que
-     * cabe em até {@code linhas} ({@link TextoDaArte}).
+     * cabe em até {@code linhas} ({@link TextoDaArte}). {@code entrelinha}, em centésimos do tamanho, troca a altura de linha.
      */
     public record Texto(Retangulo lugar, String texto, FonteDaArte fonte, String cor, int maximo, int minimo, int linhas,
-                        @JsonInclude(JsonInclude.Include.NON_NULL) Alinhamento alinhar) implements Elemento {
+                        @JsonInclude(JsonInclude.Include.NON_NULL) Alinhamento alinhar,
+                        @JsonInclude(JsonInclude.Include.NON_NULL) Integer entrelinha) implements Elemento {
 
         public Texto(Retangulo lugar, String texto, FonteDaArte fonte, String cor, int maximo, int minimo, int linhas) {
-            this(lugar, texto, fonte, cor, maximo, minimo, linhas, null);
+            this(lugar, texto, fonte, cor, maximo, minimo, linhas, null, null);
         }
     }
 

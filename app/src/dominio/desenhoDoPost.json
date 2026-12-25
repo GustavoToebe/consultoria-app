@@ -48,17 +48,624 @@
       ]
     }
   },
-  "IMPACTO": {},
-  "ELEGANTE": {},
-  "MODERNO": {},
+  "IMPACTO": {
+    "*": {
+      "margem": 80, "formatos": { "STORIES": { "margem": 250 } }, "espaco": 36,
+      "enfeites": [{"x": 0, "largura": 1080, "topo": 0, "altura": 24, "raio": 0, "cor": "enfeite"}],
+      "marca": {
+        "x": 44, "largura": 440, "altura": 116, "recuoX": 28, "recuoY": 16, "espaco": 44, "raio": 0, "alinhar": "ESQUERDA",
+        "nome": { "fonte": "POST", "cor": "texto", "maximo": 52, "minimo": 26, "maiusculas": true },
+        "tamanhos": {
+          "PEQUENA": {
+            "x": 44, "largura": 330, "altura": 88, "recuoX": 28, "recuoY": 16,
+            "nome": { "fonte": "POST", "cor": "texto", "maximo": 40, "minimo": 22, "maiusculas": true }
+          },
+          "GRANDE": {
+            "x": 44, "largura": 572, "altura": 150, "recuoX": 28, "recuoY": 16,
+            "nome": { "fonte": "POST", "cor": "texto", "maximo": 68, "minimo": 34, "maiusculas": true }
+          }
+        }
+      },
+      "painel": { "x": 0, "largura": 1080, "recuo": 56, "raio": 0, "alturaMaxima": 66 },
+      "pilha": [
+        { "tipo": "forma", "se": "titulo", "x": 72, "largura": 168, "altura": 20, "raio": 0, "cor": "enfeite" },
+        {
+          "tipo": "texto", "campo": "titulo", "x": 72, "largura": 936, "fonte": "POST", "cor": "texto", "maximo": 136, "minimo": 44, "linhas": 5,
+          "alinhar": "ESQUERDA", "entrelinha": 112, "maiusculas": true
+        },
+        {
+          "tipo": "texto", "campo": "texto", "x": 72, "largura": 936, "fonte": "TEXTO", "cor": "texto", "maximo": 52, "minimo": 34, "linhas": 14,
+          "alinhar": "ESQUERDA", "entrelinha": 128
+        }
+      ]
+    },
+    "CAPA": {
+      "enfeites": [{"x": 0, "largura": 1080, "base": 0, "altura": 40, "raio": 0, "cor": "enfeite"}],
+      "painel": { "x": 0, "largura": 1080, "recuo": 0, "raio": 0, "alturaMaxima": 80, "semFundo": true },
+      "pilha": [
+        {
+          "tipo": "texto", "campo": "titulo", "x": 44, "largura": 992, "fonte": "POST", "cor": "sobreEnfeite", "maximo": 208, "minimo": 56,
+          "linhas": 7, "alinhar": "ESQUERDA", "entrelinha": 116, "maiusculas": true,
+          "caixa": { "forma": "LINHAS", "cor": "enfeite", "recuoX": 28, "recuoY": 0, "raio": 0 }, "depois": 28
+        },
+        {
+          "tipo": "texto", "campo": "texto", "x": 44, "largura": 992, "fonte": "TEXTO", "cor": "texto", "maximo": 52, "minimo": 34, "linhas": 12,
+          "alinhar": "ESQUERDA", "entrelinha": 132, "caixa": { "forma": "LINHAS", "cor": "fundo", "recuoX": 28, "recuoY": 8, "raio": 0 }
+        }
+      ]
+    },
+    "LISTA": {
+      "painel": { "x": 0, "largura": 1080, "recuo": 56, "raio": 0, "alturaMaxima": 82 },
+      "pilha": [
+        {
+          "tipo": "texto", "campo": "titulo", "x": 72, "largura": 936, "fonte": "POST", "cor": "texto", "maximo": 104, "minimo": 44, "linhas": 4,
+          "alinhar": "ESQUERDA", "entrelinha": 112, "maiusculas": true, "depois": 44
+        },
+        {
+          "tipo": "lista", "x": 72, "largura": 936, "fonte": "TEXTO", "cor": "texto", "maximo": 50, "minimo": 26, "linhas": 3, "alinhar": "ESQUERDA",
+          "entrelinha": 118, "vao": 44, "numeros": { "fonte": "POST", "cor": "vivo", "escala": 210, "largura": 130, "vao": 24 },
+          "divisa": { "altura": 4, "cor": "texto" }
+        }
+      ],
+      "formatos": {
+        "QUADRADO": {
+          "pilha": [
+            {
+              "tipo": "texto", "campo": "titulo", "x": 72, "largura": 936, "fonte": "POST", "cor": "texto", "maximo": 84, "minimo": 44, "linhas": 3,
+              "alinhar": "ESQUERDA", "entrelinha": 112, "maiusculas": true, "depois": 32
+            },
+            {
+              "tipo": "lista", "x": 72, "largura": 936, "fonte": "TEXTO", "cor": "texto", "maximo": 46, "minimo": 26, "linhas": 3,
+              "alinhar": "ESQUERDA", "entrelinha": 112, "vao": 24,
+              "numeros": { "fonte": "POST", "cor": "vivo", "escala": 170, "largura": 110, "vao": 24 }, "divisa": { "altura": 4, "cor": "texto" }
+            }
+          ]
+        }
+      }
+    },
+    "MITO_REALIDADE": {
+      "painel": { "x": 0, "largura": 1080, "recuo": 48, "raio": 0, "alturaMaxima": 80 },
+      "pilha": [
+        {
+          "tipo": "texto", "campo": "titulo", "x": 72, "largura": 936, "fonte": "POST", "cor": "texto", "maximo": 104, "minimo": 44, "linhas": 4,
+          "alinhar": "ESQUERDA", "entrelinha": 112, "maiusculas": true
+        },
+        {
+          "tipo": "colunas", "x": 0, "largura": 1080, "entre": 0, "fonte": "TEXTO", "cor": "texto", "maximo": 46, "minimo": 26, "linhas": 5, "vao": 28,
+          "marcador": 16, "alinhar": "ESQUERDA", "entrelinha": 122,
+          "titulo": { "fonte": "POST", "cor": "texto", "maximo": 92, "minimo": 36, "linhas": 2, "alinhar": "ESQUERDA", "entrelinha": 112, "maiusculas": true },
+          "rotulos": ["Mito", "Realidade"],
+          "cartoes": [
+            { "fundo": "suave", "titulo": "sobreSuave", "texto": "sobreSuave", "enfeite": "sobreSuave" },
+            { "fundo": "enfeite", "titulo": "sobreEnfeite", "texto": "sobreEnfeite", "enfeite": "sobreEnfeite" }
+          ],
+          "recuo": 56, "raio": 0, "cheia": true
+        }
+      ],
+      "formatos": {
+        "QUADRADO": {
+          "painel": { "x": 0, "largura": 1080, "recuo": 40, "raio": 0, "alturaMaxima": 100 },
+          "pilha": [
+            {
+              "tipo": "texto", "campo": "titulo", "x": 72, "largura": 936, "fonte": "POST", "cor": "texto", "maximo": 80, "minimo": 44, "linhas": 4,
+              "alinhar": "ESQUERDA", "entrelinha": 112, "maiusculas": true, "depois": 28
+            },
+            {
+              "tipo": "colunas", "x": 0, "largura": 1080, "entre": 0, "fonte": "TEXTO", "cor": "texto", "maximo": 42, "minimo": 26, "linhas": 5,
+              "vao": 20, "marcador": 16, "alinhar": "ESQUERDA", "entrelinha": 122,
+              "titulo": {
+                "fonte": "POST", "cor": "texto", "maximo": 64, "minimo": 36, "linhas": 2, "alinhar": "ESQUERDA", "entrelinha": 112, "maiusculas": true
+              },
+              "rotulos": ["Mito", "Realidade"],
+              "cartoes": [
+                { "fundo": "suave", "titulo": "sobreSuave", "texto": "sobreSuave", "enfeite": "sobreSuave" },
+                { "fundo": "enfeite", "titulo": "sobreEnfeite", "texto": "sobreEnfeite", "enfeite": "sobreEnfeite" }
+              ],
+              "recuo": 40, "raio": 0, "cheia": true
+            }
+          ]
+        }
+      }
+    },
+    "COMPARACAO": {
+      "painel": { "x": 0, "largura": 1080, "recuo": 48, "raio": 0, "alturaMaxima": 80 },
+      "pilha": [
+        {
+          "tipo": "texto", "campo": "titulo", "x": 72, "largura": 936, "fonte": "POST", "cor": "texto", "maximo": 104, "minimo": 44, "linhas": 4,
+          "alinhar": "ESQUERDA", "entrelinha": 112, "maiusculas": true
+        },
+        {
+          "tipo": "colunas", "x": 0, "largura": 1080, "entre": 0, "fonte": "TEXTO", "cor": "texto", "maximo": 46, "minimo": 26, "linhas": 5, "vao": 28,
+          "marcador": 16, "alinhar": "ESQUERDA", "entrelinha": 122,
+          "titulo": { "fonte": "POST", "cor": "texto", "maximo": 92, "minimo": 36, "linhas": 2, "alinhar": "ESQUERDA", "entrelinha": 112, "maiusculas": true },
+          "cartoes": [
+            { "fundo": "suave", "titulo": "sobreSuave", "texto": "sobreSuave", "enfeite": "sobreSuave" },
+            { "fundo": "enfeite", "titulo": "sobreEnfeite", "texto": "sobreEnfeite", "enfeite": "sobreEnfeite" }
+          ],
+          "recuo": 56, "raio": 0, "cheia": true
+        }
+      ],
+      "formatos": {
+        "QUADRADO": {
+          "painel": { "x": 0, "largura": 1080, "recuo": 40, "raio": 0, "alturaMaxima": 100 },
+          "pilha": [
+            {
+              "tipo": "texto", "campo": "titulo", "x": 72, "largura": 936, "fonte": "POST", "cor": "texto", "maximo": 80, "minimo": 44, "linhas": 4,
+              "alinhar": "ESQUERDA", "entrelinha": 112, "maiusculas": true, "depois": 28
+            },
+            {
+              "tipo": "colunas", "x": 0, "largura": 1080, "entre": 0, "fonte": "TEXTO", "cor": "texto", "maximo": 42, "minimo": 26, "linhas": 5,
+              "vao": 20, "marcador": 16, "alinhar": "ESQUERDA", "entrelinha": 122,
+              "titulo": {
+                "fonte": "POST", "cor": "texto", "maximo": 64, "minimo": 36, "linhas": 2, "alinhar": "ESQUERDA", "entrelinha": 112, "maiusculas": true
+              },
+              "cartoes": [
+                { "fundo": "suave", "titulo": "sobreSuave", "texto": "sobreSuave", "enfeite": "sobreSuave" },
+                { "fundo": "enfeite", "titulo": "sobreEnfeite", "texto": "sobreEnfeite", "enfeite": "sobreEnfeite" }
+              ],
+              "recuo": 40, "raio": 0, "cheia": true
+            }
+          ]
+        }
+      }
+    },
+    "TEXTO": { "formatos": { "QUADRADO": { "painel": { "x": 0, "largura": 1080, "recuo": 56, "raio": 0, "alturaMaxima": 80 } } } },
+    "FRASE": {
+      "painel": { "x": 0, "largura": 1080, "recuo": 56, "raio": 0, "alturaMaxima": 76 },
+      "pilha": [
+        {
+          "tipo": "texto", "campo": "titulo", "x": 72, "largura": 936, "fonte": "POST", "cor": "vivo", "maximo": 360, "minimo": 360, "linhas": 1,
+          "fixo": "“", "alinhar": "ESQUERDA", "entrelinha": 84, "depois": -70
+        },
+        {
+          "tipo": "texto", "campo": "titulo", "x": 72, "largura": 936, "fonte": "POST", "cor": "texto", "maximo": 176, "minimo": 52, "linhas": 8,
+          "alinhar": "ESQUERDA", "entrelinha": 112, "maiusculas": true
+        },
+        { "tipo": "forma", "se": "texto", "x": 72, "largura": 168, "altura": 20, "raio": 0, "cor": "enfeite", "depois": 24 },
+        {
+          "tipo": "texto", "campo": "texto", "x": 72, "largura": 936, "fonte": "TEXTO", "cor": "texto", "maximo": 46, "minimo": 28, "linhas": 12,
+          "alinhar": "ESQUERDA", "entrelinha": 128
+        }
+      ],
+      "formatos": {
+        "QUADRADO": {
+          "painel": { "x": 0, "largura": 1080, "recuo": 60, "raio": 0, "alturaMaxima": 88 },
+          "pilha": [
+            {
+              "tipo": "texto", "campo": "titulo", "x": 72, "largura": 936, "fonte": "POST", "cor": "vivo", "maximo": 220, "minimo": 220, "linhas": 1,
+              "fixo": "“", "alinhar": "ESQUERDA", "entrelinha": 84, "depois": -40
+            },
+            {
+              "tipo": "texto", "campo": "titulo", "x": 72, "largura": 936, "fonte": "POST", "cor": "texto", "maximo": 128, "minimo": 44, "linhas": 6,
+              "alinhar": "ESQUERDA", "entrelinha": 112, "maiusculas": true, "depois": 28
+            },
+            {
+              "tipo": "texto", "campo": "texto", "x": 72, "largura": 936, "fonte": "TEXTO", "cor": "texto", "maximo": 42, "minimo": 28, "linhas": 12,
+              "alinhar": "ESQUERDA", "entrelinha": 124
+            }
+          ]
+        }
+      }
+    },
+    "CHAMADA_FINAL": {
+      "pilha": [
+        {
+          "tipo": "texto", "campo": "titulo", "x": 72, "largura": 936, "fonte": "POST", "cor": "texto", "maximo": 168, "minimo": 52, "linhas": 7,
+          "alinhar": "ESQUERDA", "entrelinha": 112, "maiusculas": true, "depois": 48
+        },
+        {
+          "tipo": "texto", "campo": "texto", "x": 72, "largura": 936, "fonte": "POST", "cor": "sobreEnfeite", "maximo": 84, "minimo": 34, "linhas": 14,
+          "alinhar": "ESQUERDA", "entrelinha": 118, "maiusculas": true,
+          "caixa": { "forma": "BLOCO", "cor": "enfeite", "recuoX": 40, "recuoY": 28, "raio": 0 }
+        }
+      ]
+    }
+  },
+  "ELEGANTE": {
+    "*": {
+      "margem": 130, "pe": 96, "formatos": { "STORIES": { "margem": 260, "pe": 250 } }, "espaco": 44,
+      "enfeites": [
+        { "x": 40, "largura": 1000, "topo": 40, "altura": 3, "raio": 0, "cor": "enfeite" },
+        { "x": 40, "largura": 1000, "base": 40, "altura": 3, "raio": 0, "cor": "enfeite" },
+        { "x": 40, "largura": 3, "topo": 40, "base": 40, "raio": 0, "cor": "enfeite" },
+        { "x": 1037, "largura": 3, "topo": 40, "base": 40, "raio": 0, "cor": "enfeite" }
+      ],
+      "marca": {
+        "x": 330, "largura": 420, "altura": 96, "recuoX": 0, "recuoY": 0, "espaco": 48, "raio": 0,
+        "nome": { "fonte": "POST", "cor": "texto", "maximo": 44, "minimo": 26 },
+        "tamanhos": {
+          "PEQUENA": {
+            "x": 382, "largura": 316, "altura": 72, "recuoX": 0, "recuoY": 0, "nome": { "fonte": "POST", "cor": "texto", "maximo": 32, "minimo": 22 }
+          },
+          "GRANDE": {
+            "x": 267, "largura": 546, "altura": 124, "recuoX": 0, "recuoY": 0, "nome": { "fonte": "POST", "cor": "texto", "maximo": 58, "minimo": 34 }
+          }
+        }
+      },
+      "foto": { "x": 84, "largura": 912, "topo": 84, "base": 0, "vao": 60, "raio": 0, "meio": "BASE" },
+      "painel": { "x": 60, "largura": 960, "recuo": 40, "raio": 0, "alturaMaxima": 62 },
+      "pilha": [
+        {
+          "tipo": "texto", "campo": "titulo", "x": 130, "largura": 820, "fonte": "POST", "cor": "texto", "maximo": 100, "minimo": 44, "linhas": 5,
+          "entrelinha": 120
+        },
+        { "tipo": "forma", "se": "texto", "x": 490, "largura": 100, "altura": 3, "raio": 0, "cor": "enfeite" },
+        {
+          "tipo": "texto", "campo": "texto", "x": 130, "largura": 820, "fonte": "TEXTO_LEVE", "cor": "texto", "maximo": 46, "minimo": 30, "linhas": 14,
+          "entrelinha": 142
+        }
+      ]
+    },
+    "TEXTO": {
+      "formatos": {
+        "QUADRADO": {
+          "painel": { "x": 60, "largura": 960, "recuo": 40, "raio": 0, "alturaMaxima": 76 }, "espaco": 32,
+          "pilha": [
+            {
+              "tipo": "texto", "campo": "titulo", "x": 130, "largura": 820, "fonte": "POST", "cor": "texto", "maximo": 72, "minimo": 40, "linhas": 4,
+              "entrelinha": 120
+            },
+            { "tipo": "forma", "se": "texto", "x": 490, "largura": 100, "altura": 3, "raio": 0, "cor": "enfeite" },
+            {
+              "tipo": "texto", "campo": "texto", "x": 130, "largura": 820, "fonte": "TEXTO_LEVE", "cor": "texto", "maximo": 42, "minimo": 30,
+              "linhas": 14, "entrelinha": 142
+            }
+          ]
+        }
+      }
+    },
+    "CAPA": {
+      "pilha": [
+        {
+          "tipo": "texto", "campo": "titulo", "x": 130, "largura": 820, "fonte": "POST", "cor": "texto", "maximo": 136, "minimo": 44, "linhas": 6,
+          "entrelinha": 120
+        },
+        { "tipo": "forma", "se": "texto", "x": 490, "largura": 100, "altura": 3, "raio": 0, "cor": "enfeite", "depois": 40 },
+        {
+          "tipo": "texto", "campo": "texto", "x": 130, "largura": 820, "fonte": "TEXTO_LEVE", "cor": "texto", "maximo": 46, "minimo": 30, "linhas": 14,
+          "entrelinha": 142
+        }
+      ]
+    },
+    "LISTA": {
+      "painel": { "x": 60, "largura": 960, "recuo": 40, "raio": 0, "alturaMaxima": 76 },
+      "pilha": [
+        {
+          "tipo": "texto", "campo": "titulo", "x": 130, "largura": 820, "fonte": "POST", "cor": "texto", "maximo": 76, "minimo": 40, "linhas": 4,
+          "entrelinha": 120, "depois": 52
+        },
+        {
+          "tipo": "lista", "x": 120, "largura": 840, "fonte": "TEXTO_LEVE", "cor": "texto", "maximo": 46, "minimo": 26, "linhas": 3,
+          "alinhar": "ESQUERDA", "entrelinha": 120, "vao": 40, "numeros": { "fonte": "POST", "cor": "vivo", "escala": 160, "largura": 110, "vao": 28 },
+          "divisa": { "altura": 2, "cor": "enfeite" }
+        }
+      ],
+      "formatos": {
+        "QUADRADO": {
+          "pilha": [
+            {
+              "tipo": "texto", "campo": "titulo", "x": 130, "largura": 820, "fonte": "POST", "cor": "texto", "maximo": 64, "minimo": 44, "linhas": 3,
+              "entrelinha": 120, "depois": 40
+            },
+            {
+              "tipo": "lista", "x": 120, "largura": 840, "fonte": "TEXTO_LEVE", "cor": "texto", "maximo": 46, "minimo": 26, "linhas": 3,
+              "alinhar": "ESQUERDA", "entrelinha": 120, "vao": 28,
+              "numeros": { "fonte": "POST", "cor": "vivo", "escala": 140, "largura": 110, "vao": 28 }, "divisa": { "altura": 2, "cor": "enfeite" }
+            }
+          ]
+        }
+      }
+    },
+    "MITO_REALIDADE": {
+      "painel": { "x": 60, "largura": 960, "recuo": 40, "raio": 0, "alturaMaxima": 76 },
+      "pilha": [
+        {
+          "tipo": "texto", "campo": "titulo", "x": 130, "largura": 820, "fonte": "POST", "cor": "texto", "maximo": 76, "minimo": 44, "linhas": 4,
+          "entrelinha": 120, "depois": 64
+        },
+        {
+          "tipo": "colunas", "x": 100, "largura": 880, "entre": 80, "fonte": "TEXTO_LEVE", "cor": "texto", "maximo": 42, "minimo": 26, "linhas": 5,
+          "vao": 30, "entrelinha": 128, "titulo": { "fonte": "POST", "cor": "texto", "maximo": 64, "minimo": 32, "linhas": 2, "entrelinha": 116 },
+          "rotulos": ["Mito", "Realidade"], "divisoria": { "largura": 3, "cor": "enfeite" }
+        }
+      ]
+    },
+    "COMPARACAO": {
+      "painel": { "x": 60, "largura": 960, "recuo": 40, "raio": 0, "alturaMaxima": 76 },
+      "pilha": [
+        {
+          "tipo": "texto", "campo": "titulo", "x": 130, "largura": 820, "fonte": "POST", "cor": "texto", "maximo": 76, "minimo": 44, "linhas": 4,
+          "entrelinha": 120, "depois": 64
+        },
+        {
+          "tipo": "colunas", "x": 100, "largura": 880, "entre": 80, "fonte": "TEXTO_LEVE", "cor": "texto", "maximo": 42, "minimo": 26, "linhas": 5,
+          "vao": 30, "entrelinha": 128, "titulo": { "fonte": "POST", "cor": "texto", "maximo": 64, "minimo": 32, "linhas": 2, "entrelinha": 116 },
+          "divisoria": { "largura": 3, "cor": "enfeite" }
+        }
+      ]
+    },
+    "FRASE": {
+      "pilha": [
+        {
+          "tipo": "texto", "campo": "titulo", "x": 130, "largura": 820, "fonte": "POST", "cor": "vivo", "maximo": 260, "minimo": 260, "linhas": 1,
+          "fixo": "“", "entrelinha": 84, "depois": -60
+        },
+        {
+          "tipo": "texto", "campo": "titulo", "x": 130, "largura": 820, "fonte": "POST", "cor": "texto", "maximo": 112, "minimo": 44, "linhas": 8,
+          "entrelinha": 126
+        },
+        { "tipo": "forma", "se": "texto", "x": 490, "largura": 100, "altura": 3, "raio": 0, "cor": "enfeite" },
+        {
+          "tipo": "texto", "campo": "texto", "x": 130, "largura": 820, "fonte": "TEXTO_LEVE", "cor": "texto", "maximo": 40, "minimo": 28, "linhas": 12,
+          "entrelinha": 142
+        }
+      ]
+    },
+    "CHAMADA_FINAL": {
+      "pilha": [
+        {
+          "tipo": "texto", "campo": "titulo", "x": 130, "largura": 820, "fonte": "POST", "cor": "texto", "maximo": 120, "minimo": 44, "linhas": 6,
+          "entrelinha": 120, "depois": 64
+        },
+        {
+          "tipo": "texto", "campo": "texto", "x": 130, "largura": 820, "fonte": "TEXTO", "cor": "texto", "maximo": 44, "minimo": 28, "linhas": 14,
+          "entrelinha": 132, "caixa": { "forma": "JUSTA", "cor": "enfeite", "recuoX": 52, "recuoY": 24, "raio": 56, "borda": 3 }
+        }
+      ]
+    }
+  },
+  "MODERNO": {
+    "*": {
+      "margem": 112, "pe": 44, "formatos": { "STORIES": { "margem": 250, "pe": 250 } }, "espaco": 32,
+      "enfeites": [{"x": 40, "largura": 1000, "topo": 40, "base": -64, "raio": 64, "cor": "suave", "acimaDaMarca": true}],
+      "marca": {
+        "x": 72, "largura": 440, "altura": 96, "recuoX": 0, "recuoY": 0, "espaco": 92, "raio": 48, "alinhar": "ESQUERDA",
+        "nome": { "fonte": "POST", "cor": "texto", "maximo": 44, "minimo": 26 },
+        "tamanhos": {
+          "PEQUENA": { "x": 72, "largura": 330, "altura": 72, "recuoX": 0, "recuoY": 0, "nome": { "fonte": "POST", "cor": "texto", "maximo": 32, "minimo": 22 } },
+          "GRANDE": {
+            "x": 72, "largura": 572, "altura": 124, "recuoX": 0, "recuoY": 0, "nome": { "fonte": "POST", "cor": "texto", "maximo": 58, "minimo": 34 }
+          }
+        }
+      },
+      "foto": { "x": 64, "largura": 952, "topo": 64, "base": 40, "vao": 48, "raio": 44, "meio": "BASE" },
+      "painel": { "x": 40, "largura": 1000, "recuo": 48, "raio": 48, "alturaMaxima": 62 },
+      "pilha": [
+        { "tipo": "forma", "se": "titulo", "x": 104, "largura": 96, "altura": 24, "raio": 12, "cor": "enfeite", "depois": 40 },
+        {
+          "tipo": "texto", "campo": "titulo", "x": 104, "largura": 872, "fonte": "POST", "cor": "sobreSuave", "maximo": 112, "minimo": 44, "linhas": 5,
+          "alinhar": "ESQUERDA", "entrelinha": 112
+        },
+        {
+          "tipo": "texto", "campo": "texto", "x": 104, "largura": 872, "fonte": "TEXTO_LEVE", "cor": "sobreSuave", "maximo": 50, "minimo": 34,
+          "linhas": 14, "alinhar": "ESQUERDA", "entrelinha": 136
+        }
+      ]
+    },
+    "CAPA": {
+      "enfeites": [{"x": 40, "largura": 1000, "topo": 40, "base": -64, "raio": 64, "cor": "enfeite", "acimaDaMarca": true}],
+      "pilha": [
+        {
+          "tipo": "texto", "campo": "titulo", "x": 104, "largura": 872, "fonte": "POST", "cor": "sobreEnfeite", "maximo": 156, "minimo": 44,
+          "linhas": 7, "alinhar": "ESQUERDA", "entrelinha": 106, "depois": 40
+        },
+        {
+          "tipo": "texto", "campo": "texto", "x": 104, "largura": 872, "fonte": "TEXTO_LEVE", "cor": "sobreEnfeite", "maximo": 52, "minimo": 34,
+          "linhas": 14, "alinhar": "ESQUERDA", "entrelinha": 136
+        }
+      ]
+    },
+    "LISTA": {
+      "painel": { "x": 40, "largura": 1000, "recuo": 48, "raio": 48, "alturaMaxima": 78 },
+      "pilha": [
+        {
+          "tipo": "texto", "campo": "titulo", "x": 104, "largura": 872, "fonte": "POST", "cor": "sobreSuave", "maximo": 80, "minimo": 40, "linhas": 4,
+          "alinhar": "ESQUERDA", "entrelinha": 112, "depois": 40
+        },
+        {
+          "tipo": "lista", "x": 80, "largura": 920, "fonte": "TEXTO", "cor": "texto", "maximo": 44, "minimo": 26, "linhas": 3, "alinhar": "ESQUERDA",
+          "entrelinha": 116, "vao": 14,
+          "numeros": { "fonte": "PADRAO", "cor": "sobreEnfeite", "escala": 165, "largura": 165, "vao": 28, "circulo": "enfeite" },
+          "cartao": { "cor": "fundo", "recuoX": 32, "recuoY": 14, "raio": 40 }
+        }
+      ],
+      "formatos": {
+        "QUADRADO": {
+          "pilha": [
+            {
+              "tipo": "texto", "campo": "titulo", "x": 104, "largura": 872, "fonte": "POST", "cor": "sobreSuave", "maximo": 68, "minimo": 44,
+              "linhas": 3, "alinhar": "ESQUERDA", "entrelinha": 112, "depois": 32
+            },
+            {
+              "tipo": "lista", "x": 80, "largura": 920, "fonte": "TEXTO", "cor": "texto", "maximo": 44, "minimo": 26, "linhas": 3,
+              "alinhar": "ESQUERDA", "entrelinha": 116, "vao": 12,
+              "numeros": { "fonte": "PADRAO", "cor": "sobreEnfeite", "escala": 165, "largura": 165, "vao": 28, "circulo": "enfeite" },
+              "cartao": { "cor": "fundo", "recuoX": 32, "recuoY": 14, "raio": 40 }
+            }
+          ]
+        }
+      }
+    },
+    "MITO_REALIDADE": {
+      "painel": { "x": 40, "largura": 1000, "recuo": 48, "raio": 48, "alturaMaxima": 78 },
+      "pilha": [
+        {
+          "tipo": "texto", "campo": "titulo", "x": 104, "largura": 872, "fonte": "POST", "cor": "sobreSuave", "maximo": 80, "minimo": 44, "linhas": 4,
+          "alinhar": "ESQUERDA", "entrelinha": 112, "depois": 44
+        },
+        {
+          "tipo": "colunas", "x": 80, "largura": 920, "entre": 24, "fonte": "TEXTO_LEVE", "cor": "texto", "maximo": 42, "minimo": 26, "linhas": 5,
+          "vao": 26, "marcador": 14, "alinhar": "ESQUERDA", "entrelinha": 122,
+          "titulo": { "fonte": "POST", "cor": "texto", "maximo": 56, "minimo": 30, "linhas": 2, "alinhar": "ESQUERDA", "entrelinha": 112 },
+          "rotulos": ["Mito", "Realidade"],
+          "cartoes": [
+            { "fundo": "fundo", "titulo": "texto", "texto": "texto", "enfeite": "texto" },
+            { "fundo": "enfeite", "titulo": "sobreEnfeite", "texto": "sobreEnfeite", "enfeite": "sobreEnfeite" }
+          ],
+          "recuo": 40, "raio": 44
+        }
+      ]
+    },
+    "COMPARACAO": {
+      "painel": { "x": 40, "largura": 1000, "recuo": 48, "raio": 48, "alturaMaxima": 78 },
+      "pilha": [
+        {
+          "tipo": "texto", "campo": "titulo", "x": 104, "largura": 872, "fonte": "POST", "cor": "sobreSuave", "maximo": 80, "minimo": 44, "linhas": 4,
+          "alinhar": "ESQUERDA", "entrelinha": 112, "depois": 44
+        },
+        {
+          "tipo": "colunas", "x": 80, "largura": 920, "entre": 24, "fonte": "TEXTO_LEVE", "cor": "texto", "maximo": 42, "minimo": 26, "linhas": 5,
+          "vao": 26, "marcador": 14, "alinhar": "ESQUERDA", "entrelinha": 122,
+          "titulo": { "fonte": "POST", "cor": "texto", "maximo": 56, "minimo": 30, "linhas": 2, "alinhar": "ESQUERDA", "entrelinha": 112 },
+          "cartoes": [
+            { "fundo": "fundo", "titulo": "texto", "texto": "texto", "enfeite": "texto" },
+            { "fundo": "enfeite", "titulo": "sobreEnfeite", "texto": "sobreEnfeite", "enfeite": "sobreEnfeite" }
+          ],
+          "recuo": 40, "raio": 44
+        }
+      ]
+    },
+    "FRASE": {
+      "pilha": [
+        {
+          "tipo": "texto", "campo": "titulo", "x": 104, "largura": 872, "fonte": "POST", "cor": "sobreSuave", "maximo": 280, "minimo": 280,
+          "linhas": 1, "fixo": "“", "alinhar": "ESQUERDA", "entrelinha": 84, "depois": -80
+        },
+        {
+          "tipo": "texto", "campo": "titulo", "x": 104, "largura": 872, "fonte": "POST", "cor": "sobreSuave", "maximo": 124, "minimo": 44, "linhas": 8,
+          "alinhar": "ESQUERDA", "entrelinha": 110, "depois": 44
+        },
+        {
+          "tipo": "texto", "campo": "texto", "x": 104, "largura": 872, "fonte": "TEXTO", "cor": "sobreEnfeite", "maximo": 42, "minimo": 28,
+          "linhas": 12, "alinhar": "ESQUERDA", "entrelinha": 130,
+          "caixa": { "forma": "JUSTA", "cor": "enfeite", "recuoX": 36, "recuoY": 16, "raio": 44 }
+        }
+      ]
+    },
+    "CHAMADA_FINAL": {
+      "enfeites": [{"x": 40, "largura": 1000, "topo": 40, "base": -64, "raio": 64, "cor": "enfeite", "acimaDaMarca": true}],
+      "pilha": [
+        {
+          "tipo": "texto", "campo": "titulo", "x": 104, "largura": 872, "fonte": "POST", "cor": "sobreEnfeite", "maximo": 132, "minimo": 44,
+          "linhas": 6, "alinhar": "ESQUERDA", "entrelinha": 108, "depois": 56
+        },
+        {
+          "tipo": "texto", "campo": "texto", "x": 104, "largura": 872, "fonte": "PADRAO", "cor": "enfeite", "maximo": 52, "minimo": 28, "linhas": 14,
+          "alinhar": "ESQUERDA", "entrelinha": 128, "caixa": { "forma": "JUSTA", "cor": "sobreEnfeite", "recuoX": 48, "recuoY": 28, "raio": 60 }
+        }
+      ]
+    }
+  },
   "TEXTO": {
     "*": {
-      "marca": null,
+      "margem": 96, "formatos": { "STORIES": { "margem": 250 } }, "espaco": 32, "marca": null,
       "autor": {
-        "tipo": "autor", "x": 100, "largura": 880, "altura": 112, "vao": 24,
-        "nome": { "fonte": "TEXTO", "cor": "texto", "maximo": 44, "minimo": 26, "linhas": 1, "alinhar": "ESQUERDA" },
-        "arroba": { "fonte": "TEXTO", "cor": "texto", "maximo": 34, "minimo": 22, "linhas": 1, "alinhar": "ESQUERDA" }
-      }
+        "tipo": "autor", "x": 96, "largura": 888, "altura": 128, "vao": 28, "depois": 48, "circulo": "suave",
+        "nome": { "fonte": "PADRAO", "cor": "texto", "maximo": 48, "minimo": 26, "linhas": 1, "alinhar": "ESQUERDA" },
+        "arroba": { "fonte": "TEXTO_LEVE", "cor": "apagado", "maximo": 38, "minimo": 22, "linhas": 1, "alinhar": "ESQUERDA" },
+        "inicial": { "fonte": "PADRAO", "cor": "sobreEnfeite", "maximo": 68, "minimo": 68, "linhas": 1, "entrelinha": 100 }
+      },
+      "foto": { "x": 96, "largura": 888, "topo": 96, "base": 0, "vao": 48, "raio": 36, "meio": "TOPO" },
+      "painel": { "x": 60, "largura": 960, "recuo": 40, "raio": 24, "alturaMaxima": 66 },
+      "pilha": [
+        {
+          "tipo": "texto", "campo": "titulo", "x": 96, "largura": 888, "fonte": "POST", "cor": "texto", "maximo": 68, "minimo": 40, "linhas": 6,
+          "alinhar": "ESQUERDA", "entrelinha": 122
+        },
+        {
+          "tipo": "texto", "campo": "texto", "x": 96, "largura": 888, "fonte": "TEXTO_LEVE", "cor": "texto", "maximo": 52, "minimo": 30, "linhas": 16,
+          "alinhar": "ESQUERDA", "entrelinha": 140
+        }
+      ]
+    },
+    "CAPA": {
+      "pilha": [
+        {
+          "tipo": "texto", "campo": "titulo", "x": 96, "largura": 888, "fonte": "POST", "cor": "texto", "maximo": 104, "minimo": 40, "linhas": 6,
+          "alinhar": "ESQUERDA", "entrelinha": 114
+        },
+        {
+          "tipo": "texto", "campo": "texto", "x": 96, "largura": 888, "fonte": "TEXTO_LEVE", "cor": "texto", "maximo": 52, "minimo": 30, "linhas": 16,
+          "alinhar": "ESQUERDA", "entrelinha": 140
+        }
+      ]
+    },
+    "LISTA": {
+      "painel": { "x": 60, "largura": 960, "recuo": 40, "raio": 24, "alturaMaxima": 80 },
+      "pilha": [
+        {
+          "tipo": "texto", "campo": "titulo", "x": 96, "largura": 888, "fonte": "POST", "cor": "texto", "maximo": 68, "minimo": 40, "linhas": 3,
+          "alinhar": "ESQUERDA", "entrelinha": 122, "depois": 40
+        },
+        {
+          "tipo": "lista", "x": 96, "largura": 888, "fonte": "TEXTO_LEVE", "cor": "texto", "maximo": 50, "minimo": 26, "linhas": 3,
+          "alinhar": "ESQUERDA", "entrelinha": 128, "vao": 24,
+          "numeros": { "fonte": "PADRAO", "cor": "texto", "escala": 100, "largura": 70, "vao": 16 }
+        }
+      ]
+    },
+    "MITO_REALIDADE": {
+      "painel": { "x": 60, "largura": 960, "recuo": 40, "raio": 24, "alturaMaxima": 80 },
+      "pilha": [
+        {
+          "tipo": "texto", "campo": "titulo", "x": 96, "largura": 888, "fonte": "POST", "cor": "texto", "maximo": 68, "minimo": 40, "linhas": 3,
+          "alinhar": "ESQUERDA", "entrelinha": 122, "depois": 40
+        },
+        {
+          "tipo": "colunas", "x": 96, "largura": 888, "entre": 24, "fonte": "TEXTO_LEVE", "cor": "texto", "maximo": 42, "minimo": 26, "linhas": 5,
+          "vao": 24, "marcador": 12, "alinhar": "ESQUERDA", "entrelinha": 126,
+          "titulo": { "fonte": "PADRAO", "cor": "texto", "maximo": 48, "minimo": 28, "linhas": 2, "alinhar": "ESQUERDA", "entrelinha": 116 },
+          "rotulos": ["Mito", "Realidade"],
+          "cartoes": [
+            { "fundo": "suave", "titulo": "sobreSuave", "texto": "sobreSuave", "enfeite": "sobreSuave" },
+            { "fundo": "suave", "titulo": "sobreSuave", "texto": "sobreSuave", "enfeite": "sobreSuave" }
+          ],
+          "recuo": 36, "raio": 32
+        }
+      ]
+    },
+    "COMPARACAO": {
+      "painel": { "x": 60, "largura": 960, "recuo": 40, "raio": 24, "alturaMaxima": 80 },
+      "pilha": [
+        {
+          "tipo": "texto", "campo": "titulo", "x": 96, "largura": 888, "fonte": "POST", "cor": "texto", "maximo": 68, "minimo": 40, "linhas": 3,
+          "alinhar": "ESQUERDA", "entrelinha": 122, "depois": 40
+        },
+        {
+          "tipo": "colunas", "x": 96, "largura": 888, "entre": 24, "fonte": "TEXTO_LEVE", "cor": "texto", "maximo": 42, "minimo": 26, "linhas": 5,
+          "vao": 24, "marcador": 12, "alinhar": "ESQUERDA", "entrelinha": 126,
+          "titulo": { "fonte": "PADRAO", "cor": "texto", "maximo": 48, "minimo": 28, "linhas": 2, "alinhar": "ESQUERDA", "entrelinha": 116 },
+          "cartoes": [
+            { "fundo": "suave", "titulo": "sobreSuave", "texto": "sobreSuave", "enfeite": "sobreSuave" },
+            { "fundo": "suave", "titulo": "sobreSuave", "texto": "sobreSuave", "enfeite": "sobreSuave" }
+          ],
+          "recuo": 36, "raio": 32
+        }
+      ]
+    },
+    "FRASE": {
+      "pilha": [
+        {
+          "tipo": "texto", "campo": "titulo", "x": 96, "largura": 888, "fonte": "POST", "cor": "texto", "maximo": 96, "minimo": 40, "linhas": 8,
+          "alinhar": "ESQUERDA", "entrelinha": 120
+        },
+        {
+          "tipo": "texto", "campo": "texto", "x": 96, "largura": 888, "fonte": "TEXTO_LEVE", "cor": "apagado", "maximo": 44, "minimo": 30,
+          "linhas": 16, "alinhar": "ESQUERDA", "entrelinha": 140
+        }
+      ]
+    },
+    "CHAMADA_FINAL": {
+      "pilha": [
+        {
+          "tipo": "texto", "campo": "titulo", "x": 96, "largura": 888, "fonte": "POST", "cor": "texto", "maximo": 92, "minimo": 40, "linhas": 6,
+          "alinhar": "ESQUERDA", "entrelinha": 118
+        },
+        {
+          "tipo": "texto", "campo": "texto", "x": 96, "largura": 888, "fonte": "TEXTO_LEVE", "cor": "texto", "maximo": 52, "minimo": 30, "linhas": 16,
+          "alinhar": "ESQUERDA", "entrelinha": 140
+        }
+      ]
     }
   }
 }
