@@ -3,6 +3,7 @@ package br.com.treinos.api.agente.ferramentas;
 import br.com.treinos.api.agente.AgenteDtos.AlunoSugerido;
 import br.com.treinos.api.agente.AgenteDtos.CombinadoSugerido;
 import br.com.treinos.api.agente.AgenteDtos.Consideracao;
+import br.com.treinos.api.agente.AgenteDtos.NaoEncontrado;
 import br.com.treinos.api.agente.politica.OperacaoDoAgente;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -27,6 +28,15 @@ public final class ContextoDoAgente {
         @Override
         public String toString() {
             return "Previa[...]";
+        }
+    }
+
+    /** O plano novo montado nesta mensagem, inteiro, só em memória. */
+    public record Montagem(String tipo, UUID alunoId, String titulo, ObjectNode conteudo, List<String> porQue,
+                           List<NaoEncontrado> naoEncontrados) {
+        @Override
+        public String toString() {
+            return "Montagem[...]";
         }
     }
 
@@ -60,6 +70,7 @@ public final class ContextoDoAgente {
     private final UUID alunoContextoId;
     private final String textoDoTurno;
     private Previa previa;
+    private Montagem montagem;
     private final ReferenciasDoTurno referencias = new ReferenciasDoTurno();
     private boolean somenteConsulta;
 
@@ -122,6 +133,24 @@ public final class ContextoDoAgente {
 
     void previa(Previa p) {
         this.previa = p;
+    }
+
+    public Montagem montagem() {
+        return montagem;
+    }
+
+    void montagem(Montagem m) {
+        this.montagem = m;
+    }
+
+    /** Há uma proposta (alteração ou plano novo) para virar cartão. */
+    public boolean temPrevia() {
+        return previa != null || montagem != null;
+    }
+
+    /** As fontes cujos trechos foram ao provedor nesta mensagem. */
+    public List<UUID> fontesEnviadas() {
+        return citaveis.values().stream().map(Citavel::fonteId).distinct().toList();
     }
 
     public UUID alunoContextoId() {

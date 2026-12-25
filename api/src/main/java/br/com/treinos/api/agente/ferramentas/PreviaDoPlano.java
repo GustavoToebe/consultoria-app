@@ -45,7 +45,7 @@ class PreviaDoPlano {
         UUID alunoId = ctx.alunoContextoId();
         UUID planoId = Dados.uuid(entrada, "planoId");
         ContextoDoAgente.Previa p = ctx.previa();
-        if (p != null && !p.planoId().equals(planoId)) {
+        if (ctx.montagem() != null || (p != null && !p.planoId().equals(planoId))) {
             throw new ErroDaFerramenta("Preparo alteração de um plano por mensagem. Este ficou de fora: peça em outra mensagem.");
         }
         if (p == null) {

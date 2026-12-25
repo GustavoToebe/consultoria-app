@@ -363,10 +363,10 @@ public class AgenteService {
             resultado = AgenteMensagem.Resultado.SEM_RESPOSTA;
         } else if (resultado == AgenteMensagem.Resultado.RESPONDIDA) {
             // sem os números: "frase. [1] Outra" não pode virar uma frase só
-            bloqueio = ValidadorDaResposta.motivoDoBloqueio(NUMERO_DE_CITACAO.matcher(entregue).replaceAll(""), texto, ctx.previa() != null);
+            bloqueio = ValidadorDaResposta.motivoDoBloqueio(NUMERO_DE_CITACAO.matcher(entregue).replaceAll(""), texto, ctx.temPrevia());
             if (bloqueio != null) {
                 // a prévia é montada e conferida à parte: bloquear o texto não a perde
-                entregue = ctx.previa() != null ? TEXTO_BLOQUEADA_COM_PREVIA
+                entregue = ctx.temPrevia() ? TEXTO_BLOQUEADA_COM_PREVIA
                         : bloqueio == ValidadorDaResposta.Motivo.FALSA_GRAVACAO ? TEXTO_NADA_GRAVADO : TEXTO_BLOQUEADA;
                 resultado = AgenteMensagem.Resultado.BLOQUEADA;
             }
@@ -377,9 +377,12 @@ public class AgenteService {
         if (resultado == AgenteMensagem.Resultado.ABUSO) tratarAbuso(conversaId, usuarioId);
         boolean respondida = resultado == AgenteMensagem.Resultado.RESPONDIDA || resultado == AgenteMensagem.Resultado.BLOQUEADA;
         PropostaDoPlano proposta = null;
-        if (respondida && ctx.previa() != null) {
+        if (respondida && ctx.temPrevia()) {
             try {
-                proposta = propostas.criar(conversaId, turno.mensagemDoAssistenteId(), usuarioId, ctx.previa(), ctx.consideracoes());
+                proposta = ctx.previa() != null
+                        ? propostas.criar(conversaId, turno.mensagemDoAssistenteId(), usuarioId, ctx.previa(), ctx.consideracoes())
+                        : propostas.criarNovo(conversaId, turno.mensagemDoAssistenteId(), usuarioId, ctx.montagem(), ctx.fontesEnviadas(),
+                                ctx.consideracoes());
             } catch (RuntimeException e) {
                 LOG.warn("Falha ao gravar a proposta: {}", e.getClass().getSimpleName()); // só a classe: a mensagem pode ter dado
                 entregue = TEXTO_SEM_PROPOSTA; // já cobrado: a resposta não pode anunciar um cartão que não existe

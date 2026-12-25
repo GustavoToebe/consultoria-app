@@ -559,7 +559,9 @@ class ArquiteturaTest {
             "PlanoDietaService.listar", "PlanoTreinoService.listar", "RascunhosDoAgente.lerDieta", "RascunhosDoAgente.lerTreino",
             "RetornosService.pendentes", "SatisfacaoPainelService.painel", "SessaoConcluidaService.doAluno",
             "LesaoService.listarParaOAssistente", "AtualizacaoService.enviadasParaOAssistente",
-            "TreinosConcluidosService.frequencia");
+            "TreinosConcluidosService.frequencia",
+            // plano novo: a metodologia padrão da consultoria e a normalização pura de texto (sem banco)
+            "ReceitaService.metodologiaPadrao", "MemoriaDoAgente.normalizar");
 
     @Test
     void ferramentaDoAssistenteNaoGrava() {
@@ -580,6 +582,9 @@ class ArquiteturaTest {
         classes().that().resideInAPackage("br.com.treinos.api.agente..").and().doNotHaveSimpleName("RascunhosDoAgente")
                 .should(naoChamar("salvar rascunho de plano", (dono, metodo) -> metodo.equals("salvarRascunho")))
                 .check(codigo);
+        classes().that().resideInAPackage("br.com.treinos.api.agente..").and().doNotHaveSimpleName("RascunhosDoAgente")
+                .should(naoChamar("arquivar plano", (dono, metodo) -> "PlanoServiceBase.excluir".equals(dono.getSimpleName() + "." + metodo)))
+                .check(codigo);
     }
 
     /** Vale para chamadas: o Financeiro é lido (nunca alterado) pela ferramenta {@code ver_financeiro}. */
@@ -588,6 +593,8 @@ class ArquiteturaTest {
         classes().that().resideInAPackage("br.com.treinos.api.agente..")
                 .should(naoChamar("publicar, excluir ou mexer em cobrança, acesso ou equipe", (dono, metodo) -> {
                     if (dono.getPackageName().startsWith("br.com.treinos.api.agente")) return false;
+                    // o Desfazer do plano novo (clique da pessoa) arquiva o rascunho que a própria proposta criou
+                    if ("PlanoServiceBase.excluir".equals(dono.getSimpleName() + "." + metodo)) return false;
                     if (metodo.matches("(publicar|excluir|apagar|delete|remover|arquivar|desativar|reativar|inativar|convidar).*")) return true;
                     if (dono.getPackageName().startsWith("br.com.treinos.api.equipe")) {
                         // ler quem pede e o que ele pode

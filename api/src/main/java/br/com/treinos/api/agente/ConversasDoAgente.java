@@ -185,7 +185,7 @@ public class ConversasDoAgente {
         if (semCusto) creditos.devolver(aberta);
         else cobrado = creditos.liquidar(aberta, custoEmCreditos);
         AgenteMensagem.Modo modo = resultado == AgenteMensagem.Resultado.FORA || resultado == AgenteMensagem.Resultado.ABUSO
-                ? AgenteMensagem.Modo.FORA : ctx.previa() != null ? AgenteMensagem.Modo.PROPOR
+                ? AgenteMensagem.Modo.FORA : ctx.temPrevia() ? AgenteMensagem.Modo.PROPOR
                 : ctx.operacoes().equals(Set.of(OperacaoDoAgente.BUSCAR_AJUDA)) ? AgenteMensagem.Modo.AJUDA : AgenteMensagem.Modo.CONSULTA;
         if (m != null) {
             m.concluir(texto, (int) cobrado,

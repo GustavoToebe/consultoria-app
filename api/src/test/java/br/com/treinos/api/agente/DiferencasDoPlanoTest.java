@@ -61,7 +61,7 @@ class DiferencasDoPlanoTest {
 
     @Test
     void mudancaQueNaoApareceNasDiferencasERecusada() {
-        var servico = new PropostasDoAgente(null, null, null, null, null, null, null, null, null, null, null, null, null);
+        var servico = new PropostasDoAgente(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
         JsonNode antes = no("{'sessoes':[{'uid':'s','nome':'A','exercicios':[{'uid':'e','nome':'X'}]}]}");
         JsonNode escondida = no("{'sessoes':[{'uid':'s','nome':'A','exercicios':[{'uid':'e','nome':'X','grupoUid':'g'}]}]}");
         JsonNode soVazios = no("{'sessoes':[{'uid':'s','nome':'A','exercicios':[{'uid':'e','nome':'X','alternativas':[],'equipamento':null}]}]}");

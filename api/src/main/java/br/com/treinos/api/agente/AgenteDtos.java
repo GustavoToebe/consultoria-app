@@ -1,7 +1,11 @@
 package br.com.treinos.api.agente;
 
 import br.com.treinos.api.agente.identidade.Secao;
+import br.com.treinos.api.dieta.ConteudoDieta;
+import br.com.treinos.api.treino.ConteudoTreino;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.time.Instant;
@@ -64,14 +68,60 @@ public final class AgenteDtos {
         }
     }
 
+    /** Item da biblioteca parecido com o que não foi achado. */
+    public record Candidato(UUID id, String nome) {
+    }
+
+    /**
+     * Exercício ou alimento do plano novo que não casou com a biblioteca. {@code uid}: o do item no conteúdo; {@code onde}: a sessão
+     * ou a refeição; {@code nome}: o que o assistente escreveu.
+     */
+    public record NaoEncontrado(UUID uid, String onde, String nome, List<Candidato> candidatos) {
+        @Override
+        public String toString() {
+            return "NaoEncontrado[...]";
+        }
+    }
+
+    public record FonteUsada(UUID id, String nome) {
+        @Override
+        public String toString() {
+            return "FonteUsada[...]";
+        }
+    }
+
+    /**
+     * O plano novo inteiro da prévia: {@code treino} ou {@code dieta}, conforme o tipo, no formato do rascunho; o "Por que assim", as
+     * fontes que foram consultadas e o que falta escolher (vazio = pode aplicar).
+     */
+    public record PlanoNovo(ConteudoTreino treino, ConteudoDieta dieta, List<String> porQue, List<FonteUsada> fontes,
+                            List<NaoEncontrado> naoEncontrados) {
+        @Override
+        public String toString() {
+            return "PlanoNovo[...]";
+        }
+    }
+
+    /** A escolha de um item não encontrado; {@code bibliotecaId} nulo = tirar o item do plano. */
+    public record Escolha(@NotNull UUID uid, UUID bibliotecaId) {
+    }
+
+    public record Escolhas(@NotNull @Size(min = 1, max = 200) List<@Valid @NotNull Escolha> escolhas) {
+    }
+
+    /** Só no plano novo: a pasta do aluno que recebe o rascunho; nula = a pasta aberta mais nova. */
+    public record ConfirmarProposta(UUID pastaId) {
+    }
+
     /**
      * Prévia do que o assistente quer mudar no rascunho de um plano; nada muda sem a confirmação da pessoa. {@code tipo}: TREINO ou
      * DIETA. {@code situacao}: ABERTA, APLICADA, RECUSADA, VENCIDA ou CONFLITO (o plano mudou depois da prévia). Aplicada, leva o id
-     * da alteração, para o Desfazer.
+     * da alteração, para o Desfazer. {@code novo} preenchido = plano novo: não há diferenças e {@code planoId} só existe depois de
+     * aplicado.
      */
     public record PropostaDoPlano(UUID id, String tipo, UUID planoId, UUID alunoId, String aluno, String plano,
                                   List<Diferenca> diferencas, List<Consideracao> consideracoes, String situacao, Instant expiraEm,
-                                  UUID alteracaoId, boolean desfeita) {
+                                  UUID alteracaoId, boolean desfeita, PlanoNovo novo) {
         @Override
         public String toString() {
             return "PropostaDoPlano[...]";

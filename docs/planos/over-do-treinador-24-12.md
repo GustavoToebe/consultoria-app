@@ -131,7 +131,7 @@ Com 1.000 créditos cabem de 5 a 10 planos novos por mês. São estimativas; a p
 - [ ] 1. A1 Fontes: tabelas, envio, leitura, ocultação, tela — commit/run: —
 - [x] 2. A2 Respostas com citação e os 30 casos — commit/run: 3b4d0e135, 949f41883, 9fc48eccf (PR #553; falta testar com o modelo real)
 - [ ] 3. A3 Como eu trabalho, Começo rápido e O que o Over percebeu — commit/run: — (servidor pronto na branch `over-como-eu-trabalho`, sem commit; tela pronta em 24/12 na mesma pasta, sem commit; prova: `dominio/comoEuTrabalho.test.ts` e `e2e/como-eu-trabalho.spec.ts`)
-- [ ] 4. A4 Montar treino e dieta com prévia — commit/run: —
+- [ ] 4. A4 Montar treino e dieta com prévia — commit/run: — (servidor pronto na branch `over-montar-plano`, sem commit; faltam a tela, a Ajuda e o teste com o modelo real; contrato em `seguranca-over.md`; prova: `AgentePlanoNovoIntegrationTest`)
 
 Uma entrega por branch, cada uma útil sozinha. Em toda entrega: testes com provedor simulado e dados fictícios (duas consultorias, sem
 permissão, instrução maliciosa, CPF e nome de aluno, "clara de ovo" com uma aluna Clara, ilegível, sem créditos, falha do provedor,

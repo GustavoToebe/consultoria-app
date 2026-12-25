@@ -65,6 +65,11 @@ public enum OperacaoDoAgente {
             "ATUALIZACAO_LER", "ALUNO_SENSIVEL_LER"),
     ANOTAR_O_QUE_LEVEI_EM_CONTA("anotar_o_que_levei_em_conta", PROPOSTA, ALUNO_DA_CONVERSA, GERAL, null, "ALUNO_LER"),
 
+    // plano novo (A4): só monta a prévia; aplicar cria um rascunho, com as permissões do editor
+    MONTAR_PLANO_TREINO("montar_plano_treino", PROPOSTA, ALUNO_DA_CONVERSA, GERAL, null,
+            "ALUNO_LER", "TREINO_LER", "TREINO_ALTERAR", "BIBLIOTECA_LER"),
+    MONTAR_PLANO_DIETA("montar_plano_dieta", PROPOSTA, ALUNO_DA_CONVERSA, SAUDE, null,
+            "ALUNO_LER", "DIETA_LER", "DIETA_ALTERAR", "BIBLIOTECA_LER"),
     SUBSTITUIR_EXERCICIO_TREINO("substituir_exercicio_treino", PROPOSTA, ALUNO_DA_CONVERSA, GERAL, null,
             "ALUNO_LER", "TREINO_LER", "TREINO_ALTERAR", "BIBLIOTECA_LER"),
     ADICIONAR_EXERCICIO_TREINO("adicionar_exercicio_treino", PROPOSTA, ALUNO_DA_CONVERSA, GERAL, null,
