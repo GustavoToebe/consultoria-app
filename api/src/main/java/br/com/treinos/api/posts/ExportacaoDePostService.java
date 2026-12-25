@@ -11,6 +11,7 @@ import br.com.treinos.api.auth.LimiteTentativas;
 import br.com.treinos.api.consultoria.Consultoria;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.consultoria.LogoRepositorio;
+import br.com.treinos.api.posts.DocumentoDoPost.Estilo;
 import br.com.treinos.api.posts.DocumentoDoPost.Foco;
 import br.com.treinos.api.posts.DocumentoDoPost.Pagina;
 import br.com.treinos.api.security.UsuarioAutenticado;
@@ -26,6 +27,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -58,7 +60,8 @@ public class ExportacaoDePostService {
         }
     }
 
-    private record Preparo(DocumentoDoPost documento, String legenda, String nomeDaMarca, LogoRepositorio.Logo logo) {
+    private record Preparo(DocumentoDoPost documento, String legenda, String nomeDaMarca, LogoRepositorio.Logo logo,
+                           LogoRepositorio.Logo logoEscura) {
     }
 
     private final PostEditorialRepository posts;
@@ -97,10 +100,18 @@ public class ExportacaoDePostService {
 
     private Arquivo arquivo(UUID id, Preparo p, List<FormatoDaArte> formatos) {
         List<Pagina> paginas = p.documento().paginas();
-        BufferedImage logo = p.logo() == null ? null : FotoDaArte.decodificar(p.logo().bytes(), List.of());
+        Logos logos = new Logos(decodificar(p.logo()), decodificar(p.logoEscura()));
         return paginas.size() == 1 && formatos.size() == 1
-                ? new Arquivo(desenhar(id, p, paginas.getFirst(), formatos, logo).getFirst(), "01.jpg")
-                : new Arquivo(zip(id, p, formatos, logo), "post.zip");
+                ? new Arquivo(desenhar(id, p, paginas.getFirst(), formatos, logos).getFirst(), "01.jpg")
+                : new Arquivo(zip(id, p, formatos, logos), "post.zip");
+    }
+
+    /** A logo de sempre e a de fundo escuro, já decodificadas; nulas quando a consultoria não tem. */
+    private record Logos(BufferedImage clara, BufferedImage escura) {
+    }
+
+    private static BufferedImage decodificar(LogoRepositorio.Logo logo) {
+        return logo == null ? null : FotoDaArte.decodificar(logo.bytes(), List.of());
     }
 
     private Preparo preparar(UUID id) {
@@ -108,18 +119,29 @@ public class ExportacaoDePostService {
         DocumentoDoPost documento = servico.documento(post);
         Consultoria marca = consultorias.findById(TenantContext.get())
                 .orElseThrow(() -> new NaoEncontradoException("Consultoria não encontrada."));
+        // No "Post de texto" a logo faz o papel da foto, mesmo sem a marca no pé.
+        boolean comLogo = documento.comMarca() || documento.estilo() == Estilo.TEXTO;
         return new Preparo(documento, post.getLegenda(), marca.getNome(),
-                documento.comMarca() ? logos.ler(TenantContext.get()).orElse(null) : null);
+                comLogo ? logos.ler(TenantContext.get()).orElse(null) : null,
+                comLogo ? logos.lerEscura(TenantContext.get()).orElse(null) : null);
     }
 
-    /** Uma página em cada formato: a foto é lida e decodificada uma vez, e só ela fica na memória. */
-    private List<byte[]> desenhar(UUID id, Preparo p, Pagina pagina, List<FormatoDaArte> formatos, BufferedImage logo) {
+    /** Uma página em cada formato: cada foto é lida e decodificada uma vez, e só as da página ficam na memória. */
+    private List<byte[]> desenhar(UUID id, Preparo p, Pagina pagina, List<FormatoDaArte> formatos, Logos doPost) {
+        BufferedImage logo = doPost.escura() != null && ArteDoPost.logoEscura(p.documento(), pagina) ? doPost.escura() : doPost.clara();
         List<Arte> artes = formatos.stream()
                 .map(f -> ArteDoPost.montar(p.documento(), pagina, f, p.nomeDaMarca(), logo != null)).toList();
-        List<Retangulo> lugares = artes.stream().flatMap(a -> a.lugaresDasFotos().stream()).toList();
-        List<FotoDaArte> fotos = lugares.isEmpty() ? List.of()
-                : List.of(FotoDaArte.preparar(servico.lerImagem(id, pagina.imagemId()), lugares, enquadramento(pagina.foco())));
+        // Na ordem dos índices de ArteDoPost; a que a página não usa fica nula.
+        List<FotoDaArte> fotos = Arrays.asList(
+                foto(id, artes, ArteDoPost.FOTO_DA_PAGINA, pagina.imagemId(), enquadramento(pagina.foco())),
+                foto(id, artes, ArteDoPost.FOTO_DO_AUTOR, p.documento().autor().imagemId(), enquadramento(Foco.CENTRO)));
         return artes.stream().map(a -> RenderizadorDeArte.jpeg(a, fotos, logo)).toList();
+    }
+
+    private FotoDaArte foto(UUID id, List<Arte> artes, int indice, UUID imagemId, FotoDaArte.Enquadramento enquadramento) {
+        List<Retangulo> lugares = artes.stream().flatMap(a -> a.elementos().stream())
+                .filter(e -> e instanceof Arte.Foto f && f.indice() == indice).map(Arte.Elemento::lugar).toList();
+        return lugares.isEmpty() ? null : FotoDaArte.preparar(servico.lerImagem(id, imagemId), lugares, enquadramento);
     }
 
     /** Cobre o quadro sem zoom; o foco encosta a imagem numa das bordas. */
@@ -129,12 +151,12 @@ public class ExportacaoDePostService {
         return new FotoDaArte.Enquadramento(1, x, y, 0);
     }
 
-    private byte[] zip(UUID id, Preparo p, List<FormatoDaArte> formatos, BufferedImage logo) {
+    private byte[] zip(UUID id, Preparo p, List<FormatoDaArte> formatos, Logos logos) {
         ByteArrayOutputStream saida = new ByteArrayOutputStream();
         try (ZipOutputStream zip = new ZipOutputStream(saida)) {
             List<Pagina> paginas = p.documento().paginas();
             for (int i = 0; i < paginas.size(); i++) {
-                List<byte[]> imagens = desenhar(id, p, paginas.get(i), formatos, logo);
+                List<byte[]> imagens = desenhar(id, p, paginas.get(i), formatos, logos);
                 String nome = String.format(Locale.ROOT, "%02d.jpg", i + 1);
                 for (int f = 0; f < formatos.size(); f++) {
                     gravar(zip, formatos.size() == 1 ? nome : formatos.get(f).pasta() + "/" + nome, imagens.get(f));
@@ -161,6 +183,9 @@ public class ExportacaoDePostService {
         List<String> partes = new ArrayList<>();
         if (p.legenda() != null) {
             partes.add(p.legenda());
+        }
+        if (!p.documento().hashtags().isEmpty()) {
+            partes.add("#" + String.join(" #", p.documento().hashtags()));
         }
         List<Pagina> paginas = p.documento().paginas();
         for (int i = 0; i < paginas.size(); i++) {

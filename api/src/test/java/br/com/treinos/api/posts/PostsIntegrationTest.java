@@ -180,6 +180,115 @@ class PostsIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void estiloTiposEHashtagsVoltamComoForamEOsLimitesValem() throws Exception {
+        // Sem os campos novos, o padrão.
+        String id = criar(admin).get("id").asString();
+        JsonNode padrao = api.get("/posts/" + id, admin, 200).get("documento");
+        assertThat(padrao.get("estilo").asString()).isEqualTo("MINIMALISTA");
+        assertThat(padrao.get("tamanhoDaMarca").asString()).isEqualTo("MEDIA");
+        assertThat(padrao.at("/paginas/0/tipo").asString()).isEqualTo("TEXTO");
+
+        Map<String, Object> lista = pagina("Lista", "LISO", null);
+        lista.put("tipo", "LISTA");
+        lista.put("itens", List.of("  Primeiro  ", " ", "Segundo"));
+        Map<String, Object> mito = pagina("Mito", "DESTAQUE", null);
+        mito.put("tipo", "MITO_REALIDADE");
+        mito.put("colunas", List.of(Map.of("titulo", "", "itens", List.of("Um")), Map.of("titulo", "Na prática", "itens", List.of("Outro"))));
+        Map<String, Object> documento = documento(List.of(lista, mito));
+        documento.put("hashtags", List.of("#rotina", "organização", ""));
+        api.put("/posts/" + id, admin, comDocumento(documento, 0L), 200);
+        JsonNode lido = api.get("/posts/" + id, admin, 200).get("documento");
+        assertThat(lido.get("estilo").asString()).isEqualTo("IMPACTO");
+        assertThat(lido.at("/paginas/0/itens").toString()).isEqualTo("[\"Primeiro\",\"Segundo\"]");
+        assertThat(lido.at("/paginas/1/colunas/1/titulo").asString()).isEqualTo("Na prática");
+        assertThat(lido.get("hashtags").toString()).isEqualTo("[\"rotina\",\"organização\"]");
+        Map<String, byte[]> zip = abrirZip(exportar(id, admin, "QUADRADO"));
+        assertThat(new String(zip.get("legenda.txt"), StandardCharsets.UTF_8)).contains("#rotina #organização");
+
+        for (Map.Entry<String, Object> ruim : Map.<String, Object>of(
+                "itens", java.util.Collections.nCopies(7, "Item"),
+                "colunas", List.of(Map.of("titulo", "Só uma", "itens", List.of()))).entrySet()) {
+            Map<String, Object> p = pagina("x", "LISO", null);
+            p.put(ruim.getKey(), ruim.getValue());
+            assertThat(api.post("/posts", admin, comDocumento(documento(List.of(p)), null), 422).get("codigo").asString())
+                    .as(ruim.getKey()).isEqualTo("POST_INVALIDO");
+        }
+        Map<String, Object> seis = documento(List.of(pagina("x", "LISO", null)));
+        seis.put("hashtags", java.util.Collections.nCopies(6, "a"));
+        api.post("/posts", admin, comDocumento(seis, null), 422);
+        seis.put("hashtags", List.of("duas palavras"));
+        api.post("/posts", admin, comDocumento(seis, null), 422);
+    }
+
+    @Test
+    void postDeTextoUsaAFotoDoProprioPostEASegundaLogoEntraNoFundoEscuro() throws Exception {
+        String id = criar(admin).get("id").asString();
+        String foto = enviarImagem(id, admin, FotosDeTeste.jpeg(Color.GREEN), 200).get("id").asString();
+        Map<String, Object> documento = documento(List.of(pagina("Título", "LISO", null)));
+        documento.put("estilo", "TEXTO");
+        documento.put("autor", Map.of("nome", "Pessoa Fictícia", "arroba", "@pessoa.ficticia", "imagemId", foto));
+        api.put("/posts/" + id, admin, comDocumento(documento, 0L), 200);
+        assertThat(api.get("/posts/" + id, admin, 200).at("/documento/autor/arroba").asString()).isEqualTo("pessoa.ficticia");
+        // O avatar é um círculo de 112 px em x = 100: procura o verde da foto nessa coluna.
+        assertThat(temCor(imagem(exportar(id, admin, "QUADRADO")), 156, Color.GREEN)).isTrue();
+
+        // A imagem de outro post não entra, nem de outra consultoria.
+        JsonNode vizinho = api.novoTreinador();
+        api.post("/posts", vizinho, comDocumento(documento, null), 422);
+
+        enviarLogo("", Color.RED);
+        JsonNode marca = enviarLogo("?escura=true", Color.BLUE);
+        assertThat(marca.get("logoEscuraUrl").asString()).endsWith("&escura=true");
+        documento.put("autor", Map.of("nome", "", "arroba", ""));
+        api.put("/posts/" + id, admin, comDocumento(documento, 1L), 200);
+        assertThat(temCor(imagem(exportar(id, admin, "QUADRADO")), 156, Color.BLUE)).isTrue();
+        mvc.perform(get("/publico/marcas/" + marca.get("id").asString() + "/logo?escura=true")).andExpect(status().isOk());
+
+        api.delete("/consultoria/marca/logo?escura=true", admin, 200);
+        assertThat(temCor(imagem(exportar(id, admin, "QUADRADO")), 156, Color.RED)).isTrue();
+        assertThat(api.get("/consultoria", admin, 200).at("/marca/logoUrl").isNull()).isFalse();
+        mvc.perform(get("/publico/marcas/" + marca.get("id").asString() + "/logo?escura=true")).andExpect(status().isNotFound());
+    }
+
+    private JsonNode enviarLogo(String consulta, Color cor) throws Exception {
+        BufferedImage quadrado = new BufferedImage(64, 64, BufferedImage.TYPE_INT_RGB);
+        java.awt.Graphics2D g = quadrado.createGraphics();
+        g.setColor(cor);
+        g.fillRect(0, 0, 64, 64);
+        g.dispose();
+        java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
+        ImageIO.write(quadrado, "png", png);
+        return api.ler(mvc.perform(multipart(org.springframework.http.HttpMethod.PUT, "/consultoria/marca/logo" + consulta)
+                .file(new MockMultipartFile("arquivo", "logo.png", "image/png", png.toByteArray()))
+                .header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(admin))).andExpect(status().isOk()).andReturn());
+    }
+
+    /** Se a cor aparece em alguma linha desta coluna. */
+    private static boolean temCor(BufferedImage img, int x, Color esperada) {
+        for (int y = 0; y < img.getHeight(); y++) {
+            Color c = new Color(img.getRGB(x, y));
+            if (Math.abs(c.getRed() - esperada.getRed()) + Math.abs(c.getGreen() - esperada.getGreen())
+                    + Math.abs(c.getBlue() - esperada.getBlue()) < 30) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static Map<String, Object> documento(List<Map<String, Object>> paginas) {
+        Map<String, Object> d = new HashMap<>(Map.of("estilo", "IMPACTO", "formato", "FEED", "fonte", "PADRAO",
+                "cores", Map.of("fundo", "#111318", "texto", "#FFFFFF", "destaque", "#C8102E"), "comMarca", false));
+        d.put("paginas", paginas);
+        return d;
+    }
+
+    private static Map<String, Object> comDocumento(Map<String, Object> documento, Long versao) {
+        Map<String, Object> r = corpo("#111318", "#C8102E", List.of(), versao);
+        r.put("documento", documento);
+        return r;
+    }
+
+    @Test
     void outraConsultoriaNaoVeNemMexe() throws Exception {
         String id = criar(admin).get("id").asString();
         String foto = enviarImagem(id, admin, FotosDeTeste.jpeg(Color.GREEN), 200).get("id").asString();

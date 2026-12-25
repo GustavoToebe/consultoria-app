@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
-import type { DocumentoDoPost, FocoDaImagem, PaginaDoPost } from '../../api/posts';
-import { LIMITES_DO_POST, textoDoProblema, type ProblemaDaPagina } from '../../dominio/post';
+import type { ColunaDaPagina, DocumentoDoPost, FocoDaImagem, PaginaDoPost, PosicaoDoTexto, TipoDePagina } from '../../api/posts';
+import { CAMPOS_DO_TIPO, colunasDaPagina, LIMITES_DO_POST, posicoesDoTexto, textoDoProblema, TIPOS_DE_PAGINA, type ProblemaDaPagina } from '../../dominio/post';
 import { espaco } from '../../tema/tokens';
 import { AreaDeFoto } from '../../ui/AreaDeFoto';
 import { Campo } from '../../ui/Campo';
@@ -10,16 +10,25 @@ import { EscolhaSuspensa } from '../../ui/EscolhaSuspensa';
 import { Alerta } from '../../ui/Estados';
 import { ImagemProtegida } from '../../ui/ImagemProtegida';
 import { SecaoRecolhivel } from '../../ui/SecaoRecolhivel';
+import { ItensDaPagina } from './ItensDaPagina';
 
 const FOCOS: { valor: FocoDaImagem; rotulo: string }[] = [
   { valor: 'CENTRO', rotulo: 'Meio' }, { valor: 'CIMA', rotulo: 'Parte de cima' }, { valor: 'BAIXO', rotulo: 'Parte de baixo' },
   { valor: 'ESQUERDA', rotulo: 'Lado esquerdo' }, { valor: 'DIREITA', rotulo: 'Lado direito' },
 ];
+const POSICOES: Record<PosicaoDoTexto, string> = { TOPO: 'Em cima', MEIO: 'No meio', BASE: 'Embaixo' };
+/** Os campos que mudam de nome com o tipo da página. */
+const ROTULOS: Partial<Record<TipoDePagina, { titulo?: string; texto: string; ajuda?: string }>> = {
+  FRASE: { titulo: 'Frase', texto: 'Quem disse', ajuda: 'Opcional. Sai embaixo da frase.' },
+  CHAMADA_FINAL: { texto: 'O que a pessoa faz agora', ajuda: 'Um convite só, curto. Sai em destaque.' },
+};
+/** O que a arte escreve quando a coluna do Mito x Realidade não tem título. */
+const COLUNAS_DO_MITO = ['Mito', 'Realidade'];
 const LADO = 160;
 
 export interface EnvioDaImagem { enviando: boolean; erro: string | null; tentarDeNovo?: () => void }
 
-/** O que muda só na página aberta: texto, fundo, imagem e texto alternativo. */
+/** O que muda só na página aberta: tipo, textos, fundo, imagem e texto alternativo. */
 export function AbaDaPagina({ documento, indice, problemas, envio, alternativoAberto, baixar, aoMudar, aoAbrirAlternativo, aoEscolherImagem, aoSoltarImagem }: {
   documento: DocumentoDoPost;
   indice: number;
@@ -35,13 +44,23 @@ export function AbaDaPagina({ documento, indice, problemas, envio, alternativoAb
   aoSoltarImagem?: (arquivo: File) => void;
 }) {
   const pagina = documento.paginas[indice];
-  const { imagemId } = pagina;
+  const { imagemId, tipo } = pagina;
+  const campos = CAMPOS_DO_TIPO[tipo];
+  const rotulos = ROTULOS[tipo];
+  const posicoes = posicoesDoTexto(documento, pagina);
   return (
     <View style={estilos.bloco}>
       {problemas.length ? <Alerta tom="atencao" titulo={`Confira a página ${indice + 1}`} texto={problemas.map(textoDoProblema).join('\n')} /> : null}
-      <Campo rotulo="Título da página" valor={pagina.titulo} aoMudar={(titulo) => aoMudar({ titulo })} maxLength={LIMITES_DO_POST.tituloDaPagina} linhas={2} />
-      <Campo rotulo="Texto da página" valor={pagina.texto} aoMudar={(texto) => aoMudar({ texto })} maxLength={LIMITES_DO_POST.textoDaPagina} linhas={4}
-        ajuda={`${pagina.texto.length} de ${LIMITES_DO_POST.textoDaPagina}. Texto curto sai maior na imagem.`} />
+      <EscolhaSuspensa rotulo="Tipo da página" semBusca valor={tipo} opcoes={TIPOS_DE_PAGINA} aoMudar={(novo) => aoMudar({ tipo: novo })} />
+      <Campo rotulo={rotulos?.titulo ?? 'Título da página'} valor={pagina.titulo} aoMudar={(titulo) => aoMudar({ titulo })} maxLength={LIMITES_DO_POST.tituloDaPagina} linhas={2} />
+      {campos.includes('texto') ? (
+        <Campo rotulo={rotulos?.texto ?? 'Texto da página'} valor={pagina.texto} aoMudar={(texto) => aoMudar({ texto })} maxLength={LIMITES_DO_POST.textoDaPagina} linhas={rotulos ? 2 : 4}
+          ajuda={rotulos?.ajuda ?? `${pagina.texto.length} de ${LIMITES_DO_POST.textoDaPagina}. Texto curto sai maior na imagem.`} />
+      ) : null}
+      {campos.includes('itens') ? (
+        <ItensDaPagina rotulo="Itens da lista" itens={pagina.itens} maximo={LIMITES_DO_POST.itensDaLista} tamanho={LIMITES_DO_POST.itemDaLista} aoMudar={(itens) => aoMudar({ itens })} />
+      ) : null}
+      {campos.includes('colunas') ? <Colunas pagina={pagina} aoMudar={(colunas) => aoMudar({ colunas })} /> : null}
       <Escolha rotulo="Fundo" distribuida="larguraToda" valor={pagina.fundo} aoMudar={(fundo) => aoMudar({ fundo })}
         opcoes={[{ valor: 'LISO', rotulo: 'Liso' }, { valor: 'DESTAQUE', rotulo: 'Destaque' }, { valor: 'IMAGEM', rotulo: 'Imagem' }]} />
       {pagina.fundo === 'IMAGEM' ? (
@@ -52,8 +71,8 @@ export function AbaDaPagina({ documento, indice, problemas, envio, alternativoAb
           {imagemId ? <EscolhaSuspensa rotulo="Parte da imagem que aparece" semBusca valor={pagina.foco} opcoes={FOCOS} aoMudar={(foco) => aoMudar({ foco })} /> : null}
         </>
       ) : null}
-      <Escolha rotulo="Posição do texto" distribuida="larguraToda" valor={pagina.posicao} aoMudar={(posicao) => aoMudar({ posicao })}
-        opcoes={[{ valor: 'TOPO', rotulo: 'Em cima' }, { valor: 'MEIO', rotulo: 'No meio' }, { valor: 'BASE', rotulo: 'Embaixo' }]} />
+      <Escolha rotulo="Posição do texto" distribuida="larguraToda" valor={posicoes.atual} aoMudar={(posicao) => aoMudar({ posicao })}
+        opcoes={posicoes.opcoes.map((valor) => ({ valor, rotulo: POSICOES[valor] }))} />
       <SecaoRecolhivel titulo="Texto alternativo" resumo={pagina.textoAlternativo.trim() || 'Vazio'} aberta={alternativoAberto} aoMudar={aoAbrirAlternativo}>
         <Campo rotulo="Texto alternativo da página" rotuloOculto valor={pagina.textoAlternativo} aoMudar={(textoAlternativo) => aoMudar({ textoAlternativo })} linhas={3} maxLength={LIMITES_DO_POST.textoAlternativo}
           ajuda="Descreve a imagem para quem usa leitor de tela. Cole na rede social ao publicar." />
@@ -62,4 +81,21 @@ export function AbaDaPagina({ documento, indice, problemas, envio, alternativoAb
   );
 }
 
-const estilos = StyleSheet.create({ bloco: { gap: espaco(2.5) } });
+/** Os dois lados, um embaixo do outro: o título é opcional no Mito x Realidade, que já traz os nomes. */
+function Colunas({ pagina, aoMudar }: { pagina: PaginaDoPost; aoMudar: (colunas: ColunaDaPagina[]) => void }) {
+  const colunas = colunasDaPagina(pagina);
+  const mudar = (i: number, mudanca: Partial<ColunaDaPagina>) => aoMudar(colunas.map((c, j) => (j === i ? { ...c, ...mudanca } : c)));
+  return colunas.map((coluna, i) => {
+    const padrao = pagina.tipo === 'MITO_REALIDADE' ? COLUNAS_DO_MITO[i] : '';
+    const lado = i === 0 ? 'primeira' : 'segunda';
+    return (
+      <View key={lado} style={estilos.coluna}>
+        <Campo rotulo={`Título da ${lado} coluna`} valor={coluna.titulo} aoMudar={(titulo) => mudar(i, { titulo })} maxLength={LIMITES_DO_POST.tituloDaColuna}
+          ajuda={padrao && !coluna.titulo.trim() ? `Vazio, sai “${padrao}”.` : undefined} />
+        <ItensDaPagina rotulo={`Itens da ${lado} coluna`} itens={coluna.itens} maximo={LIMITES_DO_POST.itensDaColuna} tamanho={LIMITES_DO_POST.itemDaColuna} aoMudar={(itens) => mudar(i, { itens })} />
+      </View>
+    );
+  });
+}
+
+const estilos = StyleSheet.create({ bloco: { gap: espaco(2.5) }, coluna: { gap: espaco(1.5) } });
