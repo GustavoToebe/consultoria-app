@@ -2932,11 +2932,25 @@ export interface DiferencaDoPlano {
 }
 /** `VENCIDA` e `CONFLITO` (o plano mudou depois da prévia) não dão mais para aplicar. */
 export type SituacaoDaProposta = 'ABERTA' | 'APLICADA' | 'RECUSADA' | 'VENCIDA' | 'CONFLITO';
+/** O plano novo inteiro que o assistente montou. Só o conteúdo do tipo da proposta vem; campo nulo pode não vir. */
+export interface PlanoNovo {
+  treino?: ConteudoTreino | null;
+  dieta?: ConteudoDieta | null;
+  porQue: string[];
+  fontes: { id: string; nome: string }[];
+  /** Está no conteúdo com o mesmo `uid` e sem o id da biblioteca; a pessoa escolhe ou tira antes de aplicar. */
+  naoEncontrados: ItemNaoEncontrado[];
+}
+export interface ItemNaoEncontrado { uid: string; onde: string; nome: string; candidatos: { id: string; nome: string }[] }
+/** `bibliotecaId` nulo = tirar o item do plano. */
+export interface EscolhaDoItem { uid: string; bibliotecaId: string | null }
+
 /** Alteração no rascunho que o assistente propôs (`docs/planos/seguranca-over.md`): nada muda antes de a pessoa aplicar. */
 export interface PropostaDoPlano {
   id: string;
   tipo: 'TREINO' | 'DIETA';
-  planoId: string;
+  /** No plano novo, só depois de aplicar. */
+  planoId?: string | null;
   alunoId: string;
   aluno: string;
   plano: string;
@@ -2948,6 +2962,8 @@ export interface PropostaDoPlano {
   /** Depois de aplicada: o registro que o Desfazer usa. */
   alteracaoId: string | null;
   desfeita: boolean;
+  /** Só na proposta de plano novo, que não tem `diferencas`. */
+  novo?: PlanoNovo | null;
 }
 
 export interface SaldoDoAgente {

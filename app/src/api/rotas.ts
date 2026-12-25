@@ -3725,6 +3725,9 @@ export const propostaDoAgente = (id: string) =>
   requisicao<import("./tipos").PropostaDoPlano>(`/agente/propostas/${seg(id)}`);
 export const confirmarPropostaDoAgente = (id: string) =>
   requisicao<import("./tipos").PropostaDoPlano>(`/agente/propostas/${seg(id)}/confirmar`, { metodo: "POST", semRepetir: true });
+/** Plano novo: o que a pessoa escolheu para cada item não encontrado na biblioteca (de 1 a 200). */
+export const escolherNaPropostaDoAgente = (id: string, escolhas: import("./tipos").EscolhaDoItem[]) =>
+  requisicao<import("./tipos").PropostaDoPlano>(`/agente/propostas/${seg(id)}/escolhas`, { metodo: "POST", corpo: { escolhas }, semRepetir: true });
 export const recusarPropostaDoAgente = (id: string) =>
   requisicao<import("./tipos").PropostaDoPlano>(`/agente/propostas/${seg(id)}/recusar`, { metodo: "POST", semRepetir: true });
 

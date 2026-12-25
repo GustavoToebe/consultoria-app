@@ -13,11 +13,11 @@ import { FOLGA_DO_BALAO } from '../../dominio/balaoDoAgente';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { anunciar } from '../../ui/arrasteNaWeb';
 import { useAviso } from '../../ui/Aviso';
-import { useCarregarDaSessao } from '../../ui/cacheDaSessao';
+import { esquecerDaSessao, useCarregarDaSessao } from '../../ui/cacheDaSessao';
 import { codigoApi, textoDoErro } from '../../ui/erros';
 import { FolgaDoBalao } from '../../ui/Flutuante';
 import { useCarregar } from '../../ui/useCarregar';
-import { buscarPlanoNaSessao, chaveDoAluno, chaveDoPlano } from '../plano/cacheDosPlanos';
+import { buscarPlanoNaSessao, chaveDoAluno, chaveDoPlano, relerListas } from '../plano/cacheDosPlanos';
 import { ContextoDoAgente, focarGatilho, focarNaConversa, idDoGrupo, useAgente, type Agente, type PassoDoComeco } from './agente';
 import { CamadaDoAgente } from './CamadaDoAgente';
 import { ColunaDoAgente, FolhaDoAgente } from './PainelDoAgente';
@@ -131,16 +131,20 @@ function Provedor({ children }: { children: ReactNode }) {
     else AccessibilityInfo.announceForAccessibility(`Assistente: ${texto}`);
   };
 
-  const mostrarNoEditor = async (mudados: readonly Pick<PropostaDoPlano, 'tipo' | 'planoId'>[]) => {
-    for (const a of mudados) {
-      // Falhar ao reler não desfaz nada: o editor segue com o que tinha e salvar cai no conflito de sempre.
-      const ok = await relerRascunho(tipoDoPlano(a), a.planoId).catch(() => false);
-      setForaDoEditor((s) => {
-        const novo = new Set(s);
-        if (ok) novo.delete(a.planoId); else novo.add(a.planoId);
-        return novo;
-      });
+  const mostrarNoEditor = async (a: Pick<PropostaDoPlano, 'tipo' | 'alunoId' | 'desfeita' | 'novo'>, planoId: string) => {
+    if (a.novo) {
+      // O rascunho nasceu (ou foi arquivado, ao desfazer): quem muda são as listas de planos do aluno.
+      if (a.desfeita) esquecerDaSessao(chaveDoPlano(tipoDoPlano(a), planoId));
+      relerListas(a.alunoId);
+      return;
     }
+    // Falhar ao reler não desfaz nada: o editor segue com o que tinha e salvar cai no conflito de sempre.
+    const ok = await relerRascunho(tipoDoPlano(a), planoId).catch(() => false);
+    setForaDoEditor((s) => {
+      const novo = new Set(s);
+      if (ok) novo.delete(planoId); else novo.add(planoId);
+      return novo;
+    });
   };
 
   const desligado = () => {
@@ -260,7 +264,7 @@ function Provedor({ children }: { children: ReactNode }) {
 
   const mudarProposta = (nova: PropostaDoPlano) => {
     setMensagens((ms) => ms.map((m) => (m.proposta?.id === nova.id ? { ...m, proposta: nova } : m)));
-    if (nova.situacao === 'APLICADA') void mostrarNoEditor([nova]);
+    if (nova.situacao === 'APLICADA' && nova.planoId) void mostrarNoEditor(nova, nova.planoId);
   };
 
   const resolverCombinado: Agente['resolverCombinado'] = (mensagemId, situacao) => {

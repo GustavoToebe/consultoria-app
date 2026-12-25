@@ -248,7 +248,7 @@ function Resposta({ mensagem: m }: { mensagem: MensagemNaTela }) {
   const agente = useAgente()!;
   const [citacao, setCitacao] = useState<CitacaoDoAgente | null>(null);
   const naoSalvos = useItensDaSessao().filter((i) => i.pendente).map((i) => i.id);
-  const bloqueio = (planoId: string) => (agente.enviando !== null ? ESPERE : naoSalvos.includes(planoId) ? 'Salve ou descarte o que você mudou no editor.' : null);
+  const bloqueio = (planoId: string | null | undefined) => (agente.enviando !== null ? ESPERE : planoId && naoSalvos.includes(planoId) ? 'Salve ou descarte o que você mudou no editor.' : null);
   return (
     <View role="group" aria-label="Resposta do assistente" style={estilos.resposta}>
       <Fala>
