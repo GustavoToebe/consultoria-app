@@ -54,7 +54,10 @@ public final class ProfissionaisDtos {
                                 boolean atendeOnline, boolean atendePresencial, String cidade, String uf, Long precoMensalCentavos,
                                 String avaliacaoInicial, String registroProfissional, LocalDate registroConferidoEm, boolean temFoto,
                                 Instant fotoAtualizadaEm, boolean temWhatsapp, List<PlanoDoPerfil> planos, MarcaDaLoja marca,
-                                String codigoDaLoja, String textoConsentimento) { }
+                                String codigoDaLoja, String textoConsentimento, List<AtendimentoDoPerfil> atendimentos) { }
+
+    /** Um link de reserva ativo do profissional (`/reservar/<codigo>`). */
+    public record AtendimentoDoPerfil(String codigo, String nome, int duracaoMinutos) { }
 
     public record CartaoDoProfissional(String codigo, String nome, String especialidades, boolean atendeOnline, boolean atendePresencial,
                                        String cidade, String uf, Long precoMensalCentavos, LocalDate registroConferidoEm,

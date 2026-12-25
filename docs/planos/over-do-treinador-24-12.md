@@ -51,7 +51,7 @@ Celular: abas no topo, lista em cartões. PC: lista à esquerda, detalhe à dire
    - Cada seção é um texto, um combinado por linha.
    - "Começo rápido": até 8 perguntas com respostas para clicar, todas puláveis.
 3. **O que o Over percebeu**
-   - Cartões com a sugestão, o motivo ("Visto em 14 dos 18 treinos publicados") e Aceitar, Editar, Recusar.
+   - Cartões com a sugestão, o motivo ("Visto em 14 de 18 alunos") e Aceitar, Editar, Recusar.
    - Chave "Sugerir coisas novas".
 4. **No chat**
    - Número de citação no ponto da frase; o toque abre o trecho da fonte.
@@ -80,6 +80,8 @@ Em segundo plano ficam o resumo, as perguntas, as sugestões e a leitura de imag
 - **Medida dos 30 casos:** teste fixo, com material fictício, procurando só com as palavras da própria pergunta (pior caso, sem ajuda do modelo);
   acerto = trecho certo entre os 5 primeiros. Abaixo de 85%, paro e trago a alternativa (busca por vetor) com o custo. Medir com o modelo real
   precisa de uma chave de teste e custa cerca de US$ 0,20.
+- Medido em 24/12 (A2, `BuscaNasFontesIntegrationTest`): 30 de 30. Leitura otimista: material fictício curto (63 trechos) e perguntas
+  com palavras próximas às do trecho; falta conferir com material real.
 
 ## Sugestões (A3): de onde vêm e quando aparecem
 | Origem | Conta | Mínimo para sugerir | Custo |
@@ -91,6 +93,8 @@ Em segundo plano ficam o resumo, as perguntas, as sugestões e a leitura de imag
 | Correção no chat | ferramenta que só monta o cartão | 1; só o clique grava | dentro da mensagem |
 
 Primeira versão das contas: exercícios por sessão, séries por exercício, descanso, técnicas, exercícios mais usados, refeições por dia.
+
+Diferença no que foi feito (revisão de segurança, 24/12): nada reflete um aluno só. As contas dos planos usam a versão liberada do plano ativo de cada aluno (um por aluno, mínimo 5 alunos, "Visto em 14 de 18 alunos"), não todos os planos publicados; o ajuste depois de aplicar proposta pede 3 alunos diferentes.
 
 ## Montar treino e dieta (A4) na política que nega por padrão
 - Duas linhas novas em `OperacaoDoAgente`: `montar_plano_treino` e `montar_plano_dieta`, tipo PROPOSTA, escopo aluno da conversa,
@@ -125,9 +129,9 @@ Com 1.000 créditos cabem de 5 a 10 planos novos por mês. São estimativas; a p
 ## Passos
 - [ ] 0. A0 O Over sem trava — commit/run: —
 - [ ] 1. A1 Fontes: tabelas, envio, leitura, ocultação, tela — commit/run: —
-- [ ] 2. A2 Respostas com citação e os 30 casos — commit/run: —
-- [ ] 3. A3 Como eu trabalho, Começo rápido e O que o Over percebeu — commit/run: —
-- [ ] 4. A4 Montar treino e dieta com prévia — commit/run: —
+- [x] 2. A2 Respostas com citação e os 30 casos — commit/run: 3b4d0e135, 949f41883, 9fc48eccf (PR #553; falta testar com o modelo real)
+- [ ] 3. A3 Como eu trabalho, Começo rápido e O que o Over percebeu — commit/run: — (servidor pronto na branch `over-como-eu-trabalho`, sem commit; tela pronta em 24/12 na mesma pasta, sem commit; prova: `dominio/comoEuTrabalho.test.ts` e `e2e/como-eu-trabalho.spec.ts`)
+- [ ] 4. A4 Montar treino e dieta com prévia — commit/run: — (servidor pronto na branch `over-montar-plano`, sem commit; tela e Ajuda prontas em 25/12 na mesma pasta, sem commit; falta o teste com o modelo real; contrato em `seguranca-over.md`; prova: `AgentePlanoNovoIntegrationTest`, `dominio/planoNovo.test.ts` e `e2e/plano-novo-do-over.spec.ts`)
 
 Uma entrega por branch, cada uma útil sozinha. Em toda entrega: testes com provedor simulado e dados fictícios (duas consultorias, sem
 permissão, instrução maliciosa, CPF e nome de aluno, "clara de ovo" com uma aluna Clara, ilegível, sem créditos, falha do provedor,

@@ -24,6 +24,14 @@ public interface SessaoConcluidaRepository extends JpaRepository<SessaoConcluida
     List<SessaoConcluida> findByAlunoIdAndSituacaoAndDataBetweenOrderByDataDescIdAsc(UUID alunoId, String situacao,
                                                                                      LocalDate de, LocalDate ate);
 
+    /** O primeiro dia com conclusão aceita do aluno (relatório "desde o início"); nulo = nenhuma. */
+    @Query("select min(s.data) from SessaoConcluida s where s.alunoId = :alunoId and s.situacao = 'ACEITO' and s.concluida = true")
+    LocalDate primeiroDia(UUID alunoId);
+
+    /** As conclusões aceitas (não reabertas) destes alunos nestes dias, só-guia inclusive (o "Treinando agora" as tira). */
+    List<SessaoConcluida> findByAlunoIdInAndSituacaoAndConcluidaTrueAndDataIn(Collection<UUID> alunoIds, String situacao,
+                                                                              Collection<LocalDate> datas);
+
     /**
      * Quantos treinos do aluno estão concluídos, em todo o histórico (a consultoria sai do {@code @TenantId}).
      */

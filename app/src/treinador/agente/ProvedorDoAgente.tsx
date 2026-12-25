@@ -13,11 +13,11 @@ import { FOLGA_DO_BALAO } from '../../dominio/balaoDoAgente';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { anunciar } from '../../ui/arrasteNaWeb';
 import { useAviso } from '../../ui/Aviso';
-import { useCarregarDaSessao } from '../../ui/cacheDaSessao';
+import { esquecerDaSessao, useCarregarDaSessao } from '../../ui/cacheDaSessao';
 import { codigoApi, textoDoErro } from '../../ui/erros';
 import { FolgaDoBalao } from '../../ui/Flutuante';
 import { useCarregar } from '../../ui/useCarregar';
-import { buscarPlanoNaSessao, chaveDoAluno, chaveDoPlano } from '../plano/cacheDosPlanos';
+import { buscarPlanoNaSessao, chaveDoAluno, chaveDoPlano, relerListas } from '../plano/cacheDosPlanos';
 import { ContextoDoAgente, focarGatilho, focarNaConversa, idDoGrupo, useAgente, type Agente, type PassoDoComeco } from './agente';
 import { CamadaDoAgente } from './CamadaDoAgente';
 import { ColunaDoAgente, FolhaDoAgente } from './PainelDoAgente';
@@ -78,6 +78,7 @@ function Provedor({ children }: { children: ReactNode }) {
   const [dispensado, setDispensado] = useState<string | null>(null);
   const [desfazendo, setDesfazendo] = useState<string | null>(null);
   const [foraDoEditor, setForaDoEditor] = useState<ReadonlySet<string>>(new Set());
+  const [combinadosGuardados, setCombinadosGuardados] = useState(0);
   const saldo = useCarregar(aberto ? 'agente-creditos' : null, () => saldoDoAgente());
   const daTela = useAlunoDaTela(aberto);
   const contexto = alunoEmFoco(conversa, daTela, escolhido, dispensado);
@@ -130,16 +131,20 @@ function Provedor({ children }: { children: ReactNode }) {
     else AccessibilityInfo.announceForAccessibility(`Assistente: ${texto}`);
   };
 
-  const mostrarNoEditor = async (mudados: readonly Pick<PropostaDoPlano, 'tipo' | 'planoId'>[]) => {
-    for (const a of mudados) {
-      // Falhar ao reler não desfaz nada: o editor segue com o que tinha e salvar cai no conflito de sempre.
-      const ok = await relerRascunho(tipoDoPlano(a), a.planoId).catch(() => false);
-      setForaDoEditor((s) => {
-        const novo = new Set(s);
-        if (ok) novo.delete(a.planoId); else novo.add(a.planoId);
-        return novo;
-      });
+  const mostrarNoEditor = async (a: Pick<PropostaDoPlano, 'tipo' | 'alunoId' | 'desfeita' | 'novo'>, planoId: string) => {
+    if (a.novo) {
+      // O rascunho nasceu (ou foi arquivado, ao desfazer): quem muda são as listas de planos do aluno.
+      if (a.desfeita) esquecerDaSessao(chaveDoPlano(tipoDoPlano(a), planoId));
+      relerListas(a.alunoId);
+      return;
     }
+    // Falhar ao reler não desfaz nada: o editor segue com o que tinha e salvar cai no conflito de sempre.
+    const ok = await relerRascunho(tipoDoPlano(a), planoId).catch(() => false);
+    setForaDoEditor((s) => {
+      const novo = new Set(s);
+      if (ok) novo.delete(planoId); else novo.add(planoId);
+      return novo;
+    });
   };
 
   const desligado = () => {
@@ -148,7 +153,8 @@ function Provedor({ children }: { children: ReactNode }) {
     void recarregarPerfil();
   };
 
-  const enviar = async (texto: string) => {
+  /** `outro`: começa a conversa daquele aluno com o pedido (a oferta da conversa geral). */
+  const enviar = async (texto: string, outro?: AlunoDoContexto) => {
     const pedido = texto.trim();
     if (!pedido || ocupado.current) return;
     ocupado.current = true;
@@ -158,8 +164,16 @@ function Provedor({ children }: { children: ReactNode }) {
     setPasso(null);
     espera.current = comecarEspera();
     const { controle } = espera.current;
-    let id = conversa?.id ?? null;
-    const aluno = conversa ? conversa.aluno : alunoFixado(contexto);
+    if (outro) {
+      setConversa(null);
+      setMensagens([]);
+      setForaDoEditor(new Set());
+      setEscolhido(outro);
+      setDispensado(null);
+    }
+    const atual = outro ? null : conversa;
+    let id = atual?.id ?? null;
+    const aluno = outro ?? (atual ? atual.aluno : alunoFixado(contexto));
     try {
       id ??= (await criarConversaDoAgente(aluno?.id ?? null, controle.signal)).id;
       setConversa({ id, aluno });
@@ -178,7 +192,7 @@ function Provedor({ children }: { children: ReactNode }) {
       else {
         // Sem conversa criada o pedido nem saiu: dá para enviar de novo sem conferir nada.
         if (f.tipo === 'incerto' && id) setFalha({ incerto: true, pedido, mensagem: controle.signal.aborted ? PAROU : SEM_CONFIRMACAO });
-        else setFalha({ incerto: false, pedido, mensagem: f.tipo === 'erro' ? f.mensagem : textoDoErro(e), repetir: f.tipo === 'incerto' || f.repetir });
+        else setFalha({ incerto: false, pedido, mensagem: f.tipo === 'erro' ? f.mensagem : textoDoErro(e), repetir: f.tipo === 'incerto' || f.repetir, para: id ? undefined : outro });
         avisarNoBalao('Não consegui responder');
       }
       if (codigoApi(e) === 'CREDITOS_IA_ESGOTADOS') saldo.recarregar();
@@ -250,7 +264,12 @@ function Provedor({ children }: { children: ReactNode }) {
 
   const mudarProposta = (nova: PropostaDoPlano) => {
     setMensagens((ms) => ms.map((m) => (m.proposta?.id === nova.id ? { ...m, proposta: nova } : m)));
-    if (nova.situacao === 'APLICADA') void mostrarNoEditor([nova]);
+    if (nova.situacao === 'APLICADA' && nova.planoId) void mostrarNoEditor(nova, nova.planoId);
+  };
+
+  const resolverCombinado: Agente['resolverCombinado'] = (mensagemId, situacao) => {
+    setMensagens((ms) => ms.map((m) => (m.id === mensagemId && m.combinado ? { ...m, combinado: { ...m.combinado, situacao } } : m)));
+    if (situacao === 'GUARDADO') setCombinadosGuardados((n) => n + 1);
   };
 
   const desfazer = async (p: PropostaDoPlano) => {
@@ -274,11 +293,11 @@ function Provedor({ children }: { children: ReactNode }) {
 
   const valor: Agente = {
     aberto, abrir, fechar, guia, abrirGuia, passo, irAoPasso: setPasso, voltar, escolherAluno, modo, novidade,
-    mensagens, rascunho, escrever: setRascunho, enviando, enviar: (t) => void enviar(t), parar: () => espera.current?.controle.abort(), falha, relerConversa: () => void relerConversa(), relendo,
+    mensagens, rascunho, escrever: setRascunho, enviando, enviar: (t, outro) => void enviar(t, outro), parar: () => espera.current?.controle.abort(), falha, relerConversa: () => void relerConversa(), relendo,
     contexto, tirarContexto, tirarApagaConversa: !!contexto && mensagens.length > 0, novaConversa,
     conversaId: conversa?.id ?? null, reabrirConversa, desligado,
     saldo: saldo.dados, erroDoSaldo: saldo.erro, relerSaldo: saldo.recarregar,
-    desfazendo, desfazer: (p) => void desfazer(p), mudarProposta, foraDoEditor,
+    desfazendo, desfazer: (p) => void desfazer(p), mudarProposta, foraDoEditor, resolverCombinado, combinadosGuardados,
   };
   return (
     <ContextoDoAgente.Provider value={valor}>

@@ -399,7 +399,7 @@ class SessaoConcluidaIntegrationTest extends AbstractIntegrationTest {
         var linha = new SessaoConcluidaLinha(id, id, id, "Treino A", hoje, true, "COMPLETA", 4321, NOME, Instant.now(), 7, COMENTARIO, true, 2, null, false, false,
                 "Fulano Fictício", true, true, 1L, 3, null);
         var lote = new SessaoConcluidaDtos.LoteSessoesConcluidasRequest(List.of(registro));
-        var resposta = new SessaoConcluidaDtos.SessoesConcluidasResponse(1, List.of(linha));
+        var resposta = new SessaoConcluidaDtos.SessoesConcluidasResponse(1, List.of(linha), null);
         for (Object o : List.of(registro, linha, lote, resposta)) {
             assertThat(o.toString()).doesNotContain("SEGREDO-ABC-123").doesNotContain("NOME-XYZ-789").doesNotContain("4321");
         }

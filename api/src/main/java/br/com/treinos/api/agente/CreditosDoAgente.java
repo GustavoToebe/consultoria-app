@@ -35,7 +35,7 @@ public class CreditosDoAgente {
      * resposta ({@code AgenteMensagem}) e a da leitura com IA em {@code AgenteReservaDeLeitura}: as duas voltam se o processo
      * morrer no meio.
      */
-    public static final long CREDITOS_POR_MENSAGEM = 200;
+    public static final long CREDITOS_POR_MENSAGEM = 300;
     /** shortcut: contado em memória, vale por instância da API (hoje é uma); com duas, contar no banco. */
     public static final int TURNOS_SIMULTANEOS_POR_CONSULTORIA = 5;
 
@@ -115,8 +115,14 @@ public class CreditosDoAgente {
     /** 1 crédito: a leitura com IA (importação, editores e laudo). A reserva fica gravada até o acerto. */
     @Transactional
     public Reserva reservar() {
+        return reservar(1);
+    }
+
+    /** Como {@link #reservar()}, com a previsão de uma leitura maior (fontes do Over); vem o que houver do saldo, até ela. */
+    @Transactional
+    public Reserva reservar(long previsao) {
         devolverLeiturasVencidas();
-        Reserva r = reservarAte(1);
+        Reserva r = reservarAte(previsao);
         var registro = leituras.save(new AgenteReservaDeLeitura(r, relogio.instant()));
         return new Reserva(r.deMensal(), r.deAvulso(), r.cicloInicio(), registro.reserva().leitura());
     }

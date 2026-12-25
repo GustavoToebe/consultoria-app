@@ -27,11 +27,18 @@ import static br.com.treinos.api.agente.politica.OperacaoDoAgente.Tipo.PROPOSTA;
 public enum OperacaoDoAgente {
 
     BUSCAR_AJUDA("buscar_ajuda", CONSULTA, NENHUM, GERAL, null),
+    // fontes do treinador: a ferramenta só libera a quem vê a tela Fontes (uma de três permissões, que a linha não sabe dizer)
+    INDICE_DAS_FONTES("indice_das_fontes", CONSULTA, NENHUM, GERAL, null),
+    BUSCAR_NAS_FONTES("buscar_nas_fontes", CONSULTA, NENHUM, GERAL, null),
+    LER_PARTE_DA_FONTE("ler_parte_da_fonte", CONSULTA, NENHUM, GERAL, null),
     BUSCAR_ALUNOS("buscar_alunos", CONSULTA, CONSULTORIA_COM_CARTEIRA, GERAL, null, "ALUNO_LER"),
+    OFERECER_CONVERSA_DO_ALUNO("oferecer_conversa_do_aluno", CONSULTA, CONSULTORIA_COM_CARTEIRA, GERAL, null, "ALUNO_LER"),
     VER_DESAFIOS("ver_desafios", CONSULTA, CONSULTORIA_COM_CARTEIRA, GERAL, null, "TREINO_LER"),
     // interessado ainda não é aluno: não há carteira a filtrar
     VER_RETORNOS_DE_INTERESSADOS("ver_retornos_de_interessados", CONSULTA, NENHUM, GERAL, null, "INSCRICAO_LER"),
     VER_AUTOMACOES_LIGADAS("ver_automacoes_ligadas", CONSULTA, NENHUM, GERAL, null, "MARCA_ALTERAR"),
+    // só monta o cartão "Guardar isso?" (nada grava); CONSULTA para valer também quando a correção é lida como pergunta
+    OFERECER_GUARDAR_COMBINADO("oferecer_guardar_combinado", CONSULTA, NENHUM, GERAL, null, "MARCA_ALTERAR"),
     VER_AVISOS_PARA_REVISAR("ver_avisos_para_revisar", CONSULTA, CONSULTORIA_COM_CARTEIRA, GERAL, null,
             "ALUNO_LER", "ALUNO_SENSIVEL_LER", "REGISTRO_LER"),
     VER_SATISFACAO("ver_satisfacao", CONSULTA, CONSULTORIA_COM_CARTEIRA, GERAL, null, "SATISFACAO_LER"),
@@ -53,7 +60,16 @@ public enum OperacaoDoAgente {
     VER_ANAMNESE_ALUNO("ver_anamnese_aluno", CONSULTA, ALUNO_DA_CONVERSA, SAUDE, null, "ANAMNESE_LER", "ALUNO_SENSIVEL_LER"),
     VER_EXAMES_ALUNO("ver_exames_aluno", CONSULTA, ALUNO_DA_CONVERSA, SAUDE, null, "EXAME_LER", "ALUNO_SENSIVEL_LER"),
     VER_FOTOS_ALUNO("ver_fotos_aluno", CONSULTA, ALUNO_DA_CONVERSA, SAUDE, "fotos", "ATUALIZACAO_LER", "ALUNO_SENSIVEL_LER"),
+    VER_LESOES_ALUNO("ver_lesoes_aluno", CONSULTA, ALUNO_DA_CONVERSA, SAUDE, null, "ALUNO_SENSIVEL_LER"),
+    VER_RESPOSTAS_ATUALIZACOES("ver_respostas_atualizacoes", CONSULTA, ALUNO_DA_CONVERSA, SAUDE, null,
+            "ATUALIZACAO_LER", "ALUNO_SENSIVEL_LER"),
+    ANOTAR_O_QUE_LEVEI_EM_CONTA("anotar_o_que_levei_em_conta", PROPOSTA, ALUNO_DA_CONVERSA, GERAL, null, "ALUNO_LER"),
 
+    // plano novo (A4): só monta a prévia; aplicar cria um rascunho, com as permissões do editor
+    MONTAR_PLANO_TREINO("montar_plano_treino", PROPOSTA, ALUNO_DA_CONVERSA, GERAL, null,
+            "ALUNO_LER", "TREINO_LER", "TREINO_ALTERAR", "BIBLIOTECA_LER"),
+    MONTAR_PLANO_DIETA("montar_plano_dieta", PROPOSTA, ALUNO_DA_CONVERSA, SAUDE, null,
+            "ALUNO_LER", "DIETA_LER", "DIETA_ALTERAR", "BIBLIOTECA_LER"),
     SUBSTITUIR_EXERCICIO_TREINO("substituir_exercicio_treino", PROPOSTA, ALUNO_DA_CONVERSA, GERAL, null,
             "ALUNO_LER", "TREINO_LER", "TREINO_ALTERAR", "BIBLIOTECA_LER"),
     ADICIONAR_EXERCICIO_TREINO("adicionar_exercicio_treino", PROPOSTA, ALUNO_DA_CONVERSA, GERAL, null,

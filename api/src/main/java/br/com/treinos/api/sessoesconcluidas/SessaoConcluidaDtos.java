@@ -112,7 +112,9 @@ public final class SessaoConcluidaDtos {
     /**
      * Lista do período e o total de sessões concluídas em todo o histórico do aluno (não só no período). A mesma forma serve
      * ao aluno e ao treinador; para o treinador sem {@code ALUNO_SENSIVEL_LER} cada linha vem {@code restrito}.
+     * {@code ultimoSinalAoVivoEm} (só na ficha): quando chegou o último sinal de treino em andamento ("Treinando agora").
      */
-    public record SessoesConcluidasResponse(long totalConcluidos, List<SessaoConcluidaLinha> sessoes) {
+    public record SessoesConcluidasResponse(long totalConcluidos, List<SessaoConcluidaLinha> sessoes,
+                                            @JsonInclude(JsonInclude.Include.NON_NULL) Instant ultimoSinalAoVivoEm) {
     }
 }

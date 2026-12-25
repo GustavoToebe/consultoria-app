@@ -109,10 +109,10 @@ class AuditoriaFiltrosIntegrationTest extends AbstractIntegrationTest {
         assertThat(pares("acaoExceto=LOGIN_SUCESSO&usuarioId=sistema&de=" + hoje + "&ate=" + hoje))
                 .containsExactlyInAnyOrder("LOGIN_BLOQUEADO|sistema", "CONVITE_EQUIPE_CODIGO_ENVIADO|sistema");
 
-        // Teto de acao neste endpoint: 62 passa, 100 passa, 101 recusa; acaoExceto segue com 50.
+        // Teto de acao neste endpoint: 62 passa, 150 passa, 151 recusa; acaoExceto segue com 50.
         assertThat(pares(lista("acao", 0, 61) + "&acao=ALUNO_CRIADO")).containsExactly("ALUNO_CRIADO|" + id(admin));
-        api.get("/auditoria?" + lista("acao", 0, 99) + "&acao=ALUNO_CRIADO", admin, 200);
-        assertThat(api.get("/auditoria?" + lista("acao", 0, 101), admin, 400).path("codigo").asString()).isEqualTo("FILTRO_INVALIDO");
+        api.get("/auditoria?" + lista("acao", 0, 149) + "&acao=ALUNO_CRIADO", admin, 200);
+        assertThat(api.get("/auditoria?" + lista("acao", 0, 151), admin, 400).path("codigo").asString()).isEqualTo("FILTRO_INVALIDO");
         api.get("/auditoria?" + lista("acaoExceto", 0, 50), admin, 200);
         assertThat(api.get("/auditoria?" + lista("acaoExceto", 0, 51), admin, 400).path("codigo").asString()).isEqualTo("FILTRO_INVALIDO");
         JsonNode invalido = api.get("/auditoria?acaoExceto=drop_table", admin, 400);
@@ -160,7 +160,7 @@ class AuditoriaFiltrosIntegrationTest extends AbstractIntegrationTest {
         assertThat(r.toString()).doesNotContain("drop");
         assertThat(api.get("/auditoria?usuarioId=fulano", admin, 400).path("codigo").asString()).isEqualTo("FILTRO_INVALIDO");
         StringBuilder muitas = new StringBuilder("acao=");
-        for (int i = 0; i < 101; i++) muitas.append(i == 0 ? "" : ",").append("ACAO_").append(i);
+        for (int i = 0; i < 151; i++) muitas.append(i == 0 ? "" : ",").append("ACAO_").append(i);
         assertThat(api.get("/auditoria?" + muitas, admin, 400).path("codigo").asString()).isEqualTo("FILTRO_INVALIDO");
         api.get("/auditoria?usuarioId=" + UUID.randomUUID(), admin, 404);
 

@@ -8,7 +8,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Seção 5 do aviso de privacidade (28/11): a importação assistida envia o texto lido e, no arquivo escaneado ou imagem,
  * o arquivo inteiro ao provedor de IA, sem o nome do arquivo. Em 22/12 o assistente passou a propor ações sensíveis e, por
  * decisão do Gustavo, {@link Termos#VERSAO} subiu (todos aceitam de novo). Em 23/12 o assistente passou a ler cobranças, anamnese,
- * exames e fotos, e o aviso ganhou o parágrafo da Google Agenda: novo aceite.
+ * exames e fotos, e o aviso ganhou o parágrafo da Google Agenda: novo aceite. Em 24/12 entrou o texto aprovado
+ * ({@code docs/planos/aviso-privacidade-24-12.md}): fontes, "Treinando agora", reserva online e pontos de atenção; novo aceite.
  */
 class AvisoDePrivacidadeDaIaTest {
 
@@ -18,43 +19,43 @@ class AvisoDePrivacidadeDaIaTest {
                 .findFirst().orElseThrow().texto();
     }
 
+    private static String emUmaLinha() {
+        return aviso().replaceAll("\\s+", " ");
+    }
+
     @Test
     void secaoCincoDizQueOConteudoDaImportacaoVaiAoProvedorDeIa() {
-        assertThat(aviso())
-                .contains("Importação assistida por inteligência artificial")
-                .contains("Anthropic")
-                .contains("o próprio arquivo inteiro")
-                .contains("O nome do arquivo não é enviado")
-                .contains("não para propaganda");
-    }
-
-    @Test
-    void secaoCincoDizOQueOAssistenteEnviaAoProvedorDeIa() {
-        assertThat(aviso())
-                .contains("Assistente por inteligência artificial")
-                .contains("o objetivo e as observações")
-                .contains("apagadas depois de 90 dias");
-    }
-
-    @Test
-    void secaoCincoDizQueOAssistenteSoConsulta() {
-        // Reforma de 23/12: o assistente perdeu as ações e as escritas; o aviso diz o que ele não faz.
-        assertThat(aviso().replaceAll("\\s+", " "))
-                .contains("O que o assistente não faz", "não grava nem publica", "não muda cobrança, acesso ou permissões")
-                .contains("pode citar valores")
-                .doesNotContain("duas confirmações");
+        assertThat(emUmaLinha())
+                .contains("importação assistida", "Anthropic", "vai o arquivo inteiro", "O nome do arquivo não vai")
+                .contains("Nada é usado para propaganda", "apagado em até 30 dias")
+                .contains("o envio não depende do seu aceite");
     }
 
     @Test
     void secaoCincoDizTudoQueOAssistenteConsultaEOQueEDadoDeSaude() {
-        assertThat(aviso().replaceAll("\\s+", " "))
-                .contains("a presença e as faltas", "os treinos feitos", "as atualizações pendentes", "os desafios", "a gamificação")
-                .contains("o nome de interessados", "as cobranças (valor, vencimento, situação, data do pagamento, nome do plano, tipo, competência e dias de atraso)",
-                        "nem a forma de pagamento, cartão ou chaves")
-                .contains("já aceitou a versão atual deste aviso", "respostas da anamnese", "arquivos de exames", "as fotos de progresso")
-                .contains("São dados de saúde", "transferência internacional")
-                // o que deixou de ser verdade quando ele passou a ler as cobranças
-                .doesNotContain("o sistema não envia ao provedor o valor");
+        assertThat(emUmaLinha())
+                .contains("Seu nome, objetivo e observações", "presenças e faltas na agenda", "treinos feitos", "desafios, gamificação")
+                .contains("nome de interessados", "Cobranças (valor, vencimento, situação, data do pagamento, nome do plano, tipo, competência e dias de atraso)",
+                        "forma de pagamento, cartão e chaves")
+                .contains("só depois que você aceita a versão atual deste aviso", "Respostas da anamnese", "exames e fotos de progresso")
+                .contains("fora do Brasil (transferência internacional)");
+    }
+
+    @Test
+    void secaoCincoDizOQueOAssistenteFazENaoFaz() {
+        assertThat(emUmaLinha())
+                .contains("Só a equipe aplica, e só em rascunho", "Não publica treino ou dieta", "não muda cobrança, acesso ou permissões")
+                .contains("pode citar valores", "apagadas do aplicativo depois de 90 dias")
+                .contains("retirar o consentimento para o uso dos seus dados de saúde pelo assistente");
+    }
+
+    @Test
+    void avisoDizDoTreinandoAgoraDaReservaEDosPontosDeAtencao() {
+        assertThat(emUmaLinha())
+                .contains("Você pode desligar isso quando quiser, em Conta > Privacidade")
+                .contains("O registro é apagado 90 dias depois do horário")
+                .contains("o aplicativo marca um ponto de atenção para a equipe")
+                .contains("**Cuidados de saúde:** alergias e intolerâncias");
     }
 
     @Test
@@ -70,7 +71,7 @@ class AvisoDePrivacidadeDaIaTest {
     }
 
     @Test
-    void aVersaoDosTermosSubiuComAsLeiturasDoAssistente() {
-        assertThat(Termos.VERSAO).isEqualTo("2026-12-23");
+    void aVersaoDosTermosSubiuComOTextoAprovadoEm24De12() {
+        assertThat(Termos.VERSAO).isEqualTo("2026-12-24");
     }
 }

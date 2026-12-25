@@ -46,6 +46,14 @@ public class InscricaoDoAluno {
                 .orElse(List.of());
     }
 
+    /** Quem é a pessoa na inscrição que virou o aluno: o que a reserva online precisa para achar as dela. */
+    public record Contato(UUID inscricaoId, String email) { }
+
+    @Transactional(readOnly = true)
+    public Contato contato(UUID alunoId) {
+        return inscricoes.findByAlunoId(alunoId).map(i -> new Contato(i.getId(), i.getEmail())).orElse(new Contato(null, null));
+    }
+
     @Transactional(propagation = Propagation.MANDATORY)
     public void apagarDoAluno(UUID alunoId) {
         inscricoes.findByAlunoId(alunoId).ifPresent(i -> {

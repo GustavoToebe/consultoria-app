@@ -76,10 +76,10 @@ export function useEsmaecimento() {
 }
 
 /** Faixa que esmaece a borda de uma rolagem horizontal, indicando que há mais conteúdo daquele lado. */
-export function Esmaecido({ cor, lado }: { cor: string; lado: 'esquerda' | 'direita' }) {
+export function Esmaecido({ cor, lado, recuo = 0 }: { cor: string; lado: 'esquerda' | 'direita'; recuo?: ViewStyle['left'] }) {
   const faixas = lado === 'direita' ? [0.25, 0.5, 0.75, 1] : [1, 0.75, 0.5, 0.25];
   return (
-    <View pointerEvents="none" testID={`esmaecido-${lado}`} style={[estilos.esmaecido, lado === 'direita' ? estilos.direita : estilos.esquerda]}>
+    <View pointerEvents="none" testID={`esmaecido-${lado}`} style={[estilos.esmaecido, lado === 'direita' ? { right: recuo } : { left: recuo }]}>
       {faixas.map((opacidade, i) => (
         <View key={i} style={[estilos.faixa, { backgroundColor: cor, opacity: opacidade }]} />
       ))}
@@ -93,7 +93,5 @@ const estilos = StyleSheet.create({
   chips: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), paddingRight: espaco(1) },
   quebrada: { flexWrap: 'wrap', paddingRight: 0 },
   esmaecido: { position: 'absolute', top: 0, bottom: 0, width: LARGURA_ESMAECIDO, flexDirection: 'row' },
-  direita: { right: 0 },
-  esquerda: { left: 0 },
   faixa: { flex: 1 },
 });

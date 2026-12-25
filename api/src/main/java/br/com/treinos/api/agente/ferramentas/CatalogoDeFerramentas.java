@@ -32,10 +32,11 @@ public class CatalogoDeFerramentas {
     public static final int RESULTADO_MAXIMO_CARACTERES = 12_000;
 
     /**
-     * Pedir uma destas é revisar treino ou dieta: a mensagem passa ao modelo de plano
+     * Pedir uma destas é montar ou revisar treino ou dieta: a mensagem passa ao modelo de plano
      * ({@code treinos.agente.modelo-de-plano}).
      */
-    public static final Set<String> DE_PLANO = Set.of("ler_plano_treino", "ler_plano_dieta");
+    public static final Set<String> DE_PLANO = Set.of("ler_plano_treino", "ler_plano_dieta", "montar_plano_treino",
+            "montar_plano_dieta");
 
     /** {@code conteudo}: texto do resultado, já no envelope de dado do sistema; {@code anexos}: blocos de imagem, documento ou texto. */
     public record Resultado(String conteudo, boolean erro, List<ObjectNode> anexos) {
@@ -111,6 +112,15 @@ public class CatalogoDeFerramentas {
         }
         citarAluno(entrada, contexto);
         contexto.usou(operacao); // mesmo que a ferramenta falhe: na dúvida, a resposta exige mais
+        // Toda ferramenta de saúde do aluno passa por aqui; o resumo do aluno omite sozinho só o objetivo e as observações.
+        if (operacao.sensibilidade() == OperacaoDoAgente.Sensibilidade.SAUDE && operacao.escopo() == OperacaoDoAgente.Escopo.ALUNO_DA_CONVERSA
+                && operacao != OperacaoDoAgente.LER_CONTEXTO_ALUNO) {
+            if (contexto.saudeBloqueada() != null) {
+                return erro("Não posso consultar os dados de saúde deste aluno. " + contexto.saudeBloqueada()
+                        + " Os dados continuam disponíveis nas telas da ficha.", List.of());
+            }
+            contexto.marcarSaude();
+        }
         try {
             JsonNode resultado = f.executor().executar(entrada, contexto);
             String corpo = contexto.referencias().ocultar(json.writeValueAsString(resultado));

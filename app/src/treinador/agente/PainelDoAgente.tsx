@@ -5,6 +5,8 @@ import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withDelay,
 
 import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
 import { creditosParaTela, NOME_DO_AGENTE, TEXTO_MAXIMO_DO_PEDIDO, type MensagemNaTela } from '../../dominio/agente';
+import { saudeDoAlunoNoAgente } from '../../api/rotas';
+import type { CitacaoDoAgente } from '../../api/tipos';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, coresDoBotaoPrincipal, espaco, LARGURA_MENU_LATERAL, RAIO, RAIO_CONTROLE } from '../../tema/tokens';
@@ -24,12 +26,15 @@ import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { RolagemComTopo, useRolagem } from '../../ui/RolagemComTopo';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
+import { useCarregar } from '../../ui/useCarregar';
 import { useMovimentoReduzido } from '../../ui/useMovimentoReduzido';
 import { FolhaDeAcoes } from '../FolhaDeAcoes';
 import { chaveDoItem, useItensDaSessao } from '../plano/sessaoDaPasta';
 import { salvarItemDaPasta } from '../plano/usePlanoEditor';
 import { focarNaConversa, ID_DO_CAMPO, ID_DO_CORPO, useAcoesDoBalao, useAgente, useTamanhoDaConversa } from './agente';
 import { CartaoDaProposta } from './CartaoDaProposta';
+import { CartaoDoCombinado } from './CartaoDoCombinado';
+import { FolhaDaCitacao, FontesDaResposta } from './Citacoes';
 import { ComecoDaConversa } from './ComecoDaConversa';
 import { useFaixaDaConversa } from './FaixaDaConversa';
 import { Fala, Pedido } from './Falas';
@@ -241,14 +246,23 @@ function Ponto({ ordem }: { ordem: number }) {
 
 function Resposta({ mensagem: m }: { mensagem: MensagemNaTela }) {
   const agente = useAgente()!;
+  const [citacao, setCitacao] = useState<CitacaoDoAgente | null>(null);
   const naoSalvos = useItensDaSessao().filter((i) => i.pendente).map((i) => i.id);
-  const bloqueio = (planoId: string) => (agente.enviando !== null ? ESPERE : naoSalvos.includes(planoId) ? 'Salve ou descarte o que você mudou no editor.' : null);
+  const bloqueio = (planoId: string | null | undefined) => (agente.enviando !== null ? ESPERE : planoId && naoSalvos.includes(planoId) ? 'Salve ou descarte o que você mudou no editor.' : null);
   return (
     <View role="group" aria-label="Resposta do assistente" style={estilos.resposta}>
       <Fala>
-        <TextoDaResposta texto={m.texto} aluno={m.aluno ?? null} />
+        <TextoDaResposta texto={m.texto} aluno={m.aluno ?? null} citacoes={m.citacoes ?? []} aoAbrirCitacao={setCitacao} />
+        {m.citacoes?.length ? <FontesDaResposta citacoes={m.citacoes} aoAbrir={setCitacao} /> : null}
       </Fala>
       {m.proposta ? <CartaoDaProposta proposta={m.proposta} bloqueio={bloqueio(m.proposta.planoId)} /> : null}
+      {m.combinado ? <CartaoDoCombinado mensagemId={m.id} combinado={m.combinado} /> : null}
+      {m.oferta ? (
+        <Botao rotulo={`Continuar na conversa de ${m.oferta.aluno.nome}`} tipo="secundario" tamanho="pequeno" cheio={false}
+          desabilitado={agente.enviando !== null || naoSalvos.length > 0} motivo={agente.enviando !== null ? ESPERE : naoSalvos.length ? 'Salve ou descarte o que você mudou no editor.' : undefined}
+          aoTocar={() => agente.enviar(m.oferta!.pedido, m.oferta!.aluno)} />
+      ) : null}
+      {citacao ? <FolhaDaCitacao citacao={citacao} aoFechar={() => setCitacao(null)} /> : null}
     </View>
   );
 }
@@ -263,9 +277,24 @@ function Contexto() {
   const { cores } = useTema();
   const [perguntar, setPerguntar] = useState(false);
   const { contexto } = agente;
+  // Relê a cada resposta. shortcut: mudar a ficha com a conversa aberta só aparece na próxima resposta ou ao reabrir.
+  // Releitura que falha não apaga o lembrete: vale o último valor lido do mesmo aluno.
+  const ultimaSaude = useRef<{ alunoId: string; bloqueada: boolean } | null>(null);
+  const saude = useCarregar(contexto ? `${contexto.id}/${agente.mensagens.length}` : null, async (chave) => {
+    const alunoId = chave.split('/')[0];
+    try {
+      const lida = { alunoId, ...(await saudeDoAlunoNoAgente(alunoId)) };
+      ultimaSaude.current = lida;
+      return lida;
+    } catch (e) {
+      if (ultimaSaude.current?.alunoId === alunoId) return ultimaSaude.current;
+      throw e;
+    }
+  });
   const Pessoa = ICONES_DOS_BOTOES.contexto;
   if (!contexto) return null;
   return (
+    <>
     <View testID="contexto-do-agente" style={[estilos.contexto, { backgroundColor: cores.superficie2 }]}>
       <Pessoa size={16} color={cores.textoSuave} aria-hidden />
       <Texto variante="suave" cor={cores.texto} numberOfLines={1} style={estilos.flexivel}>Contexto: {contexto.nome}</Texto>
@@ -273,6 +302,8 @@ function Contexto() {
         aoTocar={() => (agente.tirarApagaConversa ? setPerguntar(true) : agente.tirarContexto())} />
       <PerguntaDaConversaNova visivel={perguntar} semAluno={contexto.nome} aoCancelar={() => setPerguntar(false)} aoConfirmar={() => { setPerguntar(false); agente.tirarContexto(); }} />
     </View>
+    {saude.dados?.alunoId === contexto.id && saude.dados.bloqueada ? <Alerta tom="atencao" texto="Não escreva dados de saúde deste aluno." /> : null}
+    </>
   );
 }
 
@@ -295,7 +326,7 @@ function Avisos() {
       {falha ? (
         <Alerta tom={falha.incerto ? 'atencao' : 'perigo'} titulo={falha.incerto ? undefined : 'Não consegui responder'} texto={falha.mensagem}>
           {falha.incerto ? <Botao rotulo="Atualizar conversa" tipo="secundario" tamanho="pequeno" cheio={false} carregando={agente.relendo} aoTocar={agente.relerConversa} />
-            : falha.repetir && !naoSalvos.length ? <Botao rotulo="Tentar de novo" tipo="secundario" tamanho="pequeno" cheio={false} aoTocar={() => agente.enviar(falha.pedido)} /> : null}
+            : falha.repetir && !naoSalvos.length ? <Botao rotulo="Tentar de novo" tipo="secundario" tamanho="pequeno" cheio={false} aoTocar={() => agente.enviar(falha.pedido, falha.para)} /> : null}
         </Alerta>
       ) : null}
       {naoSalvos.length && !agente.enviando ? (

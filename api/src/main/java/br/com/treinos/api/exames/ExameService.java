@@ -3,7 +3,8 @@ package br.com.treinos.api.exames;
 import br.com.plataforma.comum.web.ApiError;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
-import br.com.treinos.api.alunos.PoliticaDeAcesso;
+import br.com.treinos.api.alunos.SaudeNaIa;
+import br.com.treinos.api.alunos.SaudeNaIa.Impedimento;
 import br.com.treinos.api.alunos.AlunoService;
 import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.auditoria.Auditoria;
@@ -25,7 +26,6 @@ import br.com.treinos.api.importacao.assistida.ImportacaoApelidoConsultoria;
 import br.com.treinos.api.importacao.assistida.ImportacaoApelidoConsultoriaRepository;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.notificacoes.NotificacaoService;
-import br.com.treinos.api.termos.TermosService;
 import br.com.treinos.api.web.Fuso;
 import br.com.treinos.api.web.NaoEncontradoException;
 import br.com.treinos.api.web.ValidacaoException;
@@ -74,16 +74,14 @@ public class ExameService {
     private final UsuarioRepository usuarios;
     private final PermissoesDoUsuario permissoes;
     private final ImportacaoApelidoConsultoriaRepository apelidos;
-    private final TermosService termos;
-    private final PoliticaDeAcesso politica;
+    private final SaudeNaIa saudeNaIa;
 
     public ExameService(ExameRepository exames, ExameMarcadorRepository marcadores, ExameArquivoRepository arquivosDoLaudo,
                         AlunoRepository alunos, Auditoria auditoria, ArquivosDeExame arquivos, LeitorDeExameIa leitor,
                         NotificacaoService notificacoes, UsuarioRepository usuarios, PermissoesDoUsuario permissoes,
-                        ImportacaoApelidoConsultoriaRepository apelidos, TermosService termos, PoliticaDeAcesso politica) {
-        this.politica = politica;
+                        ImportacaoApelidoConsultoriaRepository apelidos, SaudeNaIa saudeNaIa) {
         this.apelidos = apelidos;
-        this.termos = termos;
+        this.saudeNaIa = saudeNaIa;
         this.exames = exames;
         this.marcadores = marcadores;
         this.arquivosDoLaudo = arquivosDoLaudo;
@@ -161,25 +159,25 @@ public class ExameService {
 
     /**
      * O que a leitura do laudo leva para a fila: o nome (para tirá-lo do texto), os sinônimos e se o laudo pode ir ao provedor
-     * de IA ({@link #aceitouOAviso}).
+     * de IA ({@code impedimento} nulo, {@link SaudeNaIa}).
      */
-    record ContextoDaLeitura(String nomeDoAluno, MarcadoresConhecidos conhecidos, boolean aceitouOAviso) {
+    record ContextoDaLeitura(String nomeDoAluno, MarcadoresConhecidos conhecidos, Impedimento impedimento) {
         @Override
         public String toString() {
             return "ContextoDaLeitura[***]";
         }
     }
 
-    /** {@code comIa}: a IA está ligada; com o aceite do aluno o laudo pode ir ao provedor e o pedido fica na auditoria. */
+    /** {@code comIa}: a IA está ligada; sem impedimento o laudo pode ir ao provedor e o pedido fica na auditoria. */
     @Transactional
     ContextoDaLeitura prepararLeitura(UUID alunoId, UUID exameId, boolean comIa) {
         Aluno aluno = alunoParaAlterar(alunoId);
-        boolean aceitou = aceitouOAviso(aluno);
-        if (comIa && aceitou) {
+        Impedimento impedimento = saudeNaIa.impedimento(aluno).orElse(null);
+        if (comIa && impedimento == null) {
             auditoria.registrarEvento("EXAME_LIDO_POR_IA", "EXAME", exameId != null ? exameId : alunoId,
                     "Pediu a leitura de um laudo por inteligência artificial.");
         }
-        return new ContextoDaLeitura(aluno.getNome(), conhecidos(), aceitou);
+        return new ContextoDaLeitura(aluno.getNome(), conhecidos(), impedimento);
     }
 
     /**
@@ -195,13 +193,7 @@ public class ExameService {
                 .anyMatch(a -> PermissoesDoUsuario.ESCOPO_SO_ALUNOS_PROPRIOS.equals(a.getAuthority()))) {
             throw new NaoEncontradoException("Aluno não encontrado.");
         }
-        return new ContextoDaLeitura(aluno.getNome(), conhecidos(), aceitouOAviso(aluno));
-    }
-
-    /** Dado de saúde só vai ao provedor de IA com o acesso ativo (e o prazo em dia) e a versão atual do aviso de privacidade aceita pelo aluno. */
-    private boolean aceitouOAviso(Aluno a) {
-        return a.isAtivo() && !a.isAnonimizado() && a.getAcessoDesativadoEm() == null && a.getUsuarioId() != null
-                && !termos.pendente(a.getUsuarioId()) && !politica.encerrado(a.getConsultoriaId(), a.getId());
+        return new ContextoDaLeitura(aluno.getNome(), conhecidos(), saudeNaIa.impedimento(aluno).orElse(null));
     }
 
     /**

@@ -20,7 +20,7 @@ import java.util.UUID;
  * manuais no banco (docs/regras); a automática, por abuso, vence sozinha.
  */
 @Component
-class SuspensaoDoAgente {
+public class SuspensaoDoAgente {
 
     enum Nivel { TUDO, SO_CONSULTA }
 
@@ -41,6 +41,11 @@ class SuspensaoDoAgente {
         return niveis.contains(Nivel.TUDO.name()) ? Nivel.TUDO : Nivel.SO_CONSULTA;
     }
 
+    /** O nível TUDO também barra o que roda fora da conversa (fontes). */
+    public boolean bloqueiaTudo(UUID usuarioId) {
+        return vigente(usuarioId) == Nivel.TUDO;
+    }
+
     /** Quando terminou a última suspensão da pessoa; nulo = nenhuma terminada. */
     Instant fimDaUltima(UUID usuarioId) {
         Timestamp fim = jdbc.queryForObject("select max(ate) from agente_suspensao where consultoria_id = ? and usuario_id = ? "
@@ -48,7 +53,7 @@ class SuspensaoDoAgente {
         return fim == null ? null : fim.toInstant();
     }
 
-    static ConflictException suspenso() {
+    public static ConflictException suspenso() {
         return new ConflictException("O assistente está suspenso no momento. Você continua podendo fazer tudo pelas telas.",
                 "AGENTE_SUSPENSO");
     }

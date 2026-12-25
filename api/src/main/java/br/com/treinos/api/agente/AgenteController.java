@@ -1,14 +1,17 @@
 package br.com.treinos.api.agente;
 
 import br.com.treinos.api.agente.AgenteDtos.Alteracao;
+import br.com.treinos.api.agente.AgenteDtos.ConfirmarProposta;
 import br.com.treinos.api.agente.AgenteDtos.ConversaCriada;
 import br.com.treinos.api.agente.AgenteDtos.ConversaDetalhe;
 import br.com.treinos.api.agente.AgenteDtos.ConversaResumo;
 import br.com.treinos.api.agente.AgenteDtos.EnviarMensagem;
+import br.com.treinos.api.agente.AgenteDtos.Escolhas;
 import br.com.treinos.api.agente.AgenteDtos.NovaConversa;
 import br.com.treinos.api.agente.AgenteDtos.PropostaDoPlano;
 import br.com.treinos.api.agente.AgenteDtos.RespostaDoAgente;
 import br.com.treinos.api.agente.AgenteDtos.SaldoDeCreditos;
+import br.com.treinos.api.agente.AgenteDtos.SaudeNaConversa;
 import br.com.treinos.api.agente.identidade.MemoriaDoAgente;
 import jakarta.validation.Valid;
 import org.springframework.http.CacheControl;
@@ -71,6 +74,12 @@ public class AgenteController {
     }
 
     @PreAuthorize(USAR)
+    @GetMapping("/agente/alunos/{alunoId}/saude")
+    public ResponseEntity<SaudeNaConversa> saudeDoAluno(@PathVariable UUID alunoId) {
+        return semCache(new SaudeNaConversa(agente.saudeBloqueada(alunoId)));
+    }
+
+    @PreAuthorize(USAR)
     @GetMapping("/agente/creditos")
     public ResponseEntity<SaldoDeCreditos> creditos() {
         var s = agente.saldo();
@@ -91,11 +100,19 @@ public class AgenteController {
         return semCache(propostas.ver(id));
     }
 
-    /** Sem corpo: aplica no rascunho exatamente o que a prévia mostrou. Nunca publica. */
+    /** Aplica no rascunho exatamente o que a prévia mostrou; o corpo só escolhe a pasta de um plano novo. Nunca publica. */
     @PreAuthorize(USAR)
     @PostMapping("/agente/propostas/{id}/confirmar")
-    public ResponseEntity<PropostaDoPlano> confirmarProposta(@PathVariable UUID id) {
-        return semCache(propostas.confirmar(id));
+    public ResponseEntity<PropostaDoPlano> confirmarProposta(@PathVariable UUID id,
+                                                             @RequestBody(required = false) ConfirmarProposta corpo) {
+        return semCache(propostas.confirmar(id, corpo == null ? null : corpo.pastaId()));
+    }
+
+    /** Plano novo: o que usar no lugar de cada item não encontrado. Devolve a prévia atualizada. */
+    @PreAuthorize(USAR)
+    @PostMapping("/agente/propostas/{id}/escolhas")
+    public ResponseEntity<PropostaDoPlano> escolher(@PathVariable UUID id, @RequestBody @Valid Escolhas corpo) {
+        return semCache(propostas.escolher(id, corpo.escolhas()));
     }
 
     @PreAuthorize(USAR)

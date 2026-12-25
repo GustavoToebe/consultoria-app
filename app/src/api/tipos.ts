@@ -542,6 +542,8 @@ export interface AlunoDetalhe {
   acessoDesativadoMotivo?: 'MANUAL' | 'ATRASO' | null;
   /** `true` = nunca pausar este aluno automaticamente por atraso. Só com `FINANCEIRO_LER`; ausente = falso. */
   pausaAutomaticaNunca?: boolean;
+  /** "Não usar IA com os dados de saúde deste aluno". Só com `ALUNO_SENSIVEL_LER`; ausente = falso. */
+  semIaNaSaude?: boolean;
   /** Usuário (sem `@`) no Instagram e no TikTok; opcionais, só quem lê dados de contato (`ALUNO_LER`). */
   instagram?: string | null;
   tiktok?: string | null;
@@ -2292,6 +2294,8 @@ export interface ChaveDaTroca {
 export interface SessoesConcluidasResponse {
   totalConcluidos: number;
   sessoes: SessaoConcluidaDoServidor[];
+  /** Só na ficha: o último sinal de treino em andamento. */
+  ultimoSinalAoVivoEm?: string | null;
 }
 
 export type SituacaoEnvio = 'ACEITO' | 'IGNORADO_ANTIGO' | 'RECUSADO';
@@ -2808,10 +2812,106 @@ export interface IdentidadeDoAgente {
 }
 
 export type CategoriaDaPreferencia = 'TREINO' | 'DIETA' | 'APELIDO' | 'ESTILO';
+export type SecaoDoMetodo = 'DIVISAO' | 'VOLUME' | 'DESCANSO' | 'TECNICAS' | 'EXERCICIOS' | 'DIETA' | 'JEITO_DE_FALAR' | 'OUTROS';
+/** Um combinado do "Como eu trabalho", como `POST /agente/preferencias` o devolve. */
 export interface PreferenciaDoAgente {
   id: string;
   categoria: CategoriaDaPreferencia;
+  secao: SecaoDoMetodo;
   texto: string;
+}
+/** O que se manda para guardar um combinado: também é o cartão "Guardar isso?" da conversa. */
+export type CombinadoDoAgente = Pick<PreferenciaDoAgente, 'secao' | 'texto'>;
+/** Uma seção do "Como eu trabalho" (A3): um combinado por linha. */
+export interface TextoDaSecao {
+  secao: SecaoDoMetodo;
+  titulo: string;
+  texto: string;
+  /** Vai de volta ao salvar (409 `CONFLITO_EDICAO` se a seção mudou antes). */
+  versao: string;
+}
+/** Uma pergunta do Começo rápido: cada opção já é o combinado. */
+export interface PerguntaRapida {
+  secao: SecaoDoMetodo;
+  pergunta: string;
+  opcoes: string[];
+}
+export interface ComoEuTrabalho {
+  /** As oito, na ordem, mesmo as vazias. */
+  secoes: TextoDaSecao[];
+  total: number;
+  maximo: number;
+  comecoRapido: PerguntaRapida[];
+}
+/** "O que o Over percebeu": só vira combinado pelo aceite; a recusada não volta. */
+export interface SugestaoDoAgente extends CombinadoDoAgente {
+  id: string;
+  motivo: string;
+  origem: 'PLANOS' | 'AJUSTE' | 'RECUSA' | 'FONTE';
+}
+export interface SugestoesDoAgente {
+  ativas: boolean;
+  /** Vazia com as sugestões desligadas. */
+  itens: SugestaoDoAgente[];
+}
+
+export type TipoDaFonte = 'PDF' | 'DOCX' | 'PLANILHA' | 'TEXTO' | 'IMAGEM' | 'PDF_ESCANEADO';
+export type DadoOcultado = 'CPF' | 'EMAIL' | 'TELEFONE' | 'CEP' | 'NOME_DE_ALUNO';
+export interface UsosDaFonte {
+  usarEmTreinos: boolean;
+  usarEmDietas: boolean;
+  usarEmPosts: boolean;
+}
+/** Material da consultoria que o Over leu (`docs/planos/over-do-treinador-24-12.md`, A1): já sem documento, contato e nome de aluno. */
+export interface FonteDoAgente extends UsosDaFonte {
+  id: string;
+  /** Vai de volta em toda alteração (409 `CONFLITO_EDICAO` se outra pessoa mudou antes). */
+  versao: number;
+  nome: string;
+  tipo: TipoDaFonte;
+  situacao: 'LENDO' | 'PRONTA' | 'FALHOU';
+  /** Só com `FALHOU`. */
+  motivo: string | null;
+  resumo: string | null;
+  /** Até 3, prontas para o chat. */
+  perguntas: string[];
+  resumoPendente: boolean;
+  ligada: boolean;
+  paginas: number | null;
+  caracteres: number;
+  creditosGastos: number;
+  trechosBloqueados: number;
+  nomesAConferir: number;
+  enviadaEm: string;
+  confirmadaPor: string | null;
+  confirmadaEm: string;
+}
+export interface TrechoDaFonte {
+  id: string;
+  versao: number;
+  ordem: number;
+  titulo: string | null;
+  pagina: number | null;
+  texto: string;
+  /** Fala de hormônio ou ergogênico: o Over não usa. */
+  bloqueado: boolean;
+}
+export interface DetalheDaFonte {
+  fonte: FonteDoAgente;
+  /** Quantos saíram de cada tipo; o valor não é guardado. */
+  ocultado: Partial<Record<DadoOcultado, number>>;
+  nomesAConferir: string[];
+  trechos: TrechoDaFonte[];
+}
+/** O que o envio vai custar, sem gravar nada. */
+export interface PrevisaoDaFonte {
+  tipo: TipoDaFonte;
+  /** Imagem e PDF escaneado: o arquivo vai inteiro ao provedor de IA. */
+  precisaDoProvedor: boolean;
+  paginas: number | null;
+  creditosPrevistos: number;
+  creditosDisponiveis: number;
+  envioPermitido: boolean;
 }
 
 /** O registro que o Desfazer de uma proposta aplicada usa. */
@@ -2832,20 +2932,38 @@ export interface DiferencaDoPlano {
 }
 /** `VENCIDA` e `CONFLITO` (o plano mudou depois da prévia) não dão mais para aplicar. */
 export type SituacaoDaProposta = 'ABERTA' | 'APLICADA' | 'RECUSADA' | 'VENCIDA' | 'CONFLITO';
+/** O plano novo inteiro que o assistente montou. Só o conteúdo do tipo da proposta vem; campo nulo pode não vir. */
+export interface PlanoNovo {
+  treino?: ConteudoTreino | null;
+  dieta?: ConteudoDieta | null;
+  porQue: string[];
+  fontes: { id: string; nome: string }[];
+  /** Está no conteúdo com o mesmo `uid` e sem o id da biblioteca; a pessoa escolhe ou tira antes de aplicar. */
+  naoEncontrados: ItemNaoEncontrado[];
+}
+export interface ItemNaoEncontrado { uid: string; onde: string; nome: string; candidatos: { id: string; nome: string }[] }
+/** `bibliotecaId` nulo = tirar o item do plano. */
+export interface EscolhaDoItem { uid: string; bibliotecaId: string | null }
+
 /** Alteração no rascunho que o assistente propôs (`docs/planos/seguranca-over.md`): nada muda antes de a pessoa aplicar. */
 export interface PropostaDoPlano {
   id: string;
   tipo: 'TREINO' | 'DIETA';
-  planoId: string;
+  /** No plano novo, só depois de aplicar. */
+  planoId?: string | null;
   alunoId: string;
   aluno: string;
   plano: string;
   diferencas: DiferencaDoPlano[];
+  /** "O que levei em conta": o dado e a origem, que o servidor conferiu ter sido lida. */
+  consideracoes?: { dado: string; origem: string }[];
   situacao: SituacaoDaProposta;
   expiraEm: string;
   /** Depois de aplicada: o registro que o Desfazer usa. */
   alteracaoId: string | null;
   desfeita: boolean;
+  /** Só na proposta de plano novo, que não tem `diferencas`. */
+  novo?: PlanoNovo | null;
 }
 
 export interface SaldoDoAgente {
@@ -2859,10 +2977,27 @@ export interface SaldoDoAgente {
   renovaEm: string;
 }
 
+/** O trecho de uma fonte que sustenta a resposta: `numero` é o "[1]" do texto. Fonte excluída: só o número, o resto nulo. */
+export interface CitacaoDoAgente {
+  numero: number;
+  fonteId: string | null;
+  trechoId: string | null;
+  /** O nome da fonte. */
+  fonte: string | null;
+  titulo: string | null;
+  pagina: number | null;
+}
+
 export interface RespostaDoAgente {
   mensagemId: string;
   resposta: string;
+  /** Vazia quando a resposta não usou fonte. */
+  citacoes: CitacaoDoAgente[];
   proposta: PropostaDoPlano | null;
+  /** Só na conversa geral: o aluno citado, para a pessoa continuar na conversa dele. */
+  alunoSugerido?: { id: string; nome: string } | null;
+  /** O cartão "Guardar isso?": nada foi gravado, e ele não volta numa conversa relida. */
+  combinado?: CombinadoDoAgente | null;
   creditos: Pick<SaldoDoAgente, 'disponivelTotal' | 'disponivelMensal' | 'saldoAvulso' | 'percentualDisponivel'> & { consumidos: number };
 }
 
@@ -2871,7 +3006,7 @@ export interface ConversaDoAgente {
   /** O aluno fixado na criação; nulo = conversa geral. */
   alunoContextoId: string | null;
   /** `oculta`: o acesso de agora não permite mais ler; vem sem `texto`. */
-  mensagens: { id: string; papel: 'USUARIO' | 'ASSISTENTE'; texto: string | null; oculta?: boolean; criadoEm: string; proposta: PropostaDoPlano | null }[];
+  mensagens: { id: string; papel: 'USUARIO' | 'ASSISTENTE'; texto: string | null; citacoes: CitacaoDoAgente[]; oculta?: boolean; criadoEm: string; proposta: PropostaDoPlano | null }[];
 }
 
 /** Uma linha de `GET /agente/conversas`: só as da própria pessoa. `titulo` = o começo do primeiro pedido. */

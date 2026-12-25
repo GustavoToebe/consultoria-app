@@ -3,7 +3,7 @@ import { Platform, StyleSheet, useWindowDimensions, View, type ViewStyle } from 
 
 import { iniciarLeituraDoPlano, leiturasDoPlano, type AlvoDoPlano, type EtapaDaLeitura, type LeituraDto, type PropostaDoPlano } from '../../../api/leituras';
 import { RecusaDaLeitura } from '../../../dominio/arquivoNoEditor';
-import { BYTES_POR_ARQUIVO, SEM_CREDITOS_IA } from '../../../dominio/importacaoAssistida';
+import { BYTES_POR_ARQUIVO, IA_BLOQUEADA, SEM_CREDITOS_IA } from '../../../dominio/importacaoAssistida';
 import { motivoDoArquivo, type AbaDaOrigem } from '../../../dominio/trazerPronto';
 import { acompanharLeitura, esquecerLeitura, leituraPendente } from '../../../servicos/leitura';
 import { useSessao } from '../../../sessao/SessaoProvider';
@@ -38,7 +38,7 @@ const PASSOS = [{ etapa: 'origem', rotulo: 'Origem' }, { etapa: 'conferir', rotu
  * tela) e o que passa rola dentro dele. No celular a folha já ocupa a tela inteira e rola com o rodapé fixo.
  */
 export function FolhaTrazerPronto<L>({
-  titulo, rotuloDoTexto, exemplo, comArquivo, comecarPeloTexto, espera, avisoDaBiblioteca, alvo, chaveDaLeitura, lerTexto, nadaNoTexto, daProposta, sobrou, aoLer,
+  titulo, rotuloDoTexto, exemplo, comArquivo, comecarPeloTexto, espera, avisoDaBiblioteca, alvo, alunoId, chaveDaLeitura, lerTexto, nadaNoTexto, daProposta, sobrou, aoLer,
   conferencia, contagem, resumo, comoEntra, impedimento, aoTrazer, aoFechar, children,
 }: {
   titulo: string;
@@ -52,6 +52,8 @@ export function FolhaTrazerPronto<L>({
   espera: string | null;
   avisoDaBiblioteca: string | null;
   alvo: AlvoDoPlano;
+  /** Editor do plano de um aluno: o servidor só manda à IA se o portão de saúde dele deixar. */
+  alunoId: string | null;
   /** Uma por editor: a leitura que ficou pendente ao fechar só aparece na mesma janela. */
   chaveDaLeitura: string;
   /** O que o texto diz, ou `null` quando nada foi reconhecido (aí vale o `nadaNoTexto`). */
@@ -124,6 +126,8 @@ export function FolhaTrazerPronto<L>({
     esquecerLeitura(chaveDaLeitura);
     void leiturasDoPlano.cancelar(id).catch(() => undefined);
   };
+  // Sem aluno é um modelo: a API recusa o pedido que não diz de quem é.
+  const dizerDeQuem = (dados: FormData) => dados.append(alunoId ? 'alunoId' : 'modelo', alunoId || 'true');
   const acompanhar = async (iniciar: () => Promise<LeituraDto<PropostaDoPlano>>, aoPronta: (p: PropostaDoPlano) => void, aoFalhar: (erro: unknown) => void) => {
     vez.current += 1;
     const esta = vez.current;
@@ -186,10 +190,16 @@ export function FolhaTrazerPronto<L>({
       const dados = new FormData();
       dados.append('alvo', alvo);
       dados.append('texto', texto);
+      dizerDeQuem(dados);
       return iniciarLeituraDoPlano(dados);
     }, (proposta) => {
       if (!proposta.lidoComIa) {
         semIa();
+        if (proposta.aviso === IA_BLOQUEADA) {
+          if (lido === null) setErroDoTexto(`${proposta.avisos[0]} ${nadaNoTexto}`);
+          else setAvisoDaIa(proposta.avisos[0]);
+          return;
+        }
         if (proposta.aviso !== SEM_CREDITOS_IA) return;
         if (lido === null) setErroDoTexto(`Os créditos de IA acabaram. ${nadaNoTexto}`);
         else setAvisoDaIa(SEM_CREDITOS_NA_CONFERENCIA);
@@ -214,7 +224,8 @@ export function FolhaTrazerPronto<L>({
     } catch (erro) {
       descartar();
       setArquivo({ estado: 'erro', nome, erro: proposta.aviso === SEM_CREDITOS_IA
-        ? new RecusaDaLeitura('Os créditos de IA acabaram e o sistema não reconheceu o arquivo sem ela. Cole o texto.') : erro });
+        ? new RecusaDaLeitura('Os créditos de IA acabaram e o sistema não reconheceu o arquivo sem ela. Cole o texto.')
+        : proposta.aviso === IA_BLOQUEADA ? new RecusaDaLeitura(`${proposta.avisos[0]} Cole o texto.`) : erro });
       return;
     }
     if (proposta.aviso === SEM_CREDITOS_IA) setAvisoDaIa(SEM_CREDITOS_NA_CONFERENCIA);
@@ -230,6 +241,7 @@ export function FolhaTrazerPronto<L>({
     void acompanhar(async () => {
       const dados = await formulario(escolhido);
       dados.append('alvo', alvo);
+      dizerDeQuem(dados);
       return iniciarLeituraDoPlano(dados);
     }, conferirProposta(escolhido.nome, escolhido.tamanho), (erro) => setArquivo({ estado: 'erro', nome: escolhido.nome, erro }));
   };

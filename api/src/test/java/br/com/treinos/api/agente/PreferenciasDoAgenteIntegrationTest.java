@@ -125,7 +125,7 @@ class PreferenciasDoAgenteIntegrationTest extends AbstractIntegrationTest {
         JsonNode p = api.post("/agente/preferencias", admin, preferencia("Respostas curtas"), 200);
         assertThat(api.post("/agente/preferencias", admin, preferencia("respostas CURTAS"), 200).path("id").asString())
                 .isEqualTo(p.path("id").asString());
-        for (int i = 1; i < 50; i++) api.post("/agente/preferencias", admin, preferencia("Respostas com até " + i + " linhas"), 200);
+        for (int i = 1; i < 100; i++) api.post("/agente/preferencias", admin, preferencia("Respostas com até " + i + " linhas"), 200);
         assertThat(api.post("/agente/preferencias", admin, preferencia("Tom formal"), 409).path("codigo").asString())
                 .isEqualTo("AGENTE_PREFERENCIAS_LIMITE");
 

@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
-import { Platform, ScrollView, Text } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, type ViewStyle } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { arrastoDaFaixa, FaixaRolavel } from './FaixaRolavel';
@@ -17,9 +17,9 @@ function naPlataforma(os: 'web' | 'ios') {
   return () => Object.defineProperty(Platform, 'OS', { get: () => original, configurable: true });
 }
 
-function montar() {
+function montar(estiloDaRolagem?: ViewStyle) {
   let r!: ReactTestRenderer;
-  act(() => { r = create(<FaixaRolavel><Text>Treino</Text><Text>Dieta</Text><Text>Suplementos</Text></FaixaRolavel>); });
+  act(() => { r = create(<FaixaRolavel estiloDaRolagem={estiloDaRolagem}><Text>Treino</Text><Text>Dieta</Text><Text>Suplementos</Text></FaixaRolavel>); });
   const rolagem = r.root.findByType(ScrollView);
   return {
     medir: (visivel: number, total: number) => act(() => {
@@ -27,6 +27,7 @@ function montar() {
       rolagem.props.onContentSizeChange(total, 44);
     }),
     rolar: (x: number) => act(() => rolagem.props.onScroll({ nativeEvent: { contentOffset: { x, y: 0 } } })),
+    estiloDe: (id: string) => StyleSheet.flatten<ViewStyle>(r.root.findAll((n) => n.props.testID === id)[0].props.style),
     setas: () => ['esquerda', 'direita'].filter((lado) => r.root.findAll((n) => n.props.testID === `seta-${lado}`).length > 0),
   };
 }
@@ -54,6 +55,19 @@ describe('FaixaRolavel: setas só do lado com conteúdo escondido', () => {
     expect(faixa.setas()).toEqual([]);
     voltar();
   });
+});
+
+it('com a rolagem de margem negativa (Abas), a seta e o esmaecido vão até a borda dela, sem letra à mostra ao lado', () => {
+  for (const [os, peca] of [['web', 'seta'], ['ios', 'esmaecido']] as const) {
+    const voltar = naPlataforma(os);
+    for (const [estilo, borda] of [[{ marginHorizontal: -4 }, -4], [{ margin: -4 }, -4], [undefined, 0]] as const) {
+      const faixa = montar(estilo);
+      faixa.medir(300, 600);
+      faixa.rolar(150);
+      expect([faixa.estiloDe(`${peca}-esquerda`).left, faixa.estiloDe(`${peca}-direita`).right]).toEqual([borda, borda]);
+    }
+    voltar();
+  }
 });
 
 describe('FaixaRolavel: arrastar vs clicar', () => {

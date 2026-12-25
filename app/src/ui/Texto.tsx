@@ -17,7 +17,7 @@ interface Props extends TextProps {
    * Nível de título para o leitor de tela (h1 a h3). Explícito, não derivado da variante: a tela tem um h1 (o
    * `Cabecalho`), cartões e folhas têm h2 e subtítulos dentro deles h3.
    */
-  nivel?: 1 | 2 | 3;
+  nivel?: 1 | 2 | 3 | 4 | 5;
 }
 
 /** A fonte das palavras quando um texto com número e palavra cai em `numerico` ou numa variante mono. */

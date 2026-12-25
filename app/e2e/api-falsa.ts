@@ -104,6 +104,10 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'POST /auth/refresh': erroApi(401, 'Sessão expirada.'),
     // O app do aluno busca as séries já gravadas no servidor ao abrir; sem histórico nos testes.
     'GET /aluno/execucoes': { corpo: [] },
+    // "Treinando agora": o sinal do aluno e o bloco do Início; ninguém nos testes que não conferem isso.
+    'POST /aluno/treino-ao-vivo': { status: 204 },
+    'GET /aluno/treino-ao-vivo/preferencia': { corpo: { ligado: true } },
+    'GET /painel/treinando-agora': { corpo: { itens: [] } },
     'GET /aluno/satisfacao/pendente': { corpo: { disponivel: false, conviteId: null, expiraEm: null, areas: [] } },
     // Idem para os itens de mobilidade já marcados no servidor.
     'GET /aluno/mobilidade/registros': { corpo: [] },
@@ -226,6 +230,17 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     },
     // Meta de água do treinador no cadastro (21/12): nenhuma nos testes que não conferem isso (`agua-do-aluno.spec.ts` troca).
     'GET /alunos/{id}/agua/meta': { corpo: { metaMl: null, atualizadaEm: null } },
+    // Lembrete de saúde da conversa com o assistente: liberado nos testes que não conferem isso.
+    'GET /agente/alunos/{id}/saude': { corpo: { bloqueada: false } },
+    // Blocos do formulário e coleta de avaliação (4A): padrões e nenhuma coleta.
+    'GET /avaliacao-configuracao': {
+      corpo: {
+        medidas: ['bracoDireito', 'bracoEsquerdo', 'peitoral', 'cintura', 'abdomen', 'quadril', 'coxaDireita', 'coxaEsquerda', 'panturrilhaDireita', 'panturrilhaEsquerda'],
+        vistas: ['FRENTE', 'COSTAS', 'LADO_DIREITO', 'LADO_ESQUERDO'], unidade: 'CM', instrucoes: null, videoUrl: null, versao: null, fotosHabilitadas: false,
+      },
+    },
+    'GET /alunos/{id}/coletas-de-avaliacao': { corpo: [] },
+    'GET /aluno/coleta-de-avaliacao': { status: 204 },
     ...respostas,
   };
   const rotas = Object.keys(mapa).sort((a, b) => b.length - a.length);

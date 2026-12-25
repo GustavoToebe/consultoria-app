@@ -7,6 +7,8 @@ describe('navegação de membros da equipe', () => {
   it('permite a ficha, a biblioteca e a leitura dos planos e do modelo, mas impede telas administrativas do Assistente', () => {
     const tem = acesso(assistente);
     expect(podeAcessarTela('/treinador/alunos/um-id', tem)).toBe(true);
+    expect(podeAcessarTela('/treinador/alunos/um-id/relatorio', (c) => c === 'ALUNO_LER')).toBe(false);
+    expect(podeAcessarTela('/treinador/alunos/um-id/relatorio', (c) => c === 'ALUNO_LER' || c === 'REGISTRO_LER')).toBe(true);
     expect(podeAcessarTela('/treinador/biblioteca', tem)).toBe(true);
     // Só ler abre a rota do plano e do modelo em leitura (R1130-C26); o editor só monta com o *_ALTERAR (a rota decide).
     for (const caminho of ['/treinador/treinos/um-id','/treinador/dietas/um-id','/treinador/mobilidades/um-id','/treinador/planejamento/modelo/um-id']) {
