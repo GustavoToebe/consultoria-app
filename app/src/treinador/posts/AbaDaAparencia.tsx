@@ -1,9 +1,9 @@
 import { StyleSheet, View } from 'react-native';
 
-import type { CoresDoPost, DocumentoDoPost } from '../../api/posts';
+import type { AutorDoPost, CoresDoPost, DocumentoDoPost } from '../../api/posts';
 import { FORMATOS_DA_ARTE } from '../../dominio/arte';
 import {
-  comContrasteCorrigido, CONTRASTE_MINIMO, contrasteBaixo, contrasteDoPost, LETRAS, mesmasCores, NOMES_DO_FORMATO, paletasDoPost, PROPORCAO_DO_FORMATO, type MarcaDoPost,
+  comContrasteCorrigido, CONTRASTE_MINIMO, contrasteBaixo, contrasteDoPost, LETRAS, mesmasCores, NOMES_DO_FORMATO, paletasDoPost, PROPORCAO_DO_FORMATO, TAMANHOS_DA_MARCA, type MarcaDoPost,
 } from '../../dominio/post';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes } from '../../tema/tokens';
@@ -14,25 +14,36 @@ import { EscolhaSuspensa } from '../../ui/EscolhaSuspensa';
 import { Alerta } from '../../ui/Estados';
 import { Texto } from '../../ui/Texto';
 import { GradeDeAmostras, OpcaoDeAmostra } from '../marca/GradeDeAmostras';
+import type { EnvioDaImagem } from './AbaDaPagina';
 import { CorDaPeca } from './CorDaPeca';
+import { EscolhaDoEstilo } from './EscolhaDoEstilo';
 import { PreviaDaPagina } from './PreviaDaPagina';
+import { QuemAssina } from './QuemAssina';
 
 const AMOSTRA = { largura: 72, altura: 44 };
 const PECAS: { cor: keyof CoresDoPost; nome: string }[] = [{ cor: 'fundo', nome: 'Do fundo' }, { cor: 'texto', nome: 'Do texto' }, { cor: 'destaque', nome: 'De destaque' }];
 
 /** O que vale para o post inteiro. A marca parte da consultoria, e cada post pode mudar a sua. */
-export function AbaDaAparencia({ documento, indice, marca, baixar, aoMudar }: {
+export function AbaDaAparencia({ documento, indice, marca, envio, baixar, aoMudar, aoMudarAutor, aoEscolherFoto, aoSoltarFoto }: {
   documento: DocumentoDoPost;
   /** A página aberta: é ela na prévia do seletor de cor. */
   indice: number;
   marca: MarcaDoPost;
   baixar: (imagemId: string) => Promise<Blob>;
   aoMudar: (mudanca: Partial<DocumentoDoPost>) => void;
+  /** Quem assina, só no "Post de texto". */
+  envio: EnvioDaImagem;
+  aoMudarAutor: (mudanca: Partial<AutorDoPost>) => void;
+  aoEscolherFoto: () => void;
+  aoSoltarFoto?: (arquivo: File) => void;
 }) {
   const { cores: tema } = useTema();
   const { cores } = documento;
+  const comLogo = !!(marca.logoUrl || marca.logoEscuraUrl);
   return (
     <View style={estilos.bloco}>
+      <EscolhaDoEstilo documento={documento} indice={indice} marca={marca} baixar={baixar} aoMudar={aoMudar} />
+      {documento.estilo === 'TEXTO' ? <QuemAssina documento={documento} marca={marca} envio={envio} baixar={baixar} aoMudar={aoMudarAutor} aoEscolherFoto={aoEscolherFoto} aoSoltarFoto={aoSoltarFoto} /> : null}
       <Escolha rotulo="Formato" distribuida="larguraToda" valor={documento.formato} aoMudar={(formato) => aoMudar({ formato })}
         opcoes={FORMATOS_DA_ARTE.map((f) => ({ valor: f, rotulo: `${NOMES_DO_FORMATO[f]} ${PROPORCAO_DO_FORMATO[f]}` }))} />
       <GradeDeAmostras rotulo="Paleta" rotuloVisivel minimo={88} maximo={6}>
@@ -61,8 +72,17 @@ export function AbaDaAparencia({ documento, indice, marca, baixar, aoMudar }: {
         </Alerta>
       ) : null}
       <EscolhaSuspensa rotulo="Letra dos títulos" valor={documento.fonte} opcoes={LETRAS} aoMudar={(fonte) => aoMudar({ fonte })} />
-      <Interruptor rotulo={marca.logoUrl ? 'Mostrar a logo' : 'Mostrar o nome da consultoria'} valor={documento.comMarca} aoMudar={(comMarca) => aoMudar({ comMarca })}
-        ajuda={marca.logoUrl ? 'Embaixo, em todas as páginas.' : 'Embaixo, em todas as páginas. Com logo cadastrada em Marca, sai a logo.'} />
+      {documento.estilo === 'TEXTO' ? null : (
+        <>
+          <Interruptor rotulo={comLogo ? 'Mostrar a logo' : 'Mostrar o nome da consultoria'} valor={documento.comMarca} aoMudar={(comMarca) => aoMudar({ comMarca })}
+            ajuda={comLogo ? 'Embaixo, em todas as páginas.' : 'Embaixo, em todas as páginas. Com logo cadastrada em Marca, sai a logo.'} />
+          {documento.comMarca ? (
+            <Escolha rotulo="Tamanho da marca" distribuida="larguraToda" valor={documento.tamanhoDaMarca} aoMudar={(tamanhoDaMarca) => aoMudar({ tamanhoDaMarca })}
+              // Sem logo já sai só o nome: a opção não mudaria nada.
+              opcoes={TAMANHOS_DA_MARCA.filter((t) => comLogo || t.valor !== 'SO_NOME' || documento.tamanhoDaMarca === 'SO_NOME')} />
+          ) : null}
+        </>
+      )}
     </View>
   );
 }

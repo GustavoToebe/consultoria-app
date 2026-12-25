@@ -1,6 +1,7 @@
 package br.com.treinos.api.posts;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -14,8 +15,10 @@ public final class PostDtos {
     public record PostRequest(String titulo, String objetivo, String publico, String legenda, DocumentoDoPost documento, Long versao) {
     }
 
+    /** {@code alertas} só em post escrito pela IA. {@code geracao} nula: nunca pediram texto à IA para este post. */
     public record PostResponse(UUID id, String titulo, String objetivo, String publico, String legenda, DocumentoDoPost documento,
-                               Instant atualizadoEm, long versao) {
+                               Instant atualizadoEm, long versao, Geracao geracao, boolean escritoPorIa, Instant revisadoEm,
+                               List<Alerta> alertas) {
     }
 
     /** Cartão da lista: {@code capa} é o documento só com a primeira página. */
@@ -25,18 +28,52 @@ public final class PostDtos {
     public record ImagemResponse(UUID id) {
     }
 
-    /** {@code chave}: uma por pedido da tela; repetir a mesma devolve o mesmo resultado sem cobrar. */
-    public record GerarRequest(UUID chave, String ideia, String objetivo, String publico, Integer paginas) {
+    public enum Situacao { GERANDO, CONCLUIDA, FALHOU, RECUSADA }
+
+    /**
+     * O andamento da escrita com IA. {@code pagina}: a que está sendo refeita (índice a partir de 0), nula no post inteiro;
+     * {@code paginas}: quantas foram pedidas; {@code prontas}: quantas já estão no documento; {@code creditos}: o cobrado, ao
+     * concluir; {@code codigo} e {@code mensagem}: só quando não deu certo, e nada foi cobrado.
+     */
+    public record Geracao(Situacao situacao, UUID chave, Integer pagina, int paginas, int prontas, Long creditos, String codigo,
+                          String mensagem) {
     }
 
-    /** Sugestão de texto para a pessoa revisar; nada é gravado no post. */
-    public record TextoGerado(List<PaginaGerada> paginas, String legenda) {
+    /**
+     * {@code chave}: uma por pedido da tela; repetir a mesma não cobra de novo. {@code versao}: a do post, que o texto da IA vai
+     * alterar.
+     */
+    public record GerarRequest(UUID chave, Long versao, String ideia, String objetivo, String publico, Integer paginas) {
     }
 
-    public record PaginaGerada(String titulo, String texto, String textoAlternativo) {
+    public record RefazerRequest(UUID chave, Long versao) {
     }
 
-    public record GerarResponse(TextoGerado sugestao, long creditos) {
+    /** "Conferi": a pessoa leu a versão que está vendo. */
+    public record RevisarRequest(Long versao) {
+    }
+
+    public enum TipoDeAlerta { NUMERO, SAUDE }
+
+    /**
+     * Trecho para a pessoa conferir. {@code pagina} nula: legenda ou hashtags. {@code campo}: {@code titulo}, {@code texto},
+     * {@code itens[0]}, {@code colunas[1].itens[0]}, {@code colunas[0].titulo}, {@code textoAlternativo}, {@code legenda} ou
+     * {@code hashtags[0]}. {@code bloqueia}: número que a IA escreveu sem fonte; o download espera editar ou tirar.
+     */
+    public record Alerta(Integer pagina, String campo, TipoDeAlerta tipo, String trecho, boolean bloqueia) {
+    }
+
+    public enum CategoriaDeTema { TREINO, ALIMENTACAO, ROTINA, MERCADO }
+
+    /**
+     * Um assunto de hoje, com a fonte. {@code link}: sempre {@code https}, um dos que a busca devolveu. {@code dataDaFonte}: a da
+     * página, nula quando a busca não diz.
+     */
+    public record Tema(String titulo, String resumo, CategoriaDeTema categoria, String link, LocalDate dataDaFonte) {
+    }
+
+    /** {@code data}: hoje em Brasília. {@code temas}: até 8; vazia = a tela mostra as sugestões fixas. */
+    public record TemasResponse(LocalDate data, List<Tema> temas) {
     }
 
     /** Antes de gastar: faixa de créditos de um pedido e quanto a consultoria ainda tem. */

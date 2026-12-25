@@ -141,6 +141,8 @@ class ArquiteturaTest {
             // V139: link público de uso único da anamnese (descobre a consultoria pelo hash, só PENDENTE)
             "br.com.treinos.api.anamneses.AnamnesePublicaBusca",
             "br.com.treinos.api.listadeespera.ListaDeEsperaRepositorio",
+            // V381: temas de hoje dos posts (tabela global, iguais para todas as consultorias, sem dado de ninguém)
+            "br.com.treinos.api.posts.TemaDoDiaRepositorio",
             "br.com.treinos.api.execucao.ExecucaoUpsert",
             "br.com.treinos.api.mobilidade.MobilidadeRegistroUpsert",
             "br.com.treinos.api.sessoesconcluidas.SessaoConcluidaUpsert",

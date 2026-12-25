@@ -3,8 +3,9 @@ import { novoPost, rascunhoDe } from './post';
 import { postNoServidor, salvoHoje, situacaoDoPost } from './postNoServidor';
 
 const MARCA = { nome: 'Consultoria Fictícia', corPrimaria: '#C8102E', fonteTitulo: 'PADRAO', logoUrl: null } as const;
+const SEM_IA = { geracao: null, escritoPorIa: false, revisadoEm: null, alertas: [] };
 const DADOS = novoPost(MARCA, { titulo: 'Novo post' });
-const gravado = (dados: DadosDoPost, versao: number): Post => ({ ...rascunhoDe(dados), id: 'post-1', versao, atualizadoEm: '2026-12-24T15:28:00Z' });
+const gravado = (dados: DadosDoPost, versao: number): Post => ({ ...rascunhoDe(dados), ...SEM_IA, id: 'post-1', versao, atualizadoEm: '2026-12-24T15:28:00Z' });
 const comLegenda = (legenda: string) => ({ ...DADOS, legenda });
 
 function servidor() {

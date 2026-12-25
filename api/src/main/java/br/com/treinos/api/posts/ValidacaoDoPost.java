@@ -1,6 +1,8 @@
 package br.com.treinos.api.posts;
 
 import br.com.plataforma.comum.web.ApiError;
+import br.com.treinos.api.posts.DocumentoDoPost.Autor;
+import br.com.treinos.api.posts.DocumentoDoPost.Coluna;
 import br.com.treinos.api.posts.DocumentoDoPost.Fundo;
 import br.com.treinos.api.posts.DocumentoDoPost.Pagina;
 import br.com.treinos.api.posts.PostDtos.PostRequest;
@@ -20,7 +22,18 @@ final class ValidacaoDoPost {
     static final int TITULO_DA_PAGINA = 120;
     static final int TEXTO_DA_PAGINA = 500;
     static final int TEXTO_ALTERNATIVO = 500;
+    static final int ITENS_DA_LISTA = 6;
+    static final int ITEM_DA_LISTA = 80;
+    static final int ITENS_DA_COLUNA = 4;
+    static final int ITEM_DA_COLUNA = 60;
+    static final int TITULO_DA_COLUNA = 30;
+    static final int HASHTAGS = 5;
+    static final int HASHTAG = 50;
+    static final int NOME_DO_AUTOR = 40;
+    static final int ARROBA = 30;
     private static final Pattern COR = Pattern.compile("#[0-9A-Fa-f]{6}");
+    private static final Pattern DE_HASHTAG = Pattern.compile("[\\p{L}\\p{M}\\p{N}_]+");
+    private static final Pattern DE_ARROBA = Pattern.compile("[A-Za-z0-9._]+");
 
     /** O documento já aparado; {@code documentoJson} é preenchido por quem grava. */
     record Valido(String titulo, String objetivo, String publico, String legenda, DocumentoDoPost documento, String documentoJson) {
@@ -73,12 +86,80 @@ final class ValidacaoDoPost {
                 erro(campo, "Informe fundo, foco e posição da página.");
                 continue;
             }
-            paginas.add(new Pagina(vazioSeNulo(texto(campo + ".titulo", p.titulo(), TITULO_DA_PAGINA)),
+            paginas.add(new Pagina(p.tipo(), vazioSeNulo(texto(campo + ".titulo", p.titulo(), TITULO_DA_PAGINA)),
                     vazioSeNulo(texto(campo + ".texto", p.texto(), TEXTO_DA_PAGINA)),
+                    itens(campo + ".itens", p.itens(), ITENS_DA_LISTA, ITEM_DA_LISTA), colunas(campo + ".colunas", p.colunas()),
                     vazioSeNulo(texto(campo + ".textoAlternativo", p.textoAlternativo(), TEXTO_ALTERNATIVO)),
                     p.fundo(), p.fundo() == Fundo.IMAGEM ? p.imagemId() : null, p.foco(), p.posicao()));
         }
-        return new DocumentoDoPost(d.formato(), d.fonte(), d.cores(), d.comMarca(), List.copyOf(paginas));
+        return new DocumentoDoPost(d.estilo(), d.formato(), d.fonte(), d.cores(), d.comMarca(), d.tamanhoDaMarca(), autor(d.autor()),
+                hashtags(d.hashtags()), List.copyOf(paginas));
+    }
+
+    /** Item em branco sai. */
+    private List<String> itens(String campo, List<String> itens, int quantos, int maximo) {
+        List<String> limpos = new ArrayList<>();
+        for (int i = 0; i < itens.size(); i++) {
+            String item = texto(campo + "[" + i + "]", itens.get(i), maximo);
+            if (item != null) {
+                limpos.add(item);
+            }
+        }
+        if (limpos.size() > quantos) {
+            erro(campo, "Use até " + quantos + " itens.");
+        }
+        return List.copyOf(limpos);
+    }
+
+    private List<Coluna> colunas(String campo, List<Coluna> colunas) {
+        if (!colunas.isEmpty() && (colunas.size() != 2 || colunas.contains(null))) {
+            erro(campo, "Informe as duas colunas.");
+            return List.of();
+        }
+        List<Coluna> limpas = new ArrayList<>();
+        for (int i = 0; i < colunas.size(); i++) {
+            Coluna c = colunas.get(i);
+            String da = campo + "[" + i + "]";
+            limpas.add(new Coluna(vazioSeNulo(texto(da + ".titulo", c.titulo(), TITULO_DA_COLUNA)),
+                    itens(da + ".itens", c.itens() == null ? List.of() : c.itens(), ITENS_DA_COLUNA, ITEM_DA_COLUNA)));
+        }
+        return List.copyOf(limpas);
+    }
+
+    private Autor autor(Autor a) {
+        String nome = texto("documento.autor.nome", a.nome(), NOME_DO_AUTOR);
+        String arroba = semPrefixo("documento.autor.arroba", a.arroba(), "@", ARROBA, DE_ARROBA,
+                "Use só letras, números, ponto e sublinhado.");
+        return new Autor(vazioSeNulo(nome), arroba, a.imagemId());
+    }
+
+    private List<String> hashtags(List<String> hashtags) {
+        List<String> limpas = new ArrayList<>();
+        for (int i = 0; i < hashtags.size(); i++) {
+            String tag = semPrefixo("documento.hashtags[" + i + "]", hashtags.get(i), "#", HASHTAG, DE_HASHTAG,
+                    "Use uma palavra só, sem espaço nem pontuação.");
+            if (!tag.isEmpty()) {
+                limpas.add(tag);
+            }
+        }
+        if (limpas.size() > HASHTAGS) {
+            erro("documento.hashtags", "Use até " + HASHTAGS + " hashtags.");
+        }
+        return List.copyOf(limpas);
+    }
+
+    /** Guarda sem o "@" ou o "#" que a pessoa digitar. */
+    private String semPrefixo(String campo, String valor, String prefixo, int maximo, Pattern formato, String recusa) {
+        String limpo = vazioSeNulo(valor).strip();
+        if (limpo.startsWith(prefixo)) {
+            limpo = limpo.substring(1);
+        }
+        if (limpo.length() > maximo) {
+            erro(campo, "Use até " + maximo + " caracteres.");
+        } else if (!limpo.isEmpty() && !formato.matcher(limpo).matches()) {
+            erro(campo, recusa);
+        }
+        return limpo;
     }
 
     private String texto(String campo, String valor, int maximo) {

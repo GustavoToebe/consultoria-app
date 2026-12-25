@@ -115,8 +115,14 @@ public class CreditosDoAgente {
     /** 1 crédito: a leitura com IA (importação, editores e laudo). A reserva fica gravada até o acerto. */
     @Transactional
     public Reserva reservar() {
+        return reservar(1);
+    }
+
+    /** Até {@code teto} créditos, ou o que sobrar: o texto de post. Guardada como a da leitura, volta se o processo morrer. */
+    @Transactional
+    public Reserva reservar(long teto) {
         devolverLeiturasVencidas();
-        Reserva r = reservarAte(1);
+        Reserva r = reservarAte(teto);
         var registro = leituras.save(new AgenteReservaDeLeitura(r, relogio.instant()));
         return new Reserva(r.deMensal(), r.deAvulso(), r.cicloInicio(), registro.reserva().leitura());
     }
@@ -131,6 +137,13 @@ public class CreditosDoAgente {
         if (!leituras.existsByCriadoEmBefore(limite)) return;
         travada(); // antes de ler as linhas: quem acertou enquanto se esperava já as tirou
         leituras.findByCriadoEmBefore(limite).forEach(l -> devolver(l.reserva()));
+    }
+
+    /** Devolve a reserva de uma tentativa que morreu, sem esperar o prazo. Já acertada ou devolvida: nada. */
+    @Transactional
+    public void devolverReserva(UUID leitura) {
+        travada();
+        leituras.findById(leitura).ifPresent(l -> devolver(l.reserva()));
     }
 
     /** O teto da mensagem do assistente, ou o que sobrar dele. */

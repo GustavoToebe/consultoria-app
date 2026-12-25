@@ -1,15 +1,18 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import type { DadosDoPost, Post } from '../src/api/posts';
+import type { DadosDoPost, GeracaoDoPost, Post, TemaDeHoje } from '../src/api/posts';
 import { novoPost } from '../src/dominio/post';
 import { erroApi, json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { pngDeCor } from './imagens-falsas';
 
 /**
  * Editor de posts (E7 de `docs/planos/videos-plano-unico-23-12.md`; passo 0 de `docs/planos/criador-de-posts-24-12.md`): o post nasce
- * na memória e só vai ao servidor ao salvar, enviar imagem, escrever com o Over ou baixar; a saída pergunta e "Sair sem salvar"
+ * na memória e só vai ao servidor ao salvar, enviar imagem, criar com o Over ou baixar; a saída pergunta e "Sair sem salvar"
  * apaga o que só existia por causa disso. Também: criar do zero e de uma sugestão, imagem e paleta, reabrir, páginas, alertas,
- * baixar nos formatos, legenda, escrita com IA e os estados vazio, erro e conflito. O servidor é simulado. Só dados fictícios.
+ * baixar nos formatos, legenda e os estados vazio, erro e conflito. Desde o B1: estilo, tipo da página, itens, colunas, quem assina
+ * e hashtags. Desde o B2: criar com o Over (andamento, sair e voltar, falha e recusa), refazer uma página e conferir antes de baixar.
+ * Desde o B3: temas de hoje (com e sem o Over, sem temas e com erro).
+ * O servidor é simulado. Só dados fictícios.
  */
 test.use({ contextOptions: { reducedMotion: 'reduce' }, permissions: ['clipboard-read', 'clipboard-write'] });
 
@@ -18,6 +21,7 @@ const ID = 'd0000000-0000-4000-8000-000000000001';
 const IMAGEM = 'e0000000-0000-4000-8000-000000000001';
 const PNG = pngDeCor(400, [40, 120, 90]);
 const VERSOES = { atualizadoEm: '2026-12-23T12:00:00Z' };
+const SEM_IA = { geracao: null, escritoPorIa: false, revisadoEm: null, alertas: [] } satisfies Partial<Post>;
 const NOVO = 'd0000000-0000-4000-8000-000000000009';
 
 const POST: Post = {
@@ -25,14 +29,54 @@ const POST: Post = {
     titulo: 'Semana corrida', objetivo: 'Ajudar na organização', publico: 'Alunos', legenda: 'Salve para a próxima semana.',
     paginas: [{ titulo: 'Semana corrida? Organize assim' }, { titulo: 'Olhe a agenda no domingo', texto: 'Marque os horários que já são seus.' }, { titulo: 'Não deu? Me avisa', fundo: 'DESTAQUE' }],
   }),
-  id: ID, versao: 3, ...VERSOES,
+  id: ID, versao: 3, ...VERSOES, ...SEM_IA,
 };
+
+/** O que o Over escreve no servidor simulado: um número sem fonte na página 2 e uma frase de saúde na legenda. */
+const ESCRITO = novoPost(MARCA, {
+  titulo: 'Vagas de janeiro', legenda: 'Treinar melhora o sono de muita gente. Conte aqui como está a sua semana.',
+  paginas: [
+    { tipo: 'CAPA', titulo: 'Voltar a treinar sem complicar', texto: 'Um passo de cada vez.' },
+    { tipo: 'LISTA', titulo: 'O que atrapalha', itens: ['Querer compensar tudo na segunda', '73% das pessoas param no primeiro mês', 'Não separar um horário'] },
+    { tipo: 'MITO_REALIDADE', titulo: 'Sobre o tempo', colunas: [{ titulo: '', itens: ['Só vale com uma hora livre'] }, { titulo: '', itens: ['O treino curto também conta'] }] },
+    { titulo: 'Comece pelo que cabe', texto: 'Escolha os dias que você já sabe que consegue.' },
+    { tipo: 'FRASE', titulo: 'Constância é voltar no dia seguinte.', texto: 'Equipe Aurora' },
+    { tipo: 'CHAMADA_FINAL', titulo: 'Quer um plano que cabe na sua rotina?', texto: 'Mande “QUERO” no direct' },
+  ],
+});
+const ALERTAS: Post['alertas'] = [
+  { pagina: 1, campo: 'itens[1]', tipo: 'NUMERO', trecho: '73%', bloqueia: true },
+  { pagina: null, campo: 'legenda', tipo: 'SAUDE', trecho: 'melhora o sono', bloqueia: false },
+];
+const GERANDO: GeracaoDoPost = { situacao: 'GERANDO', chave: 'c0000000-0000-4000-8000-000000000001', pagina: null, paginas: 6, prontas: 0, creditos: null, codigo: null, mensagem: null };
+/** O post com as primeiras páginas escritas; a legenda só chega no fim. */
+const comPaginas = (post: Post, prontas: number, mudanca: Partial<GeracaoDoPost> = {}): Post => ({
+  ...post, versao: post.versao + 1, escritoPorIa: true, revisadoEm: null,
+  documento: { ...post.documento, paginas: ESCRITO.documento.paginas.slice(0, prontas) },
+  geracao: { ...(post.geracao ?? GERANDO), prontas, ...mudanca },
+});
+const pronto = (post: Post): Post => ({ ...comPaginas(post, 6, { situacao: 'CONCLUIDA', creditos: 12 }), legenda: ESCRITO.legenda, alertas: ALERTAS });
+/** Fictícios. O primeiro tem os 80 e 280 do limite; o segundo, a data que a busca não disse. */
+const TEMAS: TemaDeHoje[] = [
+  { titulo: 'Pesquisa ouve 1.200 pessoas sobre o que mais atrapalha manter o treino na semana', categoria: 'TREINO', link: 'https://www.exemplo.invalid/noticias/treino?origem=1', dataDaFonte: '2026-12-24',
+    resumo: 'Levantamento fictício de uma universidade ouviu 1.200 adultos em cinco capitais. Falta de horário fixo apareceu em 41% das respostas, na frente de cansaço e de distância até a academia. Quem marcava o treino na agenda contou que falta menos nas semanas cheias de trabalho e de viagem.' },
+  { titulo: 'Feiras de bairro ampliam horário no verão', categoria: 'ALIMENTACAO', link: 'https://feiras.exemplo.org/verao', dataDaFonte: null, resumo: 'Prefeituras fictícias abrem feiras à noite para quem trabalha durante o dia.' },
+  { titulo: 'Como organizar a semana das festas sem parar', categoria: 'ROTINA', link: 'https://rotina.exemplo.org/festas', dataDaFonte: '2026-12-23', resumo: 'Reportagem fictícia reúne ideias de planejamento para a última semana do ano.' },
+  { titulo: 'Consultoria on-line muda a forma de contratar treinador', categoria: 'MERCADO', link: 'https://mercado.exemplo.org/consultoria', dataDaFonte: '2026-12-22', resumo: 'Texto fictício sobre contratos a distância.' },
+  { titulo: 'Parques abrem mais cedo para caminhada', categoria: 'TREINO', link: 'https://parques.exemplo.org/cedo', dataDaFonte: '2026-12-22', resumo: 'Parques fictícios passam a abrir às 5h.' },
+  { titulo: 'Guia explica como ler o rótulo dos alimentos', categoria: 'ALIMENTACAO', link: 'https://rotulo.exemplo.org/guia', dataDaFonte: '2026-12-21', resumo: 'Guia fictício mostra onde ficam a porção e os ingredientes.' },
+  { titulo: 'Estudo acompanha a rotina de sono de quem treina à noite', categoria: 'ROTINA', link: 'https://sono.exemplo.org/noite', dataDaFonte: '2026-12-20', resumo: 'Estudo fictício acompanhou turmas da noite por seis semanas.' },
+  { titulo: 'Academias pequenas crescem fora das capitais', categoria: 'MERCADO', link: 'https://mercado.exemplo.org/academias', dataDaFonte: '2026-12-19', resumo: 'Levantamento fictício do setor.' },
+];
+const temasDoDia = (temas: TemaDeHoje[]) => ({ corpo: { data: '2026-12-25', temas } });
+const DO_OVER = pronto({ ...POST, titulo: 'Vagas de janeiro' });
 
 async function abrir(page: Page, { largura, tema = 'CLARO', posts = [POST], caminho = '/treinador/posts', over = false, rotas = {} }: {
   largura: number; tema?: 'CLARO' | 'ESCURO'; posts?: Post[]; caminho?: string; over?: boolean; rotas?: RespostasApi;
 }) {
   let guardados = [...posts];
   const achar = (caminhoDaApi: string) => guardados.find((p) => caminhoDaApi.includes(p.id));
+  const guardar = (novo: Post) => { guardados = guardados.map((x) => (x.id === novo.id ? novo : x)); return novo; };
   await page.setViewportSize({ width: largura, height: 900 });
   await page.addInitScript(([id, t]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: t })), [TREINADOR.id, tema]);
   const api = await simularApi(page, {
@@ -44,8 +88,9 @@ async function abrir(page: Page, { largura, tema = 'CLARO', posts = [POST], cami
     'GET /posts': (_p, route) => json(route, guardados.map((p) => ({
       id: p.id, titulo: p.titulo, paginas: p.documento.paginas.length, capa: { ...p.documento, paginas: p.documento.paginas.slice(0, 1) }, atualizadoEm: p.atualizadoEm, versao: p.versao,
     }))),
+    'GET /posts/temas': temasDoDia([]),
     'POST /posts': (p, route) => {
-      const novo: Post = { ...(p.corpo as DadosDoPost), id: NOVO, versao: 0, atualizadoEm: new Date().toISOString() };
+      const novo: Post = { ...(p.corpo as DadosDoPost), id: NOVO, versao: 0, atualizadoEm: new Date().toISOString(), ...SEM_IA };
       guardados = [novo, ...guardados];
       return json(route, novo);
     },
@@ -54,19 +99,30 @@ async function abrir(page: Page, { largura, tema = 'CLARO', posts = [POST], cami
       const antes = achar(p.caminho)!;
       const { versao, ...dados } = p.corpo as DadosDoPost & { versao: number };
       if (versao !== antes.versao) return json(route, { message: 'Este post foi alterado em outro aparelho.', codigo: 'CONFLITO_EDICAO' }, 409);
-      const novo: Post = { ...dados, id: antes.id, versao: versao + 1, atualizadoEm: new Date().toISOString() };
-      guardados = guardados.map((x) => (x.id === novo.id ? novo : x));
-      return json(route, novo);
+      if (antes.geracao?.situacao === 'GERANDO') return json(route, { message: 'A IA ainda está escrevendo este post. Espere terminar.', codigo: 'POST_GERACAO_EM_ANDAMENTO' }, 409);
+      const alertas = antes.alertas.filter((a) => JSON.stringify(a.pagina === null ? dados.legenda : dados.documento.paginas[a.pagina]).includes(a.trecho));
+      return json(route, guardar({ ...antes, ...dados, alertas, versao: versao + 1, atualizadoEm: new Date().toISOString() }));
     },
     'DELETE /posts/{id}': (p, route) => { guardados = guardados.filter((x) => !p.caminho.includes(x.id)); return route.fulfill({ status: 204 }); },
     'POST /posts/{id}/imagens': { corpo: { id: IMAGEM } },
     'GET /posts/{id}/imagens/{imagemId}': (_p, route) => route.fulfill({ status: 200, contentType: 'image/png', body: PNG }),
     'POST /posts/{id}/exportar': (_p, route) => route.fulfill({ status: 200, contentType: 'application/zip', body: Buffer.from('PK') }),
-    'GET /posts/geracao/consumo': { corpo: { minimo: 1, maximo: 2, disponivel: 40 } },
+    'GET /posts/geracao/consumo': (p, route) => { const n = Number(p.busca.get('paginas')); return json(route, { minimo: 2 * n, maximo: 4 * n, disponivel: 40 }); },
+    'POST /posts/{id}/gerar': (p, route) => {
+      const { chave, paginas } = p.corpo as { chave: string; paginas: number };
+      return json(route, guardar({ ...achar(p.caminho)!, geracao: { ...GERANDO, chave, paginas } }));
+    },
+    'POST /posts/{id}/paginas/{indice}/refazer': (p, route) =>
+      json(route, guardar({ ...achar(p.caminho)!, geracao: { ...GERANDO, chave: (p.corpo as { chave: string }).chave, paginas: 1, pagina: Number(p.caminho.split('/').at(-2)) } })),
+    'POST /posts/{id}/revisao': (p, route) => {
+      const antes = achar(p.caminho)!;
+      if (antes.alertas.some((a) => a.bloqueia)) return json(route, { message: 'Há número sem fonte no post.', codigo: 'POST_NUMERO_SEM_FONTE' }, 409);
+      return json(route, guardar({ ...antes, revisadoEm: new Date().toISOString() }));
+    },
     ...rotas,
   });
   await page.goto(caminho);
-  return { ...api, servidor: { guardados: () => guardados, trocar: (p: Post) => { guardados = guardados.map((x) => (x.id === p.id ? p : x)); } } };
+  return { ...api, servidor: { guardados: () => guardados, trocar: guardar, /** O próximo passo do Over no post mais recente. */ andar: (passo: (p: Post) => Post) => guardar(passo(guardados[0])) } };
 }
 
 async function capturar(page: Page, nome: string) {
@@ -95,6 +151,14 @@ async function enviarImagem(page: Page) {
   await seletor.setFiles({ name: 'foto-ficticia.png', mimeType: 'image/png', buffer: PNG });
 }
 
+const pedido = (page: Page) => page.getByRole('dialog', { name: 'Criar com o Over' });
+const previa = (page: Page) => page.getByRole('group', { name: /^Prévia da página/ });
+async function escolherTipo(page: Page, tipo: string) {
+  await page.getByRole('button', { name: /^Tipo da página: / }).click();
+  await page.getByRole('option', { name: tipo, exact: true }).or(page.getByRole('radio', { name: tipo, exact: true })).click();
+  await expect(page.getByRole('button', { name: `Tipo da página: ${tipo}. Escolher.` })).toBeVisible();
+}
+
 const semRolagemLateral = (page: Page) => expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 
 for (const largura of LARGURAS) {
@@ -102,7 +166,7 @@ for (const largura of LARGURAS) {
     test('de uma sugestão: troca imagem e paleta, salva, reabre e baixa nos três formatos', async ({ page }) => {
       const api = await abrir(page, { largura });
       await expect(page.getByRole('heading', { level: 1, name: 'Posts' })).toBeVisible();
-      const sugestoes = page.getByRole('list', { name: 'Sugestões de hoje' });
+      const sugestoes = page.getByRole('list', { name: 'Sugestões' });
       // Quantas couberem na linha: no celular, duas linhas de duas.
       await expect(sugestoes.getByRole('listitem')).toHaveCount(4);
       await expect(page.getByText(/popular|em alta|tend[eê]ncia/i)).toHaveCount(0);
@@ -339,7 +403,7 @@ for (const largura of LARGURAS) {
         'POST /posts/{id}/exportar': (_p, route) => (falhar ? json(route, { message: 'Não foi possível montar as imagens.', codigo: 'IMAGEM_INVALIDA' }, 422) : route.fulfill({ status: 200, contentType: 'application/zip', body: Buffer.from('PK') })),
       } });
       await expect(page.getByRole('button', { name: 'Tentar de novo' })).toBeVisible();
-      await expect(page.getByRole('list', { name: 'Sugestões de hoje' })).toBeVisible();
+      await expect(page.getByRole('list', { name: 'Sugestões' })).toBeVisible();
       await expect(page.getByRole('link', { name: 'Novo post' })).toBeVisible();
       falhar = false;
       await page.getByRole('button', { name: 'Tentar de novo' }).click();
@@ -366,80 +430,453 @@ for (const largura of LARGURAS) {
       await expect(page.getByText(/^Nenhum post ainda/)).toBeVisible();
     });
 
-    test('novo com o Over: a folha já abre, objetivo e público ficam no post e sair sem salvar o apaga', async ({ page }) => {
-      const api = await abrir(page, { largura, over: true, posts: [], rotas: {
-        'POST /posts/{id}/gerar': { corpo: { sugestao: { paginas: [{ titulo: 'Texto do Over', texto: '', textoAlternativo: '' }], legenda: 'Legenda do Over' }, creditos: 1 } },
-      } });
+    test('criar com o Over: do tema às páginas prontas, sem perder nada ao sair, e só baixa depois de conferir', async ({ page }) => {
+      const api = await abrir(page, { largura, over: true, posts: [] });
       await page.getByRole('button', { name: 'Novo post' }).click();
       const escolha = page.getByRole('dialog', { name: 'Novo post' });
       await expect(escolha.getByRole('button', { name: /^Em branco/ })).toBeVisible();
       await capturar(page, `novo-escolha-${largura}-claro`);
       await escolha.getByRole('button', { name: /^Criar com o Over/ }).click();
-      const folha = page.getByRole('dialog', { name: 'Escrever com o Over' });
-      await folha.getByLabel('Ideia do post').fill('Vagas de janeiro');
+      const folha = pedido(page);
+      await expect(folha.getByText('Gasta de 12 a 24 créditos. A consultoria tem 40.', { exact: false })).toBeVisible();
+      await expect(folha.getByRole('button', { name: 'Gerar post' })).toBeDisabled();
+      await folha.getByLabel('Tema ou ideia').fill('Vagas de janeiro. Para quem parou.');
+      await folha.getByRole('radio', { name: 'Quadrado 1:1' }).click();
+      await folha.getByRole('radio', { name: 'Impacto' }).click();
+      await folha.getByRole('button', { name: /^Objetivo e público/ }).click();
       await folha.getByLabel('Objetivo (opcional)').fill('Divulgar vagas');
       await folha.getByLabel('Público (opcional)').fill('Quem ainda não é aluno');
       expect(gravados(api)).toEqual([]);
-      await folha.getByRole('button', { name: 'Escrever texto' }).click();
-      await page.getByRole('button', { name: 'Usar no post' }).click();
-      await expect(page.getByLabel('Título da página')).toHaveValue('Texto do Over');
-      await expect(situacao(page)).toHaveText('Não salvo');
-      expect(gravados(api)).toEqual(['POST /posts', `POST /posts/${NOVO}/gerar`]);
-      const gerar = api.pedidos.find((p) => p.caminho.endsWith('/gerar'))!.corpo as { objetivo: string; publico: string };
-      expect([gerar.objetivo, gerar.publico]).toEqual(['Divulgar vagas', 'Quem ainda não é aluno']);
+      await folha.getByRole('button', { name: 'Gerar post' }).click();
 
+      // Uma página por vez, sem botão que o servidor recusaria.
+      const paginas = page.getByRole('list', { name: 'Páginas do post' });
+      await expect(page.getByRole('heading', { name: 'Escrevendo a página 1 de 6' })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: 'Vagas de janeiro' })).toBeVisible();
+      await expect(page.getByRole('button', { name: /Baixar|Salvar|Criar com|Editar nome/ })).toHaveCount(0);
+      expect(gravados(api)).toEqual(['POST /posts', `POST /posts/${NOVO}/gerar`]);
+      expect(api.pedidos.find((p) => p.caminho.endsWith('/gerar'))!.corpo).toMatchObject({ versao: 0, ideia: 'Vagas de janeiro. Para quem parou.', objetivo: 'Divulgar vagas', publico: 'Quem ainda não é aluno', paginas: 6 });
+      expect(api.servidor.guardados()[0]).toMatchObject({ titulo: 'Vagas de janeiro', documento: { formato: 'QUADRADO', estilo: 'IMPACTO' } });
+      api.servidor.andar((p) => comPaginas(p, 2));
+      await expect(page.getByRole('heading', { name: 'Escrevendo a página 3 de 6' })).toBeVisible();
+      await expect(paginas.getByRole('listitem', { name: 'Página 2 de 6, pronta' })).toBeVisible();
+      await expect(paginas.getByRole('listitem', { name: 'Página 3 de 6, sendo escrita' })).toBeVisible();
+      await semRolagemLateral(page);
+      await capturarInteira(page, `over-escrevendo-${largura}-claro`, 1300);
+
+      // Sair não pergunta e não perde; ao voltar, segue de onde está.
+      await expect(page).toHaveURL(new RegExp(`/posts/${NOVO}$`));
       await page.getByRole('button', { name: 'Voltar', exact: true }).click();
-      await pergunta(page).getByRole('button', { name: 'Sair sem salvar' }).click();
       await naLista(page);
-      await expect(page.getByText(/^Nenhum post ainda/)).toBeVisible();
-      expect(api.servidor.guardados()).toEqual([]);
+      await expect(pergunta(page)).toHaveCount(0);
+      api.servidor.andar((p) => comPaginas(p, 4));
+      await page.getByRole('link', { name: /^Abrir Vagas de janeiro/ }).click();
+      await expect(page.getByRole('heading', { name: 'Escrevendo a página 5 de 6' })).toBeVisible();
+      api.servidor.andar(pronto);
+      await expect(page.getByText('Post pronto, com 6 páginas. Gastou 12 créditos.')).toBeVisible();
+      await expect(situacao(page)).toHaveText(/^Salvo/);
+      await expect(page.getByLabel('Título da página')).toHaveValue('Voltar a treinar sem complicar');
+
+      // Texto da IA: a legenda não copia e baixar passa pela conferência.
+      await expect(page.getByText('Há 1 número sem fonte: edite ou tire antes de baixar.')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Página 2 de 6, com alerta' })).toBeVisible();
+      await capturarInteira(page, `over-pronto-${largura}-claro`);
+      await page.getByRole('tab', { name: 'Legenda' }).click();
+      await expect(page.getByRole('button', { name: 'Copiar legenda' })).toBeDisabled();
+      await page.getByRole('button', { name: 'Baixar imagens' }).click();
+      const conferir = page.getByRole('dialog', { name: 'Confira o texto' });
+      await expect(conferir.getByText('Sem fonte: “73%”.')).toBeVisible();
+      await expect(conferir.getByRole('button', { name: 'Conferi o texto' })).toBeDisabled();
+      await capturar(page, `over-conferir-${largura}-claro`);
+      await conferir.getByRole('button', { name: 'Editar página 2' }).click();
+      await expect(page.getByText('Item 2: “73%” é um número sem fonte.', { exact: false })).toBeVisible();
+      await capturarInteira(page, `over-numero-na-pagina-${largura}-claro`);
+      await page.getByLabel('Itens da lista, 2', { exact: true }).fill('Parar no primeiro mês');
+      await expect(page.getByText(/número sem fonte/)).toHaveCount(0);
+
+      await page.getByRole('button', { name: 'Conferir texto' }).click();
+      await expect(conferir.getByText('Parar no primeiro mês')).toBeVisible();
+      await expect(conferir.getByText('Realidade', { exact: true })).toBeVisible();
+      await conferir.getByRole('button', { name: 'Conferi o texto' }).click();
+      const baixar = page.getByRole('dialog', { name: 'Baixar imagens' });
+      await Promise.all([page.waitForEvent('download'), baixar.getByRole('button', { name: 'Baixar', exact: true }).click()]);
+      expect(gravados(api).slice(2)).toEqual([`PUT /posts/${NOVO}`, `POST /posts/${NOVO}/revisao`, `POST /posts/${NOVO}/exportar`]);
+      await expect(page.getByText('Confira o texto do Over')).toHaveCount(0);
+      await page.getByRole('tab', { name: 'Legenda' }).click();
+      await expect(page.getByRole('button', { name: 'Copiar legenda' })).toBeEnabled();
+      expect(api.naoTratadas).toEqual([]);
+      expect(api.errosDaPagina).toEqual([]);
     });
 
-    test('escreve com o Over: consumo antes, falha não cobra, repete com a mesma chave e só muda o post ao usar', async ({ page }) => {
-      let falhar = true;
-      const api = await abrir(page, { largura, over: true, caminho: `/treinador/posts/${ID}`, rotas: {
-        'POST /posts/{id}/gerar': (_p, route) => (falhar ? json(route, { message: 'A IA não conseguiu escrever agora. Tente de novo.', codigo: 'POST_IA_FALHOU' }, 502)
-          : json(route, { sugestao: { paginas: [{ titulo: 'Texto do Over', texto: 'Para revisar.', textoAlternativo: '' }, { titulo: 'Fale com a gente', texto: '', textoAlternativo: '' }], legenda: 'Legenda do Over' }, creditos: 1 })),
+    test('sem ideia: três perguntas sem custo montam o tema, e quem escreve por cima fica com o seu', async ({ page }) => {
+      const api = await abrir(page, { largura, over: true, posts: [], caminho: '/treinador/posts/novo?over=1' });
+      const folha = pedido(page);
+      await folha.getByRole('button', { name: /^Sem ideia/ }).click();
+      await folha.getByRole('radio', { name: 'Rotina de treino' }).click();
+      await folha.getByRole('radio', { name: 'Erros comuns' }).click();
+      await folha.getByRole('radio', { name: 'Quem está começando' }).click();
+      const campo = folha.getByLabel('Tema ou ideia');
+      await expect(campo).toHaveValue('Erros comuns sobre rotina de treino, para quem está começando.');
+      await semRolagemLateral(page);
+      await capturar(page, `over-sem-ideia-${largura}-claro`);
+      await campo.fill('Outra coisa');
+      await expect(folha.getByRole('button', { name: /^Sem ideia/ })).toHaveCount(0);
+      // Desistir não deixa nada para trás.
+      await page.keyboard.press('Escape');
+      await expect(folha).toHaveCount(0);
+      await page.getByRole('button', { name: 'Voltar', exact: true }).click();
+      await naLista(page);
+      expect(gravados(api)).toEqual([]);
+    });
+
+    test('o pedido que não passa: erro no campo, mesma chave ao repetir, e sair sem salvar apaga o post', async ({ page }) => {
+      let tentativas = 0;
+      const api = await abrir(page, { largura, over: true, posts: [], caminho: '/treinador/posts/novo?over=1', rotas: {
+        'POST /posts/{id}/gerar': (_p, route) => {
+          tentativas += 1;
+          const { status, corpo } = tentativas === 1 ? erroApi(500, 'Não foi possível pedir agora.') : erroApi(422, 'Confira o pedido.', 'POST_PEDIDO_INVALIDO', [{ field: 'objetivo', message: 'Tire o nome de aluno.' }]);
+          return json(route, corpo, status);
+        },
       } });
-      await page.getByRole('button', { name: 'Escrever com o Over' }).click();
-      const folha = page.getByRole('dialog');
-      await expect(folha.getByText('Gasta de 1 a 2 créditos. A consultoria tem 40.', { exact: false })).toBeVisible();
-      await folha.getByLabel('Ideia do post').fill('Bastidores da consultoria');
-      await capturar(page, `over-pedido-${largura}-claro`);
-      await folha.getByRole('button', { name: 'Escrever texto' }).click();
-      await expect(folha.getByText(/Nenhum crédito foi gasto/)).toBeVisible();
-      falhar = false;
-      await folha.getByRole('button', { name: 'Escrever texto' }).click();
-      await expect(folha.getByText('Texto do Over')).toBeVisible();
+      const folha = pedido(page);
+      await folha.getByLabel('Tema ou ideia').fill('Bastidores da consultoria');
+      await folha.getByRole('button', { name: 'Gerar post' }).click();
+      await expect.poll(() => tentativas).toBe(1);
+      await expect(folha.getByRole('button', { name: 'Gerar post' })).toBeEnabled();
+      await folha.getByRole('button', { name: 'Gerar post' }).click();
+      await expect(folha.getByText('Tire o nome de aluno.')).toBeInViewport();
+      await expect(folha.getByLabel('Objetivo (opcional)')).toBeFocused();
+      await capturar(page, `over-pedido-invalido-${largura}-claro`);
       const chaves = api.pedidos.filter((p) => p.caminho.endsWith('/gerar')).map((p) => (p.corpo as { chave: string }).chave);
       expect(chaves).toHaveLength(2);
       expect(new Set(chaves).size).toBe(1);
-      await capturar(page, `over-revisar-${largura}-claro`);
-      await folha.getByRole('button', { name: 'Usar no post' }).click();
-      await expect(page.getByLabel('Título da página')).toHaveValue('Texto do Over');
-      await page.getByRole('button', { name: 'Desfazer' }).click();
+      await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: 'Voltar', exact: true }).click();
+      await pergunta(page).getByRole('button', { name: 'Sair sem salvar' }).click();
+      await naLista(page);
+      expect(api.servidor.guardados()).toEqual([]);
+    });
+
+    test('sem créditos: avisa antes de pedir e aceita um pedido menor', async ({ page }) => {
+      await abrir(page, { largura, over: true, caminho: `/treinador/posts/${ID}`, rotas: {
+        'GET /posts/geracao/consumo': (p, route) => json(route, { minimo: 2 * Number(p.busca.get('paginas')), maximo: 40, disponivel: 4 }),
+      } });
+      await page.getByRole('button', { name: 'Criar com o Over' }).click();
+      const folha = pedido(page);
+      await expect(folha.getByText('Este post já tem texto.', { exact: false })).toBeVisible();
+      await folha.getByLabel('Tema ou ideia').fill('Bastidores');
+      await expect(folha.getByText('Gasta de 6 a 40 créditos. A consultoria tem 4.')).toBeVisible();
+      await expect(folha.getByText('Faltam créditos. Peça menos páginas ou escreva sem o Over.').first()).toBeVisible();
+      await expect(folha.getByRole('button', { name: 'Gerar post' })).toBeDisabled();
+      await capturar(page, `over-sem-creditos-${largura}-claro`);
+      await folha.getByRole('button', { name: /^Número de páginas/ }).click();
+      await page.getByRole('option', { name: '2 páginas', exact: true }).or(page.getByRole('radio', { name: '2 páginas', exact: true })).click();
+      await expect(folha.getByRole('button', { name: 'Gerar post' })).toBeEnabled();
+    });
+
+    test('falhou: vale o documento do servidor; recusado: a ideia volta para mudar', async ({ page }) => {
+      const api = await abrir(page, { largura, over: true, caminho: `/treinador/posts/${ID}` });
+      const pedir = async () => { await pedido(page).getByRole('button', { name: 'Gerar post' }).click(); await expect(page.getByRole('heading', { name: /^Escrevendo a página 1/ })).toBeVisible(); };
+      await page.getByRole('button', { name: 'Criar com o Over' }).click();
+      await pedido(page).getByLabel('Tema ou ideia').fill('Bastidores');
+      await pedir();
+      api.servidor.andar((p) => comPaginas(p, 2));
+      await expect(page.getByRole('heading', { name: 'Escrevendo a página 3 de 3' })).toBeVisible();
+      const acabou = (fim: 'FALHOU' | 'RECUSADA', mensagem: string) => (p: Post): Post => ({ ...POST, versao: p.versao + 1, geracao: { ...p.geracao!, situacao: fim, prontas: 0, codigo: 'X', mensagem } });
+      api.servidor.andar(acabou('FALHOU', 'O texto não ficou pronto. Nenhum crédito foi gasto.'));
+      await expect(page.getByText('O Over não terminou de escrever o post')).toBeVisible();
+      await expect(page.getByText('Nenhum crédito foi gasto.', { exact: false })).toBeVisible();
+      // O servidor devolveu o post ao que era: nada das duas páginas que chegaram.
       await expect(page.getByLabel('Título da página')).toHaveValue('Semana corrida? Organize assim');
-      expect(api.pedidos.filter((p) => p.metodo === 'PUT')).toHaveLength(0);
+      await expect(page.getByRole('list', { name: 'Páginas do post' }).getByRole('listitem')).toHaveCount(3);
+      await expect(situacao(page)).toHaveText(/^Salvo/);
+      await expect(page.getByText('Confira o texto do Over')).toHaveCount(0);
+      await capturarInteira(page, `over-falhou-${largura}-claro`, 1300);
+
+      await page.getByRole('button', { name: 'Tentar de novo' }).click();
+      await expect(pedido(page).getByLabel('Tema ou ideia')).toHaveValue('Bastidores');
+      await pedir();
+      api.servidor.andar(acabou('RECUSADA', 'Este tema fica com um profissional. Nenhum crédito foi gasto.'));
+      await expect(page.getByText('O Over não escreve sobre isso')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Mudar a ideia' })).toBeVisible();
+      await capturarInteira(page, `over-recusado-${largura}-claro`, 1300);
+      await page.getByRole('button', { name: 'Fechar aviso' }).click();
+      await expect(page.getByText('O Over não escreve sobre isso')).toHaveCount(0);
+      // A versão veio da leitura: salvar depois da falha não conflita.
+      await page.getByLabel('Título da página').fill('Eu mesmo escrevo');
+      await page.getByRole('button', { name: 'Salvar rascunho' }).click();
+      await expect(page.getByText('Rascunho salvo.')).toBeVisible();
+    });
+
+    test('refazer uma página: consumo antes, as outras continuam editáveis e dá para desfazer', async ({ page }) => {
+      const api = await abrir(page, { largura, over: true, posts: [{ ...DO_OVER, alertas: [], revisadoEm: '2026-12-23T12:00:00Z' }], caminho: `/treinador/posts/${ID}` });
+      await page.getByRole('button', { name: 'Página 2 de 6' }).click();
+      await page.getByRole('button', { name: 'Refazer página' }).click();
+      const painel = page.getByRole('alertdialog', { name: 'Refazer a página 2?' });
+      await expect(painel.getByText('Gasta de 2 a 4 créditos. A consultoria tem 40.')).toBeVisible();
+      await capturar(page, `over-refazer-${largura}-claro`);
+      await painel.getByRole('button', { name: 'Refazer página' }).click();
+      await expect(page.getByText('O Over está refazendo esta página.', { exact: false })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Baixar imagens' })).toBeDisabled();
+      await expect(page.getByRole('button', { name: /^Apagar página/ })).toBeDisabled();
+      await capturarInteira(page, `over-refazendo-${largura}-claro`, 1300);
+
+      await page.getByRole('button', { name: 'Página 1 de 6' }).click();
+      await page.getByLabel('Título da página').fill('Mudei enquanto ele escrevia');
+      api.servidor.andar((p) => ({
+        ...p, versao: p.versao + 1, revisadoEm: null, geracao: { ...p.geracao!, situacao: 'CONCLUIDA', prontas: 1, creditos: 1 },
+        documento: { ...p.documento, paginas: p.documento.paginas.map((x, i) => (i === 1 ? { ...x, titulo: 'Outro título', itens: ['Item novo'] } : x)) },
+      }));
+      await expect(page.getByText('Página 2 refeita. Gastou 1 crédito.')).toBeVisible();
+      await expect(page.getByLabel('Título da página')).toHaveValue('Mudei enquanto ele escrevia');
+      await expect(page.getByText('Confira o texto do Over')).toBeVisible();
+      await page.getByRole('button', { name: 'Desfazer' }).click();
+      await page.getByRole('button', { name: 'Página 2 de 6' }).click();
+      await expect(page.getByLabel('Título da página')).toHaveValue('O que atrapalha');
+      await page.getByRole('button', { name: 'Salvar rascunho' }).click();
+      await expect(page.getByText('Rascunho salvo.')).toBeVisible();
+      expect(api.servidor.guardados()[0].documento.paginas.slice(0, 2).map((p) => p.titulo)).toEqual(['Mudei enquanto ele escrevia', 'O que atrapalha']);
+      expect(api.errosDaPagina).toEqual([]);
+    });
+
+    test('outro aparelho já pediu ao Over: acompanha em vez de brigar', async ({ page }) => {
+      const api = await abrir(page, { largura, over: true, caminho: `/treinador/posts/${ID}` });
+      await page.getByLabel('Título da página').fill('Mudei aqui');
+      api.servidor.andar((p) => ({ ...p, geracao: GERANDO }));
+      await page.getByRole('button', { name: 'Salvar rascunho' }).click();
+      await expect(page.getByText('O Over já está escrevendo este post')).toBeVisible();
+      await page.getByRole('button', { name: 'Acompanhar' }).click();
+      await expect(page.getByRole('heading', { name: 'Escrevendo a página 1 de 6' })).toBeVisible();
     });
 
     test('Over fora do ar: explica e o editor segue funcionando', async ({ page }) => {
       await abrir(page, { largura, over: true, caminho: `/treinador/posts/${ID}`, rotas: { 'GET /posts/geracao/consumo': erroApi(503, 'O assistente não está disponível.', 'AGENTE_INDISPONIVEL') } });
-      await page.getByRole('button', { name: 'Escrever com o Over' }).click();
-      const folha = page.getByRole('dialog');
+      await page.getByRole('button', { name: 'Criar com o Over' }).click();
+      const folha = pedido(page);
       await expect(folha.getByText('Você pode escrever, ajustar e baixar o post normalmente sem ele.')).toBeVisible();
-      await expect(folha.getByRole('button', { name: 'Escrever texto' })).toBeDisabled();
+      await expect(folha.getByRole('button', { name: 'Gerar post' })).toBeDisabled();
       await page.keyboard.press('Escape');
       await page.getByLabel('Título da página').fill('Sem IA');
       await page.getByRole('button', { name: 'Salvar rascunho' }).click();
       await expect(page.getByText('Rascunho salvo.')).toBeVisible();
     });
 
+    test('estilo, tipo da página, lista e colunas: a prévia acompanha e o que o tipo não usa fica guardado', async ({ page }) => {
+      const api = await abrir(page, { largura, posts: [] });
+      await page.getByRole('link', { name: 'Novo post' }).click();
+      await page.getByRole('tab', { name: 'Aparência' }).click();
+      const estilos = page.getByRole('radiogroup', { name: 'Estilo' });
+      await expect(estilos.getByRole('radio')).toHaveCount(5);
+      await expect(estilos.getByRole('radio', { name: 'Minimalista' })).toHaveAttribute('aria-checked', 'true');
+      await capturarInteira(page, `estilos-em-branco-${largura}-claro`, 2000);
+      await estilos.getByRole('radio', { name: 'Impacto' }).click();
+      await expect(estilos.getByRole('radio', { name: 'Impacto' })).toHaveAttribute('aria-checked', 'true');
+      // A letra dos títulos vem com o estilo; a que a pessoa escolhe fica.
+      await expect(page.getByRole('button', { name: /^Letra dos títulos: Bloco/ })).toBeVisible();
+      await page.getByRole('radio', { name: 'Pequena' }).click();
+
+      await page.getByRole('tab', { name: /^Página 1/ }).click();
+      await page.getByLabel('Texto da página').fill('Este fica guardado');
+      await escolherTipo(page, 'Lista');
+      await expect(page.getByLabel('Texto da página')).toHaveCount(0);
+      await page.getByLabel('Título da página').fill('Antes da semana');
+      await expect(page.getByText('A lista está vazia. Escreva pelo menos um item.')).toBeVisible();
+      await page.getByLabel('Itens da lista, 1', { exact: true }).fill('Separe a roupa');
+      await page.keyboard.press('Enter');
+      await expect(page.getByLabel('Itens da lista, 2', { exact: true })).toBeFocused();
+      await page.keyboard.type('Escolha os horários');
+      await page.getByRole('button', { name: 'Adicionar item em Itens da lista' }).click();
+      await page.getByLabel('Itens da lista, 3', { exact: true }).fill('Vai sair');
+      await page.getByRole('button', { name: 'Remover item 3' }).click();
+      await expect(page.getByLabel('Itens da lista, 2', { exact: true })).toBeFocused();
+      await expect(page.getByText(/^Confira a página/)).toHaveCount(0);
+      await expect(previa(page).first()).toHaveAccessibleName(/Antes da semana\. Separe a roupa\. Escolha os horários/);
+      await semRolagemLateral(page);
+      await capturarInteira(page, `lista-de-itens-${largura}-claro`, 1700);
+
+      await escolherTipo(page, 'Mito x Realidade');
+      await expect(page.getByText('Escreva pelo menos um item em cada coluna.')).toBeVisible();
+      await expect(page.getByText('Vazio, sai “Mito”.')).toBeVisible();
+      await page.getByLabel('Itens da primeira coluna, 1', { exact: true }).fill('Só vale uma hora');
+      await page.getByLabel('Itens da segunda coluna, 1', { exact: true }).fill('O curto também conta');
+      await expect(page.getByText(/^Confira a página/)).toHaveCount(0);
+      await semRolagemLateral(page);
+      await capturarInteira(page, `colunas-${largura}-claro`, 2000);
+
+      await page.getByRole('button', { name: 'Salvar rascunho' }).click();
+      await expect(page.getByText('Rascunho salvo.')).toBeVisible();
+      const { documento } = api.servidor.guardados()[0];
+      expect(documento).toMatchObject({ estilo: 'IMPACTO', fonte: 'BLOCO', tamanhoDaMarca: 'PEQUENA' });
+      expect(documento.paginas[0]).toMatchObject({ tipo: 'MITO_REALIDADE', texto: 'Este fica guardado', itens: ['Separe a roupa', 'Escolha os horários'], colunas: [{ titulo: '', itens: ['Só vale uma hora'] }, { titulo: '', itens: ['O curto também conta'] }] });
+      await page.reload();
+      await escolherTipo(page, 'Texto');
+      await expect(page.getByLabel('Texto da página')).toHaveValue('Este fica guardado');
+      expect(api.errosDaPagina).toEqual([]);
+    });
+
+    test('Post de texto: foto que falha tenta de novo, nome, @ colado e sem a marca embaixo', async ({ page }) => {
+      let falhar = true;
+      const api = await abrir(page, { largura, posts: [], rotas: {
+        'POST /posts/{id}/imagens': (_p, route) => (falhar ? json(route, { message: 'Não foi possível guardar a imagem.' }, 500) : json(route, { id: IMAGEM })),
+      } });
+      await page.getByRole('link', { name: 'Novo post' }).click();
+      await page.getByLabel('Título da página').fill('Uma nota');
+      await page.getByRole('tab', { name: 'Aparência' }).click();
+      await page.getByRole('radio', { name: /^Post de texto/ }).click();
+      const quem = page.getByRole('group', { name: 'Quem assina' });
+      await expect(page.getByRole('switch', { name: /^Mostrar/ })).toHaveCount(0);
+      const [seletor] = await Promise.all([page.waitForEvent('filechooser'), quem.getByRole('button', { name: /^Foto de quem assina: escolher foto/ }).click()]);
+      await seletor.setFiles({ name: 'foto-ficticia.png', mimeType: 'image/png', buffer: PNG });
+      await expect(quem.getByRole('button', { name: 'Tentar de novo' })).toBeVisible();
+      falhar = false;
+      await quem.getByRole('button', { name: 'Tentar de novo' }).click();
+      await expect(quem.getByRole('button', { name: 'Trocar foto de quem assina' })).toBeVisible();
+      await quem.getByLabel('Nome de quem assina').fill('Marina Duarte');
+      await quem.getByLabel('@ do perfil').fill('https://exemplo.test/marina.treina/');
+      await expect(quem.getByLabel('@ do perfil')).toHaveValue('marina.treina');
+      await semRolagemLateral(page);
+      await capturarInteira(page, `post-de-texto-${largura}-claro`, 2100);
+      await page.getByRole('button', { name: 'Salvar rascunho' }).click();
+      await expect(page.getByText('Rascunho salvo.')).toBeVisible();
+      expect(api.servidor.guardados()[0].documento).toMatchObject({ estilo: 'TEXTO', autor: { nome: 'Marina Duarte', arroba: 'marina.treina', imagemId: IMAGEM } });
+      // A imagem de quem assina não mexe no fundo da página.
+      expect(api.servidor.guardados()[0].documento.paginas[0]).toMatchObject({ fundo: 'LISO', imagemId: null });
+    });
+
+    test('hashtags: aceita do jeito que vier, trava acima de cinco e vai junto ao copiar', async ({ page }) => {
+      const api = await abrir(page, { largura, caminho: `/treinador/posts/${ID}` });
+      await page.getByRole('tab', { name: 'Legenda' }).click();
+      const campo = page.getByLabel('Hashtags');
+      await campo.pressSequentially('treino, #rotina bem-estar');
+      await expect(campo).toHaveValue('treino, #rotina bem-estar');
+      await expect(page.getByText('Vão embaixo da legenda: #treino #rotina #bemestar')).toBeVisible();
+      await page.getByRole('button', { name: 'Copiar legenda' }).click();
+      expect((await page.evaluate(() => navigator.clipboard.readText())).split('\r\n').join('\n')).toBe('Salve para a próxima semana.\n\n#treino #rotina #bemestar');
+      await campo.fill('#a #b #c #d #e #f');
+      await expect(page.getByText('Deixe até 5 hashtags. Agora são 6.')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Salvar rascunho' })).toBeDisabled();
+      await capturarInteira(page, `hashtags-demais-${largura}-claro`, 1500);
+      await campo.fill('#a #b');
+      await page.getByRole('button', { name: 'Salvar rascunho' }).click();
+      await expect(page.getByText('Rascunho salvo.')).toBeVisible();
+      expect(api.servidor.guardados()[0].documento.hashtags).toEqual(['a', 'b']);
+    });
+
+    test('temas de hoje: resumo, fonte fora do app e Criar leva o tema ao pedido do Over', async ({ page, context }) => {
+      const api = await abrir(page, { largura, over: true, rotas: { 'GET /posts/temas': temasDoDia(TEMAS) } });
+      const temas = page.getByRole('list', { name: 'Temas de hoje' });
+      await expect(page.getByRole('heading', { level: 2, name: 'Temas de hoje' })).toBeVisible();
+      await expect(page.getByText(/em alta|viral|popular|tend[eê]ncia/i)).toHaveCount(0);
+      if (largura < 768) {
+        await expect(temas.getByRole('listitem')).toHaveCount(4);
+        await page.getByRole('button', { name: 'Mostrar mais temas' }).click();
+      }
+      await expect(temas.getByRole('listitem')).toHaveCount(8);
+      if (largura < 768) await expect(page.getByRole('button', { name: 'Mostrar menos temas' })).toBeFocused();
+
+      // Só com o teclado; o foco volta ao tema ao fechar.
+      const semData = temas.getByRole('button', { name: 'Alimentação: Feiras de bairro ampliam horário no verão' });
+      await semData.press('Enter');
+      const folhaSemData = page.getByRole('dialog', { name: TEMAS[1].titulo });
+      await expect(folhaSemData.getByText('—', { exact: true })).toBeVisible();
+      await capturar(page, `tema-sem-data-${largura}-claro`);
+      await page.keyboard.press('Escape');
+      await expect(folhaSemData).toHaveCount(0);
+      await expect(semData).toBeFocused();
+
+      await temas.getByRole('button', { name: `Treino: ${TEMAS[0].titulo}` }).click();
+      const folha = page.getByRole('dialog', { name: TEMAS[0].titulo });
+      await expect(folha.getByText(TEMAS[0].resumo)).toBeVisible();
+      await expect(folha.getByText('exemplo.invalid', { exact: true })).toBeVisible();
+      await expect(folha.getByText('24/12/2026')).toBeVisible();
+      const criar = folha.getByRole('button', { name: 'Criar com o Over' });
+      await expect(criar).toBeInViewport({ ratio: 1 });
+      await semRolagemLateral(page);
+      await capturar(page, `tema-aberto-${largura}-claro`);
+
+      let cabecalhos: Record<string, string> = {};
+      await context.route('https://www.exemplo.invalid/**', async (route) => { cabecalhos = route.request().headers(); await route.fulfill({ contentType: 'text/html; charset=utf-8', body: 'Fonte fictícia' }); });
+      const [fonte] = await Promise.all([context.waitForEvent('page'), folha.getByRole('button', { name: /^Abrir a fonte/ }).click()]);
+      await expect(fonte.getByText('Fonte fictícia')).toBeVisible();
+      expect(fonte.url()).toBe(TEMAS[0].link);
+      expect(await fonte.evaluate(() => window.opener)).toBeNull();
+      expect(Object.keys(cabecalhos).filter((c) => /authorization|cookie/i.test(c))).toEqual([]);
+      await fonte.close();
+
+      await criar.click();
+      await expect(pedido(page).getByLabel('Tema ou ideia')).toHaveValue(`${TEMAS[0].titulo}\n${TEMAS[0].resumo}`);
+      await expect(pedido(page).getByRole('button', { name: 'Gerar post' })).toBeEnabled();
+      await capturar(page, `tema-no-pedido-${largura}-claro`);
+      expect(gravados(api)).toEqual([]);
+      await pedido(page).getByRole('button', { name: 'Gerar post' }).click();
+      await expect(page).toHaveURL(new RegExp(`/posts/${NOVO}$`));
+      expect(api.pedidos.find((p) => p.caminho.endsWith('/gerar'))?.corpo).toMatchObject({ ideia: `${TEMAS[0].titulo}\n${TEMAS[0].resumo}` });
+      expect(api.naoTratadas).toEqual([]);
+    });
+
+    test('temas de hoje sem o Over: Criar abre o editor com o título, e sair sem mudar não pergunta', async ({ page }) => {
+      const api = await abrir(page, { largura, rotas: { 'GET /posts/temas': temasDoDia(TEMAS) } });
+      await page.getByRole('button', { name: /^Rotina: Como organizar/ }).click();
+      await page.getByRole('dialog', { name: TEMAS[2].titulo }).getByRole('button', { name: 'Criar post' }).click();
+      await expect(page.getByLabel('Título da página')).toHaveValue(TEMAS[2].titulo);
+      await expect(page.getByRole('heading', { level: 1, name: TEMAS[2].titulo })).toBeVisible();
+      await page.goBack();
+      await naLista(page);
+      expect(gravados(api)).toEqual([]);
+    });
+
+    test('temas com erro: as sugestões fixas tomam o lugar, sem mensagem de erro', async ({ page }) => {
+      let responder = () => {};
+      const espera = new Promise<void>((ok) => { responder = ok; });
+      await abrir(page, { largura, rotas: { 'GET /posts/temas': async (_p, route) => { await espera; return json(route, { message: 'Falhou.', codigo: 'ERRO_INTERNO' }, 500); } } });
+      await expect(page.getByRole('progressbar', { name: 'Carregando os temas de hoje' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Novo post' })).toBeVisible();
+      await capturar(page, `temas-carregando-${largura}-claro`);
+      responder();
+      await expect(page.getByRole('heading', { level: 2, name: 'Sugestões', exact: true })).toBeVisible();
+      await expect(page.getByRole('list', { name: 'Sugestões' }).getByRole('listitem')).toHaveCount(4);
+      await expect(page.getByText('Temas de hoje')).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Tentar de novo' })).toHaveCount(0);
+    });
+
     test('sem o Over habilitado o botão não aparece', async ({ page }) => {
       await abrir(page, { largura, caminho: `/treinador/posts/${ID}` });
       await expect(page.getByRole('button', { name: 'Baixar imagens' })).toBeVisible();
-      await expect(page.getByRole('button', { name: /Over/ })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /Over|Refazer/ })).toHaveCount(0);
+    });
+
+    test('sem o Over habilitado, o post que ele escreveu ainda se confere e baixa', async ({ page }) => {
+      const api = await abrir(page, { largura, posts: [{ ...DO_OVER, alertas: ALERTAS.slice(1) }], caminho: `/treinador/posts/${ID}` });
+      await page.getByRole('button', { name: 'Conferir texto' }).click();
+      await page.getByRole('dialog', { name: 'Confira o texto' }).getByRole('button', { name: 'Conferi o texto' }).click();
+      await expect(page.getByRole('dialog', { name: 'Baixar imagens' })).toBeVisible();
+      expect(gravados(api)).toEqual([`POST /posts/${ID}/revisao`]);
     });
   });
+}
+
+for (const largura of [360, 390, 430, 1280, 1366, 1920, 2560, 3440]) {
+  for (const tema of ['CLARO', 'ESCURO'] as const) {
+    test(`temas de hoje cabem em ${largura}px ${tema}: linhas cheias e sem rolagem lateral`, async ({ page }) => {
+      const altura = largura < 768 ? 844 : largura >= 2560 ? 1440 : largura === 1920 ? 1080 : 768;
+      for (const quantos of tema === 'CLARO' ? [8, 7, 5, 1] : [8]) {
+        await page.unrouteAll();
+        await abrir(page, { largura, tema, over: true, posts: VARIOS, rotas: { 'GET /posts/temas': temasDoDia(TEMAS.slice(0, quantos)) } });
+        await page.setViewportSize({ width: largura, height: altura });
+        const lista = page.getByRole('list', { name: 'Temas de hoje' });
+        await expect(lista.getByRole('button')).toHaveCount(largura < 768 && quantos > 5 ? 4 : quantos);
+        await semRolagemLateral(page);
+        await expect.poll(() => lista.evaluate((no) => {
+          const fim = no.getBoundingClientRect().right;
+          const linhas = new Map<number, DOMRect[]>();
+          for (const b of no.querySelectorAll('[role="button"], button')) { const c = b.getBoundingClientRect(); linhas.set(Math.round(c.y), [...(linhas.get(Math.round(c.y)) ?? []), c]); }
+          // Cada linha vai até a borda direita, e os cartões dela têm a mesma altura.
+          return [...linhas.values()].every((l) => fim - Math.max(...l.map((c) => c.right)) <= 3 && Math.max(...l.map((c) => c.height)) - Math.min(...l.map((c) => c.height)) <= 1);
+        })).toBe(true);
+        if (quantos !== 1) await capturar(page, `temas-${quantos}-${largura}-${tema.toLowerCase()}`);
+      }
+    });
+  }
 }
 
 const COM_IMAGEM: Post = { ...POST, documento: { ...POST.documento, paginas: POST.documento.paginas.map((p, i) => (i === 1 ? { ...p, fundo: 'IMAGEM', imagemId: IMAGEM } : p)) } };
@@ -451,7 +888,7 @@ for (const largura of [360, 390, 430, 1280, 1366, 1920, 2560, 3440]) {
   test(`cabe em ${largura}px: sem rolagem lateral e com a prévia maior que as opções`, async ({ page }) => {
     await abrir(page, { largura, posts: VARIOS, over: true });
     await page.setViewportSize({ width: largura, height: largura < 768 ? 844 : largura >= 2560 ? 1440 : largura === 1920 ? 1080 : 800 });
-    const sugestoes = page.getByRole('list', { name: 'Sugestões de hoje' }).getByRole('listitem');
+    const sugestoes = page.getByRole('list', { name: 'Sugestões' }).getByRole('listitem');
     await expect(sugestoes.first()).toBeVisible();
     await semRolagemLateral(page);
     const caixas = await sugestoes.evaluateAll((nos) => nos.map((n) => { const c = n.getBoundingClientRect(); return { y: Math.round(c.y), direita: c.right, largura: c.width }; }));
@@ -495,6 +932,111 @@ for (const largura of [360, 390, 430, 1280, 1366, 1920, 2560, 3440]) {
       }
     }
   });
+}
+
+for (const largura of [360, 390, 430, 768, 1366, 1920, 2560, 3440]) {
+  test(`estilos, colunas e quem assina cabem em ${largura}px`, async ({ page }) => {
+    const nota: Post = { ...POST, documento: { ...POST.documento, estilo: 'TEXTO', paginas: [{ ...POST.documento.paginas[0], tipo: 'COMPARACAO', colunas: [{ titulo: 'Sem plano', itens: ['Decide na hora'] }, { titulo: 'Com plano', itens: ['Já sabe o que fazer'] }] }] } };
+    await abrir(page, { largura, posts: [nota], caminho: `/treinador/posts/${ID}` });
+    await expect(page.getByLabel('Itens da segunda coluna, 1', { exact: true })).toBeVisible();
+    await semRolagemLateral(page);
+    if (largura < 2560) await page.getByRole('tab', { name: 'Aparência' }).click();
+    const caixas = await page.getByRole('radiogroup', { name: 'Estilo' }).getByRole('radio').evaluateAll((nos) => nos.map((n) => { const c = n.getBoundingClientRect(); return { y: Math.round(c.y), altura: c.height, largura: c.width }; }));
+    // Os quatro estilos numa linha; o Post de texto na linha dele, na largura toda.
+    expect(new Set(caixas.slice(0, 4).map((c) => c.y)).size).toBe(1);
+    expect(caixas[4].y).toBeGreaterThan(caixas[0].y);
+    for (const c of caixas) expect(Math.min(c.altura, c.largura)).toBeGreaterThanOrEqual(44);
+    // A foto e os campos lado a lado: nada sobra ao lado da foto.
+    const foto = (await page.getByRole('button', { name: /^Foto de quem assina/ }).boundingBox())!;
+    const nome = (await page.getByLabel('Nome de quem assina').boundingBox())!;
+    expect(nome.x).toBeGreaterThan(foto.x + foto.width);
+    await semRolagemLateral(page);
+  });
+}
+
+const ALTURA_DA_JANELA = (largura: number) => (largura < 768 ? 844 : largura >= 2560 ? 1440 : largura === 1920 ? 1080 : 800);
+for (const largura of [360, 390, 430, 1280, 1366, 1920, 2560, 3440]) {
+  for (const tema of ['CLARO', 'ESCURO'] as const) {
+    // O escuro só muda cor: roda quando é para olhar.
+    test(`o Over cabe em ${largura}px ${tema}: escrita, conferência e pedido`, async ({ page }) => {
+      test.skip(tema === 'ESCURO' && !process.env.E2E_CAPTURAS, 'só com E2E_CAPTURAS');
+      const nome = `${largura}-${tema.toLowerCase()}`;
+      const janela = { width: largura, height: ALTURA_DA_JANELA(largura) };
+      const api = await abrir(page, { largura, tema, over: true, posts: [{ ...comPaginas(DO_OVER, 3), alertas: [], geracao: { ...GERANDO, prontas: 3 } }], caminho: `/treinador/posts/${ID}` });
+      await page.setViewportSize(janela);
+      const itens = page.getByRole('list', { name: 'Páginas do post' }).getByRole('listitem');
+      await expect(itens).toHaveCount(6);
+      await semRolagemLateral(page);
+      // Fora do celular, todas as páginas cabem na janela sem rolar.
+      if (largura >= 768) await expect.poll(async () => { const c = (await itens.last().boundingBox())!; return c.y + c.height; }).toBeLessThanOrEqual(janela.height);
+      await capturar(page, `b2-escrevendo-${nome}`);
+
+      api.servidor.trocar({ ...DO_OVER, versao: 9 });
+      await expect(page.getByRole('button', { name: 'Conferir texto' })).toBeVisible();
+      await semRolagemLateral(page);
+      // Com o aviso no alto, a página e as ações dela ainda cabem na janela; no celular as ações ficam numa fila só.
+      const acao = async (name: string) => (await page.getByRole('button', { name, exact: true }).boundingBox())!;
+      if (largura >= 768) await expect.poll(async () => { const c = await acao('Apagar página'); return c.y + c.height; }).toBeLessThanOrEqual(janela.height);
+      else {
+        const [antes, apagar] = [await acao('Mover página para antes'), await acao('Apagar página')];
+        expect(Math.abs(antes.y + antes.height / 2 - apagar.y - apagar.height / 2)).toBeLessThan(4);
+      }
+      await capturar(page, `b2-pronto-${nome}`);
+      await page.getByRole('button', { name: 'Conferir texto' }).click();
+      const conferir = page.getByRole('dialog', { name: 'Confira o texto' });
+      await expect(conferir.getByRole('button', { name: 'Conferi o texto' })).toBeInViewport();
+      await semRolagemLateral(page);
+      await capturar(page, `b2-conferir-${nome}`);
+      await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: 'Criar com o Over' }).click();
+      const folha = pedido(page);
+      await folha.getByLabel('Tema ou ideia').fill('Como voltar a treinar depois das férias');
+      await expect(folha.getByRole('button', { name: 'Gerar post' })).toBeInViewport();
+      await semRolagemLateral(page);
+      await capturar(page, `b2-pedido-${nome}`);
+    });
+  }
+}
+
+/** Só com `E2E_CAPTURAS`: os estilos, os tipos e quem assina, para aprovar o visual. */
+for (const [largura, altura] of [[390, 1900], [1366, 1500], [2560, 1500]] as const) {
+  for (const tema of ['CLARO', 'ESCURO'] as const) {
+    test(`captura B1 ${largura} ${tema}`, async ({ page }) => {
+      test.skip(!process.env.E2E_CAPTURAS, 'só com E2E_CAPTURAS');
+      const nome = `${largura}-${tema.toLowerCase()}`;
+      const paginas = novoPost(MARCA, { titulo: '', paginas: [
+        { titulo: '5 erros que travam a sua semana de treino', texto: 'E como resolver cada um sem complicar a rotina.' },
+        { tipo: 'LISTA', titulo: 'Antes de começar a semana', itens: ['Separe a roupa na noite anterior', 'Escolha três horários possíveis', 'Combine com quem divide a casa'] },
+        { tipo: 'MITO_REALIDADE', titulo: 'Sobre voltar a treinar', colunas: [{ titulo: '', itens: ['Só vale com uma hora livre', 'Preciso esperar a segunda'] }, { titulo: '', itens: ['O treino curto também conta', 'Hoje já é um bom dia'] }] },
+        { tipo: 'FRASE', titulo: 'Constância é voltar no dia seguinte, sem drama.', texto: 'Equipe Aurora', fundo: 'IMAGEM', imagemId: IMAGEM },
+        { tipo: 'CHAMADA_FINAL', titulo: 'Quer um plano que cabe na sua rotina?', texto: 'Mande “QUERO” no direct' },
+      ] }).documento.paginas;
+      const base: Post = { ...POST, documento: { ...POST.documento, estilo: 'IMPACTO', fonte: 'BLOCO', hashtags: ['treino', 'rotina'], paginas } };
+      await abrir(page, { largura, tema, posts: [base], caminho: `/treinador/posts/${ID}` });
+      await page.setViewportSize({ width: largura, height: altura });
+      const aba = async (a: string | RegExp) => { if (largura < 2560) await page.getByRole('tab', { name: a }).click(); };
+      await capturar(page, `b1-capa-impacto-${nome}`);
+      await page.getByRole('button', { name: 'Página 2 de 5' }).click();
+      await capturar(page, `b1-lista-impacto-${nome}`);
+      await page.getByRole('button', { name: 'Página 3 de 5' }).click();
+      await aba('Aparência');
+      await page.getByRole('radio', { name: 'Moderno' }).click();
+      await capturar(page, `b1-aparencia-moderno-${nome}`);
+      await aba(/^Página/);
+      await capturar(page, `b1-colunas-moderno-${nome}`);
+      await aba('Aparência');
+      await page.getByRole('radio', { name: 'Elegante' }).click();
+      await page.getByRole('button', { name: 'Página 4 de 5' }).click();
+      await capturar(page, `b1-elegante-${nome}`);
+      await page.getByRole('radio', { name: /^Post de texto/ }).click();
+      await page.getByRole('button', { name: 'Página 1 de 5' }).click();
+      await page.getByLabel('Nome de quem assina').fill('Marina Duarte');
+      await page.getByLabel('@ do perfil').fill('marina.treina');
+      await capturar(page, `b1-post-de-texto-${nome}`);
+      await aba('Legenda');
+      await capturar(page, `b1-legenda-${nome}`);
+    });
+  }
 }
 
 /** Só com `E2E_CAPTURAS`: a tela pronta nas quatro larguras, clara e escura, do tamanho da janela. */

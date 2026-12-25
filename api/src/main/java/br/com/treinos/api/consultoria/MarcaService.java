@@ -364,7 +364,7 @@ public class MarcaService {
      */
     @Transactional
     @br.com.treinos.api.auditoria.Auditar(acao="LOGO_ALTERADA",entidade="CONSULTORIA",resumo="Alterou a logo da consultoria.")
-    public MarcaPublica enviarLogo(UUID consultoriaId, byte[] bytes) {
+    public MarcaPublica enviarLogo(UUID consultoriaId, byte[] bytes, boolean escura) {
         if (bytes == null || bytes.length == 0) {
             throw arquivoInvalido("Envie um arquivo PNG ou JPEG.");
         }
@@ -392,21 +392,21 @@ public class MarcaService {
             }
         }
         exigirExiste(consultoriaId);
-        logos.gravar(consultoriaId, guardar, tipo);
+        logos.gravar(consultoriaId, guardar, tipo, escura);
         return MarcaPublica.de(buscar(consultoriaId));
     }
 
     @Transactional
     @br.com.treinos.api.auditoria.Auditar(acao="LOGO_REMOVIDA",entidade="CONSULTORIA",resumo="Removeu a logo da consultoria.")
-    public MarcaPublica removerLogo(UUID consultoriaId) {
+    public MarcaPublica removerLogo(UUID consultoriaId, boolean escura) {
         exigirExiste(consultoriaId);
-        logos.remover(consultoriaId);
+        logos.remover(consultoriaId, escura);
         return MarcaPublica.de(buscar(consultoriaId));
     }
 
     @Transactional(readOnly = true)
-    public Optional<LogoRepositorio.Logo> logoPublica(UUID consultoriaId) {
-        return logos.ler(consultoriaId);
+    public Optional<LogoRepositorio.Logo> logoPublica(UUID consultoriaId, boolean escura) {
+        return escura ? logos.lerEscura(consultoriaId) : logos.ler(consultoriaId);
     }
 
     /** Largura e altura vêm do chunk IHDR, que a assinatura PNG exige logo depois dela (bytes 16 a 23). Zero ou acima do limite recusa. */

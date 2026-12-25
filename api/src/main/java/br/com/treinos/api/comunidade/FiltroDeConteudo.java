@@ -9,14 +9,14 @@ import java.util.regex.Pattern;
 
 /**
  * Filtro de conteúdo do aluno na comunidade (post e comentário; a equipe não passa por aqui). Lista fixa e curta de termos
- * sexuais explícitos, comparados sem acento e sem diferença de maiúsculas, só como PALAVRA INTEIRA (separador = qualquer coisa que
+ * sexuais explícitos (os temas de hoje dos posts usam a mesma lista), comparados sem acento e sem diferença de maiúsculas, só como PALAVRA INTEIRA (separador = qualquer coisa que
  * não seja letra: o dígito separa, então "buceta1" vale como "buceta"). Nenhum termo de anatomia ou de treino, nem palavra com
  * uso figurado comum ("uma orgia de doces", "que putaria esse preço" ficam de fora): falso positivo é o
  * risco principal, então na dúvida o termo fica de fora. A recusa nunca repete o texto nem o termo.
  * <p>shortcut: só a forma escrita certa (sem "l33t", letra repetida ou espaço entre as letras) e sem lista por consultoria;
  * trocar por lista configurável se o treinador pedir.
  */
-final class FiltroDeConteudo {
+public final class FiltroDeConteudo {
 
     static final String MENSAGEM = "Sua publicação tem uma palavra não permitida.";
     static final ApiError.FieldError ERRO = new ApiError.FieldError("texto", MENSAGEM);
@@ -36,7 +36,7 @@ final class FiltroDeConteudo {
     }
 
     /** {@code true} se o texto tem algum termo da lista como palavra inteira. Nulo e vazio não bloqueiam. */
-    static boolean bloqueia(String texto) {
+    public static boolean bloqueia(String texto) {
         if (texto == null || texto.isBlank()) {
             return false;
         }

@@ -1,10 +1,12 @@
 package br.com.treinos.api.posts;
 
+import br.com.treinos.api.posts.PostDtos.Situacao;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -13,6 +15,10 @@ public interface PostEditorialRepository extends JpaRepository<PostEditorial, UU
 
     @Query("select p from PostEditorial p order by p.atualizadoEm desc, p.id")
     List<PostEditorial> todos();
+
+    /** Sem carregar o post: quem for encerrá-lo trava e lê depois. */
+    @Query("select count(p) > 0 from PostEditorial p where p.id = :id and p.geracaoSituacao = :gerando and p.geracaoEm < :limite")
+    boolean geracaoParada(UUID id, Situacao gerando, Instant limite);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from PostEditorial p where p.id = :id")

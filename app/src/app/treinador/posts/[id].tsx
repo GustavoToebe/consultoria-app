@@ -3,14 +3,14 @@ import { useCallback, useState } from 'react';
 
 import { POST_NOVO, TelaDoPost } from '../../../treinador/posts/TelaDoPost';
 
-/** `/novo` (com `sugestao` ou `over=1`) ou o id. Ao ser salvo, o post novo ganha o endereço dele sem remontar a tela. */
+/** `/novo` (com `sugestao`, `over=1` ou `ideia`, o texto de um tema de hoje) ou o id. Ao ser salvo, o post novo ganha o endereço dele sem remontar a tela. */
 export default function PostAberto() {
-  const { id, sugestao, over } = useLocalSearchParams<{ id: string; sugestao?: string; over?: string }>();
+  const { id, sugestao, over, ideia } = useLocalSearchParams<{ id: string; sugestao?: string; over?: string; ideia?: string | string[] }>();
   const [criado, setCriado] = useState<string | null>(null);
   const aoCriar = useCallback((novo: string) => {
     setCriado(novo);
-    router.setParams({ id: novo, sugestao: undefined, over: undefined });
+    router.setParams({ id: novo, sugestao: undefined, over: undefined, ideia: undefined });
   }, []);
   const aberto = id === criado ? POST_NOVO : id;
-  return <TelaDoPost key={aberto} id={aberto} sugestao={sugestao} escrever={over === '1'} aoCriar={aoCriar} />;
+  return <TelaDoPost key={aberto} id={aberto} sugestao={sugestao} ideia={typeof ideia === 'string' ? ideia : undefined} escrever={over === '1'} aoCriar={aoCriar} />;
 }
