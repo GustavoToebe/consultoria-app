@@ -171,8 +171,9 @@ class FerramentasDeMontagem implements GrupoDeFerramentas {
                 }
                 String pedido = Dados.textoObrigatorio(i, "nome");
                 // a lista mostra a unidade entre parênteses: o modelo pode devolvê-la junto
-                Alimento achado = casamento.igual(pedido.replaceAll("\\s*\\((g|ml|un)\\)$", ""));
-                if (achado == null) achado = casamento.igual(pedido);
+                String semUnidade = pedido.replaceAll("\\s*\\((g|ml|un)\\)$", "");
+                Alimento achado = casamento.igual(pedido);
+                if (achado == null) achado = casamento.igual(semUnidade);
                 UUID uid = UUID.randomUUID();
                 if (achado != null) {
                     try {
@@ -185,7 +186,7 @@ class FerramentasDeMontagem implements GrupoDeFerramentas {
                 }
                 String nome = obrigatorio(ctx, i, "nome", ConteudoDieta.NOME_DO_ITEM_MAXIMO);
                 itens.add(new ConteudoDieta.Item(uid, null, nome, quantidade, unidade, null, null, null, null, false));
-                faltam.add(new NaoEncontrado(uid, nomeDaRefeicao, nome, casamento.parecidos(nome).stream()
+                faltam.add(new NaoEncontrado(uid, nomeDaRefeicao, nome, casamento.parecidos(semUnidade).stream()
                         .map(x -> new Candidato(x.getId(), x.getNome())).toList()));
             }
             refeicoes.add(new ConteudoDieta.Refeicao(UUID.randomUUID(), nomeDaRefeicao, horario, null,

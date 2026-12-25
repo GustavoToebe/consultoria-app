@@ -55,7 +55,7 @@ public class PropostaDePlano {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 8)
     private Situacao situacao = Situacao.ABERTA;
-    @Column(name = "expira_em", nullable = false, updatable = false)
+    @Column(name = "expira_em", nullable = false)
     private Instant expiraEm;
     @Column(name = "criado_em", nullable = false, updatable = false)
     private Instant criadoEm;
@@ -95,9 +95,10 @@ public class PropostaDePlano {
         return p;
     }
 
-    void escolher(String conteudo, String explicacao) {
+    void escolher(String conteudo, String explicacao, Instant expiraEm) {
         this.conteudoDepois = conteudo;
         this.explicacao = explicacao;
+        this.expiraEm = expiraEm;
     }
 
     void criouPlano(UUID planoId) {

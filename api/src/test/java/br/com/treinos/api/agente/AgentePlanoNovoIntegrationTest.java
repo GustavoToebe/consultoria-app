@@ -11,6 +11,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -56,9 +58,29 @@ class AgentePlanoNovoIntegrationTest extends AbstractIntegrationTest {
         return aluno;
     }
 
-    private void pasta(UUID aluno) throws Exception {
-        api.post("/alunos/" + aluno + "/pastas", admin,
-                Map.of("titulo", "Período fictício", "inicio", HOJE, "fim", HOJE.plusDays(27)), 200);
+    private String pasta(UUID aluno) throws Exception {
+        return api.post("/alunos/" + aluno + "/pastas", admin,
+                Map.of("titulo", "Período fictício", "inicio", HOJE, "fim", HOJE.plusDays(27)), 200).path("id").asString();
+    }
+
+    private record Membro(String perfil, JsonNode login) {
+    }
+
+    private Membro membro(String... permissoes) throws Exception {
+        String perfil = api.post("/perfis", admin, Map.of("nome", "Perfil fictício", "permissoes", Set.of(permissoes)), 200)
+                .path("id").asString();
+        JsonNode convite = api.post("/usuarios/convites", admin, Map.of("nome", "Membro fictício",
+                "email", ApiDeTeste.emailUnico("membro"), "perfilId", perfil), 200);
+        return new Membro(perfil, api.post("/publico/convites-equipe/aceitar", null,
+                Map.of("codigo", convite.path("codigo").asString(), "senha", ApiDeTeste.SENHA), 200));
+    }
+
+    private static ProvedorDoAgente.Resposta pedido(String id, String entrada) {
+        return ProvedorDoAgenteDeTeste.ferramenta(id, "montar_plano_treino", entrada);
+    }
+
+    private long eventos(String acao) throws Exception {
+        return api.get("/auditoria?acao=" + acao, admin, 200).path("total").asLong();
     }
 
     private UUID alimento(JsonNode login, String nome) throws Exception {
@@ -173,6 +195,132 @@ class AgentePlanoNovoIntegrationTest extends AbstractIntegrationTest {
 
         api.post("/agente/alteracoes/" + aplicada.path("alteracaoId").asString() + "/desfazer", admin, null, 200);
         assertThat(jdbc.queryForObject("select arquivado from plano_treino where id = ?::uuid", Boolean.class, plano)).isTrue();
+        assertThat(api.post("/agente/alteracoes/" + aplicada.path("alteracaoId").asString() + "/desfazer", admin, null, 409)
+                .path("codigo").asString()).isEqualTo("ALTERACAO_JA_DESFEITA");
+        assertThat(eventos("PLANO_EXCLUIDO")).isEqualTo(1);
+    }
+
+    @Test
+    void publicadoNaoSeDesfazEAPastaTemDeSerDoAluno() throws Exception {
+        api.criarExercicio(admin, "Remada Ficticia Alfa");
+        UUID aluno = api.criarAluno(admin, "Aluno Fictício Montagem");
+        pasta(aluno);
+        UUID outroAluno = api.criarAluno(admin, "Aluno Fictício Vizinho");
+        String alheia = pasta(outroAluno);
+        JsonNode p = montar(admin, conversa(admin, aluno), "montar_plano_treino", treino("Remada Ficticia Alfa")).path("proposta");
+
+        api.post(rota(p, "/confirmar"), admin, Map.of("pastaId", alheia), 404);
+        assertThat(planos("plano_treino", aluno) + planos("plano_treino", outroAluno)).isZero();
+
+        JsonNode aplicada = api.post(rota(p, "/confirmar"), admin, null, 200);
+        String plano = aplicada.path("planoId").asString();
+        long versao = api.get("/planos-treino/" + plano, admin, 200).at("/plano/versao").asLong();
+        api.post("/planos-treino/" + plano + "/publicar", admin, Map.of("versao", versao, "confirmarAvisos", true), 200);
+
+        api.post("/agente/alteracoes/" + aplicada.path("alteracaoId").asString() + "/desfazer", admin, null, 409);
+        assertThat(jdbc.queryForObject("select arquivado from plano_treino where id = ?::uuid", Boolean.class, plano)).isFalse();
+    }
+
+    @Test
+    void prazoDeUmaHoraRenovaNaEscolhaEVencidaNaoAplica() throws Exception {
+        UUID alfa = api.criarExercicio(admin, "Remada Ficticia Alfa");
+        UUID aluno = api.criarAluno(admin, "Aluno Fictício Montagem");
+        pasta(aluno);
+        JsonNode p = montar(admin, conversa(admin, aluno), "montar_plano_treino", treino("Zzz Inexistente", "Yyy Inexistente"))
+                .path("proposta");
+        assertThat(Instant.parse(p.path("expiraEm").asString())).isAfter(Instant.now().plus(Duration.ofMinutes(55)));
+        String primeiro = p.at("/novo/naoEncontrados/0/uid").asString();
+        String segundo = p.at("/novo/naoEncontrados/1/uid").asString();
+
+        jdbc.update("update agente_proposta_de_plano set expira_em = now() + interval '1 minute' where id = ?::uuid",
+                p.path("id").asString());
+        JsonNode renovada = api.post(rota(p, "/escolhas"), admin, escolha(primeiro, alfa), 200);
+        assertThat(Instant.parse(renovada.path("expiraEm").asString())).isAfter(Instant.now().plus(Duration.ofMinutes(55)));
+
+        jdbc.update("update agente_proposta_de_plano set expira_em = now() - interval '1 second' where id = ?::uuid",
+                p.path("id").asString());
+        assertThat(api.post(rota(p, "/escolhas"), admin, escolha(segundo, alfa), 409).path("codigo").asString())
+                .isEqualTo("PROPOSTA_EXPIRADA");
+        assertThat(api.post(rota(p, "/confirmar"), admin, null, 409).path("codigo").asString()).isEqualTo("PROPOSTA_EXPIRADA");
+        assertThat(api.get(rota(p, ""), admin, 200).path("situacao").asString()).isEqualTo("VENCIDA");
+        assertThat(planos("plano_treino", aluno)).isZero();
+    }
+
+    @Test
+    void foraDaCarteiraNaoEscolheNemAplica() throws Exception {
+        UUID alfa = api.criarExercicio(admin, "Remada Ficticia Alfa");
+        Membro membro = membro("AGENTE_USAR", "ALUNO_LER", "TREINO_LER", "TREINO_ALTERAR", "BIBLIOTECA_LER");
+        UUID aluno = api.criarAluno(admin, "Aluno Fictício Montagem");
+        pasta(aluno);
+        JsonNode p = montar(membro.login(), conversa(membro.login(), aluno), "montar_plano_treino", treino("Zzz Inexistente"))
+                .path("proposta");
+        Object uid = p.at("/novo/naoEncontrados/0/uid").asString();
+
+        jdbc.update("update perfil set so_proprios_alunos = true where id = ?::uuid", membro.perfil()); // o aluno não é dele
+        api.post(rota(p, "/escolhas"), membro.login(), escolha(uid, alfa), 404);
+        api.post(rota(p, "/confirmar"), membro.login(), null, 404);
+        assertThat(planos("plano_treino", aluno)).isZero();
+    }
+
+    // ---- a mensagem interrompida depois da montagem ----
+
+    @Test
+    void provedorOuTetoDepoisDaMontagemMantemAPrevia() throws Exception {
+        api.criarExercicio(admin, "Remada Ficticia Alfa");
+        UUID aluno = api.criarAluno(admin, "Aluno Fictício Montagem");
+        String plano = treino("Remada Ficticia Alfa");
+
+        ProvedorDoAgenteDeTeste.enfileirar(pedido("t0", "{}"), pedido("t1", "{}"), pedido("t2", plano));
+        ProvedorDoAgenteDeTeste.enfileirarFalha();
+        JsonNode falhou = api.post("/agente/conversas/" + conversa(admin, aluno) + "/mensagens", admin,
+                Map.of("texto", "Monte um plano fictício"), 200);
+
+        var caro = pedido("t2", plano);
+        ProvedorDoAgenteDeTeste.enfileirar(pedido("t0", "{}"), pedido("t1", "{}"),
+                new ProvedorDoAgente.Resposta(caro.conteudo(), caro.paradaPor(), new UsoDoProvedor(3_000_000, 0, 0, 0)));
+        JsonNode teto = api.post("/agente/conversas/" + conversa(admin, aluno) + "/mensagens", admin,
+                Map.of("texto", "Monte um plano fictício"), 200);
+
+        for (JsonNode r : List.of(falhou, teto)) {
+            assertThat(r.path("resposta").asString()).isEqualTo(AgenteService.TEXTO_BLOQUEADA_COM_PREVIA);
+            assertThat(r.at("/proposta/situacao").asString()).isEqualTo("ABERTA");
+            assertThat(r.at("/creditos/consumidos").asLong()).isPositive();
+        }
+        assertThat(propostas(aluno)).isEqualTo(2);
+    }
+
+    @Test
+    void propostaDeAjusteInterrompidaNaoEGravada() throws Exception {
+        UUID aluno = api.criarAluno(admin, "Aluno Fictício Montagem");
+        ApiDeTeste.TreinoDeTeste atual = ApiDeTeste.treino();
+        String plano = api.publicarTreino(admin, aluno, atual.conteudo()).at("/plano/id").asString();
+        ProvedorDoAgenteDeTeste.enfileirar(ProvedorDoAgenteDeTeste.ferramenta("t0", "alterar_cabecalho_sessao", json.writeValueAsString(
+                Map.of("planoId", plano, "sessaoUid", atual.sessaoUid(), "observacao", "Observação fictícia."))));
+        ProvedorDoAgenteDeTeste.enfileirarFalha();
+
+        api.post("/agente/conversas/" + conversa(admin, aluno) + "/mensagens", admin, Map.of("texto", "Pedido fictício"), 503);
+
+        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS).hasSize(2); // a ferramenta rodou antes da falha
+        assertThat(propostas(aluno)).isZero();
+    }
+
+    @Test
+    void acessoPerdidoAindaDescartaAPrevia() throws Exception {
+        api.criarExercicio(admin, "Remada Ficticia Alfa");
+        Membro membro = membro("AGENTE_USAR", "ALUNO_LER", "TREINO_LER", "TREINO_ALTERAR", "BIBLIOTECA_LER");
+        UUID aluno = api.criarAluno(admin, "Aluno Fictício Montagem");
+        ProvedorDoAgenteDeTeste.enfileirar(pedido("t0", "{}"), pedido("t1", "{}"), pedido("t2", treino("Remada Ficticia Alfa")));
+        ProvedorDoAgenteDeTeste.ROTEIRO.addLast(x -> {
+            jdbc.update("delete from perfil_permissao where perfil_id = ?::uuid and codigo = 'AGENTE_USAR'", membro.perfil());
+            throw new AgenteProvedorIndisponivelException();
+        });
+
+        JsonNode r = api.post("/agente/conversas/" + conversa(membro.login(), aluno) + "/mensagens", membro.login(),
+                Map.of("texto", "Monte um plano fictício"), 200);
+
+        assertThat(r.path("resposta").asString()).isEqualTo(AgenteService.TEXTO_ACESSO_MUDOU);
+        assertThat(r.path("proposta").isObject()).isFalse();
+        assertThat(propostas(aluno)).isZero();
     }
 
     // ---- dieta ----
@@ -228,12 +376,7 @@ class AgentePlanoNovoIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void semPermissaoDeAlterarAFerramentaNaoExiste() throws Exception {
-        String perfil = api.post("/perfis", admin, Map.of("nome", "Só leitura fictícia", "permissoes",
-                Set.of("AGENTE_USAR", "ALUNO_LER", "TREINO_LER", "BIBLIOTECA_LER")), 200).path("id").asString();
-        JsonNode convite = api.post("/usuarios/convites", admin, Map.of("nome", "Membro fictício",
-                "email", ApiDeTeste.emailUnico("membro"), "perfilId", perfil), 200);
-        JsonNode membro = api.post("/publico/convites-equipe/aceitar", null,
-                Map.of("codigo", convite.path("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
+        JsonNode membro = membro("AGENTE_USAR", "ALUNO_LER", "TREINO_LER", "BIBLIOTECA_LER").login();
         UUID aluno = api.criarAluno(admin, "Aluno Fictício Montagem");
 
         JsonNode r = montar(membro, conversa(membro, aluno), "montar_plano_treino", treino("Remada Ficticia Alfa"));

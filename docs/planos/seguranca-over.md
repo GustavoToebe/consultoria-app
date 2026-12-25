@@ -36,7 +36,7 @@ Entre os passos 1 e 3 o Over fica só de consulta.
 ## Contrato da proposta (passo 3)
 - `RespostaDoAgente` e cada mensagem da conversa trazem `proposta` (ou nulo): `{id, tipo: TREINO|DIETA, planoId, alunoId, aluno, plano, diferencas: [{onde, antes, depois}], situacao: ABERTA|APLICADA|RECUSADA|VENCIDA|CONFLITO, expiraEm, alteracaoId, desfeita}`.
 - `GET /agente/propostas/{id}`, `POST .../confirmar` e `POST .../recusar` (sem corpo) devolvem a proposta. 404 fora do dono; 409 `CONFLITO_EDICAO`, `PROPOSTA_EXPIRADA`, `PROPOSTA_JA_USADA`.
-- Uma por mensagem, um plano só, 15 minutos; grava apenas o rascunho e é desfeita por `POST /agente/alteracoes/{alteracaoId}/desfazer`.
+- Uma por mensagem, um plano só, 15 minutos (plano novo: 60, renovados a cada `/escolhas`); grava apenas o rascunho e é desfeita por `POST /agente/alteracoes/{alteracaoId}/desfazer`.
 - Migration `V242__agente_proposta_de_plano` (aditiva).
 - A proposta só existe se toda a mudança aparece nas diferenças; exercício em grupo não é removido por ela (ajuste no editor).
 - **Plano novo (A4 do `over-do-treinador-24-12.md`, V366):** `proposta.novo` (nulo nas demais) = `{treino | dieta (conteúdo do editor), porQue: [string], fontes: [{id, nome}], naoEncontrados: [{uid, onde, nome, candidatos: [{id, nome}]}]}`; `planoId` nulo até aplicar, `diferencas` vazia, sem situação `CONFLITO`. `POST .../escolhas {escolhas: [{uid, bibliotecaId | null = tirar}]}` devolve a prévia atualizada (404 item fora da pendência ou da biblioteca). `confirmar` aceita `{pastaId}` opcional (padrão: pasta aberta mais nova), cria um rascunho novo e responde 409 `PROPOSTA_COM_PENDENCIA` ou `ALUNO_SEM_PASTA`. Desfazer arquiva o rascunho se ninguém o editou.

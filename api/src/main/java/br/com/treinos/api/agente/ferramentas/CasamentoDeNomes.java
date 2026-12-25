@@ -2,20 +2,22 @@ package br.com.treinos.api.agente.ferramentas;
 
 import br.com.treinos.api.agente.identidade.MemoriaDoAgente;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Casa o nome que o modelo escreveu com a biblioteca. Só o nome igual (sem acento, caixa nem pontuação) casa sozinho; parecido vira
- * candidato para a pessoa escolher, nunca troca automática.
+ * Casa o nome que o modelo escreveu com a biblioteca. Casa sozinho o nome igual (só a caixa pode mudar) ou, sem ele, o único igual
+ * sem acento nem pontuação; ambíguo ou parecido vira candidato para a pessoa escolher, nunca troca automática.
  */
 final class CasamentoDeNomes<T> {
 
@@ -23,28 +25,42 @@ final class CasamentoDeNomes<T> {
     private static final Set<String> VAZIAS = Set.of("a", "o", "e", "de", "da", "do", "das", "dos", "com", "sem", "no", "na", "em",
             "ao", "para", "por");
 
-    private final Map<String, T> porChave = new LinkedHashMap<>();
+    private final Map<String, List<T>> porNome = new LinkedHashMap<>();
+    private final Map<String, List<T>> porChave = new LinkedHashMap<>();
 
     CasamentoDeNomes(Collection<T> itens, Function<T, String> nome) {
-        itens.forEach(i -> porChave.putIfAbsent(chave(nome.apply(i)), i));
+        itens.forEach(i -> {
+            porNome.computeIfAbsent(minusculas(nome.apply(i)), k -> new ArrayList<>()).add(i);
+            porChave.computeIfAbsent(chave(nome.apply(i)), k -> new ArrayList<>()).add(i);
+        });
+    }
+
+    private static String minusculas(String texto) {
+        return texto.strip().toLowerCase(Locale.ROOT);
     }
 
     static String chave(String texto) {
         return MemoriaDoAgente.normalizar(texto).replaceAll("[^a-z0-9]+", " ").strip();
     }
 
-    /** Nulo = não encontrado. */
+    /** Nulo = não encontrado ou mais de um com o mesmo nome. */
     T igual(String pedido) {
-        return porChave.get(chave(pedido));
+        List<T> iguais = porNome.getOrDefault(minusculas(pedido), porChave.getOrDefault(chave(pedido), List.of()));
+        return iguais.size() == 1 ? iguais.getFirst() : null;
     }
 
-    /** Até {@value #CANDIDATOS}, dos que dividem mais palavras com o pedido; sem palavra em comum, nenhum. */
+    /**
+     * Mais de um com a mesma chave: todos eles. Senão, até {@value #CANDIDATOS} dos que dividem mais palavras com o pedido; sem
+     * palavra em comum, nenhum.
+     */
     List<T> parecidos(String pedido) {
+        List<T> mesmaChave = porChave.getOrDefault(chave(pedido), List.of());
+        if (mesmaChave.size() > 1) return mesmaChave;
         Set<String> palavras = palavras(chave(pedido));
         record Nota<T>(T item, String chave, double valor) {
         }
         return porChave.entrySet().stream()
-                .map(e -> new Nota<>(e.getValue(), e.getKey(), semelhanca(palavras, palavras(e.getKey()))))
+                .flatMap(e -> e.getValue().stream().map(i -> new Nota<>(i, e.getKey(), semelhanca(palavras, palavras(e.getKey())))))
                 .filter(n -> n.valor() > 0)
                 .sorted(Comparator.comparingDouble((Nota<T> n) -> -n.valor()).thenComparingInt(n -> n.chave().length())
                         .thenComparing(Nota::chave))

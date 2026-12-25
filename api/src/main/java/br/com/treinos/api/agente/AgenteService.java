@@ -261,6 +261,7 @@ public class AgenteService {
         AgenteMensagem.Resultado resultado = AgenteMensagem.Resultado.RESPONDIDA;
         boolean falhou = false;
         boolean revogado = false;
+        boolean cortada = false; // parou por teto, prazo ou provedor com o plano novo já montado
         try {
             // tudo que as ferramentas gravarem sai na auditoria com o nome do assistente, a pedido de quem escreveu
             ViaAssistente.marcar(memoria.identidade().nome());
@@ -293,6 +294,10 @@ public class AgenteService {
                 }
                 // o que já se gastou consumiu a reserva (o teto da mensagem, ou o que sobrava): não há nova chamada
                 if (gasto.signum() > 0 && CustoDoAgente.atingiu(gasto.add(classificacao), reserva.total(), propriedades)) {
+                    if (ctx.montagem() != null) {
+                        cortada = true;
+                        break;
+                    }
                     resposta = reserva.total() < CreditosDoAgente.CREDITOS_POR_MENSAGEM ? TEXTO_SEM_SALDO : TEXTO_TETO_DA_MENSAGEM;
                     resultado = AgenteMensagem.Resultado.SEM_SALDO;
                     break;
@@ -346,6 +351,13 @@ public class AgenteService {
             ViaAssistente.limpar();
         }
 
+        // O plano novo montado está inteiro e já foi pago: prazo ou provedor caindo depois não o joga fora; acesso perdido ainda
+        // descarta. Proposta de ajuste não: várias mudanças podem estar pela metade e passariam por completas.
+        if (falhou && ctx.montagem() != null) {
+            revogado = !vigia.continua(ctx.alunosCitados());
+            cortada = true;
+            falhou = false;
+        }
         if (falhou) {
             ctx.citacoes().clear(); // o texto fixo da falha não cita nada
             // sem nenhuma rodada concluída o provedor não consumiu nada: devolve tudo. Com rodadas já consumidas (a falha veio depois,
@@ -358,6 +370,8 @@ public class AgenteService {
         if (revogado) {
             entregue = TEXTO_ACESSO_MUDOU;
             resultado = AgenteMensagem.Resultado.ACESSO_MUDOU;
+        } else if (cortada) {
+            entregue = TEXTO_BLOQUEADA_COM_PREVIA;
         } else if (entregue.isBlank()) {
             entregue = TEXTO_SEM_RESPOSTA;
             resultado = AgenteMensagem.Resultado.SEM_RESPOSTA;
@@ -371,7 +385,7 @@ public class AgenteService {
                 resultado = AgenteMensagem.Resultado.BLOQUEADA;
             }
         }
-        if (resultado != AgenteMensagem.Resultado.RESPONDIDA) ctx.citacoes().clear(); // texto fixo do servidor não cita nada
+        if (cortada || resultado != AgenteMensagem.Resultado.RESPONDIDA) ctx.citacoes().clear(); // texto fixo do servidor não cita nada
         long cobrado = concluir(turno, entregue, false, ctx, resultado, inicio, gasto.add(classificacao));
         if (bloqueio != null) suspensao.registrarBloqueio(conversaId, bloqueio.name());
         if (resultado == AgenteMensagem.Resultado.ABUSO) tratarAbuso(conversaId, usuarioId);

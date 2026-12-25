@@ -62,6 +62,8 @@ import java.util.stream.Collectors;
 public class PropostasDoAgente {
 
     static final Duration PRAZO = Duration.ofMinutes(15);
+    /** Plano novo é o plano inteiro para conferir: mais tempo, renovado a cada escolha. */
+    static final Duration PRAZO_DO_PLANO_NOVO = Duration.ofMinutes(60);
 
     /** O que a coluna {@code explicacao} guarda do plano novo. */
     record Explicacao(String titulo, List<String> porQue, List<UUID> fontes, List<NaoEncontrado> naoEncontrados) {
@@ -139,7 +141,7 @@ public class PropostasDoAgente {
                 m.tipo(), m.conteudo().toString(),
                 json.writeValueAsString(Map.of("diferencas", List.of(), "consideracoes", consideracoes, "tipos", List.of())),
                 json.writeValueAsString(new Explicacao(m.titulo(), m.porQue(), fontesEnviadas, m.naoEncontrados())),
-                agora, agora.plus(PRAZO)))));
+                agora, agora.plus(PRAZO_DO_PLANO_NOVO)))));
     }
 
     /** Das mensagens de uma conversa que a pessoa pode ver (quem chama confere). */
@@ -214,7 +216,8 @@ public class PropostasDoAgente {
                 }
             }
             p.escolher(conteudo.toString(),
-                    json.writeValueAsString(new Explicacao(e.titulo(), e.porQue(), e.fontes(), List.copyOf(faltam.values()))));
+                    json.writeValueAsString(new Explicacao(e.titulo(), e.porQue(), e.fontes(), List.copyOf(faltam.values()))),
+                    Instant.now().plus(PRAZO_DO_PLANO_NOVO));
             return dto(p);
         });
     }
