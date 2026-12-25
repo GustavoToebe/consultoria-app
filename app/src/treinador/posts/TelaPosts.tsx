@@ -42,7 +42,7 @@ const SEM_IMAGEM = () => Promise.reject(new Error('Sugestão não tem imagem.'))
 /** Posts da consultoria: sugestões do dia e os rascunhos guardados no servidor. Abrir um post novo não grava nada. */
 export function TelaPosts() {
   const marca = useMarcaDoPost();
-  const { agenteHabilitado, pode } = useSessao();
+  const { agenteHabilitado, pode, suporte } = useSessao();
   const { avisar } = useAviso();
   const { largura, aoMedir } = useFaixaDeLargura();
   const lista = useCarregar('posts', listarDepoisDoDescarte);
@@ -56,7 +56,7 @@ export function TelaPosts() {
   const [aVista, setAVista] = useState(POR_VEZ);
   const hoje = hojeEmBrasilia();
   const posts = lista.dados;
-  const comOver = assistenteVisivel(agenteHabilitado, pode);
+  const comOver = assistenteVisivel(agenteHabilitado, pode) && !suporte;
   const { colunas, capa } = capasPorLinha(largura);
 
   const excluir = () => {
@@ -113,8 +113,8 @@ export function TelaPosts() {
 
       {escolhendo ? (
         <FolhaDeAcoes titulo="Novo post" aoFechar={() => setEscolhendo(false)} acoes={[
+          { rotulo: `Criar com o ${NOME_DO_AGENTE}`, detalhe: 'Você conta o tema, ele escreve as páginas e a legenda. Gasta créditos.', Icone: Sparkles, aoTocar: () => router.push(COM_O_OVER) },
           { rotulo: 'Em branco', detalhe: 'Você escreve e escolhe a aparência.', Icone: FilePlus2, aoTocar: () => router.push(EM_BRANCO) },
-          { rotulo: `Criar com o ${NOME_DO_AGENTE}`, detalhe: 'Você conta a ideia e revisa o texto. Gasta créditos.', Icone: Sparkles, aoTocar: () => router.push(COM_O_OVER) },
         ]} />
       ) : null}
       {menu ? (

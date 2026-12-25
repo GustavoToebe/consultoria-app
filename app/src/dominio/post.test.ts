@@ -5,7 +5,7 @@ import type { DocumentoDoPost, EstiloDoPost, PaginaDoPost, Post, TamanhoDaMarca,
 import { contraste } from '../tema/tokens';
 import { ajustarTexto, entrelinhaDoTexto, FORMATOS_DA_ARTE, type Arte, type ElementoDaArte, type TextoDaArte } from './arte';
 import {
-  arrobaDe, arteDoPost, CAMPOS_DO_TIPO, comContrasteCorrigido, comEstilo, comTextoGerado, contrasteBaixo, dadosDoPost, duplicarPagina, escritoNaPagina, LIMITES_DO_POST, logoDaPagina, logoEscura,
+  arrobaDe, arteDoPost, CAMPOS_DO_TIPO, comContrasteCorrigido, comEstilo, contrasteBaixo, dadosDoPost, duplicarPagina, escritoNaPagina, LIMITES_DO_POST, logoDaPagina, logoEscura,
   hashtagsDe, legendaParaColar, moverPagina, nomeDoArquivo, novaPagina, novoPost, paletasDoPost, posicoesDoTexto, postAlterado, problemasDaPagina, rascunhoDe, textoDoConsumo, textoDoProblema, type PostEmEdicao,
 } from './post';
 import { SUGESTOES, sugestoesDoDia } from './sugestoesDePost';
@@ -156,12 +156,6 @@ test('a segunda logo entra só em fundo escuro', () => {
   expect(logoDaPagina(d, d.paginas[0], { ...marca, logoEscuraUrl: null })).toBe('clara');
 });
 
-test('texto da IA numa página de lista vira página de texto, para não sumir', () => {
-  const d = documento([{ tipo: 'LISTA', itens: ['A'] }, { tipo: 'CAPA' }]);
-  const gerado = { titulo: 'X', texto: 'Y', textoAlternativo: '' };
-  expect(comTextoGerado(d, { legenda: '', paginas: [gerado, gerado] }).paginas.map((p) => p.tipo)).toEqual(['TEXTO', 'CAPA']);
-});
-
 test('o texto do destaque contrasta com qualquer cor', () => {
   for (const cor of ['#777777', '#C8102E', '#F2C94C', '#000000', '#FFFFFF', '#4F5BD5']) {
     const d = documento([{ titulo: 'Oi', fundo: 'DESTAQUE' }], { cores: { fundo: '#FFFFFF', texto: '#FFFFFF', destaque: cor } });
@@ -241,17 +235,15 @@ test('paletas prontas contrastam, e corrigir o contraste resolve', () => {
   expect(contrasteBaixo(comContrasteCorrigido(ruim))).toBe(false);
 });
 
-test('mover, duplicar e aplicar o texto gerado preservam a ordem e a aparência', () => {
+test('mover e duplicar preservam a ordem e a aparência', () => {
   const [a, b, c] = ['A', 'B', 'C'].map((titulo) => novaPagina({ titulo, fundo: 'DESTAQUE' }));
   expect(moverPagina([a, b, c], 0, 2).map((p) => p.titulo)).toEqual(['B', 'C', 'A']);
   expect(duplicarPagina([a, b], 0).map((p) => p.titulo)).toEqual(['A', 'A', 'B']);
-  const novo = comTextoGerado(documento([a, b, c]), { legenda: '', paginas: [{ titulo: 'X', texto: 'Y', textoAlternativo: 'Z' }] });
-  expect(novo.paginas).toEqual([{ ...a, titulo: 'X', texto: 'Y', textoAlternativo: 'Z' }]);
 });
 
 test('alterado só quando muda o que a API grava', () => {
   const dados = novoPost(MARCA, { titulo: 'Post', paginas: [{ titulo: 'A' }] });
-  const salvo: Post = { ...dados, id: '1', versao: 0, atualizadoEm: '2026-12-24T10:00:00Z' };
+  const salvo: Post = { ...dados, id: '1', versao: 0, atualizadoEm: '2026-12-24T10:00:00Z', geracao: null, escritoPorIa: false, revisadoEm: null, alertas: [] };
   const r = rascunhoDe(salvo);
   expect(postAlterado(r, salvo)).toBe(false);
   expect(postAlterado({ ...r, objetivo: '  ', titulo: 'Post ' }, salvo)).toBe(false);

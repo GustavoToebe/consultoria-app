@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import type { ColunaDaPagina, DocumentoDoPost, FocoDaImagem, PaginaDoPost, PosicaoDoTexto, TipoDePagina } from '../../api/posts';
 import { CAMPOS_DO_TIPO, colunasDaPagina, LIMITES_DO_POST, posicoesDoTexto, textoDoProblema, TIPOS_DE_PAGINA, type ProblemaDaPagina } from '../../dominio/post';
+import { quantosNumeros } from '../../dominio/geracaoDoPost';
 import { espaco } from '../../tema/tokens';
 import { AreaDeFoto } from '../../ui/AreaDeFoto';
 import { Campo } from '../../ui/Campo';
@@ -23,17 +24,19 @@ const ROTULOS: Partial<Record<TipoDePagina, { titulo?: string; texto: string; aj
   CHAMADA_FINAL: { texto: 'O que a pessoa faz agora', ajuda: 'Um convite só, curto. Sai em destaque.' },
 };
 /** O que a arte escreve quando a coluna do Mito x Realidade não tem título. */
-const COLUNAS_DO_MITO = ['Mito', 'Realidade'];
+export const COLUNAS_DO_MITO = ['Mito', 'Realidade'];
 const LADO = 160;
 
 export interface EnvioDaImagem { enviando: boolean; erro: string | null; tentarDeNovo?: () => void }
 
 /** O que muda só na página aberta: tipo, textos, fundo, imagem e texto alternativo. */
-export function AbaDaPagina({ documento, indice, problemas, envio, alternativoAberto, baixar, aoMudar, aoAbrirAlternativo, aoEscolherImagem, aoSoltarImagem }: {
+export function AbaDaPagina({ documento, indice, problemas, numeros, envio, alternativoAberto, baixar, aoMudar, aoAbrirAlternativo, aoEscolherImagem, aoSoltarImagem }: {
   documento: DocumentoDoPost;
   indice: number;
   /** Vazio até a pessoa mexer nesta página ou tentar baixar. */
   problemas: readonly ProblemaDaPagina[];
+  /** Os números sem fonte que o Over escreveu nesta página, já em frase. */
+  numeros: readonly string[];
   envio: EnvioDaImagem;
   baixar: (imagemId: string) => Promise<Blob>;
   aoMudar: (mudanca: Partial<PaginaDoPost>) => void;
@@ -50,6 +53,7 @@ export function AbaDaPagina({ documento, indice, problemas, envio, alternativoAb
   const posicoes = posicoesDoTexto(documento, pagina);
   return (
     <View style={estilos.bloco}>
+      {numeros.length ? <Alerta tom="perigo" titulo={quantosNumeros(numeros.length)} texto={numeros.join('\n')} /> : null}
       {problemas.length ? <Alerta tom="atencao" titulo={`Confira a página ${indice + 1}`} texto={problemas.map(textoDoProblema).join('\n')} /> : null}
       <EscolhaSuspensa rotulo="Tipo da página" semBusca valor={tipo} opcoes={TIPOS_DE_PAGINA} aoMudar={(novo) => aoMudar({ tipo: novo })} />
       <Campo rotulo={rotulos?.titulo ?? 'Título da página'} valor={pagina.titulo} aoMudar={(titulo) => aoMudar({ titulo })} maxLength={LIMITES_DO_POST.tituloDaPagina} linhas={2} />

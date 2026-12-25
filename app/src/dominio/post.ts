@@ -1,4 +1,4 @@
-import type { ColunaDaPagina, CoresDoPost, DadosDoPost, DocumentoDoPost, EstiloDoPost, PaginaDoPost, PosicaoDoTexto, TamanhoDaMarca, TextoGerado, TipoDePagina } from '../api/posts';
+import type { ColunaDaPagina, CoresDoPost, DadosDoPost, DocumentoDoPost, EstiloDoPost, PaginaDoPost, PosicaoDoTexto, TamanhoDaMarca, TipoDePagina } from '../api/posts';
 import type { Marca } from '../api/tipos';
 import { contraste, textoSobre } from '../tema/tokens';
 import desenhos from './desenhoDoPost.json';
@@ -126,18 +126,6 @@ export const moverPagina = (paginas: readonly PaginaDoPost[], de: number, para: 
 };
 export const duplicarPagina = (paginas: readonly PaginaDoPost[], i: number): PaginaDoPost[] =>
   [...paginas.slice(0, i + 1), { ...paginas[i] }, ...paginas.slice(i + 1)];
-
-/**
- * Troca os textos e guarda a aparência das páginas que já existem; a página a mais copia o fundo liso padrão. Lista e colunas não
- * desenham o texto corrido: a página que recebe o texto da IA vira página de texto.
- */
-export const comTextoGerado = (d: DocumentoDoPost, texto: TextoGerado): DocumentoDoPost => ({
-  ...d,
-  paginas: texto.paginas.map((p, i) => {
-    const antes = d.paginas[i] ?? novaPagina();
-    return { ...antes, ...p, tipo: CAMPOS_DO_TIPO[antes.tipo].includes('texto') ? antes.tipo : 'TEXTO' };
-  }),
-});
 
 /** O que cada tipo de página desenha. */
 export const CAMPOS_DO_TIPO: Record<TipoDePagina, readonly ('titulo' | 'texto' | 'itens' | 'colunas')[]> = {
