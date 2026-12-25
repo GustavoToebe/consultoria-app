@@ -1,10 +1,25 @@
 package br.com.treinos.api.agente;
 
+import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.io.BufferedReader;
+import java.io.StringReader;
+import java.net.InetSocketAddress;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** Formato do pedido e da resposta do provedor, sem rede: o corpo nunca leva a chave nem texto fora do que o servidor monta. */
 class ClienteClaudeAgenteTest {
@@ -96,5 +111,102 @@ class ClienteClaudeAgenteTest {
     void respostaSemConteudoViraIndisponivel() {
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> cliente().ler("{\"error\":{}}"))
                 .isInstanceOf(AgenteProvedorIndisponivelException.class);
+    }
+
+    private static final String FLUXO = """
+            event: message_start
+            data: {"type":"message_start","message":{"usage":{"input_tokens":120,"output_tokens":1,"cache_read_input_tokens":5,"cache_creation_input_tokens":7}}}
+
+            event: ping
+            data: {"type":"ping"}
+
+            event: content_block_delta
+            data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"rascunho"}}
+
+            event: content_block_delta
+            data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"Feito "}}
+
+            event: content_block_delta
+            data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"agora."}}
+
+            event: message_delta
+            data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":30}}
+
+            event: message_stop
+            data: {"type":"message_stop"}
+            """;
+
+    private static void esperar(CountDownLatch sinal, int segundos) {
+        try {
+            sinal.await(segundos, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private static BufferedReader linhas(String texto) {
+        return new BufferedReader(new StringReader(texto));
+    }
+
+    @Test
+    void fluxoEntregaSoOTextoConformeChegaESomaOUso() throws Exception {
+        List<String> pedacos = new ArrayList<>();
+        var r = cliente().lerFluxo(linhas(FLUXO), pedacos::add);
+        assertThat(pedacos).containsExactly("Feito ", "agora.");
+        assertThat(r.bloco(0).path("text").asString()).isEqualTo("Feito agora.");
+        assertThat(r.paradaPor()).isEqualTo("end_turn");
+        assertThat(r.uso()).isEqualTo(new UsoDoProvedor(120, 30, 5, 7));
+    }
+
+    @Test
+    void fluxoCortadoOuComErroViraIndisponivel() {
+        for (String ruim : List.of(FLUXO.substring(0, FLUXO.indexOf("event: message_delta")),
+                "event: error\ndata: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\"}}\n", "data: {quebrado\n")) {
+            assertThatThrownBy(() -> cliente().lerFluxo(linhas(ruim), t -> { })).isInstanceOf(AgenteProvedorIndisponivelException.class);
+        }
+    }
+
+    @Test
+    void chamadaEmFluxoPedeStreamECortaOQueParaNoMeio() throws Exception {
+        List<String> corpos = new CopyOnWriteArrayList<>();
+        CountDownLatch fim = new CountDownLatch(1);
+        HttpServer servidor = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        servidor.createContext("/", troca -> {
+            corpos.add(new String(troca.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            if (corpos.size() > 1) {
+                esperar(fim, 3);
+            }
+            troca.sendResponseHeaders(200, 0);
+            var saida = troca.getResponseBody();
+            boolean parar = corpos.size() > 1;
+            // A que trava manda os cabeçalhos tarde, um evento só e mais nada.
+            saida.write((parar ? FLUXO.substring(0, FLUXO.indexOf("event: ping")) : FLUXO).getBytes(StandardCharsets.UTF_8));
+            saida.flush();
+            if (parar) {
+                esperar(fim, 30);
+            }
+            troca.close();
+        });
+        servidor.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
+        servidor.start();
+        try {
+            AgenteProperties p = new AgenteProperties();
+            p.setClaudeApiKey("chave-ficticia");
+            var c = new ClienteClaudeAgente(p, new AgenteDisponibilidade(p, null), json);
+            c.endereco = URI.create("http://127.0.0.1:" + servidor.getAddress().getPort() + "/");
+            var pedido = new ProvedorDoAgente.Pedido("S", "", json.createArrayNode(), json.createArrayNode(), 512,
+                    Duration.ofSeconds(4), true);
+
+            assertThat(c.completar(pedido, t -> { }).bloco(0).path("text").asString()).isEqualTo("Feito agora.");
+            assertThat(json.readTree(corpos.getFirst()).path("stream").asBoolean()).isTrue();
+
+            long inicio = System.nanoTime();
+            assertThatThrownBy(() -> c.completar(pedido, t -> { })).isInstanceOf(AgenteProvedorIndisponivelException.class);
+            // Contado depois dos cabeçalhos seriam 7 s; desde antes do envio, 4 s. A thread sai do readLine.
+            assertThat(Duration.ofNanos(System.nanoTime() - inicio)).isBetween(Duration.ofSeconds(3), Duration.ofSeconds(6));
+        } finally {
+            fim.countDown();
+            servidor.stop(0);
+        }
     }
 }

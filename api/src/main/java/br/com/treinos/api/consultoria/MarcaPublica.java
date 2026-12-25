@@ -12,12 +12,15 @@ import java.util.UUID;
  */
 public record MarcaPublica(UUID id, String nome, String corPrimaria, String fonteTitulo,
                            String temaPadrao, String logoUrl, String temaPdf, JsonNode opcoesPdf,
-                           boolean mostrarViaOvertraining) {
+                           boolean mostrarViaOvertraining,
+                           /* A segunda logo, para fundo escuro (V370); nula sem ela. */
+                           String logoEscuraUrl) {
 
     public static MarcaPublica de(Consultoria c) {
         return new MarcaPublica(c.getId(), c.getNome(), c.getCorPrimaria(), c.getFonteTitulo().name(),
                 c.getTemaPadrao().name(), logoUrl(c.getId(), c.getLogoTipo(), c.getLogoVersao()),
-                c.getModeloPdf().name(), OpcoesPdf.ler(c.getOpcoesPdf()), c.isMostrarViaOvertraining());
+                c.getModeloPdf().name(), OpcoesPdf.ler(c.getOpcoesPdf()), c.isMostrarViaOvertraining(),
+                c.getLogoEscuraTipo() == null ? null : logoUrl(c.getId(), c.getLogoEscuraTipo(), c.getLogoVersao()) + "&escura=true");
     }
 
     /**
@@ -25,7 +28,8 @@ public record MarcaPublica(UUID id, String nome, String corPrimaria, String font
      * documentos são para quem já é aluno.
      */
     MarcaPublica semLogin() {
-        return new MarcaPublica(id, nome, corPrimaria, fonteTitulo, temaPadrao, logoUrl, temaPdf, OpcoesPdf.publicas(opcoesPdf), mostrarViaOvertraining);
+        return new MarcaPublica(id, nome, corPrimaria, fonteTitulo, temaPadrao, logoUrl, temaPdf, OpcoesPdf.publicas(opcoesPdf), mostrarViaOvertraining,
+                logoEscuraUrl);
     }
 
     /** O caminho da logo pública; nulo sem logo ({@code logoTipo} nulo). Quem não carrega a entidade (marketplace) usa este. */

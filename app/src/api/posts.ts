@@ -9,9 +9,24 @@ export type FundoDaPagina = 'LISO' | 'DESTAQUE' | 'IMAGEM';
 export type FocoDaImagem = 'CENTRO' | 'CIMA' | 'BAIXO' | 'ESQUERDA' | 'DIREITA';
 export type PosicaoDoTexto = 'TOPO' | 'MEIO' | 'BASE';
 
+/** `TEXTO` é o "Post de texto": foto ou logo, nome e @, sem a marca no pé. */
+export type EstiloDoPost = 'IMPACTO' | 'ELEGANTE' | 'MODERNO' | 'MINIMALISTA' | 'TEXTO';
+export type TipoDePagina = 'CAPA' | 'TEXTO' | 'LISTA' | 'MITO_REALIDADE' | 'COMPARACAO' | 'FRASE' | 'CHAMADA_FINAL';
+export type TamanhoDaMarca = 'PEQUENA' | 'MEDIA' | 'GRANDE' | 'SO_NOME';
+/** Quem assina o "Post de texto". Nome vazio = o da consultoria; `arroba` sem o "@"; `imagemId` é uma imagem do post. */
+export interface AutorDoPost { nome: string; arroba: string; imagemId: string | null }
+export interface ColunaDaPagina { titulo: string; itens: string[] }
+
+/**
+ * O que sai na arte depende do tipo: `itens` na lista; `colunas` (nenhuma ou duas) na comparação e no Mito x Realidade; `texto`
+ * nos demais; o título em todos. O que o tipo não desenha fica guardado, para trocar o tipo sem perder.
+ */
 export interface PaginaDoPost {
+  tipo: TipoDePagina;
   titulo: string;
   texto: string;
+  itens: string[];
+  colunas: ColunaDaPagina[];
   textoAlternativo: string;
   fundo: FundoDaPagina;
   /** Só com `fundo` IMAGEM; nulo enquanto a imagem não foi escolhida. */
@@ -24,10 +39,15 @@ export interface PaginaDoPost {
 export interface CoresDoPost { fundo: string; texto: string; destaque: string }
 
 export interface DocumentoDoPost {
+  estilo: EstiloDoPost;
   formato: FormatoDaArte;
   fonte: FonteDaArte;
   cores: CoresDoPost;
   comMarca: boolean;
+  tamanhoDaMarca: TamanhoDaMarca;
+  autor: AutorDoPost;
+  /** Sem o "#". Saem na legenda, não na arte. */
+  hashtags: string[];
   paginas: PaginaDoPost[];
 }
 
@@ -39,17 +59,40 @@ export interface DadosDoPost {
   documento: DocumentoDoPost;
 }
 
+/**
+ * O andamento do texto escrito pela IA; nulo em post que nunca pediu. `pagina`: a que está sendo refeita (índice a partir de 0),
+ * nula no post inteiro. `prontas`: quantas das `paginas` pedidas já estão no documento. `creditos`: o cobrado, ao concluir.
+ * `codigo` e `mensagem`: só quando não deu certo (nada foi cobrado, e o post volta ao que era).
+ */
+export interface GeracaoDoPost {
+  situacao: 'GERANDO' | 'CONCLUIDA' | 'FALHOU' | 'RECUSADA';
+  chave: string;
+  pagina: number | null;
+  paginas: number;
+  prontas: number;
+  creditos: number | null;
+  codigo: string | null;
+  mensagem: string | null;
+}
+
+/** Trecho para a pessoa conferir. `pagina` nula: legenda ou hashtags. `bloqueia`: número sem fonte, que trava o download até ser editado ou tirado. */
+export interface AlertaDoPost { pagina: number | null; campo: string; tipo: 'NUMERO' | 'SAUDE'; trecho: string; bloqueia: boolean }
+
+/** `escritoPorIa` só baixa com `revisadoEm` ("Conferi"); o que a IA escreve depois o apaga. */
 export interface Post extends DadosDoPost {
   id: string;
   atualizadoEm: string;
   versao: number;
+  geracao: GeracaoDoPost | null;
+  escritoPorIa: boolean;
+  revisadoEm: string | null;
+  alertas: AlertaDoPost[];
 }
 
 /** `capa`: o documento só com a primeira página. */
 export interface ResumoDoPost { id: string; titulo: string; paginas: number; capa: DocumentoDoPost; atualizadoEm: string; versao: number }
 
-export interface PedidoDeTexto { chave: string; ideia: string; objetivo: string | null; publico: string | null; paginas: number }
-export interface TextoGerado { paginas: { titulo: string; texto: string; textoAlternativo: string }[]; legenda: string }
+export interface PedidoDePost { chave: string; versao: number; ideia: string; objetivo: string | null; publico: string | null; paginas: number }
 /** Faixa de créditos de um pedido e quanto a consultoria ainda tem. */
 export interface ConsumoDaEscrita { minimo: number; maximo: number; disponivel: number }
 
@@ -69,11 +112,19 @@ export const enviarImagemDoPost = (id: string, arquivo: FormData) =>
   requisicao<{ id: string }>(`/posts/${seg(id)}/imagens`, { metodo: 'POST', corpoBruto: arquivo, limiteMs: 60_000 });
 export const baixarImagemDoPost = (id: string, imagemId: string) =>
   requisicao<Blob>(`/posts/${seg(id)}/imagens/${seg(imagemId)}`, { binario: true, limiteMs: 30_000 });
-/** JPEG com uma página num formato; senão ZIP numerado. `null` = os três formatos. Sai o que está salvo. */
+/** JPEG com uma página num formato; senão ZIP numerado. `null` = os três formatos. Sai o que está salvo. 409 `POST_SEM_REVISAO` ou `POST_NUMERO_SEM_FONTE` no texto da IA. */
 export const exportarPost = (id: string, formato: FormatoDaArte | null) =>
   requisicao<Blob>(`/posts/${seg(id)}/exportar${formato ? `?formato=${formato}` : ''}`, { metodo: 'POST', binario: true, limiteMs: 120_000 });
-/** 503 `AGENTE_INDISPONIVEL` com o assistente desligado. */
-export const consumoDaEscrita = () => requisicao<ConsumoDaEscrita>('/posts/geracao/consumo');
-/** Repetir com a mesma `chave` devolve o mesmo texto sem cobrar. Falha não cobra. */
-export const escreverPostComIa = (id: string, corpo: PedidoDeTexto) =>
-  requisicao<{ sugestao: TextoGerado; creditos: number }>(`/posts/${seg(id)}/gerar`, { metodo: 'POST', corpo, semRepetir: true, limiteMs: 110_000 });
+/** Refazer uma página é `paginas` 1. 503 `AGENTE_INDISPONIVEL` com o assistente desligado. */
+export const consumoDaEscrita = (paginas: number) => requisicao<ConsumoDaEscrita>(`/posts/geracao/consumo?paginas=${paginas}`);
+/**
+ * Pede o post inteiro e volta na hora, com o post em `GERANDO`: o texto chega página a página por `buscarPost`. Repetir com a mesma
+ * `chave` não cobra de novo; falha não cobra. 422 `POST_PEDIDO_INVALIDO` por campo; 409 `POST_GERACAO_EM_ANDAMENTO`,
+ * `CONFLITO_EDICAO`, `CREDITOS_IA_ESGOTADOS` ou `AGENTE_EM_ANDAMENTO`.
+ */
+export const gerarPost = (id: string, corpo: PedidoDePost) => requisicao<Post>(`/posts/${seg(id)}/gerar`, { metodo: 'POST', corpo, semRepetir: true });
+/** Outro texto para uma página, no mesmo tipo. `indice` a partir de 0; o resto como em `gerarPost`. */
+export const refazerPagina = (id: string, indice: number, corpo: { chave: string; versao: number }) =>
+  requisicao<Post>(`/posts/${seg(id)}/paginas/${indice}/refazer`, { metodo: 'POST', corpo, semRepetir: true });
+/** "Conferi": libera o download do texto da IA. Não muda a versão. */
+export const conferirPost = (id: string, versao: number) => requisicao<Post>(`/posts/${seg(id)}/revisao`, { metodo: 'POST', corpo: { versao } });

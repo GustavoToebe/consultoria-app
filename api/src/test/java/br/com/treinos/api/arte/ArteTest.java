@@ -50,7 +50,7 @@ class ArteTest {
 
     @Test
     void todaFonteDaConsultoriaTemArquivoEATabelaDizALarguraReal() {
-        List<FonteDaArte> usadas = new ArrayList<>(List.of(FonteDaArte.TEXTO));
+        List<FonteDaArte> usadas = new ArrayList<>(List.of(FonteDaArte.TEXTO, FonteDaArte.TEXTO_LEVE, FonteDaArte.SERIFADA));
         for (Consultoria.Fonte f : Consultoria.Fonte.values()) {
             usadas.add(FonteDaArte.valueOf(f.name()));
         }
