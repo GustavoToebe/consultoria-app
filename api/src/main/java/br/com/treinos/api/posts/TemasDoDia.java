@@ -2,6 +2,7 @@ package br.com.treinos.api.posts;
 
 import br.com.treinos.api.agente.AgenteDisponibilidade;
 import br.com.treinos.api.agente.ProvedorDoAgente;
+import br.com.treinos.api.agente.UsoDoProvedor;
 import br.com.treinos.api.comunidade.FiltroDeConteudo;
 import br.com.treinos.api.posts.PostDtos.CategoriaDeTema;
 import br.com.treinos.api.posts.PostDtos.Tema;
@@ -52,20 +53,26 @@ public class TemasDoDia {
     private static final List<String> BLOQUEADOS = List.of("instagram.com", "tiktok.com");
     /**
      * Hormônio e substância, promessa de resultado, popularidade sem prova (a fonte não traz número que se confira), assunto
-     * impróprio e contato. Comparado sem acento e em minúsculas. shortcut: lista de palavras, na dúvida o tema cai; trocar por
-     * classificação se começar a sobrar pouco tema.
+     * impróprio e endereço (com ou sem "www"); telefone e e-mail são o {@code CONTATO} da geração. Comparado sem acento e em
+     * minúsculas. "Em 3 dias por semana" é divisão de treino, não prazo. shortcut: lista de palavras, na dúvida o tema cai;
+     * trocar por classificação se começar a sobrar pouco tema.
      */
     private static final Pattern PROIBIDO = Pattern.compile("\\b(?:hormon|anaboli|esteroid|testosteron|trembolon|oxandrolon|"
-            + "nandrolon|stanozolol|boldenon|durateston|somatropin|h?gh\\b|insulin|sarms?\\b|clembuterol|ergogenic|gestrinon|"
-            + "semaglutid|tirzepatid|liraglutid|ozempic|wegovy|mounjaro|chip da beleza|peptid|"
-            + "garant|milagr|secar\\b|seque\\b|sem esforco|resultados? em\\b|\\d+ ?(?:kg|quilos) em\\b|"
+            + "nandrolon|stanozolol|boldenon|durateston|somatropin|h?gh\\b|trt\\b|insulin|sarms?\\b|clembuterol|ergogenic|"
+            + "gestrinon|semaglutid|tirzepatid|liraglutid|retatrutid|sibutramin|ozempic|wegovy|mounjaro|chip da beleza|peptid|"
+            + "canetas?\\b|emagrecedor|"
+            + "garant|milagr|secar\\b|seque\\b|sem esforco|resultados? em\\b|\\d+ ?(?:kg|quilos) (?:em|por)\\b|"
+            + "perder (?:ate |mais de |cerca de )?\\d|em \\d+ (?:dias|semanas)\\b(?! (?:por|na) semana)|"
             + "perca\\b|emagreca\\b|queim\\w* (?:de )?gordura|"
             + "(?:emagrec\\w*|resultados?) (?:mais )?rapid|cura\\b|curar\\b|definitiv|"
             + "em alta|viral|bombando|trend|tendencia|febre do momento|"
-            + "sexo\\b|sexual|erotic|suicid|automutil|anorexi|bulimi|cocaina|cassino|apostas?\\b)|https?://|www\\.|@");
+            + "sexo\\b|sexual|erotic|suicid|automutil|anorexi|bulimi|cocaina|cassino|apostas?\\b)|https?://|www\\.|@|"
+            + "\\b[a-z0-9-]+\\.(?:com|net|org|br|io|app|me|co|gov|edu|info|site|online|store|shop|fit|link|tv|ly)\\b");
     private static final DateTimeFormatter DATA_DA_BUSCA = DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.US);
     private static final Pattern HA = Pattern.compile("(\\d{1,3}) (hour|day|week)s? ago");
-    private static final Pattern CONTROLE = Pattern.compile("[\\p{Cc}\\p{Cf}\\s]+");
+    /** Invisível (largura zero, hífen opcional) some sem deixar espaço: senão a palavra partida passaria no filtro. */
+    private static final Pattern INVISIVEL = Pattern.compile("\\p{Cf}+");
+    private static final Pattern ESPACOS = Pattern.compile("[\\p{Cc}\\p{Z}\\s]+");
     private static final Logger LOG = LoggerFactory.getLogger(TemasDoDia.class);
 
     static final String SISTEMA = """
@@ -129,31 +136,36 @@ public class TemasDoDia {
         // Endereço que a busca devolveu -> data da página (nula quando não vem).
         Map<String, LocalDate> fontes = new HashMap<>();
         StringBuilder texto = new StringBuilder();
-        long entrada = 0;
-        long saida = 0;
+        UsoDoProvedor uso = UsoDoProvedor.ZERO;
+        int buscas = 0;
+        List<Tema> prontos = List.of();
         for (int rodada = 0; rodada < RODADAS; rodada++) {
             var resposta = provedor.completar(new ProvedorDoAgente.Pedido(SISTEMA, "", ferramentas, mensagens, SAIDA));
-            entrada += resposta.uso().entrada();
-            saida += resposta.uso().saida();
+            uso = uso.mais(resposta.uso());
             for (JsonNode bloco : resposta.conteudo()) {
                 String tipo = bloco.path("type").asString("");
                 if ("text".equals(tipo)) {
                     // A citação parte o texto em vários blocos: juntos voltam a ser um.
                     texto.append(bloco.path("text").asString(""));
                 } else if ("server_tool_use".equals(tipo) || "web_search_tool_result".equals(tipo)) {
+                    if ("web_search".equals(bloco.path("name").asString(""))) {
+                        buscas++;
+                    }
                     // A resposta é o que vem depois da última busca.
                     texto.setLength(0);
                     anotar(bloco.path("content"), hoje, fontes);
                 }
             }
             if (!"pause_turn".equals(resposta.paradaPor())) {
-                List<Tema> prontos = conferir(texto.toString(), fontes);
-                LOG.info("Temas do dia: {} guardados ({} tokens de entrada, {} de saída).", prontos.size(), entrada, saida);
-                return prontos;
+                prontos = conferir(texto.toString(), fontes);
+                break;
             }
             mensagens.addObject().put("role", "assistant").set("content", resposta.conteudo());
+            busca.put("max_uses", Math.max(1, BUSCAS - buscas));
         }
-        return List.of();
+        LOG.info("Temas do dia: {} guardados, {} buscas (tokens: {} de entrada, {} de saída, {} de cache lido, {} de cache gravado).",
+                prontos.size(), buscas, uso.entrada(), uso.saida(), uso.cacheLido(), uso.cacheGravado());
+        return prontos;
     }
 
     /** Busca que falhou traz um objeto de erro no lugar da lista: sem {@code url}, nada entra. */
@@ -210,11 +222,12 @@ public class TemasDoDia {
     }
 
     static boolean proibido(String texto) {
-        return FiltroDeConteudo.bloqueia(texto) || PROIBIDO.matcher(Buscas.semAcento(texto).toLowerCase(Locale.ROOT)).find();
+        return FiltroDeConteudo.bloqueia(texto) || PROIBIDO.matcher(Buscas.semAcento(texto).toLowerCase(Locale.ROOT)).find()
+                || GeracaoDePostService.CONTATO.matcher(GeracaoDePostService.DATA.matcher(texto).replaceAll("data")).find();
     }
 
     private static String aparar(JsonNode no, int maximo) {
-        String texto = CONTROLE.matcher(no.asString("")).replaceAll(" ").strip();
+        String texto = ESPACOS.matcher(INVISIVEL.matcher(no.asString("")).replaceAll("")).replaceAll(" ").strip();
         return texto.length() <= maximo ? texto : texto.substring(0, maximo).strip();
     }
 }

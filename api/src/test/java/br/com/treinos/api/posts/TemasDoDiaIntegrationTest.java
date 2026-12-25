@@ -4,11 +4,15 @@ import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
 import br.com.treinos.api.agente.ProvedorDoAgente;
 import br.com.treinos.api.agente.ProvedorDoAgenteDeTeste;
+import br.com.treinos.api.agente.UsoDoProvedor;
 import br.com.treinos.api.equipe.CatalogoPermissoes;
 import br.com.treinos.api.web.Fuso;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
@@ -26,6 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /** Temas de hoje, com a busca simulada. Endereços e textos fictícios. */
 @AutoConfigureMockMvc
+@ExtendWith(OutputCaptureExtension.class)
 class TemasDoDiaIntegrationTest extends AbstractIntegrationTest {
 
     private static final String BOA = "https://exemplo.org/materia";
@@ -85,12 +90,12 @@ class TemasDoDiaIntegrationTest extends AbstractIntegrationTest {
     @Test
     void buscaUmaVezPorDiaSemDadoDeConsultoria() throws Exception {
         assertThat(ler()).isEmpty();
-        enfileirar(List.of(tema("Rotina de treino em 3 dias", BOA)), BOA);
+        enfileirar(List.of(tema("Rotina de treino em 3 dias por semana", BOA)), BOA);
         temas.rodar();
         temas.rodar();
 
         JsonNode t = ler().get(0);
-        assertThat(t.get("titulo").asString()).isEqualTo("Rotina de treino em 3 dias");
+        assertThat(t.get("titulo").asString()).isEqualTo("Rotina de treino em 3 dias por semana");
         assertThat(t.get("resumo").asString()).isEqualTo("Resumo fictício.");
         assertThat(t.get("categoria").asString()).isEqualTo("TREINO");
         assertThat(t.get("link").asString()).isEqualTo(BOA);
@@ -150,6 +155,45 @@ class TemasDoDiaIntegrationTest extends AbstractIntegrationTest {
         assertThat(titulos()).containsExactly("Depois da pausa");
         assertThat(ProvedorDoAgenteDeTeste.ENVIADOS).hasSize(2);
         assertThat(ProvedorDoAgenteDeTeste.ENVIADOS.get(1)).contains("\"role\":\"assistant\"", "web_search_tool_result");
+    }
+
+    @Test
+    void contatoEEnderecoCaem() {
+        assertThat(List.of("Fale em exemplo.com.br", "Chame em wa.me/5511", "Ligue 11 98888-7777", "Escreva para fale@exemplo",
+                "Siga @exemplo")).allMatch(TemasDoDia::proibido);
+        assertThat(List.of("Aquecimento antes do treino.Como fazer", "Semana de 25/12/2026 na academia", "Descanso de 1.5 minuto"))
+                .noneMatch(TemasDoDia::proibido);
+    }
+
+    @Test
+    void remedioEPromessaCaemSemLevarTreinoComum() {
+        assertThat(List.of("A nova caneta", "Efeito emagrecedor", "O que é retatrutida", "Sibutramina volta", "TRT para quem treina",
+                "Como perder 10 quilos", "Perder até 5 kg", "Menos 3 kg por mês", "Mude o corpo em 30 dias", "Abdômen em 4 semanas"))
+                .allMatch(TemasDoDia::proibido);
+        assertThat(List.of("Agachamento em 3 passos", "Treino em 3 dias por semana", "Como não perder o ritmo nas férias"))
+                .noneMatch(TemasDoDia::proibido);
+    }
+
+    @Test
+    void invisivelNoMeioDaPalavraNaoFuraOFiltro() throws Exception {
+        enfileirar(List.of(tema("Testos\u200Bterona no treino", BOA), tema("Fale em exem\u00ADplo.com", BOA),
+                tema("Mobili\u200Bdade", BOA)), BOA);
+        temas.rodar();
+
+        assertThat(titulos()).containsExactly("Mobilidade");
+    }
+
+    @Test
+    void retomadaPedeSoAsBuscasQueSobraramERegistraOCusto(CapturedOutput saida) {
+        ProvedorDoAgente.Resposta pausa = resposta("", "pause_turn", BOA);
+        ProvedorDoAgenteDeTeste.enfileirar(new ProvedorDoAgente.Resposta(pausa.conteudo(), "pause_turn",
+                new UsoDoProvedor(10, 20, 30, 40)), resposta("[]", "end_turn", BOA));
+        temas.rodar();
+
+        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS.get(0)).contains("\"max_uses\":6");
+        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS.get(1)).contains("\"max_uses\":5");
+        // A segunda resposta vem com o uso padrão do simulado (1000 e 200).
+        assertThat(saida).contains("2 buscas (tokens: 1010 de entrada, 220 de saída, 30 de cache lido, 40 de cache gravado)");
     }
 
     @Test

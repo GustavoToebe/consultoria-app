@@ -68,9 +68,9 @@ public class GeracaoDePostService {
     private static final int LEGENDA = 1000;
     private static final Logger LOG = LoggerFactory.getLogger(GeracaoDePostService.class);
     /** E-mail (mesmo com espaços em volta do @), ou oito dígitos ou mais (telefone, CPF): não é assunto de post. */
-    private static final Pattern CONTATO = Pattern.compile("\\S@\\S|\\S ?@ ?[^ @]+\\.\\p{L}|(?:\\d[ .()/\\p{Pd}\\u2212]{0,3}){8}");
+    static final Pattern CONTATO = Pattern.compile("\\S@\\S|\\S ?@ ?[^ @]+\\.\\p{L}|(?:\\d[ .()/\\p{Pd}\\u2212]{0,3}){8}");
     /** dd/mm/aaaa tem oito dígitos, mas é data. */
-    private static final Pattern DATA = Pattern.compile("(?<![\\d/])(?:0?[1-9]|[12]\\d|3[01])/(?:0?[1-9]|1[0-2])/(?:19|20)\\d\\d(?![\\d/])");
+    static final Pattern DATA = Pattern.compile("(?<![\\d/])(?:0?[1-9]|[12]\\d|3[01])/(?:0?[1-9]|1[0-2])/(?:19|20)\\d\\d(?![\\d/])");
     /** Inclui o espaço rígido e as quebras de linha. */
     private static final Pattern ESPACOS = Pattern.compile("[\\s\\p{Z}]+");
     private static final Pattern PONTUACAO = Pattern.compile("[^\\p{L}\\p{N}]+");
