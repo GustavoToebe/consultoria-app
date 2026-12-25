@@ -47,6 +47,21 @@ class RevisaoDoPostTest {
     }
 
     @Test
+    void soContaOQueUmaListaDePostConta() {
+        for (String titulo : List.of("3 cápsulas de creatina", "3 estudos comprovam", "3 porções de fruta", "3 refeições",
+                "3 scoops", "3 ovos no café")) {
+            assertThat(numeros(titulo)).as(titulo).containsExactly("3");
+            DocumentoDoPost d = new DocumentoDoPost(null, FormatoDaArte.FEED, FonteDaArte.PADRAO, null, false, null, null, null,
+                    List.of(pagina(TipoDePagina.CAPA, titulo), pagina(TipoDePagina.LISTA, "Lista", "a", "b", "c")));
+            assertThat(RevisaoDoPost.alertas(d, null, Set.of(titulo))).filteredOn(a -> a.tipo() == TipoDeAlerta.NUMERO)
+                    .as(titulo).allMatch(Alerta::bloqueia);
+        }
+        for (String titulo : List.of("3 erros", "3 dicas", "3 mitos", "3 motivos", "3 sinais", "3 passos", "3 hábitos", "3 itens")) {
+            assertThat(numeros(titulo)).as(titulo).isEmpty();
+        }
+    }
+
+    @Test
     void saudeEDestacadaSemBloquear() {
         DocumentoDoPost d = new DocumentoDoPost(null, FormatoDaArte.FEED, FonteDaArte.PADRAO, null, false, null, null, null,
                 List.of(pagina(TipoDePagina.CAPA, "Previne LESÕES")));

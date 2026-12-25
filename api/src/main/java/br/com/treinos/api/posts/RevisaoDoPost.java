@@ -32,10 +32,13 @@ final class RevisaoDoPost {
     private static final Pattern NUMERACAO = Pattern.compile(
             "^(?:#|(?:passo|erro|dica|mito|motivo|sinal|parte|item|etapa)\\s+)?(\\d{1,2})(?=(?:[.):](?:\\s|$))|$)",
             Pattern.CASE_INSENSITIVE);
-    /** Depois do número, estas palavras fazem dele medida ou proporção, nunca contagem da lista. */
-    private static final Pattern MEDIDA = Pattern.compile("^(?:kg|g|mg|mcg|ml|l|litros?|gramas?|quilos?|kcal|calorias?|cal|h|hrs?|"
-            + "horas?|min|minutos?|s|seg|segundos?|km|m|metros?|x|vezes|dias?|semanas?|mes|meses|anos?|series?|repeticoes|reps?|por|"
-            + "em|de|entre|a|e|ou|reais|mil|milhao|milhoes)\\b");
+    /**
+     * O que uma lista de post conta. Só com um destes nomes logo depois o número é contagem; "3 cápsulas", "3 estudos" ou "3 ovos"
+     * são número a conferir.
+     */
+    private static final Pattern DA_LISTA = Pattern.compile("^(?:erros?|dicas?|mitos?|motivos?|sina(?:l|is)|passos?|habitos?|"
+            + "ite(?:m|ns)|pontos?|razao|razoes|atitudes?|cuidados?|perguntas?|duvidas?|verdades?|ideias?|coisas?|etapas?|licao|"
+            + "licoes|maneiras?|formas?|jeitos?|regras?|exemplos?|detalhes?)\\b");
     private static final Pattern SAUDE = Pattern.compile("\\b(?:saude|doenc|lesao|lesoes|dor\\b|dores|emagrec|gordura|metaboli|"
             + "hormon|imunidade|sono\\b|ansiedade|depress|pressao|diabet|colesterol|coracao|inflama|preven|previn|cura\\b|curar|trata|"
             + "queima|hipertrof|massa muscular|calori|proteina|carboidrat|suplement|hidrata|recupera|estresse|postura|articula)\\p{L}*");
@@ -116,7 +119,7 @@ final class RevisaoDoPost {
         return contagens;
     }
 
-    /** "3 erros" com três erros no post: inteiro pequeno, igual a uma contagem, seguido de um nome que não é medida. */
+    /** "3 erros" com três erros no post: inteiro pequeno, igual a uma contagem, seguido do nome do que a lista conta. */
     private static boolean contagemDaLista(String valor, int inicio, String n, Set<Integer> contagens) {
         if (n.length() > 2 || !n.chars().allMatch(Character::isDigit) || !contagens.contains(Integer.parseInt(n))) {
             return false;
@@ -125,8 +128,7 @@ final class RevisaoDoPost {
         if (resto.isEmpty() || !Character.isWhitespace(resto.charAt(0))) {
             return false;
         }
-        String palavra = plano(resto.strip());
-        return !palavra.isEmpty() && Character.isLetter(palavra.charAt(0)) && !MEDIDA.matcher(palavra).find();
+        return DA_LISTA.matcher(plano(resto.strip())).find();
     }
 
     /** Sem acento e em minúsculas, letra por letra: as posições continuam valendo no texto original. */

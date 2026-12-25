@@ -2,6 +2,7 @@ package br.com.treinos.api.posts;
 
 import br.com.plataforma.comum.web.ApiError;
 import br.com.plataforma.comum.web.ConflictException;
+import br.com.treinos.api.agente.CreditosDoAgente;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.auth.LimiteTentativas;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
@@ -57,15 +58,17 @@ public class PostsService {
     private final LimiteTentativas limite;
     private final Auditoria auditoria;
     private final JsonMapper json;
+    private final CreditosDoAgente creditos;
 
     public PostsService(PostEditorialRepository posts, PostImagemRepository imagens, ConsultoriaRepository consultorias,
-                        LimiteTentativas limite, Auditoria auditoria, JsonMapper json) {
+                        LimiteTentativas limite, Auditoria auditoria, JsonMapper json, CreditosDoAgente creditos) {
         this.posts = posts;
         this.imagens = imagens;
         this.consultorias = consultorias;
         this.limite = limite;
         this.auditoria = auditoria;
         this.json = json;
+        this.creditos = creditos;
     }
 
     /** Do mais recente para o mais antigo. Cabe numa resposta: o teto é {@link #POSTS}. */
@@ -79,8 +82,17 @@ public class PostsService {
         }).toList();
     }
 
-    @Transactional(readOnly = true)
+    /** A leitura encerra a geração que morreu sem ninguém fechar: devolve a reserva e o conteúdo que o post tinha. */
+    @Transactional
     public PostResponse buscar(UUID id) {
+        if (posts.geracaoParada(id, Situacao.GERANDO, PostEditorial.limiteDeVida())) {
+            PostEditorial post = travado(id);
+            if (post.morta()) {
+                fechar(post, Situacao.FALHOU, "POST_IA_FALHOU", true);
+                posts.flush();
+            }
+            return resposta(post);
+        }
         return resposta(posts.findById(id).orElseThrow(PostsService::naoEncontrado));
     }
 
@@ -105,6 +117,7 @@ public class PostsService {
         exigirParado(post);
         exigirVersao(post, r.versao());
         ValidacaoDoPost.Valido v = comJson(ValidacaoDoPost.validar(r));
+        manterSeMorreu(post);
         Set<UUID> usadas = conferirImagens(v.documento(), new HashSet<>(imagens.idsDoPost(id)));
         post.alterar(v);
         posts.saveAndFlush(post);
@@ -132,6 +145,7 @@ public class PostsService {
         PostEditorial post = travado(id);
         exigirParado(post);
         exigirVersao(post, versao);
+        manterSeMorreu(post);
         if (post.isEscritoPorIa()) {
             if (alertas(post).stream().anyMatch(Alerta::bloqueia)) {
                 throw PostException.numeroSemFonte();
@@ -144,6 +158,35 @@ public class PostsService {
 
     List<Alerta> alertas(PostEditorial post) {
         return post.isEscritoPorIa() ? RevisaoDoPost.alertas(documento(post), post.getLegenda(), textosDaIa(post)) : List.of();
+    }
+
+    /** Salvar ou conferir o que está na tela decide pelo que está nela: a geração morta fecha sem desfazer nada. */
+    private void manterSeMorreu(PostEditorial post) {
+        if (post.morta()) {
+            fechar(post, Situacao.FALHOU, "POST_IA_FALHOU", false);
+        }
+    }
+
+    /**
+     * Encerra, com o post travado, a geração que não deu certo e devolve a reserva. Com {@code restaurar}, o post que já tinha
+     * conteúdo volta a ele; o que estava em branco fica com as páginas que chegaram.
+     */
+    void fechar(PostEditorial post, Situacao situacao, String codigo, boolean restaurar) {
+        EstadoDaGeracao e = estado(post);
+        EstadoDaGeracao.Anterior a = restaurar && e.prontas() > 0 ? e.anterior() : null;
+        if (a != null) {
+            DocumentoDoPost d = documento(post);
+            post.restaurar(json.writeValueAsString(new DocumentoDoPost(d.estilo(), d.formato(), d.fonte(), d.cores(), d.comMarca(),
+                    d.tamanhoDaMarca(), d.autor(), a.hashtags(), a.paginas())), a);
+        }
+        if (e.reserva() != null) {
+            creditos.devolverReserva(e.reserva());
+        }
+        post.andamento(situacao, json.writeValueAsString(e.encerrada(a == null ? e.prontas() : 0, codigo)));
+    }
+
+    EstadoDaGeracao estado(PostEditorial post) {
+        return json.readValue(post.getGeracao(), EstadoDaGeracao.class);
     }
 
     /** O que a IA escreveu com número, como ela escreveu. */
@@ -195,7 +238,7 @@ public class PostsService {
         if (situacao == null) {
             return null;
         }
-        EstadoDaGeracao e = json.readValue(p.getGeracao(), EstadoDaGeracao.class);
+        EstadoDaGeracao e = estado(p);
         // Morta no meio: a situação é falha e o motivo nunca foi gravado.
         String codigo = situacao != Situacao.FALHOU && situacao != Situacao.RECUSADA ? null
                 : e.codigo() == null ? "POST_IA_FALHOU" : e.codigo();

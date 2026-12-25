@@ -53,8 +53,8 @@ import java.util.stream.Stream;
  * thread virtual o provedor responde em fluxo e cada página é gravada no post assim que fecha, então sair da tela não perde. Ao
  * provedor vão o que a pessoa digitou, o "jeito de falar" e, no refazer, os textos do próprio post; nada de aluno.
  * <p>
- * Uma cobrança por pedido: a {@code chave} fica no post, repetir o pedido não cobra de novo, e falha ou recusa devolve a reserva
- * (as páginas já gravadas ficam).
+ * Uma cobrança por pedido: a {@code chave} fica no post, repetir o pedido não cobra de novo, e falha ou recusa devolve a
+ * reserva. Na falha, o post que já tinha conteúdo volta a ele; o que estava em branco fica com as páginas que chegaram.
  */
 @Service
 public class GeracaoDePostService {
@@ -109,17 +109,21 @@ public class GeracaoDePostService {
     private record Plano(Integer pagina, int paginas, String mensagem, List<Pagina> atuais) {
     }
 
-    private record Trabalho(UUID consultoria, UUID post, Instant marca, Plano plano) {
+    private record Trabalho(UUID consultoria, UUID post, Instant marca, Plano plano, EstadoDaGeracao.Anterior anterior) {
     }
 
     private record Inicio(PostResponse pronta, Trabalho trabalho) {
     }
 
+    private record Aceito(PostResponse resposta, CreditosDoAgente.Reserva reserva) {
+    }
+
     /** O que o fluxo já trouxe. */
     private static final class Leitura {
         private int prontas;
+        // Nulas enquanto o objeto delas não vem: o que o post tinha fica.
         private String legenda;
-        private List<String> hashtags = List.of();
+        private List<String> hashtags;
     }
 
     /** A IA disse que não escreve isso. */
@@ -157,12 +161,16 @@ public class GeracaoDePostService {
     /** O previsto para {@code paginas} páginas (refazer uma = 1): do texto sem folga até o teto da chamada. */
     public ConsumoResponse consumo(int paginas) {
         int p = Math.clamp(paginas, 1, ValidacaoDoPost.PAGINAS);
+        creditos.devolverLeiturasVencidas();
         return new ConsumoResponse(custo(300 + 250 * p), custo(tetoDeSaida(p)), creditos.saldo().disponivelTotal());
     }
 
-    /** O raciocínio do modelo conta na saída: por isso a folga. */
+    /**
+     * O raciocínio do modelo conta na saída e resposta cortada é falha sem cobrança: a folga é larga (3.200 para refazer uma
+     * página, 9.500 para dez; o texto de dez páginas fica em torno de 3.000).
+     */
     private static int tetoDeSaida(int paginas) {
-        return 1500 + 500 * paginas;
+        return 2500 + 700 * paginas;
     }
 
     private long custo(int saida) {
@@ -217,20 +225,15 @@ public class GeracaoDePostService {
         }
         Trabalho t = inicio.trabalho();
         CreditosDoAgente.Vaga vaga = null;
-        CreditosDoAgente.Reserva reserva = null;
+        Aceito aceito = null;
         try {
             vaga = creditos.ocuparTurno();
             garantirLinha();
-            reserva = creditos.reservar(custo(tetoDeSaida(t.plano().paginas())));
-            PostResponse resposta = transacao.execute(status -> {
-                auditoria.registrarEvento("POST_EDITORIAL_ESCRITO_COM_IA", "POST_EDITORIAL", id,
-                        t.plano().pagina() == null ? "Pediu um post à IA." : "Pediu à IA para refazer uma página de post.");
-                return servico.resposta(posts.findById(id).orElseThrow(PostsService::naoEncontrado));
-            });
-            escreverAoFundo(t, vaga, reserva);
-            return resposta;
+            aceito = transacao.execute(status -> reservar(t));
+            escreverAoFundo(t, vaga, aceito.reserva());
+            return aceito.resposta();
         } catch (RuntimeException e) {
-            desistir(t, reserva);
+            desistir(t, aceito == null ? null : aceito.reserva());
             if (vaga != null) {
                 vaga.close();
             }
@@ -248,9 +251,41 @@ public class GeracaoDePostService {
             throw PostsService.emAndamento();
         }
         PostsService.exigirVersao(post, versao);
+        // A anterior morreu sem ninguém fechar: devolve a reserva dela e o conteúdo antes de começar outra.
+        if (post.morta()) {
+            servico.fechar(post, Situacao.FALHOU, "POST_IA_FALHOU", true);
+        }
         Plano plano = planejar.apply(post);
-        Instant marca = post.comecarGeracao(chave, estado(plano, 0, null, null));
-        return new Inicio(null, new Trabalho(TenantContext.get(), id, marca, plano));
+        EstadoDaGeracao.Anterior anterior = anterior(post);
+        Instant marca = post.comecarGeracao(chave,
+                json.writeValueAsString(EstadoDaGeracao.inicio(plano.pagina(), plano.paginas(), null, anterior)));
+        return new Inicio(null, new Trabalho(TenantContext.get(), id, marca, plano, anterior));
+    }
+
+    /** O que o post tem, para voltar se a geração não der certo; nulo se está em branco. */
+    private EstadoDaGeracao.Anterior anterior(PostEditorial post) {
+        DocumentoDoPost d = servico.documento(post);
+        boolean emBranco = (post.getLegenda() == null || post.getLegenda().isBlank()) && d.hashtags().isEmpty()
+                && d.paginas().stream().allMatch(GeracaoDePostService::emBranco);
+        return emBranco ? null : new EstadoDaGeracao.Anterior(d.paginas(), post.getLegenda(), d.hashtags(), post.isEscritoPorIa(),
+                post.getRevisadoEm(), post.getRevisadoPor(), post.getTextosDaIa());
+    }
+
+    private static boolean emBranco(Pagina p) {
+        return p.imagemId() == null && p.itens().isEmpty()
+                && p.colunas().stream().allMatch(c -> c.titulo().isEmpty() && c.itens().isEmpty())
+                && p.titulo().isEmpty() && p.texto().isEmpty() && p.textoAlternativo().isEmpty();
+    }
+
+    /** Reserva, guarda o id dela no post e audita juntos. */
+    private Aceito reservar(Trabalho t) {
+        PostEditorial post = posts.buscarParaAlterar(t.post()).orElseThrow(PostsService::naoEncontrado);
+        CreditosDoAgente.Reserva reserva = creditos.reservar(custo(tetoDeSaida(t.plano().paginas())));
+        post.andamento(Situacao.GERANDO, json.writeValueAsString(
+                EstadoDaGeracao.inicio(t.plano().pagina(), t.plano().paginas(), reserva.leitura(), t.anterior())));
+        auditoria.registrarEvento("POST_EDITORIAL_ESCRITO_COM_IA", "POST_EDITORIAL", t.post(),
+                t.plano().pagina() == null ? "Pediu um post à IA." : "Pediu à IA para refazer uma página de post.");
+        return new Aceito(servico.resposta(post), reserva);
     }
 
     private void escreverAoFundo(Trabalho t, CreditosDoAgente.Vaga vaga, CreditosDoAgente.Reserva reserva) {
@@ -268,13 +303,13 @@ public class GeracaoDePostService {
     private void desistir(Trabalho t, CreditosDoAgente.Reserva reserva) {
         try {
             transacao.executeWithoutResult(status -> {
-                posts.buscarParaAlterar(t.post()).filter(p -> p.daTentativa(t.marca())).ifPresent(PostEditorial::esquecerGeracao);
+                posts.buscarParaAlterar(t.post()).filter(p -> p.pendente(t.marca())).ifPresent(PostEditorial::esquecerGeracao);
                 if (reserva != null) {
                     creditos.devolver(reserva);
                 }
             });
         } catch (RuntimeException e) {
-            LOG.warn("Devolução dos créditos do post falhou ({}).", e.getClass().getSimpleName());
+            LOG.warn("Desfazer o pedido do post falhou ({}).", e.getClass().getSimpleName());
         }
     }
 
@@ -290,16 +325,17 @@ public class GeracaoDePostService {
             if ("refusal".equals(resposta.paradaPor())) {
                 throw new Recusa();
             }
-            if (leitura.prontas == 0) {
+            // Cortada no teto ou com menos páginas que o pedido: não é o que a pessoa pagaria.
+            if ("max_tokens".equals(resposta.paradaPor()) || leitura.prontas < t.plano().paginas()) {
                 throw PostException.iaFalhou();
             }
             transacao.executeWithoutResult(status -> concluir(t, leitura, reserva, resposta.uso()));
         } catch (Recusa e) {
-            falhar(t, leitura, reserva, Situacao.RECUSADA, "POST_IA_RECUSOU");
+            falhar(t, reserva, Situacao.RECUSADA, "POST_IA_RECUSOU");
         } catch (RuntimeException e) {
             // Só a classe: a mensagem pode trazer o texto do post.
             LOG.warn("Geração de post falhou ({}).", e.getClass().getSimpleName());
-            falhar(t, leitura, reserva, Situacao.FALHOU, "POST_IA_FALHOU");
+            falhar(t, reserva, Situacao.FALHOU, "POST_IA_FALHOU");
         }
     }
 
@@ -309,8 +345,12 @@ public class GeracaoDePostService {
             throw new Recusa();
         }
         if (objeto.has("legenda") || objeto.has("hashtags")) {
-            l.legenda = aparar(objeto.path("legenda"), LEGENDA);
-            l.hashtags = hashtags(objeto.path("hashtags"));
+            if (objeto.has("legenda")) {
+                l.legenda = aparar(objeto.path("legenda"), LEGENDA);
+            }
+            if (objeto.has("hashtags")) {
+                l.hashtags = hashtags(objeto.path("hashtags"));
+            }
             return;
         }
         if (l.prontas >= t.plano().paginas()) {
@@ -342,12 +382,12 @@ public class GeracaoDePostService {
         RevisaoDoPost.campos(indice, pagina).forEach(c -> lembrar(daIa, c.valor()));
         post.escreverPelaIa(json.writeValueAsString(comPaginas(d, d.hashtags(), paginas)), post.getLegenda(),
                 json.writeValueAsString(daIa));
-        post.andamento(Situacao.GERANDO, estado(t.plano(), prontas, null, null));
+        post.andamento(Situacao.GERANDO, json.writeValueAsString(servico.estado(post).andando(prontas)));
     }
 
     /** Só o que tem número precisa ser lembrado: é o que bloqueia o download. */
     private static void lembrar(Set<String> daIa, String texto) {
-        if (texto != null && texto.chars().anyMatch(Character::isDigit)) {
+        if (texto.chars().anyMatch(Character::isDigit)) {
             daIa.add(texto);
         }
     }
@@ -355,7 +395,9 @@ public class GeracaoDePostService {
     /** Cobra e conclui juntos. Post apagado no meio cobra do mesmo jeito: o texto foi gerado. */
     private void concluir(Trabalho t, Leitura l, CreditosDoAgente.Reserva reserva, UsoDoProvedor uso) {
         var post = posts.buscarParaAlterar(t.post());
+        // Atrasada (morta) ou outra tentativa assumiu o post: não escreve nem cobra.
         if (post.isPresent() && !post.get().daTentativa(t.marca())) {
+            post.filter(p -> p.pendente(t.marca())).ifPresent(p -> servico.fechar(p, Situacao.FALHOU, "POST_IA_FALHOU", true));
             creditos.devolver(reserva);
             return;
         }
@@ -363,31 +405,32 @@ public class GeracaoDePostService {
         post.ifPresent(p -> {
             if (t.plano().pagina() == null) {
                 DocumentoDoPost d = servico.documento(p);
-                String legenda = l.legenda == null || l.legenda.isEmpty() ? null : l.legenda;
+                String legenda = l.legenda == null || l.legenda.isEmpty() ? p.getLegenda() : l.legenda;
+                List<String> hashtags = l.hashtags == null ? d.hashtags() : l.hashtags;
                 Set<String> daIa = servico.textosDaIa(p);
-                lembrar(daIa, legenda);
-                l.hashtags.forEach(h -> lembrar(daIa, h));
-                p.escreverPelaIa(json.writeValueAsString(comPaginas(d, l.hashtags, d.paginas())), legenda,
+                if (l.legenda != null) {
+                    lembrar(daIa, l.legenda);
+                }
+                if (l.hashtags != null) {
+                    l.hashtags.forEach(h -> lembrar(daIa, h));
+                }
+                p.escreverPelaIa(json.writeValueAsString(comPaginas(d, hashtags, d.paginas())), legenda,
                         json.writeValueAsString(daIa));
             }
-            p.andamento(Situacao.CONCLUIDA, estado(t.plano(), l.prontas, cobrado, null));
+            p.andamento(Situacao.CONCLUIDA, json.writeValueAsString(servico.estado(p).concluida(l.prontas, cobrado)));
         });
     }
 
-    private void falhar(Trabalho t, Leitura l, CreditosDoAgente.Reserva reserva, Situacao situacao, String codigo) {
+    private void falhar(Trabalho t, CreditosDoAgente.Reserva reserva, Situacao situacao, String codigo) {
         try {
             transacao.executeWithoutResult(status -> {
-                posts.buscarParaAlterar(t.post()).filter(p -> p.daTentativa(t.marca()))
-                        .ifPresent(p -> p.andamento(situacao, estado(t.plano(), l.prontas, null, codigo)));
+                posts.buscarParaAlterar(t.post()).filter(p -> p.pendente(t.marca()))
+                        .ifPresent(p -> servico.fechar(p, situacao, codigo, true));
                 creditos.devolver(reserva);
             });
         } catch (RuntimeException e) {
             LOG.warn("Devolução dos créditos do post falhou ({}).", e.getClass().getSimpleName());
         }
-    }
-
-    private String estado(Plano plano, int prontas, Long cobrado, String codigo) {
-        return json.writeValueAsString(new EstadoDaGeracao(plano.pagina(), plano.paginas(), prontas, cobrado, codigo));
     }
 
     private static DocumentoDoPost comPaginas(DocumentoDoPost d, List<String> hashtags, List<Pagina> paginas) {

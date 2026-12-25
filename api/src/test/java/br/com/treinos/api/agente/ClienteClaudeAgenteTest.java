@@ -136,6 +136,14 @@ class ClienteClaudeAgenteTest {
             data: {"type":"message_stop"}
             """;
 
+    private static void esperar(CountDownLatch sinal, int segundos) {
+        try {
+            sinal.await(segundos, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
     private static BufferedReader linhas(String texto) {
         return new BufferedReader(new StringReader(texto));
     }
@@ -165,17 +173,17 @@ class ClienteClaudeAgenteTest {
         HttpServer servidor = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         servidor.createContext("/", troca -> {
             corpos.add(new String(troca.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            if (corpos.size() > 1) {
+                esperar(fim, 3);
+            }
             troca.sendResponseHeaders(200, 0);
             var saida = troca.getResponseBody();
             boolean parar = corpos.size() > 1;
-            saida.write((parar ? FLUXO.substring(0, FLUXO.indexOf("event: message_delta")) : FLUXO).getBytes(StandardCharsets.UTF_8));
+            // A que trava manda os cabeçalhos tarde, um evento só e mais nada.
+            saida.write((parar ? FLUXO.substring(0, FLUXO.indexOf("event: ping")) : FLUXO).getBytes(StandardCharsets.UTF_8));
             saida.flush();
             if (parar) {
-                try {
-                    fim.await(20, TimeUnit.SECONDS);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                }
+                esperar(fim, 30);
             }
             troca.close();
         });
@@ -187,14 +195,15 @@ class ClienteClaudeAgenteTest {
             var c = new ClienteClaudeAgente(p, new AgenteDisponibilidade(p, null), json);
             c.endereco = URI.create("http://127.0.0.1:" + servidor.getAddress().getPort() + "/");
             var pedido = new ProvedorDoAgente.Pedido("S", "", json.createArrayNode(), json.createArrayNode(), 512,
-                    Duration.ofSeconds(2), true);
+                    Duration.ofSeconds(4), true);
 
             assertThat(c.completar(pedido, t -> { }).bloco(0).path("text").asString()).isEqualTo("Feito agora.");
             assertThat(json.readTree(corpos.getFirst()).path("stream").asBoolean()).isTrue();
 
             long inicio = System.nanoTime();
             assertThatThrownBy(() -> c.completar(pedido, t -> { })).isInstanceOf(AgenteProvedorIndisponivelException.class);
-            assertThat(Duration.ofNanos(System.nanoTime() - inicio)).isLessThan(Duration.ofSeconds(10));
+            // Contado depois dos cabeçalhos seriam 7 s; desde antes do envio, 4 s. A thread sai do readLine.
+            assertThat(Duration.ofNanos(System.nanoTime() - inicio)).isBetween(Duration.ofSeconds(3), Duration.ofSeconds(6));
         } finally {
             fim.countDown();
             servidor.stop(0);

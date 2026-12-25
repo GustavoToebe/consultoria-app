@@ -70,13 +70,15 @@ public class ClienteClaudeAgente implements ProvedorDoAgente {
         Duration prazo = pedido.prazoRestante() != null ? pedido.prazoRestante() : tempo;
         ObjectNode corpo = montar(pedido);
         corpo.put("stream", true);
+        // O prazo do fluxo inteiro conta daqui: a espera pelos cabeçalhos faz parte dele.
+        long inicio = System.nanoTime();
         try {
             HttpResponse<InputStream> resposta = http.send(requisicao(chave, tempo, json.writeValueAsString(corpo)),
                     HttpResponse.BodyHandlers.ofInputStream());
             try (InputStream fluxo = resposta.body()) {
                 exigirSucesso(resposta.statusCode());
                 // O tempo limite do HttpClient só vale até os cabeçalhos: quem corta o fluxo parado é este vigia.
-                Thread vigia = Thread.ofVirtual().start(() -> cortar(fluxo, prazo));
+                Thread vigia = Thread.ofVirtual().start(() -> cortar(fluxo, prazo.minusNanos(System.nanoTime() - inicio)));
                 try {
                     return lerFluxo(new BufferedReader(new InputStreamReader(fluxo, StandardCharsets.UTF_8)), aoTexto);
                 } finally {

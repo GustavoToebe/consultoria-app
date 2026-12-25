@@ -108,11 +108,19 @@ public class PostEditorial {
         this.atualizadoEm = Instant.now();
     }
 
-    /** Como a geração está; a que passou do prazo sem terminar conta como falha. Nulo: nunca pediram. */
+    /** Tentativa começada antes disto e ainda sem terminar morreu. */
+    static Instant limiteDeVida() {
+        return Instant.now().minus(PRAZO_DA_GERACAO).minusSeconds(30);
+    }
+
+    /** Passou do prazo sem ninguém encerrar: processo caído ou thread atrasada. */
+    boolean morta() {
+        return geracaoSituacao == Situacao.GERANDO && geracaoEm.isBefore(limiteDeVida());
+    }
+
+    /** Como a geração está; a morta conta como falha. Nulo: nunca pediram. */
     Situacao situacao() {
-        boolean morta = geracaoSituacao == Situacao.GERANDO
-                && geracaoEm.isBefore(Instant.now().minus(PRAZO_DA_GERACAO).minusSeconds(30));
-        return morta ? Situacao.FALHOU : geracaoSituacao;
+        return morta() ? Situacao.FALHOU : geracaoSituacao;
     }
 
     /** Devolve a marca desta tentativa: só quem a tem escreve no post. Microssegundos, a precisão do banco. */
@@ -124,7 +132,13 @@ public class PostEditorial {
         return geracaoEm;
     }
 
+    /** Viva e desta tentativa: só então ela escreve. */
     boolean daTentativa(Instant marca) {
+        return situacao() == Situacao.GERANDO && marca.equals(geracaoEm);
+    }
+
+    /** Desta tentativa e ainda não encerrada, viva ou morta: é ela quem fecha. */
+    boolean pendente(Instant marca) {
         return geracaoSituacao == Situacao.GERANDO && marca.equals(geracaoEm);
     }
 
@@ -148,6 +162,17 @@ public class PostEditorial {
         this.escritoPorIa = true;
         this.revisadoEm = null;
         this.revisadoPor = null;
+        this.atualizadoEm = Instant.now();
+    }
+
+    /** A geração não deu certo: volta o que o post tinha, inclusive a revisão. */
+    void restaurar(String documentoJson, EstadoDaGeracao.Anterior a) {
+        this.documento = documentoJson;
+        this.legenda = a.legenda();
+        this.textosDaIa = a.textosDaIa();
+        this.escritoPorIa = a.escritoPorIa();
+        this.revisadoEm = a.revisadoEm();
+        this.revisadoPor = a.revisadoPor();
         this.atualizadoEm = Instant.now();
     }
 

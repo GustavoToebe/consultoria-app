@@ -139,6 +139,13 @@ public class CreditosDoAgente {
         leituras.findByCriadoEmBefore(limite).forEach(l -> devolver(l.reserva()));
     }
 
+    /** Devolve a reserva de uma tentativa que morreu, sem esperar o prazo. Já acertada ou devolvida: nada. */
+    @Transactional
+    public void devolverReserva(UUID leitura) {
+        travada();
+        leituras.findById(leitura).ifPresent(l -> devolver(l.reserva()));
+    }
+
     /** O teto da mensagem do assistente, ou o que sobrar dele. */
     @Transactional
     public Reserva reservarMensagem() {
