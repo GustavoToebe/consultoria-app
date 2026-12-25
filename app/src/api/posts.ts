@@ -9,9 +9,24 @@ export type FundoDaPagina = 'LISO' | 'DESTAQUE' | 'IMAGEM';
 export type FocoDaImagem = 'CENTRO' | 'CIMA' | 'BAIXO' | 'ESQUERDA' | 'DIREITA';
 export type PosicaoDoTexto = 'TOPO' | 'MEIO' | 'BASE';
 
+/** `TEXTO` é o "Post de texto": foto ou logo, nome e @, sem a marca no pé. */
+export type EstiloDoPost = 'IMPACTO' | 'ELEGANTE' | 'MODERNO' | 'MINIMALISTA' | 'TEXTO';
+export type TipoDePagina = 'CAPA' | 'TEXTO' | 'LISTA' | 'MITO_REALIDADE' | 'COMPARACAO' | 'FRASE' | 'CHAMADA_FINAL';
+export type TamanhoDaMarca = 'PEQUENA' | 'MEDIA' | 'GRANDE' | 'SO_NOME';
+/** Quem assina o "Post de texto". Nome vazio = o da consultoria; `arroba` sem o "@"; `imagemId` é uma imagem do post. */
+export interface AutorDoPost { nome: string; arroba: string; imagemId: string | null }
+export interface ColunaDaPagina { titulo: string; itens: string[] }
+
+/**
+ * O que sai na arte depende do tipo: `itens` na lista; `colunas` (nenhuma ou duas) na comparação e no Mito x Realidade; `texto`
+ * nos demais; o título em todos. O que o tipo não desenha fica guardado, para trocar o tipo sem perder.
+ */
 export interface PaginaDoPost {
+  tipo: TipoDePagina;
   titulo: string;
   texto: string;
+  itens: string[];
+  colunas: ColunaDaPagina[];
   textoAlternativo: string;
   fundo: FundoDaPagina;
   /** Só com `fundo` IMAGEM; nulo enquanto a imagem não foi escolhida. */
@@ -24,10 +39,15 @@ export interface PaginaDoPost {
 export interface CoresDoPost { fundo: string; texto: string; destaque: string }
 
 export interface DocumentoDoPost {
+  estilo: EstiloDoPost;
   formato: FormatoDaArte;
   fonte: FonteDaArte;
   cores: CoresDoPost;
   comMarca: boolean;
+  tamanhoDaMarca: TamanhoDaMarca;
+  autor: AutorDoPost;
+  /** Sem o "#". Saem na legenda, não na arte. */
+  hashtags: string[];
   paginas: PaginaDoPost[];
 }
 

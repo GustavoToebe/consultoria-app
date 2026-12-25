@@ -27,7 +27,7 @@ export type ElementoDaArte =
   | { tipo: 'logo'; lugar: Retangulo }
   | TextoDaArte;
 
-/** Centralizado: o maior tamanho entre `minimo` e `maximo` que cabe em até `linhas`. */
+/** No meio do lugar, ou encostado num lado com `alinhar`: o maior tamanho entre `minimo` e `maximo` que cabe em até `linhas`. */
 export interface TextoDaArte {
   tipo: 'texto';
   lugar: Retangulo;
@@ -37,6 +37,7 @@ export interface TextoDaArte {
   maximo: number;
   minimo: number;
   linhas: number;
+  alinhar?: 'ESQUERDA' | 'DIREITA';
 }
 
 export interface Arte {

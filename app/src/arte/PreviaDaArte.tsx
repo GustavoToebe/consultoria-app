@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Text as SvgTexto } from 'react-native-svg';
 
-import { ajustarTexto, type Arte, type FonteDaArte, type Retangulo } from '../dominio/arte';
+import { ajustarTexto, type Arte, type FonteDaArte, type Retangulo, type TextoDaArte } from '../dominio/arte';
 import { useFamiliaCarregada } from '../tema/fontesDaMarca';
 import { fontes } from '../tema/tokens';
 import { FAMILIAS } from '../ui/MarcaTitulo';
@@ -57,7 +57,7 @@ export function PreviaDaArte({ arte, largura, nome, logoUrl, aoMedirLogo, foto }
         }
         const texto = ajustarTexto(e);
         return (
-          <LinhasDeTexto key={i} fonte={e.fonte} cor={e.cor} tamanho={texto.tamanho} linhas={texto.linhas} meio={e.lugar.x + e.lugar.largura / 2}
+          <LinhasDeTexto key={i} fonte={e.fonte} cor={e.cor} tamanho={texto.tamanho} linhas={texto.linhas} {...ancora(e)}
             largura={largura} altura={altura} proporcao={`0 0 ${arte.largura} ${arte.altura}`} />
         );
       })}
@@ -65,16 +65,23 @@ export function PreviaDaArte({ arte, largura, nome, logoUrl, aoMedirLogo, foto }
   );
 }
 
+/** De onde as linhas saem: o mesmo `alinhar` do arquivo (`RenderizadorDeArte`). */
+function ancora({ lugar, alinhar }: TextoDaArte): { x: number; ancorado: 'start' | 'middle' | 'end' } {
+  if (alinhar === 'ESQUERDA') return { x: lugar.x, ancorado: 'start' };
+  if (alinhar === 'DIREITA') return { x: lugar.x + lugar.largura, ancorado: 'end' };
+  return { x: lugar.x + lugar.largura / 2, ancorado: 'middle' };
+}
+
 /** As linhas na linha de base do arquivo (SVG: o `Text` do React Native não deixa escolher a base). O `nome` do grupo já as lê. */
-function LinhasDeTexto({ fonte, cor, tamanho, linhas, meio, largura, altura, proporcao }: {
-  fonte: FonteDaArte; cor: string; tamanho: number; linhas: { texto: string; base: number }[]; meio: number; largura: number; altura: number; proporcao: string;
+function LinhasDeTexto({ fonte, cor, tamanho, linhas, x, ancorado, largura, altura, proporcao }: {
+  fonte: FonteDaArte; cor: string; tamanho: number; linhas: { texto: string; base: number }[]; x: number; ancorado: 'start' | 'middle' | 'end'; largura: number; altura: number; proporcao: string;
 }) {
   const familia = useFamiliaCarregada(fonte === 'TEXTO' ? fontes.semi : FAMILIAS[fonte]);
   return (
     <View pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
       <Svg width={largura} height={altura} viewBox={proporcao}>
         {linhas.map((linha, i) => (
-          <SvgTexto key={i} x={meio} y={linha.base} fontSize={tamanho} fontFamily={familia} fill={cor} textAnchor="middle">{linha.texto}</SvgTexto>
+          <SvgTexto key={i} x={x} y={linha.base} fontSize={tamanho} fontFamily={familia} fill={cor} textAnchor={ancorado}>{linha.texto}</SvgTexto>
         ))}
       </Svg>
     </View>

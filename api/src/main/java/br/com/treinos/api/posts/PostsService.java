@@ -66,8 +66,9 @@ public class PostsService {
     public List<PostResumo> listar() {
         return posts.todos().stream().map(p -> {
             DocumentoDoPost d = documento(p);
-            return new PostResumo(p.getId(), p.getTitulo(), d.paginas().size(), new DocumentoDoPost(d.formato(), d.fonte(), d.cores(),
-                    d.comMarca(), d.paginas().subList(0, 1)), p.getAtualizadoEm(), p.getVersao());
+            return new PostResumo(p.getId(), p.getTitulo(), d.paginas().size(), new DocumentoDoPost(d.estilo(), d.formato(), d.fonte(),
+                    d.cores(), d.comMarca(), d.tamanhoDaMarca(), d.autor(), d.hashtags(), d.paginas().subList(0, 1)),
+                    p.getAtualizadoEm(), p.getVersao());
         }).toList();
     }
 
@@ -156,6 +157,13 @@ public class PostsService {
     private static Set<UUID> conferirImagens(DocumentoDoPost d, Set<UUID> doPost) {
         Set<UUID> usadas = new HashSet<>();
         List<ApiError.FieldError> erros = new ArrayList<>();
+        UUID doAutor = d.autor().imagemId();
+        if (doAutor != null) {
+            usadas.add(doAutor);
+            if (!doPost.contains(doAutor)) {
+                erros.add(new ApiError.FieldError("documento.autor.imagemId", "Envie a imagem de novo."));
+            }
+        }
         for (int i = 0; i < d.paginas().size(); i++) {
             UUID imagem = d.paginas().get(i).imagemId();
             if (imagem == null) {

@@ -1,13 +1,17 @@
 {
-  "padrao": {
-    "texto": {
+  "MINIMALISTA": {
+    "*": {
       "margem": 80,
       "formatos": { "STORIES": { "margem": 250 } },
       "cores": { "fundo": "fundo", "texto": "texto", "enfeite": "destaque" },
       "noDestaque": { "fundo": "destaque", "texto": "sobreDestaque", "enfeite": "sobreDestaque" },
       "marca": {
         "x": 240, "largura": 600, "altura": 128, "recuoX": 40, "recuoY": 16, "espaco": 36, "raio": 24,
-        "nome": { "fonte": "POST", "cor": "texto", "maximo": 48, "minimo": 24 }
+        "nome": { "fonte": "POST", "cor": "texto", "maximo": 48, "minimo": 24 },
+        "tamanhos": {
+          "PEQUENA": { "x": 315, "largura": 450, "altura": 96, "recuoX": 30, "recuoY": 12, "nome": { "fonte": "POST", "cor": "texto", "maximo": 36, "minimo": 22 } },
+          "GRANDE": { "x": 180, "largura": 720, "altura": 168, "recuoX": 40, "recuoY": 16, "nome": { "fonte": "POST", "cor": "texto", "maximo": 60, "minimo": 28 } }
+        }
       },
       "painel": { "x": 60, "largura": 960, "recuo": 40, "raio": 24, "alturaMaxima": 70 },
       "espaco": 36,
@@ -16,6 +20,45 @@
         { "tipo": "texto", "campo": "titulo", "x": 100, "largura": 880, "fonte": "POST", "cor": "texto", "maximo": 112, "minimo": 52, "linhas": 6 },
         { "tipo": "texto", "campo": "texto", "x": 100, "largura": 880, "fonte": "TEXTO", "cor": "texto", "maximo": 52, "minimo": 36, "linhas": 16 }
       ]
+    },
+    "LISTA": {
+      "painel": { "x": 60, "largura": 960, "recuo": 40, "raio": 24, "alturaMaxima": 100 },
+      "pilha": [
+        { "tipo": "forma", "se": "titulo", "x": 480, "largura": 120, "altura": 12, "raio": 6, "cor": "enfeite" },
+        { "tipo": "texto", "campo": "titulo", "x": 100, "largura": 880, "fonte": "POST", "cor": "texto", "maximo": 64, "minimo": 40, "linhas": 2 },
+        { "tipo": "lista", "x": 100, "largura": 880, "fonte": "TEXTO", "cor": "texto", "maximo": 48, "minimo": 28, "linhas": 3, "vao": 12, "marcador": 14, "alinhar": "ESQUERDA" }
+      ]
+    },
+    "MITO_REALIDADE": {
+      "painel": { "x": 60, "largura": 960, "recuo": 40, "raio": 24, "alturaMaxima": 100 },
+      "pilha": [
+        { "tipo": "forma", "se": "titulo", "x": 480, "largura": 120, "altura": 12, "raio": 6, "cor": "enfeite" },
+        { "tipo": "texto", "campo": "titulo", "x": 100, "largura": 880, "fonte": "POST", "cor": "texto", "maximo": 64, "minimo": 40, "linhas": 2 },
+        { "tipo": "colunas", "x": 100, "largura": 880, "entre": 40, "fonte": "TEXTO", "cor": "texto", "maximo": 40, "minimo": 26, "linhas": 4, "vao": 12, "marcador": 12, "alinhar": "ESQUERDA",
+          "titulo": { "fonte": "POST", "cor": "texto", "maximo": 56, "minimo": 28, "linhas": 2, "alinhar": "ESQUERDA" }, "rotulos": ["Mito", "Realidade"] }
+      ]
+    },
+    "COMPARACAO": {
+      "painel": { "x": 60, "largura": 960, "recuo": 40, "raio": 24, "alturaMaxima": 100 },
+      "pilha": [
+        { "tipo": "forma", "se": "titulo", "x": 480, "largura": 120, "altura": 12, "raio": 6, "cor": "enfeite" },
+        { "tipo": "texto", "campo": "titulo", "x": 100, "largura": 880, "fonte": "POST", "cor": "texto", "maximo": 64, "minimo": 40, "linhas": 2 },
+        { "tipo": "colunas", "x": 100, "largura": 880, "entre": 40, "fonte": "TEXTO", "cor": "texto", "maximo": 40, "minimo": 26, "linhas": 4, "vao": 12, "marcador": 12, "alinhar": "ESQUERDA",
+          "titulo": { "fonte": "POST", "cor": "texto", "maximo": 56, "minimo": 28, "linhas": 2, "alinhar": "ESQUERDA" } }
+      ]
+    }
+  },
+  "IMPACTO": {},
+  "ELEGANTE": {},
+  "MODERNO": {},
+  "TEXTO": {
+    "*": {
+      "marca": null,
+      "autor": {
+        "tipo": "autor", "x": 100, "largura": 880, "altura": 112, "vao": 24,
+        "nome": { "fonte": "TEXTO", "cor": "texto", "maximo": 44, "minimo": 26, "linhas": 1, "alinhar": "ESQUERDA" },
+        "arroba": { "fonte": "TEXTO", "cor": "texto", "maximo": 34, "minimo": 22, "linhas": 1, "alinhar": "ESQUERDA" }
+      }
     }
   }
 }

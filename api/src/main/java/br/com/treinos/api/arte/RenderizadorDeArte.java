@@ -100,7 +100,9 @@ public final class RenderizadorDeArte {
         Font fonte = t.fonte().fonte().deriveFont((float) r.tamanho());
         g.setColor(Color.decode(t.cor()));
         for (TextoDaArte.Linha linha : r.linhas()) {
-            double x = t.lugar().x() + (t.lugar().largura() - t.fonte().largura(linha.texto()) * r.tamanho() / 1000.0) / 2;
+            double sobra = t.lugar().largura() - t.fonte().largura(linha.texto()) * r.tamanho() / 1000.0;
+            double x = t.lugar().x() + (t.alinhar() == Arte.Alinhamento.ESQUERDA ? 0
+                    : t.alinhar() == Arte.Alinhamento.DIREITA ? sobra : sobra / 2);
             // Pelo contorno das letras: sem o ajuste à grade de pixels, que muda a largura de cada letra.
             g.fill(fonte.createGlyphVector(g.getFontRenderContext(), linha.texto()).getOutline((float) x, (float) linha.base()));
         }
