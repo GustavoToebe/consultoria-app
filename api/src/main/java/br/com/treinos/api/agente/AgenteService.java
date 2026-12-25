@@ -390,6 +390,7 @@ public class AgenteService {
         var s = creditos.saldo();
         // nada foi alterado: o que houver a mudar está na proposta, à espera da pessoa
         return new RespostaDoAgente(turno.mensagemDoAssistenteId(), entregue, fontes.citacoes(ctx.citacoes()), proposta, respondida ? ctx.alunoSugerido() : null,
+                respondida ? ctx.combinado() : null,
                 new Creditos(cobrado, s.disponivelTotal(), s.disponivelMensal(), s.saldoAvulso(), s.percentualDisponivel()));
     }
 

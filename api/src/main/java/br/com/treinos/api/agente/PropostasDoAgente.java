@@ -7,6 +7,7 @@ import br.com.treinos.api.agente.AgenteDtos.PropostaDoPlano;
 import br.com.treinos.api.agente.PropostaDePlano.Situacao;
 import br.com.treinos.api.agente.ferramentas.ContextoDoAgente.Previa;
 import br.com.treinos.api.agente.identidade.MemoriaDoAgente;
+import br.com.treinos.api.agente.metodo.MudancasDoPlano;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.AlunosDoEscopo;
@@ -95,7 +96,8 @@ public class PropostasDoAgente {
         Instant agora = Instant.now();
         return transacao.execute(s -> dto(propostas.save(new PropostaDePlano(conversaId, mensagemId, usuarioId, previa.alunoId(),
                 previa.tipo(), previa.planoId(), previa.versaoBase(), depois.toString(),
-                json.writeValueAsString(Map.of("diferencas", diferencas, "consideracoes", consideracoes)),
+                json.writeValueAsString(Map.of("diferencas", diferencas, "consideracoes", consideracoes,
+                        "tipos", MudancasDoPlano.tipos(AgenteAlteracao.TREINO.equals(previa.tipo()), previa.antes(), previa.depois()))),
                 agora, agora.plus(PRAZO)))));
     }
 

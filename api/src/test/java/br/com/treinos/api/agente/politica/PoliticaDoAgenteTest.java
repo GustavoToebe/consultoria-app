@@ -41,6 +41,7 @@ class PoliticaDoAgenteTest {
                 "ver_desafios CONSULTA CONSULTORIA_COM_CARTEIRA GERAL null AGENTE_USAR+TREINO_LER",
                 "ver_retornos_de_interessados CONSULTA NENHUM GERAL null AGENTE_USAR+INSCRICAO_LER",
                 "ver_automacoes_ligadas CONSULTA NENHUM GERAL null AGENTE_USAR+MARCA_ALTERAR",
+                "oferecer_guardar_combinado CONSULTA NENHUM GERAL null AGENTE_USAR+MARCA_ALTERAR",
                 "ver_avisos_para_revisar CONSULTA CONSULTORIA_COM_CARTEIRA GERAL null AGENTE_USAR+ALUNO_LER+ALUNO_SENSIVEL_LER+REGISTRO_LER",
                 "ver_satisfacao CONSULTA CONSULTORIA_COM_CARTEIRA GERAL null AGENTE_USAR+SATISFACAO_LER",
                 "ver_agenda CONSULTA CONSULTORIA_COM_CARTEIRA GERAL null AGENTE_USAR+AGENDA_LER",

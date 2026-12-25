@@ -37,6 +37,8 @@ public enum OperacaoDoAgente {
     // interessado ainda não é aluno: não há carteira a filtrar
     VER_RETORNOS_DE_INTERESSADOS("ver_retornos_de_interessados", CONSULTA, NENHUM, GERAL, null, "INSCRICAO_LER"),
     VER_AUTOMACOES_LIGADAS("ver_automacoes_ligadas", CONSULTA, NENHUM, GERAL, null, "MARCA_ALTERAR"),
+    // só monta o cartão "Guardar isso?" (nada grava); CONSULTA para valer também quando a correção é lida como pergunta
+    OFERECER_GUARDAR_COMBINADO("oferecer_guardar_combinado", CONSULTA, NENHUM, GERAL, null, "MARCA_ALTERAR"),
     VER_AVISOS_PARA_REVISAR("ver_avisos_para_revisar", CONSULTA, CONSULTORIA_COM_CARTEIRA, GERAL, null,
             "ALUNO_LER", "ALUNO_SENSIVEL_LER", "REGISTRO_LER"),
     VER_SATISFACAO("ver_satisfacao", CONSULTA, CONSULTORIA_COM_CARTEIRA, GERAL, null, "SATISFACAO_LER"),

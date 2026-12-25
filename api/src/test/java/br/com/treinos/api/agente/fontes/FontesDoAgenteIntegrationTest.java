@@ -195,7 +195,7 @@ class FontesDoAgenteIntegrationTest extends AbstractIntegrationTest {
         processador.rodar();
 
         ProvedorDoAgente.Pedido pedido = vistos.getFirst();
-        assertThat(pedido.sistemaFixo()).isEqualTo(ProcessadorDasFontes.INSTRUCOES_DO_RESUMO);
+        assertThat(pedido.sistemaFixo()).isEqualTo(ProcessadorDasFontes.INSTRUCOES_DO_RESUMO + ProcessadorDasFontes.INSTRUCOES_DAS_SUGESTOES);
         assertThat(pedido.ferramentas()).isNull();
         String enviado = pedido.mensagens().get(0).path("content").asString();
         // o fechamento falso não fecha o envelope: só há o do servidor, no fim

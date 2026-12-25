@@ -85,6 +85,14 @@ class AnonimizacaoRepositorio {
                     titulo, texto, Buscas.semAcento(titulo == null ? texto : titulo + " " + texto), consultoriaId, t[0]);
             mudadas.add(UUID.fromString(t[1]));
         }
+        // a sugestão do Over (V365) lida de uma fonte antiga pode trazer o nome: sai inteira
+        var sugeridas = jdbc.query("select id, texto from agente_sugestao where consultoria_id = ?",
+                (rs, n) -> new String[] {rs.getString(1), rs.getString(2)}, consultoriaId);
+        for (String[] s : sugeridas) {
+            if (!semNome.apply(s[1]).equals(s[1])) {
+                jdbc.update("delete from agente_sugestao where consultoria_id = ? and id = ?::uuid", consultoriaId, s[0]);
+            }
+        }
         String primeiro = Buscas.semAcento(nome).split(" ")[0];
         var fontes = jdbc.query("select id, nome, resumo, perguntas::text, nomes_a_conferir::text from agente_fonte where consultoria_id = ?",
                 (rs, n) -> new String[] {rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5)},

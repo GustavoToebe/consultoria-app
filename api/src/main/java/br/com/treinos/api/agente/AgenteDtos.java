@@ -1,5 +1,6 @@
 package br.com.treinos.api.agente;
 
+import br.com.treinos.api.agente.identidade.Secao;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
@@ -55,6 +56,14 @@ public final class AgenteDtos {
         }
     }
 
+    /** O cartão "Guardar isso?": nada foi gravado; o toque manda para {@code POST /agente/preferencias}. */
+    public record CombinadoSugerido(Secao secao, String texto) {
+        @Override
+        public String toString() {
+            return "CombinadoSugerido[" + secao + "]";
+        }
+    }
+
     /**
      * Prévia do que o assistente quer mudar no rascunho de um plano; nada muda sem a confirmação da pessoa. {@code tipo}: TREINO ou
      * DIETA. {@code situacao}: ABERTA, APLICADA, RECUSADA, VENCIDA ou CONFLITO (o plano mudou depois da prévia). Aplicada, leva o id
@@ -90,7 +99,7 @@ public final class AgenteDtos {
 
     /** Resposta do assistente a uma mensagem. {@code proposta} nula = ele não propôs alteração. */
     public record RespostaDoAgente(UUID mensagemId, String resposta, List<Citacao> citacoes, PropostaDoPlano proposta,
-                                   AlunoSugerido alunoSugerido, Creditos creditos) {
+                                   AlunoSugerido alunoSugerido, CombinadoSugerido combinado, Creditos creditos) {
     }
 
     /** {@code oculta}: o acesso de hoje não mostra a conversa; {@code texto} vem vazio. */

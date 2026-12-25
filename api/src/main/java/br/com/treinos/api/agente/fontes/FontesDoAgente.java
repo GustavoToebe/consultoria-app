@@ -29,6 +29,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -232,6 +233,12 @@ public class FontesDoAgente {
                     : new AgenteDtos.Citacao(numero, x.id, t.id, x.nome, t.titulo, t.pagina));
         }
         return citacoes;
+    }
+
+    /** O nome atual de cada fonte que ainda existe. */
+    @Transactional(readOnly = true)
+    public Map<UUID, String> nomes(Collection<UUID> ids) {
+        return fontes.findAllById(ids).stream().collect(Collectors.toMap(f -> f.id, f -> f.nome));
     }
 
     // ---------- o que o processador também usa ----------

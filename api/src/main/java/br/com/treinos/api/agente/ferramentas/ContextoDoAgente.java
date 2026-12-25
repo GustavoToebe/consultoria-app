@@ -1,6 +1,7 @@
 package br.com.treinos.api.agente.ferramentas;
 
 import br.com.treinos.api.agente.AgenteDtos.AlunoSugerido;
+import br.com.treinos.api.agente.AgenteDtos.CombinadoSugerido;
 import br.com.treinos.api.agente.AgenteDtos.Consideracao;
 import br.com.treinos.api.agente.politica.OperacaoDoAgente;
 import tools.jackson.databind.node.ObjectNode;
@@ -50,6 +51,7 @@ public final class ContextoDoAgente {
     private final Map<String, String> fontes = new LinkedHashMap<>();
     private final List<Consideracao> consideracoes = new ArrayList<>();
     private AlunoSugerido alunoSugerido;
+    private CombinadoSugerido combinado;
     private final Set<UUID> alunosCitados = new LinkedHashSet<>();
     private final Set<UUID> semCarteira = new LinkedHashSet<>();
     private final Set<OperacaoDoAgente> operacoes = EnumSet.noneOf(OperacaoDoAgente.class);
@@ -205,6 +207,15 @@ public final class ContextoDoAgente {
 
     void sugerir(UUID alunoId, String nome) {
         alunoSugerido = new AlunoSugerido(alunoId, nome);
+    }
+
+    /** O cartão "Guardar isso?" desta mensagem; o último vale. */
+    public CombinadoSugerido combinado() {
+        return combinado;
+    }
+
+    public void combinado(CombinadoSugerido sugerido) {
+        combinado = sugerido;
     }
 
     /** Id de quem teve o nome levado à conversa: o aluno ou, para interessado, a inscrição (a anonimização procura os dois). */

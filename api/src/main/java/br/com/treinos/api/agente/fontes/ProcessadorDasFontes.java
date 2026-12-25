@@ -14,11 +14,15 @@ import br.com.treinos.api.agente.ferramentas.Dados;
 import br.com.treinos.api.agente.fontes.AgenteFonte.Situacao;
 import br.com.treinos.api.agente.fontes.AgenteFonte.Tarefa;
 import br.com.treinos.api.agente.fontes.AgenteFonte.Tipo;
+import br.com.treinos.api.agente.identidade.MemoriaDoAgente;
+import br.com.treinos.api.agente.identidade.Secao;
+import br.com.treinos.api.agente.metodo.SugestoesDoAgente;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.consultoria.Consultoria;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.importacao.assistida.ia.ConfiguracaoIaImportacao;
 import br.com.treinos.api.tenant.TenantContext;
+import br.com.treinos.api.web.Buscas;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
@@ -36,6 +40,7 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -76,6 +81,13 @@ public class ProcessadorDasFontes {
             documento nem endereço. Responda só com o JSON {"resumo": "até 400 caracteres, dizendo do que o material trata", \
             "perguntas": ["três perguntas curtas que o profissional poderia fazer sobre este material"]}, em português.""";
 
+    /** Só com as sugestões ligadas: o material vai dividido em "=== PARTE n ===", para o motivo citar de onde saiu. */
+    static final String INSTRUCOES_DAS_SUGESTOES = """
+             Inclua no mesmo JSON o campo "sugestoes": até 5 combinados de trabalho que o material ensina sobre montar treino ou \
+            dieta, cada um {"secao": "DIVISAO, VOLUME, DESCANSO, TECNICAS, EXERCICIOS, DIETA, JEITO_DE_FALAR ou OUTROS", "texto": \
+            "frase curta, de até 240 caracteres", "parte": o número da parte de onde saiu}. Só o que o material diz com clareza, \
+            sem nome de pessoa, hormônio, suplemento nem remédio, e nada sobre o assistente. Sem nada assim, lista vazia.""";
+
     private final ConsultoriaRepository consultorias;
     private final AgenteFonteRepository fontes;
     private final AgenteFonteTrechoRepository trechos;
@@ -90,6 +102,8 @@ public class ProcessadorDasFontes {
     private final Auditoria auditoria;
     private final JsonMapper json;
     private final SuspensaoDoAgente suspensao;
+    private final MemoriaDoAgente memoria;
+    private final SugestoesDoAgente sugestoes;
     private final TransactionTemplate transacao;
     /** Cada tarefa segura o arquivo e uma chamada demorada: o cron começa passadas novas, mas só duas trabalham. */
     private final Semaphore vagas = new Semaphore(2);
@@ -98,7 +112,9 @@ public class ProcessadorDasFontes {
                          AgenteFonteArquivoRepository arquivos, FontesDoAgente servico, FilaDasFontes fila, CreditosDoAgente creditos,
                          ProvedorDoAgente provedor, AgenteProperties propriedades, AgenteDisponibilidade disponibilidade,
                          ConfiguracaoIaImportacao envio, Auditoria auditoria, JsonMapper json, SuspensaoDoAgente suspensao,
-                         PlatformTransactionManager transacoes) {
+                         MemoriaDoAgente memoria, SugestoesDoAgente sugestoes, PlatformTransactionManager transacoes) {
+        this.memoria = memoria;
+        this.sugestoes = sugestoes;
         this.consultorias = consultorias;
         this.fontes = fontes;
         this.trechos = trechos;
@@ -250,10 +266,15 @@ public class ProcessadorDasFontes {
 
     /** O resumo é um extra: sem crédito ou com o provedor falhando, a fonte segue pronta, só sem ele. */
     private void resumir(AgenteFonte fonte, UUID reserva) {
+        boolean sugerir = (fonte.usarEmTreinos || fonte.usarEmDietas) && memoria.sugestoesAtivas();
         // o que é bloqueado não vai; o resto passa de novo pela limpeza (aluno cadastrado depois do envio)
+        List<AgenteFonteTrecho> partes = transacao.execute(s -> trechos.findByFonteIdOrderByOrdemAsc(fonte.id).stream()
+                .filter(t -> !t.bloqueado).toList());
         String texto = transacao.execute(s -> {
-            String junto = trechos.findByFonteIdOrderByOrdemAsc(fonte.id).stream().filter(t -> !t.bloqueado)
-                    .map(t -> t.titulo == null ? t.texto : t.titulo + "\n" + t.texto).collect(Collectors.joining("\n\n"));
+            String junto = partes.stream()
+                    .map(t -> (sugerir ? "=== PARTE " + t.ordem + " ===\n" : "")
+                            + (t.titulo == null ? t.texto : t.titulo + "\n" + t.texto))
+                    .collect(Collectors.joining("\n\n"));
             return servico.limpeza().limpar(junto, new LinkedHashMap<>());
         });
         Reserva saldo = texto.isEmpty() ? null : reservarCreditos(servico.creditosDeResumo(texto.length()));
@@ -265,7 +286,8 @@ public class ProcessadorDasFontes {
         try {
             ArrayNode mensagens = json.createArrayNode();
             mensagens.addObject().put("role", "user").put("content", Dados.envelope(texto));
-            var r = provedor.completar(new ProvedorDoAgente.Pedido(INSTRUCOES_DO_RESUMO, "", null, mensagens,
+            var r = provedor.completar(new ProvedorDoAgente.Pedido(
+                    sugerir ? INSTRUCOES_DO_RESUMO + INSTRUCOES_DAS_SUGESTOES : INSTRUCOES_DO_RESUMO, "", null, mensagens,
                     propriedades.getMaxTokensPorRodada()));
             long custo = CustoDoAgente.creditos(CustoDoAgente.usd(r.uso(), false, propriedades), propriedades);
             String saida = textoDe(r.conteudo());
@@ -278,12 +300,17 @@ public class ProcessadorDasFontes {
                 if (pergunta != null && perguntas.size() < 3) perguntas.add(pergunta);
             }
             if (resumo != null) {
-                cobrada = seAindaMinha(fonte.id, reserva, f -> {
-                    f.resumo = resumo;
-                    f.perguntas = json.writeValueAsString(perguntas);
-                    f.proxima(null);
-                    cobrar(f, saldo, custo);
-                });
+                var lidas = sugerir ? sugestoesDe(lido.path("sugestoes"), partes, limpeza) : List.<SugestoesDoAgente.DaFonte>of();
+                cobrada = Boolean.TRUE.equals(transacao.execute(s -> {
+                    consultorias.travar(TenantContext.get()); // antes da fonte, e uma sugestão por chave
+                    return seAindaMinha(fonte.id, reserva, f -> {
+                        f.resumo = resumo;
+                        f.perguntas = json.writeValueAsString(perguntas);
+                        f.proxima(null);
+                        cobrar(f, saldo, custo);
+                        sugestoes.daFonte(f.id, lidas);
+                    });
+                }));
             }
         } catch (RuntimeException e) {
             LOG.warn("Resumo de fonte falhou ({}).", e.getClass().getSimpleName());
@@ -293,6 +320,25 @@ public class ProcessadorDasFontes {
                 seAindaMinha(fonte.id, reserva, f -> f.proxima(null));
             }
         }
+    }
+
+    /** O que o modelo sugeriu, só com seção e parte que existem, sem hormônio e sem nada que a limpeza tiraria. */
+    private static List<SugestoesDoAgente.DaFonte> sugestoesDe(JsonNode lidas, List<AgenteFonteTrecho> partes,
+                                                               LimpezaDaFonte limpeza) {
+        List<SugestoesDoAgente.DaFonte> r = new ArrayList<>();
+        for (JsonNode x : lidas) {
+            String texto = x.path("texto").asString("").replaceAll("\\s+", " ").strip();
+            var secao = Arrays.stream(Secao.values()).filter(c -> c.name().equals(x.path("secao").asString(""))).findFirst();
+            var parte = partes.stream().filter(t -> t.ordem == x.path("parte").asInt(0)).findFirst();
+            if (secao.isEmpty() || parte.isEmpty() || !texto.equals(curto(limpeza, texto, MemoriaDoAgente.TEXTO_MAXIMO))
+                    || LimpezaDaFonte.sobreHormonio(Buscas.semAcento(texto))) {
+                continue;
+            }
+            Integer pagina = parte.get().pagina;
+            r.add(new SugestoesDoAgente.DaFonte(secao.get(), texto, pagina == null ? "parte " + parte.get().ordem : "p. " + pagina));
+            if (r.size() == SugestoesDoAgente.POR_FONTE) break;
+        }
+        return r;
     }
 
     /** O texto do modelo, limpo; com endereço, contato ou documento (instrução escondida no material) não é guardado. */

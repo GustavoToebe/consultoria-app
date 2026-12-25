@@ -176,7 +176,7 @@ public final class LimpezaDaFonte {
     }
 
     /** {@code semAcento}: texto já sem acento e minúsculo ({@link Buscas#semAcento}). */
-    static boolean sobreHormonio(String semAcento) {
+    public static boolean sobreHormonio(String semAcento) {
         return HORMONIO.matcher(semAcento).find();
     }
 
