@@ -18,6 +18,7 @@ import {
 import { comOQueChegou, escrevendo, nomeDaIdeia, numerosSemFonte, textoDoNumero, textoDoPronto } from '../../dominio/geracaoDoPost';
 import { postNoServidor, salvoHoje, situacaoDoPost } from '../../dominio/postNoServidor';
 import { SUGESTOES } from '../../dominio/sugestoesDePost';
+import { postDoTema } from '../../dominio/temasDeHoje';
 import { novoUid } from '../../dominio/uid';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
@@ -79,14 +80,17 @@ export const POST_NOVO = 'novo';
 type Alvo = number | 'autor';
 const ESPERE_A_IMAGEM = 'Aguarde a imagem terminar de enviar.';
 
-/** `sugestao`: por onde o post novo começa. `escrever`: já abre a folha do Over. `aoCriar`: o post novo foi salvo e tem endereço. */
-interface Novo { sugestao?: string; escrever?: boolean; aoCriar: (id: string) => void }
+/**
+ * `sugestao`: por onde o post novo começa. `escrever`: já abre a folha do Over. `ideia`: o tema que vai preenchido nela; sem
+ * `escrever`, a primeira linha vira o título da primeira página. `aoCriar`: o post novo foi salvo e tem endereço.
+ */
+interface Novo { sugestao?: string; ideia?: string; escrever?: boolean; aoCriar: (id: string) => void }
 
 export function TelaDoPost({ id, ...novo }: Novo & { id: string }) {
   const marca = useMarcaDoPost();
   const post = useCarregar(id === POST_NOVO ? null : id, buscarPost);
   if (id === POST_NOVO) {
-    const base = novoPost(marca, SUGESTOES.find((s) => s.id === novo.sugestao) ?? { titulo: NOME_DO_POST_NOVO });
+    const base = novoPost(marca, SUGESTOES.find((s) => s.id === novo.sugestao) ?? (novo.ideia && !novo.escrever ? postDoTema(novo.ideia) : { titulo: NOME_DO_POST_NOVO }));
     return <EditorDoPost inicial={null} base={base} {...novo} />;
   }
   if (post.dados) return <EditorDoPost inicial={post.dados} base={post.dados} />;
@@ -99,7 +103,7 @@ export function TelaDoPost({ id, ...novo }: Novo & { id: string }) {
 }
 
 /** O rascunho mora aqui; `salvo` é o que está no servidor, onde o post novo só entra quando precisa (`postNoServidor`). */
-function EditorDoPost({ inicial, base: baseInicial, escrever = false, aoCriar }: { inicial: Post | null; base: DadosDoPost } & Partial<Novo>) {
+function EditorDoPost({ inicial, base: baseInicial, ideia, escrever = false, aoCriar }: { inicial: Post | null; base: DadosDoPost } & Partial<Novo>) {
   const { agenteHabilitado, pode, suporte } = useSessao();
   const relerSaldo = useAgente()?.relerSaldo;
   const { cores } = useTema();
@@ -467,7 +471,7 @@ function EditorDoPost({ inicial, base: baseInicial, escrever = false, aoCriar }:
 
   // A `key` mantém a folha montada quando o editor dá lugar ao andamento: depois de uma falha, a ideia digitada continua nela.
   const folhaDoOver = comOver ? (
-    <FolhaCriarComOver key="over" visivel={pedindoPost} rascunho={rascunho} marca={marca} baixar={imagens.baixar} bloqueio={nome ? motivoParaNaoSalvar : enviando ? ESPERE_A_IMAGEM : null}
+    <FolhaCriarComOver key="over" visivel={pedindoPost} ideiaInicial={ideia} rascunho={rascunho} marca={marca} baixar={imagens.baixar} bloqueio={nome ? motivoParaNaoSalvar : enviando ? ESPERE_A_IMAGEM : null}
       aoMudar={mudar} aoMudarDocumento={mudarDocumento} aoGerar={gerar} aoFechar={() => setPedindoPost(false)} />
   ) : null;
 

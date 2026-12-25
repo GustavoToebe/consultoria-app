@@ -12,5 +12,8 @@ export const POST_ABERTO = POSTS.reduce((a, b) => (b.documento.paginas.length > 
 
 export const ROTAS_POSTS: RespostasApi = {
   'GET /posts': { corpo: POSTS.map((p) => ({ id: p.id, titulo: p.titulo, paginas: p.documento.paginas.length, capa: { ...p.documento, paginas: p.documento.paginas.slice(0, 1) }, atualizadoEm: p.atualizadoEm, versao: p.versao })) },
+  'GET /posts/temas': { corpo: { data: '2026-10-19', temas: Array.from({ length: 8 }, (_, i) => ({
+    titulo: `Tema fictício ${i + 1} para um post da consultoria`, resumo: 'Resumo fictício.', categoria: ['TREINO', 'ALIMENTACAO', 'ROTINA', 'MERCADO'][i % 4], link: `https://exemplo.org/tema-${i + 1}`, dataDaFonte: null,
+  })) } },
   'GET /posts/{id}': { corpo: POST_ABERTO },
 };

@@ -79,7 +79,7 @@ Adaptações (aprovadas em 24/12):
 - Celular: miniaturas deitadas embaixo da prévia; capas em 2 colunas.
 - 2560 e 3440: os painéis lado a lado ficam, de 400 a 480 px cada, sem esticar campo. A sobra é da prévia, que mostra a página atual e as
   vizinhas. A prévia é sempre o maior elemento.
-- Temas de hoje (passo 3): a grade mostra capa e título; o toque abre resumo, fonte, data e "Criar".
+- Temas de hoje (passo 3): a grade mostra categoria e título; o toque abre resumo, fonte, data e "Criar".
 
 ## Telas
 1. **Lista de posts:** o "+ Novo" abre "Criar com o Over" ou "Em branco"; a faixa de cima vira "Temas de hoje".
@@ -118,7 +118,9 @@ Feito na tela (24/12, mesma branch, sem commit): "Criar com o Over" num passo s�
 - Até 8 temas: título, resumo, categoria, link e data. Sem "em alta" ou "viral" sem número da fonte. Filtro de hormônio, promessa e conteúdo impróprio. Texto da web é dado.
 - Falhou ou veio vazio: as sugestões fixas de hoje, como "Sugestões".
 
-Feito no servidor (25/12, branch `posts-temas`, sem commit): rotina, filtro, V381 e `GET /posts/temas` (detalhe em `docs/regras`). A tabela ficou com uma linha por dia (`temas` em jsonb), que também é a trava de uma busca por dia. "Em alta" e "viral" caem sempre: não há como conferir o número na fonte. Falta a tela.
+Feito no servidor (25/12, branch `posts-temas`, sem commit): rotina, filtro, V381 e `GET /posts/temas` (detalhe em `docs/regras`). A tabela ficou com uma linha por dia (`temas` em jsonb), que também é a trava de uma busca por dia. "Em alta" e "viral" caem sempre: não há como conferir o número na fonte.
+
+Feito na tela (25/12, mesma branch, sem commit): a faixa "Temas de hoje" com categoria e título (sem capa), a folha com resumo, fonte, data e Criar, a troca para "Sugestões" sem temas ou com erro, e a Ajuda.
 
 ## Limites
 10 páginas, 5 hashtags, 3 formatos, 100 rascunhos, 30 imagens por post (os de hoje). Temas guardados por 14 dias.

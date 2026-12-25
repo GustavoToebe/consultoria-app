@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import type { DadosDoPost, GeracaoDoPost, Post } from '../src/api/posts';
+import type { DadosDoPost, GeracaoDoPost, Post, TemaDeHoje } from '../src/api/posts';
 import { novoPost } from '../src/dominio/post';
 import { erroApi, json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { pngDeCor } from './imagens-falsas';
@@ -11,6 +11,7 @@ import { pngDeCor } from './imagens-falsas';
  * apaga o que só existia por causa disso. Também: criar do zero e de uma sugestão, imagem e paleta, reabrir, páginas, alertas,
  * baixar nos formatos, legenda e os estados vazio, erro e conflito. Desde o B1: estilo, tipo da página, itens, colunas, quem assina
  * e hashtags. Desde o B2: criar com o Over (andamento, sair e voltar, falha e recusa), refazer uma página e conferir antes de baixar.
+ * Desde o B3: temas de hoje (com e sem o Over, sem temas e com erro).
  * O servidor é simulado. Só dados fictícios.
  */
 test.use({ contextOptions: { reducedMotion: 'reduce' }, permissions: ['clipboard-read', 'clipboard-write'] });
@@ -55,6 +56,19 @@ const comPaginas = (post: Post, prontas: number, mudanca: Partial<GeracaoDoPost>
   geracao: { ...(post.geracao ?? GERANDO), prontas, ...mudanca },
 });
 const pronto = (post: Post): Post => ({ ...comPaginas(post, 6, { situacao: 'CONCLUIDA', creditos: 12 }), legenda: ESCRITO.legenda, alertas: ALERTAS });
+/** Fictícios. O primeiro tem os 80 e 280 do limite; o segundo, a data que a busca não disse. */
+const TEMAS: TemaDeHoje[] = [
+  { titulo: 'Pesquisa ouve 1.200 pessoas sobre o que mais atrapalha manter o treino na semana', categoria: 'TREINO', link: 'https://www.exemplo.invalid/noticias/treino?origem=1', dataDaFonte: '2026-12-24',
+    resumo: 'Levantamento fictício de uma universidade ouviu 1.200 adultos em cinco capitais. Falta de horário fixo apareceu em 41% das respostas, na frente de cansaço e de distância até a academia. Quem marcava o treino na agenda contou que falta menos nas semanas cheias de trabalho e de viagem.' },
+  { titulo: 'Feiras de bairro ampliam horário no verão', categoria: 'ALIMENTACAO', link: 'https://feiras.exemplo.org/verao', dataDaFonte: null, resumo: 'Prefeituras fictícias abrem feiras à noite para quem trabalha durante o dia.' },
+  { titulo: 'Como organizar a semana das festas sem parar', categoria: 'ROTINA', link: 'https://rotina.exemplo.org/festas', dataDaFonte: '2026-12-23', resumo: 'Reportagem fictícia reúne ideias de planejamento para a última semana do ano.' },
+  { titulo: 'Consultoria on-line muda a forma de contratar treinador', categoria: 'MERCADO', link: 'https://mercado.exemplo.org/consultoria', dataDaFonte: '2026-12-22', resumo: 'Texto fictício sobre contratos a distância.' },
+  { titulo: 'Parques abrem mais cedo para caminhada', categoria: 'TREINO', link: 'https://parques.exemplo.org/cedo', dataDaFonte: '2026-12-22', resumo: 'Parques fictícios passam a abrir às 5h.' },
+  { titulo: 'Guia explica como ler o rótulo dos alimentos', categoria: 'ALIMENTACAO', link: 'https://rotulo.exemplo.org/guia', dataDaFonte: '2026-12-21', resumo: 'Guia fictício mostra onde ficam a porção e os ingredientes.' },
+  { titulo: 'Estudo acompanha a rotina de sono de quem treina à noite', categoria: 'ROTINA', link: 'https://sono.exemplo.org/noite', dataDaFonte: '2026-12-20', resumo: 'Estudo fictício acompanhou turmas da noite por seis semanas.' },
+  { titulo: 'Academias pequenas crescem fora das capitais', categoria: 'MERCADO', link: 'https://mercado.exemplo.org/academias', dataDaFonte: '2026-12-19', resumo: 'Levantamento fictício do setor.' },
+];
+const temasDoDia = (temas: TemaDeHoje[]) => ({ corpo: { data: '2026-12-25', temas } });
 const DO_OVER = pronto({ ...POST, titulo: 'Vagas de janeiro' });
 
 async function abrir(page: Page, { largura, tema = 'CLARO', posts = [POST], caminho = '/treinador/posts', over = false, rotas = {} }: {
@@ -74,6 +88,7 @@ async function abrir(page: Page, { largura, tema = 'CLARO', posts = [POST], cami
     'GET /posts': (_p, route) => json(route, guardados.map((p) => ({
       id: p.id, titulo: p.titulo, paginas: p.documento.paginas.length, capa: { ...p.documento, paginas: p.documento.paginas.slice(0, 1) }, atualizadoEm: p.atualizadoEm, versao: p.versao,
     }))),
+    'GET /posts/temas': temasDoDia([]),
     'POST /posts': (p, route) => {
       const novo: Post = { ...(p.corpo as DadosDoPost), id: NOVO, versao: 0, atualizadoEm: new Date().toISOString(), ...SEM_IA };
       guardados = [novo, ...guardados];
@@ -151,7 +166,7 @@ for (const largura of LARGURAS) {
     test('de uma sugestão: troca imagem e paleta, salva, reabre e baixa nos três formatos', async ({ page }) => {
       const api = await abrir(page, { largura });
       await expect(page.getByRole('heading', { level: 1, name: 'Posts' })).toBeVisible();
-      const sugestoes = page.getByRole('list', { name: 'Sugestões de hoje' });
+      const sugestoes = page.getByRole('list', { name: 'Sugestões' });
       // Quantas couberem na linha: no celular, duas linhas de duas.
       await expect(sugestoes.getByRole('listitem')).toHaveCount(4);
       await expect(page.getByText(/popular|em alta|tend[eê]ncia/i)).toHaveCount(0);
@@ -388,7 +403,7 @@ for (const largura of LARGURAS) {
         'POST /posts/{id}/exportar': (_p, route) => (falhar ? json(route, { message: 'Não foi possível montar as imagens.', codigo: 'IMAGEM_INVALIDA' }, 422) : route.fulfill({ status: 200, contentType: 'application/zip', body: Buffer.from('PK') })),
       } });
       await expect(page.getByRole('button', { name: 'Tentar de novo' })).toBeVisible();
-      await expect(page.getByRole('list', { name: 'Sugestões de hoje' })).toBeVisible();
+      await expect(page.getByRole('list', { name: 'Sugestões' })).toBeVisible();
       await expect(page.getByRole('link', { name: 'Novo post' })).toBeVisible();
       falhar = false;
       await page.getByRole('button', { name: 'Tentar de novo' }).click();
@@ -747,6 +762,83 @@ for (const largura of LARGURAS) {
       expect(api.servidor.guardados()[0].documento.hashtags).toEqual(['a', 'b']);
     });
 
+    test('temas de hoje: resumo, fonte fora do app e Criar leva o tema ao pedido do Over', async ({ page, context }) => {
+      const api = await abrir(page, { largura, over: true, rotas: { 'GET /posts/temas': temasDoDia(TEMAS) } });
+      const temas = page.getByRole('list', { name: 'Temas de hoje' });
+      await expect(page.getByRole('heading', { level: 2, name: 'Temas de hoje' })).toBeVisible();
+      await expect(page.getByText(/em alta|viral|popular|tend[eê]ncia/i)).toHaveCount(0);
+      if (largura < 768) {
+        await expect(temas.getByRole('listitem')).toHaveCount(4);
+        await page.getByRole('button', { name: 'Mostrar mais temas' }).click();
+      }
+      await expect(temas.getByRole('listitem')).toHaveCount(8);
+      if (largura < 768) await expect(page.getByRole('button', { name: 'Mostrar menos temas' })).toBeFocused();
+
+      // Só com o teclado; o foco volta ao tema ao fechar.
+      const semData = temas.getByRole('button', { name: 'Alimentação: Feiras de bairro ampliam horário no verão' });
+      await semData.press('Enter');
+      const folhaSemData = page.getByRole('dialog', { name: TEMAS[1].titulo });
+      await expect(folhaSemData.getByText('—', { exact: true })).toBeVisible();
+      await capturar(page, `tema-sem-data-${largura}-claro`);
+      await page.keyboard.press('Escape');
+      await expect(folhaSemData).toHaveCount(0);
+      await expect(semData).toBeFocused();
+
+      await temas.getByRole('button', { name: `Treino: ${TEMAS[0].titulo}` }).click();
+      const folha = page.getByRole('dialog', { name: TEMAS[0].titulo });
+      await expect(folha.getByText(TEMAS[0].resumo)).toBeVisible();
+      await expect(folha.getByText('exemplo.invalid', { exact: true })).toBeVisible();
+      await expect(folha.getByText('24/12/2026')).toBeVisible();
+      const criar = folha.getByRole('button', { name: 'Criar com o Over' });
+      await expect(criar).toBeInViewport({ ratio: 1 });
+      await semRolagemLateral(page);
+      await capturar(page, `tema-aberto-${largura}-claro`);
+
+      let cabecalhos: Record<string, string> = {};
+      await context.route('https://www.exemplo.invalid/**', async (route) => { cabecalhos = route.request().headers(); await route.fulfill({ contentType: 'text/html; charset=utf-8', body: 'Fonte fictícia' }); });
+      const [fonte] = await Promise.all([context.waitForEvent('page'), folha.getByRole('button', { name: /^Abrir a fonte/ }).click()]);
+      await expect(fonte.getByText('Fonte fictícia')).toBeVisible();
+      expect(fonte.url()).toBe(TEMAS[0].link);
+      expect(await fonte.evaluate(() => window.opener)).toBeNull();
+      expect(Object.keys(cabecalhos).filter((c) => /authorization|cookie/i.test(c))).toEqual([]);
+      await fonte.close();
+
+      await criar.click();
+      await expect(pedido(page).getByLabel('Tema ou ideia')).toHaveValue(`${TEMAS[0].titulo}\n${TEMAS[0].resumo}`);
+      await expect(pedido(page).getByRole('button', { name: 'Gerar post' })).toBeEnabled();
+      await capturar(page, `tema-no-pedido-${largura}-claro`);
+      expect(gravados(api)).toEqual([]);
+      await pedido(page).getByRole('button', { name: 'Gerar post' }).click();
+      await expect(page).toHaveURL(new RegExp(`/posts/${NOVO}$`));
+      expect(api.pedidos.find((p) => p.caminho.endsWith('/gerar'))?.corpo).toMatchObject({ ideia: `${TEMAS[0].titulo}\n${TEMAS[0].resumo}` });
+      expect(api.naoTratadas).toEqual([]);
+    });
+
+    test('temas de hoje sem o Over: Criar abre o editor com o título, e sair sem mudar não pergunta', async ({ page }) => {
+      const api = await abrir(page, { largura, rotas: { 'GET /posts/temas': temasDoDia(TEMAS) } });
+      await page.getByRole('button', { name: /^Rotina: Como organizar/ }).click();
+      await page.getByRole('dialog', { name: TEMAS[2].titulo }).getByRole('button', { name: 'Criar post' }).click();
+      await expect(page.getByLabel('Título da página')).toHaveValue(TEMAS[2].titulo);
+      await expect(page.getByRole('heading', { level: 1, name: TEMAS[2].titulo })).toBeVisible();
+      await page.goBack();
+      await naLista(page);
+      expect(gravados(api)).toEqual([]);
+    });
+
+    test('temas com erro: as sugestões fixas tomam o lugar, sem mensagem de erro', async ({ page }) => {
+      let responder = () => {};
+      const espera = new Promise<void>((ok) => { responder = ok; });
+      await abrir(page, { largura, rotas: { 'GET /posts/temas': async (_p, route) => { await espera; return json(route, { message: 'Falhou.', codigo: 'ERRO_INTERNO' }, 500); } } });
+      await expect(page.getByRole('progressbar', { name: 'Carregando os temas de hoje' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Novo post' })).toBeVisible();
+      await capturar(page, `temas-carregando-${largura}-claro`);
+      responder();
+      await expect(page.getByRole('heading', { level: 2, name: 'Sugestões', exact: true })).toBeVisible();
+      await expect(page.getByRole('list', { name: 'Sugestões' }).getByRole('listitem')).toHaveCount(4);
+      await expect(page.getByText('Temas de hoje')).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Tentar de novo' })).toHaveCount(0);
+    });
+
     test('sem o Over habilitado o botão não aparece', async ({ page }) => {
       await abrir(page, { largura, caminho: `/treinador/posts/${ID}` });
       await expect(page.getByRole('button', { name: 'Baixar imagens' })).toBeVisible();
@@ -763,6 +855,30 @@ for (const largura of LARGURAS) {
   });
 }
 
+for (const largura of [360, 390, 430, 1280, 1366, 1920, 2560, 3440]) {
+  for (const tema of ['CLARO', 'ESCURO'] as const) {
+    test(`temas de hoje cabem em ${largura}px ${tema}: linhas cheias e sem rolagem lateral`, async ({ page }) => {
+      const altura = largura < 768 ? 844 : largura >= 2560 ? 1440 : largura === 1920 ? 1080 : 768;
+      for (const quantos of tema === 'CLARO' ? [8, 7, 5, 1] : [8]) {
+        await page.unrouteAll();
+        await abrir(page, { largura, tema, over: true, posts: VARIOS, rotas: { 'GET /posts/temas': temasDoDia(TEMAS.slice(0, quantos)) } });
+        await page.setViewportSize({ width: largura, height: altura });
+        const lista = page.getByRole('list', { name: 'Temas de hoje' });
+        await expect(lista.getByRole('button')).toHaveCount(largura < 768 && quantos > 5 ? 4 : quantos);
+        await semRolagemLateral(page);
+        await expect.poll(() => lista.evaluate((no) => {
+          const fim = no.getBoundingClientRect().right;
+          const linhas = new Map<number, DOMRect[]>();
+          for (const b of no.querySelectorAll('[role="button"], button')) { const c = b.getBoundingClientRect(); linhas.set(Math.round(c.y), [...(linhas.get(Math.round(c.y)) ?? []), c]); }
+          // Cada linha vai até a borda direita, e os cartões dela têm a mesma altura.
+          return [...linhas.values()].every((l) => fim - Math.max(...l.map((c) => c.right)) <= 3 && Math.max(...l.map((c) => c.height)) - Math.min(...l.map((c) => c.height)) <= 1);
+        })).toBe(true);
+        if (quantos !== 1) await capturar(page, `temas-${quantos}-${largura}-${tema.toLowerCase()}`);
+      }
+    });
+  }
+}
+
 const COM_IMAGEM: Post = { ...POST, documento: { ...POST.documento, paginas: POST.documento.paginas.map((p, i) => (i === 1 ? { ...p, fundo: 'IMAGEM', imagemId: IMAGEM } : p)) } };
 const VARIOS: Post[] = [COM_IMAGEM, ...['QUADRADO', 'STORIES', 'FEED', 'FEED'].map((formato, i): Post => ({
   ...POST, id: `d0000000-0000-4000-8000-0000000000${20 + i}`, titulo: `Post fictício ${i + 1}`, documento: { ...POST.documento, formato: formato as Post['documento']['formato'] },
@@ -772,7 +888,7 @@ for (const largura of [360, 390, 430, 1280, 1366, 1920, 2560, 3440]) {
   test(`cabe em ${largura}px: sem rolagem lateral e com a prévia maior que as opções`, async ({ page }) => {
     await abrir(page, { largura, posts: VARIOS, over: true });
     await page.setViewportSize({ width: largura, height: largura < 768 ? 844 : largura >= 2560 ? 1440 : largura === 1920 ? 1080 : 800 });
-    const sugestoes = page.getByRole('list', { name: 'Sugestões de hoje' }).getByRole('listitem');
+    const sugestoes = page.getByRole('list', { name: 'Sugestões' }).getByRole('listitem');
     await expect(sugestoes.first()).toBeVisible();
     await semRolagemLateral(page);
     const caixas = await sugestoes.evaluateAll((nos) => nos.map((n) => { const c = n.getBoundingClientRect(); return { y: Math.round(c.y), direita: c.right, largura: c.width }; }));

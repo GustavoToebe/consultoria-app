@@ -31,8 +31,10 @@ export type PedidoDaFolha = Omit<PedidoDePost, 'versao'>;
  * ficam nele mesmo sem gerar. A `chave` fica a mesma enquanto o pedido é o mesmo e não deu certo: repetir depois de cair a
  * internet não cobra duas vezes.
  */
-export function FolhaCriarComOver({ visivel, rascunho, marca, bloqueio, baixar, aoMudar, aoMudarDocumento, aoGerar, aoFechar }: {
+export function FolhaCriarComOver({ visivel, ideiaInicial = '', rascunho, marca, bloqueio, baixar, aoMudar, aoMudarDocumento, aoGerar, aoFechar }: {
   visivel: boolean;
+  /** O tema de hoje que a pessoa escolheu na lista; ela pode mudar tudo. */
+  ideiaInicial?: string;
   rascunho: DadosDoPost;
   marca: MarcaDoPost;
   /** Por que não dá para pedir agora, vindo do editor (a imagem ainda está subindo); `null` libera. */
@@ -45,7 +47,7 @@ export function FolhaCriarComOver({ visivel, rascunho, marca, bloqueio, baixar, 
   aoFechar: () => void;
 }) {
   const { documento } = rascunho;
-  const [ideia, setIdeia] = useState('');
+  const [ideia, setIdeia] = useState(() => ideiaInicial.slice(0, LIMITES_DO_POST.ideia));
   const [respostas, setRespostas] = useState(SEM_RESPOSTAS);
   const [escolhidas, setEscolhidas] = useState<number | null>(null);
   const [detalhes, setDetalhes] = useState(false);

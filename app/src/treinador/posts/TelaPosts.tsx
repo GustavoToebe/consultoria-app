@@ -3,7 +3,7 @@ import { Ellipsis, FilePlus2, Plus, Sparkles, Trash2 } from 'lucide-react-native
 import { useCallback, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { baixarImagemDoPost, excluirPost, type DocumentoDoPost, type ResumoDoPost } from '../../api/posts';
+import { baixarImagemDoPost, excluirPost, temasDeHoje, type DocumentoDoPost, type ResumoDoPost } from '../../api/posts';
 import { assistenteVisivel, NOME_DO_AGENTE, quandoDaConversa } from '../../dominio/agente';
 import { capasPorLinha, sugestoesNaTela, VAO_DAS_CAPAS } from '../../dominio/arranjoDosPosts';
 import { ALTURAS, LARGURA_DA_ARTE } from '../../dominio/arte';
@@ -31,6 +31,7 @@ import { FolhaDeAcoes } from '../FolhaDeAcoes';
 import { ehConflito } from '../financeiro/comum';
 import { listarDepoisDoDescarte } from './descarte';
 import { PreviaDaPagina } from './PreviaDaPagina';
+import { TemasDeHoje } from './TemasDeHoje';
 import { useMarcaDoPost } from './useMarcaDoPost';
 
 /** Cada capa pode baixar uma imagem: a lista cresce aos poucos. */
@@ -39,7 +40,7 @@ const EM_BRANCO = '/treinador/posts/novo';
 const COM_O_OVER = '/treinador/posts/novo?over=1';
 const SEM_IMAGEM = () => Promise.reject(new Error('Sugestão não tem imagem.'));
 
-/** Posts da consultoria: sugestões do dia e os rascunhos guardados no servidor. Abrir um post novo não grava nada. */
+/** Posts da consultoria: temas do dia (sem eles, as sugestões fixas) e os rascunhos guardados no servidor. Abrir um post novo não grava nada. */
 export function TelaPosts() {
   const marca = useMarcaDoPost();
   const { agenteHabilitado, pode, suporte } = useSessao();
@@ -56,6 +57,10 @@ export function TelaPosts() {
   const [aVista, setAVista] = useState(POR_VEZ);
   const hoje = hojeEmBrasilia();
   const posts = lista.dados;
+  // Sem tema nenhum ou com a leitura falhando, valem as sugestões fixas: a faixa nunca vira erro.
+  const temas = useCarregar(`temas-${hoje}`, temasDeHoje);
+  const comTemas = !!temas.dados?.temas.length;
+  const semTemas = !comTemas && !temas.carregando;
   const comOver = assistenteVisivel(agenteHabilitado, pode) && !suporte;
   const { colunas, capa } = capasPorLinha(largura);
 
@@ -80,11 +85,13 @@ export function TelaPosts() {
 
       <View style={estilos.secao} onLayout={aoMedir}>
         <View style={estilos.topo}>
-          <Texto variante="subtitulo" nivel={2}>Sugestões de hoje</Texto>
-          <Texto variante="suave">Ideias prontas para editar. Mudam todo dia.</Texto>
+          <Texto variante="subtitulo" nivel={2}>{semTemas ? 'Sugestões' : 'Temas de hoje'}</Texto>
+          <Texto variante="suave">{semTemas ? 'Ideias prontas para editar. Mudam todo dia.' : 'Assuntos para o seu próximo post, com a fonte. Mudam todo dia.'}</Texto>
         </View>
-        {largura > 0 ? (
-          <View role="list" aria-label="Sugestões de hoje" style={estilos.capas}>
+        {!comTemas && temas.carregando ? <Esqueleto texto="Carregando os temas de hoje" cartoes={1} /> : null}
+        {largura > 0 && temas.dados && comTemas ? <TemasDeHoje temas={temas.dados.temas} largura={largura} comOver={comOver} /> : null}
+        {largura > 0 && semTemas ? (
+          <View role="list" aria-label="Sugestões" style={estilos.capas}>
             {sugestoesDoDia(hoje, sugestoesNaTela(colunas)).map((s) => <CartaoDaSugestao key={s.id} sugestao={s} marca={marca} capa={capa} />)}
           </View>
         ) : null}
@@ -95,7 +102,7 @@ export function TelaPosts() {
           <Texto variante="subtitulo" nivel={2}>Seus posts</Texto>
           {posts ? (
             <Texto variante="suave">
-              {posts.length === 0 ? 'Nenhum post ainda. Comece do zero ou por uma das sugestões de hoje.'
+              {posts.length === 0 ? `Nenhum post ainda. Comece do zero ou por ${semTemas ? 'uma das sugestões' : 'um dos temas de hoje'}.`
                 : posts.length === 1 ? '1 rascunho guardado na consultoria.' : `${posts.length} rascunhos guardados na consultoria.`}
             </Texto>
           ) : null}
