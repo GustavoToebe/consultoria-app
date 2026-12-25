@@ -1,7 +1,10 @@
 package br.com.treinos.api.posts;
 
+import br.com.treinos.api.posts.PostDtos.Situacao;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -12,7 +15,9 @@ import org.hibernate.annotations.OptimisticLock;
 import org.hibernate.annotations.TenantId;
 import org.hibernate.type.SqlTypes;
 
+import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
 /** Rascunho de post da consultoria (V249). {@code documento} é o {@link DocumentoDoPost} já validado. Sem dado de aluno. */
@@ -39,7 +44,10 @@ public class PostEditorial {
     @Column(nullable = false, columnDefinition = "jsonb")
     private String documento;
 
-    // A escrita com IA não é edição: não mexe na versão, senão o "Salvar" de quem pediu a escrita daria conflito.
+    /** Quem escreve leva no máximo isto; passado o prazo (e a folga), a tentativa morreu com o processo. */
+    static final Duration PRAZO_DA_GERACAO = Duration.ofMinutes(4);
+
+    // O andamento da geração e a revisão não são edição: não mexem na versão, senão o "Salvar" de quem pediu daria conflito.
     @OptimisticLock(excluded = true)
     @Column(name = "geracao_chave")
     private UUID geracaoChave;
@@ -49,9 +57,31 @@ public class PostEditorial {
     private Instant geracaoEm;
 
     @OptimisticLock(excluded = true)
+    @Enumerated(EnumType.STRING)
+    @Column(name = "geracao_situacao")
+    private Situacao geracaoSituacao;
+
+    @OptimisticLock(excluded = true)
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
     private String geracao;
+
+    @OptimisticLock(excluded = true)
+    @Column(name = "escrito_por_ia", nullable = false)
+    private boolean escritoPorIa;
+
+    @OptimisticLock(excluded = true)
+    @Column(name = "revisado_em")
+    private Instant revisadoEm;
+
+    @OptimisticLock(excluded = true)
+    @Column(name = "revisado_por")
+    private UUID revisadoPor;
+
+    @OptimisticLock(excluded = true)
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "textos_da_ia", columnDefinition = "jsonb")
+    private String textosDaIa;
 
     @Column(name = "criado_em", nullable = false, updatable = false)
     private Instant criadoEm = Instant.now();
@@ -78,20 +108,52 @@ public class PostEditorial {
         this.atualizadoEm = Instant.now();
     }
 
-    void comecarGeracao(UUID chave) {
-        this.geracaoChave = chave;
-        this.geracaoEm = Instant.now();
-        this.geracao = null;
+    /** Como a geração está; a que passou do prazo sem terminar conta como falha. Nulo: nunca pediram. */
+    Situacao situacao() {
+        boolean morta = geracaoSituacao == Situacao.GERANDO
+                && geracaoEm.isBefore(Instant.now().minus(PRAZO_DA_GERACAO).minusSeconds(30));
+        return morta ? Situacao.FALHOU : geracaoSituacao;
     }
 
-    void guardarGeracao(String resultado) {
-        this.geracao = resultado;
+    /** Devolve a marca desta tentativa: só quem a tem escreve no post. Microssegundos, a precisão do banco. */
+    Instant comecarGeracao(UUID chave, String estado) {
+        this.geracaoChave = chave;
+        this.geracaoEm = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        this.geracaoSituacao = Situacao.GERANDO;
+        this.geracao = estado;
+        return geracaoEm;
+    }
+
+    boolean daTentativa(Instant marca) {
+        return geracaoSituacao == Situacao.GERANDO && marca.equals(geracaoEm);
+    }
+
+    void andamento(Situacao situacao, String estado) {
+        this.geracaoSituacao = situacao;
+        this.geracao = estado;
     }
 
     void esquecerGeracao() {
         this.geracaoChave = null;
         this.geracaoEm = null;
+        this.geracaoSituacao = null;
         this.geracao = null;
+    }
+
+    /** O que a IA escreve desfaz a revisão. */
+    void escreverPelaIa(String documentoJson, String legendaNova, String textos) {
+        this.documento = documentoJson;
+        this.legenda = legendaNova;
+        this.textosDaIa = textos;
+        this.escritoPorIa = true;
+        this.revisadoEm = null;
+        this.revisadoPor = null;
+        this.atualizadoEm = Instant.now();
+    }
+
+    void revisar(UUID por) {
+        this.revisadoEm = Instant.now();
+        this.revisadoPor = por;
     }
 
     public UUID getId() { return id; }
@@ -103,6 +165,10 @@ public class PostEditorial {
     public UUID getGeracaoChave() { return geracaoChave; }
     public Instant getGeracaoEm() { return geracaoEm; }
     public String getGeracao() { return geracao; }
+    public boolean isEscritoPorIa() { return escritoPorIa; }
+    public Instant getRevisadoEm() { return revisadoEm; }
+    public UUID getRevisadoPor() { return revisadoPor; }
+    public String getTextosDaIa() { return textosDaIa; }
     public Instant getAtualizadoEm() { return atualizadoEm; }
     public Long getVersao() { return versao; }
 }

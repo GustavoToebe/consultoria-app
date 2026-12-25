@@ -242,6 +242,16 @@ public class MemoriaDoAgente {
                 + "mensagem):\n" + Dados.envelope(lista) + "\n\n";
     }
 
+    /** O "jeito de falar" para os textos de post: apelido e estilo que passam nas mesmas regras. Vai ao modelo como dado. */
+    @Transactional(readOnly = true)
+    public List<String> jeitoDeFalar() {
+        List<Preferencia> ps = preferencias().stream()
+                .filter(p -> "ESTILO".equals(p.categoria()) || "APELIDO".equals(p.categoria())).toList();
+        if (ps.isEmpty()) return List.of();
+        Set<String> nomes = nomesDeAlunos();
+        return ps.stream().map(Preferencia::texto).filter(t -> recusa(t, nomes) == null).toList();
+    }
+
     private String limpar(String texto) {
         String t = texto == null ? "" : texto.replaceAll("\\s+", " ").strip();
         if (t.isEmpty() || t.length() > TEXTO_MAXIMO) throw invalido("texto", "Escreva de 1 a " + TEXTO_MAXIMO + " caracteres.");

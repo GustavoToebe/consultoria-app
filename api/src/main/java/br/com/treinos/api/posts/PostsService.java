@@ -7,13 +7,18 @@ import br.com.treinos.api.auth.LimiteTentativas;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.fotos.FotoException;
 import br.com.treinos.api.fotos.JpegSemMetadados;
+import br.com.treinos.api.posts.PostDtos.Alerta;
+import br.com.treinos.api.posts.PostDtos.Geracao;
 import br.com.treinos.api.posts.PostDtos.PostRequest;
 import br.com.treinos.api.posts.PostDtos.PostResponse;
 import br.com.treinos.api.posts.PostDtos.PostResumo;
+import br.com.treinos.api.posts.PostDtos.Situacao;
+import br.com.treinos.api.security.UsuarioAutenticado;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.Exigir;
 import br.com.treinos.api.web.NaoEncontradoException;
 import br.com.treinos.api.web.ValidacaoException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
@@ -21,7 +26,9 @@ import tools.jackson.databind.json.JsonMapper;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -91,10 +98,11 @@ public class PostsService {
         return resposta(post);
     }
 
-    /** Ordem das recusas: 404, 409 de versão, 422. */
+    /** Ordem das recusas: 404, 409 de geração em andamento, 409 de versão, 422. */
     @Transactional
     public PostResponse alterar(UUID id, PostRequest r) {
         PostEditorial post = travado(id);
+        exigirParado(post);
         exigirVersao(post, r.versao());
         ValidacaoDoPost.Valido v = comJson(ValidacaoDoPost.validar(r));
         Set<UUID> usadas = conferirImagens(v.documento(), new HashSet<>(imagens.idsDoPost(id)));
@@ -113,6 +121,35 @@ public class PostsService {
         posts.delete(post);
         posts.flush();
         auditoria.registrarEvento("POST_EDITORIAL_EXCLUIDO", ENTIDADE, id, "Excluiu um post.");
+    }
+
+    /** "Conferi": libera o download do texto da IA. Recusa enquanto houver número sem fonte. Não muda a versão. */
+    @Transactional
+    public PostResponse revisar(UsuarioAutenticado eu, UUID id, Long versao) {
+        if (eu.suporte()) {
+            throw new AccessDeniedException("A revisão é de quem publica o post.");
+        }
+        PostEditorial post = travado(id);
+        exigirParado(post);
+        exigirVersao(post, versao);
+        if (post.isEscritoPorIa()) {
+            if (alertas(post).stream().anyMatch(Alerta::bloqueia)) {
+                throw PostException.numeroSemFonte();
+            }
+            post.revisar(eu.usuarioId());
+            auditoria.registrarEvento("POST_EDITORIAL_REVISADO", ENTIDADE, id, "Conferiu o texto da IA de um post.");
+        }
+        return resposta(post);
+    }
+
+    List<Alerta> alertas(PostEditorial post) {
+        return post.isEscritoPorIa() ? RevisaoDoPost.alertas(documento(post), post.getLegenda(), textosDaIa(post)) : List.of();
+    }
+
+    /** O que a IA escreveu com número, como ela escreveu. */
+    Set<String> textosDaIa(PostEditorial post) {
+        return post.getTextosDaIa() == null ? new LinkedHashSet<>()
+                : new LinkedHashSet<>(Arrays.asList(json.readValue(post.getTextosDaIa(), String[].class)));
     }
 
     /** Guarda a imagem no post; ela só aparece quando o rascunho salvo apontar para ela. */
@@ -148,9 +185,32 @@ public class PostsService {
         return v.comJson(json.writeValueAsString(v.documento()));
     }
 
-    private PostResponse resposta(PostEditorial p) {
+    PostResponse resposta(PostEditorial p) {
         return new PostResponse(p.getId(), p.getTitulo(), p.getObjetivo(), p.getPublico(), p.getLegenda(), documento(p),
-                p.getAtualizadoEm(), p.getVersao());
+                p.getAtualizadoEm(), p.getVersao(), geracao(p), p.isEscritoPorIa(), p.getRevisadoEm(), alertas(p));
+    }
+
+    private Geracao geracao(PostEditorial p) {
+        Situacao situacao = p.situacao();
+        if (situacao == null) {
+            return null;
+        }
+        EstadoDaGeracao e = json.readValue(p.getGeracao(), EstadoDaGeracao.class);
+        // Morta no meio: a situação é falha e o motivo nunca foi gravado.
+        String codigo = situacao != Situacao.FALHOU && situacao != Situacao.RECUSADA ? null
+                : e.codigo() == null ? "POST_IA_FALHOU" : e.codigo();
+        return new Geracao(situacao, p.getGeracaoChave(), e.pagina(), e.paginas(), e.prontas(), e.creditos(), codigo,
+                codigo == null ? null : PostException.mensagemDaIa(codigo));
+    }
+
+    private static void exigirParado(PostEditorial post) {
+        if (post.situacao() == Situacao.GERANDO) {
+            throw emAndamento();
+        }
+    }
+
+    static ConflictException emAndamento() {
+        return new ConflictException("A IA ainda está escrevendo este post. Espere terminar.", "POST_GERACAO_EM_ANDAMENTO");
     }
 
     /** Toda imagem usada é do próprio post: nem de outro, nem de outra consultoria. Devolve as usadas. */
@@ -184,7 +244,7 @@ public class PostsService {
         return posts.buscarParaAlterar(id).orElseThrow(PostsService::naoEncontrado);
     }
 
-    private static void exigirVersao(PostEditorial post, Long versao) {
+    static void exigirVersao(PostEditorial post, Long versao) {
         if (versao == null || !versao.equals(post.getVersao())) {
             throw new ConflictException("Este post foi alterado em outro aparelho ou por outra pessoa.", "CONFLITO_EDICAO");
         }

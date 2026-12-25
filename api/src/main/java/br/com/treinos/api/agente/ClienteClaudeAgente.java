@@ -3,12 +3,16 @@ package br.com.treinos.api.agente;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -16,13 +20,12 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /**
- * Cliente do Claude com {@code tool_use} (HttpClient nativo, como a importação assistida; sem streaming: cada rodada tem no máximo
- * {@code max-tokens-por-rodada} de saída, então termina bem antes de qualquer limite de tempo). A chave vem de
+ * Cliente do Claude com {@code tool_use} (HttpClient nativo, como a importação assistida). O assistente não usa fluxo (cada rodada
+ * tem no máximo {@code max-tokens-por-rodada} de saída e termina antes de qualquer limite de tempo); o texto de post usa. A chave vem de
  * {@link AgenteDisponibilidade}; nada do pedido, da resposta nem do corpo de erro vai a log ou à mensagem das exceções.
- * shortcut: sem leitura SSE (a da importação não foi extraída: o contrato dela é outro); trocar se um dia o chat precisar de texto
- * em fluxo.
  */
 @Component
 public class ClienteClaudeAgente implements ProvedorDoAgente {
@@ -45,32 +48,143 @@ public class ClienteClaudeAgente implements ProvedorDoAgente {
 
     @Override
     public Resposta completar(Pedido pedido) {
-        String chave = disponibilidade.chave();
-        if (chave.isBlank()) {
-            throw new AgenteIndisponivelException();
-        }
+        String chave = exigirChave();
         Duration tempo = tempoDaChamada(pedido);
         try {
-            HttpRequest request = HttpRequest.newBuilder().uri(endereco)
-                    .header("x-api-key", chave)
-                    .header("anthropic-version", "2023-06-01")
-                    .header("content-type", "application/json")
-                    .timeout(tempo)
-                    .POST(HttpRequest.BodyPublishers.ofString(corpo(pedido), StandardCharsets.UTF_8)).build();
-            HttpResponse<String> resposta = http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-            if (resposta.statusCode() != 200) {
-                // Só o status vai ao log: o corpo do erro pode ecoar o que foi enviado (dado do aluno).
-                log.warn("Assistente: provedor respondeu HTTP {}", resposta.statusCode());
-                throw new AgenteProvedorIndisponivelException();
-            }
+            HttpResponse<String> resposta = http.send(requisicao(chave, tempo, corpo(pedido)),
+                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            exigirSucesso(resposta.statusCode());
             return ler(resposta.body());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new AgenteProvedorIndisponivelException();
         } catch (IOException e) {
-            log.warn("Assistente: falha de rede ao chamar o provedor ({})", e.getClass().getSimpleName());
+            throw falhaDeRede(e);
+        }
+    }
+
+    @Override
+    public Resposta completar(Pedido pedido, Consumer<String> aoTexto) {
+        String chave = exigirChave();
+        Duration tempo = tempoDaChamada(pedido);
+        Duration prazo = pedido.prazoRestante() != null ? pedido.prazoRestante() : tempo;
+        ObjectNode corpo = montar(pedido);
+        corpo.put("stream", true);
+        try {
+            HttpResponse<InputStream> resposta = http.send(requisicao(chave, tempo, json.writeValueAsString(corpo)),
+                    HttpResponse.BodyHandlers.ofInputStream());
+            try (InputStream fluxo = resposta.body()) {
+                exigirSucesso(resposta.statusCode());
+                // O tempo limite do HttpClient só vale até os cabeçalhos: quem corta o fluxo parado é este vigia.
+                Thread vigia = Thread.ofVirtual().start(() -> cortar(fluxo, prazo));
+                try {
+                    return lerFluxo(new BufferedReader(new InputStreamReader(fluxo, StandardCharsets.UTF_8)), aoTexto);
+                } finally {
+                    vigia.interrupt();
+                }
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new AgenteProvedorIndisponivelException();
+        } catch (IOException e) {
+            throw falhaDeRede(e);
+        }
+    }
+
+    private static void cortar(InputStream fluxo, Duration prazo) {
+        try {
+            Thread.sleep(prazo);
+            fluxo.close();
+        } catch (InterruptedException | IOException e) {
+            // interrompido: o fluxo já terminou
+        }
+    }
+
+    /**
+     * Os eventos do fluxo: o uso vem no começo ({@code message_start}) e a saída e o motivo da parada no fim
+     * ({@code message_delta}). Sem {@code message_stop} o fluxo foi cortado: indisponível.
+     */
+    Resposta lerFluxo(BufferedReader linhas, Consumer<String> aoTexto) throws IOException {
+        StringBuilder texto = new StringBuilder();
+        long entrada = 0;
+        long saida = 0;
+        long cacheLido = 0;
+        long cacheGravado = 0;
+        String parada = "";
+        for (String linha = linhas.readLine(); linha != null; linha = linhas.readLine()) {
+            if (!linha.startsWith("data:")) continue;
+            JsonNode evento;
+            try {
+                evento = json.readTree(linha.substring(5));
+            } catch (JacksonException e) {
+                throw new AgenteProvedorIndisponivelException();
+            }
+            switch (evento.path("type").asString("")) {
+                case "message_start" -> {
+                    JsonNode u = evento.path("message").path("usage");
+                    entrada = u.path("input_tokens").asLong(0);
+                    saida = u.path("output_tokens").asLong(0);
+                    cacheLido = u.path("cache_read_input_tokens").asLong(0);
+                    cacheGravado = u.path("cache_creation_input_tokens").asLong(0);
+                }
+                case "content_block_delta" -> {
+                    // Raciocínio e assinatura também chegam em delta: só o texto interessa.
+                    if ("text_delta".equals(evento.path("delta").path("type").asString(""))) {
+                        String pedaco = evento.path("delta").path("text").asString("");
+                        texto.append(pedaco);
+                        aoTexto.accept(pedaco);
+                    }
+                }
+                case "message_delta" -> {
+                    parada = evento.path("delta").path("stop_reason").asString("");
+                    saida = evento.path("usage").path("output_tokens").asLong(saida);
+                }
+                case "message_stop" -> {
+                    ArrayNode conteudo = json.createArrayNode();
+                    conteudo.addObject().put("type", "text").put("text", texto.toString());
+                    return new Resposta(conteudo, parada, new UsoDoProvedor(entrada, saida, cacheLido, cacheGravado));
+                }
+                case "error" -> {
+                    // Só o tipo vai ao log: a mensagem pode ecoar o que foi enviado.
+                    log.warn("Assistente: provedor interrompeu o fluxo ({})", evento.path("error").path("type").asString("?"));
+                    throw new AgenteProvedorIndisponivelException();
+                }
+                default -> {
+                    // ping, content_block_start e content_block_stop
+                }
+            }
+        }
+        throw new AgenteProvedorIndisponivelException();
+    }
+
+    private String exigirChave() {
+        String chave = disponibilidade.chave();
+        if (chave.isBlank()) {
+            throw new AgenteIndisponivelException();
+        }
+        return chave;
+    }
+
+    private HttpRequest requisicao(String chave, Duration tempo, String corpo) {
+        return HttpRequest.newBuilder().uri(endereco)
+                .header("x-api-key", chave)
+                .header("anthropic-version", "2023-06-01")
+                .header("content-type", "application/json")
+                .timeout(tempo)
+                .POST(HttpRequest.BodyPublishers.ofString(corpo, StandardCharsets.UTF_8)).build();
+    }
+
+    private static void exigirSucesso(int status) {
+        if (status != 200) {
+            // Só o status vai ao log: o corpo do erro pode ecoar o que foi enviado (dado do aluno).
+            log.warn("Assistente: provedor respondeu HTTP {}", status);
             throw new AgenteProvedorIndisponivelException();
         }
+    }
+
+    private static AgenteProvedorIndisponivelException falhaDeRede(IOException e) {
+        log.warn("Assistente: falha de rede ao chamar o provedor ({})", e.getClass().getSimpleName());
+        return new AgenteProvedorIndisponivelException();
     }
 
     /** O menor entre o tempo limite de uma chamada e o que sobra do prazo total da mensagem; prazo esgotado = indisponível, sem HTTP. */
@@ -83,6 +197,10 @@ public class ClienteClaudeAgente implements ProvedorDoAgente {
     }
 
     String corpo(Pedido pedido) {
+        return json.writeValueAsString(montar(pedido));
+    }
+
+    private ObjectNode montar(Pedido pedido) {
         ObjectNode req = json.createObjectNode();
         String modelo = pedido.modeloDePlano() ? propriedades.getModeloDePlano() : propriedades.getModelo();
         String esforco = pedido.modeloDePlano() ? propriedades.getEsforcoDePlano() : propriedades.getEsforco();
@@ -108,7 +226,7 @@ public class ClienteClaudeAgente implements ProvedorDoAgente {
             req.putObject("tool_choice").put("type", "auto");
         }
         req.set("messages", comCacheNoFim(pedido.mensagens()));
-        return json.writeValueAsString(req);
+        return req;
     }
 
     /**

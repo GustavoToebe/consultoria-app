@@ -23,11 +23,25 @@ public class PostException extends ApiException {
     }
 
     static PostException iaRecusou() {
-        return new PostException(HttpStatus.UNPROCESSABLE_CONTENT, "A IA não escreve sobre prescrição, saúde ou alunos. Mude a ideia "
-                + "do post. Nada foi cobrado.", "POST_IA_RECUSOU");
+        return new PostException(HttpStatus.UNPROCESSABLE_CONTENT, "A IA não escreve dose, prescrição individual, hormônios "
+                + "ou alunos. Mude a ideia do post. Nada foi cobrado.", "POST_IA_RECUSOU");
     }
 
     static PostException iaFalhou() {
         return new PostException(HttpStatus.BAD_GATEWAY, "A IA não conseguiu escrever agora. Nada foi cobrado.", "POST_IA_FALHOU");
+    }
+
+    /** A mensagem do andamento da geração, que termina depois da resposta. */
+    static String mensagemDaIa(String codigo) {
+        return ("POST_IA_RECUSOU".equals(codigo) ? iaRecusou() : iaFalhou()).getMessage();
+    }
+
+    static PostException semRevisao() {
+        return new PostException(HttpStatus.CONFLICT, "Confira o texto que a IA escreveu antes de baixar.", "POST_SEM_REVISAO");
+    }
+
+    static PostException numeroSemFonte() {
+        return new PostException(HttpStatus.CONFLICT, "Há número sem fonte no texto da IA. Edite ou tire antes de continuar.",
+                "POST_NUMERO_SEM_FONTE");
     }
 }

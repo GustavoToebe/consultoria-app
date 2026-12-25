@@ -116,6 +116,15 @@ public class ExportacaoDePostService {
 
     private Preparo preparar(UUID id) {
         PostEditorial post = posts.findById(id).orElseThrow(PostsService::naoEncontrado);
+        // Texto da IA só sai conferido e sem número sem fonte.
+        if (post.isEscritoPorIa()) {
+            if (servico.alertas(post).stream().anyMatch(PostDtos.Alerta::bloqueia)) {
+                throw PostException.numeroSemFonte();
+            }
+            if (post.getRevisadoEm() == null) {
+                throw PostException.semRevisao();
+            }
+        }
         DocumentoDoPost documento = servico.documento(post);
         Consultoria marca = consultorias.findById(TenantContext.get())
                 .orElseThrow(() -> new NaoEncontradoException("Consultoria não encontrada."));

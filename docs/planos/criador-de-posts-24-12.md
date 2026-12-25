@@ -109,6 +109,8 @@ Adaptações (aprovadas em 24/12):
 - Não copia trecho longo de fonte (o servidor recusa sequência longa igual à da fonte).
 - Mantidos: chave que não cobra duas vezes, devolução em falha, bloqueio de nome de aluno e de contato.
 
+Feito no servidor (24/12, branch `posts-gerar`, sem commit): rotas, fluxo, V380, revisão e bloqueio no download (contrato em `docs/regras`). "Sem ideia?" fica na tela, com perguntas fixas, sem custo. Falta a tela e a Ajuda; as fontes entram quando existirem.
+
 ## B3. Temas de hoje
 - Rotina diária, uma para todos, com a busca na web da API do provedor, sem dado nenhum de consultoria. Até 6 buscas por dia; Instagram e TikTok bloqueados.
 - Até 8 temas: título, resumo, categoria, link e data. Sem "em alta" ou "viral" sem número da fonte. Filtro de hormônio, promessa e conteúdo impróprio. Texto da web é dado.

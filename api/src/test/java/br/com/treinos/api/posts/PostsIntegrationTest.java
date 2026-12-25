@@ -2,6 +2,8 @@ package br.com.treinos.api.posts;
 
 import br.com.treinos.api.arte.VagaDeDesenho;
 import br.com.treinos.api.AbstractIntegrationTest;
+import br.com.treinos.api.agente.AgenteProvedorIndisponivelException;
+import br.com.treinos.api.agente.ProvedorDoAgente;
 import br.com.treinos.api.agente.ProvedorDoAgenteDeTeste;
 import br.com.treinos.api.equipe.CatalogoPermissoes;
 import br.com.treinos.api.fotos.FotosDeTeste;
@@ -25,6 +27,7 @@ import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -32,11 +35,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -46,9 +52,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class PostsIntegrationTest extends AbstractIntegrationTest {
 
-    private static final String TEXTO_DA_IA = """
-            {"paginas":[{"titulo":"Bastidores","texto":"Como a semana é organizada.","textoAlternativo":"Texto sobre fundo escuro."},
-            {"titulo":"Fale com a gente","texto":"","textoAlternativo":""}],"legenda":"Conheça a rotina."}""";
+    private static final String CAPA_DA_IA = """
+            {"tipo":"CAPA","titulo":"Bastidores","texto":"Como a semana é {organizada}.","textoAlternativo":"Texto sobre fundo escuro."}
+            """;
+    private static final String FIM_DA_IA = """
+            {"tipo":"CHAMADA_FINAL","titulo":"Fale com a gente","texto":"","textoAlternativo":""}
+            {"legenda":"Conheça a rotina.","hashtags":["rotina","#treino","duas palavras"]}""";
+    private static final String TEXTO_DA_IA = CAPA_DA_IA + FIM_DA_IA;
+    /** 1.000 de entrada e 200 de saída no preço do Sonnet: US$ 0,004, 4 créditos. */
+    private static final long CUSTO = 4;
 
     @Autowired private MockMvc mvc;
     @Autowired private JsonMapper json;
@@ -301,6 +313,8 @@ class PostsIntegrationTest extends AbstractIntegrationTest {
         api.post("/posts/" + id + "/exportar", vizinho, null, 404);
         enviarImagem(id, vizinho, FotosDeTeste.jpeg(Color.GREEN), 404);
         api.post("/posts/" + id + "/gerar", vizinho, pedido(UUID.randomUUID(), "Bastidores"), 404);
+        api.post("/posts/" + id + "/paginas/0/refazer", vizinho, Map.of("chave", UUID.randomUUID(), "versao", 0), 404);
+        api.post("/posts/" + id + "/revisao", vizinho, Map.of("versao", 0), 404);
 
         // Nem usando no próprio post o id da imagem do outro.
         String dele = criar(vizinho).get("id").asString();
@@ -320,6 +334,8 @@ class PostsIntegrationTest extends AbstractIntegrationTest {
         JsonNode semAgente = membro(Set.of("POST_ALTERAR"));
         api.get("/posts/geracao/consumo", semAgente, 403);
         api.post("/posts/" + id + "/gerar", semAgente, pedido(UUID.randomUUID(), "Bastidores"), 403);
+        api.post("/posts/" + id + "/paginas/0/refazer", semAgente, Map.of("chave", UUID.randomUUID(), "versao", 0), 403);
+        api.post("/posts/" + id + "/revisao", sem, Map.of("versao", 0), 403);
     }
 
     @Test
@@ -384,73 +400,239 @@ class PostsIntegrationTest extends AbstractIntegrationTest {
         assertThat(ProvedorDoAgenteDeTeste.ENVIADOS).isEmpty();
     }
 
-    @Test
-    void oMesmoPedidoQueTerminouPorForaNaoCobraDeNovo() throws Exception {
-        String id = criar(admin).get("id").asString();
-        // Enquanto esta tentativa espera o provedor, a outra, com a mesma chave, termina e guarda o resultado.
-        ProvedorDoAgenteDeTeste.ROTEIRO.addLast(p -> {
-            jdbc.update("update post_editorial set geracao = ?::jsonb where id = ?::uuid",
-                    "{\"sugestao\":{\"paginas\":[],\"legenda\":\"Guardada\"},\"creditos\":1}", id);
-            return ProvedorDoAgenteDeTeste.texto(TEXTO_DA_IA);
-        });
-        JsonNode resposta = api.post("/posts/" + id + "/gerar", admin, pedido(UUID.randomUUID(), "Bastidores"), 200);
-        assertThat(resposta.at("/sugestao/legenda").asString()).isEqualTo("Guardada");
-        assertThat(usados()).isZero();
+    private static Map<String, Object> pedido(UUID chave, String ideia) {
+        return pedido(chave, ideia, 0);
     }
 
-    private static Map<String, Object> pedido(UUID chave, String ideia) {
-        return Map.of("chave", chave.toString(), "ideia", ideia, "objetivo", "", "publico", "", "paginas", 2);
+    private static Map<String, Object> pedido(UUID chave, String ideia, long versao) {
+        return Map.of("chave", chave.toString(), "versao", versao, "ideia", ideia, "objetivo", "", "publico", "", "paginas", 2);
     }
 
     private long usados() throws Exception {
         return api.get("/agente/creditos", admin, 200).path("usadosNoCiclo").asLong();
     }
 
-    @Test
-    void textoComIaCobraUmaVezSoPorPedidoENaoGravaNoPost() throws Exception {
-        String id = criar(admin).get("id").asString();
-        JsonNode consumo = api.get("/posts/geracao/consumo", admin, 200);
-        assertThat(consumo.get("minimo").asLong()).isEqualTo(1);
-        assertThat(consumo.get("maximo").asLong()).isGreaterThanOrEqualTo(1);
-        long antes = consumo.get("disponivel").asLong();
+    private JsonNode ler(String id) throws Exception {
+        return api.get("/posts/" + id, admin, 200);
+    }
 
-        ProvedorDoAgenteDeTeste.enfileirar(ProvedorDoAgenteDeTeste.texto(TEXTO_DA_IA));
-        UUID chave = UUID.randomUUID();
-        JsonNode primeira = api.post("/posts/" + id + "/gerar", admin, pedido(chave, "Bastidores da consultoria"), 200);
-        assertThat(primeira.at("/sugestao/paginas/0/titulo").asString()).isEqualTo("Bastidores");
-        assertThat(primeira.get("creditos").asLong()).isEqualTo(1);
-        // A resposta se perdeu no caminho e a tela repetiu: mesmo resultado, sem chamar nem cobrar de novo.
-        assertThat(api.post("/posts/" + id + "/gerar", admin, pedido(chave, "Bastidores da consultoria"), 200)).isEqualTo(primeira);
-        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS).hasSize(1);
-        assertThat(usados()).isEqualTo(1);
-        assertThat(api.get("/posts/geracao/consumo", admin, 200).get("disponivel").asLong()).isEqualTo(antes - 1);
+    /** O texto é escrito depois da resposta: espera a geração sair de GERANDO. */
+    private JsonNode esperar(String id) {
+        return await().atMost(Duration.ofSeconds(20)).until(() -> ler(id), p -> !"GERANDO".equals(p.at("/geracao/situacao").asString()));
+    }
 
-        // Ao provedor vai só o que a pessoa digitou.
-        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS.getFirst()).contains("Bastidores da consultoria").doesNotContain("Post fictício", "Legenda do post");
-        JsonNode post = api.get("/posts/" + id, admin, 200);
-        assertThat(post.at("/documento/paginas/0/titulo").asString()).isEqualTo("Capa");
-        assertThat(post.get("versao").asLong()).isZero();
+    private JsonNode gerar(String id, UUID chave, String ideia) throws Exception {
+        api.post("/posts/" + id + "/gerar", admin, pedido(chave, ideia, ler(id).get("versao").asLong()), 200);
+        return esperar(id);
+    }
+
+    private static ProvedorDoAgente.Resposta fim() {
+        return ProvedorDoAgenteDeTeste.texto("");
+    }
+
+    private Map<String, Object> revisao(String id) throws Exception {
+        return Map.of("versao", ler(id).get("versao").asLong());
+    }
+
+    private String codigo(String rota, Object corpo) throws Exception {
+        return api.post(rota, admin, corpo, 409).get("codigo").asString();
     }
 
     @Test
-    void falhaDaIaNaoCobraEDeixaTentarDeNovo() throws Exception {
+    void cadaPaginaEGravadaQuandoFechaECobraUmaVezSoPorPedido() throws Exception {
+        String id = criar(admin).get("id").asString();
+        JsonNode consumo = api.get("/posts/geracao/consumo?paginas=10", admin, 200);
+        assertThat(consumo.get("minimo").asLong()).isEqualTo(32);
+        assertThat(consumo.get("maximo").asLong()).isEqualTo(69);
+        assertThat(api.get("/posts/geracao/consumo", admin, 200).get("maximo").asLong()).isEqualTo(24);
+        long antes = consumo.get("disponivel").asLong();
+
+        CountDownLatch primeiraPagina = new CountDownLatch(1);
+        CountDownLatch seguir = new CountDownLatch(1);
+        ProvedorDoAgenteDeTeste.FLUXOS.addLast((p, aoTexto) -> {
+            // Em pedaços, como no fluxo de verdade: a página só conta quando a chave dela fecha.
+            for (int i = 0; i < CAPA_DA_IA.length(); i += 7) {
+                aoTexto.accept(CAPA_DA_IA.substring(i, Math.min(i + 7, CAPA_DA_IA.length())));
+            }
+            primeiraPagina.countDown();
+            aguardar(seguir);
+            aoTexto.accept(FIM_DA_IA);
+            return fim();
+        });
+        UUID chave = UUID.randomUUID();
+        JsonNode aceito = api.post("/posts/" + id + "/gerar", admin, pedido(chave, "Bastidores da consultoria"), 200);
+        assertThat(aceito.at("/geracao/situacao").asString()).isEqualTo("GERANDO");
+        aguardar(primeiraPagina);
+        JsonNode meio = ler(id);
+        assertThat(meio.at("/geracao/prontas").asInt()).isEqualTo(1);
+        assertThat(meio.at("/documento/paginas").size()).isEqualTo(1);
+        assertThat(meio.at("/documento/paginas/0/titulo").asString()).isEqualTo("Bastidores");
+        // Enquanto escreve: o mesmo pedido só consulta, outro espera e salvar não passa por cima.
+        api.post("/posts/" + id + "/gerar", admin, pedido(chave, "Bastidores da consultoria"), 200);
+        assertThat(codigo("/posts/" + id + "/gerar", pedido(UUID.randomUUID(), "Outra ideia"))).isEqualTo("POST_GERACAO_EM_ANDAMENTO");
+        assertThat(api.put("/posts/" + id, admin, corpo("#111318", "#C8102E", List.of(pagina("Por cima", "LISO", null)),
+                meio.get("versao").asLong()), 409).get("codigo").asString()).isEqualTo("POST_GERACAO_EM_ANDAMENTO");
+        assertThat(codigo("/posts/" + id + "/revisao", revisao(id))).isEqualTo("POST_GERACAO_EM_ANDAMENTO");
+        seguir.countDown();
+
+        JsonNode pronto = esperar(id);
+        assertThat(pronto.at("/geracao/situacao").asString()).isEqualTo("CONCLUIDA");
+        assertThat(pronto.at("/geracao/creditos").asLong()).isEqualTo(CUSTO);
+        assertThat(pronto.at("/documento/paginas").size()).isEqualTo(2);
+        assertThat(pronto.at("/documento/paginas/0/tipo").asString()).isEqualTo("CAPA");
+        assertThat(pronto.at("/documento/paginas/0/texto").asString()).isEqualTo("Como a semana é {organizada}.");
+        assertThat(pronto.at("/documento/paginas/1/tipo").asString()).isEqualTo("CHAMADA_FINAL");
+        assertThat(pronto.at("/documento/hashtags").toString()).isEqualTo("[\"rotina\",\"treino\"]");
+        assertThat(pronto.get("legenda").asString()).isEqualTo("Conheça a rotina.");
+        assertThat(pronto.get("escritoPorIa").asBoolean()).isTrue();
+        assertThat(pronto.get("revisadoEm").isNull()).isTrue();
+
+        // A resposta se perdeu no caminho e a tela repetiu: mesmo resultado, sem chamar nem cobrar de novo.
+        assertThat(api.post("/posts/" + id + "/gerar", admin, pedido(chave, "Bastidores da consultoria"), 200)).isEqualTo(pronto);
+        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS).hasSize(1);
+        assertThat(usados()).isEqualTo(CUSTO);
+        assertThat(api.get("/posts/geracao/consumo", admin, 200).get("disponivel").asLong()).isEqualTo(antes - CUSTO);
+        // Ao provedor vai só o que a pessoa digitou.
+        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS.getFirst()).contains("Bastidores da consultoria")
+                .doesNotContain("Post fictício", "Legenda do post");
+        // Versão velha não deixa a IA escrever por cima do que outra pessoa salvou.
+        assertThat(codigo("/posts/" + id + "/gerar", pedido(UUID.randomUUID(), "Bastidores"))).isEqualTo("CONFLITO_EDICAO");
+    }
+
+    @Test
+    void falhaNoMeioNaoCobraGuardaOQueChegouEDeixaTentarDeNovo() throws Exception {
         String id = criar(admin).get("id").asString();
         UUID chave = UUID.randomUUID();
+
+        // Nada chegou: o post fica como estava.
         ProvedorDoAgenteDeTeste.enfileirarFalha();
-        api.post("/posts/" + id + "/gerar", admin, pedido(chave, "Bastidores"), 503);
+        JsonNode falhou = gerar(id, chave, "Bastidores");
+        assertThat(falhou.at("/geracao/situacao").asString()).isEqualTo("FALHOU");
+        assertThat(falhou.at("/geracao/codigo").asString()).isEqualTo("POST_IA_FALHOU");
+        assertThat(falhou.at("/documento/paginas/0/titulo").asString()).isEqualTo("Capa");
+        assertThat(falhou.get("escritoPorIa").asBoolean()).isFalse();
+
         ProvedorDoAgenteDeTeste.enfileirar(ProvedorDoAgenteDeTeste.texto("não veio JSON"));
-        assertThat(api.post("/posts/" + id + "/gerar", admin, pedido(chave, "Bastidores"), 502).get("codigo").asString()).isEqualTo("POST_IA_FALHOU");
+        assertThat(gerar(id, chave, "Bastidores").at("/geracao/codigo").asString()).isEqualTo("POST_IA_FALHOU");
         ProvedorDoAgenteDeTeste.enfileirar(ProvedorDoAgenteDeTeste.texto("{\"recusado\":true}"));
-        assertThat(api.post("/posts/" + id + "/gerar", admin, pedido(chave, "Bastidores"), 422).get("codigo").asString()).isEqualTo("POST_IA_RECUSOU");
+        JsonNode recusado = gerar(id, chave, "Bastidores");
+        assertThat(recusado.at("/geracao/situacao").asString()).isEqualTo("RECUSADA");
+        assertThat(recusado.at("/geracao/mensagem").asString()).contains("Nada foi cobrado");
+
+        // Uma página chegou e o fluxo caiu: ela fica, sem cobrar.
+        ProvedorDoAgenteDeTeste.FLUXOS.addLast((p, aoTexto) -> {
+            aoTexto.accept(CAPA_DA_IA + "{\"tipo\":\"TEXTO\",\"titulo\":\"Pela met");
+            throw new AgenteProvedorIndisponivelException();
+        });
+        JsonNode metade = gerar(id, chave, "Bastidores");
+        assertThat(metade.at("/geracao/situacao").asString()).isEqualTo("FALHOU");
+        assertThat(metade.at("/geracao/prontas").asInt()).isEqualTo(1);
+        assertThat(metade.at("/documento/paginas").size()).isEqualTo(1);
+        assertThat(metade.at("/documento/paginas/0/titulo").asString()).isEqualTo("Bastidores");
+        assertThat(metade.get("escritoPorIa").asBoolean()).isTrue();
         assertThat(usados()).isZero();
+
         ProvedorDoAgenteDeTeste.enfileirar(ProvedorDoAgenteDeTeste.texto(TEXTO_DA_IA));
-        api.post("/posts/" + id + "/gerar", admin, pedido(chave, "Bastidores"), 200);
-        assertThat(usados()).isEqualTo(1);
+        assertThat(gerar(id, chave, "Bastidores").at("/geracao/situacao").asString()).isEqualTo("CONCLUIDA");
+        assertThat(usados()).isEqualTo(CUSTO);
+    }
+
+    @Test
+    void semCreditosNaoChamaAIaENaoMexeNoPost() throws Exception {
+        String id = criar(admin).get("id").asString();
+        ProvedorDoAgenteDeTeste.enfileirar(ProvedorDoAgenteDeTeste.texto(TEXTO_DA_IA));
+        gerar(id, UUID.randomUUID(), "Bastidores");
+        String outro = criar(admin).get("id").asString();
+        jdbc.update("update agente_saldo set usados_no_ciclo = 1000000, saldo_avulso = 0 "
+                + "where consultoria_id = (select consultoria_id from post_editorial where id = ?::uuid)", id);
+
+        assertThat(codigo("/posts/" + outro + "/gerar", pedido(UUID.randomUUID(), "Bastidores"))).isEqualTo("CREDITOS_IA_ESGOTADOS");
+        assertThat(ler(outro).get("geracao").isNull()).isTrue();
+        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS).hasSize(1);
+    }
+
+    @Test
+    void outraTentativaQueAssumiuOPostNaoCobraDuasVezes() throws Exception {
+        String id = criar(admin).get("id").asString();
+        // Enquanto esta tentativa espera o provedor, outra assume o post: esta não escreve nem cobra.
+        CountDownLatch terminou = new CountDownLatch(1);
+        ProvedorDoAgenteDeTeste.ROTEIRO.addLast(p -> {
+            jdbc.update("update post_editorial set geracao_em = now() where id = ?::uuid", id);
+            terminou.countDown();
+            return ProvedorDoAgenteDeTeste.texto(TEXTO_DA_IA);
+        });
+        api.post("/posts/" + id + "/gerar", admin, pedido(UUID.randomUUID(), "Bastidores"), 200);
+        aguardar(terminou);
+        await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> assertThat(usados()).isZero());
+        assertThat(ler(id).at("/documento/paginas/0/titulo").asString()).isEqualTo("Capa");
+    }
+
+    @Test
+    void downloadEsperaARevisaoENumeroSemFonteBloqueiaAteEditar() throws Exception {
+        String id = criar(admin).get("id").asString();
+        ProvedorDoAgenteDeTeste.enfileirar(ProvedorDoAgenteDeTeste.texto("""
+                {"tipo":"CAPA","titulo":"70% erram no descanso","texto":"Cuide da saúde."}
+                {"tipo":"LISTA","titulo":"3 erros comuns","itens":["1. Pressa","Pular o aquecimento","Copiar os outros"]}
+                {"legenda":"Salve o post.","hashtags":[]}"""));
+        JsonNode pronto = gerar(id, UUID.randomUUID(), "Erros no descanso");
+        List<String> alertas = new ArrayList<>();
+        pronto.get("alertas").forEach(a -> alertas.add(a.get("tipo").asString() + " " + a.get("campo").asString() + " "
+                + a.get("trecho").asString() + " " + a.get("bloqueia").asBoolean()));
+        assertThat(alertas).containsExactly("NUMERO titulo 70% true", "SAUDE texto saúde false");
+        assertThat(codigo("/posts/" + id + "/exportar", null)).isEqualTo("POST_NUMERO_SEM_FONTE");
+        assertThat(codigo("/posts/" + id + "/revisao", revisao(id))).isEqualTo("POST_NUMERO_SEM_FONTE");
+
+        // A pessoa edita o título: o número, se ficar, passa a ser dela.
+        Map<String, Object> editado = pagina("Muita gente erra no descanso", "LISO", null);
+        api.put("/posts/" + id, admin, corpo("#111318", "#C8102E", List.of(editado), pronto.get("versao").asLong()), 200);
+        assertThat(codigo("/posts/" + id + "/exportar", null)).isEqualTo("POST_SEM_REVISAO");
+        assertThat(codigo("/posts/" + id + "/revisao", Map.of("versao", 0))).isEqualTo("CONFLITO_EDICAO");
+        long versao = ler(id).get("versao").asLong();
+        JsonNode revisado = api.post("/posts/" + id + "/revisao", admin, revisao(id), 200);
+        assertThat(revisado.get("revisadoEm").isNull()).isFalse();
+        assertThat(revisado.get("versao").asLong()).isEqualTo(versao);
+        exportar(id, admin, "FEED");
+
+        // O que a IA escrever depois pede revisão de novo.
+        ProvedorDoAgenteDeTeste.enfileirar(ProvedorDoAgenteDeTeste.texto("{\"tipo\":\"TEXTO\",\"titulo\":\"Outro texto\"}"));
+        api.post("/posts/" + id + "/paginas/0/refazer", admin, Map.of("chave", UUID.randomUUID(), "versao", versao), 200);
+        assertThat(esperar(id).get("revisadoEm").isNull()).isTrue();
+        assertThat(codigo("/posts/" + id + "/exportar", null)).isEqualTo("POST_SEM_REVISAO");
+    }
+
+    @Test
+    void refazerTrocaSoAPaginaPedidaECobra() throws Exception {
+        String id = criar(admin).get("id").asString();
+        String foto = enviarImagem(id, admin, FotosDeTeste.jpeg(Color.GREEN), 200).get("id").asString();
+        api.put("/posts/" + id, admin, corpo("#111318", "#C8102E",
+                List.of(pagina("Primeira", "LISO", null), pagina("Segunda", "IMAGEM", foto)), 0L), 200);
+        ProvedorDoAgenteDeTeste.enfileirar(ProvedorDoAgenteDeTeste.texto("{\"tipo\":\"CAPA\",\"titulo\":\"Nova segunda\"}"));
+        UUID chave = UUID.randomUUID();
+        Map<String, Object> corpo = Map.of("chave", chave, "versao", 1);
+        api.post("/posts/" + id + "/paginas/1/refazer", admin, corpo, 200);
+
+        JsonNode pronto = esperar(id);
+        assertThat(pronto.at("/geracao/pagina").asInt()).isEqualTo(1);
+        assertThat(pronto.at("/documento/paginas/0/titulo").asString()).isEqualTo("Primeira");
+        assertThat(pronto.at("/documento/paginas/1/titulo").asString()).isEqualTo("Nova segunda");
+        // O tipo e o visual continuam os da página.
+        assertThat(pronto.at("/documento/paginas/1/tipo").asString()).isEqualTo("TEXTO");
+        assertThat(pronto.at("/documento/paginas/1/imagemId").asString()).isEqualTo(foto);
+        assertThat(pronto.get("legenda").asString()).isEqualTo("Legenda do post");
+        api.post("/posts/" + id + "/paginas/1/refazer", admin, corpo, 200);
+        assertThat(usados()).isEqualTo(CUSTO);
+        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS).hasSize(1);
+
+        api.post("/posts/" + id + "/paginas/2/refazer", admin, Map.of("chave", UUID.randomUUID(), "versao",
+                pronto.get("versao").asLong()), 404);
     }
 
     @Test
     void pedidoComDadoDePessoaNaoSaiDaqui() throws Exception {
         String id = criar(admin).get("id").asString();
+        api.post("/agente/preferencias", admin, Map.of("categoria", "ESTILO", "texto", "Fale direto com quem lê"), 200);
+        api.post("/agente/preferencias", admin, Map.of("categoria", "ESTILO", "texto", "Cite a Zuleica nos textos"), 200);
+        api.post("/agente/preferencias", admin, Map.of("categoria", "TREINO", "texto", "Prefiro treino em superset"), 200);
         api.criarAluno(admin, "Zuleica Fictícia Teste");
         for (String ideia : List.of("Conte a evolução da zuleica fictícia teste", "Chame no 11 91234-5678", "Escreva para a@exemplo.com",
                 "Conte sobre ZULEICA FICTICIA TESTE", "Conte sobre Zuleica\u00a0Fictícia\n\tTeste.", "Parabéns, Zuleica Teste!",
@@ -458,12 +640,30 @@ class PostsIntegrationTest extends AbstractIntegrationTest {
             assertThat(api.post("/posts/" + id + "/gerar", admin, pedido(UUID.randomUUID(), ideia), 422).get("codigo").asString())
                     .as(ideia).isEqualTo("POST_PEDIDO_INVALIDO");
         }
+        // No refazer vão os textos do post: o mesmo bloqueio.
+        api.put("/posts/" + id, admin, corpo("#111318", "#C8102E", List.of(pagina("Parabéns, Zuleica Teste", "LISO", null)), 0L), 200);
+        assertThat(api.post("/posts/" + id + "/paginas/0/refazer", admin, Map.of("chave", UUID.randomUUID(), "versao", 1), 422)
+                .get("codigo").asString()).isEqualTo("POST_PEDIDO_INVALIDO");
         assertThat(ProvedorDoAgenteDeTeste.ENVIADOS).isEmpty();
         assertThat(usados()).isZero();
 
-        // Data e nome só pela metade passam.
+        // Data e nome só pela metade passam; o "jeito de falar" vai junto, sem o que cita aluno.
         ProvedorDoAgenteDeTeste.enfileirar(ProvedorDoAgenteDeTeste.texto(TEXTO_DA_IA));
         api.post("/posts/" + id + "/gerar", admin, pedido(UUID.randomUUID(),
-                "Agenda de 01/02/2026 a 28/02/2026, sem Zuleica Testemunha. Siga @consultoria."), 200);
+                "Agenda de 01/02/2026 a 28/02/2026, sem Zuleica Testemunha. Siga @consultoria.", 1), 200);
+        esperar(id);
+        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS.getFirst()).contains("Fale direto com quem lê")
+                .doesNotContain("Cite a Zuleica", "superset");
+    }
+
+    private static void aguardar(CountDownLatch sinal) {
+        try {
+            if (!sinal.await(20, TimeUnit.SECONDS)) {
+                throw new AssertionError("o sinal não veio");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new AssertionError(e);
+        }
     }
 }

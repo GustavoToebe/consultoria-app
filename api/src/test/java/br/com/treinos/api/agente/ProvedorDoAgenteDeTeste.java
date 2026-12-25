@@ -16,6 +16,8 @@ import java.util.List;
 import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BiFunction;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
@@ -40,9 +42,33 @@ public class ProvedorDoAgenteDeTeste {
     /** Os identificadores do roteiro chegam ao catálogo como o modelo os escreveu. */
     public static final AtomicBoolean IDS_CRUS = new AtomicBoolean();
 
+    /** Respostas em fluxo: o teste escreve os pedaços e pode parar no meio. Vazio = o roteiro, com o texto de uma vez. */
+    public static final Deque<BiFunction<ProvedorDoAgente.Pedido, Consumer<String>, ProvedorDoAgente.Resposta>> FLUXOS =
+            new ConcurrentLinkedDeque<>();
+
     @Bean
     @Primary
     ProvedorDoAgente provedorDeTeste() {
+        ProvedorDoAgente deUmaVez = roteirizado();
+        return new ProvedorDoAgente() {
+            @Override
+            public Resposta completar(Pedido pedido) {
+                return deUmaVez.completar(pedido);
+            }
+
+            @Override
+            public Resposta completar(Pedido pedido, Consumer<String> aoTexto) {
+                var fluxo = FLUXOS.pollFirst();
+                if (fluxo == null) {
+                    return ProvedorDoAgente.super.completar(pedido, aoTexto);
+                }
+                ENVIADOS.add(pedido.sistemaFixo() + "\n" + pedido.mensagens());
+                return fluxo.apply(pedido, aoTexto);
+            }
+        };
+    }
+
+    private static ProvedorDoAgente roteirizado() {
         return pedido -> {
             if (ClassificadorDeAssunto.INSTRUCOES.equals(pedido.sistemaFixo())) {
                 CLASSIFICADOS.add(pedido.mensagens().toString());
@@ -78,6 +104,7 @@ public class ProvedorDoAgenteDeTeste {
         CLASSIFICADOS.clear();
         IDS_CRUS.set(false);
         ROTEIRO.clear();
+        FLUXOS.clear();
         ENVIADOS.clear();
         FALHAR.set(false);
     }
