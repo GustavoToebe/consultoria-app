@@ -26,6 +26,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -39,14 +40,14 @@ import java.util.stream.Collectors;
 import static br.com.treinos.api.agente.metodo.MudancasDoPlano.maisComum;
 
 /**
- * As sugestões que saem de contas no servidor, sem provedor: o que se repete nos planos publicados, o que a pessoa ajusta depois de
- * aplicar uma proposta e o tipo de proposta que ela recusa. O texto é sempre montado aqui; de fora só entra o nome do exercício ou
+ * As sugestões que saem de contas no servidor, sem provedor: o que se repete entre os alunos (a versão liberada do plano ativo de
+ * cada um), o que a pessoa ajusta em vários alunos depois de aplicar uma proposta e o tipo de proposta que ela recusa. O texto é sempre montado aqui; de fora só entra o nome do exercício ou
  * do alimento da biblioteca.
  */
 @Component
 class ContagensDosPlanos {
 
-    static final int PLANOS_MINIMOS = 5;
+    static final int ALUNOS_MINIMOS = 5;
     static final int PARTE_MINIMA_PERCENTUAL = 60;
     static final int REPETICOES_MINIMAS = 3;
     static final int EXERCICIOS_MAXIMOS = 5;
@@ -107,12 +108,12 @@ class ContagensDosPlanos {
         this.json = json;
     }
 
-    // shortcut: lê a última versão de todos os planos a cada abertura da tela; guardar as contas quando isso pesar
+    // shortcut: lê o plano ativo de todos os alunos a cada abertura da tela; guardar as contas quando isso pesar
     @Transactional(readOnly = true)
     public List<Candidata> calcular() {
         List<Candidata> r = new ArrayList<>();
-        dosTreinos(r, versoesDeTreino.ultimasDeCadaPlano());
-        dasDietas(r, versoesDeDieta.ultimasDeCadaPlano());
+        dosTreinos(r, versoesDeTreino.liberadasDosPlanosAtivos()); // um plano por aluno
+        dasDietas(r, versoesDeDieta.liberadasDosPlanosAtivos());
         Instant desde = Instant.now().minus(JANELA);
         dosAjustes(r, desde);
         dasRecusas(r, desde);
@@ -141,19 +142,19 @@ class ContagensDosPlanos {
             usados.add(todos.stream().map(e -> MudancasDoPlano.texto(e, "exercicioId")).filter(Objects::nonNull)
                     .collect(Collectors.toSet()));
         }
-        padrao(r, porSessao, "treinos publicados", Secao.VOLUME,
+        padrao(r, porSessao, Secao.VOLUME,
                 n -> n + (n == 1 ? " exercício" : " exercícios") + " por sessão de treino.");
-        padrao(r, series, "treinos publicados", Secao.VOLUME, ContagensDosPlanos::seriesPorExercicio);
-        padrao(r, descansos, "treinos publicados", Secao.DESCANSO, ContagensDosPlanos::descanso);
+        padrao(r, series, Secao.VOLUME, ContagensDosPlanos::seriesPorExercicio);
+        padrao(r, descansos, Secao.DESCANSO, ContagensDosPlanos::descanso);
         frequentes(tecnicas).forEach((t, n) -> {
-            if (TECNICAS.containsKey(t)) r.add(dosPlanos(Secao.TECNICAS, usa(TECNICAS.get(t)), n, tecnicas.size(), "treinos publicados"));
+            if (TECNICAS.containsKey(t)) r.add(dosPlanos(Secao.TECNICAS, usa(TECNICAS.get(t)), n, tecnicas.size()));
         });
         Map<String, Integer> comuns = frequentes(usados);
         Map<String, String> nomes = nomes(true, comuns.keySet());
         comuns.entrySet().stream().filter(e -> nomes.containsKey(e.getKey()))
                 .sorted(Map.Entry.<String, Integer>comparingByValue().reversed()).limit(EXERCICIOS_MAXIMOS)
                 .forEach(e -> r.add(dosPlanos(Secao.EXERCICIOS, costumaUsar("o exercício", nomes.get(e.getKey())), e.getValue(),
-                        usados.size(), "treinos publicados")));
+                        usados.size())));
     }
 
     private void dasDietas(List<Candidata> r, List<? extends VersaoBase> versoes) {
@@ -167,7 +168,7 @@ class ContagensDosPlanos {
             }
             if (n > 0) refeicoes.add(n);
         }
-        padrao(r, refeicoes, "dietas publicadas", Secao.DIETA, n -> n + (n == 1 ? " refeição" : " refeições") + " por dia.");
+        padrao(r, refeicoes, Secao.DIETA, n -> n + (n == 1 ? " refeição" : " refeições") + " por dia.");
     }
 
     /** O que a pessoa mudou depois de aplicar: do que a proposta deixou até a próxima aplicação (ou o rascunho de hoje). */
@@ -178,7 +179,7 @@ class ContagensDosPlanos {
         Map<UUID, PropostaDePlano> aplicadas = propostas.findByMensagemIdIn(porPlano.values().stream().flatMap(List::stream)
                 .map(AgenteAlteracao::getMensagemId).toList()).stream()
                 .collect(Collectors.toMap(PropostaDePlano::getMensagemId, p -> p));
-        Map<Mudanca, Integer> vezes = new LinkedHashMap<>();
+        Map<Mudanca, Set<UUID>> emAlunos = new LinkedHashMap<>(); // três ajustes no mesmo aluno são gosto para ele, não método
         porPlano.forEach((planoId, lista) -> {
             for (int i = 0; i < lista.size(); i++) {
                 AgenteAlteracao a = lista.get(i);
@@ -188,16 +189,17 @@ class ContagensDosPlanos {
                 Optional<String> depois = i + 1 < lista.size() ? Optional.of(lista.get(i + 1).getSnapshotAntes())
                         : (treino ? planosDeTreino.findById(planoId) : planosDeDieta.findById(planoId)).map(PlanoBase::getRascunho);
                 depois.ifPresent(d -> MudancasDoPlano.entre(treino, json.readTree(p.getConteudoDepois()), json.readTree(d))
-                        .stream().filter(m -> m.valor() != null).forEach(m -> vezes.merge(m, 1, Integer::sum)));
+                        .stream().filter(m -> m.valor() != null)
+                        .forEach(m -> emAlunos.computeIfAbsent(m, k -> new HashSet<>()).add(a.getAlunoId())));
             }
         });
-        vezes.values().removeIf(n -> n < REPETICOES_MINIMAS);
-        Set<String> deExercicio = ids(vezes.keySet(), Tipo.TROCA_EXERCICIO, Tipo.NOVO_EXERCICIO, Tipo.SEM_EXERCICIO);
-        Set<String> deAlimento = ids(vezes.keySet(), Tipo.TROCA_ALIMENTO, Tipo.NOVO_ALIMENTO, Tipo.SEM_ALIMENTO);
+        emAlunos.values().removeIf(a -> a.size() < REPETICOES_MINIMAS);
+        Set<String> deExercicio = ids(emAlunos.keySet(), Tipo.TROCA_EXERCICIO, Tipo.NOVO_EXERCICIO, Tipo.SEM_EXERCICIO);
+        Set<String> deAlimento = ids(emAlunos.keySet(), Tipo.TROCA_ALIMENTO, Tipo.NOVO_ALIMENTO, Tipo.SEM_ALIMENTO);
         Map<String, String> nomesDeExercicio = nomes(true, deExercicio);
         Map<String, String> nomesDeAlimento = nomes(false, deAlimento);
-        vezes.forEach((m, n) -> {
-            String motivo = "Você fez este ajuste " + n + " vezes depois de aplicar propostas do Over (últimos 90 dias).";
+        emAlunos.forEach((m, alunos) -> {
+            String motivo = "Você fez este ajuste em " + alunos.size() + " alunos depois de aplicar propostas do Over (últimos 90 dias).";
             Candidata c = switch (m.tipo()) {
                 case SERIES -> ajuste(Secao.VOLUME, seriesPorExercicio(Integer.parseInt(m.valor())), motivo);
                 case DESCANSO -> ajuste(Secao.DESCANSO, descanso(m.valor()), motivo);
@@ -240,12 +242,12 @@ class ContagensDosPlanos {
     }
 
     /** O valor mais comum entre os planos, quando há planos bastantes e ele é a maioria pedida. */
-    private static <T> void padrao(List<Candidata> r, List<T> porPlano, String planos, Secao secao,
+    private static <T> void padrao(List<Candidata> r, List<T> porPlano, Secao secao,
                                    java.util.function.Function<T, String> texto) {
         T comum = maisComum(porPlano);
         if (comum == null) return;
         int n = (int) porPlano.stream().filter(comum::equals).count();
-        if (basta(n, porPlano.size())) r.add(dosPlanos(secao, texto.apply(comum), n, porPlano.size(), planos));
+        if (basta(n, porPlano.size())) r.add(dosPlanos(secao, texto.apply(comum), n, porPlano.size()));
     }
 
     /** O que aparece em planos bastantes, com em quantos. */
@@ -257,11 +259,11 @@ class ContagensDosPlanos {
     }
 
     private static boolean basta(int com, int total) {
-        return total >= PLANOS_MINIMOS && com * 100 >= total * PARTE_MINIMA_PERCENTUAL;
+        return total >= ALUNOS_MINIMOS && com * 100 >= total * PARTE_MINIMA_PERCENTUAL;
     }
 
-    private static Candidata dosPlanos(Secao secao, String texto, int com, int total, String planos) {
-        return new Candidata(secao, texto, "Visto em " + com + " de " + total + " " + planos + ".", AgenteSugestao.Origem.PLANOS);
+    private static Candidata dosPlanos(Secao secao, String texto, int com, int total) {
+        return new Candidata(secao, texto, "Visto em " + com + " de " + total + " alunos.", AgenteSugestao.Origem.PLANOS);
     }
 
     private static Candidata ajuste(Secao secao, String texto, String motivo) {

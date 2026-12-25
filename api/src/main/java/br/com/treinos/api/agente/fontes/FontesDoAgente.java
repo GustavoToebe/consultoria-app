@@ -12,6 +12,8 @@ import br.com.treinos.api.agente.ferramentas.ContextoDoAgente;
 import br.com.treinos.api.agente.fontes.AgenteFonte.Situacao;
 import br.com.treinos.api.agente.fontes.AgenteFonte.Tarefa;
 import br.com.treinos.api.agente.fontes.AgenteFonte.Tipo;
+import br.com.treinos.api.agente.metodo.AgenteSugestao;
+import br.com.treinos.api.agente.metodo.AgenteSugestaoRepository;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.auth.Usuario;
 import br.com.treinos.api.auth.UsuarioRepository;
@@ -67,12 +69,15 @@ public class FontesDoAgente {
     private final Auditoria auditoria;
     private final JsonMapper json;
     private final SuspensaoDoAgente suspensao;
+    private final AgenteSugestaoRepository sugestoes;
     private final TransactionTemplate transacao;
 
     public FontesDoAgente(AgenteFonteRepository fontes, AgenteFonteTrechoRepository trechos, AgenteFonteArquivoRepository arquivos,
                           ConsultoriaRepository consultorias, UsuarioRepository usuarios, CreditosDoAgente creditos,
                           AgenteProperties propriedades, ConfiguracaoIaImportacao envio, Auditoria auditoria, JsonMapper json,
-                          SuspensaoDoAgente suspensao, PlatformTransactionManager transacoes) {
+                          SuspensaoDoAgente suspensao, AgenteSugestaoRepository sugestoes,
+                          PlatformTransactionManager transacoes) {
+        this.sugestoes = sugestoes;
         this.fontes = fontes;
         this.trechos = trechos;
         this.arquivos = arquivos;
@@ -212,7 +217,9 @@ public class FontesDoAgente {
 
     @Transactional
     public void excluir(UUID id) {
+        consultorias.travar(TenantContext.get()); // a mesma trava da leitura, que grava as sugestões
         fontes.delete(fonte(id));
+        sugestoes.deleteByFonteIdAndSituacao(id, AgenteSugestao.Situacao.PENDENTE); // a recusada fica, para não voltar
         auditoria.registrarEvento("AGENTE_FONTE_EXCLUIDA", "AGENTE_FONTE", id, "Excluiu uma fonte do assistente.");
     }
 

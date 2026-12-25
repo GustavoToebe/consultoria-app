@@ -1,6 +1,7 @@
 package br.com.treinos.api.privacidade;
 
 import br.com.treinos.api.agente.fontes.LimpezaDaFonte;
+import br.com.treinos.api.agente.identidade.MemoriaDoAgente;
 import br.com.treinos.api.web.Buscas;
 import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.json.JsonMapper;
@@ -10,6 +11,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.UnaryOperator;
@@ -85,12 +87,15 @@ class AnonimizacaoRepositorio {
                     titulo, texto, Buscas.semAcento(titulo == null ? texto : titulo + " " + texto), consultoriaId, t[0]);
             mudadas.add(UUID.fromString(t[1]));
         }
-        // a sugestão do Over (V365) lida de uma fonte antiga pode trazer o nome: sai inteira
-        var sugeridas = jdbc.query("select id, texto from agente_sugestao where consultoria_id = ?",
-                (rs, n) -> new String[] {rs.getString(1), rs.getString(2)}, consultoriaId);
-        for (String[] s : sugeridas) {
-            if (!semNome.apply(s[1]).equals(s[1])) {
-                jdbc.update("delete from agente_sugestao where consultoria_id = ? and id = ?::uuid", consultoriaId, s[0]);
+        // combinado (V177, V364) e sugestão (V365) são frases curtas: a que traz o nome completo ou o primeiro nome sai inteira
+        Optional<String> protegido = MemoriaDoAgente.primeiroNome(nome);
+        for (String tabela : new String[] {"agente_sugestao", "agente_preferencia"}) {
+            var frases = jdbc.query("select id, texto from " + tabela + " where consultoria_id = ?",
+                    (rs, n) -> new String[] {rs.getString(1), rs.getString(2)}, consultoriaId);
+            for (String[] f : frases) {
+                if (!semNome.apply(f[1]).equals(f[1]) || protegido.filter(p -> MemoriaDoAgente.palavras(f[1]).anyMatch(p::equals)).isPresent()) {
+                    jdbc.update("delete from " + tabela + " where consultoria_id = ? and id = ?::uuid", consultoriaId, f[0]);
+                }
             }
         }
         String primeiro = Buscas.semAcento(nome).split(" ")[0];

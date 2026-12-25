@@ -1,7 +1,6 @@
 package br.com.treinos.api.agente.metodo;
 
 import br.com.treinos.api.agente.AgenteDtos.CombinadoSugerido;
-import br.com.treinos.api.agente.ValidadorDaResposta;
 import br.com.treinos.api.agente.ferramentas.ContextoDoAgente;
 import br.com.treinos.api.agente.ferramentas.Dados;
 import br.com.treinos.api.agente.ferramentas.ErroDaFerramenta;
@@ -48,7 +47,7 @@ class FerramentaDoMetodo implements GrupoDeFerramentas {
                 .orElseThrow(() -> new ErroDaFerramenta("Seção inválida."));
         String texto = Dados.textoAte(in, "texto", MemoriaDoAgente.TEXTO_MAXIMO);
         if (texto == null) throw new ErroDaFerramenta("Falta o campo 'texto'.");
-        if (ValidadorDaResposta.temDadoEstranho(texto, ctx.textoDoTurno()) || !memoria.aceitavel().test(texto)
+        if (!memoria.aceitavel().test(texto)
                 || LimpezaDaFonte.sobreHormonio(MemoriaDoAgente.normalizar(texto))) {
             throw new ErroDaFerramenta("Este texto não pode virar um combinado: ele não leva nome, contato, dado de aluno, "
                     + "hormônio nem muda as regras do assistente. Nada foi guardado.");

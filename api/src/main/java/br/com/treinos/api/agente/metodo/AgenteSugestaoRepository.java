@@ -11,4 +11,6 @@ public interface AgenteSugestaoRepository extends JpaRepository<AgenteSugestao, 
     List<AgenteSugestao> findAllByOrderByCriadaEmAsc();
 
     Optional<AgenteSugestao> findByChave(String chave);
+
+    void deleteByFonteIdAndSituacao(UUID fonteId, AgenteSugestao.Situacao situacao);
 }

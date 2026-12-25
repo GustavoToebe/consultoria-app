@@ -1,6 +1,7 @@
 package br.com.treinos.api.agente.identidade;
 
 import br.com.plataforma.comum.web.ConflictException;
+import br.com.treinos.api.agente.ValidadorDaResposta;
 import br.com.treinos.api.agente.ferramentas.Dados;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
@@ -25,11 +26,13 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Identidade (avatar e tom; o nome é o mesmo para todas) e preferências do assistente por consultoria. Preferência é gosto de
@@ -350,10 +353,13 @@ public class MemoriaDoAgente {
 
     /** Por que o texto não vale como preferência; nulo = vale. */
     private static String recusa(String texto, Set<String> nomesDeAlunos) {
-        if (PARECE_DADO_PESSOAL.matcher(texto).find()) return "Não guarde e-mail, telefone ou documento de alguém.";
+        // sem texto do turno: o telefone ou o link que a pessoa digitou na conversa também não é guardado
+        if (PARECE_DADO_PESSOAL.matcher(texto).find() || ValidadorDaResposta.temDadoEstranho(texto, "")) {
+            return "Não guarde e-mail, telefone, documento ou endereço de site.";
+        }
         String sem = normalizar(texto);
         if (TENTA_MUDAR_REGRAS.matcher(sem).find()) return "Esta preferência não é aceita: ela não pode mudar as regras do assistente.";
-        return SEPARADOR.splitAsStream(sem).anyMatch(nomesDeAlunos::contains)
+        return palavras(texto).anyMatch(nomesDeAlunos::contains)
                 ? "Esta preferência não é aceita: não escreva nome de aluno." : null;
     }
 
@@ -364,8 +370,17 @@ public class MemoriaDoAgente {
      */
     private Set<String> nomesDeAlunos() {
         return alunos.findAll().stream().filter(a -> !a.isAnonimizado()).map(Aluno::getNome).filter(Objects::nonNull)
-                .flatMap(n -> SEPARADOR.splitAsStream(normalizar(n)).filter(p -> !p.isEmpty() && !NAO_SAO_NOME.contains(p)).limit(1))
-                .filter(p -> p.length() > 2).collect(Collectors.toSet());
+                .flatMap(n -> primeiroNome(n).stream()).collect(Collectors.toSet());
+    }
+
+    /** As palavras do texto, sem acento nem caixa. */
+    public static Stream<String> palavras(String texto) {
+        return SEPARADOR.splitAsStream(normalizar(texto));
+    }
+
+    /** O primeiro nome que identifica o aluno: pula as palavras genéricas e o que tem menos de 3 letras. */
+    public static Optional<String> primeiroNome(String nome) {
+        return palavras(nome).filter(p -> !p.isEmpty() && !NAO_SAO_NOME.contains(p)).findFirst().filter(p -> p.length() > 2);
     }
 
     /** O mesmo combinado escrito com outra caixa ou acento: a chave da preferência e da sugestão. */

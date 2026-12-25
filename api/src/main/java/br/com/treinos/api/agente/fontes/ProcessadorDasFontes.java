@@ -327,11 +327,13 @@ public class ProcessadorDasFontes {
                                                                LimpezaDaFonte limpeza) {
         List<SugestoesDoAgente.DaFonte> r = new ArrayList<>();
         for (JsonNode x : lidas) {
-            String texto = x.path("texto").asString("").replaceAll("\\s+", " ").strip();
+            Map<String, Integer> ocultado = new LinkedHashMap<>();
+            // vale o texto já limpo (a limpeza também troca travessão por hífen); com algo ocultado, a sugestão não entra
+            String texto = limpeza.limpar(x.path("texto").asString(""), ocultado).replaceAll("\\s+", " ").strip();
             var secao = Arrays.stream(Secao.values()).filter(c -> c.name().equals(x.path("secao").asString(""))).findFirst();
             var parte = partes.stream().filter(t -> t.ordem == x.path("parte").asInt(0)).findFirst();
-            if (secao.isEmpty() || parte.isEmpty() || !texto.equals(curto(limpeza, texto, MemoriaDoAgente.TEXTO_MAXIMO))
-                    || LimpezaDaFonte.sobreHormonio(Buscas.semAcento(texto))) {
+            if (secao.isEmpty() || parte.isEmpty() || !ocultado.isEmpty() || texto.isEmpty() || texto.length() > MemoriaDoAgente.TEXTO_MAXIMO
+                    || ValidadorDaResposta.temDadoEstranho(texto, "") || LimpezaDaFonte.sobreHormonio(Buscas.semAcento(texto))) {
                 continue;
             }
             Integer pagina = parte.get().pagina;
