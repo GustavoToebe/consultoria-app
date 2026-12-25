@@ -78,6 +78,7 @@ function Provedor({ children }: { children: ReactNode }) {
   const [dispensado, setDispensado] = useState<string | null>(null);
   const [desfazendo, setDesfazendo] = useState<string | null>(null);
   const [foraDoEditor, setForaDoEditor] = useState<ReadonlySet<string>>(new Set());
+  const [combinadosGuardados, setCombinadosGuardados] = useState(0);
   const saldo = useCarregar(aberto ? 'agente-creditos' : null, () => saldoDoAgente());
   const daTela = useAlunoDaTela(aberto);
   const contexto = alunoEmFoco(conversa, daTela, escolhido, dispensado);
@@ -262,6 +263,11 @@ function Provedor({ children }: { children: ReactNode }) {
     if (nova.situacao === 'APLICADA') void mostrarNoEditor([nova]);
   };
 
+  const resolverCombinado: Agente['resolverCombinado'] = (mensagemId, situacao) => {
+    setMensagens((ms) => ms.map((m) => (m.id === mensagemId && m.combinado ? { ...m, combinado: { ...m.combinado, situacao } } : m)));
+    if (situacao === 'GUARDADO') setCombinadosGuardados((n) => n + 1);
+  };
+
   const desfazer = async (p: PropostaDoPlano) => {
     const id = p.alteracaoId;
     if (desfazendo || !id) return;
@@ -287,7 +293,7 @@ function Provedor({ children }: { children: ReactNode }) {
     contexto, tirarContexto, tirarApagaConversa: !!contexto && mensagens.length > 0, novaConversa,
     conversaId: conversa?.id ?? null, reabrirConversa, desligado,
     saldo: saldo.dados, erroDoSaldo: saldo.erro, relerSaldo: saldo.recarregar,
-    desfazendo, desfazer: (p) => void desfazer(p), mudarProposta, foraDoEditor,
+    desfazendo, desfazer: (p) => void desfazer(p), mudarProposta, foraDoEditor, resolverCombinado, combinadosGuardados,
   };
   return (
     <ContextoDoAgente.Provider value={valor}>

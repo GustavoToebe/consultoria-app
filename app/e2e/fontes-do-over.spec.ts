@@ -297,12 +297,11 @@ for (const largura of [390, 1280]) {
       await expect(cartao(page, 'Método de hipertrofia')).toBeVisible();
     });
 
-    test('Aparência do Over guarda o jeito de responder e as preferências, e o voltar traz as fontes', async ({ page }) => {
+    test('Aparência do Over guarda o jeito de responder, e o voltar traz as fontes', async ({ page }) => {
       await abrirFontes(page, { largura, rotas: servidor().rotas });
       await page.getByRole('button', { name: 'Aparência do Over' }).click();
       await expect(page).toHaveURL(/ver=aparencia/);
       await expect(page.getByRole('radio', { name: 'Direto' })).toBeChecked();
-      await expect(page.getByText('Nenhuma preferência ainda')).toBeVisible();
       await capturar(page, `fontes-aparencia-${largura}`);
       // Com alteração não salva, o voltar pergunta antes.
       await page.getByRole('radio', { name: 'Parceiro' }).click();

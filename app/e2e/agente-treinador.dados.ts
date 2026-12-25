@@ -9,7 +9,7 @@ export const PERMISSOES = [...PERMISSOES_TREINADOR, 'AGENTE_USAR', 'TREINO_LER',
 const PASTA_ID = 'f0000000-0000-4000-8000-0000000000a1';
 export const EDITOR = `/treinador/treinos/${PLANO_ID}/editar`;
 export const CONFIGURACAO = '/treinador/configuracoes/assistente-de-ia';
-/** O jeito de responder e as preferências, atrás do botão "Aparência do Over" da tela das fontes. */
+/** O jeito de responder, atrás do botão "Aparência do Over" do Assistente de IA. */
 export const APARENCIA = `${CONFIGURACAO}?ver=aparencia`;
 export const OVER: IdentidadeDoAgente = { nome: 'Over', estiloAvatar: 'ORBE', tom: 'DIRETO', temAvatarProprio: false, versao: null };
 export const SALDO: SaldoDoAgente = { franquiaMensal: 200, usadosNoCiclo: 70, disponivelMensal: 130, saldoAvulso: 50, disponivelTotal: 180, percentualDisponivel: 72, renovaEm: '2027-01-01' };
@@ -62,7 +62,8 @@ export async function abrir(page: Page, o: Opcoes) {
     [`POST /planos-treino/${PLANO_ID}/validar`]: { corpo: { erros: [], avisos: [] } },
     'GET /agente/configuracao': { corpo: OVER },
     'GET /agente/creditos': { corpo: SALDO },
-    'GET /agente/preferencias': { corpo: [] },
+    'GET /agente/como-eu-trabalho': { corpo: { secoes: [], total: 0, maximo: 100, comecoRapido: [] } },
+    'GET /agente/sugestoes': { corpo: { ativas: true, itens: [] } },
     'GET /agente/fontes': { corpo: [] },
     'POST /agente/conversas': { status: 201, corpo: { id: 'b0000000-0000-4000-8000-000000000001' } },
     'POST /agente/conversas/{id}/mensagens': { corpo: RESPOSTA },

@@ -33,6 +33,7 @@ import { chaveDoItem, useItensDaSessao } from '../plano/sessaoDaPasta';
 import { salvarItemDaPasta } from '../plano/usePlanoEditor';
 import { focarNaConversa, ID_DO_CAMPO, ID_DO_CORPO, useAcoesDoBalao, useAgente, useTamanhoDaConversa } from './agente';
 import { CartaoDaProposta } from './CartaoDaProposta';
+import { CartaoDoCombinado } from './CartaoDoCombinado';
 import { FolhaDaCitacao, FontesDaResposta } from './Citacoes';
 import { ComecoDaConversa } from './ComecoDaConversa';
 import { useFaixaDaConversa } from './FaixaDaConversa';
@@ -255,6 +256,7 @@ function Resposta({ mensagem: m }: { mensagem: MensagemNaTela }) {
         {m.citacoes?.length ? <FontesDaResposta citacoes={m.citacoes} aoAbrir={setCitacao} /> : null}
       </Fala>
       {m.proposta ? <CartaoDaProposta proposta={m.proposta} bloqueio={bloqueio(m.proposta.planoId)} /> : null}
+      {m.combinado ? <CartaoDoCombinado mensagemId={m.id} combinado={m.combinado} /> : null}
       {m.oferta ? (
         <Botao rotulo={`Continuar na conversa de ${m.oferta.aluno.nome}`} tipo="secundario" tamanho="pequeno" cheio={false}
           desabilitado={agente.enviando !== null || naoSalvos.length > 0} motivo={agente.enviando !== null ? ESPERE : naoSalvos.length ? 'Salve ou descarte o que você mudou no editor.' : undefined}

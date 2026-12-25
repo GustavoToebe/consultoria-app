@@ -4,25 +4,18 @@ import { alterarFonte, fontesDoAgente } from '../../../api/rotas';
 import type { FonteDoAgente } from '../../../api/tipos';
 import { emAndamento } from '../../../dominio/fontesDoAgente';
 import { useAviso } from '../../../ui/Aviso';
-import { codigoApi, textoDoErro } from '../../../ui/erros';
+import { textoDoErro } from '../../../ui/erros';
 import { useCarregar } from '../../../ui/useCarregar';
-import { useAgente } from '../agente';
+import { ehConflito, useDesligou } from '../agente';
 
 export const MUDOU_EM_OUTRO_LUGAR = 'Esta fonte mudou em outro lugar. Recarregamos para você conferir.';
-export const ehConflito = (e: unknown): boolean => codigoApi(e) === 'CONFLITO_EDICAO';
 /** O servidor olha a fila a cada 10 s. */
 const RELER_A_CADA = 5_000;
 
 /** As fontes da consultoria: a lista em dia enquanto o servidor lê, e o que se muda num toque (ligar, "Usar em"). */
 export function useFontes() {
-  const agente = useAgente();
   const { avisar } = useAviso();
-  /** Verdadeiro = o assistente foi desligado: quem chama não mostra mais nada, a área some. */
-  const desligou = (e: unknown): boolean => {
-    if (codigoApi(e) !== 'AGENTE_INDISPONIVEL') return false;
-    agente?.desligado();
-    return true;
-  };
+  const desligou = useDesligou();
   const carga = useCarregar('fontes-do-over', () => fontesDoAgente().catch((e: unknown) => { desligou(e); throw e; }));
   const { definir, recarregar } = carga;
 

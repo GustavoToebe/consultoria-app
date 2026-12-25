@@ -14,7 +14,8 @@ import { MensagemErro } from '../../../ui/Estados';
 import { separarErros } from '../../../ui/erros';
 import { Folha } from '../../../ui/Folha';
 import { ContadorDeCaracteres } from '../../dieta/ContadorDeCaracteres';
-import { corpoDaFonte, ehConflito } from './useFontes';
+import { ehConflito } from '../agente';
+import { corpoDaFonte } from './useFontes';
 
 const CONFLITO = 'Esta fonte mudou em outro lugar. O que você escreveu está aqui: confira e salve de novo.';
 

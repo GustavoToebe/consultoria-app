@@ -2812,10 +2812,47 @@ export interface IdentidadeDoAgente {
 }
 
 export type CategoriaDaPreferencia = 'TREINO' | 'DIETA' | 'APELIDO' | 'ESTILO';
+export type SecaoDoMetodo = 'DIVISAO' | 'VOLUME' | 'DESCANSO' | 'TECNICAS' | 'EXERCICIOS' | 'DIETA' | 'JEITO_DE_FALAR' | 'OUTROS';
+/** Um combinado do "Como eu trabalho", como `POST /agente/preferencias` o devolve. */
 export interface PreferenciaDoAgente {
   id: string;
   categoria: CategoriaDaPreferencia;
+  secao: SecaoDoMetodo;
   texto: string;
+}
+/** O que se manda para guardar um combinado: também é o cartão "Guardar isso?" da conversa. */
+export type CombinadoDoAgente = Pick<PreferenciaDoAgente, 'secao' | 'texto'>;
+/** Uma seção do "Como eu trabalho" (A3): um combinado por linha. */
+export interface TextoDaSecao {
+  secao: SecaoDoMetodo;
+  titulo: string;
+  texto: string;
+  /** Vai de volta ao salvar (409 `CONFLITO_EDICAO` se a seção mudou antes). */
+  versao: string;
+}
+/** Uma pergunta do Começo rápido: cada opção já é o combinado. */
+export interface PerguntaRapida {
+  secao: SecaoDoMetodo;
+  pergunta: string;
+  opcoes: string[];
+}
+export interface ComoEuTrabalho {
+  /** As oito, na ordem, mesmo as vazias. */
+  secoes: TextoDaSecao[];
+  total: number;
+  maximo: number;
+  comecoRapido: PerguntaRapida[];
+}
+/** "O que o Over percebeu": só vira combinado pelo aceite; a recusada não volta. */
+export interface SugestaoDoAgente extends CombinadoDoAgente {
+  id: string;
+  motivo: string;
+  origem: 'PLANOS' | 'AJUSTE' | 'RECUSA' | 'FONTE';
+}
+export interface SugestoesDoAgente {
+  ativas: boolean;
+  /** Vazia com as sugestões desligadas. */
+  itens: SugestaoDoAgente[];
 }
 
 export type TipoDaFonte = 'PDF' | 'DOCX' | 'PLANILHA' | 'TEXTO' | 'IMAGEM' | 'PDF_ESCANEADO';
@@ -2943,6 +2980,8 @@ export interface RespostaDoAgente {
   proposta: PropostaDoPlano | null;
   /** Só na conversa geral: o aluno citado, para a pessoa continuar na conversa dele. */
   alunoSugerido?: { id: string; nome: string } | null;
+  /** O cartão "Guardar isso?": nada foi gravado, e ele não volta numa conversa relida. */
+  combinado?: CombinadoDoAgente | null;
   creditos: Pick<SaldoDoAgente, 'disponivelTotal' | 'disponivelMensal' | 'saldoAvulso' | 'percentualDisponivel'> & { consumidos: number };
 }
 

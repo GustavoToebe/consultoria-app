@@ -89,7 +89,7 @@ for (const [largura, tema] of [[360, 'CLARO'], [390, 'CLARO'], [390, 'ESCURO'], 
 }
 
 for (const largura of [390, 1366]) {
-  for (const [de, caminho] of [['do editor', EDITOR], ['da própria tela Fontes', CONFIGURACAO]] as const) {
+  for (const [de, caminho] of [['do editor', EDITOR], ['da própria tela Fontes', CONFIGURACAO], ['da aba Como eu trabalho', `${CONFIGURACAO}?aba=trabalho`]] as const) {
     test(`"Abrir em Fontes" leva à fonte citada, ${de} (${largura} px)`, async ({ page }) => {
       const { api, p } = await perguntar(page, { largura, caminho });
       const carregamentos: string[] = [];

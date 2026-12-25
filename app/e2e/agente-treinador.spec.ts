@@ -1,6 +1,5 @@
 import { expect, test } from '@playwright/test';
 
-import type { PreferenciaDoAgente } from '../src/api/tipos';
 import { abrir, APARENCIA, APLICADA, botao, campo, capturar, CONFIGURACAO, doAgente, enviar, mensagem, OVER, painel, PERMISSOES, PROPOSTA, RESPOSTA, SALDO } from './agente-treinador.dados';
 import { erroApi, json, PERMISSOES_TREINADOR } from './api-falsa';
 import { ALUNO_ID } from './editor-inspetor.dados';
@@ -191,25 +190,16 @@ for (const largura of [390, 1280]) {
     });
 
     for (const tema of ['CLARO', 'ESCURO'] as const) {
-      test(`Configurações: jeito de responder e preferências (${tema.toLowerCase()})`, async ({ page }) => {
+      test(`Configurações: jeito de responder (${tema.toLowerCase()})`, async ({ page }) => {
         const permissoes = [...PERMISSOES, 'MARCA_ALTERAR'];
-        const lista: PreferenciaDoAgente[] = [];
         const api = await abrir(page, {
           largura, tema, permissoes, caminho: APARENCIA,
           rotas: {
-            'GET /agente/preferencias': (_p, r) => json(r, lista),
-            'POST /agente/preferencias': (p, r) => {
-              const corpo = p.corpo as Omit<PreferenciaDoAgente, 'id'>;
-              if (corpo.texto.includes('@')) { const e = erroApi(422, 'Confira.', 'AGENTE_INVALIDO', [{ field: 'texto', message: 'Não guarde contato nem dado de pessoa.' }]); return json(r, e.corpo, 422); }
-              lista.push({ id: `f${lista.length}`, ...corpo });
-              return json(r, lista.at(-1), 201);
-            },
-            'DELETE /agente/preferencias/{id}': (_p, r) => { lista.pop(); return r.fulfill({ status: 204 }); },
             'PUT /agente/configuracao': (p, r) => json(r, { ...OVER, ...(p.corpo as object), versao: 1 }),
           },
         });
         await expect(page.getByRole('heading', { level: 1, name: 'Aparência do Over' })).toBeVisible();
-        await expect(page.getByText('Nenhuma preferência ainda')).toBeVisible();
+        await expect(page.getByRole('radio', { name: 'Direto' })).toBeChecked();
         await capturar(page, `config-vazia-${largura}-${tema}`, true);
 
         // Ele se chama Over para todos: não há nome para trocar.
@@ -234,53 +224,18 @@ for (const largura of [390, 1280]) {
         await expect(page.getByRole('button', { name: 'Falar com o Over' })).toBeVisible();
         await expect(page.getByRole('button', { name: 'Salvar assistente' })).toHaveCount(0);
 
-        const folha = page.getByRole('dialog', { name: 'Nova preferência' });
-        // O exemplo só enche o formulário; nada é salvo sem a pessoa.
-        await page.getByRole('button', { name: /^Troque alimento só por outro do mesmo grupo/ }).click();
-        await expect(folha.getByRole('textbox', { name: 'Preferência' })).toHaveValue('Troque alimento só por outro do mesmo grupo');
-        await expect(folha.getByRole('radio', { name: 'Dieta' })).toBeChecked();
-        await folha.getByRole('button', { name: 'Cancelar' }).click();
-        await expect(folha).toHaveCount(0);
-        expect(lista).toEqual([]);
-
-        await page.getByRole('button', { name: 'Adicionar preferência' }).click();
-        await folha.getByRole('button', { name: 'Salvar preferência' }).click();
-        await expect(folha.getByText('Escreva a preferência.')).toBeVisible();
-        await folha.getByRole('textbox', { name: 'Preferência' }).fill('fale com ana@exemplo.test');
-        await folha.getByRole('button', { name: 'Salvar preferência' }).click();
-        await expect(folha.getByText('Não guarde contato nem dado de pessoa.')).toBeVisible();
-        await capturar(page, `config-folha-${largura}-${tema}`);
-        await folha.getByRole('textbox', { name: 'Preferência' }).fill('Uso 3 séries nos exercícios isolados');
-        await folha.getByRole('button', { name: 'Salvar preferência' }).click();
-        await expect(folha).toHaveCount(0);
-        await expect(page.getByText('Uso 3 séries nos exercícios isolados')).toBeVisible();
-        await capturar(page, `config-cheia-${largura}-${tema}`, true);
-
-        // Com o aviso na tela o balão sobe; quando ele some, o balão desce e podia engolir o clique no meio (mouse apertado no
-        // "⋯", solto no balão). Espera o aviso sair, rola até o "⋯" e só clica quando ele está livre.
-        await expect(page.getByRole('button', { name: 'Fechar aviso' })).toHaveCount(0);
-        const mais = page.getByRole('button', { name: /^Mais ações da preferência/ });
-        await expect.poll(() => mais.evaluate((e) => {
-          e.scrollIntoView({ block: 'center' });
-          const r = e.getBoundingClientRect();
-          return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
-        })).toBe(true);
-        await mais.click();
-        await page.getByRole('button', { name: /^Excluir/ }).click();
-        await page.getByRole('alertdialog').getByRole('button', { name: 'Excluir preferência' }).click();
-        await expect(page.getByText('Nenhuma preferência ainda')).toBeVisible();
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
         expect(await page.locator('body').innerText()).not.toMatch(/token/i);
         expect(api.errosDaPagina).toEqual([]);
       });
     }
 
-    test('Configurações sem MARCA_ALTERAR: só leitura; sem alterar treino nem dieta, sem as preferências', async ({ page }) => {
+    test('Configurações sem MARCA_ALTERAR: só leitura; sem alterar treino nem dieta, sem as abas', async ({ page }) => {
       const api = await abrir(page, { largura, permissoes: [...PERMISSOES_TREINADOR, 'AGENTE_USAR'], caminho: CONFIGURACAO });
       await expect(page.getByText('Para mudar o jeito de responder, peça a quem administra a consultoria.')).toBeVisible();
       await expect(page.getByRole('textbox', { name: 'Nome', exact: true })).toHaveCount(0);
-      await expect(page.getByRole('button', { name: 'Adicionar preferência' })).toHaveCount(0);
-      expect(api.pedidos.filter((p) => p.caminho === '/agente/preferencias')).toEqual([]);
+      await expect(page.getByRole('tab')).toHaveCount(0);
+      expect(api.pedidos.filter((p) => /como-eu-trabalho|sugestoes|fontes/.test(p.caminho))).toEqual([]);
       await capturar(page, `config-leitura-${largura}`);
     });
 
@@ -410,15 +365,4 @@ test('outro turno em andamento: diz o que o servidor disse e mantém o texto', a
   await enviar(page).click();
   await expect(page.getByText('Espere a resposta anterior chegar.')).toBeVisible();
   await expect(campo(page)).toHaveValue('Resuma o treino');
-});
-
-test('quem só vê as preferências não tem botão de criar nem de mudar, nem exemplo', async ({ page }) => {
-  let lista: PreferenciaDoAgente[] = [{ id: 'f1', categoria: 'TREINO', texto: '3 séries nos isolados' }];
-  await abrir(page, { largura: 390, caminho: APARENCIA, rotas: { 'GET /agente/preferencias': (_p, r) => json(r, lista) } });
-  await expect(page.getByText('3 séries nos isolados')).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Mais ações da preferência|^Adicionar preferência/ })).toHaveCount(0);
-  lista = [];
-  await page.reload();
-  await expect(page.getByText('Nenhuma preferência ainda')).toBeVisible();
-  await expect(page.getByRole('list', { name: 'Exemplos de preferência' })).toHaveCount(0);
 });

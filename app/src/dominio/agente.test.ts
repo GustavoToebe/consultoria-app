@@ -1,6 +1,6 @@
 import type { PropostaDoPlano, RespostaDoAgente, SaldoDoAgente } from '../api/tipos';
 import {
-  assistenteVisivel, buscarPreferencias, alunoEmFoco, alunoFixado, ALUNO_DA_CONVERSA, contextoDaRota, conversaRelida, creditosParaTela, erroDaPreferencia, falhaDoEnvio, gruposDePedidos, botoesDoGuia, ALUNO_DESTA_TELA,
+  assistenteVisivel, alunoEmFoco, alunoFixado, ALUNO_DA_CONVERSA, contextoDaRota, conversaRelida, creditosParaTela, falhaDoEnvio, gruposDePedidos, botoesDoGuia, ALUNO_DESTA_TELA,
   modoDaConversa, pedidoChegou, quandoDaConversa, respostaPendente, saldoDepoisDaResposta, situacaoDaProposta, SEM_RESPOSTA, trocaDaResposta,
   podeAlterarPreferencias, podeVerPreferencias, CONVERSA_INDISPONIVEL, PEDIDO_OCULTO, RESPOSTA_OCULTA, tituloDaConversa,
 } from './agente';
@@ -24,6 +24,18 @@ it('a oferta de continuar na conversa do aluno leva o pedido e sobrevive à rele
   expect(troca[1].oferta).toEqual({ aluno, pedido: 'Ajuste o treino' });
   const c = { id: 'c1', alunoContextoId: null, mensagens: troca.map((m) => ({ id: m.id, papel: m.papel, texto: m.texto, criadoEm: '2026-12-24T12:00:00Z', citacoes: [], proposta: null })) };
   expect(conversaRelida(c, troca)[1].oferta).toEqual(troca[1].oferta);
+});
+
+it('o cartão "Guardar isso?" e o que a pessoa decidiu sobrevivem à releitura', () => {
+  const combinado = { secao: 'VOLUME' as const, texto: '3 séries nos isolados' };
+  const troca = trocaDaResposta('Nos isolados são 3 séries', resposta({ combinado }));
+  expect(troca[0].combinado).toBeUndefined();
+  expect(troca[1].combinado).toEqual(combinado);
+  expect(trocaDaResposta('Oi', resposta({ combinado: null }))[1].combinado).toBeUndefined();
+  const c = { id: 'c1', alunoContextoId: null, mensagens: troca.map((m) => ({ id: m.id, papel: m.papel, texto: m.texto, criadoEm: '2026-12-24T12:00:00Z', citacoes: [], proposta: null })) };
+  const guardada = troca.map((m) => (m.combinado ? { ...m, combinado: { ...m.combinado, situacao: 'GUARDADO' as const } } : m));
+  expect(conversaRelida(c, guardada)[1].combinado).toEqual({ ...combinado, situacao: 'GUARDADO' });
+  expect(conversaRelida(c, [])[1].combinado).toBeUndefined();
 });
 
 it('aparece só com a chave e a permissão', () => {
@@ -189,12 +201,6 @@ it('a conversa flutua, vira coluna expandida e ocupa a tela onde não cabe', () 
   expect([modo(1280, false, 499), modo(1280, true, 499)]).toEqual(['folha', 'coluna']);
 });
 
-it('preferência: vazia e longa demais', () => {
-  expect(erroDaPreferencia('  ')).toBe('Escreva a preferência.');
-  expect(erroDaPreferencia('a'.repeat(241))).toContain('241');
-  expect(erroDaPreferencia('ok')).toBeNull();
-});
-
 it('falha do envio: desligado some, rede caída não repete, o resto diz o que houve', () => {
   expect(falhaDoEnvio({ status: 503, codigo: 'AGENTE_INDISPONIVEL' }, 'x')).toEqual({ tipo: 'desligado' });
   expect(falhaDoEnvio({ status: 0 }, 'x')).toEqual({ tipo: 'incerto' });
@@ -203,13 +209,6 @@ it('falha do envio: desligado some, rede caída não repete, o resto diz o que h
   expect(falhaDoEnvio({ status: 409, codigo: 'CREDITOS_IA_ESGOTADOS' }, 'x')).toMatchObject({ mensagem: 'Os créditos do assistente acabaram.', repetir: false });
   expect(falhaDoEnvio({ status: 429, codigo: null }, 'Muitas mensagens.')).toEqual({ tipo: 'erro', mensagem: 'Muitas mensagens.', repetir: true });
   expect(falhaDoEnvio({ status: 409, codigo: 'AGENTE_EM_ANDAMENTO' }, 'Espere a resposta.')).toEqual({ tipo: 'erro', mensagem: 'Espere a resposta.', repetir: true });
-});
-
-it('a busca das preferências olha o texto e o assunto, sem acento', () => {
-  const lista = [{ id: '1', categoria: 'TREINO' as const, texto: 'Uso 3 séries' }, { id: '2', categoria: 'DIETA' as const, texto: 'Sem lactose' }];
-  expect(buscarPreferencias(lista, 'SERIES').map((p) => p.id)).toEqual(['1']);
-  expect(buscarPreferencias(lista, 'dieta').map((p) => p.id)).toEqual(['2']);
-  expect(buscarPreferencias(lista, '')).toHaveLength(2);
 });
 
 describe('proposta de alteração', () => {

@@ -3734,15 +3734,26 @@ export const identidadeDoAgente = () =>
 export const salvarIdentidadeDoAgente = (corpo: Pick<import("./tipos").IdentidadeDoAgente, "tom">) =>
   requisicao<import("./tipos").IdentidadeDoAgente>("/agente/configuracao", { metodo: "PUT", corpo });
 
-/** TREINO_ALTERAR, DIETA_ALTERAR ou MARCA_ALTERAR. */
-export const preferenciasDoAgente = () =>
-  requisicao<import("./tipos").PreferenciaDoAgente[]>("/agente/preferencias");
-export const criarPreferenciaDoAgente = (corpo: Omit<import("./tipos").PreferenciaDoAgente, "id">) =>
+/** Um combinado do "Como eu trabalho" de cada vez (Começo rápido e "Guardar isso?"). MARCA_ALTERAR e AGENTE_USAR; o texto que já existe volta como está. */
+export const guardarCombinado = (corpo: import("./tipos").CombinadoDoAgente) =>
   requisicao<import("./tipos").PreferenciaDoAgente>("/agente/preferencias", { metodo: "POST", corpo });
-export const alterarPreferenciaDoAgente = (id: string, corpo: Omit<import("./tipos").PreferenciaDoAgente, "id">) =>
+export const trocarCombinado = (id: string, corpo: import("./tipos").CombinadoDoAgente) =>
   requisicao<import("./tipos").PreferenciaDoAgente>(`/agente/preferencias/${seg(id)}`, { metodo: "PUT", corpo });
-export const apagarPreferenciaDoAgente = (id: string) =>
-  requisicao<void>(`/agente/preferencias/${seg(id)}`, { metodo: "DELETE" });
+
+/** Como eu trabalho e O que o Over percebeu. Ver: TREINO_ALTERAR, DIETA_ALTERAR ou MARCA_ALTERAR; gravar: MARCA_ALTERAR e AGENTE_USAR. */
+export const comoEuTrabalho = () =>
+  requisicao<import("./tipos").ComoEuTrabalho>("/agente/como-eu-trabalho");
+export const salvarSecaoDoMetodo = (secao: import("./tipos").SecaoDoMetodo, corpo: Pick<import("./tipos").TextoDaSecao, "texto" | "versao">) =>
+  requisicao<import("./tipos").TextoDaSecao>(`/agente/como-eu-trabalho/${seg(secao)}`, { metodo: "PUT", corpo });
+export const sugestoesDoAgente = () =>
+  requisicao<import("./tipos").SugestoesDoAgente>("/agente/sugestoes");
+export const ligarSugestoesDoAgente = (ativas: boolean) =>
+  requisicao<import("./tipos").SugestoesDoAgente>("/agente/sugestoes/ativas", { metodo: "PUT", corpo: { ativas } });
+/** Sem `corpo`, guarda a sugestão como está; com ele, o que a pessoa editou. */
+export const aceitarSugestaoDoAgente = (id: string, corpo?: import("./tipos").CombinadoDoAgente) =>
+  requisicao<import("./tipos").SugestaoDoAgente>(`/agente/sugestoes/${seg(id)}/aceitar`, { metodo: "POST", corpo });
+export const recusarSugestaoDoAgente = (id: string) =>
+  requisicao<void>(`/agente/sugestoes/${seg(id)}/recusar`, { metodo: "POST" });
 
 /** Um PDF de 10 MB numa rede lenta de celular. */
 const LIMITE_DA_FONTE_MS = 180_000;
