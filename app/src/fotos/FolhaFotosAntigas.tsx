@@ -137,7 +137,11 @@ export function FolhaFotosAntigas({ alunoId, pesos, podeInformarPeso, aoFechar, 
     return arquivos.length > vagas ? { ...r, recusadas: [{ nome: null, motivo: `${vagas === 1 ? 'Só 1 coube' : `Só ${vagas} couberam`}: ${MOTIVO_DO_MAXIMO.toLowerCase()}` }, ...(r.recusadas ?? [])] } : r;
   });
   const escolher = () => {
-    if (Platform.OS === 'web') void escolherArquivosDeFoto().then((arquivos) => { if (arquivos.length) receberArquivos(arquivos); });
+    if (Platform.OS === 'web') {
+      setErros([]);
+      void escolherArquivosDeFoto().then((arquivos) => { if (arquivos.length) receberArquivos(arquivos); },
+        (e: unknown) => setErros([{ motivo: e instanceof FotoRecusada ? e.message : textoDoErro(e) }]));
+    }
     else void receber(() => escolherFotos('galeria', vagas, LIMITES));
   };
 

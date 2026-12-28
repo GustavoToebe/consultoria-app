@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 
 import { anexarArquivoDoAparelho } from '../../api/anexarArquivoDoAparelho';
 import { apagarTemporaria } from '../../aluno/atualizacao/fotos/fotosLocais';
-import { FotoRecusada, prepararFoto } from '../../aluno/atualizacao/fotos/prepararFoto';
+import { comSeletor, FotoRecusada, prepararFoto } from '../../aluno/atualizacao/fotos/prepararFoto';
 import {
   LIMITES_IMAGEM_EXERCICIO,
   problemaDoGif,
@@ -41,7 +41,7 @@ export interface ArquivoDeImagem {
 /** Abre a galeria e devolve a imagem pronta para enviar (`prepararImagemDoExercicio`). `null` se a pessoa desistiu. */
 export async function escolherImagemDoExercicio(): Promise<ImagemDoExercicioEscolhida | null> {
   // `quality: 1` e sem edição: no Android é o que mantém o GIF animado.
-  const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1, allowsMultipleSelection: false, allowsEditing: false, exif: false });
+  const r = await comSeletor(() => ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1, allowsMultipleSelection: false, allowsEditing: false, exif: false }));
   const asset = r.canceled ? undefined : r.assets[0];
   return asset ? prepararImagemDoExercicio(asset) : null;
 }

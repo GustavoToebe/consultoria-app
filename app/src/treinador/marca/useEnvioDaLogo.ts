@@ -6,6 +6,7 @@ import type { Marca } from '../../api/tipos';
 import { erroForaDoTeste } from '../../dominio/recursoForaDoTeste';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { textoDoErro } from '../../ui/erros';
+import { comSeletor, FotoRecusada } from '../../aluno/atualizacao/fotos/prepararFoto';
 import { anexarLogo, type LogoEscolhida } from './anexarLogo';
 
 export const LOGO_MAXIMO = 512 * 1024;
@@ -51,8 +52,10 @@ export function useEnvioDaLogo({ escura = false, aoEnviar, aoRemover }: { escura
     foraDoTeste,
     erros: erro ? [erro] : [],
     escolher: async () => {
-      const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1, allowsMultipleSelection: false });
-      if (r.canceled || !r.assets[0]) return;
+      setErro(null);
+      const r = await comSeletor(() => ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1, allowsMultipleSelection: false }))
+        .catch((e: unknown) => { setErro({ motivo: e instanceof FotoRecusada ? e.message : textoDoErro(e) }); return null; });
+      if (!r || r.canceled || !r.assets[0]) return;
       const a = r.assets[0];
       await enviar(a, a.mimeType ?? (a.uri.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg'), a.fileSize);
     },

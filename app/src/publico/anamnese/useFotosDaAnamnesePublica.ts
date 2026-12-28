@@ -61,7 +61,7 @@ export function useFotosDaAnamnesePublica({ codigo, habilitado, editavel, ler, a
     setOcupado(true);
     setErroDaFoto(null);
     try {
-      const { fotos, recusa } = await escolherFotos(origem, origem === 'galeria' ? vagas : 1);
+      const { fotos, recusa } = await escolherFotos(origem, origem === 'camera' ? 1 : vagas);
       for (const foto of fotos) {
         if (vagasDeFoto(idsDeFotos(ler()[perguntaId]).length, 0, teto) === 0) break;
         // Web: o JPEG já está em memória. Celular: os bytes do arquivo reduzido (no cache do app, fora da CSP da web).
@@ -73,7 +73,7 @@ export function useFotosDaAnamnesePublica({ codigo, habilitado, editavel, ler, a
       }
       if (recusa) setErroDaFoto({ perguntaId, texto: recusa });
     } catch (erro) {
-      if (erro instanceof FotoRecusada) setErroDaFoto({ perguntaId, texto: erro.message });
+      if (erro instanceof FotoRecusada) setErroDaFoto({ perguntaId, texto: erro.message, motivo: erro.motivo });
       else tratar(erro);
     } finally {
       setOcupado(false);
@@ -120,6 +120,7 @@ export function useFotosDaAnamnesePublica({ codigo, habilitado, editavel, ler, a
     anexar,
     remover,
     erroDaFoto,
+    semRascunho: true,
     carregarEnviada,
   };
   return { controle, limpar: () => blobs.current.clear() };

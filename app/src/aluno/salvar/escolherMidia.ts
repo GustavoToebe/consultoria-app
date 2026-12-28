@@ -7,7 +7,7 @@ import { type JanelaDeCorte, precisaCortar } from '../../dominio/cortarVideo';
 import { segundosDoVideo, type MidiaEscolhida } from '../../dominio/salvarTreino';
 import { novoUid } from '../../dominio/uid';
 import { apagarMidiaLocal } from '../../offline/arquivoDeMidia';
-import { escolherFotos, type OrigemDaFoto } from '../atualizacao/fotos/prepararFoto';
+import { comSeletor, escolherFotos, type OrigemDaFoto } from '../atualizacao/fotos/prepararFoto';
 
 /**
  * Seletores da mídia do treino. Foto: a mesma redução da atualização (JPEG ≤ 1 MB, sem EXIF; `prepararFoto`). Vídeo: só da
@@ -41,12 +41,12 @@ export interface VideoDaGaleria {
  * folha de corte (celular com o módulo `cortar-video`) e recusar (`problemaDaMidia`, caso da web).
  */
 export async function escolherVideoDaGaleria(): Promise<VideoDaGaleria | null> {
-  const r = await ImagePicker.launchImageLibraryAsync({
+  const r = await comSeletor(() => ImagePicker.launchImageLibraryAsync({
     mediaTypes: ['videos'],
     allowsMultipleSelection: false,
     videoExportPreset: ImagePicker.VideoExportPreset.LowQuality,
     videoQuality: ImagePicker.UIImagePickerControllerQualityType.Low,
-  });
+  }));
   const asset = r.canceled ? null : r.assets[0];
   if (!asset) return null;
   const web = Platform.OS === 'web';
