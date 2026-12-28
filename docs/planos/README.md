@@ -3,6 +3,7 @@
 Toda frente nova ganha um arquivo nesta pasta **antes do primeiro commit de código**. Aqui fica o que está aberto, o que
 foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 
+- [Versão do app e bloqueio do APK antigo](versao-do-app-e-bloqueio-de-apk.md) · Em andamento (branch `versao-do-app-e-bloqueio`; sobe desligado). A API sabe a versão de cada pessoa e o Gustavo pode aposentar o APK antigo em três níveis, começando por uma conta.
 - [Produtividade de desenvolvimento](produtividade-23-12.md) · Em andamento (branch `produtividade-23-12`). Fila de lotes, um teste pesado por vez, export único e e2e mais rápido, back em grupos e regressão rápida com API real.
 - [Criar na montagem](criar-na-montagem.md) — formulários rápidos nos seletores de treino e dieta.
 - [Outras datas sem dia fixo](outras-datas-sem-dia-fixo.md) — aluno registra/retoma treino em outra data também em divisão sem dia fixo.

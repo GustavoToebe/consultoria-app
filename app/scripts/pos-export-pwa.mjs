@@ -18,15 +18,21 @@ const ICONES_CANDIDATOS = [
 
 const PLACEHOLDER_VERSAO = '__OVERTRAINING_SW_VERSION__';
 const REGEX_PRECACHE = /\/\*__OVERTRAINING_PRECACHE__\*\/\s*\[[\s\S]*?\];/;
-const REGEX_META_VERSAO = /\s*<meta name="overtraining-version"[^>]*>/g;
+const REGEX_META_VERSAO = /\s*<meta name="overtraining-(?:version|build)"[^>]*>/g;
 
-/** Tira a meta de versão (se o script já passou) e põe a nova antes de </head>. */
-export function injetarMetaDeVersao(indexHtml, versao) {
+/** Número que cresce a cada publicação (`AAAAMMDDHHmm` em UTC): o app o manda à API. O hash continua sendo a identidade do build. */
+export const numeroDoBuild = (agora) => agora.toISOString().replace(/\D/g, '').slice(0, 12);
+
+/** Tira as metas (se o script já passou) e põe as novas antes de </head>. */
+export function injetarMetaDeVersao(indexHtml, versao, build = numeroDoBuild(new Date())) {
   const limpo = indexHtml.replace(REGEX_META_VERSAO, '');
   if (!limpo.includes('</head>')) {
     throw new Error('index.html sem </head>: não dá para pôr a meta de versão');
   }
-  return limpo.replace('</head>', `  <meta name="overtraining-version" content="${versao}" />\n  </head>`);
+  return limpo.replace(
+    '</head>',
+    `  <meta name="overtraining-version" content="${versao}" />\n    <meta name="overtraining-build" content="${build}" />\n  </head>`,
+  );
 }
 
 function normalizarCaminhoPublico(caminhoBruto) {
@@ -114,7 +120,7 @@ export function carimbarServiceWorker(distDir) {
     throw new Error(`Arquivo não encontrado: ${caminhoSw}`);
   }
 
-  // A versão sai do HTML sem a meta (senão dependeria de si mesma e mudaria ao rodar de novo).
+  // A versão sai do HTML sem as metas (senão dependeria de si mesma e mudaria ao rodar de novo).
   const indexHtml = readFileSync(caminhoIndex, 'utf8').replace(REGEX_META_VERSAO, '');
   const swOriginal = readFileSync(caminhoSw, 'utf8');
 

@@ -1,0 +1,74 @@
+# Versão do app e bloqueio do APK antigo
+
+Situação: Em andamento · Onde: branch `versao-do-app-e-bloqueio` · Atualizado: 28/12/2026
+
+## Objetivo
+Saber que versão cada pessoa usa e poder aposentar o APK antigo do Android sem perder treino guardado no aparelho. Sobe **desligado**.
+
+## Decisões
+| # | Decisão | Valor | Quem decidiu |
+| --- | --- | --- | --- |
+| D1 | Níveis | AVISO, BLOQUEIO e TOTAL; só o Gustavo liga | Gustavo, 28/12 |
+| D2 | Quem é atingido | Só Android nativo sem versão ou abaixo da mínima. Sem versão, exige user agent `okhttp/` ou `Dalvik/`; na dúvida, não atinge | Gustavo (regra), executor (critério) |
+| D3 | Onde se configura | Variável de ambiente, como `TREINOS_DESKTOP_VERSAO_MINIMA`. Vazia ou inválida desliga e a API sobe | Executor (mecanismo já usado) |
+| D4 | Alcance | `TREINOS_ANDROID_BLOQUEIO_PARA`: vazio = ninguém, e-mail = uma conta, `todos` | Gustavo (testar em uma conta), executor (e-mail) |
+| D5 | Número que cresce | `AAAAMMDDHHmm` em UTC: na web, a hora do export; no celular, a data da atualização em execução (embutida ou pelo ar) | Executor |
+| D6 | Registro | Tabela `versao_do_app`, uma linha por usuário e tipo, no máximo uma gravação a cada 12 h por versão e instância; sai na anonimização e entra na exportação | Gustavo (sem gravar a cada chamada) |
+| D7 | Push do AVISO | Segunda chave, `TREINOS_ANDROID_AVISO_PUSH`; não sai sem o ok do Gustavo | Gustavo, 28/12 |
+
+## Contrato
+- Cabeçalho `X-Treinos-Versao: tipo/AAAAMMDDHHmm[/runtime]` (`web`, `android`, `ios`). O computador já traz a versão no user agent. `X-Treinos-Cliente` não muda.
+- Sessão recusada: 403 `ACESSO_BLOQUEADO` com a mensagem. Rota recusada: 403 `APP_DESATUALIZADO`. Nunca 401, 404 ou 5xx (o app antigo renovaria a sessão, apagaria registro ou repetiria sem parar).
+- `GET /publico/configuracao` ganha `androidApkUrl`, só quando configurado.
+- Rotas abertas no BLOQUEIO: `VersaoDoAppInterceptor.PARA_ENVIAR` (abrir a conta, termos, envio do que está no aparelho, formulário já começado e token de push).
+
+| | AVISO | BLOQUEIO | TOTAL |
+| --- | --- | --- | --- |
+| Entrar (senha, código, convite, cadastro) | sim | não | não |
+| Renovar a sessão | sim | sim | não |
+| Enviar o que está no aparelho | sim | sim | só até o acesso atual vencer (15 min) |
+| Ler telas | sim | não | não |
+
+## Como ligar
+No `consultoria.env` da VPS, e depois, em `central-api-back`, `deploy/recriar.sh consultoria api`:
+
+```
+TREINOS_ANDROID_VERSAO_MINIMA=202612281757
+TREINOS_ANDROID_BLOQUEIO_PARA=<e-mail da conta de teste, depois todos>
+TREINOS_ANDROID_BLOQUEIO=AVISO
+```
+
+Trocar `AVISO` por `BLOQUEIO` ou `TOTAL` sobe o nível; apagar a linha desliga. `TREINOS_ANDROID_APK_URL` troca o destino das mensagens para o APK novo e faz a web oferecê-lo. A subida registra no log o nível, a mínima e o alcance, sem o e-mail. O e-mail vale para todas as contas dele, em qualquer consultoria.
+
+A versão é a do código em execução, não a do APK: um APK antigo que receba atualização pelo ar passa a mandar um número novo e deixa de contar como antigo. Para aposentar o binário, olhar a coluna `runtime` e não publicar atualização para aquela runtime. Cada pessoa recebe o push do AVISO uma vez só, mesmo que a mínima suba depois.
+
+## Quantos Androids antigos existem (só leitura, só contagens)
+
+```sql
+-- Antes do deploy: todo Android do app é antigo. Pessoas com push de Android registrado e pessoas que entraram pelo app.
+select count(distinct usuario_id) as pessoas, count(*) as aparelhos from push_token where plataforma = 'ANDROID';
+select count(distinct usuario_id) from auditoria where user_agent like 'okhttp/%' or user_agent like 'Dalvik/%';
+-- Depois do deploy (quem abriu o app desde então); a segunda é quem receberia o push.
+select tipo, versao is null as antigo, count(*) from versao_do_app group by 1, 2 order by 1, 2;
+select count(distinct v.usuario_id) as pessoas, count(*) as aparelhos from versao_do_app v
+  join push_token t on t.consultoria_id = v.consultoria_id and t.usuario_id = v.usuario_id and t.plataforma = 'ANDROID'
+ where v.tipo = 'ANDROID' and v.avisado_em is null and v.versao is null;
+```
+
+## O que acontece com a fila do APK antigo
+- Recusar a renovação encerra a sessão no aparelho. Séries, mobilidade, conclusões e água ainda não enviadas ficam guardadas por **30 dias** e só saem quando a **mesma pessoa** entra de novo **no app**. Notas, fotos e vídeos do treino, fotos da atualização, placas, rascunhos e o que já tinha falhado saem na hora.
+- Por isso o TOTAL perde dados de quem ainda tem fila, e o BLOQUEIO perde a de quem já está sem sessão (o refresh vale 30 dias): essa pessoa não consegue mais entrar no app para enviar. Saída: instalar um APK novo por cima dentro dos 30 dias, ou baixar o nível.
+- Ordem recomendada: AVISO, esperar a contagem cair, BLOQUEIO por pelo menos 30 dias, e TOTAL só com APK novo para oferecer.
+
+## Passos
+- [ ] 1. API, app e testes — commit/run: —
+- [ ] 2. Testar na conta de teste com um APK antigo de verdade (Gustavo)
+- [ ] 3. Ok do Gustavo para o push do AVISO
+- [ ] 4. BLOQUEIO para todos
+
+## Fora do escopo
+- Tela de versões no painel: a contagem é por SQL.
+- Mostrar "Atualize" dentro do APK antigo: ele não tem essa tela; a mensagem aparece no erro.
+
+## O que ficou para trás
+- Conferir o user agent `okhttp/` num APK antigo de verdade antes de ligar (passo 2).
