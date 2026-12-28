@@ -60,6 +60,33 @@ export function vizinhasDaPagina(atual: number, total: number): number[] {
   return [inicio, inicio + 1, inicio + 2].filter((i) => i !== atual && i < total);
 }
 
+// ---- Páginas sendo escritas ----
+
+export const VAO_DA_ESCRITA = 16;
+/** A linha do número embaixo de cada página. */
+export const ALTURA_DO_NUMERO = 28;
+const PAGINA_MINIMA = 132;
+
+/**
+ * As páginas que o Over está escrevendo, todas à vista: as colunas que deixam a página maior sem passar da altura da janela; no
+ * celular, duas por linha, e a tela rola. `proporcao` é largura ÷ altura.
+ */
+export function gradeDaEscrita({ largura, altura, total, proporcao }: { largura: number; altura: number; total: number; proporcao: number }): { colunas: number; pagina: number } {
+  const pelaLargura = (colunas: number) => (largura - (colunas - 1) * VAO_DA_ESCRITA) / colunas;
+  if (largura < 480) {
+    const colunas = Math.min(2, total);
+    return { colunas, pagina: Math.floor(Math.min(pelaLargura(colunas), 280)) };
+  }
+  let melhor = { colunas: 1, pagina: 0 };
+  for (let colunas = 1; colunas <= total; colunas++) {
+    const linhas = Math.ceil(total / colunas);
+    const pelaAltura = ((altura - (linhas - 1) * VAO_DA_ESCRITA) / linhas - ALTURA_DO_NUMERO) * proporcao;
+    const pagina = Math.floor(Math.min(pelaLargura(colunas), pelaAltura));
+    if (pagina > melhor.pagina) melhor = { colunas, pagina };
+  }
+  return { colunas: melhor.colunas, pagina: Math.max(PAGINA_MINIMA, melhor.pagina) };
+}
+
 // ---- Lista ----
 
 export const VAO_DAS_CAPAS = 16;

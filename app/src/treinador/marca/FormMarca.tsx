@@ -1,15 +1,13 @@
-import * as ImagePicker from 'expo-image-picker';
 import { Check, ImagePlus, Trash2 } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import { consultoria as buscarConsultoria, enviarLogo, removerLogo } from '../../api/rotas';
+import { consultoria as buscarConsultoria } from '../../api/rotas';
 import type { ConsultoriaResponse, Fonte, Marca, Tema } from '../../api/tipos';
 import { avaliarMarca, avisoDeMarcaPertoDeStatus, paletaDaCor, PALETAS } from '../../dominio/paletas';
 import { remetenteDosEmails } from '../../dominio/previaDaMarca';
-import { erroForaDoTeste, MENSAGEM_FORA_DO_TESTE } from '../../dominio/recursoForaDoTeste';
+import { MENSAGEM_FORA_DO_TESTE } from '../../dominio/recursoForaDoTeste';
 import { mostrarViaOvertraining } from '../../dominio/viaOvertraining';
-import { useSessao } from '../../sessao/SessaoProvider';
 import { useFamiliaCarregada } from '../../tema/fontesDaMarca';
 import { useTema } from '../../tema/TemaProvider';
 import { CODIGOS_PALETAS_VISIVEIS, espaco, fontes, PALETAS as PALETAS_DO_TEMA, RAIO, RAIO_CONTROLE, textoSobre, type Cores } from '../../tema/tokens';
@@ -29,17 +27,17 @@ import { FAMILIAS } from '../../ui/MarcaTitulo';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
-import { anexarLogo, type LogoEscolhida } from './anexarLogo';
 import { LogoNosFundos } from './LogoNosFundos';
+import { LogoParaFundoEscuro } from './LogoParaFundoEscuro';
 import { colunasDaMarca } from '../../dominio/arranjoDaMarca';
 import type { CartaoDoFormulario } from './CartoesDoFormulario';
 import { ComPrevia } from './ComPrevia';
 import { GradeDeAmostras, OpcaoDeAmostra } from './GradeDeAmostras';
 import { PreviaDaMarca } from './PreviaDaMarca';
 import { RodapeDeSalvar } from './RodapeDeSalvar';
+import { LOGO_MAXIMO, useEnvioDaLogo } from './useEnvioDaLogo';
 import { useSalvarConsultoria } from './useSalvarConsultoria';
 
-const LOGO_MAXIMO = 512 * 1024;
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 /** Bolinha da cor e miniatura do tema. */
 const BOLINHA = 40;
@@ -80,7 +78,6 @@ interface Props {
  * com os valores gravados (`useSalvarConsultoria`).
  */
 export function FormMarca({ consultoria, aoSalvar, aoConflito }: Props) {
-  const { atualizarMarca, emTeste } = useSessao();
   const { cores } = useTema();
   const { avisar } = useAviso();
   const inicial = consultoria.marca;
@@ -92,16 +89,23 @@ export function FormMarca({ consultoria, aoSalvar, aoConflito }: Props) {
   const [fonte, setFonte] = useState<Fonte>(inicial.fonteTitulo);
   const [tema, setTema] = useState<Tema>(inicial.temaPadrao);
   const [logoUrl, setLogoUrl] = useState(inicial.logoUrl);
+  const [logoEscuraUrl, setLogoEscuraUrl] = useState(inicial.logoEscuraUrl ?? null);
   // D8: ausente na resposta = ligado (o padrão da consultoria).
   const viaInicial = mostrarViaOvertraining(inicial);
   const [via, setVia] = useState(viaInicial);
-  const [enviando, setEnviando] = useState(false);
   const [confirmarRemocao, setConfirmarRemocao] = useState(false);
-  // Erro da logo fica no próprio campo (guia de 11/11, pág. 16): a prévia segue com a logo que valia.
-  const [erroLogo, setErroLogo] = useState<{ nome?: string | null; motivo: string } | null>(null);
-  // Teste grátis: enviar ou trocar a logo fica para depois da assinatura (o `/eu` avisa antes; o 403 da API também). Remover segue.
-  const [recusadaNoTeste, setRecusadaNoTeste] = useState(false);
-  const logoForaDoTeste = emTeste || recusadaNoTeste;
+  const logo = useEnvioDaLogo({
+    aoEnviar: (marca) => {
+      setLogoUrl(marca.logoUrl);
+      // A logo já está salva: o aviso vem antes de reler a consultoria, que pode falhar sem desfazer o envio.
+      avisar('Logo enviada.', 'sucesso');
+      buscarConsultoria().then(aoSalvar, () => undefined);
+    },
+    aoRemover: () => {
+      setLogoUrl(null);
+      avisar('Logo removida. O nome da consultoria aparece no lugar.', 'sucesso');
+    },
+  });
   const { salvar, salvando, erro, campos } = useSalvarConsultoria({
     consultoria, aoSalvar, aoConflito, sucesso: 'Marca salva. Os alunos veem a nova marca ao abrir o app.',
   });
@@ -119,85 +123,37 @@ export function FormMarca({ consultoria, aoSalvar, aoConflito }: Props) {
   const paletaAtual = paletaDaCor(cor);
   const nomeNaFonte = nome.trim() || inicial.nome;
 
-  // Galeria e arquivo solto sobre a prévia (web) passam pelas mesmas conferências antes de enviar.
-  const enviarLogoEscolhida = async (logo: LogoEscolhida, tipo: string, tamanho: number | null | undefined) => {
-    setErroLogo(null);
-    if (tipo !== 'image/png' && tipo !== 'image/jpeg') {
-      setErroLogo({ nome: logo.fileName, motivo: 'A logo precisa ser PNG ou JPEG.' });
-      return;
-    }
-    if (tamanho && tamanho > LOGO_MAXIMO) {
-      setErroLogo({ nome: logo.fileName, motivo: 'A logo pode ter no máximo 512 KB.' });
-      return;
-    }
-    const dados = new FormData();
-    setEnviando(true);
-    try {
-      await anexarLogo(dados, logo, tipo);
-      const marca = await enviarLogo(dados);
-      setLogoUrl(marca.logoUrl);
-      atualizarMarca(marca);
-      // A logo já está salva: o aviso vem antes de reler a consultoria, que pode falhar sem desfazer o envio.
-      avisar('Logo enviada.', 'sucesso');
-      buscarConsultoria().then(aoSalvar, () => undefined);
-    } catch (e) {
-      if (erroForaDoTeste(e)) setRecusadaNoTeste(true);
-      else setErroLogo({ nome: logo.fileName, motivo: textoDoErro(e) });
-    } finally {
-      setEnviando(false);
-    }
-  };
-
-  const escolherLogo = async () => {
-    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1, allowsMultipleSelection: false });
-    if (r.canceled || !r.assets[0]) return;
-    const a = r.assets[0];
-    await enviarLogoEscolhida(a, a.mimeType ?? (a.uri.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg'), a.fileSize);
-  };
-
-  const soltarLogo = (arquivo: File) => {
-    if (enviando || logoForaDoTeste) return;
-    void enviarLogoEscolhida({ uri: '', fileName: arquivo.name, file: arquivo }, arquivo.type, arquivo.size);
-  };
-
-  const tirarLogo = () => {
-    setConfirmarRemocao(false);
-    setErroLogo(null);
-    removerLogo().then(
-      (marca) => {
-        setLogoUrl(null);
-        atualizarMarca(marca);
-        avisar('Logo removida. O nome da consultoria aparece no lugar.', 'sucesso');
-      },
-      (e: unknown) => setErroLogo({ motivo: textoDoErro(e) }),
-    );
-  };
-
-  const errosDaLogo = erroLogo ? [erroLogo] : [];
   // `peso`: a altura aproximada de cada cartão (em dezenas de px), que decide a coluna dele nas duas colunas da tela larga.
   const cartoes: CartaoDoFormulario[] = [
-    { chave: 'identidade', peso: logoUrl ? 29 : 42, conteudo: (
+    { chave: 'identidade', peso: logoUrl ? 34 : 42, conteudo: (
       <Cartao style={estilos.estica} titulo="Identidade" descricao="Nome e logo que os alunos veem no topo do app.">
         <Campo rotulo="Nome da consultoria" valor={nome} aoMudar={setNome} erro={campos.nome} maxLength={120} />
         {/* 15/12: a prévia da logo nos dois fundos (sem logo, o nome na fonte escolhida), os botões e a dica embaixo deles. */}
         <View role="group" aria-label="Logo" style={estilos.logo}>
           <Texto variante="rotulo" cor={cores.texto}>Logo</Texto>
           <View style={estilos.corpoDaLogo}>
-          <LogoNosFundos marca={previa} aoSoltarArquivo={logoForaDoTeste ? undefined : soltarLogo} />
-          {logoForaDoTeste ? <AvisoForaDoTeste /> : null}
+          <LogoNosFundos marca={previa} aoSoltarArquivo={logo.foraDoTeste ? undefined : logo.soltar} />
+          {logo.foraDoTeste ? <AvisoForaDoTeste /> : null}
           {logoUrl ? <>
             <View style={estilos.botoes}>
-              <Botao rotulo="Trocar logo" tipo="secundario" Icone={ImagePlus} carregando={enviando} desabilitado={logoForaDoTeste} motivo={logoForaDoTeste ? MENSAGEM_FORA_DO_TESTE : undefined} aoTocar={() => void escolherLogo()} />
+              <Botao rotulo="Trocar logo" tipo="secundario" Icone={ImagePlus} carregando={logo.enviando} desabilitado={logo.foraDoTeste} motivo={logo.foraDoTeste ? MENSAGEM_FORA_DO_TESTE : undefined} aoTocar={() => void logo.escolher()} />
               <Botao rotulo="Remover logo" tipo="perigo" Icone={Trash2} aoTocar={() => setConfirmarRemocao(true)} />
             </View>
             <Texto variante="suave">PNG ou JPEG de até 512 KB{Platform.OS === 'web' ? '; dá para soltar o arquivo na prévia' : ''}. Com logo, ela aparece no lugar do nome.</Texto>
-            <ErrosDoEnvio erros={errosDaLogo} />
+            <ErrosDoEnvio erros={logo.erros} />
           </> : (
             <AreaDeEnvio testID="area-da-logo" Icone={ImagePlus} oQue="a logo" botao="Enviar logo" formatos="PNG ou JPEG" limite={`até ${LOGO_MAXIMO / 1024} KB`}
-              aoEscolher={() => void escolherLogo()} aoSoltar={([solto]) => soltarLogo(solto)} carregando={enviando} desabilitada={logoForaDoTeste} motivo={MENSAGEM_FORA_DO_TESTE} erros={errosDaLogo}>
+              aoEscolher={() => void logo.escolher()} aoSoltar={([solto]) => logo.soltar(solto)} carregando={logo.enviando} desabilitada={logo.foraDoTeste} motivo={MENSAGEM_FORA_DO_TESTE} erros={logo.erros}>
               <Texto variante="pequeno">Com logo, ela aparece no lugar do nome.</Texto>
             </AreaDeEnvio>
           )}
+          {/* Sem a principal não há o que substituir; a que já foi enviada continua à vista para poder sair. */}
+          {logoUrl || logoEscuraUrl ? (
+            <LogoParaFundoEscuro url={logoEscuraUrl} aoMudar={(url) => {
+              setLogoEscuraUrl(url);
+              buscarConsultoria().then(aoSalvar, () => undefined);
+            }} />
+          ) : null}
           </View>
         </View>
       </Cartao>
@@ -300,7 +256,7 @@ export function FormMarca({ consultoria, aoSalvar, aoConflito }: Props) {
         mensagem="O nome da consultoria volta a aparecer no lugar da logo."
         rotuloConfirmar="Remover logo"
         perigo
-        aoConfirmar={tirarLogo}
+        aoConfirmar={() => { setConfirmarRemocao(false); logo.remover(); }}
         aoCancelar={() => setConfirmarRemocao(false)}
       />
     </>

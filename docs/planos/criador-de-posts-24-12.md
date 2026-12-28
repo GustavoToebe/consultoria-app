@@ -27,6 +27,13 @@ cabeçalho do script. O que o B1 ainda precisa: estilo e tipo de página no docu
 interpretadores), campos novos (itens, duas colunas, hashtags), o que o desenho ainda não diz (alinhamento, segundo logo) e as letras
 que cada estilo fixa.
 
+Base do B1 (24/12, branch `posts-estilos`, sem commit): estilo, tipo de página, campos novos, hashtags, alinhamento, lista, colunas,
+autor do "Post de texto" e segunda logo (V370) já existem no documento, na API e nos dois interpretadores.
+
+B1, desenho e telas (24/12, mesma branch, sem commit): `IMPACTO`, `ELEGANTE`, `MODERNO` e `TEXTO` desenhados no JSON para os sete tipos e os
+três formatos; duas letras novas só dos posts (Geist 400 e Playfair Display 500); no editor, estilo com miniaturas, tipo da página, itens,
+colunas, quem assina, hashtags e tamanho da marca; em Marca, a segunda logo. Falta o Gustavo aprovar o visual pelas folhas de amostra.
+
 ## Primeiro item: o post não nasce no clique (antes do layout)
 Hoje "Novo post" e "Usar sugestão" gravam no servidor no clique; entrar e sair deixa um post vazio na lista.
 - O post nasce só na memória. Vai ao servidor em Salvar, ao enviar imagem, ao gerar com o Over ou ao baixar.
@@ -72,7 +79,7 @@ Adaptações (aprovadas em 24/12):
 - Celular: miniaturas deitadas embaixo da prévia; capas em 2 colunas.
 - 2560 e 3440: os painéis lado a lado ficam, de 400 a 480 px cada, sem esticar campo. A sobra é da prévia, que mostra a página atual e as
   vizinhas. A prévia é sempre o maior elemento.
-- Temas de hoje (passo 3): a grade mostra capa e título; o toque abre resumo, fonte, data e "Criar".
+- Temas de hoje (passo 3): a grade mostra categoria e título; o toque abre resumo, fonte, data e "Criar".
 
 ## Telas
 1. **Lista de posts:** o "+ Novo" abre "Criar com o Over" ou "Em branco"; a faixa de cima vira "Temas de hoje".
@@ -102,10 +109,18 @@ Adaptações (aprovadas em 24/12):
 - Não copia trecho longo de fonte (o servidor recusa sequência longa igual à da fonte).
 - Mantidos: chave que não cobra duas vezes, devolução em falha, bloqueio de nome de aluno e de contato.
 
+Feito no servidor (24/12, branch `posts-gerar`, sem commit): rotas, fluxo, V380, revisão e bloqueio no download (contrato em `docs/regras`). "Sem ideia?" fica na tela, com perguntas fixas, sem custo. As fontes entram quando existirem.
+
+Feito na tela (24/12, mesma branch, sem commit): "Criar com o Over" num passo só, andamento página a página, "Refazer", números e saúde em destaque, "Conferi o texto" antes de baixar e de copiar a legenda, e a Ajuda. Pedido aceito conta como post guardado: sair não pergunta. A faixa da lista continua "Sugestões de hoje"; o nome "Temas de hoje" entra com o B3.
+
 ## B3. Temas de hoje
 - Rotina diária, uma para todos, com a busca na web da API do provedor, sem dado nenhum de consultoria. Até 6 buscas por dia; Instagram e TikTok bloqueados.
 - Até 8 temas: título, resumo, categoria, link e data. Sem "em alta" ou "viral" sem número da fonte. Filtro de hormônio, promessa e conteúdo impróprio. Texto da web é dado.
 - Falhou ou veio vazio: as sugestões fixas de hoje, como "Sugestões".
+
+Feito no servidor (25/12, branch `posts-temas`, sem commit): rotina, filtro, V381 e `GET /posts/temas` (detalhe em `docs/regras`). A tabela ficou com uma linha por dia (`temas` em jsonb), que também é a trava de uma busca por dia. "Em alta" e "viral" caem sempre: não há como conferir o número na fonte.
+
+Feito na tela (25/12, mesma branch, sem commit): a faixa "Temas de hoje" com categoria e título (sem capa), a folha com resumo, fonte, data e Criar, a troca para "Sugestões" sem temas ou com erro, e a Ajuda.
 
 ## Limites
 10 páginas, 5 hashtags, 3 formatos, 100 rascunhos, 30 imagens por post (os de hoje). Temas guardados por 14 dias.
