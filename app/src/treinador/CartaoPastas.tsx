@@ -12,7 +12,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { ListaEmColunas, MINIMO_DA_COLUNA_COM_ACOES } from './ListaEmColunas';
 import { atualizacaoDoAluno, atualizacoesDoAluno, excluirPasta, finalizarPasta, reabrirPasta, salvarPastaComoModelo, atualizarPasta, criarPasta, listarPastas, pastaVigenteDoAluno, pesosDoAluno, pesoSugeridoDaPasta, replicarPasta } from '../api/rotas';
 import type { Atualizacao, PastaResumo, PlanoResumo, Receita, TipoPlano } from '../api/tipos';
-import { atualizacaoDaPasta, caminhoAtualizacaoTreinador, statusAtualizacaoTreinador } from '../dominio/atualizacao';
+import { atualizacaoDaPasta, caminhoAtualizacaoTreinador, envioAntesDeMudarAsDatas, statusAtualizacaoTreinador } from '../dominio/atualizacao';
 import { NOTAS_DA_RENOVACAO, PASSOS_DA_RENOVACAO, TEXTO_DA_ORDEM_DA_RENOVACAO, TITULO_DO_FECHAR_O_PERIODO, TITULO_ORDEM_DA_RENOVACAO } from '../dominio/ordemDaRenovacao';
 import { pesoDoDia } from '../dominio/blocosDeFotos';
 import { corpoDaFinalizacao, dataDoPesoDaAtualizacao, dataInicialDoPeso, notaDoPesoJaRegistrado, pesoDaAtualizacao, pesoSugeridoSemEdicao, substituiPesoDaAtualizacao, sugestaoParaPreencher, textoDoPesoDaAtualizacao } from '../dominio/pesoNaFinalizacao';
@@ -22,7 +22,7 @@ import { rotuloAbrirFicha } from '../dominio/planoDoAluno';
 import { dataDaTelaNaFaixa } from '../dominio/datasValidas';
 import { dataParaTela, hojeIso, numeroParaTela } from '../dominio/formatos';
 import { pesoComCasas } from '../dominio/variacaoDoPeso';
-import { periodoCurto } from '../dominio/datasRelativas';
+import { dataSemAnoCorrente, periodoCurto } from '../dominio/datasRelativas';
 import { periodoDaFolhaDaPasta, rotuloDoNovoPlano, situacaoDaPasta, tituloDaFolhaDaPasta } from '../dominio/folhaDaPasta';
 import { prazoDaPasta, precisaRenovar, type PrazoDaPasta } from '../dominio/resumoDoAluno';
 import { dadosDaRenovacao, diasDoPeriodo, fimQueAcompanha, periodoInicial, proximoPeriodo } from '../dominio/periodo';
@@ -372,7 +372,9 @@ export function CartaoPastas({ alunoId, alunoNome = '', diasAtualizacao = null, 
         if (!excluir) return; const id = excluir.id; setExcluir(null);
         excluirPasta(id).then(aoSalvar, (e: unknown) => avisar(textoDoErro(e), 'perigo'));
       }} />
-      {modo ? <FolhaPasta alunoId={alunoId} modo={modo} diasAtualizacao={diasAtualizacao} pastas={dados ?? []} aoFechar={() => setModo(null)} aoSalvar={aoSalvar} /> : null}
+      {/* A chave remonta a folha quando o aviso de "Editar pasta" abre a cópia: título e datas nascem de novo. */}
+      {modo ? <FolhaPasta key={modo.tipo === 'nova' ? 'nova' : `${modo.tipo}:${modo.pasta.id}`} alunoId={alunoId} modo={modo} diasAtualizacao={diasAtualizacao} pastas={dados ?? []}
+        historico={atualizacoes?.historico ?? []} aoCopiar={(pasta) => setModo({ tipo: 'replicar', pasta })} aoFechar={() => setModo(null)} aoSalvar={aoSalvar} /> : null}
       {finalizar ? <FolhaFinalizar pasta={finalizar} alunoId={alunoId} atualizacao={daPasta(finalizar.id)} aoFechar={() => setFinalizar(null)} aoFinalizar={(comPeso) => { setFinalizar(null); aoSalvar(); if (comPeso) aoGravarPeso?.(); }} /> : null}
     </>
   );
@@ -444,8 +446,9 @@ function LinhaPasta({ pasta, atualizacao, rascunho, prazo, hoje, aoAbrir, aoRevi
   );
 }
 
-function FolhaPasta({ alunoId, modo, diasAtualizacao, pastas, aoFechar, aoSalvar }: {
-  alunoId: string; modo: Modo; diasAtualizacao: number | null; pastas: readonly PastaResumo[]; aoFechar: () => void; aoSalvar: () => void;
+function FolhaPasta({ alunoId, modo, diasAtualizacao, pastas, historico, aoCopiar, aoFechar, aoSalvar }: {
+  alunoId: string; modo: Modo; diasAtualizacao: number | null; pastas: readonly PastaResumo[]; historico: readonly Atualizacao[];
+  aoCopiar: (pasta: PastaResumo) => void; aoFechar: () => void; aoSalvar: () => void;
 }) {
   const { avisar } = useAviso();
   const origem = modo.tipo === 'nova' ? null : modo.pasta;
@@ -467,6 +470,8 @@ function FolhaPasta({ alunoId, modo, diasAtualizacao, pastas, aoFechar, aoSalvar
   const fimAntes = !!ini && !!fi && fi < ini;
   const valido = titulo.trim() !== '' && ini !== undefined && fi !== undefined && !fimAntes;
   const dias = diasDoPeriodo(inicio, fim);
+  const enviadaEm = modo.tipo === 'editar' && ini !== undefined && fi !== undefined && !fimAntes
+    ? envioAntesDeMudarAsDatas(modo.pasta, ini, fi, historico) : null;
 
   const mudarInicio = (texto: string) => {
     setInicio(texto);
@@ -579,6 +584,13 @@ function FolhaPasta({ alunoId, modo, diasAtualizacao, pastas, aoFechar, aoSalvar
           <Texto variante="suave">Fim ajustado à mão.</Texto>
           <Botao rotulo={`${copiarDe ? 'Usar a duração do período' : 'Usar a duração do ciclo'} (${duracao} ${duracao === 1 ? 'dia' : 'dias'})`} tipo="fantasma" aoTocar={usarDuracao} />
         </View>
+      ) : null}
+      {modo.tipo === 'editar' && enviadaEm ? (
+        <Alerta tom="atencao" texto={`Esta pasta já tem uma atualização enviada em ${dataSemAnoCorrente(enviadaEm, hojeIso())}. Para um novo ciclo, prefira Copiar para outro período.`}>
+          <View style={estilos.fimManual}>
+            <Botao rotulo="Copiar para outro período" tipo="secundario" Icone={Copy} aoTocar={() => aoCopiar(modo.pasta)} />
+          </View>
+        </Alerta>
       ) : null}
       {modo.tipo === 'replicar' && podeOferecerFinalizar(modo.pasta) ? (
         <CaixaSelecao rotulo={ROTULO_FINALIZAR_ORIGEM} ajuda={AJUDA_FINALIZAR_ORIGEM} marcado={finalizarOrigem} aoMudar={setFinalizarOrigem} />

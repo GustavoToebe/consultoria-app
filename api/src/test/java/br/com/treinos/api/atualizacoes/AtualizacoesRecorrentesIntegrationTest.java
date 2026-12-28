@@ -388,4 +388,159 @@ class AtualizacoesRecorrentesIntegrationTest extends AbstractIntegrationTest {
         assertThat(ocorrencias(pastaDe(aluno))).hasSize(4);
         assertThat(eventos("ATUALIZACOES_PADRAO_ALTERADAS", consultoriaId)).isEqualTo(1);
     }
+
+    // ------------------------------------------------------------------- hotfix 28/12: a resposta antiga não ocupa o ciclo novo
+
+    /** "DATA ESTADO" das ocorrências do item (ou de todos, sem tipo), em ordem de data. */
+    private List<String> datas(UUID pasta, String tipo) {
+        return banco.query("select a.data_atualizacao, a.estado from atualizacao a join atualizacao_item i on i.id = a.item_id "
+                + "where a.pasta_id = ? and i.tipo = ? order by a.data_atualizacao",
+                (r, n) -> r.getString(1) + " " + r.getString(2), pasta, tipo);
+    }
+
+    private List<UUID> ids(UUID pasta) {
+        return banco.queryForList("select id from atualizacao where pasta_id = ? order by data_atualizacao", UUID.class, pasta);
+    }
+
+    private String enviarAPrincipal(JsonNode login) throws Exception {
+        JsonNode atual = api.get("/aluno/atualizacao", login, 200);
+        String id = atual.path("id").asString();
+        api.post("/aluno/atualizacao/enviar", login, respostas(atual, id), 200);
+        return id;
+    }
+
+    /** O item passa a existir desde antes, para as recorrentes do passado nascerem. */
+    private void antigo(UUID pasta, String tipo) {
+        banco.update("update atualizacao_item set criado_em = now() - interval '90 days' where pasta_id = ? and tipo = ?", pasta, tipo);
+    }
+
+    @Test
+    void fimRespondidoEPeriodoNovoCriaOutraSemTocarNaRespondida() throws Exception {
+        UUID aluno = alunoComPasta("Aluna do novo ciclo fictícia", hoje);
+        JsonNode login = api.convidarEEntrar(admin, aluno);
+        UUID pasta = pastaDe(aluno);
+        String enviada = enviarAPrincipal(login);
+
+        // Só o título (mesmas datas) não cria nada.
+        api.put("/pastas/" + pasta, admin, Map.of("titulo", "Outro título", "inicio", hoje.minusDays(27), "fim", hoje), 200);
+        assertThat(datas(pasta, "FIM")).containsExactly(hoje + " ENVIADA");
+
+        periodo(pasta, hoje, hoje.plusDays(10));
+        assertThat(datas(pasta, "FIM")).containsExactly(hoje + " ENVIADA", hoje.plusDays(10) + " ABERTA");
+        List<UUID> depois = ids(pasta);
+        assertThat(depois.getFirst()).hasToString(enviada);
+        periodo(pasta, hoje, hoje.plusDays(10));
+        assertThat(ids(pasta)).isEqualTo(depois);
+        // Mudar de novo move a aberta nova (o id fica), sem criar uma terceira.
+        periodo(pasta, hoje, hoje.plusDays(12));
+        assertThat(ids(pasta)).isEqualTo(depois);
+        assertThat(datas(pasta, "FIM")).containsExactly(hoje + " ENVIADA", hoje.plusDays(12) + " ABERTA");
+
+        // Revisada também não ocupa a vaga, e o aluno recebe a próxima em "outras".
+        String versao = api.get("/atualizacoes/" + enviada, admin, 200).path("versao").asString();
+        api.put("/atualizacoes/" + enviada + "/feedback", admin, Map.of("texto", "Retorno fictício", "versao", Long.parseLong(versao)), 200);
+        periodo(pasta, hoje, hoje.plusDays(14));
+        assertThat(datas(pasta, "FIM")).containsExactly(hoje + " REVISADA", hoje.plusDays(14) + " ABERTA");
+        JsonNode atual = api.get("/aluno/atualizacao", login, 200);
+        assertThat(atual.path("fase").asString()).isEqualTo("REVISADA");
+        assertThat(atual.path("outras")).hasSize(1);
+        assertThat(atual.path("outras").get(0).path("data").asString()).isEqualTo(hoje.plusDays(14).toString());
+
+        // Encurtar para antes de hoje não inventa atrasada.
+        periodo(pasta, hoje.minusDays(27), hoje.minusDays(1));
+        assertThat(datas(pasta, "FIM")).containsExactly(hoje + " REVISADA");
+        periodo(pasta, hoje.minusDays(27), hoje.minusDays(2));
+        assertThat(datas(pasta, "FIM")).containsExactly(hoje + " REVISADA");
+
+        // Outra consultoria: 404 na pasta, nada muda.
+        JsonNode outro = api.novoTreinador();
+        api.put("/pastas/" + pasta, outro, Map.of("titulo", "Intruso", "inicio", hoje, "fim", hoje.plusDays(30)), 404);
+        api.post("/pastas/" + pasta + "/replicar", outro, Map.of("titulo", "Intruso", "inicio", hoje, "fim", hoje.plusDays(30)), 404);
+        assertThat(ids(pasta)).hasSize(1);
+
+        // Copiar (e o "Renovar", que é a mesma rota) nasce com a data do período novo; a origem fica.
+        String copia = api.post("/pastas/" + pasta + "/replicar", admin,
+                Map.of("titulo", "Cópia fictícia", "inicio", hoje, "fim", hoje.plusDays(27)), 200).path("id").asString();
+        assertThat(datas(UUID.fromString(copia), "FIM")).containsExactly(hoje.plusDays(27) + " ABERTA");
+        assertThat(datas(pasta, "FIM")).containsExactly(hoje + " REVISADA");
+    }
+
+    @Test
+    void semanalEMensalRespondidasNaoOcupamAVagaDoPeriodoNovo() throws Exception {
+        UUID aluno = alunoComPasta("Aluna semanal do novo ciclo fictícia", hoje.plusDays(20));
+        JsonNode login = api.convidarEEntrar(admin, aluno);
+        UUID pasta = pastaDe(aluno);
+        api.post("/pastas/" + pasta + "/atualizacoes/itens", admin, Map.of("tipo", "SEMANAS", "semanas", 1), 200);
+        antigo(pasta, "SEMANAS");
+        periodo(pasta, hoje.minusDays(7), hoje.plusDays(20));
+        enviarAPrincipal(login);
+
+        periodo(pasta, hoje, hoje.plusDays(28));
+        List<String> esperadas = List.of(hoje + " ENVIADA", hoje.plusDays(7) + " ABERTA", hoje.plusDays(14) + " ABERTA",
+                hoje.plusDays(21) + " ABERTA");
+        assertThat(datas(pasta, "SEMANAS")).isEqualTo(esperadas);
+        List<UUID> depois = ids(pasta);
+        periodo(pasta, hoje, hoje.plusDays(28));
+        assertThat(ids(pasta)).isEqualTo(depois);
+        // Período mais longo depois: a ocorrência do ciclo novo continua onde está e só entram as que faltam.
+        periodo(pasta, hoje, hoje.plusDays(49));
+        assertThat(datas(pasta, "SEMANAS")).containsExactly(hoje + " ENVIADA", hoje.plusDays(7) + " ABERTA", hoje.plusDays(14) + " ABERTA",
+                hoje.plusDays(21) + " ABERTA", hoje.plusDays(28) + " ABERTA", hoje.plusDays(35) + " ABERTA", hoje.plusDays(42) + " ABERTA");
+        assertThat(ids(pasta)).containsAll(depois);
+
+        UUID outra = alunoComPasta("Aluno mensal do novo ciclo fictício", hoje.plusDays(70));
+        JsonNode entrou = api.convidarEEntrar(admin, outra);
+        UUID mensal = pastaDe(outra);
+        api.post("/pastas/" + mensal + "/atualizacoes/itens", admin, Map.of("tipo", "MENSAL"), 200);
+        antigo(mensal, "MENSAL");
+        periodo(mensal, hoje.minusMonths(1), hoje.plusDays(100));
+        LocalDate primeira = hoje.minusMonths(1).plusMonths(1);
+        enviarAPrincipal(entrou);
+        periodo(mensal, hoje, hoje.plusDays(100));
+        assertThat(datas(mensal, "MENSAL")).containsExactly(primeira + " ENVIADA", hoje.plusMonths(1) + " ABERTA",
+                hoje.plusMonths(2) + " ABERTA", hoje.plusMonths(3) + " ABERTA");
+    }
+
+    @Test
+    void puxarOInicioDeSemanalRespondidaNaoCriaAtrasada() throws Exception {
+        UUID aluno = alunoComPasta("Aluna do início puxado fictícia", hoje.plusDays(30));
+        JsonNode login = api.convidarEEntrar(admin, aluno);
+        UUID pasta = pastaDe(aluno);
+        api.post("/pastas/" + pasta + "/atualizacoes/itens", admin, Map.of("tipo", "SEMANAS", "semanas", 1), 200);
+        antigo(pasta, "SEMANAS");
+        periodo(pasta, hoje.minusDays(12), hoje.plusDays(30));
+        enviarAPrincipal(login);
+
+        periodo(pasta, hoje.minusDays(15), hoje.plusDays(30));
+        assertThat(datas(pasta, "SEMANAS")).containsExactly(hoje.minusDays(5) + " ENVIADA", hoje.plusDays(6) + " ABERTA",
+                hoje.plusDays(13) + " ABERTA", hoje.plusDays(20) + " ABERTA");
+    }
+
+    @Test
+    void dataAvulsaRespondidaNaoDuplicaEAvisoDeAtrasoAcompanha() throws Exception {
+        UUID aluno = alunoComPasta("Aluna da data avulsa fictícia", hoje.plusDays(20));
+        JsonNode login = api.convidarEEntrar(admin, aluno);
+        UUID pasta = pastaDe(aluno);
+        api.post("/pastas/" + pasta + "/atualizacoes/itens", admin, Map.of("tipo", "DATA", "data", hoje), 200);
+        enviarAPrincipal(login);
+        periodo(pasta, hoje.minusDays(3), hoje.plusDays(40));
+        assertThat(datas(pasta, "DATA")).containsExactly(hoje + " ENVIADA");
+
+        // Avisou atraso e não enviou: a mesma linha acompanha o período, com o aviso.
+        UUID avisa = alunoComPasta("Aluno do aviso fictício", hoje);
+        JsonNode entrou = api.convidarEEntrar(admin, avisa);
+        UUID dele = pastaDe(avisa);
+        avisarAtrasoComoAppAntigo(entrou, hoje.plusDays(5));
+        List<UUID> antes = ids(dele);
+        periodo(dele, hoje, hoje.plusDays(10));
+        assertThat(ids(dele)).isEqualTo(antes);
+        assertThat(datas(dele, "FIM")).containsExactly(hoje.plusDays(10) + " ABERTA");
+        // Avisou e enviou: o período novo ganha a sua.
+        periodo(dele, hoje, hoje);
+        enviarAPrincipal(entrou);
+        periodo(dele, hoje, hoje.plusDays(10));
+        assertThat(datas(dele, "FIM")).containsExactly(hoje + " ENVIADA", hoje.plusDays(10) + " ABERTA");
+        assertThat(banco.queryForObject("select count(*) from atualizacao where pasta_id = ? and atraso_ate is not null", Integer.class, dele))
+                .isEqualTo(1);
+    }
 }

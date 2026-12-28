@@ -352,7 +352,7 @@ export function CartaoPeso({ alunoId, metaDoPesoKg, style, periodo, aoVerTudo }:
 
 /**
  * Resumo do Histórico do aluno: o último peso grande e, pequeno embaixo, "11/11 · ▼ −1,1 kg desde 16/06" (a variação
- * na cor da meta, `corDoTom`; o zero, "sem mudança", neutro). Com meta, a legenda "● No caminho da meta" ao lado, uma
+ * na cor da meta, `corDoTom`; o zero, "sem mudança", neutro). Com meta, a legenda "● Verde: no caminho da meta" ao lado, uma
  * vez: o ponto é sempre o verde, porque explica a cor e não diz como foi este registro. Textos de `resumoCurtoDoPeso`.
  */
 function ResumoCurto({ registros, meta, legenda }: {
@@ -383,7 +383,7 @@ function ResumoCurto({ registros, meta, legenda }: {
       {legenda ? (
         <View style={estilos.legenda} accessible accessibilityLabel={legenda}>
           <View style={[estilos.ponto, { backgroundColor: cores.sucesso }]} />
-          <Texto variante="pequeno">No caminho da meta</Texto>
+          <Texto variante="pequeno">Verde: no caminho da meta</Texto>
         </View>
       ) : null}
     </View>

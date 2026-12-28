@@ -50,3 +50,13 @@ describe('semana completa (Engajamento 0.6)', () => {
   expect(semanaCompleta({ feitas: 0, total: 0 }, true)).toBe(false);
  });
 });
+
+it('plano sem dia fixo: conta os treinos que o aluno fez na semana (um por sessão e dia)', () => {
+ const livre={...segunda,uid:'livre',diaSemana:null};
+ const semDia:TreinoAtual={...plano,conteudo:{...plano.conteudo,sessoes:[livre]}};
+ const feito={...registro,sessaoUid:'livre'};
+ expect(progressoSemana(semDia,'2026-10-08',[])).toEqual({feitas:0,total:0});
+ expect(progressoSemana(semDia,'2026-10-08',[feito,{...feito,id:'2',serieUid:'s2'},{...feito,id:'3',data:'2026-10-07'},
+  {...feito,id:'4',data:'2026-09-30'},{...feito,id:'5',data:'2026-10-09'},{...feito,id:'6',data:'2026-10-06',concluida:false},
+  {...feito,id:'7',planoVersaoId:'antiga'}])).toEqual({feitas:2,total:0});
+});
