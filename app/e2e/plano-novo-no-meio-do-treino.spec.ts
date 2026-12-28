@@ -1,0 +1,72 @@
+import { expect, test, type Page } from '@playwright/test';
+
+import type { PainelAluno, SessoesConcluidasResponse } from '../src/api/tipos';
+import { fazerSerie, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
+import { ALUNO, json, sessao, simularApi } from './api-falsa';
+
+/**
+ * O treinador publica enquanto o aluno treina (28/12): as séries já marcadas continuam na tela, também ao sair e voltar, e
+ * a versão nova só entra depois do treino. Dados fictícios; relógio em 19/10/2026.
+ */
+const EXERCICIO = '/aluno/sessao/sx/sxe1?data=2026-10-19';
+const relogio = (page: Page, hora: string) => page.clock.setFixedTime(new Date(`2026-10-19T${hora}:00-03:00`));
+
+async function preparar(page: Page, largura: number) {
+  await page.setViewportSize({ width: largura, height: 844 });
+  await relogio(page, '12:00');
+  const respostas = await sessaoDeAlunoComTreino(page, [sessaoFalsa('sx', 'Segunda - Costas', 1, 2)]);
+  const painel = (respostas['GET /aluno/painel'] as { corpo: PainelAluno }).corpo;
+  const estado = { publicou: false, baixados: 0, versoesEnviadas: [] as string[] };
+  const novo: PainelAluno = {
+    ...painel,
+    treino: { ...painel.treino!, versaoId: 't0000000-0000-4000-8000-000000000009', numero: 2, conteudo: { ...painel.treino!.conteudo, sessoes: [sessaoFalsa('sx', 'Segunda - Costas nova', 1, 2)] } },
+  };
+  const aceitar = (p: { corpo: unknown }, route: Parameters<typeof json>[0]) => {
+    const lote = (p.corpo as { registros: { id: string; planoVersaoId: string }[] }).registros;
+    estado.versoesEnviadas.push(...lote.map((r) => r.planoVersaoId));
+    return json(route, { resultados: lote.map((r) => ({ id: r.id, situacao: 'ACEITO', motivo: null })) });
+  };
+  const api = await simularApi(page, {
+    ...respostas,
+    ...(await sessao(page, ALUNO, { retornoHabilitado: true })),
+    'GET /aluno/painel': (_p: unknown, route: Parameters<typeof json>[0]) => {
+      if (estado.publicou) estado.baixados++;
+      return json(route, estado.publicou ? novo : painel);
+    },
+    'POST /aluno/execucoes/lote': aceitar,
+    'POST /aluno/sessoes-concluidas': aceitar,
+    'POST /aluno/notas-de-exercicio': aceitar,
+    'GET /aluno/sessoes-concluidas': { corpo: { totalConcluidos: 0, sessoes: [] } satisfies SessoesConcluidasResponse },
+    'GET /aluno/notas-de-exercicio/ultimas': { corpo: { ultimas: [] } },
+  });
+  return { api, estado, antiga: painel.treino!.versaoId };
+}
+
+const feita = (page: Page, n: number) => page.getByRole('checkbox', { name: new RegExp(`^(Marcar|Desmarcar) série ${n}\\b|série ${n} `, 'i') }).first();
+
+for (const largura of [390, 1280]) {
+  test(`publicar no meio do treino não apaga da tela o que já foi marcado (${largura} px)`, async ({ page }) => {
+    const { api, estado, antiga } = await preparar(page, largura);
+    await page.goto(EXERCICIO);
+    await fazerSerie(page, 1, '40', '8');
+    estado.publicou = true;
+    // O envio da série (2 s) baixa o pacote de novo, já com a versão nova.
+    await expect.poll(() => estado.baixados, { timeout: 15_000 }).toBeGreaterThan(0);
+    await expect(feita(page, 1)).toBeChecked();
+
+    // Sair e voltar.
+    const antes = estado.baixados;
+    await page.reload();
+    await expect.poll(() => estado.baixados, { timeout: 15_000 }).toBeGreaterThan(antes);
+    await expect(feita(page, 1)).toBeChecked();
+    await fazerSerie(page, 2, '40', '8');
+    await expect.poll(() => estado.versoesEnviadas.length, { timeout: 15_000 }).toBeGreaterThan(1);
+    expect(new Set(estado.versoesEnviadas)).toEqual(new Set([antiga]));
+
+    // Horas depois, sem treinar, a versão nova entra.
+    await relogio(page, '17:00');
+    await page.goto('/aluno/sessao/sx?data=2026-10-19');
+    await expect(page.getByText('Segunda - Costas nova').first()).toBeVisible();
+    expect(api.errosDaPagina).toEqual([]);
+  });
+}
