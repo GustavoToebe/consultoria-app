@@ -14,6 +14,7 @@ use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 use url::Url;
 
+use crate::atualizacao;
 use crate::config::{AmbienteDesktop, ConfigDesktop};
 use crate::erro::{ErroDesktop, sanitizar_mensagem};
 
@@ -25,6 +26,9 @@ pub const EVENTO_ABRIR_DIAGNOSTICO: &str = "overtraining:abrir-diagnostico";
 
 /// Evento emitido quando a janela principal é ocultada para a bandeja ou restaurada.
 pub const EVENTO_JANELA_VISIBILIDADE: &str = "overtraining:janela-visibilidade";
+
+/// "Sair" da bandeja com alteração não salva: a janela principal pergunta ou diz qual janela segurou.
+const EVENTO_SAIDA_IMPEDIDA: &str = "overtraining:saida-impedida";
 
 /// Janela padrão de deduplicação de notificações do sistema (60 segundos).
 pub const JANELA_DEDUPLICACAO_NOTIFICACAO: Duration = Duration::from_secs(60);
@@ -338,11 +342,15 @@ pub fn configurar_bandeja_e_menu(app: &tauri::App) -> Result<(), ErroDesktop> {
             }
         }
         ID_MENU_ENCERRAR => {
-            // Garante encerramento real do processo sem deixar processo oculto na bandeja.
-            if let Some(estado) = app_handle.try_state::<EstadoSistema>() {
-                estado.marcar_encerramento();
-            }
-            app_handle.exit(0);
+            // O mesmo caminho do "Sair" do menu: nada fecha por cima de alteração não salva.
+            let app = app_handle.clone();
+            tauri::async_runtime::spawn(async move {
+                let impedem = atualizacao::sair(&app).await;
+                if !impedem.is_empty() {
+                    focar_janela_principal(&app);
+                    let _ = app.emit_to("main", EVENTO_SAIDA_IMPEDIDA, impedem);
+                }
+            });
         }
         _ => {}
     });
@@ -373,10 +381,10 @@ pub fn sistema_definir_segundo_plano(estado: State<'_, EstadoSistema>, ativo: bo
     ativo
 }
 
+/// Devolve os títulos das janelas que seguraram a saída; vazio, o aplicativo está fechando.
 #[tauri::command]
-pub fn sistema_encerrar_app(app: AppHandle, estado: State<'_, EstadoSistema>) {
-    estado.marcar_encerramento();
-    app.exit(0);
+pub async fn sistema_encerrar_app(app: AppHandle) -> Vec<String> {
+    atualizacao::sair(&app).await
 }
 
 // ---- Comandos Tauri ----

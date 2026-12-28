@@ -149,10 +149,18 @@ export function criarRepositorioDesktop(
   return new RepositorioChaveValor(chaveValorDesktop, usuarioId, novoId, agora);
 }
 
+let somenteNaMemoria = false;
+
+/** O banco pedido por esta janela é o do computador compartilhado, que some ao fechar o app. */
+export function bancoSoNaMemoria(): boolean {
+  return somenteNaMemoria;
+}
+
 /** Abre (ou cria) o banco SQLite isolado da conta ativa no desktop. */
 export function abrirBancoContaDesktop(
   params: ParametrosAbrirBancoContaDesktop,
 ): Promise<InfoBancoAbertoDesktop> {
+  somenteNaMemoria = params.computadorCompartilhado ?? false;
   return invocarComandoDesktop<InfoBancoAbertoDesktop>('banco_abrir_conta', {
     ambiente: params.ambiente,
     consultoriaId: params.consultoriaId,

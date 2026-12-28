@@ -41,6 +41,8 @@ jest.mock('../plataforma/ambiente', () => ({
 
 jest.mock('../plataforma/ponteDesktop', () => ({
   invocarComandoDesktop: (...args: unknown[]) => mockInvocarComando(...args),
+  gravacoesEmCurso: () => 0,
+  aoTerminarGravacoes: async () => undefined,
   ouvirEventoDesktop: jest.fn(async (evento: string, cb: (payload: unknown) => void) => {
     let conjunto = mockOuvintesEventoDesktop.get(evento);
     if (!conjunto) {
@@ -375,6 +377,76 @@ describe('desktop/ProvedorDesktop', () => {
     soltar();
   });
 
+  type Barra = import('./BarraSuperiorDesktop').BarraSuperiorDesktopProps;
+  const barra = (r: ReactTestRenderer): Barra =>
+    r.root.findByType(require('./BarraSuperiorDesktop').BarraSuperiorDesktop).props as Barra;
+
+  async function abrirNoDesktop(): Promise<ReactTestRenderer> {
+    mockEhDesktop = true;
+    mockPedirSaida.mockClear();
+    const r = renderizar(
+      <ProvedorDesktop>
+        <Text>Painel</Text>
+      </ProvedorDesktop>,
+    );
+    await drenarMicrotasks();
+    return r;
+  }
+
+  it('"Sair do Overtraining" com alteração não salva só nesta janela pergunta antes de fechar', async () => {
+    const r = await abrirNoDesktop();
+    const soltar = mockGuarda.registrar('formulario');
+    mockInvocarComando.mockImplementation(async (comando: string) => (comando === 'sistema_encerrar_app' ? ['Overtraining'] : undefined));
+    await act(async () => barra(r).aoSair());
+    expect(mockPedirSaida).toHaveBeenCalledTimes(1);
+    await act(async () => mockPedirSaida.mock.calls[0][0]());
+    expect(mockInvocarComando.mock.calls.filter(([c]) => c === 'sistema_encerrar_app')).toHaveLength(2);
+    soltar();
+  });
+
+  it('aba recebida de outra janela não desmonta a tela com alteração: espera em segundo plano', async () => {
+    const r = await abrirNoDesktop();
+    const soltar = mockGuarda.registrar('formulario');
+    const ativa = barra(r).abaAtivaId;
+    mockRouterPush.mockClear();
+    act(() => {
+      for (const ouvinte of mockOuvintesEventoDesktop.get('overtraining:aba-recebida') ?? []) {
+        ouvinte({ abaJson: JSON.stringify({ rota: '/treinador/agenda' }) });
+      }
+    });
+    expect(mockPedirSaida).toHaveBeenCalledTimes(1);
+    expect(mockRouterPush).not.toHaveBeenCalled();
+    expect(barra(r).abas.map((a) => a.rota)).toEqual(['/treinador/alunos', '/treinador/agenda']);
+    expect(barra(r).abaAtivaId).toBe(ativa);
+
+    act(() => mockPedirSaida.mock.calls[0][0]());
+    expect(mockRouterPush).toHaveBeenCalledWith('/treinador/agenda');
+    expect(barra(r).abaAtivaId).not.toBe(ativa);
+    soltar();
+  });
+
+  it('"Fechar outras abas" numa aba de trás pergunta e navega até ela', async () => {
+    const r = await abrirNoDesktop();
+    const primeira = barra(r).abaAtivaId;
+    act(() => barra(r).aoAbrirNovaAba());
+    const soltar = mockGuarda.registrar('formulario');
+    mockRouterPush.mockClear();
+
+    const liberar = jest.spyOn(cacheImagensDesktop, 'limparPorAba');
+    act(() => barra(r).aoFecharOutrasAbas(primeira));
+    expect(mockPedirSaida).toHaveBeenCalledTimes(1);
+    expect(barra(r).abas).toHaveLength(2);
+    // "Continuar editando": a aba que ficaria não perde nada antes da resposta.
+    expect(liberar).not.toHaveBeenCalled();
+
+    act(() => mockPedirSaida.mock.calls[0][0]());
+    expect(barra(r).abas).toHaveLength(1);
+    expect(barra(r).abaAtivaId).toBe(primeira);
+    expect(mockRouterPush).toHaveBeenCalledWith('/treinador/alunos');
+    liberar.mockRestore();
+    soltar();
+  });
+
   it('executa atalhos de navegação Alt+1..Alt+5, nova janela (Ctrl+Shift+N) e fechar janela (Ctrl+W)', async () => {
     mockEhDesktop = true;
     mockPathname = '/treinador/alunos/42';
@@ -408,6 +480,8 @@ describe('desktop/ProvedorDesktop', () => {
     );
 
     dispararTecla({ key: 'w', ctrlKey: true });
+    // Antes de fechar, a auxiliar confere o que falta salvar.
+    await act(() => new Promise<void>((r) => setTimeout(r, 300)));
     expect(mockInvocarComando).toHaveBeenCalledWith('fechar_janela_atual');
   });
 

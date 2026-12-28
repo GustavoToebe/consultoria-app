@@ -1,6 +1,6 @@
 # Atualização automática do Desktop
 
-Situação: Em andamento · Onde: branch desktop-tauri-23-12 (local, sem push) · Atualizado: 28/12/2026 (prova real do passo 5)
+Situação: Em andamento · Onde: branch desktop-tauri-23-12 (local, sem push) · Atualizado: 28/12/2026 (correções de perda de dado ao sair e nas janelas)
 
 ## Objetivo
 
@@ -41,6 +41,15 @@ qual janela; nunca força) → espera até 5 s por uma renovação de sessão em
 conseguiu = volta a `pronta` com `INSTALACAO_FALHOU`) → `instalando`, daqui em diante "Adiar" não cancela → backup do banco quando há conta aberta (falhou = aborta) → grava "versão esperada" → instala (o
 processo encerra). Na abertura seguinte, versão diferente da esperada vira aviso "a atualização não foi concluída".
 
+Sair e fechar: `sistema_encerrar_app` (menu) e o "Sair" da bandeja passam pela mesma função do Rust. Ela emite
+`overtraining:saida-preparar` (cada janela responde por `atualizacao_janela_pronta`, sem bloquear a edição) e devolve os títulos
+das janelas com alteração não salva; vazio, instala se for "instalar ao sair" e fecha. Janela sem resposta não segura a saída (só
+a instalação). No app (menu, ou bandeja por `overtraining:saida-impedida`), a pergunta de saída da tela só aparece quando a
+própria janela é a única que segura; havendo outra, a faixa diz quais. X e Ctrl+W da janela auxiliar conferem painel, folha e
+gravação, depois perguntam; na principal o X só oculta.
+Computador compartilhado (banco em memória): abrir a mesma conta noutra janela devolve o banco já aberto, e "Sair sem salvar"
+descarta o rascunho local.
+
 Banco local: `PRAGMA user_version`; backup antes de migrar na primeira abertura da versão nova.
 
 Versão mínima: campo opcional `desktopVersaoMinima` em `GET /publico/configuracao` (variável `TREINOS_DESKTOP_VERSAO_MINIMA`, vazia
@@ -63,7 +72,7 @@ existirem as credenciais da Apple.
 - [ ] 3. API: `desktopVersaoMinima` — commit/run: —
 - [ ] 4. Pipeline, manifesto e build de release assinado — escrito e provado no PC (8 testes); falta executar no GitHub
 - [x] 5. Prova real em ambiente isolado (0.2.0 → 0.3.0 instalado, chave descartável): normal, queda no meio, arquivo truncado, um byte trocado, outra chave, várias abas, alteração não salva, fila offline pendente, instalador que falha e recuperação — feita em 28/12 no Windows: negativos e atualização normal sobre 372050000; a correção das abas (ainda sem commit) entrou só na 0.2.0 da repetição do caso "várias abas"
-- [ ] 6. Revisão independente do updater e do workflow — commit/run: —
+- [ ] 6. Revisão independente do updater e do workflow — os 8 achados de perda de dado corrigidos em 28/12, sem commit; falta o resto — commit/run: —
 
 ## Depende do Gustavo
 
@@ -88,4 +97,6 @@ existirem as credenciais da Apple.
 - Fila offline no modo normal não segura a instalação: fica no banco e no backup (desenho atual). Só segura quando o dado
   está apenas na memória (computador compartilhado).
 - Instalador que falha depois de fechar o app não o reabre: a pessoa abre de novo e vê "a última atualização não terminou".
+- Refazer a prova real de 28/12: as correções de saída mexeram em `atualizacao.rs` e `banco.rs`.
+- Alt+F4 ou fechar pela barra de tarefas numa janela auxiliar não passa pelo X e segue sem pergunta.
 - Sem prova: visualização dividida ligada com formulário alterado; macOS; Windows SmartScreen com instalador baixado.

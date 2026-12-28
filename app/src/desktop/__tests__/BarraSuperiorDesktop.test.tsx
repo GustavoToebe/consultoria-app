@@ -104,6 +104,7 @@ function criarProps(sobrepor?: Partial<BarraSuperiorDesktopProps>): BarraSuperio
     aoAlternarTelaCheia: jest.fn(),
     aoAbrirSobre: jest.fn(),
     aoSair: jest.fn(),
+    aoFecharJanela: jest.fn(),
     ...sobrepor,
   };
 }

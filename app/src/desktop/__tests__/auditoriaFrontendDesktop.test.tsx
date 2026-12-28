@@ -5,7 +5,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import Inicio from '../../app/index';
 import { BarraSuperiorDesktop } from '../BarraSuperiorDesktop';
 import { PaineisRedimensionaveis } from '../PaineisRedimensionaveis';
-import { carregarEstado } from '../estadoDaAtualizacao';
+import { carregarEstado, receberEstado, type EstadoAtualizacao } from '../estadoDaAtualizacao';
 import { TelaSobreEDiagnostico } from '../TelaSobreEDiagnostico';
 import { VisualizacaoDivididaDesktop } from '../VisualizacaoDivididaDesktop';
 
@@ -271,7 +271,8 @@ describe('desktop — auditoria independente (C3, A1, A5, A6, M3)', () => {
       const base = { versaoAtual: '1.0.0', canal: 'estavel', instalarAoSair: false };
       if (comando === 'atualizacao_estado') return { ...base, fase: 'ociosa' };
       if (comando === 'atualizacao_verificar') {
-        return { ...base, fase: 'pronta', novaVersao: '1.1.0', notas: 'Agenda mais rápida.' };
+        // Como no Rust: a mudança chega pelo evento, não pela resposta do comando.
+        receberEstado({ ...base, fase: 'pronta', novaVersao: '1.1.0', notas: 'Agenda mais rápida.' } as EstadoAtualizacao);
       }
       return undefined;
     });
@@ -469,6 +470,7 @@ describe('desktop — auditoria independente (C3, A1, A5, A6, M3)', () => {
         aoAlternarTelaCheia={jest.fn()}
         aoAbrirSobre={jest.fn()}
         aoSair={jest.fn()}
+        aoFecharJanela={jest.fn()}
       />,
     );
     const abaEl = rBarra.root.find(

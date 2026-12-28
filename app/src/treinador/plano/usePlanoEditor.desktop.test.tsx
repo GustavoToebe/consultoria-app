@@ -2,7 +2,10 @@ import { useLayoutEffect } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { salvarRascunho } from '../../api/rotas';
+import { adquirirLockDeEdicao } from '../../desktop/gerenciadorDeJanelas';
 import { lerRascunhoDesktop } from '../../offline/repositorioDesktop';
+import { useGuardaDeSaida } from '../../ui/GuardaDeSaida';
+import { buscarPlanoNaSessao } from './cacheDosPlanos';
 import { usePlanoEditor } from './usePlanoEditor';
 
 /**
@@ -11,6 +14,7 @@ import { usePlanoEditor } from './usePlanoEditor';
  */
 type Linha = { id: string; tipo: string; recursoId: string; revisaoOriginal: string | null; payloadJson: string; estado?: string };
 let mockLinha: Linha | null = null;
+let mockCompartilhado = false;
 
 jest.mock('../../plataforma/ambiente', () => ({ ehDesktop: () => true }));
 jest.mock('../../desktop/gerenciadorDeJanelas', () => ({
@@ -20,6 +24,7 @@ jest.mock('../../desktop/gerenciadorDeJanelas', () => ({
   focarJanela: jest.fn(),
 }));
 jest.mock('../../offline/repositorioDesktop', () => ({
+  bancoSoNaMemoria: () => mockCompartilhado,
   lerRascunhoDesktop: jest.fn(async () => mockLinha),
   salvarRascunhoDesktop: jest.fn(async (entrada: Linha) => {
     mockLinha = { estado: 'salvo_local', ...entrada };
@@ -62,6 +67,8 @@ describe('usePlanoEditor no desktop: a linha do autosave', () => {
     global.window = { dispatchEvent: jest.fn(), addEventListener: jest.fn(), removeEventListener: jest.fn() };
     jest.useFakeTimers();
     mockLinha = null;
+    mockCompartilhado = false;
+    jest.mocked(adquirirLockDeEdicao).mockImplementation(async () => ({ adquirido: true }) as never);
   });
   afterEach(() => {
     act(() => montado.unmount());
@@ -114,6 +121,62 @@ describe('usePlanoEditor no desktop: a linha do autosave', () => {
     await avancar(1_300);
     expect(mockLinha?.estado).toBe('salvo_local');
     expect(mockLinha?.payloadJson).toContain('mais novo ainda');
+  });
+
+  const linhaDaVersao = (versaoBase: number): Linha => ({
+    id: 'plano:treino:p1', tipo: 'plano_treino', recursoId: 'p1', revisaoOriginal: String(versaoBase), estado: 'salvo_local',
+    payloadJson: JSON.stringify({ titulo: 'Treino A', inicio: '', fim: '', conteudo: { texto: 'perdido' }, versaoBase, salvoEm: '' }),
+  });
+  const semLock = () => jest.mocked(adquirirLockDeEdicao).mockImplementation(async () => ({ adquirido: false, janelaDona: 'ovt-aux-1' }) as never);
+  /** O `descartar` que o editor entregou à guarda na última renderização. */
+  const descartarDaGuarda = () => jest.mocked(useGuardaDeSaida).mock.lastCall?.[3]?.descartar;
+
+  it('versão nova chegou do servidor: o rascunho recuperado deixa de ser oferecido e não sobrescreve', async () => {
+    mockLinha = linhaDaVersao(1);
+    await abrir();
+    expect(editor.rascunhoLocal).not.toBeNull();
+    jest.mocked(buscarPlanoNaSessao).mockResolvedValueOnce(mockDetalhe(2, 'do assistente') as never);
+    await act(async () => editor.recarregar());
+    await avancar();
+    expect(editor.rascunhoLocal).toBeNull();
+    await act(async () => editor.restaurarRascunhoLocal());
+    expect(editor.estado?.conteudo).toEqual({ texto: 'do assistente' });
+  });
+
+  it('janela sem o lock não encerra o rascunho da dona, nem ao salvar nem o de versão antiga', async () => {
+    semLock();
+    mockLinha = linhaDaVersao(0);
+    await abrir();
+    expect(mockLinha?.estado).toBe('salvo_local');
+    await editar('desta janela');
+    jest.mocked(salvarRascunho).mockResolvedValue(mockDetalhe(2, 'desta janela') as never);
+    await act(async () => { await editor.salvar(); });
+    await avancar();
+    expect(mockLinha?.estado).toBe('salvo_local');
+  });
+
+  it('rascunho de versão que já passou é encerrado ao carregar; de versão maior que a da tela, não', async () => {
+    mockLinha = linhaDaVersao(0);
+    await abrir();
+    expect(mockLinha?.estado).toBe('sincronizado');
+    act(() => montado.unmount());
+
+    mockLinha = linhaDaVersao(2);
+    await abrir();
+    expect(mockLinha?.estado).toBe('salvo_local');
+  });
+
+  it.each([
+    ['computador compartilhado: "Sair sem salvar" encerra o rascunho', true, 'sincronizado'],
+    ['computador comum: "Sair sem salvar" guarda o rascunho para recuperar', false, 'salvo_local'],
+  ])('%s', async (_, compartilhado, esperado) => {
+    mockCompartilhado = compartilhado;
+    await abrir();
+    await editar('novo');
+    await avancar(1_300);
+    await act(async () => descartarDaGuarda()?.());
+    await avancar(1_300);
+    expect(mockLinha?.estado).toBe(esperado);
   });
 
   it('"Descartar" o rascunho recuperado: fica sincronizado e não é oferecido de novo', async () => {

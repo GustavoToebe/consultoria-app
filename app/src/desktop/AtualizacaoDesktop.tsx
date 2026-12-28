@@ -12,6 +12,7 @@ import { Texto } from '../ui/Texto';
 import { TextoFormatado } from '../ui/TextoFormatado';
 import {
   adiarAtualizacao,
+  avisarSaidaImpedida,
   avisoDaFaixa,
   definirInstalarAoSair,
   instalarAgora,
@@ -60,13 +61,16 @@ function Faixa({ retrato }: { retrato: RetratoAtualizacao }) {
       .catch(() => avisar('Não deu para guardar a escolha neste computador. Tente de novo.', 'perigo'));
   };
   const adiar = () => {
+    if (retrato.saidaImpedida) return avisarSaidaImpedida(null);
     void adiarAtualizacao();
     if (estado?.fase === 'pronta') avisar('Quando quiser instalar, abra Sobre o Overtraining Desktop.');
   };
 
   const Icone = aviso?.atencao ? TriangleAlert : CircleArrowUp;
+  // Com o aviso de saída segurada, a faixa não é sobre atualização: ficam só o texto e o "Dispensar".
+  const daAtualizacao = principal && !retrato.saidaImpedida;
   const fase = principal ? estado?.fase : undefined;
-  const pronta = principal && temVersaoPronta(estado);
+  const pronta = daAtualizacao && temVersaoPronta(estado);
   const baixando = fase === 'baixando';
   return (
     <>
@@ -100,7 +104,7 @@ function Faixa({ retrato }: { retrato: RetratoAtualizacao }) {
               ) : null}
               {pronta ? (
                 <Botao rotulo="Reiniciar e atualizar" tamanho="pequeno" aoTocar={() => void instalarAgora()} testID="faixa-instalar" />
-              ) : principal && !baixando ? (
+              ) : daAtualizacao && !baixando ? (
                 <Botao
                   rotulo="Procurar atualização"
                   tamanho="pequeno"

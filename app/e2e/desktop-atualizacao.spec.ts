@@ -13,7 +13,7 @@ const PRONTA: EstadoAtualizacao = { ...BASE, fase: 'pronta', novaVersao: '0.2.0'
 
 interface Chamada { comando: string; args?: Record<string, unknown> }
 interface JanelaFalsa {
-  tauriFalso: { estado: EstadoAtualizacao; chamadas: Chamada[]; emitir: (evento: string, payload: unknown) => void };
+  tauriFalso: { estado: EstadoAtualizacao; chamadas: Chamada[]; saidas: string[][]; emitir: (evento: string, payload: unknown) => void };
 }
 
 interface Opcoes { largura?: number; escuro?: boolean; bancoMaisNovo?: boolean; caminho?: string; estado?: EstadoAtualizacao }
@@ -31,6 +31,7 @@ async function abrir(page: Page, { largura = 1280, escuro = false, bancoMaisNovo
     const falso = {
       estado: inicial,
       chamadas,
+      saidas: [] as string[][],
       emitir: (evento: string, payload: unknown) => {
         for (const id of ouvintes.get(evento) ?? []) retornos.get(id)?.({ event: evento, id, payload });
       },
@@ -75,6 +76,7 @@ async function abrir(page: Page, { largura = 1280, escuro = false, bancoMaisNovo
         case 'atualizacao_instalar_ao_sair': return mudar({ instalarAoSair: args?.ligado as boolean });
         case 'atualizacao_definir_canal': return mudar({ canal: args?.canal as 'piloto' });
         case 'atualizacao_estado': case 'atualizacao_verificar': case 'atualizacao_instalar_agora': return falso.estado;
+        case 'sistema_encerrar_app': return falso.saidas.shift() ?? [];
         default: return null;
       }
     };
@@ -248,6 +250,36 @@ test('instalar pela tela Sobre: adiar com Esc fecha só o bloqueio', async ({ pa
   const sobre = page.getByRole('dialog', { name: 'Sobre o Overtraining Desktop' });
   await expect(sobre).toBeVisible();
   await expect(page.getByTestId('sobre-instalar-atualizacao')).toBeFocused();
+});
+
+test('"Sair": com outra janela pendente diz quais sem perguntar; só com esta, pergunta', async ({ page }) => {
+  await abrir(page);
+  const nome = page.getByRole('textbox').first();
+  await nome.fill('Aluno Fictício');
+  const sair = async (...saidas: string[][]) => {
+    await page.evaluate((s) => { (window as unknown as JanelaFalsa).tauriFalso.saidas = s; }, saidas);
+    await page.getByTestId('barra-menu-opcoes').click();
+    await page.getByTestId('menu-principal-desktop').getByText('Sair do Overtraining').click();
+  };
+  const pergunta = page.getByRole('alertdialog');
+
+  await sair(['Overtraining', 'Overtraining — Dieta']);
+  await expect(faixa(page)).toContainText('Nada foi fechado. Há alterações não salvas em: janela principal e Dieta.');
+  await expect(faixa(page).getByRole('button', { name: 'Procurar atualização' })).toHaveCount(0);
+  await expect(pergunta).toHaveCount(0);
+  await foto(page, 'faixa-saida-impedida-1280-claro');
+  await faixa(page).getByRole('button', { name: 'Dispensar' }).click();
+  await expect(faixa(page)).toHaveCount(0);
+  // A saída segurada não gasta a guarda do "voltar".
+  await page.goBack();
+  await expect(pergunta).toBeVisible();
+  await pergunta.getByRole('button', { name: 'Continuar editando' }).click();
+  await expect(nome).toHaveValue('Aluno Fictício');
+
+  await sair(['Overtraining'], []);
+  await expect(pergunta).toBeVisible();
+  await pergunta.getByRole('button', { name: 'Sair sem salvar' }).click();
+  await expect.poll(async () => (await comandos(page)).filter((c) => c === 'sistema_encerrar_app').length).toBe(3);
 });
 
 test('painel dividido: o que foi digitado lá dentro segura a atualização', async ({ page }) => {

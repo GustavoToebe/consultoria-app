@@ -77,6 +77,7 @@ import {
   type SnapshotContextoDomAba,
 } from './gerenciadorDeAbas';
 import { abrirEmNovaJanela, fecharJanelaAtual } from './gerenciadorDeJanelas';
+import { fecharEstaJanela, sairDoOvertraining } from './prepararJanela';
 import {
   contarPendenciasResumo,
   estaOnlineNavegador,
@@ -379,7 +380,7 @@ function ProvedorDesktopAtivo({ children, papel = 'treinador' }: ProvedorDesktop
   }, []);
 
   // Aba de trás com alteração não salva também segura a atualização (a da frente a `GuardaDeSaida` já conta).
-  const algumaAbaSuja = estadoAbas.abas.some((a) => a.alteracoesNaoSalvas);
+  const algumaAbaSuja = estadoAbas.abas.some((a) => a.alteracoesNaoSalvas && a.id !== estadoAbas.abaAtivaId);
   useEffect(() => (algumaAbaSuja ? marcarPendencia() : undefined), [algumaAbaSuja]);
 
   const navegarParaAba = useCallback((rota: string) => {
@@ -420,14 +421,15 @@ function ProvedorDesktopAtivo({ children, papel = 'treinador' }: ProvedorDesktop
   }, []);
 
   const aplicarTransicaoDeAba = useCallback(
-    (transicao: (estadoComSnapshot: EstadoAbasDesktop) => EstadoAbasDesktop) => {
+    (transicao: (estadoComSnapshot: EstadoAbasDesktop) => EstadoAbasDesktop, ativaMuda?: boolean) => {
       const inicioMs =
         typeof performance !== 'undefined' && typeof performance.now === 'function'
           ? performance.now()
           : Date.now();
       // A aba que já está na frente não sai da tela: nem pergunta nem recarrega.
       const antes = estadoAbasRef.current;
-      if (transicao(antes).abaAtivaId === antes.abaAtivaId) return;
+      // Quem fecha abas já diz se a ativa muda: sondar ali liberaria os recursos delas antes da resposta.
+      if (!(ativaMuda ?? transicao(antes).abaAtivaId !== antes.abaAtivaId)) return;
       sairDaTela(() => {
         const atual = estadoAbasRef.current;
         const snapshotAtual = capturarContextoDomAba();
@@ -448,6 +450,15 @@ function ProvedorDesktopAtivo({ children, papel = 'treinador' }: ProvedorDesktop
     (id: string) => {
       if (!estadoAbasRef.current.abas.some((a) => a.id === id)) return;
       aplicarTransicaoDeAba((atual) => selecionarAba(atual, id));
+    },
+    [aplicarTransicaoDeAba],
+  );
+
+  // "Fechar outras" e "à direita": se a ativa muda, a tela da frente sai como em qualquer troca de aba.
+  const fecharVariasAbas = useCallback(
+    (transicao: (atual: EstadoAbasDesktop) => EstadoAbasDesktop, ativaMuda: boolean) => {
+      if (ativaMuda) aplicarTransicaoDeAba(transicao, true);
+      else setEstadoAbas(transicao);
     },
     [aplicarTransicaoDeAba],
   );
@@ -561,12 +572,6 @@ function ProvedorDesktopAtivo({ children, papel = 'treinador' }: ProvedorDesktop
     if (ativo) {
       await fecharBancoContaDesktop(true);
     }
-  }, []);
-
-  const encerrarAplicativo = useCallback(() => {
-    void invocarComandoDesktop<void>('sistema_encerrar_app').catch(() =>
-      invocarComandoDesktop<void>('janela_fechar').catch(() => undefined),
-    );
   }, []);
 
   const aplicarResumoSync = useCallback((resumo: ResumoFilaDesktop) => {
@@ -683,7 +688,7 @@ function ProvedorDesktopAtivo({ children, papel = 'treinador' }: ProvedorDesktop
         if (estadoAbasRef.current.abas.length > 1) {
           solicitarFecharAba(estadoAbasRef.current.abaAtivaId);
         } else {
-          void fecharJanelaAtual().catch(() => undefined);
+          fecharEstaJanela(fecharJanelaAtual);
         }
       },
       'zoom-mais': () => aplicarZoom('mais'),
@@ -794,16 +799,19 @@ function ProvedorDesktopAtivo({ children, papel = 'treinador' }: ProvedorDesktop
         const lida = JSON.parse(payload.abaJson) as Partial<AbaDesktop>;
         if (!lida?.rota) return;
         const nova = criarAba(lida.rota, lida);
-        setEstadoAbas((atual) =>
-          aplicarHibernacaoInteligente(
-            abrirNovaAba(atual, nova.rota, {
-              ativar: true,
-              indice: payload.indiceDestino ?? undefined,
-              titulo: nova.titulo,
-            }),
-          ),
+        // Entra em segundo plano (a origem já a fechou) e só depois vem para a frente, com a pergunta de sempre.
+        const antes = estadoAbasRef.current;
+        const proximo = aplicarHibernacaoInteligente(
+          abrirNovaAba(antes, nova.rota, {
+            ativar: false,
+            indice: payload.indiceDestino ?? undefined,
+            titulo: nova.titulo,
+          }),
         );
-        navegarParaAba(nova.rota);
+        const recebida = proximo.abas.find((a) => !antes.abas.some((b) => b.id === a.id));
+        estadoAbasRef.current = proximo;
+        setEstadoAbas(proximo);
+        if (recebida) aplicarTransicaoDeAba((atual) => selecionarAba(atual, recebida.id));
       } catch {
         // Ignora payload malformado.
       }
@@ -855,7 +863,7 @@ function ProvedorDesktopAtivo({ children, papel = 'treinador' }: ProvedorDesktop
       ativo = false;
       for (const cancelar of canceladores) cancelar();
     };
-  }, [navegarParaAba]);
+  }, [aplicarTransicaoDeAba]);
 
   // Intercepta Ctrl/Cmd+Clique, botão do meio (abrem nova aba) e botão direito em links internos (<a href="/...">).
   useEffect(() => {
@@ -960,12 +968,21 @@ function ProvedorDesktopAtivo({ children, papel = 'treinador' }: ProvedorDesktop
         }
         aoDestacarAba={destacarAba}
         aoTransferirAba={transferirAba}
-        aoFecharOutrasAbas={(id) =>
-          setEstadoAbas((atual) => fecharOutrasAbas(atual, id))
-        }
-        aoFecharAbasADireita={(id) =>
-          setEstadoAbas((atual) => fecharAbasADireita(atual, id))
-        }
+        aoFecharOutrasAbas={(id) => {
+          const { abas, abaAtivaId } = estadoAbasRef.current;
+          fecharVariasAbas(
+            (atual) => fecharOutrasAbas(atual, id),
+            id !== abaAtivaId && abas.some((a) => a.id !== id && !a.fixada),
+          );
+        }}
+        aoFecharAbasADireita={(id) => {
+          const { abas, abaAtivaId } = estadoAbasRef.current;
+          const ativa = abas.findIndex((a) => a.id === abaAtivaId);
+          fecharVariasAbas(
+            (atual) => fecharAbasADireita(atual, id),
+            ativa > abas.findIndex((a) => a.id === id) && !abas[ativa].fixada,
+          );
+        }}
         aoReordenarAbas={(origem, destino) =>
           setEstadoAbas((atual) => reordenarAbas(atual, origem, destino))
         }
@@ -1002,7 +1019,8 @@ function ProvedorDesktopAtivo({ children, papel = 'treinador' }: ProvedorDesktop
         aoMudarZoom={aplicarZoom}
         aoAlternarTelaCheia={alternarTelaCheia}
         aoAbrirSobre={abrirModalSobre}
-        aoSair={encerrarAplicativo}
+        aoSair={sairDoOvertraining}
+        aoFecharJanela={() => fecharEstaJanela(() => invocarComandoDesktop<void>('janela_fechar'))}
       />
 
       <View style={estilos.conteudo}>
@@ -1162,7 +1180,12 @@ function ProvedorDesktopAtivo({ children, papel = 'treinador' }: ProvedorDesktop
               aoTocar={() => {
                 const id = abaConfirmarFechar?.id;
                 setAbaConfirmarFechar(null);
-                if (id) fecharAbaDefinitivamente(id);
+                if (!id) return;
+                // Na aba da frente vale o mesmo que o "Sair sem salvar" da pergunta de saída.
+                if (id === estadoAbasRef.current.abaAtivaId) {
+                  for (const p of guardaAtiva().pendentes()) if (!p.sobre.item) p.descartar?.();
+                }
+                fecharAbaDefinitivamente(id);
               }}
             />
           </View>

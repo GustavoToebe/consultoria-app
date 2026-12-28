@@ -80,6 +80,8 @@ export interface BarraSuperiorDesktopProps {
   aoAlternarTelaCheia: () => void;
   aoAbrirSobre: () => void;
   aoSair: () => void;
+  /** O X da janela: quem sabe se há algo por salvar é o provedor. */
+  aoFecharJanela: () => void;
 }
 
 const ICONES_ABA: Record<IconeAbaDesktop, LucideIcon> = {
@@ -163,6 +165,7 @@ export function BarraSuperiorDesktop({
   aoAlternarTelaCheia,
   aoAbrirSobre,
   aoSair,
+  aoFecharJanela,
 }: BarraSuperiorDesktopProps) {
   const { cores } = useTema();
   const [menuAba, setMenuAba] = useState<MenuContextoAba | null>(null);
@@ -752,7 +755,7 @@ export function BarraSuperiorDesktop({
             accessibilityLabel="Fechar janela"
             onHoverIn={() => setHoverFecharJanela(true)}
             onHoverOut={() => setHoverFecharJanela(false)}
-            onPress={() => void invocarComandoDesktop<void>('janela_fechar').catch(() => undefined)}
+            onPress={aoFecharJanela}
             style={[
               estilos.botaoControleJanela,
               hoverFecharJanela && { backgroundColor: '#E81123' },

@@ -5,6 +5,10 @@ import { invocarComandoDesktop } from '../plataforma/ponteDesktop';
 /** Contrato com `desktop/src-tauri/src/atualizacao.rs` (`docs/planos/overtraining-desktop-atualizacao.md`). */
 export const EVENTO_ATUALIZACAO_ESTADO = 'overtraining:atualizacao-estado';
 export const EVENTO_ATUALIZACAO_PREPARAR = 'overtraining:atualizacao-preparar';
+/** Antes de sair: cada janela responde o que tem pendente, sem bloquear a edição. */
+export const EVENTO_SAIDA_PREPARAR = 'overtraining:saida-preparar';
+/** "Sair" da bandeja esbarrou em alteração não salva (vem com os títulos das janelas). */
+export const EVENTO_SAIDA_IMPEDIDA = 'overtraining:saida-impedida';
 
 export type FaseAtualizacao =
   | 'ociosa'
@@ -47,6 +51,8 @@ export interface RetratoAtualizacao {
   dispensada: string | null;
   /** O banco local foi gravado por uma versão mais nova e não abriu. */
   bancoMaisNovo: boolean;
+  /** Janelas que seguraram o "Sair" (ou o fechar) por alteração não salva; nulo sem nada a dizer. */
+  saidaImpedida: string[] | null;
 }
 
 const INICIAL: RetratoAtualizacao = {
@@ -57,6 +63,7 @@ const INICIAL: RetratoAtualizacao = {
   procurou: false,
   dispensada: null,
   bancoMaisNovo: false,
+  saidaImpedida: null,
 };
 
 let retrato = INICIAL;
@@ -84,8 +91,19 @@ export function edicaoBloqueada(): boolean {
   return retrato.bloqueada;
 }
 
-/** Novo estado vindo do Rust (evento ou resposta de comando). */
+export function ehJanelaPrincipal(): boolean {
+  return retrato.principal;
+}
+
+export function avisarSaidaImpedida(titulos: string[] | null): void {
+  if (retrato.saidaImpedida !== titulos) mudar({ saidaImpedida: titulos });
+}
+
+let eventos = 0;
+
+/** Novo estado vindo do Rust. */
 export function receberEstado(estado: EstadoAtualizacao): void {
+  eventos += 1;
   mudar({ estado, bloqueada: estado.fase === 'preparando' || estado.fase === 'instalando' });
 }
 
@@ -98,14 +116,22 @@ export function avisarBancoMaisNovo(maisNovo: boolean): void {
   if (retrato.bancoMaisNovo !== maisNovo) mudar({ bancoMaisNovo: maisNovo });
 }
 
-async function comandar(comando: string, args?: Record<string, unknown>): Promise<void> {
-  const estado = await invocarComandoDesktop<EstadoAtualizacao | undefined>(comando, args);
-  if (estado) receberEstado(estado);
+/** A resposta do comando não é usada: toda mudança chega pelo evento, e a resposta pode vir depois de um mais novo. */
+function comandar(comando: string, args?: Record<string, unknown>): Promise<void> {
+  return invocarComandoDesktop<void>(comando, args);
 }
 
 /** Fora da janela principal o Rust recusa: ali só chegam os eventos. */
 export async function carregarEstado(): Promise<void> {
-  await comandar('atualizacao_estado').then(() => mudar({ principal: true }), () => undefined);
+  const antes = eventos;
+  await invocarComandoDesktop<EstadoAtualizacao | undefined>('atualizacao_estado').then(
+    (estado) => {
+      // Evento que chegou enquanto se esperava é mais novo que esta resposta.
+      if (estado && eventos === antes) receberEstado(estado);
+      mudar({ principal: true });
+    },
+    () => undefined,
+  );
 }
 
 /** Resolve só depois de verificar e baixar; o andamento chega pelos eventos. */
@@ -169,13 +195,19 @@ function textoDoCodigo(codigo: string, versaoAtual: string): string {
 }
 
 /** O título da janela vem do Rust ("Overtraining — Dieta"; a principal é só "Overtraining"). */
+function nomesDasJanelas(titulos: string[]): string[] {
+  return [...new Set(titulos.map((t) => t.replace(/^Overtraining( — )?/, '').trim() || 'janela principal'))];
+}
+
+const emLista = (nomes: string[]) =>
+  nomes.length > 1 ? `${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}` : nomes[0];
+
 function textoDasJanelas(titulos: string[]): string {
-  const nomes = [...new Set(titulos.map((t) => t.replace(/^Overtraining( — )?/, '').trim() || 'janela principal'))];
+  const nomes = nomesDasJanelas(titulos);
   if (nomes.length === 1 && nomes[0] === 'janela principal') {
     return 'A atualização não começou: há alterações não salvas nesta janela. Salve e tente de novo.';
   }
-  const lista = nomes.length > 1 ? `${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}` : nomes[0];
-  return `A atualização não começou. Salve ou feche o que está aberto em: ${lista}. Depois, tente de novo.`;
+  return `A atualização não começou. Salve ou feche o que está aberto em: ${emLista(nomes)}. Depois, tente de novo.`;
 }
 
 /** Por que a atualização não andou, ou nulo. */
@@ -229,6 +261,15 @@ export function temVersaoPronta(estado: EstadoAtualizacao | null): boolean {
 export function avisoDaFaixa(r: RetratoAtualizacao): AvisoDaFaixa | null {
   const estado = r.principal ? r.estado : null;
   const falha = estado ? textoDaFalha(r) : null;
+  // Vale em qualquer janela: foi nela que a pessoa pediu para sair ou fechar.
+  if (r.saidaImpedida) {
+    return {
+      atencao: true,
+      texto: `Nada foi fechado. Há alterações não salvas em: ${emLista(nomesDasJanelas(r.saidaImpedida))}. Salve ou descarte e tente de novo.`,
+      detalhe: null,
+      rotuloAdiar: 'Dispensar',
+    };
+  }
   if (r.bancoMaisNovo) {
     return {
       atencao: true,

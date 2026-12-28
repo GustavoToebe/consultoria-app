@@ -1945,6 +1945,41 @@ impl EstadoBanco {
         }
     }
 
+    /// Abre a conta e a torna a ativa. No computador compartilhado o banco é a própria memória: outra janela que pede a
+    /// mesma conta recebe o que já está aberto, em vez de trocá-lo por um vazio. Tudo sob o mesmo lock.
+    fn abrir_conta(
+        &self,
+        diretorio_bancos: &Path,
+        ambiente: AmbienteDesktop,
+        consultoria_id: &str,
+        usuario_id: &str,
+        computador_compartilhado: bool,
+    ) -> Result<InfoBancoAberto, ErroDesktop> {
+        let mut guarda = self.ativo.lock().map_err(|_| {
+            ErroDesktop::Interno("Falha ao sincronizar acesso ao banco de dados local.".to_string())
+        })?;
+        if computador_compartilhado {
+            let hash = hash_opaco_conta(ambiente, consultoria_id, usuario_id)?;
+            if let Some(atual) = guarda
+                .as_ref()
+                .filter(|b| b.computador_compartilhado && b.hash_conta == hash)
+            {
+                return atual.info();
+            }
+        }
+        let novo_banco = BancoConta::abrir(
+            diretorio_bancos,
+            ambiente,
+            consultoria_id,
+            usuario_id,
+            computador_compartilhado,
+            self.provedor_chave.as_ref(),
+        )?;
+        let info = novo_banco.info()?;
+        *guarda = Some(novo_banco);
+        Ok(info)
+    }
+
     /// Sem conta aberta não há o que preservar. Ver [`BancoConta::preservar_para_atualizacao`].
     pub fn preservar_para_atualizacao(&self) -> Result<bool, ErroDesktop> {
         let guarda = self.ativo.lock().map_err(|_| {
@@ -2003,22 +2038,13 @@ pub fn banco_abrir_conta(
         validar_conta_com_sessao(&resumo, &consultoria_id, &usuario_id)?;
     }
     let diretorio_bancos = resolver_diretorio_bancos(&app)?;
-    let novo_banco = BancoConta::abrir(
+    let info = estado.abrir_conta(
         &diretorio_bancos,
         ambiente_efetivo,
         &consultoria_id,
         &usuario_id,
         computador_compartilhado,
-        estado.provedor_chave.as_ref(),
     )?;
-    let info = novo_banco.info()?;
-
-    {
-        let mut guarda = estado.ativo.lock().map_err(|_| {
-            ErroDesktop::Interno("Falha ao sincronizar acesso ao banco de dados local.".to_string())
-        })?;
-        *guarda = Some(novo_banco);
-    }
 
     emitir_sync_estado(&app, &info.resumo_fila);
     Ok(info)
@@ -3005,6 +3031,39 @@ mod tests {
         assert!(matches!(abrir(), Err(ErroDesktop::BancoMaisNovo)));
         assert_eq!(fs::read(&caminho).unwrap(), antes, "nada pode mudar");
 
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn computador_compartilhado_outra_janela_nao_troca_o_banco_em_memoria_da_mesma_conta() {
+        let dir = diretorio_temporario_teste("memoria_janelas");
+        let estado = EstadoBanco::com_provedor(Arc::new(ProvedorChaveMemoria::default()));
+        let abrir = |usuario: &str| {
+            estado
+                .abrir_conta(&dir, AmbienteDesktop::Dev, "consultoria-1", usuario, true)
+                .expect("deve abrir a conta")
+        };
+        abrir("usuario-1");
+        estado
+            .com_banco_mut(|banco| banco.kv_gravar("chave", "valor"))
+            .expect("deve gravar");
+
+        abrir("usuario-1");
+        assert_eq!(
+            estado
+                .com_banco_mut(|banco| banco.kv_ler("chave"))
+                .expect("deve ler"),
+            Some("valor".to_string())
+        );
+
+        abrir("usuario-2");
+        assert_eq!(
+            estado
+                .com_banco_mut(|banco| banco.kv_ler("chave"))
+                .expect("deve ler"),
+            None,
+            "outra conta começa do zero"
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 

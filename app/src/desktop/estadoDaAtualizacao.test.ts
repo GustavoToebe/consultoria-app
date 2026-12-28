@@ -1,10 +1,19 @@
+import { createElement } from 'react';
+import { act, create } from 'react-test-renderer';
+
+import { invocarComandoDesktop } from '../plataforma/ponteDesktop';
 import {
+  adiarAtualizacao,
   avisoDaFaixa,
+  receberEstado,
+  useAtualizacaoDesktop,
   textoDaFalha,
   textoDaSituacao,
   type EstadoAtualizacao,
   type RetratoAtualizacao,
 } from './estadoDaAtualizacao';
+
+jest.mock('../plataforma/ponteDesktop', () => ({ invocarComandoDesktop: jest.fn() }));
 
 function retrato(estado: Partial<EstadoAtualizacao> | null, resto: Partial<RetratoAtualizacao> = {}): RetratoAtualizacao {
   return {
@@ -15,6 +24,7 @@ function retrato(estado: Partial<EstadoAtualizacao> | null, resto: Partial<Retra
     procurou: false,
     dispensada: null,
     bancoMaisNovo: false,
+    saidaImpedida: null,
     ...resto,
   };
 }
@@ -69,6 +79,25 @@ describe('desktop/estadoDaAtualizacao: o que a faixa e a tela Sobre dizem', () =
 
   it('janela auxiliar recebe os eventos mas não mostra o aviso', () => {
     expect(avisoDaFaixa(retrato({ fase: 'pronta', novaVersao: '0.3.0' }, { principal: false }))).toBeNull();
+  });
+
+  it('a resposta atrasada de um comando não passa por cima do evento mais novo ("Adiar" solta a principal)', async () => {
+    (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
+    const base: EstadoAtualizacao = { fase: 'preparando', versaoAtual: '0.2.0', canal: 'estavel', instalarAoSair: false, novaVersao: '0.3.0' };
+    let atual: RetratoAtualizacao | undefined;
+    function Sonda() {
+      atual = useAtualizacaoDesktop();
+      return null;
+    }
+    act(() => void create(createElement(Sonda)));
+    jest.mocked(invocarComandoDesktop).mockImplementation(async () => {
+      // O evento do fim da espera chega antes da resposta, que foi tirada com o preparo ainda em curso.
+      receberEstado({ ...base, fase: 'pronta' });
+      return base;
+    });
+    await act(() => adiarAtualizacao());
+    expect(atual?.estado?.fase).toBe('pronta');
+    expect(atual?.bloqueada).toBe(false);
   });
 
   it('progresso em MB e resultado da procura', () => {

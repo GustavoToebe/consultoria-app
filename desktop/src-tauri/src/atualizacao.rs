@@ -21,12 +21,15 @@ use crate::config::ConfigDesktop;
 use crate::erro::ErroDesktop;
 use crate::janelas::LABEL_JANELA_PRINCIPAL;
 use crate::sessao::EstadoSessao;
+use crate::sistema::EstadoSistema;
 use crate::verificacao::PREFIXO_LABEL_VERIFICACAO;
 
 /// Emitido a cada mudança, com o mesmo corpo de `atualizacao_estado`.
 pub const EVENTO_ESTADO: &str = "overtraining:atualizacao-estado";
 /// Pede a cada janela que salve e responda com `atualizacao_janela_pronta`.
 pub const EVENTO_PREPARAR: &str = "overtraining:atualizacao-preparar";
+/// Antes de sair: a mesma pergunta, com a mesma resposta, sem bloquear a edição.
+const EVENTO_SAIDA_PREPARAR: &str = "overtraining:saida-preparar";
 
 const PRAZO_JANELAS: Duration = Duration::from_secs(10);
 /// Curto: as respostas "nada pendente" das janelas envelhecem enquanto se espera.
@@ -183,6 +186,10 @@ impl Interno {
         matches!(self.retrato.fase, Fase::Preparando | Fase::Instalando)
     }
 
+    fn instala_ao_sair(&self) -> bool {
+        self.retrato.instalar_ao_sair && self.pacote.is_some() && !self.instalacao_em_curso()
+    }
+
     /// Resultado de verificação de outro canal, ou que chega durante a instalação, é descartado.
     fn aceita_resultado(&self, canal: Canal) -> bool {
         self.retrato.canal == canal && !self.instalacao_em_curso()
@@ -319,6 +326,19 @@ fn janelas_que_impedem(
     janelas
         .iter()
         .filter(|(label, _)| respostas.get(label) != Some(&0))
+        .map(|(_, titulo)| titulo.clone())
+        .collect()
+}
+
+/// Títulos das janelas que disseram ter alteração não salva. Sem resposta não segura a saída: janela travada não pode
+/// impedir de fechar o aplicativo.
+fn janelas_com_pendencia(
+    janelas: &[(String, String)],
+    respostas: &HashMap<String, u32>,
+) -> Vec<String> {
+    janelas
+        .iter()
+        .filter(|(label, _)| respostas.get(label).is_some_and(|n| *n > 0))
         .map(|(_, titulo)| titulo.clone())
         .collect()
 }
@@ -563,8 +583,8 @@ async fn coletar_respostas(
 }
 
 /// Volta sem instalar quando não há pacote, já há instalação em curso ou algo impede. No Windows, instalando, não volta.
-/// `reabrir` falso é o "instalar ao sair".
-async fn instalar(app: &AppHandle, reabrir: bool) {
+/// `reabrir` falso é o "instalar ao sair". Devolve os títulos das janelas que disseram ter alteração não salva.
+async fn instalar(app: &AppHandle, reabrir: bool) -> Vec<String> {
     let (envio, recebidas) = mpsc::unbounded_channel();
     let pacote = mudar(app, |i| {
         if i.instalacao_em_curso() {
@@ -579,7 +599,7 @@ async fn instalar(app: &AppHandle, reabrir: bool) {
         Some(pacote)
     });
     let Some(pacote) = pacote else {
-        return;
+        return Vec::new();
     };
     let _ = app.emit(EVENTO_PREPARAR, ());
 
@@ -594,7 +614,7 @@ async fn instalar(app: &AppHandle, reabrir: bool) {
     let seguir = mudar(app, |i| i.fechar_espera());
     let Some(respostas) = respostas.filter(|_| seguir) else {
         mudar(app, |i| i.retrato.fase = Fase::Pronta);
-        return;
+        return Vec::new();
     };
     let Some(trava) = trava else {
         mudar(app, |i| {
@@ -603,12 +623,13 @@ async fn instalar(app: &AppHandle, reabrir: bool) {
                 codigo: CodigoErro::InstalacaoFalhou,
             });
         });
-        return;
+        return Vec::new();
     };
 
     let estado = app.state::<EstadoAtualizacao>();
+    let abertas = janelas_abertas(app);
     let preparo = preparar_instalacao(
-        janelas_que_impedem(&janelas_abertas(app), &respostas),
+        janelas_que_impedem(&abertas, &respostas),
         || app.state::<EstadoBanco>().preservar_para_atualizacao(),
         || {
             let mut interno = estado.travar();
@@ -625,7 +646,7 @@ async fn instalar(app: &AppHandle, reabrir: bool) {
                 Impedimento::Falha(codigo) => i.retrato.erro = Some(ErroAtualizacao { codigo }),
             }
         });
-        return;
+        return janelas_com_pendencia(&abertas, &respostas);
     }
 
     let resultado = pacote
@@ -643,7 +664,7 @@ async fn instalar(app: &AppHandle, reabrir: bool) {
         } else {
             app.exit(0);
         }
-        return;
+        return Vec::new();
     }
     mudar(app, |i| {
         i.versao_esperada = None;
@@ -653,9 +674,47 @@ async fn instalar(app: &AppHandle, reabrir: bool) {
             codigo: CodigoErro::InstalacaoFalhou,
         });
     });
+    Vec::new()
 }
 
-/// "Instalar ao sair": segura a saída uma única vez, instala sem reabrir e, se algo impedir, sai como pedido.
+/// "Sair do Overtraining", pelo menu ou pela bandeja. Pergunta antes a todas as janelas: com alteração não salva em
+/// alguma, não sai e devolve os títulos; vazio, o processo está saindo (instalando antes, se for "instalar ao sair").
+pub async fn sair(app: &AppHandle) -> Vec<String> {
+    let estado = app.state::<EstadoAtualizacao>();
+    let (envio, recebidas) = mpsc::unbounded_channel();
+    {
+        let mut interno = estado.travar();
+        // Instalando, ou outra saída ainda conferindo: quem já está em curso decide.
+        if interno.instalacao_em_curso() || interno.respostas.is_some() {
+            return Vec::new();
+        }
+        interno.respostas = Some(envio);
+    }
+    let _ = app.emit(EVENTO_SAIDA_PREPARAR, ());
+    let Some(respostas) = coletar_respostas(app, recebidas).await else {
+        return Vec::new();
+    };
+    estado.travar().respostas = None;
+    let impedem = janelas_com_pendencia(&janelas_abertas(app), &respostas);
+    if !impedem.is_empty() {
+        return impedem;
+    }
+    estado.saida_tratada.store(true, Ordering::SeqCst);
+    // Aqui, e não em `ao_pedir_saida`: a janela que pediu a saída ainda está respondendo como confirmada.
+    if estado.travar().instala_ao_sair() {
+        let impedem = instalar(app, false).await;
+        if !impedem.is_empty() {
+            estado.saida_tratada.store(false, Ordering::SeqCst);
+            return impedem;
+        }
+    }
+    app.state::<EstadoSistema>().marcar_encerramento();
+    app.exit(0);
+    Vec::new()
+}
+
+/// "Instalar ao sair" para as saídas que não passam por `sair`: segura uma única vez e instala sem reabrir. Com
+/// alteração não salva em alguma janela, a saída é cancelada; qualquer outro impedimento sai como pedido.
 pub fn ao_pedir_saida(app: &AppHandle, codigo: Option<i32>, api: &ExitRequestApi) {
     if codigo == Some(tauri::RESTART_EXIT_CODE) {
         return;
@@ -663,14 +722,8 @@ pub fn ao_pedir_saida(app: &AppHandle, codigo: Option<i32>, api: &ExitRequestApi
     let Some(estado) = app.try_state::<EstadoAtualizacao>() else {
         return;
     };
-    {
-        let interno = estado.travar();
-        if !interno.retrato.instalar_ao_sair
-            || interno.pacote.is_none()
-            || interno.instalacao_em_curso()
-        {
-            return;
-        }
+    if !estado.travar().instala_ao_sair() {
+        return;
     }
     if estado.saida_tratada.swap(true, Ordering::SeqCst) {
         return;
@@ -678,8 +731,11 @@ pub fn ao_pedir_saida(app: &AppHandle, codigo: Option<i32>, api: &ExitRequestApi
     api.prevent_exit();
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        instalar(&app, false).await;
-        app.exit(codigo.unwrap_or(0));
+        if instalar(&app, false).await.is_empty() {
+            app.exit(codigo.unwrap_or(0));
+        } else if let Some(estado) = app.try_state::<EstadoAtualizacao>() {
+            estado.saida_tratada.store(false, Ordering::SeqCst);
+        }
     });
 }
 
@@ -896,6 +952,21 @@ mod tests {
         respostas.insert("ovt-aux-1".to_string(), 0);
         respostas.insert("ovt-aux-2".to_string(), 0);
         assert!(janelas_que_impedem(&janelas, &respostas).is_empty());
+    }
+
+    #[test]
+    fn saida_so_e_segurada_por_janela_que_respondeu_ter_pendencia() {
+        let janelas = [
+            ("main".to_string(), "Overtraining".to_string()),
+            ("ovt-aux-1".to_string(), "Treino".to_string()),
+            ("ovt-aux-2".to_string(), "Dieta".to_string()),
+        ];
+        // A terceira não respondeu (travada): não impede fechar o aplicativo.
+        let mut respostas = HashMap::from([("main".to_string(), 0), ("ovt-aux-1".to_string(), 2)]);
+        assert_eq!(janelas_com_pendencia(&janelas, &respostas), ["Treino"]);
+
+        respostas.insert("ovt-aux-1".to_string(), 0);
+        assert!(janelas_com_pendencia(&janelas, &respostas).is_empty());
     }
 
     #[test]

@@ -8,10 +8,14 @@ import {
 } from '../plataforma/ponteDesktop';
 import { guardaAtiva } from '../ui/GuardaDeSaida';
 import {
+  avisarSaidaImpedida,
   bloquearEdicao,
   carregarEstado,
+  ehJanelaPrincipal,
   EVENTO_ATUALIZACAO_ESTADO,
   EVENTO_ATUALIZACAO_PREPARAR,
+  EVENTO_SAIDA_IMPEDIDA,
+  EVENTO_SAIDA_PREPARAR,
   receberEstado,
   type EstadoAtualizacao,
 } from './estadoDaAtualizacao';
@@ -67,6 +71,10 @@ function anotarDigitacao(): () => void {
   };
 }
 
+/** A pessoa já respondeu à pergunta de saída: a guarda desta janela não conta mais como pendência. */
+let saidaConfirmada = false;
+let saindo = false;
+
 /** Espera as gravações em curso e conta o que ainda não foi salvo nesta janela. */
 export async function prepararJanela(): Promise<number> {
   const dosPaineis = Promise.all(paineis());
@@ -80,15 +88,77 @@ export async function prepararJanela(): Promise<number> {
     await esperar(ASSENTAR_MS);
   }
   const nosPaineis = (await dosPaineis).reduce((soma, n) => soma + n, 0);
-  return nosPaineis + gravacoesEmCurso() + guardaAtiva().pendentes().length + pendenciasMarcadas() + camposDigitadosEmFolha();
+  const daGuarda = saidaConfirmada ? 0 : guardaAtiva().pendentes().length;
+  return nosPaineis + gravacoesEmCurso() + daGuarda + pendenciasMarcadas() + camposDigitadosEmFolha();
 }
 
 async function responderPreparo(): Promise<void> {
-  bloquearEdicao();
   // Sem resposta o Rust adia a instalação: falha aqui nunca libera.
   await prepararJanela()
     .then((pendencias) => invocarComandoDesktop('atualizacao_janela_pronta', { pendencias }))
     .catch(() => undefined);
+}
+
+async function pedirSaida(confirmada: boolean): Promise<void> {
+  if (saindo) return;
+  saindo = true;
+  saidaConfirmada = confirmada;
+  avisarSaidaImpedida(null);
+  let impedem: string[] | null | undefined;
+  try {
+    impedem = await invocarComandoDesktop<string[] | null | undefined>('sistema_encerrar_app');
+  } catch {
+    await invocarComandoDesktop<void>('janela_fechar').catch(() => undefined);
+  } finally {
+    saindo = false;
+    saidaConfirmada = false;
+  }
+  if (impedem?.length) tratarSaidaImpedida(impedem, confirmada);
+}
+
+/**
+ * Só pergunta quando esta janela é a única que segura. Perguntar e depois cancelar por causa de outra deixaria o editor
+ * sem a guarda do "voltar", que a confirmação retira do histórico.
+ */
+function tratarSaidaImpedida(titulos: string[], confirmada = false): void {
+  if (!confirmada && titulos.length === 1 && guardaAtiva().pendentes().length) {
+    guardaAtiva().confirmar(() => void pedirSaida(true));
+  } else {
+    avisarSaidaImpedida(titulos);
+  }
+}
+
+/** "Sair do Overtraining": o Rust confere todas as janelas; só esta com alteração, vem a pergunta de qualquer saída. */
+export function sairDoOvertraining(): void {
+  void pedirSaida(false);
+}
+
+/** O que falta salvar aqui além do que a guarda pergunta: painel lado a lado, folha com texto, gravação em curso. */
+async function pendenciasAlemDaGuarda(): Promise<number> {
+  saidaConfirmada = true;
+  try {
+    return await prepararJanela();
+  } finally {
+    saidaConfirmada = false;
+  }
+}
+
+/** X e Ctrl+W. Na principal a janela só some (ou o Rust recusa) e nada se perde; a auxiliar fecha, então confere antes. */
+export function fecharEstaJanela(fechar: () => Promise<unknown>): void {
+  const agora = () => fechar().then(() => undefined, () => undefined);
+  if (ehJanelaPrincipal()) {
+    void agora();
+    return;
+  }
+  const conferirEFechar = async () => {
+    if (await pendenciasAlemDaGuarda()) avisarSaidaImpedida(['esta janela']);
+    else await agora();
+  };
+  void pendenciasAlemDaGuarda().then((n) => {
+    if (n) avisarSaidaImpedida(['esta janela']);
+    // Depois da resposta confere de novo: o descarte do rascunho grava antes de a janela fechar.
+    else guardaAtiva().confirmar(() => void conferirEFechar());
+  });
 }
 
 /** Liga esta janela ao atualizador. Devolve a limpeza. */
@@ -112,7 +182,15 @@ export function ligarAtualizacao(): () => void {
   };
   void Promise.all([
     ouvirEventoDesktop<EstadoAtualizacao>(EVENTO_ATUALIZACAO_ESTADO, receberEstado).then(guardar),
-    ouvirEventoDesktop(EVENTO_ATUALIZACAO_PREPARAR, () => void responderPreparo()).then(guardar),
+    ouvirEventoDesktop(EVENTO_ATUALIZACAO_PREPARAR, () => {
+      bloquearEdicao();
+      void responderPreparo();
+    }).then(guardar),
+    ouvirEventoDesktop(EVENTO_SAIDA_PREPARAR, () => void responderPreparo()).then(guardar),
+    ouvirEventoDesktop<string[]>(EVENTO_SAIDA_IMPEDIDA, (titulos) => {
+      // O ouvinte é global e as auxiliares também recebem: só a principal trata.
+      if (ehJanelaPrincipal()) tratarSaidaImpedida(titulos);
+    }).then(guardar),
   ])
     .then(() => (ativo ? carregarEstado() : undefined))
     .catch(() => undefined);
