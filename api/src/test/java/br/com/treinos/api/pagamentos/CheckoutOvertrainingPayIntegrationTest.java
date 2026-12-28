@@ -21,18 +21,26 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -49,6 +57,7 @@ class CheckoutOvertrainingPayIntegrationTest extends AbstractIntegrationTest {
     private static final String ROTA_CONFIG = "/financeiro/overtraining-pay";
     private static final String CHAVE_MATRIZ = "chave-matriz-checkout-onda2-teste";
     private static final String CPF_VALIDO = "52998224725";
+    private static final int MUITAS_TENTATIVAS = 100;
 
     private static final AsaasFalsa ASAAS = new AsaasFalsa();
 
@@ -72,6 +81,7 @@ class CheckoutOvertrainingPayIntegrationTest extends AbstractIntegrationTest {
     @Autowired private MockMvc mvc;
     @Autowired private JsonMapper json;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private TransactionTemplate transacao;
     @Autowired private CifraDePagamento cifra;
     @Autowired private ConciliadorAsaas conciliador;
     @Autowired private CancelamentoDeCobrancaAsaas cancelamentos;
@@ -120,6 +130,10 @@ class CheckoutOvertrainingPayIntegrationTest extends AbstractIntegrationTest {
         sub.put("telefone", "41999991111");
         sub.put("cep", "80010000");
         sub.put("enderecoResumo", "Av Paulista, 1000 - Bela Vista");
+        sub.put("endereco", "Rua Fictícia");
+        sub.put("numeroEndereco", "100");
+        sub.put("bairro", "Bairro Fictício");
+        sub.put("dataNascimento", "1985-03-10");
         sub.put("rendaMensalCentavos", 1500000L);
         sub.put("bancoCodigo", "341");
         sub.put("bancoNome", "Itaú");
@@ -715,20 +729,221 @@ class CheckoutOvertrainingPayIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void recusadoPeloAsaasOPedidoDesisteSemNovaTentativa() throws Exception {
+    void cobrancaPagaNuncaEApagadaViraAvisoEConcluiALinha() throws Exception {
+        UUID alunoId = api.criarAluno(admin, "Aluno Paga Na Fila Asaas");
+        JsonNode alunoLogin = api.convidarEEntrar(admin, alunoId);
+        UUID cobrancaId = criarCobrancaAvulsa(admin, alunoId, 20000L, LocalDate.now(Fuso.BRASILIA).plusDays(5));
+        String orfa = gerarPix(alunoLogin, cobrancaId);
+        api.post("/cobrancas/" + cobrancaId + "/cancelar", admin,
+                Map.of("motivo", "Teste fictício", "versao", versaoDaCobranca(cobrancaId)), 200);
+        ASAAS.marcarPago(orfa); // ainda sem webhook
+
+        cancelamentos.processarPendentes();
+
+        assertThat(exclusoes(orfa)).isZero();
+        assertThat(naFila(orfa)).isZero();
+        assertThat(avisoDe(orfa)).containsEntry("situacao", "PENDENTE");
+        assertThat(conciliador.processarPendentes()).isGreaterThanOrEqualTo(1);
+        assertThat(avisoDe(orfa)).containsEntry("situacao", "CONFERIR").containsEntry("motivo", "COBRANCA_CANCELADA");
+    }
+
+    @Test
+    void emAnaliseEChaveRecusadaReagendamSemDesistirE404Conclui() throws Exception {
+        UUID alunoId = api.criarAluno(admin, "Aluno Analise Asaas");
+        JsonNode alunoLogin = api.convidarEEntrar(admin, alunoId);
+        UUID cobrancaId = criarCobrancaAvulsa(admin, alunoId, 20000L, LocalDate.now(Fuso.BRASILIA).plusDays(5));
+        String orfa = gerarPix(alunoLogin, cobrancaId);
+        api.post("/cobrancas/" + cobrancaId + "/cancelar", admin,
+                Map.of("motivo", "Teste fictício", "versao", versaoDaCobranca(cobrancaId)), 200);
+
+        // Mesmo depois de muitas tentativas, nem a análise nem a chave recusada desistem.
+        ASAAS.marcarStatus(orfa, "AWAITING_RISK_ANALYSIS");
+        rodarComoSeFosseATentativa(orfa, MUITAS_TENTATIVAS);
+        assertThat(situacaoNaFila(orfa)).isEqualTo("PENDENTE");
+        ASAAS.recusarChave(true);
+        rodarComoSeFosseATentativa(orfa, MUITAS_TENTATIVAS);
+        assertThat(situacaoNaFila(orfa)).isEqualTo("PENDENTE");
+        assertThat(exclusoes(orfa)).isZero();
+
+        ASAAS.recusarChave(false);
+        jdbc.update("update cancelamento_asaas_pendente set asaas_cobranca_id = 'pay_inexistente' "
+                + "where consultoria_id = ? and asaas_cobranca_id = ?", consultoria, orfa);
+        rodarComoSeFosseATentativa("pay_inexistente", 0);
+        assertThat(naFila("pay_inexistente")).isZero();
+        assertThat(exclusoes("pay_inexistente")).isZero();
+    }
+
+    @Test
+    void comPedidoNaFilaCheckoutEAjusteRecusam() throws Exception {
+        UUID alunoId = api.criarAluno(admin, "Aluno Fila Bloqueia Asaas");
+        JsonNode alunoLogin = api.convidarEEntrar(admin, alunoId);
+        UUID cobrancaId = criarCobrancaAvulsa(admin, alunoId, 20000L, LocalDate.now(Fuso.BRASILIA).plusDays(5));
+        String primeira = gerarPix(alunoLogin, cobrancaId);
+        // A de lá com outro valor: o checkout cria outra e enfileira a anterior.
+        ASAAS.alterarValor(primeira, new BigDecimal("150.00"));
+        String segunda = gerarPix(alunoLogin, cobrancaId);
+
+        assertThat(segunda).isNotEqualTo(primeira);
+        assertThat(api.post("/aluno/financeiro/cobrancas/" + cobrancaId + "/overtraining-pay/pix", alunoLogin,
+                Map.of("cpfPagador", CPF_VALIDO), 409).path("codigo").asString()).isEqualTo("CANCELAMENTO_EM_ANDAMENTO");
+        cancelamentos.processarPendentes();
+        assertThat(gerarPix(alunoLogin, cobrancaId)).isEqualTo(segunda);
+
+        // Ainda aberta e já sem id (saiu para a fila na remoção da conta): o desconto espera a fila.
+        api.delete(ROTA_CONFIG, admin, 409);
+        Map<String, Object> desconto = Map.of("valorCentavos", 1000, "motivo", "Teste fictício",
+                "versao", versaoDaCobranca(cobrancaId));
+        assertThat(api.post("/cobrancas/" + cobrancaId + "/desconto", admin, desconto, 409).path("codigo").asString())
+                .isEqualTo("AJUSTE_INDISPONIVEL");
+        cancelamentos.processarPendentes();
+        api.post("/cobrancas/" + cobrancaId + "/desconto", admin, desconto, 200);
+    }
+
+    @Test
+    void semOAvisoGravadoALinhaDaCobrancaPagaNaoEConcluida() throws Exception {
+        UUID alunoId = api.criarAluno(admin, "Aluno Teto De Avisos Asaas");
+        JsonNode alunoLogin = api.convidarEEntrar(admin, alunoId);
+        UUID cobrancaId = criarCobrancaAvulsa(admin, alunoId, 20000L, LocalDate.now(Fuso.BRASILIA).plusDays(5));
+        String orfa = gerarPix(alunoLogin, cobrancaId);
+        api.post("/cobrancas/" + cobrancaId + "/cancelar", admin,
+                Map.of("motivo", "Teste fictício", "versao", versaoDaCobranca(cobrancaId)), 200);
+        jdbc.update("insert into aviso_de_pagamento (id, consultoria_id, provedor, referencia, transacao, hash_corpo, "
+                + "recebido_em, revisao, proxima_tentativa, situacao) select gen_random_uuid(), ?, 'ASAAS', ?, "
+                + "'teto-' || n, repeat('0', 64), now(), 1, now(), 'IGNORADO' from generate_series(1, ?) n",
+                consultoria, cobrancaId.toString(), AvisoDePagamentoRepositorio.MAXIMO_DE_AVISOS);
+        ASAAS.marcarPago(orfa);
+
+        cancelamentos.processarPendentes();
+
+        assertThat(situacaoNaFila(orfa)).isEqualTo("PENDENTE");
+        assertThat(exclusoes(orfa)).isZero();
+    }
+
+    @Test
+    void exclusaoRecusadaESubcontaSemChaveNaoDesistemESeguramAConta() throws Exception {
         UUID alunoId = api.criarAluno(admin, "Aluno Recusa Asaas");
         JsonNode alunoLogin = api.convidarEEntrar(admin, alunoId);
         UUID cobrancaId = criarCobrancaAvulsa(admin, alunoId, 20000L, LocalDate.now(Fuso.BRASILIA).plusDays(5));
         String orfa = gerarPix(alunoLogin, cobrancaId);
         api.post("/cobrancas/" + cobrancaId + "/cancelar", admin,
                 Map.of("motivo", "Teste fictício", "versao", versaoDaCobranca(cobrancaId)), 200);
-        ASAAS.marcarPago(orfa); // o Asaas recusa apagar cobrança recebida (400)
 
+        ASAAS.recusarExclusoes(true);
+        rodarComoSeFosseATentativa(orfa, MUITAS_TENTATIVAS);
+        assertThat(exclusoes(orfa)).isEqualTo(1);
+        assertThat(situacaoNaFila(orfa)).isEqualTo("PENDENTE");
+        assertThat(api.delete(ROTA_CONFIG, admin, 409).path("codigo").asString()).isEqualTo("CANCELAMENTO_EM_ANDAMENTO");
+        assertThat(auditorias("OVERTRAINING_PAY_DESATIVACAO_INICIADA")).isEqualTo(1);
+        // Repetir sem nada novo não audita de novo.
+        api.delete(ROTA_CONFIG, admin, 409);
+        assertThat(auditorias("OVERTRAINING_PAY_DESATIVACAO_INICIADA")).isEqualTo(1);
+
+        String chave = jdbc.queryForObject("select api_key_cifrada from subconta_asaas where consultoria_id = ?",
+                String.class, consultoria);
+        jdbc.update("update subconta_asaas set api_key_cifrada = null where consultoria_id = ?", consultoria);
+        rodarComoSeFosseATentativa(orfa, MUITAS_TENTATIVAS);
+        assertThat(situacaoNaFila(orfa)).isEqualTo("PENDENTE");
+        jdbc.update("update subconta_asaas set api_key_cifrada = ? where consultoria_id = ?", chave, consultoria);
+
+        ASAAS.recusarExclusoes(false);
+        rodarComoSeFosseATentativa(orfa, MUITAS_TENTATIVAS);
+        assertThat(ASAAS.statusDoPagamento(orfa)).isEqualTo("DELETED");
+        api.delete(ROTA_CONFIG, admin, 204);
+    }
+
+    @Test
+    void estornoPedidoOuEmAndamentoNuncaApagaEViraConferir() throws Exception {
+        UUID alunoId = api.criarAluno(admin, "Aluno Estorno Em Andamento Asaas");
+        JsonNode alunoLogin = api.convidarEEntrar(admin, alunoId);
+        for (String situacao : List.of("REFUND_REQUESTED", "REFUND_IN_PROGRESS")) {
+            UUID cobrancaId = criarCobrancaAvulsa(admin, alunoId, 20000L, LocalDate.now(Fuso.BRASILIA).plusDays(5));
+            String orfa = gerarPix(alunoLogin, cobrancaId);
+            api.post("/cobrancas/" + cobrancaId + "/cancelar", admin,
+                    Map.of("motivo", "Teste fictício", "versao", versaoDaCobranca(cobrancaId)), 200);
+            ASAAS.marcarStatus(orfa, situacao);
+
+            cancelamentos.processarPendentes();
+
+            assertThat(exclusoes(orfa)).isZero();
+            assertThat(naFila(orfa)).isZero();
+            assertThat(avisoDe(orfa)).containsEntry("situacao", "PENDENTE");
+            conciliador.processarPendentes();
+            assertThat(avisoDe(orfa)).containsEntry("situacao", "CONFERIR");
+        }
+    }
+
+    @Test
+    void cobrancaPagaComAvisoPorConciliarRecusaDescontoECheckout() throws Exception {
+        UUID alunoId = api.criarAluno(admin, "Aluno Aviso Por Conciliar");
+        JsonNode alunoLogin = api.convidarEEntrar(admin, alunoId);
+        UUID cobrancaId = criarCobrancaAvulsa(admin, alunoId, 20000L, LocalDate.now(Fuso.BRASILIA).plusDays(5));
+        String pay = gerarPix(alunoLogin, cobrancaId);
+        ASAAS.marcarPago(pay); // ainda sem aviso
+
+        api.delete(ROTA_CONFIG, admin, 409);
         cancelamentos.processarPendentes();
+        assertThat(naFila(pay)).isZero();
+        // Religa a forma (a remoção a desligou), para o checkout chegar à conferência da cobrança.
+        long versaoDasFormas = api.get("/financeiro/formas-de-recebimento", admin, 200).get("versao").asLong();
+        api.put("/financeiro/formas-de-recebimento", admin, Map.of("versao", versaoDasFormas, "infinitePay", true, "overtrainingPay", true,
+                "linkProprio", false, "pix", false, "manual", true), 200);
 
-        assertThat(jdbc.queryForObject("select situacao from cancelamento_asaas_pendente where consultoria_id = ? "
-                + "and asaas_cobranca_id = ?", String.class, consultoria, orfa)).isEqualTo("FALHOU");
-        assertThat(cancelamentos.processarPendentes()).isZero();
+        assertThat(api.post("/cobrancas/" + cobrancaId + "/desconto", admin, Map.of("valorCentavos", 1000,
+                "motivo", "Teste fictício", "versao", versaoDaCobranca(cobrancaId)), 409).path("codigo").asString())
+                .isEqualTo("AJUSTE_INDISPONIVEL");
+        assertThat(api.post("/aluno/financeiro/cobrancas/" + cobrancaId + "/overtraining-pay/pix", alunoLogin,
+                Map.of("cpfPagador", CPF_VALIDO), 409).path("codigo").asString()).isEqualTo("CANCELAMENTO_EM_ANDAMENTO");
+
+        assertThat(conciliador.processarPendentes()).isGreaterThanOrEqualTo(1);
+        assertThat(jdbc.queryForObject("select situacao from cobranca_aluno where id = ?", String.class, cobrancaId))
+                .isEqualTo("PAGA");
+    }
+
+    @Test
+    void reajusteEsperaOCheckoutEEnfileiraOIdQueEleGravou() throws Exception {
+        UUID alunoId = api.criarAluno(admin, "Aluno Reajuste Junto Do Checkout");
+        JsonNode contratacao = contratarMensal(alunoId, 20000L);
+        UUID cobrancaId = jdbc.queryForObject("select id from cobranca_aluno where aluno_id = ? and situacao = 'ABERTA' "
+                + "and vencimento >= ? order by vencimento limit 1", UUID.class, alunoId, LocalDate.now(Fuso.BRASILIA));
+        String gravado = "pay_gravado_" + UUID.randomUUID();
+
+        ExecutorService outra = Executors.newSingleThreadExecutor();
+        try {
+            Future<?> reajuste = transacao.execute(st -> {
+                jdbc.update("update cobranca_aluno set asaas_cobranca_id = ? where id = ?", gravado, cobrancaId);
+                Future<?> f = outra.submit(() -> api.put("/contratacoes/" + contratacao.get("id").asString(),
+                        admin, Map.of("valorCentavos", 25000L, "motivoValor", "Teste fictício", "diaVencimento",
+                                contratacao.get("diaVencimento").asInt(), "versao", contratacao.get("versao").asLong()), 200));
+                assertThatThrownBy(() -> f.get(2, TimeUnit.SECONDS)).isInstanceOf(TimeoutException.class);
+                return f;
+            });
+            reajuste.get(30, TimeUnit.SECONDS);
+        } finally {
+            outra.shutdownNow();
+        }
+
+        assertThat(asaasIdNoBanco(cobrancaId)).isNull();
+        assertThat(naFila(gravado)).isEqualTo(1);
+    }
+
+    private long exclusoes(String asaasId) {
+        return ASAAS.requisicoes("/payments/" + asaasId).stream().filter(r -> "DELETE".equals(r.metodo())).count();
+    }
+
+    private void rodarComoSeFosseATentativa(String asaasId, int tentativas) {
+        jdbc.update("update cancelamento_asaas_pendente set tentativas = ?, proxima_tentativa = now() "
+                + "where consultoria_id = ? and asaas_cobranca_id = ?", tentativas, consultoria, asaasId);
+        cancelamentos.processarPendentes();
+    }
+
+    private Map<String, Object> avisoDe(String transacao) {
+        return jdbc.queryForMap("select situacao, motivo from aviso_de_pagamento where consultoria_id = ? and transacao = ?",
+                consultoria, transacao);
+    }
+
+    private int auditorias(String acao) {
+        return jdbc.queryForObject("select count(*) from auditoria where consultoria_id = ? and acao = ?", Integer.class,
+                consultoria, acao);
     }
 
     @Test
@@ -789,24 +1004,109 @@ class CheckoutOvertrainingPayIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void removerASubcontaLimpaOAsaasCobrancaIdDasAbertasENaoDasPagas() throws Exception {
+    void removerASubcontaSoDepoisDeApagarNoAsaasAsCobrancasAbertas() throws Exception {
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
         UUID alunoId = api.criarAluno(admin, "Aluno Remove Subconta Asaas");
         JsonNode alunoLogin = api.convidarEEntrar(admin, alunoId);
         UUID aberta = criarCobrancaAvulsa(admin, alunoId, 20000L, hoje.plusDays(5));
         UUID paga = criarCobrancaAvulsa(admin, alunoId, 30000L, hoje.plusDays(6));
-        gerarPix(alunoLogin, aberta);
+        String payAberta = gerarPix(alunoLogin, aberta);
         String payPaga = gerarPix(alunoLogin, paga);
         ASAAS.marcarPago(payPaga);
         enviarWebhook("PAYMENT_RECEIVED", payPaga, paga.toString());
         assertThat(conciliador.processarPendentes()).isGreaterThanOrEqualTo(1);
-        assertThat(asaasIdNoBanco(aberta)).isNotNull();
 
-        api.delete(ROTA_CONFIG, admin, 204);
+        // Cobrança aberta de outra consultoria: não entra na fila desta.
+        JsonNode outro = api.novoTreinador();
+        homologarELigarOvertrainingPay(outro);
+        UUID alunoOutro = api.criarAluno(outro, "Aluno Outra Consultoria Asaas");
+        UUID cobrancaOutro = criarCobrancaAvulsa(outro, alunoOutro, 20000L, hoje.plusDays(5));
+        String payOutro = gerarPix(api.convidarEEntrar(outro, alunoOutro), cobrancaOutro);
 
+        assertThat(api.delete(ROTA_CONFIG, admin, 409).path("codigo").asString()).isEqualTo("CANCELAMENTO_EM_ANDAMENTO");
+
+        // O 409 não desfaz o pedido: fica na fila, a forma é desligada e a subconta (com a chave) permanece.
+        assertThat(situacaoNaFila(payAberta)).isEqualTo("PENDENTE");
         assertThat(asaasIdNoBanco(aberta)).isNull();
         assertThat(asaasIdNoBanco(paga)).isEqualTo(payPaga);
-        assertThat(jdbc.queryForObject("select count(*) from subconta_asaas where consultoria_id = ?", Integer.class,
-                consultoria)).isZero();
+        assertThat(asaasIdNoBanco(cobrancaOutro)).isEqualTo(payOutro);
+        assertThat(subcontas()).isEqualTo(1);
+        assertThat(api.get("/financeiro/formas-de-recebimento", admin, 200).get("overtrainingPay").asBoolean()).isFalse();
+
+        cancelamentos.processarPendentes();
+        assertThat(ASAAS.statusDoPagamento(payAberta)).isEqualTo("DELETED");
+        assertThat(ASAAS.statusDoPagamento(payOutro)).isEqualTo("PENDING");
+
+        api.delete(ROTA_CONFIG, admin, 204);
+        assertThat(subcontas()).isZero();
+        assertThat(asaasIdNoBanco(paga)).isEqualTo(payPaga);
+    }
+
+    @Test
+    void cobrancaCriadaEnquantoAContaSaiEApagadaNaHora() throws Exception {
+        UUID alunoId = api.criarAluno(admin, "Aluno Checkout Na Remocao");
+        JsonNode alunoLogin = api.convidarEEntrar(admin, alunoId);
+        UUID cobrancaId = criarCobrancaAvulsa(admin, alunoId, 20000L, LocalDate.now(Fuso.BRASILIA).plusDays(5));
+        String[] criada = new String[1];
+        ASAAS.aoCriarPagamento(ref -> {
+            criada[0] = "aguardando";
+            try {
+                api.delete(ROTA_CONFIG, admin, 204);
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        });
+
+        api.post("/aluno/financeiro/cobrancas/" + cobrancaId + "/overtraining-pay/pix", alunoLogin,
+                Map.of("cpfPagador", CPF_VALIDO), 409);
+
+        assertThat(criada[0]).isNotNull();
+        assertThat(asaasIdNoBanco(cobrancaId)).isNull();
+        assertThat(ASAAS.requisicoes().stream().filter(r -> "DELETE".equals(r.metodo()))).hasSize(1);
+        assertThat(ASAAS.violacoes()).isEmpty();
+    }
+
+    @Test
+    void removerASubcontaEsperaABaixaDaCobrancaPagaSemApagar() throws Exception {
+        UUID alunoId = api.criarAluno(admin, "Aluno Paga Antes De Remover");
+        JsonNode alunoLogin = api.convidarEEntrar(admin, alunoId);
+        UUID cobrancaId = criarCobrancaAvulsa(admin, alunoId, 20000L, LocalDate.now(Fuso.BRASILIA).plusDays(5));
+        String pay = gerarPix(alunoLogin, cobrancaId);
+        ASAAS.marcarPago(pay); // ainda sem aviso
+
+        api.delete(ROTA_CONFIG, admin, 409);
+        cancelamentos.processarPendentes();
+        assertThat(naFila(pay)).isZero();
+        assertThat(exclusoes(pay)).isZero();
+        // Fila vazia, mas o aviso ainda não foi conciliado.
+        api.delete(ROTA_CONFIG, admin, 409);
+
+        assertThat(conciliador.processarPendentes()).isGreaterThanOrEqualTo(1);
+        assertThat(jdbc.queryForObject("select situacao from cobranca_aluno where id = ?", String.class, cobrancaId))
+                .isEqualTo("PAGA");
+
+        api.delete(ROTA_CONFIG, admin, 204);
+    }
+
+    @Test
+    void descricaoLivreDaCobrancaNaoVaiAoAsaas() throws Exception {
+        LocalDate vencimento = LocalDate.now(Fuso.BRASILIA).plusDays(5);
+        UUID alunoId = api.criarAluno(admin, "Aluno Descricao Asaas");
+        UUID cobrancaId = criarCobrancaAvulsa(admin, alunoId, 20000L, vencimento); // descrição "Avaliação Física"
+
+        gerarPix(api.convidarEEntrar(admin, alunoId), cobrancaId);
+
+        assertThat(ASAAS.requisicoes("/payments").getLast().corpo().path("description").asString())
+                .isEqualTo("Cobrança avulsa (" + vencimento.format(DateTimeFormatter.ofPattern("MM/yyyy")) + ")");
+    }
+
+    private String situacaoNaFila(String asaasId) {
+        return jdbc.queryForObject("select situacao from cancelamento_asaas_pendente where consultoria_id = ? "
+                + "and asaas_cobranca_id = ?", String.class, consultoria, asaasId);
+    }
+
+    private int subcontas() {
+        return jdbc.queryForObject("select count(*) from subconta_asaas where consultoria_id = ?", Integer.class,
+                consultoria);
     }
 }

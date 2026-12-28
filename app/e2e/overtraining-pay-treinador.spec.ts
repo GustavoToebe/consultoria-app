@@ -228,9 +228,21 @@ for (const largura of LARGURAS) {
     await page.getByLabel('Telefone').fill('45999998888');
     await page.getByLabel('CEP').fill('85801000');
     await page.getByLabel('Renda mensal aproximada').pressSequentially('800000');
-    await page.getByLabel('Endereço completo').fill('Rua das Palmeiras, 120, Centro, Cascavel - PR');
     await page.getByLabel('Agência (sem dígito)').fill('0001');
     await page.getByLabel('Conta com dígito').fill('123456-7');
+
+    // Sem os dados que o provedor exige, cada campo mostra o seu erro e nada é enviado.
+    await page.getByRole('button', { name: 'Salvar homologação' }).click();
+    await expect(page.getByText('Informe a rua ou avenida.')).toBeVisible();
+    await expect(page.getByText('Informe o número ou "s/n".')).toBeVisible();
+    await expect(page.getByText('Informe o bairro.')).toBeVisible();
+    await expect(page.getByText('Informe a data de nascimento do titular.')).toBeVisible();
+    expect(ot.putsRecebidos).toHaveLength(0);
+    await semRolagemHorizontal(page);
+    await page.getByLabel('Data de nascimento do titular').fill('10031985');
+    await page.getByLabel('Rua ou avenida').fill('Rua das Palmeiras');
+    await page.getByLabel('Número', { exact: true }).fill('120');
+    await page.getByLabel('Bairro', { exact: true }).fill('Centro');
 
     await page.getByRole('button', { name: 'Salvar homologação' }).click();
     await expect(page.getByText('Dados de homologação salvos com sucesso.')).toBeVisible();
@@ -242,6 +254,10 @@ for (const largura of LARGURAS) {
       bancoCodigo: '260',
       agencia: '0001',
       conta: '123456-7',
+      endereco: 'Rua das Palmeiras',
+      numeroEndereco: '120',
+      bairro: 'Centro',
+      dataNascimento: '1985-03-10',
     });
 
     // 4. Gerar cobrança de teste (R$ 5,00 QR Code Pix) + copiar + polling -> homologado
@@ -301,7 +317,7 @@ test('503 no primeiro salvar: o app recarrega e o próximo salvar vai com a vers
     },
   });
   await page.goto('/treinador/financeiro?aba=recebimento');
-  const preencher = async () => {
+  const preencher = async (criando: boolean) => {
     await page.getByLabel('CPF do titular').fill('52998224725');
     await page.getByLabel('Nome completo do titular').fill('Treinadora Teste Silva');
     await page.getByLabel('E-mail financeiro').fill('financeiro@exemplo.test');
@@ -309,23 +325,59 @@ test('503 no primeiro salvar: o app recarrega e o próximo salvar vai com a vers
     await page.getByLabel('CEP').fill('85801000');
     await page.getByLabel('Renda mensal aproximada').fill('');
     await page.getByLabel('Renda mensal aproximada').pressSequentially('800000');
-    await page.getByLabel('Endereço completo').fill('Rua das Palmeiras, 120, Centro, Cascavel - PR');
+    if (criando) {
+      await page.getByLabel('Data de nascimento do titular').fill('10031985');
+      await page.getByLabel('Rua ou avenida').fill('Rua das Palmeiras');
+      await page.getByLabel('Número', { exact: true }).fill('120');
+      await page.getByLabel('Bairro', { exact: true }).fill('Centro');
+    } else {
+      await page.getByLabel('Endereço completo').fill('Rua das Palmeiras, 120, Centro, Cascavel - PR');
+    }
     await page.getByLabel('Agência (sem dígito)').fill('0001');
     await page.getByLabel('Conta com dígito').fill('123456-7');
   };
 
-  await preencher();
+  await preencher(true);
   const salvar = page.getByRole('button', { name: 'Salvar homologação' });
   await salvar.click();
 
   await expect(page.getByText('O Overtraining Pay ainda não está disponível.')).toBeVisible();
   await expect(page.getByText('Falta concluir o envio de documentos do titular para liberar a cobrança de teste.')).toBeVisible();
   // O cartão foi remontado com o que o servidor gravou (o mock não guarda os campos): preencher de novo e salvar.
-  await preencher();
+  await preencher(false);
   await salvar.click();
 
   await expect(page.getByText('Dados de homologação salvos com sucesso.')).toBeVisible();
   expect(versoes).toEqual([null, 1]);
+  expect(api.naoTratadas).toEqual([]);
+  expect(api.errosDaPagina).toEqual([]);
+});
+
+// A forma é desligada no servidor mesmo quando a conta ainda espera a fila: a tela não pode continuar mostrando ligada.
+test('desativar com cobrança por encerrar: mostra o motivo e as formas voltam desligadas', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  const config: OvertrainingPayConfigResponse = { ...criarConfigInicial(), situacao: 'ATIVA', tipoPessoa: 'PF', versao: 2 };
+  const motivo = 'O Overtraining Pay foi desligado nas formas de recebimento, mas ainda há cobrança sendo encerrada no Asaas.';
+  const { api, financeiro } = await montarSessaoTreinador(page, {
+    'GET /financeiro/overtraining-pay': (_p, route) => json(route, config),
+    'DELETE /financeiro/overtraining-pay': (_p, route) => {
+      financeiro.formas = { ...financeiro.formas, overtrainingPay: false, versao: (financeiro.formas.versao ?? 0) + 1 };
+      return json(route, { status: 409, message: motivo, codigo: 'CANCELAMENTO_EM_ANDAMENTO' }, 409);
+    },
+  });
+  financeiro.formas = { ...financeiro.formas, overtrainingPay: true, versao: 1 };
+  await page.goto('/treinador/financeiro?aba=recebimento');
+  const forma = page.getByRole('switch', { name: 'Overtraining Pay' });
+  await expect(forma).toBeChecked();
+
+  await page.getByRole('button', { name: 'Desativar Overtraining Pay' }).click();
+  await page.getByRole('button', { name: 'Desativar Overtraining Pay' }).last().click();
+
+  await expect(page.getByText(motivo)).toBeVisible();
+  // O painel segue aberto com o motivo; fechado, a forma já aparece desligada.
+  await page.getByRole('button', { name: 'Voltar', exact: true }).last().click();
+  await expect(forma).not.toBeChecked();
+  await semRolagemHorizontal(page);
   expect(api.naoTratadas).toEqual([]);
   expect(api.errosDaPagina).toEqual([]);
 });

@@ -362,7 +362,7 @@ public class CobrancaAluno {
         this.asaasCobrancaId = asaasCobrancaId;
     }
 
-    private void orfanarAsaas() {
+    void orfanarAsaas() {
         if (asaasCobrancaId != null) {
             asaasOrfas.add(asaasCobrancaId);
             asaasCobrancaId = null;

@@ -45,10 +45,11 @@ public class AjusteDeCobrancaService {
     private final CobrancaService respostas;
     private final Auditoria auditoria;
     private final PagamentosDoAluno pagamentos;
+    private final FilaDeCancelamentoAsaas fila;
 
     AjusteDeCobrancaService(Travas travas, CobrancaAlunoRepository cobrancas, CobrancaAutomatica automatica,
                             LembretesRepositorio lembretes, CobrancaService respostas, Auditoria auditoria,
-                            PagamentosDoAluno pagamentos) {
+                            PagamentosDoAluno pagamentos, FilaDeCancelamentoAsaas fila) {
         this.travas = travas;
         this.cobrancas = cobrancas;
         this.automatica = automatica;
@@ -56,6 +57,7 @@ public class AjusteDeCobrancaService {
         this.respostas = respostas;
         this.auditoria = auditoria;
         this.pagamentos = pagamentos;
+        this.fila = fila;
     }
 
     /**
@@ -185,6 +187,10 @@ public class AjusteDeCobrancaService {
         // A Kiwify só é consultada para a aberta (motivoSemAjuste olha a situação antes).
         boolean daKiwify = c.getSituacao() == CobrancaAluno.Situacao.ABERTA && automatica.eh(c);
         String motivo = desconto ? motivoSemDesconto(c, daKiwify) : motivoSemAjuste(c, daKiwify);
+        // Cobrança anterior ainda por resolver no Asaas. Só aqui, na ação: a listagem não consulta a fila linha a linha.
+        if (motivo == null && fila.temDaCobranca(c.getConsultoriaId(), c.getId())) {
+            motivo = NO_OVERTRAINING_PAY;
+        }
         if (motivo != null) {
             throw new ConflictException(motivo, "AJUSTE_INDISPONIVEL");
         }
