@@ -256,6 +256,9 @@ public abstract class PlanoServiceBase<P extends PlanoBase, V extends VersaoBase
             plano.agendar(numero, agora, r.liberarEm(), r.avisar());
         }
         P salvo = planos.saveAndFlush(plano);
+        if (r.liberarEm() != null) {
+            auditoria.registrarEvento("PLANO_AGENDADO", "PLANO", id, "Agendou a liberação de um plano para o aluno.");
+        }
         if (r.liberarEm() == null && r.avisar()) {
             liberacao.avisar(plano.getAlunoId());
         }
@@ -280,7 +283,6 @@ public abstract class PlanoServiceBase<P extends PlanoBase, V extends VersaoBase
 
     /** "Liberar agora" de um plano agendado: o aluno passa a ver já; {@code avisar} nulo = avisa. */
     @Transactional
-    @br.com.treinos.api.auditoria.Auditar(acao="PLANO_LIBERADO_AGORA",entidade="PLANO",resumo="Liberou um plano agendado para o aluno.")
     public PlanoResumo liberarAgora(UUID id, Boolean avisar) {
         P plano = agendado(id);
         liberacao.liberar(planos, plano, avisar == null || avisar);

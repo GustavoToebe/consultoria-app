@@ -180,7 +180,10 @@ public final class AlunoDtos {
                                @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
                                Boolean pausaAutomaticaNunca,
                                /** A conta do aluno tem senha (V139); falso = só entra pelo código de 6 dígitos no e-mail (ou ainda não tem conta). Só com {@code ALUNO_LER}. */
-                               boolean temSenhaDefinida) {
+                               boolean temSenhaDefinida,
+                               /** "Não usar IA com os dados de saúde deste aluno" (V353); omitido sem {@code ALUNO_SENSIVEL_LER}. */
+                               @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                               Boolean semIaNaSaude) {
         /**
          * {@code usuario} é o do aluno (o chamador o busca pelo {@code usuarioId}); nulo se ele ainda não tem acesso. Dele
          * saem o telefone e o e-mail de login (com {@code ALUNO_LER}) e se a senha provisória do treinador ainda não foi trocada.
@@ -214,7 +217,8 @@ public final class AlunoDtos {
                     ler ? a.getInstagram() : null, ler ? a.getTiktok() : null,
                     ler ? a.getYoutube() : null, ler ? a.getFacebook() : null, ler ? a.getLinkedin() : null, ler ? a.getTelegram() : null,
                     br.com.treinos.api.equipe.AcessoAtual.pode("FINANCEIRO_LER") ? a.isPausaAutomaticaNunca() : null,
-                    ler && usuario != null && !a.isAnonimizado() && usuario.temSenha());
+                    ler && usuario != null && !a.isAnonimizado() && usuario.temSenha(),
+                    sensivel ? a.isSemIaNaSaude() : null);
         }
     }
 
@@ -235,6 +239,9 @@ public final class AlunoDtos {
 
     /** {@code porNome} é o nome do membro da equipe que publicou; nulo se ele não existe mais ou é de outra consultoria. */
     public record UltimoPlanoPublicado(Instant em, String porNome) {
+    }
+
+    public record IaNaSaudeRequest(@NotNull Boolean naoUsar) {
     }
 
     public record SituacaoRequest(@NotNull Boolean ativo) {

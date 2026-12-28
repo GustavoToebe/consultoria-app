@@ -91,6 +91,9 @@ export function FaixaRolavel({ children, fundo, setasDoTeclado = false, style, e
   const { direita, esquerda, medidas } = useEsmaecimento();
   const rolagem = useRef<ScrollView | null>(null);
   const web = Platform.OS === 'web';
+  // A rolagem com margem negativa (a folga do anel de foco) passa da faixa: a seta e o esmaecido vão até a borda dela.
+  const margens = StyleSheet.flatten(estiloDaRolagem);
+  const recuo = margens?.marginHorizontal ?? margens?.margin ?? 0;
   const noDom = () => elementoDaWeb(rolagem.current?.getScrollableNode?.());
 
   useEffect(() => {
@@ -174,13 +177,13 @@ export function FaixaRolavel({ children, fundo, setasDoTeclado = false, style, e
       </ScrollView>
       {web ? (
         <>
-          {esquerda ? <Seta lado="esquerda" cor={cor} aoTocar={() => seta('esquerda')} /> : null}
-          {direita ? <Seta lado="direita" cor={cor} aoTocar={() => seta('direita')} /> : null}
+          {esquerda ? <Seta lado="esquerda" recuo={recuo} cor={cor} aoTocar={() => seta('esquerda')} /> : null}
+          {direita ? <Seta lado="direita" recuo={recuo} cor={cor} aoTocar={() => seta('direita')} /> : null}
         </>
       ) : (
         <>
-          {direita ? <Esmaecido cor={cor} lado="direita" /> : null}
-          {esquerda ? <Esmaecido cor={cor} lado="esquerda" /> : null}
+          {direita ? <Esmaecido cor={cor} lado="direita" recuo={recuo} /> : null}
+          {esquerda ? <Esmaecido cor={cor} lado="esquerda" recuo={recuo} /> : null}
         </>
       )}
     </View>
@@ -194,12 +197,12 @@ const DEGRADE = [1, 1, 1, 0.75, 0.5, 0.25];
  * A seta de uma ponta, sobre o esmaecido. Só para o mouse: fora do Tab e da leitura (como uma barra de rolagem), porque o
  * teclado já anda pelos itens e o leitor de tela lê todos.
  */
-function Seta({ lado, cor, aoTocar }: { lado: 'esquerda' | 'direita'; cor: string; aoTocar: () => void }) {
+function Seta({ lado, recuo, cor, aoTocar }: { lado: 'esquerda' | 'direita'; recuo: ViewStyle['left']; cor: string; aoTocar: () => void }) {
   const { cores } = useTema();
   const Icone = lado === 'esquerda' ? ChevronLeft : ChevronRight;
   const faixas = lado === 'esquerda' ? DEGRADE : [...DEGRADE].reverse();
   return (
-    <View testID={`seta-${lado}`} aria-hidden style={[estilos.ponta, lado === 'esquerda' ? estilos.esquerda : estilos.direita]}>
+    <View testID={`seta-${lado}`} aria-hidden style={[estilos.ponta, lado === 'esquerda' ? { left: recuo } : { right: recuo }]}>
       <View pointerEvents="none" style={estilos.degrade}>
         {faixas.map((opacidade, i) => <View key={i} style={[estilos.faixa, { backgroundColor: cor, opacity: opacidade }]} />)}
       </View>
@@ -218,8 +221,6 @@ function Seta({ lado, cor, aoTocar }: { lado: 'esquerda' | 'direita'; cor: strin
 const estilos = StyleSheet.create({
   area: { position: 'relative', maxWidth: '100%' },
   ponta: { position: 'absolute', top: 0, bottom: 0, width: ALVO_TOQUE },
-  esquerda: { left: 0 },
-  direita: { right: 0 },
   degrade: { ...StyleSheet.absoluteFill, flexDirection: 'row' },
   faixa: { flex: 1 },
   botaoDaSeta: { flex: 1, justifyContent: 'center' },

@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 
-import { abrir, botao, campo, capturar, CONFIGURACAO, doAgente, enviar, painel, PERMISSOES, RESPOSTA, SALDO } from './agente-treinador.dados';
+import { abrir, APARENCIA, botao, campo, capturar, doAgente, enviar, painel, PERMISSOES, RESPOSTA, SALDO } from './agente-treinador.dados';
 import { ALUNO, json, MARCA, sessao, simularApi } from './api-falsa';
 import { ALUNO_ID, PLANO_ID } from './editor-inspetor.dados';
 import { CLARO, ESCURO } from '../src/tema/tokens';
@@ -134,7 +134,7 @@ test('celular: segurar o balão abre o menu, que troca de lado e esconde', async
 
 for (const largura of [390, 1280]) {
   test(`não cobre a barra de salvar, o "↑" nem o fim da página em ${largura} px`, async ({ page }) => {
-    await abrir(page, { largura, permissoes: [...PERMISSOES, 'MARCA_ALTERAR'], caminho: CONFIGURACAO });
+    await abrir(page, { largura, permissoes: [...PERMISSOES, 'MARCA_ALTERAR'], caminho: APARENCIA });
     await page.getByRole('radio', { name: 'Parceiro' }).click();
     const salvar = page.getByRole('button', { name: 'Salvar assistente' });
     await expect(salvar).toBeVisible();

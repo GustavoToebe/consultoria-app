@@ -453,3 +453,97 @@ footer ul a, footer ul button.link { display: inline-flex; align-items: center; 
 .selo-plano { position: absolute; top: 0; left: 50%; translate: -50% -50%; display: inline-flex; align-items: center; height: 30px; padding: 0 14px; border-radius: 999px; background: var(--texto); color: #0A0A0A; font-size: 13px; font-weight: 600; white-space: nowrap; }
 .precos[data-per="a"] .faixas tfoot { display: none; }
 @media (max-width: 420px) { .periodo button { padding: 0 14px; font-size: 15px; } }
+
+/* ================= 5ª versão (28/12/2026): novidades do app, página mais curta e tela larga ================= */
+:root { --largura: 1240px; --conquista: #FFCB52; --over: #FF6B6B; --marca-cor: #4FD1C5; }
+@media (min-width: 1700px) { :root { --largura: 1480px; } body { font-size: 18px; } }
+.chip.conquista { --c: var(--conquista); } .chip.over { --c: var(--over); } .chip.marca { --c: var(--marca-cor); }
+.c-over { --c: var(--over); }
+.linha-chip { display: inline-flex; align-items: center; gap: 10px; }
+.novo { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; background: var(--texto); color: #0A0A0A; font-size: 12.5px; font-weight: 600; }
+.recurso, .motivacao, .divulgacao, .negocio { scroll-margin-top: 90px; }
+
+/* topo: painel e celular juntos, sem cortar na borda */
+.hero { padding-top: 64px; }
+.hero .grade { grid-template-columns: minmax(0, 9fr) minmax(0, 12fr); gap: 64px; }
+.hero .texto { padding-bottom: 0; }
+.hero h1 { font-size: clamp(42px, 4.7vw, 76px); }
+.hero .acoes { align-items: flex-start; }
+.hero .vitrine { position: relative; margin: 0; align-self: center; padding: 0 0 44px 74px; }
+.hero .janela, .hero .janela .tela.print { border-radius: 18px; }
+.hero .janela { border-bottom: 1px solid var(--linha-forte); }
+@media (min-width: 981px) { .hero .janela { transform-origin: right center; transform: perspective(2000px) rotateY(calc(-6deg * var(--incl))) rotateX(calc(2deg * var(--incl))); } }
+.hero .janela .tela.print { border-radius: 0; }
+.hero .vitrine .celular { position: absolute; left: 0; bottom: 0; width: 27%; min-width: 128px; margin: 0; padding: 6px; border-radius: 28px; box-shadow: 0 40px 80px -20px #000, 0 0 0 6px rgba(7,7,7,0.6); }
+.hero .vitrine .celular .tela { border-radius: 22px; }
+.pilares { list-style: none; margin: 64px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--linha); }
+.pilares a { display: block; height: 100%; padding: 24px 20px 26px 0; text-decoration: none; }
+.pilares strong { display: block; font-size: 18px; font-weight: 600; letter-spacing: -0.015em; }
+.pilares span { font-size: 15.5px; color: var(--texto-2); }
+.pilares a:hover strong { text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 980px) { .hero { padding-top: 40px; } .hero .grade { grid-template-columns: minmax(0, 1fr); gap: 40px; } .hero .vitrine { padding: 0 0 30px 40px; } .pilares { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 36px; } .pilares a { padding: 18px 12px 18px 0; } }
+
+/* comparação com sete linhas */
+.vs { grid-template-rows: repeat(8, auto); }
+.vs .r8 { --r: 8; }
+
+/* ritmo das seções */
+.funcionalidades { border-top: 1px solid var(--linha); }
+.funcionalidades .recurso { margin-top: 112px; }
+.funcionalidades > .caixa > .cab + .recurso { margin-top: 64px; }
+.recurso .grade, .recurso.inv .grade { align-items: center; }
+.recurso .grade { grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: 72px; }
+.recurso.inv .grade { grid-template-columns: minmax(0, 8fr) minmax(0, 5fr); }
+.recurso .texto > p { color: var(--texto-2); font-size: 18px; }
+.janela, .janela .tela.print { min-width: 0; }
+@media (max-width: 900px) { .funcionalidades .recurso { margin-top: 76px; } .recurso .grade, .recurso.inv .grade { grid-template-columns: minmax(0, 1fr); gap: 28px; } }
+
+/* motivação e divulgação: blocos de destaque, na largura toda */
+.motivacao, .divulgacao { margin-top: 112px; padding: 72px 48px 48px; border: 1px solid var(--linha-forte); border-radius: 32px; background: linear-gradient(180deg, #131312, #0A0A09); }
+.motivacao { background: radial-gradient(60% 420px at 50% 0%, rgba(255,203,82,0.10), transparent 70%), linear-gradient(180deg, #131312, #0A0A09); }
+.divulgacao { background: radial-gradient(60% 420px at 50% 0%, rgba(79,209,197,0.09), transparent 70%), linear-gradient(180deg, #131312, #0A0A09); }
+.patentes { list-style: none; margin: 44px 0 0; padding: 0; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); }
+.patentes li { text-align: center; font-size: 15px; font-weight: 500; color: var(--texto-2); }
+.patentes img { display: block; width: 100%; max-width: 168px; height: auto; margin: 0 auto -4px; -webkit-mask-image: radial-gradient(closest-side, #000 78%, transparent); mask-image: radial-gradient(closest-side, #000 78%, transparent); }
+.celulares.quatro-cel { margin-top: 44px; gap: 24px; }
+.celulares.quatro-cel .celular { width: min(260px, 23.5%); }
+.celulares.quatro-cel .celular:nth-child(2n) { margin-top: 48px; }
+.motivacao .quatro, .divulgacao .quatro, .negocio .quatro { margin-top: 40px; }
+.quatro { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.quatro .cartao { padding: 22px; border-radius: 20px; }
+.quatro .cartao h3 { font-size: 18px; }
+.quatro .cartao p { margin-top: 8px; font-size: 15.5px; color: var(--texto-2); }
+.dupla.larga { margin-top: 48px; gap: 24px; }
+@media (max-width: 1080px) { .quatro { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 900px) {
+  .motivacao, .divulgacao { margin-top: 76px; padding: 44px 18px 20px; border-radius: 26px; }
+  .patentes { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 14px; margin-top: 28px; }
+  .celulares.quatro-cel { flex-wrap: wrap; gap: 14px; margin-top: 32px; }
+  .celulares.quatro-cel .celular { width: calc(50% - 7px); }
+  .celulares.quatro-cel .celular:nth-child(2n) { margin-top: 0; }
+  .dupla.larga { grid-template-columns: minmax(0, 1fr); margin-top: 32px; }
+}
+@media (max-width: 560px) { .quatro { grid-template-columns: minmax(0, 1fr); gap: 0; border: 1px solid var(--linha); border-radius: 20px; } .quatro .cartao { border: 0; border-radius: 0; background: none; box-shadow: none; padding: 18px; } .quatro .cartao + .cartao { border-top: 1px solid var(--linha); } }
+.negocio { border-top: 1px solid var(--linha); padding-top: 104px; }
+
+/* o que mais vem junto */
+.mais { border-top: 1px solid var(--linha); }
+.grade-mais { list-style: none; margin: 40px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px 36px; }
+.grade-mais svg { width: 26px; height: 26px; fill: none; stroke: var(--texto); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.grade-mais h3 { margin-top: 14px; font-size: 17.5px; }
+.grade-mais p { margin-top: 6px; font-size: 15.5px; color: var(--texto-2); }
+@media (max-width: 1080px) { .grade-mais { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .grade-mais { grid-template-columns: minmax(0, 1fr); gap: 22px; } .grade-mais li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 16px; } .grade-mais h3 { margin-top: 0; } }
+
+/* vídeos: no celular, os cinco primeiros e o botão com o resto */
+#v-mais { display: none; }
+@media (max-width: 860px) { .vlista.curta #v-itens li:nth-child(n+6) { display: none; } .vlista.curta #v-mais { display: flex; width: 100%; margin-top: 18px; } }
+.final .contatos { display: flex; flex-wrap: wrap; gap: 12px; }
+.negocio .quatro { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.negocio .pay { margin-top: 16px; }
+@media (max-width: 1080px) { .negocio .quatro { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .negocio .quatro { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 940px) { .vs .linha.cabeca { display: none; } }
+.pay .chip { justify-self: start; }
+@media (min-width: 761px) { .pay .chip { justify-self: end; } }
+@media (max-width: 420px) { .botao.marca, .plano.destaque .botao.marca { font-size: 24px; padding-left: 16px; padding-right: 16px; } .plano.destaque .botao.marca { letter-spacing: -0.035em; } }

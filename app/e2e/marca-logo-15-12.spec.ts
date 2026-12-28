@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 
 import type { Marca } from '../src/api/tipos';
 import { CONSULTORIA, json, MARCA, sessao, simularApi, TREINADOR } from './api-falsa';
@@ -16,9 +16,13 @@ import { caixaParada } from './layoutEstavel';
  */
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
+const LOGO_ESCURA_URL = '/publico/marcas/c0000000-0000-4000-8000-000000000001/logo-escura-de-teste';
 const LOGO_URL = '/publico/marcas/c0000000-0000-4000-8000-000000000001/logo';
 // PNG de 1 × 1 (transparente).
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+
+/** `?escura=true` é a segunda logo. */
+const qual = (r: Route) => (new URL(r.request().url()).searchParams.get('escura') === 'true' ? 'logoEscuraUrl' : 'logoUrl');
 
 async function abrir(page: Page, o: { largura: number; altura: number; comLogo: boolean }) {
   await page.setViewportSize({ width: o.largura, height: o.altura });
@@ -28,8 +32,9 @@ async function abrir(page: Page, o: { largura: number; altura: number; comLogo: 
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
     'GET /consultoria': (_p, r) => json(r, { ...CONSULTORIA, marca }),
-    'PUT /consultoria/marca/logo': (_p, r) => { marca = { ...marca, logoUrl: LOGO_URL }; return json(r, marca); },
-    'DELETE /consultoria/marca/logo': (_p, r) => { marca = { ...marca, logoUrl: null }; return json(r, marca); },
+    'PUT /consultoria/marca/logo': (_p, r) => { marca = { ...marca, [qual(r)]: qual(r) === 'logoUrl' ? LOGO_URL : LOGO_ESCURA_URL }; return json(r, marca); },
+    'DELETE /consultoria/marca/logo': (_p, r) => { marca = { ...marca, [qual(r)]: null }; return json(r, marca); },
+    [`GET ${LOGO_ESCURA_URL}`]: (_p, r) => r.fulfill({ status: 200, contentType: 'image/png', body: PNG }),
     [`GET ${LOGO_URL}`]: (_p, r) => r.fulfill({ status: 200, contentType: 'image/png', body: PNG }),
   });
   await page.goto('/treinador/configuracoes/marca');
@@ -101,6 +106,31 @@ test('soltar o arquivo na prévia: formato errado e arquivo grande com as mensag
   await expect(page.getByRole('img', { name: 'Logo da consultoria no fundo claro' })).toBeVisible();
   expect(errosDaPagina).toEqual([]);
 });
+
+for (const largura of [360, 1366, 2560]) {
+  test(`logo para fundo escuro em ${largura}px: envia, troca, remove com confirmação e não mexe na principal`, async ({ page }) => {
+    const { pedidos, errosDaPagina } = await abrir(page, { largura, altura: 900, comLogo: true });
+    await page.getByRole('button', { name: 'Logo para fundo escuro' }).click();
+    const enviar = async (botao: string, nome: string) => {
+      const [seletor] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: botao }).click()]);
+      await seletor.setFiles({ name: nome, mimeType: nome.endsWith('.png') ? 'image/png' : 'image/gif', buffer: PNG });
+    };
+    await enviar('Enviar logo para fundo escuro', 'logo.gif');
+    await expect(page.getByText('A logo precisa ser PNG ou JPEG.')).toBeVisible();
+    await enviar('Enviar logo para fundo escuro', 'logo.png');
+    await expect(page.getByText('Logo para fundo escuro enviada.')).toBeVisible();
+    await expect(page.getByRole('img', { name: 'Logo para fundo escuro' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Trocar logo', exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    if (process.env.E2E_CAPTURAS) { await page.waitForTimeout(500); await page.screenshot({ path: `${process.env.E2E_CAPTURAS}/b1-marca-logo-escura-${largura}-claro.png` }); }
+    await page.getByRole('button', { name: 'Remover logo para fundo escuro' }).click();
+    await page.getByRole('alertdialog', { name: 'Remover a logo para fundo escuro?' }).getByRole('button', { name: 'Remover logo' }).click();
+    await expect(page.getByRole('button', { name: 'Enviar logo para fundo escuro' })).toBeVisible();
+    await expect(page.getByRole('img', { name: 'Logo da consultoria no fundo escuro' })).toBeVisible();
+    expect(pedidos.filter((p) => p.caminho === '/consultoria/marca/logo' && p.metodo !== 'GET').map((p) => p.metodo)).toEqual(['PUT', 'DELETE']);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
 
 for (const r of RESOLUCOES) for (const comLogo of [true, false]) {
   test(`${r.nome}, ${comLogo ? 'com' : 'sem'} logo: colunas sem acabar cedo e sem cartão com área vazia dentro`, async ({ page }) => {

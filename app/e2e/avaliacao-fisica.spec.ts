@@ -9,7 +9,7 @@ import { caixaParada } from './layoutEstavel';
 
 /**
  * Avaliação física (Evolução por medida, histórico em tabela com a variação desde a anterior, "Comparar" de 2 a 4 datas e a
- * folha com o anterior e a variação ao vivo): o treinador registra e compara na ficha; o aluno só consulta no Histórico.
+ * folha com o anterior e a variação ao vivo; o Comparar vai até 5 datas): o treinador registra e compara na ficha; o aluno só consulta no Histórico.
  * Dados fictícios.
  */
 const ALUNO_ID = 'a0000000-0000-4000-8000-000000000002';
@@ -817,7 +817,7 @@ for (const largura of LARGURAS) {
     await page.setViewportSize({ width: largura, height: 900 });
     const { errosDaPagina } = await fichaDoTreinador(page, []);
     const faixa = faixaDoCartao(page);
-    await expect(faixa.getByText('Nenhuma avaliação registrada. Circunferências em centímetros, por data.', { exact: true })).toBeVisible();
+    await expect(faixa.getByText('Nenhuma avaliação registrada. Circunferências e fotos, por data.', { exact: true })).toBeVisible();
     await expect(faixa.getByText('Desde o primeiro registro')).toHaveCount(0);
     await expect(page.getByText('Nenhuma avaliação registrada.', { exact: true })).toHaveCount(0);
     await expect(page.getByRole('tab', { name: 'Evolução por medida' })).toHaveCount(0);
@@ -971,3 +971,94 @@ test.describe('avaliação física na ficha: topo, gráfico, tabela das datas e 
     expect(errosDaPagina).toEqual([]);
   });
 });
+
+/** 4A: blocos, coleta e revisão. Dados fictícios. */
+const CODIGO_DO_CONVITE = 'Zx8vQ2_pLm4Tr7Wk-Ab3Cd9Ef1Gh';
+
+const coleta = (extra: Record<string, unknown> = {}) => ({
+  id: 'col1', situacao: 'PEDIDA', disponivelEm: '2026-12-20', anamneseId: null, data: null, valores: medidasVazias(), observacao: null,
+  medidas: ['bracoDireito', 'bracoEsquerdo', 'cintura', 'quadril'], vistas: ['FRENTE', 'COSTAS', 'LADO_DIREITO', 'LADO_ESQUERDO'], unidade: 'CM',
+  instrucoes: 'Meça de manhã, com a fita firme sem apertar.', videoUrl: 'https://exemplo.test/como-medir', fotos: [], conviteExpiraEm: null,
+  criadoEm: '2026-12-20T12:00:00Z', enviadoEm: null, avaliacaoId: null, versao: 0, fotosHabilitadas: true, ...extra,
+});
+
+for (const largura of LARGURAS) {
+  test.describe(`coleta de avaliação em ${largura}px`, () => {
+    test.use({ viewport: { width: largura, height: 900 } });
+
+    test('convite externo: confirma a identidade, envia só o pedido e o convite acaba', async ({ page }) => {
+      const { errosDaPagina, pedidos } = await simularApi(page, {
+        'POST /publico/coletas-de-avaliacao/consultar': { corpo: { consultoria: MARCA, confirmacao: 'DATA_DE_NASCIMENTO' } },
+        'POST /publico/coletas-de-avaliacao/abrir': { corpo: { primeiroNome: 'Ana', coleta: coleta() } },
+        'POST /publico/coletas-de-avaliacao/enviar': { status: 204 },
+      });
+      await page.goto(`/coleta-de-avaliacao#codigo=${CODIGO_DO_CONVITE}`);
+      await page.getByRole('textbox', { name: 'Data de nascimento' }).fill('01/02/1990');
+      await page.getByRole('button', { name: 'Abrir o formulário' }).click();
+      await expect(page.getByText('Olá, Ana!')).toBeVisible();
+      await medida(page, 'Cintura').fill('80,5');
+      expect(await semRolagemLateral(page)).toBe(true);
+      await page.getByRole('button', { name: 'Enviar avaliação' }).click();
+      await expect(page.getByText('Avaliação enviada')).toBeVisible();
+      const envio = pedidos.find((p) => p.caminho.endsWith('/enviar'))?.corpo as { medidas: { cintura: number }; codigo: string };
+      expect(envio.medidas.cintura).toBe(80.5);
+      expect(envio.codigo).toBe(CODIGO_DO_CONVITE);
+      expect(page.url()).not.toContain(CODIGO_DO_CONVITE);
+      expect(errosDaPagina).toEqual([]);
+    });
+
+    test('o treinador revisa o envio do aluno antes de entrar no histórico', async ({ page }) => {
+      const enviada = coleta({ situacao: 'ENVIADA', data: '2026-12-19', valores: { ...medidasVazias(), cintura: 85, quadril: 98 }, observacao: 'Medi em jejum.', versao: 2 });
+      const { errosDaPagina, pedidos } = await fichaDoTreinador(page, DUAS, {
+        [`GET /alunos/${ALUNO_ID}/coletas-de-avaliacao`]: { corpo: [enviada] },
+        'POST /coletas-de-avaliacao/col1/incorporar': { status: 204 },
+      });
+      await page.getByRole('button', { name: 'Revisar', exact: true }).click();
+      const revisao = page.getByRole('dialog', { name: 'Revisar o que o aluno informou' });
+      await expect(revisao.getByRole('table', { name: 'Medidas informadas pelo aluno' }).getByText('85,0 cm')).toBeVisible();
+      await expect(revisao.getByText('87,0 cm')).toBeVisible();
+      expect(await semRolagemLateral(page)).toBe(true);
+      await revisao.getByRole('button', { name: 'Incorporar' }).click();
+      await expect(revisao).toBeHidden();
+      expect(pedidos.some((p) => p.caminho.endsWith('/incorporar'))).toBe(true);
+      expect(errosDaPagina).toEqual([]);
+    });
+
+    test('pedido aberto: convite para copiar e, logo depois, cancelar usa a versão nova', async ({ page }) => {
+      let versao = 0;
+      const { errosDaPagina, pedidos } = await fichaDoTreinador(page, DUAS, {
+        [`GET /alunos/${ALUNO_ID}/coletas-de-avaliacao`]: (_, route) => json(route, [coleta({ versao })]),
+        'POST /coletas-de-avaliacao/col1/link': (_, route) => {
+          versao = 1;
+          return json(route, { link: `https://exemplo.test/coleta-de-avaliacao#codigo=${CODIGO_DO_CONVITE}`, expiraEm: '2026-12-27T12:00:00Z' });
+        },
+        'POST /coletas-de-avaliacao/col1/cancelar': { corpo: coleta({ situacao: 'CANCELADA', versao: 2 }) },
+      });
+      const recarga = page.waitForResponse((r) => r.url().endsWith('/coletas-de-avaliacao') && versao === 1);
+      await page.getByRole('button', { name: 'Gerar convite externo' }).click();
+      await recarga;
+      await expect(page.getByRole('button', { name: 'Copiar link' })).toBeVisible();
+      expect(await semRolagemLateral(page)).toBe(true);
+      await page.getByRole('button', { name: 'Cancelar pedido' }).click();
+      await page.getByRole('button', { name: 'Cancelar pedido' }).last().click();
+      await expect.poll(() => pedidos.find((p) => p.caminho.endsWith('/cancelar'))?.corpo).toEqual({ versao: 1 });
+      expect(errosDaPagina).toEqual([]);
+    });
+
+    test('blocos, pedido de coleta e nova avaliação abrem sem rolagem lateral', async ({ page }) => {
+      const { errosDaPagina } = await fichaDoTreinador(page, DUAS);
+      for (const [botao, titulo] of [
+        ['Pedir nova coleta', 'Pedir nova coleta'], ['Configurar blocos', 'Blocos do formulário'],
+        ['Nova avaliação', 'Nova avaliação física'],
+      ]) {
+        await page.getByRole('button', { name: botao, exact: true }).click();
+        const folha = page.getByRole('dialog', { name: titulo });
+        await expect(folha).toBeVisible();
+        expect(await semRolagemLateral(page)).toBe(true);
+        await folha.getByRole('button', { name: 'Cancelar', exact: true }).click();
+        await expect(folha).toBeHidden();
+      }
+      expect(errosDaPagina).toEqual([]);
+    });
+  });
+}

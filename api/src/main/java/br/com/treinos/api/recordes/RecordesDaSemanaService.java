@@ -107,6 +107,14 @@ public class RecordesDaSemanaService {
                 .map(ExecucaoSerie::getExercicioUid).collect(Collectors.toSet());
     }
 
+    /** As séries com recorde de um aluno num período qualquer (relatório da ficha), pela mesma conta, da mais antiga para a mais nova. */
+    @Transactional(readOnly = true)
+    public List<SerieComRecorde> doPeriodo(Aluno aluno, LocalDate de, LocalDate ate) {
+        return todas(List.of(aluno), de, ate, new HashMap<>()).stream().map(ComOrigem::serie)
+                .sorted(Comparator.comparing(SerieComRecorde::data)
+                        .thenComparing(SerieComRecorde::exercicioNome, String.CASE_INSENSITIVE_ORDER)).toList();
+    }
+
     private record ComOrigem(SerieComRecorde serie, ExecucaoSerie origem) {
     }
 

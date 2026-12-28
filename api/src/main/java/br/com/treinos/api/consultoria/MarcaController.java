@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
@@ -65,15 +66,17 @@ public class MarcaController {
         return marcas.alterarDocumentosPdf(eu.consultoriaId(), request);
     }
 
+    // {@code escura=true}: a segunda logo, para fundo escuro.
     // Enviar ou trocar a logo fica para depois da assinatura; remover (DELETE) segue livre no teste.
     @IndisponivelNoTeste
     @PreAuthorize("hasAuthority('PERM_MARCA_ALTERAR')")
     @PutMapping(value = "/marca/logo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public MarcaPublica enviarLogo(@AuthenticationPrincipal UsuarioAutenticado eu,
-                                   @RequestPart("arquivo") MultipartFile arquivo) {
+                                   @RequestPart("arquivo") MultipartFile arquivo,
+                                   @RequestParam(defaultValue = "false") boolean escura) {
         marcas.exigirAdministrador(eu.usuarioId());
         try {
-            return marcas.enviarLogo(eu.consultoriaId(), arquivo.getBytes());
+            return marcas.enviarLogo(eu.consultoriaId(), arquivo.getBytes(), escura);
         } catch (IOException e) {
             throw new BadRequestException("Não foi possível ler o arquivo enviado.");
         }
@@ -81,8 +84,9 @@ public class MarcaController {
 
     @PreAuthorize("hasAuthority('PERM_MARCA_ALTERAR')")
     @DeleteMapping("/marca/logo")
-    public MarcaPublica removerLogo(@AuthenticationPrincipal UsuarioAutenticado eu) {
+    public MarcaPublica removerLogo(@AuthenticationPrincipal UsuarioAutenticado eu,
+                                    @RequestParam(defaultValue = "false") boolean escura) {
         marcas.exigirAdministrador(eu.usuarioId());
-        return marcas.removerLogo(eu.consultoriaId());
+        return marcas.removerLogo(eu.consultoriaId(), escura);
     }
 }

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { desmarcarTreinoVisto, marcarTreinosVistos, marcarTreinoVisto, sessoesConcluidasDoAlunoParaTreinador } from '../api/rotas';
-import { hojeIso, somarDias } from '../dominio/formatos';
+import { dataHoraParaTela, hojeIso, somarDias } from '../dominio/formatos';
 import { textoDosMarcados, treinosParaVer } from '../dominio/painelDoTreinoConcluido';
 import { textoDoTotalDeTreinos, treinosConcluidos } from '../dominio/retornoDoTreinador';
 import { useSessao } from '../sessao/SessaoProvider';
@@ -16,6 +16,7 @@ import { Esqueleto } from '../ui/Esqueleto';
 import { MensagemErro, Vazio } from '../ui/Estados';
 import { textoDoErro } from '../ui/erros';
 import { Selo } from '../ui/Selo';
+import { Texto } from '../ui/Texto';
 import { FolhaTreinoConcluido } from './treinoConcluido/FolhaTreinoConcluido';
 import { LinhaDoTreinoConcluido } from './treinoConcluido/LinhaDoTreinoConcluido';
 import { useCarregarDaFicha } from './cacheDaFicha';
@@ -106,6 +107,8 @@ export function CartaoTreinosConcluidos({ alunoId, esticar }: { alunoId: string;
       ) : undefined}>
       {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} /> : null}
       {dados === undefined && !erro ? <Esqueleto cartoes={1} /> : null}
+      {/* O último sinal do "Treinando agora": fica na ficha mesmo depois de o aluno sair do grupo ativo. */}
+      {dados?.ultimoSinalAoVivoEm ? <Texto variante="pequeno" numerico>Último sinal de treino ao vivo: {dataHoraParaTela(dados.ultimoSinalAoVivoEm)}</Texto> : null}
       {lista.length ? (
         <View role="list" style={estilos.lista}>
           {lista.map((s) => (

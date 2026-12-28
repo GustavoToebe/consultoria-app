@@ -9,8 +9,10 @@ import { ParDeDatas } from '../../ui/CamposEmLinha';
 import { Escolha } from '../../ui/Escolha';
 
 /** O período da aba Evolução: a opção marcada e as datas em vigor (as últimas válidas enquanto se digita). */
-export interface PeriodoDaAba {
-  escolha: EscolhaDePeriodo;
+export type PeriodoDaAba = PeriodoEscolhido<EscolhaDePeriodo>;
+
+export interface PeriodoEscolhido<E extends string> {
+  escolha: E | 'ESCOLHER';
   periodo: Periodo;
 }
 
@@ -22,6 +24,18 @@ export const periodoInicial = (escolha: Exclude<EscolhaDePeriodo, 'ESCOLHER'> = 
  * estava valendo; enquanto o que se digita não é um período, os cartões ficam com o último válido.
  */
 export function SeletorDePeriodo({ valor, aoMudar }: { valor: PeriodoDaAba; aoMudar: (p: PeriodoDaAba) => void }) {
+  return <EscolhaComDatas descricao="Período da Evolução" opcoes={OPCOES_DE_PERIODO} periodoDe={periodoDaEscolha} valor={valor} aoMudar={aoMudar} testID="periodo-da-evolucao" />;
+}
+
+/** Períodos prontos mais "Escolher", que abre as duas datas (Evolução e relatório da ficha). */
+export function EscolhaComDatas<E extends string>({ valor, aoMudar, opcoes, periodoDe, descricao, testID }: {
+  valor: PeriodoEscolhido<E>;
+  aoMudar: (p: PeriodoEscolhido<E>) => void;
+  opcoes: { valor: E | 'ESCOLHER'; rotulo: string }[];
+  periodoDe: (escolha: Exclude<E, 'ESCOLHER'>, hoje: string) => Periodo;
+  descricao: string;
+  testID?: string;
+}) {
   const hoje = hojeEmBrasilia();
   // `null` = nada digitado: os campos mostram o período em vigor.
   const [digitado, setDigitado] = useState<{ de: string; ate: string } | null>(null);
@@ -33,13 +47,13 @@ export function SeletorDePeriodo({ valor, aoMudar }: { valor: PeriodoDaAba; aoMu
     const { periodo } = periodoDigitado(novo.de, novo.ate, hoje);
     if (periodo) aoMudar({ escolha: 'ESCOLHER', periodo });
   };
-  const escolher = (escolha: EscolhaDePeriodo) => {
+  const escolher = (escolha: E | 'ESCOLHER') => {
     setDigitado(null);
-    aoMudar(escolha === 'ESCOLHER' ? { ...valor, escolha } : { escolha, periodo: periodoDaEscolha(escolha, hoje) });
+    aoMudar(escolha === 'ESCOLHER' ? { ...valor, escolha } : { escolha, periodo: periodoDe(escolha as Exclude<E, 'ESCOLHER'>, hoje) });
   };
   return (
-    <View style={estilos.raiz} testID="periodo-da-evolucao">
-      <Escolha descricao="Período da Evolução" opcoes={OPCOES_DE_PERIODO} valor={valor.escolha} aoMudar={escolher} />
+    <View style={estilos.raiz} testID={testID}>
+      <Escolha descricao={descricao} opcoes={opcoes} valor={valor.escolha} aoMudar={escolher} />
       {valor.escolha === 'ESCOLHER' ? (
         <View style={estilos.datas}>
           <ParDeDatas variante="filtro">

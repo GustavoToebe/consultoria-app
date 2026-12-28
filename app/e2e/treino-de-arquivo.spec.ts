@@ -72,6 +72,8 @@ for (const largura of [390, 1280]) {
     await escolher(page);
     await expect(folha.getByRole('heading', { name: 'Achamos 1 sessão · 1 exercício', exact: true })).toBeVisible();
     await expect(folha.getByText('Texto cortado na leitura.')).toBeVisible();
+    // Num modelo não há aluno, e o pedido diz isso (sem um dos dois a API recusa).
+    expect(String(api.pedidos.find((p) => p.caminho === '/leituras')?.corpo)).toContain('name="modelo"');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     // Nada mudou no plano nem foi gravado antes de trazer.
     expect(api.pedidos.filter((p) => p.metodo === 'PUT')).toEqual([]);

@@ -73,6 +73,7 @@ export function FolhaBiblioteca({
   grupoInicial,
   criarNaMontagem = false,
   soDaBiblioteca = false,
+  soForca = false,
   aoEscolher,
   aoFechar,
 }: {
@@ -88,6 +89,8 @@ export function FolhaBiblioteca({
   criarNaMontagem?: boolean;
   /** Quem abre precisa de um exercício da biblioteca (o do campeonato): sem a linha "Usar … como exercício manual". */
   soDaBiblioteca?: boolean;
+  /** Só força (o plano novo do Over): cardio e mobilidade têm prescrição própria e se incluem no editor. */
+  soForca?: boolean;
   aoEscolher: (escolhidos: (Exercicio | ExercicioManualDaMontagem)[]) => void;
   aoFechar: () => void;
 }) {
@@ -99,7 +102,7 @@ export function FolhaBiblioteca({
   const [avisoDoGrupo, setAvisoDoGrupo] = useState<string | null>(null);
   const consulta = !criarNaMontagem || pode('BIBLIOTECA_LER');
   const { dados, erro, carregando, recarregar } = useCarregarDaSessao(visivel && consulta ? CHAVE_DOS_EXERCICIOS : null, () => listarExercicios());
-  const daFolha = (consulta ? dados ?? [] : []).filter((e) => (alternativaDe ? podeSerAlternativa(alternativaDe, e) : !cardio || e.modalidade === 'CARDIO'));
+  const daFolha = (consulta ? dados ?? [] : []).filter((e) => (alternativaDe ? podeSerAlternativa(alternativaDe, e) : soForca ? e.modalidade !== 'CARDIO' && (e.finalidade ?? 'MUSCULACAO') === 'MUSCULACAO' : !cardio || e.modalidade === 'CARDIO'));
   // O cardio não tem grupo muscular: o painel troca os grupos pelos tipos de cardio.
   const grupos = cardio ? [] : contagemDosGrupos(daFolha);
   const tipos = cardio ? contagemDosTipos(daFolha) : [];
