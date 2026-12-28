@@ -33,6 +33,7 @@ import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO, RAIO_CONTROLE } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
+import { esquecerDaSessao } from '../../ui/cacheDaSessao';
 import { Cabecalho, type PassoDaTrilha } from '../../ui/Cabecalho';
 import { Campo, MensagemDeErro } from '../../ui/Campo';
 import { Interruptor } from '../../ui/Campos';
@@ -330,6 +331,7 @@ export function EditorDeLayout({ inicial, aoVoltar, aoSalvo }: EditorDeLayoutPro
     const pedido = base ? atualizarLayout(base.id, corpo) : criarLayout(corpo);
     pedido.then(
       (salvo) => {
+        esquecerDaSessao('layouts-ativos:'); // pelo prefixo: trocar o padrão muda outro layout
         setSalvando(false);
         avisar(base ? 'Layout salvo.' : 'Layout criado.', 'sucesso');
         // Sai sem perguntar e sem deixar a entrada da guarda no histórico da web.

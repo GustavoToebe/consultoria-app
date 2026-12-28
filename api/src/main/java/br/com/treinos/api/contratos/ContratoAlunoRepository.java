@@ -28,6 +28,7 @@ public interface ContratoAlunoRepository extends JpaRepository<ContratoAluno, UU
         Instant getPrazoAte();
         Instant getAssinadoEm();
         Instant getCanceladoEm();
+        Instant getApagadoEm();
     }
 
     /** Quantos contratos cada modelo gerou (todos os da consultoria, pelo {@code @TenantId}). */
@@ -43,13 +44,10 @@ public interface ContratoAlunoRepository extends JpaRepository<ContratoAluno, UU
 
     String LISTADO = "select c.id as id, c.alunoId as alunoId, c.titulo as titulo, c.origem as origem, c.signatario as signatario,"
             + " c.situacao as situacao, c.geradoEm as geradoEm, c.prazoAte as prazoAte, c.assinadoEm as assinadoEm,"
-            + " c.canceladoEm as canceladoEm from ContratoAluno c";
+            + " c.canceladoEm as canceladoEm, c.apagadoEm as apagadoEm from ContratoAluno c";
 
     @Query(LISTADO)
     List<Listado> listarSemTexto();
-
-    @Query(LISTADO + " where c.situacao = :situacao")
-    List<Listado> listarSemTexto(ContratoAluno.Situacao situacao);
 
     Optional<ContratoAluno> findByPedidoId(UUID pedidoId);
 

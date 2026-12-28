@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { ContratoDaConsultoriaResumo, ContratoDetalhe, ContratoResumo, ModeloDeContrato } from '../src/api/contratos';
+import { paginaDeContratos } from './layouts-e-contratos-falsos';
 import type { ContratacaoResponse } from '../src/api/financeiroTipos';
 import type { AlunoDetalhe } from '../src/api/tipos';
 import { MODELOS_DE_CONTRATO_PRONTOS } from '../src/dominio/modelosDeContratoProntos';
@@ -139,7 +140,7 @@ const ENVIADOS = [
   enviado(5, { alunoNome: 'Fábio Teste' }),
 ];
 
-async function abrirContratos(page: Page, largura: number, modelos: ModeloDeContrato[] = []) {
+async function abrirContratos(page: Page, largura: number, modelos: ModeloDeContrato[] = [], enviados = ENVIADOS) {
   await page.setViewportSize({ width: largura, height: 1000 });
   const api = await simularApi(page, {
     ...(await sessao(page, TREINADOR, { permissoes: PERMISSOES, contratosHabilitados: true })),
@@ -147,10 +148,7 @@ async function abrirContratos(page: Page, largura: number, modelos: ModeloDeCont
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     'GET /consultoria/contratos': { corpo: { prazoDias: null } },
     'GET /contratos/modelos': { corpo: modelos },
-    'GET /contratos': (p, r) => {
-      const situacao = p.busca.get('situacao');
-      return json(r, ENVIADOS.filter((c) => !situacao || c.situacao === situacao));
-    },
+    'GET /contratos': (p, r) => json(r, paginaDeContratos(enviados, p.busca)),
   });
   // Ano corrente fixo (15/12/2026 em Brasília): as datas de 2026 saem "dd/mm" e as de outro ano "dd/mm/aa".
   await page.clock.setFixedTime(new Date('2026-12-15T15:00:00Z'));
@@ -209,6 +207,32 @@ test.describe('Contratos enviados em 1440', () => {
     await abrirContratos(page, 1440);
     await page.getByRole('button', { name: 'Abrir na ficha: Contrato 3 de Dora Teste' }).click();
     await expect(page).toHaveURL(new RegExp(`/treinador/alunos/${ID}\\?aba=contratos&contrato=${ENVIADOS[2].id}`));
+  });
+
+  test('a lista vem 20 por vez e trocar o filtro volta à primeira página', async ({ page }) => {
+    const muitos = Array.from({ length: 23 }, (_, i) => enviado(1, { id: `c0000000-0000-4000-8000-0000000001${String(i + 10)}`, alunoNome: `Aluno ${i + 10}` }));
+    const api = await abrirContratos(page, 1440, [], muitos);
+    await expect(page.getByRole('radio', { name: 'Todos, 23' })).toBeVisible();
+    await expect(page.getByText('1–20 de 23')).toBeVisible();
+    await page.getByRole('button', { name: 'Próxima' }).click();
+    await expect(page.getByText('21–23 de 23')).toBeVisible();
+    await expect(page.getByText('Aluno 30', { exact: true })).toBeVisible();
+    expect(api.pedidos.some((p) => p.caminho === '/contratos' && p.busca.get('pagina') === '1')).toBe(true);
+    await page.getByRole('radio', { name: 'Pendentes, 23' }).click();
+    await expect(page.getByText('1–20 de 23')).toBeVisible();
+    expect(api.errosDaPagina).toEqual([]);
+  });
+
+  test('contrato apagado pela guarda: a ficha diz quando e não oferece documento nem comprovante', async ({ page }) => {
+    // Como a API devolve: sem texto, sem evidências e sem a data da assinatura.
+    const apagado = resumo(3, { titulo: 'Contrato antigo', situacao: 'ASSINADO', prazoAte: null, apagadoEm: '2026-12-10T06:40:00Z' });
+    await abrirFicha(page, 1440, [apagado], undefined, {
+      'GET /contratos/{id}': { corpo: { ...detalheDe(apagado), texto: null, formato: 'TEXTO', assinatura: null } },
+    });
+    const detalhe = page.getByTestId('detalhe-do-contrato');
+    await expect(detalhe.getByText('Texto e evidências apagados em 10/12/2026.')).toBeVisible();
+    await expect(detalhe.getByText('Aguardando assinatura')).toHaveCount(0);
+    await expect(detalhe.getByRole('button', { name: /Baixar PDF|Mais ações/ })).toHaveCount(0);
   });
 
   test('a ficha aberta pela lista mostra o contrato pedido, não o mais novo', async ({ page }) => {

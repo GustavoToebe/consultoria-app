@@ -12,6 +12,7 @@ import { dataEmBrasilia } from '../../dominio/agendaPresencial';
 import { rotuloDoSignatario, temTagDesconhecida, textoDoUso } from '../../dominio/contratos';
 import { diaCurtoEmBrasilia } from '../../dominio/datasRelativas';
 import { dataParaTela } from '../../dominio/formatos';
+import { paginar, TAMANHO_DA_PAGINA, textoDaPagina } from '../../dominio/paginacao';
 import {
   MODELOS_DE_CONTRATO_PRONTOS, ROTULO_MODALIDADE_CONTRATO, type ModeloDeContratoPronto,
 } from '../../dominio/modelosDeContratoProntos';
@@ -33,6 +34,7 @@ import { codigoApi, erroDeConexao, textoDoErro } from '../../ui/erros';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { IniciaisDePerfil } from '../../ui/FotoDePerfil';
 import { LinhaDaLista, ListaDeLinhas } from '../../ui/LinhaDaLista';
+import { InicioDaPaginacao, Paginacao } from '../../ui/Paginacao';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { SecaoRecolhivel } from '../../ui/SecaoRecolhivel';
 import { Selo } from '../../ui/Selo';
@@ -54,6 +56,7 @@ const DESCRICAO = 'Acompanhe os contratos enviados aos alunos e personalize os m
 
 type AbaTelaContratos = 'enviados' | 'modelos';
 type FiltroSituacao = 'TODOS' | SituacaoDoContrato;
+const ALVO_DOS_ENVIADOS = 'contratos-enviados';
 type EditorAberto = { modelo: ModeloDeContrato | null; pronto?: ModeloDeContratoPronto | null; importar?: boolean };
 
 const atualizadoEm = (m: ModeloDeContrato) => `Atualizado em ${dataParaTela(dataEmBrasilia(m.atualizadoEm))}`;
@@ -169,21 +172,23 @@ const vencido = (c: ContratoDaConsultoriaResumo, agora: number) =>
  * "Contratos enviados" (14/12): tabela no padrão das listas do Financeiro (Aluno com as iniciais, Contrato, Gerado em,
  * Situação, a data que fecha (assinado ou cancelado em; pendente: o prazo, em vermelho se venceu, ou "Sem prazo") e as
  * ações "Abrir na ficha" e ⋯); a linha inteira abre a ficha na aba Contratos, com este contrato aberto.
- * Filtro de situação com a contagem de cada uma (uma leitura sem `situacao`, a mesma busca) e a busca na mesma linha.
- * A lista filtrada continua indo ao servidor.
+ * Filtro de situação com a contagem de cada uma (`porSituacao`, da mesma busca) e a busca na mesma linha.
+ * Filtro, busca e página (20 por vez) vão ao servidor; trocar o filtro ou a busca volta à primeira página.
  */
 function AbaContratosEnviados() {
   const { cores } = useTema();
   const [situacao, setSituacao] = useState<FiltroSituacao>('TODOS');
   const [busca, setBusca] = useState('');
   const buscaAtrasada = useAtrasado(busca.trim(), 300);
-  const todas = useCarregar(`contratos-consultoria:TODOS:${buscaAtrasada}`,
-    () => listarContratosDaConsultoria({ busca: buscaAtrasada || undefined }));
-  const filtrada = useCarregar(situacao === 'TODOS' ? null : `contratos-consultoria:${situacao}:${buscaAtrasada}`,
-    () => listarContratosDaConsultoria({ situacao: situacao === 'TODOS' ? null : situacao, busca: buscaAtrasada || undefined }));
-  const carga = situacao === 'TODOS' ? todas : filtrada;
-  const contratos = carga.dados ?? [];
-  const conta = (s: SituacaoDoContrato) => todas.dados?.filter((c) => c.situacao === s).length;
+  const [pagina, setPagina] = useState(1);
+  const carga = useCarregar(`contratos-consultoria:${situacao}:${pagina}:${buscaAtrasada}`, () => listarContratosDaConsultoria({
+    situacao: situacao === 'TODOS' ? null : situacao, busca: buscaAtrasada || undefined, pagina: pagina - 1, tamanho: TAMANHO_DA_PAGINA,
+  }));
+  const dados = carga.dados;
+  const velha = carga.dadosDeOutraChave;
+  const contratos = dados?.itens ?? [];
+  const conta = dados?.porSituacao;
+  const p = paginar(dados?.total ?? 0, pagina);
   // O "agora" da tela aberta basta para dizer o vencido (a lista recarrega a cada busca e a cada filtro).
   const [agora] = useState(() => Date.now());
   const abrir = (c: ContratoDaConsultoriaResumo) => router.push(caminhoDoContrato(c) as never);
@@ -239,54 +244,65 @@ function AbaContratosEnviados() {
           <Campo
             rotulo="Buscar por aluno ou título"
             valor={busca}
-            aoMudar={setBusca}
+            aoMudar={(v) => { setBusca(v); setPagina(1); }}
             placeholder="Digite o nome do aluno ou título do contrato"
           />
         </View>
         <ChipsDeUmaOpcao<FiltroSituacao>
           rotulo="Situação"
           valor={situacao}
-          aoMudar={setSituacao}
+          aoMudar={(v) => { setSituacao(v); setPagina(1); }}
           opcoes={[
-            { valor: 'TODOS', rotulo: 'Todos', contagem: todas.dados?.length },
-            { valor: 'PENDENTE', rotulo: 'Pendentes', contagem: conta('PENDENTE') },
-            { valor: 'ASSINADO', rotulo: 'Assinados', contagem: conta('ASSINADO') },
-            { valor: 'CANCELADO', rotulo: 'Cancelados', contagem: conta('CANCELADO') },
+            { valor: 'TODOS', rotulo: 'Todos', contagem: conta && conta.PENDENTE + conta.ASSINADO + conta.CANCELADO },
+            { valor: 'PENDENTE', rotulo: 'Pendentes', contagem: conta?.PENDENTE },
+            { valor: 'ASSINADO', rotulo: 'Assinados', contagem: conta?.ASSINADO },
+            { valor: 'CANCELADO', rotulo: 'Cancelados', contagem: conta?.CANCELADO },
           ]}
         />
       </View>
 
-      {carga.erro && !carga.dados ? (
+      {carga.erro ? (
         <MensagemErro texto={erroDeConexao(carga.erro) ? TEXTO_SEM_INTERNET : textoDoErro(carga.erro)} erro={carga.erro} tentarDeNovo={carga.recarregar} />
-      ) : !carga.dados ? (
+      ) : !dados || (velha && contratos.length === 0) ? (
         <Esqueleto texto="Carregando contratos enviados" cartoes={2} />
       ) : contratos.length === 0 ? (
-        <Vazio
-          Icone={FileSignature}
-          texto={busca.trim() || situacao !== 'TODOS'
-            ? 'Nenhum contrato encontrado com estes filtros.'
-            : 'Nenhum contrato enviado ainda. Gere um contrato pela ficha do aluno.'}
-        />
+        pagina > 1 && dados.total > 0 ? (
+          <Vazio titulo="Esta página ficou vazia" texto="Os contratos mudaram desde que você abriu a lista." acao={{ rotulo: 'Ir para a primeira página', aoTocar: () => setPagina(1) }} nivel={3} />
+        ) : (
+          <Vazio
+            Icone={FileSignature}
+            texto={busca.trim() || situacao !== 'TODOS'
+              ? 'Nenhum contrato encontrado com estes filtros.'
+              : 'Nenhum contrato enviado ainda. Gere um contrato pela ficha do aluno.'}
+          />
+        )
       ) : (
-        <Tabela
-          rotulo="Contratos enviados"
-          colunas={colunas}
-          linhas={contratos}
-          chave={(c) => c.id}
-          vao={24}
-          larguraMinima={760}
-          aoTocarLinha={abrir}
-          rotuloDaLinha={(c) => `Abrir ${c.titulo} de ${c.alunoNome}`}
-          rotuloDoFim="Ações"
-          larguraDoFim={ALVO_TOQUE * 2 + espaco(0.5)}
-          fim={(c) => (
-            <View style={estilos.acoesDaLinha}>
-              <IconeBotao Icone={ExternalLink} rotulo={`Abrir na ficha: ${c.titulo} de ${c.alunoNome}`} aoTocar={() => abrir(c)} />
-              <IconeBotao Icone={Ellipsis} rotulo={`Mais ações de ${c.titulo} de ${c.alunoNome}`} aoTocar={() => setAcoesDe(c)} />
-            </View>
-          )}
-        />
+        <View style={velha ? estilos.esmaecido : null} pointerEvents={velha ? 'none' : 'auto'}>
+          <InicioDaPaginacao chave={ALVO_DOS_ENVIADOS} texto={p.totalDePaginas > 1 ? `Contratos enviados, ${textoDaPagina(p).toLowerCase()}` : null}>
+            <Tabela
+              rotulo="Contratos enviados"
+              colunas={colunas}
+              linhas={contratos}
+              chave={(c) => c.id}
+              vao={24}
+              larguraMinima={760}
+              aoTocarLinha={abrir}
+              rotuloDaLinha={(c) => `Abrir ${c.titulo} de ${c.alunoNome}`}
+              rotuloDoFim="Ações"
+              larguraDoFim={ALVO_TOQUE * 2 + espaco(0.5)}
+              fim={(c) => (
+                <View style={estilos.acoesDaLinha}>
+                  <IconeBotao Icone={ExternalLink} rotulo={`Abrir na ficha: ${c.titulo} de ${c.alunoNome}`} aoTocar={() => abrir(c)} />
+                  <IconeBotao Icone={Ellipsis} rotulo={`Mais ações de ${c.titulo} de ${c.alunoNome}`} aoTocar={() => setAcoesDe(c)} />
+                </View>
+              )}
+            />
+          </InicioDaPaginacao>
+        </View>
       )}
+      {dados && !velha && !carga.erro ? (
+        <Paginacao total={dados.total} pagina={pagina} aoMudar={setPagina} rotulo="Paginação dos contratos enviados" alvo={ALVO_DOS_ENVIADOS} />
+      ) : null}
       {acoesDe ? (
         // As ações de contrato (cancelar, prorrogar, link, comprovante) moram no detalhe, que tem a versão: daqui, os caminhos até ele.
         <FolhaDeAcoes
@@ -509,6 +525,7 @@ const estilos = StyleSheet.create({
   data: { fontVariant: ['tabular-nums'] },
   prazo: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },
   acoesDaLinha: { flexDirection: 'row', alignItems: 'center' },
+  esmaecido: { opacity: 0.6 },
   acoes: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
   arquivados: { marginTop: espaco(1) },
   conteudoModelos: { gap: espaco(2) },

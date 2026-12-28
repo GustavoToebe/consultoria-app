@@ -24,6 +24,7 @@ import br.com.treinos.api.contratos.ContratoDtos.GerarContratoPdfRequest;
 import br.com.treinos.api.contratos.ContratoDtos.Falta;
 import br.com.treinos.api.contratos.ContratoDtos.GerarContratoRequest;
 import br.com.treinos.api.contratos.ContratoDtos.LinkDoContrato;
+import br.com.treinos.api.contratos.ContratoDtos.PaginaDeContratos;
 import br.com.treinos.api.contratos.ContratoDtos.PreviaDoContrato;
 import br.com.treinos.api.contratos.ContratoDtos.ProrrogarRequest;
 import br.com.treinos.api.inscricoes.CodigoDeInscricao;
@@ -51,6 +52,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -421,19 +423,15 @@ public class ContratoService {
     /**
      * Visão geral de contratos da consultoria ({@code Negócio › Contratos}), isolada por {@code @TenantId}, pela projeção sem o
      * texto do contrato (até 200 mil caracteres cada). Ordena {@code PENDENTE} primeiro (menor {@code prazoAte} primeiro, nulos por
-     * último), depois {@code geradoEm DESC}.
+     * último), depois {@code geradoEm DESC}. O escopo e a busca são aplicados em memória e só então sai a página ({@code pagina}
+     * de 0 em diante; {@code tamanho} de 1 a 100).
      */
     @Transactional(readOnly = true)
-    public List<ContratoConsultoriaResumo> listarDaConsultoria(Situacao situacao, String busca) {
-        List<ContratoAlunoRepository.Listado> lista = situacao == null ? contratos.listarSemTexto() : contratos.listarSemTexto(situacao);
-        if (lista.isEmpty()) {
-            return List.of();
-        }
+    public PaginaDeContratos listarDaConsultoria(Situacao situacao, String busca, int pagina, int tamanho) {
+        // shortcut: lê todos os contratos da consultoria (busca sem acento pelo nome e contagem); paginar no banco se passar de milhares.
+        List<ContratoAlunoRepository.Listado> lista = contratos.listarSemTexto();
         Set<UUID> alunoIds = lista.stream().map(ContratoAlunoRepository.Listado::getAlunoId).collect(Collectors.toSet());
-        Set<UUID> visiveis = alunosDoEscopo.alcancaveis(alunoIds);
-        if (visiveis.isEmpty()) {
-            return List.of();
-        }
+        Set<UUID> visiveis = lista.isEmpty() ? Set.of() : alunosDoEscopo.alcancaveis(alunoIds);
         Map<UUID, String> nomesPorAluno = new HashMap<>();
         for (Aluno a : alunos.findAllById(visiveis)) {
             nomesPorAluno.put(a.getId(), a.getNome());
@@ -445,16 +443,30 @@ public class ContratoService {
                         Comparator.nullsLast(Comparator.naturalOrder()))
                 .thenComparing(ContratoAlunoRepository.Listado::getGeradoEm, Comparator.reverseOrder())
                 .thenComparing(ContratoAlunoRepository.Listado::getId, Comparator.reverseOrder());
-        return lista.stream()
+        List<ContratoAlunoRepository.Listado> daBusca = lista.stream()
                 .filter(c -> visiveis.contains(c.getAlunoId()))
                 .filter(c -> termo.isEmpty()
                         || Buscas.semAcento(nomesPorAluno.getOrDefault(c.getAlunoId(), "")).contains(termo)
                         || Buscas.semAcento(c.getTitulo()).contains(termo))
-                .sorted(ordem)
-                .map(c -> new ContratoConsultoriaResumo(c.getId(), c.getAlunoId(),
-                        nomesPorAluno.getOrDefault(c.getAlunoId(), ""), c.getTitulo(), c.getOrigem(),
-                        c.getSignatario(), c.getSituacao(), c.getGeradoEm(), c.getPrazoAte(), c.getAssinadoEm(), c.getCanceladoEm()))
                 .toList();
+        Map<Situacao, Long> porSituacao = new EnumMap<>(Situacao.class);
+        for (Situacao s : Situacao.values()) {
+            porSituacao.put(s, 0L);
+        }
+        daBusca.forEach(c -> porSituacao.merge(c.getSituacao(), 1L, Long::sum));
+        List<ContratoAlunoRepository.Listado> filtrados = daBusca.stream()
+                .filter(c -> situacao == null || c.getSituacao() == situacao)
+                .sorted(ordem)
+                .toList();
+        int porPagina = Math.clamp(tamanho, 1, 100);
+        List<ContratoConsultoriaResumo> itens = filtrados.stream()
+                .skip((long) Math.max(0, pagina) * porPagina)
+                .limit(porPagina)
+                .map(c -> new ContratoConsultoriaResumo(c.getId(), c.getAlunoId(),
+                        nomesPorAluno.getOrDefault(c.getAlunoId(), ""), c.getTitulo(), c.getOrigem(), c.getSignatario(),
+                        c.getSituacao(), c.getGeradoEm(), c.getPrazoAte(), c.getAssinadoEm(), c.getCanceladoEm(), c.getApagadoEm()))
+                .toList();
+        return new PaginaDeContratos(itens, filtrados.size(), porSituacao);
     }
 
     @Transactional(readOnly = true)
@@ -617,7 +629,7 @@ public class ContratoService {
         return new ContratoDetalhe(c.getId(), c.getAlunoId(), c.getGrupoId(), c.getTitulo(), c.getOrigem(), c.getSignatario(),
                 c.getSituacao(), c.getPrazoAte(), c.vencido(Instant.now()), c.getContratacaoId(), c.getGeradoEm(), c.getCanceladoEm(),
                 c.getMotivoCancelamento(), c.getTexto(), modelos.formatoDo(c.getModeloId(), c.getTexto()), c.getSha256(), paginasPdf,
-                geradoPor, assinatura(c), link, c.getVersao());
+                geradoPor, assinatura(c), c.getApagadoEm(), link, c.getVersao());
     }
 
     /**
@@ -637,7 +649,8 @@ public class ContratoService {
     private static ContratoResumo resumo(ContratoAluno c, Instant agora) {
         return new ContratoResumo(c.getId(), c.getAlunoId(), c.getGrupoId(), c.getTitulo(), c.getOrigem(), c.getSignatario(),
                 c.getSituacao(), c.getPrazoAte(), c.vencido(agora), c.getContratacaoId(), c.getGeradoEm(), c.getAssinadoEm(),
-                c.getCanceladoEm(), c.getSituacao() == Situacao.PENDENTE && c.temLink() ? c.getLinkExpiraEm() : null, c.getVersao());
+                c.getCanceladoEm(), c.getApagadoEm(), c.getSituacao() == Situacao.PENDENTE && c.temLink() ? c.getLinkExpiraEm() : null,
+                c.getVersao());
     }
 
     private static Assinatura assinatura(ContratoAluno c) {

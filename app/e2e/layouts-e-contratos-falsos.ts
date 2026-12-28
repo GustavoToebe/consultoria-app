@@ -3,7 +3,9 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { crc32, deflateSync } from 'node:zlib';
 
-import type { ContratoDetalhe, ContratoDoAlunoDetalhe, ContratoDoAlunoResumo, ContratoResumo } from '../src/api/contratos';
+import type {
+  ContratoDaConsultoriaResumo, ContratoDetalhe, ContratoDoAlunoDetalhe, ContratoDoAlunoResumo, ContratoResumo, PaginaDeContratos,
+} from '../src/api/contratos';
 import type { LayoutDeEnvio } from '../src/api/layouts';
 import type { PedidoFalso } from './api-falsa';
 import { caixaParada } from './layoutEstavel';
@@ -145,3 +147,16 @@ export const detalheDoAluno = (r: ContratoResumo, paginasPdf: number | null = nu
     assinatura: d.assinatura ? { assinadoEm: d.assinatura.assinadoEm, nome: d.assinatura.nome } : null,
   };
 };
+
+/** `GET /contratos` como a API responde: a situação filtra, a contagem ignora esse filtro e a página vem cortada. */
+export function paginaDeContratos(lista: ContratoDaConsultoriaResumo[], busca: URLSearchParams): PaginaDeContratos {
+  const situacao = busca.get('situacao');
+  const filtrados = lista.filter((c) => !situacao || c.situacao === situacao);
+  const tamanho = Number(busca.get('tamanho') ?? 20);
+  const inicio = Number(busca.get('pagina') ?? 0) * tamanho;
+  const conta = (s: ContratoDaConsultoriaResumo['situacao']) => lista.filter((c) => c.situacao === s).length;
+  return {
+    itens: filtrados.slice(inicio, inicio + tamanho), total: filtrados.length,
+    porSituacao: { PENDENTE: conta('PENDENTE'), ASSINADO: conta('ASSINADO'), CANCELADO: conta('CANCELADO') },
+  };
+}

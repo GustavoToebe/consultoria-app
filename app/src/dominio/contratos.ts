@@ -138,9 +138,10 @@ export interface AcaoDoContrato {
  * O que o ⋯ do contrato oferece a quem tem `CONTRATO_LER` e/ou `CONTRATO_ALTERAR`; vazio = sem ⋯. O link do responsável só
  * existe no contrato `RESPONSAVEL` pendente, e o código só aparece na resposta: perdido, gera-se outro (o anterior deixa de valer).
  */
-export function acoesDoContrato(c: { situacao: SituacaoDoContrato; prazoAte?: string | null; signatario?: SignatarioDoContrato }, pode: (permissao: string) => boolean): AcaoDoContrato[] {
+export function acoesDoContrato(c: { situacao: SituacaoDoContrato; prazoAte?: string | null; signatario?: SignatarioDoContrato; apagadoEm?: string | null }, pode: (permissao: string) => boolean): AcaoDoContrato[] {
   const acoes: AcaoDoContrato[] = [];
-  if (c.situacao === 'ASSINADO' && pode('CONTRATO_LER')) acoes.push({ id: 'comprovante', rotulo: 'Baixar comprovante' });
+  // Apagado pela guarda: não há mais o que pôr no comprovante.
+  if (c.situacao === 'ASSINADO' && !c.apagadoEm && pode('CONTRATO_LER')) acoes.push({ id: 'comprovante', rotulo: 'Baixar comprovante' });
   if (c.situacao === 'PENDENTE' && pode('CONTRATO_ALTERAR')) {
     if (c.signatario === 'RESPONSAVEL') acoes.push({ id: 'novoLink', rotulo: 'Gerar novo link do responsável' });
     // O prazo só existe a partir do passo 5 do plano: sem ele não há o que prorrogar.
