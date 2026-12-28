@@ -68,9 +68,9 @@ test('lançamento: o valor ganha a máscara enquanto digita e a lista diz Entrad
   await folha.getByLabel('Descrição').fill('Aluguel da sala');
   const valor = folha.getByLabel('Valor', { exact: true });
   await valor.pressSequentially('35000');
-  await expect(valor).toHaveValue('R$ 350,00');
+  await expect(valor).toHaveValue('R$\u00a0350,00');
   await valor.press('Backspace');
-  await expect(valor).toHaveValue('R$ 35,00');
+  await expect(valor).toHaveValue('R$\u00a035,00');
   await valor.pressSequentially('0');
   await folha.getByRole('radiogroup', { name: 'Tipo' }).getByRole('radio', { name: 'Saída', exact: true }).click();
   await folha.getByRole('button', { name: 'Registrar lançamento' }).click();
@@ -292,7 +292,7 @@ test('tabela no limite (1280px com o menu aberto): valor de cinco dígitos e dat
   // Um pouco mais estreito, a tabela não cabe: cartões, sem cabeçalho de colunas e sem cortar o valor.
   await page.setViewportSize({ width: 1225, height: 900 });
   await expect(page.getByRole('columnheader', { name: 'Valor' })).toHaveCount(0);
-  await expect(page.getByText(/R\$ 12\.345,00/).first()).toBeVisible();
+  await expect(page.getByText(/R\$\s12\.345,00/).first()).toBeVisible();
   await semRolagemHorizontal(page);
   await page.screenshot({ path: `${CAPTURAS}/limite-1225.png`, fullPage: true });
   expect(errosDaPagina).toEqual([]);

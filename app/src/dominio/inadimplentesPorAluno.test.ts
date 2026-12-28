@@ -28,12 +28,12 @@ describe('inadimplentes por aluno', () => {
     expect(rotuloDoInadimplente({
       alunoId: 'a', alunoNome: 'Aluna Ficticia', totalCentavos: 30000, cobrancasEmAberto: 2, maiorAtrasoDias: 44,
       cobrancaMaisAntigaId: 'c', ultimoLembreteEm: null,
-    }, HOJE)).toBe('Aluna Ficticia: R$ 300,00, 2 cobranças em aberto, atraso de 44 dias, nenhum lembrete enviado');
+    }, HOJE)).toBe('Aluna Ficticia: R$\u00a0300,00, 2 cobranças em aberto, atraso de 44 dias, nenhum lembrete enviado');
   });
 
   it('totais: contagem com milhar e valor nulo como "—", nunca zero inventado', () => {
     expect(totaisDosInadimplentes({ total: 1200, cobrancas: 3, valorTotalCentavos: 124000 }).map((t) => t.valor))
-      .toEqual(['1.200', '3', 'R$ 1.240,00']);
+      .toEqual(['1.200', '3', 'R$\u00a01.240,00']);
     expect(totaisDosInadimplentes({ total: 0, cobrancas: 0, valorTotalCentavos: null })[2].valor).toBe('—');
   });
 

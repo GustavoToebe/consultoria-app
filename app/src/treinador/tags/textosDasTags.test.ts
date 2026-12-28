@@ -44,5 +44,7 @@ describe('opcoesDoCampo', () => {
 
 it('opcoesDoFiltroDeTags: id e nome, em ordem alfabética', () => {
   const lista: TagDaConsultoria[] = [{ ...RETORNO, totalAlunos: 2, versao: 0 }, { ...ONLINE, totalAlunos: 0, versao: 1 }];
-  expect(opcoesDoFiltroDeTags(lista)).toEqual([{ valor: 't1', rotulo: 'Online' }, { valor: 't2', rotulo: 'Retorno' }]);
+  expect(opcoesDoFiltroDeTags(lista)).toEqual([
+    { valor: 't1', rotulo: 'Online', detalhe: 'Nenhum aluno' }, { valor: 't2', rotulo: 'Retorno', detalhe: '2 alunos' },
+  ]);
 });

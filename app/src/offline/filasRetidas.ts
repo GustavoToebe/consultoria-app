@@ -1,5 +1,6 @@
 import { asyncStorage, type ChaveValor } from './armazenamento';
 import { abrirRepositorio } from './abrirRepositorio';
+import { apagarMidiasVencidas } from './arquivoDeMidia';
 import type { RepositorioLocal } from './repositorioLocal';
 import { novoUid } from '../dominio/uid';
 
@@ -68,5 +69,6 @@ export async function varrerFilasRetidas({ kv = asyncStorage, abrir, exceto }: D
   const atuais = await ler(kv);
   const novos = atuais.filter((id) => !ids.includes(id) || seguem.includes(id));
   if (novos.length !== atuais.length) await gravar(kv, novos);
+  await apagarMidiasVencidas();
   return apagadas;
 }

@@ -40,8 +40,12 @@ export function midiaLocalDisponivel(uri: string): boolean {
   }
 }
 
-/** Só a web guarda o arquivo em memória; no celular o arquivo está sempre no disco. */
+/** Só a web guarda o arquivo em memória e no IndexedDB; no celular ele está sempre no disco. */
 export const arquivoEmMemoria = (_uri: string): Blob | null => null;
+export const guardarSoNaAba = (_uri: string, _arquivo: Blob): void => undefined;
+export const carregarMidiaLocal = async (_uri: string): Promise<void> => undefined;
+export const conciliarMidiasLocais = async (_usuarioId: string, _emUso: () => Promise<readonly string[]>): Promise<void> => undefined;
+export const apagarMidiasVencidas = async (): Promise<void> => undefined;
 
 export function apagarMidiaLocal(uri: string): void {
   try {
@@ -52,7 +56,7 @@ export function apagarMidiaLocal(uri: string): void {
   }
 }
 
-export function apagarTodasAsMidiasLocais(usuarioId: string): void {
+export async function apagarTodasAsMidiasLocais(usuarioId: string): Promise<void> {
   const destino = pasta(usuarioId);
   if (destino.exists) destino.delete();
 }

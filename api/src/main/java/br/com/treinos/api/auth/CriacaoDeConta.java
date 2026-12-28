@@ -4,7 +4,6 @@ import br.com.treinos.api.consultoria.Consultoria;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.web.Emails;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,12 +20,14 @@ public class CriacaoDeConta {
     private final ConsultoriaRepository consultorias;
     private final UsuarioRepository usuarios;
     private final PasswordEncoder passwordEncoder;
+    private final CadastroPendenteRepositorio pendentes;
 
     public CriacaoDeConta(ConsultoriaRepository consultorias, UsuarioRepository usuarios,
-                          PasswordEncoder passwordEncoder) {
+                          PasswordEncoder passwordEncoder, CadastroPendenteRepositorio pendentes) {
         this.consultorias = consultorias;
         this.usuarios = usuarios;
         this.passwordEncoder = passwordEncoder;
+        this.pendentes = pendentes;
     }
 
     @Transactional
@@ -41,18 +42,13 @@ public class CriacaoDeConta {
         if (usuarios.existeTreinadorComEmail(email)) {
             throw emailEmUso();
         }
+        pendentes.travarSlugsDeConsultoria();
         Consultoria consultoria = consultorias.save(nova(nomeConsultoria.trim(), slugUnico(nomeConsultoria)));
-        try {
-            Usuario novo = Usuario.treinador(consultoria.getId(), email, nome.trim(), passwordEncoder.encode(senha));
-            if (telefone != null && !telefone.isBlank()) {
-                novo.alterarTelefone(telefone.strip());
-            }
-            return usuarios.saveAndFlush(novo);
-        } catch (DataIntegrityViolationException corrida) {
-            // Desde a V146 o índice do e-mail é por consultoria e a consultoria aqui é nova: o que sobra é corrida no slug ou noutra
-            // restrição, respondida como antes.
-            throw emailEmUso();
+        Usuario novo = Usuario.treinador(consultoria.getId(), email, nome.trim(), passwordEncoder.encode(senha));
+        if (telefone != null && !telefone.isBlank()) {
+            novo.alterarTelefone(telefone.strip());
         }
+        return usuarios.saveAndFlush(novo);
     }
 
     /**
@@ -60,6 +56,7 @@ public class CriacaoDeConta {
      * transação de quem chama. O gatilho do banco cria os perfis padrão, inclusive o Administrador.
      */
     public Consultoria criarConsultoria(String nome, String slug) {
+        pendentes.travarSlugsDeConsultoria();
         return consultorias.saveAndFlush(nova(nome.trim(), slug));
     }
 

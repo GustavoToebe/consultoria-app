@@ -204,8 +204,9 @@ for (const largura of [390, 1280]) {
       await page.getByRole('button', { name: 'Editar Estagiário' }).click();
       await caixa(folha, 'Marcar toda a seção Conteúdo').click();
       await salvarPerfil(folha).click();
-      await expect(page.getByText('Outra pessoa alterou este perfil. Recarregue para ver.')).toBeVisible();
+      await expect(page.getByText('Outra pessoa alterou este perfil. Nada foi salvo: veja o aviso no alto da página.')).toBeVisible();
       await expect(titulo).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Manter as minhas alterações' })).toBeVisible();
       await folha.getByRole('button', { name: 'Cancelar' }).first().click();
       const aviso = page.getByRole('alertdialog', { name: 'Sair sem salvar?' }).or(page.getByRole('dialog', { name: 'Sair sem salvar?' }));
       await expect(aviso).toBeVisible();

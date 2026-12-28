@@ -4,7 +4,7 @@ import type { MidiaDaSessao } from '../api/tipos';
 import { fotosDoTreinoParaEscolher } from '../dominio/fotosDaPublicacao';
 import type { MidiaPendente } from '../dominio/midiaDoTreino';
 import { novoUid } from '../dominio/uid';
-import { arquivoEmMemoria, midiaLocalDisponivel } from '../offline/arquivoDeMidia';
+import { arquivoEmMemoria, carregarMidiaLocal, midiaLocalDisponivel } from '../offline/arquivoDeMidia';
 
 /**
  * O que o "Publicar na comunidade" do treino concluído leva para a "Nova publicação" (rodada 2 do APK, item 7, 01/12).
@@ -56,13 +56,15 @@ function lerComoDataUri(blob: Blob): Promise<string | null> {
 }
 
 /**
- * As fotos do treino para escolher (nunca vídeo): as que ainda estão no aparelho (web: em memória; celular: o arquivo) e
+ * As fotos do treino para escolher (nunca vídeo): as que ainda estão no aparelho (web: IndexedDB ou memória; celular: o arquivo) e
  * as que já subiram, lidas pelas rotas do próprio aluno (as do "Com foto" do cartão). Treino ainda na fila (404) ou sem
  * internet: só as do aparelho. Uma foto que não deu para ler fica de fora. Só lê: a foto do treino e a privacidade dela
  * não mudam (marcar envia uma CÓPIA reduzida ao mural).
  */
 export async function fotosDoTreino(a: AnexosDoTreino, online: boolean): Promise<FotoDoTreino[]> {
-  const locais = a.locais.filter((m) => m.tipo === 'FOTO' && midiaLocalDisponivel(m.uriLocal));
+  const doAparelho = a.locais.filter((m) => m.tipo === 'FOTO');
+  await Promise.all(doAparelho.map((m) => carregarMidiaLocal(m.uriLocal)));
+  const locais = doAparelho.filter((m) => midiaLocalDisponivel(m.uriLocal));
   let servidor: MidiaDaSessao[] = [];
   if (online && (a.noServidor || a.locais.some((m) => m.tipo === 'FOTO'))) {
     try {

@@ -24,6 +24,14 @@ export class ErroDeMidia extends Error {
   }
 }
 
+type Travas = { request<T>(nome: string, opcoes: { ifAvailable: boolean }, tarefa: (trava: unknown) => Promise<T>): Promise<T> };
+
+/** Na web, duas abas do mesmo aluno têm a mesma fila: só uma envia por vez. No nativo não há `navigator.locks`. */
+function umaAbaPorVez(tarefa: () => Promise<number>): Promise<number> {
+  const travas = (globalThis.navigator as { locks?: Travas } | undefined)?.locks;
+  return travas ? travas.request('treinos:midias', { ifAvailable: true }, async (trava) => (trava ? tarefa() : 0)) : tarefa();
+}
+
 export interface OpcoesDoEnviadorDeMidias {
   /** Valor ATUAL da chave "Concluir treino", lido a cada ciclo: desligada, a mídia fica como está. */
   ligada: () => boolean;
@@ -53,7 +61,7 @@ export class EnviadorDeMidias {
   /** Quantas foram enviadas neste ciclo; quem chama com um já em andamento recebe o dele. */
   enviarPendentes(): Promise<number> {
     if (this.rodando) return this.rodando;
-    this.rodando = this.executar().finally(() => {
+    this.rodando = umaAbaPorVez(() => this.executar()).finally(() => {
       this.rodando = null;
     });
     return this.rodando;

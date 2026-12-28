@@ -210,6 +210,24 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440] as const) {
       expect(chegouAoFim).toBe(false);
       await expect(botao('2. Sua conta')).toHaveAttribute('aria-current', 'location');
       await expect(botao('1. O que é este aplicativo')).not.toHaveAttribute('aria-current', 'location');
+      // Do começo ao fim da página, cada seção tem a vez dela, na ordem: nenhuma é pulada na última tela (27/12).
+      const acesas = await indice.evaluate(async (nav, id) => {
+        let el = document.querySelector(`[data-testid="${id}"]`)?.parentElement ?? null;
+        while (el && !/(auto|scroll)/.test(getComputedStyle(el).overflowY)) el = el.parentElement;
+        const vistas: string[] = [];
+        if (!el) return vistas;
+        const quadro = () => new Promise((r) => { requestAnimationFrame(() => setTimeout(r)); });
+        for (let y = 0, fim = el.scrollHeight - el.clientHeight; ; y = Math.min(y + 20, fim)) {
+          el.scrollTop = y;
+          await quadro();
+          await quadro();
+          const nome = nav.querySelector('[aria-current="location"]')?.getAttribute('aria-label')?.split('.')[0] ?? '';
+          if (vistas.at(-1) !== nome) vistas.push(nome);
+          if (y >= fim) break;
+        }
+        return vistas;
+      }, 'leitura-dos-termos');
+      expect(acesas).toEqual(['1', '2', '3', '4', '5', '6', '7', '8']);
       // O toque marca na hora e rola até a seção.
       await botao('4. Uso adequado').click();
       expect(await botao('4. Uso adequado').getAttribute('aria-current')).toBe('location');

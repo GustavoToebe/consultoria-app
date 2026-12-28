@@ -1,6 +1,6 @@
 import type { Marca } from '../api/tipos';
 import { numeroParaTela } from '../dominio/formatos';
-import { detalheDaConversao, NOTA_DA_LISTA, NOTA_DA_PREVIA, quantidadeParaTela, textoDoPeriodo, type LinhaDaLista, type PeriodoDaLista } from '../dominio/listaDeCompras';
+import { detalheDaConversao, NOTA_DA_LISTA, NOTA_DA_PREVIA, quantidadeParaTela, textoDasDuzias, textoDoPeriodo, type LinhaDaLista, type PeriodoDaLista } from '../dominio/listaDeCompras';
 import { agruparLista, tituloDoGrupoNoPdf, type GrupoDaLista } from '../dominio/gruposDaLista';
 import { gruposDoAluno, textoDaOrigem, type ItemDaListaDoAluno } from '../dominio/listaDeComprasDoAluno';
 import { tituloDoPlano } from '../dominio/tituloDoPlano';
@@ -47,6 +47,13 @@ function nomeComDetalhe(l: LinhaDaLista): string {
   return `${esc(l.nome)}${l.cru ? ' <span class="suave">(cru)</span>' : ''}${detalhe ? `<div class="suave">${esc(detalhe)}</div>` : ''}`;
 }
 
+/** A quantidade calculada com as dúzias do ovo, como a prévia da tela ("120 un · 10 dúzias"; o item cru não leva). */
+function quantidadeDaLinha(l: LinhaDaLista): string {
+  const duzias = l.cru ? null : textoDasDuzias(l);
+  const quantidade = quantidadeParaTela(l.quantidade, l.unidade);
+  return duzias ? `${quantidade} · ${duzias}` : quantidade;
+}
+
 /**
  * Linhas da tabela com uma faixa por grupo do alimento ("Carnes e derivados (3)"), na ordem de `agruparLista` (grupos do catálogo na ordem do mercado, depois os do treinador,
  * em ordem alfabética, "Outros itens" e "Adicionados por você" no fim). Estilo em linha para valer também no PDF da
@@ -67,11 +74,11 @@ export function corpoDaTabela(linhas: LinhaDaLista[], mostrarFatores: boolean): 
   const grupos = agruparLista(linhas, (l) => l.grupo);
   if (!mostrarFatores) {
     return emGrupos(grupos, 3,
-      (l) => `<tr><td class="marca"><span class="caixa"></span></td><td>${nomeComDetalhe(l)}</td><td class="qtd">${esc(quantidadeParaTela(l.quantidade, l.unidade))}</td></tr>`,
+      (l) => `<tr><td class="marca"><span class="caixa"></span></td><td>${nomeComDetalhe(l)}</td><td class="qtd">${esc(quantidadeDaLinha(l))}</td></tr>`,
     );
   }
   return emGrupos(grupos, 7, (l) => {
-    const comprar = quantidadeParaTela(l.quantidade, l.unidade);
+    const comprar = quantidadeDaLinha(l);
     const cru = l.quantidadeCru == null ? '—' : quantidadeParaTela(l.quantidadeCru, l.unidade);
     const naDieta = l.naDieta == null ? '—' : quantidadeParaTela(l.naDieta, l.unidade);
     return `<tr><td>${nomeComDetalhe(l)}</td><td class="qtd">${celula(naDieta)}</td><td>${celula(fatorNaTabela(l.fatorCoccao))}</td><td class="qtd">${celula(cru)}</td><td>${celula(fatorNaTabela(l.fatorCorrecao))}</td><td class="qtd">${celula(comprar)}</td><td class="marca"><span class="caixa"></span></td></tr>`;
@@ -89,7 +96,7 @@ export function corpoDoAluno(itens: readonly ItemDaListaDoAluno[]): string {
     const origem = textoDaOrigem(i.origem);
     const marca = origem ? ` <span class="suave origem">(${esc(origem.toLowerCase())})</span>` : '';
     const cru = i.cru ? ' <span class="suave">(cru)</span>' : '';
-    const quantidade = i.origem === 'calculado' && i.linha ? quantidadeParaTela(i.linha.quantidade, i.linha.unidade) : i.quantidade;
+    const quantidade = i.origem === 'calculado' && i.linha ? quantidadeDaLinha(i.linha) : i.quantidade;
     const calculado = i.origem === 'ajustado' && i.linha ? ` <span class="suave">(calculado: ${esc(quantidadeParaTela(i.linha.quantidade, i.linha.unidade))})</span>` : '';
     const detalhe = i.linha ? detalheDaConversao(i.linha) : null;
     const explicacao = detalhe ? `<div class="suave">${esc(detalhe)}</div>` : '';

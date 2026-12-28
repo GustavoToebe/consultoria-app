@@ -3,7 +3,7 @@ import { Paths } from 'expo-file-system';
 import { confirmarTentativa, iniciarEnvioDaTentativa } from '../../api/comunidade';
 import type { MidiaEscolhida } from '../../dominio/salvarTreino';
 import { novoUid } from '../../dominio/uid';
-import { apagarMidiaLocal, guardarMidiaLocal } from '../../offline/arquivoDeMidia';
+import { apagarMidiaLocal, guardarSoNaAba } from '../../offline/arquivoDeMidia';
 import { ErroDeMidia } from '../../offline/enviadorDeMidias';
 import { enviarVideoCurto } from '../../offline/enviarMidia';
 import { codigoApi, textoDoErro } from '../../ui/erros';
@@ -51,7 +51,7 @@ export const enviandoAgora = (chave: string): boolean => emVoo.has(chave);
 async function enviar(usuarioId: string, desafioId: string, { id, cargaKg, repeticoes, video }: RascunhoDaTentativa): Promise<void> {
   if (!video || repeticoes === null) return;
   // Na web o arquivo escolhido precisa estar na memória de onde o envio o lê; no celular ele é lido do disco, sem cópia.
-  if (video.arquivo) await guardarMidiaLocal(usuarioId, video.uri, 'VIDEO', video.arquivo);
+  if (video.arquivo) guardarSoNaAba(video.uri, video.arquivo);
   try {
     await enviarVideoCurto({ uriLocal: video.uri, tamanho: video.tamanho, duracaoSegundos: Math.max(1, Math.round(video.duracaoSegundos ?? 0)) },
       (pedido) => iniciarEnvioDaTentativa(desafioId, id, { cargaKg: cargaKg ?? 0, repeticoes, video: pedido }));

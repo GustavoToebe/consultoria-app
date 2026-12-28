@@ -103,10 +103,11 @@ export function EscolhaEmFolha<T extends string | number | null>({
       onPress={() => setAberta(true)}
       style={(estado) => [estilos.botao, { borderColor: desabilitado ? coresDoDesabilitado(cores).borda : cores.bordaCampo, backgroundColor: desabilitado ? coresDoDesabilitado(cores).fundo : sobre(estado) ? cores.sobre : cores.campo }, rotuloEmCima ? estilos.botaoLargo : null, style]}>
       <Texto style={[estilos.textoBotao, rotuloEmCima ? estilos.valorEmCima : null]} numberOfLines={1} cor={desabilitado ? cores.textoSuave : undefined}>
-        {rotuloEmCima ? null : <Texto variante="suave" style={estilos.textoBotao}>{rotulo}: </Texto>}
+        {rotuloEmCima ? null : <Texto variante="suave" style={estilos.rotuloDentro}>{rotulo}: </Texto>}
         {textoDoValor}
       </Texto>
-      <ChevronDown size={18} color={cores.textoSuave} strokeWidth={2} />
+      {/* Valor em semi e seta na cor do texto dizem "dá para abrir": no claro, o fundo do campo é quase o do desabilitado. */}
+      <ChevronDown size={18} color={desabilitado ? coresDoDesabilitado(cores).texto : cores.texto} strokeWidth={desabilitado ? 2 : 2.5} />
     </Pressable>
   );
   return (
@@ -174,7 +175,8 @@ const estilos = StyleSheet.create({
   textoBotao: { fontFamily: fontes.semi, fontSize: 15, flexShrink: 1 },
   comRotulo: { gap: espaco(0.5) },
   botaoLargo: { alignSelf: 'stretch' },
-  valorEmCima: { flex: 1, fontFamily: fontes.normal },
+  rotuloDentro: { fontFamily: fontes.normal, fontSize: 15 },
+  valorEmCima: { flex: 1 },
   lista: { gap: espaco(0.75) },
   opcao: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), minHeight: ALVO_TOQUE, paddingHorizontal: espaco(1.5), paddingVertical: espaco(0.75), borderWidth: 1, borderRadius: RAIO_CONTROLE },
   textosOpcao: { flex: 1, gap: 1 },

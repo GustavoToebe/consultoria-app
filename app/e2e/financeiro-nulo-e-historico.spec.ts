@@ -261,7 +261,7 @@ for (const tema of TEMAS) {
     const grafico = page.getByRole('img', { name: /^Recebido e previsto por mês/ });
     await expect(grafico).toBeVisible();
     // "R$ 0" do eixo (linha de base) + um por série zerada de agosto; setembro (nulo) não ganha marca.
-    await expect(grafico.locator('svg text', { hasText: /^R\$ 0$/ })).toHaveCount(3);
+    await expect(grafico.locator('svg text', { hasText: /^R\$\s0$/ })).toHaveCount(3);
     await capturar(page, `grafico-zero-visao-geral-${tema.toLowerCase()}-1280`);
     expect(errosDaPagina).toEqual([]);
   });

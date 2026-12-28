@@ -158,9 +158,9 @@ describe('página única (14/12)', () => {
     expect(secaoDaAbaAntiga(undefined)).toBeNull();
   });
   it('valor da assinatura com a periodicidade; sem valor, "—"', () => {
-    expect(valorDaAssinatura(0, 'MENSAL')).toBe('R$ 0,00 / mês');
-    expect(valorDaAssinatura(1200, 'ANUAL')).toBe('R$ 1.200,00 / ano');
-    expect(valorDaAssinatura(199, null)).toBe('R$ 199,00');
+    expect(valorDaAssinatura(0, 'MENSAL')).toBe('R$\u00a00,00 / mês');
+    expect(valorDaAssinatura(1200, 'ANUAL')).toBe('R$\u00a01.200,00 / ano');
+    expect(valorDaAssinatura(199, null)).toBe('R$\u00a0199,00');
     expect(valorDaAssinatura(null, 'MENSAL')).toBe('—');
   });
   it('contato principal chamado "Principal" fica sem nome (só o selo)', () => {

@@ -231,7 +231,7 @@ describe('aviso prévio da pausa nas pendências', () => {
   it('o texto do aviso no detalhe e o selo âmbar com a data (ou "Pausa hoje")', () => {
     expect(itemDoAvisoDePausa({ pausaEm: '2026-10-23', diasRestantes: 3, valorCentavos: 25_000 })).toEqual({
       titulo: 'Pausa do acesso',
-      detalhe: 'Seu acesso será pausado em 3 dias se a mensalidade de R$ 250,00 não for paga',
+      detalhe: 'Seu acesso será pausado em 3 dias se a mensalidade de R$\u00a0250,00 não for paga',
       selo: { texto: 'Pausa em 23/10', tipo: 'atencao' },
       responder: false,
     });

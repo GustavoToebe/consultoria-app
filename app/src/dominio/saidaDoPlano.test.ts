@@ -47,7 +47,7 @@ describe('painel de encerrar', () => {
     const o = opcoesDoPainel(previa());
     expect(o.map((x) => x.rotulo)).toEqual(['Meses que faltam para o mínimo', 'Mês vigente', 'Outro valor', 'Não cobrar']);
     expect(o[0]).toMatchObject({ disponivel: true, valorCentavos: 45_000, digitavel: false });
-    expect(semEspaco(o[0].valor)).toBe('R$ 450,00');
+    expect(semEspaco(o[0].valor)).toBe('R$\u00a0450,00');
     expect(o[1]).toMatchObject({ disponivel: false, motivo: 'Já há mensalidade do mês vigente.', valor: null });
     expect(o[2].digitavel).toBe(true);
     expect(opcoesDoPainel({ opcoes: [{ opcao: 'XYZ' as never, disponivel: true, valorCentavos: null, motivo: null }] })).toEqual([]);
@@ -61,8 +61,8 @@ describe('painel de encerrar', () => {
   });
   it('a conta lista o que a API separou e some sem mínimo', () => {
     expect(linhasDaConta(previa()).map(semEspaco)).toEqual([
-      '2 mensalidades a vencer dentro do mínimo (R$ 300,00), canceladas ao cobrar a saída.',
-      '1 mês ainda não gerado (R$ 150,00).',
+      '2 mensalidades a vencer dentro do mínimo (R$\u00a0300,00), canceladas ao cobrar a saída.',
+      '1 mês ainda não gerado (R$\u00a0150,00).',
     ]);
     expect(linhasDaConta(previa({ aVencerNoMinimo: vazio, mesesNaoGerados: 0 }))).toEqual([]);
     expect(linhasDaConta(previa({ aVencerNoMinimo: { quantidade: 1, valorCentavos: 15_000 }, mesesNaoGerados: 3 }))[0]).toMatch(/^1 mensalidade a vencer .*, cancelada ao cobrar a saída\.$/);
@@ -239,12 +239,12 @@ describe('painel de inativar', () => {
   });
   it('com o resumo: cancela, fica em aberto e o mínimo que se perde', () => {
     expect(linhasDoPainelDeInativar(resumo(), ctx).map(semEspaco)).toEqual([
-      '2 cobranças que vencem de hoje em diante serão canceladas (R$ 300,00): mensalidades ou parcelas de cobrança avulsa.',
-      '1 cobrança já vencida, de saída ou de acordo continua em aberto (R$ 150,00). A equipe ainda pode dar baixa, desfazer ou cancelar.',
+      '2 cobranças que vencem de hoje em diante serão canceladas (R$\u00a0300,00): mensalidades ou parcelas de cobrança avulsa.',
+      '1 cobrança já vencida, de saída ou de acordo continua em aberto (R$\u00a0150,00). A equipe ainda pode dar baixa, desfazer ou cancelar.',
       'Faltam 3 meses para o mínimo (até 05/04/2027). Inativar não cobra a saída: para cobrar, encerre o plano antes.',
     ]);
     expect(semEspaco(linhasDoPainelDeInativar(resumo({ aCancelar: { quantidade: 1, valorCentavos: 100 }, mesesQueFaltam: 1 }), ctx)[0]))
-      .toBe('1 cobrança que vence de hoje em diante será cancelada (R$ 1,00): mensalidade ou parcela de cobrança avulsa.');
+      .toBe('1 cobrança que vence de hoje em diante será cancelada (R$\u00a01,00): mensalidade ou parcela de cobrança avulsa.');
   });
   it('o texto genérico diz que a avulsa a vencer também é cancelada e que as vencidas e a de saída ficam (D9)', () => {
     expect(TEXTO_GENERICO_DO_INATIVAR).toMatch(/mensalidades e as parcelas de cobrança avulsa que vencem de hoje em diante serão canceladas/);
