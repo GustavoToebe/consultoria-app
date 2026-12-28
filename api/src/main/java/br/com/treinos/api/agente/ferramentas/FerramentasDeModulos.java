@@ -101,8 +101,8 @@ class FerramentasDeModulos implements GrupoDeFerramentas {
     public List<FerramentaDoAgente> ferramentas() {
         return List.of(
                 new FerramentaDoAgente("ver_gamificacao_aluno",
-                        "Gamificação de um aluno: patente, XP, sequência de semanas com treino e emblemas ganhos. Com o campo "
-                                + "temporada, XP e patente são só dela (recomeçam na próxima): diga isso na resposta.",
+                        "Gamificação de um aluno: elo, XP, sequência de semanas com treino e emblemas ganhos. Com o campo "
+                                + "temporada, XP e elo são só dela (recomeçam na próxima): diga isso na resposta.",
                         """
                         {"type":"object","properties":{"alunoId":{"type":"string"}},"required":["alunoId"]}""",
                         () -> AcessoAtual.pode("ALUNO_LER"), this::gamificacaoDoAluno),
@@ -157,11 +157,11 @@ class FerramentasDeModulos implements GrupoDeFerramentas {
         var temporada = resumo.temporada();
         if (temporada != null) {
             r.put("temporada", temporada.nome() + " (" + temporada.inicio() + " a " + temporada.fim() + ")")
-                    .put("xpEPatenteSao", "desta temporada, não do total do aluno");
+                    .put("xpEEloSao", "desta temporada, não do total do aluno");
         }
-        r.put("patente", posto(resumo.patente())).put("xp", resumo.xp());
+        r.put("elo", posto(resumo.patente())).put("xp", resumo.xp());
         if (resumo.seguinte() != null) {
-            r.put("proximaPatente", posto(resumo.seguinte())).put("xpQueFalta", resumo.patente().proximo() - resumo.xp());
+            r.put("proximoElo", posto(resumo.seguinte())).put("xpQueFalta", resumo.patente().proximo() - resumo.xp());
         }
         r.put("semanasSeguidas", resumo.sequencia().atual()).put("maiorSequencia", resumo.sequencia().maior())
                 .put("folgas", resumo.sequencia().folgas());

@@ -4,6 +4,7 @@ Toda frente nova ganha um arquivo nesta pasta **antes do primeiro commit de cód
 foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 
 - [Produtividade de desenvolvimento](produtividade-23-12.md) · Em andamento (branch `produtividade-23-12`). Fila de lotes, um teste pesado por vez, export único e e2e mais rápido, back em grupos e regressão rápida com API real.
+- [Ranking, perfil e elos](ranking-perfil-elos.md) · Em andamento (branch `elo-ranking-perfil`; API, telas, Ajuda e docs prontos). "Patente" vira elo, ranking para todos com aviso e saída, tela Elos e perfil com três recordes em destaque. Falta o B-09: texto do aviso de privacidade (sem aprovação; o ranking para todos só vai ao ar com ele publicado), bateria completa e revisão.
 - [Criar na montagem](criar-na-montagem.md) — formulários rápidos nos seletores de treino e dieta.
 - [Outras datas sem dia fixo](outras-datas-sem-dia-fixo.md) — aluno registra/retoma treino em outra data também em divisão sem dia fixo.
 - [Trocar alimento: estética](trocar-alimento-estetica-17-12.md) — cartão do candidato, topo fixo, cores da diferença e painel em uma coluna; grupos repetidos aguardam aprovação.

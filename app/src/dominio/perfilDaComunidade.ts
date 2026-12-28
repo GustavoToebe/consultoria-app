@@ -149,7 +149,7 @@ export const mostrarAvisoDoPerfil = (p: Pick<PreferenciasLidas, 'perfilReservado
 export const TEXTO_DO_AVISO_DO_PERFIL = 'Seus colegas podem ver seu perfil; você pode reservá-lo.';
 
 /** O que o interruptor esconde (decisão 3). */
-export const AJUDA_DO_RESERVAR = 'Esconde dos colegas sua foto, elo, insígnias, destaques, atividade e recordes, e tira você do ranking. Eles continuam vendo seu nome, do jeito que você escolher abaixo.';
+export const AJUDA_DO_RESERVAR = 'Esconde dos colegas sua foto, elo, insígnias, destaques, atividade e recordes, e tira você do ranking. Eles continuam vendo seu nome, do jeito que você escolheu acima.';
 
 /** Ajuda do grupo da escolha do nome: o que a equipe vê não muda. */
 export const AJUDA_DO_NOME = 'Seu treinador e a equipe sempre veem seu nome completo.';

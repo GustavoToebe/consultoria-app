@@ -16,7 +16,7 @@ export function TrilhoDeXp({ fracao, valor, valorEmTexto }: { fracao: SharedValu
   const { cores } = useTema();
   const estilo = useAnimatedStyle(() => ({ transform: [{ translateX: `${(fracao.get() - 1) * 100}%` }] }));
   return (
-    <View role="progressbar" aria-label="Progresso até a próxima patente" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(valor * 100)}
+    <View role="progressbar" aria-label="Progresso até o próximo elo" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(valor * 100)}
       aria-valuetext={valorEmTexto} style={[estilos.trilho, { backgroundColor: cores.faixaForte }]}>
       <Animated.View style={[estilos.cheio, { backgroundColor: cores.conquista }, estilo]} />
     </View>

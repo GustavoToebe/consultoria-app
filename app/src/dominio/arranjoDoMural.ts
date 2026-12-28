@@ -5,7 +5,7 @@ import { nomeDaPatente, textoDoXp } from './gamificacao';
 /**
  * Arranjo do mural em tela larga (decisão 3 de `docs/planos/tela-larga-revisao-2.md`, 24/11), o mesmo no treinador e no
  * aluno: o feed numa coluna de leitura de ~720 px e, ao lado, uma coluna de apoio (treinador: "Fixados" e "Enquetes
- * abertas"; aluno: o cartão "Sua patente"), fixa ao rolar na web. A medida é a da própria área do mural (o
+ * abertas"; aluno: o cartão "Seu elo"), fixa ao rolar na web. A medida é a da própria área do mural (o
  * `onLayout` dele), nunca a da janela: o menu lateral e o teto da tela do aluno comem largura.
  */
 export const LARGURA_DO_FEED = 720;

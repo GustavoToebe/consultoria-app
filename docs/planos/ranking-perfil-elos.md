@@ -1,6 +1,6 @@
 # Ranking, perfil e elos (Frente B)
 
-Situação: Em andamento (API pronta) · Onde: branch `elo-ranking-perfil` (origin/main 13e0a7778) · Atualizado: 27/12/2026
+Situação: Em andamento (B-01 a B-08 feitos; falta o B-09, com o texto legal sem aprovação) · Onde: branch `elo-ranking-perfil` · Atualizado: 28/12/2026
 
 ## Objetivo
 "Patente" passa a se chamar **elo** em tudo que a pessoa lê; o ranking abre o perfil do colega; o perfil destaca o elo e os três
@@ -132,7 +132,7 @@ coordenador.
 - [ ] **B-00. Portão** (coordenador): respostas P1 a P5, texto legal aprovado, PRs abertas na `main`, rebase, conferir a maior
   migration. — superado para a API em 28/12: Over e posts na `main`, P1 a P4 pelas sugestões; o texto legal (P5) segue sem aprovação
   e `aviso-de-privacidade.md` e `Termos.VERSAO` não mudaram. — commit: —
-- [x] **B-01. API da gamificação e migration** (executor) · depende: B-00 · toca PR aberta: sim (testes de migration) — commit: —
+- [x] **B-01. API da gamificação e migration** (executor) · depende: B-00 · toca PR aberta: sim (testes de migration) — commit: `84520cbd6`
   - Arquivos: `V390__ranking_para_todos.sql` (nova); `gamificacao/{GamificacaoAluno, GamificacaoAlunoRepository, GamificacaoService,
     GamificacaoDtos, AlunoGamificacaoController}.java`; testes `GamificacaoIntegrationTest`, `GamificacaoRegrasIntegrationTest`,
     `TemporadaIntegrationTest`, `FlywayMigrationIntegrationTest`, `PapeisBancoIntegrationTest`.
@@ -141,25 +141,25 @@ coordenador.
   - Testes: isolamento; menor, sem data, reservado, sem usuário; saiu e continua fora; aviso uma vez só (dois aparelhos) e quem fica
     elegível depois; ranking e gamificação desligados; dois modos e virada em 04/01/2027; aluno sem linha participa; `alunos` nulo
     para o aluno. Mudam porque a regra mudou: participação nascer falsa e `total` nulo para o aluno.
-- [x] **B-02. API do perfil** (executor) · depende: B-01 · toca PR aberta: sim (`Aluno.java`, `PrivacidadeIntegrationTest`) — commit: —
+- [x] **B-02. API do perfil** (executor) · depende: B-01 · toca PR aberta: sim (`Aluno.java`, `PrivacidadeIntegrationTest`) — commit: `84520cbd6`
   - Arquivos: `comunidade/{ColegasDaComunidadeService, PerfilDoAlunoService, RegrasDoPerfil, AlunoComunidadeController,
     ComunidadeService}.java`, `comunidade/dto/ComunidadeDtos.java`, `alunos/Aluno.java`; testes `ColegasDaComunidadeIntegrationTest`,
     `PerfilDoAlunoIntegrationTest`, `RegrasDoPerfilTest`, `PrivacidadeIntegrationTest`.
   - Testes: XP e posição só nas condições de B3a; reservado não recebe nada novo; escolhido que sumiu, automático completa, "voltar ao
     automático", 422; fora do top 10; anonimização e exportação; outra consultoria 404.
 - [x] **B-03. API de alunos e Meus dados** (executor) · depende: B-00 (Meus dados: P1) · toca PR aberta: sim (`AlunoController`,
-  `AlunoService`) — commit: —
+  `AlunoService`) — commit: `84520cbd6`
   - Arquivos: `alunos/{FiltrosDaListaDeAlunos, AlunoController, AlunoService, MeusDadosDoAlunoService}.java`,
     `alunos/dto/{MeusDadosRequest, MeusDadosResponse}.java`; testes `AlunoFiltrosIntegrationTest`, `MeusDadosDoAlunoIntegrationTest`,
     `AlunoDataDeNascimentoIntegrationTest`. Conferir os chamadores do record `Pedido`.
   - Testes: filtro por consultoria e pela trava "só os próprios"; o aluno preenche o vazio e não troca o gravado.
-- [ ] **B-04. Contratos e regras do app** (executor) · depende: contrato acima · toca PR aberta: sim (`rotas.ts`, `tipos.ts`,
-  `api-falsa.ts`, `configuracoes.ts`, `telas.ts`) — commit: —
+- [x] **B-04. Contratos e regras do app** (executor) · depende: contrato acima · toca PR aberta: sim (`rotas.ts`, `tipos.ts`,
+  `api-falsa.ts`, `configuracoes.ts`, `telas.ts`) — commit: `d3c8e1b2f`
   - Arquivos: `app/src/api/{gamificacao.ts, gamificacaoTipos.ts, comunidade.ts, comunidadeTipos.ts, rotas.ts, tipos.ts}`;
     `app/src/dominio/{gamificacao, explicacaoDaGamificacao, perfilDoColega, perfilDaComunidade, contaDoAluno, meusDados,
     filtrosDeAlunos, arranjoDoMural, comemoracaoDaPatente, configuracoes, telas}.ts` e os testes deles;
     `app/src/ajuda/{busca.ts, busca.test.ts}`; `app/e2e/{api-falsa.ts, regrasDaGamificacao.ts}`.
-- [ ] **B-05. Ranking e tela Elos** (executor-front) · depende: B-04 · toca PR aberta: não — commit: —
+- [x] **B-05. Ranking e tela Elos** (executor-front) · depende: B-04 · toca PR aberta: não — commit: `d3c8e1b2f`
   - Arquivos: `aluno/conquistas/{RankingDeXp, TelaDeConquistas, ComoFunciona, CartaoDaPatente, SuasTemporadas}.tsx`,
     `gamificacao/PainelDaPatente.tsx`, `gamificacao/explicacao/{CartaoDasPatentes, DetalheDaPatente}.tsx`, novos
     `gamificacao/explicacao/{FolhaDosElos, FaixaDosElos}.tsx`, `app/aluno/comunidade.tsx`; e2e `gamificacao.spec.ts`,
@@ -170,14 +170,14 @@ coordenador.
   - Elos: variante do aluno em `CartaoDasPatentes` (Lenda em cima, contagem, contorno, "Você está aqui", quanto falta; tocar abre o
     elo grande, animado, com III, II e I; movimento reduzido; sem confete). A visão do treinador **não muda**. Abre pelo ranking,
     cartão do Início, Conquistas; "Como funciona" embute a mesma variante (sem folha sobre folha). Valores sempre da API.
-- [ ] **B-06. Perfil** (executor-front) · depende: B-04 · toca PR aberta: não — commit: —
+- [x] **B-06. Perfil** (executor-front) · depende: B-04 · toca PR aberta: não — commit: `d3c8e1b2f`
   - Arquivos: `comunidade/{FolhaPerfilDoColega, SecoesDoPerfilDoColega, ListaDeColegas, NumerosDoAluno}.tsx` e os testes,
     `aluno/conta/{DetalheMeuPerfil.tsx, DetalheMeuPerfil.test.tsx}`; e2e `perfil-do-colega.spec.ts`, `perfil-comunidade.spec.ts`.
   - Topo com elo grande, enfeites e brilho, nome, elo e posição; três números (XP do período, semanas seguidas, treinos); "Mais
     fortes" e "Ver todos os recordes". No próprio perfil sai o `CartaoDaPatente` (repetiria o topo). Em Meu perfil: escolha dos 3,
     "Voltar ao automático" e o interruptor "Aparecer no ranking" (desabilitado com o motivo; salva depois do perfil).
-- [ ] **B-07. Aviso, Meus dados e telas do treinador** (executor-front) · depende: B-04 · toca PR aberta: sim (`TelaDaConta.tsx`)
-  — commit: —
+- [x] **B-07. Aviso, Meus dados e telas do treinador** (executor-front) · depende: B-04 · toca PR aberta: sim (`TelaDaConta.tsx`)
+  — commit: `d3c8e1b2f`
   - Arquivos: `aluno/inicio/AvisosDoInicio.tsx`, novo `aluno/inicio/useAvisoDoRanking.ts`, `aluno/inicio/{CartaoDeAviso.tsx, CartaoDeAviso.test.ts}`,
     `aluno/conta/TelaDaConta.tsx`, `app/aluno/index.tsx` (se precisar),
     `aluno/conta/DetalheMeusDados.tsx`, `treinador/gamificacao/{TelaGamificacao, OQueOAlunoVe}.tsx`,
@@ -189,8 +189,8 @@ coordenador.
   - Meus dados: campo da data (só quando vazia), com o efeito dito antes de salvar, e o atalho `?secao=meus-dados` (hoje
     `TelaDaConta` só abre `meu-perfil`, `aparencia` e `academia`).
   - Treinador: "N alunos sem data de nascimento" abre `/treinador/alunos?meus=false&semNascimento=true`; some com N = 0.
-- [ ] **B-08. Textos restantes, Ajuda, Over e docs** (executor) · depende: B-01 a B-07 · toca PR aberta: sim (`conteudo.ts`, ajuda
-  JSON, `FerramentasDeModulos`, docs/regras) — commit: —
+- [x] **B-08. Textos restantes, Ajuda, Over e docs** (executor) · depende: B-01 a B-07 · toca PR aberta: sim (`conteudo.ts`, ajuda
+  JSON, `FerramentasDeModulos`, docs/regras) — commit: — (feito em 28/12, sem commit; os e2e ajustados não foram executados)
   - Arquivos: `app/src/ajuda/{conteudo.ts, conteudo.test.ts, tutorial.ts, tutorial.test.ts}`, `aluno/conquistas/EmblemasDoAluno.tsx`, `aluno/conquistas/patente/*`
     (só texto), `aluno/cartao/exportarCartao{,.web}.ts` (só texto), `ui/Patente.tsx` (só rótulo); `ajuda-do-assistente.json` (`node scripts/guias/gerar-ajuda-do-assistente.mjs`) e
     `app/public/guias/*.pdf` (`node scripts/guias/gerar.mjs`); `FerramentasDeAjuda.java`, `FerramentasDeModulos.java` e os testes
@@ -204,12 +204,11 @@ coordenador.
   - Bateria completa, revisão independente (migration, isolamento e LGPD) e PR única (API e app juntos) listando os trechos legais e
     os testes que mudaram por mudança de regra. Larguras 360 a 3440, claro e escuro.
 
-**Como ficou a API (28/12, sem commit).** Migration **V392** (V390 e V391 são de outras branches). Além do contrato acima: `PUT
+**Como ficou a API (28/12, `84520cbd6`).** Migration **V392** (V390 e V391 são de outras branches). Além do contrato acima: `PUT
 /aluno/meus-dados` com data diferente da gravada dá 409 `DATA_NASCIMENTO_SO_PELO_TREINADOR`; o `PUT .../perfil/recordes` devolve o
 mesmo corpo do `GET` e gasta o balde `comunidade`; `POST .../ranking/aviso/visto` só grava com o aviso pendente; a exportação
 ganhou `gamificacao.rankingAvisadoEm` e `comunidade.perfil.recordesEmDestaque`. Fora da lista do passo mudaram só
-`FerramentasDeModulosTest` (construtor do `Resumo`) e `api-migrations.md`. Faltam para o B-08 as regras de `api-crm-e-comunidade.md`
-(ranking, XP do colega, recordes sem corte, `total` do aluno) e de `api-aluno-ficha-e-dados.md` (data em Meus dados).
+`FerramentasDeModulosTest` (construtor do `Resumo`) e `api-migrations.md`.
 
 Ondas: B-01 + B-03 · B-02 + B-04 · B-05 + B-06 + B-07 · B-08 · B-09. Nenhum arquivo tem dois donos na mesma onda
 (`gamificacao-explicada.spec.ts` é do B-05; se o B-07 precisar mudá-lo, devolve ao coordenador). Caminhos sem prefixo são de
@@ -234,5 +233,4 @@ Ondas: B-01 + B-03 · B-02 + B-04 · B-05 + B-06 + B-07 · B-08 · B-09. Nenhum 
 - Remover a coluna `participa_do_ranking` (deploy seguinte).
 
 ## O que ficou para trás
-- Entrada em `docs/planos/README.md` (arquivo em PR aberta): vai no B-09.
 - Coluna `participa_do_ranking` sem uso até o deploy seguinte (pendência solta).

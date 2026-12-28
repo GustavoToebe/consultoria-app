@@ -70,8 +70,8 @@ class FerramentasDeAjuda implements GrupoDeFerramentas {
     private static final Set<String> VER_DO_ALUNO = conjunto("ve ver vejo enxerga aparece mostra");
 
     private static final Map<String, List<String>> SINONIMOS = sinonimos(
-            "gamificacao: patente emblema conquista ranking xp", "nivel: patente", "rank: patente ranking", "medalha: emblema", "trofeu: emblema",
-            "conquista: emblema patente", "login: acesso convite", "acesso: convite", "convite: acesso", "senha: password", "dinheiro: cobranca financeiro",
+            "gamificacao: elo emblema conquista ranking xp", "patente: elo", "nivel: elo", "rank: elo ranking", "medalha: emblema", "trofeu: emblema",
+            "conquista: emblema elo", "login: acesso convite", "acesso: convite", "convite: acesso", "senha: password", "dinheiro: cobranca financeiro",
             "grana: cobranca financeiro", "mensalidade: cobranca", "boleto: cobranca", "cardapio: dieta", "alimentacao: dieta", "checkin: atualizacao",
             "formulario: questionario", "nps: satisfacao", "pesquisa: satisfacao", "calendario: agenda", "apagar: excluir", "deletar: excluir",
             "remover: excluir", "planilha: importacao", "migrar: importar", "funcionario: equipe membro", "colaborador: equipe membro", "push: notificacao aviso",
@@ -85,12 +85,18 @@ class FerramentasDeAjuda implements GrupoDeFerramentas {
     /** Uma palavra da pergunta, com os sinônimos. */
     private record Termo(List<String> formas, boolean opcional) {
         boolean em(Collection<String> palavras) {
-            return formas.stream().anyMatch(f -> palavras.stream().anyMatch(p -> p.startsWith(f) && p.length() - f.length() <= (f.length() <= 2 ? 0 : 3)));
+            return formas.stream().anyMatch(f -> palavras.stream().anyMatch(p -> p.startsWith(f) && p.length() - f.length() <= folga(f)));
         }
 
         boolean em(Topico t) {
             return em(t.noTitulo) || em(t.naSecao) || em(t.noTexto);
         }
+    }
+
+    /** Letras a mais que a palavra do texto pode ter. "elo" só aceita o plural: senão acha "elogio". */
+    private static int folga(String forma) {
+        if (forma.length() <= 2) return 0;
+        return forma.equals("elo") ? 1 : 3;
     }
 
     private record Achado(Topico topico, double pontos) {
@@ -247,7 +253,7 @@ class FerramentasDeAjuda implements GrupoDeFerramentas {
     private static Map<String, String> recursos() {
         Map<String, String> m = new LinkedHashMap<>();
         m.put("ciclo", "acompanhamento do ciclo menstrual");
-        m.put("retorno", "concluir treino, recordes e a patente do aluno");
+        m.put("retorno", "concluir treino, recordes e o elo do aluno");
         m.put("vitrine", "vitrine");
         m.put("loja", "página pública da vitrine");
         m.put("marketplace", "vitrine de consultorias");

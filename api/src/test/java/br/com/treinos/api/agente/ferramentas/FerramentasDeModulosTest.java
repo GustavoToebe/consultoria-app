@@ -49,10 +49,10 @@ class FerramentasDeModulosTest {
         var naTemporada = gamificacaoCom(temporada);
 
         assertThat(naTemporada.path("temporada").asString()).isEqualTo("Temporada fictícia (2027-01-04 a 2027-04-04)");
-        assertThat(naTemporada.path("xpEPatenteSao").asString()).contains("desta temporada");
+        assertThat(naTemporada.path("xpEEloSao").asString()).contains("desta temporada");
         var antes = gamificacaoCom(null);
         assertThat(antes.has("temporada")).isFalse();
-        assertThat(antes.has("xpEPatenteSao")).isFalse();
+        assertThat(antes.has("xpEEloSao")).isFalse();
     }
 
     private static JsonNode gamificacaoCom(TemporadaDto temporada) {

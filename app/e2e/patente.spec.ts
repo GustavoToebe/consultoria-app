@@ -251,7 +251,7 @@ test('"Baixar imagem" gera o cartão da patente', async ({ page }) => {
   // Só o primeiro nome.
   expect(await cartao.textContent()).not.toContain(ALUNO.nome);
   const [arquivo] = await Promise.all([page.waitForEvent('download'), botao.click()]);
-  expect(arquivo.suggestedFilename()).toBe('patente-stories.png');
+  expect(arquivo.suggestedFilename()).toBe('elo-stories.png');
   if (BASE) await arquivo.saveAs(path.join(BASE, 'patente-cartao.png'));
   await expect(page.getByText('Imagem baixada.')).toBeVisible();
 });
