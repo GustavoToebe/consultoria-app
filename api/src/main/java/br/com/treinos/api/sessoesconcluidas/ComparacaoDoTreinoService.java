@@ -17,7 +17,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -58,13 +57,11 @@ public class ComparacaoDoTreinoService {
         List<ExecucaoSerie> feitas = execucoes.findByAlunoIdAndDataBetweenOrderByDataDesc(alunoId, s.getData(), s.getData()).stream()
                 .filter(e -> e.isConcluida() && e.getPlanoVersaoId().equals(s.getPlanoVersaoId()) && e.getSessaoUid().equals(s.getSessaoUid()))
                 .toList();
-        Map<UUID, UltimaCarga> porId = historico.ultimasCargas(alunoId,
-                feitas.stream().map(ExecucaoSerie::getExercicioId).filter(Objects::nonNull).distinct().toList(), s.getData());
-        Map<UUID, UltimaCarga> porUid = historico.ultimasCargasPorUid(alunoId,
-                feitas.stream().filter(e -> e.getExercicioId() == null).map(ExecucaoSerie::getExercicioUid).distinct().toList(), s.getData());
+        HistoricoService.UltimasCargas antes = historico.ultimas(alunoId, historico.procuradosDoFeito(feitas, versoes),
+                s.getData(), versoes);
         Map<UUID, UltimaCarga> anteriores = new HashMap<>();
         for (ExecucaoSerie e : feitas) {
-            UltimaCarga carga = e.getExercicioId() == null ? porUid.get(e.getExercicioUid()) : porId.get(e.getExercicioId());
+            UltimaCarga carga = e.getExercicioId() == null ? antes.porUid().get(e.getExercicioUid()) : antes.porId().get(e.getExercicioId());
             if (carga != null) {
                 anteriores.put(e.getExercicioUid(), carga);
             }

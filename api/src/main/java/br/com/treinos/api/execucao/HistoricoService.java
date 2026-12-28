@@ -3,6 +3,7 @@ package br.com.treinos.api.execucao;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.biblioteca.ExercicioRepository;
 import br.com.treinos.api.equipe.AcessoAtual;
+import br.com.treinos.api.execucao.ExecucaoSerieRepository.RegistroDeTrabalho;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.DiaDeTreino;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.EtapaRegistrada;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.ExercicioFeito;
@@ -19,6 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.text.Normalizer;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -28,9 +30,12 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 
 /**
  * Leituras dos registros: histórico agrupado (data → sessão → exercício → séries, na ordem do plano), progresso por
@@ -153,68 +158,180 @@ public class HistoricoService {
     /** Sem corte de data (o Postgres não aceita {@code LocalDate.MAX}). */
     private static final LocalDate SEM_CORTE = LocalDate.of(9999, 12, 31);
 
-    /** Última carga de trabalho de cada exercício: maior carga do dia mais recente; no empate, mais repetições. Sem histórico, o exercício fica de fora. */
-    @Transactional(readOnly = true)
-    public Map<UUID, UltimaCarga> ultimasCargas(UUID alunoId, Collection<UUID> exercicioIds) {
-        return ultimasCargas(alunoId, exercicioIds, SEM_CORTE);
+    /**
+     * Um exercício do qual se quer a última carga. {@code uid} nulo quando o uid do plano não identifica o exercício
+     * (alternativa, troca "só hoje"): senão a carga do substituto apareceria como a do planejado.
+     */
+    public record Procurado(UUID uid, UUID exercicioId, String nome) {
     }
 
-    /** Como {@link #ultimasCargas(UUID, Collection)}, só com o que veio antes de {@code antes}: o "antes" de um treino já feito. */
+    /** {@code porId}: exercício da biblioteca, pelo id; {@code porUid}: exercício livre, pelo uid do plano. */
+    public record UltimasCargas(Map<UUID, UltimaCarga> porId, Map<UUID, UltimaCarga> porUid) {
+    }
+
+    /** O mesmo exercício no plano (pode estar em mais de um dia, e com nomes diferentes). */
+    private record Alvo(boolean daBiblioteca, UUID chave, Set<UUID> uids, Set<String> nomes) {
+    }
+
+    private record Identidade(UUID planoVersaoId, UUID exercicioUid, UUID exercicioId) {
+    }
+
+    private record Vencedor(Alvo alvo, LocalDate data, Set<Identidade> identidades) {
+    }
+
     @Transactional(readOnly = true)
-    public Map<UUID, UltimaCarga> ultimasCargas(UUID alunoId, Collection<UUID> exercicioIds, LocalDate antes) {
-        Map<UUID, UltimaCarga> mapa = new HashMap<>();
-        if (exercicioIds.isEmpty()) {
-            return mapa;
-        }
-        // Primeiro a data mais recente de cada exercício, depois só as séries dessas datas (não o histórico inteiro).
-        Map<UUID, LocalDate> ultimaData = new HashMap<>();
-        execucoes.ultimaDataDeTrabalho(alunoId, exercicioIds, antes).forEach(u -> ultimaData.put(u.exercicioId(), u.data()));
-        if (ultimaData.isEmpty()) {
-            return mapa;
-        }
-        for (ExecucaoSerie e : execucoes.findByAlunoIdAndExercicioIdInAndSerieTrabalhoTrueAndCargaNotNullAndDataIn(
-                alunoId, ultimaData.keySet(), new HashSet<>(ultimaData.values()))) {
-            if (!e.getData().equals(ultimaData.get(e.getExercicioId()))) {
+    public UltimasCargas ultimas(UUID alunoId, Collection<Procurado> procurados, Map<UUID, IndiceVersao> indicesLidos) {
+        return ultimas(alunoId, procurados, SEM_CORTE, indicesLidos);
+    }
+
+    /**
+     * Última carga de trabalho de cada exercício, só com o que veio antes de {@code antes}: a maior do dia mais recente; no
+     * empate, mais repetições. Casa pelo id da biblioteca, pelo uid do plano ou pelo nome quando um dos lados é livre (copiar
+     * ou renovar o plano troca os uids); sem nada disso, pelo mesmo nome com outro id. Sem histórico, o exercício fica de fora.
+     * Duas consultas às séries, para o plano inteiro; {@code indicesLidos} é o cache de versões de quem chama.
+     */
+    @Transactional(readOnly = true)
+    public UltimasCargas ultimas(UUID alunoId, Collection<Procurado> procurados, LocalDate antes,
+                                 Map<UUID, IndiceVersao> indicesLidos) {
+        UltimasCargas cargas = new UltimasCargas(new HashMap<>(), new HashMap<>());
+        Map<UUID, Alvo> alvos = new HashMap<>();
+        for (Procurado p : procurados) {
+            boolean daBiblioteca = p.exercicioId() != null;
+            UUID chave = daBiblioteca ? p.exercicioId() : p.uid();
+            if (chave == null) {
                 continue;
             }
-            UltimaCarga atual = mapa.get(e.getExercicioId());
-            if (atual == null || prevaleceNoMesmoDia(e, atual)) {
-                mapa.put(e.getExercicioId(), new UltimaCarga(e.getCarga(), e.getRepeticoes(), e.getData(),
-                        e.getPlacas(), e.getPesoDaPlacaKg(), e.getCargaExtra(), e.getPerfilId()));
+            Alvo alvo = alvos.computeIfAbsent(chave, c -> new Alvo(daBiblioteca, c, new HashSet<>(), new HashSet<>()));
+            if (p.uid() != null) {
+                alvo.uids().add(p.uid());
+            }
+            String nome = chaveDoNome(p.nome());
+            if (nome != null) {
+                alvo.nomes().add(nome);
             }
         }
-        return mapa;
-    }
-
-    /** Como {@link #ultimasCargas}, para exercício livre: a chave do mapa é o {@code exercicioUid} do plano. */
-    @Transactional(readOnly = true)
-    public Map<UUID, UltimaCarga> ultimasCargasPorUid(UUID alunoId, Collection<UUID> exercicioUids) {
-        return ultimasCargasPorUid(alunoId, exercicioUids, SEM_CORTE);
-    }
-
-    @Transactional(readOnly = true)
-    public Map<UUID, UltimaCarga> ultimasCargasPorUid(UUID alunoId, Collection<UUID> exercicioUids, LocalDate antes) {
-        Map<UUID, UltimaCarga> mapa = new HashMap<>();
-        if (exercicioUids.isEmpty()) {
-            return mapa;
+        if (alvos.isEmpty()) {
+            return cargas;
         }
-        Map<UUID, LocalDate> ultimaData = new HashMap<>();
-        execucoes.ultimaDataDeTrabalhoPorUid(alunoId, exercicioUids, antes).forEach(u -> ultimaData.put(u.exercicioId(), u.data()));
-        if (ultimaData.isEmpty()) {
-            return mapa;
+        List<RegistroDeTrabalho> registros = execucoes.registrosDeTrabalho(alunoId, antes);
+        if (registros.isEmpty()) {
+            return cargas;
         }
-        for (ExecucaoSerie e : execucoes.findByAlunoIdAndExercicioUidInAndSerieTrabalhoTrueAndCargaNotNullAndDataIn(
-                alunoId, ultimaData.keySet(), new HashSet<>(ultimaData.values()))) {
-            if (!e.getData().equals(ultimaData.get(e.getExercicioUid()))) {
+        indices.carregar(indicesLidos, registros.stream().map(RegistroDeTrabalho::planoVersaoId).distinct().toList());
+        Map<UUID, String> daBiblioteca = nomesForaDaVersao(registros, indicesLidos);
+        Map<RegistroDeTrabalho, String> nomes = new HashMap<>();
+        for (RegistroDeTrabalho r : registros) {
+            nomes.put(r, chaveDoNome(nomeExecutado(indicesLidos.get(r.planoVersaoId()), r.exercicioUid(), r.exercicioId(),
+                    daBiblioteca)));
+        }
+
+        List<Vencedor> vencedores = new ArrayList<>();
+        Set<UUID> uids = new HashSet<>();
+        Set<LocalDate> datas = new HashSet<>();
+        for (Alvo alvo : alvos.values()) {
+            List<RegistroDeTrabalho> casam = registros.stream().filter(r -> casa(alvo, r, nomes.get(r))).toList();
+            if (casam.isEmpty()) {
+                // Último recurso: o mesmo nome com outro id da biblioteca.
+                casam = registros.stream().filter(r -> nomes.get(r) != null && alvo.nomes().contains(nomes.get(r))).toList();
+            }
+            if (casam.isEmpty()) {
                 continue;
             }
-            UltimaCarga atual = mapa.get(e.getExercicioUid());
-            if (atual == null || prevaleceNoMesmoDia(e, atual)) {
-                mapa.put(e.getExercicioUid(), new UltimaCarga(e.getCarga(), e.getRepeticoes(), e.getData(),
-                        e.getPlacas(), e.getPesoDaPlacaKg(), e.getCargaExtra(), e.getPerfilId()));
+            LocalDate data = casam.stream().map(RegistroDeTrabalho::data).max(Comparator.naturalOrder()).orElseThrow();
+            Set<Identidade> identidades = new HashSet<>();
+            casam.stream().filter(r -> r.data().equals(data)).forEach(r -> {
+                identidades.add(new Identidade(r.planoVersaoId(), r.exercicioUid(), r.exercicioId()));
+                uids.add(r.exercicioUid());
+            });
+            datas.add(data);
+            vencedores.add(new Vencedor(alvo, data, identidades));
+        }
+        if (vencedores.isEmpty()) {
+            return cargas;
+        }
+        List<ExecucaoSerie> series = execucoes
+                .findByAlunoIdAndExercicioUidInAndSerieTrabalhoTrueAndCargaNotNullAndDataIn(alunoId, uids, datas);
+        for (Vencedor v : vencedores) {
+            Map<UUID, UltimaCarga> mapa = v.alvo().daBiblioteca() ? cargas.porId() : cargas.porUid();
+            for (ExecucaoSerie e : series) {
+                if (!e.getData().equals(v.data()) || !v.identidades()
+                        .contains(new Identidade(e.getPlanoVersaoId(), e.getExercicioUid(), e.getExercicioId()))) {
+                    continue;
+                }
+                UltimaCarga atual = mapa.get(v.alvo().chave());
+                if (atual == null || prevaleceNoMesmoDia(e, atual)) {
+                    mapa.put(v.alvo().chave(), new UltimaCarga(e.getCarga(), e.getRepeticoes(), e.getData(),
+                            e.getPlacas(), e.getPesoDaPlacaKg(), e.getCargaExtra(), e.getPerfilId()));
+                }
             }
         }
-        return mapa;
+        return cargas;
+    }
+
+    /** Mesmo id, mesmo uid (na biblioteca, só se o registro era livre) ou mesmo nome com um dos lados livre. */
+    private static boolean casa(Alvo alvo, RegistroDeTrabalho r, String nome) {
+        boolean livreDeUmLado = !alvo.daBiblioteca() || r.exercicioId() == null;
+        if (alvo.daBiblioteca() && alvo.chave().equals(r.exercicioId())) {
+            return true;
+        }
+        return livreDeUmLado && (alvo.uids().contains(r.exercicioUid()) || (nome != null && alvo.nomes().contains(nome)));
+    }
+
+    /**
+     * Os exercícios feitos, para {@link #ultimas}: o nome pela versão executada; na troca (alternativa ou livre) o uid do
+     * plano não identifica o exercício.
+     */
+    @Transactional(readOnly = true)
+    public List<Procurado> procuradosDoFeito(Collection<ExecucaoSerie> feitas, Map<UUID, IndiceVersao> indicesLidos) {
+        indices.carregar(indicesLidos, feitas.stream().map(ExecucaoSerie::getPlanoVersaoId).distinct().toList());
+        Map<UUID, String> daBiblioteca = nomesForaDaVersao(feitas.stream()
+                .map(e -> new RegistroDeTrabalho(e.getPlanoVersaoId(), e.getExercicioUid(), e.getExercicioId(), e.getData()))
+                .toList(), indicesLidos);
+        return feitas.stream().map(e -> {
+            IndiceVersao indice = indicesLidos.get(e.getPlanoVersaoId());
+            boolean trocado = indice != null && e.getExercicioId() != null
+                    && (indice.foraDaVersao(e.getExercicioUid(), e.getExercicioId())
+                    || indice.temAlternativa(e.getExercicioUid(), e.getExercicioId()));
+            return new Procurado(trocado ? null : e.getExercicioUid(), e.getExercicioId(),
+                    nomeExecutado(indice, e.getExercicioUid(), e.getExercicioId(), daBiblioteca));
+        }).distinct().toList();
+    }
+
+    /** Nomes da biblioteca (filtrada pela consultoria) só do que o índice não conhece: a troca livre. */
+    private Map<UUID, String> nomesForaDaVersao(List<RegistroDeTrabalho> registros, Map<UUID, IndiceVersao> indicesLidos) {
+        Set<UUID> ids = new HashSet<>();
+        for (RegistroDeTrabalho r : registros) {
+            IndiceVersao indice = indicesLidos.get(r.planoVersaoId());
+            if (r.exercicioId() != null && (indice == null || indice.foraDaVersao(r.exercicioUid(), r.exercicioId()))) {
+                ids.add(r.exercicioId());
+            }
+        }
+        Map<UUID, String> nomes = new HashMap<>();
+        if (!ids.isEmpty()) {
+            biblioteca.findAllById(ids).forEach(e -> nomes.put(e.getId(), e.getNome()));
+        }
+        return nomes;
+    }
+
+    /** O nome do que o aluno fez, pela regra do {@code nomeFeito}, mas nulo (não casa) em vez de um nome genérico. */
+    private static String nomeExecutado(IndiceVersao indice, UUID exercicioUid, UUID exercicioId, Map<UUID, String> daBiblioteca) {
+        if (indice == null || indice.foraDaVersao(exercicioUid, exercicioId)) {
+            return daBiblioteca.get(exercicioId);
+        }
+        return indice.nomeExercicio(exercicioUid, exercicioId);
+    }
+
+    private static final Pattern ACENTOS = Pattern.compile("\\p{M}+");
+    private static final Pattern ESPACOS = Pattern.compile("\\s+");
+
+    /** Nome sem diferença de maiúscula, acento e espaço sobrando; nulo se vazio. A comparação é sempre do nome inteiro. */
+    static String chaveDoNome(String nome) {
+        if (nome == null) {
+            return null;
+        }
+        String semAcento = ACENTOS.matcher(Normalizer.normalize(nome, Normalizer.Form.NFKD)).replaceAll("");
+        String chave = ESPACOS.matcher(semAcento).replaceAll(" ").strip().toLowerCase(Locale.ROOT);
+        return chave.isEmpty() ? null : chave;
     }
 
     /** {@code nomes}: nomes da biblioteca, para a troca livre (exercício fora da versão, que o índice não conhece). */

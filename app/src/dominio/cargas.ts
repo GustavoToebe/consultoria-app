@@ -158,7 +158,7 @@ export function sugestaoSobreReferencia(s: Serie, referencia: number | null, pas
 
 /**
  * Última carga de trabalho do exercício: a data mais recente; no mesmo dia, a maior carga; no empate de carga, mais
- * repetições. Espelho de `HistoricoService.ultimasCargas`.
+ * repetições. Espelho de `HistoricoService.ultimas`.
  */
 export function melhorUltimaCarga(atual: UltimaCarga | null, candidata: UltimaCarga): UltimaCarga {
   if (!atual || candidata.data > atual.data) return candidata;

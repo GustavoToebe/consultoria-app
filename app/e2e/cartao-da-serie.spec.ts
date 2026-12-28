@@ -169,3 +169,26 @@ for (const largura of [320, 360, 412]) {
     expect((await caixaParada(rodape))!.height).toBe(antes);
   });
 }
+
+/** Hotfix de 28/12: o exercício livre recebe a última carga do servidor pelo uid ATUAL (`ultimasCargasLivres`). */
+test('exercício livre: a última carga do servidor aparece na lista, na carga do dia, na sugestão e na série em %', async ({ page }) => {
+  await fixarHoje(page);
+  const sessoes = [sessaoFalsa('sx', 'Treino curto', 1, 1)];
+  const emPercentual: Serie = { ...ws, uid: 'bo1', tipo: 'BACK_OFF', carga: { modo: 'PERCENTUAL_WS', percentualMin: 80, percentualMax: 80 } };
+  sessoes[0]!.exercicios[0] = { ...sessoes[0]!.exercicios[0]!, exercicioId: null, nome: 'Desenvolvimento de teste', series: [ws, emPercentual] };
+  const base = await sessaoDeAlunoComTreino(page, sessoes);
+  const painel = (base['GET /aluno/painel'] as { corpo: PainelAluno }).corpo;
+  const api = await simularApi(page, {
+    ...base,
+    'GET /aluno/painel': { corpo: { ...painel, ultimasCargasLivres: { sxe1: { carga: 65, repeticoes: 7, data: '2026-10-12' } } } },
+    'GET /aluno/execucoes': { corpo: [] },
+  });
+
+  await page.goto('/aluno/sessao/sx?data=2026-10-19');
+  await expect(page.getByText(/^Última carga: 65 kg/)).toBeVisible();
+  await page.goto(EXERCICIO);
+  await expect(page.getByText(/igual a 12\/10/)).toBeVisible();
+  await expect(peso(page)).toHaveAttribute('placeholder', '65');
+  await expect(page.getByText(/52 kg/).first()).toBeVisible();
+  expect(api.errosDaPagina).toEqual([]);
+});
