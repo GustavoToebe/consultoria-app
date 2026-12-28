@@ -1,12 +1,16 @@
 import { CalendarDays, ClipboardList, Ruler, FileSignature, FileText, CirclePause, Wallet } from 'lucide-react-native';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { minhaColetaDeAvaliacao } from '../api/rotas';
 import { mostrarCartaoAnamnese } from '../dominio/anamnese';
 import { mostrarCartaoAtualizacao } from '../dominio/atualizacao';
 import { contagem } from '../dominio/contagens';
+import { rascunhoTemRespostas } from '../dominio/envioDaAtualizacao';
 import { hojeEmBrasilia } from '../dominio/financeiro';
 import { avisosDoInicio, ITEM_ANAMNESE, itemDaAtualizacao, itemDoAvisoDePausa, itemDoContrato, itemDoPagamento } from '../dominio/paraFazer';
+import { useAluno } from '../offline/AlunoProvider';
+import { lerRascunhoDaOcorrencia } from '../offline/repositorioLocal';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, fontes, RAIO } from '../tema/tokens';
 import { Grade } from '../ui/Grade';
@@ -43,6 +47,15 @@ export function ParaFazer({ estreito = false }: {
 } = {}) {
   const anamnese = useAnamnese().dados;
   const atualizacao = useAtualizacao().dados;
+  const { repositorio } = useAluno();
+  // Relido quando a atualização é relida (a cada foco do Início): voltou do formulário sem enviar, o item já diz.
+  const [rascunho, setRascunho] = useState<{ de: unknown; tem: boolean } | null>(null);
+  useEffect(() => {
+    if (!atualizacao) return;
+    let vivo = true;
+    lerRascunhoDaOcorrencia(repositorio, atualizacao).then((r) => vivo && setRascunho({ de: atualizacao.id, tem: rascunhoTemRespostas(r) }), () => undefined);
+    return () => { vivo = false; };
+  }, [repositorio, atualizacao]);
   const comAnamnese = !!anamnese && mostrarCartaoAnamnese(anamnese);
   const comAtualizacao = !!atualizacao && mostrarCartaoAtualizacao(atualizacao);
   const financeiro = useFinanceiroDoAluno();
@@ -57,7 +70,7 @@ export function ParaFazer({ estreito = false }: {
   // Avaliação pedida pelo treinador (sem rede, nada: a coleta só sobe com internet).
   const coletaPedida = useCarregar(CHAVE_DA_COLETA, minhaColetaDeAvaliacao).dados?.situacao === 'PEDIDA';
   if (!contrato && !comAnamnese && !comAtualizacao && !coletaPedida && !pausa && !pagamento && totalDeAvisos === 0) return null;
-  const item = comAtualizacao ? itemDaAtualizacao(atualizacao) : null;
+  const item = comAtualizacao ? itemDaAtualizacao(atualizacao, hojeEmBrasilia(), rascunho?.de === atualizacao.id && rascunho.tem) : null;
   // Estreito: o selo vai como filho do item (embaixo do detalhe); senão, à direita, como sempre.
   // O nome acessível do item continua com o selo ("…, Atrasada"), como no desenho de sempre.
   type Selado = { titulo: string; detalhe?: string | null; selo?: Parameters<typeof ItemDeLista>[0]['selo'] | null };
