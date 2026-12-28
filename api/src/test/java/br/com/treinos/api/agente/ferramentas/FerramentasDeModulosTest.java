@@ -2,6 +2,7 @@ package br.com.treinos.api.agente.ferramentas;
 
 import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.DoAluno;
+import br.com.treinos.api.gamificacao.GamificacaoDtos.EmblemaDto;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.Historico;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.Modo;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.PatenteDto;
@@ -17,6 +18,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import tools.jackson.databind.JsonNode;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -55,12 +57,26 @@ class FerramentasDeModulosTest {
         assertThat(antes.has("xpEPatenteSao")).isFalse();
     }
 
-    private static JsonNode gamificacaoCom(TemporadaDto temporada) {
+    @Test
+    void gamificacaoNaoListaEmblemaDeCardio() {
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken("fictício", null,
+                List.of(new SimpleGrantedAuthority("PERM_ALUNO_LER"))));
+
+        var r = gamificacaoCom(null, emblema("CARDIO", "Cinco de uma vez"), emblema("TREINO", "Emblema de treino"));
+
+        assertThat(r.toString()).contains("Emblema de treino").doesNotContain("Cinco de uma vez");
+    }
+
+    private static EmblemaDto emblema(String familia, String titulo) {
+        return new EmblemaDto(titulo, familia, 1, "COMUM", titulo, "", 0, Instant.parse("2027-01-10T12:00:00Z"), 1, 1);
+    }
+
+    private static JsonNode gamificacaoCom(TemporadaDto temporada, EmblemaDto... emblemas) {
         var gamificacao = mock(GamificacaoService.class);
         var patente = new PatenteDto("PRATA", "Prata", 1, 150, 325L);
         when(gamificacao.doAluno(any(), eq(false))).thenReturn(new DoAluno(new Resumo(true, false, 200, patente, null,
                 new SequenciaDto(1, 2, 0), false, true, true, temporada == null ? Modo.PERMANENTE : Modo.TEMPORADA, temporada, null),
-                List.of(), new Historico(null, List.of())));
+                List.of(emblemas), new Historico(null, List.of())));
         var ferramenta = new FerramentasDeModulos(mock(AlunosDoEscopo.class), gamificacao, null, null, null, null, null, null, null,
                 null, null, null, new RetornoProperties(false)).ferramentas().stream()
                 .filter(f -> f.nome().equals("ver_gamificacao_aluno")).findFirst().orElseThrow();

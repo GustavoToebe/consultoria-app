@@ -9,6 +9,7 @@ import br.com.treinos.api.treino.ConteudoTreino.Cardio;
 import br.com.treinos.api.treino.ConteudoTreino.ExercicioPlano;
 import br.com.treinos.api.treino.ConteudoTreino.Serie;
 import br.com.treinos.api.treino.ConteudoTreino.Sessao;
+import br.com.treinos.api.treino.PedidoDoCardio;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
@@ -77,6 +78,8 @@ class IndiceVersaoTest {
         ConteudoTreino conteudo = new ConteudoTreino(null, null, List.of(
                 new Sessao(UUID.randomUUID(), "Treino A", 1, "TREINO", null, null, null, List.of(ex, esteira))));
         IndiceVersao indice = new IndiceVersao(UUID.randomUUID(), conteudo);
+        assertThat(indice.pedidoDoCardio(cardio)).isEqualTo(new PedidoDoCardio(1800, null));
+        assertThat(indice.pedidoDoCardio(ws)).isNull();
         assertThat(tipoDe(indice, ws)).isEqualTo("WS");
         assertThat(tipoDe(indice, desconhecida)).isEqualTo("PIRAMIDE");
         assertThat(tipoDe(indice, semTipo)).isNull();

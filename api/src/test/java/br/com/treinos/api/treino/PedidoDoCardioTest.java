@@ -1,4 +1,4 @@
-package br.com.treinos.api.cardio;
+package br.com.treinos.api.treino;
 
 import br.com.treinos.api.treino.ConteudoTreino.Cardio;
 import br.com.treinos.api.treino.ConteudoTreino.Cardio.Intervalos;

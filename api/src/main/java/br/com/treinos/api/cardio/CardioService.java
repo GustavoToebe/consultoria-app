@@ -13,22 +13,18 @@ import br.com.treinos.api.execucao.dto.ExecucaoDtos.ResultadoRegistro;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.Situacao;
 import br.com.treinos.api.gamificacao.AtividadeDoAluno;
 import br.com.treinos.api.pastas.TravaDaPastaConcluida;
-import br.com.treinos.api.treino.ConteudoTreino;
-import br.com.treinos.api.treino.PlanoTreinoVersao;
-import br.com.treinos.api.treino.PlanoTreinoVersaoRepository;
+import br.com.treinos.api.treino.PedidoDoCardio;
 import br.com.treinos.api.web.Exigir;
 import br.com.treinos.api.web.Fuso;
 import br.com.treinos.api.web.NaoEncontradoException;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -56,14 +52,11 @@ public class CardioService {
     private final ExercicioRepository biblioteca;
     private final TravaDaPastaConcluida trava;
     private final AlunoRepository alunos;
-    private final PlanoTreinoVersaoRepository planos;
     private final ApplicationEventPublisher eventos;
-    private final JsonMapper json;
 
     public CardioService(CardioUpsert upsert, RegistroCardioRepository registros, IndicesDeVersao indices,
                          SincronizacaoService sincronizacao, ExercicioRepository biblioteca, TravaDaPastaConcluida trava,
-                         AlunoRepository alunos, PlanoTreinoVersaoRepository planos, ApplicationEventPublisher eventos,
-                         JsonMapper json) {
+                         AlunoRepository alunos, ApplicationEventPublisher eventos) {
         this.upsert = upsert;
         this.registros = registros;
         this.indices = indices;
@@ -71,9 +64,7 @@ public class CardioService {
         this.biblioteca = biblioteca;
         this.trava = trava;
         this.alunos = alunos;
-        this.planos = planos;
         this.eventos = eventos;
-        this.json = json;
     }
 
     /** O que vale para o lote inteiro, lido uma vez. */
@@ -242,7 +233,6 @@ public class CardioService {
         Map<UUID, String> nomes = biblioteca.findAllById(lista.stream().map(RegistroCardio::getExercicioId)
                         .filter(Objects::nonNull).distinct().toList()).stream()
                 .collect(Collectors.toMap(Exercicio::getId, Exercicio::getNome));
-        Map<UUID, Map<UUID, PedidoDoCardio>> pedidos = pedidos(versoes.keySet());
         return lista.stream().map(c -> {
             IndiceVersao v = c.getPlanoVersaoId() == null ? null : versoes.get(c.getPlanoVersaoId());
             // Como no histórico de séries: o nome da versão executada; a biblioteca só na troca livre e no avulso.
@@ -252,30 +242,9 @@ public class CardioService {
                         ? nomes.getOrDefault(c.getExercicioId(), v.nomeExercicio(c.getExercicioUid()))
                         : v.nomeExercicio(c.getExercicioUid(), c.getExercicioId());
             }
-            PedidoDoCardio pedido = c.getPlanoVersaoId() == null ? null
-                    : pedidos.getOrDefault(c.getPlanoVersaoId(), Map.of()).get(c.getSerieUid());
+            PedidoDoCardio pedido = v == null ? null : v.pedidoDoCardio(c.getSerieUid());
             return new CardioDtos.DoTreinador(c.registro(restrito), c.getPlanoVersaoId() != null, nome, restrito, pedido);
         }).toList();
-    }
-
-    /** Por versão executada e série, o que o plano pedia. */
-    private Map<UUID, Map<UUID, PedidoDoCardio>> pedidos(Set<UUID> versaoIds) {
-        Map<UUID, Map<UUID, PedidoDoCardio>> mapa = new HashMap<>();
-        if (versaoIds.isEmpty()) {
-            return mapa;
-        }
-        for (PlanoTreinoVersao v : planos.findByIdIn(versaoIds)) {
-            Map<UUID, PedidoDoCardio> daVersao = new HashMap<>();
-            json.readValue(v.getConteudo(), ConteudoTreino.class).todasAsSessoes().forEach(s -> s.exerciciosOuVazio()
-                    .forEach(e -> e.seriesOuVazio().forEach(serie -> {
-                        PedidoDoCardio pedido = PedidoDoCardio.de(serie.cardio());
-                        if (serie.uid() != null && pedido != null) {
-                            daVersao.put(serie.uid(), pedido);
-                        }
-                    })));
-            mapa.put(v.getId(), daVersao);
-        }
-        return mapa;
     }
 
     private void exigirAluno(UUID alunoId) {

@@ -1,4 +1,4 @@
-package br.com.treinos.api.cardio;
+package br.com.treinos.api.treino;
 
 import br.com.treinos.api.treino.ConteudoTreino.Cardio;
 import br.com.treinos.api.treino.ConteudoTreino.ModoDeCardio;
@@ -13,7 +13,7 @@ import java.util.Objects;
 public record PedidoDoCardio(Integer duracaoSeg, Integer distanciaM) {
 
     /** Nulo quando o bloco não diz nem tempo nem distância. */
-    static PedidoDoCardio de(Cardio c) {
+    public static PedidoDoCardio de(Cardio c) {
         if (c == null) {
             return null;
         }
