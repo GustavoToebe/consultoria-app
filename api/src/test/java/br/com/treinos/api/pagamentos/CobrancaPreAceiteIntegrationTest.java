@@ -299,6 +299,19 @@ class CobrancaPreAceiteIntegrationTest extends AbstractIntegrationTest {
     // ---- InfinitePay ----
 
     @Test
+    void valorPagoMenorQueODoLinkVaiParaConferir() throws Exception {
+        ligarInfinitePay();
+        String cobranca = gerarInfinite(comProposta(VALOR_COMBINADO)).path("id").asString();
+        INFINITE.consultaResponde(InfinitePayFalsa.ModoDaConsulta.PAGO_A_MENOS);
+        String transacao = transacao();
+
+        pagarNaInfinite(cobranca, transacao, VALOR_COMBINADO);
+
+        assertThat(aviso(transacao)).isEqualTo("CONFERIR:VALOR_DIFERENTE");
+        assertThat(link(cobranca).get("situacao")).isEqualTo("ABERTA");
+    }
+
+    @Test
     void linkPagoViraPagoOnlineUmaVezEAAprovacaoVinculaAPrimeiraCobrancaSemDuplicar() throws Exception {
         ligarInfinitePay();
         String id = comProposta(VALOR_COMBINADO);

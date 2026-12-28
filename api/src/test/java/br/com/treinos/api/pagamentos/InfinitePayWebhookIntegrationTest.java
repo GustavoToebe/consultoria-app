@@ -135,8 +135,16 @@ class InfinitePayWebhookIntegrationTest extends AbstractIntegrationTest {
         return novaConta(TAG, null);
     }
 
-    /** Aluno novo com um plano mensal de {@code valor}, contratado hoje: devolve a cobrança aberta que nasce. */
+    /** A cobrança de {@link #semLink} com o registro da conta que gerou o link dela, como fica depois de {@code POST /link}. */
     private CobrancaDeTeste novaCobranca(Conta conta, long valor) throws Exception {
+        CobrancaDeTeste c = semLink(conta, valor);
+        jdbc.update("insert into link_infinitepay (consultoria_id, referencia, conta) values (?, ?::uuid, ?)", conta.consultoria(),
+                c.id(), conta.tag());
+        return c;
+    }
+
+    /** Aluno novo com um plano mensal de {@code valor}, contratado hoje: devolve a cobrança aberta que nasce. */
+    private CobrancaDeTeste semLink(Conta conta, long valor) throws Exception {
         UUID aluno = api.criarAluno(conta.login(), "Aluno Fictício " + UUID.randomUUID());
         JsonNode plano = api.post("/financeiro/planos", conta.login(),
                 Map.of("nome", "Plano " + UUID.randomUUID(), "valorCentavos", valor, "periodicidade", "MENSAL"), 200);
@@ -1509,7 +1517,7 @@ class InfinitePayWebhookIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void retornoDoProprioAlunoGravaNaCaixaSemBaixarEOConciliadorBaixaDepoisDaConsulta() throws Exception {
+    void retornoDoProprioAlunoGravaNaCaixaEABaixaSaiQuandoOWebhookChega() throws Exception {
         Conta conta = novaConta();
         CobrancaDeTeste cobranca = novaCobranca(conta);
         JsonNode aluno = loginDoAluno(cobranca);
@@ -1521,7 +1529,8 @@ class InfinitePayWebhookIntegrationTest extends AbstractIntegrationTest {
         Map<String, Object> linha = avisoNoBanco(conta, transacao);
         assertThat(linha.get("situacao")).isEqualTo("PENDENTE");
         assertThat(linha.get("referencia")).isEqualTo(cobranca.id());
-        assertThat(linha.get("slug")).isEqualTo("slug-abc");
+        assertThat(linha.get("slug")).isNull();
+        assertThat(linha.get("evento_tipo")).isEqualTo("NAVEGADOR");
         assertThat(inteiro(linha, "revisao")).isEqualTo(1);
         assertThat(linha.get("hash_corpo")).isEqualTo(sha256("retorno\norder_nsu=" + cobranca.id() + "\ntransaction_nsu=" + transacao
                 + "\nslug=slug-abc\ncapture_method=pix"));
@@ -1531,15 +1540,192 @@ class InfinitePayWebhookIntegrationTest extends AbstractIntegrationTest {
 
         rodar();
 
+        // A consulta disse pago, mas a baixa espera o webhook da mesma transação.
         assertThat(consultas(cobranca)).hasSize(1);
+        assertThat(cobrancaNoBanco(cobranca).get("situacao")).isEqualTo("ABERTA");
+        assertThat(avisoNoBanco(conta, transacao).get("situacao")).isEqualTo("PENDENTE");
+        assertThat(segundosAteATentativa(conta, transacao)).isBetween(30.0, 60.0);
+
+        avisar(cobranca, transacao);
+        rodar();
+
         assertThat(cobrancaNoBanco(cobranca).get("situacao")).isEqualTo("PAGA");
         assertThat(cobrancaNoBanco(cobranca).get("id_externo")).isEqualTo(transacao);
         assertThat(avisoNoBanco(conta, transacao).get("situacao")).isEqualTo("APLICADO");
-
-        // Repetir o retorno usa o mesmo upsert do webhook: uma linha só, revisão sobe.
-        api.post(RETORNO, aluno, retorno(cobranca.id(), transacao, "slug-abc", "pix"), 204);
         assertThat(totalDeAvisos(conta)).isEqualTo(1);
+    }
+
+    /** Roda até o aviso que só o navegador citou esgotar a espera pelo webhook. */
+    private void esperarOWebhook(Conta conta, String transacao) {
+        for (int i = 0; i < 4; i++) {
+            vencer(conta, transacao);
+            rodar();
+        }
+    }
+
+    @Test
+    void retornoConfirmadoSemWebhookVaiParaConferirEOWebhookTardioAindaBaixa() throws Exception {
+        Conta conta = novaConta();
+        CobrancaDeTeste cobranca = novaCobranca(conta);
+        String transacao = transacao();
+        api.post(RETORNO, loginDoAluno(cobranca), retorno(cobranca.id(), transacao, null, "pix"), 204);
+
+        esperarOWebhook(conta, transacao);
+
+        Map<String, Object> linha = avisoNoBanco(conta, transacao);
+        assertThat(linha.get("situacao")).isEqualTo("CONFERIR");
+        assertThat(linha.get("motivo")).isEqualTo("CONSULTA_FALHOU");
+        assertThat(((Number) linha.get("valor_pago_centavos")).longValue()).isEqualTo(VALOR);
+        assertThat(cobrancaNoBanco(cobranca).get("situacao")).isEqualTo("ABERTA");
+
+        avisar(cobranca, transacao);
+        rodar();
+
+        assertThat(cobrancaNoBanco(cobranca).get("situacao")).isEqualTo("PAGA");
+        assertThat(avisoNoBanco(conta, transacao).get("situacao")).isEqualTo("APLICADO");
+        assertThat(avisoNoBanco(conta, transacao).get("motivo")).isNull();
+    }
+
+    @Test
+    void oPedidoDoWebhookValeSobreODoRetornoEmQualquerSituacaoDoAviso() throws Exception {
+        Conta conta = novaConta();
+        for (String situacao : new String[] {"PENDENTE", "IGNORADO", "CONFERIR", "CONFERIDO"}) {
+            CobrancaDeTeste a = novaCobranca(conta);
+            CobrancaDeTeste b = novaCobranca(conta);
+            String transacao = transacao();
+            api.post(RETORNO, loginDoAluno(b), retorno(b.id(), transacao, null, null), 204);
+            jdbc.update("update aviso_de_pagamento set situacao = ? where consultoria_id = ? and transacao = ?", situacao,
+                    conta.consultoria(), transacao);
+
+            avisar(a, transacao);
+            rodar();
+
+            assertThat(avisoNoBanco(conta, transacao).get("referencia")).as(situacao).isEqualTo(a.id());
+            assertThat(avisoNoBanco(conta, transacao).get("situacao")).as(situacao).isEqualTo("APLICADO");
+            assertThat(cobrancaNoBanco(a).get("situacao")).as(situacao).isEqualTo("PAGA");
+            assertThat(cobrancaNoBanco(b).get("situacao")).as(situacao).isEqualTo("ABERTA");
+        }
+    }
+
+    @Test
+    void retornoComOutroPedidoNaoMexeNoAvisoQueOWebhookGravou() throws Exception {
+        Conta conta = novaConta();
+        CobrancaDeTeste a = novaCobranca(conta);
+        CobrancaDeTeste b = novaCobranca(conta);
+        String transacao = transacao();
+        avisar(a, transacao);
+        rodar();
+        jdbc.update("update aviso_de_pagamento set recebido_em = now() - interval '2 hours' where consultoria_id = ?",
+                conta.consultoria());
+
+        api.post(RETORNO, loginDoAluno(b), retorno(b.id(), transacao, null, null), 204);
+        rodar();
+
+        assertThat(inteiro(avisoNoBanco(conta, transacao), "revisao")).isEqualTo(1);
+        assertThat(avisoNoBanco(conta, transacao).get("referencia")).isEqualTo(a.id());
+        assertThat(cobrancaNoBanco(b).get("situacao")).isEqualTo("ABERTA");
+    }
+
+    @Test
+    void refundedAssumeOAvisoDoRetornoEApontaParaACobrancaDoWebhook() throws Exception {
+        Conta conta = novaConta();
+        CobrancaDeTeste a = novaCobranca(conta);
+        CobrancaDeTeste b = novaCobranca(conta);
+        String transacao = transacao();
+        api.post(RETORNO, loginDoAluno(b), retorno(b.id(), transacao, null, null), 204);
+        esperarOWebhook(conta, transacao);
+
+        assertThat(avisar(conta.token(), avisoComEvento(a.id(), transacao, "refunded")).getStatus()).isEqualTo(200);
+
+        Map<String, Object> linha = avisoNoBanco(conta, transacao);
+        assertThat(linha.get("situacao")).isEqualTo("CONFERIR");
+        assertThat(linha.get("motivo")).isEqualTo("ESTORNO_INFORMADO");
+        assertThat(linha.get("referencia")).isEqualTo(a.id());
+        assertThat(linha.get("cobranca_id").toString()).isEqualTo(a.id());
+    }
+
+    @Test
+    void retornoRepetidoSoPedeOutraConsultaDoResolvidoEDepoisDoIntervalo() throws Exception {
+        Conta conta = novaConta();
+        CobrancaDeTeste cobranca = novaCobranca(conta);
+        JsonNode aluno = loginDoAluno(cobranca);
+        String transacao = transacao();
+        Map<String, Object> corpo = retorno(cobranca.id(), transacao, null, null);
+        api.post(RETORNO, aluno, corpo, 204);
+
+        // Na fila: repetir não recomeça a espera, nem depois do intervalo.
+        jdbc.update("update aviso_de_pagamento set tentativas = 2, recebido_em = now() - interval '2 hours' "
+                + "where consultoria_id = ?", conta.consultoria());
+        api.post(RETORNO, aluno, corpo, 204);
+        assertThat(inteiro(avisoNoBanco(conta, transacao), "tentativas")).isEqualTo(2);
+        assertThat(inteiro(avisoNoBanco(conta, transacao), "revisao")).isEqualTo(1);
+
+        // Resolvido há menos de uma hora: nada. Depois disso, volta à fila.
+        jdbc.update("update aviso_de_pagamento set situacao = 'IGNORADO', recebido_em = now() - interval '59 minutes' "
+                + "where consultoria_id = ?", conta.consultoria());
+        api.post(RETORNO, aluno, corpo, 204);
+        assertThat(avisoNoBanco(conta, transacao).get("situacao")).isEqualTo("IGNORADO");
+        jdbc.update("update aviso_de_pagamento set recebido_em = now() - interval '61 minutes' where consultoria_id = ?",
+                conta.consultoria());
+        api.post(RETORNO, aluno, corpo, 204);
+        assertThat(avisoNoBanco(conta, transacao).get("situacao")).isEqualTo("PENDENTE");
         assertThat(inteiro(avisoNoBanco(conta, transacao), "revisao")).isEqualTo(2);
+    }
+
+    @Test
+    void retornoTemLimiteDeDezPorAlunoPorHora() throws Exception {
+        Conta conta = novaConta();
+        CobrancaDeTeste cobranca = novaCobranca(conta);
+        CobrancaDeTeste doColega = novaCobranca(conta);
+        JsonNode aluno = loginDoAluno(cobranca);
+        Map<String, Object> corpo = retorno(cobranca.id(), transacao(), null, null);
+        for (int i = 0; i < 10; i++) {
+            api.post(RETORNO, aluno, corpo, 204);
+        }
+        api.post(RETORNO, aluno, corpo, 429);
+
+        // O limite é de cada aluno, e o webhook não passa por ele.
+        api.post(RETORNO, loginDoAluno(doColega), retorno(doColega.id(), transacao(), null, null), 204);
+        avisar(cobranca, transacao());
+        assertThat(totalDeAvisos(conta)).isEqualTo(3);
+    }
+
+    @Test
+    void semLinkNossoRegistradoVaiParaConferir() throws Exception {
+        Conta conta = novaConta();
+        CobrancaDeTeste cobranca = semLink(conta, VALOR);
+        String transacao = transacao();
+
+        avisar(cobranca, transacao);
+        rodar();
+
+        assertThat(avisoNoBanco(conta, transacao).get("situacao")).isEqualTo("CONFERIR");
+        assertThat(avisoNoBanco(conta, transacao).get("motivo")).isEqualTo("LINK_DIFERENTE");
+        assertThat(cobrancaNoBanco(cobranca).get("situacao")).isEqualTo("ABERTA");
+    }
+
+    @Test
+    void valorPagoAusenteOuMenorQueODoLinkVaiParaConferir() throws Exception {
+        Conta conta = novaConta();
+        CobrancaDeTeste aMenos = novaCobranca(conta);
+        FALSA.consultaResponde(ModoDaConsulta.PAGO_A_MENOS);
+        String primeira = transacao();
+        avisar(aMenos, primeira);
+        rodar();
+        CobrancaDeTeste semValor = novaCobranca(conta);
+        FALSA.consultaResponde(ModoDaConsulta.PAGO_SEM_VALOR_PAGO);
+        String segunda = transacao();
+        avisar(semValor, segunda);
+        rodar();
+
+        for (String transacao : new String[] {primeira, segunda}) {
+            assertThat(avisoNoBanco(conta, transacao).get("situacao")).isEqualTo("CONFERIR");
+            assertThat(avisoNoBanco(conta, transacao).get("motivo")).isEqualTo("VALOR_DIFERENTE");
+        }
+        assertThat(((Number) avisoNoBanco(conta, primeira).get("valor_pago_centavos")).longValue()).isEqualTo(VALOR - 1);
+        assertThat(avisoNoBanco(conta, segunda).get("valor_pago_centavos")).isNull();
+        assertThat(cobrancaNoBanco(aMenos).get("situacao")).isEqualTo("ABERTA");
+        assertThat(cobrancaNoBanco(semValor).get("situacao")).isEqualTo("ABERTA");
     }
 
     @Test
@@ -1571,7 +1757,7 @@ class InfinitePayWebhookIntegrationTest extends AbstractIntegrationTest {
         assertThat(avisoNoBanco(conta, transacao).get("slug")).isNull();
         rodar();
         assertThat(consultas(cobranca).get(0).corpo().path("slug").asString()).isEqualTo("slug-do-link");
-        assertThat(cobrancaNoBanco(cobranca).get("situacao")).isEqualTo("PAGA");
+        assertThat(cobrancaNoBanco(cobranca).get("situacao")).isEqualTo("ABERTA");
     }
 
     @Test
@@ -1587,12 +1773,13 @@ class InfinitePayWebhookIntegrationTest extends AbstractIntegrationTest {
 
         Map<String, Object> linha = avisoNoBanco(conta, transacao);
         assertThat(linha.get("slug")).isEqualTo("slug-abc");
-        assertThat(inteiro(linha, "revisao")).isEqualTo(2);
+        assertThat(linha.get("evento_tipo")).isEqualTo("WEBHOOK");
+        assertThat(inteiro(linha, "revisao")).isEqualTo(1);
 
-        // O contrário: o webhook continua podendo atualizar o slug que o retorno tinha deixado.
+        // O contrário: o slug do retorno nunca é guardado, só o do webhook.
         String outra = transacao();
         api.post(RETORNO, aluno, retorno(cobranca.id(), outra, "slug-do-navegador", null), 204);
-        assertThat(avisoNoBanco(conta, outra).get("slug")).isEqualTo("slug-do-navegador");
+        assertThat(avisoNoBanco(conta, outra).get("slug")).isNull();
         avisar(cobranca, outra);
         assertThat(avisoNoBanco(conta, outra).get("slug")).isEqualTo("slug-abc");
     }
@@ -1658,24 +1845,28 @@ class InfinitePayWebhookIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void retornoAcimaDoTetoDe20AvisosDa204SemGravar() throws Exception {
+    void retornoTemTetoProprioDe5EOWebhookSegueComOsVinteDele() throws Exception {
         Conta conta = novaConta();
         CobrancaDeTeste cobranca = novaCobranca(conta);
         JsonNode aluno = loginDoAluno(cobranca);
-        for (int i = 0; i < AvisoDePagamentoRepositorio.MAXIMO_DE_AVISOS; i++) {
+        for (int i = 0; i < AvisoDePagamentoRepositorio.MAXIMO_DE_RETORNOS; i++) {
             api.post(RETORNO, aluno, retorno(cobranca.id(), transacao(), null, null), 204);
         }
-        assertThat(totalDeAvisos(conta)).isEqualTo(AvisoDePagamentoRepositorio.MAXIMO_DE_AVISOS);
+        assertThat(totalDeAvisos(conta)).isEqualTo(AvisoDePagamentoRepositorio.MAXIMO_DE_RETORNOS);
 
-        String vinteEUma = transacao();
-        api.post(RETORNO, aluno, retorno(cobranca.id(), vinteEUma, null, null), 204);
+        String sexta = transacao();
+        api.post(RETORNO, aluno, retorno(cobranca.id(), sexta, null, null), 204);
 
-        assertThat(totalDeAvisos(conta)).isEqualTo(AvisoDePagamentoRepositorio.MAXIMO_DE_AVISOS);
+        assertThat(totalDeAvisos(conta)).isEqualTo(AvisoDePagamentoRepositorio.MAXIMO_DE_RETORNOS);
         assertThat(jdbc.queryForObject("select count(*) from aviso_de_pagamento where consultoria_id = ? and transacao = ?",
-                Integer.class, conta.consultoria(), vinteEUma)).isZero();
-        // E o webhook da mesma cobrança também respeita o mesmo teto.
-        assertThat(avisar(conta.token(), aviso(cobranca.id(), transacao(), "slug-abc")).getStatus()).isEqualTo(200);
-        assertThat(totalDeAvisos(conta)).isEqualTo(AvisoDePagamentoRepositorio.MAXIMO_DE_AVISOS);
+                Integer.class, conta.consultoria(), sexta)).isZero();
+        // As do navegador não contam no teto do webhook, nem no do estorno.
+        for (int i = 0; i < AvisoDePagamentoRepositorio.MAXIMO_DE_AVISOS - 1; i++) {
+            avisar(cobranca, transacao());
+        }
+        assertThat(avisar(conta.token(), avisoComEvento(cobranca.id(), transacao(), "refunded")).getStatus()).isEqualTo(200);
+        assertThat(totalDeAvisos(conta))
+                .isEqualTo(AvisoDePagamentoRepositorio.MAXIMO_DE_RETORNOS + AvisoDePagamentoRepositorio.MAXIMO_DE_AVISOS);
     }
 
     @Test

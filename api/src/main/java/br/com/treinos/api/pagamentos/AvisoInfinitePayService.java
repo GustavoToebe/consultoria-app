@@ -28,8 +28,8 @@ import java.util.regex.Pattern;
  * novo": aqui ele é lido, guardado na caixa de entrada e respondido com 200; quem confere o pagamento é o conciliador, que
  * pergunta à InfinitePay. Nenhuma chamada de rede, nenhum log do corpo, do token ou da Tag.
  *
- * <p>O retorno do navegador do aluno ({@link #registrarRetorno}) entra na mesma caixa e com o mesmo upsert: também só
- * diz "consulte de novo", e a baixa é do conciliador, depois do {@code payment_check}.
+ * <p>O retorno do navegador do aluno ({@link #registrarRetorno}) entra na mesma caixa, com a origem marcada e teto próprio:
+ * também só diz "consulte de novo", e a baixa automática espera o webhook da mesma transação ({@link ConclusaoDoAviso}).
  *
  * <p>Sem limite por IP: a InfinitePay envia de vários endereços. O token (aleatório, no caminho), o teto de 16 KiB, o teto
  * de avisos por cobrança ({@link AvisoDePagamentoRepositorio#registrar}) e o upsert idempotente bastam. A gravação do
@@ -101,7 +101,8 @@ public class AvisoInfinitePayService {
                 return Boolean.TRUE;
             }
             avisos.registrar(consultoria, RecebimentoOnlineService.PROVEDOR, evento.referencia().toString(),
-                    evento.idExterno(), evento.slug(), hash, false);
+                    evento.idExterno(), evento.slug(), hash,
+                    AvisoDePagamentoRepositorio.ORIGEM_WEBHOOK);
             return Boolean.TRUE;
         }));
     }
@@ -109,8 +110,8 @@ public class AvisoInfinitePayService {
     /**
      * O aluno voltou do checkout e o app mandou o que leu da URL. A cobrança tem de ser dele (de outro aluno ou inexistente é
      * 404, sem gravar nada). Entra na caixa de entrada como um aviso comum e não dá baixa: o conciliador consulta a InfinitePay
-     * depois. Nada do que veio do navegador é confiado além de "consulte esta transação": o {@code capture_method} só entra no
-     * hash, e o slug só vale quando a cobrança não tem o do próprio link. Sem recebimento online configurado não há o que
+     * depois. Nada do que veio do navegador é confiado além de "consulte esta transação": o {@code capture_method} e o slug
+     * só entram no hash, e a consulta usa o slug do nosso link. Sem recebimento online configurado não há o que
      * consultar e nada é gravado (o treinador não ganharia nada além de uma conferência inútil).
      */
     public void registrarRetorno(UUID alunoId, RetornoDoPagamentoRequest r) {
@@ -124,9 +125,8 @@ public class AvisoInfinitePayService {
             if (credenciais.findByProvedor(RecebimentoOnlineService.PROVEDOR).isEmpty()) {
                 return Boolean.FALSE;
             }
-            String slug = cobranca.getLinkSlug() == null ? r.slug() : null;
-            avisos.registrar(consultoria, RecebimentoOnlineService.PROVEDOR, cobrancaId.toString(), r.transactionNsu(), slug,
-                    sha256(serializacaoDoRetorno(cobrancaId, r)), true);
+            avisos.registrarRetorno(consultoria, RecebimentoOnlineService.PROVEDOR, cobrancaId.toString(), r.transactionNsu(),
+                    sha256(serializacaoDoRetorno(cobrancaId, r)));
             return Boolean.TRUE;
         });
     }
