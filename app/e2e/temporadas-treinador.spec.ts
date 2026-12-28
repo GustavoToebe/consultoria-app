@@ -125,7 +125,7 @@ test('Configurações › Gamificação na temporada: só a regra dela, com os n
 
   // Nada da regra permanente sobra na tela, nem com as famílias abertas.
   for (const f of new Set(REGRAS.emblemas.map((e) => e.familia))) await page.getByTestId(`familia-${f}`).getByRole('button').first().click();
-  await expect(page.locator('[data-testid^="regra-"]')).toHaveCount(54);
+  await expect(page.locator('[data-testid^="regra-"]')).toHaveCount(57);
   const texto = (await page.locator('body').innerText());
   expect(texto).not.toMatch(/Ranking do mês|por dia: vale|Não vale XP|treinando 4 vezes/);
   for (const t of await page.locator('[data-testid^="regra-"]').allInnerTexts()) expect(t).not.toContain('XP');
