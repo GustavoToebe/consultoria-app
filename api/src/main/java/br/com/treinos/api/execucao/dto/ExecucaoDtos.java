@@ -279,7 +279,10 @@ public final class ExecucaoDtos {
                               @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
                               br.com.treinos.api.recordes.RecordesService.RecordesDoPacote recordes,
                               @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-                              br.com.treinos.api.anteriores.SeriesAnterioresService.AnterioresDoPacote anteriores) {
+                              br.com.treinos.api.anteriores.SeriesAnterioresService.AnterioresDoPacote anteriores,
+                              /** Por {@code exercicioId} do plano (e das alternativas): o tipo do cardio. Chave no topo: app antigo a ignora. */
+                              @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+                              Map<UUID, br.com.treinos.api.biblioteca.Exercicio.TipoDeCardio> tiposDeCardio) {
     }
 
     /**

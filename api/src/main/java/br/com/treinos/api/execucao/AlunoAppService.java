@@ -3,6 +3,8 @@ package br.com.treinos.api.execucao;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.atualizacoes.AtualizacaoService;
+import br.com.treinos.api.biblioteca.Exercicio;
+import br.com.treinos.api.biblioteca.ExercicioRepository;
 import br.com.treinos.api.consultoria.ConfiguracaoConsultoria;
 import br.com.treinos.api.consultoria.MarcaService;
 import br.com.treinos.api.dieta.PlanoDietaService;
@@ -71,11 +73,13 @@ public class AlunoAppService {
     private final SeriesAnterioresService anteriores;
     private final RetornoProperties retorno;
     private final TravaDaPastaConcluida trava;
+    private final ExercicioRepository biblioteca;
 
     public AlunoAppService(AlunoRepository alunos, PlanoTreinoService treinos, PlanoDietaService dietas,
                            PlanoMobilidadeService mobilidades, HistoricoService historico, MarcaService marcas, PastaRepository pastas,
                            AtualizacaoService atualizacoes, RecordesService recordes, SeriesAnterioresService anteriores,
-                           RetornoProperties retorno, TravaDaPastaConcluida trava) {
+                           RetornoProperties retorno, TravaDaPastaConcluida trava, ExercicioRepository biblioteca) {
+        this.biblioteca = biblioteca;
         this.trava = trava;
         this.recordes = recordes;
         this.anteriores = anteriores;
@@ -110,11 +114,15 @@ public class AlunoAppService {
         // Coluna "Anterior" (0.3): a última vez de cada exercício do plano, também só com a chave ligada.
         SeriesAnterioresService.AnterioresDoPacote ultimaVez = comRetorno
                 ? anteriores.doPacote(alunoId, exerciciosDaBiblioteca(treino.conteudo()), indicesLidos) : null;
+        Map<UUID, Exercicio.TipoDeCardio> tiposDeCardio = treino == null ? Map.of()
+                : biblioteca.findByIdIn(exerciciosDaBiblioteca(treino.conteudo())).stream()
+                        .filter(e -> e.getTipoDeCardio() != null)
+                        .collect(Collectors.toMap(Exercicio::getId, Exercicio::getTipoDeCardio));
         return new PainelAluno(marcas.marca(eu.consultoriaId()), new AlunoNome(aluno.getNome()), treino, ultimas,
                 ultimasLivres,
                 new ConfiguracaoAluno(config.arredondamentoKg(), config.tipoTrabalho(), config.instrucoesTreino(),
                         config.regraDeProgressaoEfetiva()), Instant.now(),
-                semNome(atualizacoes.atualDoAluno(alunoId)), melhores, ultimaVez);
+                semNome(atualizacoes.atualDoAluno(alunoId)), melhores, ultimaVez, tiposDeCardio);
     }
 
     /**
