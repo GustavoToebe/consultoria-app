@@ -295,7 +295,26 @@ for (const largura of [390, 1280]) {
     await expect(page.getByRole('button', { name: 'Salvar marca', exact: true })).toHaveCount(0);
     await via.scrollIntoViewIfNeeded();
     await capturar(page, `marca-via-overtraining-${largura}`);
+    // A prévia mostra o cartão de verdade: pela escolha da segunda tela e, daí em diante, ao mexer no interruptor.
+    const cartao = page.getByTestId('previa-do-cartao');
+    await expect(cartao).toHaveCount(0);
+    const escolhaDaTela = page.getByRole('radiogroup', { name: 'Segunda tela da prévia' });
+    await escolhaDaTela.getByRole('radio', { name: 'Cartão de compartilhar' }).click();
+    const caixa = (await escolhaDaTela.boundingBox())!;
+    expect(caixa.x).toBeGreaterThanOrEqual(0);
+    expect(caixa.x + caixa.width).toBeLessThanOrEqual(largura);
+    await expect(cartao).toContainText('Costas');
+    await expect(cartao).toContainText('Overtraining');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+    await cartao.scrollIntoViewIfNeeded();
+    await capturar(page, `marca-previa-do-cartao-${largura}`);
+    await page.getByRole('radiogroup', { name: 'Ver a prévia em' }).getByRole('radio', { name: 'Escuro' }).click();
+    await capturar(page, `marca-previa-do-cartao-escuro-${largura}`);
+    await page.getByRole('radiogroup', { name: 'Segunda tela da prévia' }).getByRole('radio', { name: 'Tela de entrar' }).click();
+    await expect(cartao).toHaveCount(0);
     await via.click();
+    await expect(cartao).toBeVisible();
+    await expect(cartao).not.toContainText('Overtraining');
     await expect(via).toHaveAttribute('aria-checked', 'false');
     await page.getByRole('button', { name: 'Salvar marca', exact: true }).click();
     await expect.poll(() => api.pedidos.filter((p) => p.metodo === 'PUT' && p.caminho === '/consultoria/marca').length).toBe(1);

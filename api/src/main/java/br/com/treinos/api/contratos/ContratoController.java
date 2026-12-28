@@ -3,12 +3,12 @@ package br.com.treinos.api.contratos;
 import br.com.plataforma.comum.web.BadRequestException;
 import br.com.treinos.api.contratos.ContratoAluno.Situacao;
 import br.com.treinos.api.contratos.ContratoDtos.CancelarRequest;
-import br.com.treinos.api.contratos.ContratoDtos.ContratoConsultoriaResumo;
 import br.com.treinos.api.contratos.ContratoDtos.ContratoDetalhe;
 import br.com.treinos.api.contratos.ContratoDtos.ContratoResumo;
 import br.com.treinos.api.contratos.ContratoDtos.GerarContratoPdfRequest;
 import br.com.treinos.api.contratos.ContratoDtos.GerarContratoRequest;
 import br.com.treinos.api.contratos.ContratoDtos.LinkDoContrato;
+import br.com.treinos.api.contratos.ContratoDtos.PaginaDeContratos;
 import br.com.treinos.api.contratos.ContratoDtos.PreviaDoContrato;
 import br.com.treinos.api.contratos.ContratoDtos.ProrrogarRequest;
 import br.com.treinos.api.security.UsuarioAutenticado;
@@ -55,12 +55,14 @@ public class ContratoController {
 
     @PreAuthorize(LER)
     @GetMapping("/contratos")
-    public ResponseEntity<List<ContratoConsultoriaResumo>> listarDaConsultoria(
+    public ResponseEntity<PaginaDeContratos> listarDaConsultoria(
             @RequestParam(required = false) Situacao situacao,
-            @RequestParam(required = false) String busca) {
+            @RequestParam(required = false) String busca,
+            @RequestParam(defaultValue = "0") int pagina,
+            @RequestParam(defaultValue = "20") int tamanho) {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
-                .body(contratos.listarDaConsultoria(situacao, busca));
+                .body(contratos.listarDaConsultoria(situacao, busca, pagina, tamanho));
     }
 
     @PreAuthorize(LER)

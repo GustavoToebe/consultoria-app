@@ -83,6 +83,9 @@ describe('acoesDoContrato', () => {
     expect(acoesDoContrato({ situacao: 'ASSINADO' }, tudo)).toEqual([{ id: 'comprovante', rotulo: 'Baixar comprovante' }]);
     expect(acoesDoContrato({ situacao: 'ASSINADO' }, nada)).toEqual([]);
   });
+  it('assinado apagado pela guarda não tem comprovante', () => {
+    expect(acoesDoContrato({ situacao: 'ASSINADO', apagadoEm: '2026-12-01T06:40:00Z' }, tudo)).toEqual([]);
+  });
   it('pendente com prazo: prorrogar e cancelar (perigo), só com CONTRATO_ALTERAR', () => {
     expect(acoesDoContrato({ situacao: 'PENDENTE', prazoAte: '2026-12-01T02:59:59Z' }, tudo)).toEqual([
       { id: 'prorrogar', rotulo: 'Prorrogar prazo' }, { id: 'cancelar', rotulo: 'Cancelar contrato', perigo: true },

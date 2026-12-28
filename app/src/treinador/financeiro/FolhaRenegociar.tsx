@@ -1,4 +1,4 @@
-import { Calculator, Check, ListFilter } from 'lucide-react-native';
+import { Calculator, ListFilter } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View, type TextInput } from 'react-native';
 
@@ -12,7 +12,6 @@ import {
   type ErrosDaRenegociacao, type SeparacaoDaRenegociacao,
 } from '../../dominio/renegociar';
 import { novoUid } from '../../dominio/uid';
-import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
@@ -22,6 +21,7 @@ import { CampoData } from '../../ui/Campos';
 import { Divisor } from '../../ui/Divisor';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { Alerta, MensagemErro } from '../../ui/Estados';
+import { IndicadorDeEtapas, modoDasEtapas } from '../../ui/IndicadorDeEtapas';
 import { focarPrimeiroComErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
 import { ListaComIcones, type ItemComIcone } from '../../ui/ListaComIcones';
@@ -30,9 +30,7 @@ import { Texto } from '../../ui/Texto';
 import { CampoMoeda } from './comum';
 
 type Etapa = 1 | 2 | 3;
-const NOMES_DAS_ETAPAS: Record<Etapa, string> = { 1: 'Cobranças', 2: 'Condições', 3: 'Prévia' };
-/** Abaixo desta largura da janela o indicador vira uma linha só ("Etapa 2 de 3 · Condições"), como na avulsa. */
-const LARGURA_DAS_ETAPAS = 480;
+const ETAPAS: { etapa: Etapa; rotulo: string }[] = [{ etapa: 1, rotulo: 'Cobranças' }, { etapa: 2, rotulo: 'Condições' }, { etapa: 3, rotulo: 'Prévia' }];
 /** A regra das cobranças que entram e de onde vem a conta, uma ideia por item (14/12, `ui/ListaComIcones`). */
 const QUAIS_ENTRAM: readonly ItemComIcone[] = [
   { icone: ListFilter, texto: 'Só cobranças em aberto (vencidas incluídas) de mensalidade ou avulsa, de um aluno por vez.' },
@@ -214,7 +212,7 @@ export function FolhaRenegociar({ cobrancas, aoFechar, aoCancelar = aoFechar, ao
 
   return (
     <Folha visivel titulo={titulo} aoFechar={aoFechar} rodape={rodape}
-      faixa={bloqueio ? undefined : <Etapas etapa={etapa} estreita={width < LARGURA_DAS_ETAPAS} />}>
+      faixa={bloqueio ? undefined : <View aria-live="polite"><IndicadorDeEtapas etapas={ETAPAS} atual={etapa} modo={modoDasEtapas(width, true)} rotuloDaLista="Etapas da renegociação" /></View>}>
       <View style={estilos.coluna}>
         {bloqueio ? <View aria-live="assertive"><Alerta tom="perigo" texto={bloqueio} /></View> : null}
         {!bloqueio && aviso ? <Alerta tom="perigo" texto={aviso} /> : null}
@@ -368,35 +366,6 @@ function EtapaDaPrevia({ previa, carregando, erro, tentarDeNovo, erroDoEnvio }: 
   );
 }
 
-/**
- * Indicador das três etapas sob o título, o mesmo desenho da cobrança avulsa (cópia local: a peça ainda não está em `ui/`):
- * a atual com o número cheio e sublinhado em `texto`, as feitas com ✓, as próximas suaves. Estreito, uma linha só.
- */
-function Etapas({ etapa, estreita }: { etapa: Etapa; estreita: boolean }) {
-  const { cores } = useTema();
-  const nome = NOMES_DAS_ETAPAS[etapa];
-  const rotulo = `Etapa ${etapa} de 3: ${nome}`;
-  if (estreita) {
-    return <View aria-live="polite"><Texto variante="rotulo" cor={cores.texto} accessibilityLabel={rotulo}>{`Etapa ${etapa} de 3 · ${nome}`}</Texto></View>;
-  }
-  return (
-    <View style={estilos.etapas} accessible accessibilityLabel={rotulo} aria-live="polite">
-      {([1, 2, 3] as const).map((n) => {
-        const atual = n === etapa;
-        const feita = n < etapa;
-        return (
-          <View key={n} style={[estilos.etapa, { borderBottomColor: atual ? cores.texto : cores.borda }]}>
-            <View style={[estilos.bolinha, { borderColor: atual || feita ? cores.texto : cores.bordaCampo, backgroundColor: atual ? cores.texto : 'transparent' }]}>
-              {feita ? <Check size={14} color={cores.texto} aria-hidden /> : <Texto variante="pequeno" cor={atual ? cores.fundo : cores.textoSuave}>{n}</Texto>}
-            </View>
-            <Texto variante={atual ? 'rotulo' : 'pequeno'} cor={atual ? cores.texto : cores.textoSuave} numberOfLines={2} style={estilos.texto}>{NOMES_DAS_ETAPAS[n]}</Texto>
-          </View>
-        );
-      })}
-    </View>
-  );
-}
-
 const estilos = StyleSheet.create({
   coluna: { gap: espaco(2) },
   grupo: { gap: espaco(1) },
@@ -404,7 +373,4 @@ const estilos = StyleSheet.create({
   linhaDoResumo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1.5), minHeight: 32 },
   texto: { flex: 1, minWidth: 0, gap: 2 },
   selos: { alignItems: 'flex-end', gap: espaco(0.5) },
-  etapas: { flexDirection: 'row', gap: espaco(1) },
-  etapa: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: espaco(0.75), paddingVertical: espaco(0.5), borderBottomWidth: 2 },
-  bolinha: { width: 24, height: 24, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 });

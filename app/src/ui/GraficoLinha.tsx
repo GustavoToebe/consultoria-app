@@ -14,6 +14,8 @@ export interface PontoGrafico {
   valor: number;
   /** Data ISO, para alinhar as faixas do ciclo atrás da linha. */
   data?: string;
+  /** O dia tem nota: anel em volta do ponto, ", com nota" no nome dele e a legenda embaixo do gráfico. */
+  comNota?: boolean;
 }
 
 /** Segunda série do mesmo gráfico (esquerdo ao lado do direito, por exemplo): tracejada, com pontos vazados. */
@@ -80,6 +82,8 @@ const LARGURA_DICA_LARGA = 208;
 const LINHA_DICA = 16;
 const ESPACO_DICA = 12;
 const MARGEM_SEGURA = 4;
+/** Anel do dia com nota: fora do ponto (raio 4, 6 em foco), com vão entre os dois. */
+const RAIO_DO_ANEL = 8.5;
 const TRACEJADO = '6 4';
 /** `estiloDaSerieB="quadrado"`: a A mais grossa embaixo e a B fina por cima; no trecho em que coincidem, as duas cores aparecem. */
 const LINHA_SOB_B = 4;
@@ -311,6 +315,7 @@ export function GraficoLinha({
     return (
       <G key={`${s}${p.rotulo}${i}`}>
         {selecionado ? <Circle cx={cx} cy={v(y(p.valor))} r={10} fill={corDaSerie} fillOpacity={0.18} /> : null}
+        {p.comNota ? <Circle cx={cx} cy={v(y(p.valor))} r={RAIO_DO_ANEL} fill="none" stroke={corDaSerie} strokeWidth={1.5} /> : null}
         <Circle
           cx={cx}
           cy={v(y(p.valor))}
@@ -419,7 +424,7 @@ export function GraficoLinha({
               key={`alvo-${a.serie}${a.p.rotulo}${a.i}`}
               ref={(no) => { alvosNaTela.current[a.chave] = no as { focus?: () => void } | null; }}
               accessibilityRole="button"
-              accessibilityLabel={`${rotuloDaSerie(a.serie) ? `${rotuloDaSerie(a.serie)}, ` : ''}${a.p.rotulo}: ${(a.serie === 'A' && rotulos[a.i]?.texto) || `${formato(a.p.valor)} ${unidade}`}`}
+              accessibilityLabel={`${rotuloDaSerie(a.serie) ? `${rotuloDaSerie(a.serie)}, ` : ''}${a.p.rotulo}: ${(a.serie === 'A' && rotulos[a.i]?.texto) || `${formato(a.p.valor)} ${unidade}`}${a.p.comNota ? ', com nota' : ''}`}
               accessibilityState={{ selected: ativo === a.chave }}
               {...({ onKeyDown: teclar(posicao), ...(Platform.OS === 'web' ? { tabIndex: a.chave === paradaDoTab ? 0 : -1 } : null) } as object)}
               onHoverIn={() => setAtivo(a.chave)}
@@ -483,6 +488,15 @@ export function GraficoLinha({
         {faladoJunto}
       </Texto>
       {legendaNoTopo ? null : legenda}
+      {todos.some((p) => p.comNota) ? (
+        <View style={estilos.itemDaLegenda}>
+          <Svg width={20} height={20} aria-hidden>
+            <Circle cx={10} cy={10} r={RAIO_DO_ANEL} fill="none" stroke={linha} strokeWidth={1.5} />
+            <Circle cx={10} cy={10} r={4} fill={linha} />
+          </Svg>
+          <Texto variante="pequeno">Dia com nota</Texto>
+        </View>
+      ) : null}
       {bandas.length > 0 ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) }}>
           {[...new Map(bandas.map((f) => [f.rotulo, f.tom])).entries()].map(([rotulo, tom]) => (

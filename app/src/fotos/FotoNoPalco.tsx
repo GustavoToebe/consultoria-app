@@ -22,6 +22,8 @@ interface Props {
   altura: number;
   /** Proporção (largura ÷ altura) lida da foto carregada: a comparação a usa para deixar o par da mesma altura. */
   aoMedir?: (proporcao: number) => void;
+  /** Foto por cima de outra (Comparar › Sobrepor): só a imagem fica transparente e deixa o toque passar; carregando e erro, não. */
+  opacidade?: number;
 }
 
 /**
@@ -29,7 +31,7 @@ interface Props {
  * Como a `ImagemProtegida`, só existe atrás da API (blob com o token) e solta o endereço ao trocar de foto ou sair
  * (`useEnderecoDoBlob`). Trocar de foto mantém a anterior até a nova chegar (sem piscar), com o indicador por cima.
  */
-export function FotoNoPalco({ chave, carregar, descricao, largura, altura, aoMedir }: Props) {
+export function FotoNoPalco({ chave, carregar, descricao, largura, altura, aoMedir, opacidade }: Props) {
   // A proporção é da imagem que está na tela (o endereço medido): trocar de foto não deixa a caixa com a da anterior.
   const [medida, setMedida] = useState<{ endereco: string; proporcao: number } | null>(null);
   const chaveParada = useAtrasado(chave, ESPERA_AO_TROCAR);
@@ -46,7 +48,8 @@ export function FotoNoPalco({ chave, carregar, descricao, largura, altura, aoMed
     return (
       <View style={[estilos.caixa, estilos.centro, tamanho, { backgroundColor: CAMADA_DA_FOTO.fundo }]}>
         <Texto cor={CAMADA_DA_FOTO.icone} style={estilos.textoCentro}>Não foi possível carregar a foto.</Texto>
-        <Botao rotulo="Tentar de novo" tipo="secundario" aoTocar={recarregar} />
+        {/* O `Botao` se alinha à esquerda sozinho; solto, no celular ele cobria a seta "Foto anterior". */}
+        <View><Botao rotulo="Tentar de novo" tipo="secundario" aoTocar={recarregar} /></View>
       </View>
     );
   }
@@ -59,13 +62,13 @@ export function FotoNoPalco({ chave, carregar, descricao, largura, altura, aoMed
     );
   }
   return (
-    <View style={[estilos.caixa, tamanho]}>
+    <View style={[estilos.caixa, tamanho, opacidade === undefined ? null : estilos.semToque]}>
       <Image
         source={{ uri: endereco }}
         cachePolicy="none"
         accessibilityLabel={carregando ? `Carregando: ${descricao}` : descricao}
         contentFit="contain"
-        style={estilos.imagem}
+        style={[estilos.imagem, opacidade === undefined ? null : { opacity: opacidade }]}
         onLoad={(e) => {
           const { width, height } = e.source;
           if (width > 0 && height > 0) {
@@ -87,5 +90,6 @@ const estilos = StyleSheet.create({
   caixa: { borderRadius: RAIO, overflow: 'hidden' },
   centro: { alignItems: 'center', justifyContent: 'center', gap: espaco(1.5), padding: espaco(2) },
   textoCentro: { textAlign: 'center' },
+  semToque: { pointerEvents: 'none' },
   imagem: { width: '100%', height: '100%' },
 });

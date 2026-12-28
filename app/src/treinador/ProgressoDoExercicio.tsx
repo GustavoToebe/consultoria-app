@@ -2,10 +2,12 @@ import { X } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { GraficoDoProgresso, NotaDaData } from '../aluno/notasNoProgresso';
 import { progressoAluno } from '../api/rotas';
-import { dataCurta, dataParaTela, SEM_DADO } from '../dominio/formatos';
+import { dataParaTela, SEM_DADO } from '../dominio/formatos';
 import { linhasDaTabela, pontosDoGrafico, progressoDaPosicao, resumoDoProgresso, textoDoResumo } from '../dominio/progresso';
-import { kgParaTela, textoDaCarga } from '../dominio/unidadeDeCarga';
+import type { notasPorData } from '../dominio/notaDoExercicio';
+import { textoDaCarga } from '../dominio/unidadeDeCarga';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, fontes, RAIO } from '../tema/tokens';
 import { Botao } from '../ui/Botao';
@@ -13,7 +15,6 @@ import { ChipsDeUmaOpcao } from '../ui/ChipsDeFiltro';
 import { Esqueleto } from '../ui/Esqueleto';
 import { MensagemErro } from '../ui/Estados';
 import { textoDoErro } from '../ui/erros';
-import { GraficoLinha } from '../ui/GraficoLinha';
 import { IconeBotao } from '../ui/IconeBotao';
 import { larguraDaData } from '../ui/larguraDaData';
 import { useUnidadeDeCarga } from '../ui/unidadeDeCargaEmUso';
@@ -26,10 +27,13 @@ const DATAS_RECENTES = 5;
 /**
  * Um exercício do Progresso: nome e grupo, resumo do primeiro e do último registro com carga, gráfico (2 pontos ou
  * mais) e tabela das 5 datas mais recentes. Mostra só o que foi registrado; o que falta é "—". Cargas na cor do texto
- * (a marca não é dado); o "Último…" aparece uma vez só, no resumo.
+ * (a marca não é dado); o "Último…" aparece uma vez só, no resumo. O dia com nota do aluno leva um anel no ponto e a nota
+ * embaixo da linha da tabela.
  * O × só tira o exercício da comparação; não apaga nada.
  */
-export function ProgressoDoExercicio({ exercicioId, nome, grupo, aoTirar }: { exercicioId: string; nome: string; grupo: string; aoTirar: () => void }) {
+export function ProgressoDoExercicio({ exercicioId, nome, grupo, notas, aoTirar }: {
+  exercicioId: string; nome: string; grupo: string; notas: ReturnType<typeof notasPorData>; aoTirar: () => void;
+}) {
   const { cores, preferencias, fatorTexto } = useTema();
   const unidade = useUnidadeDeCarga();
   const colData = { width: larguraDaData(fatorTexto), flexShrink: 0 } as const;
@@ -55,12 +59,7 @@ export function ProgressoDoExercicio({ exercicioId, nome, grupo, aoTirar }: { ex
       {dados && !resumo ? <Texto variante="suave">Sem registros com carga.</Texto> : null}
       {resumo ? <Texto variante="suave" numerico>{resumo}</Texto> : null}
       {preferencias.graficos && pontos.length >= 2 ? (
-        <GraficoLinha
-          pontos={pontos.map((p) => ({ rotulo: dataCurta(p.data), valor: kgParaTela(p.carga, unidade) ?? p.carga, data: p.data }))}
-          unidade={unidade}
-          descricao={`Maior carga de trabalho de ${nome} por data`}
-          semUltimo
-        />
+        <GraficoDoProgresso nome={nome} pontos={pontos} unidade={unidade} notas={notas} />
       ) : null}
       {dados && dados.length > 0 ? (
         <View style={[estilos.tabela, { borderColor: cores.borda, backgroundColor: cores.superficie }]}>
@@ -70,10 +69,13 @@ export function ProgressoDoExercicio({ exercicioId, nome, grupo, aoTirar }: { ex
             <Texto variante="secao" style={estilos.colReps}>Reps</Texto>
           </View>
           {linhas.map((p) => (
-            <View key={p.data} style={[estilos.linha, estilos.linhaDeDados, { borderColor: cores.borda }]}>
-              <Texto numerico style={[colData, estilos.forte]}>{dataParaTela(p.data)}</Texto>
-              <Texto numerico style={[estilos.colCarga, estilos.carga]}>{p.maiorCargaTrabalho === null ? SEM_DADO : textoDaCarga(p.maiorCargaTrabalho, unidade)}</Texto>
-              <Texto numerico style={estilos.colReps}>{p.repeticoes ?? SEM_DADO}</Texto>
+            <View key={p.data} style={[estilos.linhaDeDados, { borderColor: cores.borda }]}>
+              <View style={estilos.linha}>
+                <Texto numerico style={[colData, estilos.forte]}>{dataParaTela(p.data)}</Texto>
+                <Texto numerico style={[estilos.colCarga, estilos.carga]}>{p.maiorCargaTrabalho === null ? SEM_DADO : textoDaCarga(p.maiorCargaTrabalho, unidade)}</Texto>
+                <Texto numerico style={estilos.colReps}>{p.repeticoes ?? SEM_DADO}</Texto>
+              </View>
+              <NotaDaData texto={notas.get(p.data)} />
             </View>
           ))}
         </View>

@@ -20,6 +20,7 @@ import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco, LARGURA_LISTA } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
+import { esquecerDaSessao } from '../../ui/cacheDaSessao';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { Campo } from '../../ui/Campo';
 import { EscolhaEmFolha, type OpcaoDaFolha } from '../../ui/EscolhaEmFolha';
@@ -142,6 +143,7 @@ export function TelaLayouts({ embutida = false }: { embutida?: boolean }) {
     setMarcandoPadraoId(layout.id);
     definirLayoutPadrao(layout.id).then(
       () => {
+        esquecerDaSessao('layouts-ativos:');
         setMarcandoPadraoId(null);
         avisar(`"${layout.nome}" definido como padrão.`, 'sucesso');
         recarregar();
@@ -158,6 +160,7 @@ export function TelaLayouts({ embutida = false }: { embutida?: boolean }) {
     setExcluindo(true);
     excluirLayout(paraExcluir.id).then(
       () => {
+        esquecerDaSessao('layouts-ativos:');
         setExcluindo(false);
         setParaExcluir(null);
         avisar('Layout excluído.', 'sucesso');

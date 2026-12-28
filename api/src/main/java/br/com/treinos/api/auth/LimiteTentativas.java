@@ -316,36 +316,26 @@ public class LimiteTentativas {
     }
 
     /**
-     * Antes de conferir o CPF do responsável: recusa (429) o IP ou o código que já gastou os erros da janela. Não conta nada; quem
-     * já esgotou os erros não pode mais tentar, nem com o CPF certo (senão o limite não fecharia o chute de CPF). {@code codigoHash}
-     * é o hash do código do link, nunca o código.
+     * Conta a tentativa de CPF do responsável antes de conferir, por IP e por código ({@code codigoHash} é o hash do código do link,
+     * nunca o código), e recusa (429) quem passou do limite; a recusada não soma. Devolve como desfazer a contagem: quem chama
+     * desfaz em todo resultado que não seja CPF diferente. Chamado fora da transação, então a contagem fica mesmo com o 422.
      */
-    public void contratoCpfBloqueado(String ip, String codigoHash) {
+    public Runnable contratoCpfReservar(String ip, String codigoHash) {
         long agora = clock.millis();
-        var porIp = contador.ler(chave("contrato-cpf-ip", ip), agora);
-        var porCodigo = contador.ler(chave("contrato-cpf-codigo", codigoHash), agora);
-        if (porIp.tentativas() >= limites.contratoCpfIp()) {
-            throw new MuitasRequisicoesException(segundosAte(porIp.ateMs(), agora));
+        String chaveIp = chave("contrato-cpf-ip", ip);
+        String chaveCodigo = chave("contrato-cpf-codigo", codigoHash);
+        var porIp = contador.tentar(chaveIp, agora, janelaMs);
+        var porCodigo = contador.tentar(chaveCodigo, agora, janelaMs);
+        Runnable devolver = () -> {
+            contador.devolver(chaveIp, porIp.ateMs());
+            contador.devolver(chaveCodigo, porCodigo.ateMs());
+        };
+        boolean ipEsgotado = porIp.tentativas() > limites.contratoCpfIp();
+        if (ipEsgotado || porCodigo.tentativas() > limites.contratoCpfCodigo()) {
+            devolver.run();
+            throw new MuitasRequisicoesException(segundosAte(ipEsgotado ? porIp.ateMs() : porCodigo.ateMs(), agora));
         }
-        if (porCodigo.tentativas() >= limites.contratoCpfCodigo()) {
-            throw new MuitasRequisicoesException(segundosAte(porCodigo.ateMs(), agora));
-        }
-    }
-
-    /**
-     * Conta um CPF que não conferiu, por IP e por código (os dois sempre, para um não escapar do outro); chamado fora da transação,
-     * então a contagem fica mesmo com o 422. A tentativa que cruza o limite já recebe o 429.
-     */
-    public void contratoCpfErrou(String ip, String codigoHash) {
-        long agora = clock.millis();
-        var porIp = contador.tentar(chave("contrato-cpf-ip", ip), agora, janelaMs);
-        var porCodigo = contador.tentar(chave("contrato-cpf-codigo", codigoHash), agora, janelaMs);
-        if (porIp.tentativas() > limites.contratoCpfIp()) {
-            throw new MuitasRequisicoesException(segundosAte(porIp.ateMs(), agora));
-        }
-        if (porCodigo.tentativas() > limites.contratoCpfCodigo()) {
-            throw new MuitasRequisicoesException(segundosAte(porCodigo.ateMs(), agora));
-        }
+        return devolver;
     }
 
     public void refresh(String ip) {

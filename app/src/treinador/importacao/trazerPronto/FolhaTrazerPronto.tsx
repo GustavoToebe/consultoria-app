@@ -10,6 +10,7 @@ import { useSessao } from '../../../sessao/SessaoProvider';
 import { ALVO_TOQUE, espaco, LARGURA_FOLHA_LARGA, LARGURA_MENU_LATERAL } from '../../../tema/tokens';
 import { Botao } from '../../../ui/Botao';
 import { Alerta } from '../../../ui/Estados';
+import { IndicadorDeEtapas, modoDasEtapas } from '../../../ui/IndicadorDeEtapas';
 import { Folha } from '../../../ui/Folha';
 import { type ItemComIcone, ListaComIcones } from '../../../ui/ListaComIcones';
 import { RolagemComTopo } from '../../../ui/RolagemComTopo';
@@ -17,7 +18,6 @@ import { Texto } from '../../../ui/Texto';
 import { useFecharComAviso } from '../../../comunidade/useFecharComAviso';
 import { arquivoSolto, escolherArquivoDoEditor, type ArquivoDoEditor } from '../escolherArquivoDoEditor';
 import { formulario } from '../formularioDaImportacao';
-import { IndicadorDeEtapas } from '../planilhaCompleta/IndicadorDeEtapas';
 import { EsperaDaLeitura } from './EsperaDaLeitura';
 import { PassoOrigem, type EstadoDoArquivo } from './PassoOrigem';
 
@@ -335,7 +335,7 @@ export function FolhaTrazerPronto<L>({
         : <Texto variante="pequeno" aria-live="polite" accessibilityLiveRegion="polite">{motivo ?? ' '}</Texto>}
       faixa={(
         <View onLayout={(e) => setLargura(Math.round(e.nativeEvent.layout.width))}>
-          <IndicadorDeEtapas etapas={PASSOS} atual={passo} largura={largura} nomesSempre rotuloDaLista="Etapas do Trazer pronto" aoVoltarPara={setPasso} />
+          <IndicadorDeEtapas etapas={PASSOS} atual={passo} modo={modoDasEtapas(largura, true)} rotuloDaLista="Etapas do Trazer pronto" aoAbrir={setPasso} />
         </View>
       )}>
       <View ref={corpo} role="group" aria-label={`Etapa ${PASSOS.find((p) => p.etapa === passo)?.rotulo}`} tabIndex={-1}

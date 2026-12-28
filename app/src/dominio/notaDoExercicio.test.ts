@@ -4,6 +4,7 @@ import {
   NOTA_MAXIMA,
   normalizarNota,
   notaPertoDoLimite,
+  notasPorData,
   ultimaNotaDoExercicio,
   validarNota,
   vistoDaNota,
@@ -90,5 +91,24 @@ describe('vistoDaNota ("Visto" do treinador na nota do aluno)', () => {
     expect(vistoDaNota(null, { texto: 'Banco no furo 4', vistoEm: VISTO })).toBeNull();
     expect(vistoDaNota('Banco no furo 4', { texto: 'Banco no furo 4', vistoEm: null })).toBeNull();
     expect(vistoDaNota('Banco no furo 4', undefined)).toBeNull();
+  });
+});
+
+describe('notasPorData (marca de nota no Progresso)', () => {
+  const nota = (parcial: Partial<{ planoVersaoId: string; exercicioUid: string; exercicioId: string | null; data: string; texto: string | null }>) =>
+    ({ planoVersaoId: 'v1', exercicioUid: 'u1', exercicioId: 'x1', data: '2026-10-16', texto: 'Banco no furo 4', ...parcial });
+
+  it('só as do exercício, por data; exercício livre fica fora', () => {
+    const notas = notasPorData('x1', [nota({}), nota({ exercicioUid: 'u2', exercicioId: 'x2' }), nota({ exercicioUid: 'u3', exercicioId: null })], []);
+    expect([...notas]).toEqual([['2026-10-16', 'Banco no furo 4']]);
+  });
+
+  it('a do aparelho vale sobre a do servidor, inclusive apagada', () => {
+    expect([...notasPorData('x1', [nota({})], [nota({ texto: 'Furo 5' })])]).toEqual([['2026-10-16', 'Furo 5']]);
+    expect(notasPorData('x1', [nota({})], [nota({ texto: null })]).size).toBe(0);
+  });
+
+  it('dois treinos no mesmo dia: os dois textos', () => {
+    expect(notasPorData('x1', [nota({}), nota({ exercicioUid: 'u9', texto: 'Pegada fechada' })], []).get('2026-10-16')).toBe('Banco no furo 4 · Pegada fechada');
   });
 });
