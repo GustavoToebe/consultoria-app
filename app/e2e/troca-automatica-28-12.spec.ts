@@ -27,14 +27,17 @@ interface Deploy {
   html: string | null;
   /** Demora dos pacotes (conexão lenta). */
   atraso: number;
+  /** Caminhos pedidos ao servidor: prova que houve tentativa de baixar. */
+  pedidos: string[];
   servidor: Server;
 }
 
 async function publicar(): Promise<Deploy> {
   const original = /"versao":"([0-9a-f]{12})"/.exec(readFileSync(join(RAIZ, 'version.json'), 'utf8'))![1]!;
-  const d = { original, versao: original, html: null, atraso: 0 } as Deploy;
+  const d = { original, versao: original, html: null, atraso: 0, pedidos: [] as string[] } as Deploy;
   d.servidor = createServer((req, res) => {
     const caminho = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname);
+    d.pedidos.push(caminho);
     const arquivo = normalize(join(RAIZ, caminho));
     const servido = arquivo.startsWith(RAIZ) && existsSync(arquivo) && statSync(arquivo).isFile() ? arquivo : join(RAIZ, 'index.html');
     let corpo: Buffer | string = readFileSync(servido);
@@ -48,7 +51,8 @@ async function publicar(): Promise<Deploy> {
     else responder();
   });
   await new Promise<void>((ok) => d.servidor.listen(0, '127.0.0.1', ok));
-  d.url = `http://127.0.0.1:${(d.servidor.address() as { port: number }).port}`;
+  // `localhost`, como o resto dos specs: a API falsa aborta qualquer outro nome de máquina.
+  d.url = `http://localhost:${(d.servidor.address() as { port: number }).port}`;
   return d;
 }
 
@@ -113,7 +117,10 @@ async function treinador(page: Page) {
 
 /** O que está no aparelho: chaves do app no localStorage, cookies e um registro no IndexedDB de mídia. */
 const guardado = async (page: Page, context: BrowserContext) => ({
-  local: await page.evaluate(() => Object.fromEntries(Object.keys(localStorage).filter((k) => k.startsWith('treinos:')).map((k) => [k, localStorage.getItem(k)]))),
+  // Sem as duas variações de animação sorteadas a cada abertura (`abertura/medidas`): não são dado da pessoa.
+  local: await page.evaluate(() => Object.fromEntries(Object.keys(localStorage)
+    .filter((k) => k.startsWith('treinos:') && k !== 'treinos:carregamento:ultimo' && k !== 'treinos:abertura:ultima')
+    .map((k) => [k, localStorage.getItem(k)]))),
   cookies: (await context.cookies()).map((c) => `${c.name}=${c.value}`),
   midias: await page.evaluate(() => new Promise<string[]>((ok) => {
     const pedido = indexedDB.open('treinos-midias', 1);
@@ -225,39 +232,61 @@ test('envio em curso segura a troca; quando termina, troca sozinho', async ({ pa
   await expect.poll(() => emUso(page)).toBe('aaaaaaaaaaaa');
 });
 
-test('sem internet, HTML velho ou conexão lenta com a pessoa usando: não recarrega e não entra em laço', async ({ page, context }) => {
+test('sem internet só troca na volta; HTML velho ou conexão lenta com a pessoa usando não recarregam nem entram em laço', async ({ page, context }) => {
   const { errosDaPagina } = await treinador(page);
   await tocar(page);
   const cargas = contarCargas(page);
   const caches = () => page.evaluate(() => window.caches.keys());
   const antes = await caches();
+  const paginas = () => deploy.pedidos.filter((c) => c.startsWith('/treinador')).length;
+  const pacotes = () => deploy.pedidos.filter((c) => c.startsWith('/_expo/')).length;
 
   deploy.versao = 'aaaaaaaaaaaa';
+  // O app precisa saber da versão nova antes de a rede cair.
+  const resposta = page.waitForResponse(/version\.json/);
   await conferir(page);
+  await (await resposta).finished();
   await context.setOffline(true);
-  await segundoPlano(page);
-  await page.waitForTimeout(3000);
-  await context.setOffline(false);
-  expect(cargas.n).toBe(0);
-  await expect(page.getByRole('heading', { name: 'Novo aluno', level: 1 })).toBeVisible();
-
-  deploy.html = deploy.original;
-  await tocar(page);
   await segundoPlano(page);
   await page.waitForTimeout(3000);
   expect(cargas.n).toBe(0);
   expect(await caches()).toEqual(antes);
+  await expect(page.getByRole('heading', { name: 'Novo aluno', level: 1 })).toBeVisible();
+  // A internet voltou e ninguém tocou desde a volta ao app: agora troca, uma vez.
+  const recarregou = page.waitForEvent('load');
+  await context.setOffline(false);
+  await recarregou;
+  await expect.poll(() => emUso(page)).toBe('aaaaaaaaaaaa');
+  await expect(page.getByRole('heading', { name: 'Novo aluno', level: 1 })).toBeVisible();
+  expect(cargas.n).toBe(1);
+  // O Service Worker novo instala e fica em espera (o antigo segue até fechar o app): espera o cache dele existir.
+  await expect.poll(caches, { timeout: 15_000 }).toContain('overtraining-shell-aaaaaaaaaaaa');
+  const assentados = await caches();
+
+  // Outra versão no `/version.json`, mas o HTML que chega ainda é o velho: não recarrega nem apaga nada.
+  await page.clock.fastForward('06:00');
+  await tocar(page);
+  deploy.versao = 'bbbbbbbbbbbb';
+  deploy.html = 'aaaaaaaaaaaa';
+  const paginasAntes = paginas();
+  await conferir(page);
+  await segundoPlano(page);
+  await expect.poll(paginas).toBeGreaterThan(paginasAntes);
+  await page.waitForTimeout(3000);
+  expect(cargas.n).toBe(1);
+  expect(await caches()).toEqual(expect.arrayContaining(assentados));
 
   deploy.html = null;
   deploy.atraso = 3000;
   await page.evaluate(() => window.caches.keys().then((n) => Promise.all(n.map((c) => window.caches.delete(c)))));
   await page.clock.fastForward('06:00');
   await tocar(page);
+  const pacotesAntes = pacotes();
   await segundoPlano(page);
-  await page.waitForTimeout(1500);
+  await expect.poll(pacotes).toBeGreaterThan(pacotesAntes);
   await tocar(page);
   await page.waitForTimeout(5000);
-  expect(cargas.n).toBe(0);
+  expect(cargas.n).toBe(1);
   expect(errosDaPagina).toEqual([]);
 });
 
