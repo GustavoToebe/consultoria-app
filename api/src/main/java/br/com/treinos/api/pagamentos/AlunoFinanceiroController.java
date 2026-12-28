@@ -1,5 +1,6 @@
 package br.com.treinos.api.pagamentos;
 
+import br.com.treinos.api.auth.LimiteTentativas;
 import br.com.treinos.api.execucao.AlunoAppService;
 import br.com.treinos.api.pagamentos.CheckoutTransparenteAsaasDtos.GerarPixAlunoRequest;
 import br.com.treinos.api.pagamentos.CheckoutTransparenteAsaasDtos.PixAlunoResponse;
@@ -41,15 +42,17 @@ public class AlunoFinanceiroController {
     private final AvisoInfinitePayService avisos;
     private final LembretesService lembretes;
     private final CheckoutTransparenteAsaasService checkoutAsaas;
+    private final LimiteTentativas limite;
 
     public AlunoFinanceiroController(AlunoFinanceiroService financeiro, LinkDePagamentoService links,
                                      AvisoInfinitePayService avisos, LembretesService lembretes,
-                                     CheckoutTransparenteAsaasService checkoutAsaas) {
+                                     CheckoutTransparenteAsaasService checkoutAsaas, LimiteTentativas limite) {
         this.financeiro = financeiro;
         this.links = links;
         this.avisos = avisos;
         this.lembretes = lembretes;
         this.checkoutAsaas = checkoutAsaas;
+        this.limite = limite;
     }
 
     @PreAuthorize("hasRole('ALUNO')")
@@ -118,7 +121,9 @@ public class AlunoFinanceiroController {
     @PostMapping("/aluno/financeiro/retorno-pagamento")
     public ResponseEntity<Void> retorno(@Valid @RequestBody RetornoDoPagamentoRequest r,
                                         @AuthenticationPrincipal UsuarioAutenticado eu) {
-        avisos.registrarRetorno(AlunoAppService.alunoDaSessao(eu), r);
+        UUID aluno = AlunoAppService.alunoDaSessao(eu);
+        limite.retornoDoPagamento(aluno);
+        avisos.registrarRetorno(aluno, r);
         return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
     }
 

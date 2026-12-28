@@ -107,6 +107,7 @@ class ContratoFechadoInfinitePayIntegrationTest extends AbstractIntegrationTest 
     void oAvisoDeUmaParcelaQuitaSoEssaESeguemAsOutrasEmAberto() throws Exception {
         UUID aluno = novoContrato();
         JsonNode parcela1 = daDescricao(aluno, "Parcela 1/2");
+        api.post("/cobrancas/" + parcela1.get("id").asString() + "/link", admin, Map.of(), 200);
         FALSA.valorDaConsulta(45_000);
         String transacao = "TX-" + UUID.randomUUID();
 

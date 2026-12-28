@@ -36,9 +36,15 @@ class ConclusaoDoAviso {
     static final String PROVEDOR = RecebimentoOnlineService.PROVEDOR;
     /** Tentativas de consulta falhas (rede, HTTP, JSON) antes de o aviso ir para a conferência. */
     static final int MAXIMO_DE_FALHAS = 12;
-    /** Esperas, em segundos, depois da consulta que ainda não viu o pagamento (tentativas 0, 1 e 2); a quarta vira IGNORADO. */
+    /**
+     * Esperas, em segundos, depois da consulta que ainda não viu o pagamento ou, no aviso só do navegador, enquanto o webhook não
+     * chega (tentativas 0, 1 e 2); a quarta vira IGNORADO ou, no segundo caso, CONFERIR.
+     */
     private static final long[] ESPERA_SE_NAO_PAGO = {60, 300, 900};
     private static final long ESPERA_MAXIMA_DA_FALHA = 3600;
+
+    /** Motivo da conferência do pagamento que a consulta confirmou, mas cujo webhook não chegou. */
+    static final String PAGO_SEM_AVISO = "PAGO_SEM_AVISO";
 
     private static final String RESUMO_CONFIRMADO = "Baixa automática de um pagamento online confirmado pela InfinitePay.";
     static final String RESUMO_ESTORNO_INFORMADO =
@@ -151,7 +157,7 @@ class ConclusaoDoAviso {
         } else if (resultado.consulta() == null) {
             falhou(aviso, atual, resultado.faltaCredencial());
         } else if (resultado.consulta().situacao() == SituacaoNormalizada.PAGA) {
-            paga(aviso, resultado.consulta());
+            paga(aviso, atual, resultado.consulta());
         } else {
             naoPaga(aviso, atual);
         }
@@ -194,7 +200,7 @@ class ConclusaoDoAviso {
 
     // ---- consulta paga ----
 
-    private void paga(Reservado aviso, ConsultaDeCobranca consulta) {
+    private void paga(Reservado aviso, Travado atual, ConsultaDeCobranca consulta) {
         Long amount = positivoOuNulo(consulta.valorCentavos());
         DadosDoPagamento dados = DadosDoPagamento.de(consulta);
         UUID cobrancaId = cobrancaId(aviso).orElse(null);
@@ -215,30 +221,52 @@ class ConclusaoDoAviso {
             // A original renegociada (link que já estava com o aluno): o dinheiro chegou a uma cobrança que não vale mais, o treinador decide.
             case CANCELADA, RENEGOCIADA -> paraConferir(aviso, "COBRANCA_CANCELADA", cobrancaId, amount, dados);
             case ESTORNADA, CONTESTADA -> paraConferir(aviso, "COBRANCA_JA_PAGA", cobrancaId, amount, dados);
-            case ABERTA -> aplicar(aviso, consulta, cobranca, amount, dados);
+            case ABERTA -> aplicar(aviso, atual, consulta, cobranca, amount, dados);
         }
     }
 
     /** Sem cobrança de aluno: o link pré-aceite de um interessado (mesmas conferências) ou uma referência que não é nossa. */
     private void pagaAntesDoAceite(Reservado aviso, ConsultaDeCobranca consulta, Long amount, DadosDoPagamento dados) {
         var desfecho = referencia(aviso).flatMap(id -> preAceite.pagar(id, new ConclusaoDoPreAceite.Pagamento(PROVEDOR,
-                aviso.transacao(), aviso.slug(), amount, consulta.forma(), LocalDate.now(Fuso.BRASILIA), null)))
+                aviso.transacao(), aviso.slug(), pagouTudo(amount, dados) ? amount : null, consulta.forma(),
+                LocalDate.now(Fuso.BRASILIA), null)))
                 .orElse(ConclusaoDoPreAceite.Desfecho.conferir("COBRANCA_NAO_ENCONTRADA"));
         if (desfecho.motivo() == null) {
             avisos.encerrar(aviso.consultoriaId(), aviso.id(), "APLICADO", null, amount, desfecho.cobrancaId(), dados);
         } else {
-            paraConferir(aviso, desfecho.motivo(), desfecho.cobrancaId(), amount, dados);
+            paraConferir(aviso, desfecho.motivo(), desfecho.cobrancaId(),
+                    "VALOR_DIFERENTE".equals(desfecho.motivo()) && !pagouTudo(amount, dados) ? dados.valorBrutoCentavos() : amount,
+                    dados);
         }
     }
 
-    /** Cobrança aberta: confere valor, link e forma antes de dar a baixa. Qualquer dúvida vai para a conferência. */
-    private void aplicar(Reservado aviso, ConsultaDeCobranca consulta, CobrancaAluno cobranca, Long amount,
+    /** Cobrança aberta: confere valor, link, origem e forma antes de dar a baixa. Qualquer dúvida vai para a conferência. */
+    private void aplicar(Reservado aviso, Travado atual, ConsultaDeCobranca consulta, CobrancaAluno cobranca, Long amount,
                          DadosDoPagamento dados) {
         UUID cobrancaId = cobranca.getId();
-        // O valor conferido é o amount (o do link), nunca o paid_amount, que pode trazer juros do parcelamento.
+        // O valor conferido é o amount (o do link); o paid_amount pode ser maior (juros do parcelamento), nunca menor.
         if (amount == null || amount.longValue() != cobranca.getValorCentavos()
                 || (cobranca.getLinkValorCentavos() != null && amount.longValue() != cobranca.getLinkValorCentavos())) {
             paraConferir(aviso, "VALOR_DIFERENTE", cobrancaId, amount, dados);
+            return;
+        }
+        if (!pagouTudo(amount, dados)) {
+            // Mostra ao treinador o que foi pago de fato, não o valor do link.
+            paraConferir(aviso, "VALOR_DIFERENTE", cobrancaId, dados.valorBrutoCentavos(), dados);
+            return;
+        }
+        if (cobranca.getLinkGeradoEm() == null && referencia(aviso)
+                .filter(id -> !avisos.contasDoLink(aviso.consultoriaId(), id).isEmpty()).isEmpty()) {
+            paraConferir(aviso, "LINK_DIFERENTE", cobrancaId, amount, dados);
+            return;
+        }
+        // A baixa automática espera o webhook da mesma transação, que pode chegar depois do navegador.
+        if (!AvisoDePagamentoRepositorio.ORIGEM_WEBHOOK.equals(aviso.eventoTipo())) {
+            if (atual.tentativas() < ESPERA_SE_NAO_PAGO.length) {
+                avisos.reagendar(aviso.consultoriaId(), aviso.id(), ESPERA_SE_NAO_PAGO[atual.tentativas()]);
+            } else {
+                paraConferir(aviso, PAGO_SEM_AVISO, cobrancaId, amount, dados);
+            }
             return;
         }
         // Este cuidado vira ruído se o slug do webhook nunca igualar o do /links (o teste de R$ 1 decide). Um link
@@ -325,6 +353,11 @@ class ConclusaoDoAviso {
         } catch (IllegalArgumentException e) {
             return Optional.empty();
         }
+    }
+
+    /** O pago ({@code paid_amount}) veio na consulta e cobre o valor do link. */
+    private static boolean pagouTudo(Long amount, DadosDoPagamento dados) {
+        return amount != null && dados.valorBrutoCentavos() != null && dados.valorBrutoCentavos() >= amount;
     }
 
     /** A coluna só aceita valor maior que zero. */

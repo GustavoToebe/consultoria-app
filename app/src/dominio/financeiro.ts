@@ -1,4 +1,5 @@
 import type {
+  ConferenciaDePagamento,
   CartoesDoPainel,
   CobrancaAutomatica,
   CobrancaDoAluno,
@@ -565,6 +566,7 @@ const MOTIVOS_DA_CONFERENCIA: Record<MotivoDaConferencia, string> = {
   FORMA_DESCONHECIDA: 'Forma de pagamento desconhecida',
   COBRANCA_NAO_ENCONTRADA: 'Cobrança não encontrada',
   CONSULTA_FALHOU: 'Não foi possível confirmar com a InfinitePay',
+  PAGO_SEM_AVISO: 'Pagamento sem o aviso automático da InfinitePay. Confira na sua conta se é desta cobrança antes de registrar.',
   ESTORNO_INFORMADO: 'A InfinitePay informou estorno deste pagamento. Confira na sua conta e, se for o caso, ajuste a cobrança à mão.',
   ...MOTIVOS_DA_KIWIFY,
 };
@@ -572,6 +574,13 @@ const MOTIVOS_DA_CONFERENCIA: Record<MotivoDaConferencia, string> = {
 /** O texto do motivo; o mesmo motivo pode citar o provedor (a falha de consulta da Kiwify não fala da InfinitePay). */
 export function rotuloDoMotivoDaConferencia(m: MotivoDaConferencia | null | undefined, provedor?: ProvedorDaConferencia | null): string {
   return (m && (motivoComProvedor(m, provedor) ?? MOTIVOS_DA_CONFERENCIA[m])) || 'Conferir manualmente';
+}
+
+/** O motivo como a lista mostra: sem o valor pago não há o que comparar, então o texto diz que ele não veio. */
+export function motivoDaConferencia(c: Pick<ConferenciaDePagamento, 'motivo' | 'provedor' | 'valorPagoCentavos'>): string {
+  return c.motivo === 'VALOR_DIFERENTE' && c.valorPagoCentavos == null
+    ? 'O valor pago não foi informado. Confira na sua conta.'
+    : rotuloDoMotivoDaConferencia(c.motivo, c.provedor);
 }
 
 /** Limites da InfiniteTag e da API Key (a API confere de novo). */

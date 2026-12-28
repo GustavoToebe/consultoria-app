@@ -22,8 +22,17 @@ import java.util.UUID;
 @Component
 class AvisoDePagamentoRepositorio {
 
-    /** Avisos (somando as repetições) que uma referência pode gerar; acima disso nada mais é gravado. */
+    /** Transações distintas que o webhook pode gravar por referência; acima disso nada mais é gravado. */
     static final int MAXIMO_DE_AVISOS = 20;
+    /** O mesmo, só para o retorno do navegador: conta à parte e nunca ocupa o teto do webhook. */
+    static final int MAXIMO_DE_RETORNOS = 5;
+    /** Intervalo mínimo para o retorno do navegador pedir outra consulta de uma transação já resolvida. */
+    static final int INTERVALO_DO_RETORNO_EM_SEGUNDOS = 3600;
+    /** Origem do aviso da InfinitePay, em {@code evento_tipo}: o webhook dela informou a transação e o pedido juntos. */
+    static final String ORIGEM_WEBHOOK = "WEBHOOK";
+    /** Só o retorno do navegador citou a transação; o webhook, quando chega, assume o aviso. */
+    static final String ORIGEM_NAVEGADOR = "NAVEGADOR";
+    private static final String SO_DO_NAVEGADOR = "aviso_de_pagamento.evento_tipo = '" + ORIGEM_NAVEGADOR + "'";
     /** Motivo da conferência de uma transação aplicada que o provedor diz ter sido estornada. */
     static final String ESTORNO_INFORMADO = "ESTORNO_INFORMADO";
     /** Pelo motivo ou pela marca do evento: o aviso que já estava em conferência por outro motivo só ganha a marca. */
@@ -100,7 +109,7 @@ class AvisoDePagamentoRepositorio {
      */
     boolean registrarDaKiwify(UUID consultoriaId, String orderId, String evento, String assinaturaId, String hashCorpo) {
         String transacao = orderId + ":" + evento;
-        boolean gravou = registrar(consultoriaId, KiwifyConfiguracaoService.PROVEDOR, orderId, transacao, null, hashCorpo, false);
+        boolean gravou = registrar(consultoriaId, KiwifyConfiguracaoService.PROVEDOR, orderId, transacao, null, hashCorpo, null);
         if (gravou) {
             jdbc.update("update aviso_de_pagamento set evento_tipo = ?, assinatura_id = ? "
                     + "where consultoria_id = ? and provedor = ? and transacao = ?",
@@ -129,34 +138,65 @@ class AvisoDePagamentoRepositorio {
      * Grava o aviso ou rearma a consulta de um que já existe (mesma transação do provedor): {@code revisao + 1}, PENDENTE,
      * já. APLICADO e IGNORADO também rearmam (é assim que se descobre um estorno); CONFERIR e CONFERIDO não mudam, para
      * não reabrir o que o treinador já resolveu nem multiplicar a fila de conferência. A reserva de quem consulta não é
-     * tocada: ele vê a revisão nova ao concluir. A {@code referencia} gravada primeiro é a que vale. Este upsert nunca escreve
+     * tocada: ele vê a revisão nova ao concluir. A {@code referencia} gravada primeiro é a que vale, menos no aviso que só o
+     * retorno do navegador criou ({@link #ORIGEM_NAVEGADOR}): este assume a referência, o slug e a {@code origem} do webhook e
+     * volta à fila mesmo em CONFERIR (ou CONFERIDO, se a referência era outra ou se a cobrança segue ABERTA). Este upsert nunca escreve
      * {@code estorno_avisado_em}: a marca do {@code refunded} (ver {@link #registrarEstorno}) sobrevive a qualquer repetição.
      *
      * <p>Teto de {@value #MAXIMO_DE_AVISOS} transações distintas por (consultoria, provedor, referência): cada transação nova
-     * vira uma consulta à InfinitePay, e o aviso e o retorno do navegador podem ser repetidos à vontade por quem tem o token ou
-     * a sessão. Conta-se linhas, não repetições: repetir uma transação que já existe só a rearma e nunca gasta o teto (ninguém
-     * esgota o de uma cobrança repetindo o mesmo aviso); a 21ª transação distinta não é gravada. A conferência é feita no mesmo
-     * comando que grava, sem corrida. Devolve se gravou ou rearmou algo.
+     * vira uma consulta ao provedor. Conta-se linhas, não repetições: repetir uma transação que já existe só a rearma e nunca
+     * gasta o teto; a 21ª transação distinta não é gravada, e as do retorno do navegador não entram nesta conta. A conferência é
+     * feita no mesmo comando que grava, sem corrida. Devolve se gravou ou rearmou algo.
      *
-     * <p>Slug: o do webhook preenche e atualiza; o que veio do retorno do navegador ({@code doNavegador}) só preenche quando
-     * ainda não há slug, e nunca sobrescreve o que o webhook gravou.
+     * <p>{@code origem}: {@link #ORIGEM_WEBHOOK} na InfinitePay; nula nos outros provedores.
      */
     boolean registrar(UUID consultoriaId, String provedor, String referencia, String transacao, String slug, String hashCorpo,
-                      boolean doNavegador) {
-        String slugFinal = doNavegador ? "coalesce(aviso_de_pagamento.slug, excluded.slug)"
-                : "coalesce(excluded.slug, aviso_de_pagamento.slug)";
+                      String origem) {
         return jdbc.update("insert into aviso_de_pagamento (id, consultoria_id, provedor, referencia, transacao, slug, hash_corpo, "
-                + "recebido_em, revisao, proxima_tentativa, situacao) select ?::uuid, ?::uuid, ?::varchar, ?::varchar, ?::varchar, "
-                + "?::varchar, ?::char(64), now(), 1, now(), 'PENDENTE' where ((select count(*) from aviso_de_pagamento "
-                + "where consultoria_id = ?::uuid and provedor = ?::varchar and referencia = ?::varchar) < ? "
+                + "recebido_em, revisao, proxima_tentativa, situacao, evento_tipo) select ?::uuid, ?::uuid, ?::varchar, ?::varchar, "
+                + "?::varchar, ?::varchar, ?::char(64), now(), 1, now(), 'PENDENTE', ?::varchar where ((select count(*) "
+                + "from aviso_de_pagamento where consultoria_id = ?::uuid and provedor = ?::varchar and referencia = ?::varchar "
+                + "and evento_tipo is distinct from '" + ORIGEM_NAVEGADOR + "') < ? "
                 + "or exists (select 1 from aviso_de_pagamento where consultoria_id = ?::uuid and provedor = ?::varchar "
                 + "and transacao = ?::varchar)) "
                 + "on conflict (consultoria_id, provedor, transacao) do update set revisao = aviso_de_pagamento.revisao + 1, "
                 + "situacao = 'PENDENTE', motivo = null, tentativas = 0, proxima_tentativa = now(), recebido_em = now(), "
-                + "hash_corpo = excluded.hash_corpo, slug = " + slugFinal + " "
-                + "where aviso_de_pagamento.situacao in ('PENDENTE', 'APLICADO', 'IGNORADO')",
+                + "hash_corpo = excluded.hash_corpo, conferido_por = null, conferido_em = null, "
+                + "slug = case when " + SO_DO_NAVEGADOR + " then excluded.slug "
+                + "else coalesce(excluded.slug, aviso_de_pagamento.slug) end, "
+                + "referencia = case when " + SO_DO_NAVEGADOR + " then excluded.referencia else aviso_de_pagamento.referencia end, "
+                + "cobranca_id = case when " + SO_DO_NAVEGADOR + " then null else aviso_de_pagamento.cobranca_id end, "
+                + "evento_tipo = case when " + SO_DO_NAVEGADOR + " or aviso_de_pagamento.referencia = excluded.referencia "
+                + "then coalesce(excluded.evento_tipo, aviso_de_pagamento.evento_tipo) else aviso_de_pagamento.evento_tipo end "
+                + "where aviso_de_pagamento.situacao in ('PENDENTE', 'APLICADO', 'IGNORADO') or (" + SO_DO_NAVEGADOR + " and "
+                + "(aviso_de_pagamento.situacao = 'CONFERIR' or aviso_de_pagamento.referencia <> excluded.referencia "
+                + "or exists (select 1 from cobranca_aluno c where c.consultoria_id = aviso_de_pagamento.consultoria_id "
+                + "and c.id::text = aviso_de_pagamento.referencia and c.situacao = 'ABERTA')))",
+                UUID.randomUUID(), consultoriaId, provedor, referencia, transacao, slug, hashCorpo, origem, consultoriaId,
+                provedor, referencia, MAXIMO_DE_AVISOS, consultoriaId, provedor, transacao) > 0;
+    }
+
+    /**
+     * O retorno do navegador do aluno: cria o aviso ({@link #ORIGEM_NAVEGADOR}) ou pede outra consulta do que já foi
+     * resolvido (APLICADO ou IGNORADO), da mesma referência e no máximo uma vez a cada
+     * {@value #INTERVALO_DO_RETORNO_EM_SEGUNDOS} s. O PENDENTE já está na fila: mexer nele só recomeçaria a espera. Nunca muda a
+     * referência, o slug nem a origem de um aviso que existe. Teto próprio de {@value #MAXIMO_DE_RETORNOS} por referência. O {@code slug} só serve à
+     * consulta ao provedor, e o do webhook o substitui.
+     */
+    boolean registrarRetorno(UUID consultoriaId, String provedor, String referencia, String transacao, String slug,
+                             String hashCorpo) {
+        return jdbc.update("insert into aviso_de_pagamento (id, consultoria_id, provedor, referencia, transacao, slug, hash_corpo, "
+                + "recebido_em, revisao, proxima_tentativa, situacao, evento_tipo) select ?::uuid, ?::uuid, ?::varchar, ?::varchar, "
+                + "?::varchar, ?::varchar, ?::char(64), now(), 1, now(), 'PENDENTE', '" + ORIGEM_NAVEGADOR + "' where (select count(*) "
+                + "from aviso_de_pagamento where consultoria_id = ?::uuid and provedor = ?::varchar and referencia = ?::varchar "
+                + "and evento_tipo = '" + ORIGEM_NAVEGADOR + "') < ? "
+                + "on conflict (consultoria_id, provedor, transacao) do update set revisao = aviso_de_pagamento.revisao + 1, "
+                + "situacao = 'PENDENTE', motivo = null, tentativas = 0, proxima_tentativa = now(), recebido_em = now(), "
+                + "hash_corpo = excluded.hash_corpo where aviso_de_pagamento.situacao in ('APLICADO', 'IGNORADO') "
+                + "and aviso_de_pagamento.referencia = excluded.referencia "
+                + "and aviso_de_pagamento.recebido_em < now() - make_interval(secs => ?)",
                 UUID.randomUUID(), consultoriaId, provedor, referencia, transacao, slug, hashCorpo, consultoriaId, provedor,
-                referencia, MAXIMO_DE_AVISOS, consultoriaId, provedor, transacao) > 0;
+                referencia, MAXIMO_DE_RETORNOS, (double) INTERVALO_DO_RETORNO_EM_SEGUNDOS) > 0;
     }
 
     /** O aviso depois de um evento {@code refunded}: o id e se este evento o levou para a conferência agora. */
@@ -173,7 +213,8 @@ class AvisoDePagamentoRepositorio {
      * <li>marca nova e aviso já em CONFERIR por outro motivo: o motivo atual fica, só a marca é gravada;</li>
      * <li>marca que já existia: nada muda (não reabre o CONFERIDO de um estorno que o treinador já viu);</li>
      * <li>aviso que ainda não existe: nasce PENDENTE já com a marca (o conciliador a vê ao concluir e manda para a conferência
-     * mesmo que a consulta diga "pago"), respeitando o mesmo teto de {@value #MAXIMO_DE_AVISOS} transações distintas.</li>
+     * mesmo que a consulta diga "pago"), respeitando o mesmo teto de {@value #MAXIMO_DE_AVISOS} transações distintas;</li>
+     * <li>aviso que só o retorno do navegador criou: assume antes a referência e o slug do webhook, como em {@link #registrar}.</li>
      * </ul>
      * Lê a linha com {@code for update}: roda na transação de quem chama. Vazio = aviso novo acima do teto, nada gravado.
      */
@@ -181,19 +222,29 @@ class AvisoDePagamentoRepositorio {
                                                  String slug, String hashCorpo) {
         // Duas voltas: o INSERT pode perder a corrida para outro aviso da mesma transação, que então já está visível.
         for (int volta = 0; volta < 2; volta++) {
-            Optional<LinhaDoEstorno> existente = jdbc.query("select id, situacao, estorno_avisado_em is not null "
+            Optional<LinhaDoEstorno> existente = jdbc.query("select id, situacao, estorno_avisado_em is not null, "
+                    + "coalesce(" + SO_DO_NAVEGADOR + ", false) "
                     + "from aviso_de_pagamento where consultoria_id = ? and provedor = ? and transacao = ? for update",
-                    (rs, n) -> new LinhaDoEstorno(rs.getObject(1, UUID.class), rs.getString(2), rs.getBoolean(3)),
+                    (rs, n) -> new LinhaDoEstorno(rs.getObject(1, UUID.class), rs.getString(2), rs.getBoolean(3),
+                            rs.getBoolean(4)),
                     consultoriaId, provedor, transacao).stream().findFirst();
             if (existente.isPresent()) {
-                return Optional.of(marcarNoExistente(consultoriaId, existente.get()));
+                LinhaDoEstorno linha = existente.get();
+                if (linha.soDoNavegador()) {
+                    jdbc.update("update aviso_de_pagamento set referencia = ?, slug = ?, cobranca_id = null, situacao = 'PENDENTE', "
+                            + "evento_tipo = '" + ORIGEM_WEBHOOK + "' where id = ? and consultoria_id = ?",
+                            referencia, slug, linha.id(), consultoriaId);
+                    linha = new LinhaDoEstorno(linha.id(), "PENDENTE", linha.jaTinhaMarca(), false);
+                }
+                return Optional.of(marcarNoExistente(consultoriaId, linha));
             }
             UUID novo = UUID.randomUUID();
             int gravou = jdbc.update("insert into aviso_de_pagamento (id, consultoria_id, provedor, referencia, transacao, slug, "
                     + "hash_corpo, recebido_em, revisao, proxima_tentativa, situacao, estorno_avisado_em) select ?::uuid, ?::uuid, "
                     + "?::varchar, ?::varchar, ?::varchar, ?::varchar, ?::char(64), now(), 1, now(), 'PENDENTE', now() "
                     + "where (select count(*) from aviso_de_pagamento where consultoria_id = ?::uuid and provedor = ?::varchar "
-                    + "and referencia = ?::varchar) < ? on conflict (consultoria_id, provedor, transacao) do nothing",
+                    + "and referencia = ?::varchar and evento_tipo is distinct from '" + ORIGEM_NAVEGADOR + "') < ? "
+                    + "on conflict (consultoria_id, provedor, transacao) do nothing",
                     novo, consultoriaId, provedor, referencia, transacao, slug, hashCorpo, consultoriaId, provedor, referencia,
                     MAXIMO_DE_AVISOS);
             if (gravou > 0) {
@@ -203,7 +254,7 @@ class AvisoDePagamentoRepositorio {
         return Optional.empty();
     }
 
-    private record LinhaDoEstorno(UUID id, String situacao, boolean jaTinhaMarca) {
+    private record LinhaDoEstorno(UUID id, String situacao, boolean jaTinhaMarca, boolean soDoNavegador) {
     }
 
     private EstornoRegistrado marcarNoExistente(UUID consultoriaId, LinhaDoEstorno linha) {

@@ -72,6 +72,7 @@ import {
   resumoDaCobranca,
   rotuloDaForma,
   rotuloDaPeriodicidade,
+  motivoDaConferencia,
   rotuloDoMotivoDaConferencia,
   rotuloDosJurosParaLeitura,
   seloDaCobranca,
@@ -794,7 +795,7 @@ describe('recebimento online: link e selo', () => {
 describe('motivo da conferência', () => {
   const todos: MotivoDaConferencia[] = [
     'COBRANCA_CANCELADA', 'COBRANCA_JA_PAGA', 'VALOR_DIFERENTE', 'LINK_DIFERENTE', 'FORMA_DESCONHECIDA',
-    'COBRANCA_NAO_ENCONTRADA', 'CONSULTA_FALHOU', 'ESTORNO_INFORMADO',
+    'COBRANCA_NAO_ENCONTRADA', 'CONSULTA_FALHOU', 'PAGO_SEM_AVISO', 'ESTORNO_INFORMADO',
   ];
   it('cada motivo tem um texto curto e diferente', () => {
     const textos = todos.map((m) => rotuloDoMotivoDaConferencia(m));
@@ -806,12 +807,20 @@ describe('motivo da conferência', () => {
     expect(textos).toContain('Forma de pagamento desconhecida');
     expect(textos).toContain('Cobrança não encontrada');
     expect(textos).toContain('Não foi possível confirmar com a InfinitePay');
-    for (const t of textos.filter((x) => !x.startsWith('A InfinitePay informou'))) expect(t.length).toBeLessThanOrEqual(50);
+    for (const t of textos.filter((x) => !/^(A InfinitePay informou|Pagamento sem o aviso)/.test(x))) expect(t.length).toBeLessThanOrEqual(50);
   });
   it('estorno informado: diz que foi a InfinitePay quem informou e que o ajuste é à mão, sem sugerir que o sistema estornou', () => {
     const texto = rotuloDoMotivoDaConferencia('ESTORNO_INFORMADO');
     expect(texto).toBe('A InfinitePay informou estorno deste pagamento. Confira na sua conta e, se for o caso, ajuste a cobrança à mão.');
     expect(texto).not.toMatch(/estornada|estornamos|desfeit/i);
+  });
+  it('pago sem o aviso automático: pede para conferir na conta antes de registrar', () => {
+    expect(rotuloDoMotivoDaConferencia('PAGO_SEM_AVISO')).toBe('Pagamento sem o aviso automático da InfinitePay. Confira na sua conta se é desta cobrança antes de registrar.');
+  });
+  it('valor diferente sem o valor pago: diz que ele não veio; com o valor, segue o texto de sempre', () => {
+    expect(motivoDaConferencia({ motivo: 'VALOR_DIFERENTE', valorPagoCentavos: null })).toBe('O valor pago não foi informado. Confira na sua conta.');
+    expect(motivoDaConferencia({ motivo: 'VALOR_DIFERENTE', valorPagoCentavos: 100 })).toBe('Valor diferente do combinado');
+    expect(motivoDaConferencia({ motivo: 'CONSULTA_FALHOU', provedor: 'KIWIFY', valorPagoCentavos: null })).toMatch(/Kiwify/);
   });
   it('o texto do cartão diz que nada é baixado nem desfeito sozinho', () => {
     expect(TEXTO_NADA_E_BAIXADO).toMatch(/nem desfeito sozinho/);

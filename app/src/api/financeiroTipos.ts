@@ -806,6 +806,7 @@ export type MotivoDaConferencia =
   | 'FORMA_DESCONHECIDA'
   | 'COBRANCA_NAO_ENCONTRADA'
   | 'CONSULTA_FALHOU'
+  | 'PAGO_SEM_AVISO'
   | 'ESTORNO_INFORMADO'
   // Kiwify (D19; `financeiroKiwify.ts`). `VALOR_DIFERENTE` e `CONSULTA_FALHOU` também valem para ela.
   | 'KIWIFY_EMAIL_SEM_ALUNO'
@@ -822,7 +823,7 @@ export type ProvedorDaConferencia = 'INFINITEPAY' | 'KIWIFY';
 /**
  * `alunoId`, `alunoNome`, `cobrancaId`, `competencia` e `valorCobrancaCentavos` são nulos quando o pagamento não casou com
  * uma cobrança desta consultoria (a API só acha o aluno pela cobrança). `valorPagoCentavos` é o que o provedor confirmou:
- * nulo só quando a consulta ao provedor falhou. `competencia` é a data civil `AAAA-MM-DD` da cobrança e `recebidoEm`, o
+ * nulo quando a consulta ao provedor falhou ou não trouxe o valor. `competencia` é a data civil `AAAA-MM-DD` da cobrança e `recebidoEm`, o
  * instante ISO-8601 em UTC do aviso.
  */
 export interface ConferenciaDePagamento {

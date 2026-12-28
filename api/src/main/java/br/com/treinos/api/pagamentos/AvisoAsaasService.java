@@ -153,7 +153,7 @@ public class AvisoAsaasService {
             }));
         } else if (EVENTOS_PAGO.contains(evento)) {
             TenantContext.executarComo(consultoria, () -> gravacao.execute(st ->
-                    avisos.registrar(consultoria, ProvedorAsaas.CODIGO, referencia, paymentId, null, hash, false)));
+                    avisos.registrar(consultoria, ProvedorAsaas.CODIGO, referencia, paymentId, null, hash, null)));
         }
     }
 

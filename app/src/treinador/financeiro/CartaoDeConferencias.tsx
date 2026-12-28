@@ -4,7 +4,7 @@ import { useCallback, useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import type { ConferenciaDePagamento } from '../../api/financeiroTipos';
 import { listarConferencias, marcarConferido } from '../../api/rotas';
-import { ITENS_NADA_E_BAIXADO, rotuloDoMotivoDaConferencia, TEXTO_NADA_E_BAIXADO } from '../../dominio/financeiro';
+import { ITENS_NADA_E_BAIXADO, motivoDaConferencia, TEXTO_NADA_E_BAIXADO } from '../../dominio/financeiro';
 import { centavosParaTela, dataHoraParaTela } from '../../dominio/formatos';
 import { rotuloDoProvedor } from '../../dominio/kiwify';
 import { rotuloDoMesNumerico } from '../../dominio/mesDaCompetencia';
@@ -88,23 +88,24 @@ export function CartaoDeConferencias({ podeAlterar }: { podeAlterar: boolean }) 
           <View accessibilityRole="list" accessibilityLabel="Pagamentos para conferir" style={{ gap: espaco(1) }}>
             {itens.map((c) => (
               <ItemDeLista key={c.id} titulo={c.alunoNome ?? 'Aluno não identificado'}
-                detalhe={`${rotuloDoProvedor(c.provedor)} · Pago ${centavosParaTela(c.valorPagoCentavos)} · ${rotuloDoMotivoDaConferencia(c.motivo, c.provedor)}`}
+                detalhe={[rotuloDoProvedor(c.provedor), c.valorPagoCentavos == null ? null : `Pago ${centavosParaTela(c.valorPagoCentavos)}`, motivoDaConferencia(c)].filter(Boolean).join(' · ')}
                 aoTocar={() => setDetalhe(c)} rotulo={`Abrir pagamento para conferir de ${c.alunoNome ?? 'aluno não identificado'}`} />
             ))}
           </View>
         ) : (
           <Tabela rotulo="Pagamentos para conferir" linhas={itens} chave={(c) => c.id} larguraMinima={900} colunas={[
-            // A origem (InfinitePay ou Kiwify) mora embaixo do nome: uma coluna a mais espremia o motivo.
+            // A origem (InfinitePay ou Kiwify) e o id da venda moram embaixo do nome: uma coluna a mais espremia o motivo.
             { chave: 'aluno', titulo: 'Aluno', principal: true, flex: 1.4, render: (c) => (
               <View>
                 <Texto variante="bloco" numberOfLines={2}>{c.alunoNome ?? '—'}</Texto>
                 <Texto variante="pequeno">{rotuloDoProvedor(c.provedor)}</Texto>
+                {c.idExterno ? <Texto variante="pequeno">{`Venda no provedor: ${c.idExterno}`}</Texto> : null}
               </View>
             ) },
             { chave: 'competencia', titulo: 'Competência', flex: 1, render: (c) => <Texto numerico>{rotuloDoMesNumerico(c.competencia)}</Texto> },
             { chave: 'cobrada', titulo: 'Valor da cobrança', flex: 1, alinhar: 'direita', render: (c) => <Texto numerico>{centavosParaTela(c.valorCobrancaCentavos)}</Texto> },
             { chave: 'paga', titulo: 'Valor pago', flex: 1, alinhar: 'direita', render: (c) => <Texto numerico>{centavosParaTela(c.valorPagoCentavos)}</Texto> },
-            { chave: 'motivo', titulo: 'Motivo', flex: 1.6, render: (c) => <Texto>{rotuloDoMotivoDaConferencia(c.motivo, c.provedor)}</Texto> },
+            { chave: 'motivo', titulo: 'Motivo', flex: 1.6, render: (c) => <Texto>{motivoDaConferencia(c)}</Texto> },
             { chave: 'recebido', titulo: 'Recebido em', flex: 1.2, render: (c) => <Texto numerico>{dataHoraParaTela(c.recebidoEm)}</Texto> },
             ...(podeAlterar ? [{ chave: 'acao', titulo: 'Ação', acao: true, largura: 210, render: (c: ConferenciaDePagamento) => (
               <Botao rotulo="Marcar como conferido" tipo="secundario" rotuloAcessivel={`Marcar como conferido o pagamento de ${c.alunoNome ?? 'aluno não identificado'}`}
@@ -121,7 +122,7 @@ export function CartaoDeConferencias({ podeAlterar }: { podeAlterar: boolean }) 
           ) : undefined}>
           <View style={{ gap: espaco(2) }}>
             <Texto variante="bloco">{detalhe.alunoNome ?? 'Aluno não identificado'}</Texto>
-            <Texto>{rotuloDoMotivoDaConferencia(detalhe.motivo, detalhe.provedor)}</Texto>
+            <Texto>{motivoDaConferencia(detalhe)}</Texto>
             <CamposEmLinha>
               <CampoLeitura rotulo="Origem" valor={rotuloDoProvedor(detalhe.provedor)} />
               <CampoLeitura rotulo="Valor pago" valor={centavosParaTela(detalhe.valorPagoCentavos)} numerico />
