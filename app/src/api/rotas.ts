@@ -422,6 +422,8 @@ export const enviarAtualizacao = (
       questionarioVersaoId,
       respostas,
     },
+    // Conexão ruim de academia: 15 s é pouco para um questionário inteiro, e o reenvio é idempotente.
+    limiteMs: 60000,
   });
 // Questionários de atualização (gestão pelo treinador; a API autoriza pelo banco).
 /** `arquivados`: só os ativos (`false`), só os arquivados (`true`) ou os dois juntos (`'todos'`). */
