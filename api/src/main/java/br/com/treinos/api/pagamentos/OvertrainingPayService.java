@@ -29,6 +29,7 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -44,6 +45,8 @@ public class OvertrainingPayService {
     public static final long VALOR_COBRANCA_TESTE_CENTAVOS = 500L;
     static final Duration VALIDADE_TOKEN_ANTERIOR = Duration.ofHours(24);
     private static final String CAMINHO_WEBHOOK = "/publico/pagamentos/asaas/";
+    private static final Set<String> TIPOS_DE_EMPRESA = Set.of("MEI", "LIMITED", "INDIVIDUAL", "ASSOCIATION");
+    private static final LocalDate NASCIMENTO_MINIMO = LocalDate.of(1900, 1, 1);
     private static final Logger log = LoggerFactory.getLogger(OvertrainingPayService.class);
 
     private final SubcontaAsaasRepository subcontas;
@@ -247,10 +250,16 @@ public class OvertrainingPayService {
 
     /**
      * Desliga {@code overtraining_pay} nas formas de recebimento, remove as chaves cifradas locais e audita. Com link de interessado
-     * aberto ou cobrança ainda por apagar no Asaas é 409: sem a chave, elas continuariam pagáveis e ninguém as apagaria.
+     * aberto é 409. Cobrança aberta com id no Asaas vai para a fila de cancelamento, e a conta só sai numa tentativa seguinte, sem
+     * nenhuma linha na fila (qualquer que seja a situação da cobrança local) e sem aviso do Asaas por conciliar: quem apaga ou dá a
+     * baixa precisa da chave desta subconta.
      */
     public void remover(Long versao) {
-        escrita.executeWithoutResult(st -> subcontas.daConsultoriaParaAlterar().ifPresent(s -> {
+        boolean aguardando = Boolean.TRUE.equals(escrita.execute(st -> {
+            SubcontaAsaas s = subcontas.daConsultoriaParaAlterar().orElse(null);
+            if (s == null) {
+                return false;
+            }
             if (versao != null && !versao.equals(s.getVersao())) {
                 throw conflito();
             }
@@ -258,22 +267,37 @@ public class OvertrainingPayService {
                 throw new ConflictException("Há link de pagamento de interessado em aberto nesta conta. Cancele o link em "
                         + "Interessados antes de desativar.", "LINKS_DE_INTERESSADOS_ABERTOS");
             }
-            if (fila.temPendente(consultoriaAtual())) {
-                throw new ConflictException("Ainda há cobranças sendo apagadas no Asaas. Espere alguns minutos e tente de novo.",
-                        "CANCELAMENTO_EM_ANDAMENTO");
-            }
-            formas.daConsultoria().ifPresent(f -> {
-                if (f.desligarOvertrainingPay(Instant.now())) {
+            // Desligada já na primeira tentativa, para o aluno não gerar outra cobrança enquanto a fila trabalha.
+            boolean desligou = formas.daConsultoria().map(f -> {
+                boolean mudou = f.desligarOvertrainingPay(Instant.now());
+                if (mudou) {
                     formas.saveAndFlush(f);
                 }
-            });
+                return mudou;
+            }).orElse(false);
+            List<CobrancaAluno> abertas = cobrancas.abertasComCobrancaAsaas(CobrancaAluno.Situacao.ABERTA);
+            abertas.forEach(CobrancaAluno::orfanarAsaas);
+            cobrancas.flush();
+            if (fila.temAndamento(consultoriaAtual())) {
+                if (desligou || !abertas.isEmpty()) {
+                    auditoria.registrarEvento("OVERTRAINING_PAY_DESATIVACAO_INICIADA", "OVERTRAINING_PAY", s.getId(),
+                            "Iniciou a desativação do Overtraining Pay.");
+                }
+                return true;
+            }
             UUID id = s.getId();
             subcontas.delete(s);
             subcontas.flush();
-            cobrancas.esquecerCobrancaAsaasDasAbertas(CobrancaAluno.Situacao.ABERTA);
             auditoria.registrarEvento("OVERTRAINING_PAY_REMOVIDO", "OVERTRAINING_PAY", id,
                     "Removeu a configuração do Overtraining Pay.");
+            return false;
         }));
+        // Fora da transação: o 409 não pode desfazer o que acabou de entrar na fila.
+        if (aguardando) {
+            throw new ConflictException("O Overtraining Pay foi desligado nas formas de recebimento, mas ainda há cobrança sendo "
+                    + "encerrada no Asaas ou pagamento sendo confirmado. Espere alguns minutos e tente de novo.",
+                    "CANCELAMENTO_EM_ANDAMENTO");
+        }
     }
 
     // ---- helpers privados ----
@@ -478,8 +502,40 @@ public class OvertrainingPayService {
         if (tipoConta == null) {
             erros.add(new ApiError.FieldError("tipoConta", "Escolha CORRENTE, POUPANCA ou PAGAMENTO."));
         }
-        if (r.rendaMensalCentavos() != null && r.rendaMensalCentavos() < 0) {
+        Long renda = r.rendaMensalCentavos();
+        if (criando ? renda == null || renda <= 0 : renda != null && renda < 0) {
             erros.add(new ApiError.FieldError("rendaMensalCentavos", "Informe um valor válido."));
+        }
+        String endereco = textoLimpo(r.endereco());
+        String numero = textoLimpo(r.numeroEndereco());
+        String bairro = textoLimpo(r.bairro());
+        String tipoEmpresa = tipoPessoa == SubcontaAsaas.TipoPessoa.PJ ? textoLimpo(r.tipoEmpresa()) : null;
+        LocalDate dataNascimento = tipoPessoa == SubcontaAsaas.TipoPessoa.PF ? r.dataNascimento() : null;
+        String telefone = textoLimpo(r.telefone());
+        // Vão ao provedor só na criação: faltando, pede (nunca preenche com valor inventado). O que vier é sempre conferido.
+        int digitosDoTelefone = telefone == null ? 0 : apenasDigitos(telefone).length();
+        if (telefone == null ? criando : digitosDoTelefone < 10 || digitosDoTelefone > 11) {
+            erros.add(new ApiError.FieldError("telefone", "Informe o celular com DDD."));
+        }
+        if (criando && (r.cep() == null || apenasDigitos(r.cep()).length() != 8)) {
+            erros.add(new ApiError.FieldError("cep", "Informe um CEP com 8 dígitos."));
+        }
+        if (endereco == null ? criando : endereco.length() > 200) {
+            erros.add(new ApiError.FieldError("endereco", "Informe o endereço (rua ou avenida), com até 200 caracteres."));
+        }
+        if (numero == null ? criando : numero.length() > 20) {
+            erros.add(new ApiError.FieldError("numeroEndereco", "Informe o número do endereço, com até 20 caracteres."));
+        }
+        if (bairro == null ? criando : bairro.length() > 100) {
+            erros.add(new ApiError.FieldError("bairro", "Informe o bairro, com até 100 caracteres."));
+        }
+        if (tipoPessoa == SubcontaAsaas.TipoPessoa.PF && (dataNascimento == null ? criando
+                : dataNascimento.isBefore(NASCIMENTO_MINIMO) || !dataNascimento.isBefore(LocalDate.now(Fuso.BRASILIA)))) {
+            erros.add(new ApiError.FieldError("dataNascimento", "Informe a data de nascimento do titular."));
+        }
+        if (tipoPessoa == SubcontaAsaas.TipoPessoa.PJ
+                && (tipoEmpresa == null ? criando : !TIPOS_DE_EMPRESA.contains(tipoEmpresa))) {
+            erros.add(new ApiError.FieldError("tipoEmpresa", "Informe o tipo da empresa."));
         }
         if (!erros.isEmpty()) {
             throw new ValidacaoException("Confira os dados do Overtraining Pay.", "OVERTRAINING_PAY_INVALIDO", erros);
@@ -489,29 +545,10 @@ public class OvertrainingPayService {
         if (cepLimpo != null && cepLimpo.length() > 10) {
             cepLimpo = cepLimpo.substring(0, 10);
         }
-        String endereco = textoLimpo(r.endereco());
-        String numero = textoLimpo(r.numeroEndereco());
-        String bairro = textoLimpo(r.bairro());
-        String enderecoResumoReq = textoLimpo(r.enderecoResumo());
-        String resumo;
-        if (endereco == null && enderecoResumoReq != null) {
-            endereco = enderecoResumoReq;
-            if (numero == null) {
-                numero = "S/N";
-            }
-            if (bairro == null) {
-                bairro = "Centro";
-            }
-            resumo = enderecoResumoReq.length() > 200 ? enderecoResumoReq.substring(0, 200) : enderecoResumoReq;
-        } else {
-            resumo = montarResumoEndereco(endereco, numero, bairro);
-        }
-        String tipoEmpresa = tipoPessoa == SubcontaAsaas.TipoPessoa.PJ
-                ? (textoLimpo(r.tipoEmpresa()) != null ? textoLimpo(r.tipoEmpresa()) : "LIMITED")
-                : null;
-        LocalDate dataNascimento = r.dataNascimento();
-        if (tipoPessoa == SubcontaAsaas.TipoPessoa.PF && dataNascimento == null) {
-            dataNascimento = LocalDate.of(1990, 1, 1);
+        String resumo = montarResumoEndereco(endereco, numero, bairro);
+        if (resumo == null) {
+            String informado = textoLimpo(r.enderecoResumo());
+            resumo = informado != null && informado.length() > 200 ? informado.substring(0, 200) : informado;
         }
         return new DadosValidados(tipoPessoa, docLimpo, nome, email, telefoneLimpo, cepLimpo,
                 endereco, numero, bairro, resumo, r.rendaMensalCentavos(), tipoEmpresa, dataNascimento,

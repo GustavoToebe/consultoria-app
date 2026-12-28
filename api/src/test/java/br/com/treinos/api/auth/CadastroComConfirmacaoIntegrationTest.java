@@ -4,6 +4,7 @@ import br.com.plataforma.comum.auth.EnviadorDeEmail;
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
 import br.com.treinos.api.security.OpaqueTokenGenerator;
+import br.com.treinos.api.termos.Termos;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -25,6 +26,7 @@ import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -125,12 +127,84 @@ class CadastroComConfirmacaoIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void semOAceiteMarcadoNaoHaContaEOLinkContinuaValendo() throws Exception {
+        String email = ApiDeTeste.emailUnico("sem-aceite");
+        String codigo = pedirECodigo(email);
+        Map<String, Object> semCampo = new LinkedHashMap<>(Map.of("codigo", codigo, "senha", ApiDeTeste.SENHA, "versaoTermos", Termos.VERSAO));
+        Map<String, Object> nulo = new LinkedHashMap<>(semCampo);
+        nulo.put("aceitouTermos", null);
+        Map<String, Object> falso = new LinkedHashMap<>(semCampo);
+        falso.put("aceitouTermos", false);
+
+        for (Map<String, Object> corpo : List.of(semCampo, nulo, falso)) {
+            MvcResult r = enviarConfirmacao(corpo);
+            assertThat(r.getResponse().getStatus()).isEqualTo(400);
+            assertThat(r.getResponse().getContentAsString(StandardCharsets.UTF_8)).contains("aceitouTermos");
+        }
+
+        assertThat(usuarios(email)).isZero();
+        assertThat(consultorias("Consultoria " + email)).isZero();
+        confirmar(codigo, ApiDeTeste.SENHA, 200);
+    }
+
+    @Test
+    void versaoAntigaDosTermosEh409SemContaEOLinkContinuaValendo() throws Exception {
+        String email = ApiDeTeste.emailUnico("termos-antigos");
+        String codigo = pedirECodigo(email);
+
+        MvcResult r = enviarConfirmacao(Map.of("codigo", codigo, "senha", ApiDeTeste.SENHA, "aceitouTermos", true,
+                "versaoTermos", "2000-01-01"));
+
+        assertThat(r.getResponse().getStatus()).isEqualTo(409);
+        assertThat(json.readTree(r.getResponse().getContentAsString(StandardCharsets.UTF_8)).path("codigo").asString())
+                .isEqualTo("TERMOS_DESATUALIZADOS");
+        assertThat(usuarios(email)).isZero();
+        assertThat(consultorias("Consultoria " + email)).isZero();
+        confirmar(codigo, ApiDeTeste.SENHA, 200);
+    }
+
+    @Test
+    void confirmacaoGravaOAceiteComVersaoEInstanteEAContaNasceSemPendencia() throws Exception {
+        String email = ApiDeTeste.emailUnico("aceite");
+        String codigo = pedirECodigo(email);
+        Instant antes = Instant.now().minusSeconds(1);
+
+        JsonNode login = confirmar(codigo, ApiDeTeste.SENHA, 200);
+
+        String usuarioId = login.path("usuario").path("id").asString();
+        var aceite = banco.queryForMap("select versao, aceito_em, consultoria_id from aceite_termo where usuario_id = ?::uuid", usuarioId);
+        assertThat(aceite.get("versao")).isEqualTo(Termos.VERSAO);
+        assertThat(((Timestamp) aceite.get("aceito_em")).toInstant()).isBetween(antes, Instant.now());
+        assertThat(aceite.get("consultoria_id"))
+                .isEqualTo(banco.queryForObject("select consultoria_id from usuario where id = ?::uuid", UUID.class, usuarioId));
+        assertThat(api.get("/eu", login, 200).path("termosPendentes").asBoolean()).isFalse();
+        assertThat(banco.queryForObject("select count(*) from auditoria where usuario_id = ?::uuid and acao = 'TERMOS_ACEITOS'",
+                Integer.class, usuarioId)).isEqualTo(1);
+    }
+
+    @Test
+    void aTelaDoLinkRecebeONomeDeQuemPediuSemGastarOLink() throws Exception {
+        String codigo = pedirECodigo(ApiDeTeste.emailUnico("nome"));
+
+        MvcResult r = consultar(codigo);
+
+        assertThat(r.getResponse().getStatus()).isEqualTo(200);
+        assertThat(json.readTree(r.getResponse().getContentAsString(StandardCharsets.UTF_8)))
+                .isEqualTo(json.readTree("{\"nome\":\"Pessoa Fictícia\"}"));
+        confirmar(codigo, ApiDeTeste.SENHA, 200);
+        for (MvcResult invalido : List.of(consultar(codigo), consultar(OpaqueTokenGenerator.gerar()))) {
+            assertThat(invalido.getResponse().getStatus()).isEqualTo(404);
+            assertThat(invalido.getResponse().getContentAsString()).contains("CADASTRO_LINK_INVALIDO");
+        }
+    }
+
+    @Test
     void confirmacaoComoClienteWebRecebeOCookieDeRefreshSemCsrf() throws Exception {
         String email = ApiDeTeste.emailUnico("web");
         String codigo = pedirECodigo(email);
 
         MvcResult r = mvc.perform(post("/auth/cadastro-treinador/confirmar").contentType(MediaType.APPLICATION_JSON)
-                .content(json.writeValueAsString(Map.of("codigo", codigo, "senha", ApiDeTeste.SENHA)))).andReturn();
+                .content(json.writeValueAsString(Map.of("codigo", codigo, "senha", ApiDeTeste.SENHA, "aceitouTermos", true, "versaoTermos", Termos.VERSAO)))).andReturn();
 
         assertThat(r.getResponse().getStatus()).isEqualTo(200);
         JsonNode corpo = json.readTree(r.getResponse().getContentAsString(StandardCharsets.UTF_8));
@@ -189,7 +263,9 @@ class CadastroComConfirmacaoIntegrationTest extends AbstractIntegrationTest {
     @Test
     void configuracaoPublicaDizQueOCadastroEstaAberto() throws Exception {
         MvcResult r = mvc.perform(get("/publico/configuracao")).andReturn();
-        assertThat(json.readTree(r.getResponse().getContentAsString()).path("cadastroAberto").asBoolean()).isTrue();
+        JsonNode configuracao = json.readTree(r.getResponse().getContentAsString());
+        assertThat(configuracao.path("cadastroAberto").asBoolean()).isTrue();
+        assertThat(configuracao.path("cadastroValidadeHoras").asInt()).isEqualTo(48);
     }
 
     @Test
@@ -218,10 +294,19 @@ class CadastroComConfirmacaoIntegrationTest extends AbstractIntegrationTest {
         return ApiDeTeste.codigoDoCadastro(ApiDeTeste.aguardarMensagemDeCadastro(email, antes));
     }
 
+    private MvcResult enviarConfirmacao(Map<String, Object> corpo) throws Exception {
+        return mvc.perform(post("/auth/cadastro-treinador/confirmar").header("X-Treinos-Cliente", "nativo")
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(corpo))).andReturn();
+    }
+
+    /** Sem o cabeçalho de cliente nativo: rota pública, sem CSRF. */
+    private MvcResult consultar(String codigo) throws Exception {
+        return mvc.perform(post("/auth/cadastro-treinador/consultar").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("codigo", codigo)))).andReturn();
+    }
+
     private JsonNode confirmar(String codigo, String senha, int esperado) throws Exception {
-        MvcResult r = mvc.perform(post("/auth/cadastro-treinador/confirmar").header("X-Treinos-Cliente", "nativo")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(json.writeValueAsString(Map.of("codigo", codigo, "senha", senha)))).andReturn();
+        MvcResult r = enviarConfirmacao(Map.of("codigo", codigo, "senha", senha, "aceitouTermos", true, "versaoTermos", Termos.VERSAO));
         String texto = r.getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(r.getResponse().getStatus()).as(texto).isEqualTo(esperado);
         return texto.isBlank() ? json.nullNode() : json.readTree(texto);

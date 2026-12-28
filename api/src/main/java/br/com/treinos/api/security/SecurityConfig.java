@@ -50,7 +50,7 @@ public class SecurityConfig {
 
     private static final String[] ROTAS_PUBLICAS_POST = {
             "/auth/login", "/auth/refresh", "/auth/logout", "/auth/cadastro-treinador", "/auth/cadastro-treinador/confirmar",
-            "/auth/esqueci-senha", "/auth/redefinir-senha", "/auth/otp/solicitar", "/auth/otp/verificar", "/auth/login/escolher",
+            "/auth/cadastro-treinador/consultar", "/auth/esqueci-senha", "/auth/redefinir-senha", "/auth/otp/solicitar", "/auth/otp/verificar", "/auth/login/escolher",
             "/auth/suporte/trocar"};
 
     private static final String[] ROTAS_PUBLICAS = {"/publico/**", "/actuator/health", "/error"};
@@ -181,7 +181,7 @@ public class SecurityConfig {
             }
             String caminho = request.getRequestURI().substring(request.getContextPath().length());
             if ("/auth/login".equals(caminho) || "/auth/login/escolher".equals(caminho) || "/auth/cadastro-treinador".equals(caminho)
-                    || "/auth/cadastro-treinador/confirmar".equals(caminho)
+                    || "/auth/cadastro-treinador/confirmar".equals(caminho) || "/auth/cadastro-treinador/consultar".equals(caminho)
                     || "/auth/esqueci-senha".equals(caminho) || "/auth/redefinir-senha".equals(caminho)
                     || "/auth/otp/solicitar".equals(caminho) || "/auth/otp/verificar".equals(caminho)
                     || "/auth/suporte/trocar".equals(caminho) || caminho.startsWith("/publico/")) {

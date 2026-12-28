@@ -1,6 +1,6 @@
 import { ErroApi } from '@plataforma/web';
 import { AlertCircle, CheckCircle2, Clock, ExternalLink, QrCode, RefreshCw } from 'lucide-react-native';
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { Linking, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import {
@@ -11,6 +11,7 @@ import {
   type CobrancaTesteResponse,
   type OvertrainingPayConfigResponse,
 } from '../../api/financeiroOvertrainingPay';
+import { LIMITES_ENDERECO } from '../../dominio/cadastroDoAluno';
 import { centavosDaTela, centavosParaCampo, SEM_DADO } from '../../dominio/formatos';
 import {
   CODIGO_OUTRO_BANCO,
@@ -22,6 +23,7 @@ import {
   motivoBloqueioCobrancaTeste,
   OPCOES_DE_BANCO,
   OPCOES_TIPO_CONTA,
+  OPCOES_TIPO_EMPRESA,
   OPCOES_TIPO_PESSOA,
   podeGerarCobrancaTeste,
   seloDaHomologacao,
@@ -38,6 +40,7 @@ import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
 import { semPreencher } from '../../ui/CampoDeChave';
 import { CampoLeitura } from '../../ui/CampoLeitura';
+import { CampoData } from '../../ui/Campos';
 import { CamposEmLinha } from '../../ui/CamposEmLinha';
 import { Cartao } from '../../ui/Cartao';
 import { Escolha } from '../../ui/Escolha';
@@ -49,6 +52,7 @@ import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
+import { RecarregarAsFormas } from './CartaoFormasDeRecebimento';
 import { avisoDeConflito, CampoMoeda, ehConflito } from './comum';
 import { ComoFuncionaOAsaas } from './ComoFuncionaOAsaas';
 import { FolhaCobrancaTeste } from './FolhaCobrancaTeste';
@@ -78,6 +82,8 @@ interface Props {
 export function HomologacaoOvertrainingPay({ dados, podeAlterar, aoMudar, aoRecarregar, style, preencher, abreColunas }: Props) {
   const { cores } = useTema();
   const { avisar } = useAviso();
+  // Desativar desliga a forma no servidor (mesmo no 409 de quem ainda espera a fila): as formas ao lado são buscadas de novo.
+  const recarregarFormas = useContext(RecarregarAsFormas);
   // Medido no próprio corpo do cartão (nunca na janela): o cartão muda de largura com as colunas da aba.
   const { largura: larguraDoCorpo, aoMedir } = useFaixaDeLargura();
   const emColunas = secoesLadoALado(larguraDoCorpo, abreColunas);
@@ -103,6 +109,8 @@ export function HomologacaoOvertrainingPay({ dados, podeAlterar, aoMudar, aoReca
   const podeTestar = podeGerarCobrancaTeste(dados.situacao);
   const motivoTeste = motivoBloqueioCobrancaTeste(dados.situacao);
   const configurada = dados.situacao !== 'NAO_CONFIGURADA';
+  // Sem versão a conta ainda não existe: a criação pede o que o provedor exige.
+  const criando = estado.versao === null;
   const comoFunciona = <ComoFuncionaOAsaas resumido={dados.situacao === 'ATIVA'} />;
   const liquidadasTexto = dados.cobrancasLiquidadas === 1
     ? '1 cobrança liquidada'
@@ -197,6 +205,7 @@ export function HomologacaoOvertrainingPay({ dados, podeAlterar, aoMudar, aoReca
         setConfirmandoRemover(false);
         avisar('Overtraining Pay desativado.', 'sucesso');
         aoRecarregar();
+        recarregarFormas();
       },
       (e: unknown) => {
         setRemovendo(false);
@@ -207,6 +216,10 @@ export function HomologacaoOvertrainingPay({ dados, podeAlterar, aoMudar, aoReca
           return;
         }
         setErroGeral(e);
+        if (e instanceof ErroApi && e.status === 409) {
+          aoRecarregar();
+          recarregarFormas();
+        }
       },
     );
   };
@@ -430,6 +443,31 @@ export function HomologacaoOvertrainingPay({ dados, podeAlterar, aoMudar, aoReca
                   />
                 </CamposEmLinha>
 
+                {criando && estado.tipoPessoa === 'PF' ? (
+                  <CampoData
+                    rotulo="Data de nascimento do titular"
+                    valor={estado.dataNascimento}
+                    regra="REGISTRO"
+                    aoMudar={(dataNascimento) => {
+                      mudar({ dataNascimento });
+                      setErros((e) => ({ ...e, dataNascimento: undefined }));
+                    }}
+                    erro={erros.dataNascimento ?? null}
+                  />
+                ) : null}
+                {criando && estado.tipoPessoa === 'PJ' ? (
+                  <Escolha
+                    rotulo="Tipo de empresa"
+                    valor={estado.tipoEmpresa}
+                    opcoes={[...OPCOES_TIPO_EMPRESA]}
+                    aoMudar={(tipoEmpresa) => {
+                      mudar({ tipoEmpresa });
+                      setErros((e) => ({ ...e, tipoEmpresa: undefined }));
+                    }}
+                    erro={erros.tipoEmpresa ?? null}
+                  />
+                ) : null}
+
                 <CamposEmLinha minimo={220}>
                   <Campo
                     rotulo="CEP"
@@ -452,17 +490,55 @@ export function HomologacaoOvertrainingPay({ dados, podeAlterar, aoMudar, aoReca
                   />
                 </CamposEmLinha>
 
-                <Campo
-                  rotulo="Endereço completo"
-                  valor={estado.enderecoResumo}
-                  ajuda="Rua, número, bairro, cidade e UF."
-                  aoMudar={(enderecoResumo) => {
-                    mudar({ enderecoResumo });
-                    setErros((e) => ({ ...e, enderecoResumo: undefined }));
-                  }}
-                  erro={erros.enderecoResumo ?? null}
-                  maxLength={200}
-                />
+                {criando ? (
+                  <>
+                    <Campo
+                      rotulo="Rua ou avenida"
+                      valor={estado.endereco}
+                      aoMudar={(endereco) => {
+                        mudar({ endereco });
+                        setErros((e) => ({ ...e, endereco: undefined }));
+                      }}
+                      erro={erros.endereco ?? null}
+                      maxLength={LIMITES_ENDERECO.logradouro}
+                    />
+                    <CamposEmLinha minimo={160}>
+                      <Campo
+                        rotulo="Número"
+                        placeholder="ou s/n"
+                        valor={estado.numeroEndereco}
+                        aoMudar={(numeroEndereco) => {
+                          mudar({ numeroEndereco });
+                          setErros((e) => ({ ...e, numeroEndereco: undefined }));
+                        }}
+                        erro={erros.numeroEndereco ?? null}
+                        maxLength={LIMITES_ENDERECO.numero}
+                      />
+                      <Campo
+                        rotulo="Bairro"
+                        valor={estado.bairro}
+                        aoMudar={(bairro) => {
+                          mudar({ bairro });
+                          setErros((e) => ({ ...e, bairro: undefined }));
+                        }}
+                        erro={erros.bairro ?? null}
+                        maxLength={LIMITES_ENDERECO.bairro}
+                      />
+                    </CamposEmLinha>
+                  </>
+                ) : (
+                  <Campo
+                    rotulo="Endereço completo"
+                    valor={estado.enderecoResumo}
+                    ajuda="Rua, número, bairro, cidade e UF."
+                    aoMudar={(enderecoResumo) => {
+                      mudar({ enderecoResumo });
+                      setErros((e) => ({ ...e, enderecoResumo: undefined }));
+                    }}
+                    erro={erros.enderecoResumo ?? null}
+                    maxLength={200}
+                  />
+                )}
               </View>
 
               {/* 2. Conta Bancária de Repasse */}

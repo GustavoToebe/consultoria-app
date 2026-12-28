@@ -2,6 +2,7 @@ package br.com.treinos.api.auth;
 
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
+import br.com.treinos.api.termos.Termos;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -262,11 +263,11 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
         pedir(outro);
         String codigo = ApiDeTeste.codigoDoCadastro(ApiDeTeste.aguardarMensagemDeCadastro(outro, antes));
         mvc.perform(post("/auth/cadastro-treinador/confirmar").contentType(MediaType.APPLICATION_JSON)
-                        .content(api.paraJson(Map.of("codigo", codigo, "senha", "1234567"))))
+                        .content(api.paraJson(Map.of("codigo", codigo, "senha", "1234567", "aceitouTermos", true, "versaoTermos", Termos.VERSAO))))
                 .andExpect(status().isBadRequest());
         mvc.perform(post("/auth/cadastro-treinador/confirmar").header("X-Treinos-Cliente", "nativo")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(api.paraJson(Map.of("codigo", codigo, "senha", ApiDeTeste.SENHA))))
+                        .content(api.paraJson(Map.of("codigo", codigo, "senha", ApiDeTeste.SENHA, "aceitouTermos", true, "versaoTermos", Termos.VERSAO))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken").isNotEmpty());
     }

@@ -86,6 +86,8 @@ public final class AsaasFalsa implements AutoCloseable {
     private final AtomicInteger webhooksQueFalham = new AtomicInteger();
     private final AtomicInteger statusQueFalham = new AtomicInteger();
     private volatile java.util.function.Consumer<String> aoCriarPagamento;
+    private volatile boolean chaveRecusada;
+    private volatile boolean exclusaoRecusada;
 
     public AsaasFalsa() {
         try {
@@ -119,6 +121,20 @@ public final class AsaasFalsa implements AutoCloseable {
         webhooksQueFalham.set(0);
         statusQueFalham.set(0);
         aoCriarPagamento = null;
+        chaveRecusada = false;
+        exclusaoRecusada = false;
+    }
+
+    /** Consultar ou apagar uma cobrança responde 401, como com a chave não aceita. */
+    public AsaasFalsa recusarChave(boolean recusar) {
+        this.chaveRecusada = recusar;
+        return this;
+    }
+
+    /** Apagar uma cobrança responde 400, mesmo com a consulta dizendo que ela está em aberto. */
+    public AsaasFalsa recusarExclusoes(boolean recusar) {
+        this.exclusaoRecusada = recusar;
+        return this;
     }
 
     /** Host da invoiceUrl devolvida (padrão: o do sandbox); serve para provar que a API recusa host de fora do Asaas. */
@@ -272,7 +288,9 @@ public final class AsaasFalsa implements AutoCloseable {
                 return;
             }
 
-            if ("POST".equals(metodo) && "/accounts".equals(caminho)) {
+            if (chaveRecusada && caminho.startsWith("/payments/")) {
+                responder(troca, 401, "{\"errors\":[{\"description\":\"unauthorized\"}]}");
+            } else if ("POST".equals(metodo) && "/accounts".equals(caminho)) {
                 tratarCriarSubconta(troca, accessToken, corpo, problemas);
             } else if ("GET".equals(metodo) && "/myAccount/status".equals(caminho)) {
                 tratarStatus(troca);
@@ -471,6 +489,10 @@ public final class AsaasFalsa implements AutoCloseable {
         PagamentoFake p = pagamentos.get(id);
         if (p == null) {
             responder(troca, 404, "{\"errors\":[{\"description\":\"not found\"}]}");
+            return;
+        }
+        if (exclusaoRecusada) {
+            responder(troca, 400, "{\"errors\":[{\"description\":\"recusada\"}]}");
             return;
         }
         if ("RECEIVED".equals(p.status) || "CONFIRMED".equals(p.status) || "RECEIVED_IN_CASH".equals(p.status)) {

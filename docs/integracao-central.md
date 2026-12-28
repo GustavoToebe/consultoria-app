@@ -240,9 +240,10 @@ fechado por `TREINOS_CADASTRO_ABERTO=false`: nada disto foi ligado.
   existe mesmo se o primeiro aviso se perdeu. O operador reenvia pela tela "Logs" da Central: `POST /integracao/v1/instancias/{idExterno}/teste/reenviar` (contrato 5.7; `202`; `404
   TESTE_SEM_FALHA`, `409 TESTE_JA_VINCULADO`), com o corpo remontado **sem documento nem endereço** (apagados na falha; dos opcionais vai só o `whatsapp`, o telefone do fundador), auditado como
   `TESTE_GRATIS_REENVIADO`. `LimpezaDaSaidaDaCentral` apaga por dia os `ENTREGUE` e `FALHOU` com 90 dias; `PENDENTE` nunca.
-- **Termos**: o cadastro de hoje não tem passo de aceite (o aceite dos termos é depois do login). `termosVersao` é `Termos.VERSAO` e
-  `termosAceitosEm` é o instante do cadastro (um só ponto para trocar: `TesteGratisNoCadastro.termosAceitosEm`). **Decisão aberta antes de
-  abrir o cadastro em produção**: pôr o aceite no cadastro ou informar a Central de que o campo é o do cadastro.
+- **Termos** (28/12/2026): a confirmação do cadastro exige a caixa de aceite do termo de uso e do aviso de privacidade (`aceitouTermos`),
+  com a versão lida (`versaoTermos`; diferente da vigente é 409 `TERMOS_DESATUALIZADOS`), e grava o `aceite_termo` na mesma transação. `termosVersao` é `Termos.VERSAO` e `termosAceitosEm` é o instante desse aceite, que é
+  também o `cadastradoEm` (o contrato só recusa aceite posterior ao cadastro). No reenvio, versão e instante saem do
+  `aceite_termo` do fundador; conta sem aceite do cadastro vai com a versão vigente e o instante do pedido original.
 - Testes: `TesteGratisNoCadastroIntegrationTest` (Central de mentira com HMAC: v0 e pedido, atomicidade, 201, 200 de repetição, 503 e 401
   com a mesma chave e nonce novo, `testeJaUsado`, adoção anterior pelo PUT, `SLUG_EM_USO` com sufixo e esgotado, 4xx terminais, tentativas
   esgotadas, reserva vencida que volta à fila, resposta tardia que não regrava pedido encerrado, falha nossa contada, limite de 10 alunos, corpo

@@ -4,6 +4,7 @@ import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
 import br.com.treinos.api.integracao.HmacAssinatura;
 import br.com.treinos.api.integracao.IntegracaoFiltro;
+import br.com.treinos.api.termos.Termos;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -141,7 +142,7 @@ class CadastroEProvisionamentoIntegrationTest extends AbstractIntegrationTest {
     private MvcResult confirmar(String codigo) throws Exception {
         return mvc.perform(post("/auth/cadastro-treinador/confirmar").header("X-Treinos-Cliente", "nativo")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(json.writeValueAsString(Map.of("codigo", codigo, "senha", ApiDeTeste.SENHA)))).andReturn();
+                .content(json.writeValueAsString(Map.of("codigo", codigo, "senha", ApiDeTeste.SENHA, "aceitouTermos", true, "versaoTermos", Termos.VERSAO)))).andReturn();
     }
 
     // ---- provisionamento assinado (contrato v1) ----

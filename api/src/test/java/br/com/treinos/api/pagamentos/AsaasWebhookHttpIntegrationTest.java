@@ -116,6 +116,10 @@ class AsaasWebhookHttpIntegrationTest extends AbstractIntegrationTest {
         m.put("telefone", "41999990000");
         m.put("cep", "80010000");
         m.put("enderecoResumo", "Rua XV de Novembro, 100 - Centro");
+        m.put("endereco", "Rua Fictícia");
+        m.put("numeroEndereco", "100");
+        m.put("bairro", "Bairro Fictício");
+        m.put("dataNascimento", "1985-03-10");
         m.put("rendaMensalCentavos", 1200000L);
         m.put("bancoCodigo", "341");
         m.put("bancoNome", "Itaú");

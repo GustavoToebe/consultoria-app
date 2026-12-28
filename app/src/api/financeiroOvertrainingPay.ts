@@ -63,6 +63,8 @@ export interface OvertrainingPayConfigResponse {
   versao: number | null;
 }
 
+export type TipoDeEmpresa = 'MEI' | 'LIMITED' | 'INDIVIDUAL' | 'ASSOCIATION';
+
 export interface OvertrainingPayConfigRequest {
   tipoPessoa: TipoPessoaTitular;
   /** Só de escrita: omitido quando o documento já está salvo e não foi alterado. */
@@ -71,7 +73,15 @@ export interface OvertrainingPayConfigRequest {
   emailFinanceiro: string;
   telefone?: string | null;
   cep: string;
-  enderecoResumo: string;
+  /** Na alteração: o endereço numa linha só, para a tela. */
+  enderecoResumo?: string;
+  /** Só na criação da conta, com o `dataNascimento` (PF) ou o `tipoEmpresa` (PJ): vão ao provedor. */
+  endereco?: string;
+  numeroEndereco?: string;
+  bairro?: string;
+  /** ISO `AAAA-MM-DD`. */
+  dataNascimento?: string;
+  tipoEmpresa?: TipoDeEmpresa;
   rendaMensalCentavos: number;
   bancoCodigo: string;
   bancoNome: string;

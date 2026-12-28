@@ -4,6 +4,7 @@ import {
 
 import { documentoParaEnviar, mascaraDoDocumento } from './assinatura';
 import { enderecoComCep } from './cadastroDoAluno';
+import { primeiroNome } from './inscricoes';
 import { erroDoTelefonePais } from './telefone';
 import { DICA_DE_SPAM } from './dicaDeSpam';
 
@@ -170,12 +171,31 @@ export const TEXTO_JA_USOU_O_TESTE = 'Já usou o teste antes? Fale com a gente.'
 export const TITULO_TESTE_JA_USADO = 'Você já usou seu teste grátis';
 export const TEXTO_TESTE_JA_USADO = 'Fale com a gente para continuar.';
 
-/** Validade do link do e-mail (D7 do plano). */
-export const HORAS_DO_LINK = 48;
+/** O prazo do link como a API o configura (`cadastroValidadeHoras`); `null` sem a configuração: a tela não inventa número. */
+const prazoDoLink = (horas?: number) => (horas ? `${horas} ${horas === 1 ? 'hora' : 'horas'}` : null);
 
 /** Texto do pedido enviado: o mesmo para qualquer e-mail (a tela nunca diz se ele já tem conta). */
-export function textoDoEnvio(email: string): string {
-  return `Enviamos um link para ${email.trim()}. Ele vale por ${HORAS_DO_LINK} horas. Abra o link para criar sua senha e entrar.`;
+export function textoDoEnvio(email: string, validadeHoras?: number): string {
+  const prazo = prazoDoLink(validadeHoras);
+  return `Enviamos um link para ${email.trim()}.${prazo ? ` Ele vale por ${prazo}.` : ''} Abra o link para criar sua senha e entrar.`;
+}
+
+/** Corpo da tela de link inválido (o título já diz "Link inválido ou vencido", o mesmo texto da API). */
+export function textoDoLinkInvalido(validadeHoras?: number): string {
+  const prazo = prazoDoLink(validadeHoras);
+  return `${prazo ? `O link vale por ${prazo} e só` : 'Só'} o mais recente funciona. Faça o cadastro de novo para receber outro.`;
+}
+
+/** A caixa da confirmação, que nasce desmarcada (a API também a exige: `aceitouTermos`). */
+export const TEXTO_DO_ACEITE = 'Li e aceito os Termos de uso e a Política de privacidade';
+export const FALTA_O_ACEITE = 'Marque que você leu e aceita o Termo de uso e a Política de privacidade.';
+
+export const TERMOS_NAO_CARREGADOS = 'Os termos ainda não carregaram. Confira a internet e tente de novo.';
+
+/** Saudação da confirmação: só a primeira palavra do nome; com dígito, `/`, `:` ou `@` nela, sai sem o nome. */
+export function saudacaoDoCadastro(nome: string): string {
+  const primeiro = primeiroNome(nome);
+  return primeiro && !/[\d/:@]/.test(primeiro) ? `Olá, ${primeiro}` : 'Olá';
 }
 
 export const TEXTO_NAO_CHEGOU = DICA_DE_SPAM;
@@ -195,8 +215,6 @@ export const CONTATOS_DO_CADASTRO = [
   { rotulo: 'Falar com o Gustavo', link: linkDaDemonstracao(WHATSAPP_DA_EQUIPE) },
   { rotulo: 'Falar com o Saraiva', link: linkDaDemonstracao('5516994388112') },
 ] as const;
-/** Corpo da tela de link inválido (o título já diz "Link inválido ou vencido", o mesmo texto da API). */
-export const TEXTO_LINK_INVALIDO = 'O link vale por 48 horas e só o mais recente funciona. Faça o cadastro de novo para receber outro.';
 export const TEXTO_SEM_INTERNET = 'Sem conexão. Confira a internet e tente de novo.';
 
 function statusDe(erro: unknown): number | null {
@@ -212,14 +230,16 @@ export function textoFixoDoPedido(erro: unknown): string | null {
 
 /**
  * Como a tela de confirmação trata a falha: `link-invalido` (qualquer 404: código inexistente, vencido, usado ou de
- * e-mail que já tem conta dão a mesma resposta), `convite-da-contratacao` (409: o e-mail tem contratação pela Central) ou
+ * e-mail que já tem conta dão a mesma resposta), `convite-da-contratacao` (409: o e-mail tem contratação pela Central),
+ * `termos-desatualizados` (409: a versão enviada não é a vigente; a pessoa lê e marca de novo) ou
  * `formulario` (senha recusada, limite, rede: fica no formulário).
  */
-export type FalhaDaConfirmacao = 'link-invalido' | 'convite-da-contratacao' | 'formulario';
+export type FalhaDaConfirmacao = 'link-invalido' | 'convite-da-contratacao' | 'termos-desatualizados' | 'formulario';
 
 export function falhaDaConfirmacao(erro: unknown): FalhaDaConfirmacao {
   const codigo = codigoApi(erro);
   if (codigo === 'CADASTRO_LINK_INVALIDO' || statusDe(erro) === 404) return 'link-invalido';
   if (codigo === 'CADASTRO_CONVITE_DA_CONTRATACAO') return 'convite-da-contratacao';
+  if (codigo === 'TERMOS_DESATUALIZADOS') return 'termos-desatualizados';
   return 'formulario';
 }

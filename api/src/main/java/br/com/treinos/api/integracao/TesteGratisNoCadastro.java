@@ -85,7 +85,9 @@ public class TesteGratisNoCadastro {
         contas.gravarDireitos(new DireitosLocais(consultoriaId, null, 0, "TRIAL", true, null, ultimoDia, PLANO_CODIGO, PLANO_NOME,
                 Map.of(RecursosDoApp.LIMITE_ALUNOS_ATIVOS, LIMITE_DE_ALUNOS, RecursosDoApp.LIMITE_MEMBROS_EQUIPE, LIMITE_DA_EQUIPE),
                 RecursosDoApp.FUNCIONALIDADES, cadastradoEm));
+        // A conta só nasce com o aceite marcado na confirmação: o instante do cadastro é o do aceite.
         repositorio.inserirSaida(consultoriaId, TIPO, corpo(consultoriaId, consultoria, adminNome, adminEmail, cadastradoEm,
+                new IntegracaoRepositorio.Aceite(Termos.VERSAO, cadastradoEm),
                 cobranca == null ? null : cobranca.whatsapp(), cobranca), consultoria.slug());
     }
 
@@ -109,14 +111,19 @@ public class TesteGratisNoCadastro {
         }
         var consultoria = repositorio.consultoria(consultoriaId).orElseThrow();
         var fundador = repositorio.fundador(consultoriaId).orElseThrow();
+        Instant cadastradoEm = criadoEm.truncatedTo(ChronoUnit.SECONDS);
+        // Vale o que foi aceito no cadastro (versão e instante de aceite_termo), não a versão vigente. A folga cobre o
+        // criado_em do banco, que é o início da transação. Sem aceite do cadastro (conta anterior a ele): a vigente, no cadastro.
+        var aceite = repositorio.aceiteDoFundador(consultoriaId, criadoEm.plus(1, ChronoUnit.MINUTES))
+                .orElseGet(() -> new IntegracaoRepositorio.Aceite(Termos.VERSAO, cadastradoEm));
         repositorio.reabrirSaida(consultoriaId, TIPO, corpo(consultoriaId, consultoria, fundador.nome(), fundador.email(),
-                criadoEm.truncatedTo(ChronoUnit.SECONDS), fundador.telefone(), null), consultoria.slug());
+                cadastradoEm, aceite, fundador.telefone(), null), consultoria.slug());
         auditoria.registrarDoSistema(consultoriaId, "TESTE_GRATIS_REENVIADO", "CONSULTORIA", consultoriaId,
                 "Central pediu o reenvio do registro do teste grátis.");
     }
 
     private String corpo(UUID consultoriaId, IntegracaoRepositorio.ConsultoriaResumo consultoria, String adminNome, String adminEmail,
-                         Instant cadastradoEm, String whatsapp, DadosDeCobranca cobranca) {
+                         Instant cadastradoEm, IntegracaoRepositorio.Aceite aceite, String whatsapp, DadosDeCobranca cobranca) {
         // O corpo do 6.8 e nada além dele. A ordem e os instantes ficam congelados aqui: a repetição sai idêntica.
         Map<String, Object> corpo = new LinkedHashMap<>();
         corpo.put("idExterno", consultoriaId.toString());
@@ -125,8 +132,8 @@ public class TesteGratisNoCadastro {
         corpo.put("nomeInstancia", consultoria.nome());
         corpo.put("slugInstancia", consultoria.slug());
         corpo.put("cadastradoEm", cadastradoEm.toString());
-        corpo.put("termosVersao", termosVersao());
-        corpo.put("termosAceitosEm", termosAceitosEm(cadastradoEm).toString());
+        corpo.put("termosVersao", aceite.versao());
+        corpo.put("termosAceitosEm", aceite.em().toString());
         if (whatsapp != null) {
             corpo.put("whatsapp", whatsapp);
         }
@@ -145,20 +152,5 @@ public class TesteGratisNoCadastro {
             corpo.put("uf", cobranca.uf());
         }
         return json.writeValueAsString(corpo);
-    }
-
-    /** A versão dos termos que valia no cadastro. */
-    static String termosVersao() {
-        return Termos.VERSAO;
-    }
-
-    /**
-     * Quando os termos foram aceitos. PENDENTE DE DECISÃO: o cadastro de hoje não tem passo de aceite (o aceite só existe depois do
-     * login, {@code POST /termos/aceite}), então enquanto isso o instante enviado é o do próprio cadastro. Antes de abrir o cadastro
-     * em produção, ou o aceite entra no cadastro (e este método passa a ler o instante real) ou a Central é informada de que o
-     * campo é o do cadastro. Um só ponto para trocar.
-     */
-    static Instant termosAceitosEm(Instant cadastradoEm) {
-        return cadastradoEm;
     }
 }

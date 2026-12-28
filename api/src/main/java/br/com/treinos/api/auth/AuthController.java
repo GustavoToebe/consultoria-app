@@ -5,6 +5,7 @@ import br.com.plataforma.comum.web.UnauthorizedException;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.auth.dto.CadastroTreinadorRequest;
 import br.com.treinos.api.auth.dto.ConfirmarCadastroRequest;
+import br.com.treinos.api.auth.dto.ConsultarCadastroRequest;
 import br.com.treinos.api.auth.dto.EscolhaDeContaDtos.EscolhaResponse;
 import br.com.treinos.api.auth.dto.EscolhaDeContaDtos.EscolherRequest;
 import br.com.treinos.api.auth.dto.EsqueciSenhaRequest;
@@ -35,7 +36,7 @@ import org.springframework.web.bind.annotation.RestController;
  * {@code X-Treinos-Cliente: nativo}) recebe no corpo. O limite de tentativas do login é do módulo de autenticação (roda
  * antes do BCrypt); cadastro e refresh têm o limite por IP do app ({@link LimiteTentativas}). Login, cadastro e
  * "esqueci a senha" começam pela verificação humana ({@link VerificacaoHumana}), antes de tudo o mais; o refresh não. O cadastro
- * de treinador é pedido + confirmação pelo link do e-mail ({@link CadastroTreinadorService}); fechado, as duas rotas dão 404. O aluno
+ * de treinador é pedido + confirmação pelo link do e-mail ({@link CadastroTreinadorService}); fechado, as três rotas dão 404. O aluno
  * também entra pelo código de 6 dígitos no e-mail ({@link OtpAlunoService}): pedido com verificação humana e limite por IP, que avisa
  * na hora se o e-mail não tem acesso ou passou dos limites (05/12), e verificação com o limite de login do módulo (429 {@code LOGIN_LIMITADO}).
  */
@@ -171,6 +172,21 @@ public class AuthController {
         return ResponseEntity.accepted().body(ACEITO);
     }
 
+    /** O que a tela do link mostra antes de criar a conta. */
+    public record CadastroDoLink(String nome) {
+        @Override
+        public String toString() {
+            return "CadastroDoLink[***]";
+        }
+    }
+
+    @PostMapping("/cadastro-treinador/consultar")
+    public CadastroDoLink consultarCadastro(@RequestBody @Valid ConsultarCadastroRequest request, HttpServletRequest http) {
+        exigirCadastroAberto();
+        limite.consultaDeCadastro(http.getRemoteAddr());
+        return new CadastroDoLink(cadastroTreinador.nomeDoPedido(request.codigo()));
+    }
+
     /** Abre a sessão como o cadastro direto abria. Sem verificação humana: quem tem o link já provou o e-mail. */
     @PostMapping("/cadastro-treinador/confirmar")
     public LoginResponse confirmarCadastro(@RequestBody @Valid ConfirmarCadastroRequest request,
@@ -178,7 +194,7 @@ public class AuthController {
         exigirCadastroAberto();
         limite.confirmacaoDeCadastro(http.getRemoteAddr());
         DestinoCliente cliente = DestinoCliente.de(http);
-        return sessaoHttp.responder(cadastroTreinador.confirmar(request.codigo(), request.senha()), cliente, resposta);
+        return sessaoHttp.responder(cadastroTreinador.confirmar(request.codigo(), request.senha(), request.versaoTermos()), cliente, resposta);
     }
 
     private void exigirCadastroAberto() {

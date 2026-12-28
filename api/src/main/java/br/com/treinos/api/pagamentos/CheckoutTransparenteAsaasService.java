@@ -30,6 +30,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.net.URI;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -47,6 +48,7 @@ import java.util.UUID;
 public class CheckoutTransparenteAsaasService {
 
     private static final Logger log = LoggerFactory.getLogger(CheckoutTransparenteAsaasService.class);
+    private static final DateTimeFormatter MES = DateTimeFormatter.ofPattern("MM/yyyy");
     private static final Set<String> HOSTS_DA_FATURA = Set.of("www.asaas.com", "sandbox.asaas.com");
     // Cobranças que o Asaas ainda aceita pagar; o resto (paga, em análise, estornada, apagada) não é reaproveitado.
     private static final Set<String> REAPROVEITAVEIS = Set.of("PENDING", "OVERDUE");
@@ -163,6 +165,10 @@ public class CheckoutTransparenteAsaasService {
                 throw new ConflictException("O Overtraining Pay não está habilitado nas formas de recebimento.",
                         "OVERTRAINING_PAY_INDISPONIVEL");
             }
+            if (fila.temDaCobranca(consultoriaId, cobrancaId)) {
+                throw new ConflictException("Um pagamento anterior desta cobrança ainda está sendo encerrado. Tente de novo "
+                        + "em alguns minutos.", "CANCELAMENTO_EM_ANDAMENTO");
+            }
 
             String customerIdExistente = clientesAsaas.findByAlunoIdAndSubcontaId(alunoId, subconta.getId())
                     .map(ClienteAsaasAluno::getAsaasCustomerId)
@@ -182,15 +188,20 @@ public class CheckoutTransparenteAsaasService {
             DireitosLocais direitos = contasLocais.direitos(consultoriaId).orElse(null);
             ResultadoSplit split = calculadorDeSplit.calcular(c.getValorCentavos(), subconta.getWalletId(), direitos);
 
-            String descricao = textoOuNull(c.getDescricao()) != null
-                    ? c.getDescricao().strip()
-                    : (c.getCompetencia() != null ? "Mensalidade " + c.getCompetencia() : "Cobrança Overtraining");
-
             return new ContextoCheckout(consultoriaId, alunoId, subconta.getId(), subconta.getWalletId(), apiKey,
                     customerIdExistente, c.getAsaasCobrancaId(), nomePagador, cpfDigitos, emailPagador,
                     c.getValorCentavos(),
-                    c.getVencimento(), descricao, split);
+                    c.getVencimento(), descricaoParaOProvedor(c), split);
         });
+    }
+
+    /** Rótulo fixo e mês: o texto livre do treinador (pode ter dado pessoal ou de saúde) nunca vai ao provedor. */
+    private static String descricaoParaOProvedor(CobrancaAluno c) {
+        boolean mensalidade = c.getTipo() == CobrancaAluno.Tipo.MENSALIDADE;
+        String rotulo = Respostas.doContrato(c) ? "Contrato"
+                : c.getTipo() == CobrancaAluno.Tipo.AVULSA ? "Cobrança avulsa"
+                : c.getTipo() == CobrancaAluno.Tipo.RENEGOCIACAO ? "Renegociação" : "Mensalidade";
+        return rotulo + " (" + MES.format(mensalidade ? c.getCompetencia() : c.getVencimento()) + ")";
     }
 
     private String obterOuCriarCliente(ContextoCheckout ctx) {
@@ -242,23 +253,32 @@ public class CheckoutTransparenteAsaasService {
         AsaasCliente.CobrancaPixCriada criada = asaasCliente.criarCobrancaDoAluno(ctx.apiKey(),
                 new AsaasCliente.PedidoPixAsaas(customerId, ctx.valorCentavos(), vencimentoEfetivo,
                         ctx.descricao(), cobrancaId.toString(), ctx.walletIdSubconta(), ctx.split().splits()));
-        if (!registrarIdAsaas(cobrancaId, ctx, criada.paymentId())) {
+        if (!registrarIdAsaas(cobrancaId, ctx, criada.paymentId(), anteriorPagavel)) {
             return usarDaVencedora(ctx, cobrancaId, criada.paymentId());
-        }
-        if (anteriorPagavel) {
-            // A cobrança anterior (outro valor) continua pagável no Asaas: vai para a fila de cancelamento.
-            escrita.executeWithoutResult(st -> fila.enfileirar(ctx.consultoriaId(), cobrancaId, ctx.asaasCobrancaId()));
         }
         return criada;
     }
 
-    /** Compare-and-set: grava o id só se a linha segue ABERTA, com o valor usado e o id que o checkout viu. */
-    private boolean registrarIdAsaas(UUID cobrancaId, ContextoCheckout ctx, String paymentId) {
-        Integer linhas = escrita.execute(st -> ctx.asaasCobrancaId() == null
-                ? cobrancas.registrarPrimeiraCobrancaAsaas(cobrancaId, ctx.valorCentavos(), paymentId,
-                        CobrancaAluno.Situacao.ABERTA)
-                : cobrancas.trocarCobrancaAsaas(cobrancaId, ctx.valorCentavos(), ctx.asaasCobrancaId(), paymentId,
-                        CobrancaAluno.Situacao.ABERTA));
+    /**
+     * Compare-and-set: grava o id só se a subconta usada segue lá (travada, em série com a remoção), sem nada na fila para a
+     * cobrança, e a linha segue ABERTA, com o valor usado e o id que o checkout viu. A cobrança anterior ainda pagável (outro valor) entra na fila na mesma transação.
+     */
+    private boolean registrarIdAsaas(UUID cobrancaId, ContextoCheckout ctx, String paymentId, boolean anteriorPagavel) {
+        Integer linhas = escrita.execute(st -> {
+            if (subcontas.daConsultoriaParaAlterar().filter(s -> s.getId().equals(ctx.subcontaId())).isEmpty()
+                    || fila.temDaCobranca(ctx.consultoriaId(), cobrancaId)) {
+                return 0;
+            }
+            int gravadas = ctx.asaasCobrancaId() == null
+                    ? cobrancas.registrarPrimeiraCobrancaAsaas(cobrancaId, ctx.valorCentavos(), paymentId,
+                            CobrancaAluno.Situacao.ABERTA)
+                    : cobrancas.trocarCobrancaAsaas(cobrancaId, ctx.valorCentavos(), ctx.asaasCobrancaId(), paymentId,
+                            CobrancaAluno.Situacao.ABERTA);
+            if (gravadas > 0 && anteriorPagavel) {
+                fila.enfileirar(ctx.consultoriaId(), cobrancaId, ctx.asaasCobrancaId());
+            }
+            return gravadas;
+        });
         return linhas != null && linhas > 0;
     }
 

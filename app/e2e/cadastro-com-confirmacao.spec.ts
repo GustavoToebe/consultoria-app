@@ -9,7 +9,7 @@ import { CNPJ_FICTICIO, CPF_FICTICIO, preencherAteOEndereco, preencherConta, pre
  * painel. API simulada, só dados fictícios.
  */
 
-const ABERTO = { 'GET /publico/configuracao': { corpo: { verificacaoHumana: false, siteKey: '', cadastroAberto: true } } };
+const ABERTO = { 'GET /publico/configuracao': { corpo: { verificacaoHumana: false, siteKey: '', cadastroAberto: true, cadastroValidadeHoras: 72 } } };
 
 const CRIAR = 'Criar conta';
 const continuar = (page: Page) => page.getByRole('button', { name: 'Continuar' }).click();
@@ -49,7 +49,7 @@ for (const largura of [390, 1280]) {
       await expect(page.getByRole('heading', { level: 1, name: 'Confira seu e-mail' })).toBeVisible();
       const textoNovo = await page.getByText(/Enviamos um link para/).innerText();
       expect(textoNovo).toContain('nova@exemplo.test');
-      expect(textoNovo).toContain('48 horas');
+      expect(textoNovo).toContain('72 horas');
       await expect(page.getByText('Não achou? Veja também a caixa de spam ou lixo eletrônico.')).toBeVisible();
       await page.screenshot({ path: testInfo.outputPath(`cadastro-enviado-${largura}.png`), fullPage: true });
 
@@ -187,6 +187,7 @@ for (const largura of [390, 1280]) {
     test('a confirmação lê o código do fragmento, limpa o endereço, cria a senha e entra no painel', async ({ page }, testInfo) => {
       const { pedidos, errosDaPagina } = await simularApi(page, {
         ...(await sessao(page, TREINADOR)),
+        ...ABERTO,
         // Abre anônimo (refresh recusado); a sessão chega na resposta da confirmação.
         'POST /auth/refresh': erroApi(401, 'Sessão expirada.'),
         ...rotasDoCadastroDeTreinador(),
@@ -194,6 +195,9 @@ for (const largura of [390, 1280]) {
       await page.goto(`/cadastro-confirmar#codigo=${CODIGO_DE_CADASTRO_VALIDO}`);
       await expect(page.getByRole('heading', { level: 1, name: 'Criar sua senha' })).toBeVisible();
       await expect.poll(() => page.url()).not.toContain('#codigo');
+      await expect(page.getByText('Olá, Pessoa', { exact: true })).toBeVisible();
+      const aceite = page.getByRole('checkbox', { name: 'Li e aceito os Termos de uso e a Política de privacidade' });
+      await expect(aceite).not.toBeChecked();
 
       const criar = page.getByRole('button', { name: 'Criar minha conta' });
       await page.getByLabel('Crie uma senha').fill('senha-ficticia-1');
@@ -206,20 +210,57 @@ for (const largura of [390, 1280]) {
 
       await page.getByLabel('Confirmar senha').fill('senha-ficticia-1');
       await criar.click();
+      await expect(page.getByText('Marque que você leu e aceita o Termo de uso e a Política de privacidade.').first()).toBeVisible();
+      await expect(aceite).toBeFocused();
+      expect(pedidos.filter((p) => p.caminho === '/auth/cadastro-treinador/confirmar')).toHaveLength(0);
+      await page.screenshot({ path: testInfo.outputPath(`confirmar-sem-aceite-${largura}.png`), fullPage: true });
+
+      await aceite.click();
+      await criar.click();
       await expect(page).toHaveURL(/\/treinador$/);
       const corpo = pedidos.find((p) => p.caminho === '/auth/cadastro-treinador/confirmar')?.corpo as Record<string, unknown>;
-      expect(corpo).toEqual({ codigo: CODIGO_DE_CADASTRO_VALIDO, senha: 'senha-ficticia-1' });
+      expect(corpo).toEqual({ codigo: CODIGO_DE_CADASTRO_VALIDO, senha: 'senha-ficticia-1', aceitouTermos: true, versaoTermos: '2026-01-01' });
+      expect(errosDaPagina).toEqual([]);
+    });
+
+    test('termos atualizados: a caixa desmarca, a versão é relida e o novo envio a leva', async ({ page }, testInfo) => {
+      let versao = '2026-01-01';
+      const { pedidos, errosDaPagina } = await simularApi(page, {
+        ...ABERTO,
+        'POST /auth/refresh': erroApi(401, 'Sessão expirada.'),
+        ...rotasDoCadastroDeTreinador(),
+        'GET /publico/termos': (_p, route) => json(route, { versao, rascunho: false, documentos: [] }),
+        'POST /auth/cadastro-treinador/confirmar': (_p, route) => {
+          versao = '2026-02-02';
+          const e = erroApi(409, 'Os termos foram atualizados. Leia a versão nova antes de aceitar.', 'TERMOS_DESATUALIZADOS');
+          return json(route, e.corpo, e.status);
+        },
+      });
+      const envios = () => pedidos.filter((p) => p.caminho === '/auth/cadastro-treinador/confirmar').map((p) => p.corpo as Record<string, unknown>);
+      await page.goto(`/cadastro-confirmar#codigo=${CODIGO_DE_CADASTRO_VALIDO}`);
+      await page.getByLabel('Crie uma senha').fill('senha-ficticia-1');
+      await page.getByLabel('Confirmar senha').fill('senha-ficticia-1');
+      const aceite = page.getByRole('checkbox', { name: 'Li e aceito os Termos de uso e a Política de privacidade' });
+      await aceite.click();
+      const relida = page.waitForResponse((r) => r.url().endsWith('/publico/termos') && r.request().method() === 'GET' && versao === '2026-02-02');
+      await page.getByRole('button', { name: 'Criar minha conta' }).click();
+      await relida;
+      await expect(page.getByText('Os termos foram atualizados. Leia a versão nova antes de aceitar.').first()).toBeVisible();
+      await expect(aceite).not.toBeChecked();
+      await expect(page.getByLabel('Crie uma senha')).toHaveValue('senha-ficticia-1');
+      await page.screenshot({ path: testInfo.outputPath(`confirmar-termos-atualizados-${largura}.png`), fullPage: true });
+
+      await aceite.click();
+      await page.getByRole('button', { name: 'Criar minha conta' }).click();
+      await expect.poll(() => envios().map((c) => c.versaoTermos)).toEqual(['2026-01-01', '2026-02-02']);
       expect(errosDaPagina).toEqual([]);
     });
 
     test('código inválido e link sem código mostram o erro genérico com "Fazer o cadastro de novo"', async ({ page }, testInfo) => {
       const { errosDaPagina } = await simularApi(page, { ...ABERTO, ...rotasDoCadastroDeTreinador() });
       await page.goto('/cadastro-confirmar#codigo=codigo-que-nao-existe');
-      await page.getByLabel('Crie uma senha').fill('senha-ficticia-1');
-      await page.getByLabel('Confirmar senha').fill('senha-ficticia-1');
-      await page.getByRole('button', { name: 'Criar minha conta' }).click();
       await expect(page.getByRole('heading', { level: 1, name: 'Link inválido ou vencido' })).toBeVisible();
-      await expect(page.getByText('O link vale por 48 horas e só o mais recente funciona. Faça o cadastro de novo para receber outro.')).toBeVisible();
+      await expect(page.getByText('O link vale por 72 horas e só o mais recente funciona. Faça o cadastro de novo para receber outro.')).toBeVisible();
       await page.screenshot({ path: testInfo.outputPath(`confirmar-link-invalido-${largura}.png`), fullPage: true });
       await page.getByRole('button', { name: 'Fazer o cadastro de novo' }).click();
       await expect(page).toHaveURL(/\/cadastro$/);
@@ -288,6 +329,7 @@ test.describe('tema escuro (capturas)', () => {
       await page.screenshot({ path: testInfo.outputPath(`cadastro-enviado-escuro-${largura}.png`), fullPage: true });
       await page.goto(`/cadastro-confirmar#codigo=${CODIGO_DE_CADASTRO_VALIDO}`);
       await expect(page.getByRole('heading', { level: 1, name: 'Criar sua senha' })).toBeVisible();
+      await expect(page.getByText('Olá, Pessoa', { exact: true })).toBeVisible();
       await page.screenshot({ path: testInfo.outputPath(`confirmar-escuro-${largura}.png`), fullPage: true });
     });
   }

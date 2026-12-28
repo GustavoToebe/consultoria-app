@@ -6,8 +6,10 @@ import type {
   SituacaoCobrancaTeste,
   SituacaoHomologacao,
   TipoContaRepasse,
+  TipoDeEmpresa,
   TipoPessoaTitular,
 } from '../api/financeiroOvertrainingPay';
+import { dataDaTelaNaFaixa } from './datasValidas';
 import type { TomDoSelo } from './financeiro';
 
 /**
@@ -51,6 +53,13 @@ export const OPCOES_TIPO_CONTA: readonly { valor: TipoContaRepasse; rotulo: stri
   { valor: 'CORRENTE', rotulo: 'Conta corrente' },
   { valor: 'POUPANCA', rotulo: 'Poupança' },
   { valor: 'PAGAMENTO', rotulo: 'Conta de pagamento' },
+];
+
+export const OPCOES_TIPO_EMPRESA: readonly { valor: TipoDeEmpresa; rotulo: string }[] = [
+  { valor: 'MEI', rotulo: 'MEI' },
+  { valor: 'LIMITED', rotulo: 'Limitada' },
+  { valor: 'INDIVIDUAL', rotulo: 'Individual' },
+  { valor: 'ASSOCIATION', rotulo: 'Associação' },
 ];
 
 export interface SeloHomologacao {
@@ -208,6 +217,12 @@ export interface EstadoFormularioOvertrainingPay {
   telefone: string;
   cep: string;
   enderecoResumo: string;
+  /** Os cinco a seguir só existem na criação (`versao` nula); a API não os devolve. */
+  endereco: string;
+  numeroEndereco: string;
+  bairro: string;
+  dataNascimento: string;
+  tipoEmpresa: TipoDeEmpresa | '';
   rendaMensalCentavos: number | null;
   bancoSelecionado: string;
   bancoCodigoCustom: string;
@@ -228,6 +243,11 @@ export type CampoOvertrainingPay =
   | 'telefone'
   | 'cep'
   | 'enderecoResumo'
+  | 'endereco'
+  | 'numeroEndereco'
+  | 'bairro'
+  | 'dataNascimento'
+  | 'tipoEmpresa'
   | 'rendaMensalCentavos'
   | 'bancoCodigo'
   | 'bancoNome'
@@ -248,6 +268,11 @@ export function estadoInicialOvertrainingPay(dados: OvertrainingPayConfigRespons
     telefone: '',
     cep: dados?.cep ? formatarCep(dados.cep) : '',
     enderecoResumo: dados?.enderecoResumo ?? '',
+    endereco: '',
+    numeroEndereco: '',
+    bairro: '',
+    dataNascimento: '',
+    tipoEmpresa: '',
     rendaMensalCentavos: dados?.rendaMensalCentavos ?? null,
     bancoSelecionado: banco ? banco.codigo : temBancoSalvo ? CODIGO_OUTRO_BANCO : '260',
     bancoCodigoCustom: !banco && dados?.bancoCodigo ? dados.bancoCodigo : '',
@@ -268,6 +293,7 @@ export type ResultadoValidacaoOvertrainingPay =
 
 export function validarFormularioOvertrainingPay(e: EstadoFormularioOvertrainingPay): ResultadoValidacaoOvertrainingPay {
   const erros: ErrosOvertrainingPay = {};
+  const criando = e.versao === null;
 
   // 1. Documento (CPF ou CNPJ) — write-only quando já salvo e campo em branco
   const docLimpo = e.documento.trim();
@@ -294,21 +320,38 @@ export function validarFormularioOvertrainingPay(e: EstadoFormularioOvertraining
   if (!emailFinanceiro) erros.emailFinanceiro = 'Informe o e-mail financeiro.';
   else if (!emailValido(emailFinanceiro)) erros.emailFinanceiro = 'Informe um e-mail válido.';
 
-  // 4. Telefone (opcional se já salvo ou em branco, mas se preenchido deve ser válido)
+  // 4. Telefone (obrigatório na criação; depois, em branco mantém o salvo)
   const telLimpo = e.telefone.trim();
   let telefoneNormalizado: string | null | undefined;
   if (telLimpo) {
     if (!telefoneValido(telLimpo)) erros.telefone = 'Informe um telefone com DDD, como (45) 99999-8888.';
     else telefoneNormalizado = telLimpo.replace(/\D/g, '');
+  } else if (criando) {
+    erros.telefone = 'Informe o celular com DDD.';
   }
 
   // 5. CEP
   const cepDigitos = e.cep.replace(/\D/g, '');
   if (cepDigitos.length !== 8) erros.cep = 'Informe um CEP válido com 8 dígitos.';
 
-  // 6. Endereço
+  // 6. Endereço (e, na criação, a data de nascimento ou o tipo da empresa): o provedor exige, nada é preenchido por padrão
   const enderecoResumo = e.enderecoResumo.trim();
-  if (enderecoResumo.length < 3) erros.enderecoResumo = 'Informe o endereço do titular.';
+  const endereco = e.endereco.trim();
+  const numeroEndereco = e.numeroEndereco.trim();
+  const bairro = e.bairro.trim();
+  let dataNascimento: string | undefined;
+  if (criando) {
+    if (endereco.length < 3) erros.endereco = 'Informe a rua ou avenida.';
+    if (!numeroEndereco) erros.numeroEndereco = 'Informe o número ou "s/n".';
+    if (!bairro) erros.bairro = 'Informe o bairro.';
+    if (e.tipoPessoa === 'PF') {
+      const iso = dataDaTelaNaFaixa(e.dataNascimento, 'REGISTRO');
+      if (iso) dataNascimento = iso;
+      else erros.dataNascimento = iso === null ? 'Informe a data de nascimento do titular.' : 'Data inválida.';
+    } else if (!e.tipoEmpresa) {
+      erros.tipoEmpresa = 'Escolha o tipo da empresa.';
+    }
+  } else if (enderecoResumo.length < 3) erros.enderecoResumo = 'Informe o endereço do titular.';
   else if (enderecoResumo.length > 200) erros.enderecoResumo = 'O endereço pode ter até 200 caracteres.';
 
   // 7. Renda ou faturamento mensal
@@ -367,7 +410,15 @@ export function validarFormularioOvertrainingPay(e: EstadoFormularioOvertraining
     emailFinanceiro,
     ...(telefoneNormalizado ? { telefone: telefoneNormalizado } : {}),
     cep: formatarCep(cepDigitos),
-    enderecoResumo,
+    ...(criando
+      ? {
+        endereco,
+        numeroEndereco,
+        bairro,
+        ...(dataNascimento ? { dataNascimento } : {}),
+        ...(e.tipoPessoa === 'PJ' && e.tipoEmpresa ? { tipoEmpresa: e.tipoEmpresa } : {}),
+      }
+      : { enderecoResumo }),
     rendaMensalCentavos: e.rendaMensalCentavos!,
     bancoCodigo,
     bancoNome,

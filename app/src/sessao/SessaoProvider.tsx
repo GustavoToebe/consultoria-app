@@ -190,7 +190,7 @@ interface ValorSessao {
    */
   escolherConta: (token: string, usuarioId: string, codigoMfa?: string, novaSenha?: string) => Promise<void>;
   /** Cria a conta do treinador pelo código do link do e-mail e abre a sessão (o pedido do cadastro não abre sessão). */
-  confirmarCadastroTreinador: (codigo: string, senha: string) => Promise<void>;
+  confirmarCadastroTreinador: (codigo: string, senha: string, aceitouTermos: boolean, versaoTermos: string) => Promise<void>;
   aceitarConvite: (codigo: string, email: string, senha: string) => Promise<void>;
   aceitarConviteEquipe: (codigo:string,senha:string,codigoEmail?:string) => Promise<void>;
   trocarSenha: (atual: string, nova: string) => Promise<void>;
@@ -811,7 +811,8 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
         abrirOuEscolher(await rotas.entrar(email.trim(), senha, codigoMfa, turnstileToken, novaSenha)),
       escolherConta: async (token, usuarioId, codigoMfa, novaSenha) =>
         abrir(await rotas.escolherConta(token, usuarioId, codigoMfa, novaSenha)),
-      confirmarCadastroTreinador: async (codigo, senha) => abrir(await rotas.confirmarCadastroTreinador({ codigo, senha })),
+      confirmarCadastroTreinador: async (codigo, senha, aceitouTermos, versaoTermos) =>
+        abrir(await rotas.confirmarCadastroTreinador({ codigo, senha, aceitouTermos, versaoTermos })),
       aceitarConvite: async (codigo, email, senha) => abrir(await rotas.aceitarConvite(codigo, email.trim(), senha)),
       entrarComCodigo: async (email, codigo) => abrirOuEscolher(await rotas.entrarComCodigo({ email, codigo })),
       trocarSenha: async (atual, nova) => {

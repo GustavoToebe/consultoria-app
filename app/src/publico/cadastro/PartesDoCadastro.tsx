@@ -1,4 +1,5 @@
 import { UFS } from '@plataforma/web';
+import { router } from 'expo-router';
 import { ChevronLeft, FileText, Mail, MessageCircle } from 'lucide-react-native';
 import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { AccessibilityInfo, findNodeHandle, Platform, StyleSheet, View, type TextInput, type TextInputProps } from 'react-native';
@@ -7,7 +8,7 @@ import {
   LIMITES_DO_CADASTRO, PASSOS_DO_CADASTRO, QUEM_RECEBE_NO_CADASTRO, type PassoDoCadastro, type PedidoDeCadastro,
 } from '../../dominio/cadastroDeTreinador';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco } from '../../tema/tokens';
+import { espaco, fontes } from '../../tema/tokens';
 import { AlvoDeRolagem } from '../../ui/AlvoDeRolagem';
 import { Botao } from '../../ui/Botao';
 import { Campo, MensagemDeErro } from '../../ui/Campo';
@@ -18,6 +19,21 @@ import { Texto } from '../../ui/Texto';
 import { PassosDaInscricao } from '../inscricao/PassosDaInscricao';
 
 const ALVO_DO_PASSO = 'passo-do-cadastro';
+
+/**
+ * Link para os termos ou a privacidade no meio da frase. Na web abre noutra aba: o cadastro não sai da tela (o digitado e o
+ * código do link moram só nela). No celular entra na pilha por cima, e voltar devolve o cadastro como estava.
+ */
+export function LinkDeLeitura({ caminho, texto }: { caminho: '/termos-de-uso' | '/privacidade'; texto: string }) {
+  const { cores } = useTema();
+  const abrir = () => {
+    if (Platform.OS === 'web' && typeof window !== 'undefined') window.open(caminho, '_blank', 'noopener');
+    else router.push(caminho);
+  };
+  return (
+    <Texto variante="pequeno" accessibilityRole="link" onPress={abrir} style={[estilos.link, { color: cores.texto }]}>{texto}</Texto>
+  );
+}
 
 /**
  * Topo de cada passo do cadastro, no molde da inscrição (`CabecalhoDaParte`): a barrinha dos 3 passos, o título (h2) com
@@ -136,6 +152,7 @@ export function CamposDoPasso({ children }: { children: ReactNode }) {
 }
 
 const estilos = StyleSheet.create({
+  link: { textDecorationLine: 'underline', fontFamily: fontes.semi },
   topo: { gap: espaco(1.5), borderBottomWidth: 1, paddingBottom: espaco(1.5) },
   linhaDoTitulo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: espaco(1), minHeight: 36 },
   titulo: { flexDirection: 'row', alignItems: 'baseline', gap: espaco(1), flexShrink: 1 },

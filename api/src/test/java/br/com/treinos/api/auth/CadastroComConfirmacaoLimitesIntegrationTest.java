@@ -3,6 +3,7 @@ package br.com.treinos.api.auth;
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
 import br.com.treinos.api.security.OpaqueTokenGenerator;
+import br.com.treinos.api.termos.Termos;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -79,7 +80,7 @@ class CadastroComConfirmacaoLimitesIntegrationTest extends AbstractIntegrationTe
             req.setRemoteAddr(ip);
             return req;
         }).contentType(MediaType.APPLICATION_JSON)
-                .content(json.writeValueAsString(Map.of("codigo", codigo, "senha", ApiDeTeste.SENHA)))).andReturn();
+                .content(json.writeValueAsString(Map.of("codigo", codigo, "senha", ApiDeTeste.SENHA, "aceitouTermos", true, "versaoTermos", Termos.VERSAO)))).andReturn();
     }
 
     private String hash(String email) {
