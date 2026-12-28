@@ -704,8 +704,8 @@ for (const largura of [390, 1280]) {
           await expect(caixa).not.toBeChecked();
         }
         await folha.getByLabel('Título').fill('Plano 18');
-        await folha.getByRole('button', { name: 'Salvar' }).click();
-        await expect(page.getByText(finalizar ? 'Pasta copiada e a anterior finalizada. Os planos vieram como rascunho.' : 'Pasta replicada com os treinos, dietas e mobilidades.')).toBeVisible();
+        await folha.getByRole('button', { name: 'Copiar', exact: true }).click();
+        await expect(page.getByText(finalizar ? 'Pasta Plano 18 criada como rascunho. A anterior foi finalizada.' : 'Pasta Plano 18 criada como rascunho.', { exact: true })).toBeVisible();
         const post = pedidos.find((p) => p.metodo === 'POST' && p.caminho === `/pastas/${PASTA_ID}/replicar`);
         expect(post?.corpo).toMatchObject({ titulo: 'Plano 18', inicio: '2026-12-01', fim: '2026-12-15', finalizarOrigem: finalizar });
         expect(errosDaPagina).toEqual([]);
@@ -723,7 +723,7 @@ for (const largura of [390, 1280]) {
           await expect(caixa).not.toBeChecked();
         }
         await painel.getByRole('button', { name: 'Renovar para o próximo ciclo' }).click();
-        await expect(page.getByText(finalizar ? 'Pasta renovada e a anterior finalizada. Os planos vieram como rascunho.' : 'Pasta renovada. Os planos vieram como rascunho.')).toBeVisible();
+        await expect(page.getByText(finalizar ? 'Pasta Plano 18 criada como rascunho. A anterior foi finalizada.' : 'Pasta Plano 18 criada como rascunho.', { exact: true })).toBeVisible();
         const post = pedidos.find((p) => p.metodo === 'POST' && p.caminho === `/pastas/${PASTA_ID}/replicar`);
         expect(post?.corpo).toMatchObject({ inicio: '2026-12-01', fim: '2026-12-15', finalizarOrigem: finalizar });
         expect(errosDaPagina).toEqual([]);
@@ -738,7 +738,7 @@ for (const largura of [390, 1280]) {
       await expect(painel.getByRole('button', { name: 'Renovar para o próximo ciclo' })).toBeVisible();
       await expect(painel.getByRole('checkbox')).toHaveCount(0);
       await painel.getByRole('button', { name: 'Renovar para o próximo ciclo' }).click();
-      await expect(page.getByText('Pasta renovada. Os planos vieram como rascunho.')).toBeVisible();
+      await expect(page.getByText('Pasta Plano 18 criada como rascunho.', { exact: true })).toBeVisible();
       const post = pedidos.find((p) => p.metodo === 'POST' && p.caminho === `/pastas/${PASTA_ID}/replicar`);
       expect(post?.corpo).not.toHaveProperty('finalizarOrigem');
       expect(errosDaPagina).toEqual([]);
@@ -848,3 +848,194 @@ test('layout do rodapé na folha estreita do PC (900 px): contador e opções na
   expect(Math.abs(s.x + s.width - p.x - (r.width - 32))).toBeLessThanOrEqual(2);
   expect(errosDaPagina).toEqual([]);
 });
+
+// "Iniciar a pasta nova" (28/12): a cópia já publica (ou agenda) a pasta nova na mesma chamada.
+const INICIADA: PastaResumo = { ...PASTA, id: 'f0000000-0000-4000-8000-000000000018', titulo: 'Plano 18', inicio: '2026-12-01', fim: '2026-12-15', liberarEm: null };
+const REPLICAR = `POST /pastas/${PASTA_ID}/replicar`;
+const DOIS_PLANOS: PlanoDaPastaFalsa[] = [{ tipo: 'treino', plano: TREINO }, { tipo: 'dieta', plano: DIETA }];
+
+/**
+ * Depois do replicar a API falsa passa a trazer a pasta nova, os planos dela (publicados só com `iniciar`) e, se não ficou
+ * agendada, ela como vigente. `recusas` são as respostas antes do sucesso.
+ */
+function replicando(nova: PastaResumo, recusas: { status: number; corpo: unknown }[] = [], demora = 0): RespostasApi {
+  let criada = false;
+  let iniciada = false;
+  const planos = (original: PlanoResumo) => (criada
+    ? [original, { ...original, id: original.id.replace(/^./, 'e'), pastaId: nova.id, ativo: false, versaoPublicada: iniciada ? 1 : 0, liberarEm: nova.liberarEm }]
+    : [original]);
+  return {
+    [`GET /alunos/${ALUNO_ID}/pastas`]: (_p, route) => json(route, criada ? [nova, PASTA] : [PASTA]),
+    [`GET /alunos/${ALUNO_ID}/pastas/vigente`]: (_p, route) => json(route, { pasta: iniciada && !nova.liberarEm ? nova : PASTA }),
+    [`GET /alunos/${ALUNO_ID}/planos-treino`]: (_p, route) => json(route, planos(TREINO)),
+    [`GET /alunos/${ALUNO_ID}/planos-dieta`]: (_p, route) => json(route, planos(DIETA)),
+    [`GET /pastas/${nova.id}/atualizacoes`]: { corpo: [] },
+    [REPLICAR]: async (pedido, route) => {
+      const recusa = recusas.shift();
+      if (recusa) return json(route, recusa.corpo, recusa.status);
+      if (demora) await new Promise((r) => setTimeout(r, demora));
+      criada = true;
+      iniciada = !!(pedido.corpo as { iniciar?: boolean }).iniciar;
+      return json(route, nova);
+    },
+  };
+}
+
+async function abrirCopia(page: Page, acao = 'Copiar para outro período') {
+  await page.goto(`/treinador/alunos/${ALUNO_ID}?pastaId=${PASTA_ID}`);
+  await page.getByRole('dialog', { name: TITULO }).getByRole('button', { name: `Mais ações ${DA_PASTA}` }).click();
+  await page.getByRole('dialog', { name: TITULO }).getByRole('button').filter({ hasText: acao }).click();
+  return acao === 'Copiar para outro período' ? page.getByRole('dialog', { name: acao }) : page.getByRole('alertdialog');
+}
+/** A linha da pasta nova na lista, sem recarregar a página. */
+const linhaNova = (page: Page) => page.getByRole('button', { name: /^Pasta Plano 18, / });
+const corposEnviados = (pedidos: { metodo: string; caminho: string; corpo: unknown }[]) =>
+  pedidos.filter((p) => p.metodo === 'POST' && p.caminho.endsWith('/replicar')).map((p) => p.corpo as Record<string, unknown>);
+
+for (const largura of [390, 1280]) {
+  test.describe(`iniciar a pasta nova (${largura}px)`, () => {
+    test.beforeEach(async ({ page }) => { await page.setViewportSize({ width: largura, height: largura === 390 ? 844 : 900 }); });
+
+    test('nasce desmarcada; o texto e o botão seguem a data; inicia sem avisar e "Abrir pasta" leva à nova', async ({ page }) => {
+      const { pedidos, errosDaPagina } = await abrir(page, { enviada: false, planos: DOIS_PLANOS, extras: replicando(INICIADA) });
+      const folha = await abrirCopia(page);
+      const caixa = folha.getByRole('checkbox', { name: 'Iniciar a pasta nova' });
+      await expect(caixa).not.toBeChecked();
+      await expect(folha.getByRole('switch', { name: 'Avisar o aluno' })).toHaveCount(0);
+      await expect(folha.getByRole('button', { name: 'Copiar', exact: true })).toBeVisible();
+      await expect(folha.getByText(/, como rascunhos\.$/)).toBeVisible();
+
+      await caixa.click();
+      await expect(folha.getByText('O aluno passa a ver em 01/12. Até lá, segue na pasta atual.')).toBeVisible();
+      await expect(folha.getByRole('button', { name: 'Copiar e agendar' })).toBeVisible();
+      await expect(folha.getByText(/como rascunhos/)).toHaveCount(0);
+      await expect(folha.getByText(/quando você publicar/)).toHaveCount(0);
+      await expect(folha.getByText(`Copia os treinos, as dietas e a mobilidade de “${PASTA.titulo}” como estão no editor.`, { exact: true })).toBeVisible();
+      await expect(folha.getByText(`“${PASTA.titulo}” passa a constar como concluída.`, { exact: true })).toBeVisible();
+      await folha.getByRole('textbox', { name: 'Início' }).fill('27/11/2026');
+      await expect(folha.getByText('O aluno passa a ver os planos novos agora.')).toBeVisible();
+      const avisar = folha.getByRole('switch', { name: 'Avisar o aluno' });
+      await expect(avisar).toBeChecked();
+      await avisar.click();
+      await folha.getByLabel('Título').fill('Plano 18');
+      await folha.getByRole('button', { name: 'Copiar e iniciar' }).click();
+
+      await expect(page.getByText('Pasta Plano 18 iniciada. A anterior foi finalizada.', { exact: true })).toBeVisible();
+      expect(corposEnviados(pedidos)).toEqual([expect.objectContaining({ titulo: 'Plano 18', inicio: '2026-11-27', finalizarOrigem: true, iniciar: true, avisarAluno: false })]);
+      await expect(linhaNova(page)).toHaveAccessibleName(/^Pasta Plano 18, aberta, vigente, /);
+      await expect(linhaNova(page)).not.toHaveAccessibleName(/rascunho|agendado/);
+      await page.getByRole('button', { name: 'Abrir pasta' }).click();
+      await expect(page.getByRole('dialog', { name: 'Pasta de 01/12 a 15/12' })).toBeVisible();
+      expect(errosDaPagina).toEqual([]);
+    });
+
+    test('plano com erro e tipo repetido: a pasta não é criada, o formulário fica e dá para copiar só como rascunho', async ({ page }) => {
+      const erros = erroApi(422, 'Há planos com erros que impedem a publicação. Nada foi publicado.', 'PLANO_INVALIDO', [{ field: 'dieta.refeicoes', message: 'Inclua ao menos uma refeição.' }]);
+      const repetidos = erroApi(409, 'A pasta tem mais de um plano.', 'PLANOS_PENDENTES_DUPLICADOS', [{ field: 'treino', message: 'x' }, { field: 'treino', message: 'y' }]);
+      const { pedidos, errosDaPagina } = await abrir(page, { enviada: false, planos: DOIS_PLANOS, extras: replicando(INICIADA, [erros, repetidos]) });
+      const folha = await abrirCopia(page);
+      await folha.getByLabel('Título').fill('Plano 18');
+      await folha.getByRole('checkbox', { name: 'Iniciar a pasta nova' }).click();
+      await folha.getByRole('button', { name: 'Copiar e agendar' }).click();
+      await expect(folha.getByText('A pasta não foi criada', { exact: true })).toBeVisible();
+      await expect(folha.getByText('Dieta: Dieta do Plano 17', { exact: true })).toBeVisible();
+      await expect(folha.getByText('Inclua ao menos uma refeição.')).toBeInViewport();
+      await expect(folha.getByRole('button', { name: 'Copiar só como rascunho' })).toBeVisible();
+      await expect(folha.getByRole('button', { name: /^Abrir / })).toHaveCount(0);
+      // Mudar o que foi preenchido tira o resultado, que valia para a tentativa anterior.
+      await folha.getByLabel('Título').fill('Plano 19');
+      await expect(folha.getByText('A pasta não foi criada')).toHaveCount(0);
+      await folha.getByRole('button', { name: 'Copiar e agendar' }).click();
+      await expect(folha.getByText(/^Há mais de um treino nesta pasta \(“Treino do Plano 17”\)\./)).toBeVisible();
+      await expect(folha.getByLabel('Título')).toHaveValue('Plano 19');
+      await folha.getByRole('button', { name: 'Copiar só como rascunho' }).click();
+      await expect(page.getByText('Pasta Plano 18 criada como rascunho. A anterior foi finalizada.', { exact: true })).toBeVisible();
+      const corpos = corposEnviados(pedidos);
+      expect(corpos).toHaveLength(3);
+      expect(corpos[2]).not.toHaveProperty('iniciar');
+      await expect(linhaNova(page)).toHaveAccessibleName(/^Pasta Plano 18, aberta, rascunho, /);
+      expect(errosDaPagina).toEqual([]);
+    });
+
+    test('Renovar: avisos pedem "Iniciar mesmo assim" no próprio painel e a pasta fica agendada', async ({ page }) => {
+      const aviso = erroApi(422, 'Confira os avisos antes de publicar. Nada foi publicado.', 'CONFIRMAR_AVISOS', [{ field: 'treino.sessoes', message: 'Nenhuma sessão é de descanso.' }]);
+      const agendada = { ...INICIADA, liberarEm: '2026-12-01' };
+      const { pedidos, errosDaPagina } = await abrir(page, { enviada: false, planos: DOIS_PLANOS, extras: replicando(agendada, [aviso]) });
+      const painel = await abrirCopia(page, 'Renovar para o próximo ciclo');
+      await painel.getByRole('checkbox', { name: 'Iniciar a pasta nova' }).click();
+      await expect(painel.getByText(/em rascunho/)).toHaveCount(0);
+      await painel.getByRole('button', { name: 'Renovar e agendar' }).click();
+      await expect(painel.getByText('Nenhuma sessão é de descanso.')).toBeInViewport();
+      await expect(painel.getByRole('button', { name: 'Renovar e agendar' })).toBeInViewport();
+      await painel.getByRole('button', { name: 'Iniciar mesmo assim' }).click();
+      await expect(page.getByText('Pasta Plano 18 agendada para 01/12. A anterior foi finalizada.', { exact: true })).toBeVisible();
+      await expect(page.getByRole('alertdialog')).toHaveCount(0);
+      expect(corposEnviados(pedidos).map((c) => [c.iniciar, c.confirmarAvisos])).toEqual([[true, undefined], [true, true]]);
+      await expect(linhaNova(page)).toHaveAccessibleName(/, agendado para 01\/12, /);
+      await expect(linhaNova(page)).not.toHaveAccessibleName(/rascunho|vigente/);
+      expect(errosDaPagina).toEqual([]);
+    });
+
+    test('Renovar: outro erro aparece no painel, que continua aberto com o que foi marcado', async ({ page }) => {
+      const negado = erroApi(403, 'Você não tem permissão para publicar.', 'PERMISSAO_NEGADA');
+      await abrir(page, { enviada: false, planos: DOIS_PLANOS, extras: replicando(INICIADA, [negado]) });
+      const painel = await abrirCopia(page, 'Renovar para o próximo ciclo');
+      await painel.getByRole('checkbox', { name: 'Iniciar a pasta nova' }).click();
+      await painel.getByRole('button', { name: 'Renovar e agendar' }).click();
+      await expect(painel.getByText(/permissão/)).toBeInViewport();
+      await expect(painel.getByRole('checkbox', { name: 'Iniciar a pasta nova' })).toBeChecked();
+    });
+
+    test('sem publicar dieta, ou sem plano na pasta, a opção fica desabilitada com o motivo', async ({ page }) => {
+      const { errosDaPagina } = await abrir(page, { enviada: false, permissoes: PERMISSOES.filter((x) => x !== 'DIETA_PUBLICAR'), planos: DOIS_PLANOS });
+      const folha = await abrirCopia(page);
+      await expect(folha.getByRole('checkbox', { name: 'Iniciar a pasta nova' })).toBeDisabled();
+      await expect(folha.getByText('Falta permissão para publicar a dieta.')).toBeVisible();
+      expect(errosDaPagina).toEqual([]);
+    });
+
+    test('pasta sem plano: desabilitada', async ({ page }) => {
+      await abrir(page, { enviada: false, planos: [] });
+      const folha = await abrirCopia(page);
+      await expect(folha.getByRole('checkbox', { name: 'Iniciar a pasta nova' })).toBeDisabled();
+      await expect(folha.getByText('Esta pasta não tem plano para publicar.')).toBeVisible();
+    });
+
+    test('toque duplo manda um pedido só', async ({ page }) => {
+      const { pedidos } = await abrir(page, { enviada: false, planos: DOIS_PLANOS, extras: replicando(INICIADA, [], 500) });
+      const folha = await abrirCopia(page);
+      await folha.getByLabel('Título').fill('Plano 18');
+      await folha.getByRole('button', { name: 'Copiar', exact: true }).dblclick();
+      await expect(page.getByText(/^Pasta Plano 18 criada como rascunho\./)).toBeVisible();
+      expect(corposEnviados(pedidos)).toHaveLength(1);
+    });
+  });
+}
+
+for (const [largura, altura] of [[390, 844], [1280, 900], [1920, 1080], [2560, 1080]]) {
+  for (const tema of ['CLARO', 'ESCURO'] as const) {
+    test(`capturas: iniciar a pasta nova, com a opção marcada e o erro (${tema}, ${largura}px)`, async ({ page }) => {
+      await page.setViewportSize({ width: largura, height: altura });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      const erros = erroApi(422, 'Há planos com erros.', 'PLANO_INVALIDO', [{ field: 'dieta.refeicoes', message: 'Inclua ao menos uma refeição.' }]);
+      const { errosDaPagina } = await abrir(page, { tema, enviada: false, planos: DOIS_PLANOS, extras: replicando(INICIADA, [erros, erros]) });
+      const sufixo = `${tema.toLowerCase()}-${largura}`;
+      const folha = await abrirCopia(page);
+      await folha.getByLabel('Título').fill('1.1');
+      await folha.getByRole('checkbox', { name: 'Iniciar a pasta nova' }).click();
+      await folha.getByRole('switch', { name: 'Avisar o aluno' }).scrollIntoViewIfNeeded();
+      await page.screenshot({ path: captura(`pasta-iniciar-${sufixo}.png`) });
+      await folha.getByRole('button', { name: 'Copiar e agendar' }).click();
+      await expect(folha.getByRole('button', { name: 'Copiar só como rascunho' })).toBeInViewport();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      await page.screenshot({ path: captura(`pasta-iniciar-erro-${sufixo}.png`) });
+      await folha.getByRole('button', { name: 'Cancelar' }).click();
+      const painel = await abrirCopia(page, 'Renovar para o próximo ciclo');
+      await painel.getByRole('checkbox', { name: 'Iniciar a pasta nova' }).click();
+      await painel.getByRole('button', { name: 'Renovar e agendar' }).click();
+      await expect(painel.getByRole('button', { name: 'Copiar só como rascunho' })).toBeVisible();
+      await page.screenshot({ path: captura(`pasta-iniciar-renovar-${sufixo}.png`) });
+      expect(errosDaPagina).toEqual([]);
+    });
+  }
+}
