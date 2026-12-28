@@ -60,6 +60,10 @@ public class BloqueioDoAndroid {
 
         /** Mínima no futuro barraria também o app mais novo: vale como inválida. */
         private static String versaoValida(String valor, Instant agora) {
+            // Sem isto, "-202612281757" (hífen a mais) seria um ano negativo válido e ligaria o bloqueio.
+            if (!valor.matches("\\d{12}")) {
+                return "";
+            }
             try {
                 return LocalDateTime.parse(valor, VERSAO).toInstant(ZoneOffset.UTC).isAfter(agora) ? "" : valor;
             } catch (DateTimeParseException e) {

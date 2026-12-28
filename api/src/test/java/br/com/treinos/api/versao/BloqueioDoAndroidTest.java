@@ -67,7 +67,7 @@ class BloqueioDoAndroidTest {
     @ParameterizedTest
     @CsvSource(nullValues = "-", value = {
             "-,-,-", "'','',''", "BLOQUEIO,-,todos", "BLOQUEIO,'',todos", "BLOQUEIO,abc,todos", "BLOQUEIO,202613401000,todos",
-            "BLOQUEIO,202602301000,todos", "BLOQUEIO,2026-12-28,todos", "BLOQUEIO,209912281000,todos", "BLOQUEIO,202612281000,-",
+            "BLOQUEIO,202602301000,todos", "BLOQUEIO,-202612281757,todos", "BLOQUEIO,2026-12-28,todos", "BLOQUEIO,209912281000,todos", "BLOQUEIO,202612281000,-",
             "BLOQUEIO,202612281000,''", "BLOQUEIO,202612281000,nao-e-email", "BLOQUEIO,202612281000,'a@x.test,b@x.test'",
             "LIGADO,202612281000,todos", "true,202612281000,todos", "-,202612281000,todos"})
     void configInvalidaDesliga(String nivel, String minima, String para) {
