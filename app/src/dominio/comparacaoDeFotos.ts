@@ -1,7 +1,7 @@
 import type { Fonte, FotoDaLinha } from '../api/tipos';
 import { textoSobre } from '../tema/tokens';
 import { ALTURAS, escreveNaFonte, larguraDoTexto, LARGURA_DA_ARTE, limparTexto, type Arte, type ElementoDaArte, type FormatoDaArte, type Retangulo } from './arte';
-import type { AjusteDaFoto } from './enquadramento';
+import type { AjusteDaFoto, Tamanho } from './enquadramento';
 import { dataCurta, dataParaTela } from './formatos';
 import { pesoComCasas } from './variacaoDoPeso';
 
@@ -20,7 +20,8 @@ export interface PedidoDeComparacao {
   formato: FormatoComparacao;
   /** A logo; com moldura e sem logo, o nome da consultoria. */
   comLogo: boolean;
-  imagens: { fotoIds: string[] }[];
+  /** `fotoInteira` ("Ver a foto inteira"): uma das `fotoIds`; o quadro toma a proporção dela. */
+  imagens: { fotoIds: string[]; fotoInteira?: string }[];
   /** Enquadramento por foto (`dominio/enquadramento`); foto sem item, ou sem a lista, sai coberta e centralizada. */
   ajustes?: AjusteDaFoto[];
   /** Ausente = só as fotos, sem título. */
@@ -239,7 +240,7 @@ export function problemaDoTitulo(titulo: string, fonte: Fonte): string | null {
 
 /** O que vai em volta das fotos: as mesmas opções de `LayoutDaComparacao.Opcoes`. */
 export interface OpcoesDaArte {
-  /** `null` = só as fotos, sem título, com a logo por cima. */
+  /** `null` = só as fotos, sem título, com a logo em faixa própria. */
   moldura: MolduraDaImagem | null;
   titulo: string | null;
   /** `indiceDoAntes`; `null` = sem etiquetas. */
@@ -251,10 +252,11 @@ export interface OpcoesDaArte {
   nomeDaMarca: string;
   corDaMarca: string;
   fonteDaMarca: Fonte;
+  /** Largura ÷ altura de cada foto na imagem (`proporcaoDoQuadro`). */
+  proporcao: number;
 }
 
-const ESPACO_SEM_MOLDURA = 8;
-const MARGEM_DA_LOGO = 24;
+const VAO_SEM_MOLDURA = 8;
 const MARGEM = 40;
 const VAO = 12;
 /** No Stories, o Instagram cobre as pontas da tela: nada de texto nem logo antes daqui. */
@@ -286,22 +288,47 @@ export function coresDaMoldura(moldura: MolduraDaImagem, corDaMarca: string): { 
   return moldura === 'ESCURA' ? { fundo: QUASE_PRETO, texto: BRANCO } : { fundo: BRANCO, texto: QUASE_PRETO };
 }
 
-/** De 1 a 4 fotos numa fileira só, dividindo a largura que sobra da margem. */
-function fileira(quantidade: number, margem: number, vao: number, y: number, altura: number): Retangulo[] {
-  const largura = Math.floor((LARGURA_DA_ARTE - 2 * margem - (quantidade - 1) * vao) / quantidade);
-  const inicio = Math.floor((LARGURA_DA_ARTE - quantidade * largura - (quantidade - 1) * vao) / 2);
+/** A logo da imagem: a de fundo escuro quando o fundo é escuro e ela existe; senão a de sempre (como no servidor). */
+export function logoDaComparacao(moldura: MolduraDaImagem | null, corDaMarca: string,
+  marca: { logoUrl?: string | null; logoEscuraUrl?: string | null } | null | undefined): string | null {
+  const escuro = textoSobre(moldura ? coresDaMoldura(moldura, corDaMarca).fundo : QUASE_PRETO) === BRANCO;
+  return ((escuro && marca?.logoEscuraUrl) || marca?.logoUrl) ?? null;
+}
+
+const prender = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
+
+/**
+ * Largura ÷ altura do quadro das fotos, a mesma em todos os formatos: a média das fotos da imagem, presa. Com "Ver a foto
+ * inteira" (`inteira` = índice dela), a daquela foto. Mesma conta de `LayoutDaComparacao.proporcao` no servidor.
+ * `fotos`: tamanho de cada uma já girada (`fotoGirada`); enquanto falta algum, 3:4.
+ */
+export function proporcaoDoQuadro(fotos: readonly (Tamanho | undefined)[], inteira = -1): number {
+  const medidas = fotos.filter((f): f is Tamanho => !!f && f.largura > 0 && f.altura > 0);
+  if (medidas.length === 0 || medidas.length < fotos.length) return 3 / 4;
+  const escolhida = medidas[inteira];
+  if (escolhida) return prender(escolhida.largura / escolhida.altura, 0.45, 1.8);
+  const media = medidas.reduce((soma, f) => soma + f.largura / f.altura, 0) / medidas.length;
+  return medidas.length <= 2 ? prender(media, 2 / 3, 4 / 5) : prender(media, 1 / 2, 3 / 4);
+}
+
+/** As fotos no maior tamanho da proporção que cabe na área, lado a lado e centradas nela. */
+function encaixar(quantidade: number, area: Retangulo, vao: number, proporcao: number): Retangulo[] {
+  const largura = Math.min(Math.floor((area.largura - (quantidade - 1) * vao) / quantidade), Math.floor(area.altura * proporcao));
+  const altura = Math.min(area.altura, Math.floor(largura / proporcao));
+  const inicio = area.x + Math.floor((area.largura - quantidade * largura - (quantidade - 1) * vao) / 2);
+  const y = area.y + Math.floor((area.altura - altura) / 2);
   return Array.from({ length: quantidade }, (_, i) => ({ x: inicio + i * (largura + vao), y, largura, altura }));
 }
 
 const elementosDasFotos = (lugares: readonly Retangulo[], raio: number): ElementoDaArte[] =>
   lugares.map((lugar, indice) => ({ tipo: 'foto', lugar, raio, indice }));
 
-/** No alto da foto: embaixo cobririam os pés, e a logo sem moldura também fica lá. */
-function etiquetas(lugares: readonly Retangulo[], antes: 0 | 1 | null, reserva: number, cores: { fundo: string; texto: string }): ElementoDaArte[] {
+/** Dentro da foto, no alto: embaixo cobririam os pés. */
+function etiquetas(lugares: readonly Retangulo[], antes: 0 | 1 | null, cores: { fundo: string; texto: string }): ElementoDaArte[] {
   if (antes === null || lugares.length !== 2) return [];
   return lugares.flatMap((foto, i): ElementoDaArte[] => {
     const texto = antes === i ? 'Antes' : 'Depois';
-    const lugar = { x: foto.x + 20, y: foto.y + Math.max(20, reserva), largura: Math.floor((larguraDoTexto(texto, 'TEXTO') * 30) / 1000) + 44, altura: 52 };
+    const lugar = { x: foto.x + 20, y: foto.y + 20, largura: Math.floor((larguraDoTexto(texto, 'TEXTO') * 30) / 1000) + 44, altura: 52 };
     return [
       { tipo: 'forma', lugar, cor: cores.fundo, raio: 26 },
       { tipo: 'texto', lugar, texto, fonte: 'TEXTO', cor: cores.texto, maximo: 30, minimo: 30, linhas: 1 },
@@ -314,34 +341,26 @@ export function arteDaComparacao(formato: FormatoDaArte, quantidade: number, o: 
   if (quantidade < 1 || quantidade > MAXIMO_DATAS) throw new Error('A imagem usa de 1 a 4 fotos.');
   const altura = ALTURAS[formato];
   const temLogo = o.comMarca && o.logoLargura > 0 && o.logoAltura > 0;
+  const m = COM_MOLDURA[formato];
   if (!o.moldura) {
-    const lugares = fileira(quantidade, 0, ESPACO_SEM_MOLDURA, 0, altura);
-    const elementos = [
-      ...elementosDasFotos(lugares, 0),
-      ...etiquetas(lugares, o.antes, formato === 'STORIES' ? RESERVA_DO_STORIES : 0, { fundo: PRETO, texto: BRANCO }),
-    ];
-    if (temLogo) {
-      const largura = Math.floor((LARGURA_DA_ARTE * 30) / 100);
-      const alturaDaLogo = Math.max(1, Math.floor((o.logoAltura * largura) / o.logoLargura));
-      elementos.push({
-        tipo: 'logo',
-        lugar: { x: Math.floor((LARGURA_DA_ARTE - largura) / 2), y: Math.max(0, altura - MARGEM_DA_LOGO - alturaDaLogo), largura, altura: alturaDaLogo },
-      });
-    }
-    return { largura: LARGURA_DA_ARTE, altura, fundo: PRETO, elementos };
+    const reserva = formato === 'STORIES' ? RESERVA_DO_STORIES : 0;
+    const fim = altura - (temLogo ? m.base[0] : reserva);
+    const lugares = encaixar(quantidade, { x: 0, y: reserva, largura: LARGURA_DA_ARTE, altura: fim - reserva }, VAO_SEM_MOLDURA, o.proporcao);
+    const elementos = [...elementosDasFotos(lugares, 0), ...etiquetas(lugares, o.antes, { fundo: PRETO, texto: BRANCO })];
+    if (temLogo) elementos.push({ tipo: 'logo', lugar: m.marca });
+    return { largura: LARGURA_DA_ARTE, altura, fundo: QUASE_PRETO, elementos };
   }
   const cores = coresDaMoldura(o.moldura, o.corDaMarca);
-  const m = COM_MOLDURA[formato];
   const topo = m.topo[o.titulo === null ? 1 : 0];
   const base = m.base[o.comMarca ? 0 : 1];
-  const lugares = fileira(quantidade, MARGEM, VAO, topo, altura - topo - base);
+  const lugares = encaixar(quantidade, { x: MARGEM, y: topo, largura: LARGURA_DA_ARTE - 2 * MARGEM, altura: altura - topo - base }, VAO, o.proporcao);
   const elementos: ElementoDaArte[] = [];
   // Filete no alto: a cor da consultoria aparece também na moldura neutra.
   if (o.moldura !== 'MARCA') elementos.push({ tipo: 'forma', lugar: { x: 0, y: 0, largura: LARGURA_DA_ARTE, altura: 14 }, cor: o.corDaMarca, raio: 0 });
   if (o.titulo !== null) {
     elementos.push({ tipo: 'texto', lugar: m.titulo, texto: o.titulo, fonte: o.fonteDaMarca, cor: cores.texto, maximo: m.maximo, minimo: 36, linhas: 2 });
   }
-  elementos.push(...elementosDasFotos(lugares, 20), ...etiquetas(lugares, o.antes, 0, cores));
+  elementos.push(...elementosDasFotos(lugares, 20), ...etiquetas(lugares, o.antes, cores));
   if (o.comMarca) {
     elementos.push(temLogo
       ? { tipo: 'logo', lugar: m.marca }

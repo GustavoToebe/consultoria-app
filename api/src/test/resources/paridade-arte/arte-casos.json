@@ -225,6 +225,189 @@
    }
   }
  ],
+ "proporcoes": [
+  {
+   "nome": "9:16 com 3:4",
+   "fotos": [
+    {
+     "largura": 1080,
+     "altura": 1920
+    },
+    {
+     "largura": 900,
+     "altura": 1200
+    }
+   ],
+   "inteira": -1,
+   "esperado": 0.6666666666666666
+  },
+  {
+   "nome": "duas 3:4",
+   "fotos": [
+    {
+     "largura": 900,
+     "altura": 1200
+    },
+    {
+     "largura": 1200,
+     "altura": 1600
+    }
+   ],
+   "inteira": -1,
+   "esperado": 0.75
+  },
+  {
+   "nome": "média dentro da faixa",
+   "fotos": [
+    {
+     "largura": 700,
+     "altura": 1000
+    },
+    {
+     "largura": 800,
+     "altura": 1000
+    }
+   ],
+   "inteira": -1,
+   "esperado": 0.75
+  },
+  {
+   "nome": "uma deitada",
+   "fotos": [
+    {
+     "largura": 4000,
+     "altura": 3000
+    },
+    {
+     "largura": 900,
+     "altura": 1200
+    }
+   ],
+   "inteira": -1,
+   "esperado": 0.8
+  },
+  {
+   "nome": "duas fotos pequenas",
+   "fotos": [
+    {
+     "largura": 64,
+     "altura": 64
+    },
+    {
+     "largura": 64,
+     "altura": 64
+    }
+   ],
+   "inteira": -1,
+   "esperado": 0.8
+  },
+  {
+   "nome": "três em pé",
+   "fotos": [
+    {
+     "largura": 1080,
+     "altura": 1920
+    },
+    {
+     "largura": 1080,
+     "altura": 1920
+    },
+    {
+     "largura": 1080,
+     "altura": 1920
+    }
+   ],
+   "inteira": -1,
+   "esperado": 0.5625
+  },
+  {
+   "nome": "três deitadas",
+   "fotos": [
+    {
+     "largura": 1200,
+     "altura": 900
+    },
+    {
+     "largura": 1200,
+     "altura": 900
+    },
+    {
+     "largura": 1200,
+     "altura": 900
+    }
+   ],
+   "inteira": -1,
+   "esperado": 0.75
+  },
+  {
+   "nome": "quatro muito estreitas",
+   "fotos": [
+    {
+     "largura": 300,
+     "altura": 1200
+    },
+    {
+     "largura": 300,
+     "altura": 1200
+    },
+    {
+     "largura": 300,
+     "altura": 1200
+    },
+    {
+     "largura": 300,
+     "altura": 1200
+    }
+   ],
+   "inteira": -1,
+   "esperado": 0.5
+  },
+  {
+   "nome": "inteira deitada",
+   "fotos": [
+    {
+     "largura": 900,
+     "altura": 1200
+    },
+    {
+     "largura": 1920,
+     "altura": 1080
+    }
+   ],
+   "inteira": 1,
+   "esperado": 1.7777777777777777
+  },
+  {
+   "nome": "inteira panorâmica",
+   "fotos": [
+    {
+     "largura": 3000,
+     "altura": 1000
+    },
+    {
+     "largura": 900,
+     "altura": 1200
+    }
+   ],
+   "inteira": 0,
+   "esperado": 1.8
+  },
+  {
+   "nome": "inteira muito alta",
+   "fotos": [
+    {
+     "largura": 400,
+     "altura": 1200
+    },
+    {
+     "largura": 900,
+     "altura": 1200
+    }
+   ],
+   "inteira": 0,
+   "esperado": 0.45
+  }
+ ],
  "artes": [
   {
    "formato": "QUADRADO",
@@ -238,7 +421,8 @@
     "logoAltura": 0,
     "nomeDaMarca": "Equipe Fictícia",
     "corDaMarca": "#E11D48",
-    "fonteDaMarca": "ESPORTIVA"
+    "fonteDaMarca": "ESPORTIVA",
+    "proporcao": 0.75
    },
    "esperado": {
     "largura": 1080,
@@ -264,9 +448,9 @@
       "tipo": "foto",
       "lugar": {
        "x": 40,
-       "y": 148,
+       "y": 227,
        "largura": 494,
-       "altura": 816
+       "altura": 658
       },
       "raio": 20,
       "indice": 0
@@ -275,9 +459,9 @@
       "tipo": "foto",
       "lugar": {
        "x": 546,
-       "y": 148,
+       "y": 227,
        "largura": 494,
-       "altura": 816
+       "altura": 658
       },
       "raio": 20,
       "indice": 1
@@ -286,7 +470,7 @@
       "tipo": "forma",
       "lugar": {
        "x": 60,
-       "y": 168,
+       "y": 247,
        "largura": 130,
        "altura": 52
       },
@@ -297,7 +481,7 @@
       "tipo": "texto",
       "lugar": {
        "x": 60,
-       "y": 168,
+       "y": 247,
        "largura": 130,
        "altura": 52
       },
@@ -312,7 +496,7 @@
       "tipo": "forma",
       "lugar": {
        "x": 566,
-       "y": 168,
+       "y": 247,
        "largura": 144,
        "altura": 52
       },
@@ -323,7 +507,7 @@
       "tipo": "texto",
       "lugar": {
        "x": 566,
-       "y": 168,
+       "y": 247,
        "largura": 144,
        "altura": 52
       },
@@ -364,7 +548,8 @@
     "logoAltura": 300,
     "nomeDaMarca": "Equipe Fictícia",
     "corDaMarca": "#E11D48",
-    "fonteDaMarca": "ESPORTIVA"
+    "fonteDaMarca": "ESPORTIVA",
+    "proporcao": 0.6666666666666666
    },
    "esperado": {
     "largura": 1080,
@@ -401,9 +586,9 @@
       "tipo": "foto",
       "lugar": {
        "x": 40,
-       "y": 188,
+       "y": 330,
        "largura": 494,
-       "altura": 1026
+       "altura": 741
       },
       "raio": 20,
       "indice": 0
@@ -412,9 +597,9 @@
       "tipo": "foto",
       "lugar": {
        "x": 546,
-       "y": 188,
+       "y": 330,
        "largura": 494,
-       "altura": 1026
+       "altura": 741
       },
       "raio": 20,
       "indice": 1
@@ -423,7 +608,7 @@
       "tipo": "forma",
       "lugar": {
        "x": 60,
-       "y": 208,
+       "y": 350,
        "largura": 144,
        "altura": 52
       },
@@ -434,7 +619,7 @@
       "tipo": "texto",
       "lugar": {
        "x": 60,
-       "y": 208,
+       "y": 350,
        "largura": 144,
        "altura": 52
       },
@@ -449,7 +634,7 @@
       "tipo": "forma",
       "lugar": {
        "x": 566,
-       "y": 208,
+       "y": 350,
        "largura": 130,
        "altura": 52
       },
@@ -460,7 +645,7 @@
       "tipo": "texto",
       "lugar": {
        "x": 566,
-       "y": 208,
+       "y": 350,
        "largura": 130,
        "altura": 52
       },
@@ -495,7 +680,8 @@
     "logoAltura": 300,
     "nomeDaMarca": "Equipe Fictícia",
     "corDaMarca": "#E11D48",
-    "fonteDaMarca": "ESPORTIVA"
+    "fonteDaMarca": "ESPORTIVA",
+    "proporcao": 0.75
    },
    "esperado": {
     "largura": 1080,
@@ -532,9 +718,9 @@
       "tipo": "foto",
       "lugar": {
        "x": 40,
-       "y": 440,
+       "y": 671,
        "largura": 494,
-       "altura": 1120
+       "altura": 658
       },
       "raio": 20,
       "indice": 0
@@ -543,9 +729,9 @@
       "tipo": "foto",
       "lugar": {
        "x": 546,
-       "y": 440,
+       "y": 671,
        "largura": 494,
-       "altura": 1120
+       "altura": 658
       },
       "raio": 20,
       "indice": 1
@@ -554,7 +740,7 @@
       "tipo": "forma",
       "lugar": {
        "x": 60,
-       "y": 460,
+       "y": 691,
        "largura": 130,
        "altura": 52
       },
@@ -565,7 +751,7 @@
       "tipo": "texto",
       "lugar": {
        "x": 60,
-       "y": 460,
+       "y": 691,
        "largura": 130,
        "altura": 52
       },
@@ -580,7 +766,7 @@
       "tipo": "forma",
       "lugar": {
        "x": 566,
-       "y": 460,
+       "y": 691,
        "largura": 144,
        "altura": 52
       },
@@ -591,7 +777,7 @@
       "tipo": "texto",
       "lugar": {
        "x": 566,
-       "y": 460,
+       "y": 691,
        "largura": 144,
        "altura": 52
       },
@@ -626,20 +812,21 @@
     "logoAltura": 214,
     "nomeDaMarca": "Equipe Fictícia",
     "corDaMarca": "#E11D48",
-    "fonteDaMarca": "ESPORTIVA"
+    "fonteDaMarca": "ESPORTIVA",
+    "proporcao": 0.75
    },
    "esperado": {
     "largura": 1080,
     "altura": 1920,
-    "fundo": "#000000",
+    "fundo": "#111111",
     "elementos": [
      {
       "tipo": "foto",
       "lugar": {
        "x": 0,
-       "y": 0,
+       "y": 548,
        "largura": 536,
-       "altura": 1920
+       "altura": 714
       },
       "raio": 0,
       "indice": 0
@@ -648,9 +835,9 @@
       "tipo": "foto",
       "lugar": {
        "x": 544,
-       "y": 0,
+       "y": 548,
        "largura": 536,
-       "altura": 1920
+       "altura": 714
       },
       "raio": 0,
       "indice": 1
@@ -659,7 +846,7 @@
       "tipo": "forma",
       "lugar": {
        "x": 20,
-       "y": 250,
+       "y": 568,
        "largura": 130,
        "altura": 52
       },
@@ -670,7 +857,7 @@
       "tipo": "texto",
       "lugar": {
        "x": 20,
-       "y": 250,
+       "y": 568,
        "largura": 130,
        "altura": 52
       },
@@ -685,7 +872,7 @@
       "tipo": "forma",
       "lugar": {
        "x": 564,
-       "y": 250,
+       "y": 568,
        "largura": 144,
        "altura": 52
       },
@@ -696,7 +883,7 @@
       "tipo": "texto",
       "lugar": {
        "x": 564,
-       "y": 250,
+       "y": 568,
        "largura": 144,
        "altura": 52
       },
@@ -710,10 +897,10 @@
      {
       "tipo": "logo",
       "lugar": {
-       "x": 378,
-       "y": 1788,
-       "largura": 324,
-       "altura": 108
+       "x": 240,
+       "y": 1584,
+       "largura": 600,
+       "altura": 86
       }
      }
     ]
@@ -731,20 +918,21 @@
     "logoAltura": 40,
     "nomeDaMarca": "Equipe Fictícia",
     "corDaMarca": "#E11D48",
-    "fonteDaMarca": "ESPORTIVA"
+    "fonteDaMarca": "ESPORTIVA",
+    "proporcao": 0.5625
    },
    "esperado": {
     "largura": 1080,
     "altura": 1350,
-    "fundo": "#000000",
+    "fundo": "#111111",
     "elementos": [
      {
       "tipo": "foto",
       "lugar": {
        "x": 0,
-       "y": 0,
+       "y": 372,
        "largura": 264,
-       "altura": 1350
+       "altura": 469
       },
       "raio": 0,
       "indice": 0
@@ -753,9 +941,9 @@
       "tipo": "foto",
       "lugar": {
        "x": 272,
-       "y": 0,
+       "y": 372,
        "largura": 264,
-       "altura": 1350
+       "altura": 469
       },
       "raio": 0,
       "indice": 1
@@ -764,9 +952,9 @@
       "tipo": "foto",
       "lugar": {
        "x": 544,
-       "y": 0,
+       "y": 372,
        "largura": 264,
-       "altura": 1350
+       "altura": 469
       },
       "raio": 0,
       "indice": 2
@@ -775,9 +963,9 @@
       "tipo": "foto",
       "lugar": {
        "x": 816,
-       "y": 0,
+       "y": 372,
        "largura": 264,
-       "altura": 1350
+       "altura": 469
       },
       "raio": 0,
       "indice": 3
@@ -785,10 +973,10 @@
      {
       "tipo": "logo",
       "lugar": {
-       "x": 378,
-       "y": 1197,
-       "largura": 324,
-       "altura": 129
+       "x": 240,
+       "y": 1236,
+       "largura": 600,
+       "altura": 92
       }
      }
     ]
@@ -806,7 +994,8 @@
     "logoAltura": 0,
     "nomeDaMarca": "Equipe Fictícia",
     "corDaMarca": "#E11D48",
-    "fonteDaMarca": "ESPORTIVA"
+    "fonteDaMarca": "ESPORTIVA",
+    "proporcao": 0.5
    },
    "esperado": {
     "largura": 1080,
@@ -828,9 +1017,9 @@
       "tipo": "foto",
       "lugar": {
        "x": 40,
-       "y": 40,
+       "y": 215,
        "largura": 325,
-       "altura": 1000
+       "altura": 650
       },
       "raio": 20,
       "indice": 0
@@ -839,9 +1028,9 @@
       "tipo": "foto",
       "lugar": {
        "x": 377,
-       "y": 40,
+       "y": 215,
        "largura": 325,
-       "altura": 1000
+       "altura": 650
       },
       "raio": 20,
       "indice": 1
@@ -850,9 +1039,9 @@
       "tipo": "foto",
       "lugar": {
        "x": 714,
-       "y": 40,
+       "y": 215,
        "largura": 325,
-       "altura": 1000
+       "altura": 650
       },
       "raio": 20,
       "indice": 2
@@ -872,20 +1061,21 @@
     "logoAltura": 0,
     "nomeDaMarca": "Equipe Fictícia",
     "corDaMarca": "#E11D48",
-    "fonteDaMarca": "ESPORTIVA"
+    "fonteDaMarca": "ESPORTIVA",
+    "proporcao": 1.8
    },
    "esperado": {
     "largura": 1080,
     "altura": 1080,
-    "fundo": "#000000",
+    "fundo": "#111111",
     "elementos": [
      {
       "tipo": "foto",
       "lugar": {
        "x": 0,
-       "y": 0,
+       "y": 240,
        "largura": 1080,
-       "altura": 1080
+       "altura": 600
       },
       "raio": 0,
       "indice": 0
@@ -905,7 +1095,8 @@
     "logoAltura": 0,
     "nomeDaMarca": "Equipe Fictícia",
     "corDaMarca": "#FACC15",
-    "fonteDaMarca": "ESPORTIVA"
+    "fonteDaMarca": "ESPORTIVA",
+    "proporcao": 0.75
    },
    "esperado": {
     "largura": 1080,
@@ -916,9 +1107,9 @@
       "tipo": "foto",
       "lugar": {
        "x": 40,
-       "y": 250,
+       "y": 744,
        "largura": 241,
-       "altura": 1310
+       "altura": 321
       },
       "raio": 20,
       "indice": 0
@@ -927,9 +1118,9 @@
       "tipo": "foto",
       "lugar": {
        "x": 293,
-       "y": 250,
+       "y": 744,
        "largura": 241,
-       "altura": 1310
+       "altura": 321
       },
       "raio": 20,
       "indice": 1
@@ -938,9 +1129,9 @@
       "tipo": "foto",
       "lugar": {
        "x": 546,
-       "y": 250,
+       "y": 744,
        "largura": 241,
-       "altura": 1310
+       "altura": 321
       },
       "raio": 20,
       "indice": 2
@@ -949,9 +1140,9 @@
       "tipo": "foto",
       "lugar": {
        "x": 799,
-       "y": 250,
+       "y": 744,
        "largura": 241,
-       "altura": 1310
+       "altura": 321
       },
       "raio": 20,
       "indice": 3
@@ -986,7 +1177,8 @@
     "logoAltura": 0,
     "nomeDaMarca": "Equipe Fictícia",
     "corDaMarca": "#0EA5E9",
-    "fonteDaMarca": "ESPORTIVA"
+    "fonteDaMarca": "ESPORTIVA",
+    "proporcao": 0.45
    },
    "esperado": {
     "largura": 1080,
@@ -997,9 +1189,9 @@
       "tipo": "foto",
       "lugar": {
        "x": 40,
-       "y": 40,
+       "y": 126,
        "largura": 494,
-       "altura": 1270
+       "altura": 1097
       },
       "raio": 20,
       "indice": 0
@@ -1008,9 +1200,9 @@
       "tipo": "foto",
       "lugar": {
        "x": 546,
-       "y": 40,
+       "y": 126,
        "largura": 494,
-       "altura": 1270
+       "altura": 1097
       },
       "raio": 20,
       "indice": 1
@@ -1019,7 +1211,7 @@
       "tipo": "forma",
       "lugar": {
        "x": 60,
-       "y": 60,
+       "y": 146,
        "largura": 144,
        "altura": 52
       },
@@ -1030,7 +1222,7 @@
       "tipo": "texto",
       "lugar": {
        "x": 60,
-       "y": 60,
+       "y": 146,
        "largura": 144,
        "altura": 52
       },
@@ -1045,7 +1237,7 @@
       "tipo": "forma",
       "lugar": {
        "x": 566,
-       "y": 60,
+       "y": 146,
        "largura": 130,
        "altura": 52
       },
@@ -1056,7 +1248,7 @@
       "tipo": "texto",
       "lugar": {
        "x": 566,
-       "y": 60,
+       "y": 146,
        "largura": 130,
        "altura": 52
       },
