@@ -3,9 +3,11 @@ package br.com.treinos.api.contratos;
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
 import br.com.treinos.api.Documentos;
+import br.com.treinos.api.auth.LimiteTentativas;
 import br.com.treinos.api.inscricoes.CodigoDeInscricao;
 import br.com.treinos.api.security.OpaqueTokenGenerator;
 import br.com.treinos.api.web.Fuso;
+import br.com.treinos.api.web.MuitasRequisicoesException;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
@@ -44,6 +46,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -65,6 +68,7 @@ class ContratosResponsavelIntegrationTest extends AbstractIntegrationTest {
     @Autowired private MockMvc mvc;
     @Autowired private JsonMapper json;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private LimiteTentativas limite;
 
     private ApiDeTeste api;
     private JsonNode admin;
@@ -373,6 +377,20 @@ class ContratosResponsavelIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void tentativaEmAndamentoContaNoLimiteEADevolvidaVoltaACaber() {
+        String ip = "ip-" + UUID.randomUUID();
+        String hash = "hash-" + UUID.randomUUID();
+        Runnable devolver = limite.contratoCpfReservar(ip, hash);
+        for (int i = 1; i < 5; i++) {
+            limite.contratoCpfReservar(ip, hash);
+        }
+        assertThatThrownBy(() -> limite.contratoCpfReservar(ip, hash)).isInstanceOf(MuitasRequisicoesException.class);
+        devolver.run();
+        limite.contratoCpfReservar(ip, hash);
+        assertThatThrownBy(() -> limite.contratoCpfReservar(ip, hash)).isInstanceOf(MuitasRequisicoesException.class);
+    }
+
+    @Test
     void cpfErradoE422EAsTentativasDoCodigoTerminamEm429QueSoUmLinkNovoDesfaz() throws Exception {
         JsonNode criado = gerarParaOResponsavel();
         String id = criado.get("id").asString();
@@ -394,9 +412,11 @@ class ContratosResponsavelIntegrationTest extends AbstractIntegrationTest {
         assertThat(postBruto("/publico/contratos/abrir", corpo(codigo, cpfDoResponsavel)).getResponse().getStatus()).isEqualTo(429);
         assertThat(contar("select count(*) from contrato_aluno where id = ?::uuid and situacao = 'PENDENTE'", id)).isEqualTo(1);
 
-        // O limite é do código: o link renovado tem outro contador e o CPF certo funciona.
-        JsonNode novo = api.post("/contratos/" + id + "/link", admin, Map.of(), 200);
-        assertThat(abrir(novo.get("codigo").asString(), cpfDoResponsavel, 200).get("sha256").asString()).isEqualTo(sha);
+        // O limite é do código: o link renovado tem outro contador e o CPF certo funciona, sem gastar o limite.
+        String novo = api.post("/contratos/" + id + "/link", admin, Map.of(), 200).get("codigo").asString();
+        for (int i = 0; i < 7; i++) {
+            assertThat(abrir(novo, cpfDoResponsavel, 200).get("sha256").asString()).isEqualTo(sha);
+        }
     }
 
     @Test

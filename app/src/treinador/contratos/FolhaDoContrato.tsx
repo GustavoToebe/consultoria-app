@@ -126,7 +126,12 @@ export function ConteudoDoContrato({
             </View>
           ) : null}
 
-          {d.origem === 'PDF' && !(d.paginasPdf && d.paginasPdf > 0) ? (
+          {d.apagadoEm ? (
+            <View style={estilos.bloco}>
+              <Texto variante="bloco" nivel={3}>Documento</Texto>
+              <Texto variante="suave" numerico>{`Texto e evidências apagados em ${dataParaTela(dataEmBrasilia(d.apagadoEm))}.`}</Texto>
+            </View>
+          ) : d.origem === 'PDF' && !(d.paginasPdf && d.paginasPdf > 0) ? (
             <View style={estilos.bloco}>
               <Texto variante="bloco" nivel={3}>Documento</Texto>
               <ListaComIcones itens={[
@@ -184,7 +189,10 @@ function LinhaDoTempoDoContrato({ contrato: d }: { contrato: ContratoDetalhe }) 
     { titulo: 'Gerado', quando: instante(d.geradoEm), detalhe: d.geradoPorNome ? `por ${d.geradoPorNome}` : null, cor: cores.textoSuave },
     d.situacao === 'ASSINADO' && d.assinatura
       ? { titulo: 'Assinado', quando: instante(d.assinatura.assinadoEm), detalhe: `por ${d.assinatura.nome}`, cor: cores.sucesso }
-      : d.situacao === 'CANCELADO' && d.canceladoEm
+      // Apagado pela guarda: continua assinado, sem a data nem o nome.
+      : d.situacao === 'ASSINADO'
+        ? { titulo: 'Assinado', quando: '—', cor: cores.sucesso }
+        : d.situacao === 'CANCELADO' && d.canceladoEm
         ? { titulo: 'Cancelado', quando: instante(d.canceladoEm), detalhe: d.motivoCancelamento ? `Motivo: ${d.motivoCancelamento}` : null, cor: cores.textoSuave }
         : {
           titulo: 'Aguardando assinatura',

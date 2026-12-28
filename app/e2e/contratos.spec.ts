@@ -74,7 +74,7 @@ async function abrirModelos(page: Page, o: Opcoes, caminho = '/treinador/contrat
     'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     'GET /consultoria/contratos': { corpo: { prazoDias: null } },
-    'GET /contratos': { corpo: [] },
+    'GET /contratos': { corpo: { itens: [], total: 0, porSituacao: { PENDENTE: 0, ASSINADO: 0, CANCELADO: 0 } } },
     'GET /contratos/modelos': (_p, r) => json(r, modelos),
     'POST /contratos/modelos': (p, r) => {
       const c = p.corpo as { nome: string; texto: string; modalidadeSugerida?: ModeloDeContrato['modalidadeSugerida'] };

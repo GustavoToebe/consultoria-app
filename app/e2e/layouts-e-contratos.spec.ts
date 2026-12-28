@@ -5,7 +5,7 @@ import type { LayoutDeEnvio, LayoutRequest } from '../src/api/layouts';
 import type { AlunoDetalhe } from '../src/api/tipos';
 import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import {
-  arquivoPdf, capturar, COM_CAPTURAS, contrato, dentroDaColuna, detalheDoContrato, layout, paginaPng, TEMAS, usarTema,
+  arquivoPdf, capturar, COM_CAPTURAS, contrato, dentroDaColuna, detalheDoContrato, layout, paginaDeContratos, paginaPng, TEMAS, usarTema,
 } from './layouts-e-contratos-falsos';
 
 /**
@@ -202,10 +202,8 @@ async function abrirContratos(page: Page, largura: number, o: { modelos?: Modelo
     'GET /consultoria/contratos': { corpo: { prazoDias: null } },
     'GET /contratos/modelos': { corpo: o.modelos ?? [MODELO] },
     'GET /contratos': (p, r) => {
-      const situacao = p.busca.get('situacao');
       const termo = (p.busca.get('busca') ?? '').toLowerCase();
-      return json(r, ENVIADOS.filter((c) => (!situacao || c.situacao === situacao)
-        && (!termo || `${c.alunoNome} ${c.titulo}`.toLowerCase().includes(termo))));
+      return json(r, paginaDeContratos(ENVIADOS.filter((c) => !termo || `${c.alunoNome} ${c.titulo}`.toLowerCase().includes(termo)), p.busca));
     },
     'POST /contratos/modelos': (p, r) => json(r, { ...MODELO, id: 'm0000000-0000-4000-8000-000000000109', ...(p.corpo as object) }, 201),
     ...o.rotas,
@@ -239,7 +237,7 @@ for (const largura of LARGURAS) {
     test('aba "Contratos enviados": erro da API com "Tentar de novo"', async ({ page }) => {
       let falhar = true;
       await abrirContratos(page, largura, {
-        rotas: { 'GET /contratos': (_p, r) => (falhar ? json(r, erroApi(500, 'Erro interno no servidor.').corpo, 500) : json(r, ENVIADOS)) },
+        rotas: { 'GET /contratos': (_p, r) => (falhar ? json(r, erroApi(500, 'Erro interno no servidor.').corpo, 500) : json(r, paginaDeContratos(ENVIADOS, new URLSearchParams()))) },
       });
       await expect(page.getByText('Erro interno no servidor.')).toBeVisible();
       falhar = false;

@@ -27,7 +27,7 @@ async function abrirEditor(page: Page, largura: number, altura = 900) {
     'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     'GET /consultoria/contratos': { corpo: { prazoDias: null } },
-    'GET /contratos': { corpo: [] },
+    'GET /contratos': { corpo: { itens: [], total: 0, porSituacao: { PENDENTE: 0, ASSINADO: 0, CANCELADO: 0 } } },
     'GET /contratos/modelos': (_p, r) => json(r, modelos),
     'PUT /contratos/modelos/{id}': (p, r) => {
       const c = p.corpo as { nome: string; texto: string; modalidadeSugerida: ModeloDeContrato['modalidadeSugerida'] };

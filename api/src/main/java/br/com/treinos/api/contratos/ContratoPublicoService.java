@@ -70,12 +70,17 @@ public class ContratoPublicoService {
     }
 
     private <T> T conferindoCpf(Alvo alvo, String ip, Supplier<T> acao) {
-        limite.contratoCpfBloqueado(ip, alvo.hash());
+        Runnable devolver = limite.contratoCpfReservar(ip, alvo.hash());
+        boolean naoConferiu = false;
         try {
             return TenantContext.executarComo(alvo.consultoriaId(), acao);
         } catch (ContratoPublicoAcoes.CpfNaoConfere e) {
-            limite.contratoCpfErrou(ip, alvo.hash());
+            naoConferiu = true;
             throw e;
+        } finally {
+            if (!naoConferiu) {
+                devolver.run();
+            }
         }
     }
 

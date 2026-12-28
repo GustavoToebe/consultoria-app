@@ -108,6 +108,8 @@ export interface ContratoResumo {
   geradoEm: string;
   assinadoEm: string | null;
   canceladoEm: string | null;
+  /** A guarda apagou texto e evidências do contrato assinado. */
+  apagadoEm?: string | null;
   versao: number;
   /** O par de 16 a 17 anos (D28/S1): os dois contratos, ALUNO e RESPONSAVEL, têm o mesmo grupo; nulo = contrato sozinho. */
   grupoId: string | null;
@@ -142,6 +144,14 @@ export interface ContratoDaConsultoriaResumo {
   vencido?: boolean;
   assinadoEm: string | null;
   canceladoEm?: string | null;
+  apagadoEm?: string | null;
+}
+
+/** Uma página de "Contratos enviados": `total` no filtro pedido; `porSituacao` conta a mesma busca sem a situação. */
+export interface PaginaDeContratos {
+  itens: ContratoDaConsultoriaResumo[];
+  total: number;
+  porSituacao: Record<SituacaoDoContrato, number>;
 }
 
 export interface ContratoDetalhe {
@@ -166,6 +176,7 @@ export interface ContratoDetalhe {
   sha256: string;
   geradoPorNome: string | null;
   assinatura: AssinaturaDoContrato | null;
+  apagadoEm?: string | null;
   versao: number;
   grupoId: string | null;
   /**
@@ -284,12 +295,14 @@ export const importarPdfDeModelo = (arquivo: ArquivoDoModelo) => importarArquivo
 
 // ---- rotas: contratos da consultoria e do aluno, lado da equipe ----
 
-export function listarContratosDaConsultoria(filtros?: { situacao?: SituacaoDoContrato | null; busca?: string }): Promise<ContratoDaConsultoriaResumo[]> {
+export function listarContratosDaConsultoria(filtros?: { situacao?: SituacaoDoContrato | null; busca?: string; pagina?: number; tamanho?: number }): Promise<PaginaDeContratos> {
   const params = new URLSearchParams();
   if (filtros?.situacao) params.set('situacao', filtros.situacao);
   if (filtros?.busca?.trim()) params.set('busca', filtros.busca.trim());
+  if (filtros?.pagina) params.set('pagina', String(filtros.pagina));
+  if (filtros?.tamanho) params.set('tamanho', String(filtros.tamanho));
   const qs = params.toString();
-  return requisicao<ContratoDaConsultoriaResumo[]>(qs ? `/contratos?${qs}` : '/contratos');
+  return requisicao<PaginaDeContratos>(qs ? `/contratos?${qs}` : '/contratos');
 }
 
 export const listarContratosDoAluno = (alunoId: string) => requisicao<ContratoResumo[]>(`/alunos/${seg(alunoId)}/contratos`);
