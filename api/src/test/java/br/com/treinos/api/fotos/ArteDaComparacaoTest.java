@@ -3,6 +3,7 @@ package br.com.treinos.api.fotos;
 import br.com.treinos.api.arte.Arte;
 import br.com.treinos.api.arte.FonteDaArte;
 import br.com.treinos.api.arte.FormatoDaArte;
+import br.com.treinos.api.arte.FotoDaArte;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
@@ -43,13 +44,22 @@ class ArteDaComparacaoTest {
                                     o.path("antes").isNull() ? null : o.path("antes").asInt(),
                                     o.path("comMarca").asBoolean(), o.path("logoLargura").asInt(), o.path("logoAltura").asInt(),
                                     o.path("nomeDaMarca").asString(), o.path("corDaMarca").asString(),
-                                    FonteDaArte.valueOf(o.path("fonteDaMarca").asString())));
+                                    FonteDaArte.valueOf(o.path("fonteDaMarca").asString()), o.path("proporcao").asDouble()));
                     ObjectNode obtida = JSON.valueToTree(arte);
                     for (int i = 0; i < arte.elementos().size(); i++) {
                         ((ObjectNode) obtida.path("elementos").get(i)).put("tipo", arte.elementos().get(i).getClass().getSimpleName().toLowerCase(Locale.ROOT));
                     }
                     assertThat((JsonNode) obtida).isEqualTo(caso.path("esperado"));
                 }));
+    }
+
+    @TestFactory
+    Stream<DynamicTest> proporcaoIgualADoApp() {
+        assertThat(casos.path("proporcoes").size()).isGreaterThanOrEqualTo(11);
+        return casos.path("proporcoes").valueStream().map(caso -> DynamicTest.dynamicTest(caso.path("nome").asString(), () ->
+                assertThat(LayoutDaComparacao.proporcao(caso.path("fotos").valueStream()
+                        .map(f -> new FotoDaArte.Alvo(f.path("largura").asInt(), f.path("altura").asInt())).toList(),
+                        caso.path("inteira").asInt())).isEqualTo(caso.path("esperado").asDouble())));
     }
 
     @TestFactory

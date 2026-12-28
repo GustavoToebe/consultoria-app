@@ -2,6 +2,7 @@ import type { FotoDaLinha } from '../api/tipos';
 import { alternarComLimite } from './selecaoMultipla';
 import {
   MAXIMO_DATAS,
+  arteDaComparacao,
   colunasNaTela,
   datasDaPosicao,
   imagensPorPose,
@@ -11,6 +12,7 @@ import {
   paresNaOrdem,
   posicoesDe,
   primeiraEUltima,
+  proporcaoDoQuadro,
   rotuloDaData,
   problemaDoTitulo,
   sugestoesDeTitulo,
@@ -129,6 +131,26 @@ describe('criar imagem', () => {
     expect(tituloForaDoIntervalo('2 meses de foco', i)).toBeNull();
     expect(tituloForaDoIntervalo('3 meses de foco', i)).not.toBeNull();
     expect(tituloForaDoIntervalo('Resultado do time', i)).toBeNull();
+  });
+
+  it('o quadro é 3:4 enquanto falta o tamanho de alguma foto', () => {
+    const alta = { largura: 1080, altura: 1920 };
+    expect(proporcaoDoQuadro([])).toBe(3 / 4);
+    expect(proporcaoDoQuadro([alta, undefined], 0)).toBe(3 / 4);
+    expect(proporcaoDoQuadro([alta, { largura: 0, altura: 0 }])).toBe(3 / 4);
+    // Índice de "foto inteira" que não existe na imagem (`indexOf` = -1) não conta.
+    expect(proporcaoDoQuadro([alta, alta], -1)).toBe(2 / 3);
+  });
+
+  it('a logo sem moldura fica em faixa própria e a etiqueta dentro da foto', () => {
+    const arte = arteDaComparacao('STORIES', 2, {
+      moldura: null, titulo: null, antes: 0, comMarca: true, logoLargura: 100, logoAltura: 40,
+      nomeDaMarca: 'Equipe Fictícia', corDaMarca: '#E11D48', fonteDaMarca: 'ESPORTIVA', proporcao: 3 / 4,
+    });
+    expect(arte.fundo).toBe('#111111');
+    expect(arte.elementos.find((e) => e.tipo === 'foto')?.lugar).toEqual({ x: 0, y: 548, largura: 536, altura: 714 });
+    expect(arte.elementos.find((e) => e.tipo === 'forma')?.lugar).toMatchObject({ x: 20, y: 568 });
+    expect(arte.elementos.find((e) => e.tipo === 'logo')?.lugar).toEqual({ x: 240, y: 1584, largura: 600, altura: 86 });
   });
 
   it('"Antes" é a foto mais antiga, também com as fotos invertidas', () => {

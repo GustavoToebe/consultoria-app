@@ -2,8 +2,10 @@ package br.com.treinos.api.fotos;
 
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
+import br.com.treinos.api.arte.Arte;
 import br.com.treinos.api.arte.FonteDaArte;
 import br.com.treinos.api.arte.FormatoDaArte;
+import br.com.treinos.api.arte.Retangulo;
 import br.com.treinos.api.arte.VagaDeDesenho;
 import br.com.treinos.api.equipe.CatalogoPermissoes;
 import br.com.treinos.api.web.Fuso;
@@ -139,8 +141,9 @@ class ComparacaoDeFotosIntegrationTest extends AbstractIntegrationTest {
         enviarLogo();
         MvcResult comLogo = comparar(List.of(azul, verde), true, 200);
         BufferedImage marcada = ImageIO.read(new ByteArrayInputStream(comLogo.getResponse().getContentAsByteArray()));
-        var layout = LayoutDaComparacao.montar(FormatoDaArte.STORIES, 2, true, 20, 20);
-        int px = marcada.getRGB(layout.logo().x() + layout.logo().largura() / 2, layout.logo().y() + layout.logo().altura() / 2);
+        Retangulo lugarDaLogo = arteSemMoldura(FormatoDaArte.STORIES, 20).elementos().stream()
+                .filter(Arte.Logo.class::isInstance).map(e -> ((Arte.Logo) e).lugar()).findFirst().orElseThrow();
+        int px = marcada.getRGB(lugarDaLogo.x() + lugarDaLogo.largura() / 2, lugarDaLogo.y() + lugarDaLogo.altura() / 2);
         assertThat((px >> 16) & 0xFF).isGreaterThan(150);
         assertThat(px & 0xFF).isLessThan(80);
 
@@ -162,9 +165,9 @@ class ComparacaoDeFotosIntegrationTest extends AbstractIntegrationTest {
         BufferedImage costas = ImageIO.read(new ByteArrayInputStream(varias.get("Feed/02-costas.jpg")));
         assertThat(costas.getWidth()).isEqualTo(1080);
         assertThat(costas.getHeight()).isEqualTo(1350);
-        var lugares = LayoutDaComparacao.montar(FormatoDaArte.FEED, 2, false, 0, 0).fotos();
-        int esquerda = costas.getRGB(lugares.get(0).x() + lugares.get(0).largura() / 2, 8);
-        int direita = costas.getRGB(lugares.get(1).x() + lugares.get(1).largura() / 2, 8);
+        var lugares = arteSemMoldura(FormatoDaArte.FEED, 0).lugaresDasFotos();
+        int esquerda = costas.getRGB(lugares.get(0).x() + lugares.get(0).largura() / 2, lugares.get(0).y() + 8);
+        int direita = costas.getRGB(lugares.get(1).x() + lugares.get(1).largura() / 2, lugares.get(1).y() + 8);
         assertThat((esquerda >> 16) & 0xFF).isLessThan(80);
         assertThat(esquerda & 0xFF).isGreaterThan(150);
         assertThat((direita >> 16) & 0xFF).isGreaterThan(150);
@@ -287,7 +290,7 @@ class ComparacaoDeFotosIntegrationTest extends AbstractIntegrationTest {
                 "fotos", List.of(quadros.toString(), azul.toString())), 200);
         api.put("/aluno/uso-de-imagem", loginAluno, Map.of("autorizado", true), 200);
         List<Map<String, Object>> par = List.of(Map.of("fotoIds", List.of(quadros, azul)));
-        // Stories com 2 fotos: o lugar da primeira é 536×1920 a partir de (0, 0); o centro dele é (268, 960).
+        // 400×600 e 64×64 prendem o quadro em 4:5. Stories: a primeira foto é 536×670 a partir de (0, 625); o centro é (268, 960).
 
         // Zoom 2 com o centro num canto: a janela fica presa dentro da foto e mostra só aquele quadrante.
         assertThat(cor(imagem(par, "STORIES", ajuste(quadros, 2, 0, 0, 0)), 268, 960)).isEqualTo("vermelho");
@@ -298,21 +301,38 @@ class ComparacaoDeFotosIntegrationTest extends AbstractIntegrationTest {
         assertThat(cor(imagem(par, "STORIES", ajuste(quadros, 2, 0, 0, 180)), 268, 960)).isEqualTo("amarelo");
         assertThat(cor(imagem(par, "STORIES", ajuste(quadros, 2, 0, 0, 270)), 268, 960)).isEqualTo("verde");
 
-        // Zoom 0,5 (mínimo 0,41875 aqui): cabe na largura, presa à esquerda; na altura sobra preto em cima e embaixo.
-        BufferedImage menor = imagem(par, "STORIES", ajuste(quadros, 0.5, 0, 0.5, 0));
-        assertThat(cor(menor, 268, 100)).isEqualTo("preto");
-        assertThat(cor(menor, 268, 700)).isEqualTo("vermelho");
-        assertThat(cor(menor, 268, 1300)).isEqualTo("azul");
-        assertThat(cor(menor, 268, 1850)).isEqualTo("preto");
+        // Sem faixa: abaixo de 1 a foto deixaria de cobrir o quadro. O arredondamento do app (folga) passa, sem borda escura.
+        assertThat(campoRecusado(postarComAjustes(par, "STORIES", List.of(ajuste(quadros, 0.5, 0, 0.5, 0)), 422)))
+                .isEqualTo("ajustes[0].zoom");
+        BufferedImage cheia = imagem(par, "STORIES", ajuste(quadros, 1 - 1e-7, 0.5, 0.5, 0));
+        for (int[] canto : new int[][] {{2, 627}, {533, 627}, {2, 1292}, {533, 1292}}) {
+            assertThat(cor(cheia, canto[0], canto[1])).isNotEqualTo("preto");
+        }
 
         // Todos os formatos: o mesmo ajuste vale em cada um.
         MvcResult todos = postarComAjustes(par, "TODOS", List.of(ajuste(quadros, 2, 1, 1, 0)), 200);
         Map<String, byte[]> pacote = lerZip(todos.getResponse().getContentAsByteArray());
         assertThat(cor(ImageIO.read(new ByteArrayInputStream(pacote.get("Stories/01-fotos-em-jejum.jpg"))), 268, 960)).isEqualTo("amarelo");
         assertThat(cor(ImageIO.read(new ByteArrayInputStream(pacote.get("Feed/01-fotos-em-jejum.jpg"))), 268, 675)).isEqualTo("amarelo");
-        // O mínimo de Feed (536×1350) é 0,5956: o zoom 0,5 que vale em Stories não vale com todos os formatos.
-        assertThat(campoRecusado(postarComAjustes(par, "TODOS", List.of(ajuste(quadros, 0.5, 0.5, 0.5, 0)), 422)))
-                .isEqualTo("ajustes[0].zoom");
+    }
+
+    @Test
+    void verAFotoInteiraMudaOQuadroEPedeFotoDaImagem() throws Exception {
+        UUID quadros = subir(FotosDeTeste.jpegDeQuadrantes(400, 600));
+        UUID azul = subir(FotosDeTeste.jpeg(Color.BLUE));
+        enviar(Map.of("peso", 80.5, "sono", 7, "alim_desempenho", 8, "treino_desempenho", 6,
+                "fotos", List.of(quadros.toString(), azul.toString())), 200);
+        api.put("/aluno/uso-de-imagem", loginAluno, Map.of("autorizado", true), 200);
+
+        // Girada em 90, a foto de 400×600 fica 3:2: o quadro passa a 536×357, em y 781. Sem a opção, começaria em 625.
+        List<Map<String, Object>> par = List.of(Map.of("fotoIds", List.of(quadros, azul), "fotoInteira", quadros));
+        BufferedImage inteira = imagem(par, "STORIES", ajuste(quadros, 1, 0.5, 0.5, 90));
+        assertThat(cor(inteira, 268, 700)).isEqualTo("preto"); // o fundo #111111
+        assertThat(cor(inteira, 134, 870)).isEqualTo("azul");
+        assertThat(cor(inteira, 402, 870)).isEqualTo("vermelho");
+
+        List<Map<String, Object>> deFora = List.of(Map.of("fotoIds", List.of(quadros, azul), "fotoInteira", UUID.randomUUID()));
+        assertThat(campoRecusado(postarComAjustes(deFora, "STORIES", List.of(), 422))).isEqualTo("imagens[0].fotoInteira");
     }
 
     @Test
@@ -327,7 +347,7 @@ class ComparacaoDeFotosIntegrationTest extends AbstractIntegrationTest {
         byte[] semCampo = postar(par, "STORIES", false, 200).getResponse().getContentAsByteArray();
         byte[] vazio = postarComAjustes(par, "STORIES", List.of(), 200).getResponse().getContentAsByteArray();
         assertThat(vazio).isEqualTo(semCampo);
-        // Sem ajuste, o recorte central de sempre (código intocado): janela de 167,5 × 600 px no meio da foto de 400 × 600.
+        // Sem ajuste, o recorte central de sempre (código intocado): janela de 400 × 500 px no meio da foto de 400 × 600.
         BufferedImage antes = ImageIO.read(new ByteArrayInputStream(semCampo));
         assertThat(cor(antes, 100, 760)).isEqualTo("vermelho");
         assertThat(cor(antes, 450, 760)).isEqualTo("verde");
@@ -354,8 +374,8 @@ class ComparacaoDeFotosIntegrationTest extends AbstractIntegrationTest {
         Map<String, Object> semZoom = new LinkedHashMap<>(ajuste(fotos[0], 1, 0.5, 0.5, 0));
         semZoom.remove("zoom");
         assertThat(campoRecusado(postarComAjustes(par, "STORIES", List.of(semZoom), 422))).isEqualTo("ajustes[0].zoom");
-        // Foto 64×64 em lugar 536×1920: o mínimo é 536/1920 ≈ 0,279; abaixo disso a foto ficaria menor que inteira.
-        assertThat(campoRecusado(postarComAjustes(par, "STORIES", List.of(ajuste(fotos[0], 0.25, 0.5, 0.5, 0)), 422))).isEqualTo("ajustes[0].zoom");
+        // O mínimo é cobrir o quadro, qualquer que seja a foto.
+        assertThat(campoRecusado(postarComAjustes(par, "STORIES", List.of(ajuste(fotos[0], 0.99, 0.5, 0.5, 0)), 422))).isEqualTo("ajustes[0].zoom");
         assertThat(contagem("COMPARACAO_DE_FOTOS_GERADA")).isZero();
 
         List<Map<String, Object>> valido = List.of(ajuste(fotos[0], 2, 0.5, 0.5, 90));
@@ -391,12 +411,12 @@ class ComparacaoDeFotosIntegrationTest extends AbstractIntegrationTest {
         // Título em cima e, sem logo, o nome da consultoria embaixo: letra branca sobre a cor da marca.
         assertThat(brancos(imagem, 64, 24, 952, 108)).isGreaterThan(2000);
         assertThat(brancos(imagem, 240, 984, 600, 76)).isGreaterThan(1000);
-        // Etiquetas na cor da moldura, no alto de cada foto (y 168 a 220).
-        assertThat(cor(imagem, 40 + 20 + 14, 194)).isEqualTo("azul");
-        assertThat(cor(imagem, 546 + 20 + 14, 194)).isEqualTo("azul");
+        // Etiquetas na cor da moldura, dentro de cada foto: duas 64×64 dão 4:5, 494×617 a partir de y 247 (etiqueta de 267 a 319).
+        assertThat(cor(imagem, 40 + 20 + 14, 293)).isEqualTo("azul");
+        assertThat(cor(imagem, 546 + 20 + 14, 293)).isEqualTo("azul");
         int depois = FonteDaArte.TEXTO.largura("Depois") * 30 / 1000 + 44;
-        assertThat(cor(imagem, 40 + 20 + depois - 8, 194)).isEqualTo("azul");
-        assertThat(cor(imagem, 546 + 20 + depois - 2, 194)).isNotEqualTo("azul");
+        assertThat(cor(imagem, 40 + 20 + depois - 8, 293)).isEqualTo("azul");
+        assertThat(cor(imagem, 546 + 20 + depois - 2, 293)).isNotEqualTo("azul");
 
         // A imagem sai do app: nem nome do aluno, nem peso ou medida no título; a mensagem não repete o que veio.
         for (String proibido : List.of("O Fictício em 10 dias", "Menos 8 kg", "Cintura 80cm", "De 80 para 72", "Evolução \uD83D\uDD25", "x".repeat(41))) {
@@ -433,6 +453,12 @@ class ComparacaoDeFotosIntegrationTest extends AbstractIntegrationTest {
                         .header("X-Treinos-Cliente", "nativo")
                         .header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(treinador)))
                 .andExpect(status().is(esperado)).andReturn();
+    }
+
+    /** O arranjo que o servidor monta para duas fotos quadradas, sem moldura; {@code logo} 0 = sem logo. */
+    private static Arte arteSemMoldura(FormatoDaArte formato, int logo) {
+        return LayoutDaComparacao.arte(formato, 2, new LayoutDaComparacao.Opcoes(null, null, null, logo > 0, logo, logo,
+                "Equipe Fictícia", "#000000", FonteDaArte.PADRAO, 0.8));
     }
 
     private static int brancos(BufferedImage imagem, int x, int y, int largura, int altura) {

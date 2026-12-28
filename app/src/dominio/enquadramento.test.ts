@@ -302,3 +302,28 @@ describe('quadro = a própria foto (envio da atualização)', () => {
     expect(recorteFinal({ ...ajustePadrao(), zoom: 2 }, { largura: 0, altura: 10 })).toBeNull();
   });
 });
+
+describe('modo cobrir (comparação)', () => {
+  const afastado = { zoom: 0.1, centroX: 0, centroY: 0.9, rotacao: 0 as Rotacao };
+
+  it('o zoom mínimo é 1: nunca sobra faixa', () => {
+    const g: Geometria = { ...G, cobrir: true };
+    const preso = limitarAjuste(afastado, g);
+    expect(preso.zoom).toBe(1);
+    expect(janelaNaFoto(preso, g).x).toBeCloseTo(0, 6);
+    expect(zoomEm(ajustePadrao(), g, 0.2).zoom).toBe(1);
+    expect(zoomPorPasso(ajustePadrao(), g, -1).zoom).toBe(1);
+    expect(zoomNoPonto(ajustePadrao(), g, { x: 0.5, y: 0.5 }, 0.1).zoom).toBe(1);
+    expect(girarAjuste(afastado, g, 'direita').zoom).toBe(1);
+    expect(zoomMinimo(FOTO, 0, [STORIES, FEED], true)).toBe(1);
+    expect(limitarEmTodos(afastado, FOTO, [STORIES, FEED], true).zoom).toBe(1);
+  });
+
+  it('o pedido sobe o zoom a 1, também na foto sem tamanho; sem o modo, nada muda', () => {
+    const ajustes = { f1: { ...ajustePadrao(), zoom: 0.5, rotacao: 90 as Rotacao }, f2: { ...ajustePadrao(), zoom: 0.5 } };
+    const fotos = ['f1', 'f2'].map((fotoId) => ({ fotoId, quadros: [STORIES] }));
+    expect(ajustesDoPedido(ajustes, fotos, { f1: FOTO }, true)).toEqual([{ fotoId: 'f1', zoom: 1, centroX: 0.5, centroY: 0.5, rotacao: 90 }]);
+    expect(ajustesDoPedido(ajustes, fotos, {}).map((a) => a.zoom)).toEqual([0.5, 0.5]);
+    expect(limitarAjuste(afastado, G).zoom).toBeLessThan(1);
+  });
+});
