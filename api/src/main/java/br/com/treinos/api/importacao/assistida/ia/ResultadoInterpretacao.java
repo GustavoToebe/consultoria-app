@@ -129,7 +129,7 @@ public record ResultadoInterpretacao(List<PropostaGrupo> grupos, List<PropostaDu
         }
     }
 
-    /** Circunferências em cm de uma data, pelas chaves de {@code AvaliacaoFisicaDtos.Medidas}; nada é completado. */
+    /** Circunferências em cm de uma data, pelas chaves de {@code avaliacoes.Medidas}; nada é completado. */
     public record PropostaAvaliacao(LocalDate data, java.util.Map<String, BigDecimal> medidas, String observacao) {
         public static final List<String> CHAVES = List.of("bracoDireito", "bracoEsquerdo", "peitoral", "cintura",
                 "abdomen", "quadril", "coxaDireita", "coxaEsquerda", "panturrilhaDireita", "panturrilhaEsquerda");

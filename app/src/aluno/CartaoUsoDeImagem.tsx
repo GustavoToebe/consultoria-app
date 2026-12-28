@@ -13,8 +13,8 @@ import type { Carga } from './conta/tipos';
 
 const TEXTO = 'Autorizo a consultoria a usar minhas fotos de evolução em comparações para divulgação. Posso desligar quando quiser.';
 
-/** A linha só existe com a leitura feita (ou com erro que não é falta de conexão): sem internet ela some, como antes. */
-export const usoDeImagemAparece = (carga: Pick<Carga<unknown>, 'dados' | 'erro'>) =>
+/** A linha de privacidade só existe com a leitura feita (ou com erro que não é falta de conexão): sem internet ela some. */
+export const escolhaAparece = (carga: Pick<Carga<unknown>, 'dados' | 'erro'>) =>
   !(carga.erro instanceof ErroApi && carga.erro.semConexao) && !!(carga.dados || carga.erro);
 
 /**

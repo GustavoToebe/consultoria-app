@@ -1,6 +1,6 @@
 import type { AvaliacaoFisica, CampoDaMedida } from '../api/avaliacaoFisicaTipos';
 import type { MetaDoPeso } from '../api/tipos';
-import { diferenca, diferencaParaTela, serieDaMedida, TEXTO_PRIMEIRA, variacaoCurta } from './avaliacaoFisica';
+import { diferenca, diferencaParaTela, rotuloDaUnidade, serieDaMedida, TEXTO_PRIMEIRA, variacaoCurta } from './avaliacaoFisica';
 import { formatadorDeDatas } from './comparacaoDeAvaliacoes';
 import type { TomDoPeso } from './corDaVariacaoDoPeso';
 
@@ -37,15 +37,17 @@ export function variacoesDaMedida(avaliacoes: readonly AvaliacaoFisica[], campo:
   if (!pontos.length) return { tipo: 'semMedida' };
   if (pontos.length === 1) return { tipo: 'primeira', texto: TEXTO_PRIMEIRA };
   const formatar = formatadorDeDatas(pontos.map((p) => p.data));
+  // Quem chama manda uma série só (mesma origem e unidade).
+  const u = rotuloDaUnidade(avaliacoes[0]);
   const ultimo = pontos[pontos.length - 1];
   const desde = (ref: { data: string; valor: number }): DesdeUmaData => {
-    const v = variacaoCurta(campo, ref.valor, ultimo.valor, meta);
+    const v = variacaoCurta(campo, ref.valor, ultimo.valor, meta, u);
     const d = diferenca(ref.valor, ultimo.valor) ?? 0;
     const data = formatar(ref.data);
     const mudou = v.tipo === 'mudou';
     return {
       tipo: mudou ? 'mudou' : 'igual',
-      texto: mudou ? `${d > 0 ? '▲' : '▼'} ${diferencaParaTela(d)}` : diferencaParaTela(0),
+      texto: mudou ? `${d > 0 ? '▲' : '▼'} ${diferencaParaTela(d, u)}` : diferencaParaTela(0, u),
       data,
       tom: v.tom,
       falado: `${v.falado}, desde ${data}`,

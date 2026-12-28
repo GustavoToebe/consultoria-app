@@ -48,6 +48,10 @@ public class AgenteMensagem {
     private String papel;
     @Column(nullable = false)
     private String texto;
+    /** JSON de {@code [{fonteId, trechoId}]} na ordem dos números "[n]"; só a referência, nunca o texto da fonte. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
+    private String citacoes;
     @Column(name = "creditos_consumidos", nullable = false)
     private int creditosConsumidos;
     @Column(name = "criado_em", nullable = false, updatable = false)
@@ -100,6 +104,15 @@ public class AgenteMensagem {
 
     void reescrever(String texto) {
         this.texto = limitar(texto);
+        this.citacoes = null; // o texto novo é fixo, do servidor
+    }
+
+    void citar(String citacoes) {
+        this.citacoes = citacoes;
+    }
+
+    String getCitacoes() {
+        return citacoes;
     }
 
     void concluir(String texto, int creditos, String alunosCitados) {

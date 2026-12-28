@@ -85,6 +85,7 @@ export function FolhaAlimentos({
   substitutoDe,
   buscaInicial,
   criarNaMontagem = false,
+  soDaBiblioteca = false,
 }: {
   alimentos: Alimento[];
   /** Escolha única (adicionar e trocar). */
@@ -103,6 +104,8 @@ export function FolhaAlimentos({
   /** A busca já preenchida ao abrir. */
   buscaInicial?: string;
   criarNaMontagem?: boolean;
+  /** Quem abre precisa de um alimento da biblioteca (o plano novo do Over): sem a seção da TACO. */
+  soDaBiblioteca?: boolean;
 }) {
   const { cores } = useTema();
   const { pode } = useSessao();
@@ -210,7 +213,7 @@ export function FolhaAlimentos({
           valores={<Texto variante={resultados ? 'pequeno' : 'subtitulo'}>+ Adicionar um alimento novo</Texto>} />,
       })}
       aoAcionar={escolher}
-      depoisDaLista={({ busca, filtros }) => (
+      depoisDaLista={soDaBiblioteca ? undefined : ({ busca, filtros }) => (
         <SecaoDaTaco busca={busca} filtros={filtros} aoEscolher={escolher}
           idAtual={doItem?.alimentoId} itemAtual={atual} alimentoAtual={alimentoAtual} manter={manter}
           selecao={substitutoDe ? { substitutoDe, marcado: marcadoNaFolha, impedimento } : undefined} />

@@ -360,6 +360,11 @@ public class Inscricao {
     }
 
     /** Só na criação, com o usuário já normalizado (ou nulo). */
+    /** O e-mail que a pessoa provou ter (código da reserva), na inscrição que ainda não tinha nenhum. */
+    void confirmarEmail(String email) {
+        this.email = email;
+    }
+
     void informarInstagram(String instagram) {
         this.instagram = instagram;
     }

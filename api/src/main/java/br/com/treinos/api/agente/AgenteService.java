@@ -1,6 +1,7 @@
 package br.com.treinos.api.agente;
 
 import br.com.treinos.api.agente.AgenteDtos.Alteracao;
+import br.com.treinos.api.agente.AgenteDtos.Citacao;
 import br.com.treinos.api.agente.AgenteDtos.ConversaDetalhe;
 import br.com.treinos.api.agente.AgenteDtos.ConversaResumo;
 import br.com.treinos.api.agente.AgenteDtos.Creditos;
@@ -11,11 +12,15 @@ import br.com.treinos.api.agente.AcessoDaConversa.Proveniencia;
 import br.com.treinos.api.agente.CreditosDoAgente.Reserva;
 import br.com.treinos.api.agente.ferramentas.CatalogoDeFerramentas;
 import br.com.treinos.api.agente.ferramentas.ContextoDoAgente;
+import br.com.treinos.api.agente.ferramentas.ContextoDoAgente.Citavel;
+import br.com.treinos.api.agente.fontes.FontesDoAgente;
 import br.com.treinos.api.agente.identidade.MemoriaDoAgente;
 import br.com.treinos.api.agente.politica.OperacaoDoAgente;
 import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.alunos.AlunoService;
 import br.com.treinos.api.alunos.AlunosDoEscopo;
+import br.com.treinos.api.alunos.SaudeNaIa;
+import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.auditoria.ViaAssistente;
 import br.com.treinos.api.auth.LimiteTentativas;
 import br.com.treinos.api.equipe.AcessoAtual;
@@ -39,9 +44,11 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -74,6 +81,9 @@ public class AgenteService {
     /** A referência do turno ({@code ref-1}) não diz nada à pessoa: sai da resposta, sozinha ou entre parênteses. */
     private static final Pattern REFERENCIA = Pattern.compile(
             "(?i)[ \\t]*(?:[(\\[`]\\s*ref-\\d+(?:\\s*,\\s*ref-\\d+)*\\s*[)\\]`]|\\bref-\\d+\\b)");
+    /** "[3]", "[1, 2]": número de citação é o servidor que escreve. */
+    private static final Pattern NUMERO_DE_CITACAO =
+            Pattern.compile("[ \\t]*\\[\\s*\\d{1,3}(?:\\s*[,;]\\s*\\d{1,3})*\\s*]"); // "[8-12]" é faixa de repetições, fica
     /** Ferramentas por rodada: o resto recebe erro (todo tool_use precisa de um resultado) sem ser executado. */
     static final int FERRAMENTAS_MAXIMAS_POR_RODADA = 8;
     static final String TEXTO_SEM_SALDO = "Parei aqui: os créditos de IA da consultoria acabaram.";
@@ -93,15 +103,22 @@ public class AgenteService {
     private final AcessoDaConversa acesso;
     private final LimiteTentativas limite;
     private final AlunoService alunos;
+    private final AlunoRepository cadastro;
+    private final SaudeNaIa saudeNaIa;
     private final AlunosDoEscopo escopo;
     private final JsonMapper json;
     private final ClassificadorDeAssunto classificador;
     private final SuspensaoDoAgente suspensao;
+    private final FontesDoAgente fontes;
 
     public AgenteService(AgenteProperties propriedades, ProvedorDoAgente provedor, CreditosDoAgente creditos, CatalogoDeFerramentas catalogo,
                          ConversasDoAgente conversas, MemoriaDoAgente memoria, RascunhosDoAgente rascunhos,
                          PropostasDoAgente propostas, AcessoDaConversa acesso, LimiteTentativas limite, AlunoService alunos, AlunosDoEscopo escopo, JsonMapper json,
-                         ClassificadorDeAssunto classificador, SuspensaoDoAgente suspensao) {
+                         ClassificadorDeAssunto classificador, SuspensaoDoAgente suspensao, AlunoRepository cadastro, SaudeNaIa saudeNaIa,
+                         FontesDoAgente fontes) {
+        this.fontes = fontes;
+        this.cadastro = cadastro;
+        this.saudeNaIa = saudeNaIa;
         this.propriedades = propriedades;
         this.provedor = provedor;
         this.creditos = creditos;
@@ -135,6 +152,12 @@ public class AgenteService {
                 : new ConversaResumo(c.id(), "", null, c.criadoEm(), c.atualizadoEm(), true)).toList();
     }
 
+    public boolean saudeBloqueada(UUID alunoId) {
+        acesso.pessoa();
+        conferirAluno(alunoId);
+        return saudeNaIa.impedimentoDe(alunoId).isPresent();
+    }
+
     public CreditosDoAgente.Saldo saldo() {
         // a tela trava o envio com saldo zero: sem isto a reserva de um turno morto podia nunca voltar
         conversas.devolverReservasVencidas(validadeDoTurno());
@@ -162,7 +185,10 @@ public class AgenteService {
                 // resposta ainda em branco (turno em andamento) não tem o que esconder: o app sabe que o pedido chegou
                 .map(m -> {
                     boolean oculta = !visivel && !m.getTexto().isBlank();
-                    return new MensagemDaConversa(m.getId(), m.getPapel(), oculta ? "" : m.getTexto(), m.getCriadoEm(),
+                    // quem não vê a conversa não vê nem de onde a resposta saiu
+                    List<Citacao> citacoes = !visivel || m.getCitacoes() == null ? List.of()
+                            : fontes.citacoes(List.of(json.readValue(m.getCitacoes(), Citavel[].class)));
+                    return new MensagemDaConversa(m.getId(), m.getPapel(), oculta ? "" : m.getTexto(), citacoes, m.getCriadoEm(),
                             doMensagem.get(m.getId()), oculta);
                 }).toList());
     }
@@ -223,10 +249,9 @@ public class AgenteService {
                 if (anterior.carteira().contains(id)) ctx.citar(id);
                 else ctx.citarSemCarteira(id);
             });
-            // o histórico reenviado que leu anamnese, exame ou foto também impede propor nesta mensagem
-            anterior.comAceite().forEach(ctx::leuSaude);
         }
         ctx.exigir("AGENTE_USAR");
+        if (alunoEmFoco != null) cadastro.findById(alunoEmFoco).flatMap(saudeNaIa::impedimento).ifPresent(i -> ctx.saudeBloqueada(i.motivo()));
         if (alunoEmFoco != null) ctx.exigir("ALUNO_LER");
         BigDecimal gasto = BigDecimal.ZERO; // USD, somado chamada a chamada no preço do modelo e da faixa de cada uma
         // a classificação fica à parte: se o assistente não chegar a responder, a mensagem não é cobrada por ela
@@ -236,14 +261,18 @@ public class AgenteService {
         AgenteMensagem.Resultado resultado = AgenteMensagem.Resultado.RESPONDIDA;
         boolean falhou = false;
         boolean revogado = false;
+        boolean cortada = false; // parou por teto, prazo ou provedor com o plano novo já montado
         try {
             // tudo que as ferramentas gravarem sai na auditoria com o nome do assistente, a pedido de quem escreveu
             ViaAssistente.marcar(memoria.identidade().nome());
             List<AgenteMensagem> historico = anterior == null ? List.of() : semAbuso(turno.historico());
             // o prazo do turno vale desde antes da classificação
             long limiteDeTempo = System.nanoTime() + propriedades.getTempoLimiteSegundos() * 1_000_000_000L;
-            var assunto = classificador.classificar(historico.stream().filter(m -> AgenteMensagem.USUARIO.equals(m.getPapel()))
-                    .map(AgenteMensagem::getTexto).toList(), texto);
+            // o histórico já segue na primeira chamada: nada vai ao provedor se o acesso caiu desde que ele foi lido
+            revogado = !vigia.continua(ctx.alunosCitados());
+            var assunto = revogado ? new ClassificadorDeAssunto.Classificacao(ClassificadorDeAssunto.Assunto.CONSULTA, new UsoDoProvedor(0, 0, 0, 0))
+                    : classificador.classificar(historico.stream().filter(m -> AgenteMensagem.USUARIO.equals(m.getPapel()))
+                            .map(AgenteMensagem::getTexto).toList(), texto);
             classificacao = CustoDoAgente.usd(assunto.uso(), false, propriedades);
             if (soConsulta || assunto.assunto() != ClassificadorDeAssunto.Assunto.ALTERACAO) ctx.soConsultar();
             // fora do assunto e abuso nem chegam ao assistente (o laço não roda)
@@ -258,15 +287,24 @@ public class AgenteService {
             ArrayNode mensagens = mensagensIniciais(historico, texto, alunoEmFoco, ctx);
             // sem o dia de hoje, "passa para dia 20" não vira data
             String sistemaDaConsultoria = memoria.textoDoSistema() + "\n\nHoje é " + HOJE.format(LocalDate.now(Fuso.BRASILIA)) + ".";
-            for (int rodada = 0; resultado == AgenteMensagem.Resultado.RESPONDIDA && rodada <= propriedades.getRodadasDeFerramentasMaximas(); rodada++) {
+            for (int rodada = 0; !revogado && resultado == AgenteMensagem.Resultado.RESPONDIDA && rodada <= propriedades.getRodadasDeFerramentasMaximas(); rodada++) {
                 if (System.nanoTime() > limiteDeTempo) {
                     falhou = true;
                     break;
                 }
                 // o que já se gastou consumiu a reserva (o teto da mensagem, ou o que sobrava): não há nova chamada
                 if (gasto.signum() > 0 && CustoDoAgente.atingiu(gasto.add(classificacao), reserva.total(), propriedades)) {
+                    if (ctx.montagem() != null) {
+                        cortada = true;
+                        break;
+                    }
                     resposta = reserva.total() < CreditosDoAgente.CREDITOS_POR_MENSAGEM ? TEXTO_SEM_SALDO : TEXTO_TETO_DA_MENSAGEM;
                     resultado = AgenteMensagem.Resultado.SEM_SALDO;
+                    break;
+                }
+                // em toda volta, antes de cada chamada: o acesso pode ter caído na classificação, na chamada anterior ou numa leitura
+                if (!vigia.continua(ctx.alunosCitados())) {
+                    revogado = true;
                     break;
                 }
                 // a definição das ferramentas segue na última rodada (o provedor a exige com tool_use no histórico); o resultado dela é ignorado
@@ -278,7 +316,7 @@ public class AgenteService {
                         Duration.ofNanos(limiteDeTempo - System.nanoTime()), dePlano);
                 var r = provedor.completar(pedido);
                 gasto = gasto.add(CustoDoAgente.usd(r.uso(), dePlano, propriedades));
-                resposta = textoDe(r.conteudo());
+                resposta = textoDe(r.conteudo(), ctx);
                 if ("refusal".equals(r.paradaPor())) {
                     resposta = TEXTO_DA_RECUSA;
                     resultado = AgenteMensagem.Resultado.RECUSADA;
@@ -299,13 +337,8 @@ public class AgenteService {
                     revogado = true;
                     break;
                 }
-                mensagens.addObject().put("role", "assistant").set("content", r.conteudo());
+                mensagens.addObject().put("role", "assistant").set("content", semTextoEmBranco(r.conteudo()));
                 mensagens.addObject().put("role", "user").set("content", executarFerramentas(r.conteudo(), ctx));
-                // o que acabou de ser lido passa a ser acompanhado, e não segue ao provedor se o acesso caiu no meio
-                if (!vigia.continua(ctx.alunosCitados())) {
-                    revogado = true;
-                    break;
-                }
             }
             // antes de gravar e devolver a resposta
             revogado = revogado || (!falhou && !vigia.continua(ctx.alunosCitados()));
@@ -318,7 +351,15 @@ public class AgenteService {
             ViaAssistente.limpar();
         }
 
+        // O plano novo montado está inteiro e já foi pago: prazo ou provedor caindo depois não o joga fora; acesso perdido ainda
+        // descarta. Proposta de ajuste não: várias mudanças podem estar pela metade e passariam por completas.
+        if (falhou && ctx.montagem() != null) {
+            revogado = !vigia.continua(ctx.alunosCitados());
+            cortada = true;
+            falhou = false;
+        }
         if (falhou) {
+            ctx.citacoes().clear(); // o texto fixo da falha não cita nada
             // sem nenhuma rodada concluída o provedor não consumiu nada: devolve tudo. Com rodadas já consumidas (a falha veio depois,
             // por tempo ou rede), cobra só o que elas custaram: o provedor já nos cobrou por elas.
             concluir(turno, TEXTO_DA_FALHA, gasto.signum() == 0, ctx, AgenteMensagem.Resultado.FALHA, inicio, gasto.add(classificacao));
@@ -329,35 +370,44 @@ public class AgenteService {
         if (revogado) {
             entregue = TEXTO_ACESSO_MUDOU;
             resultado = AgenteMensagem.Resultado.ACESSO_MUDOU;
+        } else if (cortada) {
+            entregue = TEXTO_BLOQUEADA_COM_PREVIA;
         } else if (entregue.isBlank()) {
             entregue = TEXTO_SEM_RESPOSTA;
             resultado = AgenteMensagem.Resultado.SEM_RESPOSTA;
         } else if (resultado == AgenteMensagem.Resultado.RESPONDIDA) {
-            bloqueio = ValidadorDaResposta.motivoDoBloqueio(entregue, texto, propoe(ctx));
+            // sem os números: "frase. [1] Outra" não pode virar uma frase só
+            bloqueio = ValidadorDaResposta.motivoDoBloqueio(NUMERO_DE_CITACAO.matcher(entregue).replaceAll(""), texto, ctx.temPrevia());
             if (bloqueio != null) {
                 // a prévia é montada e conferida à parte: bloquear o texto não a perde
-                entregue = propoe(ctx) ? TEXTO_BLOQUEADA_COM_PREVIA
+                entregue = ctx.temPrevia() ? TEXTO_BLOQUEADA_COM_PREVIA
                         : bloqueio == ValidadorDaResposta.Motivo.FALSA_GRAVACAO ? TEXTO_NADA_GRAVADO : TEXTO_BLOQUEADA;
                 resultado = AgenteMensagem.Resultado.BLOQUEADA;
             }
         }
+        if (cortada || resultado != AgenteMensagem.Resultado.RESPONDIDA) ctx.citacoes().clear(); // texto fixo do servidor não cita nada
         long cobrado = concluir(turno, entregue, false, ctx, resultado, inicio, gasto.add(classificacao));
         if (bloqueio != null) suspensao.registrarBloqueio(conversaId, bloqueio.name());
         if (resultado == AgenteMensagem.Resultado.ABUSO) tratarAbuso(conversaId, usuarioId);
         boolean respondida = resultado == AgenteMensagem.Resultado.RESPONDIDA || resultado == AgenteMensagem.Resultado.BLOQUEADA;
         PropostaDoPlano proposta = null;
-        if (respondida && propoe(ctx)) {
+        if (respondida && ctx.temPrevia()) {
             try {
-                proposta = propostas.criar(conversaId, turno.mensagemDoAssistenteId(), usuarioId, ctx.previa());
+                proposta = ctx.previa() != null
+                        ? propostas.criar(conversaId, turno.mensagemDoAssistenteId(), usuarioId, ctx.previa(), ctx.consideracoes())
+                        : propostas.criarNovo(conversaId, turno.mensagemDoAssistenteId(), usuarioId, ctx.montagem(), ctx.fontesEnviadas(),
+                                ctx.consideracoes());
             } catch (RuntimeException e) {
                 LOG.warn("Falha ao gravar a proposta: {}", e.getClass().getSimpleName()); // só a classe: a mensagem pode ter dado
                 entregue = TEXTO_SEM_PROPOSTA; // já cobrado: a resposta não pode anunciar um cartão que não existe
+                ctx.citacoes().clear();
                 conversas.reescrever(turno.mensagemDoAssistenteId(), entregue);
             }
         }
         var s = creditos.saldo();
         // nada foi alterado: o que houver a mudar está na proposta, à espera da pessoa
-        return new RespostaDoAgente(turno.mensagemDoAssistenteId(), entregue, proposta,
+        return new RespostaDoAgente(turno.mensagemDoAssistenteId(), entregue, fontes.citacoes(ctx.citacoes()), proposta, respondida ? ctx.alunoSugerido() : null,
+                respondida ? ctx.combinado() : null,
                 new Creditos(cobrado, s.disponivelTotal(), s.disponivelMensal(), s.saldoAvulso(), s.percentualDisponivel()));
     }
 
@@ -385,11 +435,6 @@ public class AgenteService {
             else if (!r.isEmpty() && AgenteMensagem.USUARIO.equals(r.getLast().getPapel())) r.removeLast();
         }
         return r;
-    }
-
-    /** Há prévia e nada de saúde entrou depois dela na mesma mensagem. */
-    private static boolean propoe(ContextoDoAgente ctx) {
-        return ctx.previa() != null && !ctx.leuSaude();
     }
 
     /** Grava a resposta com o que ela exige além das ferramentas: o aceite (leu saúde) e a carteira inteira (somou a consultoria). */
@@ -422,12 +467,20 @@ public class AgenteService {
     private ArrayNode mensagensIniciais(List<AgenteMensagem> historico, String texto, UUID alunoEmFoco, ContextoDoAgente ctx) {
         ArrayNode ms = json.createArrayNode();
         for (AgenteMensagem m : historico) {
-            if (m.getTexto().isBlank()) continue; // turno que falhou antes de responder
-            ms.addObject().put("role", AgenteMensagem.USUARIO.equals(m.getPapel()) ? "user" : "assistant").put("content", m.getTexto());
+            boolean daPessoa = AgenteMensagem.USUARIO.equals(m.getPapel());
+            // os números das respostas antigas não voltam: nesta mensagem não apontam para nada
+            String escrito = daPessoa ? m.getTexto() : NUMERO_DE_CITACAO.matcher(m.getTexto()).replaceAll("");
+            if (escrito.isBlank()) continue; // turno que falhou antes de responder (a API recusa conteúdo vazio)
+            ms.addObject().put("role", daPessoa ? "user" : "assistant")
+                    .put("content", escrito);
         }
         String foco = alunoEmFoco == null ? "" : "[Aluno em foco: " + ctx.referencias().de(alunoEmFoco) + "]\n";
         // preferência é dado, não instrução: vai aqui, envelopada, e nunca no system
-        ms.addObject().put("role", "user").put("content", memoria.preferenciasDaMensagem() + foco + texto);
+        String preferencias = memoria.preferenciasDaMensagem();
+        if (alunoEmFoco != null && !preferencias.isEmpty()) {
+            preferencias += "(fonte das preferências acima: " + ctx.fonte("preferências da consultoria") + ")\n\n";
+        }
+        ms.addObject().put("role", "user").put("content", preferencias + foco + texto);
         return ms;
     }
 
@@ -447,12 +500,25 @@ public class AgenteService {
             } else {
                 // imagem e documento só existem nesta mensagem: a conversa guarda o texto, nunca o resultado de ferramenta
                 ArrayNode blocos = res.putArray("content");
-                blocos.addObject().put("type", "text").put("text", r.conteudo());
+                // o resultado de busca vai sozinho: search_result não se mistura com outro tipo de bloco
+                if (!"search_result".equals(r.anexos().getFirst().path("type").asText(""))) {
+                    blocos.addObject().put("type", "text").put("text", r.conteudo());
+                }
                 r.anexos().forEach(blocos::add);
             }
             if (r.erro()) res.put("is_error", true);
         }
         return resultados;
+    }
+
+    /** A API recusa bloco de texto só com espaço quando a resposta volta no turno, e com citação o texto vem fatiado. */
+    private static ArrayNode semTextoEmBranco(ArrayNode conteudo) {
+        ArrayNode limpo = conteudo.deepCopy();
+        for (int i = limpo.size() - 1; i >= 0; i--) {
+            JsonNode b = limpo.get(i);
+            if ("text".equals(b.path("type").asText("")) && b.path("text").asText("").isBlank()) limpo.remove(i);
+        }
+        return limpo;
     }
 
     private static boolean pedePlano(ArrayNode conteudo) {
@@ -462,10 +528,29 @@ public class AgenteService {
         return false;
     }
 
-    private static String textoDe(ArrayNode conteudo) {
+    /**
+     * O texto da resposta, com o número no ponto de cada citação. Só vale citação presa a um trecho enviado nesta mensagem; número
+     * escrito à mão pelo modelo sai.
+     */
+    private static String textoDe(ArrayNode conteudo, ContextoDoAgente ctx) {
+        ctx.citacoes().clear();
         StringBuilder sb = new StringBuilder();
         for (JsonNode b : conteudo) {
-            if ("text".equals(b.path("type").asText(""))) sb.append(b.path("text").asText(""));
+            if (!"text".equals(b.path("type").asText(""))) continue;
+            String texto = NUMERO_DE_CITACAO.matcher(b.path("text").asText("")).replaceAll("");
+            Set<Integer> numeros = new LinkedHashSet<>();
+            for (JsonNode c : b.path("citations")) {
+                if (!"search_result_location".equals(c.path("type").asText(""))) continue;
+                Citavel citado = ctx.citado(c.path("source").asText(""));
+                if (citado == null) continue;
+                if (!ctx.citacoes().contains(citado)) ctx.citacoes().add(citado);
+                numeros.add(ctx.citacoes().indexOf(citado) + 1);
+            }
+            int fim = texto.stripTrailing().length();
+            sb.append(texto, 0, fim);
+            if (!numeros.isEmpty()) sb.append(' ');
+            numeros.forEach(n -> sb.append('[').append(n).append(']'));
+            sb.append(texto, fim, texto.length());
         }
         return sb.toString().strip();
     }

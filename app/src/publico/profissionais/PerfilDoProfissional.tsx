@@ -83,6 +83,22 @@ export function PerfilDoProfissional({ perfil, foto }: { perfil: PerfilPublico; 
         </Cartao>
       ) : null}
 
+      {perfil.atendimentos?.length ? (
+        <Cartao titulo="Agendar um horário">
+          {perfil.atendimentos.map((a) => {
+            const destino = `/reservar/${a.codigo}`;
+            return (
+              <Pressable key={a.codigo} accessibilityRole="link" accessibilityLabel={`Agendar ${a.nome}`}
+                {...propsDeLink(destino, () => router.push(destino as never))}
+                style={(estado) => [estilos.link, { backgroundColor: cores.superficie2, borderColor: sobre(estado) ? cores.bordaCampo : cores.borda }]}>
+                <Texto style={estilos.rotulo}>{`${a.nome} · ${a.duracaoMinutos} min`}</Texto>
+                <ChevronRight size={18} color={cores.texto} strokeWidth={2} aria-hidden />
+              </Pressable>
+            );
+          })}
+        </Cartao>
+      ) : null}
+
       <Cartao titulo="Atende pela consultoria">
         <View style={estilos.consultoria}>
           <LogoDaConsultoria nome={perfil.marca.nome} logoUrl={perfil.marca.logoUrl} />

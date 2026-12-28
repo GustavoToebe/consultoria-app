@@ -57,6 +57,8 @@ interface Props {
   nomeDoAluno: string | null;
   /** Id do plano (salvar como modelo de dieta). */
   planoId: string | undefined;
+  /** Nulo no modelo. */
+  alunoId: string | null;
   salvar: () => Promise<boolean>;
   alimentos: Alimento[];
   /** A biblioteca de alimentos ainda carregando, ou sem acesso: o "Trazer pronto" avisa que os nomes não vão ligar. */
@@ -180,6 +182,7 @@ export function FolhasDaDieta(p: Props) {
           bibliotecaIndisponivel={p.alimentosIndisponiveis}
           // A mesma permissão de `/leituras`: sem a chave ligada ou sem editar dieta ou modelo, só o texto no aparelho.
           comArquivo={migracaoAssistidaHabilitada && (pode('DIETA_ALTERAR') || pode('MODELO_ALTERAR'))}
+          alunoId={p.alunoId}
           chaveDaLeitura={`dieta:${p.planoId ?? 'modelo'}`}
           aoFechar={fechar}
           aoTrazer={(lida) => {

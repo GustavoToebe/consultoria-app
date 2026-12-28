@@ -5,12 +5,12 @@ import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.alunos.MotivoDoAcessoDesativado;
+import br.com.treinos.api.alunos.SaudeNaIa;
 import br.com.treinos.api.auth.UsuarioRepository;
 import br.com.treinos.api.consultoria.MarcaService;
 import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.equipe.PermissoesDoUsuario;
 import br.com.treinos.api.security.UsuarioAutenticado;
-import br.com.treinos.api.termos.Termos;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.GrantedAuthority;
@@ -18,6 +18,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumSet;
@@ -46,8 +47,8 @@ class AcessoDaConversa {
 
     /**
      * De uma conversa: o que ela exige para ser vista hoje (soma de todas as mensagens), o que a resposta que a reenvia herda, os
-     * alunos citados e, deles, os que exigem carteira, o aluno da conversa ({@code foco}) e aqueles de quem anamnese, exame ou foto
-     * entrou ({@code comAceite}).
+     * alunos citados e, deles, os que exigem carteira, o aluno da conversa ({@code foco}) e aqueles de quem dado de saúde entrou
+     * ({@code comAceite}).
      */
     record Proveniencia(Set<String> exigidas, Set<Sensibilidade> sensibilidades, Set<UUID> alunos, Set<UUID> carteira, Set<UUID> foco,
                         Set<UUID> comAceite) {
@@ -64,9 +65,11 @@ class AcessoDaConversa {
     private final MarcaService marcas;
     private final AgenteEnvolvidosRepository envolvidos;
     private final JsonMapper json;
+    private final SaudeNaIa saude;
 
     AcessoDaConversa(UsuarioRepository usuarios, PermissoesDoUsuario permissoes, AlunoRepository alunos, AlunosDoEscopo escopo,
-                     MarcaService marcas, AgenteEnvolvidosRepository envolvidos, JsonMapper json) {
+                     MarcaService marcas, AgenteEnvolvidosRepository envolvidos, JsonMapper json,
+                     SaudeNaIa saude) {
         this.usuarios = usuarios;
         this.permissoes = permissoes;
         this.alunos = alunos;
@@ -74,6 +77,7 @@ class AcessoDaConversa {
         this.marcas = marcas;
         this.envolvidos = envolvidos;
         this.json = json;
+        this.saude = saude;
     }
 
     /** Quem conversa e lê conversa. A sessão de suporte da Central usa um usuário técnico de vários operadores: nem uma coisa nem outra. */
@@ -98,8 +102,8 @@ class AcessoDaConversa {
     /**
      * Das conversas pedidas (já conferidas como da pessoa), as que podem ser mostradas e reenviadas ao provedor. A conversa vale
      * inteira ou nada: uma resposta pode repetir o que leu numa anterior. Sai da lista a que tem resposta sem proveniência, a de
-     * aluno que ficou sem o aluno e a que exige permissão, carteira ou aceite que a pessoa ou o aluno não têm mais. Sem mensagem,
-     * não há o que esconder.
+     * aluno que ficou sem o aluno e a que exige permissão ou carteira que a pessoa não tem mais, ou que leu saúde de aluno que o portão de saúde barra
+     * hoje. Sem mensagem, não há o que esconder.
      */
     Map<UUID, Proveniencia> visiveis(Collection<UUID> conversaIds) {
         Map<UUID, Proveniencia> de = new HashMap<>();
@@ -132,7 +136,12 @@ class AcessoDaConversa {
                 p.carteira().add(aluno);
                 p.foco().add(aluno);
             }
-            if (m[5] != null) Collections.addAll(p.sensibilidades(), json.readValue((String) m[5], Sensibilidade[].class));
+            if (m[5] != null) {
+                Sensibilidade[] lidas = json.readValue((String) m[5], Sensibilidade[].class);
+                Collections.addAll(p.sensibilidades(), lidas);
+                // resposta gravada sem a marca do aceite (dieta, objetivo): a sensibilidade basta
+                if (aluno != null && Arrays.asList(lidas).contains(Sensibilidade.SAUDE)) p.comAceite().add(aluno);
+            }
             if (m[7] == AgenteConversa.Tipo.ALUNO && m[8] == null) ocultas.add(conversa);
         }
         Set<UUID> citados = de.values().stream().flatMap(p -> p.alunos().stream()).collect(Collectors.toSet());
@@ -146,7 +155,7 @@ class AcessoDaConversa {
             if (!alcancados.contains(a.getId())) fora.add(a.getId());
             if (!a.isAtivo()) inativos.add(a.getId());
         }
-        Set<UUID> semAceite = semAceite(de.values().stream().flatMap(p -> p.comAceite().stream()).collect(Collectors.toSet()));
+        Set<UUID> semAceite = semPortao(de.values().stream().flatMap(p -> p.comAceite().stream()).collect(Collectors.toSet()));
         de.entrySet().removeIf(c -> ocultas.contains(c.getKey()) || !c.getValue().exigidas().stream().allMatch(this::vale)
                 || !Collections.disjoint(c.getValue().alunos(), retirados)
                 || !Collections.disjoint(c.getValue().carteira(), fora)
@@ -162,13 +171,9 @@ class AcessoDaConversa {
         return ACEITE.equals(exigida) || AcessoAtual.pode(exigida);
     }
 
-    /** Destes alunos, os que hoje não têm o aceite da versão atual do aviso. */
-    private Set<UUID> semAceite(Set<UUID> alunoIds) {
-        List<Aluno> lista = alunos.findAllById(alunoIds);
-        Set<UUID> aceitaram = envolvidos.quemAceitou(
-                lista.stream().map(Aluno::getUsuarioId).filter(Objects::nonNull).toList(), Termos.VERSAO);
-        return lista.stream().filter(a -> a.getUsuarioId() == null || !aceitaram.contains(a.getUsuarioId())).map(Aluno::getId)
-                .collect(Collectors.toSet());
+    /** Destes alunos, os que o portão do dado de saúde ({@link SaudeNaIa}, o mesmo das ferramentas) barra hoje. */
+    private Set<UUID> semPortao(Set<UUID> alunoIds) {
+        return saude.barrados(alunos.findAllById(alunoIds));
     }
 
     private boolean administrador() {
@@ -182,7 +187,8 @@ class AcessoDaConversa {
 
     /**
      * Anonimizado ou com o acesso desativado pela equipe (como ela atende quem retira o consentimento): nenhum histórico que o cite
-     * aparece. O inativo some só da conversa dele; aceite pendente e pausa por atraso não escondem.
+     * aparece. O inativo some só da conversa dele; aceite pendente, pausa por atraso, prazo encerrado e a opção da ficha só escondem o que
+     * leu dado de saúde.
      */
     private static boolean retirado(Aluno a) {
         return a.isAnonimizado() || a.getAcessoDesativadoMotivo() == MotivoDoAcessoDesativado.MANUAL;
@@ -197,16 +203,14 @@ class AcessoDaConversa {
         if (!AlunosDoEscopo.ativo()) provas.add(TODOS_OS_ALUNOS);
         List<Aluno> lista = alunos.findAllById(alunoIds);
         Set<UUID> alcancados = escopo.alcancaveis(alunoIds);
-        Set<UUID> aceitaram = envolvidos.quemAceitou(
-                lista.stream().map(Aluno::getUsuarioId).filter(Objects::nonNull).toList(), Termos.VERSAO);
+        Set<UUID> barrados = saude.barrados(lista);
         for (Aluno a : lista) {
             if (alcancados.contains(a.getId())) provas.add("carteira " + a.getId());
             if (!a.isAtivo() || retirado(a)) continue;
             provas.add("aluno " + a.getId());
-            // a pausa por atraso no meio do turno também derruba a resposta
-            if (a.getAcessoDesativadoEm() == null && (a.getUsuarioId() == null || aceitaram.contains(a.getUsuarioId()))) {
-                provas.add("aceite " + a.getId());
-            }
+            // o mesmo portão das ferramentas: perdê-lo no meio do turno (aceite, atraso, prazo, ficha) derruba a resposta.
+            // Sem conta não há prova a perder: nada de saúde dele chega a ser lido.
+            if (!barrados.contains(a.getId())) provas.add("aceite " + a.getId());
         }
         return provas;
     }
