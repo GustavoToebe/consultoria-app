@@ -1,6 +1,6 @@
 # Antes e depois: alinhar os corpos (Frente A)
 
-Situação: Planejando · Onde: branch fotos-alinhar-corpos · Atualizado: 27/12/2026
+Situação: Em andamento (código, regras e Ajuda feitos; falta o lote e a CI) · Onde: branch fotos-alinhar-corpos · Atualizado: 28/12/2026
 
 Fonte: pedido do Gustavo de 27/12 (Frente A, "Criar imagem") e código em `13e0a7778`. Os números de linha valem nessa base;
 reconferir depois do merge dos PRs em publicação.
@@ -131,7 +131,7 @@ do merge dos PRs. **Um PR só:** nada entra na fila antes do `AD-3` (só o `AD-1
 menor que 1 recusado). Antes do `AD-1`, o coordenador põe a entrada deste plano em `docs/planos/README.md` [PR]. **[PR]** =
 também alterado por PR aberto.
 
-- [ ] **AD-1. Layout e contrato, API e espelho** (`executor`) — commit/run: —
+- [x] **AD-1. Layout e contrato, API e espelho** (`executor`) — commit: `3c3ac323f` (junto com o AD-2); run: —
   - Escrita: `api/src/main/java/br/com/treinos/api/fotos/{LayoutDaComparacao,ComparacaoDeFotosService,FotoTreinadorController}.java`;
     `api/src/main/java/br/com/treinos/api/arte/FotoDaArte.java`; `api/src/test/java/br/com/treinos/api/fotos/{LayoutDaComparacaoTest,ArteDaComparacaoTest,ComparacaoDeFotosIntegrationTest [PR]}.java`;
     `api/src/test/resources/paridade-arte/arte-casos.json`; `app/src/dominio/{comparacaoDeFotos,comparacaoDeFotos.test,arte.test}.ts`.
@@ -141,7 +141,7 @@ também alterado por PR aberto.
     tocar em foto.
   - Mudam **porque a regra mudou**: medidas de `montar`, os 9 casos `artes` da paridade, e na integração o zoom 0,5 com preto
     (vira 422) e os pixels amostrados no topo e na logo.
-- [ ] **AD-2. Alinhar, mexer juntas e rascunho** (`executor`) — commit/run: —
+- [x] **AD-2. Alinhar, mexer juntas e rascunho** (`executor`) — commit: `3c3ac323f`; run: —
   - Escrita: `app/src/dominio/{alinhamento,alinhamento.test}.ts` (novos); `dominio/{enquadramento,enquadramento.test,criarImagem,criarImagem.test,preferencias}.ts`;
     `dominio/preferencias.test.ts` [PR].
   - Modo "cobrir" (zoom mínimo 1), opcional e desligado por padrão: campo `cobrir` em `Geometria`, e o mesmo parâmetro em
@@ -150,7 +150,7 @@ também alterado por PR aberto.
     imagem (chave da imagem) e `juntas`.
   - Testes: `jest alinhamento enquadramento criarImagem preferencias`. Casos: o exemplo acima, cabeça cortada, sem área nem a
     zoom 3 (aproximado), foto deitada e girada, foto pequena, 3 e 4 fotos, pontos invertidos, juntas no limite.
-- [ ] **AD-3. Folha "Criar imagem"** (`executor-front`, depende de AD-1 e AD-2) — commit/run: —
+- [x] **AD-3. Folha "Criar imagem"** (`executor-front`, depende de AD-1 e AD-2) — commit: `a6be9d8bd`; run: —
   - Escrita: `app/src/fotos/criar/{FolhaCriarImagem,AbaDoTitulo}.tsx`, `criar/AlinharCorpos.tsx` (novo), apagar
     `criar/MiniaturasDaFoto.tsx`; `fotos/{QuadroAjustavel,ControlesDoEnquadramento}.tsx`; `app/e2e/comparacao-de-fotos.spec.ts`;
     se precisar de ícone novo, `app/src/ui/lucideUsados.ts` [PR].
@@ -160,7 +160,10 @@ também alterado por PR aberto.
     medidas de `arteDaComparacao` nos três formatos, sem aba "Enquadrar", 390 e 1280, claro e escuro). Mudam: os testes que
     abrem a aba "Enquadrar" e os nomes de foto com zoom abaixo de 100%. Só fotos fictícias (`pngDeTeste`).
   - Mais um e2e: arrastar com juntas ligado e comparar as duas fotos **antes** de soltar.
-- [ ] **AD-4. Ajuda, regras e índice** (`executor-rapido` ou coordenador, depois do merge dos PRs; mesmo PR) — commit/run: —
+- [x] **AD-4. Ajuda, regras e índice** (`executor-rapido` ou coordenador, depois do merge dos PRs; mesmo PR) — feito em 28/12, ainda sem commit; run: —
+  - Feito antes do merge da `main`: depois dele, rodar de novo os dois geradores de `scripts/guias/`.
+  - Também: `docs/fotos.md` (regra antiga da comparação) e remoção de `app/e2e/capturas-fotos-comparacao-01-12.spec.ts` (capturas
+    opcionais do lote de 01/12, com a aba "Enquadrar" e a faixa preta, que não existem mais) e da linha dele em `e2e-tempos.json`.
   - Escrita: `app/src/ajuda/conteudo.ts` [PR]; `api/src/main/resources/ajuda/ajuda-do-assistente.json` [PR] (só por
     `node scripts/guias/gerar-ajuda-do-assistente.mjs`); `docs/regras/api-aluno-ficha-e-dados.md` [PR], item "Comparação de
     fotos"; `docs/design-e-front.md` (trecho da folha, ~linhas 755-780); `docs/planos/README.md` [PR] (situação e commits).
@@ -172,8 +175,9 @@ novos, não pede trio).
 ## Riscos
 - Começar antes dos PRs abertos entrarem gera conflito em `ComparacaoDeFotosIntegrationTest`, Ajuda, regras e
   `preferencias.test.ts`. O PR dos posts mexe em `dominio/arte.ts` e `PreviaDaArte.tsx`, que este plano só consome.
-- A V370 (logo para fundo escuro) e `LogoRepositorio` estão em PR aberto. Depois do merge, conferir se a comparação deve usar
-  a logo de fundo escuro no `#111111` e na moldura escura.
+- A logo para fundo escuro já está na `main` (`V297__logo_para_fundo_escuro.sql`, `LogoRepositorio.lerEscura`), fora desta branch.
+  A comparação usa a logo normal (`ComparacaoDeFotosService`, `logos.ler`) também sobre `#111111`, sem moldura e na moldura
+  Escura: logo escura pode sumir. Decidir depois do merge.
 - O alinhamento é tão bom quanto os dois toques; pose inclinada ou câmera em outra altura não se corrige sem deformar, e isso
   fica de fora de propósito.
 - 4 fotos no Stories ficam pequenas (264×528).
@@ -183,4 +187,10 @@ novos, não pede trio).
   alinhar no "Comparar" do visualizador e nas fotos do relatório em PDF.
 
 ## O que ficou para trás
-- (preencher na entrega e copiar para "Pendências soltas")
+- Não verificado: nativo (Android e iOS: toques, arrasto, pinça e lupa no aparelho); API real x prévia (o alinhamento na
+  imagem gerada não foi comparado com a tela; há só os casos de paridade do layout); 3 ou 4 fotos no "Alinhar corpos" na tela
+  (a conta tem teste em `dominio/alinhamento.test.ts`).
+- Logo para fundo escuro na comparação (ver Riscos).
+- `main` adiantada em relação à branch: conflito em `app/src/dominio/preferencias.test.ts` e, com o AD-4, na linha "Comparação de
+  fotos" de `docs/regras/api-aluno-ficha-e-dados.md` (a `main` acrescentou a frase de 24/12 sobre a autorização: manter as duas).
+- D5, D6 e a posição de título e logo no Stories com moldura seguem sem a confirmação do Gustavo.
