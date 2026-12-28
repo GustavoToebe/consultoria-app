@@ -112,7 +112,7 @@ describe('data, do plano e avulso', () => {
 
   it('do plano tem os quatro; avulso, nenhum; parte deles é inválida', () => {
     const plano = { id: 'a', data: '2026-12-27', planoVersaoId: 'v', sessaoUid: 's', exercicioUid: 'e', serieUid: 'r' };
-    const avulso = { id: 'b', data: '2026-12-27' };
+    const avulso = { id: 'b', data: '2026-12-27', serieUid: null };
     expect([ehDoPlano(plano), ehDoPlano(avulso)]).toEqual([true, false]);
     expect([vinculoValido(plano), vinculoValido(avulso), vinculoValido({ ...plano, serieUid: null })]).toEqual([true, true, false]);
     // Do plano: outro `id` na mesma série e dia é o mesmo registro; avulso: cada `id` é um.
