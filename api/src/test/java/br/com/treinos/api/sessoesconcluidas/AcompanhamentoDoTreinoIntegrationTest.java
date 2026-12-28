@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
+import br.com.treinos.api.treino.ConteudoTreino;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -150,6 +151,54 @@ class AcompanhamentoDoTreinoIntegrationTest extends AbstractIntegrationTest {
         api.get(base + "/" + id + "/comparacao", api.novoTreinador(), 404);
         UUID outroAluno = api.criarAluno(treinador, "Outro Aluno Fictício Comparação");
         api.get("/alunos/" + outroAluno + "/sessoes-concluidas/" + id + "/comparacao", treinador, 404);
+    }
+
+    /** Hotfix de 28/12: depois de renovar o plano, o "antes" do exercício livre ainda é achado pelo nome. */
+    @Test
+    void comparacaoTrazACargaDeAntesDoExercicioLivreDeOutroPlano() throws Exception {
+        registrarLivre(publicarLivre(), hoje.minusDays(5), "40");
+        JsonNode novo = publicarLivre();
+        registrarLivre(novo, hoje, "45");
+        UUID id = UUID.randomUUID();
+        Map<String, Object> r = new LinkedHashMap<>();
+        r.put("id", id.toString());
+        r.put("planoVersaoId", novo.get("versaoId").asString());
+        r.put("sessaoUid", novo.get("conteudo").get("sessoes").get(0).get("uid").asString());
+        r.put("data", hoje.toString());
+        r.put("concluida", true);
+        r.put("resultado", "PARCIAL");
+        r.put("alteradoNoAparelhoEm", Instant.now().toString());
+        api.post("/aluno/sessoes-concluidas", aluno, Map.of("registros", List.of(r)), 200);
+
+        String uid = novo.get("conteudo").get("sessoes").get(0).get("exercicios").get(0).get("uid").asString();
+        JsonNode antes = api.get(base + "/" + id + "/comparacao", treinador, 200).get("anteriores").get(uid);
+        assertThat(antes.get("carga").asDouble()).isEqualTo(40);
+    }
+
+    /** Publica um treino de um exercício livre (uids novos) e devolve o treino como o aluno o vê. */
+    private JsonNode publicarLivre() throws Exception {
+        var exercicio = new ConteudoTreino.ExercicioPlano(UUID.randomUUID(), null, "Remada livre fictícia", "LIVRE", null, null,
+                true, "kg", List.of(ConteudoTreino.Serie.de(UUID.randomUUID(), "WORKING", 6, 8,
+                        ConteudoTreino.Carga.de(ConteudoTreino.CARGA_TRABALHO))));
+        api.publicarTreino(treinador, alunoId, new ConteudoTreino("Objetivo fictício", null, List.of(
+                new ConteudoTreino.Sessao(UUID.randomUUID(), "Segunda - Costas", 1, "TREINO", null, null, null, List.of(exercicio)),
+                new ConteudoTreino.Sessao(UUID.randomUUID(), "Domingo - Off", 7, "DESCANSO", null, null, null, List.of()))));
+        return api.get("/aluno/painel", aluno, 200).get("treino");
+    }
+
+    private void registrarLivre(JsonNode treinoDoAluno, LocalDate data, String carga) throws Exception {
+        JsonNode sessao = treinoDoAluno.get("conteudo").get("sessoes").get(0);
+        JsonNode exercicio = sessao.get("exercicios").get(0);
+        Map<String, Object> r = registroDoExercicio(data);
+        r.put("planoVersaoId", treinoDoAluno.get("versaoId").asString());
+        r.put("sessaoUid", sessao.get("uid").asString());
+        r.put("exercicioUid", exercicio.get("uid").asString());
+        r.put("serieUid", exercicio.get("series").get(0).get("uid").asString());
+        r.put("carga", carga);
+        r.put("repeticoes", 8);
+        r.put("concluida", true);
+        JsonNode resposta = api.post("/aluno/execucoes/lote", aluno, Map.of("registros", List.of(r)), 200);
+        assertThat(resposta.get("resultados").get(0).get("situacao").asString()).isEqualTo("ACEITO");
     }
 
     private UUID concluir(LocalDate data, String comentario) throws Exception {

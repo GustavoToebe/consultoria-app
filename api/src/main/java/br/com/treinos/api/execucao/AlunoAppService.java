@@ -18,7 +18,6 @@ import br.com.treinos.api.execucao.dto.ExecucaoDtos.MobilidadeAtual;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.PastaDoAluno;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.PlanosDaPasta;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.TreinoAtual;
-import br.com.treinos.api.execucao.dto.ExecucaoDtos.UltimaCarga;
 import br.com.treinos.api.pastas.PastaPlano;
 import br.com.treinos.api.pastas.PastaRepository;
 import br.com.treinos.api.pastas.TravaDaPastaConcluida;
@@ -99,16 +98,14 @@ public class AlunoAppService {
         UUID alunoId = alunoDaSessao(eu);
         Aluno aluno = alunos.findById(alunoId).orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado."));
         TreinoAtual treino = treinos.versaoAtiva(alunoId).map(AlunoAppService::treinoDe).orElse(null);
-        Map<UUID, UltimaCarga> ultimas = treino == null ? Map.of()
-                : historico.ultimasCargas(alunoId, exerciciosDaBiblioteca(treino.conteudo()));
-        Map<UUID, UltimaCarga> ultimasLivres = treino == null ? Map.of()
-                : historico.ultimasCargasPorUid(alunoId, exerciciosLivres(treino.conteudo()));
+        // Última carga, recordes e anteriores leem o índice das versões executadas: o mesmo mapa vai a todos, cada versão é lida uma vez.
+        Map<UUID, IndiceVersao> indicesLidos = new HashMap<>();
+        HistoricoService.UltimasCargas cargas = treino == null ? new HistoricoService.UltimasCargas(Map.of(), Map.of())
+                : historico.ultimas(alunoId, procurados(treino.conteudo()), indicesLidos);
         ConfiguracaoConsultoria config = treino != null && treino.conteudo().metodologia() != null
                 ? treino.conteudo().metodologia().configuracao() : ConfiguracaoConsultoria.padrao();
         // Recordes pessoais (Engajamento 0.2): só com a chave ligada e um treino publicado; desligada, o pacote não os traz.
         boolean comRetorno = retorno.habilitado() && treino != null;
-        // Os dois leem o índice das versões executadas: o mesmo mapa vai aos dois, cada versão é lida uma vez.
-        Map<UUID, IndiceVersao> indicesLidos = new HashMap<>();
         RecordesService.RecordesDoPacote melhores = comRetorno
                 ? recordes.doPacote(alunoId, exerciciosDaBiblioteca(treino.conteudo()), indicesLidos) : null;
         // Coluna "Anterior" (0.3): a última vez de cada exercício do plano, também só com a chave ligada.
@@ -118,8 +115,8 @@ public class AlunoAppService {
                 : biblioteca.findByIdIn(exerciciosDaBiblioteca(treino.conteudo())).stream()
                         .filter(e -> e.getTipoDeCardio() != null)
                         .collect(Collectors.toMap(Exercicio::getId, Exercicio::getTipoDeCardio));
-        return new PainelAluno(marcas.marca(eu.consultoriaId()), new AlunoNome(aluno.getNome()), treino, ultimas,
-                ultimasLivres,
+        return new PainelAluno(marcas.marca(eu.consultoriaId()), new AlunoNome(aluno.getNome()), treino, cargas.porId(),
+                cargas.porUid(),
                 new ConfiguracaoAluno(config.arredondamentoKg(), config.tipoTrabalho(), config.instrucoesTreino(),
                         config.regraDeProgressaoEfetiva()), Instant.now(),
                 semNome(atualizacoes.atualDoAluno(alunoId)), melhores, ultimaVez, tiposDeCardio);
@@ -230,17 +227,15 @@ public class AlunoAppService {
         return eu.alunoId();
     }
 
-    /**
-     * Ids da biblioteca do plano: os exercícios e as alternativas deles (troca "só hoje"). Alimenta as últimas cargas, os
-     * recordes, o "Anterior" e as demonstrações do aluno, que contam no exercício que ele de fato fez.
-     */
-    /** Uids dos exercícios livres (sem exercício da biblioteca) do treino. */
-    static Set<UUID> exerciciosLivres(ConteudoTreino conteudo) {
+    /** Os exercícios do plano e as alternativas (sem uid: o do exercício planejado não as identifica). */
+    private static List<HistoricoService.Procurado> procurados(ConteudoTreino conteudo) {
         return conteudo.todasAsSessoes().stream()
                 .flatMap(s -> s.exerciciosOuVazio().stream())
-                .filter(e -> e.exercicioId() == null && e.uid() != null)
-                .map(ConteudoTreino.ExercicioPlano::uid)
-                .collect(Collectors.toSet());
+                .flatMap(e -> java.util.stream.Stream.concat(
+                        java.util.stream.Stream.of(new HistoricoService.Procurado(e.uid(), e.exercicioId(), e.nome())),
+                        e.alternativas().stream().filter(a -> a.exercicioId() != null)
+                                .map(a -> new HistoricoService.Procurado(null, a.exercicioId(), a.nome()))))
+                .toList();
     }
 
     public static Set<UUID> exerciciosDaBiblioteca(ConteudoTreino conteudo) {

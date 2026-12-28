@@ -14,6 +14,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
@@ -249,6 +250,100 @@ class ExecucoesIntegrationTest extends AbstractIntegrationTest {
         assertThat(ultima.get("carga").decimalValue()).isEqualByComparingTo("42.5");
         assertThat(api.get("/aluno/painel", a, 200).get("ultimasCargas").size()).isZero();
         assertThat(api.get("/aluno/painel", b, 200).get("ultimasCargasLivres").size()).isZero();
+    }
+
+    /**
+     * Última carga depois de o plano mudar (28/12): copiar ou renovar troca todos os uids, e o exercício pode passar de livre
+     * para a biblioteca (ou o contrário). O nome, igual sem diferença de maiúscula, acento e espaço, religa o histórico.
+     */
+    @Test
+    void ultimaCargaDeExercicioLivreSegueNoPlanoRenovado() throws Exception {
+        Cenario c = cenario();
+        UUID uid = UUID.randomUUID();
+        String planoId = api.publicarTreino(treinador, c.alunoId(), doDia(exercicio(uid, null, "Remada livre fictícia")))
+                .get("plano").get("id").asString();
+        registrarDia(c.quem(), "42.5", 7, 3);
+
+        JsonNode copia = api.post("/planos-treino/" + planoId + "/replicar", treinador, Map.of("titulo", "Renovado"), 200);
+        api.post("/planos-treino/" + copia.get("plano").get("id").asString() + "/publicar", treinador,
+                Map.of("versao", copia.get("plano").get("versao").asLong(), "confirmarAvisos", true), 200);
+
+        JsonNode painel = api.get("/aluno/painel", c.quem(), 200);
+        String uidNovo = painel.get("treino").get("conteudo").get("sessoes").get(0).get("exercicios").get(0).get("uid").asString();
+        assertThat(uidNovo).isNotEqualTo(uid.toString());
+        assertThat(painel.get("ultimasCargasLivres").get(uidNovo).get("carga").decimalValue()).isEqualByComparingTo("42.5");
+    }
+
+    @Test
+    void ultimaCargaDeExercicioLivreSegueQuandoEleEntraNaBiblioteca() throws Exception {
+        Cenario c = cenario();
+        api.publicarTreino(treinador, c.alunoId(), doDia(exercicio(UUID.randomUUID(), null, "Remada livre fictícia")));
+        registrarDia(c.quem(), "42.5", 7, 3);
+        UUID exercicioId = UUID.randomUUID();
+        api.publicarTreino(treinador, c.alunoId(), doDia(exercicio(UUID.randomUUID(), exercicioId, "  REMADA  livre ficticia ")));
+
+        JsonNode ultima = api.get("/aluno/painel", c.quem(), 200).get("ultimasCargas").get(exercicioId.toString());
+        assertThat(ultima.get("carga").decimalValue()).isEqualByComparingTo("42.5");
+    }
+
+    @Test
+    void ultimaCargaDaBibliotecaSegueQuandoOExercicioViraLivre() throws Exception {
+        Cenario c = cenario();
+        api.publicarTreino(treinador, c.alunoId(), doDia(exercicio(UUID.randomUUID(), UUID.randomUUID(), "Remada fictícia")));
+        registrarDia(c.quem(), "30", 8, 3);
+        UUID uid = UUID.randomUUID();
+        api.publicarTreino(treinador, c.alunoId(), doDia(exercicio(uid, null, "Remada fictícia")));
+
+        JsonNode ultima = api.get("/aluno/painel", c.quem(), 200).get("ultimasCargasLivres").get(uid.toString());
+        assertThat(ultima.get("carga").decimalValue()).isEqualByComparingTo("30");
+    }
+
+    @Test
+    void ultimaCargaValeOMaisRecenteEntreOMesmoIdEOMesmoNomeLivre() throws Exception {
+        Cenario c = cenario();
+        UUID exercicioId = UUID.randomUUID();
+        publicarDoDia(c, exercicioId, "Remada fictícia");
+        registrarDia(c.quem(), "50", 6, 6);
+        publicarDoDia(c, null, "remada  FICTICIA");
+        registrarDia(c.quem(), "35", 6, 2);
+        publicarDoDia(c, exercicioId, "Remada fictícia");
+
+        assertThat(cargaDoPainel(c.quem(), "ultimasCargas", exercicioId)).isEqualByComparingTo("35");
+    }
+
+    /** Outro id com o mesmo nome só vale quando nada mais casa: o próprio id, mesmo mais antigo, vem antes. */
+    @Test
+    void ultimaCargaDeOutroIdComOMesmoNomeSoValeSemNadaMelhor() throws Exception {
+        Cenario c = cenario();
+        UUID antigo = UUID.randomUUID();
+        UUID outro = UUID.randomUUID();
+        publicarDoDia(c, antigo, "Remada fictícia");
+        registrarDia(c.quem(), "20", 6, 6);
+        publicarDoDia(c, outro, "Remada fictícia");
+        assertThat(cargaDoPainel(c.quem(), "ultimasCargas", outro)).isEqualByComparingTo("20");
+
+        registrarDia(c.quem(), "50", 6, 2);
+        publicarDoDia(c, antigo, "Remada fictícia");
+        assertThat(cargaDoPainel(c.quem(), "ultimasCargas", antigo)).isEqualByComparingTo("20");
+    }
+
+    @Test
+    void ultimaCargaPorNomeNaoCasaNomeParecidoNemPassaDeAlunoOuConsultoria() throws Exception {
+        Cenario c = cenario();
+        publicarDoDia(c, null, "Desenvolvimento Strive fictício");
+        registrarDia(c.quem(), "65", 7, 3);
+        publicarDoDia(c, null, "Desenvolvimento fictício");
+        assertThat(api.get("/aluno/painel", c.quem(), 200).get("ultimasCargasLivres").size()).isZero();
+
+        Cenario colega = cenario();
+        publicarDoDia(colega, null, "Desenvolvimento Strive fictício");
+        assertThat(api.get("/aluno/painel", colega.quem(), 200).get("ultimasCargasLivres").size()).isZero();
+
+        JsonNode outraConsultoria = api.novoTreinador();
+        UUID alunoDeLa = api.criarAluno(outraConsultoria, "Aluno de Fora Fictício");
+        api.publicarTreino(outraConsultoria, alunoDeLa, doDia(exercicio(UUID.randomUUID(), null, "Desenvolvimento Strive fictício")));
+        JsonNode deLa = api.convidarEEntrar(outraConsultoria, alunoDeLa);
+        assertThat(api.get("/aluno/painel", deLa, 200).get("ultimasCargasLivres").size()).isZero();
     }
 
     /** No mesmo dia, a última carga é a maior; no empate de carga, a de mais repetições (N16). */
@@ -548,6 +643,50 @@ class ExecucoesIntegrationTest extends AbstractIntegrationTest {
         r.put("concluida", true);
         r.put("alteradoNoAparelhoEm", quando.toString());
         return r;
+    }
+
+    private record Cenario(UUID alunoId, JsonNode quem) {
+    }
+
+    private Cenario cenario() throws Exception {
+        UUID id = api.criarAluno(treinador, "Aluno da Última Carga Fictício");
+        api.publicarTreino(treinador, id, ApiDeTeste.treino().conteudo());
+        return new Cenario(id, api.convidarEEntrar(treinador, id));
+    }
+
+    private static ConteudoTreino.ExercicioPlano exercicio(UUID uid, UUID exercicioId, String nome) {
+        return new ConteudoTreino.ExercicioPlano(uid, exercicioId, nome, "LIVRE", null, null, true, "kg", List.of(
+                ConteudoTreino.Serie.de(UUID.randomUUID(), "WORKING", 6, 8,
+                        ConteudoTreino.Carga.de(ConteudoTreino.CARGA_TRABALHO))));
+    }
+
+    private static ConteudoTreino doDia(ConteudoTreino.ExercicioPlano... exercicios) {
+        return new ConteudoTreino("Objetivo fictício", null, List.of(
+                new ConteudoTreino.Sessao(UUID.randomUUID(), "Segunda - Costas", 1, "TREINO", null, null, null, List.of(exercicios)),
+                new ConteudoTreino.Sessao(UUID.randomUUID(), "Domingo - Off", 7, "DESCANSO", null, null, null, List.of())));
+    }
+
+    /** Registra a primeira série do primeiro exercício do treino que o aluno vê agora, {@code diasAtras} dias atrás. */
+    private void registrarDia(JsonNode quem, String carga, int reps, int diasAtras) throws Exception {
+        JsonNode treinoAtual = api.get("/aluno/painel", quem, 200).get("treino");
+        JsonNode sessao = treinoAtual.get("conteudo").get("sessoes").get(0);
+        JsonNode exercicio = sessao.get("exercicios").get(0);
+        Map<String, Object> r = registro(UUID.randomUUID(),
+                UUID.fromString(exercicio.get("series").get(0).get("uid").asString()), carga, reps, Instant.now());
+        r.put("planoVersaoId", treinoAtual.get("versaoId").asString());
+        r.put("sessaoUid", sessao.get("uid").asString());
+        r.put("exercicioUid", exercicio.get("uid").asString());
+        r.put("data", hoje.minusDays(diasAtras).toString());
+        assertThat(situacoes(api.post("/aluno/execucoes/lote", quem, Map.of("registros", List.of(r)), 200)))
+                .containsExactly("ACEITO");
+    }
+
+    private void publicarDoDia(Cenario c, UUID exercicioId, String nome) throws Exception {
+        api.publicarTreino(treinador, c.alunoId(), doDia(exercicio(UUID.randomUUID(), exercicioId, nome)));
+    }
+
+    private BigDecimal cargaDoPainel(JsonNode quem, String campo, UUID chave) throws Exception {
+        return api.get("/aluno/painel", quem, 200).get(campo).get(chave.toString()).get("carga").decimalValue();
     }
 
     private JsonNode enviar(List<Map<String, Object>> registros) throws Exception {
