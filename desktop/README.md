@@ -84,14 +84,15 @@ testes e clippy.
    (não no repositório) `TAURI_SIGNING_PRIVATE_KEY` (o conteúdo do arquivo) e `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
 4. Publique os redirecionamentos abaixo no proxy.
 
-O build local não precisa da chave privada: só o `src-tauri/tauri.release.conf.json`, usado pelo workflow, liga os
-artefatos assinados.
+Nem o build local nem o do workflow precisam da chave privada: quem compila não recebe segredo, e o job `assinar` (runner
+limpo, só com o CLI do Tauri) assina o instalador pronto com `tauri signer sign --app-version`. A aprovação do environment é
+pedida nesse job.
 
 ### Cada versão
 
 1. Suba o `version` do `tauri.conf.json` (única fonte da versão) e leve para a `main`.
-2. **Publicar** (canal piloto): compila, assina, confere a assinatura contra a chave pública, cria o release `desktop-vX.Y.Z`
-   e aponta o piloto para ele.
+2. **Publicar** (canal piloto): compila, assina (depois da aprovação), confere a assinatura contra a chave pública, cria o
+   release `desktop-vX.Y.Z` e aponta o piloto para ele.
 3. Depois de homologar no piloto, **promover** a mesma versão: copia o manifesto para o estável, sem recompilar.
 
 ```bash

@@ -29,6 +29,8 @@ pub const EVENTO_ESTADO: &str = "overtraining:atualizacao-estado";
 pub const EVENTO_PREPARAR: &str = "overtraining:atualizacao-preparar";
 
 const PRAZO_JANELAS: Duration = Duration::from_secs(10);
+/// Curto: as respostas "nada pendente" das janelas envelhecem enquanto se espera.
+const PRAZO_RENOVACAO: Duration = Duration::from_secs(5);
 const PRIMEIRA_VERIFICACAO: Duration = Duration::from_secs(10);
 const INTERVALO_VERIFICACAO: Duration = Duration::from_secs(6 * 60 * 60);
 const PRAZO_CONEXAO: Duration = Duration::from_secs(15);
@@ -215,6 +217,33 @@ impl Interno {
         self.retrato.erro = None;
         self.retrato.adiada_por = None;
         self.nao_concluida = false;
+    }
+
+    /// Fecha a espera das janelas; `false` se foi cancelada. Seguindo, já passa a `Instalando`: "Adiar" não vale mais.
+    fn fechar_espera(&mut self) -> bool {
+        let seguir = self.respostas.take().is_some();
+        if seguir {
+            self.retrato.fase = Fase::Instalando;
+        }
+        seguir
+    }
+
+    /// Se não der para gravar, o canal anterior e o pacote já baixado ficam.
+    fn trocar_canal(
+        &mut self,
+        canal: Canal,
+        gravar: impl FnOnce(&Self) -> std::io::Result<()>,
+    ) -> std::io::Result<bool> {
+        if self.retrato.canal == canal || self.instalacao_em_curso() {
+            return Ok(false);
+        }
+        let anterior = std::mem::replace(&mut self.retrato.canal, canal);
+        if let Err(erro) = gravar(self) {
+            self.retrato.canal = anterior;
+            return Err(erro);
+        }
+        self.descartar_pacote();
+        Ok(true)
     }
 }
 
@@ -555,9 +584,25 @@ async fn instalar(app: &AppHandle, reabrir: bool) {
     let _ = app.emit(EVENTO_PREPARAR, ());
 
     let respostas = coletar_respostas(app, recebidas).await;
-    let cancelada = mudar(app, |i| i.respostas.take().is_none());
-    let Some(respostas) = respostas.filter(|_| !cancelada) else {
+    // `install()` encerra o processo: uma renovação cortada no meio deixaria no cofre um refresh já usado. Só depois das
+    // janelas, que podem precisar renovar para salvar.
+    let sessao = app.state::<EstadoSessao>();
+    let trava = match respostas {
+        Some(_) => sessao.segurar_renovacao(PRAZO_RENOVACAO).await,
+        None => None,
+    };
+    let seguir = mudar(app, |i| i.fechar_espera());
+    let Some(respostas) = respostas.filter(|_| seguir) else {
         mudar(app, |i| i.retrato.fase = Fase::Pronta);
+        return;
+    };
+    let Some(trava) = trava else {
+        mudar(app, |i| {
+            i.retrato.fase = Fase::Pronta;
+            i.retrato.erro = Some(ErroAtualizacao {
+                codigo: CodigoErro::InstalacaoFalhou,
+            });
+        });
         return;
     };
 
@@ -583,7 +628,6 @@ async fn instalar(app: &AppHandle, reabrir: bool) {
         return;
     }
 
-    mudar(app, |i| i.retrato.fase = Fase::Instalando);
     let resultado = pacote
         .update
         .clone()
@@ -592,6 +636,8 @@ async fn instalar(app: &AppHandle, reabrir: bool) {
     // Daqui em diante só fora do Windows, ou quando o instalador não abriu. Com a interface desmontada, o marcador fica e a
     // próxima abertura avisa que a atualização não foi concluída.
     if resultado.is_ok() || estado.interface_desmontada.load(Ordering::SeqCst) {
+        // O processo vai sair: nenhuma renovação começa até lá.
+        std::mem::forget(trava);
         if reabrir {
             app.request_restart();
         } else {
@@ -759,15 +805,8 @@ pub fn atualizacao_definir_canal(
     canal: Canal,
 ) -> Result<Retrato, ErroDesktop> {
     so_principal(&janela)?;
-    let trocou = mudar(&app, |i| {
-        if i.retrato.canal == canal || i.instalacao_em_curso() {
-            return Ok(false);
-        }
-        i.descartar_pacote();
-        i.retrato.canal = canal;
-        estado.gravar(i).map(|()| true)
-    })
-    .map_err(|_| ErroDesktop::Interno("Não foi possível guardar o canal.".to_string()))?;
+    let trocou = mudar(&app, |i| i.trocar_canal(canal, |i| estado.gravar(i)))
+        .map_err(|_| ErroDesktop::Interno("Não foi possível guardar o canal.".to_string()))?;
     if trocou {
         let app = app.clone();
         tauri::async_runtime::spawn(async move { verificar(&app).await });
@@ -929,6 +968,49 @@ mod tests {
         for invalida in ["", "0.3", "0.3.0.1", "0.3.0-beta", "nova"] {
             assert!(!abaixo_da_minima("0.2.0", invalida), "aceitou {invalida}");
         }
+    }
+
+    #[test]
+    fn adiar_cancela_a_espera_mas_nao_a_instalacao() {
+        let esperando = || {
+            let mut interno = Interno {
+                respostas: Some(mpsc::unbounded_channel().0),
+                ..Interno::default()
+            };
+            interno.retrato.fase = Fase::Preparando;
+            interno
+        };
+
+        let mut interno = esperando();
+        interno.adiar();
+        assert!(!interno.fechar_espera());
+        assert_eq!(interno.retrato.fase, Fase::Preparando);
+
+        let mut interno = esperando();
+        assert!(interno.fechar_espera());
+        interno.adiar();
+        assert_eq!(interno.retrato.fase, Fase::Instalando);
+    }
+
+    #[test]
+    fn canal_que_nao_grava_volta_ao_anterior() {
+        let mut interno = Interno::default();
+        interno.retrato.fase = Fase::Pronta;
+        interno.retrato.nova_versao = Some("0.3.0".to_string());
+
+        let falha = interno.trocar_canal(Canal::Piloto, |_| Err(std::io::Error::other("cheio")));
+        assert!(falha.is_err());
+        assert_eq!(interno.retrato.canal, Canal::Estavel);
+        assert_eq!(interno.retrato.fase, Fase::Pronta);
+        assert_eq!(interno.retrato.nova_versao.as_deref(), Some("0.3.0"));
+
+        assert!(
+            interno
+                .trocar_canal(Canal::Piloto, |_| Ok(()))
+                .is_ok_and(|t| t)
+        );
+        assert_eq!(interno.retrato.canal, Canal::Piloto);
+        assert!(interno.retrato.nova_versao.is_none());
     }
 
     #[test]

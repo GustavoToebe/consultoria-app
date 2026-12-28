@@ -12,6 +12,7 @@ use uuid::Uuid;
 
 use crate::erro::ErroDesktop;
 use crate::sistema::{EstadoSistema, emitir_visibilidade_janela_principal};
+use crate::verificacao::PREFIXO_LABEL_VERIFICACAO;
 
 /// Evento emitido para sincronizar dados entre janelas abertas do Overtraining Desktop.
 pub const EVENTO_DADOS_ATUALIZADOS: &str = "overtraining:dados-atualizados";
@@ -359,6 +360,12 @@ pub fn validar_label_janela(label: &str) -> Result<String, ErroDesktop> {
     if limpo == LABEL_JANELA_PRINCIPAL {
         return Err(ErroDesktop::NaoAutorizado(
             "Não é permitido recriar a janela principal como auxiliar.".to_string(),
+        ));
+    }
+    // A janela com este prefixo fica fora da coordenação de salvamento antes de atualizar.
+    if limpo.starts_with(PREFIXO_LABEL_VERIFICACAO) {
+        return Err(ErroDesktop::NaoAutorizado(
+            "Identificador reservado à verificação humana.".to_string(),
         ));
     }
     if !limpo
@@ -1003,6 +1010,12 @@ pub fn janelas_listar_alvos_encaixe(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn janela_auxiliar_nao_usa_o_prefixo_da_verificacao() {
+        assert!(validar_label_janela(" verificacao-1 ").is_err());
+        assert!(validar_label_janela("ovt-aux-1").is_ok());
+    }
 
     #[test]
     fn lock_exclusivo_permite_apenas_uma_janela_escritora_e_libera_ao_fechar() {

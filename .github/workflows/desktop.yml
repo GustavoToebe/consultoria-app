@@ -110,14 +110,14 @@ jobs:
         working-directory: desktop/src-tauri
         run: cargo test --locked
 
-  # Compila sem a chave e assina num passo separado: npm, Expo e os build scripts do Cargo não enxergam o segredo.
+  # Quem compila roda npm, Expo e os build scripts do Cargo, então não tem segredo nem environment: separar em passos do
+  # mesmo job não isola, um processo ou o PATH plantado num passo alcança o seguinte.
   # Sem cache restaurado, para o binário distribuído sair só do código e dos locks.
   compilar:
     needs: escopo
     if: github.event_name == 'workflow_dispatch' && inputs.modo == 'publicar'
     runs-on: windows-2025
     timeout-minutes: 60
-    environment: desktop-release
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -129,25 +129,52 @@ jobs:
         working-directory: app
       - run: npm ci --no-audit --no-fund
         working-directory: desktop
-      - name: Compilar (sem segredo)
+      - name: Compilar e gerar o instalador (sem segredo)
         working-directory: desktop
-        run: npx --no-install tauri build --ci --no-bundle --config src-tauri/tauri.release.conf.json -- --locked
-      - name: Gerar o instalador e assinar
+        run: npx --no-install tauri build --ci --bundles nsis -- --locked
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-windows-sem-assinatura
+          path: desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
+          retention-days: 7
+
+  # Runner limpo com a chave: só o CLI do Tauri, travado pelo lock e sem scripts de instalação.
+  assinar:
+    needs: compilar
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: desktop-release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: app/.nvmrc
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: desktop
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: desktop-windows-sem-assinatura
+          path: ${{ runner.temp }}/artefatos
+      - name: Assinar o instalador
         working-directory: desktop
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: npx --no-install tauri bundle --ci --bundles nsis --config src-tauri/tauri.release.conf.json
+          VERSAO: ${{ inputs.versao }}
+        run: npx --no-install tauri signer sign --app-version "$VERSAO" "$RUNNER_TEMP/artefatos/Overtraining_${VERSAO}_x64-setup.exe"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-windows
-          path: desktop/src-tauri/target/release/bundle/nsis/*-setup.exe*
+          path: ${{ runner.temp }}/artefatos/*-setup.exe*
           if-no-files-found: error
           retention-days: 7
 
   # Sem a chave de assinatura e sem código de terceiros: é o único passo que grava nos releases.
   publicar:
-    needs: compilar
+    needs: assinar
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -194,13 +221,12 @@ jobs:
         run: node desktop/scripts/publicar-release.mjs promover
 
   # shortcut: só compila, assina e guarda o .dmg para teste, sem entrar no manifesto; quando existirem as credenciais da Apple e um
-  # Mac para homologar, incluir darwin-aarch64 em publicar-release.mjs.
-  macos:
+  # Mac para homologar, incluir darwin-aarch64 em publicar-release.mjs (e assinar o .app.tar.gz com a chave do atualizador).
+  compilar-macos:
     needs: escopo
     if: github.event_name == 'workflow_dispatch' && inputs.modo == 'publicar' && inputs.macos
     runs-on: macos-15
     timeout-minutes: 90
-    environment: desktop-release
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -214,12 +240,35 @@ jobs:
         working-directory: desktop
       - name: Compilar (sem segredo)
         working-directory: desktop
-        run: npx --no-install tauri build --ci --no-bundle --config src-tauri/tauri.release.conf.json -- --locked
+        run: npx --no-install tauri build --ci --no-bundle -- --locked
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-macos-binario
+          path: desktop/src-tauri/target/release/overtraining-desktop
+          if-no-files-found: error
+          retention-days: 1
+
+  assinar-macos:
+    needs: compilar-macos
+    runs-on: macos-15
+    timeout-minutes: 60
+    environment: desktop-release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: app/.nvmrc
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: desktop
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: desktop-macos-binario
+          path: desktop/src-tauri/target/release
       - name: Empacotar, assinar e notarizar
         working-directory: desktop
         env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
@@ -228,7 +277,8 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           if [ -z "$APPLE_CERTIFICATE" ]; then echo "Faltam as credenciais da Apple no environment desktop-release."; exit 1; fi
-          npx --no-install tauri bundle --ci --bundles app,dmg --config src-tauri/tauri.release.conf.json
+          chmod +x src-tauri/target/release/overtraining-desktop # o artefato não guarda a permissão
+          npx --no-install tauri bundle --ci --bundles app,dmg
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-macos

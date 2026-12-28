@@ -37,7 +37,8 @@ pronta | preparando | instalando | erro`. Evento `overtraining:atualizacao-prepa
 
 Fluxo: verifica 10 s depois de abrir e a cada 6 h (e no botão) → baixa em segundo plano, guardando em memória os bytes já
 verificados → **pronta** → ao instalar: todas as janelas respondem em 10 s (sem resposta ou com alteração não salva = adia e diz
-qual janela; nunca força) → backup do banco quando há conta aberta (falhou = aborta) → grava "versão esperada" → instala (o
+qual janela; nunca força) → espera até 5 s por uma renovação de sessão em andamento e impede novas até instalar (não
+conseguiu = volta a `pronta` com `INSTALACAO_FALHOU`) → `instalando`, daqui em diante "Adiar" não cancela → backup do banco quando há conta aberta (falhou = aborta) → grava "versão esperada" → instala (o
 processo encerra). Na abertura seguinte, versão diferente da esperada vira aviso "a atualização não foi concluída".
 
 Banco local: `PRAGMA user_version`; backup antes de migrar na primeira abertura da versão nova.
@@ -49,7 +50,8 @@ Desktop usa.
 ## Publicação (GitHub Actions)
 
 `.github/workflows/desktop.yml`, separado do deploy da web e da API. Pull request que mexe em `desktop/**`: testes e clippy, sem
-segredo. Build e publicação só por execução manual, num environment com aprovação, informando versão, canal e notas. Publica
+segredo. Build e publicação só por execução manual, informando versão, canal e notas. Quem compila não tem segredo nem
+environment; a assinatura é feita em outro job, em runner limpo, no environment com aprovação. Publica
 release `desktop-vX.Y.Z` (instalador, assinatura) e atualiza o `latest.json` do release do canal. "Promover" copia o manifesto da
 versão para o estável. Falha se a chave pública estiver vazia ou a versão não for maior que a publicada. macOS fica desligado até
 existirem as credenciais da Apple.

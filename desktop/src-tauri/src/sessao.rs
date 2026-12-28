@@ -15,7 +15,7 @@ use reqwest::redirect::Policy;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tauri::{AppHandle, Emitter, Manager, State};
-use tokio::sync::Mutex as AsyncMutex;
+use tokio::sync::{Mutex as AsyncMutex, MutexGuard};
 use url::Url;
 
 use crate::config::{AmbienteDesktop, ConfigDesktop, validar_url_api};
@@ -598,6 +598,13 @@ impl EstadoSessao {
 
     pub fn api_url_atual(&self) -> String {
         self.api_url.read().map(|g| g.clone()).unwrap_or_default()
+    }
+
+    /// Impede renovação e logout enquanto a guarda viver; `None` se uma em andamento não terminar no prazo.
+    pub async fn segurar_renovacao(&self, prazo: Duration) -> Option<MutexGuard<'_, ()>> {
+        tokio::time::timeout(prazo, self.trava_renovacao.lock())
+            .await
+            .ok()
     }
 
     pub fn geracao_atual(&self) -> u64 {
@@ -1794,6 +1801,29 @@ mod tests {
                 .unwrap()
                 .expect("Refresh rotacionado deve estar salvo no cofre");
             assert_eq!(registro_cofre.refresh_token, "refresh-rotacionado");
+        });
+    }
+
+    #[test]
+    fn renovacao_segura_nao_toca_o_transporte_e_a_segunda_guarda_vence_o_prazo() {
+        rodar_async(async {
+            let transporte = TransporteMock::novo(|_| async { Ok(resposta_json(500, json!({}))) });
+            let estado = EstadoSessao::com_dependencias(
+                &config_dev(),
+                Arc::new(CofreEmMemoria::novo()),
+                transporte.clone(),
+            );
+            let prazo = Duration::from_millis(20);
+
+            let guarda = estado.segurar_renovacao(prazo).await;
+            assert!(guarda.is_some());
+            assert!(estado.segurar_renovacao(prazo).await.is_none());
+            let renovacao = tokio::time::timeout(prazo, estado.renovar_sessao_comando(None)).await;
+            assert!(renovacao.is_err());
+            assert!(transporte.chamadas().is_empty());
+
+            drop(guarda);
+            assert!(estado.segurar_renovacao(prazo).await.is_some());
         });
     }
 

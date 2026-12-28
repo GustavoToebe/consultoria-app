@@ -447,9 +447,12 @@ pub fn sistema_notificar(
 }
 
 #[tauri::command]
-pub fn sistema_gerar_diagnostico(config: State<'_, ConfigDesktop>) -> DiagnosticoDesktop {
+pub fn sistema_gerar_diagnostico(
+    app: AppHandle,
+    config: State<'_, ConfigDesktop>,
+) -> DiagnosticoDesktop {
     construir_diagnostico_sanitizado(
-        env!("CARGO_PKG_VERSION"),
+        &app.package_info().version.to_string(),
         std::env::consts::OS,
         std::env::consts::ARCH,
         config.ambiente,
