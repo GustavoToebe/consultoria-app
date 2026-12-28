@@ -1,52 +1,28 @@
-package br.com.treinos.api.listadeespera;
-
-import br.com.plataforma.comum.auth.EnviadorDeEmail;
+package br.com.treinos.api.integracao;
 
 /**
- * E-mail para quem acabou de entrar na lista de espera: confirma a inscrição e, com o link configurado, traz o botão do grupo de
- * avisos no WhatsApp. Sai pelo remetente configurado do app; as respostas vão para o contato, que é por onde se sai da lista.
- * HTML de e-mail (tabelas, estilos inline, sem imagem externa: o logo são as três barras da marca em células) mais texto puro.
- * A moldura visual é pública: as boas-vindas ao cliente usam a mesma.
+ * Moldura visual dos e-mails do produto: HTML de e-mail (tabelas, estilos inline, sem imagem externa: o logo são as três barras da
+ * marca em células), saudação segura e o contato.
  */
-public final class ConfirmacaoDaListaDeEspera {
+final class MolduraDoEmail {
 
-    static final String ASSUNTO = "Você está na lista do Overtraining";
-    public static final String CONTATO = "contato@overtraining.app";
-    static final String BOTAO = "Entrar na comunidade no WhatsApp";
-    static final String GRUPO = "É o nosso grupo de avisos: só a equipe manda mensagens, e você pode sair quando quiser.";
-
-    private static final String ABERTURA = "Avisamos por e-mail assim que o cadastro de treinador abrir.";
-    private static final String SAIR = "Para sair da lista, responda este e-mail ou escreva para " + CONTATO + ".";
+    static final String CONTATO = "contato@overtraining.app";
     // Cores da landing (site/lp/css/site.css): fundo, cartão, linha, texto, texto secundário e o vermelho da marca.
     private static final String FUNDO = "#070707";
     private static final String CARTAO = "#0F0F0F";
     private static final String LINHA = "#22221F";
-    public static final String TEXTO = "#F3F2EE";
-    public static final String TEXTO_2 = "#A8A69F";
+    static final String TEXTO = "#F3F2EE";
+    static final String TEXTO_2 = "#A8A69F";
     private static final String VERMELHO = "#F2050B";
     private static final String FONTE = "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 
-    private ConfirmacaoDaListaDeEspera() { }
-
-    /** {@code comunidadeUrl} vazio = sem o botão e sem a linha do grupo. */
-    static EnviadorDeEmail.Mensagem mensagem(String para, String nome, String comunidadeUrl) {
-        String saudacao = saudacao(nome);
-        boolean comLink = comunidadeUrl != null && !comunidadeUrl.isEmpty();
-        StringBuilder texto = new StringBuilder(saudacao).append("\n\n").append(ABERTURA).append("\n\n");
-        if (comLink) {
-            texto.append(BOTAO).append(": ").append(comunidadeUrl).append('\n').append(GRUPO).append("\n\n");
-        }
-        texto.append("--\nOvertraining · ").append(CONTATO).append('\n').append(SAIR).append('\n');
-        // O destinatário pediu este e-mail; responder vai para o contato, não para o remetente de acesso do app.
-        return new EnviadorDeEmail.Mensagem(para, ASSUNTO, texto.toString(), html(saudacao, comLink ? comunidadeUrl : null),
-                null, CONTATO, null);
-    }
+    private MolduraDoEmail() { }
 
     /**
      * "Oi, {primeiro nome}!": o primeiro pedaço do nome informado. O endereço não é confirmado e o nome é livre, então algo que
      * pareça link ou endereço (ou comprido demais) vira só "Oi!", para o e-mail não carregar texto clicável de terceiros.
      */
-    public static String saudacao(String nome) {
+    static String saudacao(String nome) {
         String primeiro = nome == null ? "" : nome.strip().split("\\s+", 2)[0];
         if (primeiro.isEmpty() || primeiro.length() > 30 || primeiro.chars().anyMatch(c -> ".:/@".indexOf(c) >= 0)) {
             return "Oi!";
@@ -54,14 +30,8 @@ public final class ConfirmacaoDaListaDeEspera {
         return "Oi, " + primeiro + "!";
     }
 
-    private static String html(String saudacao, String link) {
-        String miolo = paragrafo(ABERTURA, TEXTO, 18, link == null ? 0 : 28)
-                + (link == null ? "" : botao(link, BOTAO) + paragrafo(GRUPO, TEXTO_2, 16, 0));
-        return moldura(ASSUNTO, saudacao, miolo, SAIR);
-    }
-
     /** Fundo escuro, logo, cartão com o título e o miolo, e o rodapé com o contato e o aviso. */
-    public static String moldura(String assunto, String titulo, String miolo, String aviso) {
+    static String moldura(String assunto, String titulo, String miolo, String aviso) {
         StringBuilder h = new StringBuilder(4096)
                 .append("<!doctype html><html lang=\"pt-BR\"><head><meta charset=\"utf-8\">")
                 .append("<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">")
@@ -85,7 +55,7 @@ public final class ConfirmacaoDaListaDeEspera {
         return h.toString();
     }
 
-    public static String botao(String link, String rotulo) {
+    static String botao(String link, String rotulo) {
         return "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"margin:0 0 16px\"><tr>"
                 + "<td align=\"center\" bgcolor=\"" + VERMELHO + "\" style=\"background:" + VERMELHO + ";border-radius:14px\"><a href=\""
                 + escapar(link) + "\" target=\"_blank\" rel=\"noopener\" style=\"display:inline-block;padding:18px 28px;font-size:20px;"
@@ -108,7 +78,7 @@ public final class ConfirmacaoDaListaDeEspera {
                 .append("\">Overtraining</td></tr></table></td></tr>");
     }
 
-    public static String paragrafo(String texto, String cor, int tamanho, int margem) {
+    static String paragrafo(String texto, String cor, int tamanho, int margem) {
         return "<p style=\"margin:0 0 " + margem + "px;font-size:" + tamanho + "px;line-height:1.5;color:" + cor + "\">" + escapar(texto) + "</p>";
     }
 

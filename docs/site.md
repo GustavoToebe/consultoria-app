@@ -29,7 +29,7 @@ O `site.js` lê `GET /publico/configuracao` ao abrir a página e só troca para 
 
 O pedido é um GET simples, sem cabeçalho próprio: um `Content-Type` ou outro cabeçalho faria o navegador pedir um preflight, que a rota não libera para o www, e a página ficaria sempre no WhatsApp.
 
-O formulário da lista de espera saiu da página em 15/12/2026 (a rota da API continua no ar, sem uso pela landing).
+O formulário da lista de espera saiu da página em 15/12/2026, e a rota da API foi apagada em 28/12/2026.
 
 ## Regras ao editar
 

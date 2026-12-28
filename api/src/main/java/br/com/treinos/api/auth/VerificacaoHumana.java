@@ -36,41 +36,13 @@ public class VerificacaoHumana {
     }
 
     public void exigir(String token, String ipDoCliente) {
-        if (!aprovado(token, ipDoCliente, null, null)) {
+        if (!propriedades.habilitado()) {
+            return;
+        }
+        limite.verificacaoBloqueada(ipDoCliente);
+        if (token == null || token.isBlank() || cliente.verificar(token.trim(), ipDoCliente) != TurnstileCliente.Veredito.APROVADO) {
+            limite.verificacaoFalhou(ipDoCliente);
             throw VerificacaoHumanaException.recusada();
         }
-    }
-
-    /**
-     * Como {@link #exigir}, para um site que não é o app (a landing no www): o token precisa vir de {@code hostname} com a
-     * {@code action} informada, e a recusa é 403 {@code VERIFICACAO_HUMANA}. As rotas do app continuam aceitando só o host delas.
-     */
-    public void exigirDoSite(String token, String ipDoCliente, String hostname, String action) {
-        if (!aprovado(token, ipDoCliente, hostname, action)) {
-            throw VerificacaoHumanaException.proibida();
-        }
-    }
-
-    private boolean aprovado(String token, String ipDoCliente, String hostname, String action) {
-        if (!propriedades.habilitado()) {
-            return true;
-        }
-        // A landing (hostname informado) conta falhas num balde próprio: num IP compartilhado, uma não bloqueia o login da outra.
-        if (hostname == null) {
-            limite.verificacaoBloqueada(ipDoCliente);
-        } else {
-            limite.verificacaoDoSiteBloqueada(ipDoCliente);
-        }
-        boolean ok = token != null && !token.isBlank() && (hostname == null
-                ? cliente.verificar(token.trim(), ipDoCliente)
-                : cliente.verificar(token.trim(), ipDoCliente, hostname, action)) == TurnstileCliente.Veredito.APROVADO;
-        if (!ok) {
-            if (hostname == null) {
-                limite.verificacaoFalhou(ipDoCliente);
-            } else {
-                limite.verificacaoDoSiteFalhou(ipDoCliente);
-            }
-        }
-        return ok;
     }
 }
