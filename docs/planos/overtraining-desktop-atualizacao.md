@@ -1,6 +1,6 @@
 # Atualização automática do Desktop
 
-Situação: Em andamento · Onde: branch desktop-tauri-23-12 (local, sem push) · Atualizado: 28/12/2026 (segunda prova real, sobre 1529a7629; a saída mudou de novo em a2669552e, ainda sem prova real)
+Situação: Em andamento · Onde: branch desktop-tauri-23-12 (local, sem push) · Atualizado: 28/12/2026 (prova real repetida sobre 1d1aacce2, com a saída final)
 
 ## Objetivo
 
@@ -71,7 +71,7 @@ existirem as credenciais da Apple.
 - [x] 2. Tela: aviso discreto, progresso, novidades, adiar, reiniciar, instalar ao sair, canal — commit/run: b45a8f65a
 - [ ] 3. API: `desktopVersaoMinima` — commit/run: —
 - [ ] 4. Pipeline, manifesto e build de release assinado — escrito e provado no PC (8 testes); falta executar no GitHub
-- [x] 5. Prova real em ambiente isolado (0.2.0 → 0.3.0 instalado, chave descartável): normal, queda no meio, arquivo truncado, um byte trocado, outra chave, várias abas, alteração não salva, fila offline pendente, instalador que falha e recuperação — feita em 28/12 no Windows: negativos e atualização normal sobre 372050000; a correção das abas (f8607145d) entrou só na 0.2.0 da repetição do caso "várias abas". Repetida em 28/12 sobre 1529a7629: "Reiniciar e atualizar", "instalar ao sair", Sair pela janela e pela bandeja com alteração não salva (principal e auxiliar) e depois de salvar, todos passaram
+- [x] 5. Prova real em ambiente isolado (0.2.0 → 0.3.0 instalado, chave descartável): normal, queda no meio, arquivo truncado, um byte trocado, outra chave, várias abas, alteração não salva, fila offline pendente, instalador que falha e recuperação — feita em 28/12 no Windows: negativos e atualização normal sobre 372050000; a correção das abas (f8607145d) entrou só na 0.2.0 da repetição do caso "várias abas". Repetida em 28/12 sobre 1529a7629: "Reiniciar e atualizar", "instalar ao sair", Sair pela janela e pela bandeja com alteração não salva (principal e auxiliar) e depois de salvar, todos passaram. Terceira rodada sobre 1d1aacce2 (inclui a2669552e): os mesmos casos, mais X na auxiliar, "Fechando…" com janela muda e transferência de aba com três janelas, todos passaram
 - [ ] 6. Revisão independente do updater e do workflow — os 8 achados de perda de dado corrigidos em 28/12; falta o resto — commit/run: 1529a7629
 
 ## Depende do Gustavo
@@ -97,7 +97,5 @@ existirem as credenciais da Apple.
 - Fila offline no modo normal não segura a instalação: fica no banco e no backup (desenho atual). Só segura quando o dado
   está apenas na memória (computador compartilhado).
 - Instalador que falha depois de fechar o app não o reabre: a pessoa abre de novo e vê "a última atualização não terminou".
-- a2669552e (28/12) mudou a saída, `atualizacao.rs` e `banco.rs` depois da segunda prova: refazer no app instalado pelo menos
-  o Sair com alteração não salva e depois de salvar, quando o código parar de mudar.
 - Alt+F4 ou fechar pela barra de tarefas numa janela auxiliar não passa pelo X e segue sem pergunta.
 - Sem prova: visualização dividida ligada com formulário alterado; macOS; Windows SmartScreen com instalador baixado.
