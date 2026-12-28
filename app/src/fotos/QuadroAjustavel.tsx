@@ -117,8 +117,10 @@ export function QuadroAjustavel(props: Props) {
   const baixada = useCarregar(carregar ? chave : null, () => (carregar ? carregar() : Promise.reject(new Error('sem foto'))));
   const lida = useEnderecoDoBlob(baixada.dados);
   const endereco = props.endereco ?? lida.endereco;
-  const [falhouNoAparelho, setFalhouNoAparelho] = useState(false);
-  const erro = carregar ? baixada.erro ?? (lida.erro || undefined) : falhouNoAparelho ? 'erro' : undefined;
+  /** O endereço que chegou e não abriu como imagem (arquivo quebrado): vale até vir outro. */
+  const [ilegivel, setIlegivel] = useState<string>();
+  const naoAbriu = !!endereco && endereco === ilegivel;
+  const erro = carregar ? baixada.erro ?? (lida.erro || (naoAbriu && lida.emDia && !baixada.carregando) || undefined) : naoAbriu || undefined;
   const [tamanho, setTamanho] = useState<Tamanho | null>(null);
 
   const g: Geometria | null = tamanho ? { foto: tamanho, quadro, outrosQuadros, cobrir: !!comparacao } : null;
@@ -138,7 +140,8 @@ export function QuadroAjustavel(props: Props) {
 
   // Fora do gesto, o estado manda: botões, teclado e restaurar chegam por aqui.
   useEffect(() => {
-    if (emGesto.get()) return;
+    // Na comparação a folha grava já com o gesto dentro: o estado manda mesmo com a roda pendente.
+    if (emGesto.get() && !comparacao) return;
     vivo.set(efetivo);
     const deslizar = !reduzido && ehPadrao(efetivo);
     const para = (v: number) => (deslizar ? withTiming(v, { duration: DURACAO_DO_RESTAURAR }) : v);
@@ -291,7 +294,7 @@ export function QuadroAjustavel(props: Props) {
       // Saiu no meio da rajada: o que já mudou não se perde.
       soltar();
     };
-  }, [web, vivo, emGesto, zoom, centroX, centroY]);
+  }, [web, vivo, emGesto, zoom, centroX, centroY, !!erro]); // eslint-disable-line react-hooks/exhaustive-deps -- com erro o elemento sai e volta outro
 
   // O anel aparece com o foco do teclado (o clique também foca o quadro, sem anel). As guias não: elas são do gesto.
   const [focoVisivel, setFocoVisivel] = useState(false);
@@ -350,7 +353,7 @@ export function QuadroAjustavel(props: Props) {
     : {};
 
   const nome = `${props.nome ?? `Enquadrar foto de ${rotuloDaData}`}, zoom ${textoDoZoom(efetivo.zoom)}`;
-  const recarregar = carregar ? baixada.recarregar : () => setFalhouNoAparelho(false);
+  const recarregar = carregar ? baixada.recarregar : () => setIlegivel(undefined);
   useEffect(() => {
     if (erro) props.aoCarregar('erro');
   }, [erro]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -370,13 +373,13 @@ export function QuadroAjustavel(props: Props) {
         accessibilityHint={web ? undefined : comparacao ? 'Toque duas vezes para mostrar os botões de ajuste desta foto.' : props.arrastoLivre ? 'Arraste para enquadrar ou use os botões de ajuste.' : 'Arraste para os lados para enquadrar ou use os botões de ajuste.'}
         {...(doTeclado as object)}
         style={[estilos.absoluto, estilo, estilos.recorte, web && estilos.semToqueDoNavegador, focoVisivel && estilos.anelBranco]}>
-        {endereco ? (
+        {endereco && !naoAbriu ? (
           // Um `img` por quadro, do tamanho dele (a foto dentro passa do quadro com zoom): é o que o leitor e os testes veem.
           <View role="img" accessibilityLabel={descricao} style={StyleSheet.absoluteFill}>
             {/* A `<img>` de dentro fica fora da árvore de acessibilidade: o `img` com nome é o quadro, um por foto. */}
             <Animated.View style={tamanho ? caixa : StyleSheet.absoluteFill} pointerEvents="none" aria-hidden>
               <Image source={{ uri: endereco }} cachePolicy="none" contentFit={tamanho ? 'fill' : 'cover'}
-                onError={carregar ? undefined : () => setFalhouNoAparelho(true)}
+                onError={() => setIlegivel(endereco)}
                 onLoad={(e) => {
                   const { width, height } = e.source;
                   if (width > 0 && height > 0 && (width !== tamanho?.largura || height !== tamanho?.altura)) {

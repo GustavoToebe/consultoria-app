@@ -113,6 +113,10 @@ type Aba = 'fotos' | 'titulo';
 const semInteira = (r: RascunhoDaImagem): RascunhoDaImagem => ({ ...r, fotoInteira: {} });
 const mesmasFotos = (a: ImagemDaComparacao, b: ImagemDaComparacao) =>
   a.fotos.length === b.fotos.length && a.fotos.every((f) => b.fotos.some((o) => o.fotoId === f.fotoId));
+/** O rascunho com o que o gesto mexeu e ainda não gravou. */
+const comMovidas = (r: RascunhoDaImagem, movidas: Readonly<Record<string, Enquadramento>> | null): RascunhoDaImagem => ({
+  ...r, ajustes: Object.entries(movidas ?? {}).reduce((mapa, [id, e]) => comAjuste(mapa, id, e), r.ajustes),
+});
 
 interface Props {
   poses: readonly PosicaoDasFotos[];
@@ -158,8 +162,8 @@ export function FolhaCriarImagem({ poses, escolha, rascunho: r, aoMudar, estados
   const guias = useGuiasDoGesto();
   /** As fotos que o "Alinhar corpos" está marcando; `null` = fechado. */
   const [marcando, setMarcando] = useState<string[] | null>(null);
-  /** O último alinhamento, enquanto os ajustes ainda são os dele (comparados por identidade). */
-  const [alinhamento, setAlinhamento] = useState<{ ajustes: RascunhoDaImagem['ajustes']; chave: string; aproximado: boolean } | null>(null);
+  /** O último alinhamento, enquanto os ajustes (comparados por identidade) e as fotos ainda são os dele. */
+  const [alinhamento, setAlinhamento] = useState<{ ajustes: RascunhoDaImagem['ajustes']; imagem: ImagemDaComparacao; aproximado: boolean } | null>(null);
   // Cada foto é baixada uma vez por abertura (a prévia, a outra pose e o "Alinhar corpos" usam a mesma). Só na memória.
   const baixadas = useRef(new Map<string, Promise<Blob>>());
   const buscar = (f: FotoDaLinha) => {
@@ -255,13 +259,23 @@ export function FolhaCriarImagem({ poses, escolha, rascunho: r, aoMudar, estados
   const mover = (id: string, m: Movimento) => {
     const grupo = grupoDe(id);
     const novos = moverJuntas(quadro, grupo.map(noQuadro), m);
-    vivos.current = Object.fromEntries(grupo.map((g, i) => [g, novos[i]]));
+    // Soma: a outra foto pode ter um movimento da roda que ainda não gravou.
+    vivos.current = { ...vivos.current, ...Object.fromEntries(grupo.map((g, i) => [g, novos[i]])) };
     grupo.forEach((g, i) => quadrosNaTela.current[g]?.(novos[i]));
   };
   const soltar = () => {
     const movidas = vivos.current;
     vivos.current = null;
-    if (movidas) aoMudar((atual) => ({ ...atual, ajustes: Object.entries(movidas).reduce((mapa, [id, e]) => comAjuste(mapa, id, e), atual.ajustes) }));
+    if (movidas) aoMudar((atual) => comMovidas(atual, movidas));
+  };
+  /** Grava uma mudança que não é gesto. A roda grava com atraso e a desfaria: o pendente sai, e os quadros recebem o resultado aqui. */
+  const gravar = (novo: RascunhoDaImagem) => {
+    const pendente = vivos.current;
+    vivos.current = null;
+    aoMudar(() => novo);
+    if (!pendente) return;
+    const quadroNovo = quadroDe(imagem, novo);
+    for (const id of idsDaImagem) quadrosNaTela.current[id]?.(limitarAjuste(novo.ajustes[id] ?? ajustePadrao(), { foto: tamanhos[id], quadro: quadroNovo, cobrir: true }));
   };
   /** Uma tecla, um botão ou o deslizante: move e já grava. */
   const passo = (id: string, m: Movimento, dizerZoom = false) => {
@@ -274,33 +288,34 @@ export function FolhaCriarImagem({ poses, escolha, rascunho: r, aoMudar, estados
     if (dizerZoom && zoom) anunciar(`Zoom ${textoDoZoom(zoom)}`);
   };
   /** Alinhou (ou realinhou sozinho): guarda o resultado e diz se não deu para igualar tudo. */
-  const aplicarAlinhamento = (novo: NonNullable<ReturnType<typeof alinharImagem>>, chave: string) => {
-    aoMudar(() => novo.rascunho);
-    setAlinhamento({ ajustes: novo.rascunho.ajustes, chave, aproximado: novo.aproximado });
+  const aplicarAlinhamento = (novo: NonNullable<ReturnType<typeof alinharImagem>>) => {
+    gravar(novo.rascunho);
+    setAlinhamento({ ajustes: novo.rascunho.ajustes, imagem, aproximado: novo.aproximado });
   };
   const girarFoto = (id: string, sentido: Sentido) => {
-    const atual = efetivo(id);
+    const base = comMovidas(r, vivos.current);
+    const atual = noQuadro(id).ajuste;
     // O giro muda o quadro: a conta já é no quadro novo.
-    const comGiro = { ...r, ajustes: { ...r.ajustes, [id]: { ...atual, rotacao: girar(atual.rotacao, sentido) } } };
+    const comGiro = { ...base, ajustes: { ...base.ajustes, [id]: { ...atual, rotacao: girar(atual.rotacao, sentido) } } };
     const girada = girarAjuste(atual, { foto: tamanhos[id], quadro: quadroDe(imagem, comGiro), cobrir: true }, sentido);
-    const novo = { ...r, ajustes: comAjuste(r.ajustes, id, girada) };
+    const novo = { ...base, ajustes: comAjuste(base.ajustes, id, girada) };
     const realinhado = realinharImagem(novo, imagem, quadroDe(imagem, semInteira(novo)), tamanhos);
-    if (realinhado) aplicarAlinhamento(realinhado, imagem.chave);
-    else aoMudar(() => novo);
+    if (realinhado) aplicarAlinhamento(realinhado);
+    else gravar(novo);
     if (realinhado?.aproximado) avisar(APROXIMADO);
     escolherFoto(id);
     guias.pulsar();
     anunciar(realinhado ? 'Foto girada e corpos alinhados de novo' : 'Foto girada');
   };
   const restaurar = (id: string) => {
-    aoMudar(() => restaurarFotos(r, grupoDe(id)));
+    gravar(restaurarFotos(comMovidas(r, vivos.current), grupoDe(id)));
     escolherFoto(id);
     anunciar('Enquadramento restaurado');
   };
   const alinharAgora = (com: RascunhoDaImagem) => {
     const novo = alinharImagem(com, imagem, quadroDe(imagem, semInteira(com)), tamanhos);
     if (!novo) return;
-    aplicarAlinhamento(novo, imagem.chave);
+    aplicarAlinhamento(novo);
     // O resultado aparece no lugar dos controles.
     setFotoTocada(null);
     anunciar(novo.aproximado ? APROXIMADO : 'Corpos alinhados');
@@ -411,12 +426,12 @@ export function FolhaCriarImagem({ poses, escolha, rascunho: r, aoMudar, estados
     { icone: ZoomIn, texto: comMouse ? 'Aproxime com a roda do mouse e arraste para mover.' : 'Aproxime com dois dedos e arraste para mover.' },
     { icone: PersonStanding, texto: 'Alinhar corpos iguala o tamanho e a altura.' },
   ];
-  const doAlinhamento = alinhamento && alinhamento.chave === imagem.chave && alinhamento.ajustes === r.ajustes ? alinhamento : null;
+  const doAlinhamento = alinhamento && alinhamento.ajustes === r.ajustes && mesmasFotos(alinhamento.imagem, imagem) ? alinhamento : null;
   const rotuloJuntas = imagem.fotos.length === 2 ? 'Mexer nas duas juntas' : 'Mexer em todas juntas';
   const juntas = <Interruptor rotulo={rotuloJuntas} valor={r.juntas} aoMudar={(v) => mudar({ juntas: v })} />;
   const inteira = tocada && !motivo ? (
     <Interruptor rotulo="Ver a foto inteira" valor={fotoInteiraDa(r, imagem) === tocada.fotoId}
-      aoMudar={(v) => { aoMudar((atual) => verFotoInteira(atual, imagem.chave, v ? tocada.fotoId : null)); guias.pulsar(); }} />
+      aoMudar={(v) => { gravar(verFotoInteira(comMovidas(r, vivos.current), imagem.chave, v ? tocada.fotoId : null)); guias.pulsar(); }} />
   ) : null;
 
   /** A área reservada embaixo da mesa: por que nada se ajusta ainda, os controles da foto tocada, o resultado do alinhamento ou a dica. */
@@ -512,7 +527,12 @@ export function FolhaCriarImagem({ poses, escolha, rascunho: r, aoMudar, estados
                         }}
                         instrucoesId={instrucoesId}
                         aoAjustar={() => undefined}
-                        aoCarregar={(estado) => aoMudarEstados((atual) => (atual[f.fotoId] === estado ? atual : { ...atual, [f.fotoId]: estado }))}
+                        aoCarregar={(estado) => {
+                          // "Tentar de novo" baixa outra vez, mesmo quando o que falhou foi ler o arquivo que chegou.
+                          if (estado === 'erro') baixadas.current.delete(f.fotoId);
+                          // O tamanho não muda: conhecido, vale mesmo se a foto falhar ao reabrir.
+                          aoMudarEstados((atual) => (atual[f.fotoId] === estado || (estado === 'erro' && atual[f.fotoId]) ? atual : { ...atual, [f.fotoId]: estado }));
+                        }}
                         aoEscolher={() => escolherFoto(f.fotoId)}
                         aoAtivar={guias.aoAtivar}
                       />

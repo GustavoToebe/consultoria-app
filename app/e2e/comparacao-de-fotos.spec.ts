@@ -625,6 +625,43 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
   }
 }
 
+test('roda numa foto e na outra sem pausa: os dois ajustes ficam, e restaurar logo depois da roda não volta atrás', async ({ page }) => {
+  const corpos: PedidoDeComparacao[] = [];
+  const { errosDaPagina } = await abrirComparacao(page, {
+    largura: 1280, altura: 900, foto: png,
+    gerar: (pedido, route) => {
+      corpos.push(pedido.corpo as PedidoDeComparacao);
+      return route.fulfill({ status: 200, contentType: 'image/jpeg', body: JPEG });
+    },
+  });
+  const dialogo = await abrirCriar(page);
+  const quadros = dialogo.getByRole('application');
+  // Tudo num passo só da página: dentro dos 150 ms em que a roda ainda não gravou, em máquina rápida ou lenta.
+  const semPausa = (rodarEm: number[], teclaNaPrimeira?: string) => quadros.evaluateAll((nos, [quais, tecla]) => {
+    for (const i of quais) {
+      const c = nos[i].getBoundingClientRect();
+      nos[i].dispatchEvent(new WheelEvent('wheel', { deltaY: -100, clientX: c.x + c.width / 2, clientY: c.y + c.height / 2, bubbles: true, cancelable: true }));
+    }
+    if (tecla) nos[0].dispatchEvent(new KeyboardEvent('keydown', { key: tecla, bubbles: true, cancelable: true }));
+  }, [rodarEm, teclaNaPrimeira] as const);
+  const original = await caixaDaFoto(quadros.first());
+
+  await semPausa([0], '0');
+  await page.waitForTimeout(400);
+  await expect(quadros.first()).toHaveAccessibleName(/zoom 100%/);
+  expect(await caixaDaFoto(quadros.first())).toEqual(original);
+
+  await semPausa([0, 1]);
+  await expect(quadros.nth(1)).toHaveAccessibleName(/zoom 140%/);
+  await expect(quadros.first()).toHaveAccessibleName(/zoom 140%/);
+  const download = page.waitForEvent('download');
+  await dialogo.getByRole('button', { name: 'Baixar imagem' }).click();
+  await download;
+  expect(corpos[0].ajustes?.map((a) => a.fotoId)).toEqual(['f1', 'f5']);
+  for (const a of corpos[0].ajustes!) expect(a.zoom).toBeCloseTo(Math.exp(1 / 3), 3);
+  expect(errosDaPagina).toEqual([]);
+});
+
 test('sem autorização dá para enquadrar, e o Baixar continua bloqueado', async ({ page }) => {
   const { errosDaPagina } = await abrirComparacao(page, { largura: 1280, altura: 900, autorizadoEm: null, foto: png });
   const dialogo = await abrirCriar(page);
@@ -994,11 +1031,14 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
   });
 
   test(`foto que não carrega trava os ajustes com o motivo, e tentar de novo libera, em ${largura}px`, async ({ page }) => {
-    let falhar = true;
+    let falha: 'api' | 'arquivo' | null = 'api';
     const { errosDaPagina } = await abrirComparacao(page, {
       largura, altura,
-      foto: (pedido, route) => (falhar && pedido.caminho.endsWith('/f5')
-        ? json(route, { codigo: 'ERRO_INTERNO', mensagem: 'Não foi possível abrir a foto.' }, 500) : bonecos(pedido, route)),
+      foto: (pedido, route) => {
+        if (!falha || !pedido.caminho.endsWith('/f5')) return bonecos(pedido, route);
+        return falha === 'arquivo' ? route.fulfill({ status: 200, contentType: 'image/jpeg', body: 'quebrado' })
+          : json(route, { codigo: 'ERRO_INTERNO', mensagem: 'Não foi possível abrir a foto.' }, 500);
+      },
     });
     await page.getByRole('button', { name: 'Criar imagem' }).click();
     const dialogo = page.getByRole('dialog', { name: 'Criar imagem' });
@@ -1007,10 +1047,26 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
     // Baixar continua possível: o servidor calcula com o arquivo.
     await expect(dialogo.getByRole('button', { name: 'Baixar imagem' })).toBeEnabled();
     await capturar(page, `claro-${largura}-10-erro`);
-    falhar = false;
-    await dialogo.getByRole('button', { name: /não foi possível carregar/ }).click();
+    // Arquivo que chega e não abre é erro também, e tentar de novo baixa outra vez.
+    const tentar = dialogo.getByRole('button', { name: /não foi possível carregar/ });
+    falha = 'arquivo';
+    const quebrada = page.waitForResponse((r) => r.url().endsWith('/f5') && r.ok());
+    await tentar.click();
+    await quebrada;
+    await expect(tentar).toBeVisible();
+    falha = null;
+    await tentar.click();
     await expect(dialogo.getByRole('button', { name: 'Alinhar corpos' })).toBeEnabled();
     await expect(dialogo.getByText('A foto não carregou.')).toHaveCount(0);
+
+    // Reabrir sem rede: o tamanho já é conhecido, então nada trava.
+    falha = 'api';
+    await page.keyboard.press('Escape');
+    await expect(dialogo).toHaveCount(0);
+    await page.waitForFunction(() => !(window.history.state as { folhaNivel?: number } | null)?.folhaNivel);
+    await page.getByRole('button', { name: 'Criar imagem' }).click();
+    await expect(tentar).toBeVisible();
+    await expect(dialogo.getByRole('button', { name: 'Alinhar corpos' })).toBeEnabled();
     expect(errosDaPagina).toEqual([]);
   });
 }
@@ -1029,6 +1085,25 @@ const DUAS_POSES: FotoDaLinha[] = [
   ...FOTOS,
   { fotoId: 'c1', origem: 'ANAMNESE', origemId: 'n1', data: '2026-01-01', perguntaId: 'costas', posicao: 'Costas', ordem: 0, pesoKg: 80 },
 ];
+
+test('trocar de pose depois de alinhar tira o "Corpos alinhados"; inverter não', async ({ page }) => {
+  const { errosDaPagina } = await abrirComparacao(page, {
+    largura: 1280, altura: 900, foto: bonecos,
+    fotos: [...DUAS_POSES, { ...DUAS_POSES[5], fotoId: 'c2', origem: 'ATUALIZACAO', origemId: 'u4', data: '2026-02-10' }],
+  });
+  const dialogo = await abrirCriar(page);
+  await alinharPorToque(page, dialogo);
+  const alinhados = dialogo.getByText('Corpos alinhados: mesmo tamanho e mesma altura.');
+  await dialogo.getByRole('button', { name: 'Inverter' }).click();
+  await expect(dialogo.getByRole('application').first()).toHaveAccessibleName(/^Enquadrar foto de 10\/02/);
+  await expect(alinhados).toBeVisible();
+  await dialogo.getByRole('radio', { name: 'Costas' }).click();
+  await expect(dialogo.getByRole('img', { name: /^Costas/ })).toHaveCount(2);
+  // O resultado só aparece com as fotos carregadas: esperar por elas para a ausência valer.
+  await expect(dialogo.getByRole('button', { name: 'Alinhar corpos' })).toBeEnabled();
+  await expect(alinhados).toHaveCount(0);
+  expect(errosDaPagina).toEqual([]);
+});
 
 for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
   for (const tema of ['claro', 'escuro'] as const) {
