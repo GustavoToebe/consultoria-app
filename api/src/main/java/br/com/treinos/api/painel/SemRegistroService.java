@@ -6,6 +6,7 @@ import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.alunos.TelefoneDoAluno;
 import br.com.treinos.api.auth.Usuario;
 import br.com.treinos.api.auth.UsuarioRepository;
+import br.com.treinos.api.cardio.RegistroCardioRepository;
 import br.com.treinos.api.consultoria.Consultoria;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.execucao.ExecucaoSerieRepository;
@@ -46,6 +47,9 @@ import java.util.stream.Collectors;
  * último registro ou, sem nenhum, o dia do primeiro treino publicado, em Brasília) é anterior a hoje − N. Quem nunca recebeu
  * treino publicado não entra: não tem como treinar (decisão do Gustavo, 14/12). Os dias contam do dia de referência; a lista sai
  * com mais dias primeiro e, no empate, por nome. Nada aqui vai a log (nome e telefone são dado pessoal).
+ *
+ * <p>Cardio por conta própria também é registro (28/12): só adianta o dia de referência de quem já teria um (nunca põe ninguém
+ * na lista). Automações e o painel herdam, por usarem {@link #parados}.
  */
 @Service
 public class SemRegistroService {
@@ -93,6 +97,7 @@ public class SemRegistroService {
 
     private final AlunoRepository alunos;
     private final ExecucaoSerieRepository execucoes;
+    private final RegistroCardioRepository cardios;
     private final PlanoTreinoRepository planos;
     private final IndicesDeVersao indices;
     private final AvisosDeReengajamento avisos;
@@ -102,12 +107,13 @@ public class SemRegistroService {
     private final ConsultoriaRepository consultorias;
     private final ReengajamentoConfiguracaoRepository configuracoes;
 
-    public SemRegistroService(AlunoRepository alunos, ExecucaoSerieRepository execucoes, PlanoTreinoRepository planos,
-                              IndicesDeVersao indices, AvisosDeReengajamento avisos, PastaVigente pastaVigente,
+    public SemRegistroService(AlunoRepository alunos, ExecucaoSerieRepository execucoes, RegistroCardioRepository cardios,
+                              PlanoTreinoRepository planos, IndicesDeVersao indices, AvisosDeReengajamento avisos, PastaVigente pastaVigente,
                               TagsDeAlunoService tags, UsuarioRepository usuarios, ConsultoriaRepository consultorias,
                               ReengajamentoConfiguracaoRepository configuracoes) {
         this.alunos = alunos;
         this.execucoes = execucoes;
+        this.cardios = cardios;
         this.planos = planos;
         this.indices = indices;
         this.avisos = avisos;
@@ -131,18 +137,27 @@ public class SemRegistroService {
         return alunos.ativosDoEscopo(responsavel).stream().filter(a -> a.getUsuarioId() != null).toList();
     }
 
-    /** A regra, sobre os acompanhados; o mapa {@code ultimo} já lido é reaproveitado (o painel o lê para outras contas). */
+    /** A regra, sobre os acompanhados; {@code ultimo} é o último dia com série, já lido por quem chama. */
     public List<Parado> parados(List<Aluno> acompanhados, Map<UUID, LocalDate> ultimo, int dias, LocalDate hoje) {
         List<UUID> nunca = acompanhados.stream().map(Aluno::getId).filter(id -> ultimo.get(id) == null).toList();
         Map<UUID, LocalDate> planoDesde = new HashMap<>();
         if (!nunca.isEmpty()) {
             planos.primeiraPublicacao(nunca).forEach(p -> planoDesde.put(p.alunoId(), p.publicadoEm().atZone(Fuso.BRASILIA).toLocalDate()));
         }
+        Map<UUID, LocalDate> avulso = new HashMap<>();
+        if (!acompanhados.isEmpty()) {
+            cardios.ultimoAvulso(acompanhados.stream().map(Aluno::getId).toList()).forEach(c -> avulso.put(c.alunoId(), c.data()));
+        }
         LocalDate limite = hoje.minusDays(dias);
         List<Parado> lista = new ArrayList<>();
         for (Aluno a : acompanhados) {
             LocalDate u = ultimo.get(a.getId());
             LocalDate referencia = u != null ? u : planoDesde.get(a.getId());
+            LocalDate c = avulso.get(a.getId());
+            if (referencia != null && c != null && !c.isBefore(referencia)) {
+                u = c;
+                referencia = c;
+            }
             if (referencia != null && referencia.isBefore(limite)) {
                 lista.add(new Parado(a, u, u == null ? referencia : null, (int) ChronoUnit.DAYS.between(referencia, hoje)));
             }
@@ -185,6 +200,12 @@ public class SemRegistroService {
                 .filter(t -> t.telefone() != null).collect(Collectors.toMap(TelefoneDoAluno::alunoId, TelefoneDoAluno::telefone, (x, y) -> x));
         Map<UUID, List<TagResumo>> tagsDosAlunos = ids.isEmpty() ? Map.of() : tags.dosAlunos(ids);
         Map<UUID, String> sessoes = sessoesDoUltimoDia(comRegistro.keySet());
+        // Último registro que não é o dia de nenhuma série é o do cardio: a sessão lida seria de outro dia.
+        comRegistro.forEach((id, dia) -> {
+            if (!dia.equals(ultimo.get(id))) {
+                sessoes.put(id, "Cardio avulso");
+            }
+        });
         List<UUID> responsaveis = parados.stream().map(p -> p.aluno().getResponsavelId()).filter(Objects::nonNull).distinct().toList();
         Map<UUID, String> nomesDaEquipe = responsaveis.isEmpty() ? Map.of() : usuarios.findAllById(responsaveis).stream()
                 .collect(Collectors.toMap(Usuario::getId, Usuario::getNome));
@@ -206,7 +227,7 @@ public class SemRegistroService {
 
     private Map<UUID, String> sessoesDoUltimoDia(java.util.Collection<UUID> ids) {
         if (ids.isEmpty()) {
-            return Map.of();
+            return new HashMap<>();
         }
         List<ExecucaoSerieRepository.SessaoDoUltimoDia> linhas = execucoes.sessoesDoUltimoDia(ids);
         Map<UUID, IndiceVersao> indice = indices.carregar(linhas.stream().map(ExecucaoSerieRepository.SessaoDoUltimoDia::planoVersaoId).distinct().toList());
@@ -234,6 +255,7 @@ public class SemRegistroService {
         List<UUID> ids = base.stream().map(Aluno::getId).toList();
         Map<UUID, List<LocalDate>> naJanela = new HashMap<>();
         execucoes.diasComRegistro(ids, inicio).forEach(r -> naJanela.computeIfAbsent(r.alunoId(), k -> new ArrayList<>()).add(r.data()));
+        cardios.diasComAvulso(ids, inicio).forEach(r -> naJanela.computeIfAbsent(r.alunoId(), k -> new ArrayList<>()).add(r.data()));
         if (naJanela.isEmpty()) {
             return List.of();
         }
@@ -244,6 +266,8 @@ public class SemRegistroService {
         if (!semAntes.isEmpty()) {
             planos.primeiraPublicacao(semAntes).forEach(p -> plano.put(p.alunoId(), p.publicadoEm().atZone(Fuso.BRASILIA).toLocalDate()));
         }
+        Map<UUID, LocalDate> avulsoAntes = new HashMap<>();
+        cardios.ultimoAvulsoAntes(naJanela.keySet(), inicio).forEach(r -> avulsoAntes.put(r.alunoId(), r.data()));
         List<Voltou> lista = new ArrayList<>();
         for (Aluno a : base) {
             List<LocalDate> datas = naJanela.get(a.getId());
@@ -252,12 +276,22 @@ public class SemRegistroService {
             }
             datas.sort(Comparator.naturalOrder());
             LocalDate anterior = antes.containsKey(a.getId()) ? antes.get(a.getId()) : plano.get(a.getId());
+            // Sem série nem treino publicado (só cardio avulso): nunca esteve parado, então não "voltou".
+            if (anterior == null) {
+                continue;
+            }
+            LocalDate c = avulsoAntes.get(a.getId());
+            if (c != null && c.isAfter(anterior)) {
+                anterior = c;
+            }
             Voltou volta = null;
             for (LocalDate d : datas) {
-                if (anterior != null && anterior.isBefore(d.minusDays(dias))) {
+                if (anterior.isBefore(d.minusDays(dias))) {
                     volta = new Voltou(a.getId(), a.getNome(), d, (int) ChronoUnit.DAYS.between(anterior, d));
                 }
-                anterior = d;
+                if (d.isAfter(anterior)) {
+                    anterior = d;
+                }
             }
             if (volta != null) {
                 lista.add(volta);

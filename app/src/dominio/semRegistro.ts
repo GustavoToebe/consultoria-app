@@ -208,7 +208,7 @@ export function ajudaDaTela(faixas: readonly FaixaDoSemRegistro[]): readonly [st
   const nomes = faixas.map((f) => f.rotulo.replace(' dias', ''));
   const lista = nomes.length > 1 ? `${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}` : nomes[0] ?? '';
   return [
-    'Registro é qualquer série que o aluno lança no app (carga, repetições ou o ✓). Quem nunca registrou conta desde o primeiro treino publicado.',
+    'Registro é qualquer série que o aluno lança no app (carga, repetições ou o ✓) ou um cardio por conta própria. Quem nunca registrou conta desde o primeiro treino publicado.',
     `Faixas de dias sem registro: ${lista}. Entram alunos ativos, com acesso e treino publicado.`,
     'O aviso automático ("Aviso para quem sumiu", em Configurações) vai ao celular do aluno uma vez por sumiço.',
   ];

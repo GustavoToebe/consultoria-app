@@ -3,6 +3,7 @@ package br.com.treinos.api.reengajamento;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.PoliticaDeAcesso;
+import br.com.treinos.api.cardio.RegistroCardioRepository;
 import br.com.treinos.api.consultoria.Consultoria;
 import br.com.treinos.api.conta.ContaLocalRepositorio;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
@@ -62,6 +63,7 @@ public class RotinaDeReengajamento {
     private final ReengajamentoConfiguracaoRepository configuracoes;
     private final AlunoRepository alunos;
     private final ExecucaoSerieRepository execucoes;
+    private final RegistroCardioRepository cardios;
     private final PastaVigente pastaVigente;
     private final AvisosDeReengajamento avisos;
     private final PushDeReengajamento push;
@@ -75,10 +77,11 @@ public class RotinaDeReengajamento {
     public RotinaDeReengajamento(ConsultoriaRepository consultorias, ReengajamentoConfiguracaoRepository configuracoes,
                                  AlunoRepository alunos, ExecucaoSerieRepository execucoes, PastaVigente pastaVigente,
                                  AvisosDeReengajamento avisos, PushDeReengajamento push, PushService sino,
-                                 ContaLocalRepositorio contas,
+                                 ContaLocalRepositorio contas, RegistroCardioRepository cardios,
                                  PlatformTransactionManager transacoes, PoliticaDeAcesso politica,
                                  @Value("${treinos.reengajamento.agendado:true}") boolean agendado) {
         this.politica = politica;
+        this.cardios = cardios;
         this.consultorias = consultorias;
         this.configuracoes = configuracoes;
         this.alunos = alunos;
@@ -194,7 +197,10 @@ public class RotinaDeReengajamento {
             return List.of();
         }
         Map<UUID, LocalDate> ultimo = new HashMap<>();
-        execucoes.ultimoRegistro(elegiveis.stream().map(Aluno::getId).toList()).forEach(u -> ultimo.put(u.alunoId(), u.data()));
+        List<UUID> ids = elegiveis.stream().map(Aluno::getId).toList();
+        execucoes.ultimoRegistro(ids).forEach(u -> ultimo.put(u.alunoId(), u.data()));
+        // O cardio por conta própria adia o aviso de quem já treinou (28/12); quem nunca lançou série segue de fora.
+        cardios.ultimoAvulso(ids).forEach(r -> ultimo.computeIfPresent(r.alunoId(), (id, dia) -> r.data().isAfter(dia) ? r.data() : dia));
         String texto = config.get().getTexto();
         return elegiveis.stream()
                 // Nunca registrou (sem último registro): onboarding, não sumiço; fica de fora.

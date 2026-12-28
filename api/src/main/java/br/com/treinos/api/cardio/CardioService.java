@@ -34,8 +34,9 @@ import java.util.stream.Collectors;
 
 /**
  * Registro do que o aluno fez no cardio (docs/planos/cardio-registro-e-imagem.md). Cardio avulso nunca grava em
- * {@code execucao_serie} nem em {@code sessao_concluida}: não conta XP, semana, ranking nem reengajamento. A atividade publicada
- * serve só aos emblemas de cardio, que não dão XP. A consultoria e o aluno vêm sempre da sessão.
+ * {@code execucao_serie} nem em {@code sessao_concluida}: não conta XP, semana nem ranking. Conta como registro só para o "sem
+ * registro" ({@code SemRegistroService}). A atividade publicada serve só aos emblemas de cardio, que não dão XP. A consultoria e
+ * o aluno vêm sempre da sessão.
  */
 @Service
 public class CardioService {
@@ -147,6 +148,10 @@ public class CardioService {
                     ? upsert.removerDoPlano(lote.consultoriaId(), lote.alunoId(), r.planoVersaoId(), r.serieUid(), r.data(),
                             r.alteradoNoAparelhoEm())
                     : upsert.removerAvulso(lote.consultoriaId(), lote.alunoId(), r.id(), r.alteradoNoAparelhoEm());
+            if (removeu && doPlano) {
+                sincronizacao.desmarcarSerie(lote.consultoriaId(), lote.alunoId(), r.planoVersaoId(), r.serieUid(), r.data(),
+                        r.alteradoNoAparelhoEm());
+            }
             return new ResultadoRegistro(r.id(), removeu ? Situacao.ACEITO : Situacao.IGNORADO_ANTIGO, null);
         }
         LimitesDoCardio.Tipo tipo = LimitesDoCardio.Tipo.de(r.tipo());

@@ -2759,7 +2759,17 @@ describe.each(implementacoes)('cardio na fila de envio – %s', (_nome, criarApa
     await repo.registrar(marca!);
     expect(serieDoCardio(dados, await repo.listar())).toBeNull();
     expect(serieDoCardio(cardio(), [])).toBeNull();
-    expect(serieDoCardio({ ...dados, removido: true }, [])).toBeNull();
+    // Excluir desmarca a série marcada sem perder campo. A que não está carregada não vira registro inventado (o servidor
+    // desmarca); a já desmarcada, não muda.
+    const excluir = { ...dados, removido: true };
+    const comDados = (await repo.listar()).map((r) => ({ ...r, observacao: 'leve', carga: 5, repeticoes: 3 }));
+    expect(serieDoCardio(excluir, comDados)).toMatchObject({ serieUid: 'c1', concluida: false, observacao: 'leve', carga: 5, repeticoes: 3 });
+    expect(serieDoCardio(excluir, [])).toBeNull();
+    await repo.registrar(serieDoCardio(excluir, await repo.listar())!);
+    expect(serieDoCardio(excluir, await repo.listar())).toBeNull();
+    expect(serieDoCardio({ ...cardio(), removido: true }, [])).toBeNull();
+    // Desmarcou, trocou o exercício do dia e registrou: o ✓ vai com o exercício do cardio, não com o antigo.
+    expect(serieDoCardio({ ...dados, exercicioId: 'x2' }, await repo.listar())).toMatchObject({ concluida: true, exercicioId: 'x2' });
   });
 
   it('o do aparelho ganha do servidor e o removido esconde a cópia do servidor', async () => {

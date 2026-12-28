@@ -66,16 +66,24 @@ export function cardiosParaMoverParaHoje(
 }
 
 /**
- * D14: o ✓ que salvar um cardio do plano precisa marcar, na data do registro. Nulo = avulso, removido ou já marcado.
- * `series` são as do aparelho fundidas com as do servidor.
+ * O ✓ que acompanha o cardio do plano, na data do registro: salvar marca (D14) e excluir desmarca (28/12). Nulo = avulso ou
+ * nada a gravar aqui. `series` são as do aparelho fundidas com as do servidor. Ao excluir, só a série carregada é
+ * desmarcada, com todos os campos dela; a que não está aqui quem desmarca é o servidor, ao remover o cardio (um registro
+ * inventado apagaria a observação e o resto).
  */
 export function serieDoCardio(dados: DadosCardio, series: readonly RegistroLocal[]): DadosRegistro | null {
   const { planoVersaoId, sessaoUid, exercicioUid, serieUid, data } = dados;
-  if (dados.removido || !planoVersaoId || !sessaoUid || !exercicioUid || !serieUid) return null;
-  if (series.some((r) => r.planoVersaoId === planoVersaoId && r.serieUid === serieUid && r.data === data && r.concluida)) return null;
+  if (!planoVersaoId || !sessaoUid || !exercicioUid || !serieUid) return null;
+  const atual = series.find((r) => r.planoVersaoId === planoVersaoId && r.serieUid === serieUid && r.data === data);
+  if (dados.removido) {
+    if (!atual?.concluida) return null;
+    const { id: _id, alteradoEm: _alteradoEm, situacao: _situacao, motivo: _motivo, ...serie } = atual;
+    return { ...serie, concluida: false };
+  }
+  if (atual?.concluida) return null;
   return {
-    planoVersaoId, sessaoUid, exercicioUid, serieUid, data, exercicioId: dados.exercicioId ?? null,
-    trabalho: false, carga: null, repeticoes: null, concluida: true, observacao: null, etapas: null,
+    planoVersaoId, sessaoUid, exercicioUid, serieUid, data, exercicioId: dados.exercicioId ?? atual?.exercicioId ?? null,
+    trabalho: false, carga: null, repeticoes: null, concluida: true, observacao: atual?.observacao ?? null, etapas: null,
     referenciaCarga: null, referenciaOrigem: null,
   };
 }
