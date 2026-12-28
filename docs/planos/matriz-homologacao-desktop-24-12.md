@@ -1,91 +1,115 @@
-# Matriz de Homologação — Overtraining Desktop (24/12/2026)
+# Matriz de Homologação — Overtraining Desktop (24/12/2026, reclassificada em 28/12/2026)
 
-> **Ambiente de homologação:** `c:\Users\gusta\Documents\consultoria-app-desktop` (branch `desktop-tauri-23-12`, baseada em `origin/main` `2758e29c2`).
-> **Validação no pacote final instalado:** Instalador final `Overtraining (Homologação)_0.1.0_x64-setup.exe` (`8,16 MiB`, SHA-256 `AC64EDB75621783BB07FAB05E3221C99F1FC993A581F1DD3EEDFFBC6DA5EF2E6`) instalado silenciosamente em pasta isolada (`%LOCALAPPDATA%\Overtraining-Homolog-QA\overtraining-desktop.exe`, SHA-256 `2AB570D2CD6228946B03B132D9C42FFED394552F1FB5474EBD8A20F98B076050`) e testado contra a API local atualizada (`treinos-api-0.1.0-SNAPSHOT.jar`, schema PostgreSQL 18 `V235` — 204 migrations, 154 repositórios JPA) em `http://localhost:8088/api` com dados exclusivamente fictícios (`saraiva@demo.local` e `aluno@demo.local`).
-> **Paridade do instalador de produção:** `Overtraining_0.1.0_x64-setup.exe` (`8,16 MiB`, SHA-256 `55534C907C84D690B8FF0168EA227253AFB2A235A5C83A34755BC5FF9BA17D62`) foi compilado a partir do mesmo commit/árvore exata e do mesmo bundle (`entry-f34b0febe191238b7b948fcc68058c8b.js`), mudando apenas `EXPO_PUBLIC_API_URL=https://overtraining.app/api` e `EXPO_PUBLIC_AMBIENTE_DESKTOP=1`.
+> **Escopo do produto (decisão de 27/12):** o Desktop é exclusivo para treinadores e equipe. Web, Android e iOS seguem atendendo alunos e treinadores. "Ver como o aluno" continua.
+> **Instaladores atuais (0.1.0, não distribuíveis; ver D):**
+> - Homologação (`http://localhost:8088/api`): SHA-256 `d57ab4a61bb050b4dd8ad8f17eb3c797147470add06f4942b524070cac27a297`, 8.737.474 bytes.
+> - Produção (`https://overtraining.app/api`): SHA-256 `635e0d138554b4b56f79f195df2e7d53111a7350ecbd485b28f6c33212ba1a6d`, 8.736.626 bytes.
+>
+> **As evidências abaixo são de builds anteriores (24/12 e 27/12). Nenhuma linha foi revalidada nos instaladores atuais.** Ambiente: API local e PostgreSQL com dados exclusivamente fictícios. Capturas e resultados (`*.png`, `*.json`, `task-N`) são artefatos locais das baterias, fora do repositório.
 
-## Legenda de Situação
-- ✅ Testado e aprovado
-- 🟡 Problema encontrado
-- 🔧 Corrigido aguardando reteste
-- ✅ Corrigido e retestado
-- 🔴 Bloqueado (dependência externa / hardware / credencial)
-- ⚪ Ainda não testado
-- N/A — Não aplicável, com justificativa
+## Como ler
+- **A — Abertura de tela:** a tela ou o painel abre. Não prova gravação nem fluxo.
+- **B — Funcional completo:** ação feita no aplicativo, do começo ao fim, com resultado conferido.
+- **C — Persistência, offline e segurança:** C1 foi conferido no aplicativo; C2 só em teste automatizado ou medição.
+- **D — Fora de escopo, bloqueios externos e não executado.**
+- Situação: ✅ comprovado · 🧪 só teste automatizado ou medição · ⚪ não executado · 🔴 bloqueado · N/A fora de escopo.
 
-## Resumo Quantitativo (conciliado linha a linha)
-| Categoria | Quantidade |
-|---|---:|
-| Cenários inventariados nesta matriz | 59 |
-| ✅ Testados e aprovados diretamente | 38 |
-| ✅ Defeitos encontrados, corrigidos e retestados | 13 |
-| ⚪ Ainda não testado integralmente (detalhado na matriz) | 1 |
-| 🔴 Bloqueados por condição externa (hardware macOS, certificados, provedores pagos) | 5 |
-| N/A — Dispensados explicitamente pelo usuário (testes 1h/2h/4h) ou fora de escopo | 2 |
-| Erros de console / `pageerror` / `"Não carregou"` na bateria final | **0** |
+## Resumo quantitativo
+| Seção | ✅ | 🧪 | ⚪ | 🔴 | N/A | Total |
+|---|---:|---:|---:|---:|---:|---:|
+| A | 23 | 0 | 0 | 0 | 0 | 23 |
+| B | 7 | 0 | 0 | 0 | 0 | 7 |
+| C | 3 | 10 | 0 | 0 | 0 | 13 |
+| D | 0 | 0 | 4 | 6 | 11 | 21 |
+| Total | 33 | 10 | 4 | 6 | 11 | 64 |
 
----
+## A. Abertura de tela
 
-## Matriz Completa por Módulo
+| ID | Tela | O que foi visto e evidência | Situação |
+|---|---|---|---|
+| A01 | Barra de janela pública no login | Selo `HOMOLOG` e botões de janela (WebView2, 24/12) | ✅ |
+| A02 | Termos (`GuardaDeTermos`) | Defeito D-H01 (faltava a barra) corrigido; `00b-termos-treinador.png`, `00c-termos-aluno.png` | ✅ |
+| A03 | Atalhos, Busca Global, Sobre | `Ctrl+/`, `Ctrl+K`, menu e `Esc` abrem e fecham (`homologacao-resultado.json`). Fallback `Ctrl+P` e `Cmd+K`: só teste unitário | ✅ |
+| A04 | Início | `01-inicio.png` | ✅ |
+| A05 | Ficha do aluno e pasta | `10-ficha-aluno.png`. As abas internas não foram clicadas (`abasClicadas` vazio) | ✅ |
+| A06 | Editor de Treino | `11-editor-treino.png`, botão de PDF presente. Salvar, publicar e gravar o PDF pelo diálogo do Windows não comprovados (em 27/12 o HTML do PDF foi renderizado fora do aplicativo) | ✅ |
+| A07 | Editor de Dieta | `e2e-04-editor-dieta.png`. Salvar e publicar não comprovados | ✅ |
+| A08 | Atualizações | Clique no menu, sem erro (`task-680`) | ✅ |
+| A09 | Sem registro | Clique no menu, sem erro (`task-680`) | ✅ |
+| A10 | Agenda | A tela abre. **A criação de compromisso não está comprovada:** `e2e-08-agenda-criada.png` mostra "Nada com" o título buscado e o banco não tem o compromisso; o "ok" do script leu o texto da própria busca | ✅ |
+| A11 | Comunidade | `04-comunidade.png`. Desafio: só validação do formulário, nada gravado | ✅ |
+| A12 | Satisfação | Clique no menu, sem erro (`task-680`) | ✅ |
+| A13 | Automações | Clique no menu, sem erro (`task-680`) | ✅ |
+| A14 | Planejamento | `05-planejamento.png` | ✅ |
+| A15 | Biblioteca | `06-biblioteca.png` | ✅ |
+| A16 | Interessados | Clique no menu, sem erro (`task-680`) | ✅ |
+| A17 | Vitrine | Clique no menu, sem erro (`task-680`) | ✅ |
+| A18 | Contratos | Clique no menu, sem erro (`task-680`) | ✅ |
+| A19 | Números | Clique no menu, sem erro (`task-680`) | ✅ |
+| A20 | Configurações e Aparência | `08-configuracoes.png`, `12-tema-claro.png`. Persistência da preferência não conferida | ✅ |
+| A21 | Importação | Abre "Nova importação" pelo menu (`e2e-01-importacao.png`). O anexo do arquivo não passou na bateria de 27/12 (`vf-03` e `vf-07` param no passo 1). Os alunos `Lucas Importado QA` e `Carla Importada QA` do banco foram importados por chamada direta à API, fora da tela | ✅ |
+| A22 | Ajuda | Clique no menu, sem erro (`task-680`) | ✅ |
+| A23 | Novidades | Clique no menu, sem erro (`task-680`) | ✅ |
 
-| Módulo | Tela | Funcionalidade | Cenário | Resultado esperado | Resultado obtido | Situação |
-|---|---|---|---|---|---|---|
-| Instalação | Instalador NSIS Homologação | Instalação silenciosa e execução real | Instalar `Overtraining (Homologação)_0.1.0_x64-setup.exe /S` em pasta isolada e executar o `.exe` instalado | Exit code 0, executável válido (`14.009.856` bytes) abre e autentica contra `:8088/api` | Validado em `task-747` e `task-762` (`INSTALL_EXIT=0`, `INSTALADO_CDP=True`) | ✅ Testado e aprovado |
-| Inicialização & Janela | Tela de Login (`/treinador/entrar`) | Barra frameless pública | Abrir app sem sessão | `BarraJanelaPublicaDesktop` com badge `HOMOLOG`, arraste, minimizar, maximizar e fechar | Validado no WebView2 (`temBarraPublicaLogin: true`, 3 botões com `testID`) | ✅ Testado e aprovado |
-| Inicialização & Janela | Termos de Uso (`GuardaDeTermos`) | Barra frameless em telas bloqueantes | Primeiro acesso no banco `V235` (Treinador e Aluno) | Controles de janela disponíveis mesmo antes do `ProvedorDesktop` montar | **Defeito D-H01:** faltava barra. Corrigido com registro reativo (`barraJanelaDesktop.ts`) + `ErrorBoundaryDesktop`; retestado em `00b-termos-treinador.png` e `00c-termos-aluno.png` | ✅ Corrigido e retestado |
-| Inicialização & Janela | Carregamento / Erro fatal | `ErrorBoundaryDesktop` | Erro de renderização ou carregamento de fontes | Preserva barra frameless e oferece "Recarregar aplicativo" | Coberto em `BarraJanelaPublicaDesktop.test.tsx` (11/11 suítes verdes) | ✅ Corrigido e retestado |
-| Autenticação | Login Treinador | Login inválido e válido | Senha errada e depois `saraiva@demo.local` | Mensagem amigável no erro; entrada em `/treinador` no acerto | Validado no WebView2 (`login_ok`) | ✅ Testado e aprovado |
-| Autenticação | Sessão | Persistência pós-reinício | Encerrar `overtraining-desktop.exe` e reabrir | Sessão recuperada automaticamente sem novo login | Validado em `task-702` (`sessaoRecuperada: true`) | ✅ Testado e aprovado |
-| Autenticação | Logout Treinador | Troca de conta e limpeza | Sair pelo cartão `Administrador` -> `Sair da conta` | Volta para `/treinador/entrar`, reexibe barra pública, limpa `EstadoArquivos`/`EstadoJanelas` e fecha janelas auxiliares | **Defeito A2** corrigido no Rust (`52/52` testes) + validado no WebView2 (`temBarraPublicaLogout: true`) | ✅ Corrigido e retestado |
-| Autenticação | Offline (8h + anti-retrocesso) | Política de desbloqueio offline | Reabrir sem internet após > 8h ou relógio alterado | Chamar `verificarDesbloqueioOfflineDesktop()` e exigir reautenticação se expirado | **Defeito C4** corrigido em `SessaoProvider.tsx` + teste unitário em `SessaoProvider.desktop.test.tsx` | ✅ Corrigido e retestado |
-| Segurança & Privacidade | Sobre e Diagnóstico | Modo "Computador compartilhado" | Ativar switch com sessão ativa | Destruir imediatamente SQLite em disco (`fecharBancoContaDesktop(true)`) e avisar na tela | **Defeito A1** corrigido em `ProvedorDesktop.tsx` + `TelaSobreEDiagnostico.tsx` + teste unitário | ✅ Corrigido e retestado |
-| Segurança & IPC | Host Rust (`janelas.rs`, `banco.rs`, `arquivos.rs`) | Validação IPC, symlink e backups | Comandos `adquirir_lock_edicao`, `aba_transferir_para_janela`, `banco_abrir_conta`, `arquivos_salvar_como`, revogação | Usar `window.label()` autenticado, limitar `aba_json` (64 KB) e arquivo (50 MiB), rejeitar symlink, limpar backups em revogação | **Defeitos A3, M1, M4** corrigidos no Rust + testes unitários dedicados (`52/52` testes verdes) | ✅ Corrigido e retestado |
-| Offline & Sincronização | Fila SQLite (`sessao.rs`, `banco.rs`, `sincronizadorDesktop.ts`) | `Idempotency-Key` e recuperação pós-crash | Reenvio com `chaveIdempotencia` e queda durante `sincronizando` | Enviar cabeçalho `Idempotency-Key` no Rust; reverter itens presos em `sincronizando` para `pendente` ao reabrir banco | **Defeitos C1 e C2** corrigidos em Rust e TS + testes unitários | ✅ Corrigido e retestado |
-| Desktop 2.0 | Barra Superior (`BarraSuperiorDesktop`) | Sistema de abas (`+`, troca, `×`, `Ctrl+Shift+T`) | Abrir nova aba, navegar para Alunos, voltar para aba 1, fechar aba 2, reabrir com `Ctrl+Shift+T` | Seleção e fechamento imediatos sem engolir cliques | **Defeito D-H02:** `setPointerCapture` movido para após `> 6px` + `stopPropagation` no `×`; retestado no WebView2 | ✅ Corrigido e retestado |
-| Desktop 2.0 | Multi-abas simultâneas | Dois alunos diferentes em duas abas | Abrir `Aluno Demonstração` na aba 1 e `QA Persistencia Desktop` na aba 2, alternar entre abas | Cada aba preserva seu aluno/URL sem mistura de dados | Validado no app instalado (`task-762`, `MULTI_ABAS_DOIS_ALUNOS: ok`) | ✅ Testado e aprovado |
-| Desktop 2.0 | Barra Superior (`⋮` -> Sair) | Encerrar aplicativo vs Bandeja | Clicar em "Sair do Overtraining" no menu `⋮` | Encerrar processo via `sistema_encerrar_app` em vez de apenas ocultar para a bandeja | **Defeito C5** corrigido em `sistema.rs`, `lib.rs` e `ProvedorDesktop.tsx` + testes | ✅ Corrigido e retestado |
-| Desktop 2.0 | Visualização Dividida | Painel lado a lado (horizontal, vertical, fechar) | Abrir Split View no Treinador e no Aluno | 1 iframe sem barra superior duplicada, sem barra mobile duplicada, rotas rápidas por papel | **Defeitos C3 e D-H03** corrigidos em `VisualizacaoDivididaDesktop.tsx`, `index.tsx` e `Navegacao.tsx`; retestado no WebView2 (`09-split-view.png`) | ✅ Corrigido e retestado |
-| Desktop 2.0 | Arraste de Abas / Divisores | Cleanup de listeners no unmount | Desmontar durante arraste em `BarraSuperiorDesktop`, `VisualizacaoDivididaDesktop`, `PaineisRedimensionaveis` | Limpar listeners do `window` e restaurar `document.body.style` | **Defeito A6** corrigido nos 3 componentes + teste unitário | ✅ Corrigido e retestado |
-| Desktop 2.0 | Atalhos & Busca Global | `Ctrl+/`, `Ctrl+K`, `Ctrl+P`, `Esc` | Abrir Painel de Atalhos, Busca Global e Sobre | Abrir/fechar sem erros, suporte `Cmd+K` no macOS e fallback `Ctrl+P` | **Defeitos M2 e M3** corrigidos + validados no WebView2 (`aberto:true`, `inputBusca:2`, `abriuSobre:true`) | ✅ Corrigido e retestado |
-| Desktop 2.0 | Bandeja & Atualizações | Eventos `verificar-atualizacoes`, `abrir-diagnostico`, `atualizacao_aplicar` | Acionar pela bandeja/menu e exibir botão de instalação | Abrir modal Sobre, checar versão e oferecer botão "Baixar e instalar atualização" | **Defeito A5** corrigido em `ProvedorDesktop.tsx` e `TelaSobreEDiagnostico.tsx` + teste unitário | ✅ Corrigido e retestado |
-| Treinador | Início (`/treinador`) | Cartões, indicadores e próximos passos | Clique real no menu lateral | Carrega sem `"Não carregou"` e 0 erros | Validado em `01-inicio.png` (`errs=0`, `vis=-`) | ✅ Testado e aprovado |
-| Treinador | Alunos (`/treinador/alunos`) | Cadastro CRUD e persistência pós-reinício | Criar `QA Persistencia Desktop` e `Aluno CRUD E2E`, reiniciar o `.exe` e conferir na lista | Alunos criados aparecem na lista e persistem após reiniciar o executável | Validado em `task-702` e `task-747` (`CRUD_ALUNO_CRIADO: ok`, `persistiu: true`) | ✅ Testado e aprovado |
-| Treinador | Ficha do Aluno (`/treinador/alunos/:id`) | Cabeçalho, abas internas, pasta e conferência de login | Clicar em `Aluno Demonstração` -> `Abrir pasta` e conferir após login do aluno | Exibe abas da ficha, pasta vigente e selo atualizado `Login hoje` | Validado em `10-ficha-aluno.png` e `e2e-07-conferencia-treinador.png` (`errs=0`) | ✅ Testado e aprovado |
-| Treinador | Editor de Treino (`/treinador/treinos/:id/editar`) | Edição de treino e disparo de PDF nativo | Abrir editor pela pasta do aluno e acionar botão de PDF | Carrega semanas/séries/Undo/Redo/Salvar/Publicar e aciona diálogo nativo de PDF do Windows | Validado no app instalado em `11-editor-treino.png` e `task-757`/`task-762` (`errs=0`) | ✅ Testado e aprovado |
-| Treinador | Editor de Dieta (`/treinador/dietas/:id/editar`) | Abertura pela pasta e visualização de refeições/macros | Clicar na aba `Dieta` a partir da pasta do aluno | Abre Editor de Dieta com 5 refeições, 22 itens, `1.803 kcal/dia`, Undo/Redo, Salvar/Publicar | Validado no app instalado em `e2e-04-editor-dieta.png` (`urlDieta: /treinador/dietas/.../editar`, `errs=0`) | ✅ Testado e aprovado |
-| Treinador | Atualizações (`/treinador/atualizacoes`) | Lista de atualizações | Clique real no menu | 0 erros de console e 0 erros visuais | Validado em `task-680` (`errs=0`, `vis=-`) | ✅ Testado e aprovado |
-| Treinador | Sem registro (`/treinador/sem-registro`) | Alunos sem registro | Clique real no menu | 0 erros de console e 0 erros visuais | Validado em `task-680` (`errs=0`, `vis=-`) | ✅ Testado e aprovado |
-| Treinador | Agenda (`/treinador/agenda`) | Criação de compromisso fictício | Clicar em `+ Criar`, preencher `Avaliação QA E2E` e validar na tela | Compromisso aparece na interface sem erros | Validado no app instalado em `task-762` (`AGENDA_CRUD: ok`, `apareceu: true`) | ✅ Testado e aprovado |
-| Treinador | Comunidade (`/treinador/comunidade`) | Vídeos, Mural e Desafios (formulário + validação) | Clique real em `Comunidade` -> aba `Desafios` -> `+ Novo desafio` -> `Desafio 7 Dias QA` | Sem 404 (API V235), abre modal e valida campos obrigatórios (início, término, prêmio) | Validado no app instalado em `04-comunidade.png` e `e2e-10-desafios.png` (`errs=0`) | ✅ Testado e aprovado |
-| Treinador | Satisfação (`/treinador/satisfacao`) | Indicadores de satisfação | Clique real no menu | 0 erros de console e 0 erros visuais | Validado em `task-680` (`errs=0`, `vis=-`) | ✅ Testado e aprovado |
-| Treinador | Automações (`/treinador/automacoes`) | Regras de automação | Clique real no menu | 0 erros de console e 0 erros visuais | Validado em `task-680` (`errs=0`, `vis=-`) | ✅ Testado e aprovado |
-| Treinador | Planejamento (`/treinador/planejamento`) | Modelos de treino/dieta/mobilidade | Clique real no menu | 32 modelos carregados, abas e ações funcionais | Validado em `05-planejamento.png` (`errs=0`, `vis=-`) | ✅ Testado e aprovado |
-| Treinador | Biblioteca (`/treinador/biblioteca`) | Exercícios, alimentos e suplementos | Clique real no menu | 0 erros de console e 0 erros visuais | Validado em `06-biblioteca.png` (`errs=0`, `vis=-`) | ✅ Testado e aprovado |
-| Treinador | Interessados (`/treinador/interessados`) | CRM de interessados | Clique real no menu | 0 erros de console e 0 erros visuais | Validado em `task-680` (`errs=0`, `vis=-`) | ✅ Testado e aprovado |
-| Treinador | Vitrine (`/treinador/vitrine`) | Página pública / vitrine | Clique real no menu | 0 erros de console e 0 erros visuais | Validado em `task-680` (`errs=0`, `vis=-`) | ✅ Testado e aprovado |
-| Treinador | Financeiro (`/treinador/financeiro`) | Visão geral e criação de plano comercial | Aba `Planos` -> `+ Novo plano` -> `Plano Mensal QA` (`R$ 199,90`) -> salvar | Plano criado com toast `Plano criado.` e listado na tabela | Validado no app instalado em `07-financeiro.png` e `e2e-09-financeiro-planos.png` (`criouPlano: true`) | ✅ Testado e aprovado |
-| Treinador | Contratos (`/treinador/contratos`) | Contratos digitais | Clique real no menu | 0 erros de console e 0 erros visuais | Validado em `task-680` (`errs=0`, `vis=-`) | ✅ Testado e aprovado |
-| Treinador | Números (`/treinador/numeros`) | Indicadores gerenciais | Clique real no menu | 0 erros de console e 0 erros visuais | Validado em `task-680` (`errs=0`, `vis=-`) | ✅ Testado e aprovado |
-| Treinador | Configurações (`/treinador/configuracoes/meus-dados`) | Master-detail e Aparência (Claro/Escuro) | Clique pelo menu da conta + alternar Claro/Escuro | Layout limpo nos dois temas, barra superior acompanha tema | Validado em `08-configuracoes.png` e `12-tema-claro.png` (`errs=0`) | ✅ Testado e aprovado |
-| Treinador | Importação (`/treinador/configuracoes/importacao`) | Navegação por clique real (zero `pushState`) e abertura de nova importação | `Configurações` -> pesquisar `Importa` -> `Importação` -> `+ Nova importação` | Abre pelo fluxo real do usuário sem erros | Validado no app instalado em `e2e-01-importacao.png` e `task-762` (`clicouImp: true`, `btnNovaImp: Nova importação`) | ✅ Testado e aprovado |
-| Treinador | Ajuda (`/treinador/ajuda`) | Central de ajuda | Clique pelo menu da conta | 0 erros de console e 0 erros visuais | Validado em `task-680` (`errs=0`, `vis=-`) | ✅ Testado e aprovado |
-| Treinador | Novidades (`/treinador/novidades`) | Changelog do app | Clique pelo menu da conta | 0 erros de console e 0 erros visuais | Validado em `task-680` (`errs=0`, `vis=-`) | ✅ Testado e aprovado |
-| Treinador | Equipe (`Perfis e permissões`) | Verificação com membro de equipe limitado | Criar conta de membro de equipe com permissões reduzidas e validar restrições de tela no Desktop | Menu e rotas restritas ocultam recursos não autorizados | Aguardando teste operacional dedicado com usuário secundário de equipe no banco demo (regras de permissão unitárias e do servidor já cobertas em `jest`) | ⚪ Ainda não testado |
-| Aluno | Login e Termos (`/aluno/entrar`) | Autenticação `aluno@demo.local` + Termos | Login pela entrada do aluno e aceite de termos | Barra pública presente nos termos, entrada em `/aluno` | Validado em `task-702` (`loginAluno: ok`, `temBarraPublica: true`, `aceitou: true`) | ✅ Testado e aprovado |
-| Aluno | Início (`/aluno`) | Resumo do dia, água e dieta | Clique real no menu | Layout 2 colunas limpo, 0 erros | Validado em `13-aluno-inicio.png` (`errs=0`, `vis=-`) | ✅ Testado e aprovado |
-| Aluno | Treino (`/aluno/treino`) | Recebimento de plano publicado | Clique real no menu | Exibe `Plano 16` publicado com divisões A–H e `Começar treino` | Validado em `14-aluno-treino.png` (`recebeuPlano: true`, `errs=0`) | ✅ Testado e aprovado |
-| Aluno | Execução de Treino (`/aluno/sessao/...`) | Iniciar treino, registrar carga/reps online e offline | `Começar treino` -> preencher carga `40` / reps `10` -> `setOffline(true)` -> alterar para `42` -> restaurar rede | Sessão executa sem erro, aceita registro online e offline e navega para Histórico | Validado no app instalado em `e2e-05-aluno-sessao-treino.png` e `task-747` (`registrouOnline: true`, `testouOffline: true`) | ✅ Testado e aprovado |
-| Aluno | Dieta (`/aluno/dieta`) | Refeições, macros, lista de compras e PDF | Clique real no menu | Layout 2 colunas limpo, 0 erros | Validado em `15-aluno-dieta.png` (`errs=0`, `vis=-`) | ✅ Testado e aprovado |
-| Aluno | Comunidade (`/aluno/comunidade`) | Mural/comunidade do aluno | Clique real no menu | 0 erros de console e 0 erros visuais | Validado em `task-702` (`errs=0`, `vis=-`) | ✅ Testado e aprovado |
-| Aluno | Histórico (`/aluno/historico`) | Histórico de treinos/cargas | Clique real no menu | 0 erros de console e 0 erros visuais | Validado em `task-702` e `task-747` (`errs=0`, `vis=-`) | ✅ Testado e aprovado |
-| Aluno | Conta (`/aluno/conta`) | Dados e preferências do aluno | Clique real no menu | 0 erros de console e 0 erros visuais | Validado em `task-702` (`errs=0`, `vis=-`) | ✅ Testado e aprovado |
-| Aluno | Visualização Dividida | Split View com rotas rápidas do aluno | Acionar botão de dividir tela no papel `aluno` | Abre 1 iframe sem barras duplicadas com rotas `/aluno/...` | Validado em `task-702` (`SPLIT_VIEW_ALUNO: ok`, `iframes: 1`) | ✅ Testado e aprovado |
-| Rust & Frontend | Regressão automatizada | `typecheck`, `lint`, `jest`, `cargo fmt/clippy/test` | Rodar suíte completa após todas as correções | Todos exit code 0 | Validado em `task-710` (`typecheck=0`, `lint=0`, `jest=0`, `cargo_fmt=0`, `cargo_clippy=0`, `cargo_test=52/52`) | ✅ Testado e aprovado |
-| Benchmark | Desempenho Release | Medição real no binário final | Rodar `desktop/scripts/benchmark-desktop.ps1` | Abertura <= 1s, CPU repouso < 1%, Private WS <= 220 MB | Validado em `task-728` (`703 ms`, `0% CPU`, `184,82 MB` Private WS, `361,64 MB` Private Bytes, `13,36 MiB` `.exe`) | ✅ Testado e aprovado |
-| Distribuição | macOS `.app` / `.dmg` + Notarização | Compilação e assinatura Apple | Build Universal macOS | Gerar e testar `.dmg` notarizado | Sem hardware macOS e Apple Developer ID neste ambiente Windows | 🔴 Bloqueado |
-| Distribuição | Assinatura digital Windows | Authenticode no `.exe` NSIS | Assinar instalador Windows | SmartScreen sem alerta de editor desconhecido | Certificado Code Signing EV/OV depende do Gustavo | 🔴 Bloqueado |
-| Produção | Turnstile em `tauri.localhost` | Login no build apontando para `overtraining.app` | Abrir build de produção e logar | Verificação humana aceita no Desktop de produção | Requer liberação de domínio/estratégia Turnstile na Cloudflare/API de produção | 🔴 Bloqueado |
-| Integrações | Google Agenda / Gateways reais (InfinitePay, Kiwify, Asaas, WhatsApp) | Cobrança/envio real em produção | — | — | Proibido executar integrações/cobranças/mensagens reais nesta sessão | 🔴 Bloqueado |
-| Hardware | Multi-monitor físico (desconexão de cabo / escalas 150%-200% físicas) | Clamping de geometria de janelas | — | Clamping coberto por testes unitários Rust (`janelas.rs`); teste físico multi-monitor requer hardware externo | 🔴 Bloqueado |
-| Estabilidade | Testes prolongados de 1h, 2h e 4h | Monitoramento contínuo `monitorar-estabilidade.ps1` | — | — | Explicitamente dispensado pelo Gustavo ("N é pra fazer esses de 1h, 2h, 3h e 4h") | N/A |
-| Plataformas | Linux / Relógios | Suporte fora de escopo | — | — | Explicitamente fora de escopo no pedido inicial | N/A |
+## B. Funcionais completos ponta a ponta
+
+| ID | Funcionalidade | Resultado e evidência | Situação |
+|---|---|---|---|
+| B01 | Instalação silenciosa e execução | Instala com `/S` em pasta isolada, abre e autentica na API local (`task-747`, `task-762`) | ✅ |
+| B02 | Login do treinador | Conta válida entra em `/treinador` (`login_ok`). A recusa de senha errada não ficou registrada no resultado | ✅ |
+| B03 | Abas: nova, trocar, fechar, `Ctrl+Shift+T` | Contagem 1, 2, 1, 2 (`homologacao-resultado.json`). Inclui a correção D-H02 | ✅ |
+| B04 | Dois alunos em duas abas | Cada aba preserva sua URL (`task-762`) | ✅ |
+| B05 | Visualização dividida | Abrir, alternar e fechar, sem barra duplicada (`09-split-view.png` e JSON). Inclui C3 e D-H03 | ✅ |
+| B06 | Cadastro de aluno (criação) | `QA Persistencia Desktop` continua na lista após reiniciar (`homologacao-fase2-aluno.json`) e está no banco. Editar e desativar pela tela não comprovados (o `Aluno CRUD QA Editado` do banco foi criado e editado por chamada direta à API) | ✅ |
+| B07 | Criação de plano comercial | `Plano Mensal QA`, `R$ 199,90`, aviso "Plano criado." (`e2e-09-financeiro-planos.png`) e registro no banco | ✅ |
+
+## C. Persistência, offline e segurança
+
+### C1. Conferido no aplicativo
+
+| ID | Cenário | Resultado e evidência | Situação |
+|---|---|---|---|
+| C01 | Sessão após reiniciar | Volta autenticada (`homologacao-fase2-aluno.json`) | ✅ |
+| C02 | Saída do treinador | Volta a `/treinador/entrar` com a barra pública. A limpeza de arquivos e janelas auxiliares (defeito A2) é coberta por teste Rust | ✅ |
+| C03 | Equipe limitada | Menu reduzido (Início, Alunos, Números) e `/treinador/financeiro` mostra "Sem acesso a esta tela" (`vf-01`, `vf-02`, 27/12). O script marcou falha por esperar também a ausência de Números | ✅ |
+
+### C2. Só teste automatizado ou medição
+
+| ID | Cenário | Evidência | Situação |
+|---|---|---|---|
+| C04 | Prazo offline de 8h e relógio retrocedido | `SessaoProvider.desktop.test.tsx` (defeito C4) | 🧪 |
+| C05 | Modo computador compartilhado | Teste unitário (defeito A1) | 🧪 |
+| C06 | Comandos do host Rust, symlink, limites e backups | Testes Rust (A3, M1, M4) | 🧪 |
+| C07 | `Idempotency-Key` e retomada da fila após queda | Testes Rust e TS (C1, C2) | 🧪 |
+| C08 | Barra preservada em erro de renderização | `BarraJanelaPublicaDesktop.test.tsx` | 🧪 |
+| C09 | "Sair do Overtraining" encerra o processo | Teste (defeito C5) | 🧪 |
+| C10 | Limpeza de listeners no arraste | Teste unitário (A6) | 🧪 |
+| C11 | Bandeja e botão de atualização | Teste unitário (A5). Nenhuma atualização real: ver D13 | 🧪 |
+| C12 | Regressão `typecheck`, `lint`, `jest`, `cargo` | `task-710`, códigos 0 e `cargo test` 52/52, na árvore de 24/12 | 🧪 |
+| C13 | Desempenho do binário release | `task-728`: 703 ms, 0% CPU em repouso, 184,82 MB Private WS (binário de 24/12) | 🧪 |
+
+## D. Fora de escopo, bloqueios externos e não executado
+
+| ID | Item | Motivo | Situação |
+|---|---|---|---|
+| D01 | Login e Termos do aluno no Desktop | Fora de escopo desde 27/12. Funcionava na build de 24/12 | N/A |
+| D02 | Início do aluno no Desktop | Idem | N/A |
+| D03 | Treino do aluno no Desktop | Idem | N/A |
+| D04 | Execução de treino no Desktop | Idem. O "offline" de 24/12 usou só `setOffline` da WebView, que não corta o HTTP feito pelo Rust | N/A |
+| D05 | Dieta do aluno no Desktop | Fora de escopo desde 27/12 | N/A |
+| D06 | Comunidade do aluno no Desktop | Idem | N/A |
+| D07 | Histórico do aluno no Desktop | Idem | N/A |
+| D08 | Conta do aluno no Desktop | Idem | N/A |
+| D09 | Visualização dividida do aluno no Desktop | Idem | N/A |
+| D10 | Testes de 1h, 2h e 4h | Dispensados pelo Gustavo | N/A |
+| D11 | Linux e relógios | Fora de escopo | N/A |
+| D12 | Login em produção | Bloqueado pelo Turnstile em `tauri.localhost`; correção em andamento em outra frente | 🔴 |
+| D13 | Distribuição dos instaladores 0.1.0 | **Não distribuíveis:** o updater está sem chave pública, então nunca se atualizariam sozinhos | 🔴 |
+| D14 | macOS `.app`/`.dmg` e notarização | Falta Mac e Apple Developer ID | 🔴 |
+| D15 | Assinatura digital Windows | Falta certificado Code Signing | 🔴 |
+| D16 | Integrações reais (agenda, pagamentos, WhatsApp) | Envio e cobrança reais proibidos na homologação | 🔴 |
+| D17 | Multi-monitor físico e escalas 150% a 200% | Falta hardware; o ajuste de geometria tem teste Rust | 🔴 |
+| D18 | Login do Desktop sem link de aluno | Não executado em 28/12 (ver plano) | ⚪ |
+| D19 | Aviso de app exclusivo ao entrar como aluno | Não executado em 28/12 | ⚪ |
+| D20 | "Ver como o aluno" no Desktop exclusivo | Não executado em 28/12 | ⚪ |
+| D21 | Rascunho offline do treinador: editar, matar, reabrir, sincronizar sem duplicar | Não executado em 28/12 | ⚪ |

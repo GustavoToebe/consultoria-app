@@ -1,10 +1,10 @@
 # Overtraining Desktop para Windows e macOS
 
-Situação: Em validação (Windows implementado; pendências externas de macOS/assinatura) · Onde: main · Atualizado: 23/12/2026
+Situação: Em validação (Windows implementado; pendências externas de macOS/assinatura) · Onde: branch `desktop-tauri-23-12` · Atualizado: 28/12/2026
 
 ## Objetivo
 
-O treinador consegue montar um treino em uma janela, comparar a evolução do aluno em outra e salvar um PDF no computador. Se a internet cair ou o programa fechar, recupera o trabalho em edição. O aluno pode usar a mesma instalação com seu próprio papel e manter o registro offline que já tem no app.
+O treinador consegue montar um treino em uma janela, comparar a evolução do aluno em outra e salvar um PDF no computador. Se a internet cair ou o programa fechar, recupera o trabalho em edição. O Desktop é exclusivo para treinadores e equipe; o aluno é atendido pela web, pelo Android e pelo iOS.
 
 **Primeira demonstração:** instalar em um Windows e em um Mac, entrar com uma conta fictícia, abrir a ficha e o editor, reiniciar sem rede e recuperar um rascunho protegido. Reconectar, salvar uma vez, exportar um PDF e sair sem deixar dados visíveis à próxima conta. Esse percurso determina a viabilidade antes de investir nas demais integrações.
 
@@ -17,9 +17,12 @@ O treinador consegue montar um treino em uma janela, comparar a evolução do al
 | 3 | Interface | Empacotar a exportação web do mesmo Expo Router. Layout e interações próprios para computador. Preservar PWA, Android e iOS | Proposta |
 | 4 | Divisão do trabalho | TypeScript para interface e regras de apresentação, Rust para serviços locais, API Java existente para autorização e regras do negócio | Proposta |
 | 5 | Distribuição inicial | Download direto no domínio oficial. Windows 11 x64 e macOS Apple Silicon e Intel. Validar versões mínimas antes de anunciar. Avaliar Windows ARM64 pela demanda | Proposta |
-| 6 | Produto inicial | Um aplicativo com os papéis atuais. Priorizar produtividade do treinador e exigir paridade dos fluxos essenciais do aluno. Sem preço ou assinatura nova | Proposta |
+| 6 | Produto inicial | Aplicativo de computador para o treinador e a equipe, com foco em produtividade. Sem preço ou assinatura nova | Proposta, revista pela decisão 9 |
 | 7 | Janelas | Uma instância por perfil do sistema operacional, uma conta por instância e várias janelas coordenadas. Sem alternância simultânea de consultorias | Proposta |
 | 8 | Uso sem rede | Instalação local, recuperação de rascunhos e registros offline. Operações que exigem autorização atual ou efeito externo continuam online | Proposta |
+| 9 | Público do Desktop (27/12) | Exclusivo para treinadores e equipe. Web, Android e iOS seguem atendendo alunos e treinadores. "Ver como o aluno" continua intacto. O login de aluno saiu das entradas do Desktop e as rotas do aluno mostram o aviso com volta ao login do treinador (commit `60f592c0f`) | Gustavo |
+
+O texto abaixo e o registro de execução anteriores à decisão 9 citam fluxos do aluno no computador (D2, D3, D4, D8): valem como histórico, não como requisito.
 
 As prioridades abaixo são uma recomendação de execução. Não há autorização implícita para comprar certificados, publicar instaladores ou mudar produção.
 
@@ -251,8 +254,33 @@ Linux, relógios, reescrita dos aplicativos móveis, substituição da API Java,
   - `desktop/src-tauri`: `cargo fmt --check` (OK), `cargo clippy --all-targets -- -D warnings` (0 warnings) e `cargo test --locked` (**40/40 passed**).
   - `app/`: `npm run typecheck` (0 erros), `npm run lint` (0 erros, 10 warnings pré-existentes em testes de domínio) e `jest` nos módulos integrados (`src/plataforma/`, `src/desktop/`, `src/sessao/`, `src/offline/`, `src/api/`, `src/treinador/plano/`, `src/treinador/importacao/converterArquivoDesktop.test.ts`): **35/35 suítes, 498/498 testes passando**.
 
+## Validação de 28/12/2026 — Desktop exclusivo
+
+Base: `60f592c0f`. API de homologação local e dados fictícios.
+
+**A validação no aplicativo não foi executada.** Outra instância do "Overtraining (Homologação)", de uma build de 24/12, estava aberta na máquina. Ela usa o mesmo identificador, e o bloqueio de instância única impede abrir o executável novo ao lado. Ela não foi encerrada por não ter sido aberta por esta validação.
+
+| Verificação | Resultado |
+|---|---|
+| `/treinador/entrar` sem link de aluno | Não executada |
+| `aluno@demo.local` vê o aviso de app exclusivo | Não executada |
+| "Ver como o aluno" para o treinador | Não executada |
+| Rascunho offline do treinador: editar, matar o processo, reabrir, reconectar e conferir no PostgreSQL | Não executada |
+
+Instaladores 0.1.0 gerados, **não distribuíveis** (updater sem chave pública: nunca se atualizariam sozinhos):
+
+| Ambiente | Tamanho em bytes | SHA-256 |
+|---|---:|---|
+| Homologação | 8.737.474 | `d57ab4a61bb050b4dd8ad8f17eb3c797147470add06f4942b524070cac27a297` |
+| Produção | 8.736.626 | `635e0d138554b4b56f79f195df2e7d53111a7350ecbd485b28f6c33212ba1a6d` |
+
+A [matriz](matriz-homologacao-desktop-24-12.md) foi reclassificada em abertura de tela (23), funcionais completos (7), persistência, offline e segurança (13, dos quais 10 só por teste ou medição) e fora de escopo, bloqueios ou não executado (21). A criação de compromisso na Agenda, antes dada como aprovada, não está comprovada.
+
+Para concluir: encerrar a instância antiga pelo menu "Sair do Overtraining" (fechar a janela pode só mandar para a bandeja), abrir o executável atual e executar as quatro verificações.
+
 ## Pendências externas que dependem do Gustavo
 
+- **Login em produção:** bloqueado pelo Turnstile em `tauri.localhost`; correção em andamento em outra frente.
 - **Hardware macOS e Xcode:** disponibilidade de Mac (Apple Silicon / Intel) com Xcode instalado para compilar, validar em WKWebView e gerar o `.app`/`.dmg`.
 - **Certificados de assinatura digital:** aquisição/configuração de certificado EV/OV para Windows e Apple Developer ID Application + credenciais de notarização para macOS.
 - **Chaves do Tauri Updater:** geração e guarda segura da chave privada do atualizador, além da inserção da chave pública correspondente em `desktop/src-tauri/tauri.conf.json`.

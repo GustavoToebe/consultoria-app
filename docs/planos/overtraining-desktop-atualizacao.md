@@ -1,0 +1,83 @@
+# Atualização automática do Desktop
+
+Situação: Em andamento · Onde: branch desktop-tauri-23-12 (local, sem push) · Atualizado: 28/12/2026
+
+## Objetivo
+
+O treinador instala o Overtraining Desktop uma vez. As versões seguintes chegam pelo próprio app, assinadas, sem interromper o
+trabalho e sem perder dados locais.
+
+## Ponto de partida (conferido em 28/12, commit 60f592c0f)
+
+Há um esboço em `desktop/src-tauri/src/atualizacao.rs` e `desktop/scripts/gerar-manifesto-updater.mjs`, que ainda não faz uma
+atualização real: chave pública vazia, sem `createUpdaterArtifacts`, instalação sem coordenar janelas e canal escolhido na
+compilação. Instalador 0.1.0 não se distribui.
+
+## Decisões
+
+| # | Decisão | Valor | Quem decidiu |
+| --- | --- | --- | --- |
+| 1 | Canais | Piloto e estável são o **mesmo binário**. Promover é publicar no estável o arquivo já homologado, sem recompilar. O canal fica guardado no Rust (padrão estável; piloto só por adesão confirmada na tela "Sobre"). Versão simples (`0.2.0`), sem `-beta` | Sessão, a confirmar |
+| 2 | Endereço dos manifestos | `https://overtraining.app/downloads/desktop/{estavel\|piloto}/latest.json`, fixo no binário | Sessão, a confirmar |
+| 3 | Hospedagem dos arquivos | GitHub Releases (repositório público, sem custo), com o endereço da decisão 2 redirecionando para lá no proxy. Trocar de hospedagem não exige novo instalador | Sessão, a confirmar |
+| 4 | Fonte única da versão | `version` do `tauri.conf.json` (`app.package_info().version` no Rust) | Sessão |
+| 5 | Endereço de teste | Só em build de homologação. O binário de produção ignora variáveis de ambiente e recusa HTTP e localhost | Sessão |
+| 6 | Assinatura | `require_signed_version`; `download_url` só `https`; `sha256` e `canal` do manifesto são informativos, não proteção | Sessão |
+| 7 | Reversão | Código anterior republicado com número **maior**. Binário antigo diante de banco mais novo recusa abrir o banco sem alterar | Sessão |
+
+## Contrato (Rust ↔ tela)
+
+Comandos, só na janela principal: `atualizacao_estado`, `atualizacao_verificar`, `atualizacao_instalar_agora`, `atualizacao_adiar`,
+`atualizacao_instalar_ao_sair(ligado)`, `atualizacao_definir_canal(canal)`. Toda janela: `atualizacao_janela_pronta(pendencias)`.
+A permissão `updater:default` sai de `principal.json`: o JS não fala direto com o plugin.
+
+Evento `overtraining:atualizacao-estado` com `{ fase, versaoAtual, novaVersao?, notas?, progresso?: {baixado, total?}, canal,
+instalarAoSair, erro?: {codigo}, adiadaPor?: [título da janela], versaoMinima? }`; `fase` = `ociosa | verificando | baixando |
+pronta | preparando | instalando | erro`. Evento `overtraining:atualizacao-preparar` pede a cada janela que salve e responda.
+
+Fluxo: verifica 10 s depois de abrir e a cada 6 h (e no botão) → baixa em segundo plano, guardando em memória os bytes já
+verificados → **pronta** → ao instalar: todas as janelas respondem em 10 s (sem resposta ou com alteração não salva = adia e diz
+qual janela; nunca força) → backup do banco quando há conta aberta (falhou = aborta) → grava "versão esperada" → instala (o
+processo encerra). Na abertura seguinte, versão diferente da esperada vira aviso "a atualização não foi concluída".
+
+Banco local: `PRAGMA user_version`; backup antes de migrar na primeira abertura da versão nova.
+
+Versão mínima: campo opcional `desktopVersaoMinima` em `GET /publico/configuracao` (variável `TREINOS_DESKTOP_VERSAO_MINIMA`, vazia
+por padrão). Abaixo dela, o app avisa e força a busca, sem apagar rascunho nem fila. A API muda só de forma aditiva nas rotas que o
+Desktop usa.
+
+## Publicação (GitHub Actions)
+
+`.github/workflows/desktop.yml`, separado do deploy da web e da API. Pull request que mexe em `desktop/**`: testes e clippy, sem
+segredo. Build e publicação só por execução manual, num environment com aprovação, informando versão, canal e notas. Publica
+release `desktop-vX.Y.Z` (instalador, assinatura) e atualiza o `latest.json` do release do canal. "Promover" copia o manifesto da
+versão para o estável. Falha se a chave pública estiver vazia ou a versão não for maior que a publicada. macOS fica desligado até
+existirem as credenciais da Apple.
+
+## Passos
+
+- [ ] 1. Rust: estados, download, coordenação das janelas, backup, marcador, canal, permissões e versão do banco — commit/run: —
+- [ ] 2. Tela: aviso discreto, progresso, novidades, adiar, reiniciar, instalar ao sair, canal — commit/run: —
+- [ ] 3. API: `desktopVersaoMinima` — commit/run: —
+- [ ] 4. Pipeline, manifesto e build de release assinado — commit/run: —
+- [ ] 5. Prova real em ambiente isolado (0.2.0 → 0.3.0 instalado, chave descartável): normal, queda no meio, arquivo truncado, um byte trocado, outra chave, várias abas, alteração não salva, fila offline pendente, instalador que falha e recuperação — commit/run: —
+- [ ] 6. Revisão independente do updater e do workflow — commit/run: —
+
+## Depende do Gustavo
+
+| Item | O que fazer | Custo |
+| --- | --- | --- |
+| Chave do atualizador | Gerar (`npx tauri signer generate`), guardar cópia segura e cadastrar `TAURI_SIGNING_PRIVATE_KEY` e `_PASSWORD` no environment do GitHub. Perder a chave impede atualizar quem já instalou | Grátis |
+| Chave pública | Colocar no `tauri.conf.json` antes do primeiro instalador distribuído | Grátis |
+| Environment `desktop-release` | Criar no GitHub, com você como aprovador | Grátis (repositório público) |
+| Redirecionamento `/downloads/desktop/*` | Aprovar a mudança no proxy da VPS | Grátis |
+| Assinatura do Windows | Certificado de assinatura de código; sem ele o Windows avisa "editor desconhecido" na instalação | Pago por ano; cotar |
+| macOS | Apple Developer Program, Developer ID e um Mac para testar | US$ 99 por ano, mais o Mac |
+
+## Fora do escopo
+
+- Instalador MSI, Linux e atualização diferencial.
+
+## O que ficou para trás
+
+- Nada ainda.
