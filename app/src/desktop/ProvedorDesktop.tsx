@@ -28,6 +28,7 @@ import {
 import { useTema } from '../tema/TemaProvider';
 import { Botao } from '../ui/Botao';
 import { Folha } from '../ui/Folha';
+import { guardaAtiva } from '../ui/GuardaDeSaida';
 import { Texto } from '../ui/Texto';
 import { ehMacOS, useAtalhosGlobais, type MapaDeHandlersAtalho } from './atalhos';
 import {
@@ -407,24 +408,40 @@ function ProvedorDesktopAtivo({ children, papel = 'treinador' }: ProvedorDesktop
     [],
   );
 
+  // Trocar de aba desmonta a tela da frente: passa pela mesma pergunta das outras saídas.
+  const sairDaTela = useCallback((acao: () => void) => {
+    const saindo = estadoAbasRef.current.abaAtivaId;
+    guardaAtiva().confirmar(() => {
+      // O editor só avisa "limpo" ao desmontar, quando a ativa já é outra: sem isto a aba deixada segura a atualização.
+      estadoAbasRef.current = marcarAbaSuja(estadoAbasRef.current, saindo, false);
+      setEstadoAbas(estadoAbasRef.current);
+      acao();
+    });
+  }, []);
+
   const aplicarTransicaoDeAba = useCallback(
     (transicao: (estadoComSnapshot: EstadoAbasDesktop) => EstadoAbasDesktop) => {
       const inicioMs =
         typeof performance !== 'undefined' && typeof performance.now === 'function'
           ? performance.now()
           : Date.now();
-      const atual = estadoAbasRef.current;
-      const snapshotAtual = capturarContextoDomAba();
-      const comSnapshot = atualizarContextoDomDaAba(atual, atual.abaAtivaId, snapshotAtual);
-      const proximo = aplicarHibernacaoInteligente(transicao(comSnapshot));
-      setEstadoAbas(proximo);
-      const ativa = proximo.abas.find((a) => a.id === proximo.abaAtivaId);
-      if (ativa) {
-        navegarParaAba(ativa.rota);
-        agendarRestauracaoContexto(ativa.contextoDom, inicioMs);
-      }
+      // A aba que já está na frente não sai da tela: nem pergunta nem recarrega.
+      const antes = estadoAbasRef.current;
+      if (transicao(antes).abaAtivaId === antes.abaAtivaId) return;
+      sairDaTela(() => {
+        const atual = estadoAbasRef.current;
+        const snapshotAtual = capturarContextoDomAba();
+        const comSnapshot = atualizarContextoDomDaAba(atual, atual.abaAtivaId, snapshotAtual);
+        const proximo = aplicarHibernacaoInteligente(transicao(comSnapshot));
+        setEstadoAbas(proximo);
+        const ativa = proximo.abas.find((a) => a.id === proximo.abaAtivaId);
+        if (ativa) {
+          navegarParaAba(ativa.rota);
+          agendarRestauracaoContexto(ativa.contextoDom, inicioMs);
+        }
+      });
     },
-    [agendarRestauracaoContexto, navegarParaAba],
+    [agendarRestauracaoContexto, navegarParaAba, sairDaTela],
   );
 
   const selecionarAbaEIr = useCallback(
@@ -471,36 +488,43 @@ function ProvedorDesktopAtivo({ children, papel = 'treinador' }: ProvedorDesktop
         setAbaConfirmarFechar(alvo);
         return;
       }
-      fecharAbaDefinitivamente(id);
+      if (id === estadoAbasRef.current.abaAtivaId) sairDaTela(() => fecharAbaDefinitivamente(id));
+      else fecharAbaDefinitivamente(id);
     },
-    [fecharAbaDefinitivamente],
+    [fecharAbaDefinitivamente, sairDaTela],
   );
 
   const destacarAba = useCallback(
     (aba: AbaDesktop, coords?: { x: number; y: number }) => {
-      void destacarAbaParaNovaJanela(aba, coords)
-        .then((res) => {
-          if (res && estadoAbasRef.current.abas.length > 1) {
-            fecharAbaDefinitivamente(aba.id);
-          }
-        })
-        .catch(() => undefined);
+      const destacar = () =>
+        void destacarAbaParaNovaJanela(aba, coords)
+          .then((res) => {
+            if (res && estadoAbasRef.current.abas.length > 1) {
+              fecharAbaDefinitivamente(aba.id);
+            }
+          })
+          .catch(() => undefined);
+      if (aba.id === estadoAbasRef.current.abaAtivaId) sairDaTela(destacar);
+      else destacar();
     },
-    [fecharAbaDefinitivamente],
+    [fecharAbaDefinitivamente, sairDaTela],
   );
 
   const transferirAba = useCallback(
     (janelaDestino: string, aba: AbaDesktop) => {
       const ultimaAba = estadoAbasRef.current.abas.length <= 1;
-      void transferirAbaParaOutraJanela(janelaDestino, aba, undefined, ultimaAba)
-        .then((ok) => {
-          if (ok && !ultimaAba) {
-            fecharAbaDefinitivamente(aba.id);
-          }
-        })
-        .catch(() => undefined);
+      const transferir = () =>
+        void transferirAbaParaOutraJanela(janelaDestino, aba, undefined, ultimaAba)
+          .then((ok) => {
+            if (ok && !ultimaAba) {
+              fecharAbaDefinitivamente(aba.id);
+            }
+          })
+          .catch(() => undefined);
+      if (aba.id === estadoAbasRef.current.abaAtivaId) sairDaTela(transferir);
+      else transferir();
     },
-    [fecharAbaDefinitivamente],
+    [fecharAbaDefinitivamente, sairDaTela],
   );
 
   const aplicarZoom = useCallback((delta: 'menos' | 'reset' | 'mais') => {
@@ -592,9 +616,12 @@ function ProvedorDesktopAtivo({ children, papel = 'treinador' }: ProvedorDesktop
     }
   }, []);
 
-  const navegar = useCallback((rota: string) => {
-    router.push(rota as Href);
-  }, []);
+  const navegar = useCallback(
+    (rota: string) => {
+      sairDaTela(() => router.push(rota as Href));
+    },
+    [sairDaTela],
+  );
 
   const rotasAtalho = useMemo(
     () =>
@@ -917,12 +944,14 @@ function ProvedorDesktopAtivo({ children, papel = 'treinador' }: ProvedorDesktop
         aoSelecionarAba={selecionarAbaEIr}
         aoAbrirNovaAba={() => abrirNovaAbaComRota(rotaPadrao, true)}
         aoFecharAba={solicitarFecharAba}
-        aoDuplicarAba={(id) => {
-          const proximo = aplicarHibernacaoInteligente(duplicarAba(estadoAbasRef.current, id));
-          setEstadoAbas(proximo);
-          const ativa = proximo.abas.find((a) => a.id === proximo.abaAtivaId);
-          if (ativa) navegarParaAba(ativa.rota);
-        }}
+        aoDuplicarAba={(id) =>
+          sairDaTela(() => {
+            const proximo = aplicarHibernacaoInteligente(duplicarAba(estadoAbasRef.current, id));
+            setEstadoAbas(proximo);
+            const ativa = proximo.abas.find((a) => a.id === proximo.abaAtivaId);
+            if (ativa) navegarParaAba(ativa.rota);
+          })
+        }
         aoAlternarFixarAba={(id) =>
           setEstadoAbas((atual) => alternarFixarAba(atual, id))
         }
@@ -940,18 +969,22 @@ function ProvedorDesktopAtivo({ children, papel = 'treinador' }: ProvedorDesktop
         aoReordenarAbas={(origem, destino) =>
           setEstadoAbas((atual) => reordenarAbas(atual, origem, destino))
         }
-        aoVoltar={() => {
-          const proximo = voltarNaAbaAtiva(estadoAbasRef.current);
-          setEstadoAbas(proximo);
-          const ativa = proximo.abas.find((a) => a.id === proximo.abaAtivaId);
-          if (ativa) navegarParaAba(ativa.rota);
-        }}
-        aoAvancar={() => {
-          const proximo = avancarNaAbaAtiva(estadoAbasRef.current);
-          setEstadoAbas(proximo);
-          const ativa = proximo.abas.find((a) => a.id === proximo.abaAtivaId);
-          if (ativa) navegarParaAba(ativa.rota);
-        }}
+        aoVoltar={() =>
+          sairDaTela(() => {
+            const proximo = voltarNaAbaAtiva(estadoAbasRef.current);
+            setEstadoAbas(proximo);
+            const ativa = proximo.abas.find((a) => a.id === proximo.abaAtivaId);
+            if (ativa) navegarParaAba(ativa.rota);
+          })
+        }
+        aoAvancar={() =>
+          sairDaTela(() => {
+            const proximo = avancarNaAbaAtiva(estadoAbasRef.current);
+            setEstadoAbas(proximo);
+            const ativa = proximo.abas.find((a) => a.id === proximo.abaAtivaId);
+            if (ativa) navegarParaAba(ativa.rota);
+          })
+        }
         aoAbrirConflitos={abrirModalConflitos}
         aoAlternarDivisao={() =>
           setEstadoAbas((atual) =>
@@ -986,12 +1019,14 @@ function ProvedorDesktopAtivo({ children, papel = 'treinador' }: ProvedorDesktop
               aoAlternarOrientacao={() =>
                 setEstadoAbas((atual) => alternarOrientacaoDivisao(atual))
               }
-              aoTrocarLados={() => {
-                const proximo = trocarLadosDivisao(estadoAbasRef.current);
-                setEstadoAbas(proximo);
-                const ativa = proximo.abas.find((a) => a.id === proximo.abaAtivaId);
-                if (ativa) navegarParaAba(ativa.rota);
-              }}
+              aoTrocarLados={() =>
+                sairDaTela(() => {
+                  const proximo = trocarLadosDivisao(estadoAbasRef.current);
+                  setEstadoAbas(proximo);
+                  const ativa = proximo.abas.find((a) => a.id === proximo.abaAtivaId);
+                  if (ativa) navegarParaAba(ativa.rota);
+                })
+              }
               aoAlternarMaximizado={(alvo) =>
                 setEstadoAbas((atual) => ({
                   ...atual,

@@ -54,6 +54,10 @@ jest.mock('../plataforma/ponteDesktop', () => ({
   }),
 }));
 
+const mockPedirSaida = jest.fn<void, [() => void]>();
+const mockGuarda = jest.requireActual<typeof import('../ui/guarda')>('../ui/guarda').criarGuarda(mockPedirSaida);
+jest.mock('../ui/GuardaDeSaida', () => ({ guardaAtiva: () => mockGuarda }));
+
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
 jest.mock('../ui/Texto', () => {
   const React = require('react');
@@ -344,6 +348,31 @@ describe('desktop/ProvedorDesktop', () => {
     // Ctrl+T abre nova aba
     dispararTecla({ key: 't', ctrlKey: true });
     expect(mockRouterPush).toHaveBeenCalledWith('/treinador');
+  });
+
+  it('com alteração não salva, trocar de aba ou navegar espera a confirmação da saída', async () => {
+    mockEhDesktop = true;
+    renderizar(
+      <ProvedorDesktop>
+        <Text>Painel</Text>
+      </ProvedorDesktop>,
+    );
+    await drenarMicrotasks();
+    const soltar = mockGuarda.registrar('formulario');
+    mockRouterPush.mockClear();
+
+    // A aba que já está na frente não sai da tela.
+    act(() => void dispararTecla({ key: '1', ctrlKey: true }));
+    expect(mockPedirSaida).not.toHaveBeenCalled();
+
+    act(() => void dispararTecla({ key: 't', ctrlKey: true }));
+    act(() => void dispararTecla({ key: '2', altKey: true }));
+    expect(mockPedirSaida).toHaveBeenCalledTimes(2);
+    expect(mockRouterPush).not.toHaveBeenCalled();
+
+    act(() => mockPedirSaida.mock.calls[0][0]());
+    expect(mockRouterPush).toHaveBeenCalledWith('/treinador');
+    soltar();
   });
 
   it('executa atalhos de navegação Alt+1..Alt+5, nova janela (Ctrl+Shift+N) e fechar janela (Ctrl+W)', async () => {

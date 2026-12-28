@@ -1,6 +1,6 @@
 # Atualização automática do Desktop
 
-Situação: Em andamento · Onde: branch desktop-tauri-23-12 (local, sem push) · Atualizado: 28/12/2026
+Situação: Em andamento · Onde: branch desktop-tauri-23-12 (local, sem push) · Atualizado: 28/12/2026 (prova real do passo 5)
 
 ## Objetivo
 
@@ -59,10 +59,10 @@ existirem as credenciais da Apple.
 ## Passos
 
 - [ ] 1. Rust: estados, download, coordenação das janelas, backup, marcador, canal, permissões e versão do banco — commit/run: —
-- [ ] 2. Tela: aviso discreto, progresso, novidades, adiar, reiniciar, instalar ao sair, canal — commit/run: —
+- [x] 2. Tela: aviso discreto, progresso, novidades, adiar, reiniciar, instalar ao sair, canal — commit/run: b45a8f65a
 - [ ] 3. API: `desktopVersaoMinima` — commit/run: —
 - [ ] 4. Pipeline, manifesto e build de release assinado — escrito e provado no PC (8 testes); falta executar no GitHub
-- [ ] 5. Prova real em ambiente isolado (0.2.0 → 0.3.0 instalado, chave descartável): normal, queda no meio, arquivo truncado, um byte trocado, outra chave, várias abas, alteração não salva, fila offline pendente, instalador que falha e recuperação — commit/run: —
+- [x] 5. Prova real em ambiente isolado (0.2.0 → 0.3.0 instalado, chave descartável): normal, queda no meio, arquivo truncado, um byte trocado, outra chave, várias abas, alteração não salva, fila offline pendente, instalador que falha e recuperação — feita em 28/12 no Windows: negativos e atualização normal sobre 372050000; a correção das abas (ainda sem commit) entrou só na 0.2.0 da repetição do caso "várias abas"
 - [ ] 6. Revisão independente do updater e do workflow — commit/run: —
 
 ## Depende do Gustavo
@@ -82,4 +82,10 @@ existirem as credenciais da Apple.
 
 ## O que ficou para trás
 
-- Nada ainda.
+- Prova de 28/12: relatório em `Documents/handoff-relatorios/desktop-28-12/prova-atualizacao.md`. Refazer se mudar
+  `atualizacao.rs`, `banco.rs`, o plugin do atualizador ou o instalador NSIS.
+- Recusa de HTTP provada num build de homologação sem a exceção; o binário de produção segue coberto só por teste unitário.
+- Fila offline no modo normal não segura a instalação: fica no banco e no backup (desenho atual). Só segura quando o dado
+  está apenas na memória (computador compartilhado).
+- Instalador que falha depois de fechar o app não o reabre: a pessoa abre de novo e vê "a última atualização não terminou".
+- Sem prova: visualização dividida ligada com formulário alterado; macOS; Windows SmartScreen com instalador baixado.

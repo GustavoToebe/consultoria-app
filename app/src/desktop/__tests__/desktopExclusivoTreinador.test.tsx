@@ -291,6 +291,7 @@ jest.mock('../../aluno/barra/TreinoEmAndamento', () => {
       return React.createElement(React.Fragment, null, children);
     },
     ehTelaDaExecucao: () => false,
+    useTreinoEmAndamentoAtual: () => null,
   };
 });
 
