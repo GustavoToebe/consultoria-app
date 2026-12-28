@@ -193,4 +193,11 @@
   ['play', 'pause', 'ended', 'emptied'].forEach(function (e) { player.addEventListener(e, estado); });
   player.addEventListener('timeupdate', function () { prog.style.width = player.duration ? (player.currentTime / player.duration * 100) + '%' : '0'; });
   busca.addEventListener('input', filtra);
+  // No celular a lista abre com cinco; buscar, filtrar ou tocar no botão mostra todas.
+  var caixa = document.querySelector('.vlista'), mais = document.getElementById('v-mais');
+  function abrir() { caixa.classList.remove('curta'); }
+  caixa.classList.add('curta');
+  mais.addEventListener('click', function () { abrir(); itens[5].focus(); });
+  busca.addEventListener('input', abrir);
+  filtros.forEach(function (f) { f.addEventListener('click', abrir); });
 })();
