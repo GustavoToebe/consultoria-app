@@ -1,5 +1,5 @@
 import { Trash2 } from 'lucide-react-native';
-import { useRef, useState, type ReactNode } from 'react';
+import { createContext, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View, type KeyboardTypeOptions, type StyleProp, type TextInput, type TextInputProps, type ViewStyle } from 'react-native';
 
 import type { SituacaoHomologacao } from '../../api/financeiroOvertrainingPay';
@@ -38,6 +38,9 @@ import { CampoEmDestaque, ConfiguracaoDaForma } from './BlocoDaForma';
 import { ColunasDoRecebimento, PREENCHER_A_COLUNA } from './ColunasDoRecebimento';
 import { PreviaDoRecebimento } from './PreviaDoRecebimento';
 import { useSecaoDoSalvar } from './SalvarDoRecebimento';
+
+/** Para a homologação (renderizada aqui dentro) buscar as formas de novo quando o servidor desliga uma delas. */
+export const RecarregarAsFormas = createContext<() => void>(() => {});
 
 const TITULO = 'Formas de recebimento';
 const DESCRICAO = 'Como o aluno pode pagar as cobranças, na Conta dele.';
@@ -167,7 +170,7 @@ export function CartaoFormasDeRecebimento({
     <ColunasDoRecebimento
       tresColunas={tresColunas}
       formas={cartao}
-      homologacao={comHomologacao ? homologacao : null}
+      homologacao={comHomologacao ? <RecarregarAsFormas value={recarregar}>{homologacao}</RecarregarAsFormas> : null}
       integracoes={integracoes}
       previa={podeLer ? (
         <PreviaDoRecebimento

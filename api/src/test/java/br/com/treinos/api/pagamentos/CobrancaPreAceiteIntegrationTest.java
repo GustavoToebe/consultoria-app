@@ -133,6 +133,10 @@ class CobrancaPreAceiteIntegrationTest extends AbstractIntegrationTest {
         sub.put("telefone", "41999991111");
         sub.put("cep", "80010000");
         sub.put("enderecoResumo", "Rua Fictícia, 1");
+        sub.put("endereco", "Rua Fictícia");
+        sub.put("numeroEndereco", "100");
+        sub.put("bairro", "Bairro Fictício");
+        sub.put("dataNascimento", "1985-03-10");
         sub.put("rendaMensalCentavos", 1500000L);
         sub.put("bancoCodigo", "341");
         sub.put("bancoNome", "Itaú");

@@ -360,7 +360,7 @@ public class PagamentosDoAluno {
     public void encerrarPorInativacao(UUID alunoId) {
         encerrarVigente(alunoId);
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
-        cobrancas.findByAlunoIdAndSituacao(alunoId, CobrancaAluno.Situacao.ABERTA).stream()
+        cobrancas.doAlunoTravadas(alunoId, CobrancaAluno.Situacao.ABERTA).stream()
                 .filter(c -> cancelaAoInativar(c, hoje))
                 .forEach(c -> c.cancelar(MOTIVO_DA_SAIDA));
         cobrancas.flush();
@@ -373,7 +373,7 @@ public class PagamentosDoAluno {
     @Transactional(propagation = Propagation.MANDATORY)
     public void encerrarPorAnonimizacao(UUID alunoId) {
         encerrarVigente(alunoId);
-        cobrancas.findByAlunoIdAndSituacao(alunoId, CobrancaAluno.Situacao.ABERTA)
+        cobrancas.doAlunoTravadas(alunoId, CobrancaAluno.Situacao.ABERTA)
                 .forEach(c -> c.cancelar(MOTIVO_DA_SAIDA));
         cobrancas.flush();
     }

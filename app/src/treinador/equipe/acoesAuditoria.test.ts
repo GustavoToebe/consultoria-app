@@ -33,7 +33,7 @@ test('ações do recebimento online (InfinitePay) têm rótulo no filtro da audi
 });
 
 test('ações do Overtraining Pay têm rótulo no filtro da auditoria', () => {
-  for (const acao of ['OVERTRAINING_PAY_CONFIGURADO', 'OVERTRAINING_PAY_SINCRONIZADO', 'OVERTRAINING_PAY_TESTE_GERADO', 'OVERTRAINING_PAY_HOMOLOGADO', 'OVERTRAINING_PAY_REMOVIDO']) expect(ACOES_AUDITORIA[acao]).toBeTruthy();
+  for (const acao of ['OVERTRAINING_PAY_CONFIGURADO', 'OVERTRAINING_PAY_SINCRONIZADO', 'OVERTRAINING_PAY_TESTE_GERADO', 'OVERTRAINING_PAY_HOMOLOGADO', 'OVERTRAINING_PAY_REMOVIDO', 'OVERTRAINING_PAY_DESATIVACAO_INICIADA']) expect(ACOES_AUDITORIA[acao]).toBeTruthy();
 });
 
 test('ações da avaliação física têm rótulo no filtro da auditoria', () => {

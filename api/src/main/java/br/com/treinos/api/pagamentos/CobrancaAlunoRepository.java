@@ -221,10 +221,9 @@ public interface CobrancaAlunoRepository extends JpaRepository<CobrancaAluno, UU
             + "c.linkGeradoEm = null, c.linkValidoAte = null where c.situacao = :aberta")
     int esquecerLinksDasAbertas(CobrancaAluno.Situacao aberta);
 
-    /** Tirou ou trocou a subconta: o id da cobrança vive na conta antiga, e a chave nova daria 404 para sempre. */
-    @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("update CobrancaAluno c set c.asaasCobrancaId = null where c.situacao = :aberta and c.asaasCobrancaId is not null")
-    int esquecerCobrancaAsaasDasAbertas(CobrancaAluno.Situacao aberta);
+    /** As que ainda têm cobrança no Asaas: antes de remover a subconta, cada uma vai para a fila de cancelamento. */
+    @Query("select c from CobrancaAluno c where c.situacao = :aberta and c.asaasCobrancaId is not null")
+    List<CobrancaAluno> abertasComCobrancaAsaas(CobrancaAluno.Situacao aberta);
 
     /**
      * Compare-and-set do checkout do Asaas: grava o id da cobrança criada lá só se a linha ainda está ABERTA, com o valor usado
@@ -255,8 +254,17 @@ public interface CobrancaAlunoRepository extends JpaRepository<CobrancaAluno, UU
                 CobrancaAluno.Tipo.MENSALIDADE, situacao);
     }
 
-    List<CobrancaAluno> findByContratacaoIdAndTipoAndSituacaoAndVencimentoGreaterThanEqual(UUID contratacaoId,
-            CobrancaAluno.Tipo tipo, CobrancaAluno.Situacao situacao, LocalDate vencimento);
+    /** Para reajustar: travadas, para a escrita da entidade não passar por cima do id que o checkout gravou. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select c from CobrancaAluno c where c.contratacaoId = :contratacaoId and c.tipo = :tipo "
+            + "and c.situacao = :situacao and c.vencimento >= :vencimento order by c.vencimento asc, c.id asc")
+    List<CobrancaAluno> aVencerTravadas(UUID contratacaoId, CobrancaAluno.Tipo tipo, CobrancaAluno.Situacao situacao,
+            LocalDate vencimento);
+
+    /** Para cancelar na saída do aluno: travadas pelo mesmo motivo de {@link #aVencerTravadas}. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select c from CobrancaAluno c where c.alunoId = :alunoId and c.situacao = :situacao order by c.id")
+    List<CobrancaAluno> doAlunoTravadas(UUID alunoId, CobrancaAluno.Situacao situacao);
 
     List<CobrancaAluno> findByAlunoIdAndSituacao(UUID alunoId, CobrancaAluno.Situacao situacao);
 
