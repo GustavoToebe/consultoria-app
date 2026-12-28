@@ -460,6 +460,8 @@ export interface EnderecoDoAluno {
 export interface MeusDadosResponse {
   /** Outro aluno vê as redes no perfil da Comunidade (V129; desligado por padrão, ausente = desligado). */
   mostrarRedesNaComunidade?: boolean;
+  /** Meta de peso em kg definida pelo treinador (só leitura); nula = sem. */
+  metaDoPesoKg?: number | null;
   nome: string;
   email: string;
   emailDeAcesso?: string | null;

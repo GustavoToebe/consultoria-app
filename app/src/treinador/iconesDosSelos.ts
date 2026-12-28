@@ -1,4 +1,4 @@
-import { CalendarClock, CircleAlert, CircleCheck, TriangleAlert, type LucideIcon } from 'lucide-react-native';
+import { CalendarClock, CircleAlert, CircleCheck, Info, TriangleAlert, type LucideIcon } from 'lucide-react-native';
 
 import type { TipoSelo } from '../ui/Selo';
 
@@ -11,5 +11,6 @@ export const ICONE_DO_SELO: Record<TipoSelo, LucideIcon> = {
   sucesso: CircleCheck,
   atencao: TriangleAlert,
   perigo: CircleAlert,
+  informacao: Info,
   neutro: CalendarClock,
 };

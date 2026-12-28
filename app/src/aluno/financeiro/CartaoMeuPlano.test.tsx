@@ -223,13 +223,14 @@ describe('CartaoMeuPlano: vigência', () => {
   it('o selo de renovação segue o alerta da API, não uma janela de dias do app', async () => {
     const plano = { ...financeiro().plano!, periodicidade: 'TRIMESTRAL' as const, terminoVigencia: '2026-12-01', diasRestantesVigencia: 28 };
     mockDados = financeiro({ plano: { ...plano, alertaRenovacao: 'PROXIMO_VENCIMENTO' } });
-    expect(await textos('web')).toContain('Renovação em 28 dias');
+    expect(await textos('web')).toContain('Renovação em 29 dias');
     mockDados = financeiro({ plano: { ...plano, alertaRenovacao: 'EM_DIA' } });
     expect(await textos('web')).toContain('Vigente · 28 dias restantes');
-    for (const semRenovacao of [{ periodicidade: 'PARCELA_UNICA' as const }, { contratoFechado: true }]) {
-      mockDados = financeiro({ plano: { ...plano, ...semRenovacao, alertaRenovacao: 'PROXIMO_VENCIMENTO' } });
-      expect(await textos('web')).toContain('Termina em 28 dias');
-    }
+    // No último dia de acesso (a data do "Término da vigência"): quem renova, renova amanhã; o que acaba, termina hoje.
+    mockDados = financeiro({ plano: { ...plano, diasRestantesVigencia: 0, alertaRenovacao: 'PROXIMO_VENCIMENTO' } });
+    expect(await textos('web')).toContain('Renova amanhã');
+    mockDados = financeiro({ plano: { ...plano, periodicidade: 'PARCELA_UNICA', diasRestantesVigencia: 0, alertaRenovacao: 'PROXIMO_VENCIMENTO' } });
+    expect(await textos('web')).toContain('Termina hoje');
   });
 });
 

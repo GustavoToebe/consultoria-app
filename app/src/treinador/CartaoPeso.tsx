@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { ErroApi } from '../api/cliente';
-import { excluirPeso, pesosAluno, pesosDoAluno, registrarPeso } from '../api/rotas';
+import { excluirPeso, meusDados, pesosAluno, pesosDoAluno, registrarPeso } from '../api/rotas';
 import type { MetaDoPeso, RegistroPeso } from '../api/tipos';
 import { dataDaTelaNaFaixa } from '../dominio/datasValidas';
 import { dataParaTela, hojeIso } from '../dominio/formatos';
@@ -40,6 +40,7 @@ import { Selo } from '../ui/Selo';
 import { Tabela, type ColunaDaTabela } from '../ui/Tabela';
 import { Texto } from '../ui/Texto';
 import { useDestaques } from '../ui/NumeroDeDestaque';
+import { useCarregar } from '../ui/useCarregar';
 import { useFaixaDeLargura } from '../ui/useFaixaDeLargura';
 import { useCarregarDaFicha } from './cacheDaFicha';
 import { VazioNoPeriodo } from './evolucao/VazioNoPeriodo';
@@ -79,6 +80,8 @@ export function CartaoPeso({ alunoId, metaDoPesoKg, style, periodo, aoVerTudo }:
   const semConexao = !daEquipe && erro instanceof ErroApi && erro.semConexao;
   // A largura do cartão (não a da janela) decide o arranjo; medida desde antes de os dados chegarem, já nasce no certo.
   const { largura, aoMedir } = useFaixaDeLargura();
+  // Sem nenhum registro a lista não traz a meta: o aluno a lê no próprio cadastro (a ficha da equipe a recebe por prop).
+  const cadastro = useCarregar(!daEquipe && dados?.length === 0 ? 'meta-do-peso' : null, () => meusDados());
   const [data, setData] = useState(dataParaTela(hojeIso()));
   const [peso, setPeso] = useState<number | null>(null);
   const [observacao, setObservacao] = useState('');
@@ -164,7 +167,7 @@ export function CartaoPeso({ alunoId, metaDoPesoKg, style, periodo, aoVerTudo }:
   const meta = registros.find((p) => p.metaDoPeso)?.metaDoPeso;
   const fraseDaMeta = registros.length > 1 ? linhaDaMeta(meta, daEquipe ? 'equipe' : 'aluno') : null;
   // A meta em kg é igual em todos os itens; a da ficha (`metaDoPesoKg`) aparece também sem nenhum registro.
-  const metaEmKg = dados && (registros.length > 0 || dados.length === 0) ? linhaDaMetaEmKg(metaDoPesoKg ?? dados[0]?.metaDoPesoKg, ateOFim) : null;
+  const metaEmKg = dados && (registros.length > 0 || dados.length === 0) ? linhaDaMetaEmKg(metaDoPesoKg ?? dados[0]?.metaDoPesoKg ?? cadastro.dados?.metaDoPesoKg, ateOFim) : null;
   // Só o aviso dos gráficos desligados: com um registro o gráfico mostra o ponto, então "pelo menos duas datas" não vale aqui.
   const aviso = registros.length > 0 && !preferencias.graficos ? avisoDoGrafico(registros.length, false, daEquipe ? 'TREINADOR' : 'ALUNO') : null;
   const maisRecente = lista[0]?.id;

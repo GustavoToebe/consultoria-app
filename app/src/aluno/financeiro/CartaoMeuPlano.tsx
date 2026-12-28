@@ -46,11 +46,11 @@ const dias = (n: number) => `${n} ${n === 1 ? 'dia' : 'dias'}`;
 function textoDaVigencia({ situacao, diasRestantesVigencia: restantes, alertaRenovacao, periodicidade, contratoFechado }: PlanoDoAluno): string | null {
   if (restantes == null || situacao === 'ENCERRADA') return null;
   if (restantes < 0) return `Vigência terminou há ${dias(-restantes)}`;
-  if (alertaRenovacao === 'PROXIMO_VENCIMENTO') {
-    // Parcela única e contrato fechado não se renovam: terminam.
-    const verbo = periodicidade === 'PARCELA_UNICA' || contratoFechado ? 'Termina' : 'Renovação';
-    return restantes === 0 ? `${verbo} hoje` : `${verbo} em ${dias(restantes)}`;
-  }
+  // `restantes` conta até o último dia de acesso (o "Término da vigência"): 0 = hoje.
+  // Parcela única e contrato fechado terminam; os outros renovam no dia seguinte ao último.
+  const renova = periodicidade !== 'PARCELA_UNICA' && !contratoFechado;
+  if (restantes === 0) return renova ? 'Renova amanhã' : 'Termina hoje';
+  if (alertaRenovacao === 'PROXIMO_VENCIMENTO') return renova ? `Renovação em ${dias(restantes + 1)}` : `Termina em ${dias(restantes)}`;
   return `Vigente · ${dias(restantes)} restantes`;
 }
 

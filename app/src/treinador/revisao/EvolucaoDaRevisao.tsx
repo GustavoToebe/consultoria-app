@@ -48,7 +48,7 @@ export function EvolucaoDaRevisao({ alunoId }: { alunoId: string }) {
     <>
       {blocos.map((b) => {
         // A chave muda quando a folha da avaliação registra um peso: o cartão Peso remonta e busca a lista de novo.
-        if (b === 'peso') return <CartaoPeso key={`${b}:${geracaoPeso}`} alunoId={alunoId} />;
+        if (b === 'peso') return <CartaoPeso key={`${b}:${geracaoPeso}`} alunoId={alunoId} metaDoPesoKg={a?.metaDoPesoKg} />;
         if (b === 'evolucaoDasRespostas') return <CartaoEvolucaoRespostas key={b} alunoId={alunoId} />;
         if (cadastro.erro && b !== primeiroDoCadastro) return null;
         return doCadastro(b);

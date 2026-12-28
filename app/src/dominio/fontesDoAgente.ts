@@ -43,7 +43,7 @@ export const textoDosUsos = (f: UsosDaFonte): string | null => juntar(USOS_DA_FO
 export const emAndamento = (f: Pick<FonteDoAgente, 'situacao' | 'resumoPendente'>): boolean => f.situacao === 'LENDO' || f.resumoPendente;
 
 export const SITUACAO_DA_FONTE = {
-  LENDO: { texto: 'Lendo', tipo: 'neutro' }, PRONTA: { texto: 'Pronta', tipo: 'neutro' }, FALHOU: { texto: 'Falhou', tipo: 'perigo' },
+  LENDO: { texto: 'Lendo', tipo: 'informacao' }, PRONTA: { texto: 'Pronta', tipo: 'neutro' }, FALHOU: { texto: 'Falhou', tipo: 'perigo' },
 } as const;
 
 /** "PDF · 12 páginas · 24/12/2026". */

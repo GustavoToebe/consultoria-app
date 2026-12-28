@@ -388,6 +388,7 @@ function FolhaAlimento({ inicial, gruposDaConsultoria, biblioteca, aoFechar, aoS
   const [fibra, setFibra] = useState<number | null>(inicial?.fibra ?? null);
   const [gramas, setGramas] = useState<number | null>(inicial?.gramasPorUnidade ?? null);
   const [fonte, setFonte] = useState(inicial?.fonte ?? '');
+  const [marca, setMarca] = useState(inicial?.marca ?? '');
   const [fc, setFc] = useState<number | null>(inicial?.fatorCorrecao ?? null);
   const [fcc, setFcc] = useState<number | null>(inicial?.fatorCoccao ?? null);
   const [grupo, setGrupo] = useState(inicial?.grupo ?? '');
@@ -465,6 +466,7 @@ function FolhaAlimento({ inicial, gruposDaConsultoria, biblioteca, aoFechar, aoS
       fibra, // sempre no corpo (nula quando vazia): sem a chave, editar apagaria a fibra gravada
       gramasPorUnidade: gramas,
       fonte: fonte.trim() || null,
+      marca: marca.trim(), // sempre no corpo (vazia apaga)
       fatorCorrecao: fcMostrado,
       fatorCoccao: fccMostrado,
       grupo: grupo.replace(/\s+/g, ' ').trim() || null,
@@ -506,6 +508,9 @@ function FolhaAlimento({ inicial, gruposDaConsultoria, biblioteca, aoFechar, aoS
             </Celula>
             <Celula grade={grade} ocupa={2}>
               <Campo rotulo="Fonte dos valores (opcional)" valor={fonte} aoMudar={setFonte} maxLength={200} placeholder="ex.: TACO, rótulo" />
+            </Celula>
+            <Celula grade={grade} ocupa={2}>
+              <Campo rotulo="Marca (opcional)" valor={marca} aoMudar={setMarca} erro={campos.marca} maxLength={80} />
             </Celula>
           </View>
           <View style={estilos.grupo}>

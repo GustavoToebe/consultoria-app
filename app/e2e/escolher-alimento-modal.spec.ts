@@ -52,6 +52,7 @@ async function abrir(page: Page, largura: number, altura = 1000, tema?: 'ESCURO'
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     'GET /alimentos': { corpo: biblioteca },
     'GET /alimentos/similares': { corpo: [] },
+    'GET /catalogo/alimentos/similares': { corpo: [] },
     'POST /alimentos': { corpo: alimento('f0000000-0000-4000-8000-0000000000ff', 'Pera fictícia', 85, 1, 10, 0,
       { grupo: 'Frutas', criadoNaMontagem: true }) },
     'GET /alimentos/fatores': { corpo: [] },

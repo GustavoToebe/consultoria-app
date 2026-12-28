@@ -70,11 +70,13 @@ class VigenciaDoPlanoIntegrationTest extends AbstractIntegrationTest {
                 contratacao.get("id").asString());
     }
 
-    private void confereVigencia(JsonNode c, LocalDate termino, String alerta) {
+    /** {@code renovacao} = o primeiro dia do ciclo seguinte; o término mostrado é a véspera (o último dia de acesso). */
+    private void confereVigencia(JsonNode c, LocalDate renovacao, String alerta) {
+        LocalDate termino = renovacao.minusDays(1);
         long dias = ChronoUnit.DAYS.between(hoje, termino);
         assertThat(c.get("terminoVigencia").asString()).isEqualTo(termino.toString());
         assertThat(c.get("diasRestantesVigencia").asLong()).isEqualTo(dias);
-        assertThat(dias).as("nunca vencida em plano recorrente").isPositive();
+        assertThat(dias).as("nunca vencida em plano recorrente").isNotNegative();
         if (alerta == null) {
             JsonNode a = c.get("alertaRenovacao");
             assertThat(a == null || a.isNull()).as("sem alerta de renovação").isTrue();
@@ -114,7 +116,7 @@ class VigenciaDoPlanoIntegrationTest extends AbstractIntegrationTest {
         JsonNode c = contratar("ANUAL", 120_000, inicio);
 
         confereVigencia(c, inicio.plusMonths(12), "PROXIMO_VENCIMENTO");
-        assertThat(c.get("diasRestantesVigencia").asLong()).isBetween(19L, 21L);
+        assertThat(c.get("diasRestantesVigencia").asLong()).isBetween(18L, 20L);
     }
 
     @Test
@@ -174,7 +176,7 @@ class VigenciaDoPlanoIntegrationTest extends AbstractIntegrationTest {
 
         // O único ciclo (início + 1 mês) já passou: continua informado, mas sem alerta.
         for (JsonNode v : new JsonNode[] {c, daLista(aluno)}) {
-            assertThat(v.get("terminoVigencia").asString()).isEqualTo(inicio.plusMonths(1).toString());
+            assertThat(v.get("terminoVigencia").asString()).isEqualTo(inicio.plusMonths(1).minusDays(1).toString());
             assertThat(v.get("diasRestantesVigencia").asLong()).isNegative();
             JsonNode alerta = v.get("alertaRenovacao");
             assertThat(alerta == null || alerta.isNull()).as("sem alerta").isTrue();
@@ -192,7 +194,7 @@ class VigenciaDoPlanoIntegrationTest extends AbstractIntegrationTest {
         LocalDate inicio = hoje.minusDays(10);
         JsonNode c = contratar("PARCELA_UNICA", 60_000, inicio);
 
-        assertThat(c.get("terminoVigencia").asString()).isEqualTo(inicio.plusMonths(1).toString());
+        assertThat(c.get("terminoVigencia").asString()).isEqualTo(inicio.plusMonths(1).minusDays(1).toString());
         assertThat(c.get("diasRestantesVigencia").asLong()).isBetween(0L, 40L);
         assertThat(c.get("alertaRenovacao").asString()).isEqualTo("PROXIMO_VENCIMENTO");
         JsonNode r = api.get("/financeiro/visao-geral", admin, 200);
@@ -205,9 +207,9 @@ class VigenciaDoPlanoIntegrationTest extends AbstractIntegrationTest {
         UUID aluno = api.criarAluno(admin, "Aluno Fictício Encerrado");
         LocalDate inicio = hoje.minusDays(40);
         contratar(aluno, "PARCELA_UNICA", 70_000, inicio);
-        LocalDate termino = inicio.plusMonths(1);
+        LocalDate termino = inicio.plusMonths(1).minusDays(1);
         long dias = ChronoUnit.DAYS.between(termino, hoje);
-        assertThat(dias).as("o término ficou 8 a 12 dias para trás").isBetween(8L, 12L);
+        assertThat(dias).as("o término ficou 9 a 13 dias para trás").isBetween(9L, 13L);
 
         JsonNode r = api.get("/financeiro/visao-geral", admin, 200);
         // Os dois grupos não se misturam: não é renovação próxima, e o contador do grupo é próprio.
