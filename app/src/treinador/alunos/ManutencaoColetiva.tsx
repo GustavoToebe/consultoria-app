@@ -10,6 +10,7 @@ import {
   opcoesDoQueAlterar, precisaConfirmar, QUESTIONARIO_PADRAO, resultadoNaTela, rotuloDoAplicar, somarResumos, textoDaParada,
   textoDoProgresso, textoDosSelecionados, type AcaoColetiva, type CamposDaManutencao, type ResumoDaManutencao,
 } from '../../dominio/manutencaoColetiva';
+import { TEXTO_GENERICO_DO_INATIVAR } from '../../dominio/saidaDoPlano';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
@@ -151,7 +152,10 @@ export function ManutencaoColetiva({ alunoIds, acaoInicial, aoFechar, aoConcluir
       {confirmacao ? (
         <PainelConfirmacao visivel={fase.tipo === 'confirmar'} titulo={confirmacao.titulo} mensagem={confirmacao.mensagem}
           rotuloConfirmar={confirmacao.rotulo} perigo aoCancelar={() => setFase({ tipo: 'escolher' })}
-          aoConfirmar={() => { void aplicar(ids, { resumo: null, aplicados: 0 }); }} />
+          aoConfirmar={() => { void aplicar(ids, { resumo: null, aplicados: 0 }); }}>
+          {/* A mesma consequência que a ficha mostra ao inativar um aluno; sem valores (o lote não tem resumo). */}
+          {acao === 'situacao' ? <Texto variante="suave">{TEXTO_GENERICO_DO_INATIVAR}</Texto> : null}
+        </PainelConfirmacao>
       ) : null}
     </Folha>
   );

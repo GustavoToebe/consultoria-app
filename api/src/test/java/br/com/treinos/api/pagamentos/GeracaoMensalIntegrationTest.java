@@ -1,5 +1,8 @@
 package br.com.treinos.api.pagamentos;
 
+import br.com.treinos.api.conta.ContaLocalRepositorio;
+import br.com.treinos.api.conta.DireitosLocais;
+import java.time.Instant;
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
 import br.com.treinos.api.web.Fuso;
@@ -33,6 +36,7 @@ class GeracaoMensalIntegrationTest extends AbstractIntegrationTest {
     @Autowired private JsonMapper json;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private RotinaDeGeracaoDeCobrancas rotina;
+    @Autowired private ContaLocalRepositorio contas;
 
     private ApiDeTeste api;
     private JsonNode admin;
@@ -115,6 +119,23 @@ class GeracaoMensalIntegrationTest extends AbstractIntegrationTest {
         assertThat(competencias(aluno)).containsExactly(hoje.toString(), hoje.plusMonths(1).toString(),
                 hoje.plusMonths(2).toString());
         assertThat(abertas(aluno)).isEqualTo(3);
+    }
+
+    @Test
+    void testeGratisEncerradoNaoGeraEAssinandoVoltaAGerar() throws Exception {
+        UUID aluno = aluno();
+        contratar(aluno, "MENSAL", hoje, hoje.getDayOfMonth());
+        direitos(1, "TRIAL", hoje.minusDays(1), "TESTE");
+
+        assertThat(rotina.rodarNa(consultoria, hoje.plusMonths(2)).cobrancas()).isZero();
+
+        direitos(2, "ATIVA", null, "PRO");
+        assertThat(rotina.rodarNa(consultoria, hoje.plusMonths(2)).cobrancas()).isEqualTo(2);
+    }
+
+    private void direitos(long versao, String situacao, LocalDate vigenteAte, String plano) {
+        contas.gravarDireitos(new DireitosLocais(consultoria, null, versao, situacao, true, null, vigenteAte, plano, plano,
+                Map.of(), List.of(), Instant.now()));
     }
 
     @Test
