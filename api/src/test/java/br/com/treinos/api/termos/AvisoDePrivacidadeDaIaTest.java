@@ -53,7 +53,7 @@ class AvisoDePrivacidadeDaIaTest {
     void avisoDizDoTreinandoAgoraDaReservaEDosPontosDeAtencao() {
         assertThat(emUmaLinha())
                 .contains("Você pode desligar isso quando quiser, em Conta > Privacidade")
-                .contains("O registro é apagado 90 dias depois do horário")
+                .contains("A reserva é apagada 90 dias depois do horário", "Seu nome e contato ficam na lista de interessados do profissional")
                 .contains("o aplicativo marca um ponto de atenção para a equipe")
                 .contains("**Cuidados de saúde:** alergias e intolerâncias");
     }
