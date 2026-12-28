@@ -3,7 +3,7 @@ import {
   anuncioDaFase, avisoForaDaFaixa, blocoContinuo, definicaoDoProtocolo, erroDoBloco, esforcoDaFase, fasesDoBloco, iniciarTimer,
   modoDoBloco, mostraMedida, nomeDaFase, padraoDoProtocolo, partesDaPrevia, pausarTimer, previaDoBloco, previaParaOAluno,
   PROTOCOLOS, pularFase, relogioDoTimer, resumoDaLista, resumoDoBloco, retomarTimer, ritmoTexto, segundosDoTexto, tempoCurto,
-  tempoTotalDoBloco, tempoTotalDoCardio, textoDoAquecimento, voltaDaFase,
+  tempoTotalDoBloco, tempoTotalDoCardio, textoDoAquecimento, voltaDaFase, segundosFeitos,
   alterarIntervalado, avisoDoIntervaladoAntigo, comEsforco, esforcoDoBloco, lerTempo, opcoesDeEsforco, opcoesDeTempo, trocarModoDoBloco,
   AVISO_DO_INTERVALADO_ANTIGO_DESLIGADO, AVISO_DO_INTERVALADO_DESLIGADO, avisoDoIntervaladoDesligado, temChaveNovaDoCardio, MAIOR_TEXTO_DOS_TEMPOS,
 } from './cardio';
@@ -273,6 +273,26 @@ describe('timer do intervalado', () => {
     for (let i = 0; i < fases.length; i++) fim = pularFase(fim, fases, 0);
     expect(relogioDoTimer(fim, fases, 0).terminado).toBe(true);
     expect(pularFase(fim, fases, 0)).toBe(fim);
+  });
+
+  it('tempo feito: sem as pausas e sem o que foi pulado', () => {
+    expect(segundosFeitos(iniciarTimer(0), s(100.9), fases)).toBe(100);
+    expect(segundosFeitos(pausarTimer(iniciarTimer(0), s(40)), s(500), fases)).toBe(40);
+    // 10 s de aquecimento, pula os 290 s que faltam e faz mais 20 s do tiro; a pausa não perde o pulado.
+    const pulado = pularFase(iniciarTimer(0), fases, s(10));
+    expect(pulado.puladoMs).toBe(s(290));
+    const retomado = retomarTimer(pausarTimer(pulado, s(30)), s(90));
+    expect(retomado.puladoMs).toBe(s(290));
+    expect(segundosFeitos(retomado, s(90), fases)).toBe(30);
+  });
+
+  it('tempo feito: no máximo a soma das fases, sem devolver o pulado; o contínuo não tem teto', () => {
+    expect(segundosFeitos(iniciarTimer(0), s(9999), fases)).toBe(1170);
+    expect(segundosFeitos(pularFase(iniciarTimer(0), fases, s(10)), s(9999), fases)).toBe(1170 - 290);
+    let tudo = iniciarTimer(0);
+    for (let i = 0; i < fases.length; i++) tudo = pularFase(tudo, fases, 0);
+    expect(segundosFeitos(tudo, 0, fases)).toBe(0);
+    expect(segundosFeitos(iniciarTimer(0), s(9999))).toBe(9999);
   });
 
   it('nomes, esforço e anúncio da fase vêm só do que o treinador escreveu', () => {

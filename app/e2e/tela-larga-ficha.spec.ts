@@ -547,8 +547,9 @@ for (const largura of LARGURAS) {
   // Acompanhamento (11/12, pilhas equilibradas como a Evolução): Evolução das respostas abre a direita; abaixo de 2560,
   // Frequência e Água continuam dividindo a linha das contagens.
   for (const [aba, esquerda, direita, aoLado] of [
-    // Desde 18/12 o cartão "Adesão da dieta" entra no fim da lista e a alvenaria equilibra de novo: a Água abre a direita.
-    ['acompanhamento', 'Frequência e mobilidade', 'Água', 'Água'],
+    // Desde 28/12 o cartão "Cardio" entra depois dos Treinos concluídos e a alvenaria equilibra de novo: a Evolução das
+    // respostas abre a direita, com a Água embaixo dela.
+    ['acompanhamento', 'Frequência e mobilidade', 'Evolução das respostas', 'Água'],
     ['evolucao', 'Peso', 'Avaliação física', 'Avaliação física'],
   ] as const) {
     test(`${largura} px: ${aba} em duas pilhas só a partir de 2560`, async ({ page }) => {

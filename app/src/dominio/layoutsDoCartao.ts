@@ -1,9 +1,9 @@
-// Os 4 layouts do cartão de compartilhar o treino: só dados e regras. O cartão só mostra números que existem.
+// Os layouts do cartão de compartilhar (4 do treino e 2 do cardio): só dados e regras. O cartão só mostra números que existem.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import type { Configuracao, ExercicioPlano, RecordesDoPacote } from '../api/tipos';
 import { diaDaSemana } from './agenda';
-import { cortar, subtituloDoCartao, type ExercicioDaLista, type NumeroDoCartao } from './cartaoDoTreino';
+import { cortar, fundosDisponiveis, subtituloDoCartao, type ExercicioDaLista, type FundoDoCartao, type NumeroDoCartao } from './cartaoDoTreino';
 import type { CorDoTipoDeSerie } from './coresDeSerie';
 import { dataCurta, numeroParaTela, somarDias } from './formatos';
 import { nomesCurtosDosTipos } from './inspetorDoTreino';
@@ -27,7 +27,26 @@ export function motivoSemLayout(layout: LayoutDoCartao, tem: { melhores: readonl
   return layout === 'lista' && !tem.exercicios.length ? 'Precisa de séries feitas' : null;
 }
 
-const chaveDoLayout = (usuarioId: string) => `treinos:${usuarioId}:layout-do-cartao`;
+/** Os da imagem do cardio, fora da lista acima: os de força não mudam e a escolha destes não é lembrada. */
+export const LAYOUTS_DO_CARDIO = [
+  { id: 'cardio', rotulo: 'Cardio' },
+  { id: 'hoje', rotulo: 'Hoje teve' },
+] as const;
+
+export type LayoutDoCardio = (typeof LAYOUTS_DO_CARDIO)[number]['id'];
+export type LayoutDaImagem = LayoutDoCartao | LayoutDoCardio;
+
+/** `null` = o layout pode ser usado. `cardio` é o `imagemDoCardio`; `hoje`, as `linhasDoHoje`. */
+export function motivoSemLayoutDeCardio(layout: LayoutDoCardio, tem: { cardio: object | null; hoje: readonly unknown[] }): string | null {
+  if (layout === 'cardio') return tem.cardio ? null : 'Precisa de um cardio registrado';
+  return tem.hoje.length ? null : 'Precisa de um treino ou cardio feito';
+}
+
+/** O fundo transparente existe só nos layouts do cardio (D13). */
+export const fundosDoLayout = (layout: LayoutDaImagem, comFoto: boolean): FundoDoCartao[] =>
+  fundosDisponiveis(comFoto, LAYOUTS_DO_CARDIO.some((l) => l.id === layout));
+
+const chaveDoLayout =(usuarioId: string) => `treinos:${usuarioId}:layout-do-cartao`;
 
 /** Último layout usado neste aparelho; sem valor, valor desconhecido ou erro = clássico. Nunca lança. */
 export async function lerLayoutDoCartao(usuarioId: string): Promise<LayoutDoCartao> {

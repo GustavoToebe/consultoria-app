@@ -17,6 +17,18 @@ import { fundoPintado, superficiePintada } from '../../ui/superficiePintada';
 import { Texto } from '../../ui/Texto';
 import { vibrar } from '../../ui/vibrar';
 
+/** O timer guardado fora do cartão (`useAcoesDoCardio`). */
+export interface ControleDoTimer {
+  timer: TimerDoBloco | null;
+  /** Começar pode perguntar antes (já há outro cardio em andamento). */
+  aoIniciar: () => void;
+  aoMudar: (timer: TimerDoBloco) => void;
+  /** "Parar timer": descarta, com confirmação. */
+  aoParar: () => void;
+  /** A última fase acabou: o timer vem parado no instante do fim. */
+  aoChegarAoFim: (timer: TimerDoBloco) => void;
+}
+
 /** Relógio de parede lido nos toques e no intervalo (fora da renderização). */
 const instante = () => Date.now();
 
@@ -29,9 +41,10 @@ const instante = () => Date.now();
  * O relógio é o de parede (`dominio/cardio.relogioDoTimer`); o `setInterval` de 250 ms e o `AppState` só redesenham, como
  * na barra de descanso, então a aba em segundo plano não atrasa nada. A tela acesa é da rota do exercício (`useTelaAcesa`,
  * etiqueta única): chamar de novo aqui soltaria a trava da rota ao parar o timer. A vibração e o anúncio do leitor de tela
- * acontecem só na troca de fase, nunca a cada segundo. O estado é do cartão: sair da tela do exercício descarta o timer.
+ * acontecem só na troca de fase, nunca a cada segundo. Com `controle` o timer é o cronômetro guardado no aparelho (sair da
+ * tela não o perde, e o fim entrega o tempo parado para o resumo); sem ele (prévia do treinador) o estado é do cartão.
  */
-export function TimerDoIntervalado({ cardio, numero, feita, aoTerminar, aoMudarEmCurso }: {
+export function TimerDoIntervalado({ cardio, numero, feita, aoTerminar, aoMudarEmCurso, controle }: {
   cardio: Cardio;
   /** Número do bloco, para os nomes acessíveis. */
   numero: number;
@@ -40,10 +53,13 @@ export function TimerDoIntervalado({ cardio, numero, feita, aoTerminar, aoMudarE
   aoTerminar: () => void;
   /** Avisa quando o timer começa e quando acaba: o cartão da sanfona não recolhe (e não desmonta o timer) enquanto ele corre. */
   aoMudarEmCurso?: (emCurso: boolean) => void;
+  controle?: ControleDoTimer;
 }) {
   const { cores, variante } = useTema();
   const emPrevia = useEmPrevia();
-  const [timer, setTimer] = useState<TimerDoBloco | null>(null);
+  const [local, setLocal] = useState<TimerDoBloco | null>(null);
+  const timer = controle ? controle.timer : local;
+  const setTimer = (novo: TimerDoBloco) => (controle ? controle.aoMudar(novo) : setLocal(novo));
   const emCurso = timer !== null;
   useEffect(() => {
     aoMudarEmCurso?.(emCurso);
@@ -53,9 +69,9 @@ export function TimerDoIntervalado({ cardio, numero, feita, aoTerminar, aoMudarE
   const faseAnunciada = useRef(-1);
   const principal = useRef<View>(null);
   // O que o intervalo lê na hora de terminar, sempre o da última renderização.
-  const atual = useRef({ feita, emPrevia, aoTerminar });
+  const atual = useRef({ feita, emPrevia, aoTerminar, controle });
   useEffect(() => {
-    atual.current = { feita, emPrevia, aoTerminar };
+    atual.current = { feita, emPrevia, aoTerminar, controle };
   });
 
   const anunciar = (texto: string) => {
@@ -63,8 +79,9 @@ export function TimerDoIntervalado({ cardio, numero, feita, aoTerminar, aoMudarE
     // No iOS a região viva não é lida; no Android e na web, sim (anunciar nos dois repetiria).
     if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(texto);
   };
-  const terminar = () => {
-    setTimer(null);
+  const terminar = (t: TimerDoBloco) => {
+    if (atual.current.controle) atual.current.controle.aoChegarAoFim(pausarTimer(t, instante()));
+    else setLocal(null);
     faseAnunciada.current = -1;
     vibrar.sucesso();
     anunciar(`Bloco ${numero} concluído`);
@@ -84,7 +101,7 @@ export function TimerDoIntervalado({ cardio, numero, feita, aoTerminar, aoMudarE
       const r = relogioDoTimer(timer, fases, t);
       if (r.terminado) {
         acabou = true;
-        return terminar();
+        return terminar(timer);
       }
       if (r.indice !== faseAnunciada.current) {
         // Voltando do segundo plano depois de várias fases, vibra e anuncia uma vez só, a fase de agora.
@@ -110,6 +127,7 @@ export function TimerDoIntervalado({ cardio, numero, feita, aoTerminar, aoMudarE
   const pintada = superficiePintada(cores.informacao, cores.superficie, variante, cores);
 
   const iniciar = () => {
+    if (controle) return controle.aoIniciar();
     const t = instante();
     faseAnunciada.current = 0;
     setTimer(iniciarTimer(t));
@@ -135,7 +153,7 @@ export function TimerDoIntervalado({ cardio, numero, feita, aoTerminar, aoMudarE
     const novo = pularFase(timer, fases, t);
     const r = relogioDoTimer(novo, fases, t);
     if (r.terminado) {
-      terminar();
+      terminar(novo);
       principal.current?.focus();
       return;
     }
@@ -145,7 +163,8 @@ export function TimerDoIntervalado({ cardio, numero, feita, aoTerminar, aoMudarE
     if (r.fase) anunciar(anuncioDaFase(r.fase, cardio));
   };
   const parar = () => {
-    setTimer(null);
+    if (controle) return controle.aoParar();
+    setLocal(null);
     faseAnunciada.current = -1;
     anunciar('Timer parado');
     // O "Parar timer" some ao parar: o foco volta ao botão que fica ("Iniciar timer").

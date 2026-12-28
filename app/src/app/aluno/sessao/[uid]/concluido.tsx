@@ -1,23 +1,20 @@
 import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft, Camera, CircleFadingPlus, Copy, Crop, Download, ImagePlus, Medal, Settings, Share2, ShieldCheck, Smartphone, Trash2, Users, X } from 'lucide-react-native';
+import { ArrowLeft, Copy, Medal, ShieldCheck, Smartphone, Users, X } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { Linking, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type Svg from 'react-native-svg';
 
 import { ErroApi } from '../../../../api/cliente';
 import { useDescansoCorrendo } from '../../../../aluno/BarraDescanso';
 import { CartaoDoTreino, inicioDosTextosNaFoto, type DadosDoCartao } from '../../../../aluno/CartaoDoTreino';
-import { aparelhoComCamera } from '../../../../aluno/cartao/aparelhoComCamera';
-import { CarrosselDoCartao } from '../../../../aluno/cartao/CarrosselDoCartao';
+import { CompartilharCartao } from '../../../../aluno/cartao/CompartilharCartao';
 import { EscolhaDeLayout } from '../../../../aluno/cartao/EscolhaDeLayout';
 import { SeloSincronizacao } from '../../../../aluno/SeloSincronizacao';
 import { textoDoErroDoCartao } from '../../../../aluno/cartao/erroDoCartao';
-import { exportarCartao, modosDeSaida, pngDoCartao, SALVE_PELO_COMPARTILHAR, SEM_PERMISSAO_DA_GALERIA, type ModoDeSaida } from '../../../../aluno/cartao/exportarCartao';
+import { pngDoCartao } from '../../../../aluno/cartao/exportarCartao';
 import { fotoDoCartao } from '../../../../aluno/cartao/fotoDoCartao';
 import { useFotoNoCartao } from '../../../../aluno/cartao/useFotoNoCartao';
-import { FolhaAjustarFoto } from '../../../../aluno/atualizacao/fotos/FolhaAjustarFoto';
-import { MENSAGEM_SEM_CAMERA, type OrigemDaFoto } from '../../../../aluno/atualizacao/fotos/prepararFoto';
 import { EmojiDaComemoracao } from '../../../../aluno/comemoracao/EmojiDaComemoracao';
 import { Celebracao } from '../../../../aluno/conquistas/Celebracao';
 import { TelaDoAluno } from '../../../../aluno/TelaDoAluno';
@@ -36,7 +33,6 @@ import {
   PRIVACIDADE_DO_CARTAO,
   nomeDoArquivoDoCartao,
   recordesPorExercicio,
-  ROTULO_DA_PROPORCAO,
   subtituloDoCartao,
   textoParaCopiar,
   tituloDoCartao,
@@ -49,6 +45,7 @@ import { seloDaConclusao, textoDaDuracao } from '../../../../dominio/conclusaoNa
 import { dataParaTela } from '../../../../dominio/formatos';
 import {
   guardarLayoutDoCartao,
+  LAYOUTS_DO_CARTAO,
   lerLayoutDoCartao,
   linhaDoTreino,
   melhoresSeries,
@@ -72,32 +69,20 @@ import { textoDoErro } from '../../../../ui/erros';
 import { Botao } from '../../../../ui/Botao';
 import { Cabecalho } from '../../../../ui/Cabecalho';
 import { Cartao } from '../../../../ui/Cartao';
-import { Escolha } from '../../../../ui/Escolha';
 import { Esqueleto } from '../../../../ui/Esqueleto';
-import { Alerta, Vazio } from '../../../../ui/Estados';
-import { comIcones, ListaComIcones } from '../../../../ui/ListaComIcones';
+import { Vazio } from '../../../../ui/Estados';
+import { comIcones } from '../../../../ui/ListaComIcones';
 import { useDestaques } from '../../../../ui/NumeroDeDestaque';
 import { Selo } from '../../../../ui/Selo';
 import { Texto } from '../../../../ui/Texto';
 import { useUnidadeDeCarga } from '../../../../ui/unidadeDeCargaEmUso';
 import { useCarregar } from '../../../../ui/useCarregar';
 
-/** Largura máxima da prévia por proporção (a altura da 9:16 fica perto de 530 px). */
-const PREVIA_MAXIMA: Record<Proporcao, number> = { '9:16': 300, '4:5': 340 };
-/** Os dois botões do carrossel (44) e os vãos ao lado da prévia. */
-const LADOS_DO_CARROSSEL = 2 * 44 + 2 * espaco(1);
 const INICIO = '/aluno';
 /** A partir desta largura do corpo, comemoração à esquerda e cartão à direita. */
 const LARGURA_DAS_COLUNAS = 960;
 const PRIVACIDADE = comIcones(PRIVACIDADE_DO_CARTAO, [ShieldCheck, Smartphone]);
 const SEM_CONEXAO = 'Sem conexão: a comunidade precisa de internet.';
-/** Vão entre as duas colunas das grades de botões (o mesmo do `LinhaDeAcoes`). */
-const VAO_DA_GRADE = espaco(1);
-/** O rótulo mais longo da grade ("Publicar na comunidade") em 15 px semi, com o ícone e o vão dele: ~210 px de conteúdo. */
-const CONTEUDO_DO_MAIOR_ROTULO = 210;
-/** Duas linhas de rótulo no botão: a altura que toda a grade assume quando uma célula quebra (todas iguais, 21/12). */
-const ALTURA_DE_DUAS_LINHAS = 64;
-
 /**
  * "Mandou bem!" (Engajamento 0.4, refeito em 30/11/2026 com a D10; 21/12: selo único, "Fechar" no cabeçalho e as grades de
  * botões): abre depois de "Salvar treino" e pelo "Ver resumo" do treino concluído. 🎉, o número do treino, um selo só
@@ -121,10 +106,8 @@ export default function TreinoConcluido() {
   const usuarioId = usuario?.id ?? null;
   const layoutLembrado = useCarregar(usuarioId, lerLayoutDoCartao);
   const [proporcao, setProporcao] = useState<Proporcao>('9:16');
-  const [disponivel, setDisponivel] = useState(PREVIA_MAXIMA['9:16']);
   const [larguraDoCorpo, setLarguraDoCorpo] = useState(0);
-  const [larguraDoCartao, setLarguraDoCartao] = useState(0);
-  const [saindo, setSaindo] = useState<ModoDeSaida | 'copiar' | 'publicar' | null>(null);
+  const [saindo, setSaindo] = useState<'copiar' | 'publicar' | null>(null);
   const marca = aluno.pacote?.pacote.marca ?? null;
   const logo = useCarregar(marca?.logoUrl ?? null, () => logoComoDataUri(marca));
   const { sessao, data, hoje } = dia;
@@ -207,22 +190,6 @@ export default function TreinoConcluido() {
     setLayoutEscolhido(l);
     if (usuarioId) void guardarLayoutDoCartao(usuarioId, l);
   };
-  const largura = Math.min(PREVIA_MAXIMA[proporcao], disponivel);
-  const modos = modosDeSaida();
-
-  const sair = async (modo: ModoDeSaida) => {
-    setSaindo(modo);
-    try {
-      const feito = await exportarCartao(svg.current, nomeDoArquivoDoCartao(data, proporcao), modo, dimensoesDoCartao(proporcao));
-      // O desvio do Android antigo só informa: a pessoa pode ter fechado o compartilhar sem salvar.
-      if (feito) avisar(feito, feito === SALVE_PELO_COMPARTILHAR ? 'neutro' : 'sucesso');
-    } catch (erro) {
-      const texto = textoDoErroDoCartao(erro);
-      avisar(texto, 'perigo', texto === SEM_PERMISSAO_DA_GALERIA ? { rotulo: 'Abrir ajustes', aoTocar: () => void Linking.openSettings() } : undefined);
-    } finally {
-      setSaindo(null);
-    }
-  };
   const copiar = async () => {
     setSaindo('copiar');
     try {
@@ -259,30 +226,7 @@ export default function TreinoConcluido() {
       params: { publicar: 'RESULTADO', treino, texto: textoDoResultado({ treino: nome, resultado: conclusao.resultado ?? null, recordes: recordes.length }) },
     });
   };
-  // Pôr a foto leva direto ao cartão com ela; "Ajustar" a partir de um fundo sem foto também.
-  const porFoto = async (origem: OrigemDaFoto) => {
-    if (await fotoNoCartao.escolher(origem)) setFundoEscolhido('foto');
-  };
-  const quadro = dimensoesDoCartao(proporcao);
-  const medir = (e: LayoutChangeEvent) => {
-    const w = Math.floor(e.nativeEvent.layout.width);
-    setLarguraDoCartao(w);
-    setDisponivel(Math.max(160, w - LADOS_DO_CARROSSEL));
-  };
   const fechar = () => router.replace(INICIO);
-  // Uma altura para a grade inteira: se a célula não comporta o rótulo mais longo numa linha, todas ganham duas.
-  const celula = (larguraDoCartao - VAO_DA_GRADE) / 2;
-  const alturaDaGrade = larguraDoCartao > 0 && celula - 2 * espaco(2) < CONTEUDO_DO_MAIOR_ROTULO ? ALTURA_DE_DUAS_LINHAS : undefined;
-  const naGrade = [estilos.celula, alturaDaGrade ? { minHeight: alturaDaGrade } : null];
-  const comCamera = aparelhoComCamera();
-  const nomeDaFoto = dados.foto ? 'Trocar foto' : 'Usar minha foto';
-  const comCompartilhar = modos.includes('stories');
-  const baixar = (principal: boolean) => (
-    <Botao rotulo="Baixar imagem" tipo={principal ? 'primario' : 'secundario'} Icone={Download} cheio={principal} carregando={saindo === 'baixar'}
-      style={principal ? undefined : naGrade} aoTocar={() => void sair('baixar')} />
-  );
-  const botaoCopiar = <Botao rotulo="Copiar texto" tipo="secundario" Icone={Copy} carregando={saindo === 'copiar'} style={naGrade} aoTocar={() => void copiar()} />;
-  const ocupado = !!fotoNoCartao.ocupado;
 
   const comemoracao = (
     <Cartao>
@@ -318,91 +262,28 @@ export default function TreinoConcluido() {
     </Cartao>
   ) : null;
   const compartilhar = (
-    <Cartao titulo="Compartilhar">
-      <View onLayout={medir} style={estilos.previa}>
-        <CarrosselDoCartao fundos={fundos} atual={fundo} aoMudar={setFundoEscolhido}>
-          <CartaoDoTreino ref={svg} dados={dados} layout={layout} fundo={fundo} proporcao={proporcao} largura={largura} />
-        </CarrosselDoCartao>
-      </View>
-      <EscolhaDeLayout atual={layout} aoMudar={escolherLayout} dados={dados} />
-      <Escolha
-        rotulo="Formato"
-        opcoes={(['9:16', '4:5'] as const).map((p) => ({ valor: p, rotulo: ROTULO_DA_PROPORCAO[p] }))}
-        valor={proporcao}
-        aoMudar={setProporcao}
-        segmentosIguais
-      />
-      {/* A foto (21/12): duas colunas iguais, o mesmo destaque; com foto escolhida aqui, "Trocar" e "Remover" no lugar.
-          Rótulo de uma palavra (22/12): "Usar minha foto" quebrava em duas linhas na meia largura do celular; o nome inteiro fica no leitor de tela. */}
-      <View style={estilos.linhaDeDois}>
-        {fotoNoCartao.escolhidaAqui ? (
-          <>
-            <Botao rotulo="Trocar" rotuloAcessivel="Trocar foto" tipo="acao" Icone={ImagePlus} carregando={fotoNoCartao.ocupado === 'galeria'} desabilitado={ocupado}
-              style={estilos.celula} aoTocar={() => void porFoto('galeria')} />
-            <Botao rotulo="Remover" rotuloAcessivel="Remover foto" tipo="secundario" Icone={Trash2} desabilitado={ocupado} style={estilos.celula} aoTocar={fotoNoCartao.remover} />
-          </>
-        ) : (
-          <>
-            <Botao rotulo={comCamera ? 'Galeria' : nomeDaFoto} rotuloAcessivel={nomeDaFoto} tipo="acao" Icone={ImagePlus} carregando={fotoNoCartao.ocupado === 'galeria'}
-              desabilitado={ocupado} style={estilos.celula} aoTocar={() => void porFoto('galeria')} />
-            {/* No navegador do celular também: em parte dos Android a galeria não oferece a câmera. */}
-            {comCamera ? (
-              <Botao rotulo="Câmera" rotuloAcessivel="Tirar foto para o cartão" tipo="acao" Icone={Camera} carregando={fotoNoCartao.ocupado === 'camera'}
-                desabilitado={ocupado} style={estilos.celula} aoTocar={() => void porFoto('camera')} />
-            ) : null}
-          </>
-        )}
-      </View>
-      {fotoNoCartao.semCamera ? (
-        <Alerta tom="atencao" texto={MENSAGEM_SEM_CAMERA}>
-          <Botao rotulo="Abrir configurações" tipo="secundario" Icone={Settings} aoTocar={() => void Linking.openSettings()} />
-        </Alerta>
-      ) : null}
-      {dados.foto ? (
-        <Botao rotulo="Ajustar foto" rotuloAcessivel="Ajustar a foto do cartão" tipo="secundario" Icone={Crop} cheio desabilitado={ocupado} aoTocar={fotoNoCartao.ajustar} />
-      ) : null}
-      {/* shortcut: sem App ID da Meta, Stories abre o compartilhamento do sistema (exportarCartao); trocar quando houver o App ID. */}
-      {/* Sem compartilhar (PC), o "Baixar imagem" vira o principal e a grade fica com Copiar e Publicar: nenhuma célula vazia. */}
-      {comCompartilhar ? (
-        <Botao rotulo="Compartilhar nos Stories" Icone={CircleFadingPlus} cheio carregando={saindo === 'stories'} aoTocar={() => void sair('stories')} />
-      ) : baixar(true)}
-      <View style={estilos.grade}>
-        {comCompartilhar ? (
-          <View style={estilos.linhaDeDois}>
-            {baixar(false)}
-            {botaoCopiar}
-          </View>
-        ) : null}
-        <View style={estilos.linhaDeDois}>
-          {comCompartilhar ? null : botaoCopiar}
-          {/* C11: abre a publicação RESULTADO com o texto pronto e editável e o cartão anexado (item 7); nada é publicado daqui. */}
-          <Botao rotulo="Publicar na comunidade" tipo="secundario" Icone={Users} desabilitado={!aluno.online} carregando={saindo === 'publicar'}
-            style={naGrade} aoTocar={() => void publicarNaComunidade()} />
-          {comCompartilhar ? (
-            <Botao rotulo="Mais opções" rotuloAcessivel="Mais opções de compartilhar" tipo="secundario" Icone={Share2}
-              carregando={saindo === 'compartilhar'} style={naGrade} aoTocar={() => void sair('compartilhar')} />
-          ) : null}
-        </View>
-        {/* O motivo fica fora da célula para as células manterem a mesma altura. */}
-        {!aluno.online ? <Texto variante="pequeno">{SEM_CONEXAO}</Texto> : null}
-      </View>
-      <ListaComIcones itens={PRIVACIDADE} compacta />
-      <FolhaAjustarFoto
-        emAndamento={fotoNoCartao.emAjuste}
-        rotulo="cartão do treino"
-        ocupado={fotoNoCartao.ocupado === 'ajuste'}
-        erro={fotoNoCartao.erro}
-        quadroFixo={quadro}
-        inicioDosTextos={inicioDosTextosNaFoto(dados, layout, proporcao)}
-        aoUsar={(tamanho, enquadramento, cobertura) => {
-          void fotoNoCartao.usar(tamanho, enquadramento, cobertura, quadro).then((mudou) => {
-            if (mudou) setFundoEscolhido('foto');
-          });
-        }}
-        aoTrocar={() => undefined}
-        aoFechar={fotoNoCartao.fecharAjuste}
-      />
-    </Cartao>
+    <CompartilharCartao
+      svg={svg}
+      desenho={(largura) => <CartaoDoTreino ref={svg} dados={dados} layout={layout} fundo={fundo} proporcao={proporcao} largura={largura} />}
+      layouts={<EscolhaDeLayout atual={layout} aoMudar={escolherLayout} opcoes={LAYOUTS_DO_CARTAO} motivo={(l) => motivoSemLayout(l, dados)} />}
+      fundos={fundos}
+      fundo={fundo}
+      aoMudarFundo={setFundoEscolhido}
+      proporcao={proporcao}
+      aoMudarProporcao={setProporcao}
+      foto={fotoNoCartao}
+      inicioDosTextos={inicioDosTextosNaFoto(dados, layout, proporcao)}
+      nomeDoArquivo={nomeDoArquivoDoCartao(data, proporcao)}
+      rotulo="cartão do treino"
+      extras={[
+        { rotulo: 'Copiar texto', Icone: Copy, carregando: saindo === 'copiar', aoTocar: () => void copiar() },
+        // C11: abre a publicação RESULTADO com o texto pronto e editável e o cartão anexado (item 7); nada é publicado daqui.
+        { rotulo: 'Publicar na comunidade', Icone: Users, desabilitado: !aluno.online, carregando: saindo === 'publicar', aoTocar: () => void publicarNaComunidade() },
+      ]}
+      // O motivo fica fora da célula para as células manterem a mesma altura.
+      aviso={aluno.online ? null : SEM_CONEXAO}
+      notas={PRIVACIDADE}
+    />
   );
   // Duas colunas quando cabem o cartão (520) e a comemoração ao lado; senão, uma coluna. "Fechar" fica sempre no cabeçalho
   // (21/12: saiu o "✓ Concluído", que parecia estado e não ação).
@@ -447,11 +328,6 @@ const estilos = StyleSheet.create({
   valor: { fontFamily: fontes.semi, fontSize: 24, lineHeight: 30 },
   linhaDoRecorde: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1) },
   recorde: { flex: 1, minWidth: 0, fontFamily: fontes.semi },
-  previa: { width: '100%' },
-  grade: { gap: VAO_DA_GRADE },
-  linhaDeDois: { flexDirection: 'row', gap: VAO_DA_GRADE },
-  // Colunas iguais: a base 0 divide a linha ao meio, qualquer que seja o rótulo; o `stretch` dá a mesma altura na linha.
-  celula: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, alignSelf: 'stretch' },
   pilha: { gap: espaco(3) },
   colunas: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(3) },
   colunaPrincipal: { flex: 1, minWidth: 0, gap: espaco(3) },

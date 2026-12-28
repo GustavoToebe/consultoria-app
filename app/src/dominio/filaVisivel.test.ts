@@ -59,3 +59,11 @@ describe('filaVisivel com as notas dos exercícios', () => {
     expect(filaVisivel([], [], [], false, [], [nota('LOCAL')]).pendentes).toBe(0);
   });
 });
+
+describe('filaVisivel com o cardio', () => {
+  it('o cardio LOCAL é pendência, com a chave ligada ou desligada', () => {
+    const cardios = [marca('LOCAL'), marca('ENVIADO'), marca('FALHOU')];
+    expect(filaVisivel([], [], [], true, [], [], cardios).pendentes).toBe(1);
+    expect(filaVisivel([], [], [], false, [], [], cardios).pendentes).toBe(1);
+  });
+});

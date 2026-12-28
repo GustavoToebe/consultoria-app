@@ -261,14 +261,15 @@ export const previaParaOAluno = (blocos: readonly Cardio[]): string[] => blocos.
 /**
  * Timer do intervalado, só no aparelho (sem registro na API). Guarda o instante de início no relógio de parede, como o
  * descanso (`dominio/descanso`): a aba em segundo plano ou o aparelho travado não atrasam a contagem. Pausar congela o
- * instante; retomar empurra o início pelo tempo parado; pular adianta o início pelo que faltava da fase.
+ * instante; retomar empurra o início pelo tempo parado; pular adianta o início pelo que faltava da fase e soma isso em
+ * `puladoMs`, que não conta como tempo feito. O cronômetro do contínuo usa o mesmo estado, sem fases.
  */
-export interface TimerDoBloco { inicioEm: number; pausadoEm: number | null }
+export interface TimerDoBloco { inicioEm: number; pausadoEm: number | null; puladoMs?: number }
 
 export const iniciarTimer = (agora: number): TimerDoBloco => ({ inicioEm: agora, pausadoEm: null });
 export const pausarTimer = (t: TimerDoBloco, agora: number): TimerDoBloco => (t.pausadoEm != null ? t : { ...t, pausadoEm: agora });
 export const retomarTimer = (t: TimerDoBloco, agora: number): TimerDoBloco =>
-  t.pausadoEm == null ? t : { inicioEm: t.inicioEm + (agora - t.pausadoEm), pausadoEm: null };
+  t.pausadoEm == null ? t : { ...t, inicioEm: t.inicioEm + (agora - t.pausadoEm), pausadoEm: null };
 
 export interface RelogioDoTimer {
   /** Posição da fase em `fasesDoBloco`; igual ao número de fases quando acabou. */
@@ -305,7 +306,17 @@ export function relogioDoTimer(t: TimerDoBloco, fases: readonly Fase[], agora: n
 /** Vai direto ao começo da próxima fase (pausado continua pausado); depois da última, o timer acaba. */
 export function pularFase(t: TimerDoBloco, fases: readonly Fase[], agora: number): TimerDoBloco {
   const r = relogioDoTimer(t, fases, agora);
-  return r.terminado ? t : { ...t, inicioEm: t.inicioEm - r.restanteMs };
+  return r.terminado ? t : { ...t, inicioEm: t.inicioEm - r.restanteMs, puladoMs: (t.puladoMs ?? 0) + r.restanteMs };
+}
+
+/**
+ * Segundos inteiros que o aluno fez: o decorrido sem as pausas, menos o pulado. Com `fases` (intervalado) o decorrido
+ * para no fim da última, antes de tirar o pulado: o timer esquecido aberto não devolve o que foi pulado.
+ */
+export function segundosFeitos(t: TimerDoBloco, agora: number, fases?: readonly Fase[]): number {
+  const total = fases ? fases.reduce((soma, f) => soma + f.segundos * 1000, 0) : Infinity;
+  const decorrido = Math.min(Math.max(0, (t.pausadoEm ?? agora) - t.inicioEm), total);
+  return Math.floor(Math.max(0, decorrido - (t.puladoMs ?? 0)) / 1000);
 }
 
 const NOMES_DAS_FASES: Record<FaseDoIntervalado, string> = { AQUECIMENTO: 'Aquecimento', ESTIMULO: 'Tiro', RECUPERACAO: 'Recuperação', DESAQUECIMENTO: 'Desaquecimento' };

@@ -12,9 +12,13 @@ import { fabricaNode, type FabricaDeTeste } from './bancoNode.apoioTeste';
 import { CHAVE_FILAS_RETIDAS, registrarFilaRetida, varrerFilasRetidas } from './filasRetidas';
 import { prepararEsquema, VERSAO_ESQUEMA } from './banco';
 import { chaveDoDescarteDoTreino } from '../dominio/treinoEmAndamento';
-import { chaveDoInicioDoTreino, chaveDoRascunhoDaAtualizacao, DIAS_FILA_RETIDA, lerRascunhoDaOcorrencia, RepositorioChaveValor, type DadosMobilidade, type DadosRegistro, type DadosSessaoConcluida, type RepositorioLocal } from './repositorioLocal';
+import { BATIMENTO_E_CALORIAS_LIBERADOS } from '../dominio/registroDeCardio';
+import { iniciarTimer, pausarTimer, retomarTimer, segundosFeitos } from '../dominio/cardio';
+import type { RegistroCardio } from '../api/tipos';
+import { cardiosLidosDoServidor, cardiosParaDescartar, cardiosParaMoverParaHoje, fundirCardios, serieDoCardio } from './cardiosDoServidor';
+import { chaveDoInicioDoTreino, chaveDoRascunhoDaAtualizacao, DIAS_FILA_RETIDA, lerRascunhoDaOcorrencia, RepositorioChaveValor, type DadosCardio, type DadosMobilidade, type DadosRegistro, type DadosSessaoConcluida, type RepositorioLocal } from './repositorioLocal';
 import { RepositorioSqlite } from './repositorioSqlite';
-import { MOTIVO_MARCACAO_RECUSADA, MOTIVO_MOBILIDADE_FORA_DO_PLANO, Sincronizador } from './sincronizacao';
+import { MOTIVO_CARDIO_RECUSADO, MOTIVO_MARCACAO_RECUSADA, MOTIVO_MOBILIDADE_FORA_DO_PLANO, Sincronizador } from './sincronizacao';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   // O mock oficial só existe em CommonJS (fábrica do jest.mock não aceita import).
@@ -1368,7 +1372,7 @@ describe('mobilidade no SQLite do celular', () => {
     const marcado = await repo.registrarMobilidade(item('i1'));
     expect((await repo.listarMobilidade()).map((r) => r.id)).toEqual([marcado.id]);
     expect((await antigo.primeiro<{ user_version: number }>('pragma user_version'))?.user_version).toBe(VERSAO_ESQUEMA);
-    expect(VERSAO_ESQUEMA).toBe(13);
+    expect(VERSAO_ESQUEMA).toBe(14);
   });
 
   it('esquema 8 antigo: a tabela da marcação por alimento é refeita e a área do aluno abre', async () => {
@@ -2632,5 +2636,227 @@ describe('marcação da dieta no SQLite', () => {
     const dia = await repo.registrarMarcacaoDoDia({ data: '2026-12-18', refeicoesMarcadas: [alimento('i1')], refeicoes: refeicoesDoDia });
     expect((await repo.listarMarcacoesDaDieta()).map((r) => r.id)).toEqual([dia.id]);
     expect((await antigo.primeiro<{ user_version: number }>('pragma user_version'))?.user_version).toBe(VERSAO_ESQUEMA);
+  });
+});
+
+// ---- Cardio (docs/planos/cardio-registro-e-imagem.md) ----
+
+const cardio = (extra: Partial<DadosCardio> = {}): DadosCardio => ({ data: '2026-10-07', tipo: 'ESTEIRA', duracaoSeg: 600, ...extra });
+const doPlano = (serieUid: string, extra: Partial<DadosCardio> = {}) =>
+  cardio({ planoVersaoId: 'v1', sessaoUid: 's1', exercicioUid: 'e1', serieUid, exercicioId: 'x1', ...extra });
+const doServidorCardio = (extra: Partial<RegistroCardio> = {}): RegistroCardio => ({
+  id: 'remoto', data: '2026-10-07', tipo: 'BIKE', duracaoSeg: 900, removido: false, alteradoNoAparelhoEm: '2026-10-07T23:00:00.000Z', ...extra,
+});
+const TREINO = { planoVersaoId: 'v1', sessaoUid: 's1', data: '2026-10-07' };
+
+describe.each(implementacoes)('cardio na fila de envio – %s', (_nome, criarAparelho) => {
+  let aparelho: Aparelho;
+  beforeEach(() => {
+    aparelho = criarAparelho();
+  });
+
+  const sincronizadorDoCardio = (repo: RepositorioLocal, enviar: (r: RegistroCardio[]) => Promise<LoteResponse>) =>
+    new Sincronizador(repo, aceitaTudo, aceitaTudoMobilidade, undefined, undefined, undefined, undefined, undefined, undefined, undefined, enviar);
+  const responde = (situacao: 'ACEITO' | 'RECUSADO', enviados: RegistroCardio[] = []) => async (lote: RegistroCardio[]): Promise<LoteResponse> => {
+    enviados.push(...lote);
+    return { resultados: lote.map((r) => ({ id: r.id, situacao, motivo: situacao === 'RECUSADO' ? 'Data fora do período aceito.' : null })) };
+  };
+
+  it('do plano é um por série e dia; avulsos podem ser vários no dia; persiste ao reabrir', async () => {
+    const repo = aparelho('u1');
+    const a = await repo.registrarCardio(doPlano('c1'));
+    const b = await repo.registrarCardio(doPlano('c1', { duracaoSeg: 700, distanciaM: 1500 }));
+    expect(b.id).toBe(a.id);
+    await repo.registrarCardio(doPlano('c2'));
+    const avulso = await repo.registrarCardio(cardio());
+    await repo.registrarCardio(cardio());
+    await repo.registrarCardio({ ...avulso, duracaoSeg: 601 });
+    await repo.fechar();
+    const lista = await aparelho('u1').listarCardios();
+    expect(lista).toHaveLength(4);
+    expect(lista.find((r) => r.id === a.id)).toMatchObject({ duracaoSeg: 700, distanciaM: 1500, situacao: 'LOCAL' });
+    expect(lista.find((r) => r.id === avulso.id)?.duracaoSeg).toBe(601);
+  });
+
+  it('batimento e calorias não são gravados nem enviados (D15)', async () => {
+    // Ao liberar a trava, o depósito e o envio precisam ganhar os dois campos.
+    expect(BATIMENTO_E_CALORIAS_LIBERADOS).toBe(false);
+    const repo = aparelho('u1');
+    const comSensiveis = { ...cardio({ esforco: 7 }), batimentoMedio: 150, calorias: 300 };
+    await repo.registrarCardio(comSensiveis);
+    const enviados: RegistroCardio[] = [];
+    await sincronizadorDoCardio(repo, responde('ACEITO', enviados)).sincronizar();
+    expect(enviados).toHaveLength(1);
+    expect(enviados[0]).toMatchObject({ esforco: 7 });
+    for (const r of [enviados[0], (await repo.listarCardios())[0]]) {
+      expect(r).not.toHaveProperty('batimentoMedio');
+      expect(r).not.toHaveProperty('calorias');
+    }
+  });
+
+  it('envia uma vez, o reenvio leva o mesmo id e o RECUSADO vira FALHOU até "tentar de novo"', async () => {
+    const repo = aparelho('u1');
+    const r = await repo.registrarCardio(doPlano('c1'));
+    const enviados: RegistroCardio[] = [];
+    await sincronizadorDoCardio(repo, responde('ACEITO', enviados)).sincronizar();
+    await sincronizadorDoCardio(repo, responde('ACEITO', enviados)).sincronizar();
+    expect(enviados).toHaveLength(1);
+    expect(enviados[0]).toMatchObject({ id: r.id, serieUid: 'c1', removido: false, alteradoNoAparelhoEm: r.alteradoEm });
+    await repo.registrarCardio(doPlano('c1', { duracaoSeg: 650 }));
+    await sincronizadorDoCardio(repo, responde('RECUSADO', enviados)).sincronizar();
+    expect(enviados[1].id).toBe(r.id);
+    expect((await repo.listarCardios())[0]).toMatchObject({ situacao: 'FALHOU', motivo: 'Data fora do período aceito.' });
+    expect(await repo.pendentesCardios()).toEqual([]);
+    expect(await repo.reenviarFalhas()).toBe(1);
+    expect(await repo.pendentesCardios()).toHaveLength(1);
+  });
+
+  it('mudança feita durante o envio continua na fila', async () => {
+    const repo = aparelho('u1');
+    await repo.registrarCardio(doPlano('c1'));
+    await sincronizadorDoCardio(repo, async (lote) => {
+      await repo.registrarCardio(doPlano('c1', { duracaoSeg: 800 }));
+      return responde('ACEITO')(lote);
+    }).sincronizar();
+    expect((await repo.listarCardios())[0]).toMatchObject({ duracaoSeg: 800, situacao: 'LOCAL' });
+    expect(await repo.pendentesCardios()).toHaveLength(1);
+  });
+
+  it.each([404, 405, 501, 503])('rota ainda inexistente (%i): fica LOCAL, sem erro', async (status) => {
+    const repo = aparelho('u1');
+    await repo.registrarCardio(cardio());
+    const r = await sincronizadorDoCardio(repo, async () => { throw new ErroApi(status, 'X', 'x'); }).sincronizar();
+    expect(r.tipo).toBe('ok');
+    expect(await repo.pendentesCardios()).toHaveLength(1);
+  });
+
+  it('403 marca FALHOU com texto neutro; a trava do contrato e o 500 deixam LOCAL', async () => {
+    const repo = aparelho('u1');
+    await repo.registrarCardio(cardio());
+    for (const erro of [new ErroApi(403, 'CONTRATO_PENDENTE', 'x'), new ErroApi(500, 'X', 'x')]) {
+      const r = await sincronizadorDoCardio(repo, async () => { throw erro; }).sincronizar();
+      expect(r.tipo).toBe('semConexao');
+      expect(await repo.pendentesCardios()).toHaveLength(1);
+    }
+    await sincronizadorDoCardio(repo, async () => { throw new ErroApi(403, 'ACESSO_NEGADO', 'x'); }).sincronizar();
+    expect((await repo.listarCardios())[0]).toMatchObject({ situacao: 'FALHOU', motivo: MOTIVO_CARDIO_RECUSADO });
+  });
+
+  it('um 5xx do cardio não segura as séries (é o último depósito do ciclo)', async () => {
+    const repo = aparelho('u1');
+    await repo.registrar(serie('s1'));
+    await repo.registrarCardio(cardio());
+    await sincronizadorDoCardio(repo, async () => { throw new ErroApi(500, 'X', 'x'); }).sincronizar();
+    expect(await repo.pendentes()).toEqual([]);
+    expect(await repo.pendentesCardios()).toHaveLength(1);
+  });
+
+  it('salvar marca o ✓ na data da sessão, uma vez; avulso e removido não marcam', async () => {
+    const repo = aparelho('u1');
+    const dados = doPlano('c1', { data: '2026-10-06' });
+    const marca = serieDoCardio(dados, await repo.listar());
+    expect(marca).toMatchObject({ serieUid: 'c1', data: '2026-10-06', concluida: true, carga: null, repeticoes: null, trabalho: false });
+    await repo.registrar(marca!);
+    expect(serieDoCardio(dados, await repo.listar())).toBeNull();
+    expect(serieDoCardio(cardio(), [])).toBeNull();
+    expect(serieDoCardio({ ...dados, removido: true }, [])).toBeNull();
+  });
+
+  it('o do aparelho ganha do servidor e o removido esconde a cópia do servidor', async () => {
+    const repo = aparelho('u1');
+    const remotos = cardiosLidosDoServidor([
+      doServidorCardio(),
+      doServidorCardio({ id: 'outro-id', planoVersaoId: 'v1', sessaoUid: 's1', exercicioUid: 'e1', serieUid: 'c1' }),
+    ]);
+    await repo.registrarCardio(doPlano('c1'));
+    expect(fundirCardios(await repo.listarCardios(), remotos)).toHaveLength(2);
+    // Excluir o avulso que só o servidor tem: mesmo id e mudança mais nova que a dele, apesar do relógio atrasado daqui.
+    const removido = await repo.registrarCardio({ ...remotos[0], removido: true });
+    expect(removido.id).toBe('remoto');
+    expect(removido.alteradoEm > remotos[0].alteradoEm).toBe(true);
+    const vivos = fundirCardios(await repo.listarCardios(), remotos).filter((r) => !r.removido);
+    expect(vivos.map((r) => r.serieUid)).toEqual(['c1']);
+    expect(await repo.pendentesCardios()).toHaveLength(2);
+  });
+
+  it('mover para hoje grava um novo (id novo) e remove o antigo, sem sobrescrever o de hoje', async () => {
+    const repo = aparelho('u1');
+    const a = await repo.registrarCardio(doPlano('c1'));
+    await repo.registrarCardio(doPlano('c2'));
+    const deHoje = await repo.registrarCardio(doPlano('c2', { data: '2026-10-08', duracaoSeg: 999 }));
+    await repo.registrarCardio(cardio());
+    const mover = cardiosParaMoverParaHoje(fundirCardios(await repo.listarCardios(), []), TREINO, '2026-10-08');
+    for (const c of [...mover.novos, ...mover.removidos]) await repo.registrarCardio(c);
+    const lista = await repo.listarCardios();
+    const vivos = lista.filter((r) => !r.removido && r.serieUid);
+    expect(vivos.map((r) => [r.serieUid, r.data, r.duracaoSeg]).sort()).toEqual([['c1', '2026-10-08', 600], ['c2', '2026-10-08', 999]]);
+    expect(vivos.find((r) => r.serieUid === 'c1')?.id).not.toBe(a.id);
+    expect(vivos.find((r) => r.serieUid === 'c2')?.id).toBe(deHoje.id);
+    expect(lista.filter((r) => r.removido).map((r) => r.data)).toEqual(['2026-10-07', '2026-10-07']);
+  });
+
+  it('descartar o treino marca como removido o cardio da sessão (inclusive o do servidor), não o avulso', async () => {
+    const repo = aparelho('u1');
+    await repo.registrarCardio(doPlano('c1'));
+    await repo.registrarCardio(cardio());
+    const remotos = cardiosLidosDoServidor([doServidorCardio({ planoVersaoId: 'v1', sessaoUid: 's1', exercicioUid: 'e1', serieUid: 'c9' })]);
+    for (const c of cardiosParaDescartar(fundirCardios(await repo.listarCardios(), remotos), TREINO)) await repo.registrarCardio(c);
+    const lista = await repo.listarCardios();
+    expect(lista.filter((r) => r.removido).map((r) => r.serieUid).sort()).toEqual(['c1', 'c9']);
+    expect(lista.filter((r) => !r.removido)).toHaveLength(1);
+  });
+
+  it('cronômetro: pausa, app morto, reabre pelo relógio e mantém a data do começo na virada do dia', async () => {
+    const t0 = Date.parse('2026-10-07T23:59:00Z');
+    const repo = aparelho('u1');
+    expect(await repo.lerCardioEmAndamento()).toBeNull();
+    await repo.salvarCardioEmAndamento({ data: '2026-10-07', tipo: null, timer: pausarTimer(iniciarTimer(t0), t0 + 90_000) });
+    await repo.fechar();
+    const depois = aparelho('u1');
+    const lido = (await depois.lerCardioEmAndamento())!;
+    expect(lido.data).toBe('2026-10-07');
+    expect(segundosFeitos(lido.timer, t0 + DIA_MS)).toBe(90);
+    expect(segundosFeitos(retomarTimer(lido.timer, t0 + DIA_MS), t0 + DIA_MS + 10_000)).toBe(100);
+    await depois.salvarCardioEmAndamento(null);
+    expect(await depois.lerCardioEmAndamento()).toBeNull();
+  });
+
+  it('sessão recusada: fica só o cardio não enviado (o em andamento sai); ao voltar ele é enviado; vencida é apagada', async () => {
+    const repo = aparelho('u1');
+    const enviado = await repo.registrarCardio(cardio());
+    await repo.aplicarResultadosCardios([enviado], [{ id: enviado.id, situacao: 'ACEITO', motivo: null }]);
+    const fica = await repo.registrarCardio(cardio());
+    await repo.salvarCardioEmAndamento({ data: '2026-10-07', tipo: 'BIKE', timer: iniciarTimer(0) });
+    expect(await repo.reterSoAFila()).toBe(1);
+    const volta = aparelho('u1');
+    expect(await volta.descartarFilaRetidaVencida()).toBe('retida');
+    expect((await volta.listarCardios()).map((r) => r.id)).toEqual([fica.id]);
+    expect(await volta.lerCardioEmAndamento()).toBeNull();
+    const vencida = aparelho('u1', () => new Date(Date.parse('2027-01-01T00:00:00Z')));
+    expect(await vencida.descartarFilaRetidaVencida()).toBe('vencida');
+    expect(await vencida.listarCardios()).toEqual([]);
+  });
+
+  it('é de cada aluno e sai ao sair da conta', async () => {
+    const ana = aparelho('u1');
+    await ana.registrarCardio(cardio());
+    expect(await aparelho('u2').listarCardios()).toEqual([]);
+    await ana.apagarTudo();
+    expect(await aparelho('u1').listarCardios()).toEqual([]);
+  });
+});
+
+describe('cardio no SQLite', () => {
+  it('esquema 13 → 14: ganha a tabela e a fila que já existia continua', async () => {
+    const fabrica = fabricaNode();
+    const antigo = fabrica.banco('treinos-u13.db');
+    const repo = new RepositorioSqlite(fabrica, 'u13', novoId, agora);
+    await repo.registrar(serie('fila'));
+    await repo.fechar();
+    await antigo.executar('drop table registro_cardio; pragma user_version = 13;');
+    const reaberto = new RepositorioSqlite(fabrica, 'u13', novoId, agora);
+    await reaberto.registrarCardio(cardio());
+    expect(await reaberto.listarCardios()).toHaveLength(1);
+    expect(await reaberto.pendentes()).toHaveLength(1);
   });
 });

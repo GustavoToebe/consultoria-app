@@ -19,6 +19,8 @@ import {
   enviarNotasDeExercicio,
   notasDeExercicioDoAluno,
   ultimasNotasDoAluno,
+  enviarCardios,
+  cardiosDoAluno,
   enviarRegistros,
   enviarRegistrosMobilidade,
   historicoAluno,
@@ -44,6 +46,8 @@ import { inicioDaJanelaDeConclusao, inicioDoTreinoValido, validarConclusao, type
 import { MOTIVO_SEM_SERIES, sessaoSoGuia, treinoTemSerieMarcada } from '../dominio/conclusaoComSeries';
 import { todasAsSessoes } from '../dominio/semanasDoTreino';
 import { seriesParaDesmarcar } from '../dominio/descartarTreino';
+import { ehDoPlano, erroDaData, vinculoValido } from '../dominio/registroDeCardio';
+import { cardiosLidosDoServidor, cardiosParaDescartar, cardiosParaMoverParaHoje, fundirCardios, serieDoCardio } from './cardiosDoServidor';
 import { registrosParaMoverParaHoje } from '../dominio/moverTreinoParaHoje';
 import { chaveDoDescarteDoTreino } from '../dominio/treinoEmAndamento';
 import { validarMidia, type MidiaPendente, type TipoDeMidia } from '../dominio/midiaDoTreino';
@@ -64,7 +68,7 @@ import { aplicarRascunho, chaveDoRascunhoDaSerie, type MudancaDoRascunho, type R
 import { apagarMidiaLocal, conciliarMidiasLocais, guardarMidiaLocal } from './arquivoDeMidia';
 import { EnviadorDeMidias } from './enviadorDeMidias';
 import { enviarMidiaDoAparelho } from './enviarMidia';
-import { chaveDaSessaoConcluida, chaveDoInicioDoTreino, proximoInstante, type DadosAgua, type DadosMobilidade, type DadosRegistro, type MarcacaoDoDiaLocal, type PacoteSalvo, type PreferenciaDeAguaLocal, type PreferenciaDeMarcacaoLocal, type RegistroAguaLocal, type RegistroLocal, type RegistroMobilidadeLocal, type RegistroNotaLocal, type RegistroSessaoConcluidaLocal, type RepositorioLocal } from './repositorioLocal';
+import { chaveDaSessaoConcluida, chaveDoInicioDoTreino, proximoInstante, type DadosAgua, type DadosMobilidade, type DadosRegistro, type MarcacaoDoDiaLocal, type PacoteSalvo, type PreferenciaDeAguaLocal, type PreferenciaDeMarcacaoLocal, type RegistroAguaLocal, type RegistroLocal, type RegistroMobilidadeLocal, type RegistroNotaLocal, type RegistroSessaoConcluidaLocal, type RepositorioLocal, type CardioEmAndamento, type DadosCardio, type RegistroCardioLocal } from './repositorioLocal';
 import { ehContratoPendente } from '../dominio/travaDoContrato';
 import { erroDoPesoDaPlaca } from '../dominio/cargaEmPlacas';
 import { aposEnvio, corpoDoPendente, definirNoAparelho, fundirDoServidor, lerPlacasSalvas, placasDoExercicio as placasDe, RECUSAS_DEFINITIVAS, SEM_PLACAS, type MudancaDePlacas, type PlacasSalvas } from './placasDoAluno';
@@ -178,6 +182,19 @@ interface ValorAluno {
   escolhida: PlanoEscolhido | null;
   /** Escolher a pasta vigente volta ao pacote salvo; outra pasta precisa de conexão. */
   escolherPasta: (pasta: PastaDoAluno) => Promise<void>;
+  /** Cardios do aparelho mais os do servidor, sem os removidos (os tipos por exercício vêm em `pacote.pacote.tiposDeCardio`). */
+  cardios: RegistroCardioLocal[];
+  /** Só os gravados neste aparelho (a fila): o que o aviso de "Sair" conta. */
+  cardiosNoAparelho: RegistroCardioLocal[];
+  falhasDeCardio: RegistroCardioLocal[];
+  /**
+   * Cria, corrige ou remove (`removido: true`) um cardio; o do plano marca o ✓ da série na data dele (D14). Limites dos
+   * campos são da tela (`lerCampos`). Lança com a data fora do período ou o vínculo incompleto.
+   */
+  salvarCardio: (dados: DadosCardio) => Promise<RegistroCardioLocal>;
+  /** Cronômetro em andamento (um por vez), guardado no aparelho; a tela o limpa ao salvar ou descartar. */
+  cardioEmAndamento: CardioEmAndamento | null;
+  definirCardioEmAndamento: (emAndamento: CardioEmAndamento | null) => Promise<void>;
   /** Pacote salvo no aparelho (plano publicado, marca, últimas cargas). */
   pacote: PacoteSalvo | null;
   /** Mobilidade publicada vigente (última vista neste aparelho); nulo = o aluno não tem e a aba não aparece. */
@@ -439,6 +456,10 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
   const [midiasLocais, setMidiasLocais] = useState<MidiaPendente[]>([]);
   // A lista de mídia é relida a cada envio: só troca o estado quando algo mudou (evita redesenhar o app inteiro a cada ✓).
   const trocarMidias = useCallback((nova: MidiaPendente[]) => setMidiasLocais((antes) => (JSON.stringify(antes) === JSON.stringify(nova) ? antes : nova)), []);
+  const [cardiosLocais, setCardiosLocais] = useState<RegistroCardioLocal[]>([]);
+  const [cardiosRemotos, setCardiosRemotos] = useState<RegistroCardioLocal[]>([]);
+  const [cardioEmAndamento, setCardioEmAndamento] = useState<CardioEmAndamento | null>(null);
+
   // A chave lida por ref: ela pode virar `true` depois da abertura (o /eu chega com o perfil) sem refazer a abertura inteira.
   const retornoRef = useRef(false);
   // O Sincronizador lê a chave a cada ciclo (`ligada`); o 503 `RETORNO_INDISPONIVEL` em pleno envio a desliga na hora, sem
@@ -462,6 +483,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
         enviarPreferenciaDeMarcacao,
         enviarPreferenciaDeAgua,
         enviarAparelhosDoAluno,
+        enviarCardios,
       ),
     [repositorio],
   );
@@ -592,6 +614,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       repositorio.listarNotas().then(setNotasLocais),
       repositorio.listarMidias().then(setMidiasLocais),
       repositorio.lerAparelhos().then(setAparelhos),
+      repositorio.listarCardios().then(setCardiosLocais),
     ]).then(() => undefined),
     [repositorio],
   );
@@ -671,6 +694,17 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       const r = await marcacoesDaDietaDoAluno(somarDias(hoje, -60), hoje);
       setMarcacoesDoServidor(r.dias);
       setAtivaDoServidor(r.ativa);
+    } catch {
+      // Fica como está.
+    }
+  }, []);
+
+  // Cardios que o servidor já tem (60 dias, até hoje de Brasília): só leitura, em memória. Sem conexão, erro ou rota ainda
+  // inexistente, a tela segue com o aparelho.
+  const baixarCardios = useCallback(async () => {
+    try {
+      const hoje = hojeDoCiclo();
+      setCardiosRemotos(cardiosLidosDoServidor(await cardiosDoAluno(somarDias(hoje, -60), hoje)));
     } catch {
       // Fica como está.
     }
@@ -774,6 +808,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       await baixarMarcasDeMobilidade();
       await baixarAgua();
       await baixarMarcacoes();
+      await baixarCardios();
       await carregarSemanaDoServidor(hojeIso(), true, desdeDoPlano(novo.treino?.inicio ?? null));
     } catch (erro) {
       // A trava do contrato chegou antes do perfil: busca o /eu para a tela de assinar aparecer (sem esperar o `cliente`).
@@ -787,7 +822,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     await ultimas;
     await doServidor;
     await dosAparelhos;
-  }, [baixarAparelhos, repositorio, atualizarMarca, atualizarAtualizacao, baixarMobilidade, baixarDemonstracoes, baixarMarcasDeMobilidade, baixarAgua, baixarMarcacoes, baixarSessoesConcluidas, baixarUltimasNotas, baixarPlacas, carregarSemanaDoServidor, recarregarPerfil]);
+  }, [baixarAparelhos, repositorio, atualizarMarca, atualizarAtualizacao, baixarMobilidade, baixarDemonstracoes, baixarMarcasDeMobilidade, baixarAgua, baixarMarcacoes, baixarCardios, baixarSessoesConcluidas, baixarUltimasNotas, baixarPlacas, carregarSemanaDoServidor, recarregarPerfil]);
 
   const sincronizar = useCallback(async () => {
     if (espera.current) {
@@ -809,7 +844,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       if (r.tipo === 'ok') void enviarMidias();
     } else if (r.tipo === 'semConexao') {
       setEnvio('semConexao');
-      const [series, mobilidade, conclusoes, agua, notas, marcacoes, preferencia, preferenciaDeAgua, dosAparelhos] = await Promise.all([
+      const [series, mobilidade, conclusoes, agua, notas, marcacoes, preferencia, preferenciaDeAgua, dosAparelhos, cardios] = await Promise.all([
         repositorio.pendentes(1),
         repositorio.pendentesMobilidade(1),
         // Chave desligada: a conclusão (e a nota) na fila não é pendência (não é enviada) e não pede nova tentativa.
@@ -820,8 +855,9 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
         repositorio.lerPreferenciaDeMarcacao(),
         repositorio.lerPreferenciaDeAgua(),
         repositorio.lerAparelhos(),
+        repositorio.pendentesCardios(1),
       ]);
-      if (dosAparelhos.some((a) => a.situacao === 'LOCAL') || series.length || mobilidade.length || conclusoes.length || agua.length || notas.length || marcacoes.length || preferencia?.situacao === 'LOCAL' || preferenciaDeAgua?.situacao === 'LOCAL') {
+      if (dosAparelhos.some((a) => a.situacao === 'LOCAL') || series.length || mobilidade.length || conclusoes.length || agua.length || notas.length || marcacoes.length || preferencia?.situacao === 'LOCAL' || preferenciaDeAgua?.situacao === 'LOCAL' || cardios.length) {
         const ms = ESPERAS_MS[Math.min(falhasSeguidas.current, ESPERAS_MS.length - 1)];
         falhasSeguidas.current++;
         espera.current = setTimeout(() => void sincronizar(), ms);
@@ -877,6 +913,8 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
         void repositorio.lerPreferenciaDeAgua().then((pa) => vivo && pa && !mudancasNaAgua.current && setPreferenciaDeAguaLocal(pa), () => undefined);
         void repositorio.listarMidias().then(setMidiasLocais, () => undefined);
         void repositorio.lerAparelhos().then(setAparelhos, () => undefined);
+        void repositorio.listarCardios().then(setCardiosLocais, () => undefined);
+        void repositorio.lerCardioEmAndamento().then((e) => vivo && setCardioEmAndamento((agora) => agora ?? e), () => undefined);
         void repositorio.lerUltimasNotas().then((u) => vivo && setUltimasNotas((agora) => (agora.length ? agora : u)), () => undefined);
         setPacote(p);
         setMobilidade(m);
@@ -927,8 +965,8 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
 
   // Chave desligada: as conclusões seguem no aparelho e na fila, mas ficam fora da conta (selo, Conta, "Sair", excluir conta).
   const { pendentes: pendentesDaFila, falhasDeConclusao, sessoesConcluidasNoAparelho } = useMemo(
-    () => filaVisivel(registros, mobilidadeLocal, conclusoesLocais, retornoHabilitado, aguaLocal, notasLocais),
-    [registros, mobilidadeLocal, conclusoesLocais, retornoHabilitado, aguaLocal, notasLocais],
+    () => filaVisivel(registros, mobilidadeLocal, conclusoesLocais, retornoHabilitado, aguaLocal, notasLocais, cardiosLocais),
+    [registros, mobilidadeLocal, conclusoesLocais, retornoHabilitado, aguaLocal, notasLocais, cardiosLocais],
   );
 
   // A marcação da dieta e o aparelho pendentes também contam (selo, laço de 60 s, aviso do "Sair").
@@ -1232,6 +1270,31 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     [repositorio],
   );
 
+  const salvarCardio = useCallback(
+    async (dados: DadosCardio) => {
+      // Tudo conferido antes de gravar. Remover não confere a data (o "Mover para hoje" apaga em data futura).
+      if (!vinculoValido(dados)) throw new Error('Cardio do plano incompleto.');
+      const problema = dados.removido ? null : erroDaData(dados.data, hojeDoCiclo());
+      if (problema) throw new Error(problema);
+      // O ✓ primeiro, pelo mesmo caminho da série: se ele falhar, nada do cardio é gravado.
+      const serie = ehDoPlano(dados) ? serieDoCardio(dados, fundirComServidor(await repositorio.listar(), doServidor)) : null;
+      if (serie) await registrar(serie);
+      const registro = await repositorio.registrarCardio(dados);
+      await recarregarRegistros();
+      agendarEnvio();
+      return registro;
+    },
+    [repositorio, doServidor, registrar, recarregarRegistros, agendarEnvio],
+  );
+
+  const definirCardioEmAndamento = useCallback(
+    async (emAndamento: CardioEmAndamento | null) => {
+      setCardioEmAndamento(emAndamento);
+      await repositorio.salvarCardioEmAndamento(emAndamento);
+    },
+    [repositorio],
+  );
+
   const moverTreinoParaHoje = useCallback(
     async (treino: ChaveDoTreino): Promise<{ ok: true; movidas: number } | { ok: false; motivo: string }> => {
       const hoje = hojeIso();
@@ -1240,6 +1303,8 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       // Primeiro marca hoje, depois desmarca a data futura: se algo falhar no meio, nenhuma série se perde.
       for (const n of novos) await repositorio.registrar(n);
       for (const s of desmarcar) await repositorio.registrar(s);
+      const cardios = cardiosParaMoverParaHoje(fundirCardios(await repositorio.listarCardios(), cardiosRemotos), treino, hoje);
+      for (const c of [...cardios.novos, ...cardios.removidos]) await repositorio.registrarCardio(c);
       for (const uid of new Set(desmarcar.map((s) => s.exercicioUid))) {
         const velha = cargas[`${uid}|${treino.data}`];
         if (velha != null && cargas[`${uid}|${hoje}`] == null) setCargas(await repositorio.salvarCargaDeTrabalho(uid, hoje, velha));
@@ -1253,7 +1318,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       agendarEnvio();
       return { ok: true, movidas: desmarcar.length };
     },
-    [repositorio, doServidor, cargas, recarregarRegistros, agendarEnvio],
+    [repositorio, doServidor, cardiosRemotos, cargas, recarregarRegistros, agendarEnvio],
   );
 
   const descartarTreino = useCallback(
@@ -1266,6 +1331,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       // As séries do servidor que este aparelho não tem também saem (`fundirComServidor`): o "apagar" é um registro novo, `concluida: false`.
       const series = seriesParaDesmarcar(fundirComServidor(await repositorio.listar(), doServidor), treino);
       for (const s of series) await repositorio.registrar(s);
+      for (const c of cardiosParaDescartar(fundirCardios(await repositorio.listarCardios(), cardiosRemotos), treino)) await repositorio.registrarCardio(c);
       const notas = await repositorio.apagarNotasDoTreino(treino);
       const chave = chaveDoInicioDoTreino(treino.planoVersaoId, treino.sessaoUid, treino.data);
       await repositorio.apagarInicioDoTreino(chave);
@@ -1276,7 +1342,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       agendarEnvio();
       return { ok: true, series: series.length, notas };
     },
-    [repositorio, recarregarRegistros, agendarEnvio, conclusoesDoServidor, doServidor],
+    [repositorio, recarregarRegistros, agendarEnvio, conclusoesDoServidor, doServidor, cardiosRemotos],
   );
 
   const descartarAndamento = useCallback(
@@ -1398,6 +1464,12 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       definirPreferenciaDeAgua,
       marcacaoDaDieta,
       marcacoesNoAparelho: marcacoesLocais,
+      cardios: fundirCardios(cardiosLocais, cardiosRemotos).filter((c) => !c.removido),
+      cardiosNoAparelho: cardiosLocais,
+      falhasDeCardio: cardiosLocais.filter((c) => c.situacao === 'FALHOU'),
+      salvarCardio,
+      cardioEmAndamento,
+      definirCardioEmAndamento,
       concluirTreino,
       reabrirTreino,
       iniciarTreino,
@@ -1445,7 +1517,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       sincronizarAgora: sincronizar,
       tentarDeNovo,
     };
-  }, [aparelhos, alterarAparelhos, resolverConflitoDoAparelho, placas, definirPlacas, atualizacao,atualizarAtualizacao,descanso, iniciarDescanso, reservarDescanso, cancelarDescansoDe, ajustarDescanso, pularDescanso, repositorio, escolhida, escolherPasta, pacote, mobilidade, demonstracoes, carregando, erroPacote, pacoteRecusado, registros, doServidor, mobilidadeLocal, marcasDoServidor, marcarMobilidade, aguaLocal, aguaDoServidor, marcarAgua, preferenciaDeAgua, definirPreferenciaDeAgua, marcacaoDaDieta, marcacoesLocais, conclusoesLocais, conclusoesDoServidor, conclusoesLidas, totalDoServidor, inicios, retornoHabilitado, sessoesConcluidasNoAparelho, falhasDeConclusao, concluirTreino, reabrirTreino, iniciarTreino, moverTreinoParaHoje, descartarTreino, descartarAndamento, notasLocais, ultimasNotas, notasDoServidor, midiasLocais, salvarNotaDoExercicio, adicionarMidia, reenviarMidia, removerMidia, carregarSemanaDoServidor, semanaDoAparelho, cargas, pendentes, envio, mensagemEnvio, online, registrar, salvarCargaDeTrabalho, rascunhos, salvarRascunhoDaSerie, sincronizar, tentarDeNovo]);
+  }, [cardiosLocais, cardiosRemotos, salvarCardio, cardioEmAndamento, definirCardioEmAndamento, aparelhos, alterarAparelhos, resolverConflitoDoAparelho, placas, definirPlacas, atualizacao,atualizarAtualizacao,descanso, iniciarDescanso, reservarDescanso, cancelarDescansoDe, ajustarDescanso, pularDescanso, repositorio, escolhida, escolherPasta, pacote, mobilidade, demonstracoes, carregando, erroPacote, pacoteRecusado, registros, doServidor, mobilidadeLocal, marcasDoServidor, marcarMobilidade, aguaLocal, aguaDoServidor, marcarAgua, preferenciaDeAgua, definirPreferenciaDeAgua, marcacaoDaDieta, marcacoesLocais, conclusoesLocais, conclusoesDoServidor, conclusoesLidas, totalDoServidor, inicios, retornoHabilitado, sessoesConcluidasNoAparelho, falhasDeConclusao, concluirTreino, reabrirTreino, iniciarTreino, moverTreinoParaHoje, descartarTreino, descartarAndamento, notasLocais, ultimasNotas, notasDoServidor, midiasLocais, salvarNotaDoExercicio, adicionarMidia, reenviarMidia, removerMidia, carregarSemanaDoServidor, semanaDoAparelho, cargas, pendentes, envio, mensagemEnvio, online, registrar, salvarCargaDeTrabalho, rascunhos, salvarRascunhoDaSerie, sincronizar, tentarDeNovo]);
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 }
