@@ -152,6 +152,8 @@ class ArquiteturaTest {
             // V299: temas de hoje dos posts (tabela global, iguais para todas as consultorias, sem dado de ninguém)
             "br.com.treinos.api.posts.TemaDoDiaRepositorio",
             "br.com.treinos.api.execucao.ExecucaoUpsert",
+            // V368: registro de cardio (upsert pela chave natural ou pelo id, consultoria e aluno explícitos)
+            "br.com.treinos.api.cardio.CardioUpsert",
             "br.com.treinos.api.mobilidade.MobilidadeRegistroUpsert",
             "br.com.treinos.api.treinoaovivo.TreinoAoVivoUpsert",
             "br.com.treinos.api.sessoesconcluidas.SessaoConcluidaUpsert",
@@ -305,6 +307,8 @@ class ArquiteturaTest {
                                 "SessaoMidiaAlunoController",
                                 // Água que o próprio aluno marca no dia (hasRole ALUNO, sempre o da sessão); a leitura da equipe declara PERM_REGISTRO_LER e PERM_ALUNO_SENSIVEL_LER.
                                 "AlunoAguaController",
+                                // Cardio do próprio aluno (hasRole ALUNO, sempre o da sessão); a equipe está no CardiosTreinadorController.
+                                "AlunoCardioController",
                                 // Alimentos da dieta que o próprio aluno marca e a preferência de marcar (hasRole ALUNO, sempre o da sessão); a leitura da equipe declara PERM_REGISTRO_LER e PERM_ALUNO_SENSIVEL_LER.
                                 "AlunoMarcacaoDaDietaController",
                                 // Aparelhos do próprio aluno (hasRole ALUNO, sempre o da sessão); a exportação LGPD os lê com REGISTRO_LER.

@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
 import type { Configuracao, Serie } from '../../api/tipos';
 import { type GrupoDeSeries } from '../../dominio/agrupamento';
@@ -222,9 +222,18 @@ export function LinhasDaSerie({ grupo: g, series, config, semCarga, tipos, porSe
   const campos = camposDaSerieAberta(g.series, config);
   const { fatorTexto } = useTema();
   const { largura, aoMedir } = useFaixaDeLargura();
+  // Na web mede antes do 1º quadro: só pelo `onLayout` as Repetições mudavam para o Volume depois de montadas, remontando os
+  // campos e tirando o foco de quem acabou de chegar neles ("Ir à primeira pendência").
+  const raiz = useRef<View>(null);
+  useLayoutEffect(() => {
+    const no = Platform.OS === 'web' ? (raiz.current as unknown as HTMLElement | null) : null;
+    if (no) aoMedir({ nativeEvent: { layout: { width: no.offsetWidth } } } as LayoutChangeEvent);
+    // Só na montagem: depois quem avisa é o `onLayout`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const repeticoes = useRepeticoes(s, erros, aoAlterar);
   const juntas = !cluster && largura >= escalar(CONTROLES_DO_VOLUME, fatorTexto) + VAOS_DO_VOLUME;
-  return <View onLayout={aoMedir}>
+  return <View ref={raiz} onLayout={aoMedir}>
     <LinhaDoTipoETecnica grupo={g} config={config} tipos={tipos} problemas={problemas} aoAlterar={aoAlterar} aoRestPauseNaUltima={aoRestPauseNaUltima} semTecnica={!campos.tecnica} />
     <LinhaDoVolume quantidade={g.series.length} maximo={maximoDeSeriesNoGrupo(series.length, g.series.length, LIMITE_SERIES)} aoQuantidade={aoQuantidade}
       descanso={s.descansoSegundos ?? null} aoDescanso={(descansoSegundos) => aoAlterar({ descansoSegundos })}

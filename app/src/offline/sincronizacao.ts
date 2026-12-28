@@ -3,8 +3,8 @@ import { anotarEnvio, aposEnvio, edicoesPendentes, type EdicaoDoAparelho, type R
 import { ehRetornoDesligado } from '../dominio/retornoDesligado';
 import { ehContratoPendente } from '../dominio/travaDoContrato';
 import { ehRotaNovaIndisponivel } from '../dominio/rotaNovaIndisponivel';
-import type { LoteResponse, MarcacaoDoDiaEnvio, PreferenciaDeAguaEnvio, PreferenciaDeMarcacaoEnvio, RegistroAguaEnvio, RegistroEnvio, RegistroMobilidadeEnvio, RegistroNotaEnvio, RegistroSessaoConcluidaEnvio } from '../api/tipos';
-import { paraEnvio, paraEnvioAgua, paraEnvioMarcacaoDoDia, paraEnvioMobilidade, paraEnvioNota, paraEnvioSessaoConcluida, type RepositorioLocal } from './repositorioLocal';
+import type { LoteResponse, MarcacaoDoDiaEnvio, PreferenciaDeAguaEnvio, PreferenciaDeMarcacaoEnvio, RegistroAguaEnvio, RegistroEnvio, RegistroMobilidadeEnvio, RegistroNotaEnvio, RegistroSessaoConcluidaEnvio, RegistroCardio } from '../api/tipos';
+import { paraEnvio, paraEnvioAgua, paraEnvioCardio, paraEnvioMarcacaoDoDia, paraEnvioMobilidade, paraEnvioNota, paraEnvioSessaoConcluida, type RepositorioLocal } from './repositorioLocal';
 
 export type ResultadoSincronizacao =
   | { tipo: 'ok'; enviados: number }
@@ -23,6 +23,8 @@ const LOTE_DA_MARCACAO = 100;
 
 /** O servidor aceita até 100 aparelhos por envio. */
 const LOTE_DOS_APARELHOS = 100;
+/** O servidor aceita até 100 cardios por envio. */
+const LOTE_DOS_CARDIOS = 100;
 
 /** Código que a API devolve (403) quando o plano da consultoria não inclui a mobilidade. */
 const FORA_DO_PLANO = 'FUNCIONALIDADE_FORA_DO_PLANO';
@@ -31,6 +33,9 @@ export const MOTIVO_MOBILIDADE_FORA_DO_PLANO = 'Não foi possível enviar esta m
 
 /** O que o aluno lê quando o servidor recusa a rota da marcação (403): neutro, sem código nem plano. */
 export const MOTIVO_MARCACAO_RECUSADA = 'Não foi possível enviar esta marcação agora. Fale com o seu treinador.';
+
+/** O que o aluno lê quando o servidor recusa o envio do cardio (403): neutro, sem código nem plano. */
+export const MOTIVO_CARDIO_RECUSADO = 'Não foi possível enviar este cardio agora. Fale com o seu treinador.';
 
 /** As conclusões do treino na fila: a rota de envio e o estado da chave "Concluir treino". */
 export interface EnvioDeConclusoes {
@@ -64,6 +69,9 @@ const interrompeOCiclo = (erro: unknown) =>
  *
  * Os aparelhos do aluno (E1 1C) vão por último (um 5xx deles não segura o treino), um estado por aparelho: aceito fica
  * ENVIADO, versão antiga vira CONFLITO para o aluno escolher. Sem conexão continua LOCAL.
+ *
+ * Os cardios são o último depósito do ciclo (um 5xx deles não segura o treino). Rota ainda inexistente = ficam LOCAL; 403
+ * (fora a trava do contrato) = FALHOU, sem repetir em laço.
  */
 export class Sincronizador {
   private rodando: Promise<ResultadoSincronizacao> | null = null;
@@ -86,6 +94,8 @@ export class Sincronizador {
     private readonly enviarPreferenciaDeAgua?: (preferencia: PreferenciaDeAguaEnvio) => Promise<void>,
     /** Sem ela os aparelhos ficam LOCAL. */
     private readonly enviarAparelhos?: (edicoes: EdicaoDoAparelho[]) => Promise<{ resultados: ResultadoDoAparelho[] }>,
+    /** Sem ela os cardios ficam LOCAL. */
+    private readonly enviarCardios?: (registros: RegistroCardio[]) => Promise<LoteResponse>,
   ) {}
 
   sincronizar(): Promise<ResultadoSincronizacao> {
@@ -193,7 +203,22 @@ export class Sincronizador {
     }
     const dosAparelhos = await this.enviarAparelhosPendentes();
     if (dosAparelhos) return dosAparelhos;
-    return { tipo: 'ok', enviados: series.enviados + mobilidade.enviados + agua.enviados + marcacoes.enviados + conclusoes.enviados + notas.enviados };
+    const enviarCardios = this.enviarCardios;
+    let cardios: ResultadoSincronizacao = { tipo: 'ok', enviados: 0 };
+    if (enviarCardios) {
+      cardios = await this.enviarEmLotes(
+        (limite) => this.repositorio.pendentesCardios(limite),
+        (lote) => enviarCardios(lote.map(paraEnvioCardio)),
+        (lote, resposta) => this.repositorio.aplicarResultadosCardios(lote, resposta.resultados),
+        (erro) =>
+          erro.status === 403 && !ehContratoPendente(erro)
+            ? this.repositorio.recusarPendentesDosCardios(MOTIVO_CARDIO_RECUSADO).then(() => true)
+            : Promise.resolve(ehRotaNovaIndisponivel(erro)),
+        LOTE_DOS_CARDIOS,
+      );
+      if (cardios.tipo !== 'ok') return cardios;
+    }
+    return { tipo: 'ok', enviados: series.enviados + mobilidade.enviados + agua.enviados + marcacoes.enviados + conclusoes.enviados + notas.enviados + cardios.enviados };
   }
 
   private async enviarAparelhosPendentes(): Promise<ResultadoSincronizacao | null> {

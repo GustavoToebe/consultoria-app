@@ -2,6 +2,8 @@ import { router } from 'expo-router';
 import { Fragment, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { BotaoRegistrarCardio } from '../../aluno/cardio/BotaoRegistrarCardio';
+import { FaixaCardioEmAndamento } from '../../aluno/cardio/FaixaCardioEmAndamento';
 import { CabecalhoDoInicio } from '../../aluno/CabecalhoDoInicio';
 import { CartaoCompromissos } from '../../aluno/CartaoCompromissos';
 import { CartaoAguaDoDia } from '../../aluno/CartaoAguaDoDia';
@@ -164,6 +166,7 @@ export default function InicioAluno() {
       <CartaoSatisfacao />
       {/* Treino começado e não concluído que não é o do Hoje: antes de tudo, para voltar a ele num toque. */}
       {andamento && !andamentoNoHoje && treino ? <FaixaTreinoEmAndamento andamento={andamento} hoje={hoje} versaoId={treino.versaoId} /> : null}
+      <FaixaCardioEmAndamento />
       <CorpoDoInicio
         // Computador (27/11, `dominio/arranjoDoInicioLargo`): `duas` = principal + apoio fixo ao rolar; `colunas` = todos os
         // blocos em colunas empilhadas pela altura medida (sem vão embaixo de nenhuma). Embaixo, os dias de treino e a vitrine
@@ -266,7 +269,7 @@ function SecaoHojeDoInicio({
   erro?: { texto: string; aoTentarDeNovo: () => void; causa?: unknown };
 }) {
   return (
-    <SecaoDoInicio titulo="Hoje">
+    <SecaoDoInicio titulo="Hoje" direita={<BotaoRegistrarCardio noTituloDaSecao />}>
       {carregando && estado.tipo === 'carregando' ? <Esqueleto texto="Carregando seu treino" cartoes={1} /> : (
         <CartaoHoje
           estado={estado}

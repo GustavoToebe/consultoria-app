@@ -1,4 +1,9 @@
-import type { ItemDeAtividade, SituacaoLesao } from '../api/tipos';
+import type { CardioDoTreinador, ItemDeAtividade, SituacaoLesao } from '../api/tipos';
+import { imagemDoCardio } from './cartaoDoCardio';
+import { dataRelativa } from './datasRelativas';
+import { numeroParaTela } from './formatos';
+import { TIPOS_DE_REGISTRO } from './registroDeCardio';
+import { textoDoEsforco } from './treinoConcluidoNaFicha';
 
 /** Abas da ficha do aluno do treinador, na ordem da tela (`?aba=` no endereço). */
 export type AbaDaFicha = 'resumo' | 'planos' | 'acompanhamento' | 'evolucao' | 'exames' | 'contratos' | 'ficha';
@@ -25,7 +30,7 @@ export interface ContextoDaFicha {
 /** Blocos de conteúdo que moram nas abas Planos, Acompanhamento, Evolução, Exames e Ficha (o Resumo só reúne o que decide a próxima ação). */
 export type BlocoDaFicha =
   | 'pastas'
-  | 'frequencia' | 'agua' | 'treinosConcluidos' | 'recordesDaSemana' | 'trocasDeExercicio' | 'evolucaoDasRespostas'
+  | 'frequencia' | 'agua' | 'treinosConcluidos' | 'cardio' | 'recordesDaSemana' | 'trocasDeExercicio' | 'evolucaoDasRespostas'
   | 'peso' | 'avaliacaoFisica' | 'fotos' | 'progresso' | 'exames'
   | 'dadosDoAluno' | 'acessoAoApp' | 'prazoDeAcesso' | 'planoContratado' | 'contratos' | 'anamnese' | 'lesoes';
 
@@ -40,6 +45,8 @@ const BLOCOS: readonly { bloco: BlocoDaFicha; aba: AbaDaFicha; visivel: (c: Cont
   { bloco: 'frequencia', aba: 'acompanhamento', visivel: (c) => c.pode('REGISTRO_LER') },
   { bloco: 'agua', aba: 'acompanhamento', visivel: (c) => c.pode('REGISTRO_LER') && c.pode('ALUNO_SENSIVEL_LER') },
   { bloco: 'treinosConcluidos', aba: 'acompanhamento', visivel: (c) => c.retornoHabilitado && c.pode('REGISTRO_LER') },
+  // O registro do cardio não depende do retorno.
+  { bloco: 'cardio', aba: 'acompanhamento', visivel: (c) => c.pode('REGISTRO_LER') },
   { bloco: 'recordesDaSemana', aba: 'acompanhamento', visivel: (c) => c.retornoHabilitado && c.pode('REGISTRO_LER') },
   // A troca "só hoje" vem das séries: não depende do retorno.
   { bloco: 'trocasDeExercicio', aba: 'acompanhamento', visivel: (c) => c.pode('REGISTRO_LER') },
@@ -136,4 +143,36 @@ export function avisoDeLesoes(lesoes: readonly { situacao?: SituacaoLesao | null
     return ativas === 0 ? null : `${ativas} ${ativas === 1 ? 'lesão ativa' : 'lesões ativas'}`;
   }
   return `${lesoes.length} ${lesoes.length === 1 ? 'lesão registrada' : 'lesões registradas'}`;
+}
+
+/** O cartão Cardio separa o que é do plano do que o aluno fez por conta própria; grupo sem registro não aparece. */
+export const gruposDoCardio = (cardios: readonly CardioDoTreinador[]): { titulo: string; cardios: CardioDoTreinador[] }[] =>
+  [
+    { titulo: 'Do plano', cardios: cardios.filter((c) => c.doPlano) },
+    { titulo: 'Por conta própria', cardios: cardios.filter((c) => !c.doPlano) },
+  ].filter((g) => g.cardios.length > 0);
+
+/**
+ * Uma linha do cartão Cardio: "Esteira · ontem" e "5,23 km em 30:00 · 5:44 min/km · inclinação 2%", só com o que o aluno
+ * informou. O tipo entra quando o nome do exercício não o diz (o aluno fez na bike o que era na esteira). Batimento e
+ * calorias não entram nunca; o esforço vem nulo da API sem `ALUNO_SENSIVEL_LER`.
+ */
+export function linhaDoCardio(c: CardioDoTreinador, hoje: string): { titulo: string; metadados: string; esforco: string | null } {
+  const { nome, destaque, detalhes } = imagemDoCardio({ ...c, removido: false })!;
+  const [tempo, ...ritmo] = detalhes.map((n) => n.valor);
+  const exercicio = c.exercicioNome?.trim();
+  const tipo = c.tipo === 'OUTRO' ? null : TIPOS_DE_REGISTRO.find((t) => t.codigo === c.tipo)!.rotulo;
+  return {
+    titulo: `${exercicio || nome} · ${dataRelativa(c.data, hoje)}`,
+    // Espaço que não quebra: em 390 px o valor não fica sozinho na linha de baixo.
+    metadados: [
+      exercicio && tipo && !exercicio.toLowerCase().includes(tipo.toLowerCase()) ? tipo : null,
+      tempo ? `${destaque.valor} em ${tempo}` : `Tempo ${destaque.valor}`,
+      ...ritmo,
+      c.inclinacao != null ? `inclinação\u00a0${numeroParaTela(c.inclinacao, 1)}%` : null,
+      c.nivel != null ? `nível\u00a0${numeroParaTela(c.nivel, 1)}` : null,
+      c.andares != null ? `${c.andares} ${c.andares === 1 ? 'andar' : 'andares'}` : null,
+    ].filter(Boolean).join(' · '),
+    esforco: textoDoEsforco(c.esforco),
+  };
 }

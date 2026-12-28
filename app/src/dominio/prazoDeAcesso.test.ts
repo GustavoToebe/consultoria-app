@@ -43,3 +43,11 @@ it('avisa antes de sair só quando há registro parado, e diz o que a saída apa
   expect(avisoDaFilaParada(treino)).toContain('fica guardado aqui por até 30 dias');
   expect(avisoDaFilaParada({ ...treino, midias: [{ tipo: 'FOTO' as const, estado: 'aguardando' as never }] })).toContain('são apagados');
 });
+
+it('o cardio em andamento é apagado ao sair, mesmo com o resto guardado', () => {
+  const fila = {
+    registros: [], sessoesConcluidasNoAparelho: [], mobilidadeNoAparelho: [], aguaNoAparelho: [], notasNoAparelho: [], midias: [],
+    cardioEmAndamento: { data: '2026-10-19', tipo: null, timer: { inicioEm: 0, pausadoEm: null } },
+  };
+  expect(avisoDaFilaParada(fila)).toBe('Há um cardio em andamento, ainda não salvo. Se sair, ele é apagado.');
+});

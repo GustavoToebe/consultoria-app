@@ -1,17 +1,14 @@
-import { forwardRef, Fragment } from 'react';
-import { View } from 'react-native';
-import Svg, { Circle, Defs, G, Image as SvgImagem, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import { forwardRef } from 'react';
+import { Circle, Rect, type Svg } from 'react-native-svg';
 
 import {
   corDaBolinha,
   coresDoFundo,
   corLegivel,
-  dimensoesDoCartao,
   larguraDoTexto,
   ROTULO_DA_PROPORCAO,
   ROTULO_DO_FUNDO,
   textoDoExercicio,
-  textoQueCabe,
   type ExercicioDaLista,
   type FundoDoCartao,
   type NumeroDoCartao,
@@ -19,7 +16,10 @@ import {
 } from '../dominio/cartaoDoTreino';
 import { LAYOUTS_DO_CARTAO, listaDoCartao, MAXIMO_NA_LISTA, type DiaDaSemanaNoCartao, type LayoutDoCartao, type ListaDoCartao } from '../dominio/layoutsDoCartao';
 import { contraste } from '../tema/tokens';
-import { coluna, consultoriaNoCartao, LARGURA, linha, MARGEM, rodapeOvertraining, texto, UTIL, VERMELHO, type Bloco, type Escrita } from './cartao/blocosDoCartao';
+import {
+  alturaDoDesenho, coluna, compor, consultoriaNoCartao, escritor, icone, LARGURA, linha, MARGEM, rodapeOvertraining, UTIL, VERMELHO, type Bloco, type Parada, type Parte,
+} from './cartao/blocosDoCartao';
+import { SvgDoCartao } from './cartao/SvgDoCartao';
 
 /** `id` do elemento que envolve o cartão: na web a imagem sai do `<svg>` dentro dele. */
 export const ID_DO_CARTAO = 'cartao-do-treino';
@@ -60,7 +60,7 @@ const RESPIRO = 16;
  * O escurecimento sobre a foto, da referência: só em cima e embaixo. `topo` são as paradas em unidades do desenho; embaixo
  * o preto começa `folga` acima do primeiro texto e chega a `base` na borda, então o Feed fica igual ao Stories.
  */
-const ESCURECIMENTO: Record<LayoutDoCartao, { topo: [number, number][]; folga: number; base: number; sombra: number }> = {
+const ESCURECIMENTO: Record<LayoutDoCartao, { topo: Parada[]; folga: number; base: number; sombra: number }> = {
   classico: { topo: [[0, 0.55], [141, 0]], folga: 138, base: 0.88, sombra: 0.6 },
   // As duas últimas paradas da lista acompanham o fim dela (`desenhar`).
   lista: { topo: [[0, 0.72]], folga: 59, base: 0.78, sombra: 0.6 },
@@ -70,16 +70,6 @@ const ESCURECIMENTO: Record<LayoutDoCartao, { topo: [number, number][]; folga: n
 
 const TROFEU = 'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4';
 const RAIO_DA_SEQUENCIA = 'M13 2 4 14h7l-1 8 9-12h-7l1-8z';
-
-/** Ícone de traço da referência (desenhado em 24 × 24). */
-const icone = (d: string, x: number, lado: number, cor: string, traco: number): Bloco => ({
-  altura: lado,
-  desenhar: (y) => (
-    <G transform={`translate(${x} ${y}) scale(${lado / 24})`}>
-      <Path d={d} fill="none" stroke={cor} strokeWidth={traco} strokeLinecap="round" strokeLinejoin="round" />
-    </G>
-  ),
-});
 
 /** Os tipos de um exercício em linhas: quebra só ENTRE tipos (nunca entre a bolinha e o rótulo). */
 function emLinhas<T extends { texto: string }>(tipos: readonly T[]): (T & { x: number })[][] {
@@ -98,9 +88,9 @@ function emLinhas<T extends { texto: string }>(tipos: readonly T[]): (T & { x: n
 }
 
 interface Desenho {
-  partes: { y: number; bloco: Bloco }[];
+  partes: Parte[];
   /** Paradas do degradê de cima. */
-  topo: [number, number][];
+  topo: Parada[];
   /** Onde começa o texto de baixo. */
   inicioDosTextos: number;
   /** Quantos exercícios a lista mostra. */
@@ -111,55 +101,27 @@ function desenhar(d: DadosDoCartao, layout: LayoutDoCartao, fundo: FundoDoCartao
   const naFoto = fundo === 'foto';
   const c = coresDoFundo(fundo, d.corPrimaria);
   const { sombra, topo } = ESCURECIMENTO[layout];
-  type Estilo = Omit<Escrita, 'cor' | 'sombra'> & { cor?: string };
-  const t = (conteudo: string, e: Estilo) => texto(conteudo, { cor: c.texto, sombra: naFoto ? sombra : 0, ...e });
-  /** Texto de apoio: branco com a opacidade da referência sobre a foto, a cor suave do fundo sem ela. */
-  const apoio = (opacidade: number) => (naFoto ? { opacidade } : { cor: c.suave });
+  const { base, t, apoio, cabendo, numeros: emColunas } = escritor(c, naFoto, sombra);
   const viva = (cor: string) => corLegivel(cor, c.fundo, 4.5);
-  /** Texto inteiro em até `maximo` linhas (a fonte diminui se preciso). */
-  const cabendo = (conteudo: string, largura: number, e: Estilo, maximo = 1) => {
-    const r = textoQueCabe(conteudo, largura, e.tamanho, e.peso ?? 400, maximo);
-    return coluna(0, r.linhas.map((l) => t(l, { ...e, tamanho: r.fonte })));
-  };
 
   const grande = layout === 'classico';
   const lado = grande ? 36 : 32;
-  const doTexto = { cor: c.texto, sombra: naFoto ? sombra : 0 };
-  const consultoria = consultoriaNoCartao({ nome: d.nomeDaConsultoria, logo: d.logo, corPrimaria: d.corPrimaria, borda: fundo === 'claro', grande, ...doTexto });
+  const consultoria = consultoriaNoCartao({ nome: d.nomeDaConsultoria, logo: d.logo, corPrimaria: d.corPrimaria, borda: fundo === 'claro', grande, ...base });
 
   const vermelho = contraste(VERMELHO, c.fundo) >= 3 ? VERMELHO : c.texto;
-  const rodape = d.via ? rodapeOvertraining({ ...doTexto, corDoSimbolo: vermelho }) : null;
+  const rodape = d.via ? rodapeOvertraining({ ...base, corDoSimbolo: vermelho }) : null;
 
   const tituloCheio = (tamanho: number, tamanhoDaLinha: number, opacidade: number) => coluna(4, [
     d.titulo === 'Treino concluído' ? null : t('Treino concluído', { tamanho: 13, ...apoio(opacidade) }),
     cabendo(d.titulo, UTIL, { tamanho, peso: 800, linha: 1 }, 2),
     cabendo(d.linhaDoTreino, UTIL, { tamanho: tamanhoDaLinha, ...apoio(opacidade) }),
   ]);
-  const n = d.numeros.length;
-  const larguraDoNumero = (UTIL - 12 * (n - 1)) / Math.max(1, n);
-  /** Um número só fica maior (D3, 21/12). */
-  const fonteDoNumero = n === 1 ? 32 : 20;
-  const numeros = (rotulo: number) => (n ? linha(d.numeros.map((x, i) => {
-    const onde = { x: MARGEM + i * (larguraDoNumero + 12) };
-    return coluna(2, [
-      linha([cabendo(x.valor, larguraDoNumero, { ...onde, tamanho: fonteDoNumero, peso: 800 })], fonteDoNumero * 1.21),
-      t(x.rotulo, { ...onde, tamanho: rotulo, ...apoio(0.8) }),
-    ]);
-  })) : null);
+  const numeros = (rotulo: number) => emColunas(d.numeros, rotulo);
   const tituloCurto = coluna(4, [cabendo(d.titulo, UTIL, { tamanho: 30, peso: 800, linha: 1 }, 2), cabendo(d.resumoComVolume, UTIL, { tamanho: 12, ...apoio(0.9) })]);
 
-  /** A consultoria em cima; `meio` e `pe` juntos embaixo sobre a foto; sem foto, `meio` no centro do espaço que sobra. */
-  const compor = (meio: Bloco, pe: (Bloco | null)[], vao: number): Desenho => {
-    const embaixo = coluna(vao, naFoto ? [meio, ...pe] : pe);
-    const yDeBaixo = altura - MARGEM - embaixo.altura;
-    const centro = TOPO + lado + (yDeBaixo - TOPO - lado - meio.altura) / 2;
-    return {
-      partes: [{ y: TOPO, bloco: consultoria }, ...(naFoto ? [] : [{ y: centro, bloco: meio }]), { y: yDeBaixo, bloco: embaixo }],
-      topo, inicioDosTextos: yDeBaixo, exercicios: 0,
-    };
-  };
+  const montar = (meio: Bloco, pe: (Bloco | null)[], vao: number): Desenho => ({ ...compor({ consultoria, meio, pe, vao, altura, naFoto }), topo, exercicios: 0 });
 
-  if (layout === 'classico') return compor(tituloCheio(44, 14, 0.85), [numeros(12), rodape], 16);
+  if (layout === 'classico') return montar(tituloCheio(44, 14, 0.85), [numeros(12), rodape], 16);
 
   if (layout === 'lista') {
     const inicio = TOPO + lado + 18;
@@ -225,7 +187,7 @@ function desenhar(d: DadosDoCartao, layout: LayoutDoCartao, fundo: FundoDoCartao
         ),
       };
     });
-    return compor(coluna(12, [cabecalho, coluna(0, linhas)]), [rodape], 12);
+    return montar(coluna(12, [cabecalho, coluna(0, linhas)]), [rodape], 12);
   }
 
   const passo = (UTIL - 36) / 7 + 6;
@@ -254,17 +216,11 @@ function desenhar(d: DadosDoCartao, layout: LayoutDoCartao, fundo: FundoDoCartao
     ]),
     linha(dias),
   ]);
-  return compor(coluna(14, [tituloCurto, semana]), [rodape], 14);
+  return montar(coluna(14, [tituloCurto, semana]), [rodape], 14);
 }
 
 /** Ocupa sempre os 32 do dia: o anel de hoje passa para fora, como a sombra da referência. */
 const disco = (x: number, r: number, cor: string): Bloco => ({ altura: 32, desenhar: (y) => <Circle cx={x} cy={y + 16} r={r} fill={cor} /> });
-
-/** Altura do desenho (360 de largura) na proporção escolhida: 640 no Stories, 450 no Feed. */
-const alturaDoDesenho = (proporcao: Proporcao) => {
-  const { largura, altura } = dimensoesDoCartao(proporcao);
-  return (LARGURA * altura) / largura;
-};
 
 /** Onde os textos de baixo começam, de 0 a 1 da altura: o "Ajustar foto" mostra o lugar deles. */
 export const inicioDosTextosNaFoto = (dados: DadosDoCartao, layout: LayoutDoCartao, proporcao: Proporcao): number =>
@@ -302,27 +258,9 @@ export const CartaoDoTreino = forwardRef<Svg, { dados: DadosDoCartao; layout: La
     const H = alturaDoDesenho(proporcao);
     const { partes, topo, inicioDosTextos } = desenhar(dados, layout, fundo, H);
     const { folga, base } = ESCURECIMENTO[layout];
-    const degrades: [string, [number, number][]][] = [['escuro-em-cima', topo], ['escuro-embaixo', [[inicioDosTextos - folga, 0], [H, base]]]];
     return (
-      <View nativeID={ID_DO_CARTAO} accessible accessibilityRole="image" accessibilityLabel={rotuloDoCartao(dados, layout, fundo, proporcao)}>
-        <Svg ref={ref} width={largura} height={(largura * H) / LARGURA} viewBox={`0 0 ${LARGURA} ${H}`}>
-          <Rect x={0} y={0} width={LARGURA} height={H} fill={coresDoFundo(fundo, dados.corPrimaria).fundo} />
-          {fundo === 'foto' && dados.foto ? (
-            <>
-              <Defs>
-                {degrades.map(([id, paradas]) => (
-                  <LinearGradient key={id} id={id} x1="0" y1="0" x2="0" y2="1">
-                    {paradas.map(([y, opacidade]) => <Stop key={y} offset={Math.max(0, y / H)} stopColor="#000000" stopOpacity={opacidade} />)}
-                  </LinearGradient>
-                ))}
-              </Defs>
-              <SvgImagem x={0} y={0} width={LARGURA} height={H} href={dados.foto} preserveAspectRatio="xMidYMid slice" />
-              {degrades.map(([id]) => <Rect key={id} x={0} y={0} width={LARGURA} height={H} fill={`url(#${id})`} />)}
-            </>
-          ) : null}
-          {partes.map(({ y, bloco }, i) => <Fragment key={i}>{bloco.desenhar(y)}</Fragment>)}
-        </Svg>
-      </View>
+      <SvgDoCartao ref={ref} id={ID_DO_CARTAO} rotulo={rotuloDoCartao(dados, layout, fundo, proporcao)} fundo={fundo} corPrimaria={dados.corPrimaria} foto={dados.foto}
+        largura={largura} proporcao={proporcao} partes={partes} emCima={topo} embaixo={[[inicioDosTextos - folga, 0], [H, base]]} />
     );
   },
 );

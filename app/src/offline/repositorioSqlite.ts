@@ -8,6 +8,7 @@ import { pacoteNoFormatoAtual } from './formatoDoPacote';
 import type { PlacasSalvas } from './placasDoAluno';
 import { lerCargaExtra } from '../dominio/unidadeDeCarga';
 import { lerMontagem } from '../dominio/aparelho';
+import { ehDoPlano } from '../dominio/registroDeCardio';
 import { lerAparelhosLocais, reenviarAparelhos, type AparelhoLocal } from '../dominio/aparelhoSincronizado';
 import {
   filaRetidaVenceu,
@@ -38,6 +39,11 @@ import {
   type ResultadoEnvio,
   type SituacaoDaFilaRetida,
   aparelhosRetidos,
+  chaveDosDadosDoCardio,
+  registroDeCardioLocal,
+  type CardioEmAndamento,
+  type DadosCardio,
+  type RegistroCardioLocal,
 } from './repositorioLocal';
 
 interface LinhaRegistro {
@@ -126,6 +132,53 @@ const paraMobilidade = (l: LinhaMobilidade): RegistroMobilidadeLocal => ({
   itemUid: l.item_uid,
   data: l.data,
   feito: l.feito === 1,
+  alteradoEm: l.alterado_em,
+  situacao: l.situacao,
+  motivo: l.motivo,
+});
+
+interface LinhaCardio {
+  id: string;
+  data: string;
+  tipo: RegistroCardioLocal['tipo'];
+  plano_versao_id: string | null;
+  sessao_uid: string | null;
+  exercicio_uid: string | null;
+  serie_uid: string | null;
+  exercicio_id: string | null;
+  duracao_seg: number;
+  distancia_m: number | null;
+  inclinacao: number | null;
+  nivel: number | null;
+  andares: number | null;
+  esforco: number | null;
+  removido: number;
+  alterado_em: string;
+  situacao: RegistroCardioLocal['situacao'];
+  motivo: string | null;
+}
+
+const COLUNAS_CARDIO =
+  'id, data, tipo, plano_versao_id, sessao_uid, exercicio_uid, serie_uid, exercicio_id, duracao_seg, distancia_m, inclinacao, nivel, andares, esforco, removido, alterado_em, situacao, motivo';
+
+const ATUALIZA_CARDIO = COLUNAS_CARDIO.split(', ').slice(1).map((c) => `${c} = excluded.${c}`).join(', ');
+
+const paraCardio = (l: LinhaCardio): RegistroCardioLocal => ({
+  id: l.id,
+  data: l.data,
+  tipo: l.tipo,
+  planoVersaoId: l.plano_versao_id,
+  sessaoUid: l.sessao_uid,
+  exercicioUid: l.exercicio_uid,
+  serieUid: l.serie_uid,
+  exercicioId: l.exercicio_id,
+  duracaoSeg: l.duracao_seg,
+  distanciaM: l.distancia_m,
+  inclinacao: l.inclinacao,
+  nivel: l.nivel,
+  andares: l.andares,
+  esforco: l.esforco,
+  removido: l.removido === 1,
   alteradoEm: l.alterado_em,
   situacao: l.situacao,
   motivo: l.motivo,
@@ -922,6 +975,77 @@ export class RepositorioSqlite implements RepositorioLocal {
 
   // ---- Conclusões do treino (tabela própria, mesma fila de envio) ----
 
+  // ---- Cardio (tabela própria, mesma fila de envio) ----
+
+  listarCardios(): Promise<RegistroCardioLocal[]> {
+    return this.emFila([], async (b) => (await b.todos<LinhaCardio>(`select ${COLUNAS_CARDIO} from registro_cardio order by rowid`)).map(paraCardio));
+  }
+
+  registrarCardio(dados: DadosCardio): Promise<RegistroCardioLocal> {
+    const semBanco = registroDeCardioLocal(dados, null, () => '', this.agora());
+    return this.emFila(semBanco, (b) =>
+      b.transacao(async (t) => {
+        const anterior = ehDoPlano(dados)
+          ? await t.primeiro<LinhaCardio>(`select ${COLUNAS_CARDIO} from registro_cardio where plano_versao_id = ? and serie_uid = ? and data = ?`, [
+              dados.planoVersaoId!,
+              dados.serieUid!,
+              dados.data,
+            ])
+          : await t.primeiro<LinhaCardio>(`select ${COLUNAS_CARDIO} from registro_cardio where id = ?`, [chaveDosDadosDoCardio(dados)]);
+        const r = registroDeCardioLocal(dados, anterior ? paraCardio(anterior) : null, this.novoId, this.agora());
+        // Upsert pelo id (o do anterior, se havia): a linha mantém a posição de criação.
+        await t.rodar(`insert into registro_cardio (${COLUNAS_CARDIO}) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) on conflict (id) do update set ${ATUALIZA_CARDIO}`, [
+          r.id, r.data, r.tipo, r.planoVersaoId, r.sessaoUid, r.exercicioUid, r.serieUid, r.exercicioId, r.duracaoSeg,
+          r.distanciaM, r.inclinacao, r.nivel, r.andares, r.esforco, r.removido ? 1 : 0, r.alteradoEm, r.situacao, r.motivo,
+        ]);
+        return r;
+      }),
+    );
+  }
+
+  pendentesCardios(limite = 100): Promise<RegistroCardioLocal[]> {
+    return this.emFila([], async (b) =>
+      (
+        await b.todos<LinhaCardio>(`select ${COLUNAS_CARDIO} from registro_cardio where situacao = 'LOCAL' order by alterado_em, rowid limit ?`, [limite])
+      ).map(paraCardio),
+    );
+  }
+
+  aplicarResultadosCardios(enviados: Pick<RegistroCardioLocal, 'id' | 'alteradoEm'>[], resultados: ResultadoEnvio[]): Promise<void> {
+    return this.emFila(undefined, (b) =>
+      b.transacao(async (t) => {
+        const enviadoEm = new Map(enviados.map((e) => [e.id, e.alteradoEm]));
+        for (const r of resultados) {
+          const alteradoEm = enviadoEm.get(r.id);
+          if (alteradoEm === undefined) continue;
+          const [situacao, motivo] =
+            r.situacao === 'RECUSADO' ? ['FALHOU', r.motivo ?? 'Recusado pelo servidor.'] : ['ENVIADO', null];
+          await t.rodar("update registro_cardio set situacao = ?, motivo = ? where id = ? and situacao = 'LOCAL' and alterado_em = ?", [
+            situacao,
+            motivo,
+            r.id,
+            alteradoEm,
+          ]);
+        }
+        await t.rodar("delete from registro_cardio where situacao = 'ENVIADO' and data < ?", [limiteGuardados(this.agora())]);
+      }),
+    );
+  }
+
+  recusarPendentesDosCardios(motivo: string): Promise<void> {
+    return this.emFila(undefined, async (b) => {
+      await b.rodar("update registro_cardio set situacao = 'FALHOU', motivo = ? where situacao = 'LOCAL'", [motivo]);
+    });
+  }
+
+  lerCardioEmAndamento(): Promise<CardioEmAndamento | null> {
+    return this.emFila(null, (b) => this.lerDocumento<CardioEmAndamento>(b, 'cardioEmAndamento'));
+  }
+
+  salvarCardioEmAndamento(emAndamento: CardioEmAndamento | null): Promise<void> {
+    return this.emFila(undefined, (b) => this.gravarDocumento(b, 'cardioEmAndamento', emAndamento));
+  }
+
   listarSessoesConcluidas(): Promise<RegistroSessaoConcluidaLocal[]> {
     return this.emFila([], async (b) =>
       (await b.todos<LinhaSessaoConcluida>(`select ${COLUNAS_CONCLUIDA} from sessao_concluida order by rowid`)).map(
@@ -1298,10 +1422,11 @@ export class RepositorioSqlite implements RepositorioLocal {
         const agua = await t.rodar("update agua_do_dia set situacao = 'LOCAL', motivo = null where situacao = 'FALHOU'");
         const marcacoes = await t.rodar("update marcacao_da_dieta set situacao = 'LOCAL', motivo = null where situacao = 'FALHOU'");
         const notas = await t.rodar("update nota_de_exercicio set situacao = 'LOCAL', motivo = null where situacao = 'FALHOU'");
+        const cardios = await t.rodar("update registro_cardio set situacao = 'LOCAL', motivo = null where situacao = 'FALHOU'");
         const aparelhos = lerAparelhosLocais(await this.lerDocumento<unknown>(t, 'aparelhos'));
         const falhos = aparelhos.filter((a) => a.situacao === 'FALHOU').length;
         if (falhos) await this.gravarDocumento(t, 'aparelhos', reenviarAparelhos(aparelhos));
-        return series.alteradas + mobilidade.alteradas + conclusoes.alteradas + agua.alteradas + marcacoes.alteradas + notas.alteradas + falhos;
+        return series.alteradas + mobilidade.alteradas + conclusoes.alteradas + agua.alteradas + marcacoes.alteradas + notas.alteradas + cardios.alteradas + falhos;
       }),
     );
   }
@@ -1352,10 +1477,11 @@ export class RepositorioSqlite implements RepositorioLocal {
         await t.rodar("delete from sessao_concluida where situacao <> 'LOCAL'");
         await t.rodar("delete from agua_do_dia where situacao <> 'LOCAL'");
         await t.rodar("delete from marcacao_da_dieta where situacao <> 'LOCAL'");
+        await t.rodar("delete from registro_cardio where situacao <> 'LOCAL'");
         const { n } = (await t.primeiro<{ n: number }>(
           'select (select count(*) from registro) + (select count(*) from registro_mobilidade) + ' +
             '(select count(*) from sessao_concluida) + (select count(*) from agua_do_dia) + ' +
-            '(select count(*) from marcacao_da_dieta) as n',
+            '(select count(*) from marcacao_da_dieta) + (select count(*) from registro_cardio) as n',
         )) ?? { n: 0 };
         const preferencias = (preferencia?.situacao === 'LOCAL' ? 1 : 0) + (daAgua?.situacao === 'LOCAL' ? 1 : 0) + aparelhos.length;
         if (n > 0 || preferencias > 0) await this.gravarDocumento(t, 'filaRetida', { desde: marca?.desde ?? this.agora().toISOString() });
@@ -1393,6 +1519,7 @@ export class RepositorioSqlite implements RepositorioLocal {
         await t.rodar('delete from sessao_concluida');
         await t.rodar('delete from agua_do_dia');
         await t.rodar('delete from marcacao_da_dieta');
+        await t.rodar('delete from registro_cardio');
       });
       await banco.executar('vacuum').catch(() => undefined);
       return 'vencida';

@@ -1,5 +1,7 @@
-import type { AnamneseDetalhe, EtapaRegistrada, OrigemDaReferencia, Atualizacao, RespostasAtualizacao, DemonstracaoDoAluno, DiaDeTreino, DietaDoAluno, MobilidadeDoAluno, PainelAluno, RefeicaoMarcada, RefeicaoDoDiaMarcado, MarcacaoDoDiaEnvio, MarcacaoDeAgua, PreferenciaDeAgua, RegistroEnvio, RegistroAguaEnvio, RegistroMobilidadeEnvio, RegistroNotaEnvio, RegistroSessaoConcluidaEnvio } from '../api/tipos';
+import type { AnamneseDetalhe, EtapaRegistrada, OrigemDaReferencia, Atualizacao, RespostasAtualizacao, DemonstracaoDoAluno, DiaDeTreino, DietaDoAluno, MobilidadeDoAluno, PainelAluno, RefeicaoMarcada, RefeicaoDoDiaMarcado, MarcacaoDoDiaEnvio, MarcacaoDeAgua, PreferenciaDeAgua, RegistroEnvio, RegistroAguaEnvio, RegistroMobilidadeEnvio, RegistroNotaEnvio, RegistroSessaoConcluidaEnvio, RegistroCardio, TipoDeRegistroDeCardio, Cardio } from '../api/tipos';
 import type { MidiaPendente } from '../dominio/midiaDoTreino';
+import type { TimerDoBloco } from '../dominio/cardio';
+import { chaveDoCardio } from '../dominio/registroDeCardio';
 import { chaveDaNota, type UltimaNota } from '../dominio/notaDoExercicio';
 import type { ListaDeComprasSalva } from '../dominio/listaDeComprasDoAluno';
 import { aplicarRascunho, chaveDoRascunhoDaSerie, podarRascunhos, type MudancaDoRascunho, type RascunhosDeSerie } from '../dominio/rascunhoDaSerie';
@@ -157,6 +159,94 @@ export interface RegistroNotaLocal {
 }
 
 export type DadosNota = Omit<RegistroNotaLocal, 'id' | 'alteradoEm' | 'situacao' | 'motivo'>;
+
+/**
+ * Registro do cardio no aparelho (docs/planos/cardio-registro-e-imagem.md). Mesma fila de envio, depósito próprio.
+ * Do plano: um por série e dia; avulso: pelo `id`. Excluir é `removido`, nunca apagar. Batimento e calorias **não** são
+ * guardados enquanto `BATIMENTO_E_CALORIAS_LIBERADOS` for falso (D15).
+ * shortcut: ao liberar, acrescentar os dois aqui, no SQLite, em `registroDeCardioLocal` e em `paraEnvioCardio`.
+ */
+export interface RegistroCardioLocal {
+  id: string;
+  data: string;
+  tipo: TipoDeRegistroDeCardio;
+  planoVersaoId: string | null;
+  sessaoUid: string | null;
+  exercicioUid: string | null;
+  serieUid: string | null;
+  exercicioId: string | null;
+  duracaoSeg: number;
+  distanciaM: number | null;
+  inclinacao: number | null;
+  nivel: number | null;
+  andares: number | null;
+  esforco: number | null;
+  removido: boolean;
+  /** Instante da última mudança no aparelho (ISO); decide o mais novo no servidor. */
+  alteradoEm: string;
+  situacao: SituacaoLocal;
+  motivo: string | null;
+}
+
+/**
+ * Criar, corrigir ou remover (`removido`). `id`: o do avulso que se corrige (inclusive o que só o servidor tem).
+ * `alteradoEm`: o do registro que se corrige, para a mudança sair sempre mais nova que ele.
+ */
+export type DadosCardio = Pick<RegistroCardio, 'data' | 'tipo' | 'duracaoSeg'> &
+  Partial<Pick<RegistroCardio, 'id' | 'planoVersaoId' | 'sessaoUid' | 'exercicioUid' | 'serieUid' | 'exercicioId' | 'distanciaM' | 'inclinacao' | 'nivel' | 'andares' | 'esforco' | 'removido'>> &
+  { alteradoEm?: string };
+
+/** O registro a gravar. Campo a campo: nada que venha a mais em `dados` entra no aparelho. */
+export function registroDeCardioLocal(
+  dados: DadosCardio,
+  anterior: Pick<RegistroCardioLocal, 'id' | 'alteradoEm'> | null,
+  novoId: () => string,
+  agora: Date,
+): RegistroCardioLocal {
+  return {
+    id: anterior?.id ?? dados.id ?? novoId(),
+    data: dados.data,
+    tipo: dados.tipo,
+    planoVersaoId: dados.planoVersaoId ?? null,
+    sessaoUid: dados.sessaoUid ?? null,
+    exercicioUid: dados.exercicioUid ?? null,
+    serieUid: dados.serieUid ?? null,
+    exercicioId: dados.exercicioId ?? null,
+    duracaoSeg: dados.duracaoSeg,
+    distanciaM: dados.distanciaM ?? null,
+    inclinacao: dados.inclinacao ?? null,
+    nivel: dados.nivel ?? null,
+    andares: dados.andares ?? null,
+    esforco: dados.esforco ?? null,
+    removido: dados.removido ?? false,
+    alteradoEm: proximoInstante(new Date(proximoInstante(agora, anterior?.alteradoEm)), dados.alteradoEm),
+    situacao: 'LOCAL',
+    motivo: null,
+  };
+}
+
+/** Onde procurar o anterior: do plano pela série e dia; avulso pelo `id` (sem `id` é sempre novo). */
+export const chaveDosDadosDoCardio = (dados: DadosCardio) =>
+  chaveDoCardio({ ...dados, id: dados.id ?? '' });
+
+/**
+ * O cronômetro em andamento (um por vez, D7). Só no aparelho: não é fila e sai no "Sair" e na sessão recusada.
+ * `data` é a da sessão aberta na tela (plano) ou a do começo (avulso), D8.
+ */
+export interface CardioEmAndamento {
+  /** O do registro que sai dele, criado ao começar: gravar de novo atualiza em vez de duplicar. Ausente no guardado antes disso. */
+  id?: string;
+  data: string;
+  tipo: TipoDeRegistroDeCardio | null;
+  planoVersaoId?: string | null;
+  sessaoUid?: string | null;
+  exercicioUid?: string | null;
+  serieUid?: string | null;
+  exercicioId?: string | null;
+  /** A prescrição do bloco, para refazer as fases do intervalado mesmo que o plano mude; ausente no avulso. */
+  cardio?: Cardio | null;
+  timer: TimerDoBloco;
+}
 
 /** Dados de uma mídia nova na fila; o resto (id, estado, tentativas, datas) nasce no repositório. */
 export type DadosMidia = Pick<MidiaPendente, 'sessaoConcluidaId' | 'tipo' | 'uriLocal' | 'tamanho' | 'duracaoSegundos'>;
@@ -362,6 +452,19 @@ export interface RepositorioLocal {
   guardarPreferenciaDeAguaDoServidor(preferencia: PreferenciaDeAgua): Promise<void>;
   /** O servidor aceitou: vira ENVIADO, a menos que o aluno tenha mudado de novo durante o envio. */
   marcarPreferenciaDeAguaEnviada(alteradoEm: string): Promise<void>;
+  /** Cardios gravados neste aparelho, na ordem em que foram criados (inclui os `removido`). */
+  listarCardios(): Promise<RegistroCardioLocal[]>;
+  /** Cria, corrige ou remove na hora; o mesmo registro mantém o `id` (reenviar não duplica). */
+  registrarCardio(dados: DadosCardio): Promise<RegistroCardioLocal>;
+  /** Até `limite` pendentes (LOCAL) dos cardios, os mais antigos primeiro. */
+  pendentesCardios(limite?: number): Promise<RegistroCardioLocal[]>;
+  /** Como `aplicarResultados`, para o cardio. */
+  aplicarResultadosCardios(enviados: Pick<RegistroCardioLocal, 'id' | 'alteradoEm'>[], resultados: ResultadoEnvio[]): Promise<void>;
+  /** O servidor recusou a rota inteira (403): os pendentes viram FALHOU com o motivo, para não repetir em laço. */
+  recusarPendentesDosCardios(motivo: string): Promise<void>;
+  lerCardioEmAndamento(): Promise<CardioEmAndamento | null>;
+  /** `null` = finalizado ou descartado. */
+  salvarCardioEmAndamento(emAndamento: CardioEmAndamento | null): Promise<void>;
   /** Treinos concluídos (ou reabertos), na ordem em que foram criados. */
   listarSessoesConcluidas(): Promise<RegistroSessaoConcluidaLocal[]>;
   /**
@@ -1011,6 +1114,77 @@ export class RepositorioChaveValor implements RepositorioLocal {
     });
   }
 
+  // ---- Cardio (depósito próprio, mesma fila de envio) ----
+
+  listarCardios(): Promise<RegistroCardioLocal[]> {
+    return this.emFila(() => this.lerJson<RegistroCardioLocal[]>('registrosCardio', []));
+  }
+
+  registrarCardio(dados: DadosCardio): Promise<RegistroCardioLocal> {
+    return this.emFila(async () => {
+      const lista = await this.lerJson<RegistroCardioLocal[]>('registrosCardio', []);
+      const chave = chaveDosDadosDoCardio(dados);
+      const i = lista.findIndex((r) => chaveDoCardio(r) === chave);
+      const registro = registroDeCardioLocal(dados, i >= 0 ? lista[i] : null, this.novoId, this.agora());
+      if (i >= 0) lista[i] = registro;
+      else lista.push(registro);
+      await this.gravarJson('registrosCardio', lista);
+      return registro;
+    });
+  }
+
+  pendentesCardios(limite = 100): Promise<RegistroCardioLocal[]> {
+    return this.emFila(async () => {
+      const lista = await this.lerJson<RegistroCardioLocal[]>('registrosCardio', []);
+      return lista
+        .filter((r) => r.situacao === 'LOCAL')
+        .sort((a, b) => a.alteradoEm.localeCompare(b.alteradoEm))
+        .slice(0, limite);
+    });
+  }
+
+  aplicarResultadosCardios(enviados: Pick<RegistroCardioLocal, 'id' | 'alteradoEm'>[], resultados: ResultadoEnvio[]): Promise<void> {
+    return this.emFila(async () => {
+      const lista = await this.lerJson<RegistroCardioLocal[]>('registrosCardio', []);
+      const enviadoEm = new Map(enviados.map((e) => [e.id, e.alteradoEm]));
+      const porId = new Map(resultados.map((r) => [r.id, r]));
+      for (const r of lista) {
+        const resultado = porId.get(r.id);
+        if (!resultado || r.situacao !== 'LOCAL' || enviadoEm.get(r.id) !== r.alteradoEm) continue;
+        if (resultado.situacao === 'RECUSADO') {
+          r.situacao = 'FALHOU';
+          r.motivo = resultado.motivo ?? 'Recusado pelo servidor.';
+        } else {
+          r.situacao = 'ENVIADO';
+          r.motivo = null;
+        }
+      }
+      const limite = limiteGuardados(this.agora());
+      await this.gravarJson('registrosCardio', lista.filter((r) => r.situacao !== 'ENVIADO' || r.data >= limite));
+    });
+  }
+
+  recusarPendentesDosCardios(motivo: string): Promise<void> {
+    return this.emFila(async () => {
+      const lista = await this.lerJson<RegistroCardioLocal[]>('registrosCardio', []);
+      for (const r of lista) {
+        if (r.situacao === 'LOCAL') {
+          r.situacao = 'FALHOU';
+          r.motivo = motivo;
+        }
+      }
+      await this.gravarJson('registrosCardio', lista);
+    });
+  }
+
+  lerCardioEmAndamento(): Promise<CardioEmAndamento | null> {
+    return this.emFila(() => this.lerJson<CardioEmAndamento | null>('cardioEmAndamento', null));
+  }
+
+  salvarCardioEmAndamento(emAndamento: CardioEmAndamento | null): Promise<void> {
+    return this.emFila(() => this.gravarJson('cardioEmAndamento', emAndamento));
+  }
+
   // ---- Conclusões do treino (depósito próprio, mesma fila de envio) ----
 
   listarSessoesConcluidas(): Promise<RegistroSessaoConcluidaLocal[]> {
@@ -1305,7 +1479,7 @@ export class RepositorioChaveValor implements RepositorioLocal {
   reenviarFalhas(): Promise<number> {
     return this.emFila(async () => {
       let n = 0;
-      for (const nome of ['registros', 'registrosMobilidade', 'sessoesConcluidas', 'registrosAgua', 'marcacoesDaDieta', 'notasDeExercicio']) {
+      for (const nome of ['registros', 'registrosMobilidade', 'sessoesConcluidas', 'registrosAgua', 'marcacoesDaDieta', 'notasDeExercicio', 'registrosCardio']) {
         const lista = await this.lerJson<{ situacao: SituacaoLocal; motivo: string | null }[]>(nome, []);
         let mudou = false;
         for (const r of lista) {
@@ -1343,17 +1517,18 @@ export class RepositorioChaveValor implements RepositorioLocal {
       );
       const agua = (await this.lerJson<RegistroAguaLocal[]>('registrosAgua', [])).filter((r) => r.situacao === 'LOCAL');
       const marcacoes = (await this.lerJson<MarcacaoDoDiaLocal[]>('marcacoesDaDieta', [])).filter((r) => r.situacao === 'LOCAL');
+      const cardios = (await this.lerJson<RegistroCardioLocal[]>('registrosCardio', [])).filter((r) => r.situacao === 'LOCAL');
       const preferenciaPendente = (await this.lerJson<PreferenciaDeMarcacaoLocal | null>('preferenciaDeMarcacao', null))?.situacao === 'LOCAL';
       const aguaPendente = (await this.lerJson<PreferenciaDeAguaLocal | null>('preferenciaDeAgua', null))?.situacao === 'LOCAL';
       const aparelhos = aparelhosRetidos(lerAparelhosLocais(await this.lerJson<unknown>('aparelhos', [])));
-      const total = series.length + mobilidade.length + conclusoes.length + agua.length + marcacoes.length + aparelhos.length + (preferenciaPendente ? 1 : 0) + (aguaPendente ? 1 : 0);
+      const total = series.length + mobilidade.length + conclusoes.length + agua.length + marcacoes.length + cardios.length + aparelhos.length + (preferenciaPendente ? 1 : 0) + (aguaPendente ? 1 : 0);
       // Grava a fila e a marca antes de apagar o resto: uma falha no meio não perde registro. Os depósitos ficam
       // só com o que está LOCAL (um vazio sai de vez: a chave entra na lista do que fica e levaria os enviados junto).
       // O início do treino (`iniciosDeTreino`) não é fila: sai junto com o resto.
       if (total) {
         for (const [nome, lista] of [
           ['registros', series], ['registrosMobilidade', mobilidade], ['sessoesConcluidas', conclusoes], ['registrosAgua', agua],
-          ['marcacoesDaDieta', marcacoes], ['aparelhos', aparelhos],
+          ['marcacoesDaDieta', marcacoes], ['aparelhos', aparelhos], ['registrosCardio', cardios],
         ] as const) {
           if (lista.length) await this.kv.gravar(this.chave(nome), JSON.stringify(lista));
           else await this.kv.apagar([this.chave(nome)]);
@@ -1418,11 +1593,11 @@ export const prefixoDoUsuario = (usuarioId: string) => `treinos:${usuarioId}:`;
  */
 export const SOBREVIVEM_AO_SAIR: readonly string[] = ['preferencias', 'passeioVisto', 'primeirosPassos'];
 
-/** O que fica no aparelho quando o servidor recusa a sessão: os registros não enviados (séries, mobilidade, conclusões, água, marcação da dieta, a preferência de marcar, a da água e os aparelhos não enviados) e a marca com a data. */
+/** O que fica no aparelho quando o servidor recusa a sessão: os registros não enviados (séries, mobilidade, conclusões, água, marcação da dieta, a preferência de marcar, a da água, os aparelhos e os cardios não enviados) e a marca com a data. */
 /** Linha guardada antes de a marcação virar por refeição (sem `refeicoesMarcadas`): é descartada, nunca lida. */
 const noFormatoAtual = (r: MarcacaoDoDiaLocal) => Array.isArray(r.refeicoesMarcadas);
 
-export const CHAVES_DA_FILA_RETIDA: readonly string[] = ['registros', 'registrosMobilidade', 'sessoesConcluidas', 'registrosAgua', 'marcacoesDaDieta', 'preferenciaDeMarcacao', 'preferenciaDeAgua', 'aparelhos', 'filaRetida'];
+export const CHAVES_DA_FILA_RETIDA: readonly string[] = ['registros', 'registrosMobilidade', 'sessoesConcluidas', 'registrosAgua', 'marcacoesDaDieta', 'preferenciaDeMarcacao', 'preferenciaDeAgua', 'aparelhos', 'registrosCardio', 'filaRetida'];
 
 /** Na sessão recusada ficam os aparelhos com edição ainda não enviada, sem as últimas montagens (o servidor as tem nas séries). */
 export const aparelhosRetidos = (aparelhos: readonly AparelhoLocal[]): AparelhoLocal[] =>
@@ -1463,6 +1638,28 @@ export function paraEnvio(r: RegistroLocal): RegistroEnvio {
     pesoDaPlacaKg: r.pesoDaPlacaKg ?? null,
     cargaExtra: r.cargaExtra ?? null,
     montagem: r.montagem ?? null,
+  };
+}
+
+/** Sem batimento nem calorias (D15). */
+export function paraEnvioCardio(r: RegistroCardioLocal): RegistroCardio {
+  return {
+    id: r.id,
+    data: r.data,
+    tipo: r.tipo,
+    planoVersaoId: r.planoVersaoId,
+    sessaoUid: r.sessaoUid,
+    exercicioUid: r.exercicioUid,
+    serieUid: r.serieUid,
+    exercicioId: r.exercicioId,
+    duracaoSeg: r.duracaoSeg,
+    distanciaM: r.distanciaM,
+    inclinacao: r.inclinacao,
+    nivel: r.nivel,
+    andares: r.andares,
+    esforco: r.esforco,
+    removido: r.removido,
+    alteradoNoAparelhoEm: r.alteradoEm,
   };
 }
 

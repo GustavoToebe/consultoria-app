@@ -52,8 +52,8 @@ const ITENS: ItemMenu[] = [
   // No celular a Conta (e o que abre por ela) sai da foto do Início: o Início fica aceso.
   // O histórico do sino (`/aluno/notificacoes`) abre pelo Início e fica com ele aceso, no menu lateral e na barra.
   { rotulo: 'Início', href: '/aluno', caminho: '/aluno', Icone: House, exato: true, tambem: telasDaOrigem('/aluno'), tambemNoCelular: ['/aluno/conta', ...telasDaOrigem('/aluno/conta')] },
-  // A sessão e o endereço antigo da mobilidade continuam acendendo Treino.
-  { rotulo: 'Treino', href: '/aluno/treino', caminho: '/aluno/treino', Icone: Dumbbell, tambem: ['/aluno/sessao', '/aluno/mobilidade'] },
+  // A sessão, o cardio e o endereço antigo da mobilidade continuam acendendo Treino.
+  { rotulo: 'Treino', href: '/aluno/treino', caminho: '/aluno/treino', Icone: Dumbbell, tambem: ['/aluno/sessao', '/aluno/mobilidade', '/aluno/cardio'] },
   { rotulo: 'Dieta', href: '/aluno/dieta', caminho: '/aluno/dieta', Icone: Salad, tambem: ['/aluno/lista-de-compras'] },
   { rotulo: 'Comunidade', rotuloCurto: 'Mural', href: '/aluno/comunidade', caminho: '/aluno/comunidade', Icone: Users },
   { rotulo: 'Histórico', href: '/aluno/historico', caminho: '/aluno/historico', Icone: CalendarDays },

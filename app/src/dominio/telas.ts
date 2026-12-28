@@ -332,6 +332,8 @@ const TITULOS_FORA_DO_CATALOGO: readonly [string, string][] = [
   ['/aluno/dieta', 'Dieta'],
   ['/aluno/lista-de-compras', 'Lista de compras'],
   ['/aluno/mobilidade', 'Mobilidade'],
+  ['/aluno/cardio/imagem', 'Imagem do cardio'],
+  ['/aluno/cardio', 'Registrar cardio'],
   ['/aluno/historico', 'Histórico'],
   ['/aluno/atualizacao', 'Atualização'],
   ['/aluno/anamnese', 'Anamnese'],

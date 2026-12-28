@@ -42,6 +42,7 @@ import { exercicioPodeEmPlacas } from './exercicioEmPlacas';
 import { CartaoSerieComEtapas } from './CartaoSerieComEtapas';
 import { colunasDoExercicio, TOPO_DA_COLUNA_DO_EXERCICIO } from './exercicio/colunasDoExercicio';
 import { VideoDoExercicio } from './exercicio/VideoDoExercicio';
+import { BlocoDeCardio } from './cardio/BlocoDeCardio';
 import { CartaoSerieDeCardio } from './CartaoSerieDeCardio';
 import { EquipamentoDoExercicio } from './EquipamentoDoExercicio';
 
@@ -366,21 +367,23 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
     const repsTexto = c.sugestaoReps != null ? `${c.sugestaoReps} reps` : metaDaLinhaDaSerie(c.serie);
     return { ajustado: ajustadoKg != null, ajuste, peso: pesoTexto, reps: repsTexto, origem: textoDaOrigem(c, { metodologia: p.config.metodologia, tipoTrabalho: p.config.tipoTrabalho }) };
   };
+  const propsDoBloco = (serie: Serie, i: number) => ({
+    serie,
+    numero: i + 1,
+    feita: feita(serie.uid),
+    ativa: i === aberta,
+    aoAbrir: () => abrirSerie(serie.uid),
+    ultimaDoExercicio: faltaUma && !guia(serie),
+    emBlocos,
+    aoMarcar: (concluida: boolean) => p.aoRegistrar(serie.uid, { carga: null, repeticoes: null, concluida }),
+  });
   const cartoes = calculadas.map((c, i) =>
     soLeitura(c.serie) ? (
       <LinhaSomenteGuia key={c.serie.uid} serie={c.serie} numero={i + 1} tipo={selosDaSerie(c.serie, p.config.metodologia, preferencias).tipo} {...previaDoGuia(c)} />
     ) : cardio ? (
-      <CartaoSerieDeCardio
-        key={c.serie.uid}
-        serie={c.serie}
-        numero={i + 1}
-        feita={feita(c.serie.uid)}
-        ativa={i === aberta}
-        aoAbrir={() => abrirSerie(c.serie.uid)}
-        ultimaDoExercicio={faltaUma && !guia(c.serie)}
-        emBlocos={emBlocos}
-        aoMarcar={(concluida) => p.aoRegistrar(c.serie.uid, { carga: null, repeticoes: null, concluida })}
-      />
+      p.previa
+        ? <CartaoSerieDeCardio key={c.serie.uid} {...propsDoBloco(c.serie, i)} />
+        : <BlocoDeCardio key={c.serie.uid} {...propsDoBloco(c.serie, i)} exercicio={e} data={p.data} execucao={p.chaveDaExecucao(c.serie.uid)} />
     ) : etapasDaSerie(c.serie) ? (
       <CartaoSerieComEtapas
         key={c.serie.uid}

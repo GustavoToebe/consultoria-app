@@ -160,3 +160,31 @@ describe('notas de exercício e mídia do treino ainda não enviadas', () => {
     ).toEqual([1, 0, 0, { notas: 1, fotos: 1, videos: 0 }]);
   });
 });
+
+describe('cardio ainda não enviado', () => {
+  it('conta cada registro na fila ou recusado (inclusive a exclusão) e entra na frase', () => {
+    const contagem = naoEnviadosDoAparelho({
+      registros: [], sessoesConcluidasNoAparelho: [], mobilidadeNoAparelho: [], aguaNoAparelho: [], notasNoAparelho: [], midias: [],
+      cardiosNoAparelho: [{ situacao: 'LOCAL' }, { situacao: 'FALHOU' }, { situacao: 'ENVIADO' }],
+    });
+    expect(contagem[3]).toMatchObject({ cardios: 2 });
+    expect(avisoAoSairComPendencias(...contagem)).toBe('Você tem 2 cardios ainda não enviados. Sair apaga esses registros. Conecte-se e sincronize antes, se puder.');
+    expect(avisoAoSairComPendencias(0, 0, 0, { cardios: 1 })).toContain('1 cardio ainda não enviado. Sair apaga esse registro.');
+  });
+});
+
+describe('cronômetro do cardio em andamento', () => {
+  const vazia = { registros: [], sessoesConcluidasNoAparelho: [], mobilidadeNoAparelho: [], aguaNoAparelho: [], notasNoAparelho: [], midias: [] };
+  const cardioEmAndamento = { data: '2026-10-19', tipo: null, timer: { inicioEm: 0, pausadoEm: null } };
+
+  it('entra no aviso do "Sair", sozinho ou depois do que falta enviar', () => {
+    expect(avisoAoSairComPendencias(...naoEnviadosDoAparelho({ ...vazia, cardioEmAndamento })))
+      .toBe('Você tem um cardio em andamento, ainda não salvo. Sair o apaga.');
+    expect(avisoAoSairComPendencias(...naoEnviadosDoAparelho({ ...vazia, registros: [{ situacao: 'LOCAL', data: '2026-10-19', sessaoUid: 'a' }], cardioEmAndamento })))
+      .toBe('Você tem 1 treino ainda não enviado. Sair apaga esse registro. Conecte-se e sincronize antes, se puder. Você tem um cardio em andamento, ainda não salvo. Sair o apaga.');
+  });
+
+  it('sem cronômetro, nada muda', () => {
+    expect(avisoAoSairComPendencias(...naoEnviadosDoAparelho({ ...vazia, cardioEmAndamento: null }))).toBeNull();
+  });
+});
