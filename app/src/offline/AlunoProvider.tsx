@@ -59,6 +59,7 @@ import { conclusaoDe, fundirConclusoes, totalDeConcluidos, type ConclusaoDoTrein
 import { periodoDasConclusoes } from '../dominio/mapaDeTreinos';
 import { periodoDaSemana } from '../dominio/progressoSemana';
 import { fundirMarcas, type MarcaDeMobilidade } from '../dominio/mobilidadeFeita';
+import { pacoteParaGuardar } from '../dominio/pacoteNoTreino';
 import { novoUid } from '../dominio/uid';
 import { useSessao } from '../sessao/SessaoProvider';
 import { abrirRepositorio } from './abrirRepositorio';
@@ -795,7 +796,12 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     const doServidor = baixarPlacas();
     const dosAparelhos = baixarAparelhos();
     try {
-      const novo = await painelAluno();
+      const recebido = await painelAluno();
+      // No meio do treino a versão em uso fica: trocar agora some com as séries já marcadas (`dominio/pacoteNoTreino`).
+      const [salvo, registros, inicios, conclusoes] = await Promise.all([
+        repositorio.lerPacote(), repositorio.listar(), repositorio.lerIniciosDoTreino(), repositorio.listarSessoesConcluidas(),
+      ]);
+      const novo = pacoteParaGuardar({ salvo: salvo?.pacote ?? null, novo: recebido, andamento: { registros, inicios, conclusoes }, hoje: hojeIso(), agora: new Date() });
       await repositorio.salvarPacote(novo);
       if(novo.atualizacao)await atualizarAtualizacao(novo.atualizacao);
       setPacote(await repositorio.lerPacote());
