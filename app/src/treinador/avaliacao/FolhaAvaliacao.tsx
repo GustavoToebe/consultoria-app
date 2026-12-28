@@ -36,7 +36,7 @@ import { errosPorCampo, textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
-import { ContadorDeCaracteres } from '../dieta/ContadorDeCaracteres';
+import { ContadorDeCaracteres } from '../../ui/ContadorDeCaracteres';
 import { corDaVariacao } from './apresentacao';
 import { PesoDaData } from './PesoDaData';
 

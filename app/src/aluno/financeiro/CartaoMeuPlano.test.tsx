@@ -42,7 +42,9 @@ jest.mock('../../ui/CamposEmLinha', () => ({ CamposEmLinha: passa }));
 jest.mock('../../ui/CampoLeitura', () => ({
   CampoLeitura: ({ rotulo, valor }: { rotulo: string; valor: string | null }) => require('react').createElement(require('react-native').Text, null, `{${rotulo}: ${valor ?? '—'}}`),
 }));
-jest.mock('../../ui/Selo', () => ({ Selo: () => null }));
+jest.mock('../../ui/Selo', () => ({
+  Selo: ({ texto }: { texto: string }) => require('react').createElement(require('react-native').Text, null, `(${texto})`),
+}));
 jest.mock('../../ui/Esqueleto', () => ({ Esqueleto: () => null }));
 jest.mock('../../ui/Estados', () => ({
   MensagemErro: ({ texto }: { texto: string }) => require('react').createElement(require('react-native').Text, null, texto),
@@ -214,6 +216,20 @@ describe('CartaoMeuPlano: Overtraining Pay (checkout transparente no app)', () =
     mockDados = { ...financeiro({ pagamentoOnline: false, formasDePagamento: ['MANUAL'] }), overtrainingPayDisponivel: true } as FinanceiroDoAluno;
     mockChaves = { ...chaves };
     expect(await textos(os)).toContain('[Pagar agora]');
+  });
+});
+
+describe('CartaoMeuPlano: vigência', () => {
+  it('o selo de renovação segue o alerta da API, não uma janela de dias do app', async () => {
+    const plano = { ...financeiro().plano!, periodicidade: 'TRIMESTRAL' as const, terminoVigencia: '2026-12-01', diasRestantesVigencia: 28 };
+    mockDados = financeiro({ plano: { ...plano, alertaRenovacao: 'PROXIMO_VENCIMENTO' } });
+    expect(await textos('web')).toContain('Renovação em 28 dias');
+    mockDados = financeiro({ plano: { ...plano, alertaRenovacao: 'EM_DIA' } });
+    expect(await textos('web')).toContain('Vigente · 28 dias restantes');
+    for (const semRenovacao of [{ periodicidade: 'PARCELA_UNICA' as const }, { contratoFechado: true }]) {
+      mockDados = financeiro({ plano: { ...plano, ...semRenovacao, alertaRenovacao: 'PROXIMO_VENCIMENTO' } });
+      expect(await textos('web')).toContain('Termina em 28 dias');
+    }
   });
 });
 

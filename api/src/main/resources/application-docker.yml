@@ -15,7 +15,9 @@ server:
 # o mesmo usuário, informe esse usuário (o callback o ignora).
 spring:
   flyway:
-    url: ${MIGRATION_DB_URL:${DB_URL}}
+    # `logServerErrorDetail=false` como no datasource (application.yml): o Flyway abre a própria conexão. Vale a regra de
+    # baixo: DB_URL e MIGRATION_DB_URL sem parâmetros.
+    url: ${MIGRATION_DB_URL:${DB_URL}}?logServerErrorDetail=false
     user: ${MIGRATION_DB_USER:${DB_USUARIO}}
     password: ${MIGRATION_DB_PASSWORD:${DB_SENHA}}
     placeholders:
@@ -34,7 +36,7 @@ plataforma:
     migracao:
       # `options=-c lock_timeout=60s` (o pgjdbc decodifica %20 e %3D) é anexado com `?`: DB_URL e MIGRATION_DB_URL não podem
       # trazer parâmetros (sem `?` na URL; o compose de produção só passa host, porta e banco).
-      url: ${MIGRATION_DB_URL:${DB_URL}}?options=-c%20lock_timeout%3D${TREINOS_MIGRACAO_LOCK_TIMEOUT:60s}
+      url: ${MIGRATION_DB_URL:${DB_URL}}?options=-c%20lock_timeout%3D${TREINOS_MIGRACAO_LOCK_TIMEOUT:60s}&logServerErrorDetail=false
       user: ${MIGRATION_DB_USER:${DB_USUARIO}}
       password: ${MIGRATION_DB_PASSWORD:${DB_SENHA}}
       papel-app: ${PLATAFORMA_PAPEL_APP}

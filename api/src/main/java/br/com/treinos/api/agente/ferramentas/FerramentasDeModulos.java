@@ -18,6 +18,7 @@ import br.com.treinos.api.gamificacao.GamificacaoDtos.DoAluno;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.EmblemaDto;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.PatenteDto;
 import br.com.treinos.api.gamificacao.GamificacaoService;
+import br.com.treinos.api.gamificacao.regras.Familia;
 import br.com.treinos.api.inscricoes.InscricaoDtos.RetornoPendente;
 import br.com.treinos.api.inscricoes.RetornosService;
 import br.com.treinos.api.retorno.RetornoProperties;
@@ -149,7 +150,7 @@ class FerramentasDeModulos implements GrupoDeFerramentas {
         AcessoAtual.exigir("ALUNO_LER");
         UUID alunoId = Dados.uuid(entrada, "alunoId");
         escopo.exigir(alunoId);
-        // false: a família Diário (dieta e água) não vai ao provedor
+        // as famílias Diário (dieta e água) e Cardio não vão ao provedor
         DoAluno d = gamificacao.doAluno(alunoId, false);
         var resumo = d.resumo();
         ObjectNode r = Dados.objeto();
@@ -165,7 +166,8 @@ class FerramentasDeModulos implements GrupoDeFerramentas {
         }
         r.put("semanasSeguidas", resumo.sequencia().atual()).put("maiorSequencia", resumo.sequencia().maior())
                 .put("folgas", resumo.sequencia().folgas());
-        List<EmblemaDto> ganhos = d.emblemas().stream().filter(e -> e.conquistadoEm() != null)
+        List<EmblemaDto> ganhos = d.emblemas().stream()
+                .filter(e -> e.conquistadoEm() != null && !Familia.CARDIO.name().equals(e.familia()))
                 .sorted(Comparator.comparing(EmblemaDto::conquistadoEm).reversed()).toList();
         lista(r, "emblemas", ganhos, EMBLEMAS, (e, o) -> o.put("nome", e.titulo()).put("em", dia(e.conquistadoEm())));
         return r;

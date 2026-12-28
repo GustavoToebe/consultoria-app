@@ -1,4 +1,3 @@
-import * as Clipboard from 'expo-clipboard';
 import { CircleCheck, Copy, ExternalLink, KeyRound, LockOpen, LogOut, QrCode, Smartphone } from 'lucide-react-native';
 import { useState } from 'react';
 import { Linking, Platform, StyleSheet, View } from 'react-native';
@@ -22,6 +21,7 @@ import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import { NUMERICO } from '../../ui/tipografia';
 import { useCarregar } from '../../ui/useCarregar';
+import { copiarOuFalhar } from '../../ui/copiarOuFalhar';
 
 type Etapa = 'repouso' | 'senha' | 'configurar' | 'recuperacao' | 'desativar';
 
@@ -63,7 +63,7 @@ export function VerificacaoEmDuasEtapas() {
   };
 
   const copiar = (texto: string, oque: string) => {
-    Clipboard.setStringAsync(texto).then(
+    copiarOuFalhar(texto).then(
       () => avisar(`${oque} copiado.`, 'sucesso'),
       () => avisar('Não foi possível copiar. Selecione e copie à mão.', 'perigo'),
     );

@@ -1,6 +1,7 @@
 package br.com.treinos.api.gamificacao;
 
 import br.com.treinos.api.alunos.Aluno;
+import br.com.treinos.api.gamificacao.regras.Calculo.CardioAPe;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 
@@ -11,7 +12,7 @@ import java.util.UUID;
 
 /**
  * As leituras que alimentam o cálculo, juntas num lugar só. JPQL: o {@code @TenantId} filtra a consultoria e o aluno (ou o
- * usuário dele) vai sempre explícito. Só datas e marcas: nenhuma quantidade, texto, peso ou foto sai daqui.
+ * usuário dele) vai sempre explícito. Só datas, marcas e a distância do cardio: nenhum texto, peso, foto ou dado de saúde.
  */
 interface FatosRepository extends Repository<Aluno, UUID> {
 
@@ -34,6 +35,11 @@ interface FatosRepository extends Repository<Aluno, UUID> {
     @Query("select new br.com.treinos.api.gamificacao.FatosRepository$SerieMarcada(e.data, e.planoVersaoId, e.serieUid) "
             + "from ExecucaoSerie e where e.alunoId = :alunoId and e.concluida = true")
     List<SerieMarcada> series(UUID alunoId);
+
+    @Query("select new br.com.treinos.api.gamificacao.regras.Calculo$CardioAPe(c.data, c.distanciaM) from RegistroCardio c "
+            + "where c.alunoId = :alunoId and c.removido = false and c.distanciaM is not null "
+            + "and c.tipo in ('ESTEIRA', 'CORRIDA_AO_AR_LIVRE', 'CAMINHADA')")
+    List<CardioAPe> cardiosAPe(UUID alunoId);
 
     @Query("select distinct r.data from MobilidadeRegistro r where r.alunoId = :alunoId and r.feito = true and r.situacao = 'ACEITO'")
     List<LocalDate> diasDeMobilidade(UUID alunoId);

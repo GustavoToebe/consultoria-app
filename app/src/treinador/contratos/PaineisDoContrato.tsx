@@ -1,4 +1,3 @@
-import * as Clipboard from 'expo-clipboard';
 import { CircleCheck, Copy, EyeOff, RefreshCw, Send, ShieldCheck } from 'lucide-react-native';
 import { useState } from 'react';
 import { Linking, Platform, StyleSheet, View } from 'react-native';
@@ -20,6 +19,7 @@ import { ListaComIcones } from '../../ui/ListaComIcones';
 import { iconeWhatsApp } from '../../ui/IconeWhatsApp';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Texto } from '../../ui/Texto';
+import { copiarOuFalhar } from '../../ui/copiarOuFalhar';
 
 const SEM_INTERNET = 'Confira a internet e tente de novo.';
 /** Recusas em que o contrato mudou no servidor: a mensagem da API e a lista de novo. */
@@ -125,7 +125,7 @@ export function FolhaLinkDoResponsavel({ link, aoFechar, aoGerarNovo }: {
   const validade = `Válido até ${dataParaTela(dataEmBrasilia(link.expiraEm))}.`;
   const copiar = () => {
     if (!url) return;
-    Clipboard.setStringAsync(url).then(
+    copiarOuFalhar(url).then(
       () => avisar('Link copiado.', 'sucesso'),
       () => avisar('Não foi possível copiar. Selecione e copie à mão.', 'perigo'),
     );

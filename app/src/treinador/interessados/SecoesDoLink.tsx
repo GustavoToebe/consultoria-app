@@ -14,8 +14,8 @@ import { EscolhaSuspensa } from '../../ui/EscolhaSuspensa';
 import { MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { Texto } from '../../ui/Texto';
-import { ContadorDeCaracteres } from '../dieta/ContadorDeCaracteres';
-import { InterruptorComMotivo } from '../vitrine/InterruptorComMotivo';
+import { ContadorDeCaracteres } from '../../ui/ContadorDeCaracteres';
+import { InterruptorComMotivo } from '../../ui/InterruptorComMotivo';
 
 /**
  * Seções das folhas "Configurar" do link de inscrição (o padrão e os secundários, como a Ficha rápida), na ordem do pedido

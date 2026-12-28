@@ -23,7 +23,7 @@ import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 import { acoesDeMover } from '../acoesDeMover';
 import { FolhaDeAcoes } from '../FolhaDeAcoes';
-import { ContadorDeCaracteres } from './ContadorDeCaracteres';
+import { ContadorDeCaracteres } from '../../ui/ContadorDeCaracteres';
 
 type Orientacao = ConteudoDieta['orientacoes'][number];
 

@@ -1,15 +1,11 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Switch } from '../../components/ui/switch';
-import { useTema } from '../../tema/TemaProvider';
-import { ALVO_TOQUE, espaco } from '../../tema/tokens';
-import { Texto } from '../../ui/Texto';
+import { Switch } from '../components/ui/switch';
+import { useTema } from '../tema/TemaProvider';
+import { ALVO_TOQUE, espaco } from '../tema/tokens';
+import { Texto } from './Texto';
 
-/**
- * O `Interruptor` de `ui/Campos`, com estado desabilitado e o motivo escrito abaixo (e no leitor de tela). Local da
- * vitrine porque a peça compartilhada ainda não tem desabilitado (sugestão para o design system); também nos
- * Interessados.
- */
+/** O `Interruptor` de `ui/Campos`, com estado desabilitado e o motivo escrito abaixo (e no leitor de tela). */
 export function InterruptorComMotivo({ rotulo, valor, aoMudar, ajuda, desabilitado, motivo, testID }: {
   rotulo: string;
   valor: boolean;

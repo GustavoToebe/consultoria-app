@@ -1,4 +1,3 @@
-import * as Clipboard from 'expo-clipboard';
 import { Copy } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
@@ -10,6 +9,7 @@ import { Cartao } from '../../ui/Cartao';
 import { Grade } from '../../ui/Grade';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { Texto } from '../../ui/Texto';
+import { copiarOuFalhar } from '../../ui/copiarOuFalhar';
 
 export const TITULO_DOS_CAMPOS = 'Campos que o app preenche';
 const VAO = espaco(2);
@@ -24,7 +24,7 @@ const colunas = (largura: number) => colunasDosCampos(largura, VAO);
 export function CartaoCamposDoContrato() {
   const { avisar } = useAviso();
   const copiar = (codigo: string, rotulo: string) => {
-    Clipboard.setStringAsync(`{${codigo}}`).then(
+    copiarOuFalhar(`{${codigo}}`).then(
       () => avisar(`Campo ${rotulo} copiado.`, 'sucesso'),
       () => avisar('Não foi possível copiar. Selecione e copie à mão.', 'perigo'),
     );

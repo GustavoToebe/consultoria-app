@@ -754,10 +754,6 @@ public class AlunoService {
         return false;
     }
 
-    public static ConflictException semAcesso() {
-        return new ConflictException("O telefone entra depois que o aluno criar o acesso.", "ALUNO_SEM_ACESSO");
-    }
-
     /** Grava e traduz a corrida do CPF (a checagem prévia não pega duas gravações ao mesmo tempo) sem repetir o valor. */
     Aluno gravar(Aluno aluno) {
         try {

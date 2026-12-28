@@ -1,4 +1,3 @@
-import * as Clipboard from 'expo-clipboard';
 import { Copy } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -15,6 +14,7 @@ import { Cartao } from '../../../ui/Cartao';
 import { Selo } from '../../../ui/Selo';
 import { Tabela } from '../../../ui/Tabela';
 import { Texto } from '../../../ui/Texto';
+import { copiarOuFalhar } from '../../../ui/copiarOuFalhar';
 
 /**
  * Problemas do resultado da planilha completa, uma seção recolhível por aba (resultado da importação, 23/11): tabela
@@ -23,7 +23,7 @@ import { Texto } from '../../../ui/Texto';
 export function ResultadoPorAba({ abas, semDetalhe, tituloDaCopia }: { abas: readonly AbaDoResultado[]; semDetalhe: number; tituloDaCopia: string }) {
   const { avisar } = useAviso();
   const copiar = () => {
-    Clipboard.setStringAsync(textoDaListaDeProblemas(abas, { titulo: tituloDaCopia, semDetalhe })).then(
+    copiarOuFalhar(textoDaListaDeProblemas(abas, { titulo: tituloDaCopia, semDetalhe })).then(
       () => avisar('Lista de problemas copiada. Cole onde preferir para corrigir a planilha.', 'sucesso'),
       () => avisar('Não foi possível copiar a lista. Tente de novo.', 'perigo'),
     );

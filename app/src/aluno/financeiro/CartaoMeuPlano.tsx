@@ -3,7 +3,7 @@ import { Copy, CreditCard, ExternalLink, QrCode } from 'lucide-react-native';
 import { type ReactNode, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import type { CobrancaDoAluno, FinanceiroDoAluno } from '../../api/financeiroTipos';
+import type { CobrancaDoAluno, FinanceiroDoAluno, PlanoDoAluno } from '../../api/financeiroTipos';
 import { codigoPixDoAluno, linkDePagamentoDoAluno } from '../../api/rotas';
 import { textoDoAvisoDePausa } from '../../dominio/acessoPausado';
 import {
@@ -43,11 +43,14 @@ const dias = (n: number) => `${n} ${n === 1 ? 'dia' : 'dias'}`;
  * Vigência do plano para o aluno, sempre neutra: quem renova é o treinador, o aluno espera (seção 4.5). Encerrado não
  * mostra vigência.
  */
-function textoDaVigencia(situacao: string, restantes: number | null | undefined): string | null {
+function textoDaVigencia({ situacao, diasRestantesVigencia: restantes, alertaRenovacao, periodicidade, contratoFechado }: PlanoDoAluno): string | null {
   if (restantes == null || situacao === 'ENCERRADA') return null;
   if (restantes < 0) return `Vigência terminou há ${dias(-restantes)}`;
-  // shortcut: os 40 dias da janela de renovação repetem a API (`alertaRenovacao`), trocar quando o `PlanoDoAluno` da API o trouxer (hoje nem a vigência chega ao aluno, então este selo não aparece).
-  if (restantes <= 40) return restantes === 0 ? 'Renovação hoje' : `Renovação em ${dias(restantes)}`;
+  if (alertaRenovacao === 'PROXIMO_VENCIMENTO') {
+    // Parcela única e contrato fechado não se renovam: terminam.
+    const verbo = periodicidade === 'PARCELA_UNICA' || contratoFechado ? 'Termina' : 'Renovação';
+    return restantes === 0 ? `${verbo} hoje` : `${verbo} em ${dias(restantes)}`;
+  }
   return `Vigente · ${dias(restantes)} restantes`;
 }
 
@@ -104,7 +107,7 @@ export function ConteudoDoMeuPlano({ dados, pagamento, aoMudar, aoAbrirCheckout 
   const { modoDePagamento, modoDaCobranca, acoesDaCobranca } = pagamento;
   const [todas, setTodas] = useState(false);
   const { historico } = dados;
-  const vigencia = dados.plano ? textoDaVigencia(dados.plano.situacao, dados.plano.diasRestantesVigencia) : null;
+  const vigencia = dados.plano ? textoDaVigencia(dados.plano) : null;
   const campos = dados.plano ? camposDoMeuPlano(dados.plano) : null;
   const semCobrancas = dados.abertas.length === 0 && historico.length === 0;
   const textoDoModo = textoDasAbertasDoAluno(modoDePagamento, dados.abertas.map((c) => modoDaCobranca(c)));

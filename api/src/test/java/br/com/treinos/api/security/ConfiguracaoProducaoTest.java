@@ -46,10 +46,10 @@ class ConfiguracaoProducaoTest {
         // O módulo de autenticação não lê init-sqls: o lock_timeout de 60 s vai como `options` na URL dele (PapeisBancoIntegrationTest).
         // Os dois leem TREINOS_MIGRACAO_LOCK_TIMEOUT, que só o deploy sobreposto com migration compatível define (2 s).
         assertThat(docker.getProperty("plataforma.auth.migracao.url")).as("plataforma.auth.migracao.url")
-                .isEqualTo("${MIGRATION_DB_URL:${DB_URL}}?options=-c%20lock_timeout%3D${TREINOS_MIGRACAO_LOCK_TIMEOUT:60s}");
+                .isEqualTo("${MIGRATION_DB_URL:${DB_URL}}?options=-c%20lock_timeout%3D${TREINOS_MIGRACAO_LOCK_TIMEOUT:60s}&logServerErrorDetail=false");
         assertThat(docker.getProperty("spring.flyway.init-sqls[0]")).as("spring.flyway.init-sqls[0]")
                 .isEqualTo("SET lock_timeout = '${TREINOS_MIGRACAO_LOCK_TIMEOUT:60s}'");
-        assertThat(docker.getProperty("spring.flyway.url")).as("spring.flyway.url").isEqualTo("${MIGRATION_DB_URL:${DB_URL}}");
+        assertThat(docker.getProperty("spring.flyway.url")).as("spring.flyway.url").isEqualTo("${MIGRATION_DB_URL:${DB_URL}}?logServerErrorDetail=false");
         for (String prefixo : new String[] {"spring.flyway.", "plataforma.auth.migracao."}) {
             assertThat(docker.getProperty(prefixo + "user")).as(prefixo + "user").isEqualTo("${MIGRATION_DB_USER:${DB_USUARIO}}");
             assertThat(docker.getProperty(prefixo + "password")).as(prefixo + "password").isEqualTo("${MIGRATION_DB_PASSWORD:${DB_SENHA}}");

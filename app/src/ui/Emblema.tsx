@@ -1,5 +1,5 @@
 import {
-  CalendarCheck, CalendarDays, ClipboardCheck, Droplet, Dumbbell, Flame, House, MessagesSquare, PersonStanding, RefreshCw,
+  CalendarCheck, CalendarDays, ClipboardCheck, Droplet, Dumbbell, Flame, Footprints, House, MessagesSquare, PersonStanding, RefreshCw,
   Sparkles, Trophy, type LucideIcon,
 } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
@@ -18,6 +18,7 @@ const DESENHOS: Record<FamiliaDoEmblema, { forma: string; Simbolo: LucideIcon }>
   RECORDE: { forma: 'M50 3L96 36L82 94H18L4 36Z', Simbolo: Trophy },
   SERIES: { forma: 'M27 7H73L97 50L73 93H27L3 50Z', Simbolo: Dumbbell },
   MOBILIDADE: { forma: 'M50 4C72 4 68 28 96 50C68 72 72 96 50 96C28 96 32 72 4 50C32 28 28 4 50 4Z', Simbolo: PersonStanding },
+  CARDIO: { forma: 'M34 18H66A32 32 0 0 1 66 82H34A32 32 0 0 1 34 18Z', Simbolo: Footprints },
   CICLO: { forma: 'M31 5H69L95 31V69L69 95H31L5 69V31Z', Simbolo: RefreshCw },
   ACOMPANHAMENTO: { forma: 'M50 3L93 17V52C93 74 74 89 50 97C26 89 7 74 7 52V17Z', Simbolo: ClipboardCheck },
   TEMPO_DE_CASA: { forma: 'M9 95V46C9 21 27 5 50 5S91 21 91 46V95Z', Simbolo: House },

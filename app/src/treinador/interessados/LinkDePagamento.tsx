@@ -1,4 +1,3 @@
-import * as Clipboard from 'expo-clipboard';
 import { Copy, Link } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -20,6 +19,7 @@ import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import type { Executar } from './executar';
+import { copiarOuFalhar } from '../../ui/copiarOuFalhar';
 
 /**
  * Link de pagamento antes do aceite: gerar, copiar e cancelar. O valor é o da proposta (ou o do plano), decidido no servidor, e
@@ -53,7 +53,7 @@ export function LinkDePagamento({ dados, executar, ocupado }: { dados: Inscricao
     if (link) executar('link', () => cancelarLinkDaInscricao(dados.id, link.id), 'Link cancelado.');
   };
   const copiar = () => {
-    Clipboard.setStringAsync(link?.urlPagamento ?? '').then(
+    copiarOuFalhar(link?.urlPagamento ?? '').then(
       () => avisar('Link copiado.', 'sucesso'),
       () => avisar('Não foi possível copiar. Selecione e copie à mão.', 'perigo'),
     );

@@ -62,7 +62,7 @@ export interface ResumoDaGamificacao {
 export type Raridade = 'COMUM' | 'RARO' | 'EPICO' | 'LENDARIO';
 
 export type FamiliaDoEmblema =
-  | 'PRESENCA' | 'SEQUENCIA' | 'SEMANA' | 'RECORDE' | 'SERIES' | 'MOBILIDADE' | 'CICLO' | 'ACOMPANHAMENTO'
+  | 'PRESENCA' | 'SEQUENCIA' | 'SEMANA' | 'RECORDE' | 'SERIES' | 'MOBILIDADE' | 'CARDIO' | 'CICLO' | 'ACOMPANHAMENTO'
   | 'TEMPO_DE_CASA' | 'TURMA' | 'DIARIO' | 'SECRETO';
 
 /** O que basta para desenhar um emblema. */

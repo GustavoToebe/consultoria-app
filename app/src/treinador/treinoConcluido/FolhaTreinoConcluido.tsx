@@ -3,9 +3,11 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { ErroApi } from '../../api/cliente';
-import { comparacaoDoTreino, linkDoVideoParaTreinador } from '../../api/rotas';
-import type { SessaoConcluidaDoServidor } from '../../api/tipos';
+import { cardiosParaTreinador, comparacaoDoTreino, linkDoVideoParaTreinador } from '../../api/rotas';
+import type { CardioDoTreinador, SerieFeita, SessaoConcluidaDoServidor } from '../../api/tipos';
 import { montagensDoAparelho } from '../../dominio/aparelho';
+import { FEITO_SEM_TEMPO, textoPedidoXFeito } from '../../dominio/evolucaoDoCardio';
+import { linhaDoCardio } from '../../dominio/fichaDoAluno';
 import { hojeIso } from '../../dominio/formatos';
 import { exerciciosDoPainel, gruposDeSeries, textoDoAnterior, type ExercicioDoPainel } from '../../dominio/painelDoTreinoConcluido';
 import {
@@ -42,7 +44,7 @@ interface Visto { salvando: boolean; aoAlternar: () => void }
 /**
  * O "Ver treino" (Acompanhamento › Treinos concluídos e as "Notas para ver" do Início): em chips, quando foi, a duração, o resultado e o
  * esforço; o comentário do aluno em destaque; os exercícios do plano, todos, com as séries iguais juntas, a carga anterior, o recorde,
- * a troca e a nota junto de cada um (os não feitos apagados); as fotos e o vídeo. No rodapé fixo, Anterior e Próximo pela lista e o
+ * a troca e a nota junto de cada um (os não feitos apagados; no cardio, o pedido e o feito); as fotos e o vídeo. No rodapé fixo, Anterior e Próximo pela lista e o
  * "Visto" (só com `navegacao` e `visto`: do Início abre um treino só). Cada parte é buscada só ao abrir; a nota e o comentário só
  * existem na tela (nunca em aviso ou log). Sem `ALUNO_SENSIVEL_LER` a linha vem `restrito` da API (decisão de 30/11) e a folha mostra
  * "Conteúdo restrito à sua permissão". Com a permissão e com nota, abrir marca o "Visto" das notas. Os dados do registro vêm de
@@ -95,10 +97,19 @@ function Rodape({ sessao, navegacao: n, visto }: { sessao: SessaoConcluidaDoServ
 /** A comparação ainda não existe nesta API (ou o retorno está desligado): o painel fica só com o que foi registrado, sem erro. */
 const semComparacao = (e: unknown) => e instanceof ErroApi && (e.status === 403 || e.status === 404 || e.status === 503);
 
+/** A série de cardio chega da API sem papel nem unidade de carga. */
+const ehCardio = (s: SerieFeita) => s.tipo === 'Cardio' && s.unidade === 'nenhuma';
+
 function CorpoDoTreino({ alunoId, sessao, naMidia }: { alunoId: string; sessao: SessaoConcluidaDoServidor; naMidia: boolean }) {
   const { restrito, exec, notas, midias, comMidias, exercicios, aberta, setAberta, erroDasNotas, regra, verRegras } = useRegistroDoTreino(alunoId, sessao);
   const sessaoId = sessao.id;
   const comparacao = useCarregar(sessaoId ? `comparacao-treino:${alunoId}:${sessaoId}` : null, () => comparacaoDoTreino(alunoId, sessaoId!));
+  // O tempo e a distância do cardio moram noutra rota; só o treino que tem cardio busca.
+  const temCardio = !!exercicios?.some((e) => e.series.some(ehCardio));
+  const cardios = useCarregar(temCardio ? `cardio-treino:${alunoId}:${sessao.data}` : null, () => cardiosParaTreinador(alunoId, sessao.data, sessao.data));
+  const cardioDaSerie = cardios.dados
+    ? new Map(cardios.dados.filter((c) => c.planoVersaoId === sessao.planoVersaoId && c.sessaoUid === sessao.sessaoUid).map((c) => [c.serieUid, c]))
+    : null;
   const [soMidia, setSoMidia] = useState(naMidia && comMidias);
   // Anterior e Próximo montam outro corpo na mesma rolagem: o treino novo começa do topo.
   const { rolarAoInicio } = useRolagem();
@@ -118,8 +129,8 @@ function CorpoDoTreino({ alunoId, sessao, naMidia }: { alunoId: string; sessao: 
     );
   }
   const comentario = sessao.comentario?.trim();
-  // A lista espera a comparação (o plano muda a ordem e acrescenta os não feitos): sem isso ela saltaria ao chegar.
-  const prontos = exercicios && (comparacao.dados || comparacao.erro) ? exerciciosDoPainel(exercicios, comparacao.dados, sessao.resultado) : null;
+  // A lista espera a comparação (o plano muda a ordem e acrescenta os não feitos) e o cardio: sem isso ela saltaria ao chegar.
+  const prontos = exercicios && (comparacao.dados || comparacao.erro) && (!temCardio || cardios.dados || cardios.erro) ? exerciciosDoPainel(exercicios, comparacao.dados, sessao.resultado) : null;
   return (
     <View style={estilos.corpo}>
       <ChipsDoTreino sessao={sessao} hoje={hojeIso()} comQuando />
@@ -144,9 +155,10 @@ function CorpoDoTreino({ alunoId, sessao, naMidia }: { alunoId: string; sessao: 
         {exec.erro ? <MensagemErro texto={textoDoErro(exec.erro)} erro={exec.erro} tentarDeNovo={exec.recarregar} /> : null}
         {erroDasNotas ? <MensagemErro texto="Não foi possível carregar as notas do aluno." erro={erroDasNotas} tentarDeNovo={notas.recarregar} /> : null}
         {comparacao.erro && !semComparacao(comparacao.erro) ? <MensagemErro texto="Não foi possível comparar com o plano: só aparece o que foi registrado." erro={comparacao.erro} tentarDeNovo={comparacao.recarregar} /> : null}
+        {cardios.erro ? <MensagemErro texto="Não foi possível carregar o tempo e a distância do cardio." erro={cardios.erro} tentarDeNovo={cardios.recarregar} /> : null}
         {!prontos && !exec.erro ? <Esqueleto texto="Carregando os exercícios" cartoes={1} /> : null}
         {prontos && !prontos.length ? <Texto variante="suave">Nenhuma série registrada neste treino.</Texto> : null}
-        {prontos?.length ? <View role="list">{prontos.map((e, i) => <Exercicio key={e.chave} exercicio={e} primeiro={i === 0} />)}</View> : null}
+        {prontos?.length ? <View role="list">{prontos.map((e, i) => <Exercicio key={e.chave} exercicio={e} cardioDaSerie={cardioDaSerie} primeiro={i === 0} />)}</View> : null}
       </View>
 
       {comMidias && sessaoId ? <MidiasDoTreino alunoId={alunoId} sessaoId={sessaoId} lista={midias} aoAbrirFoto={setAberta} /> : null}
@@ -168,7 +180,24 @@ function TextoDoAluno({ rotulo, texto, dor, grande }: { rotulo: string; texto: s
   );
 }
 
-function Exercicio({ exercicio: e, primeiro }: { exercicio: ExercicioDoPainel; primeiro: boolean }) {
+/** Um bloco de cardio com ✓: o pedido e o feito, sem nota nem opinião, e o resto do que o aluno registrou. */
+function BlocoDoCardio({ cardio }: { cardio: CardioDoTreinador | undefined }) {
+  const feito = cardio ? linhaDoCardio(cardio, hojeIso()).metadados : FEITO_SEM_TEMPO;
+  const comparado = textoPedidoXFeito(cardio?.pedido, cardio);
+  return (
+    <>
+      <Texto style={TABULAR}><Texto cor="suave">{'Cardio · '}</Texto>{comparado ?? feito}</Texto>
+      {cardio && comparado ? <Texto variante="pequeno" style={TABULAR}>{feito}</Texto> : null}
+    </>
+  );
+}
+
+function Exercicio({ exercicio: e, cardioDaSerie, primeiro }: {
+  exercicio: ExercicioDoPainel;
+  /** Nulo sem cardio no treino, ou quando a busca falhou: a série fica "feito". */
+  cardioDaSerie: ReadonlyMap<string | null | undefined, CardioDoTreinador> | null;
+  primeiro: boolean;
+}) {
   const { cores } = useTema();
   const unidade = useUnidadeDeCarga();
   const anterior = textoDoAnterior(e.anterior, unidade);
@@ -186,7 +215,8 @@ function Exercicio({ exercicio: e, primeiro }: { exercicio: ExercicioDoPainel; p
         {e.semSerie ? <Texto variante="suave" style={estilos.semSerie}>{e.semSerie}</Texto> : null}
       </View>
       {e.trocouPor ? <Texto variante="suave">{`Trocou por ${e.trocouPor}`}</Texto> : null}
-      {gruposDeSeries(e.series, unidade).map((g) => (
+      {cardioDaSerie ? e.series.filter(ehCardio).map((s) => <BlocoDoCardio key={s.id} cardio={cardioDaSerie.get(s.serieUid)} />) : null}
+      {gruposDeSeries(cardioDaSerie ? e.series.filter((s) => !ehCardio(s)) : e.series, unidade).map((g) => (
         <Texto key={g.chave} style={TABULAR}><Texto cor="suave">{`${g.tipo} · `}</Texto>{g.valor}</Texto>
       ))}
       {/* Linha própria: ao lado das séries ele parecia ser o "antes" da primeira (o aquecimento). */}

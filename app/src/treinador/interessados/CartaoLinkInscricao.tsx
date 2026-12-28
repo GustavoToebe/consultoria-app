@@ -1,4 +1,3 @@
-import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { Copy, Plus, Settings } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
@@ -33,6 +32,7 @@ import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
 import { SecaoDaFolha, SecaoLink, SecaoPlanos, SecaoRecebimento, SecaoTexto, SEM_RESPONSAVEL, statusDaConfiguracao } from './SecoesDoLink';
+import { copiarOuFalhar } from '../../ui/copiarOuFalhar';
 
 const MENSAGEM_GERAR_NOVO = 'O link atual para de funcionar na hora: quem tiver o antigo vê a inscrição encerrada. As inscrições já recebidas não mudam.';
 
@@ -47,7 +47,7 @@ function useEditarPerguntas(questionarioId: string | null | undefined, aoSair: (
 }
 
 const copiarLink = (link: string, avisar: ReturnType<typeof useAviso>['avisar'], sucesso = 'Link copiado.') => {
-  Clipboard.setStringAsync(link).then(
+  copiarOuFalhar(link).then(
     () => avisar(sucesso, 'sucesso'),
     () => avisar('Não foi possível copiar. Selecione e copie à mão.', 'perigo'),
   );
@@ -246,7 +246,7 @@ function SubsecaoLinksExtras({ extras, podeAlterar, responsaveis, aoMudar }: {
   };
 
   const copiar = (link: string, nome: string) => {
-    Clipboard.setStringAsync(link).then(
+    copiarOuFalhar(link).then(
       () => avisar(`Link de ${nome} copiado.`, 'sucesso'),
       () => avisar('Não foi possível copiar. Selecione e copie à mão.', 'perigo'),
     );

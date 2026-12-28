@@ -1,10 +1,10 @@
-import { Archive, Ellipsis, Link2, Pencil, Plus, ReceiptText, Scale, UserRoundCheck, WalletCards } from 'lucide-react-native';
+import { Archive, ArchiveRestore, Ellipsis, Link2, Pencil, Plus, ReceiptText, Scale, UserRoundCheck, WalletCards } from 'lucide-react-native';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { PlanoResponse } from '../../api/financeiroTipos';
-import { arquivarPlanoComercial, listarPlanosComerciais } from '../../api/rotas';
+import { arquivarPlanoComercial, desarquivarPlanoComercial, listarPlanosComerciais } from '../../api/rotas';
 import { TEXTO_DO_PLANO_KIWIFY } from '../../dominio/kiwify';
 import {
   chipsDoQueInclui, fraseCorrida, ordenarPlanos, SOBRE_OS_PLANOS, textoDoEquivalenteMensal, textoDoMinimoNaLista, textoDoValorDoPlano,
@@ -83,6 +83,21 @@ export function AbaPlanos({ podeAlterar, titulo }: { podeAlterar: boolean; titul
     });
   };
 
+  // Sem confirmação: desfaz-se arquivando de novo e não mexe em cobrança.
+  const desarquivar = (p: PlanoResponse) => {
+    desarquivarPlanoComercial(p.id, p.versao).then(() => {
+      avisar('Plano desarquivado.', 'sucesso');
+      recarregar();
+    }, (e: unknown) => {
+      if (!ehConflito(e)) {
+        avisar(textoDoErro(e), 'perigo');
+        return;
+      }
+      avisar(avisoDeConflito('O plano foi alterado'), 'neutro');
+      recarregar();
+    });
+  };
+
   // O balão desce por cima da tabela: o topo sobe de camada enquanto ele está aberto (na web toda `View` empilha).
   const [dicaAberta, setDicaAberta] = useState(false);
   const dica = <DicaDeTexto rotulo="Sobre os planos comerciais" texto={fraseCorrida(SOBRE_OS_PLANOS)} itens={ITENS_SOBRE_OS_PLANOS} aoMudar={setDicaAberta} />;
@@ -127,7 +142,7 @@ export function AbaPlanos({ podeAlterar, titulo }: { podeAlterar: boolean; titul
             selo: p.arquivado ? { texto: 'Arquivado', tipo: 'neutro' } : seloDoPlanoNaInscricao(p),
           })}
           aoTocar={(p) => setAberto(p)} rotuloDaLinha={(p) => `Abrir plano ${p.nome}`}
-          fim={podeAlterar ? (p) => <MenuDoPlano plano={p} aoEditar={() => setAberto(p)} aoArquivar={() => { setErroAoArquivar(null); setArquivar(p); }} /> : undefined} />
+          fim={podeAlterar ? (p) => <MenuDoPlano plano={p} aoEditar={() => setAberto(p)} aoArquivar={() => { setErroAoArquivar(null); setArquivar(p); }} aoDesarquivar={() => desarquivar(p)} /> : undefined} />
       ) : null}
       {aberto ? <ModalDoPlano key={aberto === 'novo' ? 'novo' : `${aberto.id}:${aberto.versao}`} plano={aberto === 'novo' ? null : aberto}
         podeAlterar={podeAlterar} aoFechar={() => setAberto(null)} aoMudar={recarregar} /> : null}
@@ -191,14 +206,15 @@ function SelosDoPagamento({ plano: p, kiwify }: { plano: PlanoResponse; kiwify: 
 }
 
 /** O ⋯ da linha: Editar e Arquivar (o plano arquivado só abre, pela linha: não há como desarquivar). */
-function MenuDoPlano({ plano, aoEditar, aoArquivar }: { plano: PlanoResponse; aoEditar: () => void; aoArquivar: () => void }) {
+function MenuDoPlano({ plano, aoEditar, aoArquivar, aoDesarquivar }: { plano: PlanoResponse; aoEditar: () => void; aoArquivar: () => void; aoDesarquivar: () => void }) {
   const [aberto, setAberto] = useState(false);
-  if (plano.arquivado) return null;
   return (
     <>
       <IconeBotao Icone={Ellipsis} rotulo={`Ações do plano ${plano.nome}`} aoTocar={() => setAberto(true)} />
       {aberto ? (
-        <FolhaDeAcoes titulo={plano.nome} aoFechar={() => setAberto(false)} acoes={[
+        <FolhaDeAcoes titulo={plano.nome} aoFechar={() => setAberto(false)} acoes={plano.arquivado ? [
+          { rotulo: 'Desarquivar', detalhe: 'Volta a aparecer nas novas contratações.', Icone: ArchiveRestore, aoTocar: () => depoisDoMenu(aoDesarquivar) },
+        ] : [
           { rotulo: 'Editar', Icone: Pencil, aoTocar: () => depoisDoMenu(aoEditar) },
           { rotulo: 'Arquivar', detalhe: 'Sai das novas contratações; quem já contratou continua.', Icone: Archive, perigo: true, aoTocar: () => depoisDoMenu(aoArquivar) },
         ]} />
