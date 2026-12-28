@@ -9,5 +9,5 @@ area: Geral
 para: []
 status: publicado
 resumo: "Quando sai uma versão nova, o app no navegador (ou instalado pela tela inicial) troca sozinho num momento em que nada se perde: sem treino em andamento, edição por salvar ou envio em curso. Você e seus alunos continuam logados."
-prs: []
+prs: [583]
 ---

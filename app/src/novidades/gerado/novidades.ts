@@ -78,7 +78,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "Ao copiar ou renovar uma pasta, marque Iniciar a pasta nova: ela é publicada na hora ou agendada para a data de início, sem precisar publicar depois.",
     "corpo": "",
-    "prs": []
+    "prs": [
+      583
+    ]
   },
   {
     "id": "nov-2026-12-peso-desde-o-comeco",
@@ -97,7 +99,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "A partir de três registros, o cartão Peso mostra \"Desde o começo\": a diferença entre o último e o primeiro peso do aluno, também na revisão da atualização.",
     "corpo": "",
-    "prs": []
+    "prs": [
+      583
+    ]
   },
   {
     "id": "nov-2026-12-web-atualiza-sozinha",
@@ -114,7 +118,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "Quando sai uma versão nova, o app no navegador (ou instalado pela tela inicial) troca sozinho num momento em que nada se perde: sem treino em andamento, edição por salvar ou envio em curso. Você e seus alunos continuam logados.",
     "corpo": "",
-    "prs": []
+    "prs": [
+      583
+    ]
   },
   {
     "id": "nov-2026-12-campeonatos",

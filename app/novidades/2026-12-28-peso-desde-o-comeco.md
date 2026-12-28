@@ -9,5 +9,5 @@ area: Alunos
 para: [ALUNO_SENSIVEL_LER]
 status: publicado
 resumo: "A partir de três registros, o cartão Peso mostra \"Desde o começo\": a diferença entre o último e o primeiro peso do aluno, também na revisão da atualização."
-prs: []
+prs: [583]
 ---
