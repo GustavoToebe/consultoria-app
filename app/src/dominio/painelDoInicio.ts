@@ -544,7 +544,7 @@ export interface CartaoDoPainel {
 /** R$ sem centavos, arredondado (R$ 1.240,60 → "R$ 1.241"); o valor completo vai no `falado`. Sem `Intl` (Hermes). */
 export function reaisSemCentavos(centavos: number): string {
   const reais = Math.round(Math.abs(centavos) / 100);
-  return `${centavos < 0 && reais > 0 ? '-' : ''}R$ ${String(reais).replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
+  return `${centavos < 0 && reais > 0 ? '-' : ''}R$\u00a0${String(reais).replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
 }
 
 const ehNumero = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);

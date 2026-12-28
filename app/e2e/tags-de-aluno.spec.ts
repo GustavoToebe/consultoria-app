@@ -258,8 +258,8 @@ for (const largura of [1280, 390]) {
       await expect(painel).toBeVisible();
       await painel.getByRole('button', { name: 'Tags: Qualquer. Escolher.' }).click();
       const lista = page.getByRole('dialog', { name: 'Tags' });
-      await lista.getByRole('checkbox', { name: 'Online', exact: true }).click();
-      await lista.getByRole('checkbox', { name: 'Retorno', exact: true }).click();
+      await lista.getByRole('checkbox', { name: 'Online, 3 alunos', exact: true }).click();
+      await lista.getByRole('checkbox', { name: 'Retorno, 1 aluno', exact: true }).click();
       await capturar(page, `painel-tags-${largura}-claro`);
       await page.keyboard.press('Escape');
       await painel.getByRole('button', { name: /^(Aplicar filtros|Mostrar )/ }).click();

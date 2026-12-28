@@ -75,7 +75,7 @@ for (const largura of LARGURAS) {
 for (const [largura, escuro] of [[1920, false], [1920, true], [1440, false], [1280, false], [1280, true], [1024, false], [390, false], [390, true]] as const) {
   // Série aberta da leva 3 (SERIE-ABERTA, seção 1): as três faixas com título (h3) viraram linhas de configuração, cada uma
   // um grupo nomeado pelo nome à esquerda (`LinhaDoFormulario`): Tipo e técnica, Volume (Séries e Descanso), Repetições,
-  // Carga e RIR e Observação.
+  // Carga e RIR e Observação. De 1440 px para cima (27/12, menu aberto) as Repetições vão dentro do Volume, entre os dois.
   test(`treino: as linhas da série (Tipo e técnica, Volume, Repetições, Carga e RIR) cabem em ${largura}px${escuro ? ', escuro' : ''}`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 1000 });
     await tema(page, escuro);
@@ -91,20 +91,30 @@ for (const [largura, escuro] of [[1920, false], [1920, true], [1440, false], [12
       return r;
     };
     const linha = (nome: string) => caixa(aberta.getByRole('group', { name: nome, exact: true }), nome);
-    const [tipo, volume, repeticoes, carga] = [await linha('Tipo e técnica'), await linha('Volume'), await linha('Repetições'), await linha('Carga e RIR')];
+    const juntas = largura >= 1440;
+    if (juntas) await expect(aberta.getByRole('group', { name: 'Repetições', exact: true })).toHaveCount(0);
+    const [tipo, volume, carga] = [await linha('Tipo e técnica'), await linha('Volume'), await linha('Carga e RIR')];
     // Uma linha embaixo da outra, alinhadas à esquerda; nada das sete caixas nem das faixas com título de antes.
     expect(volume.y).toBeGreaterThan(tipo.y + 40);
-    expect(repeticoes.y).toBeGreaterThan(volume.y + 40);
-    expect(carga.y).toBeGreaterThan(repeticoes.y + 40);
+    if (juntas) expect(carga.y).toBeGreaterThan(volume.y + 40);
+    else {
+      const repeticoes = await linha('Repetições');
+      expect(repeticoes.y).toBeGreaterThan(volume.y + 40);
+      expect(carga.y).toBeGreaterThan(repeticoes.y + 40);
+    }
     expect(Math.abs(tipo.x - carga.x)).toBeLessThan(2);
     for (const antiga of ['Esforço', 'Carga de cada série', 'Tipo e técnica', 'Estrutura']) await expect(page.getByRole('heading', { name: antiga, exact: true })).toHaveCount(0);
-    // Séries e descanso lado a lado na linha Volume; as repetições na linha de baixo; nada passa da borda.
+    // Séries e descanso lado a lado na linha Volume; as repetições entre os dois ou na linha de baixo; nada passa da borda.
     const maximo = await caixa(page.getByRole('textbox', { name: 'Reps máx.', exact: true }), 'Reps máx.');
     const descanso = await caixa(page.getByRole('button', { name: /^Descanso: .*. Escolher.$/ }), 'Descanso');
     const series = await caixa(page.getByRole('button', { name: /^Séries: .*. Escolher.$/ }), 'Séries');
     expect(Math.abs(descanso.y - series.y)).toBeLessThan(2);
     expect(descanso.x).toBeGreaterThan(series.x + series.width);
-    expect(maximo.y).toBeGreaterThan(series.y + series.height);
+    if (juntas) {
+      expect(maximo.y).toBeLessThan(series.y + series.height);
+      expect(maximo.x).toBeGreaterThan(series.x + series.width);
+      expect(maximo.x + maximo.width).toBeLessThan(descanso.x);
+    } else expect(maximo.y).toBeGreaterThan(series.y + series.height);
     for (const r of [series, descanso, maximo]) expect(r.x + r.width).toBeLessThanOrEqual(largura);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await capturar(page, `treino-${largura}${escuro ? '-escuro' : ''}`);

@@ -134,6 +134,18 @@ test('1280 px: escolher a seção na lista suspensa com a aba Prévia aberta vol
   await expect(page.locator('#questionario-secao-4')).toBeInViewport();
 });
 
+// 27/12: o que impede publicar aparece também na lista suspensa, não só no cartão da tela larga.
+for (const largura of [390, 1280]) {
+  test(`${largura} px: a lista suspensa diz qual seção tem o que corrigir`, async ({ page }) => {
+    await abrirEditor(page, { qual: 'anamnese', largura });
+    await page.getByRole('button', { name: /^Nesta página: / }).click();
+    await page.getByRole('option', { name: /^Treino/ }).click();
+    await page.getByLabel('Texto da pergunta').first().fill('');
+    await page.getByRole('button', { name: /^Nesta página: / }).click();
+    await expect(page.getByRole('option', { name: /A corrigir: 1 pergunta sem texto/ })).toHaveCount(1);
+  });
+}
+
 /** Posição da rolagem da página (o ancestral rolável da barra do editor). */
 function rolagemDaPagina(page: Page) {
   return page.evaluate(() => {
@@ -351,8 +363,10 @@ test('1920 px: o índice traz o resumo, a situação e os problemas, e o link do
   await page.getByLabel('Texto da pergunta').first().fill('');
   const link = indice(page).getByRole('link', { name: '1 pergunta sem texto. Ir até o problema' });
   await expect(link).toBeVisible();
-  // A seção ganha a bolinha da pendência, dita também no nome do item.
-  await expect(indice(page).getByRole('button', { name: /^Treino, 10 perguntas.*, pendente para publicar: 1 pergunta sem texto$/ })).toBeVisible();
+  // A seção diz em texto o que corrigir (não só uma cor), também no nome do item, com a posição dela entre as seções.
+  const treino = indice(page).getByRole('button', { name: /^Treino, 10 perguntas.*, a corrigir: 1 pergunta sem texto, seção 3 de 6$/ });
+  await expect(treino.getByText('1 pergunta sem texto', { exact: true })).toBeVisible();
+  await expect(indice(page).getByText('Seção 3 de 6', { exact: true })).toBeVisible();
   await indice(page).getByRole('button', { name: 'Instruções' }).click();
   await link.click();
   await expect.poll(() => page.evaluate(() => document.activeElement?.closest('[id^="questionario-pergunta-"]') !== null)).toBe(true);
@@ -367,7 +381,7 @@ test('1920 px, Inscrição: "Seu contato" com os campos fixos antes das seções
   const contato = indice(page).getByRole('button', { name: 'Seu contato, 4 campos fixos' });
   await expect(contato).toBeVisible();
   // Antes, a última seção: a prévia rola para longe dos campos fixos, e "Seu contato" precisa trazê-los de volta.
-  await indice(page).getByRole('button', { name: /, (\d+ perguntas?|Sem pergunta)( · \d+ obrigatórias?)?$/ }).last().click();
+  await indice(page).getByRole('button', { name: /, seção \d+ de \d+$/ }).last().click();
   await expect(previa(page).getByLabel('WhatsApp com DDD')).not.toBeInViewport();
   await contato.click();
   await expect(previa(page).getByLabel('WhatsApp com DDD')).toBeInViewport();

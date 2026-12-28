@@ -61,7 +61,7 @@ import { abrirRepositorio } from './abrirRepositorio';
 import { fundirComServidor, registrosDoServidor, trocarPeriodo } from './execucoesDoServidor';
 import { limparDadosDoAluno } from './limparDadosDoAluno';
 import { aplicarRascunho, chaveDoRascunhoDaSerie, type MudancaDoRascunho, type ReferenciaDaSerie, type RascunhosDeSerie } from '../dominio/rascunhoDaSerie';
-import { apagarMidiaLocal, guardarMidiaLocal } from './arquivoDeMidia';
+import { apagarMidiaLocal, conciliarMidiasLocais, guardarMidiaLocal } from './arquivoDeMidia';
 import { EnviadorDeMidias } from './enviadorDeMidias';
 import { enviarMidiaDoAparelho } from './enviarMidia';
 import { chaveDaSessaoConcluida, chaveDoInicioDoTreino, proximoInstante, type DadosAgua, type DadosMobilidade, type DadosRegistro, type MarcacaoDoDiaLocal, type PacoteSalvo, type PreferenciaDeAguaLocal, type PreferenciaDeMarcacaoLocal, type RegistroAguaLocal, type RegistroLocal, type RegistroMobilidadeLocal, type RegistroNotaLocal, type RegistroSessaoConcluidaLocal, type RepositorioLocal } from './repositorioLocal';
@@ -963,6 +963,12 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       sessao.aoSair((id, motivo) => limparDadosDoAluno(id, motivo, id === repositorio.usuarioId ? repositorio : undefined), true),
     [sessao, repositorio],
   );
+
+  // Web: apaga do IndexedDB a mídia deste aluno que a fila já não pede.
+  useEffect(() => {
+    const emUso = async () => (await repositorio.listarMidias()).filter((m) => m.estado !== 'enviada').map((m) => m.uriLocal);
+    void conciliarMidiasLocais(usuarioId, emUso).catch(() => undefined);
+  }, [repositorio, usuarioId]);
 
   // Trocou de usuário ou saiu da área do aluno: fecha a conexão do banco (reabre sozinho se voltar a ser usado).
   useEffect(() => () => void repositorio.fechar(), [repositorio]);

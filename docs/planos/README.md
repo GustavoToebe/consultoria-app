@@ -11,6 +11,7 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 
 ## Planejamento de 21/12/2026
 
+- [Antes e depois: alinhar os corpos](antes-e-depois-alinhar.md) · Em andamento (branch `fotos-alinhar-corpos`; feito, falta o lote e a CI). Toque no pescoço e no umbigo alinha os corpos, ajuste na própria foto, "Ver a foto inteira" e zoom sem faixa vazia no quadro.
 - [Over do treinador: fontes, método e montagem de plano](over-do-treinador-24-12.md) · Planejando (24/12; aguarda o ok). Arquivos do treinador com citação, "Como eu trabalho", sugestões e treino e dieta em rascunho.
 - [Criador de posts](criador-de-posts-24-12.md) · Planejando (24/12; aguarda o ok). Quatro estilos, do tema ao carrossel, revisão antes de baixar e temas de hoje.
 - [Plano único dos 18 vídeos (E1 a E7)](videos-plano-unico-23-12.md) · Em andamento. Contagem de sessões, montagem sincronizada, acompanhamento ao vivo, relatório, importação, avaliações, inscrição, captação, agenda e editor de posts.
@@ -163,6 +164,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 | Frente | Arquivo | Onde | Situação | Atualizado |
 | --- | --- | --- | --- | --- |
+| [Pendências antigas: defeitos, telas e melhorias](pendencias-antigas-27-12.md) | Ondas T1 a T7 | `defeitos-antigos` | Em andamento | 27/12/2026 |
 | Decisões de 23/12: consultoria suspensa sem inscrição, `/consultorias` com `noindex`, baixar e excluir foto de evolução, Comparar de 3 e 4 datas, vão do "Trazer pronto" e texto das fotos antigas | [decisoes-publico-23-12.md](decisoes-publico-23-12.md) | branch `decisoes-publico-23-12` | Em andamento | 23/12/2026 |
 | Seletor de mês com grade, atalhos e período, borda sempre inteira, e a barra de rolagem fina em todo o app (pedido do Gustavo, 22/12) | [seletor-de-mes-22-12.md](seletor-de-mes-22-12.md) | branch `seletor-de-mes-22-12` | Em andamento | 22/12/2026 |
 | Financeiro › Cobranças: o topo de filtros numa linha, com mês, situação com contagem e Exportar CSV do filtrado (pedido do Gustavo, 21/12) | [cobrancas-topo-21-12.md](cobrancas-topo-21-12.md) | branch `cobrancas-topo-21-12` | Em andamento | 21/12/2026 |
@@ -499,6 +501,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 ## Pendências soltas
 
+- **Antes e depois, sobras (28/12/2026):** (a) a comparação usa a logo normal sobre fundo `#111111` (sem moldura e moldura Escura); a `main` já tem a logo para fundo escuro (`LogoRepositorio.lerEscura`), decidir se troca; (b) não verificado: nativo, API real x prévia e 3 ou 4 fotos no "Alinhar corpos" na tela; (c) confirmar D5, D6 e o Stories com moldura. Origem: [antes-e-depois-alinhar.md](antes-e-depois-alinhar.md). Responsável: Gustavo (a e c), coordenador (b).
 - **Over, sobras de banco (24/12/2026):** `DROP` de `agente_proposta` (só a anonimização ainda a lê) e das colunas sem uso `agente_mensagem.publicacoes` e `agente_alteracao.descricoes`/`campos`, num deploy não aditivo (tirar antes o `join` da `AnonimizacaoRepositorio`). Origem: passo 5 de [seguranca-over.md](seguranca-over.md). Próximo: coordenador.
 - **Pagamento de link antigo depois de trocar a InfiniteTag (22/12/2026): RESOLVIDO em 23/12** (branch `decisoes-cobranca-23-12`): cada link guarda a conta que o gerou (V234 `link_infinitepay`) e o aviso é conferido nela; o de interessado cai em "Para conferir" (`CobrancaPreAceiteIntegrationTest`, `InfinitePayWebhookIntegrationTest`). Link gerado antes da V234 segue como antes.
 - **Lista de espera sem uso (15/12/2026):** a landing não usa mais `POST /publico/lista-de-espera` (o formulário saiu com o cadastro aberto). A rota, a tabela e a limpeza diária continuam no ar. Decidir se apaga. Origem: abertura do cadastro. Responsável: Gustavo.
@@ -546,7 +549,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 | **Stories sem App ID da Meta:** o botão Stories do cartão usa o compartilhamento do sistema | Gustavo (App ID) / `executor-front` | [execucao-e-fim-do-treino-30-11.md](execucao-e-fim-do-treino-30-11.md) D11 |
 | **Metadados do vídeo do treino** (localização) não são limpos no servidor: risco aceito | Nenhum (registro) | [execucao-e-fim-do-treino-30-11.md](execucao-e-fim-do-treino-30-11.md) D6 |
 | **Nota escrita noutro aparelho** não reaparece no mesmo dia (cache "últimas" do aparelho) | `executor` | [execucao-e-fim-do-treino-30-11.md](execucao-e-fim-do-treino-30-11.md) |
-| **Mídia do Salvar treino na web** vive só em memória (recarregar antes de subir perde fotos e vídeo) | `executor` | [execucao-e-fim-do-treino-30-11.md](execucao-e-fim-do-treino-30-11.md) |
+| RESOLVIDO em 27/12 (IndexedDB). **Mídia do Salvar treino na web** vive só em memória (recarregar antes de subir perde fotos e vídeo) | `executor` | [execucao-e-fim-do-treino-30-11.md](execucao-e-fim-do-treino-30-11.md) |
 | **Avisos de nota no Início do treinador:** cartão "Notas para ver" **feito em 07/12** (bloco `notas` no Início; a API traz `sessaoUid`, `exercicioUid` e `trecho`; branch `feat/notas-para-ver`; sobra só conferir tema de contraste alto e API real) | `executor` + `executor-front` | [execucao-e-fim-do-treino-30-11.md](execucao-e-fim-do-treino-30-11.md) D7 |
 | ~~`comComentario` ausente para quem não tem `ALUNO_SENSIVEL_LER`~~ · resolvido em 30/11 (decisão b do Gustavo): sem `ALUNO_SENSIVEL_LER` a linha traz `restrito: true` e o servidor corta comentário, esforço e mídias ("Conteúdo restrito à sua permissão") | — | [execucao-e-fim-do-treino-30-11.md](execucao-e-fim-do-treino-30-11.md) |
 | ~~Mídia do treino lida pela equipe só com `REGISTRO_LER` (sem `ALUNO_SENSIVEL_LER`, ao contrário da nota, do comentário e das fotos da atualização): decidir se exige a permissão de dados sensíveis~~ · resolvido em 30/11 (decisão a): as 3 rotas de mídia exigem `REGISTRO_LER` + `ALUNO_SENSIVEL_LER` | — | [execucao-e-fim-do-treino-30-11.md](execucao-e-fim-do-treino-30-11.md) |

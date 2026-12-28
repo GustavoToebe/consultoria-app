@@ -1115,3 +1115,22 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
     await foto('390-celular');
   });
 }
+
+// 27/12: com o texto Extra num aparelho de 320 px, os rótulos ficavam colados (5 px entre "Planos" e "Biblioteca").
+for (const largura of [320, 360]) {
+  test(`celular de ${largura} px com o texto Extra: cada rótulo da barra inferior inteiro, numa linha só`, async ({ page }) => {
+    await page.addInitScript((id) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tamanhoTexto: 'EXTRA' })), TREINADOR.id);
+    const { errosDaPagina } = await abrir(page, largura, 640);
+    const itens = await menu(page).getByRole('link').evaluateAll((links) => links.map((l) => {
+      const texto = [...l.querySelectorAll('*')].find((n) => n.children.length === 0 && (n.textContent ?? '').trim() !== '') as HTMLElement;
+      const trecho = document.createRange();
+      trecho.selectNodeContents(texto);
+      const caixa = l.getBoundingClientRect();
+      const letras = trecho.getBoundingClientRect();
+      return { de: letras.left, ate: letras.right, nome: texto.textContent, linhas: trecho.getClientRects().length, cortado: texto.scrollWidth > texto.clientWidth, naJanela: caixa.left >= 0 && caixa.right <= window.innerWidth + 0.5 };
+    }));
+    itens.slice(1).forEach((item, i) => expect(item.de - itens[i].ate).toBeGreaterThanOrEqual(8));
+    expect(itens.map(({ nome, linhas, cortado, naJanela }) => ({ nome, linhas, cortado, naJanela }))).toEqual(['Início', 'Alunos', 'Planos', 'Biblioteca', 'Perfil'].map((nome) => ({ nome, linhas: 1, cortado: false, naJanela: true })));
+    expect(errosDaPagina).toEqual([]);
+  });
+}

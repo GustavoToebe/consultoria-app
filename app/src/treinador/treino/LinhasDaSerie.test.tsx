@@ -82,6 +82,19 @@ describe('LinhasDaSerie', () => {
     expect(t.porProp('rotulo', 'Descanso')[0].props.valor).toBeNull();
   });
 
+  it('com largura para os três, Séries, Repetições e Descanso ficam na linha do Volume; estreitou, a escolha da forma não se perde', () => {
+    const s = serie('a', { repsMin: null, repsMax: null });
+    const t = montar(<LinhasDaSerie {...props} grupo={{ inicio: 0, series: [s] }} series={[s]} />);
+    const medir = (width: number) => Renderer.act(() => t.raiz.root.findAll((x) => typeof x.type === 'string' && typeof x.props.onLayout === 'function')[0].props.onLayout({ nativeEvent: { layout: { width } } }));
+    medir(772);
+    expect(t.linhas()).toEqual(['Tipo e técnica', 'Volume', 'Carga e esforço', 'Observação']);
+    Renderer.act(() => t.porProp('descricao', 'Repetições')[0].props.aoMudar('EXATA'));
+    expect(t.campo('Repetições')).toBeTruthy();
+    medir(771);
+    expect(t.linhas()).toEqual(['Tipo e técnica', 'Volume', 'Repetições', 'Carga e esforço', 'Observação']);
+    expect(t.campo('Repetições')).toBeTruthy();
+  });
+
   it('cluster: sem a linha Repetições, com as linhas da técnica e "Carga e esforço"', () => {
     const s = serie('c', { tecnica: { ...tecnicaVazia('CLUSTER'), blocos: [5, 5] } });
     const { Text } = require('react-native') as typeof import('react-native');

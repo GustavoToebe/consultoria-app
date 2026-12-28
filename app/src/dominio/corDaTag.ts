@@ -1,4 +1,4 @@
-import { contraste, misturar, textoSobre } from '../tema/tokens';
+import { contraste, misturar, textoSobre, type Cores } from '../tema/tokens';
 
 /**
  * Cor da tag de aluno (lote 30/11, Gustavo: cor livre). A cor é um hex `#RRGGBB` em maiúsculas (a API normaliza e recusa
@@ -125,18 +125,26 @@ export interface AparenciaDoChip {
   fundo: string;
   /** Preto ou branco, o que der mais contraste com o fundo pintado (um dos dois sempre passa de 4,5:1). */
   texto: string;
-  /** Contorno de 1 px na cor do texto quando o fundo fica abaixo de 3:1 contra o cartão; `null` = sem contorno. */
+  /** Contorno de 1 px (preto no tema claro, branco no escuro) quando o fundo fica abaixo de 3:1; `null` = sem contorno. */
   borda: string | null;
 }
 
 /**
- * A tag pintada sobre o cartão (`superficie` do tema): fundo = a cor misturada um pouco com a superfície; texto = preto ou
- * branco contra esse fundo (o que está pintado atrás dele, nunca a cor crua); borda quando o chip some no cartão (3:1,
- * WCAG 1.4.11).
+ * Tudo o que pode estar atrás da pílula: o cartão, a linha (`superficie2`; marcada ou com o mouse, `sobre`), a faixa e o campo.
+ * A pílula não sabe onde está: o contorno vale pelo pior caso.
  */
-export function aparenciaDoChip(cor: string | null | undefined, superficie: string): AparenciaDoChip {
+export const superficiesDoChip = (cores: Pick<Cores, 'superficie' | 'superficie2' | 'superficie3' | 'sobre' | 'campo'>): string[] =>
+  [cores.superficie, cores.superficie2, cores.superficie3, cores.sobre, cores.campo];
+
+/**
+ * A tag pintada sobre o cartão (`superficie` do tema): fundo = a cor misturada um pouco com a superfície; texto = preto ou
+ * branco contra esse fundo (o que está pintado atrás dele, nunca a cor crua); borda quando o chip some no cartão ou em
+ * alguma das `outras` superfícies em volta (3:1, WCAG 1.4.11).
+ */
+export function aparenciaDoChip(cor: string | null | undefined, superficie: string, outras: readonly string[] = []): AparenciaDoChip {
   const hex = hexDaTag(cor);
   const fundo = HEX.test(superficie) ? misturar(hex, superficie, MISTURA_DO_CHIP) : hex;
   const texto = textoSobre(fundo);
-  return { fundo, texto, borda: HEX.test(superficie) && contraste(fundo, superficie) < 3 ? texto : null };
+  const some = HEX.test(superficie) && [superficie, ...outras].some((s) => contraste(fundo, s) < 3);
+  return { fundo, texto, borda: some ? textoSobre(superficie) : null };
 }

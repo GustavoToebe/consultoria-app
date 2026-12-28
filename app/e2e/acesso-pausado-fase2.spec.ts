@@ -632,8 +632,8 @@ for (const largura of [390, 1280]) {
       const { naoTratadas, errosDaPagina } = await abrirPausado(page, largura, () => ({ corpo: financeiro }));
       await expect(page.getByLabel('Para liberar o acesso: R$ 350,00, 2 cobranças vencidas')).toBeVisible();
       await expect(page.getByText('Ele volta assim que as cobranças vencidas forem pagas.')).toBeVisible();
-      await expect(page.getByRole('button', { name: /^Pagar R\$ 100,00/ })).toBeVisible();
-      await expect(page.getByRole('button', { name: /^Pagar R\$ 250,00/ })).toBeVisible();
+      await expect(page.getByRole('button', { name: /^Pagar R\$\s100,00/ })).toBeVisible();
+      await expect(page.getByRole('button', { name: /^Pagar R\$\s250,00/ })).toBeVisible();
       // O WhatsApp fica de apoio, embaixo.
       await expect(page.getByRole('button', { name: 'Falar com meu treinador pelo WhatsApp' })).toBeVisible();
       await capturar(page, `acesso-pausado-com-link-${largura}`);

@@ -1,4 +1,6 @@
+import { aparenciaDoChip, superficiesDoChip } from '../dominio/corDaTag';
 import { coresComBordasReforcadas, coresComContraste } from '../dominio/preferencias';
+import { COR_DAS_TAGS } from '../dominio/tagsDeAluno';
 import { aparenciaDoIndicador } from './aparenciaDoIndicador';
 import { coresDoBotaoDePerigo } from './botaoDePerigo';
 import { superficiePintada } from './superficiePintada';
@@ -52,6 +54,17 @@ describe.each(VARIANTES)('peças comuns no tema %s', (_nome, cores) => {
     // O contorno separa o campo do cartão onde ele está (fundo da tela, cartão e bloco dentro do cartão), não só do miolo.
     for (const s of [cores.fundo, cores.superficie, cores.superficie2]) expect(contraste(cores.bordaCampo, s)).toBeGreaterThanOrEqual(3);
     expect(contraste(cores.textoSuave, cores.campo)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('ChipDeTag: nome ≥ 4,5:1 e a pílula (fundo ou contorno) ≥ 3:1 em qualquer superfície em volta, inclusive a linha marcada', () => {
+    const atras = superficiesDoChip(cores);
+    for (const cor of [...COR_DAS_TAGS.map((c) => c.valor), '#000000', '#FFFFFF', '#808080', '#FFFF00', '#0000FF', '#336699']) {
+      for (const onde of [cores.superficie, cores.campo]) {
+        const { fundo, texto, borda } = aparenciaDoChip(cor, onde, atras);
+        expect(contraste(texto, fundo)).toBeGreaterThanOrEqual(4.5);
+        for (const s of atras) expect(contraste(borda ?? fundo, s)).toBeGreaterThanOrEqual(3);
+      }
+    }
   });
 
   it('AreaDeEnvio (23/12): título, formatos e erro legíveis em repouso, com o mouse em cima e com o arquivo por cima; contorno ≥ 3:1', () => {

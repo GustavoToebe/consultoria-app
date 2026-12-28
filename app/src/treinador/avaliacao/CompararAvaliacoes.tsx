@@ -81,16 +81,11 @@ export function FolhaComparar({ alunoId, avaliacoes, meta, aoFechar, pdf }: Prop
       largura={LARGURA_FOLHA_LARGA}
       titulo="Comparar avaliações"
       aoFechar={aoFechar}
-      rodape={
-        <>
-          <Botao rotulo="Fechar" tipo="secundario" aoTocar={aoFechar} />
-          {pdf ? (
-            <NoPlano funcionalidade="PDF">
-              <Botao rotulo="Baixar comparativo" tipo="secundario" Icone={FileDown} carregando={pdf.gerando} aoTocar={() => pdf.aoBaixar(ids)} />
-            </NoPlano>
-          ) : null}
-        </>
-      }>
+      rodape={pdf ? (
+        <NoPlano funcionalidade="PDF">
+          <Botao rotulo="Baixar comparativo" tipo="secundario" Icone={FileDown} carregando={pdf.gerando} aoTocar={() => pdf.aoBaixar(ids)} />
+        </NoPlano>
+      ) : undefined}>
       <View style={estilos.escolhas}>{ids.map(escolha)}</View>
       {proxima ? <Botao rotulo="Adicionar data" tipo="secundario" tamanho="pequeno" Icone={Plus} style={estilos.adicionar} aoTocar={() => setIds(escolhidasEmOrdem(avaliacoes, [...ids, proxima.valor]).map((a) => a.id))} /> : null}
       {datas.length >= 2 ? <Texto variante="pequeno">Diferença = {datas[datas.length - 1]} menos {datas[0]}.{mais ? ` Valores de ${datas.join(' → ')}.` : ''}</Texto> : null}

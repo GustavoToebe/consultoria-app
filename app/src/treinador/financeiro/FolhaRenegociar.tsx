@@ -42,8 +42,6 @@ const QUAIS_ENTRAM: readonly ItemComIcone[] = [
 /** A prévia mostrada e o corpo e o motivo que a geraram: a confirmação manda exatamente isso. */
 interface PreviaMostrada { corpo: PreviaDaRenegociacaoRequest; motivo: string; dados: PreviaDaRenegociacao }
 
-const reais = (centavos: number) => centavosParaTela(centavos).replace('R$ ', 'R$ ');
-
 /**
  * Renegociar (D14): uma cobrança (recálculo) ou várias do mesmo aluno (acordo), em três etapas na mesma folha, com o estado
  * todo aqui (voltar não perde nada). 1 Cobranças: as que entram e as que ficam de fora, com o motivo (alunos diferentes
@@ -297,7 +295,7 @@ function ListaDeCobrancas({ itens, hoje, rotulo, alunoDaVez }: {
             <View style={estilos.linha}>
               <View style={estilos.texto}>
                 <Texto numberOfLines={2}>{c.alunoNome === alunoDaVez ? referenciaDaCobranca(c) : `${c.alunoNome ?? '—'} · ${referenciaDaCobranca(c)}`}</Texto>
-                <Texto variante="pequeno" numerico>{resumoDaCobranca(c, hoje).replace(/R\$ /g, 'R$ ')}</Texto>
+                <Texto variante="pequeno" numerico>{resumoDaCobranca(c, hoje)}</Texto>
                 {motivo ? <Texto variante="pequeno">{motivo}</Texto> : null}
               </View>
               <View style={estilos.selos}>
@@ -323,9 +321,9 @@ function EtapaDaPrevia({ previa, carregando, erro, tentarDeNovo, erroDoEnvio }: 
   if (erro) return <MensagemErro texto={erro.mensagem} erro={erro.erro} tentarDeNovo={tentarDeNovo} />;
   if (!previa || carregando) return <Esqueleto texto="Calculando a prévia no servidor…" cartoes={2} />;
   const linhas: { rotulo: string; valor: string }[] = [
-    { rotulo: `Cobranças originais (${previa.quantidadeDeOriginais})`, valor: reais(previa.somaDosOriginaisCentavos) },
-    ...(previa.acrescimoCentavos > 0 ? [{ rotulo: 'Acréscimo', valor: `+${reais(previa.acrescimoCentavos)}` }] : []),
-    ...(previa.descontoCentavos > 0 ? [{ rotulo: 'Desconto', valor: `−${reais(previa.descontoCentavos)}` }] : []),
+    { rotulo: `Cobranças originais (${previa.quantidadeDeOriginais})`, valor: centavosParaTela(previa.somaDosOriginaisCentavos) },
+    ...(previa.acrescimoCentavos > 0 ? [{ rotulo: 'Acréscimo', valor: `+${centavosParaTela(previa.acrescimoCentavos)}` }] : []),
+    ...(previa.descontoCentavos > 0 ? [{ rotulo: 'Desconto', valor: `−${centavosParaTela(previa.descontoCentavos)}` }] : []),
   ];
   return (
     <>
@@ -337,9 +335,9 @@ function EtapaDaPrevia({ previa, carregando, erro, tentarDeNovo, erroDoEnvio }: 
           </View>
         ))}
         <Divisor />
-        <View style={estilos.linhaDoResumo} accessible accessibilityLabel={`Total do acordo: ${reais(previa.totalCentavos)}`}>
+        <View style={estilos.linhaDoResumo} accessible accessibilityLabel={`Total do acordo: ${centavosParaTela(previa.totalCentavos)}`}>
           <Texto variante="bloco">Total do acordo</Texto>
-          <Texto variante="bloco" numerico>{reais(previa.totalCentavos)}</Texto>
+          <Texto variante="bloco" numerico>{centavosParaTela(previa.totalCentavos)}</Texto>
         </View>
       </View>
       <View style={estilos.grupo}>
@@ -354,7 +352,7 @@ function EtapaDaPrevia({ previa, carregando, erro, tentarDeNovo, erroDoEnvio }: 
                   <Texto numberOfLines={2}>{p.descricao}</Texto>
                   <Texto variante="pequeno" numerico>Vence em {dataParaTela(p.vencimento)}</Texto>
                 </View>
-                <Texto numerico>{reais(p.valorCentavos)}</Texto>
+                <Texto numerico>{centavosParaTela(p.valorCentavos)}</Texto>
               </View>
             </View>
           ))}

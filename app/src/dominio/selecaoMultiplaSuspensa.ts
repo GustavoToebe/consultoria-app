@@ -3,6 +3,8 @@ import { semAcento } from './telas';
 export interface OpcaoDaSelecao {
   valor: string;
   rotulo: string;
+  /** Complemento da linha da lista (quantos alunos tem a tag); não entra na busca nem nos chips do campo. */
+  detalhe?: string;
 }
 
 /** Quantos chips o campo fechado mostra antes do "+N". */

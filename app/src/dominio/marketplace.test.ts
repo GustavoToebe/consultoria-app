@@ -65,7 +65,7 @@ describe('juntar páginas e contagem', () => {
 describe('o que a lista mostra por item e por plataforma (D6)', () => {
   it('web: nome, descrição aparada, foto e o preço vigente', () => {
     expect(itemDoMarketplaceParaMostrar(item, 'web')).toEqual({
-      id: 'i1', nome: 'Fullbody', descricao: 'Planilha de 12 semanas', foto: true, fotoAtualizadaEm: '2026-11-16T03:00:00Z', preco: 'R$ 99,00',
+      id: 'i1', nome: 'Fullbody', descricao: 'Planilha de 12 semanas', foto: true, fotoAtualizadaEm: '2026-11-16T03:00:00Z', preco: 'R$\u00a099,00',
     });
   });
 

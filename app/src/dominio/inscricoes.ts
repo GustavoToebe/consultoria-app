@@ -588,7 +588,8 @@ export function valoresDaMensagem(d: { nome: string; proposta: PropostaInscricao
     primeiroNome: primeiroNome(d.nome),
     consultoria,
     plano: d.proposta.planoNome ?? d.planoComercialNome ?? d.planoOutroTexto ?? null,
-    valor: centavos === null ? null : centavosParaTela(centavos),
+    // Vai na mensagem do WhatsApp: espaço comum, que ele mostra igual ao digitado.
+    valor: centavos === null ? null : centavosParaTela(centavos).replace('\u00A0', ' '),
     linkPagamento: d.cobrancaOnline?.situacao === 'ABERTA' ? d.cobrancaOnline.urlPagamento : null,
   };
 }

@@ -14,7 +14,7 @@ import { SecaoRecolhivel } from '../../ui/SecaoRecolhivel';
 import { Texto } from '../../ui/Texto';
 import { LOGO_MAXIMO, useEnvioDaLogo } from './useEnvioDaLogo';
 
-/** A segunda logo, opcional e só dos posts: entra no lugar da principal quando o fundo da página é escuro. */
+/** A segunda logo, opcional, dos posts e da imagem de antes e depois: entra no lugar da principal quando o fundo é escuro. */
 export function LogoParaFundoEscuro({ url, aoMudar }: {
   url: string | null;
   aoMudar: (url: string | null) => void;
@@ -24,12 +24,12 @@ export function LogoParaFundoEscuro({ url, aoMudar }: {
   const envio = useEnvioDaLogo({
     escura: true,
     aoEnviar: (marca) => { aoMudar(marca.logoEscuraUrl ?? null); avisar('Logo para fundo escuro enviada.', 'sucesso'); },
-    aoRemover: () => { aoMudar(null); avisar('Logo para fundo escuro removida. Os posts voltam a usar a principal.', 'sucesso'); },
+    aoRemover: () => { aoMudar(null); avisar('Logo para fundo escuro removida. Voltam a usar a principal os posts e o antes e depois.', 'sucesso'); },
   });
   return (
-    <SecaoRecolhivel titulo="Logo para fundo escuro" resumo={url ? 'Enviada. Usada nos posts.' : 'Opcional. Usada nos posts.'}>
+    <SecaoRecolhivel titulo="Logo para fundo escuro" resumo={url ? 'Enviada. Usada em fundo escuro.' : 'Opcional. Usada em fundo escuro.'}>
       <View style={estilos.corpo}>
-        <Texto variante="suave">Envie uma versão clara se a sua logo some no escuro. Ela sai só nos posts com fundo escuro; no app continua a principal.</Texto>
+        <Texto variante="suave">Envie uma versão clara se a sua logo some no escuro. Ela sai nos posts e no antes e depois com fundo escuro; no app continua a principal.</Texto>
         {url ? (
           <>
             <View accessibilityRole="image" accessibilityLabel="Logo para fundo escuro" style={[estilos.quadro, { backgroundColor: ESCURO.fundo, borderColor: ESCURO.borda }]}>
@@ -47,7 +47,7 @@ export function LogoParaFundoEscuro({ url, aoMudar }: {
             aoEscolher={() => void envio.escolher()} aoSoltar={([solto]) => envio.soltar(solto)} carregando={envio.enviando} desabilitada={envio.foraDoTeste} motivo={MENSAGEM_FORA_DO_TESTE} erros={envio.erros} />
         )}
       </View>
-      <PainelConfirmacao visivel={confirmar} titulo="Remover a logo para fundo escuro?" mensagem="Os posts com fundo escuro voltam a usar a logo principal." rotuloConfirmar="Remover logo" perigo
+      <PainelConfirmacao visivel={confirmar} titulo="Remover a logo para fundo escuro?" mensagem="Os posts e o antes e depois com fundo escuro voltam a usar a logo principal." rotuloConfirmar="Remover logo" perigo
         aoConfirmar={() => { setConfirmar(false); envio.remover(); }} aoCancelar={() => setConfirmar(false)} />
     </SecaoRecolhivel>
   );

@@ -20,11 +20,11 @@ import { Cabecalho, type PassoDaTrilha } from '../../ui/Cabecalho';
 import { CaixaSelecao } from '../../ui/CaixaSelecao';
 import { Campo } from '../../ui/Campo';
 import { Cartao } from '../../ui/Cartao';
-import { textoDoErro } from '../../ui/erros';
+import { codigoApi, textoDoErro } from '../../ui/erros';
 import { useGuardaDeSaida, useSaidaGuardada, useSairSemPerguntar } from '../../ui/GuardaDeSaida';
 import { IndiceDeSecoes, type ItemDeSecao } from '../../ui/IndiceDeSecoes';
 import { useSecaoVisivel } from '../../ui/IndiceDosTermos';
-import { Vazio } from '../../ui/Estados';
+import { Alerta, Vazio } from '../../ui/Estados';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { ListaComIcones, type ItemComIcone } from '../../ui/ListaComIcones';
 import { useRolagem } from '../../ui/RolagemComTopo';
@@ -60,6 +60,8 @@ export const TRILHA_DOS_PERFIS: PassoDaTrilha[] = [
 
 /** Volta para quem abriu (a lista, por onde quer que ela tenha aberto); link direto, para a lista em Configurações. */
 const voltarParaALista = () => (router.canGoBack() ? router.back() : router.replace(LISTA_DE_PERFIS));
+/** Os campos do formulário a partir do que está salvo (`null` = perfil novo). */
+const valoresDoPerfil = (p: PerfilEquipe | null) => ({ nome: p?.nome ?? '', descricao: p?.descricao ?? '', ativo: p?.ativo ?? true, soAlunosProprios: p?.soAlunosProprios === true, permissoes: p?.permissoes ?? [] });
 /** Id no DOM do começo da seção: o índice rola até ele e lê qual está à vista (`useSecaoVisivel`). */
 const ancoraDaSecao = (secao: string) => `perfil-secao-${semAcento(secao).replace(/[^a-z0-9]+/g, '-')}`;
 
@@ -86,7 +88,10 @@ export function EditorDePerfil({ inicial, catalogo, secoesAbertas = [] }: {
   const ator = useAtorEquipe();
   // Quem tem a trava só cria e edita perfil com ela (teto da API, D9 de `docs/planos/permissoes-da-equipe-01-12.md`): a caixa nasce marcada e travada.
   const atorTravado = ator.soAlunosProprios === true;
-  const partida = { nome: inicial?.nome ?? '', descricao: inicial?.descricao ?? '', ativo: inicial?.ativo ?? true, soAlunosProprios: inicial?.soAlunosProprios === true, permissoes: inicial?.permissoes ?? [] };
+  // O perfil salvo que o formulário edita: depois de um conflito (409), só muda quando a pessoa escolhe, com a `versao` nova.
+  const [base, setBase] = useState(inicial);
+  const [conflito, setConflito] = useState(false);
+  const partida = valoresDoPerfil(base);
   const [nome, setNome] = useState(partida.nome);
   const [descricao, setDescricao] = useState(partida.descricao);
   const [ativo, setAtivo] = useState(partida.ativo);
@@ -112,13 +117,33 @@ export function EditorDePerfil({ inicial, catalogo, secoesAbertas = [] }: {
     if (ocupado || !nome.trim()) return false;
     setOcupado(true);
     try {
-      const dados = { nome: nome.trim(), descricao: descricao.trim() || null, permissoes: [...permissoes], ativo, soAlunosProprios, versao: inicial?.versao ?? null };
-      if (inicial) await api.alterarPerfilEquipe(inicial.id, dados); else await api.criarPerfilEquipe(dados);
+      const dados = { nome: nome.trim(), descricao: descricao.trim() || null, permissoes: [...permissoes], ativo, soAlunosProprios, versao: base?.versao ?? null };
+      if (base) await api.alterarPerfilEquipe(base.id, dados); else await api.criarPerfilEquipe(dados);
       avisar('Perfil salvo.', 'sucesso');
       return true;
     } catch (e) {
-      avisar(textoDoErro(e), 'perigo');
+      const mudou = !!base && codigoApi(e) === 'CONFLITO_EDICAO';
+      if (mudou) setConflito(true);
+      // O aviso também no toast: quem salvou pelo botão do fim da página não vê o alerta do topo.
+      avisar(mudou ? 'Outra pessoa alterou este perfil. Nada foi salvo: veja o aviso no alto da página.' : textoDoErro(e), 'perigo');
       return false;
+    } finally { setOcupado(false); }
+  };
+  /** Depois de um 409, busca o que está salvo. `manter` fica com o digitado e troca só a base: o próximo salvar grava por cima. */
+  const usarVersaoAtual = async (manter: boolean) => {
+    if (ocupado || !base) return;
+    setOcupado(true);
+    try {
+      const atual = (await api.perfisEquipe()).find((p) => p.id === base.id);
+      if (!atual) { avisar('Este perfil foi excluído. Volte para a lista de perfis.', 'perigo'); return; }
+      if (!manter) {
+        const v = valoresDoPerfil(atual);
+        setNome(v.nome); setDescricao(v.descricao); setAtivo(v.ativo); setSoAlunosProprios(v.soAlunosProprios || atorTravado); setPermissoes(v.permissoes);
+      }
+      setBase(atual);
+      setConflito(false);
+    } catch (e) {
+      avisar(textoDoErro(e), 'perigo');
     } finally { setOcupado(false); }
   };
   // A guarda fica de pé durante o salvar: tirá-la devolvia a entrada dela no histórico (`history.go`, assíncrono), que chegava
@@ -142,7 +167,7 @@ export function EditorDePerfil({ inicial, catalogo, secoesAbertas = [] }: {
 
   return (
     <Tela largura={LARGURA_LISTA} bordas={['top']}>
-      <Cabecalho titulo={inicial ? 'Editar perfil' : 'Novo perfil'} trilha={[...TRILHA_DOS_PERFIS, { rotulo: inicial?.nome ?? 'Novo perfil' }]} setaNaTrilha acoesNaLinha
+      <Cabecalho titulo={base ? 'Editar perfil' : 'Novo perfil'} trilha={[...TRILHA_DOS_PERFIS, { rotulo: base?.nome ?? 'Novo perfil' }]} setaNaTrilha acoesNaLinha
         descricao="O que este perfil deixa ver e fazer no app. Vale para todos os membros da equipe que usam o perfil."
         voltar={LISTA_DE_PERFIS} aoVoltar={cancelar}
         acoes={(
@@ -154,6 +179,14 @@ export function EditorDePerfil({ inicial, catalogo, secoesAbertas = [] }: {
         )} />
 
       <View style={estilos.pagina} onLayout={aoMedir}>
+        {conflito ? (
+          <Alerta tom="atencao" texto="Outra pessoa alterou este perfil enquanto você editava. Nada foi salvo e o que você mudou continua na tela. Recarregar troca pelo que está salvo; manter as suas alterações faz o próximo “Salvar perfil” gravar a sua tela por cima do que ela salvou.">
+            <View style={estilos.acoesDoConflito}>
+              <Botao rotulo="Recarregar versão atual" tipo="secundario" carregando={ocupado} aoTocar={() => void usarVersaoAtual(false)} />
+              <Botao rotulo="Manter as minhas alterações" tipo="secundario" carregando={ocupado} aoTocar={() => void usarVersaoAtual(true)} />
+            </View>
+          </Alerta>
+        ) : null}
         {/* Topo: o perfil e o resumo, lado a lado quando cabem, com a mesma altura (`preencher`). */}
         <View style={estilos.topo}>
           <Cartao titulo="Perfil" preencher style={estilos.cartaoDoPerfil}>
@@ -169,7 +202,7 @@ export function EditorDePerfil({ inicial, catalogo, secoesAbertas = [] }: {
             <View aria-live="polite">
               <Texto variante="subtitulo"><Texto variante="subtitulo" numerico>{resumo.total}</Texto> {resumo.unidade} · <Texto variante="subtitulo" numerico>{resumo.sensiveis}</Texto> com dado sensível{soAlunosProprios ? ' · só os próprios alunos' : ''}</Texto>
             </View>
-            {inicial ? <Texto variante="suave">{textoDoUso(inicial.usuarios)}</Texto> : null}
+            {base ? <Texto variante="suave">{textoDoUso(base.usuarios)}</Texto> : null}
             <Texto variante="suave" cor={cores.texto}>{EXPLICACAO_CURTA}</Texto>
             <SecaoRecolhivel titulo="Como funciona" nivel={3}>
               {/* R1128-C42: desmarcar só "Criar e editar" deixava a pessoa vendo sem ninguém perceber; o nível de cada recurso aparece embaixo do nome. */}
@@ -228,6 +261,7 @@ const estilos = StyleSheet.create({
   indice: { width: '100%' },
   acoes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: espaco(1) },
   pagina: { gap: espaco(3) },
+  acoesDoConflito: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
   topo: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(3) },
   cartaoDoPerfil: { flexGrow: 3, flexShrink: 1, flexBasis: 480 },
   cartaoDoResumo: { flexGrow: 2, flexShrink: 1, flexBasis: 320 },

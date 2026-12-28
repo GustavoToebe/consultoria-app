@@ -72,8 +72,8 @@ async function fichaDoTreinador(page: Page, lista: AvaliacaoFisica[] | Resposta,
 const botaoComparar = (page: Page) => page.getByRole('button', { name: 'Comparar', exact: true });
 /** O selo do histórico de avaliações, lista no celular e tabela no PC (o cartão Peso, com `PESOS`, tem o seu "Mais recente" na lista dele). */
 const seloMaisRecente = (page: Page) => page.getByLabel('Histórico de avaliações', { exact: true }).getByText('Mais recente', { exact: true });
-/** O "Fechar" do rodapé do Comparar (o X do cabeçalho tem o mesmo nome, sem texto à vista). */
-const fecharComparar = (page: Page) => page.getByRole('dialog', { name: 'Comparar avaliações' }).getByRole('button', { name: 'Fechar', exact: true }).filter({ hasText: 'Fechar' });
+/** O "Fechar" do Comparar: o X do cabeçalho da folha, o único (sem botão Fechar no rodapé; o locator exige um só). */
+const fecharComparar = (page: Page) => page.getByRole('dialog', { name: 'Comparar avaliações' }).getByRole('button', { name: 'Fechar', exact: true });
 const diferencas = (page: Page) => page.getByLabel('Diferença entre as datas');
 const medida = (page: Page, nome: string) => page.getByRole('textbox', { name: nome, exact: true });
 
