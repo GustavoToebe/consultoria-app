@@ -14,11 +14,15 @@ import {
   limitarAjuste,
   moverPorPixels,
   moverPorTeclado,
+  PASSO_DO_ZOOM,
+  passoDoTeclado,
   textoDoZoom,
   zoomNoPonto,
   zoomPorPasso,
   type Enquadramento,
   type Geometria,
+  type Ponto,
+  type Sentido,
   type Tamanho,
 } from '../dominio/enquadramento';
 import { CAMADA_DA_FOTO } from '../tema/tokens';
@@ -36,6 +40,33 @@ const ESPERA_DA_RODA = 150;
 const DURACAO_DO_PULSO = 700;
 
 export type EstadoDaFoto = Tamanho | 'erro';
+
+/** Um movimento, como o `moverJuntas` recebe: fator de zoom (parado em `ponto`) e deslocamento em px do quadro. */
+export interface Movimento {
+  fator?: number;
+  dx?: number;
+  dy?: number;
+  ponto?: Ponto;
+}
+
+/**
+ * Foto da comparação: sempre cobre o quadro (zoom de 1 a 3) e quem faz a conta é a folha, que conhece as outras fotos ("Mexer
+ * nas duas juntas", giro que muda o quadro de todas). O quadro só avisa o movimento e recebe o resultado pelo
+ * `aplicar` que registra.
+ */
+export interface NaComparacao {
+  /** Todas as fotos da imagem têm tamanho: antes disso o quadro ainda é provisório e nada se ajusta. */
+  pronta: boolean;
+  /** Entrega à folha a função que põe o ajuste vivo neste quadro, sem passar pelo estado (`null` = o quadro saiu). */
+  registrar: (aplicar: ((e: Enquadramento) => void) | null) => void;
+  /** Gesto em andamento: chamado a cada movimento. `soltar` grava. */
+  mover: (m: Movimento) => void;
+  soltar: () => void;
+  /** Uma tecla: move e grava. */
+  passo: (m: Movimento, dizerZoom?: boolean) => void;
+  girar: (sentido: Sentido) => void;
+  restaurar: () => void;
+}
 
 interface Props {
   chave: string;
@@ -69,16 +100,18 @@ interface Props {
    * só na horizontal, para o vertical continuar rolando a folha "Criar imagem".
    */
   arrastoLivre?: boolean;
+  comparacao?: NaComparacao;
 }
 
 /**
  * Quadro da prévia que se enquadra: arrastar move, pinça e roda aproximam no ponto, tocar no quadro escolhido centraliza
  * (no outro, só o escolhe), teclado com setas, `+`/`−`, `[`/`]` e `0`. A conta é a do servidor (`dominio/enquadramento`):
  * a prévia mostra o que o arquivo terá. Durante o gesto os valores vivem em shared values; o estado (do `CartaoFotos`)
- * só recebe o resultado no fim. Fundo preto da prévia = faixas pretas quando a foto inteira não cobre o quadro.
+ * só recebe o resultado no fim. Fundo preto da prévia = faixas pretas quando a foto inteira não cobre o quadro (nunca com
+ * `comparacao`, em que tocar também só escolhe a foto).
  */
 export function QuadroAjustavel(props: Props) {
-  const { chave, descricao, rotuloDaData, carregar, estilo, quadro, outrosQuadros, ajuste, escolhida, instrucoesId } = props;
+  const { chave, descricao, rotuloDaData, carregar, estilo, quadro, outrosQuadros, ajuste, escolhida, instrucoesId, comparacao } = props;
   const { cores } = useTema();
   const reduzido = useMovimentoReduzido();
   const baixada = useCarregar(carregar ? chave : null, () => (carregar ? carregar() : Promise.reject(new Error('sem foto'))));
@@ -88,9 +121,11 @@ export function QuadroAjustavel(props: Props) {
   const erro = carregar ? baixada.erro ?? (lida.erro || undefined) : falhouNoAparelho ? 'erro' : undefined;
   const [tamanho, setTamanho] = useState<Tamanho | null>(null);
 
-  const g: Geometria | null = tamanho ? { foto: tamanho, quadro, outrosQuadros } : null;
+  const g: Geometria | null = tamanho ? { foto: tamanho, quadro, outrosQuadros, cobrir: !!comparacao } : null;
+  const ajustavel = !!g && comparacao?.pronta !== false;
   const efetivo = g ? limitarAjuste(ajuste, g) : ajustePadrao();
-  const escala = estilo.width / quadro.largura;
+  // Na comparação a escala é a do eixo que arredondou para cima: um pixel de fundo apareceria como um fio na borda da foto.
+  const escala = comparacao ? Math.max(estilo.width / quadro.largura, estilo.height / quadro.altura) : estilo.width / quadro.largura;
 
   const zoom = useSharedValue(efetivo.zoom);
   const centroX = useSharedValue(efetivo.centroX);
@@ -118,6 +153,10 @@ export function QuadroAjustavel(props: Props) {
     centroX.set(e.centroX);
     centroY.set(e.centroY);
   };
+  useEffect(() => {
+    comparacao?.registrar(aplicar);
+    return () => comparacao?.registrar(null);
+  });
   const comecar = () => {
     emGesto.set(true);
     vivo.set(efetivo);
@@ -128,7 +167,8 @@ export function QuadroAjustavel(props: Props) {
     if (!emGesto.get()) return;
     emGesto.set(false);
     props.aoAtivar(false);
-    props.aoAjustar(vivo.get());
+    if (comparacao) comparacao.soltar();
+    else props.aoAjustar(vivo.get());
   };
 
   // Caixa da foto girada (w'·s × h'·s) posta para o centro da janela cair no centro do quadro; a imagem sem giro fica
@@ -158,7 +198,7 @@ export function QuadroAjustavel(props: Props) {
   // estado não muda, então o que vale é o shared value.
   // Celular: o arrasto começa na horizontal (o vertical continua rolando a folha); depois de ativo, anda nos dois eixos.
   const web = Platform.OS === 'web';
-  const arrastar = Gesture.Pan().runOnJS(true).enabled(!!g).maxPointers(1)
+  const arrastar = Gesture.Pan().runOnJS(true).enabled(ajustavel).maxPointers(1)
     .onStart(() => {
       ultimo.set({ ...ultimo.get(), x: 0, y: 0 });
       comecar();
@@ -167,12 +207,14 @@ export function QuadroAjustavel(props: Props) {
       if (!g) return;
       const antes = ultimo.get();
       ultimo.set({ ...antes, x: ev.translationX, y: ev.translationY });
-      aplicar(moverPorPixels(vivo.get(), g, (ev.translationX - antes.x) / escala, (ev.translationY - antes.y) / escala));
+      const [dx, dy] = [(ev.translationX - antes.x) / escala, (ev.translationY - antes.y) / escala];
+      if (comparacao) comparacao.mover({ dx, dy });
+      else aplicar(moverPorPixels(vivo.get(), g, dx, dy));
     })
     .onFinalize(terminar);
   const arrastarNoCelular = web || props.arrastoLivre ? arrastar : arrastar.activeOffsetX([-10, 10]).failOffsetY([-12, 12]);
   // Pinça: aproxima no ponto entre os dedos e acompanha o ponto se ele anda.
-  const pinca = Gesture.Pinch().runOnJS(true).enabled(!!g)
+  const pinca = Gesture.Pinch().runOnJS(true).enabled(ajustavel)
     .onStart((ev) => {
       ultimo.set({ ...ultimo.get(), escala: 1, focalX: ev.focalX, focalY: ev.focalY });
       comecar();
@@ -182,15 +224,17 @@ export function QuadroAjustavel(props: Props) {
       const antes = ultimo.get();
       ultimo.set({ ...antes, escala: ev.scale, focalX: ev.focalX, focalY: ev.focalY });
       const ponto = { x: ev.focalX / estilo.width, y: ev.focalY / estilo.height };
-      const aproximado = zoomNoPonto(vivo.get(), g, ponto, ev.scale / antes.escala);
-      aplicar(moverPorPixels(aproximado, g, (ev.focalX - antes.focalX) / escala, (ev.focalY - antes.focalY) / escala));
+      const fator = ev.scale / antes.escala;
+      const [dx, dy] = [(ev.focalX - antes.focalX) / escala, (ev.focalY - antes.focalY) / escala];
+      if (comparacao) comparacao.mover({ fator, ponto, dx, dy });
+      else aplicar(moverPorPixels(zoomNoPonto(vivo.get(), g, ponto, fator), g, dx, dy));
     })
     .onFinalize(terminar);
   // Tocar no quadro escolhido centraliza no ponto; no outro, só o escolhe (tocar para escolher não mexe na foto).
-  const tocar = Gesture.Tap().runOnJS(true).enabled(!!g)
+  const tocar = Gesture.Tap().runOnJS(true).enabled(ajustavel)
     .onEnd((ev, sucesso) => {
       if (!sucesso || !g) return;
-      if (!escolhida) props.aoEscolher();
+      if (!escolhida || comparacao) props.aoEscolher();
       else props.aoAjustar(centralizarEm(efetivo, g, { x: ev.x / estilo.width, y: ev.y / estilo.height }));
     });
   const gesto = Gesture.Race(Gesture.Simultaneous(arrastarNoCelular, pinca), tocar);
@@ -211,11 +255,13 @@ export function QuadroAjustavel(props: Props) {
       if (!emGesto.get()) return;
       emGesto.set(false);
       atual.current.props.aoAtivar(false);
-      atual.current.props.aoAjustar(vivo.get());
+      const p = atual.current.props;
+      if (p.comparacao) p.comparacao.soltar();
+      else p.aoAjustar(vivo.get());
     };
     const roda = (ev: WheelEvent) => {
       const { g: geo, efetivo: base, props: p } = atual.current;
-      if (!geo) return;
+      if (!geo || p.comparacao?.pronta === false) return;
       ev.preventDefault();
       if (!emGesto.get()) {
         emGesto.set(true);
@@ -225,11 +271,16 @@ export function QuadroAjustavel(props: Props) {
       }
       const caixaDoNo = no.getBoundingClientRect();
       const ponto = { x: (ev.clientX - caixaDoNo.left) / caixaDoNo.width, y: (ev.clientY - caixaDoNo.top) / caixaDoNo.height };
-      const e = zoomNoPonto(vivo.get(), geo, ponto, fatorDaRoda(ev.deltaY * (ev.deltaMode === 1 ? 16 : 1)));
-      vivo.set(e);
-      zoom.set(e.zoom);
-      centroX.set(e.centroX);
-      centroY.set(e.centroY);
+      const fator = fatorDaRoda(ev.deltaY * (ev.deltaMode === 1 ? 16 : 1));
+      if (p.comparacao) {
+        p.comparacao.mover({ fator, ponto });
+      } else {
+        const e = zoomNoPonto(vivo.get(), geo, ponto, fator);
+        vivo.set(e);
+        zoom.set(e.zoom);
+        centroX.set(e.centroX);
+        centroY.set(e.centroY);
+      }
       clearTimeout(espera);
       espera = setTimeout(soltar, ESPERA_DA_RODA);
     };
@@ -244,8 +295,25 @@ export function QuadroAjustavel(props: Props) {
 
   // O anel aparece com o foco do teclado (o clique também foca o quadro, sem anel). As guias não: elas são do gesto.
   const [focoVisivel, setFocoVisivel] = useState(false);
+  /** As mesmas teclas, com a conta na folha; Enter e Espaço escolhem a foto (abrem os controles), como o toque. */
+  const teclarNaComparacao = (ev: { key: string; code?: string; shiftKey?: boolean; preventDefault: () => void }, c: NaComparacao) => {
+    const setas: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    const passo = passoDoTeclado(!!ev.shiftKey);
+    if (setas[ev.key]) c.passo({ dx: setas[ev.key][0] * passo * quadro.largura, dy: setas[ev.key][1] * passo * quadro.altura });
+    else if (ev.key === '+' || ev.key === '=' || ev.code === 'NumpadAdd') c.passo({ fator: (efetivo.zoom + PASSO_DO_ZOOM) / efetivo.zoom }, true);
+    else if (ev.key === '-' || ev.key === '_' || ev.key === '−' || ev.code === 'NumpadSubtract') c.passo({ fator: (efetivo.zoom - PASSO_DO_ZOOM) / efetivo.zoom }, true);
+    else if (ev.key === '[' || ev.key === ']') c.girar(ev.key === '[' ? 'esquerda' : 'direita');
+    else if (ev.key === '0' || ev.code === 'Numpad0') c.restaurar();
+    else if (ev.key === 'Enter' || ev.key === ' ') props.aoEscolher();
+    else return;
+    ev.preventDefault();
+  };
   const teclar = (ev: { key: string; code?: string; shiftKey?: boolean; altKey?: boolean; ctrlKey?: boolean; metaKey?: boolean; preventDefault: () => void }) => {
-    if (!g || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+    if (!g || !ajustavel || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+    if (comparacao) {
+      teclarNaComparacao(ev, comparacao);
+      return;
+    }
     const setas: Record<string, [-1 | 0 | 1, -1 | 0 | 1]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     let novo: Enquadramento | null = null;
     let anuncio: string | undefined;
@@ -298,7 +366,8 @@ export function QuadroAjustavel(props: Props) {
   return (
     <GestureDetector gesture={gesto}>
       <View ref={elemento} role="application" accessible={!web} accessibilityLabel={nome}
-        accessibilityHint={web ? undefined : props.arrastoLivre ? 'Arraste para enquadrar ou use os botões de ajuste.' : 'Arraste para os lados para enquadrar ou use os botões de ajuste.'}
+        onAccessibilityTap={web || !comparacao ? undefined : props.aoEscolher}
+        accessibilityHint={web ? undefined : comparacao ? 'Toque duas vezes para mostrar os botões de ajuste desta foto.' : props.arrastoLivre ? 'Arraste para enquadrar ou use os botões de ajuste.' : 'Arraste para os lados para enquadrar ou use os botões de ajuste.'}
         {...(doTeclado as object)}
         style={[estilos.absoluto, estilo, estilos.recorte, web && estilos.semToqueDoNavegador, focoVisivel && estilos.anelBranco]}>
         {endereco ? (
