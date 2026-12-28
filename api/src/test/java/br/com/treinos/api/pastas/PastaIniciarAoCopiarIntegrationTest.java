@@ -3,6 +3,7 @@ package br.com.treinos.api.pastas;
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
 import br.com.treinos.api.dieta.ConteudoDieta;
+import br.com.treinos.api.planos.liberacao.RotinaDeLiberacaoDePlanos;
 import br.com.treinos.api.web.Fuso;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -36,6 +37,8 @@ class PastaIniciarAoCopiarIntegrationTest extends AbstractIntegrationTest {
     private JsonMapper json;
     @Autowired
     private JdbcTemplate banco;
+    @Autowired
+    private RotinaDeLiberacaoDePlanos rotina;
 
     private ApiDeTeste api;
     private JsonNode treinador;
@@ -112,10 +115,14 @@ class PastaIniciarAoCopiarIntegrationTest extends AbstractIntegrationTest {
         replicar(origem, calado, 200);
         assertThat(avisos()).isZero();
 
-        replicar(origem, corpo(hoje, true), 200);
+        // A origem já saiu finalizada: como o app, as cópias seguintes omitem finalizarOrigem.
+        Map<String, Object> avisando = corpo(hoje, true);
+        avisando.remove("finalizarOrigem");
+        replicar(origem, avisando, 200);
         assertThat(avisos()).isEqualTo(1);
 
         Map<String, Object> agendadaCalada = corpo(hoje.plusDays(7), true);
+        agendadaCalada.remove("finalizarOrigem");
         agendadaCalada.put("avisarAluno", false);
         JsonNode agendada = replicar(origem, agendadaCalada, 200);
         assertThat(banco.queryForObject("select avisar_na_liberacao from plano_treino where pasta_id = ?::uuid",
@@ -198,6 +205,34 @@ class PastaIniciarAoCopiarIntegrationTest extends AbstractIntegrationTest {
         api.post("/pastas/" + origem + "/replicar", api.novoTreinador(), corpo(hoje, true), 404);
 
         nadaMudou(origem);
+    }
+
+    @Test
+    void origemSoAgendadaPerdeOAgendamentoENaoDesligaAPastaNova() throws Exception {
+        String origem = pasta("Plano 1");
+        JsonNode plano = criarPlano("planos-treino", origem, ApiDeTeste.treino().conteudo());
+        api.post("/planos-treino/" + plano.at("/plano/id").asString() + "/publicar", treinador, Map.of("versao",
+                plano.at("/plano/versao").asLong(), "confirmarAvisos", true, "liberarEm", hoje.plusDays(3).toString()), 200);
+
+        JsonNode nova = replicar(origem, corpo(hoje, true), 200);
+        rotina.rodarNa(banco.queryForObject("select consultoria_id from usuario where id = ?::uuid", UUID.class,
+                treinador.path("usuario").path("id").asString()), hoje.plusDays(3));
+
+        assertThat(banco.queryForList("select pasta_id::text from plano_treino where aluno_id = ? and ativo", String.class, aluno))
+                .containsExactly(nova.get("id").asString());
+        assertThat(banco.queryForObject("select count(*) from plano_treino where pasta_id = ?::uuid and liberar_em is not null",
+                Integer.class, origem)).isZero();
+    }
+
+    @Test
+    void reenvioComAOrigemJaFinalizadaNaoCriaOutraPasta() throws Exception {
+        String origem = pastaComPlanos(ApiDeTeste.treino().conteudo(), dieta("100"));
+        replicar(origem, corpo(hoje, true), 200);
+
+        assertThat(replicar(origem, corpo(hoje, true), 409).path("codigo").asString()).isEqualTo("PASTA_JA_FINALIZADA");
+
+        assertThat(banco.queryForObject("select count(*) from pasta_plano where aluno_id = ? and titulo = 'Plano novo'",
+                Integer.class, aluno)).isEqualTo(1);
     }
 
     @Test

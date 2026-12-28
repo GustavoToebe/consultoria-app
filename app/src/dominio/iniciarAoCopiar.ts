@@ -11,6 +11,8 @@ export const ROTULO_INICIAR = 'Iniciar a pasta nova';
 export const ROTULO_SO_RASCUNHO = 'Copiar só como rascunho';
 export const TITULO_NAO_CRIADA = 'A pasta não foi criada';
 export const SEM_PLANO_PARA_INICIAR = 'Esta pasta não tem plano para publicar.';
+/** 409 `PASTA_JA_FINALIZADA`: reenvio de um envio que já gravou, ou a pasta foi finalizada em outro lugar. */
+export const ORIGEM_JA_FINALIZADA = 'Esta pasta já estava finalizada. Confira na lista se a nova já foi criada.';
 
 const diaEMes = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 

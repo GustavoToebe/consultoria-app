@@ -2501,7 +2501,7 @@ export const atualizarPasta = (id: string, dados: DadosPasta) =>
  * `finalizarOrigem`: conclui a pasta de origem no mesmo passo (sem peso); omitido = não finaliza. `iniciar`: publica a
  * pasta nova na mesma transação (início depois de hoje agenda; `liberarEm` vem na resposta); omitido = rascunho.
  * `avisarAluno` (omitido = avisa) e `confirmarAvisos` só valem com `iniciar`. Recusas sem criar nada: 422
- * `PLANO_INVALIDO` ou `CONFIRMAR_AVISOS`, 409 `PLANOS_PENDENTES_DUPLICADOS` ou `PASTA_SEM_PLANOS`, 403.
+ * `PLANO_INVALIDO` ou `CONFIRMAR_AVISOS`, 409 `PLANOS_PENDENTES_DUPLICADOS` `PASTA_SEM_PLANOS` ou `PASTA_JA_FINALIZADA` (com `finalizarOrigem`, origem já concluída), 403.
  */
 export const replicarPasta = (
   id: string,

@@ -6,7 +6,7 @@ import { ErroApi } from '../api/cliente';
 import { replicarPasta } from '../api/rotas';
 import type { PastaResumo } from '../api/tipos';
 import { corpoDaCopia } from '../dominio/finalizarAoCopiar';
-import { ajudaDoIniciar, avisoDaPastaCopiada, comoCopia, motivoParaNaoIniciar, ROTULO_INICIAR, ROTULO_SO_RASCUNHO, textoDosTiposRepetidos, TITULO_NAO_CRIADA } from '../dominio/iniciarAoCopiar';
+import { ajudaDoIniciar, avisoDaPastaCopiada, comoCopia, motivoParaNaoIniciar, ORIGEM_JA_FINALIZADA, ROTULO_INICIAR, ROTULO_SO_RASCUNHO, textoDosTiposRepetidos, TITULO_NAO_CRIADA } from '../dominio/iniciarAoCopiar';
 import { agruparProblemasPorPlano } from '../dominio/publicarPasta';
 import { caminhoDaPasta } from '../dominio/caminhoDaPasta';
 import { useSessao } from '../sessao/SessaoProvider';
@@ -33,6 +33,7 @@ interface Props {
   origem: PastaResumo | null;
   dados: Dados;
   finalizarOrigem: boolean;
+  /** Fecha e relê a lista: depois de copiar e quando a origem já estava finalizada. */
   aoCopiar: () => void;
   /** Erro que não é recusa do "Iniciar": a tela mostra como já mostrava. */
   aoFalhar: (e: unknown) => void;
@@ -90,7 +91,10 @@ export function useCopiaDaPasta({ origem, dados, finalizarOrigem, aoCopiar, aoFa
       (e: unknown) => {
         trava.current = false;
         setEnviando(false);
-        if (e instanceof ErroApi && e.codigo && RECUSAS.includes(e.codigo)) setRecusa({ chave, codigo: e.codigo, campos: e.campos });
+        if (e instanceof ErroApi && e.codigo === 'PASTA_JA_FINALIZADA') {
+          avisar(ORIGEM_JA_FINALIZADA, 'atencao');
+          aoCopiar();
+        } else if (e instanceof ErroApi && e.codigo && RECUSAS.includes(e.codigo)) setRecusa({ chave, codigo: e.codigo, campos: e.campos });
         else aoFalhar(e);
       },
     );
