@@ -588,7 +588,8 @@ public class GamificacaoService {
     private boolean podeParticipar(Aluno aluno) {
         return aluno.isAtivo() && aluno.getUsuarioId() != null && aluno.getAcessoDesativadoMotivo() == null
                 && impedimento(aluno.getDataNascimento(), aluno.getPerfilReservado()) == null
-                && !travados().contains(aluno.getId());
+                && !politica.encerrado(TenantContext.get(), aluno.getId())
+                && !trava.contratoPendenteVencido(TenantContext.get(), aluno.getId());
     }
 
     /** Elegível e não saiu. */
