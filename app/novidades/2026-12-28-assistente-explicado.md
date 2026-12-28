@@ -10,5 +10,5 @@ para: [AGENTE_USAR]
 status: publicado
 resumo: "Em Configurações › Assistente de IA, cada aba diz para que serve, o que enviar e o que acontece com o arquivo, com exemplos. Depois do primeiro material, a explicação fica em Como funciona."
 link: /treinador/configuracoes/assistente-de-ia
-prs: []
+prs: [578]
 ---

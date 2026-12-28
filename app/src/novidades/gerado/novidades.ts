@@ -19,7 +19,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "Em Configurações › Assistente de IA, cada aba diz para que serve, o que enviar e o que acontece com o arquivo, com exemplos. Depois do primeiro material, a explicação fica em Como funciona.",
     "corpo": "",
-    "prs": []
+    "prs": [
+      578
+    ]
   },
   {
     "id": "nov-2026-12-cardio-do-aluno",
