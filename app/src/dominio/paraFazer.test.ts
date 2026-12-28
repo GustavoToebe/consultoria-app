@@ -34,6 +34,10 @@ describe('atualização nas pendências', () => {
   it('atrasada em vermelho', () => {
     expect(itemDaAtualizacao({ ...base, fase: 'ATRASADA', diasDeAtraso: 1 }).selo).toEqual({ texto: 'Atrasada 1 dia', tipo: 'perigo' });
     expect(itemDaAtualizacao({ ...base, fase: 'ATRASADA', diasDeAtraso: 4 }).selo?.texto).toBe('Atrasada 4 dias');
+    // Preencheu e não enviou: o detalhe diz, na atrasada e na aberta; enviada não muda.
+    expect(itemDaAtualizacao({ ...base, fase: 'ATRASADA', diasDeAtraso: 4 }, undefined, true).detalhe).toBe('Era para 20/10. Suas respostas estão neste aparelho, mas ainda não foram enviadas.');
+    expect(itemDaAtualizacao({ ...base, fase: 'ABERTA' }, undefined, true).detalhe).toBe('Suas respostas estão neste aparelho, mas ainda não foram enviadas.');
+    expect(itemDaAtualizacao({ ...base, fase: 'ENVIADA' }, undefined, true).detalhe).toBe('Enviada. Aguardando o treinador.');
     expect(itemDaAtualizacao({ ...base, fase: 'ATRASADA', diasDeAtraso: 4 }).detalhe).toBe('Era para 20/10. O rascunho fica salvo neste aparelho.');
   });
 
