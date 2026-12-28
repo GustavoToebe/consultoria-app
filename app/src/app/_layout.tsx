@@ -19,6 +19,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AberturaDoApp } from '../abertura/AberturaDoApp';
 import { tituloDaPagina } from '../dominio/telas';
+import { BarraJanelaPublicaDesktop } from '../desktop/BarraJanelaPublicaDesktop';
+import { ErrorBoundaryDesktop } from '../desktop/ErrorBoundaryDesktop';
 import { BarraAtualizacaoPwa } from '../pwa/BarraAtualizacaoPwa';
 import { BarraDeTituloPwa } from '../pwa/BarraDeTituloPwa';
 import { iniciarPwaWeb, sincronizarThemeColorWeb } from '../pwa/estadoPwa';
@@ -79,6 +81,7 @@ export default function Raiz() {
 
   return (
     <View style={{ flex: 1 }}>
+      {!fontesOk && <BarraJanelaPublicaDesktop />}
       {fontesOk && (
         <GestureHandlerRootView style={{flex:1}}><SafeAreaProvider>
           <SessaoProvider>
@@ -137,14 +140,17 @@ function Conteudo() {
     void carregarFamilia(fonteDaMarca);
   }, [fonteDaMarca]);
   return (
-    <View testID="raiz-do-tema" style={{ flex: 1, backgroundColor: cores.fundo }} {...capturaDoGatilho}>
-      <StatusBar style={modo === 'ESCURO' ? 'light' : 'dark'} />
-      <BarraDeTituloPwa>
-        <ComFaixaDeAtualizacao>
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: cores.fundo } }} />
-        </ComFaixaDeAtualizacao>
-        <BarraAtualizacaoPwa />
-      </BarraDeTituloPwa>
-    </View>
+    <ErrorBoundaryDesktop>
+      <View testID="raiz-do-tema" style={{ flex: 1, backgroundColor: cores.fundo }} {...capturaDoGatilho}>
+        <StatusBar style={modo === 'ESCURO' ? 'light' : 'dark'} />
+        <BarraJanelaPublicaDesktop caminho={caminho} />
+        <BarraDeTituloPwa>
+          <ComFaixaDeAtualizacao>
+            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: cores.fundo } }} />
+          </ComFaixaDeAtualizacao>
+          <BarraAtualizacaoPwa />
+        </BarraDeTituloPwa>
+      </View>
+    </ErrorBoundaryDesktop>
   );
 }

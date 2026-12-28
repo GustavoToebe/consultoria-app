@@ -29,6 +29,7 @@ import { Navegacao, type ItemMenu } from '../../ui/Navegacao';
 import { PainelDoTreinador } from '../../ui/painelDoTreinador';
 import { ProvedorDoPasseio } from '../../ui/Passeio';
 import { ProvedorDaUnidadeDeCarga } from '../../ui/ProvedorDaUnidadeDeCarga';
+import { ProvedorDesktop } from '../../desktop/ProvedorDesktop';
 import { GUIAS } from '../../ajuda/conteudo';
 import { ProvedorDoTutorial } from '../../ajuda/ProvedorDoTutorial';
 import { ProvedorDeNovidades, useNovidadesDoPainel } from '../../novidades/estadoDasNovidades';
@@ -175,6 +176,7 @@ function LayoutComMenu() {
         <ProvedorDaUnidadeDeCarga>
         {/* Busca global (Ctrl/Cmd+K em qualquer tela) e conta no menu lateral só na web; no celular a busca abre pelo Perfil. */}
         <ProvedorDaBuscaGlobal>
+        <ProvedorDesktop papel="treinador">
         {/* Sessão de suporte da Central: a faixa fica acima de tudo, em toda tela, enquanto ela durar. */}
         <View style={{ flex: 1 }}>
         <FaixaDoSuporte />
@@ -184,6 +186,7 @@ function LayoutComMenu() {
           itens={itensDoMenu.filter(i=>!atalhosDaConta.includes(i))} conteudo={<ProvedorDoTutorial publico="treinador"><GuardaDePermissao><AoLadoDoAgente><PainelDoTreinador><MolduraDosEditores><Slot /></MolduraDosEditores></PainelDoTreinador></AoLadoDoAgente></GuardaDePermissao></ProvedorDoTutorial>} />
         </View>
         </View>
+        </ProvedorDesktop>
         </ProvedorDaBuscaGlobal>
         </ProvedorDaUnidadeDeCarga>
         </ContextoDoTopo.Provider></ProvedorDoAgente></ProvedorDoSino>

@@ -24,6 +24,12 @@ import { corpoComEspera } from '../dominio/otpAluno';
 import { ehVitrineDesligada } from '../dominio/vitrineDesligada';
 import { ehRetornoDesligado } from '../dominio/retornoDesligado';
 import { CODIGO_ACESSO_BLOQUEADO, ehAtrasoDePagamento, ehTesteEncerrado } from '../dominio/testeEncerrado';
+import { ehDesktop } from '../plataforma/ambiente';
+import {
+  ErroPonteDesktop,
+  invocarComandoDesktop,
+  ouvirEventoDesktop,
+} from '../plataforma/ponteDesktop';
 import { apagarRefresh, lerRefresh, salvarRefresh } from '../sessao/armazenamentoSeguro';
 import {
   devoRepetir,
@@ -47,9 +53,11 @@ export { ErroApi };
  * timeout, a plataforma, o SecureStore e o que é deste app (cookie XSRF, cabeçalho, códigos que não renovam).
  */
 
-const WEB = Platform.OS === 'web';
+const DESKTOP = ehDesktop();
+const WEB_NAVEGADOR = Platform.OS === 'web' && !DESKTOP;
 const TIMEOUT_MS = 15000;
 const COOKIE_XSRF = 'TREINOS-XSRF-TOKEN';
+const EVENTO_SESSAO_ALTERADA = 'desktop://sessao-alterada';
 
 export const API_URL = resolverApiUrl();
 
@@ -58,7 +66,16 @@ function resolverApiUrl(): string {
   if (configurada) {
     return configurada.replace(/\/+$/, '');
   }
-  if (WEB) {
+  if (DESKTOP) {
+    if (
+      typeof window !== 'undefined' &&
+      (window.location.port === '8081' || window.location.hostname === 'localhost')
+    ) {
+      return `${window.location.protocol}//${window.location.hostname}:8088/api`;
+    }
+    return 'https://overtraining.app/api';
+  }
+  if (WEB_NAVEGADOR) {
     // Servido pelo Caddy: mesma origem. No `expo start --web` (Metro na 8081), a API do Docker fica na 8088.
     if (typeof window !== 'undefined' && window.location.port === '8081') {
       return `${window.location.protocol}//${window.location.hostname}:8088/api`;
@@ -72,10 +89,42 @@ function resolverApiUrl(): string {
   return `http://${host ?? 'localhost'}:8088/api`;
 }
 
-/** Base para resolver URLs relativas: a página na web; a própria API no nativo. */
+/** Base para resolver URLs relativas: a página na web; a própria API no nativo e no desktop. */
 function base(): string {
-  return WEB && typeof window !== 'undefined' ? window.location.origin : API_URL;
+  return WEB_NAVEGADOR && typeof window !== 'undefined' ? window.location.origin : API_URL;
 }
+
+export interface EventoSessaoAlteradaDesktop {
+  tipo: 'encerrada' | 'renovada' | 'autenticada';
+  motivo?: string;
+}
+
+interface ParteMultipartDesktop {
+  nome: string;
+  valorTexto?: string;
+  arquivoBase64?: string;
+  nomeArquivo?: string;
+  tipoConteudo?: string;
+}
+
+interface RespostaApiDesktop {
+  status: number;
+  ok: boolean;
+  contentType?: string;
+  corpoJson?: unknown;
+  corpoTexto?: string;
+  corpoBase64?: string;
+  sessaoEncerrada: boolean;
+  trocaDeUsuario: boolean;
+  erroRedeCodigo?: string;
+  erroRedeMensagem?: string;
+}
+
+type RespostaRenovacaoDesktop =
+  | { situacao: 'renovada'; sessao: LoginResponse }
+  | { situacao: 'encerrada' }
+  | { situacao: 'troca_de_usuario' }
+  | { situacao: 'sem_conexao'; codigo: string; mensagem: string };
 
 let accessToken: string | null = null;
 let aoEncerrarSessao: (() => void) | null = null;
@@ -99,6 +148,43 @@ let semRenovacao = false;
  * cada tentativa e desiste se mudou, para nunca mandar o pedido de A com o token de B (nem o de A depois do "Sair").
  */
 let geracaoDaSessao = 0;
+let canceladorEventoDesktop: (() => void) | null = null;
+let ouvinteDesktopIniciado = false;
+let encerrandoVoluntariamente = false;
+
+function iniciarOuvinteSessaoDesktop(): void {
+  if (!DESKTOP || ouvinteDesktopIniciado) {
+    return;
+  }
+  ouvinteDesktopIniciado = true;
+  void ouvirEventoDesktop<EventoSessaoAlteradaDesktop>(EVENTO_SESSAO_ALTERADA, (evento) => {
+    if (evento.tipo === 'encerrada') {
+      accessToken = null;
+      if (evento.motivo === 'troca_de_usuario') {
+        recusaPorTroca = true;
+      }
+      if (!encerrandoVoluntariamente) {
+        aoEncerrarSessao?.();
+      }
+    }
+  })
+    .then((cancelar) => {
+      canceladorEventoDesktop = cancelar;
+    })
+    .catch(() => {
+      ouvinteDesktopIniciado = false;
+    });
+}
+
+export function desconectarOuvinteSessaoDesktop(): void {
+  canceladorEventoDesktop?.();
+  canceladorEventoDesktop = null;
+  ouvinteDesktopIniciado = false;
+}
+
+if (DESKTOP) {
+  iniciarOuvinteSessaoDesktop();
+}
 
 export function definirSessaoSemRenovacao(valor: boolean) {
   semRenovacao = valor;
@@ -107,6 +193,9 @@ export function definirSessaoSemRenovacao(valor: boolean) {
 /** O SessaoProvider é avisado quando o refresh falha no meio do uso. */
 export function aoEncerrar(callback: (() => void) | null) {
   aoEncerrarSessao = callback;
+  if (callback && DESKTOP) {
+    iniciarOuvinteSessaoDesktop();
+  }
 }
 
 /**
@@ -188,8 +277,23 @@ export async function guardarSessao(resposta: LoginResponse): Promise<void> {
   bloqueioDaRenovacao = null;
   // Outra pessoa (ou o login depois de anônimo): o que estava repetindo não sai com este token. A renovação do mesmo usuário não mexe.
   if (resposta.usuario?.id && resposta.usuario.id !== usuarioEsperado) geracaoDaSessao += 1;
+  if (DESKTOP) {
+    // No desktop, tokens ficam exclusivamente sob custódia do processo Rust (memória + cofre nativo do SO).
+    accessToken = null;
+    if (resposta.accessToken) {
+      await invocarComandoDesktop('sessao_definir_tokens', {
+        entrada: {
+          accessToken: resposta.accessToken,
+          refreshToken: resposta.refreshToken ?? null,
+          usuarioId: resposta.usuario?.id ?? null,
+          consultoriaId: resposta.marca?.id ?? null,
+        },
+      });
+    }
+    return;
+  }
   accessToken = resposta.accessToken;
-  if (!WEB && resposta.refreshToken) {
+  if (!WEB_NAVEGADOR && resposta.refreshToken) {
     await salvarRefresh(resposta.refreshToken);
   }
 }
@@ -211,10 +315,44 @@ export function recusadaPorTrocaDeUsuario(): boolean {
   return houve;
 }
 
+export async function sair(motivo = 'sair'): Promise<void> {
+  if (DESKTOP) {
+    encerrandoVoluntariamente = true;
+    try {
+      await invocarComandoDesktop<void>('sessao_encerrar', {
+        entrada: { motivo, revogarRemoto: true },
+      });
+    } catch {
+      // Sem conexão na revogação remota: segue para limpeza local.
+    } finally {
+      geracaoDaSessao += 1;
+      accessToken = null;
+      usuarioEsperado = null;
+      semRenovacao = false;
+      encerrandoVoluntariamente = false;
+    }
+    return;
+  }
+  await limparSessaoLocal();
+}
+
 export async function limparSessaoLocal(): Promise<void> {
   geracaoDaSessao += 1;
   accessToken = null;
   semRenovacao = false;
+  if (DESKTOP) {
+    encerrandoVoluntariamente = true;
+    try {
+      await invocarComandoDesktop<void>('sessao_encerrar', {
+        entrada: { motivo: 'limpeza_local', revogarRemoto: false },
+      });
+    } catch {
+      // Ignora falha caso a ponte já esteja sendo encerrada.
+    } finally {
+      encerrandoVoluntariamente = false;
+    }
+    return;
+  }
   await apagarRefresh();
 }
 
@@ -266,6 +404,9 @@ export interface Opcoes {
 export async function requisicao<T>(caminho: string, opcoes: Opcoes = {}): Promise<T> {
   // Também sem access em memória: a sessão pode ter aberto sem internet e ter refresh guardado.
   try {
+    if (DESKTOP) {
+      return await requisicaoDesktop<T>(caminho, opcoes);
+    }
     const resposta = await comRenovacao(() => enviar(caminho, opcoes), {
       deveRenovar: async (r) => {
         if (r.status !== 401 || opcoes.semRenovar) {
@@ -322,7 +463,7 @@ interface GerenteDeTravas {
  * um só processo) segue direto.
  */
 function entreAbas<T>(tarefa: () => Promise<T>): Promise<T> {
-  const travas = WEB && typeof navigator !== 'undefined' ? (navigator as { locks?: GerenteDeTravas }).locks : undefined;
+  const travas = WEB_NAVEGADOR && typeof navigator !== 'undefined' ? (navigator as { locks?: GerenteDeTravas }).locks : undefined;
   return travas ? travas.request(NOME_TRAVA_RENOVACAO, tarefa) : tarefa();
 }
 
@@ -337,8 +478,11 @@ export function renovarSessao(): Promise<LoginResponse | null> {
 }
 
 async function fazerRefresh(): Promise<LoginResponse | null> {
+  if (DESKTOP) {
+    return fazerRefreshDesktop();
+  }
   let corpo: unknown;
-  if (WEB) {
+  if (WEB_NAVEGADOR) {
     await garantirXsrf();
   } else {
     const refresh = await lerRefresh();
@@ -373,6 +517,196 @@ async function fazerRefresh(): Promise<LoginResponse | null> {
   }
   await guardarSessao(sessao);
   return sessao;
+}
+
+async function fazerRefreshDesktop(): Promise<LoginResponse | null> {
+  try {
+    const resultado = await invocarComandoDesktop<RespostaRenovacaoDesktop>('sessao_renovar', {
+      usuarioEsperado,
+    });
+    if (resultado.situacao === 'renovada') {
+      return resultado.sessao;
+    }
+    if (resultado.situacao === 'troca_de_usuario') {
+      recusaPorTroca = true;
+      geracaoDaSessao += 1;
+      accessToken = null;
+      return null;
+    }
+    if (resultado.situacao === 'sem_conexao') {
+      throw new ErroApi(0, resultado.codigo, resultado.mensagem);
+    }
+    accessToken = null;
+    return null;
+  } catch (erro) {
+    if (erro instanceof ErroApi) {
+      throw erro;
+    }
+    if (erro instanceof ErroPonteDesktop) {
+      throw new ErroApi(0, erro.codigo, erro.mensagem);
+    }
+    throw new ErroApi(0, 'SEM_CONEXAO', MENSAGEM_SEM_CONEXAO);
+  }
+}
+
+function bytesParaBase64(bytes: Uint8Array): string {
+  let binario = '';
+  const tamanhoBloco = 0x8000;
+  for (let i = 0; i < bytes.length; i += tamanhoBloco) {
+    binario += String.fromCharCode(...bytes.subarray(i, i + tamanhoBloco));
+  }
+  if (typeof btoa === 'function') {
+    return btoa(binario);
+  }
+  return Buffer.from(bytes).toString('base64');
+}
+
+function base64ParaBlob(base64: string, tipo: string): Blob {
+  let bytes: Uint8Array;
+  if (typeof atob === 'function') {
+    const decodificado = atob(base64);
+    bytes = new Uint8Array(decodificado.length);
+    for (let i = 0; i < decodificado.length; i += 1) {
+      bytes[i] = decodificado.charCodeAt(i);
+    }
+  } else {
+    bytes = new Uint8Array(Buffer.from(base64, 'base64'));
+  }
+  const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+  return new Blob([buffer], { type: tipo });
+}
+
+async function serializarCorpoDesktop(opcoes: Opcoes): Promise<{
+  corpoJson?: unknown;
+  corpoTexto?: string;
+  corpoBase64?: string;
+  corpoMultipart?: ParteMultipartDesktop[];
+  tipoConteudo?: string;
+}> {
+  if (opcoes.corpoBruto !== undefined) {
+    const bruto = opcoes.corpoBruto;
+    if (typeof FormData !== 'undefined' && bruto instanceof FormData) {
+      const partes: ParteMultipartDesktop[] = [];
+      for (const [nome, valor] of bruto.entries()) {
+        if (typeof valor === 'string') {
+          partes.push({ nome, valorTexto: valor });
+        } else if (typeof Blob !== 'undefined' && valor instanceof Blob) {
+          const arrayBuffer = await valor.arrayBuffer();
+          const nomeArquivo =
+            'name' in valor && typeof valor.name === 'string' && valor.name.length > 0
+              ? valor.name
+              : 'arquivo';
+          partes.push({
+            nome,
+            arquivoBase64: bytesParaBase64(new Uint8Array(arrayBuffer)),
+            nomeArquivo,
+            tipoConteudo: valor.type || undefined,
+          });
+        }
+      }
+      return { corpoMultipart: partes };
+    }
+    if (typeof bruto === 'string') {
+      return { corpoTexto: bruto, tipoConteudo: opcoes.tipoConteudo };
+    }
+    if (typeof Blob !== 'undefined' && bruto instanceof Blob) {
+      const arrayBuffer = await bruto.arrayBuffer();
+      return {
+        corpoBase64: bytesParaBase64(new Uint8Array(arrayBuffer)),
+        tipoConteudo: opcoes.tipoConteudo ?? (bruto.type || undefined),
+      };
+    }
+    if (bruto instanceof ArrayBuffer) {
+      return {
+        corpoBase64: bytesParaBase64(new Uint8Array(bruto)),
+        tipoConteudo: opcoes.tipoConteudo,
+      };
+    }
+    if (ArrayBuffer.isView(bruto)) {
+      return {
+        corpoBase64: bytesParaBase64(new Uint8Array(bruto.buffer, bruto.byteOffset, bruto.byteLength)),
+        tipoConteudo: opcoes.tipoConteudo,
+      };
+    }
+  }
+  if (opcoes.corpo !== undefined) {
+    return { corpoJson: opcoes.corpo };
+  }
+  return {};
+}
+
+async function requisicaoDesktop<T>(caminho: string, opcoes: Opcoes): Promise<T> {
+  const metodo = opcoes.metodo ?? 'GET';
+  if (caminho === '/auth/logout' && metodo === 'POST') {
+    await sair('sair');
+    return undefined as T;
+  }
+
+  const aceita = opcoes.binario
+    ? `${opcoes.aceita ?? 'image/jpeg, application/zip'}, application/json`
+    : opcoes.aceita
+      ? `${opcoes.aceita}, application/json`
+      : 'application/json';
+  const corpo = await serializarCorpoDesktop(opcoes);
+
+  let resposta: RespostaApiDesktop;
+  try {
+    resposta = await invocarComandoDesktop<RespostaApiDesktop>('sessao_requisicao_api', {
+      entrada: {
+        caminho,
+        metodo,
+        ...corpo,
+        aceita,
+        semRenovar: opcoes.semRenovar ?? false,
+        binario: opcoes.binario ?? false,
+        semCache: opcoes.semCache ?? false,
+        limiteMs: opcoes.limiteMs ?? TIMEOUT_MS,
+        usuarioEsperado,
+      },
+    });
+  } catch (erro) {
+    if (erro instanceof ErroPonteDesktop) {
+      if (erro.codigo === 'URL_API_NAO_PERMITIDA' || erro.codigo === 'CONFIGURACAO_INVALIDA') {
+        throw new ErroApi(400, erro.codigo, erro.mensagem);
+      }
+      throw new ErroApi(0, erro.codigo, erro.mensagem);
+    }
+    throw new ErroApi(0, 'SEM_CONEXAO', MENSAGEM_SEM_CONEXAO);
+  }
+
+  if (resposta.status === 0) {
+    throw new ErroApi(
+      0,
+      resposta.erroRedeCodigo ?? 'SEM_CONEXAO',
+      resposta.erroRedeMensagem ?? MENSAGEM_SEM_CONEXAO,
+    );
+  }
+
+  if (resposta.ok) {
+    if (resposta.status === 204) {
+      return undefined as T;
+    }
+    if (opcoes.binario) {
+      return base64ParaBlob(
+        resposta.corpoBase64 ?? '',
+        resposta.contentType ?? 'application/octet-stream',
+      ) as T;
+    }
+    if (resposta.corpoJson !== undefined) {
+      return resposta.corpoJson as T;
+    }
+    return (resposta.corpoTexto ?? '') as T;
+  }
+
+  if (resposta.sessaoEncerrada) {
+    if (resposta.trocaDeUsuario) {
+      recusaPorTroca = true;
+    }
+    accessToken = null;
+    aoEncerrarSessao?.();
+  }
+
+  throw erroApiDaResposta(resposta.status, resposta.corpoJson);
 }
 
 /** O cookie XSRF é de sessão do navegador: depois de fechar e abrir, pede um novo antes do refresh. */
@@ -437,7 +771,7 @@ function esperarAntesDe(tentativas: number, inicio: number): Promise<void> {
 
 /** O aparelho diz que está sem rede (web: `navigator.onLine`; nativo: NetInfo). Na dúvida (NetInfo falhou), sem rede. */
 async function semRede(): Promise<boolean> {
-  if (WEB) return typeof navigator !== 'undefined' && navigator.onLine === false;
+  if (WEB_NAVEGADOR) return typeof navigator !== 'undefined' && navigator.onLine === false;
   try {
     // require sob demanda: o NetInfo exige o módulo nativo ao carregar, e o cliente é importado por quase todo teste do Jest.
     // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -456,7 +790,7 @@ async function enviarUmaVez(caminho: string, opcoes: Opcoes, body: BodyInit | un
     // Imagem: o erro continua vindo em JSON, então o servidor precisa aceitar os dois tipos.
     Accept: opcoes.binario ? `${opcoes.aceita ?? 'image/jpeg, application/zip'}, application/json` : opcoes.aceita ? `${opcoes.aceita}, application/json` : 'application/json',
     ...opcoes.cabecalhos,
-    'X-Treinos-Cliente': WEB ? 'web' : 'nativo',
+    'X-Treinos-Cliente': WEB_NAVEGADOR ? 'web' : 'nativo',
   };
   if (opcoes.corpoBruto !== undefined) {
     if (opcoes.tipoConteudo) {
@@ -478,7 +812,7 @@ async function enviarUmaVez(caminho: string, opcoes: Opcoes, body: BodyInit | un
       method: opcoes.metodo ?? 'GET',
       headers,
       body,
-      credentials: WEB && daApi ? 'include' : 'omit',
+      credentials: WEB_NAVEGADOR && daApi ? 'include' : 'omit',
       ...(opcoes.semCache ? { cache: 'no-store' as const } : {}),
       signal: controle.signal,
     });
@@ -531,5 +865,5 @@ async function lerCorpo(resposta: Response): Promise<unknown> {
 }
 
 function cookieXsrf(): string | null {
-  return WEB && typeof document !== 'undefined' ? lerCookieDoTexto(document.cookie, COOKIE_XSRF) : null;
+  return WEB_NAVEGADOR && typeof document !== 'undefined' ? lerCookieDoTexto(document.cookie, COOKIE_XSRF) : null;
 }

@@ -1,3 +1,4 @@
+import { ehDesktop } from '../plataforma/ambiente';
 import type { Documento } from './html';
 
 const ID = 'treinos-impressao';
@@ -21,7 +22,7 @@ export async function imprimir(d: Documento): Promise<void> {
 @media print {
   html, body { background: #fff !important; color: #000 !important; color-scheme: light !important; }
   body > *:not(#${ID}) { display: none !important; }
-  #${ID} { display: block; }
+  #${ID} { display: block; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }`;
   const conteudo = document.createElement('div');
   conteudo.className = 'doc';
@@ -40,10 +41,20 @@ export async function imprimir(d: Documento): Promise<void> {
   // Registrada antes de esperar as imagens: uma segunda chamada (duplo clique) já enxerga esta e a desfaz primeiro.
   limparAnterior = limpar;
   window.addEventListener('afterprint', limpar);
-  await esperarImagens(conteudo);
-  // Se outra impressão começou durante a espera, esta já foi desfeita: não imprime um bloco que não existe mais.
-  if (limparAnterior !== limpar) return;
-  window.print();
+  let houveErro = false;
+  try {
+    await esperarImagens(conteudo);
+    // Se outra impressão começou durante a espera, esta já foi desfeita: não imprime um bloco que não existe mais.
+    if (limparAnterior !== limpar) return;
+    window.print();
+  } catch {
+    // Falha ou cancelamento no diálogo de impressão (ex.: WebView2/WKWebView) nunca deve travar o editor.
+    houveErro = true;
+  } finally {
+    if (ehDesktop() || houveErro) {
+      limpar();
+    }
+  }
 }
 
 /**

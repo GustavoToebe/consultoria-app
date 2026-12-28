@@ -40,6 +40,8 @@ import { destinosDoMover, moverParaOutraSessao } from '../../dominio/moverParaOu
 import type { AbaDaOrigem } from '../../dominio/trazerPronto';
 import { moverPara, reordenarPorPassos } from '../../dominio/reordenar';
 import { validarTreino } from '../../dominio/validacaoDoTreino';
+import { PaineisRedimensionaveis } from '../../desktop/PaineisRedimensionaveis';
+import { ehDesktop } from '../../plataforma/ambiente';
 import { resumoDoTreino } from '../../dominio/volumeDoTreino';
 import { rotuloDaMudancaNoTreino } from '../../dominio/rotuloDaMudanca';
 import { adicionarSemana } from '../../dominio/adicionarSemana';
@@ -845,6 +847,23 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
                 abrirFolha={pedidoDeFolha}
                 aoConsumirPedido={() => setPedidoDeFolha(null)}
                 resumo={resumo} semTrabalho={semTrabalho} pontos={pontos} aoAbrirPonto={aoAbrirPonto} aoAdicionarNaBiblioteca={adicionarDaSessao}
+              />
+            ) : duas && ehDesktop() ? (
+              <PaineisRedimensionaveis
+                chavePersistencia="editor-treino"
+                rotuloEsquerdo="Exercícios"
+                rotuloDireito="Resumo da sessão"
+                esquerdo={
+                  <ListaDeExercicios adicionar={adicionar} total={sessaoAtual.exercicios.length} leitura={!!leitura}>
+                    {itens}
+                  </ListaDeExercicios>
+                }
+                principal={<InspetorDoExercicio props={noInspetor} grupo={grupoNoInspetor} />}
+                direito={
+                  tres ? (
+                    <ResumoDaSessao resumo={resumo} config={config} pontos={pontos} aoAbrirPonto={aoAbrirPonto} aoAdicionarNaBiblioteca={adicionarDaSessao} />
+                  ) : undefined
+                }
               />
             ) : duas ? (
               // Lista (mestre) com largura fixa à esquerda; o inspetor (detalhe) do escolhido no meio; a partir de 1600 px, o resumo fixo ao lado.

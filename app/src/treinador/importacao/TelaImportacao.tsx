@@ -21,6 +21,9 @@ import {
 } from '../../dominio/filtrosDaImportacao';
 import { dataHoraParaTela } from '../../dominio/formatos';
 import { CAMINHO_PLANILHA_COMPLETA, DESTINO_PLANILHA_COMPLETA, ROTULO_PLANILHA_COMPLETA } from '../../dominio/planilhaCompleta';
+import { ZonaSoltarArquivos, type ArquivoPendenteImportacao } from '../../desktop/ZonaSoltarArquivos';
+import { ehDesktop } from '../../plataforma/ambiente';
+import { converterItemDesktopParaArquivoEscolhido } from './converterArquivoDesktop';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, LARGURA_FOLHA_LARGA, LARGURA_MAXIMA, RAIO, espaco, fontes } from '../../tema/tokens';
@@ -963,8 +966,11 @@ function CelulaDaPlanilha({ largura, linha, coluna, valor, ajustada, cortada, er
 export function ZonaDeArquivo({ arquivo, aoEscolher, erro, tamanho: porte }: {
   arquivo: ArquivoEscolhido | null; aoEscolher: (arquivo: ArquivoEscolhido) => void; erro?: string | null; tamanho?: 'grande';
 }) {
+  const { cores } = useTema();
   const grande = porte === 'grande';
   const idDaEntrada = `arquivo-da-planilha-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const [convertendoDesktop, setConvertendoDesktop] = useState(false);
+  const [erroDesktop, setErroDesktop] = useState<string | null>(null);
   const escolherNativo = () => {
     DocumentPicker.getDocumentAsync({ type: ['text/csv', 'text/comma-separated-values', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', '*/*'], copyToCacheDirectory: true }).then((r) => {
       if (r.canceled || !r.assets[0]) return;
@@ -979,6 +985,37 @@ export function ZonaDeArquivo({ arquivo, aoEscolher, erro, tamanho: porte }: {
     (globalThis as { document?: { getElementById: (id: string) => { click: () => void } | null } }).document?.getElementById(idDaEntrada)?.click();
   };
   const problema = arquivo ? motivoDoArquivo(arquivo.nome) ?? erro : null;
+  if (ehDesktop() && (!arquivo || problema)) {
+    const confirmarDesktop = async (itens: ArquivoPendenteImportacao[]) => {
+      const primeiro = itens[0];
+      if (!primeiro || convertendoDesktop) return;
+      setErroDesktop(null);
+      setConvertendoDesktop(true);
+      try {
+        const escolhido = await converterItemDesktopParaArquivoEscolhido(primeiro);
+        aoEscolher(escolhido);
+      } catch {
+        setErroDesktop('Não foi possível ler o arquivo selecionado. Tente novamente.');
+      } finally {
+        setConvertendoDesktop(false);
+      }
+    };
+    return (
+      <View style={estilos.coluna}>
+        <ZonaSoltarArquivos
+          multiplos={false}
+          filtros={[{ nome: 'Planilhas', extensoes: ['xlsx', 'csv'] }]}
+          titulo="Arraste a planilha aqui"
+          descricao="XLSX ou CSV · até 900 KB. O arquivo só é enviado após sua confirmação."
+          rotuloConfirmar="Usar este arquivo"
+          carregando={convertendoDesktop}
+          aoConfirmar={confirmarDesktop}
+        />
+        {erroDesktop ? <Texto cor={cores.perigo} accessibilityLiveRegion="polite">{erroDesktop}</Texto> : null}
+        {arquivo && problema ? <Texto cor={cores.perigo} accessibilityLiveRegion="polite">{`${arquivo.nome}: ${problema}`}</Texto> : null}
+      </View>
+    );
+  }
   return (
     <>
       {arquivo && !problema ? <CartaoDoArquivo arquivo={arquivo} semMoldura={grande} aoTrocar={escolher} aoSoltar={receber} /> : (

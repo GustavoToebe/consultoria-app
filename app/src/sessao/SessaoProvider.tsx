@@ -38,6 +38,19 @@ import { recebePushDeAtencao } from '../treinador/push/regraDoPushDoTreinador';
 import { limparDadosDoAluno } from '../offline/limparDadosDoAluno';
 import { encerrarLembretesDeCompromisso } from '../aluno/compromissos/lembretes';
 import { apagarArquivosTemporarios } from '../offline/arquivosTemporarios';
+import {
+  abrirBancoContaDesktop,
+  fecharBancoContaDesktop,
+  registrarAutorizacaoOnlineDesktop,
+  verificarDesbloqueioOfflineDesktop,
+} from '../offline/repositorioDesktop';
+import { ehDesktop } from '../plataforma/ambiente';
+import {
+  invocarComandoDesktop,
+  type AmbienteExecucaoDesktop,
+  type InfoAmbienteDesktop,
+} from '../plataforma/ponteDesktop';
+import { cacheImagensDesktop } from '../desktop/cacheImagensDesktop';
 import { limparLogosEmMemoria } from '../pdf/logoEmMemoria';
 import { lerRefresh } from './armazenamentoSeguro';
 
@@ -198,6 +211,80 @@ interface ValorSessao {
 }
 
 const CHAVE_PERFIL = 'treinos:perfil';
+/** Mesma chave persistida por `TelaSobreEDiagnostico` para o modo computador compartilhado no desktop. */
+const CHAVE_COMPUTADOR_COMPARTILHADO = 'overtraining:desktop:computador_compartilhado';
+
+async function lerComputadorCompartilhadoDesktop(): Promise<boolean> {
+  try {
+    return (await AsyncStorage.getItem(CHAVE_COMPUTADOR_COMPARTILHADO)) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+async function resolverAmbienteDesktop(): Promise<AmbienteExecucaoDesktop> {
+  try {
+    const info = await invocarComandoDesktop<InfoAmbienteDesktop>('obter_info_ambiente');
+    if (info?.ambiente === 'producao' || info?.ambiente === 'piloto' || info?.ambiente === 'dev') {
+      return info.ambiente;
+    }
+  } catch {
+    // Fallback seguro quando o comando de info de ambiente não está disponível.
+  }
+  return 'producao';
+}
+
+/**
+ * Abre o SQLite isolado da conta no Overtraining Desktop e, quando validado online,
+ * renova o marcador de autorização online (janela de desbloqueio offline de 8h).
+ * Fora do desktop (`!ehDesktop()`), é no-op completo.
+ */
+async function abrirBancoDesktopParaPerfil(
+  alvo: Perfil,
+  opcoes: { validadoOnline: boolean },
+): Promise<void> {
+  if (!ehDesktop()) return;
+  const usuarioId = alvo.usuario?.id?.trim();
+  if (!usuarioId) return;
+  const consultoriaId = alvo.marca?.id?.trim() || usuarioId;
+  try {
+    const [ambiente, computadorCompartilhado] = await Promise.all([
+      resolverAmbienteDesktop(),
+      lerComputadorCompartilhadoDesktop(),
+    ]);
+    await abrirBancoContaDesktop({
+      ambiente,
+      consultoriaId,
+      usuarioId,
+      computadorCompartilhado,
+    });
+    if (opcoes.validadoOnline) {
+      await registrarAutorizacaoOnlineDesktop();
+    }
+  } catch {
+    // Falha ao abrir o banco local não impede a interface de exibir o estado da sessão.
+  }
+}
+
+/**
+ * Fecha o banco SQLite da conta ativa no desktop.
+ * Apaga arquivos + chave do cofre em revogação, exclusão de conta ou computador compartilhado.
+ * Fora do desktop (`!ehDesktop()`), é no-op completo.
+ */
+async function fecharBancoDesktopAoEncerrar(
+  motivo: MotivoDoEncerramento,
+  forcarLimpezaArquivos = false,
+): Promise<void> {
+  if (!ehDesktop()) return;
+  try {
+    const computadorCompartilhado = await lerComputadorCompartilhadoDesktop();
+    const limparArquivos =
+      forcarLimpezaArquivos || motivo === 'recusada' || computadorCompartilhado;
+    await fecharBancoContaDesktop(limparArquivos);
+  } catch {
+    // Ignora falha ao fechar caso o banco não estivesse aberto.
+  }
+}
 
 /** Grava o perfil para abrir offline; a sessão de suporte da Central nunca fica no aparelho (sem renovação, morre ao recarregar). */
 function salvarPerfil(perfil: Perfil): Promise<void> {
@@ -278,6 +365,9 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
     const eu=await rotas.eu();
     const agora=perfilAtual.current;
     if(agora !== atual || agora.usuario.id!==eu.usuario.id) return;
+    if (ehDesktop()) {
+      void registrarAutorizacaoOnlineDesktop().catch(() => undefined);
+    }
     setPrazoTeste(ancorarPrazoTeste(eu.prazoTeste));
     const novo=perfilAtualizado(agora,perfilDoEu(eu));
     if(!novo) return;
@@ -292,12 +382,16 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
   const abrir = useCallback(async (resposta: LoginResponse) => {
     await guardarSessao(resposta);
     const eu = await rotas.eu();
+    if (perfilAtual.current && perfilAtual.current.usuario.id !== eu.usuario.id) {
+      cacheImagensDesktop.limparTudo();
+    }
     const novo: Perfil = perfilDoEu(eu);
     setPrazoTeste(ancorarPrazoTeste(eu.prazoTeste));
     perfilAtual.current=novo;
     recarga().marcar();
     definirUsuarioDaSessao(eu.usuario.id);
     definirSessaoSemRenovacao(!!eu.suporte);
+    await abrirBancoDesktopParaPerfil(novo, { validadoOnline: true });
     setPerfil(novo);
     setOffline(false);
     setSituacao('autenticado');
@@ -318,7 +412,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
   // está sendo encerrada como `recusada` e a pessoa pede "Sair", este segundo pedido roda depois, para apagar também a
   // fila que a recusa preservou.
   const encerrando = useRef<{ motivo: MotivoDoEncerramento; usuarioId: string | undefined; execucao: Promise<void> } | null>(null);
-  const iniciarEncerramento = useCallback((motivo: MotivoDoEncerramento, usuarioId: string | undefined): Promise<void> => {
+  const iniciarEncerramento = useCallback((motivo: MotivoDoEncerramento, usuarioId: string | undefined, forcarLimpezaDesktop = false): Promise<void> => {
     const execucao = (async () => {
       // `AlunoProvider` fora da árvore (acesso pausado, termos por aceitar): ninguém registrou a limpeza nem avisou da fila não
       // enviada, então sai tudo menos ela, como na sessão recusada.
@@ -338,8 +432,10 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
         // PDFs e exportação LGPD gravados para o compartilhar: nada de dado de aluno sobrando no cache.
         try { apagarArquivosTemporarios(); } catch { /* sem a pasta, nada a apagar */ }
       } finally {
+        await fecharBancoDesktopAoEncerrar(motivo, forcarLimpezaDesktop);
         // Mesmo se apagar falhar, a pessoa sai: manter a tela aberta com a sessão morta é pior.
         limparLogosEmMemoria();
+        cacheImagensDesktop.limparTudo();
         definirUsuarioDaSessao(null);
         perfilAtual.current = null;
         setPerfil(null);
@@ -354,11 +450,11 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
     return execucao;
   }, []);
   const encerrarLocal = useCallback(
-    (motivo: MotivoDoEncerramento): Promise<void> => {
+    (motivo: MotivoDoEncerramento, forcarLimpezaDesktop = false): Promise<void> => {
       const andamento = encerrando.current;
-      if (!andamento) return iniciarEncerramento(motivo, perfilAtual.current?.usuario.id);
+      if (!andamento) return iniciarEncerramento(motivo, perfilAtual.current?.usuario.id, forcarLimpezaDesktop);
       if (motivo === 'sair' && andamento.motivo === 'recusada') {
-        return andamento.execucao.then(() => iniciarEncerramento('sair', andamento.usuarioId));
+        return andamento.execucao.then(() => iniciarEncerramento('sair', andamento.usuarioId, forcarLimpezaDesktop));
       }
       return andamento.execucao;
     },
@@ -389,6 +485,10 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
           const dono = donoDoPerfilSalvo(salvo);
           if (dono?.papel === 'ALUNO') await limparDadosDoAluno(dono.id, 'recusada').catch(() => undefined);
           else if (dono?.papel === 'TREINADOR') await encerrarLembretesDeCompromisso(dono.id).catch(() => undefined);
+          if (ehDesktop() && salvo) {
+            await fecharBancoDesktopAoEncerrar('recusada', true);
+            cacheImagensDesktop.limparTudo();
+          }
           if (!ativo) return;
           setSituacao('anonimo');
         }
@@ -398,6 +498,23 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
         if (erro instanceof ErroApi && erro.semConexao && salvo) {
           const offlinePerfil = JSON.parse(salvo) as Perfil;
           definirUsuarioDaSessao(offlinePerfil.usuario?.id ?? null);
+          await abrirBancoDesktopParaPerfil(offlinePerfil, { validadoOnline: false });
+          if (ehDesktop()) {
+            const resultadoDesbloqueio = await verificarDesbloqueioOfflineDesktop().catch(() => ({
+              permitido: false,
+            }));
+            if (!ativo) return;
+            if (!resultadoDesbloqueio.permitido) {
+              await fecharBancoContaDesktop(false).catch(() => undefined);
+              definirUsuarioDaSessao(null);
+              perfilAtual.current = null;
+              setPerfil(null);
+              setOffline(false);
+              setSituacao('anonimo');
+              return;
+            }
+          }
+          if (!ativo) return;
           setPerfil(offlinePerfil);
           setOffline(true);
           setSituacao('autenticado');
@@ -686,7 +803,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       desativarMfa: async (senha, codigo) => abrir(await rotas.mfaDesativar(senha, codigo)),
       excluirConta: async (credencial, confirmacao) => {
         await rotas.excluirMinhaConta(credencial, confirmacao);
-        await encerrarLocal('sair');
+        await encerrarLocal('sair', true);
       },
       atualizarMarca,
       suporte: perfil?.suporte ?? null,

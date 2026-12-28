@@ -252,6 +252,11 @@ export function useTema(): ValorTema {
   return valor;
 }
 
+/** Variante segura para componentes que podem montar antes do `TemaProvider` (ex.: carregamento inicial ou ErrorBoundary). */
+export function useTemaOpcional(): ValorTema | null {
+  return useContext(Contexto);
+}
+
 async function lerPreferencias(usuarioId: string): Promise<Preferencias> {
   const atual = await AsyncStorage.getItem(chaveDasPreferencias(usuarioId));
   return atual === null ? { ...PREFERENCIAS_PADRAO } : normalizarPreferencias(atual);

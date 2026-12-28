@@ -3,7 +3,7 @@ import { useSessao } from '../../../sessao/SessaoProvider';
 import { preCarregarResumoDaFicha } from '../../../treinador/preCarregarDaFicha';
 import { EntradaEmCascata, usePrimeiraLista } from '../../../ui/EntradaEmCascata';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ClipboardPaste, Pencil, Plus } from 'lucide-react-native';
+import { ClipboardPaste, ExternalLink, Pencil, Plus } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
@@ -25,6 +25,8 @@ import {
 import { motivoVisivel } from '../../../dominio/acessoAoApp';
 import { selosDeExcecaoDoAluno } from '../../../dominio/selosDaLinhaDeAluno';
 import { SELECAO_DE_ALUNOS, selecaoDepoisDosFiltros } from '../../../dominio/painelDeFiltros';
+import { abrirEmNovaJanela } from '../../../desktop/gerenciadorDeJanelas';
+import { ehDesktop } from '../../../plataforma/ambiente';
 import { useTema } from '../../../tema/TemaProvider';
 import { espaco, LARGURA_LISTA } from '../../../tema/tokens';
 import { ICONE_DO_SELO } from '../../../treinador/iconesDosSelos';
@@ -175,7 +177,7 @@ export default function Alunos() {
     const g = grupos[gi];
     return (
     <Cartao key={g.chave} style={estiloDoUltimo(ultimoDaColuna)} titulo={g.titulo} descricao={g.resumo} marcador={g.tom ? <Bolinha tom={g.tom} /> : undefined}>
-      <CabecalhoDasColunas colunas={colunas} marcar={selecionando} aoLado={!selecionando && podeEditar} />
+      <CabecalhoDasColunas colunas={colunas} marcar={selecionando} aoLado={!selecionando && (podeEditar || ehDesktop())} />
       <ListaDeLinhas emColunas>
         {g.itens.map((a, i) => (
           <EntradaEmCascata key={a.id} indice={inicios[gi] + i} animar={animar}>
@@ -356,6 +358,23 @@ function LinhaAluno({ aluno, colunas, responsavel, podeEditar, veRegistro, veFin
     veRegistro ? (aluno.ultimoRegistro ? `Último registro: ${ultimo.texto.toLowerCase()}` : ultimo.texto) : null,
     responsavel ? `Responsável: ${responsavel}` : null,
   ].filter(Boolean).join('. ');
+  const noDesktop = ehDesktop();
+  const acoesDaLinha = podeEditar || noDesktop ? (
+    <View style={estilos.acoesDaLinha}>
+      {noDesktop ? (
+        <IconeBotao
+          moldura
+          Icone={ExternalLink}
+          rotulo="Abrir ficha em nova janela"
+          aoTocar={() => void abrirEmNovaJanela({ rota: `/treinador/alunos/${aluno.id}`, titulo: 'ficha', tipo: 'auxiliar', recursoId: aluno.id })}
+        />
+      ) : null}
+      {podeEditar ? (
+        <IconeBotao moldura Icone={Pencil} rotulo={`Editar cadastro de ${aluno.nome}`}
+          aoTocar={() => router.push({ pathname: '/treinador/alunos/[id]', params: { id: aluno.id, editar: '1' } })} />
+      ) : null}
+    </View>
+  ) : undefined;
   return (
     <LinhaDaLista
       titulo={aluno.nome}
@@ -367,10 +386,7 @@ function LinhaAluno({ aluno, colunas, responsavel, podeEditar, veRegistro, veFin
       // Parou em cima: o cabeçalho e o Resumo da ficha já vêm para o cache da sessão (texto D, 15/12).
       aoPararEmCima={() => preCarregarResumoDaFicha(aluno.id, pode)}
       rotulo={rotulo}
-      aoLado={podeEditar ? (
-        <IconeBotao moldura Icone={Pencil} rotulo={`Editar cadastro de ${aluno.nome}`}
-          aoTocar={() => router.push({ pathname: '/treinador/alunos/[id]', params: { id: aluno.id, editar: '1' } })} />
-      ) : undefined}>
+      aoLado={acoesDaLinha}>
       {maisTags.sobreposicao}
     </LinhaDaLista>
   );
@@ -379,6 +395,7 @@ function LinhaAluno({ aluno, colunas, responsavel, podeEditar, veRegistro, veFin
 const estilos = StyleSheet.create({
   raiz: { flex: 1 },
   acoesDoTopo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1) },
+  acoesDaLinha: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },
   inicioDaCelula: { flexDirection: 'row' },
   paginacao: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1), flexWrap: 'wrap' },
 });

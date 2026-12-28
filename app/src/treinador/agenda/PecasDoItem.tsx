@@ -1,14 +1,16 @@
 import { router, type Href } from 'expo-router';
-import { AlignLeft, Bell, Cake, Check, Clock, Lock, MapPin, Repeat, UserCheck, UserCog, UsersRound, Video, type LucideIcon } from 'lucide-react-native';
+import { AlignLeft, Bell, Cake, Check, Clock, ExternalLink, Lock, MapPin, Repeat, UserCheck, UserCog, UsersRound, Video, type LucideIcon } from 'lucide-react-native';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
+import { abrirEmNovaJanela } from '../../desktop/gerenciadorDeJanelas';
 import { alunosAVista, fundoDoBloco, linhasDoItem, type LinhaDoItem, type TipoDaLinha } from '../../dominio/agendaItem';
 import { nomeDoCompromisso, nomesPorExtenso } from '../../dominio/agendaPresencial';
 import { caminhoAtualizacaoTreinador } from '../../dominio/atualizacao';
 import { centavosParaTela } from '../../dominio/formatos';
 import type { RetornoPendente } from '../../api/inscricoesTipos';
 import type { AtualizacaoDaLista } from '../../api/tipos';
+import { ehDesktop } from '../../plataforma/ambiente';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { abrirLinkExterno } from '../../ui/abrirLinkExterno';
@@ -151,7 +153,19 @@ export function BotaoDeEntrar({ link }: { link: string }) {
 export function LinkDaFicha({ alunoId, nome }: { alunoId: string; nome?: string | null }) {
   const { pode } = useSessao();
   if (!pode('ALUNO_LER')) return null;
-  return <LinkTexto texto={nome ? `Abrir ficha de ${nome}` : 'Abrir ficha'} href={`/treinador/alunos/${alunoId}` as Href} />;
+  const link = <LinkTexto texto={nome ? `Abrir ficha de ${nome}` : 'Abrir ficha'} href={`/treinador/alunos/${alunoId}` as Href} />;
+  if (!ehDesktop()) return link;
+  return (
+    <View style={estilos.linkDaFichaDesktop}>
+      {link}
+      <Botao
+        rotulo="Abrir em nova janela"
+        tipo="fantasma"
+        Icone={ExternalLink}
+        aoTocar={() => void abrirEmNovaJanela({ rota: `/treinador/alunos/${alunoId}`, titulo: 'ficha', tipo: 'auxiliar', recursoId: alunoId })}
+      />
+    </View>
+  );
 }
 
 /** "Abrir ficha" como botão secundário (balão do aluno e do aniversário); navega como o `LinkTexto`, com a guarda de saída. */
@@ -257,5 +271,6 @@ const estilos = StyleSheet.create({
   alunos: { gap: espaco(1) },
   aluno: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
   escopo: { gap: espaco(1) },
+  linkDaFichaDesktop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1) },
   confirmacao: { gap: espaco(1.5), padding: espaco(2), borderRadius: RAIO },
 });

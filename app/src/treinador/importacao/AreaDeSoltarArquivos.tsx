@@ -1,9 +1,11 @@
 import { FileText, FileUp, Images } from 'lucide-react-native';
-import { useRef, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { ZonaSoltarArquivos, type ArquivoPendenteImportacao } from '../../desktop/ZonaSoltarArquivos';
 import { DICA_DO_LOTE, FORMATOS_DA_IMPORTACAO, FORMATOS_DA_IMPORTACAO_COM_IMAGEM, LIMITES_DA_IMPORTACAO } from '../../dominio/importacaoAssistida';
 import { MENSAGEM_FORA_DO_TESTE } from '../../dominio/recursoForaDoTeste';
+import { ehDesktop } from '../../plataforma/ambiente';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, RAIO } from '../../tema/tokens';
 import { AreaDeEnvio, type ErroDoEnvio } from '../../ui/AreaDeEnvio';
@@ -11,6 +13,7 @@ import { Botao } from '../../ui/Botao';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { Texto } from '../../ui/Texto';
 import { useSoltarArquivos } from '../../ui/useSoltarArquivos';
+import { converterItensDesktopParaFiles } from './converterArquivoDesktop';
 
 interface Escolhido { nome: string; tamanho: string | null; situacao: string; aoRemover: () => void }
 
@@ -46,8 +49,67 @@ export function AreaDeSoltarArquivos({ aoEscolher, aoSoltar, aoColar, colando = 
   escolhido?: Escolhido;
   erros?: readonly ErroDoEnvio[];
 }) {
+  const { cores } = useTema();
+  const [convertendoDesktop, setConvertendoDesktop] = useState(false);
+  const [erroDesktop, setErroDesktop] = useState<string | null>(null);
+  const filtrosDesktop = useMemo(
+    () => [
+      {
+        nome: comImagem ? 'Documentos, planilhas e imagens' : 'Documentos e planilhas',
+        extensoes: comImagem
+          ? ['pdf', 'xlsx', 'csv', 'txt', 'docx', 'jpg', 'jpeg', 'png']
+          : ['pdf', 'xlsx', 'csv', 'txt', 'docx'],
+      },
+    ],
+    [comImagem],
+  );
   if (escolhido) return <ArquivoDaVez {...escolhido} aoEscolher={aoEscolher} aoSoltar={aoSoltar} enviando={enviando} travada={ocupado || bloqueada} />;
   const motivo = bloqueada ? MENSAGEM_FORA_DO_TESTE : espera ?? 'Aguarde a ação em andamento terminar.';
+  if (ehDesktop() && !bloqueada) {
+    const confirmarDesktop = async (itens: ArquivoPendenteImportacao[]) => {
+      if (ocupado || convertendoDesktop) return;
+      setErroDesktop(null);
+      setConvertendoDesktop(true);
+      try {
+        const arquivos = await converterItensDesktopParaFiles(itens);
+        if (arquivos.length > 0) {
+          aoSoltar(umSo ? [arquivos[0]] : arquivos);
+        }
+      } catch {
+        setErroDesktop('Não foi possível ler os arquivos selecionados. Tente novamente.');
+      } finally {
+        setConvertendoDesktop(false);
+      }
+    };
+    const formatosTexto = umSo?.formatos ?? (comImagem ? FORMATOS_DA_IMPORTACAO_COM_IMAGEM : FORMATOS_DA_IMPORTACAO);
+    const limiteTexto = umSo?.limite ?? LIMITES_DA_IMPORTACAO;
+    return (
+      <View testID="area-de-soltar" style={estilos.desktopContainer}>
+        <ZonaSoltarArquivos
+          multiplos={!umSo}
+          filtros={filtrosDesktop}
+          titulo={umSo ? 'Arraste o arquivo aqui' : 'Arraste os arquivos aqui'}
+          descricao={`${formatosTexto} · ${limiteTexto}`}
+          rotuloConfirmar={umSo ? 'Enviar arquivo' : 'Enviar arquivos'}
+          carregando={enviando || convertendoDesktop}
+          desabilitado={ocupado && !enviando}
+          aoConfirmar={confirmarDesktop}
+        />
+        {erroDesktop ? (
+          <Texto variante="pequeno" cor={cores.perigo} accessibilityLiveRegion="polite" style={estilos.centro}>
+            {erroDesktop}
+          </Texto>
+        ) : null}
+        {aoColar ? (
+          <LinhaDeAcoes style={estilos.botoes}>
+            <Botao rotulo={colando ? 'Fechar o texto' : 'Colar texto'} tipo="secundario" Icone={FileText} aoTocar={aoColar} />
+          </LinhaDeAcoes>
+        ) : null}
+        {aviso}
+        {umSo ? null : <Texto variante="pequeno" style={estilos.centro}>{comImagem ? DICA_DO_LOTE : 'PDF escaneado, sem texto selecionável, é sinalizado na leitura.'}</Texto>}
+      </View>
+    );
+  }
   return (
     <AreaDeEnvio testID="area-de-soltar" Icone={FileUp} varios={!umSo} oQue={umSo ? 'o arquivo' : 'os arquivos'} botao={umSo ? 'Escolher arquivo' : 'Escolher arquivos'}
       formatos={umSo?.formatos ?? (comImagem ? FORMATOS_DA_IMPORTACAO_COM_IMAGEM : FORMATOS_DA_IMPORTACAO)} limite={umSo?.limite ?? LIMITES_DA_IMPORTACAO}
@@ -94,6 +156,7 @@ const estilos = StyleSheet.create({
   },
   dados: { gap: espaco(0.25), maxWidth: '100%' },
   centro: { textAlign: 'center' },
+  desktopContainer: { gap: espaco(1.5) },
   // Empilhados no celular, os dois botões ficam no eixo da área, como o texto.
   botoes: { justifyContent: 'center' },
 });

@@ -4,18 +4,41 @@ import { ErroApi } from '../../api/cliente';
 import { publicarPlano, salvarRascunho, validarPlano, receita, salvarConteudoReceita } from '../../api/rotas';
 import type { CorpoDaLiberacao } from '../../api/liberacaoDePlano';
 import type { PlanoDetalhe, PlanoResumo, Problema, TipoPlano, VersaoResumo } from '../../api/tipos';
+import {
+  adquirirLockDeEdicao,
+  focarJanela,
+  liberarLockDeEdicao,
+  propagarAtualizacaoDeDados,
+} from '../../desktop/gerenciadorDeJanelas';
 import { destinoDoErro } from '../../dominio/liberacaoDePlano';
 import { detalheDoModelo } from '../../dominio/modelos';
 import { TEXTO_DO_CONFLITO_DO_PLANO, type ResultadoDoItem } from '../../dominio/editorDaPasta';
 import { dataDaTelaNaFaixa } from '../../dominio/datasValidas';
 import { dataDaTela, dataParaTela } from '../../dominio/formatos';
 import { desfazer as desfazerNoHistorico, historicoVazio, refazer as refazerNoHistorico, registrar, rotuloDoDesfazer, rotuloDoRefazer, type Historico } from '../../dominio/historicoDoEditor';
+import { lerRascunhoDesktop, salvarRascunhoDesktop } from '../../offline/repositorioDesktop';
+import { ehDesktop } from '../../plataforma/ambiente';
 import { textoDoErro } from '../../ui/erros';
 import { useGuardaDeSaida } from '../../ui/GuardaDeSaida';
 import { buscarPlanoNaSessao, guardarPlanoSalvo, planoNaSessao, revalidacaoEntra } from './cacheDosPlanos';
 import { chaveDoItem, gravarItem, lerItem, mudarItem, operacoesVivas, registrarVivo, useAlgumPendenteNaSessao } from './sessaoDaPasta';
 
 export type SituacaoRascunho = 'salvo' | 'pendente' | 'salvando' | 'erro' | 'conflito' | 'dataInvalida';
+
+const ATRASO_AUTOSAVE_DESKTOP_MS = 1200;
+
+function chaveRecursoPlano(tipo: TipoPlano, id: string, modelo: boolean): string {
+  return `${modelo ? 'modelo' : 'plano'}:${tipo}:${id}`;
+}
+
+export interface RascunhoLocalDesktop<C> {
+  titulo: string;
+  inicio: string;
+  fim: string;
+  conteudo: C;
+  versaoBase: number;
+  salvoEm: string;
+}
 
 interface Estado<C> {
   plano: PlanoResumo;
@@ -126,6 +149,13 @@ export function usePlanoEditor<C>(
   const [mensagemDeErro, setMensagemDeErro] = useState<string | null>(guardado?.falha ?? null);
   /** Quando o último salvamento desta tela terminou; nulo = ainda não salvou aqui. */
   const [salvoAs, setSalvoAs] = useState<Date | null>(guardado?.estado ? guardado.salvoAs : null);
+  /** Somente no desktop: outra janela já detém o lock exclusivo deste rascunho. */
+  const [bloqueioEstado, setBloqueioEstado] = useState<{ chave: string; janelaDona: string } | null>(null);
+  const chaveDesktop = id ? chaveRecursoPlano(tipo, id, modelo) : null;
+  const janelaDona = ehDesktop() && chaveDesktop && bloqueioEstado?.chave === chaveDesktop ? bloqueioEstado.janelaDona : null;
+  const bloqueadoPorJanela = janelaDona ? { janelaDona } : null;
+  /** Somente no desktop: rascunho local mais recente recuperado do SQLite criptografado. */
+  const [rascunhoLocal, setRascunhoLocal] = useState<RascunhoLocalDesktop<C> | null>(null);
 
   const atual = useRef<Estado<C> | null>(null);
   const versao = useRef(guardado?.estado ? guardado.versao : inicial?.plano.versao ?? 0);
@@ -142,6 +172,53 @@ export function usePlanoEditor<C>(
     normalizarAtual.current = normalizar;
     rotularAtual.current = rotular;
   });
+
+  // Desktop: lock exclusivo de edição por rascunho/modelo.
+  useEffect(() => {
+    if (!ehDesktop() || !chaveDesktop) return;
+    let ativo = true;
+    let adquirido = false;
+    void adquirirLockDeEdicao(chaveDesktop)
+      .then((res) => {
+        if (!ativo) {
+          if (res.adquirido) void liberarLockDeEdicao(chaveDesktop).catch(() => undefined);
+          return;
+        }
+        if (res.adquirido) {
+          adquirido = true;
+          setBloqueioEstado(null);
+        } else {
+          setBloqueioEstado({ chave: chaveDesktop, janelaDona: res.janelaDona });
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      ativo = false;
+      if (adquirido) {
+        void liberarLockDeEdicao(chaveDesktop).catch(() => undefined);
+      }
+    };
+  }, [chaveDesktop]);
+
+  // Desktop: verificar se há rascunho local recuperável no SQLite ao carregar.
+  useEffect(() => {
+    if (!ehDesktop() || !chaveDesktop || !estado) return;
+    let ativo = true;
+    void lerRascunhoDesktop(chaveDesktop)
+      .then((registro) => {
+        if (!ativo || !registro?.payloadJson) return;
+        const salvoLocal = JSON.parse(registro.payloadJson) as RascunhoLocalDesktop<C>;
+        if (salvoLocal.versaoBase === estado.plano.versao && salvoLocal.titulo) {
+          setRascunhoLocal(salvoLocal);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      ativo = false;
+    };
+    // Só verifica quando a versão base do plano carregado muda.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chaveDesktop, estado?.plano.versao]);
 
   const aplicarDetalhe = useCallback((d: PlanoDetalhe<unknown>) => {
     versao.current = d.plano.versao;
@@ -203,6 +280,11 @@ export function usePlanoEditor<C>(
           setEstado((s) => (s ? depoisDeSalvar(s, d, enviada, enviado) : s));
           if (atual.current) atual.current = { ...atual.current, salvoEm: enviada };
           if (!modelo) guardarPlanoSalvo(tipo, { plano: d.plano, versoes: d.versoes, rascunho: enviado.conteudo });
+          if (ehDesktop()) {
+            setRascunhoLocal(null);
+            const escopo = tipo === 'dieta' ? 'dieta' : 'treino';
+            void propagarAtualizacaoDeDados(escopo, id).catch(() => undefined);
+          }
           return true;
         },
         (erro: unknown) => {
@@ -225,6 +307,67 @@ export function usePlanoEditor<C>(
   // Nada é salvo sozinho: com alteração pendente, sair da tela pergunta antes ("Salvar e sair", "Sair sem salvar" ou
   // "Continuar editando"). Desfazer até o que o servidor tem não deixa nada pendente.
   const pendente = !!estado && estado.revisao !== estado.salvoEm && difereDoSalvo(estado);
+
+  // Desktop: autosave local criptografado (SQLite) com debounce quando há alterações não salvas.
+  useEffect(() => {
+    if (!ehDesktop() || !chaveDesktop || !id || !estado || !pendente || janelaDona) return;
+    const timer = setTimeout(() => {
+      const e = atual.current;
+      if (!e || !chaveDesktop || !id) return;
+      const payload: RascunhoLocalDesktop<C> = {
+        titulo: e.titulo,
+        inicio: e.inicio,
+        fim: e.fim,
+        conteudo: e.conteudo,
+        versaoBase: versao.current,
+        salvoEm: new Date().toISOString(),
+      };
+      void salvarRascunhoDesktop({
+        id: chaveDesktop,
+        tipo: modelo ? `modelo_${tipo}` : `plano_${tipo}`,
+        recursoId: id,
+        revisaoOriginal: String(versao.current),
+        payloadJson: JSON.stringify(payload),
+      }).catch(() => undefined);
+    }, ATRASO_AUTOSAVE_DESKTOP_MS);
+    return () => clearTimeout(timer);
+  }, [chaveDesktop, id, modelo, tipo, estado, pendente, janelaDona]);
+
+  // Desktop: informa a barra de abas se a tela atual tem alterações não salvas.
+  useEffect(() => {
+    if (!ehDesktop() || typeof window === 'undefined') return;
+    window.dispatchEvent(new CustomEvent('overtraining:aba-alteracoes', { detail: { suja: pendente } }));
+    return () => {
+      window.dispatchEvent(new CustomEvent('overtraining:aba-alteracoes', { detail: { suja: false } }));
+    };
+  }, [pendente]);
+
+  const focarJanelaEmEdicao = useCallback(() => {
+    if (janelaDona) {
+      void focarJanela(janelaDona).catch(() => undefined);
+    }
+  }, [janelaDona]);
+
+  const restaurarRascunhoLocal = useCallback(() => {
+    if (!rascunhoLocal) return;
+    setEstado((e) =>
+      e
+        ? {
+            ...e,
+            titulo: rascunhoLocal.titulo,
+            inicio: rascunhoLocal.inicio,
+            fim: rascunhoLocal.fim,
+            conteudo: normalizarAtual.current(rascunhoLocal.conteudo),
+            revisao: e.revisao + 1,
+          }
+        : e,
+    );
+    setRascunhoLocal(null);
+  }, [rascunhoLocal]);
+
+  const descartarRascunhoLocal = useCallback(() => {
+    setRascunhoLocal(null);
+  }, []);
   // Plano de pasta: cada pendente da sessão (este e os das outras abas) já está na guarda pela moldura, com uma linha na
   // pergunta; aqui só se segura o voltar enquanto houver algum.
   const naPasta = !!chave && !!estado?.plano.pastaId;
@@ -357,6 +500,13 @@ export function usePlanoEditor<C>(
     descartar,
     /** Descarta o que está na tela e busca o rascunho do servidor (depois de um conflito). */
     recarregar: () => setRodada((r) => r + 1),
+    /** Somente no desktop: indica se outra janela já detém o lock exclusivo deste rascunho. */
+    bloqueadoPorJanela,
+    focarJanelaEmEdicao,
+    /** Somente no desktop: rascunho local recuperado do SQLite criptografado. */
+    rascunhoLocal,
+    restaurarRascunhoLocal,
+    descartarRascunhoLocal,
   };
 }
 

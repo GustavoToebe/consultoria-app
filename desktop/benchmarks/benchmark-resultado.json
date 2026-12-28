@@ -1,0 +1,116 @@
+{
+    "coletado_em_utc":  "2026-12-24T18:27:18Z",
+    "maquina":  "GUSTAVO",
+    "nucleos_logicos":  16,
+    "tempo_repouso_segundos":  8,
+    "executavel":  {
+                       "caminho":  "C:\\Users\\gusta\\Documents\\consultoria-app-desktop\\desktop\\src-tauri\\target\\release\\overtraining-desktop.exe",
+                       "bytes":  14009856,
+                       "mib":  13.36
+                   },
+    "instalador":  {
+                       "caminho":  "C:\\Users\\gusta\\Documents\\consultoria-app-desktop\\desktop\\src-tauri\\target\\release\\bundle\\nsis\\Overtraining (Homologação)_0.1.0_x64-setup.exe",
+                       "bytes":  8554999,
+                       "mib":  8.16
+                   },
+    "abertura_janela_ms":  703,
+    "private_ws_disponivel":  true,
+    "totais":  {
+                   "processos":  7,
+                   "processos_webview2":  6,
+                   "working_set_mb":  491.81,
+                   "working_set_rust_mb":  35.92,
+                   "working_set_webview2_mb":  455.89,
+                   "private_ws_mb":  184.82,
+                   "private_bytes_mb":  361.64,
+                   "cpu_percent":  0,
+                   "handles":  3564,
+                   "threads":  208
+               },
+    "processos":  [
+                      {
+                          "pid":  21000,
+                          "parent_pid":  93840,
+                          "nome":  "msedgewebview2.exe",
+                          "papel":  "filho",
+                          "working_set_mb":  20.18,
+                          "private_ws_mb":  2.83,
+                          "private_bytes_mb":  7.23,
+                          "cpu_percent":  0,
+                          "handles":  194,
+                          "threads":  11
+                      },
+                      {
+                          "pid":  35952,
+                          "parent_pid":  93840,
+                          "nome":  "msedgewebview2.exe",
+                          "papel":  "filho",
+                          "working_set_mb":  9.71,
+                          "private_ws_mb":  1.6,
+                          "private_bytes_mb":  2.63,
+                          "cpu_percent":  0,
+                          "handles":  151,
+                          "threads":  11
+                      },
+                      {
+                          "pid":  68620,
+                          "parent_pid":  2036,
+                          "nome":  "overtraining-desktop.exe",
+                          "papel":  "host-rust",
+                          "working_set_mb":  35.92,
+                          "private_ws_mb":  5.79,
+                          "private_bytes_mb":  7.88,
+                          "cpu_percent":  0,
+                          "handles":  409,
+                          "threads":  31
+                      },
+                      {
+                          "pid":  74316,
+                          "parent_pid":  93840,
+                          "nome":  "msedgewebview2.exe",
+                          "papel":  "filho",
+                          "working_set_mb":  186.07,
+                          "private_ws_mb":  110.51,
+                          "private_bytes_mb":  123.56,
+                          "cpu_percent":  0,
+                          "handles":  441,
+                          "threads":  28
+                      },
+                      {
+                          "pid":  90376,
+                          "parent_pid":  93840,
+                          "nome":  "msedgewebview2.exe",
+                          "papel":  "filho",
+                          "working_set_mb":  38.91,
+                          "private_ws_mb":  6.72,
+                          "private_bytes_mb":  11.59,
+                          "cpu_percent":  0,
+                          "handles":  346,
+                          "threads":  25
+                      },
+                      {
+                          "pid":  93840,
+                          "parent_pid":  68620,
+                          "nome":  "msedgewebview2.exe",
+                          "papel":  "filho",
+                          "working_set_mb":  120.05,
+                          "private_ws_mb":  26.46,
+                          "private_bytes_mb":  35.8,
+                          "cpu_percent":  0,
+                          "handles":  1432,
+                          "threads":  63
+                      },
+                      {
+                          "pid":  104456,
+                          "parent_pid":  93840,
+                          "nome":  "msedgewebview2.exe",
+                          "papel":  "filho",
+                          "working_set_mb":  80.97,
+                          "private_ws_mb":  30.91,
+                          "private_bytes_mb":  172.95,
+                          "cpu_percent":  0,
+                          "handles":  591,
+                          "threads":  39
+                      }
+                  ]
+}

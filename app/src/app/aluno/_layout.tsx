@@ -18,6 +18,7 @@ import { GuardaDePapel } from '../../ui/GuardaDePapel';
 import { Navegacao, type ItemMenu } from '../../ui/Navegacao';
 import { ProvedorDoPasseio } from '../../ui/Passeio';
 import { ProvedorDaUnidadeDeCarga } from '../../ui/ProvedorDaUnidadeDeCarga';
+import { ProvedorDesktop } from '../../desktop/ProvedorDesktop';
 import { GUIAS } from '../../ajuda/conteudo';
 import { ProvedorDoTutorial } from '../../ajuda/ProvedorDoTutorial';
 import { ContextoDeImagens } from '../../aluno/atualizacao/ImagemDaPergunta';
@@ -81,7 +82,9 @@ export default function LayoutAluno() {
                       <SincronizarPush usuarioId={usuario.id} />
                       {/* A carga é kg em todo lugar; só a tela do aluno a mostra e a recebe em lb, se ele escolheu (Preferências). */}
                       <ProvedorDaUnidadeDeCarga>
-                        {travado ? <AreaTravada /> : <MenuAluno />}
+                        <ProvedorDesktop papel="aluno">
+                          {travado ? <AreaTravada /> : <MenuAluno />}
+                        </ProvedorDesktop>
                       </ProvedorDaUnidadeDeCarga>
                     </ContratosDoAlunoProvider>
                   </CompromissosDoAlunoProvider>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- Permite execução do motor JS da WKWebView sob Hardened Runtime -->
+    <key>com.apple.security.cs.allow-jit</key>
+    <true/>
+    <!-- Acesso de saída HTTPS para a API oficial (overtraining.app) e atualizações assinadas -->
+    <key>com.apple.security.network.client</key>
+    <true/>
+    <!-- Acesso somente aos arquivos explicitamente escolhidos pelo usuário no seletor nativo -->
+    <key>com.apple.security.files.user-selected.read-write</key>
+    <true/>
+</dict>
+</plist>

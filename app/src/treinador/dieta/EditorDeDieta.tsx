@@ -17,6 +17,8 @@ import { SUBTITULO_DO_MODELO, tituloDoModelo, tituloDoPlanoDoAluno } from '../..
 import { subtituloVisivel } from '../../dominio/cabecalhoDoEditor';
 import { resumoDasPendencias } from '../../dominio/pontosParaRevisar';
 import { mudarRefeicoesDaSecao, refeicoesDaSecao, secoesDaDieta, variacaoAberta } from '../../dominio/variacoesDaDieta';
+import { PaineisRedimensionaveis } from '../../desktop/PaineisRedimensionaveis';
+import { ehDesktop } from '../../plataforma/ambiente';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { ALVO_TOQUE, espaco, LARGURA_EDITOR } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
@@ -467,7 +469,36 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita, 
           </View>
           {avisoNaRefeicao || avisoNoLugar !== null || avisoNosComplementos ? null : barra}
           {refs.length === 0 && !duas ? vazio : null}
-          {duas ? (
+          {duas && ehDesktop() ? (
+            <View onLayout={(e) => setLinhaDasColunas(Math.round(e.nativeEvent.layout.width))}>
+              <PaineisRedimensionaveis
+                chavePersistencia="editor-dieta"
+                rotuloEsquerdo="Refeições"
+                rotuloDireito="Total do dia"
+                esquerdo={
+                  <View style={estilos.listaDesktop}>
+                    {refs.length === 0 ? vazio : (
+                      <ListaDeRefeicoes leitura={!!leitura} refs={refs} escolhidaUid={escolhida?.uid ?? null} comErro={comErro} aoEscolher={(uid) => { escolherRefeicao(uid); mostrarAbaixoDaBarra(ID_DO_INSPETOR); }}
+                        aoSoltar={soltarRefeicao} />
+                    )}
+                    {adicionar}
+                    <ListaDosComplementos leitura={!!leitura} conteudo={c} veErgogenicos={veErgogenicos} escolhida={escolhaAtual.tipo === 'complemento' ? escolhaAtual.aba : null}
+                      aoEscolher={(aba) => { setEscolha({ tipo: 'complemento', aba }); mostrarAbaixoDaBarra(ID_DO_INSPETOR); }} />
+                  </View>
+                }
+                principal={
+                  <View style={estilos.inspetor} nativeID={ID_DO_INSPETOR}>
+                    {escolhida ? cartao(escolhida, refs.indexOf(escolhida), true) : escolhaAtual.tipo === 'complemento' ? leitura ? (
+                      <ComplementosEmLeitura conteudo={c} outros={veErgogenicos ? c.ergogenicos ?? [] : null} bloco={escolhaAtual.aba} />
+                    ) : (
+                      <ComplementoNoEditor {...dosComplementos} preencher aba={escolhaAtual.aba} aviso={desfazer?.secao === 'complementos' ? barra : undefined} />
+                    ) : null}
+                  </View>
+                }
+                direito={totalNaColuna ? totalDoDiaEl() : undefined}
+              />
+            </View>
+          ) : duas ? (
             <View style={estilos.colunas} onLayout={(e) => setLinhaDasColunas(Math.round(e.nativeEvent.layout.width))}>
               {/* A lista gruda abaixo da barra com a altura do conteúdo (09/12, sem faixa vazia embaixo dela), como o total. */}
               <ColunaDaLista numeros={refs.map((r, ri) => ({
@@ -736,6 +767,7 @@ const estilos = StyleSheet.create({
   lista: { flexGrow: 1, flexShrink: 0, flexBasis: 248 + 2 * FOLGA_DO_FOCO, maxWidth: 400 + 2 * FOLGA_DO_FOCO, gap: espaco(2), alignSelf: 'flex-start', padding: FOLGA_DO_FOCO, margin: -FOLGA_DO_FOCO },
   // Recolhida: só o trilho (44 px de alvo e a folga do foco), como a lista do treino; a refeição fica com o resto.
   listaRecolhida: { flexShrink: 0, alignSelf: 'flex-start', padding: FOLGA_DO_FOCO, margin: -FOLGA_DO_FOCO },
+  listaDesktop: { gap: espaco(2) },
   itens: { gap: espaco(1) },
   // Os complementos são outro grupo do índice: o dobro do vão entre os itens acima deles.
   complementos: { gap: espaco(1), marginTop: espaco(1) },
