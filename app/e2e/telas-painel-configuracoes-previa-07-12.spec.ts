@@ -13,7 +13,7 @@ import { caixaParada } from './layoutEstavel';
 /**
  * Configurações com formulário e prévia (07/12, Gustavo: "duas colunas sempre que a área do item couber", pela área e não
  * pela janela nem pela faixa): Marca, Contato, Padrões do acompanhamento, Lembretes e Recebimento. Com o menu aberto (240) e a
- * lista de Configurações (300), 1280 de janela mede ~708 de área útil (uma coluna, a prévia embaixo), 1920 ~1348 e 2560 ~1988
+ * lista de Configurações (300), 1280 de janela mede ~708 de área útil (uma coluna, a prévia embaixo; nos Padrões, duas), 1920 ~1348 e 2560 ~1988
  * (a prévia ao lado). Em toda largura: nada de rolagem horizontal e o conteúdo da prévia dentro da coluna dela. O Financeiro
  * (fora de Configurações) segue a régua das faixas e tem os specs próprios. API simulada, só dados fictícios.
  */
@@ -158,14 +158,17 @@ for (const largura of LARGURAS) {
     expect(errosDaPagina).toEqual([]);
   });
 
-  test(`Padrões do acompanhamento em ${largura}: ${AO_LADO(largura) ? '"Como a aluna vê" numa coluna ao lado' : 'uma coluna'}`, async ({ page }) => {
+  test(`Padrões do acompanhamento em ${largura}: ${AO_LADO(largura) ? '"Como a aluna vê" numa coluna ao lado' : 'duas colunas, a prévia na esquerda'}`, async ({ page }) => {
     // Plano sem-faixa-vazia-por-dentro de 08/12 (frente B): com o ciclo de uma fase por linha (1920) a prévia mostra as quatro fases.
     const todas = largura === 1920;
     const { errosDaPagina } = await abrir(page, largura, '/treinador/configuracoes/padroes-do-acompanhamento');
     if (!AO_LADO(largura)) {
       await expect(page.getByTestId('coluna-da-previa-da-fase')).toHaveCount(0);
-      const peso = await caixa(page.getByRole('heading', { name: 'Peso', exact: true }));
-      expect((await caixa(page.getByRole('button', { name: /^Ciclo menstrual: textos das fases/ }).first())).y).toBeGreaterThan(peso.y);
+      await expect(async () => {
+        const [esquerda, ciclo, previa] = await Promise.all([page.getByTestId('coluna-da-esquerda'), page.getByTestId('coluna-do-ciclo'), page.getByTestId('previa-da-fase')].map(caixa));
+        expect(Math.abs(ciclo.x - (esquerda.x + esquerda.width) - 24)).toBeLessThan(1);
+        contidoNaLargura(previa, esquerda);
+      }).toPass({ timeout: 10_000 });
     } else {
       await expect(page.getByTestId('coluna-da-previa-da-fase')).toBeVisible();
       await expect(async () => {

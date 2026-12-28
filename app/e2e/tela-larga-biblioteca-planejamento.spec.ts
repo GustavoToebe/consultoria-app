@@ -276,7 +276,7 @@ for (const [largura, altura, colunas] of ESPERADO) {
       expect(antes).toBeLessThanOrEqual(32);
     };
 
-    // Editor do modelo de dieta (30/11, como o do treino): o nome é o título, com o lápis "Editar nome", sem o cartão
+    // Editor do modelo de dieta (30/11, como o do treino): o nome é o título, com o lápis "Editar nome e descrição", sem o cartão
     // "Sobre o modelo" (logo, sem cartão com vão ao lado). O lápis abre o campo do nome.
     await page.goto(`/treinador/planejamento/modelo/${M_DIETA.id}/editar`);
     await expect(page.getByTestId('titulo-das-refeicoes')).toBeVisible();
@@ -284,7 +284,7 @@ for (const [largura, altura, colunas] of ESPERADO) {
     await expect(page.getByRole('heading', { name: 'Sobre o modelo' })).toHaveCount(0);
     const nomeDaDieta = page.getByRole('textbox', { name: 'Nome do modelo' });
     await expect(nomeDaDieta).toHaveCount(0);
-    await page.getByRole('button', { name: 'Editar nome', exact: true }).click();
+    await page.getByRole('button', { name: 'Editar nome e descrição', exact: true }).click();
     await expect(nomeDaDieta).toBeFocused();
     await semRolagemHorizontal(page);
 

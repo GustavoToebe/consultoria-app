@@ -34,11 +34,11 @@ describe('planos na inscrição pública', () => {
     expect(textoDoPeriodo('TRIMESTRAL')).toBe('Trimestral · a cada 3 meses');
     expect(textoDoPeriodo('MENSAL')).toBe('Mensal · todo mês');
     expect(textoDoPeriodo('PARCELA_UNICA')).toMatch(/pagamento único$/);
-    expect(precoDoPlano({ valorCentavos: 99700, periodicidade: 'TRIMESTRAL' }, true)).toBe('R$ 997,00 por trimestre');
-    expect(precoDoPlano({ valorCentavos: 19900, periodicidade: 'MENSAL' }, true)).toBe('R$ 199,00 por mês');
-    expect(precoDoPlano({ valorCentavos: 50000, periodicidade: 'SEMESTRAL' }, true)).toBe('R$ 500,00 por semestre');
-    expect(precoDoPlano({ valorCentavos: 120000, periodicidade: 'ANUAL' }, true)).toBe('R$ 1.200,00 por ano');
-    expect(precoDoPlano({ valorCentavos: 30000, periodicidade: 'PARCELA_UNICA' }, true)).toBe('R$ 300,00 à vista');
+    expect(precoDoPlano({ valorCentavos: 99700, periodicidade: 'TRIMESTRAL' }, true)).toBe('R$\u00a0997,00 por trimestre');
+    expect(precoDoPlano({ valorCentavos: 19900, periodicidade: 'MENSAL' }, true)).toBe('R$\u00a0199,00 por mês');
+    expect(precoDoPlano({ valorCentavos: 50000, periodicidade: 'SEMESTRAL' }, true)).toBe('R$\u00a0500,00 por semestre');
+    expect(precoDoPlano({ valorCentavos: 120000, periodicidade: 'ANUAL' }, true)).toBe('R$\u00a01.200,00 por ano');
+    expect(precoDoPlano({ valorCentavos: 30000, periodicidade: 'PARCELA_UNICA' }, true)).toBe('R$\u00a0300,00 à vista');
     // Nunca preço sem valor, nem "—", nem com a opção desligada.
     expect(precoDoPlano({ valorCentavos: null, periodicidade: 'MENSAL' }, true)).toBeNull();
     expect(precoDoPlano({ valorCentavos: 19900, periodicidade: 'MENSAL' }, false)).toBeNull();

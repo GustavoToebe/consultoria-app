@@ -3,7 +3,7 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { arquivoDaFotoDaSessao, midiasDaSessaoDoAlunoLogado } from '../../api/rotas';
 import { LARGURA_DO_CARTAO } from '../../dominio/cartaoDoTreino';
 import type { MidiaPendente } from '../../dominio/midiaDoTreino';
-import { arquivoEmMemoria, midiaLocalDisponivel } from '../../offline/arquivoDeMidia';
+import { arquivoEmMemoria, carregarMidiaLocal, midiaLocalDisponivel } from '../../offline/arquivoDeMidia';
 import { apagarTemporaria } from '../atualizacao/fotos/fotosLocais';
 import type { FotoPronta } from '../atualizacao/fotos/prepararFoto';
 
@@ -38,13 +38,14 @@ export async function fotoProntaComoDataUri(foto: FotoPronta): Promise<string> {
 /**
  * A primeira foto que o aluno escolheu para o treino, como data URI (o único jeito de ela entrar no SVG exportado: o SVG
  * como imagem não carrega `blob:` nem `file:`). Lida uma vez e guardada pela tela: a fila de envio apaga o arquivo do
- * aparelho assim que o servidor o aceita. Ordem: a do aparelho (web: o arquivo em memória; celular: o disco); senão, a do
+ * aparelho assim que o servidor o aceita. Ordem: a do aparelho (web: o IndexedDB ou a memória; celular: o disco); senão, a do
  * servidor (a primeira foto pela ordem), que precisa de internet. Sem foto em lugar nenhum: `null` e os modelos com
  * foto só aparecem se o aluno escolher uma na tela.
  */
 export async function fotoDoCartao(p: { sessaoId: string; locais: readonly MidiaPendente[]; noServidor: boolean; online: boolean }): Promise<string | null> {
   const fotos = p.locais.filter((m) => m.tipo === 'FOTO').sort((a, b) => a.criadaEm.localeCompare(b.criadaEm));
   for (const foto of fotos) {
+    await carregarMidiaLocal(foto.uriLocal);
     if (!midiaLocalDisponivel(foto.uriLocal)) continue;
     const blob = arquivoEmMemoria(foto.uriLocal);
     const lida = blob ? await lerComoDataUri(blob) : await doDisco(foto.uriLocal, LARGURA_DO_CARTAO).catch(() => null);

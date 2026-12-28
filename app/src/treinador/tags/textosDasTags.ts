@@ -1,3 +1,4 @@
+import { textoDosAlunosDaTag } from '../../dominio/listaDeTags';
 import type { TagDaConsultoria, TagDeAluno } from '../../api/tipos';
 import { chaveDaTag, resumoDasTagsNaLinha, tagPeloNome } from '../../dominio/tagsDeAluno';
 
@@ -44,8 +45,8 @@ export function opcoesDoCampo(consultoria: readonly TagDeAluno[], doAluno: reado
   return opcoes;
 }
 
-/** Opções do seletor "Tags" do painel de filtros, em ordem alfabética (português). */
-export function opcoesDoFiltroDeTags(tags: readonly TagDaConsultoria[]): { valor: string; rotulo: string }[] {
-  return tags.map((t) => ({ valor: t.id, rotulo: t.nome })).sort((a, b) => a.rotulo.localeCompare(b.rotulo, 'pt-BR'));
+/** Opções do seletor "Tags" do painel de filtros, em ordem alfabética (português), com quantos alunos tem cada uma. */
+export function opcoesDoFiltroDeTags(tags: readonly TagDaConsultoria[]): { valor: string; rotulo: string; detalhe: string }[] {
+  return tags.map((t) => ({ valor: t.id, rotulo: t.nome, detalhe: textoDosAlunosDaTag(t.totalAlunos) })).sort((a, b) => a.rotulo.localeCompare(b.rotulo, 'pt-BR'));
 }
 

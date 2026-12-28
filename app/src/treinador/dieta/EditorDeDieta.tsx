@@ -53,7 +53,7 @@ import { PainelRecolhivel, usePainelRecolhivel } from '../plano/PainelRecolhivel
 import { NumerosDoTrilho, TrilhoDoPainel, type ItemDoTrilho } from '../plano/TrilhoDoPainel';
 import { TelaDaVisualizacao, visibilidadeDoEstado } from '../plano/TelaDaVisualizacao';
 import { FixoAbaixoDaBarra, mostrarAbaixoDaBarra, TelaDoEditor, useCabecalhoUnico } from '../plano/TelaDoEditor';
-import { TopoDoModeloDoEditor } from '../plano/TopoModelo';
+import { SobreOModeloDoEditor, TopoDoModeloDoEditor } from '../plano/TopoModelo';
 import { ProblemasDoPlano, TopoDoPlano } from '../plano/TopoPlano';
 import { TituloComContagens } from '../plano/SeloContagem';
 import { trilhaDoPlano } from '../plano/trilha';
@@ -66,7 +66,7 @@ import { ComplementosEmLeitura } from './ComplementosEmLeitura';
 import { ConfiguracaoDoPlanoDaDieta } from './ConfiguracaoDoPlanoDaDieta';
 import { type FolhaDaDieta, FolhasDaDieta } from './FolhasDaDieta';
 import { ItemDoComplemento } from './ItemDoComplemento';
-import { LapisDoNome, NomeDoModeloDeDieta } from './NomeDoModeloDeDieta';
+import { LapisDoNome } from './NomeDoModeloDeDieta';
 import { RefeicaoEmLeitura } from './RefeicaoEmLeitura';
 import { TotalDoDia } from './TotalDoDia';
 import { ResumoDaSemanaDaDieta } from './ResumoDaSemanaDaDieta';
@@ -276,7 +276,7 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita, 
     descricao: 'O molde que você reaproveita: monte aqui e aplique a um aluno, que recebe uma cópia sem ligação com o modelo.',
     trilha: trilhaDoPlano(true, estado.plano.alunoId, titulo),
     voltar: '/treinador/planejamento',
-    aoLadoDoTitulo: nomeDoModelo && !editandoNome ? <LapisDoNome aoTocar={() => setEditandoNome(true)} /> : undefined,
+    aoLadoDoTitulo: nomeDoModelo && !editandoNome ? <LapisDoNome rotulo="Editar nome e descrição" aoTocar={() => setEditandoNome(true)} /> : undefined,
   } as const;
   const topoDoModelo = (comCabecalho: boolean) => (
     <TopoDoModeloDoEditor editor={editor} receita={receita} previa={previaDoModelo} comDesfazer cabecalho={comCabecalho ? doModelo : undefined} />
@@ -355,7 +355,7 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita, 
       {/* Sem invólucro (como no treino): o aviso do plano comercial e o ciclo somem sem deixar caixa vazia. */}
       {modelo ? null : <FaixaDoPlanoDoAluno tipo="dieta" alunoId={estado.plano.alunoId} semFrase />}
       {modelo ? null : <CartaoCicloNoPeriodo alunoId={estado.plano.alunoId} inicio={estado.plano.inicio} fim={estado.plano.fim} />}
-      {modelo && !leitura ? <NomeDoModeloDeDieta editor={editor} aberto={editandoNome} aoConcluir={() => setEditandoNome(false)} /> : null}
+      {modelo && !leitura ? <SobreOModeloDoEditor editor={editor} aberto={editandoNome} aoConcluir={() => setEditandoNome(false)} /> : null}
       {leitura?.antes}
       {unica ? null : (
         <ConfiguracaoDoPlanoDaDieta key={`configuracao-${aberturaDaConfiguracao.vez}`} aberta={aberturaDaConfiguracao.vez > 0} focar={aberturaDaConfiguracao.caminho} editor={editor} modelo={modelo}

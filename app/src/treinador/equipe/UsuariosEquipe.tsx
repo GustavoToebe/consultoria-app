@@ -1,4 +1,3 @@
-import * as Clipboard from 'expo-clipboard';
 import { Ban, ChevronDown, ChevronUp, Clock, Infinity as SemFim, Link2, Lock, Mail, ShieldCheck, Users } from 'lucide-react-native';
 import { useId, useState } from 'react';
 import { Platform, Pressable, Share, StyleSheet, View } from 'react-native';
@@ -11,6 +10,7 @@ import { MOTIVO_FORA_DO_PLANO } from '../../dominio/funcionalidadesDoPlano';
 import { avisoDoLimiteAbaixo, FRASES_DO_LIMITE_COMO_FUNCIONA, FRASES_DO_LIMITE_SEMPRE, lerLimiteDeAlunos, limiteParaCampo, textoDoLimite, textoDosAlunosDeHoje } from '../../dominio/limiteDeAlunos';
 import { perfisAtribuiveis, podeCancelarConvite, podeConvidar, podeEditarMembro, podeEditarPerfil } from '../../dominio/perfilEquipe';
 import { useFecharComAviso } from '../../comunidade/useFecharComAviso';
+import { copiarTexto } from '../financeiro/comum';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, LARGURA_FOLHA_LARGA, RAIO } from '../../tema/tokens';
@@ -164,7 +164,7 @@ function EditorUsuario({membro,perfis,aoFechar,recarregar}:{membro:MembroEquipe|
     avisar('Membro atualizado.','sucesso');aoFechar();}recarregar();}
     catch(e){if(membroSalvo){recarregar();const campo=errosPorCampo(e).limite;if(campo)setErroDoLimite(campo);else setErro(e);avisar('Nome, perfil e situação foram salvos; o limite de alunos não.','perigo');}
     else if(avisarDoPlano(e))aoFechar();else setErro(e);}finally{setOcupado(false);}};
-  const copiar=async(texto:string)=>{try{await Clipboard.setStringAsync(texto);avisar('Copiado.','sucesso');}catch{avisar('Selecione o texto e copie à mão.','neutro');}};
+  const copiar=async(texto:string)=>{if(await copiarTexto(texto))avisar('Copiado.','sucesso');else avisar('Selecione o texto e copie à mão.','neutro');};
   const compartilhar=async()=>{if(!convite)return;try{if(Platform.OS==='web'){if(typeof navigator.share==='function')await navigator.share({title:'Convite para a equipe',url:convite.link});else await copiar(convite.link);}else await Share.share({message:convite.link});}catch{avisar('Não foi possível compartilhar. Use Copiar link do convite.','neutro');}};
   return <>
     <Folha visivel titulo={convite?'Convite criado':novo?'Convidar membro':'Editar membro'} aoFechar={fechar} telaCheiaNoCelular={!novo} largura={LARGURA_FOLHA_LARGA}

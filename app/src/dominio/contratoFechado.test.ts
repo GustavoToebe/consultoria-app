@@ -68,7 +68,7 @@ describe('prévia e corpo', () => {
       ],
       somaCentavos: 300_000, fecha: true, diferencaCentavos: 0, restanteCentavos: 240_000,
     };
-    expect(parcelasParaEditar(previa)).toEqual([{ vencimentoTexto: '19/11/2026', valorTexto: 'R$ 2.400,00' }]);
+    expect(parcelasParaEditar(previa)).toEqual([{ vencimentoTexto: '19/11/2026', valorTexto: 'R$\u00a02.400,00' }]);
     expect(corpoDoContrato(base, d, v, previa)).toEqual({
       ...base, modoCobranca: 'PARCELADO_FIXO', valorTotalCentavos: 300_000,
       entrada: { valorCentavos: 60_000, data: '2026-10-19', jaPaga: false }, parcelas: [{ vencimento: '2026-11-19', valorCentavos: 240_000 }],
@@ -100,18 +100,18 @@ describe('prévia e corpo', () => {
 describe('textos com os números da API', () => {
   it('conferência', () => {
     expect(linhaDaConferencia({ fecha: true, somaCentavos: 300_000, diferencaCentavos: 0, parcelas: [] }, 300_000))
-      .toEqual({ fecha: true, titulo: 'A soma fecha com o valor total', detalhe: 'Soma R$ 3.000,00 de R$ 3.000,00' });
+      .toEqual({ fecha: true, titulo: 'A soma fecha com o valor total', detalhe: 'Soma R$\u00a03.000,00 de R$\u00a03.000,00' });
     expect(linhaDaConferencia({ fecha: false, somaCentavos: 290_000, diferencaCentavos: 10_000, parcelas: [] }, 300_000).detalhe)
-      .toBe('Soma R$ 2.900,00 de R$ 3.000,00 · diferença de R$ 100,00. Ajuste as parcelas ou toque em "Dividir o restante igual".');
-    expect(linhaDaConferencia({ fecha: false, somaCentavos: 310_000, diferencaCentavos: -10_000, parcelas: [] }, 300_000).detalhe).toContain('diferença de R$ 100,00');
+      .toBe('Soma R$\u00a02.900,00 de R$\u00a03.000,00 · diferença de R$\u00a0100,00. Ajuste as parcelas ou toque em "Dividir o restante igual".');
+    expect(linhaDaConferencia({ fecha: false, somaCentavos: 310_000, diferencaCentavos: -10_000, parcelas: [] }, 300_000).detalhe).toContain('diferença de R$\u00a0100,00');
     const entrada = [{ numero: null, descricao: 'Entrada', vencimento: '2026-10-19', valorCentavos: 50_000 }];
     expect(linhaDaConferencia({ fecha: true, somaCentavos: 50_000, diferencaCentavos: 150_000, parcelas: entrada }, 200_000, 'SALDO_ABERTO'))
-      .toEqual({ fecha: true, titulo: 'A entrada cabe no valor total', detalhe: 'Entrada R$ 500,00 de R$ 2.000,00. O resto fica como saldo.' });
+      .toEqual({ fecha: true, titulo: 'A entrada cabe no valor total', detalhe: 'Entrada R$\u00a0500,00 de R$\u00a02.000,00. O resto fica como saldo.' });
   });
 
   it('parcelas resumidas e cobranças criadas', () => {
-    expect(parcelasResumidas([{ valorCentavos: 80_000 }, { valorCentavos: 80_000 }, { valorCentavos: 80_000 }])).toBe('3 × R$ 800,00');
-    expect(parcelasResumidas([{ valorCentavos: 33_333 }, { valorCentavos: 33_333 }, { valorCentavos: 33_334 }])).toBe('2 × R$ 333,33 + 1 × R$ 333,34');
+    expect(parcelasResumidas([{ valorCentavos: 80_000 }, { valorCentavos: 80_000 }, { valorCentavos: 80_000 }])).toBe('3 × R$\u00a0800,00');
+    expect(parcelasResumidas([{ valorCentavos: 33_333 }, { valorCentavos: 33_333 }, { valorCentavos: 33_334 }])).toBe('2 × R$\u00a0333,33 + 1 × R$\u00a0333,34');
     expect(parcelasResumidas([])).toBe('—');
     expect(cobrancasCriadas('PARCELADO_FIXO', true, 3)).toBe('4 cobranças (entrada + 3 parcelas)');
     expect(cobrancasCriadas('PARCELADO_FIXO', false, 1)).toBe('1 cobrança (1 parcela)');
@@ -126,7 +126,7 @@ describe('textos com os números da API', () => {
     expect(detalheDaFalta([{ situacao: 'PAGA', vencida: false }])).toBeNull();
     expect(alertaDeAtraso({ vencidas: 0, valorVencidoCentavos: 0, maisAntigaVencida: null })).toBeNull();
     expect(alertaDeAtraso({ vencidas: 1, valorVencidoCentavos: 80_000, maisAntigaVencida: { cobrancaId: 'c', descricao: 'Parcela 2/3', vencimento: '2026-10-24', diasDeAtraso: 31 } }))
-      .toEqual({ titulo: '1 cobrança vencida · a mais antiga há 31 dias', texto: 'R$ 800,00 em atraso (Parcela 2/3, venceu em 24/10/2026).' });
+      .toEqual({ titulo: '1 cobrança vencida · a mais antiga há 31 dias', texto: 'R$\u00a0800,00 em atraso (Parcela 2/3, venceu em 24/10/2026).' });
     const base = { forma: null, pagoEm: null, diasDeAtraso: null, vencimento: '2026-11-24' };
     expect(situacaoNoContrato({ ...base, situacao: 'ABERTA', vencida: true, diasDeAtraso: 3 })).toBe('3 dias de atraso');
     expect(situacaoNoContrato({ ...base, situacao: 'ABERTA', vencida: false }, '2026-11-24')).toBe('Vence hoje');
@@ -151,7 +151,7 @@ describe('textos com os números da API', () => {
     expect(motivoSemSaldo({ saldoCentavos: 500, limiteDeLancamentoCentavos: 0 })).toMatch(/já está em cobranças em aberto/);
     expect(motivoSemSaldo({ saldoCentavos: 500, limiteDeLancamentoCentavos: 500 })).toBeNull();
     expect(textoAoEncerrar(1, { valorCentavos: 30_000, vencimento: '2026-12-01' }))
-      .toBe('Ao encerrar: o contrato fica Encerrado, 1 cobrança futura é cancelada e é criada 1 cobrança de multa rescisória de R$ 300,00 com vencimento em 01/12/2026.');
+      .toBe('Ao encerrar: o contrato fica Encerrado, 1 cobrança futura é cancelada e é criada 1 cobrança de multa rescisória de R$\u00a0300,00 com vencimento em 01/12/2026.');
     expect(textoAoEncerrar(0, null)).toBe('Ao encerrar: o contrato fica Encerrado.');
     expect(textoAoEncerrar(2, null)).toBe('Ao encerrar: o contrato fica Encerrado e 2 cobranças futuras são canceladas.');
     expect(primeiroVencimentoSugerido('2026-01-31')).toBe('28/02/2026');
@@ -225,13 +225,13 @@ describe('cercas nas regras que já existiam', () => {
 
 describe('Restante, ajuda das parcelas e valor ao trocar de plano (R1128-C47 e C51)', () => {
   it('o Restante é o número do servidor, só da prévia em dia; sem pedido ou com erro, "—"; esperando, "Calculando…"', () => {
-    expect(textoDoRestante({ restanteCentavos: 264_700 }, true, true)).toBe('R$ 2.647,00');
+    expect(textoDoRestante({ restanteCentavos: 264_700 }, true, true)).toBe('R$\u00a02.647,00');
     expect(textoDoRestante({ restanteCentavos: 264_700 }, true, false)).toBe('Calculando…');
     expect(textoDoRestante(null, true, false)).toBe('Calculando…');
     expect(textoDoRestante(null, false, false)).toBe('—');
     // Prévia em dia com erro (422 da entrada acima do total): não há número.
     expect(textoDoRestante(null, true, true)).toBe('—');
-    expect(textoDoRestante({ restanteCentavos: 0 }, true, true)).toBe('R$ 0,00');
+    expect(textoDoRestante({ restanteCentavos: 0 }, true, true)).toBe('R$\u00a00,00');
   });
 
   it('a ajuda das parcelas resume a divisão do servidor sem a linha da Entrada; sem prévia, o limite', () => {
@@ -241,7 +241,7 @@ describe('Restante, ajuda das parcelas e valor ao trocar de plano (R1128-C47 e C
       { numero: 2, descricao: 'Parcela 2/3', vencimento: '2026-12-19', valorCentavos: 88_233 },
       { numero: 3, descricao: 'Parcela 3/3', vencimento: '2027-01-19', valorCentavos: 88_234 },
     ] };
-    expect(ajudaDasParcelas(previa)).toBe('2 × R$ 882,33 + 1 × R$ 882,34');
+    expect(ajudaDasParcelas(previa)).toBe('2 × R$\u00a0882,33 + 1 × R$\u00a0882,34');
     expect(ajudaDasParcelas(null)).toBe('De 1 a 12.');
     expect(ajudaDasParcelas({ parcelas: [] })).toBe('De 1 a 12.');
   });

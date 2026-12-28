@@ -417,7 +417,7 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
                   titulo: c.alunoNome ?? '—',
                   // A avulsa diz o que é (a descrição) antes do valor; a mensalidade segue só com o valor e a data. O "R$" vai colado
                   // ao número: no cartão de 390 px ele ficava sozinho no fim da linha.
-                  detalhe: `${temDescricaoPropria(c.tipo) ? `${referenciaDaCobranca(c)} · ` : ''}${resumoDaCobranca(c).replace(/R\$ /g, 'R$\u00a0')}${c.situacao === 'PAGA' && ehPagamentoOnline(c) ? ` · ${ROTULO_ONLINE}` : ''}`,
+                  detalhe: `${temDescricaoPropria(c.tipo) ? `${referenciaDaCobranca(c)} · ` : ''}${resumoDaCobranca(c)}${c.situacao === 'PAGA' && ehPagamentoOnline(c) ? ` · ${ROTULO_ONLINE}` : ''}`,
                   selo: { texto: selo.rotulo, tipo: selo.tom },
                   extra: doTipo ? <View style={estilos.seloDoTipo}><Selo texto={doTipo.rotulo} tipo={doTipo.tom} /></View> : undefined,
                 };

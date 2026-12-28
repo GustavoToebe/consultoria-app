@@ -8,8 +8,8 @@ import { caixaParada } from './layoutEstavel';
 
 /**
  * Configurações › Padrões do acompanhamento (28/11, colunas e exemplos ao vivo; regra `dominio/colunasDoAcompanhamento`,
- * pela área útil ao lado do menu aberto (240) e da coluna de Configurações (300)): uma coluna abaixo de 900 (390, e 1280
- * de janela, que mede 708: o ciclo recolhe), duas de 900 a 1307 (1760 mede ~1188: Atualização e Peso em 460 e o ciclo
+ * pela área útil ao lado do menu aberto (240) e da coluna de Configurações (300)): uma coluna abaixo de 680 (390), duas iguais de 680 a 899 (1280
+ * de janela mede 708: a prévia no fim da esquerda e o ciclo aberto), duas de 900 a 1307 (1760 mede ~1188: Atualização e Peso em 460 e o ciclo
  * aberto em 2×2, com a prévia embaixo das fases) e três a partir de 1308 (07/12; 1920 mede ~1348, 2560 e 3440: a prévia
  * "Como a aluna vê" numa coluna de 440, os quatro chips numa linha). Nas duas e nas três os cartões têm o mesmo topo e a mesma base,
  * e a sobra fica no fim do cartão, nunca nas caixas de texto nem na "tela" da prévia (correção de 30/11). Sem teto (30/11):
@@ -132,15 +132,23 @@ test('1920: três colunas (07/12); atalho do prazo preenche e foca o campo, com 
   expect(errosDaPagina).toEqual([]);
 });
 
-test('1280: fora de 1 a 365 e o que não é número travam o Salvar com o motivo; o 422 da API aparece no campo', async ({ page }) => {
+test('1280: duas colunas iguais, com "Como a aluna vê" no fim da esquerda e o ciclo aberto; fora de 1 a 365 e o que não é número travam o Salvar com o motivo; o 422 da API aparece no campo', async ({ page }) => {
   const { errosDaPagina } = await abrir(page, 1280, 900, {
     'PUT /consultoria/marca': erroApi(422, 'Dados inválidos.', 'CONSULTORIA_INVALIDA', [{ field: 'diasAtualizacaoPadrao', message: 'Prazo fictício recusado.' }]),
   });
-  // 1280 de janela com o menu aberto e a coluna de Configurações mede 708 de área útil (< 900): uma coluna, e o ciclo recolhe (nasce fechado).
-  const peso = (await caixaParada(page.getByRole('heading', { name: 'Peso', exact: true })))!;
-  const ciclo = (await caixaParada(page.getByRole('button', { name: /^Ciclo menstrual: textos das fases/ }).first()))!;
-  expect(ciclo.y).toBeGreaterThan(peso.y);
-  await expect(page.getByRole('textbox', { name: 'Menstrual', exact: true })).toHaveCount(0);
+  // 1280 de janela com o menu aberto e a coluna de Configurações mede 708 de área útil (< 900): duas colunas iguais, com o ciclo
+  // aberto na direita e a prévia num cartão no fim da esquerda.
+  await expect(async () => {
+    const [esquerda, ciclo] = [await caixaDe(page, 'coluna-da-esquerda'), await caixaDe(page, 'coluna-do-ciclo')];
+    expect(Math.abs(esquerda.width - ciclo.width)).toBeLessThan(2);
+    expect(Math.abs(ciclo.x - (esquerda.x + esquerda.width) - VAO_DAS_COLUNAS)).toBeLessThan(1);
+    expect(Math.abs(ciclo.y - esquerda.y)).toBeLessThan(1);
+    const previa = await caixaDe(page, 'previa-da-fase');
+    expect(previa.x + previa.width).toBeLessThanOrEqual(esquerda.x + esquerda.width + 1);
+  }).toPass({ timeout: 10_000 });
+  await expect(page.getByRole('button', { name: /^Ciclo menstrual: textos das fases/ })).toHaveCount(0);
+  await expect(page.getByRole('textbox', { name: 'Lútea', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await dias(page).fill('400');
   await expect(page.getByText('Use de 1 a 365 dias.', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Salvar padrões', exact: true })).toBeDisabled();
@@ -356,7 +364,7 @@ async function capturaInteira(page: Page, caminho: string) {
 }
 
 // Capturas do pedido de 30/11 (fora do git), nas quatro larguras e nos dois temas, com textos fictícios em duas fases.
-for (const largura of [1366, 1920, 2560, 3440]) for (const tema of ['CLARO', 'ESCURO'] as const) {
+for (const largura of [1280, 1366, 1920, 2560, 3440]) for (const tema of ['CLARO', 'ESCURO'] as const) {
   test(`captura ${largura} px ${tema.toLowerCase()}`, async ({ page }) => {
     const pasta = process.env.E2E_CAPTURAS;
     test.skip(!pasta, 'só com E2E_CAPTURAS');

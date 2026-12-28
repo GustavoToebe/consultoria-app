@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { opcoesDeQuestionario } from '../../api/rotas';
 import type { ConsultoriaResponse, ItemDeAtualizacaoPadrao, MetaDoPeso } from '../../api/tipos';
 import { itemPadraoDoRascunho, mesmaListaPadrao, motivoParaNaoAdicionar } from '../../dominio/itensDeAtualizacao';
-import { colunasDoAcompanhamento, previaDeTodasAsFases, VAO_DAS_COLUNAS } from '../../dominio/colunasDoAcompanhamento';
+import { colunasDoAcompanhamento, previaDeTodasAsFases, previaNaEsquerda, VAO_DAS_COLUNAS } from '../../dominio/colunasDoAcompanhamento';
 import { OPCOES_DA_META } from '../../dominio/metaDoPesoNaFicha';
 import { FASE_INICIAL_DA_PREVIA, FASES_DOS_TEXTOS, prazoValido, type ChaveDaFase } from '../../dominio/padroesDoAcompanhamento';
 import { useSessao } from '../../sessao/SessaoProvider';
@@ -48,7 +48,8 @@ const digitados = (c: ConsultoriaResponse): TextosDigitados => {
  * a meta do peso e, com o ciclo ligado, os textos das fases. Valem para o aluno sem valor próprio no cadastro.
  * Grava no mesmo `PUT /consultoria/marca`, com o resto como está gravado. As colunas vêm de `colunasDoAcompanhamento` (pela
  * área medida da `Tela`): três a partir de 1308 (a prévia "Como a aluna vê" numa coluna própria de 440), duas de 900 a 1307
- * (a prévia embaixo das fases, com os chips ao lado da "tela") e uma abaixo disso. Nas três com o ciclo de uma fase por linha
+ * (a prévia embaixo das fases, com os chips ao lado da "tela"), duas iguais de 680 a 899 (a prévia num cartão no fim da
+ * esquerda) e uma abaixo disso. Nas três com o ciclo de uma fase por linha
  * (1920 de janela), a prévia mostra as quatro fases empilhadas (`previaDeTodasAsFases`, 08/12), cada uma ao lado da sua caixa. Nas duas e nas três, a linha estica as
  * colunas e cada coluna estica o seu último cartão (30/11): todas terminam na mesma base, e a sobra fica no fim do cartão,
  * nunca dentro de uma caixa de texto ou da "tela" da prévia (correção de 30/11). As colunas ficam sempre na mesma ordem e no
@@ -61,6 +62,7 @@ export function FormAcompanhamento({ consultoria, aoSalvar, aoConflito }: Props)
   const { largura } = useAreaDaTela();
   const colunas = colunasDoAcompanhamento(largura, cicloHabilitado);
   const lado = colunas.tipo !== 'uma';
+  const previaAEsquerda = previaNaEsquerda(colunas);
   const diasSalvos = consultoria.diasAtualizacaoPadrao ?? null;
   const [dias, setDias] = useState<number | null>(diasSalvos);
   const [legivel, setLegivel] = useState(true);
@@ -105,13 +107,18 @@ export function FormAcompanhamento({ consultoria, aoSalvar, aoConflito }: Props)
         <PrazoDaAtualizacao key={reinicio} dias={dias} aoMudar={setDias} aoValidade={setLegivel} legivel={legivel} erro={erroDosDias} />
       </Cartao>
       {padraoSalvo ? <ListaPadrao itens={padrao} aoMudar={setPadrao} erro={campos.atualizacoesPadrao ?? null} /> : null}
-      <Cartao titulo="Peso" preencher style={[estilos.esticado, dica === 'meta' ? estilos.cartaoComDica : null]}
+      <Cartao titulo="Peso" preencher style={[previaAEsquerda ? null : estilos.esticado, dica === 'meta' ? estilos.cartaoComDica : null]}
         acoes={<DicaDeTexto rotulo="Sobre a meta do peso" texto={AJUDA_DA_META} aoMudar={abrirDica('meta')} />}>
         <View style={estilos.meta}>
           <Escolha rotulo="Meta do peso dos alunos" valor={meta} aoMudar={setMeta} opcoes={OPCOES_DA_META} erro={campos.metaDoPeso} />
           <ExemploDoPeso meta={meta} />
         </View>
       </Cartao>
+      {previaAEsquerda ? (
+        <Cartao titulo="Como a aluna vê" preencher style={estilos.esticado}>
+          <PreviaDaFaseDaAluna chave={faseNaPrevia} textos={atuais} aoEscolher={setFaseNaPrevia} />
+        </Cartao>
+      ) : null}
     </View>
   );
   // Ciclo estreito e alto ao lado (uma fase por linha): a prévia mostra as quatro fases e a coluna não fica vazia embaixo.
@@ -125,7 +132,7 @@ export function FormAcompanhamento({ consultoria, aoSalvar, aoConflito }: Props)
           <View testID="coluna-do-ciclo" style={colunas.tipo === 'tres' ? { width: colunas.ciclo, flexShrink: 0 } : lado ? estilos.flexivel : null}>
             <CicloDasFases fases={fases} erros={errosDasFases} recolhivel={!lado} aoFocar={setFaseNaPrevia}
               aoMudar={(chave, valor) => setFases((a) => ({ ...a, [chave]: valor }))}
-              previa={colunas.tipo === 'tres' ? null : previa} />
+              previa={colunas.tipo === 'tres' || previaAEsquerda ? null : previa} />
           </View>
         ) : null}
         {colunas.tipo === 'tres' ? (

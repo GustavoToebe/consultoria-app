@@ -972,7 +972,7 @@ for (const [largura, tema] of [[390, 'CLARO'], [1280, 'CLARO'], [390, 'ESCURO'],
     await expect(daSaidaNoAluno).toBeVisible();
     await expect(aluno.getByText('Saída', { exact: true })).toBeVisible();
     await expect(aluno.getByRole('button', { name: /^Pagar/ })).toHaveCount(1);
-    await expect(aluno.getByRole('button', { name: /R\$ 450,00/ })).toHaveCount(0);
+    await expect(aluno.getByRole('button', { name: /R\$\s450,00/ })).toHaveCount(0);
     // A saída não tem "Pagar": com o recebimento online, o texto diz ao aluno para combinar com o treinador.
     await expect(aluno.getByText(TEXTO_COMBINE_COM_O_TREINADOR)).toBeVisible();
     await aluno.screenshot({ path: testInfo.outputPath(`meu-plano-saida-${largura}-${tema.toLowerCase()}.png`), fullPage: true });

@@ -356,7 +356,7 @@ describe('contas do painel', () => {
   it('inadimplência traz a nota; sem vencidas no período fica "—"', () => {
     const com = inadimplenciaParaTela({ percentual: 12.5, vencidoCentavos: 30000, cobradoCentavos: 240000 });
     expect(com.percentual).toBe('12,5%');
-    expect(com.comBase).toBe('12,5% · R$ 300,00 de R$ 2.400,00');
+    expect(com.comBase).toBe('12,5% · R$\u00a0300,00 de R$\u00a02.400,00');
     // A base aparece uma vez só, ao lado do percentual; a descrição não repete os valores.
     expect(com.detalhe).toBe(`Em aberto do total que já venceu · ${NOTA_CONSIDERA_GERADAS}`);
     expect(com.detalhe).not.toContain('R$');
@@ -389,10 +389,10 @@ describe('contas do painel', () => {
   });
   it('N14: mês sem lançamento é "R$ 0,00" (zero da API); recebido nulo é "—", nunca zero; sem resposta, "—"', () => {
     const r = resultadoDoMesParaTela({ rotulo: 'x', mes: '2026-11', recebidoCentavos: 0, entradasAvulsasCentavos: 0, saidasAvulsasCentavos: 0, resultadoCentavos: 0 });
-    expect(r.entradas).toBe('R$ 0,00');
-    expect(r.saidas).toBe('R$ 0,00');
-    expect(r.resultado).toBe('R$ 0,00');
-    expect(r.recebido).toBe('R$ 0,00');
+    expect(r.entradas).toBe('R$\u00a00,00');
+    expect(r.saidas).toBe('R$\u00a00,00');
+    expect(r.resultado).toBe('R$\u00a00,00');
+    expect(r.recebido).toBe('R$\u00a00,00');
     expect(r.centavos.recebido).toBe(0);
     const semRecebido = resultadoDoMesParaTela({ rotulo: 'x', mes: '2026-11', recebidoCentavos: null, entradasAvulsasCentavos: 0, saidasAvulsasCentavos: 0, resultadoCentavos: null });
     expect(semRecebido.recebido).toBe('—');
@@ -464,7 +464,7 @@ describe('resultado do mês nulo', () => {
   });
   it('o resultado 0 de verdade segue "R$ 0,00" na tela', () => {
     const r = resultadoDoMesParaTela({ rotulo: 'x', mes: '2026-10', recebidoCentavos: 0, entradasAvulsasCentavos: 0, saidasAvulsasCentavos: 0, resultadoCentavos: 0 });
-    expect(r.resultado).toBe('R$ 0,00');
+    expect(r.resultado).toBe('R$\u00a00,00');
   });
 });
 
@@ -490,11 +490,11 @@ describe('ressalvas informativas do Financeiro', () => {
 
 describe('eixo do gráfico', () => {
   it('rótulos curtos em reais', () => {
-    expect(reaisCompactos(0)).toBe('R$ 0');
-    expect(reaisCompactos(500)).toBe('R$ 500');
-    expect(reaisCompactos(1200)).toBe('R$ 1,2 mil');
-    expect(reaisCompactos(2000)).toBe('R$ 2 mil');
-    expect(reaisCompactos(2_500_000)).toBe('R$ 2,5 mi');
+    expect(reaisCompactos(0)).toBe('R$\u00a00');
+    expect(reaisCompactos(500)).toBe('R$\u00a0500');
+    expect(reaisCompactos(1200)).toBe('R$\u00a01,2 mil');
+    expect(reaisCompactos(2000)).toBe('R$\u00a02 mil');
+    expect(reaisCompactos(2_500_000)).toBe('R$\u00a02,5 mi');
   });
 });
 
@@ -903,9 +903,9 @@ describe('planos do filtro das cobranças', () => {
     const p = (id: string, nome: string, valorCentavos: number, arquivado = false) => ({ id, nome, valorCentavos, arquivado });
     expect(opcoesDePlanoDoFiltro([p('3', 'Mensal', 20000, true), p('1', 'Mensal', 15000), p('2', 'Trimestral', 40000), p('1', 'Mensal', 15000)]))
       .toEqual([
-        { valor: '1', rotulo: 'Mensal · R$ 150,00' },
+        { valor: '1', rotulo: 'Mensal · R$\u00a0150,00' },
         { valor: '2', rotulo: 'Trimestral' },
-        { valor: '3', rotulo: 'Mensal · R$ 200,00 (arquivado)' },
+        { valor: '3', rotulo: 'Mensal · R$\u00a0200,00 (arquivado)' },
       ]);
     expect(opcoesDePlanoDoFiltro([])).toEqual([]);
   });
@@ -998,8 +998,8 @@ describe('cobrança de saída', () => {
   });
   it('a linha de informação do aluno nunca diz "Mensalidade" para a saída', () => {
     const base = { situacao: 'ABERTA' as const, vencida: false, vencimento: '2026-11-20', valorCentavos: 45_000, pagoEm: null };
-    expect(semEspacoDaSaida(informacaoDaCobranca({ ...base, tipo: 'SAIDA' }))).toBe('Cobrança de saída de R$ 450,00, vence em 20/11');
-    expect(semEspacoDaSaida(informacaoDaCobranca({ ...base, tipo: 'MENSALIDADE' }))).toBe('Mensalidade de R$ 450,00, vence em 20/11');
+    expect(semEspacoDaSaida(informacaoDaCobranca({ ...base, tipo: 'SAIDA' }))).toBe('Cobrança de saída de R$\u00a0450,00, vence em 20/11');
+    expect(semEspacoDaSaida(informacaoDaCobranca({ ...base, tipo: 'MENSALIDADE' }))).toBe('Mensalidade de R$\u00a0450,00, vence em 20/11');
     expect(informacaoDaCobranca({ ...base, vencida: true, tipo: 'SAIDA' })).toBe('Em aberto desde 20/11');
   });
 });
@@ -1046,12 +1046,12 @@ describe('cobrança avulsa: rótulo, selo e linha da lista', () => {
   });
   it('a linha do aluno chama a avulsa de "Cobrança avulsa", nunca de Mensalidade', () => {
     const base = { situacao: 'ABERTA' as const, vencida: false, vencimento: '2026-12-05', valorCentavos: 15_000, pagoEm: null };
-    expect(informacaoDaCobranca({ ...base, tipo: 'AVULSA' })).toBe('Cobrança avulsa de R$ 150,00, vence em 05/12');
+    expect(informacaoDaCobranca({ ...base, tipo: 'AVULSA' })).toBe('Cobrança avulsa de R$\u00a0150,00, vence em 05/12');
     expect(informacaoDaCobranca({ ...base, vencida: true, tipo: 'AVULSA' })).toBe('Em aberto desde 05/12');
   });
   it('a linha da lista do treinador aceita a avulsa (competência nula não entra na conta)', () => {
     const c = { valorCentavos: 15_000, situacao: 'ABERTA' as const, vencida: false, vencimento: '2026-12-05', diasDeAtraso: null, pagoEm: null, forma: null };
-    expect(resumoDaCobranca(c, '2026-11-17')).toBe('R$ 150,00 · vence 05/12');
+    expect(resumoDaCobranca(c, '2026-11-17')).toBe('R$\u00a0150,00 · vence 05/12');
   });
 });
 

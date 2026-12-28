@@ -56,9 +56,9 @@ const FORMAS_CURTAS: { valor: FormaDasRepeticoes; rotulo: string }[] = [
 
 /**
  * Área das repetições compactas: a escolha Faixa | Exata | AMRAP (~200) e "[64] a [64] reps", igual nas três formas (o que
- * vem depois não pula). Encolhe até a largura do pai.
+ * vem depois não pula): 377 px medidos na Faixa, a forma mais larga. Encolhe até a largura do pai.
  */
-export const LARGURA_DAS_REPETICOES = 420;
+export const LARGURA_DAS_REPETICOES = 384;
 
 /**
  * Quantidade exata, faixa ou AMRAP. A escolha fica com a tela enquanto o valor não a distingue (faixa 8 a 8, ou vazio).

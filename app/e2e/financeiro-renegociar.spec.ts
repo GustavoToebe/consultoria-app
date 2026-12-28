@@ -62,7 +62,7 @@ async function abrirPeloLote(page: Page) {
 /** Etapa 2: R$ 10,01 de acréscimo (a sobra de 1 centavo vai à última), 3 parcelas a partir de 31/10/2026 e o motivo. */
 async function preencherCondicoes(folha: ReturnType<Page['getByRole']>, parcelas = '3') {
   await folha.getByLabel('Acréscimo (opcional)').pressSequentially('1001');
-  await expect(folha.getByLabel('Acréscimo (opcional)')).toHaveValue('R$ 10,01');
+  await expect(folha.getByLabel('Acréscimo (opcional)')).toHaveValue('R$\u00a010,01');
   await folha.getByLabel('Parcelas', { exact: true }).fill(parcelas);
   await folha.getByLabel('Primeiro vencimento').fill('31/10/2026');
   await folha.getByLabel('Motivo', { exact: true }).fill('Combinado com a aluna');

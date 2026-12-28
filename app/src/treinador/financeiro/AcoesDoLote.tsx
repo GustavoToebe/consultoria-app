@@ -106,7 +106,7 @@ export function useAcoesEmLote({ aoCancelar, aoResultado }: {
   const n = cancelando?.length ?? 0;
   const painel = (
     <PainelConfirmacao visivel={!!cancelando} perigo titulo={`Cancelar ${quantas(n)}?`}
-      mensagem={`${n === 1 ? 'A cobrança deixa' : `As ${n} cobranças deixam`} de valer e ${n === 1 ? 'sai' : 'saem'} das contas de recebimento. Soma dos valores: ${centavosParaTela(totalDoLote(cancelando ?? [])).replace('R$ ', 'R$\u00a0')}. Não tem volta: para cobrar de novo, gere outra cobrança.`}
+      mensagem={`${n === 1 ? 'A cobrança deixa' : `As ${n} cobranças deixam`} de valer e ${n === 1 ? 'sai' : 'saem'} das contas de recebimento. Soma dos valores: ${centavosParaTela(totalDoLote(cancelando ?? []))}. Não tem volta: para cobrar de novo, gere outra cobrança.`}
       rotuloConfirmar={`Cancelar ${quantas(n)}`} rotuloCancelar="Voltar" carregando={ocupado === 'CANCELAR'}
       aoConfirmar={cancelar} aoCancelar={() => { if (ocupado !== 'CANCELAR') setCancelando(null); }}>
       <Campo rotulo="Motivo (opcional)" valor={motivo} aoMudar={setMotivo} linhas={2} maxLength={LIMITES.motivo}

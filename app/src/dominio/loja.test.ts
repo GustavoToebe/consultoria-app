@@ -37,7 +37,7 @@ describe('o que a página mostra por item e por plataforma (D6)', () => {
   it('web: tudo (preço vigente com o antes e o prazo, cupom aparado, link)', () => {
     expect(itemDaLojaParaMostrar(item, 'web')).toEqual({
       id: 'i1', nome: 'Fullbody', descricao: 'Planilha de 12 semanas', foto: true, fotoAtualizadaEm: '2026-11-16T03:00:00Z',
-      preco: { atual: 'R$ 99,00', antes: 'R$ 149,00', validade: 'Preço especial até 27/11/2026' }, cupom: 'BLACK', linkUrl: 'https://loja.exemplo/fullbody',
+      preco: { atual: 'R$\u00a099,00', antes: 'R$\u00a0149,00', validade: 'Preço especial até 27/11/2026' }, cupom: 'BLACK', linkUrl: 'https://loja.exemplo/fullbody',
     });
   });
 

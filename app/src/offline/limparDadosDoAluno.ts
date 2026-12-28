@@ -28,7 +28,8 @@ export async function limparDadosDoAluno(
   await apagarTodasAsFotosLocais(usuarioId).catch(() => undefined);
   // Pasta privada das fotos e vídeos do treino ainda não enviados; as linhas da fila e as notas saem com o repositório.
   try {
-    apagarTodasAsMidiasLocais(usuarioId);
+    // Esperado: a web recarrega logo depois (troca de conta) e cortaria a exclusão no meio.
+    await apagarTodasAsMidiasLocais(usuarioId);
   } catch {
     // Pasta que já não existe: nada a apagar.
   }

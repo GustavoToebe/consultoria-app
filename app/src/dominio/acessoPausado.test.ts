@@ -44,9 +44,9 @@ describe('ordenarCobrancasParaRegularizacao', () => {
 
 describe('textoDoAvisoDePausa', () => {
   it('N dias, 1 dia (singular) e hoje, com o valor no formato de moeda', () => {
-    expect(textoDoAvisoDePausa({ diasRestantes: 3, valorCentavos: 25_000 })).toBe('Seu acesso será pausado em 3 dias se a mensalidade de R$ 250,00 não for paga');
-    expect(textoDoAvisoDePausa({ diasRestantes: 1, valorCentavos: 123_456 })).toBe('Seu acesso será pausado em 1 dia se a mensalidade de R$ 1.234,56 não for paga');
-    expect(textoDoAvisoDePausa({ diasRestantes: 0, valorCentavos: 9_990 })).toBe('Seu acesso será pausado hoje se a mensalidade de R$ 99,90 não for paga');
+    expect(textoDoAvisoDePausa({ diasRestantes: 3, valorCentavos: 25_000 })).toBe('Seu acesso será pausado em 3 dias se a mensalidade de R$\u00a0250,00 não for paga');
+    expect(textoDoAvisoDePausa({ diasRestantes: 1, valorCentavos: 123_456 })).toBe('Seu acesso será pausado em 1 dia se a mensalidade de R$\u00a01.234,56 não for paga');
+    expect(textoDoAvisoDePausa({ diasRestantes: 0, valorCentavos: 9_990 })).toBe('Seu acesso será pausado hoje se a mensalidade de R$\u00a099,90 não for paga');
     expect(textoDoAvisoDePausa({ diasRestantes: -1, valorCentavos: 9_990 })).toMatch(/pausado hoje/);
   });
 
