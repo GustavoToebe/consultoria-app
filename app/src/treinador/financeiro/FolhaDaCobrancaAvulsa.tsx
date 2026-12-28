@@ -1,4 +1,4 @@
-import { Check, X } from 'lucide-react-native';
+import { X } from 'lucide-react-native';
 import { useRef, useState, type RefObject } from 'react';
 import { StyleSheet, useWindowDimensions, View, type TextInput } from 'react-native';
 
@@ -11,7 +11,6 @@ import { dadosEmDia } from '../../dominio/dadosEmDia';
 import { hojeEmBrasilia } from '../../dominio/financeiro';
 import { centavosDaTela, centavosParaTela, dataDaTela, dataParaTela } from '../../dominio/formatos';
 import { novoUid } from '../../dominio/uid';
-import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
@@ -24,6 +23,7 @@ import { Alerta, MensagemErro } from '../../ui/Estados';
 import { focarPrimeiroComErro, textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
 import { IconeBotao } from '../../ui/IconeBotao';
+import { IndicadorDeEtapas, modoDasEtapas } from '../../ui/IndicadorDeEtapas';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Selo } from '../../ui/Selo';
@@ -40,10 +40,8 @@ const ESCOLHIDOS_VISIVEIS = 8;
 const PAGINA_DOS_ATIVOS = 100;
 /** Até quantas páginas de ativos a folha busca para achar quem saiu da lista depois de um 404/409. */
 const PAGINAS_DOS_ATIVOS = 10;
-/** Abaixo desta largura da janela o indicador vira uma linha só ("Etapa 2 de 3 · Descrição e valor"). */
-const LARGURA_DAS_ETAPAS = 480;
 
-const NOMES_DAS_ETAPAS: Record<EtapaDaAvulsa, string> = { 1: 'Alunos', 2: 'Descrição e valor', 3: 'Vencimento e parcelas' };
+const ETAPAS: { etapa: EtapaDaAvulsa; rotulo: string }[] = [{ etapa: 1, rotulo: 'Alunos' }, { etapa: 2, rotulo: 'Descrição e valor' }, { etapa: 3, rotulo: 'Vencimento e parcelas' }];
 
 interface Escolhido { id: string; nome: string }
 
@@ -224,7 +222,6 @@ export function FolhaDaCobrancaAvulsa({ aoFechar, aoGerar }: { aoFechar: () => v
     );
   };
 
-  const estreita = width < LARGURA_DAS_ETAPAS;
   const rodape = (
     <>
       {etapa === 1
@@ -244,7 +241,7 @@ export function FolhaDaCobrancaAvulsa({ aoFechar, aoGerar }: { aoFechar: () => v
 
   return (
     <Folha visivel titulo="Nova cobrança avulsa" aoFechar={aoFechar} rodape={rodape} statusDoRodape={status}
-      faixa={<Etapas etapa={etapa} estreita={estreita} />}>
+      faixa={<View aria-live="polite"><IndicadorDeEtapas etapas={ETAPAS} atual={etapa} modo={modoDasEtapas(width, true)} rotuloDaLista="Etapas da cobrança" /></View>}>
       <View style={estilos.coluna}>
         {aviso ? <Alerta tom="perigo" texto={aviso} /> : null}
         {etapa === 1 ? (
@@ -425,35 +422,6 @@ function PreviaDasParcelas({ entrada, alunos }: { entrada: EntradaDaAvulsa; alun
   );
 }
 
-/**
- * Indicador das três etapas, fixo sob o título (o mesmo desenho do assistente de importação): a atual com o número
- * cheio e sublinhado em `texto`, as feitas com ✓, as próximas suaves. Estreito, uma linha só. Anunciado ao mudar.
- */
-function Etapas({ etapa, estreita }: { etapa: EtapaDaAvulsa; estreita: boolean }) {
-  const { cores } = useTema();
-  const nome = NOMES_DAS_ETAPAS[etapa];
-  const rotulo = `Etapa ${etapa} de 3: ${nome}`;
-  if (estreita) {
-    return <View aria-live="polite"><Texto variante="rotulo" cor={cores.texto} accessibilityLabel={rotulo}>{`Etapa ${etapa} de 3 · ${nome}`}</Texto></View>;
-  }
-  return (
-    <View style={estilos.etapas} accessible accessibilityLabel={rotulo} aria-live="polite">
-      {([1, 2, 3] as const).map((n) => {
-        const atual = n === etapa;
-        const feita = n < etapa;
-        return (
-          <View key={n} style={[estilos.etapa, { borderBottomColor: atual ? cores.texto : cores.borda }]}>
-            <View style={[estilos.bolinha, { borderColor: atual || feita ? cores.texto : cores.bordaCampo, backgroundColor: atual ? cores.texto : 'transparent' }]}>
-              {feita ? <Check size={14} color={cores.texto} aria-hidden /> : <Texto variante="pequeno" cor={atual ? cores.fundo : cores.textoSuave}>{n}</Texto>}
-            </View>
-            <Texto variante={atual ? 'rotulo' : 'pequeno'} cor={atual ? cores.texto : cores.textoSuave} numberOfLines={2} style={estilos.nome}>{NOMES_DAS_ETAPAS[n]}</Texto>
-          </View>
-        );
-      })}
-    </View>
-  );
-}
-
 const estilos = StyleSheet.create({
   coluna: { gap: espaco(2) },
   esmaecido: { opacity: 0.6 },
@@ -464,7 +432,4 @@ const estilos = StyleSheet.create({
   nome: { flex: 1, minWidth: 0, gap: 2 },
   previa: { gap: espaco(1) },
   parcela: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), paddingVertical: espaco(1) },
-  etapas: { flexDirection: 'row', gap: espaco(1) },
-  etapa: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: espaco(0.75), paddingVertical: espaco(0.5), borderBottomWidth: 2 },
-  bolinha: { width: 24, height: 24, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 });

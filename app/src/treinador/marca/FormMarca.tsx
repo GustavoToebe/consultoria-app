@@ -33,7 +33,7 @@ import { colunasDaMarca } from '../../dominio/arranjoDaMarca';
 import type { CartaoDoFormulario } from './CartoesDoFormulario';
 import { ComPrevia } from './ComPrevia';
 import { GradeDeAmostras, OpcaoDeAmostra } from './GradeDeAmostras';
-import { PreviaDaMarca } from './PreviaDaMarca';
+import { PreviaDaMarca, type SegundaTelaDaPrevia } from './PreviaDaMarca';
 import { RodapeDeSalvar } from './RodapeDeSalvar';
 import { LOGO_MAXIMO, useEnvioDaLogo } from './useEnvioDaLogo';
 import { useSalvarConsultoria } from './useSalvarConsultoria';
@@ -93,6 +93,7 @@ export function FormMarca({ consultoria, aoSalvar, aoConflito }: Props) {
   // D8: ausente na resposta = ligado (o padrão da consultoria).
   const viaInicial = mostrarViaOvertraining(inicial);
   const [via, setVia] = useState(viaInicial);
+  const [telaDaPrevia, setTelaDaPrevia] = useState<SegundaTelaDaPrevia>('entrar');
   const [confirmarRemocao, setConfirmarRemocao] = useState(false);
   const logo = useEnvioDaLogo({
     aoEnviar: (marca) => {
@@ -227,7 +228,8 @@ export function FormMarca({ consultoria, aoSalvar, aoConflito }: Props) {
     ) },
     { chave: 'compartilhar', peso: 15, conteudo: (
       <Cartao style={estilos.estica} titulo="Cartão de compartilhar" descricao="O cartão que o aluno compartilha ao terminar um treino leva a sua logo.">
-        <Interruptor rotulo="Mostrar “via Overtraining” no cartão de compartilhar" valor={via} aoMudar={setVia}
+        <Interruptor rotulo="Mostrar “via Overtraining” no cartão de compartilhar" valor={via}
+          aoMudar={(v) => { setVia(v); setTelaDaPrevia('cartao'); }}
           ajuda="Uma linha pequena no pé do cartão, abaixo da sua marca. Desligado, o cartão leva só a sua marca." />
       </Cartao>
     ) },
@@ -240,7 +242,7 @@ export function FormMarca({ consultoria, aoSalvar, aoConflito }: Props) {
         colunas={colunasDaMarca}
         cartoes={cartoes}
         previa={(arranjo, colunas) => (
-          <PreviaDaMarca marca={previa} tema={tema} arranjo={arranjo} colunas={colunas} remetente={remetenteDosEmails(consultoria.emailRemetenteNome, previa.nome)} />
+          <PreviaDaMarca marca={previa} tema={tema} arranjo={arranjo} colunas={colunas} tela={telaDaPrevia} aoMudarTela={setTelaDaPrevia} remetente={remetenteDosEmails(consultoria.emailRemetenteNome, previa.nome)} />
         )}
         fim={(
           <>

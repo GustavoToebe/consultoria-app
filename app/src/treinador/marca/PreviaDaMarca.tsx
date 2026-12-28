@@ -2,8 +2,11 @@ import { Check, Dumbbell, FlaskConical, House, RefreshCw, Salad, Smartphone, Use
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { CartaoDoTreino, type DadosDoCartao } from '../../aluno/CartaoDoTreino';
 import type { Marca, Tema } from '../../api/tipos';
 import { modoDoTema, temaDaPrevia, type ModoDaPrevia } from '../../dominio/previaDaMarca';
+import { mostrarViaOvertraining } from '../../dominio/viaOvertraining';
+import { logoComoDataUri } from '../../pdf/logo';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { ALVO_TOQUE, espaco, fontes, marcaParaPeca, marcaParaTexto, paletaDe, RAIO, RAIO_CONTROLE, textoSobre, type Cores } from '../../tema/tokens';
 import { coresDaOpcao, pecaDoFormulario } from '../../ui/corDoFormulario';
@@ -13,14 +16,17 @@ import { ListaComIcones } from '../../ui/ListaComIcones';
 import { LinkTexto } from '../../ui/LinkTexto';
 import { MarcaTitulo } from '../../ui/MarcaTitulo';
 import { Texto } from '../../ui/Texto';
+import { useCarregar } from '../../ui/useCarregar';
 import { GRADE_DAS_MINIATURAS_EM_DUAS, PAR_DE_CELULARES, VAO_DOS_CELULARES, type ArranjoDaMarca, type ColunasDaMarca } from '../../dominio/arranjoDaMarca';
 import { Celular } from './Celular';
 import { Escala, Inerte } from './Escala';
 import { MiniaturaDoEmail, MiniaturaDoPdf } from './MiniaturasDaMarca';
 
 const MODOS: { valor: ModoDaPrevia; rotulo: string }[] = [{ valor: 'ESCURO', rotulo: 'Escuro' }, { valor: 'CLARO', rotulo: 'Claro' }];
-type TelaPublicaDaPrevia = 'entrar' | 'inscricao';
-const TELAS: { valor: TelaPublicaDaPrevia; rotulo: string }[] = [{ valor: 'entrar', rotulo: 'Tela de entrar' }, { valor: 'inscricao', rotulo: 'Quero ser aluno' }];
+export type SegundaTelaDaPrevia = 'entrar' | 'inscricao' | 'cartao';
+const TELAS: { valor: SegundaTelaDaPrevia; rotulo: string }[] = [
+  { valor: 'entrar', rotulo: 'Tela de entrar' }, { valor: 'inscricao', rotulo: 'Quero ser aluno' }, { valor: 'cartao', rotulo: 'Cartão de compartilhar' },
+];
 
 interface Props {
   marca: Marca;
@@ -31,21 +37,22 @@ interface Props {
   arranjo: ArranjoDaMarca;
   /** Ao lado do formulário: as medidas da coluna da prévia (`colunasDaMarca`); `null` embaixo dele. */
   colunas: ColunasDaMarca | null;
+  /** O que o segundo celular mostra. Mora no formulário: mexer no "via Overtraining" traz o cartão para a prévia (28/12). */
+  tela: SegundaTelaDaPrevia;
+  aoMudarTela: (tela: SegundaTelaDaPrevia) => void;
 }
 
 /**
  * Prévia ao vivo da Marca (28/11): "Ver em: Escuro · Claro" no topo; os dois celulares lado a lado (Início do aluno e
- * Tela de entrar), num desenho fixo de 380 × 640 cada, reduzido para caber na largura (`Escala`; ao lado do formulário a
+ * a segunda tela: entrar, inscrição ou o cartão de compartilhar), num desenho fixo de 380 × 640 cada, reduzido para caber na largura (`Escala`; ao lado do formulário a
  * coluna já tem a largura dos celulares, `colunasDaMarca`, e nada sobra dos lados); embaixo, o cabeçalho do PDF no modelo de
  * Documentos e o e-mail de convite, ou os dois numa coluna ao lado dos celulares na prévia deitada da tela muito larga
  * (08/12). Tudo com dados fictícios e nada tocável: é desenho.
  */
-export function PreviaDaMarca({ marca, tema, remetente, arranjo, colunas }: Props) {
+export function PreviaDaMarca({ marca, tema, remetente, arranjo, colunas, tela, aoMudarTela }: Props) {
   const { temFuncionalidade } = useSessao();
   // O modo escolhido vale para o tema em que foi escolhido: trocar o tema padrão volta a prévia ao modo dele.
   const [vista, setVista] = useState<{ de: Tema; modo: ModoDaPrevia } | null>(null);
-  // O segundo celular mostra a tela de entrar ou o formulário de inscrição (23/12).
-  const [tela, setTela] = useState<TelaPublicaDaPrevia>('entrar');
   const modo = vista && vista.de === tema ? vista.modo : modoDoTema(tema);
   const mostrado = temaDaPrevia(tema, modo);
   const { nome, cores } = paletaDe(mostrado);
@@ -65,6 +72,10 @@ export function PreviaDaMarca({ marca, tema, remetente, arranjo, colunas }: Prop
           {tela === 'entrar' ? (
             <Celular legenda="Tela de entrar" descricao={`Prévia da tela de entrar na paleta ${nome}`} testID="previa-de-entrar" cores={cores}>
               <TelaDeEntrar marca={marca} cores={cores} />
+            </Celular>
+          ) : tela === 'cartao' ? (
+            <Celular legenda="Cartão de compartilhar" descricao="Prévia do cartão que o aluno compartilha ao terminar um treino" testID="previa-do-cartao" cores={cores}>
+              <CartaoDeCompartilhar marca={marca} cores={cores} />
             </Celular>
           ) : (
             <Celular legenda="Quero ser aluno" descricao={`Prévia do formulário de inscrição na paleta ${nome}`} testID="previa-da-inscricao" cores={cores}>
@@ -92,7 +103,7 @@ export function PreviaDaMarca({ marca, tema, remetente, arranjo, colunas }: Prop
           {/* O desenho dos celulares é inerte e fora do leitor de tela: este texto diz o que ele mostra. Deitada (tela muito
               larga), as três frases lado a lado ocupam a largura do título: numa pilha de frases curtas sobrava uma faixa vazia. */}
           <ListaComIcones colunas={deitada ? 3 : 1} itens={[
-            { icone: Smartphone, texto: 'O Início do aluno, a tela de entrar ou o formulário de inscrição, o cabeçalho do PDF e o e-mail de convite.' },
+            { icone: Smartphone, texto: 'O Início do aluno, a tela que você escolher ao lado dele, o cabeçalho do PDF e o e-mail de convite.' },
             { icone: RefreshCw, texto: `Muda junto com o que você escolhe ${larga ? 'ao lado' : 'acima'}.` },
             { icone: FlaskConical, texto: 'Dados de exemplo, nada é enviado.' },
           ]} />
@@ -101,7 +112,9 @@ export function PreviaDaMarca({ marca, tema, remetente, arranjo, colunas }: Prop
           <Texto variante="rotulo" aria-hidden>Ver em</Texto>
           <Escolha opcoes={MODOS} valor={modo} aoMudar={(m) => setVista({ de: tema, modo: m })} descricao="Ver a prévia em" />
           <Texto variante="suave">{`Paleta ${nome}`}</Texto>
-          <Escolha opcoes={TELAS} valor={tela} aoMudar={setTela} descricao="Segunda tela da prévia" />
+          <View style={estilos.segundaTela}>
+            <Escolha opcoes={TELAS} valor={tela} aoMudar={aoMudarTela} descricao="Segunda tela da prévia" segmentosIguais />
+          </View>
         </View>
       </View>
       {deitada ? (
@@ -206,6 +219,30 @@ function TelaDeEntrar({ marca, cores }: { marca: Marca; cores: Cores }) {
   );
 }
 
+const TREINO_DO_CARTAO = {
+  titulo: 'Costas e bíceps', linhaDoTreino: 'Segunda · Treino A · 21/12', resumo: '', resumoComVolume: '',
+  numeros: [
+    { rotulo: 'Duração', valor: '52 min', falado: '' }, { rotulo: 'Volume', valor: '8.240 kg', falado: '' }, { rotulo: 'Séries', valor: '18', falado: '' },
+  ],
+  exercicios: [], melhores: [], dias: [], sequencia: null, foto: null,
+} satisfies Partial<DadosDoCartao>;
+
+/** A tela do fim do treino com o cartão de verdade (`aluno/CartaoDoTreino`), no layout e no fundo em que ele abre. */
+function CartaoDeCompartilhar({ marca, cores }: { marca: Marca; cores: Cores }) {
+  const logo = useCarregar(marca.logoUrl, () => logoComoDataUri(marca));
+  return (
+    <View style={estilos.fimDoTreino}>
+      <Texto style={[estilos.ola, { color: cores.texto }]}>Mandou bem!</Texto>
+      <View style={estilos.cartaoDoTreino}>
+        <CartaoDoTreino layout="classico" fundo="marca" proporcao="9:16" largura={300} dados={{
+          ...TREINO_DO_CARTAO, nomeDaConsultoria: marca.nome, corPrimaria: marca.corPrimaria,
+          logo: marca.logoUrl ? logo.dados ?? null : null, via: mostrarViaOvertraining(marca),
+        }} />
+      </View>
+    </View>
+  );
+}
+
 const INTERESSES_DA_PREVIA = ['Treino', 'Dieta', 'Treino e dieta', 'Ainda não sei'];
 const ACADEMIAS_DA_PREVIA = ['Academia completa, com máquinas e pesos livres', 'Em casa, com halteres e elásticos'];
 
@@ -258,6 +295,8 @@ const estilos = StyleSheet.create({
   topo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1.5) },
   titulos: { flexGrow: 1, flexShrink: 1, flexBasis: 240, gap: 2 },
   verEm: { flexShrink: 1, maxWidth: '100%', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1) },
+  // Três rótulos numa linha só; onde não cabem (celular), encolhe até a linha e o rótulo comprido quebra.
+  segundaTela: { width: 536, flexShrink: 1, minWidth: 0, maxWidth: '100%' },
   celulares: { flexDirection: 'row', gap: VAO_DOS_CELULARES },
   corpo: { padding: espaco(2), gap: espaco(1.5) },
   topoDoInicio: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1) },
@@ -278,6 +317,8 @@ const estilos = StyleSheet.create({
   aba: { flex: 1, alignItems: 'center', gap: 2 },
   pilula: { paddingHorizontal: espaco(1.5), paddingVertical: 4, borderRadius: 999 },
   rotuloDaAba: { fontSize: 11, lineHeight: 14 },
+  fimDoTreino: { flex: 1, padding: espaco(2), justifyContent: 'center', gap: espaco(1.5) },
+  cartaoDoTreino: { alignSelf: 'center', borderRadius: RAIO, overflow: 'hidden' },
   entrar: { flex: 1, padding: espaco(2.5), justifyContent: 'center', gap: espaco(2) },
   // Estica (não centra) como o topo da `TelaPublica`: a logo grande tem `width: 100%` e precisa de uma caixa com largura.
   cabecaDeEntrar: { gap: espaco(2) },
