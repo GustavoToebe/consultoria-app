@@ -27,25 +27,15 @@ class ConfiguracaoConsultoriaTest {
     }
 
     @Test
-    void somenteGuiaValeNoAquecimentoENaPreparacaoPorPadrao() {
-        assertThat(tipo(Papel.AQUECIMENTO, null).somenteGuiaEfetivo()).isTrue();
-        assertThat(tipo(Papel.PREPARACAO, null).somenteGuiaEfetivo()).isTrue();
-        assertThat(tipo(Papel.PREPARACAO, true).somenteGuiaEfetivo()).isTrue();
-        assertThat(tipo(Papel.PREPARACAO, false).somenteGuiaEfetivo()).isFalse();
-        assertThat(tipo(Papel.TRABALHO, null).somenteGuiaEfetivo()).isFalse();
-        assertThat(tipo(Papel.POS_TRABALHO, false).somenteGuiaEfetivo()).isFalse();
-        assertThat(PADRAO.tipos().stream().filter(t -> t.papel() == Papel.AQUECIMENTO || t.papel() == Papel.PREPARACAO))
-                .isNotEmpty().allMatch(TipoDeSerie::somenteGuiaEfetivo);
-    }
-
-    @Test
-    void somenteGuiaLigadoSoEmAquecimentoOuPreparacao() {
-        assertThatNoException().isThrownBy(() -> ConfiguracaoConsultoria.validar(com(tipo(Papel.AQUECIMENTO, true))));
-        assertThatNoException().isThrownBy(() -> ConfiguracaoConsultoria.validar(com(tipo(Papel.PREPARACAO, false))));
-        assertThatNoException().isThrownBy(() -> ConfiguracaoConsultoria.validar(com(tipo(Papel.TRABALHO, false))));
-        for (Papel p : List.of(Papel.TRABALHO, Papel.POS_TRABALHO, Papel.OUTRO)) {
-            assertThatThrownBy(() -> ConfiguracaoConsultoria.validar(com(tipo(p, true))))
-                    .isInstanceOf(BadRequestException.class).hasMessageContaining("aquecimento e preparação");
+    void aquecimentoEPreparacaoSaoSempreOpcionaisEOSomenteGuiaGravadoNaoDecideNada() {
+        for (Boolean gravado : new Boolean[] {null, true, false}) {
+            assertThat(tipo(Papel.AQUECIMENTO, gravado).preparatorio()).isTrue();
+            assertThat(tipo(Papel.PREPARACAO, gravado).preparatorio()).isTrue();
+            for (Papel p : List.of(Papel.TRABALHO, Papel.POS_TRABALHO, Papel.OUTRO)) {
+                assertThat(tipo(p, gravado).preparatorio()).isFalse();
+                // O campo antigo é lido sem erro em qualquer papel.
+                assertThatNoException().isThrownBy(() -> ConfiguracaoConsultoria.validar(com(tipo(p, gravado))));
+            }
         }
     }
 
@@ -77,9 +67,9 @@ class ConfiguracaoConsultoriaTest {
         ConfiguracaoConsultoria nova = json.readValue("{\"tipos\":" + json.writeValueAsString(PADRAO.tipos())
                 + ",\"regraDeProgressao\":\"SUPERAR_VOLUME\"}", ConfiguracaoConsultoria.class);
         assertThat(nova.regraDeProgressaoEfetiva()).isEqualTo(RegraDeProgressao.SUPERAR_VOLUME);
-        // JSON de tipo sem o campo: resolve como somente guia no aquecimento.
+        // JSON de tipo sem o campo continua lido.
         TipoDeSerie semCampo = json.readValue("{\"codigo\":\"A\",\"nome\":\"A\",\"papel\":\"AQUECIMENTO\"}", TipoDeSerie.class);
         assertThat(semCampo.somenteGuia()).isNull();
-        assertThat(semCampo.somenteGuiaEfetivo()).isTrue();
+        assertThat(semCampo.preparatorio()).isTrue();
     }
 }

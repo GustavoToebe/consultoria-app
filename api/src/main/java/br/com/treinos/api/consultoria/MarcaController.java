@@ -47,6 +47,14 @@ public class MarcaController {
         return marcas.alterarMarca(eu.consultoriaId(), request);
     }
 
+    /** A mesma autorização de quem grava metodologia ({@code PUT /receitas/{id}/conteudo}). */
+    @PreAuthorize("hasAuthority('PERM_MODELO_ALTERAR')")
+    @PutMapping("/alunos-anotam-aquecimento")
+    public ConsultoriaResponse alterarAlunosAnotamAquecimento(@AuthenticationPrincipal UsuarioAutenticado eu,
+                                                             @RequestBody @Valid MarcaService.AlunosAnotamAquecimentoRequest request) {
+        return marcas.alterarAlunosAnotamAquecimento(eu.consultoriaId(), request.alunosAnotamAquecimento());
+    }
+
     // Só o PUT: o interceptor deixa GET e DELETE livres, então a consultoria que perde o PDF segue lendo o que já configurou.
     @ExigeFuncionalidade(RecursosDoApp.FUNCIONALIDADE_PDF)
     @PreAuthorize("hasAuthority('PERM_MARCA_ALTERAR')")

@@ -12,12 +12,15 @@ import org.hibernate.annotations.TenantId;
 import java.time.Instant;
 import java.util.UUID;
 
-/** Nome, estilo de avatar, tom e avatar próprio do assistente da consultoria (uma linha; sem linha valem os padrões de fábrica). */
+/**
+ * Estilo de avatar, tom e avatar próprio do assistente da consultoria (uma linha; sem linha valem os padrões de fábrica). A coluna
+ * {@code nome} continua no banco com o que cada consultoria escreveu, sem uso: o assistente se chama {@link #NOME} para todas.
+ */
 @Entity
 @Table(name = "agente_configuracao")
 public class IdentidadeDoAgente {
 
-    public static final String NOME_PADRAO = "Over";
+    public static final String NOME = "Over";
     public static final String ESTILO_PADRAO = "ORBE";
     public static final String TOM_PADRAO = "DIRETO";
 
@@ -27,8 +30,6 @@ public class IdentidadeDoAgente {
     @TenantId
     @Column(name = "consultoria_id", nullable = false, updatable = false)
     private UUID consultoriaId;
-    @Column(nullable = false, length = 30)
-    private String nome = NOME_PADRAO;
     @Column(name = "estilo_avatar", nullable = false, length = 24)
     private String estiloAvatar = ESTILO_PADRAO;
     @Column(nullable = false, length = 12)
@@ -49,8 +50,7 @@ public class IdentidadeDoAgente {
         this.atualizadoEm = agora;
     }
 
-    void definir(String nome, String estiloAvatar, String tom, Instant agora) {
-        if (nome != null) this.nome = nome;
+    void definir(String estiloAvatar, String tom, Instant agora) {
         if (estiloAvatar != null) this.estiloAvatar = estiloAvatar;
         if (tom != null) this.tom = tom;
         this.atualizadoEm = agora;
@@ -60,10 +60,6 @@ public class IdentidadeDoAgente {
         this.avatarTipo = tipo;
         this.avatarBytes = bytes;
         this.atualizadoEm = agora;
-    }
-
-    public String getNome() {
-        return nome;
     }
 
     public String getEstiloAvatar() {

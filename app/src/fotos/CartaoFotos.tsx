@@ -1,4 +1,4 @@
-import { ImageOff, Plus, Trash2 } from 'lucide-react-native';
+import { ImageOff, ImagePlus, Plus, Trash2 } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
@@ -24,16 +24,13 @@ import {
   datasDaPosicao,
   fotoEmUso,
   fotosDaData,
-  paresNaOrdem,
   posicoesDe,
-  type ImagemDaComparacao,
   primeiraEUltima,
   proximaFoto,
   rotuloDaData,
   textoDaDiferenca,
-  type PedidoDeComparacao,
 } from '../dominio/comparacaoDeFotos';
-import type { Enquadramento } from '../dominio/enquadramento';
+import { escolhaDoRascunho, RASCUNHO_NOVO } from '../dominio/criarImagem';
 import { dataParaTela, numeroParaTela, SEM_DADO } from '../dominio/formatos';
 import { periodoDesdeOPrimeiro } from '../dominio/historicoDoAluno';
 import { chaveDoPeriodo, type Periodo } from '../dominio/periodoDaEvolucao';
@@ -51,7 +48,6 @@ import { MensagemErro, Vazio } from '../ui/Estados';
 import { PainelConfirmacao } from '../ui/PainelConfirmacao';
 import { useAviso } from '../ui/Aviso';
 import { ImagemProtegida } from '../ui/ImagemProtegida';
-import { LinhaDeAcoes } from '../ui/LinhaDeAcoes';
 import { Texto } from '../ui/Texto';
 import { textoDoErro } from '../ui/erros';
 import { baixarComparacao } from './baixarComparacao';
@@ -59,7 +55,7 @@ import { FolhaFotosAntigas } from './FolhaFotosAntigas';
 import { filtroDoPeriodo, FiltrosDasFotos, regraDaEscolha, SEM_FILTRO } from './FiltrosDasFotos';
 import { ListaDeFotos, type PesoNasFotos } from './ListaDeFotos';
 import { FolhaPesoDoDia } from './PesoDoDia';
-import { FolhaGerar } from './FolhaGerar';
+import { FolhaCriarImagem } from './criar/FolhaCriarImagem';
 import type { EstadoDaFoto } from './QuadroAjustavel';
 import { VisualizadorDeFotos } from './VisualizadorDeFotos';
 import { useCarregarDaFicha } from '../treinador/cacheDaFicha';
@@ -74,8 +70,8 @@ const PROPORCAO_DA_FOTO = 3 / 4;
 const SOBRE_AS_FOTOS = 'Fotos enviadas na anamnese e nas atualizações, e as fotos antigas que a equipe adicionou.';
 
 /**
- * Fotos do aluno: lista e comparação. Na ficha do treinador também gera a imagem.
- * No Histórico do aluno é o mesmo cartão, sem "Gerar imagem". `style` vai ao `Cartao` (o Corpo do Histórico o estica até a
+ * Fotos do aluno: lista e comparação, que ficam na ficha. "Criar imagem" (só na ficha do treinador) é à parte: abre a folha que
+ * monta o arquivo de divulgação. No Histórico do aluno é o mesmo cartão, sem ela. `style` vai ao `Cartao` (o Corpo do Histórico o estica até a
  * altura do Peso, ao lado).
  */
 export function CartaoFotos({ alunoId, autorizadoEm, aoRecarregar, style, podeAdicionarAntigas = false, aoMudarPeso, periodo }: {
@@ -106,6 +102,12 @@ export function CartaoFotos({ alunoId, autorizadoEm, aoRecarregar, style, podeAd
     setPeriodoVisto(chaveDaAba);
     setFiltro(filtroDoPeriodo(filtro, periodo));
   }
+  const [criando, setCriando] = useState(false);
+  // Rascunho de "Criar imagem" (fotos, título, enquadramento): sobrevive a fechar e reabrir a folha e some ao sair da ficha.
+  const [rascunho, setRascunho] = useState(RASCUNHO_NOVO);
+  // Tamanho natural de cada foto (ou erro), do `onLoad` da prévia: guardado aqui para o pedido prender o ajuste certo
+  // mesmo se a folha reabrir e "Baixar" vier antes de a foto carregar de novo.
+  const [estadosDasFotos, setEstadosDasFotos] = useState<Record<string, EstadoDaFoto>>({});
   const permiteAntigas = podeAdicionarAntigas && !!alunoId;
   const { dados, erro, carregando, recarregar } = useCarregarDaFicha(
     doAluno ? 'fotos:aluno' : `fotos:${alunoId}`,
@@ -145,6 +147,18 @@ export function CartaoFotos({ alunoId, autorizadoEm, aoRecarregar, style, podeAd
   const filtradas = filtrarFotos(dados ?? [], regraDaEscolha(filtro));
   const semPeso = avisoDasSemPeso(filtradas.datasSemPeso);
   const temFoto = !!dados && dados.length > 0;
+  const comparacao = useComparacao(filtradas.fotos);
+  // Todas as fotos, sem o filtro da lista: ele é da leitura na ficha.
+  const poses = posicoesDe(dados ?? []);
+  const escolha = escolhaDoRascunho(poses, rascunho);
+  const criarImagem = () => {
+    // O que está no Comparar vai junto; sem nada marcado lá, vale o rascunho.
+    if (comparacao.visao === 'comparar' && comparacao.grupo && comparacao.escolhidas.length >= MINIMO_DATAS) {
+      const { grupo, escolhidas } = comparacao;
+      setRascunho((atual) => ({ ...atual, pose: grupo.chave, fotoIds: escolhidas.map((f) => f.fotoId) }));
+    }
+    setCriando(true);
+  };
   // Sem a lista de pesos (falhou ou ainda não chegou) não dá para saber se foi o aluno que informou: o lápis espera.
   const peso = aoMudarPeso && pesos.dados
     ? { podeEditar: (data: string) => !pesoDoDia(pesos.dados ?? [], data).soLeitura, aoEditar: setEditandoPeso } : undefined;
@@ -152,7 +166,12 @@ export function CartaoFotos({ alunoId, autorizadoEm, aoRecarregar, style, podeAd
     <Cartao style={style} titulo="Fotos" periodo={temFoto && filtro.data === 'TUDO' ? periodoDesdeOPrimeiro(dados.map((f) => f.data)) : undefined}
       descricao={doAluno ? SOBRE_AS_FOTOS : undefined}
       aoLadoDoTitulo={doAluno ? undefined : temFoto ? <DicaDeTexto rotulo="Sobre as fotos" texto={SOBRE_AS_FOTOS} /> : null}
-      acoes={permiteAntigas ? <Botao rotulo="Adicionar fotos antigas" tipo="acao" Icone={Plus} aoTocar={() => setAdicionando(true)} /> : undefined}>
+      acoes={!doAluno && (temFoto || permiteAntigas) ? (
+        <>
+          {temFoto ? <Botao rotulo="Criar imagem" tipo="acao" Icone={ImagePlus} desabilitado={!escolha} motivo={escolha ? undefined : 'Precisa de fotos da mesma pose em duas datas.'} aoTocar={criarImagem} /> : null}
+          {permiteAntigas ? <Botao rotulo="Adicionar fotos antigas" tipo="acao" Icone={Plus} aoTocar={() => setAdicionando(true)} /> : null}
+        </>
+      ) : undefined}>
       {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} /> : null}
       {!dados && carregando ? <Esqueleto /> : null}
       {dados && !temFoto ? <Texto variante="suave">{doAluno ? 'Nenhuma foto enviada ainda.' : 'Nenhuma foto ainda'}</Texto> : null}
@@ -168,15 +187,18 @@ export function CartaoFotos({ alunoId, autorizadoEm, aoRecarregar, style, podeAd
           )}
           aoLimpar={() => setFiltro(SEM_FILTRO)}
           baixar={baixar}
-          gerar={alunoId ? (pedido) => gerarComparacao(alunoId, pedido) : undefined}
-          autorizadoEm={autorizadoEm ?? null}
-          aoRecarregar={aoRecarregar}
+          comparacao={comparacao}
+          daEquipe={!doAluno}
           aoAbrirMenu={permiteAntigas ? setMenu : undefined}
           peso={peso}
           guardar={guardar}
           excluir={excluir}
           podeExcluir={(f) => podeExcluirFoto(f.origem, pode)}
         />
+      ) : null}
+      {criando && alunoId && escolha ? (
+        <FolhaCriarImagem poses={poses} escolha={escolha} rascunho={rascunho} aoMudar={setRascunho} estados={estadosDasFotos} aoMudarEstados={setEstadosDasFotos}
+          baixar={baixar} gerar={(pedido) => gerarComparacao(alunoId, pedido)} autorizadoEm={autorizadoEm ?? null} aoFechar={() => setCriando(false)} aoRecarregar={aoRecarregar} />
       ) : null}
       {adicionando && alunoId ? (
         <FolhaFotosAntigas alunoId={alunoId} pesos={pesos.dados ?? []} podeInformarPeso={!!aoMudarPeso && !!pesos.dados} aoFechar={() => setAdicionando(false)}
@@ -197,7 +219,26 @@ export function CartaoFotos({ alunoId, autorizadoEm, aoRecarregar, style, podeAd
   );
 }
 
-function Corpo({ fotos, todas, filtros, aoLimpar, baixar, gerar, autorizadoEm, aoRecarregar, aoAbrirMenu, peso, guardar, excluir, podeExcluir }: {
+/** O Comparar da ficha: a posição, as datas marcadas e a foto de cada data. Mora no cartão porque "Criar imagem" parte dele. */
+function useComparacao(fotos: FotoDaLinha[]) {
+  const [visao, setVisao] = useState<'lista' | 'comparar'>('lista');
+  const [posicaoEscolhida, setPosicaoEscolhida] = useState<string | null>(null);
+  const [datasMarcadas, setDatasMarcadas] = useState<Set<string>>(new Set());
+  const [posicaoDasDatas, setPosicaoDasDatas] = useState<string | null>(null);
+  const [trocas, setTrocas] = useState<Record<string, string>>({});
+  const grupos = posicoesDe(fotos);
+  const grupo = grupos.find((g) => g.chave === posicaoEscolhida) ?? grupos.at(0);
+  if (grupo && grupo.chave !== posicaoDasDatas) {
+    setPosicaoDasDatas(grupo.chave);
+    setDatasMarcadas(new Set());
+    setTrocas({});
+  }
+  const datas = grupo ? datasDaPosicao(grupo.fotos) : [];
+  const escolhidas = grupo ? datas.filter((d) => datasMarcadas.has(d)).flatMap((data) => fotoEmUso(grupo.fotos, data, trocas[data]) ?? []) : [];
+  return { visao, setVisao, grupos, grupo, setPosicaoEscolhida, datas, datasMarcadas, setDatasMarcadas, setTrocas, escolhidas };
+}
+
+function Corpo({ fotos, todas, filtros, aoLimpar, baixar, comparacao, daEquipe, aoAbrirMenu, peso, guardar, excluir, podeExcluir }: {
   /** As que passam no filtro, na Lista e no Comparar. */
   fotos: FotoDaLinha[];
   todas: FotoDaLinha[];
@@ -206,9 +247,8 @@ function Corpo({ fotos, todas, filtros, aoLimpar, baixar, gerar, autorizadoEm, a
   aoAbrirMenu?: (foto: FotoDaLinha) => void;
   peso?: PesoNasFotos;
   baixar: (foto: FotoDaLinha) => Promise<Blob>;
-  gerar?: (pedido: PedidoDeComparacao) => Promise<Blob>;
-  autorizadoEm: string | null;
-  aoRecarregar?: () => void;
+  comparacao: ReturnType<typeof useComparacao>;
+  daEquipe: boolean;
   guardar?: (foto: FotoDaLinha) => Promise<void>;
   /** `true` = saiu; com erro a foto continua aberta. */
   excluir?: (foto: FotoDaLinha) => Promise<boolean>;
@@ -216,42 +256,14 @@ function Corpo({ fotos, todas, filtros, aoLimpar, baixar, gerar, autorizadoEm, a
 }) {
   const { cores } = useTema();
   const [larguraDaFileira, setLarguraDaFileira] = useState(0);
-  const [visao, setVisao] = useState<'lista' | 'comparar'>('lista');
-  const [posicaoEscolhida, setPosicaoEscolhida] = useState<string | null>(null);
-  const [datasMarcadas, setDatasMarcadas] = useState<Set<string>>(new Set());
-  const [posicaoDasDatas, setPosicaoDasDatas] = useState<string | null>(null);
-  const [trocas, setTrocas] = useState<Record<string, string>>({});
   const [ampliada, setAmpliada] = useState<FotoDaLinha | null>(null);
-  const [folha, setFolha] = useState<'imagem' | 'carrossel' | null>(null);
-  // Rascunho do enquadramento por foto: sobrevive a fechar e reabrir a folha e some ao sair da ficha (nada salvo).
-  const [ajustes, setAjustes] = useState<Record<string, Enquadramento>>({});
-  // Tamanho natural de cada foto (ou erro), do `onLoad` da prévia: guardado aqui para o pedido prender o ajuste certo
-  // mesmo se a folha reabrir e "Baixar" vier antes de a foto carregar de novo.
-  const [estadosDasFotos, setEstadosDasFotos] = useState<Record<string, EstadoDaFoto>>({});
-  const grupos = posicoesDe(fotos);
-  const grupo = grupos.find((g) => g.chave === posicaoEscolhida) ?? grupos[0];
-  if (grupo && grupo.chave !== posicaoDasDatas) {
-    setPosicaoDasDatas(grupo.chave);
-    setDatasMarcadas(new Set());
-    setTrocas({});
-  }
-  const datas = grupo ? datasDaPosicao(grupo.fotos) : [];
-  const marcadas = datas.filter((d) => datasMarcadas.has(d));
-  const escolhidas = marcadas
-    .map((data) => (grupo ? fotoEmUso(grupo.fotos, data, trocas[data]) : undefined))
-    .filter((f): f is FotoDaLinha => !!f);
+  const { visao, setVisao, grupos, grupo, setPosicaoEscolhida, datas, datasMarcadas, setDatasMarcadas, setTrocas, escolhidas } = comparacao;
   const pontas = escolhidas.length >= MINIMO_DATAS ? textoDaDiferenca(escolhidas[0], escolhidas[escolhidas.length - 1]) : null;
   const colunas = colunasNaTela(escolhidas.length);
   // Largura de cada foto: a fileira dividida pelas fotos, até o teto (em tela larga o par fica junto, não espalhado).
   const foto = larguraDaFileira > 0
     ? Math.min(LARGURA_MAXIMA_DA_FOTO, Math.floor((larguraDaFileira - ESPACO_ENTRE_FOTOS * (colunas - 1)) / colunas))
     : 0;
-  const carrossel = grupo && marcadas.length === 2 ? paresNaOrdem(grupo.fotos, marcadas[0], marcadas[1]) : [];
-  const imagensDaFolha: ImagemDaComparacao[] = folha === 'carrossel'
-    ? carrossel
-    : (folha === 'imagem' && escolhidas.length >= MINIMO_DATAS
-      ? [{ chave: 'tela', rotulo: grupo?.rotulo ?? 'Comparação', fotos: escolhidas }]
-      : []);
 
   const alternarData = (data: string) => {
     const { marcados } = alternarComLimite(datasMarcadas, data, !datasMarcadas.has(data), MAXIMO_DATAS);
@@ -321,38 +333,11 @@ function Corpo({ fotos, todas, filtros, aoLimpar, baixar, gerar, autorizadoEm, a
           ) : (
             <Texto variante="suave">Escolha de 2 a 4 datas.</Texto>
           )}
-          {gerar ? (
-            <LinhaDeAcoes>
-              <Botao
-                rotulo="Gerar imagem"
-                tipo="acao"
-                desabilitado={escolhidas.length < MINIMO_DATAS}
-                aoTocar={() => setFolha('imagem')}
-              />
-              {carrossel.length >= 2 ? (
-                <Botao rotulo="Gerar carrossel" tipo="acao" aoTocar={() => setFolha('carrossel')} />
-              ) : null}
-            </LinhaDeAcoes>
-          ) : null}
+          {daEquipe ? <Texto variante="pequeno">Esta comparação fica só na ficha, com data e peso. Para divulgar, use Criar imagem.</Texto> : null}
         </View>
       ) : null}
       {ampliada ? <VisualizadorDeFotos fotos={fotos} fotoInicialId={ampliada.fotoId} baixar={baixar} aoFechar={() => setAmpliada(null)}
         aoBaixar={guardar} podeExcluir={podeExcluir} aoExcluir={excluir ? (f) => excluir(f).then((saiu) => { if (saiu) setAmpliada(null); }) : undefined} /> : null}
-      {gerar && folha ? (
-        <FolhaGerar
-          titulo={folha === 'carrossel' ? 'Gerar carrossel' : 'Gerar imagem'}
-          imagens={imagensDaFolha}
-          baixar={baixar}
-          gerar={gerar}
-          autorizadoEm={autorizadoEm}
-          ajustes={ajustes}
-          aoMudarAjustes={setAjustes}
-          estados={estadosDasFotos}
-          aoMudarEstados={setEstadosDasFotos}
-          aoFechar={() => setFolha(null)}
-          aoRecarregar={aoRecarregar}
-        />
-      ) : null}
     </View>
   );
 }

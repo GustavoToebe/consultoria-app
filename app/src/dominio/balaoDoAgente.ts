@@ -11,6 +11,8 @@ export interface PreferenciasDoBalao {
   lado: LadoDaTela;
   /** Distância do pé da área ao pé do balão. */
   base: number;
+  /** Já abriu ou dispensou o "Como usar": a faixa da primeira vez não volta. */
+  guiaVisto: boolean;
 }
 
 export const TAMANHO_DO_BALAO = 56;
@@ -22,7 +24,7 @@ export const FOLGA_DO_BALAO = MARGEM_DO_BALAO_DA_TELA + TAMANHO_DO_BALAO + VAO;
 const LARGURA_DA_CONVERSA = 400;
 const ALTURA_DA_CONVERSA = 640;
 
-export const PREFERENCIAS_DO_BALAO: PreferenciasDoBalao = { visivel: true, expandida: false, lado: 'direita', base: MARGEM_DO_BALAO_DA_TELA };
+export const PREFERENCIAS_DO_BALAO: PreferenciasDoBalao = { visivel: true, expandida: false, lado: 'direita', base: MARGEM_DO_BALAO_DA_TELA, guiaVisto: false };
 export const chaveDoBalao = (usuarioId: string) => `treinos:${usuarioId}:balaoDoAssistente`;
 
 /** Valor de outra versão, estragado ou ausente vale o padrão, campo a campo. */
@@ -35,6 +37,7 @@ export function lerPreferenciasDoBalao(guardado: string | null): PreferenciasDoB
     expandida: o.expandida === true,
     lado: o.lado === 'esquerda' ? 'esquerda' : 'direita',
     base: typeof o.base === 'number' && Number.isFinite(o.base) ? Math.max(MARGEM_DO_BALAO_DA_TELA, o.base) : MARGEM_DO_BALAO_DA_TELA,
+    guiaVisto: o.guiaVisto === true,
   };
 }
 

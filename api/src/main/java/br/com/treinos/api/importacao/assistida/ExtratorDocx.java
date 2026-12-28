@@ -21,6 +21,8 @@ public final class ExtratorDocx {
     /** Teto do {@code word/document.xml} já descomprimido (o arquivo enviado tem no máximo 900 KiB). */
     static final int XML_MAXIMO = 8 * 1024 * 1024;
     private static final int ENTRADAS_MAXIMAS = 2000;
+    /** Soma das entradas descomprimidas antes do document.xml (imagens e estilos). */
+    private static final long DESCOMPRIMIDO_MAXIMO = 64L * 1024 * 1024;
 
     private ExtratorDocx() {
     }
@@ -37,6 +39,8 @@ public final class ExtratorDocx {
         try (ZipInputStream zis = new ZipInputStream(new ByteArrayInputStream(bytes))) {
             ZipEntry entry;
             int entradas = 0;
+            long descomprimidos = 0;
+            byte[] descarte = new byte[8192];
             while ((entry = zis.getNextEntry()) != null) {
                 if (++entradas > ENTRADAS_MAXIMAS) {
                     throw new ExtracaoRecusadaException("DOCX_COMPACTADO_DEMAIS");
@@ -139,6 +143,12 @@ public final class ExtratorDocx {
                         }
                     }
                     break;
+                }
+                // o resto da entrada é descomprimido aqui, para entrar no teto (o getNextEntry não conta)
+                for (int n; (n = zis.read(descarte)) > 0; ) {
+                    if ((descomprimidos += n) > DESCOMPRIMIDO_MAXIMO) {
+                        throw new ExtracaoRecusadaException("DOCX_COMPACTADO_DEMAIS");
+                    }
                 }
             }
         } catch (ExtracaoRecusadaException e) {

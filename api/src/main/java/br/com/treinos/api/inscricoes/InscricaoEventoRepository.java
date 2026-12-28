@@ -15,6 +15,8 @@ public interface InscricaoEventoRepository extends JpaRepository<InscricaoEvento
     /** Os mais recentes primeiro (o detalhe mostra até o limite pedido). */
     List<InscricaoEvento> findByInscricaoIdOrderByCriadoEmDesc(UUID inscricaoId, Pageable limite);
 
+    boolean existsByInscricaoIdAndDetalheAndCriadoEmAfter(UUID inscricaoId, String detalhe, Instant desde);
+
     /** Contagem por tipo, para (situação/encerramento) e motivo no período (indicadores). */
     record PorChave(String para, String motivo, long quantidade) {
     }

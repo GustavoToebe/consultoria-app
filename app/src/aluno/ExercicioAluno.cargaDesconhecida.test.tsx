@@ -14,7 +14,7 @@ import { ExercicioAluno, type DadosSerie } from './ExercicioAluno';
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
 jest.mock('../ui/Escolha', () => ({ Escolha: () => null }));
 // O `AlunoProvider` real lê o aparelho; aqui o exercício fica em kg.
-jest.mock('../offline/AlunoProvider', () => ({ usePlacasDoExercicio: () => ({ emPlacas: false, pesoDaPlacaKg: null, definir: () => Promise.resolve({ ok: true }) }) }));
+jest.mock('../offline/AlunoProvider', () => ({ useAparelhosDoAluno: () => ({ aparelhos: [], alterar: () => Promise.resolve(), resolverConflito: () => Promise.resolve() }), usePlacasDoExercicio: () => ({ emPlacas: false, pesoDaPlacaKg: null, definir: () => Promise.resolve({ ok: true }) }) }));
 jest.mock('../ui/useMovimentoReduzido', () => ({ useMovimentoReduzido: () => true }));
 jest.mock('../ui/vibrar', () => ({ vibrar: { leve: () => undefined, sucesso: () => undefined } }));
 jest.mock('../ui/ChipsDeFiltro', () => ({ ChipsDeUmaOpcao: () => null, ChipsMultiplos: () => null }));
@@ -39,7 +39,7 @@ jest.mock('./TipoDaSerieComExplicacao', () => ({
 }));
 jest.mock('../tema/TemaProvider', () => ({
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  useTema: () => ({ cores: require('../tema/tokens').ESCURO, variante: 'escuro', identificacao: require('../tema/tokens').coresDeIdentificacao(require('../tema/tokens').ESCURO, 'escuro'), bordas: { bloco: 2, item: 2 }, marca: '#E11D48', sobreMarca: '#FFFFFF', fatorTexto: 1, preferencias: { animacoes: false, aparelhos: [] } }),
+  useTema: () => ({ cores: require('../tema/tokens').ESCURO, variante: 'escuro', identificacao: require('../tema/tokens').coresDeIdentificacao(require('../tema/tokens').ESCURO, 'escuro'), bordas: { bloco: 2, item: 2 }, marca: '#E11D48', sobreMarca: '#FFFFFF', fatorTexto: 1, preferencias: { animacoes: false } }),
 }));
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports

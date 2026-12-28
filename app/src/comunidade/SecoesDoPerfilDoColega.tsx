@@ -1,13 +1,17 @@
+import { Medal } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import type { ConquistaDoColega, ConquistaRecente, DestaqueDoColega, RecordeDoColega } from '../api/comunidadeTipos';
+import type { ConquistaDoColega, ConquistaRecente, DestaqueDoColega, MedalhaDoCampeonato, PerfilDaComunidade, RecordeDoColega } from '../api/comunidadeTipos';
+import { CATEGORIAS } from '../dominio/campeonatoDeMarca';
 import { dataParaTela } from '../dominio/formatos';
+import { nomeDaPatente } from '../dominio/gamificacao';
 import { gradeDaAtividade } from '../dominio/perfilDoColega';
 import { textoDaCarga } from '../dominio/unidadeDeCarga';
 import { useTema } from '../tema/TemaProvider';
-import { espaco, RAIO } from '../tema/tokens';
+import { espaco, fontes, RAIO } from '../tema/tokens';
 import { Emblema } from '../ui/Emblema';
+import { Patente } from '../ui/Patente';
 import { Texto } from '../ui/Texto';
 import { useUnidadeDeCarga } from '../ui/unidadeDeCargaEmUso';
 
@@ -24,6 +28,27 @@ function Secao({ titulo, children }: { titulo: string; children: ReactNode }) {
   );
 }
 
+/** O rank final de cada temporada que passou, da mais nova para a mais antiga, sem XP. Sem nenhuma, o bloco não aparece. */
+export function RanksDasTemporadas({ temporadas }: { temporadas: NonNullable<PerfilDaComunidade['temporadas']> }) {
+  const { cores } = useTema();
+  if (!temporadas.length) return null;
+  return (
+    <Secao titulo="Temporadas">
+      <View style={estilos.grade}>
+        {temporadas.map((t) => (
+          <View key={t.codigo} accessible style={[estilos.temporada, { backgroundColor: cores.superficie2 }]}>
+            <Patente patente={t.rank} tamanho={40} />
+            <View style={estilos.encolher}>
+              <Texto style={estilos.forte}>{nomeDaPatente(t.rank)}</Texto>
+              <Texto variante="pequeno">{t.nome}</Texto>
+            </View>
+          </View>
+        ))}
+      </View>
+    </Secao>
+  );
+}
+
 /** Até 4 conquistas que o colega escolheu mostrar, maiores, com a borda na cor dele. Sem destaque, o bloco não aparece. */
 export function Destaques({ destaques, tom }: { destaques: readonly DestaqueDoColega[]; tom: string }) {
   const { cores } = useTema();
@@ -35,6 +60,28 @@ export function Destaques({ destaques, tom }: { destaques: readonly DestaqueDoCo
           <View key={d.tipo} style={[estilos.destaque, { backgroundColor: cores.superficie2, borderColor: tom }]}>
             <Emblema face={d} tamanho={64} />
             <Texto variante="bloco" style={estilos.centro}>{d.titulo}</Texto>
+          </View>
+        ))}
+      </View>
+    </Secao>
+  );
+}
+
+/** Medalhas de campeonato (1º a 3º lugar), que ficam para sempre. A colocação é dita em texto; sem medalha, o bloco não aparece. */
+export function Medalhas({ medalhas }: { medalhas: readonly MedalhaDoCampeonato[] }) {
+  const { cores } = useTema();
+  if (!medalhas.length) return null;
+  return (
+    <Secao titulo="Medalhas de campeonato">
+      <View style={estilos.linhas}>
+        {medalhas.map((m, i) => (
+          <View key={`${m.titulo}:${m.data}:${m.categoria}:${i}`} style={[estilos.linhaDaLista, i > 0 && { borderTopWidth: 1, borderTopColor: cores.divisor }]}>
+            <Medal size={24} color={cores.conquista} aria-hidden />
+            <View style={estilos.encolher}>
+              <Texto variante="bloco">{`${m.posicao}º lugar · ${m.titulo}`}</Texto>
+              {m.categoria === 'GERAL' ? null : <Texto variante="pequeno">{CATEGORIAS[m.categoria]}</Texto>}
+            </View>
+            <Texto variante="suave" numerico>{dataParaTela(m.data)}</Texto>
           </View>
         ))}
       </View>
@@ -141,6 +188,8 @@ export function RecordesDeCarga({ recordes }: { recordes: readonly RecordeDoCole
 const estilos = StyleSheet.create({
   secao: { gap: espaco(1) },
   grade: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1.5) },
+  temporada: { flexGrow: 1, flexBasis: 200, flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), borderRadius: RAIO, padding: espaco(1.5) },
+  forte: { fontFamily: fontes.semi },
   destaque: { flexGrow: 1, flexBasis: 120, alignItems: 'center', gap: espaco(1), borderWidth: 1, borderRadius: RAIO, padding: espaco(2) },
   insignia: { flexGrow: 1, flexBasis: 150, alignItems: 'center', gap: espaco(0.5), borderWidth: 1, borderRadius: RAIO, padding: espaco(2) },
   centro: { textAlign: 'center' },

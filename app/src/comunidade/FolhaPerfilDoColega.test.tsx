@@ -82,6 +82,17 @@ const abrir = async (autorId: string | null, online = true) => {
 beforeAll(() => { (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true; });
 beforeEach(() => { obter.mockReset(); mockPush.mockReset(); });
 
+it('medalhas de campeonato dizem a colocação em texto; sem medalha, o bloco não aparece', async () => {
+  obter.mockResolvedValueOnce({ ...VISIVEL, medalhas: [
+    { titulo: 'Supino de janeiro', data: '2027-02-01', posicao: 1, categoria: 'FEMININO' }, { titulo: 'Barra fixa', data: '2027-03-01', posicao: 3, categoria: 'GERAL' },
+  ] });
+  expect(textos(await abrir('u2'))).toEqual(expect.arrayContaining([
+    'Medalhas de campeonato', '1º lugar · Supino de janeiro', 'Feminino', '01/02/2027', '3º lugar · Barra fixa', '01/03/2027',
+  ]));
+  obter.mockResolvedValueOnce(VISIVEL);
+  expect(textos(await abrir('u2'))).not.toContain('Medalhas de campeonato');
+});
+
 it('perfil visível: patente, treinos, insígnias, recordes em kg e a foto pedida só com `temFoto`', async () => {
   obter.mockResolvedValueOnce(VISIVEL);
   const r = await abrir('u2');

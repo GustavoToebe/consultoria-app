@@ -120,6 +120,31 @@ public class TreinosConcluidosService {
         return total;
     }
 
+    /** Quantos treinos cada aluno concluiu no período do cartão; {@code semTreino} = ativos do escopo sem nenhum. */
+    public record Frequencia(Periodo periodo, long total, int semTreino, List<TreinosDoAluno> alunos) {
+    }
+
+    public record TreinosDoAluno(AlunoRef aluno, long treinos) {
+    }
+
+    /** A frequência por aluno (mesma regra e mesmo escopo da lista), de quem treinou mais para quem treinou menos. */
+    @Transactional(readOnly = true)
+    public Frequencia frequencia(UUID responsavelId) {
+        Periodo p = Periodo.ate(LocalDate.now(Fuso.BRASILIA));
+        Map<UUID, Aluno> porId = alunos.ativosDoEscopo(responsavelId).stream()
+                .collect(Collectors.toMap(Aluno::getId, Function.identity()));
+        Map<UUID, Long> feitos = new HashMap<>();
+        for (List<UUID> lote : AlunoService.lotesDeIds(List.copyOf(porId.keySet()))) {
+            registros.concluidasDosAlunos(lote, p.de(), p.ate()).forEach(s -> feitos.merge(s.getAlunoId(), 1L, Long::sum));
+        }
+        List<TreinosDoAluno> lista = feitos.entrySet().stream()
+                .map(e -> new TreinosDoAluno(new AlunoRef(e.getKey(), porId.get(e.getKey()).getNome()), e.getValue()))
+                .sorted(Comparator.comparingLong(TreinosDoAluno::treinos).reversed()
+                        .thenComparing(t -> t.aluno().nome(), String.CASE_INSENSITIVE_ORDER))
+                .toList();
+        return new Frequencia(p, feitos.values().stream().mapToLong(Long::longValue).sum(), porId.size() - feitos.size(), lista);
+    }
+
     @Transactional(readOnly = true)
     public PaginaDeTreinosConcluidos listar(UUID responsavelId, Filtros f, int pagina, int tamanho) {
         int pag = Math.max(0, pagina);
@@ -177,7 +202,8 @@ public class TreinosConcluidosService {
         Map<UUID, IndiceVersao> porVersao = indices.carregar(versoes, daPagina.stream().map(SessaoConcluida::getPlanoVersaoId).distinct().toList());
         Map<ChaveDaSessao, Long> feitas = new HashMap<>();
         execucoes.seriesFeitasPorSessao(daPagina.stream().map(SessaoConcluida::getAlunoId).distinct().toList(), p.de(), p.ate())
-                .forEach(x -> feitas.put(new ChaveDaSessao(x.alunoId(), x.planoVersaoId(), x.sessaoUid(), x.data()), x.feitas()));
+                .stream().filter(x -> IndiceVersao.contaComoSerie(porVersao.get(x.planoVersaoId()), x.serieUid()))
+                .forEach(x -> feitas.merge(new ChaveDaSessao(x.alunoId(), x.planoVersaoId(), x.sessaoUid(), x.data()), 1L, Long::sum));
         List<TreinoConcluido> itens = new ArrayList<>();
         for (int i = 0; i < daPagina.size(); i++) {
             SessaoConcluida s = daPagina.get(i);

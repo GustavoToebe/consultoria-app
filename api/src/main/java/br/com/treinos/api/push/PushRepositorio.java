@@ -211,6 +211,8 @@ class PushRepositorio {
     private static final String QUEM_LEMBRAR = "from aluno a join usuario u on u.consultoria_id = a.consultoria_id "
             + "and u.id = a.usuario_id where a.consultoria_id = ? and a.ativo and a.anonimizado_em is null "
             + "and a.acesso_desativado_em is null and a.sexo = 'FEMININO' and a.ciclo_ativado_em is not null "
+            + "and not (" + br.com.treinos.api.alunos.PoliticaDeAcesso.PRAZO_VALE
+            + " and a.acesso_ate < (now() at time zone 'America/Sao_Paulo')::date) "
             + "and u.ativo and u.push_lembrete_diario and not exists (select 1 from ciclo_dia d "
             + "where d.consultoria_id = a.consultoria_id and d.aluno_id = a.id and d.data = ?) ";
 

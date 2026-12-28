@@ -70,6 +70,11 @@ export function GuardaDeSaida({ children }: { children: ReactNode }) {
     fechar();
     if (a) sairLiberado(guarda, a);
   };
+  /** "Sair sem salvar": quem criou algo no servidor antes de a pessoa salvar (o post com imagem) desfaz agora. Os itens da pasta têm a pergunta deles. */
+  const sairSemSalvar = () => {
+    for (const p of guarda.pendentes()) if (!p.sobre.item) p.descartar?.();
+    sair();
+  };
   // Calculado ao abrir a pergunta: a tela pendente sabe salvar? (o editor de questionário, a ficha… não oferecem).
   const salvarTudo = acao !== null ? guarda.salvarPendentes() : null;
   const salvarESair = salvarTudo ? () => {
@@ -93,7 +98,7 @@ export function GuardaDeSaida({ children }: { children: ReactNode }) {
         // Com uma Folha aberta a pergunta iria para trás do Modal dela. No celular, a que está fechando fica de fora
         // (a de baixo, ou a raiz). Na web, vai para dentro da Folha do topo.
         portal={acao !== null ? portalDaFolhaDoTopo() : undefined}
-        aoSair={sair}
+        aoSair={sairSemSalvar}
         aoContinuar={fechar}
         aoSalvarESair={salvarESair}
         salvando={salvando}
@@ -142,7 +147,7 @@ export function textoDaSaida({ nome, alteracoes }: SobreDaSaida): string {
  * Nas Folhas ela vai como filha da Folha, que fica aberta se a pessoa continuar; a guarda não serve ali porque o fechar
  * da Folha a marca como "fechando" e, no celular, a pergunta iria para trás do Modal dela.
  */
-export function AvisoSairSemSalvar({ visivel, portal, aoSair, aoContinuar, aoSalvarESair, salvando = false, erro, nome, alteracoes, textos }: {
+export function AvisoSairSemSalvar({ visivel, portal, aoSair, aoContinuar, aoSalvarESair, salvando = false, erro, nome, alteracoes, rotuloDoSalvar, textos }: {
   visivel: boolean; portal?: PortalDaFolhaValor; aoSair: () => void; aoContinuar: () => void;
   aoSalvarESair?: () => void;
   salvando?: boolean;
@@ -150,7 +155,7 @@ export function AvisoSairSemSalvar({ visivel, portal, aoSair, aoContinuar, aoSal
   erro?: string | null;
   textos?: Partial<TextosDaSaida>;
 } & SobreDaSaida) {
-  const t = { ...TEXTOS_DA_SAIDA, ...textos };
+  const t = { ...TEXTOS_DA_SAIDA, ...(rotuloDoSalvar ? { salvar: rotuloDoSalvar } : null), ...textos };
   // Salvando, nada fecha a janela (o fim do salvar decide); senão o salvar terminaria e sairia com a pessoa já editando.
   const seLivre = (f: () => void) => () => { if (!salvando) f(); };
   return (
@@ -188,17 +193,19 @@ function sairLiberado(guarda: Guarda, acao: () => void) {
 /**
  * Tela com alteração não salva: registra na guarda e segura o "voltar" (seta, botão físico, navegador) para perguntar.
  * Com `salvar` (devolve `true` se salvou), a pergunta oferece "Salvar e sair"; `sobre` dá o nome do que se edita (e o
- * número de alterações, se o editor sabe) para o texto da pergunta.
+ * número de alterações, se o editor sabe) para o texto da pergunta. `descartar` corre só no "Sair sem salvar".
  */
-export function useGuardaDeSaida(pendente: boolean, salvar?: () => Promise<boolean>, sobre?: SobreDaSaida, { semRegistro = false } = {}) {
+export function useGuardaDeSaida(pendente: boolean, salvar?: () => Promise<boolean>, sobre?: SobreDaSaida, { semRegistro = false, descartar }: { semRegistro?: boolean; descartar?: () => void } = {}) {
   const id = useId();
   const guarda = useContext(Contexto);
   const navigation = useNavigation();
   const salvarAtual = useRef(salvar);
   const sobreAtual = useRef(sobre);
+  const descartarAtual = useRef(descartar);
   useEffect(() => {
     salvarAtual.current = salvar;
     sobreAtual.current = sobre;
+    descartarAtual.current = descartar;
   });
   const temSalvar = !!salvar;
   // O voltar do navegador (web) cai numa entrada de guarda e pergunta aqui; confirmar sai por um `history.go` só, com a
@@ -214,7 +221,7 @@ export function useGuardaDeSaida(pendente: boolean, salvar?: () => Promise<boole
     if (!pendente) return;
     // `semRegistro`: os pendentes já estão na guarda por outro caminho (os itens da pasta); aqui só se segura o voltar.
     const desmarcar = semRegistro ? () => undefined
-      : guarda.registrar(id, temSalvar ? () => salvarAtual.current?.() ?? Promise.resolve(false) : undefined, () => sobreAtual.current ?? {});
+      : guarda.registrar(id, temSalvar ? () => salvarAtual.current?.() ?? Promise.resolve(false) : undefined, () => sobreAtual.current ?? {}, () => descartarAtual.current?.());
     const soltar = navigation.addListener('beforeRemove', (e) => {
       if (guarda.liberado()) return;
       e.preventDefault();

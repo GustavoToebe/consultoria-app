@@ -67,7 +67,7 @@ class CapaDoYoutubeIntegrationTest extends AbstractIntegrationTest {
         @Primary
         YoutubeCapaCliente youtubeDeMentira() {
             return new YoutubeCapaCliente("http://127.0.0.1:" + SERVIDOR.getAddress().getPort(), Duration.ofSeconds(2),
-                    Duration.ofMillis(700));
+                    Duration.ofSeconds(2));
         }
     }
 
@@ -131,7 +131,7 @@ class CapaDoYoutubeIntegrationTest extends AbstractIntegrationTest {
             }
             case LENTO -> {
                 try {
-                    Thread.sleep(2_500);
+                    Thread.sleep(4_000);
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                 }

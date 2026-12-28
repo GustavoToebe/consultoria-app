@@ -53,7 +53,7 @@ class ArquivoDeExameServiceTest {
     void leituraPorIaSoApareceComALeituraDosExamesLigada() {
         when(arquivos.disponivel()).thenReturn(true);
         LeitorDeExameIa leitor = mock(LeitorDeExameIa.class);
-        var servicoDoExame = new ExameService(null, null, null, null, null, arquivos, leitor, null, null, null, null);
+        var servicoDoExame = new ExameService(null, null, null, null, null, arquivos, leitor, null, null, null, null, null, null);
 
         assertThat(servicoDoExame.leituraPorIa()).isFalse();
         when(leitor.disponivel()).thenReturn(true);

@@ -25,7 +25,7 @@ import java.util.UUID;
  * <p>
  * Elegível: {@code ASSINADO}, ainda não apagado, de aluno anonimizado, com referência + 5 anos &lt;= hoje (Brasília). Referência = o
  * fim da contratação ligada ({@link PagamentosDoAluno#fimDaContratacaoParaGuarda}: o encerramento, ou o fim da vigência) ou, sem
- * contratação, o dia da assinatura. Contratação que não terminou mantém o contrato. Roda com o módulo de contratos e o financeiro
+ * contratação, o dia da assinatura ou o da anonimização, o que veio por último (S15). Contratação que não terminou mantém o contrato. Roda com o módulo de contratos e o financeiro
  * ligados ou não: lê só dado já gravado, e a flag só fecha os controllers.
  * <p>
  * Uma transação por consultoria ({@link TenantContext#executarComo} com a transação aberta dentro): o erro de uma desfaz só ela, vai

@@ -4,6 +4,7 @@ import br.com.plataforma.comum.web.ApiError;
 import br.com.plataforma.comum.web.ResourceNotFoundException;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
+import br.com.treinos.api.alunos.PoliticaDeAcesso;
 import br.com.treinos.api.atencao.AvaliacaoBaixaAtencao;
 import br.com.treinos.api.satisfacao.SatisfacaoDtos.AreaDaPergunta;
 import br.com.treinos.api.satisfacao.SatisfacaoDtos.NotaDaArea;
@@ -42,10 +43,12 @@ public class SatisfacaoAlunoService {
     private final SatisfacaoRespostaRepository respostas;
     private final SatisfacaoRespostaAreaRepository areasDaResposta;
     private final AvaliacaoBaixaAtencao avaliacaoBaixa;
+    private final PoliticaDeAcesso politica;
 
     public SatisfacaoAlunoService(SatisfacaoConfiguracaoService configuracao, AlunoRepository alunos, SatisfacaoConviteRepository convites,
                                   SatisfacaoRespostaRepository respostas, SatisfacaoRespostaAreaRepository areasDaResposta,
-                                  AvaliacaoBaixaAtencao avaliacaoBaixa) {
+                                  AvaliacaoBaixaAtencao avaliacaoBaixa, PoliticaDeAcesso politica) {
+        this.politica = politica;
         this.configuracao = configuracao;
         this.alunos = alunos;
         this.convites = convites;
@@ -85,7 +88,8 @@ public class SatisfacaoAlunoService {
             }
             throw semConvite();
         }
-        if (!configuracao.ligada() || !convite.aberto(agora) || aluno.getAcessoDesativadoEm() != null) {
+        if (!configuracao.ligada() || !convite.aberto(agora) || aluno.getAcessoDesativadoEm() != null
+                || politica.encerrado(aluno.getConsultoriaId(), alunoId)) {
             throw semConvite();
         }
         Map<AreaDeSatisfacao, Integer> notas = validar(r, configuracao.areasAtivas());
@@ -105,7 +109,7 @@ public class SatisfacaoAlunoService {
 
     private Optional<SatisfacaoConvite> conviteVigente(UUID alunoId, Instant agora) {
         Optional<Aluno> aluno = alunos.findById(alunoId).filter(a -> a.isAtivo() && !a.isAnonimizado() && a.getAcessoDesativadoEm() == null);
-        if (aluno.isEmpty() || !configuracao.ligada()) {
+        if (aluno.isEmpty() || !configuracao.ligada() || politica.encerrado(aluno.get().getConsultoriaId(), alunoId)) {
             return Optional.empty();
         }
         return convites.findFirstByAlunoIdOrderByCriadoEmDesc(alunoId).filter(c -> c.aberto(agora));

@@ -5,6 +5,7 @@ import { Linking, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { aniversariantesDosAlunos, lembretesDaCobranca, pendenciasDeCobranca } from '../../api/rotas';
 import type { PendenciaDeCobranca } from '../../api/financeiroTipos';
+import type { FilaDeValidacao } from '../../api/comunidadeTipos';
 import type { ContagensInscricoes } from '../../api/inscricoesTipos';
 import type { AvisosDeNotaNoTreino } from '../../api/avisosDeNota';
 import type { PainelTreinador, RecordesDaSemana, TrocasPendentes } from '../../api/tipos';
@@ -53,6 +54,8 @@ import {
   type OpcoesDoBloco,
   type PainelDoInicioPreferido,
   type TamanhoDoBloco,
+  CONSULTA_DA_VALIDACAO,
+  ENDERECO_DA_VALIDACAO,
 } from '../../dominio/painelDoInicio';
 import { tamanhoDoBloco } from '../../dominio/painelBlocos';
 import { AVISO_DISPENSADO, CONFIRMACAO_DE_DISPENSAR } from '../../dominio/primeirosPassos';
@@ -157,6 +160,7 @@ export default function InicioTreinador() {
   const verInteressados = pode('INSCRICAO_LER');
   const trocasPadrao: ConsultaDoPainel = useMemo(() => ({ fonte: 'trocas', meus: padraoMeus }), [padraoMeus]);
   const verTrocas = verPainel && pode('REGISTRO_LER');
+  const verValidacao = pode('COMUNIDADE_MODERAR');
   const porBloco = useMemo(() => new Map(visiveis.map((id) => [id, consultasDoBloco(id, ctx, opcoes(id))])), [visiveis, ctx, opcoes]);
   // Consultoria que já se sabe sem alunos (última resposta do painel de Todos): os blocos não aparecem, então as consultas
   // deles não saem. Sem essa resposta saem junto com o painel, para o Início comum não esperar uma volta a mais. Antes de ler
@@ -166,8 +170,9 @@ export default function InicioTreinador() {
     ...(verPainel ? [painelTodos, painelPadrao] : []),
     ...(verInteressados ? [interessadosPadrao] : []),
     ...(verTrocas ? [trocasPadrao] : []),
+    ...(verValidacao ? [CONSULTA_DA_VALIDACAO] : []),
     ...(semAlunosSabido || !preferenciasLidas ? [] : [...porBloco.values()].flat()),
-  ], [verPainel, painelTodos, painelPadrao, verInteressados, interessadosPadrao, verTrocas, trocasPadrao, porBloco, semAlunosSabido, preferenciasLidas]);
+  ], [verPainel, painelTodos, painelPadrao, verInteressados, interessadosPadrao, verTrocas, trocasPadrao, verValidacao, porBloco, semAlunosSabido, preferenciasLidas]);
   const { fonte, dadosDeOutraChave, fontesDe, recarregar } = useFontesDoPainel(consultas);
 
   // ---- Aniversários: consulta própria (fora das vagas), só com o bloco na grade (ALUNO_LER e não oculto) e depois de ler
@@ -276,6 +281,8 @@ export default function InicioTreinador() {
   const interessados = verInteressados ? dadosDe(fonte<ContagensInscricoes>(interessadosPadrao)) : null;
   const fonteTrocas = fonte<TrocasPendentes>(trocasPadrao);
   const trocas = verTrocas ? dadosDe(fonteTrocas) : null;
+  const fonteValidacao = fonte<FilaDeValidacao>(CONSULTA_DA_VALIDACAO);
+  const validacao = verValidacao ? dadosDe(fonteValidacao) : null;
 
   // ---- Folhas ----
   const [folhaAberta, setFolhaAberta] = useState<{ id: FolhaDoPainelId; meus: boolean } | null>(null);
@@ -288,6 +295,7 @@ export default function InicioTreinador() {
     if (destino === 'COBRANCA_ATRASADA' && cobranca) return router.push(fichaDaCobranca(cobranca) as Href);
     if (destino === 'TROCAS') return setFolhaAberta({ id: 'trocas', meus: padraoMeus });
     // Convite é por aluno (ficha › Acesso ao app): a lista já filtrada por "Sem acesso" é onde o treinador convida (sem convite em lote).
+    if (destino === 'VALIDAR_VIDEOS') return router.push(ENDERECO_DA_VALIDACAO as Href);
     if (destino === 'SEM_ACESSO') return router.push(listaDeAlunos(padraoMeus, 'acesso=SEM') as Href);
     if (!padrao) return;
     if (destino === 'PARA_REVISAR' || destino === 'ATRASADAS') router.push(caminhoListaAtualizacoes(destino, padraoMeus));
@@ -307,6 +315,7 @@ export default function InicioTreinador() {
     const r = resumoDoInicio({
       semAcesso: lido && pode('ALUNO_CONVITE') ? numero(padrao.alunosSemAcesso) : null,
       paraRevisar: verAtualizacoes && lido ? padrao.atualizacoesParaRevisar : null,
+      paraValidar: validacao?.total ?? null,
       atrasadas: verAtualizacoes && lido ? padrao.atualizacoesAtrasadas : null,
       interessadosNovos: interessados ? numero(interessados.porSituacao?.NOVA) : null,
       retornosAtrasados: interessados?.retornosAtrasados ?? null,
@@ -324,6 +333,8 @@ export default function InicioTreinador() {
       planosTerminando: estadoDaFonte(verPainel && pode('TREINO_LER'), sitPadrao, lido && Array.isArray(padrao.planosTerminando)),
       semRegistro: estadoDaFonte(verPainel && pode('REGISTRO_LER'), sitPadrao, lido && ehNumero(padrao.alunosSemRegistroTotal)),
       trocas: estadoDaFonte(verTrocas, fonteTrocas.situacao, !!trocas && ehNumero(trocas.total)),
+      ...(verValidacao && fonteValidacao.situacao !== 'desligada'
+        ? { paraValidar: estadoDaFonte(true, fonteValidacao.situacao, !!validacao && ehNumero(validacao.total)) } : {}),
       // Sem permissão ou com o Financeiro desligado (503) a fonte não entra: não tira o "Tudo em dia" de quem não cobra.
       ...(verCobrancas && fonteCobrancas.situacao !== 'desligada'
         ? { cobrancas: estadoDaFonte(true, fonteCobrancas.situacao, !!itensDeCobranca) } : {}),

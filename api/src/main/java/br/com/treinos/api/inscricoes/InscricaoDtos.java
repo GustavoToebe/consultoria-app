@@ -52,7 +52,41 @@ public final class InscricaoDtos {
                                    List<CampoDaInscricao> campos, PerguntasDaInscricao perguntas,
                                    UUID questionarioId, String questionarioNome, String proximoQuestionarioCodigo,
                                    List<PlanoDaPagina> planos, boolean mostrarPrecoDosPlanos, boolean perguntarPlano,
-                                   boolean emailObrigatorio) {
+                                   boolean emailObrigatorio,
+                                   /** Nulo = inscrição comum, sem oferta. */
+                                   OfertaPublica oferta) {
+    }
+
+    /**
+     * A oferta como a pessoa interessada a vê (V248). {@code plano} nulo = ela escolhe (ou a inscrição não fala de plano).
+     * O teste conta da aprovação; {@code validaAte} é o último dia para se inscrever. Nada é cobrado no envio.
+     */
+    public record OfertaPublica(String categoria, String descricao, Integer diasDeTeste, java.time.LocalDate validaAte,
+                                PlanoDaPagina plano, boolean temTreino, boolean temAnamnese, int versao) {
+    }
+
+    /**
+     * Salvar a oferta de um link ({@code PUT /questionarios/{id}/link/oferta}). {@code versao}: a última lida (nulo se o link
+     * nunca teve oferta); outra = 409 {@code CONFLITO_EDICAO}. {@code atualizarModelo}: copia o modelo de novo, mesmo sendo
+     * o mesmo.
+     */
+    public record OfertaRequest(Integer versao, boolean ativa, UUID planoComercialId, @Size(max = 60) String categoria,
+                                @Size(max = 500) String descricao, @jakarta.validation.constraints.Min(1) @Max(90) Integer diasDeTeste,
+                                UUID modeloReceitaId, boolean atualizarModelo, boolean publicarModelo,
+                                UUID anamneseQuestionarioId, java.time.LocalDate validaAte,
+                                @jakarta.validation.constraints.Min(1) @Max(10000) Integer limiteEntradas) {
+    }
+
+    /** {@code versao} nulo = o link nunca teve oferta. {@code entradas}: inscrições que já vieram por oferta neste link. */
+    public record OfertaResponse(Integer versao, boolean ativa, UUID planoComercialId, String categoria, String descricao,
+                                 Integer diasDeTeste, UUID modeloReceitaId, String modeloNome, boolean modeloDesatualizado,
+                                 boolean publicarModelo, UUID anamneseQuestionarioId, java.time.LocalDate validaAte,
+                                 Integer limiteEntradas, long entradas) {
+    }
+
+    /** A oferta por onde a inscrição entrou, no detalhe da equipe. */
+    public record OfertaDaEntrada(String categoria, Integer diasDeTeste, UUID planoComercialId, UUID anamneseQuestionarioId,
+                                  String modeloNome, boolean publicarModelo) {
     }
 
     /**
@@ -116,14 +150,16 @@ public final class InscricaoDtos {
              * acima de 120 depois do strip é 422 {@code INSCRICAO_INVALIDA} no campo, com mensagem fixa. Com
              * {@code planoComercialId} é descartado. Dado pessoal: nunca em log nem auditoria.
              */
-            String planoOutroTexto) {
+            String planoOutroTexto,
+            /** {@code oferta.versao} recebida na página (nulo = sem oferta): se mudou, 409 {@code OFERTA_ALTERADA}. */
+            Integer ofertaVersao) {
         public InscricaoPublicaRequest(String nome, String whatsapp, String email, String objetivo,
                                        Boolean cienciaPrivacidade, String textoVersao, String turnstileToken,
                                        String sexo, Interesse interesse, ModalidadeDesejada modalidade,
                                        PrevisaoInicio previsaoInicio, OrigemInformada origem, String origemLink,
                                        UUID questionarioVersaoId, JsonNode respostas) {
             this(nome, whatsapp, email, objetivo, cienciaPrivacidade, textoVersao, turnstileToken, sexo, interesse,
-                    modalidade, previsaoInicio, origem, origemLink, questionarioVersaoId, respostas, null, null, null, null, null);
+                    modalidade, previsaoInicio, origem, origemLink, questionarioVersaoId, respostas, null, null, null, null, null, null);
         }
 
         /** Nada do pedido vai a log: nem o código de indicação (identifica um aluno) nem os dados da pessoa. */
@@ -315,7 +351,9 @@ public final class InscricaoDtos {
                                     * Por onde dá para gerar um link agora, o preferido primeiro. Vazio sem recebimento online, sem as
                                     * permissões ou com a inscrição paga, encerrada ou aceita.
                                     */
-                                   List<String> provedoresDoLink) {
+                                   List<String> provedoresDoLink,
+                                   /** A oferta do link por onde entrou (V248); nulo sem oferta. */
+                                   OfertaDaEntrada oferta) {
     }
 
     /**
@@ -452,19 +490,20 @@ public final class InscricaoDtos {
     }
 
     /** Como o "Aprovar aluno" trata o dinheiro: pago agora (contratação com a 1ª cobrança paga), cobrar depois ou cortesia. */
-    public enum ModoFinanceiro { PAGO_AGORA, COBRAR_DEPOIS, CORTESIA }
+    public enum ModoFinanceiro { PAGO_AGORA, COBRAR_DEPOIS, CORTESIA, TESTE }
 
     /**
      * Aprovar aluno em 1 passo. {@code email} (opcional) vale no lugar do da inscrição e é o e-mail de acesso do aluno.
      * {@code planoComercialId} cria a contratação (obrigatório em {@code PAGO_AGORA}, opcional em {@code COBRAR_DEPOIS},
-     * ignorado em {@code CORTESIA}); sem {@code valorCentavos} vale o do plano, e valor diferente exige {@code motivoValor} (a
+     * ignorado em {@code CORTESIA} e {@code TESTE}); sem {@code valorCentavos} vale o do plano, e valor diferente exige {@code motivoValor} (a
      * mesma regra do contratar). {@code anamneseQuestionarioId} envia a anamnese já com o link.
      */
     public record AprovarRequest(@NotNull Long versao, @Email @Size(max = 254) String email,
                                  @NotNull ModoFinanceiro modoFinanceiro, UUID planoComercialId,
                                  @Size(max = 200) String motivoValor,
                                  @Positive @Max(br.com.treinos.api.pagamentos.PagamentosDtos.VALOR_MAXIMO) Long valorCentavos,
-                                 UUID anamneseQuestionarioId) {
+                                 UUID anamneseQuestionarioId,
+                                 @jakarta.validation.constraints.Min(1) @Max(90) Integer diasDeTeste, Boolean entregarTreino) {
 
         /** E-mail e motivo são dados pessoais ou texto do treinador: fora de log. */
         @Override
@@ -481,7 +520,11 @@ public final class InscricaoDtos {
      */
     public record AprovacaoResponse(UUID inscricaoId, UUID alunoId, String whatsapp, String emailDeAcesso, boolean acessoLiberado,
                                     boolean emailEmUso, UUID contratacaoId, UUID anamneseId, String anamneseLink,
-                                    boolean conviteContingencia) {
+                                    boolean conviteContingencia,
+                                    /** Treino da oferta: {@code PUBLICADO}, {@code RASCUNHO} ou {@code PENDENTE} (não entregue); nulo sem modelo. */
+                                    String treino,
+                                    /** Último dia do teste (inclusivo); nulo nos outros modos. */
+                                    java.time.LocalDate acessoAte) {
 
         @Override
         public String toString() {

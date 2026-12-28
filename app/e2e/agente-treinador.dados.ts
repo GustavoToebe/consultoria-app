@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import type { AlteracaoDoAgente, ConversaDoAgente, EuResponse, IdentidadeDoAgente, RespostaDoAgente, SaldoDoAgente } from '../src/api/tipos';
+import type { AlteracaoDoAgente, ConversaDoAgente, EuResponse, IdentidadeDoAgente, PropostaDoPlano, RespostaDoAgente, SaldoDoAgente } from '../src/api/tipos';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { ALUNO_ID, BIBLIOTECA, PLANO_ID, planoDetalhe } from './editor-inspetor.dados';
 
@@ -11,23 +11,30 @@ export const EDITOR = `/treinador/treinos/${PLANO_ID}/editar`;
 export const CONFIGURACAO = '/treinador/configuracoes/assistente-de-ia';
 export const OVER: IdentidadeDoAgente = { nome: 'Over', estiloAvatar: 'ORBE', tom: 'DIRETO', temAvatarProprio: false, versao: null };
 export const SALDO: SaldoDoAgente = { franquiaMensal: 200, usadosNoCiclo: 70, disponivelMensal: 130, saldoAvulso: 50, disponivelTotal: 180, percentualDisponivel: 72, renovaEm: '2027-01-01' };
-export const ALTERACAO: AlteracaoDoAgente = { id: 'd0000000-0000-4000-8000-000000000001', tipo: 'TREINO', planoId: PLANO_ID, alunoId: ALUNO_ID, descricoes: ['Trocou um exercício'], desfeita: false, aPublicar: true };
+export const ALTERACAO: AlteracaoDoAgente = { id: 'd0000000-0000-4000-8000-000000000001', tipo: 'TREINO', planoId: PLANO_ID, alunoId: ALUNO_ID, desfeita: false };
+export const PROPOSTA: PropostaDoPlano = {
+  id: 'e0000000-0000-4000-8000-000000000001', tipo: 'TREINO', planoId: PLANO_ID, alunoId: ALUNO_ID, aluno: 'Aluna Fictícia', plano: 'Treino de novembro',
+  diferencas: [{ onde: 'Sessão A · Supino reto com barra', antes: 'Nome: Supino reto com barra\nSéries:\n  1. Tipo NORMAL · Repetições mín. 8',
+    depois: 'Nome: Supino com halteres\nSéries:\n  1. Tipo NORMAL · Repetições mín. 8' }],
+  situacao: 'ABERTA', expiraEm: new Date(Date.now() + 15 * 60_000).toISOString(), alteracaoId: null, desfeita: false,
+};
+export const APLICADA: PropostaDoPlano = { ...PROPOSTA, situacao: 'APLICADA', alteracaoId: ALTERACAO.id };
 export const RESPOSTA: RespostaDoAgente = {
-  mensagemId: 'c0000000-0000-4000-8000-000000000001', resposta: 'Pronto. Troquei o supino e mantive as séries.',
-  etapas: ['Trocou Supino reto com barra por Supino com halteres'], alteracoes: [ALTERACAO], publicacoes: [], acoes: [], preferenciaSalva: null,
+  mensagemId: 'c0000000-0000-4000-8000-000000000001', resposta: 'Preparei a troca do supino, mantendo as séries. Confira e aplique.',
+  proposta: PROPOSTA,
   creditos: { consumidos: 3, disponivelTotal: 60, disponivelMensal: 10, saldoAvulso: 50, percentualDisponivel: 24 },
 };
 
 /** Uma mensagem como o `GET` da conversa devolve. */
 export const mensagem = (id: string, papel: 'USUARIO' | 'ASSISTENTE', texto: string, extra: Partial<ConversaDoAgente['mensagens'][number]> = {}): ConversaDoAgente['mensagens'][number] =>
-  ({ id, papel, texto, criadoEm: '2026-12-21T12:00:00Z', alteracoes: [], publicacoes: [], acoes: [], ...extra });
+  ({ id, papel, texto, criadoEm: '2026-12-21T12:00:00Z', proposta: null, ...extra });
 
 export interface Opcoes { largura: number; chave?: boolean; permissoes?: string[]; tema?: 'CLARO' | 'ESCURO'; rotas?: RespostasApi; caminho?: string; eu?: Partial<EuResponse> }
 
 export async function abrir(page: Page, o: Opcoes) {
   await page.setViewportSize({ width: o.largura, height: 900 });
   if (o.tema) await page.addInitScript(([id, tema]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema })), [TREINADOR.id, o.tema] as const);
-  // O rascunho do servidor: muda quando o assistente responde e volta ao desfazer.
+  // O rascunho do servidor: muda quando a pessoa aplica a proposta e volta ao desfazer.
   let trocado = false;
   const plano = () => {
     const d = planoDetalhe(false);
@@ -54,7 +61,10 @@ export async function abrir(page: Page, o: Opcoes) {
     'GET /agente/creditos': { corpo: SALDO },
     'GET /agente/preferencias': { corpo: [] },
     'POST /agente/conversas': { status: 201, corpo: { id: 'b0000000-0000-4000-8000-000000000001' } },
-    'POST /agente/conversas/{id}/mensagens': (_p, route) => { trocado = true; return json(route, RESPOSTA); },
+    'POST /agente/conversas/{id}/mensagens': { corpo: RESPOSTA },
+    [`POST /agente/propostas/${PROPOSTA.id}/confirmar`]: (_p, route) => { trocado = true; return json(route, APLICADA); },
+    [`POST /agente/propostas/${PROPOSTA.id}/recusar`]: { corpo: { ...PROPOSTA, situacao: 'RECUSADA' } },
+    [`GET /agente/propostas/${PROPOSTA.id}`]: { corpo: PROPOSTA },
     [`POST /agente/alteracoes/${ALTERACAO.id}/desfazer`]: (_p, route) => { trocado = false; return json(route, { ...ALTERACAO, desfeita: true }); },
     ...o.rotas,
   });

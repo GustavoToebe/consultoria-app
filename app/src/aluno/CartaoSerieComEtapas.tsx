@@ -1,4 +1,4 @@
-import { RotateCcw, Timer } from 'lucide-react-native';
+import { Pencil, RotateCcw, Timer } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 
@@ -11,11 +11,12 @@ import {
   seloDaSerieComEtapas, textoDaReferenciaCongelada, todasComSituacao, type AcaoNaEtapa, type EtapaPrevista, type UltimoLocalDeEtapas,
 } from '../dominio/etapas';
 import { textoDoNumeroInvalido } from '../dominio/avisoDaSerie';
-import { textoDaCarga } from '../dominio/unidadeDeCarga';
+import { podeTerCargaExtra } from '../dominio/cargaEmPlacas';
+import { lerCargaExtra, textoDaCarga, textoDaCargaExtra, type CargaExtra } from '../dominio/unidadeDeCarga';
 import { TEXTO_CARGA_ILEGIVEL } from '../dominio/modoDeCarga';
 import { nomeDaSerieDeTrabalho } from '../dominio/metodologia';
 import { aplicarEscolhaDoPainel, type EscolhaDoPainel } from '../dominio/painelDoCheck';
-import { decidirCheckDaEtapa, dicaDaEtapa, pesoDoCampo, pesoJaDado, primeiroCheckFeito } from '../dominio/pesoDasEtapas';
+import { decidirCheckDaEtapa, dicaDaEtapa, extraJaDado, pesoDoCampo, pesoJaDado, primeiroCheckFeito } from '../dominio/pesoDasEtapas';
 import { estruturaDaSerie } from '../dominio/resumoDaSerie';
 import { temEtapaEmPercentual } from '../dominio/validacaoDeSerie';
 import { acompanharPendente, digitarPendente, valorExibido, type ValorPendente } from '../dominio/valorPendente';
@@ -28,8 +29,10 @@ import { BotaoMarcar } from '../ui/BotaoMarcar';
 import { useEmPrevia } from '../ui/emPrevia';
 import { CampoNumericoGrande } from '../ui/Campos';
 import { CampoDeCarga } from '../ui/CampoDeCarga';
+import { LinhaDeAcoes } from '../ui/LinhaDeAcoes';
 import { useUnidadeDeCarga } from '../ui/unidadeDeCargaEmUso';
 import { Texto } from '../ui/Texto';
+import { BlocoDaCargaExtra, BotaoDaCargaExtra, SomaDaCargaExtra } from './CargaExtraDaSerie';
 import { CartaoDaSerie } from './CartaoDaSerie';
 import { AlvoDoFoco, useFocoAoAbrir } from './AlvoDoFoco';
 import { LinhaFechadaDaSerie } from './LinhaFechadaDaSerie';
@@ -64,6 +67,10 @@ interface Props {
   aoCancelarPausa?: (origem: string) => void;
   /** O que foi feito nesta série da última vez ("40 kg × 4+4+2" ou "—"); nulo = sem a linha (Engajamento 0.3). */
   anterior?: string | null;
+  /** Modalidade do exercício: a carga extra de cada etapa só em máquina, como na série simples. */
+  modalidade: string | null | undefined;
+  /** As etapas da série anterior de hoje ou desta série da última vez: a montagem para repetir com um toque. */
+  etapasAnteriores?: readonly EtapaRegistrada[] | null;
   /** A série aberta da sanfona (a primeira não feita ou a que o aluno tocou): borda na cor de ação por cima da cor do tipo (`CartaoDaSerie`, 25/11). */
   ativa?: boolean;
   /** Com ele, a série pendente fora de foco vira a linha fechada da sanfona; o toque nela passa o foco para esta série. */
@@ -77,7 +84,8 @@ interface Props {
  * fiz" marca a etapa como não realizada. Toda mudança grava no aparelho na hora (execução parcial salva), com o total e a
  * carga calculados como no servidor; o descanso da série só começa em "Concluir série"; a pausa entre etapas começa a cada
  * marcação de uma etapa que não é a última e acaba ao desfazer essa etapa (só a pausa dela). Editar, recarregar ou
- * sincronizar não a reinicia. O peso de cada etapa nasce vazio com a sugestão ao lado (D17, `dominio/pesoDasEtapas`).
+ * sincronizar não a reinicia. O peso de cada etapa nasce vazio com a sugestão ao lado (D17, `dominio/pesoDasEtapas`). Em máquina,
+ * cada etapa pode levar a própria carga extra (`CargaExtraDaSerie`), e a seguinte repete a montagem da anterior.
  */
 export function CartaoSerieComEtapas(p: Props) {
   const { cores, preferencias } = useTema();
@@ -188,6 +196,9 @@ export function CartaoSerieComEtapas(p: Props) {
                 mostrarDica={daVez || cargaPrevista !== null}
                 origem={daVez && !cargaPrevista ? origem : null}
                 pesoDaSerie={pesoJaDado(prevista.posicao, previstas, etapas)}
+                extraDaSerie={extraJaDado(prevista.posicao, previstas, etapas)}
+                extraAnterior={lerCargaExtra(p.etapasAnteriores?.find((e) => e.posicao === prevista.posicao)?.cargaExtra)}
+                modalidade={p.modalidade} serieConcluida={feita}
                 painelJaUsado={primeiroCheckFeito(prevista.posicao, previstas, etapas)} />
             </View>
           );
@@ -212,7 +223,7 @@ export function CartaoSerieComEtapas(p: Props) {
   );
 }
 
-function LinhaDaEtapa({ prevista, numeroDaSerie, registrada, atual, comDivisao, sugestao, cargaPrevista, semCarga, agir, mostrarDica, origem, pesoDaSerie, painelJaUsado }: {
+function LinhaDaEtapa({ prevista, numeroDaSerie, registrada, atual, comDivisao, sugestao, cargaPrevista, semCarga, agir, mostrarDica, origem, pesoDaSerie, extraDaSerie, extraAnterior, modalidade, serieConcluida, painelJaUsado }: {
   prevista: EtapaPrevista;
   numeroDaSerie: number;
   registrada: EtapaRegistrada | undefined;
@@ -231,6 +242,12 @@ function LinhaDaEtapa({ prevista, numeroDaSerie, registrada, atual, comDivisao, 
   origem: string | null;
   /** O peso que o aluno já deu a esta carga da série (`dominio/pesoDasEtapas`): preenche o campo ainda não mexido. */
   pesoDaSerie: number | null;
+  /** A composição desse peso (`extraJaDado`), que a etapa ainda não mexida repete. */
+  extraDaSerie: CargaExtra | null;
+  extraAnterior: CargaExtra | null;
+  modalidade: string | null | undefined;
+  /** Série concluída: "Reabrir" antes de pôr carga extra numa etapa feita sem ela. */
+  serieConcluida: boolean;
   /** O painel "Fez com X kg?" já teve a vez dele nesta série (D17: uma vez por série; `primeiroCheckFeito`). */
   painelJaUsado: boolean;
 }) {
@@ -241,6 +258,9 @@ function LinhaDaEtapa({ prevista, numeroDaSerie, registrada, atual, comDivisao, 
   // `undefined` = o aluno ainda não mexeu no campo de peso (vale o peso já dado na série); `null` = apagou de propósito.
   const [repsDigitadas, setRepsDigitadas] = useState<number | null>(null);
   const [cargaDigitada, setCargaDigitada] = useState<number | null | undefined>(undefined);
+  // Anda junto com `cargaDigitada`: a composição do que foi digitado (nula = carga simples).
+  const [extraDigitado, setExtraDigitado] = useState<CargaExtra | null>(null);
+  const [extraAberto, setExtraAberto] = useState(false);
   const [repsInvalidas, setRepsInvalidas] = useState(false);
   const [cargaInvalida, setCargaInvalida] = useState(false);
   // Painel do ✓ (D17): aberto com a sugestão que ele pergunta; fecha ao escolher, ao digitar o peso ou com a etapa feita.
@@ -262,25 +282,35 @@ function LinhaDaEtapa({ prevista, numeroDaSerie, registrada, atual, comDivisao, 
   if (cargaAcompanhada !== pendenteDaCarga) setPendenteDaCarga(cargaAcompanhada);
   const reps = feita ? (valorExibido(repsAcompanhadas, repsGravadas) ?? null) : repsDigitadas;
   const carga = semCarga ? null : feita ? (valorExibido(cargaAcompanhada, cargaGravada) ?? null) : pesoDoCampo(cargaDigitada, pesoDaSerie);
+  const extra = semCarga ? null : feita ? lerCargaExtra(registrada!.cargaExtra) : cargaDigitada === undefined ? extraDaSerie : extraDigitado;
+  const podeExtra = !naoRealizada && podeTerCargaExtra({ modalidade, semCampoDePeso: semCarga, montagemGravada: extra !== null });
   // O painel pergunta pelo peso vazio: se o campo ganhou um peso por outro caminho (outra etapa marcada preencheu as
   // vazias), a pergunta já não vale.
   if (painel !== null && carga !== null) setPainel(null);
-  const editar = (parcial: { repeticoes?: number | null; carga?: number | null }) => {
+  const editar = (parcial: { repeticoes?: number | null; carga?: number | null; cargaExtra?: CargaExtra | null }) => {
     if ('repeticoes' in parcial) setPendenteDasReps(digitarPendente(repsAcompanhadas, parcial.repeticoes ?? null, repsGravadas));
     if ('carga' in parcial) setPendenteDaCarga(digitarPendente(cargaAcompanhada, parcial.carga ?? null, cargaGravada));
     // Vão os dois valores que a caixa mostra: o outro campo pode ter uma tecla ainda não gravada.
     agir({ tipo: 'EDITAR', posicao, repeticoes: reps, ...(semCarga ? {} : { carga }), ...parcial });
   };
+  const digitarCarga = (v: number | null, composicao: CargaExtra | null = null) => {
+    setPainel(null);
+    if (feita) return editar({ carga: v, cargaExtra: composicao });
+    setCargaDigitada(v);
+    setExtraDigitado(composicao);
+  };
   const nome = `${prevista.rotulo.toLowerCase()} da série ${numeroDaSerie}`;
   // "Bloco 1 feito", "Etapa inicial feita", "Rest-pause feito".
   const masculino = rotuloMasculino(prevista.rotulo);
   const feito = masculino ? 'feito' : 'feita';
+  const daEtapa = `d${masculino ? 'o' : 'a'} ${nome}`;
   const posicao = prevista.posicao;
   const situacao = feita ? ` · ${feito}` : naoRealizada ? ` · não ${feito}` : atual ? ' · agora' : '';
   const dica = !feita && !naoRealizada && mostrarDica ? dicaDaEtapa({ campoVazio: carga === null, sugestaoKg: sugestao, cargaPropria: cargaPrevista !== null, semCampoDePeso: semCarga, unidade }) : null;
 
   // ✓: no primeiro da série com o peso vazio e com sugestão, abre o painel na tela; senão marca com o que está nos campos.
   const marcar = () => {
+    setExtraAberto(false);
     if (feita) {
       agir({ tipo: 'DESFAZER', posicao });
       return;
@@ -291,7 +321,7 @@ function LinhaDaEtapa({ prevista, numeroDaSerie, registrada, atual, comDivisao, 
       return;
     }
     setPainel(null);
-    agir({ tipo: 'FEITA', posicao, repeticoes: decisao.repeticoes, carga: decisao.carga });
+    agir({ tipo: 'FEITA', posicao, repeticoes: decisao.repeticoes, carga: decisao.carga, cargaExtra: extra });
   };
   const abrePainel = !feita && !semCarga && carga === null && sugestao !== null && !painelJaUsado;
   const escolher = (escolha: EscolhaDoPainel) => {
@@ -317,9 +347,11 @@ function LinhaDaEtapa({ prevista, numeroDaSerie, registrada, atual, comDivisao, 
           <Botao rotulo="Desfazer" rotuloAcessivel={`Desfazer: ${nome} não ${feito}`} tipo="fantasma" desabilitado={emPrevia} aoTocar={() => agir({ tipo: 'DESFAZER', posicao })} />
         ) : (
           <View style={estilos.campos}>
-            {semCarga ? null : (
+            {semCarga ? null : extraAberto || extra ? (
+              <View style={estilos.soma}><SomaDaCargaExtra de={daEtapa} cargaKg={carga} /></View>
+            ) : (
               <CampoDeCarga ref={campoDoPeso} rotulo="Peso" rotuloOculto rotuloAcessivel={`Peso, ${nome}`} valorKg={carga}
-                aoMudarKg={(v) => { setPainel(null); if (feita) editar({ carga: v }); else setCargaDigitada(v); }}
+                aoMudarKg={(v) => digitarCarga(v)}
                 aoValidade={(ok) => setCargaInvalida(!ok)} />
             )}
             <CampoNumericoGrande rotulo="Reps" rotuloOculto rotuloAcessivel={`Repetições feitas, ${nome}`} sufixo="reps" inteiro valor={reps}
@@ -334,7 +366,20 @@ function LinhaDaEtapa({ prevista, numeroDaSerie, registrada, atual, comDivisao, 
       {invalido ? <Texto variante="pequeno" cor={cores.perigo} accessibilityLiveRegion="polite">{textoDoNumeroInvalido(cargaInvalida, repsInvalidas)}</Texto> : null}
       {dica ? <DicaDoCampo dica={dica} origem={origem} numero={numeroDaSerie} de={`${masculino ? 'o' : 'a'} ${nome}`} /> : null}
       {painel !== null ? <PainelDoCheck sugestaoKg={painel} numero={numeroDaSerie} aoEscolher={escolher} /> : null}
-      {!feita && !naoRealizada ? <Botao rotulo="Não fiz" rotuloAcessivel={`Não fiz: ${nome}`} tipo="secundario" desabilitado={emPrevia} aoTocar={() => agir({ tipo: 'NAO_REALIZADA', posicao })} /> : null}
+      {podeExtra && extraAberto ? (
+        <BlocoDaCargaExtra de={daEtapa} cargaKg={carga ?? sugestao} cargaExtra={extra} anterior={extraAnterior}
+          aoRecolher={() => setExtraAberto(false)} aoFechar={() => setExtraAberto(false)} aoMudar={(m) => digitarCarga(m.carga, m.cargaExtra)} />
+      ) : null}
+      {(!feita && !naoRealizada) || (podeExtra && !extraAberto && (extra || !serieConcluida)) ? (
+        <LinhaDeAcoes>
+          {!feita ? <Botao rotulo="Não fiz" rotuloAcessivel={`Não fiz: ${nome}`} tipo="secundario" desabilitado={emPrevia} aoTocar={() => { setExtraAberto(false); agir({ tipo: 'NAO_REALIZADA', posicao }); }} /> : null}
+          {!podeExtra || extraAberto ? null : extra ? (
+            // Recolhida, a montagem é uma linha só (a etapa seguinte já nasce com a da anterior).
+            <Botao rotulo={textoDaCargaExtra(extra)} rotuloAcessivel={`Alterar a carga extra ${daEtapa}: ${textoDaCargaExtra(extra)}`} tipo="fantasma" tamanho="pequeno" Icone={Pencil}
+              aoTocar={() => setExtraAberto(true)} />
+          ) : !serieConcluida ? <BotaoDaCargaExtra de={daEtapa} aoTocar={() => { setCargaInvalida(false); setExtraAberto(true); }} /> : null}
+        </LinhaDeAcoes>
+      ) : null}
     </View>
   );
 }
@@ -347,6 +392,7 @@ const estilos = StyleSheet.create({
   nomeDaEtapa: { flexGrow: 1, flexShrink: 1, flexBasis: 140, minWidth: 92, gap: 2 },
   rotuloEtapa: { fontFamily: fontes.semi },
   campos: { flexDirection: 'row', alignItems: 'flex-end', gap: espaco(1), flexGrow: 1, flexShrink: 0, flexBasis: 280, maxWidth: 420 },
+  soma: { flex: 1, minWidth: 0 },
   pausa: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: espaco(1), paddingVertical: espaco(0.5), paddingHorizontal: espaco(1.5), borderTopWidth: 1, borderStyle: 'dashed' },
   textoDaPausa: { flexShrink: 1 },
   rodape: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: espaco(1) },

@@ -1,7 +1,11 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import type { Rank } from '../api/gamificacaoTipos';
 import type { MolduraDoPerfil } from '../dominio/perfilDaComunidade';
+import { useTema } from '../tema/TemaProvider';
+import { tonsDaPatente } from '../ui/EnfeitesDaPatente';
+import { Patente } from '../ui/Patente';
 
 const LINHA = 2;
 const GROSSA = 5;
@@ -26,6 +30,24 @@ export function MolduraDaFoto({ moldura, cor, tamanho, children }: { moldura: Mo
   return anel(tamanho, LINHA, children, moldura === 'TRACEJADA');
 }
 
+/**
+ * A moldura do rank final da temporada anterior: dois anéis nas cores da patente e o símbolo embaixo, que diz qual é sem
+ * depender da cor. Mede o mesmo que a "Dupla", fora o símbolo, que passa um pouco da borda.
+ */
+export function MolduraDoRank({ rank, tamanho, children }: { rank: Rank; tamanho: number; children: ReactNode }) {
+  const { luz, cor } = tonsDaPatente(rank.codigo, useTema().modo);
+  const simbolo = Math.max(24, Math.round(tamanho * 0.36));
+  return (
+    <View testID="moldura-do-rank">
+      <MolduraDaFoto moldura="SIMPLES" cor={luz} tamanho={tamanho + 2 * (LINHA + FOLGA)}>
+        <MolduraDaFoto moldura="SIMPLES" cor={cor} tamanho={tamanho}>{children}</MolduraDaFoto>
+      </MolduraDaFoto>
+      <View style={[estilos.simbolo, { marginLeft: -simbolo / 2, bottom: -simbolo / 4 }]}><Patente patente={rank} tamanho={simbolo} /></View>
+    </View>
+  );
+}
+
 const estilos = StyleSheet.create({
+  simbolo: { position: 'absolute', left: '50%' },
   anel: { alignItems: 'center', justifyContent: 'center' },
 });

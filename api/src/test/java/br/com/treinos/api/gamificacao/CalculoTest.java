@@ -121,11 +121,11 @@ class CalculoTest {
 
     @Test
     void patentesEDivisoes() {
-        assertThat(Patente.de(0)).isEqualTo(new Patente.Posto(Patente.FERRO, 3, 0, 80L));
-        assertThat(Patente.de(249)).isEqualTo(new Patente.Posto(Patente.FERRO, 1, 160, 250L));
-        assertThat(Patente.de(250)).isEqualTo(new Patente.Posto(Patente.BRONZE, 3, 250, 410L));
-        assertThat(Patente.de(11999)).isEqualTo(new Patente.Posto(Patente.MESTRE, 1, 10660, 12000L));
-        assertThat(Patente.de(50_000)).isEqualTo(new Patente.Posto(Patente.LENDA, null, 12000, null));
+        assertThat(Patente.de(0, Patente.Escala.PERMANENTE)).isEqualTo(new Patente.Posto(Patente.FERRO, 3, 0, 80L));
+        assertThat(Patente.de(249, Patente.Escala.PERMANENTE)).isEqualTo(new Patente.Posto(Patente.FERRO, 1, 160, 250L));
+        assertThat(Patente.de(250, Patente.Escala.PERMANENTE)).isEqualTo(new Patente.Posto(Patente.BRONZE, 3, 250, 410L));
+        assertThat(Patente.de(11999, Patente.Escala.PERMANENTE)).isEqualTo(new Patente.Posto(Patente.MESTRE, 1, 10660, 12000L));
+        assertThat(Patente.de(50_000, Patente.Escala.PERMANENTE)).isEqualTo(new Patente.Posto(Patente.LENDA, null, 12000, null));
     }
 
     @Test

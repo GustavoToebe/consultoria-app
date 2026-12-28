@@ -1,7 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { AlunoDetalhe, FotoDaLinha } from '../src/api/tipos';
-import { LARGURA_IMAGEM, layoutDaImagem, type PedidoDeComparacao, type RetanguloDaImagem } from '../src/dominio/comparacaoDeFotos';
+import { ALTURAS, LARGURA_DA_ARTE, lugaresDasFotos, type FormatoDaArte, type Retangulo } from '../src/dominio/arte';
+import { arteDaComparacao, type OpcoesDaArte, type PedidoDeComparacao } from '../src/dominio/comparacaoDeFotos';
 import { ajustePadrao, girarAjuste, moverPorTeclado, zoomPorPasso, type Geometria } from '../src/dominio/enquadramento';
 import { ALUNO, json, MARCA, PERMISSOES_TREINADOR, type Resposta, sessao, simularApi, TREINADOR } from './api-falsa';
 import { sessaoDeAluno } from './aluno';
@@ -9,7 +10,7 @@ import { pngDeTeste } from './fotoDeTeste';
 import { caixaParada } from './layoutEstavel';
 
 /**
- * Comparação de fotos na ficha e no Histórico. A API é falsa e as fotos são um JPEG mínimo,
+ * Comparação de fotos na ficha e no Histórico, e a folha "Criar imagem" (E4). A API é falsa e as fotos são um JPEG mínimo,
  * sem imagem de pessoa.
  */
 const ALUNO_ID = 'a0000000-0000-4000-8000-000000000002';
@@ -40,7 +41,7 @@ function jpeg(_pedido: unknown, route: Parameters<typeof json>[0]) {
 const PERMISSOES = [...PERMISSOES_TREINADOR, 'ATUALIZACAO_LER'];
 
 for (const largura of [390, 1280, 3440]) {
-  test(`treinador compara fotos e gera a imagem em ${largura}px`, async ({ page }) => {
+  test(`treinador compara fotos e cria a imagem em ${largura}px`, async ({ page }) => {
     const altura = largura === 3440 ? 1440 : 900;
     await page.setViewportSize({ width: largura, height: altura });
     const marca = { ...MARCA, logoUrl: '/publico/marcas/c0000000-0000-4000-8000-000000000001/logo?v=1' };
@@ -56,6 +57,7 @@ for (const largura of [390, 1280, 3440]) {
       [`POST /alunos/${ALUNO_ID}/fotos/comparacao`]: (pedido, route) => {
         expect(pedido.corpo).toMatchObject({
           formato: 'STORIES', comLogo: false, imagens: [{ fotoIds: ['f1', 'f5'] }],
+          moldura: 'MARCA', titulo: '40 dias de evolução', etiquetas: true,
         });
         return route.fulfill({ status: 200, contentType: 'image/jpeg', body: JPEG });
       },
@@ -85,14 +87,14 @@ for (const largura of [390, 1280, 3440]) {
     expect(xs[1]).toBeGreaterThan(xs[0]);
     expect(xs[3]).toBeGreaterThan(xs[2]);
 
-    await page.getByRole('button', { name: 'Gerar imagem' }).click();
+    await page.getByRole('button', { name: 'Criar imagem' }).click();
     await expect(page.getByRole('button', { name: 'Baixar imagem' })).toBeDisabled();
     // A falta de autorização aparece uma vez só, como o motivo do botão.
-    await expect(page.getByText('O aluno ainda não autorizou o uso das fotos.', { exact: false })).toHaveCount(1);
+    await expect(page.getByText('O aluno ainda não autorizou o uso das fotos para divulgação.', { exact: false })).toHaveCount(1);
     await page.getByRole('button', { name: 'Fechar' }).click();
     // Fechar a Folha volta a entrada dela no histórico (`history.go`, assíncrono); recarregar antes do `popstate` aborta a
     // navegação (ERR_ABORTED). Espera a entrada da Folha sair do histórico.
-    await expect(page.getByRole('dialog', { name: 'Gerar imagem' })).toHaveCount(0);
+    await expect(page.getByRole('dialog', { name: 'Criar imagem' })).toHaveCount(0);
     await page.waitForFunction(() => !(window.history.state as { folhaNivel?: number } | null)?.folhaNivel);
 
     await page.route(`**/api/alunos/${ALUNO_ID}`, async (route) => {
@@ -102,9 +104,9 @@ for (const largura of [390, 1280, 3440]) {
     await page.reload();
     await page.getByRole('tab', { name: 'Comparar' }).click();
     await page.getByRole('button', { name: 'Primeira × última' }).click();
-    await page.getByRole('button', { name: 'Gerar imagem' }).click();
-    await expect(page.getByText('Aluno autorizou em 01/10/2026')).toBeVisible();
-    const dialog = page.getByRole('dialog', { name: 'Gerar imagem' });
+    await page.getByRole('button', { name: 'Criar imagem' }).click();
+    await expect(page.getByText('Autorizado pelo aluno em 01/10/2026 para divulgação da consultoria')).toBeVisible();
+    const dialog = page.getByRole('dialog', { name: 'Criar imagem' });
     const caixaDialog = await caixaParada(dialog);
     expect(caixaDialog).not.toBeNull();
     expect(caixaDialog!.x).toBeGreaterThanOrEqual(-1);
@@ -112,15 +114,15 @@ for (const largura of [390, 1280, 3440]) {
     expect(caixaDialog!.width).toBeLessThanOrEqual(largura + 1);
     expect(caixaDialog!.height).toBeLessThanOrEqual(altura + 1);
     // A prévia nasce depois de medir o corpo da folha e as fotos chegam pela API: espera as duas.
-    await expect(page.getByLabel('Prévia da imagem').getByRole('img')).toHaveCount(2);
-    const imagens = await page.getByLabel('Prévia da imagem').getByRole('img').all();
-    const linhas = await Promise.all(imagens.map(async (c) => (await caixaParada(c))?.y ?? 0));
+    await expect(dialog.getByRole('application')).toHaveCount(2);
+    const linhas = await Promise.all((await dialog.getByRole('application').all()).map(async (c) => (await caixa(c)).y));
     expect(Math.max(...linhas) - Math.min(...linhas)).toBeLessThan(8);
-    await expect(page.getByRole('radio', { name: 'Stories' })).toHaveAttribute('aria-checked', 'true');
-    await page.getByRole('radio', { name: 'Os dois' }).click();
-    await expect(page.getByRole('button', { name: 'Baixar imagens (.zip)' })).toBeVisible();
-    await expect(page.getByText(/Sai um \.zip com duas imagens/)).toBeVisible();
+    await expect(page.getByRole('radio', { name: 'Quadrado' })).toHaveAttribute('aria-checked', 'true');
+    await page.getByRole('switch', { name: 'Baixar os três formatos' }).click();
+    await expect(page.getByRole('button', { name: 'Baixar 3 imagens (.zip)' })).toBeVisible();
+    await page.getByRole('switch', { name: 'Baixar os três formatos' }).click();
     await page.getByRole('radio', { name: 'Stories' }).click();
+    await page.getByRole('tab', { name: 'Título e marca' }).click();
     const logo = page.getByRole('img', { name: 'Logo da consultoria', exact: true });
     await expect(logo).toBeVisible();
     await page.getByRole('switch', { name: 'Com a logo da consultoria' }).click();
@@ -155,12 +157,12 @@ for (const largura of [390, 1280, 3440]) {
     await page.getByRole('tab', { name: 'Comparar' }).click();
     await page.getByRole('button', { name: 'Primeira × última' }).click();
     await expect(page.getByText('01/01 → 10/02: −1,5 kg em 40 dias')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Gerar imagem' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Criar imagem' })).toHaveCount(0);
     expect(errosDaPagina).toEqual([]);
   });
 }
 
-test('o carrossel emparelha as fotos das duas datas pela ordem', async ({ page }) => {
+test('uma imagem para cada pose: pares das duas datas, pela ordem', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const fotos: FotoDaLinha[] = [
     { fotoId: 'a1', origem: 'ATUALIZACAO', origemId: 'u1', data: '2026-01-01', perguntaId: 'fotos', posicao: 'Fotos em jejum', ordem: 0, pesoKg: 80 },
@@ -179,9 +181,9 @@ test('o carrossel emparelha as fotos das duas datas pela ordem', async ({ page }
     'GET /atualizacoes/{id}/fotos/{fotoId}': jpeg,
     [`POST /alunos/${ALUNO_ID}/fotos/comparacao`]: (pedido, route) => {
       expect(pedido.corpo).toMatchObject({
-        formato: 'STORIES',
-        comLogo: false,
-        imagens: [{ fotoIds: ['a1', 'b1'] }, { fotoIds: ['a2', 'b2'] }],
+        formato: 'QUADRADO',
+        comLogo: true,
+        imagens: [{ fotoIds: ['a1', 'b1'] }, { fotoIds: ['a2', 'b2'] }, { fotoIds: ['l1', 'l2'] }],
       });
       return route.fulfill({ status: 200, contentType: 'application/zip', body: Buffer.from('PK') });
     },
@@ -191,14 +193,17 @@ test('o carrossel emparelha as fotos das duas datas pela ordem', async ({ page }
   await page.getByRole('tab', { name: 'Comparar' }).click();
   await page.getByRole('button', { name: 'Fotos em jejum', exact: true }).click();
   await page.getByRole('button', { name: 'Primeira × última' }).click();
-  await page.getByRole('button', { name: 'Gerar carrossel' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Gerar carrossel' });
-  await expect(dialog.getByLabel('Prévia da imagem')).toHaveCount(2);
-  await expect(dialog.getByText('Foto 1', { exact: true })).toBeVisible();
-  await expect(dialog.getByText('Foto 2', { exact: true })).toBeVisible();
-  await expect(dialog.getByText('Livre')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Criar imagem' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Criar imagem' });
+  await expect(dialog.getByLabel('Prévia da imagem')).toHaveCount(1);
+  await dialog.getByRole('switch', { name: 'Uma imagem para cada pose (3)' }).click();
+  await expect(dialog.getByText('Fotos em jejum, 1, 1 de 3')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Pose anterior' })).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Próxima pose' }).click();
+  await dialog.getByRole('button', { name: 'Próxima pose' }).click();
+  await expect(dialog.getByText('Foto livre, 3 de 3')).toBeVisible();
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Baixar imagens (.zip)' }).click();
+  await page.getByRole('button', { name: 'Baixar 3 imagens (.zip)' }).click();
   expect((await download).suggestedFilename()).toBe('comparacao.zip');
   expect(errosDaPagina).toEqual([]);
 });
@@ -272,15 +277,28 @@ async function abrirComparacao(page: Page, opcoes: {
   return api;
 }
 
-/** Medidas da folha de gerar: prévia, coluna das configurações, ação e o topo do rodapé. */
+const MARCA_DO_TESTE = { nomeDaMarca: MARCA.nome, corDaMarca: MARCA.corPrimaria, fonteDaMarca: MARCA.fonteTitulo } as const;
+/** As opções com que a folha abre: moldura da marca, título do intervalo, etiquetas e a logo (1×1 no teste). */
+const AO_ABRIR: OpcoesDaArte = { moldura: 'MARCA', titulo: '40 dias de evolução', antes: 0, comMarca: true, logoLargura: 1, logoAltura: 1, ...MARCA_DO_TESTE };
+
+async function abrirCriar(page: Page, aba?: 'Título e marca' | 'Enquadrar') {
+  await page.getByRole('button', { name: 'Criar imagem' }).click();
+  const dialogo = page.getByRole('dialog', { name: 'Criar imagem' });
+  await expect(dialogo.getByRole('application').first()).toBeVisible();
+  if (aba) await dialogo.getByRole('tab', { name: aba }).click();
+  return dialogo;
+}
+
+/** Medidas da folha: mesa, prévia, controles, ação e o topo do rodapé. */
 async function medirFolha(dialogo: Locator) {
   const acao = dialogo.getByRole('button', { name: /^Baixar/ });
-  const status = dialogo.getByText(/^Aluno autorizou em/);
-  const previa = await caixa(dialogo.getByLabel('Prévia da imagem').first());
+  const status = dialogo.getByText(/^Autorizado pelo aluno em/);
+  const mesa = await caixa(dialogo.getByTestId('mesa-da-previa'));
+  const previa = await caixa(dialogo.getByLabel('Prévia da imagem'));
   const formato = await caixa(dialogo.getByRole('radio', { name: 'Stories' }));
   const botao = await caixa(acao);
   const topoDoRodape = (await status.count()) ? Math.min(botao.y, (await caixa(status)).y) : botao.y;
-  return { acao, previa, formato, botao, topoDoRodape };
+  return { acao, mesa, previa, formato, botao, topoDoRodape };
 }
 
 function proporcao(b: { width: number; height: number }) {
@@ -294,7 +312,7 @@ const CASOS_DA_COMPOSICAO: (readonly [number, number, keyof typeof TEMAS])[] = [
 ];
 
 for (const [largura, altura, tema] of CASOS_DA_COMPOSICAO) {
-  test(`composição da comparação e da folha de gerar em ${largura}px, tema ${tema}`, async ({ page }) => {
+  test(`composição da comparação e da folha Criar imagem em ${largura}px, tema ${tema}`, async ({ page }) => {
     const { errosDaPagina } = await abrirComparacao(page, { largura, altura, preferencias: TEMAS[tema] });
 
     // 01: par de fotos junto, áreas iguais na proporção da foto, data e peso dentro da célula, resumo embaixo.
@@ -326,89 +344,60 @@ for (const [largura, altura, tema] of CASOS_DA_COMPOSICAO) {
     expect(r.y).toBeGreaterThanOrEqual(Math.max(a.y + a.height, b.y + b.height));
     expect(Math.abs(r.x - a.x)).toBeLessThanOrEqual(1);
     expect(await contraste(resumo)).toBeGreaterThanOrEqual(4.5);
-    expect((await caixa(page.getByRole('button', { name: 'Gerar imagem' }))).y).toBeGreaterThan(r.y + r.height);
+    // Criar imagem é do cartão, separada do Comparar: fica no topo, não embaixo das fotos.
+    expect((await caixa(page.getByRole('button', { name: 'Criar imagem' }))).y).toBeLessThan(a.y);
 
     // 02: a folha abre com a ação à vista, sem rolar, e a prévia inteira acima do rodapé.
-    await page.getByRole('button', { name: 'Gerar imagem' }).click();
-    const dialogo = page.getByRole('dialog', { name: 'Gerar imagem' });
-    await expect(dialogo.getByLabel('Prévia da imagem').getByRole('img')).toHaveCount(2);
-    const stories = await medirFolha(dialogo);
-    expect(await semNadaPorCima(stories.acao)).toBe(true);
-    expect(stories.previa.y).toBeGreaterThanOrEqual(0);
-    expect(stories.previa.y + stories.previa.height).toBeLessThanOrEqual(stories.topoDoRodape);
-    expect(Math.abs(proporcao(stories.previa) - 1080 / 1920) / (1080 / 1920)).toBeLessThan(0.02);
-    // Prévia fiel ao arquivo: cada quadro e a logo no lugar do `layoutDaImagem`, na escala da tela (a logo do teste é 1×1).
-    const escala = stories.previa.width / LARGURA_IMAGEM;
-    const esperado = layoutDaImagem('STORIES', 2, true, 1, 1);
-    const noLugar = async (l: Locator, r: RetanguloDaImagem) => {
-      const c = await caixa(l);
-      expect(Math.abs(c.x - stories.previa.x - r.x * escala)).toBeLessThanOrEqual(2);
-      expect(Math.abs(c.y - stories.previa.y - r.y * escala)).toBeLessThanOrEqual(2);
-      expect(Math.abs(c.width - r.largura * escala)).toBeLessThanOrEqual(2);
-      expect(Math.abs(c.height - r.altura * escala)).toBeLessThanOrEqual(2);
-    };
-    const quadros = await dialogo.getByLabel('Prévia da imagem').getByRole('img').all();
-    for (const [i, quadro] of quadros.entries()) await noLugar(quadro, esperado.fotos[i]);
-    const logo = dialogo.getByRole('img', { name: 'Logo da consultoria', exact: true });
-    await expect(logo).toBeVisible();
-    await noLugar(logo, esperado.logo!);
-    if (largura >= 768) expect(stories.formato.x).toBeGreaterThan(stories.previa.x + stories.previa.width);
-    else expect(stories.formato.y).toBeGreaterThan(stories.previa.y + stories.previa.height);
+    const dialogo = await abrirCriar(page, 'Título e marca');
+    await expect(dialogo.getByRole('application')).toHaveCount(2);
+    const inicio = await medirFolha(dialogo);
+    expect(await semNadaPorCima(inicio.acao)).toBe(true);
+    expect(inicio.mesa.y).toBeGreaterThanOrEqual(0);
+    expect(inicio.mesa.y + inicio.mesa.height).toBeLessThanOrEqual(inicio.topoDoRodape);
+    if (largura >= 768) expect(inicio.formato.x).toBeGreaterThan(inicio.mesa.x + inicio.mesa.width);
+    else expect(inicio.formato.y).toBeGreaterThan(inicio.mesa.y + inicio.mesa.height);
+
+    // Prévia fiel ao arquivo em cada formato: fotos e logo no lugar da `arteDaComparacao`, na escala da tela, inteira dentro da
+    // mesa. A mesa, os controles e a ação não saem do lugar ao trocar.
+    for (const [nome, formato] of [['Stories', 'STORIES'], ['Feed', 'FEED'], ['Quadrado', 'QUADRADO']] as [string, FormatoDaArte][]) {
+      await dialogo.getByRole('radio', { name: nome, exact: true }).click();
+      await expect.poll(async () => proporcao(await caixa(dialogo.getByLabel('Prévia da imagem')))).toBeCloseTo(LARGURA_DA_ARTE / ALTURAS[formato], 1);
+      const m = await medirFolha(dialogo);
+      expect(m.mesa).toEqual(inicio.mesa);
+      expect(m.formato).toEqual(inicio.formato);
+      expect(m.botao).toEqual(inicio.botao);
+      expect(m.previa.x).toBeGreaterThanOrEqual(m.mesa.x);
+      expect(m.previa.y).toBeGreaterThanOrEqual(m.mesa.y);
+      expect(m.previa.x + m.previa.width).toBeLessThanOrEqual(m.mesa.x + m.mesa.width);
+      expect(m.previa.y + m.previa.height).toBeLessThanOrEqual(m.mesa.y + m.mesa.height);
+      const escala = m.previa.width / LARGURA_DA_ARTE;
+      const noLugar = async (l: Locator, lugar: Retangulo) => {
+        const c = await caixa(l);
+        expect(Math.abs(c.x - m.previa.x - lugar.x * escala)).toBeLessThanOrEqual(2);
+        expect(Math.abs(c.y - m.previa.y - lugar.y * escala)).toBeLessThanOrEqual(2);
+        expect(Math.abs(c.width - lugar.largura * escala)).toBeLessThanOrEqual(2);
+        expect(Math.abs(c.height - lugar.altura * escala)).toBeLessThanOrEqual(2);
+      };
+      const esperada = arteDaComparacao(formato, 2, AO_ABRIR);
+      const quadros = await dialogo.getByRole('application').all();
+      for (const [i, quadro] of quadros.entries()) await noLugar(quadro, lugaresDasFotos(esperada)[i]);
+      await noLugar(dialogo.getByRole('img', { name: 'Logo da consultoria', exact: true }), esperada.elementos.find((e) => e.tipo === 'logo')!.lugar);
+    }
+    // Trocar de aba também não move a ação.
+    for (const nome of ['Fotos', 'Enquadrar', 'Título e marca']) {
+      await dialogo.getByRole('tab', { name: nome }).click();
+      expect((await medirFolha(dialogo)).botao).toEqual(inicio.botao);
+    }
     // A ação principal fica na borda direita do rodapé no PC e ocupa a largura no celular.
     const folha = await caixa(dialogo);
-    expect(Math.abs(folha.x + folha.width - 16 - (stories.botao.x + stories.botao.width))).toBeLessThanOrEqual(2);
-    if (largura < 768) expect(Math.abs(stories.botao.x - (folha.x + 16))).toBeLessThanOrEqual(2);
+    expect(Math.abs(folha.x + folha.width - 16 - (inicio.botao.x + inicio.botao.width))).toBeLessThanOrEqual(2);
+    if (largura < 768) expect(Math.abs(inicio.botao.x - (folha.x + 16))).toBeLessThanOrEqual(2);
     // O rodapé fica no pé da folha: a altura é fixa (90%) e o corpo cresce até ele, sem faixa vazia embaixo (P1).
     expect(await dialogo.evaluate((d) => d.getBoundingClientRect().bottom - d.lastElementChild!.getBoundingClientRect().bottom)).toBeLessThanOrEqual(3);
 
-    // 03: autorização uma vez só, como status; switch junto do rótulo.
-    await expect(dialogo.getByText(/autoriz/i)).toHaveCount(1);
-    expect(await contraste(dialogo.getByText(/^Aluno autorizou em/))).toBeGreaterThanOrEqual(4.5);
-    const rotulo = dialogo.getByText('Com a logo da consultoria', { exact: true });
-    const fimDoRotulo = await rotulo.evaluate((e) => { const faixa = document.createRange(); faixa.selectNodeContents(e); return faixa.getBoundingClientRect().right; });
-    const chave = await caixa(dialogo.getByRole('switch', { name: 'Com a logo da consultoria' }));
-    expect(chave.x - fimDoRotulo).toBeGreaterThanOrEqual(0);
-    expect(chave.x - fimDoRotulo).toBeLessThanOrEqual(32);
-
-    // 04: trocar o formato muda só a prévia; configurações e ação não saem do lugar.
-    await dialogo.getByRole('radio', { name: 'Feed retrato' }).click();
-    await expect.poll(async () => proporcao(await caixa(dialogo.getByLabel('Prévia da imagem')))).toBeCloseTo(1080 / 1350, 1);
-    const feed = await medirFolha(dialogo);
-    expect(Math.abs(proporcao(feed.previa) - 1080 / 1350) / (1080 / 1350)).toBeLessThan(0.02);
-    // 10/12 (item 1): a prévia ocupa a altura disponível; o Feed, mais largo, só fica mais baixo quando a largura acaba.
-    expect(feed.previa.height).toBeLessThanOrEqual(stories.previa.height + 1);
-    await dialogo.getByRole('radio', { name: 'Os dois' }).click();
-    await expect(feed.acao).toHaveAccessibleName('Baixar imagens (.zip)');
-    const explicacao = dialogo.getByText(/^Sai um \.zip com duas imagens/);
-    const e = await caixa(explicacao);
-    const seletor = await caixa(dialogo.getByRole('radio', { name: 'Os dois' }));
-    expect(e.y - (seletor.y + seletor.height)).toBeGreaterThanOrEqual(0);
-    expect(e.y - (seletor.y + seletor.height)).toBeLessThanOrEqual(12);
-    expect(await contraste(explicacao)).toBeGreaterThanOrEqual(4.5);
-    const dois = await medirFolha(dialogo);
-    // "Os dois": Stories e Feed lado a lado, da mesma altura, cada um na proporção do arquivo.
-    const [previaStories, previaFeed] = await Promise.all([
-      caixa(dialogo.getByRole('group', { name: 'Prévia da imagem, Stories' })),
-      caixa(dialogo.getByRole('group', { name: 'Prévia da imagem, Feed retrato' })),
-    ]);
-    expect(Math.abs(previaStories.y - previaFeed.y)).toBeLessThanOrEqual(1);
-    expect(Math.abs(previaStories.height - previaFeed.height)).toBeLessThanOrEqual(1);
-    expect(previaFeed.x).toBeGreaterThan(previaStories.x + previaStories.width);
-    expect(Math.abs(proporcao(previaStories) - 1080 / 1920) / (1080 / 1920)).toBeLessThan(0.03);
-    expect(Math.abs(proporcao(previaFeed) - 1080 / 1350) / (1080 / 1350)).toBeLessThan(0.03);
-    expect(previaFeed.y + previaFeed.height).toBeLessThanOrEqual(dois.topoDoRodape);
-    // A ação não sai do lugar. 10/12 (item 1): a coluna dos controles acompanha a largura da prévia (sem vazio ao lado
-    // dela), então o formato pode andar na horizontal; na vertical, não. No celular, empilhado, "Os dois" encolhe as duas
-    // prévias para caberem na largura e os controles de baixo sobem junto (sem vão vazio entre a prévia e eles).
-    for (const outro of [feed, dois]) {
-      expect(Math.abs(outro.botao.x + outro.botao.width - (stories.botao.x + stories.botao.width))).toBeLessThanOrEqual(1);
-      expect(Math.abs(outro.botao.y - stories.botao.y)).toBeLessThanOrEqual(1);
-      if (largura >= 768) {
-        expect(Math.abs(outro.formato.y - stories.formato.y)).toBeLessThanOrEqual(1);
-        expect(outro.formato.x).toBeGreaterThan(outro.previa.x);
-      }
-    }
-
+    // 03: a autorização com a finalidade, uma vez só, como status; sempre à vista.
+    await expect(dialogo.getByText(/^Autorizado pelo aluno em .* para divulgação da consultoria$/)).toHaveCount(1);
+    expect(await contraste(dialogo.getByText(/^Autorizado pelo aluno em/))).toBeGreaterThanOrEqual(4.5);
     // Fim da rolagem: o último controle aparece inteiro, acima do rodapé, sem nada por cima.
     await dialogo.evaluate((d) => {
       for (const no of d.querySelectorAll<HTMLElement>('div')) {
@@ -426,8 +415,7 @@ for (const [largura, altura, tema] of CASOS_DA_COMPOSICAO) {
 for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
   test(`sem autorização, o motivo aparece uma vez e a ação fica à vista em ${largura}px`, async ({ page }) => {
     const { errosDaPagina } = await abrirComparacao(page, { largura, altura, autorizadoEm: null });
-    await page.getByRole('button', { name: 'Gerar imagem' }).click();
-    const dialogo = page.getByRole('dialog', { name: 'Gerar imagem' });
+    const dialogo = await abrirCriar(page);
     const acao = dialogo.getByRole('button', { name: 'Baixar imagem' });
     await expect(acao).toBeDisabled();
     await expect(dialogo.getByText(/autoriz/i)).toHaveCount(1);
@@ -443,8 +431,8 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
     const { errosDaPagina } = await abrirComparacao(page, {
       largura, altura, gerar: (_p, route) => json(route, { codigo: 'ERRO_INTERNO', mensagem: 'Não foi possível gerar a imagem.' }, 500),
     });
-    await page.getByRole('button', { name: 'Gerar imagem' }).click();
-    const dialogo = page.getByRole('dialog', { name: 'Gerar imagem' });
+    await page.getByRole('button', { name: 'Criar imagem' }).click();
+    const dialogo = page.getByRole('dialog', { name: 'Criar imagem' });
     const acao = dialogo.getByRole('button', { name: 'Baixar imagem' });
     const antes = await caixa(acao);
     await acao.click();
@@ -464,45 +452,24 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       largura, altura,
       gerar: (_p, route) => json(route, { codigo: 'USO_DE_IMAGEM_NAO_AUTORIZADO', mensagem: 'O aluno não autorizou o uso das fotos.' }, 409),
     });
-    await page.getByRole('button', { name: 'Gerar imagem' }).click();
-    const dialogo = page.getByRole('dialog', { name: 'Gerar imagem' });
+    await page.getByRole('button', { name: 'Criar imagem' }).click();
+    const dialogo = page.getByRole('dialog', { name: 'Criar imagem' });
     await dialogo.getByRole('button', { name: 'Baixar imagem' }).click();
     await expect(dialogo.getByRole('button', { name: 'Baixar imagem' })).toBeDisabled();
     await expect(dialogo.getByText(/autoriz/i)).toHaveCount(1);
     await expect(dialogo.getByRole('alert')).toHaveCount(0);
     expect(errosDaPagina).toEqual([]);
   });
-
-  test(`carrossel com duas imagens mostra as prévias e a ação à vista em ${largura}px`, async ({ page }) => {
-    const fotos: FotoDaLinha[] = ['a1', 'a2', 'b1', 'b2'].map((id, i) => ({
-      fotoId: id, origem: 'ATUALIZACAO', origemId: id.startsWith('a') ? 'u1' : 'u2', data: id.startsWith('a') ? '2026-01-01' : '2026-02-20',
-      perguntaId: 'fotos', posicao: 'Fotos em jejum', ordem: i % 2, pesoKg: 80,
-    }));
-    const { errosDaPagina } = await abrirComparacao(page, { largura, altura, fotos });
-    await page.getByRole('button', { name: 'Gerar carrossel' }).click();
-    const dialogo = page.getByRole('dialog', { name: 'Gerar carrossel' });
-    const previas = dialogo.getByLabel('Prévia da imagem');
-    await expect(previas).toHaveCount(2);
-    const [p1, p2] = await Promise.all((await previas.all()).map(caixa));
-    expect(Math.abs(p1.y - p2.y)).toBeLessThanOrEqual(1);
-    expect(p2.x).toBeGreaterThan(p1.x + p1.width);
-    const acao = dialogo.getByRole('button', { name: 'Baixar imagens (.zip)' });
-    expect(await semNadaPorCima(acao)).toBe(true);
-    expect(p1.y + p1.height).toBeLessThanOrEqual((await caixa(acao)).y);
-    await dialogo.getByRole('radio', { name: 'Os dois' }).click();
-    await expect(dialogo.getByText(/^Sai um \.zip com 2 imagens em cada pasta/)).toBeVisible();
-    expect(errosDaPagina).toEqual([]);
-  });
 }
 
 test('no formato, o foco do teclado é distinto da opção marcada', async ({ page }) => {
   await abrirComparacao(page, { largura: 1280, altura: 900 });
-  await page.getByRole('button', { name: 'Gerar imagem' }).click();
-  const dialogo = page.getByRole('dialog', { name: 'Gerar imagem' });
+  await page.getByRole('button', { name: 'Criar imagem' }).click();
+  const dialogo = page.getByRole('dialog', { name: 'Criar imagem' });
   const stories = dialogo.getByRole('radio', { name: 'Stories' });
-  const feed = dialogo.getByRole('radio', { name: 'Feed retrato' });
+  const feed = dialogo.getByRole('radio', { name: 'Feed', exact: true });
   await stories.click();
-  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowLeft');
   await expect(feed).toBeFocused();
   await expect(feed).toHaveAttribute('aria-checked', 'false');
   await expect(stories).toHaveAttribute('aria-checked', 'true');
@@ -511,6 +478,8 @@ test('no formato, o foco do teclado é distinto da opção marcada', async ({ pa
     return { foco: e.matches(':focus-visible'), contorno: s.outlineStyle, fundo: s.backgroundColor };
   });
   const focado = await estilo(feed);
+  // A cor da marcada chega por transição: medir no meio dela daria um branco quase opaco.
+  await stories.evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).map((t) => t.finished)));
   const marcado = await estilo(stories);
   expect(focado.foco).toBe(true);
   expect(focado.contorno).not.toBe('none');
@@ -532,8 +501,7 @@ const PNG = pngDeTeste(300, 400);
 function png(_pedido: unknown, route: Parameters<typeof json>[0]) {
   return route.fulfill({ status: 200, contentType: 'image/png', body: PNG });
 }
-const QUADRO_STORIES_2 = layoutDaImagem('STORIES', 2, false).fotos[0];
-const GEO: Geometria = { foto: { largura: 300, altura: 400 }, quadro: { largura: QUADRO_STORIES_2.largura, altura: QUADRO_STORIES_2.altura } };
+const GEO: Geometria = { foto: { largura: 300, altura: 400 }, quadro: lugaresDasFotos(arteDaComparacao('QUADRADO', 2, AO_ABRIR))[0] };
 
 /** A imagem dentro do quadro (passa do quadro com zoom; com giro, a caixa é a girada). */
 async function caixaDaFoto(quadro: Locator) {
@@ -551,9 +519,8 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
           return route.fulfill({ status: 200, contentType: 'image/jpeg', body: JPEG });
         },
       });
-      await page.getByRole('button', { name: 'Gerar imagem' }).click();
-      const dialogo = page.getByRole('dialog', { name: 'Gerar imagem' });
-      await expect(dialogo.getByLabel('Prévia da imagem').getByRole('img')).toHaveCount(2);
+      const dialogo = await abrirCriar(page, 'Enquadrar');
+      await expect(dialogo.getByRole('application')).toHaveCount(2);
       const primeira = dialogo.getByRole('application', { name: /^Enquadrar foto de Início · 01\/01/ });
       const segunda = dialogo.getByRole('application', { name: /^Enquadrar foto de 10\/02/ });
       const restaurar = dialogo.getByRole('button', { name: 'Restaurar enquadramento' });
@@ -622,7 +589,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       // Reabrir: o rascunho continua. `0` restaura a primeira; "Restaurar enquadramento" a segunda; o pedido sai sem `ajustes`.
       await expect(dialogo).toHaveCount(0);
       await page.waitForFunction(() => !(window.history.state as { folhaNivel?: number } | null)?.folhaNivel);
-      await page.getByRole('button', { name: 'Gerar imagem' }).click();
+      await abrirCriar(page, 'Enquadrar');
       await expect(primeira).toHaveAccessibleName('Enquadrar foto de Início · 01/01, zoom 125%');
       await primeira.focus();
       await page.keyboard.press('0');
@@ -644,8 +611,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
 
 test('sem autorização dá para enquadrar, e o Baixar continua bloqueado', async ({ page }) => {
   const { errosDaPagina } = await abrirComparacao(page, { largura: 1280, altura: 900, autorizadoEm: null, foto: png });
-  await page.getByRole('button', { name: 'Gerar imagem' }).click();
-  const dialogo = page.getByRole('dialog', { name: 'Gerar imagem' });
+  const dialogo = await abrirCriar(page, 'Enquadrar');
   await dialogo.getByRole('button', { name: 'Aproximar' }).click();
   await expect(dialogo.getByRole('application', { name: /^Enquadrar foto de Início · 01\/01/ })).toHaveAccessibleName('Enquadrar foto de Início · 01/01, zoom 125%');
   await dialogo.getByRole('button', { name: 'Girar à esquerda' }).click();
@@ -657,10 +623,10 @@ test('sem autorização dá para enquadrar, e o Baixar continua bloqueado', asyn
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Modal reorganizado (10/12, plano `ajuste-de-foto-10-12.md`, Parte A): a foto escolhida pela miniatura e pela prévia, o
-// zoom deslizante, girar, restaurar, a grade só durante o gesto, "Os dois" com as duas prévias e o Baixar com os ajustes.
+// zoom deslizante, girar, restaurar, a grade só durante o gesto e o Baixar com os ajustes (E4: nos três formatos).
 
 for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
-  test(`escolhe a foto pela miniatura e pela prévia, ajusta e baixa os dois formatos em ${largura}px`, async ({ page }) => {
+  test(`escolhe a foto pela miniatura e pela prévia, ajusta e baixa os três formatos em ${largura}px`, async ({ page }) => {
     const corpos: PedidoDeComparacao[] = [];
     const { errosDaPagina } = await abrirComparacao(page, {
       largura, altura, foto: png,
@@ -669,10 +635,11 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
         return route.fulfill({ status: 200, contentType: 'application/zip', body: JPEG });
       },
     });
-    await page.getByRole('button', { name: 'Gerar imagem' }).click();
-    const dialogo = page.getByRole('dialog', { name: 'Gerar imagem' });
-    await expect(dialogo.getByLabel('Prévia da imagem').getByRole('img')).toHaveCount(2);
-    for (const titulo of ['Formato', 'Enquadramento', 'Marca']) await expect(dialogo.getByRole('heading', { name: titulo, exact: true })).toBeVisible();
+    const dialogo = await abrirCriar(page);
+    await expect(dialogo.getByRole('application')).toHaveCount(2);
+    // Tocar numa foto da prévia abre os controles dela, sem mexer na foto.
+    await dialogo.getByRole('application', { name: /^Enquadrar foto de Início · 01\/01/ }).click();
+    await expect(dialogo.getByRole('tab', { name: 'Enquadrar' })).toHaveAttribute('aria-selected', 'true');
     const miniaturaInicio = dialogo.getByRole('radio', { name: 'Início · 01/01' });
     const miniaturaFim = dialogo.getByRole('radio', { name: '10/02' });
     const primeira = dialogo.getByRole('application', { name: /^Enquadrar foto de Início · 01\/01/ });
@@ -726,26 +693,110 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
     await expect(guias).toHaveCount(0, { timeout: 3000 });
     await dialogo.getByRole('button', { name: 'Girar à esquerda' }).click();
 
-    // "Os dois": as duas prévias, e o pedido sai com AMBOS e o ajuste da segunda foto preso aos dois quadros.
-    await dialogo.getByRole('radio', { name: 'Os dois' }).click();
-    await expect(dialogo.getByRole('group', { name: /^Prévia da imagem, / })).toHaveCount(2);
-    await expect(dialogo.getByRole('application', { name: /^Enquadrar foto de 10\/02 no Feed retrato/ })).toBeVisible();
+    // Os três formatos: o pedido sai com TODOS e o ajuste da segunda foto preso aos três lugares.
+    await dialogo.getByRole('switch', { name: 'Baixar os três formatos' }).click();
     const download = page.waitForEvent('download');
-    await dialogo.getByRole('button', { name: 'Baixar imagens (.zip)' }).click();
+    await dialogo.getByRole('button', { name: 'Baixar 3 imagens (.zip)' }).click();
     expect((await download).suggestedFilename()).toBe('comparacao.zip');
     expect(corpos).toHaveLength(1);
-    expect(corpos[0].formato).toBe('AMBOS');
+    expect(corpos[0].formato).toBe('TODOS');
     expect(corpos[0].ajustes).toHaveLength(1);
     expect(corpos[0].ajustes![0]).toMatchObject({ fotoId: 'f5', zoom: 1.25, rotacao: 270 });
     expect(errosDaPagina).toEqual([]);
   });
 }
 
-test('Esc fecha a folha de gerar', async ({ page }) => {
+test('Esc fecha a folha Criar imagem', async ({ page }) => {
   await abrirComparacao(page, { largura: 1280, altura: 900, foto: png });
-  await page.getByRole('button', { name: 'Gerar imagem' }).click();
-  const dialogo = page.getByRole('dialog', { name: 'Gerar imagem' });
-  await expect(dialogo.getByRole('slider', { name: 'Zoom' })).toBeVisible();
+  const dialogo = await abrirCriar(page);
   await page.keyboard.press('Escape');
   await expect(dialogo).toHaveCount(0);
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Criar imagem (E4, 23/12): pose e datas, inverter, título do intervalo real, moldura e o que a API recusa.
+
+const DUAS_POSES: FotoDaLinha[] = [
+  ...FOTOS,
+  { fotoId: 'c1', origem: 'ANAMNESE', origemId: 'n1', data: '2026-01-01', perguntaId: 'costas', posicao: 'Costas', ordem: 0, pesoKg: 80 },
+];
+
+for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
+  for (const tema of ['claro', 'escuro'] as const) {
+    test(`escolhe datas, inverte, edita o título e a API recusa o nome em ${largura}px, tema ${tema}`, async ({ page }) => {
+      const corpos: PedidoDeComparacao[] = [];
+      const recusa = 'Tire o nome do aluno: a imagem de divulgação não identifica quem está na foto.';
+      const { errosDaPagina } = await abrirComparacao(page, {
+        largura, altura, preferencias: TEMAS[tema], foto: png, fotos: DUAS_POSES,
+        gerar: (pedido, route) => {
+          corpos.push(pedido.corpo as PedidoDeComparacao);
+          return corpos.length === 1
+            ? json(route, { codigo: 'TITULO_INVALIDO', mensagem: recusa, fieldErrors: [{ field: 'titulo', message: recusa }] }, 422)
+            : route.fulfill({ status: 200, contentType: 'image/jpeg', body: JPEG });
+        },
+      });
+      await page.getByRole('tab', { name: 'Lista', exact: true }).click();
+      const dialogo = await abrirCriar(page);
+      const previa = dialogo.getByLabel('Prévia da imagem');
+      await expect(previa).toHaveAccessibleName('Prévia da imagem, Quadrado, título “40 dias de evolução”');
+      // Pose com uma data só não serve para antes e depois, e diz por quê.
+      await expect(dialogo.getByRole('radio', { name: 'Costas' })).toBeDisabled();
+      await expect(dialogo.getByText('Costas: só tem fotos de uma data.')).toBeVisible();
+
+      // Trocar a data da esquerda: o título acompanha o intervalo. Inverter muda a ordem, não o que é "Antes".
+      await dialogo.getByRole('button', { name: /^Foto da esquerda/ }).click();
+      await page.getByRole('option', { name: '20/01/2026' }).click();
+      await expect(previa).toHaveAccessibleName(/21 dias de evolução/);
+      await dialogo.getByRole('button', { name: 'Inverter' }).click();
+      const quadros = dialogo.getByRole('application');
+      await expect(quadros.first()).toHaveAccessibleName(/^Enquadrar foto de 10\/02/);
+      await expect(previa.locator('text').filter({ hasText: /^(Antes|Depois)$/ })).toHaveText(['Depois', 'Antes']);
+
+      // Título: os prontos do intervalo, o aviso de tempo diferente e a recusa de peso, que não chega à API.
+      await dialogo.getByRole('tab', { name: 'Título e marca' }).click();
+      const campo = dialogo.getByRole('textbox', { name: 'Título (opcional)' });
+      await expect(campo).toHaveValue('21 dias de evolução');
+      await dialogo.getByRole('radio', { name: '3 semanas de evolução' }).click();
+      await expect(campo).toHaveValue('3 semanas de evolução');
+      await campo.fill('90 dias de foco');
+      await expect(dialogo.getByText('Entre as fotos há 21 dias. Confira o título.')).toBeVisible();
+      await campo.fill('Menos 8 kg');
+      await dialogo.getByRole('button', { name: 'Baixar imagem' }).click();
+      await expect(dialogo.getByText(/^Tire o peso e as medidas/)).toBeVisible();
+      await expect(campo).toBeFocused();
+      expect(corpos).toHaveLength(0);
+
+      // O nome do aluno quem conhece é a API: o 422 vai para o campo e o que foi digitado fica.
+      await campo.fill('Nome em 21 dias');
+      await dialogo.getByRole('tab', { name: 'Fotos' }).click();
+      await dialogo.getByRole('button', { name: 'Baixar imagem' }).click();
+      await expect(dialogo.getByText(recusa)).toBeVisible();
+      await expect(campo).toHaveValue('Nome em 21 dias');
+      await campo.fill('21 dias de foco');
+      await expect(dialogo.getByText(recusa)).toHaveCount(0);
+      await dialogo.getByRole('radio', { name: 'Escura' }).click();
+      const download = page.waitForEvent('download');
+      await dialogo.getByRole('button', { name: 'Baixar imagem' }).click();
+      expect((await download).suggestedFilename()).toBe('quadrado.jpg');
+      expect(corpos[1]).toEqual({
+        formato: 'QUADRADO', comLogo: true, imagens: [{ fotoIds: ['f5', 'f3'] }], etiquetas: true, moldura: 'ESCURA', titulo: '21 dias de foco',
+      });
+      expect(errosDaPagina).toEqual([]);
+    });
+  }
+}
+
+test('sem duas datas da mesma pose, Criar imagem diz o que falta', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await simularApi(page, {
+    ...(await sessao(page, TREINADOR, { permissoes: PERMISSOES, marca: MARCA })),
+    'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
+    'GET /inscricoes': { corpo: { itens: [], total: 0 } },
+    [`GET /alunos/${ALUNO_ID}`]: { corpo: { ...FICHA, usoDeImagemAutorizadoEm: AUTORIZADO_EM } },
+    [`GET /alunos/${ALUNO_ID}/fotos`]: { corpo: DUAS_POSES.filter((f) => f.data === '2026-01-01') },
+    'GET /anamneses/{id}/fotos/{fotoId}': jpeg,
+  });
+  await page.goto(`/treinador/alunos/${ALUNO_ID}?aba=evolucao`);
+  await expect(page.getByRole('button', { name: 'Criar imagem' })).toBeDisabled();
+  await expect(page.getByText('Precisa de fotos da mesma pose em duas datas.')).toBeVisible();
 });

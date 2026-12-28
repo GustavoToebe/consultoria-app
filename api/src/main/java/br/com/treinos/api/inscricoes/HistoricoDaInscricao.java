@@ -33,6 +33,12 @@ class HistoricoDaInscricao {
         eventos.save(new InscricaoEvento(i, tipo, de, para, null, detalhe, autor));
     }
 
+    /** Já há um evento com este resumo depois de {@code desde}. */
+    @Transactional(propagation = Propagation.MANDATORY, readOnly = true)
+    boolean registradoDesde(UUID inscricaoId, String detalhe, Instant desde) {
+        return eventos.existsByInscricaoIdAndDetalheAndCriadoEmAfter(inscricaoId, detalhe, desde);
+    }
+
     @Transactional(propagation = Propagation.MANDATORY)
     void encerramento(Inscricao i, String de, MotivoEncerramento motivo, String detalhe, UUID autor) {
         eventos.save(new InscricaoEvento(i, TipoEvento.ENCERRADA, de, i.getSituacao().name(), motivo.name(), detalhe, autor));

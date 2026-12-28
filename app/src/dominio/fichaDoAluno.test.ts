@@ -66,7 +66,7 @@ describe('abas da ficha', () => {
     expect(blocoVisivel('anamnese', contexto(['ANAMNESE_LER', 'ALUNO_SENSIVEL_LER']))).toBe(true);
     expect(blocoVisivel('lesoes', contexto([]))).toBe(false);
     expect(blocoVisivel('lesoes', contexto(['ALUNO_SENSIVEL_LER']))).toBe(true);
-    expect(blocosDaAba('ficha', contexto([]))).toEqual(['dadosDoAluno', 'acessoAoApp']);
+    expect(blocosDaAba('ficha', contexto([]))).toEqual(['dadosDoAluno', 'acessoAoApp', 'prazoDeAcesso']);
     expect(abasVisiveis(contexto([]))).toEqual(['resumo', 'planos', 'ficha']);
   });
 
@@ -77,7 +77,7 @@ describe('abas da ficha', () => {
     expect(blocoVisivel('contratos', contexto(['CONTRATO_LER'], { contratosHabilitados: false }))).toBe(false);
     const c = contexto([...TUDO, 'CONTRATO_LER'], { pagamentosHabilitados: true, contratosHabilitados: true });
     expect(blocosDaAba('contratos', c)).toEqual(['contratos']);
-    expect(blocosDaAba('ficha', c)).toEqual(['dadosDoAluno', 'acessoAoApp', 'planoContratado', 'anamnese', 'lesoes']);
+    expect(blocosDaAba('ficha', c)).toEqual(['dadosDoAluno', 'acessoAoApp', 'prazoDeAcesso', 'planoContratado', 'anamnese', 'lesoes']);
     expect(abasVisiveis(c)).toContain('contratos');
     // Não depende do financeiro: o contrato do aluno existe sem plano contratado.
     expect(blocosDaAba('contratos', contexto(['CONTRATO_LER'], { contratosHabilitados: true }))).toEqual(['contratos']);
@@ -89,7 +89,7 @@ describe('abas da ficha', () => {
     expect(blocosDaAba('planos', c)).toEqual(['pastas']);
     expect(blocosDaAba('acompanhamento', c)).toEqual(['frequencia', 'agua','treinosConcluidos', 'recordesDaSemana', 'trocasDeExercicio', 'evolucaoDasRespostas']);
     expect(blocosDaAba('evolucao', c)).toEqual(['peso', 'avaliacaoFisica', 'progresso', 'fotos']);
-    expect(blocosDaAba('ficha', c)).toEqual(['dadosDoAluno', 'acessoAoApp', 'planoContratado', 'anamnese', 'lesoes']);
+    expect(blocosDaAba('ficha', c)).toEqual(['dadosDoAluno', 'acessoAoApp', 'prazoDeAcesso', 'planoContratado', 'anamnese', 'lesoes']);
   });
 });
 

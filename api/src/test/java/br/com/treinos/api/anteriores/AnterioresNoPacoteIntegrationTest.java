@@ -81,6 +81,20 @@ class AnterioresNoPacoteIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void diaSoComFeederNaoTrocaAUltimaVezESoComFeederValeADele() throws Exception {
+        enviar(List.of(registro(treino.fsUid(), hoje.minusDays(5), "25", 3, true)));
+        assertThat(api.get("/aluno/painel", aluno, 200).get("anteriores").get("exercicios").get(treino.exercicioId().toString())
+                .get("data").asString()).isEqualTo(hoje.minusDays(5).toString());
+
+        enviar(List.of(registro(treino.wsUid(), hoje.minusDays(3), "60", 8, true),
+                registro(treino.fsUid(), hoje.minusDays(1), "30", 3, true)));
+        JsonNode a = api.get("/aluno/painel", aluno, 200).get("anteriores").get("exercicios").get(treino.exercicioId().toString());
+        assertThat(a.get("data").asString()).isEqualTo(hoje.minusDays(3).toString());
+        assertThat(a.get("series")).hasSize(1);
+        assertThat(a.get("series").get(0).get("carga").decimalValue()).isEqualByComparingTo("60");
+    }
+
+    @Test
     void outroAlunoNaoAparece() throws Exception {
         UUID outroId = api.criarAluno(treinador, "Outro Aluno Fictício Anterior");
         api.publicarTreino(treinador, outroId, treino.conteudo().comUidsNovos());

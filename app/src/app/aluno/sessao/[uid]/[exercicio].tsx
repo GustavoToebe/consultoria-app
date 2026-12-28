@@ -21,6 +21,7 @@ import { exercicioPodeEmPlacas } from '../../../../aluno/exercicioEmPlacas';
 import { ehExercicioDeCardio } from '../../../../aluno/serieDoAluno';
 import { TrocarSoHoje } from '../../../../aluno/TrocarSoHoje';
 import { useTreinoEmAndamentoAtual } from '../../../../aluno/barra/TreinoEmAndamento';
+import { useAnotarAquecimento } from '../../../../aluno/useAnotarAquecimento';
 import { useSairDaExecucao } from '../../../../aluno/useSairDaExecucao';
 import { useSessao } from '../../../../sessao/SessaoProvider';
 import { useTelaAcesa } from '../../../../aluno/useTelaAcesa';
@@ -70,6 +71,7 @@ export default function ExercicioDaSessao() {
   useTelaAcesa();
   const { iniciarDescanso, cancelarDescansoDe, demonstracoes, sessaoConcluidaDe, notaDoExercicio, vistoDaNota, ultimaNotaDoExercicio, salvarNotaDoExercicio } = useAluno();
   const { retornoHabilitado } = useSessao();
+  const anotar = useAnotarAquecimento();
   const { sessao, data } = dia;
   const voltar = caminhoDaSessao(uid ?? '', data);
   // Aviso de recorde pessoal no topo (Engajamento 0.2): aparece na hora em que a série é marcada, sem internet.
@@ -138,11 +140,13 @@ export default function ExercicioDaSessao() {
   const nomeDe = (x: typeof principal) => dia.diaDe(x).nome;
   const anterior = posicao > 0 ? sessao.exercicios[posicao - 1] : undefined;
   const noGrupo = posicaoNoGrupo(sessao, posicao, dia.config.metodologia);
-  const vez = vezNoGrupo(noGrupo, (x) => dia.feitas(x) < x.series.length);
+  /** Falta série de verdade no exercício? Aquecimento e feeder em branco não contam. */
+  const falta = (x: ExercicioPlano) => indiceDaSerieAtiva(x.series, dia.estaFeita, (s) => ehSerieSomenteGuia(s, x, dia.config.metodologia)) !== -1;
+  const vez = vezNoGrupo(noGrupo, falta);
   const depoisDoGrupo = sessao.exercicios[noGrupo ? noGrupo.grupo.inicio + noGrupo.tamanho : posicao + 1];
   const proximo = vez ?? depoisDoGrupo;
   const ir = (destino: string) => router.replace(caminhoDaSessao(sessao.uid, data, destino));
-  // "x de y séries" do dia: só trabalho e pós-trabalho (D6); a vez no grupo segue olhando todas as séries.
+  // "x de y séries" do dia: só trabalho e pós-trabalho (D6).
   const { total: totalNoDia, feitas: feitasNoDia } = contagemDeSeries(sessao, dia.estaFeita, dia.config.metodologia);
   const conclusao = { versaoId: dia.treino.versaoId, sessao, data, hoje: dia.hoje, metodologia: dia.config.metodologia, feita: (serieUid: string) => !!dia.registroDe(serieUid)?.concluida };
   // Descanso do plano: o da próxima série a fazer (ou o da primeira que tiver), primeira opção da folha.
@@ -178,7 +182,7 @@ export default function ExercicioDaSessao() {
   const comHistorico = temHistorico(e, cardio);
   const colunas = colunasDoExercicio(area, faixaDeLargura(larguraDaRota), { proximo: !!proximo, historico: comHistorico });
   const emColunas = colunas !== null;
-  const completo = indiceDaSerieAtiva(e.series, dia.estaFeita, (x) => ehSerieSomenteGuia(x, e, dia.config.metodologia)) === -1;
+  const completo = !falta(e);
   const topo = topoDoExercicio(sessao, posicao);
   const doDia = { ...sessao, exercicios: sessao.exercicios.map((x) => dia.diaDe(x)) };
   const progresso = progressoDosExercicios(doDia, dia.estaFeita, dia.config.metodologia);
@@ -323,6 +327,8 @@ export default function ExercicioDaSessao() {
             aoCancelarPausa={cancelarDescansoDe}
             chaveDaExecucao={dia.chaveDaExecucao}
             descansoNaSerie={!noGrupo || noGrupo.descansoPorSerie}
+            anotarAquecimento={anotar.ligado}
+            aoAnotarAquecimento={anotar.mudar}
             demonstracao={demonstracao}
             nota={nota}
             emColunas={emColunas ? {

@@ -21,7 +21,7 @@ export interface Composicao { rascunho: RascunhoDoPost; inicial: RascunhoDoPost 
 /**
  * O estado da aba Mural da equipe: a busca, os filtros, o grupo e a ordem; as duas listas (publicações e avisos, cada uma com
  * as suas páginas); e o que se faz com uma publicação. Busca, grupo e "Só denunciadas" valem para as duas listas; o tipo e a
- * ordem, só para as publicações. `comGrupos`: a tela precisa da lista de grupos (o Mural e os Desafios).
+ * ordem, só para as publicações. `comGrupos`: a tela precisa da lista de grupos (o Mural e os Campeonatos).
  */
 export function useMuralDaEquipe({ ativa, comGrupos, podePublicar, podeVotar }: { ativa: boolean; comGrupos: boolean; podePublicar: boolean; podeVotar: boolean }) {
   const { avisar } = useAviso();

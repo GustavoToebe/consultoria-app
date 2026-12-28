@@ -170,6 +170,20 @@ public class AnamneseService {
         return anamneses.saveAndFlush(a);
     }
 
+    /** A anamnese trazida de um documento; {@code false} quando o aluno já tem uma igual (mesma versão e respostas). */
+    @Transactional
+    public boolean importarRespondida(UUID alunoId, UUID questionarioVersaoId, String respostas, UUID autorId) {
+        JsonNode novas = json.readTree(respostas);
+        if (anamneses.findByAlunoIdOrderByAtribuidaEmDesc(alunoId).stream().anyMatch(a ->
+                questionarioVersaoId.equals(a.getQuestionarioVersaoId()) && a.getRespostas() != null
+                        && novas.equals(json.readTree(a.getRespostas())))) {
+            return false;
+        }
+        Anamnese a = gravarAnamneseRespondida(alunoId, questionarioVersaoId, respostas, autorId);
+        auditoria.registrarEvento("ANAMNESE_IMPORTADA", "ANAMNESE", a.getId(), "Importou uma anamnese respondida.");
+        return true;
+    }
+
     /** Índice único da anamnese pendente por aluno (V013). Só olha o nome da restrição, nunca a mensagem do banco. */
     static final String INDICE_DA_PENDENTE = "ux_anamnese_pendente";
 

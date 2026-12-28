@@ -45,3 +45,6 @@ export function corteEmDuasColunas(pesos: readonly number[]): number {
   }
   return corte;
 }
+
+/** Um grupo com mais de 60% do peso: nenhum corte entre grupos equilibra as duas colunas (um grupo só sempre domina). */
+export const grupoDomina = (pesos: readonly number[]): boolean => Math.max(0, ...pesos) > 0.6 * pesos.reduce((s, p) => s + p, 0);

@@ -98,6 +98,21 @@ public class PagamentosDoAluno {
                 .map(p -> new PlanosAtivos(p.isIncluiTreino(), p.isIncluiDieta()));
     }
 
+    /** O que a ficha mostra em "Como paga" e "Quando renovar": o plano, a modalidade e o fim do ciclo (exclusivo), sem valor. */
+    public record ContratoDoAcesso(String plano, String modo, LocalDate renovaEm, boolean recorrente) { }
+
+    /** A contratação ATIVA do aluno para a ficha. Vazio com o financeiro desligado ou sem contratação; quem chama já conferiu {@code FINANCEIRO_LER}. */
+    @Transactional(readOnly = true)
+    public Optional<ContratoDoAcesso> contratoDoAcesso(UUID alunoId) {
+        if (!propriedades.habilitado()) {
+            return Optional.empty();
+        }
+        return contratacoes.findFirstByAlunoIdAndSituacao(alunoId, ContratacaoAluno.Situacao.ATIVA)
+                .map(c -> new ContratoDoAcesso(planos.findById(c.getPlanoComercialId()).map(PlanoComercial::getNome).orElse(null),
+                        modalidadeLegivel(c.getModoCobranca(), c.getPeriodicidade()),
+                        VigenciaDoPlano.de(c, LocalDate.now(Fuso.BRASILIA)).termino(), c.recorrente()));
+    }
+
     /** O que um contrato digital copia da contratação (D10 de {@code contrato-digital}); dado financeiro, nunca em log. */
     public record DadosParaContrato(String plano, String modoCobranca, Long valorTotalCentavos, Long valorPeriodoCentavos,
                                     Integer diaVencimento, LocalDate inicio, LocalDate fim,

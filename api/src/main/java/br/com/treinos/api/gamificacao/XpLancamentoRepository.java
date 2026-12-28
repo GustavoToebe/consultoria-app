@@ -13,5 +13,5 @@ public interface XpLancamentoRepository extends JpaRepository<XpLancamento, UUID
 
     List<XpLancamento> findByAlunoIdAndData(UUID alunoId, LocalDate data);
 
-    Slice<XpLancamento> findByAlunoIdOrderByDataDescChaveAsc(UUID alunoId, Pageable pagina);
+    Slice<XpLancamento> findByAlunoIdAndDataGreaterThanEqualOrderByDataDescChaveAsc(UUID alunoId, LocalDate desde, Pageable pagina);
 }

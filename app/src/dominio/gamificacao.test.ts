@@ -1,5 +1,7 @@
 import type { Emblema } from '../api/gamificacaoTipos';
-import { maisProximos, mesVizinho, nomeDaPatente, porFamilia, progressoDaPatente, resumoDoXp, textoDoXp } from './gamificacao';
+import {
+  maisProximos, mesVizinho, nomeDaPatente, numerosDaTemporada, periodoDaTemporada, porFamilia, progressoDaPatente, resumoDoXp, textoDoFimDaTemporada, textoDoXp,
+} from './gamificacao';
 
 const emblema = (tipo: string, atual: number, alvo: number, extra: Partial<Emblema> = {}): Emblema =>
   ({ tipo, titulo: tipo, descricao: '', familia: 'PRESENCA', grau: 1, raridade: 'COMUM', xp: 15, atual, alvo, ...extra });
@@ -27,6 +29,14 @@ describe('gamificação (exibição)', () => {
   it('junta os lançamentos iguais', () => {
     const r = resumoDoXp([{ origem: 'RECORDE', pontos: 15, data: '2026-01-01' }, { origem: 'RECORDE', pontos: 15, data: '2026-01-01' }]);
     expect(r).toEqual({ total: 30, linhas: [{ texto: '2 × Recorde de carga', pontos: 30 }] });
+  });
+
+  it('diz quanto falta para a temporada terminar com o número da API', () => {
+    expect([23, 1, 0].map((diasRestantes) => textoDoFimDaTemporada({ diasRestantes }))).toEqual(['Termina em 23 dias', 'Termina amanhã', 'Termina hoje']);
+    expect(periodoDaTemporada({ inicio: '2027-01-04', fim: '2027-04-04' })).toBe('04/01/2027 a 04/04/2027');
+    expect(periodoDaTemporada({ inicio: null, fim: '2027-01-03' })).toBe('Até 03/01/2027');
+    expect(numerosDaTemporada({ xp: 1170, semanasCumpridas: 1, treinos: 52, recordes: 0 }).map((n) => `${n.valor} ${n.rotulo}`))
+      .toEqual(['1.170 XP', '1 Semana cumprida', '52 Treinos', '0 Recordes']);
   });
 
   it('anda entre os meses virando o ano', () => {

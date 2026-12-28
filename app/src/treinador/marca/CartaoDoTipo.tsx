@@ -13,7 +13,6 @@ import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO } from '../../tema/tokens';
 import { MarcadorDoTipo } from '../../ui/CamadaDaSerie';
 import { Campo } from '../../ui/Campo';
-import { Interruptor } from '../../ui/Campos';
 import { Escolha } from '../../ui/Escolha';
 import { Grade } from '../../ui/Grade';
 import { ListaComIcones, type ItemComIcone } from '../../ui/ListaComIcones';
@@ -71,10 +70,6 @@ export function CartaoDoTipo({ tipo: t, config, problemas: p, posicao, total, ab
     <Bloco key="prescricao" titulo="Prescrição padrão" dica="O que as séries novas deste tipo recebem. Mudar aqui não altera séries já gravadas.">
       <PrescricaoPadraoDoTipo tipo={t} config={config} problemas={p} aoMudar={aoMudar} />
     </Bloco>,
-    ...(t.papel === 'AQUECIMENTO' || t.papel === 'PREPARACAO' ? [<Bloco key="guia" titulo="Registro do aluno" dica="Por padrão estas séries são só um guia no app do aluno.">
-      <Interruptor rotulo="Pedir registro de carga e repetições nestas séries" valor={t.somenteGuia === false} aoMudar={(pedir) => aoMudar({ somenteGuia: !pedir })}
-        ajuda="Desligado: mostra apenas o guia de peso calculado e repetições no app do aluno, sem exigir preenchimento nem confirmação." />
-    </Bloco>] : []),
     ...(t.papel === 'PREPARACAO' ? [<Bloco key="percentuais" titulo="Regra de percentuais por quantidade" dica="Cada série recebe a sua faixa da carga de trabalho.">
       <PercentuaisPorQuantidade regra={t.regraPercentuais} emPercentual={t.cargaPadrao?.modo === 'PERCENTUAL_WS'} problemas={p} ws={ws}
         aoMudar={(regraPercentuais) => aoMudar({ regraPercentuais })} />

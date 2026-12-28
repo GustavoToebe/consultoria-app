@@ -69,12 +69,25 @@ public class LeituraDeExameService {
     private LeituraDto iniciar(UsuarioAutenticado eu, UUID alunoId, UUID exameId, List<Original> laudo, boolean doAluno) {
         ExameService.ContextoDaLeitura contexto = exames.prepararLeitura(alunoId, exameId, leitor.disponivel());
         // Sem a IA, foto não tem como ser lida: a recusa sai na hora, sem abrir leitura.
-        if (!leitor.disponivel() && laudo.stream().noneMatch(a -> "PDF".equals(a.tipo()))) {
-            throw ExameException.leituraIndisponivel();
+        if (!podeIrAIa(contexto) && laudo.stream().noneMatch(a -> "PDF".equals(a.tipo()))) {
+            throw semIa();
         }
         Predicate<Set<String>> pode = doAluno ? codigos -> true
                 : codigos -> codigos.contains("EXAME_ALTERAR") && codigos.contains("ALUNO_SENSIVEL_LER");
-        return leituras.iniciar(Alvo.EXAME, eu.usuarioId(), alunoId, pode, etapa -> ler(laudo, contexto, etapa));
+        return leituras.iniciar(Alvo.EXAME, eu.usuarioId(), alunoId, pode,
+                etapa -> ler(laudo, exames.reconferirLeitura(alunoId, eu.usuarioId(), doAluno), etapa));
+    }
+
+    private boolean podeIrAIa(ExameService.ContextoDaLeitura contexto) {
+        return leitor.disponivel() && contexto.aceitouOAviso();
+    }
+
+    /** Só a IA leria: diz se é porque ela está desligada ou porque falta o aceite do aluno. */
+    private RuntimeException semIa() {
+        return leitor.disponivel()
+                ? new ConflictException("O aluno precisa aceitar a versão atual do aviso de privacidade no aplicativo para o laudo ser "
+                        + "lido por inteligência artificial. Preencha os valores à mão.", "EXAME_LEITURA_SEM_ACEITE")
+                : ExameException.leituraIndisponivel();
     }
 
     PropostaDoExame ler(List<Original> laudo, ExameService.ContextoDaLeitura contexto, Consumer<String> etapa) {
@@ -98,9 +111,9 @@ public class LeituraDeExameService {
                 return doCodigo(codigo, null);
             }
         }
-        if (!leitor.disponivel()) {
+        if (!podeIrAIa(contexto)) {
             if (codigo == null) {
-                throw ExameException.leituraIndisponivel();
+                throw semIa();
             }
             return doCodigo(codigo, "IA_DESLIGADA");
         }
@@ -143,7 +156,7 @@ public class LeituraDeExameService {
     }
 
     /** O texto de um PDF que o tem em todas as páginas; foto e escaneado (mesmo em parte) vão inteiros ({@code null}). */
-    private static String textoDo(Original arquivo) {
+    static String textoDo(Original arquivo) {
         if (!"PDF".equals(arquivo.tipo())) {
             return null;
         }

@@ -62,7 +62,48 @@ export interface InscricaoPublica {
   perguntarPlano?: boolean;
   /** A Ficha rápida pede o e-mail (o aluno já nasce com o acesso por e-mail): sem ele o envio é 422 no campo `email`. Ausente = opcional. */
   emailObrigatorio?: boolean;
+  /** Oferta do link (plano, teste, treino); nulo = inscrição comum. */
+  oferta?: OfertaPublica | null;
 }
+
+/** A oferta como a pessoa interessada a vê. O teste conta da aprovação e nada é cobrado no envio. */
+export interface OfertaPublica {
+  /** Só na página pública: volta no envio (409 `OFERTA_ALTERADA` se mudou). */
+  versao?: number;
+  categoria: string | null;
+  descricao: string | null;
+  diasDeTeste: number | null;
+  /** Último dia para se inscrever. */
+  validaAte: string | null;
+  /** Plano fixo (sempre com preço); nulo = a pessoa escolhe ou a inscrição não fala de plano. */
+  plano: PlanoDaPagina | null;
+  temTreino: boolean;
+  temAnamnese: boolean;
+}
+
+/** `GET/PUT /questionarios/{id}/link/oferta`. `versao` nula = o link nunca teve oferta. */
+export interface OfertaDoLink {
+  versao: number | null;
+  ativa: boolean;
+  planoComercialId: string | null;
+  categoria: string | null;
+  descricao: string | null;
+  diasDeTeste: number | null;
+  modeloReceitaId: string | null;
+  modeloNome: string | null;
+  /** O modelo mudou depois de aprovado: a oferta segue com a cópia até atualizar. */
+  modeloDesatualizado: boolean;
+  publicarModelo: boolean;
+  anamneseQuestionarioId: string | null;
+  validaAte: string | null;
+  limiteEntradas: number | null;
+  /** Inscrições que já vieram por oferta neste link. */
+  entradas: number;
+}
+
+export type SalvarOfertaRequest = Pick<OfertaDoLink, 'versao' | 'ativa' | 'planoComercialId' | 'categoria' | 'descricao'
+  | 'diasDeTeste' | 'modeloReceitaId' | 'publicarModelo' | 'anamneseQuestionarioId' | 'validaAte' | 'limiteEntradas'>
+  & { atualizarModelo: boolean };
 
 /** Plano oferecido na página pública: só o necessário para escolher. `valorCentavos` nulo = sem preço na página. */
 export interface PlanoDaPagina {
@@ -90,6 +131,8 @@ export interface InscricaoPublicaRequest {
   cienciaPrivacidade: boolean;
   /** `textoVersao` da página que a pessoa leu (409 `TEXTO_ALTERADO` se a equipe trocou o texto nesse meio-tempo). */
   textoVersao: string | null;
+  /** `oferta.versao` da página; nulo = a página não tinha oferta. */
+  ofertaVersao?: number | null;
   turnstileToken?: string;
   /** Código do link de indicação de um aluno (UUID, do fragmento do endereço); a API confere em silêncio e nunca recusa por ele. */
   codigoIndicacao?: string;
@@ -394,6 +437,11 @@ export interface InscricaoDetalhe {
   pagamentoConfirmadoPorNome: string | null;
   pagamentoConfirmadoEm: string | null;
   aceitaSemCobranca?: boolean;
+  /** Oferta do link por onde entrou; nulo sem oferta. */
+  oferta?: {
+    categoria: string | null; diasDeTeste: number | null; planoComercialId: string | null;
+    anamneseQuestionarioId: string | null; modeloNome: string | null; publicarModelo: boolean;
+  } | null;
   responsavelId: string | null;
   responsavelNome: string | null;
   alunoId: string | null;
@@ -552,7 +600,7 @@ export interface AceiteInscricao {
  * Aprovar em 1 passo (`POST /inscricoes/{id}/aprovar`): cria aluno com acesso por e-mail, contratação/cobrança (opcional) e
  * a anamnese com link, numa transação. `PAGO_AGORA` exige `FINANCEIRO_ALTERAR`; `CORTESIA` aceita sem cobrança.
  */
-export type ModoFinanceiroDaAprovacao = 'PAGO_AGORA' | 'COBRAR_DEPOIS' | 'CORTESIA';
+export type ModoFinanceiroDaAprovacao = 'PAGO_AGORA' | 'COBRAR_DEPOIS' | 'CORTESIA' | 'TESTE';
 
 export interface AprovarInscricaoRequest {
   /** `versao` lida da inscrição (409 `CONFLITO_EDICAO` se mudou). */
@@ -566,6 +614,10 @@ export interface AprovarInscricaoRequest {
   motivoValor?: string | null;
   /** Anamnese a atribuir já com link; nulo = não enviar. */
   anamneseQuestionarioId?: string | null;
+  /** Só em `TESTE`; sem ele vale o da oferta. */
+  diasDeTeste?: number | null;
+  /** `false` deixa o treino da oferta pendente (quem não altera treino). */
+  entregarTreino?: boolean | null;
 }
 
 /** Resposta da aprovação (`no-store`). `anamneseLink` e `conviteContingencia` só para a tela; nunca em log. */
@@ -584,4 +636,8 @@ export interface AprovacaoResponse {
   anamneseLink: string | null;
   /** O acesso não foi liberado: a equipe usa o convite ou a senha provisória no menu ⋯ do cartão de acesso. */
   conviteContingencia: boolean;
+  /** Treino da oferta: publicado, em rascunho ou pendente (não entregue); nulo sem modelo. */
+  treino?: 'PUBLICADO' | 'RASCUNHO' | 'PENDENTE' | null;
+  /** Último dia do teste. */
+  acessoAte?: string | null;
 }

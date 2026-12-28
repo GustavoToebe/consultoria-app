@@ -25,7 +25,7 @@ import { documentoListaDeCompras } from '../../pdf/pdfListaDeCompras';
 import { contatoDaEquipe } from '../../pdf/secoes';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco, LARGURA_FOLHA_LARGA } from '../../tema/tokens';
+import { espaco, LARGURA_EDITOR, LARGURA_FOLHA_LARGA } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Esqueleto } from '../../ui/Esqueleto';
@@ -44,6 +44,11 @@ import { OpcoesDaPrevia } from './OpcoesDaPrevia';
 
 /** Corpo da folha a partir do qual as opções e a lista ficam lado a lado (35% | 65%); abaixo, empilham. */
 const LARGURA_DAS_COLUNAS = 640;
+/**
+ * Lista longa (24/12): com menos itens, uma coluna de ~61 px por item ainda deixa menos de 60% da altura vazia embaixo das opções;
+ * a partir daqui a folha alarga e a lista vai em duas colunas.
+ */
+const ITENS_DA_LISTA_LONGA = 16;
 /** Quanto dura o destaque das linhas que a troca de opção mexeu. */
 const DURACAO_DO_DESTAQUE = 1000;
 
@@ -54,7 +59,8 @@ const DURACAO_DO_DESTAQUE = 1000;
  * Folha média (26/11; duas colunas em 12/12): numa linha, o selo "Prévia" com o ⓘ (as notas da prévia e do cálculo
  * estimado), a contagem e, à direita, o período; embaixo, "Opções das refeições" (`OpcoesDaPrevia`, ~35%) ao lado da lista
  * (`ui/ListaDeCompras`, ~65%), empilhadas abaixo de 640 px de corpo e a lista na largura toda quando nenhuma refeição tem
- * escolha. Uma rolagem só, a do corpo da folha. Trocar a opção acende por 1 s as linhas que entraram ou mudaram e mostra
+ * escolha. Lista longa (24/12): a folha passa à largura do editor, a coluna das opções para em 280 e a lista ganha as duas
+ * colunas dela (decidido pela dieta com as opções iniciais: trocar de opção não muda a largura). Uma rolagem só, a do corpo da folha. Trocar a opção acende por 1 s as linhas que entraram ou mudaram e mostra
  * riscadas as que saíram. No rodapé fixo, "Baixar PDF da lista" à esquerda e "Fechar" à direita. Período e opções são
  * estado da folha, não ficam salvos.
  */
@@ -106,6 +112,7 @@ export function FolhaListaDeCompras({
   };
   const comOpcoes = !!base && escolhasDaLista(base).length > 0;
   const lado = largura >= LARGURA_DAS_COLUNAS;
+  const longa = listaDeCompras(conteudo, {}, 'semana').length >= ITENS_DA_LISTA_LONGA;
 
   const pdf = async () => {
     if (!base) return;
@@ -143,7 +150,7 @@ export function FolhaListaDeCompras({
       visivel
       titulo="Lista de compras"
       aoFechar={aoFechar}
-      largura={LARGURA_FOLHA_LARGA}
+      largura={longa && escolhasDaLista(conteudo).length ? LARGURA_EDITOR : LARGURA_FOLHA_LARGA}
       reservarBarra
       rodape={(
         <LinhaDeAcoes alinhar={comPdf ? 'entre' : 'fim'}>
@@ -176,7 +183,7 @@ export function FolhaListaDeCompras({
         ) : null}
         {base ? (
           <View style={lado && comOpcoes ? estilos.colunaDaLista : null}>
-            <ListaDeCompras linhas={linhas} mudaram={mudancas?.mudaram} saidas={mudancas?.saidas} />
+            <ListaDeCompras linhas={linhas} mudaram={mudancas?.mudaram} saidas={mudancas?.saidas} longa={longa} />
           </View>
         ) : null}
       </View>
@@ -191,6 +198,6 @@ const estilos = StyleSheet.create({
   resumo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(0.5) },
   corpo: { paddingTop: espaco(1), gap: espaco(3) },
   lado: { flexDirection: 'row', alignItems: 'stretch' },
-  colunaDasOpcoes: { flexBasis: '35%', flexGrow: 0, flexShrink: 0, paddingRight: espaco(2), borderRightWidth: 1 },
+  colunaDasOpcoes: { flexBasis: '35%', maxWidth: 280, flexGrow: 0, flexShrink: 0, paddingRight: espaco(2), borderRightWidth: 1 },
   colunaDaLista: { flex: 1, minWidth: 0 },
 });

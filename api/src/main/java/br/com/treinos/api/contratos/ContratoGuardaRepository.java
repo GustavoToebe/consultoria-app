@@ -21,12 +21,12 @@ interface ContratoGuardaRepository extends Repository<ContratoAluno, UUID> {
     List<UUID> consultorias();
 
     /**
-     * Assinados ainda guardados de aluno anonimizado: {@code [id, contratacao_id (ou nulo), dia de Brasília da assinatura
-     * (aaaa-mm-dd)]}, tudo como texto (sem depender do tipo que o driver devolve).
+     * Assinados ainda guardados de aluno anonimizado: {@code [id, contratacao_id (ou nulo), dia de Brasília do que veio por último
+     * entre a assinatura e a anonimização (aaaa-mm-dd)]}, tudo como texto (sem depender do tipo que o driver devolve).
      */
     @Query(nativeQuery = true, value = """
             select cast(c.id as text), cast(c.contratacao_id as text),
-                   to_char(c.assinado_em at time zone 'America/Sao_Paulo', 'YYYY-MM-DD')
+                   to_char(greatest(c.assinado_em, a.anonimizado_em) at time zone 'America/Sao_Paulo', 'YYYY-MM-DD')
               from contrato_aluno c
               join aluno a on a.consultoria_id = c.consultoria_id and a.id = c.aluno_id
              where c.consultoria_id = :consultoriaId
@@ -45,7 +45,7 @@ interface ContratoGuardaRepository extends Repository<ContratoAluno, UUID> {
             update contrato_aluno
                set texto = null, assinado_em = null, assinado_por_usuario_id = null, assinante_nome = null, assinante_cpf = null,
                    assinante_ip = null, assinante_agente = null, assinante_declarou_responsavel = null,
-                   link_hash = null, link_expira_em = null,
+                   link_hash = null, link_expira_em = null, responsavel_cpf_hash = null,
                    apagado_em = :agora, atualizado_em = :agora, versao = versao + 1
              where consultoria_id = :consultoriaId and id = :id
                and situacao = 'ASSINADO' and apagado_em is null

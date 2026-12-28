@@ -176,7 +176,7 @@ class AprovacaoUnificadaIntegrationTest extends AbstractIntegrationTest {
 
         JsonNode r = api.post("/inscricoes/" + insc[0] + "/aprovar", admin, corpo, 200);
         assertThat(r.propertyNames()).containsExactlyInAnyOrder("inscricaoId", "alunoId", "whatsapp", "emailDeAcesso",
-                "acessoLiberado", "emailEmUso", "contratacaoId", "anamneseId", "anamneseLink", "conviteContingencia");
+                "acessoLiberado", "emailEmUso", "contratacaoId", "anamneseId", "anamneseLink", "conviteContingencia", "treino", "acessoAte");
         String alunoId = r.path("alunoId").asString();
         assertThat(r.path("inscricaoId").asString()).isEqualTo(insc[0]);
         assertThat(r.path("whatsapp").asString()).isEqualTo(formatado(insc[2]));

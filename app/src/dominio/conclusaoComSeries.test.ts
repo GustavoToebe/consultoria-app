@@ -1,6 +1,6 @@
 import type { Configuracao, Sessao } from '../api/tipos';
 import {
-  algumaSerieMarcada, conclusaoLiberada, MOTIVO_SEM_SERIES, SEM_SERIES_MARCADAS, sessaoSoGuia, treinoTemSerieMarcada,
+  algumaSerieMarcada, conclusaoLiberada, MOTIVO_SEM_SERIES, motivoSemSeries, SEM_SERIES_MARCADAS, sessaoSoGuia, treinoTemSerieMarcada,
 } from './conclusaoComSeries';
 import { seloDaConclusao } from './conclusaoNaTela';
 import { CONFIGURACAO_PADRAO } from './metodologiaPadrao';
@@ -14,17 +14,21 @@ const sessao = comSeries([{ uid: 'a1', tipo: 'WARM_UP' }, { uid: 'a2', tipo: 'WO
 
 describe('concluir só com pelo menos uma série marcada (D1, 21/12)', () => {
   it('nenhuma série marcada: não conclui', () => {
-    expect(algumaSerieMarcada(sessao, () => false)).toBe(false);
+    expect(algumaSerieMarcada(sessao, CONFIGURACAO_PADRAO, () => false)).toBe(false);
     expect(conclusaoLiberada(sessao, CONFIGURACAO_PADRAO, () => false)).toBe(false);
   });
 
-  it('uma série de qualquer tipo basta, inclusive o aquecimento (o servidor conta qualquer série concluída)', () => {
-    expect(algumaSerieMarcada(sessao, (uid) => uid === 'a1')).toBe(true);
-    expect(conclusaoLiberada(sessao, CONFIGURACAO_PADRAO, (uid) => uid === 'b1')).toBe(true);
+  it('uma série de trabalho basta; só o aquecimento anotado não libera (23/12, o mesmo do servidor)', () => {
+    for (const metodologia of [CONFIGURACAO_PADRAO, null]) {
+      expect(algumaSerieMarcada(sessao, metodologia, (uid) => uid === 'a1')).toBe(false);
+      expect(conclusaoLiberada(sessao, metodologia, (uid) => uid === 'a1')).toBe(false);
+      expect(conclusaoLiberada(sessao, metodologia, (uid) => uid === 'a1' || uid === 'b1')).toBe(true);
+      expect(conclusaoLiberada(sessao, metodologia, (uid) => uid === 'b1')).toBe(true);
+    }
   });
 
-  const treino = { planoVersaoId: 'v1', sessaoUid: 's1', data: '2026-12-21' };
-  const registro = (parcial: Partial<{ planoVersaoId: string; sessaoUid: string; data: string; concluida: boolean }>) => ({ ...treino, concluida: true, ...parcial });
+  const treino = { planoVersaoId: 'v1', sessaoUid: 's1', serieUid: 'a2', data: '2026-12-21' };
+  const registro = (parcial: Partial<{ planoVersaoId: string; sessaoUid: string; serieUid: string; data: string; concluida: boolean }>) => ({ ...treino, concluida: true, ...parcial });
 
   it('nos registros: só conta série concluída da mesma versão, sessão e dia', () => {
     expect(treinoTemSerieMarcada([], treino)).toBe(false);
@@ -35,9 +39,19 @@ describe('concluir só com pelo menos uma série marcada (D1, 21/12)', () => {
     expect(treinoTemSerieMarcada([registro({ concluida: false }), registro({})], treino)).toBe(true);
   });
 
+  it('nos registros, com a sessão do plano: o aquecimento anotado não vale; sem ela, o servidor decide', () => {
+    const aquecimento = registro({ serieUid: 'a1' });
+    expect(treinoTemSerieMarcada([aquecimento], treino, sessao, CONFIGURACAO_PADRAO)).toBe(false);
+    expect(treinoTemSerieMarcada([aquecimento, registro({})], treino, sessao, CONFIGURACAO_PADRAO)).toBe(true);
+    expect(treinoTemSerieMarcada([aquecimento], treino)).toBe(true);
+  });
+
   it('o código da recusa é o do servidor e o motivo é o do botão', () => {
     expect(SEM_SERIES_MARCADAS).toBe('SEM_SERIES_MARCADAS');
     expect(MOTIVO_SEM_SERIES).toBe('Marque pelo menos uma série');
+    expect(motivoSemSeries(sessao, () => false)).toBe(MOTIVO_SEM_SERIES);
+    // Quem já marcou o aquecimento precisa saber por que ele não basta.
+    expect(motivoSemSeries(sessao, (uid) => uid === 'a1')).toBe('Marque pelo menos uma série além do aquecimento e do feeder');
   });
 });
 
@@ -73,12 +87,12 @@ describe('sessão só-guia (Aquecimento e FS, decisão de 21/12)', () => {
     expect(sessaoSoGuia(comSeries([{ uid: 'a', tipo: 'WARM_UP' }]), CONFIGURACAO_PADRAO)).toBe(true);
   });
 
-  it('o treinador que pede registro no aquecimento ("somenteGuia" desligado) volta a exigir série marcada', () => {
-    const pedeRegistro: Configuracao = {
+  it('o "somenteGuia" antigo do tipo é lido e ignorado: a sessão só de aquecimento conclui sem série (23/12)', () => {
+    const antigo: Configuracao = {
       ...CONFIGURACAO_PADRAO,
       tipos: CONFIGURACAO_PADRAO.tipos.map((t) => (t.codigo === 'WARM_UP' ? { ...t, somenteGuia: false } : t)),
     };
-    expect(sessaoSoGuia(comSeries([{ uid: 'a1', tipo: 'WARM_UP' }]), pedeRegistro)).toBe(false);
+    expect(sessaoSoGuia(comSeries([{ uid: 'a1', tipo: 'WARM_UP' }]), antigo)).toBe(true);
   });
 });
 

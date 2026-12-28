@@ -218,4 +218,20 @@ class DecodificadorDaPropostaTest {
         assertThat(ex.get(6).observacao()).isEqualTo("Conjugado no documento: Superset.");
         assertThat(ex.get(5).observacao()).isNull();
     }
+
+    @Test
+    void pesoEMedidaForaDe5A300NaoChegamARevisao() {
+        tools.jackson.databind.json.JsonMapper json = tools.jackson.databind.json.JsonMapper.builder().build();
+        var raiz = json.readTree("""
+                {"grupos": [{"nomeAluno": "Fulano Teste",
+                  "pesos": [{"data": "2026-03-10", "kg": 4}, {"data": "2026-03-11", "kg": 72.5}, {"data": "2026-03-12", "kg": 725}],
+                  "avaliacoes": [{"data": "2026-03-10", "medidas": {"cintura": 0.8, "quadril": 98, "peitoral": 1040}}]}]}""");
+        var g = DecodificadorDaProposta.decodificar(json, raiz,
+                new ContextoIa("a.pdf", "PDF", java.util.List.of(), "texto", java.util.List.of(), java.util.Map.of()))
+                .grupos().getFirst();
+
+        assertThat(g.pesos()).hasSize(1);
+        assertThat(g.avaliacoes().getFirst().medidas()).containsOnlyKeys("quadril");
+        assertThat(g.avisos()).isNotEmpty();
+    }
 }

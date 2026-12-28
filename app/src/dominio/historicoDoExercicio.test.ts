@@ -1,11 +1,11 @@
 import { gruposDeRecordes, linhasDosRecordes } from './historicoDoExercicio';
 
-test('recordes por posição do seletor, com o nome do cadastro; sem posição, um grupo sem título', () => {
+test('recordes por aparelho e posição, com o nome do cadastro; sem montagem, um grupo sem título', () => {
   const m = { maiorCarga: 60, maiorVolume: 600, repeticoesPorCarga: [{ carga: 60, repeticoes: 10 }] };
   expect(gruposDeRecordes({ x: m }, 'x', [])).toEqual([{ chave: 'x', titulo: null, melhores: m }]);
   const aparelhos = [{ id: 'a', apelido: 'Cadeira', arquivado: false, perfis: [{ id: 'p5', rotulo: '5' }], ultimas: {} }];
-  expect(gruposDeRecordes({ x: m, 'x|p5': m, 'x|zz': m, 'y|p5': m }, 'x', aparelhos).map((g) => g.titulo))
-    .toEqual(['Sem posição informada', 'Cadeira · Perfil 5', 'Posição 2']);
+  expect(gruposDeRecordes({ x: m, 'x|a': m, 'x|a|p5': m, 'x|zz|p9': m, 'y|a|p5': m }, 'x', aparelhos).map((g) => g.titulo))
+    .toEqual(['Sem posição informada', 'Cadeira', 'Cadeira · Perfil 5', 'Aparelho 3 · Posição 3']);
 });
 
 describe('linhasDosRecordes', () => {

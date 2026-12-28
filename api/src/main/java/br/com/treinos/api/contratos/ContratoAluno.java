@@ -12,6 +12,7 @@ import jakarta.persistence.Version;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.TenantId;
 import org.hibernate.type.SqlTypes;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -96,6 +97,9 @@ public class ContratoAluno {
     private String linkHash;
     @Column(name = "link_expira_em")
     private Instant linkExpiraEm;
+    /** Hash lento do CPF (só dígitos) do responsável no momento de gerar (S12); sem getter, não sai da entidade. */
+    @Column(name = "responsavel_cpf_hash", updatable = false)
+    private String responsavelCpfHash;
     @Version
     private Long versao;
     @Column(name = "criado_em", nullable = false, updatable = false)
@@ -127,6 +131,16 @@ public class ContratoAluno {
         this.geradoEm = agora;
         this.criadoEm = agora;
         this.atualizadoEm = agora;
+    }
+
+    /** Só no contrato novo do responsável, antes de gravar (a coluna não se atualiza). */
+    void esperarResponsavel(String cpfHash) {
+        this.responsavelCpfHash = cpfHash;
+    }
+
+    /** O CPF é o do responsável de quando o contrato foi gerado. Sem hash gravado (contrato anterior), qualquer um serve. */
+    boolean aceitaResponsavel(String cpfSoDigitos, PasswordEncoder encoder) {
+        return responsavelCpfHash == null || encoder.matches(cpfSoDigitos, responsavelCpfHash);
     }
 
     /** O aluno assina logado (D2): o aceite com as evidências. O servidor já conferiu hash, nome e aceite. */

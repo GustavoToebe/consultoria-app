@@ -18,7 +18,7 @@ import { Vidro } from '../../ui/Vidro';
 interface Props {
   /** O `Cabecalho` da tela (trilha, título, subtítulo): rola junto com o conteúdo (ou gruda, com `cabecalhoGrudado`). */
   cabecalho: ReactNode;
-  /** A barra de ações do editor (`BarraDoEditor`): fica fixa no topo e nunca some ao rolar. `null` com o cabeçalho grudado que já traz as ações. */
+  /** A barra de ações do editor (`BarraDoEditor`): fica fixa no topo e nunca some ao rolar. `null` com o cabeçalho que já traz as ações: a faixa não aparece. */
   barra: ReactNode;
   children: ReactNode;
   largura?: number;
@@ -109,14 +109,14 @@ export function TelaDoEditor({ cabecalho, barra, children, largura = LARGURA_EDI
     <ProvedorDeTresColunas value={tres}>
     <SafeAreaView edges={['top']} style={[estilos.raiz, { backgroundColor: fundo }]} onLayout={aoMedir}>
       <KeyboardAvoidingView style={estilos.raiz} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        {!web ? <View style={[estilos.barraFora, fundoDaBarra, { paddingHorizontal: recuoLateral }]}><View style={[estilos.largura, estiloLargura]}>{barra}</View></View> : null}
+        {!web && barra ? <View style={[estilos.barraFora, fundoDaBarra, { paddingHorizontal: recuoLateral }]}><View style={[estilos.largura, estiloLargura]}>{barra}</View></View> : null}
         <RolagemComTopo preencher contentContainerStyle={[estilos.rolagem, { paddingHorizontal: recuoLateral }]}>
           <View style={[estilos.conteudo, estiloLargura]}>
             {grudado ? null : cabecalho}
             {/* Na web o conteúdo passa por baixo das barras grudadas: vidro (D11). No nativo elas ficam fora da rolagem, sólidas.
                 Grudado, a faixa é o cabeçalho (com a barra embaixo, se houver): `ID_DA_BARRA` e a altura medida passam a ser dela. */}
             {rolante ? barra : null}
-            {web && !rolante ? (
+            {web && !rolante && (grudado || barra) ? (
               <Vidro ref={barraGrudada} nativeID={ID_DA_BARRA} onLayout={(e) => setAlturaDaBarra(e.nativeEvent.layout.height)}
                 estilo={[GRUDADA, grudado ? estilos.cabecalhoGrudado : estilos.barraGrudada, bordaDaBarra, { marginHorizontal: -recuoLateral, paddingHorizontal: recuoLateral }]}>
                 {grudado ? cabecalho : barra}

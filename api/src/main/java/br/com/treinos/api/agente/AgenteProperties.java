@@ -18,8 +18,13 @@ public class AgenteProperties {
     private String claudeApiKey = "";
     private String modelo = "claude-haiku-5-5";
     private String esforco = "high";
-    /** Créditos mensais da franquia. shortcut: valor único da configuração, no passo 5 vem dos direitos da Central por consultoria. */
+    /** Créditos mensais de quem não tem plano aplicado ou está num plano que o app não conhece. */
     private long franquiaMensalPadrao;
+    // Franquia por plano (decisão do Gustavo, 24/12). shortcut: mapeada aqui pelo código do plano; quando a Central mandar
+    // limites.creditos_ia (passo 5 de docs/planos/assistente-operacional-ia.md), ela passa a vir dos direitos.
+    private long franquiaTeste = 500;
+    private long franquiaEntrada = 1500;
+    private long franquiaCompleto = 3000;
     /** 9 = achar o aluno, achar o plano, o resumo e um dia por rodada num treino de 6 dias; é teto, não gasto. */
     private int rodadasDeFerramentasMaximas = 9;
     private int maxTokensPorRodada = 1536;
@@ -28,6 +33,16 @@ public class AgenteProperties {
     private BigDecimal precoSaidaUsdPorMilhao = new BigDecimal("0.50");
     private BigDecimal precoCacheLeituraUsdPorMilhao = new BigDecimal("0.01");
     private BigDecimal precoCacheEscritaUsdPorMilhao = new BigDecimal("0.125");
+    // Montar ou revisar treino e dieta (CatalogoDeFerramentas.DE_PLANO) roda em outro modelo, com os preços dele: Sonnet 5.5 pela
+    // tabela de modelos da Anthropic (US$ 2 entrada, 10 saída, 0,10 leitura de cache; escrita de cache = 1,25 x entrada). Trocou o
+    // modelo, troque os quatro preços. Raciocínio adaptativo conta no teto de saída, por isso o teto é maior.
+    private String modeloDePlano = "claude-sonnet-5-5";
+    private String esforcoDePlano = "medium";
+    private int maxTokensPorRodadaDePlano = 8192;
+    private BigDecimal precoPlanoEntradaUsdPorMilhao = new BigDecimal("2.00");
+    private BigDecimal precoPlanoSaidaUsdPorMilhao = new BigDecimal("10.00");
+    private BigDecimal precoPlanoCacheLeituraUsdPorMilhao = new BigDecimal("0.10");
+    private BigDecimal precoPlanoCacheEscritaUsdPorMilhao = new BigDecimal("2.50");
     /** US$ que valem 1 crédito. Decisão comercial do Gustavo (pendente): o padrão só garante o mínimo de 1 crédito por mensagem. */
     private BigDecimal custoBaseCreditoUsd = new BigDecimal("0.001");
     private int mensagensPorMinutoPorUsuario = 20;
@@ -48,8 +63,45 @@ public class AgenteProperties {
     public String getEsforco() { return esforco == null || esforco.isBlank() ? "high" : esforco.strip().toLowerCase(Locale.ROOT); }
     public void setEsforco(String esforco) { this.esforco = esforco; }
 
+    public String getModeloDePlano() { return modeloDePlano == null || modeloDePlano.isBlank() ? "claude-sonnet-5-5" : modeloDePlano.strip(); }
+    public void setModeloDePlano(String modeloDePlano) { this.modeloDePlano = modeloDePlano; }
+
+    public String getEsforcoDePlano() { return esforcoDePlano == null || esforcoDePlano.isBlank() ? "medium" : esforcoDePlano.strip().toLowerCase(Locale.ROOT); }
+    public void setEsforcoDePlano(String esforcoDePlano) { this.esforcoDePlano = esforcoDePlano; }
+
+    public int getMaxTokensPorRodadaDePlano() { return maxTokensPorRodadaDePlano; }
+    public void setMaxTokensPorRodadaDePlano(int valor) { this.maxTokensPorRodadaDePlano = Math.max(256, valor); }
+
+    public BigDecimal getPrecoPlanoEntradaUsdPorMilhao() { return precoPlanoEntradaUsdPorMilhao; }
+    public void setPrecoPlanoEntradaUsdPorMilhao(BigDecimal v) { this.precoPlanoEntradaUsdPorMilhao = v; }
+    public BigDecimal getPrecoPlanoSaidaUsdPorMilhao() { return precoPlanoSaidaUsdPorMilhao; }
+    public void setPrecoPlanoSaidaUsdPorMilhao(BigDecimal v) { this.precoPlanoSaidaUsdPorMilhao = v; }
+    public BigDecimal getPrecoPlanoCacheLeituraUsdPorMilhao() { return precoPlanoCacheLeituraUsdPorMilhao; }
+    public void setPrecoPlanoCacheLeituraUsdPorMilhao(BigDecimal v) { this.precoPlanoCacheLeituraUsdPorMilhao = v; }
+    public BigDecimal getPrecoPlanoCacheEscritaUsdPorMilhao() { return precoPlanoCacheEscritaUsdPorMilhao; }
+    public void setPrecoPlanoCacheEscritaUsdPorMilhao(BigDecimal v) { this.precoPlanoCacheEscritaUsdPorMilhao = v; }
+
     public long getFranquiaMensalPadrao() { return franquiaMensalPadrao; }
     public void setFranquiaMensalPadrao(long franquiaMensalPadrao) { this.franquiaMensalPadrao = Math.max(0, franquiaMensalPadrao); }
+    public void setFranquiaTeste(long v) { this.franquiaTeste = Math.max(0, v); }
+    public void setFranquiaEntrada(long v) { this.franquiaEntrada = Math.max(0, v); }
+    public void setFranquiaCompleto(long v) { this.franquiaCompleto = Math.max(0, v); }
+
+    /**
+     * Franquia do mês pelo plano da Central ({@code direitos_locais.plano_codigo} e {@code situacao}). Os códigos são os do
+     * catálogo TREINOS da Central. {@code TRIAL} nos planos assináveis ainda é teste grátis (plano pedido e não pago);
+     * {@code SARAIVA_TEAM} não é teste mesmo em {@code TRIAL} (a Central cria assim por padrão). Código desconhecido vale o padrão.
+     */
+    public long franquiaDoPlano(String planoCodigo, String situacao) {
+        boolean teste = "TRIAL".equals(situacao);
+        return switch (planoCodigo) {
+            case "TESTE" -> franquiaTeste;
+            case "STARTER" -> teste ? franquiaTeste : franquiaEntrada;
+            case "PREMIUM", "PRO" -> teste ? franquiaTeste : franquiaCompleto;
+            case "SARAIVA_TEAM" -> franquiaCompleto;
+            default -> franquiaMensalPadrao;
+        };
+    }
 
     public int getRodadasDeFerramentasMaximas() { return rodadasDeFerramentasMaximas; }
     public void setRodadasDeFerramentasMaximas(int valor) { this.rodadasDeFerramentasMaximas = Math.max(1, valor); }
@@ -83,6 +135,6 @@ public class AgenteProperties {
 
     @Override
     public String toString() {
-        return "AgenteProperties[habilitado=" + habilitado + ", modelo=" + getModelo() + "]";
+        return "AgenteProperties[habilitado=" + habilitado + ", modelo=" + getModelo() + ", modeloDePlano=" + getModeloDePlano() + "]";
     }
 }

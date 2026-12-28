@@ -1,4 +1,4 @@
-import type { Sessao } from '../api/tipos';
+import type { ExercicioPlano, Serie, Sessao } from '../api/tipos';
 import type { RegistroLocal } from '../offline/repositorioLocal';
 
 type Registro = Pick<RegistroLocal, 'planoVersaoId' | 'sessaoUid' | 'data' | 'concluida' | 'alteradoEm'>;
@@ -132,16 +132,19 @@ export function duracaoAteUltimaSerie(t: Pick<TreinoIniciado, 'inicio' | 'ultima
   return Number.isNaN(s) || s < 0 ? null : s;
 }
 
+/** Série que não fica "por fazer" em branco: aquecimento e feeder (`ehSerieSomenteGuia`, dito por quem chama). */
+export type SerieOpcional = (serie: Serie, exercicio: ExercicioPlano) => boolean;
+
 /**
  * Para onde a volta ao treino leva quando o app não sabe em que exercício o aluno estava (o Android fechou o app em
  * segundo plano, ou ele recarregou): o exercício da última série marcada, se ainda tem série por fazer; senão o próximo
  * depois dele com série por fazer. Uma série esquecida lá atrás não puxa o aluno de volta ao primeiro exercício (relato
  * de aluno, 08/12). Sem série marcada, o primeiro com série por fazer; tudo feito, o primeiro; sessão sem exercício =
- * `null` (a lista do dia).
+ * `null` (a lista do dia). Aquecimento e feeder em branco (`opcional`) não são "por fazer".
  */
-export function exercicioParaVoltar(sessao: Pick<Sessao, 'exercicios'>, feita: (serieUid: string) => boolean): string | null {
+export function exercicioParaVoltar(sessao: Pick<Sessao, 'exercicios'>, feita: (serieUid: string) => boolean, opcional: SerieOpcional = () => false): string | null {
   const exercicios = sessao.exercicios;
-  const porFazer = (e: (typeof exercicios)[number]) => e.series.some((s) => !feita(s.uid));
+  const porFazer = (e: (typeof exercicios)[number]) => e.series.some((s) => !feita(s.uid) && !opcional(s, e));
   const ultimo = exercicios.findLastIndex((e) => e.series.some((s) => feita(s.uid)));
   const alvo = ultimo >= 0 && porFazer(exercicios[ultimo]) ? exercicios[ultimo]
     : exercicios.slice(ultimo + 1).find(porFazer) ?? exercicios.find(porFazer) ?? exercicios[0];

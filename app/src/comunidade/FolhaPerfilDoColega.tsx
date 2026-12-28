@@ -32,13 +32,13 @@ import { Texto } from '../ui/Texto';
 import { textoDoErro } from '../ui/erros';
 import { useCarregar } from '../ui/useCarregar';
 import { FotoDoColega, fotoDoColega } from './FotoDoColega';
-import { AtividadeRecente, Destaques, Insignias, RecordesDeCarga } from './SecoesDoPerfilDoColega';
+import { AtividadeRecente, Destaques, Insignias, Medalhas, RanksDasTemporadas, RecordesDeCarga } from './SecoesDoPerfilDoColega';
 
 const FOTO = 88;
 
 /**
  * Perfil de um colega na Comunidade, no estilo do Steam (plano `perfil-estilo-steam`): capa com a foto na moldura e na cor
- * que ele escolheu, nome (já montado pelo servidor pela escolha do colega), patente e treinos; depois destaques, atividade dos últimos 30 dias, insígnias e recordes de
+ * que ele escolheu, nome (já montado pelo servidor pela escolha do colega), patente e treinos; depois os ranks das temporadas (sem XP), destaques, medalhas de campeonato, atividade dos últimos 30 dias, insígnias e recordes de
  * carga. Aberto pelo autor de um post ou comentário e pela lista de colegas. Só com internet e nada fica no aparelho: sem
  * conexão a folha diz isso e não mostra o que tinha lido. Reservado e visto por outro aluno: só nome e iniciais. O
  * próprio aluno vê tudo e ganha o atalho "Editar meu perfil". Nunca peso corporal, medidas, dieta, saúde nem horário.
@@ -103,7 +103,7 @@ function PerfilAberto({ perfil, aoEditar }: { perfil: PerfilDaComunidade; aoEdit
           {reservadoParaMim
             ? <IniciaisDePerfil nome={perfil.nome} tamanho={FOTO} />
             : <FotoDoColega autorId={perfil.autorId} nome={perfil.nome} temFoto={buscarFotoDoColega(perfil)} tamanho={FOTO}
-                cor={tom} moldura={molduraDoPerfil(perfil.moldura).valor} aoAbrir={() => setFotoAberta(true)} />}
+                cor={tom} moldura={molduraDoPerfil(perfil.moldura).valor} rank={perfil.molduraDaTemporada?.rank} aoAbrir={() => setFotoAberta(true)} />}
         </View>
         <View style={estilos.identidade}>
           <View style={estilos.linha}>
@@ -126,6 +126,9 @@ function PerfilAberto({ perfil, aoEditar }: { perfil: PerfilDaComunidade; aoEdit
               {perfil.treinosConcluidos !== undefined ? <Texto variante="suave" numerico>{textoDosTreinos(perfil.treinosConcluidos)}</Texto> : null}
             </View>
           )}
+          {perfil.molduraDaTemporada ? (
+            <Texto variante="pequeno">{`Moldura de ${nomeDaPatente(perfil.molduraDaTemporada.rank)}, ${perfil.molduraDaTemporada.temporada}`}</Texto>
+          ) : null}
           {redes.length ? <View style={estilos.redes}><RedesSociais modo="leitura" redes={redes} de={perfil.nome} /></View> : null}
         </View>
       </View>
@@ -143,7 +146,9 @@ function PerfilAberto({ perfil, aoEditar }: { perfil: PerfilDaComunidade; aoEdit
 
       {reservadoParaMim ? null : (
         <>
+          <RanksDasTemporadas temporadas={perfil.temporadas ?? []} />
           <Destaques destaques={perfil.destaques ?? []} tom={tom} />
+          <Medalhas medalhas={perfil.medalhas ?? []} />
           {atividade ? (
             <AtividadeRecente dias={atividade.diasTreinadosUltimos30} conquistas={atividade.ultimasConquistas} hoje={hojeEmBrasilia()} tom={tom} />
           ) : null}
@@ -165,7 +170,7 @@ const estilos = StyleSheet.create({
   numeros: { marginTop: espaco(0.5), gap: espaco(1.5) },
   reservado: { marginTop: espaco(0.5), flexWrap: 'nowrap' },
   // Nível num selo de contorno na cor do colega; o número fica na cor do texto (o laranja do claro não serve de texto).
-  nivel: { borderWidth: 1, borderRadius: 999, paddingHorizontal: espaco(1.25), paddingVertical: 2 },
+  nivel: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), borderWidth: 1, borderRadius: 999, paddingHorizontal: espaco(1.25), paddingVertical: 2 },
   meu: { gap: espaco(1) },
   redes: { marginTop: espaco(0.5) },
 });

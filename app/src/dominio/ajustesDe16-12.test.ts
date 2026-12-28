@@ -54,7 +54,8 @@ describe('ehSerieSomenteGuia', () => {
     const e = { series: [feeder('f1'), ws()] };
     expect(ehSerieSomenteGuia(e.series[0]!, e, metodologia())).toBe(true);
     expect(ehSerieSomenteGuia(e.series[0]!, e, metodologia({}, true))).toBe(true);
-    expect(ehSerieSomenteGuia(e.series[0]!, e, metodologia({}, false))).toBe(false);
+    // 23/12: o `somenteGuia` antigo do tipo é lido e ignorado (o interruptor é da consultoria e do aluno).
+    expect(ehSerieSomenteGuia(e.series[0]!, e, metodologia({}, false))).toBe(true);
     expect(ehSerieSomenteGuia(e.series[1]!, e, metodologia())).toBe(false);
   });
   it('exercicio so de aquecimento continua registravel; tecnica e cardio nunca sao guia', () => {

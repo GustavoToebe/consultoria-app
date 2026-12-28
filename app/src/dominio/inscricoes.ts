@@ -935,22 +935,26 @@ export function linhasPorOrigem(ind: Pick<IndicadoresInscricoes, 'porOrigem'>): 
 
 // ---- Aprovar aluno em 1 passo (04/12, D7 e D18) ----
 
-/** Os três jeitos de aprovar; o texto é o da folha "Aprovar aluno". */
+/** Os jeitos de aprovar; o texto é o da folha "Aprovar aluno". */
 export const MODOS_DE_APROVACAO: readonly { valor: ModoFinanceiroDaAprovacao; rotulo: string; descricao: string }[] = [
   { valor: 'PAGO_AGORA', rotulo: 'Pagamento confirmado', descricao: 'Cria o plano contratado e a primeira cobrança já paga.' },
   { valor: 'COBRAR_DEPOIS', rotulo: 'Cobrar depois', descricao: 'Cria o plano contratado e a cobrança fica em aberto. Sem plano, só aceita o aluno.' },
+  { valor: 'TESTE', rotulo: 'Período de teste', descricao: 'Aceita sem plano nem cobrança; o acesso fecha quando o teste acabar.' },
   { valor: 'CORTESIA', rotulo: 'Sem cobrança', descricao: 'Aceita o aluno como cortesia, sem plano nem cobrança.' },
 ];
+
+/** O mesmo `@Max(90)` do `AprovarRequest.diasDeTeste` na API. */
+export const MAXIMO_DE_DIAS_DE_TESTE = 90;
 
 /** Aprovar só de etapa aberta (de encerrada, primeiro "Reabrir"), como o aceite. */
 export const podeAprovar = (s: SituacaoInscricao): boolean => estaAberta(s);
 
 /**
- * Modos que a pessoa pode escolher. Sem o Financeiro ligado ou sem `FINANCEIRO_ALTERAR`, só a cortesia (a API recusa
+ * Modos que a pessoa pode escolher. Sem o Financeiro ligado ou sem `FINANCEIRO_ALTERAR`, só o teste e a cortesia (a API recusa
  * `PAGO_AGORA` sem a permissão e sem plano não há contratação). `COBRAR_DEPOIS` também pede o Financeiro (cria a cobrança).
  */
 export function modosDeAprovacao(pode: { financeiroLigado: boolean; financeiroAlterar: boolean }): ModoFinanceiroDaAprovacao[] {
-  return pode.financeiroLigado && pode.financeiroAlterar ? ['PAGO_AGORA', 'COBRAR_DEPOIS', 'CORTESIA'] : ['CORTESIA'];
+  return pode.financeiroLigado && pode.financeiroAlterar ? ['PAGO_AGORA', 'COBRAR_DEPOIS', 'TESTE', 'CORTESIA'] : ['TESTE', 'CORTESIA'];
 }
 
 export interface FormularioDaAprovacao {
@@ -963,6 +967,17 @@ export interface FormularioDaAprovacao {
   motivoValor: string;
   /** Anamnese escolhida (`null` = não enviar agora). */
   anamneseId: string | null;
+  /** Só em `TESTE`, como digitado. */
+  diasDeTeste?: string;
+  /** `false` deixa o treino da oferta pendente. */
+  entregarTreino?: boolean;
+}
+
+const cobra = (modo: ModoFinanceiroDaAprovacao) => modo === 'PAGO_AGORA' || modo === 'COBRAR_DEPOIS';
+
+function diasDoTeste(digitado: string | undefined): number | null {
+  const n = Number(digitado?.trim());
+  return Number.isInteger(n) && n >= 1 && n <= MAXIMO_DE_DIAS_DE_TESTE ? n : null;
 }
 
 /** O mesmo `@Size(max = 200)` do `AprovarRequest.motivoValor` na API. */
@@ -984,7 +999,8 @@ export function errosDaAprovacao(f: FormularioDaAprovacao, valorDoPlanoCentavos:
   const email = erroDoEmailDaAprovacao(f.email);
   if (email) erros.email = email;
   if (f.modo === 'PAGO_AGORA' && !f.planoId) erros.planoId = 'Escolha o plano para registrar o pagamento.';
-  if (f.modo !== 'CORTESIA' && f.planoId) {
+  if (f.modo === 'TESTE' && diasDoTeste(f.diasDeTeste) === null) erros.diasDeTeste = `Informe os dias de teste, de 1 a ${MAXIMO_DE_DIAS_DE_TESTE}.`;
+  if (cobra(f.modo) && f.planoId) {
     const { valor, erro } = valorDaProposta(f.valor);
     if (erro) erros.valor = erro;
     else if (valor !== null && valor <= 0) erros.valor = 'Informe um valor maior que zero ou use "Sem cobrança".';
@@ -1008,7 +1024,9 @@ export function corpoDaAprovacao(f: FormularioDaAprovacao, versao: number, valor
     modoFinanceiro: f.modo,
     anamneseQuestionarioId: f.anamneseId,
   };
-  if (f.modo === 'CORTESIA' || !f.planoId) return corpo;
+  if (f.entregarTreino === false) corpo.entregarTreino = false;
+  if (f.modo === 'TESTE') corpo.diasDeTeste = diasDoTeste(f.diasDeTeste);
+  if (!cobra(f.modo) || !f.planoId) return corpo;
   corpo.planoComercialId = f.planoId;
   const { valor } = valorDaProposta(f.valor);
   if (valor !== null && valor !== valorDoPlanoCentavos) {

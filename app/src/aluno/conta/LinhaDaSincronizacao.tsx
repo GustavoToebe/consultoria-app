@@ -28,8 +28,8 @@ const SOBRE: readonly ItemComIcone[] = [
  * `AlunoProvider`, sem mudança.
  */
 export function LinhaDaSincronizacao() {
-  const { pendentes, falhas, falhasDeMobilidade, falhasDeConclusao, falhasDeAgua, envio, mensagemEnvio, sincronizarAgora, tentarDeNovo } = useAluno();
-  const totalDeFalhas = falhas.length + falhasDeMobilidade.length + falhasDeConclusao.length + falhasDeAgua.length;
+  const { pendentes, falhas, falhasDeMobilidade, falhasDeConclusao, falhasDeAgua, falhasDeAparelhos, envio, mensagemEnvio, sincronizarAgora, tentarDeNovo } = useAluno();
+  const totalDeFalhas = falhas.length + falhasDeMobilidade.length + falhasDeConclusao.length + falhasDeAgua.length + falhasDeAparelhos.length;
   const algoParaEnviar = pendentes > 0 || totalDeFalhas > 0 || envio === 'erro';
   const [sobre, setSobre] = useState(false);
   return (
@@ -43,6 +43,7 @@ export function LinhaDaSincronizacao() {
           {falhasDeMobilidade.map((f) => <Texto key={f.id} variante="suave">Mobilidade, {dataParaTela(f.data)}: {f.motivo}</Texto>)}
           {falhasDeAgua.map((f) => <Texto key={f.id} variante="suave">Água, {dataParaTela(f.data)}: {f.motivo}</Texto>)}
           {falhasDeConclusao.map((f) => <Texto key={f.id} variante="suave">Conclusão do treino, {dataParaTela(f.data)}: {f.motivo}</Texto>)}
+          {falhasDeAparelhos.map((f) => <Texto key={f.id} variante="suave">Aparelho {f.apelido}: {f.motivo}</Texto>)}
           <LinhaDeAcoes>
             <Botao rotulo="Sincronizar agora" tipo="secundario" carregando={envio === 'enviando'} aoTocar={() => void sincronizarAgora()} />
             {totalDeFalhas ? <Botao rotulo="Tentar de novo" aoTocar={() => void tentarDeNovo()} /> : null}

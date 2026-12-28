@@ -735,7 +735,7 @@ class SessaoConcluidaIntegrationTest extends AbstractIntegrationTest {
         assertThat(doAluno.get("totalConcluidos").asLong()).isZero();
         assertThat(contagensDoTreinador(outroAlunoId)).containsExactly(0L, 0L);
 
-        // O treino normal (com série marcada) soma; a só-guia que ganha uma série marcada depois passa a contar.
+        // O treino normal (com série marcada) soma; anotar o aquecimento da sessão só-guia não a faz contar.
         api.marcarSerie(outro, versao, comTrabalho, hoje);
         deTrabalho.put("alteradoNoAparelhoEm", Instant.now().toString());
         assertThat(situacoes(api.post("/aluno/sessoes-concluidas", outro, Map.of("registros", List.of(deTrabalho)), 200)))
@@ -746,8 +746,8 @@ class SessaoConcluidaIntegrationTest extends AbstractIntegrationTest {
         assertThat(situacoes(api.post("/aluno/sessoes-concluidas", outro, Map.of("registros", List.of(deGuia)), 200)))
                 .containsExactly("ACEITO");
         assertThat(jdbc.queryForObject("select so_guia from sessao_concluida where aluno_id = ? and sessao_uid = ?", Boolean.class,
-                outroAlunoId, guiaUid)).isFalse();
-        assertThat(contagensDoTreinador(outroAlunoId)).containsExactly(2L, 2L);
+                outroAlunoId, guiaUid)).isTrue();
+        assertThat(contagensDoTreinador(outroAlunoId)).containsExactly(1L, 1L);
 
         // Registro antigo da sessão só-guia (contava, sem série): salvar de novo não o tira da contagem.
         LocalDate ontem = hoje.minusDays(1);
@@ -760,7 +760,7 @@ class SessaoConcluidaIntegrationTest extends AbstractIntegrationTest {
                 .containsExactly("ACEITO");
         assertThat(jdbc.queryForObject("select so_guia from sessao_concluida where aluno_id = ? and data = ?", Boolean.class,
                 outroAlunoId, ontem)).isFalse();
-        assertThat(contagensDoTreinador(outroAlunoId)).containsExactly(3L, 3L);
+        assertThat(contagensDoTreinador(outroAlunoId)).containsExactly(2L, 2L);
     }
 
     @Test
@@ -772,10 +772,20 @@ class SessaoConcluidaIntegrationTest extends AbstractIntegrationTest {
         assertThat(situacoes(enviarSemMarcarSerie(List.of(conclusao)))).containsExactly("ACEITO");
         enviarSerie(serie, hoje, false, marcou.plusSeconds(60));
         assertThat(situacoes(enviarSemMarcarSerie(List.of(conclusao)))).containsExactly("IGNORADO_ANTIGO");
-        // Uma conclusão mais nova não é repetição: sem série marcada, é recusada.
+        // A conclusão já aceita continua editável: comentário e esforço novos entram, mesmo sem série que conte.
         conclusao.put("alteradoNoAparelhoEm", marcou.plusSeconds(90).toString());
-        assertThat(situacoes(enviarSemMarcarSerie(List.of(conclusao)))).containsExactly("RECUSADO");
+        conclusao.put("comentario", "Comentário corrigido");
+        conclusao.put("esforco", 7);
+        assertThat(situacoes(enviarSemMarcarSerie(List.of(conclusao)))).containsExactly("ACEITO");
         assertThat(contar()).isEqualTo(1);
+        JsonNode salva = api.get("/aluno/sessoes-concluidas", aluno, 200).get("sessoes").get(0);
+        assertThat(salva.get("comentario").asString()).isEqualTo("Comentário corrigido");
+        assertThat(salva.get("esforco").asInt()).isEqualTo(7);
+        // Reaberta, volta a pedir série para concluir de novo.
+        Map<String, Object> reabertura = registro(UUID.fromString(conclusao.get("id").toString()), hoje, false, null, null, null, marcou.plusSeconds(95));
+        assertThat(situacoes(enviarSemMarcarSerie(List.of(reabertura)))).containsExactly("ACEITO");
+        conclusao.put("alteradoNoAparelhoEm", marcou.plusSeconds(100).toString());
+        assertThat(situacoes(enviarSemMarcarSerie(List.of(conclusao)))).containsExactly("RECUSADO");
     }
 
     @Test

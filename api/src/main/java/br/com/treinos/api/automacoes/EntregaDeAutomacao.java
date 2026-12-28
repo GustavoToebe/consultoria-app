@@ -21,6 +21,9 @@ public class EntregaDeAutomacao {
 
     public enum Situacao { PENDENTE, ENVIADA, MANUAL, DESCARTADA, CANCELADA, IGNORADA }
 
+    /** Por que o aviso {@code CANCELADA} saiu da fila sem ser enviado (V295). */
+    public enum Motivo { VOLTOU_A_TREINAR, FORA_DO_PUBLICO, SEM_ACESSO, REGRA_PAUSADA, REGRA_ALTERADA, SUBSTITUIDA }
+
     @Id
     private UUID id;
     @TenantId
@@ -34,6 +37,8 @@ public class EntregaDeAutomacao {
     private String ocorrencia;
     @Enumerated(EnumType.STRING)
     private Situacao situacao;
+    @Enumerated(EnumType.STRING)
+    private Motivo motivo;
     private String texto;
     @Column(name = "aguarda_equipe", nullable = false)
     private boolean aguardaEquipe;
@@ -59,6 +64,12 @@ public class EntregaDeAutomacao {
     void encerrar(Situacao situacao, UUID por) {
         this.situacao = situacao;
         this.resolvidaPor = por;
+    }
+
+    /** Saiu da fila sem envio e sem ninguém decidir. */
+    void cancelar(Motivo motivo) {
+        this.situacao = Situacao.CANCELADA;
+        this.motivo = motivo;
     }
 
     /** O aluno respondeu: a equipe precisa ver. */
@@ -89,6 +100,7 @@ public class EntregaDeAutomacao {
     public UUID getAlunoId() { return alunoId; }
     public String getOcorrencia() { return ocorrencia; }
     public Situacao getSituacao() { return situacao; }
+    public Motivo getMotivo() { return motivo; }
     public String getTexto() { return texto; }
     public boolean isAguardaEquipe() { return aguardaEquipe; }
     public Instant getLidaPeloAlunoEm() { return lidaPeloAlunoEm; }

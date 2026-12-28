@@ -11,6 +11,7 @@ import { agruparPorColecao, filtrarModelos, resumoDeModelos } from '../../domini
 import { fatiarGrupos, paginaDoEndereco, paginar, textoDaPagina } from '../../dominio/paginacao';
 import { mensagemCopiaCriada } from '../../dominio/planoDoAluno';
 import { rotaDoEditorDoModelo, rotaDoModelo } from '../../dominio/permissoes';
+import { AlunosAnotamAquecimento } from '../marca/AlunosAnotamAquecimento';
 import { AplicarAoAluno } from './AplicarAoAluno';
 import { FolhaColecoes } from './FolhaColecoes';
 import { FolhaNovoModelo } from './FolhaNovoModelo';
@@ -153,6 +154,7 @@ export function TelaPlanejamento() {
         <Escolha descricao={`Modelos de ${grupo.rotulo.toLocaleLowerCase()}`} valor={tipo} aoMudar={setTipo} opcoes={CATEGORIAS.filter((c) => grupo.tipos.includes(c.valor))} />
       </FaixaDeChips>
     ) : null}
+    {!emAtualizacao && tipo === 'METODOLOGIA' ? <AlunosAnotamAquecimento /> : null}
     {emAtualizacao ? null : <Cartao
       titulo={categoria.rotulo}
       descricao={uso.linha ? `${categoria.descricao} ${uso.linha}` : categoria.descricao}>

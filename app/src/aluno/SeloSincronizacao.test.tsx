@@ -2,7 +2,7 @@ import type { EstadoEnvio } from '../offline/AlunoProvider';
 import { ATRASO_SEM_CONEXAO_MS, SeloSincronizacao } from './SeloSincronizacao';
 
 /** N28 (auditoria 03/11): o "Sem conexão" do rodapé só aparece depois de 2,5 s seguidos sem rede; pendente e falha, na hora. */
-const estado = { pendentes: 0, falhas: [] as unknown[], falhasDeMobilidade: [] as unknown[], falhasDeConclusao: [] as unknown[], falhasDeAgua: [] as unknown[], envio: 'ocioso' as EstadoEnvio, online: true, tentarDeNovo: () => undefined };
+const estado = { pendentes: 0, falhas: [] as unknown[], falhasDeMobilidade: [] as unknown[], falhasDeConclusao: [] as unknown[], falhasDeAgua: [] as unknown[], falhasDeAparelhos: [] as unknown[], envio: 'ocioso' as EstadoEnvio, online: true, tentarDeNovo: () => undefined };
 let mockAtual = { ...estado };
 jest.mock('../offline/AlunoProvider', () => ({ useAluno: () => mockAtual }));
 // eslint-disable-next-line @typescript-eslint/no-require-imports

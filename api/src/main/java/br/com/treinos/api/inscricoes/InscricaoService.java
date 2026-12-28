@@ -75,6 +75,9 @@ public class InscricaoService {
     /** Limite do texto de "Outro" do plano (V116, {@code varchar(120)}). */
     static final int PLANO_OUTRO_MAXIMO = 120;
     static final Duration JANELA_DO_TETO = Duration.ofHours(24);
+    /** {@code origem_link} do interessado que chegou pela busca de profissionais (entra como campanha no CRM). */
+    static final String ORIGEM_DO_PERFIL = "busca-profissionais";
+    private static final Duration JANELA_DO_REENVIO = Duration.ofMinutes(10);
 
     private final InscricaoRepository inscricoes;
     private final InscricaoNotaRepository notas;
@@ -93,6 +96,7 @@ public class InscricaoService {
     private final PerguntarPlanoDoLinkRepository perguntarPlano;
     private final CobrancaOnlineDaInscricao cobrancaOnline;
     private final JsonMapper json;
+    private final OfertaDeInscricaoService ofertas;
     private final int limiteDiario;
 
     public InscricaoService(InscricaoRepository inscricoes, InscricaoNotaRepository notas,
@@ -102,7 +106,7 @@ public class InscricaoService {
                             ConsultoriaRepository consultorias, QuestionarioResolver resolver,
                             ValidadorAtualizacao validadorDeRespostas, PlanosDaInscricao planosComerciais,
                             PerguntarPlanoDoLinkRepository perguntarPlano, CobrancaOnlineDaInscricao cobrancaOnline,
-                            JsonMapper json,
+                            JsonMapper json, OfertaDeInscricaoService ofertas,
                             @Value("${treinos.limites.inscricao-consultoria-dia:200}") int limiteDiario) {
         if (limiteDiario < 1) {
             throw new IllegalArgumentException("Limite diário de inscrições inválido.");
@@ -125,6 +129,7 @@ public class InscricaoService {
         this.perguntarPlano = perguntarPlano;
         this.cobrancaOnline = cobrancaOnline;
         this.json = json;
+        this.ofertas = ofertas;
     }
 
     // ---- Público (com a consultoria do link no TenantContext) ----
@@ -137,13 +142,16 @@ public class InscricaoService {
     public record PaginaDoLink(String texto, List<CampoDaInscricao> campos, InscricaoDtos.PerguntasDaInscricao perguntas,
                                UUID questionarioId, String proximoQuestionarioCodigo,
                                List<InscricaoDtos.PlanoDaPagina> planos, boolean mostrarPrecoDosPlanos,
-                               boolean perguntarPlano, boolean emailObrigatorio) {
+                               boolean perguntarPlano, boolean emailObrigatorio, InscricaoDtos.OfertaPublica oferta) {
     }
 
     @Transactional(readOnly = true)
     public PaginaDoLink paginaDoLink(String codigo) {
         Questionario q = resolver.porCodigoPublico(codigo).orElseThrow(InscricaoPublicaService::linkInvalido);
-        boolean perguntaPlano = perguntaPlano(q);
+        OfertaDeInscricao oferta = ofertas.vigente(q.getId()).orElse(null);
+        if (oferta != null) ofertas.exigirDisponivel(q.getId(), oferta);
+        // Oferta com plano fixo: a página não pergunta o plano (mostra o da oferta).
+        boolean perguntaPlano = perguntaPlano(q) && (oferta == null || oferta.getPlanoComercialId() == null);
         Set<CampoDaInscricao> ocultos = CampoDaInscricao.ler(q.getCamposOcultos());
         InscricaoDtos.PerguntasDaInscricao perguntas = null;
         boolean emailObrigatorio = false;
@@ -158,7 +166,19 @@ public class InscricaoService {
         }
         return new PaginaDoLink(q.getTextoApresentacao(), List.copyOf(CampoDaInscricao.visiveis(ocultos)),
                 perguntas, q.getId(), codigoDoProximo(q), perguntaPlano ? planosComerciais.ativos(q.isMostrarPrecoDosPlanos()) : List.of(),
-                q.isMostrarPrecoDosPlanos(), perguntaPlano, emailObrigatorio);
+                q.isMostrarPrecoDosPlanos(), perguntaPlano, emailObrigatorio,
+                oferta == null ? null : ofertas.publica(oferta));
+    }
+
+    private boolean reenvio(UUID questionarioId, UUID ofertaId, Inscricao nova) {
+        return inscricoes.findByQuestionarioIdAndWhatsappAndNomeAndOfertaIdAndCriadaEmAfter(questionarioId, nova.getWhatsapp(),
+                        nova.getNome(), ofertaId, Instant.now().minus(JANELA_DO_REENVIO)).stream()
+                .anyMatch(anterior -> anterior.conteudoDoEnvio().equals(nova.conteudoDoEnvio())
+                        && Objects.equals(arvore(anterior.getRespostas()), arvore(nova.getRespostas())));
+    }
+
+    private JsonNode arvore(String respostas) {
+        return respostas == null ? null : json.readTree(respostas);
     }
 
     /** {@code perguntar_plano} do link (V139; ausente = pergunta). */
@@ -240,6 +260,12 @@ public class InscricaoService {
                     List.of(new br.com.plataforma.comum.web.ApiError.FieldError("email", "Informe seu e-mail.")));
         }
         String instagram = ocultos.contains(CampoDaInscricao.INSTAGRAM) ? null : instagramDaInscricao(r.instagram());
+        OfertaDeInscricao oferta = ofertas.vigente(q.getId()).orElse(null);
+        // Como o texto: a pessoa só entra na oferta que viu (nulo = a página não tinha oferta).
+        if (!Objects.equals(r.ofertaVersao(), oferta == null ? null : oferta.getVersao())) {
+            throw new ConflictException("A oferta deste link mudou enquanto você preenchia. Confira o que está incluído e envie de novo.",
+                    "OFERTA_ALTERADA");
+        }
         Inscricao nova = new Inscricao(r.nome().trim(), whatsapp, email,
                 ocultos.contains(CampoDaInscricao.OBJETIVO) ? null : Buscas.opcional(r.objetivo()),
                 null, texto, responsavel, Sexo.ler(sexo));
@@ -252,7 +278,13 @@ public class InscricaoService {
         nova.setQuestionarioNome(q.getNome());
         nova.setIndicadoPor(r.indicadoPor());
         // Link que não pergunta o plano (V139): o plano e o texto de "Outro" que chegarem (página antiga) são ignorados.
-        boolean perguntaPlano = perguntaPlano(q);
+        // Plano da oferta vale o do servidor; o que chegar no corpo é ignorado.
+        boolean planoFixo = oferta != null && oferta.getPlanoComercialId() != null;
+        boolean perguntaPlano = !planoFixo && perguntaPlano(q);
+        if (oferta != null) nova.daOferta(oferta.getId());
+        if (planoFixo) {
+            nova.escolherPlanoComercial(oferta.getPlanoComercialId());
+        }
         if (perguntaPlano && r.planoComercialId() != null) {
             planosComerciais.exigirAtivo(r.planoComercialId());
             nova.escolherPlanoComercial(r.planoComercialId());
@@ -260,6 +292,13 @@ public class InscricaoService {
             nova.escreverPlanoOutro(planoOutroDaInscricao(r.planoOutroTexto()));
         }
         responderPerguntas(nova, q, r.questionarioVersaoId(), r.respostas(), !perguntaPlano || r.planoComercialId() != null);
+        if (oferta != null) {
+            // Reenvio do mesmo conteúdo não duplica; antes da vaga, para quem ocupou a última receber a mesma resposta.
+            if (reenvio(q.getId(), oferta.getId(), nova)) {
+                return codigoDoProximo(q);
+            }
+            ofertas.exigirDisponivel(q.getId(), oferta);
+        }
         Inscricao gravada = inscricoes.saveAndFlush(nova);
         // A indicação só depois do INSERT (que já prende a consultoria): a ordem é consultoria, depois aluno, a mesma da
         // anonimização e do inativar. Travar o aluno antes inverteria a ordem e fecharia um círculo (40P01) numa rota pública.
@@ -363,6 +402,44 @@ public class InscricaoService {
     private static ConflictException perguntasAlteradas() {
         return new ConflictException("A consultoria mudou as perguntas enquanto você preenchia. Confira as perguntas e envie de novo.",
                 "PERGUNTAS_ALTERADAS");
+    }
+
+    /** Planos à mostra na inscrição, com preço: o perfil profissional público mostra os mesmos. */
+    @Transactional(readOnly = true)
+    public List<InscricaoDtos.PlanoDaPagina> planosAMostrar() {
+        return planosComerciais.doFormularioPadrao();
+    }
+
+    /**
+     * "Quero conversar" do perfil profissional (com a consultoria do perfil no {@code TenantContext}): vira interessado no CRM, com o
+     * texto consentido e o profissional como responsável. O mesmo WhatsApp com inscrição em atendimento não duplica: só registra
+     * que a pessoa pediu contato de novo, no máximo uma vez por dia. Entra no teto diário do link público. Nunca cria aluno.
+     */
+    @Transactional
+    public void registrarInteresse(String nome, String whatsappBruto, String consentimento, UUID profissional, String nomeDoProfissional) {
+        consultorias.travar(TenantContext.get()); // de dois envios iguais, o segundo já vê o primeiro
+        String whatsapp = Formatos.telefone(whatsappBruto);
+        // O teto vem antes de procurar o número: com ele cheio, número conhecido e desconhecido recebem a mesma resposta.
+        if (inscricoes.countByOrigemCadastroAndCriadaEmAfter(OrigemCadastro.LINK_PUBLICO,
+                Instant.now().minus(JANELA_DO_TETO)) >= limiteDiario) {
+            throw new MuitasRequisicoesException(JANELA_DO_TETO.toSeconds());
+        }
+        String resumo = "Quero conversar pela busca de profissionais, no perfil de " + nomeDoProfissional;
+        var aberta = inscricoes.findFirstByWhatsappAndSituacaoInOrderByCriadaEmDesc(whatsapp,
+                List.of(SituacaoInscricao.NOVA, SituacaoInscricao.EM_CONTATO, SituacaoInscricao.EM_NEGOCIACAO));
+        if (aberta.isPresent()) {
+            Inscricao i = aberta.get();
+            i.registrarCiencia(consentimento);
+            if (!historico.registradoDesde(i.getId(), resumo, Instant.now().minus(JANELA_DO_TETO))) {
+                historico.registrar(i, TipoEvento.CRIADA, null, null, resumo, null);
+                historico.atividade(i.getId());
+            }
+            return;
+        }
+        Inscricao nova = new Inscricao(nome, whatsapp, null, null, null, consentimento,
+                responsaveis.ativo(profissional) ? profissional : null, null);
+        nova.qualificar(null, null, null, null, ORIGEM_DO_PERFIL);
+        historico.registrar(inscricoes.saveAndFlush(nova), TipoEvento.CRIADA, null, null, resumo, null);
     }
 
     // ---- Fila da equipe ----
@@ -574,6 +651,11 @@ public class InscricaoService {
         Inscricao i = inscricoes.buscarParaAlterar(id).orElseThrow(InscricaoService::naoEncontrada);
         exigirNaoAceita(i);
         exigirVersao(i, r.versao());
+        OfertaDeInscricao oferta = ofertas.daInscricao(i);
+        if (oferta != null && (oferta.getDiasDeTeste() != null || oferta.getModeloReceitaId() != null
+                || oferta.getAnamneseQuestionarioId() != null)) {
+            throw new ConflictException("Esta inscrição veio de uma oferta: use \"Aprovar aluno\".", "USE_APROVAR");
+        }
         if (!semCobranca) {
             // Esta rota não contrata: o pagamento do link ficaria sem a cobrança do aluno. Quem vincula é o aprovar.
             if (i.getPagamento() == PagamentoInscricao.PAGO_ONLINE) {

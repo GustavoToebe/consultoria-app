@@ -1,4 +1,4 @@
-import { Check, FileText, Merge } from 'lucide-react-native';
+import { Check, FileText, Merge, Split } from 'lucide-react-native';
 import { useState, type ReactNode, type Ref } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -21,19 +21,23 @@ import {
   seloDoGrupo,
   tituloDoGrupoResumido,
   valorDoDestino,
+  grupoResumido,
   type CadastroEditavel,
   type ValorDoDestino,
 } from '../../dominio/importacaoAssistida';
-import type { DuvidaImportacao, GrupoImportavel } from '../../servicos/importacaoAssistida';
+import { linhaDaAvaliacao, paginasDoGrupo, sinaisDoGrupo } from '../../dominio/importacaoDaFicha';
+import type { DecisaoImportacao, DuvidaImportacao, GrupoImportavel } from '../../servicos/importacaoAssistida';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, RAIO } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
 import { CampoDeTelefone } from '../../ui/CampoDeTelefone';
 import { coresDoDesabilitado } from '../../ui/desabilitado';
+import { EscolhaSuspensa } from '../../ui/EscolhaSuspensa';
 import { Alerta } from '../../ui/Estados';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { ListaComIcones } from '../../ui/ListaComIcones';
+import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { SecaoRecolhivel } from '../../ui/SecaoRecolhivel';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
@@ -95,13 +99,15 @@ function CaixaDaGravacao({ nome, marcado, aoMudar, desabilitado, motivo }: {
  * "Incluir na gravação", o nome, a origem e, à direita, o estado ("Pronto" ou "Falta: …", `seloDoAluno`); o resumo em
  * selos (peso, treino, dieta); "O que foi lido" recolhível (treino e dieta só leitura, 2.2); o cadastro em três colunas;
  * "Juntar com…" quando pode ser o mesmo aluno de outro arquivo; o destino em cartões, com o aviso do aluno parecido dentro.
+ * 3A: o que o documento deixou sem informação, e as páginas separadas ou reunidas (só no toque, com confirmação).
  * O cadastro editado fica aqui até salvar.
  */
-export function AlunoParaConferir({ grupo, grupos, duvidas, numero, pode, conferidos, selecionado, aoSelecionar, aoMudarDestino, aoSalvarCadastro, aoJuntar, partes, aoJuntarPartes, juntandoPartes, ocupado, salvando, juntando, erro, refDoDestino }: {
+export function AlunoParaConferir({ grupo, grupos, duvidas, decisoes, numero, pode, conferidos, selecionado, aoSelecionar, aoMudarDestino, aoSalvarCadastro, aoJuntar, partes, aoJuntarPartes, juntandoPartes, aoSeparar, aoReunir, ocupado, salvando, juntando, erro, refDoDestino }: {
   grupo: GrupoImportavel;
   /** Os outros alunos e os termos da sessão: o selo conta os termos abertos do arquivo quando o arquivo é só dele. */
   grupos: readonly GrupoImportavel[];
   duvidas: readonly DuvidaImportacao[];
+  decisoes?: readonly DecisaoImportacao[];
   /** Posição na lista: identifica a prévia do "Ver como o aluno". */
   numero: number;
   pode: Pode;
@@ -116,6 +122,10 @@ export function AlunoParaConferir({ grupo, grupos, duvidas, numero, pode, confer
   partes?: string[];
   aoJuntarPartes?: () => void;
   juntandoPartes?: boolean;
+  /** Desfaz a reunião: cada página volta a ser uma ficha. */
+  aoSeparar: () => void;
+  /** Páginas da mesma ficha que ficaram em outro cartão: treino e dieta se somam. */
+  aoReunir: (comGrupoId: string) => void;
   /** Outra ação em andamento: os botões daqui esperam. */
   ocupado: boolean;
   salvando: boolean;
@@ -133,6 +143,7 @@ export function AlunoParaConferir({ grupo, grupos, duvidas, numero, pode, confer
   const [editado, setEditado] = useState<CadastroEditavel | null>(null);
   const [tentou, setTentou] = useState(false);
   const [previa, setPrevia] = useState<PreviaDoPlano | null>(null);
+  const [reunirCom, setReunirCom] = useState<GrupoImportavel | null>(null);
   const valores = editado ?? lido;
   const mudancas = editado ? mudancasDoCadastro(lido, editado) : null;
   const erros = tentou ? errosDoCadastro(valores) : {};
@@ -153,6 +164,12 @@ export function AlunoParaConferir({ grupo, grupos, duvidas, numero, pode, confer
   const treino = pode('TREINO_LER') && grupo.treino ? normalizarTreino(grupo.treino) : null;
   const dieta = pode('DIETA_LER') && grupo.dieta ? normalizarDieta(grupo.dieta) : null;
   const pesos = pode('ALUNO_SENSIVEL_LER') ? grupo.pesos ?? [] : [];
+  const avaliacoes = grupo.avaliacoes ?? [];
+  const anamnese = grupo.anamnese ?? [];
+  const sinais = pode('TREINO_LER') ? sinaisDoGrupo(grupo, duvidas, decisoes) : [];
+  const paginas = paginasDoGrupo(grupo);
+  const outras = grupos.filter((g) => g.id !== grupo.id && !grupoResumido(g));
+  const rotuloDaOutra = (g: GrupoImportavel) => `${g.nomeDetectado || 'Aluno do arquivo'} · ${g.arquivosOrigem.join(', ') || SEM_DADO}`;
 
   return (
     <View style={[estilos.item, { backgroundColor: cores.superficie2, borderColor: cores.divisor }]}>
@@ -162,7 +179,7 @@ export function AlunoParaConferir({ grupo, grupos, duvidas, numero, pode, confer
         ) : null}
         <View style={estilos.nomeEOrigem}>
           <Texto variante="bloco" nivel={3}>{nome}</Texto>
-          <Texto variante="suave">Origem: {grupo.arquivosOrigem.join(', ') || SEM_DADO}</Texto>
+          <Texto variante="suave">Origem: {grupo.arquivosOrigem.join(', ') || SEM_DADO}{paginas ? ` · ${paginas}` : ''}</Texto>
         </View>
         <View style={estilos.selosDoEstado}>{selos.map((s) => <Selo key={s.texto} texto={s.texto} tipo={s.tipo} />)}</View>
       </View>
@@ -185,7 +202,13 @@ export function AlunoParaConferir({ grupo, grupos, duvidas, numero, pode, confer
         {linhasDoGrupo(grupo, pode).map((l) => <View key={l.rotulo} role="listitem"><Selo texto={`${l.rotulo} · ${l.valor}`} pilula /></View>)}
       </View>
 
-      {treino || dieta || pesos.length ? (
+      {sinais.length ? (
+        <Alerta tom="atencao" titulo="Confira antes de gravar">
+          {sinais.map((s) => <Texto key={s}>{s}</Texto>)}
+        </Alerta>
+      ) : null}
+
+      {treino || dieta || pesos.length || avaliacoes.length || anamnese.length ? (
         <SecaoRecolhivel titulo="O que foi lido" nivel={4}>
           <View style={estilos.lista}>
             {pesos.length ? (
@@ -196,6 +219,27 @@ export function AlunoParaConferir({ grupo, grupos, duvidas, numero, pode, confer
                     <Texto key={`${i}-${p.data}`} role="listitem" numerico>
                       {`${p.data ? dataParaTela(p.data) : 'Sem data'} · ${numeroParaTela(Number(p.kg), 1)} kg`}
                     </Texto>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+            {avaliacoes.length ? (
+              <View style={estilos.bloco}>
+                <Texto variante="bloco">Avaliações físicas</Texto>
+                <View role="list" aria-label={`Avaliações de ${nome}`}>
+                  {avaliacoes.map((a, i) => <Texto key={`${i}-${a.data}`} role="listitem" numerico>{linhaDaAvaliacao(a)}</Texto>)}
+                </View>
+              </View>
+            ) : null}
+            {anamnese.length ? (
+              <View style={estilos.bloco}>
+                <Texto variante="bloco">Anamnese</Texto>
+                <View role="list" aria-label={`Respostas de ${nome}`} style={estilos.bloco}>
+                  {anamnese.map((r, i) => (
+                    <View key={`${i}-${r.pergunta}`} role="listitem">
+                      <Texto variante="suave">{r.pergunta}</Texto>
+                      <Texto>{r.resposta}</Texto>
+                    </View>
                   ))}
                 </View>
               </View>
@@ -252,6 +296,32 @@ export function AlunoParaConferir({ grupo, grupos, duvidas, numero, pode, confer
           </LinhaDeAcoes>
         </View>
       ) : null}
+
+      {paginas || outras.length ? (
+        <LinhaDeAcoes>
+          {paginas ? (
+            <Botao rotulo={`Separar as ${paginas}`} rotuloAcessivel={`Separar as ${paginas} de ${nome}`} tipo="secundario" Icone={Split}
+              desabilitado={ocupado} motivo="Aguarde a ação em andamento terminar." aoTocar={aoSeparar} />
+          ) : null}
+          {outras.length ? (
+            <EscolhaSuspensa<string> rotulo="Reunir páginas com outra ficha" titulo={`Reunir ${nome} com`} valor="" rotuloDaBusca="Buscar ficha"
+              textoVazio="Nenhuma ficha encontrada." opcoes={outras.map((g) => ({ valor: g.id, rotulo: rotuloDaOutra(g) }))}
+              aoMudar={(id) => setReunirCom(outras.find((g) => g.id === id) ?? null)}
+              gatilho={({ abrir }) => (
+                <Botao rotulo="Reunir com outra ficha" rotuloAcessivel={`Reunir ${nome} com outra ficha`} tipo="fantasma" Icone={Merge}
+                  desabilitado={ocupado} motivo="Aguarde a ação em andamento terminar." aoTocar={abrir} />
+              )} />
+          ) : null}
+        </LinhaDeAcoes>
+      ) : null}
+      <PainelConfirmacao
+        visivel={!!reunirCom}
+        titulo="Reunir as páginas?"
+        mensagem={reunirCom ? `${rotuloDaOutra(reunirCom)} entra em ${nome}: as divisões e refeições se somam. Só reúna se for a mesma pessoa.` : ''}
+        rotuloConfirmar="Reunir"
+        aoConfirmar={() => { if (reunirCom) aoReunir(reunirCom.id); setReunirCom(null); }}
+        aoCancelar={() => setReunirCom(null)}
+      />
 
       <DestinoDoAluno
         ref={refDoDestino}

@@ -1,8 +1,12 @@
 package br.com.treinos.api.agente;
 
+import br.com.treinos.api.agente.ferramentas.CatalogoDeFerramentas;
+import br.com.treinos.api.agente.ferramentas.ContextoDoAgente;
+import br.com.treinos.api.agente.ferramentas.GrupoDeFerramentas;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -17,7 +21,9 @@ import java.util.function.Function;
 /**
  * Provedor simulado do assistente: a suíte nunca chama a API paga. Cada teste empilha respostas em {@link #ROTEIRO} (uma por chamada
  * ao provedor); sem roteiro responde "Pronto." Guarda o texto de cada pedido em {@link #ENVIADOS} (sistema, ferramentas e mensagens)
- * para o teste conferir o que iria ao provedor. Estático e compartilhado: os testes da classe do assistente limpam no {@code @BeforeEach}.
+ * para o teste conferir o que iria ao provedor. A classificação do assunto é respondida à parte ({@link #ASSUNTOS}, padrão
+ * ALTERACAO, sem uso), para não gastar roteiro. Como o roteiro escreve identificadores e o modelo só conhece referências, o catálogo
+ * daqui os troca antes de executar, a não ser com {@link #IDS_CRUS}. Estático e compartilhado: os testes da classe do assistente limpam no {@code @BeforeEach}.
  */
 @TestConfiguration(proxyBeanMethods = false)
 public class ProvedorDoAgenteDeTeste {
@@ -27,11 +33,26 @@ public class ProvedorDoAgenteDeTeste {
     public static final List<String> ENVIADOS = new CopyOnWriteArrayList<>();
     public static final AtomicBoolean FALHAR = new AtomicBoolean();
     public static final UsoDoProvedor USO = new UsoDoProvedor(1000, 200, 0, 0);
+    /** Próximas respostas da classificação, na ordem; vazio = ALTERACAO. */
+    public static final Deque<String> ASSUNTOS = new ConcurrentLinkedDeque<>();
+    /** O que foi à classificação. */
+    public static final List<String> CLASSIFICADOS = new CopyOnWriteArrayList<>();
+    /** Os identificadores do roteiro chegam ao catálogo como o modelo os escreveu. */
+    public static final AtomicBoolean IDS_CRUS = new AtomicBoolean();
 
     @Bean
     @Primary
     ProvedorDoAgente provedorDeTeste() {
         return pedido -> {
+            if (ClassificadorDeAssunto.INSTRUCOES.equals(pedido.sistemaFixo())) {
+                CLASSIFICADOS.add(pedido.mensagens().toString());
+                if (FALHAR.get()) {
+                    throw new AgenteProvedorIndisponivelException();
+                }
+                String assunto = ASSUNTOS.pollFirst();
+                return new ProvedorDoAgente.Resposta(texto(assunto == null ? "ALTERACAO" : assunto).conteudo(), "end_turn",
+                        new UsoDoProvedor(0, 0, 0, 0));
+            }
             ENVIADOS.add(pedido.sistemaFixo() + "\n" + pedido.sistemaDaConsultoria() + "\n" + pedido.ferramentas() + "\n" + pedido.mensagens());
             if (FALHAR.get()) {
                 throw new AgenteProvedorIndisponivelException();
@@ -41,7 +62,21 @@ public class ProvedorDoAgenteDeTeste {
         };
     }
 
+    @Bean
+    @Primary
+    CatalogoDeFerramentas catalogoComReferencias(List<GrupoDeFerramentas> grupos, JsonMapper json) {
+        return new CatalogoDeFerramentas(grupos, json) {
+            @Override
+            public Resultado executar(String nome, JsonNode entrada, ContextoDoAgente ctx) {
+                return super.executar(nome, IDS_CRUS.get() ? entrada : json.readTree(ctx.referencias().ocultar(entrada.toString())), ctx);
+            }
+        };
+    }
+
     public static void limpar() {
+        ASSUNTOS.clear();
+        CLASSIFICADOS.clear();
+        IDS_CRUS.set(false);
         ROTEIRO.clear();
         ENVIADOS.clear();
         FALHAR.set(false);

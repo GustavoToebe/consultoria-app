@@ -76,10 +76,12 @@ public class FotosManutencao {
                 bucket.apagar(objeto.chave());
                 // A mídia do treino (SessaoMidia) usa a mesma fila, que só guarda o id: tenta as chaves dela também (apagar o que não existe não é erro).
                 // Seguro porque os ids não se cruzam: o da foto de atualização é do servidor e o da mídia nunca é um deles (SessaoMidiaService.exigirIdLivre).
-                // shortcut: 2 DELETEs a mais por item da fila, trocar por uma coluna de tipo na fila se o volume pesar.
+                // shortcut: DELETEs a mais por item da fila, trocar por uma coluna de tipo na fila se o volume pesar.
                 ChaveDeFoto.deTreinoTodas(objeto.consultoriaId(), objeto.fotoId()).forEach(bucket::apagar);
                 // O original do exame de sangue (ArquivosDeExame) também entra pela fila; o id é gerado no servidor, não colide com os outros.
                 ChaveDeFoto.deExameTodas(objeto.consultoriaId(), objeto.fotoId()).forEach(bucket::apagar);
+                // O vídeo de tentativa de campeonato (VideoCurto): nome sorteado no servidor.
+                bucket.apagar(ChaveDeFoto.deCampeonato(objeto.consultoriaId(), objeto.fotoId()));
                 transacao.executeWithoutResult(s -> remocoes.concluir(objeto));
                 apagados++;
             } catch (RuntimeException e) {

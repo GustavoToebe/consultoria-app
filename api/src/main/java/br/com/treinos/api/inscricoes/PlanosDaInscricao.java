@@ -1,5 +1,8 @@
 package br.com.treinos.api.inscricoes;
 
+import br.com.treinos.api.questionarios.Finalidade;
+import br.com.treinos.api.questionarios.Questionario;
+import br.com.treinos.api.questionarios.QuestionarioRepository;
 import br.com.plataforma.comum.web.ApiError.FieldError;
 import br.com.treinos.api.inscricoes.Crm.Periodicidade;
 import br.com.treinos.api.inscricoes.InscricaoDtos.PlanoDaPagina;
@@ -29,8 +32,16 @@ class PlanosDaInscricao {
 
     private final PlanoComercialRepository planos;
     private final PagamentosProperties pagamentos;
+    private final QuestionarioRepository questionarios;
 
-    PlanosDaInscricao(PlanoComercialRepository planos, PagamentosProperties pagamentos) {
+    /** Fora de um link de inscrição (perfil profissional), o preço segue o formulário padrão. */
+    List<PlanoDaPagina> doFormularioPadrao() {
+        return ativos(questionarios.findByPadraoTrueAndFinalidade(Finalidade.INSCRICAO)
+                .filter(Questionario::isMostrarPrecoDosPlanos).isPresent());
+    }
+
+    PlanosDaInscricao(PlanoComercialRepository planos, PagamentosProperties pagamentos, QuestionarioRepository questionarios) {
+        this.questionarios = questionarios;
         this.planos = planos;
         this.pagamentos = pagamentos;
     }

@@ -1,5 +1,5 @@
 import type { CargaDaEtapa, EtapaRegistrada } from '../api/tipos';
-import { textoDaCarga, type UnidadeDeCarga } from './unidadeDeCarga';
+import { lerCargaExtra, textoDaCarga, type CargaExtra, type UnidadeDeCarga } from './unidadeDeCarga';
 
 /**
  * Peso das séries com etapas (Cluster, Rest-pause; Frente G, D17, 03/11): a mesma regra da série simples (D1 e D2 da
@@ -40,17 +40,20 @@ export function primeiroCheckFeito(posicao: number, previstas: readonly EtapaDaC
   return (etapas ?? []).some((e) => e.posicao !== posicao && e.situacao === 'FEITA' && igual(e.posicao));
 }
 
-/**
- * O peso que o aluno já deu a esta carga da série: o da etapa feita (com carga) mais perto antes desta; sem nenhuma antes,
- * a primeira depois. `null` = nenhum (ou só "Sem carga").
- */
-export function pesoJaDado(posicao: number, previstas: readonly EtapaDaCarga[], etapas: readonly EtapaRegistrada[] | null | undefined): number | null {
+/** A etapa feita (com carga) mais perto antes desta; sem nenhuma antes, a primeira depois. */
+function etapaComPeso(posicao: number, previstas: readonly EtapaDaCarga[], etapas: readonly EtapaRegistrada[] | null | undefined): EtapaRegistrada | undefined {
   const igual = mesmaCarga(previstas, posicao);
   const com = (etapas ?? []).filter((e) => e.posicao !== posicao && e.situacao === 'FEITA' && e.carga != null && igual(e.posicao));
   const antes = com.filter((e) => e.posicao < posicao).sort((a, b) => b.posicao - a.posicao)[0];
   const depois = com.filter((e) => e.posicao > posicao).sort((a, b) => a.posicao - b.posicao)[0];
-  return (antes ?? depois)?.carga ?? null;
+  return antes ?? depois;
 }
+
+type DaEtapa = Parameters<typeof etapaComPeso>;
+/** O peso que o aluno já deu a esta carga da série (`etapaComPeso`). `null` = nenhum (ou só "Sem carga"). */
+export const pesoJaDado = (...daEtapa: DaEtapa): number | null => etapaComPeso(...daEtapa)?.carga ?? null;
+/** A composição (base + adicional) desse mesmo peso: a etapa seguinte repete a montagem, não só a soma. */
+export const extraJaDado = (...daEtapa: DaEtapa): CargaExtra | null => lerCargaExtra(etapaComPeso(...daEtapa)?.cargaExtra);
 
 /**
  * O que o campo de peso de uma etapa ainda não feita mostra: o que o aluno digitou nele (`null` = apagou de propósito); sem

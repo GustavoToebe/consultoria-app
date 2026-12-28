@@ -3,7 +3,6 @@ package br.com.treinos.api.fotos;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.execucao.AlunoAppService;
-import br.com.treinos.api.fotos.ArmazenamentoDeFotos.LinkAssinado;
 import br.com.treinos.api.fotos.SessaoMidiaDtos.LinkDoVideo;
 import br.com.treinos.api.fotos.SessaoMidiaDtos.MidiaCriada;
 import br.com.treinos.api.fotos.SessaoMidiaDtos.MidiaLinha;
@@ -31,8 +30,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-import java.util.OptionalLong;
-import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 
@@ -51,15 +48,7 @@ public class SessaoMidiaService {
     public static final int FOTOS_POR_SESSAO = 4;
     /** Vídeo por treino concluído. */
     public static final int VIDEOS_POR_SESSAO = 1;
-    public static final int VIDEO_BYTES_MAXIMO = 25 * 1024 * 1024;
-    public static final int VIDEO_SEGUNDOS_MAXIMO = 30;
-    static final Set<String> TIPOS_DE_VIDEO = Set.of("video/mp4", "video/quicktime");
-    // shortcut: o servidor confere o objeto (tamanho e ftyp) só no confirmar; enquanto a URL vale, dá para regravar outro conteúdo
-    // do mesmo tamanho depois do OK. A janela curta limita isso; trocar por cópia para uma chave final no confirmar se virar abuso.
-    static final Duration VALIDADE_DO_ENVIO = Duration.ofMinutes(5);
-    static final Duration VALIDADE_DA_LEITURA = Duration.ofMinutes(5);
     private static final Duration JANELA_DO_DIA = Duration.ofHours(24);
-    private static final int BYTES_DA_ASSINATURA = 12;
     static final int APAGADOS_NA_HORA = 20;
     private static final Logger LOG = LoggerFactory.getLogger(SessaoMidiaService.class);
 
@@ -162,20 +151,12 @@ public class SessaoMidiaService {
     public VideoIniciado iniciarVideo(UsuarioAutenticado eu, UUID sessaoId, UUID midiaId, PedidoDeVideo pedido) {
         ArmazenamentoDeFotos bucket = exigirLigadas();
         UUID alunoId = AlunoAppService.alunoDaSessao(eu);
-        if (pedido.tamanho() < 1 || pedido.tamanho() > VIDEO_BYTES_MAXIMO || pedido.duracaoSegundos() < 1
-                || pedido.duracaoSegundos() > VIDEO_SEGUNDOS_MAXIMO || !TIPOS_DE_VIDEO.contains(pedido.contentType())) {
-            throw SessaoMidiaException.videoForaDosLimites();
-        }
+        VideoCurto.exigirDentroDosLimites(pedido);
         int tamanho = pedido.tamanho().intValue();
         short duracao = pedido.duracaoSegundos().shortValue();
         Reserva reserva = reservar(() -> reservarVideo(alunoId, sessaoId, midiaId, tamanho, pedido.contentType(), duracao));
-        try {
-            LinkAssinado link = bucket.urlParaGravar(reserva.chave(), pedido.contentType(), tamanho, VALIDADE_DO_ENVIO);
-            return new VideoIniciado(link.url(), link.cabecalhos(), link.expiraEm());
-        } catch (RuntimeException falha) {
-            // A linha fica pendente: o cliente pede de novo ou a manutenção a limpa em 1 h.
-            throw FotoException.falhaNoArmazenamento();
-        }
+        // Se a assinatura falhar, a linha fica pendente: o cliente pede de novo ou a manutenção a limpa em 1 h.
+        return VideoCurto.urlDeEnvio(bucket, reserva.chave(), pedido.contentType(), tamanho);
     }
 
     private Reserva reservarVideo(UUID alunoId, UUID sessaoId, UUID midiaId, int tamanho, String contentType, short duracao) {
@@ -230,33 +211,17 @@ public class SessaoMidiaService {
         if (alvo.pronto()) {
             return alvo.corpo();
         }
-        OptionalLong noBucket;
-        byte[] inicio;
         try {
-            noBucket = bucket.tamanhoDoObjeto(alvo.chave());
-            inicio = noBucket.isPresent() && noBucket.getAsLong() == alvo.tamanho()
-                    ? bucket.lerInicio(alvo.chave(), BYTES_DA_ASSINATURA) : new byte[0];
-        } catch (RuntimeException falha) {
-            throw FotoException.falhaNoArmazenamento();
-        }
-        if (noBucket.isEmpty() || noBucket.getAsLong() != alvo.tamanho()) {
+            VideoCurto.conferir(bucket, alvo.chave(), alvo.tamanho());
+        } catch (SessaoMidiaException recusado) {
             descartar(alvo.consultoriaId(), midiaId);
-            throw SessaoMidiaException.naoEnviada();
-        }
-        if (!temAssinaturaFtyp(inicio)) {
-            descartar(alvo.consultoriaId(), midiaId);
-            throw SessaoMidiaException.arquivoDeVideoInvalido();
+            throw recusado;
         }
         return escrita.execute(s -> {
             SessaoMidia m = midias.findById(midiaId).orElseThrow(SessaoMidiaService::midiaNaoEncontrada);
             m.ficarOk();
             return linhaDe(m);
         });
-    }
-
-    /** Em mp4 e mov o tipo do primeiro "box" ({@code ftyp}) fica nos bytes 4 a 7. */
-    static boolean temAssinaturaFtyp(byte[] inicio) {
-        return inicio.length >= 8 && inicio[4] == 'f' && inicio[5] == 't' && inicio[6] == 'y' && inicio[7] == 'p';
     }
 
     // ---- leitura ----
@@ -318,13 +283,7 @@ public class SessaoMidiaService {
     }
 
     private LinkDoVideo linkDoVideo(String chave) {
-        ArmazenamentoDeFotos bucket = exigirLigadas();
-        try {
-            LinkAssinado link = bucket.urlParaLer(chave, VALIDADE_DA_LEITURA);
-            return new LinkDoVideo(link.url(), link.expiraEm());
-        } catch (RuntimeException falha) {
-            throw FotoException.falhaNoArmazenamento();
-        }
+        return VideoCurto.urlDeLeitura(exigirLigadas(), chave);
     }
 
     // ---- remoção ----

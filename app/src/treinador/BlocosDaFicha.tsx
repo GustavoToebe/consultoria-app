@@ -25,11 +25,11 @@ const VAO = espaco(3);
  * Arranjo da aba Ficha do aluno (Ficha › Dados; regra em `dominio/colunasDaFicha.colunasDaAbaDados`, planos
  * `docs/planos/ficha-dados-colunas-independentes.md` e `tela-larga-revisao-2.md`). A partir da faixa `normal` da `Tela`
  * (`useFaixaDaTela`, 4.10): duas colunas independentes, 3 para 2, cada uma uma pilha com o mesmo vão: Identificação ›
- * Contato e endereço › Redes sociais (sempre, 01/12) › Plano contratado à esquerda; Configuração do acompanhamento › Objetivo e observações › Acesso ao app
- * à direita; e a Anamnese e o Histórico de lesões embaixo das duas, na largura delas (`abaixoDasColunas`). Com a largura medida da aba (`largura`, a do cabeçalho da ficha) para
+ * Contato e endereço › Redes sociais (sempre, 01/12) › Plano contratado à esquerda; Configuração do acompanhamento › Objetivo e observações › Acesso ao app ›
+ * Prazo de acesso (24/12) à direita; e a Anamnese e o Histórico de lesões embaixo das duas, na largura delas (`abaixoDasColunas`). Com a largura medida da aba (`largura`, a do cabeçalho da ficha) para
  * três colunas (2560 e 3440 com o menu aberto), três pilhas: Identificação › Contato › Redes › Objetivo; Plano › Lesões;
- * Acompanhamento › Acesso, com a Anamnese embaixo das três (15/12). As seções são do `DadosDoAluno`, que recebe as colunas (`colunas`). Numa coluna (faixa
- * `compacta`): os Dados e, depois, Lesões ativas › Plano › Acesso › Anamnese › Histórico (as recuperadas). Só aparece o que
+ * Acompanhamento › Acesso › Prazo, com a Anamnese embaixo das três (15/12). As seções são do `DadosDoAluno`, que recebe as colunas (`colunas`). Numa coluna (faixa
+ * `compacta`): os Dados e, depois, Lesões ativas › Plano › Acesso › Prazo › Anamnese › Histórico (as recuperadas). Só aparece o que
  * `blocos` traz (`blocosDaAba`); as lesões são buscadas uma vez aqui e repartidas. Em duas colunas com a esquerda vazia (na
  * edição, sem o Plano contratado), uma coluna só, com o Histórico, na largura que a esquerda teria (`colunaUnica`, 24/11).
  */

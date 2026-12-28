@@ -11,6 +11,7 @@ import {
   placasDaSugestao,
   exercicioEhDeMaquina,
   podeRegistrarEmPlacas,
+  placasExatas,
   podeTerCargaExtra,
   podeTrocarPorQualquerExercicio,
   textoDaTrocaSoHoje,
@@ -117,22 +118,23 @@ describe('textos', () => {
 });
 
 describe('quando vale', () => {
-  it('carga extra (21/12): só em máquina, com campo de peso, fora das placas e nunca em Cluster ou Rest-pause', () => {
-    const base = { modalidade: 'MAQUINA', comEtapas: false, semCampoDePeso: false, emPlacas: false, montagemGravada: false };
+  it('carga extra: só em máquina e com campo de peso (em placas e por etapa também, 23/12)', () => {
+    const base = { modalidade: 'MAQUINA', semCampoDePeso: false, montagemGravada: false };
     expect(podeTerCargaExtra(base)).toBe(true);
     for (const modalidade of ['LIVRE', 'PESO_CORPORAL', 'ELASTICO', 'CARDIO', 'OUTRO', null, undefined]) {
       expect(podeTerCargaExtra({ ...base, modalidade })).toBe(false);
     }
-    expect(podeTerCargaExtra({ ...base, comEtapas: true })).toBe(false);
     expect(podeTerCargaExtra({ ...base, semCampoDePeso: true })).toBe(false);
-    expect(podeTerCargaExtra({ ...base, emPlacas: true })).toBe(false);
   });
 
-  it('montagem já gravada continua à mostra fora da máquina (corrigir ou remover), mas nunca em etapas', () => {
-    const gravada = { modalidade: 'LIVRE', comEtapas: false, semCampoDePeso: false, emPlacas: false, montagemGravada: true };
-    expect(podeTerCargaExtra(gravada)).toBe(true);
-    expect(podeTerCargaExtra({ ...gravada, comEtapas: true })).toBe(false);
-    expect(podeTerCargaExtra({ ...gravada, emPlacas: true })).toBe(false);
+  it('montagem já gravada continua à mostra fora da máquina (corrigir ou remover)', () => {
+    expect(podeTerCargaExtra({ modalidade: 'LIVRE', semCampoDePeso: false, montagemGravada: true })).toBe(true);
+  });
+
+  it('placas exatas: só a carga que fecha num número inteiro de placas da faixa', () => {
+    expect(placasExatas(30, 5)).toBe(6);
+    expect(placasExatas(32.5, 5)).toBeNull();
+    expect(placasExatas(300, 5)).toBeNull();
   });
 
   it('placas só em exercício de máquina do catálogo, sem etapas e com campo de peso', () => {

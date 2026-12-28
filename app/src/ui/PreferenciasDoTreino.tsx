@@ -1,7 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
+import { ANOTAR_AQUECIMENTO } from '../aluno/InterruptorDoAquecimento';
 import { useEstadoDaPermissao } from '../aluno/treinoForaDoApp/permissao';
+import { useAnotarAquecimento } from '../aluno/useAnotarAquecimento';
 import type { Preferencias } from '../dominio/preferencias';
 import type { AvisoDoDescanso, IntensidadeDaVibracao } from '../dominio/treinoForaDoApp';
 import { Switch } from '../components/ui/switch';
@@ -30,13 +32,14 @@ export const NOTIFICACOES_DESLIGADAS = 'As notificações estão desligadas para
 /**
  * "Treino em andamento" (Preferências do aluno, 04/12; `docs/planos/treino-fora-do-app.md`): a notificação fixa, o aviso de
  * fim do descanso, a vibração e a barra dentro do app. As linhas das notificações só existem no Android; a Vibração em
- * qualquer celular (também vale dentro do app); a barra em todas as plataformas. Opção que depende de outra fica à vista,
+ * qualquer celular (também vale dentro do app); a barra e "Anotar aquecimento e feeder" em todas as plataformas. Opção que depende de outra fica à vista,
  * desabilitada com o motivo, e o valor gravado não muda sozinho. Cada controle grava na hora (`escolherPreferencia`).
  */
 export function PreferenciasDoTreino() {
   const { preferencias: p, escolherPreferencia } = useTema();
   // Chamado sempre (regra dos hooks): na web o módulo devolve 'indisponivel', e só o Android usa o estado.
   const permissao = useEstadoDaPermissao();
+  const aquecimento = useAnotarAquecimento();
   const mudar = (parcial: Partial<Preferencias>) => escolherPreferencia(parcial);
   const android = Platform.OS === 'android';
   const celular = Platform.OS !== 'web';
@@ -83,6 +86,8 @@ export function PreferenciasDoTreino() {
     ) : null,
     <Interruptor key="barra" nome="Barra do treino dentro do app" descricao="Mostra o treino começado em qualquer tela, com o atalho para voltar a ele."
       valor={p.barraNoApp} aoMudar={(barraNoApp) => mudar({ barraNoApp })} />,
+    <Interruptor key="aquecimento" nome={ANOTAR_AQUECIMENTO} descricao="Mostra carga, repetições e ✓ também nessas séries. Anotar é opcional."
+      valor={aquecimento.ligado} aoMudar={aquecimento.mudar} />,
   ];
   return <SecaoDeConfiguracao titulo="Treino em andamento" linhas={linhas} />;
 }

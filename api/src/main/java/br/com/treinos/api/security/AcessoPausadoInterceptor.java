@@ -3,6 +3,7 @@ package br.com.treinos.api.security;
 import br.com.plataforma.comum.web.ForbiddenException;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.MotivoDoAcessoDesativado;
+import br.com.treinos.api.alunos.PoliticaDeAcesso;
 import br.com.treinos.api.contratos.TravaPorContrato;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -14,10 +15,11 @@ import org.springframework.web.servlet.HandlerInterceptor;
 import java.util.regex.Pattern;
 
 /**
- * Duas travas do aluno, nesta ordem: contrato pendente vencido ({@link TravaPorContrato}, 403 {@code CONTRATO_PENDENTE}, D5) e
- * acesso pausado por atraso (403 {@code ACESSO_PAUSADO_POR_ATRASO}). Cada uma deixa passar só a sua lista fechada: as rotas
+ * Três travas do aluno, nesta ordem: contrato pendente vencido ({@link TravaPorContrato}, 403 {@code CONTRATO_PENDENTE}, D5),
+ * acesso pausado por atraso (403 {@code ACESSO_PAUSADO_POR_ATRASO}) e prazo de acesso encerrado ({@link PoliticaDeAcesso}, 403
+ * {@code ACESSO_ENCERRADO}; mesma lista do atraso). Cada uma deixa passar só a sua lista fechada: as rotas
  * {@code /aluno/contratos*} passam nas duas (D21, senão o aluno não consegue assinar) e as rotas de envio da fila offline só na do
- * contrato (D19). As duas consultam o banco a cada chamada e, se a consulta falhar, o erro sobe como 5xx: nunca libera. Só passa
+ * contrato (D19). Todas consultam o banco a cada chamada e, se a consulta falhar, o erro sobe como 5xx: nunca libera. Só passa
  * sem consulta quem não é aluno (treinador, rota pública): não há o que travar.
  *
  * <p>Pausa por atraso ({@code aluno.acesso_desativado_motivo = 'ATRASO'}, V104; Fase 2, decisão manual do treinador): o aluno
@@ -30,6 +32,8 @@ public class AcessoPausadoInterceptor implements HandlerInterceptor {
 
     public static final String CODIGO = "ACESSO_PAUSADO_POR_ATRASO";
     public static final String CODIGO_CONTRATO = "CONTRATO_PENDENTE";
+    public static final String CODIGO_ENCERRADO = "ACESSO_ENCERRADO";
+    private static final String MENSAGEM_ENCERRADO = "Seu período de acesso terminou. Fale com o seu treinador.";
     private static final String MENSAGEM = "Seu acesso está pausado por atraso. Regularize o pagamento para continuar.";
     private static final String MENSAGEM_CONTRATO = "Você tem um contrato pendente de assinatura. Assine para continuar.";
     private static final String UUID_REGEX = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
@@ -43,9 +47,12 @@ public class AcessoPausadoInterceptor implements HandlerInterceptor {
     private final AlunoRepository alunos;
     private final TravaPorContrato trava;
 
-    public AcessoPausadoInterceptor(AlunoRepository alunos, TravaPorContrato trava) {
+    private final PoliticaDeAcesso politica;
+
+    public AcessoPausadoInterceptor(AlunoRepository alunos, TravaPorContrato trava, PoliticaDeAcesso politica) {
         this.alunos = alunos;
         this.trava = trava;
+        this.politica = politica;
     }
 
     @Override
@@ -72,6 +79,9 @@ public class AcessoPausadoInterceptor implements HandlerInterceptor {
         if (alunos.existsByIdAndAcessoDesativadoMotivo(eu.alunoId(), MotivoDoAcessoDesativado.ATRASO)) {
             throw new ForbiddenException(MENSAGEM, CODIGO);
         }
+        if (politica.encerrado(eu.consultoriaId(), eu.alunoId())) {
+            throw new ForbiddenException(MENSAGEM_ENCERRADO, CODIGO_ENCERRADO);
+        }
         return true;
     }
 
@@ -89,12 +99,13 @@ public class AcessoPausadoInterceptor implements HandlerInterceptor {
         return doAtraso(metodo, caminho) || rotaDoContrato(metodo, caminho);
     }
 
-    /** Lista fechada do contrato vencido: a do ATRASO mais as quatro rotas de envio da fila offline, só POST (D19). */
+    /** Lista fechada do contrato vencido: a do ATRASO mais as cinco rotas de envio da fila offline, só POST (D19). */
     static boolean permitidoComContratoVencido(String metodo, String caminho) {
         return permitido(metodo, caminho) || ("POST".equals(metodo) && ("/aluno/execucoes/lote".equals(caminho)
                 || "/aluno/mobilidade/registros".equals(caminho)
                 || "/aluno/agua".equals(caminho)
-                || "/aluno/sessoes-concluidas".equals(caminho)));
+                || "/aluno/sessoes-concluidas".equals(caminho)
+                || "/aluno/aparelhos".equals(caminho)));
     }
 
     private static boolean rotaDoContrato(String metodo, String caminho) {

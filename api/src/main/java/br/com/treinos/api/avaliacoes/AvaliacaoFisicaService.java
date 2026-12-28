@@ -16,6 +16,7 @@ import br.com.treinos.api.web.NaoEncontradoException;
 import br.com.treinos.api.web.ValidacaoException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -71,6 +72,38 @@ public class AvaliacaoFisicaService {
         AvaliacaoFisica a = new AvaliacaoFisica(alunoId, usuarioId);
         a.preencher(valida.data(), valida.medidas(), valida.observacao(), usuarioId);
         return resposta(gravar(a));
+    }
+
+    /** Uma avaliação lida de um documento; {@code medidas} pelas chaves de {@link AvaliacaoFisicaDtos.Medidas}. */
+    public record Importada(LocalDate data, Map<String, BigDecimal> medidas, String observacao) {
+        @Override
+        public String toString() {
+            return "Importada";
+        }
+    }
+
+    /**
+     * Avaliações da importação assistida, na transação de quem chama. Sem data, fora das regras ou em data já usada não
+     * entra: nada é completado nem sobrescrito. Devolve quantas entraram.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public int importar(UUID alunoId, List<Importada> lista, UUID usuarioId) {
+        exigirAlunoParaGravar(alunoId);
+        int gravadas = 0;
+        for (Importada i : lista) {
+            var pedido = new AvaliacaoRequest(i.data(), AvaliacaoFisicaDtos.Medidas.de(i.medidas()), i.observacao(), null);
+            if (!ValidacaoDaAvaliacao.problemas(pedido, LocalDate.now(Fuso.BRASILIA)).isEmpty()
+                    || avaliacoes.existsByAlunoIdAndData(alunoId, i.data())) {
+                continue;
+            }
+            var valida = ValidacaoDaAvaliacao.normalizar(pedido);
+            AvaliacaoFisica a = new AvaliacaoFisica(alunoId, usuarioId);
+            a.preencher(valida.data(), valida.medidas(), valida.observacao(), usuarioId);
+            auditoria.registrarEvento("AVALIACAO_FISICA_REGISTRADA", "AVALIACAO_FISICA", gravar(a).getId(),
+                    "Registrou uma avaliação física.");
+            gravadas++;
+        }
+        return gravadas;
     }
 
     @Transactional

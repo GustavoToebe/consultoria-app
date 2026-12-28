@@ -1,6 +1,7 @@
 package br.com.treinos.api.comunidade;
 
 import br.com.plataforma.comum.web.BadRequestException;
+import br.com.treinos.api.fotos.JpegSemMetadados;
 
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
@@ -32,9 +33,6 @@ final class JpegDoMural {
      */
     static final Semaphore REDUZINDO = new Semaphore(Math.clamp(Runtime.getRuntime().availableProcessors() - 1, 1, 2), true);
     private static final int ESPERA_EM_SEGUNDOS = 2;
-
-    /** Cada varredura obriga o decodificador a passar pela imagem toda; o progressivo comum tem umas 10. */
-    private static final int VARREDURAS_MAXIMAS = 30;
 
     record Medida(Integer largura, Integer altura) {
     }
@@ -72,7 +70,8 @@ final class JpegDoMural {
      */
     static byte[] reduzir(byte[] jpeg, int largura) {
         Integer original = medida(jpeg).largura();
-        if (original == null || original <= largura || varreduras(jpeg) > VARREDURAS_MAXIMAS || !pegarVaga()) {
+        if (original == null || original <= largura || JpegSemMetadados.varreduras(jpeg) > JpegSemMetadados.VARREDURAS_MAXIMAS
+                || !pegarVaga()) {
             return jpeg;
         }
         try {
@@ -100,17 +99,6 @@ final class JpegDoMural {
         } finally {
             REDUZINDO.release();
         }
-    }
-
-    /** Marcadores SOS (FF DA). Nos dados de varredura o FF vem sempre seguido de 00 ou de reinício, então não se confunde. */
-    private static int varreduras(byte[] jpeg) {
-        int total = 0;
-        for (int i = 0; i + 1 < jpeg.length; i++) {
-            if (jpeg[i] == (byte) 0xFF && jpeg[i + 1] == (byte) 0xDA) {
-                total++;
-            }
-        }
-        return total;
     }
 
     private static boolean pegarVaga() {

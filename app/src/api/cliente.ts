@@ -16,6 +16,7 @@ import {
 } from '@plataforma/web';
 
 import { ehAcessoPausado } from '../dominio/acessoPausado';
+import { ehAcessoEncerrado } from '../dominio/acessoEncerrado';
 import { ehContratoPendente } from '../dominio/travaDoContrato';
 import { ehCicloDesligado } from '../dominio/cicloDesligado';
 import { ehLojaDesligada } from '../dominio/lojaDesligada';
@@ -134,6 +135,7 @@ let aoVitrineDesligadaSessao: (() => void) | null = null;
 let aoLojaDesligadaSessao: (() => void) | null = null;
 let aoMarketplaceDesligadoSessao: (() => void) | null = null;
 let aoAcessoPausadoSessao: (() => void) | null = null;
+let aoAcessoEncerradoSessao: (() => void) | null = null;
 let aoContratoPendenteSessao: (() => void) | null = null;
 let aoTesteEncerradoSessao: ((atraso: boolean) => void) | null = null;
 /** O 403 `ACESSO_BLOQUEADO` da última renovação recusada (consultoria bloqueada), para a entrada dizer o porquê; some ao abrir sessão. */
@@ -244,6 +246,11 @@ export function aoMarketplaceDesligado(callback: (() => void) | null) {
  */
 export function aoAcessoPausado(callback: (() => void) | null) {
   aoAcessoPausadoSessao = callback;
+}
+
+/** O SessaoProvider é avisado quando uma rota do aluno responde 403 `ACESSO_ENCERRADO` (teste ou liberação terminou). */
+export function aoAcessoEncerrado(callback: (() => void) | null) {
+  aoAcessoEncerradoSessao = callback;
 }
 
 /**
@@ -418,7 +425,7 @@ export async function requisicao<T>(caminho: string, opcoes: Opcoes = {}): Promi
       renovar: async () => !semRenovacao && (await renovarSessao()) !== null,
       aoEncerrar: () => aoEncerrarSessao?.(),
     });
-    return await tratar<T>(resposta, opcoes);
+    return await tratar<T>(resposta, opcoes, caminho);
   } catch (erro) {
     if (ehCicloDesligado(erro)) {
       aoCicloDesligadoSessao?.();
@@ -437,6 +444,9 @@ export async function requisicao<T>(caminho: string, opcoes: Opcoes = {}): Promi
     }
     if (ehAcessoPausado(erro)) {
       aoAcessoPausadoSessao?.();
+    }
+    if (ehAcessoEncerrado(erro)) {
+      aoAcessoEncerradoSessao?.();
     }
     if (ehContratoPendente(erro)) {
       aoContratoPendenteSessao?.();
@@ -829,7 +839,23 @@ async function enviarUmaVez(caminho: string, opcoes: Opcoes, body: BodyInit | un
 /** "Sem conexão" que veio do prazo do próprio cliente (o pedido pode estar sendo processado): não repete. */
 const porPrazoEsgotado = new WeakSet<object>();
 
-async function tratar<T>(resposta: Response, opcoes: Opcoes = {}): Promise<T> {
+/** O laudo (anexar arquivo e ler): o único envio acima de 1 MB, aqui como no proxy e no `LimiteDeUploadFilter`. */
+const ENVIO_DE_LAUDO = /\/exames\/([^/]+\/arquivos|leituras)$/;
+
+/**
+ * 413 sem o limite no texto: o proxy responde sem corpo JSON e a API diz só `CORPO_EXCEDIDO`. Os dois viram o mesmo erro, com o
+ * limite da rota; 413 com código próprio (`EXAME_ARQUIVO_GRANDE`) já explica e fica como veio.
+ */
+function corpoDoEnvioGrande(corpo: unknown, caminho: string, comArquivo: boolean): unknown {
+  const { codigo } = corpoDoErro(corpo, 413);
+  if (codigo && codigo !== 'CORPO_EXCEDIDO') return corpo;
+  const message = ENVIO_DE_LAUDO.test(caminho)
+    ? 'O arquivo é grande demais. O limite é de 10 MB por arquivo e 20 MB somados na leitura do laudo.'
+    : `${comArquivo ? 'O arquivo é grande demais' : 'O conteúdo é grande demais para enviar'}. O limite é de 1 MB.`;
+  return { codigo: 'CORPO_EXCEDIDO', message };
+}
+
+async function tratar<T>(resposta: Response, opcoes: Opcoes = {}, caminho = ''): Promise<T> {
   if (resposta.ok) {
     if (resposta.status === 204) {
       return undefined as T;
@@ -841,8 +867,10 @@ async function tratar<T>(resposta: Response, opcoes: Opcoes = {}): Promise<T> {
     return (tipo.includes('application/json') ? await resposta.json() : await resposta.text()) as T;
   }
   const espera = resposta.headers.get('Retry-After');
-  const corpo = await lerCorpo(resposta);
-  const erro = erroApiDaResposta(resposta.status, resposta.status === 429 ? corpoComEspera(corpo, espera) : corpo);
+  let corpo = await lerCorpo(resposta);
+  if (resposta.status === 429) corpo = corpoComEspera(corpo, espera);
+  if (resposta.status === 413) corpo = corpoDoEnvioGrande(corpo, caminho, opcoes.corpoBruto !== undefined);
+  const erro = erroApiDaResposta(resposta.status, corpo);
   if (espera) retryAfterDosErros.set(erro, espera);
   throw erro;
 }

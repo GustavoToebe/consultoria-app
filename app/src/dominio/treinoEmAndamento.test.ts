@@ -137,4 +137,8 @@ describe('exercício para voltar ao treino sem o atual na memória', () => {
     // Tudo feito depois do último marcado: volta à série esquecida.
     expect(exercicioParaVoltar(quatro, (s) => s !== 'a2')).toBe('e1');
   });
+  it('aquecimento e feeder em branco não seguram o aluno no exercício (23/12)', () => {
+    // s1 é guia em branco: com s2 feita, o e1 terminou.
+    expect(exercicioParaVoltar(sessao, (s) => s === 's2', (s) => s.uid === 's1')).toBe('e2');
+  });
 });

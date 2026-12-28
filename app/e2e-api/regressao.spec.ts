@@ -58,7 +58,7 @@ test('treinador entra e passa pelas telas principais', async ({ page, request })
     await page.locator(`a[href="/treinador/${caminho}"]`).first().click();
     await expect(titulo(page, nome)).toBeVisible();
   }
-  await page.waitForLoadState('networkidle');
+  await api.esperar();
   api.conferir();
 });
 

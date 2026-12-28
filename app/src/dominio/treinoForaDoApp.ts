@@ -1,7 +1,7 @@
 import type { Sessao } from '../api/tipos';
 import { contraste } from '../tema/tokens';
 import { AJUSTE_DO_DESCANSO_SEGUNDOS } from './descanso';
-import { exercicioParaVoltar } from './treinoEmAndamento';
+import { exercicioParaVoltar, type SerieOpcional } from './treinoEmAndamento';
 
 /**
  * Treino em andamento fora do app (04/12; `docs/planos/treino-fora-do-app.md` e, desde 08/12,
@@ -122,11 +122,11 @@ export interface SerieEmFoco {
  * Sem a tela do exercício aberta (app reaberto): a primeira série por fazer do exercício em que o aluno parou
  * (`exercicioParaVoltar`, o mesmo da barra), sem carga. `null` com tudo feito.
  */
-export function serieEmFocoDeReserva(sessao: Pick<Sessao, 'uid' | 'exercicios'>, data: string, feita: (serieUid: string) => boolean): SerieEmFoco | null {
-  const uid = exercicioParaVoltar(sessao, feita);
-  const exercicio = sessao.exercicios.find((e) => e.uid === uid && e.series.some((s) => !feita(s.uid)));
-  if (!exercicio) return null;
-  const indice = exercicio.series.findIndex((s) => !feita(s.uid));
+export function serieEmFocoDeReserva(sessao: Pick<Sessao, 'uid' | 'exercicios'>, data: string, feita: (serieUid: string) => boolean, opcional: SerieOpcional = () => false): SerieEmFoco | null {
+  const uid = exercicioParaVoltar(sessao, feita, opcional);
+  const exercicio = sessao.exercicios.find((e) => e.uid === uid);
+  const indice = exercicio ? exercicio.series.findIndex((s) => !feita(s.uid) && !opcional(s, exercicio)) : -1;
+  if (!exercicio || indice === -1) return null;
   return {
     sessaoUid: sessao.uid, data, exercicioUid: exercicio.uid, exercicioNome: exercicio.nome,
     serieNumero: indice + 1, totalDeSeries: exercicio.series.length, carga: null, repeticoes: null,

@@ -374,9 +374,9 @@ class SessaoMidiaIntegrationTest extends AbstractIntegrationTest {
         assertThat(iniciado.path("cabecalhos").path("Content-Type").asString()).isEqualTo("video/mp4");
         // A URL de envio vale 5 min (depois do OK o servidor não confere o conteúdo de novo).
         assertThat(java.time.Instant.parse(iniciado.path("expiraEm").asString()))
-                .isBefore(java.time.Instant.now().plus(SessaoMidiaService.VALIDADE_DO_ENVIO).plusSeconds(5))
+                .isBefore(java.time.Instant.now().plus(VideoCurto.VALIDADE_DO_ENVIO).plusSeconds(5))
                 .isAfter(java.time.Instant.now().plusSeconds(60));
-        assertThat(SessaoMidiaService.VALIDADE_DO_ENVIO).isEqualTo(java.time.Duration.ofMinutes(5));
+        assertThat(VideoCurto.VALIDADE_DO_ENVIO).isEqualTo(java.time.Duration.ofMinutes(5));
         assertThat(situacao(v)).isEqualTo("PENDENTE");
 
         // Pendente não aparece na lista nem tem link.
@@ -425,7 +425,7 @@ class SessaoMidiaIntegrationTest extends AbstractIntegrationTest {
     @Test
     void videoForaDosLimitesEhRecusadoSemLinha() throws Exception {
         UUID v = UUID.randomUUID();
-        int maximo = SessaoMidiaService.VIDEO_BYTES_MAXIMO;
+        int maximo = VideoCurto.BYTES_MAXIMO;
         assertThat(iniciar(a, v, maximo + 1L, "video/mp4", 10, 422).path("codigo").asString()).isEqualTo("MIDIA_INVALIDA");
         assertThat(iniciar(a, v, 0, "video/mp4", 10, 422).path("codigo").asString()).isEqualTo("MIDIA_INVALIDA");
         assertThat(iniciar(a, v, 1000, "video/mp4", 31, 422).path("codigo").asString()).isEqualTo("MIDIA_INVALIDA");
@@ -649,9 +649,9 @@ class SessaoMidiaIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void assinaturaFtypSoNosBytesQuatroASete() {
-        assertThat(SessaoMidiaService.temAssinaturaFtyp(videoDeMentira(64))).isTrue();
-        assertThat(SessaoMidiaService.temAssinaturaFtyp(naoEVideo(64))).isFalse();
-        assertThat(SessaoMidiaService.temAssinaturaFtyp(new byte[0])).isFalse();
-        assertThat(SessaoMidiaService.temAssinaturaFtyp(new byte[] {0, 0, 0, 24, 'f', 't', 'y'})).isFalse();
+        assertThat(VideoCurto.temAssinaturaFtyp(videoDeMentira(64))).isTrue();
+        assertThat(VideoCurto.temAssinaturaFtyp(naoEVideo(64))).isFalse();
+        assertThat(VideoCurto.temAssinaturaFtyp(new byte[0])).isFalse();
+        assertThat(VideoCurto.temAssinaturaFtyp(new byte[] {0, 0, 0, 24, 'f', 't', 'y'})).isFalse();
     }
 }

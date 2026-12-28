@@ -52,6 +52,8 @@ public record EuResponse(UsuarioResumo usuario, MarcaPublica marca, AlunoResumo 
                          String totaisContam,
                          /* Só para o aluno, sempre presente: pode trocar o exercício do dia por qualquer um da biblioteca da consultoria (V131); o app guarda com o perfil. */
                          Boolean alunoTrocaLivre,
+                         /* Só para o aluno, sempre presente: a consultoria ligou "Alunos anotam aquecimento e feeder" (V238); o app guarda com o perfil e usa offline. */
+                         Boolean alunosAnotamAquecimento,
                          /* Só para o treinador: o modo do editor de treino que ele escolheu ({@code SIMPLES} ou {@code AVANCADO}, V137); some quando nunca escolheu (segue o padrão de {@code GET /consultoria}). */
                          String modoDoEditor,
                          /* Há senha definida; o aluno que entra só com o código do e-mail ainda não tem (a Conta oferece "Criar senha" em vez de "Trocar senha"). */
@@ -88,7 +90,10 @@ public record EuResponse(UsuarioResumo usuario, MarcaPublica marca, AlunoResumo 
      * as outras rotas dão 403 {@code ACESSO_PAUSADO_POR_ATRASO}); nulo = acesso normal. O MANUAL não chega aqui (sem login).
      * {@code contratoPendenteVencido}: há contrato pendente do aluno com o prazo vencido (as outras rotas dão 403
      * {@code CONTRATO_PENDENTE}; o app mostra a tela de assinatura); sempre {@code false} com {@code TREINOS_CONTRATOS_HABILITADO} desligado.
+     * {@code acessoAte}/{@code acessoOrigem} ({@code TESTE}|{@code LIBERACAO}): o prazo de acesso que vale ({@code PoliticaDeAcesso});
+     * último dia inclusivo no dia de Brasília; depois dele as outras rotas dão 403 {@code ACESSO_ENCERRADO}. Nulos = sem prazo.
      */
-    public record AlunoResumo(UUID id, String nome, String sexo, String acessoDesativadoMotivo, boolean contratoPendenteVencido) {
+    public record AlunoResumo(UUID id, String nome, String sexo, String acessoDesativadoMotivo, boolean contratoPendenteVencido,
+                              java.time.LocalDate acessoAte, String acessoOrigem) {
     }
 }

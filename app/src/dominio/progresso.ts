@@ -58,8 +58,8 @@ export function linhasDaTabela(pontos: ProgressoPonto[], limite: number | null):
 export const SEM_POSICAO = 'Sem posição informada';
 
 /**
- * Cargas de posições diferentes do seletor de resistência não se comparam: com mais de uma nos registros, resumo, gráfico
- * e tabela mostram uma por vez (começa na do registro mais recente). `opcoes` vazio = nada a escolher, tudo como está.
+ * Cargas de aparelhos ou posições diferentes do seletor não se comparam (`perfilId` é o grupo, `grupoDaMontagem`): com mais
+ * de um nos registros, resumo, gráfico e tabela mostram um por vez (começa na do registro mais recente). `opcoes` vazio = nada a escolher, tudo como está.
  */
 export function progressoDaPosicao(pontos: ProgressoPonto[], escolhida: string | null) {
   const chave = (p: ProgressoPonto) => p.perfilId ?? '';

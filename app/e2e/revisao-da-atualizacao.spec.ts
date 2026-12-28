@@ -1123,6 +1123,28 @@ for (const [largura, altura] of [[1024, 768], [1099, 800]]) {
   });
 }
 
+// 24/12 (Gustavo): na tela alta o cartão do feedback vai até a base (a da janela ou a do conteúdo ao lado, a que vier antes).
+test('janela alta: o cartão do feedback vai até a base e continua inteiro ao rolar; em 2560×1080, a altura do conteúdo', async ({ page }) => {
+  const { naoTratadas, errosDaPagina } = await abrir(page, 3440, 1440);
+  await naAbaDaPrescricao(page);
+  await expect(prescrito(page).getByText('Supino reto', { exact: true })).toBeVisible();
+  const base = async (alvo: ReturnType<typeof apoio>) => { const a = (await caixaParada(alvo))!; return a.y + a.height; };
+  // O conteúdo acaba antes da janela: as duas colunas terminam juntas.
+  await expect.poll(async () => Math.abs(await base(apoio(page)) - await base(prescrito(page)))).toBeLessThanOrEqual(1);
+  expect((await caixaParada(apoio(page)))!.height).toBeGreaterThan(600);
+  // Janela mais estreita, conteúdo mais comprido: o cartão nunca passa da base da janela, com os botões à vista também no fim da rolagem.
+  await page.setViewportSize({ width: 1280, height: 1200 });
+  await expect.poll(async () => Math.abs(await base(apoio(page)) - Math.min(1200 - 16, await base(prescrito(page))))).toBeLessThanOrEqual(1);
+  const enviar = page.getByRole('button', { name: 'Enviar feedback', exact: true });
+  await expect(enviar).toBeInViewport({ ratio: 1 });
+  await prescrito(page).getByTestId('dias-de-folga').scrollIntoViewIfNeeded();
+  await expect(enviar).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 2560, height: 1080 });
+  await expect.poll(async () => (await caixaParada(apoio(page)))!.height).toBeLessThan(500);
+  expect(naoTratadas).toEqual([]);
+  expect(errosDaPagina).toEqual([]);
+});
+
 test('1366×650: nenhum bloco rola por dentro e nada fica cortado (Respostas, Prescrição, Evolução)', async ({ page }) => {
   const { naoTratadas, errosDaPagina } = await abrir(page, 1366, 650);
   // O feedback inteiro cabe na janela e gruda ao rolar (sem rolagem própria).

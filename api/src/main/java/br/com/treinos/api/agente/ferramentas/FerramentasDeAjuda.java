@@ -75,7 +75,7 @@ class FerramentasDeAjuda implements GrupoDeFerramentas {
             "grana: cobranca financeiro", "mensalidade: cobranca", "boleto: cobranca", "cardapio: dieta", "alimentacao: dieta", "checkin: atualizacao",
             "formulario: questionario", "nps: satisfacao", "pesquisa: satisfacao", "calendario: agenda", "apagar: excluir", "deletar: excluir",
             "remover: excluir", "planilha: importacao", "migrar: importar", "funcionario: equipe membro", "colaborador: equipe membro", "push: notificacao aviso",
-            "notificacao: aviso", "crio: criar");
+            "notificacao: aviso", "crio: criar", "desafio: campeonato");
 
     private static final Map<String, String> RECURSOS = recursos();
 

@@ -1,5 +1,5 @@
 import { arranjoPrincipalComApoio } from './arranjoPrincipalComApoio';
-import { abaDaRevisao, apoioDaRevisao, verAoLadoDisponivel } from './revisaoDaAtualizacao';
+import { abaDaRevisao, alturaMinimaDoFeedback, apoioDaRevisao, verAoLadoDisponivel } from './revisaoDaAtualizacao';
 
 describe('revisão da atualização: medidas', () => {
   it('apoio pela faixa da tela (sem teto na composição: a principal ocupa o resto)', () => {
@@ -8,6 +8,12 @@ describe('revisão da atualização: medidas', () => {
   it('1280 com o menu aberto (área ~970 dentro da folga) já abre lado a lado; 390 empilha', () => {
     expect(arranjoPrincipalComApoio(968, true, apoioDaRevisao('compacta'))).toBe('lado');
     expect(arranjoPrincipalComApoio(358, true, apoioDaRevisao('compacta'))).toBe('empilhado');
+  });
+  it('feedback até a base só na janela alta, sem passar do fim da principal; sem medida, a altura do conteúdo', () => {
+    expect(alturaMinimaDoFeedback(1440, 1180, 2400)).toBe(1180);
+    expect(alturaMinimaDoFeedback(1440, 1180, 700)).toBe(700);
+    expect(alturaMinimaDoFeedback(1440, undefined, 2400)).toBeUndefined();
+    expect(alturaMinimaDoFeedback(1080, 820, 2400)).toBeUndefined();
   });
   it('aba da URL: Evolução só se a pessoa vê algum cartão dela', () => {
     const so = { evolucao: true, prescricao: false, aoLado: false };

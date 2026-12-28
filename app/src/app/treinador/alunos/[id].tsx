@@ -15,6 +15,7 @@ import { CODIGO_CONTRATO_FECHADO_VIGENTE, travaDoInativar } from '../../../domin
 import { espaco, LARGURA_LISTA } from '../../../tema/tokens';
 import { CabecalhoDaFicha } from '../../../treinador/CabecalhoDaFicha';
 import { CartaoAcesso } from '../../../treinador/CartaoAcesso';
+import { CartaoPrazoDeAcesso } from '../../../treinador/CartaoPrazoDeAcesso';
 import { CartaoExames } from '../../../treinador/CartaoExames';
 import { CartaoEvolucaoRespostas } from '../../../treinador/CartaoEvolucaoRespostas';
 import { CartaoFrequencia, useAcompanhamentoDoAluno } from '../../../treinador/CartaoFrequencia';
@@ -267,6 +268,7 @@ export default function FichaAluno() {
       // Bloco próprio (guia de 11/11, pág. 34; compacto desde 23/11): situação, conta vinculada e as formas de dar o acesso.
       case 'acessoAoApp':
         return <View ref={acessoRef} nativeID="acesso-ao-app" onLayout={() => setAcessoMedido((n) => n + 1)} style={esticar ? estilos.esticar : undefined}><CartaoAcesso aluno={a} aoAlterar={definir} esticar={esticar} /></View>;
+      case 'prazoDeAcesso': return <CartaoPrazoDeAcesso aluno={a} />;
       case 'planoContratado':
         return <CartaoPlanoContratado key={geracaoFinanceiro} alunoId={a.id} ativo={a.ativo} anonimizado={a.anonimizado} alunoNome={a.nome} telefoneAluno={a.telefone}
           dataNascimento={a.dataNascimento} alunoAcessoMotivo={a.acessoDesativadoMotivo} aoAlterarAluno={definir} esticar={esticar}

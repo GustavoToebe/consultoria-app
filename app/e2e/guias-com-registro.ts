@@ -1,14 +1,10 @@
-import type { TreinoAtual } from '../src/api/tipos';
+import type { EuResponse } from '../src/api/tipos';
+import type { RespostasApi } from './api-falsa';
 
 /**
- * Desde 16/12 aquecimento e preparação são só guia por padrão (`ehSerieSomenteGuia`): o aluno lê e não registra. Os specs que
- * registram essas séries ligam, no plano fictício, o "Pedir registro de carga e repetições" do tipo (`somenteGuia: false`).
- * Muda o próprio objeto: vale para as rotas falsas já montadas sobre ele.
+ * Aquecimento e feeder nascem só guia: o aluno lê e não registra. Os specs que registram essas séries ligam o padrão da
+ * consultoria ("Alunos anotam aquecimento e feeder", 23/12) no `GET /eu`. A tela segue abrindo na primeira série de trabalho.
  */
-export function pedirRegistroNasGuias(treino: TreinoAtual | null | undefined): void {
-  const metodologia = treino!.conteudo.metodologia!;
-  metodologia.configuracao = {
-    ...metodologia.configuracao,
-    tipos: metodologia.configuracao.tipos.map((t) => (t.papel === 'AQUECIMENTO' || t.papel === 'PREPARACAO' ? { ...t, somenteGuia: false } : t)),
-  };
+export function ligarAnotacaoDoAquecimento(rotas: RespostasApi): void {
+  (rotas['GET /eu'] as { corpo: EuResponse }).corpo.alunosAnotamAquecimento = true;
 }

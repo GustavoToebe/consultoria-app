@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { cancelAnimation, FadeInDown, ReduceMotion, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 
 import type { ExercicioPlano } from '../../api/tipos';
+import { contagemDoExercicio, exercicioConcluido } from '../../dominio/semana';
 import { duracaoFalada, textoDaDuracaoAoVivo } from '../../dominio/treinoAoVivo';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes } from '../../tema/tokens';
@@ -46,7 +47,9 @@ function Barra({ contexto, andamento }: { contexto: ValorDoTreinoEmAndamento; an
   const exercicios = dia.sessao?.exercicios ?? andamento.sessao.exercicios;
   const atual = exercicioDaBarra(exercicios, contexto.exercicioAtual(andamento.sessao.uid, andamento.data), dia);
   const doDia = atual ? dia.diaDe(atual) : null;
-  const detalhe = doDia ? `${doDia.nome} · ${dia.feitas(doDia)} de ${doDia.series.length} ${doDia.series.length === 1 ? 'série' : 'séries'}` : andamento.sessao.nome;
+  // A mesma conta da tela do exercício: aquecimento e feeder não entram no "x de y séries".
+  const contagem = doDia ? contagemDoExercicio(doDia, dia.estaFeita, dia.config.metodologia) : null;
+  const detalhe = !doDia ? andamento.sessao.nome : contagem?.total ? `${doDia.nome} · ${contagem.feitas} de ${contagem.total} ${contagem.total === 1 ? 'série' : 'séries'}` : doDia.nome;
   const router = useRouter();
   // Treino de ontem esquecido aberto: a acao direta leva a tela de salvar daquele dia.
   const deOntem = andamento.data < dia.hoje;
@@ -79,8 +82,8 @@ function Barra({ contexto, andamento }: { contexto: ValorDoTreinoEmAndamento; an
 }
 
 /** O exercício em que o aluno estava; sem ele (app reaberto), o primeiro com série por fazer, senão o primeiro. */
-function exercicioDaBarra(exercicios: readonly ExercicioPlano[], atualUid: string | null, dia: { diaDe: (e: ExercicioPlano) => ExercicioPlano; feitas: (e: ExercicioPlano) => number }) {
-  return exercicios.find((e) => e.uid === atualUid) ?? exercicios.find((e) => dia.feitas(dia.diaDe(e)) < e.series.length) ?? exercicios[0] ?? null;
+function exercicioDaBarra(exercicios: readonly ExercicioPlano[], atualUid: string | null, dia: Pick<ReturnType<typeof useSessaoDoDia>, 'diaDe' | 'estaFeita' | 'config'>) {
+  return exercicios.find((e) => e.uid === atualUid) ?? exercicios.find((e) => !exercicioConcluido(dia.diaDe(e), dia.estaFeita, dia.config.metodologia)) ?? exercicios[0] ?? null;
 }
 
 /** O relógio de 1 s mora aqui: só este texto redesenha. O leitor de tela ouve minutos, sem anúncio a cada segundo. */

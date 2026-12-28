@@ -6,7 +6,7 @@ import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
 
 import type { Configuracao, Sessao } from '../api/tipos';
 import { contagemDeSeries, podeConcluirEm } from '../dominio/conclusaoDoTreino';
-import { conclusaoLiberada, MOTIVO_SEM_SERIES } from '../dominio/conclusaoComSeries';
+import { conclusaoLiberada, motivoSemSeries } from '../dominio/conclusaoComSeries';
 import { disponivelAPartirDe, resumoDaConclusao } from '../dominio/conclusaoNaTela';
 import { rotuloDoConcluir } from '../dominio/destaqueDaConclusao';
 import { useAluno } from '../offline/AlunoProvider';
@@ -146,7 +146,7 @@ function ConcluirDoAluno({ versaoId, sessao, data, hoje, metodologia, feita, tip
     </Animated.View>
   ) : (
     // D1 (21/12): sem série marcada não conclui (a sessão só-guia, sim); o motivo fica sob o botão.
-    <Botao rotulo={rotulo} tipo={tipo === 'primario' ? 'acaoCheia' : tipo} cheio={cheio} Icone={CheckCheck} desabilitado={!liberado} motivo={MOTIVO_SEM_SERIES}
+    <Botao rotulo={rotulo} tipo={tipo === 'primario' ? 'acaoCheia' : tipo} cheio={cheio} Icone={CheckCheck} desabilitado={!liberado} motivo={motivoSemSeries(sessao, feita)}
       aoTocar={() => router.push(caminhoDoSalvar(sessao.uid, data))} />
   );
 

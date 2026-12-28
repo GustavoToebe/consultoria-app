@@ -19,7 +19,10 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
 
-/** Preferências que o assistente lembra, por consultoria: quem edita treino, dieta ou a marca as gerencia. */
+/**
+ * Preferências do assistente, por consultoria: quem edita treino, dieta ou a marca as vê; gravar, mudar e apagar
+ * exige {@code MARCA_ALTERAR} e {@code AGENTE_USAR}. Só a tela grava.
+ */
 @RestController
 @ExigeAgente
 public class AgentePreferenciasController {
@@ -29,6 +32,7 @@ public class AgentePreferenciasController {
 
     private static final String PERMISSAO = "hasAuthority('PERM_TREINO_ALTERAR') or hasAuthority('PERM_DIETA_ALTERAR') "
             + "or hasAuthority('PERM_MARCA_ALTERAR')";
+    private static final String GRAVAR = "hasAuthority('PERM_MARCA_ALTERAR') and hasAuthority('PERM_AGENTE_USAR')";
 
     private final MemoriaDoAgente memoria;
 
@@ -42,19 +46,19 @@ public class AgentePreferenciasController {
         return memoria.preferencias();
     }
 
-    @PreAuthorize(PERMISSAO)
+    @PreAuthorize(GRAVAR)
     @PostMapping("/agente/preferencias")
     public MemoriaDoAgente.Preferencia criar(@AuthenticationPrincipal UsuarioAutenticado eu, @RequestBody @Valid PreferenciaRequest corpo) {
         return memoria.guardar(corpo.categoria(), corpo.texto(), eu.usuarioId());
     }
 
-    @PreAuthorize(PERMISSAO)
+    @PreAuthorize(GRAVAR)
     @PutMapping("/agente/preferencias/{id}")
     public MemoriaDoAgente.Preferencia alterar(@PathVariable UUID id, @RequestBody @Valid PreferenciaRequest corpo) {
         return memoria.alterar(id, corpo.categoria(), corpo.texto());
     }
 
-    @PreAuthorize(PERMISSAO)
+    @PreAuthorize(GRAVAR)
     @DeleteMapping("/agente/preferencias/{id}")
     public ResponseEntity<Void> apagar(@PathVariable UUID id) {
         memoria.apagar(id);

@@ -1,4 +1,4 @@
-import { FileImage, FileSpreadsheet, FileText, FileType, MessageSquareText, Sheet, type LucideIcon } from 'lucide-react-native';
+import { Eye, FileImage, FileSpreadsheet, FileText, FileType, MessageSquareText, RefreshCw, RotateCw, Sheet, Trash2, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
@@ -7,6 +7,7 @@ import type { ArquivoResumo } from '../../servicos/importacaoAssistida';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes, RAIO, type ChaveDeIdentificacao } from '../../tema/tokens';
 import { DicaDeTexto } from '../../ui/DicaDeTexto';
+import { IconeBotao } from '../../ui/IconeBotao';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 
@@ -14,6 +15,7 @@ import { Texto } from '../../ui/Texto';
 const MINIMO_DO_CARTAO = 260;
 const MAXIMO_POR_LINHA = 4;
 const VAO = espaco(1);
+const ESPERA = 'Aguarde a ação em andamento terminar.';
 
 /** Ícone e cor de identificação do tipo do arquivo (no lugar do "PDF" solto); o texto colado fica neutro. */
 const TIPOS: Record<string, { Icone: LucideIcon; cor?: ChaveDeIdentificacao; nome: string }> = {
@@ -50,10 +52,19 @@ export function ChipsDosArquivos({ chips, rotulo }: { chips: readonly ChipDoArqu
 /**
  * Os arquivos e textos da sessão em cartões compactos (15/12), numa grade de 1 a 4 colunas: o ícone colorido do tipo,
  * o nome numa linha (reticências; o nome inteiro na dica do navegador e no leitor de tela) e os chips das páginas e de
- * como foi lido (`chipsDoArquivo`). O arquivo não lido tem a borda vermelha e a mensagem de sempre. Não há ação por
- * arquivo na API (remover ou ver só um arquivo), então o cartão não tem o "⋯".
+ * como foi lido (`chipsDoArquivo`). O arquivo não lido tem a borda vermelha e a mensagem de sempre. Com `acoes` (3A),
+ * cada página se resolve sozinha: ver, girar (imagem), trocar e excluir, sem refazer as outras.
  */
-export function ArquivosDaImportacao({ arquivos }: { arquivos: readonly ArquivoResumo[] }) {
+export function ArquivosDaImportacao({ arquivos, acoes }: {
+  arquivos: readonly ArquivoResumo[];
+  acoes?: {
+    ocupado: boolean;
+    aoVer: (a: ArquivoResumo) => void;
+    aoGirar: (a: ArquivoResumo) => void;
+    aoTrocar: (a: ArquivoResumo) => void;
+    aoExcluir: (a: ArquivoResumo) => void;
+  };
+}) {
   const { cores, identificacao } = useTema();
   const [largura, setLargura] = useState(0);
   const colunas = colunasDosArquivos(arquivos.length, largura);
@@ -85,6 +96,16 @@ export function ArquivosDaImportacao({ arquivos }: { arquivos: readonly ArquivoR
                   </View>
                   <ChipsDosArquivos chips={chipsDoArquivo(arq)} rotulo={`Leitura de ${arq.nomeOriginal}`} />
                   {erro ? <Texto variante="pequeno" cor={cores.perigo}>{motivoDoErroDoArquivo(arq.erroCodigo!)}</Texto> : null}
+                  {acoes ? (
+                    <View style={estilos.acoes}>
+                      <IconeBotao Icone={Eye} rotulo={`Ver ${arq.nomeOriginal}`} desabilitado={acoes.ocupado} motivo={ESPERA} aoTocar={() => acoes.aoVer(arq)} />
+                      {arq.formato === 'JPG' || arq.formato === 'PNG' ? (
+                        <IconeBotao Icone={RotateCw} rotulo={`Girar ${arq.nomeOriginal}`} desabilitado={acoes.ocupado} motivo={ESPERA} aoTocar={() => acoes.aoGirar(arq)} />
+                      ) : null}
+                      <IconeBotao Icone={RefreshCw} rotulo={`Trocar ${arq.nomeOriginal}`} desabilitado={acoes.ocupado} motivo={ESPERA} aoTocar={() => acoes.aoTrocar(arq)} />
+                      <IconeBotao Icone={Trash2} rotulo={`Excluir ${arq.nomeOriginal}`} desabilitado={acoes.ocupado} motivo={ESPERA} aoTocar={() => acoes.aoExcluir(arq)} />
+                    </View>
+                  ) : null}
                 </View>
               </View>
             );
@@ -104,4 +125,5 @@ const estilos = StyleSheet.create({
   nome: { fontFamily: fontes.semi },
   chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(0.75) },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  acoes: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(0.5) },
 });

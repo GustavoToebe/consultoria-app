@@ -5,8 +5,13 @@ import br.com.treinos.api.ApiDeTeste;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -17,6 +22,8 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
 /**
  * Trava "vê e edita só os próprios alunos" (V126, R1128-C38) e o perfil típico de Treinador da equipe (R1128). Dados fictícios.
@@ -35,6 +42,7 @@ class SoAlunosPropriosIntegrationTest extends AbstractIntegrationTest {
     @Autowired private MockMvc mvc;
     @Autowired private JsonMapper json;
     @Autowired private org.springframework.jdbc.core.JdbcTemplate banco;
+    @Autowired @Qualifier("requestMappingHandlerMapping") private RequestMappingHandlerMapping mapeamento;
     private ApiDeTeste api;
     private JsonNode admin;
 
@@ -111,6 +119,45 @@ class SoAlunosPropriosIntegrationTest extends AbstractIntegrationTest {
         // O administrador continua vendo os dois.
         assertThat(api.get("/alunos?situacao=TODOS", admin, 200).path("total").asLong()).isEqualTo(2);
         api.get("/planos-treino/" + planoId, admin, 200);
+    }
+
+    /** A importação assistida casa, sugere e sobrescreve aluno de qualquer carteira: com a trava, nenhuma rota dela abre (D7). */
+    @Test
+    void comATravaNenhumaRotaDaImportacaoAssistidaAbre() throws Exception {
+        var travado = membro(perfil("Treinador travado", TREINADOR, true));
+        alunoDe(travado, "Aluno Próprio Fictício");
+        UUID outro = alunoDe(admin, "Aluno Alheio Fictício");
+        String sessao = api.post("/importacoes/assistidas/sessoes", admin, Map.of(), 200).path("id").asString();
+        var antes = retratoDaImportacao(outro);
+
+        var rotas = mapeamento.getHandlerMethods().keySet().stream()
+                .filter(i -> i.getPatternValues().stream().anyMatch(p -> p.startsWith("/importacoes/assistidas")))
+                .toList();
+        assertThat(rotas).hasSizeGreaterThanOrEqualTo(16);
+        for (var rota : rotas) {
+            String caminho = rota.getPatternValues().iterator().next().replace("{id}", sessao)
+                    .replaceAll("\\{[^}]+}", UUID.randomUUID().toString());
+            var metodo = rota.getMethodsCondition().getMethods().iterator().next().asHttpMethod();
+            var pedido = rota.getConsumesCondition().getConsumableMediaTypes().contains(MediaType.MULTIPART_FORM_DATA)
+                    ? multipart(caminho).file(new MockMultipartFile("arquivo", "a.txt", "text/plain", "x".getBytes(java.nio.charset.StandardCharsets.UTF_8)))
+                    : request(metodo, caminho).contentType(MediaType.APPLICATION_JSON)
+                            .content(json.writeValueAsString(Map.of("revisaoEsperada", 0, "grupos",
+                                    List.of(Map.of("alunoExistenteId", outro)))));
+            var resposta = mvc.perform(pedido.header("X-Treinos-Cliente", "nativo")
+                    .header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(travado))).andReturn().getResponse();
+            assertThat(resposta.getStatus()).as("%s %s", metodo, caminho).isEqualTo(403);
+            assertThat(resposta.getContentAsString()).contains("PERMISSAO_NEGADA")
+                    .doesNotContain(outro.toString(), "Alheio");
+        }
+        assertThat(retratoDaImportacao(outro)).isEqualTo(antes);
+    }
+
+    /** Tudo o que a importação grava, só da consultoria deste aluno (o Postgres é de todos os testes). */
+    private List<String> retratoDaImportacao(UUID aluno) {
+        return List.of("aluno", "importacao_sessao", "importacao_arquivo", "importacao_apelido_consultoria").stream()
+                .flatMap(tabela -> banco.queryForList("select to_jsonb(t)::text from " + tabela + " t where consultoria_id ="
+                        + " (select consultoria_id from aluno where id = ?) order by id", String.class, aluno).stream())
+                .toList();
     }
 
     @Test

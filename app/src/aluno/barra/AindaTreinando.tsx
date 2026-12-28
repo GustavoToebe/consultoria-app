@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { algumaSerieMarcada } from '../../dominio/conclusaoComSeries';
+import { conclusaoLiberada } from '../../dominio/conclusaoComSeries';
 import { contagemDeSeries, DURACAO_MAXIMA_SEGUNDOS, DURACAO_MINIMA_SEGUNDOS, sugestaoDoResultado } from '../../dominio/conclusaoDoTreino';
 import { CONFIGURACAO_PADRAO } from '../../dominio/metodologiaPadrao';
 import { duracaoAteUltimaSerie, treinoEsquecido } from '../../dominio/treinoEmAndamento';
@@ -44,12 +44,12 @@ export function AindaTreinando() {
 
   const fechar = () => setRespondida(chave);
   const duracao = duracaoAteUltimaSerie(andamento);
+  const metodologia = pacote?.pacote.treino?.conteudo.metodologia?.configuracao ?? CONFIGURACAO_PADRAO;
   // Precisa de uma série ainda marcada (D1, 21/12): a última pode ter sido desmarcada depois.
   const podeConcluir = !!andamento.ultimaSerieEm
-    && algumaSerieMarcada(andamento.sessao, (uid) => !!registroDe(andamento.versaoId, uid, andamento.data)?.concluida);
+    && conclusaoLiberada(andamento.sessao, metodologia, (uid) => !!registroDe(andamento.versaoId, uid, andamento.data)?.concluida);
   const concluir = async () => {
     setOcupado(true);
-    const metodologia = pacote?.pacote.treino?.conteudo.metodologia?.configuracao ?? CONFIGURACAO_PADRAO;
     const { total, feitas } = contagemDeSeries(andamento.sessao, (uid) => !!registroDe(andamento.versaoId, uid, andamento.data)?.concluida, metodologia);
     const valida = duracao !== null && duracao >= DURACAO_MINIMA_SEGUNDOS && duracao <= DURACAO_MAXIMA_SEGUNDOS;
     const r = await concluirTreino({

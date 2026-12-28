@@ -13,18 +13,26 @@ public interface GamificacaoAlunoRepository extends JpaRepository<GamificacaoAlu
 
     List<GamificacaoAluno> findByAlunoIdIn(Collection<UUID> alunoIds);
 
+    /** Sem carregar a entidade (o motor a lê de novo, já com o aluno travado). */
+    boolean existsByAlunoIdAndTemporada(UUID alunoId, Integer temporada);
+
     /** Os que a rotina diária confere (a consultoria sai do {@code @TenantId}). */
     @Query("select a.id from Aluno a where a.ativo = true and a.anonimizadoEm is null")
     List<UUID> alunosAtivos();
 
+    /** Nas temporadas, também o inativo que ainda não teve a Pré-temporada apurada: o rank dele não se perde. */
+    @Query("select a.id from Aluno a left join GamificacaoAluno g on g.alunoId = a.id where a.anonimizadoEm is null "
+            + "and (a.ativo = true or (g.alunoId is not null and g.temporadaCalculadaEm is null))")
+    List<UUID> alunosDaTemporada();
+
     /** Um aluno ativo com o que a explicação das regras conta; sem linha ainda, vale o começo (XP zero). */
     record NaExplicacao(UUID alunoId, String nome, LocalDate dataNascimento, Boolean perfilReservado, Long xp,
-                        Boolean participaDoRanking) {
+                        Boolean participaDoRanking, Integer temporada) {
     }
 
     @Query("""
             select new br.com.treinos.api.gamificacao.GamificacaoAlunoRepository$NaExplicacao(a.id, a.nome, a.dataNascimento,
-                a.perfilReservado, coalesce(g.xpTotal, 0L), coalesce(g.participaDoRanking, false))
+                a.perfilReservado, coalesce(g.xpTotal, 0L), coalesce(g.participaDoRanking, false), g.temporada)
             from Aluno a left join GamificacaoAluno g on g.alunoId = a.id
             where a.ativo = true and a.anonimizadoEm is null
             order by a.nome, a.id

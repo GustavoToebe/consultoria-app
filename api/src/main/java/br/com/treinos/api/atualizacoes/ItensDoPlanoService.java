@@ -4,6 +4,8 @@ import br.com.treinos.api.dieta.ConteudoDieta;
 import br.com.treinos.api.dieta.PlanoDietaService;
 import br.com.treinos.api.execucao.ExecucaoSerie;
 import br.com.treinos.api.execucao.ExecucaoSerieRepository;
+import br.com.treinos.api.execucao.IndiceVersao;
+import br.com.treinos.api.execucao.IndicesDeVersao;
 import br.com.treinos.api.pastas.PastaPlano;
 import br.com.treinos.api.treino.PlanoTreinoService;
 import org.springframework.stereotype.Service;
@@ -35,8 +37,11 @@ public class ItensDoPlanoService {
     private final PlanoDietaService dietas;
     private final PlanoTreinoService treinos;
     private final ExecucaoSerieRepository execucoes;
+    private final IndicesDeVersao indices;
 
-    public ItensDoPlanoService(PlanoDietaService dietas, PlanoTreinoService treinos, ExecucaoSerieRepository execucoes) {
+    public ItensDoPlanoService(PlanoDietaService dietas, PlanoTreinoService treinos, ExecucaoSerieRepository execucoes,
+                               IndicesDeVersao indices) {
+        this.indices = indices;
         this.dietas = dietas;
         this.treinos = treinos;
         this.execucoes = execucoes;
@@ -91,9 +96,9 @@ public class ItensDoPlanoService {
     }
 
     /**
-     * Dias com série concluída entre o início da pasta e {@code fim} (id = data ISO; nome = "Seg 17/11" mais as sessões
-     * do treino liberado que ele treinou, quando o uid da sessão ainda existe nele). Sem nenhum registro no período (o
-     * check-in offline pode chegar antes das séries sincronizarem), vale a semana ("1" segunda a "7" domingo) OU qualquer
+     * Dias com série concluída (só aquecimento ou feeder anotado não faz o dia, como no {@link ResumoPeriodoService}) entre o
+     * início da pasta e {@code fim} (id = data ISO; nome = "Seg 17/11" mais as sessões do treino
+     * liberado que ele treinou, quando o uid da sessão ainda existe nele). Sem nenhum registro no período (o check-in offline pode chegar antes das séries sincronizarem), vale a semana ("1" segunda a "7" domingo) OU qualquer
      * data entre o início da pasta e {@code fim} (nome "Seg 17/11"). shortcut: no máximo os últimos
      * {@link #DIAS_DO_PERIODO_MAXIMO} dias do período, trocar se pasta mais longa precisar de mais.
      */
@@ -102,8 +107,11 @@ public class ItensDoPlanoService {
         boolean periodoValido = inicio != null && fim != null && !fim.isBefore(inicio);
         Map<LocalDate, Set<UUID>> sessoesPorDia = new TreeMap<>();
         if (periodoValido) {
-            for (ExecucaoSerie s : execucoes.findByAlunoIdAndDataBetweenOrderByDataDesc(alunoId, inicio, fim)) {
-                if (s.isConcluida()) {
+            List<ExecucaoSerie> feitas = execucoes.findByAlunoIdAndDataBetweenOrderByDataDesc(alunoId, inicio, fim).stream()
+                    .filter(ExecucaoSerie::isConcluida).toList();
+            Map<UUID, IndiceVersao> versoes = indices.carregar(feitas.stream().map(ExecucaoSerie::getPlanoVersaoId).distinct().toList());
+            for (ExecucaoSerie s : feitas) {
+                if (IndiceVersao.contaComoTreino(versoes.get(s.getPlanoVersaoId()), s.getSerieUid())) {
                     sessoesPorDia.computeIfAbsent(s.getData(), d -> new LinkedHashSet<>()).add(s.getSessaoUid());
                 }
             }

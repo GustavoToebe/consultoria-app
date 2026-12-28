@@ -39,18 +39,14 @@ public class ImportacaoAssistidaDoAluno {
             boolean mudou = false;
             List<GrupoImportavel> novos = new ArrayList<>();
             for (GrupoImportavel g : grupos) {
-                if (alunoId.equals(g.alunoExistenteId())) {
-                    novos.add(g.limpo("IGNORADO", "IGNORAR"));
-                    mudou = true;
-                } else if (g.candidatos() != null && g.candidatos().stream().anyMatch(c -> alunoId.equals(c.alunoId()))) {
-                    novos.add(g.comCandidatos(g.candidatos().stream().filter(c -> !alunoId.equals(c.alunoId())).toList()));
-                    mudou = true;
-                } else {
-                    novos.add(g);
-                }
+                GrupoImportavel novo = semOAluno(g, alunoId);
+                mudou |= !novo.equals(g);
+                novos.add(novo);
             }
             if (mudou) {
                 SessaoJson.gravarGrupos(json, sessao, novos);
+                // O que o treinador deixou marcado e ligado (perguntas do documento) também sai.
+                SessaoJson.gravarRevisaoSalva(json, sessao, null);
                 boolean aindaAberta = novos.stream().anyMatch(g ->
                         (!"IMPORTADO".equals(g.estado()) && !"IGNORAR".equals(g.destino())) || "ERRO".equals(g.estado()));
                 if (!aindaAberta) {
@@ -61,5 +57,20 @@ public class ImportacaoAssistidaDoAluno {
             }
         }
         sessoes.flush();
+    }
+
+    /** O mesmo objeto quando o grupo não cita o aluno. Candidato e páginas saem no mesmo passo. */
+    private static GrupoImportavel semOAluno(GrupoImportavel g, UUID alunoId) {
+        if (alunoId.equals(g.alunoExistenteId())) {
+            return g.limpo("IGNORADO", "IGNORAR");
+        }
+        GrupoImportavel novo = g;
+        if (g.candidatos() != null && g.candidatos().stream().anyMatch(c -> alunoId.equals(c.alunoId()))) {
+            novo = novo.comCandidatos(g.candidatos().stream().filter(c -> !alunoId.equals(c.alunoId())).toList());
+        }
+        if (g.paginas().stream().anyMatch(p -> p.lido() != null && alunoId.equals(p.lido().alunoExistenteId()))) {
+            novo = novo.comPaginas(List.of());
+        }
+        return novo;
     }
 }

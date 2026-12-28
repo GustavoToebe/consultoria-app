@@ -8,6 +8,9 @@ import {
   CLARO,
   CODIGOS_DA_COR_DE_ACAO,
   COR_DA_PATENTE,
+  CLARO_DA_PATENTE,
+  LUZ_DA_PATENTE,
+  PEDRA_DA_PATENTE,
   COR_DA_RARIDADE,
   ESCURO,
   PALETA_DA_AGENDA,
@@ -753,6 +756,11 @@ describe.each(['CLARO', 'AREIA', 'CEU', 'LAVANDA', 'ROSA'] as const)('textoSuave
 });
 
 describe('cores dos desenhos de patente e emblema (gamificação)', () => {
+  it.each(Object.keys(COR_DA_PATENTE) as (keyof typeof COR_DA_PATENTE)[])('%s: a luz se destaca do fundo escuro da subida e o número branco (grande), da pedra', (codigo) => {
+    for (const tom of [LUZ_DA_PATENTE[codigo], CLARO_DA_PATENTE[codigo]]) expect(contraste(tom, PALETAS.ESCURO.cores.fundo)).toBeGreaterThanOrEqual(7);
+    expect(contraste('#FFFFFF', PEDRA_DA_PATENTE[codigo])).toBeGreaterThanOrEqual(3);
+    for (const { cores } of Object.values(PALETAS)) expect(contraste(PEDRA_DA_PATENTE[codigo], cores.superficie)).toBeGreaterThanOrEqual(3);
+  });
   it.each(Object.entries({ ...COR_DA_RARIDADE, ...COR_DA_PATENTE }))('%s: branco por cima e contra o cartão de cada tema', (_nome, cor) => {
     expect(contraste('#FFFFFF', cor)).toBeGreaterThanOrEqual(4.5);
     for (const { cores } of Object.values(PALETAS)) expect(contraste(cor, cores.superficie)).toBeGreaterThanOrEqual(3);

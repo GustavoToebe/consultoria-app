@@ -399,7 +399,7 @@ const GAMIFICACAO_LUCAS: ResumoDaGamificacao = {
   patente: { codigo: 'PRATA', nome: 'Prata', divisao: 2, inicio: 1030, proximo: 1310 },
   seguinte: { codigo: 'PRATA', nome: 'Prata', divisao: 1, inicio: 1310, proximo: 1600 },
   sequencia: { atual: 6, maior: 9, folgas: 1 },
-  participaDoRanking: true, podeParticipar: true, avisarEmblemas: true,
+  participaDoRanking: true, podeParticipar: true, avisarEmblemas: true, modo: 'PERMANENTE',
 };
 
 const SESSOES_ANTERIORES_LUCAS: SessoesConcluidasResponse['sessoes'] = [

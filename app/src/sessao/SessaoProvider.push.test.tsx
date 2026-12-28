@@ -19,6 +19,7 @@ const mockLogin = { accessToken: 'a', usuario: { id: 'aluno-1', papel: 'ALUNO', 
 let mockEu: Record<string, unknown> = {};
 jest.mock('../api/cliente', () => ({
   aoAcessoPausado: jest.fn(),
+  aoAcessoEncerrado: jest.fn(),
   aoContratoPendente: jest.fn(),
   aoTesteEncerrado: jest.fn(),
   aoCicloDesligado: jest.fn(),
@@ -137,6 +138,13 @@ describe('opção da consultoria: troca livre do aluno', () => {
   it('alunoTrocaLivre vem do /eu; ausente vale ligada', async () => {
     expect((await montar({}))().alunoTrocaLivre).toBe(true);
     expect((await montar({ alunoTrocaLivre: false }))().alunoTrocaLivre).toBe(false);
+  });
+});
+
+describe('opção da consultoria: alunos anotam aquecimento e feeder', () => {
+  it('vem do /eu; ausente vale desligada', async () => {
+    expect((await montar({}))().alunosAnotamAquecimento).toBe(false);
+    expect((await montar({ alunosAnotamAquecimento: true }))().alunosAnotamAquecimento).toBe(true);
   });
 });
 

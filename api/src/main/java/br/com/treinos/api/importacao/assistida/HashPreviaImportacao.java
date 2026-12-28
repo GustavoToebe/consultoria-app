@@ -23,7 +23,13 @@ final class HashPreviaImportacao {
         sb.append("rev=").append(sessao.getRevisao()).append(';');
         grupos.stream()
                 .sorted(Comparator.comparing(GrupoImportavel::id))
-                .forEach(g -> sb.append(g.id()).append('|')
+                // O toString destes registros é omitido (LGPD): os campos entram um a um.
+                .forEach(g -> sb.append(g.anamnese().stream().map(r -> List.of(r.pergunta(), r.resposta())).toList()).append('|')
+                        // As medidas em ordem fixa: o jsonb reordena as chaves do que foi gravado.
+                        .append(g.avaliacoes().stream()
+                                .map(a -> a.data() + " " + new java.util.TreeMap<>(a.medidas()) + " " + a.observacao())
+                                .toList()).append('|')
+                        .append(g.id()).append('|')
                         .append(nullSafe(g.estado())).append('|')
                         .append(nullSafe(g.destino())).append('|')
                         .append(g.alunoExistenteId() == null ? "" : g.alunoExistenteId().toString()).append('|')
@@ -32,6 +38,17 @@ final class HashPreviaImportacao {
                         .append(g.dieta() != null).append('|')
                         .append(g.pesos() == null ? 0 : g.pesos().size()).append(';'));
         return sha256(sb.toString());
+    }
+
+    /** O pedido inteiro da confirmação: com a mesma chave, outra escolha de partes ou de perguntas é outro pedido. */
+    static String hashPedido(ImportacaoAssistidaDtos.ConfirmarSessaoRequisicao req) {
+        String base = hashPedido(req.revisaoEsperada(), req.hashPrevia(), req.gruposIds());
+        if (req.partes() == null && req.anamnese() == null) {
+            return base;
+        }
+        var anamnese = req.anamnese();
+        return sha256(base + '|' + (req.partes() == null ? "" : new java.util.TreeSet<>(req.partes()))
+                + '|' + (anamnese == null ? "" : anamnese.questionarioId() + new java.util.TreeMap<>(anamnese.perguntas()).toString()));
     }
 
     static String hashPedido(long revisaoEsperada, String hashPrevia, List<String> gruposIds) {

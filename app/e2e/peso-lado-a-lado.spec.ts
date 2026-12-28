@@ -196,10 +196,13 @@ test('registrar e excluir atualizam a lista e o gráfico na hora, sem o cartão 
   await folha.getByLabel('Data', { exact: true }).fill('18/12/2026');
   await folha.getByRole('textbox', { name: 'Peso (kg)', exact: true }).fill('79,9');
   await folha.getByRole('button', { name: 'Registrar', exact: true }).click();
+  // O botão fica por cima do gráfico: com o mouse parado ali, fechar a folha destaca um ponto (um círculo a mais).
+  await page.mouse.move(0, 0);
   await expect(imagem(page).locator('circle')).toHaveCount(3);
   await expect(page.getByLabel('Registros de peso').getByText('79,9 kg', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Excluir peso de 18/12/2026', exact: true }).click();
   await page.getByRole('button', { name: 'Excluir', exact: true }).click();
+  await page.mouse.move(0, 0);
   await expect(imagem(page).locator('circle')).toHaveCount(2);
   await expect(page.getByLabel('Registros de peso').getByText('79,9 kg', { exact: true })).toHaveCount(0);
   const visto = await page.evaluate(() => { const w = window as unknown as { alturas: Set<number>; semGrafico: number }; return { alturas: [...w.alturas], semGrafico: w.semGrafico }; });

@@ -1,20 +1,25 @@
 package br.com.treinos.api.comunidade;
 
-import br.com.treinos.api.web.Fuso;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.TenantId;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
-/** Desafio da comunidade (V218): rascunho até publicar; depois disso o que foi informado aos alunos não muda. */
+/**
+ * Desafio da comunidade (V218), o "campeonato" das telas: {@code CONSTANCIA} (quem treina mais) ou {@code MARCA} (a melhor marca com
+ * vídeo, V245). Rascunho até publicar; depois disso o que foi informado aos alunos não muda.
+ */
 @Entity
 @Table(name = "comunidade_desafio")
 public class ComunidadeDesafio {
@@ -22,7 +27,10 @@ public class ComunidadeDesafio {
     /** Depois do fim, quanto tempo o resultado fica provisório para os treinos feitos sem internet chegarem. */
     static final Duration TOLERANCIA = Duration.ofDays(2);
 
-    public enum Situacao { RASCUNHO, AGENDADO, EM_ANDAMENTO, PROVISORIO, ENCERRADO, CANCELADO }
+    public enum Tipo { CONSTANCIA, MARCA }
+
+    /** {@code PROVISORIO} é a Constância depois do fim; {@code EM_VALIDACAO}, a Marca. */
+    public enum Situacao { RASCUNHO, AGENDADO, EM_ANDAMENTO, PROVISORIO, EM_VALIDACAO, ENCERRADO, CANCELADO }
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -76,6 +84,33 @@ public class ComunidadeDesafio {
     @Column(length = 500)
     private String revisao;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 12)
+    private Tipo tipo = Tipo.CONSTANCIA;
+
+    @Column(name = "exercicio_id")
+    private UUID exercicioId;
+
+    /** Cópia do nome na hora de salvar o rascunho: renomear o exercício não muda o campeonato publicado. */
+    @Column(name = "exercicio_nome", length = 120)
+    private String exercicioNome;
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 12)
+    private RegrasDoCampeonato.Criterio criterio;
+
+    @Column(name = "carga_definida_kg")
+    private BigDecimal cargaDefinidaKg;
+
+    @Column(name = "tentativas_maximas")
+    private Integer tentativasMaximas;
+
+    @Column(name = "placar_escondido", nullable = false)
+    private boolean placarEscondido;
+
+    @Column(name = "separa_por_sexo", nullable = false)
+    private boolean separaPorSexo;
+
     protected ComunidadeDesafio() {}
 
     void preencher(String titulo, String descricao, String premio, String empate, LocalDate inicio, LocalDate fim, UUID podId) {
@@ -88,6 +123,23 @@ public class ComunidadeDesafio {
         this.podId = podId;
     }
 
+    /** Constância: tudo nulo e desligado. */
+    void preencherMarca(Tipo tipo, UUID exercicioId, String exercicioNome, RegrasDoCampeonato.Criterio criterio,
+                        BigDecimal cargaDefinidaKg, Integer tentativasMaximas, boolean placarEscondido, boolean separaPorSexo) {
+        this.tipo = tipo;
+        this.exercicioId = exercicioId;
+        this.exercicioNome = exercicioNome;
+        this.criterio = criterio;
+        this.cargaDefinidaKg = cargaDefinidaKg;
+        this.tentativasMaximas = tentativasMaximas;
+        this.placarEscondido = placarEscondido;
+        this.separaPorSexo = separaPorSexo;
+    }
+
+    boolean ehMarca() {
+        return tipo == Tipo.MARCA;
+    }
+
     void publicar(UUID usuarioId) {
         this.publicadoEm = Instant.now();
         this.publicadoPor = usuarioId;
@@ -98,9 +150,13 @@ public class ComunidadeDesafio {
     void entregarPremio() { this.premioEntregueEm = Instant.now(); }
     void revisar(String texto) { this.revisao = texto; }
 
-    /** Até quando um treino sincronizado ainda conta: 48 h depois do fim do último dia, no horário de Brasília. */
+    /**
+     * Constância: até quando um treino sincronizado ainda conta, 48 h depois do fim do último dia (Brasília). Marca: quando os envios
+     * fecham, o fim do último dia, sem tolerância.
+     */
     Instant sincronizaAte() {
-        return fim.plusDays(1).atStartOfDay(Fuso.BRASILIA).toInstant().plus(TOLERANCIA);
+        Instant fimDoDia = RegrasDoCampeonato.prazo(fim);
+        return ehMarca() ? fimDoDia : fimDoDia.plus(TOLERANCIA);
     }
 
     Situacao situacao(LocalDate hoje) {
@@ -116,7 +172,10 @@ public class ComunidadeDesafio {
         if (hoje.isBefore(inicio)) {
             return Situacao.AGENDADO;
         }
-        return hoje.isAfter(fim) ? Situacao.PROVISORIO : Situacao.EM_ANDAMENTO;
+        if (!hoje.isAfter(fim)) {
+            return Situacao.EM_ANDAMENTO;
+        }
+        return ehMarca() ? Situacao.EM_VALIDACAO : Situacao.PROVISORIO;
     }
 
     public UUID getId() { return id; }
@@ -134,4 +193,12 @@ public class ComunidadeDesafio {
     public Instant getEncerradoEm() { return encerradoEm; }
     public Instant getPremioEntregueEm() { return premioEntregueEm; }
     public String getRevisao() { return revisao; }
+    public Tipo getTipo() { return tipo; }
+    public UUID getExercicioId() { return exercicioId; }
+    public String getExercicioNome() { return exercicioNome; }
+    public RegrasDoCampeonato.Criterio getCriterio() { return criterio; }
+    public BigDecimal getCargaDefinidaKg() { return cargaDefinidaKg; }
+    public Integer getTentativasMaximas() { return tentativasMaximas; }
+    public boolean isPlacarEscondido() { return placarEscondido; }
+    public boolean isSeparaPorSexo() { return separaPorSexo; }
 }

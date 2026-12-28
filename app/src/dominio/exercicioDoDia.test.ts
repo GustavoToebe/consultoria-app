@@ -130,17 +130,17 @@ describe('recordes e "Anterior" do dia trocado saem do histórico da alternativa
     const recordes = { ate: DATA, exercicios: { agacha: melhores(100) } };
     const marcacao = { serieUid: 's1', carga: 200, repeticoes: 8, concluida: true };
     // Sem histórico da alternativa: o primeiro registro dela não conta como recorde.
-    expect(recordesDoExercicio({ recordes, exercicio: dia, versaoId: 'v1', data: DATA, registros: [], serieDaVersao: versao, marcacao })).toEqual({});
+    expect(recordesDoExercicio({ recordes, exercicio: dia, metodologia: null, versaoId: 'v1', data: DATA, registros: [], serieDaVersao: versao, marcacao })).toEqual({});
     // No principal, a mesma carga seria recorde: a base dele continua a dele.
-    expect(Object.keys(recordesDoExercicio({ recordes, exercicio: principal, versaoId: 'v1', data: DATA, registros: [], serieDaVersao: versao, marcacao }))).toEqual(['s1']);
+    expect(Object.keys(recordesDoExercicio({ recordes, exercicio: principal, metodologia: null, versaoId: 'v1', data: DATA, registros: [], serieDaVersao: versao, marcacao }))).toEqual(['s1']);
     // Com histórico da alternativa (200 kg), 210 kg é recorde da alternativa.
     const comHistorico = { ate: DATA, exercicios: { agacha: melhores(100), leg: melhores(200) } };
-    expect(Object.keys(recordesDoExercicio({ recordes: comHistorico, exercicio: dia, versaoId: 'v1', data: DATA, registros: [], serieDaVersao: versao, marcacao: { ...marcacao, carga: 210 } }))).toEqual(['s1']);
+    expect(Object.keys(recordesDoExercicio({ recordes: comHistorico, exercicio: dia, metodologia: null, versaoId: 'v1', data: DATA, registros: [], serieDaVersao: versao, marcacao: { ...marcacao, carga: 210 } }))).toEqual(['s1']);
   });
 
   it('"Anterior" da alternativa vem só dela: sem histórico, nada; o do principal não aparece', () => {
     const anteriores = { ate: DATA, exercicios: { agacha: { data: '2026-11-10', series: [{ tipo: 'WORKING', ordem: 1, carga: 100, repeticoes: 8, etapas: null }] } } };
-    const entrada = { anteriores, versaoId: 'v1', data: DATA, registros: [], exerciciosDaVersao: [principal] };
+    const entrada = { anteriores, versaoId: 'v1', data: DATA, registros: [], exerciciosDaVersao: [principal], metodologia: null };
     expect(ultimaVez({ ...entrada, exercicio: dia })).toBeNull();
     expect(ultimaVez({ ...entrada, exercicio: principal })?.data).toBe('2026-11-10');
     // Registro do aparelho de outro dia, feito no leg press, é a última vez da alternativa e não do principal.

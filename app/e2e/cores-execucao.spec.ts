@@ -1,10 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import type { Carga, PainelAluno, RegistroEnvio, Sessao } from '../src/api/tipos';
+import type { Carga, RegistroEnvio, Sessao } from '../src/api/tipos';
 import { PALETA_DE_IDENTIFICACAO, type ChaveDeIdentificacao } from '../src/tema/tokens';
 import { abrirSerie, fixarHoje, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
 import { ALUNO, json, simularApi } from './api-falsa';
-import { pedirRegistroNasGuias } from './guias-com-registro';
+import { ligarAnotacaoDoAquecimento } from './guias-com-registro';
 
 /**
  * Frente G, passo 4 (docs/planos/cores-por-tipo-de-serie.md): na execução do aluno cada série tem o cartão pintado, a faixa
@@ -41,7 +41,7 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
       await page.addInitScript(([id, t]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: t })), [ALUNO.id, tema] as const);
       const enviados: RegistroEnvio[] = [];
       const base = await sessaoDeAlunoComTreino(page, sessaoColorida());
-      pedirRegistroNasGuias((base['GET /aluno/painel'] as { corpo: PainelAluno }).corpo.treino);
+      ligarAnotacaoDoAquecimento(base);
       const api = await simularApi(page, {
         ...base,
         'POST /aluno/execucoes/lote': (p, route) => {

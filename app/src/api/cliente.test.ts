@@ -818,3 +818,31 @@ describe('endereço da API no nativo', () => {
     expect(apiUrl(undefined, true)).toMatch(/^http:\/\/.+:8088\/api$/);
   });
 });
+
+describe('envio grande demais (413)', () => {
+  const doProxy = () => new Response(null, { status: 413 });
+
+  beforeEach(() => {
+    process.env.EXPO_PUBLIC_API_URL = API;
+  });
+
+  async function erroDe(caminho: string, resposta: Response, corpoBruto?: string) {
+    global.fetch = jest.fn(() => Promise.resolve(resposta)) as unknown as typeof fetch;
+    return carregarCliente().requisicao(caminho, { metodo: 'POST', corpoBruto }).catch((e: unknown) => e);
+  }
+
+  it('o 413 sem corpo (proxy) e o CORPO_EXCEDIDO (API) dizem o limite da rota', async () => {
+    const laudo = 'O arquivo é grande demais. O limite é de 10 MB por arquivo e 20 MB somados na leitura do laudo.';
+    for (const caminho of ['/alunos/a/exames/leituras', '/aluno/exames/e1/arquivos']) {
+      expect(await erroDe(caminho, doProxy(), 'x')).toMatchObject({ status: 413, codigo: 'CORPO_EXCEDIDO', message: laudo });
+    }
+    expect(await erroDe('/aluno/fotos', json(413, { codigo: 'CORPO_EXCEDIDO', message: 'O conteúdo enviado é maior que o permitido.' }), 'x'))
+      .toMatchObject({ message: 'O arquivo é grande demais. O limite é de 1 MB.' });
+    expect(await erroDe('/aluno/a', doProxy())).toMatchObject({ message: 'O conteúdo é grande demais para enviar. O limite é de 1 MB.' });
+  });
+
+  it('413 com código próprio fica como a API mandou', async () => {
+    const resposta = json(413, { codigo: 'EXAME_ARQUIVO_GRANDE', message: 'O arquivo passa de 10 MB.' });
+    expect(await erroDe('/aluno/exames/e1/arquivos', resposta, 'x')).toMatchObject({ codigo: 'EXAME_ARQUIVO_GRANDE', message: 'O arquivo passa de 10 MB.' });
+  });
+});

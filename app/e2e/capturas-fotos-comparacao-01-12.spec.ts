@@ -7,7 +7,7 @@ import { ALUNO, json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR
 import { pngDeTeste } from './fotoDeTeste';
 
 /**
- * Capturas do enquadramento na folha "Gerar imagem" (F6, R1130-C74): claro e escuro; 390, 1280 e 1920; 2 e 4 fotos; antes e
+ * Capturas do enquadramento na folha "Criar imagem" (F6, R1130-C74): claro e escuro; 390, 1280 e 1920; 2 e 4 fotos; antes e
  * depois de enquadrar e girar (o "depois" com o foco do teclado no quadro, que mostra as guias). Só roda com
  * `CAPTURAS_PASTA=<pasta>`: grava `<tema>-<largura>-<n>fotos-<fase>.png`. API falsa, foto fictícia (PNG com grade).
  */
@@ -46,9 +46,10 @@ async function abrir(page: Page, largura: number, altura: number, tema: keyof ty
     await page.getByRole('button', { name: '10/01', exact: true }).click();
     await page.getByRole('button', { name: '20/01', exact: true }).click();
   }
-  await page.getByRole('button', { name: 'Gerar imagem' }).click();
-  const dialogo = page.getByRole('dialog', { name: 'Gerar imagem' });
-  await expect(dialogo.getByLabel('Prévia da imagem').getByRole('img')).toHaveCount(quantas);
+  await page.getByRole('button', { name: 'Criar imagem' }).click();
+  const dialogo = page.getByRole('dialog', { name: 'Criar imagem' });
+  await expect(dialogo.getByRole('application')).toHaveCount(quantas);
+  await dialogo.getByRole('tab', { name: 'Enquadrar' }).click();
   await expect(dialogo.getByRole('button', { name: 'Afastar' })).toBeEnabled();
   return { dialogo, ...api };
 }

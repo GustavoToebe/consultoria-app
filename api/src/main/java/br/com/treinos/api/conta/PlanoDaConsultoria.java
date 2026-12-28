@@ -180,7 +180,8 @@ public class PlanoDaConsultoria {
         return d.funcionalidades().stream().map(f -> f.toUpperCase(Locale.ROOT)).collect(Collectors.toSet());
     }
 
-    private Optional<DireitosLocais> direitosAplicados() {
+    /** O plano aplicado à consultoria da sessão; vazio com a chave desligada ou sem linha em {@code direitos_locais}. */
+    public Optional<DireitosLocais> direitosAplicados() {
         UUID consultoria = TenantContext.get();
         if (!aplicar || consultoria == null) {
             return Optional.empty();

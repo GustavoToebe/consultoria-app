@@ -14,7 +14,7 @@ import type { BlocoDaFicha } from './fichaDoAluno';
  * As seções dos Dados do aluno (as quatro de `SECOES_DO_ALUNO` e o cartão "Redes sociais", 26/11, logo abaixo do Contato e
  * sempre na coluna dele; postas pelo `DadosDoAluno`; desde 01/12 o das redes fica também sem rede, com "Nenhuma rede informada") e os blocos da aba.
  */
-export type PecaDaAbaDados = 'identificacao' | 'contato' | 'redes' | 'acompanhamento' | 'objetivo' | 'planoContratado' | 'acessoAoApp' | 'anamnese' | 'lesoes';
+export type PecaDaAbaDados = 'identificacao' | 'contato' | 'redes' | 'acompanhamento' | 'objetivo' | 'planoContratado' | 'acessoAoApp' | 'prazoDeAcesso' | 'anamnese' | 'lesoes';
 export type SecaoDosDados = Extract<PecaDaAbaDados, 'identificacao' | 'contato' | 'redes' | 'acompanhamento' | 'objetivo'>;
 type BlocoDaAbaDados = Exclude<PecaDaAbaDados, SecaoDosDados>;
 
@@ -28,7 +28,7 @@ const ehSecao = (p: PecaDaAbaDados): p is SecaoDosDados => (SECOES_DOS_DADOS as 
  */
 export const COLUNAS_DA_FICHA: Readonly<Record<'esquerda' | 'direita', readonly PecaDaAbaDados[]>> = {
   esquerda: ['identificacao', 'contato', 'redes', 'planoContratado'],
-  direita: ['acompanhamento', 'objetivo', 'acessoAoApp'],
+  direita: ['acompanhamento', 'objetivo', 'acessoAoApp', 'prazoDeAcesso'],
 };
 /**
  * Embaixo das colunas, na largura delas somada: a Anamnese (15/12: as ações dela pedem ~760 px e a coluna tinha de 390 a 650
@@ -49,7 +49,7 @@ export const PROPORCAO_DAS_COLUNAS = { esquerda: 3, direita: 2 } as const;
 export const TRES_COLUNAS_DA_FICHA: readonly (readonly PecaDaAbaDados[])[] = [
   ['identificacao', 'contato', 'redes', 'objetivo'],
   ['planoContratado', 'lesoes'],
-  ['acompanhamento', 'acessoAoApp'],
+  ['acompanhamento', 'acessoAoApp', 'prazoDeAcesso'],
 ];
 export const PROPORCAO_DAS_TRES_COLUNAS: readonly number[] = [1, 1.2, 1];
 
@@ -61,7 +61,7 @@ export const PROPORCAO_DAS_TRES_COLUNAS: readonly number[] = [1, 1.2, 1];
 export const TRES_COLUNAS_SEM_O_MEIO: readonly (readonly PecaDaAbaDados[])[] = [
   ['identificacao', 'contato', 'redes'],
   ['acompanhamento', 'objetivo'],
-  ['acessoAoApp'],
+  ['acessoAoApp', 'prazoDeAcesso'],
 ];
 
 /** Largura mínima de cada uma das três colunas do Resumo (Planejamento, Última medição e Atividade recente). */
@@ -145,13 +145,13 @@ export const abaixoDasColunas = (colunas: readonly ColunaDaAbaDados[] | null, bl
   (!colunas ? [] : (colunas.length === 2 ? ABAIXO_DAS_DUAS_COLUNAS : ABAIXO_DAS_TRES_COLUNAS).filter((b) => blocos.includes(b)));
 
 /** Numa coluna, depois dos Dados: as lesões ativas no topo e as recuperadas no fim (a ordem do celular, 23/11). */
-export type PecaNumaColuna = 'lesoesAtivas' | 'planoContratado' | 'acessoAoApp' | 'anamnese' | 'lesoesRecuperadas';
+export type PecaNumaColuna = 'lesoesAtivas' | 'planoContratado' | 'acessoAoApp' | 'prazoDeAcesso' | 'anamnese' | 'lesoesRecuperadas';
 
 export function ordemNumaColuna(blocos: readonly BlocoDaFicha[]): PecaNumaColuna[] {
   const lesoes = blocos.includes('lesoes');
   return [
     ...(lesoes ? ['lesoesAtivas' as const] : []),
-    ...(['planoContratado', 'acessoAoApp', 'anamnese'] as const).filter((b) => blocos.includes(b)),
+    ...(['planoContratado', 'acessoAoApp', 'prazoDeAcesso', 'anamnese'] as const).filter((b) => blocos.includes(b)),
     ...(lesoes ? ['lesoesRecuperadas' as const] : []),
   ];
 }

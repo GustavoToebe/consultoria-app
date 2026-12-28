@@ -52,6 +52,7 @@ class LeituraComCreditosIntegrationTest extends AbstractIntegrationTest {
     @Autowired private InterpretadorClaude claude;
     @Autowired private LeitorDeExameIa exames;
     @Autowired private CreditosDoAgente creditos;
+    @Autowired private CreditosDaLeitura leitura;
 
     private HttpServer servidor;
     private final AtomicInteger chamadas = new AtomicInteger();
@@ -131,9 +132,59 @@ class LeituraComCreditosIntegrationTest extends AbstractIntegrationTest {
         assertThat(ler(consultoria).modoEfetivo()).isEqualTo("IA");
 
         assertThat(usados(consultoria)).isEqualTo(4);
+        assertThat(reservas(consultoria)).isZero();
         assertThat(usados(outra)).isZero();
         assertThat(cobrancasNaAuditoria(consultoria)).isEqualTo(1);
         assertThat(cobrancasNaAuditoria(outra)).isZero();
+    }
+
+    private long reservas(UUID id) {
+        return jdbc.queryForObject("select count(*) from agente_reserva_leitura where consultoria_id = ?", Long.class, id);
+    }
+
+    private void envelhecer(UUID id) {
+        jdbc.update("update agente_reserva_leitura set criado_em = now() - interval '2 hours' where consultoria_id = ?", id);
+    }
+
+    @Test
+    void reservaDeLeituraMortaVoltaDepoisDoPrazoENaoVoltaDuasVezes() throws Exception {
+        UUID outra = novaConsultoria();
+        TenantContext.executarComo(outra, () -> leitura.reservar());
+        envelhecer(outra);
+        // franquia 5 toda presa em leituras cujo processo "morreu" antes do acerto
+        var mortas = new java.util.ArrayList<CreditosDoAgente.Reserva>();
+        for (int i = 0; i < 5; i++) mortas.add(TenantContext.executarComo(consultoria, () -> leitura.reservar()));
+        assertThat(usados(consultoria)).isEqualTo(5);
+        TenantContext.executarComo(consultoria, () -> {
+            creditos.devolverLeiturasVencidas(); // no prazo: fica
+            return null;
+        });
+        assertThat(usados(consultoria)).isEqualTo(5);
+        envelhecer(consultoria);
+
+        assertThat(ler(consultoria).modoEfetivo()).isEqualTo("IA"); // a própria leitura devolve antes de reservar
+
+        assertThat(usados(consultoria)).isEqualTo(4);
+        assertThat(reservas(consultoria)).isZero();
+        assertThat(usados(outra)).isEqualTo(1); // cada consultoria só mexe no que é dela
+        assertThat(reservas(outra)).isEqualTo(1);
+
+        // a que acaba depois de vencida cobra o custo sem devolver de novo o que já voltou
+        TenantContext.executarComo(consultoria, () -> creditos.liquidar(mortas.getFirst(), 1));
+        assertThat(usados(consultoria)).isEqualTo(5);
+    }
+
+    @Test
+    void consultarOSaldoDevolveAReservaDeLeituraMorta() throws Exception {
+        var api = new ApiDeTeste(mvc, json).semBibliotecaAutomatica();
+        var login = api.novoTreinador();
+        UUID id = jdbc.queryForObject("select consultoria_id from usuario where id = ?::uuid", UUID.class,
+                login.path("usuario").path("id").asString());
+        TenantContext.executarComo(id, () -> leitura.reservar());
+        envelhecer(id);
+
+        assertThat(api.get("/agente/creditos", login, 200).path("usadosNoCiclo").asLong()).isZero();
+        assertThat(reservas(id)).isZero();
     }
 
     @Test

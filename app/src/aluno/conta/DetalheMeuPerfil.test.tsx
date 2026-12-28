@@ -4,6 +4,8 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { definirMeuApelido, meuPerfilDaComunidade, salvarMeuPerfilDaComunidade } from '../../api/comunidade';
 import { meusDados } from '../../api/rotas';
+import { usarMolduraDaTemporada } from '../../api/gamificacao';
+import type { MolduraDaTemporada } from '../../api/gamificacaoTipos';
 import type { PreferenciasDoPerfil } from '../../api/comunidadeTipos';
 import { NOTA_SEM_APELIDO, TEXTO_LIMITE_DO_PERFIL } from '../../dominio/perfilDaComunidade';
 import { useCarregar } from '../../ui/useCarregar';
@@ -15,9 +17,12 @@ import { DetalheMeuPerfil } from './DetalheMeuPerfil';
  * apelido e do perfil.
  */
 const mockAvisar = jest.fn();
+let mockMoldura: MolduraDaTemporada | null = null;
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
 jest.mock('../../api/cliente', () => ({ ErroApi: require('@plataforma/web').ErroApi }));
 jest.mock('../../api/comunidade', () => ({ meuPerfilDaComunidade: jest.fn(), salvarMeuPerfilDaComunidade: jest.fn(), definirMeuApelido: jest.fn() }));
+jest.mock('../../api/gamificacao', () => ({ obterResumoDaGamificacao: jest.fn(async () => ({ molduraDaTemporada: mockMoldura })), usarMolduraDaTemporada: jest.fn() }));
+jest.mock('../../ui/Patente', () => ({ Patente: () => null }));
 jest.mock('../../api/rotas', () => ({ baixarFotoDePerfil: jest.fn(), meusDados: jest.fn() }));
 jest.mock('../../sessao/SessaoProvider', () => ({ useSessao: () => ({ usuario: { nome: 'Aluno Fictício' } }) }));
 jest.mock('../../tema/TemaProvider', () => ({ useTema: () => ({ cores: require('../../tema/tokens').CLARO, modo: 'CLARO', variante: 'claro' }) }));
@@ -115,7 +120,7 @@ const montar = async (lido: PreferenciasDoPerfil, apelido: string | null = 'Fict
 };
 
 beforeAll(() => { (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true; });
-beforeEach(() => { ler.mockReset(); salvar.mockReset(); salvarApelido.mockReset(); lerMeusDados.mockReset(); mockAvisar.mockReset(); });
+beforeEach(() => { mockMoldura = null; (usarMolduraDaTemporada as jest.Mock).mockReset(); ler.mockReset(); salvar.mockReset(); salvarApelido.mockReset(); lerMeusDados.mockReset(); mockAvisar.mockReset(); });
 
 it('reservado por padrão e sem escolha: trocar só a cor manda perfilReservado null e o resto como estava', async () => {
   const lido = perfil({ perfilReservado: null, reservadoEfetivo: true, destaques: ['B'], moldura: 'DUPLA' });
@@ -228,6 +233,29 @@ it('um Salvar só: o apelido vai primeiro, depois o perfil; a prévia já usa o 
   expect(ordem).toEqual(['apelido', 'perfil']);
   expect(textos(r)).toContain('Tudo salvo');
   expect(mockAvisar).toHaveBeenCalledWith('Perfil salvo.', 'sucesso');
+});
+
+it('moldura da temporada: só com temporada encerrada, entra no mesmo Salvar e a recusa recarrega a opção', async () => {
+  const semTemporada = await montar(perfil());
+  expect(achar(semTemporada, 'Usar a moldura de Ouro I')).toBeUndefined();
+
+  mockMoldura = { temporada: 'Temporada 1 · 2027', rank: { codigo: 'OURO', nome: 'Ouro', divisao: 1 }, emUso: false };
+  const r = await montar(perfil());
+  await tocar(r, 'Usar a moldura de Ouro I');
+  expect(textos(r)).toContain('Alterações não salvas');
+  await tocar(r, 'Salvar perfil');
+  expect(usarMolduraDaTemporada).toHaveBeenCalledWith(true);
+  expect(salvar).not.toHaveBeenCalled();
+  expect(textos(r)).toContain('Tudo salvo');
+  expect(alvo(r, 'Usar a moldura de Ouro I').props.accessibilityState.checked).toBe(true);
+
+  // A temporada virou com a tela aberta: avisa e a opção some.
+  mockMoldura = null;
+  (usarMolduraDaTemporada as jest.Mock).mockRejectedValueOnce(new ErroApi(422, 'MOLDURA_INDISPONIVEL', 'A moldura é a do rank da temporada anterior.'));
+  await tocar(r, 'Usar a moldura de Ouro I');
+  await tocar(r, 'Salvar perfil');
+  expect(mockAvisar).toHaveBeenCalledWith('A moldura é a do rank da temporada anterior.', 'perigo');
+  expect(achar(r, 'Usar a moldura de Ouro I')).toBeUndefined();
 });
 
 it('falha parcial: o apelido fica salvo e só o perfil continua como alteração; apelido em branco apaga', async () => {

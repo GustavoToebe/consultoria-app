@@ -1,4 +1,7 @@
-import type { Emblema, FamiliaDoEmblema, LancamentoDeXp, PatenteDoAluno, Raridade, SequenciaDoAluno } from '../api/gamificacaoTipos';
+import type {
+  Emblema, FamiliaDoEmblema, LancamentoDeXp, PatenteDoAluno, Raridade, SequenciaDoAluno, Temporada, TemporadaDoHistorico,
+} from '../api/gamificacaoTipos';
+import { dataParaTela, inteiroComMilhar } from './formatos';
 
 /** Textos e contas de exibição da gamificação. Quem calcula XP, patente e emblema é a API. */
 
@@ -29,6 +32,24 @@ export function progressoDaPatente(xp: number, patente: PatenteDoAluno, seguinte
     texto: `Faltam ${textoDoXp(Math.max(0, patente.proximo - xp))} para ${nomeDaPatente(seguinte)}`,
   };
 }
+
+/** "Termina em 23 dias": o número vem da API, o app não olha a data. */
+export function textoDoFimDaTemporada({ diasRestantes }: Pick<Temporada, 'diasRestantes'>): string {
+  if (diasRestantes <= 0) return 'Termina hoje';
+  return diasRestantes === 1 ? 'Termina amanhã' : `Termina em ${diasRestantes} dias`;
+}
+
+/** "04/01/2027 a 04/04/2027"; a Pré-temporada não tem início. */
+export const periodoDaTemporada = ({ inicio, fim }: Pick<TemporadaDoHistorico, 'inicio' | 'fim'>): string =>
+  inicio ? `${dataParaTela(inicio)} a ${dataParaTela(fim)}` : `Até ${dataParaTela(fim)}`;
+
+/** Os números do resumo de uma temporada, na ordem da tela. */
+export const numerosDaTemporada = (t: Pick<TemporadaDoHistorico, 'xp' | 'semanasCumpridas' | 'treinos' | 'recordes'>) => [
+  { rotulo: 'XP', valor: inteiroComMilhar(t.xp) },
+  { rotulo: t.semanasCumpridas === 1 ? 'Semana cumprida' : 'Semanas cumpridas', valor: inteiroComMilhar(t.semanasCumpridas) },
+  { rotulo: t.treinos === 1 ? 'Treino' : 'Treinos', valor: inteiroComMilhar(t.treinos) },
+  { rotulo: t.recordes === 1 ? 'Recorde' : 'Recordes', valor: inteiroComMilhar(t.recordes) },
+];
 
 export function textoDaSequencia(s: Pick<SequenciaDoAluno, 'atual'>): string {
   if (s.atual === 0) return 'Sem sequência em andamento';

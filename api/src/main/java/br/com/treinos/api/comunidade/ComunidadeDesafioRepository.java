@@ -24,8 +24,10 @@ public interface ComunidadeDesafioRepository extends JpaRepository<ComunidadeDes
     @Query("select d.podId from ComunidadeDesafio d where d.id = :id")
     Optional<UUID> podDoDesafio(UUID id);
 
-    /** Publicados, ainda não congelados, cujo último dia já passou (a tolerância é conferida depois). */
+    /** Constâncias publicadas, ainda não congeladas, cujo último dia já passou (a tolerância é conferida depois). A Marca quem encerra é o treinador. */
     @Query("select d.id from ComunidadeDesafio d where d.publicadoEm is not null and d.canceladoEm is null "
-            + "and d.encerradoEm is null and d.fim < :hoje")
+            + "and d.encerradoEm is null and d.fim < :hoje and d.tipo = CONSTANCIA")
     List<UUID> terminados(LocalDate hoje);
+
+    List<ComunidadeDesafio> findByPodId(UUID podId);
 }

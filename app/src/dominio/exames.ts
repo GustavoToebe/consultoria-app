@@ -17,9 +17,17 @@ export const LIMITES_DO_EXAME = {
   arquivoBytes: 10 * 1024 * 1024,
   /** Arquivos num mesmo exame (`RegrasDoExame.ARQUIVOS_POR_EXAME`). */
   arquivos: 10,
+  /** A leitura leva os arquivos juntos: a API recusa mais de 20 MiB somados (`RegrasDoExame.LEITURA_BYTES_MAXIMO`). */
+  leituraBytes: 20 * 1024 * 1024,
   /** Menor data aceita (a mesma da API). */
   dataMinima: '1990-01-01',
 } as const;
+
+/** Por que os arquivos escolhidos não podem ser lidos juntos, antes de enviar; `null` quando cabem. */
+export const erroDoTamanhoDaLeitura = (arquivos: readonly { tamanho: number | null }[]): string | null =>
+  arquivos.reduce((soma, a) => soma + (a.tamanho ?? 0), 0) > LIMITES_DO_EXAME.leituraBytes
+    ? 'Os arquivos passam de 20 MB somados, o limite da leitura. Remova algum ou preencha os valores à mão.'
+    : null;
 
 export const TEXTO_FORA_DA_FAIXA = 'Fora da faixa no laudo';
 

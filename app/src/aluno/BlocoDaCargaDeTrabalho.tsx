@@ -46,7 +46,7 @@ function diaEMes(data: string): string {
  * Com a progressão já nas sugestões de hoje, a frase dela é a faixa âmbar na base do próprio bloco, aberto ou minimizado
  * (C04, 08/12: só dentro do "?" o aluno não via por que as séries sugerem mais que a última carga), sem cartão solto.
  */
-export function BlocoDaCargaDeTrabalho({ tipoTrabalho, corDoTipo, marcadorDoTipo = null, valorKg, passo, ultima, progressaoKg, aoMudarKg, placas, aoInformarPeso, nomeDoExercicio }: {
+export function BlocoDaCargaDeTrabalho({ tipoTrabalho, corDoTipo, marcadorDoTipo = null, valorKg, passo, ultima, progressaoKg, aoMudarKg, placas, aoInformarPeso, nomeDoExercicio, pergunta = false }: {
   tipoTrabalho: string;
   corDoTipo: CorDoTipoDeSerie | null;
   /** Modo daltônico: letra e forma do tipo de trabalho, antes do selo. */
@@ -63,6 +63,8 @@ export function BlocoDaCargaDeTrabalho({ tipoTrabalho, corDoTipo, marcadorDoTipo
   /** Abre a folha do peso da placa; com ele, o peso nunca informado vira a linha neutra + botão aqui no cartão (e sai da lista de séries). */
   aoInformarPeso?: () => void;
   nomeDoExercicio?: string;
+  /** Sem carga anterior e com aquecimento ou feeder em %: o título vira a pergunta, e o bloco fica antes da primeira dessas séries. */
+  pergunta?: boolean;
 }) {
   const { cores } = useTema();
   const unidade = useUnidadeDeCarga();
@@ -126,7 +128,7 @@ export function BlocoDaCargaDeTrabalho({ tipoTrabalho, corDoTipo, marcadorDoTipo
     <View style={estilos.bloco}>
       <View style={estilos.cabecalho}>
         <View style={estilos.titulo}>
-          <Texto variante="bloco" nivel={2} style={estilos.textoDoTitulo}>Carga de trabalho de hoje</Texto>
+          <Texto variante="bloco" nivel={2} style={estilos.textoDoTitulo}>{pergunta ? 'Qual carga vai usar hoje na série de trabalho?' : 'Carga de trabalho de hoje'}</Texto>
           {selo}
         </View>
         <IconeBotao Icone={CircleHelp} rotulo="O que é a carga de trabalho de hoje" aoTocar={() => abrirAjuda(true)} />

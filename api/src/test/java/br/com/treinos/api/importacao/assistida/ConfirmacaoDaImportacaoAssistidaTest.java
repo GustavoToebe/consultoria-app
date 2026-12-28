@@ -102,7 +102,13 @@ class ConfirmacaoDaImportacaoAssistidaTest {
                 mock(ReceitaService.class), mock(Auditoria.class), mock(ImportacaoRepository.class), transacoes,
                 mock(br.com.treinos.api.biblioteca.AlimentoRepository.class),
                 mock(br.com.treinos.api.biblioteca.BibliotecaService.class),
-                mock(br.com.treinos.api.atualizacoes.AtualizacoesDaPasta.class));
+                mock(br.com.treinos.api.atualizacoes.AtualizacoesDaPasta.class),
+                new FichaImportada(mock(br.com.treinos.api.avaliacoes.AvaliacaoFisicaService.class),
+                        mock(br.com.treinos.api.anamneses.AnamneseService.class),
+                        mock(br.com.treinos.api.questionarios.QuestionarioService.class),
+                        mock(br.com.treinos.api.questionarios.QuestionarioResolver.class),
+                        mock(br.com.treinos.api.atualizacoes.ValidadorAtualizacao.class),
+                        mock(br.com.treinos.api.automacoes.AutomacoesService.class), json));
     }
 
     @AfterEach

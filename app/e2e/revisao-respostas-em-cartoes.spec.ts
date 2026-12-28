@@ -115,8 +115,8 @@ for (const largura of [390, 1280, 1920]) {
       const envio = secao(page, 'Seu envio');
       await expect(envio.getByRole('img')).toHaveCount(0);
       await expect(cartao(page, 'Em jejum').getByRole('link', { name: /Ver as fotos de Em jejum/ })).toHaveText('Ver nas fotos ↑');
-      // O "Gerar imagem" mora no cartão Fotos da aba Evolução: o Resumo leva até lá.
-      await expect(resumo.getByRole('button', { name: 'Comparar as fotos e gerar imagem na aba Evolução' })).toBeVisible();
+      // O "Criar imagem" mora no cartão Fotos da aba Evolução: o Resumo leva até lá.
+      await expect(resumo.getByRole('button', { name: 'Comparar as fotos e criar imagem na aba Evolução' })).toBeVisible();
       // Contagem num selo AO LADO do título, não na ponta direita.
       const titulo = await caixaParada(secao(page, 'Alimentar').getByText('Alimentar', { exact: true }));
       const contagem = await caixaParada(secao(page, 'Alimentar').getByText('8 perguntas', { exact: true }));

@@ -1084,4 +1084,17 @@ class ImportacaoAssistidaServiceTest {
 
         assertThat(service.obterSessao(sessao.getId()).leitura().aguardando()).isFalse();
     }
+
+    @Test
+    void giroSoGravaSeOArquivoAindaForOQueFoiLido() {
+        ImportacaoSessao sessao = sessaoAberta();
+        ImportacaoArquivo arq = texto(sessao, "pagina.jpg", "conteudo");
+        UUID arquivoId = UUID.randomUUID();
+        when(arquivos.findByIdAndSessaoId(arquivoId, sessao.getId())).thenReturn(Optional.of(arq));
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> service.gravarGiro(sessao.getId(), arquivoId, "outro-hash", new byte[]{1}))
+                .isInstanceOf(br.com.plataforma.comum.web.ConflictException.class).hasMessageContaining("mudou");
+        assertThat(arq.getHashSha256()).isEqualTo("hash");
+    }
 }

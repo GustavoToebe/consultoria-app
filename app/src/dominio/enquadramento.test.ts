@@ -1,7 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-import { layoutDaImagem } from './comparacaoDeFotos';
 import {
   ajustePadrao,
   ajustesDoPedido,
@@ -31,10 +30,10 @@ import {
   type Rotacao,
 } from './enquadramento';
 
-// Foto de 300×400 (retrato 3:4) no quadro do Stories com 2 fotos (536×1920) e do Feed (536×1350).
+// Foto de 300×400 (retrato 3:4) em dois quadros estreitos, de metade da largura do Stories e do Feed.
 const FOTO = { largura: 300, altura: 400 };
-const STORIES = { largura: layoutDaImagem('STORIES', 2, false).fotos[0].largura, altura: 1920 };
-const FEED = { largura: layoutDaImagem('FEED', 2, false).fotos[0].largura, altura: 1350 };
+const STORIES = { largura: 536, altura: 1920 };
+const FEED = { largura: 536, altura: 1350 };
 const G: Geometria = { foto: FOTO, quadro: STORIES };
 
 /** Ponto da foto girada que está sob um ponto do quadro (em fração). */
@@ -49,11 +48,6 @@ describe('enquadramento', () => {
     expect(ehPadrao(ajustePadrao())).toBe(true);
     expect(ehPadrao({ ...ajustePadrao(), rotacao: 90 })).toBe(false);
     expect(ehPadrao({ ...ajustePadrao(), zoom: 1.25 })).toBe(false);
-  });
-
-  it('o quadro do layout é o esperado', () => {
-    expect(STORIES).toEqual({ largura: 536, altura: 1920 });
-    expect(FEED).toEqual({ largura: 536, altura: 1350 });
   });
 
   it('zoom 1 recorta como o servidor fazia antes (cobrir, centralizado)', () => {

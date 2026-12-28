@@ -60,13 +60,14 @@ public final class CatalogoPermissoes {
         new Permissao("FINANCEIRO_ALTERAR","Consultoria","Financeiro","Criar, editar e registrar pagamento: planos comerciais, contratações, cobranças e lançamentos.",true),
         new Permissao("WHATSAPP_ALTERAR","Consultoria","WhatsApp","Configurar: conexão e modelos de mensagem do WhatsApp da consultoria.",true),
         new Permissao("VITRINE_LER","Consultoria","Vitrine","Consultar: itens da vitrine.",false),
-        new Permissao("VITRINE_ALTERAR","Consultoria","Vitrine","Criar, editar, ordenar e apagar: itens da vitrine e fotos.",false),
+        new Permissao("VITRINE_ALTERAR","Consultoria","Vitrine","Criar, editar, ordenar e apagar: itens da vitrine e fotos. Publicar o próprio perfil profissional.",false),
         new Permissao("CONTRATO_LER","Consultoria","Contratos","Consultar: modelos de contrato e contratos dos alunos (o texto leva CPF e endereço).",true),
         new Permissao("CONTRATO_ALTERAR","Consultoria","Contratos","Criar, editar e gerar: modelos de contrato e contratos dos alunos; cancelar e prorrogar o prazo.",true),
         new Permissao("SATISFACAO_LER","Consultoria","Satisfação","Consultar: respostas, NPS e médias da pesquisa de satisfação (motivos e relatos dos alunos).",true),
         new Permissao("SATISFACAO_ALTERAR","Consultoria","Satisfação","Configurar e pedir: pesquisa de satisfação (ligar, áreas e convidar os alunos).",true),
         new Permissao("LAYOUT_LER","Consultoria","Layouts","Consultar: layouts de comunicação da consultoria.",false),
         new Permissao("LAYOUT_ALTERAR","Consultoria","Layouts","Criar, editar e definir padrão: layouts de comunicação da consultoria.",false),
+        new Permissao("POST_ALTERAR","Consultoria","Posts","Criar, editar, baixar e apagar: posts e carrosséis da consultoria.",false),
         new Permissao("AGENTE_USAR","Consultoria","Assistente de IA","Usar: o assistente de IA da consultoria. Cada mensagem gasta créditos; ele só mostra e edita o que as outras permissões do perfil permitem.",true));
     public static final Set<String> CODIGOS=CATALOGO.stream().map(Permissao::codigo).collect(Collectors.toUnmodifiableSet());
     public static final Map<String,Set<String>> DEPENDENCIAS=Map.ofEntries(

@@ -318,7 +318,8 @@ public final class ApiDeTeste {
 
     /**
      * Como {@link #marcarSerie(JsonNode, String, TreinoDeTeste, java.time.LocalDate)}, para quem só tem o uid da sessão: lê o
-     * primeiro exercício e a primeira série dela no painel do aluno.
+     * primeiro exercício no painel do aluno e marca a primeira série que não é aquecimento nem feeder (essas não concluem o
+     * treino); na sessão só de guia, a primeira.
      */
     public void marcarSerie(JsonNode loginDoAluno, String versaoId, String sessaoUid, java.time.LocalDate data) throws Exception {
         JsonNode conteudo = get("/aluno/painel", loginDoAluno, 200).path("treino").path("conteudo");
@@ -328,8 +329,11 @@ public final class ApiDeTeste {
         for (JsonNode sessao : sessoes) {
             if (sessaoUid.equals(sessao.path("uid").asString())) {
                 JsonNode exercicio = sessao.path("exercicios").get(0);
+                JsonNode serie = exercicio.path("series").valueStream()
+                        .filter(x -> !List.of("WARM_UP", "FEEDER").contains(x.path("tipo").asString("")))
+                        .findFirst().orElse(exercicio.path("series").get(0));
                 marcarSerie(loginDoAluno, versaoId, UUID.fromString(sessaoUid), UUID.fromString(exercicio.path("uid").asString()),
-                        UUID.fromString(exercicio.path("series").get(0).path("uid").asString()), data);
+                        UUID.fromString(serie.path("uid").asString()), data);
                 return;
             }
         }

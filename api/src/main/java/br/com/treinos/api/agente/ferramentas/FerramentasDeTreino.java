@@ -1,6 +1,5 @@
 package br.com.treinos.api.agente.ferramentas;
 
-import br.com.treinos.api.agente.RascunhosDoAgente;
 import br.com.treinos.api.biblioteca.Exercicio;
 import br.com.treinos.api.biblioteca.ExercicioRepository;
 import br.com.treinos.api.equipe.AcessoAtual;
@@ -13,9 +12,8 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Edição cirúrgica do RASCUNHO do treino (nunca do publicado): troca, inclui e remove exercício, ajusta séries e o cabeçalho da
- * sessão. Mexe só no que o pedido manda, por uid; o resto do plano (outros uids, semanas, cargas, técnicas) fica como está. Depois
- * de cada edição o servidor roda o validador do plano e devolve erros e avisos ao modelo.
+ * Propostas de alteração no rascunho do treino do aluno da conversa: troca, inclui e remove exercício, ajusta séries e o cabeçalho da
+ * sessão. Mexe só no que o pedido manda, por uid, numa cópia em memória ({@link PreviaDoPlano}); nada é gravado aqui.
  */
 @Component
 class FerramentasDeTreino implements GrupoDeFerramentas {
@@ -28,11 +26,11 @@ class FerramentasDeTreino implements GrupoDeFerramentas {
     private static final int NOME_DA_SESSAO_MAXIMO = 60;
     private static final int OBSERVACAO_DA_SESSAO_MAXIMA = 300;
 
-    private final RascunhosDoAgente rascunhos;
+    private final PreviaDoPlano previas;
     private final ExercicioRepository exercicios;
 
-    FerramentasDeTreino(RascunhosDoAgente rascunhos, ExercicioRepository exercicios) {
-        this.rascunhos = rascunhos;
+    FerramentasDeTreino(PreviaDoPlano previas, ExercicioRepository exercicios) {
+        this.previas = previas;
         this.exercicios = exercicios;
     }
 
@@ -46,42 +44,42 @@ class FerramentasDeTreino implements GrupoDeFerramentas {
 
     @Override
     public List<FerramentaDoAgente> ferramentas() {
-        String base = "\"alunoId\":{\"type\":\"string\"},\"planoId\":{\"type\":\"string\"}";
+        String base = "\"planoId\":{\"type\":\"string\"}";
         return List.of(
                 new FerramentaDoAgente("substituir_exercicio_treino",
-                        "Troca um exercício do rascunho do treino por outro da biblioteca, mantendo as séries e a posição. Cardio só troca por cardio.",
+                        "Propõe trocar um exercício do rascunho do treino por outro da biblioteca, mantendo as séries e a posição. Cardio só troca por cardio.",
                         "{\"type\":\"object\",\"properties\":{" + base + ",\"exercicioUid\":{\"type\":\"string\"},"
                                 + "\"novoExercicioId\":{\"type\":\"string\",\"description\":\"id da biblioteca\"}},"
-                                + "\"required\":[\"alunoId\",\"planoId\",\"exercicioUid\",\"novoExercicioId\"]}",
+                                + "\"required\":[\"planoId\",\"exercicioUid\",\"novoExercicioId\"]}",
                         FerramentasDeTreino::podeComBiblioteca, this::substituir),
                 new FerramentaDoAgente("adicionar_exercicio_treino",
-                        "Inclui um exercício de força da biblioteca no fim de uma sessão do rascunho, com séries e repetições. "
+                        "Propõe incluir um exercício de força da biblioteca no fim de uma sessão do rascunho, com séries e repetições. "
                                 + "Não inclui cardio.",
                         "{\"type\":\"object\",\"properties\":{" + base + ",\"sessaoUid\":{\"type\":\"string\"},"
                                 + "\"exercicioId\":{\"type\":\"string\"},\"series\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":10},"
                                 + "\"repsMin\":{\"type\":\"integer\"},\"repsMax\":{\"type\":\"integer\"}},"
-                                + "\"required\":[\"alunoId\",\"planoId\",\"sessaoUid\",\"exercicioId\",\"series\",\"repsMin\",\"repsMax\"]}",
+                                + "\"required\":[\"planoId\",\"sessaoUid\",\"exercicioId\",\"series\",\"repsMin\",\"repsMax\"]}",
                         FerramentasDeTreino::podeComBiblioteca, this::adicionar),
                 new FerramentaDoAgente("remover_exercicio_treino",
-                        "Remove um exercício do rascunho do treino.",
+                        "Propõe remover um exercício do rascunho do treino.",
                         "{\"type\":\"object\",\"properties\":{" + base + ",\"exercicioUid\":{\"type\":\"string\"}},"
-                                + "\"required\":[\"alunoId\",\"planoId\",\"exercicioUid\"]}",
+                                + "\"required\":[\"planoId\",\"exercicioUid\"]}",
                         FerramentasDeTreino::pode, this::remover),
                 new FerramentaDoAgente("ajustar_series_exercicio",
-                        "Ajusta as séries de um exercício do rascunho: repetições e descanso de séries existentes (por serieUid), "
+                        "Propõe ajustar as séries de um exercício do rascunho: repetições e descanso de séries existentes (por serieUid), "
                                 + "acrescenta séries (copiam a última) ou remove séries. Não mexe em carga nem técnica.",
                         "{\"type\":\"object\",\"properties\":{" + base + ",\"exercicioUid\":{\"type\":\"string\"},"
                                 + "\"ajustes\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"serieUid\":{\"type\":\"string\"},"
                                 + "\"repsMin\":{\"type\":\"integer\"},\"repsMax\":{\"type\":\"integer\"},\"descansoSegundos\":{\"type\":\"integer\"}},"
                                 + "\"required\":[\"serieUid\"]}},\"acrescentarSeries\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":10},"
                                 + "\"removerSerieUids\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}},"
-                                + "\"required\":[\"alunoId\",\"planoId\",\"exercicioUid\"]}",
+                                + "\"required\":[\"planoId\",\"exercicioUid\"]}",
                         FerramentasDeTreino::pode, this::ajustarSeries),
                 new FerramentaDoAgente("alterar_cabecalho_sessao",
-                        "Muda o nome ou a observação de uma sessão (dia de treino) do rascunho.",
+                        "Propõe mudar o nome ou a observação de uma sessão (dia de treino) do rascunho.",
                         "{\"type\":\"object\",\"properties\":{" + base + ",\"sessaoUid\":{\"type\":\"string\"},"
                                 + "\"nome\":{\"type\":\"string\",\"maxLength\":60},\"observacao\":{\"type\":\"string\",\"maxLength\":300}},"
-                                + "\"required\":[\"alunoId\",\"planoId\",\"sessaoUid\"]}",
+                                + "\"required\":[\"planoId\",\"sessaoUid\"]}",
                         FerramentasDeTreino::pode, this::cabecalho));
     }
 
@@ -89,24 +87,19 @@ class FerramentasDeTreino implements GrupoDeFerramentas {
         AcessoAtual.exigir("BIBLIOTECA_LER");
         Exercicio novo = daBiblioteca(Dados.uuid(in, "novoExercicioId"));
         String uid = Dados.textoObrigatorio(in, "exercicioUid");
-        String[] nomes = new String[2];
-        var r = rascunhos.alterarTreino(ctx, Dados.uuid(in, "alunoId"), Dados.uuid(in, "planoId"), "Trocou um exercício", List.of("exercicio"), raiz -> {
+        return previas.treino(ctx, in, raiz -> {
             ObjectNode ex = ArvoreDoPlano.exercicio(raiz, uid).no();
             boolean eraCardio = "CARDIO".equals(ex.path("modalidade").asText(""));
             if (eraCardio != (novo.getModalidade() == Exercicio.Modalidade.CARDIO)) {
                 throw new ErroDaFerramenta("Cardio só troca por cardio, e exercício de força por exercício de força.");
             }
-            nomes[0] = ex.path("nome").asText("");
-            nomes[1] = novo.getNome();
             ex.put("exercicioId", novo.getId().toString());
             ex.put("nome", novo.getNome());
             ex.put("modalidade", novo.getModalidade().name());
             ex.put("videoUrl", novo.getVideoUrl());
             ex.putNull("equipamento");
             ex.putArray("alternativas");
-            return raiz;
         });
-        return resposta(ctx, "Trocou " + nomes[0] + " por " + nomes[1], r);
     }
 
     private JsonNode adicionar(JsonNode in, ContextoDoAgente ctx) {
@@ -123,8 +116,7 @@ class FerramentasDeTreino implements GrupoDeFerramentas {
             throw new ErroDaFerramenta("Informe de 1 a " + MAXIMO_DE_SERIES_NOVAS + " séries e as repetições mínima e máxima.");
         }
         if (min > max) throw new ErroDaFerramenta("A repetição mínima não pode ser maior que a máxima.");
-        var r = rascunhos.alterarTreino(ctx, Dados.uuid(in, "alunoId"), Dados.uuid(in, "planoId"), "Incluiu " + novo.getNome(),
-                List.of("exercicio", "series"), raiz -> {
+        return previas.treino(ctx, in, raiz -> {
                     ObjectNode sessao = ArvoreDoPlano.sessao(raiz, sessaoUid).no();
                     ArrayNode exs = sessao.get("exercicios") instanceof ArrayNode a ? a : sessao.putArray("exercicios");
                     // o tipo da série (da metodologia da consultoria), o descanso e a unidade vêm de um exercício de força que já existe: o
@@ -146,22 +138,17 @@ class FerramentasDeTreino implements GrupoDeFerramentas {
                         s.put("repsMin", min);
                         s.put("repsMax", max);
                     }
-                    return raiz;
                 });
-        return resposta(ctx, "Incluiu " + novo.getNome() + " (" + n + " séries)", r);
     }
 
     private JsonNode remover(JsonNode in, ContextoDoAgente ctx) {
         String uid = Dados.textoObrigatorio(in, "exercicioUid");
-        String[] nome = new String[1];
-        var r = rascunhos.alterarTreino(ctx, Dados.uuid(in, "alunoId"), Dados.uuid(in, "planoId"), "Removeu um exercício",
-                List.of("exercicio"), raiz -> {
-                    var a = ArvoreDoPlano.exercicio(raiz, uid);
-                    nome[0] = a.no().path("nome").asText("");
-                    a.lista().remove(a.posicao());
-                    return raiz;
-                });
-        return resposta(ctx, "Removeu " + nome[0], r);
+        return previas.treino(ctx, in, raiz -> {
+            var a = ArvoreDoPlano.exercicio(raiz, uid);
+            // tirar um membro deixaria o grupo incompleto e o rascunho sem poder publicar
+            if (a.no().hasNonNull("grupoUid")) throw new ErroDaFerramenta("Este exercício faz parte de um grupo: ajuste o grupo no editor.");
+            a.lista().remove(a.posicao());
+        });
     }
 
     private JsonNode ajustarSeries(JsonNode in, ContextoDoAgente ctx) {
@@ -169,7 +156,7 @@ class FerramentasDeTreino implements GrupoDeFerramentas {
         Integer acrescentar = Dados.inteiroNaFaixa(in, "acrescentarSeries", 1, MAXIMO_DE_SERIES_NOVAS);
         JsonNode brutos = in.path("ajustes");
         if (!brutos.isMissingNode() && !brutos.isNull() && !brutos.isArray()) throw new ErroDaFerramenta("O campo 'ajustes' deve ser uma lista.");
-        // valida tudo antes de abrir o rascunho: um número fora da faixa recusa o pedido inteiro e nada é gravado
+        // valida tudo antes de abrir o rascunho: um número fora da faixa recusa o pedido inteiro
         List<Ajuste> ajustes = new java.util.ArrayList<>();
         for (JsonNode aj : brutos) {
             Integer min = Dados.inteiroNaFaixa(aj, "repsMin", REPS_MINIMAS, REPS_MAXIMAS);
@@ -178,11 +165,8 @@ class FerramentasDeTreino implements GrupoDeFerramentas {
             ajustes.add(new Ajuste(Dados.textoObrigatorio(aj, "serieUid"), min, max,
                     Dados.inteiroNaFaixa(aj, "descansoSegundos", 0, DESCANSO_MAXIMO_SEGUNDOS)));
         }
-        String[] nome = new String[1];
-        var r = rascunhos.alterarTreino(ctx, Dados.uuid(in, "alunoId"), Dados.uuid(in, "planoId"), "Ajustou as séries de um exercício",
-                List.of("series"), raiz -> {
+        return previas.treino(ctx, in, raiz -> {
                     ObjectNode ex = ArvoreDoPlano.exercicio(raiz, uid).no();
-                    nome[0] = ex.path("nome").asText("");
                     ArrayNode series = ex.get("series") instanceof ArrayNode a ? a : ex.putArray("series");
                     for (Ajuste aj : ajustes) {
                         ObjectNode s = serie(series, aj.serieUid());
@@ -211,9 +195,7 @@ class FerramentasDeTreino implements GrupoDeFerramentas {
                         ObjectNode ultima = (ObjectNode) series.get(series.size() - 1);
                         for (int i = 0; i < acrescentar; i++) series.add(serieNova(ultima));
                     }
-                    return raiz;
                 });
-        return resposta(ctx, "Ajustou as séries de " + nome[0], r);
     }
 
     /** A série é de aquecimento pela metodologia do próprio plano (sem metodologia, o papel é desconhecido). */
@@ -231,16 +213,14 @@ class FerramentasDeTreino implements GrupoDeFerramentas {
     private JsonNode cabecalho(JsonNode in, ContextoDoAgente ctx) {
         String sessaoUid = Dados.textoObrigatorio(in, "sessaoUid");
         String nome = Dados.textoAte(in, "nome", NOME_DA_SESSAO_MAXIMO);
-        String obs = Dados.textoAte(in, "observacao", OBSERVACAO_DA_SESSAO_MAXIMA);
+        String obs = Dados.textoLongoAte(in, "observacao", OBSERVACAO_DA_SESSAO_MAXIMA);
         if (nome == null && obs == null) throw new ErroDaFerramenta("Informe o nome ou a observação.");
-        var r = rascunhos.alterarTreino(ctx, Dados.uuid(in, "alunoId"), Dados.uuid(in, "planoId"), "Ajustou o cabeçalho de uma sessão",
-                List.of("sessao"), raiz -> {
-                    ObjectNode s = ArvoreDoPlano.sessao(raiz, sessaoUid).no();
-                    if (nome != null) s.put("nome", nome);
-                    if (obs != null) s.put("observacao", obs);
-                    return raiz;
-                });
-        return resposta(ctx, "Ajustou o cabeçalho de uma sessão", r);
+        Dados.conferirTextoDoModelo(ctx, nome, obs);
+        return previas.treino(ctx, in, raiz -> {
+            ObjectNode s = ArvoreDoPlano.sessao(raiz, sessaoUid).no();
+            if (nome != null) s.put("nome", nome);
+            if (obs != null) s.put("observacao", obs);
+        });
     }
 
     private Exercicio daBiblioteca(UUID id) {
@@ -275,14 +255,5 @@ class FerramentasDeTreino implements GrupoDeFerramentas {
         ObjectNode s = modelo.deepCopy();
         s.put("uid", UUID.randomUUID().toString());
         return s;
-    }
-
-    private JsonNode resposta(ContextoDoAgente ctx, String etapa, RascunhosDoAgente.Resultado r) {
-        ctx.etapas().add(etapa);
-        ObjectNode o = Dados.objeto();
-        o.put("ok", true).put("observacao", "Alterado só no rascunho; o treinador publica.");
-        Dados.problemas(o, "errosDeValidacao", r.erros());
-        Dados.problemas(o, "avisosDeValidacao", r.avisos());
-        return o;
     }
 }

@@ -45,6 +45,7 @@ import { AvisoDePerguntaDoInstagram } from './AvisoDePerguntaDoInstagram';
 import { TelaDoEditor } from '../plano/TelaDoEditor';
 import { CamposFixosNaPrevia, PlanoNaPrevia } from './CamposFixosNaPrevia';
 import { ConfiguracaoDoLink, useLinkDoQuestionario } from './ConfiguracaoDoLink';
+import { OfertaDoLink } from './OfertaDoLink';
 import { ColunaCheia, IndiceDoQuestionario, IndiceSuspenso, irParaBloco, useItemVisivel } from './IndiceDoQuestionario';
 import { PreviaDoQuestionario, SECAO_DOS_CAMPOS_FIXOS } from './PreviaDoQuestionario';
 import { SecoesDoQuestionario } from './SecoesDoQuestionario';
@@ -259,6 +260,7 @@ export function EditorQuestionario({ id }: { id: string }) {
 
         {/* D11 b: a configuração do link deste questionário mora no editor (vale na hora, fora do rascunho e do Publicar). */}
         {inscricao ? <ConfiguracaoDoLink id={id} link={link} editavel={!d.arquivado} rascunhoPendente={editor.pendente} /> : null}
+        {inscricao ? <OfertaDoLink id={id} editavel={!d.arquivado} /> : null}
 
         {/* D4: pergunta parecida com o campo fixo Instagram só é avisada; remover é escolha do treinador. */}
         {inscricao && editavel ? <AvisoDePerguntaDoInstagram conteudo={e.conteudo} aoMudar={editor.alterarConteudo} /> : null}

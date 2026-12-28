@@ -18,9 +18,9 @@ export const ATRASO_SEM_CONEXAO_MS = 2500;
  * pendente e falha aparecem na hora; "Enviando…" com a fila vazia não aparece.
  */
 export function SeloSincronizacao({ noRodape = false }: { noRodape?: boolean }) {
-  const { pendentes, falhas, falhasDeMobilidade, falhasDeConclusao, falhasDeAgua, envio, online, tentarDeNovo } = useAluno();
+  const { pendentes, falhas, falhasDeMobilidade, falhasDeConclusao, falhasDeAgua, falhasDeAparelhos, envio, online, tentarDeNovo } = useAluno();
   const { cores } = useTema();
-  const estado = estadoSincronizacao({ pendentes, falhas: falhas.length + falhasDeMobilidade.length + falhasDeConclusao.length + falhasDeAgua.length, envio, online });
+  const estado = estadoSincronizacao({ pendentes, falhas: falhas.length + falhasDeMobilidade.length + falhasDeConclusao.length + falhasDeAgua.length + falhasDeAparelhos.length, envio, online });
   // Só o "Sem conexão" puro (sem nada pendente nem falha) espera; com algo a enviar o selo já tem o que dizer.
   const soSemRede = noRodape && !estado.tentar && (!online || envio === 'semConexao') && pendentes === 0;
   const [passouOAtraso, setPassouOAtraso] = useState(false);

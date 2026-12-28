@@ -8,13 +8,15 @@ import { textoDaPendenciaDeCobranca } from './pendenciasDeCobranca';
 
 export type DestinoDoInicio =
   | 'SEM_ACESSO' | 'PARA_REVISAR' | 'ATRASADAS' | 'RETORNOS' | 'COBRAR_WHATSAPP' | 'COBRANCA_ATRASADA' | 'INTERESSADOS' | 'PLANOS_TERMINANDO'
-  | 'SEM_REGISTRO' | 'TROCAS';
+  | 'SEM_REGISTRO' | 'TROCAS' | 'VALIDAR_VIDEOS';
 
 export interface PendenciasDoInicio {
   /** Alunos ativos que ainda não entraram no app (`alunosSemAcesso` do painel). Nulo = sem permissão de convidar ou sem o número. */
   semAcesso?: number | null;
   /** Nulo = sem permissão para ver (o item não entra na conta). */
   paraRevisar: number | null;
+  /** Vídeos de campeonato esperando validação (`GET /comunidade/desafios/tentativas`); nulo = sem permissão ou sem o número. */
+  paraValidar?: number | null;
   atrasadas: number | null;
   interessadosNovos: number | null;
   /** Retornos combinados com interessados (`GET /inscricoes/contagens`): vencidos e marcados para hoje. */
@@ -33,7 +35,8 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
 
 /**
  * A primeira pendência, na ordem do trabalho do dia: aluno sem acesso (sem convite ele não registra nem atualiza, então
- * convidar vem antes de cobrar o que ele não consegue fazer), atualização para revisar (o aluno espera o feedback), atrasadas,
+ * convidar vem antes de cobrar o que ele não consegue fazer), atualização para revisar (o aluno espera o feedback), vídeo de
+ * campeonato para validar (idem), atrasadas,
  * retorno a interessado já vencido (combinado e não cumprido), pagamento atrasado (fecha o grupo dos atrasos), interessados novos (quem espera contato), retornos
  * marcados para hoje, planos que terminam, alunos sem registro e trocas de exercício para ver. Nada pendente = nulo.
  */
@@ -43,6 +46,7 @@ export const TETO_PLANOS_TERMINANDO = 20;
 export function proximoPassoDoInicio(p: PendenciasDoInicio): { texto: string; acao: string; destino: DestinoDoInicio; cobranca?: PendenciaDeCobranca } | null {
   if (p.semAcesso) return { texto: `${plural(p.semAcesso, 'aluno ainda não tem', 'alunos ainda não têm')} acesso.`, acao: p.semAcesso === 1 ? 'Enviar convite' : 'Enviar convites', destino: 'SEM_ACESSO' };
   if (p.paraRevisar) return { texto: `${plural(p.paraRevisar, 'atualização chegou', 'atualizações chegaram')} para revisar.`, acao: 'Revisar agora', destino: 'PARA_REVISAR' };
+  if (p.paraValidar) return { texto: `${plural(p.paraValidar, 'vídeo de campeonato espera', 'vídeos de campeonato esperam')} validação.`, acao: 'Validar vídeos', destino: 'VALIDAR_VIDEOS' };
   if (p.atrasadas) return { texto: `${plural(p.atrasadas, 'atualização está atrasada', 'atualizações estão atrasadas')}.`, acao: 'Ver atrasadas', destino: 'ATRASADAS' };
   if (p.retornosAtrasados) return { texto: `${plural(p.retornosAtrasados, 'retorno a interessado está atrasado', 'retornos a interessados estão atrasados')}.`, acao: 'Ver retornos', destino: 'RETORNOS' };
   if (p.cobranca) {
@@ -77,6 +81,8 @@ export interface FontesDoResumo {
   trocas?: EstadoDaFonte;
   /** Só presente com Financeiro ligado e `FINANCEIRO_LER` + `ALUNO_LER`: sem eles a fonte não existe (não vira "sem acesso"). */
   cobrancas?: EstadoDaFonte;
+  /** Só presente com `COMUNIDADE_MODERAR`: quem não valida vídeo não tem o que conferir. */
+  paraValidar?: EstadoDaFonte;
 }
 
 /** Sem acesso, nada a consultar; carregando, ainda não se sabe; só `pronta` com o número lido vale como consultada. */

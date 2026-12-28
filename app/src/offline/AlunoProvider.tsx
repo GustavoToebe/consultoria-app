@@ -11,6 +11,8 @@ import {
   enviarAgua,
   enviarMarcacoesDaDieta,
   enviarPreferenciaDeAgua,
+  aparelhosDoAluno,
+  enviarAparelhosDoAluno,
   enviarPreferenciaDeMarcacao,
   preferenciaDeAguaDoAluno,
   marcacoesDaDietaDoAluno,
@@ -31,6 +33,8 @@ import {
   placasDoAluno,
 } from '../api/rotas';
 import type { AguaRegistrada, PreferenciaDeAgua, RefeicaoMarcada, Atualizacao, DemonstracaoDoAluno, MarcacaoDoDia, MobilidadeDoAluno, NotasDoAlunoResponse, PastaDoAluno, PlacasDoExercicio, PlanosDaPasta, RefeicaoDoDiaMarcado, RegistroMobilidadeFeito, SessaoConcluidaDoServidor } from '../api/tipos';
+import type { Aparelho } from '../dominio/aparelho';
+import { comPendencias, fundirDoServidor as fundirAparelhos, resolverConflito, type AparelhoLocal } from '../dominio/aparelhoSincronizado';
 import { fundirAgua, type DiaDeAguaDoAluno } from '../dominio/aguaDoDia';
 import { PREFERENCIA_DE_FABRICA } from '../dominio/preferenciaDeAgua';
 import { diaDaMarcacao as hojeDaMarcacao, type MarcacaoDaDietaDoAluno } from '../dominio/marcacaoDaDieta';
@@ -334,6 +338,13 @@ interface ValorAluno {
    */
   definirPlacas: (exercicioId: string, mudanca: MudancaDePlacas) => Promise<ResultadoDasPlacas>;
   salvarCargaDeTrabalho: (exercicioUid: string, data: string, carga: number | null) => Promise<void>;
+  /** Memória de aparelhos do aluno (do aparelho e do servidor); `situacao: 'CONFLITO'` pede a escolha. */
+  aparelhos: AparelhoLocal[];
+  /** Grava a mudança no aparelho (`lembrarMontagem`, `arquivarAparelho`) e envia o que mudou de cadastro. */
+  alterarAparelhos: (mudar: (atuais: AparelhoLocal[]) => Aparelho[]) => Promise<void>;
+  resolverConflitoDoAparelho: (id: string, escolha: 'APARELHO' | 'SERVIDOR') => Promise<void>;
+  /** Aparelhos que o servidor recusou (o `motivo` diz por quê); "Tentar de novo" reenvia. */
+  falhasDeAparelhos: AparelhoLocal[];
   sincronizarAgora: () => Promise<void>;
   tentarDeNovo: () => Promise<void>;
 }
@@ -450,6 +461,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
         enviarMarcacoesDaDieta,
         enviarPreferenciaDeMarcacao,
         enviarPreferenciaDeAgua,
+        enviarAparelhosDoAluno,
       ),
     [repositorio],
   );
@@ -552,6 +564,17 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     return { ok: true };
   }, [trocarPlacas, enviarPlacas]);
 
+  // Aparelhos (E1 1C): o repositório é a fonte (o envio também a muda); o estado só a espelha. Sem conexão fica o salvo.
+  const [aparelhos, setAparelhos] = useState<AparelhoLocal[]>([]);
+  const baixarAparelhos = useCallback(async () => {
+    try {
+      const doServidor = await aparelhosDoAluno();
+      setAparelhos(await repositorio.alterarAparelhos((a) => fundirAparelhos(a, doServidor)));
+    } catch {
+      // Fica como está.
+    }
+  }, [repositorio]);
+
   const [envio, setEnvio] = useState<EstadoEnvio>('ocioso');
   const [mensagemEnvio, setMensagemEnvio] = useState<string | null>(null);
   const [online, setOnline] = useState(true);
@@ -568,6 +591,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       repositorio.lerPreferenciaDeMarcacao().then((p) => { if (!gravandoMarcacao.current) setPreferenciaLocal(p); }),
       repositorio.listarNotas().then(setNotasLocais),
       repositorio.listarMidias().then(setMidiasLocais),
+      repositorio.lerAparelhos().then(setAparelhos),
     ]).then(() => undefined),
     [repositorio],
   );
@@ -735,6 +759,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     const conclusoes = baixarSessoesConcluidas();
     const ultimas = baixarUltimasNotas();
     const doServidor = baixarPlacas();
+    const dosAparelhos = baixarAparelhos();
     try {
       const novo = await painelAluno();
       await repositorio.salvarPacote(novo);
@@ -761,7 +786,8 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     await conclusoes;
     await ultimas;
     await doServidor;
-  }, [repositorio, atualizarMarca, atualizarAtualizacao, baixarMobilidade, baixarDemonstracoes, baixarMarcasDeMobilidade, baixarAgua, baixarMarcacoes, baixarSessoesConcluidas, baixarUltimasNotas, baixarPlacas, carregarSemanaDoServidor, recarregarPerfil]);
+    await dosAparelhos;
+  }, [baixarAparelhos, repositorio, atualizarMarca, atualizarAtualizacao, baixarMobilidade, baixarDemonstracoes, baixarMarcasDeMobilidade, baixarAgua, baixarMarcacoes, baixarSessoesConcluidas, baixarUltimasNotas, baixarPlacas, carregarSemanaDoServidor, recarregarPerfil]);
 
   const sincronizar = useCallback(async () => {
     if (espera.current) {
@@ -783,7 +809,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       if (r.tipo === 'ok') void enviarMidias();
     } else if (r.tipo === 'semConexao') {
       setEnvio('semConexao');
-      const [series, mobilidade, conclusoes, agua, notas, marcacoes, preferencia, preferenciaDeAgua] = await Promise.all([
+      const [series, mobilidade, conclusoes, agua, notas, marcacoes, preferencia, preferenciaDeAgua, dosAparelhos] = await Promise.all([
         repositorio.pendentes(1),
         repositorio.pendentesMobilidade(1),
         // Chave desligada: a conclusão (e a nota) na fila não é pendência (não é enviada) e não pede nova tentativa.
@@ -793,8 +819,9 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
         repositorio.pendentesMarcacoesDaDieta(1),
         repositorio.lerPreferenciaDeMarcacao(),
         repositorio.lerPreferenciaDeAgua(),
+        repositorio.lerAparelhos(),
       ]);
-      if (series.length || mobilidade.length || conclusoes.length || agua.length || notas.length || marcacoes.length || preferencia?.situacao === 'LOCAL' || preferenciaDeAgua?.situacao === 'LOCAL') {
+      if (dosAparelhos.some((a) => a.situacao === 'LOCAL') || series.length || mobilidade.length || conclusoes.length || agua.length || notas.length || marcacoes.length || preferencia?.situacao === 'LOCAL' || preferenciaDeAgua?.situacao === 'LOCAL') {
         const ms = ESPERAS_MS[Math.min(falhasSeguidas.current, ESPERAS_MS.length - 1)];
         falhasSeguidas.current++;
         espera.current = setTimeout(() => void sincronizar(), ms);
@@ -849,6 +876,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
         void repositorio.listarNotas().then(setNotasLocais, () => undefined);
         void repositorio.lerPreferenciaDeAgua().then((pa) => vivo && pa && !mudancasNaAgua.current && setPreferenciaDeAguaLocal(pa), () => undefined);
         void repositorio.listarMidias().then(setMidiasLocais, () => undefined);
+        void repositorio.lerAparelhos().then(setAparelhos, () => undefined);
         void repositorio.lerUltimasNotas().then((u) => vivo && setUltimasNotas((agora) => (agora.length ? agora : u)), () => undefined);
         setPacote(p);
         setMobilidade(m);
@@ -903,8 +931,8 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     [registros, mobilidadeLocal, conclusoesLocais, retornoHabilitado, aguaLocal, notasLocais],
   );
 
-  // A marcação da dieta pendente também conta (selo, laço de 60 s).
-  const pendentes = pendentesDaFila + marcacoesLocais.filter((r) => r.situacao === 'LOCAL').length;
+  // A marcação da dieta e o aparelho pendentes também contam (selo, laço de 60 s, aviso do "Sair").
+  const pendentes = pendentesDaFila + marcacoesLocais.filter((r) => r.situacao === 'LOCAL').length + aparelhos.filter((a) => a.situacao === 'LOCAL').length;
 
   // Mídia esperando: tenta de novo a cada 60 s (as esperas de cada item decidem quem vai de fato).
   const temMidiaNaFila = retornoHabilitado && midiasLocais.some((m) => m.estado === 'aguardando' || m.estado === 'enviando');
@@ -962,6 +990,17 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     },
     [repositorio, recarregarRegistros, sincronizar],
   );
+
+  const mudarAparelhos = useCallback(
+    async (mudar: (atuais: AparelhoLocal[]) => AparelhoLocal[]) => {
+      setAparelhos(await repositorio.alterarAparelhos(mudar));
+      if (envioAgendado.current) clearTimeout(envioAgendado.current);
+      envioAgendado.current = setTimeout(() => void sincronizar(), ESPERA_APOS_GRAVAR_MS);
+    },
+    [repositorio, sincronizar],
+  );
+  const alterarAparelhos = useCallback((mudar: (atuais: AparelhoLocal[]) => Aparelho[]) => mudarAparelhos((a) => comPendencias(a, mudar(a))), [mudarAparelhos]);
+  const resolverConflitoDoAparelho = useCallback((id: string, escolha: 'APARELHO' | 'SERVIDOR') => mudarAparelhos((a) => resolverConflito(a, id, escolha)), [mudarAparelhos]);
 
   const marcarMobilidade = useCallback(
     async (dados: DadosMobilidade) => {
@@ -1097,15 +1136,19 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       // "Salvar" acabou de marcar as preenchidas e o estado da tela ainda não as tem. O servidor confere de novo.
       const plano = pacote?.pacote.treino;
       const daVersao = plano?.versaoId === dados.planoVersaoId ? todasAsSessoes(plano.conteudo).find((x) => x.uid === dados.sessaoUid) : undefined;
-      const temSerie = treinoTemSerieMarcada(fundirComServidor(await repositorio.listar(), doServidor), dados);
-      const soGuia = !temSerie && !!daVersao && sessaoSoGuia(daVersao, plano?.conteudo.metodologia?.configuracao);
-      if (!temSerie && !soGuia) {
+      const metodologia = plano?.conteudo.metodologia?.configuracao;
+      // Só pela sessão, como o servidor: anotar o aquecimento de uma sessão só-guia não a faz contar como treino com carga.
+      const soGuia = !!daVersao && sessaoSoGuia(daVersao, metodologia);
+      const locais = await repositorio.listarSessoesConcluidas();
+      // A que já está concluída só é atualizada (comentário, esforço): não pede série de novo.
+      const jaConcluida = !!conclusaoDe(fundirConclusoes(locais, conclusoesDoServidor), dados.planoVersaoId, dados.sessaoUid, dados.data)?.concluida;
+      if (!soGuia && !jaConcluida && !treinoTemSerieMarcada(fundirComServidor(await repositorio.listar(), doServidor), dados, daVersao, metodologia)) {
         return { ok: false, problemas: { geral: `${MOTIVO_SEM_SERIES} para concluir o treino.` } };
       }
       // A mídia é conferida antes de gravar a conclusão: nada fica pela metade. Concluir de novo o mesmo treino conta o que já
       // está na fila dele (o mesmo registro), para não passar de 4 fotos nem de um vídeo.
       const novas = dados.midias ?? [];
-      const existente = (await repositorio.listarSessoesConcluidas()).find((c) => chaveDaSessaoConcluida(c) === chaveDaSessaoConcluida(dados));
+      const existente = locais.find((c) => chaveDaSessaoConcluida(c) === chaveDaSessaoConcluida(dados));
       const jaNaFila = existente ? (await repositorio.listarMidias()).filter((m) => m.sessaoConcluidaId === existente.id) : [];
       const jaNoTreino = { fotos: jaNaFila.filter((m) => m.tipo === 'FOTO').length, video: jaNaFila.some((m) => m.tipo === 'VIDEO') };
       for (const m of novas) {
@@ -1137,7 +1180,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       agendarEnvio();
       return naoAdicionadas ? { ok: true, registro, midiasNaoAdicionadas: naoAdicionadas } : { ok: true, registro };
     },
-    [repositorio, recarregarRegistros, agendarEnvio, guardarEnfileirandoMidia, pacote, doServidor],
+    [repositorio, recarregarRegistros, agendarEnvio, guardarEnfileirandoMidia, pacote, doServidor, conclusoesDoServidor],
   );
 
   const reabrirTreino = useCallback(
@@ -1310,6 +1353,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
 
   const tentarDeNovo = useCallback(async () => {
     await repositorio.reenviarFalhas();
+    setAparelhos(await repositorio.lerAparelhos());
     await sincronizar();
   }, [repositorio, sincronizar]);
 
@@ -1388,10 +1432,14 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       placasDoExercicio: (exercicioId) => placasDe(placas.porExercicio, exercicioId),
       definirPlacas,
       salvarCargaDeTrabalho,
+      aparelhos,
+      alterarAparelhos,
+      resolverConflitoDoAparelho,
+      falhasDeAparelhos: aparelhos.filter((a) => a.situacao === 'FALHOU'),
       sincronizarAgora: sincronizar,
       tentarDeNovo,
     };
-  }, [placas, definirPlacas, atualizacao,atualizarAtualizacao,descanso, iniciarDescanso, reservarDescanso, cancelarDescansoDe, ajustarDescanso, pularDescanso, repositorio, escolhida, escolherPasta, pacote, mobilidade, demonstracoes, carregando, erroPacote, pacoteRecusado, registros, doServidor, mobilidadeLocal, marcasDoServidor, marcarMobilidade, aguaLocal, aguaDoServidor, marcarAgua, preferenciaDeAgua, definirPreferenciaDeAgua, marcacaoDaDieta, marcacoesLocais, conclusoesLocais, conclusoesDoServidor, conclusoesLidas, totalDoServidor, inicios, retornoHabilitado, sessoesConcluidasNoAparelho, falhasDeConclusao, concluirTreino, reabrirTreino, iniciarTreino, moverTreinoParaHoje, descartarTreino, descartarAndamento, notasLocais, ultimasNotas, notasDoServidor, midiasLocais, salvarNotaDoExercicio, adicionarMidia, reenviarMidia, removerMidia, carregarSemanaDoServidor, semanaDoAparelho, cargas, pendentes, envio, mensagemEnvio, online, registrar, salvarCargaDeTrabalho, rascunhos, salvarRascunhoDaSerie, sincronizar, tentarDeNovo]);
+  }, [aparelhos, alterarAparelhos, resolverConflitoDoAparelho, placas, definirPlacas, atualizacao,atualizarAtualizacao,descanso, iniciarDescanso, reservarDescanso, cancelarDescansoDe, ajustarDescanso, pularDescanso, repositorio, escolhida, escolherPasta, pacote, mobilidade, demonstracoes, carregando, erroPacote, pacoteRecusado, registros, doServidor, mobilidadeLocal, marcasDoServidor, marcarMobilidade, aguaLocal, aguaDoServidor, marcarAgua, preferenciaDeAgua, definirPreferenciaDeAgua, marcacaoDaDieta, marcacoesLocais, conclusoesLocais, conclusoesDoServidor, conclusoesLidas, totalDoServidor, inicios, retornoHabilitado, sessoesConcluidasNoAparelho, falhasDeConclusao, concluirTreino, reabrirTreino, iniciarTreino, moverTreinoParaHoje, descartarTreino, descartarAndamento, notasLocais, ultimasNotas, notasDoServidor, midiasLocais, salvarNotaDoExercicio, adicionarMidia, reenviarMidia, removerMidia, carregarSemanaDoServidor, semanaDoAparelho, cargas, pendentes, envio, mensagemEnvio, online, registrar, salvarCargaDeTrabalho, rascunhos, salvarRascunhoDaSerie, sincronizar, tentarDeNovo]);
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 }
@@ -1400,6 +1448,18 @@ export function useAluno(): ValorAluno {
   const valor = useContext(Contexto);
   if (!valor) throw new Error('useAluno fora do AlunoProvider');
   return valor;
+}
+
+const SEM_APARELHOS = { aparelhos: [] as AparelhoLocal[], alterar: async () => undefined, resolverConflito: async () => undefined };
+
+/** A memória de aparelhos; fora do `AlunoProvider` ("ver como o aluno") fica vazia e nada é gravado. */
+export function useAparelhosDoAluno(): {
+  aparelhos: AparelhoLocal[];
+  alterar: ValorAluno['alterarAparelhos'];
+  resolverConflito: ValorAluno['resolverConflitoDoAparelho'];
+} {
+  const valor = useContext(Contexto);
+  return valor ? { aparelhos: valor.aparelhos, alterar: valor.alterarAparelhos, resolverConflito: valor.resolverConflitoDoAparelho } : SEM_APARELHOS;
 }
 
 /** Atalho da tela do exercício: a escolha de placas dele e como mudá-la (sem `exercicioId` não há preferência). */

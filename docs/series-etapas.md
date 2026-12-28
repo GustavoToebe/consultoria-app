@@ -72,7 +72,8 @@ O registro da série (`RegistroEnvio` / `ExecucaoDtos.RegistroExecucao`) ganha:
 
 - `EtapaRegistrada = { posicao, repeticoes, carga, situacao: 'FEITA' | 'NAO_REALIZADA' }`. Posição de 1 a N, sem repetir (N =
   número de blocos, ou pausas + 1). Etapa ausente = ainda não feita. Repetições de 0 a 500 (vazio = não informado), carga de
-  0 a 2000 com 2 casas. O servidor não recusa por passar da meta.
+  0 a 2000 com 2 casas. O servidor não recusa por passar da meta. Etapa feita pode levar `cargaExtra` (base + adicional,
+  kg ou lb, anilhas opcionais): a `carga` da etapa tem de ser a soma; a carga extra nunca vai na série com etapas.
 - O servidor **recalcula** o total da série: repetições = soma das etapas feitas, só quando nenhuma está pendente e toda
   etapa feita tem repetições (senão, nulo = parcial). Carga = a carga comum das etapas feitas; com cargas diferentes, nula
   ("carga variável"). O total e a carga que o cliente manda são ignorados nessas séries.

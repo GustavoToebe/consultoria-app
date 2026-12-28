@@ -159,13 +159,17 @@ class ItensDoPlanoIntegrationTest extends AbstractIntegrationTest {
     }
 
     private void registrarSerieConcluida(LocalDate dia) throws Exception {
+        registrarSerieConcluida(dia, treino.wsUid());
+    }
+
+    private void registrarSerieConcluida(LocalDate dia, UUID serieUid) throws Exception {
         String versaoId = api.get("/aluno/painel", loginAluno, 200).path("treino").path("versaoId").asString();
         Map<String, Object> r = new LinkedHashMap<>();
         r.put("id", UUID.randomUUID().toString());
         r.put("planoVersaoId", versaoId);
         r.put("sessaoUid", treino.sessaoUid().toString());
         r.put("exercicioUid", treino.exercicioUid().toString());
-        r.put("serieUid", treino.wsUid().toString());
+        r.put("serieUid", serieUid.toString());
         r.put("data", dia.toString());
         r.put("carga", "30");
         r.put("repeticoes", 8);
@@ -283,8 +287,10 @@ class ItensDoPlanoIntegrationTest extends AbstractIntegrationTest {
     @Test void comRegistroDiasTreinadosSoAceitamOsDiasComSerieConcluida() throws Exception {
         LocalDate treinou = hoje.minusDays(2);
         registrarSerieConcluida(treinou);
+        // dia só com feeder anotado não é dia treinado, como no resumo do período
+        registrarSerieConcluida(hoje.minusDays(4), treino.fsUid());
         // com registro: a semana e as outras datas do período são recusadas
-        for (String ruim : List.of("3", hoje.minusDays(5).toString(), hoje.toString())) {
+        for (String ruim : List.of("3", hoje.minusDays(5).toString(), hoje.minusDays(4).toString(), hoje.toString())) {
             assertThat(campoDoErro(enviar(respostas("dia", List.of(escolha(ruim, "x"))), 422))).as(ruim).isEqualTo("dia");
         }
         JsonNode enviada = enviar(respostas("dia", List.of(escolha(treinou.toString(), "Cansaço"))), 200);

@@ -25,8 +25,27 @@ public class LinkDoFormularioController {
 
     private final ConfiguracaoInscricaoService link;
 
-    public LinkDoFormularioController(ConfiguracaoInscricaoService link) {
+    private final OfertaDeInscricaoService oferta;
+
+    public LinkDoFormularioController(ConfiguracaoInscricaoService link, OfertaDeInscricaoService oferta) {
         this.link = link;
+        this.oferta = oferta;
+    }
+
+    @PreAuthorize("hasAuthority('PERM_INSCRICAO_LER')")
+    @GetMapping("/questionarios/{id}/link/oferta")
+    public InscricaoDtos.OfertaResponse lerOferta(@PathVariable UUID id) {
+        return oferta.ler(id);
+    }
+
+    /** Trocar o modelo de treino ou publicá-lo sozinho exige ainda {@code TREINO_ALTERAR}. */
+    @PreAuthorize("hasAuthority('PERM_INSCRICAO_ALTERAR')")
+    @PutMapping("/questionarios/{id}/link/oferta")
+    public InscricaoDtos.OfertaResponse salvarOferta(@PathVariable UUID id,
+                                                    @RequestBody @Valid InscricaoDtos.OfertaRequest request,
+                                                    @org.springframework.security.core.annotation.AuthenticationPrincipal
+                                                    br.com.treinos.api.security.UsuarioAutenticado eu) {
+        return oferta.salvar(id, request, eu.usuarioId());
     }
 
     @PreAuthorize("hasAuthority('PERM_INSCRICAO_LER')")

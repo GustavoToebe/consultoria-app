@@ -132,9 +132,9 @@ class ExecucoesIntegrationTest extends AbstractIntegrationTest {
         assertThat(api.get(progresso, semSensivel, 200).toString()).contains("p5").doesNotContain("Cadeira do canto");
         // A série continua lá, só sem a observação; e o aluno vê a própria.
         assertThat(lista.get(0).get("sessoes").get(0).get("exercicios").get(0).get("series")).hasSize(1);
-        // Só o id da posição do seletor, sem montagem nem nome: basta para não comparar posições diferentes.
+        // Só os ids do aparelho e da posição do seletor, sem montagem nem nome: basta para não comparar aparelhos ou posições diferentes.
         JsonNode serie = lista.get(0).get("sessoes").get(0).get("exercicios").get(0).get("series").get(0);
-        assertThat(serie.get("perfilId").asString()).isEqualTo("p5");
+        assertThat(serie.get("perfilId").asString()).isEqualTo("a1|p5");
         assertThat(serie.path("montagem").isNull() || serie.path("montagem").isMissingNode()).isTrue();
         assertThat(api.get("/aluno/execucoes", aluno, 200).toString()).contains("Dor leve");
     }

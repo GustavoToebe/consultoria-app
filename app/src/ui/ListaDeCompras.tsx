@@ -1,3 +1,4 @@
+import { Children, isValidElement, type ReactNode } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 
 import type { ConteudoDieta } from '../api/tipos';
@@ -13,7 +14,7 @@ import {
   type PeriodoDaLista,
 } from '../dominio/listaDeCompras';
 import { nomeDaOpcao } from '../dominio/dieta';
-import { corteEmDuasColunas } from '../dominio/alvenaria';
+import { corteEmDuasColunas, grupoDomina } from '../dominio/alvenaria';
 import { agruparLista, contagemDoGrupo, TITULO_SEM_GRUPO } from '../dominio/gruposDaLista';
 import { textoDosDiasCurtos } from '../dominio/variacoesDaDieta';
 import { useTema } from '../tema/TemaProvider';
@@ -109,23 +110,30 @@ const VAO = espaco(3);
  * esquerda, pelo número de itens), colunas flex que só o CSS põe lado a lado a partir de 640 px de lista e empilha abaixo
  * disso, com o vão fixo (16/12: a `Alvenaria`, que media a altura de cada grupo, entrava em laço com a barra de rolagem da
  * folha e a lista piscava; aqui nada é medido em JS). A ordem de leitura e do Tab é a da lista nas duas larguras.
+ * Na lista `longa` em que um grupo domina (cortar entre grupos deixaria uma coluna quase com tudo), os grupos ficam um embaixo
+ * do outro e os itens de cada um vão em duas colunas, linha a linha (`GradeDeItens`, 24/12), com o mesmo ponto de troca.
  * Quando todos os itens estão sem grupo, o título é "Itens da lista", não "Outros itens" (outros em relação a nada).
  * À direita de cada linha, o que comprar: a quantidade em negrito com algarismos tabulares na fonte do texto, "cru" e o
  * equivalente em dúzias do ovo em secundário. `mudaram` (chaves) acende as linhas que a troca de opção mexeu e `saidas`
  * mostra, riscadas, as que saíram, pelo instante que quem chama decide. Cada grupo leva o testID `grupo-da-lista-<chave>`.
  */
-export function ListaDeCompras({ linhas, mudaram, saidas = [] }: {
+export function ListaDeCompras({ linhas, mudaram, saidas = [], longa }: {
   linhas: readonly LinhaDaLista[];
   mudaram?: ReadonlySet<string>;
   saidas?: readonly LinhaDaLista[];
+  /** Lista longa (24/12): com um grupo só, ou um que domina a lista, os itens dele também vão em duas colunas. */
+  longa?: boolean;
 }) {
   if (!linhas.length && !saidas.length) return <Vazio titulo="Nada para listar" texto="A dieta não tem itens com quantidade." />;
   const saiu = new Set(saidas.map((l) => l.chave));
   const grupos = agruparLista([...linhas, ...saidas], (l) => l.grupo);
   const soSemGrupo = grupos.length === 1 && grupos[0].titulo === TITULO_SEM_GRUPO;
   const restantes = (itens: readonly LinhaDaLista[]) => itens.filter((l) => !saiu.has(l.chave)).length;
-  const corte = corteEmDuasColunas(grupos.map((g) => g.itens.length + 1));
-  const colunas = corte < grupos.length ? [grupos.slice(0, corte), grupos.slice(corte)] : [grupos];
+  const pesos = grupos.map((g) => g.itens.length + 1);
+  const emGrade = !!longa && grupoDomina(pesos);
+  const Itens = emGrade ? GradeDeItens : ListaEmLinhas;
+  const corte = corteEmDuasColunas(pesos);
+  const colunas = !emGrade && corte < grupos.length ? [grupos.slice(0, corte), grupos.slice(corte)] : [grupos];
   return (
     <View style={estilos.colunas}>
       {colunas.map((coluna, k) => (
@@ -137,13 +145,28 @@ export function ListaDeCompras({ linhas, mudaram, saidas = [] }: {
                 {/* Grupo cujos itens todos acabaram de sair: sem "· 0 itens" no instante em que ainda aparece riscado. */}
                 {restantes(g.itens) ? <Texto variante="suave">{`· ${contagemDoGrupo(restantes(g.itens))}`}</Texto> : null}
               </View>
-              <ListaDeLinhas divisorias>
+              <Itens>
                 {g.itens.map((l) => <LinhaDaPrevia key={l.chave} linha={l} destaque={saiu.has(l.chave) ? 'saiu' : mudaram?.has(l.chave) ? 'mudou' : null} />)}
-              </ListaDeLinhas>
+              </Itens>
             </View>
           ))}
         </View>
       ))}
+    </View>
+  );
+}
+
+const ListaEmLinhas = ({ children }: { children: ReactNode }) => <ListaDeLinhas divisorias>{children}</ListaDeLinhas>;
+
+/** Os itens de um grupo em duas colunas, linha a linha (a leitura e o Tab seguem a lista); sem largura, uma embaixo da outra. */
+function GradeDeItens({ children }: { children: ReactNode }) {
+  const { cores } = useTema();
+  const itens = Children.toArray(children);
+  return (
+    <View style={estilos.grade}>
+      {itens.map((item, i) => <View key={isValidElement(item) ? item.key : i} style={[estilos.metade, estilos.celula, { borderTopColor: cores.divisor }]}>{item}</View>)}
+      {/* Número ímpar: o lugar vazio segura o último na coluna da esquerda (sem ele, ocuparia a linha toda). */}
+      {itens.length % 2 ? <View style={estilos.metade} /> : null}
     </View>
   );
 }
@@ -180,7 +203,10 @@ const estilos = StyleSheet.create({
   // As duas colunas quebram linha (empilham) quando não cabem 2 × metade + vão: o ponto de troca é só do CSS, sem medida.
   colunas: { flexDirection: 'row', flexWrap: 'wrap', gap: VAO },
   coluna: { flexGrow: 1, flexBasis: '100%', minWidth: 0, gap: VAO },
-  metade: { flexBasis: (LARGURA_DAS_DUAS_COLUNAS - VAO) / 2 },
+  metade: { flexGrow: 1, minWidth: 0, flexBasis: (LARGURA_DAS_DUAS_COLUNAS - VAO) / 2 },
+  // A divisória é a borda de cima de cada item; a da primeira linha sobe 1 px e o `overflow` a esconde (uma ou duas colunas).
+  grade: { flexDirection: 'row', flexWrap: 'wrap', columnGap: VAO, overflow: 'hidden' },
+  celula: { borderTopWidth: 1, marginTop: -1 },
   grupo: { gap: espaco(1) },
   tituloDoGrupo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: espaco(1) },
   encolhe: { flexShrink: 1 },

@@ -84,6 +84,12 @@ class CatalogoPermissoesTest {
                 .containsExactlyInAnyOrder("VITRINE_ALTERAR","VITRINE_LER");
         assertThatThrownBy(() -> CatalogoPermissoes.validar(Set.of("VITRINE_ALTERAR"))).isInstanceOf(BadRequestException.class);
     }
+    @Test void postsENaoSensivelENaoDependeDeNada() {
+        assertThat(CatalogoPermissoes.CATALOGO).filteredOn(p -> p.codigo().startsWith("POST_"))
+                .extracting(CatalogoPermissoes.Permissao::codigo,CatalogoPermissoes.Permissao::sensivel)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple("POST_ALTERAR",false));
+        assertThat(CatalogoPermissoes.validar(Set.of("POST_ALTERAR"))).containsExactly("POST_ALTERAR");
+    }
     @Test void agendaNaoESensivelEAlterarDependeDeLerQueDependeDeLerAluno() {
         assertThat(CatalogoPermissoes.CATALOGO).filteredOn(p -> p.codigo().startsWith("AGENDA_"))
                 .extracting(CatalogoPermissoes.Permissao::codigo,CatalogoPermissoes.Permissao::sensivel)

@@ -405,6 +405,11 @@ public class LimiteTentativas {
         porUsuario("importacao-assistida", usuarioId, 120);
     }
 
+    /** O "onde parei" da revisão, gravado a cada marcação: teto próprio para não comer o das leituras. */
+    public void revisaoDaImportacao(java.util.UUID usuarioId) {
+        porUsuario("importacao-revisao", usuarioId, 600);
+    }
+
     /** Leitura única dos editores (treino, dieta, mobilidade), por pessoa da equipe. */
     public void leituraUnica(java.util.UUID consultoriaId, java.util.UUID usuarioId) {
         long agora = clock.millis();
@@ -457,6 +462,20 @@ public class LimiteTentativas {
         if (estado.tentativas() > 60) {
             throw new MuitasRequisicoesException(segundosAte(estado.ateMs(), agora));
         }
+    }
+
+    /** Baixar as imagens de um post: 60 por usuário por hora (cada uma desenha até 30 imagens). */
+    public void exportacaoDePost(java.util.UUID usuarioId) {
+        long agora = clock.millis();
+        var estado = contador.tentar(chave("post-exportacao", usuarioId == null ? "" : usuarioId.toString()), agora, 3_600_000L);
+        if (estado.tentativas() > 60) {
+            throw new MuitasRequisicoesException(segundosAte(estado.ateMs(), agora));
+        }
+    }
+
+    /** Imagem de fundo de post: {@code limite} envios por consultoria em 24 h, sem lançar, como o {@link #fotoDaVitrineCabe}. */
+    public boolean imagemDePostCabe(java.util.UUID consultoriaId, int limite) {
+        return contador.tentar(chave("post-imagem", consultoriaId.toString()), clock.millis(), 86_400_000L).tentativas() <= limite;
     }
 
     /**

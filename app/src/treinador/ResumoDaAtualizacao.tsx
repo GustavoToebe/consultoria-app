@@ -36,7 +36,7 @@ import { Texto } from '../ui/Texto';
  * viram um número (âmbar quando foram ponto de atenção) e as fotos ficam só aqui, na seção "Fotos", um grupo por pergunta.
  */
 export function ResumoDaAtualizacao({atualizacao:a,modelo,selo,descricao,antes,acaoDasFotos}: {atualizacao:Atualizacao;modelo:ConteudoQuestionario;selo?:{texto:string;tipo:TipoSelo;Icone?:LucideIcon}|null;descricao?:string;antes?:ReactNode;
-  /** Na revisão, o atalho para comparar e "Gerar imagem" (o cartão Fotos da aba Evolução). */ acaoDasFotos?:ReactNode}) {
+  /** Na revisão, o atalho para comparar e "Criar imagem" (o cartão Fotos da aba Evolução). */ acaoDasFotos?:ReactNode}) {
   const {cores,variante}=useTema();
   const {pode,regrasAtencaoHabilitada}=useSessao();
   const faixa=useFaixaDaTela();

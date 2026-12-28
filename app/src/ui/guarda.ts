@@ -7,6 +7,8 @@ export interface SobreDaSaida {
    * (e com `descartar`), a pergunta mostra uma linha por item, cada uma com "Salvar rascunho" e "Descartar".
    */
   item?: string;
+  /** O que o salvar faz naquela tela, no lugar de "Salvar e sair" (o post: "Salvar rascunho"). */
+  rotuloDoSalvar?: string;
 }
 
 /** Um pendente da guarda, para a pergunta com uma linha por item. */

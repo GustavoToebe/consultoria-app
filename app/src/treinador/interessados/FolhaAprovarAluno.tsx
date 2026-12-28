@@ -1,6 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
-import { ClipboardList, Copy, FileSignature, Gift, KeyRound, Link, Send, UserPlus, Wallet } from 'lucide-react-native';
+import { ClipboardList, Copy, Dumbbell, FileSignature, Gift, KeyRound, Link, Send, UserPlus, Wallet } from 'lucide-react-native';
 import { useRef, useState, type RefObject } from 'react';
 import { Linking, StyleSheet, View, type TextInput } from 'react-native';
 
@@ -11,7 +11,8 @@ import type { AprovacaoResponse, InscricaoDetalhe, ModoFinanceiroDaAprovacao } f
 import { aprovarInscricao, listarPlanosComerciais, opcoesDeQuestionario } from '../../api/rotas';
 import type { OpcaoQuestionario } from '../../api/tipos';
 import { planoDoInteressado } from '../../dominio/cobrancaDoInteressado';
-import { centavosParaTela } from '../../dominio/formatos';
+import { centavosParaTela, dataParaTela } from '../../dominio/formatos';
+import { textoDoTreinoDaOferta } from '../../dominio/prazoDeAcesso';
 import {
   alunoDoConflito,
   anamneseInicialDoAceite,
@@ -21,6 +22,7 @@ import {
   foiPago,
   linkDasBoasVindas,
   mensagemDeBoasVindas,
+  MAXIMO_DE_DIAS_DE_TESTE,
   MODOS_DE_APROVACAO,
   modosDeAprovacao,
   opcoesDeAnamneseDoAceite,
@@ -38,6 +40,7 @@ import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Campo, MensagemDeErro } from '../../ui/Campo';
 import { CampoLeitura } from '../../ui/CampoLeitura';
+import { Interruptor } from '../../ui/Campos';
 import { Escolha } from '../../ui/Escolha';
 import { EscolhaEmCartoes, type OpcaoEmCartao } from '../../ui/EscolhaEmCartoes';
 import { EscolhaSuspensa } from '../../ui/EscolhaSuspensa';
@@ -59,14 +62,14 @@ const CARREGANDO_A_MENSAGEM = 'Carregando a mensagem…';
 /**
  * Modos que a folha oferece. Parte de `modosDeAprovacao` (Financeiro ligado + `FINANCEIRO_ALTERAR`) e corrige dois casos que
  * a API aceita ou recusa (`AprovacaoDaInscricao`): "Cobrar depois" sem plano não pede o Financeiro (só aceita o aluno), então
- * sempre existe; a cortesia de uma inscrição com o pagamento já confirmado é 409 `PAGAMENTO_JA_CONFIRMADO`, então some. Paga pelo
+ * sempre existe; a cortesia e o teste de uma inscrição com o pagamento já confirmado são 409 `PAGAMENTO_JA_CONFIRMADO`, então somem. Paga pelo
  * link, só "Pagamento confirmado" vale (a API vincula aquele pagamento).
  * shortcut: regra local à tela, trocar por `modosDeAprovacao` quando o F1 levar o pagamento em conta (pedido no relatório).
  */
 function modosDaFolha(base: readonly ModoFinanceiroDaAprovacao[], pagamentoConfirmado: boolean, pagoOnline: boolean): ModoFinanceiroDaAprovacao[] {
   if (pagoOnline) return ['PAGO_AGORA'];
   return MODOS_DE_APROVACAO.map((m) => m.valor).filter((m) =>
-    m === 'COBRAR_DEPOIS' || (base.includes(m) && !(m === 'CORTESIA' && pagamentoConfirmado)));
+    m === 'COBRAR_DEPOIS' || (base.includes(m) && !((m === 'CORTESIA' || m === 'TESTE') && pagamentoConfirmado)));
 }
 
 /**
@@ -137,8 +140,16 @@ function useFormulario({ dados, aoFechar, aoAprovado, aoRecarregar, aoAbrirFicha
   const opcoes = useCarregar(podeEnviarAnamnese ? 'aceite:anamneses' : null, () => opcoesDeQuestionario('ANAMNESE'));
   const semAcessoAsAnamneses = opcoes.erro instanceof ErroApi && opcoes.erro.status === 403;
 
+  // A oferta do link por onde entrou já preenche o teste, a anamnese e o treino (o plano vem na inscrição).
+  const oferta = dados.oferta;
+  const temModelo = !!oferta?.modeloNome;
+  const podeEntregar = pode('TREINO_ALTERAR') && pode('PASTA_ALTERAR');
   const [email, setEmail] = useState('');
-  const [modoEscolhido, setModo] = useState<ModoFinanceiroDaAprovacao>(pagamentoConfirmado && modos.includes('PAGO_AGORA') ? 'PAGO_AGORA' : 'COBRAR_DEPOIS');
+  const [modoEscolhido, setModo] = useState<ModoFinanceiroDaAprovacao>(pagamentoConfirmado && modos.includes('PAGO_AGORA') ? 'PAGO_AGORA'
+    : oferta?.diasDeTeste && modos.includes('TESTE') ? 'TESTE' : 'COBRAR_DEPOIS');
+  const [diasDeTeste, setDiasDeTeste] = useState(oferta?.diasDeTeste ? String(oferta.diasDeTeste) : '');
+  const [querEntregar, setQuerEntregar] = useState(true);
+  const entregarTreino = temModelo && podeEntregar && querEntregar;
   // `undefined` = a pessoa ainda não mexeu: vale o plano do interessado (proposta, senão o da página) se ainda está ativo.
   const [planoEscolhido, setPlano] = useState<string | null | undefined>(undefined);
   const [valor, setValor] = useState('');
@@ -155,18 +166,21 @@ function useFormulario({ dados, aoFechar, aoAprovado, aoRecarregar, aoAbrirFicha
   const refPlano = useRef<{ focus: () => void } | null>(null);
   const refValor = useRef<TextInput>(null);
   const refMotivo = useRef<TextInput>(null);
+  const refDias = useRef<TextInput>(null);
 
   const modo = modos.includes(modoEscolhido) ? modoEscolhido : 'COBRAR_DEPOIS';
   const ativos = (planos.dados ?? []).filter((p) => !p.arquivado);
   const doInteressado = planoDoInteressado(dados).id;
   const planoInicial = ativos.some((p) => p.id === doInteressado) ? doInteressado : SEM_PLANO;
-  const planoId = !podeContratar || modo === 'CORTESIA' ? SEM_PLANO
+  const planoId = !podeContratar || modo === 'CORTESIA' || modo === 'TESTE' ? SEM_PLANO
     : planoEscolhido !== undefined && (planoEscolhido === SEM_PLANO || ativos.some((p) => p.id === planoEscolhido)) ? planoEscolhido : planoInicial;
   const plano = ativos.find((p) => p.id === planoId) ?? null;
   const anamneseId = !podeEnviarAnamnese || semAcessoAsAnamneses ? null
-    : anamneseEscolhida !== undefined ? anamneseEscolhida : anamneseInicialDoAceite(opcoes.dados ?? []);
+    : anamneseEscolhida !== undefined ? anamneseEscolhida
+      : opcoes.dados?.some((o) => o.id === oferta?.anamneseQuestionarioId) ? oferta!.anamneseQuestionarioId! : anamneseInicialDoAceite(opcoes.dados ?? []);
 
-  const form: FormularioDaAprovacao = { email, modo, planoId, valor, motivoValor, anamneseId };
+  const form: FormularioDaAprovacao = { email, modo, planoId, valor, motivoValor, anamneseId, diasDeTeste,
+    entregarTreino: temModelo ? entregarTreino : undefined };
   const valorDoPlano = plano?.valorCentavos ?? null;
   const locais = errosDaAprovacao(form, valorDoPlano);
   // Erro local só depois da primeira tentativa (o do servidor fica até a pessoa mexer no campo).
@@ -221,6 +235,7 @@ function useFormulario({ dados, aoFechar, aoAprovado, aoRecarregar, aoAbrirFicha
     if (porCampo.planoComercialId) mapeados.planoId = porCampo.planoComercialId;
     if (porCampo.valorCentavos) mapeados.valor = porCampo.valorCentavos;
     if (porCampo.motivoValor) mapeados.motivoValor = porCampo.motivoValor;
+    if (porCampo.diasDeTeste) mapeados.diasDeTeste = porCampo.diasDeTeste;
     if (Object.keys(mapeados).length) {
       setDoServidor(mapeados);
       focar(mapeados);
@@ -230,7 +245,7 @@ function useFormulario({ dados, aoFechar, aoAprovado, aoRecarregar, aoAbrirFicha
   };
 
   const focar = (campos: Record<string, string>) => focarPrimeiroComErro(campos, [
-    ['email', refEmail], ['planoId', refPlano], ['valor', refValor], ['motivoValor', refMotivo],
+    ['email', refEmail], ['planoId', refPlano], ['valor', refValor], ['motivoValor', refMotivo], ['diasDeTeste', refDias],
   ]);
 
   const aprovar = () => {
@@ -267,13 +282,18 @@ function useFormulario({ dados, aoFechar, aoAprovado, aoRecarregar, aoAbrirFicha
       semPlano={modo === 'COBRAR_DEPOIS'} planoId={planoId} plano={plano} aoMudarPlano={(id) => { setPlano(id); limpar('planoId'); }}
       valor={valor} aoMudarValor={(t) => { setValor(t); limpar('valor'); }} motivo={motivoValor}
       aoMudarMotivo={(t) => { setMotivoValor(t); limpar('motivoValor'); }} valorDiferente={valorDiferente}
-      valorDaProposta={dados.proposta.valorCentavos} valorPago={valorPago} erros={erros} refPlano={refPlano} refValor={refValor} refMotivo={refMotivo} />
+      valorDaProposta={dados.proposta.valorCentavos} valorPago={valorPago} erros={erros} refPlano={refPlano} refValor={refValor} refMotivo={refMotivo}
+      precoVistoNaOferta={!!planoId && planoId === oferta?.planoComercialId} />
   ) : null;
   const opcoesDoModo: OpcaoEmCartao<ModoFinanceiroDaAprovacao>[] = MODOS_DE_APROVACAO.filter((m) => modos.includes(m.valor)).map((m) => ({
     valor: m.valor,
     titulo: m.rotulo,
     descricao: descricaoDoModo(m.valor, m.descricao),
-    conteudo: m.valor !== 'CORTESIA' ? camposDoPlano : undefined,
+    conteudo: m.valor === 'CORTESIA' ? undefined : m.valor !== 'TESTE' ? camposDoPlano : (
+      <Campo ref={refDias} rotulo="Dias de teste" valor={diasDeTeste} aoMudar={(t) => { setDiasDeTeste(t.replace(/\D/g, '')); limpar('diasDeTeste'); }}
+        erro={erros.diasDeTeste} keyboardType="number-pad" inputMode="numeric" maxLength={String(MAXIMO_DE_DIAS_DE_TESTE).length}
+        ajuda="Contando hoje. O último dia é inclusivo." />
+    ),
   }));
 
   const emailDeAcesso = dados.email?.trim() || email.trim();
@@ -283,9 +303,12 @@ function useFormulario({ dados, aoFechar, aoAprovado, aoRecarregar, aoAbrirFicha
       ? { icone: KeyRound, texto: `Libera o acesso ao app pelo e-mail ${emailDeAcesso}: o aluno entra com um código de ${TAMANHO_DO_CODIGO} dígitos, sem senha.` }
       : { icone: KeyRound, tom: 'aviso', texto: 'Sem e-mail, o aluno fica sem acesso ao app até você informar o e-mail na ficha.' },
     modo === 'CORTESIA' ? { icone: Gift, texto: 'Aceita como cortesia, sem plano nem cobrança.' }
+      : modo === 'TESTE' ? { icone: Gift, texto: 'Libera o teste, sem plano nem cobrança. Vencido o teste, o acesso fecha e nada é devido.' }
       : { icone: Wallet, texto: plano && pagoOnline ? `Contrata ${plano.nome} por ${centavosParaTela(valorPago)} e vincula o pagamento online como a primeira cobrança paga.` : plano ? (modo === 'PAGO_AGORA' ? `Contrata ${plano.nome} e registra a primeira cobrança como paga.` : `Contrata ${plano.nome}; a primeira cobrança fica em aberto.`)
         : 'Não cria plano nem cobrança.' },
     ...(dados.cobrancaOnline?.situacao === 'ABERTA' ? [{ icone: Link, texto: 'Cancela o link de pagamento em aberto.' }] : []),
+    ...(temModelo ? [{ icone: Dumbbell, texto: !entregarTreino ? `O treino "${oferta!.modeloNome}" fica pendente.`
+      : oferta!.publicarModelo ? `Publica para o aluno uma cópia do treino "${oferta!.modeloNome}".` : `Cria em rascunho uma cópia do treino "${oferta!.modeloNome}".` }] : []),
     ...(anamneseId ? [{ icone: ClipboardList, texto: 'Envia a anamnese com um link para o aluno responder, sem precisar entrar no app.' }] : []),
   ];
 
@@ -315,6 +338,12 @@ function useFormulario({ dados, aoFechar, aoAprovado, aoRecarregar, aoAbrirFicha
             valor={anamneseId} aoMudar={setAnamnese} />
         ) : null}
 
+        {temModelo && podeEntregar ? (
+          <Interruptor rotulo="Entregar o treino da oferta" valor={querEntregar} aoMudar={setQuerEntregar} ajuda={oferta!.modeloNome!} />
+        ) : temModelo ? (
+          <Texto variante="suave">O treino da oferta fica pendente: entregar exige alterar treinos e pastas.</Texto>
+        ) : null}
+
         <ResumoDaAprovacao linhas={resumo} />
 
         {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} /> : null}
@@ -330,7 +359,7 @@ function useFormulario({ dados, aoFechar, aoAprovado, aoRecarregar, aoAbrirFicha
 
 /** Plano (com "Sem plano" no "Cobrar depois"), valor e, só com valor diferente do plano, o motivo. Mora dentro do cartão do modo. */
 function CamposDoPlano({ planos, carregando, erroDaLista, aoTentarDeNovo, semPlano, planoId, plano, aoMudarPlano, valor, aoMudarValor,
-  motivo, aoMudarMotivo, valorDiferente, valorDaProposta: proposta, valorPago, erros, refPlano, refValor, refMotivo }: {
+  motivo, aoMudarMotivo, valorDiferente, valorDaProposta: proposta, valorPago, erros, refPlano, refValor, refMotivo, precoVistoNaOferta }: {
   planos: readonly PlanoResponse[];
   carregando: boolean;
   erroDaLista: unknown;
@@ -352,6 +381,8 @@ function CamposDoPlano({ planos, carregando, erroDaLista, aoTentarDeNovo, semPla
   refPlano: RefObject<{ focus: () => void } | null>;
   refValor: RefObject<TextInput | null>;
   refMotivo: RefObject<TextInput | null>;
+  /** O plano é o da oferta do link: a pessoa viu o preço no dia da inscrição (não é guardado). */
+  precoVistoNaOferta: boolean;
 }) {
   if (erroDaLista) return <MensagemErro texto="Não foi possível carregar os planos do Financeiro." erro={erroDaLista} tentarDeNovo={aoTentarDeNovo} />;
   if (carregando) return <Texto variante="suave">Carregando os planos.</Texto>;
@@ -381,6 +412,9 @@ function CamposDoPlano({ planos, carregando, erroDaLista, aoTentarDeNovo, semPla
       ) : plano ? (
         <CampoMoeda ref={refValor} mascara rotulo="Valor (opcional)" texto={valor} aoMudar={aoMudarValor} erro={erros.valor}
           ajuda={`Em branco, vale o do plano: ${centavosParaTela(plano.valorCentavos)}.${propostaDiferente ? ` A proposta combinou ${centavosParaTela(proposta)}.` : ''}`} />
+      ) : null}
+      {plano && precoVistoNaOferta && valorPago === null ? (
+        <Texto variante="pequeno">A pessoa viu o preço do plano no dia da inscrição. Se ele mudou depois, ajuste o valor.</Texto>
       ) : null}
       {plano && valorDiferente ? (
         <Campo ref={refMotivo} rotulo="Motivo do valor diferente" valor={motivo} aoMudar={aoMudarMotivo} erro={erros.motivoValor} maxLength={200}
@@ -506,6 +540,8 @@ export function useAlunoAprovado({ dados, resultado: r, aoAbrirFicha }: {
             <Texto accessibilityLabel={`E-mail de acesso: ${r.emailDeAcesso}`} selectable style={estilos.emailDeAcesso}>{r.emailDeAcesso}</Texto>
           ) : null}
           {avisos.map((a) => <Texto key={a} variante="pequeno" cor={cores.texto}>{a}</Texto>)}
+          {r.acessoAte ? <Texto variante="pequeno">{`Teste até ${dataParaTela(r.acessoAte)}, inclusive.`}</Texto> : null}
+          {r.treino ? <Texto variante="pequeno">{textoDoTreinoDaOferta(r.treino)}</Texto> : null}
           {r.contratacaoId ? <Texto variante="pequeno">Plano contratado: as cobranças ficam no Financeiro, na ficha do aluno.</Texto> : null}
           {r.anamneseId ? <Texto variante="pequeno">{r.anamneseLink ? 'Anamnese enviada: o link está na mensagem e vale uma vez.' : 'Anamnese enviada: o aluno responde no app.'}</Texto> : null}
         </View>

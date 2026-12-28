@@ -426,6 +426,14 @@ public class RoteadorInterpretadorIa {
     }
 
     /** Junta {@code b} (pode ser nulo) em {@code a}; o que passa dos tetos do plano sai e vira aviso. */
+    private static <T> List<T> somar(List<T> a, List<T> b) {
+        java.util.LinkedHashSet<T> todos = new java.util.LinkedHashSet<>(a);
+        if (b != null) {
+            todos.addAll(b);
+        }
+        return List.copyOf(todos);
+    }
+
     private static ResultadoInterpretacao.PropostaGrupo juntar(ResultadoInterpretacao.PropostaGrupo a,
                                                                 ResultadoInterpretacao.PropostaGrupo b,
                                                                 List<String> avisosNovos) {
@@ -446,7 +454,8 @@ public class RoteadorInterpretadorIa {
                 primeiro(a.email(), b == null ? null : b.email()), primeiro(a.telefone(), b == null ? null : b.telefone()),
                 primeiro(a.objetivo(), b == null ? null : b.objetivo()),
                 primeiro(a.observacoes(), b == null ? null : b.observacoes()), List.copyOf(pesos), treino, dieta,
-                List.copyOf(avisos), a.origemDoNome(), primeiro(a.situacao(), b == null ? null : b.situacao()));
+                List.copyOf(avisos), a.origemDoNome(), primeiro(a.situacao(), b == null ? null : b.situacao()),
+                somar(a.avaliacoes(), b == null ? null : b.avaliacoes()), somar(a.anamnese(), b == null ? null : b.anamnese()));
     }
 
     /** Também o "Juntar as N partes" da revisão ({@code ImportacaoAssistidaService.juntarGrupos}). */

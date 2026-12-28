@@ -135,7 +135,7 @@ class AcessoPausadoInterceptorTest {
             throw new DataAccessResourceFailureException("banco fora do ar");
         });
         // O repositório do ATRASO nem é tocado: a trava do contrato vem antes e falha primeiro.
-        AcessoPausadoInterceptor interceptor = new AcessoPausadoInterceptor(null, trava);
+        AcessoPausadoInterceptor interceptor = new AcessoPausadoInterceptor(null, trava, null);
         var sessao = new UsuarioAutenticado(UUID.randomUUID(), UUID.randomUUID(), "ALUNO", UUID.randomUUID());
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(sessao, null, List.of()));
         try {

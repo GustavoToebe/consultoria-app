@@ -1,7 +1,7 @@
 import { cargaDasPlacas, pesoEfetivoDaPlaca } from './cargaEmPlacas';
 import { ajustarCarga } from './cargas';
 import type { GravacaoDaSerie } from './painelDoCheck';
-import type { UnidadeDeCarga } from './unidadeDeCarga';
+import { mudancaDaMontagem, type CargaExtra, type UnidadeDeCarga } from './unidadeDeCarga';
 
 /**
  * O ✓ da série na tela redesenhada (pedido do Gustavo, 25/11): a carga sugerida aparece apagada dentro do campo de kg e
@@ -79,22 +79,27 @@ export type GravacaoComPlacas<T> = Omit<T, 'carga'> & { carga: number | null; pl
  * Em placas, a "carga" da marcação (o digitado ou a sugestão de `marcarSerie`) é o número de placas: grava `carga =
  * placas × peso` (kg, 2 casas) com as placas e o peso efetivo da placa (D1 e D3 de `docs/planos/placas-no-aluno.md`).
  * Sem placas, ou fora da faixa (`erroDasPlacas`), carga e placas ficam nulas: o servidor recusa placas que não fecham com a carga.
+ * Com `cargaExtra`, a base passa a ser as placas de agora (em kg) e a carga, a soma; o adicional e as anilhas ficam como estão.
  */
-export function comPlacas<T extends { carga: number | null }>(g: T, pesoDaPlacaKg: number | null | undefined): GravacaoComPlacas<T> {
-  const carga = g.carga == null ? null : cargaDasPlacas(g.carga, pesoDaPlacaKg);
-  return carga == null
-    ? { ...g, carga: null, placas: null, pesoDaPlacaKg: null }
-    : { ...g, carga, placas: g.carga, pesoDaPlacaKg: pesoEfetivoDaPlaca(pesoDaPlacaKg) };
+export function comPlacas<T extends { carga: number | null; cargaExtra?: CargaExtra | null }>(g: T, pesoDaPlacaKg: number | null | undefined): GravacaoComPlacas<T> {
+  const base = g.carga == null ? null : cargaDasPlacas(g.carga, pesoDaPlacaKg);
+  const extra = base != null && g.cargaExtra ? mudancaDaMontagem({ valor: base, unidade: 'kg' }, g.cargaExtra.adicional, g.cargaExtra.anilhas) : null;
+  const daExtra = g.cargaExtra ? { cargaExtra: extra?.cargaExtra ?? null } : {};
+  return base == null
+    ? { ...g, ...daExtra, carga: null, placas: null, pesoDaPlacaKg: null }
+    : { ...g, ...daExtra, carga: extra?.carga ?? base, placas: g.carga, pesoDaPlacaKg: pesoEfetivoDaPlaca(pesoDaPlacaKg) };
 }
 
 /**
  * A série preenchida e não marcada que o "Salvar treino" marca: com o exercício em placas, as placas digitadas (do registro
  * desmarcado ou do rascunho) com o peso da placa de agora; em kg, sem placas digitadas ou com elas fora da faixa, a carga
- * em kg de sempre e placas nulas.
+ * em kg de sempre e placas nulas. A carga extra digitada vai junto (o repositório a descarta se a soma não bater com a carga).
  */
-export function gravacaoDaPreenchida(carga: number | null, placasDigitadas: number | null | undefined, emPlacas: boolean, pesoDaPlacaKg: number | null): GravacaoComPlacas<{ carga: number | null }> {
-  const emPlacasValidas = emPlacas && placasDigitadas != null ? comPlacas({ carga: placasDigitadas }, pesoDaPlacaKg) : null;
-  return emPlacasValidas?.carga != null ? emPlacasValidas : { carga, placas: null, pesoDaPlacaKg: null };
+export function gravacaoDaPreenchida(
+  carga: number | null, placasDigitadas: number | null | undefined, emPlacas: boolean, pesoDaPlacaKg: number | null, cargaExtra: CargaExtra | null = null,
+): GravacaoComPlacas<{ carga: number | null; cargaExtra: CargaExtra | null }> {
+  const emPlacasValidas = emPlacas && placasDigitadas != null ? comPlacas({ carga: placasDigitadas, cargaExtra }, pesoDaPlacaKg) : null;
+  return emPlacasValidas?.carga != null ? emPlacasValidas : { carga, cargaExtra, placas: null, pesoDaPlacaKg: null };
 }
 
 /** Segurar − ou +: espera antes de repetir e o intervalo entre as repetições (o timer é da tela; a conta é daqui). */

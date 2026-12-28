@@ -52,6 +52,7 @@ const mockRenovarSessao = jest.fn(async () => mockLogin);
 
 jest.mock('../api/cliente', () => ({
   aoAcessoPausado: jest.fn(),
+  aoAcessoEncerrado: jest.fn(),
   aoContratoPendente: jest.fn(),
   aoTesteEncerrado: jest.fn(),
   aoCicloDesligado: jest.fn(),

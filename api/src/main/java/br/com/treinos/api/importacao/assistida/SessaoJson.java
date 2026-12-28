@@ -3,6 +3,7 @@ package br.com.treinos.api.importacao.assistida;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.DecisaoImportacao;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.DuvidaImportacao;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.GrupoImportavel;
+import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.RevisaoSalva;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -81,6 +82,38 @@ final class SessaoJson {
             return "EXPIRADA";
         }
         return estado;
+    }
+
+    static RevisaoSalva revisaoSalva(JsonMapper json, ImportacaoSessao sessao) {
+        try {
+            JsonNode n = json.readTree(sessao.getProgressoJson()).path("revisao");
+            return n.isObject() ? json.treeToValue(n, RevisaoSalva.class) : null;
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    static void gravarRevisaoSalva(JsonMapper json, ImportacaoSessao sessao, RevisaoSalva revisao) {
+        alterarProgresso(json, sessao, root -> {
+            if (revisao == null) {
+                root.remove("revisao");
+            } else {
+                root.set("revisao", json.valueToTree(revisao));
+            }
+        });
+    }
+
+    /** Grupo que mudou de composição deixa de valer como conferido ou marcado. */
+    static void esquecerNaRevisao(JsonMapper json, ImportacaoSessao sessao, java.util.Set<String> gruposIds) {
+        RevisaoSalva r = revisaoSalva(json, sessao);
+        if (r != null) {
+            gravarRevisaoSalva(json, sessao, new RevisaoSalva(sem(r.conferidos(), gruposIds),
+                    sem(r.selecionados(), gruposIds), r.partes(), r.anamnese()));
+        }
+    }
+
+    private static List<String> sem(List<String> ids, java.util.Set<String> fora) {
+        return ids == null ? null : ids.stream().filter(id -> !fora.contains(id)).toList();
     }
 
     /**

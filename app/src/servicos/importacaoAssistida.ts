@@ -109,6 +109,42 @@ export interface CandidatoAluno {
   motivo: 'EMAIL' | 'NOME';
 }
 
+/** Circunferências em cm de uma data, como lidas (nada é completado). */
+export interface AvaliacaoLida {
+  data?: string | null;
+  medidas: Record<string, number>;
+  observacao?: string | null;
+}
+
+/** Pergunta e resposta escritas no documento. */
+export interface RespostaLida {
+  pergunta: string;
+  resposta: string;
+}
+
+/** O que gravar junto do cadastro; `AVALIACOES` inclui o histórico de peso. */
+export type ParteDaImportacao = 'TREINO' | 'DIETA' | 'AVALIACOES';
+
+export interface MapeamentoDaAnamnese {
+  questionarioId: string;
+  /** Pergunta do documento para o id da pergunta do questionário. */
+  perguntas: Record<string, string>;
+}
+
+/** Onde o treinador parou na revisão (volta em outro aparelho). */
+export interface RevisaoSalva {
+  conferidos?: string[] | null;
+  selecionados?: string[] | null;
+  partes?: ParteDaImportacao[] | null;
+  anamnese?: MapeamentoDaAnamnese | null;
+}
+
+export interface PerguntaDaAnamnese {
+  id: string;
+  rotulo: string;
+  tipo: string;
+}
+
 /**
  * Grupo da sessão. `IMPORTADO` e `IGNORADO` voltam só como esqueleto (sem nome, cadastro, peso, treino, dieta nem
  * candidatos). Sem `ALUNO_SENSIVEL_LER` o GET tira peso, objetivo e observações; sem `TREINO_LER`/`DIETA_LER`, o treino e a dieta.
@@ -136,6 +172,11 @@ export interface GrupoImportavel {
   possiveisParceiros?: { grupoId: string; nome: string }[];
   /** De onde veio o nome: só `CONTEUDO` foi lido do documento; `DIGITADO` = o treinador escreveu na revisão. */
   origemDoNome?: OrigemDoNome;
+  /** Os arquivos que compõem o grupo, na ordem; com 2 ou mais dá para "Separar páginas". */
+  paginas?: { arquivoId: string }[];
+  /** Só com `ALUNO_SENSIVEL_LER` (e, a anamnese, `ANAMNESE_LER`). */
+  avaliacoes?: AvaliacaoLida[];
+  anamnese?: RespostaLida[];
 }
 
 export type OrigemDoNome = 'CONTEUDO' | 'NOME_DO_ARQUIVO' | 'TITULO_DO_TEXTO' | 'AUSENTE' | 'DIGITADO';
@@ -161,6 +202,7 @@ export interface SessaoDetalhe {
   leitura?: LeituraEmAndamento | null;
   criadoEm: string;
   expiraEm: string;
+  revisaoSalva?: RevisaoSalva | null;
 }
 
 export interface SessaoListaItem {
@@ -189,6 +231,12 @@ export interface ConfirmacaoResultado {
   gruposComErro: number;
   pesosGravados: number;
   pesosIgnorados: number;
+  avaliacoesGravadas?: number;
+  /** Sem data, fora da faixa ou em data já usada. */
+  avaliacoesIgnoradas?: number;
+  anamnesesCriadas?: number;
+  /** Respostas sem pergunta ligada ou que não cabem no tipo dela. */
+  respostasIgnoradas?: number;
   /** Alunos gravados, para abrir a ficha e o rascunho (só com `ALUNO_LER`; ausente sem ela). */
   alunos?: AlunoGravado[];
 }
@@ -326,11 +374,44 @@ export async function atualizarGrupo(
  * Junta alunos da sessão que são a mesma pessoa ("Juntar com…", D6) ou, com a lista, as partes de um mesmo arquivo
  * ("Juntar as N partes", numa chamada só); devolve a sessão.
  */
-export async function juntarGrupos(sessaoId: string, grupoId: string, com: string | string[]): Promise<SessaoDetalhe> {
+export async function juntarGrupos(sessaoId: string, grupoId: string, com: string | string[], mesmaFicha = false): Promise<SessaoDetalhe> {
   return requisicao<SessaoDetalhe>(`/importacoes/assistidas/sessoes/${sessaoId}/grupos/${grupoId}/juntar`, {
     metodo: 'POST',
-    corpo: typeof com === 'string' ? { comGrupoId: com } : { comGruposIds: com },
+    corpo: { ...(typeof com === 'string' ? { comGrupoId: com } : { comGruposIds: com }), ...(mesmaFicha ? { mesmaFicha } : {}) },
   });
+}
+
+/** Desfaz a junção: cada página volta a ser um aluno, como foi lida. */
+export async function separarPaginas(sessaoId: string, grupoId: string): Promise<SessaoDetalhe> {
+  return requisicao<SessaoDetalhe>(`/importacoes/assistidas/sessoes/${sessaoId}/grupos/${grupoId}/separar`, { metodo: 'POST' });
+}
+
+/** Tira o arquivo da sessão com o que só ele trouxe. */
+export async function excluirArquivo(sessaoId: string, arquivoId: string): Promise<SessaoDetalhe> {
+  return requisicao<SessaoDetalhe>(`/importacoes/assistidas/sessoes/${sessaoId}/arquivos/${arquivoId}`, { metodo: 'DELETE' });
+}
+
+/** Gira a imagem 90° no servidor; ela volta a esperar a leitura. */
+export async function girarArquivo(sessaoId: string, arquivoId: string): Promise<SessaoDetalhe> {
+  return requisicao<SessaoDetalhe>(`/importacoes/assistidas/sessoes/${sessaoId}/arquivos/${arquivoId}/girar`, { metodo: 'POST' });
+}
+
+/** O arquivo como foi guardado, para conferir a origem (com o token; nunca vira link). */
+export async function conteudoDoArquivo(sessaoId: string, arquivoId: string): Promise<Blob> {
+  return requisicao<Blob>(`/importacoes/assistidas/sessoes/${sessaoId}/arquivos/${arquivoId}/conteudo`, {
+    binario: true,
+    aceita: 'image/jpeg, image/png, text/plain, application/pdf, application/octet-stream',
+    limiteMs: LIMITE_DO_ENVIO_MS,
+  });
+}
+
+export async function salvarRevisao(sessaoId: string, revisao: RevisaoSalva): Promise<void> {
+  return requisicao<void>(`/importacoes/assistidas/sessoes/${sessaoId}/revisao`, { metodo: 'PUT', corpo: revisao });
+}
+
+/** As perguntas da versão publicada da anamnese que aceitam uma resposta lida. */
+export async function perguntasDaAnamnese(questionarioId: string): Promise<PerguntaDaAnamnese[]> {
+  return requisicao<PerguntaDaAnamnese[]>(`/importacoes/assistidas/anamneses/${encodeURIComponent(questionarioId)}/perguntas`);
 }
 
 /** Grava os grupos explicitamente selecionados como rascunhos ou modelos, com trava de prévia e idempotência */
@@ -339,7 +420,9 @@ export async function confirmarSessao(
   gruposIds: string[],
   revisaoEsperada: number,
   hashPrevia: string,
-  chaveIdempotencia: string
+  chaveIdempotencia: string,
+  partes?: ParteDaImportacao[] | null,
+  anamnese?: MapeamentoDaAnamnese | null
 ): Promise<ConfirmacaoResultado> {
   return requisicao<ConfirmacaoResultado>(`/importacoes/assistidas/sessoes/${sessaoId}/confirmar`, {
     metodo: 'POST',
@@ -348,6 +431,8 @@ export async function confirmarSessao(
       revisaoEsperada,
       hashPrevia,
       chaveIdempotencia,
+      ...(partes ? { partes } : {}),
+      ...(anamnese ? { anamnese } : {}),
     },
     limiteMs: LIMITE_DA_CONFIRMACAO_MS,
   });

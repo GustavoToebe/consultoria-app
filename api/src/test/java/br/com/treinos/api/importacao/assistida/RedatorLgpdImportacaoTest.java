@@ -1,6 +1,7 @@
 package br.com.treinos.api.importacao.assistida;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -37,6 +38,15 @@ class RedatorLgpdImportacaoTest {
 
         // Preserva o treino
         assertThat(r.textoRedigido()).contains("Supino 4x10");
+    }
+
+    @Test
+    @Timeout(20)
+    void emailComParteLocalLongaERedigidoETextoLongoSemArrobaTerminaNoTempo() {
+        String longo = "a".repeat(70) + "@exemplo.com";
+        assertThat(RedatorLgpdImportacao.redigir(longo).textoRedigido()).doesNotContain("@exemplo.com").endsWith("[EMAIL_EXTRAIDO]");
+        String semArroba = "a.".repeat(250_000);
+        assertThat(RedatorLgpdImportacao.redigir(semArroba).emails()).isEmpty();
     }
 
     @Test

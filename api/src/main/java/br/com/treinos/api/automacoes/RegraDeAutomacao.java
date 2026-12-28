@@ -49,6 +49,9 @@ public class RegraDeAutomacao implements Persistable<UUID> {
     private boolean ativa;
     @Column(name = "ativada_em")
     private Instant ativadaEm;
+    /** Gravado só pela rotina (SQL nativo, sem mexer na versão). */
+    @Column(name = "falhou_em", insertable = false, updatable = false)
+    private Instant falhouEm;
     @Version
     private long versao;
     @Column(name = "criada_em", nullable = false, updatable = false)
@@ -110,5 +113,6 @@ public class RegraDeAutomacao implements Persistable<UUID> {
     public String getTexto() { return texto; }
     public boolean isAtiva() { return ativa; }
     public Instant getAtivadaEm() { return ativadaEm; }
+    public Instant getFalhouEm() { return falhouEm; }
     public long getVersao() { return versao; }
 }

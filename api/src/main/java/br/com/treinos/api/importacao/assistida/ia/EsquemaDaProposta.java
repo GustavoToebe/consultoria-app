@@ -69,13 +69,20 @@ final class EsquemaDaProposta {
                 "properties", campos("aguaLitros", anulavel("number"), "refeicoes", lista(refeicao),
                         "suplementos", lista(suplemento), "medicacoes", lista(medicacao)));
 
+        Map<String, Object> medidas = objeto(campos(ResultadoInterpretacao.PropostaAvaliacao.CHAVES.stream()
+                .flatMap(chave -> java.util.stream.Stream.of(chave, anulavel("number"))).toArray()));
+        Map<String, Object> avaliacao = objeto(campos(
+                "data", anulavel("string"), "medidas", medidas, "observacao", anulavel("string")), "medidas");
+        Map<String, Object> resposta = objeto(campos("pergunta", texto(), "resposta", texto()), "pergunta", "resposta");
+
         Map<String, Object> doGrupo = campos(
                 "nomeAluno", anulavel("string"), "objetivo", anulavel("string"), "observacoes", anulavel("string"),
-                "situacao", anulavel("string"), "pesos", lista(peso), "treino", treino, "dieta", dieta);
+                "situacao", anulavel("string"), "pesos", lista(peso), "avaliacoes", lista(avaliacao),
+                "anamnese", lista(resposta), "treino", treino, "dieta", dieta);
         if (alvo == br.com.treinos.api.leitura.Alvo.TREINO) {
-            doGrupo.keySet().removeAll(List.of("pesos", "dieta"));
+            doGrupo.keySet().removeAll(List.of("pesos", "avaliacoes", "anamnese", "dieta"));
         } else if (alvo == br.com.treinos.api.leitura.Alvo.DIETA) {
-            doGrupo.keySet().removeAll(List.of("pesos", "treino"));
+            doGrupo.keySet().removeAll(List.of("pesos", "avaliacoes", "anamnese", "treino"));
         }
         Map<String, Object> grupo = objeto(doGrupo, "nomeAluno");
         return objeto(campos("grupos", lista(grupo)), "grupos");

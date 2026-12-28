@@ -10,7 +10,7 @@ quantos alunos estão em cada parte; o aluno lê a mesma explicação em Conquis
 | # | Decisão | Valor | Quem decidiu |
 | --- | --- | --- | --- |
 | E1 | Fonte dos números | Só a API (`GET /consultoria/gamificacao/regras` e `GET /aluno/gamificacao/regras`), dos mesmos lugares que calculam | Gustavo |
-| E2 | Layout | Chaves e prévia no topo; cartões 2 a 6 em 2 colunas na tela larga (área útil de 1240 px ou mais), 1 abaixo | Gustavo |
+| E2 | Layout | Chaves com exemplo no topo (23/12, no lugar da prévia do Início); cartões 2 a 6 em 2 colunas na tela larga (área útil de 1240 px ou mais), 1 abaixo | Gustavo |
 | E3 | Patentes | 8 em linha (lista no celular); tocar abre divisões, tempo estimado e alunos | Gustavo |
 | E4 | Emblemas | Galeria por família com filtro de família e raridade. As famílias nascem fechadas com os desenhos à vista (regra 4.8) e o filtro abre as que têm resultado | Gustavo (galeria) · execução (fechadas) |
 | E5 | Aluno | "Como funciona" abre numa folha; sem número de outros alunos e sem os secretos; some com a gamificação desligada | Gustavo |
@@ -22,6 +22,8 @@ quantos alunos estão em cada parte; o aluno lê a mesma explicação em Conquis
 - [x] 3. Ajuda aponta para "Como funciona" e guias em PDF gerados — commit/run: —
 - [x] 4. Testes: valores iguais aos do Java (8 patentes, 4 tipos de XP, 54 emblemas), desligada, sem aluno, aluno sem secretos nem contagens, larguras de 360 a 3440 — commit/run: —
 - [x] 5. Filtro Patente na lista de Alunos (`GET /alunos?patente=`, `COMUNIDADE_MODERAR`) e "Ver na lista de alunos" na patente aberta — commit/run: —
+- [x] 6. Alunos da patente organizados (branch `alunos-da-patente-23-12`): XP em `AlunoNaPatente`, divisões como filtro, busca, ordem, colunas pela largura do cartão, 12 por página, "Quase lá" e vazios (`dominio/alunosDaPatente`, `DetalheDaPatente`, `AlunosDaPatente`) — commit/run: —
+- [x] 7. "O que o aluno vê" em dois cartões iguais, com exemplo fixo no lugar da prévia do Início (`treinador/gamificacao/OQueOAlunoVe`) — commit/run: —
 
 ## Fora do escopo
 - Mudar pontos, patentes, emblemas ou quem entra no ranking.

@@ -14,6 +14,7 @@ import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.NaoEncontradoException;
 import br.com.treinos.api.web.ValidacaoException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,10 +46,11 @@ public class ContratoPublicoAcoes {
     private final Auditoria auditoria;
     private final RenderizadorPdfContrato renderizadorPdf;
     private final ContratoModeloService modelos;
+    private final PasswordEncoder encoder;
 
     public ContratoPublicoAcoes(ContratoAlunoRepository contratos, ContratoArquivoRepository arquivos, PagamentosDoAluno pagamentos,
                                 MarcaService marcas, Auditoria auditoria, RenderizadorPdfContrato renderizadorPdf,
-                                ContratoModeloService modelos) {
+                                ContratoModeloService modelos, PasswordEncoder encoder) {
         this.contratos = contratos;
         this.arquivos = arquivos;
         this.pagamentos = pagamentos;
@@ -56,6 +58,7 @@ public class ContratoPublicoAcoes {
         this.auditoria = auditoria;
         this.renderizadorPdf = renderizadorPdf;
         this.modelos = modelos;
+        this.encoder = encoder;
     }
 
     /** O CPF digitado não é o do responsável cadastrado: 422 {@code CPF_NAO_CONFERE}; quem chama conta a tentativa. */
@@ -159,13 +162,14 @@ public class ContratoPublicoAcoes {
      * Confere o CPF digitado com o do responsável no cadastro (só dígitos, comparação em tempo constante) e devolve o do cadastro,
      * formatado, que é o que a assinatura grava. Sem responsável ou sem CPF cadastrado (ou com o financeiro desligado, onde ele mora)
      * não há com o que conferir: o link vale como inválido (o mesmo 404) e não conta tentativa de CPF, para o responsável legítimo
-     * não ser bloqueado por um cadastro que mudou (revisão independente, 26/11).
+     * não ser bloqueado por um cadastro que mudou (revisão independente, 26/11). O mesmo vale quando o CPF do cadastro já não é o do
+     * responsável de quando o contrato foi gerado (S12): o texto congelado cita o anterior, então a equipe gera outro.
      */
     private String conferirCpf(ContratoAluno c, String informado) {
         String cadastrado = pagamentos.responsavelParaContrato(c.getAlunoId())
                 .map(PagamentosDoAluno.ResponsavelParaContrato::cpf).orElse(null);
         String esperado = digitos(cadastrado);
-        if (esperado.isEmpty()) {
+        if (esperado.isEmpty() || !c.aceitaResponsavel(esperado, encoder)) {
             throw linkInvalido();
         }
         boolean confere = MessageDigest.isEqual(esperado.getBytes(StandardCharsets.US_ASCII),
@@ -178,7 +182,7 @@ public class ContratoPublicoAcoes {
                 : cadastrado.strip();
     }
 
-    private static String digitos(String texto) {
+    static String digitos(String texto) {
         return texto == null ? "" : texto.replaceAll("\\D", "");
     }
 

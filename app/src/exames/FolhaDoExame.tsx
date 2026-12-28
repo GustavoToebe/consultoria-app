@@ -6,7 +6,7 @@ import type { ColetaLida, Exame, FonteDeExames, PropostaDoExame, SerieDoMarcador
 import { hojeEmBrasilia } from '../dominio/agendaPresencial';
 import {
   analisarRascunho, avisoDeArquivosDemais, avisoDeExameRepetido, AVISO_DOS_VALORES, AVISOS_DA_LEITURA_POR_IA, AVISOS_DA_PROPOSTA, DICA_DA_DATA_DA_COLETA,
-  exameRepetido, laboratoriosConhecidos, LIMITES_DO_EXAME, marcadoresConhecidos, NADA_LIDO_NO_LAUDO, outraDataNoLaudo, PRIVACIDADE_DO_EXAME, rascunhoAlterado,
+  erroDoTamanhoDaLeitura, exameRepetido, laboratoriosConhecidos, LIMITES_DO_EXAME, marcadoresConhecidos, NADA_LIDO_NO_LAUDO, outraDataNoLaudo, PRIVACIDADE_DO_EXAME, rascunhoAlterado,
   rascunhoDaProposta, rascunhoDoExame, rascunhoVazio, rotuloDaColeta, SELO_DE_PRIVACIDADE, ultimoComMarcadores, type RascunhoDoExame,
 } from '../dominio/exames';
 import { dataDaTela, dataParaTela, plural, somarDias } from '../dominio/formatos';
@@ -124,6 +124,7 @@ function EdicaoDoExame({ fonte, exame, proposta, leituraPorIa, exames, series, a
   const vagas = Math.max(0, LIMITES_DO_EXAME.arquivos - guardados.length - novos.length);
   const analise = analisarRascunho(form, hoje, { arquivos: guardados.length + novos.length, arquivoHabilitado });
   const motivo = lendo ? 'Aguarde a preparação dos arquivos' : analise.motivo;
+  const leituraGrande = erroDoTamanhoDaLeitura(novos);
   // Só no exame novo: na edição, abrir o outro perderia o que está aberto sem motivo.
   const repetido = gravado ? undefined : exameRepetido(exames, form.data, form.laboratorio, null);
   const mudou = gravado !== exame;
@@ -310,7 +311,7 @@ function EdicaoDoExame({ fonte, exame, proposta, leituraPorIa, exames, series, a
         {arquivoHabilitado ? <AnexarLaudo vagas={vagas} lendo={lendo} desabilitado={salvando} erros={errosDoArquivo.map((motivo) => ({ motivo }))} aoReceber={(obter) => void receber(obter)} />
           : <Texto variante="pequeno">O envio de arquivos não está disponível agora. Você ainda pode digitar os valores do laudo.</Texto>}
         {podeLer ? (
-          <Botao rotulo="Ler laudo" tipo="secundario" Icone={ScanText} carregando={aguardando} desabilitado={salvando || lendo}
+          <Botao rotulo="Ler laudo" tipo="secundario" Icone={ScanText} carregando={aguardando} desabilitado={salvando || lendo || leituraGrande !== null} motivo={leituraGrande ?? undefined}
             aoTocar={() => (leituraPorIa ? setPerguntandoLer(true) : void ler())} />
         ) : null}
         {aguardando ? <Texto variante="pequeno" aria-live="polite">Lendo o laudo. Pode levar alguns minutos.</Texto> : null}

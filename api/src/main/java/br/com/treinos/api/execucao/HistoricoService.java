@@ -263,7 +263,7 @@ public class HistoricoService {
     }
 
     private static String nomeDaPosicao(MontagemDoAparelho m) {
-        return m == null || m.perfil() == null ? null : m.apelido() + " · Perfil " + m.perfil().rotulo();
+        return m == null ? null : m.perfil() == null ? m.apelido() : m.apelido() + " · Perfil " + m.perfil().rotulo();
     }
 
     private MontagemDoAparelho lerMontagem(String montagem) {

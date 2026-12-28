@@ -14,8 +14,15 @@
 		-Server
 	}
 
-	request_body {
-		max_size 6MB
+	# Só o laudo (anexar arquivo e ler, do aluno e do treinador) passa de 6 MiB. Os matchers se excluem: com os dois
+	# limites no mesmo pedido valeria o menor. MiB é binário; MB, no Caddy, é decimal. O caminho aqui ainda tem /api.
+	@laudo path_regexp ^/api/(alunos/[^/]+|aluno)/exames/([^/]+/arquivos|leituras)$
+	request_body @laudo {
+		max_size 22MiB
+	}
+	@semLaudo not path_regexp ^/api/(alunos/[^/]+|aluno)/exames/([^/]+/arquivos|leituras)$
+	request_body @semLaudo {
+		max_size 6MiB
 	}
 
 	handle_path /api/* {

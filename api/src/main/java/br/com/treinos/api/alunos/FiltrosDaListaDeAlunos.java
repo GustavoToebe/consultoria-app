@@ -4,6 +4,7 @@ import br.com.plataforma.comum.web.BadRequestException;
 import br.com.treinos.api.auth.Usuario;
 import br.com.treinos.api.gamificacao.GamificacaoAluno;
 import br.com.treinos.api.gamificacao.regras.Patente;
+import br.com.treinos.api.gamificacao.regras.Temporada;
 import br.com.treinos.api.pagamentos.AlunosDoPlanoComercial;
 import br.com.treinos.api.pagamentos.AtrasoDosAlunos;
 import br.com.treinos.api.tags.AlunoTag;
@@ -149,7 +150,8 @@ public record FiltrosDaListaDeAlunos(Set<UUID> responsaveis, boolean semResponsa
      * ({@code hoje} = dia de Brasília), e patente. Ordena por nome (e id no empate), ou pelo atraso e depois nome, só na consulta da
      * lista; a de contagem fica sem ordem.
      */
-    public Specification<Aluno> especificacao(String padrao, String situacao, Set<UUID> responsaveisDoFiltro, LocalDate hoje) {
+    public Specification<Aluno> especificacao(String padrao, String situacao, Set<UUID> responsaveisDoFiltro, LocalDate hoje,
+                                              Temporada atual) {
         return (root, query, cb) -> {
             List<Predicate> e = new ArrayList<>();
             // sem coluna gerada (reescreveria a tabela na migration): mesmo cálculo de Buscas.semAcento, na consulta
@@ -190,10 +192,11 @@ public record FiltrosDaListaDeAlunos(Set<UUID> responsaveis, boolean semResponsa
                 e.add(cb.exists(comTag));
             }
             if (patente != null) {
-                // Quem ainda não tem linha na gamificação está no XP zero (Ferro): a faixa é "chegou nesta e não na seguinte".
-                if (patente != Patente.FERRO) e.add(cb.exists(comXpDe(patente, root, query, cb)));
+                // Quem não tem linha na gamificação (ou não treinou na temporada) está no XP zero (Ferro): a faixa é
+                // "chegou nesta e não na seguinte".
+                if (patente != Patente.FERRO) e.add(cb.exists(comXpDe(patente, atual, root, query, cb)));
                 Arrays.stream(Patente.values()).filter(seguinte -> seguinte.compareTo(patente) > 0).findFirst()
-                        .ifPresent(seguinte -> e.add(cb.not(cb.exists(comXpDe(seguinte, root, query, cb)))));
+                        .ifPresent(seguinte -> e.add(cb.not(cb.exists(comXpDe(seguinte, atual, root, query, cb)))));
             }
             if (emAtraso) e.add(AtrasoDosAlunos.temVencida(root, query, cb, hoje));
             if (!planosComerciais.isEmpty()) e.add(AlunosDoPlanoComercial.temContratacaoAtiva(root, query, cb, planosComerciais));
@@ -211,12 +214,13 @@ public record FiltrosDaListaDeAlunos(Set<UUID> responsaveis, boolean semResponsa
     }
 
     /** O XP do aluno já alcança o começo desta patente; o {@code @TenantId} de {@link GamificacaoAluno} vale na subconsulta. */
-    private static Subquery<UUID> comXpDe(Patente patente, Root<Aluno> root, jakarta.persistence.criteria.CriteriaQuery<?> query,
-                                          CriteriaBuilder cb) {
+    private static Subquery<UUID> comXpDe(Patente patente, Temporada atual, Root<Aluno> root,
+                                          jakarta.persistence.criteria.CriteriaQuery<?> query, CriteriaBuilder cb) {
         Subquery<UUID> sub = query.subquery(UUID.class);
         Root<GamificacaoAluno> g = sub.from(GamificacaoAluno.class);
-        return sub.select(g.get("alunoId")).where(cb.equal(g.get("alunoId"), root.get("id")),
-                cb.greaterThanOrEqualTo(g.<Long>get("xpTotal"), patente.degraus().getFirst().xp()));
+        Predicate daTemporada = atual.ehPre() ? cb.conjunction() : cb.equal(g.get("temporada"), atual.codigo());
+        return sub.select(g.get("alunoId")).where(cb.equal(g.get("alunoId"), root.get("id")), daTemporada,
+                cb.greaterThanOrEqualTo(g.<Long>get("xpTotal"), patente.degraus(atual.escala()).getFirst().xp()));
     }
 
     private static Subquery<UUID> planoAtivo(Root<Aluno> root, jakarta.persistence.criteria.CriteriaQuery<?> query, CriteriaBuilder cb) {

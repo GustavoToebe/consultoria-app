@@ -12,4 +12,6 @@ public interface LesaoRepository extends JpaRepository<LesaoAluno, UUID> {
     List<LesaoAluno> findByAlunoIdOrderByDataInicioDescCriadoEmDesc(UUID alunoId);
 
     Optional<LesaoAluno> findByIdAndAlunoId(UUID id, UUID alunoId);
+
+    List<LesaoAluno> findByAlunoIdInAndSituacao(java.util.Collection<UUID> alunoIds, LesaoAluno.Situacao situacao);
 }

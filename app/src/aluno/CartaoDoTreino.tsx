@@ -17,10 +17,9 @@ import {
   type NumeroDoCartao,
   type Proporcao,
 } from '../dominio/cartaoDoTreino';
-import { iniciais } from '../dominio/fotoDePerfil';
 import { LAYOUTS_DO_CARTAO, listaDoCartao, MAXIMO_NA_LISTA, type DiaDaSemanaNoCartao, type LayoutDoCartao, type ListaDoCartao } from '../dominio/layoutsDoCartao';
 import { contraste } from '../tema/tokens';
-import { coluna, LARGURA, linha, MARGEM, texto, UTIL, type Bloco, type Escrita } from './cartao/blocosDoCartao';
+import { coluna, consultoriaNoCartao, LARGURA, linha, MARGEM, rodapeOvertraining, texto, UTIL, VERMELHO, type Bloco, type Escrita } from './cartao/blocosDoCartao';
 
 /** `id` do elemento que envolve o cartão: na web a imagem sai do `<svg>` dentro dele. */
 export const ID_DO_CARTAO = 'cartao-do-treino';
@@ -50,7 +49,6 @@ export interface DadosDoCartao {
   via: boolean;
 }
 
-const VERMELHO = '#E11D2A';
 const DOURADO = '#F2C94C';
 const SEQUENCIA = '#FF6B73';
 /** A consultoria começa aqui, nos dois formatos (como na referência). */
@@ -126,21 +124,11 @@ function desenhar(d: DadosDoCartao, layout: LayoutDoCartao, fundo: FundoDoCartao
 
   const grande = layout === 'classico';
   const lado = grande ? 36 : 32;
-  const corDasIniciais = corLegivel(coresDoFundo('marca', d.corPrimaria).fundo, '#FFFFFF', 4.5);
-  const consultoria = linha([
-    { altura: lado, desenhar: (y) => <Rect x={MARGEM} y={y} width={lado} height={lado} rx={grande ? 9 : 8} fill="#FFFFFF" stroke={fundo === 'claro' ? '#DADCE0' : 'none'} strokeWidth={1} /> },
-    d.logo
-      ? { altura: lado - 6, desenhar: (y) => <SvgImagem x={MARGEM + 3} y={y} width={lado - 6} height={lado - 6} href={d.logo!} preserveAspectRatio="xMidYMid meet" /> }
-      : texto(iniciais(d.nomeDaConsultoria), { tamanho: grande ? 12 : 11, peso: 800, cor: corDasIniciais, x: MARGEM + lado / 2, ancora: 'middle' }),
-    cabendo(d.nomeDaConsultoria.toLocaleUpperCase('pt-BR'), (UTIL - lado - 10) * 0.95, { tamanho: grande ? 14 : 13, peso: 700, x: MARGEM + lado + 10, entreLetras: grande ? 0.02 : 0.04 }),
-  ]);
+  const doTexto = { cor: c.texto, sombra: naFoto ? sombra : 0 };
+  const consultoria = consultoriaNoCartao({ nome: d.nomeDaConsultoria, logo: d.logo, corPrimaria: d.corPrimaria, borda: fundo === 'claro', grande, ...doTexto });
 
   const vermelho = contraste(VERMELHO, c.fundo) >= 3 ? VERMELHO : c.texto;
-  const rodape = d.via ? linha([
-    t('Overtraining', { tamanho: 11, peso: 600, entreLetras: 0.04, x: LARGURA - MARGEM, ancora: 'end' }),
-    // 72 é a largura do nome na referência.
-    { altura: 12, desenhar: (y) => [0, 4.5, 9].map((dy) => <Rect key={dy} x={LARGURA - MARGEM - 72 - 20} y={y + dy} width={14} height={3} rx={1} fill={vermelho} />) },
-  ]) : null;
+  const rodape = d.via ? rodapeOvertraining({ ...doTexto, corDoSimbolo: vermelho }) : null;
 
   const tituloCheio = (tamanho: number, tamanhoDaLinha: number, opacidade: number) => coluna(4, [
     d.titulo === 'Treino concluído' ? null : t('Treino concluído', { tamanho: 13, ...apoio(opacidade) }),

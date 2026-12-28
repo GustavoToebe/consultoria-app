@@ -4,14 +4,14 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
-import { comArtigo } from '../../dominio/agente';
+import { NOME_DO_AGENTE } from '../../dominio/agente';
 import { encostar, lugarDoBalaoDaTela, TAMANHO_DO_BALAO, type PreferenciasDoBalao } from '../../dominio/balaoDoAgente';
 import type { Retangulo } from '../../dominio/lugarDoBalao';
 import { useTema } from '../../tema/TemaProvider';
 import { DicaEscura, elementoDaWeb, useDicaDePassar } from '../../ui/Balao';
 import { useMovimentoReduzido } from '../../ui/useMovimentoReduzido';
 import { FolhaDeAcoes } from '../FolhaDeAcoes';
-import { ID_DO_GATILHO, useAcoesDoBalao, useAgente, useIdentidadeDoAgente, useNomeDoGatilho } from './agente';
+import { FALAR_COM_ELE, ID_DO_GATILHO, useAcoesDoBalao, useAgente, useNomeDoGatilho } from './agente';
 import { SimboloDoOver, SinalDoOver } from './SimboloDoOver';
 
 const web = Platform.OS === 'web';
@@ -27,7 +27,6 @@ export function BalaoDoAgente({ area, preferencias, mudar, obstaculos }: {
   area: Retangulo; preferencias: PreferenciasDoBalao; mudar: (parte: Partial<PreferenciasDoBalao>) => void; obstaculos: readonly Retangulo[];
 }) {
   const agente = useAgente()!;
-  const { nome } = useIdentidadeDoAgente();
   const nomeDoGatilho = useNomeDoGatilho();
   const acoes = useAcoesDoBalao();
   const { cores } = useTema();
@@ -121,8 +120,8 @@ export function BalaoDoAgente({ area, preferencias, mudar, obstaculos }: {
           <X size={14} color={cores.texto} strokeWidth={2.5} />
         </Pressable>
       ) : null}
-      {dica.aberta ? <DicaEscura ancora={botao} texto={`Falar com ${comArtigo(nome)}`} lado="acima" /> : null}
-      {menu ? <FolhaDeAcoes titulo={nome} acoes={acoes.menu} aoFechar={() => setMenu(false)} /> : null}
+      {dica.aberta ? <DicaEscura ancora={botao} texto={FALAR_COM_ELE} lado="acima" /> : null}
+      {menu ? <FolhaDeAcoes titulo={NOME_DO_AGENTE} acoes={acoes.menu} aoFechar={() => setMenu(false)} /> : null}
     </Animated.View>
   );
 }

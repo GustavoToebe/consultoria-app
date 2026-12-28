@@ -191,6 +191,7 @@ export const MENU_DO_TREINADOR: readonly LugarNoMenu[] = [
   { caminho: '/treinador/biblioteca', grupo: 'Conteúdo' },
   { caminho: '/treinador/interessados', grupo: 'Vendas' },
   { caminho: '/treinador/vitrine', grupo: 'Vendas' },
+  { caminho: '/treinador/posts', grupo: 'Vendas' },
   { caminho: '/treinador/financeiro', grupo: 'Gestão' },
   { caminho: '/treinador/contratos', grupo: 'Gestão' },
   { caminho: '/treinador/numeros', grupo: 'Gestão' },

@@ -55,6 +55,14 @@ describe('proximoPassoDoInicio', () => {
     expect(proximoPassoDoInicio({ ...nada, cobranca: atraso })).toMatchObject({ texto: 'Ana está com o pagamento atrasado há 9 dias.', acao: 'Ver ficha', destino: 'COBRANCA_ATRASADA' });
     expect(proximoPassoDoInicio({ ...nada, cobranca: null })).toBeNull();
   });
+  it('vídeo de campeonato para validar vem depois das atualizações para revisar e antes das atrasadas', () => {
+    const vazio = { paraRevisar: 0, atrasadas: 2, interessadosNovos: 0, planosTerminando: 0, semRegistro: 0, diasSemRegistro: 7 };
+    expect(proximoPassoDoInicio({ ...vazio, paraValidar: 1 })).toEqual({ texto: '1 vídeo de campeonato espera validação.', acao: 'Validar vídeos', destino: 'VALIDAR_VIDEOS' });
+    expect(proximoPassoDoInicio({ ...vazio, paraValidar: 3 })?.texto).toBe('3 vídeos de campeonato esperam validação.');
+    expect(proximoPassoDoInicio({ ...vazio, paraValidar: 3, paraRevisar: 1 })?.destino).toBe('PARA_REVISAR');
+    expect(proximoPassoDoInicio({ ...vazio, paraValidar: null })?.destino).toBe('ATRASADAS');
+  });
+
   it('fonte das cobranças: só conta quando existe; falha dá parcial, ausente não tira o "em dia"', () => {
     const todas: FontesDoResumo = { atualizacoes: 'consultada', interessados: 'consultada', planosTerminando: 'consultada', semRegistro: 'consultada' };
     expect(resumoDoInicio(nada, todas).tipo).toBe('emDia');

@@ -8,6 +8,8 @@ import javax.imageio.stream.MemoryCacheImageOutputStream;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
+import java.awt.image.DataBuffer;
+import java.awt.image.Raster;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -100,6 +102,37 @@ public final class FotosDeTeste {
             throw new IllegalStateException("tamanho diferente do pedido: " + resultado.length);
         }
         return resultado;
+    }
+
+    /** O mesmo JPEG com a última varredura repetida: segue válido, mas cada repetição custa uma passada na decodificação. */
+    public static byte[] comVarreduras(byte[] jpeg, int vezes) {
+        int sos = jpeg.length - 2;
+        while (jpeg[sos] != (byte) 0xFF || jpeg[sos + 1] != (byte) 0xDA) {
+            sos--;
+        }
+        ByteArrayOutputStream saida = new ByteArrayOutputStream();
+        saida.write(jpeg, 0, jpeg.length - 2);
+        for (int i = 0; i < vezes; i++) {
+            saida.write(jpeg, sos, jpeg.length - 2 - sos);
+        }
+        saida.write(jpeg, jpeg.length - 2, 2);
+        return saida.toByteArray();
+    }
+
+    /** JPEG de quatro canais (CMYK), como o que sai de programa de gráfica. */
+    public static byte[] jpegCmyk() {
+        try {
+            ImageWriter escritor = ImageIO.getImageWritersByFormatName("jpeg").next();
+            ByteArrayOutputStream saida = new ByteArrayOutputStream();
+            try (MemoryCacheImageOutputStream fluxo = new MemoryCacheImageOutputStream(saida)) {
+                escritor.setOutput(fluxo);
+                escritor.write(new IIOImage(Raster.createInterleavedRaster(DataBuffer.TYPE_BYTE, 64, 64, 4, null), null, null));
+            }
+            escritor.dispose();
+            return saida.toByteArray();
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     static void segmento(ByteArrayOutputStream saida, int marcador, byte[] carga) {

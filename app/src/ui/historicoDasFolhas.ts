@@ -247,9 +247,15 @@ export function useConfirmacaoPorCima(visivel: boolean, portal: string | undefin
     if (!visivel) return;
     const esta = { portal, cancelar: () => cancelar.current() };
     confirmacoes.push(esta);
-    return () => { confirmacoes.splice(confirmacoes.indexOf(esta), 1); };
+    avisarOuvintes();
+    return () => { confirmacoes.splice(confirmacoes.indexOf(esta), 1); avisarOuvintes(); };
   }, [visivel, portal]);
 }
+
+const haJanelaAberta = () => abertas.length + abertasNoNativo.length + confirmacoes.length > 0;
+const semJanela = () => false;
+/** Alguma Folha, visualizador, editor pendente ou confirmação aberta: o que aparece sozinho (a comemoração da patente) espera. */
+export const useJanelaAberta = (): boolean => useSyncExternalStore(ouvir, haJanelaAberta, semJanela);
 
 /**
  * O voltar (do Android ou do navegador) chega à Folha, não à confirmação que está por cima dela: fecha só a confirmação e

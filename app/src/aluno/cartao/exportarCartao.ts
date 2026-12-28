@@ -14,6 +14,9 @@ export interface Dimensoes {
   altura: number;
 }
 
+/** Outro cartão que sai pelo mesmo caminho (a patente nova): o `id` de quem o envolve (web) e o título do compartilhar. */
+export interface OutroCartao { id: string; titulo: string }
+
 /** Texto da galeria sem permissão: diz o que fazer, sem travar a tela. */
 export const SEM_PERMISSAO_DA_GALERIA =
   'Sem permissão para salvar na galeria. Libere "Fotos" para o Overtraining nos ajustes do aparelho ou toque em "Mais" para salvar por lá.';
@@ -53,7 +56,7 @@ export async function pngDoCartao(svg: Svg | null, d: Dimensoes): Promise<string
  * garante com a permissão de só adicionar (o `Asset.create` da API nova devolve o item e pode pedir leitura no iOS).
  * Nada vai ao servidor.
  */
-export async function exportarCartao(svg: Svg | null, nome: string, modo: ModoDeSaida, d: Dimensoes): Promise<string | null> {
+export async function exportarCartao(svg: Svg | null, nome: string, modo: ModoDeSaida, d: Dimensoes, outro?: OutroCartao): Promise<string | null> {
   if (!svg) throw new ErroDoCartao('O cartão ainda não está pronto.');
   const pelaGaleria = modo === 'baixar' && !SEM_GRAVAR_DIRETO;
   if (pelaGaleria) {
@@ -74,7 +77,7 @@ export async function exportarCartao(svg: Svg | null, nome: string, modo: ModoDe
   await Sharing.shareAsync(arquivo.uri, {
     mimeType: 'image/png',
     UTI: 'public.png',
-    dialogTitle: modo === 'stories' ? 'Postar nos Stories' : modo === 'baixar' ? 'Salvar imagem' : 'Compartilhar treino',
+    dialogTitle: modo === 'stories' ? 'Postar nos Stories' : modo === 'baixar' ? 'Salvar imagem' : outro?.titulo ?? 'Compartilhar treino',
   });
   return modo === 'baixar' ? SALVE_PELO_COMPARTILHAR : null;
 }

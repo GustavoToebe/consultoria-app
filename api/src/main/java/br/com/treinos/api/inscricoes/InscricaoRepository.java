@@ -47,6 +47,13 @@ public interface InscricaoRepository extends JpaRepository<Inscricao, UUID>, Jpa
     record AlunoComEmail(UUID id, String email) {
     }
 
+    /** Entradas do link por uma oferta (o limite dela). */
+    long countByQuestionarioIdAndOfertaIdNotNull(UUID questionarioId);
+
+    /** O mesmo envio de oferta repetido há pouco (clique duplo ou voltar do navegador): não vira outra inscrição. */
+    List<Inscricao> findByQuestionarioIdAndWhatsappAndNomeAndOfertaIdAndCriadaEmAfter(UUID questionarioId, String whatsapp,
+                                                                                     String nome, UUID ofertaId, Instant desde);
+
     /** Trava a inscrição: dois aceites (ou aceite e recusa) simultâneos ficam em série. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select i from Inscricao i where i.id = :id")
@@ -98,6 +105,9 @@ public interface InscricaoRepository extends JpaRepository<Inscricao, UUID>, Jpa
     Optional<Inscricao> findByAlunoId(UUID alunoId);
 
     Optional<Inscricao> findByPedidoId(UUID pedidoId);
+
+    /** A inscrição em atendimento mais nova com este WhatsApp (já no formato gravado). */
+    Optional<Inscricao> findFirstByWhatsappAndSituacaoInOrderByCriadaEmDesc(String whatsapp, Collection<SituacaoInscricao> situacoes);
 
     /** Inscrições da consultoria recebidas desde {@code inicio} (teto diário do link público). */
     long countByOrigemCadastroAndCriadaEmAfter(Crm.OrigemCadastro origemCadastro, Instant inicio);

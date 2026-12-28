@@ -5,8 +5,18 @@ import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.anamneses.Anamnese;
+import br.com.treinos.api.arte.Arte;
+import br.com.treinos.api.arte.EnquadramentoDaFoto;
+import br.com.treinos.api.arte.FonteDaArte;
+import br.com.treinos.api.arte.FormatoDaArte;
+import br.com.treinos.api.arte.FotoDaArte;
+import br.com.treinos.api.arte.RenderizadorDeArte;
+import br.com.treinos.api.arte.Retangulo;
+import br.com.treinos.api.arte.VagaDeDesenho;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.auth.LimiteTentativas;
+import br.com.treinos.api.consultoria.Consultoria;
+import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.consultoria.LogoRepositorio;
 import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.execucao.AlunoAppService;
@@ -26,21 +36,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
-import javax.imageio.ImageReadParam;
-import javax.imageio.ImageReader;
-import javax.imageio.ImageWriteParam;
-import javax.imageio.ImageWriter;
-import javax.imageio.stream.ImageInputStream;
-import javax.imageio.stream.MemoryCacheImageInputStream;
-import javax.imageio.stream.MemoryCacheImageOutputStream;
-import java.awt.Color;
-import java.awt.Graphics2D;
-import java.awt.RenderingHints;
-import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -51,7 +48,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -63,10 +59,17 @@ import java.util.zip.ZipOutputStream;
 /**
  * Linha do tempo das fotos já enviadas e a imagem de comparação para divulgação.
  * A imagem nasce aqui e não fica gravada: o servidor já tem os bytes, a autorização é conferida num lugar só
- * e a web e o celular recebem o mesmo JPEG ou o mesmo ZIP, sem texto e sem EXIF.
+ * e a web e o celular recebem o mesmo JPEG ou o mesmo ZIP, sem EXIF e sem nome, data, peso ou medida do aluno. Quem desenha é o
+ * {@link RenderizadorDeArte}; aqui ficam a autorização, as fotos e o arranjo ({@link LayoutDaComparacao}).
  */
 @Service
 public class ComparacaoDeFotosService {
+
+    static {
+        // O padrão do JDK grava um arquivo temporário em disco para cada fluxo lido ou escrito: dado de aluno não vai para o disco.
+        // Estado global da JVM: fica num bean, que sobe com a API, e vale também para quem desenha fora daqui (a assinatura do contrato).
+        ImageIO.setUseCache(false);
+    }
 
     public record Item(UUID fotoId, String origem, UUID origemId, LocalDate data, String perguntaId,
                        String posicao, int ordem, BigDecimal pesoKg) {
@@ -87,7 +90,18 @@ public class ComparacaoDeFotosService {
     }
 
     public enum FormatoPedido {
-        STORIES, FEED, AMBOS
+        QUADRADO, FEED, STORIES, TODOS;
+
+        List<FormatoDaArte> formatos() {
+            return this == TODOS ? List.of(FormatoDaArte.values()) : List.of(FormatoDaArte.valueOf(name()));
+        }
+    }
+
+    /**
+     * O que vai em volta das fotos. {@code moldura} nula = só as fotos, sem título, com a logo por cima. {@code comLogo}: a logo; com
+     * moldura e sem logo, o nome da consultoria. {@code etiquetas}: "Antes" e "Depois", pela data de cada foto, nas imagens de duas.
+     */
+    public record Aparencia(LayoutDaComparacao.Moldura moldura, String titulo, boolean comLogo, boolean etiquetas) {
     }
 
     /** JPEG único ou ZIP já nomeado. Nada disso fica gravado. Classe, e não record: o byte[] no record é recusado. */
@@ -115,15 +129,9 @@ public class ComparacaoDeFotosService {
         }
     }
 
-    static {
-        // O padrão do JDK grava um arquivo temporário em disco para cada fluxo lido: dado de aluno não vai para o disco.
-        // Estado global da JVM (vale para todo ImageIO do processo); hoje só esta classe usa ImageIO no código de produção.
-        ImageIO.setUseCache(false);
-    }
-
     private static final String RESUMO_AUTORIZADO = "Autorizou o uso das fotos.";
     private static final String RESUMO_REVOGADO = "Revogou o uso das fotos.";
-    static final String RESUMO_GERADA = "Gerou uma imagem de comparação de fotos.";
+    static final String RESUMO_GERADA = "Gerou uma imagem de comparação de fotos para divulgação.";
     private static final String RESUMO_BAIXADA = "Baixou uma foto de evolução do aluno.";
     private static final String RESUMO_EXCLUIDA = "Excluiu uma foto de evolução do aluno.";
 
@@ -134,6 +142,7 @@ public class ComparacaoDeFotosService {
     private final ObjectProvider<ArmazenamentoDeFotos> armazenamento;
     private final FotosProperties propriedades;
     private final LogoRepositorio logos;
+    private final ConsultoriaRepository consultorias;
     private final Auditoria auditoria;
     private final LimiteTentativas limite;
     private final FotoRemocaoRepositorio remocoes;
@@ -143,7 +152,8 @@ public class ComparacaoDeFotosService {
 
     public ComparacaoDeFotosService(AtualizacaoFotoRepository fotos, FotoHistoricaRepository historicas, AlunoRepository alunos,
                                     RegistroPesoRepository pesos, ObjectProvider<ArmazenamentoDeFotos> armazenamento,
-                                    FotosProperties propriedades, LogoRepositorio logos, Auditoria auditoria,
+                                    FotosProperties propriedades, LogoRepositorio logos,
+                                    ConsultoriaRepository consultorias, Auditoria auditoria,
                                     LimiteTentativas limite, FotoRemocaoRepositorio remocoes, JsonMapper json,
                                     PlatformTransactionManager transacoes) {
         this.leitura = new TransactionTemplate(transacoes);
@@ -156,6 +166,7 @@ public class ComparacaoDeFotosService {
         this.armazenamento = armazenamento;
         this.propriedades = propriedades;
         this.logos = logos;
+        this.consultorias = consultorias;
         this.auditoria = auditoria;
         this.limite = limite;
         this.remocoes = remocoes;
@@ -198,99 +209,114 @@ public class ComparacaoDeFotosService {
         return new UsoDeImagem(quando);
     }
 
-    /** O que a leitura do banco entrega ao resto: só chaves do bucket, nomes e a logo; nenhuma entidade. */
+    /** O que a leitura do banco entrega ao resto: chaves do bucket, nomes, a logo e a marca; nenhuma entidade. */
     private record Preparo(ArmazenamentoDeFotos bucket, List<List<String>> chavesPorImagem, List<String> posicaoPorImagem,
-                           LogoRepositorio.Logo logo) {
+                           List<Integer> antesPorImagem, LogoRepositorio.Logo logo, String titulo, String nomeDaMarca,
+                           String corDaMarca, FonteDaArte fonteDaMarca) {
     }
 
     /**
      * JPEG ou ZIP da comparação, na ordem pedida. Nada é gravado. Sem autorização do aluno, 409.
-     * Foto de outro aluno, pendente, removida ou (sem {@code ANAMNESE_LER}) de anamnese: 404. Logo pedida sem arquivo: 422.
+     * Foto de outro aluno, pendente, removida ou (sem {@code ANAMNESE_LER}) de anamnese: 404. Logo pedida sem arquivo e sem
+     * moldura: 422; título com nome do aluno, peso ou medida: 422 {@code TITULO_INVALIDO}.
      * Cada imagem leva de 2 a 4 fotos. De 1 a 6 imagens. {@code ajustes} (nulo ou vazio = cobrir centralizado, sem giro):
-     * um por foto pedida, no máximo; fora da regra, 422 {@code AJUSTE_INVALIDO}. Foto sem ajuste segue o caminho de sempre
-     * ({@link #recorte}), byte a byte.
+     * um por foto pedida, no máximo; fora da regra, 422 {@code AJUSTE_INVALIDO}.
      * <p>
      * NÃO é transacional, de propósito. (1) O limite conta primeiro, sem transação: a tentativa que falha continua contada.
      * (2) Uma transação curta só lê o banco. (3) O bucket, a decodificação, o desenho e o ZIP rodam sem transação nem conexão
-     * do banco presa. (4) A auditoria é uma escrita curta no fim, só se a imagem foi gerada.
+     * do banco presa, numa {@link VagaDeDesenho} (429 sem vaga). (4) A auditoria é uma escrita curta no fim, só se a imagem foi gerada.
      */
-    public ArquivoComparacao gerar(UsuarioAutenticado eu, UUID alunoId, FormatoPedido formato, boolean comLogo,
+    public ArquivoComparacao gerar(UsuarioAutenticado eu, UUID alunoId, FormatoPedido formato, Aparencia aparencia,
                                    List<List<UUID>> imagens, List<Ajuste> ajustes) {
         limite.comparacaoDeFotos(eu.usuarioId());
         List<Ajuste> pedidos = ajustes == null ? List.of() : ajustes;
-        Preparo preparo = leitura.execute(status -> preparar(alunoId, comLogo, imagens, pedidos));
-        Map<UUID, Integer> indiceDoAjuste = new HashMap<>();
-        for (int k = 0; k < pedidos.size(); k++) {
-            indiceDoAjuste.put(pedidos.get(k).fotoId(), k);
-        }
-        BufferedImage marca = preparo.logo() == null ? null : decodificar(preparo.logo().bytes(), List.of());
-        List<LayoutDaComparacao.Formato> quadros = formato == FormatoPedido.AMBOS
-                ? List.of(LayoutDaComparacao.Formato.STORIES, LayoutDaComparacao.Formato.FEED)
-                : List.of(formato == FormatoPedido.FEED ? LayoutDaComparacao.Formato.FEED : LayoutDaComparacao.Formato.STORIES);
-        List<List<String>> caminhos = new ArrayList<>();
-        List<List<byte[]>> arquivos = new ArrayList<>();
-        for (int q = 0; q < quadros.size(); q++) {
-            caminhos.add(new ArrayList<>());
-            arquivos.add(new ArrayList<>());
-        }
-        // Uma imagem de cada vez: cada foto pertence a uma imagem só (validarGrupos), então é baixada e decodificada uma
-        // vez, mesmo com os dois formatos, e só as fotos da imagem em curso ficam na memória.
-        for (int i = 0; i < preparo.chavesPorImagem().size(); i++) {
-            List<String> chaves = preparo.chavesPorImagem().get(i);
-            List<Preparada> fotosDaImagem = new ArrayList<>();
-            for (int j = 0; j < chaves.size(); j++) {
-                Integer k = indiceDoAjuste.get(imagens.get(i).get(j));
-                Ajuste ajuste = k == null ? null : pedidos.get(k);
-                Decodificada foto = decodificarComTamanho(preparo.bucket().ler(chaves.get(j)),
-                        alvosDaFoto(quadros, chaves.size(), j, ajuste));
-                if (ajuste != null) {
-                    exigirZoomNaFaixa(foto, quadros, chaves.size(), j, ajuste, k);
-                }
-                fotosDaImagem.add(new Preparada(ajuste == null ? foto.imagem() : girar(foto.imagem(), rotacao(ajuste)),
-                        foto.largura(), foto.altura(), ajuste));
-            }
-            for (int q = 0; q < quadros.size(); q++) {
-                LayoutDaComparacao.Formato quadro = quadros.get(q);
-                LayoutDaComparacao.Layout layout = LayoutDaComparacao.montar(quadro, fotosDaImagem.size(), marca != null,
-                        marca == null ? 0 : marca.getWidth(), marca == null ? 0 : marca.getHeight());
-                String pasta = quadro == LayoutDaComparacao.Formato.STORIES ? "Stories" : "Feed";
-                caminhos.get(q).add(pasta + "/" + nomeDaEntrada(i + 1, preparo.posicaoPorImagem().get(i)));
-                arquivos.get(q).add(desenhar(layout, fotosDaImagem, marca));
-            }
-        }
-        ArquivoComparacao arquivo;
-        if (imagens.size() == 1 && formato != FormatoPedido.AMBOS) {
-            String nome = formato == FormatoPedido.FEED ? "feed.jpg" : "stories.jpg";
-            arquivo = new ArquivoComparacao(arquivos.get(0).get(0), nome, MediaType.IMAGE_JPEG);
-        } else {
-            arquivo = new ArquivoComparacao(zip(caminhos.stream().flatMap(List::stream).toList(),
-                    arquivos.stream().flatMap(List::stream).toList()), "comparacao.zip", MediaType.parseMediaType("application/zip"));
-        }
+        Preparo preparo = leitura.execute(status -> preparar(alunoId, aparencia, imagens, pedidos));
+        ArquivoComparacao arquivo = VagaDeDesenho.comVaga(() -> desenhar(preparo, formato, aparencia, imagens, pedidos));
         gravacao.executeWithoutResult(status ->
                 auditoria.registrarEvento("COMPARACAO_DE_FOTOS_GERADA", "ALUNO", alunoId, RESUMO_GERADA));
         return arquivo;
     }
 
+    private static ArquivoComparacao desenhar(Preparo preparo, FormatoPedido formato, Aparencia aparencia, List<List<UUID>> imagens,
+                                              List<Ajuste> pedidos) {
+        Map<UUID, Integer> indiceDoAjuste = new HashMap<>();
+        for (int k = 0; k < pedidos.size(); k++) {
+            indiceDoAjuste.put(pedidos.get(k).fotoId(), k);
+        }
+        BufferedImage logo = preparo.logo() == null ? null : FotoDaArte.decodificar(preparo.logo().bytes(), List.of());
+        List<FormatoDaArte> formatos = formato.formatos();
+        List<List<String>> caminhos = new ArrayList<>();
+        List<List<byte[]>> arquivos = new ArrayList<>();
+        for (int q = 0; q < formatos.size(); q++) {
+            caminhos.add(new ArrayList<>());
+            arquivos.add(new ArrayList<>());
+        }
+        // Uma imagem de cada vez: cada foto pertence a uma imagem só (validarGrupos), então é baixada e decodificada uma
+        // vez, mesmo com todos os formatos, e só as fotos da imagem em curso ficam na memória.
+        for (int i = 0; i < preparo.chavesPorImagem().size(); i++) {
+            List<String> chaves = preparo.chavesPorImagem().get(i);
+            LayoutDaComparacao.Opcoes opcoes = new LayoutDaComparacao.Opcoes(aparencia.moldura(), preparo.titulo(),
+                    aparencia.etiquetas() ? preparo.antesPorImagem().get(i) : null, aparencia.comLogo(),
+                    logo == null ? 0 : logo.getWidth(), logo == null ? 0 : logo.getHeight(), preparo.nomeDaMarca(),
+                    preparo.corDaMarca(), preparo.fonteDaMarca());
+            List<Arte> artes = formatos.stream().map(f -> LayoutDaComparacao.arte(f, chaves.size(), opcoes)).toList();
+            List<FotoDaArte> fotosDaImagem = new ArrayList<>();
+            for (int j = 0; j < chaves.size(); j++) {
+                int indice = j;
+                Integer k = indiceDoAjuste.get(imagens.get(i).get(j));
+                List<Retangulo> lugares = artes.stream().map(a -> a.lugaresDasFotos().get(indice)).toList();
+                FotoDaArte foto = FotoDaArte.preparar(preparo.bucket().ler(chaves.get(j)), lugares,
+                        k == null ? null : enquadramento(pedidos.get(k)));
+                // Com vários formatos, o zoom precisa valer no mais exigente.
+                if (!lugares.stream().allMatch(foto::zoomValeEm)) {
+                    throw ajusteInvalido(List.of(new ApiError.FieldError("ajustes[" + k + "].zoom",
+                            "Com esse zoom a foto fica menor que a foto inteira.")));
+                }
+                fotosDaImagem.add(foto);
+            }
+            for (int q = 0; q < formatos.size(); q++) {
+                caminhos.get(q).add(formatos.get(q).pasta() + "/" + nomeDaEntrada(i + 1, preparo.posicaoPorImagem().get(i)));
+                arquivos.get(q).add(RenderizadorDeArte.jpeg(artes.get(q), fotosDaImagem, logo));
+            }
+        }
+        if (imagens.size() == 1 && formatos.size() == 1) {
+            return new ArquivoComparacao(arquivos.get(0).get(0), formatos.get(0).arquivo(), MediaType.IMAGE_JPEG);
+        }
+        return new ArquivoComparacao(zip(caminhos.stream().flatMap(List::stream).toList(),
+                arquivos.stream().flatMap(List::stream).toList()), "comparacao.zip", MediaType.parseMediaType("application/zip"));
+    }
+
+    private static FotoDaArte.Enquadramento enquadramento(Ajuste a) {
+        return new FotoDaArte.Enquadramento(a.zoom(), a.centroX(), a.centroY(), a.rotacao().intValue());
+    }
+
     /**
      * Tudo o que precisa do banco, numa transação curta e somente leitura. A ordem das recusas é a de sempre:
-     * aluno (404), autorização de uso (409), quantidades (400), logo (422), bucket (503), fotos (404).
+     * aluno (404), autorização de uso (409), quantidades (400), ajustes e título (422), logo (422), bucket (503), fotos (404).
      */
-    private Preparo preparar(UUID alunoId, boolean comLogo, List<List<UUID>> imagens, List<Ajuste> ajustes) {
+    private Preparo preparar(UUID alunoId, Aparencia aparencia, List<List<UUID>> imagens, List<Ajuste> ajustes) {
         Aluno aluno = alunos.findById(alunoId).orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado."));
         if (aluno.getUsoDeImagemAutorizadoEm() == null) {
             throw new ConflictException("O aluno não autorizou o uso das fotos.", "USO_DE_IMAGEM_NAO_AUTORIZADO");
         }
         validarGrupos(imagens);
         validarAjustes(imagens, ajustes);
+        Consultoria marca = consultorias.findById(TenantContext.get())
+                .orElseThrow(() -> new NaoEncontradoException("Consultoria não encontrada."));
+        FonteDaArte fonte = FonteDaArte.valueOf(marca.getFonteTitulo().name());
+        // Sem moldura não há onde escrever: o título é ignorado, como na prévia.
+        String titulo = aparencia.moldura() == null ? null : TituloDaComparacao.validar(aparencia.titulo(), aluno.getNome(), aluno.getApelido(), fonte);
         boolean comAnamnese = AcessoAtual.pode("ANAMNESE_LER");
-        Map<UUID, String> posicoes = new HashMap<>();
+        Map<UUID, Item> itens = new HashMap<>();
         for (Item item : montar(alunoId, comAnamnese)) {
-            posicoes.put(item.fotoId(), item.posicao());
+            itens.put(item.fotoId(), item);
         }
         LogoRepositorio.Logo logo = null;
-        if (comLogo) {
-            logo = logos.ler(TenantContext.get()).orElseThrow(() -> new ValidacaoException(
-                    "A consultoria não tem logo.", "SEM_LOGO", List.of()));
+        if (aparencia.comLogo()) {
+            logo = logos.ler(TenantContext.get()).orElse(null);
+            if (logo == null && aparencia.moldura() == null) {
+                throw new ValidacaoException("A consultoria não tem logo.", "SEM_LOGO", List.of());
+            }
         }
         ArmazenamentoDeFotos bucket = propriedades.habilitado() ? armazenamento.getIfAvailable() : null;
         if (bucket == null) {
@@ -298,36 +324,27 @@ public class ComparacaoDeFotosService {
         }
         List<List<String>> chaves = new ArrayList<>();
         List<String> posicaoPorImagem = new ArrayList<>();
+        List<Integer> antesPorImagem = new ArrayList<>();
         for (List<UUID> ids : imagens) {
             List<String> daImagem = new ArrayList<>();
             for (UUID id : ids) {
                 daImagem.add(objetoDe(alunoId, id, comAnamnese).chave());
             }
             chaves.add(List.copyOf(daImagem));
-            posicaoPorImagem.add(posicoes.get(ids.getFirst()));
+            Item primeira = itens.get(ids.getFirst());
+            posicaoPorImagem.add(primeira == null ? null : primeira.posicao());
+            antesPorImagem.add(maisAntiga(primeira, itens.get(ids.get(1))));
         }
-        return new Preparo(bucket, List.copyOf(chaves), posicaoPorImagem, logo);
+        return new Preparo(bucket, List.copyOf(chaves), posicaoPorImagem, antesPorImagem, logo, titulo, marca.getNome(),
+                marca.getCorPrimaria(), fonte);
     }
 
-    /**
-     * Os lugares que a foto {@code indice} ocupa, um por formato pedido: a decodificação serve a todos. Com ajuste, o lugar
-     * cresce com o zoom (a janela na foto encolhe na mesma proporção) e, com a foto deitada (90/270), largura e altura
-     * trocam, porque a subamostragem olha a foto antes do giro.
-     */
-    private static List<Alvo> alvosDaFoto(List<LayoutDaComparacao.Formato> quadros, int fotosNaImagem, int indice, Ajuste ajuste) {
-        List<Alvo> alvos = new ArrayList<>();
-        for (LayoutDaComparacao.Formato quadro : quadros) {
-            LayoutDaComparacao.Retangulo lugar = LayoutDaComparacao.montar(quadro, fotosNaImagem, false, 0, 0).fotos().get(indice);
-            if (ajuste == null) {
-                alvos.add(new Alvo(lugar.largura(), lugar.altura()));
-                continue;
-            }
-            int largura = (int) Math.ceil(lugar.largura() * ajuste.zoom());
-            int altura = (int) Math.ceil(lugar.altura() * ajuste.zoom());
-            boolean deitada = rotacao(ajuste) == 90 || rotacao(ajuste) == 270;
-            alvos.add(deitada ? new Alvo(altura, largura) : new Alvo(largura, altura));
+    /** Índice (0 ou 1) da foto mais antiga do par; {@code null} quando as datas são iguais ou faltam: sem etiqueta. */
+    private static Integer maisAntiga(Item a, Item b) {
+        if (a == null || b == null || a.data() == null || b.data() == null || a.data().equals(b.data())) {
+            return null;
         }
-        return alvos;
+        return a.data().isBefore(b.data()) ? 0 : 1;
     }
 
     /** O que não depende da foto: cada ajuste aponta para uma foto pedida, sem repetir, com campos dentro da faixa. */
@@ -366,28 +383,8 @@ public class ComparacaoDeFotosService {
         }
     }
 
-    /**
-     * O limite de baixo do zoom depende da foto e do lugar: conferido com as dimensões do arquivo (as mesmas que o app vê),
-     * em cada formato pedido. Com "Os dois", o zoom precisa valer no formato mais exigente.
-     */
-    private static void exigirZoomNaFaixa(Decodificada foto, List<LayoutDaComparacao.Formato> quadros, int fotosNaImagem,
-                                          int indice, Ajuste ajuste, int k) {
-        for (LayoutDaComparacao.Formato quadro : quadros) {
-            LayoutDaComparacao.Retangulo lugar = LayoutDaComparacao.montar(quadro, fotosNaImagem, false, 0, 0).fotos().get(indice);
-            if (!EnquadramentoDaFoto.zoomNaFaixa(foto.largura(), foto.altura(), lugar.largura(), lugar.altura(),
-                    rotacao(ajuste), ajuste.zoom())) {
-                throw ajusteInvalido(List.of(new ApiError.FieldError("ajustes[" + k + "].zoom",
-                        "Com esse zoom a foto fica menor que a foto inteira.")));
-            }
-        }
-    }
-
     private static ValidacaoException ajusteInvalido(List<ApiError.FieldError> problemas) {
         return new ValidacaoException("Confira os ajustes das fotos.", "AJUSTE_INVALIDO", problemas);
-    }
-
-    private static int rotacao(Ajuste ajuste) {
-        return ajuste.rotacao().intValue();
     }
 
     private static void validarGrupos(List<List<UUID>> imagens) {
@@ -586,100 +583,6 @@ public class ComparacaoDeFotosService {
         return 0;
     }
 
-    /** Tamanho em que a foto vai aparecer na imagem final. */
-    record Alvo(int largura, int altura) {
-    }
-
-    /**
-     * Decodifica uma vez, já reduzida: se a foto é muito maior do que o maior lugar que ela vai ocupar, o leitor pula
-     * linhas e colunas inteiras (subamostragem) e o bitmap grande nem chega a existir. O fator é inteiro e nunca passa de
-     * quantas vezes a foto excede o lugar, então o recorte que cobre o lugar continua com pelo menos o tamanho dele e o
-     * {@code recorte} só reduz o que sobra (menos de 2x). Sem alvos (a logo), decodifica inteira. Lê de um fluxo em
-     * memória: nenhum arquivo temporário.
-     */
-    static BufferedImage decodificar(byte[] bytes, List<Alvo> alvos) {
-        return decodificarComTamanho(bytes, alvos).imagem();
-    }
-
-    /** A imagem decodificada (talvez reduzida) e as dimensões do arquivo, que o enquadramento usa. */
-    record Decodificada(BufferedImage imagem, int largura, int altura) {
-    }
-
-    /** Foto pronta para desenhar: já girada; {@code largura} e {@code altura} são as do arquivo, antes do giro. */
-    private record Preparada(BufferedImage imagem, int largura, int altura, Ajuste ajuste) {
-    }
-
-    private static Decodificada decodificarComTamanho(byte[] bytes, List<Alvo> alvos) {
-        try (ImageInputStream entrada = new MemoryCacheImageInputStream(new ByteArrayInputStream(bytes))) {
-            Iterator<ImageReader> leitores = ImageIO.getImageReaders(entrada);
-            if (!leitores.hasNext()) {
-                throw imagemInvalida();
-            }
-            ImageReader leitor = leitores.next();
-            try {
-                leitor.setInput(entrada, true, true);
-                ImageReadParam parametros = leitor.getDefaultReadParam();
-                int largura = leitor.getWidth(0);
-                int altura = leitor.getHeight(0);
-                int passo = passoDeSubamostragem(largura, altura, alvos);
-                if (passo > 1) {
-                    parametros.setSourceSubsampling(passo, passo, 0, 0);
-                }
-                BufferedImage imagem = leitor.read(0, parametros);
-                if (imagem == null) {
-                    throw imagemInvalida();
-                }
-                return new Decodificada(imagem, largura, altura);
-            } finally {
-                leitor.dispose();
-            }
-        } catch (ValidacaoException e) {
-            throw e;
-        } catch (IOException | RuntimeException e) {
-            throw imagemInvalida();
-        }
-    }
-
-    /** Quantas vezes a foto excede o menor lugar necessário (cobrir o lugar), arredondado para baixo; no mínimo 1. */
-    static int passoDeSubamostragem(int largura, int altura, List<Alvo> alvos) {
-        double menor = Double.MAX_VALUE;
-        for (Alvo alvo : alvos) {
-            if (alvo.largura() > 0 && alvo.altura() > 0) {
-                menor = Math.min(menor, Math.min(largura / (double) alvo.largura(), altura / (double) alvo.altura()));
-            }
-        }
-        return menor == Double.MAX_VALUE ? 1 : (int) Math.max(1, Math.floor(menor));
-    }
-
-    private static ValidacaoException imagemInvalida() {
-        return new ValidacaoException("Não foi possível montar a imagem.", "IMAGEM_INVALIDA", List.of());
-    }
-
-    private static byte[] desenhar(LayoutDaComparacao.Layout layout, List<Preparada> fotos, BufferedImage logo) {
-        BufferedImage quadro = new BufferedImage(layout.largura(), layout.altura(), BufferedImage.TYPE_INT_RGB);
-        Graphics2D g = quadro.createGraphics();
-        try {
-            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-            g.setColor(Color.BLACK);
-            g.fillRect(0, 0, layout.largura(), layout.altura());
-            for (int i = 0; i < fotos.size(); i++) {
-                LayoutDaComparacao.Retangulo lugar = layout.fotos().get(i);
-                Preparada foto = fotos.get(i);
-                BufferedImage pronta = foto.ajuste() == null
-                        ? recorte(foto.imagem(), lugar.largura(), lugar.altura())
-                        : enquadrar(foto, lugar.largura(), lugar.altura());
-                g.drawImage(pronta, lugar.x(), lugar.y(), null);
-            }
-            if (logo != null && layout.logo() != null) {
-                LayoutDaComparacao.Retangulo lugar = layout.logo();
-                g.drawImage(logo, lugar.x(), lugar.y(), lugar.largura(), lugar.altura(), null);
-            }
-        } finally {
-            g.dispose();
-        }
-        return JpegSemMetadados.limpar(jpeg(quadro));
-    }
-
     private static byte[] zip(List<String> caminhos, List<byte[]> arquivos) {
         ByteArrayOutputStream saida = new ByteArrayOutputStream();
         try (ZipOutputStream zip = new ZipOutputStream(saida)) {
@@ -692,108 +595,5 @@ public class ComparacaoDeFotosService {
             throw new ValidacaoException("Não foi possível montar a imagem.", "IMAGEM_INVALIDA", List.of());
         }
         return saida.toByteArray();
-    }
-
-    /** Recorte central que cobre o lugar, já no tamanho dele. */
-    private static BufferedImage recorte(BufferedImage origem, int destinoLargura, int destinoAltura) {
-        int largura = origem.getWidth();
-        int altura = origem.getHeight();
-        double alvo = destinoLargura / (double) destinoAltura;
-        int recorteLargura;
-        int recorteAltura;
-        int x;
-        int y;
-        if (largura / (double) altura > alvo) {
-            recorteAltura = altura;
-            recorteLargura = Math.max(1, (int) Math.round(altura * alvo));
-            x = (largura - recorteLargura) / 2;
-            y = 0;
-        } else {
-            recorteLargura = largura;
-            recorteAltura = Math.max(1, (int) Math.round(largura / alvo));
-            x = 0;
-            y = Math.max(0, (altura - recorteAltura) / 2);
-        }
-        BufferedImage saida = new BufferedImage(destinoLargura, destinoAltura, BufferedImage.TYPE_INT_RGB);
-        Graphics2D g = saida.createGraphics();
-        try {
-            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-            g.drawImage(origem, 0, 0, destinoLargura, destinoAltura, x, y, x + recorteLargura, y + recorteAltura, null);
-        } finally {
-            g.dispose();
-        }
-        return saida;
-    }
-
-    /**
-     * A janela do ajuste ({@link EnquadramentoDaFoto}) escalada para o lugar, com preto onde a foto não chega. Desenha num
-     * quadro do tamanho do lugar, para nada vazar no espaço entre as fotos nem na vizinha.
-     */
-    private static BufferedImage enquadrar(Preparada foto, int destinoLargura, int destinoAltura) {
-        Ajuste a = foto.ajuste();
-        EnquadramentoDaFoto.Resultado r = EnquadramentoDaFoto.calcular(foto.largura(), foto.altura(), destinoLargura,
-                destinoAltura, a.zoom(), a.centroX(), a.centroY(), rotacao(a));
-        BufferedImage saida = new BufferedImage(destinoLargura, destinoAltura, BufferedImage.TYPE_INT_RGB);
-        Graphics2D g = saida.createGraphics();
-        try {
-            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-            g.setColor(Color.BLACK);
-            g.fillRect(0, 0, destinoLargura, destinoAltura);
-            AffineTransform t = AffineTransform.getScaleInstance(r.escala(), r.escala());
-            t.translate(-r.x(), -r.y());
-            // A imagem pode ter vindo subamostrada: volta para px da foto girada antes da janela.
-            t.scale(r.larguraGirada() / foto.imagem().getWidth(), r.alturaGirada() / foto.imagem().getHeight());
-            g.drawImage(foto.imagem(), t, null);
-        } finally {
-            g.dispose();
-        }
-        return saida;
-    }
-
-    /** Giro horário em ângulo reto, por vizinho mais próximo: cada pixel só muda de lugar. */
-    static BufferedImage girar(BufferedImage origem, int rotacao) {
-        if (rotacao == 0) {
-            return origem;
-        }
-        int largura = origem.getWidth();
-        int altura = origem.getHeight();
-        AffineTransform t = switch (rotacao) {
-            case 90 -> AffineTransform.getTranslateInstance(altura, 0);
-            case 180 -> AffineTransform.getTranslateInstance(largura, altura);
-            case 270 -> AffineTransform.getTranslateInstance(0, largura);
-            default -> throw new IllegalArgumentException("rotação fora de 0, 90, 180 e 270");
-        };
-        t.quadrantRotate(rotacao / 90);
-        boolean deitada = rotacao != 180;
-        BufferedImage saida = new BufferedImage(deitada ? altura : largura, deitada ? largura : altura, BufferedImage.TYPE_INT_RGB);
-        Graphics2D g = saida.createGraphics();
-        try {
-            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
-            g.drawImage(origem, t, null);
-        } finally {
-            g.dispose();
-        }
-        return saida;
-    }
-
-    private static byte[] jpeg(BufferedImage imagem) {
-        Iterator<ImageWriter> escritores = ImageIO.getImageWritersByFormatName("jpeg");
-        if (!escritores.hasNext()) {
-            throw new ValidacaoException("Não foi possível montar a imagem.", "IMAGEM_INVALIDA", List.of());
-        }
-        ImageWriter escritor = escritores.next();
-        ByteArrayOutputStream saida = new ByteArrayOutputStream();
-        try {
-            escritor.setOutput(new MemoryCacheImageOutputStream(saida));
-            ImageWriteParam parametros = escritor.getDefaultWriteParam();
-            parametros.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
-            parametros.setCompressionQuality(0.9f);
-            escritor.write(null, new IIOImage(imagem, null, null), parametros);
-            return saida.toByteArray();
-        } catch (IOException e) {
-            throw new ValidacaoException("Não foi possível montar a imagem.", "IMAGEM_INVALIDA", List.of());
-        } finally {
-            escritor.dispose();
-        }
     }
 }

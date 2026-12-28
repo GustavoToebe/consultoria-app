@@ -682,6 +682,33 @@ test('prévia do treinador: sem grupo nenhum, o título é "Itens da lista"; sem
   expect(errosDaPagina).toEqual([]);
 });
 
+/** 24/12: lista longa (20 itens) sem grupo, com refeição de escolha: a folha alarga e os itens vão em duas colunas; no celular, uma. */
+for (const largura of [390, 1280]) {
+  test(`prévia do treinador: lista longa em ${largura === 390 ? 'uma coluna' : 'duas colunas'}, na ordem da lista, em ${largura}px`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    const nomes = Array.from({ length: 17 }, (_, i) => `Item longo ${String(i + 1).padStart(2, '0')}`);
+    const longa: ConteudoDieta = {
+      ...CONTEUDO,
+      refeicoes: [...CONTEUDO.refeicoes, {
+        uid: 'ceia', nome: 'Ceia', horario: '22:00', observacao: null,
+        opcoes: [{ uid: 'ceia-a', rotulo: 'A', itens: nomes.map((nome, i) => item(`longo${i}`, nome, 10 + i, 'g', { alimentoId: null, manual: true })) }],
+      }],
+    };
+    const { folha, naoTratadas, errosDaPagina } = await abrirPrevia(page, longa, { 'GET /alimentos/fatores': { corpo: [] } });
+    await expect(folha.getByRole('heading', { name: 'Itens da lista', level: 3 })).toBeVisible();
+    const caixas = await Promise.all(nomes.map(async (nome) => (await caixaParada(folha.getByText(nome, { exact: true })))!));
+    expect(new Set(caixas.map((c) => Math.round(c.x))).size).toBe(largura === 390 ? 1 : 2);
+    // Linha a linha: cada item vem depois do anterior, ao lado ou embaixo dele.
+    caixas.slice(1).forEach((c, i) => expect(c.y > caixas[i].y + 1 || c.x > caixas[i].x).toBe(true));
+    const antes = (await caixaParada(folha))!.width;
+    // Trocar a opção muda a contagem, nunca a largura da folha.
+    await folha.getByRole('radio', { name: 'Opção B' }).first().click();
+    expect((await caixaParada(folha))!.width).toBe(antes);
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
 test('prévia do treinador: o PDF da lista sai como antes, com a opção escolhida', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.addInitScript(() => { window.print = () => undefined; });

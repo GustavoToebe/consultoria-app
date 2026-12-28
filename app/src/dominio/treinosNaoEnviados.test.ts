@@ -94,6 +94,7 @@ describe('água ainda não enviada', () => {
     expect(avisoAoSairComPendencias(0, 0, 1)).toBe(
       'Você tem água de 1 dia ainda não enviada. Sair apaga esse registro. Conecte-se e sincronize antes, se puder.',
     );
+    expect(descreverNaoEnviados(0, 0, 0, { aparelhos: 2 })).toMatchObject({ texto: '2 aparelhos', enviado: 'enviados', sera: 'serão apagados' });
     expect(descreverNaoEnviados(0, 1, 2)).toMatchObject({ texto: 'mobilidade de 1 dia e água de 2 dias', enviado: 'enviadas', ele: 'elas', sera: 'serão apagadas' });
     expect(descreverNaoEnviados(2, 1, 1)).toMatchObject({ texto: '2 treinos, mobilidade de 1 dia e água de 1 dia', enviado: 'enviados' });
     expect(descreverNaoEnviados(1, 0, 1)).toMatchObject({ texto: '1 treino e água de 1 dia', enviado: 'enviados', ele: 'eles' });

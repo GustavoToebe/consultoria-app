@@ -84,6 +84,9 @@ public class MarcaService {
         }
     }
 
+    /** Corpo de {@code PUT /consultoria/alunos-anotam-aquecimento}. */
+    public record AlunosAnotamAquecimentoRequest(@NotNull Boolean alunosAnotamAquecimento) { }
+
     /** As oito redes, na entrada (texto livre) e na saída (link https ou nulo). */
     public record RedesSociaisDto(String instagram, String tiktok, String youtube, String x, String site, String facebook,
                                   String linkedin, String telegram) {
@@ -121,7 +124,9 @@ public class MarcaService {
             /** Modo padrão do editor de treino (V137): {@code SIMPLES} ou {@code AVANCADO}; vale para quem nunca escolheu o próprio. */
             Consultoria.ModoDoEditor modoDoEditor,
             /** A lista de atualizações que toda pasta nova recebe (V152). */
-            java.util.List<br.com.treinos.api.atualizacoes.AtualizacoesDaPasta.ItemPadrao> atualizacoesPadrao) {
+            java.util.List<br.com.treinos.api.atualizacoes.AtualizacoesDaPasta.ItemPadrao> atualizacoesPadrao,
+            /** "Alunos anotam aquecimento e feeder" (V238, padrão {@code false}); o aluno recebe o mesmo em {@code GET /eu}. */
+            boolean alunosAnotamAquecimento) {
     }
 
     private final ConsultoriaRepository consultorias;
@@ -222,6 +227,19 @@ public class MarcaService {
             // Duas gravações da lista ao mesmo tempo: a segunda espera a primeira (a lista troca tudo, apaga e insere).
             consultorias.travar(c.getId());
             atualizacoes.definirPadrao(r.atualizacoesPadrao());
+        }
+        return resposta(c);
+    }
+
+    /** Opção da tela de Metodologias (V238), fora da Marca: quem a muda é quem edita metodologia, não só o Administrador. */
+    @Transactional
+    public ConsultoriaResponse alterarAlunosAnotamAquecimento(UUID consultoriaId, boolean anotam) {
+        Consultoria c = buscar(consultoriaId);
+        if (anotam != c.isAlunosAnotamAquecimento()) {
+            c.definirAlunosAnotamAquecimento(anotam);
+            auditoria.registrarEvento("ANOTACAO_DO_AQUECIMENTO_ALTERADA", "CONSULTORIA", c.getId(),
+                    "Alterou se os alunos anotam aquecimento e feeder.");
+            consultorias.saveAndFlush(c);
         }
         return resposta(c);
     }
@@ -431,7 +449,7 @@ public class MarcaService {
         return new ConsultoriaResponse(MarcaPublica.de(c), c.getVersao(), c.getDiasAtualizacaoPadrao(), ciclo.textos(c.getId()),
                 c.getMetaDoPeso(), c.getWhatsapp(), c.getEmailRemetenteNome(), c.getEmailResponderPara(),
                 RedesSociaisDto.de(c.redesSociais()), c.isMostrarViaOvertraining(), c.getTotaisContam(), c.isAlunoTrocaLivre(), c.getModoDoEditor(),
-                atualizacoes.padrao());
+                atualizacoes.padrao(), c.isAlunosAnotamAquecimento());
     }
 
     private Consultoria buscar(UUID consultoriaId) {

@@ -3,6 +3,7 @@
 Situação: Em execução (G1 a G10 prontos, feba5f185 e 4a352aa67; no merge com `lote5-23-12` como V229 e V230; ver "O que ficou para trás") · Onde: `lote5-23-12` · Atualizado: 23/12/2026
 
 Fonte: leitura do código da `origin/main` em e036f3427 (22/12/2026). Nada foi executado. Reconferir "Como está hoje" se `comunidade/`, `sessoesconcluidas/` ou `notificacoes/` mudarem.
+A partir de 04/01/2027 o XP, as patentes e o ranking seguem `temporadas.md`.
 Substitui o que `xp-e-niveis.md` decidiu sobre valores, curva, XP derivado e nome escondido. Não substitui os **Desafios** (passo 4 de `registro-e-acompanhamento-21-12.md`), que continuam lá com placar próprio.
 
 ## Objetivo

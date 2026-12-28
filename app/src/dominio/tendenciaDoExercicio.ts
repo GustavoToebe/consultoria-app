@@ -1,5 +1,5 @@
 import type { DiaDeTreino, MelhoresDoExercicio, SerieFeita } from '../api/tipos';
-import { lerMontagem, textoDoPerfil } from './aparelho';
+import { grupoDaMontagem, lerMontagem, textoDoPerfil } from './aparelho';
 import { foiEmPlacas, textoDasPlacas } from './cargaEmPlacas';
 import { numeroParaTela } from './formatos';
 import { SEM_POSICAO } from './progresso';
@@ -154,17 +154,17 @@ export function textoDaMarca(m: MarcaDoDia, unidade: UnidadeDeCarga): string {
   return m.repeticoes === null ? carga : `${carga} × ${m.repeticoes}`;
 }
 
-/** As séries do exercício (em ordem de data) separadas pela posição do seletor, da usada por último à mais antiga. */
+/** As séries do exercício (em ordem de data) separadas por aparelho e posição (`grupoDaMontagem`), do usado por último ao mais antigo. */
 function posicoesDoExercicio(feitas: readonly { data: string; serie: SerieFeita }[]): PosicaoDoExercicio[] {
   const mapa = new Map<string, { rotulo: string | null; porDia: Map<string, SerieFeita[]> }>();
   for (const { data, serie } of feitas) {
     const m = lerMontagem(serie.montagem);
-    const valor = m?.perfil?.id ?? serie.perfilId ?? '';
+    const valor = grupoDaMontagem(serie.montagem) ?? serie.perfilId ?? '';
     const porDia = mapa.get(valor)?.porDia ?? new Map<string, SerieFeita[]>();
     porDia.set(data, [...(porDia.get(data) ?? []), serie]);
     // Reinserir deixa a usada por último no fim do mapa, com o nome mais recente.
     mapa.delete(valor);
-    mapa.set(valor, { rotulo: m?.perfil ? `${m.apelido} · ${textoDoPerfil(m.perfil)}` : valor ? null : SEM_POSICAO, porDia });
+    mapa.set(valor, { rotulo: m ? (m.perfil ? `${m.apelido} · ${textoDoPerfil(m.perfil)}` : m.apelido) : valor ? null : SEM_POSICAO, porDia });
   }
   return [...mapa].reverse().map(([valor, { rotulo, porDia }], i) => {
     const registros = [...porDia].map(([data, series]) => ({

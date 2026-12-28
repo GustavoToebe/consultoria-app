@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, FileText, Upload, X } from 'lucide-react-native';
+import { ArrowDown, ArrowUp, FileText, RotateCw, Upload, X } from 'lucide-react-native';
 import { useEffect, useMemo } from 'react';
 import { Image, Platform, StyleSheet, View } from 'react-native';
 
@@ -29,11 +29,13 @@ function Miniatura({ arquivo }: { arquivo: ArquivoDoLote }) {
 }
 
 /** O lote à espera do envio: a ordem da lista é a ordem em que os arquivos sobem e são lidos. */
-export function LoteDeImagens({ arquivos, ocupado, enviando, aoOrdenar, aoTirar, aoEnviar, aoDescartar }: {
+export function LoteDeImagens({ arquivos, ocupado, enviando, aoOrdenar, aoGirar, aoTirar, aoEnviar, aoDescartar }: {
   arquivos: readonly ArquivoDoLote[];
   ocupado: boolean;
   enviando: boolean;
   aoOrdenar: (arquivos: ArquivoDoLote[]) => void;
+  /** Gira a imagem 90° no aparelho, antes de subir. */
+  aoGirar: (chave: string) => void;
   aoTirar: (chave: string) => void;
   aoEnviar: () => void;
   aoDescartar: () => void;
@@ -53,6 +55,7 @@ export function LoteDeImagens({ arquivos, ocupado, enviando, aoOrdenar, aoTirar,
               motivo={ocupado ? espera : 'Já é o primeiro.'} aoTocar={() => aoOrdenar(moverNoLote(arquivos, i, -1))} />
             <IconeBotao Icone={ArrowDown} rotulo={`Mover ${a.nome} para baixo`} desabilitado={ocupado || i === arquivos.length - 1}
               motivo={ocupado ? espera : 'Já é o último.'} aoTocar={() => aoOrdenar(moverNoLote(arquivos, i, 1))} />
+            {ehImagem(a.nome) ? <IconeBotao Icone={RotateCw} rotulo={`Girar ${a.nome}`} desabilitado={ocupado} motivo={espera} aoTocar={() => aoGirar(a.chave)} /> : null}
             <IconeBotao Icone={X} rotulo={`Tirar ${a.nome} do lote`} desabilitado={ocupado} motivo={espera} aoTocar={() => aoTirar(a.chave)} />
           </View>
         ))}
@@ -68,7 +71,8 @@ export function LoteDeImagens({ arquivos, ocupado, enviando, aoOrdenar, aoTirar,
 
 const estilos = StyleSheet.create({
   caixa: { borderWidth: 1, borderRadius: RAIO, padding: espaco(2), gap: espaco(1.5) },
-  item: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), paddingVertical: espaco(1) },
+  // Quatro botões por linha: no celular o nome desce para não espremer.
+  item: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1), paddingVertical: espaco(1) },
   miniatura: { width: 40, height: 56, borderRadius: 4, alignItems: 'center', justifyContent: 'center' },
-  nome: { flex: 1, minWidth: 0 },
+  nome: { flex: 1, minWidth: 120 },
 });

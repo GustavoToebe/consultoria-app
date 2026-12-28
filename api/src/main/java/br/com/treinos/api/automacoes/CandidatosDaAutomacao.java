@@ -2,9 +2,11 @@ package br.com.treinos.api.automacoes;
 
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
+import br.com.treinos.api.alunos.PoliticaDeAcesso;
 import br.com.treinos.api.alunos.AniversariantesService;
 import br.com.treinos.api.auth.Usuario;
 import br.com.treinos.api.auth.UsuarioRepository;
+import br.com.treinos.api.automacoes.EntregaDeAutomacao.Motivo;
 import br.com.treinos.api.execucao.ExecucaoSerieRepository;
 import br.com.treinos.api.painel.SemRegistroService;
 import br.com.treinos.api.sessoesconcluidas.SessaoConcluidaRepository;
@@ -43,9 +45,12 @@ class CandidatosDaAutomacao {
     private final SemRegistroService semRegistro;
     private final SessaoConcluidaRepository sessoes;
     private final UsuarioRepository usuarios;
+    private final PoliticaDeAcesso politica;
 
     CandidatosDaAutomacao(AlunoRepository alunos, AlunoTagRepository tags, ExecucaoSerieRepository execucoes,
-                          SemRegistroService semRegistro, SessaoConcluidaRepository sessoes, UsuarioRepository usuarios) {
+                          SemRegistroService semRegistro, SessaoConcluidaRepository sessoes, UsuarioRepository usuarios,
+                          PoliticaDeAcesso politica) {
+        this.politica = politica;
         this.alunos = alunos;
         this.tags = tags;
         this.execucoes = execucoes;
@@ -54,14 +59,24 @@ class CandidatosDaAutomacao {
         this.usuarios = usuarios;
     }
 
-    /** Só quem pode receber: ativo, não anonimizado, com acesso ao app (nem desativado nem pausado por atraso). */
+    /** Só quem pode receber: ativo, não anonimizado, com acesso ao app (nem desativado, pausado por atraso ou com o prazo encerrado). */
     static boolean recebe(Aluno a) {
         return a.isAtivo() && !a.isAnonimizado() && a.getUsuarioId() != null && a.getAcessoDesativadoEm() == null;
     }
 
     /** O público da regra entre os que podem receber, em ordem de nome. */
     List<Aluno> publico(RegraDeAutomacao regra) {
-        List<Aluno> todos = alunos.ativosDoEscopo(null).stream().filter(CandidatosDaAutomacao::recebe).toList();
+        return comAcesso(alvo(regra));
+    }
+
+    /** Entre os mirados, quem pode receber agora (inclusive o prazo de acesso, que é da política). */
+    List<Aluno> comAcesso(List<Aluno> alvo) {
+        return politica.comAcesso(alvo.stream().filter(CandidatosDaAutomacao::recebe).toList());
+    }
+
+    /** Os ativos que a regra mira, com ou sem acesso ao app. */
+    List<Aluno> alvo(RegraDeAutomacao regra) {
+        List<Aluno> todos = alunos.ativosDoEscopo(null);
         if (regra.getPublico() == RegraDeAutomacao.Publico.TODOS) {
             return todos;
         }
@@ -110,13 +125,26 @@ class CandidatosDaAutomacao {
         };
     }
 
-    /** A conferência de novo, antes do envio revisado: a regra ligada, o aluno no público e, em "sem treino", o mesmo episódio. */
-    boolean aindaVale(RegraDeAutomacao regra, Aluno aluno, String ocorrencia) {
+    /** Saiu do público: por ter perdido o acesso ou por não ser mais mirado. */
+    Motivo porQueSaiu(UUID alunoId) {
+        return alunos.findById(alunoId).filter(a -> !comAcesso(List.of(a)).isEmpty()).isPresent() ? Motivo.FORA_DO_PUBLICO
+                : Motivo.SEM_ACESSO;
+    }
+
+    /**
+     * A conferência de novo, antes do envio revisado: a regra ligada, o aluno no público e, em "sem treino", o mesmo episódio.
+     * Nulo quando o aviso ainda vale.
+     */
+    Motivo porQueNaoVale(RegraDeAutomacao regra, Aluno aluno, String ocorrencia) {
         if (!regra.isAtiva()) {
-            return false;
+            return Motivo.REGRA_PAUSADA;
         }
         List<Aluno> so = publico(regra).stream().filter(a -> a.getId().equals(aluno.getId())).toList();
-        return !so.isEmpty() && (regra.getEvento() != Evento.SEM_TREINO
-                || de(regra, so, LocalDate.now(Fuso.BRASILIA)).stream().anyMatch(c -> c.ocorrencia().equals(ocorrencia)));
+        if (so.isEmpty()) {
+            return porQueSaiu(aluno.getId());
+        }
+        return regra.getEvento() == Evento.SEM_TREINO
+                && de(regra, so, LocalDate.now(Fuso.BRASILIA)).stream().noneMatch(c -> c.ocorrencia().equals(ocorrencia))
+                ? Motivo.VOLTOU_A_TREINAR : null;
     }
 }

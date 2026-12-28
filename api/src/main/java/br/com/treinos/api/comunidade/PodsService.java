@@ -46,8 +46,12 @@ public class PodsService {
     private final ComunidadeMuralPostRepository posts;
     private final Auditoria auditoria;
 
+    private final TentativasService tentativas;
+
     public PodsService(ComunidadePodRepository pods, AlunoRepository alunos, ComunidadeMuralPostRepository posts,
-                       Auditoria auditoria) {
+                       Auditoria auditoria,
+                       TentativasService tentativas) {
+        this.tentativas = tentativas;
         this.pods = pods;
         this.alunos = alunos;
         this.posts = posts;
@@ -90,6 +94,8 @@ public class PodsService {
     public void excluir(UUID id) {
         ComunidadePod pod = pods.travar(id).orElseThrow(() -> new NaoEncontradoException("Pod não encontrado."));
         posts.apagarDoPod(pod.getConsultoriaId(), pod.getId());
+        // Os campeonatos do grupo saem em cascata: os vídeos das tentativas entram na fila de remoção antes.
+        tentativas.apagarDoPod(pod.getId());
         pods.delete(pod);
         pods.flush();
         auditoria.registrarEvento("POD_EXCLUIDO", "COMUNIDADE_POD", id, RESUMO_EXCLUIDO);

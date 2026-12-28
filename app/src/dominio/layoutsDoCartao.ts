@@ -1,7 +1,7 @@
 // Os 4 layouts do cartão de compartilhar o treino: só dados e regras. O cartão só mostra números que existem.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import type { ExercicioPlano, RecordesDoPacote } from '../api/tipos';
+import type { Configuracao, ExercicioPlano, RecordesDoPacote } from '../api/tipos';
 import { diaDaSemana } from './agenda';
 import { cortar, subtituloDoCartao, type ExercicioDaLista, type NumeroDoCartao } from './cartaoDoTreino';
 import type { CorDoTipoDeSerie } from './coresDeSerie';
@@ -101,6 +101,7 @@ export interface EntradaDasMelhores {
   /** Os exercícios como valeram no dia (`dia.diaDe`). */
   exercicios: readonly ExercicioPlano[];
   registroDe: (serieUid: string) => Parameters<typeof marcaDoRegistro>[0];
+  metodologia: Configuracao | null | undefined;
   /** `dia.recordesDe`. */
   recordesDe: (exercicio: ExercicioPlano) => Readonly<Record<string, readonly Recorde[]>>;
   /** Para a diferença do recorde de carga. */
@@ -116,7 +117,7 @@ export function melhoresSeries(entrada: EntradaDasMelhores): MelhorSerie[] {
     const doRecorde = Object.values(entrada.recordesDe(e)).flat();
     const candidatas = doRecorde.length
       ? doRecorde
-      : e.series.flatMap((s) => (serieSimples(e, s) ? (marcaDoRegistro(entrada.registroDe(s.uid)) ?? []) : []));
+      : e.series.flatMap((s) => (serieSimples(e, s, entrada.metodologia) ? (marcaDoRegistro(entrada.registroDe(s.uid)) ?? []) : []));
     const melhor = [...candidatas].sort((a, b) => b.carga - a.carga || b.repeticoes - a.repeticoes)[0];
     if (!melhor) return [];
     const antes = doRecorde.length ? maiorCargaAntes(entrada, e, melhor.perfilId) : null;

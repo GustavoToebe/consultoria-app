@@ -2,6 +2,7 @@ package br.com.treinos.api.automacoes;
 
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.automacoes.CandidatosDaAutomacao.Candidato;
+import br.com.treinos.api.automacoes.EntregaDeAutomacao.Motivo;
 import br.com.treinos.api.automacoes.EntregaDeAutomacao.Situacao;
 import br.com.treinos.api.consultoria.Consultoria;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
@@ -128,6 +129,7 @@ public class RotinaDeAutomacoes {
                 } catch (RuntimeException e) {
                     LOG.warn("Automações: uma regra não rodou ({}).", e.getClass().getSimpleName());
                     falhas++;
+                    registrarFalha(c.getId(), regraId);
                 }
             }
         }
@@ -166,6 +168,9 @@ public class RotinaDeAutomacoes {
             if (entrega == null) {
                 continue;
             }
+            if (!automatico && regra.getEvento() == Evento.PERGUNTA_SEMANAL) {
+                gravacao.substituirPendentes(c.getId(), regra.getId(), a.getId(), entrega);
+            }
             if (automatico) {
                 sino.registrarNoSino(c.getId(), a.getId(), TipoDePush.MENSAGEM, entrega.toString());
                 celulares.add(a.getUsuarioId());
@@ -175,16 +180,29 @@ public class RotinaDeAutomacoes {
                 feitas[1]++;
             }
         }
+        gravacao.limparFalha(c.getId(), regra.getId());
         return feitas;
+    }
+
+    /** Em transação própria (a da regra foi desfeita). O painel mostra e a próxima rodada tenta de novo. */
+    private void registrarFalha(UUID consultoriaId, UUID regraId) {
+        try {
+            transacao.executeWithoutResult(s -> gravacao.falhou(consultoriaId, regraId));
+        } catch (RuntimeException e) {
+            LOG.warn("Automações: a falha não foi anotada ({}).", e.getClass().getSimpleName());
+        }
     }
 
     /** Voltou a treinar, saiu do público ou perdeu o acesso: o aviso pendente sai da fila. */
     private void cancelarOsQueNaoValem(RegraDeAutomacao regra, List<Aluno> publico, List<Candidato> lista) {
         Set<UUID> noPublico = publico.stream().map(Aluno::getId).collect(Collectors.toSet());
         Set<String> episodios = lista.stream().map(x -> x.aluno().getId() + "|" + x.ocorrencia()).collect(Collectors.toSet());
-        entregas.findByRegraIdAndSituacao(regra.getId(), Situacao.PENDENTE).stream()
-                .filter(e -> !noPublico.contains(e.getAlunoId())
-                        || (regra.getEvento() == Evento.SEM_TREINO && !episodios.contains(e.getAlunoId() + "|" + e.getOcorrencia())))
-                .forEach(e -> e.encerrar(Situacao.CANCELADA, null));
+        entregas.findByRegraIdAndSituacao(regra.getId(), Situacao.PENDENTE).forEach(e -> {
+            if (!noPublico.contains(e.getAlunoId())) {
+                e.cancelar(candidatos.porQueSaiu(e.getAlunoId()));
+            } else if (regra.getEvento() == Evento.SEM_TREINO && !episodios.contains(e.getAlunoId() + "|" + e.getOcorrencia())) {
+                e.cancelar(Motivo.VOLTOU_A_TREINAR);
+            }
+        });
     }
 }

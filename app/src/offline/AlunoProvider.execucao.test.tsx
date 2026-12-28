@@ -316,6 +316,31 @@ describe('Salvar treino: concluirTreino com nome, esforço, início e mídia (D2
     expect(await mockRepositorio.listarSessoesConcluidas()).toEqual([]);
   });
 
+  it('treino já concluído aceita comentário e esforço novos mesmo com a série desmarcada; reaberto, volta a pedir série', async () => {
+    await montar();
+    expect((await agir(() => ultimo.concluirTreino(dadosDaConclusao))).ok).toBe(true);
+    await mockRepositorio.registrar(serie('a', { concluida: false }));
+    const editado = await agir(() => ultimo.concluirTreino({ ...dadosDaConclusao, comentario: 'corrigido', esforco: 7 }));
+    expect(editado.ok && editado.registro).toMatchObject({ comentario: 'corrigido', esforco: 7 });
+    expect((await agir(() => ultimo.reabrirTreino(chave))).ok).toBe(true);
+    expect((await agir(() => ultimo.concluirTreino(dadosDaConclusao))).ok).toBe(false);
+  });
+
+  // 23/12: a mesma conta do servidor (`IndiceVersao.sessaoSoGuia`), que olha só a sessão, nunca o que foi marcado.
+  it('aquecimento anotado: não libera o treino com série de trabalho e a sessão só de aquecimento segue só-guia', async () => {
+    const series = (...tipos: string[]) => [{ modalidade: 'MAQUINA', series: tipos.map((tipo) => ({ uid: `u-${tipo}`, tipo })) }];
+    const sessoes = [{ uid: 's4', exercicios: series('WARM_UP', 'WORKING') }, { uid: 's5', exercicios: series('WARM_UP') }];
+    jest.spyOn(mockRepositorio, 'lerPacote').mockResolvedValue({ pacote: { treino: { versaoId: 'v1', conteudo: { sessoes } } }, baixadoEm: '2026-12-23T10:00:00.000Z' } as never);
+    await montar();
+    for (const sessaoUid of ['s4', 's5']) await mockRepositorio.registrar(serie('u-WARM_UP', { sessaoUid }));
+    expect((await agir(() => ultimo.concluirTreino({ ...dadosDaConclusao, sessaoUid: 's4' }))).ok).toBe(false);
+    await mockRepositorio.registrar(serie('u-WORKING', { sessaoUid: 's4' }));
+    const comTrabalho = await agir(() => ultimo.concluirTreino({ ...dadosDaConclusao, sessaoUid: 's4' }));
+    const soAquecimento = await agir(() => ultimo.concluirTreino({ ...dadosDaConclusao, sessaoUid: 's5' }));
+    expect(comTrabalho.ok && !comTrabalho.registro.soGuia).toBe(true);
+    expect(soAquecimento.ok && soAquecimento.registro.soGuia).toBe(true);
+  });
+
   it('grava os campos novos e o envio os leva; o início do aparelho vale quando a tela não manda o seu', async () => {
     await montar();
     const inicio = await agir(() => ultimo.iniciarTreino(chave));

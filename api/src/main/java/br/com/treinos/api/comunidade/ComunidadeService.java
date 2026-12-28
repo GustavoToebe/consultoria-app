@@ -621,7 +621,8 @@ public class ComunidadeService {
         UUID usuarioId = aluno.getUsuarioId();
         if (usuarioId == null) {
             return new ComunidadeExportada(aluno.getApelido(), perfil, pod, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
-                    List.of(), minhasConquistas, false, desafios.exportarDoAluno(alunoId));
+                    List.of(), minhasConquistas, false, desafios.exportarDoAluno(alunoId), desafios.exportarTentativas(alunoId),
+                    desafios.medalhasDo(alunoId));
         }
         var posts = muralPosts.findTop5000ByAutorIdOrderByCriadoEmDesc(usuarioId).stream()
                 .map(p -> new PostExportado(p.getId(), p.getTipo(), p.getTexto(), p.getVideoUrl(), p.isFixado(), p.isOculto(), p.getCriadoEm(),
@@ -649,6 +650,7 @@ public class ComunidadeService {
                 || doMural.size() == LIMITE_DA_EXPORTACAO || reacoesDadas.size() == LIMITE_DA_EXPORTACAO
                 || votos.size() == LIMITE_DA_EXPORTACAO;
         return new ComunidadeExportada(aluno.getApelido(), perfil, pod, posts, deAulas, doMural, reacoesDadas, votos, fotosEnviadas,
-                denunciasFeitas, minhasConquistas, truncado, desafios.exportarDoAluno(alunoId));
+                denunciasFeitas, minhasConquistas, truncado, desafios.exportarDoAluno(alunoId), desafios.exportarTentativas(alunoId),
+                desafios.medalhasDo(alunoId));
     }
 }

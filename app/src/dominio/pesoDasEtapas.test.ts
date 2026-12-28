@@ -1,6 +1,6 @@
 import type { EtapaRegistrada } from '../api/tipos';
 import { aplicarAcao } from './etapas';
-import { chaveDaCarga, decidirCheckDaEtapa, dicaDaEtapa, pesoDoCampo, pesoJaDado, primeiroCheckFeito, type EtapaDaCarga } from './pesoDasEtapas';
+import { chaveDaCarga, decidirCheckDaEtapa, dicaDaEtapa, extraJaDado, pesoDoCampo, pesoJaDado, primeiroCheckFeito, type EtapaDaCarga } from './pesoDasEtapas';
 
 const feita = (posicao: number, carga: number | null, repeticoes: number | null = 4): EtapaRegistrada => ({ posicao, repeticoes, carga, situacao: 'FEITA' });
 const naoFeita = (posicao: number): EtapaRegistrada => ({ posicao, repeticoes: null, carga: null, situacao: 'NAO_REALIZADA' });
@@ -78,4 +78,12 @@ describe('peso das etapas (Frente G, D17)', () => {
     expect(dicaDaEtapa({ campoVazio: true, sugestaoKg: null, cargaPropria: false, semCampoDePeso: false })).toBeNull();
     expect(dicaDaEtapa({ campoVazio: true, sugestaoKg: 60, cargaPropria: false, semCampoDePeso: true })).toBeNull();
   });
+});
+
+it('a etapa seguinte repete a composição da anterior; sem composição, só o peso', () => {
+  const previstas: EtapaDaCarga[] = [{ posicao: 1, carga: null }, { posicao: 2, carga: null }];
+  const cargaExtra = { base: { valor: 100, unidade: 'kg' as const }, adicional: { valor: 1.25, unidade: 'kg' as const } };
+  const etapa = { posicao: 1, repeticoes: 4, carga: 101.25, situacao: 'FEITA' as const };
+  expect(extraJaDado(2, previstas, [{ ...etapa, cargaExtra }])).toEqual(cargaExtra);
+  expect(extraJaDado(2, previstas, [etapa])).toBeNull();
 });

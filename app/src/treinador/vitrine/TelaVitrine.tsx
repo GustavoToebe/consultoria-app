@@ -1,5 +1,5 @@
-import { ArrowDown, ArrowUp, FolderCog, Plus, Store } from 'lucide-react-native';
-import { useFocusEffect } from 'expo-router';
+import { ArrowDown, ArrowUp, FolderCog, Plus, Store, UserRound } from 'lucide-react-native';
+import { router, useFocusEffect } from 'expo-router';
 import { type ReactNode, useCallback, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
@@ -97,12 +97,17 @@ export function TelaVitrine() {
   return (
     <Tela largura={LARGURA_LISTA}>
       <Cabecalho titulo="Vitrine" descricao="Produtos e serviços que seus alunos veem no app."
-        acoes={podeAlterar && itens ? (
+        acoes={(
           <LinhaDeAcoes>
-            <Botao rotulo="Organizar categorias" tipo="secundario" Icone={FolderCog} aoTocar={() => setOrganizando(true)} />
-            <Botao rotulo="Novo item" Icone={Plus} aoTocar={() => setAberto('novo')} desabilitado={!adicionar.pode} motivo={adicionar.motivo ?? undefined} />
+            <Botao rotulo="Perfil profissional" tipo="secundario" Icone={UserRound} aoTocar={() => router.push('/treinador/vitrine/perfil-profissional')} />
+            {podeAlterar && itens ? (
+              <>
+                <Botao rotulo="Organizar categorias" tipo="secundario" Icone={FolderCog} aoTocar={() => setOrganizando(true)} />
+                <Botao rotulo="Novo item" Icone={Plus} aoTocar={() => setAberto('novo')} desabilitado={!adicionar.pode} motivo={adicionar.motivo ?? undefined} />
+              </>
+            ) : null}
           </LinhaDeAcoes>
-        ) : undefined} />
+        )} />
       <Blocos comParticipacao={marketplaceHabilitado}
         pagina={lojaHabilitada ? (forma) => <CartaoPaginaPublica config={pagina} podeAlterar={podeAlterar} forma={forma} /> : null}>
         {lista.erro ? <MensagemErro texto={textoDoErro(lista.erro)} erro={lista.erro} tentarDeNovo={recarregar} /> : null}

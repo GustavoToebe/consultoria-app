@@ -13,7 +13,8 @@ import java.util.regex.Pattern;
 public final class RedatorLgpdImportacao {
 
     private static final Pattern CPF_REGEX = Pattern.compile("\\b\\d{3}\\.?\\d{3}\\.?\\d{3}-?\\d{2}\\b");
-    private static final Pattern EMAIL_REGEX = Pattern.compile("\\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}\\b");
+    // parte local de até 64 (RFC 5321), o que mantém a busca linear; sem o \b inicial, uma parte local maior também é redigida
+    private static final Pattern EMAIL_REGEX = Pattern.compile("[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}\\b");
     private static final Pattern TELEFONE_REGEX = Pattern.compile(
             "(?:\\+?55\\s?)?(?:\\(?([1-9][0-9])\\)?\\s?)?(?:9\\s?[0-9]{4}[-\\s]?[0-9]{4}|[2-8][0-9]{3}[-\\s]?[0-9]{4})\\b");
     private static final Pattern CEP_REGEX = Pattern.compile("\\b\\d{5}[-\\s]?\\d{3}\\b");

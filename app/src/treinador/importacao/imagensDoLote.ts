@@ -24,16 +24,29 @@ export async function escolherDaGaleria(vagas: number): Promise<ArquivoEscolhido
   });
 }
 
-/** JPG novo (sem EXIF) dentro dos 900 KB, feito no aparelho. O que o aparelho não abre volta com `falha`. */
+/** Uma foto da ficha pela câmera. `null` = sem permissão; lista vazia = a pessoa desistiu. */
+export async function tirarFoto(): Promise<ArquivoEscolhido[] | null> {
+  if (!(await ImagePicker.requestCameraPermissionsAsync()).granted) return null;
+  const r = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 1, exif: false });
+  if (r.canceled) return [];
+  return r.assets.map((a) => {
+    const nome = a.fileName ?? `foto-${Date.now()}.jpg`;
+    return { nome, tamanho: a.fileSize, parte: { uri: a.uri, name: nome, type: a.mimeType ?? 'image/jpeg' } };
+  });
+}
+
+/** JPG novo (sem EXIF) dentro dos 900 KB, feito no aparelho e girado `giro` graus. O que o aparelho não abre volta com `falha`. */
 // shortcut: fundo transparente (WebP exportado de documento) vira preto no JPG; print de celular é opaco. Se aparecer, pintar de branco antes.
-export async function converterParaJpg(a: ArquivoEscolhido): Promise<ArquivoEscolhido & { falha?: string }> {
+export async function converterParaJpg(a: ArquivoEscolhido, giro = 0): Promise<ArquivoEscolhido & { falha?: string }> {
   const web = Platform.OS === 'web';
   const origem = web ? URL.createObjectURL(a.parte as Blob) : (a.parte as { uri: string }).uri;
   let aberta: FotoAberta | null = null;
   try {
     // O Chrome não abre HEIC: o mesmo decodificador das fotos do aluno. O celular abre sozinho.
     if (web && /\.hei[cf]$/i.test(a.nome)) aberta = await abrirNoNavegador({ uri: origem, width: 0, height: 0, file: a.parte as Blob }, LADOS[0]);
-    const imagem = await ImageManipulator.manipulate(aberta?.uri ?? origem).renderAsync();
+    const contexto = ImageManipulator.manipulate(aberta?.uri ?? origem);
+    if (giro) contexto.rotate(giro);
+    const imagem = await contexto.renderAsync();
     const foto = await prepararFoto(imagem, imagem.width, imagem.height, { lados: LADOS, bytesMaximo: BYTES_POR_ARQUIVO });
     const nome = nomeEmJpg(a.nome);
     // A cópia do seletor tem o EXIF original: não fica no cache.

@@ -6,8 +6,9 @@ import { alterarPreferenciaDoAgente, apagarPreferenciaDoAgente, criarPreferencia
 import type { CategoriaDaPreferencia, PreferenciaDoAgente } from '../../api/tipos';
 import { useFecharComAviso } from '../../comunidade/useFecharComAviso';
 import {
-  buscarPreferencias, CATEGORIAS_DA_PREFERENCIA, erroDaPreferencia, PREFERENCIAS_MAXIMAS, PREFERENCIAS_PARA_BUSCAR, TEXTO_MAXIMO_DA_PREFERENCIA,
+  buscarPreferencias, CATEGORIAS_DA_PREFERENCIA, EXEMPLOS_DE_PREFERENCIA, erroDaPreferencia, podeAlterarPreferencias, PREFERENCIAS_MAXIMAS, PREFERENCIAS_PARA_BUSCAR, TEXTO_MAXIMO_DA_PREFERENCIA,
 } from '../../dominio/agente';
+import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, RAIO_CONTROLE } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
@@ -21,24 +22,27 @@ import { MensagemErro, Vazio } from '../../ui/Estados';
 import { codigoApi, errosPorCampo, textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
 import { IconeBotao } from '../../ui/IconeBotao';
+import { ItemDeLista } from '../../ui/ItemDeLista';
+import { ListaComIcones } from '../../ui/ListaComIcones';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Texto } from '../../ui/Texto';
 import { ContadorDeCaracteres } from '../dieta/ContadorDeCaracteres';
 import { FolhaDeAcoes } from '../FolhaDeAcoes';
 import { CHAVE_DAS_PREFERENCIAS } from './agente';
+import { USO_DAS_PREFERENCIAS_NA_TELA } from './icones';
 
 const ID_DO_CONTADOR = 'contador-da-preferencia';
 const EXEMPLO = 'Ex.: 3 séries nos exercícios isolados';
 const rotuloDaCategoria = (c: CategoriaDaPreferencia) => CATEGORIAS_DA_PREFERENCIA.find((x) => x.valor === c)?.rotulo ?? c;
 
-/** Criar ou editar uma preferência. A mensagem da API (texto com dado de pessoa, repetida) fica no próprio campo. */
-function FolhaDaPreferencia({ preferencia, aoFechar, aoSalvar }: { preferencia: PreferenciaDoAgente | null; aoFechar: () => void; aoSalvar: (p: PreferenciaDoAgente) => void }) {
-  const [texto, setTexto] = useState(preferencia?.texto ?? '');
-  const [categoria, setCategoria] = useState<CategoriaDaPreferencia>(preferencia?.categoria ?? 'TREINO');
+/** Criar (sem `id`; a de exemplo já vem escrita) ou editar uma preferência. A mensagem da API (texto com dado de pessoa, repetida) fica no próprio campo. */
+function FolhaDaPreferencia({ inicial, aoFechar, aoSalvar }: { inicial: Partial<PreferenciaDoAgente>; aoFechar: () => void; aoSalvar: (p: PreferenciaDoAgente) => void }) {
+  const [texto, setTexto] = useState(inicial.texto ?? '');
+  const [categoria, setCategoria] = useState<CategoriaDaPreferencia>(inicial.categoria ?? 'TREINO');
   const [salvando, setSalvando] = useState(false);
   const [tentou, setTentou] = useState(false);
   const [erro, setErro] = useState<unknown>(null);
-  const alterado = texto.trim() !== (preferencia?.texto ?? '') || (!!preferencia && categoria !== preferencia.categoria);
+  const alterado = texto.trim() !== (inicial.texto ?? '') || (!!inicial.id && categoria !== inicial.categoria);
   const { fechar, aviso } = useFecharComAviso(true, alterado, aoFechar);
 
   const noCampo = errosPorCampo(erro);
@@ -49,16 +53,16 @@ function FolhaDaPreferencia({ preferencia, aoFechar, aoSalvar }: { preferencia: 
     if (salvando) return;
     setTentou(true);
     if (erroDaPreferencia(texto)) return;
-    if (preferencia && !alterado) { aoFechar(); return; }
+    if (inicial.id && !alterado) { aoFechar(); return; }
     setSalvando(true);
     setErro(null);
     const corpo = { categoria, texto: texto.trim() };
-    (preferencia ? alterarPreferenciaDoAgente(preferencia.id, corpo) : criarPreferenciaDoAgente(corpo))
+    (inicial.id ? alterarPreferenciaDoAgente(inicial.id, corpo) : criarPreferenciaDoAgente(corpo))
       .then(aoSalvar, (e: unknown) => { setErro(e); setSalvando(false); });
   };
 
   return (
-    <Folha visivel titulo={preferencia ? 'Editar preferência' : 'Nova preferência'} aoFechar={salvando ? () => undefined : fechar}
+    <Folha visivel titulo={inicial.id ? 'Editar preferência' : 'Nova preferência'} aoFechar={salvando ? () => undefined : fechar}
       statusDoRodape={erro && !erroDoTexto && !noCampo.categoria ? <MensagemErro texto={textoDoErro(erro)} erro={erro} /> : undefined}
       rodape={<>
         <Botao rotulo="Cancelar" tipo="secundario" desabilitado={salvando} motivo="Salvando a preferência." aoTocar={fechar} />
@@ -77,16 +81,18 @@ function FolhaDaPreferencia({ preferencia, aoFechar, aoSalvar }: { preferencia: 
 }
 
 /**
- * O que o assistente sabe da consultoria: as preferências guardadas na conversa ("lembre que…") ou escritas aqui. Só quem altera
- * treino, dieta ou a marca as vê (a regra da API). A lista é a da sessão: o que a conversa guarda aparece aqui.
+ * O que o assistente leva em conta da consultoria: as preferências escritas aqui. Quem vê sem poder alterar
+ * (`dominio/agente`) fica só com a lista, sem botões nem exemplos.
  */
 export function CartaoPreferenciasDoAgente() {
   const { cores } = useTema();
   const { avisar } = useAviso();
+  const { pode } = useSessao();
+  const altera = podeAlterarPreferencias(pode);
   const carga = useCarregarDaSessao(CHAVE_DAS_PREFERENCIAS, () => preferenciasDoAgente());
   const [busca, setBusca] = useState('');
   const [menu, setMenu] = useState<PreferenciaDoAgente | null>(null);
-  const [editar, setEditar] = useState<PreferenciaDoAgente | 'nova' | null>(null);
+  const [editar, setEditar] = useState<Partial<PreferenciaDoAgente> | null>(null);
   const [excluir, setExcluir] = useState<PreferenciaDoAgente | null>(null);
   const [excluindo, setExcluindo] = useState(false);
 
@@ -123,8 +129,16 @@ export function CartaoPreferenciasDoAgente() {
     if (!carga.dados) return <Esqueleto texto="Carregando as preferências" cartoes={2} />;
     if (!todas.length) {
       return (
-        <Vazio Icone={BookmarkPlus} nivel={3} titulo="Nenhuma preferência ainda"
-          texto="Adicione aqui ou peça na conversa, como “lembre que uso 3 séries nos isolados”." />
+        <>
+          <Vazio Icone={BookmarkPlus} nivel={3} titulo="Nenhuma preferência ainda" texto={altera ? 'Comece por um exemplo ou escreva a sua.' : 'Quem cuida da marca da consultoria pode adicionar.'} />
+          {altera ? (
+            <View role="list" aria-label="Exemplos de preferência" style={estilos.lista}>
+              {EXEMPLOS_DE_PREFERENCIA.map((e) => (
+                <View key={e.texto} role="listitem"><ItemDeLista titulo={e.texto} detalhe={rotuloDaCategoria(e.categoria)} direita={<Plus size={20} color={cores.textoSuave} aria-hidden />} aoTocar={() => setEditar(e)} /></View>
+              ))}
+            </View>
+          ) : null}
+        </>
       );
     }
     if (!visiveis.length) return <Vazio nivel={3} titulo="Nenhuma preferência encontrada" texto="Confira a busca ou apague o texto para ver todas." />;
@@ -136,7 +150,7 @@ export function CartaoPreferenciasDoAgente() {
               <Texto>{p.texto}</Texto>
               <Texto variante="pequeno">{rotuloDaCategoria(p.categoria)}</Texto>
             </View>
-            <IconeBotao Icone={Ellipsis} rotulo={`Mais ações da preferência ${p.texto}`} aoTocar={() => setMenu(p)} />
+            {altera ? <IconeBotao Icone={Ellipsis} rotulo={`Mais ações da preferência ${p.texto}`} aoTocar={() => setMenu(p)} /> : null}
           </View>
         ))}
       </View>
@@ -144,11 +158,12 @@ export function CartaoPreferenciasDoAgente() {
   };
 
   return (
-    <Cartao titulo={carga.dados && todas.length ? `Preferências · ${todas.length}` : 'Preferências'} descricao="O que ele leva em conta em toda conversa da equipe."
-      rodape={carga.dados ? (
+    <Cartao titulo={carga.dados && todas.length ? `Preferências · ${todas.length}` : 'Preferências'} preencher style={estilos.cartao}
+      rodape={carga.dados && altera ? (
         <Botao rotulo="Adicionar preferência" tipo="acao" Icone={Plus} desabilitado={cheia} motivo={`O limite é de ${PREFERENCIAS_MAXIMAS} preferências. Exclua uma para adicionar outra.`}
-          aoTocar={() => setEditar('nova')} />
+          aoTocar={() => setEditar({})} />
       ) : undefined}>
+      <ListaComIcones compacta itens={USO_DAS_PREFERENCIAS_NA_TELA} />
       {comBusca ? <Campo rotulo="Buscar preferência" valor={busca} aoMudar={setBusca} autoCorrect={false} autoComplete="off" returnKeyType="search" /> : null}
       {corpo()}
       {menu ? (
@@ -157,7 +172,7 @@ export function CartaoPreferenciasDoAgente() {
           { rotulo: 'Excluir', Icone: Trash2, perigo: true, detalhe: 'O assistente deixa de levar isto em conta.', aoTocar: () => setExcluir(menu) },
         ]} />
       ) : null}
-      {editar ? <FolhaDaPreferencia preferencia={editar === 'nova' ? null : editar} aoFechar={() => setEditar(null)} aoSalvar={salvou} /> : null}
+      {editar ? <FolhaDaPreferencia inicial={editar} aoFechar={() => setEditar(null)} aoSalvar={salvou} /> : null}
       <PainelConfirmacao visivel={!!excluir} titulo="Excluir a preferência?" mensagem={excluir ? `“${excluir.texto}”` : undefined} rotuloConfirmar="Excluir preferência" perigo
         carregando={excluindo} aoConfirmar={() => void confirmarExcluir()} aoCancelar={() => setExcluir(null)} />
     </Cartao>
@@ -165,6 +180,7 @@ export function CartaoPreferenciasDoAgente() {
 }
 
 const estilos = StyleSheet.create({
+  cartao: { flexGrow: 1 },
   campo: { gap: espaco(1) },
   lista: { gap: espaco(1) },
   linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), paddingLeft: espaco(1.5), paddingRight: espaco(0.5), paddingVertical: espaco(0.5), borderWidth: 1, borderRadius: RAIO_CONTROLE, minHeight: ALVO_TOQUE + espaco(1) },
