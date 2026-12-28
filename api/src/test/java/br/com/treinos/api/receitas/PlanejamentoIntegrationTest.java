@@ -65,6 +65,29 @@ class PlanejamentoIntegrationTest extends AbstractIntegrationTest {
         assertThat(api.get("/receitas/" + id, treinador, 200).get("pastaId").isNull()).isTrue();
     }
 
+    @Test void descricaoDoModeloDeTreinoEDietaPeloConteudo() throws Exception {
+        for (String tipo : new String[] {"PLANO_TREINO", "PLANO_DIETA"}) {
+            Object conteudo = tipo.equals("PLANO_TREINO") ? ApiDeTeste.treino().conteudo() : java.util.Map.of("refeicoes", java.util.List.of());
+            var r = modelo(tipo, conteudo);
+            String rota = "/receitas/" + r.get("id").asString() + "/conteudo";
+            var corpo = new java.util.HashMap<String, Object>(Map.of("nome", "Modelo", "conteudo", r.get("conteudo")));
+            corpo.put("versao", r.get("versao").asLong());
+            corpo.put("descricao", "  Texto fictício  ");
+            var salvo = api.put(rota, treinador, corpo, 200);
+            assertThat(salvo.get("descricao").asString()).isEqualTo("Texto fictício");
+            corpo.remove("descricao");
+            corpo.put("versao", salvo.get("versao").asLong());
+            corpo.put("nome", "Modelo renomeado");
+            salvo = api.put(rota, treinador, corpo, 200);
+            assertThat(salvo.get("descricao").asString()).isEqualTo("Texto fictício");
+            corpo.put("versao", salvo.get("versao").asLong());
+            corpo.put("descricao", "x".repeat(301));
+            api.put(rota, treinador, corpo, 400);
+            corpo.put("descricao", "");
+            assertThat(api.put(rota, treinador, corpo, 200).get("descricao").isNull()).isTrue();
+        }
+    }
+
     @Test void aplicarCopiaUidsEMetodologiaSemAlterarAlunosAoEditarOuExcluirModelo() throws Exception {
         var metodologia = modelo("METODOLOGIA", ConfiguracaoConsultoria.padrao());
         var treino = ApiDeTeste.treino().conteudo();

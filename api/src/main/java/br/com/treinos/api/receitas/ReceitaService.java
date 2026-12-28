@@ -306,13 +306,14 @@ public class ReceitaService {
     @Transactional(readOnly = true)
     public ReceitaResponse detalhe(UUID id) { return resposta(buscar(id)); }
 
+    /** {@code descricao}: nula ou ausente mantém a gravada (o autosave do editor pode não mandá-la); em branco apaga. */
     public record ConteudoRequest(@NotBlank @Size(max = 120) String nome,
-                                  @NotNull JsonNode conteudo, @NotNull Long versao) { }
+                                  @NotNull JsonNode conteudo, @NotNull Long versao, @Size(max = 300) String descricao) { }
 
     @Transactional
     public ReceitaResponse salvarConteudo(UUID id, ConteudoRequest r) {
         Receita atual = buscar(id);
-        return alterar(id, new ReceitaRequest(atual.getTipo(), r.nome(), atual.getDescricao(),
+        return alterar(id, new ReceitaRequest(atual.getTipo(), r.nome(), r.descricao() == null ? atual.getDescricao() : r.descricao(),
                 r.conteudo(), atual.getPastaId(), r.versao()));
     }
 

@@ -37,6 +37,7 @@ import tools.jackson.databind.node.ObjectNode;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.Comparator;
 import java.util.List;
@@ -331,6 +332,8 @@ class FerramentasDeModulos implements GrupoDeFerramentas {
         List<SessaoConcluidaLinha> feitos = sessoes.doAluno(alunoId, de, hoje).sessoes().stream()
                 .filter(s -> s.concluida() && !s.soGuia()).toList();
         r.put("de", de.toString()).put("ate", hoje.toString()).put("treinos", feitos.size());
+        DateTimeFormatter dia = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+        r.put("fonte", ctx.fonte("treinos concluídos de " + dia.format(de) + " a " + dia.format(hoje)));
         lista(r, "sessoes", feitos, ITENS, (s, o) -> {
             o.put("data", String.valueOf(s.data()));
             if (s.sessaoNome() != null) o.put("sessao", Dados.neutro(s.sessaoNome()));

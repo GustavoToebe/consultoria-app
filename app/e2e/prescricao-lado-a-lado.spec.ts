@@ -6,9 +6,10 @@ import { linhaDaSerie } from './linhaDaSerie';
 import { caixaParada } from './layoutEstavel';
 
 /**
- * Prescrição da série aberta (redesenho das séries, 05/11; linhas de configuração da leva 3, SERIE-ABERTA seção 1): Séries
- * e Descanso lado a lado na linha Volume e as Repetições na linha de baixo, de largura fixa; no celular o nome da linha sobe
- * para cima dos controles e nada passa da borda. O "+ Nova série" fica inteiro na coluna.
+ * Prescrição da série aberta (redesenho das séries, 05/11; linhas de configuração da leva 3, SERIE-ABERTA seção 1): Séries,
+ * Repetições e Descanso na linha Volume quando cabem (27/12; de 1440 px para cima com o menu aberto); senão as Repetições,
+ * de largura fixa, vão para a linha de baixo. No celular o nome da linha sobe para cima dos controles e nada passa da borda.
+ * O "+ Nova série" fica inteiro na coluna.
  */
 
 async function abrir(page: Page) {
@@ -35,8 +36,8 @@ async function volumeERepeticoes(page: Page) {
   };
 }
 
-for (const largura of [1280, 1440, 1920]) {
-  test(`Volume no PC: Séries e Descanso numa linha, Repetições embaixo (${largura}px)`, async ({ page }) => {
+for (const [largura, juntas] of [[1280, false], [1440, true], [1920, true]] as const) {
+  test(`Volume no PC: Séries e Descanso numa linha, Repetições ${juntas ? 'entre os dois' : 'embaixo'} (${largura}px)`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 1000 });
     await abrir(page);
     // Nada nasce aberto (11/12): abre a série 1.
@@ -45,10 +46,14 @@ for (const largura of [1280, 1440, 1920]) {
     const aberta = page.getByRole('region', { name: /^Editando série 1(,|$)/ });
     await expect(aberta).toBeVisible();
     const { series, maximo, descanso } = await volumeERepeticoes(page);
-    // Séries e Descanso lado a lado, nesta ordem, alinhados pelo topo; as repetições na linha de baixo.
+    // Séries e Descanso lado a lado, nesta ordem, alinhados pelo topo; as repetições entre os dois ou na linha de baixo.
     expect(Math.abs(series.y - descanso.y)).toBeLessThan(2);
     expect(descanso.x).toBeGreaterThan(series.x + series.width);
-    expect(maximo.y).toBeGreaterThan(series.y + series.height);
+    if (juntas) {
+      expect(maximo.y).toBeLessThan(series.y + series.height);
+      expect(maximo.x).toBeGreaterThan(series.x + series.width);
+      expect(maximo.x + maximo.width).toBeLessThan(descanso.x);
+    } else expect(maximo.y).toBeGreaterThan(series.y + series.height);
     // No PC o nome da linha fica à esquerda, na altura dos controles (não em cima deles).
     const nomeDoVolume = (await caixaParada(aberta.getByRole('group', { name: 'Volume', exact: true }).getByText('Volume', { exact: true })))!;
     expect(nomeDoVolume.x + nomeDoVolume.width).toBeLessThan(series.x);

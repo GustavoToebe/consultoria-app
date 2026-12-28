@@ -30,12 +30,12 @@ import java.util.UUID;
 @RestController
 public class FotoTreinadorController {
 
-    public record GrupoComparacao(@NotNull @Size(min = 2, max = 4) List<@NotNull UUID> fotoIds) {
+    public record GrupoComparacao(@NotNull @Size(min = 2, max = 4) List<@NotNull UUID> fotoIds, UUID fotoInteira) {
     }
 
     /**
      * {@code ajustes} é opcional: ausente ou vazio, cada foto cobre o lugar centralizada e sem giro. {@code moldura} ausente = só as
-     * fotos; {@code titulo} só sai com moldura. Conferidos no serviço (422).
+     * fotos; {@code titulo} só sai com moldura; {@code fotoInteira} é uma das fotos da imagem. Conferidos no serviço (422).
      */
     public record PedidoComparacao(@NotNull FormatoPedido formato, boolean comLogo,
                                    @NotNull @Size(min = 1, max = 6) List<@NotNull @Valid GrupoComparacao> imagens,
@@ -62,7 +62,8 @@ public class FotoTreinadorController {
                                            @Valid @RequestBody PedidoComparacao pedido) {
         ArquivoComparacao arquivo = comparacao.gerar(eu, alunoId, pedido.formato(),
                 new ComparacaoDeFotosService.Aparencia(pedido.moldura(), pedido.titulo(), pedido.comLogo(), Boolean.TRUE.equals(pedido.etiquetas())),
-                pedido.imagens().stream().map(GrupoComparacao::fotoIds).toList(), pedido.ajustes());
+                pedido.imagens().stream().map(g -> new ComparacaoDeFotosService.Imagem(g.fotoIds(), g.fotoInteira())).toList(),
+                pedido.ajustes());
         return ResponseEntity.ok()
                 .contentType(arquivo.tipo())
                 .cacheControl(CacheControl.noStore())

@@ -1,6 +1,6 @@
 # Cardio C1: registro, cardio avulso e imagem
 
-Situação: Planejando · Onde: branch `cardio-registro` (worktree `consultoria-app-cardio`) · Atualizado: 27/12/2026
+Situação: Implementado na branch, falta revisão separada e fila de lotes · Onde: branch `cardio-registro` (worktree `consultoria-app-cardio`) · Atualizado: 28/12/2026
 
 Base: `origin/main` em `13e0a7778` (24/12), migration máxima V296. Se `formatoDoPacote`, `dominio/cardio.ts`, a fila offline
 (`VERSAO_ESQUEMA` 13) ou o cartão de compartilhar mudarem antes de começar, conferir de novo. Seguinte: [C2](cardio-evolucao.md).
@@ -35,7 +35,7 @@ própria e gera imagem para compartilhar. O treinador vê o que foi feito, separ
 | D7 | Um cronômetro por vez | Começar outro pede, em painel, para finalizar ou descartar o atual. Faixa "Cardio em andamento" no Início e no Treino | Plano |
 | D8 | Data | Do plano: a **data da sessão aberta na tela**, a mesma do ✓ em `execucao_serie` (inclusive sessão de ontem). Avulso: a do começo do cronômetro (virada do dia não muda); no digitado, a escolhida, com hoje de padrão | Plano |
 | D9 | Unidade por tipo | Esteira, corrida e caminhada: min/km. Bike e outro: km/h. Remo: /500 m. Natação: /100 m (distância digitada em metros nesses dois). Escada: andares ou nível, sem ritmo. Elíptico: tempo e distância, sem ritmo. Sem distância: "—" | Pedido (elíptico e outro: plano) |
-| D10 | Migration | `V390__registro_cardio.sql`, **provisória**: V370, V380 e V381 já estão em PRs abertas e o ranking usa V367+. Renumerar no merge | Plano |
+| D10 | Migration | `V368__registro_cardio.sql` (nasceu V390, renumerada no merge com a `main` de 28/12, que ia até a V367) | Plano |
 | D11 | Dado de saúde | Batimento, calorias e esforço: o treinador só vê com `ALUNO_SENSIVEL_LER` (senão `restrito`), inclusive na exportação. Nunca em log, erro, auditoria ou imagem | Pedido + regra do projeto |
 | D12 | Atividade e atenção | Cardio avulso não muda "sem registro", reengajamento nem regras de atenção na C1 | Sugestão; dono confirma |
 | D13 | Fundo transparente | Só nos dois layouts novos (Cardio e Hoje teve); os 4 de força não mudam | Sugestão; dono confirma |
@@ -72,7 +72,7 @@ CREATE TABLE registro_cardio (
 ```
 
 A ordem (tabela, índices, FK no fim, uma FK só) é o que mantém a migration aditiva no classificador (`api-migrations.md`).
-Totais nos testes: 222 para 223 (ajustar no merge) em `FlywayMigrationIntegrationTest` e `PapeisBancoIntegrationTest`.
+Totais nos testes: 241 para 242 em `FlywayMigrationIntegrationTest` e `PapeisBancoIntegrationTest`.
 
 ## Contratos
 
@@ -154,44 +154,44 @@ acrescenta as rotas novas na API falsa **antes da onda 2**.
 - O PR diz quais testes mudaram porque a regra mudou.
 
 ### Onda 0
-- [ ] C1-00. Contrato e regra pura (`executor`). Escrita: `app/src/dominio/registroDeCardio.ts` e `.test.ts` (novos: unidades,
+- [x] C1-00. Contrato e regra pura (`executor`). Escrita: `app/src/dominio/registroDeCardio.ts` e `.test.ts` (novos: unidades,
   ritmo, leitura dos campos, limites, do plano x avulso), `app/src/dominio/cardio.ts` e `.test.ts` (`puladoMs`, tempo feito),
-  `app/src/api/tipos.ts` (PR), `app/src/api/rotas.ts` (PR), `app/src/api/rotas.test.ts`. Testes: jest dos três — commit/run: —
+  `app/src/api/tipos.ts` (PR), `app/src/api/rotas.ts` (PR), `app/src/api/rotas.test.ts`. Testes: jest dos três — commit/run: `e9e9ee84b` (e `16498fe51`)
 
 ### Onda 1 (dependem de C1-00)
-- [ ] C1-01. API (`executor`). Escrita: pacote novo `api/.../cardio/`, `db/migration/V390__registro_cardio.sql`,
+- [x] C1-01. API (`executor`). Escrita: pacote novo `api/.../cardio/`, `db/migration/V368__registro_cardio.sql`,
   `execucao/AlunoAppService.java`, `execucao/dto/ExecucaoDtos.java`, `security/AcessoPausadoInterceptor.java`,
   `CardioRegistroIntegrationTest` (novo), `LimitesDoCardioTest` (novo), `FlywayMigrationIntegrationTest` (PR),
   `PapeisBancoIntegrationTest` (PR), `ArquiteturaTest` (PR, liberar o upsert nativo), `TravaDosAlunosPropriosCoberturaTest` (PR, se
   exigir), `security/AcessoPausadoInterceptorTest`. Entrega também o `completoDoAluno` do cardio, que a exportação (C1-04) usa. Testes: reenvio não duplica; duas séries e dois avulsos no dia; `removido`; limites; data fora do prazo e futura;
   pasta concluída; `id` alheio; isolamento (404); restrito; avulso não cria XP, semana nem ranking; rotas novas em contrato
-  vencido — commit/run: —
-- [ ] C1-02. Offline (`executor`). Escrita: `app/src/offline/{banco,repositorioLocal,repositorioSqlite,sincronizacao}.ts`,
+  vencido — commit/run: `856eb2d0a` e `ceae6c85e`
+- [x] C1-02. Offline (`executor`). Escrita: `app/src/offline/{banco,repositorioLocal,repositorioSqlite,sincronizacao}.ts`,
   `offline/AlunoProvider.tsx`, `offline/cardiosDoServidor.ts` (novo), `offline/offline.test.ts`,
   `offline/formatoDoPacote.test.ts`, `dominio/{treinosNaoEnviados,filaVisivel,excluirConta,prazoDeAcesso}.ts` e testes,
   `aluno/{SeloSincronizacao.tsx,useAvisoAoSair.ts}` e `aluno/conta/{LinhaDaSincronizacao,LinhaExcluirConta}.tsx` (contam o que
   falta enviar). Testes: nas duas implementações, envio,
-  reenvio, `FALHOU`, fila retida, mover e descartar treino, salvar marca o ✓ na data da sessão, pausar, matar e reabrir o cronômetro, virada do dia — commit/run: —
-- [ ] C1-03. Regra da imagem (`executor`). Escrita: `dominio/cartaoDoCardio.ts` e `.test.ts` (novos),
-  `dominio/cartaoDoTreino.ts` e `.test.ts`, `dominio/layoutsDoCartao.ts` e `.test.ts` — commit/run: —
+  reenvio, `FALHOU`, fila retida, mover e descartar treino, salvar marca o ✓ na data da sessão, pausar, matar e reabrir o cronômetro, virada do dia — commit/run: `58c58e28d`
+- [x] C1-03. Regra da imagem (`executor`). Escrita: `dominio/cartaoDoCardio.ts` e `.test.ts` (novos),
+  `dominio/cartaoDoTreino.ts` e `.test.ts`, `dominio/layoutsDoCartao.ts` e `.test.ts` — commit/run: `43c62d7dc`
 
 ### Onda 2
-- [ ] C1-04. LGPD (`executor`; depende de C1-01). Escrita: `privacidade/{ExportacaoService,PrivacidadeDtos,AnonimizacaoService,
-  AnonimizacaoRepositorio}.java` (PR), `PrivacidadeIntegrationTest` (PR) — commit/run: —
-- [ ] C1-05. Telas do aluno (`executor-front`; C1-00 e C1-02). Escrita: `aluno/cardio/*` (cronômetro, resumo, faixa em
+- [x] C1-04. LGPD (`executor`; depende de C1-01). Escrita: `privacidade/{ExportacaoService,PrivacidadeDtos,AnonimizacaoService,
+  AnonimizacaoRepositorio}.java` (PR), `PrivacidadeIntegrationTest` (PR) — commit/run: `c00bcbd95`
+- [x] C1-05. Telas do aluno (`executor-front`; C1-00 e C1-02). Escrita: `aluno/cardio/*` (cronômetro, resumo, faixa em
   andamento; `TimerDoIntervalado` e testes), `aluno/CartaoSerieDeCardio.tsx`, `aluno/ExercicioAluno.tsx`,
   `app/aluno/cardio/registrar.tsx` (novo), `app/aluno/index.tsx` (também mexido pela frente de ranking), `app/aluno/treino.tsx`,
   `app/aluno/historico.tsx`, `dominio/abasDoHistorico.ts` e `.test.ts`, `app/aluno/_layout.tsx` (PR; registra também a rota da
   imagem da C1-07, se o layout listar as telas),
-  `e2e/cardio-registro.spec.ts` (novo). "+ Registrar cardio" no Início e no Treino; some na prévia do treinador — commit/run: —
-- [ ] C1-06. Telas do treinador (`executor-front`; C1-00 e C1-01). Escrita: `treinador/CartaoCardio.tsx` (novo),
+  `e2e/cardio-registro.spec.ts` (novo). "+ Registrar cardio" no Início e no Treino; some na prévia do treinador — commit/run: `5b3ebd535`
+- [x] C1-06. Telas do treinador (`executor-front`; C1-00 e C1-01). Escrita: `treinador/CartaoCardio.tsx` (novo),
   `dominio/fichaDoAluno.ts` e `.test.ts`, `app/treinador/alunos/[id].tsx` (PR), `treinador/preCarregarDaFicha.ts`,
-  `e2e/cardio-treinador.spec.ts` (novo) — commit/run: —
+  `e2e/cardio-treinador.spec.ts` (novo) — commit/run: `4e5c05d51`
 - [x] C1-07. Imagem na tela (`executor-front`; C1-03; o caminho `/aluno/cardio/imagem?data=&id=` é o contrato com C1-05).
   Escrita: `aluno/CartaoDoTreino.tsx` e `.test.tsx`, `aluno/cartao/*`, `app/aluno/cardio/imagem.tsx` (novo),
   `app/aluno/sessao/[uid]/concluido.tsx`, `e2e/cardio-imagem.spec.ts` (novo). Testes: os dois layouts, sem distância, vários
-  cardios no dia, transparente, sem batimento e calorias — commit/run: —
-  - Feito em 28/12 (sem commit; o coordenador sobe). Além da lista: `aluno/cardio/TelaImagemDoCardio.tsx` e, em `aluno/cartao/`,
+  cardios no dia, transparente, sem batimento e calorias — commit/run: `9e3e10ebf`
+  - Feito em 28/12. Além da lista: `aluno/cardio/TelaImagemDoCardio.tsx` e, em `aluno/cartao/`,
     `CartaoDoCardio`, `CompartilharCartao` (o bloco "Compartilhar", agora comum ao treino concluído), `SvgDoCartao` e `Quadriculado`.
   - Entradas: ícone de compartilhar no cartão Cardio do Histórico e a ação "Criar imagem" no aviso "Cardio salvo." (tela, folha e
     bloco do plano). Sobras da C1-05 fechadas: títulos em `dominio/telas.ts` e `tempoDoCardio` só em `dominio/cartaoDoCardio.ts`.
@@ -200,10 +200,12 @@ acrescenta as rotas novas na API falsa **antes da onda 2**.
     em "Hoje teve" (o conteúdo não está no aparelho).
 
 ### Onda 3
-- [ ] C1-08. Ajuda e regras (`executor-rapido`). Escrita: `ajuda/conteudo.ts` e `.test.ts` (PR),
+- [x] C1-08. Ajuda e regras (`executor-rapido`). Escrita: `ajuda/conteudo.ts` e `.test.ts` (PR),
   `api/.../ajuda/ajuda-do-assistente.json` (PR; gerar, não editar à mão), `docs/regras/{api-integracoes-e-plataforma (PR),
   app-sessao-e-offline,app-aluno-e-dieta,api-migrations (PR, total de migrations),api-aluno-ficha-e-dados (PR, LGPD)}.md`,
-  `api/.../termos/aviso-de-privacidade.md` (PR; só com o texto aprovado, que libera batimento e calorias, D15) — commit/run: —
+  `api/.../termos/aviso-de-privacidade.md` (PR; só com o texto aprovado, que libera batimento e calorias, D15) — commit/run: entra no commit do merge com a `main`
+  - C1-08 (28/12): Ajuda, os dois geradores e `docs/regras/`. `aviso-de-privacidade.md` não mudou: texto não aprovado, então batimento e
+    calorias seguem fora da tela (D15).
 
 Verificação por passo: só as classes, specs e unitários tocados. Suítes completas no lote de integração. Há migration, dado de
 saúde e rota nova: **revisão separada antes da fila**.

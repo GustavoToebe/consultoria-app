@@ -69,7 +69,7 @@ async function preencherAteAEtapa3(page: Page) {
   await folha.getByRole('button', { name: 'Continuar' }).click();
   await folha.getByRole('textbox', { name: 'Descrição' }).fill('Camiseta do time');
   await folha.getByLabel('Valor de cada parcela').pressSequentially('15000');
-  await expect(folha.getByLabel('Valor de cada parcela')).toHaveValue('R$ 150,00');
+  await expect(folha.getByLabel('Valor de cada parcela')).toHaveValue('R$\u00a0150,00');
   await folha.getByRole('button', { name: 'Continuar' }).click();
   await folha.getByLabel('Primeiro vencimento').fill('31/10/2026');
   await folha.getByLabel('Parcelas', { exact: true }).fill('3');
@@ -93,7 +93,7 @@ test('fluxo feliz: 2 alunos × 3 parcelas, voltar mantém o digitado, "Gerar 6 c
   // Voltar duas etapas não perde nada.
   await folha.getByRole('button', { name: 'Voltar' }).click();
   await expect(folha.getByRole('textbox', { name: 'Descrição' })).toHaveValue('Camiseta do time');
-  await expect(folha.getByLabel('Valor de cada parcela')).toHaveValue('R$ 150,00');
+  await expect(folha.getByLabel('Valor de cada parcela')).toHaveValue('R$\u00a0150,00');
   await folha.getByRole('button', { name: 'Voltar' }).click();
   await expect(folha.getByRole('checkbox', { name: 'Ana Avulsa' })).toBeChecked();
   await expect(folha.getByRole('button', { name: 'Tirar da seleção: Bruno Avulso' })).toBeVisible();

@@ -6,7 +6,7 @@ import { type AnexosDoTreino, fotosDoTreino, guardarAnexosDoTreino, retirarAnexo
 /** O que a folha recebe do treino: a passagem em memória (uma vez, pela chave) e a lista das fotos do treino. */
 jest.mock('../api/cliente', () => ({ ErroApi: jest.requireActual('@plataforma/web').ErroApi }));
 jest.mock('../api/rotas', () => ({ midiasDaSessaoDoAlunoLogado: jest.fn(), arquivoDaFotoDaSessao: jest.fn() }));
-jest.mock('../offline/arquivoDeMidia', () => ({ arquivoEmMemoria: () => null, midiaLocalDisponivel: () => true }));
+jest.mock('../offline/arquivoDeMidia', () => ({ arquivoEmMemoria: () => null, carregarMidiaLocal: async () => undefined, midiaLocalDisponivel: () => true }));
 let mockUid = 0;
 jest.mock('../dominio/uid', () => ({ novoUid: () => `chave-${++mockUid}` }));
 

@@ -130,12 +130,15 @@ export function inteiroComMilhar(n: number): string {
   return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
 
+/** O "R$" colado ao número por um espaço que não quebra linha. */
+export const REAIS = 'R$\u00A0';
+
 /** `1234.5` → `R$ 1.234,50`. Nulo → "—". Não depende de `Intl` (o Hermes do celular pode não ter pt-BR). */
 export function moedaParaTela(valor: number | null | undefined): string {
   if (valor === null || valor === undefined || Number.isNaN(valor)) return SEM_DADO;
   const [inteiro, centavos] = Math.abs(valor).toFixed(2).split('.');
   const milhares = inteiro.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  return `${valor < 0 ? '-' : ''}R$ ${milhares},${centavos}`;
+  return `${valor < 0 ? '-' : ''}${REAIS}${milhares},${centavos}`;
 }
 
 /**
@@ -148,7 +151,7 @@ export function centavosParaTela(centavos: number | null | undefined): string {
   const reais = Math.floor(total / 100);
   const resto = String(total % 100).padStart(2, '0');
   const milhares = String(reais).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  return `${centavos < 0 && total > 0 ? '-' : ''}R$ ${milhares},${resto}`;
+  return `${centavos < 0 && total > 0 ? '-' : ''}${REAIS}${milhares},${resto}`;
 }
 
 /** Centavos como o campo mostra ao editar: `12345` → `123,45` (sem "R$" nem milhar). Nulo → "". */

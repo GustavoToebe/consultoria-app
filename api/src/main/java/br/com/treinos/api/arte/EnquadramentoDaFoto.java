@@ -13,8 +13,6 @@ package br.com.treinos.api.arte;
 public final class EnquadramentoDaFoto {
 
     public static final double ZOOM_MAXIMO = 3;
-    /** Folga só no limite de baixo, que é derivado: o app manda exatamente o mínimo calculado com outra ordem de contas. */
-    static final double FOLGA = 1e-6;
 
     private EnquadramentoDaFoto() {
     }
@@ -35,14 +33,6 @@ public final class EnquadramentoDaFoto {
     /** A parte da faixa que não depende da foto: finito, positivo e até 3. */
     public static boolean zoomPossivel(double zoom) {
         return zoom > 0 && zoom <= ZOOM_MAXIMO;
-    }
-
-    public static boolean zoomNaFaixa(int largura, int altura, int larguraQuadro, int alturaQuadro, int rotacao, double zoom) {
-        return zoomPossivel(zoom) && zoom >= zoomMinimo(largura, altura, larguraQuadro, alturaQuadro, rotacao) - FOLGA;
-    }
-
-    public static double zoomMinimo(int largura, int altura, int larguraQuadro, int alturaQuadro, int rotacao) {
-        return calcular(largura, altura, larguraQuadro, alturaQuadro, 1, 0.5, 0.5, rotacao).zoomMinimo();
     }
 
     /** Supõe o ajuste já validado (rotação, centro e zoom na faixa). */

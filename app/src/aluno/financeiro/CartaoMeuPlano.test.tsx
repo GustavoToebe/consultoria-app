@@ -160,7 +160,7 @@ describe('CartaoMeuPlano: mensalidade cobrada pela Kiwify (D18)', () => {
     expect(t).not.toMatch(/Kiwify|automática/i);
     expect(t).not.toMatch(/\[Pagar|\[Copiar código Pix/);
     expect(t).not.toContain(TEXTO_COMBINE_COM_O_TREINADOR);
-    expect(t).toMatch(/Mensalidade de R\$ .*, vence em/);
+    expect(t).toMatch(/Mensalidade de R\$\s.*, vence em/);
     expect(t).toContain('Paga em 19/10');
   });
 
@@ -223,7 +223,7 @@ describe('CartaoMeuPlano: aviso prévio da pausa automática', () => {
   it.each(['android', 'ios', 'web'] as const)('%s: o aviso no topo, em atenção, antes do plano; só informa', async (os) => {
     mockDados = financeiro({ avisoDePausa: AVISO });
     const t = await textos(os);
-    expect(t).toContain('<atencao: Seu acesso será pausado em 3 dias se a mensalidade de R$ 150,00 não for paga>');
+    expect(t).toContain('<atencao: Seu acesso será pausado em 3 dias se a mensalidade de R$\u00a0150,00 não for paga>');
     expect(t.indexOf('<atencao:')).toBeLessThan(t.indexOf('Consultoria mensal'));
   });
 

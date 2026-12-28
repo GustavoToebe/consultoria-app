@@ -51,6 +51,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.zip.ZipEntry;
@@ -89,6 +90,10 @@ public class ComparacaoDeFotosService {
     public record Ajuste(UUID fotoId, Double zoom, Double centroX, Double centroY, Double rotacao) {
     }
 
+    /** Uma imagem pedida. {@code fotoInteira} (opcional, uma das {@code fotoIds}): o quadro toma a proporção dela. */
+    public record Imagem(List<UUID> fotoIds, UUID fotoInteira) {
+    }
+
     public enum FormatoPedido {
         QUADRADO, FEED, STORIES, TODOS;
 
@@ -98,7 +103,7 @@ public class ComparacaoDeFotosService {
     }
 
     /**
-     * O que vai em volta das fotos. {@code moldura} nula = só as fotos, sem título, com a logo por cima. {@code comLogo}: a logo; com
+     * O que vai em volta das fotos. {@code moldura} nula = só as fotos, sem título, com a logo em faixa própria. {@code comLogo}: a logo; com
      * moldura e sem logo, o nome da consultoria. {@code etiquetas}: "Antes" e "Depois", pela data de cada foto, nas imagens de duas.
      */
     public record Aparencia(LayoutDaComparacao.Moldura moldura, String titulo, boolean comLogo, boolean etiquetas) {
@@ -134,6 +139,8 @@ public class ComparacaoDeFotosService {
     static final String RESUMO_GERADA = "Gerou uma imagem de comparação de fotos para divulgação.";
     private static final String RESUMO_BAIXADA = "Baixou uma foto de evolução do aluno.";
     private static final String RESUMO_EXCLUIDA = "Excluiu uma foto de evolução do aluno.";
+    /** Zoom 1 cobre o quadro: menos que isso deixaria faixa. A folga aceita o arredondamento do app. */
+    private static final double ZOOM_MINIMO_ACEITO = 1 - 1e-6;
 
     private final AtualizacaoFotoRepository fotos;
     private final FotoHistoricaRepository historicas;
@@ -220,14 +227,15 @@ public class ComparacaoDeFotosService {
      * Foto de outro aluno, pendente, removida ou (sem {@code ANAMNESE_LER}) de anamnese: 404. Logo pedida sem arquivo e sem
      * moldura: 422; título com nome do aluno, peso ou medida: 422 {@code TITULO_INVALIDO}.
      * Cada imagem leva de 2 a 4 fotos. De 1 a 6 imagens. {@code ajustes} (nulo ou vazio = cobrir centralizado, sem giro):
-     * um por foto pedida, no máximo; fora da regra, 422 {@code AJUSTE_INVALIDO}.
+     * um por foto pedida, no máximo, com zoom de 1 a 3; fora da regra, ou com {@code fotoInteira} de fora da imagem,
+     * 422 {@code AJUSTE_INVALIDO}.
      * <p>
      * NÃO é transacional, de propósito. (1) O limite conta primeiro, sem transação: a tentativa que falha continua contada.
      * (2) Uma transação curta só lê o banco. (3) O bucket, a decodificação, o desenho e o ZIP rodam sem transação nem conexão
      * do banco presa, numa {@link VagaDeDesenho} (429 sem vaga). (4) A auditoria é uma escrita curta no fim, só se a imagem foi gerada.
      */
     public ArquivoComparacao gerar(UsuarioAutenticado eu, UUID alunoId, FormatoPedido formato, Aparencia aparencia,
-                                   List<List<UUID>> imagens, List<Ajuste> ajustes) {
+                                   List<Imagem> imagens, List<Ajuste> ajustes) {
         limite.comparacaoDeFotos(eu.usuarioId());
         List<Ajuste> pedidos = ajustes == null ? List.of() : ajustes;
         Preparo preparo = leitura.execute(status -> preparar(alunoId, aparencia, imagens, pedidos));
@@ -237,7 +245,7 @@ public class ComparacaoDeFotosService {
         return arquivo;
     }
 
-    private static ArquivoComparacao desenhar(Preparo preparo, FormatoPedido formato, Aparencia aparencia, List<List<UUID>> imagens,
+    private static ArquivoComparacao desenhar(Preparo preparo, FormatoPedido formato, Aparencia aparencia, List<Imagem> imagens,
                                               List<Ajuste> pedidos) {
         Map<UUID, Integer> indiceDoAjuste = new HashMap<>();
         for (int k = 0; k < pedidos.size(); k++) {
@@ -255,24 +263,31 @@ public class ComparacaoDeFotosService {
         // vez, mesmo com todos os formatos, e só as fotos da imagem em curso ficam na memória.
         for (int i = 0; i < preparo.chavesPorImagem().size(); i++) {
             List<String> chaves = preparo.chavesPorImagem().get(i);
+            Imagem imagem = imagens.get(i);
+            // A proporção do quadro sai das fotos: os bytes e as dimensões vêm antes de montar a arte.
+            List<byte[]> bytes = new ArrayList<>();
+            List<Ajuste> daImagem = new ArrayList<>();
+            List<FotoDaArte.Alvo> tamanhos = new ArrayList<>();
+            for (int j = 0; j < chaves.size(); j++) {
+                Integer k = indiceDoAjuste.get(imagem.fotoIds().get(j));
+                Ajuste ajuste = k == null ? null : pedidos.get(k);
+                bytes.add(preparo.bucket().ler(chaves.get(j)));
+                daImagem.add(ajuste);
+                tamanhos.add(girada(FotoDaArte.dimensoes(bytes.get(j)), ajuste));
+            }
+            double proporcao = LayoutDaComparacao.proporcao(tamanhos,
+                    imagem.fotoInteira() == null ? -1 : imagem.fotoIds().indexOf(imagem.fotoInteira()));
             LayoutDaComparacao.Opcoes opcoes = new LayoutDaComparacao.Opcoes(aparencia.moldura(), preparo.titulo(),
                     aparencia.etiquetas() ? preparo.antesPorImagem().get(i) : null, aparencia.comLogo(),
                     logo == null ? 0 : logo.getWidth(), logo == null ? 0 : logo.getHeight(), preparo.nomeDaMarca(),
-                    preparo.corDaMarca(), preparo.fonteDaMarca());
+                    preparo.corDaMarca(), preparo.fonteDaMarca(), proporcao);
             List<Arte> artes = formatos.stream().map(f -> LayoutDaComparacao.arte(f, chaves.size(), opcoes)).toList();
             List<FotoDaArte> fotosDaImagem = new ArrayList<>();
             for (int j = 0; j < chaves.size(); j++) {
                 int indice = j;
-                Integer k = indiceDoAjuste.get(imagens.get(i).get(j));
                 List<Retangulo> lugares = artes.stream().map(a -> a.lugaresDasFotos().get(indice)).toList();
-                FotoDaArte foto = FotoDaArte.preparar(preparo.bucket().ler(chaves.get(j)), lugares,
-                        k == null ? null : enquadramento(pedidos.get(k)));
-                // Com vários formatos, o zoom precisa valer no mais exigente.
-                if (!lugares.stream().allMatch(foto::zoomValeEm)) {
-                    throw ajusteInvalido(List.of(new ApiError.FieldError("ajustes[" + k + "].zoom",
-                            "Com esse zoom a foto fica menor que a foto inteira.")));
-                }
-                fotosDaImagem.add(foto);
+                Ajuste ajuste = daImagem.get(j);
+                fotosDaImagem.add(FotoDaArte.preparar(bytes.get(j), lugares, ajuste == null ? null : enquadramento(ajuste)));
             }
             for (int q = 0; q < formatos.size(); q++) {
                 caminhos.get(q).add(formatos.get(q).pasta() + "/" + nomeDaEntrada(i + 1, preparo.posicaoPorImagem().get(i)));
@@ -287,19 +302,24 @@ public class ComparacaoDeFotosService {
     }
 
     private static FotoDaArte.Enquadramento enquadramento(Ajuste a) {
-        return new FotoDaArte.Enquadramento(a.zoom(), a.centroX(), a.centroY(), a.rotacao().intValue());
+        return new FotoDaArte.Enquadramento(Math.max(1, a.zoom()), a.centroX(), a.centroY(), a.rotacao().intValue());
+    }
+
+    private static FotoDaArte.Alvo girada(FotoDaArte.Alvo foto, Ajuste a) {
+        return a != null && a.rotacao() % 180 != 0 ? new FotoDaArte.Alvo(foto.altura(), foto.largura()) : foto;
     }
 
     /**
      * Tudo o que precisa do banco, numa transação curta e somente leitura. A ordem das recusas é a de sempre:
      * aluno (404), autorização de uso (409), quantidades (400), ajustes e título (422), logo (422), bucket (503), fotos (404).
      */
-    private Preparo preparar(UUID alunoId, Aparencia aparencia, List<List<UUID>> imagens, List<Ajuste> ajustes) {
+    private Preparo preparar(UUID alunoId, Aparencia aparencia, List<Imagem> imagens, List<Ajuste> ajustes) {
         Aluno aluno = alunos.findById(alunoId).orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado."));
         if (aluno.getUsoDeImagemAutorizadoEm() == null) {
             throw new ConflictException("O aluno não autorizou o uso das fotos.", "USO_DE_IMAGEM_NAO_AUTORIZADO");
         }
-        validarGrupos(imagens);
+        List<List<UUID>> grupos = imagens.stream().map(Imagem::fotoIds).toList();
+        validarGrupos(grupos);
         validarAjustes(imagens, ajustes);
         Consultoria marca = consultorias.findById(TenantContext.get())
                 .orElseThrow(() -> new NaoEncontradoException("Consultoria não encontrada."));
@@ -313,7 +333,10 @@ public class ComparacaoDeFotosService {
         }
         LogoRepositorio.Logo logo = null;
         if (aparencia.comLogo()) {
-            logo = logos.ler(TenantContext.get()).orElse(null);
+            UUID consultoria = TenantContext.get();
+            boolean escuro = LayoutDaComparacao.fundoEscuro(aparencia.moldura(), marca.getCorPrimaria());
+            logo = (escuro ? logos.lerEscura(consultoria) : Optional.<LogoRepositorio.Logo>empty())
+                    .or(() -> logos.ler(consultoria)).orElse(null);
             if (logo == null && aparencia.moldura() == null) {
                 throw new ValidacaoException("A consultoria não tem logo.", "SEM_LOGO", List.of());
             }
@@ -325,7 +348,7 @@ public class ComparacaoDeFotosService {
         List<List<String>> chaves = new ArrayList<>();
         List<String> posicaoPorImagem = new ArrayList<>();
         List<Integer> antesPorImagem = new ArrayList<>();
-        for (List<UUID> ids : imagens) {
+        for (List<UUID> ids : grupos) {
             List<String> daImagem = new ArrayList<>();
             for (UUID id : ids) {
                 daImagem.add(objetoDe(alunoId, id, comAnamnese).chave());
@@ -348,11 +371,17 @@ public class ComparacaoDeFotosService {
     }
 
     /** O que não depende da foto: cada ajuste aponta para uma foto pedida, sem repetir, com campos dentro da faixa. */
-    private static void validarAjustes(List<List<UUID>> imagens, List<Ajuste> ajustes) {
+    private static void validarAjustes(List<Imagem> imagens, List<Ajuste> ajustes) {
         Set<UUID> pedidas = new HashSet<>();
-        imagens.forEach(pedidas::addAll);
+        imagens.forEach(imagem -> pedidas.addAll(imagem.fotoIds()));
         Set<UUID> vistas = new HashSet<>();
         List<ApiError.FieldError> problemas = new ArrayList<>();
+        for (int i = 0; i < imagens.size(); i++) {
+            UUID inteira = imagens.get(i).fotoInteira();
+            if (inteira != null && !imagens.get(i).fotoIds().contains(inteira)) {
+                problemas.add(new ApiError.FieldError("imagens[" + i + "].fotoInteira", "A foto não está nesta imagem."));
+            }
+        }
         for (int k = 0; k < ajustes.size(); k++) {
             Ajuste a = ajustes.get(k);
             String campo = "ajustes[" + k + "]";
@@ -365,8 +394,8 @@ public class ComparacaoDeFotosService {
             } else if (!vistas.add(a.fotoId())) {
                 problemas.add(new ApiError.FieldError(campo + ".fotoId", "A foto já tem um ajuste."));
             }
-            if (a.zoom() == null || !EnquadramentoDaFoto.zoomPossivel(a.zoom())) {
-                problemas.add(new ApiError.FieldError(campo + ".zoom", "Use um zoom de até 3 vezes."));
+            if (a.zoom() == null || !EnquadramentoDaFoto.zoomPossivel(a.zoom()) || a.zoom() < ZOOM_MINIMO_ACEITO) {
+                problemas.add(new ApiError.FieldError(campo + ".zoom", "Use um zoom de 1 a 3 vezes."));
             }
             if (a.centroX() == null || !EnquadramentoDaFoto.centroValido(a.centroX())) {
                 problemas.add(new ApiError.FieldError(campo + ".centroX", "O centro vai de 0 a 1."));

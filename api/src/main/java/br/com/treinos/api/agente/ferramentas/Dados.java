@@ -100,8 +100,8 @@ public final class Dados {
     static void conferirTextoDoModelo(ContextoDoAgente ctx, String... textos) {
         for (String t : textos) {
             if (t != null && ValidadorDaResposta.temDadoEstranho(t, ctx.textoDoTurno())) {
-                throw new ErroDaFerramenta("O texto tem endereço, contato, documento ou identificador que a pessoa não escreveu. "
-                        + "Nada foi preparado.");
+                throw new ErroDaFerramenta("O texto tem estimativa de gordura, ou endereço, contato, documento ou identificador que a "
+                        + "pessoa não escreveu. Nada foi preparado.");
             }
         }
     }

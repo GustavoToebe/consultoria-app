@@ -14,8 +14,8 @@ jest.mock('./Cartao', () => ({
   Cartao: ({ children }: { children?: unknown }) => require('react').createElement(require('react-native').View, { testID: 'cartao' }, children),
 }));
 jest.mock('./Texto', () => ({
-  Texto: ({ children, numberOfLines }: { children?: unknown; numberOfLines?: number }) =>
-    require('react').createElement(require('react-native').Text, { numberOfLines }, children),
+  Texto: ({ children, numberOfLines, testID, cor }: { children?: unknown; numberOfLines?: number; testID?: string; cor?: string }) =>
+    require('react').createElement(require('react-native').Text, { numberOfLines, testID, style: { color: cor } }, children),
 }));
 
 const Renderer = require('react-test-renderer') as typeof import('react-test-renderer');
@@ -51,8 +51,8 @@ describe('IndiceDeSecoes', () => {
     const raiz = montar(0);
     expect(botoes(raiz).map((b) => b.props.accessibilityLabel)).toEqual([
       'Instruções, 2 instruções',
-      '✅ Alimentar, 6 perguntas · 2 obrigatórias, pendente para publicar: 1 pergunta sem texto',
-      'Rotina, Sem pergunta',
+      '✅ Alimentar, 6 perguntas · 2 obrigatórias, a corrigir: 1 pergunta sem texto, seção 1 de 2',
+      'Rotina, Sem pergunta, seção 2 de 2',
     ]);
     const titulo = raiz.root.findAll((n) => n.type === RN.Text && n.props.children === '✅ Alimentar')[0];
     expect(titulo.props.numberOfLines).toBe(2);
@@ -67,10 +67,24 @@ describe('IndiceDeSecoes', () => {
     expect(RN.StyleSheet.flatten(a.props.style({ pressed: false, hovered: true })).backgroundColor).toBe(ESCURO.sobre);
   });
 
-  it('bolinha só no item com pendência, e o toque devolve a posição', () => {
+  it('ao lado do título, "Seção N de M" só entre as numeradas; sem números, "N de M"; uma só, nada', () => {
+    const onde = (raiz: ReactTestRenderer) => raiz.root.findAll((n) => n.props.testID === 'posicao-no-indice' && n.type === RN.Text).map((n) => n.props.children);
+    expect(onde(montar(2))).toEqual(['Seção 2 de 2']);
+    expect(onde(montar(0))).toEqual([]);
+    expect(onde(montar(-1))).toEqual([]);
+    let raiz!: ReactTestRenderer;
+    Renderer.act(() => { raiz = Renderer.create(<IndiceDeSecoes itens={[{ chave: 'a', titulo: 'A' }, { chave: 'b', titulo: 'B' }]} atual={1} aoEscolher={jest.fn()} aria="Seções" />); });
+    expect(onde(raiz)).toEqual(['2 de 2']);
+    Renderer.act(() => { raiz = Renderer.create(<IndiceDeSecoes itens={[{ chave: 'a', titulo: 'A' }]} atual={0} aoEscolher={jest.fn()} aria="Seções" />); });
+    expect(onde(raiz)).toEqual([]);
+  });
+
+  it('o que corrigir aparece em texto no item, em `perigo`, só onde há pendência; o toque devolve a posição', () => {
     const aoEscolher = jest.fn();
     const raiz = montar(0, aoEscolher);
     expect(raiz.root.findAll((n) => n.props.testID === 'pendencia-da-secao' && n.type === RN.View)).toHaveLength(1);
+    const aviso = raiz.root.findAll((n) => n.type === RN.Text && n.props.children === '1 pergunta sem texto')[0];
+    expect(RN.StyleSheet.flatten(aviso.props.style).color).toBe(ESCURO.perigo);
     Renderer.act(() => botoes(raiz)[2].props.onPress());
     expect(aoEscolher).toHaveBeenCalledWith(2);
   });

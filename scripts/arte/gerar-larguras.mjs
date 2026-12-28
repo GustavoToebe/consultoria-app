@@ -7,13 +7,14 @@ import { fileURLToPath } from 'node:url';
 const RAIZ = fileURLToPath(new URL('../../', import.meta.url));
 const PASTA = `${RAIZ}/api/src/main/resources/arte/fontes`;
 
-/** Os códigos de `Consultoria.Fonte` (a fonte do nome da marca) e TEXTO, a fonte de texto do app. */
+/** Os códigos de `Consultoria.Fonte` (a fonte do nome da marca), TEXTO, a fonte de texto do app, e as duas só dos posts. */
 const FONTES = {
   TEXTO: 'Geist_600SemiBold', PADRAO: 'Geist_700Bold', METAL: 'MetalMania_400Regular', ESPORTIVA: 'BebasNeue_400Regular',
   CONDENSADA: 'Oswald_700Bold', BLOCO: 'Anton_400Regular', IMPACTO: 'ArchivoBlack_400Regular', VELOCIDADE: 'SairaExtraCondensed_700Bold',
   TECNICA: 'RussoOne_400Regular', MILITAR: 'BlackOpsOne_400Regular', GOTICA: 'UnifrakturMaguntia_400Regular',
   PINCEL: 'PermanentMarker_400Regular', UNIVERSITARIA: 'Graduate_400Regular', ELEGANTE: 'PlayfairDisplay_900Black',
   ARREDONDADA: 'Righteous_400Regular', FUTURISTA: 'Orbitron_800ExtraBold', QUADRINHOS: 'Bangers_400Regular',
+  TEXTO_LEVE: 'Geist_400Regular', SERIFADA: 'PlayfairDisplay_500Medium',
 };
 
 const faixa = (de, ate) => Array.from({ length: ate - de + 1 }, (_, i) => String.fromCharCode(de + i)).join('');

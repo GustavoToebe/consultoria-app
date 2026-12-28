@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { espaco, LARGURA_TEXTO_CORRIDO } from '../../tema/tokens';
@@ -28,6 +29,7 @@ export interface PropsDoSobre {
   descricao: string;
   maximoDaDescricao: number;
   erroDoNome: string | null;
+  erroDaDescricao?: string | null;
   /** Só a mobilidade tem orientações. */
   orientacoes?: { valor: string; aoMudar: (orientacoes: string) => void };
   aoMudarNome: (nome: string) => void;
@@ -41,23 +43,23 @@ export interface PropsDoSobre {
  * a área não tem ~620 px; a Descrição nasce com 1 linha, da altura do Nome, e cresce até 4. Na mobilidade (`orientacoes`),
  * embaixo, as Orientações na largura toda. Nome e descrição são da receita; as orientações, do conteúdo.
  */
-function CamposDoSobre({ nome, descricao, maximoDaDescricao, erroDoNome, orientacoes, aoMudarNome, aoMudarDescricao, focarNome }: PropsDoSobre) {
+function CamposDoSobre({ nome, descricao, maximoDaDescricao, erroDoNome, erroDaDescricao, orientacoes, aoMudarNome, aoMudarDescricao, focarNome }: PropsDoSobre) {
   return <>
     <View style={estilos.campos}>
       <View style={estilos.nome}>
         <Campo rotulo="Nome do modelo" valor={nome} aoMudar={aoMudarNome} maxLength={120} erro={erroDoNome} autoFocus={focarNome} />
       </View>
       <View style={estilos.descricao}>
-        <CampoQueCresce rotulo="Descrição (opcional)" valor={descricao} linhas={1} maximoDeLinhas={4} maxLength={maximoDaDescricao} aoMudar={aoMudarDescricao} />
+        <CampoQueCresce rotulo="Descrição (opcional)" valor={descricao} linhas={1} maximoDeLinhas={4} maxLength={maximoDaDescricao} erro={erroDaDescricao} aoMudar={aoMudarDescricao} />
       </View>
     </View>
     {orientacoes ? <OrientacoesDaMobilidade valor={orientacoes.valor} aoMudar={orientacoes.aoMudar} larguraToda /> : null}
   </>;
 }
 
-/** O cartão "Sobre o modelo" dos modelos do Planejamento que não são mobilidade (`EditorModelo`). */
-export function SobreOModelo(p: PropsDoSobre) {
-  return <Cartao titulo="Sobre o modelo"><CamposDoSobre {...p} /></Cartao>;
+/** O cartão "Sobre o modelo" dos modelos do Planejamento que não são mobilidade (`EditorModelo` e, pelo lápis, treino e dieta). */
+export function SobreOModelo({ acoes, ...p }: PropsDoSobre & { acoes?: ReactNode }) {
+  return <Cartao titulo="Sobre o modelo" acoes={acoes}><CamposDoSobre {...p} /></Cartao>;
 }
 
 /**

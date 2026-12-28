@@ -46,7 +46,7 @@ import { adicionarSemana } from '../../dominio/adicionarSemana';
 import { comSemana, daSemana, MAXIMO_DE_SEMANAS, quantasSemanas, removerSemana, rotuloDaSemana, semanaDoCaminho, semanaDoUid, semanaValida, todasAsSessoes } from '../../dominio/semanasDoTreino';
 import { AbasDeSemanaDoTreino } from './AbasDeSemanaDoTreino';
 import { useAtalhosDeDesfazer } from '../../ui/useAtalhosDeDesfazer';
-import { TopoDoModeloDoEditor } from '../../treinador/plano/TopoModelo';
+import { SobreOModeloDoEditor, TopoDoModeloDoEditor } from '../../treinador/plano/TopoModelo';
 import type { PreviaDoPlano } from '../plano/FolhaVerComoAluno';
 import { ProblemasDoPlano, TopoDoPlano } from '../plano/TopoPlano';
 import { mostrarAbaixoDaBarra, TelaDoEditor, useCabecalhoUnico } from '../plano/TelaDoEditor';
@@ -80,7 +80,6 @@ import { ConfiguracaoDoTreino } from './ConfiguracaoDoTreino';
 import { AvisoDoAquecimento } from './AvisoDoAquecimento';
 import { BotaoDaValidacao, ContadoresDoTreino, ESPERA_DA_SELECAO, ID_DA_CONFIGURACAO, idDaSessao } from './ContadoresDoTreino';
 import { estadoDaSessao, type PrimeiraPendencia } from '../../dominio/editorDeTreino';
-import { NomeDoModeloDeTreino } from './NomeDoModeloDeTreino';
 import { ResumoDaSemana } from './ResumoDaSemana';
 import { ResumoDaSessao } from './ResumoDaSessao';
 import { SessaoVazia } from './SessaoVazia';
@@ -644,7 +643,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
       {/* Sem invólucro: o aviso do plano comercial e o ciclo somem sem deixar caixa vazia (nem o vão de 24 dela). */}
       {modelo ? null : <FaixaDoPlanoDoAluno tipo="treino" alunoId={estado.plano.alunoId} semFrase />}
       {modelo ? null : <CartaoCicloNoPeriodo alunoId={estado.plano.alunoId} inicio={estado.plano.inicio} fim={estado.plano.fim} />}
-      {modelo && !leitura ? <NomeDoModeloDeTreino editor={editor} aberto={editandoNome} aoConcluir={() => setEditandoNome(false)} /> : null}
+      {modelo && !leitura ? <SobreOModeloDoEditor editor={editor} aberto={editandoNome} aoConcluir={() => setEditandoNome(false)} /> : null}
       {leitura?.antes}
       <View nativeID={ID_DA_CONFIGURACAO}>
         <ConfiguracaoDoTreino key={`configuracao-${aberturaDaConfiguracao.vez}`} aberta={aberturaDaConfiguracao.vez > 0} focar={aberturaDaConfiguracao.caminho} editor={editor} modelo={modelo} simples={simples}
@@ -887,6 +886,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
           unica={unica}
           // A mesma permissão de `/leituras`: quem edita treino ou modelo.
           comArquivo={migracaoAssistidaHabilitada && (pode('TREINO_ALTERAR') || pode('MODELO_ALTERAR'))}
+          alunoId={modelo ? null : estado.plano.alunoId}
           chaveDaLeitura={`treino:${id}`}
           comecarPeloTexto={trazendo === 'texto'}
           aoFechar={() => setTrazendo(null)}
@@ -1052,14 +1052,14 @@ function naSemanaAberta<P extends { caminho: string }>(lista: P[], conteudo: Con
 }
 
 /**
- * O lápis "Editar nome" ao lado do título: o alvo de 44 centrado na primeira linha do título (32 × tamanho do texto) com
+ * O lápis "Editar nome e descrição" ao lado do título: o alvo de 44 centrado na primeira linha do título (32 × tamanho do texto) com
  * margens negativas, como o ⓘ (`AjudaDoCabecalho`). Sem isso ele descia 6 px e alongava a linha do título.
  */
 function LapisDoNome({ aoTocar }: { aoTocar: () => void }) {
   const { fatorTexto } = useTema();
   return (
     <View style={{ marginVertical: (escalar(LINHA_DO_TITULO, fatorTexto) - ALVO_TOQUE) / 2 }}>
-      <IconeBotao moldura Icone={Pencil} rotulo="Editar nome" aoTocar={aoTocar} />
+      <IconeBotao moldura Icone={Pencil} rotulo="Editar nome e descrição" aoTocar={aoTocar} />
     </View>
   );
 }

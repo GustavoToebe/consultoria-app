@@ -217,6 +217,9 @@ public class Consultoria {
     @Column(name = "rede_telegram")
     private String redeTelegram;
 
+    @Column(name = "logo_escura_tipo", insertable = false, updatable = false)
+    private String logoEscuraTipo;
+
     @Column(name = "logo_tipo", insertable = false, updatable = false)
     private String logoTipo;
 
@@ -436,6 +439,10 @@ public class Consultoria {
 
     public void definirAlunoTrocaLivre(boolean alunoTrocaLivre) {
         this.alunoTrocaLivre = alunoTrocaLivre;
+    }
+
+    public String getLogoEscuraTipo() {
+        return logoEscuraTipo;
     }
 
     public String getLogoTipo() {

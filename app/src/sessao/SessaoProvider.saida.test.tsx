@@ -53,7 +53,7 @@ jest.mock('../aluno/compromissos/lembretes', () => ({ encerrarLembretesDeComprom
 jest.mock('../aluno/treinoForaDoApp/notificacoes', () => ({ removerNotificacoesDoTreino: jest.fn(async () => undefined) }));
 jest.mock('../aluno/atualizacao/fotos/fotosLocais', () => ({ apagarTodasAsFotosLocais: jest.fn(async () => undefined) }));
 jest.mock('../aluno/atualizacao/fotos/configuracaoSalva', () => ({ esquecerConfiguracaoDeFotos: jest.fn(async () => undefined) }));
-jest.mock('../offline/arquivoDeMidia', () => ({ apagarTodasAsMidiasLocais: jest.fn() }));
+jest.mock('../offline/arquivoDeMidia', () => ({ apagarTodasAsMidiasLocais: jest.fn(), apagarMidiasVencidas: jest.fn() }));
 jest.mock('../offline/arquivosTemporarios', () => ({ apagarArquivosTemporarios: jest.fn() }));
 jest.mock('../aluno/push/pushNativo', () => ({}));
 jest.mock('../treinador/push/pushDoTreinador', () => ({ removerPushDoTreinadorAoSair: jest.fn(async () => undefined) }));

@@ -13,6 +13,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -178,6 +179,73 @@ class MetaDoPesoIntegrationTest extends AbstractIntegrationTest {
         corpo.put("metaDoPeso", "AUMENTAR");
         api.put("/alunos/" + aluno, outro, corpo, 404);
         assertThat(banco.queryForObject("select meta_do_peso from aluno where id = ?", String.class, aluno)).isNull();
+    }
+
+    // ---- meta em kg ----
+
+    private JsonNode gravarKg(JsonNode quem, UUID aluno, String kg, int status) throws Exception {
+        Map<String, Object> corpo = corpoDaFicha(aluno);
+        corpo.put("metaDoPesoKg", kg);
+        return api.put("/alunos/" + aluno, quem, corpo, status);
+    }
+
+    private BigDecimal kgNoBanco(UUID aluno) {
+        return banco.queryForObject("select meta_do_peso_kg from aluno where id = ?", BigDecimal.class, aluno);
+    }
+
+    @Test
+    void metaEmKgGravaMantemApagaESaiNasDuasRotasDePeso() throws Exception {
+        UUID aluno = alunoComPeso();
+        JsonNode login = api.convidarEEntrar(treinador, aluno);
+        assertThat(api.get("/aluno/pesos", login, 200).get(0).get("metaDoPesoKg").isNull()).isTrue();
+
+        assertThat(gravarKg(treinador, aluno, "70.5", 200).get("metaDoPesoKg").asDouble()).isEqualTo(70.5);
+        assertThat(api.get("/alunos/" + aluno + "/pesos", treinador, 200).get(0).get("metaDoPesoKg").asDouble()).isEqualTo(70.5);
+        assertThat(api.get("/aluno/pesos", login, 200).get(1).get("metaDoPesoKg").asDouble()).isEqualTo(70.5);
+
+        gravarFichaSemOCampo(treinador, aluno);
+        gravarKg(treinador, aluno, null, 200);
+        gravarKg(treinador, aluno, "70.50", 200);
+        assertThat(kgNoBanco(aluno)).isEqualByComparingTo("70.5");
+        assertThat(auditoriasDaMeta(aluno)).isEqualTo(1); // só a mudança real
+
+        for (String invalido : new String[] {"0", "500", "70.555", "-1", "70,5", "setenta"}) {
+            gravarKg(treinador, aluno, invalido, 422);
+        }
+        assertThat(kgNoBanco(aluno)).isEqualByComparingTo("70.5");
+
+        assertThat(gravarKg(treinador, aluno, "", 200).has("metaDoPesoKg")).isFalse();
+        assertThat(kgNoBanco(aluno)).isNull();
+        assertThat(auditoriasDaMeta(aluno)).isEqualTo(2);
+        assertThat(String.join(" ", banco.queryForList("select resumo from auditoria where entidade_id = ?", String.class, aluno)))
+                .doesNotContain("70.5");
+    }
+
+    @Test
+    void metaEmKgESensivelDoTenantExportaEAnonimiza() throws Exception {
+        Map<String, Object> novo = new LinkedHashMap<>();
+        novo.put("nome", "Aluno Meta Fictício");
+        novo.put("metaDoPesoKg", "68");
+        UUID aluno = UUID.fromString(api.post("/alunos", treinador, novo, 200).get("id").asString());
+        assertThat(kgNoBanco(aluno)).isEqualByComparingTo("68");
+
+        JsonNode semSensivel = membro(treinador, Set.of("ALUNO_ALTERAR"));
+        assertThat(api.get("/alunos/" + aluno, semSensivel, 200).has("metaDoPesoKg")).isFalse();
+        gravarKg(semSensivel, aluno, "90", 200); // sem a permissão sensível é ignorado
+        assertThat(kgNoBanco(aluno)).isEqualByComparingTo("68");
+
+        Map<String, Object> invasor = new LinkedHashMap<>();
+        invasor.put("nome", "Invasor");
+        invasor.put("versao", 0);
+        invasor.put("metaDoPesoKg", "90");
+        api.put("/alunos/" + aluno, api.novoTreinador(), invasor, 404);
+        assertThat(kgNoBanco(aluno)).isEqualByComparingTo("68");
+
+        assertThat(api.get("/alunos/" + aluno + "/exportacao", treinador, 200).get("cadastro").get("metaDoPesoKg").asDouble())
+                .isEqualTo(68);
+        api.patch("/alunos/" + aluno + "/situacao", treinador, Map.of("ativo", false), 200);
+        api.post("/alunos/" + aluno + "/anonimizar", treinador, Map.of("nomeConfirmado", "Aluno Meta Fictício"), 200);
+        assertThat(kgNoBanco(aluno)).isNull();
     }
 
     // ---- a efetiva nas rotas de peso ----

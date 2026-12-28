@@ -1,6 +1,7 @@
 package br.com.treinos.api.exames;
 
 import br.com.plataforma.comum.web.ConflictException;
+import br.com.treinos.api.alunos.SaudeNaIa.Impedimento;
 import br.com.treinos.api.exames.ArquivoDeExameService.Original;
 import br.com.treinos.api.exames.ExameDtos.Coleta;
 import br.com.treinos.api.exames.ExameDtos.MarcadorProposto;
@@ -70,27 +71,31 @@ public class LeituraDeExameService {
         ExameService.ContextoDaLeitura contexto = exames.prepararLeitura(alunoId, exameId, leitor.disponivel());
         // Sem a IA, foto não tem como ser lida: a recusa sai na hora, sem abrir leitura.
         if (!podeIrAIa(contexto) && laudo.stream().noneMatch(a -> "PDF".equals(a.tipo()))) {
-            throw semIa();
+            throw semIa(contexto, doAluno);
         }
         Predicate<Set<String>> pode = doAluno ? codigos -> true
                 : codigos -> codigos.contains("EXAME_ALTERAR") && codigos.contains("ALUNO_SENSIVEL_LER");
         return leituras.iniciar(Alvo.EXAME, eu.usuarioId(), alunoId, pode,
-                etapa -> ler(laudo, exames.reconferirLeitura(alunoId, eu.usuarioId(), doAluno), etapa));
+                etapa -> ler(laudo, exames.reconferirLeitura(alunoId, eu.usuarioId(), doAluno), doAluno, etapa));
     }
 
     private boolean podeIrAIa(ExameService.ContextoDaLeitura contexto) {
-        return leitor.disponivel() && contexto.aceitouOAviso();
+        return leitor.disponivel() && contexto.impedimento() == null;
     }
 
-    /** Só a IA leria: diz se é porque ela está desligada ou porque falta o aceite do aluno. */
-    private RuntimeException semIa() {
-        return leitor.disponivel()
-                ? new ConflictException("O aluno precisa aceitar a versão atual do aviso de privacidade no aplicativo para o laudo ser "
-                        + "lido por inteligência artificial. Preencha os valores à mão.", "EXAME_LEITURA_SEM_ACEITE")
-                : ExameException.leituraIndisponivel();
+    /** Só a IA leria: diz se é porque ela está desligada ou porque o dado deste aluno não pode ir ao provedor, e o que fazer. */
+    private RuntimeException semIa(ExameService.ContextoDaLeitura contexto, boolean doAluno) {
+        Impedimento i = contexto.impedimento();
+        if (!leitor.disponivel() || i == null) return ExameException.leituraIndisponivel();
+        // o motivo é escrito para a equipe; o próprio aluno recebe o dele
+        String motivo = !doAluno ? i.motivo()
+                : i == Impedimento.SEM_ACEITE ? "Aceite a versão atual do aviso de privacidade no aplicativo."
+                : "A leitura por inteligência artificial não está disponível para os seus dados.";
+        return new ConflictException("O laudo não pode ser lido por inteligência artificial. " + motivo + " Preencha os valores à mão.",
+                i == Impedimento.DESLIGADA_NA_FICHA ? "EXAME_LEITURA_IA_DESLIGADA_NA_FICHA" : "EXAME_LEITURA_SEM_ACEITE");
     }
 
-    PropostaDoExame ler(List<Original> laudo, ExameService.ContextoDaLeitura contexto, Consumer<String> etapa) {
+    PropostaDoExame ler(List<Original> laudo, ExameService.ContextoDaLeitura contexto, boolean doAluno, Consumer<String> etapa) {
         etapa.accept("TEXTO");
         List<String> textos = new ArrayList<>();
         List<Original> inteiros = new ArrayList<>();
@@ -113,9 +118,11 @@ public class LeituraDeExameService {
         }
         if (!podeIrAIa(contexto)) {
             if (codigo == null) {
-                throw semIa();
+                throw semIa(contexto, doAluno);
             }
-            return doCodigo(codigo, "IA_DESLIGADA");
+            Impedimento i = leitor.disponivel() ? contexto.impedimento() : null;
+            return doCodigo(codigo, i == Impedimento.DESLIGADA_NA_FICHA ? "IA_DESLIGADA_NA_FICHA"
+                    : i == Impedimento.SEM_ACEITE ? "IA_SEM_ACEITE" : "IA_DESLIGADA");
         }
         etapa.accept("IA");
         List<Coleta> coletas;

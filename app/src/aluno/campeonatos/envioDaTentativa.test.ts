@@ -7,7 +7,7 @@ import { chaveDaTentativa, enviandoAgora, enviarTentativa, guardarRascunho, lerR
 jest.mock('expo-file-system', () => ({ Paths: { cache: { uri: 'file:///cache/' } } }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'id-novo', getRandomBytes: () => new Uint8Array(16) }));
 jest.mock('../../../modules/cortar-video', () => ({ apagarVideoCortado: jest.fn() }));
-jest.mock('../../offline/arquivoDeMidia', () => ({ apagarMidiaLocal: jest.fn(), guardarMidiaLocal: jest.fn() }));
+jest.mock('../../offline/arquivoDeMidia', () => ({ apagarMidiaLocal: jest.fn(), guardarSoNaAba: jest.fn() }));
 jest.mock('../../offline/enviarMidia', () => ({ enviarVideoCurto: jest.fn() }));
 jest.mock('../../api/comunidade', () => ({ iniciarEnvioDaTentativa: jest.fn(), confirmarTentativa: jest.fn() }));
 

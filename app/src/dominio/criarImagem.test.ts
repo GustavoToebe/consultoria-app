@@ -1,6 +1,9 @@
 import type { FotoDaLinha } from '../api/tipos';
 import { posicoesDe } from './comparacaoDeFotos';
-import { escolhaDoRascunho, fotoParaAdicionar, RASCUNHO_NOVO, trocarFoto } from './criarImagem';
+import {
+  alinharImagem, escolhaDoRascunho, fotoInteiraDa, fotoParaAdicionar, fotosAMarcar, RASCUNHO_NOVO, realinharImagem, restaurarFotos, trocarFoto, verFotoInteira,
+  type RascunhoDaImagem,
+} from './criarImagem';
 
 const foto = (fotoId: string, posicao: string, data: string): FotoDaLinha =>
   ({ fotoId, posicao, data, perguntaId: posicao, origem: 'ATUALIZACAO', origemId: 'o', ordem: 0, pesoKg: null });
@@ -42,5 +45,58 @@ describe('rascunho da imagem', () => {
     const todas = frente.fotos;
     expect(fotoParaAdicionar(frente, [todas[0], todas[2]])?.fotoId).toBe('f2');
     expect(fotoParaAdicionar(frente, todas)).toBeNull();
+  });
+});
+
+describe('alinhar no rascunho', () => {
+  const imagem = escolhaDoRascunho(poses, RASCUNHO_NOVO)!.imagens[0];
+  const quadro = { largura: 494, altura: 741 };
+  const tamanhos = { f1: { largura: 1080, altura: 1920 }, f3: { largura: 900, altura: 1200 } };
+  const pontos = (pescoco: number, referencia: number) => ({ pescoco: { x: 0.5, y: pescoco }, referencia: { x: 0.5, y: referencia } });
+  const marcado: RascunhoDaImagem = { ...RASCUNHO_NOVO, marcas: { f1: pontos(0.2, 0.47), f3: pontos(0.25, 0.45) } };
+  const alinhado = alinharImagem(marcado, imagem, quadro, tamanhos)!.rascunho;
+
+  it('pede os pontos que faltam e não alinha sem eles ou sem o tamanho', () => {
+    expect(fotosAMarcar(RASCUNHO_NOVO, imagem)).toEqual(['f1', 'f3']);
+    expect(fotosAMarcar(marcado, imagem)).toEqual([]);
+    // Girar 90° deita os pontos: aquela foto pede para marcar de novo.
+    expect(fotosAMarcar({ ...marcado, ajustes: { f3: { zoom: 1, centroX: 0.5, centroY: 0.5, rotacao: 90 } } }, imagem)).toEqual(['f3']);
+    expect(alinharImagem(RASCUNHO_NOVO, imagem, quadro, tamanhos)).toBeNull();
+    expect(alinharImagem(marcado, imagem, quadro, { f1: tamanhos.f1 })).toBeNull();
+  });
+
+  it('alinhar grava os ajustes, liga "juntas" e desliga a foto inteira', () => {
+    expect(alinhado.juntas).toBe(true);
+    expect(alinhado.ajustes.f3.zoom).toBeGreaterThan(1);
+    const comInteira = verFotoInteira(marcado, 'unica', 'f1');
+    expect(alinharImagem(comInteira, imagem, quadro, tamanhos)!.rascunho.fotoInteira).toEqual({});
+  });
+
+  it('realinhar sozinho não mexe em "juntas" nem recalcula com a foto inteira', () => {
+    expect(realinharImagem({ ...alinhado, juntas: false }, imagem, quadro, tamanhos)!.rascunho.juntas).toBe(false);
+    expect(realinharImagem(verFotoInteira(alinhado, 'unica', 'f1'), imagem, quadro, tamanhos)).toBeNull();
+  });
+
+  it('foto inteira: a escolhida volta ao padrão mantendo o giro e "juntas" desliga', () => {
+    const girada: RascunhoDaImagem = { ...alinhado, ajustes: { ...alinhado.ajustes, f3: { ...alinhado.ajustes.f3, rotacao: 180 } } };
+    const r = verFotoInteira(girada, 'unica', 'f3');
+    expect(r.ajustes.f3).toEqual({ zoom: 1, centroX: 0.5, centroY: 0.5, rotacao: 180 });
+    expect(r.ajustes.f1).toBe(alinhado.ajustes.f1);
+    expect(r.juntas).toBe(false);
+    expect(fotoInteiraDa(r, imagem)).toBe('f3');
+    expect(verFotoInteira(r, 'unica', null).fotoInteira).toEqual({});
+    expect(verFotoInteira(alinhado, 'unica', 'f3').ajustes.f3).toBeUndefined();
+  });
+
+  it('foto inteira de uma foto que saiu da imagem não vale', () => {
+    const r = verFotoInteira(RASCUNHO_NOVO, 'unica', 'f2');
+    expect(fotoInteiraDa(r, imagem)).toBeUndefined();
+  });
+
+  it('restaurar apaga o ajuste e os pontos só das fotos pedidas', () => {
+    const r = restaurarFotos(alinhado, ['f3']);
+    expect(r.ajustes.f3).toBeUndefined();
+    expect(r.marcas).toEqual({ f1: marcado.marcas.f1 });
+    expect(r.ajustes.f1).toBe(alinhado.ajustes.f1);
   });
 });

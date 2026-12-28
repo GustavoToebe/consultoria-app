@@ -2,18 +2,24 @@ package br.com.treinos.api.posts;
 
 import br.com.plataforma.comum.web.ApiError;
 import br.com.plataforma.comum.web.ConflictException;
+import br.com.treinos.api.agente.CreditosDoAgente;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.auth.LimiteTentativas;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.fotos.FotoException;
 import br.com.treinos.api.fotos.JpegSemMetadados;
+import br.com.treinos.api.posts.PostDtos.Alerta;
+import br.com.treinos.api.posts.PostDtos.Geracao;
 import br.com.treinos.api.posts.PostDtos.PostRequest;
 import br.com.treinos.api.posts.PostDtos.PostResponse;
 import br.com.treinos.api.posts.PostDtos.PostResumo;
+import br.com.treinos.api.posts.PostDtos.Situacao;
+import br.com.treinos.api.security.UsuarioAutenticado;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.Exigir;
 import br.com.treinos.api.web.NaoEncontradoException;
 import br.com.treinos.api.web.ValidacaoException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
@@ -21,7 +27,9 @@ import tools.jackson.databind.json.JsonMapper;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -50,15 +58,17 @@ public class PostsService {
     private final LimiteTentativas limite;
     private final Auditoria auditoria;
     private final JsonMapper json;
+    private final CreditosDoAgente creditos;
 
     public PostsService(PostEditorialRepository posts, PostImagemRepository imagens, ConsultoriaRepository consultorias,
-                        LimiteTentativas limite, Auditoria auditoria, JsonMapper json) {
+                        LimiteTentativas limite, Auditoria auditoria, JsonMapper json, CreditosDoAgente creditos) {
         this.posts = posts;
         this.imagens = imagens;
         this.consultorias = consultorias;
         this.limite = limite;
         this.auditoria = auditoria;
         this.json = json;
+        this.creditos = creditos;
     }
 
     /** Do mais recente para o mais antigo. Cabe numa resposta: o teto é {@link #POSTS}. */
@@ -66,13 +76,23 @@ public class PostsService {
     public List<PostResumo> listar() {
         return posts.todos().stream().map(p -> {
             DocumentoDoPost d = documento(p);
-            return new PostResumo(p.getId(), p.getTitulo(), d.paginas().size(), new DocumentoDoPost(d.formato(), d.fonte(), d.cores(),
-                    d.comMarca(), d.paginas().subList(0, 1)), p.getAtualizadoEm(), p.getVersao());
+            return new PostResumo(p.getId(), p.getTitulo(), d.paginas().size(), new DocumentoDoPost(d.estilo(), d.formato(), d.fonte(),
+                    d.cores(), d.comMarca(), d.tamanhoDaMarca(), d.autor(), d.hashtags(), d.paginas().subList(0, 1)),
+                    p.getAtualizadoEm(), p.getVersao());
         }).toList();
     }
 
-    @Transactional(readOnly = true)
+    /** A leitura encerra a geração que morreu sem ninguém fechar: devolve a reserva e o conteúdo que o post tinha. */
+    @Transactional
     public PostResponse buscar(UUID id) {
+        if (posts.geracaoParada(id, Situacao.GERANDO, PostEditorial.limiteDeVida())) {
+            PostEditorial post = travado(id);
+            if (post.morta()) {
+                fechar(post, Situacao.FALHOU, "POST_IA_FALHOU", true);
+                posts.flush();
+            }
+            return resposta(post);
+        }
         return resposta(posts.findById(id).orElseThrow(PostsService::naoEncontrado));
     }
 
@@ -90,12 +110,14 @@ public class PostsService {
         return resposta(post);
     }
 
-    /** Ordem das recusas: 404, 409 de versão, 422. */
+    /** Ordem das recusas: 404, 409 de geração em andamento, 409 de versão, 422. */
     @Transactional
     public PostResponse alterar(UUID id, PostRequest r) {
         PostEditorial post = travado(id);
+        exigirParado(post);
         exigirVersao(post, r.versao());
         ValidacaoDoPost.Valido v = comJson(ValidacaoDoPost.validar(r));
+        manterSeMorreu(post);
         Set<UUID> usadas = conferirImagens(v.documento(), new HashSet<>(imagens.idsDoPost(id)));
         post.alterar(v);
         posts.saveAndFlush(post);
@@ -112,6 +134,65 @@ public class PostsService {
         posts.delete(post);
         posts.flush();
         auditoria.registrarEvento("POST_EDITORIAL_EXCLUIDO", ENTIDADE, id, "Excluiu um post.");
+    }
+
+    /** "Conferi": libera o download do texto da IA. Recusa enquanto houver número sem fonte. Não muda a versão. */
+    @Transactional
+    public PostResponse revisar(UsuarioAutenticado eu, UUID id, Long versao) {
+        if (eu.suporte()) {
+            throw new AccessDeniedException("A revisão é de quem publica o post.");
+        }
+        PostEditorial post = travado(id);
+        exigirParado(post);
+        exigirVersao(post, versao);
+        manterSeMorreu(post);
+        if (post.isEscritoPorIa()) {
+            if (alertas(post).stream().anyMatch(Alerta::bloqueia)) {
+                throw PostException.numeroSemFonte();
+            }
+            post.revisar(eu.usuarioId());
+            auditoria.registrarEvento("POST_EDITORIAL_REVISADO", ENTIDADE, id, "Conferiu o texto da IA de um post.");
+        }
+        return resposta(post);
+    }
+
+    List<Alerta> alertas(PostEditorial post) {
+        return post.isEscritoPorIa() ? RevisaoDoPost.alertas(documento(post), post.getLegenda(), textosDaIa(post)) : List.of();
+    }
+
+    /** Salvar ou conferir o que está na tela decide pelo que está nela: a geração morta fecha sem desfazer nada. */
+    private void manterSeMorreu(PostEditorial post) {
+        if (post.morta()) {
+            fechar(post, Situacao.FALHOU, "POST_IA_FALHOU", false);
+        }
+    }
+
+    /**
+     * Encerra, com o post travado, a geração que não deu certo e devolve a reserva. Com {@code restaurar}, o post que já tinha
+     * conteúdo volta a ele; o que estava em branco fica com as páginas que chegaram.
+     */
+    void fechar(PostEditorial post, Situacao situacao, String codigo, boolean restaurar) {
+        EstadoDaGeracao e = estado(post);
+        EstadoDaGeracao.Anterior a = restaurar && e.prontas() > 0 ? e.anterior() : null;
+        if (a != null) {
+            DocumentoDoPost d = documento(post);
+            post.restaurar(json.writeValueAsString(new DocumentoDoPost(d.estilo(), d.formato(), d.fonte(), d.cores(), d.comMarca(),
+                    d.tamanhoDaMarca(), d.autor(), a.hashtags(), a.paginas())), a);
+        }
+        if (e.reserva() != null) {
+            creditos.devolverReserva(e.reserva());
+        }
+        post.andamento(situacao, json.writeValueAsString(e.encerrada(a == null ? e.prontas() : 0, codigo)));
+    }
+
+    EstadoDaGeracao estado(PostEditorial post) {
+        return json.readValue(post.getGeracao(), EstadoDaGeracao.class);
+    }
+
+    /** O que a IA escreveu com número, como ela escreveu. */
+    Set<String> textosDaIa(PostEditorial post) {
+        return post.getTextosDaIa() == null ? new LinkedHashSet<>()
+                : new LinkedHashSet<>(Arrays.asList(json.readValue(post.getTextosDaIa(), String[].class)));
     }
 
     /** Guarda a imagem no post; ela só aparece quando o rascunho salvo apontar para ela. */
@@ -147,15 +228,45 @@ public class PostsService {
         return v.comJson(json.writeValueAsString(v.documento()));
     }
 
-    private PostResponse resposta(PostEditorial p) {
+    PostResponse resposta(PostEditorial p) {
         return new PostResponse(p.getId(), p.getTitulo(), p.getObjetivo(), p.getPublico(), p.getLegenda(), documento(p),
-                p.getAtualizadoEm(), p.getVersao());
+                p.getAtualizadoEm(), p.getVersao(), geracao(p), p.isEscritoPorIa(), p.getRevisadoEm(), alertas(p));
+    }
+
+    private Geracao geracao(PostEditorial p) {
+        Situacao situacao = p.situacao();
+        if (situacao == null) {
+            return null;
+        }
+        EstadoDaGeracao e = estado(p);
+        // Morta no meio: a situação é falha e o motivo nunca foi gravado.
+        String codigo = situacao != Situacao.FALHOU && situacao != Situacao.RECUSADA ? null
+                : e.codigo() == null ? "POST_IA_FALHOU" : e.codigo();
+        return new Geracao(situacao, p.getGeracaoChave(), e.pagina(), e.paginas(), e.prontas(), e.creditos(), codigo,
+                codigo == null ? null : PostException.mensagemDaIa(codigo));
+    }
+
+    private static void exigirParado(PostEditorial post) {
+        if (post.situacao() == Situacao.GERANDO) {
+            throw emAndamento();
+        }
+    }
+
+    static ConflictException emAndamento() {
+        return new ConflictException("A IA ainda está escrevendo este post. Espere terminar.", "POST_GERACAO_EM_ANDAMENTO");
     }
 
     /** Toda imagem usada é do próprio post: nem de outro, nem de outra consultoria. Devolve as usadas. */
     private static Set<UUID> conferirImagens(DocumentoDoPost d, Set<UUID> doPost) {
         Set<UUID> usadas = new HashSet<>();
         List<ApiError.FieldError> erros = new ArrayList<>();
+        UUID doAutor = d.autor().imagemId();
+        if (doAutor != null) {
+            usadas.add(doAutor);
+            if (!doPost.contains(doAutor)) {
+                erros.add(new ApiError.FieldError("documento.autor.imagemId", "Envie a imagem de novo."));
+            }
+        }
         for (int i = 0; i < d.paginas().size(); i++) {
             UUID imagem = d.paginas().get(i).imagemId();
             if (imagem == null) {
@@ -176,7 +287,7 @@ public class PostsService {
         return posts.buscarParaAlterar(id).orElseThrow(PostsService::naoEncontrado);
     }
 
-    private static void exigirVersao(PostEditorial post, Long versao) {
+    static void exigirVersao(PostEditorial post, Long versao) {
         if (versao == null || !versao.equals(post.getVersao())) {
             throw new ConflictException("Este post foi alterado em outro aparelho ou por outra pessoa.", "CONFLITO_EDICAO");
         }

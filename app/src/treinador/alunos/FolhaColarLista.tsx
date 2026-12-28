@@ -1,4 +1,3 @@
-import * as Clipboard from 'expo-clipboard';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -21,6 +20,7 @@ import { Selo } from '../../ui/Selo';
 import { Tabela } from '../../ui/Tabela';
 import { Texto } from '../../ui/Texto';
 import { ConvitesEmLote } from '../convites/ConvitesEmLote';
+import { copiarTexto } from '../financeiro/comum';
 import { formulario } from '../importacao/formularioDaImportacao';
 
 type Fase =
@@ -55,6 +55,7 @@ export function FolhaColarLista({ aoFechar, aoConcluir }: { aoFechar: () => void
   const [texto, setTexto] = useState('');
   const [fase, setFase] = useState<Fase>({ tipo: 'colar' });
   const [erro, setErro] = useState<string | null>(null);
+  const [semCopia, setSemCopia] = useState(false);
   const podeLiberar = pode('ALUNO_CONVITE');
 
   const conferir = () => {
@@ -105,7 +106,12 @@ export function FolhaColarLista({ aoFechar, aoConcluir }: { aoFechar: () => void
   const linhas = fase.tipo === 'conferir' || fase.tipo === 'aplicando' || fase.tipo === 'pronto' ? fase.linhas : [];
   const nProntas = prontas(linhas).length;
   const deFora = textoDosQueFicaramDeFora(linhas);
-  const copiarDeFora = () => { void Clipboard.setStringAsync(deFora).then(() => avisar('Lista copiada.', 'sucesso')); };
+  const copiarDeFora = () => {
+    void copiarTexto(deFora).then((ok) => {
+      setSemCopia(!ok);
+      avisar(ok ? 'Lista copiada.' : 'Não foi possível copiar. Selecione o texto e copie à mão.', ok ? 'sucesso' : 'neutro');
+    });
+  };
   const fechar = fase.tipo === 'pronto' ? aoConcluir : aoFechar;
   // Sem e-mail na linha: o link de convite resolve (o aluno informa o e-mail e cria a senha). Só para quem pode convidar.
   const semEmail = podeLiberar ? idsParaConvite(linhas) : [];
@@ -171,6 +177,7 @@ export function FolhaColarLista({ aoFechar, aoConcluir }: { aoFechar: () => void
           <View style={estilos.deFora}>
             <Texto variante="pequeno">Quem ficou de fora você resolve na ficha de cada um (ou cadastra em Novo aluno).</Texto>
             <Botao rotulo="Copiar quem ficou de fora" tipo="secundario" aoTocar={copiarDeFora} />
+            {semCopia ? <Texto selectable>{deFora}</Texto> : null}
           </View>
         ) : null}
       </View>

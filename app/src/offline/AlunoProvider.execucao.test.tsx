@@ -62,6 +62,7 @@ jest.mock('./arquivoDeMidia', () => ({
   guardarMidiaLocal: jest.fn(async (_usuario: string, uri: string) => `guardado:${uri}`),
   apagarMidiaLocal: jest.fn(),
   apagarTodasAsMidiasLocais: jest.fn(),
+  conciliarMidiasLocais: jest.fn(async () => undefined),
 }));
 const mockEnviarMidia = jest.fn<Promise<void>, [MidiaPendente]>();
 jest.mock('./enviarMidia', () => ({ enviarMidiaDoAparelho: (m: MidiaPendente) => mockEnviarMidia(m) }));

@@ -65,8 +65,8 @@ export function EditorDoModeloDeMobilidade({ receita: r, aoRecarregar, salvoAs, 
   useGuardaDeSaida(pendente);
   const { avisar } = useAviso();
   const cabecalhoUnico = useCabecalhoUnico();
-  // Desfazer/Refazer (14/12, o do editor de treino): o modelo guarda o histórico na tela (não usa o `usePlanoEditor`, que não
-  // salva a descrição). shortcut: um passo por alteração, sem juntar a digitação de um campo; juntar se a lista ficar comprida.
+  // Desfazer/Refazer (14/12, o do editor de treino): o modelo guarda o histórico na tela (não usa o
+  // `usePlanoEditor`). shortcut: um passo por alteração, sem juntar a digitação de um campo; juntar se a lista ficar comprida.
   const [historico, setHistorico] = useState<{ antes: ConteudoMobilidade[]; depois: ConteudoMobilidade[] }>({ antes: [], depois: [] });
   const mudar = (c: ConteudoMobilidade) => {
     setHistorico((h) => ({ antes: [...h.antes.slice(-49), mob], depois: [] }));
@@ -145,6 +145,7 @@ export function EditorDoModeloDeMobilidade({ receita: r, aoRecarregar, salvoAs, 
       {trazendo ? (
         <FolhaTrazerMobilidade
           conteudo={mob}
+          alunoId={null}
           chaveDaLeitura={`mobilidade:modelo:${r.id}`}
           aoFechar={() => setTrazendo(false)}
           aoTrazer={(lidas) => {

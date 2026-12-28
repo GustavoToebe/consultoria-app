@@ -43,7 +43,7 @@ class CreditosDoAgenteIntegrationTest extends AbstractIntegrationTest {
             creditos.garantirLinha();
             return null;
         });
-        // franquia da suíte (5) + 1000 avulsos = cinco tetos de 200 e uma sobra de 5
+        // franquia da suíte (5) + 1000 avulsos = três tetos de 300 e uma sobra de 105
         jdbc.update("update agente_saldo set saldo_avulso = 1000 where consultoria_id = ?", consultoria);
 
         List<CreditosDoAgente.Reserva> reservas = emParalelo(10, () -> {
@@ -54,7 +54,7 @@ class CreditosDoAgenteIntegrationTest extends AbstractIntegrationTest {
             }
         }).stream().filter(Objects::nonNull).toList();
 
-        assertThat(reservas).hasSize(6);
+        assertThat(reservas).hasSize(4);
         assertThat(reservas.stream().mapToLong(CreditosDoAgente.Reserva::total).sum()).isEqualTo(1005);
 
         // cada uma gastou muito mais do que reservou: o acerto cobra só o que há

@@ -74,6 +74,8 @@ public final class AlunoDtos {
      * 1900 até hoje; dado pessoal, nunca em log nem em mensagem de erro; exige {@code ALUNO_ALTERAR}): no {@code PUT}, nulo ou
      * ausente não mexe no gravado e texto em branco apaga (como o telefone e o sexo); no {@code POST}, nulo e em branco
      * dão nulo; data inválida ou fora da faixa = 422 {@code ALUNO_INVALIDO} no campo {@code dataNascimento}.
+     * {@code metaDoPesoKg} é sensível como {@code metaDoPeso} (sem a permissão é ignorado): no {@code PUT}, nulo ou ausente
+     * não mexe e em branco apaga; texto com ponto, maior que 0 e menor que 500, até duas casas.
      */
     public record AlunoRequest(
             @NotBlank @Size(max = 120) String nome,
@@ -92,7 +94,8 @@ public final class AlunoDtos {
             @Size(max = 200) String instagram, @Size(max = 200) String tiktok,
             /** YouTube, Facebook, LinkedIn e Telegram (V103): mesma regra (nulo mantém, em branco apaga); texto livre, grava o link https normalizado. Dado pessoal. */
             @Size(max = 200) String youtube, @Size(max = 200) String facebook, @Size(max = 200) String linkedin,
-            @Size(max = 200) String telegram) {
+            @Size(max = 200) String telegram,
+            @Size(max = 10) String metaDoPesoKg) {
 
         /** Dado pessoal e de saúde: o texto padrão do record os mostraria. */
         @Override
@@ -101,7 +104,7 @@ public final class AlunoDtos {
         }
 
         public AlunoRequest(String nome,String email,String objetivo,String observacoes,Long versao,Integer diasAtualizacao,UUID responsavelId) {
-            this(nome,email,null,objetivo,observacoes,null,null,versao,diasAtualizacao,responsavelId,null,null,null,null,null,null,null,null,null);
+            this(nome,email,null,objetivo,observacoes,null,null,versao,diasAtualizacao,responsavelId,null,null,null,null,null,null,null,null,null,null);
         }
 
         public AlunoRequest(String nome,String email,String objetivo,String observacoes,Long versao,Integer diasAtualizacao) {
@@ -155,6 +158,9 @@ public final class AlunoDtos {
                                /** Meta própria do aluno; omitida sem {@code ALUNO_SENSIVEL_LER} e quando vale a da consultoria (nulo). */
                                @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
                                br.com.treinos.api.consultoria.MetaDoPeso metaDoPeso,
+                               /** Meta de peso em kg; omitida sem {@code ALUNO_SENSIVEL_LER} e quando não há. */
+                               @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                               java.math.BigDecimal metaDoPesoKg,
                                /** Data de nascimento; com {@code ALUNO_LER}, como o sexo. Só a equipe a recebe. */
                                @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
                                LocalDate dataNascimento,
@@ -180,7 +186,10 @@ public final class AlunoDtos {
                                @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
                                Boolean pausaAutomaticaNunca,
                                /** A conta do aluno tem senha (V139); falso = só entra pelo código de 6 dígitos no e-mail (ou ainda não tem conta). Só com {@code ALUNO_LER}. */
-                               boolean temSenhaDefinida) {
+                               boolean temSenhaDefinida,
+                               /** "Não usar IA com os dados de saúde deste aluno" (V353); omitido sem {@code ALUNO_SENSIVEL_LER}. */
+                               @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                               Boolean semIaNaSaude) {
         /**
          * {@code usuario} é o do aluno (o chamador o busca pelo {@code usuarioId}); nulo se ele ainda não tem acesso. Dele
          * saem o telefone e o e-mail de login (com {@code ALUNO_LER}) e se a senha provisória do treinador ainda não foi trocada.
@@ -202,6 +211,7 @@ public final class AlunoDtos {
                     sensivel ? a.getUsoDeImagemAutorizadoEm() : null,
                     ler && a.getSexo() != null ? a.getSexo().name() : null,
                     sensivel ? a.getMetaDoPeso() : null,
+                    sensivel ? a.getMetaDoPesoKg() : null,
                     ler ? a.getDataNascimento() : null,
                     pod == null ? null : pod.getId(), pod == null ? null : pod.getNome(),
                     a.getAtualizadoEm(), ler ? UltimoAcesso.de(a, usuario) : null,
@@ -214,7 +224,8 @@ public final class AlunoDtos {
                     ler ? a.getInstagram() : null, ler ? a.getTiktok() : null,
                     ler ? a.getYoutube() : null, ler ? a.getFacebook() : null, ler ? a.getLinkedin() : null, ler ? a.getTelegram() : null,
                     br.com.treinos.api.equipe.AcessoAtual.pode("FINANCEIRO_LER") ? a.isPausaAutomaticaNunca() : null,
-                    ler && usuario != null && !a.isAnonimizado() && usuario.temSenha());
+                    ler && usuario != null && !a.isAnonimizado() && usuario.temSenha(),
+                    sensivel ? a.isSemIaNaSaude() : null);
         }
     }
 
@@ -235,6 +246,9 @@ public final class AlunoDtos {
 
     /** {@code porNome} é o nome do membro da equipe que publicou; nulo se ele não existe mais ou é de outra consultoria. */
     public record UltimoPlanoPublicado(Instant em, String porNome) {
+    }
+
+    public record IaNaSaudeRequest(@NotNull Boolean naoUsar) {
     }
 
     public record SituacaoRequest(@NotNull Boolean ativo) {

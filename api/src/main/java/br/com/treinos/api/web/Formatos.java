@@ -145,6 +145,11 @@ public final class Formatos {
         return s.chars().allMatch(c -> c == s.charAt(0));
     }
 
+    /** Onze dígitos, não todos iguais, com os verificadores certos. */
+    public static boolean cpfValido(String digitos) {
+        return digitos.length() == 11 && !todosIguais(digitos) && dvCpfConfere(digitos);
+    }
+
     private static boolean dvCpfConfere(String d) {
         return dvCpf(d, 9) == d.charAt(9) - '0' && dvCpf(d, 10) == d.charAt(10) - '0';
     }

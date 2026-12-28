@@ -13,7 +13,8 @@ const TECLAS_DE_ROLAR = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', '
 
 /**
  * Seção ativa (web), lida na rolagem da página (o primeiro ancestral rolável do primeiro h3) a cada quadro, pela regra pura
- * `secaoAtiva` (no topo, o primeiro; no meio, o último título que passou de 30% da altura da janela; no fim, o último). O toque no índice marca o
+ * `secaoAtiva` (no topo, o primeiro; depois, o último título que passou da linha de leitura, 30% da altura da janela, que desce até a base no fim
+ * da página para nenhuma seção curta ficar sem a vez dela). O toque no índice marca o
  * item na hora e vale até a próxima rolagem manual (roda do mouse, toque arrastado, tecla de rolar ou a barra de rolagem): a
  * rolagem que o próprio toque provoca não tira a marca. Fora da web, fica no item tocado. `ids` são os ids no DOM dos
  * títulos; lista vazia desliga. Usado também pelo "Nesta página" da Ajuda (`ajuda/useTopicoVisivel`).
@@ -34,8 +35,8 @@ export function useSecaoVisivel(ids: readonly string[]) {
     const ler = () => {
       quadro = 0;
       const topos = lista.map((id) => document.getElementById(id)?.getBoundingClientRect().top ?? Number.POSITIVE_INFINITY);
-      const onde = el.scrollTop <= 0 ? 'topo' : el.scrollTop + el.clientHeight >= el.scrollHeight - 2 ? 'fim' : 'meio';
-      setAtual(secaoAtiva(topos, window.innerHeight, onde, clicado.current));
+      const rolagemDaPagina = { rolado: el.scrollTop, falta: el.scrollHeight - el.clientHeight - el.scrollTop };
+      setAtual(secaoAtiva(topos, window.innerHeight, rolagemDaPagina, clicado.current));
     };
     const aoRolar = () => { if (!quadro) quadro = requestAnimationFrame(ler); };
     const aMao = () => {

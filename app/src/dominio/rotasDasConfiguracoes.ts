@@ -15,6 +15,7 @@ export const ROTA_INTEIRA_DO_ITEM = {
   'minha-conta': '/treinador/minha-conta',
   // Google Agenda (23/12): a rota inteira é também o retorno da autorização do Google (`?code=&state=`).
   'google-agenda': '/treinador/google-agenda',
+  'reserva-online': '/treinador/reserva-online',
   marca: '/treinador/marca',
   // Contato e Padrões do acompanhamento (27/11) são telas só de Configurações, sem rota inteira: o caminho aqui é a da Marca,
   // de quem herdam a guarda (gravam o mesmo `PUT /consultoria/marca`) e o "Saiba mais"; no celular abrem no próprio endereço.

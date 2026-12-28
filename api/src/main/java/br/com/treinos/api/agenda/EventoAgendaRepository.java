@@ -19,6 +19,8 @@ public interface EventoAgendaRepository extends JpaRepository<EventoAgenda, UUID
 
     long countByDonoId(UUID donoId);
 
+    List<EventoAgenda> findByDonoIdAndTitulo(UUID donoId, String titulo);
+
     long countByDonoIdAndAgendaId(UUID donoId, UUID agendaId);
 
     /**

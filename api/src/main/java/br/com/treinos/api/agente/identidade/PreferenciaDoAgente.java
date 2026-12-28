@@ -2,6 +2,8 @@ package br.com.treinos.api.agente.identidade;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -29,6 +31,10 @@ public class PreferenciaDoAgente {
     private String texto;
     @Column(name = "texto_normalizado", nullable = false, length = 240)
     private String textoNormalizado;
+    /** Nula = gravada sem seção: vale o grupo da categoria. */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 16)
+    private Secao secao;
     @Column(name = "criado_por", updatable = false)
     private UUID criadoPor;
     @Column(name = "criado_em", nullable = false, updatable = false)
@@ -39,7 +45,8 @@ public class PreferenciaDoAgente {
     protected PreferenciaDoAgente() {
     }
 
-    PreferenciaDoAgente(String categoria, String texto, String textoNormalizado, UUID criadoPor, Instant agora) {
+    PreferenciaDoAgente(String categoria, Secao secao, String texto, String textoNormalizado, UUID criadoPor, Instant agora) {
+        this.secao = secao;
         this.categoria = categoria;
         this.texto = texto;
         this.textoNormalizado = textoNormalizado;
@@ -47,7 +54,9 @@ public class PreferenciaDoAgente {
         this.criadoEm = agora;
     }
 
-    void alterar(String categoria, String texto, String textoNormalizado) {
+    /** Seção nula mantém a que está. */
+    void alterar(String categoria, Secao secao, String texto, String textoNormalizado) {
+        if (secao != null) this.secao = secao;
         this.categoria = categoria;
         this.texto = texto;
         this.textoNormalizado = textoNormalizado;
@@ -67,6 +76,16 @@ public class PreferenciaDoAgente {
 
     public String getTextoNormalizado() {
         return textoNormalizado;
+    }
+
+    /** A seção em que aparece: a gravada ou a da categoria. */
+    public Secao secaoEfetiva() {
+        return secao != null ? secao : Secao.daCategoria(categoria);
+    }
+
+    /** Como vai ao modelo: o título da seção ou, sem ela, a categoria. */
+    String rotulo() {
+        return secao != null ? secao.titulo() : categoria;
     }
 
     public Instant getCriadoEm() {

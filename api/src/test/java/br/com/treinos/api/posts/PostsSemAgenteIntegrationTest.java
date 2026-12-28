@@ -2,6 +2,7 @@ package br.com.treinos.api.posts;
 
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
+import br.com.treinos.api.agente.ProvedorDoAgenteDeTeste;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -13,6 +14,8 @@ import tools.jackson.databind.json.JsonMapper;
 import java.util.List;
 import java.util.Map;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 /** Com o assistente desligado o editor funciona inteiro; só a escrita com IA responde 503. */
 @AutoConfigureMockMvc
 @TestPropertySource(properties = "treinos.agente.habilitado=false")
@@ -20,6 +23,15 @@ class PostsSemAgenteIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired private MockMvc mvc;
     @Autowired private JsonMapper json;
+    @Autowired private TemasDoDia temas;
+
+    @Test
+    void temasDeHojeNaoChamamOProvedor() {
+        ProvedorDoAgenteDeTeste.limpar();
+        temas.rodar();
+        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS).isEmpty();
+        assertThat(temas.deHoje().temas()).isEmpty();
+    }
 
     @Test
     void editorFuncionaSemIa() throws Exception {

@@ -325,6 +325,7 @@ public class AlunoService {
             aluno.alterarCpf(dados.cpf());
             aluno.alterarEndereco(dados.endereco());
             if (r.metaDoPeso() != null) aluno.alterarMetaDoPeso(r.metaDoPeso().paraMeta());
+            if (dados.metaDoPesoKg() != null) aluno.alterarMetaDoPesoKg(dados.metaDoPesoKg());
         }
         var auth=org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
         UUID responsavel=usuarios.responsavelDosNovos(br.com.treinos.api.tenant.TenantContext.get(),
@@ -403,8 +404,12 @@ public class AlunoService {
             aluno.alterarCpf(dados.cpf());
             aluno.alterarEndereco(dados.endereco());
             // Como o sexo: ausente/nulo não mexe; PADRAO_DA_CONSULTORIA grava nulo. Auditoria sem o valor (sensível).
-            if (r.metaDoPeso() != null && r.metaDoPeso().paraMeta() != aluno.getMetaDoPeso()) {
-                aluno.alterarMetaDoPeso(r.metaDoPeso().paraMeta());
+            boolean mudouDirecao = r.metaDoPeso() != null && r.metaDoPeso().paraMeta() != aluno.getMetaDoPeso();
+            if (mudouDirecao) aluno.alterarMetaDoPeso(r.metaDoPeso().paraMeta());
+            // Em kg: ausente/nulo não mexe; em branco apaga (dados.metaDoPesoKg() fica nulo).
+            boolean mudouKg = r.metaDoPesoKg() != null && !java.util.Objects.equals(dados.metaDoPesoKg(), aluno.getMetaDoPesoKg());
+            if (mudouKg) aluno.alterarMetaDoPesoKg(dados.metaDoPesoKg());
+            if (mudouDirecao || mudouKg) {
                 auditoria.registrarEvento("ALUNO_META_DO_PESO_ALTERADA", "ALUNO", aluno.getId(), "Alterou a meta do peso do aluno.");
             }
         }
@@ -452,6 +457,7 @@ public class AlunoService {
         m.put("Objetivo", a.getObjetivo());
         m.put("Observações", a.getObservacoes());
         m.put("Meta do peso", a.getMetaDoPeso());
+        m.put("Meta de peso em kg", a.getMetaDoPesoKg());
         m.put("Responsável", a.getResponsavelId());
         m.put("Prazo da atualização", a.getDiasAtualizacao());
         m.put("Instagram", a.getInstagram());
@@ -463,12 +469,24 @@ public class AlunoService {
         return m;
     }
 
+    /** "Não usar IA com os dados de saúde deste aluno": repetir o mesmo valor não muda nada nem audita de novo. */
+    @Transactional
+    public AlunoDetalhe naoUsarIaNaSaude(UUID id, boolean naoUsar) {
+        Aluno aluno = buscar(id);
+        exigirNaoAnonimizado(aluno);
+        if (aluno.isSemIaNaSaude() != naoUsar) {
+            aluno.naoUsarIaNaSaude(naoUsar);
+            auditoria.registrarEvento("ALUNO_IA_NA_SAUDE_ALTERADA", "ALUNO", id,
+                    naoUsar ? "Marcou para não usar IA com os dados de saúde do aluno." : "Voltou a permitir IA com os dados de saúde do aluno.");
+        }
+        return detalheDe(alunos.saveAndFlush(aluno));
+    }
+
     /**
      * Ativar/inativar (decisão do treinador; "sem registro" nunca inativa ninguém). Inativar derruba as sessões do
      * aluno na hora (versão das credenciais nova, refresh apagados) e bloqueia o login até reativar.
      */
     @Transactional
-    @br.com.treinos.api.auditoria.Auditar(acao="ALUNO_SITUACAO",entidade="ALUNO",resumo="Alterou a situação do aluno.")
     public AlunoDetalhe alterarSituacao(UUID id, boolean ativo) {
         travarConsultoria(); // antes de travar o aluno: a ordem da agenda (D18) e a da vaga do plano
         Aluno aluno = alunos.buscarParaAlterar(id).orElseThrow(AlunoService::naoEncontrado);
@@ -482,8 +500,21 @@ public class AlunoService {
         if (!ativo && aluno.isAtivo() && temContratoFechadoVigente(aluno)) { // inativo segue idempotente; antes de qualquer efeito
             throw new ConflictException(MENSAGEM_CONTRATO_FECHADO_VIGENTE, CODIGO_CONTRATO_FECHADO_VIGENTE);
         }
+        boolean mudou = aluno.isAtivo() != ativo;
         aplicarSituacao(aluno, ativo);
+        if (mudou) { // repetir a mesma situação não é evento: o relatório do aluno lê estes como entrada e saída
+            auditarSituacao(aluno);
+        }
         return detalheDe(alunos.saveAndFlush(aluno));
+    }
+
+    /** Os dois resumos de {@code ALUNO_SITUACAO}: o relatório do aluno lê o sentido por eles. Até 24/12/2026 o evento não dizia. */
+    public static final String RESUMO_INATIVOU = "Inativou o aluno.";
+    public static final String RESUMO_REATIVOU = "Reativou o aluno.";
+
+    /** Depois de {@link #aplicarSituacao}, só para quem mudou de situação. */
+    void auditarSituacao(Aluno aluno) {
+        auditoria.registrarEvento("ALUNO_SITUACAO", "ALUNO", aluno.getId(), aluno.isAtivo() ? RESUMO_REATIVOU : RESUMO_INATIVOU);
     }
 
     static final String CODIGO_CONTRATO_FECHADO_VIGENTE = "CONTRATO_FECHADO_VIGENTE";
@@ -540,8 +571,7 @@ public class AlunoService {
 
     /**
      * A situação pela Importação: as mesmas consequências da rota ({@link #alterarSituacao}) e o mesmo evento
-     * {@code ALUNO_SITUACAO}, só que sem {@code @Auditar}, porque a confirmação já é uma transação que grava um único
-     * {@code IMPORTACAO_CONCLUIDA}. A vaga do plano NÃO é conferida aqui: o gravador já a reservou antes (conferir de novo
+     * {@code ALUNO_SITUACAO}. A vaga do plano NÃO é conferida aqui: o gravador já a reservou antes (conferir de novo
      * contaria duas vezes). Só para aluno que já existe e cuja situação de fato muda.
      */
     public void aplicarSituacaoDaImportacao(Aluno aluno, boolean ativo) {
@@ -549,7 +579,7 @@ public class AlunoService {
             exigirNaoAnonimizado(aluno);
         }
         aplicarSituacao(aluno, ativo);
-        auditoria.registrarEvento("ALUNO_SITUACAO", "ALUNO", aluno.getId(), "Alterou a situação do aluno.");
+        auditarSituacao(aluno);
     }
 
     /** Nulo apaga. Valor fora do enum é 422 no campo, sem repetir o valor. */
@@ -612,7 +642,7 @@ public class AlunoService {
      * (e conferidos) com {@code ALUNO_SENSIVEL_ALTERAR}.
      */
     record Dados(String telefone, String cpf, Endereco endereco, LocalDate dataNascimento, String instagram, String tiktok,
-                 String youtube, String facebook, String linkedin, String telegram) {
+                 String youtube, String facebook, String linkedin, String telegram, java.math.BigDecimal metaDoPesoKg) {
         static Dados de(AlunoRequest r, boolean sensivel) {
             var erros = new ArrayList<ApiError.FieldError>();
             LocalDate nascimento = dataNascimento(erros, r.dataNascimento());
@@ -625,10 +655,22 @@ public class AlunoService {
             String facebook = link(erros, "facebook", RedesSociais.Rede.FACEBOOK, r.facebook());
             String linkedin = link(erros, "linkedin", RedesSociais.Rede.LINKEDIN, r.linkedin());
             String telegram = link(erros, "telegram", RedesSociais.Rede.TELEGRAM, r.telegram());
+            java.math.BigDecimal metaKg = sensivel ? metaDoPesoKg(erros, r.metaDoPesoKg()) : null;
             if (!erros.isEmpty()) {
                 throw new ValidacaoException("Confira os dados do aluno.", "ALUNO_INVALIDO", erros);
             }
-            return new Dados(telefone, cpf, endereco, nascimento, instagram, tiktok, youtube, facebook, linkedin, telegram);
+            return new Dados(telefone, cpf, endereco, nascimento, instagram, tiktok, youtube, facebook, linkedin, telegram, metaKg);
+        }
+
+        /** Em branco ou nulo = sem meta. Escala 2, como a coluna; a mesma faixa do peso registrado. O erro não repete o valor. */
+        private static java.math.BigDecimal metaDoPesoKg(List<ApiError.FieldError> erros, String texto) {
+            if (texto == null || texto.isBlank()) return null;
+            if (texto.strip().matches("\\d{1,3}(\\.\\d{1,2})?")) {
+                var kg = new java.math.BigDecimal(texto.strip()).setScale(2);
+                if (kg.signum() > 0 && kg.compareTo(java.math.BigDecimal.valueOf(500)) < 0) return kg;
+            }
+            erros.add(new ApiError.FieldError("metaDoPesoKg", "Informe um peso maior que 0 e menor que 500 kg, com até duas casas."));
+            return null;
         }
 
         /** Em branco ou nulo = sem data. Texto fora de {@code AAAA-MM-DD} ou fora da faixa de registro vira erro no campo, sem o valor. */

@@ -5,6 +5,7 @@
  * mostra a foto inteira; o zoom é relativo a `s0`, na faixa `[sInt/s0, 3]`; a janela visível na foto girada mede
  * `qw/s × qh/s` (com `s = s0·zoom`) e o centro dela é a fração `centroX`, `centroY` da foto girada, preso para a janela
  * ficar dentro da foto no eixo em que cabe e fixo em 0,5 no eixo em que ela é maior que a foto (faixas pretas).
+ * Modo `cobrir` (comparação): o zoom mínimo é 1, então nunca há faixa.
  */
 
 export type Rotacao = 0 | 90 | 180 | 270;
@@ -33,6 +34,8 @@ export interface Geometria {
   quadro: Tamanho;
   /** Outros quadros em que a mesma foto sai (os três formatos: os que não estão na prévia); o ajuste vale em todos. */
   outrosQuadros?: readonly Tamanho[];
+  /** Zoom mínimo 1: a foto sempre cobre o quadro (comparação). Desligado, vai até a foto inteira. */
+  cobrir?: boolean;
 }
 
 /** Ponto no quadro em fração da largura e da altura (0 a 1). */
@@ -96,7 +99,7 @@ function normalizarRotacao(r: number): Rotacao {
 }
 
 export function limitarAjuste(e: Enquadramento, g: Geometria): Enquadramento {
-  return limitarEmTodos(e, g.foto, [g.quadro, ...(g.outrosQuadros ?? [])]);
+  return limitarEmTodos(e, g.foto, [g.quadro, ...(g.outrosQuadros ?? [])], g.cobrir);
 }
 
 /**
@@ -104,10 +107,10 @@ export function limitarAjuste(e: Enquadramento, g: Geometria): Enquadramento {
  * o zoom mínimo é o maior dos mínimos e o centro tem de valer em todos. Os intervalos do centro contêm 0,5, então prender
  * um depois do outro dá a interseção.
  */
-export function limitarEmTodos(e: Enquadramento, foto: Tamanho, quadros: readonly Tamanho[]): Enquadramento {
+export function limitarEmTodos(e: Enquadramento, foto: Tamanho, quadros: readonly Tamanho[], cobrir = false): Enquadramento {
   const rotacao = normalizarRotacao(e.rotacao);
   if (foto.largura <= 0 || foto.altura <= 0 || quadros.length === 0) return { ...e, rotacao };
-  const minimo = Math.max(...quadros.map((q) => limitesDoZoom(foto.largura, foto.altura, rotacao, q.largura, q.altura).minimo));
+  const minimo = zoomMinimo(foto, rotacao, quadros, cobrir);
   const zoom = entre(Number.isFinite(e.zoom) ? e.zoom : 1, minimo, ZOOM_MAXIMO);
   let centroX = Number.isFinite(e.centroX) ? e.centroX : 0.5;
   let centroY = Number.isFinite(e.centroY) ? e.centroY : 0.5;
@@ -190,8 +193,8 @@ export function zoomPorPasso(e: Enquadramento, g: Geometria, direcao: -1 | 1): E
 }
 
 /** Zoom mínimo que vale em todos os quadros: o do quadro mais exigente (a foto inteira cabe nele). */
-export function zoomMinimo(foto: Tamanho, rotacao: Rotacao, quadros: readonly Tamanho[]): number {
-  if (foto.largura <= 0 || foto.altura <= 0 || quadros.length === 0) return 1;
+export function zoomMinimo(foto: Tamanho, rotacao: Rotacao, quadros: readonly Tamanho[], cobrir = false): number {
+  if (cobrir || foto.largura <= 0 || foto.altura <= 0 || quadros.length === 0) return 1;
   return Math.max(...quadros.map((q) => limitesDoZoom(foto.largura, foto.altura, rotacao, q.largura, q.altura).minimo));
 }
 
@@ -217,6 +220,7 @@ export function ajustesDoPedido(
   ajustes: Readonly<Record<string, Enquadramento>>,
   fotos: readonly { fotoId: string; quadros: readonly Tamanho[] }[],
   tamanhos: Readonly<Record<string, Tamanho>>,
+  cobrir = false,
 ): AjusteDaFoto[] {
   const vistos = new Set<string>();
   const saida: AjusteDaFoto[] = [];
@@ -225,7 +229,7 @@ export function ajustesDoPedido(
     if (!ajuste || vistos.has(fotoId)) continue;
     vistos.add(fotoId);
     const tamanho = tamanhos[fotoId];
-    const preso = tamanho ? limitarEmTodos(ajuste, tamanho, quadros) : ajuste;
+    const preso = tamanho ? limitarEmTodos(ajuste, tamanho, quadros, cobrir) : cobrir ? { ...ajuste, zoom: Math.max(1, ajuste.zoom) } : ajuste;
     if (!ehPadrao(preso)) saida.push({ fotoId, ...preso });
   }
   return saida;

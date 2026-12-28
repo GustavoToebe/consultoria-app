@@ -77,8 +77,8 @@ describe('textos', () => {
     expect(percentualParaTela(2990)).toBe('2,99%');
     expect(percentualParaTela(2995)).toBe('2,995%');
     expect(percentualParaTela(3000)).toBe('3%');
-    expect(taxaParaTela(TAXAS[2])).toBe('R$ 0,49 + 2,99%');
-    expect(taxaParaTela(TAXAS[0])).toBe('R$ 1,99');
+    expect(taxaParaTela(TAXAS[2])).toBe('R$\u00a00,49 + 2,99%');
+    expect(taxaParaTela(TAXAS[0])).toBe('R$\u00a01,99');
     expect(taxaParaTela(t('X', 0, 0))).toBe('Sem taxa');
     expect(taxaParaTela(null)).toBe('—');
     expect(prazoParaTela(null)).toBe('—');

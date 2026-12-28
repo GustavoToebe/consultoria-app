@@ -1,8 +1,10 @@
 package br.com.treinos.api.avaliacoes;
 
-import br.com.treinos.api.avaliacoes.AvaliacaoFisicaDtos.Medidas;
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -10,13 +12,12 @@ import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import org.hibernate.annotations.TenantId;
 
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
 /**
- * Avaliação física do aluno numa data: só circunferências em cm e uma observação. Dado sensível (LGPD): nunca em log,
+ * Avaliação física do aluno numa data: só perímetros e uma observação. Dado sensível (LGPD): nunca em log,
  * auditoria com valor ou mensagem de erro; nenhum {@code toString} com as medidas.
  */
 @Entity
@@ -37,26 +38,19 @@ public class AvaliacaoFisica {
     @Column(nullable = false)
     private LocalDate data;
 
-    @Column(name = "braco_direito_cm")
-    private BigDecimal bracoDireito;
-    @Column(name = "braco_esquerdo_cm")
-    private BigDecimal bracoEsquerdo;
-    @Column(name = "peitoral_cm")
-    private BigDecimal peitoral;
-    @Column(name = "cintura_cm")
-    private BigDecimal cintura;
-    @Column(name = "abdomen_cm")
-    private BigDecimal abdomen;
-    @Column(name = "quadril_cm")
-    private BigDecimal quadril;
-    @Column(name = "coxa_direita_cm")
-    private BigDecimal coxaDireita;
-    @Column(name = "coxa_esquerda_cm")
-    private BigDecimal coxaEsquerda;
-    @Column(name = "panturrilha_direita_cm")
-    private BigDecimal panturrilhaDireita;
-    @Column(name = "panturrilha_esquerda_cm")
-    private BigDecimal panturrilhaEsquerda;
+    @Embedded
+    private Medidas medidas;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 3)
+    private Unidade unidade = Unidade.CM;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, updatable = false, length = 12)
+    private Origem origem = Origem.PROFISSIONAL;
+
+    @Column(name = "responsavel_id")
+    private UUID responsavelId;
 
     private String observacao;
 
@@ -78,34 +72,40 @@ public class AvaliacaoFisica {
     protected AvaliacaoFisica() {
     }
 
-    AvaliacaoFisica(UUID alunoId, UUID criadoPor) {
+    AvaliacaoFisica(UUID alunoId, Origem origem, UUID criadoPor) {
         this.alunoId = alunoId;
+        this.origem = origem;
         this.criadoPor = criadoPor;
         // Preenchido aqui (e não só pelo default do banco) para a resposta do POST já levar a data de criação.
         this.criadoEm = Instant.now();
     }
 
     /** Valores já conferidos por {@link ValidacaoDaAvaliacao}. */
-    void preencher(LocalDate data, Medidas m, String observacao, UUID usuarioId) {
+    void preencher(LocalDate data, Medidas medidas, Unidade unidade, UUID responsavelId, String observacao, UUID usuarioId) {
         this.data = data;
-        this.bracoDireito = m.bracoDireito();
-        this.bracoEsquerdo = m.bracoEsquerdo();
-        this.peitoral = m.peitoral();
-        this.cintura = m.cintura();
-        this.abdomen = m.abdomen();
-        this.quadril = m.quadril();
-        this.coxaDireita = m.coxaDireita();
-        this.coxaEsquerda = m.coxaEsquerda();
-        this.panturrilhaDireita = m.panturrilhaDireita();
-        this.panturrilhaEsquerda = m.panturrilhaEsquerda();
+        this.medidas = medidas;
+        this.unidade = unidade;
+        this.responsavelId = responsavelId;
         this.observacao = observacao;
         this.alteradoPor = usuarioId;
         this.alteradoEm = Instant.now();
     }
 
+    /** Sem nenhuma medida (avaliação só de fotos) o Hibernate devolve nulo. */
     Medidas medidas() {
-        return new Medidas(bracoDireito, bracoEsquerdo, peitoral, cintura, abdomen, quadril, coxaDireita, coxaEsquerda,
-                panturrilhaDireita, panturrilhaEsquerda);
+        return medidas == null ? Medidas.VAZIAS : medidas;
+    }
+
+    public Unidade getUnidade() {
+        return unidade;
+    }
+
+    public Origem getOrigem() {
+        return origem;
+    }
+
+    public UUID getResponsavelId() {
+        return responsavelId;
     }
 
     public UUID getId() {
