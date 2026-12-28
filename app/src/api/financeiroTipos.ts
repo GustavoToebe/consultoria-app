@@ -77,6 +77,12 @@ export interface PlanoResponse {
   mostrarNaInscricao?: boolean;
 }
 
+/** `GET /financeiro/planos/alunos-ativos`: plano sem nenhum aluno ativo fica fora da lista. */
+export interface AlunosAtivosDoPlano {
+  planoId: string;
+  alunosAtivos: number;
+}
+
 export interface VersaoRequest {
   versao: number;
 }

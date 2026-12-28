@@ -40,6 +40,7 @@ import type {
   PreviaDoDesconto,
   PaginaLancamentos,
   CobrancaResponse,
+  AlunosAtivosDoPlano,
   PlanoRequest,
   PlanoResponse,
   RecebimentoOnline,
@@ -3059,6 +3060,9 @@ export const listarPlanosComerciais = (arquivados = false) =>
   requisicao<PlanoResponse[]>(
     `/financeiro/planos${consultaFinanceiro({ arquivados })}`,
   );
+/** Quantos alunos ativos há em cada plano; o plano sem ninguém não vem. Pede também `ALUNO_LER`. */
+export const listarAlunosAtivosPorPlano = () =>
+  requisicao<AlunosAtivosDoPlano[]>("/financeiro/planos/alunos-ativos");
 export const criarPlanoComercial = (corpo: PlanoRequest) =>
   requisicao<PlanoResponse>("/financeiro/planos", { metodo: "POST", corpo });
 export const alterarPlanoComercial = (id: string, corpo: PlanoRequest) =>

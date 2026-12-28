@@ -132,6 +132,17 @@ describe('GraficoLinha', () => {
     expect(obterDica(raiz)).toBeNull();
   });
 
+  it('dia com nota: anel fora do ponto, nome acessível e legenda; sem nota, nada disso', () => {
+    const { Circle } = require('react-native-svg') as typeof import('react-native-svg');
+    const aneis = (raiz: import('react-test-renderer').ReactTestRenderer) => raiz.root.findAllByType(Circle).filter((c) => c.props.fill === 'none');
+    expect(aneis(montar())).toHaveLength(0);
+    const raiz = montar(PONTOS_DE_TESTE.map((p, i) => ({ ...p, comNota: i === 1 })));
+    // O do ponto e o da legenda.
+    expect(aneis(raiz)).toHaveLength(2);
+    expect(obterBotoes(raiz).map((b) => b.props.accessibilityLabel)).toEqual(['10/10: 80,5 kg', '15/10: 95 kg, com nota', '20/10: 78,2 kg']);
+    expect(JSON.stringify(raiz.toJSON())).toContain('Dia com nota');
+  });
+
   it('mede largura via onLayout quando não há largura inicial', () => {
     let raiz!: import('react-test-renderer').ReactTestRenderer;
     Renderer.act(() => {

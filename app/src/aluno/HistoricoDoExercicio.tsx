@@ -5,15 +5,16 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { progressoAluno } from '../api/rotas';
 import type { AnteriorDoExercicio, ExercicioPlano, UltimaCarga } from '../api/tipos';
 import { exercicioEhDeMaquina, foiEmPlacas, textoDoPesoDaPlaca, textoDoRegistro } from '../dominio/cargaEmPlacas';
-import { dataCurta, dataParaTela, SEM_DADO } from '../dominio/formatos';
+import { dataParaTela, SEM_DADO } from '../dominio/formatos';
 import { gruposDeRecordes, linhasDosRecordes } from '../dominio/historicoDoExercicio';
 import { avisoDoGrafico, linhasDaTabela, pontosDoGrafico, progressoDaPosicao, resumoDoProgresso, textoDoResumo } from '../dominio/progresso';
 import { anteriorDaSerie, textoDoAnterior } from '../dominio/seriesAnteriores';
 import { montagensDoAparelho } from '../dominio/aparelho';
-import { kgParaTela, lerCargaExtra, textoDaCarga, textoDaCargaExtra } from '../dominio/unidadeDeCarga';
+import { lerCargaExtra, textoDaCarga, textoDaCargaExtra } from '../dominio/unidadeDeCarga';
 
 import { useEmPrevia } from '../ui/emPrevia';
 import { BotaoNaPrevia } from './BotaoNaPrevia';
+import { GraficoDoProgresso, NotaDaData, useNotasDoProgresso } from './notasNoProgresso';
 import { useAluno } from '../offline/AlunoProvider';
 import { useSessao } from '../sessao/SessaoProvider';
 import { useTema } from '../tema/TemaProvider';
@@ -24,7 +25,6 @@ import { Esqueleto } from '../ui/Esqueleto';
 import { MensagemErro } from '../ui/Estados';
 import { textoDoErro } from '../ui/erros';
 import { Folha } from '../ui/Folha';
-import { GraficoLinha } from '../ui/GraficoLinha';
 import { IconeBotao } from '../ui/IconeBotao';
 import { larguraDaData } from '../ui/larguraDaData';
 import { Texto } from '../ui/Texto';
@@ -181,6 +181,7 @@ function PorData({ exercicioId, nome }: { exercicioId: string; nome: string }) {
   const unidade = useUnidadeDeCarga();
   const colData = { width: larguraDaData(fatorTexto), flexShrink: 0 } as const;
   const { dados, erro, carregando, recarregar } = useCarregar(`historico:${exercicioId}`, () => progressoAluno(exercicioId));
+  const notas = useNotasDoProgresso()(exercicioId);
   const [todas, setTodas] = useState(false);
   const [posicao, setPosicao] = useState<string | null>(null);
   if (erro) return <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} />;
@@ -196,12 +197,7 @@ function PorData({ exercicioId, nome }: { exercicioId: string; nome: string }) {
       {daPosicao.opcoes.length ? <ChipsDeUmaOpcao rotulo="Posição do seletor" opcoes={daPosicao.opcoes} valor={daPosicao.valor} aoMudar={setPosicao} /> : null}
       <Texto variante="suave" numerico>{resumo ?? 'Sem registros com carga.'}</Texto>
       {preferencias.graficos && pontos.length >= 2 ? (
-        <GraficoLinha
-          pontos={pontos.map((x) => ({ rotulo: dataCurta(x.data), valor: kgParaTela(x.carga, unidade) ?? x.carga, data: x.data }))}
-          unidade={unidade}
-          descricao={`Maior carga de trabalho de ${nome} por data`}
-          semUltimo
-        />
+        <GraficoDoProgresso nome={nome} pontos={pontos} unidade={unidade} notas={notas} />
       ) : null}
       {aviso ? <Texto variante="pequeno">{aviso}</Texto> : null}
       <View style={[estilos.tabela, { borderColor: cores.borda, backgroundColor: cores.superficie }]}>
@@ -211,12 +207,15 @@ function PorData({ exercicioId, nome }: { exercicioId: string; nome: string }) {
           <Texto variante="secao" style={estilos.colNumero}>Reps</Texto>
         </View>
         {linhasDaTabela(daPosicao.pontos, todas ? null : DATAS_RECENTES).map((x) => (
-          <View key={x.data} style={[estilos.linha, estilos.linhaDeDados, { borderColor: cores.borda }]}>
-            <Texto numerico style={[colData, estilos.forte]}>{dataParaTela(x.data)}</Texto>
-            <Texto numerico style={[estilos.colNumero, estilos.forte]}>
-              {x.maiorCargaTrabalho === null ? SEM_DADO : textoDaCarga(x.maiorCargaTrabalho, unidade)}
-            </Texto>
-            <Texto numerico style={estilos.colNumero}>{x.repeticoes ?? SEM_DADO}</Texto>
+          <View key={x.data} style={[estilos.linhaDeDados, { borderColor: cores.borda }]}>
+            <View style={estilos.linha}>
+              <Texto numerico style={[colData, estilos.forte]}>{dataParaTela(x.data)}</Texto>
+              <Texto numerico style={[estilos.colNumero, estilos.forte]}>
+                {x.maiorCargaTrabalho === null ? SEM_DADO : textoDaCarga(x.maiorCargaTrabalho, unidade)}
+              </Texto>
+              <Texto numerico style={estilos.colNumero}>{x.repeticoes ?? SEM_DADO}</Texto>
+            </View>
+            <NotaDaData texto={notas.get(x.data)} />
           </View>
         ))}
       </View>
