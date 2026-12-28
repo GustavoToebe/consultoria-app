@@ -39,7 +39,7 @@ public class LogoRepositorio {
         this.jdbc = jdbc;
     }
 
-    /** {@code escura}: a segunda logo, para fundo escuro (V370). As duas dividem {@code logo_versao}, que só serve ao cache. */
+    /** {@code escura}: a segunda logo, para fundo escuro (V297). As duas dividem {@code logo_versao}, que só serve ao cache. */
     public void gravar(UUID consultoriaId, byte[] bytes, String tipo, boolean escura) {
         String coluna = coluna(escura);
         jdbc.update("update consultoria set " + coluna + " = ?, " + coluna + "_tipo = ?, logo_versao = logo_versao + 1 where id = ?",

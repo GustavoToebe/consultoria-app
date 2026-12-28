@@ -7,7 +7,7 @@ import java.time.LocalDate;
 import java.util.Optional;
 
 /**
- * SQL dos temas de hoje ({@code tema_do_dia}, V381, tabela global sem {@code @TenantId}: são os mesmos para todas as consultorias
+ * SQL dos temas de hoje ({@code tema_do_dia}, V299, tabela global sem {@code @TenantId}: são os mesmos para todas as consultorias
  * e não têm dado de ninguém). Liberada no {@code ArquiteturaTest}.
  */
 @Component
