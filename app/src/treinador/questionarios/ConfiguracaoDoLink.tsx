@@ -1,4 +1,3 @@
-import * as Clipboard from 'expo-clipboard';
 import { ChevronUp, Copy, Save, Settings } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -26,6 +25,7 @@ import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
+import { copiarTexto } from '../financeiro/comum';
 import type { CamposFixos } from './CamposFixosNaPrevia';
 
 const SEM_RESPONSAVEL = '';
@@ -118,7 +118,7 @@ export function ConfiguracaoDoLink({ id, link, editavel, rascunhoPendente }: {
 
   const copiar = () => {
     if (!c.link) return;
-    Clipboard.setStringAsync(c.link).then(() => avisar('Link copiado.', 'sucesso'), () => avisar('Não foi possível copiar. Selecione e copie à mão.', 'perigo'));
+    void copiarTexto(c.link).then((ok) => avisar(ok ? 'Link copiado.' : 'Não foi possível copiar. Selecione e copie à mão.', ok ? 'sucesso' : 'perigo'));
   };
 
   // Duas escritas, como a folha de Interessados: a configuração (se mudou) e os campos escondidos (se mudaram), cada uma

@@ -26,7 +26,7 @@ import { codigoApi, separarErros, textoDoErro } from '../../../ui/erros';
 import { Folha } from '../../../ui/Folha';
 import { IconeBotao } from '../../../ui/IconeBotao';
 import { Texto } from '../../../ui/Texto';
-import { ContadorDeCaracteres } from '../../dieta/ContadorDeCaracteres';
+import { ContadorDeCaracteres } from '../../../ui/ContadorDeCaracteres';
 import { escolherDocumentos } from '../../importacao/escolherDocumentos';
 import { formulario, type ArquivoEscolhido } from '../../importacao/formularioDaImportacao';
 import { QUEBRA } from './CartaoDaFonte';

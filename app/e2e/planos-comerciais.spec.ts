@@ -31,6 +31,11 @@ async function abrir(page: Page, estado: EstadoFinanceiro, largura = 1280, camin
   await fixarHoje(page);
   const api = await simularApi(page, {
     ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estado),
+    'POST /financeiro/planos/{id}/desarquivar': (p, route) => {
+      const alvo = estado.planos.find((x) => p.caminho.includes(x.id));
+      if (alvo) alvo.arquivado = false;
+      return json(route, alvo);
+    },
     'POST /financeiro/planos/{id}/arquivar': (p, route) => {
       const alvo = estado.planos.find((x) => p.caminho.includes(x.id));
       if (alvo) alvo.arquivado = true;
@@ -82,10 +87,19 @@ test.describe('lista', () => {
     const antigo = page.getByRole('button', { name: 'Abrir plano Antigo' });
     await expect(antigo.getByText('Arquivado', { exact: true })).toBeVisible();
     await expect.poll(async () => (await linhas(page).evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))).at(-1)).toBe('Abrir plano Antigo');
-    // O arquivado não tem ⋯ (não há como desarquivar) e abre só para ler.
-    await expect(page.getByRole('button', { name: 'Ações do plano Antigo' })).toHaveCount(0);
+    // O arquivado abre só para ler; o ⋯ dele só desarquiva.
     await antigo.click();
     await expect(page.getByRole('dialog', { name: 'Plano' }).getByText('Plano arquivado: não aceita novas contratações nem edição.')).toBeVisible();
+  });
+
+  test('desarquivar pelo ⋯ leva a versão e tira o chip', async ({ page }) => {
+    const { pedidos } = await abrir(page, estadoFinanceiro({ planos: structuredClone(PLANOS) }));
+    await page.getByRole('switch', { name: 'Mostrar arquivados' }).click();
+    await page.getByRole('button', { name: 'Ações do plano Antigo' }).click();
+    await page.getByRole('button', { name: /^Desarquivar/ }).click();
+    await expect(page.getByText('Plano desarquivado.')).toBeVisible();
+    expect(pedidos.find((p) => p.caminho.endsWith('/desarquivar'))?.corpo).toEqual({ versao: 3 });
+    await expect(page.getByRole('button', { name: 'Abrir plano Antigo' }).getByText('Arquivado', { exact: true })).toHaveCount(0);
   });
 
   test('arquivar pelo ⋯ pede confirmação, manda a versão e tira o plano da lista', async ({ page }) => {

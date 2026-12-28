@@ -12,7 +12,7 @@ import { Escolha } from '../../../ui/Escolha';
 import { MensagemErro } from '../../../ui/Estados';
 import { codigoApi, textoDoErro } from '../../../ui/erros';
 import { Folha } from '../../../ui/Folha';
-import { ContadorDeCaracteres } from '../../dieta/ContadorDeCaracteres';
+import { ContadorDeCaracteres } from '../../../ui/ContadorDeCaracteres';
 
 const ID_DO_CONTADOR = 'contador-do-combinado';
 const NO_CAMPO = new Set(['AGENTE_INVALIDO', 'AGENTE_PREFERENCIA_REPETIDA']);

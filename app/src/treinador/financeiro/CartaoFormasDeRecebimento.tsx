@@ -459,7 +459,7 @@ function Formulario({
                     {estado.chaveConfigurada && estado.tipoChave === estado.tipoChaveGravado ? (
                       <LinhaDeAcoes>
                         {/* O campo some ao tocar: o foco vai ao "Trocar a chave", que volta no lugar dele (senão cairia no início da página). */}
-                        <Botao rotulo="Manter a chave gravada" tipo="fantasma" style={estilos.fantasmaNaColuna}
+                        <Botao rotulo="Manter a chave gravada" tipo="secundario"
                           aoTocar={() => { setTrocando(false); mudar({ chave: '' }, 'chave'); requestAnimationFrame(() => refTrocar.current?.focus()); }} />
                       </LinhaDeAcoes>
                     ) : null}
@@ -534,8 +534,6 @@ const estilos = StyleSheet.create({
   // Valor e botão da chave são um grupo (8); até o grupo seguinte, o `secao` (12) mais a margem: o dobro (30/11, estava colado).
   chave: { gap: espaco(1) },
   grupoDaChave: { marginBottom: espaco(0.5) },
-  // O fantasma não tem contorno: sem o recuo do preenchimento, o texto dele começa na mesma borda dos rótulos dos campos.
-  fantasmaNaColuna: { marginLeft: -espaco(2) },
   resumo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1), paddingTop: espaco(1) },
   // `flexShrink`: sem ele (padrão 0 na web) a fila não cabe na linha e os selos vazam do cartão em vez de quebrar (390 px).
   selos: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(0.5), flexShrink: 1, minWidth: 0 },

@@ -1,18 +1,18 @@
 import { X } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Platform, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import type { EventoAuditoria } from '../../api/equipeTipos';
 import { detalheDoEvento } from '../../dominio/detalheDaAuditoria';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, LINHA_DA_FAIXA, RAIO } from '../../tema/tokens';
 import { CampoLeitura } from '../../ui/CampoLeitura';
-import { FOLGA_DO_BOTAO } from '../../ui/folgaDoBotao';
 import { Folha } from '../../ui/Folha';
 import { Vazio } from '../../ui/Estados';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { LinkTexto } from '../../ui/LinkTexto';
 import { Texto } from '../../ui/Texto';
+import { useAlturaDaColunaGrudada } from '../../ui/useAlturaDaColunaGrudada';
 import { ACOES_AUDITORIA } from '../equipe/acoesAuditoria';
 import { BolinhaDaCategoria, useCorDaCategoria } from './ListaDeEventos';
 
@@ -69,10 +69,9 @@ function ConteudoDoEvento({ evento }: { evento: EventoAuditoria }) {
  * painel acompanha a rolagem da página com a altura da área visível (`height`, não `maxHeight`: sem evento o texto fica no
  * meio e não sobra vazio embaixo dele); o corpo rola sozinho quando o detalhe não cabe.
  */
-// A altura desconta a folga do botão de voltar ao topo (`FOLGA_DO_BOTAO`, embaixo da rolagem): no fim da página o `sticky`
-// não passa do fim da linha, e um painel da altura da janela subia 36 px e cortava o título e o "Fechar".
-const grudado = (alturaDaJanela: number) =>
-  (Platform.OS === 'web' ? { position: 'sticky', top: espaco(2), height: alturaDaJanela - espaco(2) - FOLGA_DO_BOTAO } : {}) as unknown as ViewStyle;
+// A altura vem de `useAlturaDaColunaGrudada`, que desconta o recuo do fim da página (botão de voltar ao topo ou balão).
+const grudado = (altura: number) =>
+  (Platform.OS === 'web' ? { position: 'sticky', top: espaco(2), height: altura } : {}) as unknown as ViewStyle;
 
 /**
  * O detalhe num painel fixo à direita da tabela (a partir da faixa `larga`, 27/11), no molde do antigo painel da cobrança: região
@@ -82,10 +81,10 @@ const grudado = (alturaDaJanela: number) =>
  */
 export function PainelDoEvento({ evento, aoFechar }: { evento: EventoAuditoria | null; aoFechar: () => void }) {
   const { cores, bordas } = useTema();
-  const { height } = useWindowDimensions();
+  const altura = useAlturaDaColunaGrudada();
   return (
     <View role="region" aria-label={TITULO}
-      style={[estilos.painel, grudado(height), { backgroundColor: cores.superficie, borderColor: cores.divisor, borderWidth: bordas.bloco }]}>
+      style={[estilos.painel, grudado(altura), { backgroundColor: cores.superficie, borderColor: cores.divisor, borderWidth: bordas.bloco }]}>
       {evento ? <CorpoDoPainel key={evento.id} evento={evento} aoFechar={aoFechar} /> : (
         <View style={estilos.vazio}><Vazio texto="Escolha um evento para ver o detalhe." /></View>
       )}

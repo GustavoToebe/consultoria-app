@@ -19,7 +19,7 @@ import { espaco, LARGURA_LISTA, LARGURA_MENU_LATERAL, RAIO } from '../../../tema
 import { LinhaDeAcoes } from '../../../ui/LinhaDeAcoes';
 import { ICONE_DO_SELO } from '../../../treinador/iconesDosSelos';
 import { ResumoDaAtualizacao } from '../../../treinador/ResumoDaAtualizacao';
-import { ContadorDeCaracteres } from '../../../treinador/dieta/ContadorDeCaracteres';
+import { ContadorDeCaracteres } from '../../../ui/ContadorDeCaracteres';
 import { usePainelRecolhivel } from '../../../treinador/plano/PainelRecolhivel';
 import { blocosDaEvolucaoDaRevisao, EvolucaoDaRevisao } from '../../../treinador/revisao/EvolucaoDaRevisao';
 import { MudancasDaAtualizacao } from '../../../treinador/revisao/MudancasDaAtualizacao';

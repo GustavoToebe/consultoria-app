@@ -1,4 +1,3 @@
-import * as Clipboard from 'expo-clipboard';
 import { Copy, RefreshCw } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
@@ -25,7 +24,8 @@ import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import type { useCarregar } from '../../ui/useCarregar';
-import { InterruptorComMotivo } from './InterruptorComMotivo';
+import { InterruptorComMotivo } from '../../ui/InterruptorComMotivo';
+import { copiarOuFalhar } from '../../ui/copiarOuFalhar';
 
 /** O link que a tela mostra e copia: na web, o endereço de onde o app está aberto; no celular, o público do app. */
 const linkParaMostrar = (codigo: string) =>
@@ -107,7 +107,7 @@ function Configuracao({ pagina, podeAlterar, forma, aoGravar, aoConflito }: {
     gravar(() => novoLinkDaVitrine(versao), () => 'Novo link gerado. O anterior parou de funcionar.');
   };
   const copiar = (endereco: string) => {
-    Clipboard.setStringAsync(endereco).then(
+    copiarOuFalhar(endereco).then(
       () => avisar('Link copiado.', 'sucesso'),
       () => avisar('Não foi possível copiar. Selecione e copie à mão.', 'perigo'),
     );

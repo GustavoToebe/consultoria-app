@@ -243,8 +243,11 @@ export function descricaoDasCobrancas(f: FiltrosDeCobrancas, hoje: string, total
   const situacao = textoDasSituacoes(f.situacoes);
   const vencimento = temVencimento(f) ? `, vencimento ${textoDoVencimento(f, hoje)}`
     : f.mesVencimento ? `, mês de vencimento ${rotuloDoMesNumerico(f.mesVencimento)}` : '';
-  // Só vencidas: a mais antiga primeiro é a de mais dias de atraso (a API ordena pelo vencimento crescente).
-  const ordem = atalhoDasSituacoes(f.situacoes) === 'INADIMPLENTES' ? 'da mais atrasada para a menos atrasada' : 'por vencimento';
+  // A API ordena do vencimento mais antigo ao mais novo quando o filtro é só de abertas (a vencer e/ou vencidas) e, no resto
+  // (Pagas, Todas, misturas), ao contrário. Só vencidas: a mais antiga primeiro é a de mais dias de atraso.
+  const soAbertas = f.situacoes.length > 0 && f.situacoes.every((s) => s === 'A_VENCER' || s === 'VENCIDA');
+  const ordem = atalhoDasSituacoes(f.situacoes) === 'INADIMPLENTES' ? 'da mais atrasada para a menos atrasada'
+    : soAbertas ? 'do vencimento mais antigo ao mais novo' : 'do vencimento mais novo ao mais antigo';
   return `${situacao}${vencimento}: ${total} ${total === 1 ? 'cobrança' : 'cobranças'}, ${ordem}. Toque na linha para abrir.`;
 }
 

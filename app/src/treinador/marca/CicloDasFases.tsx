@@ -11,7 +11,7 @@ import { CampoQueCresce } from '../../ui/CampoQueCresce';
 import { Cartao } from '../../ui/Cartao';
 import { corDaFase } from '../../ui/FaixaDoCiclo';
 import { Texto } from '../../ui/Texto';
-import { ContadorDeCaracteres } from '../dieta/ContadorDeCaracteres';
+import { ContadorDeCaracteres } from '../../ui/ContadorDeCaracteres';
 
 /** Limite de cada texto (o mesmo que a tela sempre mandou). */
 const MAXIMO_DO_TEXTO = 1000;

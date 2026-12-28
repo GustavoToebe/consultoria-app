@@ -7,7 +7,7 @@ import { espaco } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { Campo, MensagemDeErro } from '../../ui/Campo';
 import { EscalaDeNota } from '../../ui/EscalaDeNota';
-import { ContadorDeCaracteres } from '../../treinador/dieta/ContadorDeCaracteres';
+import { ContadorDeCaracteres } from '../../ui/ContadorDeCaracteres';
 
 const ID_DO_CONTADOR = 'salvar-treino-contador';
 

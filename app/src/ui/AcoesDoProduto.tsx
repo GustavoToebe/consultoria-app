@@ -28,12 +28,9 @@ export function VerProduto({ link }: { link: string | null }) {
 export function CupomDoProduto({ uid, nome, cupom }: { uid: string; nome: string; cupom: string }) {
   const { avisar } = useAviso();
   const copiar = async () => {
-    try {
-      await Clipboard.setStringAsync(cupom);
-      avisar('Copiado.', 'sucesso');
-    } catch {
-      avisar('Selecione o texto e copie à mão.', 'neutro');
-    }
+    // Na web o `setStringAsync` não rejeita quando o navegador recusa: resolve `false`.
+    const ok = await Clipboard.setStringAsync(cupom).then((v) => v !== false, () => false);
+    avisar(ok ? 'Copiado.' : 'Selecione o texto e copie à mão.', ok ? 'sucesso' : 'neutro');
   };
   return (
     <View style={estilos.produto}>

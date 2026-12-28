@@ -652,9 +652,10 @@ export interface PlanoDoAluno {
   contratoFechado?: boolean;
   /** Link de pagamento próprio do plano (https), aberto fora do app, sem token; nulo = sem link. */
   linkDePagamento: string | null;
-  // A API ainda não manda a vigência no plano do aluno (só `GET /aluno/contratacao`, que o app não usa): hoje não chega.
+  /** Vigência: só com a contratação ativa e fora do mensal; senão nulos. */
   terminoVigencia?: string | null;
   diasRestantesVigencia?: number | null;
+  alertaRenovacao?: 'PROXIMO_VENCIMENTO' | 'EM_DIA' | null;
 }
 
 export interface CobrancaDoAluno {

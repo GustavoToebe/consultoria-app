@@ -6,7 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import { situacaoDaTrava } from '../../dominio/travaDoContrato';
 import { useAluno } from '../../offline/AlunoProvider';
 import { useSessao } from '../../sessao/SessaoProvider';
-import { espaco, LARGURA_TEXTO_CORRIDO } from '../../tema/tokens';
+import { espaco, LARGURA_TEXTO_CORRIDO, LARGURA_LEITURA_DO_ALUNO } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { ConfirmarSaida } from '../../ui/ConfirmarSaida';
 import { Esqueleto } from '../../ui/Esqueleto';
@@ -88,7 +88,7 @@ export function TelaDeContratoPendente() {
   };
 
   return (
-    <Tela largura={720}>
+    <Tela largura={LARGURA_LEITURA_DO_ALUNO}>
       <View style={estilos.cabecalho}>
         <Texto variante="titulo" nivel={1}>{textos.titulo}</Texto>
         <Texto variante="suave" style={estilos.texto}>{textos.texto}</Texto>

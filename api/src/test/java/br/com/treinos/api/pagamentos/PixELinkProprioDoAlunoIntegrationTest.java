@@ -77,6 +77,22 @@ class PixELinkProprioDoAlunoIntegrationTest extends AbstractIntegrationTest {
         return api.post("/financeiro/planos", admin, corpo, 200);
     }
 
+    @Test
+    void planoDoAlunoTrazAVigenciaSoForaDoMensal() throws Exception {
+        UUID mensal = api.criarAluno(admin, "Aluno Mensal " + UUID.randomUUID());
+        contratar(mensal, plano(null, 15_000));
+        JsonNode doMensal = api.get("/aluno/financeiro", api.convidarEEntrar(admin, mensal), 200).get("plano");
+        assertThat(nulo(doMensal.get("terminoVigencia"))).isTrue();
+
+        UUID trimestral = api.criarAluno(admin, "Aluno Trimestral " + UUID.randomUUID());
+        contratar(trimestral, api.post("/financeiro/planos", admin, Map.of("nome", "Plano " + UUID.randomUUID(),
+                "valorCentavos", 40_000, "periodicidade", "TRIMESTRAL"), 200));
+        JsonNode doTrimestral = api.get("/aluno/financeiro", api.convidarEEntrar(admin, trimestral), 200).get("plano");
+        assertThat(doTrimestral.get("terminoVigencia").asString()).isEqualTo(hoje.plusMonths(3).toString());
+        assertThat(doTrimestral.get("diasRestantesVigencia").asLong()).isPositive();
+        assertThat(doTrimestral.get("alertaRenovacao").asString()).isEqualTo("EM_DIA");
+    }
+
     private void contratar(UUID aluno, JsonNode plano) throws Exception {
         Map<String, Object> corpo = new LinkedHashMap<>();
         corpo.put("planoComercialId", plano.get("id").asString());

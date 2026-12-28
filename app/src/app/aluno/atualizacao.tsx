@@ -10,6 +10,7 @@ import { MensagemErro, Vazio } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { Tela } from '../../ui/Tela';
 import { useCarregar } from '../../ui/useCarregar';
+import { LARGURA_LEITURA_DO_ALUNO } from '../../tema/tokens';
 
 export default function AtualizacaoAluno() {
   const {id,atraso}=useLocalSearchParams<{id?:string;atraso?:string}>();
@@ -23,7 +24,7 @@ export default function AtualizacaoAluno() {
   const versao=resultado.dados?.questionarioVersaoId;
   const chave=pasta?`${pasta}:${resultado.dados?.versao}:${versao}`:null;
   const rascunho=useCarregar(chave,async c=>({chave:c,valor:await lerRascunhoDaOcorrencia(repositorio,atualizacao!)}));
-  return <Tela largura={720} rolar={false} bordas={['top']}>
+  return <Tela largura={LARGURA_LEITURA_DO_ALUNO} rolar={false} bordas={['top']}>
     <Cabecalho titulo={`Atualização${resultado.dados?.dataAtualizacao?` · ${dataParaTela(resultado.dados.dataAtualizacao)}`:''}`}
       voltar="/aluno" />
     {resultado.carregando || rascunho.carregando?<Esqueleto texto="Carregando atualização" />:null}

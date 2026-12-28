@@ -1,4 +1,3 @@
-import * as Clipboard from 'expo-clipboard';
 import { Copy, Pencil, Plus } from 'lucide-react-native';
 import { useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
@@ -17,6 +16,7 @@ import { MensagemErro, Vazio } from '../../ui/Estados';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Texto } from '../../ui/Texto';
+import { copiarOuFalhar } from '../../ui/copiarOuFalhar';
 
 /** O link que a tela copia: na web, o endereço de onde o app está aberto; no celular, o público do app. */
 const linkParaMostrar = (codigo: string) =>
@@ -37,7 +37,7 @@ export function CartaoDosLinks({ links, podeAlterar, semHorarios, recarregar }: 
   const ativos = links.filter((l) => !l.revogado);
 
   const copiar = (codigo: string) => {
-    Clipboard.setStringAsync(linkParaMostrar(codigo)).then(
+    copiarOuFalhar(linkParaMostrar(codigo)).then(
       () => avisar('Link copiado.', 'sucesso'),
       () => avisar('Não foi possível copiar. Selecione e copie à mão.', 'perigo'),
     );

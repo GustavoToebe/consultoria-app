@@ -210,13 +210,11 @@ function MontadorConteudo() {
   };
 
   const copiarJson = async () => {
-    const texto = paraJson(rascunho);
-    try {
-      await Clipboard.setStringAsync(texto);
-    } catch {
-      if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
-        await navigator.clipboard.writeText(texto);
-      }
+    // Na web o `setStringAsync` não rejeita quando o navegador recusa: resolve `false`. A folha fica aberta.
+    const ok = await Clipboard.setStringAsync(paraJson(rascunho)).then((v) => v !== false, () => false);
+    if (!ok) {
+      avisar('Não foi possível copiar. Use Baixar ou tente de novo.', 'perigo');
+      return;
     }
     setFolhaExportar(false);
     avisar('Copiado', 'sucesso');

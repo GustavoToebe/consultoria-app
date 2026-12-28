@@ -7,7 +7,7 @@ import { pesquisaPendente } from '../../api/satisfacao';
 import { useAluno } from '../../offline/AlunoProvider';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco } from '../../tema/tokens';
+import { espaco, LARGURA_LEITURA_DO_ALUNO } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { Esqueleto } from '../../ui/Esqueleto';
@@ -54,7 +54,7 @@ export function TelaDaSatisfacao() {
   }
 
   return (
-    <Tela largura={720} rolar={false} bordas={['top']}>
+    <Tela largura={LARGURA_LEITURA_DO_ALUNO} rolar={false} bordas={['top']}>
       <Cabecalho titulo="Avaliar a consultoria" voltar="/aluno" />
       {corpo}
     </Tela>

@@ -1,8 +1,8 @@
 import { StyleSheet } from 'react-native';
 
-import { inteiroComMilhar } from '../../dominio/formatos';
-import { useTema } from '../../tema/TemaProvider';
-import { Texto } from '../../ui/Texto';
+import { inteiroComMilhar } from '../dominio/formatos';
+import { useTema } from '../tema/TemaProvider';
+import { Texto } from './Texto';
 
 /**
  * "123/2.000" no canto de baixo, à direita do campo (o padrão do comentário do treino concluído, `aluno/ConcluirTreino`):

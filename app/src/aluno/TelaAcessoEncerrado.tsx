@@ -8,7 +8,7 @@ import { avisoDaFilaParada, textosDoAcessoEncerrado } from '../dominio/prazoDeAc
 import { novoUid } from '../dominio/uid';
 import { abrirRepositorio } from '../offline/abrirRepositorio';
 import { useSessao } from '../sessao/SessaoProvider';
-import { espaco } from '../tema/tokens';
+import { espaco, LARGURA_LEITURA_DO_ALUNO } from '../tema/tokens';
 import { useAviso } from '../ui/Aviso';
 import { Botao } from '../ui/Botao';
 import { textoDoErro } from '../ui/erros';
@@ -41,7 +41,7 @@ export function TelaAcessoEncerrado({ origem }: { origem: OrigemDoPrazo }) {
   };
 
   return (
-    <Tela largura={720}>
+    <Tela largura={LARGURA_LEITURA_DO_ALUNO}>
       <View style={estilos.cabecalho}>
         <Texto variante="titulo" nivel={1}>{titulo}</Texto>
         <Texto variante="suave">{texto}</Texto>

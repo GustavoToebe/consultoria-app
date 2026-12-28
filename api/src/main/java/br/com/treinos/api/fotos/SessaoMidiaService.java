@@ -347,12 +347,6 @@ public class SessaoMidiaService {
         }
     }
 
-    /** Quantas mídias prontas o treino tem (a lista de sessões do app mostra só esse número). */
-    @Transactional(readOnly = true)
-    public int contarOk(UUID sessaoConcluidaId) {
-        return (int) midias.countBySessaoConcluidaIdAndSituacao(sessaoConcluidaId, SessaoMidia.OK);
-    }
-
     // ---- apoio ----
 
     private Reserva reservar(Supplier<Reserva> reserva) {

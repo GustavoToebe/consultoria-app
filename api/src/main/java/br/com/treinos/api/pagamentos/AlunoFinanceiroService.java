@@ -80,9 +80,11 @@ public class AlunoFinanceiroService {
                     Optional<PlanoComercial> comercial = planos.findById(c.getPlanoComercialId());
                     // Link próprio desligado nas formas: o plano não o expõe (a tela não pode abri-lo por outro caminho).
                     String link = ligadas.linkProprio() ? comercial.map(PlanoComercial::getLinkDePagamento).orElse(null) : null;
+                    VigenciaDoPlano v = c.getSituacao() == ContratacaoAluno.Situacao.ATIVA && c.getPeriodicidade() != PeriodoDoPlano.MENSAL
+                            ? VigenciaDoPlano.de(c, hoje) : new VigenciaDoPlano(null, null, null);
                     return new PlanoDoAluno(c.getId(), comercial.map(PlanoComercial::getNome).orElse(null),
                             c.getValorCentavos(), c.getPeriodicidade(), c.getSituacao(),
-                            proximoVencimento(abertas, c, hoje), link, c.fechado());
+                            proximoVencimento(abertas, c, hoje), link, c.fechado(), v.termino(), v.diasRestantes(), v.alerta());
                 })
                 .orElse(null);
         List<CobrancaAluno> pagas = cobrancas
