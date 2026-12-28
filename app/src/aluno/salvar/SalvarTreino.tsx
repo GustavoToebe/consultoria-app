@@ -111,7 +111,7 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
       nome: anterior?.nome ?? sessao.nome,
       comentario: anterior?.comentario ?? '',
       esforco: anterior?.esforco ?? null,
-      resultado: sugestaoDoResultado(contagem.total, contagem.feitas),
+      resultado: null,
       diaDoInicio: campos.dia,
       horaDoInicio: campos.hora,
       minutos: campos.hora !== '' ? campoDaDuracao(ini.segundos) : '',
@@ -119,6 +119,8 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
       manteveDuracao: false,
     };
   });
+  // As preenchidas ainda estão sendo salvas quando a tela abre: a sugestão acompanha a contagem até o aluno escolher.
+  const resultado = form.resultado ?? sugestaoDoResultado(contagem.total, contagem.feitas);
   const [inicioConhecido] = useState(form.horaDoInicio !== '');
   // "≈ 52 min": a duração veio dos horários das séries e o aluno não a mexeu (mexeu = vale o que digitou).
   const [minutosEstimados] = useState(() => {
@@ -177,7 +179,7 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
   const conferir = (): boolean => {
     const agora = new Date();
     const v = validarConclusao({
-      data, hoje: hojeIso(), agora, resultado: form.resultado, duracaoSegundos: segundos, comentario: form.comentario,
+      data, hoje: hojeIso(), agora, resultado, duracaoSegundos: segundos, comentario: form.comentario,
       nome: nomeDoRegistro(form.nome, sessao.nome), esforco: form.esforco, inicioEm,
     });
     const problemas: ProblemasDaConclusao = v.valida ? {} : { ...v.problemas };
@@ -246,7 +248,7 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
       }
       // Com séries marcadas agora, o resultado sugerido continua o que o aluno escolheu na tela.
       const r = await aluno.concluirTreino({
-        planoVersaoId: versaoId, sessaoUid: sessao.uid, data, resultado: form.resultado, duracaoSegundos: segundos,
+        planoVersaoId: versaoId, sessaoUid: sessao.uid, data, resultado, duracaoSegundos: segundos,
         comentario: form.comentario, nome: nomeDoRegistro(form.nome, sessao.nome), esforco: form.esforco, inicioEm,
         midias: form.midias.map((m) => ({
           tipo: m.tipo, uriLocal: m.uri, tamanho: m.tamanho, arquivo: m.arquivo,
@@ -369,7 +371,7 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
       <View style={estilos.blocos}>
         <Cartao titulo="Resumo">
           <ResumoDoSalvar
-            nome={form.nome} nomeDaSessao={sessao.nome} numeros={numeros} resultado={form.resultado}
+            nome={form.nome} nomeDaSessao={sessao.nome} numeros={numeros} resultado={resultado}
             textoDasMarcadas={textoDasSeriesMarcadas(contagem.feitas, contagem.total)} erros={erros} refNome={refNome}
             aoMudarNome={(nome) => mudar({ nome }, ['nome'])} aoMudarResultado={(resultado) => mudar({ resultado }, ['resultado'])}
           />

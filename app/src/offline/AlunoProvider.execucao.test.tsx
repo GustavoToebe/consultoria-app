@@ -620,6 +620,16 @@ describe('digitou, salvou (28/12)', () => {
     expect(ultimo.registroDe('v1', 'a', HOJE)).toMatchObject({ concluida: true, repeticoes: 11 });
   });
 
+  it('"Repetir" não é digitar: só se salva depois de o aluno mudar um número', async () => {
+    await montar();
+    await agir(async () => ultimo.salvarRascunhoDaSerie(ref('a'), { repetido: true, carga: 60, repeticoes: 3, contexto }));
+    await agir(async () => aoFundo('background'));
+    expect(ultimo.registroDe('v1', 'a', HOJE)).toBeUndefined();
+    await digitar('a', { repeticoes: 4 });
+    await agir(async () => aoFundo('background'));
+    expect(ultimo.registroDe('v1', 'a', HOJE)).toMatchObject({ carga: 60, repeticoes: 4, concluida: true });
+  });
+
   it('digitar não marca o treino como começado; descartar apaga só o que se pediu', async () => {
     await montar();
     await digitar('a', { carga: 40 });

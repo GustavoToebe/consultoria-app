@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { RegistroEnvio } from '../src/api/tipos';
 import { abrirSerie, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
-import { json, simularApi } from './api-falsa';
+import { ALUNO, json, sessao, simularApi } from './api-falsa';
 
 /**
  * "Digitou, salvou" (28/12, `docs/planos/digitou-salvou.md`): o aluno preencheu, não tocou em nada e saiu; as séries chegam ao
@@ -10,11 +10,13 @@ import { json, simularApi } from './api-falsa';
  */
 const EXERCICIO = '/aluno/sessao/sx/sxe1?data=2026-10-19';
 
-async function abrir(page: Page, dia = '2026-10-19') {
+async function abrir(page: Page, dia = '2026-10-19', exercicios = 2) {
   await page.clock.setFixedTime(new Date(`${dia}T12:00:00-03:00`));
   const enviados: RegistroEnvio[] = [];
   const api = await simularApi(page, {
-    ...(await sessaoDeAlunoComTreino(page, [sessaoFalsa('sx', 'Peito e tríceps', 1, 2)])),
+    ...(await sessaoDeAlunoComTreino(page, [sessaoFalsa('sx', 'Peito e tríceps', 1, exercicios)])),
+    ...(await sessao(page, ALUNO, { retornoHabilitado: true })),
+    'GET /aluno/sessoes-concluidas': { corpo: { totalConcluidos: 0, sessoes: [] } },
     'POST /aluno/execucoes/lote': (p, route) => {
       const lote = (p.corpo as { registros: RegistroEnvio[] }).registros;
       enviados.push(...lote);
@@ -98,5 +100,17 @@ test('dois dias depois: revisa e salva na data do treino', async ({ page }) => {
   await page.getByRole('button', { name: 'Salvar', exact: true }).click();
   await expect.poll(() => api.valores()).toEqual([['2026-10-19', 40, null, true]]);
   await expect(page.getByText(/sem salvar$/)).toHaveCount(0);
+  expect(api.errosDaPagina).toEqual([]);
+});
+
+test('digitou tudo e foi direto concluir: as séries se salvam e a tela diz "Fiz tudo"', async ({ page }) => {
+  const api = await abrir(page, '2026-10-19', 1);
+  await page.goto(EXERCICIO);
+  for (const n of [1, 2, 3]) await digitar(page, n, '40', '10');
+  await page.getByRole('button', { name: /^(Revisar e concluir|Concluir) treino$/ }).last().click();
+  await expect(page.getByRole('heading', { name: 'Salvar treino' })).toBeVisible();
+  await expect(page.getByLabel('Fiz tudo', { exact: true })).toHaveAttribute('aria-checked', 'true');
+  await page.getByLabel('Fiz em parte', { exact: true }).click();
+  await expect(page.getByLabel('Fiz em parte', { exact: true })).toHaveAttribute('aria-checked', 'true');
   expect(api.errosDaPagina).toEqual([]);
 });

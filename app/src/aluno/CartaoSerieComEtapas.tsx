@@ -1,5 +1,5 @@
 import { Pencil, RotateCcw, Timer } from 'lucide-react-native';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 
 import type { Configuracao, EtapaRegistrada } from '../api/tipos';
@@ -102,6 +102,13 @@ export function CartaoSerieComEtapas(p: Props) {
   const alvoDoFoco = useFocoAoAbrir(!!p.ativa);
   // O último registro montado aqui (com a execução dele): a prop pode atrasar o salvamento e a próxima etapa nasceria do dado velho.
   const ultimoLocal = useRef<UltimoLocalDeEtapas | null>(null);
+  // O registro que o digitado forma: o salvamento automático grava este, sem passar por `agir`.
+  const ultimaDigitada = useRef<UltimoLocalDeEtapas | null>(null);
+  // A prop alcançou o local (ou o digitado salvo por cima dele): ela manda de novo, senão a próxima etapa apagaria a salva.
+  useEffect(() => {
+    const alcancou = (u: UltimoLocalDeEtapas | null) => !!u && baseDaProximaAcao(p.registro, u, p.execucao).alcancou;
+    if (alcancou(ultimoLocal.current) || alcancou(ultimaDigitada.current)) ultimoLocal.current = null;
+  }, [p.registro, p.execucao]);
   const s = p.calculada.serie;
   const previstas = etapasDaSerie(s) ?? [];
   const quantas = previstas.length;
@@ -137,11 +144,11 @@ export function CartaoSerieComEtapas(p: Props) {
 
   const digitadas = p.rascunho?.etapas ?? [];
   /** Guarda o digitado com o registro que ele forma por cima de `base` (o de agora ou o que esta ação acabou de montar). */
-  const guardar = (etapasDigitadas: EtapaDigitada[], base: Parameters<typeof gravacaoDasDigitadas>[0]['registro']) =>
-    p.salvarRascunho(etapasDigitadas.length ? {
-      etapas: etapasDigitadas,
-      gravacao: gravacaoDasDigitadas({ registro: base, digitadas: etapasDigitadas, previstas, semCarga: p.semCarga, referencia: p.calculada.referencia }),
-    } : null);
+  const guardar = (etapasDigitadas: EtapaDigitada[], base: Parameters<typeof gravacaoDasDigitadas>[0]['registro']) => {
+    const gravacao = gravacaoDasDigitadas({ registro: base, digitadas: etapasDigitadas, previstas, semCarga: p.semCarga, referencia: p.calculada.referencia });
+    ultimaDigitada.current = gravacao && { execucao: p.execucao, gravacao };
+    p.salvarRascunho(etapasDigitadas.length ? { etapas: etapasDigitadas, gravacao } : null);
+  };
   const digitar = (posicao: number, mudanca: Partial<EtapaDigitada>) => {
     const etapa: EtapaDigitada = { repeticoes: null, ...digitadas.find((d) => d.posicao === posicao), ...mudanca, posicao, desfeita: undefined };
     const vazia = etapa.repeticoes === null && etapa.carga === undefined && !etapa.invalido;
@@ -150,6 +157,7 @@ export function CartaoSerieComEtapas(p: Props) {
   const agir = (acao: AcaoNaEtapa) => {
     const { base, alcancou } = baseDaProximaAcao(registro, ultimoLocal.current, p.execucao);
     if (alcancou) ultimoLocal.current = null;
+    ultimaDigitada.current = null;
     const gravacao = aplicarAcao(base, acao, quantas, p.calculada.referencia);
     if (!gravacao) return;
     ultimoLocal.current = { execucao: p.execucao, gravacao };
@@ -330,7 +338,8 @@ function LinhaDaEtapa({ prevista, numeroDaSerie, registrada, digitada, aoDigitar
   const digitarCarga = (v: number | null, composicao: CargaExtra | null = null) => {
     setPainel(null);
     if (feita) return editar({ carga: v, cargaExtra: composicao });
-    aoDigitar({ carga: v, cargaExtra: composicao });
+    // A validade vai junto: `aoValidade` e `aoMudar` saem no mesmo evento, e esta mudança parte do digitado de antes dele.
+    aoDigitar({ carga: v, cargaExtra: composicao, invalido: repsInvalidas });
   };
   const validar = (cargaRuim: boolean, repsRuins: boolean) => {
     setCargaInvalida(cargaRuim);
@@ -393,7 +402,7 @@ function LinhaDaEtapa({ prevista, numeroDaSerie, registrada, digitada, aoDigitar
                 aoValidade={(ok) => validar(!ok, repsInvalidas)} />
             )}
             <CampoNumericoGrande rotulo="Reps" rotuloOculto rotuloAcessivel={`Repetições feitas, ${nome}`} sufixo="reps" inteiro valor={reps}
-              aoMudar={(v) => { if (feita) editar({ repeticoes: v }); else aoDigitar({ repeticoes: v }); }}
+              aoMudar={(v) => { if (feita) editar({ repeticoes: v }); else aoDigitar({ repeticoes: v, invalido: cargaInvalida }); }}
               aoValidade={(ok) => validar(cargaInvalida, !ok)} />
             <BotaoMarcar feito={feita} agora={agora} desabilitado={invalido} semVibrar={abrePainel}
               rotulo={invalido ? `${prevista.rotulo} ${feito}: corrija o número antes de marcar` : `${prevista.rotulo} ${feito}, série ${numeroDaSerie}`}

@@ -17,6 +17,7 @@ describe('quando o digitado vale como série feita', () => {
     ['exercício sem carga: bastam as repetições', r({ repeticoes: 8, contexto: { ...contexto, semCarga: true } }), 'COMPLETA'],
     ['aquecimento só com as repetições', r({ repeticoes: 12, contexto: { ...contexto, preparacao: true } }), 'COMPLETA'],
     ['aquecimento só com o peso ajustado: anotar é opcional', r({ carga: 20, contexto: { ...contexto, preparacao: true } }), 'NADA'],
+    ['preenchida pelo "Repetir", sem digitar nada', r({ carga: 40, repeticoes: 8, repetido: true }), 'REPETIDA'],
     ['texto que não é número', r({ carga: 40, repeticoes: 8, invalido: true }), 'INVALIDA'],
     ['carga que o servidor recusa', r({ carga: 2000.5, repeticoes: 8 }), 'INVALIDA'],
     ['repetições que o servidor recusa', r({ carga: 40, repeticoes: 501 }), 'INVALIDA'],

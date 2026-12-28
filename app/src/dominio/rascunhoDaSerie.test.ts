@@ -57,6 +57,15 @@ describe('podarRascunhos', () => {
   });
 });
 
+describe('"Repetir" não é digitação', () => {
+  it('a marca fica ao validar e ao ler do aparelho, e sai quando o aluno muda um número', () => {
+    const a = aplicarRascunho({}, chave, { repetido: true, carga: 60, repeticoes: 3 }, '2026-11-25');
+    expect(aplicarRascunho(a, chave, { invalido: false }, '2026-11-25')[chave]?.repetido).toBe(true);
+    expect(podarRascunhos(JSON.parse(JSON.stringify(a)), '2026-11-25')).toEqual(a);
+    expect(aplicarRascunho(a, chave, { repeticoes: 4 }, '2026-11-25')[chave]?.repetido).toBeUndefined();
+  });
+});
+
 describe('chave e série', () => {
   it('a chave volta a ser a referência, com e sem exercício da biblioteca', () => {
     expect(referenciaDaChave(chave)).toEqual(ref);

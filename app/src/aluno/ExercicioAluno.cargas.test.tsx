@@ -1396,6 +1396,7 @@ describe('"Anotar aquecimento e feeder" (23/12)', () => {
     await t.tocar('Repetir a última vez na série 1, sem marcar');
     expect(t.peso(1)).toBe('60');
     expect(t.controle.gravacoes).toEqual([]);
+    expect(t.controle.rascunhos.get('f1')).toMatchObject({ carga: 60, repeticoes: 3, repetido: true }); // não se salva sozinha
     t.abrir(2);
     expect(textosDaTela(t.arvore).join('')).not.toMatch(/Última vez|Sem registro anterior/);
   });

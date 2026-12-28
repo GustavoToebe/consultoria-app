@@ -261,7 +261,7 @@ export function LinhaDaSerie({
     setCargaInvalida(false);
     setRepsInvalidas(false);
     setVezDaCarga(vezDaCarga + 1);
-    rascunhar({ invalido: false, carga: v.carga, repeticoes: v.repeticoes, placas: v.placas, cargaExtra: v.cargaExtra, montagem: v.montagem });
+    rascunhar({ invalido: false, repetido: true, carga: v.carga, repeticoes: v.repeticoes, placas: v.placas, cargaExtra: v.cargaExtra, montagem: v.montagem });
   };
   const editar = () => {
     if (!registro) return;

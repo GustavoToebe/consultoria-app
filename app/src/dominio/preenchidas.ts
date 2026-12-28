@@ -24,10 +24,11 @@ export const DIGITADO_AGORA_MS = 3 * 60 * 60 * 1000;
  * - `COMPLETA`: carga e repetições (sem campo de peso, aquecimento e feeder: só as repetições); salva sozinha.
  * - `SO_PESO`: muita gente deixa os pesos prontos antes de fazer; espera o ✓ ou a pergunta do fim.
  * - `SEM_PESO`: repetições num exercício com carga; também espera.
+ * - `REPETIDA`: completa pelo "Repetir", sem o aluno digitar nada; também espera.
  * - `INVALIDA`: texto que não é número ou valor que o servidor recusa.
  * - `NADA`: vazia, só com o aparelho escolhido, ou peso ajustado num aquecimento (anotar é opcional).
  */
-export type SituacaoDaPreenchida = 'COMPLETA' | 'SO_PESO' | 'SEM_PESO' | 'INVALIDA' | 'NADA';
+export type SituacaoDaPreenchida = 'COMPLETA' | 'SO_PESO' | 'SEM_PESO' | 'REPETIDA' | 'INVALIDA' | 'NADA';
 
 /** O erro do campo com valor que o servidor recusaria; `null` = dentro do limite. */
 export function erroDeLimite(carga: number | null, repeticoes: number | null): string | null {
@@ -51,7 +52,7 @@ export function situacaoDaPreenchida(r: ValoresDoRascunho): SituacaoDaPreenchida
   }
   const semCarga = !!r.contexto?.semCarga;
   const temPeso = !semCarga && r.carga !== null;
-  if ((r.repeticoes ?? 0) > 0) return semCarga || temPeso || r.contexto?.preparacao ? 'COMPLETA' : 'SEM_PESO';
+  if ((r.repeticoes ?? 0) > 0) return !(semCarga || temPeso || r.contexto?.preparacao) ? 'SEM_PESO' : r.repetido ? 'REPETIDA' : 'COMPLETA';
   return temPeso && !r.contexto?.preparacao ? 'SO_PESO' : 'NADA';
 }
 
@@ -138,7 +139,7 @@ export function textoDaSituacao({ registro, rascunho, pronta, online }: {
   if (registro?.concluida) return registro.situacao === 'FALHOU' ? null : registro.situacao === 'ENVIADO' ? 'Salva' : online ? 'Salva, enviando' : 'Salva, aguardando internet';
   if (!rascunho) return null;
   const s = situacaoDaPreenchida(rascunho);
-  if (s === 'SO_PESO') return 'Falta tocar no ✓';
+  if (s === 'SO_PESO' || s === 'REPETIDA') return 'Falta tocar no ✓';
   if (s === 'SEM_PESO') return pronta ? 'Falta o peso ou tocar no ✓' : 'Falta o peso';
   return s === 'INVALIDA' ? 'Confira o número' : null;
 }

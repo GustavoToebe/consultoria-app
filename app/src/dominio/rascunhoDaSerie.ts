@@ -62,6 +62,8 @@ export interface RascunhoDaSerie {
   montagem?: MontagemDoAparelho | null;
   /** Há texto que não é número num campo: a série não se salva sozinha, porque o número guardado não é o que está escrito. */
   invalido?: boolean;
+  /** Veio do "Repetir", não da digitação: não se salva sozinha até o aluno mudar um número. */
+  repetido?: boolean;
   /** Série com etapas: o digitado de cada uma e o registro que as completas formam (nulo = nenhuma completa). */
   etapas?: EtapaDigitada[];
   gravacao?: GravacaoDasEtapas | null;
@@ -116,6 +118,8 @@ export function aplicarRascunho(mapa: RascunhosDeSerie, chave: string, mudanca: 
   const guardada = 'montagem' in mudanca ? (mudanca.montagem ?? null) : (antes?.montagem ?? null);
   const montagem = montagemDaSerie(guardada, { carga, semAnilhas: placas !== null || cargaExtra !== null });
   const invalido = mudanca.invalido ?? antes?.invalido ?? false;
+  const mudouNumero = 'carga' in mudanca || 'repeticoes' in mudanca || 'placas' in mudanca;
+  const repetido = mudanca.repetido ?? (!mudouNumero && !!antes?.repetido);
   const etapas = mudanca.etapas ?? antes?.etapas ?? [];
   const gravacao = ('gravacao' in mudanca ? mudanca.gravacao : antes?.gravacao) ?? null;
   const contexto = mudanca.contexto ?? antes?.contexto;
@@ -124,7 +128,7 @@ export function aplicarRascunho(mapa: RascunhosDeSerie, chave: string, mudanca: 
     ...resto,
     [chave]: {
       carga, repeticoes, ...(placas !== null && { placas }), ...(cargaExtra !== null && { cargaExtra }), ...(montagem !== null && { montagem }),
-      ...(invalido && { invalido }), ...(etapas.length > 0 && { etapas, gravacao }), em, ...(contexto && { contexto }),
+      ...(invalido && { invalido }), ...(repetido && { repetido }), ...(etapas.length > 0 && { etapas, gravacao }), em, ...(contexto && { contexto }),
     },
   };
 }
@@ -161,7 +165,7 @@ export function podarRascunhos(mapa: unknown, limite: string): RascunhosDeSerie 
     const cargaExtra = r.cargaExtra == null ? null : lerCargaExtra(r.cargaExtra);
     saida[chave] = {
       carga, repeticoes, ...(placas !== null && { placas }), ...(cargaExtra !== null && { cargaExtra }), ...(montagem !== null && { montagem }),
-      ...(r.invalido && { invalido: true }), ...(etapas.length > 0 && { etapas, gravacao: r.gravacao ?? null }), em, ...(r.contexto && { contexto: r.contexto }),
+      ...(r.invalido && { invalido: true }), ...(r.repetido && { repetido: true }), ...(etapas.length > 0 && { etapas, gravacao: r.gravacao ?? null }), em, ...(r.contexto && { contexto: r.contexto }),
     };
   }
   return saida;

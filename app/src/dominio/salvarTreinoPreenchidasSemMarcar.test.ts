@@ -48,6 +48,11 @@ describe('preenchidasSemMarcar', () => {
     expect(preenchidasSemMarcar([e], () => undefined, () => ({ carga: 20, repeticoes: null }), dispensa).map((x) => x.serie.uid)).toEqual(['t1']);
   });
 
+  it('a preenchida pelo "Repetir" não se salva sozinha: entra na pergunta do fim (28/12)', () => {
+    const r = preenchidasSemMarcar([supino], () => undefined, (_e, uid) => (uid === 's1' ? { carga: 60, repeticoes: 3, repetido: true } as ValoresDaSerie : null));
+    expect(r.map((x) => [x.serie.uid, x.carga, x.repeticoes])).toEqual([['s1', 60, 3]]);
+  });
+
   it('exercício sem carga só precisa das repetições', () => {
     const barra = exercicio('barra', [serie('b1')], { unidade: 'nenhuma' });
     const r = preenchidasSemMarcar([barra], () => undefined, () => ({ carga: null, repeticoes: 9 }));
