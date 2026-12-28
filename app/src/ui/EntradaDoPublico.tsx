@@ -16,6 +16,7 @@ import {
 import { errosDaNovaSenha, pedeNovaSenha } from '../dominio/senhaProvisoria';
 import { bloqueioDaEntrada } from '../dominio/testeEncerrado';
 import { mensagemDaVerificacao, MOTIVO_VERIFICACAO_FALHOU } from '../dominio/verificacaoHumana';
+import { ehDesktop } from '../plataforma/ambiente';
 import { useSessao } from '../sessao/SessaoProvider';
 import { espaco } from '../tema/tokens';
 import { useAviso } from './Aviso';
@@ -137,6 +138,7 @@ function EntradaComSenha({ publico, email, aoMudarEmail: setEmail, aoUsarCodigo,
   useEffect(() => {
     if (!papelDaConta || !entrouAqui.current) return;
     entrouAqui.current = false;
+    if (ehDesktop() && papelDaConta === 'ALUNO') return;
     const aviso = avisoDeEntradaErrada(publico, papelDaConta);
     if (aviso) avisar(aviso);
   }, [papelDaConta, publico, avisar]);
@@ -339,7 +341,7 @@ function EntradaComSenha({ publico, email, aoMudarEmail: setEmail, aoUsarCodigo,
             {/* Com o código ligado, o "Primeiro acesso" é a entrada por código: o convite fica para quem recebeu um. */}
             <LinkTexto href={textos.convite.href} texto={aoUsarCodigo ? TEXTO_ATIVAR_CONVITE_COM_CODIGO : textos.convite.texto} />
             {verificacao.cadastroAberto && publico === 'TREINADOR' ? <LinkTexto href="/cadastro" texto="Criar conta de treinador" /> : null}
-            <LinkTexto href={textos.outra.href} texto={textos.outra.texto} />
+            {!(ehDesktop() && publico === 'TREINADOR') ? <LinkTexto href={textos.outra.href} texto={textos.outra.texto} /> : null}
           </>
         )}
       </View>

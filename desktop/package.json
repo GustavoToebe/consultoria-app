@@ -1,0 +1,23 @@
+{
+  "name": "overtraining-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Aplicativo desktop do Overtraining (Tauri 2 + Rust)",
+  "scripts": {
+    "dev": "tauri dev",
+    "dev:local": "node scripts/dev-desktop.mjs",
+    "build:web": "node ../app/scripts/exportar-desktop.mjs",
+    "build:web:local": "node ../app/scripts/exportar-desktop.mjs --local",
+    "build": "tauri build",
+    "build:windows": "tauri build --bundles nsis",
+    "build:windows:local": "tauri build --bundles nsis --config src-tauri/tauri.homolog.conf.json",
+    "build:windows:sem-instalador": "tauri build --no-bundle --config src-tauri/tauri.homolog.conf.json",
+    "build:macos": "tauri build --bundles dmg",
+    "check:rust": "cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings",
+    "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml",
+    "fmt:rust": "cargo fmt --manifest-path src-tauri/Cargo.toml --check"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}

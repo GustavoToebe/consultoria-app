@@ -1,5 +1,7 @@
 import type Svg from 'react-native-svg';
 
+import { blobParaBase64, salvarArquivoComoDesktop } from '../../desktop/arquivosDesktop';
+import { ehDesktop } from '../../plataforma/ambiente';
 import { ErroDoCartao } from './erroDoCartao';
 import { ID_DO_CARTAO } from '../CartaoDoTreino';
 
@@ -85,6 +87,24 @@ export async function exportarCartao(_svg: Svg | null, nome: string, modo: ModoD
       throw erro;
     }
     return null;
+  }
+  if (ehDesktop()) {
+    try {
+      const conteudoBase64 = await blobParaBase64(blob);
+      const resultado = await salvarArquivoComoDesktop({
+        nomePadrao: 'overtraining-cartao.png',
+        extensao: 'png',
+        conteudoBase64,
+      });
+      if (resultado.salvo) {
+        return 'Imagem salva.';
+      }
+      if (resultado.cancelado) {
+        return null;
+      }
+    } catch {
+      // Fallback transparente para o download web quando o comando nativo não estiver disponível.
+    }
   }
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');

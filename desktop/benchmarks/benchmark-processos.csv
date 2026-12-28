@@ -1,0 +1,8 @@
+﻿"pid","parent_pid","nome","papel","working_set_mb","private_ws_mb","private_bytes_mb","cpu_percent","handles","threads"
+"21000","93840","msedgewebview2.exe","filho","20,18","2,83","7,23","0","194","11"
+"35952","93840","msedgewebview2.exe","filho","9,71","1,6","2,63","0","151","11"
+"68620","2036","overtraining-desktop.exe","host-rust","35,92","5,79","7,88","0","409","31"
+"74316","93840","msedgewebview2.exe","filho","186,07","110,51","123,56","0","441","28"
+"90376","93840","msedgewebview2.exe","filho","38,91","6,72","11,59","0","346","25"
+"93840","68620","msedgewebview2.exe","filho","120,05","26,46","35,8","0","1432","63"
+"104456","93840","msedgewebview2.exe","filho","80,97","30,91","172,95","0","591","39"

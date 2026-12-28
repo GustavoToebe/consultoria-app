@@ -10,6 +10,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { LayoutAnimationConfig, ReduceMotion, SlideInDown, SlideOutDown } from 'react-native-reanimated';
 
 import { urlDaApi } from '../api/cliente';
+import { ehPainelEmbutidoSplitView } from '../desktop/barraJanelaDesktop';
 import { deixarParaONavegador, type CliqueDoNavegador } from '../dominio/cliqueDeLink';
 import {
   alternarGrupoRecolhido,
@@ -118,6 +119,7 @@ export function Navegacao({ itens, sempreInferior, larguraInferior, rodape, roda
   const reduzido = useMovimentoReduzido();
   const { marca } = useSessao();
   const caminho = usePathname();
+  const painelSplitView = ehPainelEmbutidoSplitView();
   const lateral = !sempreInferior && width >= LARGURA_MENU_LATERAL;
   // Entre 768 e 1023 o menu é só um trilho de ícones: não há largura para menu aberto e conteúdo.
   const trilho = width < LARGURA_MENU_EXPANDIDO;
@@ -136,7 +138,7 @@ export function Navegacao({ itens, sempreInferior, larguraInferior, rodape, roda
   };
   // Ctrl+B / Cmd+B alterna a barra, como o botão, só onde ela recolhe (o trilho do tablet e a barra de baixo não recolhem);
   // um ouvinte só, aqui. Com o foco num campo o atalho fica com ele (negrito); `preventDefault` só quando agiu.
-  useTeclado(lateral && !trilho, (tecla) => {
+  useTeclado(!painelSplitView && lateral && !trilho, (tecla) => {
     if (acaoDoAtalho(tecla) !== 'alternar-barra') return undefined;
     esconderDica();
     alternar();
@@ -153,6 +155,16 @@ export function Navegacao({ itens, sempreInferior, larguraInferior, rodape, roda
     () => ({ recolhido, trilho, mostrarDica: trilho ? undefined : mostrarDica, esconderDica }),
     [recolhido, trilho, mostrarDica, esconderDica],
   );
+
+  if (painelSplitView) {
+    return (
+      <ProvedorDoFundoDaArea value={null}>
+        <View style={[estilos.conteudo, { backgroundColor: cores.fundo }]}>
+          {conteudo ?? <Slot />}
+        </View>
+      </ProvedorDoFundoDaArea>
+    );
+  }
 
   // Uma árvore só nas duas formas (menu lateral × barra de baixo): o conteúdo fica no mesmo lugar e só o menu e a barra entram e
   // saem, então cruzar os 768 px não remonta a tela (painel de filtros aberto, rascunho e formulários não se perdem).

@@ -9,6 +9,8 @@ import { normalizarDieta } from '../../dominio/dieta';
 import { localizar } from '../../dominio/caminhos';
 import { textoDosProblemas, uidsDoPrimeiroProblema } from '../../dominio/problemasDoPlano';
 import { arranjoDaBarra, motivoSemPublicar, visibilidadeDoPlano } from '../../dominio/barraDoEditor';
+import { useAtalhosGlobais } from '../../desktop/atalhos';
+import { ehDesktop } from '../../plataforma/ambiente';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes, LARGURA_MENU_EXPANDIDO, LARGURA_MENU_LATERAL, RAIO, RAIO_CONTROLE } from '../../tema/tokens';
@@ -265,9 +267,9 @@ export function useAcoesDoPlano<C>({ tipo, editor, aoProblemas }: Props<C>) {
     validar, validando, pdf, gerandoPdf, salvar, abrirComData, verComoAluno, paineis,
     rotuloPublicar: ROTULO_PUBLICAR[tipo],
     permissaoPublicar: PERMISSOES_DO_PLANO[tipo].publicar,
-    /** "Salvar rascunho" desabilitado e o porquê (salvo, data inválida, conflito). */
-    semSalvar: situacao === 'salvo' || situacao === 'dataInvalida' || situacao === 'conflito',
-    motivoSemSalvar: situacao === 'dataInvalida' ? 'Confira o título e as datas.' : situacao === 'conflito' ? 'Recarregue o plano antes.' : situacao === 'salvo' ? 'Já está salvo.' : undefined,
+    /** "Salvar rascunho" desabilitado e o porquê (salvo, data inválida, conflito, lock desktop). */
+    semSalvar: situacao === 'salvo' || situacao === 'dataInvalida' || situacao === 'conflito' || !!editor.bloqueadoPorJanela,
+    motivoSemSalvar: editor.bloqueadoPorJanela ? 'Este rascunho já está em edição em outra janela.' : situacao === 'dataInvalida' ? 'Confira o título e as datas.' : situacao === 'conflito' ? 'Recarregue o plano antes.' : situacao === 'salvo' ? 'Já está salvo.' : undefined,
   };
 }
 
@@ -334,6 +336,40 @@ function TopoPublicado<C>({ a, cabecalho, validacao, tipo, editor, aoProblemas }
   const verComoAluno = () => setPrevia(a.verComoAluno());
   const comPdf = temFuncionalidade('PDF');
 
+  useAtalhosGlobais(
+    {
+      'salvar-rascunho': () => {
+        if (a.escritaLiberada && editor.pendente && a.situacao !== 'conflito' && !editor.bloqueadoPorJanela) {
+          a.salvar();
+          return true;
+        }
+        return false;
+      },
+      'imprimir-pdf': () => {
+        if (comPdf && !a.gerandoPdf) {
+          void a.pdf();
+          return true;
+        }
+        return false;
+      },
+      desfazer: () => {
+        if (a.escritaLiberada && editor.rotuloDoDesfazer) {
+          editor.desfazer();
+          return true;
+        }
+        return false;
+      },
+      refazer: () => {
+        if (a.escritaLiberada && editor.rotuloDoRefazer) {
+          editor.refazer();
+          return true;
+        }
+        return false;
+      },
+    },
+    ehDesktop(),
+  );
+
   const conferir = noMenu ? <BotaoDoGrupo Icone={Ellipsis} rotulo="Mais ações" habilitado aoTocar={() => setMenu(true)} /> : (
     <View style={estilos.grupo} role="group" aria-label="Conferir">
       {rotulos
@@ -393,6 +429,19 @@ function TopoPublicado<C>({ a, cabecalho, validacao, tipo, editor, aoProblemas }
 
   return (
     <>
+      {ehDesktop() && editor.bloqueadoPorJanela ? (
+        <Alerta tom="atencao" texto="Este rascunho já está aberto para edição em outra janela.">
+          <Botao rotulo="Focar janela em edição" tipo="secundario" aoTocar={editor.focarJanelaEmEdicao} />
+        </Alerta>
+      ) : null}
+      {ehDesktop() && editor.rascunhoLocal && !editor.bloqueadoPorJanela ? (
+        <Alerta tom="atencao" texto="Há um rascunho local mais recente salvo automaticamente neste computador.">
+          <View style={estilos.grupo}>
+            <Botao rotulo="Restaurar rascunho" tipo="secundario" aoTocar={editor.restaurarRascunhoLocal} />
+            <Botao rotulo="Descartar" tipo="fantasma" aoTocar={editor.descartarRascunhoLocal} />
+          </View>
+        </Alerta>
+      ) : null}
       {!previa ? null : previa.tipo === 'mobilidade' ? <PreviaDaMobilidade conteudo={previa.conteudo} aoFechar={() => setPrevia(null)} />
         : <FolhaVerComoAluno previa={previa} aoFechar={() => setPrevia(null)} />}
       {menu ? (
