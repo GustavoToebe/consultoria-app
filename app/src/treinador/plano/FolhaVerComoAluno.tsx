@@ -180,7 +180,7 @@ function FolhaDaPrevia({ aoFechar, rodape, children }: { aoFechar: () => void; r
   );
 }
 
-const AREA_DO_CELULAR = { faixa: 'compacta', largura: LARGURA_DO_CELULAR } as const;
+const AREA_DO_CELULAR = { faixa: 'compacta', largura: LARGURA_DO_CELULAR, faixaMedida: 'compacta' } as const;
 
 /** No PC, uma "tela" de celular no meio da folha, com o fundo do app do aluno; no celular, a folha já tem essa largura. */
 function TelaDoCelular({ children }: { children: ReactNode }) {
