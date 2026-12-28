@@ -201,6 +201,16 @@ public class IntegracaoRepositorio {
                 .stream().findFirst();
     }
 
+    public record Aceite(String versao, Instant em) { }
+
+    /** O primeiro aceite dos termos do fundador, se foi até {@code limite}: aceite posterior não é o do cadastro. */
+    public Optional<Aceite> aceiteDoFundador(UUID consultoriaId, Instant limite) {
+        return jdbc.query("select versao, aceito_em from aceite_termo where consultoria_id = ? and aceito_em <= ? and usuario_id = "
+                        + "(select id from usuario where consultoria_id = ? and papel = 'TREINADOR' and not tecnico order by criado_em, id limit 1) "
+                        + "order by aceito_em limit 1", (rs, n) -> new Aceite(rs.getString(1), rs.getTimestamp(2).toInstant()),
+                consultoriaId, java.sql.Timestamp.from(limite), consultoriaId).stream().findFirst();
+    }
+
     /** Falhas terminais de todas as consultorias, com a contratação (se houver) que cada uma ganhou por outro caminho. */
     private static final String FALHADAS = " from central_saida s left join direitos_locais d "
             + "on d.consultoria_id = s.consultoria_id where s.situacao = 'FALHOU' and ";

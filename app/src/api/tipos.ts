@@ -211,6 +211,8 @@ export interface ConfiguracaoPublica {
   siteKey: string;
   /** Cadastro público de treinador aberto (só com o envio de e-mail de verdade ligado: a conta nasce na confirmação pelo link). */
   cadastroAberto: boolean;
+  /** Prazo do link de confirmação do cadastro, em horas. */
+  cadastroValidadeHoras?: number;
   /** E-mail de verdade ligado: `/aluno/entrar` oferece o código de 6 dígitos. Falso ou ausente = só senha e convite. */
   otpEmailDisponivel?: boolean;
 }

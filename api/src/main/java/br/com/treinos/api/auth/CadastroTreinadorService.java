@@ -3,11 +3,14 @@ package br.com.treinos.api.auth;
 import br.com.plataforma.comum.auth.EnviadorDeEmail;
 import br.com.plataforma.comum.web.ConflictException;
 import br.com.plataforma.comum.web.ResourceNotFoundException;
+import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.auth.dto.CadastroTreinadorRequest;
 import br.com.treinos.api.integracao.TesteGratisNoCadastro;
 import br.com.treinos.api.receitas.ReceitaService;
 import br.com.treinos.api.security.OpaqueTokenGenerator;
 import br.com.treinos.api.tenant.TenantContext;
+import br.com.treinos.api.termos.Termos;
+import br.com.treinos.api.termos.TermosService;
 import br.com.treinos.api.web.Emails;
 import br.com.treinos.api.web.Formatos;
 import org.slf4j.Logger;
@@ -21,6 +24,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Locale;
 
 /**
@@ -47,6 +51,7 @@ public class CadastroTreinadorService {
     private final LimiteTentativas limite;
     private final ObjectProvider<EnviadorDeEmail> emails;
     private final TesteGratisNoCadastro testeGratis;
+    private final Auditoria auditoria;
     private final JsonMapper json;
     private final TransactionTemplate transacao;
     private final boolean aberto;
@@ -57,8 +62,8 @@ public class CadastroTreinadorService {
 
     public CadastroTreinadorService(CriacaoDeConta criacaoDeConta, ReceitaService receitas, AuthService authService,
                                     UsuarioRepository usuarios, CadastroPendenteRepositorio pendentes, LimiteTentativas limite,
-                                    ObjectProvider<EnviadorDeEmail> emails, TesteGratisNoCadastro testeGratis, JsonMapper json,
-                                    PlatformTransactionManager transacoes,
+                                    ObjectProvider<EnviadorDeEmail> emails, TesteGratisNoCadastro testeGratis, Auditoria auditoria,
+                                    JsonMapper json, PlatformTransactionManager transacoes,
                                     @Value("${treinos.cadastro.aberto:false}") boolean aberto,
                                     @Value("${plataforma.auth.email.habilitado:false}") boolean emailHabilitado,
                                     @Value("${plataforma.auth.email.provedor:log}") String provedor,
@@ -77,6 +82,7 @@ public class CadastroTreinadorService {
         this.limite = limite;
         this.emails = emails;
         this.testeGratis = testeGratis;
+        this.auditoria = auditoria;
         this.json = json;
         this.transacao = new TransactionTemplate(transacoes);
         this.aberto = aberto;
@@ -96,6 +102,17 @@ public class CadastroTreinadorService {
     /** Há envio de e-mail de verdade; sem ele o pedido responde 503 e a configuração pública esconde o cadastro. */
     public boolean emailDisponivel() {
         return emailDeVerdade && emails.getIfAvailable() != null;
+    }
+
+    /** A variável {@code treinos.cadastro.validade-horas}: o prazo do link, o mesmo que o app escreve na tela. */
+    public int validadeHoras() {
+        return (int) validade.toHours();
+    }
+
+    /** O nome digitado no pedido, só para quem tem o código do link; não consome o pedido. */
+    public String nomeDoPedido(String codigo) {
+        return pendentes.nomeVigente(OpaqueTokenGenerator.hash(codigo.trim()), Instant.now())
+                .orElseThrow(CadastroTreinadorService::linkInvalido);
     }
 
     /**
@@ -136,7 +153,9 @@ public class CadastroTreinadorService {
      * usado, de e-mail que já tem conta ou que perdeu a corrida dão a mesma resposta; e-mail com convite da Central não usado não
      * cria nada (a pessoa usa o convite da contratação).
      */
-    public AuthService.Sessao confirmar(String codigo, String senha) {
+    public AuthService.Sessao confirmar(String codigo, String senha, String versaoTermos) {
+        // Antes da transação: a recusa não gasta o link.
+        TermosService.exigirVersaoVigente(versaoTermos);
         String hash = OpaqueTokenGenerator.hash(codigo.trim());
         Desfecho desfecho;
         try {
@@ -158,13 +177,16 @@ public class CadastroTreinadorService {
                         : json.readValue(pedido.dadosCobranca(), TesteGratisNoCadastro.DadosDeCobranca.class);
                 String telefone = cobranca != null ? cobranca.whatsapp() : null;
                 Usuario criado = criacaoDeConta.criarTreinador(pedido.nomeConsultoria(), pedido.nome(), pedido.email(), senha, telefone);
-                testeGratis.registrar(criado.getConsultoriaId(), pedido.nome(), pedido.email(), Instant.now(), cobranca);
+                // O aceite (a caixa que a confirmação exige) é agora: o mesmo instante vai a aceite_termo e à Central.
+                Instant agora = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+                pendentes.gravarAceite(criado.getConsultoriaId(), criado.getId(), Termos.VERSAO, agora);
+                auditoria.termosAceitosNoCadastro(criado);
+                testeGratis.registrar(criado.getConsultoriaId(), pedido.nome(), pedido.email(), agora, cobranca);
                 pendentes.apagar(pedido.id());
                 return new Desfecho(criado, false);
             });
         } catch (ConflictException corrida) {
-            // CriacaoDeConta recusou: o e-mail já é treinador (existeTreinadorComEmail). É conferência, não índice: desde a V146 nada no
-            // banco impede dois treinadores com o mesmo e-mail, então duas confirmações simultâneas ainda podem criar os dois.
+            // E-mail que já é de treinador: mesma resposta do link inválido.
             throw linkInvalido();
         }
         if (desfecho != null && desfecho.conviteDaCentral()) {

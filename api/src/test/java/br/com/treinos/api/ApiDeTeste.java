@@ -1,6 +1,7 @@
 package br.com.treinos.api;
 
 import br.com.plataforma.comum.auth.EnviadorDeEmail;
+import br.com.treinos.api.termos.Termos;
 import br.com.treinos.api.treino.ConteudoTreino;
 import br.com.treinos.api.treino.ConteudoTreino.Carga;
 import br.com.treinos.api.treino.ConteudoTreino.ExercicioPlano;
@@ -83,7 +84,7 @@ public final class ApiDeTeste {
                 .andExpect(status().isAccepted());
         EnviadorDeEmail.Mensagem mensagem = aguardarMensagemDeCadastro(email, antes);
         EmailDeTeste.ENVIADAS.remove(mensagem);
-        String confirmacao = json.writeValueAsString(new ConfirmacaoDeCadastro(codigoDoCadastro(mensagem), SENHA));
+        String confirmacao = json.writeValueAsString(new ConfirmacaoDeCadastro(codigoDoCadastro(mensagem), SENHA, true, Termos.VERSAO));
         MvcResult r = mvc.perform(MockMvcRequestBuilders.post("/auth/cadastro-treinador/confirmar")
                         .header("X-Treinos-Cliente", "nativo")
                         .contentType(MediaType.APPLICATION_JSON).content(confirmacao))
@@ -459,7 +460,7 @@ public final class ApiDeTeste {
         return corpo;
     }
 
-    private record ConfirmacaoDeCadastro(String codigo, String senha) {
+    private record ConfirmacaoDeCadastro(String codigo, String senha, boolean aceitouTermos, String versaoTermos) {
     }
 
     private record Login(String email, String senha) {

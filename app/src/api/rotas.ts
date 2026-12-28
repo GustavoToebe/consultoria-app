@@ -1027,10 +1027,22 @@ export const cadastrarTreinador = (dados: CorpoDoCadastro) =>
     semRenovar: true,
   });
 
-/** Confirma o cadastro pelo código do link (sempre no corpo) e cria a conta: devolve a sessão. 404 `CADASTRO_LINK_INVALIDO`, 409 `CADASTRO_CONVITE_DA_CONTRATACAO`. */
+/** O nome digitado no pedido, para a tela do link; não gasta o código. 404 `CADASTRO_LINK_INVALIDO`. */
+export const consultarCadastroTreinador = (codigo: string) =>
+  requisicao<{ nome: string }>("/auth/cadastro-treinador/consultar", {
+    metodo: "POST",
+    corpo: { codigo },
+    semRenovar: true,
+  });
+
+/** Confirma o cadastro pelo código do link (sempre no corpo) e cria a conta: devolve a sessão. 404 `CADASTRO_LINK_INVALIDO`, 409 `CADASTRO_CONVITE_DA_CONTRATACAO` ou `TERMOS_DESATUALIZADOS`. */
 export const confirmarCadastroTreinador = (dados: {
   codigo: string;
   senha: string;
+  /** A caixa de aceite dos termos e da privacidade: a API só cria a conta com `true`. */
+  aceitouTermos: boolean;
+  /** A versão lida (`GET /publico/termos`): só a vigente é aceita. */
+  versaoTermos: string;
 }) =>
   requisicao<LoginResponse>("/auth/cadastro-treinador/confirmar", {
     metodo: "POST",
@@ -1064,7 +1076,8 @@ export const termos = () => requisicao<TermosVigentes>("/termos");
 
 /** Página pública de Privacidade e de Termos de uso (sem login); o texto é sempre o da API. */
 export const termosPublicos = () =>
-  requisicao<TermosPublicos>("/publico/termos", { semRenovar: true });
+  // Sem o cache HTTP: a versão enviada no aceite e o texto aberto têm de ser os vigentes.
+  requisicao<TermosPublicos>("/publico/termos", { semRenovar: true, semCache: true });
 
 export const aceitarTermos = (versao: string) =>
   requisicao<TermosVigentes>("/termos/aceite", {

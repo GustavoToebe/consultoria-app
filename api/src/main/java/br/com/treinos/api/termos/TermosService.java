@@ -61,13 +61,18 @@ public class TermosService {
         return aceites.quemAceitou(usuarioIds, Termos.VERSAO);
     }
 
-    /** Idempotente: aceitar de novo a mesma versão responde igual e não grava outra linha. */
-    @Transactional
-    public Resposta aceitar(UUID usuarioId, boolean equipe, String versao) {
+    /** Só se aceita a versão vigente: outra é 409, e o app pede a leitura de novo. */
+    public static void exigirVersaoVigente(String versao) {
         if (!Termos.VERSAO.equals(versao)) {
             throw new ConflictException("Os termos foram atualizados. Leia a versão nova antes de aceitar.",
                     "TERMOS_DESATUALIZADOS");
         }
+    }
+
+    /** Idempotente: aceitar de novo a mesma versão responde igual e não grava outra linha. */
+    @Transactional
+    public Resposta aceitar(UUID usuarioId, boolean equipe, String versao) {
+        exigirVersaoVigente(versao);
         // Trava a linha do usuário: dois toques seguidos em "Li e aceito" ficam em série.
         if (usuarios.buscarParaAlterar(usuarioId).isEmpty()) {
             throw new NaoEncontradoException("Usuário não encontrado.");

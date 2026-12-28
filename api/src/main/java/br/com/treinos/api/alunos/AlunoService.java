@@ -746,8 +746,17 @@ public class AlunoService {
 
     /** Violação do índice único do CPF. Só olha o nome da restrição: a mensagem do banco pode trazer o valor. */
     public static boolean violouCpf(DataIntegrityViolationException e) {
+        return violou(e, "ux_aluno_cpf");
+    }
+
+    /** Só o índice único de e-mail por consultoria (V146) é "e-mail em uso"; qualquer outra violação sobe como erro. */
+    static boolean violouEmailDeUsuario(DataIntegrityViolationException e) {
+        return violou(e, "ux_usuario_email_consultoria");
+    }
+
+    private static boolean violou(DataIntegrityViolationException e, String restricao) {
         for (Throwable t = e; t != null; t = t.getCause()) {
-            if (t instanceof org.hibernate.exception.ConstraintViolationException c && "ux_aluno_cpf".equals(c.getConstraintName())) {
+            if (t instanceof org.hibernate.exception.ConstraintViolationException c && restricao.equals(c.getConstraintName())) {
                 return true;
             }
         }
