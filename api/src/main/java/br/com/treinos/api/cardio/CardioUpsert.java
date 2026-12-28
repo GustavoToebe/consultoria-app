@@ -72,6 +72,12 @@ class CardioUpsert {
                 v.batimentoMedio(), v.calorias(), v.esforco(), Timestamp.from(r.alteradoNoAparelhoEm())).isEmpty();
     }
 
+    /** Conta também os removidos: apagar e criar de novo não abre espaço. */
+    int avulsosDoDia(UUID consultoriaId, UUID alunoId, LocalDate data) {
+        return jdbc.queryForObject("select count(*) from registro_cardio where consultoria_id = ? and aluno_id = ? and data = ? "
+                + "and serie_uid is null", Integer.class, consultoriaId, alunoId, data);
+    }
+
     boolean existeDoPlano(UUID consultoriaId, UUID alunoId, UUID planoVersaoId, UUID serieUid, LocalDate data) {
         return Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from registro_cardio where consultoria_id = ? "
                 + "and aluno_id = ? and plano_versao_id = ? and serie_uid = ? and data = ?)", Boolean.class,

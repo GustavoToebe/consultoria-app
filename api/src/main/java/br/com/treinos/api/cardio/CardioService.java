@@ -40,6 +40,8 @@ public class CardioService {
 
     /** Mesmo prazo e mensagens do registro de série ({@code SincronizacaoService}). */
     private static final int DIAS_PARA_TRAS = 60;
+    /** Sem chave natural, cada id novo é uma linha: o teto segura um envio em laço. */
+    static final int AVULSOS_POR_DIA = 30;
     private static final int PERIODO_MAXIMO_DIAS = 366;
 
     private final CardioUpsert upsert;
@@ -99,6 +101,10 @@ public class CardioService {
                 .filter(Objects::nonNull).count();
         if (r.id() == null || r.data() == null || r.alteradoNoAparelhoEm() == null || (vinculos != 0 && vinculos != 4)) {
             return recusado(r, "Registro incompleto.");
+        }
+        // Antes de 2000 é corpo forjado, e um ano absurdo derrubaria o lote inteiro no banco.
+        if (r.data().getYear() < 2000 || r.alteradoNoAparelhoEm().isBefore(Instant.parse("2000-01-01T00:00:00Z"))) {
+            return recusado(r, "Data ou horário do aparelho inválido.");
         }
         if (r.alteradoNoAparelhoEm().isAfter(lote.limiteFuturo())) {
             return recusado(r, "Horário do aparelho inválido.");
@@ -168,6 +174,9 @@ public class CardioService {
                 r.andares(), r.batimentoMedio(), r.calorias(), r.esforco()), LimitesDoCardio.BATIMENTO_E_CALORIAS_LIBERADOS);
         if (lido.motivo() != null) {
             return recusado(r, lido.motivo());
+        }
+        if (!doPlano && existente == null && upsert.avulsosDoDia(lote.consultoriaId(), lote.alunoId(), r.data()) >= AVULSOS_POR_DIA) {
+            return recusado(r, "Limite de cardios avulsos deste dia atingido.");
         }
         boolean gravou = upsert.gravar(lote.consultoriaId(), lote.alunoId(), r, tipo.name(), exercicioId, lido.valores());
         lote.existentes().put(r.id(), new CardioUpsert.Gravado(chave, exercicioId));

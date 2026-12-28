@@ -290,6 +290,26 @@ class CardioRegistroIntegrationTest extends AbstractIntegrationTest {
 
     // ---- Apoio ----
 
+    @Test
+    void dataAbsurdaERecusadaEOAvulsoTemTetoPorDia() throws Exception {
+        Map<String, Object> antiga = avulso(UUID.randomUUID(), Instant.now());
+        antiga.put("data", "1900-01-01");
+        antiga.put("removido", true);
+        assertThat(enviar(antiga).toString()).contains("RECUSADO", "Data ou horário do aparelho inválido.");
+
+        List<Map<String, Object>> muitos = new java.util.ArrayList<>();
+        for (int i = 0; i <= CardioService.AVULSOS_POR_DIA; i++) {
+            muitos.add(avulso(UUID.randomUUID(), Instant.now()));
+        }
+        String resposta = enviar(muitos.toArray(Map[]::new)).toString();
+        assertThat(resposta.split("\"ACEITO\"", -1)).hasSize(CardioService.AVULSOS_POR_DIA + 1);
+        assertThat(resposta).contains("Limite de cardios avulsos deste dia atingido.");
+        // Corrigir um que já existe continua aceito.
+        Map<String, Object> correcao = new java.util.HashMap<>(muitos.get(0));
+        correcao.put("alteradoNoAparelhoEm", Instant.now().plusSeconds(60).toString());
+        assertThat(enviar(correcao).toString()).contains("ACEITO");
+    }
+
     private Map<String, Object> avulso(UUID id, Instant alterado) {
         Map<String, Object> r = new LinkedHashMap<>();
         r.put("id", id.toString());
