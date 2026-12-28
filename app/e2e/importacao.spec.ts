@@ -259,6 +259,36 @@ for (const largura of [390, 1280]) {
     expect(errosDaPagina).toEqual([]);
   });
 
+  test(`atualizar a situação de quem já é aluno avisa da inativação antes de gravar em ${largura}px`, async ({ page }) => {
+    const { naoTratadas, errosDaPagina } = await preparar(page, largura);
+    await page.goto('/treinador/importacao');
+    await abrirAssistente(page);
+    const folha = page.locator('body');
+    await page.getByLabel('Arquivo da planilha').setInputFiles({ name: 'alunos.csv', mimeType: 'text/csv', buffer: Buffer.from(CSV) });
+    await expect(folha.getByRole('radio', { name: 'Alunos' })).toHaveAttribute('aria-checked', 'true');
+    await folha.getByRole('button', { name: 'Continuar' }).click();
+    await folha.getByRole('button', { name: 'Se já existir: Ignorar. Escolher.' }).click();
+    await page.getByRole('radio', { name: /^Atualizar/ }).click();
+    await folha.getByRole('button', { name: 'Continuar' }).click();
+    await escolherCampo(page, /Campo: Não importar/, 'Apelido', 'Acompanhamento > Situação');
+    await folha.getByRole('button', { name: 'Validar' }).click();
+
+    await folha.getByRole('button', { name: 'Confirmar importação' }).click();
+    const painel = page.getByRole('alertdialog', { name: 'Confirmar a importação?' });
+    await expect(painel.getByText(/como inativo na planilha sai do app na hora/)).toBeVisible();
+    await expect(painel.getByText(/parcelas de cobrança avulsa que vencem de hoje em diante serão canceladas/)).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath(`aviso-inativar-${largura}.png`) });
+    await painel.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(painel).toHaveCount(0);
+    await expect(folha.getByText('Concluída com erros')).toHaveCount(0);
+
+    await folha.getByRole('button', { name: 'Confirmar importação' }).click();
+    await painel.getByRole('button', { name: 'Confirmar importação' }).click();
+    await expect(folha.getByText('Concluída com erros')).toBeVisible();
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+
   test(`planilha maior que a amostra: aviso do corte, páginas e busca em ${largura}px`, async ({ page }) => {
     const { naoTratadas, errosDaPagina } = await preparar(page, largura, COLUNAS_GRANDES);
     await page.goto('/treinador/importacao');
