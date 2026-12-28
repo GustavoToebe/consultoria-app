@@ -11,9 +11,18 @@
   exames, fotos de progresso e da anamnese, feedback do treinador, dieta, suplementação e medicação cadastradas pelo treinador, e observações das séries.
 - **Cuidados de saúde:** alergias e intolerâncias, lesões, dores, condições de saúde, cirurgias, medicamentos, gestação e pós-parto,
   outras restrições e a liberação médica, informados por você ou cadastrados pela equipe. São dados sensíveis e servem para o seu
-  treinador montar e ajustar o seu plano.
-- **Ciclo menstrual (opcional):** só a própria aluna liga o acompanhamento. O treinador e a equipe com acesso a dados
-  sensíveis veem as datas, a fase estimada, os sintomas do dia e a observação. Dá para desligar e apagar. Se você informar o seu momento (anticoncepcional hormonal, gestação, pós-parto, menopausa ou sem menstruar), ele é tratado como os demais dados do ciclo.
+  treinador montar e ajustar o seu plano. Quando o aplicativo passar a cruzar esses cuidados com o seu plano, ele vai comparar os
+  cuidados com os alimentos e exercícios e avisar a equipe quando houver algo a conferir. Ele não faz diagnóstico nem decide por
+  ninguém. Quem da equipe não tiver acesso aos seus dados de saúde verá só que existe uma restrição, sem o motivo. Você também poderá
+  informar uma dor durante o treino, com a região e a intensidade, e a equipe poderá guardar anotações de trabalho sobre esses
+  cuidados.
+- **Ciclo menstrual (opcional):** só a própria aluna liga o acompanhamento, registra e apaga. Podemos tratar o seu momento (ciclo
+  natural, anticoncepcional hormonal, gestação, pós-parto, menopausa ou sem menstruar), as datas da menstruação, o fluxo, os sintomas,
+  como você se sentiu (energia, sono e humor) e as suas observações. São dados sensíveis. Com eles, o aplicativo estima a fase e a
+  próxima menstruação; isso não é diagnóstico. O treinador e a equipe com acesso a dados sensíveis podem ver esses dados. Quando o
+  aplicativo oferecer a escolha "O que meu treinador vê", eles verão só o que você liberar: nada, só o momento e a fase (com as datas
+  da menstruação), ou tudo. Os registros do ciclo não são consultados pelo assistente de inteligência artificial. Se você aceitar, a
+  gestação ou o pós-parto também entra nos seus cuidados de saúde e segue as regras deles. Você pode desligar e apagar quando quiser.
 - **Treino:** planos publicados, cargas e repetições registradas.
 - **Uso do aplicativo:** data do último acesso e registros de segurança, como o endereço de rede e o aparelho usados nas
   ações de gestão.
@@ -22,8 +31,8 @@
 Somente para montar e acompanhar o seu treino e a sua dieta, mostrar o seu histórico, enviar lembretes do aplicativo e
 manter o serviço seguro. Os seus dados não são vendidos e não são usados para propaganda.
 
-**Reserva online.** Ao reservar um horário, usamos seu nome, contato e o horário escolhido para confirmar a reserva e organizar a agenda do profissional. O
-registro é apagado 90 dias depois do horário.
+**Reserva online.** Ao reservar um horário, usamos seu nome, contato e o horário escolhido para confirmar a reserva e organizar a agenda do profissional. A
+reserva é apagada 90 dias depois do horário. Seu nome e contato ficam na lista de interessados do profissional.
 
 **Pontos de atenção.** Quando uma resposta sua numa atualização bate com uma regra criada pela consultoria, o aplicativo marca um ponto de atenção para a
 equipe. Essas marcas e os ajustes de regra feitos para você saem na sua exportação de dados e são apagados quando a sua conta é excluída
@@ -45,7 +54,8 @@ Privacidade.
 
 **Quando é usada**
 - A equipe da consultoria conversa com o assistente.
-- A equipe pede a leitura de um exame, para copiar os valores do laudo para a sua ficha.
+- Você ou a equipe pede a leitura de um exame, para copiar os valores do laudo para a sua ficha.
+- A equipe monta um plano ou uma dieta a partir de um arquivo.
 - A equipe traz planos, dietas e cadastros de outro lugar com a importação assistida.
 - A consultoria envia material próprio (apostilas, planilhas, anotações) para o assistente usar.
 
@@ -80,8 +90,9 @@ Privacidade.
 - Fotos e exames escaneados ou em imagem vão como imagem ou arquivo, e podem mostrar seu nome e outros dados visíveis.
 - Na importação assistida, o arquivo pode conter dados de alunos. Vai o texto lido, inclusive CPF, telefone, e-mail e endereço, se
   estiverem no arquivo; se for escaneado ou imagem, vai o arquivo inteiro. O nome do arquivo não vai.
-- O material da consultoria pode citar alunos. Antes de guardar, o sistema apaga CPF, e-mail, telefone, CEP e nome completo de aluno; o
-  primeiro nome sozinho pode continuar. Imagem e PDF escaneado vão inteiros para serem lidos.
+- O material da consultoria pode citar alunos. Antes de guardar, o sistema apaga CPF, e-mail, telefone, CEP e nome completo de aluno
+  cadastrado; o primeiro nome sozinho pode continuar. Imagem e PDF escaneado vão inteiros para serem lidos e ficam guardados, sem essa
+  limpeza, por no máximo 24 horas.
 - O que a equipe escreve na conversa e nas preferências do assistente também vai, como foi escrito, e pode citar valores, pagamentos ou
   saúde, mesmo sem o seu aceite.
 - Na importação assistida e no material da consultoria, o envio não depende do seu aceite: o arquivo pode ser de antes de você usar o
