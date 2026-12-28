@@ -277,6 +277,7 @@ pub struct TransporteReqwest {
 impl TransporteReqwest {
     pub fn novo() -> Result<Self, ErroDesktop> {
         let cliente = reqwest::Client::builder()
+            .user_agent(concat!("OvertrainingDesktop/", env!("CARGO_PKG_VERSION")))
             .redirect(Policy::none())
             .use_rustls_tls()
             .timeout(Duration::from_millis(TIMEOUT_PADRAO_MS))

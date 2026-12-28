@@ -6,6 +6,7 @@ pub mod erro;
 pub mod janelas;
 pub mod sessao;
 pub mod sistema;
+pub mod verificacao;
 
 use serde::Serialize;
 use tauri::{Manager, State};
@@ -40,6 +41,7 @@ use crate::sistema::{
     sistema_abrir_link_externo, sistema_definir_segundo_plano, sistema_encerrar_app,
     sistema_gerar_diagnostico, sistema_notificar,
 };
+use crate::verificacao::verificacao_humana_resolver;
 
 /// Informações básicas do ambiente desktop expostas ao frontend.
 #[derive(Debug, Clone, Serialize)]
@@ -174,6 +176,7 @@ pub fn executar() {
             atualizacao_verificar,
             verificar_atualizacoes,
             atualizacao_aplicar,
+            verificacao_humana_resolver,
         ])
         .run(tauri::generate_context!())
         .expect("Erro ao executar o aplicativo desktop do Overtraining");

@@ -9,9 +9,11 @@ import {
   type MensagemDoWidget,
 } from '../dominio/verificacaoHumana';
 import { ehAndroid, oferecerOutroNavegador } from '../dominio/navegadorEmbutido';
+import { ehDesktop } from '../plataforma/ambiente';
 import { useTema } from '../tema/TemaProvider';
 import { AbraNoNavegador } from './AbraNoNavegador';
 import { MensagemErro } from './Estados';
+import { VerificacaoNaJanela } from './VerificacaoNaJanela';
 import type { PropsVerificacaoHumana } from './verificacaoHumanaTipos';
 
 interface TurnstileApi {
@@ -65,13 +67,18 @@ function carregarScript(): Promise<TurnstileApi> {
   return promessa;
 }
 
+/** Na web do navegador, o widget na própria página; no Desktop, numa janela própria (`VerificacaoNaJanela`). */
+export function VerificacaoHumana(props: PropsVerificacaoHumana) {
+  return ehDesktop() ? <VerificacaoNaJanela {...props} /> : <WidgetNaPagina {...props} />;
+}
+
 /**
  * Widget do Turnstile na web: script da Cloudflare injetado uma vez, `render` explícito e `remove` ao desmontar. O tema
  * acompanha o do app (muda o tema, o widget é desenhado de novo). O token vai só a `onToken`, nunca a log. Com
  * `interaction-only` o quadro quase sempre fica escondido: a caixa sai do fluxo (não abre vão no `gap` do cartão) e só volta
  * quando o que a Cloudflare desenhou ganha altura (ResizeObserver), com um anúncio educado ao leitor de tela.
  */
-export function VerificacaoHumana({ siteKey, onToken, chave, aoReconferir, aoFalhar }: PropsVerificacaoHumana) {
+function WidgetNaPagina({ siteKey, onToken, chave, aoReconferir, aoFalhar }: PropsVerificacaoHumana) {
   const { modo } = useTema();
   const tema = modo === 'CLARO' ? 'light' : 'dark';
   const chaveValida = siteKeyValida(siteKey);

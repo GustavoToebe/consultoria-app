@@ -52,29 +52,39 @@ impl ConfigDesktop {
 
     /// Carrega a configuração considerando também o identificador do pacote Tauri
     /// (ex.: `app.overtraining.desktop.homolog` inicia em ambiente `Dev` por padrão).
+    ///
+    /// `OVERTRAINING_DESKTOP_AMBIENTE` e `OVERTRAINING_DESKTOP_API_URL` só valem em desenvolvimento e homologação: no
+    /// binário de produção são ignoradas, senão quem define o ambiente da máquina libera API (e a página da verificação
+    /// humana) em `localhost`.
     pub fn carregar_com_identificador(identificador: &str) -> Result<Self, ErroDesktop> {
         let eh_homologacao = identificador.trim().ends_with(".homolog");
-        let ambiente = match std::env::var("OVERTRAINING_DESKTOP_AMBIENTE") {
-            Ok(valor) if !valor.trim().is_empty() => AmbienteDesktop::de_str(&valor)?,
-            _ => {
-                if cfg!(debug_assertions) || eh_homologacao {
-                    AmbienteDesktop::Dev
-                } else {
-                    AmbienteDesktop::Producao
-                }
-            }
+        Self::resolver(
+            cfg!(debug_assertions) || eh_homologacao,
+            std::env::var("OVERTRAINING_DESKTOP_AMBIENTE").ok(),
+            std::env::var("OVERTRAINING_DESKTOP_API_URL").ok(),
+        )
+    }
+
+    /// `local`: build de desenvolvimento ou homologação (padrão `Dev` e variáveis de ambiente aceitas).
+    fn resolver(
+        local: bool,
+        ambiente: Option<String>,
+        url_api: Option<String>,
+    ) -> Result<Self, ErroDesktop> {
+        let variavel = |valor: Option<String>| valor.filter(|v| local && !v.trim().is_empty());
+        let ambiente = match variavel(ambiente) {
+            Some(valor) => AmbienteDesktop::de_str(&valor)?,
+            None if local => AmbienteDesktop::Dev,
+            None => AmbienteDesktop::Producao,
         };
 
-        let url_bruta = std::env::var("OVERTRAINING_DESKTOP_API_URL")
-            .ok()
-            .filter(|valor| !valor.trim().is_empty())
-            .unwrap_or_else(|| {
-                if ambiente.eh_dev() {
-                    URL_API_DEV_PADRAO.to_string()
-                } else {
-                    URL_API_PRODUCAO.to_string()
-                }
-            });
+        let url_bruta = variavel(url_api).unwrap_or_else(|| {
+            if ambiente.eh_dev() {
+                URL_API_DEV_PADRAO.to_string()
+            } else {
+                URL_API_PRODUCAO.to_string()
+            }
+        });
 
         Self::nova(ambiente, &url_bruta)
     }
@@ -212,6 +222,23 @@ mod tests {
             AmbienteDesktop::Dev
         );
         assert!(AmbienteDesktop::de_str("staging").is_err());
+    }
+
+    #[test]
+    fn producao_ignora_as_variaveis_de_ambiente() {
+        let config = ConfigDesktop::resolver(
+            false,
+            Some("dev".to_string()),
+            Some("http://localhost:8088/api".to_string()),
+        )
+        .expect("produção deve carregar");
+        assert_eq!(config.ambiente, AmbienteDesktop::Producao);
+        assert_eq!(config.url_api, URL_API_PRODUCAO);
+
+        let local =
+            ConfigDesktop::resolver(true, None, Some("http://localhost:8091/api".to_string()))
+                .expect("desenvolvimento aceita a variável");
+        assert_eq!(local.url_api, "http://localhost:8091/api");
     }
 
     #[test]

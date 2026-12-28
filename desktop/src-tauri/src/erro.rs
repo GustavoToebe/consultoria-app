@@ -16,6 +16,10 @@ pub enum ErroDesktop {
 
     #[error("Erro interno do aplicativo desktop: {0}")]
     Interno(String),
+
+    /// Janela do Turnstile fechada ou sem resposta a tempo; a mensagem aparece como está na tela de entrada.
+    #[error("{0}")]
+    VerificacaoNaoConcluida(String),
 }
 
 impl ErroDesktop {
@@ -26,6 +30,7 @@ impl ErroDesktop {
             Self::UrlApiNaoPermitida(_) => "URL_API_NAO_PERMITIDA",
             Self::NaoAutorizado(_) => "NAO_AUTORIZADO",
             Self::Interno(_) => "ERRO_INTERNO",
+            Self::VerificacaoNaoConcluida(_) => "VERIFICACAO_NAO_CONCLUIDA",
         }
     }
 
