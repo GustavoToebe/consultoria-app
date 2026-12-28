@@ -1,6 +1,6 @@
 # Mobilidade do aluno: redesenho no padrão do treino e da dieta
 
-Situação: Em revisão · Onde: branch `feat/mobilidade-aluno-redesenho` (sem push nem PR até o Gustavo mandar) · Atualizado: 04/12/2026
+Situação: Em andamento (segunda etapa, 28/12: a nova mobilidade) · Onde: branch `mobilidade-aluno-nova`; a primeira etapa (04/12, D1 a D9) já está na `main` · Atualizado: 28/12/2026
 
 ## Objetivo
 A tela de Mobilidade do aluno passa a seguir o padrão visual do treino do dia e da dieta: progresso do dia com barra, cabeçalho de bloco com contagem e estado de concluído, linhas com mais respiro e estado de feito, Orientações recolhível e chips de dia com o feito e o hoje. Só visual e organização: regra, API, dados e o que é salvo ao marcar não mudam.
@@ -23,6 +23,37 @@ A tela de Mobilidade do aluno passa a seguir o padrão visual do treino do dia e
 - [x] 2. Tela: progresso do dia, blocos, linhas, marcar, Orientações recolhível, chips — commit: — (sem commit; `app/src/app/aluno/mobilidade.tsx`, `app/src/aluno/PecasDaMobilidade.tsx` com teste, `app/src/aluno/DatasDaMobilidade.tsx`)
 - [x] 3. E2E da mobilidade do aluno (marcar, desmarcar, progresso, Orientações) e capturas — commit: — (sem commit; `app/e2e/mobilidade-aluno.spec.ts`, `app/e2e/capturas-mobilidade-aluno-redesenho.spec.ts`; capturas antes e depois em `capturas/mobilidade-aluno-redesenho/` na raiz do worktree, fora do git)
 - [x] 4. D9: ✓ neutro no feito de antes e verde só no recém-marcado — commit: — (sem commit; `app/src/app/aluno/mobilidade.tsx`, `app/src/aluno/PecasDaMobilidade.tsx` com teste, `app/e2e/mobilidade-aluno.spec.ts`; capturas `7-mobilidade-depois-*` em `capturas/aluno-limpeza/`)
+
+## Segunda etapa (28/12): a nova mobilidade
+Pedido do Gustavo de 28/12, com seis telas de referência: lista do dia, passo a passo, relógio, fim, Início e aba Treino. O que se grava, a fila sem internet, a contagem de dias, os emblemas e o PDF não mudam; sem migration, sem API nova e sem mudança nativa. O ✓ que saía da caixa (`ui/BotaoMarcar`) é outra entrega, que sobe antes.
+
+### Três decisões antigas que mudam
+| Antes | Agora | Quem decidiu |
+| --- | --- | --- |
+| "Sem cronômetro": só feito ou não feito | O passo a passo tem relógio quando a dose **inteira** é um tempo claro (`dominio/doseEmTempo`). Só começa no toque e nunca marca nem avança sozinho | Gustavo (28/12) |
+| "O vídeo abre fora do app" | O vídeo toca dentro do app (`VideoDoExercicio`, só depois de "Assistir aqui"); "Abrir no YouTube" continua. A prévia e a leitura do treinador seguem abrindo fora | Gustavo (28/12) |
+| Verde só no recém-marcado (D9) | Na mobilidade, o feito do dia fica verde (✓, linha e bloco), inclusive o que já estava feito ao abrir a tela. No treino e na dieta a regra de 11/11 continua | Gustavo (28/12) |
+
+### Decisões
+| # | Decisão | Valor | Quem decidiu |
+| --- | --- | --- | --- |
+| E1 | Passo a passo | `Modal` em tela cheia sobre a lista, não uma rota: a lista continua montada e o voltar (Android, navegador, Esc) cai no mesmo ponto | Claude (28/12) |
+| E2 | O que vira tempo | Só "30 s", "30 segundos", "1 min", "1 min 30", com ou sem "cada lado" e "2x" / "2 séries de". Faixa, repetição e qualquer outro texto não viram; o texto do treinador aparece sempre | Gustavo (28/12) |
+| E3 | Quem pode marcar | Uma regra só (`aluno/mobilidade/useMobilidadeDoDia`) para a tela, o Início e a aba Treino | Claude (28/12) |
+| E4 | Cartão do Início e da aba Treino | Um alvo só, que abre `/aluno/mobilidade`; o passo a passo começa de lá. Vale até a faixa compacta da aba Treino (menos de 1280), onde ela é uma coluna | Claude (28/12) |
+| E5 | Fim com sobra | "Faltaram 2", "Fazer os que faltam" e "Terminar assim" (volta à lista). "Mobilidade concluída" só com tudo feito | Gustavo (28/12) |
+| E6 | Orientações | Uma linha que abre no toque; aberta na primeira vez que o aluno vê aquela versão (guardado no aparelho). Substitui a D7 | Gustavo (28/12) |
+| E7 | Dias | `aluno/mobilidade/FileiraDeDias` só da mobilidade: até 7 dias numa fileira sem rolagem. `DatasDaMobilidade` fica com a água, sem mudança. Substitui a D8 na mobilidade | Gustavo (28/12) |
+| E8 | Barra de progresso | Verde (`sucesso`), como as prévias; antes era a cor da marca | Gustavo (prévia de 28/12) |
+| E9 | Colunas no computador | O cartão do dia, as orientações e os blocos se repartem em colunas que acabam perto uma da outra (`colunasMedidas` com altura estimada; o bloco já concluído pesa uma linha). Da primeira marca em diante congela, para nenhum bloco trocar de coluna | Claude (28/12) |
+
+### Passos
+- [x] 1. Regras puras e testes (`doseEmTempo`, `mobilidadePassoAPasso`): jest das duas regras (28/12, sem commit ainda)
+- [x] 2. Lista do dia: `e2e/mobilidade-aluno.spec.ts` (28/12, sem commit ainda)
+- [x] 3. Passo a passo, vídeo, relógio e fim: `e2e/mobilidade-passo-a-passo.spec.ts` (28/12, sem commit ainda)
+- [x] 4. Início e aba Treino: `e2e/mobilidade-passo-a-passo.spec.ts`, `inicio-aluno`, `aluno-layout-treino`, `sem-faixa-vazia-inicio` (28/12, sem commit ainda)
+- [x] 5. Ajuda, regra e design: `ajuda/conteudo.ts` e os gerados (assistente e guia do aluno), `docs/regras/app-aluno-e-dieta.md`, `docs/design-e-front.md` (28/12, sem commit ainda)
+- [x] 6. E2e e conferência visual em 390, 768, 1280, 1920 e 2560: na web, com dados fictícios; o Android fica para o próximo APK (28/12, sem commit ainda)
 
 ## Fora do escopo
 - Mudar o que é gravado ao marcar, a fila offline ou qualquer API.

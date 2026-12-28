@@ -535,15 +535,11 @@ test('modelo em 1920: "Como o aluno vê" mostra as orientações do modelo e aco
   const painel = page.getByTestId('coluna-resumo-mobilidade');
   await painel.getByRole('tab', { name: 'Como o aluno vê' }).click();
   const previa = painel.getByTestId('previa-ao-vivo-da-mobilidade');
-  // As orientações montam duas cópias invisíveis para medir (aluno/PecasDaMobilidade) e as tiram em seguida: enquanto existem,
-  // o texto aparece três vezes e o `getByText` estrito falha. Espera a medida acabar; a conferência é a mesma.
-  await expect(previa.getByTestId('orientacoes-medida-inteira')).toHaveCount(0);
   await expect(previa.getByText('Faça antes do treino, sem pressa, respirando fundo em cada posição.')).toBeVisible();
-  // O link inválido não vira "Ver vídeo" (como na publicação): só o do item 1.
-  await expect(previa.getByText('Ver vídeo')).toHaveCount(1);
+  // O link inválido não vira "Ver vídeo" (como na publicação): só o do item 1 (desde 28/12 um botão de ícone, com o nome).
+  await expect(previa.getByLabel(/^Ver vídeo de/)).toHaveCount(1);
   await abrirSobre(page);
   await page.getByRole('textbox', { name: 'Orientações (opcional)' }).fill('Novas orientações fictícias.');
-  await expect(previa.getByTestId('orientacoes-medida-inteira')).toHaveCount(0);
   await expect(previa.getByText('Novas orientações fictícias.')).toBeVisible();
   expect(naoTratadas).toEqual([]);
   expect(errosDaPagina).toEqual([]);

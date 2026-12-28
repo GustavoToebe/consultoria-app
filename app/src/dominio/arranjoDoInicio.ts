@@ -7,7 +7,7 @@ import { AREA_MINIMA_LADO_A_LADO } from './arranjoPrincipalComApoio';
  * embaixo, linhas na largura toda.
  */
 
-export type BlocoDoInicio = 'hoje' | 'dieta' | 'agua' | 'pendencias' | 'compromissos' | 'semana' | 'nivel' | 'vitrine' | 'mapa';
+export type BlocoDoInicio = 'hoje' | 'mobilidade' | 'dieta' | 'agua' | 'pendencias' | 'compromissos' | 'semana' | 'nivel' | 'vitrine' | 'mapa';
 /** Um bloco ou "Sua semana" e "Seu nível" juntos (`semanaENivel`: lado a lado, da mesma altura). */
 export type PecaDoInicio = BlocoDoInicio | 'semanaENivel';
 
@@ -20,15 +20,15 @@ export const MINIMO_DA_COLUNA_DO_INICIO = 360;
 /**
  * O Início abaixo do arranjo largo (24/11): o Hoje primeiro em qualquer largura, depois Dieta e Água, Sua semana e Seu nível
  * e o mapa do ano.
- * - Uma coluna (celular): Hoje › Dieta › Água › pendências › compromissos › semana › nível › mapa › vitrine.
- * - Duas colunas (tablet): Hoje e Dieta à esquerda, Água à direita, com pendências e compromissos embaixo de cada uma;
+ * - Uma coluna (celular): Hoje › Mobilidade › Dieta › Água › pendências › compromissos › semana › nível › mapa › vitrine.
+ * - Duas colunas (tablet): Hoje, Mobilidade e Dieta à esquerda, Água à direita, com pendências e compromissos embaixo de cada uma;
  *   depois semana e nível lado a lado e da mesma altura, e o mapa na largura toda.
  * - Sem o retorno (sem nível nem mapa) a semana vai para a pilha da Água, para não esticar sozinha na largura toda.
  */
 export function linhasDoInicio(o: { retorno: boolean; duasColunas: boolean }): LinhaDoInicio[] {
-  if (!o.duasColunas) return [[['hoje', 'dieta', 'agua', 'pendencias', 'compromissos', 'semana', 'nivel', 'mapa', 'vitrine']]];
-  if (!o.retorno) return [[['hoje', 'dieta', 'pendencias'], ['agua', 'compromissos', 'semana', 'vitrine']]];
-  return [[['hoje', 'dieta', 'pendencias'], ['agua', 'compromissos', 'vitrine']], [['semanaENivel']], [['mapa']]];
+  if (!o.duasColunas) return [[['hoje', 'mobilidade', 'dieta', 'agua', 'pendencias', 'compromissos', 'semana', 'nivel', 'mapa', 'vitrine']]];
+  if (!o.retorno) return [[['hoje', 'mobilidade', 'dieta', 'pendencias'], ['agua', 'compromissos', 'semana', 'vitrine']]];
+  return [[['hoje', 'mobilidade', 'dieta', 'pendencias'], ['agua', 'compromissos', 'vitrine']], [['semanaENivel']], [['mapa']]];
 }
 
 /** O arranjo largo vale da área de 972 em diante, a mesma em que a `PrincipalComApoio` abre lado a lado (apoio de 380). */
@@ -55,7 +55,7 @@ export function inicioLargoDoAluno(o: { retorno: boolean; vitrine: boolean }): I
   const linhas: PecaDoInicio[] = ['semanaENivel'];
   if (o.retorno) linhas.push('mapa');
   if (o.vitrine) linhas.push('vitrine');
-  return { principal: ['hoje', 'dieta', 'compromissos'], apoio: ['pendencias', 'agua'], linhas };
+  return { principal: ['hoje', 'mobilidade', 'dieta', 'compromissos'], apoio: ['pendencias', 'agua'], linhas };
 }
 
 /** Colunas da grade de produtos da vitrine larga: célula mínima de 240 e no máximo uma por item (dois itens dividem a linha, sem coluna vazia). */

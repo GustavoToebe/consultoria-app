@@ -57,7 +57,9 @@ async function semRegistro(page: Page) {
 async function comRegistro(page: Page, largura: number) {
   if (largura === 390) await expect(page.locator('a[href*="/aluno/sessao/"]').first()).toBeVisible();
   else await expect(page.getByRole('button', { name: 'Começar treino', exact: true })).toBeVisible();
-  await expect(page.getByRole('checkbox', { name: /^Gato e vaca fictício: não feito em/ })).toBeVisible();
+  // No celular a aba Treino tem só o cartão da mobilidade (28/12); o ✓ fica em /aluno/mobilidade.
+  if (largura === 390) await expect(page.getByRole('link', { name: 'Mobilidade, 0 de 1 feito hoje. Começar' })).toBeVisible();
+  else await expect(page.getByRole('checkbox', { name: /^Gato e vaca fictício: não feito em/ })).toBeVisible();
   await expect(page.getByText(/só para consulta/)).toHaveCount(0);
 }
 
@@ -70,7 +72,6 @@ for (const largura of [390, 1366]) {
 
       await page.goto('/aluno/treino');
       await expect(page.getByText('Divisões da semana', { exact: true })).toBeVisible();
-      await expect(page.getByText('Gato e vaca fictício', { exact: true })).toBeVisible();
       await capturar(page, `treino-${sufixo}`);
       await comRegistro(page, largura);
       await expect(page.getByText('Você está vendo outro plano. Para registrar uma série, volte ao plano em uso.', { exact: true })).toHaveCount(0);
@@ -108,9 +109,15 @@ for (const largura of [390, 1366]) {
 
       await concluido.click();
       await expect(page.getByText('Você está vendo outro plano. Para registrar uma série, volte ao plano em uso.', { exact: true })).toBeVisible();
-      await expect(page.getByText('Gato e vaca fictício', { exact: true })).toBeVisible();
+      if (largura === 390) await expect(page.getByRole('link', { name: 'Mobilidade, Só para consulta.' })).toBeVisible();
+      else await expect(page.getByText('Gato e vaca fictício', { exact: true })).toBeVisible();
       await capturar(page, `treino-outro-${sufixo}`);
       await semRegistro(page);
+      if (largura === 390) {
+        await page.getByRole('link', { name: 'Mobilidade, Só para consulta.' }).click();
+        await expect(page.getByText('Gato e vaca fictício', { exact: true })).toBeVisible();
+        await semRegistro(page);
+      }
 
       expect(naoTratadas).toEqual([]);
       expect(errosDaPagina).toEqual([]);

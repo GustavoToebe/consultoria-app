@@ -15,11 +15,11 @@ describe('arranjoDoInicioLargo', () => {
   });
 
   it('duas: apoio só com pendências e Água, o resto numa pilha', () => {
-    expect(PECAS_DE_DUAS).toEqual({ principal: ['hoje', 'dieta', 'compromissos', 'semana', 'nivel'], apoio: ['pendencias', 'agua'] });
+    expect(PECAS_DE_DUAS).toEqual({ principal: ['hoje', 'mobilidade', 'dieta', 'compromissos', 'semana', 'nivel'], apoio: ['pendencias', 'agua'] });
   });
 
   it('colunas: Hoje abre a primeira, Dieta a segunda e as pendências a última', () => {
-    const alturas = PECAS_DAS_COLUNAS.map((b) => ({ hoje: 414, dieta: 330, pendencias: 280, agua: 235, semana: 152, nivel: 170, compromissos: 215 })[b]);
+    const alturas = PECAS_DAS_COLUNAS.map((b) => ({ hoje: 414, mobilidade: 150, dieta: 330, pendencias: 280, agua: 235, semana: 152, nivel: 170, compromissos: 215 })[b]);
     const coluna = colunasMedidas(alturas, COLUNAS_DO_INICIO_LARGO, 24, PECAS_DAS_COLUNAS.map((b) => REGRAS_DAS_COLUNAS[b]));
     expect([coluna[PECAS_DAS_COLUNAS.indexOf('hoje')], coluna[PECAS_DAS_COLUNAS.indexOf('dieta')], coluna[PECAS_DAS_COLUNAS.indexOf('pendencias')]]).toEqual([0, 1, 2]);
   });
