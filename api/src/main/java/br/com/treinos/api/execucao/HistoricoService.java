@@ -289,7 +289,8 @@ public class HistoricoService {
                 .toList(), indicesLidos);
         return feitas.stream().map(e -> {
             IndiceVersao indice = indicesLidos.get(e.getPlanoVersaoId());
-            boolean trocado = indice != null && (indice.foraDaVersao(e.getExercicioUid(), e.getExercicioId())
+            boolean trocado = indice != null && e.getExercicioId() != null
+                    && (indice.foraDaVersao(e.getExercicioUid(), e.getExercicioId())
                     || indice.temAlternativa(e.getExercicioUid(), e.getExercicioId()));
             return new Procurado(trocado ? null : e.getExercicioUid(), e.getExercicioId(),
                     nomeExecutado(indice, e.getExercicioUid(), e.getExercicioId(), daBiblioteca));

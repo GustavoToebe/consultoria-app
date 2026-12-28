@@ -504,6 +504,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 ## Pendências soltas
 
+- **Última carga depois de recarregar o pacote no meio do treino (28/12/2026), no app:** o pacote passa a trazer a carga de HOJE, `ultimaCarga` (`aluno/useSessaoDoDia.ts`) descarta por não ser anterior ao dia e, se o registro antigo não está no aparelho (plano renovado: uid antigo), a 2ª série fica sem sugestão ("Sem registro anterior"; o Back off e "Repetir" continuam). Origem: hotfix da última carga. Próximo: coordenador, PR de app.
 - **"Anterior" e recordes em exercício livre (28/12/2026):** `SeriesAnterioresService` e `RecordesService` só recebem exercícios da biblioteca; o exercício livre fica sem os dois depois de trocar de plano (a última carga já casa pelo nome). Origem: hotfix da última carga. Próximo: coordenador, quando o Gustavo pedir.
 - **Desktop, visualização dividida (28/12/2026), defeito provável, não testado:** ligar ou desligar a divisão muda `children` de lugar na árvore (`app/src/desktop/ProvedorDesktop.tsx`, render de `estadoAbas.divisao.ativa`), o que deve remontar a tela e perder o formulário sem perguntar. Decidir entre perguntar "Sair sem salvar?" ou manter a tela montada. Origem: passo 5 de [overtraining-desktop-atualizacao.md](overtraining-desktop-atualizacao.md). Próximo: coordenador.
 - **Desktop, teste vermelho (28/12/2026):** `desktopExclusivoTreinador.test.tsx` falha em 1 caso: o mock de `aluno/barra/TreinoEmAndamento` não exporta `useTreinoEmAndamentoAtual`. Próximo: coordenador.
