@@ -150,7 +150,7 @@ function ListaDeOpcoes({ rotulo, rotuloDaBusca, opcoes, marcados, aoMudar, comFo
   const linhas = (
     <View accessibilityRole="list" accessibilityLabel={rotulo}>
       {visiveis.length === 0 ? <Texto variante="suave" style={estilos.vazio}>Nenhuma opção encontrada.</Texto> : null}
-      {visiveis.map((o) => <Linha key={o.valor} rotulo={o.rotulo} estado={marcados.has(o.valor) ? 'todos' : 'nenhum'} aoTocar={() => alternar(o.valor, !marcados.has(o.valor))} />)}
+      {visiveis.map((o) => <Linha key={o.valor} rotulo={o.rotulo} detalhe={o.detalhe} estado={marcados.has(o.valor) ? 'todos' : 'nenhum'} aoTocar={() => alternar(o.valor, !marcados.has(o.valor))} />)}
     </View>
   );
   return (
@@ -177,13 +177,13 @@ function ListaDeOpcoes({ rotulo, rotuloDaBusca, opcoes, marcados, aoMudar, comFo
 }
 
 /** Linha com caixa de marcar; `estado` 'alguns' mostra o traço (só no "Marcar todos"). */
-function Linha({ rotulo, estado, aoTocar, negrito }: { rotulo: string; estado: 'nenhum' | 'alguns' | 'todos'; aoTocar: () => void; negrito?: boolean }) {
+function Linha({ rotulo, detalhe, estado, aoTocar, negrito }: { rotulo: string; detalhe?: string; estado: 'nenhum' | 'alguns' | 'todos'; aoTocar: () => void; negrito?: boolean }) {
   const { cores } = useTema();
   const marcada = estado !== 'nenhum';
   return (
     <Pressable
       accessibilityRole="checkbox"
-      accessibilityLabel={rotulo}
+      accessibilityLabel={detalhe ? `${rotulo}, ${detalhe}` : rotulo}
       accessibilityState={{ checked: estado === 'alguns' ? 'mixed' : marcada }}
       aria-checked={estado === 'alguns' ? 'mixed' : marcada}
       onPress={aoTocar}
@@ -193,6 +193,7 @@ function Linha({ rotulo, estado, aoTocar, negrito }: { rotulo: string; estado: '
         {estado === 'alguns' ? <Minus size={16} color={cores.fundo} strokeWidth={3} /> : null}
       </View>
       <Texto style={[estilos.rotuloLinha, negrito && { fontFamily: fontes.semi }]}>{rotulo}</Texto>
+      {detalhe ? <Texto variante="pequeno" numerico>{detalhe}</Texto> : null}
     </Pressable>
   );
 }

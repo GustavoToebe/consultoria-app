@@ -80,7 +80,7 @@ for (const largura of [1280, 390]) {
     const grafico = page.getByRole('img', { name: /^Recebido \(bruto\) e .* por mês, de/ });
     await expect(grafico).toBeVisible();
     // Eixo (1) + recebido e lançamentos de cada um dos três meses zerados (6).
-    await expect(grafico.locator('svg text', { hasText: /^R\$ 0$/ })).toHaveCount(7);
+    await expect(grafico.locator('svg text', { hasText: /^R\$\s0$/ })).toHaveCount(7);
     await expect(grafico.locator('svg rect')).toHaveCount(0);
     await grafico.scrollIntoViewIfNeeded();
     await capturar(page, `inicio-recebido-zero-${largura}`);

@@ -32,7 +32,7 @@ export function ColunaCheia({ style, ...resto }: ViewProps) {
 /**
  * Índice do editor de questionário na tela larga, no cartão "Nesta página" (`ui/IndiceDeSecoes`): na Inscrição, antes de
  * tudo, os campos fixos da página; "Instruções" (ícone) e cada seção (número) com a meta ("6 perguntas · 2
- * obrigatórias") e a bolinha âmbar da pendência para publicar. Parado ao rolar logo abaixo da barra (`fixo` da peça), com a
+ * obrigatórias") e o que impede publicar, em vermelho com ícone e texto. Parado ao rolar logo abaixo da barra (`fixo` da peça), com a
  * altura do conteúdo e nunca além da base da janela: a lista rola por dentro (correções do lote de 30/11: o cartão
  * esticado deixava um vão sob o último item e cortava o Resumo na base da janela). No rodapé, sem deixar a coluna vazia: o Resumo
  * (14/12: Seções, Perguntas e Obrigatórias em cartões pequenos e neutros, como os do Resumo da mobilidade; a barra fina da
@@ -101,10 +101,10 @@ export function IndiceDoQuestionario({ itens, atual, largura, aoEscolher, campos
 
 /**
  * O índice abaixo de 1280 px de área (07/12): a lista suspensa "Nesta página" no topo do editor, com a seção à vista e as
- * mesmas seções do cartão (título e contagem). Escolher faz o mesmo que tocar no item do cartão.
+ * mesmas seções do cartão (título, contagem e o que corrigir). Escolher faz o mesmo que tocar no item do cartão.
  */
 export function IndiceSuspenso({ itens, atual, aoEscolher }: { itens: readonly ItemDoIndice[]; atual: number; aoEscolher: (indice: number) => void }) {
-  const opcoes = itens.map((x) => ({ valor: x.chave, rotulo: x.titulo, detalhe: x.meta }));
+  const opcoes = itens.map((x) => ({ valor: x.chave, rotulo: x.titulo, detalhe: x.pendencia ? `${x.meta} · A corrigir: ${x.pendencia}` : x.meta }));
   return <View style={estilos.suspenso}>
     <EscolhaSuspensa rotulo="Nesta página" titulo="Seções do questionário" valor={itens[atual]?.chave ?? itens[0]?.chave ?? ''}
       opcoes={opcoes} rotuloDaBusca="Buscar seção" textoVazio="Nenhuma seção encontrada."

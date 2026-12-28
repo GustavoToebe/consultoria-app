@@ -120,8 +120,8 @@ describe('contratação', () => {
   }) as ContratacaoResponse;
 
   it('rótulo com plano, periodicidade, valor e início; pausada avisa', () => {
-    expect(rotuloDaContratacao(c({}))).toBe('Plano Mensal · Mensal · R$ 300,00 · desde 05/10/2026');
-    expect(rotuloDaContratacao(c({ situacao: 'PAUSADA' }))).toBe('Plano Mensal · Mensal · R$ 300,00 · desde 05/10/2026 · pausada');
+    expect(rotuloDaContratacao(c({}))).toBe('Plano Mensal · Mensal · R$\u00a0300,00 · desde 05/10/2026');
+    expect(rotuloDaContratacao(c({ situacao: 'PAUSADA' }))).toBe('Plano Mensal · Mensal · R$\u00a0300,00 · desde 05/10/2026 · pausada');
     expect(rotuloDaContratacao(c({ planoNome: null }))).toContain('Plano · ');
   });
 

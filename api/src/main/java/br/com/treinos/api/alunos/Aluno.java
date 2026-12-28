@@ -193,6 +193,10 @@ public class Aluno {
     @Column(name = "meta_do_peso")
     private br.com.treinos.api.consultoria.MetaDoPeso metaDoPeso;
 
+    /** Meta de peso em kg (V367); nulo = sem. Dado sensível, como a direção acima. */
+    @Column(name = "meta_do_peso_kg")
+    private java.math.BigDecimal metaDoPesoKg;
+
     @Column(name = "ciclo_ativado_em")
     private Instant cicloAtivadoEm;
 
@@ -514,6 +518,7 @@ public class Aluno {
         this.perfilDestaques = null;
         this.perfilRecordes = null;
         this.metaDoPeso = null;
+        this.metaDoPesoKg = null;
         this.instagram = null;
         this.tiktok = null;
         this.youtube = null;
@@ -536,6 +541,15 @@ public class Aluno {
 
     public void alterarMetaDoPeso(br.com.treinos.api.consultoria.MetaDoPeso meta) {
         this.metaDoPeso = meta;
+        this.atualizadoEm = Instant.now();
+    }
+
+    public java.math.BigDecimal getMetaDoPesoKg() {
+        return metaDoPesoKg;
+    }
+
+    public void alterarMetaDoPesoKg(java.math.BigDecimal kg) {
+        this.metaDoPesoKg = kg;
         this.atualizadoEm = Instant.now();
     }
 

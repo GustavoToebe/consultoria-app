@@ -1,4 +1,4 @@
-import type { RegistroAguaLocal, RegistroLocal, RegistroMobilidadeLocal, RegistroNotaLocal, RegistroSessaoConcluidaLocal } from '../offline/repositorioLocal';
+import type { RegistroAguaLocal, RegistroCardioLocal, RegistroLocal, RegistroMobilidadeLocal, RegistroNotaLocal, RegistroSessaoConcluidaLocal } from '../offline/repositorioLocal';
 
 /**
  * O que o aluno enxerga da fila de envio (selo, Conta, aviso de "Sair" e "Excluir conta"). Com "Concluir treino"
@@ -14,6 +14,8 @@ export function filaVisivel(
   agua: readonly Pick<RegistroAguaLocal, 'situacao'>[] = [],
   /** As notas dos exercícios na fila: seguem a chave das conclusões (sem ela nem são enviadas). */
   notas: readonly Pick<RegistroNotaLocal, 'situacao'>[] = [],
+  /** Os cardios na fila (sempre contam: não dependem de chave). */
+  cardios: readonly Pick<RegistroCardioLocal, 'situacao'>[] = [],
 ): {
   pendentes: number;
   falhasDeConclusao: RegistroSessaoConcluidaLocal[];
@@ -26,6 +28,7 @@ export function filaVisivel(
       mobilidade.filter((r) => r.situacao === 'LOCAL').length +
       visiveis.filter((r) => r.situacao === 'LOCAL').length +
       agua.filter((r) => r.situacao === 'LOCAL').length +
+      cardios.filter((r) => r.situacao === 'LOCAL').length +
       (retornoHabilitado ? notas.filter((r) => r.situacao === 'LOCAL').length : 0),
     falhasDeConclusao: visiveis.filter((r) => r.situacao === 'FALHOU'),
     sessoesConcluidasNoAparelho: visiveis,

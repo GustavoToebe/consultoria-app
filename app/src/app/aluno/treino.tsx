@@ -3,6 +3,8 @@ import { FileDown, Play, Trophy } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 
+import { BotaoRegistrarCardio } from '../../aluno/cardio/BotaoRegistrarCardio';
+import { FaixaCardioEmAndamento } from '../../aluno/cardio/FaixaCardioEmAndamento';
 import { ExerciciosDoDia } from '../../aluno/ExerciciosDoDia';
 import { CartaoDivisaoLeitura, LinhaDaDivisao } from '../../aluno/LinhaDaDivisao';
 import { OrientacoesDoTreinador } from '../../aluno/OrientacoesDoTreinador';
@@ -187,7 +189,8 @@ function ConteudoDoTreino() {
   const largura = larguraDoApoioDaFaixa(faixa);
 
   return (<>
-      <Cabecalho titulo="Treino" descricao="As divisões da semana, do jeito que o treinador montou." />
+      <Cabecalho titulo="Treino" descricao="As divisões da semana, do jeito que o treinador montou." acoes={<BotaoRegistrarCardio />} />
+      <FaixaCardioEmAndamento />
       {!pacote && pacoteRecusado ? <View testID="pacote-recusado"><Alerta tom="atencao" texto={TEXTO_PACOTE_RECUSADO} /></View> : null}
       {!pacote && !pacoteRecusado && carregando ? <Esqueleto texto="Carregando seu treino" cartoes={2} /> : null}
       {!pacote && !pacoteRecusado && !carregando && erroPacote ? (

@@ -40,7 +40,6 @@ test('1280 × 720: o Tab pelo formulário nunca deixa o foco atrás do rodapé d
   });
   await page.goto('/treinador/configuracoes/padroes-do-acompanhamento');
   await expect(page.getByRole('heading', { level: 1, name: 'Padrões do acompanhamento' })).toBeVisible();
-  await page.getByRole('button', { name: /^Ciclo menstrual: textos das fases/ }).first().click();
   await expect(page.getByRole('textbox', { name: 'Lútea', exact: true })).toBeVisible();
   // Uma alteração mostra o rodapé grudado; a página é mais alta que a janela.
   await page.getByRole('button', { name: '7 dias', exact: true }).click();

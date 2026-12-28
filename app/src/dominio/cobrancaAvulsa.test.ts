@@ -122,17 +122,17 @@ describe('confirmação', () => {
     expect(quantidadeDeCobrancas(corpo(2, 3))).toBe(6);
     const c = confirmacaoDaAvulsa(corpo(2, 3));
     expect(c.titulo).toBe('Gerar 6 cobranças?');
-    expect(sem(c.detalhe)).toBe('2 alunos × 3 parcelas de R$ 150,00: total de R$ 900,00. O primeiro vencimento é 05/12/2026.');
+    expect(sem(c.detalhe)).toBe('2 alunos × 3 parcelas de R$\u00a0150,00: total de R$\u00a0900,00. O primeiro vencimento é 05/12/2026.');
   });
   it('singular', () => {
     const c = confirmacaoDaAvulsa(corpo(1, 1, 9_990));
     expect(c.titulo).toBe('Gerar 1 cobrança?');
-    expect(sem(c.detalhe)).toBe('1 aluno × R$ 99,90: total de R$ 99,90. O primeiro vencimento é 05/12/2026.');
+    expect(sem(c.detalhe)).toBe('1 aluno × R$\u00a099,90: total de R$\u00a099,90. O primeiro vencimento é 05/12/2026.');
   });
   it('o teto (100 alunos × 12 parcelas × R$ 10 milhões) segue em inteiros exatos', () => {
     const c = confirmacaoDaAvulsa(corpo(100, 12, 1_000_000_000));
     expect(c.titulo).toBe('Gerar 1.200 cobranças?'.replace('1.200', '1200'));
-    expect(sem(c.detalhe)).toContain('R$ 12.000.000.000,00');
+    expect(sem(c.detalhe)).toContain('R$\u00a012.000.000.000,00');
   });
   it('texto do sucesso', () => {
     expect(textoDaAvulsaGerada({ alunos: 2, cobrancas: 6 })).toBe('6 cobranças geradas para 2 alunos.');

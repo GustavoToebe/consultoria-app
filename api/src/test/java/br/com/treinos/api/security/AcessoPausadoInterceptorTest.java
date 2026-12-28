@@ -35,17 +35,17 @@ class AcessoPausadoInterceptorTest {
 
     private static final String CONTRATO = "/aluno/contratos/" + UUID.randomUUID();
 
-    /** As quatro rotas de envio da fila offline: só a trava do contrato as libera (D19). */
+    /** As rotas de envio da fila offline: só a trava do contrato as libera (D19). */
     private static final String[][] FILA = {
             {"POST", "/aluno/execucoes/lote"}, {"POST", "/aluno/mobilidade/registros"},
-            {"POST", "/aluno/agua"}, {"POST", "/aluno/sessoes-concluidas"}};
+            {"POST", "/aluno/agua"}, {"POST", "/aluno/sessoes-concluidas"}, {"POST", "/aluno/cardios"}};
 
     /** Amostra das rotas reais do aluno (controllers) que nenhuma das duas listas pode liberar. */
     private static final String[] FORA_DAS_DUAS_LISTAS = {
             "GET /aluno/painel", "GET /aluno/dieta", "GET /aluno/mobilidade", "GET /aluno/pastas", "GET /aluno/pastas/" + UUID.randomUUID(),
             "GET /aluno/execucoes", "GET /aluno/progresso", "GET /aluno/pesos",
             "GET /aluno/mobilidade/registros", "GET /aluno/agua", "GET /aluno/sessoes-concluidas",
-            "PUT /aluno/execucoes/lote", "DELETE /aluno/agua", "PUT /aluno/agua", "GET /aluno/execucoes/lote",
+            "GET /aluno/cardios", "PUT /aluno/cardios", "DELETE /aluno/cardios", "PUT /aluno/execucoes/lote", "DELETE /aluno/agua", "PUT /aluno/agua", "GET /aluno/execucoes/lote",
             "GET /aluno/exercicios/demonstracoes", "GET /aluno/exercicios/" + UUID.randomUUID() + "/imagem",
             "GET /aluno/anamnese", "POST /aluno/anamnese/" + UUID.randomUUID() + "/enviar", "GET /aluno/atualizacao", "GET /aluno/atualizacoes",
             "POST /aluno/atualizacao/enviar", "POST /aluno/atualizacao/atraso", "GET /aluno/avaliacoes-fisicas",

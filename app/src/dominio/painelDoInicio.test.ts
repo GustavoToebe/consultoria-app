@@ -695,13 +695,13 @@ describe('Financeiro', () => {
     const b = bloco('financeiro');
     const v = cartaoDe(b, 'financeiro.vencidas');
     // 2 alunos com 3 cobranças vencidas: o cartão conta cobranças (`cobrancas`), como o painel do Financeiro.
-    expect(v).toMatchObject({ texto: 'R$ 451', enfase: 'vermelho', moeda: true, detalhe: '3 cobranças', estado: 'valor' });
-    expect(v.falado).toContain('R$ 450,50');
+    expect(v).toMatchObject({ texto: 'R$\u00a0451', enfase: 'vermelho', moeda: true, detalhe: '3 cobranças', estado: 'valor' });
+    expect(v.falado).toContain('R$\u00a0450,50');
     expect(v.falado).toContain('3 cobranças');
     const c = cartaoDe(b, 'financeiro.vencendo');
-    expect(c).toMatchObject({ texto: 'R$ 1.241', enfase: 'ambar', detalhe: '4 cobranças' });
-    expect(c.falado).toContain('R$ 1.240,60');
-    expect(cartaoDe(b, 'financeiro.recebido')).toMatchObject({ texto: 'R$ 3.500', enfase: 'verde', largo: true, rotulo: 'Recebido no mês (bruto)' });
+    expect(c).toMatchObject({ texto: 'R$\u00a01.241', enfase: 'ambar', detalhe: '4 cobranças' });
+    expect(c.falado).toContain('R$\u00a01.240,60');
+    expect(cartaoDe(b, 'financeiro.recebido')).toMatchObject({ texto: 'R$\u00a03.500', enfase: 'verde', largo: true, rotulo: 'Recebido no mês (bruto)' });
   });
 
   it('Recebido no mês vem do resultadoDoMes, nunca do cartão do período de 6 meses', () => {
@@ -725,8 +725,8 @@ describe('Financeiro', () => {
       inadimplentes: fontePronta(inadimplentes({ total: 0, cobrancas: 0, valorTotalCentavos: 0 })),
       financeiro: fontePronta(financeiro({ proximosRecebimentos: { fonte: 'ABERTAS', em7Dias: { valorCentavos: 0, cobrancas: 0 }, em30Dias: { valorCentavos: 0, cobrancas: 0 } } })),
     }));
-    expect(cartaoDe(b, 'financeiro.vencidas')).toMatchObject({ estado: 'valor', texto: 'R$ 0', enfase: 'zero', detalhe: null });
-    expect(cartaoDe(b, 'financeiro.vencendo')).toMatchObject({ estado: 'valor', texto: 'R$ 0', enfase: 'zero' });
+    expect(cartaoDe(b, 'financeiro.vencidas')).toMatchObject({ estado: 'valor', texto: 'R$\u00a00', enfase: 'zero', detalhe: null });
+    expect(cartaoDe(b, 'financeiro.vencendo')).toMatchObject({ estado: 'valor', texto: 'R$\u00a00', enfase: 'zero' });
   });
 
   it('valor nulo é sem dado ("Não carregou"), mesmo com 0 cobranças: o app não converte nulo em zero', () => {
@@ -782,7 +782,7 @@ describe('Financeiro', () => {
 
   it('recebido igual a zero de verdade fica cinza', () => {
     const b = bloco('financeiro', fontes({ financeiro: fontePronta(financeiro({ resultadoDoMes: { rotulo: 'out/2026', mes: '2026-10', recebidoCentavos: 0 } })) }));
-    expect(cartaoDe(b, 'financeiro.recebido')).toMatchObject({ estado: 'valor', texto: 'R$ 0', enfase: 'zero' });
+    expect(cartaoDe(b, 'financeiro.recebido')).toMatchObject({ estado: 'valor', texto: 'R$\u00a00', enfase: 'zero' });
   });
 
   it('consultas falharam: Vencidas e Vencendo "Não carregou" (caso b)', () => {
@@ -809,12 +809,12 @@ describe('Financeiro', () => {
 
 describe('reaisSemCentavos', () => {
   it('arredonda, separa milhar com ponto e trata zero e negativo', () => {
-    expect(reaisSemCentavos(0)).toBe('R$ 0');
-    expect(reaisSemCentavos(124060)).toBe('R$ 1.241');
-    expect(reaisSemCentavos(99)).toBe('R$ 1');
-    expect(reaisSemCentavos(49)).toBe('R$ 0');
-    expect(reaisSemCentavos(123456789)).toBe('R$ 1.234.568');
-    expect(reaisSemCentavos(-250000)).toBe('-R$ 2.500');
+    expect(reaisSemCentavos(0)).toBe('R$\u00a00');
+    expect(reaisSemCentavos(124060)).toBe('R$\u00a01.241');
+    expect(reaisSemCentavos(99)).toBe('R$\u00a01');
+    expect(reaisSemCentavos(49)).toBe('R$\u00a00');
+    expect(reaisSemCentavos(123456789)).toBe('R$\u00a01.234.568');
+    expect(reaisSemCentavos(-250000)).toBe('-R$\u00a02.500');
   });
 });
 
@@ -825,12 +825,12 @@ describe('Recebido e lançamentos (barras)', () => {
     if (!g || g.tipo !== 'barras') throw new Error('esperava barras');
     expect(g.desenhar).toBe(true);
     expect(g.meses.map((m) => m.rotulo)).toEqual(['set/2026', 'out/2026']);
-    expect(g.meses[0]).toMatchObject({ recebido: 500000, lancamentos: 20000, recebidoTexto: 'R$ 5.000', parcial: false });
+    expect(g.meses[0]).toMatchObject({ recebido: 500000, lancamentos: 20000, recebidoTexto: 'R$\u00a05.000', parcial: false });
     expect(g.meses[1]).toMatchObject({ recebido: null, lancamentos: 0, recebidoTexto: '—', parcial: true });
     expect(g.maximo).toBe(500000);
     expect(g.semDados).toBe(false);
     expect(g.notas.join(' ')).toContain('em andamento');
-    expect(g.descricao).toContain('set/2026: recebido R$ 5.000,00');
+    expect(g.descricao).toContain('set/2026: recebido R$\u00a05.000,00');
     expect(g.descricao).toContain('out/2026: recebido sem dado');
   });
 

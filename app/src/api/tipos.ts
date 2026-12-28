@@ -526,6 +526,8 @@ export interface AlunoDetalhe {
   endereco?: EnderecoDoAluno | null;
   /** Meta própria do aluno (`ALUNO_SENSIVEL_LER`): a API omite sem a permissão e quando vale a da consultoria. */
   metaDoPeso?: MetaDoPeso | null;
+  /** Meta de peso em kg (número); omitida sem `ALUNO_SENSIVEL_LER` e quando não há. */
+  metaDoPesoKg?: number | null;
   ativo: boolean;
   temAcesso: boolean;
   conviteExpiraEm: string | null;
@@ -619,6 +621,11 @@ export interface AlunoRequest {
    * CPF e endereço, só vale com `ALUNO_SENSIVEL_ALTERAR`. Conversão do campo em `dominio/metaDoPesoNaFicha`.
    */
   metaDoPeso?: MetaDoPeso | 'PADRAO_DA_CONSULTORIA' | null;
+  /**
+   * Meta de peso em kg como TEXTO com ponto (`dominio/metaDoPesoNaFicha.metaEmKgParaEnvio`): ausente ou `null` não mexe,
+   * `''` apaga; fora de (0, 500) ou com mais de duas casas = 422 no campo. Só vale com `ALUNO_SENSIVEL_ALTERAR`.
+   */
+  metaDoPesoKg?: string | null;
   versao?: number | null;
   /** Dias do ciclo do aluno (1 a 365): sugere o fim do período ao criar uma pasta. */
   diasAtualizacao?: number | null;
@@ -1504,6 +1511,8 @@ export interface VersaoResumo {
 }
 
 export interface PlanoDetalhe<C> {
+  /** Só o modelo do Planejamento tem (`dominio/modelos.detalheDoModelo`); plano de aluno não. */
+  descricao?: string | null;
   plano: PlanoResumo;
   rascunho: C;
   versoes: VersaoResumo[];
@@ -1670,6 +1679,8 @@ export interface RegistroPeso {
   registradoPeloAluno?: boolean;
   /** Meta efetiva do aluno (a dele ou a da consultoria), igual em todos os itens; ausente = sem cor. */
   metaDoPeso?: MetaDoPeso;
+  /** Meta de peso em kg do aluno, igual em todos os itens; nula = sem. Texto por `dominio/metaDoPesoNaFicha`. */
+  metaDoPesoKg?: number | null;
 }
 
 // ---- Aluno ----
@@ -1824,7 +1835,48 @@ export interface PainelAluno {
   ultimasCargasLivres?: Record<string, UltimaCarga>;
   /** `instrucoesTreino` falta em pacote salvo antes desta versão. */
   configuracao: ConfiguracaoAluno;
+  /** Por `exercicioId` do plano: o tipo do cardio. Sem a chave (pacote antigo, exercício sem tipo) o aluno escolhe no resumo. */
+  tiposDeCardio?: Record<string, TipoDeCardio>;
   geradoEm: string;
+}
+
+// ---- Registro do cardio (docs/planos/cardio-registro-e-imagem.md; regras puras em `dominio/registroDeCardio`) ----
+
+/** Lista própria do registro: a da biblioteca mais a caminhada. */
+export type TipoDeRegistroDeCardio = TipoDeCardio | 'CAMINHADA';
+
+/**
+ * `POST /aluno/cardios` (`{registros}`, até 100, responde `LoteResponse`) e `GET /aluno/cardios?de=&ate=` (só os não
+ * removidos). Do plano = `planoVersaoId`, `sessaoUid`, `exercicioUid` e `serieUid` (os quatro ou nenhum); avulso, só o `id`.
+ */
+export interface RegistroCardio {
+  /** Gerado no aparelho. */
+  id: string;
+  data: string;
+  tipo: TipoDeRegistroDeCardio;
+  planoVersaoId?: string | null;
+  sessaoUid?: string | null;
+  exercicioUid?: string | null;
+  serieUid?: string | null;
+  exercicioId?: string | null;
+  duracaoSeg: number;
+  distanciaM?: number | null;
+  inclinacao?: number | null;
+  nivel?: number | null;
+  andares?: number | null;
+  /** Saúde. Com `BATIMENTO_E_CALORIAS_LIBERADOS` falso o app não mostra nem envia este e `calorias`. */
+  batimentoMedio?: number | null;
+  calorias?: number | null;
+  esforco?: number | null;
+  removido: boolean;
+  alteradoNoAparelhoEm: string;
+}
+
+/** `GET /alunos/{alunoId}/cardios?de=&ate=`. `restrito` (sem `ALUNO_SENSIVEL_LER`) = batimento, calorias e esforço nulos. */
+export interface CardioDoTreinador extends RegistroCardio {
+  doPlano: boolean;
+  exercicioNome: string | null;
+  restrito: boolean;
 }
 
 export interface VersaoDetalhe<C> {

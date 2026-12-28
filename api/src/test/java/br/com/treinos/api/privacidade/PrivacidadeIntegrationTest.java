@@ -490,6 +490,54 @@ class PrivacidadeIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void exportarLevaOsCardiosEAAnonimizacaoApagaSoOsDadosDeSaude() throws Exception {
+        UUID feito = cardioAvulso(loginDoAluno);
+        UUID removido = cardioAvulso(loginDoAluno);
+        api.post("/aluno/cardios", loginDoAluno, Map.of("registros",
+                List.of(cardio(removido, true, Instant.now().plusSeconds(60)))), 200);
+        UUID colega = api.criarAluno(admin, "Colega Fictício do Cardio");
+        UUID doColega = cardioAvulso(api.convidarEEntrar(admin, colega));
+        // A API grava batimento e calorias nulos enquanto a trava de privacidade (D15) está ligada: preenchidos direto no banco.
+        jdbc.update("update registro_cardio set batimento_medio = 141, calorias = 320, esforco = 7 where id in (?, ?, ?)",
+                feito, removido, doColega);
+
+        JsonNode itens = api.get("/alunos/" + alunoId + "/exportacao", admin, 200).get("cardios").get("itens");
+        assertThat(itens).hasSize(2);
+        assertThat(itens.valueStream().map(i -> i.get("removido").asBoolean())).containsExactlyInAnyOrder(false, true);
+        for (JsonNode item : itens) {
+            assertThat(item.get("duracaoSeg").asInt()).isEqualTo(1200);
+            assertThat(item.get("batimentoMedio").asInt()).isEqualTo(141);
+            assertThat(item.get("calorias").asInt()).isEqualTo(320);
+            assertThat(item.get("esforco").asInt()).isEqualTo(7);
+        }
+        // Sem REGISTRO_LER a seção fica de fora, como os registros do treino.
+        JsonNode semRegistro = membro("Exportador sem registro de cardio",
+                Set.of("ALUNO_LER", "ALUNO_SENSIVEL_LER", "ALUNO_EXPORTAR"));
+        assertThat(api.get("/alunos/" + alunoId + "/exportacao", semRegistro, 200).has("cardios")).isFalse();
+
+        api.patch("/alunos/" + alunoId + "/situacao", admin, Map.of("ativo", false), 200);
+        api.post("/alunos/" + alunoId + "/anonimizar", admin, Map.of("nomeConfirmado", NOME), 200);
+
+        assertThat(jdbc.queryForObject("select count(*) from registro_cardio where aluno_id = ? and duracao_seg = 1200"
+                + " and distancia_m = 3000 and batimento_medio is null and calorias is null and esforco is null",
+                Integer.class, alunoId)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("select count(*) from registro_cardio where aluno_id = ? and batimento_medio = 141"
+                + " and calorias = 320 and esforco = 7", Integer.class, colega)).isEqualTo(1);
+    }
+
+    private UUID cardioAvulso(JsonNode login) throws Exception {
+        UUID id = UUID.randomUUID();
+        assertThat(api.post("/aluno/cardios", login, Map.of("registros", List.of(cardio(id, false, Instant.now()))), 200)
+                .get("resultados").get(0).get("situacao").asString()).isEqualTo("ACEITO");
+        return id;
+    }
+
+    private Map<String, Object> cardio(UUID id, boolean removido, Instant alteradoEm) {
+        return Map.of("id", id.toString(), "data", hoje.toString(), "tipo", "ESTEIRA", "duracaoSeg", 1200, "distanciaM", 3000,
+                "removido", removido, "alteradoNoAparelhoEm", alteradoEm.toString());
+    }
+
+    @Test
     void exportarSoLeOQueAPermissaoDeCadaSecaoDeixa() throws Exception {
         // Só as três permissões que a dependência garante: nada de plano, registro, atualização, anamnese, inscrição nem agenda.
         JsonNode minimo = membro("Exportador mínimo", Set.of("ALUNO_LER", "ALUNO_SENSIVEL_LER", "ALUNO_EXPORTAR"));
@@ -497,7 +545,7 @@ class PrivacidadeIntegrationTest extends AbstractIntegrationTest {
         assertThat(dados.get("secoesOmitidas").valueStream().map(JsonNode::asString))
                 .containsExactlyInAnyOrder("treinos", "dietas", "mobilidades", "registros", "mobilidadeRegistros", "sessoesConcluidas", "notasDeExercicio", "avisosDeNotaNoTreino",
                         "atualizacoes", "anamneses", "inscricao", "financeiro", "compromissos", "avisosDeCompromisso", "agua", "contratos",
-                        "comunidade", "regrasDeAtencao", "placasDosExercicios", "aparelhos", "ultimoSinalDeTreino", "satisfacao", "marcacoesDaDieta", "preferenciaDeAgua", "fotosHistoricas", "exames", "mensagensDasAutomacoes", "gamificacao", "reservas");
+                        "comunidade", "regrasDeAtencao", "placasDosExercicios", "aparelhos", "ultimoSinalDeTreino", "satisfacao", "marcacoesDaDieta", "preferenciaDeAgua", "fotosHistoricas", "exames", "mensagensDasAutomacoes", "gamificacao", "reservas", "cardios");
         assertThat(dados.has("treinos")).isFalse();
         assertThat(dados.has("anamneses")).isFalse();
         assertThat(dados.has("dietas")).isFalse();

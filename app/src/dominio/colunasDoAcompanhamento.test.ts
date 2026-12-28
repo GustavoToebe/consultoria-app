@@ -1,13 +1,21 @@
 import {
-  AREA_DAS_DUAS_COLUNAS, AREA_DAS_TRES_COLUNAS, CICLO_MINIMO, colunasDoAcompanhamento, fasesPorLinha, LARGURA_DA_PREVIA, previaDeTodasAsFases,
+  AREA_DAS_DUAS_COLUNAS, AREA_DAS_TRES_COLUNAS, CICLO_MINIMO, colunasDoAcompanhamento, fasesPorLinha, LARGURA_DA_PREVIA, previaDeTodasAsFases, previaNaEsquerda,
 } from './colunasDoAcompanhamento';
 
 describe('colunasDoAcompanhamento', () => {
-  it('abaixo de 900, sem medida ou sem o ciclo: uma coluna', () => {
-    expect(colunasDoAcompanhamento(708, true)).toEqual({ tipo: 'uma' });
-    expect(colunasDoAcompanhamento(899, true)).toEqual({ tipo: 'uma' });
+  it('abaixo de 680, sem medida ou sem o ciclo: uma coluna', () => {
+    expect(colunasDoAcompanhamento(679, true)).toEqual({ tipo: 'uma' });
     expect(colunasDoAcompanhamento(0, true)).toEqual({ tipo: 'uma' });
     expect(colunasDoAcompanhamento(2800, false)).toEqual({ tipo: 'uma' });
+  });
+
+  it('de 680 a 899 (1280 de janela mede 708): duas colunas iguais e a prévia na esquerda; de 900 em diante, na direita', () => {
+    expect(colunasDoAcompanhamento(680, true)).toEqual({ tipo: 'duas', esquerda: 328 });
+    expect(colunasDoAcompanhamento(708, true)).toEqual({ tipo: 'duas', esquerda: 342 });
+    expect(colunasDoAcompanhamento(899, true)).toEqual({ tipo: 'duas', esquerda: 437 });
+    expect(previaNaEsquerda(colunasDoAcompanhamento(708, true))).toBe(true);
+    expect(previaNaEsquerda(colunasDoAcompanhamento(900, true))).toBe(false);
+    expect(previaNaEsquerda(colunasDoAcompanhamento(1308, true))).toBe(false);
   });
 
   it('de 900 a 1307: Atualização e Peso em 460 e o ciclo no resto', () => {

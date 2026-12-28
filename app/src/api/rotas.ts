@@ -187,6 +187,8 @@ import type {
   MfaPreparacao,
   MfaStatus,
   LoteResponse,
+  RegistroCardio,
+  CardioDoTreinador,
   Marca,
   MinhaConta,
   NumerosDaConsultoria,
@@ -2696,6 +2698,18 @@ export const enviarPreferenciaDeMarcacao = (preferencia: PreferenciaDeMarcacaoEn
 export const marcacoesDaDietaParaTreinador = (id: string, de: string, ate: string) =>
   requisicao<MarcacoesDaDieta>(`/alunos/${seg(id)}/marcacoes-da-dieta?de=${de}&ate=${ate}`);
 
+export const enviarCardios = (registros: RegistroCardio[]) =>
+  requisicao<LoteResponse>("/aluno/cardios", {
+    metodo: "POST",
+    corpo: { registros },
+  });
+
+export const cardiosDoAluno = (de: string, ate: string) =>
+  requisicao<RegistroCardio[]>(`/aluno/cardios?de=${de}&ate=${ate}`);
+
+export const cardiosParaTreinador = (alunoId: string, de: string, ate: string) =>
+  requisicao<CardioDoTreinador[]>(`/alunos/${seg(alunoId)}/cardios?de=${de}&ate=${ate}`);
+
 export const enviarSessoesConcluidas = (
   registros: RegistroSessaoConcluidaEnvio[],
 ) =>
@@ -2854,7 +2868,8 @@ export const receita = (id: string) =>
   requisicao<Receita>(`/receitas/${seg(id)}`);
 export const salvarConteudoReceita = (
   id: string,
-  dados: { nome: string; conteudo: unknown; versao: number },
+  /** `descricao`: ausente ou nula mantém a gravada; vazia apaga; até 300. */
+  dados: { nome: string; conteudo: unknown; versao: number; descricao?: string | null },
 ) =>
   requisicao<Receita>(`/receitas/${seg(id)}/conteudo`, {
     metodo: "PUT",

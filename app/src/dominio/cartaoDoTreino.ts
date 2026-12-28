@@ -58,17 +58,18 @@ export const ROTULO_DA_PROPORCAO: Record<Proporcao, string> = { '9:16': 'Stories
 /** O arquivo sai sempre com 1080 de largura: 1080 × 1920 (Stories) ou 1080 × 1350 (feed). */
 export const dimensoesDoCartao = (p: Proporcao) => ({ largura: LARGURA_DO_CARTAO, altura: ALTURAS[p] });
 
-/** `treino-2026-10-19-stories.png` / `treino-2026-10-19-feed.png`. */
-export const nomeDoArquivoDoCartao = (data: string, p: Proporcao) => `treino-${data}-${p === '9:16' ? 'stories' : 'feed'}.png`;
+/** `treino-2026-10-19-stories.png` / `cardio-2026-10-19-feed.png`. */
+export const nomeDoArquivoDoCartao = (data: string, p: Proporcao, assunto: 'treino' | 'cardio' = 'treino') => `${assunto}-${data}-${p === '9:16' ? 'stories' : 'feed'}.png`;
 
 // ---- Fundo ----
 
 /** A cor ou a foto por trás do cartão; o que ele mostra é o layout (`layoutsDoCartao`). */
-export type FundoDoCartao = 'marca' | 'escuro' | 'claro' | 'foto';
+export type FundoDoCartao = 'marca' | 'escuro' | 'claro' | 'transparente' | 'foto';
 export const ROTULO_DO_FUNDO: Record<FundoDoCartao, string> = {
   marca: 'Cor da marca',
   escuro: 'Escuro',
   claro: 'Claro',
+  transparente: 'Transparente',
   foto: 'Com foto',
 };
 
@@ -76,7 +77,8 @@ export const ROTULO_DO_FUNDO: Record<FundoDoCartao, string> = {
  * "Com foto" só existe se há foto e fica por último: a do treino é privada no Salvar treino ("só você e seu treinador
  * veem"), então o cartão nunca abre nela; ela só entra se o aluno for até ela ou escolher uma foto na tela.
  */
-export const fundosDisponiveis = (comFoto: boolean): FundoDoCartao[] => ['marca', 'escuro', 'claro', ...(comFoto ? (['foto'] as const) : [])];
+export const fundosDisponiveis = (comFoto: boolean, comTransparente = false): FundoDoCartao[] =>
+  ['marca', 'escuro', 'claro', ...(comTransparente ? (['transparente'] as const) : []), ...(comFoto ? (['foto'] as const) : [])];
 
 /**
  * O fundo na tela: o que o aluno escolheu (pelo id, para a foto que chega depois não trocar a escolha) ou, sem escolha
@@ -94,11 +96,17 @@ export interface CoresDoCartao {
   fundo: string;
   texto: string;
   suave: string;
+  /** Só no transparente: o contorno do texto, para ler sobre foto clara e escura. */
+  contorno?: string;
 }
 
-/** Cores fixas de cada fundo (é uma imagem: não segue o tema do aparelho). Com foto, o `fundo` é o que se supõe por trás do texto. */
+/**
+ * Cores fixas de cada fundo (é uma imagem: não segue o tema do aparelho). Com foto ou transparente, o `fundo` é o que se
+ * supõe por trás do texto; no transparente o desenho não o pinta.
+ */
 export function coresDoFundo(fundo: FundoDoCartao, corPrimaria: string | null | undefined): CoresDoCartao {
   if (fundo === 'foto') return { fundo: ESCURO, texto: '#FFFFFF', suave: '#FFFFFF' };
+  if (fundo === 'transparente') return { fundo: ESCURO, texto: '#FFFFFF', suave: '#FFFFFF', contorno: ESCURO };
   if (fundo === 'claro') return { fundo: CLARO, texto: ESCURO, suave: '#5F6368' };
   if (fundo === 'escuro') return { fundo: ESCURO, texto: '#FFFFFF', suave: '#9AA0A6' };
   const marca = typeof corPrimaria === 'string' && HEX.test(corPrimaria) ? corPrimaria : NEUTRA;

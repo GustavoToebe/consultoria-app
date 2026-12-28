@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
 import type { Configuracao, Serie } from '../../api/tipos';
 import { type GrupoDeSeries } from '../../dominio/agrupamento';
@@ -20,15 +20,16 @@ import { OPCOES_PARA_BUSCAR } from '../../ui/EscolhaEmFolha';
 import { EscolhaSuspensa } from '../../ui/EscolhaSuspensa';
 import { Texto } from '../../ui/Texto';
 import { BotaoDeInfo, Explicacao } from './BotaoDeAbrir';
-import { AvisoDoCampo, CamposDasRepeticoes, ErroDoCampo, rodapeDasRepeticoes, RodapeDasRepeticoes } from './CamposBasicos';
+import { AvisoDoCampo, CamposDasRepeticoes, ErroDoCampo, LARGURA_DAS_REPETICOES, rodapeDasRepeticoes, RodapeDasRepeticoes } from './CamposBasicos';
 import { CargaERirDaSerie } from './CargaERirDaSerie';
-import { ALTURA_DO_CONTROLE, LinhaDoFormulario } from './LinhaDoFormulario';
+import { ALTURA_DO_CONTROLE, LARGURA_DO_NOME_DA_LINHA, LinhaDoFormulario } from './LinhaDoFormulario';
 import { useCorDosTipos } from '../../ui/useCorDosTipos';
+import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
 import { formaVisivel, opcoesDeTecnica, problemasDoGrupoDeSeries, type EscolhaDeTecnica, type FormaDasRepeticoes, type ProblemasDaSerie } from './opcoesDoEditor';
 
 /**
- * As linhas da série aberta (SERIE-ABERTA, seções 1 a 3): Tipo e técnica, Volume, Repetições, as da técnica, Carga e RIR
- * (`CargaERirDaSerie`) e Observação, cada uma uma `LinhaDoFormulario` (nome à esquerda, controles à direita, uma dica
+ * As linhas da série aberta (SERIE-ABERTA, seções 1 a 3): Tipo e técnica, Volume (com as Repetições na mesma linha quando
+ * cabem), as da técnica, Carga e RIR (`CargaERirDaSerie`) e Observação, cada uma uma `LinhaDoFormulario` (nome à esquerda, controles à direita, uma dica
  * embaixo). Sem regra nova: as listas, dicas e o "Mesmo valor para todas" vêm de `dominio/camposDaSerie`.
  */
 
@@ -37,6 +38,9 @@ const LARGURA_DO_SELECT = 320;
 const MINIMO_DO_SELECT = 160;
 const LARGURA_DAS_SERIES = 96;
 const LARGURA_DO_DESCANSO = 128;
+/** Séries · Repetições · Descanso numa fileira só: o que cresce com o texto (nome da linha e controles) e os três vãos fixos. */
+const CONTROLES_DO_VOLUME = LARGURA_DO_NOME_DA_LINHA + LARGURA_DAS_SERIES + LARGURA_DAS_REPETICOES + LARGURA_DO_DESCANSO;
+const VAOS_DO_VOLUME = espaco(2) + 2 * espaco(1.5);
 const MAXIMO_DA_OBSERVACAO = 120;
 const LARGURA_DA_OBSERVACAO = 640;
 
@@ -111,24 +115,27 @@ export function LinhaDoTipoETecnica({ grupo: g, config, tipos, problemas, aoAlte
 /**
  * "Volume": Séries e Descanso, os dois "digite ou escolha" (o descanso aceita "75", "1:30" e "2 min" e mostra "90 s" ou
  * "2 min"; "Nenhum" o limpa, volta a nulo, R1128-C18). `dica` é a frase de quem usa (o cluster explica o descanso); o
- * erro do descanso vence, depois o aviso.
+ * erro do descanso vence, depois o aviso. `repeticoes`: os controles e a dica das repetições, entre as Séries e o Descanso
+ * (a prescrição se lê na ordem, "3 × 6 a 8, 90 s"), quando a linha tem largura para os três.
  */
-export function LinhaDoVolume({ quantidade, maximo, aoQuantidade, descanso, aoDescanso, erroDoDescanso, avisoDoDescanso, dica, semDescanso = false }: {
+export function LinhaDoVolume({ quantidade, maximo, aoQuantidade, descanso, aoDescanso, erroDoDescanso, avisoDoDescanso, dica, semDescanso = false, repeticoes }: {
   quantidade: number; maximo: number; aoQuantidade: (n: number) => void;
   /** Aquecimento sem descanso gravado (R1128-C01): só as Séries. */
   semDescanso?: boolean;
   descanso: number | null; aoDescanso: (segundos: number | null) => void;
   erroDoDescanso?: string | null; avisoDoDescanso?: string | null; dica?: string | null;
+  repeticoes?: PartesDasRepeticoes | null;
 }) {
   const { fatorTexto } = useTema();
   return <LinhaDoFormulario nome="Volume"
-    dica={dicaDe(<ErroDoCampo key="erro" mensagem={erroDoDescanso} />, erroDoDescanso ? null : <AvisoDoCampo key="aviso" mensagem={avisoDoDescanso} />, textoPequeno(dica))}>
+    dica={dicaDe(repeticoes?.dica, <ErroDoCampo key="erro" mensagem={erroDoDescanso} />, erroDoDescanso ? null : <AvisoDoCampo key="aviso" mensagem={avisoDoDescanso} />, textoPequeno(dica))}>
     <View style={{ width: escalar(LARGURA_DAS_SERIES, fatorTexto) }}>
       <EscolhaSuspensa<number> rotulo="Séries" titulo="Quantas séries" valor={quantidade} opcoes={opcoesDeQuantidade(quantidade, maximo)}
         rotuloDaBusca="Digite ou escolha" textoVazio={`Digite um número de 1 a ${maximo}.`} style={estilos.controle}
         digitado={{ maxLength: 3, opcao: (t) => { const n = lerQuantidade(t, maximo); return n ? { valor: n, rotulo: String(n) } : null; } }}
         aoMudar={(n) => { if (n !== quantidade) aoQuantidade(n); }} />
     </View>
+    {repeticoes?.controles}
     {semDescanso ? null : <View style={{ width: escalar(LARGURA_DO_DESCANSO, fatorTexto) }}>
       <EscolhaSuspensa<number | null> rotulo="Descanso" titulo="Descanso depois da série" valor={descanso} opcoes={opcoesDoDescanso(descanso)}
         rotuloDaBusca="Digite ou escolha" textoVazio="Use segundos (75), 1:30 ou 2 min, até 60 min." style={estilos.controle}
@@ -145,16 +152,20 @@ export function erroDoDescansoDoGrupo(erros: Record<string, string>, descanso: n
 
 // ---- Repetições ----
 
-/** "Repetições": Faixa · Exata · AMRAP e os números do modo, numa área de largura fixa; a dica (ou o erro) embaixo. */
-export function LinhaDasRepeticoes({ serie: s, erros, aoMudar }: {
-  serie: Serie; erros: Record<string, string>; aoMudar: (m: Pick<AlteracaoDeGrupo, 'repsMin' | 'repsMax' | 'amrap'>) => void;
-}) {
+interface PartesDasRepeticoes { controles: ReactNode; dica: ReactNode }
+
+/**
+ * Faixa · Exata · AMRAP com os números do modo (área de largura fixa) e a dica ou o erro, para a linha do Volume ou, sem
+ * largura, a linha "Repetições". A forma escolhida mora aqui: trocar de lugar não a perde.
+ */
+function useRepeticoes(s: Serie, erros: Record<string, string>, aoMudar: (m: Pick<AlteracaoDeGrupo, 'repsMin' | 'repsMax' | 'amrap'>) => void): PartesDasRepeticoes {
   const [forma, setForma] = useState<FormaDasRepeticoes>(formaVisivel('FAIXA', s));
   const rodape = rodapeDasRepeticoes(formaVisivel(forma, s), s, erros, true);
-  return <LinhaDoFormulario nome="Repetições" dica={rodape.erro || rodape.dica ? <RodapeDasRepeticoes {...rodape} /> : undefined}>
-    <CamposDasRepeticoes compacta rotuloVisivel={false} valor={s} erros={erros} semRepeticoes="Sem repetições: o aluno lê a série por tempo."
-      forma={forma} aoEscolherForma={setForma} aoMudar={(r) => aoMudar({ repsMin: r.repsMin, repsMax: r.repsMax, amrap: r.amrap })} />
-  </LinhaDoFormulario>;
+  return {
+    dica: rodape.erro || rodape.dica ? <RodapeDasRepeticoes key="repeticoes" {...rodape} /> : null,
+    controles: <CamposDasRepeticoes compacta rotuloVisivel={false} valor={s} erros={erros} semRepeticoes="Sem repetições: o aluno lê a série por tempo."
+      forma={forma} aoEscolherForma={setForma} aoMudar={(r) => aoMudar({ repsMin: r.repsMin, repsMax: r.repsMax, amrap: r.amrap })} />,
+  };
 }
 
 // ---- Observação ----
@@ -182,7 +193,7 @@ export interface PropsDasLinhas {
   aoAlterar: (m: AlteracaoDeGrupo) => void; aoMudarSeries: (novas: Serie[]) => void;
   aoQuantidade: (n: number) => void; aoRestPauseNaUltima?: () => void;
   /**
-   * As linhas da técnica (`CamposDaTecnica`/cluster), logo depois do Volume. No cluster elas tomam o lugar da linha
+   * As linhas da técnica (`CamposDaTecnica`/cluster), logo depois do Volume. No cluster elas tomam o lugar das
    * Repetições (seção 3).
    */
   linhasDaTecnica?: ReactNode;
@@ -197,7 +208,8 @@ export interface PropsDasLinhas {
 export const DICA_DO_DESCANSO_DO_CLUSTER = 'É o tempo depois de cada série (os blocos têm a pausa própria).';
 
 /**
- * A série aberta, em linhas: Tipo e técnica, Volume, Repetições (fora do cluster), as da técnica, Carga e RIR (com a carga
+ * A série aberta, em linhas: Tipo e técnica, Volume com as Repetições (fora do cluster; sem largura para os três, elas
+ * ganham a própria linha), as da técnica, Carga e RIR (com a carga
  * de cada bloco no cluster) e Observação. A prévia e o rodapé ("Excluir série", "Fechar edição") ficam com quem usa.
  * Cardio não passa por aqui.
  */
@@ -208,13 +220,26 @@ export function LinhasDaSerie({ grupo: g, series, config, semCarga, tipos, porSe
   const { erros } = problemas;
   const erroDoDescanso = erroDoDescansoDoGrupo(erros, s.descansoSegundos);
   const campos = camposDaSerieAberta(g.series, config);
-  return <View>
+  const { fatorTexto } = useTema();
+  const { largura, aoMedir } = useFaixaDeLargura();
+  // Na web mede antes do 1º quadro: só pelo `onLayout` as Repetições mudavam para o Volume depois de montadas, remontando os
+  // campos e tirando o foco de quem acabou de chegar neles ("Ir à primeira pendência").
+  const raiz = useRef<View>(null);
+  useLayoutEffect(() => {
+    const no = Platform.OS === 'web' ? (raiz.current as unknown as HTMLElement | null) : null;
+    if (no) aoMedir({ nativeEvent: { layout: { width: no.offsetWidth } } } as LayoutChangeEvent);
+    // Só na montagem: depois quem avisa é o `onLayout`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const repeticoes = useRepeticoes(s, erros, aoAlterar);
+  const juntas = !cluster && largura >= escalar(CONTROLES_DO_VOLUME, fatorTexto) + VAOS_DO_VOLUME;
+  return <View ref={raiz} onLayout={aoMedir}>
     <LinhaDoTipoETecnica grupo={g} config={config} tipos={tipos} problemas={problemas} aoAlterar={aoAlterar} aoRestPauseNaUltima={aoRestPauseNaUltima} semTecnica={!campos.tecnica} />
     <LinhaDoVolume quantidade={g.series.length} maximo={maximoDeSeriesNoGrupo(series.length, g.series.length, LIMITE_SERIES)} aoQuantidade={aoQuantidade}
       descanso={s.descansoSegundos ?? null} aoDescanso={(descansoSegundos) => aoAlterar({ descansoSegundos })}
       erroDoDescanso={erroDoDescanso} avisoDoDescanso={!descansoSoDoGrupo && blocoSemDescanso(g) ? MENSAGEM_DESCANSO_DO_CLUSTER : null}
-      dica={cluster ? DICA_DO_DESCANSO_DO_CLUSTER : null} semDescanso={!campos.descanso} />
-    {cluster ? null : <LinhaDasRepeticoes serie={s} erros={erros} aoMudar={aoAlterar} />}
+      dica={cluster ? DICA_DO_DESCANSO_DO_CLUSTER : null} semDescanso={!campos.descanso} repeticoes={juntas ? repeticoes : null} />
+    {cluster || juntas ? null : <LinhaDoFormulario nome="Repetições" dica={repeticoes.dica}>{repeticoes.controles}</LinhaDoFormulario>}
     {linhasDaTecnica}
     <CargaERirDaSerie grupo={g} series={series} config={config} porSerie={porSerie} semCarga={semCarga} semEsforco={!campos.esforco} aoMudar={aoMudarSeries} />
     <LinhaDaObservacao valor={s.alvoExtra ?? ''} erro={erros.alvoExtra} aoMudar={(alvoExtra) => aoAlterar({ alvoExtra })} />

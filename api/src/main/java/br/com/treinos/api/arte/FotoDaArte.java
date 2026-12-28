@@ -53,12 +53,6 @@ public final class FotoDaArte {
                 d.largura(), d.altura(), enquadramento);
     }
 
-    /** O zoom deixa a foto pelo menos inteira neste lugar (depende das dimensões do arquivo). */
-    public boolean zoomValeEm(Retangulo lugar) {
-        return enquadramento == null || EnquadramentoDaFoto.zoomNaFaixa(largura, altura, lugar.largura(), lugar.altura(),
-                enquadramento.rotacao(), enquadramento.zoom());
-    }
-
     /**
      * Com enquadramento, o lugar cresce com o zoom (a janela na foto encolhe na mesma proporção) e, com a foto deitada, largura
      * e altura trocam, porque a subamostragem olha a foto antes do giro.

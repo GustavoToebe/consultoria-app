@@ -75,8 +75,6 @@ export interface CartaoDosTotais {
   alerta?: boolean;
 }
 
-const reais = (centavos: number) => centavosParaTela(centavos).replace('R$ ', 'R$ ');
-
 /**
  * Os cartões dos Totais do filtro inteiro, como o servidor calcula: Total, Pago, Em aberto (inclui as vencidas) e Vencido;
  * no atalho Inadimplentes, mais "Inadimplentes" com os alunos distintos e o valor vencido somado, só quando a API manda
@@ -84,15 +82,15 @@ const reais = (centavos: number) => centavosParaTela(centavos).replace('R$ ', 'R
  */
 export function cartoesDosTotais(t: TotaisDasCobrancas, atalho: AtalhoDeCobrancas | null): CartaoDosTotais[] {
   const cartoes: CartaoDosTotais[] = [
-    { rotulo: 'Total', valor: reais(t.totalCentavos), tom: 'neutro', zero: t.totalCentavos === 0 },
-    { rotulo: 'Pago', valor: reais(t.pagoCentavos), tom: 'sucesso', zero: t.pagoCentavos === 0 },
-    { rotulo: 'Em aberto', valor: reais(t.emAbertoCentavos), tom: 'atencao', zero: t.emAbertoCentavos === 0, detalhe: 'Inclui as vencidas' },
-    { rotulo: 'Vencido', valor: reais(t.vencidoCentavos), tom: 'perigo', zero: t.vencidoCentavos === 0, alerta: true },
+    { rotulo: 'Total', valor: centavosParaTela(t.totalCentavos), tom: 'neutro', zero: t.totalCentavos === 0 },
+    { rotulo: 'Pago', valor: centavosParaTela(t.pagoCentavos), tom: 'sucesso', zero: t.pagoCentavos === 0 },
+    { rotulo: 'Em aberto', valor: centavosParaTela(t.emAbertoCentavos), tom: 'atencao', zero: t.emAbertoCentavos === 0, detalhe: 'Inclui as vencidas' },
+    { rotulo: 'Vencido', valor: centavosParaTela(t.vencidoCentavos), tom: 'perigo', zero: t.vencidoCentavos === 0, alerta: true },
   ];
   const alunos = t.alunosInadimplentes;
   if (atalho === 'INADIMPLENTES' && typeof alunos === 'number') {
     cartoes.push({ rotulo: 'Inadimplentes', valor: textoDosAlunos(alunos), tom: 'perigo', zero: alunos === 0, alerta: true,
-      detalhe: `${reais(t.vencidoCentavos)} vencidos` });
+      detalhe: `${centavosParaTela(t.vencidoCentavos)} vencidos` });
   }
   return cartoes;
 }

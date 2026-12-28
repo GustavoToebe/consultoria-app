@@ -20,6 +20,7 @@ import { CartaoExames } from '../../../treinador/CartaoExames';
 import { CartaoEvolucaoRespostas } from '../../../treinador/CartaoEvolucaoRespostas';
 import { CartaoFrequencia, useAcompanhamentoDoAluno } from '../../../treinador/CartaoFrequencia';
 import { CartaoAgua } from '../../../treinador/CartaoAgua';
+import { CartaoCardio } from '../../../treinador/CartaoCardio';
 import { CartaoAdesaoDaDieta } from '../../../treinador/CartaoAdesaoDaDieta';
 import { CartaoRecordesDaSemana } from '../../../treinador/CartaoRecordesDaSemana';
 import { AvisoDoInativar, useResumoDoInativar } from '../../../treinador/financeiro/AvisoDoInativar';
@@ -88,7 +89,7 @@ export default function FichaAluno() {
   // A meta do peso vai em cada registro da lista de pesos: salvar outra meta faz o cartão (remontado pela `key`) buscar de
   // novo em vez de ler o guardado com as cores de antes.
   const definir = (novo: AlunoDetalhe) => {
-    if (id && novo.metaDoPeso !== alunoDaApi?.metaDoPeso) esquecerDaSessao(`peso:${id}`);
+    if (id && (novo.metaDoPeso !== alunoDaApi?.metaDoPeso || novo.metaDoPesoKg !== alunoDaApi?.metaDoPesoKg)) esquecerDaSessao(`peso:${id}`);
     definirNoCache(novo);
   };
   // Sem `FINANCEIRO_LER` o atraso não aparece: o `ATRASO` vira `MANUAL` aqui, antes de qualquer cartão, selo ou ação.
@@ -238,6 +239,7 @@ export default function FichaAluno() {
       case 'agua': return <CartaoAgua alunoId={a.id} comDieta={pode('DIETA_LER')} esticar={esticar ?? true} />;
       // Retorno ao aluno (Engajamento 0.5): treinos concluídos com o "Visto" e os recordes da semana.
       case 'treinosConcluidos': return <CartaoTreinosConcluidos alunoId={a.id} esticar={esticar} />;
+      case 'cardio': return <CartaoCardio alunoId={a.id} esticar={esticar} />;
       case 'recordesDaSemana': return <CartaoRecordesDaSemana alunoId={a.id} esticar={esticar} />;
       // `?secao=trocas` (a Folha "Trocas para ver" do Início): o cartão rola até ele quando a lista chega e sai do endereço.
       case 'trocasDeExercicio':
@@ -253,7 +255,7 @@ export default function FichaAluno() {
           </View>
         ) : <ProgressoPorExercicio alunoId={a.id} pastas={acompanhamento.dados?.pastas ?? []} esticar={esticar} {...naEvolucao} />;
       // A meta na chave: salvar outra meta na ficha busca o peso de novo, e as cores vêm da meta de cada item.
-      case 'peso': return <CartaoPeso key={`${geracaoPeso}:${a.metaDoPeso ?? ''}`} alunoId={a.id} style={esticar ? estilos.esticar : undefined} {...naEvolucao} />;
+      case 'peso': return <CartaoPeso key={`${geracaoPeso}:${a.metaDoPeso ?? ''}:${a.metaDoPesoKg ?? ''}`} alunoId={a.id} metaDoPesoKg={a.metaDoPesoKg} style={esticar ? estilos.esticar : undefined} {...naEvolucao} />;
       // Geração e meta como props (não na `key`): o registrar peso da folha sobe a geração e remontar fecharia a folha.
       case 'avaliacaoFisica': return <CartaoAvaliacaoFisica alunoId={a.id} alunoNome={a.nome} anonimizado={a.anonimizado} geracaoPeso={geracaoPeso} metaDoPeso={a.metaDoPeso ?? null}
         aoRegistrarPeso={() => setGeracaoPeso((g) => g + 1)} esticar={esticar} {...naEvolucao} />;

@@ -44,6 +44,19 @@ describe('limparDadosDoAluno', () => {
     expect(motivo === 'sair' ? outro.apagarTudo : outro.reterSoAFila).toHaveBeenCalledTimes(1);
   });
 
+  it('só termina depois de apagada a mídia (a web recarrega logo depois)', async () => {
+    let soltar!: () => void;
+    jest.mocked(apagarTodasAsMidiasLocais).mockReturnValueOnce(new Promise<void>((ok) => (soltar = ok)));
+    const repo = repositorioFalso();
+    let terminou = false;
+    const limpeza = limparDadosDoAluno('u1', 'sair', repo as unknown as RepositorioLocal).then(() => (terminou = true));
+    await new Promise((ok) => setTimeout(ok, 0));
+    expect(terminou).toBe(false);
+    soltar();
+    await limpeza;
+    expect(terminou).toBe(true);
+  });
+
   it('falha ao cancelar os lembretes não impede de apagar o resto', async () => {
     jest.mocked(encerrarLembretesDeCompromisso).mockRejectedValueOnce(new Error('sem notificações'));
     jest.mocked(removerNotificacoesDoTreino).mockRejectedValueOnce(new Error('sem notificações'));

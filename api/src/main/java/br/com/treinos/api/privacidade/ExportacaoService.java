@@ -84,6 +84,7 @@ public class ExportacaoService {
     private final br.com.treinos.api.gamificacao.GamificacaoService gamificacao;
     private final br.com.treinos.api.agente.ConversasDoAgente assistente;
     private final br.com.treinos.api.agenda.ReservaDoAluno reservas;
+    private final br.com.treinos.api.cardio.CardioService cardio;
 
     public ExportacaoService(AlunoService alunos, PastaRepository pastas, PlanoTreinoService treinos,
                              PlanoDietaService dietas, PlanoMobilidadeService mobilidades, HistoricoService historico,
@@ -116,7 +117,9 @@ public class ExportacaoService {
                              br.com.treinos.api.gamificacao.GamificacaoService gamificacao,
                              br.com.treinos.api.agente.ConversasDoAgente assistente,
                              br.com.treinos.api.treinoaovivo.TreinoAoVivoRepository aoVivo,
-                             br.com.treinos.api.agenda.ReservaDoAluno reservas) {
+                             br.com.treinos.api.agenda.ReservaDoAluno reservas,
+                             br.com.treinos.api.cardio.CardioService cardio) {
+        this.cardio = cardio;
         this.aoVivo = aoVivo;
         this.reservas = reservas;
         this.assistente = assistente;
@@ -290,11 +293,13 @@ public class ExportacaoService {
         var daInscricao = inscricao.contato(alunoId);
         var reservasOnline = secao(AcessoAtual.pode("AGENDA_LER"), "reservas", omitidas,
                 () -> reservas.exportar(daInscricao.inscricaoId(), cadastro.email(), daInscricao.email()));
+        // Cardio registrado (V368): a mesma permissão dos registros; o serviço anula os campos de saúde sem ALUNO_SENSIVEL_LER.
+        var cardios = secao(AcessoAtual.pode("REGISTRO_LER"), "cardios", omitidas, () -> cardio.completoDoAluno(alunoId));
         return new Exportacao(Instant.now(), List.copyOf(omitidas), cadastro, pastasDoAluno, treino, dieta, mobilidade,
                 registros, mobilidadeFeita, sessaoConcluida, peso, lesao, atualizacao, anamnese, inscricaoDoAluno, financeiro, fotoDePerfil,
                 cicloMenstrual, compromissos, avisos, avaliacaoFisica, aguaDoDia, pushDoCelular, comunidadeDoAluno, indicacao,
                 tagsDoAluno, avisosWhatsApp, avisosDePlanoLiberado, contratos, regrasDeAtencao, notas, avisosDeNota, placasDosExercicios, satisfacaoDoAluno, marcacoes, preferenciaDeAgua, fotosHistoricas, examesDeSangue,
-                mensagens, gamificacaoDoAluno, coletas, aparelhosDoAluno, ultimoSinal, aoVivoDesligadoEm, doAssistente, reservasOnline);
+                mensagens, gamificacaoDoAluno, coletas, aparelhosDoAluno, ultimoSinal, aoVivoDesligadoEm, doAssistente, reservasOnline, cardios);
     }
 
     private static <T> Secao<T> secao(boolean pode, String nome, List<String> omitidas, Supplier<List<T>> busca) {

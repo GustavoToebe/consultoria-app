@@ -98,6 +98,13 @@ describe('comemoração e cartão do treino (Engajamento 0.4, D10)', () => {
     expect(fundoNaTela('foto', fundosDisponiveis(false))).toBe('marca');
   });
 
+  it('transparente: só quando pedido, antes da foto, texto branco com contorno', () => {
+    expect(fundosDisponiveis(true, true)).toEqual(['marca', 'escuro', 'claro', 'transparente', 'foto']);
+    expect(fundoNaTela('transparente', fundosDisponiveis(false))).toBe('marca');
+    expect(coresDoFundo('transparente', '#B91C1C')).toMatchObject({ texto: '#FFFFFF', suave: '#FFFFFF', contorno: '#111318' });
+    expect(coresDoFundo('foto', '#B91C1C').contorno).toBeUndefined();
+  });
+
   it('proporção: 1080 × 1920 (Stories) e 1080 × 1350 (feed), com o nome do arquivo de cada uma', () => {
     expect(dimensoesDoCartao('9:16')).toEqual({ largura: 1080, altura: 1920 });
     expect(dimensoesDoCartao('4:5')).toEqual({ largura: 1080, altura: 1350 });

@@ -1,4 +1,6 @@
-import type { MetaDoPeso } from '../api/tipos';
+import type { MetaDoPeso, RegistroPeso } from '../api/tipos';
+import { numeroDaTela, SEM_DADO } from './formatos';
+import { pesoComCasas } from './variacaoDoPeso';
 
 /**
  * Meta do peso nos campos da Marca e da ficha (plano cor-da-variacao-do-peso, D1, D2 e D4). Na leitura, meta do aluno
@@ -47,4 +49,28 @@ export function linhaDaMeta(meta: MetaDoPeso | null | undefined, quem: 'equipe' 
   if (meta !== 'REDUZIR' && meta !== 'AUMENTAR') return null;
   if (quem === 'aluno') return 'Verde: no caminho da sua meta';
   return `Cores pela meta: ${meta === 'REDUZIR' ? 'reduzir' : 'aumentar'} o peso`;
+}
+
+/**
+ * "Meta: 70,0 kg · faltam 2,5 kg": só a diferença entre o registro mais recente e a meta em kg; sem meta, nulo. "Faltam" só
+ * quando o peso está do lado que a direção da meta diz; senão (passou, direção que não bate ou `SEM_META`) diz quanto está
+ * acima ou abaixo, sem afirmar que a meta foi atingida.
+ */
+export function linhaDaMetaEmKg(metaKg: number | null | undefined, registros: readonly RegistroPeso[]): string | null {
+  if (metaKg === null || metaKg === undefined) return null;
+  const meta = `Meta: ${pesoComCasas(metaKg)} kg`;
+  const ultimo = registros.reduce<RegistroPeso | undefined>((a, r) => (!a || r.data > a.data ? r : a), undefined);
+  if (!ultimo) return `${meta} · faltam ${SEM_DADO}`;
+  const acima = Math.round((ultimo.pesoKg - metaKg) * 100) / 100;
+  if (acima === 0) return `${meta} · na meta`;
+  const diferenca = Math.abs(acima);
+  const kg = `${pesoComCasas(diferenca)} kg`;
+  const falta = ultimo.metaDoPeso === (acima > 0 ? 'REDUZIR' : 'AUMENTAR');
+  return `${meta} · ${falta ? `${diferenca < 2 ? 'falta' : 'faltam'} ${kg}` : `${kg} ${acima > 0 ? 'acima' : 'abaixo'} da meta`}`;
+}
+
+/** Do campo para o PUT da ficha: vazio apaga (`''`); texto que não é número vai como está, e a API responde 422 no campo. */
+export function metaEmKgParaEnvio(texto: string): string {
+  const n = numeroDaTela(texto);
+  return n === null ? '' : n === undefined ? texto : String(n);
 }

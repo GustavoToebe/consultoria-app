@@ -149,6 +149,12 @@ class AnonimizacaoRepositorio {
                 consultoriaId, alunoId);
     }
 
+    /** Cardio (V368): batimento, calorias e esforço são dado de saúde; tempo, distância e data ficam, como carga e repetições. */
+    void apagarDadosDeSaudeDosCardios(UUID consultoriaId, UUID alunoId) {
+        jdbc.update("update registro_cardio set batimento_medio = null, calorias = null, esforco = null "
+                + "where consultoria_id = ? and aluno_id = ?", consultoriaId, alunoId);
+    }
+
     /**
      * O comentário que o aluno escreveu ao concluir um treino é texto livre (dado sensível). A linha fica (feito, resultado,
      * duração e data não identificam ninguém e alimentam as contagens); só o texto sai. Roda com a chave do retorno ligada ou não.

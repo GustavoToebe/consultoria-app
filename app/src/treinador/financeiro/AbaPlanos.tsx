@@ -169,7 +169,7 @@ function CelulaDoPlano({ plano: p }: { plano: PlanoResponse }) {
 /** Espaços sem quebra: na tabela apertada (Configurações em 1280) "≈ R$ 18,75/mês" e "Sem mínimo" não partem no meio. */
 const semQuebra = (t: string) => t.replace(/ /g, '\u00A0');
 /** No valor, o dinheiro ("R$ 225,00", "≈ R$ 18,75") fica inteiro; a linha pode quebrar antes do período ("/ ano", "/mês"). */
-const semQuebrarValor = (t: string) => t.replace(/^(≈ )?R\$ /, (m) => m.replace(/ /g, '\u00A0')).replace(/\/mês$/, '\u200B/mês');
+const semQuebrarValor = (t: string) => t.replace(/^(≈ )?R\$\s/, (m) => m.replace(/ /g, '\u00A0')).replace(/\/mês$/, '\u200B/mês');
 
 /** Valor em reais: a fonte do app com algarismos tabulares (nunca a mono). */
 function Numero({ apagado, children }: { apagado: boolean; children: string }) {

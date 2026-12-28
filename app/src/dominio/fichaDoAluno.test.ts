@@ -1,7 +1,7 @@
-import type { ItemDeAtividade } from '../api/tipos';
+import type { CardioDoTreinador, ItemDeAtividade } from '../api/tipos';
 import {
   ABAS_DA_FICHA, abaDaUrl, abaParaEditar, abaParaPasta, abasVisiveis, avisoDeLesoes, blocosDaAba, blocoVisivel, destinoDoEvento,
-  mostraMobilidade, textoDoEvento, ultimoPeso, type ContextoDaFicha,
+  gruposDoCardio, linhaDoCardio, mostraMobilidade, textoDoEvento, ultimoPeso, type ContextoDaFicha,
 } from './fichaDoAluno';
 
 const contexto = (permissoes: string[], extra: Partial<Omit<ContextoDaFicha, 'pode'>> = {}): ContextoDaFicha => ({
@@ -22,7 +22,7 @@ describe('abas da ficha', () => {
   it('REGISTRO_LER abre Acompanhamento e Evolução (frequência e progresso)', () => {
     const c = contexto(['ALUNO_LER', 'REGISTRO_LER']);
     expect(abasVisiveis(c)).toEqual(['resumo', 'planos', 'acompanhamento', 'evolucao', 'ficha']);
-    expect(blocosDaAba('acompanhamento', c)).toEqual(['frequencia', 'trocasDeExercicio']);
+    expect(blocosDaAba('acompanhamento', c)).toEqual(['frequencia', 'cardio', 'trocasDeExercicio']);
     expect(blocosDaAba('evolucao', c)).toEqual(['progresso']);
   });
 
@@ -87,7 +87,7 @@ describe('abas da ficha', () => {
     const c = contexto(TUDO, { pagamentosHabilitados: true, retornoHabilitado: true });
     expect(abasVisiveis(c)).toEqual(['resumo', 'planos', 'acompanhamento', 'evolucao', 'ficha']);
     expect(blocosDaAba('planos', c)).toEqual(['pastas']);
-    expect(blocosDaAba('acompanhamento', c)).toEqual(['frequencia', 'agua','treinosConcluidos', 'recordesDaSemana', 'trocasDeExercicio', 'evolucaoDasRespostas']);
+    expect(blocosDaAba('acompanhamento', c)).toEqual(['frequencia', 'agua', 'treinosConcluidos', 'cardio', 'recordesDaSemana', 'trocasDeExercicio', 'evolucaoDasRespostas']);
     expect(blocosDaAba('evolucao', c)).toEqual(['peso', 'avaliacaoFisica', 'progresso', 'fotos']);
     expect(blocosDaAba('ficha', c)).toEqual(['dadosDoAluno', 'acessoAoApp', 'prazoDeAcesso', 'planoContratado', 'anamnese', 'lesoes']);
   });
@@ -196,5 +196,35 @@ describe('último peso', () => {
     expect(ultimoPeso([])).toBeNull();
     expect(ultimoPeso([{ data: '2026-10-01', pesoKg: 80 }, { data: '2026-11-02', pesoKg: 79 }, { data: '2026-10-20', pesoKg: 79.5 }]))
       .toEqual({ data: '2026-11-02', pesoKg: 79 });
+  });
+});
+
+describe('cartão Cardio', () => {
+  const HOJE = '2026-10-19';
+  const cardio = (c: Partial<CardioDoTreinador>): CardioDoTreinador => ({
+    id: 'c1', data: HOJE, tipo: 'ESTEIRA', duracaoSeg: 1800, removido: false, alteradoNoAparelhoEm: '2026-10-19T10:00:00Z',
+    doPlano: false, exercicioNome: null, restrito: false, ...c,
+  });
+
+  it('separa do plano e por conta própria, na ordem que veio; grupo vazio some', () => {
+    const lista = [cardio({ id: 'a' }), cardio({ id: 'b', doPlano: true }), cardio({ id: 'c' })];
+    expect(gruposDoCardio(lista).map((g) => [g.titulo, g.cardios.map((c) => c.id)])).toEqual([['Do plano', ['b']], ['Por conta própria', ['a', 'c']]]);
+    expect(gruposDoCardio([lista[0]]).map((g) => g.titulo)).toEqual(['Por conta própria']);
+    expect(gruposDoCardio([])).toEqual([]);
+  });
+
+  it.each<[string, Partial<CardioDoTreinador>, string, string]>([
+    ['com distância e ritmo', { doPlano: true, exercicioNome: 'Esteira inclinada', distanciaM: 5230, inclinacao: 2.5 }, 'Esteira inclinada · hoje', '5,23 km em 30:00 · 5:44 min/km · inclinação\u00a02,5%'],
+    ['só o tempo, sem "—"', { data: '2026-10-18', tipo: 'CAMINHADA', duracaoSeg: 3900 }, 'Caminhada · ontem', 'Tempo 1:05:00'],
+    ['tipo diferente do exercício do plano', { doPlano: true, exercicioNome: 'Esteira', tipo: 'BIKE', distanciaM: 12000, nivel: 8 }, 'Esteira · hoje', 'Bike · 12 km em 30:00 · 24 km/h · nível\u00a08'],
+    ['escada não tem distância nem ritmo', { tipo: 'ESCADA', andares: 1 }, 'Escada · hoje', 'Tempo 30:00 · 1 andar'],
+    ['inclinação e nível zero são dado', { tipo: 'OUTRO', inclinacao: 0, nivel: 0 }, 'Cardio · hoje', 'Tempo 30:00 · inclinação\u00a00% · nível\u00a00'],
+  ])('%s', (_caso, c, titulo, metadados) => {
+    expect(linhaDoCardio(cardio(c), HOJE)).toEqual({ titulo, metadados, esforco: null });
+  });
+
+  it('o esforço é opcional (zero é valor) e batimento e calorias nunca saem na linha', () => {
+    expect(linhaDoCardio(cardio({ esforco: 0 }), HOJE).esforco).toBe('Esforço 0/10');
+    expect(JSON.stringify(linhaDoCardio(cardio({ batimentoMedio: 151, calorias: 432 }), HOJE))).not.toMatch(/151|432/);
   });
 });

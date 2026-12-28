@@ -1,3 +1,4 @@
+import { ErroApi } from '../api/cliente';
 import type { MidiaPendente } from '../dominio/midiaDoTreino';
 import { ErroDeMidia } from './enviadorDeMidias';
 import { enviarMidiaDoAparelho } from './enviarMidia';
@@ -15,7 +16,9 @@ jest.mock('../aluno/atualizacao/fotos/enviarFotoDoAparelho', () => ({ anexarFoto
 const mockDisponivel = jest.fn();
 const mockBucket = jest.fn();
 const mockApagar = jest.fn();
+const mockCarregar = jest.fn(async (_uri: string) => undefined);
 jest.mock('./arquivoDeMidia', () => ({
+  carregarMidiaLocal: (u: string) => mockCarregar(u),
   midiaLocalDisponivel: (u: string) => mockDisponivel(u),
   arquivoEmMemoria: () => null,
   enviarVideoAoBucket: (...a: unknown[]) => mockBucket(...a),
@@ -47,6 +50,12 @@ beforeEach(() => {
 });
 
 describe('enviarMidiaDoAparelho', () => {
+  it('carrega o arquivo guardado antes de dizer que ele sumiu (web depois de recarregar)', async () => {
+    mockDisponivel.mockImplementation(() => mockCarregar.mock.calls.length > 0);
+    await enviarMidiaDoAparelho(midia());
+    expect(mockEnviarFoto).toHaveBeenCalled();
+  });
+
   it('foto: multipart com o id da sessão e o da mídia e o arquivo local sai depois', async () => {
     await enviarMidiaDoAparelho(midia());
     expect(mockAnexar).toHaveBeenCalledWith(expect.any(FormData), { uri: 'file:///foto.jpg', arquivo: null });
@@ -64,6 +73,14 @@ describe('enviarMidiaDoAparelho', () => {
     expect(mockIniciar).toHaveBeenCalledWith('sess-1', 'm1', { tamanho: 5000, contentType: 'video/quicktime', duracaoSegundos: 12 });
     expect(mockBucket).toHaveBeenCalledWith('file:///v.mov', 'https://bucket.exemplo.com/obj', { 'Content-Type': 'video/quicktime', 'x-amz-meta': 'a' }, 'video/quicktime');
     expect(mockApagar).toHaveBeenCalledWith('file:///v.mov');
+  });
+
+  it('vídeo já confirmado antes (MIDIA_EM_USO no iniciar) segue para confirmar em vez de falhar para sempre', async () => {
+    mockIniciar.mockRejectedValue(new ErroApi(409, 'MIDIA_EM_USO', 'em uso'));
+    await enviarMidiaDoAparelho(midia({ tipo: 'VIDEO', uriLocal: 'file:///v.mp4' }));
+    expect(mockBucket).not.toHaveBeenCalled();
+    expect(mockConfirmar).toHaveBeenCalledWith('sess-1', 'm1');
+    expect(mockApagar).toHaveBeenCalledWith('file:///v.mp4');
   });
 
   it('bucket que não responde 2xx: erro (a fila repete com endereço novo), sem confirmar e sem apagar o arquivo', async () => {

@@ -240,9 +240,11 @@ public final class ExecucaoDtos {
     /**
      * {@code variacao}: diferença para o registro anterior (por data); nulo no primeiro. {@code metaDoPeso}: a meta
      * efetiva do aluno (a dele ou, se não tem, a da consultoria), igual em todos os itens; o app só pinta a variação.
+     * {@code metaDoPesoKg}: a meta de peso em kg do aluno, igual em todos os itens; nulo = sem.
      */
     public record PesoResponse(UUID id, LocalDate data, BigDecimal pesoKg, BigDecimal variacao, String observacao,
-                               br.com.treinos.api.consultoria.MetaDoPeso metaDoPeso, boolean registradoPeloAluno) {
+                               br.com.treinos.api.consultoria.MetaDoPeso metaDoPeso, BigDecimal metaDoPesoKg,
+                               boolean registradoPeloAluno) {
     }
 
     // ---- Pacote do aluno (offline) ----
@@ -279,7 +281,10 @@ public final class ExecucaoDtos {
                               @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
                               br.com.treinos.api.recordes.RecordesService.RecordesDoPacote recordes,
                               @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-                              br.com.treinos.api.anteriores.SeriesAnterioresService.AnterioresDoPacote anteriores) {
+                              br.com.treinos.api.anteriores.SeriesAnterioresService.AnterioresDoPacote anteriores,
+                              /** Por {@code exercicioId} do plano (e das alternativas): o tipo do cardio. Chave no topo: app antigo a ignora. */
+                              @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+                              Map<UUID, br.com.treinos.api.biblioteca.Exercicio.TipoDeCardio> tiposDeCardio) {
     }
 
     /**
