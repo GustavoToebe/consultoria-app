@@ -57,7 +57,7 @@ interface Props {
  * `LinhaDeAcoes`. Regra (24/11): `acao` é o que CRIA ou MANDA algo novo (adicionar, registrar, enviar, gerar); `secundario` o que só
  * ALTERA ou MANTÉM (editar, trocar uma configuração, copiar); botão repetido por linha de tabela ou cartão de lista fica
  * `secundario`: a cor de ação aparece uma vez por área (`docs/design-e-front.md`, tabela de botões). `acaoCheia` (22/12) é o principal do
- * treino do aluno com o fundo cheio na cor de ação (Começar, Continuar, Próximo, Concluir, Ver resumo): um por tela, e só lá;
+ * treino, da mobilidade e do cardio do aluno com o fundo cheio na cor de ação (Começar, Continuar, Finalizar, Ver resumo): um por tela, e só lá;
  * no resto do app o principal continua o `primario` neutro.
  */
 export const Botao = forwardRef<View, Props>(function Botao(

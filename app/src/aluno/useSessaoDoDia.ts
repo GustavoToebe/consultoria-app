@@ -1,6 +1,5 @@
 import { useAviso } from '../ui/Aviso';
 import { textoDoErro } from '../ui/erros';
-import type { Href } from 'expo-router';
 import { useEffect } from 'react';
 
 import type { ExercicioPlano, Serie, UltimaCarga } from '../api/tipos';
@@ -255,12 +254,4 @@ export function useSessaoDoDia(uid: string | undefined, dataDaRota: string | und
   };
 }
 
-/** Endereço da sessão (ou de um exercício dela) em uma data. */
-export function caminhoDaSessao(sessaoUid: string, data: string, exercicioUid?: string): Href {
-  return `/aluno/sessao/${sessaoUid}${exercicioUid ? `/${exercicioUid}` : ''}?data=${data}`;
-}
-
-/** Tela "Bom trabalho!" do treino concluído naquele dia (Engajamento 0.4). */
-export function caminhoDaConclusao(sessaoUid: string, data: string): Href {
-  return `/aluno/sessao/${sessaoUid}/concluido?data=${data}`;
-}
+export { caminhoDaConclusao, caminhoDaSessao } from './caminhosDoTreino';

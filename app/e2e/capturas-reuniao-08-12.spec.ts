@@ -185,13 +185,12 @@ for (const tema of TEMAS) for (const largura of LARGURAS) {
     await simularApi(page, await sessaoDeAlunoComTreino(page, [sessaoCardio]));
     await page.goto('/aluno/sessao/cardio/esteira?data=2026-10-19');
     // A tela precisa estar pronta antes de parar o relógio: parado, o React não agenda a renderização.
-    await expect(page.getByRole('button', { name: 'Iniciar timer do bloco 1', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Começar cardio do bloco 1', exact: true })).toBeVisible();
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
-    await page.getByRole('button', { name: 'Iniciar timer do bloco 1', exact: true }).click();
+    await page.getByRole('button', { name: 'Começar cardio do bloco 1', exact: true }).click();
     await page.clock.fastForward('02:00');
-    const timer = page.getByRole('timer', { name: 'Timer do bloco 1' });
-    await expect(timer.getByText('Tiro', { exact: true })).toBeVisible();
-    await expect(timer.getByText('Intervalo 3 de 10', { exact: true })).toBeVisible();
+    await expect(page.getByTestId('fase-do-cardio').getByText('Tiro', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Intervalo 3 de 10', exact: true })).toBeVisible();
     await tirar(page, 'aluno-hiit-timer', largura, tema);
   });
 }

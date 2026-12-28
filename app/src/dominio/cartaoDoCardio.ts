@@ -1,9 +1,8 @@
 import type { Configuracao, ExercicioPlano, RegistroCardio, TipoDeCardio, TipoDeRegistroDeCardio } from '../api/tipos';
 import { diaDaSemana } from './agenda';
 import { numerosDoCartao } from './cartaoDoTreino';
-import { textoDoTempo } from './descanso';
 import { dataCurta } from './formatos';
-import { distanciaDoRegistro, ritmoDoRegistro, TIPOS_DE_REGISTRO, unidadeDaDistancia } from './registroDeCardio';
+import { distanciaDoRegistro, ritmoDoRegistro, tempoDoCardio, TIPOS_DE_REGISTRO, unidadeDaDistancia } from './registroDeCardio';
 import { serieMarcada } from './totaisDoTreino';
 import { seriesMarcadas, volumeDaSessao, type RegistroDoVolume } from './treinoAoVivo';
 import type { UnidadeDeCarga } from './unidadeDeCarga';
@@ -30,12 +29,6 @@ export interface ImagemDoCardio {
   destaque: NumeroDoCardio;
   /** Embaixo: tempo e ritmo ou velocidade; vazio sem distância. */
   detalhes: NumeroDoCardio[];
-}
-
-/** "40:00" e, de uma hora em diante, "1:05:00". */
-export function tempoDoCardio(segundos: number): string {
-  const s = Math.max(0, Math.floor(segundos));
-  return s < 3600 ? textoDoTempo(s) : `${Math.floor(s / 3600)}:${textoDoTempo(s % 3600).padStart(5, '0')}`;
 }
 
 /** "Segunda · 21/12". */

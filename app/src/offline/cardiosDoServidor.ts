@@ -65,13 +65,15 @@ export function cardiosParaMoverParaHoje(
   return { novos, removidos: cardiosParaDescartar(fundidos, treino) };
 }
 
+type VinculoComData = Pick<DadosCardio, 'planoVersaoId' | 'sessaoUid' | 'exercicioUid' | 'serieUid' | 'exercicioId' | 'data' | 'removido'>;
+
 /**
  * O ✓ que acompanha o cardio do plano, na data do registro: salvar marca (D14) e excluir desmarca (28/12). Nulo = avulso ou
  * nada a gravar aqui. `series` são as do aparelho fundidas com as do servidor. Ao excluir, só a série carregada é
  * desmarcada, com todos os campos dela; a que não está aqui quem desmarca é o servidor, ao remover o cardio (um registro
  * inventado apagaria a observação e o resto).
  */
-export function serieDoCardio(dados: DadosCardio, series: readonly RegistroLocal[]): DadosRegistro | null {
+export function serieDoCardio(dados: VinculoComData, series: readonly RegistroLocal[]): DadosRegistro | null {
   const { planoVersaoId, sessaoUid, exercicioUid, serieUid, data } = dados;
   if (!planoVersaoId || !sessaoUid || !exercicioUid || !serieUid) return null;
   const atual = series.find((r) => r.planoVersaoId === planoVersaoId && r.serieUid === serieUid && r.data === data);

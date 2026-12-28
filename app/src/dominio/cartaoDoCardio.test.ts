@@ -1,5 +1,6 @@
 import type { ExercicioPlano } from '../api/tipos';
-import { imagemDoCardio, linhasDoHoje, recorteDoHoje, tempoDoCardio, tituloDoHoje, type RegistroDaImagem, type TreinoDaImagem } from './cartaoDoCardio';
+import { imagemDoCardio, linhasDoHoje, recorteDoHoje, tituloDoHoje, type RegistroDaImagem, type TreinoDaImagem } from './cartaoDoCardio';
+import { tempoDoCardio } from './registroDeCardio';
 
 const DATA = '2026-12-21';
 

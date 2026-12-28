@@ -246,6 +246,12 @@ export interface CardioEmAndamento {
   /** A prescrição do bloco, para refazer as fases do intervalado mesmo que o plano mude; ausente no avulso. */
   cardio?: Cardio | null;
   timer: TimerDoBloco;
+  /** O instante em que o aluno tocou em "Começar" (`timer.inicioEm` anda com as pausas); ausente no guardado antes disso. */
+  comecouEm?: number;
+  /** Meta de tempo do cardio por conta própria, em segundos. Só daqui: não vai à API. */
+  metaSeg?: number | null;
+  /** O aviso da meta já foi dado: reabrir a tela não vibra de novo. */
+  avisouMeta?: boolean;
 }
 
 /** Dados de uma mídia nova na fila; o resto (id, estado, tentativas, datas) nasce no repositório. */

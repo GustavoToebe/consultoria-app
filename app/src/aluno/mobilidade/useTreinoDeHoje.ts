@@ -1,3 +1,4 @@
+import type { Sessao, TreinoAtual } from '../../api/tipos';
 import { normalizarTreino } from '../../dominio/editorTreino';
 import { diaDaSemana, hojeIso } from '../../dominio/formatos';
 import { estadoDoHoje } from '../../dominio/inicioDoAluno';
@@ -5,15 +6,21 @@ import { daSemana, quantasSemanas, semanaSugerida } from '../../dominio/semanasD
 import { useAluno } from '../../offline/AlunoProvider';
 import { caminhoDaSessao } from '../useSessaoDoDia';
 
-/** O caminho do treino de hoje, com a mesma conta do cartão "Hoje"; `null` sem treino hoje ou com ele já concluído. */
-export function useTreinoDeHoje() {
-  const { pacote, sessaoConcluidaDe } = useAluno();
-  const treino = pacote?.pacote.treino ?? null;
+/** A sessão de hoje no plano em uso, com a mesma conta do cartão "Hoje"; `null` sem treino hoje. */
+export function sessaoDeHoje(treino: TreinoAtual | null | undefined, hoje: string): Sessao | null {
   if (!treino) return null;
-  const hoje = hojeIso();
   const completo = normalizarTreino(treino.conteudo);
   const conteudo = daSemana(completo, semanaSugerida(quantasSemanas(completo), treino.inicio, hoje));
   const estado = estadoDoHoje({ conteudo, dia: diaDaSemana(), carregando: false, erro: false, recusado: false });
-  if (estado.tipo !== 'treino' || sessaoConcluidaDe(treino.versaoId, estado.sessao.uid, hoje)?.concluida) return null;
-  return caminhoDaSessao(estado.sessao.uid, hoje);
+  return estado.tipo === 'treino' ? estado.sessao : null;
+}
+
+/** O caminho do treino de hoje; `null` sem treino hoje ou com ele já concluído. */
+export function useTreinoDeHoje() {
+  const { pacote, sessaoConcluidaDe } = useAluno();
+  const treino = pacote?.pacote.treino ?? null;
+  const hoje = hojeIso();
+  const sessao = sessaoDeHoje(treino, hoje);
+  if (!treino || !sessao || sessaoConcluidaDe(treino.versaoId, sessao.uid, hoje)?.concluida) return null;
+  return caminhoDaSessao(sessao.uid, hoje);
 }

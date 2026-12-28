@@ -181,9 +181,10 @@ test('orientações do treinador: abertas no apoio, com o objetivo e todas as se
   await expect(page.getByRole('button', { name: 'Orientações do treinador, recolhido' })).toHaveCount(0);
   await expect(page.getByText('Objetivo: Ganhar força (fictício)', { exact: true })).toBeVisible();
   await expect(page.getByText('Leia antes do primeiro treino.', { exact: true })).toBeVisible();
+  // O botão do cabeçalho também se chama "Cardio" (28/12): aqui vale o título da seção, sem botão de abrir.
   for (const titulo of ['FS', 'WS', 'Cardio']) {
-    await expect(page.getByText(titulo, { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: titulo, exact: true })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: titulo, exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: titulo, exact: true }).and(page.locator('[aria-expanded]'))).toHaveCount(0);
   }
   await expect(page.getByText('Série de força, pesada e curta.', { exact: true })).toBeVisible();
   await expect(page.getByText('Série de trabalho até perto da falha.', { exact: true })).toBeVisible();

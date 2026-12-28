@@ -429,6 +429,9 @@ export function rotuloEIconeDaRota(rota: string): { titulo: string; icone: Icone
   if (limpa.startsWith('/aluno/dieta') || limpa.startsWith('/aluno/lista-de-compras')) {
     return { titulo: 'Dieta', icone: 'dieta' };
   }
+  if (limpa.startsWith('/aluno/cardio')) {
+    return { titulo: 'Cardio', icone: 'treino' };
+  }
   if (limpa.startsWith('/aluno/mobilidade')) {
     return { titulo: 'Mobilidade', icone: 'mobilidade' };
   }

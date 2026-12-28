@@ -1,21 +1,22 @@
-import { Check, Pencil, Play } from 'lucide-react-native';
+import { Pencil, Play } from 'lucide-react-native';
 import { useState, type ComponentProps } from 'react';
 
-import type { ExercicioPlano } from '../../api/tipos';
-import { fasesDoBloco } from '../../dominio/cardio';
-import { chaveDoCardio } from '../../dominio/registroDeCardio';
+import type { Cardio, ExercicioPlano } from '../../api/tipos';
+import { fasesDoBloco, nomeDaFase, voltaDaFase, type TimerDoBloco } from '../../dominio/cardio';
+import { chaveDoCardio, tempoDoCardio } from '../../dominio/registroDeCardio';
 import { todasAsSessoes } from '../../dominio/semanasDoTreino';
 import { useAluno } from '../../offline/AlunoProvider';
+import type { CardioEmAndamento } from '../../offline/repositorioLocal';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Texto } from '../../ui/Texto';
 import { CartaoSerieDeCardio } from '../CartaoSerieDeCardio';
-import { alvoDoBloco, alvoDoRegistro, chegouAoFim, ehDoBloco, linhaDoCardio, type AlvoDoCardio, type VinculoDoCardio } from './alvoDoCardio';
-import { CronometroDoCardio } from './CronometroDoCardio';
-import { FolhaDoCardio } from './FolhaDoCardio';
+import { alvoDoBloco, alvoDoRegistro, chegouAoFim, ehDoBloco, linhaDoCardio, segundosDoAndamento, type VinculoDoCardio } from './alvoDoCardio';
 import { useAcoesDoCardio } from './useAcoesDoCardio';
+import { useAgora } from './useAgora';
+import { useRelogioDoIntervalado } from './useRelogioDoIntervalado';
 
 type Props = ComponentProps<typeof CartaoSerieDeCardio> & {
   exercicio: ExercicioPlano;
@@ -25,17 +26,17 @@ type Props = ComponentProps<typeof CartaoSerieDeCardio> & {
 };
 
 /**
- * O bloco de cardio na tela do aluno: o cartão de sempre mais o cronômetro guardado no aparelho, "Registrar o que fiz" e o
- * que já foi registrado. Desmarcar o ✓ com registro pergunta antes, porque apaga o registro (D4). A prévia do treinador usa o
- * `CartaoSerieDeCardio` puro: ela roda fora do `AlunoProvider` e não grava nada.
+ * O bloco de cardio na tela do aluno: o cartão de sempre mais "Começar" (a tela cheia), "Registrar o que fiz" e o que já foi
+ * registrado. Ao salvar, a tela cheia volta a este exercício com o ✓ feito. Com o cardio deste bloco correndo e a tela cheia
+ * fechada, o tempo fica aqui e é daqui que sai o fim do intervalado. Desmarcar o ✓ com registro pergunta antes, porque apaga o
+ * registro (D4). A prévia do treinador usa o `CartaoSerieDeCardio` puro: ela roda fora do `AlunoProvider` e não grava nada.
  */
 export function BlocoDeCardio({ exercicio, data, execucao, ...cartao }: Props) {
   const { pacote, cardios, salvarCardio } = useAluno();
   const { avisar } = useAviso();
-  const acoes = useAcoesDoCardio();
-  const [folha, setFolha] = useState<AlvoDoCardio | null>(null);
-  const [desmarcando, setDesmarcando] = useState(false);
   const { serie, numero, feita, aoMarcar } = cartao;
+  const acoes = useAcoesDoCardio({ noExercicio: true, aoMarcar: () => { if (!feita) aoMarcar(true); } });
+  const [desmarcando, setDesmarcando] = useState(false);
 
   const treino = pacote?.pacote.treino;
   const sessao = treino && execucao === `${treino.versaoId}|${serie.uid}|${data}`
@@ -48,11 +49,10 @@ export function BlocoDeCardio({ exercicio, data, execucao, ...cartao }: Props) {
   const chave = chaveDoCardio({ ...vinculo, id: '', data });
   const registro = cardios.find((c) => chaveDoCardio(c) === chave) ?? null;
   const andamento = ehDoBloco(acoes.andamento, vinculo, data) ? acoes.andamento : null;
-  const parado = !!andamento && andamento.timer.pausadoEm != null;
-  // Terminado e parado = o fim já foi tratado (✓ e resumo): não corre de novo ao voltar à tela.
-  const terminado = !!andamento && parado && chegouAoFim(andamento, andamento.timer.pausadoEm ?? 0);
-  const intervalado = !!prescrito && fasesDoBloco(prescrito).length > 0;
-  const comecar = () => acoes.comecar({ data, tipo, ...vinculo, cardio: prescrito });
+  const pausadoEm = andamento?.timer.pausadoEm;
+  // Terminado e parado = o fim já foi tratado (✓ e "Como foi?"): não corre de novo ao voltar à tela.
+  const terminado = !!andamento && pausadoEm != null && chegouAoFim(andamento, pausadoEm);
+  const fases = andamento?.cardio && fasesDoBloco(andamento.cardio).length ? andamento.cardio : null;
   const doBloco = `do bloco ${numero}`;
 
   const marcar = (concluida: boolean) => {
@@ -71,36 +71,48 @@ export function BlocoDeCardio({ exercicio, data, execucao, ...cartao }: Props) {
 
   return (
     <>
-      <CartaoSerieDeCardio {...cartao} aoMarcar={marcar} emCurso={!!andamento}
-        controle={intervalado && !terminado ? {
-          timer: andamento?.timer ?? null,
-          aoIniciar: comecar,
-          aoMudar: acoes.mudarTimer,
-          aoParar: acoes.pedirDescarte,
-          aoChegarAoFim: acoes.finalizar,
-        } : undefined}
-        // Já registrado: sem novo timer (salvar de novo apagaria o que foi digitado). O que está correndo continua à vista.
-        semTimer={terminado || (!andamento && !!registro)}>
-        {andamento && (terminado || !intervalado) ? <CronometroDoCardio andamento={andamento} acoes={acoes} de={doBloco} /> : null}
-        {andamento && intervalado && !terminado && parado ? (
-          <LinhaDeAcoes><Botao rotulo="Finalizar e registrar" rotuloAcessivel={`Finalizar e registrar o cardio ${doBloco}`} Icone={Check} tipo="secundario" aoTocar={() => acoes.finalizar()} /></LinhaDeAcoes>
-        ) : null}
-        {!andamento && registro ? <Texto numerico accessibilityLabel={`Registrado: ${linhaDoCardio(registro)}`}>{linhaDoCardio(registro)}</Texto> : null}
-        {!andamento ? (
-          <LinhaDeAcoes>
-            {intervalado || feita || registro ? null : <Botao rotulo="Começar" rotuloAcessivel={`Começar cardio ${doBloco}`} Icone={Play} tipo="secundario" aoTocar={comecar} />}
-            {registro
-              ? <Botao rotulo="Editar registro" rotuloAcessivel={`Editar registro ${doBloco}`} Icone={Pencil} tipo="fantasma" aoTocar={() => setFolha(alvoDoRegistro(registro, prescrito))} />
-              : <Botao rotulo="Registrar o que fiz" rotuloAcessivel={`Registrar o que fiz no bloco ${numero}`} Icone={Pencil} tipo="fantasma" aoTocar={() => setFolha(alvoDoBloco(vinculo, data, tipo, prescrito))} />}
-          </LinhaDeAcoes>
-        ) : null}
+      <CartaoSerieDeCardio {...cartao} aoMarcar={marcar} emCurso={!!andamento} semTimer>
+        {andamento ? (
+          <>
+            {fases && !terminado
+              // Um dono por vez para o fim: com a tela cheia aberta, é ela quem conta.
+              ? acoes.aberta ? null : <TempoDaFase timer={andamento.timer} cardio={fases} aoTerminar={acoes.chegarAoFim} />
+              : <TempoDoBloco andamento={andamento} terminado={terminado} />}
+            <LinhaDeAcoes>
+              <Botao rotulo={terminado ? 'Salvar cardio' : 'Continuar'} rotuloAcessivel={`${terminado ? 'Salvar' : 'Continuar'} cardio ${doBloco}`} Icone={terminado ? undefined : Play} tipo="secundario" aoTocar={acoes.abrir} />
+            </LinhaDeAcoes>
+          </>
+        ) : (
+          <>
+            {registro ? <Texto numerico accessibilityLabel={`Registrado: ${linhaDoCardio(registro)}`}>{linhaDoCardio(registro)}</Texto> : null}
+            <LinhaDeAcoes>
+              {feita || registro ? null : <Botao rotulo="Começar" rotuloAcessivel={`Começar cardio ${doBloco}`} Icone={Play} tipo="secundario" aoTocar={() => acoes.comecar({ data, tipo, ...vinculo, cardio: prescrito })} />}
+              {registro
+                ? <Botao rotulo="Editar registro" rotuloAcessivel={`Editar registro ${doBloco}`} Icone={Pencil} tipo="fantasma" aoTocar={() => acoes.registrar(alvoDoRegistro(registro, prescrito))} />
+                : <Botao rotulo="Registrar o que fiz" rotuloAcessivel={`Registrar o que fiz no bloco ${numero}`} Icone={Pencil} tipo="fantasma" aoTocar={() => acoes.registrar(alvoDoBloco(vinculo, data, tipo, prescrito))} />}
+            </LinhaDeAcoes>
+          </>
+        )}
       </CartaoSerieDeCardio>
       {acoes.pecas}
-      {folha ? <FolhaDoCardio alvo={folha} aoFechar={() => setFolha(null)} /> : null}
       <PainelConfirmacao visivel={desmarcando} titulo="Desmarcar apaga o que você registrou"
         mensagem={registro ? `${linhaDoCardio(registro)}. O bloco volta a ficar por fazer.` : undefined}
         rotuloCancelar="Manter" rotuloConfirmar="Desmarcar e apagar" perigo
         aoCancelar={() => setDesmarcando(false)} aoConfirmar={desmarcarEApagar} />
     </>
   );
+}
+
+function TempoDoBloco({ andamento, terminado }: { andamento: CardioEmAndamento; terminado: boolean }) {
+  const pausado = andamento.timer.pausadoEm != null;
+  const agora = useAgora(!pausado);
+  return <Texto variante="bloco" numerico>{[tempoDoCardio(segundosDoAndamento(andamento, agora)), terminado ? 'Terminado, falta salvar' : pausado ? 'Pausado' : null].filter(Boolean).join(' · ')}</Texto>;
+}
+
+/** A fase de agora, com a tela cheia fechada: vibra na troca e entrega o fim, como ela. */
+function TempoDaFase({ timer, cardio, aoTerminar }: { timer: TimerDoBloco; cardio: Cardio; aoTerminar: (parado: TimerDoBloco) => void }) {
+  const { relogio } = useRelogioDoIntervalado({ timer, cardio, textoDoFim: 'Cardio concluído', aoTerminar });
+  if (!relogio) return null;
+  const volta = voltaDaFase(relogio.fase, cardio);
+  return <Texto variante="bloco" numerico>{[`${nomeDaFase(relogio.fase, cardio)} ${relogio.texto}`, volta ? `Intervalo ${volta}` : null, relogio.pausado ? 'Pausado' : null].filter(Boolean).join(' · ')}</Texto>;
 }

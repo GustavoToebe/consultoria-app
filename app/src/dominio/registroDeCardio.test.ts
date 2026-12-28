@@ -1,4 +1,5 @@
 import {
+  ajustarCampo,
   BATIMENTO_E_CALORIAS_LIBERADOS, camposDoTipo, chaveDoCardio, distanciaDoRegistro, ehDoPlano, erroDaData, lerCampos,
   ritmoDoRegistro, textosDoRegistro, TIPOS_DE_REGISTRO, unidadeDaDistancia, vinculoValido,
 } from './registroDeCardio';
@@ -119,5 +120,30 @@ describe('data, do plano e avulso', () => {
     expect(chaveDoCardio({ ...plano, id: 'outro' })).toBe(chaveDoCardio(plano));
     expect(chaveDoCardio({ ...plano, data: '2026-12-26' })).not.toBe(chaveDoCardio(plano));
     expect(chaveDoCardio(avulso)).toBe('b');
+  });
+});
+
+describe('− e + do resumo', () => {
+  it('soma o passo de cada campo sem arredondar o resto', () => {
+    expect(ajustarCampo('ESTEIRA', 'duracao', '31:42', 1)).toBe('32:42');
+    expect(ajustarCampo('ESTEIRA', 'duracao', '40', -1)).toBe('39:00');
+    expect(ajustarCampo('ESTEIRA', 'duracao', '59:30', 1)).toBe('1:00:30');
+    expect(ajustarCampo('ESTEIRA', 'distancia', '4,23', 1)).toBe('4,33');
+    expect(ajustarCampo('REMO', 'distancia', '1.500', -1)).toBe('1450');
+    expect(ajustarCampo('ESTEIRA', 'inclinacao', '0', -1)).toBe('-0,5');
+    expect(ajustarCampo('ESCADA', 'andares', '12', 1)).toBe('13');
+    expect(ajustarCampo('BIKE', 'nivel', '7', -1)).toBe('6');
+  });
+
+  it('vazio: só o + preenche; voltar a zero esvazia; no limite ou ilegível não muda', () => {
+    expect(ajustarCampo('ESTEIRA', 'distancia', '', -1)).toBe('');
+    expect(ajustarCampo('ESTEIRA', 'distancia', '', 1)).toBe('0,1');
+    expect(ajustarCampo('ESTEIRA', 'distancia', '0,1', -1)).toBe('');
+    expect(ajustarCampo('ESCADA', 'andares', '1', -1)).toBe('');
+    expect(ajustarCampo('ESTEIRA', 'duracao', '0:30', -1)).toBe('0:30');
+    expect(ajustarCampo('ESTEIRA', 'duracao', '10:00:00', 1)).toBe('10:00:00');
+    expect(ajustarCampo('ESTEIRA', 'inclinacao', '40', 1)).toBe('40');
+    expect(ajustarCampo('ESTEIRA', 'distancia', 'x', 1)).toBe('x');
+    expect(ajustarCampo('ESCADA', 'distancia', '2', 1)).toBe('2');
   });
 });

@@ -2,9 +2,10 @@ import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 
 import type { TipoDeRegistroDeCardio } from '../../api/tipos';
+import { ultimaVezDoTipo } from '../../dominio/cardioDoAluno';
 import { hojeDoCiclo } from '../../dominio/cicloMenstrual';
 import { dataDaTela, dataParaTela } from '../../dominio/formatos';
-import { camposDoTipo, erroDaData, lerCampos, ritmoDoRegistro, unidadeDaDistancia, type CampoDoCardio } from '../../dominio/registroDeCardio';
+import { ajustarCampo, camposDoTipo, erroDaData, lerCampos, ritmoDoRegistro, unidadeDaDistancia, type CampoDoCardio } from '../../dominio/registroDeCardio';
 import { novoUid } from '../../dominio/uid';
 import { useAluno } from '../../offline/AlunoProvider';
 import type { RegistroCardioLocal } from '../../offline/repositorioLocal';
@@ -14,15 +15,18 @@ import { caminhoDaImagem, pedidoDosCampos, type AlvoDoCardio } from './alvoDoCar
 
 type Focavel = { focus: () => void };
 type CampoDaTela = CampoDoCardio | 'tipo' | 'data';
+/** Os que têm − e +. */
+export type CampoComPasso = Parameters<typeof ajustarCampo>[1];
 /** A ordem da tela. */
 const ORDEM_DO_FOCO: readonly CampoDaTela[] = ['tipo', 'data', 'duracao', 'distancia', 'inclinacao', 'nivel', 'andares'];
 
 /**
- * Estado do resumo do cardio, o mesmo na tela e na folha. Digitar "40" ou vir do cronômetro dá no mesmo formulário (D6). O
- * erro de um campo aparece ao sair dele (se tem algo escrito) ou ao salvar; ao salvar, o foco vai ao primeiro com erro.
+ * Estado do "Como foi?". Digitar "40" ou vir do cronômetro dá no mesmo formulário (D6). O erro de um campo aparece ao sair
+ * dele (se tem algo escrito) ou ao salvar; ao salvar, o foco vai ao primeiro com erro. O pedido e a última vez são só atalhos:
+ * nada que o aluno não escolheu é gravado.
  */
-export function useFormularioDoCardio(alvo: AlvoDoCardio, aoSalvo: () => void) {
-  const { salvarCardio, definirCardioEmAndamento } = useAluno();
+export function useFormularioDoCardio(alvo: AlvoDoCardio, aoSalvo: (salvo: RegistroCardioLocal) => void) {
+  const { cardios, salvarCardio, definirCardioEmAndamento } = useAluno();
   const { avisar } = useAviso();
   const [tipo, setTipo] = useState(alvo.tipo);
   const [data, setData] = useState(() => dataParaTela(alvo.data));
@@ -73,8 +77,23 @@ export function useFormularioDoCardio(alvo: AlvoDoCardio, aoSalvo: () => void) {
       setFalha('Não foi possível salvar neste aparelho. O que você digitou continua aqui: tente de novo.');
       return;
     }
-    avisar('Cardio salvo.', 'sucesso', { rotulo: 'Criar imagem', aoTocar: () => router.push(caminhoDaImagem(salvo)) });
-    aoSalvo();
+    // O cardio novo tem a própria tela ("Salvou"); a correção só avisa.
+    if (alvo.registro) avisar('Cardio salvo.', 'sucesso', { rotulo: 'Criar imagem', aoTocar: () => router.push(caminhoDaImagem(salvo)) });
+    aoSalvo(salvo);
+  };
+
+  const pedido = pedidoDosCampos(alvo.pedido, tipo);
+  const ultimaVez = tipo ? ultimaVezDoTipo(cardios.filter((c) => c.id !== id), tipo) : {};
+  /** "Pedido: 5 km" e "Última vez: 4,2 km" do campo; preenchem só no toque. O tempo do cronômetro já é o medido. */
+  const atalhosDe = (campo: CampoComPasso): { nome: string; valor: string; texto: string }[] => {
+    if (campo === 'duracao' && alvo.doCronometro) return [];
+    const doPedido = campo === 'duracao' || campo === 'distancia' ? pedido[campo] : undefined;
+    const antes = ultimaVez[campo];
+    const sufixo = campo === 'distancia' && tipo ? ` ${unidadeDaDistancia(tipo) ?? ''}` : campo === 'inclinacao' ? '%' : '';
+    return [
+      ...(doPedido ? [{ nome: 'Pedido', valor: doPedido.texto, texto: doPedido.campo }] : []),
+      ...(antes ? [{ nome: 'Última vez', valor: `${antes}${sufixo}`, texto: antes }] : []),
+    ];
   };
 
   const alterado = tipo !== alvo.tipo || (alvo.dataEditavel && data !== dataParaTela(alvo.data)) || campos.some((c) => (textos[c] ?? '') !== (alvo.textos[c] ?? ''));
@@ -82,7 +101,7 @@ export function useFormularioDoCardio(alvo: AlvoDoCardio, aoSalvo: () => void) {
     alvo, tipo, data, textos, campos, erros, salvando, alterado,
     /** Erro que não é de um campo à vista (a data travada fora do prazo, a gravação que falhou). */
     falha: falha ?? (tentou && !alvo.dataEditavel ? problemaDaData : null),
-    pedido: pedidoDosCampos(alvo.pedido, tipo),
+    atalhosDe,
     /** Nulo no tipo que não mostra ritmo; "—" sem distância. */
     ritmo: tipo && lido.valores ? ritmoDoRegistro(tipo, lido.valores.duracaoSeg, lido.valores.distanciaM) : tipo ? ritmoDoRegistro(tipo, 0, null) : null,
     mudarTipo: (novo: TipoDeRegistroDeCardio) => {
@@ -92,6 +111,8 @@ export function useFormularioDoCardio(alvo: AlvoDoCardio, aoSalvo: () => void) {
     },
     mudarData: setData,
     mudar: (campo: CampoDoCardio, texto: string) => setTextos((antes) => ({ ...antes, [campo]: texto })),
+    /** "−" e "+". O valor passa a ser conferido na hora. */
+    ajustar: (campo: CampoComPasso, sentido: 1 | -1) => setTextos((antes) => ({ ...antes, [campo]: ajustarCampo(tipo ?? 'OUTRO', campo, antes[campo] ?? '', sentido) })),
     conferir,
     salvar: () => void salvar(),
     /** `ref` de cada campo, para o foco ir ao primeiro com erro. */

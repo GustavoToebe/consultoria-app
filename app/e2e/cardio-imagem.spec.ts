@@ -9,7 +9,7 @@ import { ALUNO, erroApi, json, simularApi, type RespostasApi } from './api-falsa
 
 /**
  * Imagem do cardio para compartilhar (docs/planos/cardio-registro-e-imagem.md, C1-07): os dois layouts, sem distância, o dia
- * com treino e vários cardios, o PNG transparente de verdade e os caminhos até a tela (Histórico e o aviso depois de salvar).
+ * com treino e vários cardios, o PNG transparente de verdade e os caminhos até a tela (Histórico e o "Salvou").
  * Dados fictícios. `E2E_CAPTURAS=<pasta>` grava as capturas.
  */
 const HOJE = '2026-10-19';
@@ -176,7 +176,7 @@ for (const largura of [390, 1280]) {
     expect(api.errosDaPagina).toEqual([]);
   });
 
-  test(`do Histórico e do aviso depois de salvar até a imagem, sem distância o tempo é o destaque (${largura}px)`, async ({ page }) => {
+  test(`do Histórico e do cardio recém-salvo até a imagem, sem distância o tempo é o destaque (${largura}px)`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const api = await abrir(page, '/aluno/historico', { cardios: [gravado({ data: '2026-10-18', tipo: 'ESCADA', distanciaM: null })] });
     const criar = page.getByRole('button', { name: /^Criar imagem do cardio: Escada/ });
@@ -191,13 +191,14 @@ for (const largura of [390, 1280]) {
     await expect(page).toHaveURL(/\/aluno\/historico/);
 
     await page.goto('/aluno/cardio/registrar?modo=feito');
-    await expect(page).toHaveTitle(/^Registrar cardio · /);
+    await expect(page).toHaveTitle(/^Outro cardio · /);
     await page.getByRole('button', { name: /^Tipo de cardio/ }).click();
-    await page.getByRole('option', { name: 'Bike', exact: true }).or(page.getByRole('radio', { name: 'Bike', exact: true })).first().click();
+    // A última: a tela de baixo ("Outro cardio") também tem a Bike.
+    await page.getByRole('option', { name: 'Bike', exact: true }).or(page.getByRole('radio', { name: 'Bike', exact: true })).last().click();
     await page.getByLabel('Tempo', { exact: true }).fill('45');
     await page.getByRole('button', { name: 'Salvar cardio', exact: true }).click();
-    await expect(page.getByText('Cardio salvo.', { exact: true })).toBeVisible();
-    await capturar(page, `aviso-${largura}`);
+    await expect(page.getByRole('heading', { name: 'Seu primeiro na bike', level: 1 })).toBeVisible();
+    await capturar(page, `salvou-${largura}`);
     await page.getByRole('button', { name: 'Criar imagem', exact: true }).click();
     await expect(imagem(page)).toHaveAttribute('aria-label', /: Bike, Segunda · 19\/10\. Tempo 45:00\. /);
     expect(api.errosDaPagina).toEqual([]);

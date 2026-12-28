@@ -6,7 +6,7 @@ import type { Cardio, RegistroEnvio, Sessao } from '../src/api/tipos';
 
 /**
  * Cardio no app do aluno (pedido 27, passo P3 de docs/planos/cardio-e-hiit.md): o timer do intervalado conta cada fase
- * pelo relógio de parede ("Intervalo 3 de 10", pausar, pular) e marca o bloco como feito no fim pelo mesmo registro do ✓; o
+ * em tela cheia, pelo relógio de parede ("Intervalo 3 de 10", pausar, pular) e marca o bloco como feito no fim pelo mesmo registro do ✓; o
  * pacote com as chaves novas é aceito pelo aparelho (D16); o bloco novo mostra o protocolo no cabeçalho e a prévia do
  * treinador. Relógio falso do Playwright, com o `Date.now` andando (o `fixarHoje` congelaria o timer); dados fictícios.
  */
@@ -58,6 +58,8 @@ async function capturar(page: Page, nome: string) {
   await page.screenshot({ path: `${PASTA}/${nome}.png`, fullPage: true });
 }
 
+const fase = (page: Page) => page.getByTestId('fase-do-cardio');
+const botao = (page: Page, nome: string) => page.getByRole('button', { name: nome, exact: true });
 const semRolagemDeLado = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
 for (const largura of [390, 1280]) {
@@ -67,13 +69,13 @@ for (const largura of [390, 1280]) {
     await expect(page.getByText('Bloco 1 · Intervalado', { exact: true })).toBeVisible();
     await expect(page.getByText('Cardio · 3 blocos', { exact: true })).toBeVisible();
     await expect(page.getByText('Blocos 0 de 3 feitos', { exact: true })).toBeVisible();
-    // Sanfona (15/12): só o bloco aberto (o 1) tem o timer; os outros são linhas fechadas.
-    await expect(page.getByRole('button', { name: /Iniciar timer do bloco/ })).toHaveCount(1);
-    // O contínuo de antes (sem modo), aberto, segue com as linhas de sempre e sem timer.
+    // Sanfona (15/12): só o bloco aberto (o 1) tem o Começar; os outros são linhas fechadas.
+    await expect(page.getByRole('button', { name: /^Começar cardio do bloco/ })).toHaveCount(1);
+    // O contínuo de antes (sem modo), aberto, segue com as linhas de sempre; começar abre o cronômetro dele.
     await expect(page.getByText('Bloco 3 · Contínuo', { exact: true })).toBeVisible();
     await abrirSerie(page, 3, 'Bloco');
     await expect(page.getByText('Duração: 10 min', { exact: true }).first()).toBeVisible();
-    await expect(page.getByRole('button', { name: /Iniciar timer do bloco/ })).toHaveCount(0);
+    await expect(botao(page, 'Começar cardio do bloco 3')).toBeVisible();
     await abrirSerie(page, 1, 'Bloco');
     expect(await semRolagemDeLado(page)).toBe(true);
     await capturar(page, `cardio-blocos-claro-${largura}`);
@@ -81,34 +83,35 @@ for (const largura of [390, 1280]) {
     // Relógio parado antes de iniciar: com o tempo correndo, a captura e a carga do worker gastam segundos reais entre as
     // conferências e o timer mostra "0:19" onde se espera "0:20" (falha de 30/11). Parado, só o fastForward move o tempo.
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
-    await page.getByRole('button', { name: 'Iniciar timer do bloco 1', exact: true }).click();
-    const timer = page.getByRole('timer', { name: 'Timer do bloco 1' });
-    await expect(timer.getByText('Tiro', { exact: true })).toBeVisible();
-    await expect(timer.getByText('Intervalo 1 de 10', { exact: true })).toBeVisible();
-    await expect(timer.getByText('0:30', { exact: true })).toBeVisible();
+    await botao(page, 'Começar cardio do bloco 1').click();
+    const janela = page.getByTestId('janela-do-cardio');
+    await expect(fase(page).getByText('Tiro', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Intervalo 1 de 10', exact: true })).toBeVisible();
+    await expect(fase(page).getByRole('timer')).toHaveText('30');
     // 2 min no relógio de parede sem tique no meio (aba escondida): 2 intervalos de 1 min, e o timer acerta a fase.
     await page.clock.fastForward('02:00');
-    await expect(timer.getByText('Intervalo 3 de 10', { exact: true })).toBeVisible();
-    await expect(timer.getByText('Tiro', { exact: true })).toBeVisible();
-    await expect(timer.getByText('Zona 5', { exact: true })).toBeVisible();
-    await expect(timer.getByText('0:30', { exact: true })).toBeVisible();
-    await expect(timer.getByText('Depois: Recuperação 30 s', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Intervalo 3 de 10', exact: true })).toBeVisible();
+    await expect(fase(page).getByText('Tiro', { exact: true })).toBeVisible();
+    await expect(fase(page).getByText('Zona 5', { exact: true })).toBeVisible();
+    await expect(fase(page).getByRole('timer')).toHaveText('30');
+    await expect(janela.getByText('Depois', { exact: true })).toBeVisible();
+    await expect(janela.getByText('Recuperação', { exact: true })).toBeVisible();
+    await expect(janela.getByText('de 30 segundos', { exact: true })).toBeVisible();
     expect(await semRolagemDeLado(page)).toBe(true);
     await capturar(page, `cardio-timer-estimulo-claro-${largura}`);
 
     // Pausado, o tempo não anda; retomar continua de onde parou.
     await page.clock.fastForward('00:10');
-    await expect(timer.getByText('0:20', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Pausar timer do bloco 1', exact: true }).click();
+    await expect(fase(page).getByRole('timer')).toHaveText('20');
+    await botao(page, 'Pausar cardio').click();
     await page.clock.fastForward('02:00');
-    await expect(timer.getByText('0:20', { exact: true })).toBeVisible();
-    await expect(timer.getByText('Zona 5 · Pausado', { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Parar timer do bloco 1', exact: true })).toBeVisible();
+    await expect(fase(page).getByRole('timer')).toHaveText('20');
+    await expect(fase(page).getByText('Pausado', { exact: true })).toBeVisible();
     await capturar(page, `cardio-timer-pausado-claro-${largura}`);
-    await page.getByRole('button', { name: 'Retomar timer do bloco 1', exact: true }).click();
-    await page.getByRole('button', { name: 'Pular fase do bloco 1', exact: true }).click();
-    await expect(timer.getByText('Recuperação', { exact: true })).toBeVisible();
-    await expect(timer.getByText('Intervalo 3 de 10', { exact: true })).toBeVisible();
+    await botao(page, 'Retomar cardio').click();
+    await botao(page, 'Pular fase').click();
+    await expect(fase(page).getByText('Recuperação', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Intervalo 3 de 10', exact: true })).toBeVisible();
 
     // No fim, o bloco é marcado como feito pelo mesmo registro do ✓ (carga e repetições nulas), uma vez.
     expect(api.enviados).toEqual([]);
@@ -117,6 +120,9 @@ for (const largura of [390, 1280]) {
     await page.clock.resume();
     await expect.poll(() => api.enviados.filter((r) => r.serieUid === 'esteira-intervalado').length).toBe(1);
     expect(api.enviados[0]).toMatchObject({ serieUid: 'esteira-intervalado', exercicioUid: 'esteira', carga: null, repeticoes: null, concluida: true });
+    // O fim abre o "Como foi?" com o tempo feito; fechar sem salvar deixa o tempo guardado e o ✓ do bloco.
+    await expect(page.getByRole('heading', { name: 'Como foi?', level: 1 })).toBeVisible();
+    await botao(page, 'Fechar').click();
     // Com um bloco novo (com modo) o exercício conta em blocos: o ✓ é do bloco.
     await expect(page.getByRole('checkbox', { name: 'Marcar bloco 1 como feito', exact: true })).toBeChecked();
     await expect(page.getByText('Blocos 1 de 3 feitos', { exact: true })).toBeVisible();
@@ -133,14 +139,14 @@ for (const largura of [390, 1280]) {
     await capturar(page, `cardio-blocos-escuro-${largura}`);
     // Relógio parado antes de iniciar (ver o primeiro teste): o tempo só anda pelo fastForward.
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
-    await page.getByRole('button', { name: 'Iniciar timer do bloco 1', exact: true }).click();
+    await botao(page, 'Começar cardio do bloco 1').click();
     // 2 intervalos (2 min) + o 3º tiro (30 s) + 10 s da recuperação do intervalo 3.
     await page.clock.fastForward('02:40');
-    const timer = page.getByRole('timer', { name: 'Timer do bloco 1' });
-    await expect(timer.getByText('Recuperação', { exact: true })).toBeVisible();
-    await expect(timer.getByText('Intervalo 3 de 10', { exact: true })).toBeVisible();
-    await expect(timer.getByText('0:20', { exact: true })).toBeVisible();
-    await expect(timer.getByText('Depois: Tiro 30 s', { exact: true })).toBeVisible();
+    const janela = page.getByTestId('janela-do-cardio');
+    await expect(fase(page).getByText('Recuperação', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Intervalo 3 de 10', exact: true })).toBeVisible();
+    await expect(fase(page).getByRole('timer')).toHaveText('20');
+    await expect(janela.getByText('Tiro', { exact: true })).toBeVisible();
     expect(await semRolagemDeLado(page)).toBe(true);
     await capturar(page, `cardio-timer-recuperacao-escuro-${largura}`);
     expect(api.errosDaPagina).toEqual([]);
@@ -176,16 +182,15 @@ for (const largura of [390, 1280]) {
     // Relógio parado: com o tempo correndo, o laço de tempo real do relógio falso pode voltar o Date.now depois de um
     // fastForward e congelar o timer (falha intermitente de 30/11 sob 8 workers; trace: tela parada em "2:00" por 10 s).
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
-    await page.getByRole('button', { name: 'Iniciar timer do bloco 2', exact: true }).click();
+    await botao(page, 'Começar cardio do bloco 2').click();
     // 4 min de aquecimento + o 1º tiro (30 s) + 1 min da recuperação passiva da volta 1.
     await page.clock.fastForward('05:30');
-    const timer = page.getByRole('timer', { name: 'Timer do bloco 2' });
-    await expect(timer.getByText('Recuperação passiva', { exact: true })).toBeVisible();
-    await expect(timer.getByText('Intervalo 1 de 6', { exact: true })).toBeVisible();
-    await expect(timer.getByText('2:00', { exact: true })).toBeVisible();
+    await expect(fase(page).getByText('Recuperação passiva', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Intervalo 1 de 6', exact: true })).toBeVisible();
+    await expect(fase(page).getByRole('timer')).toHaveText('2:00');
     await page.clock.fastForward('02:00');
-    await expect(timer.getByText('All-out', { exact: true })).toBeVisible();
-    await expect(timer.getByText('Intervalo 2 de 6', { exact: true })).toBeVisible();
+    await expect(fase(page).getByText('All-out', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Intervalo 2 de 6', exact: true })).toBeVisible();
     await capturar(page, `cardio-sit-timer-escuro-${largura}`);
     expect(api.errosDaPagina).toEqual([]);
     expect(api.naoTratadas).toEqual([]);

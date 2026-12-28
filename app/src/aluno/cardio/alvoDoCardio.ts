@@ -1,8 +1,7 @@
 import type { Cardio, TipoDeRegistroDeCardio } from '../../api/tipos';
-import { tempoDoCardio } from '../../dominio/cartaoDoCardio';
 import { fasesDoBloco, relogioDoTimer, segundosFeitos, tempoTotalDoBloco } from '../../dominio/cardio';
-import { dataParaTela } from '../../dominio/formatos';
-import { distanciaDoRegistro, ehDoPlano, ritmoDoRegistro, textosDoRegistro, TIPOS_DE_REGISTRO, type CamposDigitados } from '../../dominio/registroDeCardio';
+import { dataCurta, dataParaTela, diaDaSemanaIso, somarDias } from '../../dominio/formatos';
+import { distanciaDoRegistro, ehDoPlano, ritmoDoRegistro, tempoDoCardio, textosDoRegistro, TIPOS_DE_REGISTRO, type CamposDigitados } from '../../dominio/registroDeCardio';
 import type { CardioEmAndamento, RegistroCardioLocal } from '../../offline/repositorioLocal';
 
 /** Os quatro vínculos do cardio do plano (D2) e o exercício do catálogo. */
@@ -24,6 +23,8 @@ export interface AlvoDoCardio {
   pedido: Cardio | null;
   /** Veio do cronômetro: salvar o encerra. */
   doCronometro: boolean;
+  /** O instante do "Começar", para o "hoje, 18:10". */
+  comecouEm?: number;
 }
 
 export const rotuloDoTipo = (tipo: TipoDeRegistroDeCardio | null | undefined): string =>
@@ -57,12 +58,27 @@ export function chegouAoFim(e: CardioEmAndamento, agora: number): boolean {
 export const ehDoBloco = (e: CardioEmAndamento | null, v: VinculoDoCardio, data: string): e is CardioEmAndamento =>
   !!e && e.planoVersaoId === v.planoVersaoId && e.serieUid === v.serieUid && e.data === data;
 
-export const CAMINHO_REGISTRAR = '/aluno/cardio/registrar';
-/** "Fazer agora" da mesma tela: o cronômetro. */
-export const CAMINHO_DO_CRONOMETRO = `${CAMINHO_REGISTRAR}?modo=agora`;
+/** A casa do cardio: o de hoje, a semana e os últimos. */
+export const CAMINHO_DO_CARDIO = '/aluno/cardio' as '/aluno';
+/** "Outro cardio": escolher o tipo e a meta. `?modo=agora` é o mesmo; `?modo=feito` abre o "Já fiz". */
+export const CAMINHO_REGISTRAR = '/aluno/cardio/registrar' as '/aluno';
 
 /** A imagem para compartilhar: abre neste cardio; o "Hoje teve" usa a data dele. */
 export const caminhoDaImagem = (r: { id: string; data: string }) => `/aluno/cardio/imagem?data=${r.data}&id=${r.id}` as '/aluno';
+
+const DIAS = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
+/** "hoje", "ontem", "sáb 26" até uma semana atrás e "12/10" antes disso. */
+export function diaDoCardio(data: string, hoje: string): string {
+  if (data === hoje) return 'hoje';
+  if (data === somarDias(hoje, -1)) return 'ontem';
+  return data < hoje && data > somarDias(hoje, -7) ? `${DIAS[diaDaSemanaIso(data) - 1]} ${data.slice(8)}` : dataCurta(data);
+}
+
+/** "18:10", no fuso do aparelho. */
+export const horaDoInstante = (instante: number): string => {
+  const d = new Date(instante);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
 
 const NADA = { textos: {}, vinculo: null, registro: null, pedido: null, doCronometro: false } as const;
 
@@ -71,18 +87,18 @@ const vinculoDe = (r: { planoVersaoId?: string | null; sessaoUid?: string | null
     ? { planoVersaoId: r.planoVersaoId, sessaoUid: r.sessaoUid, exercicioUid: r.exercicioUid, serieUid: r.serieUid, exercicioId: r.exercicioId ?? null }
     : null;
 
-export const alvoNovo = (hoje: string): AlvoDoCardio => ({ ...NADA, titulo: 'Registrar cardio', data: hoje, dataEditavel: true, tipo: null });
+export const alvoNovo = (hoje: string): AlvoDoCardio => ({ ...NADA, titulo: 'Como foi?', data: hoje, dataEditavel: true, tipo: null });
 
 export const alvoDoBloco = (vinculo: VinculoDoCardio, data: string, tipo: TipoDeRegistroDeCardio | null, pedido: Cardio | null): AlvoDoCardio =>
-  ({ ...NADA, titulo: 'Registrar cardio', data, dataEditavel: false, tipo, vinculo, pedido });
+  ({ ...NADA, titulo: 'Como foi?', data, dataEditavel: false, tipo, vinculo, pedido });
 
 export const alvoDoRegistro = (r: RegistroCardioLocal, pedido: Cardio | null = null): AlvoDoCardio => ({
   ...NADA, titulo: 'Editar cardio', data: r.data, dataEditavel: !ehDoPlano(r), tipo: r.tipo, textos: textosDoRegistro(r.tipo, r), vinculo: vinculoDe(r), registro: r, pedido,
 });
 
 export const alvoDoAndamento = (e: CardioEmAndamento, agora: number): AlvoDoCardio => ({
-  ...NADA, titulo: 'Resumo do cardio', id: e.id, data: e.data, dataEditavel: false, tipo: e.tipo,
-  textos: textosDoRegistro(e.tipo ?? 'OUTRO', { duracaoSeg: segundosDoAndamento(e, agora) }), vinculo: vinculoDe(e), pedido: e.cardio ?? null, doCronometro: true,
+  ...NADA, titulo: 'Como foi?', id: e.id, data: e.data, dataEditavel: false, tipo: e.tipo,
+  textos: textosDoRegistro(e.tipo ?? 'OUTRO', { duracaoSeg: segundosDoAndamento(e, agora) }), vinculo: vinculoDe(e), pedido: e.cardio ?? null, doCronometro: true, comecouEm: e.comecouEm,
 });
 
 /** O que o treinador pediu, como texto do campo ("40:00") e da sugestão ("40 min"); sem pedido, nada. */
