@@ -1,14 +1,81 @@
 import type { TipoDeMidia } from '../dominio/midiaDoTreino';
+import { DIAS_FILA_RETIDA } from './repositorioLocal';
 
 /**
- * Web: o navegador não guarda arquivo entre recarregamentos, então a mídia fica em memória (pelo `blob:` que o seletor
- * devolveu) e só sobrevive à aba aberta; depois de recarregar o item sai como `falhou` ("não está mais neste aparelho").
+ * Web: a mídia do treino ainda não enviada fica no IndexedDB (banco `treinos-midias`), para sobreviver a recarregar a
+ * página; a chave é o `blob:` que a fila guarda e cada registro leva o dono. A memória é a cópia da aba aberta. Sai
+ * depois de enviada ou removida, no "Sair", na sessão recusada, quando sobra sem item na fila e, de qualquer usuário,
+ * depois de `DIAS_FILA_RETIDA` dias. Sem IndexedDB ou sem espaço, vale só a memória (recarregar perde). É foto de corpo:
+ * nada daqui vai a log nem a `localStorage`.
  */
-const emMemoria = new Map<string, Blob>();
+const BANCO = 'treinos-midias';
+const DEPOSITO = 'midias';
+/** Arquivo recém-gravado ainda pode não ter a linha na fila: a varredura de sobras não mexe nele. */
+const FOLGA_DA_SOBRA_MS = 60_000;
 
-export async function guardarMidiaLocal(_usuarioId: string, origemUri: string, _tipo: TipoDeMidia, arquivo?: Blob | null): Promise<string> {
-  if (arquivo) emMemoria.set(origemUri, arquivo);
+interface Guardada {
+  usuarioId: string;
+  blob: Blob;
+  guardadaEm: number;
+}
+
+const emMemoria = new Map<string, Blob>();
+/** Quem já saiu nesta aba: um "Salvar" ainda em andamento não pode regravar depois da limpeza. */
+const encerrados = new Set<string>();
+
+/** Uma transação por operação, resolvida só quando ela fecha (a falta de espaço só aparece no abort). */
+async function noDeposito<T>(modo: IDBTransactionMode, usar: (deposito: IDBObjectStore) => IDBRequest<T> | void): Promise<T | undefined> {
+  const banco = await new Promise<IDBDatabase>((ok, falha) => {
+    const pedido = indexedDB.open(BANCO, 1);
+    pedido.onupgradeneeded = () => void pedido.result.createObjectStore(DEPOSITO);
+    pedido.onsuccess = () => ok(pedido.result);
+    pedido.onerror = () => falha(pedido.error);
+  });
+  try {
+    return await new Promise<T | undefined>((ok, falha) => {
+      const transacao = banco.transaction(DEPOSITO, modo);
+      const pedido = usar(transacao.objectStore(DEPOSITO));
+      transacao.oncomplete = () => ok(pedido ? pedido.result : undefined);
+      transacao.onabort = () => falha(transacao.error);
+    });
+  } finally {
+    banco.close();
+  }
+}
+
+/** Falha é engolida: a próxima varredura tenta de novo. */
+const apagarOnde = (sai: (uri: string, guardada: Guardada) => boolean): Promise<void> =>
+  noDeposito('readwrite', (deposito) => {
+    const pedido = deposito.openCursor();
+    pedido.onsuccess = () => {
+      const cursor = pedido.result;
+      if (!cursor) return;
+      if (sai(String(cursor.key), cursor.value as Guardada)) cursor.delete();
+      cursor.continue();
+    };
+  }).then(() => undefined, () => undefined);
+
+export async function guardarMidiaLocal(usuarioId: string, origemUri: string, _tipo: TipoDeMidia, arquivo?: Blob | null): Promise<string> {
+  if (arquivo) {
+    emMemoria.set(origemUri, arquivo);
+    const guardada: Guardada = { usuarioId, blob: arquivo, guardadaEm: Date.now() };
+    await noDeposito('readwrite', (deposito) => {
+      if (!encerrados.has(usuarioId)) deposito.put(guardada, origemUri);
+    }).catch(() => undefined);
+  }
   return origemUri;
+}
+
+/** Envio sem fila (campeonato): o rascunho vive só na aba, então o arquivo também. */
+export function guardarSoNaAba(uri: string, arquivo: Blob): void {
+  emMemoria.set(uri, arquivo);
+}
+
+/** Traz o arquivo do IndexedDB para a memória (depois de recarregar, ou gravado por outra aba). Chame antes de ler. */
+export async function carregarMidiaLocal(uri: string): Promise<void> {
+  if (emMemoria.has(uri)) return;
+  const guardada = await noDeposito<Guardada>('readonly', (deposito) => deposito.get(uri)).catch(() => undefined);
+  if (guardada) emMemoria.set(uri, guardada.blob);
 }
 
 export const midiaLocalDisponivel = (uri: string): boolean => emMemoria.has(uri);
@@ -17,10 +84,32 @@ export const arquivoEmMemoria = (uri: string): Blob | null => emMemoria.get(uri)
 
 export function apagarMidiaLocal(uri: string): void {
   emMemoria.delete(uri);
+  void noDeposito('readwrite', (deposito) => {
+    deposito.delete(uri);
+  }).catch(() => undefined);
 }
 
-export function apagarTodasAsMidiasLocais(_usuarioId: string): void {
+export async function apagarTodasAsMidiasLocais(usuarioId: string): Promise<void> {
+  encerrados.add(usuarioId);
   emMemoria.clear();
+  await apagarOnde((_, guardada) => guardada.usuarioId === usuarioId);
+}
+
+/**
+ * Ao entrar na área do aluno: libera a gravação dele e apaga o que ficou sem item a enviar na fila (aba fechada no meio,
+ * item vencido). `emUso` são os endereços que a fila ainda pede.
+ */
+export async function conciliarMidiasLocais(usuarioId: string, emUso: () => Promise<readonly string[]>): Promise<void> {
+  encerrados.delete(usuarioId);
+  const usados = new Set(await emUso());
+  const limite = Date.now() - FOLGA_DA_SOBRA_MS;
+  await apagarOnde((uri, guardada) => guardada.usuarioId === usuarioId && !usados.has(uri) && guardada.guardadaEm < limite);
+}
+
+/** Retenção, de qualquer usuário: quem não volta a abrir o app não deixa foto para sempre num computador compartilhado. */
+export async function apagarMidiasVencidas(): Promise<void> {
+  const limite = Date.now() - DIAS_FILA_RETIDA * 86_400_000;
+  await apagarOnde((_, guardada) => guardada.guardadaEm <= limite);
 }
 
 /** O mesmo PUT no endereço do bucket, sem cookie nem token (`credentials: 'omit'`). */

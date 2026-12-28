@@ -8,10 +8,10 @@ describe('plural', () => {
 
 describe('moeda em reais', () => {
   it('usa vírgula, ponto de milhar e duas casas', () => {
-    expect(moedaParaTela(150)).toBe('R$ 150,00');
-    expect(moedaParaTela(1234.5)).toBe('R$ 1.234,50');
-    expect(moedaParaTela(1234567.891)).toBe('R$ 1.234.567,89');
-    expect(moedaParaTela(0)).toBe('R$ 0,00');
+    expect(moedaParaTela(150)).toBe('R$\u00a0150,00');
+    expect(moedaParaTela(1234.5)).toBe('R$\u00a01.234,50');
+    expect(moedaParaTela(1234567.891)).toBe('R$\u00a01.234.567,89');
+    expect(moedaParaTela(0)).toBe('R$\u00a00,00');
   });
   it('ausência é "—", não zero', () => {
     expect(moedaParaTela(null)).toBe('—');
@@ -21,12 +21,12 @@ describe('moeda em reais', () => {
 
 describe('centavos para a tela', () => {
   it('mostra reais e centavos sem ponto flutuante', () => {
-    expect(centavosParaTela(12345)).toBe('R$ 123,45');
-    expect(centavosParaTela(5)).toBe('R$ 0,05');
-    expect(centavosParaTela(100)).toBe('R$ 1,00');
-    expect(centavosParaTela(123456789)).toBe('R$ 1.234.567,89');
-    expect(centavosParaTela(0)).toBe('R$ 0,00');
-    expect(centavosParaTela(-1050)).toBe('-R$ 10,50');
+    expect(centavosParaTela(12345)).toBe('R$\u00a0123,45');
+    expect(centavosParaTela(5)).toBe('R$\u00a00,05');
+    expect(centavosParaTela(100)).toBe('R$\u00a01,00');
+    expect(centavosParaTela(123456789)).toBe('R$\u00a01.234.567,89');
+    expect(centavosParaTela(0)).toBe('R$\u00a00,00');
+    expect(centavosParaTela(-1050)).toBe('-R$\u00a010,50');
   });
   it('nulo é "—" (sem dado nunca vira R$ 0,00)', () => {
     expect(centavosParaTela(null)).toBe('—');
@@ -107,25 +107,25 @@ describe('máscara de moeda enquanto digita', () => {
   const digitar = (teclas: string, inicio = '') => [...teclas].reduce((t, c) => mascaraDeMoeda(t, t + c), inicio);
 
   it('cada dígito entra pelos centavos', () => {
-    expect(digitar('1')).toBe('R$ 0,01');
-    expect(digitar('150')).toBe('R$ 1,50');
-    expect(digitar('100000')).toBe('R$ 1.000,00');
+    expect(digitar('1')).toBe('R$\u00a00,01');
+    expect(digitar('150')).toBe('R$\u00a01,50');
+    expect(digitar('100000')).toBe('R$\u00a01.000,00');
     expect(centavosDaTela(digitar('123456'))).toBe(123456);
   });
   it('apagar tira o último dígito, também quando apaga a vírgula ou o "R$"', () => {
-    expect(mascaraDeMoeda('R$ 1,50', 'R$ 1,5')).toBe('R$ 0,15');
-    expect(mascaraDeMoeda('R$ 1,50', 'R$ 150')).toBe('R$ 0,15');
-    expect(mascaraDeMoeda('R$ 1,50', '$ 1,50')).toBe('R$ 0,15');
+    expect(mascaraDeMoeda('R$\u00a01,50', 'R$\u00a01,5')).toBe('R$\u00a00,15');
+    expect(mascaraDeMoeda('R$\u00a01,50', 'R$\u00a0150')).toBe('R$\u00a00,15');
+    expect(mascaraDeMoeda('R$\u00a01,50', '$ 1,50')).toBe('R$\u00a00,15');
     expect(mascaraDeMoeda('R$ 0,01', 'R$ 0,0')).toBe('');
     expect(mascaraDeMoeda('R$ 0,01', '')).toBe('');
   });
   it('colar ou preencher de uma vez lê o valor como está (sem dividir por 100)', () => {
-    expect(mascaraDeMoeda('', '150')).toBe('R$ 150,00');
-    expect(mascaraDeMoeda('', '350,00')).toBe('R$ 350,00');
-    expect(mascaraDeMoeda('', '1.234,56')).toBe('R$ 1.234,56');
-    expect(mascaraDeMoeda('', 'R$ 99,90')).toBe('R$ 99,90');
-    expect(mascaraDeMoeda('', '12.50')).toBe('R$ 12,50');
-    expect(mascaraDeMoeda('R$ 1,00', '150')).toBe('R$ 150,00');
+    expect(mascaraDeMoeda('', '150')).toBe('R$\u00a0150,00');
+    expect(mascaraDeMoeda('', '350,00')).toBe('R$\u00a0350,00');
+    expect(mascaraDeMoeda('', '1.234,56')).toBe('R$\u00a01.234,56');
+    expect(mascaraDeMoeda('', 'R$ 99,90')).toBe('R$\u00a099,90');
+    expect(mascaraDeMoeda('', '12.50')).toBe('R$\u00a012,50');
+    expect(mascaraDeMoeda('R$\u00a01,00', '150')).toBe('R$\u00a0150,00');
   });
   it('zero e campo vazio ficam vazios (sem "R$ 0,00" e sem erro)', () => {
     expect(digitar('0')).toBe('');
@@ -134,13 +134,13 @@ describe('máscara de moeda enquanto digita', () => {
     expect(mascaraDeMoeda('', '')).toBe('');
   });
   it('nunca negativo: o sinal e as letras são ignorados', () => {
-    expect(digitar('-5')).toBe('R$ 0,05');
-    expect(mascaraDeMoeda('', '-150,00')).toBe('R$ 150,00');
-    expect(mascaraDeMoeda('R$ 1,50', 'R$ 1,50a')).toBe('R$ 1,50');
+    expect(digitar('-5')).toBe('R$\u00a00,05');
+    expect(mascaraDeMoeda('', '-150,00')).toBe('R$\u00a0150,00');
+    expect(mascaraDeMoeda('R$\u00a01,50', 'R$\u00a01,50a')).toBe('R$\u00a01,50');
   });
   it('valor alto: até 12 dígitos; o seguinte é ignorado', () => {
     const maximo = digitar('999999999999');
-    expect(maximo).toBe('R$ 9.999.999.999,99');
+    expect(maximo).toBe('R$\u00a09.999.999.999,99');
     expect(centavosDaTela(maximo)).toBe(999999999999);
     expect(mascaraDeMoeda(maximo, `${maximo}1`)).toBe(maximo);
   });

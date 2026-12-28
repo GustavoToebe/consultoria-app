@@ -44,7 +44,7 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
       await folha.getByRole('button', { name: /^Plano:/ }).click();
       await page.getByRole('radio', { name: /^Trimestral 2997/ }).click();
       const nome = (caso: string) => `${PASTA}/contratar-${caso}-${largura}-${tema.toLowerCase()}.png`;
-      await expect(folha.getByLabel('Valor', { exact: true })).toHaveValue('R$ 2.997,00');
+      await expect(folha.getByLabel('Valor', { exact: true })).toHaveValue('R$\u00a02.997,00');
       await page.screenshot({ path: nome('recorrente') });
 
       const comoCobrar = folha.getByRole('radiogroup', { name: 'Como cobrar' });

@@ -113,8 +113,10 @@ export function EditorQuestionario({ id }: { id: string }) {
   // [Índice |] editor | prévia (`colunasDoQuestionario`, regra "sem faixa vazia" de 07/12: índice 240, formulário 1,2 e prévia 1,
   // sem teto): a linha mede a área toda e as colunas a preenchem, a barra de status também.
   const colunas = area === null || arranjo === 'simples' ? null : colunasDoQuestionario(area, arranjo);
-  // O "Para publicar" do índice conta ao vivo o que travaria a publicação; a bolinha de cada item junta esses e o último 422.
-  const aoVivo = arranjo === 'tres' ? errosAoVivo(e.conteudo, d.finalidade) : [];
+  // O "Para publicar" do índice conta ao vivo o que travaria a publicação; o "A corrigir" de cada item (no cartão e na lista
+  // suspensa) junta esses e o último 422. No nativo não há índice.
+  const aoVivo = arranjo === 'tres' || web ? errosAoVivo(e.conteudo, d.finalidade) : [];
+  const comProblemas = [...aoVivo, ...(problemas ?? [])];
   const editarSecao = (secao: number) => setFoco((f) => (f?.secao === secao ? f : { secao, vez: (f?.vez ?? 0) + 1 }));
   /** Índice: abre as perguntas da seção (o acordeão que existe), rola até ela, põe o foco no título e leva a prévia junto. */
   const irParaItem = (i: number) => {
@@ -231,7 +233,7 @@ export function EditorQuestionario({ id }: { id: string }) {
     </BarraDoEditor>}>
     {/* A mesma linha nos três arranjos (no `simples` vira pilha): trocar de elemento ao cruzar o limiar remontaria o editor. */}
     <LinhaComPrevia ref={ancora} onLayout={(ev) => setArea(ev.nativeEvent.layout.width)} style={arranjo === 'simples' ? estilos.pilha : null}>
-      {colunas && arranjo === 'tres' ? <IndiceDoQuestionario itens={itensDoIndice(e.conteudo, [...aoVivo, ...(problemas ?? [])])} atual={visivel.atual} largura={colunas.indice} aoEscolher={irParaItem}
+      {colunas && arranjo === 'tres' ? <IndiceDoQuestionario itens={itensDoIndice(e.conteudo, comProblemas)} atual={visivel.atual} largura={colunas.indice} aoEscolher={irParaItem}
         camposFixos={inscricao ? {
           resumo: fixos.carregando ? 'Carregando…' : quantosCamposFixos(camposDoSeuContato(fixos.campos).length),
           aoEscolher: () => setFoco((f) => ({ secao: SECAO_DOS_CAMPOS_FIXOS, vez: (f?.vez ?? 0) + 1 })),
@@ -240,7 +242,7 @@ export function EditorQuestionario({ id }: { id: string }) {
         problemas={problemasDoIndice(e.conteudo, d.finalidade, aoVivo)} aoIrAoProblema={irParaProblema} /> : null}
       <View style={[estilos.pilha, colunas ? { width: colunas.editor } : null]}>
         {/* Abaixo de 1280 de área o índice é a lista suspensa no topo (só web: a rolagem até a seção é da web). */}
-        {web && editavel && arranjo !== 'tres' ? <IndiceSuspenso itens={itensDoIndice(e.conteudo)} atual={visivel.atual} aoEscolher={irParaItem} /> : null}
+        {web && editavel && arranjo !== 'tres' ? <IndiceSuspenso itens={itensDoIndice(e.conteudo, comProblemas)} atual={visivel.atual} aoEscolher={irParaItem} /> : null}
         <Cartao>
           {editavel ? <>
             <Campo rotulo="Nome do questionário" valor={e.nome} maxLength={120} aoMudar={(nome) => editor.alterar(() => ({ nome }))} />

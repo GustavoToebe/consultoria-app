@@ -23,7 +23,7 @@ import type {
 } from '../api/financeiroTipos';
 import { dataSemAnoCorrente } from './datasRelativas';
 import { enfaseDaMedida, enfaseDoNumero, type EnfaseDoNumero } from './destaque';
-import { centavosParaTela, dataCurta, SEM_DADO } from './formatos';
+import { centavosParaTela, dataCurta, SEM_DADO, REAIS } from './formatos';
 import { ehCobradaPelaKiwify, motivoComProvedor, MOTIVOS_DA_KIWIFY } from './kiwify';
 import { rotuloDoMesNumerico } from './mesDaCompetencia';
 import { contagemParaTela, MARCA_PARCIAL } from './numeros';
@@ -978,9 +978,9 @@ export function reaisCompactos(reais: number): string {
   const abs = Math.abs(reais);
   const sinal = reais < 0 ? '-' : '';
   const curto = (v: number) => (Math.round(v * 10) / 10).toString().replace('.', ',');
-  if (abs >= 1_000_000) return `${sinal}R$ ${curto(abs / 1_000_000)} mi`;
-  if (abs >= 1000) return `${sinal}R$ ${curto(abs / 1000)} mil`;
-  return `${sinal}R$ ${curto(abs)}`;
+  if (abs >= 1_000_000) return `${sinal}${REAIS}${curto(abs / 1_000_000)} mi`;
+  if (abs >= 1000) return `${sinal}${REAIS}${curto(abs / 1000)} mil`;
+  return `${sinal}${REAIS}${curto(abs)}`;
 }
 
 /** Linhas da tabela alternativa ao gráfico (celular ou gráficos desligados). */

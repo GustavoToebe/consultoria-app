@@ -27,7 +27,6 @@ type Situacao =
   | { tipo: 'erro'; erro: unknown };
 
 const quantas = (n: number) => (n === 1 ? '1 cobrança' : `${n} cobranças`);
-const reais = (centavos: number) => centavosParaTela(centavos).replace('R$ ', 'R$ ');
 
 function seloDaSituacao(s: Situacao): { texto: string; tipo: TipoSelo } {
   switch (s.tipo) {
@@ -130,7 +129,7 @@ export function FilaDoWhatsApp({ cobrancas, aoFechar }: { cobrancas: readonly Co
                   <View style={estilos.item}>
                     <View style={estilos.quem}>
                       <Texto variante="bloco" numberOfLines={2}>{c.alunoNome ?? '—'}</Texto>
-                      <Texto variante="suave" numerico>{`${referenciaDaCobranca(c)} · ${reais(c.valorCentavos)} · ${seloDaCobrancaNaTabela(c).rotulo}`}</Texto>
+                      <Texto variante="suave" numerico>{`${referenciaDaCobranca(c)} · ${centavosParaTela(c.valorCentavos)} · ${seloDaCobrancaNaTabela(c).rotulo}`}</Texto>
                       {s.tipo === 'pulado' ? <Texto variante="pequeno">{s.motivo}</Texto> : null}
                     </View>
                     <Selo texto={selo.texto} tipo={selo.tipo} />

@@ -40,8 +40,8 @@ describe('acessoAoAssinar', () => {
 
 describe('textos do plano', () => {
   it('preço mensal com e sem valor por aluno', () => {
-    expect(precoDoPlano({ baseMensal: 99, valorPorAluno: 2.5 })).toBe('R$ 99,00 por mês + R$ 2,50 por aluno ativo');
-    expect(precoDoPlano({ baseMensal: 1490, valorPorAluno: 0 })).toBe('R$ 1.490,00 por mês');
+    expect(precoDoPlano({ baseMensal: 99, valorPorAluno: 2.5 })).toBe('R$\u00a099,00 por mês + R$\u00a02,50 por aluno ativo');
+    expect(precoDoPlano({ baseMensal: 1490, valorPorAluno: 0 })).toBe('R$\u00a01.490,00 por mês');
   });
   it('limites: nulo é sem limite, nunca zero', () => {
     expect(limitesDoPlano({ limiteAlunos: 50, limiteEquipe: 3 })).toBe('Até 50 alunos · até 3 na equipe');

@@ -36,22 +36,29 @@ export function secoesDoDocumento(documento: string, texto: string): SecaoDoDocu
 
 /** Linha da tela (fração da altura da janela) que o título precisa passar para a seção dele ser a ativa do índice. */
 export const LINHA_DA_SECAO_ATIVA = 0.3;
+/** A rolagem do navegador para em fração de pixel: a 2 px do fim já é o fim. */
+const FOLGA_DO_FIM = 2;
 
-/** Onde a rolagem da página está: no topo (nada rolado), no fim ou no meio. */
-export type PontoDaRolagem = 'topo' | 'meio' | 'fim';
+/** Quanto a página já rolou e quanto ainda falta rolar, em px. */
+export interface RolagemDaPagina { rolado: number; falta: number }
 
 /**
- * Seção ativa do índice "Nesta página" (Gustavo, 28/11), nesta ordem: o item tocado vale na hora e até a próxima rolagem
- * manual (quem chama esquece o toque ao rolar à mão); no fim da página, a última; no topo, a primeira; no meio, a última
- * cujo título já passou de 30% da altura da tela (`topos`: o topo de cada título em relação ao topo da janela; no limite
- * exato conta como passado), ou a primeira se nenhum passou.
+ * Seção ativa do índice "Nesta página" (Gustavo, 28/11 e 27/12), nesta ordem: o item tocado vale na hora e até a próxima
+ * rolagem manual (quem chama esquece o toque ao rolar à mão); no topo da página, a primeira; daí em diante, a última cujo
+ * título já passou da linha de leitura (`topos`: o topo de cada título em relação ao topo da janela; no limite exato conta
+ * como passado), ou a primeira se nenhum passou. A linha fica em 30% da altura da tela e, no último trecho da rolagem, desce
+ * até a base: as seções que terminam na última tela não chegariam aos 30%, e o índice pulava delas direto para a última.
  */
-export function secaoAtiva(topos: readonly number[], alturaDaTela: number, rolagem: PontoDaRolagem, itemClicado: number | null): number {
+export function secaoAtiva(topos: readonly number[], alturaDaTela: number, { rolado, falta }: RolagemDaPagina, itemClicado: number | null): number {
   if (!topos.length) return 0;
   if (itemClicado !== null && itemClicado >= 0 && itemClicado < topos.length) return itemClicado;
-  if (rolagem === 'fim') return topos.length - 1;
-  if (rolagem === 'topo') return 0;
-  const linha = alturaDaTela * LINHA_DA_SECAO_ATIVA;
+  if (rolado <= 0) return 0;
+  if (falta <= FOLGA_DO_FIM) return topos.length - 1;
+  const parada = alturaDaTela * LINHA_DA_SECAO_ATIVA;
+  // O trecho da descida: a altura que sobra abaixo da linha ou, na página curta, a rolagem inteira.
+  const trecho = Math.min(alturaDaTela - parada, rolado + falta);
+  // Ao quadrado: começa devagar, para não acender uma seção antes de quem lê chegar nela, e acelera perto do fim.
+  const linha = parada + (alturaDaTela - parada) * Math.max(0, 1 - falta / trecho) ** 2;
   let atual = 0;
   topos.forEach((t, i) => { if (t <= linha) atual = i; });
   return atual;

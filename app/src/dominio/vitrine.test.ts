@@ -27,7 +27,7 @@ describe('textos de preço e validade', () => {
 
   it('especial valendo: preço atual, o normal para riscar e o prazo', () => {
     expect(emPromocao(base)).toBe(true);
-    expect(textoDoPreco(base, HOJE)).toEqual({ atual: 'R$ 99,00', antes: 'R$ 149,00', validade: 'Preço especial até 27/11/2026' });
+    expect(textoDoPreco(base, HOJE)).toEqual({ atual: 'R$\u00a099,00', antes: 'R$\u00a0149,00', validade: 'Preço especial até 27/11/2026' });
   });
 
   it('especial sem prazo: só "Preço especial"', () => {
@@ -37,7 +37,7 @@ describe('textos de preço e validade', () => {
   it('especial vencido (o servidor já devolve o normal como vigente): sem risco e com o aviso de encerrado', () => {
     const vencido = { ...base, precoVigenteCentavos: 14900, especialAte: '2026-11-10' };
     expect(emPromocao(vencido)).toBe(false);
-    expect(textoDoPreco(vencido, HOJE)).toEqual({ atual: 'R$ 149,00', antes: null, validade: 'Preço especial encerrado em 10/11/2026' });
+    expect(textoDoPreco(vencido, HOJE)).toEqual({ atual: 'R$\u00a0149,00', antes: null, validade: 'Preço especial encerrado em 10/11/2026' });
   });
 
   it('o último dia do prazo ainda não é encerrado', () => {
@@ -50,12 +50,12 @@ describe('textos de preço e validade', () => {
   });
 
   it('só preço normal: sem promoção nem validade', () => {
-    expect(textoDoPreco({ precoCentavos: 5000, precoVigenteCentavos: 5000, especialAte: null }, HOJE)).toEqual({ atual: 'R$ 50,00', antes: null, validade: null });
+    expect(textoDoPreco({ precoCentavos: 5000, precoVigenteCentavos: 5000, especialAte: null }, HOJE)).toEqual({ atual: 'R$\u00a050,00', antes: null, validade: null });
   });
 
   it('só preço especial (sem normal): vale como promoção, sem preço para riscar', () => {
     const so = { precoCentavos: null, precoEspecialCentavos: 7000, precoVigenteCentavos: 7000, especialAte: null };
-    expect(textoDoPreco(so, HOJE)).toEqual({ atual: 'R$ 70,00', antes: null, validade: 'Preço especial' });
+    expect(textoDoPreco(so, HOJE)).toEqual({ atual: 'R$\u00a070,00', antes: null, validade: 'Preço especial' });
   });
 });
 

@@ -15,7 +15,9 @@ jest.mock('../aluno/atualizacao/fotos/enviarFotoDoAparelho', () => ({ anexarFoto
 const mockDisponivel = jest.fn();
 const mockBucket = jest.fn();
 const mockApagar = jest.fn();
+const mockCarregar = jest.fn(async (_uri: string) => undefined);
 jest.mock('./arquivoDeMidia', () => ({
+  carregarMidiaLocal: (u: string) => mockCarregar(u),
   midiaLocalDisponivel: (u: string) => mockDisponivel(u),
   arquivoEmMemoria: () => null,
   enviarVideoAoBucket: (...a: unknown[]) => mockBucket(...a),
@@ -47,6 +49,12 @@ beforeEach(() => {
 });
 
 describe('enviarMidiaDoAparelho', () => {
+  it('carrega o arquivo guardado antes de dizer que ele sumiu (web depois de recarregar)', async () => {
+    mockDisponivel.mockImplementation(() => mockCarregar.mock.calls.length > 0);
+    await enviarMidiaDoAparelho(midia());
+    expect(mockEnviarFoto).toHaveBeenCalled();
+  });
+
   it('foto: multipart com o id da sessão e o da mídia e o arquivo local sai depois', async () => {
     await enviarMidiaDoAparelho(midia());
     expect(mockAnexar).toHaveBeenCalledWith(expect.any(FormData), { uri: 'file:///foto.jpg', arquivo: null });

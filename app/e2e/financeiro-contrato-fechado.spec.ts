@@ -89,7 +89,7 @@ for (const [largura, tema] of LARGURAS_E_TEMAS) {
     await folha.getByLabel('Entrada', { exact: true }).fill('600,00');
     await expect(folha.getByText('A soma fecha com o valor total')).toBeVisible();
     await expect(folha.getByText('Soma R$ 3.000,00 de R$ 3.000,00')).toBeVisible();
-    await expect(folha.getByLabel('Valor da parcela 1')).toHaveValue('R$ 800,00');
+    await expect(folha.getByLabel('Valor da parcela 1')).toHaveValue('R$\u00a0800,00');
     await expect(folha.getByLabel('Vencimento da parcela 3')).toHaveValue('19/01/2027');
     // O Restante (do servidor) ao lado da Entrada e no Resumo; a divisão vai como nota do Restante.
     await expect(folha.getByLabel('Restante: R$ 2.400,00')).toHaveCount(2);
@@ -104,7 +104,7 @@ for (const [largura, tema] of LARGURAS_E_TEMAS) {
     // Parcela editada: a API soma e diz que não fecha; o botão trava com o motivo.
     await folha.getByLabel('Valor da parcela 2').fill('700,00');
     await expect(folha.getByText('A soma não fecha com o valor total')).toBeVisible();
-    await expect(folha.getByText(/Soma R\$ 2\.900,00 de R\$ 3\.000,00 · diferença de R\$ 100,00/)).toBeVisible();
+    await expect(folha.getByText(/Soma R\$\s2\.900,00 de R\$\s3\.000,00 · diferença de R\$\s100,00/)).toBeVisible();
     await expect(criar).toBeDisabled();
     await expect(folha.getByText('A soma das cobranças precisa fechar com o valor total.')).toBeVisible();
     expect(estado.previasDoContrato.at(-1)?.parcelas).toEqual([
@@ -128,7 +128,7 @@ for (const [largura, tema] of LARGURAS_E_TEMAS) {
       ['Entrada', 60_000, 'ABERTA'], ['Parcela 1/3', 80_000, 'ABERTA'], ['Parcela 2/3', 80_000, 'ABERTA'], ['Parcela 3/3', 80_000, 'ABERTA'],
     ]);
     // O cartão já mostra o contrato: indicadores e as cobranças dele, sem "Alterar".
-    await expect(page.getByLabel(/^Valor total: R\$ 3\.000,00/)).toBeVisible();
+    await expect(page.getByLabel(/^Valor total: R\$\s3\.000,00/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Alterar', exact: true })).toHaveCount(0);
     // A ficha chama outras rotas (pastas, lesões...) que este teste não simula; as do financeiro têm de estar todas.
     expect(naoTratadas.filter((r) => /contrat|financeiro|cobranc/.test(r))).toEqual([]);
@@ -178,7 +178,7 @@ for (const [largura, tema] of LARGURAS_E_TEMAS) {
     await expect(page.getByLabel('Valor total: R$ 3.000,00')).toBeVisible();
     await expect(page.getByLabel('Pago: R$ 1.400,00. 2 de 4 cobranças')).toBeVisible();
     await expect(page.getByLabel('Falta pagar: R$ 1.600,00. 1 vencida · 1 a vencer')).toBeVisible();
-    await expect(page.getByRole('progressbar', { name: 'Pago do contrato' })).toHaveAttribute('aria-valuetext', 'Pago R$ 1.400,00 de R$ 3.000,00');
+    await expect(page.getByRole('progressbar', { name: 'Pago do contrato' })).toHaveAttribute('aria-valuetext', 'Pago R$\u00a01.400,00 de R$\u00a03.000,00');
     await expect(page.getByText('1 cobrança vencida · a mais antiga há 25 dias')).toBeVisible();
     await expect(page.getByText('R$ 800,00 em atraso (Parcela 2/3, venceu em 24/09/2026).')).toBeVisible();
     const vencida = page.getByRole('button', { name: 'Abrir Parcela 2/3, Vencida' });
@@ -253,7 +253,7 @@ for (const [largura, tema] of LARGURAS_E_TEMAS) {
     expect(estado.pagamentosDoSaldo.map((p) => p.valorCentavos)).toEqual([130_000, 20_000]);
     expect(new Set(estado.pagamentosDoSaldo.map((p) => p.pedidoId)).size).toBe(1);
     expect(estado.pagamentosDoSaldo[1]).toMatchObject({ vencimento: '2026-10-19', jaPaga: true, forma: 'PIX_DIRETO' });
-    await expect(page.getByLabel(/^Pago: R\$ 700,00/)).toBeVisible();
+    await expect(page.getByLabel(/^Pago: R\$\s700,00/)).toBeVisible();
     expect(errosDaPagina).toEqual([]);
   });
 
@@ -494,7 +494,7 @@ for (const largura of [390, 1280]) {
     const { folha, errosDaPagina } = await abrirContratar(page, largura, estado);
     await folha.getByRole('radiogroup', { name: 'Como cobrar' }).getByRole('radio', { name: /^Entrada \+ parcelas fixas/ }).click();
     // C51 também no fechado: o Total já vem com o valor do plano.
-    await expect(folha.getByLabel('Total', { exact: true })).toHaveValue('R$ 2.997,00');
+    await expect(folha.getByLabel('Total', { exact: true })).toHaveValue('R$\u00a02.997,00');
     // Sem a entrada não há o que pedir: o Restante fica "—" e a conferência diz o que falta.
     await expect(folha.getByLabel('Restante: —')).toHaveCount(2);
     await expect(folha.getByText('Preencha o valor total, a entrada e as parcelas para conferir a soma.')).toBeVisible();
@@ -507,7 +507,7 @@ for (const largura of [390, 1280]) {
     // O restante pedido ao servidor, nunca calculado: a prévia levou o total e a entrada.
     expect(estado.previasDoContrato.at(-1)).toMatchObject({ valorTotalCentavos: 299_700, entrada: { valorCentavos: 35_000 }, quantidade: 3 });
     const resumo = folha.getByLabel('Resumo do contrato');
-    await expect(resumo).toHaveText(/Como cobrar[\s\S]*Entrada \+ parcelas fixas[\s\S]*Entrada\s*R\$ 350,00[\s\S]*Restante\s*R\$ 2\.647,00[\s\S]*Total\s*R\$ 2\.997,00[\s\S]*Cobranças criadas/);
+    await expect(resumo).toHaveText(/Como cobrar[\s\S]*Entrada \+ parcelas fixas[\s\S]*Entrada\s*R\$\s350,00[\s\S]*Restante\s*R\$\s2\.647,00[\s\S]*Total\s*R\$\s2\.997,00[\s\S]*Cobranças criadas/);
     await expect(folha.getByLabel('Total: R$ 2.997,00')).toBeVisible();
     await expect(folha.getByRole('button', { name: 'Criar contrato' })).toBeEnabled();
     await page.screenshot({ path: captura(`c47-restante-${largura}-escuro`), fullPage: true });
@@ -564,18 +564,18 @@ for (const largura of [390, 1280]) {
     const estado = estadoFinanceiro({ planos: [{ ...PLANO_2997 }, { ...PLANO_997 }] });
     const { folha, pedidos, errosDaPagina } = await abrirContratar(page, largura, estado);
     const valor = folha.getByLabel('Valor', { exact: true });
-    await expect(valor).toHaveValue('R$ 2.997,00');
+    await expect(valor).toHaveValue('R$\u00a02.997,00');
     await folha.getByRole('button', { name: /^Plano:/ }).click();
     await page.getByRole('radio', { name: /^Mensal 997/ }).click();
-    await expect(valor).toHaveValue('R$ 997,00');
+    await expect(valor).toHaveValue('R$\u00a0997,00');
     await valor.fill('1.200,00');
     await folha.getByRole('button', { name: /^Plano:/ }).click();
     await page.getByRole('radio', { name: /^Trimestral 2997/ }).click();
     // O que a pessoa digitou fica; o Total do fechado, que ninguém editou, acompanhou o plano.
-    await expect(valor).toHaveValue('R$ 1.200,00');
+    await expect(valor).toHaveValue('R$\u00a01.200,00');
     await expect(folha.getByLabel('Motivo do valor diferente')).toBeVisible();
     await folha.getByRole('radiogroup', { name: 'Como cobrar' }).getByRole('radio', { name: /^Entrada \+ parcelas fixas/ }).click();
-    await expect(folha.getByLabel('Total', { exact: true })).toHaveValue('R$ 2.997,00');
+    await expect(folha.getByLabel('Total', { exact: true })).toHaveValue('R$\u00a02.997,00');
     await folha.getByRole('radiogroup', { name: 'Como cobrar' }).getByRole('radio', { name: /^Recorrente/ }).click();
     // De volta ao valor do plano: o corpo continua mandando null (o servidor usa o do plano).
     await valor.fill('2.997,00');

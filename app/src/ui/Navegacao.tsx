@@ -300,6 +300,9 @@ export function Navegacao({ itens, sempreInferior, larguraInferior, rodape, roda
   );
 }
 
+/** Abaixo disto (iPhone SE de 1ª geração, zoom do sistema) a barra inferior com texto grande aperta a pílula do ícone. */
+const JANELA_ESTREITA = 360;
+
 function ItemNavegacao({ item, lateral, recolhido, trilho, noSubmenu, aoEscolher, aoMostrarDica, aoEsconderDica }: {
   item: ItemMenu;
   lateral?: boolean;
@@ -341,6 +344,7 @@ function ItemNavegacao({ item, lateral, recolhido, trilho, noSubmenu, aoEscolher
   }, [lateral, ativo, noSubmenu]);
   // Texto grande na barra inferior: o rótulo quebra em até duas linhas e o item cresce com a palavra (nada de reticências).
   const textoGrande = fatorTexto > 1;
+  const janela = useWindowDimensions().width;
   const mostrarDica = () => aoMostrarDica?.(item.rotulo, no.current);
   const link = propsDeLink(item.href, () => {
     aoEscolher?.();
@@ -375,7 +379,7 @@ function ItemNavegacao({ item, lateral, recolhido, trilho, noSubmenu, aoEscolher
         !lateral && estado.pressed && { opacity: 0.7 },
       ]}>
       {ativo ? <View aria-hidden style={[lateral ? estilos.indicadorLateral : estilos.indicadorInferior, { backgroundColor: marcaPeca }]} /> : null}
-      <View style={lateral ? null : [estilos.pilula, ativo && { backgroundColor: cores.superficie3 }]}>
+      <View style={lateral ? null : [estilos.pilula, textoGrande && janela < JANELA_ESTREITA && estilos.pilulaEstreita, ativo && { backgroundColor: cores.superficie3 }]}>
         <item.Icone size={lateral ? 20 : 22} color={cor} strokeWidth={2} />
         {ponto ? <View style={[estilos.ponto, lateral ? null : estilos.pontoNaPilula, { backgroundColor: cores.atencao, borderColor: lateral ? cores.fundo : cores.superficie }]} /> : null}
       </View>
@@ -709,6 +713,8 @@ const estilos = StyleSheet.create({
   indicadorInferior: { position: 'absolute', top: 0, alignSelf: 'center', width: 20, height: 2, borderBottomLeftRadius: 2, borderBottomRightRadius: 2 },
   // Pílula atrás do ícone na barra inferior: `superficie3` no item ativo.
   pilula: { width: 52, height: 30, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  // Em 320 px com o texto Extra, cinco pílulas de 52 somavam mais que a barra: os itens encolhiam e os rótulos ficavam colados.
+  pilulaEstreita: { width: 44 },
   pontoNaPilula: { right: 10, top: 2 },
   inferior: { borderTopWidth: 1 },
   areaInferior: { alignItems: 'center' },
@@ -716,7 +722,7 @@ const estilos = StyleSheet.create({
   itemInferior: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 56, gap: 3, paddingVertical: espaco(0.5), paddingHorizontal: 2 },
   rotuloInferior: { fontSize: 12, lineHeight: 16 },
   // Texto grande: largura pelo conteúdo (a palavra inteira cabe) e o que sobra da barra se reparte; a altura cresce com as linhas.
-  // Em janela estreita (< 360 px) o item encolhe em vez de sair da tela (shortcut: a palavra mais longa pode cortar ali; trocar se houver telefone assim).
+  // As cinco palavras inteiras cabem a partir de 320 px (medido na Extra, com a `pilulaEstreita`); menos que isso, o item encolhe em vez de sair da tela.
   itemInferiorGrande: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto' },
   rotuloInferiorGrande: { textAlign: 'center' },
   // Esticado na largura do item: com `numberOfLines`, nome que não coube vira reticências em vez de vazar do trilho.

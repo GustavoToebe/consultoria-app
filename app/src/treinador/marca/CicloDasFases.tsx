@@ -28,7 +28,7 @@ export type TextosDigitados = Record<ChaveDaFase, string>;
  * quando estreito, nunca 3 + 1; as quatro numa linha quando o ciclo é largo, 30/11, em vez de caixas de ~900 px) e, embaixo,
  * a `previa` quando quem usa a manda (nas três colunas ela mora ao lado). Esticado até a base da coluna, o cartão leva a
  * sobra embaixo do conteúdo: as caixas de texto têm a altura das linhas delas, não crescem para encher (30/11).
- * Só recolhe abaixo de 900 px de área (`recolhivel`; nasce fechado, regra de 18/11); daí em diante fica sempre aberto. Cada
+ * Só recolhe abaixo de 680 px de área (`recolhivel`; nasce fechado, regra de 18/11); daí em diante fica sempre aberto. Cada
  * rótulo leva a bolinha da cor da fase do app da aluna (`corDaFase`, a da faixa e do calendário do ciclo).
  */
 export function CicloDasFases({ fases, aoMudar, aoFocar, erros, recolhivel, previa }: {
@@ -45,7 +45,7 @@ export function CicloDasFases({ fases, aoMudar, aoFocar, erros, recolhivel, prev
   const porLinha = fasesPorLinha(largura);
   const ladoALado = porLinha > 1;
   return (
-    // A chave recria o cartão ao cruzar os 900 px: o estado "recolhido" nasce de novo (sem botão, nunca fica fechado).
+    // A chave recria o cartão ao cruzar os 680 px: o estado "recolhido" nasce de novo (sem botão, nunca fica fechado).
     // Esticado até a base da coluna quando lado a lado (empilhado não há sobra): a sobra fica no fim do cartão.
     <Cartao key={recolhivel ? 'recolhivel' : 'aberto'} titulo="Ciclo menstrual: textos das fases" recolhivel={recolhivel} preencher style={estilos.esticado}>
       <View style={estilos.aviso}>

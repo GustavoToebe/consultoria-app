@@ -26,12 +26,12 @@ describe('início antes do mês corrente (D10)', () => {
 describe('texto da prévia', () => {
   it('só formata o que a API mandou: quantidade, total e o período', () => {
     expect(semEspaco(textoDaPrevia({ quantidade: 3, totalCentavos: 45_000, primeiraCompetencia: '2026-08', ultimaCompetencia: '2026-10' })))
-      .toBe('3 mensalidades vão nascer em aberto, total R$ 450,00 (08/2026 a 10/2026).');
+      .toBe('3 mensalidades vão nascer em aberto, total R$\u00a0450,00 (08/2026 a 10/2026).');
     expect(semEspaco(textoDaPrevia({ quantidade: 1, totalCentavos: 15_000, primeiraCompetencia: '2026-09', ultimaCompetencia: '2026-09' })))
-      .toBe('1 mensalidade vai nascer em aberto, total R$ 150,00 (09/2026).');
+      .toBe('1 mensalidade vai nascer em aberto, total R$\u00a0150,00 (09/2026).');
     // Total que não é quantidade × valor (valor por mês diferente): o app não confere nem refaz a conta.
     expect(semEspaco(textoDaPrevia({ quantidade: 2, totalCentavos: 12_345, primeiraCompetencia: null, ultimaCompetencia: null })))
-      .toBe('2 mensalidades vão nascer em aberto, total R$ 123,45.');
+      .toBe('2 mensalidades vão nascer em aberto, total R$\u00a0123,45.');
   });
   it('quantidade 0: nada nasce além do que já existe', () => {
     expect(textoDaPrevia({ quantidade: 0, totalCentavos: 0, primeiraCompetencia: null, ultimaCompetencia: null }))

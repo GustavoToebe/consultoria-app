@@ -10,7 +10,9 @@ import { espaco } from '../tema/tokens';
  *   o ciclo estreito põe uma fase por linha e o largo, as quatro numa linha só (`fasesPorLinha`), em vez de esticar cada caixa
  *   a mais de 900 px. 1920 de janela ao lado do menu e da lista de Configurações mede ~1348: ciclo de 400.
  * - `duas` (900 a 1307): a mesma esquerda e o ciclo no resto, com a prévia embaixo das fases.
- * - `uma` (abaixo de 900, e sempre sem o ciclo): tudo empilhado; só aqui o ciclo recolhe.
+ * - `duas` estreitas (680 a 899; 1280 de janela mede 708): colunas iguais (342 em 708) e a prévia num cartão no fim da
+ *   esquerda, senão a direita, já com uma fase por linha, fica muito mais alta que a outra (`previaNaEsquerda`).
+ * - `uma` (abaixo de 680, e sempre sem o ciclo): tudo empilhado; só aqui o ciclo recolhe.
  */
 
 export const VAO_DAS_COLUNAS = espaco(3);
@@ -19,8 +21,10 @@ export const LARGURA_DA_ESQUERDA = 460;
 export const LARGURA_DA_PREVIA = 440;
 /** Menor ciclo das três colunas: uma fase por linha numa caixa de 320 (a de um celular pequeno) mais 2 × 20 de recuo. */
 export const CICLO_MINIMO = 360;
-/** A partir desta área, duas colunas; abaixo, uma (e o ciclo recolhível). */
-export const AREA_DAS_DUAS_COLUNAS = 900;
+/** A partir desta área, duas colunas; abaixo, uma (e o ciclo recolhível). Folga sob os 708 de 1280 para a barra de rolagem. */
+export const AREA_DAS_DUAS_COLUNAS = 680;
+/** A partir desta área, a esquerda das duas colunas tem os 460; abaixo, as duas são iguais. */
+export const AREA_DA_ESQUERDA_CHEIA = 900;
 /** A partir desta área, três colunas: 460 + 360 + 440 + 2 × 24 = 1308. */
 export const AREA_DAS_TRES_COLUNAS = LARGURA_DA_ESQUERDA + CICLO_MINIMO + LARGURA_DA_PREVIA + 2 * VAO_DAS_COLUNAS;
 
@@ -31,9 +35,16 @@ export type ColunasDoAcompanhamento =
 
 export function colunasDoAcompanhamento(largura: number, comCiclo: boolean): ColunasDoAcompanhamento {
   if (!comCiclo || !(largura >= AREA_DAS_DUAS_COLUNAS)) return { tipo: 'uma' };
-  if (largura < AREA_DAS_TRES_COLUNAS) return { tipo: 'duas', esquerda: LARGURA_DA_ESQUERDA };
+  if (largura < AREA_DAS_TRES_COLUNAS) {
+    return { tipo: 'duas', esquerda: largura >= AREA_DA_ESQUERDA_CHEIA ? LARGURA_DA_ESQUERDA : Math.floor((largura - VAO_DAS_COLUNAS) / 2) };
+  }
   const ciclo = largura - LARGURA_DA_ESQUERDA - LARGURA_DA_PREVIA - 2 * VAO_DAS_COLUNAS;
   return { tipo: 'tres', esquerda: LARGURA_DA_ESQUERDA, ciclo, previa: LARGURA_DA_PREVIA };
+}
+
+/** Nas duas colunas estreitas a prévia vai para o fim da esquerda (a direita fica só com as quatro caixas). */
+export function previaNaEsquerda(colunas: ColunasDoAcompanhamento): boolean {
+  return colunas.tipo === 'duas' && colunas.esquerda < LARGURA_DA_ESQUERDA;
 }
 
 /** Grade das fases lado a lado (2 por linha) a partir desta largura de grade; abaixo, uma por linha. */

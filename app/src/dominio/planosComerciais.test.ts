@@ -4,14 +4,14 @@ import {
 
 describe('equivalente mensal', () => {
   it('divide pelo número de meses da periodicidade', () => {
-    expect(textoDoEquivalenteMensal(299700, 'ANUAL')).toBe('≈ R$ 249,75/mês');
-    expect(textoDoEquivalenteMensal(120000, 'SEMESTRAL')).toBe('≈ R$ 200,00/mês');
-    expect(textoDoEquivalenteMensal(90000, 'TRIMESTRAL')).toBe('≈ R$ 300,00/mês');
+    expect(textoDoEquivalenteMensal(299700, 'ANUAL')).toBe('≈ R$\u00a0249,75/mês');
+    expect(textoDoEquivalenteMensal(120000, 'SEMESTRAL')).toBe('≈ R$\u00a0200,00/mês');
+    expect(textoDoEquivalenteMensal(90000, 'TRIMESTRAL')).toBe('≈ R$\u00a0300,00/mês');
   });
 
   it('arredonda ao centavo quando a divisão não é exata', () => {
     expect(equivalenteMensalCentavos(99700, 'TRIMESTRAL')).toBe(33233);
-    expect(textoDoEquivalenteMensal(99700, 'TRIMESTRAL')).toBe('≈ R$ 332,33/mês');
+    expect(textoDoEquivalenteMensal(99700, 'TRIMESTRAL')).toBe('≈ R$\u00a0332,33/mês');
     expect(equivalenteMensalCentavos(100, 'SEMESTRAL')).toBe(17);
   });
 
@@ -25,10 +25,10 @@ describe('equivalente mensal', () => {
 
 describe('textos da lista', () => {
   it('valor com o período', () => {
-    expect(textoDoValorDoPlano(32000, 'MENSAL')).toBe('R$ 320,00 / mês');
-    expect(textoDoValorDoPlano(299700, 'ANUAL')).toBe('R$ 2.997,00 / ano');
-    expect(textoDoValorDoPlano(1, 'PARCELA_UNICA')).toBe('R$ 0,01 · parcela única');
-    expect(textoDoValorDoPlano(90000, 'TRIMESTRAL')).toBe('R$ 900,00 / trimestre');
+    expect(textoDoValorDoPlano(32000, 'MENSAL')).toBe('R$\u00a0320,00 / mês');
+    expect(textoDoValorDoPlano(299700, 'ANUAL')).toBe('R$\u00a02.997,00 / ano');
+    expect(textoDoValorDoPlano(1, 'PARCELA_UNICA')).toBe('R$\u00a00,01 · parcela única');
+    expect(textoDoValorDoPlano(90000, 'TRIMESTRAL')).toBe('R$\u00a0900,00 / trimestre');
   });
 
   it('tempo mínimo e o que inclui', () => {
