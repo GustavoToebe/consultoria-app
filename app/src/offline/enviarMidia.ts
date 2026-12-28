@@ -1,4 +1,5 @@
 import { anexarFoto } from '../aluno/atualizacao/fotos/enviarFotoDoAparelho';
+import { ErroApi } from '../api/cliente';
 import { confirmarVideoDaSessao, enviarFotoDaSessao, iniciarVideoDaSessao } from '../api/rotas';
 import type { IniciarVideoRequest, IniciarVideoResponse } from '../api/tipos';
 import { contentTypeDoVideo, MOTIVO_SEM_ARQUIVO, urlDeEnvioValida, type MidiaPendente } from '../dominio/midiaDoTreino';
@@ -34,7 +35,12 @@ export async function enviarMidiaDoAparelho(midia: MidiaPendente): Promise<void>
     await anexarFoto(dados, { uri: midia.uriLocal, arquivo: arquivoEmMemoria(midia.uriLocal) });
     await enviarFotoDaSessao(midia.sessaoConcluidaId, midia.id, dados);
   } else {
-    await enviarVideoCurto(midia, (pedido) => iniciarVideoDaSessao(midia.sessaoConcluidaId, midia.id, pedido));
+    try {
+      await enviarVideoCurto(midia, (pedido) => iniciarVideoDaSessao(midia.sessaoConcluidaId, midia.id, pedido));
+    } catch (erro) {
+      // Já confirmado antes (a resposta se perdeu ou a página recarregou): `confirmar` devolve o mesmo resultado.
+      if (!(erro instanceof ErroApi && erro.codigo === 'MIDIA_EM_USO')) throw erro;
+    }
     await confirmarVideoDaSessao(midia.sessaoConcluidaId, midia.id);
   }
   apagarMidiaLocal(midia.uriLocal);

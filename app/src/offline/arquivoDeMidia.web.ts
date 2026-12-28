@@ -30,6 +30,8 @@ async function noDeposito<T>(modo: IDBTransactionMode, usar: (deposito: IDBObjec
     pedido.onupgradeneeded = () => void pedido.result.createObjectStore(DEPOSITO);
     pedido.onsuccess = () => ok(pedido.result);
     pedido.onerror = () => falha(pedido.error);
+    // Banco que não responde não pode prender o "Sair": quem chama já trata a falha.
+    setTimeout(() => falha(new Error('IndexedDB sem resposta')), 5000);
   });
   try {
     return await new Promise<T | undefined>((ok, falha) => {
