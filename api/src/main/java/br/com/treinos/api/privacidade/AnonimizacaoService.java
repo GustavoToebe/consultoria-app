@@ -38,7 +38,7 @@ import java.util.UUID;
  * próprio aluno ("Excluir minha conta"), com a senha dele. Apaga o que é pessoal
  * ou sensível (peso, lesões, respostas e feedback das atualizações, respostas das anamneses, observações das séries, dieta inteira, nome, e-mail,
  * senha, convite, sessões e a inscrição pelo link que virou o aluno) e mantém pastas, treinos e registros (carga e repetições, e os itens de mobilidade marcados, que
- * só dizem feito ou não feito; das sessões concluídas, sai só o comentário do aluno, e a linha, com o resultado e a data, fica) para as contagens. Sem volta:
+ * só dizem feito ou não feito; das sessões concluídas, sai só o comentário do aluno, e a linha, com o resultado e a data, fica; do cardio registrado saem batimento, calorias e esforço) para as contagens. Sem volta:
  * o cadastro anonimizado não é editado nem reativado. Nada disso vai a log ou à auditoria, que grava um resumo fixo.
  */
 @Service
@@ -258,6 +258,7 @@ public class AnonimizacaoService {
         nativo.apagarObservacoesDasExecucoes(consultoriaId, alunoId);
         nativo.apagarGamificacao(consultoriaId, alunoId);
         nativo.apagarComentariosDasSessoesConcluidas(consultoriaId, alunoId);
+        nativo.apagarDadosDeSaudeDosCardios(consultoriaId, alunoId);
         // Indicações que ele fez (inscrições de outras pessoas perdem o vínculo) e o link antigo dele morre (código novo).
         nativo.desfazerIndicacoes(consultoriaId, alunoId);
         // Sai do pod da comunidade, com ou sem usuário (V082); o UPDATE leva a consultoria explícita.

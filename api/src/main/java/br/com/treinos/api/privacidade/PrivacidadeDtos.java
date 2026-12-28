@@ -96,7 +96,9 @@ public final class PrivacidadeDtos {
                              /** Aparelhos do aluno (V270): com {@code REGISTRO_LER}, como as séries, que já trazem a montagem. */
                              Secao<br.com.treinos.api.aparelhos.AparelhoDtos.Aparelho> aparelhos,
                              /** Conversas e propostas do assistente de IA sobre o aluno: metadados, sem o texto (retenção de 90 dias). */
-                             Secao<br.com.treinos.api.agente.AgenteDtos.RegistroExportado> assistente) { }
+                             Secao<br.com.treinos.api.agente.AgenteDtos.RegistroExportado> assistente,
+                             /** Registros de cardio, inclusive os removidos: com {@code REGISTRO_LER}; batimento, calorias e esforço só com {@code ALUNO_SENSIVEL_LER}. */
+                             Secao<br.com.treinos.api.cardio.CardioDtos.DoTreinador> cardios) { }
 
     /**
      * O código do link de indicação do próprio aluno (V081) e nada mais: a lista de quem ele indicou é dado de terceiros (nome e

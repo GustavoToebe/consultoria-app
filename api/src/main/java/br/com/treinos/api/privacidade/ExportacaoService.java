@@ -81,6 +81,7 @@ public class ExportacaoService {
 
     private final br.com.treinos.api.gamificacao.GamificacaoService gamificacao;
     private final br.com.treinos.api.agente.ConversasDoAgente assistente;
+    private final br.com.treinos.api.cardio.CardioService cardio;
 
     public ExportacaoService(AlunoService alunos, PastaRepository pastas, PlanoTreinoService treinos,
                              PlanoDietaService dietas, PlanoMobilidadeService mobilidades, HistoricoService historico,
@@ -110,7 +111,9 @@ public class ExportacaoService {
                              br.com.treinos.api.exames.ExameService exames,
                              br.com.treinos.api.automacoes.AutomacoesService automacoes,
                              br.com.treinos.api.gamificacao.GamificacaoService gamificacao,
-                             br.com.treinos.api.agente.ConversasDoAgente assistente) {
+                             br.com.treinos.api.agente.ConversasDoAgente assistente,
+                             br.com.treinos.api.cardio.CardioService cardio) {
+        this.cardio = cardio;
         this.assistente = assistente;
         this.automacoes = automacoes;
         this.gamificacao = gamificacao;
@@ -267,11 +270,13 @@ public class ExportacaoService {
         // Assistente de IA: só data, quem da equipe, tipo e situação, nunca o texto. A rota já exige ALUNO_LER (dependência de
         // ALUNO_EXPORTAR); roda com a chave do assistente desligada também.
         var doAssistente = secao(true, "assistente", omitidas, () -> assistente.exportarDoAluno(alunoId));
+        // Cardio registrado (V390): a mesma permissão dos registros; o serviço anula os campos de saúde sem ALUNO_SENSIVEL_LER.
+        var cardios = secao(AcessoAtual.pode("REGISTRO_LER"), "cardios", omitidas, () -> cardio.completoDoAluno(alunoId));
         return new Exportacao(Instant.now(), List.copyOf(omitidas), cadastro, pastasDoAluno, treino, dieta, mobilidade,
                 registros, mobilidadeFeita, sessaoConcluida, peso, lesao, atualizacao, anamnese, inscricaoDoAluno, financeiro, fotoDePerfil,
                 cicloMenstrual, compromissos, avisos, avaliacaoFisica, aguaDoDia, pushDoCelular, comunidadeDoAluno, indicacao,
                 tagsDoAluno, avisosWhatsApp, avisosDePlanoLiberado, contratos, regrasDeAtencao, notas, avisosDeNota, placasDosExercicios, satisfacaoDoAluno, marcacoes, preferenciaDeAgua, fotosHistoricas, examesDeSangue,
-                mensagens, gamificacaoDoAluno, aparelhosDoAluno, doAssistente);
+                mensagens, gamificacaoDoAluno, aparelhosDoAluno, doAssistente, cardios);
     }
 
     private static <T> Secao<T> secao(boolean pode, String nome, List<String> omitidas, Supplier<List<T>> busca) {
