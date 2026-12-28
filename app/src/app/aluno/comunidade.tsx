@@ -74,7 +74,7 @@ function EstadoDaFonte({ carregando, erro, vazio, textoVazio, recarregar, acaoVa
 const RASCUNHO_VAZIO: RascunhoDoPost = { tipo: TIPO_PADRAO_DO_POST, texto: '' };
 
 /**
- * Comunidade do aluno: mural do time, aulões, campeonatos, a patente, o ranking (quem escolheu participar) e os colegas com perfil visível. Tudo vem da API e nada fica no aparelho:
+ * Comunidade do aluno: mural do time, aulões, campeonatos, o elo, o ranking e os colegas com perfil visível. Tudo vem da API e nada fica no aparelho:
  * sem conexão a tela só avisa (os campeonatos já lidos ficam à vista, para o aluno preencher a marca e enviar depois). O nome do autor chega montado pela API (a escolha dele, V085); tocar num autor que é aluno abre o perfil dele.
  */
 export default function ComunidadeAluno() {
@@ -165,7 +165,7 @@ export default function ComunidadeAluno() {
   // Post ou aula cujos comentários estão abertos; a folha fica aberta sem internet (o campo trava com o motivo).
   const [comentariosDe, setComentariosDe] = useState<AlvoDosComentarios | null>(null);
   const auloes = useCarregar(online ? 'auloes-lista' : null, () => listarAulasDoAluno());
-  // Gamificação (desligada pela consultoria ou com o retorno desligado): sem a patente no mural e sem a aba do ranking.
+  // Gamificação (desligada pela consultoria ou com o retorno desligado): sem o elo no mural e sem a aba do ranking.
   const resumo = useCarregar(online && retornoHabilitado ? 'patente-na-comunidade' : null, () => obterResumoDaGamificacao());
   const numeros = estadoDosNumeros(resumo, online);
   const temPatente = retornoHabilitado && resumo.dados?.ativa !== false;
@@ -222,10 +222,10 @@ export default function ComunidadeAluno() {
     ) : null}
   </>);
 
-  // Feed de ~720 px e a patente do aluno: com o bloco inteiro (1092) o cartão numa coluna ao lado; abaixo, numa faixa de
+  // Feed de ~720 px e o elo do aluno: com o bloco inteiro (1092) o cartão numa coluna ao lado; abaixo, numa faixa de
   // altura fixa no topo do feed (esqueleto dentro dela enquanto carrega).
   const feed = (
-    <MuralComLateral idDaLateral="coluna-dos-numeros" rotulo="Sua patente" temLateral={temPatente} areaParaALateral={LARGURA_DO_BLOCO_DO_MURAL}
+    <MuralComLateral idDaLateral="coluna-dos-numeros" rotulo="Seu elo" temLateral={temPatente} areaParaALateral={LARGURA_DO_BLOCO_DO_MURAL}
       lateral={(noTopo, largura) => noTopo
         ? <FaixaDosNumeros estado={numeros} largura={largura} aoVerConquistas={verConquistas} />
         : <CartaoDaPatente />}>
@@ -330,8 +330,8 @@ export default function ComunidadeAluno() {
           ) : null}
 
           {aba === 'ranking' && temRanking ? (
-            // O ranking na principal e a patente no apoio (fixo ao rolar), como as outras telas do aluno.
-            <PrincipalComApoio rotuloDoApoio="Sua patente" idDoApoio="apoio-da-posicao" principal={<RankingDeXp />} apoio={<CartaoDaPatente />} />
+            // O ranking na principal e o elo no apoio (fixo ao rolar), como as outras telas do aluno.
+            <PrincipalComApoio rotuloDoApoio="Seu elo" idDoApoio="apoio-da-posicao" principal={<RankingDeXp aoAbrirPerfil={setPerfilAberto} />} apoio={<CartaoDaPatente />} />
           ) : null}
 
           {aba === 'colegas' ? <ListaDeColegas aoAbrir={setPerfilAberto} /> : null}

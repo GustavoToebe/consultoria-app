@@ -12,7 +12,7 @@ import { ALUNO, erroApi, json, PATENTE_BRONZE, PERMISSOES_TREINADOR, sessao, sim
  * mural no padrão do treinador, feed de 720 + coluna de 340 (vão 32) alinhados à esquerda, com a coluna dos números ao lado
  * assim que o bloco de 1092 cabe na área do mural (abaixo, a faixa dos números no topo do feed); a linha de controles
  * (Avisos/Alunos, busca, Filtros e "Nova publicação") na largura do feed; Vídeos e Colegas medem a própria largura; em
- * Ranking a patente vai no apoio da `PrincipalComApoio`. O celular (390) não muda. Relógio fixo; API simulada, só dados
+ * Ranking o elo vai no apoio da `PrincipalComApoio`. O celular (390) não muda. Relógio fixo; API simulada, só dados
  * fictícios. Capturas com `E2E_CAPTURAS` (ou `CAPTURAS_ALUNO_LAYOUT`): `<base>/comunidade-<nome>-<largura>-<tema>.png`, mais
  * o Mural do treinador na mesma largura, para comparar.
  */
@@ -72,7 +72,7 @@ const POSTS: PostDoMural[] = Array.from({ length: 6 }, (_, i) => ({
 const AVISO: PostDoMural = { ...POST, id: 'av', autorEhAluno: false, autorNome: 'Treinadora Teste', tipo: 'AVISO', fixado: true, texto: 'Aviso fictício fixado: a academia fecha mais cedo na sexta.' };
 const RANKING: Ranking = {
   periodo: 'MES', mes: '2026-10', ativo: true, participa: true, podeParticipar: true, voce: null,
-  primeiros: Array.from({ length: 6 }, (_, i) => ({ posicao: i + 1, nome: `Colega Fictício ${i + 1}`, xp: 300 - i * 30, ehVoce: i === 1 })),
+  primeiros: Array.from({ length: 6 }, (_, i) => ({ posicao: i + 1, nome: `Colega Fictício ${i + 1}`, xp: 300 - i * 30, ehVoce: i === 1, autorId: `k${i}`, patente: PATENTE_BRONZE })),
 };
 const AULA: AulaDaComunidade = {
   id: 'v1', titulo: 'Vídeo fictício', descricao: 'Descrição fictícia do vídeo.', videoUrl: 'https://exemplo.test/video', capaId: null,
@@ -246,7 +246,7 @@ for (const { largura, altura, recolhido } of MATRIZ.filter((m) => m.largura >= 1
       expect(errosDaPagina).toEqual([]);
     });
 
-    test('Ranking na principal e a patente no apoio ao lado, no topo das duas', async ({ page }) => {
+    test('Ranking na principal e o elo no apoio ao lado, no topo das duas', async ({ page }) => {
       await preparar(page, largura, altura, 'ESCURO', recolhido);
       const { errosDaPagina } = await abrir(page, { aba: 'ranking' });
       const ranking = page.getByRole('heading', { name: 'Ranking do mês' });

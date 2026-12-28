@@ -1,6 +1,6 @@
 import {
   contatoDaConsultoriaNaConta, cpfMascarado, envioDoMeuPerfil, existeContratosNaConta, meuPerfilMudou, resumoDoApelido, resumoDoContratoNaConta, resumoDosDados, SECOES_DA_CONTA, secoesVisiveis, seloDoPlano,
-  SEM_EDICAO_DO_PERFIL,
+  SEM_EDICAO_DO_PERFIL, type EdicaoDoMeuPerfil,
 } from './contaDoAluno';
 import type { PreferenciasLidas } from './perfilDaComunidade';
 
@@ -117,5 +117,19 @@ describe('envioDoMeuPerfil', () => {
       perfil: { perfilReservado: false, destaques: ['A'], cor: 'ROXO', moldura: 'SIMPLES', exibicaoDoNome: 'NOME' },
     });
     expect(Object.keys(envioDoMeuPerfil(null, LIDO, { apelido: 'Novo', perfil: { moldura: 'DUPLA' } }))).toEqual(['apelido', 'perfil']);
+  });
+});
+
+describe('envio dos recordes e do ranking', () => {
+  const atuais = { recordes: ['a'], participaDoRanking: true };
+  const envio = (edicao: Partial<EdicaoDoMeuPerfil>, a = atuais) => envioDoMeuPerfil(null, LIDO, { ...SEM_EDICAO_DO_PERFIL, ...edicao }, null, a);
+
+  it('só o que mudou; `[]` volta ao automático', () => {
+    expect(envio({})).toEqual({});
+    expect(envio({ recordes: ['a'], noRanking: true })).toEqual({});
+    expect(envio({ recordes: [], noRanking: false })).toEqual({ recordes: [], participaDoRanking: false });
+    expect(envio({ recordes: ['b', 'a'] })).toEqual({ recordes: ['b', 'a'] });
+    expect(envio({ recordes: ['b'], noRanking: false }, {} as typeof atuais)).toEqual({});
+    expect(meuPerfilMudou(null, LIDO, { ...SEM_EDICAO_DO_PERFIL, noRanking: false }, null, atuais)).toBe(true);
   });
 });

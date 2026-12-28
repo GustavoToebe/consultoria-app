@@ -54,18 +54,21 @@ const BASE: Omit<RegrasDaGamificacao, 'patentes' | 'emblemas'> = {
     tetoDiasSemDiaFixo: constante('TETO_DE_DIAS_SEM_DIA_FIXO'), semanasPorFolga: constante('SEMANAS_POR_FOLGA'), maximoDeFolgas: constante('MAXIMO_DE_FOLGAS'),
   },
   ranking: { tamanho: 10, xpDeEmblemaConta: true, participantes: null },
-  modo: 'PERMANENTE', temporada: null,
+  modo: 'PERMANENTE', temporada: null, semDataDeNascimento: null,
 };
 
-/** O que o aluno recebe: sem secretos e sem contagem nenhuma. */
-export const REGRAS_DO_ALUNO: RegrasDaGamificacao = { ...BASE, patentes: PATENTES, emblemas: EMBLEMAS_DAS_REGRAS.filter((e) => !e.secreto) };
+/** Alunos fictícios em cada elo, do Ferro à Lenda. */
+const comContagem = (elos: PatenteDasRegras[]) => elos.map((p, i) => ({ ...p, total: [12, 8, 5, 3, 2, 1, 1, 0][i] }));
+
+/** O que o aluno recebe: sem secretos, sem nomes e com a contagem por elo. */
+export const REGRAS_DO_ALUNO: RegrasDaGamificacao = { ...BASE, patentes: comContagem(PATENTES), emblemas: EMBLEMAS_DAS_REGRAS.filter((e) => !e.secreto) };
 
 /** Uma temporada fictícia em andamento, como a API manda. */
 export const TEMPORADA_ATUAL: Temporada = { codigo: 20272, nome: 'Temporada 2 · 2027', inicio: '2027-04-05', fim: '2027-07-04', diasRestantes: 23 };
 
 /** O que o aluno recebe com as temporadas valendo: outra escala, outros pontos e emblema sem XP. */
 export const REGRAS_DA_TEMPORADA: RegrasDaGamificacao = {
-  ...BASE, modo: 'TEMPORADA', temporada: TEMPORADA_ATUAL, patentes: PATENTES_DA_TEMPORADA,
+  ...BASE, modo: 'TEMPORADA', temporada: TEMPORADA_ATUAL, patentes: comContagem(PATENTES_DA_TEMPORADA),
   emblemas: REGRAS_DO_ALUNO.emblemas.map((e) => ({ ...e, xp: 0 })),
   ranking: { ...BASE.ranking, xpDeEmblemaConta: false },
   xp: {
@@ -75,11 +78,12 @@ export const REGRAS_DA_TEMPORADA: RegrasDaGamificacao = {
   },
 };
 
-/** O que a equipe recebe. `alunos`: nomes fictícios por patente; sem nenhum, tudo zero. */
-export function regrasDaEquipe(alunos: Partial<Record<PatenteDasRegras['codigo'], { id: string; nome: string; xp: number }[]>> = {}, participantes = 0): RegrasDaGamificacao {
+/** O que a equipe recebe. `alunos`: nomes fictícios por elo; sem nenhum, tudo zero. */
+export function regrasDaEquipe(alunos: Partial<Record<PatenteDasRegras['codigo'], { id: string; nome: string; xp: number }[]>> = {}, participantes = 0, semDataDeNascimento = 0): RegrasDaGamificacao {
   const ha = Object.values(alunos).flat().length > 0;
   return {
     ...BASE,
+    semDataDeNascimento,
     ranking: { ...BASE.ranking, participantes },
     patentes: PATENTES.map((p) => ({ ...p, total: alunos[p.codigo]?.length ?? 0, alunos: alunos[p.codigo] ?? [] })),
     emblemas: EMBLEMAS_DAS_REGRAS.map((e, i) => ({ ...e, ganharam: e.privado ? null : ha ? (i * 7) % 5 : 0 })),

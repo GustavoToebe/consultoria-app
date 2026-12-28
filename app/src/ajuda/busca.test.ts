@@ -70,3 +70,17 @@ describe('trechoDoResultado', () => {
     expect(trechoDoResultado('Texto curto.', ['titulo'])).toEqual({ antes: 'Texto curto.', achado: '', depois: '' });
   });
 });
+
+describe('elo na busca', () => {
+  const doElo = artigosDaAjuda([{ id: 'e', titulo: 'Conquistas', itens: [{ titulo: 'Elos', texto: 'Cada elo tem três divisões.' }] },
+    { id: 'm', titulo: 'Planejamento', itens: [{ titulo: 'Modelos', texto: 'Um modelo, pelo menos. Elogio no mural.' }] }], []);
+
+  it.each(['elo', 'elos', 'patente', 'Patentes', 'rank', 'nível'])('"%s" acha o elo, não "modelo", "pelo" nem "elogio"', (termo) => {
+    expect(buscarNaAjuda(doElo, termo).map((r) => r.topicoId)).toEqual(['elos']);
+  });
+
+  it('o destaque cai na palavra "elo"', () => {
+    expect(trechoDoResultado('Um modelo e o seu elo.', ['elo'])).toMatchObject({ antes: 'Um modelo e o seu ', achado: 'elo' });
+    expect(trechoDoResultado('O seu elo.', ['patente']).achado).toBe('elo');
+  });
+});

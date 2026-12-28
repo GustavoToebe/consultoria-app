@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page, type Route } from '@playwright/t
 import type { ConquistaDoAluno, PreferenciasDoPerfil } from '../src/api/comunidadeTipos';
 import { AJUDA_DO_NOME, NOTA_SEM_APELIDO, TEXTO_LIMITE_DO_PERFIL } from '../src/dominio/perfilDaComunidade';
 import { MEUS_DADOS_VAZIOS, sessaoDeAluno } from './aluno';
-import { ALUNO, erroApi, json, simularApi, type PedidoFalso, type RespostasApi } from './api-falsa';
+import { ALUNO, erroApi, json, RESUMO_SEM_TREINO, simularApi, type PedidoFalso, type RespostasApi } from './api-falsa';
 
 /**
  * "Meu perfil" da Comunidade na Conta do aluno (conta do aluno reorganizada (23/11): o detalhe `aluno/conta/DetalheMeuPerfil`,
@@ -174,6 +174,88 @@ for (const largura of [390, 1280]) {
       await expect(cartao.getByRole('button', { name: 'Salvar perfil' })).toBeEnabled();
       await cartao.getByRole('button', { name: 'Salvar perfil' }).click();
       await expect.poll(() => puts(api.pedidos)).toEqual([{ perfilReservado: false, destaques: [], cor: 'LARANJA', moldura: 'SIMPLES', exibicaoDoNome: 'NOME' }]);
+    });
+
+    test('mais fortes: até 3 com busca, 422 no grupo, salvar e voltar ao automático', async ({ page }) => {
+      const nomes = ['Leg press 45°', 'Levantamento terra', 'Agachamento livre', 'Elevação pélvica', 'Supino reto', 'Remada curvada', 'Puxada alta', 'Desenvolvimento', 'Rosca direta', 'Tríceps na polia'];
+      let recordes = { escolhidos: [] as string[], opcoes: nomes.map((nome, i) => ({ exercicioId: `e${i}`, nome, carga: 220 - i * 20 })) };
+      let recusar = true;
+      const { api, cartao } = await abrirConta(page, { atual: { ...SEM_ESCOLHA, perfilReservado: false } }, {
+        'GET /aluno/comunidade/perfil/recordes': (_p, route) => json(route, recordes),
+        'PUT /aluno/comunidade/perfil/recordes': (p, route) => {
+          if (recusar) {
+            recusar = false;
+            const e = erroApi(422, 'Confira o perfil.', 'PERFIL_INVALIDO', [{ field: 'exercicios', message: 'Só dá para destacar um exercício em que você já tem recorde.' }]);
+            return json(route, e.corpo, e.status);
+          }
+          recordes = { ...recordes, escolhidos: (p.corpo as { exercicios: string[] }).exercicios };
+          return json(route, recordes);
+        },
+      });
+      const grupo = cartao.getByRole('group', { name: 'Mais fortes' });
+      await expect(grupo.getByText('0 de 3')).toBeVisible();
+      // Com mais de 8, aparecem as maiores; a busca acha o resto.
+      await expect(grupo.getByRole('checkbox')).toHaveCount(8);
+      await grupo.getByRole('textbox', { name: 'Buscar exercício' }).fill('triceps');
+      await grupo.getByRole('checkbox', { name: 'Tríceps na polia' }).click();
+      await grupo.getByRole('textbox', { name: 'Buscar exercício' }).fill('nada disso');
+      await expect(grupo.getByText('Nenhum exercício encontrado com essa busca.')).toBeVisible();
+      await grupo.getByRole('textbox', { name: 'Buscar exercício' }).fill('');
+      for (const nome of ['Supino reto', 'Leg press 45°', 'Agachamento livre']) await grupo.getByRole('checkbox', { name: nome }).click();
+      await expect(grupo.getByRole('checkbox', { name: 'Agachamento livre' })).not.toBeChecked();
+      await expect(grupo.getByText('3 de 3. Você já escolheu 3: desmarque um para trocar.')).toBeVisible();
+      await cartao.getByRole('button', { name: 'Salvar perfil' }).click();
+      await expect(grupo.getByText('Só dá para destacar um exercício em que você já tem recorde.')).toBeVisible();
+      await capturarCartao(page, cartao, `perfil-mais-fortes-${largura}`);
+      await cartao.getByRole('button', { name: 'Salvar perfil' }).click();
+      await expect(page.getByText('Perfil salvo.')).toBeVisible();
+      await grupo.getByRole('button', { name: 'Voltar ao automático' }).click();
+      await expect(grupo.getByText('0 de 3')).toBeVisible();
+      await cartao.getByRole('button', { name: 'Salvar perfil' }).click();
+      await expect(cartao.getByText('Tudo salvo')).toBeVisible();
+      expect(api.pedidos.filter((p) => p.metodo === 'PUT').map((p) => [p.caminho, p.corpo])).toEqual([['e9', 'e4', 'e0'], ['e9', 'e4', 'e0'], []]
+        .map((exercicios) => ['/aluno/comunidade/perfil/recordes', { exercicios }]));
+      expect(api.errosDaPagina).toEqual([]);
+    });
+
+    test('aparecer no ranking: sai no mesmo Salvar, depois do perfil; reservado e sem data ficam apagados com o motivo', async ({ page }) => {
+      const estado = { atual: { ...SEM_ESCOLHA, perfilReservado: false } as PreferenciasDoPerfil };
+      let participa = true;
+      const resumo = () => {
+        const reservado = estado.atual.reservadoEfetivo;
+        return { ...RESUMO_SEM_TREINO, participaDoRanking: participa && !reservado, podeParticipar: !reservado, impedimentoDoRanking: reservado ? 'RESERVADO' : null };
+      };
+      const { api, cartao } = await abrirConta(page, estado, {
+        'GET /aluno/gamificacao': (_p, route) => json(route, resumo()),
+        'PUT /aluno/gamificacao/ranking/participacao': (p, route) => {
+          participa = (p.corpo as { participa: boolean }).participa;
+          return route.fulfill({ status: 204 });
+        },
+      });
+      const opcao = cartao.getByRole('switch', { name: 'Aparecer no ranking' });
+      await expect(opcao).toBeChecked();
+      await opcao.click();
+      await cartao.getByRole('radio', { name: 'Roxo' }).click();
+      await capturarCartao(page, cartao, `perfil-ranking-${largura}`);
+      await cartao.getByRole('button', { name: 'Salvar perfil' }).click();
+      await expect(cartao.getByText('Tudo salvo')).toBeVisible();
+      await expect(opcao).not.toBeChecked();
+      expect(api.pedidos.filter((p) => p.metodo === 'PUT').map((p) => p.caminho)).toEqual(['/aluno/comunidade/perfil', '/aluno/gamificacao/ranking/participacao']);
+
+      await cartao.getByRole('switch', { name: 'Reservar meu perfil' }).click();
+      await expect(opcao).toBeDisabled();
+      await expect(cartao.getByText('Com o perfil reservado, você fica fora do ranking.')).toBeVisible();
+      await cartao.getByRole('button', { name: 'Salvar perfil' }).click();
+      await expect(cartao.getByText('Tudo salvo')).toBeVisible();
+      await expect(opcao).toBeDisabled();
+      await capturarCartao(page, cartao, `perfil-ranking-reservado-${largura}`);
+      // Desligar a reserva, antes de salvar: a tela diz o que o Salvar faz com o ranking.
+      await cartao.getByRole('switch', { name: 'Reservar meu perfil' }).click();
+      await expect(cartao.getByText('Ao salvar com o perfil visível, você volta ao ranking, se não tinha saído dele.')).toBeVisible();
+      await cartao.getByRole('button', { name: 'Salvar perfil' }).click();
+      await expect(opcao).toBeEnabled();
+      await expect(opcao).not.toBeChecked();
+      expect(api.errosDaPagina).toEqual([]);
     });
 
     test('Comunidade: aviso no topo, atalho leva ao interruptor na Conta e "Entendi" some', async ({ page }) => {

@@ -5,7 +5,7 @@ import type { ResponsavelEquipe } from '../api/equipeTipos';
 import type { TagDaConsultoria } from '../api/tipos';
 import {
   ACESSOS, ativosDaSecao, chipsDoRascunho, FASES_DE_ESTADO, FASES_DE_PRAZO, juntarFases, opcoesDeResponsavel, PATENTES, PLANOS_CURTOS, rascunhoLimpo,
-  REGISTROS, ROTULO_DA_PASTA, secoesAbertasAoAbrir, secoesVisiveis, semOChipDoRascunho, SITUACOES,
+  REGISTROS, ROTULO_DA_PASTA, ROTULO_SEM_NASCIMENTO, secoesAbertasAoAbrir, secoesVisiveis, semOChipDoRascunho, SITUACOES,
   type AcessoDoFiltro, type ChaveDoFiltro, type FaseDoFiltro, type FiltrosDeAlunos, type PatenteDoFiltro, type PlanoDoFiltro, type RegistroDoFiltro,
 } from '../dominio/filtrosDeAlunos';
 import { useTema } from '../tema/TemaProvider';
@@ -42,7 +42,7 @@ type Unico<T extends string> = T | typeof TODOS;
 /**
  * Seletores do painel "Filtros de alunos" (`docs/planos/filtros-de-alunos-painel.md`): no topo, o que está marcado no
  * rascunho (chips com ✕ e "Limpar tudo"); embaixo, seções recolhíveis com a contagem de filtros ligados no título: Aluno
- * (situação, responsável, tags, acesso), Acompanhamento (atualização em duas linhas, estado e prazo, último registro e patente),
+ * (situação, responsável, tags, acesso, sem data de nascimento), Acompanhamento (atualização em duas linhas, estado e prazo, último registro e elo),
  * Plano e pasta, Financeiro. Ao abrir, a primeira seção abre e as outras só com filtro ligado (nada disso vai ao endereço).
  * Controle por tipo de escolha: segmento para uma escolha curta, chips para várias (ou o "Último registro", uma escolha de
  * rótulos longos), lista suspensa com busca para responsável e tags. Seção ou filtro sem permissão some. Cada mudança
@@ -91,7 +91,7 @@ export function SeletoresDosFiltrosDeAlunos({ visiveis, filtros, aoMudar, respon
         aoMudar={(v) => mudar({ registro: v === TODOS ? null : v })} />
     ),
     patente: (
-      <ChipsDeUmaOpcao<Unico<PatenteDoFiltro>> rotulo="Patente" opcoes={PATENTES} valor={filtros.patente ?? TODOS} todos={TODOS}
+      <ChipsDeUmaOpcao<Unico<PatenteDoFiltro>> rotulo="Elo" opcoes={PATENTES} valor={filtros.patente ?? TODOS} todos={TODOS}
         aoMudar={(v) => mudar({ patente: v === TODOS ? null : v })} />
     ),
     plano: (
@@ -101,6 +101,10 @@ export function SeletoresDosFiltrosDeAlunos({ visiveis, filtros, aoMudar, respon
     pasta: (
       <ChipsMultiplos<'A_RENOVAR'> rotulo="Pasta" opcoes={[{ valor: 'A_RENOVAR', rotulo: ROTULO_DA_PASTA }]} marcados={filtros.pastaARenovar ? ['A_RENOVAR'] : []}
         aoMudar={(m) => mudar({ pastaARenovar: m.length > 0 })} />
+    ),
+    semNascimento: (
+      <ChipsMultiplos<'SEM'> rotulo="Cadastro" opcoes={[{ valor: 'SEM', rotulo: ROTULO_SEM_NASCIMENTO }]} marcados={filtros.semNascimento ? ['SEM'] : []}
+        aoMudar={(m) => mudar({ semNascimento: m.length > 0 })} />
     ),
     emAtraso: (
       <SegmentoDoFiltro<'TODAS' | 'EM_ATRASO'> rotulo="Cobrança" opcoes={[{ valor: 'TODAS', rotulo: 'Todas' }, { valor: 'EM_ATRASO', rotulo: 'Em atraso' }]}

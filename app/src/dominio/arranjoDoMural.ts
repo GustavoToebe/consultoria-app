@@ -37,14 +37,14 @@ export function arranjoDoMural(area: number | null, temLateral: boolean, limite:
 
 interface Fonte<T> { dados?: T; erro?: unknown }
 
-export const TEXTO_NUMEROS_INDISPONIVEIS = 'Patente indisponível';
+export const TEXTO_NUMEROS_INDISPONIVEIS = 'Elo indisponível';
 
 /** `com`: `texto` é a linha da faixa ("Bronze II · 420 XP"); `sem`: o aviso de indisponível. */
 export type EstadoDosNumeros = { tipo: 'carregando' } | { tipo: 'com' | 'sem'; texto: string };
 
 /**
  * A patente do aluno na faixa do mural. Com dado, a patente e o XP; sem dado, carregando enquanto a leitura não respondeu e
- * "Patente indisponível" na falha ou sem rede.
+ * "Elo indisponível" na falha ou sem rede.
  */
 export function estadoDosNumeros(resumo: Fonte<Pick<ResumoDaGamificacao, 'patente' | 'xp'>>, conectado = true): EstadoDosNumeros {
   if (resumo.dados) return { tipo: 'com', texto: `${nomeDaPatente(resumo.dados.patente)} · ${textoDoXp(resumo.dados.xp)}` };

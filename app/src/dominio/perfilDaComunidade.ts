@@ -7,6 +7,8 @@ import { alternarComLimite } from './selecaoMultipla';
 
 /** Teto de destaques (`PerfilDoAlunoService.MAXIMO_DE_DESTAQUES`). */
 export const MAXIMO_DE_DESTAQUES = 4;
+/** Recordes em destaque no topo do perfil ("Mais fortes"); nenhum escolhido = automático. */
+export const MAXIMO_DE_RECORDES = 3;
 
 export type CorDoPerfil = 'AZUL' | 'VERDE' | 'ROXO' | 'LARANJA' | 'ROSA';
 export type MolduraDoPerfil = 'SIMPLES' | 'DUPLA' | 'TRACEJADA' | 'GROSSA';
@@ -126,18 +128,18 @@ export function perfilMudou(lido: PreferenciasLidas, edicao: EdicaoDoPerfil): bo
 
 /**
  * Marca ou desmarca o destaque (o `tipo` da conquista, que é o que a API guarda), na ordem em que o aluno marcou.
- * `recusado` = quis marcar o 5º: nada muda.
+ * `recusado` = quis marcar além do máximo: nada muda. Vale também para os recordes (`maximo` = `MAXIMO_DE_RECORDES`, ids de exercício).
  */
-export function alternarDestaque(destaques: readonly string[], tipo: string, marcar: boolean): { destaques: string[]; recusado: boolean } {
-  const r = alternarComLimite(new Set(destaques), tipo, marcar, MAXIMO_DE_DESTAQUES);
+export function alternarDestaque(destaques: readonly string[], tipo: string, marcar: boolean, maximo = MAXIMO_DE_DESTAQUES): { destaques: string[]; recusado: boolean } {
+  const r = alternarComLimite(new Set(destaques), tipo, marcar, maximo);
   return { destaques: [...r.marcados], recusado: r.recusado };
 }
 
 /** "2 de 4" e, cheio, como trocar. */
-export function contadorDeDestaques(quantos: number, recusou: boolean): string {
-  const base = `${quantos} de ${MAXIMO_DE_DESTAQUES}`;
-  if (quantos < MAXIMO_DE_DESTAQUES) return base;
-  return recusou ? `${base}. Você já escolheu ${MAXIMO_DE_DESTAQUES}: desmarque um para trocar.` : `${base}. Para trocar, desmarque um.`;
+export function contadorDeDestaques(quantos: number, recusou: boolean, maximo = MAXIMO_DE_DESTAQUES): string {
+  const base = `${quantos} de ${maximo}`;
+  if (quantos < maximo) return base;
+  return recusou ? `${base}. Você já escolheu ${maximo}: desmarque um para trocar.` : `${base}. Para trocar, desmarque um.`;
 }
 
 /** Aviso único (decisão 11): visível sem ter escolhido. Some quando o aluno escolhe (reservar ou "Entendi"). */
@@ -147,7 +149,7 @@ export const mostrarAvisoDoPerfil = (p: Pick<PreferenciasLidas, 'perfilReservado
 export const TEXTO_DO_AVISO_DO_PERFIL = 'Seus colegas podem ver seu perfil; você pode reservá-lo.';
 
 /** O que o interruptor esconde (decisão 3). */
-export const AJUDA_DO_RESERVAR = 'Esconde dos colegas sua foto, nível, insígnias, destaques, atividade e recordes. Eles continuam vendo seu nome, do jeito que você escolher abaixo.';
+export const AJUDA_DO_RESERVAR = 'Esconde dos colegas sua foto, elo, insígnias, destaques, atividade e recordes, e tira você do ranking. Eles continuam vendo seu nome, do jeito que você escolher abaixo.';
 
 /** Ajuda do grupo da escolha do nome: o que a equipe vê não muda. */
 export const AJUDA_DO_NOME = 'Seu treinador e a equipe sempre veem seu nome completo.';

@@ -10,7 +10,7 @@ import { EMBLEMAS_DAS_REGRAS, REGRAS_DA_TEMPORADA, TEMPORADA_ATUAL } from './reg
 
 /**
  * As telas do treinador com as temporadas valendo (`modo: TEMPORADA`): Configurações › Gamificação, a ficha do aluno e o filtro
- * por patente. O `modo: PERMANENTE` segue em `gamificacao-explicada.spec.ts` e `gamificacao.spec.ts`. Só dados fictícios.
+ * por elo. O `modo: PERMANENTE` segue em `gamificacao-explicada.spec.ts` e `gamificacao.spec.ts`. Só dados fictícios.
  */
 const BASE = process.env.E2E_CAPTURAS;
 const LARGURAS = [360, 390, 430, 1280, 1366, 1920, 2560, 3440];
@@ -107,7 +107,7 @@ test('Configurações › Gamificação na temporada: só a regra dela, com os n
   await assentar(page);
 
   await expect(page.getByText('Temporada 2 · 2027: 05/04/2027 a 04/07/2027. Termina em 23 dias.')).toBeVisible();
-  // Os exemplos usam a escala da temporada, e o ranking soma o mesmo XP da patente.
+  // Os exemplos usam a escala da temporada, e o ranking soma o mesmo XP do elo.
   await expect(page.getByTestId('chave-patentes').getByText('Bronze II', { exact: true })).toBeVisible();
   await expect(page.getByTestId('chave-patentes').getByText('227 XP', { exact: true })).toBeVisible();
   await expect(page.getByTestId('chave-ranking').getByText('227 XP', { exact: true })).toBeVisible();
@@ -132,13 +132,13 @@ test('Configurações › Gamificação na temporada: só a regra dela, com os n
 });
 
 for (const [largura, tema] of [[390, 'ESCURO'], [1280, 'CLARO'], [1920, 'ESCURO']] as const) {
-  test(`ficha do aluno: patente da temporada e o histórico com os números (${largura} px, ${tema})`, async ({ page }) => {
+  test(`ficha do aluno: elo da temporada e o histórico com os números (${largura} px, ${tema})`, async ({ page }) => {
     const api = await preparar(page, largura, tema);
     await page.goto(`/treinador/alunos/${ALUNO.id}`);
     await expect(page.getByText('Temporada 2 · 2027')).toBeVisible();
     await expect(page.getByText('Termina em 23 dias')).toBeVisible();
     await expect(page.getByText('Bronze III', { exact: true })).toBeVisible();
-    await expect(page.getByText('Melhor rank: Platina III, Pré-temporada 2026')).toBeVisible();
+    await expect(page.getByText('Melhor elo: Platina III, Pré-temporada 2026')).toBeVisible();
     const primeira = page.getByTestId('temporada-20271');
     await expect(primeira).toContainText('Ouro I');
     await expect(primeira).toContainText('Temporada 1 · 2027 · 04/01/2027 a 04/04/2027');
@@ -156,12 +156,12 @@ test('ficha do aluno: temporada fechando, histórico vazio, regra permanente e g
   await preparar(page, 390, 'CLARO', { [`GET /alunos/${ALUNO.id}/gamificacao`]: (_p, route) => json(route, dados) });
   await page.goto(`/treinador/alunos/${ALUNO.id}`);
   await expect(page.getByTestId('temporada-20271').getByText('Fechando')).toBeVisible();
-  await expect(page.getByText('Melhor rank: Ouro I, na atual')).toBeVisible();
+  await expect(page.getByText('Melhor elo: Ouro I, na atual')).toBeVisible();
 
   dados = { ...NA_FICHA, temporadas: { melhor: null, itens: [] } };
   await page.reload();
-  await expect(page.getByText('Nenhuma ainda. O rank final aparece aqui quando a temporada termina.')).toBeVisible();
-  await expect(page.getByText(/Melhor rank/)).toHaveCount(0);
+  await expect(page.getByText('Nenhuma ainda. O elo final aparece aqui quando a temporada termina.')).toBeVisible();
+  await expect(page.getByText(/Melhor elo/)).toHaveCount(0);
   await capturar(page, 'ficha-vazia-390');
 
   dados = { ...dados, resumo: RESUMO_SEM_TREINO };
@@ -187,7 +187,7 @@ test('ficha do aluno: a falha da gamificação não derruba a ficha e tenta de n
   await expect(page.getByTestId('temporada-20271')).toBeVisible();
 });
 
-test('da patente em Configurações à lista de alunos filtrada pela temporada atual', async ({ page }) => {
+test('do elo em Configurações à lista de alunos filtrada pela temporada atual', async ({ page }) => {
   const api = await preparar(page, 1280, 'CLARO', { 'GET /alunos': { corpo: { itens: [], total: 0 } } });
   await page.goto('/treinador/configuracoes/gamificacao');
   await assentar(page);
@@ -195,6 +195,43 @@ test('da patente em Configurações à lista de alunos filtrada pela temporada a
   await expect(page.getByTestId('detalhe-BRONZE')).toContainText('Leva cerca de 2 semanas para chegar, cumprindo a semana inteira');
   await expect(page.getByRole('link', { name: 'Pessoa Três, Bronze III, faltam 8 XP para Bronze II. Abrir ficha.' })).toBeVisible();
   await page.getByTestId('detalhe-BRONZE').getByRole('link', { name: 'Ver na lista de alunos' }).click();
-  await expect(page.getByRole('button', { name: 'Tirar filtro: Patente: Bronze' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Tirar filtro: Elo: Bronze' })).toBeVisible();
   await expect.poll(() => api.pedidos.filter((p) => p.metodo === 'GET' && p.caminho === '/alunos').at(-1)?.busca.get('patente')).toBe('BRONZE');
+});
+
+for (const [largura, tema] of [[390, 'CLARO'], [390, 'ESCURO'], [1280, 'CLARO'], [1280, 'ESCURO']] as const) {
+  test(`alunos sem data de nascimento: a contagem abre a lista filtrada de todos os responsáveis (${largura} px, ${tema})`, async ({ page }) => {
+    const api = await preparar(page, largura, tema, {
+      'GET /consultoria/gamificacao/regras': { corpo: { ...REGRAS, semDataDeNascimento: 3 } }, 'GET /alunos': { corpo: { itens: [], total: 0 } },
+    });
+    await page.goto('/treinador/configuracoes/gamificacao');
+    await assentar(page);
+    const cartao = page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'O que o aluno vê' }) });
+    await expect(cartao.getByText('A entrada é automática e o aluno pode sair.')).toBeVisible();
+    await expect(cartao.getByText('Sem a data, o aluno não entra no ranking.')).toBeVisible();
+    await semRolagemLateral(page);
+    if (BASE) await page.screenshot({ path: path.join(BASE, `aviso-treinador-gamificacao-${largura}-${tema}.png`) });
+
+    await cartao.getByRole('link', { name: '3 alunos sem data de nascimento' }).click();
+    await expect(page.getByRole('button', { name: 'Tirar filtro: Sem data de nascimento' })).toBeVisible();
+    await expect.poll(() => api.pedidos.filter((p) => p.metodo === 'GET' && p.caminho === '/alunos').at(-1)?.busca.get('semNascimento')).toBe('true');
+    expect(api.pedidos.filter((p) => p.metodo === 'GET' && p.caminho === '/alunos').at(-1)?.busca.has('responsavel')).toBe(false);
+
+    // No painel, o filtro está em "Aluno" e desliga por lá.
+    await page.getByRole('button', { name: /^Filtros/ }).click();
+    const opcao = page.getByRole('group', { name: 'Cadastro' }).getByRole('button', { name: 'Sem data de nascimento' });
+    await expect(opcao).toHaveAttribute('aria-pressed', 'true');
+    if (BASE) await page.screenshot({ path: path.join(BASE, `aviso-treinador-filtro-${largura}-${tema}.png`) });
+    await opcao.click();
+    await page.getByRole('button', { name: /^Mostrar/ }).click();
+    await expect(page.getByRole('button', { name: 'Tirar filtro: Sem data de nascimento' })).toHaveCount(0);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+}
+
+test('sem ninguém sem data de nascimento, a linha não existe', async ({ page }) => {
+  await preparar(page, 1280, 'CLARO', { 'GET /consultoria/gamificacao/regras': { corpo: { ...REGRAS, semDataDeNascimento: 0 } } });
+  await page.goto('/treinador/configuracoes/gamificacao');
+  await assentar(page);
+  await expect(page.getByText(/sem data de nascimento$/)).toHaveCount(0);
 });

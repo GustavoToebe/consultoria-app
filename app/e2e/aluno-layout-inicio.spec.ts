@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { CompromissoDoAluno } from '../src/api/agendaTipos';
 import type { AnamneseDetalhe, Atualizacao, ConteudoDieta, ItemDieta, Refeicao } from '../src/api/tipos';
 import type { ItemDaVitrineDoAluno } from '../src/api/vitrineTipos';
-import { ALUNO, erroApi, sessao, simularApi, type RespostasApi } from './api-falsa';
+import { ALUNO, erroApi, json, RESUMO_SEM_TREINO, sessao, simularApi, type RespostasApi } from './api-falsa';
 import { fixarHoje, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
 import { colunasEstaveis, conferirAlturasDeColunas, maiorVazioDentroDosCartoes } from './alturasDeColunas';
 import { caixaParada, conferirLayoutEstavel, conferirVaosEntreCartoes, esperarAssentar } from './layoutEstavel';
@@ -15,7 +15,7 @@ const VAZIO_MAXIMO = 48;
 /**
  * Início do aluno no computador (27/11, no padrão do treinador; `dominio/arranjoDoInicioLargo`): o contêiner é o da `Tela`
  * (começa ao lado do menu e preenche a área). Da área lado a lado (972) até a faixa `normal`, duas colunas: principal com
- * Hoje (com os exercícios de hoje), Dieta de hoje (as refeições), compromissos, Sua semana e Sua patente; apoio fixo com
+ * Hoje (com os exercícios de hoje), Dieta de hoje (as refeições), compromissos, Sua semana e o elo; apoio fixo com
  * pendências e Água. Nas faixas `larga` e `ultralarga` (27/11, auditoria dos buracos), três colunas medidas: Hoje, Dieta de
  * hoje e pendências abrem as colunas e o resto vai para onde elas terminam juntas (`e2e/alturasDeColunas`). Embaixo, o ano
  * de treinos e a vitrine em fileira. No topo, o aviso "Seu novo plano está disponível" quando a versão em uso não é a
@@ -75,6 +75,7 @@ interface Cenario {
   dieta?: 'ok' | 'erro';
   /** O que já estava gravado como visto no aparelho (nulo = nada: a primeira abertura grava a base, sem aviso). */
   vistos?: { treino: string | null; dieta: string | null } | null;
+  extra?: RespostasApi;
 }
 
 const CHAVE_DOS_VISTOS = `treinos:${ALUNO.id}:planoVisto`;
@@ -104,6 +105,7 @@ async function abrir(page: Page, c: Cenario) {
     ...(pendencias ? { 'GET /aluno/anamnese': { corpo: ANAMNESE } } : {}),
     ...(compromissos ? { 'GET /aluno/compromissos': { corpo: [compromisso('k1', '2026-10-21', '10:00'), compromisso('k2', '2026-10-28', '18:00')] } } : {}),
     ...(vitrine ? { 'GET /aluno/vitrine': { corpo: VITRINE } } : {}),
+    ...c.extra,
   };
   const api = await simularApi(page, respostas);
   await page.goto('/aluno');
@@ -121,6 +123,7 @@ const cartaoCom = (page: Page, dentro: Locator) => page.getByTestId('cartao').fi
 const grade = (page: Page) => page.getByLabel(/^Calendário de treinos:/);
 const titulo = (page: Page, nome: string) => page.getByRole('heading', { name: nome, exact: true });
 const semRolagemDeLado = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+/** Duas leituras: a do cartão do elo e a do aviso do ranking; mais que isso é remontagem. */
 const pedidosDaPatente = (pedidos: { metodo: string; caminho: string }[]) => pedidos.filter((p) => p.metodo === 'GET' && p.caminho === '/aluno/gamificacao');
 const dentro = (a: Caixa, b: Caixa) => a.x >= b.x - 1 && a.y >= b.y - 1 && a.x + a.width <= b.x + b.width + 1 && a.y + a.height <= b.y + b.height + 1;
 const fim = (c: Caixa) => c.y + c.height;
@@ -165,7 +168,7 @@ for (const [largura, altura] of [[1280, 720], [1536, 864]] as const) {
     await conferirCartoes(page);
     const [h, d, ap, pend, ag, sem, niv, princ, m, v] = await Promise.all([
       titulo(page, 'Hoje'), titulo(page, 'Dieta de hoje'), apoio(page), titulo(page, 'Suas pendências'), cartaoCom(page, titulo(page, 'Água de hoje')),
-      cartaoCom(page, titulo(page, 'Sua semana')), cartaoCom(page, titulo(page, 'Sua patente')), page.getByTestId('inicio-principal'),
+      cartaoCom(page, titulo(page, 'Sua semana')), cartaoCom(page, titulo(page, 'Seu elo')), page.getByTestId('inicio-principal'),
       cartaoCom(page, grade(page)), cartaoCom(page, titulo(page, 'Vitrine')),
     ].map(caixa));
     // Abaixo de 1600 de área: principal + apoio de 380, fixo ao rolar.
@@ -188,7 +191,7 @@ for (const [largura, altura] of [[1280, 720], [1536, 864]] as const) {
     expect(m.y).toBeGreaterThan(Math.max(fim(princ), fim(ap)) - 1);
     expect(Math.abs(m.x - h.x)).toBeLessThan(2);
     expect(Math.abs(v.y - m.y) < 2 || v.y > fim(m)).toBe(true);
-    expect(pedidosDaPatente(pedidos)).toHaveLength(1);
+    expect(pedidosDaPatente(pedidos)).toHaveLength(2);
     expect(await semRolagemDeLado(page)).toBe(true);
     expect(errosDaPagina).toEqual([]);
   });
@@ -229,7 +232,7 @@ for (const [largura, altura, colunas] of [[1920, 1080, 3], [2560, 1440, 3], [344
     const direita = Math.max(m.x + m.width, v.x + v.width);
     const ultima = await caixa(page.getByTestId('inicio-coluna-pendencias'));
     expect(Math.abs(ultima.x + ultima.width - direita)).toBeLessThan(3);
-    expect(pedidosDaPatente(pedidos)).toHaveLength(1);
+    expect(pedidosDaPatente(pedidos)).toHaveLength(2);
     expect(await semRolagemDeLado(page)).toBe(true);
     expect(errosDaPagina).toEqual([]);
   });
@@ -268,7 +271,7 @@ test('1920 com erro ao carregar a dieta: o aviso e o "Tentar de novo" ficam na c
 test('1920 sem o retorno: sem mapa nem nível; a vitrine na largura toda', async ({ page }) => {
   await abrir(page, { largura: 1920, retorno: false });
   await assentar(page, { retorno: false });
-  await expect(titulo(page, 'Sua patente')).toHaveCount(0);
+  await expect(titulo(page, 'Seu elo')).toHaveCount(0);
   await expect(grade(page)).toHaveCount(0);
   // A peça da última coluna depende das alturas medidas (com a Água menor, em 19/12, as Pendências ficam na coluna da esquerda): vale a borda direita mais à direita.
   const v = await caixa(cartaoCom(page, titulo(page, 'Vitrine')));
@@ -309,6 +312,62 @@ test('aviso de plano novo: aparelho sem nada gravado não avisa e grava as vers�
   await expect(page.getByTestId('aviso-plano-novo')).toHaveCount(0);
 });
 
+/** O aviso como a API o decide: some do resumo quando é visto ou quando o aluno sai. */
+function rotasDoRanking() {
+  const estado = { avisar: true, falharAoSair: false };
+  const extra: RespostasApi = {
+    'GET /aluno/gamificacao': (_p, route) => json(route, { ...RESUMO_SEM_TREINO, avisoDoRanking: estado.avisar }),
+    'POST /aluno/gamificacao/ranking/aviso/visto': (_p, route) => { estado.avisar = false; return route.fulfill({ status: 204 }); },
+    'PUT /aluno/gamificacao/ranking/participacao': (_p, route) => {
+      if (estado.falharAoSair) return json(route, erroApi(503, 'Servidor fora do ar.').corpo, 503);
+      estado.avisar = false;
+      return route.fulfill({ status: 204 });
+    },
+  };
+  return { estado, extra };
+}
+const avisoDoRanking = (page: Page) => page.getByRole('region', { name: 'Você está no ranking' });
+
+for (const [largura, tema] of [[360, 'CLARO'], [390, 'CLARO'], [390, 'ESCURO'], [1280, 'CLARO'], [1280, 'ESCURO'], [1920, 'CLARO']] as const) {
+  test(`aviso do ranking em ${largura} px (${tema}): diz o que os colegas veem, com as duas escolhas inteiras; "Ver ranking" marca como visto e abre o ranking`, async ({ page }) => {
+    const { extra } = rotasDoRanking();
+    const { pedidos, errosDaPagina } = await abrir(page, { largura, tema, extra });
+    const aviso = avisoDoRanking(page);
+    await expect(aviso).toContainText('Os colegas veem seu nome, elo e XP.');
+    const [ver, sair] = [aviso.getByRole('button', { name: 'Ver ranking' }), aviso.getByRole('button', { name: 'Não quero aparecer' })];
+    await assentar(page);
+    const [c, v, s] = [await caixa(aviso), await caixa(ver), await caixa(sair)];
+    for (const b of [v, s]) { expect(dentro(b, c)).toBe(true); expect(Math.abs(b.height - 44)).toBeLessThan(1); }
+    if (largura <= 390) expect(s.y).toBeGreaterThanOrEqual(fim(v) + 8); else expect(Math.abs(s.width - v.width)).toBeLessThan(1);
+    expect(await semRolagemDeLado(page)).toBe(true);
+    if (process.env.E2E_CAPTURAS) await page.screenshot({ path: `${process.env.E2E_CAPTURAS}/aviso-inicio-${largura}-${tema}.png` });
+
+    await ver.click();
+    await expect(page).toHaveURL(/\/aluno\/conquistas\?aba=ranking/);
+    await expect.poll(() => pedidos.filter((p) => p.metodo === 'POST' && p.caminho.endsWith('/ranking/aviso/visto')).length).toBe(1);
+    await page.goBack();
+    await expect(titulo(page, 'Hoje')).toBeVisible();
+    await expect(aviso).toHaveCount(0);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+test('aviso do ranking: "Não quero aparecer" que falha mantém o aviso; na segunda sai do ranking e o aviso some', async ({ page }) => {
+  const { estado, extra } = rotasDoRanking();
+  estado.falharAoSair = true;
+  const { pedidos } = await abrir(page, { largura: 390, extra });
+  const sair = avisoDoRanking(page).getByRole('button', { name: 'Não quero aparecer' });
+  await sair.click();
+  await expect(page.getByText('Servidor fora do ar.')).toBeVisible();
+  await expect(sair).toBeEnabled();
+  estado.falharAoSair = false;
+  await sair.click();
+  await expect(page.getByText('Você saiu do ranking. Para voltar, abra Conquistas › Ranking.')).toBeVisible();
+  await expect(avisoDoRanking(page)).toHaveCount(0);
+  const saidas = pedidos.filter((p) => p.metodo === 'PUT' && p.caminho === '/aluno/gamificacao/ranking/participacao');
+  expect(saidas.map((p) => p.corpo)).toEqual([{ participa: false }, { participa: false }]);
+});
+
 test('390: o celular não muda (uma coluna: Hoje → Dieta → Água → pendências → compromissos → semana → nível → mapa → vitrine)', async ({ page }) => {
   const { errosDaPagina, pedidos } = await abrir(page, { largura: 390, altura: 844 });
   await assentar(page, { vitrine: false });
@@ -316,12 +375,12 @@ test('390: o celular não muda (uma coluna: Hoje → Dieta → Água → pendên
   await expect(page.getByRole('list', { name: 'Refeições de hoje' })).toHaveCount(0);
   const caixas = await Promise.all([
     titulo(page, 'Hoje'), page.getByRole('link', { name: /^Dieta,/ }), titulo(page, 'Água de hoje'), titulo(page, 'Suas pendências'),
-    titulo(page, 'Seus compromissos'), titulo(page, 'Sua semana'), titulo(page, 'Sua patente'), grade(page), titulo(page, 'Vitrine'),
+    titulo(page, 'Seus compromissos'), titulo(page, 'Sua semana'), titulo(page, 'Seu elo'), grade(page), titulo(page, 'Vitrine'),
   ].map(caixa));
   const ys = caixas.map((c) => c.y);
   expect(ys).toEqual([...ys].sort((x, y) => x - y));
   expect(fim(await caixa(page.getByRole('button', { name: /^Ver meu treino/ })))).toBeLessThan(844);
-  expect(pedidosDaPatente(pedidos)).toHaveLength(1);
+  expect(pedidosDaPatente(pedidos)).toHaveLength(2);
   expect(await semRolagemDeLado(page)).toBe(true);
   expect(errosDaPagina).toEqual([]);
 });

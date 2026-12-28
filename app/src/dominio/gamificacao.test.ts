@@ -1,6 +1,7 @@
-import type { Emblema } from '../api/gamificacaoTipos';
+import type { Emblema, PatenteDasRegras } from '../api/gamificacaoTipos';
 import {
   maisProximos, mesVizinho, nomeDaPatente, numerosDaTemporada, periodoDaTemporada, porFamilia, progressoDaPatente, resumoDoXp, textoDoFimDaTemporada, textoDoXp,
+  elosDoAluno, rotuloDaPosicao,
 } from './gamificacao';
 
 const emblema = (tipo: string, atual: number, alvo: number, extra: Partial<Emblema> = {}): Emblema =>
@@ -42,5 +43,23 @@ describe('gamificação (exibição)', () => {
   it('anda entre os meses virando o ano', () => {
     expect(mesVizinho('2026-01', -1)).toBe('2025-12');
     expect(mesVizinho('2025-12', 1)).toBe('2026-01');
+  });
+});
+
+describe('tela Elos e ranking', () => {
+  const elos: PatenteDasRegras[] = [
+    { codigo: 'FERRO', nome: 'Ferro', semanasEstimadas: 0, total: 4, divisoes: [{ divisao: 3, xp: 0 }] },
+    { codigo: 'BRONZE', nome: 'Bronze', semanasEstimadas: 3, total: 1, divisoes: [{ divisao: 3, xp: 250 }] },
+    { codigo: 'PRATA', nome: 'Prata', semanasEstimadas: 9, total: 0, divisoes: [{ divisao: 3, xp: 750 }] },
+  ];
+
+  it('o mais alto em cima, com o atual marcado e o que falta para os de cima', () => {
+    expect(elosDoAluno(elos, 'BRONZE', 300).map((e) => [e.codigo, e.atual, e.falta, e.total])).toEqual(
+      [['PRATA', false, 450, 0], ['BRONZE', true, 0, 1], ['FERRO', false, 0, 4]]);
+  });
+
+  it('a linha do ranking diz posição, nome, elo e XP', () => {
+    const p = { posicao: 1, nome: 'Aluno A', xp: 1240, ehVoce: true, patente: { codigo: 'OURO', nome: 'Ouro', divisao: 2 } } as const;
+    expect(rotuloDaPosicao(p)).toBe('1º, Aluno A, você, Ouro II, 1.240 XP');
   });
 });

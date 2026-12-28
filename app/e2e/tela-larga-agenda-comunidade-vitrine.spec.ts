@@ -326,7 +326,7 @@ test.describe('capturas do mural com a coluna (24/11)', () => {
         // Carregando: as publicações já na tela e o esqueleto só dentro da faixa ou do cartão da coluna (3 s de atraso).
         await abrirMuralDoAluno(page, { atraso: 3000 });
         await expect(page.getByText(POSTS_DO_ALUNO[0].texto)).toBeVisible();
-        await expect(largura >= 1920 ? page.getByLabel('Carregando sua patente') : page.getByTestId('faixa-dos-numeros-carregando')).toBeVisible();
+        await expect(largura >= 1920 ? page.getByLabel('Carregando seu elo') : page.getByTestId('faixa-dos-numeros-carregando')).toBeVisible();
         await capturar(page, `aluno-mural-carregando${sufixo}`, largura);
       });
     }
@@ -341,7 +341,7 @@ test.describe('capturas do mural do aluno com o texto grande em 390 px (24/11)',
     const faixa = page.getByTestId('faixa-dos-numeros');
     for (const [nome, opcoes, espera] of [
       [`aluno-mural${sufixo}`, {}, 'Bronze II · 420 XP'],
-      [`aluno-mural-erro${sufixo}`, { patente: 'erro' }, 'Patente indisponível'],
+      [`aluno-mural-erro${sufixo}`, { patente: 'erro' }, 'Elo indisponível'],
     ] as const) {
       await abrirMuralDoAluno(page, opcoes);
       await expect(faixa).toContainText(espera);
@@ -500,7 +500,7 @@ for (const [largura, altura] of [[1280, 900], ...LARGURAS] as const) {
         const coluna = page.getByTestId(aluno ? 'coluna-dos-numeros' : 'coluna-dos-destaques');
         // No topo o aluno vê uma faixa de uma linha, para o feed começar na primeira dobra.
         const titulo = aluno && largura < 1920 ? page.getByTestId('faixa-dos-numeros')
-          : page.getByRole('heading', { name: aluno ? 'Sua patente' : 'Fixados' });
+          : page.getByRole('heading', { name: aluno ? 'Seu elo' : 'Fixados' });
         // A primeira publicação na tela (a ordem é a da API, a mais nova em cima).
         const primeiro = aluno ? feed.getByText(/^Publicação fictícia \d/).first() : feed.getByText(POSTS[0].texto, { exact: true }).last();
         await expect(primeiro).toBeVisible();
@@ -530,7 +530,7 @@ for (const [largura, altura] of [[1280, 900], ...LARGURAS] as const) {
           await expect(coluna.getByRole('button', { name: 'Ver conquistas' })).toBeVisible();
         } else if (aluno) {
           // No topo, uma linha só: patente e XP, e a faixa inteira leva à tela Conquistas.
-          await expect(titulo).toHaveAccessibleName('Sua patente: Bronze II · 420 XP. Ver conquistas');
+          await expect(titulo).toHaveAccessibleName('Seu elo: Bronze II · 420 XP. Ver conquistas');
           await expect(titulo).toContainText('Bronze II · 420 XP');
           expect((await caixa(titulo)).height).toBeLessThanOrEqual(57);
         }
@@ -652,18 +652,18 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await preparar(page, largura, altura, 'ESCURO', {}, ALUNO.id);
       const { errosDaPagina } = await abrirMuralDoAluno(page, { atraso: ATRASO });
       const antes = await publicacoesAntesDosNumeros(page);
-      await expect(faixa(page)).toHaveAccessibleName('Sua patente: Bronze II · 420 XP. Ver conquistas');
+      await expect(faixa(page)).toHaveAccessibleName('Seu elo: Bronze II · 420 XP. Ver conquistas');
       await expect(esqueleto(page)).toHaveCount(0);
       await noLugar(page, antes);
       await semRolagemHorizontal(page);
       expect(errosDaPagina).toEqual([]);
     });
 
-    test('a leitura falha: a faixa fica no lugar com "Patente indisponível" e segue levando às conquistas', async ({ page }) => {
+    test('a leitura falha: a faixa fica no lugar com "Elo indisponível" e segue levando às conquistas', async ({ page }) => {
       await preparar(page, largura, altura, 'ESCURO', {}, ALUNO.id);
       const { errosDaPagina } = await abrirMuralDoAluno(page, { patente: 'erro', atraso: ATRASO });
       const antes = await publicacoesAntesDosNumeros(page);
-      await expect(faixa(page)).toHaveAccessibleName('Sua patente: Patente indisponível. Ver conquistas');
+      await expect(faixa(page)).toHaveAccessibleName('Seu elo: Elo indisponível. Ver conquistas');
       await noLugar(page, antes);
       await faixa(page).click();
       await expect(page).toHaveURL(/\/aluno\/conquistas/);
@@ -685,7 +685,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
         expect(medida.rola).toBeLessThanOrEqual(medida.cabe);
       };
       for (const [tamanhoTexto, alturaDaFaixa] of [['PADRAO', 56], ['GRANDE', 70], ['EXTRA', 78]] as const) {
-        for (const [patente, texto] of [['com', 'Bronze II · 420 XP'], ['erro', 'Patente indisponível']] as const) {
+        for (const [patente, texto] of [['com', 'Bronze II · 420 XP'], ['erro', 'Elo indisponível']] as const) {
           test(`texto ${tamanhoTexto}, patente ${patente}: a faixa de ${alturaDaFaixa} px não cresce, nada corta e nada anda`, async ({ page }) => {
             await preparar(page, largura, altura, 'ESCURO', { tamanhoTexto }, ALUNO.id);
             const { errosDaPagina } = await abrirMuralDoAluno(page, { patente, atraso: ATRASO });
@@ -695,7 +695,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
             await expect(rotulo).toBeVisible();
             await dentroDaFaixa(page, rotulo);
             const rotuloAntes = await caixa(rotulo);
-            await expect(faixa(page)).toHaveAccessibleName(`Sua patente: ${texto}. Ver conquistas`);
+            await expect(faixa(page)).toHaveAccessibleName(`Seu elo: ${texto}. Ver conquistas`);
             await noLugar(page, antes);
             const textoDaFaixa = page.getByTestId('faixa-dos-numeros-texto');
             await expect(textoDaFaixa).toHaveText(texto);
@@ -720,7 +720,7 @@ test.describe('mural do aluno sem salto em 1920 px (coluna ao lado)', () => {
     await preparar(page, 1920, 1080, 'ESCURO', {}, ALUNO.id);
     const { errosDaPagina } = await abrirMuralDoAluno(page, { atraso: 3000 });
     const coluna = page.getByTestId('coluna-dos-numeros');
-    const esqueleto = page.getByLabel('Carregando sua patente');
+    const esqueleto = page.getByLabel('Carregando seu elo');
     const primeiro = page.getByTestId('coluna-das-publicacoes').getByText(/^Publicação fictícia \d/).first();
     await expect(esqueleto).toBeVisible();
     await expect(primeiro).toBeVisible();

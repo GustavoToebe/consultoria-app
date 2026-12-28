@@ -53,7 +53,7 @@ async function abrirDoTreinador(page: Page, largura: number, extra: RespostasApi
 }
 
 const assentar = async (page: Page) => {
-  await expect(page.getByRole('heading', { name: 'As patentes' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Os elos' })).toBeVisible();
   await esperarAssentar(page, CARTOES, 6);
 };
 
@@ -89,7 +89,7 @@ for (const largura of LARGURAS) {
     if (duas) {
       await conferirVaosEntreCartoes(page, 'css:[data-testid^="gamificacao-coluna-"] > [data-testid="cartao"]', 24);
     } else {
-      const titulos = ['O que o aluno vê', 'As patentes', 'Como se ganha XP', 'Semana cumprida e sequência', 'Emblemas', 'Ranking do mês'];
+      const titulos = ['O que o aluno vê', 'Os elos', 'Como se ganha XP', 'Semana cumprida e sequência', 'Emblemas', 'Ranking do mês'];
       const topos = [];
       for (const t of titulos) topos.push((await caixaParada(page.getByRole('heading', { name: t, exact: true })))!.y);
       expect(topos).toEqual([...topos].sort((a, b) => a - b));
@@ -199,7 +199,7 @@ test('treinador: o nome no detalhe abre a ficha; sem permissão de ver aluno fic
   await page.getByTestId('patente-FERRO').click();
   await expect(page.getByTestId('patente-FERRO')).toContainText('2 alunos');
   await expect(page.getByTestId('detalhe-FERRO')).toContainText(/Ferro III\s(· )?0 XP/);
-  await expect(page.getByRole('list', { name: 'Alunos nesta patente' })).toHaveCount(0);
+  await expect(page.getByRole('list', { name: 'Alunos neste elo' })).toHaveCount(0);
   await expect(page.getByTestId('detalhe-FERRO').getByRole('button')).toHaveCount(0);
 });
 
@@ -221,7 +221,7 @@ for (const [largura, tema, colunas] of [[360, 'ESCURO', 1], [390, 'CLARO', 1], [
     const api = await abrirDoTreinador(page, largura, COM_CHEIA, tema);
     await assentar(page);
     await page.getByTestId('patente-FERRO').click();
-    const lista = page.getByRole('list', { name: 'Alunos nesta patente' });
+    const lista = page.getByRole('list', { name: 'Alunos neste elo' });
     await expect(lista.getByRole('listitem')).toHaveCount(12);
     const cheia = (await caixaParada(lista))!;
     const linhas = await lista.getByRole('link').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: Math.round(r.left), l: Math.round(r.width), a: r.height }; }));
@@ -254,13 +254,13 @@ for (const [largura, tema, colunas] of [[360, 'ESCURO', 1], [390, 'CLARO', 1], [
     await ferroII.click();
     expect(await caixaParada(ferroII)).toMatchObject({ width: caixa.width, height: caixa.height });
     await expect(page.getByText('20 alunos', { exact: true })).toBeVisible();
-    await page.getByRole('navigation', { name: 'Paginação dos alunos da patente' }).getByRole('button', { name: 'Próxima' }).click();
+    await page.getByRole('navigation', { name: 'Paginação dos alunos do elo' }).getByRole('button', { name: 'Próxima' }).click();
     await expect(lista.getByRole('listitem')).toHaveCount(8);
     expect(Math.abs((await caixaParada(lista))!.height - cheia.height)).toBeLessThanOrEqual(1);
     await semRolagemLateral(page);
     // Uma página só não guarda altura nenhuma.
     await page.getByRole('button', { name: 'Ferro I · 160 XP · 12 alunos' }).click();
-    await expect(page.getByRole('navigation', { name: 'Paginação dos alunos da patente' })).toHaveCount(0);
+    await expect(page.getByRole('navigation', { name: 'Paginação dos alunos do elo' })).toHaveCount(0);
     expect(api.errosDaPagina).toEqual([]);
   });
 }
@@ -271,9 +271,9 @@ for (const largura of [390, 1280]) {
     await assentar(page);
     await page.getByTestId('patente-FERRO').click();
     const detalhe = page.getByTestId('detalhe-FERRO');
-    const lista = page.getByRole('list', { name: 'Alunos nesta patente' });
+    const lista = page.getByRole('list', { name: 'Alunos neste elo' });
     const linhas = lista.getByRole('link');
-    const paginas = page.getByRole('navigation', { name: 'Paginação dos alunos da patente' });
+    const paginas = page.getByRole('navigation', { name: 'Paginação dos alunos do elo' });
     const naPagina = (n: number) => (largura < 768 ? expect(paginas.getByText(`Página ${n} de`)).toBeVisible() : expect(paginas.locator('[aria-current="page"]')).toHaveText(String(n)));
     await expect(detalhe.getByText('É onde todo mundo começa.')).toBeVisible();
     await expect(detalhe.getByText('128 alunos', { exact: true })).toBeVisible();
@@ -306,7 +306,7 @@ for (const largura of [390, 1280]) {
 
     const busca = page.getByRole('textbox', { name: 'Buscar aluno pelo nome' });
     await busca.fill('ninguem');
-    await expect(detalhe.getByText('Nenhum aluno com esse nome nesta patente.')).toBeVisible();
+    await expect(detalhe.getByText('Nenhum aluno com esse nome neste elo.')).toBeVisible();
     await expect(lista).toHaveCount(0);
     await page.getByRole('button', { name: 'Limpar busca' }).click();
     await expect(busca).toHaveValue('');
@@ -360,14 +360,14 @@ for (const largura of [390, 1280]) {
     await expect(link).toHaveAttribute('href', '/treinador/alunos?meus=false&patente=BRONZE');
     await link.click();
 
-    await expect(page.getByRole('button', { name: 'Tirar filtro: Patente: Bronze' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Tirar filtro: Elo: Bronze' })).toBeVisible();
     await expect.poll(() => pedido()?.get('patente')).toBe('BRONZE');
     expect(pedido()?.get('meus')).toBe('false');
     await semRolagemLateral(page);
 
     await page.getByRole('button', { name: /^Filtros, / }).click();
     const painel = page.getByRole('dialog', { name: 'Filtros de alunos' });
-    const patentes = painel.getByRole('radiogroup', { name: 'Patente' });
+    const patentes = painel.getByRole('radiogroup', { name: 'Elo' });
     await expect(patentes.getByRole('radio', { name: 'Bronze', exact: true })).toBeChecked();
     await patentes.getByRole('radio', { name: 'Ouro', exact: true }).click();
     await painel.getByRole('button', { name: /^(Aplicar filtros|Mostrar)/ }).click();
@@ -375,7 +375,7 @@ for (const largura of [390, 1280]) {
     await expect(page).toHaveURL(/patente=OURO/);
     await capturar(page, `lista-por-patente-${largura}`);
 
-    await page.getByRole('button', { name: 'Tirar filtro: Patente: Ouro' }).click();
+    await page.getByRole('button', { name: 'Tirar filtro: Elo: Ouro' }).click();
     await expect.poll(() => pedido()?.get('patente')).toBeNull();
     await expect(page).not.toHaveURL(/patente=/);
     expect(api.errosDaPagina).toEqual([]);
@@ -388,17 +388,17 @@ for (const largura of [390, 1280]) {
     });
     await assentar(page);
     await page.getByTestId('patente-BRONZE').click();
-    await expect(page.getByRole('list', { name: 'Alunos nesta patente' }).getByRole('listitem')).toHaveCount(1);
+    await expect(page.getByRole('list', { name: 'Alunos neste elo' }).getByRole('listitem')).toHaveCount(1);
     await expect(page.getByRole('link', { name: 'Ver na lista de alunos' })).toHaveCount(0);
 
     await page.goto('/treinador/alunos?patente=BRONZE');
     await expect(page.getByRole('heading', { name: 'Alunos', exact: true })).toBeVisible();
     await expect.poll(() => api.pedidos.filter((p) => p.caminho === '/alunos').at(-1)?.busca.has('patente')).toBe(false);
-    await expect(page.getByRole('button', { name: /^Tirar filtro: Patente/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Tirar filtro: Elo/ })).toHaveCount(0);
     await page.getByRole('button', { name: /^Filtros/ }).click();
     const painel = page.getByRole('dialog', { name: 'Filtros de alunos' });
     await expect(painel).toBeVisible();
-    await expect(painel.getByText('Patente')).toHaveCount(0);
+    await expect(painel.getByText('Elo', { exact: true })).toHaveCount(0);
   });
 }
 
@@ -409,11 +409,11 @@ for (const [largura, tema] of [[390, 'ESCURO'], [1920, 'ESCURO']] as const) {
     const patentes = page.getByTestId('chave-patentes');
     const ranking = page.getByTestId('chave-ranking');
     const apagado = (cartao: 'patentes' | 'ranking') => page.getByTestId(`chave-${cartao}-exemplo`).evaluate((e) => Number(getComputedStyle(e).opacity) < 1);
-    await expect(patentes).toContainText('Patente no Início, emblemas e aviso a cada conquista.');
+    await expect(patentes).toContainText('Elo no Início, emblemas e aviso a cada conquista.');
     await expect(patentes.getByText('Bronze II', { exact: true })).toBeVisible();
     await expect(patentes.getByText('467 XP', { exact: true })).toBeVisible();
     await expect(patentes.getByText('Emblema', { exact: true })).toHaveCount(3);
-    await expect(ranking).toContainText('Só quem escolhe participar aparece.');
+    await expect(ranking).toContainText('A entrada é automática e o aluno pode sair.');
     await expect(ranking.getByText('Aluno B (você)', { exact: true })).toBeVisible();
     const alturas = async () => [(await caixaParada(patentes))!.height, (await caixaParada(ranking))!.height];
     const antes = await alturas();
@@ -421,14 +421,14 @@ for (const [largura, tema] of [[390, 'ESCURO'], [1920, 'ESCURO']] as const) {
     await page.getByRole('checkbox', { name: 'Ranking do mês' }).click();
     await expect.poll(() => apagado('ranking')).toBe(true);
     expect(await apagado('patentes')).toBe(false);
-    await page.getByRole('checkbox', { name: 'Patentes e emblemas' }).click();
+    await page.getByRole('checkbox', { name: 'Elos e emblemas' }).click();
     await expect.poll(() => apagado('patentes')).toBe(true);
     expect(await apagado('ranking')).toBe(true);
-    await expect(ranking.getByText('Ligue "Patentes e emblemas" para usar o ranking.')).toBeVisible();
+    await expect(ranking.getByText('Ligue "Elos e emblemas" para usar o ranking.')).toBeVisible();
     expect(await alturas()).toEqual(antes);
     await expect(page.getByRole('checkbox', { name: 'Ranking do mês' })).toBeDisabled();
     await expect(page.getByText('Desligou e religou? O que os alunos fizeram no período conta.')).toBeVisible();
-    for (const t of ['As patentes', 'Como se ganha XP', 'Semana cumprida e sequência', 'Emblemas', 'Ranking do mês']) {
+    for (const t of ['Os elos', 'Como se ganha XP', 'Semana cumprida e sequência', 'Emblemas', 'Ranking do mês']) {
       await expect(page.getByRole('heading', { name: t, exact: true })).toBeVisible();
     }
     await expect(page.getByText('Desligado', { exact: true })).toBeVisible();
@@ -454,7 +454,7 @@ test('treinador: a explicação falha sozinha, com as chaves funcionando, e tent
   await abrirDoTreinador(page, 1280, {
     'GET /consultoria/gamificacao/regras': (_p, route) => (falha ? json(route, erroApi(500, 'Falhou.').corpo, 500) : json(route, REGRAS)),
   });
-  await expect(page.getByRole('checkbox', { name: 'Patentes e emblemas' })).toBeEnabled();
+  await expect(page.getByRole('checkbox', { name: 'Elos e emblemas' })).toBeEnabled();
   // Os exemplos são fixos: aparecem mesmo sem as regras.
   await expect(page.getByTestId('chave-patentes').getByText('Bronze II', { exact: true })).toBeVisible();
   falha = false;
@@ -483,22 +483,25 @@ async function abrirDoAluno(page: Page, largura: number, resumo = RESUMO, tema =
 }
 
 for (const [largura, tema] of [[360, 'CLARO'], [390, 'ESCURO'], [430, 'AREIA'], [1280, 'CLARO'], [1920, 'ESCURO']] as const) {
-  test(`aluno, ${largura} px, ${tema}: "Como funciona" com a patente dele, sem secretos nem número de colega`, async ({ page }) => {
+  test(`aluno, ${largura} px, ${tema}: "Como funciona" com o elo dele e a contagem por elo, sem secretos nem nome de colega`, async ({ page }) => {
     const api = await abrirDoAluno(page, largura, RESUMO, tema);
     await page.getByRole('button', { name: 'Como funciona' }).click();
     const folha = page.getByRole('dialog', { name: 'Como funciona' });
     await expect(folha.getByText('Você está em Bronze III. Faltam 120 XP para Bronze II')).toBeVisible();
-    await expect(folha.getByTestId('patente-BRONZE')).toContainText('Sua patente');
-    await expect(folha.getByTestId('detalhe-BRONZE')).toContainText('Você está aqui');
-    for (const p of PATENTES) await expect(folha.getByTestId(`patente-${p.codigo}`)).toContainText(xp(p.divisoes[0].xp));
-    for (const t of ['As patentes', 'Como se ganha XP', 'Semana cumprida e sequência', 'Ranking do mês']) {
+    await expect(folha.getByTestId('patente-BRONZE')).toContainText('Você está aqui');
+    await expect(folha.getByTestId('detalhe-BRONZE')).toHaveCount(largura >= 1280 ? 1 : 0);
+    for (const p of REGRAS_DO_ALUNO.patentes) {
+      await expect(folha.getByTestId(`patente-${p.codigo}`)).toContainText(xp(p.divisoes[0].xp));
+      await expect(folha.getByTestId(`patente-${p.codigo}`)).toContainText(p.total === 1 ? '1 aluno' : `${p.total} alunos`);
+    }
+    for (const t of ['Os elos', 'Como se ganha XP', 'Semana cumprida e sequência', 'Ranking do mês']) {
       await expect(folha.getByRole('heading', { name: t, exact: true })).toBeVisible();
     }
     await expect(folha.getByTestId('xp-exemplo')).toContainText('= 75 XP na semana');
     await textosDentroDosBotoes(page);
     await semRolagemLateral(page);
     const texto = (await folha.textContent()) ?? '';
-    expect(texto).not.toMatch(/\d+ alunos?\b|participam? hoje|ganharam/);
+    expect(texto).not.toMatch(/participam? hoje|ganharam/);
     for (const e of EMBLEMAS_DAS_REGRAS.filter((x) => x.secreto)) expect(texto).not.toContain(e.comoGanha);
     await capturar(page, `aluno-${largura}`);
     await page.keyboard.press('Escape');
@@ -532,5 +535,55 @@ test('aluno: erro da API na explicação oferece tentar de novo', async ({ page 
   await page.route('**/api/aluno/gamificacao/regras', (route) => json(route, erroApi(500, 'Falhou.').corpo, 500), { times: 1 });
   await page.getByRole('button', { name: 'Como funciona' }).click();
   await page.getByRole('button', { name: 'Tentar de novo' }).click();
-  await expect(page.getByRole('heading', { name: 'As patentes' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Os elos' })).toBeVisible();
+});
+
+for (const [largura, tema] of [[360, 'CLARO'], [390, 'ESCURO'], [1280, 'CLARO'], [1920, 'ESCURO']] as const) {
+  test(`aluno, ${largura} px, ${tema}: "Elos" com a Lenda em cima, onde ele está, quanto falta e o elo grande`, async ({ page }) => {
+    const api = await abrirDoAluno(page, largura, RESUMO, tema);
+    await page.getByRole('button', { name: 'Ver elos' }).click();
+    const folha = page.getByRole('dialog', { name: 'Elos' });
+    const linha = (codigo: string) => folha.getByTestId(`patente-${codigo}`);
+    await expect(linha('BRONZE')).toHaveAccessibleName('Bronze, 250 XP, Você está aqui, 8 alunos');
+    await expect(linha('PRATA')).toHaveAccessibleName('Prata, 750 XP, Faltam 460 XP, 5 alunos');
+    await expect(linha('FERRO')).toHaveAccessibleName('Ferro, 0 XP, Você já passou por aqui, 12 alunos');
+    const topos = [];
+    for (const p of [...PATENTES].reverse()) topos.push((await caixaParada(linha(p.codigo)))!.y);
+    expect(topos).toEqual([...topos].sort((a, b) => a - b));
+    expect((await caixaParada(linha('LENDA')))!.height).toBeGreaterThanOrEqual(44);
+    await textosDentroDosBotoes(page);
+    await capturar(page, `elos-${largura}`);
+
+    const aoLado = largura >= 1280;
+    // Ao lado da lista o elo dele já vem aberto; no celular abre embaixo da linha, um por vez.
+    await expect(folha.getByTestId('detalhe-BRONZE')).toHaveCount(aoLado ? 1 : 0);
+    await linha('OURO').click();
+    await expect(linha('OURO')).toHaveAttribute(aoLado ? 'aria-pressed' : 'aria-expanded', 'true');
+    const ouro = folha.getByTestId('detalhe-OURO');
+    await expect(ouro.getByTestId('elo-grande')).toBeVisible();
+    await expect(ouro.getByRole('list', { name: 'Divisões' }).getByRole('listitem')).toHaveCount(3);
+    await expect(folha.locator('[data-testid^="detalhe-"]')).toHaveCount(1);
+    await semRolagemLateral(page);
+    await capturar(page, `elos-aberto-${largura}`);
+    await linha('OURO').click();
+    await expect(ouro).toHaveCount(aoLado ? 1 : 0);
+    await page.keyboard.press('Escape');
+    await expect(folha).toHaveCount(0);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+}
+
+test('aluno: "Elos" abre pelo ranking e pelo cartão do Início; com "Reduzir animações" o elo aparece pronto', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await abrirDoAluno(page, 390);
+  await page.getByRole('tab', { name: 'Ranking' }).click();
+  await page.getByRole('button', { name: 'Todos os elos. Ver' }).click();
+  const folha = page.getByRole('dialog', { name: 'Elos' });
+  await folha.getByTestId('patente-LENDA').click();
+  const grande = folha.getByTestId('elo-grande');
+  await expect(grande).toHaveCSS('opacity', '1');
+  await expect(folha.getByTestId('detalhe-LENDA').getByRole('list', { name: 'Divisões' })).toHaveCount(0);
+  await page.goto('/aluno');
+  await page.getByRole('button', { name: 'Ver elos' }).click();
+  await expect(page.getByRole('dialog', { name: 'Elos' }).getByTestId('patente-BRONZE')).toContainText('Você está aqui');
 });

@@ -36,7 +36,12 @@ const VISIVEL: PerfilDaComunidade = {
     diasTreinadosUltimos30: [20, 18, 15, 13, 11, 8, 6, 4, 2, 1, 0].map(diaAtras),
     ultimasConquistas: [{ tipo: 'SEMANA_COMPLETA', titulo: 'Semana completa', familia: 'PRESENCA', grau: 1, raridade: 'COMUM', data: diaAtras(3) }],
   },
-  recordes: [{ exercicio: 'Supino reto', carga: 60 }, { exercicio: 'Agachamento livre', carga: 100 }],
+  semanasSeguidas: 6, ranking: { periodo: 'MES', xp: 1240, posicao: 3 },
+  maisFortes: [{ exercicio: 'Supino reto', carga: 60 }, { exercicio: 'Leg press 45°', carga: 220 }, { exercicio: 'Agachamento livre', carga: 100 }],
+  recordes: [
+    { exercicio: 'Leg press 45°', carga: 220 }, { exercicio: 'Agachamento livre', carga: 100 }, { exercicio: 'Supino reto', carga: 60 },
+    { exercicio: 'Desenvolvimento com halteres sentado no banco inclinado', carga: 24 }, { exercicio: 'Rosca direta', carga: 20 },
+  ],
 };
 const RESERVADO: PerfilDaComunidade = { autorId: 'c2', nome: 'Colega Fictício 02', ehVoce: false, reservado: true };
 
@@ -135,7 +140,9 @@ for (const largura of [390, 1280]) {
         await page.keyboard.press('Enter');
         const folha = page.getByRole('dialog', { name: 'Perfil na Comunidade' });
         await expect(folha.getByText('Bronze II', { exact: true })).toBeVisible();
-        await expect(folha.getByText('42 treinos concluídos')).toBeVisible();
+        await expect(folha.getByTestId('elo-em-destaque')).toBeVisible();
+        await expect(folha.getByText('3º no ranking')).toBeVisible();
+        await expect(folha.getByRole('list', { name: 'Números do perfil' }).getByRole('listitem')).toHaveText(['1.240XP no mês', '6Semanas seguidas', '42Treinos']);
         await expect(folha.locator('img')).toHaveCount(1);
         await expect(folha.getByRole('heading', { name: 'Destaques' })).toBeVisible();
         await expect(folha.getByText('Treinou em 11 dias dos últimos 30', { exact: false })).toBeVisible();
@@ -145,9 +152,17 @@ for (const largura of [390, 1280]) {
         await expect(folha.getByText('Concluiu dez treinos.')).toBeVisible();
         await expect(folha.getByText('60 kg')).toBeVisible();
         await expect(folha.getByText('100 kg')).toBeVisible();
+        await expect(folha.getByText('Rosca direta')).toHaveCount(0);
         // Nunca o horário de uma conquista.
         await expect(folha.getByText(/\d{1,2}:\d{2}/)).toHaveCount(0);
-        await capturarFolha(page, `colegas-perfil-${nome}-${largura}`);
+        if (CAPTURAS) await page.screenshot({ path: `${CAPTURAS}/perfil-colega-${nome}-${largura}-dobra.png` });
+        await capturarFolha(page, `perfil-colega-${nome}-${largura}`);
+        await folha.getByRole('button', { name: 'Ver todos os recordes (5)' }).click();
+        await expect(folha.getByText('Rosca direta')).toBeVisible();
+        expect(await folha.evaluate((n) => n.scrollWidth <= n.clientWidth)).toBe(true);
+        await capturarFolha(page, `perfil-colega-todos-${nome}-${largura}`);
+        await folha.getByRole('button', { name: 'Ocultar os outros recordes' }).click();
+        await expect(folha.getByText('Rosca direta')).toHaveCount(0);
         // A foto vem uma vez só: a folha reaproveita, em memória, a que a linha da lista já pediu (`fotosEmMemoria`); os outros colegas não têm foto.
         expect(pedidosDe(api.pedidos, '/aluno/comunidade/perfis/')).toEqual(['/aluno/comunidade/perfis/c1/foto', '/aluno/comunidade/perfis/c1']);
         expect(api.naoTratadas).toEqual([]);
@@ -162,9 +177,11 @@ for (const largura of [390, 1280]) {
       await expect(folha.getByText('Este aluno reservou o perfil.')).toBeVisible();
       await expect(folha.getByText(/^(Bronze|Ferro) /)).toHaveCount(0);
       await expect(folha.getByRole('heading', { name: 'Insígnias' })).toHaveCount(0);
-      await expect(folha.getByRole('heading', { name: 'Recordes de carga' })).toHaveCount(0);
+      await expect(folha.getByRole('heading', { name: 'Mais fortes' })).toHaveCount(0);
       await expect(folha.locator('img')).toHaveCount(0);
-      await capturarFolha(page, `colegas-reservado-${largura}`);
+      await expect(folha.getByTestId('elo-em-destaque')).toHaveCount(0);
+      await expect(folha.getByRole('list', { name: 'Números do perfil' })).toHaveCount(0);
+      await capturarFolha(page, `perfil-colega-reservado-${largura}`);
       await page.keyboard.press('Escape');
 
       // Visível e sem foto: perfil inteiro com as iniciais, nenhum pedido de foto.
@@ -172,7 +189,9 @@ for (const largura of [390, 1280]) {
       await expect(folha.getByText('Ferro III', { exact: true })).toBeVisible();
       await expect(folha.locator('img')).toHaveCount(0);
       await expect(folha.getByText('Nenhum recorde de carga ainda.')).toBeVisible();
-      await capturarFolha(page, `colegas-sem-foto-${largura}`);
+      // Fora do ranking: sem XP nem posição.
+      await expect(folha.getByText(/XP|no ranking/)).toHaveCount(0);
+      await capturarFolha(page, `perfil-colega-novato-${largura}`);
       // Só a linha da Ana (que tem foto) pediu foto; reservado e sem foto, nenhuma.
       expect(pedidosDe(api.pedidos, '/aluno/comunidade/perfis/').filter((c) => c.endsWith('/foto'))).toEqual(['/aluno/comunidade/perfis/c1/foto']);
       expect(api.errosDaPagina).toEqual([]);
@@ -201,6 +220,17 @@ for (const largura of [390, 1280]) {
       resposta = 'ok';
       await folha.getByRole('button', { name: 'Tentar de novo' }).click();
       await expect(folha.getByText('Bronze II', { exact: true })).toBeVisible();
+      expect(api.errosDaPagina).toEqual([]);
+    });
+
+    test('o próprio perfil: elo no topo, atalho para editar e o mapa dos treinos; sem o cartão do elo repetido', async ({ page }) => {
+      const api = await abrirColegas(page, { perfil: (id, route) => json(route, { ...VISIVEL, autorId: id, ehVoce: true, temFoto: false, patente: { codigo: 'DIAMANTE', nome: 'Diamante', divisao: 3, inicio: 0, proximo: 1 } }) });
+      await page.getByRole('button', { name: 'Ver perfil de Colega Fictício 04' }).click();
+      const folha = page.getByRole('dialog', { name: 'Perfil na Comunidade' });
+      await expect(folha.getByText('Diamante III', { exact: true })).toHaveCount(1);
+      await expect(folha.getByText('Você', { exact: true })).toBeVisible();
+      await expect(folha.getByRole('button', { name: 'Editar meu perfil' })).toBeVisible();
+      await capturarFolha(page, `perfil-proprio-${largura}`);
       expect(api.errosDaPagina).toEqual([]);
     });
 

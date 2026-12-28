@@ -157,7 +157,7 @@ test('sem patente nova, a barra enche com o XP do treino e avisa quando falta po
   await preparar(page, 390, 'ESCURO');
   await concluirTreino(page, rotas(null, {}, { xp: 560, patente: BRONZE_II, seguinte: BRONZE_I }).respostas);
   await expect(page.getByText('Falta pouco: 20 XP para Bronze I')).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole('progressbar', { name: 'Progresso até a próxima patente' })).toHaveAttribute('aria-valuenow', '88');
+  await expect(page.getByRole('progressbar', { name: /^Progresso até/ })).toHaveAttribute('aria-valuenow', '88');
   await capturar(page, 'barra-390');
 });
 
@@ -176,7 +176,7 @@ test('quem não viu vê no Início, uma vez: Esc fecha e recarregar não repete'
   // O `history.go(-1)` da tela que fechou assenta antes do reload (senão ele aborta: net::ERR_ABORTED).
   await expect.poll(() => page.evaluate(() => (history.state as { folhaNivel?: number } | null)?.folhaNivel ?? 0)).toBe(0);
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Sua patente', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Seu elo', exact: true })).toBeVisible();
   await expect(tela(page)).toHaveCount(0);
   expect(api.errosDaPagina).toEqual([]);
 });
@@ -188,7 +188,7 @@ test('no Início, a divisão espera o cartão entrar na tela para ser pedida e a
   const { conta, respostas } = rotas(DIVISAO);
   const api = await noInicio(page, { ...(await sessaoDeAlunoComTreino(page, SESSOES_COM_DIAS)), ...(await sessao(page, ALUNO, { retornoHabilitado: true })), ...respostas });
   await page.goto('/aluno');
-  const cartao = page.getByRole('heading', { name: 'Sua patente', exact: true });
+  const cartao = page.getByRole('heading', { name: 'Seu elo', exact: true });
   await expect(cartao).toBeVisible();
   await expect(cartao).not.toBeInViewport();
   await page.waitForTimeout(1_000);
@@ -228,7 +228,7 @@ test('em Conquistas, tocar no símbolo passa a animação de novo e não grava n
   const { conta, respostas } = rotas(null);
   const api = await noInicio(page, respostas);
   await page.goto('/aluno/conquistas');
-  const simbolo = page.getByRole('button', { name: 'Ver a animação da patente Bronze II' });
+  const simbolo = page.getByRole('button', { name: 'Ver a animação do elo Bronze II' });
   await simbolo.click();
   await expect(page.getByRole('dialog', { name: /^Você chegou ao Bronze II\./ })).toBeVisible();
   await page.getByRole('button', { name: 'Continuar' }).click();
@@ -277,7 +277,7 @@ test('gamificação desligada: nada aparece', async ({ page }) => {
   await page.goto('/aluno');
   await expect(page.getByRole('heading', { name: 'Dias de treino' })).toBeVisible();
   await expect(tela(page)).toHaveCount(0);
-  await expect(page.getByText('Sua patente')).toHaveCount(0);
+  await expect(page.getByText('Seu elo')).toHaveCount(0);
 });
 
 for (const [caso, resposta] of [
@@ -292,7 +292,7 @@ for (const [caso, resposta] of [
     });
     await page.goto('/aluno');
     await expect.poll(() => pedidos, { timeout: 20_000 }).toBeGreaterThan(0);
-    await expect(page.getByRole('heading', { name: 'Sua patente', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Seu elo', exact: true })).toBeVisible();
     await page.waitForTimeout(500);
     await expect(tela(page)).toHaveCount(0);
   });

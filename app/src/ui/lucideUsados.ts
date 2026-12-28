@@ -147,6 +147,7 @@ export { default as Footprints } from 'lucide-react-native/icons/footprints';
 export { default as Funnel } from 'lucide-react-native/icons/funnel';
 export { default as GalleryHorizontalEnd } from 'lucide-react-native/icons/gallery-horizontal-end';
 export { default as Gauge } from 'lucide-react-native/icons/gauge';
+export { default as Gem } from 'lucide-react-native/icons/gem';
 export { default as Gift } from 'lucide-react-native/icons/gift';
 export { default as GlassWater } from 'lucide-react-native/icons/glass-water';
 export { default as Globe } from 'lucide-react-native/icons/globe';

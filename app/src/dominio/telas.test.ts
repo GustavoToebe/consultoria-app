@@ -1,7 +1,8 @@
 import { FUNCIONALIDADES } from './funcionalidadesDoPlano';
 import { pode } from './permissoes';
 import { MENU_DO_TREINADOR, posicaoNoMenu } from './gruposDoMenu';
-import { alternarFavorito, atalhosPadrao, buscarTelas, chaveDosFavoritos, favoritosVisiveis, legendaDaTela, lerFavoritos, nomeDaTela, semAcento, TELAS, telasDaOrigem, telasPermitidas, tituloDaPagina, voltarAutomatico } from './telas';
+import { buscarCartoes, CARTOES_DE_CONFIGURACAO } from './configuracoes';
+import { acharNaBusca, alternarFavorito, atalhosPadrao, buscarTelas, chaveDosFavoritos, favoritosVisiveis, legendaDaTela, lerFavoritos, nomeDaTela, semAcento, TELAS, telasDaOrigem, telasPermitidas, tituloDaPagina, voltarAutomatico } from './telas';
 
 const com = (codigos: string[]) => (codigo: string) => pode(codigos, codigo);
 const ADMIN = ['PAINEL_VER', 'ALUNO_LER', 'ALUNO_ALTERAR', 'ALUNO_SENSIVEL_LER', 'ATUALIZACAO_LER', 'BIBLIOTECA_LER', 'MODELO_LER', 'MODELO_ALTERAR', 'MARCA_ALTERAR', 'EQUIPE_LER', 'USUARIO_ALTERAR', 'AUDITORIA_LER'];
@@ -394,5 +395,17 @@ describe('busca com a trava "Só os próprios alunos"', () => {
       expect(comTrava).not.toContain(id);
     }
     expect(comTrava).toContain('alunos');
+  });
+});
+
+describe('elo na busca de telas e configurações', () => {
+  it('"elo" só casa como palavra; os nomes antigos acham o elo', () => {
+    expect(acharNaBusca('modelos pelo elogio', 'elo')).toBeNull();
+    expect(acharNaBusca('o seu elo', 'patente')).toEqual({ inicio: 6, tamanho: 3 });
+    expect(acharNaBusca('modelos', 'mode')).toEqual({ inicio: 0, tamanho: 4 });
+    for (const termo of ['elo', 'patente', 'rank', 'nível']) {
+      expect(buscarCartoes(termo, CARTOES_DE_CONFIGURACAO).map((c) => c.id)).toContain('gamificacao');
+    }
+    expect(buscarCartoes('elo', CARTOES_DE_CONFIGURACAO).map((c) => c.id)).toEqual(['gamificacao']);
   });
 });

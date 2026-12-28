@@ -7,8 +7,10 @@ import type { MeusDadosResponse } from '../../api/tipos';
 import { useFecharComAviso } from '../../comunidade/useFecharComAviso';
 import { CAMPOS_DO_ENDERECO, CPF_EM_USO, enderecoParaLeitura, MENSAGEM_CPF_EM_USO, mascaraCpf } from '../../dominio/cadastroDoAluno';
 import { cpfMascarado } from '../../dominio/contaDoAluno';
+import { dataParaTela } from '../../dominio/formatos';
 import {
-  AJUDA_REDES_NA_COMUNIDADE, ALUNO_ANONIMIZADO, corpoDoPut, cpfEditavel, CPF_SO_PELO_TREINADOR, ehConflitoDeEdicao, emailParaLeitura, errosDoForm, errosDoServidor, formDeMeusDados,
+  AJUDA_REDES_NA_COMUNIDADE, ALUNO_ANONIMIZADO, corpoDoPut, cpfEditavel, CPF_SO_PELO_TREINADOR, DATA_NASCIMENTO_SO_PELO_TREINADOR, dataNascimentoEditavel,
+  EFEITO_DA_DATA_DE_NASCIMENTO, ehConflitoDeEdicao, emailParaLeitura, errosDoForm, errosDoServidor, formDeMeusDados,
   houveMudanca, mensagemDeErroMeusDados, ROTULO_REDES_NA_COMUNIDADE, subtituloDasRedes, temErros, TEXTO_SO_LEITURA, type ErrosMeusDados,
   type FormMeusDados,
 } from '../../dominio/meusDados';
@@ -21,7 +23,7 @@ import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
 import { CampoDeTelefone } from '../../ui/CampoDeTelefone';
 import { CamposDeEndereco } from '../../ui/CamposDeEndereco';
-import { Interruptor } from '../../ui/Campos';
+import { CampoData, Interruptor } from '../../ui/Campos';
 import { Escolha } from '../../ui/Escolha';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro } from '../../ui/Estados';
@@ -37,11 +39,12 @@ const SEM_ERROS: ErrosMeusDados = { endereco: {} };
 const OPCOES_DO_SEXO = [{ valor: '', rotulo: 'Não informado' }, ...OPCOES_DE_SEXO];
 const NAO_INFORMADO = 'Não informado';
 /** Recusas em que o que está na tela já não vale: a edição volta à leitura com os dados do servidor e o aviso neutro. */
-const RECARREGAM = new Set([CPF_SO_PELO_TREINADOR, ALUNO_ANONIMIZADO]);
+const RECARREGAM = new Set([CPF_SO_PELO_TREINADOR, DATA_NASCIMENTO_SO_PELO_TREINADOR, ALUNO_ANONIMIZADO]);
 
 /**
  * Detalhe "Meus dados" da Conta (23/11; antes o cartão `CartaoMeusDados`): lê primeiro (nome e e-mail só leitura, com quem
- * muda) numa `ListaDeDados` (24/11) e, em "Editar", telefone, redes sociais, sexo, CPF (só se vazio) e endereço com a busca de CEP.
+ * muda) numa `ListaDeDados` (24/11) e, em "Editar", data de nascimento e CPF (só se vazios), telefone,
+ * redes sociais, sexo e endereço com a busca de CEP. A data diz o efeito dela antes de salvar e, salva, chama `aoSalvarNascimento`: a reserva do perfil pode ter mudado.
  * As redes (26/11) são uma seção própria depois do telefone, com a dica de privacidade no subtítulo ("Só a sua consultoria vê."
  * ou, com o interruptor "Mostrar minhas redes no meu perfil na Comunidade" ligado, V129, "A sua consultoria e os colegas da
  * Comunidade veem."): na edição, a peça `RedesSociais` (uma linha por rede adicionada, "Adicionar rede") e o interruptor, que
@@ -50,7 +53,7 @@ const RECARREGAM = new Set([CPF_SO_PELO_TREINADOR, ALUNO_ANONIMIZADO]);
  * Salvar); fechar com alteração pergunta "Sair sem salvar?". Só com internet; nada fica no aparelho. Versão velha (409)
  * recarrega e avisa sem cor de erro. Salvar outro sexo avisa o ciclo, que consulta de novo.
  */
-export function DetalheMeusDados({ dados, aoFechar }: { dados: Carga<MeusDadosResponse>; aoFechar: () => void }) {
+export function DetalheMeusDados({ dados, aoFechar, aoSalvarNascimento }: { dados: Carga<MeusDadosResponse>; aoFechar: () => void; aoSalvarNascimento: () => void }) {
   const { cores } = useTema();
   const { avisar } = useAviso();
   const [form, setForm] = useState<FormMeusDados | null>(null);
@@ -78,6 +81,7 @@ export function DetalheMeusDados({ dados, aoFechar }: { dados: Carga<MeusDadosRe
         dados.definir(novo);
         setForm(null);
         if (sexoDoCampo(novo.sexo) !== sexoAntes) avisarQueOSexoMudou();
+        if (novo.dataNascimento !== resp.dataNascimento) aoSalvarNascimento();
         avisar('Seus dados foram salvos.', 'sucesso');
       },
       (erro: unknown) => {
@@ -122,6 +126,7 @@ export function DetalheMeusDados({ dados, aoFechar }: { dados: Carga<MeusDadosRe
   const errosDasRedes =Object.fromEntries(REDES_SOCIAIS_DO_ALUNO.map((r) => [r, locais[r] ?? doServidor[r]]));
   const erroDoEndereco = Object.fromEntries(CAMPOS_DO_ENDERECO.map((c) => [c, locais.endereco[c] ?? doServidor.endereco[c]]));
   const cpf = resp?.cpf?.trim() ? resp.cpf : null;
+  const linhaDaData = <LinhaDeDado rotulo="Data de nascimento" valor={resp?.dataNascimento ? dataParaTela(resp.dataNascimento) : null} vazio={NAO_INFORMADO} numerico />;
   // Linha do CPF (leitura e edição sem CPF editável): mascarado, com "Mostrar CPF" na coluna de ações.
   const linhaDoCpf = (
     <LinhaDeDado rotulo="CPF" valor={cpf ? (verCpf ? cpf : cpfMascarado(cpf)) : null} vazio={NAO_INFORMADO} numerico
@@ -139,6 +144,14 @@ export function DetalheMeusDados({ dados, aoFechar }: { dados: Carga<MeusDadosRe
             <View style={[estilos.bloco, estilos.divisoria, { borderTopColor: cores.divisor }]}>
               {form ? (
                 <>
+                  {/* Primeiro: quem vem do ranking vê o campo e o efeito inteiro sem rolar. */}
+                  {dataNascimentoEditavel(resp) ? (
+                    <View style={estilos.campo}>
+                      <CampoData rotulo="Data de nascimento (opcional)" nome="Data de nascimento" regra="REGISTRO" valor={form.dataNascimento}
+                        aoMudar={(dataNascimento) => mudar({ dataNascimento })} erro={locais.dataNascimento ?? doServidor.dataNascimento} />
+                      <Texto variante="pequeno">{EFEITO_DA_DATA_DE_NASCIMENTO}</Texto>
+                    </View>
+                  ) : null}
                   {/* O e-mail é só leitura aqui (quem muda é o treinador): o telefone fica sozinho, na largura da folha. */}
                   <CampoDeTelefone rotulo="Telefone (opcional)" valor={form.telefone} aoMudar={(telefone) => mudar({ telefone })}
                     erro={locais.telefone ?? doServidor.telefone} autoComplete="tel-national" textContentType="telephoneNumber" />
@@ -154,9 +167,13 @@ export function DetalheMeusDados({ dados, aoFechar }: { dados: Carga<MeusDadosRe
                   {cpfEditavel(resp) ? (
                     <Campo rotulo="CPF (opcional)" valor={form.cpf} aoMudar={(t) => mudar({ cpf: mascaraCpf(t) })} erro={locais.cpf ?? doServidor.cpf}
                       keyboardType="number-pad" inputMode="numeric" maxLength={14} numerico ajuda="Depois de salvo, só o seu treinador pode mudar." />
-                  ) : (
+                  ) : null}
+                  {cpfEditavel(resp) && dataNascimentoEditavel(resp) ? null : (
                     <View style={estilos.campo}>
-                      <ListaDeDados>{linhaDoCpf}</ListaDeDados>
+                      <ListaDeDados>
+                        {dataNascimentoEditavel(resp) ? null : linhaDaData}
+                        {cpfEditavel(resp) ? null : linhaDoCpf}
+                      </ListaDeDados>
                       <Texto variante="pequeno">{TEXTO_SO_LEITURA}</Texto>
                     </View>
                   )}
@@ -165,6 +182,7 @@ export function DetalheMeusDados({ dados, aoFechar }: { dados: Carga<MeusDadosRe
               ) : (
                 <>
                   <ListaDeDados>
+                    {linhaDaData}
                     <LinhaDeDado rotulo="Telefone" valor={resp.telefone} numerico />
                   </ListaDeDados>
                   {/* Sem rede (ou só com link que não abre), a seção inteira some. */}
