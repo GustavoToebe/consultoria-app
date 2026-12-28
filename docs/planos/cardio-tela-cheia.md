@@ -22,12 +22,12 @@ fim que mostra o que ele fez.
 | T8 | Topo do Treino no celular | Mobilidade e cardio em duas linhas de um cartão só (`AtalhosDoTreino`); no computador, "Cardio" é botão do cabeçalho | Execução |
 
 ## Passos
-- [x] 1. Regras puras (`dominio/cardioDoAluno`, `semanaDoCardio`, `comemoracaoDoCardio`, `ajustarCampo`) com teste — commit/run: —
-- [x] 2. Tela cheia: durante, intervalado, "Como foi?", "Salvou" — commit/run: —
-- [x] 3. Casa, escolha com meta e "Já fiz"; bloco do treino, faixa, Início e Treino — commit/run: —
-- [x] 4. Testes, Ajuda, regras do módulo e novidade — commit/run: —
+- [x] 1. Regras puras (`dominio/cardioDoAluno`, `semanaDoCardio`, `comemoracaoDoCardio`, `ajustarCampo`) com teste — commit/run: e64d51e90, PR #579
+- [x] 2. Tela cheia: durante, intervalado, "Como foi?", "Salvou" — commit/run: e64d51e90, PR #579
+- [x] 3. Casa, escolha com meta e "Já fiz"; bloco do treino, faixa, Início e Treino — commit/run: e64d51e90, PR #579
+- [x] 4. Testes, Ajuda, regras do módulo e novidade — commit/run: e64d51e90, PR #579
 
-## Evidência (28/12, sobre `ea9289112`, ainda sem commit)
+## Evidência (28/12, sobre `ea9289112`, commit e64d51e90)
 - `typecheck` e ESLint dos arquivos mexidos: sem erro. Jest relacionado: 108 suítes, 3790 testes.
 - e2e do cardio, Início, Treino, exercício, Histórico, mobilidade e Ajuda: passaram, menos 2 casos de `cardio-imagem.spec.ts:112` em 1280,
   que esperam um navegador sem compartilhar arquivo (o Chromium do Windows tem): confirmar na CI.
