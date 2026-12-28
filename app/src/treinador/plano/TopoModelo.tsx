@@ -226,9 +226,9 @@ export function SobreOModeloDoEditor<C>({ editor, aberto, aoConcluir }: { editor
   const e = editor.estado;
   if (!e) return null;
   const vazio = !e.titulo.trim();
-  if (!aberto && !vazio) return null;
-  // A descrição antiga (até 400) só precisa caber no limite se for mudada.
+  // A descrição antiga (até 400) só precisa caber no limite se for mudada; longa demais, o cartão fica aberto com o erro.
   const longa = e.descricao !== e.salvo.descricao && e.descricao.trim().length > LIMITE_DESCRICAO_DO_MODELO;
+  if (!aberto && !vazio && !longa) return null;
   return (
     <SobreOModelo nome={e.titulo} descricao={e.descricao} maximoDaDescricao={LIMITE_DESCRICAO_DO_MODELO} focarNome={aberto}
       erroDoNome={vazio ? 'Informe o nome do modelo.' : null} erroDaDescricao={longa ? `Use até ${LIMITE_DESCRICAO_DO_MODELO} caracteres.` : null}

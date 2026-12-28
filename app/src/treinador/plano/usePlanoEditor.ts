@@ -206,7 +206,8 @@ export function usePlanoEditor<C>(
           setMensagemDeErro(null);
           setSalvoAs(new Date());
           setEstado((s) => (s ? depoisDeSalvar(s, d, enviada, enviado) : s));
-          if (atual.current) atual.current = { ...atual.current, salvoEm: enviada };
+          // O `tentar` encadeado roda antes do próximo render: precisa do salvo novo para comparar.
+          if (atual.current) atual.current = { ...atual.current, salvoEm: enviada, salvo: enviado };
           if (!modelo) guardarPlanoSalvo(tipo, { plano: d.plano, versoes: d.versoes, rascunho: enviado.conteudo });
           return true;
         },

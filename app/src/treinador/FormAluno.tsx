@@ -379,7 +379,7 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
           "Voltar ao início" da rolagem. Erro geral à esquerda; no celular em cima, com os botões em coluna. */}
       <View style={[estilos.barra, { borderTopColor: cores.divisor }]}>
         <RodapeDeAcoes empilhar={width < LARGURA_MENU_LATERAL}
-          status={erro && !cpfEmUso ? <MensagemErro texto={Object.keys(campos).length > 0 ? 'Corrija os campos marcados.' : erro instanceof ErroDepoisDosDados ? erro.message : textoDoErro(erro)} /> : null}>
+          status={erro && !cpfEmUso ? <MensagemErro texto={inicial && Object.keys(campos).length > 0 ? 'Corrija os campos marcados.' : erro instanceof ErroDepoisDosDados ? erro.message : textoDoErro(erro)} /> : null}>
           {aoCancelar ? <Botao rotulo="Cancelar" tipo="secundario" aoTocar={aoCancelar} /> : null}
           {botaoSalvar}
         </RodapeDeAcoes>

@@ -188,7 +188,7 @@ public class Aluno {
     @Column(name = "meta_do_peso")
     private br.com.treinos.api.consultoria.MetaDoPeso metaDoPeso;
 
-    /** Meta de peso em kg (V391); nulo = sem. Dado sensível, como a direção acima. */
+    /** Meta de peso em kg (V367); nulo = sem. Dado sensível, como a direção acima. */
     @Column(name = "meta_do_peso_kg")
     private java.math.BigDecimal metaDoPesoKg;
 
