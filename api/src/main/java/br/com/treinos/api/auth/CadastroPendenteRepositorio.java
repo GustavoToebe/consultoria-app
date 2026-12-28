@@ -52,6 +52,14 @@ public class CadastroPendenteRepositorio {
                 codigoHash, Timestamp.from(agora)).stream().findFirst();
     }
 
+    /**
+     * Uma criação de consultoria por vez, até o fim da transação de quem chama: sem isso duas com o mesmo nome escolhem o mesmo
+     * slug. A chave é única, e não por nome, porque "Ana" com sufixo colide com a consultoria "Ana 2".
+     */
+    public void travarSlugsDeConsultoria() {
+        jdbc.query("select pg_advisory_xact_lock(hashtextextended('consultoria-slug', 0))", rs -> null);
+    }
+
     public void apagar(UUID id) {
         jdbc.update("delete from cadastro_pendente where id = ?", id);
     }
