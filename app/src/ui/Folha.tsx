@@ -154,7 +154,7 @@ export function Folha({ visivel, titulo, subtitulo, iconeDoTitulo, aoFechar, aoF
  * camada de tela cheia em volta: o leitor de tela anunciava dois diálogos. O `ref` do `Modal` é essa camada; o papel
  * sai dela e volta a sair quando o react-native-web o repõe (ao empilhar outra folha por cima e tirá-la).
  */
-function semPapelNoModal(modal: Modal | null) {
+export function semPapelNoModal(modal: Modal | null) {
   if (Platform.OS !== 'web' || typeof MutationObserver === 'undefined' || !modal) return;
   const no = modal as unknown as HTMLElement;
   const limpar = () => {
