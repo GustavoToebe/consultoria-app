@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Verificação de segurança</title>
+  <!-- Aberta só pela janela de verificação do aplicativo Desktop (desktop/src-tauri/src/verificacao.rs). Cores de tema/tokens.ts. -->
+  <style>
+    :root { color-scheme: dark; --fundo: #070707; --texto: #F3F2EE; --suave: #A8A69F; --borda: #30302C; }
+    :root[data-tema="claro"] { color-scheme: light; --fundo: #FFFFFF; --texto: #15181D; --suave: #535B66; --borda: #CBD0D8; }
+    html, body { margin: 0; height: 100%; background: var(--fundo); color: var(--texto); font: 14px/1.5 system-ui, sans-serif; }
+    main { box-sizing: border-box; min-height: 100%; padding: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; text-align: center; }
+    h1 { margin: 0; font-size: 16px; }
+    p { margin: 0; color: var(--suave); }
+    #widget { width: 100%; max-width: 320px; min-height: 65px; }
+    button { font: inherit; color: var(--texto); background: transparent; border: 1px solid var(--borda); border-radius: 8px; padding: 8px 16px; min-height: 40px; cursor: pointer; }
+    button[hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Verificação de segurança</h1>
+    <p id="situacao" role="status">Carregando…</p>
+    <div id="widget"></div>
+    <button id="tentar" type="button" hidden>Tentar de novo</button>
+  </main>
+  <script src="/verificacao-desktop.js"></script>
+</body>
+</html>
