@@ -167,6 +167,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 | Frente | Arquivo | Onde | Situação | Atualizado |
 | --- | --- | --- | --- | --- |
+| Pasta: "Iniciar a pasta nova" ao copiar ou renovar (pedido do Saraiva, 28/12) | [pasta-iniciar-ao-copiar.md](pasta-iniciar-ao-copiar.md) | branch `pasta-iniciar-ao-copiar` (sem commit) | Falta rodar os e2e | 28/12/2026 |
 | Assistente de IA explicado: o que cada aba faz, o que enviar e o que acontece com o arquivo (pedido do Gustavo, 28/12) | [assistente-explicado-28-12.md](assistente-explicado-28-12.md) | branch `tela-assistente-explicada` | Em andamento | 28/12/2026 |
 | Atualização automática do Desktop: o treinador instala uma vez e as versões seguintes chegam pelo app (pedido do Gustavo, 28/12) | [overtraining-desktop-atualizacao.md](overtraining-desktop-atualizacao.md) | branch `desktop-tauri-23-12`, sem push | Em andamento | 28/12/2026 |
 | [Pendências antigas: defeitos, telas e melhorias](pendencias-antigas-27-12.md) | Ondas T1 a T7 | `defeitos-antigos` | Em andamento | 27/12/2026 |

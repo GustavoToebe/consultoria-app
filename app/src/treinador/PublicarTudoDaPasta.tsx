@@ -431,8 +431,8 @@ function LinhaDoPendente({ tipo, nome, antes, selo }: { tipo: string; nome: stri
   );
 }
 
-/** Um bloco por plano: nome legível, quantos problemas e a mensagem de cada um; "Abrir o plano" leva ao editor dele. */
-function ListaPorPlano({ grupos, tom, aoAbrir }: { grupos: ProblemasPorPlano[]; tom: 'perigo' | 'atencao'; aoAbrir: (tipo: TipoPlano, planoId: string) => void }) {
+/** Um bloco por plano: nome legível, quantos problemas e a mensagem de cada um; "Abrir o plano" (com `aoAbrir`) leva ao editor dele. */
+export function ListaPorPlano({ grupos, tom, aoAbrir }: { grupos: ProblemasPorPlano[]; tom: 'perigo' | 'atencao'; aoAbrir?: (tipo: TipoPlano, planoId: string) => void }) {
   const { cores } = useTema();
   const { pode } = useSessao();
   const avisos = tom === 'atencao';
@@ -450,7 +450,7 @@ function ListaPorPlano({ grupos, tom, aoAbrir }: { grupos: ProblemasPorPlano[]; 
               <Texto style={estilos.mensagem}>{p.mensagem}</Texto>
             </View>
           ))}
-          {g.tipo && g.planoId && pode(PERMISSOES_DO_PLANO[g.tipo].alterar) ? (
+          {aoAbrir && g.tipo && g.planoId && pode(PERMISSOES_DO_PLANO[g.tipo].alterar) ? (
             <LinhaDeAcoes>
               <Botao rotulo="Abrir o plano" rotuloAcessivel={`Abrir ${g.titulo}`} tipo="secundario" aoTocar={() => aoAbrir(g.tipo as TipoPlano, g.planoId as string)} />
             </LinhaDeAcoes>

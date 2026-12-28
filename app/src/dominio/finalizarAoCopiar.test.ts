@@ -1,4 +1,4 @@
-import { AJUDA_FINALIZAR_ORIGEM, avisoDaCopia, corpoDaCopia, FINALIZAR_ORIGEM_INICIAL, podeOferecerFinalizar, ROTULO_FINALIZAR_ORIGEM } from './finalizarAoCopiar';
+import { AJUDA_FINALIZAR_ORIGEM, ajudaDoFinalizar, corpoDaCopia, FINALIZAR_ORIGEM_INICIAL, podeOferecerFinalizar, ROTULO_FINALIZAR_ORIGEM } from './finalizarAoCopiar';
 
 const DADOS = { titulo: 'Plano 18', inicio: '2026-12-01', fim: '2026-12-15' };
 
@@ -23,9 +23,7 @@ it('o corpo leva finalizarOrigem explícito quando a opção foi oferecida e o o
   expect(concluida).not.toHaveProperty('finalizarOrigem');
 });
 
-it('os avisos dizem se a anterior foi finalizada e citam a mobilidade na cópia', () => {
-  expect(avisoDaCopia('renovar', true)).toBe('Pasta renovada e a anterior finalizada. Os planos vieram como rascunho.');
-  expect(avisoDaCopia('copiar', true)).toBe('Pasta copiada e a anterior finalizada. Os planos vieram como rascunho.');
-  expect(avisoDaCopia('renovar', false)).toBe('Pasta renovada. Os planos vieram como rascunho.');
-  expect(avisoDaCopia('copiar', false)).toBe('Pasta replicada com os treinos, dietas e mobilidades.');
+it('com a pasta nova iniciada, a linha de apoio não fala em publicar depois', () => {
+  expect(ajudaDoFinalizar(true, '1')).toBe('“1” passa a constar como concluída.');
+  expect(ajudaDoFinalizar(false, '1')).toBe(AJUDA_FINALIZAR_ORIGEM);
 });

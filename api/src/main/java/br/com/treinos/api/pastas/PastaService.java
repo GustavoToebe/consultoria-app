@@ -180,14 +180,25 @@ public class PastaService {
      * editado e não publicado); plano com título próprio mantém o título. Com
      * {@code finalizarOrigem}, conclui a origem depois da cópia, na mesma transação (falhou a cópia, nada é finalizado),
      * sem peso, e grava também {@code PASTA_FINALIZADA}; origem já concluída fica como está, sem erro.
+     * Com {@code iniciar}, publica a pasta nova pelo {@link #publicarTudo}, na mesma transação (qualquer recusa desfaz a
+     * cópia e a finalização); início depois de hoje (Brasília) vira o {@code liberarEm}. Pasta sem plano a publicar =
+     * 409 {@code PASTA_SEM_PLANOS}; sem o {@code *_PUBLICAR} de algum tipo presente = 403, antes de qualquer efeito.
      */
     @Transactional
     @br.com.treinos.api.auditoria.Auditar(acao="PASTA_REPLICADA",entidade="PASTA",resumo="Replicou uma pasta de plano.")
-    public PastaResumo replicar(UUID id, ReplicarPastaRequest r) {
+    public PastaResumo replicar(UUID id, ReplicarPastaRequest r, UUID usuarioId) {
         exigirPeriodo(r.inicio(), r.fim());
         PastaPlano origem = buscar(id);
         exigirAlunoParaGravar(origem.getAlunoId());
         exigirPermissoesDosPlanos(id);
+        boolean iniciar = Boolean.TRUE.equals(r.iniciar());
+        if (iniciar) {
+            List<Alvo> daOrigem = planosDaPasta(id);
+            if (daOrigem.isEmpty()) {
+                throw new ConflictException("Esta pasta não tem plano para publicar. Copie só como rascunho.", "PASTA_SEM_PLANOS");
+            }
+            exigirPermissaoDosAlvos(daOrigem, "PUBLICAR");
+        }
         PastaPlano nova = pastas.saveAndFlush(new PastaPlano(origem.getAlunoId(), r.titulo().trim(), r.inicio(), r.fim()));
         // A pasta copiada leva os itens de atualização da origem (D13).
         atualizacoes.copiarItens(id, nova);
@@ -212,7 +223,13 @@ public class PastaService {
             concluir(origem);
             auditoria.registrarEvento("PASTA_FINALIZADA", "PASTA", origem.getId(), "Finalizou uma pasta de plano.");
         }
-        return resumo(nova, null);
+        if (!iniciar) return resumo(nova, null);
+        // As versões são as das cópias de agora: a mesma transação as criou.
+        Map<UUID, Long> versoes = planosDaPasta(nova.getId()).stream()
+                .collect(java.util.stream.Collectors.toMap(a -> a.plano().getId(), a -> a.plano().getVersao()));
+        LocalDate liberarEm = r.inicio() != null && r.inicio().isAfter(FaixaDeData.hoje()) ? r.inicio() : null;
+        publicarTudo(nova.getId(), Boolean.TRUE.equals(r.confirmarAvisos()), versoes, usuarioId, liberarEm, r.avisarAluno());
+        return resumo(nova);
     }
 
     /** Dá a pasta como concluída agora (o "Finalizar" e o replicar com {@code finalizarOrigem}). */
