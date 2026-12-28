@@ -103,6 +103,7 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'GET /publico/configuracao': { corpo: { verificacaoHumana: false, siteKey: '', cadastroAberto: false } },
     'POST /auth/refresh': erroApi(401, 'Sessão expirada.'),
     // O app do aluno busca as séries já gravadas no servidor ao abrir; sem histórico nos testes.
+    'GET /aluno/cardios': { corpo: [] },
     'GET /aluno/execucoes': { corpo: [] },
     'GET /aluno/satisfacao/pendente': { corpo: { disponivel: false, conviteId: null, expiraEm: null, areas: [] } },
     // Idem para os itens de mobilidade já marcados no servidor.
@@ -162,6 +163,8 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     // Pendências de cobrança do Início (com Financeiro): nenhuma nos testes que não conferem isso.
     'GET /financeiro/pendencias-de-cobranca': { corpo: { itens: [], total: 0 } },
     'GET /alunos/{id}/trocas-de-exercicio': { corpo: { de: '2026-10-13', ate: '2026-10-19', trocas: [] } },
+    // Cartão Cardio da ficha: nenhum nos testes que não conferem isso (`cardio-treinador.spec.ts` troca).
+    'GET /alunos/{id}/cardios': { corpo: [] },
     // Aniversariantes do Início (com ALUNO_LER): ninguém nos testes que não conferem isso (o bloco diz que não há).
     'GET /alunos/aniversariantes': { corpo: [] },
     // Bloco Satisfação do Início (com SATISFACAO_LER): nenhuma resposta nos testes que não conferem isso.

@@ -12,7 +12,7 @@ import { ExercicioAluno } from './ExercicioAluno';
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
 jest.mock('../ui/Escolha', () => ({ Escolha: () => null }));
 // O `AlunoProvider` real lê o aparelho; aqui o exercício fica em kg.
-jest.mock('../offline/AlunoProvider', () => ({ useAparelhosDoAluno: () => ({ aparelhos: [], alterar: () => Promise.resolve(), resolverConflito: () => Promise.resolve() }), usePlacasDoExercicio: () => ({ emPlacas: false, pesoDaPlacaKg: null, definir: () => Promise.resolve({ ok: true }) }) }));
+jest.mock('../offline/AlunoProvider', () => ({ useAluno: () => ({ pacote: null, cardios: [], cardioEmAndamento: null }), useAparelhosDoAluno: () => ({ aparelhos: [], alterar: () => Promise.resolve(), resolverConflito: () => Promise.resolve() }), usePlacasDoExercicio: () => ({ emPlacas: false, pesoDaPlacaKg: null, definir: () => Promise.resolve({ ok: true }) }) }));
 jest.mock('../ui/useMovimentoReduzido', () => ({ useMovimentoReduzido: () => true }));
 jest.mock('../ui/vibrar', () => ({ vibrar: { leve: () => undefined, sucesso: () => undefined } }));
 jest.mock('../ui/ChipsDeFiltro', () => ({ ChipsDeUmaOpcao: () => null, ChipsMultiplos: () => null }));

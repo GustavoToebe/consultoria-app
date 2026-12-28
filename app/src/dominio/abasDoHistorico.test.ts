@@ -28,8 +28,8 @@ describe('ARRANJO_DA_ABA', () => {
     expect(new Set(nasAbas).size).toBe(nasAbas.length);
   });
 
-  it('Treinos tem os registros na principal e o progresso ao lado; Corpo em colunas; Atualizações na largura do contêiner', () => {
-    expect(ARRANJO_DA_ABA.treinos).toEqual({ principal: ['registros'], apoio: ['progresso'], rotuloDoApoio: 'Progresso por exercício', emColunas: false });
+  it('Treinos tem os registros na principal e o progresso com o cardio ao lado; Corpo em colunas; Atualizações na largura do contêiner', () => {
+    expect(ARRANJO_DA_ABA.treinos).toEqual({ principal: ['registros'], apoio: ['progresso', 'cardio'], rotuloDoApoio: 'Progresso por exercício e cardio', emColunas: false });
     expect(ARRANJO_DA_ABA.corpo.principal).toEqual(['peso', 'avaliacao', 'fotos']);
     expect(ARRANJO_DA_ABA.corpo.emColunas).toBe(true);
     expect(ARRANJO_DA_ABA.atualizacoes.emColunas).toBe(false);
