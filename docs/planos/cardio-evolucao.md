@@ -1,6 +1,6 @@
 # Cardio C2: evolução do cardio
 
-Situação: Em execução (C2-00 a C2-02 feitos, sem commit) · Onde: branch `cardio-evolucao` · Atualizado: 28/12/2026
+Situação: Em execução (C2-00 a C2-04 feitos, sem commit; falta a C2-05) · Onde: branch `cardio-evolucao` · Atualizado: 28/12/2026
 
 Depende de [C1](cardio-registro-e-imagem.md) mesclada (tabela `registro_cardio`, rotas e fila) e da frente de ranking/elos (mexe em
 `gamificacao/**` e nos textos). Base lida: `origin/main` em `13e0a7778`; conferir de novo ao começar.
@@ -67,12 +67,16 @@ As telas (C2-03 e C2-04) seguem o "Aceite comum das telas" da [C1](cardio-regist
   outra consultoria, sem campos sensíveis — feito em 28/12, sem commit
 
 ### Onda 2
-- [ ] C2-03. Aluno (`executor-front`). Escrita: `aluno/cardio/*` (evolução, novo), `app/aluno/historico.tsx`, emblemas
+- [x] C2-03. Aluno (`executor-front`). Escrita: `aluno/cardio/*` (evolução, novo), `app/aluno/historico.tsx`, emblemas
   (`api/gamificacaoTipos.ts`, `dominio/{gamificacao,explicacaoDaGamificacao}.ts`, `ui/Emblema.tsx`, `aluno/conquistas/*`,
-  `treinador/gamificacao/{CartaoDosEmblemas,OQueOAlunoVe}.tsx`), `e2e/cardio-evolucao.spec.ts` — commit/run: —
-- [ ] C2-04. Treinador (`executor-front`). Escrita: `treinador/CartaoCardio.tsx`,
+  `treinador/gamificacao/{CartaoDosEmblemas,OQueOAlunoVe}.tsx`), `e2e/cardio-evolucao.spec.ts` — feito em 28/12, sem commit
+  (`aluno/cardio/{EvolucaoDoCardio,CartaoEvolucaoDoCardio}.tsx`; cartão na aba Treinos, sem mudar as abas). `aluno/conquistas/*`,
+  `explicacaoDaGamificacao.ts` e `OQueOAlunoVe.tsx` não precisaram mudar. Contagem 54 → 57 também na Ajuda e no
+  `ajuda-do-assistente.json`
+- [x] C2-04. Treinador (`executor-front`). Escrita: `treinador/CartaoCardio.tsx`,
   `treinador/treinoConcluido/{FolhaTreinoConcluido.tsx,useRegistroDoTreino.ts}`, `e2e/cardio-treinador.spec.ts`. Depende de C2-03
-  só se compartilhar o gráfico (então em sequência) — commit/run: —
+  só se compartilhar o gráfico (então em sequência) — feito em 28/12, sem commit ("Ver evolução" em
+  `treinador/FolhaDaEvolucaoDoCardio.tsx`). O modal da lista do Início (`ModalDoTreinoConcluido`) continua com "Cardio · feito"
 
 ### Onda 3
 - [ ] C2-05. Ajuda e regras (`executor-rapido`): `ajuda/conteudo.ts` (PR), `ajuda-do-assistente.json` (PR), textos da gamificação

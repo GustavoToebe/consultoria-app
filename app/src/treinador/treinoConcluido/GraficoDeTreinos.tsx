@@ -21,7 +21,7 @@ const LARGURA_DA_DICA = 200;
  */
 export function GraficoDeTreinos({ pontos, letras, marcas, unidade, descricao, rotuloDaData, dica }: {
   pontos: readonly PontoPorTreino[];
-  /** `letrasDasDivisoes` de todas as sessões do cartão, para a letra ser a mesma nos dois gráficos e na legenda. */
+  /** Vazio: barras neutras, sem letra. `letrasDasDivisoes` de todas as sessões do cartão, para a letra ser a mesma nos dois gráficos e na legenda. */
   letras: ReadonlyMap<string, string>;
   /** Do zero ao topo. */
   marcas: readonly number[];
@@ -84,7 +84,7 @@ export function GraficoDeTreinos({ pontos, letras, marcas, unidade, descricao, r
               {marcas.map((m) => (
                 <G key={m}>
                   <Line x1={margem.esq} x2={largura - margem.dir} y1={y(m)} y2={y(m)} stroke={cores.borda} strokeWidth={1} />
-                  <SvgTexto x={margem.esq - 6} y={y(m) + 4} fontSize={fonte} fill={cores.textoSuave} textAnchor="end">{unidade ? `${m} ${unidade}` : m}</SvgTexto>
+                  <SvgTexto x={margem.esq - 6} y={y(m) + 4} fontSize={fonte} fill={cores.textoSuave} textAnchor="end">{`${String(m).replace('.', ',')}${unidade ? ` ${unidade}` : ''}`}</SvgTexto>
                 </G>
               ))}
               {pontos.map((p, i) => {

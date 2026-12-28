@@ -104,7 +104,7 @@ const LINHA_B_POR_CIMA = 2;
 export function GraficoLinha({
   pontos, unidade, descricao, semUltimo, faixas, escala, cor, larguraInicial = 0,
   segmentos = 'suaves', semArea, serieB, rotuloA, textoDaDica, faladoDaDica, corDoPonto, legendaDaEscala, destacarUltimo, deslocamentoDoPonto,
-  estiloDaSerieB = 'tracejada', legendaNoTopo, aoLadoDaLegenda, rotuloDoPonto, linhasNaData, preencher,
+  estiloDaSerieB = 'tracejada', legendaNoTopo, aoLadoDaLegenda, rotuloDoPonto, linhasNaData, preencher, formatarValor,
 }: {
   pontos: PontoGrafico[]; unidade: string; descricao: string; semUltimo?: boolean; faixas?: FaixaDoGrafico[];
   /** Cor da série (curva, área e pontos), com contraste de 3:1 sobre a superfície do cartão. Sem ela, a cor do texto. */
@@ -159,6 +159,8 @@ export function GraficoLinha({
    * nem `rotuloDoPonto` (caminho de SVG não aceita %).
    */
   preencher?: boolean;
+  /** O valor escrito ("5:30" do ritmo) no lugar do número com vírgula; no eixo vai sem a `unidade`, que fica no título de quem chama. */
+  formatarValor?: (valor: number) => string;
 }) {
   const { cores, fatorTexto } = useTema();
   const linha = cor ?? cores.texto;
@@ -213,7 +215,7 @@ export function GraficoLinha({
   const curvaB = tracar(pontosB.map((p, i) => ({ x: xDe('B', i), y: y(p.valor) })));
   const bandas = faixasSobrePontos(pontos, faixas ?? []);
   const meio = pontos.length <= 1 ? 12 : Math.abs(x(1) - x(0)) / 2;
-  const formato = (v: number) => String(Math.round(v * 10) / 10).replace('.', ',');
+  const formato = formatarValor ?? ((v: number) => String(Math.round(v * 10) / 10).replace('.', ','));
   const rotuloDaSerie = (s: QualSerie) => (pontosB.length === 0 ? undefined : s === 'A' ? rotuloA : serieB?.rotulo);
 
   const doisTempos = pontos.length > 1 && pontos.every((p) => p.data) ? [pontos[0].data as string, pontos[pontos.length - 1].data as string].map((d) => Date.parse(d)) : null;
@@ -371,7 +373,7 @@ export function GraficoLinha({
               ))}
               {marcas.map((m) => (
                 <SvgTexto key={`t${m}`} x={MARGEM.esq - 6} y={preencher ? v(y(m)) : y(m) + 4} dy={preencher ? 4 : undefined} fontSize={fonte} fill={cores.textoSuave} textAnchor="end">
-                  {formato(m)} {unidade}
+                  {formato(m)} {formatarValor ? '' : unidade}
                 </SvgTexto>
               ))}
               {semArea ? null : (

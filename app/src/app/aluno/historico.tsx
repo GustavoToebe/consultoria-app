@@ -1,5 +1,6 @@
 import { HistoricoAtualizacoes } from '../../aluno/atualizacao/HistoricoAtualizacoes';
 import { CartaoDosCardios } from '../../aluno/cardio/CartaoDosCardios';
+import { CartaoEvolucaoDoCardio } from '../../aluno/cardio/CartaoEvolucaoDoCardio';
 import { nomeDaSerieNoHistorico } from '../../aluno/serieDoAluno';
 import { useContatoDoPdf } from '../../aluno/useContatoDoPdf';
 import { caminhoDaSessao } from '../../aluno/useSessaoDoDia';
@@ -232,6 +233,7 @@ export default function HistoricoAluno() {
     ainda,
     registros: cartaoDeRegistros,
     cardio: <CartaoDosCardios />,
+    evolucaoDoCardio: <CartaoEvolucaoDoCardio />,
     progresso: <CartaoProgresso />,
     peso: <CartaoPeso />,
     avaliacao: <CartaoAvaliacaoFisica online={online} />,

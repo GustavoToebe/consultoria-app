@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { cardiosParaTreinador } from '../api/rotas';
 import type { CardioDoTreinador } from '../api/tipos';
 import { hojeEmBrasilia } from '../dominio/agendaPresencial';
+import { textoPedidoXFeito } from '../dominio/evolucaoDoCardio';
 import { gruposDoCardio, linhaDoCardio } from '../dominio/fichaDoAluno';
 import { somarDias } from '../dominio/formatos';
 import { SEM_PERMISSAO_PARA_O_TEXTO } from '../dominio/treinoConcluidoNaFicha';
@@ -17,6 +18,7 @@ import { textoDoErro } from '../ui/erros';
 import { LinhaDaLista, ListaDeLinhas } from '../ui/LinhaDaLista';
 import { Texto } from '../ui/Texto';
 import { useCarregarDaFicha } from './cacheDaFicha';
+import { FolhaDaEvolucaoDoCardio } from './FolhaDaEvolucaoDoCardio';
 
 /** Dias para trás na lista (hoje incluído), como os Treinos concluídos. */
 const DIAS = 14;
@@ -31,15 +33,17 @@ export function consultaDoCardio(alunoId: string) {
 
 /**
  * O cardio que o aluno registrou nos últimos 14 dias (`docs/planos/cardio-registro-e-imagem.md`), separado em "Do plano" e
- * "Por conta própria". Só leitura. O cardio só com ✓, sem tempo, não está aqui: segue nos registros do treino. Sem
+ * "Por conta própria", com o pedido e o feito nos do plano. "Ver evolução" abre o histórico inteiro. Só leitura. O cardio só com ✓, sem tempo, não está aqui: segue nos registros do treino. Sem
  * `ALUNO_SENSIVEL_LER` o esforço vem nulo e o cartão diz por quê. Quem renderiza confere `REGISTRO_LER`.
  */
 export function CartaoCardio({ alunoId, esticar }: { alunoId: string; esticar?: boolean }) {
   const { hoje, chave, buscar } = consultaDoCardio(alunoId);
   const { dados, erro, recarregar } = useCarregarDaFicha(chave, buscar);
+  const [evolucao, setEvolucao] = useState(false);
   const vazio = dados?.length === 0;
   return (
-    <Cartao titulo="Cardio" descricao={vazio ? undefined : `Últimos ${DIAS} dias.`} style={esticar ? estilos.esticar : undefined} preencher={esticar}>
+    <Cartao titulo="Cardio" descricao={vazio ? undefined : `Últimos ${DIAS} dias.`} style={esticar ? estilos.esticar : undefined} preencher={esticar}
+      acoes={dados ? <Botao tipo="secundario" tamanho="pequeno" rotulo="Ver evolução" rotuloAcessivel="Ver evolução do cardio" aoTocar={() => setEvolucao(true)} /> : undefined}>
       {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} /> : null}
       {dados === undefined && !erro ? <Esqueleto cartoes={1} /> : null}
       {dados?.length ? (
@@ -51,6 +55,7 @@ export function CartaoCardio({ alunoId, esticar }: { alunoId: string; esticar?: 
       {vazio ? (
         <View style={esticar ? estilos.noMeio : undefined}><Vazio Icone={HeartPulse} texto={`Nenhum cardio com tempo registrado nos últimos ${DIAS} dias.`} /></View>
       ) : null}
+      <FolhaDaEvolucaoDoCardio alunoId={alunoId} hoje={hoje} visivel={evolucao} aoFechar={() => setEvolucao(false)} />
     </Cartao>
   );
 }
@@ -64,7 +69,7 @@ function GrupoDoCardio({ titulo, cardios, hoje }: { titulo: string; cardios: rea
       <ListaDeLinhas>
         {(todos ? cardios : cardios.slice(0, LINHAS)).map((c) => {
           const { titulo: nome, metadados, esforco } = linhaDoCardio(c, hoje);
-          return <LinhaDaLista key={c.id} titulo={nome} metadados={metadados} selos={esforco ? [{ texto: esforco, tipo: 'neutro', Icone: Gauge, pilula: true }] : undefined} />;
+          return <LinhaDaLista key={c.id} titulo={nome} metadados={metadados} descricao={textoPedidoXFeito(c.pedido, c) ?? undefined} selos={esforco ? [{ texto: esforco, tipo: 'neutro', Icone: Gauge, pilula: true }] : undefined} />;
         })}
       </ListaDeLinhas>
       {cardios.length > LINHAS ? (
