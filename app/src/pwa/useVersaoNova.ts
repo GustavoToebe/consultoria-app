@@ -76,12 +76,18 @@ export function useVersaoNova(rota: string): { situacao: SituacaoDaVersao; versa
  * (só os `overtraining-*`; os dados do aluno no aparelho não estão neles), busca o HTML desta rota ignorando o cache do
  * navegador (navegador embutido que não revalida o `no-cache` recarregava a versão antiga) e recarrega. Anota a versão
  * na aba: se mesmo assim a antiga voltar, o aviso não insiste (`situacaoDaVersao`).
+ * `jaBuscado` (troca automática): o HTML e os pacotes novos já vieram, então só recarrega, sem tirar o Service Worker nem
+ * os caches (a navegação já é pela rede primeiro): se a rede cair agora, ou em outra aba, o app continua abrindo.
  */
-export async function recarregarNaVersaoNova(versao: string | null): Promise<void> {
+export async function recarregarNaVersaoNova(versao: string | null, { jaBuscado = false } = {}): Promise<void> {
   try {
     if (versao && typeof sessionStorage !== 'undefined') sessionStorage.setItem(CHAVE_DA_TENTATIVA, versao);
   } catch {
     // Aba privada sem armazenamento: só não lembra a tentativa.
+  }
+  if (jaBuscado) {
+    window.location.reload();
+    return;
   }
   try {
     const registros = (await navigator.serviceWorker?.getRegistrations?.()) ?? [];

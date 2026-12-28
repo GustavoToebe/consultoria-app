@@ -5,6 +5,8 @@ import { sessao, simularApi, TREINADOR } from './api-falsa';
 /**
  * Aviso de versão nova da web (D20/D21, 14/12): o export grava a versão em `/version.json` e na meta
  * `overtraining-version`; o app compara as duas ao abrir, ao trocar de tela, ao voltar o foco e a cada 5 minutos.
+ * Desde 28/12 a troca é automática (`troca-automatica-28-12.spec.ts`) e a barra só aparece depois de 30 minutos sem poder
+ * trocar. Aqui o HTML não muda (só o `/version.json`), então a troca automática nunca acontece e a barra é o que se confere.
  * Aqui o `/version.json` é trocado por `page.route` para simular um deploy novo. Só dados fictícios.
  */
 const OUTRA_VERSAO = 'ffffffffffff';
@@ -14,6 +16,12 @@ const ROTAS = {
   'GET /alunos': { corpo: { itens: [], total: 0 } },
 };
 const barra = (page: Page) => page.getByTestId('barra-atualizacao-pwa');
+
+/** Meia hora sem a troca ser possível: a barra aparece. */
+const passarMeiaHora = async (page: Page) => {
+  await page.waitForTimeout(500);
+  await page.clock.fastForward('31:00');
+};
 
 /** `versao`: a publicada; nula = a mesma embutida na página (nada de novo). */
 async function publicar(page: Page, versao: string | null, status = 200) {
@@ -43,6 +51,7 @@ for (const largura of [390, 1280]) {
 
   test(`deploy novo: aviso, "Depois" até a próxima tela e "Atualizar" pela guarda de saída (${largura}px)`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
+    await page.clock.install();
     const { errosDaPagina } = await simularApi(page, { ...(await sessao(page, TREINADOR)), ...ROTAS });
     await publicar(page, null);
     await page.goto('/treinador/alunos/novo');
@@ -52,6 +61,8 @@ for (const largura of [390, 1280]) {
     // O deploy sai com a aba aberta: a volta do foco confere de novo.
     await publicar(page, OUTRA_VERSAO);
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(barra(page)).toHaveCount(0);
+    await passarMeiaHora(page);
     await expect(barra(page)).toBeVisible();
     await expect(barra(page)).toContainText('Nova versão do Overtraining disponível');
     await expect(barra(page).getByRole('button', { name: 'Ver o que mudou' })).toHaveCount(0);
@@ -63,6 +74,8 @@ for (const largura of [390, 1280]) {
 
     // Com alteração não salva, "Atualizar" pergunta antes; "Continuar editando" não perde nada.
     await page.goto('/treinador/alunos/novo');
+    await expect(page.getByRole('heading', { name: 'Novo aluno', level: 1 })).toBeVisible();
+    await passarMeiaHora(page);
     await expect(barra(page)).toBeVisible();
     const nome = page.getByLabel('Nome', { exact: true });
     await nome.fill('Aluno Fictício da Versão');
@@ -92,8 +105,11 @@ for (const largura of [390, 1280]) {
     // Hotfix de 15/12: o navegador recarregava a página antiga e o aviso voltava em seguida, sem fim.
     await page.setViewportSize({ width: largura, height: 900 });
     const { errosDaPagina } = await simularApi(page, { ...(await sessao(page, TREINADOR)), ...ROTAS });
+    await page.clock.install();
     await publicar(page, OUTRA_VERSAO);
     await page.goto('/treinador/alunos/novo');
+    await expect(page.getByRole('heading', { name: 'Novo aluno', level: 1 })).toBeVisible();
+    await passarMeiaHora(page);
     await expect(barra(page)).toBeVisible();
     const recarregou = page.waitForEvent('load');
     await barra(page).getByRole('button', { name: 'Atualizar para a versão nova' }).click();
@@ -106,6 +122,7 @@ for (const largura of [390, 1280]) {
     // Um deploy mais novo que esse volta a avisar.
     await publicar(page, 'eeeeeeeeeeee');
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await passarMeiaHora(page);
     await expect(barra(page)).toBeVisible();
     expect(errosDaPagina).toEqual([]);
   });

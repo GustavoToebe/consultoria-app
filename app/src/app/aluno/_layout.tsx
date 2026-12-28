@@ -36,6 +36,7 @@ import { situacaoDaTrava } from '../../dominio/travaDoContrato';
 import { SincronizarPush } from '../../aluno/push/SincronizarPush';
 import { TreinoDeOutroDia } from '../../aluno/barra/TreinoDeOutroDia';
 import { BarraDoTreinoEmAndamento } from '../../aluno/barra/BarraDoTreinoEmAndamento';
+import { SinalDeOcupado } from '../../aluno/barra/SinalDeOcupado';
 import { SinalDoTreinoAoVivo } from '../../aluno/barra/SinalDoTreinoAoVivo';
 import { ehTelaDaExecucao, ProvedorDoTreinoEmAndamento } from '../../aluno/barra/TreinoEmAndamento';
 import { ProvedorDoTreinoForaDoApp } from '../../aluno/treinoForaDoApp/ProvedorDoTreinoForaDoApp';
@@ -189,6 +190,8 @@ function MenuAluno() {
       <ProvedorDoTreinoForaDoApp />
       {/* Presença do "Treinando agora" do treinador; sem tela. */}
       <SinalDoTreinoAoVivo />
+      {/* Treino, descanso e cardio em andamento seguram a troca de versão da web; sem tela. */}
+      <SinalDeOcupado />
       <ProvedorDoSino valor={sino} historico="/aluno/notificacoes">
       <ProvedorDaBarraAoRolar ativo={!lateral && !ehTelaDoExercicio(caminho)} fixa={descansoCorrendo}>
         <Navegacao

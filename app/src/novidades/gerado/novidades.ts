@@ -62,6 +62,23 @@ export const NOVIDADES: readonly Novidade[] = [
     ]
   },
   {
+    "id": "nov-2026-12-web-atualiza-sozinha",
+    "data": "2026-12-28",
+    "titulo": "No navegador, o app passa a se atualizar sozinho",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Quando sai uma versão nova, o app no navegador (ou instalado pela tela inicial) troca sozinho num momento em que nada se perde: sem treino em andamento, edição por salvar ou envio em curso. Você e seus alunos continuam logados.",
+    "corpo": "",
+    "prs": []
+  },
+  {
     "id": "nov-2026-12-campeonatos",
     "data": "2026-12-24",
     "titulo": "Os Desafios viraram Campeonatos, com marca validada por vídeo",

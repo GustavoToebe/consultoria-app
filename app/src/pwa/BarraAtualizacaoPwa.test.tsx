@@ -6,6 +6,9 @@ import { criarGuarda, type Guarda } from '../ui/guarda';
 import { BarraAtualizacaoPwa } from './BarraAtualizacaoPwa';
 
 let mockRota = '/treinador';
+// A troca automática tem o próprio teste (e2e `troca-automatica-28-12`); aqui só o que ela diz à barra.
+let mockTroca = { liberarBarra: true, treinando: false };
+jest.mock('./useTrocaAutomatica', () => ({ useTrocaAutomatica: () => mockTroca }));
 jest.mock('expo-router', () => ({ usePathname: () => mockRota }));
 let mockGuarda: Guarda;
 jest.mock('../ui/GuardaDeSaida', () => ({ guardaAtiva: () => mockGuarda }));
@@ -36,6 +39,7 @@ beforeAll(() => {
 beforeEach(() => {
   jest.clearAllMocks();
   mockRota = '/treinador';
+  mockTroca = { liberarBarra: true, treinando: false };
   corpo = { versao: NOVA, versaoMinima: null };
   mockGuarda = criarGuarda(() => undefined);
   const g = globalThis as Record<string, unknown>;
@@ -139,17 +143,16 @@ describe('BarraAtualizacaoPwa (versão nova pelo /version.json)', () => {
     expect(JSON.stringify((await montar()).toJSON())).toContain('Nova versão do Overtraining disponível');
   });
 
-  it('no treino do aluno não aparece (nem a janela obrigatória); fora dele, sim', async () => {
-    for (const rota of ['/aluno/treino', '/aluno/sessao/abc', '/aluno/sessao/abc/ex1']) {
-      mockRota = rota;
-      corpo = { versao: NOVA, versaoMinima: null };
-      expect((await montar()).toJSON()).toBeNull();
-      corpo = { versao: NOVA, versaoMinima: 'cccccccccccc' };
-      expect((await montar()).toJSON()).toBeNull();
-    }
-    mockRota = '/aluno';
-    corpo = { versao: NOVA, versaoMinima: null };
-    expect(JSON.stringify((await montar()).toJSON())).toContain('Nova versão do Overtraining disponível');
+  it('enquanto a troca automática pode resolver sozinha, não há barra', async () => {
+    mockTroca = { liberarBarra: false, treinando: false };
+    expect((await montar()).toJSON()).toBeNull();
+  });
+
+  it('com treino, descanso ou cardio em andamento não aparece (nem a janela obrigatória)', async () => {
+    mockTroca = { liberarBarra: true, treinando: true };
+    expect((await montar()).toJSON()).toBeNull();
+    corpo = { versao: NOVA, versaoMinima: 'cccccccccccc' };
+    expect((await montar()).toJSON()).toBeNull();
   });
 
   it('versaoMinima que exclui a versão em uso vira a janela obrigatória, sem "Depois"', async () => {
