@@ -62,7 +62,7 @@ export function useFotosDoFormulario({ usuarioId, destino, online, editavel, loc
   // Recusa da foto (formato, tamanho, leitura, falha ao cobrir ou subir): fica perto da foto, não num aviso solto.
   const [erroDaFoto, setErroDaFoto] = useState<ErroDaFoto | null>(null);
   const mostrarErro = (perguntaId: string, erro: unknown) =>
-    setErroDaFoto({ perguntaId, texto: erro instanceof FotoRecusada ? erro.message : textoDoErro(erro) });
+    setErroDaFoto(erro instanceof FotoRecusada ? { perguntaId, texto: erro.message, motivo: erro.motivo } : { perguntaId, texto: textoDoErro(erro) });
   const configuracao = useCarregar(`${usuarioId}:${online}`, () => buscarConfiguracaoDeFotos(usuarioId, online));
   const habilitado = configuracao.carregando ? null : configuracao.dados ? configuracao.dados.habilitado : null;
   const maximo = configuracao.dados?.maximoPorPergunta ?? 6;
@@ -110,7 +110,7 @@ export function useFotosDoFormulario({ usuarioId, destino, online, editavel, loc
     setOcupado(true);
     setErroDaFoto(null);
     try {
-      const { fotos, recusa } = await escolherFotos(origem, origem === 'galeria' ? vagas : 1);
+      const { fotos, recusa } = await escolherFotos(origem, origem === 'camera' ? 1 : vagas);
       // Nada entra ainda: a primeira abre o "Ajustar foto" e as outras esperam a vez.
       if (fotos.length) setEmAjuste({ tipo: 'nova', chave: novoUid(), perguntaId, foto: fotos[0], origem, teto, depois: fotos.slice(1) });
       if (recusa) setErroDaFoto({ perguntaId, texto: recusa });

@@ -15,6 +15,7 @@ import { Botao } from '../../ui/Botao';
 import { MensagemDeErro } from '../../ui/Campo';
 import { CampoNumerico } from '../../ui/Campos';
 import { focarPrimeiroComErro } from '../../ui/erros';
+import { FotoRecusada } from '../atualizacao/fotos/prepararFoto';
 import { Alerta } from '../../ui/Estados';
 import { Folha } from '../../ui/Folha';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
@@ -77,8 +78,8 @@ export function FolhaDeEnvio({ desafio, marca, chave, online, enviando, erro, ao
     try {
       const v = await seletor.escolher();
       if (v) receber(v);
-    } catch {
-      setErros((antes) => ({ ...antes, video: 'Não deu para abrir o vídeo. Tente de novo.' }));
+    } catch (e) {
+      setErros((antes) => ({ ...antes, video: e instanceof FotoRecusada ? e.message : 'Não deu para abrir o vídeo. Tente de novo.' }));
     } finally {
       setEscolhendo(false);
     }
