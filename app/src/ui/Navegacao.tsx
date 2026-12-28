@@ -300,7 +300,7 @@ export function Navegacao({ itens, sempreInferior, larguraInferior, rodape, roda
   );
 }
 
-/** Abaixo disto (iPhone SE de 1ª geração, zoom do sistema) a barra inferior com texto grande aperta a pílula do ícone. */
+/** Abaixo disto (iPhone SE de 1ª geração, zoom do sistema) a barra inferior com texto grande aperta a pílula do ícone e as letras. */
 const JANELA_ESTREITA = 360;
 
 function ItemNavegacao({ item, lateral, recolhido, trilho, noSubmenu, aoEscolher, aoMostrarDica, aoEsconderDica }: {
@@ -344,7 +344,7 @@ function ItemNavegacao({ item, lateral, recolhido, trilho, noSubmenu, aoEscolher
   }, [lateral, ativo, noSubmenu]);
   // Texto grande na barra inferior: o rótulo quebra em até duas linhas e o item cresce com a palavra (nada de reticências).
   const textoGrande = fatorTexto > 1;
-  const janela = useWindowDimensions().width;
+  const apertado = useWindowDimensions().width < JANELA_ESTREITA && textoGrande;
   const mostrarDica = () => aoMostrarDica?.(item.rotulo, no.current);
   const link = propsDeLink(item.href, () => {
     aoEscolher?.();
@@ -379,12 +379,12 @@ function ItemNavegacao({ item, lateral, recolhido, trilho, noSubmenu, aoEscolher
         !lateral && estado.pressed && { opacity: 0.7 },
       ]}>
       {ativo ? <View aria-hidden style={[lateral ? estilos.indicadorLateral : estilos.indicadorInferior, { backgroundColor: marcaPeca }]} /> : null}
-      <View style={lateral ? null : [estilos.pilula, textoGrande && janela < JANELA_ESTREITA && estilos.pilulaEstreita, ativo && { backgroundColor: cores.superficie3 }]}>
+      <View style={lateral ? null : [estilos.pilula, apertado && estilos.pilulaEstreita, ativo && { backgroundColor: cores.superficie3 }]}>
         <item.Icone size={lateral ? 20 : 22} color={cor} strokeWidth={2} />
         {ponto ? <View style={[estilos.ponto, lateral ? null : estilos.pontoNaPilula, { backgroundColor: cores.atencao, borderColor: lateral ? cores.fundo : cores.superficie }]} /> : null}
       </View>
       {recolhido && !rotuloEmbaixo ? null : (
-        <Texto numberOfLines={!lateral && textoGrande ? 2 : 1} style={[lateral && !rotuloEmbaixo ? estilos.rotuloLateral : estilos.rotuloInferior, !lateral && textoGrande && estilos.rotuloInferiorGrande, rotuloEmbaixo && estilos.rotuloTrilho, { color: cor, fontFamily: ativo ? fontes.semi : fontes.medio }]}>{rotulo}</Texto>
+        <Texto numberOfLines={!lateral && textoGrande ? 2 : 1} style={[lateral && !rotuloEmbaixo ? estilos.rotuloLateral : estilos.rotuloInferior, !lateral && textoGrande && estilos.rotuloInferiorGrande, !lateral && apertado && estilos.rotuloInferiorApertado, rotuloEmbaixo && estilos.rotuloTrilho, { color: cor, fontFamily: ativo ? fontes.semi : fontes.medio }]}>{rotulo}</Texto>
       )}
       {contagem ? (
         <View aria-hidden style={[estilos.contagem, { borderColor: cores.divisor }]}>
@@ -722,9 +722,11 @@ const estilos = StyleSheet.create({
   itemInferior: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 56, gap: 3, paddingVertical: espaco(0.5), paddingHorizontal: 2 },
   rotuloInferior: { fontSize: 12, lineHeight: 16 },
   // Texto grande: largura pelo conteúdo (a palavra inteira cabe) e o que sobra da barra se reparte; a altura cresce com as linhas.
-  // As cinco palavras inteiras cabem a partir de 320 px (medido na Extra, com a `pilulaEstreita`); menos que isso, o item encolhe em vez de sair da tela.
+  // As cinco palavras inteiras cabem a partir de 320 px (medido na Extra, com a `pilulaEstreita` e o `rotuloInferiorApertado`); menos que isso, o item encolhe em vez de sair da tela.
   itemInferiorGrande: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto' },
   rotuloInferiorGrande: { textAlign: 'center' },
+  // Sem isto sobravam 8,6 px entre os rótulos em 320 px no Windows e 7,8 no Linux, onde a fonte é um pouco mais larga.
+  rotuloInferiorApertado: { letterSpacing: -0.3 },
   // Esticado na largura do item: com `numberOfLines`, nome que não coube vira reticências em vez de vazar do trilho.
   rotuloTrilho: { alignSelf: 'stretch', textAlign: 'center' },
   ponto: { position: 'absolute', right: -5, top: -3, width: 9, height: 9, borderRadius: 5, borderWidth: 1 },
