@@ -5,6 +5,7 @@ import {
   alterarAgendaPessoal, alterarEvento, apagarAgendaPessoal, contarEventosDaAgenda, criarAgendaPessoal, criarEvento, cruzamentosDoEvento,
   detalheDoEvento, excluirEvento, listarAgendasPessoais, listarAlunos, listarAtualizacoes, listarAtualizacoesPagina, contagensAtualizacoes, listarEventos, resumoDaAgenda,
   registrarPushToken, removerPushToken, reengajamentoConfiguracao, salvarReengajamento, trocarSenha,
+  cardiosDoAluno, cardiosParaTreinador, enviarCardios,
 } from './rotas';
 
 jest.mock('./cliente', () => ({ requisicao: jest.fn((caminho: string) => Promise.resolve(caminho)) }));
@@ -195,6 +196,13 @@ describe('caminhos da API', () => {
     await expect(contagensAtualizacoes(true)).resolves.toBe('/atualizacoes/contagens?meus=true');
     await expect(contagensAtualizacoes(false, { responsavel: ['u1'], de: '2026-11-01', ate: '2026-11-30' }))
       .resolves.toBe('/atualizacoes/contagens?responsavel=u1&de=2026-11-01&ate=2026-11-30');
+  });
+
+  it('cardio: o aluno nunca manda o próprio id; o do treinador vai codificado; o lote vai em `registros`', async () => {
+    await expect(cardiosDoAluno('2026-12-01', '2026-12-27')).resolves.toBe('/aluno/cardios?de=2026-12-01&ate=2026-12-27');
+    await expect(cardiosParaTreinador('a/b', '2026-12-01', '2026-12-27')).resolves.toBe('/alunos/a%2Fb/cardios?de=2026-12-01&ate=2026-12-27');
+    await enviarCardios([]);
+    expect(requisicao).toHaveBeenLastCalledWith('/aluno/cardios', { metodo: 'POST', corpo: { registros: [] } });
   });
 
   it('uuid comum passa igual', async () => {
