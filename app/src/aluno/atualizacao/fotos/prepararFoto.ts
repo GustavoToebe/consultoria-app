@@ -7,11 +7,13 @@ import { dataOriginalDaFoto } from '../../../dominio/dataDaFoto';
 import {
   LIMITES_FOTO, MENSAGEM_FORMATO_NAO_ACEITO, MENSAGEM_FOTO_NAO_LIDA, mensagemFotoGrande, redimensionamento, reducoesDeFoto, selecaoDeFotos,
 } from '../../../dominio/fotosAtualizacao';
+import { MENSAGEM_SELETOR_NAO_ABRIU, seletorNaoAbriu } from '../../../dominio/seletorDeArquivos';
 import { abrirNoNavegador } from './abrirNoNavegador';
 import { apagarTemporaria, lerArquivo } from './fotosLocais';
 import { blobDeBase64 } from './jpegDaWeb';
 
-export type OrigemDaFoto = 'galeria' | 'camera';
+/** `arquivos`: a segunda saída, na web, quando a galeria não abre. */
+export type OrigemDaFoto = 'galeria' | 'camera' | 'arquivos';
 
 export interface FotoPronta {
   /** JPEG novo, sem EXIF (reencodado), com no máximo `LIMITES_FOTO.bytesMaximo` bytes. */
@@ -26,7 +28,7 @@ export interface FotoPronta {
 }
 
 /** Por que a foto não entrou, para a tela pôr a mensagem no lugar certo. */
-export type MotivoDaRecusa = 'formato' | 'grande' | 'leitura' | 'permissao';
+export type MotivoDaRecusa = 'formato' | 'grande' | 'leitura' | 'permissao' | 'seletor';
 
 export const MENSAGEM_SEM_CAMERA = 'Sem acesso à câmera. Libere nas configurações do aparelho.';
 
@@ -107,6 +109,11 @@ export async function escolherFotos(origem: OrigemDaFoto, quantidade: number, li
     if (!permissao.granted) throw new FotoRecusada(MENSAGEM_SEM_CAMERA, 'permissao');
   }
   const { varias, limite } = selecaoDeFotos(origem, quantidade);
+  if (origem === 'arquivos') {
+    // O PDF no `accept` leva o Android ao seletor de arquivos em vez do de fotos; quem escolher um é recusado pelo formato.
+    const escolha = await comSeletor(() => DocumentPicker.getDocumentAsync({ type: ['application/pdf', 'image/*', '.heic', '.heif'], multiple: varias, base64: false }));
+    return prepararArquivosDeFoto(escolha.canceled ? [] : escolha.assets.flatMap((a) => a.file ?? []).slice(0, limite), limites);
+  }
   const opcoes: ImagePicker.ImagePickerOptions = {
     mediaTypes: ['images'], quality: 1, allowsMultipleSelection: varias, selectionLimit: limite, exif: false,
   };
@@ -116,7 +123,7 @@ export async function escolherFotos(origem: OrigemDaFoto, quantidade: number, li
 
 /** Web: o seletor de arquivos só de fotos. Ao contrário do da galeria, o arquivo de outro formato não derruba os outros e vem com o nome. */
 export async function escolherArquivosDeFoto(): Promise<File[]> {
-  const r = await DocumentPicker.getDocumentAsync({ type: ['image/*', '.heic', '.heif'], multiple: true });
+  const r = await comSeletor(() => DocumentPicker.getDocumentAsync({ type: ['image/*', '.heic', '.heif'], multiple: true }));
   return r.canceled ? [] : r.assets.flatMap((a) => a.file ?? []);
 }
 
@@ -179,10 +186,33 @@ function recusaDoManipulador(tipo: string | null | undefined) {
   return /^image\/hei[cf]/i.test(tipo ?? '') ? MENSAGEM_FORMATO_NAO_ACEITO : MENSAGEM_FOTO_NAO_LIDA;
 }
 
+/**
+ * Web: seletor que o navegador cancela na hora, sem a página sair da frente, não abriu (`dominio/seletorDeArquivos`) e vira
+ * `FotoRecusada`, para nenhuma tela ficar muda. `abrir` é chamado sem `await` antes: o seletor exige o toque.
+ */
+export async function comSeletor<T extends { canceled: boolean }>(abrir: () => Promise<T>): Promise<T> {
+  if (Platform.OS !== 'web') return abrir();
+  let saiuDaFrente = false;
+  const saiu = () => { saiuDaFrente = true; };
+  window.addEventListener('blur', saiu);
+  document.addEventListener('visibilitychange', saiu);
+  const inicio = performance.now();
+  try {
+    const r = await abrir();
+    if (r.canceled && seletorNaoAbriu({ ms: performance.now() - inicio, saiuDaFrente })) {
+      throw new FotoRecusada(MENSAGEM_SELETOR_NAO_ABRIU, 'seletor');
+    }
+    return r;
+  } finally {
+    window.removeEventListener('blur', saiu);
+    document.removeEventListener('visibilitychange', saiu);
+  }
+}
+
 /** Na web o seletor recusa sozinho o arquivo sem tipo ("Unsupported file type"): é formato, não erro do app. */
 async function abrirSeletor(origem: OrigemDaFoto, opcoes: ImagePicker.ImagePickerOptions) {
   try {
-    return origem === 'camera' ? await ImagePicker.launchCameraAsync(opcoes) : await ImagePicker.launchImageLibraryAsync(opcoes);
+    return await comSeletor(() => (origem === 'camera' ? ImagePicker.launchCameraAsync(opcoes) : ImagePicker.launchImageLibraryAsync(opcoes)));
   } catch (erro) {
     if (Platform.OS === 'web' && erro instanceof Error && /unsupported file type/i.test(erro.message)) {
       throw new FotoRecusada(MENSAGEM_FORMATO_NAO_ACEITO, 'formato');

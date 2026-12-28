@@ -2,7 +2,7 @@ import { createContext, useContext } from 'react';
 
 import type { Enquadramento, Tamanho } from '../../../dominio/enquadramento';
 import type { Cobertura } from './aplicarAjuste';
-import type { OrigemDaFoto } from './prepararFoto';
+import type { MotivoDaRecusa, OrigemDaFoto } from './prepararFoto';
 
 /** Uma foto na tela: já enviada ao servidor (id) ou ainda no aparelho (nome do arquivo na pasta privada do app). */
 export type ItemDeFoto = { tipo: 'enviada'; id: string } | { tipo: 'local'; nome: string };
@@ -36,7 +36,7 @@ export interface AjusteDasFotos {
 }
 
 /** Por que a última foto não entrou, na pergunta em que aconteceu (fica perto da foto até a próxima tentativa). */
-export interface ErroDaFoto { perguntaId: string; texto: string }
+export interface ErroDaFoto { perguntaId: string; texto: string; motivo?: MotivoDaRecusa }
 
 /**
  * O que a pergunta FOTOS precisa do formulário da atualização do aluno. Sem este contexto (tela do treinador) a pergunta
@@ -61,6 +61,8 @@ export interface ControleDeFotos {
   ajuste?: AjusteDasFotos;
   /** Recusa da foto (formato, tamanho, leitura, cobrir ou subir); sem ela, nula. */
   erroDaFoto?: ErroDaFoto | null;
+  /** Anamnese pelo link: as respostas só vivem na página, então o aviso não manda fechar o app. */
+  semRascunho?: boolean;
   /** Página pública da anamnese (sem login): baixa a miniatura da foto enviada pelo código do link, não por `/aluno/fotos`. */
   carregarEnviada?: (id: string) => Promise<Blob>;
 }

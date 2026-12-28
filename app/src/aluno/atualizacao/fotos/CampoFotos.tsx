@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { Camera, Crop, ImagePlus, X } from 'lucide-react-native';
+import { Camera, Crop, FolderOpen, ImagePlus, X } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -150,7 +150,7 @@ export function CampoFotos({ pergunta: p, valor, carregarDaEquipe, rotulo, respo
   );
   const ajuste = controle.ajuste;
   const emAjusteAqui = ajuste?.emAndamento?.perguntaId === p.id ? ajuste.emAndamento : null;
-  const erroAqui = controle.erroDaFoto?.perguntaId === p.id ? controle.erroDaFoto.texto : null;
+  const erroAqui = controle.erroDaFoto?.perguntaId === p.id ? controle.erroDaFoto : null;
   // Reabrir o ajuste antes de enviar (a enviada precisa de internet: é baixada e sobe de novo no mesmo lugar).
   const ajustar = (item: ItemDeFoto, nome: string) => (ajuste ? (
     <Botao rotulo="Ajustar" rotuloAcessivel={`Ajustar a foto: ${nome}`} tipo="fantasma" tamanho="pequeno" Icone={Crop}
@@ -188,7 +188,14 @@ export function CampoFotos({ pergunta: p, valor, carregarDaEquipe, rotulo, respo
         </View>
       ) : null}
       {/* A recusa fica junto das fotos; com o ajuste aberto, ela aparece embaixo da foto da folha. */}
-      {erroAqui && !emAjusteAqui ? <Alerta tom="perigo" texto={erroAqui} /> : null}
+      {erroAqui && !emAjusteAqui ? (
+        <Alerta tom="perigo" texto={erroAqui.texto}>
+          {erroAqui.motivo === 'seletor' ? <>
+            <Botao rotulo="Escolher pelos arquivos" tipo="secundario" Icone={FolderOpen} aoTocar={() => void controle.anexar(p.id, 'arquivos', anexarAte)} />
+            {controle.semRascunho ? null : <Texto variante="pequeno">Se não abrir, feche o app e abra de novo. Suas respostas ficam salvas.</Texto>}
+          </> : null}
+        </Alerta>
+      ) : null}
       {limite > 1 ? <Texto variante="pequeno" numerico>{contagemDeFotos(itens.length, limite)}</Texto> : null}
       {mostrarBotoes && proximo ? <Texto variante="pequeno" cor={cores.texto}>{`Próxima foto: ${proximo.nome}`}</Texto> : null}
       {mostrarBotoes ? <LinhaDeAcoes>
@@ -205,7 +212,7 @@ export function CampoFotos({ pergunta: p, valor, carregarDaEquipe, rotulo, respo
           emAndamento={emAjusteAqui}
           rotulo={(emAjusteAqui && !emAjusteAqui.podeTrocar ? nomeReaberto : proximo?.nome) ?? (p.rotulo.trim() || 'Foto')}
           ocupado={controle.ocupado}
-          erro={emAjusteAqui ? erroAqui : null}
+          erro={emAjusteAqui ? erroAqui?.texto ?? null : null}
           aoUsar={(tamanho, enquadramento, cobertura) => void ajuste.usar(tamanho, enquadramento, cobertura)}
           aoTrocar={() => void ajuste.trocar()}
           aoFechar={ajuste.fechar}
