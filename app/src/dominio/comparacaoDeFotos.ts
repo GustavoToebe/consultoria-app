@@ -288,6 +288,13 @@ export function coresDaMoldura(moldura: MolduraDaImagem, corDaMarca: string): { 
   return moldura === 'ESCURA' ? { fundo: QUASE_PRETO, texto: BRANCO } : { fundo: BRANCO, texto: QUASE_PRETO };
 }
 
+/** A logo da imagem: a de fundo escuro quando o fundo é escuro e ela existe; senão a de sempre (como no servidor). */
+export function logoDaComparacao(moldura: MolduraDaImagem | null, corDaMarca: string,
+  marca: { logoUrl?: string | null; logoEscuraUrl?: string | null } | null | undefined): string | null {
+  const escuro = textoSobre(moldura ? coresDaMoldura(moldura, corDaMarca).fundo : QUASE_PRETO) === BRANCO;
+  return ((escuro && marca?.logoEscuraUrl) || marca?.logoUrl) ?? null;
+}
+
 const prender = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
 /**

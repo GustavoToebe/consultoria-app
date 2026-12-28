@@ -175,9 +175,9 @@ novos, não pede trio).
 ## Riscos
 - Começar antes dos PRs abertos entrarem gera conflito em `ComparacaoDeFotosIntegrationTest`, Ajuda, regras e
   `preferencias.test.ts`. O PR dos posts mexe em `dominio/arte.ts` e `PreviaDaArte.tsx`, que este plano só consome.
-- A logo para fundo escuro já está na `main` (`V297__logo_para_fundo_escuro.sql`, `LogoRepositorio.lerEscura`), fora desta branch.
-  A comparação usa a logo normal (`ComparacaoDeFotosService`, `logos.ler`) também sobre `#111111`, sem moldura e na moldura
-  Escura: logo escura pode sumir. Decidir depois do merge.
+- Logo para fundo escuro: resolvido depois do merge da `main`. Sobre fundo escuro (sem moldura, Escura ou Marca com texto branco) a
+  comparação usa `lerEscura`/`logoEscuraUrl` quando existe, senão a principal (`LayoutDaComparacao.fundoEscuro`,
+  `logoDaComparacao`); a mesma regra dos posts.
 - O alinhamento é tão bom quanto os dois toques; pose inclinada ou câmera em outra altura não se corrige sem deformar, e isso
   fica de fora de propósito.
 - 4 fotos no Stories ficam pequenas (264×528).

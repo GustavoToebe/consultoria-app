@@ -8,6 +8,7 @@ import {
   imagensPorPose,
   indiceDoAntes,
   intervaloDas,
+  logoDaComparacao,
   nomeDaComparacao,
   paresNaOrdem,
   posicoesDe,
@@ -151,6 +152,17 @@ describe('criar imagem', () => {
     expect(arte.elementos.find((e) => e.tipo === 'foto')?.lugar).toEqual({ x: 0, y: 548, largura: 536, altura: 714 });
     expect(arte.elementos.find((e) => e.tipo === 'forma')?.lugar).toMatchObject({ x: 20, y: 568 });
     expect(arte.elementos.find((e) => e.tipo === 'logo')?.lugar).toEqual({ x: 240, y: 1584, largura: 600, altura: 86 });
+  });
+
+  it('fundo escuro usa a logo para fundo escuro, quando existe', () => {
+    const marca = { logoUrl: 'clara', logoEscuraUrl: 'escura' };
+    expect(logoDaComparacao(null, '#FFFFFF', marca)).toBe('escura');
+    expect(logoDaComparacao('ESCURA', '#FFFFFF', marca)).toBe('escura');
+    expect(logoDaComparacao('CLARA', '#000000', marca)).toBe('clara');
+    expect(logoDaComparacao('MARCA', '#000000', marca)).toBe('escura');
+    expect(logoDaComparacao('MARCA', '#FFD60A', marca)).toBe('clara');
+    expect(logoDaComparacao(null, '#000000', { logoUrl: 'clara' })).toBe('clara');
+    expect(logoDaComparacao('CLARA', '#000000', { logoEscuraUrl: 'escura' })).toBeNull();
   });
 
   it('"Antes" é a foto mais antiga, também com as fotos invertidas', () => {

@@ -12,6 +12,7 @@ import {
   comparacaoEmZip,
   indiceDoAntes,
   intervaloDas,
+  logoDaComparacao,
   nomeDaComparacao,
   problemaDoTitulo,
   proporcaoDoQuadro,
@@ -184,7 +185,9 @@ export function FolhaCriarImagem({ poses, escolha, rascunho: r, aoMudar, estados
   const titulo = r.titulo ?? sugestoesDeTitulo(intervalo)[0] ?? '';
   const fonteDaMarca = marca?.fonteTitulo ?? 'PADRAO';
   const problema = r.moldura ? problemaDoTitulo(titulo, fonteDaMarca) : null;
-  const temLogo = !!marca?.logoUrl;
+  const corDaMarca = marca?.corPrimaria || corDoTema;
+  const logoUrl = logoDaComparacao(r.moldura, corDaMarca, marca);
+  const temLogo = !!logoUrl;
   const comMarca = preferencias.logoNaComparacao && (temLogo || r.moldura !== null);
   const antes = indiceDoAntes(imagem.fotos);
   const tamanhos: Record<string, Tamanho> = {};
@@ -202,7 +205,7 @@ export function FolhaCriarImagem({ poses, escolha, rascunho: r, aoMudar, estados
     logoLargura: temLogo ? logo.largura : 0,
     logoAltura: temLogo ? logo.altura : 0,
     nomeDaMarca: marca?.nome ?? '',
-    corDaMarca: marca?.corPrimaria || corDoTema,
+    corDaMarca,
     fonteDaMarca,
   });
   const quadroDe = (i: ImagemDaComparacao, com = r): Tamanho => lugaresDasFotos(arteNo(r.formato, i, com))[0];
@@ -479,7 +482,7 @@ export function FolhaCriarImagem({ poses, escolha, rascunho: r, aoMudar, estados
                   arte={arte}
                   largura={larguraDaPrevia}
                   nome={nomeDaPrevia}
-                  logoUrl={temLogo && marca?.logoUrl ? urlDaApi(marca.logoUrl) : null}
+                  logoUrl={logoUrl ? urlDaApi(logoUrl) : null}
                   aoMedirLogo={(l, a) => setLogo((atual) => (atual.largura === l && atual.altura === a ? atual : { largura: l, altura: a }))}
                   foto={(i, estilo) => {
                     const f = imagem.fotos[i];

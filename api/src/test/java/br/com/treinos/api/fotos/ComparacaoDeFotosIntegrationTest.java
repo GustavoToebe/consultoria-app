@@ -442,6 +442,34 @@ class ComparacaoDeFotosIntegrationTest extends AbstractIntegrationTest {
         criar(invertido, "QUADRADO", "MARCA", "10 dias de evolução", 409);
     }
 
+    @Test
+    void fundoEscuroUsaALogoParaFundoEscuro() throws Exception {
+        List<UUID> ids = List.of(autorizarEEnviarFotos(2));
+        // Só a de fundo escuro: sem moldura o fundo é escuro e ela basta.
+        enviarLogo(Color.GREEN, true);
+        assertThat(corDaLogo(ids, null)).isEqualTo("verde");
+        enviarLogo(Color.RED, false);
+        assertThat(corDaLogo(ids, null)).isEqualTo("verde");
+        assertThat(corDaLogo(ids, "ESCURA")).isEqualTo("verde");
+        assertThat(corDaLogo(ids, "CLARA")).isEqualTo("vermelho");
+    }
+
+    /** A cor no centro do lugar da logo, no Stories (o mesmo com e sem moldura). */
+    private String corDaLogo(List<UUID> ids, String moldura) throws Exception {
+        Map<String, Object> corpo = new LinkedHashMap<>(Map.of("formato", "STORIES", "comLogo", true,
+                "imagens", List.of(Map.of("fotoIds", ids))));
+        if (moldura != null) {
+            corpo.put("moldura", moldura);
+        }
+        byte[] bytes = mvc.perform(post("/alunos/" + aluno + "/fotos/comparacao")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(corpo))
+                        .header("X-Treinos-Cliente", "nativo")
+                        .header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(treinador)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        return cor(ImageIO.read(new ByteArrayInputStream(bytes)), 540, 1627);
+    }
+
     private MvcResult criar(List<UUID> ids, String formato, String moldura, String titulo, int esperado) throws Exception {
         Map<String, Object> corpo = new LinkedHashMap<>(Map.of("formato", formato, "comLogo", moldura != null, "titulo", titulo,
                 "etiquetas", true, "imagens", List.of(Map.of("fotoIds", ids))));
@@ -719,15 +747,20 @@ class ComparacaoDeFotosIntegrationTest extends AbstractIntegrationTest {
     }
 
     private void enviarLogo() throws Exception {
+        enviarLogo(Color.RED, false);
+    }
+
+    private void enviarLogo(Color cor, boolean escura) throws Exception {
         BufferedImage png = new BufferedImage(20, 20, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = png.createGraphics();
-        g.setColor(Color.RED);
+        g.setColor(cor);
         g.fillRect(0, 0, 20, 20);
         g.dispose();
         ByteArrayOutputStream saida = new ByteArrayOutputStream();
         ImageIO.write(png, "png", saida);
         mvc.perform(multipart(HttpMethod.PUT, "/consultoria/marca/logo")
                         .file(new MockMultipartFile("arquivo", "logo.png", "image/png", saida.toByteArray()))
+                        .param("escura", String.valueOf(escura))
                         .header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(treinador)))
                 .andExpect(status().isOk());
     }

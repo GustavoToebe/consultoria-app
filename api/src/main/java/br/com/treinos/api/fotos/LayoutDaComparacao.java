@@ -72,6 +72,11 @@ public final class LayoutDaComparacao {
         return fotos.size() <= 2 ? Math.clamp(media, 2.0 / 3, 4.0 / 5) : Math.clamp(media, 0.5, 0.75);
     }
 
+    /** Fundo escuro pede a segunda logo, quando a consultoria tem. */
+    static boolean fundoEscuro(Moldura moldura, String corDaMarca) {
+        return moldura == null || moldura == Moldura.ESCURA || (moldura == Moldura.MARCA && BRANCO.equals(textoSobre(corDaMarca)));
+    }
+
     public static Arte arte(FormatoDaArte formato, int quantidade, Opcoes o) {
         if (quantidade < 1 || quantidade > 4) {
             throw new IllegalArgumentException("A imagem usa de 1 a 4 fotos.");

@@ -51,6 +51,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.zip.ZipEntry;
@@ -332,7 +333,10 @@ public class ComparacaoDeFotosService {
         }
         LogoRepositorio.Logo logo = null;
         if (aparencia.comLogo()) {
-            logo = logos.ler(TenantContext.get()).orElse(null);
+            UUID consultoria = TenantContext.get();
+            boolean escuro = LayoutDaComparacao.fundoEscuro(aparencia.moldura(), marca.getCorPrimaria());
+            logo = (escuro ? logos.lerEscura(consultoria) : Optional.<LogoRepositorio.Logo>empty())
+                    .or(() -> logos.ler(consultoria)).orElse(null);
             if (logo == null && aparencia.moldura() == null) {
                 throw new ValidacaoException("A consultoria não tem logo.", "SEM_LOGO", List.of());
             }
