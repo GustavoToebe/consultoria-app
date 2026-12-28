@@ -110,8 +110,8 @@ public class AvisoInfinitePayService {
     /**
      * O aluno voltou do checkout e o app mandou o que leu da URL. A cobrança tem de ser dele (de outro aluno ou inexistente é
      * 404, sem gravar nada). Entra na caixa de entrada como um aviso comum e não dá baixa: o conciliador consulta a InfinitePay
-     * depois. Nada do que veio do navegador é confiado além de "consulte esta transação": o {@code capture_method} e o slug
-     * só entram no hash, e a consulta usa o slug do nosso link. Sem recebimento online configurado não há o que
+     * depois. Nada do que veio do navegador é confiado além de "consulte esta transação": o {@code capture_method} só entra no
+     * hash, e o slug só vai à consulta, quando a cobrança não tem o do próprio link. Sem recebimento online configurado não há o que
      * consultar e nada é gravado (o treinador não ganharia nada além de uma conferência inútil).
      */
     public void registrarRetorno(UUID alunoId, RetornoDoPagamentoRequest r) {
@@ -126,7 +126,7 @@ public class AvisoInfinitePayService {
                 return Boolean.FALSE;
             }
             avisos.registrarRetorno(consultoria, RecebimentoOnlineService.PROVEDOR, cobrancaId.toString(), r.transactionNsu(),
-                    sha256(serializacaoDoRetorno(cobrancaId, r)));
+                    cobranca.getLinkSlug() == null ? r.slug() : null, sha256(serializacaoDoRetorno(cobrancaId, r)));
             return Boolean.TRUE;
         });
     }

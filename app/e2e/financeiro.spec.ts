@@ -1693,6 +1693,31 @@ test('pagamentos para conferir: lista com "—" onde não há dado, marcar como 
   expect(errosDaPagina).toEqual([]);
 });
 
+for (const largura of [390, 1280]) {
+  test(`pagamentos para conferir em ${largura}px: sem o aviso automático e sem o valor pago, com o id da venda`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    await fixarHoje(page);
+    const estado = estadoFinanceiro({
+      conferencias: [
+        { ...CONFERENCIA_VALOR_DIFERENTE, motivo: 'PAGO_SEM_AVISO', idExterno: '1f0e2d3c-4b5a-4968-8776-5544332211aa' },
+        { ...CONFERENCIA_VALOR_DIFERENTE, id: 'f0000000-0000-4000-8000-0000000000a4', alunoNome: 'Aluna Sem Valor', valorPagoCentavos: null },
+      ],
+      recebimento: { ...RECEBIMENTO_CONFIGURADO },
+    });
+    const { errosDaPagina } = await simularApi(page, { ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estado) });
+    await page.goto('/treinador/financeiro?aba=cobrancas');
+
+    await expect(page.getByText(/Pagamento sem o aviso automático da InfinitePay\. Confira na sua conta/)).toBeVisible();
+    await expect(page.getByText(/O valor pago não foi informado\. Confira na sua conta\./)).toBeVisible();
+    await expect(page.getByText(/Pago —|Valor diferente do combinado/)).toHaveCount(0);
+    if (largura === 390) await page.getByRole('button', { name: 'Abrir pagamento para conferir de Aluna Conferir' }).click();
+    await expect(page.getByText(/1f0e2d3c-4b5a-4968-8776-5544332211aa/)).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    if (process.env.E2E_CAPTURAS) await page.screenshot({ path: `${process.env.E2E_CAPTURAS}/conferir-${largura}.png` });
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
 test('pagamentos para conferir sem permissão de alterar: a lista aparece, sem o botão de marcar', async ({ page }) => {
   await fixarHoje(page);
   const estado = estadoFinanceiro({ conferencias: [{ ...CONFERENCIA_VALOR_DIFERENTE }], recebimento: { ...RECEBIMENTO_CONFIGURADO } });

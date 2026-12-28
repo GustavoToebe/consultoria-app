@@ -1529,7 +1529,7 @@ class InfinitePayWebhookIntegrationTest extends AbstractIntegrationTest {
         Map<String, Object> linha = avisoNoBanco(conta, transacao);
         assertThat(linha.get("situacao")).isEqualTo("PENDENTE");
         assertThat(linha.get("referencia")).isEqualTo(cobranca.id());
-        assertThat(linha.get("slug")).isNull();
+        assertThat(linha.get("slug")).isEqualTo("slug-abc");
         assertThat(linha.get("evento_tipo")).isEqualTo("NAVEGADOR");
         assertThat(inteiro(linha, "revisao")).isEqualTo(1);
         assertThat(linha.get("hash_corpo")).isEqualTo(sha256("retorno\norder_nsu=" + cobranca.id() + "\ntransaction_nsu=" + transacao
@@ -1542,6 +1542,7 @@ class InfinitePayWebhookIntegrationTest extends AbstractIntegrationTest {
 
         // A consulta disse pago, mas a baixa espera o webhook da mesma transação.
         assertThat(consultas(cobranca)).hasSize(1);
+        assertThat(consultas(cobranca).get(0).corpo().path("slug").asString()).isEqualTo("slug-abc");
         assertThat(cobrancaNoBanco(cobranca).get("situacao")).isEqualTo("ABERTA");
         assertThat(avisoNoBanco(conta, transacao).get("situacao")).isEqualTo("PENDENTE");
         assertThat(segundosAteATentativa(conta, transacao)).isBetween(30.0, 60.0);
@@ -1574,7 +1575,7 @@ class InfinitePayWebhookIntegrationTest extends AbstractIntegrationTest {
 
         Map<String, Object> linha = avisoNoBanco(conta, transacao);
         assertThat(linha.get("situacao")).isEqualTo("CONFERIR");
-        assertThat(linha.get("motivo")).isEqualTo("CONSULTA_FALHOU");
+        assertThat(linha.get("motivo")).isEqualTo("PAGO_SEM_AVISO");
         assertThat(((Number) linha.get("valor_pago_centavos")).longValue()).isEqualTo(VALOR);
         assertThat(cobrancaNoBanco(cobranca).get("situacao")).isEqualTo("ABERTA");
 
@@ -1604,6 +1605,30 @@ class InfinitePayWebhookIntegrationTest extends AbstractIntegrationTest {
             assertThat(avisoNoBanco(conta, transacao).get("situacao")).as(situacao).isEqualTo("APLICADO");
             assertThat(cobrancaNoBanco(a).get("situacao")).as(situacao).isEqualTo("PAGA");
             assertThat(cobrancaNoBanco(b).get("situacao")).as(situacao).isEqualTo("ABERTA");
+        }
+    }
+
+    @Test
+    void webhookDepoisDeConferidoSoVoltaAFilaSeACobrancaSegueAberta() throws Exception {
+        Conta conta = novaConta();
+        for (boolean registradaAMao : new boolean[] {false, true}) {
+            CobrancaDeTeste cobranca = novaCobranca(conta);
+            String transacao = transacao();
+            api.post(RETORNO, loginDoAluno(cobranca), retorno(cobranca.id(), transacao, null, null), 204);
+            esperarOWebhook(conta, transacao);
+            if (registradaAMao) {
+                baixaManual(cobranca);
+            }
+            api.post("/financeiro/conferencias/" + avisoNoBanco(conta, transacao).get("id") + "/conferido", conta.login(), null, 204);
+
+            avisar(cobranca, transacao);
+            rodar();
+
+            Map<String, Object> aviso = avisoNoBanco(conta, transacao);
+            assertThat(aviso.get("situacao")).isEqualTo(registradaAMao ? "CONFERIDO" : "APLICADO");
+            assertThat(aviso.get("conferido_por") == null).isEqualTo(!registradaAMao);
+            assertThat(cobrancaNoBanco(cobranca).get("situacao")).isEqualTo("PAGA");
+            assertThat(cobrancaNoBanco(cobranca).get("id_externo")).isEqualTo(registradaAMao ? null : transacao);
         }
     }
 
@@ -1776,10 +1801,10 @@ class InfinitePayWebhookIntegrationTest extends AbstractIntegrationTest {
         assertThat(linha.get("evento_tipo")).isEqualTo("WEBHOOK");
         assertThat(inteiro(linha, "revisao")).isEqualTo(1);
 
-        // O contrário: o slug do retorno nunca é guardado, só o do webhook.
+        // O contrário: o slug do retorno serve à consulta até o webhook trazer o dele.
         String outra = transacao();
         api.post(RETORNO, aluno, retorno(cobranca.id(), outra, "slug-do-navegador", null), 204);
-        assertThat(avisoNoBanco(conta, outra).get("slug")).isNull();
+        assertThat(avisoNoBanco(conta, outra).get("slug")).isEqualTo("slug-do-navegador");
         avisar(cobranca, outra);
         assertThat(avisoNoBanco(conta, outra).get("slug")).isEqualTo("slug-abc");
     }

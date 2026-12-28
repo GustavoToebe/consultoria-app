@@ -140,7 +140,7 @@ class AvisoDePagamentoRepositorio {
      * não reabrir o que o treinador já resolveu nem multiplicar a fila de conferência. A reserva de quem consulta não é
      * tocada: ele vê a revisão nova ao concluir. A {@code referencia} gravada primeiro é a que vale, menos no aviso que só o
      * retorno do navegador criou ({@link #ORIGEM_NAVEGADOR}): este assume a referência, o slug e a {@code origem} do webhook e
-     * volta à fila mesmo em CONFERIR (ou CONFERIDO, se a referência era outra). Este upsert nunca escreve
+     * volta à fila mesmo em CONFERIR (ou CONFERIDO, se a referência era outra ou se a cobrança segue ABERTA). Este upsert nunca escreve
      * {@code estorno_avisado_em}: a marca do {@code refunded} (ver {@link #registrarEstorno}) sobrevive a qualquer repetição.
      *
      * <p>Teto de {@value #MAXIMO_DE_AVISOS} transações distintas por (consultoria, provedor, referência): cada transação nova
@@ -169,21 +169,25 @@ class AvisoDePagamentoRepositorio {
                 + "evento_tipo = case when " + SO_DO_NAVEGADOR + " or aviso_de_pagamento.referencia = excluded.referencia "
                 + "then coalesce(excluded.evento_tipo, aviso_de_pagamento.evento_tipo) else aviso_de_pagamento.evento_tipo end "
                 + "where aviso_de_pagamento.situacao in ('PENDENTE', 'APLICADO', 'IGNORADO') or (" + SO_DO_NAVEGADOR + " and "
-                + "(aviso_de_pagamento.situacao = 'CONFERIR' or aviso_de_pagamento.referencia <> excluded.referencia))",
+                + "(aviso_de_pagamento.situacao = 'CONFERIR' or aviso_de_pagamento.referencia <> excluded.referencia "
+                + "or exists (select 1 from cobranca_aluno c where c.consultoria_id = aviso_de_pagamento.consultoria_id "
+                + "and c.id::text = aviso_de_pagamento.referencia and c.situacao = 'ABERTA')))",
                 UUID.randomUUID(), consultoriaId, provedor, referencia, transacao, slug, hashCorpo, origem, consultoriaId,
                 provedor, referencia, MAXIMO_DE_AVISOS, consultoriaId, provedor, transacao) > 0;
     }
 
     /**
-     * O retorno do navegador do aluno: cria o aviso ({@link #ORIGEM_NAVEGADOR}, sem slug) ou pede outra consulta do que já foi
+     * O retorno do navegador do aluno: cria o aviso ({@link #ORIGEM_NAVEGADOR}) ou pede outra consulta do que já foi
      * resolvido (APLICADO ou IGNORADO), da mesma referência e no máximo uma vez a cada
      * {@value #INTERVALO_DO_RETORNO_EM_SEGUNDOS} s. O PENDENTE já está na fila: mexer nele só recomeçaria a espera. Nunca muda a
-     * referência, o slug nem a origem de um aviso que existe. Teto próprio de {@value #MAXIMO_DE_RETORNOS} por referência.
+     * referência, o slug nem a origem de um aviso que existe. Teto próprio de {@value #MAXIMO_DE_RETORNOS} por referência. O {@code slug} só serve à
+     * consulta ao provedor, e o do webhook o substitui.
      */
-    boolean registrarRetorno(UUID consultoriaId, String provedor, String referencia, String transacao, String hashCorpo) {
-        return jdbc.update("insert into aviso_de_pagamento (id, consultoria_id, provedor, referencia, transacao, hash_corpo, "
+    boolean registrarRetorno(UUID consultoriaId, String provedor, String referencia, String transacao, String slug,
+                             String hashCorpo) {
+        return jdbc.update("insert into aviso_de_pagamento (id, consultoria_id, provedor, referencia, transacao, slug, hash_corpo, "
                 + "recebido_em, revisao, proxima_tentativa, situacao, evento_tipo) select ?::uuid, ?::uuid, ?::varchar, ?::varchar, "
-                + "?::varchar, ?::char(64), now(), 1, now(), 'PENDENTE', '" + ORIGEM_NAVEGADOR + "' where (select count(*) "
+                + "?::varchar, ?::varchar, ?::char(64), now(), 1, now(), 'PENDENTE', '" + ORIGEM_NAVEGADOR + "' where (select count(*) "
                 + "from aviso_de_pagamento where consultoria_id = ?::uuid and provedor = ?::varchar and referencia = ?::varchar "
                 + "and evento_tipo = '" + ORIGEM_NAVEGADOR + "') < ? "
                 + "on conflict (consultoria_id, provedor, transacao) do update set revisao = aviso_de_pagamento.revisao + 1, "
@@ -191,8 +195,8 @@ class AvisoDePagamentoRepositorio {
                 + "hash_corpo = excluded.hash_corpo where aviso_de_pagamento.situacao in ('APLICADO', 'IGNORADO') "
                 + "and aviso_de_pagamento.referencia = excluded.referencia "
                 + "and aviso_de_pagamento.recebido_em < now() - make_interval(secs => ?)",
-                UUID.randomUUID(), consultoriaId, provedor, referencia, transacao, hashCorpo, consultoriaId, provedor, referencia,
-                MAXIMO_DE_RETORNOS, (double) INTERVALO_DO_RETORNO_EM_SEGUNDOS) > 0;
+                UUID.randomUUID(), consultoriaId, provedor, referencia, transacao, slug, hashCorpo, consultoriaId, provedor,
+                referencia, MAXIMO_DE_RETORNOS, (double) INTERVALO_DO_RETORNO_EM_SEGUNDOS) > 0;
     }
 
     /** O aviso depois de um evento {@code refunded}: o id e se este evento o levou para a conferência agora. */

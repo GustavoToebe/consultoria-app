@@ -43,6 +43,9 @@ class ConclusaoDoAviso {
     private static final long[] ESPERA_SE_NAO_PAGO = {60, 300, 900};
     private static final long ESPERA_MAXIMA_DA_FALHA = 3600;
 
+    /** Motivo da conferência do pagamento que a consulta confirmou, mas cujo webhook não chegou. */
+    static final String PAGO_SEM_AVISO = "PAGO_SEM_AVISO";
+
     private static final String RESUMO_CONFIRMADO = "Baixa automática de um pagamento online confirmado pela InfinitePay.";
     static final String RESUMO_ESTORNO_INFORMADO =
             "Estorno de um pagamento online informado pela InfinitePay; nenhuma baixa foi alterada e ficou para conferir.";
@@ -237,7 +240,7 @@ class ConclusaoDoAviso {
         }
     }
 
-    /** Cobrança aberta: confere valor, link, forma e origem antes de dar a baixa. Qualquer dúvida vai para a conferência. */
+    /** Cobrança aberta: confere valor, link, origem e forma antes de dar a baixa. Qualquer dúvida vai para a conferência. */
     private void aplicar(Reservado aviso, Travado atual, ConsultaDeCobranca consulta, CobrancaAluno cobranca, Long amount,
                          DadosDoPagamento dados) {
         UUID cobrancaId = cobranca.getId();
@@ -257,6 +260,15 @@ class ConclusaoDoAviso {
             paraConferir(aviso, "LINK_DIFERENTE", cobrancaId, amount, dados);
             return;
         }
+        // A baixa automática espera o webhook da mesma transação, que pode chegar depois do navegador.
+        if (!AvisoDePagamentoRepositorio.ORIGEM_WEBHOOK.equals(aviso.eventoTipo())) {
+            if (atual.tentativas() < ESPERA_SE_NAO_PAGO.length) {
+                avisos.reagendar(aviso.consultoriaId(), aviso.id(), ESPERA_SE_NAO_PAGO[atual.tentativas()]);
+            } else {
+                paraConferir(aviso, PAGO_SEM_AVISO, cobrancaId, amount, dados);
+            }
+            return;
+        }
         // Este cuidado vira ruído se o slug do webhook nunca igualar o do /links (o teste de R$ 1 decide). Um link
         // duplicado criado numa corrida também cai aqui, sem perder o pagamento: o treinador confere.
         if (cobranca.getLinkSlug() != null && aviso.slug() != null && !aviso.slug().equals(cobranca.getLinkSlug())) {
@@ -265,15 +277,6 @@ class ConclusaoDoAviso {
         }
         if (consulta.forma() == null) {
             paraConferir(aviso, "FORMA_DESCONHECIDA", cobrancaId, amount, dados);
-            return;
-        }
-        // A baixa automática espera o webhook da mesma transação, que pode chegar depois do navegador.
-        if (!AvisoDePagamentoRepositorio.ORIGEM_WEBHOOK.equals(aviso.eventoTipo())) {
-            if (atual.tentativas() < ESPERA_SE_NAO_PAGO.length) {
-                avisos.reagendar(aviso.consultoriaId(), aviso.id(), ESPERA_SE_NAO_PAGO[atual.tentativas()]);
-            } else {
-                paraConferir(aviso, "CONSULTA_FALHOU", cobrancaId, amount, dados);
-            }
             return;
         }
         // A API não devolve a data do pagamento: vale o dia em que a consulta o viu (Brasília).
