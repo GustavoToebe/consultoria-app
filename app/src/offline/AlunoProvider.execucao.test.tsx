@@ -576,6 +576,8 @@ describe('digitou, salvou (28/12)', () => {
 
   it('o caso do relato: digitou peso e repetições, não tocou em nada e bloqueou o celular; as séries são enviadas uma vez', async () => {
     await montar();
+    // Envio atrasado do teste anterior (máquina carregada) não conta como envio deste.
+    mockEnviarRegistros.mockClear();
     await digitar('a', { carga: 40, repeticoes: 10 });
     await digitar('b', { carga: 42.5, repeticoes: 8 });
     expect(await mockRepositorio.pendentes()).toEqual([]);

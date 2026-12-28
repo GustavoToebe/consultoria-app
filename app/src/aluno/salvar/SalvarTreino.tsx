@@ -7,7 +7,7 @@ import type { Configuracao, ExercicioPlano, Sessao } from '../../api/tipos';
 import { exercicioEhDeMaquina } from '../../dominio/cargaEmPlacas';
 import { ehSerieDeTrabalho } from '../../dominio/cargas';
 import {
-  contagemDeSeries, duracaoDoTreino, precisaAjustarDuracao, sugestaoDoResultado, validarConclusao, type ProblemasDaConclusao,
+  contagemDeSeries, precisaAjustarDuracao, sugestaoDoResultado, validarConclusao, type ProblemasDaConclusao,
 } from '../../dominio/conclusaoDoTreino';
 import { conclusaoLiberada, motivoSemSeries } from '../../dominio/conclusaoComSeries';
 import { campoDaDuracao, PERGUNTA_DURACAO_CURTA, segundosDoCampo, textoDaDuracao, textoDasSeriesMarcadas } from '../../dominio/conclusaoNaTela';
