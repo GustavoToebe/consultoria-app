@@ -23,9 +23,9 @@ const cardio = (n: number, c: Partial<CardioDoTreinador>): CardioDoTreinador => 
   alteradoNoAparelhoEm: '2026-10-19T10:00:00Z', batimentoMedio: null, calorias: null, esforco: null, doPlano: false, exercicioNome: null, restrito: false, ...c,
 });
 const CARDIOS: CardioDoTreinador[] = [
-  cardio(1, { doPlano: true, exercicioNome: 'Esteira inclinada', distanciaM: 5230, inclinacao: 2.5, esforco: 7 }),
+  cardio(1, { doPlano: true, exercicioNome: 'Esteira inclinada', distanciaM: 5230, inclinacao: 2.5, esforco: 7, pedido: { duracaoSeg: 2400 } }),
   cardio(2, { data: '2026-10-18', tipo: 'CORRIDA_AO_AR_LIVRE', duracaoSeg: 3900, distanciaM: 10400, esforco: 8 }),
-  cardio(3, { data: '2026-10-16', doPlano: true, tipo: 'BIKE', exercicioNome: 'Caminhada na esteira com inclinação progressiva e apoio leve nas mãos', distanciaM: 12000, nivel: 8 }),
+  cardio(3, { data: '2026-10-16', doPlano: true, tipo: 'BIKE', exercicioNome: 'Caminhada na esteira com inclinação progressiva e apoio leve nas mãos', distanciaM: 12000, nivel: 8, pedido: { distanciaM: 15000 } }),
   cardio(4, { data: '2026-10-09', tipo: 'ESCADA', duracaoSeg: 1200, andares: 64 }),
 ];
 const SEM_SENSIVEL = ACESSO_TOTAL.filter((p) => p !== 'ALUNO_SENSIVEL_LER');
@@ -65,6 +65,8 @@ for (const largura of [360, 390, 430, 1280, 1366, 1920, 2560, 3440]) {
       await expect(c.getByText('Esteira inclinada · hoje')).toBeVisible();
       await expect(c.getByText('5,23 km em 30:00 · 5:44 min/km · inclinação 2,5%')).toBeVisible();
       await expect(c.getByText('Esforço 7/10')).toBeVisible();
+      // D6: pedido e feito no do plano, sem nota nem opinião; o avulso não tem.
+      await expect(c.getByText(/^Pedido/)).toHaveText(['Pedido 40 min · Feito 30 min', 'Pedido 15 km · Feito 12 km']);
       // O tipo só aparece quando o aluno fez outro cardio no lugar do prescrito.
       await expect(c.getByText('Bike · 12 km em 30:00 · 24 km/h · nível 8')).toBeVisible();
       await expect(c.getByText('Corrida ao ar livre · ontem')).toBeVisible();
@@ -153,7 +155,7 @@ test('muitos registros: cinco por grupo, e "Ver todos" abre o resto pelo teclado
   const linhas = c.getByText(/^Tempo /);
   await expect(linhas).toHaveCount(9);
   const ver = c.getByRole('button', { name: 'Ver todos (8): Por conta própria' });
-  await expect(c.getByRole('button')).toHaveCount(1);
+  await expect(c.getByRole('button')).toHaveCount(2); // com o "Ver evolução"
   await capturar(page, '390-muitos');
   await ver.focus();
   await page.keyboard.press('Enter');
@@ -162,4 +164,44 @@ test('muitos registros: cinco por grupo, e "Ver todos" abre o resto pelo teclado
   await expect(menos).toBeFocused();
   await menos.press('Enter');
   await expect(linhas).toHaveCount(9);
+});
+
+for (const largura of [360, 390, 1280, 2560]) {
+  test(`${largura} px · Ver evolução: o histórico inteiro só ao abrir, com totais, recordes e gráficos`, async ({ page }) => {
+    const antigos = [cardio(11, { data: '2025-12-30', tipo: 'CORRIDA_AO_AR_LIVRE', duracaoSeg: 3600, distanciaM: 12100 }), cardio(12, { data: '2026-10-05', tipo: 'ESTEIRA', duracaoSeg: 2400, distanciaM: 6000 })];
+    const api = await abrir(page, { largura, cardios: (p, route) => json(route, p.busca.get('de') === '2000-01-01' ? [...CARDIOS, ...antigos] : CARDIOS) });
+    const inteiros = () => api.pedidos.filter((p) => p.caminho.endsWith('/cardios') && p.busca.get('de') === '2000-01-01').length;
+    expect(inteiros()).toBe(0);
+    const botao = cartao(page).getByRole('button', { name: 'Ver evolução do cardio' });
+    await botao.click();
+    const folha = page.getByRole('dialog', { name: 'Evolução do cardio' });
+    await expect(folha.getByRole('heading', { level: 3 })).toHaveText(['Esta semana', 'Este mês', 'Recordes', 'Distância por cardio', 'Ritmo médio por cardio (min/km)']);
+    expect(inteiros()).toBe(1);
+    await expect(folha.getByLabel('Maior distância: 6 km. em 05/10')).toBeVisible();
+    // Os gráficos medem a coluna depois de abrir: só então dá para ver se algo sai da folha.
+    await esperarAssentar(page, 'css:[role="dialog"], [role="dialog"] svg');
+    expect(await folha.evaluate((el) => [...el.querySelectorAll('*')].filter((f) => f.getBoundingClientRect().right > el.getBoundingClientRect().right + 1).length)).toBe(0);
+    await expect(folha.getByText(/batimento|bpm|caloria|kcal/i)).toHaveCount(0);
+    if (process.env.E2E_CAPTURAS) await page.screenshot({ path: path.join(process.env.E2E_CAPTURAS, `evolucao-treinador-${largura}.png`) });
+    await page.keyboard.press('Escape');
+    await expect(folha).toHaveCount(0);
+    await expect(botao).toBeFocused();
+    expect(api.errosDaPagina).toEqual([]);
+  });
+}
+
+test('Ver evolução: erro com "Tentar de novo" e vazio', async ({ page }) => {
+  let falhar = true;
+  await abrir(page, { largura: 390, cardios: (p, route) => {
+    const e = erroApi(500, 'Erro interno.');
+    return falhar && p.busca.get('de') === '2000-01-01' ? json(route, e.corpo, e.status) : json(route, []);
+  } });
+  await cartao(page).getByRole('button', { name: 'Ver evolução do cardio' }).click();
+  const folha = page.getByRole('dialog', { name: 'Evolução do cardio' });
+  const tentar = folha.getByRole('button', { name: 'Tentar de novo' });
+  await expect(tentar).toBeVisible();
+  falhar = false;
+  await tentar.click();
+  await expect(folha.getByText('O aluno ainda não registrou cardio com tempo.')).toBeVisible();
+  if (process.env.E2E_CAPTURAS) await page.screenshot({ path: path.join(process.env.E2E_CAPTURAS, 'evolucao-treinador-390-vazio.png') });
 });

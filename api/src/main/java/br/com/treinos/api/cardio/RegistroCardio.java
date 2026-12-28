@@ -77,6 +77,7 @@ public class RegistroCardio {
 
     UUID getPlanoVersaoId() { return planoVersaoId; }
     UUID getExercicioUid() { return exercicioUid; }
+    UUID getSerieUid() { return serieUid; }
     UUID getExercicioId() { return exercicioId; }
 
     /** {@code restrito}: sem batimento, calorias e esforço. */

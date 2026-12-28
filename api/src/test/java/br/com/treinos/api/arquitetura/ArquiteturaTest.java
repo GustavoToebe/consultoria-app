@@ -556,7 +556,7 @@ class ArquiteturaTest {
     private static final Set<String> LEITURAS_DAS_FERRAMENTAS = Set.of(
             "AgendaService.listar", "AlimentoRepository.buscarAtivos", "AlimentoRepository.findById", "AlunoRepository.findById",
             "AlunoService.detalhe", "AlunoService.listar", "AlunosDoEscopo.alcancaveis", "AlunosDoEscopo.exigir", "AlunosDoEscopo.responsavelDoFiltro",
-            "AlunosDoEscopo.responsavelTravado", "AnamneseService.detalhe", "AnamneseService.doAluno",
+            "AlunosDoEscopo.responsavelTravado", "AnamneseService.detalhe", "AnamneseService.doAluno", "CardioService.paraTreinador",
             "ArquivoDeExameService.paraOAssistente", "AtualizacaoService.contar", "AtualizacaoService.listar",
             "AutomacoesService.paraRevisar", "AutomacoesService.regras", "CobrancaService.doAluno", "CobrancaService.listar",
             "ComparacaoDeFotosService.baixar", "ComparacaoDeFotosService.linhaDoTempo",

@@ -54,17 +54,18 @@ function Familia({ grupo, modo, aberta }: { grupo: FamiliaDasRegras; modo: ModoD
   const { cores } = useTema();
   const secreto = grupo.itens.some((e) => e.secreto);
   const privado = grupo.itens.some((e) => e.privado);
+  // Na temporada nenhum emblema vale XP: dizer só destes daria a entender que os outros valem.
+  const semXp = modo !== 'TEMPORADA' && grupo.itens.every((e) => e.xp === 0);
   return (
     <View testID={`familia-${grupo.familia}`} style={[estilos.familia, { borderTopColor: cores.divisor }]}>
       <SecaoRecolhivel titulo={grupo.nome} abertaInicial={aberta} rotuloAcessivel={`${grupo.nome}, ${quantos(grupo.itens.length)}`}
         aoLadoDoTitulo={<Texto variante="pequeno" numerico>{grupo.itens.length}</Texto>}
         resumo={<View style={estilos.previa}>{grupo.itens.map((e) => <Emblema key={e.codigo} face={face(e)} tamanho={28} />)}</View>}>
         {secreto ? <ListaComIcones itens={[{ icone: EyeOff, texto: 'O aluno só descobre quando ganha.' }]} /> : null}
-        {privado ? (
+        {semXp || privado ? (
           <ListaComIcones compacta itens={[
-            // Na temporada nenhum emblema vale XP: dizer só deste daria a entender que os outros valem.
-            ...(modo === 'TEMPORADA' ? [] : [{ icone: Ban, texto: 'Não vale XP.' }]),
-            { icone: Lock, texto: 'Os outros alunos não veem. A equipe com acesso a dados sensíveis vê na ficha.' },
+            ...(semXp ? [{ icone: Ban, texto: 'Não vale XP.' }] : []),
+            ...(privado ? [{ icone: Lock, texto: 'Os outros alunos não veem. A equipe com acesso a dados sensíveis vê na ficha.' }] : []),
           ]} />
         ) : null}
         <View role="list" style={estilos.emblemas}>

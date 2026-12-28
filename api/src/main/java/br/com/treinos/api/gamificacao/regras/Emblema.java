@@ -7,7 +7,7 @@ import static br.com.treinos.api.gamificacao.regras.Familia.*;
 import static br.com.treinos.api.gamificacao.regras.Raridade.*;
 
 /**
- * O catálogo dos 54 emblemas. O nome da constante é a chave gravada em {@code conquista_aluno.tipo}: não renomear. Texto e
+ * O catálogo dos 57 emblemas. O nome da constante é a chave gravada em {@code conquista_aluno.tipo}: não renomear. Texto e
  * desenho são originais; nada aqui fala de peso, medida, foto, exame ou suplemento.
  */
 public enum Emblema {
@@ -49,6 +49,10 @@ public enum Emblema {
     MOBILIDADE_10(MOBILIDADE, DIAS_DE_MOBILIDADE, 10, 2, COMUM, "Destravado", "10 dias com a mobilidade feita."),
     MOBILIDADE_40(MOBILIDADE, DIAS_DE_MOBILIDADE, 40, 3, RARO, "Amplitude", "40 dias com a mobilidade feita."),
     MOBILIDADE_120(MOBILIDADE, DIAS_DE_MOBILIDADE, 120, 4, EPICO, "Sem travas", "120 dias com a mobilidade feita."),
+
+    CARDIO_5K(CARDIO, KM_NUM_CARDIO, 5, 1, COMUM, "Cinco de uma vez", "5 km num só registro de corrida, esteira ou caminhada."),
+    CARDIO_10K(CARDIO, KM_NUM_CARDIO, 10, 2, RARO, "Dez de uma vez", "10 km num só registro de corrida, esteira ou caminhada."),
+    CARDIO_100KM(CARDIO, KM_DE_CARDIO, 100, 3, EPICO, "Cem quilômetros", "100 km somados em corrida, esteira e caminhada."),
 
     CICLOS_1(CICLO, CICLOS_FECHADOS, 1, 1, RARO, "Missão cumprida", "Fechou um plano com 80% das semanas cumpridas."),
     CICLOS_3(CICLO, CICLOS_FECHADOS, 3, 2, EPICO, "Três ciclos", "Fechou 3 planos com 80% das semanas cumpridas."),
@@ -104,9 +108,9 @@ public enum Emblema {
     public String titulo() { return titulo; }
     public String descricao() { return descricao; }
 
-    /** XP que o emblema dá uma vez; a família Diário não dá. */
+    /** XP que o emblema dá uma vez; as famílias Diário e Cardio não dão. */
     public int xp() {
-        return familia == DIARIO ? 0 : raridade.xp();
+        return familia == DIARIO || familia == CARDIO ? 0 : raridade.xp();
     }
 
     /** Chave desconhecida (catálogo antigo) vira vazio em vez de quebrar a tela. */

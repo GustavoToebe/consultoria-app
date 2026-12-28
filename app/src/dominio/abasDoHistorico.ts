@@ -8,7 +8,7 @@ import { LARGURA_MENU_LATERAL } from '../tema/tokens';
  */
 export type AbaDoHistorico = 'treinos' | 'corpo' | 'atualizacoes';
 
-export type BlocoDoHistorico = 'ainda' | 'registros' | 'cardio' | 'progresso' | 'peso' | 'avaliacao' | 'fotos' | 'atualizacoes';
+export type BlocoDoHistorico = 'ainda' | 'registros' | 'cardio' | 'evolucaoDoCardio' | 'progresso' | 'peso' | 'avaliacao' | 'fotos' | 'atualizacoes';
 
 export const ABAS_DO_HISTORICO: readonly { valor: AbaDoHistorico; rotulo: string }[] = [
   { valor: 'treinos', rotulo: 'Treinos' },
@@ -23,7 +23,7 @@ export function abaDoHistorico(parametro: string | string[] | undefined): AbaDoH
 }
 
 /** Ordem da coluna única (celular e app): as fotos depois da avaliação, como no Corpo em uma coluna (Peso, Avaliação, Fotos; 28/11). */
-export const ORDEM_NUMA_COLUNA: readonly BlocoDoHistorico[] = ['atualizacoes', 'ainda', 'registros', 'cardio', 'progresso', 'peso', 'avaliacao', 'fotos'];
+export const ORDEM_NUMA_COLUNA: readonly BlocoDoHistorico[] = ['atualizacoes', 'ainda', 'registros', 'cardio', 'evolucaoDoCardio', 'progresso', 'peso', 'avaliacao', 'fotos'];
 
 /**
  * "Ainda não enviados" pede ação (tentar enviar de novo) e vale para qualquer aba: fica no topo de todas, logo abaixo das
@@ -42,13 +42,13 @@ export interface ArranjoDaAba {
 }
 
 /**
- * Treinos: Registros e cargas na principal (as divisões em colunas por dentro), o Cardio e o Progresso por exercício no apoio. Corpo
+ * Treinos: Registros e cargas na principal (as divisões em colunas por dentro) com a Evolução do cardio embaixo, o Cardio e o Progresso por exercício no apoio. Corpo
  * (28/11): Peso e Fotos lado a lado com a mesma altura e a Avaliação na largura toda embaixo; numa coluna, Peso, Avaliação
  * e Fotos (a ordem de `principal`). Atualizações: a lista das enviadas, na
  * largura do contêiner (as linhas em colunas por dentro), começando na borda do título.
  */
 export const ARRANJO_DA_ABA: Readonly<Record<AbaDoHistorico, ArranjoDaAba>> = {
-  treinos: { principal: ['registros'], apoio: ['progresso', 'cardio'], rotuloDoApoio: 'Progresso por exercício e cardio', emColunas: false },
+  treinos: { principal: ['registros', 'evolucaoDoCardio'], apoio: ['progresso', 'cardio'], rotuloDoApoio: 'Progresso por exercício e cardio', emColunas: false },
   corpo: { principal: ['peso', 'avaliacao', 'fotos'], apoio: [], rotuloDoApoio: null, emColunas: true },
   atualizacoes: { principal: ['atualizacoes'], apoio: [], rotuloDoApoio: null, emColunas: false },
 };
