@@ -10,5 +10,5 @@ para: []
 status: publicado
 resumo: "Preencheu o peso e as repetições? A série é salva sozinha e enviada quando houver internet. Se ficou um treino de outro dia sem salvar, o app avisa ao abrir."
 link: /aluno
-prs: []
+prs: [582]
 ---

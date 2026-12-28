@@ -57,7 +57,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "Preencheu o peso e as repetições? A série é salva sozinha e enviada quando houver internet. Se ficou um treino de outro dia sem salvar, o app avisa ao abrir.",
     "corpo": "",
-    "prs": []
+    "prs": [
+      582
+    ]
   },
   {
     "id": "nov-2026-12-campeonatos",
