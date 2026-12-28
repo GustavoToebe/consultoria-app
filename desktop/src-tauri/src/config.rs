@@ -278,4 +278,12 @@ mod tests {
         assert_eq!(config.ambiente, AmbienteDesktop::Dev);
         assert_eq!(config.url_api, URL_API_DEV_PADRAO);
     }
+
+    /// A versão publicada vem do `tauri.conf.json`; a do Cargo aparece no binário e tem de ser a mesma.
+    #[test]
+    fn versao_do_cargo_e_do_tauri_conf_sao_iguais() {
+        let configuracao: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).expect("JSON válido");
+        assert_eq!(configuracao["version"], env!("CARGO_PKG_VERSION"));
+    }
 }

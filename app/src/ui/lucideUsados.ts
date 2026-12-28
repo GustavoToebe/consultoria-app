@@ -70,6 +70,7 @@ export { default as ChevronsRight } from 'lucide-react-native/icons/chevrons-rig
 export { default as ChevronsUpDown } from 'lucide-react-native/icons/chevrons-up-down';
 export { default as Circle } from 'lucide-react-native/icons/circle';
 export { default as CircleAlert } from 'lucide-react-native/icons/circle-alert';
+export { default as CircleArrowUp } from 'lucide-react-native/icons/circle-arrow-up';
 export { default as CircleCheck } from 'lucide-react-native/icons/circle-check';
 export { default as CircleDollarSign } from 'lucide-react-native/icons/circle-dollar-sign';
 export { default as CircleDot } from 'lucide-react-native/icons/circle-dot';

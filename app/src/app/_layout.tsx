@@ -19,6 +19,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AberturaDoApp } from '../abertura/AberturaDoApp';
 import { tituloDaPagina } from '../dominio/telas';
+import { AtualizacaoDesktop } from '../desktop/AtualizacaoDesktop';
 import { BarraJanelaPublicaDesktop } from '../desktop/BarraJanelaPublicaDesktop';
 import { ErrorBoundaryDesktop } from '../desktop/ErrorBoundaryDesktop';
 import { BarraAtualizacaoPwa } from '../pwa/BarraAtualizacaoPwa';
@@ -152,6 +153,7 @@ function Conteudo() {
           </ComFaixaDeAtualizacao>
           <BarraAtualizacaoPwa />
         </BarraDeTituloPwa>
+        <AtualizacaoDesktop />
       </View>
     </ErrorBoundaryDesktop>
   );

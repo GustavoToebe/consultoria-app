@@ -7,6 +7,7 @@ import {
 } from '../offline/repositorioDesktop';
 import { ehDesktop } from '../plataforma/ambiente';
 import { invocarComandoDesktop } from '../plataforma/ponteDesktop';
+import { edicaoBloqueada } from './estadoDaAtualizacao';
 import type { EstadoSincronizacaoDesktop } from './BarraDeEstadoDesktop';
 
 interface RespostaApiSyncDesktop {
@@ -163,7 +164,8 @@ async function executarCicloSincronizacao(): Promise<ResumoFilaDesktop | null> {
   let falhasConclusao = 0;
 
   for (const item of elegiveis) {
-    if (!estaOnlineNavegador()) {
+    // Atualização em preparo: o que falta enviar fica na fila e vai na próxima abertura.
+    if (!estaOnlineNavegador() || edicaoBloqueada()) {
       break;
     }
 

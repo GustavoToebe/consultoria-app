@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import { avisarBancoMaisNovo } from '../desktop/estadoDaAtualizacao';
 import { SessaoProvider, useSessao } from './SessaoProvider';
 
 const CHAVE_COMPUTADOR_COMPARTILHADO = 'overtraining:desktop:computador_compartilhado';
@@ -25,6 +26,7 @@ const mockVerificarDesbloqueioOffline = jest.fn((..._args: unknown[]) =>
   }),
 );
 
+jest.mock('../desktop/estadoDaAtualizacao', () => ({ avisarBancoMaisNovo: jest.fn() }));
 jest.mock('../plataforma/ambiente', () => ({
   ehDesktop: () => mockEhDesktop,
   sistemaDesktop: () => 'windows',
@@ -176,6 +178,13 @@ describe('SessaoProvider — ciclo de vida do banco SQLite no desktop', () => {
     await Renderer.act(async () => sessao().sair());
     expect(mockFecharBanco).toHaveBeenCalledWith(false);
     expect(sessao().situacao).toBe('anonimo');
+  });
+
+  it('banco gravado por versão mais nova: avisa e a sessão abre mesmo assim', async () => {
+    mockAbrirBanco.mockRejectedValueOnce({ codigo: 'BANCO_MAIS_NOVO', mensagem: 'x' });
+    const sessao = await montar();
+    expect(avisarBancoMaisNovo).toHaveBeenLastCalledWith(true);
+    expect(sessao().situacao).toBe('autenticado');
   });
 
   it('com computador compartilhado ativo abre banco efêmero e fecha limpando arquivos ao sair', async () => {

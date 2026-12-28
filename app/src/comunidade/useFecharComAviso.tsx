@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
+import { marcarPendencia } from '../plataforma/pendenciasDaJanela';
 import { AvisoSairSemSalvar, type TextosDaSaida } from '../ui/GuardaDeSaida';
 
 /**
@@ -27,6 +28,8 @@ export function useFecharComAviso(visivel: boolean, alterado: boolean, descartar
       ultimoCampo.current = null;
     };
   }, [visivel]);
+
+  useEffect(() => (visivel && alterado ? marcarPendencia() : undefined), [visivel, alterado]);
 
   const fechar = () => {
     if (!alterado) { descartar(); return; }

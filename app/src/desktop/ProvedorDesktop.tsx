@@ -19,6 +19,7 @@ import {
   type ResumoFilaDesktop,
 } from '../offline/repositorioDesktop';
 import { ehDesktop } from '../plataforma/ambiente';
+import { marcarPendencia } from '../plataforma/pendenciasDaJanela';
 import {
   invocarComandoDesktop,
   ouvirEventoDesktop,
@@ -376,6 +377,10 @@ function ProvedorDesktopAtivo({ children, papel = 'treinador' }: ProvedorDesktop
     return () => window.removeEventListener('overtraining:aba-alteracoes', aoAlteracoes);
   }, []);
 
+  // Aba de trás com alteração não salva também segura a atualização (a da frente a `GuardaDeSaida` já conta).
+  const algumaAbaSuja = estadoAbas.abas.some((a) => a.alteracoesNaoSalvas);
+  useEffect(() => (algumaAbaSuja ? marcarPendencia() : undefined), [algumaAbaSuja]);
+
   const navegarParaAba = useCallback((rota: string) => {
     ignorarProximaRotaRef.current = rota;
     router.push(rota as Href);
@@ -663,10 +668,7 @@ function ProvedorDesktopAtivo({ children, papel = 'treinador' }: ProvedorDesktop
           setAbaConfirmarFechar(null);
           return true;
         }
-        if (modalAtivo !== 'nenhum') {
-          setModalAtivo('nenhum');
-          return true;
-        }
+        // Os modais são `Folha`: fecham sozinhos no Esc, e só depois da confirmação que estiver por cima.
         if (menuContexto) {
           setMenuContexto(null);
           return true;
@@ -698,7 +700,6 @@ function ProvedorDesktopAtivo({ children, papel = 'treinador' }: ProvedorDesktop
       aplicarTransicaoDeAba,
       aplicarZoom,
       menuContexto,
-      modalAtivo,
       navegar,
       rotaPadrao,
       rotasAtalho,

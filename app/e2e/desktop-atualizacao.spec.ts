@@ -1,0 +1,281 @@
+import { expect, test, type Page } from '@playwright/test';
+
+import type { EstadoAtualizacao } from '../src/desktop/estadoDaAtualizacao';
+import { PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+
+/**
+ * Atualização do aplicativo desktop com o Tauri simulado: a faixa, a tela Sobre e o bloqueio da edição, com os eventos
+ * do Rust emitidos pelo teste. `CAPTURAS=<pasta>` grava as telas. Só dados fictícios.
+ */
+const NOTAS = '- O editor de dieta guarda o rascunho mais rápido\n- A lista de alunos abre com menos espera\n- Correção no PDF do treino com nome longo';
+const BASE: EstadoAtualizacao = { fase: 'ociosa', versaoAtual: '0.1.0', canal: 'estavel', instalarAoSair: false };
+const PRONTA: EstadoAtualizacao = { ...BASE, fase: 'pronta', novaVersao: '0.2.0', notas: NOTAS };
+
+interface Chamada { comando: string; args?: Record<string, unknown> }
+interface JanelaFalsa {
+  tauriFalso: { estado: EstadoAtualizacao; chamadas: Chamada[]; emitir: (evento: string, payload: unknown) => void };
+}
+
+interface Opcoes { largura?: number; escuro?: boolean; bancoMaisNovo?: boolean; caminho?: string; estado?: EstadoAtualizacao }
+
+async function abrir(page: Page, { largura = 1280, escuro = false, bancoMaisNovo = false, caminho = '/treinador/alunos/novo', estado = BASE }: Opcoes = {}) {
+  await page.setViewportSize({ width: largura, height: 800 });
+  const api = await sessao(page, TREINADOR, { permissoes: PERMISSOES_TREINADOR });
+  const login = (api['POST /auth/refresh'] as { corpo: unknown }).corpo;
+  await page.addInitScript(({ login: sessaoFalsa, estado: inicial, preferencias, maisNovo }) => {
+    const retornos = new Map<number, (r: unknown) => void>();
+    const ouvintes = new Map<string, number[]>();
+    const kv = new Map<string, string>(preferencias);
+    const chamadas: Chamada[] = [];
+    let proximo = 1;
+    const falso = {
+      estado: inicial,
+      chamadas,
+      emitir: (evento: string, payload: unknown) => {
+        for (const id of ouvintes.get(evento) ?? []) retornos.get(id)?.({ event: evento, id, payload });
+      },
+    };
+    const mudar = (parte: Partial<EstadoAtualizacao>) => {
+      falso.estado = { ...falso.estado, ...parte };
+      falso.emitir('overtraining:atualizacao-estado', falso.estado);
+      return falso.estado;
+    };
+    const fila = { pendentes: 0, sincronizando: 0, conflitos: 0, erros: 0, estadoGeral: 'sincronizado' };
+    const invocar = async (comando: string, args?: Record<string, unknown>): Promise<unknown> => {
+      chamadas.push({ comando, args });
+      switch (comando) {
+        case 'plugin:event|listen': {
+          const evento = args?.event as string;
+          ouvintes.set(evento, [...(ouvintes.get(evento) ?? []), args?.handler as number]);
+          return proximo++;
+        }
+        case 'sessao_renovar': return { situacao: 'renovada', sessao: sessaoFalsa };
+        case 'sessao_requisicao_api': {
+          const e = args?.entrada as { caminho: string; metodo: string; corpoJson?: unknown };
+          const r = await fetch(`/api${e.caminho}`, {
+            method: e.metodo,
+            headers: { 'Content-Type': 'application/json' },
+            body: e.corpoJson === undefined ? undefined : JSON.stringify(e.corpoJson),
+          });
+          const texto = await r.text();
+          return { status: r.status, ok: r.ok, corpoJson: texto ? JSON.parse(texto) : undefined, sessaoEncerrada: false, trocaDeUsuario: false };
+        }
+        case 'obter_info_ambiente':
+          return { versaoApp: '0.1.0', sistemaOperacional: 'windows', arquitetura: 'x86_64', ambiente: 'producao', urlApi: '', emDesenvolvimento: false };
+        case 'banco_abrir_conta':
+          if (maisNovo) throw { codigo: 'BANCO_MAIS_NOVO', mensagem: 'Banco de uma versão mais nova.' };
+          return { ambiente: 'producao', computadorCompartilhado: false, versaoEsquema: 1, resumoFila: fila };
+        case 'banco_kv_ler': return kv.get(args?.chave as string) ?? null;
+        case 'banco_kv_gravar': kv.set(args?.chave as string, args?.valor as string); return null;
+        case 'banco_kv_listar_chaves': return [...kv.keys()];
+        case 'banco_fila_listar': case 'banco_rascunho_listar': return [];
+        case 'banco_fila_resumo': case 'banco_fila_atualizar_estado': return fila;
+        case 'adquirir_lock_edicao': return { adquirido: true, janelaDona: 'main' };
+        case 'atualizacao_adiar': return mudar({ fase: falso.estado.novaVersao ? 'pronta' : 'ociosa', erro: undefined, adiadaPor: undefined });
+        case 'atualizacao_instalar_ao_sair': return mudar({ instalarAoSair: args?.ligado as boolean });
+        case 'atualizacao_definir_canal': return mudar({ canal: args?.canal as 'piloto' });
+        case 'atualizacao_estado': case 'atualizacao_verificar': case 'atualizacao_instalar_agora': return falso.estado;
+        default: return null;
+      }
+    };
+    Object.assign(window, {
+      tauriFalso: falso,
+      __TAURI_INTERNALS__: {
+        metadata: { currentWindow: { label: 'main' }, currentWebview: { label: 'main' } },
+        invoke: invocar,
+        transformCallback: (f: (r: unknown) => void) => { retornos.set(proximo, f); return proximo++; },
+        unregisterCallback: (id: number) => retornos.delete(id),
+      },
+    });
+  }, {
+    login,
+    estado,
+    maisNovo: bancoMaisNovo,
+    preferencias: [[`treinos:${TREINADOR.id}:preferencias`, JSON.stringify({ tema: escuro ? 'ESCURO' : 'CLARO' })]] as [string, string][],
+  });
+  if (escuro) await page.addInitScript((id) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: 'ESCURO' })), TREINADOR.id);
+  const simulada = await simularApi(page, { ...api, 'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } } });
+  await page.goto(caminho);
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+  await expect.poll(async () => (await comandos(page)).includes('atualizacao_estado')).toBe(true);
+  return simulada;
+}
+
+const comandos = (page: Page) => page.evaluate(() => (window as unknown as JanelaFalsa).tauriFalso.chamadas.map((c) => c.comando));
+const respostas = (page: Page) => page.evaluate(() => (window as unknown as JanelaFalsa).tauriFalso.chamadas
+  .filter((c) => c.comando === 'atualizacao_janela_pronta').map((c) => c.args?.pendencias));
+
+const emitir = (page: Page, estado: EstadoAtualizacao) => page.evaluate((e) => {
+  const falso = (window as unknown as JanelaFalsa).tauriFalso;
+  falso.estado = e;
+  falso.emitir('overtraining:atualizacao-estado', e);
+}, estado);
+const pedirPreparo = (page: Page) => page.evaluate(() => (window as unknown as JanelaFalsa).tauriFalso.emitir('overtraining:atualizacao-preparar', null));
+
+const foto = async (page: Page, nome: string) => {
+  if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/${nome}.png` });
+};
+
+const faixa = (page: Page) => page.getByTestId('faixa-atualizacao-desktop');
+const bloqueio = (page: Page) => page.getByTestId('bloqueio-atualizacao-desktop');
+const abrirSobre = async (page: Page) => {
+  await page.getByTestId('barra-menu-opcoes').click();
+  await page.getByTestId('menu-principal-desktop').getByText('Sobre e diagnóstico').click();
+  await expect(page.getByRole('dialog', { name: 'Sobre o Overtraining Desktop' })).toBeVisible();
+};
+
+for (const largura of [1280, 390]) {
+  for (const escuro of [false, true]) {
+    const sufixo = `${largura}-${escuro ? 'escuro' : 'claro'}`;
+    test(`faixa: versão pronta, novidades, falhas e versão mínima (${sufixo})`, async ({ page }) => {
+      const { errosDaPagina } = await abrir(page, { largura, escuro });
+      await expect(faixa(page)).toHaveCount(0);
+
+      await emitir(page, PRONTA);
+      await expect(faixa(page)).toContainText('Versão 0.2.0 pronta para instalar.');
+      await foto(page, `faixa-pronta-${sufixo}`);
+      // A janela tem mínimo de 1024 px; em 390 confere só que as ações da faixa quebram a linha em vez de sair da tela.
+      const instalar = (await page.getByTestId('faixa-instalar').boundingBox())!;
+      expect(instalar.x + instalar.width).toBeLessThanOrEqual(largura);
+
+      await faixa(page).getByRole('button', { name: 'Ver novidades' }).click();
+      const novidades = page.getByRole('dialog', { name: 'Novidades da versão 0.2.0' });
+      await expect(novidades).toContainText('Correção no PDF do treino');
+      await foto(page, `novidades-${sufixo}`);
+      await page.keyboard.press('Escape');
+      await expect(novidades).toHaveCount(0);
+
+      await emitir(page, { ...PRONTA, adiadaPor: ['Overtraining — Dieta', 'Overtraining — Treino'] });
+      await expect(faixa(page)).toContainText('Salve ou feche o que está aberto em: Dieta e Treino.');
+      await foto(page, `faixa-adiada-${sufixo}`);
+
+      await emitir(page, { ...BASE, erro: { codigo: 'ATUALIZACAO_NAO_CONCLUIDA' } });
+      await expect(faixa(page)).toContainText('A última atualização não terminou.');
+      await foto(page, `faixa-nao-concluida-${sufixo}`);
+
+      await emitir(page, { ...BASE, versaoMinima: '0.2.0' });
+      await expect(faixa(page)).toContainText('ficou antiga demais');
+      await expect(faixa(page).getByRole('button', { name: /Depois|Dispensar/ })).toHaveCount(0);
+      await foto(page, `faixa-versao-minima-${sufixo}`);
+      expect(errosDaPagina).toEqual([]);
+    });
+
+    test(`Sobre: download, pronta com novidades, falha e piloto (${sufixo})`, async ({ page }) => {
+      await abrir(page, { largura, escuro });
+      await abrirSobre(page);
+      await emitir(page, { ...BASE, fase: 'baixando', novaVersao: '0.2.0', progresso: { baixado: 3_500_000, total: 8_700_000 } });
+      await expect(page.getByTestId('sobre-mensagem-atualizacao')).toHaveText('Baixando a versão 0.2.0: 3,3 de 8,3 MB');
+      await expect(page.getByRole('progressbar', { name: 'Download da atualização' })).toBeVisible();
+      await foto(page, `sobre-baixando-${sufixo}`);
+
+      await emitir(page, PRONTA);
+      await expect(page.getByTestId('sobre-novidades')).toBeVisible();
+      await page.getByTestId('sobre-instalar-atualizacao').scrollIntoViewIfNeeded();
+      await foto(page, `sobre-pronta-${sufixo}`);
+
+      await emitir(page, { ...PRONTA, erro: { codigo: 'BACKUP_FALHOU' } });
+      await expect(page.getByTestId('sobre-falha-atualizacao')).toContainText('Libere espaço em disco');
+      await expect(page.getByText('BACKUP_FALHOU')).toHaveCount(0);
+      await foto(page, `sobre-falha-${sufixo}`);
+
+      await page.getByTestId('toggle-canal-piloto').scrollIntoViewIfNeeded();
+      await page.getByTestId('toggle-canal-piloto').click();
+      await expect(page.getByRole('alertdialog')).toBeVisible();
+      await foto(page, `sobre-piloto-${sufixo}`);
+      // O Esc é da confirmação: a tela Sobre continua aberta e o canal não muda.
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('alertdialog')).toHaveCount(0);
+      await expect(page.getByRole('dialog', { name: 'Sobre o Overtraining Desktop' })).toBeVisible();
+      expect(await comandos(page)).not.toContain('atualizacao_definir_canal');
+    });
+
+    test(`bloqueio: prende a edição e solta ao adiar (${sufixo})`, async ({ page }) => {
+      await abrir(page, { largura, escuro });
+      await emitir(page, PRONTA);
+      const nome = page.getByRole('textbox').first();
+      await nome.focus();
+      await emitir(page, { ...PRONTA, fase: 'preparando' });
+      await pedirPreparo(page);
+      await expect(bloqueio(page)).toBeVisible();
+      await expect.poll(() => respostas(page)).toEqual([0]);
+      await foto(page, `preparando-${sufixo}`);
+
+      // Digitar e os atalhos do app não chegam à tela de trás.
+      await page.keyboard.type('abc');
+      await page.keyboard.press('Control+t');
+      await expect(nome).toHaveValue('');
+      await page.getByTestId('bloqueio-adiar').focus();
+      await page.keyboard.press('Enter');
+      await expect(bloqueio(page)).toHaveCount(0);
+      await expect(nome).toBeFocused();
+
+      await emitir(page, { ...PRONTA, fase: 'instalando' });
+      await expect(bloqueio(page)).toContainText('Instalando a versão nova');
+      await expect(page.getByTestId('bloqueio-adiar')).toHaveCount(0);
+      // Depois de começar a instalar, nem dois Esc soltam a tela.
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+      await expect(bloqueio(page)).toBeVisible();
+      await foto(page, `instalando-${sufixo}`);
+    });
+  }
+}
+
+test('alteração não salva na tela conta como pendência e continua no campo', async ({ page }) => {
+  await abrir(page);
+  const nome = page.getByRole('textbox').first();
+  await nome.fill('Aluno Fictício');
+  await emitir(page, { ...PRONTA, fase: 'preparando' });
+  await pedirPreparo(page);
+  await expect.poll(async () => (await respostas(page)).length).toBe(1);
+  expect(Number((await respostas(page))[0])).toBeGreaterThan(0);
+  await emitir(page, { ...PRONTA, adiadaPor: ['Overtraining'] });
+  await expect(faixa(page)).toContainText('há alterações não salvas nesta janela');
+  await expect(nome).toHaveValue('Aluno Fictício');
+});
+
+test('instalar pela tela Sobre: adiar com Esc fecha só o bloqueio', async ({ page }) => {
+  await abrir(page);
+  await emitir(page, PRONTA);
+  await abrirSobre(page);
+  await page.getByTestId('sobre-instalar-atualizacao').click();
+  await expect.poll(async () => (await comandos(page)).includes('atualizacao_instalar_agora')).toBe(true);
+  await emitir(page, { ...PRONTA, fase: 'preparando' });
+  await pedirPreparo(page);
+  await expect(bloqueio(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(bloqueio(page)).toHaveCount(0);
+  const sobre = page.getByRole('dialog', { name: 'Sobre o Overtraining Desktop' });
+  await expect(sobre).toBeVisible();
+  await expect(page.getByTestId('sobre-instalar-atualizacao')).toBeFocused();
+});
+
+test('painel dividido: o que foi digitado lá dentro segura a atualização', async ({ page }) => {
+  await abrir(page);
+  await page.getByTestId('barra-split-view').click();
+  const painel = page.frameLocator('iframe[title^="Painel secundário"]');
+  await expect.poll(() => page.locator('iframe').count()).toBe(1);
+  await page.locator('iframe').evaluate((f) => { (f as HTMLIFrameElement).src = '/treinador/alunos/novo?ovt_painel=1'; });
+  await painel.getByRole('textbox').first().fill('Aluno Fictício');
+  await pedirPreparo(page);
+  await expect.poll(async () => Number((await respostas(page))[0] ?? 0)).toBeGreaterThan(0);
+});
+
+test('banco de uma versão mais nova: avisa e não abre os dados guardados', async ({ page }) => {
+  await abrir(page, { bancoMaisNovo: true });
+  await expect(faixa(page)).toContainText('Nada foi apagado');
+  await expect(faixa(page).getByRole('button', { name: 'Procurar atualização' })).toBeVisible();
+  await foto(page, 'faixa-banco-mais-novo-1280-claro');
+});
+
+test('piloto confirmado troca o canal; "Instalar ao sair" pela faixa guarda e esconde o aviso', async ({ page }) => {
+  await abrir(page);
+  await emitir(page, PRONTA);
+  await faixa(page).getByRole('button', { name: 'Instalar ao sair' }).click();
+  await expect(faixa(page)).toHaveCount(0);
+  await abrirSobre(page);
+  await expect(page.getByTestId('sobre-mensagem-atualizacao')).toContainText('Entra quando você sair');
+  await page.getByTestId('toggle-canal-piloto').click();
+  await page.getByRole('alertdialog').getByRole('button').last().click();
+  await expect.poll(async () => (await comandos(page)).includes('atualizacao_definir_canal')).toBe(true);
+});

@@ -77,6 +77,31 @@ function normalizarErroComando(erro: unknown): ErroPonteDesktop {
   );
 }
 
+const COMANDO_QUE_GRAVA =
+  /^(banco_(kv_gravar|kv_remover|rascunho_salvar|fila_atualizar_estado)|sessao_(renovar|definir_tokens|encerrar)|arquivos_salvar_como)$/;
+
+function ehGravacao(comando: string, args?: Record<string, unknown>): boolean {
+  if (comando !== 'sessao_requisicao_api') return COMANDO_QUE_GRAVA.test(comando);
+  const entrada = args?.entrada as { metodo?: string } | undefined;
+  return (entrada?.metodo ?? 'GET') !== 'GET';
+}
+
+let gravacoes = 0;
+let esperandoGravacoes: (() => void)[] = [];
+
+/** Gravações (na API ou no banco local) que esta janela pediu e ainda não terminaram. */
+export function gravacoesEmCurso(): number {
+  return gravacoes;
+}
+
+/** Resolve quando não houver gravação em curso. Por aviso, não por relógio: janela escondida atrasa os relógios. */
+export function aoTerminarGravacoes(): Promise<void> {
+  if (gravacoes === 0) return Promise.resolve();
+  return new Promise((resolver) => {
+    esperandoGravacoes.push(resolver);
+  });
+}
+
 /**
  * Invoca um comando Rust registrado no Tauri 2.
  * Fora do ambiente desktop, rejeita com um erro amigável padronizado.
@@ -93,10 +118,21 @@ export async function invocarComandoDesktop<T>(
     );
   }
 
+  const grava = ehGravacao(comando, args);
+  if (grava) gravacoes += 1;
   try {
     return await internals.invoke<T>(comando, args);
   } catch (erro) {
     throw normalizarErroComando(erro);
+  } finally {
+    if (grava) {
+      gravacoes -= 1;
+      if (gravacoes === 0) {
+        const avisados = esperandoGravacoes;
+        esperandoGravacoes = [];
+        for (const avisar of avisados) avisar();
+      }
+    }
   }
 }
 

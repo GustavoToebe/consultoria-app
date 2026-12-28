@@ -5,6 +5,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import Inicio from '../../app/index';
 import { BarraSuperiorDesktop } from '../BarraSuperiorDesktop';
 import { PaineisRedimensionaveis } from '../PaineisRedimensionaveis';
+import { carregarEstado } from '../estadoDaAtualizacao';
 import { TelaSobreEDiagnostico } from '../TelaSobreEDiagnostico';
 import { VisualizacaoDivididaDesktop } from '../VisualizacaoDivididaDesktop';
 
@@ -110,6 +111,14 @@ jest.mock('../../ui/Botao', () => {
         { testID, disabled: desabilitado, onPress: aoTocar },
         React.createElement(RNText, null, rotulo),
       ),
+  };
+});
+jest.mock('../../ui/PainelConfirmacao', () => {
+  const React = require('react');
+  const { Pressable } = require('react-native');
+  return {
+    PainelConfirmacao: ({ visivel, aoConfirmar }: { visivel: boolean; aoConfirmar: () => void }) =>
+      visivel ? React.createElement(Pressable, { testID: 'confirmar-piloto', onPress: aoConfirmar }) : null,
   };
 });
 jest.mock('../../components/ui/switch', () => {
@@ -244,7 +253,7 @@ describe('desktop — auditoria independente (C3, A1, A5, A6, M3)', () => {
     expect(r2.root.findByProps({ testID: 'redirect-destino' }).props.children).toBe('/treinador');
   });
 
-  it('A1/A5/M3: TelaSobreEDiagnostico exibe aviso ao ativar computador compartilhado, permite baixar/instalar atualização e limpa timer de copiado no unmount', async () => {
+  it('A1/A5/M3: TelaSobreEDiagnostico exibe aviso ao ativar computador compartilhado, procura e instala a atualização, confirma o canal piloto e limpa timer de copiado no unmount', async () => {
     jest.useFakeTimers();
     const aoAlterarComputadorCompartilhado = jest.fn(async () => undefined);
     mockInvocarComando.mockImplementation(async (comando: string) => {
@@ -259,14 +268,14 @@ describe('desktop — auditoria independente (C3, A1, A5, A6, M3)', () => {
         };
       }
       if (comando === 'plugin:autostart|is_enabled') return false;
-      if (comando === 'verificar_atualizacoes') {
-        return { disponivel: true, versao: '1.1.0' };
-      }
-      if (comando === 'atualizacao_aplicar') {
-        return undefined;
+      const base = { versaoAtual: '1.0.0', canal: 'estavel', instalarAoSair: false };
+      if (comando === 'atualizacao_estado') return { ...base, fase: 'ociosa' };
+      if (comando === 'atualizacao_verificar') {
+        return { ...base, fase: 'pronta', novaVersao: '1.1.0', notas: 'Agenda mais rápida.' };
       }
       return undefined;
     });
+    await act(() => carregarEstado());
 
     const r = renderizar(
       <TelaSobreEDiagnostico
@@ -278,7 +287,12 @@ describe('desktop — auditoria independente (C3, A1, A5, A6, M3)', () => {
     );
     await drenarMicrotasks();
 
-    // A5: verificação automática disparada e botão "Baixar e instalar atualização" visível
+    // A5: verificação automática disparada, versão e novidades na tela e botão "Reiniciar e atualizar" visível
+    expect(mockInvocarComando).toHaveBeenCalledWith('atualizacao_verificar', undefined);
+    expect(
+      r.root.findByProps({ testID: 'sobre-mensagem-atualizacao' }).props.children,
+    ).toBe('Versão 1.1.0 pronta para instalar.');
+    expect(JSON.stringify(r.toJSON())).toContain('Agenda mais rápida.');
     const btnInstalar = r.root.find(
       (n) => n.props.testID === 'sobre-instalar-atualizacao' && typeof n.props.onPress === 'function',
     );
@@ -288,7 +302,19 @@ describe('desktop — auditoria independente (C3, A1, A5, A6, M3)', () => {
       btnInstalar.props.onPress();
       await Promise.resolve();
     });
-    expect(mockInvocarComando).toHaveBeenCalledWith('atualizacao_aplicar');
+    expect(mockInvocarComando).toHaveBeenCalledWith('atualizacao_instalar_agora', undefined);
+
+    // Canal piloto: o interruptor só pergunta; quem troca é a confirmação na tela
+    const tocar = (testID: string) =>
+      act(async () => {
+        r.root
+          .find((n) => n.props.testID === testID && typeof n.props.onPress === 'function')
+          .props.onPress();
+      });
+    await tocar('toggle-canal-piloto');
+    expect(mockInvocarComando).not.toHaveBeenCalledWith('atualizacao_definir_canal', expect.anything());
+    await tocar('confirmar-piloto');
+    expect(mockInvocarComando).toHaveBeenCalledWith('atualizacao_definir_canal', { canal: 'piloto' });
 
     // A1: ativar computador compartilhado chama callback e exibe aviso imediato em português
     const toggle = r.root.find(

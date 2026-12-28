@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Clipboard from 'expo-clipboard';
-import { Check, Copy, Laptop, RefreshCw, ShieldCheck } from 'lucide-react-native';
+import { Check, CircleArrowUp, Copy, Laptop, RefreshCw, ShieldCheck, TriangleAlert } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
@@ -13,22 +13,34 @@ import {
 } from '../plataforma/ponteDesktop';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, fontes, LARGURA_FOLHA_LARGA, RAIO_CONTROLE } from '../tema/tokens';
+import { BarraProgresso } from '../ui/BarraProgresso';
 import { Botao } from '../ui/Botao';
 import { Folha } from '../ui/Folha';
+import { PainelConfirmacao } from '../ui/PainelConfirmacao';
 import { Texto } from '../ui/Texto';
-import { useTeclado } from '../ui/usoWeb';
+import { TextoFormatado } from '../ui/TextoFormatado';
+import {
+  definirCanal,
+  definirInstalarAoSair,
+  instalarAgora,
+  procurarAtualizacao,
+  temVersaoPronta,
+  textoDaFalha,
+  textoDaSituacao,
+  textoDoDownload,
+  useAtualizacaoDesktop,
+  type CanalAtualizacao,
+} from './estadoDaAtualizacao';
 import type { EstadoSincronizacaoDesktop } from './BarraDeEstadoDesktop';
 
 export const CHAVE_COMPUTADOR_COMPARTILHADO = 'overtraining:desktop:computador_compartilhado';
-
-export type CanalAtualizacaoDesktop = 'estavel' | 'piloto' | 'dev';
 
 export interface DadosDiagnosticoSanitizado {
   versaoApp: string;
   ambiente: AmbienteExecucaoDesktop;
   sistemaOperacional: string;
   arquitetura: string;
-  canalAtualizacao: CanalAtualizacaoDesktop;
+  canalAtualizacao: CanalAtualizacao;
   computadorCompartilhado: boolean;
   inicioAutomatico: boolean;
   estadoSync?: EstadoSincronizacaoDesktop;
@@ -39,11 +51,9 @@ export interface TelaSobreEDiagnosticoProps {
   visivel: boolean;
   aoFechar: () => void;
   versaoAppPadrao?: string;
-  canalAtualizacao?: CanalAtualizacaoDesktop;
   estadoSync?: EstadoSincronizacaoDesktop;
   /** Incrementado para disparar automaticamente a verificação de atualização ao abrir. */
   verificarAtualizacaoGatilho?: number;
-  aoVerificarAtualizacoes?: () => Promise<string | void> | string | void;
   aoAlterarInicioAutomatico?: (ativo: boolean) => Promise<void> | void;
   aoAlterarComputadorCompartilhado?: (ativo: boolean) => Promise<void> | void;
 }
@@ -54,10 +64,9 @@ const ROTULO_AMBIENTE: Record<AmbienteExecucaoDesktop, string> = {
   dev: 'Desenvolvimento',
 };
 
-const ROTULO_CANAL: Record<CanalAtualizacaoDesktop, string> = {
+const ROTULO_CANAL: Record<CanalAtualizacao, string> = {
   estavel: 'Estável',
-  piloto: 'Piloto',
-  dev: 'Desenvolvimento',
+  piloto: 'Piloto (versões de teste)',
 };
 
 /**
@@ -113,6 +122,15 @@ function LinhaInformacao({
   );
 }
 
+function FalhaAoGuardar() {
+  const { cores } = useTema();
+  return (
+    <Texto variante="pequeno" cor={cores.perigo} role="alert">
+      Não deu para guardar a escolha neste computador. Tente de novo.
+    </Texto>
+  );
+}
+
 /**
  * Painel "Sobre o Overtraining Desktop e Diagnóstico".
  * Exibe metadados do ambiente desktop, controles de inicialização e privacidade
@@ -122,10 +140,8 @@ export function TelaSobreEDiagnostico({
   visivel,
   aoFechar,
   versaoAppPadrao = '0.1.0',
-  canalAtualizacao,
   estadoSync,
   verificarAtualizacaoGatilho = 0,
-  aoVerificarAtualizacoes,
   aoAlterarInicioAutomatico,
   aoAlterarComputadorCompartilhado,
 }: TelaSobreEDiagnosticoProps) {
@@ -141,13 +157,9 @@ export function TelaSobreEDiagnostico({
   const [inicioAutomatico, setInicioAutomatico] = useState(false);
   const [computadorCompartilhado, setComputadorCompartilhado] = useState(false);
   const [avisoPrivacidade, setAvisoPrivacidade] = useState<string | null>(null);
-  const [verificandoAtualizacao, setVerificandoAtualizacao] = useState(false);
-  const [instalandoAtualizacao, setInstalandoAtualizacao] = useState(false);
-  const [atualizacaoDisponivel, setAtualizacaoDisponivel] = useState<{
-    disponivel: boolean;
-    versao?: string;
-  } | null>(null);
-  const [mensagemAtualizacao, setMensagemAtualizacao] = useState<string | null>(null);
+  const atualizacao = useAtualizacaoDesktop();
+  const [confirmandoPiloto, setConfirmandoPiloto] = useState(false);
+  const [preferenciaQueFalhou, setPreferenciaQueFalhou] = useState<'saida' | 'canal' | null>(null);
   const [copiado, setCopiado] = useState(false);
   const timerCopiadoRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -159,14 +171,6 @@ export function TelaSobreEDiagnostico({
       }
     };
   }, []);
-
-  useTeclado(visivel, (evento) => {
-    if (evento.key === 'Escape') {
-      aoFechar();
-      return true;
-    }
-    return undefined;
-  });
 
   useEffect(() => {
     if (!visivel) return;
@@ -203,9 +207,16 @@ export function TelaSobreEDiagnostico({
     };
   }, [visivel]);
 
-  const canalEfetivo: CanalAtualizacaoDesktop =
-    canalAtualizacao ??
-    (info.ambiente === 'dev' ? 'dev' : info.ambiente === 'piloto' ? 'piloto' : 'estavel');
+  const { estado } = atualizacao;
+  const canal = estado?.canal ?? 'estavel';
+  const emInstalacao = estado?.fase === 'preparando' || estado?.fase === 'instalando';
+  const ocupada = atualizacao.procurando || estado?.fase === 'verificando' || estado?.fase === 'baixando';
+  const falha = textoDaFalha(atualizacao);
+
+  const guardarPreferencia = (qual: 'saida' | 'canal', gravacao: Promise<void>) => {
+    setPreferenciaQueFalhou(null);
+    void gravacao.catch(() => setPreferenciaQueFalhou(qual));
+  };
 
   const alternarInicioAutomatico = useCallback(
     async (novoValor: boolean) => {
@@ -247,73 +258,10 @@ export function TelaSobreEDiagnostico({
     [aoAlterarComputadorCompartilhado],
   );
 
-  const verificarAtualizacoes = useCallback(async () => {
-    setVerificandoAtualizacao(true);
-    setMensagemAtualizacao(null);
-    setAtualizacaoDisponivel(null);
-    try {
-      if (aoVerificarAtualizacoes) {
-        const retorno = await aoVerificarAtualizacoes();
-        setMensagemAtualizacao(
-          typeof retorno === 'string' && retorno.trim().length > 0
-            ? retorno
-            : 'Você já está usando a versão mais recente.',
-        );
-      } else if (ehDesktop()) {
-        const resultado = await invocarComandoDesktop<{ disponivel?: boolean; versao?: string }>(
-          'verificar_atualizacoes',
-        );
-        if (resultado?.disponivel) {
-          setAtualizacaoDisponivel({ disponivel: true, versao: resultado.versao });
-          setMensagemAtualizacao(
-            resultado.versao
-              ? `Nova versão disponível: ${resultado.versao}.`
-              : 'Nova versão disponível para instalação.',
-          );
-        } else {
-          setMensagemAtualizacao('Você já está usando a versão mais recente.');
-        }
-      } else {
-        setMensagemAtualizacao('Verificação de atualizações disponível apenas no aplicativo desktop.');
-      }
-    } catch {
-      setMensagemAtualizacao('Não foi possível verificar atualizações agora. Tente novamente mais tarde.');
-    } finally {
-      setVerificandoAtualizacao(false);
-    }
-  }, [aoVerificarAtualizacoes]);
-
-  const instalarAtualizacao = useCallback(async () => {
-    if (!ehDesktop()) return;
-    setInstalandoAtualizacao(true);
-    setMensagemAtualizacao('Baixando e instalando atualização…');
-    try {
-      await invocarComandoDesktop('atualizacao_aplicar');
-      setAtualizacaoDisponivel(null);
-      setMensagemAtualizacao(
-        'Atualização instalada. O aplicativo será reiniciado automaticamente.',
-      );
-    } catch {
-      setMensagemAtualizacao(
-        'Não foi possível baixar ou instalar a atualização agora. Tente novamente mais tarde.',
-      );
-    } finally {
-      setInstalandoAtualizacao(false);
-    }
-  }, []);
-
   useEffect(() => {
     if (!visivel || verificarAtualizacaoGatilho <= 0) return;
-    let cancelado = false;
-    void Promise.resolve().then(() => {
-      if (!cancelado) {
-        void verificarAtualizacoes();
-      }
-    });
-    return () => {
-      cancelado = true;
-    };
-  }, [visivel, verificarAtualizacaoGatilho, verificarAtualizacoes]);
+    void procurarAtualizacao();
+  }, [visivel, verificarAtualizacaoGatilho]);
 
   const copiarDiagnostico = useCallback(async () => {
     const resumo = gerarResumoDiagnosticoSanitizado({
@@ -321,7 +269,7 @@ export function TelaSobreEDiagnostico({
       ambiente: info.ambiente,
       sistemaOperacional: info.sistemaOperacional,
       arquitetura: info.arquitetura,
-      canalAtualizacao: canalEfetivo,
+      canalAtualizacao: canal,
       computadorCompartilhado,
       inicioAutomatico,
       estadoSync,
@@ -344,7 +292,7 @@ export function TelaSobreEDiagnostico({
     } catch {
       setCopiado(false);
     }
-  }, [canalEfetivo, computadorCompartilhado, estadoSync, info, inicioAutomatico]);
+  }, [canal, computadorCompartilhado, estadoSync, info, inicioAutomatico]);
 
   return (
     <Folha
@@ -377,14 +325,13 @@ export function TelaSobreEDiagnostico({
             rotulo="Sistema operacional"
             valor={`${info.sistemaOperacional} (${info.arquitetura})`}
           />
-          <LinhaInformacao rotulo="Canal de atualização" valor={ROTULO_CANAL[canalEfetivo]} ultimo />
+          <LinhaInformacao rotulo="Canal de atualização" valor={ROTULO_CANAL[canal]} ultimo />
         </View>
 
         {/* Atualizações */}
         <View
           style={[
             estilos.cartao,
-            estilos.cartaoPadding,
             {
               backgroundColor: cores.superficie,
               borderColor: cores.divisor,
@@ -392,47 +339,114 @@ export function TelaSobreEDiagnostico({
             },
           ]}
         >
-          <View style={estilos.linhaAcao}>
-            <View style={estilos.textoFlex}>
-              <Texto variante="corpo" style={estilos.tituloCartao}>
-                Atualizações do desktop
-              </Texto>
-              <Texto variante="pequeno" cor="suave" testID="sobre-mensagem-atualizacao">
-                {mensagemAtualizacao ?? 'Confira se há uma versão mais nova assinada para o seu computador.'}
-              </Texto>
-            </View>
-            <View style={estilos.acoesAtualizacao}>
-              {atualizacaoDisponivel?.disponivel ? (
+          <View style={[estilos.cabecalhoCartao, { borderBottomColor: cores.divisor }]}>
+            <CircleArrowUp size={16} color={cores.texto} strokeWidth={1.8} />
+            <Texto variante="corpo" style={estilos.tituloCartao}>
+              Atualizações
+            </Texto>
+          </View>
+
+          <View style={estilos.situacao}>
+            <View style={estilos.linhaAcao}>
+              <View style={[estilos.textoFlex, estilos.textoDaSituacao]} role="status" aria-live={estado?.fase === 'baixando' ? 'off' : 'polite'}>
+                <Texto variante="corpo" testID="sobre-mensagem-atualizacao">
+                  {ehDesktop()
+                    ? textoDaSituacao(atualizacao)
+                    : 'As atualizações automáticas só existem no aplicativo desktop.'}
+                </Texto>
+                {falha ? (
+                  <View style={estilos.falha}>
+                    <TriangleAlert size={16} color={cores.atencao} strokeWidth={2} aria-hidden />
+                    <Texto variante="pequeno" cor={cores.texto} style={estilos.textoFlex} testID="sobre-falha-atualizacao">
+                      {falha}
+                    </Texto>
+                  </View>
+                ) : null}
+                {estado?.versaoMinima ? (
+                  <Texto variante="pequeno" cor={cores.texto}>
+                    {`A versão ${estado.versaoAtual} ficou antiga demais. Atualize para a ${estado.versaoMinima} ou mais nova.`}
+                  </Texto>
+                ) : null}
+              </View>
+              {atualizacao.principal && temVersaoPronta(estado) ? (
                 <Botao
-                  rotulo={
-                    instalandoAtualizacao
-                      ? 'Instalando atualização…'
-                      : 'Baixar e instalar atualização'
-                  }
-                  tipo="acao"
+                  rotulo="Reiniciar e atualizar"
                   tamanho="pequeno"
-                  carregando={instalandoAtualizacao}
-                  desabilitado={verificandoAtualizacao || instalandoAtualizacao}
-                  aoTocar={() => {
-                    void instalarAtualizacao();
-                  }}
+                  aoTocar={() => void instalarAgora()}
                   testID="sobre-instalar-atualizacao"
                 />
+              ) : atualizacao.principal ? (
+                <Botao
+                  rotulo="Procurar atualização"
+                  tipo="secundario"
+                  tamanho="pequeno"
+                  Icone={RefreshCw}
+                  carregando={ocupada}
+                  aoTocar={() => void procurarAtualizacao()}
+                  testID="sobre-verificar-atualizacoes"
+                />
               ) : null}
-              <Botao
-                rotulo="Verificar atualizações"
-                tipo="secundario"
-                tamanho="pequeno"
-                Icone={RefreshCw}
-                carregando={verificandoAtualizacao}
-                desabilitado={instalandoAtualizacao}
-                aoTocar={() => {
-                  void verificarAtualizacoes();
-                }}
-                testID="sobre-verificar-atualizacoes"
-              />
             </View>
+            {estado?.fase === 'baixando' && estado.progresso?.total ? (
+              <BarraProgresso
+                feitas={estado.progresso.baixado}
+                total={estado.progresso.total}
+                cor={cores.informacao}
+                rotulo="Download da atualização"
+                valorEmTexto={textoDoDownload(estado)}
+              />
+            ) : null}
+            {estado?.notas ? (
+              <View style={estilos.novidades} testID="sobre-novidades">
+                <Texto variante="rotulo" cor={cores.texto} nivel={3}>
+                  {`Novidades da versão ${estado.novaVersao ?? 'nova'}`}
+                </Texto>
+                <TextoFormatado texto={estado.notas} variante="suave" />
+              </View>
+            ) : null}
           </View>
+
+          {atualizacao.principal && estado ? (
+            <>
+              <View style={[estilos.linhaToggle, estilos.comFioEmCima, { borderTopColor: cores.divisor }]}>
+                <View style={estilos.textoFlex}>
+                  <Texto variante="corpo" style={estilos.rotuloToggle}>
+                    Instalar ao sair
+                  </Texto>
+                  <Texto variante="pequeno" cor="suave">
+                    A versão pronta entra quando você usa Sair do Overtraining. Fechar a janela no X só a esconde.
+                  </Texto>
+                  {preferenciaQueFalhou === 'saida' ? <FalhaAoGuardar /> : null}
+                </View>
+                <Switch
+                  checked={estado.instalarAoSair}
+                  onCheckedChange={(ligado) => guardarPreferencia('saida', definirInstalarAoSair(ligado))}
+                  accessibilityLabel="Instalar ao sair"
+                  testID="toggle-instalar-ao-sair"
+                />
+              </View>
+              <View style={[estilos.linhaToggle, estilos.comFioEmCima, { borderTopColor: cores.divisor }]}>
+                <View style={estilos.textoFlex}>
+                  <Texto variante="corpo" style={estilos.rotuloToggle}>
+                    Receber versões de teste
+                  </Texto>
+                  <Texto variante="pequeno" cor="suave">
+                    Canal piloto: as novidades chegam antes de serem liberadas para todos.
+                  </Texto>
+                  {preferenciaQueFalhou === 'canal' ? <FalhaAoGuardar /> : null}
+                </View>
+                <Switch
+                  checked={canal === 'piloto'}
+                  disabled={emInstalacao}
+                  onCheckedChange={(ligado) =>
+                    ligado ? setConfirmandoPiloto(true) : guardarPreferencia('canal', definirCanal('estavel'))
+                  }
+                  accessibilityLabel="Receber versões de teste (canal piloto)"
+                  testID="toggle-canal-piloto"
+                />
+              </View>
+            </>
+          ) : null}
         </View>
 
         {/* Preferências do computador */}
@@ -541,6 +555,17 @@ export function TelaSobreEDiagnostico({
           </View>
         </View>
       </View>
+      <PainelConfirmacao
+        visivel={confirmandoPiloto}
+        titulo="Receber versões de teste?"
+        mensagem="Você recebe as novidades antes de todo mundo, mas elas podem ter falhas. Dá para voltar quando quiser: a versão instalada continua até sair uma estável mais nova."
+        rotuloConfirmar="Receber versões de teste"
+        aoConfirmar={() => {
+          setConfirmandoPiloto(false);
+          guardarPreferencia('canal', definirCanal('piloto'));
+        }}
+        aoCancelar={() => setConfirmandoPiloto(false)}
+      />
     </Folha>
   );
 }
@@ -579,6 +604,8 @@ const estilos = StyleSheet.create({
     fontFamily: fontes.mono,
     fontSize: 13,
   },
+  // No estreito o botão desce em vez de espremer a mensagem.
+  textoDaSituacao: { minWidth: 220 },
   linhaAcao: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -601,11 +628,21 @@ const estilos = StyleSheet.create({
   rotuloToggle: {
     fontFamily: fontes.medio,
   },
-  acoesAtualizacao: {
+  situacao: {
+    padding: espaco(2),
+    gap: espaco(1.5),
+  },
+  falha: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: espaco(1),
-    flexWrap: 'wrap',
+    marginTop: espaco(0.5),
+  },
+  novidades: {
+    gap: espaco(0.5),
+  },
+  comFioEmCima: {
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   avisoPrivacidade: {
     marginTop: 4,

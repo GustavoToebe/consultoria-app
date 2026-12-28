@@ -53,6 +53,7 @@ import {
   type AmbienteExecucaoDesktop,
   type InfoAmbienteDesktop,
 } from '../plataforma/ponteDesktop';
+import { avisarBancoMaisNovo } from '../desktop/estadoDaAtualizacao';
 import { cacheImagensDesktop } from '../desktop/cacheImagensDesktop';
 import { limparLogosEmMemoria } from '../pdf/logoEmMemoria';
 import { lerRefresh } from './armazenamentoSeguro';
@@ -265,11 +266,13 @@ async function abrirBancoDesktopParaPerfil(
       usuarioId,
       computadorCompartilhado,
     });
+    avisarBancoMaisNovo(false);
     if (opcoes.validadoOnline) {
       await registrarAutorizacaoOnlineDesktop();
     }
-  } catch {
+  } catch (erro) {
     // Falha ao abrir o banco local não impede a interface de exibir o estado da sessão.
+    if ((erro as { codigo?: string } | null)?.codigo === 'BANCO_MAIS_NOVO') avisarBancoMaisNovo(true);
   }
 }
 
