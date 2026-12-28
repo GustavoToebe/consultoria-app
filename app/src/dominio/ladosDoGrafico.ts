@@ -37,6 +37,6 @@ export function deslocamentoDosLados(a: readonly Ponto[], b: readonly Ponto[], p
 }
 
 /** Balão do ponto onde os dois lados coincidem: a data e os dois valores, um por linha. */
-export function linhasDaDicaDosDoisLados(data: string, a: { rotulo: string; valor: number }, b: { rotulo: string; valor: number }): string[] {
-  return [dataParaTela(data), `${a.rotulo} · ${cmParaTela(a.valor)} cm`, `${b.rotulo} · ${cmParaTela(b.valor)} cm`];
+export function linhasDaDicaDosDoisLados(data: string, a: { rotulo: string; valor: number }, b: { rotulo: string; valor: number }, unidade = 'cm'): string[] {
+  return [dataParaTela(data), `${a.rotulo} · ${cmParaTela(a.valor)} ${unidade}`, `${b.rotulo} · ${cmParaTela(b.valor)} ${unidade}`];
 }

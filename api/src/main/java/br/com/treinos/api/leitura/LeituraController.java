@@ -1,6 +1,8 @@
 package br.com.treinos.api.leitura;
 
 import br.com.plataforma.comum.web.BadRequestException;
+import br.com.treinos.api.alunos.AlunosDoEscopo;
+import br.com.treinos.api.alunos.SaudeNaIa;
 import br.com.treinos.api.auth.LimiteTentativas;
 import br.com.treinos.api.conta.IndisponivelNoTeste;
 import br.com.treinos.api.equipe.AcessoAtual;
@@ -43,7 +45,13 @@ public class LeituraController {
     private final LeitorDoPlano leitor;
     private final LimiteTentativas limites;
 
-    public LeituraController(Leituras leituras, LeitorDoPlano leitor, LimiteTentativas limites) {
+    private final AlunosDoEscopo escopo;
+    private final SaudeNaIa saudeNaIa;
+
+    public LeituraController(Leituras leituras, LeitorDoPlano leitor, LimiteTentativas limites, AlunosDoEscopo escopo,
+                             SaudeNaIa saudeNaIa) {
+        this.escopo = escopo;
+        this.saudeNaIa = saudeNaIa;
         this.leituras = leituras;
         this.leitor = leitor;
         this.limites = limites;
@@ -55,7 +63,9 @@ public class LeituraController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     public LeituraDto criar(@AuthenticationPrincipal UsuarioAutenticado eu, @RequestParam Alvo alvo,
                             @RequestParam(required = false) String texto,
-                            @RequestPart(required = false) MultipartFile arquivo) throws IOException {
+                            @RequestPart(required = false) MultipartFile arquivo,
+                            @RequestParam(required = false) UUID alunoId,
+                            @RequestParam(defaultValue = "false") boolean modelo) throws IOException {
         if (alvo == Alvo.EXAME) {
             throw new BadRequestException("Alvo inválido.", "ALVO_INVALIDO");
         }
@@ -63,9 +73,19 @@ public class LeituraController {
         if (!AcessoAtual.pode("MODELO_ALTERAR")) {
             AcessoAtual.exigir(doAlvo);
         }
+        // sem dizer de quem é, o texto de um aluno passaria por fora do portão
+        if (alunoId == null && !modelo) {
+            throw new BadRequestException("Informe o aluno, ou que o plano é um modelo.", "ALUNO_OU_MODELO");
+        }
+        if (alunoId != null) {
+            escopo.exigir(alunoId);
+            saudeNaIa.impedimentoDe(alunoId); // de outra consultoria é 404 já no pedido
+        }
         limites.leituraUnica(eu.consultoriaId(), eu.usuarioId());
-        var trabalho = leitor.preparar(alvo, texto, arquivo, AcessoAtual.pode("ERGOGENICO_LER"));
-        return leituras.iniciar(alvo, eu.usuarioId(), null,
+        // no editor de um aluno, o texto dele só vai à IA pelo portão do dado de saúde, conferido na hora de ler
+        var trabalho = leitor.preparar(alvo, texto, arquivo, AcessoAtual.pode("ERGOGENICO_LER"), () -> alunoId == null ? null
+                : saudeNaIa.impedimentoDe(alunoId).map(SaudeNaIa.Impedimento::motivo).orElse(null));
+        return leituras.iniciar(alvo, eu.usuarioId(), alunoId,
                 codigos -> codigos.contains(doAlvo) || codigos.contains("MODELO_ALTERAR"), trabalho);
     }
 

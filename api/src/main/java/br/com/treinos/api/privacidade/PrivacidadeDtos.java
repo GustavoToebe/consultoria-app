@@ -93,10 +93,17 @@ public final class PrivacidadeDtos {
                              Secao<br.com.treinos.api.automacoes.AutomacoesDtos.MensagemExportada> mensagensDasAutomacoes,
                              /** Extrato de XP, patente e escolhas na gamificação, com {@code TREINO_LER}; os emblemas saem em {@code comunidade}. */
                              br.com.treinos.api.gamificacao.GamificacaoDtos.Exportacao gamificacao,
+                             Secao<br.com.treinos.api.avaliacoes.ColetaDtos.Coleta> coletasDeAvaliacao,
                              /** Aparelhos do aluno (V270): com {@code REGISTRO_LER}, como as séries, que já trazem a montagem. */
                              Secao<br.com.treinos.api.aparelhos.AparelhoDtos.Aparelho> aparelhos,
+                             /** O último sinal do "Treinando agora" (no máximo um). */
+                             Secao<br.com.treinos.api.treinoaovivo.TreinoAoVivoDtos.SinalExportado> ultimoSinalDeTreino,
+                             /** Quando o aluno desligou o "Treinando agora"; nulo = ligado. */
+                             Instant treinandoAgoraDesligadoEm,
                              /** Conversas e propostas do assistente de IA sobre o aluno: metadados, sem o texto (retenção de 90 dias). */
-                             Secao<br.com.treinos.api.agente.AgenteDtos.RegistroExportado> assistente) { }
+                             Secao<br.com.treinos.api.agente.AgenteDtos.RegistroExportado> assistente,
+                             /** Reservas online feitas por ele (nome, contato, horário e o aviso de privacidade): com {@code AGENDA_LER}. */
+                             Secao<br.com.treinos.api.agenda.ReservaDtos.ReservaExportada> reservas) { }
 
     /**
      * O código do link de indicação do próprio aluno (V081) e nada mais: a lista de quem ele indicou é dado de terceiros (nome e

@@ -22,6 +22,7 @@ import {
   recusadaPorTrocaDeUsuario,
   renovarSessao,
 } from '../api/cliente';
+import { encerrarSinalAberto } from '../api/treinoAoVivo';
 import * as rotas from '../api/rotas';
 import type { CredencialDaExclusao, EscolhaDeConta, EuResponse, LoginResponse, RespostaDeEntrada, Marca, UsuarioResumo, PerfilDaEquipe, OrigemDoPrazo } from '../api/tipos';
 import { apagarDadosDaSessaoLocal, type MotivoDoEncerramento } from '../dominio/encerrarSessaoLocal';
@@ -729,6 +730,8 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
         if (await ligouOAvisoNesteAparelho(perfilAtual.current)) await removerPushDoAparelho().catch(() => undefined);
         // Treinador: só o token deste aparelho (`DELETE /eu/push-token` com corpo), com ou sem a chave ligada, sem bloquear.
         else if (perfilAtual.current?.usuario.papel === 'TREINADOR') await removerPushDoTreinadorAoSair().catch(() => undefined);
+        // Aluno no meio do treino: o fim do "Treinando agora" vai enquanto a sessão ainda vale.
+        await encerrarSinalAberto();
         try {
           await rotas.sairDaApi(await lerRefresh());
         } catch {

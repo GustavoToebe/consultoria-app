@@ -109,7 +109,7 @@ export interface ColetaLida {
 export interface PropostaDoExame {
   coletas: ColetaLida[];
   lidoComIa: boolean;
-  aviso: 'IA_DESLIGADA' | 'IA_FALHOU' | 'CREDITOS_IA_ESGOTADOS' | null;
+  aviso: 'IA_DESLIGADA' | 'IA_SEM_ACEITE' | 'IA_DESLIGADA_NA_FICHA' | 'IA_FALHOU' | 'CREDITOS_IA_ESGOTADOS' | null;
 }
 
 /** O arquivo escolhido: `parte` é o `File` da web ou a `uri` do celular (JPEG já reduzido, sem EXIF, ou PDF). */

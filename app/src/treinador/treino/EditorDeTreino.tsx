@@ -887,6 +887,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
           unica={unica}
           // A mesma permissão de `/leituras`: quem edita treino ou modelo.
           comArquivo={migracaoAssistidaHabilitada && (pode('TREINO_ALTERAR') || pode('MODELO_ALTERAR'))}
+          alunoId={modelo ? null : estado.plano.alunoId}
           chaveDaLeitura={`treino:${id}`}
           comecarPeloTexto={trazendo === 'texto'}
           aoFechar={() => setTrazendo(null)}

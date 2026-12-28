@@ -68,7 +68,7 @@ class LeituraUnicaComIaTest {
     }
 
     private PropostaDoPlano ler(Alvo alvo, String texto) throws IOException {
-        return (PropostaDoPlano) leitor.preparar(alvo, texto, null, false).apply(etapa -> { });
+        return (PropostaDoPlano) leitor.preparar(alvo, texto, null, false, () -> null).apply(etapa -> { });
     }
 
     /** O texto do documento e a instrução que saíram do servidor. */

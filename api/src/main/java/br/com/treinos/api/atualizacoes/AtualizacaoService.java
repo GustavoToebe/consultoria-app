@@ -260,6 +260,15 @@ public class AtualizacaoService {
             .map(a -> detalhe(pastas.findById(a.getPastaId()).orElseThrow(() -> new NaoEncontradoException("Atualização não encontrada.")),a,
                     pontos == null || !enviada(a) ? null : pontos.get(a.getId()))).toList();
     }
+    /** As que o aluno enviou, para o assistente ler as respostas: quando há o que ler, a leitura fica na auditoria. */
+    @Transactional
+    public List<Detalhe> enviadasParaOAssistente(UUID alunoId) {
+        var enviadas = doAluno(alunoId).stream().filter(d -> d.enviadaEm() != null).toList();
+        if (!enviadas.isEmpty()) {
+            auditoria.registrarEvento("ATUALIZACAO_LIDA_POR_IA", "ALUNO", alunoId, "O assistente leu respostas das atualizações do aluno.");
+        }
+        return enviadas;
+    }
     @Transactional(readOnly = true)
     public Detalhe detalheAluno(UsuarioAutenticado eu, UUID id) {
         Atualizacao a = buscar(id);

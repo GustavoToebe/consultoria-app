@@ -507,6 +507,8 @@ export const sessaoPodeCancelar = (estado: EstadoSessao): boolean =>
 /** Por que a leitura caiu para as regras fixas (`motivoFallback`), em uma frase sem infraestrutura. Desconhecido: o texto geral. */
 /** Sem saldo, a leitura segue sem IA (`CREDITOS_IA_ESGOTADOS`, o mesmo código do assistente). */
 export const SEM_CREDITOS_IA = 'CREDITOS_IA_ESGOTADOS';
+/** O portão de saúde do aluno barrou a IA na leitura; o primeiro aviso da proposta diz o motivo. */
+export const IA_BLOQUEADA = 'IA_BLOQUEADA';
 // O mesmo aviso fixo que a API põe nos grupos do arquivo (já pede a conferência: não ganha o "Confira…" de novo).
 const TEMPO_ESGOTADO = 'O tempo de leitura com IA acabou: parte do documento foi lida pelas regras fixas. Confira com atenção.';
 const MOTIVOS_DO_FALLBACK: Record<string, string> = {

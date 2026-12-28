@@ -49,7 +49,7 @@ class LeituraIntegrationTest extends AbstractIntegrationTest {
     }
 
     private JsonNode ler(JsonNode login, String alvo, String texto, int esperado) throws Exception {
-        return api.ler(mvc.perform(multipart("/leituras").param("alvo", alvo).param("texto", texto)
+        return api.ler(mvc.perform(multipart("/leituras").param("alvo", alvo).param("texto", texto).param("modelo", "true")
                         .header("X-Treinos-Cliente", "nativo").header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(login)))
                 .andExpect(status().is(esperado)).andReturn());
     }
@@ -79,6 +79,34 @@ class LeituraIntegrationTest extends AbstractIntegrationTest {
         ler(membro(Set.of("TREINO_LER", "TREINO_ALTERAR")), "DIETA", texto, 403);
         api.delete("/leituras/" + id, treinador, 204);
         api.get("/leituras/" + id, treinador, 404);
+    }
+
+    @Test
+    void noEditorDeUmAlunoOAlunoPrecisaSerAlcancadoEOPortaoDeSaudeBarraAIa() throws Exception {
+        UUID aluno = api.criarAluno(treinador, "Aluno Fictício Sem Aceite");
+        String texto = "Treino A\nSupino fictício 3x10";
+
+        // nem de um aluno nem de um modelo: recusado
+        mvc.perform(multipart("/leituras").param("alvo", "TREINO").param("texto", texto)
+                        .header("X-Treinos-Cliente", "nativo").header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(treinador)))
+                .andExpect(status().isBadRequest());
+        lerDoAluno(api.novoTreinador(), aluno, texto, 404);
+        String id = lerDoAluno(treinador, aluno, texto, 202).path("id").asString();
+
+        JsonNode leitura = api.get("/leituras/" + id, treinador, 200);
+        for (int i = 0; i < 300 && !List.of("PRONTA", "FALHOU").contains(leitura.path("estado").asString()); i++) {
+            Thread.sleep(100);
+            leitura = api.get("/leituras/" + id, treinador, 200);
+        }
+        assertThat(leitura.path("resultado").path("aviso").asString()).isEqualTo("IA_BLOQUEADA");
+        assertThat(leitura.path("resultado").path("avisos").get(0).asString()).contains("aviso de privacidade");
+        assertThat(leitura.path("resultado").path("texto").asString()).isEqualTo(texto);
+    }
+
+    private JsonNode lerDoAluno(JsonNode login, UUID aluno, String texto, int esperado) throws Exception {
+        return api.ler(mvc.perform(multipart("/leituras").param("alvo", "TREINO").param("texto", texto).param("alunoId", aluno.toString())
+                        .header("X-Treinos-Cliente", "nativo").header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(login)))
+                .andExpect(status().is(esperado)).andReturn());
     }
 
     @Test

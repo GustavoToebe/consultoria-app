@@ -24,15 +24,26 @@ public class LesaoService {
     private final LesaoRepository lesoes;
     private final AlunoRepository alunos;
 
-    public LesaoService(LesaoRepository lesoes, AlunoRepository alunos) {
+    private final br.com.treinos.api.auditoria.Auditoria auditoria;
+
+    public LesaoService(LesaoRepository lesoes, AlunoRepository alunos, br.com.treinos.api.auditoria.Auditoria auditoria) {
         this.lesoes = lesoes;
         this.alunos = alunos;
+        this.auditoria = auditoria;
     }
 
     @Transactional(readOnly = true)
     public List<LesaoResponse> listar(UUID alunoId) {
         exigirAluno(alunoId);
         return lesoes.findByAlunoIdOrderByDataInicioDescCriadoEmDesc(alunoId).stream().map(LesaoResponse::de).toList();
+    }
+
+    /** Como {@link #listar}, para o assistente: quando há o que ler, a leitura fica na auditoria. */
+    @Transactional
+    public List<LesaoResponse> listarParaOAssistente(UUID alunoId) {
+        var lidas = listar(alunoId);
+        if (!lidas.isEmpty()) auditoria.registrarEvento("LESAO_LIDA_POR_IA", "ALUNO", alunoId, "O assistente leu as lesões do aluno.");
+        return lidas;
     }
 
     @Transactional

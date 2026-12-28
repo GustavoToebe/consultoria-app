@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import type { AvaliacaoFisica } from '../../api/avaliacaoFisicaTipos';
 import type { MetaDoPeso } from '../../api/tipos';
-import { COMPARAR_MAXIMO, medidasPreenchidas } from '../../dominio/avaliacaoFisica';
+import { COMPARAR_MAXIMO, medidasPreenchidas, origemDa, unidadeDa } from '../../dominio/avaliacaoFisica';
 import { diferencaEntre, escolhidasEmOrdem, idsDasDuasUltimas, maisRecentesPrimeiro } from '../../dominio/comparacaoDeAvaliacoes';
 import { dataParaTela } from '../../dominio/formatos';
 import { useTema } from '../../tema/TemaProvider';
@@ -18,8 +18,11 @@ import { IconeBotao } from '../../ui/IconeBotao';
 import { NoPlano } from '../../ui/NoPlano';
 import { Texto } from '../../ui/Texto';
 import { corDaVariacao } from './apresentacao';
+import { FotosComparadas } from './FotosDaAvaliacao';
 
 interface Props {
+  /** Nulo = o próprio aluno (as fotos vêm pela rota dele). */
+  alunoId: string | null;
   avaliacoes: AvaliacaoFisica[];
   meta: MetaDoPeso | null | undefined;
   aoFechar: () => void;
@@ -34,24 +37,28 @@ interface Props {
   } | null;
 }
 
-const ORDINAIS = ['Primeira', 'Segunda', 'Terceira', 'Quarta'];
+const ORDINAIS = ['Primeira', 'Segunda', 'Terceira', 'Quarta', 'Quinta'];
 
 /**
- * "Comparar" do histórico: de 2 a 4 datas (23/12), a diferença da mais nova menos a mais antiga, medida por medida (com a seta
- * e a cor da meta nas colunas que a têm), e o valor de cada data para conferir. Abre nas duas últimas; a 3ª e a 4ª entram
+ * "Comparar" do histórico: de 2 a 5 datas (23/12), a diferença da mais nova menos a mais antiga, medida por medida (com a seta
+ * e a cor da meta nas colunas que a têm), e o valor de cada data para conferir. Abre nas duas últimas; da 3ª à 5ª entram
  * pelo "Adicionar data" (que põe as
  * escolhas na ordem das datas) e saem pelo X. Uma escolha nunca oferece a data de outra. O "Baixar comparativo" leva as mesmas datas.
  * Folha média (resultado, P1).
  */
-export function FolhaComparar({ avaliacoes, meta, aoFechar, pdf }: Props) {
+export function FolhaComparar({ alunoId, avaliacoes, meta, aoFechar, pdf }: Props) {
   const { cores } = useTema();
   const [ids, setIds] = useState(() => idsDasDuasUltimas(avaliacoes));
   const opcoes = maisRecentesPrimeiro(avaliacoes).map((a) => {
     const n = medidasPreenchidas(a.medidas);
-    return { valor: a.id, rotulo: dataParaTela(a.data), detalhe: `${n} ${n === 1 ? 'medida' : 'medidas'}` };
+    const quem = origemDa(a) === 'ALUNO' ? ' · informado pelo aluno' : '';
+    return { valor: a.id, rotulo: dataParaTela(a.data), detalhe: `${n} ${n === 1 ? 'medida' : 'medidas'}${quem}` };
   });
   const linhas = diferencaEntre(avaliacoes, ids, meta);
-  const datas = escolhidasEmOrdem(avaliacoes, ids).map((a) => dataParaTela(a.data));
+  const escolhidas = escolhidasEmOrdem(avaliacoes, ids);
+  const datas = escolhidas.map((a) => dataParaTela(a.data));
+  const origensMistas = new Set(escolhidas.map(origemDa)).size > 1;
+  const unidadesMistas = new Set(escolhidas.map(unidadeDa)).size > 1;
   const mais = datas.length > 2;
   const proxima = ids.length < COMPARAR_MAXIMO ? opcoes.find((o) => !ids.includes(o.valor)) : undefined;
   const escolha = (valor: string, i: number) => {
@@ -87,11 +94,16 @@ export function FolhaComparar({ avaliacoes, meta, aoFechar, pdf }: Props) {
       <View style={estilos.escolhas}>{ids.map(escolha)}</View>
       {proxima ? <Botao rotulo="Adicionar data" tipo="secundario" tamanho="pequeno" Icone={Plus} style={estilos.adicionar} aoTocar={() => setIds(escolhidasEmOrdem(avaliacoes, [...ids, proxima.valor]).map((a) => a.id))} /> : null}
       {datas.length >= 2 ? <Texto variante="pequeno">Diferença = {datas[datas.length - 1]} menos {datas[0]}.{mais ? ` Valores de ${datas.join(' → ')}.` : ''}</Texto> : null}
+      {origensMistas ? (
+        <Texto variante="pequeno">
+          Informado pelo aluno: {escolhidas.filter((a) => origemDa(a) === 'ALUNO').map((a) => dataParaTela(a.data)).join(', ')}. A diferença só sai entre datas da mesma origem.
+        </Texto>
+      ) : null}
+      {unidadesMistas ? <Texto variante="pequeno">Centímetros e polegadas vão em linhas separadas, sem conversão.</Texto> : null}
       {linhas.length === 0 ? <Texto variante="suave">Nenhuma medida nas datas escolhidas.</Texto> : (
-
         <View accessibilityRole="list" accessibilityLabel="Diferença entre as datas" style={[estilos.lista, { borderColor: cores.divisor }]}>
           {linhas.map((l, i) => (
-            <View key={l.chave} role="listitem" accessible
+            <View key={`${l.chave}-${l.unidade}`} role="listitem" accessible
               accessibilityLabel={`${l.nome}: ${l.variacao.falado || 'sem variação calculada'}. ${l.valores.replace(/→/g, 'para')}.`}
               style={[estilos.linha, i < linhas.length - 1 ? { borderBottomWidth: 1, borderColor: cores.divisor } : null]}>
               <Texto style={estilos.nome}>{l.nome}</Texto>
@@ -105,6 +117,7 @@ export function FolhaComparar({ avaliacoes, meta, aoFechar, pdf }: Props) {
           ))}
         </View>
       )}
+      <FotosComparadas alunoId={alunoId} avaliacoes={escolhidas} />
       {pdf?.grafico ? (
         <NoPlano funcionalidade="PDF">
           <Interruptor rotulo="Incluir o gráfico da medida no PDF" valor={pdf.incluirGrafico} aoMudar={pdf.aoIncluirGrafico}
