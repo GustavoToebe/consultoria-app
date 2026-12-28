@@ -80,8 +80,9 @@ public class ColegasDaComunidadeService {
     /**
      * Perfil de um aluno ativo da mesma consultoria. Reservado (e não é o próprio aluno): só o nome (já montado) e {@code reservado}.
      * Senão traz a patente, emblemas, destaques, cor, moldura, foto (só se tem), atividade (só datas), semanas seguidas, XP e posição
-     * (só com os dois no ranking), recordes de carga (todos, e os até 3 em destaque) e, só se o dono ligou a opção em Meus dados e é maior de idade (ou é o próprio aluno), as redes preenchidas (V129). O filtro é
-     * daqui, nunca da tela.
+     * (só com os dois no ranking), recordes de carga (todos, e os até 3 em destaque) e, só se o dono ligou a opção em Meus dados e é maior de idade (ou é o próprio aluno), as redes preenchidas (V129). De um menor
+     * ou sem data de nascimento, o colega não recebe as semanas seguidas e os recordes param nas 10 maiores cargas. Quem está sem
+     * acesso não tem perfil (404). O filtro é daqui, nunca da tela.
      */
     @Transactional(readOnly = true)
     public PerfilResponse perfil(UUID autorId, UsuarioAutenticado eu) {
@@ -104,7 +105,12 @@ public class ColegasDaComunidadeService {
                         : ConquistaDoColega.de(emblema(c)))
                 .toList();
         var doColega = gamificada ? gamificacao.doColega(aluno.getId()) : null;
-        List<RecordeDisponivel> recordes = perfis.recordesDe(aluno.getId());
+        // Menor ou sem data que abriu o perfil por escolha: ao colega não sai nada além do que já saía (sem semanas seguidas,
+        // só as maiores cargas de antes). Mesmo critério das redes.
+        boolean adultoOuVoce = ehVoce || RegrasDoPerfil.maiorDeIdade(aluno.getDataNascimento(), hoje);
+        List<RecordeDisponivel> todosOsRecordes = perfis.recordesDe(aluno.getId());
+        List<RecordeDisponivel> recordes = adultoOuVoce ? todosOsRecordes
+                : todosOsRecordes.stream().limit(RegrasDoPerfil.MAXIMO_DE_RECORDES).toList();
         Map<UUID, RecordeDoColega> porExercicio = recordes.stream().collect(Collectors.toMap(RecordeDisponivel::exercicioId,
                 r -> new RecordeDoColega(r.nome(), r.carga())));
         List<RecordeDoColega> maisFortes = RegrasDoPerfil.maisFortes(aluno.getPerfilRecordes(),
@@ -120,7 +126,7 @@ public class ColegasDaComunidadeService {
                         ? RedesDoColega.de(aluno) : null,
                 doColega == null ? null : doColega.temporadas(), doColega == null ? null : doColega.moldura(),
                 medalhas(aluno),
-                gamificada ? gamificacao.semanasSeguidas(aluno.getId()) : null,
+                gamificada && adultoOuVoce ? gamificacao.semanasSeguidas(aluno.getId()) : null,
                 gamificada ? gamificacao.noRankingDoPerfil(aluno.getId(), eu.alunoId()) : null,
                 maisFortes);
     }
@@ -153,14 +159,14 @@ public class ColegasDaComunidadeService {
 
     /**
      * Dos alunos votantes, os usuários cuja foto {@code quemPede} receberia em {@link #foto}: aluno ativo e não anonimizado, com
-     * foto, e perfil não reservado (ou o próprio). É a mesma regra da rota da foto, em lote (uma consulta de fotos); equipe,
-     * inativo, anonimizado e reservado ficam de fora. Quem não é aluno nem entra aqui.
+     * foto, acesso e perfil não reservado (ou o próprio). É a mesma regra da rota da foto, em lote (uma consulta de fotos);
+     * equipe, inativo, anonimizado, sem acesso e reservado ficam de fora. Quem não é aluno nem entra aqui.
      */
     @Transactional(readOnly = true)
     public Set<UUID> comFotoVisivel(java.util.Collection<VotanteDaComunidade> votantes, UUID quemPede) {
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
         List<VotanteDaComunidade> elegiveis = votantes.stream()
-                .filter(v -> v.ativo() && v.anonimizadoEm() == null
+                .filter(v -> v.ativo() && v.anonimizadoEm() == null && v.acessoDesativado() == null
                         && podeVerAFoto(v.usuarioId().equals(quemPede), v.perfilReservado(), v.dataNascimento(), hoje))
                 .toList();
         Set<UUID> comFoto = fotos.comFoto(elegiveis.stream().map(VotanteDaComunidade::alunoId).toList());
@@ -201,7 +207,8 @@ public class ColegasDaComunidadeService {
     }
 
     private Aluno exigirColega(UUID autorId) {
-        return alunos.findByUsuarioId(autorId).filter(a -> a.isAtivo() && !a.isAnonimizado())
+        return alunos.findByUsuarioId(autorId)
+                .filter(a -> a.isAtivo() && !a.isAnonimizado() && a.getAcessoDesativadoMotivo() == null)
                 .orElseThrow(() -> new NaoEncontradoException(NAO_ENCONTRADO));
     }
 

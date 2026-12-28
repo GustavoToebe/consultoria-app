@@ -150,6 +150,7 @@ class ColegasDaComunidadeIntegrationTest extends AbstractIntegrationTest {
     @Test
     void perfilVisivelTrazNivelDestaquesCorMolduraFotoAtividadeSoComDatasERecordes() throws Exception {
         reservar(alunoB, false);
+        nascidoEm(alunoB, hoje.minusYears(30));
         var treino = treinarB();
         enviarFoto(loginB, FotosDeTeste.jpeg(Color.BLUE));
         api.put("/aluno/comunidade/perfil", loginB, Map.of("perfilReservado", false, "destaques", List.of("PRIMEIRO_TREINO"),
@@ -260,6 +261,7 @@ class ColegasDaComunidadeIntegrationTest extends AbstractIntegrationTest {
     @Test
     void maisFortesAutomaticosEEscolhidosERecordesSemCorte() throws Exception {
         reservar(alunoB, false);
+        nascidoEm(alunoB, hoje.minusYears(30));
         var treino = treinarB();
         List<UUID> ids = new ArrayList<>();
         for (int i = 1; i <= 11; i++) {
@@ -304,6 +306,50 @@ class ColegasDaComunidadeIntegrationTest extends AbstractIntegrationTest {
         assertThat(api.put(minhas, loginB, Map.of("exercicios", List.of()), 200).get("escolhidos")).isEmpty();
         assertThat(jdbc.queryForObject("select perfil_recordes is null from aluno where id = ?", Boolean.class, alunoB)).isTrue();
         api.get(minhas, admin, 403);
+    }
+
+    @Test
+    void menorOuSemDataComPerfilAbertoNaoMostraAoColegaOsDadosNovos() throws Exception {
+        reservar(alunoB, false);
+        var treino = treinarB();
+        List<UUID> ids = new ArrayList<>();
+        for (int i = 1; i <= 11; i++) {
+            ids.add(recorde(treino, "Ficticio " + i, 100 + i));
+        }
+        // O destaque escolhido fica fora das 10 maiores cargas.
+        api.put("/aluno/comunidade/perfil/recordes", loginB, Map.of("exercicios", List.of(ids.get(0))), 200);
+        String caminho = "/aluno/comunidade/perfis/" + usuarioB;
+        for (LocalDate nascimento : java.util.Arrays.asList(null, hoje.minusYears(17))) {
+            nascidoEm(alunoB, nascimento);
+            JsonNode perfil = api.get(caminho, loginA, 200);
+            assertThat(perfil.has("semanasSeguidas")).isFalse();
+            assertThat(exercicios(perfil.get("recordes"))).hasSize(10).doesNotContain("Ficticio 1");
+            assertThat(exercicios(perfil.get("maisFortes"))).containsExactly("Ficticio 11", "Ficticio 10", "Ficticio 9");
+            JsonNode proprio = api.get(caminho, loginB, 200);
+            assertThat(proprio.has("semanasSeguidas")).isTrue();
+            assertThat(proprio.get("recordes")).hasSize(12);
+            assertThat(exercicios(proprio.get("maisFortes"))).startsWith("Ficticio 1");
+        }
+    }
+
+    @Test
+    void quemEstaSemAcessoNaoApareceAosColegas() throws Exception {
+        reservar(alunoB, false);
+        enviarFoto(loginB, FotosDeTeste.jpeg(Color.BLUE));
+        String caminho = "/aluno/comunidade/perfis/" + usuarioB;
+        api.get(caminho, loginA, 200);
+        assertThat(api.get("/aluno/comunidade/perfis", loginA, 200).get("total").asLong()).isEqualTo(1);
+
+        api.post("/alunos/" + alunoB + "/acesso/desativar", admin, Map.of("motivo", "MANUAL"), 200);
+        api.get(caminho, loginA, 404);
+        baixar(caminho + "/foto", loginA, 404);
+        assertThat(api.get("/aluno/comunidade/perfis", loginA, 200).get("total").asLong()).isZero();
+
+        api.post("/alunos/" + alunoB + "/acesso/reativar", admin, null, 200);
+        api.get(caminho, loginA, 200);
+        jdbc.update("update aluno set acesso_desativado_em = now(), acesso_desativado_motivo = 'ATRASO' where id = ?", alunoB);
+        api.get(caminho, loginA, 404);
+        assertThat(api.get("/aluno/comunidade/perfis", loginA, 200).get("total").asLong()).isZero();
     }
 
     @Test

@@ -25,6 +25,7 @@ class AcessoPausadoInterceptorTest {
         assertThat(AcessoPausadoInterceptor.permitido("GET", "/eu")).isTrue();
         assertThat(AcessoPausadoInterceptor.permitido("GET", "/aluno/financeiro")).isTrue();
         assertThat(AcessoPausadoInterceptor.permitido("PUT", "/eu/senha")).isTrue();
+        assertThat(AcessoPausadoInterceptor.permitido("PUT", "/aluno/gamificacao/ranking/participacao")).isTrue();
         assertThat(AcessoPausadoInterceptor.permitido("DELETE", "/aluno/push-token")).isTrue();
         assertThat(AcessoPausadoInterceptor.permitido("POST", "/termos/aceite")).isTrue();
         assertThat(AcessoPausadoInterceptor.permitido("POST", COBRANCA + "/link")).isTrue();
@@ -55,6 +56,8 @@ class AcessoPausadoInterceptorTest {
             "GET /aluno/indicacao", "GET /aluno/vitrine", "GET /aluno/uso-de-imagem", "PUT /aluno/uso-de-imagem",
             "GET /aluno/lembretes-de-cobranca", "PUT /aluno/lembretes-de-cobranca", "PUT /aluno/push-token", "PUT /aluno/meus-dados",
             "GET /aluno/comunidade/mural", "POST /aluno/comunidade/mural", "GET /aluno/comunidade/perfil", "GET /aluno/gamificacao/ranking",
+            "POST /aluno/gamificacao/ranking/participacao", "GET /aluno/gamificacao/ranking/participacao",
+            "POST /aluno/gamificacao/ranking/aviso/visto",
             "GET /aluno/financeiro/cobrancas", "POST /aluno/financeiro/cobrancas/" + UUID.randomUUID() + "/baixa",
             "GET /alunos", "GET /alunos/" + UUID.randomUUID() + "/contratos", "POST /alunos/" + UUID.randomUUID() + "/contratos",
             "POST /contratos/" + UUID.randomUUID() + "/cancelar", "GET /consultoria", "GET /consultoria/contratos",

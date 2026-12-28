@@ -463,7 +463,7 @@ public class GamificacaoService {
                 .collect(Collectors.toMap(Ganharam::tipo, Ganharam::alunos));
         Map<Patente, List<AlunoNaPatente>> porPatente = porPatente(meus, atual);
         int participantes = (int) meus.stream().filter(a -> !a.foraDoRanking() && a.usuarioId() != null
-                && impedimento(a.dataNascimento(), a.perfilReservado()) == null).count();
+                && a.acessoDesativado() == null && impedimento(a.dataNascimento(), a.perfilReservado()) == null).count();
         List<PatenteDasRegras> patentes = Arrays.stream(Patente.values()).map(p -> {
             List<AlunoNaPatente> nela = porPatente.getOrDefault(p, List.of());
             return patente(p, atual, nela.size(), veAlunos ? nela : null);
@@ -555,9 +555,11 @@ public class GamificacaoService {
         Instant agora = relogio.agora();
         List<TemporadaDoHistorico> historico = temporadas.findByAlunoIdOrderByTemporadaDesc(alunoId).stream()
                 .map(l -> historico(l, agora)).toList();
-        return e == null ? new Exportacao(0, new SequenciaDto(0, 0, 0), true, true, linhas, false, historico, null)
+        // Sem o aluno(id): anonimizado também exporta. A participação é a mesma regra do resumo.
+        boolean participa = alunos.findById(alunoId).map(this::participa).orElse(false);
+        return e == null ? new Exportacao(0, new SequenciaDto(0, 0, 0), participa, false, true, linhas, false, historico, null)
                 : new Exportacao(e.getXpTotal(), new SequenciaDto(e.getSequenciaAtual(), e.getSequenciaMaior(), e.getFolgas()),
-                        !e.isForaDoRanking(), e.isAvisarEmblemas(), linhas, e.isMolduraDeTemporada(), historico,
+                        participa, e.isForaDoRanking(), e.isAvisarEmblemas(), linhas, e.isMolduraDeTemporada(), historico,
                         e.getRankingAvisadoEm());
     }
 
@@ -565,9 +567,9 @@ public class GamificacaoService {
         return RegrasDoPerfil.impedimentoDoRanking(perfilReservado, nascimento, LocalDate.now(Fuso.BRASILIA));
     }
 
-    /** Elegível ao ranking: ativo, com acesso (senão nunca veria o aviso nem poderia sair), maior e com o perfil visível. */
+    /** Elegível ao ranking: ativo, com acesso não desativado nem pausado, maior e com o perfil visível. */
     private static boolean podeParticipar(Aluno aluno) {
-        return aluno.isAtivo() && aluno.getUsuarioId() != null
+        return aluno.isAtivo() && aluno.getUsuarioId() != null && aluno.getAcessoDesativadoMotivo() == null
                 && impedimento(aluno.getDataNascimento(), aluno.getPerfilReservado()) == null;
     }
 

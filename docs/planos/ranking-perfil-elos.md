@@ -19,6 +19,10 @@ pedido não veio anexada: a composição segue a descrição escrita.
 | B3b | "Ver todos os recordes" | A lista inteira (hoje a API corta em 10) | Proposta |
 | B4a | Contagem por elo | Todos os alunos ativos da consultoria, inclusive quem está fora do ranking; só o número | Gustavo (só o número) · Proposta (quem conta) |
 | B4b | E5 de `gamificacao-explicada` ("sem número de outros alunos") | Revogada pelo B4 | Gustavo |
+| B6a | Acesso desativado ou pausado (MANUAL ou ATRASO) | Fora do ranking e da contagem de participantes; no perfil e na foto do colega é 404 e sai da lista de colegas. A contagem por elo não muda | Revisão de privacidade (28/12) |
+| B6b | Sair com o acesso travado | `PUT .../ranking/participacao` passa nas três travas só para `participa=false`. O app travado não oferece a saída (nenhuma tela nova) | Revisão de privacidade (28/12) |
+| B6c | Exportação LGPD | `participaDoRanking` é a mesma regra do resumo; `saiuDoRanking` à parte | Revisão de privacidade (28/12) |
+| B6d | Menor ou sem data com perfil aberto | Colega não recebe `semanasSeguidas`; `recordes` e `maisFortes` só das 10 maiores cargas. O dono vê tudo | Revisão de privacidade (28/12) |
 | B5c | Sem data de nascimento | O aluno preenche em Meus dados só quando está vazia; corrigir é com o treinador | Proposta, a confirmar (P1) |
 
 ## Onde o pedido não bate com o código
@@ -51,7 +55,7 @@ pedido não veio anexada: a composição segue a descrição escrita.
 | Movimento reduzido | `ui/useMovimentoReduzido` |
 
 ## Regras de quem fica fora (sempre no servidor)
-- Elegível ao ranking: ativo, não anonimizado, com usuário (B5b), data de nascimento, 18 anos ou mais e perfil não reservado.
+- Elegível ao ranking: ativo, não anonimizado, com usuário (B5b), acesso não desativado nem pausado (B6a), data de nascimento, 18 anos ou mais e perfil não reservado.
 - Aparece: elegível, `fora_do_ranking = false`, gamificação e ranking ligados na consultoria.
 - Motivo de não poder, mandado pronto (o app não deduz): `impedimentoDoRanking` = `SEM_DATA` | `MENOR` | `RESERVADO` | nulo, nesta
   ordem de prioridade.

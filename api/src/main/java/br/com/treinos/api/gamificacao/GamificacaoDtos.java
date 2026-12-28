@@ -188,7 +188,7 @@ public final class GamificacaoDtos {
     }
 
     /** Exportação LGPD. */
-    public record Exportacao(long xp, SequenciaDto sequencia, boolean participaDoRanking, boolean avisarEmblemas,
+    public record Exportacao(long xp, SequenciaDto sequencia, boolean participaDoRanking, boolean saiuDoRanking, boolean avisarEmblemas,
                              List<Lancamento> extrato, boolean molduraDeTemporada, List<TemporadaDoHistorico> temporadas,
                              Instant rankingAvisadoEm) {
     }

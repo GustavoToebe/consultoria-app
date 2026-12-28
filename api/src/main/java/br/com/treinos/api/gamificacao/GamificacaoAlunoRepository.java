@@ -1,5 +1,6 @@
 package br.com.treinos.api.gamificacao;
 
+import br.com.treinos.api.alunos.MotivoDoAcessoDesativado;
 import br.com.treinos.api.comunidade.ExibicaoDoNome;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -27,12 +28,13 @@ public interface GamificacaoAlunoRepository extends JpaRepository<GamificacaoAlu
 
     /** Um aluno ativo com o que a explicação das regras conta; sem linha ainda, vale o começo (XP zero). */
     record NaExplicacao(UUID alunoId, String nome, LocalDate dataNascimento, Boolean perfilReservado, UUID usuarioId, Long xp,
-                        Boolean foraDoRanking, Integer temporada) {
+                        Boolean foraDoRanking, Integer temporada, MotivoDoAcessoDesativado acessoDesativado) {
     }
 
     @Query("""
             select new br.com.treinos.api.gamificacao.GamificacaoAlunoRepository$NaExplicacao(a.id, a.nome, a.dataNascimento,
-                a.perfilReservado, a.usuarioId, coalesce(g.xpTotal, 0L), coalesce(g.foraDoRanking, false), g.temporada)
+                a.perfilReservado, a.usuarioId, coalesce(g.xpTotal, 0L), coalesce(g.foraDoRanking, false), g.temporada,
+                a.acessoDesativadoMotivo)
             from Aluno a left join GamificacaoAluno g on g.alunoId = a.id
             where a.ativo = true and a.anonimizadoEm is null
             order by a.nome, a.id
@@ -49,7 +51,7 @@ public interface GamificacaoAlunoRepository extends JpaRepository<GamificacaoAlu
                 a.exibicaoDoNome, a.dataNascimento, a.perfilReservado, sum(x.pontos))
             from XpLancamento x join Aluno a on a.id = x.alunoId left join GamificacaoAluno g on g.alunoId = a.id
             where x.data between :de and :ate and coalesce(g.foraDoRanking, false) = false
-                and a.usuarioId is not null and a.ativo = true and a.anonimizadoEm is null
+                and a.usuarioId is not null and a.acessoDesativadoMotivo is null and a.ativo = true and a.anonimizadoEm is null
             group by a.id, a.usuarioId, a.nome, a.apelido, a.exibicaoDoNome, a.dataNascimento, a.perfilReservado
             having sum(x.pontos) > 0
             """)

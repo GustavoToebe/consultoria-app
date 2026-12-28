@@ -354,6 +354,70 @@ class GamificacaoIntegrationTest extends AbstractIntegrationTest {
                 .isFalse();
     }
 
+    private JsonNode regrasDaEquipe() throws Exception {
+        return api.get("/consultoria/gamificacao/regras", admin, 200);
+    }
+
+    private List<String> noRanking(JsonNode login) throws Exception {
+        return ranking(login).get("primeiros").valueStream().map(p -> p.get("autorId").asString()).toList();
+    }
+
+    @Test
+    void semAcessoSaiDoRankingEDaContagemDeParticipantes() throws Exception {
+        adulta(ana);
+        adulta(beto);
+        xpNoMes(ana, 30);
+        xpNoMes(beto, 40);
+        JsonNode antes = regrasDaEquipe();
+        assertThat(antes.get("ranking").get("participantes").asInt()).isEqualTo(2);
+        assertThat(noRanking(loginAna)).containsExactly(usuario(beto).toString(), usuario(ana).toString());
+
+        api.post("/alunos/" + beto + "/acesso/desativar", admin, Map.of("motivo", "MANUAL"), 200);
+        assertThat(noRanking(loginAna)).containsExactly(usuario(ana).toString());
+        JsonNode depois = regrasDaEquipe();
+        assertThat(depois.get("ranking").get("participantes").asInt()).isEqualTo(1);
+        // A contagem por elo é de todos os ativos: não muda.
+        assertThat(depois.get("patentes")).isEqualTo(antes.get("patentes"));
+
+        api.post("/alunos/" + beto + "/acesso/reativar", admin, null, 200);
+        assertThat(noRanking(loginAna)).hasSize(2);
+        jdbc.update("update aluno set acesso_desativado_em = now(), acesso_desativado_motivo = 'ATRASO' where id = ?", beto);
+        assertThat(noRanking(loginAna)).containsExactly(usuario(ana).toString());
+        assertThat(regrasDaEquipe().get("ranking").get("participantes").asInt()).isEqualTo(1);
+    }
+
+    private void exportou(UUID aluno, boolean participa, boolean saiu) throws Exception {
+        JsonNode g = api.get("/alunos/" + aluno + "/exportacao", admin, 200).get("gamificacao");
+        assertThat(g.get("participaDoRanking").asBoolean()).isEqualTo(participa);
+        assertThat(g.get("saiuDoRanking").asBoolean()).isEqualTo(saiu);
+    }
+
+    @Test
+    void exportacaoDizAParticipacaoPelaMesmaRegraDoResumoEASaidaAParte() throws Exception {
+        exportou(beto, false, false); // sem data e sem linha
+        jdbc.update("update aluno set data_nascimento = ? where id = ?", hoje.minusYears(15), beto);
+        exportou(beto, false, false);
+        adulta(beto);
+        exportou(beto, true, false);
+        jdbc.update("update aluno set perfil_reservado = true where id = ?", beto);
+        exportou(beto, false, false);
+        jdbc.update("update aluno set perfil_reservado = null where id = ?", beto);
+        api.post("/alunos/" + beto + "/acesso/desativar", admin, Map.of("motivo", "MANUAL"), 200);
+        exportou(beto, false, false);
+
+        participar(loginAna, false);
+        exportou(ana, false, true);
+        adulta(ana);
+        exportou(ana, false, true);
+
+        api.patch("/alunos/" + ana + "/situacao", admin, Map.of("ativo", false), 200);
+        exportou(ana, false, true);
+        String nome = jdbc.queryForObject("select nome from aluno where id = ?", String.class, ana);
+        api.post("/alunos/" + ana + "/anonimizar", admin, Map.of("nomeConfirmado", nome), 200);
+        assertThat(api.get("/alunos/" + ana + "/exportacao", admin, 200).get("gamificacao").get("participaDoRanking").asBoolean())
+                .isFalse();
+    }
+
     /** Grava o emblema direto (o XP dele entra no próximo cálculo): o jeito de chegar a uma patente sem meses de treino. */
     private void ganhar(Emblema emblema) {
         jdbc.update("insert into conquista_aluno (id, consultoria_id, aluno_id, tipo, conquistada_em, visto_em) "

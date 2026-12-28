@@ -18,6 +18,8 @@ public final class RegrasDoPerfil {
     public static final int MAXIMO_DE_CONQUISTAS_RECENTES = 5;
     public static final int MAXIMO_DE_DESTAQUES = 4;
     public static final int MAXIMO_DE_MAIS_FORTES = 3;
+    /** O que o colega vê de um menor ou de quem não informou a data: só as maiores cargas, como antes do ranking para todos. */
+    public static final int MAXIMO_DE_RECORDES = 10;
 
     /** Por que o aluno não pode entrar no ranking. A ordem é a da prioridade. */
     public enum ImpedimentoDoRanking { SEM_DATA, MENOR, RESERVADO }
