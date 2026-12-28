@@ -53,6 +53,27 @@ class RegrasDoPerfilTest {
     }
 
     @Test
+    void impedimentoDoRankingNaOrdemSemDataMenorReservado() {
+        LocalDate adulto = LocalDate.of(1990, 1, 1);
+        LocalDate menor = LocalDate.of(2015, 1, 1);
+        assertThat(RegrasDoPerfil.impedimentoDoRanking(true, null, HOJE)).isEqualTo(RegrasDoPerfil.ImpedimentoDoRanking.SEM_DATA);
+        assertThat(RegrasDoPerfil.impedimentoDoRanking(true, menor, HOJE)).isEqualTo(RegrasDoPerfil.ImpedimentoDoRanking.MENOR);
+        // Mostrar o perfil não põe o menor no ranking.
+        assertThat(RegrasDoPerfil.impedimentoDoRanking(false, menor, HOJE)).isEqualTo(RegrasDoPerfil.ImpedimentoDoRanking.MENOR);
+        assertThat(RegrasDoPerfil.impedimentoDoRanking(true, adulto, HOJE)).isEqualTo(RegrasDoPerfil.ImpedimentoDoRanking.RESERVADO);
+        assertThat(RegrasDoPerfil.impedimentoDoRanking(null, adulto, HOJE)).isNull();
+    }
+
+    @Test
+    void maisFortesSaoOsEscolhidosQueValemCompletadosPelaCargaAteTres() {
+        List<String> porCarga = List.of("A", "B", "C", "D", "E");
+        assertThat(RegrasDoPerfil.maisFortes(List.of(), porCarga)).containsExactly("A", "B", "C");
+        assertThat(RegrasDoPerfil.maisFortes(List.of("E", "Z", "B"), porCarga)).containsExactly("E", "B", "A");
+        assertThat(RegrasDoPerfil.maisFortes(List.of("D", "C", "B"), porCarga)).containsExactly("D", "C", "B");
+        assertThat(RegrasDoPerfil.maisFortes(List.of("A"), List.of())).isEmpty();
+    }
+
+    @Test
     void reservadoEfetivoUsaAEscolhaEDepoisARegraDaIdade() {
         LocalDate adulto = LocalDate.of(1990, 1, 1);
         LocalDate menor = LocalDate.of(2015, 1, 1);

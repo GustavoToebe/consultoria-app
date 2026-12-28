@@ -300,6 +300,10 @@ class TemporadaIntegrationTest extends AbstractIntegrationTest {
         JsonNode mes = api.get("/aluno/gamificacao/ranking?periodo=MES", loginAna, 200);
         assertThat(mes.get("voce").get("xp").asLong()).isEqualTo(90);
         api.get("/aluno/gamificacao/ranking?periodo=ANO", loginAna, 422);
+        // No perfil, o período é o em vigor: a temporada.
+        JsonNode noPerfil = perfilDaAna().get("ranking");
+        assertThat(noPerfil.get("periodo").asString()).isEqualTo("TEMPORADA");
+        assertThat(noPerfil.get("xp").asLong()).isEqualTo(180);
     }
 
     @Test
@@ -313,5 +317,14 @@ class TemporadaIntegrationTest extends AbstractIntegrationTest {
 
         JsonNode mes = api.get("/aluno/gamificacao/ranking?periodo=MES", loginAna, 200);
         assertThat(mes.get("voce").get("xp").asLong()).isEqualTo(resumo().get("xp").asLong()).isPositive();
+        // Antes da virada o perfil mostra o mês corrente.
+        JsonNode noPerfil = perfilDaAna().get("ranking");
+        assertThat(noPerfil.get("periodo").asString()).isEqualTo("MES");
+        assertThat(noPerfil.get("xp").asLong()).isEqualTo(mes.get("voce").get("xp").asLong());
+    }
+
+    private JsonNode perfilDaAna() throws Exception {
+        return api.get("/aluno/comunidade/perfis/" + jdbc.queryForObject("select usuario_id from aluno where id = ?", UUID.class, ana),
+                loginAna, 200);
     }
 }

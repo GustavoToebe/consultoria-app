@@ -117,6 +117,13 @@ public class AlunoGamificacaoController {
     }
 
     @PreAuthorize("hasRole('ALUNO')")
+    @PostMapping("/aluno/gamificacao/ranking/aviso/visto")
+    public ResponseEntity<Void> avisoDoRankingVisto(@AuthenticationPrincipal UsuarioAutenticado eu) {
+        gamificacao.verAvisoDoRanking(AlunoAppService.alunoDaSessao(eu));
+        return ResponseEntity.noContent().build();
+    }
+
+    @PreAuthorize("hasRole('ALUNO')")
     @PutMapping("/aluno/gamificacao/avisos")
     public ResponseEntity<Void> avisos(@AuthenticationPrincipal UsuarioAutenticado eu, @RequestBody @Valid Avisos corpo) {
         gamificacao.avisar(AlunoAppService.alunoDaSessao(eu), corpo.avisar());

@@ -5,8 +5,6 @@ import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.ColegaDaComunidade;
 import br.com.treinos.api.alunos.FotoPerfilService;
 import br.com.treinos.api.alunos.VotanteDaComunidade;
-import br.com.treinos.api.biblioteca.Exercicio;
-import br.com.treinos.api.biblioteca.ExercicioRepository;
 import br.com.treinos.api.gamificacao.ConquistaAluno;
 import br.com.treinos.api.gamificacao.ConquistaAlunoRepository;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.PatenteDto;
@@ -23,9 +21,9 @@ import br.com.treinos.api.comunidade.dto.ComunidadeDtos.DestaqueDoPerfil;
 import br.com.treinos.api.comunidade.dto.ComunidadeDtos.PaginaDeColegas;
 import br.com.treinos.api.comunidade.dto.ComunidadeDtos.MedalhaResponse;
 import br.com.treinos.api.comunidade.dto.ComunidadeDtos.PerfilResponse;
+import br.com.treinos.api.comunidade.dto.ComunidadeDtos.RecordeDisponivel;
 import br.com.treinos.api.comunidade.dto.ComunidadeDtos.RecordeDoColega;
 import br.com.treinos.api.comunidade.dto.ComunidadeDtos.RedesDoColega;
-import br.com.treinos.api.recordes.RecordesService;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import br.com.treinos.api.sessoesconcluidas.SessaoConcluidaRepository;
 import br.com.treinos.api.web.Buscas;
@@ -48,7 +46,8 @@ import java.util.stream.Collectors;
  * perfil. {@code autorId} é o id de usuário que o mural expõe. Equipe, inexistente, inativo, anonimizado e de outra consultoria dão
  * o mesmo 404 ({@link #NAO_ENCONTRADO}); na foto, o perfil reservado e a falta de foto também (a resposta não distingue). A
  * data de nascimento decide a reserva aqui dentro e nunca sai. Só leitura. Patente e emblemas vêm prontos da gamificação (nunca
- * o XP nem a família Diário para o colega); com ela desligada na consultoria, não saem.
+ * a família Diário para o colega; o XP, só o do ranking em vigor e quando o dono e quem olha participam); com ela desligada na
+ * consultoria, não saem.
  */
 @Service
 public class ColegasDaComunidadeService {
@@ -62,28 +61,26 @@ public class ColegasDaComunidadeService {
     private final SessaoConcluidaRepository sessoes;
     private final ConquistaAlunoRepository conquistas;
     private final FotoPerfilService fotos;
-    private final RecordesService recordes;
-    private final ExercicioRepository exercicios;
+    private final PerfilDoAlunoService perfis;
     private final GamificacaoService gamificacao;
     private final CampeonatoMedalhaRepository medalhas;
 
     public ColegasDaComunidadeService(AlunoRepository alunos, SessaoConcluidaRepository sessoes, ConquistaAlunoRepository conquistas,
-                                      FotoPerfilService fotos, RecordesService recordes, ExercicioRepository exercicios,
+                                      FotoPerfilService fotos, PerfilDoAlunoService perfis,
                                       GamificacaoService gamificacao, CampeonatoMedalhaRepository medalhas) {
         this.medalhas = medalhas;
         this.alunos = alunos;
         this.sessoes = sessoes;
         this.conquistas = conquistas;
         this.fotos = fotos;
-        this.recordes = recordes;
-        this.exercicios = exercicios;
+        this.perfis = perfis;
         this.gamificacao = gamificacao;
     }
 
     /**
      * Perfil de um aluno ativo da mesma consultoria. Reservado (e não é o próprio aluno): só o nome (já montado) e {@code reservado}.
-     * Senão traz a patente (o XP em si nunca sai), emblemas, destaques, cor, moldura, foto (só se tem), atividade (só datas), recordes de
-     * carga e, só se o dono ligou a opção em Meus dados e é maior de idade (ou é o próprio aluno), as redes preenchidas (V129). O filtro é
+     * Senão traz a patente, emblemas, destaques, cor, moldura, foto (só se tem), atividade (só datas), semanas seguidas, XP e posição
+     * (só com os dois no ranking), recordes de carga (todos, e os até 3 em destaque) e, só se o dono ligou a opção em Meus dados e é maior de idade (ou é o próprio aluno), as redes preenchidas (V129). O filtro é
      * daqui, nunca da tela.
      */
     @Transactional(readOnly = true)
@@ -107,16 +104,25 @@ public class ColegasDaComunidadeService {
                         : ConquistaDoColega.de(emblema(c)))
                 .toList();
         var doColega = gamificada ? gamificacao.doColega(aluno.getId()) : null;
+        List<RecordeDisponivel> recordes = perfis.recordesDe(aluno.getId());
+        Map<UUID, RecordeDoColega> porExercicio = recordes.stream().collect(Collectors.toMap(RecordeDisponivel::exercicioId,
+                r -> new RecordeDoColega(r.nome(), r.carga())));
+        List<RecordeDoColega> maisFortes = RegrasDoPerfil.maisFortes(aluno.getPerfilRecordes(),
+                recordes.stream().map(RecordeDisponivel::exercicioId).toList()).stream().map(porExercicio::get).toList();
         return new PerfilResponse(autorId, nome, null, ehVoce, reservado, treinos,
                 gamificada ? gamificacao.patentesDe(List.of(aluno.getId())).get(aluno.getId()) : null,
                 todas, destaques(aluno, ganhas),
                 (aluno.getPerfilCor() == null ? CorDoPerfil.PADRAO : aluno.getPerfilCor()).name(),
                 (aluno.getPerfilMoldura() == null ? MolduraDoPerfil.PADRAO : aluno.getPerfilMoldura()).name(),
-                fotos.temFoto(aluno.getId()), atividade(aluno, ganhas, hoje), recordes(aluno),
+                fotos.temFoto(aluno.getId()), atividade(aluno, ganhas, hoje),
+                recordes.stream().map(r -> porExercicio.get(r.exercicioId())).toList(),
                 ehVoce || (aluno.isRedesNaComunidade() && RegrasDoPerfil.maiorDeIdade(aluno.getDataNascimento(), hoje))
                         ? RedesDoColega.de(aluno) : null,
                 doColega == null ? null : doColega.temporadas(), doColega == null ? null : doColega.moldura(),
-                medalhas(aluno));
+                medalhas(aluno),
+                gamificada ? gamificacao.semanasSeguidas(aluno.getId()) : null,
+                gamificada ? gamificacao.noRankingDoPerfil(aluno.getId(), eu.alunoId()) : null,
+                maisFortes);
     }
 
     /** As medalhas de campeonato (independem da gamificação); sem nenhuma, o campo nem sai. */
@@ -230,14 +236,5 @@ public class ColegasDaComunidadeService {
                 })
                 .toList();
         return new AtividadeRecente(dias, ultimas);
-    }
-
-    /** Maiores cargas (kg) por exercício; exercício que sumiu da biblioteca fica de fora em vez de aparecer sem nome. */
-    private List<RecordeDoColega> recordes(Aluno aluno) {
-        List<RecordesService.MaiorCarga> maiores = recordes.maioresCargas(aluno.getId(), RegrasDoPerfil.MAXIMO_DE_RECORDES);
-        Map<UUID, String> nomes = exercicios.findAllById(maiores.stream().map(RecordesService.MaiorCarga::exercicioId).toList())
-                .stream().collect(Collectors.toMap(Exercicio::getId, Exercicio::getNome));
-        return maiores.stream().filter(m -> nomes.containsKey(m.exercicioId()))
-                .map(m -> new RecordeDoColega(nomes.get(m.exercicioId()), m.carga())).toList();
     }
 }

@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.time.Period;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 
 /**
  * Regras puras do perfil na comunidade (decisões 2, 9 e 10 do plano {@code perfil-estilo-steam}). Sem estado e sem relógio:
@@ -16,7 +17,10 @@ public final class RegrasDoPerfil {
     public static final int DIAS_DA_ATIVIDADE = 30;
     public static final int MAXIMO_DE_CONQUISTAS_RECENTES = 5;
     public static final int MAXIMO_DE_DESTAQUES = 4;
-    public static final int MAXIMO_DE_RECORDES = 10;
+    public static final int MAXIMO_DE_MAIS_FORTES = 3;
+
+    /** Por que o aluno não pode entrar no ranking. A ordem é a da prioridade. */
+    public enum ImpedimentoDoRanking { SEM_DATA, MENOR, RESERVADO }
 
     private RegrasDoPerfil() {
     }
@@ -27,6 +31,26 @@ public final class RegrasDoPerfil {
      */
     public static boolean maiorDeIdade(LocalDate dataNascimento, LocalDate hoje) {
         return dataNascimento != null && Period.between(dataNascimento, hoje).getYears() >= MAIORIDADE;
+    }
+
+    /** Nulo = o perfil e a idade não impedem o ranking (quem chama ainda exige aluno ativo e com acesso). */
+    public static ImpedimentoDoRanking impedimentoDoRanking(Boolean escolhaExplicita, LocalDate dataNascimento, LocalDate hoje) {
+        if (dataNascimento == null) {
+            return ImpedimentoDoRanking.SEM_DATA;
+        }
+        if (!maiorDeIdade(dataNascimento, hoje)) {
+            return ImpedimentoDoRanking.MENOR;
+        }
+        return reservadoEfetivo(escolhaExplicita, dataNascimento, hoje) ? ImpedimentoDoRanking.RESERVADO : null;
+    }
+
+    /**
+     * Os recordes em destaque (até 3): os escolhidos que ainda estão em {@code porCarga}, na ordem escolhida, completados pelos
+     * primeiros de {@code porCarga} (que vem da maior carga para a menor), sem repetir.
+     */
+    public static <T> List<T> maisFortes(List<T> escolhidos, List<T> porCarga) {
+        return Stream.concat(escolhidos.stream().filter(porCarga::contains), porCarga.stream())
+                .distinct().limit(MAXIMO_DE_MAIS_FORTES).toList();
     }
 
     /** Primeiro dia da atividade recente: {@code hoje} menos 29 dias (30 dias contando hoje). */

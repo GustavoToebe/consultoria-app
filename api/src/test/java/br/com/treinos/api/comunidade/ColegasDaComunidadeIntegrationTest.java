@@ -157,7 +157,8 @@ class ColegasDaComunidadeIntegrationTest extends AbstractIntegrationTest {
 
         JsonNode perfil = api.get("/aluno/comunidade/perfis/" + usuarioB, loginA, 200);
         assertThat(campos(perfil)).containsExactlyInAnyOrder("autorId", "nome", "apelido", "ehVoce", "reservado", "treinosConcluidos",
-                "patente", "conquistas", "destaques", "cor", "moldura", "temFoto", "atividade", "recordes");
+                "patente", "conquistas", "destaques", "cor", "moldura", "temFoto", "atividade", "recordes", "semanasSeguidas",
+                "maisFortes");
         assertThat(perfil.get("reservado").asBoolean()).isFalse();
         assertThat(perfil.get("ehVoce").asBoolean()).isFalse();
         assertThat(perfil.get("treinosConcluidos").asInt()).isEqualTo(1);
@@ -197,6 +198,112 @@ class ColegasDaComunidadeIntegrationTest extends AbstractIntegrationTest {
                 .doesNotContain(alunoB.toString()).doesNotContain("telefone").doesNotContain("cpf").doesNotContain("nascimento")
                 .doesNotContain("peso");
         assertThat(texto).doesNotContain(treino.exercicioId().toString());
+    }
+
+    @Test
+    void xpEPosicaoSoComODonoEQuemOlhaNoRanking() throws Exception {
+        nascidoEm(alunoB, hoje.minusYears(30));
+        treinarB();
+        String caminho = "/aluno/comunidade/perfis/" + usuarioB;
+        // A não tem data: não participa e não vê; B, o próprio, vê o dele.
+        assertThat(api.get(caminho, loginA, 200).has("ranking")).isFalse();
+        JsonNode proprio = api.get(caminho, loginB, 200).get("ranking");
+        assertThat(campos(proprio)).containsExactlyInAnyOrder("periodo", "xp", "posicao");
+        assertThat(proprio.get("xp").asLong()).isPositive();
+        assertThat(proprio.get("posicao").asInt()).isEqualTo(1);
+
+        nascidoEm(alunoA, hoje.minusYears(30));
+        assertThat(api.get(caminho, loginA, 200).get("ranking")).isEqualTo(proprio);
+        // Sem XP no período: participa, mas sem posição.
+        JsonNode deA = api.get("/aluno/comunidade/perfis/" + usuarioDoAluno(alunoA), loginB, 200);
+        assertThat(deA.get("ranking").get("xp").asLong()).isZero();
+        assertThat(deA.get("ranking").get("posicao").isNull()).isTrue();
+
+        // Quem olha saiu: não vê o dos outros. O dono saiu: ninguém vê, nem ele.
+        api.put("/aluno/gamificacao/ranking/participacao", loginA, Map.of("participa", false), 204);
+        assertThat(api.get(caminho, loginA, 200).has("ranking")).isFalse();
+        api.put("/aluno/gamificacao/ranking/participacao", loginA, Map.of("participa", true), 204);
+        api.put("/aluno/gamificacao/ranking/participacao", loginB, Map.of("participa", false), 204);
+        assertThat(api.get(caminho, loginA, 200).has("ranking")).isFalse();
+        assertThat(api.get(caminho, loginB, 200).has("ranking")).isFalse();
+        api.put("/aluno/gamificacao/ranking/participacao", loginB, Map.of("participa", true), 204);
+
+        // Ranking desligado: sem XP nem posição. Gamificação desligada: nem semanas seguidas.
+        api.put("/consultoria/gamificacao", admin, Map.of("gamificacaoAtiva", true, "rankingAtivo", false), 200);
+        assertThat(api.get(caminho, loginA, 200).has("ranking")).isFalse();
+        assertThat(api.get(caminho, loginA, 200).has("semanasSeguidas")).isTrue();
+        api.put("/consultoria/gamificacao", admin, Map.of("gamificacaoAtiva", false, "rankingAtivo", true), 200);
+        assertThat(api.get(caminho, loginA, 200).has("semanasSeguidas")).isFalse();
+
+        // Reservado: nada disso para o colega.
+        reservar(alunoB, true);
+        assertThat(campos(api.get(caminho, loginA, 200))).containsExactlyInAnyOrder("autorId", "nome", "apelido", "ehVoce", "reservado");
+    }
+
+    /** Recorde direto no banco: a série do treino de B copiada para outro exercício da biblioteca. */
+    private UUID recorde(ApiDeTeste.TreinoDeTeste treino, String nome, int carga) {
+        UUID exercicio = UUID.randomUUID();
+        jdbc.update("insert into exercicio (id, consultoria_id, nome, grupo_muscular) "
+                + "select ?, consultoria_id, ?, 'Costas' from aluno where id = ?", exercicio, nome, alunoB);
+        jdbc.update("insert into execucao_serie (id, consultoria_id, aluno_id, plano_versao_id, sessao_uid, exercicio_uid, serie_uid, "
+                        + "data, carga, repeticoes, concluida, alterado_no_aparelho_em, exercicio_id) "
+                        + "select ?, consultoria_id, aluno_id, plano_versao_id, sessao_uid, exercicio_uid, serie_uid, data - ?, ?, "
+                        + "repeticoes, concluida, alterado_no_aparelho_em, ? from execucao_serie where aluno_id = ? and serie_uid = ? "
+                        + "and data = ?", UUID.randomUUID(), carga, carga, exercicio, alunoB, treino.wsUid(), hoje.minusDays(1));
+        return exercicio;
+    }
+
+    private static List<String> exercicios(JsonNode lista) {
+        return lista.valueStream().map(r -> r.get("exercicio").asString()).toList();
+    }
+
+    @Test
+    void maisFortesAutomaticosEEscolhidosERecordesSemCorte() throws Exception {
+        reservar(alunoB, false);
+        var treino = treinarB();
+        List<UUID> ids = new ArrayList<>();
+        for (int i = 1; i <= 11; i++) {
+            ids.add(recorde(treino, "Ficticio " + i, 100 + i));
+        }
+        String caminho = "/aluno/comunidade/perfis/" + usuarioB;
+        String minhas = "/aluno/comunidade/perfil/recordes";
+
+        JsonNode perfil = api.get(caminho, loginA, 200);
+        assertThat(perfil.get("recordes")).hasSize(12); // os 11 e a série do treino: sem o corte de 10
+        assertThat(exercicios(perfil.get("maisFortes"))).containsExactly("Ficticio 11", "Ficticio 10", "Ficticio 9");
+
+        JsonNode mine = api.get(minhas, loginB, 200);
+        assertThat(campos(mine)).containsExactlyInAnyOrder("escolhidos", "opcoes");
+        assertThat(mine.get("escolhidos")).isEmpty();
+        assertThat(mine.get("opcoes")).hasSize(12);
+        assertThat(campos(mine.get("opcoes").get(0))).containsExactlyInAnyOrder("exercicioId", "nome", "carga");
+
+        // O escolhido mais fraco vai primeiro e o automático completa.
+        api.put(minhas, loginB, Map.of("exercicios", List.of(ids.get(0))), 200);
+        assertThat(exercicios(api.get(caminho, loginA, 200).get("maisFortes")))
+                .containsExactly("Ficticio 1", "Ficticio 11", "Ficticio 10");
+        // O colega não recebe ids.
+        assertThat(api.get(caminho, loginA, 200).toString()).doesNotContain(ids.get(0).toString());
+
+        for (List<UUID> ruim : List.of(ids.subList(0, 4), List.of(ids.get(1), ids.get(1)), List.of(UUID.randomUUID()),
+                java.util.Arrays.asList((UUID) null))) {
+            JsonNode erro = api.put(minhas, loginB, Map.of("exercicios", ruim), 422);
+            assertThat(erro.get("codigo").asString()).isEqualTo("PERFIL_INVALIDO");
+            assertThat(erro.get("fieldErrors").get(0).get("field").asString()).isEqualTo("exercicios");
+        }
+        // A não tem recorde nenhum: o de B não serve para ela.
+        api.put(minhas, loginA, Map.of("exercicios", List.of(ids.get(0))), 422);
+
+        // Escolhido que sumiu não é erro, nem volta na leitura.
+        jdbc.update("delete from exercicio where id = ?", ids.get(0));
+        assertThat(api.get(minhas, loginB, 200).get("escolhidos")).isEmpty();
+        assertThat(exercicios(api.get(caminho, loginA, 200).get("maisFortes")))
+                .containsExactly("Ficticio 11", "Ficticio 10", "Ficticio 9");
+
+        // Voltar ao automático.
+        assertThat(api.put(minhas, loginB, Map.of("exercicios", List.of()), 200).get("escolhidos")).isEmpty();
+        assertThat(jdbc.queryForObject("select perfil_recordes is null from aluno where id = ?", Boolean.class, alunoB)).isTrue();
+        api.get(minhas, admin, 403);
     }
 
     @Test

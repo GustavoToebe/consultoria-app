@@ -4,6 +4,8 @@ import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.dto.AlunoDtos.Endereco;
 import br.com.treinos.api.auth.Usuario;
 
+import java.time.LocalDate;
+
 /**
  * O cadastro do próprio aluno. {@code nome}, {@code email} (do cadastro) e {@code emailDeAcesso} só se leem (quem muda é o
  * treinador). {@code telefone}, {@code cpf}, {@code endereco} e {@code sexo} saem nulos quando não há valor; {@code sexo} é o
@@ -12,7 +14,7 @@ import br.com.treinos.api.auth.Usuario;
 public record MeusDadosResponse(String nome, String email, String emailDeAcesso, String telefone, String cpf,
                                 Endereco endereco, String sexo, String apelido, String instagram, String tiktok,
                                 String youtube, String facebook, String linkedin, String telegram, long versao,
-                                boolean mostrarRedesNaComunidade) {
+                                boolean mostrarRedesNaComunidade, LocalDate dataNascimento) {
 
     /** {@code usuario} é o do aluno (telefone e e-mail de acesso moram nele); nulo se ainda não existe. */
     public static MeusDadosResponse de(Aluno a, Usuario usuario) {
@@ -21,7 +23,7 @@ public record MeusDadosResponse(String nome, String email, String emailDeAcesso,
                 usuario == null ? null : usuario.getTelefone(), a.getCpf(), a.endereco(),
                 a.getSexo() == null ? null : a.getSexo().name(), a.getApelido(), a.getInstagram(), a.getTiktok(),
                 a.getYoutube(), a.getFacebook(), a.getLinkedin(), a.getTelegram(), a.getVersao(),
-                a.isRedesNaComunidade());
+                a.isRedesNaComunidade(), a.getDataNascimento());
     }
 
     @Override

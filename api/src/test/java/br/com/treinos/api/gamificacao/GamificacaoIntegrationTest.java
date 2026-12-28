@@ -33,7 +33,7 @@ import static org.mockito.Mockito.doReturn;
 
 /**
  * A gamificação pela API: o registro do aluno rende XP e emblema depois do commit, reenviar não duplica, reabrir desconta, o
- * ranking é só de quem escolheu (sem menor), a carga inicial é silenciosa e nada vaza entre consultorias. Só dados fictícios.
+ * ranking é de todo elegível até sair (sem menor), a carga inicial é silenciosa e nada vaza entre consultorias. Só dados fictícios.
  */
 @AutoConfigureMockMvc
 class GamificacaoIntegrationTest extends AbstractIntegrationTest {
@@ -165,14 +165,14 @@ class GamificacaoIntegrationTest extends AbstractIntegrationTest {
 
         TenantContext.executarComo(consultoria, () -> new TransactionTemplate(transacoes).execute(s -> {
             assertThat(estados.findById(ana)).isPresent();
-            jdbc.update("update gamificacao_aluno set participa_do_ranking = true where aluno_id = ?", ana);
+            jdbc.update("update gamificacao_aluno set fora_do_ranking = true where aluno_id = ?", ana);
             motor.reconciliar(ana, MotorDeGamificacao.Modo.REPARO);
             return null;
         }));
 
         Map<String, Object> linha = jdbc.queryForMap(
-                "select participa_do_ranking, xp_total from gamificacao_aluno where aluno_id = ?", ana);
-        assertThat(linha).containsEntry("participa_do_ranking", true).containsEntry("xp_total", 60L);
+                "select fora_do_ranking, xp_total from gamificacao_aluno where aluno_id = ?", ana);
+        assertThat(linha).containsEntry("fora_do_ranking", true).containsEntry("xp_total", 60L);
     }
 
     @Test
@@ -204,25 +204,154 @@ class GamificacaoIntegrationTest extends AbstractIntegrationTest {
         assertThat(novidades.get("conquistasAtualizadas").asBoolean()).isTrue();
     }
 
+    private void adulta(UUID aluno) {
+        jdbc.update("update aluno set data_nascimento = ? where id = ?", hoje.minusYears(30), aluno);
+    }
+
+    private JsonNode ranking(JsonNode login) throws Exception {
+        return api.get("/aluno/gamificacao/ranking", login, 200);
+    }
+
+    private void participar(JsonNode login, boolean participa) throws Exception {
+        api.put("/aluno/gamificacao/ranking/participacao", login, Map.of("participa", participa), 204);
+    }
+
+    private JsonNode resumo(JsonNode login) throws Exception {
+        return api.get("/aluno/gamificacao", login, 200);
+    }
+
+    private void avisoVisto(JsonNode login) throws Exception {
+        api.post("/aluno/gamificacao/ranking/aviso/visto", login, null, 204);
+    }
+
+    /** XP direto no extrato, sem linha em {@code gamificacao_aluno}. */
+    private void xpNoMes(UUID aluno, int pontos) {
+        jdbc.update("insert into xp_lancamento (id, consultoria_id, aluno_id, chave, origem, pontos, data) "
+                + "select ?, consultoria_id, id, ?, 'TREINO', ?, ? from aluno where id = ?", UUID.randomUUID(),
+                "teste:" + UUID.randomUUID(), pontos, hoje, aluno);
+    }
+
+    private UUID usuario(UUID aluno) {
+        return jdbc.queryForObject("select usuario_id from aluno where id = ?", UUID.class, aluno);
+    }
+
     @Test
-    void rankingSoDeQuemEscolheuESemMenor() throws Exception {
+    void elegivelNasceNoRankingComAutorEEloESemMenor() throws Exception {
         api.marcarSerie(loginAna, versao, treino, hoje);
         concluir(true, Instant.now());
         jdbc.update("update aluno set data_nascimento = ? where id = ?", hoje.minusYears(15), beto);
         api.put("/aluno/gamificacao/ranking/participacao", loginBeto, Map.of("participa", true), 422);
-        jdbc.update("update aluno set data_nascimento = ? where id = ?", hoje.minusYears(30), ana);
-        assertThat(api.get("/aluno/gamificacao/ranking", loginAna, 200).get("primeiros")).isEmpty();
+        adulta(ana);
 
-        api.put("/aluno/gamificacao/ranking/participacao", loginAna, Map.of("participa", true), 204);
-        JsonNode ranking = api.get("/aluno/gamificacao/ranking", loginAna, 200);
+        JsonNode ranking = ranking(loginAna);
         assertThat(ranking.get("primeiros")).hasSize(1);
-        assertThat(ranking.get("voce").get("posicao").asInt()).isEqualTo(1);
-        assertThat(ranking.get("voce").get("xp").asLong()).isEqualTo(60);
-        assertThat(api.get("/aluno/gamificacao/ranking", loginBeto, 200).get("primeiros")).isEmpty();
+        assertThat(ranking.get("impedimentoDoRanking").isNull()).isTrue();
+        JsonNode voce = ranking.get("voce");
+        assertThat(voce.get("posicao").asInt()).isEqualTo(1);
+        assertThat(voce.get("xp").asLong()).isEqualTo(60);
+        assertThat(voce.get("autorId").asString()).isEqualTo(usuario(ana).toString());
+        assertThat(voce.get("patente").get("codigo").asString()).isEqualTo("FERRO");
+        assertThat(voce.get("patente").get("divisao").asInt()).isEqualTo(3);
+        // O elo é o atual, mesmo vendo um mês passado.
+        LocalDate mesPassado = hoje.minusMonths(1);
+        jdbc.update("insert into xp_lancamento (id, consultoria_id, aluno_id, chave, origem, pontos, data) "
+                + "select ?, consultoria_id, id, 'teste:mes-passado', 'TREINO', 10, ? from aluno where id = ?", UUID.randomUUID(),
+                mesPassado, ana);
+        xpGravado(260);
+        JsonNode antigo = api.get("/aluno/gamificacao/ranking?mes=" + java.time.YearMonth.from(mesPassado), loginAna, 200)
+                .get("voce");
+        assertThat(antigo.get("xp").asLong()).isEqualTo(10);
+        assertThat(antigo.get("patente").get("codigo").asString()).isEqualTo("BRONZE");
+
+        JsonNode doMenor = ranking(loginBeto);
+        assertThat(doMenor.get("primeiros")).isEmpty();
+        assertThat(doMenor.get("participa").asBoolean()).isFalse();
+        assertThat(doMenor.get("impedimentoDoRanking").asString()).isEqualTo("MENOR");
 
         for (String mes : List.of("+999999999-01", "-999999999-01", "2026-13")) {
             assertThat(api.get("/aluno/gamificacao/ranking?mes=" + mes, loginAna, 422).toString()).contains("MES_INVALIDO");
         }
+    }
+
+    @Test
+    void avisoUmaVezSoEQuemSaiuContinuaFora() throws Exception {
+        adulta(ana);
+        assertThat(resumo(loginAna).get("participaDoRanking").asBoolean()).isTrue();
+        assertThat(resumo(loginAna).get("avisoDoRanking").asBoolean()).isTrue();
+        // O treinador ler a ficha não dá o aviso por visto.
+        api.get("/alunos/" + ana + "/gamificacao", admin, 200);
+        assertThat(resumo(loginAna).get("avisoDoRanking").asBoolean()).isTrue();
+        api.post("/aluno/gamificacao/ranking/aviso/visto", admin, null, 403);
+
+        // Dois aparelhos: os dois 204 e o instante do primeiro fica.
+        avisoVisto(loginAna);
+        String quando = "select ranking_avisado_em::text from gamificacao_aluno where aluno_id = ?";
+        String primeiro = jdbc.queryForObject(quando, String.class, ana);
+        avisoVisto(loginAna);
+        assertThat(jdbc.queryForObject(quando, String.class, ana)).isEqualTo(primeiro);
+        assertThat(resumo(loginAna).get("avisoDoRanking").asBoolean()).isFalse();
+
+        participar(loginAna, false);
+        calcular();
+        assertThat(resumo(loginAna).get("participaDoRanking").asBoolean()).isFalse();
+        assertThat(ranking(loginAna).get("participa").asBoolean()).isFalse();
+        assertThat(ranking(loginAna).get("primeiros")).isEmpty();
+        participar(loginAna, true);
+        assertThat(resumo(loginAna).get("participaDoRanking").asBoolean()).isTrue();
+    }
+
+    @Test
+    void quemFicaElegivelDepoisEntraEVeOAvisoMasNaoComRankingDesligado() throws Exception {
+        // Marcar como visto sem aviso pendente não gasta o aviso.
+        avisoVisto(loginBeto);
+        assertThat(resumo(loginBeto).get("impedimentoDoRanking").asString()).isEqualTo("SEM_DATA");
+        assertThat(resumo(loginBeto).get("avisoDoRanking").asBoolean()).isFalse();
+        assertThat(resumo(loginBeto).get("participaDoRanking").asBoolean()).isFalse();
+
+        adulta(beto);
+        jdbc.update("update aluno set perfil_reservado = true where id = ?", beto);
+        assertThat(resumo(loginBeto).get("impedimentoDoRanking").asString()).isEqualTo("RESERVADO");
+        jdbc.update("update aluno set perfil_reservado = null where id = ?", beto);
+        assertThat(resumo(loginBeto).get("impedimentoDoRanking").isNull()).isTrue();
+        assertThat(resumo(loginBeto).get("avisoDoRanking").asBoolean()).isTrue();
+
+        for (Map<String, Object> desligado : List.<Map<String, Object>>of(
+                Map.of("gamificacaoAtiva", true, "rankingAtivo", false),
+                Map.of("gamificacaoAtiva", false, "rankingAtivo", true))) {
+            api.put("/consultoria/gamificacao", admin, desligado, 200);
+            assertThat(resumo(loginBeto).get("avisoDoRanking").asBoolean()).isFalse();
+            assertThat(ranking(loginBeto).get("ativo").asBoolean()).isFalse();
+            assertThat(ranking(loginBeto).get("primeiros")).isEmpty();
+        }
+    }
+
+    @Test
+    void semLinhaParticipaSemUsuarioNaoEOutraConsultoriaNaoAparece() throws Exception {
+        adulta(ana);
+        adulta(beto);
+        UUID semAcesso = api.criarAluno(admin, "Caio Fictício Sem Acesso");
+        adulta(semAcesso);
+        JsonNode outra = api.novoTreinador();
+        UUID alheio = api.criarAluno(outra, "Dora Fictícia Alheia");
+        api.convidarEEntrar(outra, alheio);
+        adulta(alheio);
+        xpNoMes(beto, 40);
+        xpNoMes(semAcesso, 90);
+        xpNoMes(alheio, 90);
+        assertThat(contar("select count(*) from gamificacao_aluno where aluno_id = ?", beto)).isZero();
+
+        JsonNode ranking = ranking(loginAna);
+        assertThat(ranking.get("primeiros").valueStream().map(p -> p.get("autorId").asString()))
+                .containsExactly(usuario(beto).toString());
+        // Sem XP no período não há linha própria.
+        assertThat(ranking.get("voce").isNull()).isTrue();
+
+        JsonNode exportada = api.get("/alunos/" + beto + "/exportacao", admin, 200).get("gamificacao");
+        assertThat(exportada.get("participaDoRanking").asBoolean()).isTrue();
+        assertThat(exportada.path("rankingAvisadoEm").isNull()).isTrue();
+        avisoVisto(loginBeto);
+        assertThat(api.get("/alunos/" + beto + "/exportacao", admin, 200).get("gamificacao").get("rankingAvisadoEm").isNull())
+                .isFalse();
     }
 
     /** Grava o emblema direto (o XP dele entra no próximo cálculo): o jeito de chegar a uma patente sem meses de treino. */

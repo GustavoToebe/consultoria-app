@@ -30,7 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
 
-/** A explicação das regras: os números são os do cálculo, o aluno não vê secreto nem contagem e a contagem é da consultoria. */
+/** A explicação das regras: os números são os do cálculo, o aluno não vê secreto nem nomes e a contagem é da consultoria. */
 @AutoConfigureMockMvc
 class GamificacaoRegrasIntegrationTest extends AbstractIntegrationTest {
 
@@ -137,7 +137,7 @@ class GamificacaoRegrasIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void alunoNaoRecebeSecretoNemContagemEDesligadaVemVazia() throws Exception {
+    void alunoNaoRecebeSecretoNemNomesEDesligadaVemVazia() throws Exception {
         UUID ana = api.criarAluno(admin, "Ana Fictícia Regras");
         JsonNode login = api.convidarEEntrar(admin, ana);
 
@@ -145,10 +145,11 @@ class GamificacaoRegrasIntegrationTest extends AbstractIntegrationTest {
         conferirNumeros(regras);
         assertThat(itens(regras.get("emblemas")).stream().map(n -> n.get("codigo").asString())).containsExactlyElementsOf(
                 Arrays.stream(Emblema.values()).filter(e -> e.familia() != Familia.SECRETO).map(Enum::name).toList());
-        assertThat(itens(regras.get("patentes"))).allSatisfy(p -> {
-            assertThat(p.get("total").isNull()).isTrue();
-            assertThat(p.get("alunos").isNull()).isTrue();
-        });
+        // Do aluno: só quantos há em cada patente.
+        assertThat(por(regras.get("patentes"), "FERRO").get("total").asInt()).isEqualTo(1);
+        assertThat(por(regras.get("patentes"), "BRONZE").get("total").asInt()).isZero();
+        assertThat(itens(regras.get("patentes"))).allSatisfy(p -> assertThat(p.get("alunos").isNull()).isTrue());
+        assertThat(regras.get("semDataDeNascimento").isNull()).isTrue();
         assertThat(itens(regras.get("emblemas"))).allSatisfy(e -> assertThat(e.get("ganharam").isNull()).isTrue());
         assertThat(regras.get("ranking").get("participantes").isNull()).isTrue();
         api.get(EQUIPE, login, 403);
@@ -172,7 +173,9 @@ class GamificacaoRegrasIntegrationTest extends AbstractIntegrationTest {
             api.get("/alunos/" + id + "/gamificacao", admin, 200);
         }
         api.get("/alunos/" + alheio + "/gamificacao", outro, 200);
-        jdbc.update("update gamificacao_aluno set xp_total = 250, participa_do_ranking = true where aluno_id in (?, ?, ?)",
+        // Só entra no ranking quem tem acesso ao app.
+        JsonNode loginAna = api.convidarEEntrar(admin, ana);
+        jdbc.update("update gamificacao_aluno set xp_total = 250 where aluno_id in (?, ?, ?)",
                 ana, caio, alheio);
         jdbc.update("update aluno set data_nascimento = ? where id in (?, ?)",
                 LocalDate.now(Fuso.BRASILIA).minusYears(30), ana, alheio);
@@ -190,8 +193,14 @@ class GamificacaoRegrasIntegrationTest extends AbstractIntegrationTest {
         assertThat(por(regras.get("patentes"), "BRONZE").get("alunos").valueStream().map(a -> a.get("xp").asLong()))
                 .containsExactly(250L, 250L);
         assertThat(por(regras.get("emblemas"), "PRIMEIRO_TREINO").get("ganharam").asInt()).isEqualTo(2);
-        // O menor marcou a chave no banco, mas não entra no ranking.
+        // O menor não entra no ranking, nem quem não tem data.
         assertThat(regras.get("ranking").get("participantes").asInt()).isEqualTo(1);
+        assertThat(regras.get("semDataDeNascimento").asInt()).isEqualTo(1);
+        // O aluno conta todos os ativos da consultoria, inclusive quem está fora do ranking; só o número.
+        JsonNode doAluno = api.get(ALUNO, loginAna, 200);
+        assertThat(por(doAluno.get("patentes"), "BRONZE").get("total").asInt()).isEqualTo(2);
+        assertThat(por(doAluno.get("patentes"), "FERRO").get("total").asInt()).isEqualTo(1);
+        assertThat(doAluno.toString()).doesNotContain("Beto").doesNotContain("Caio");
 
         JsonNode semVerAluno = api.get(EQUIPE, membro(Set.of("COMUNIDADE_MODERAR", "TREINO_LER"), false, null), 200);
         assertThat(por(semVerAluno.get("patentes"), "BRONZE").get("alunos").isNull()).isTrue();
@@ -203,6 +212,7 @@ class GamificacaoRegrasIntegrationTest extends AbstractIntegrationTest {
         assertThat(por(travado.get("patentes"), "BRONZE").get("total").asInt()).isZero();
         assertThat(por(travado.get("emblemas"), "PRIMEIRO_TREINO").get("ganharam").asInt()).isEqualTo(1);
         assertThat(travado.get("ranking").get("participantes").asInt()).isZero();
+        assertThat(travado.get("semDataDeNascimento").asInt()).isEqualTo(1);
 
         jdbc.update("update aluno set ativo = false where id = ?", ana);
         JsonNode semAna = api.get(EQUIPE, admin, 200);

@@ -59,7 +59,7 @@ class FerramentasDeModulosTest {
         var gamificacao = mock(GamificacaoService.class);
         var patente = new PatenteDto("PRATA", "Prata", 1, 150, 325L);
         when(gamificacao.doAluno(any(), eq(false))).thenReturn(new DoAluno(new Resumo(true, false, 200, patente, null,
-                new SequenciaDto(1, 2, 0), false, true, true, temporada == null ? Modo.PERMANENTE : Modo.TEMPORADA, temporada, null),
+                new SequenciaDto(1, 2, 0), false, true, true, temporada == null ? Modo.PERMANENTE : Modo.TEMPORADA, temporada, null, null, false),
                 List.of(), new Historico(null, List.of())));
         var ferramenta = new FerramentasDeModulos(mock(AlunosDoEscopo.class), gamificacao, null, null, null, null, null, null, null,
                 null, null, null, new RetornoProperties(false)).ferramentas().stream()

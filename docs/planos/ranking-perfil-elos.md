@@ -1,6 +1,6 @@
 # Ranking, perfil e elos (Frente B)
 
-Situação: Planejando · Onde: branch `elo-ranking-perfil` (origin/main 13e0a7778) · Atualizado: 27/12/2026
+Situação: Em andamento (API pronta) · Onde: branch `elo-ranking-perfil` (origin/main 13e0a7778) · Atualizado: 27/12/2026
 
 ## Objetivo
 "Patente" passa a se chamar **elo** em tudo que a pessoa lê; o ranking abre o perfil do colega; o perfil destaca o elo e os três
@@ -130,8 +130,9 @@ Testes: cada passo roda só os seus; a bateria completa é do B-09. Arquivo não
 coordenador.
 
 - [ ] **B-00. Portão** (coordenador): respostas P1 a P5, texto legal aprovado, PRs abertas na `main`, rebase, conferir a maior
-  migration. — commit: —
-- [ ] **B-01. API da gamificação e migration** (executor) · depende: B-00 · toca PR aberta: sim (testes de migration) — commit: —
+  migration. — superado para a API em 28/12: Over e posts na `main`, P1 a P4 pelas sugestões; o texto legal (P5) segue sem aprovação
+  e `aviso-de-privacidade.md` e `Termos.VERSAO` não mudaram. — commit: —
+- [x] **B-01. API da gamificação e migration** (executor) · depende: B-00 · toca PR aberta: sim (testes de migration) — commit: —
   - Arquivos: `V390__ranking_para_todos.sql` (nova); `gamificacao/{GamificacaoAluno, GamificacaoAlunoRepository, GamificacaoService,
     GamificacaoDtos, AlunoGamificacaoController}.java`; testes `GamificacaoIntegrationTest`, `GamificacaoRegrasIntegrationTest`,
     `TemporadaIntegrationTest`, `FlywayMigrationIntegrationTest`, `PapeisBancoIntegrationTest`.
@@ -140,13 +141,13 @@ coordenador.
   - Testes: isolamento; menor, sem data, reservado, sem usuário; saiu e continua fora; aviso uma vez só (dois aparelhos) e quem fica
     elegível depois; ranking e gamificação desligados; dois modos e virada em 04/01/2027; aluno sem linha participa; `alunos` nulo
     para o aluno. Mudam porque a regra mudou: participação nascer falsa e `total` nulo para o aluno.
-- [ ] **B-02. API do perfil** (executor) · depende: B-01 · toca PR aberta: sim (`Aluno.java`, `PrivacidadeIntegrationTest`) — commit: —
+- [x] **B-02. API do perfil** (executor) · depende: B-01 · toca PR aberta: sim (`Aluno.java`, `PrivacidadeIntegrationTest`) — commit: —
   - Arquivos: `comunidade/{ColegasDaComunidadeService, PerfilDoAlunoService, RegrasDoPerfil, AlunoComunidadeController,
     ComunidadeService}.java`, `comunidade/dto/ComunidadeDtos.java`, `alunos/Aluno.java`; testes `ColegasDaComunidadeIntegrationTest`,
     `PerfilDoAlunoIntegrationTest`, `RegrasDoPerfilTest`, `PrivacidadeIntegrationTest`.
   - Testes: XP e posição só nas condições de B3a; reservado não recebe nada novo; escolhido que sumiu, automático completa, "voltar ao
     automático", 422; fora do top 10; anonimização e exportação; outra consultoria 404.
-- [ ] **B-03. API de alunos e Meus dados** (executor) · depende: B-00 (Meus dados: P1) · toca PR aberta: sim (`AlunoController`,
+- [x] **B-03. API de alunos e Meus dados** (executor) · depende: B-00 (Meus dados: P1) · toca PR aberta: sim (`AlunoController`,
   `AlunoService`) — commit: —
   - Arquivos: `alunos/{FiltrosDaListaDeAlunos, AlunoController, AlunoService, MeusDadosDoAlunoService}.java`,
     `alunos/dto/{MeusDadosRequest, MeusDadosResponse}.java`; testes `AlunoFiltrosIntegrationTest`, `MeusDadosDoAlunoIntegrationTest`,
@@ -202,6 +203,13 @@ coordenador.
     dono acima que ainda citem o texto antigo.
   - Bateria completa, revisão independente (migration, isolamento e LGPD) e PR única (API e app juntos) listando os trechos legais e
     os testes que mudaram por mudança de regra. Larguras 360 a 3440, claro e escuro.
+
+**Como ficou a API (28/12, sem commit).** Migration **V392** (V390 e V391 são de outras branches). Além do contrato acima: `PUT
+/aluno/meus-dados` com data diferente da gravada dá 409 `DATA_NASCIMENTO_SO_PELO_TREINADOR`; o `PUT .../perfil/recordes` devolve o
+mesmo corpo do `GET` e gasta o balde `comunidade`; `POST .../ranking/aviso/visto` só grava com o aviso pendente; a exportação
+ganhou `gamificacao.rankingAvisadoEm` e `comunidade.perfil.recordesEmDestaque`. Fora da lista do passo mudaram só
+`FerramentasDeModulosTest` (construtor do `Resumo`) e `api-migrations.md`. Faltam para o B-08 as regras de `api-crm-e-comunidade.md`
+(ranking, XP do colega, recordes sem corte, `total` do aluno) e de `api-aluno-ficha-e-dados.md` (data em Meus dados).
 
 Ondas: B-01 + B-03 · B-02 + B-04 · B-05 + B-06 + B-07 · B-08 · B-09. Nenhum arquivo tem dois donos na mesma onda
 (`gamificacao-explicada.spec.ts` é do B-05; se o B-07 precisar mudá-lo, devolve ao coordenador). Caminhos sem prefixo são de

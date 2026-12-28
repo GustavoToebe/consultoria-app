@@ -9,9 +9,14 @@ import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.AlunoService;
 import br.com.treinos.api.auditoria.Auditoria;
+import br.com.treinos.api.biblioteca.Exercicio;
+import br.com.treinos.api.biblioteca.ExercicioRepository;
 import br.com.treinos.api.comunidade.dto.ComunidadeDtos.ConquistaResponse;
 import br.com.treinos.api.comunidade.dto.ComunidadeDtos.PerfilPreferenciasRequest;
 import br.com.treinos.api.comunidade.dto.ComunidadeDtos.PerfilPreferenciasResponse;
+import br.com.treinos.api.comunidade.dto.ComunidadeDtos.PerfilRecordesResponse;
+import br.com.treinos.api.comunidade.dto.ComunidadeDtos.RecordeDisponivel;
+import br.com.treinos.api.recordes.RecordesService;
 import br.com.treinos.api.execucao.AlunoAppService;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import br.com.treinos.api.web.Fuso;
@@ -24,13 +29,16 @@ import tools.jackson.databind.JsonNode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
  * Preferências do próprio perfil na comunidade (V070; plano {@code perfil-estilo-steam}, passo 3): reservar o perfil, até 4
- * destaques (só tipos de conquista que o aluno já ganhou, com ordem), cor e moldura. Sempre o aluno da sessão. Nada daqui vai
+ * destaques (só tipos de conquista que o aluno já ganhou, com ordem), até 3 recordes em destaque, cor e moldura. Sempre o
+ * aluno da sessão. Nada daqui vai
  * a log, auditoria ou mensagem de erro: a auditoria leva resumo fixo e só sai quando algo muda.
  */
 @Service
@@ -43,12 +51,67 @@ public class PerfilDoAlunoService {
     private final AlunoRepository alunos;
     private final ConquistaAlunoRepository conquistas;
     private final Auditoria auditoria;
+    private final RecordesService recordes;
+    private final ExercicioRepository exercicios;
 
     public PerfilDoAlunoService(AlunoRepository alunos, ConquistaAlunoRepository conquistas,
-                                Auditoria auditoria) {
+                                Auditoria auditoria, RecordesService recordes, ExercicioRepository exercicios) {
         this.alunos = alunos;
         this.conquistas = conquistas;
         this.auditoria = auditoria;
+        this.recordes = recordes;
+        this.exercicios = exercicios;
+    }
+
+    @Transactional(readOnly = true)
+    public PerfilRecordesResponse obterRecordes(UsuarioAutenticado eu) {
+        Aluno aluno = alunos.findById(AlunoAppService.alunoDaSessao(eu))
+                .orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado."));
+        AlunoService.exigirNaoAnonimizado(aluno);
+        return respostaDosRecordes(aluno, recordesDe(aluno.getId()));
+    }
+
+    /** Substitui os recordes em destaque. 422 {@code PERFIL_INVALIDO} no campo {@code exercicios}. */
+    @Transactional
+    public PerfilRecordesResponse alterarRecordes(UsuarioAutenticado eu, List<UUID> pedidos) {
+        Aluno aluno = alunos.buscarParaAlterar(AlunoAppService.alunoDaSessao(eu))
+                .orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado."));
+        AlunoService.exigirNaoAnonimizado(aluno);
+        List<UUID> lista = pedidos == null ? List.of() : pedidos;
+        List<RecordeDisponivel> opcoes = recordesDe(aluno.getId());
+        Set<UUID> comRecorde = opcoes.stream().map(RecordeDisponivel::exercicioId).collect(Collectors.toSet());
+        String erro = lista.size() > RegrasDoPerfil.MAXIMO_DE_MAIS_FORTES
+                ? "Escolha no máximo " + RegrasDoPerfil.MAXIMO_DE_MAIS_FORTES + " recordes."
+                : lista.stream().distinct().count() != lista.size() ? "Não repita um exercício."
+                : !lista.stream().allMatch(id -> id != null && comRecorde.contains(id))
+                ? "Só dá para destacar um exercício em que você já tem recorde." : null;
+        if (erro != null) {
+            throw new ValidacaoException("Confira o perfil.", "PERFIL_INVALIDO", List.of(new ApiError.FieldError("exercicios", erro)));
+        }
+        if (!lista.equals(aluno.getPerfilRecordes())) {
+            aluno.definirPerfilRecordes(lista);
+            auditoria.registrarEvento("ALUNO_PERFIL_COMUNIDADE_ALTERADO", "ALUNO", aluno.getId(), RESUMO_ALTERADO);
+        }
+        return respostaDosRecordes(aluno, opcoes);
+    }
+
+    /**
+     * Os recordes de carga do aluno com o nome, da maior para a menor; exercício que sumiu da biblioteca fica de fora em vez de
+     * aparecer sem nome. Lê o histórico de séries uma vez.
+     */
+    @Transactional(readOnly = true)
+    public List<RecordeDisponivel> recordesDe(UUID alunoId) {
+        List<RecordesService.MaiorCarga> maiores = recordes.maioresCargas(alunoId, Integer.MAX_VALUE);
+        Map<UUID, String> nomes = exercicios.findAllById(maiores.stream().map(RecordesService.MaiorCarga::exercicioId).toList())
+                .stream().collect(Collectors.toMap(Exercicio::getId, Exercicio::getNome));
+        return maiores.stream().filter(m -> nomes.containsKey(m.exercicioId()))
+                .map(m -> new RecordeDisponivel(m.exercicioId(), nomes.get(m.exercicioId()), m.carga())).toList();
+    }
+
+    private static PerfilRecordesResponse respostaDosRecordes(Aluno aluno, List<RecordeDisponivel> opcoes) {
+        Set<UUID> comRecorde = opcoes.stream().map(RecordeDisponivel::exercicioId).collect(Collectors.toSet());
+        // Só os ainda válidos: reenviar o que se leu nunca dá 422.
+        return new PerfilRecordesResponse(aluno.getPerfilRecordes().stream().filter(comRecorde::contains).toList(), opcoes);
     }
 
     /** Leitura pura: as opções de destaque são os emblemas já ganhos (quem grava é a gamificação), sem a família Diário. */

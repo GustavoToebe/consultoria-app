@@ -183,6 +183,11 @@ public class Aluno {
     @Column(name = "perfil_destaques")
     private String perfilDestaques;
 
+    /** Até 3 ids de exercício separados por vírgula, na ordem escolhida (V392); nulo = os mais fortes pela carga. */
+    @OptimisticLock(excluded = true)
+    @Column(name = "perfil_recordes")
+    private String perfilRecordes;
+
     /** Meta do peso do aluno (V052); nulo = vale a da consultoria. Dado sensível: nunca em log nem em auditoria. */
     @Enumerated(EnumType.STRING)
     @Column(name = "meta_do_peso")
@@ -507,6 +512,7 @@ public class Aluno {
         this.perfilCor = null;
         this.perfilMoldura = null;
         this.perfilDestaques = null;
+        this.perfilRecordes = null;
         this.metaDoPeso = null;
         this.instagram = null;
         this.tiktok = null;
@@ -637,6 +643,17 @@ public class Aluno {
     /** Os destaques na ordem escolhida (nomes de {@code TipoConquista}); lista vazia = nenhum. */
     public java.util.List<String> getPerfilDestaques() {
         return perfilDestaques == null || perfilDestaques.isBlank() ? java.util.List.of() : java.util.List.of(perfilDestaques.split(","));
+    }
+
+    /** Os recordes em destaque na ordem escolhida (ids de exercício); lista vazia = automático. */
+    public java.util.List<UUID> getPerfilRecordes() {
+        return perfilRecordes == null || perfilRecordes.isBlank() ? java.util.List.of()
+                : java.util.Arrays.stream(perfilRecordes.split(",")).map(UUID::fromString).toList();
+    }
+
+    public void definirPerfilRecordes(java.util.List<UUID> exercicios) {
+        this.perfilRecordes = exercicios.isEmpty() ? null
+                : exercicios.stream().map(UUID::toString).collect(java.util.stream.Collectors.joining(","));
     }
 
     /** Preferências do perfil, já validadas pelo serviço; {@code reservado} nulo = voltar à regra da idade. */

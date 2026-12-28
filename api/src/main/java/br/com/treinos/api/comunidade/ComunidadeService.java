@@ -614,7 +614,8 @@ public class ComunidadeService {
         var perfil = new PerfilExportado(aluno.getPerfilReservado(), aluno.getPerfilDestaques(),
                 aluno.getPerfilCor() == null ? null : aluno.getPerfilCor().name(),
                 aluno.getPerfilMoldura() == null ? null : aluno.getPerfilMoldura().name(),
-                aluno.getExibicaoDoNome() == null ? null : aluno.getExibicaoDoNome().name(), aluno.isRedesNaComunidade());
+                aluno.getExibicaoDoNome() == null ? null : aluno.getExibicaoDoNome().name(), aluno.isRedesNaComunidade(),
+                aluno.getPerfilRecordes());
         // Só o nome do próprio pod; a lista de membros é dado de terceiros e nunca sai.
         PodExportado pod = aluno.getPodId() == null ? null
                 : pods.findById(aluno.getPodId()).map(p -> new PodExportado(p.getNome())).orElse(null);
