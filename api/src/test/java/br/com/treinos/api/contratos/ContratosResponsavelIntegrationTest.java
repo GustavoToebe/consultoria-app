@@ -391,6 +391,28 @@ class ContratosResponsavelIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void reservasEDevolucoesEmParaleloNaoDeixamContagemSobrando() throws Exception {
+        String ip = "ip-" + UUID.randomUUID();
+        String hash = "hash-" + UUID.randomUUID();
+        // Três em paralelo (menos que o teto de 5 por código), muitas vezes: nenhuma devolução pode se perder.
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(3)) {
+            java.util.concurrent.Callable<Void> ida = () -> {
+                for (int i = 0; i < 40; i++) {
+                    limite.contratoCpfReservar(ip, hash).run();
+                }
+                return null;
+            };
+            for (var f : pool.invokeAll(java.util.List.of(ida, ida, ida))) {
+                f.get();
+            }
+        }
+        for (int i = 0; i < 5; i++) {
+            limite.contratoCpfReservar(ip, hash);
+        }
+        assertThatThrownBy(() -> limite.contratoCpfReservar(ip, hash)).isInstanceOf(MuitasRequisicoesException.class);
+    }
+
+    @Test
     void cpfErradoE422EAsTentativasDoCodigoTerminamEm429QueSoUmLinkNovoDesfaz() throws Exception {
         JsonNode criado = gerarParaOResponsavel();
         String id = criado.get("id").asString();
