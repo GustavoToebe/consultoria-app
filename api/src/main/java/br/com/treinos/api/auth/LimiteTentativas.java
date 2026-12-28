@@ -123,6 +123,11 @@ public class LimiteTentativas {
         porIp("cadastro-confirmar-ip", ip, limites.cadastroConfirmarIp());
     }
 
+    /** A leitura do pedido pela tela do link: mesmo teto da confirmação, contado à parte. */
+    public void consultaDeCadastro(String ip) {
+        porIp("cadastro-consultar-ip", ip, limites.cadastroConfirmarIp());
+    }
+
     /** Envio da lista de espera da landing (sem login): todo envio conta, válido ou não; 429 com {@code Retry-After}. */
     public void listaDeEspera(String ip) {
         porIp("lista-espera-ip", ip, limites.listaEsperaIp());

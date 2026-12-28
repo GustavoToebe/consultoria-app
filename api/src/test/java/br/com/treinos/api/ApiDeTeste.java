@@ -83,7 +83,7 @@ public final class ApiDeTeste {
                 .andExpect(status().isAccepted());
         EnviadorDeEmail.Mensagem mensagem = aguardarMensagemDeCadastro(email, antes);
         EmailDeTeste.ENVIADAS.remove(mensagem);
-        String confirmacao = json.writeValueAsString(new ConfirmacaoDeCadastro(codigoDoCadastro(mensagem), SENHA));
+        String confirmacao = json.writeValueAsString(new ConfirmacaoDeCadastro(codigoDoCadastro(mensagem), SENHA, true));
         MvcResult r = mvc.perform(MockMvcRequestBuilders.post("/auth/cadastro-treinador/confirmar")
                         .header("X-Treinos-Cliente", "nativo")
                         .contentType(MediaType.APPLICATION_JSON).content(confirmacao))
@@ -459,7 +459,7 @@ public final class ApiDeTeste {
         return corpo;
     }
 
-    private record ConfirmacaoDeCadastro(String codigo, String senha) {
+    private record ConfirmacaoDeCadastro(String codigo, String senha, boolean aceitouTermos) {
     }
 
     private record Login(String email, String senha) {

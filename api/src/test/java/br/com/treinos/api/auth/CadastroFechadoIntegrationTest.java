@@ -62,7 +62,15 @@ class CadastroFechadoIntegrationTest extends AbstractIntegrationTest {
     @Test
     void confirmacaoFechadaResponde404() throws Exception {
         mvc.perform(post("/auth/cadastro-treinador/confirmar").contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of("codigo", "codigo-ficticio", "senha", ApiDeTeste.SENHA))))
+                        .content(json.writeValueAsString(Map.of("codigo", "codigo-ficticio", "senha", ApiDeTeste.SENHA, "aceitouTermos", true))))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.codigo").value("NAO_ENCONTRADO"));
+    }
+
+    @Test
+    void consultaDoLinkFechadaResponde404() throws Exception {
+        mvc.perform(post("/auth/cadastro-treinador/consultar").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("codigo", "codigo-ficticio"))))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.codigo").value("NAO_ENCONTRADO"));
     }

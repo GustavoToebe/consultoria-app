@@ -262,11 +262,11 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
         pedir(outro);
         String codigo = ApiDeTeste.codigoDoCadastro(ApiDeTeste.aguardarMensagemDeCadastro(outro, antes));
         mvc.perform(post("/auth/cadastro-treinador/confirmar").contentType(MediaType.APPLICATION_JSON)
-                        .content(api.paraJson(Map.of("codigo", codigo, "senha", "1234567"))))
+                        .content(api.paraJson(Map.of("codigo", codigo, "senha", "1234567", "aceitouTermos", true))))
                 .andExpect(status().isBadRequest());
         mvc.perform(post("/auth/cadastro-treinador/confirmar").header("X-Treinos-Cliente", "nativo")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(api.paraJson(Map.of("codigo", codigo, "senha", ApiDeTeste.SENHA))))
+                        .content(api.paraJson(Map.of("codigo", codigo, "senha", ApiDeTeste.SENHA, "aceitouTermos", true))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken").isNotEmpty());
     }

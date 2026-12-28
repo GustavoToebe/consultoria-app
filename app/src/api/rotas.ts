@@ -1028,10 +1028,20 @@ export const cadastrarTreinador = (dados: CorpoDoCadastro) =>
     semRenovar: true,
   });
 
+/** O nome digitado no pedido, para a tela do link; não gasta o código. 404 `CADASTRO_LINK_INVALIDO`. */
+export const consultarCadastroTreinador = (codigo: string) =>
+  requisicao<{ nome: string }>("/auth/cadastro-treinador/consultar", {
+    metodo: "POST",
+    corpo: { codigo },
+    semRenovar: true,
+  });
+
 /** Confirma o cadastro pelo código do link (sempre no corpo) e cria a conta: devolve a sessão. 404 `CADASTRO_LINK_INVALIDO`, 409 `CADASTRO_CONVITE_DA_CONTRATACAO`. */
 export const confirmarCadastroTreinador = (dados: {
   codigo: string;
   senha: string;
+  /** A caixa de aceite dos termos e da privacidade: a API só cria a conta com `true`. */
+  aceitouTermos: boolean;
 }) =>
   requisicao<LoginResponse>("/auth/cadastro-treinador/confirmar", {
     metodo: "POST",

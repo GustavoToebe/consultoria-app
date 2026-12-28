@@ -170,13 +170,24 @@ export const TEXTO_JA_USOU_O_TESTE = 'Já usou o teste antes? Fale com a gente.'
 export const TITULO_TESTE_JA_USADO = 'Você já usou seu teste grátis';
 export const TEXTO_TESTE_JA_USADO = 'Fale com a gente para continuar.';
 
-/** Validade do link do e-mail (D7 do plano). */
-export const HORAS_DO_LINK = 48;
+/** O prazo do link como a API o configura (`cadastroValidadeHoras`); `null` sem a configuração: a tela não inventa número. */
+const prazoDoLink = (horas?: number) => (horas ? `${horas} ${horas === 1 ? 'hora' : 'horas'}` : null);
 
 /** Texto do pedido enviado: o mesmo para qualquer e-mail (a tela nunca diz se ele já tem conta). */
-export function textoDoEnvio(email: string): string {
-  return `Enviamos um link para ${email.trim()}. Ele vale por ${HORAS_DO_LINK} horas. Abra o link para criar sua senha e entrar.`;
+export function textoDoEnvio(email: string, validadeHoras?: number): string {
+  const prazo = prazoDoLink(validadeHoras);
+  return `Enviamos um link para ${email.trim()}.${prazo ? ` Ele vale por ${prazo}.` : ''} Abra o link para criar sua senha e entrar.`;
 }
+
+/** Corpo da tela de link inválido (o título já diz "Link inválido ou vencido", o mesmo texto da API). */
+export function textoDoLinkInvalido(validadeHoras?: number): string {
+  const prazo = prazoDoLink(validadeHoras);
+  return `${prazo ? `O link vale por ${prazo} e só` : 'Só'} o mais recente funciona. Faça o cadastro de novo para receber outro.`;
+}
+
+/** A caixa da confirmação, que nasce desmarcada (a API também a exige: `aceitouTermos`). */
+export const TEXTO_DO_ACEITE = 'Li e aceito os Termos de uso e a Política de privacidade';
+export const FALTA_O_ACEITE = 'Marque que você leu e aceita o Termo de uso e a Política de privacidade.';
 
 export const TEXTO_NAO_CHEGOU = DICA_DE_SPAM;
 /** Um pedido novo substitui o anterior (D7): o link do e-mail antigo deixa de valer. */
@@ -195,8 +206,6 @@ export const CONTATOS_DO_CADASTRO = [
   { rotulo: 'Falar com o Gustavo', link: linkDaDemonstracao(WHATSAPP_DA_EQUIPE) },
   { rotulo: 'Falar com o Saraiva', link: linkDaDemonstracao('5516994388112') },
 ] as const;
-/** Corpo da tela de link inválido (o título já diz "Link inválido ou vencido", o mesmo texto da API). */
-export const TEXTO_LINK_INVALIDO = 'O link vale por 48 horas e só o mais recente funciona. Faça o cadastro de novo para receber outro.';
 export const TEXTO_SEM_INTERNET = 'Sem conexão. Confira a internet e tente de novo.';
 
 function statusDe(erro: unknown): number | null {

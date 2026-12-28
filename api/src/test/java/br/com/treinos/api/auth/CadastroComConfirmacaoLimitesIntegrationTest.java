@@ -79,7 +79,7 @@ class CadastroComConfirmacaoLimitesIntegrationTest extends AbstractIntegrationTe
             req.setRemoteAddr(ip);
             return req;
         }).contentType(MediaType.APPLICATION_JSON)
-                .content(json.writeValueAsString(Map.of("codigo", codigo, "senha", ApiDeTeste.SENHA)))).andReturn();
+                .content(json.writeValueAsString(Map.of("codigo", codigo, "senha", ApiDeTeste.SENHA, "aceitouTermos", true)))).andReturn();
     }
 
     private String hash(String email) {

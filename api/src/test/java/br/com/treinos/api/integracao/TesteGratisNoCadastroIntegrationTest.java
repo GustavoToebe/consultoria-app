@@ -223,7 +223,9 @@ class TesteGratisNoCadastroIntegrationTest extends AbstractIntegrationTest {
         assertThat(Instant.parse(pedido.path("cadastradoEm").asString())).isBeforeOrEqualTo(Instant.now());
         assertThat(pedido.path("termosVersao").asString()).isEqualTo(br.com.treinos.api.termos.Termos.VERSAO);
         assertThat(Instant.parse(pedido.path("termosAceitosEm").asString()))
-                .isEqualTo(Instant.parse(pedido.path("cadastradoEm").asString()));
+                .isEqualTo(Instant.parse(pedido.path("cadastradoEm").asString()))
+                .isEqualTo(jdbc.queryForObject("select aceito_em from aceite_termo where consultoria_id = ?",
+                        java.sql.Timestamp.class, conta.consultoria()).toInstant());
         // Nada foi à Central ainda: quem envia é o entregador.
         assertThat(CENTRAL.de(conta.consultoria())).isEmpty();
     }
@@ -246,7 +248,7 @@ class TesteGratisNoCadastroIntegrationTest extends AbstractIntegrationTest {
             try {
                 status = mvc.perform(MockMvcRequestBuilders.post("/auth/cadastro-treinador/confirmar")
                         .header("X-Treinos-Cliente", "nativo").contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of("codigo", ApiDeTeste.codigoDoCadastro(mensagem), "senha", ApiDeTeste.SENHA))))
+                        .content(json.writeValueAsString(Map.of("codigo", ApiDeTeste.codigoDoCadastro(mensagem), "senha", ApiDeTeste.SENHA, "aceitouTermos", true))))
                         .andReturn().getResponse().getStatus();
             } catch (jakarta.servlet.ServletException e) {
                 status = 500;
@@ -440,7 +442,7 @@ class TesteGratisNoCadastroIntegrationTest extends AbstractIntegrationTest {
                 "Treinador Teste", br.com.treinos.api.security.OpaqueTokenGenerator.hash(codigo));
         JsonNode login = json.readTree(mvc.perform(MockMvcRequestBuilders.post("/auth/cadastro-treinador/confirmar")
                         .header("X-Treinos-Cliente", "nativo").contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of("codigo", codigo, "senha", ApiDeTeste.SENHA))))
+                        .content(json.writeValueAsString(Map.of("codigo", codigo, "senha", ApiDeTeste.SENHA, "aceitouTermos", true))))
                 .andReturn().getResponse().getContentAsString());
         UUID consultoria = jdbc.queryForObject("select consultoria_id from usuario where id = ?::uuid", UUID.class,
                 login.path("usuario").path("id").asString());
@@ -458,7 +460,7 @@ class TesteGratisNoCadastroIntegrationTest extends AbstractIntegrationTest {
         String codigo = ApiDeTeste.codigoDoCadastro(ApiDeTeste.aguardarMensagemDeCadastro(email, antes));
         JsonNode login = json.readTree(mvc.perform(MockMvcRequestBuilders.post("/auth/cadastro-treinador/confirmar")
                         .header("X-Treinos-Cliente", "nativo").contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of("codigo", codigo, "senha", ApiDeTeste.SENHA))))
+                        .content(json.writeValueAsString(Map.of("codigo", codigo, "senha", ApiDeTeste.SENHA, "aceitouTermos", true))))
                 .andReturn().getResponse().getContentAsString());
         return jdbc.queryForObject("select consultoria_id from usuario where id = ?::uuid", UUID.class,
                 login.path("usuario").path("id").asString());
@@ -706,11 +708,28 @@ class TesteGratisNoCadastroIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void reenvioSemAceiteDoCadastroVaiComAVersaoVigenteNoInstanteDoCadastro() throws Exception {
+        Conta conta = cadastrar();
+        falharDeVez(conta);
+        // Aceite dado bem depois do cadastro (no primeiro acesso): não é o do cadastro, e a Central o recusaria.
+        jdbc.update("update aceite_termo set versao = 'versao-ficticia', aceito_em = now() + interval '1 day' where consultoria_id = ?",
+                conta.consultoria());
+
+        assertThat(reenviar(conta.consultoria()).getResponse().getStatus()).isEqualTo(202);
+
+        JsonNode pedido = json.readTree((String) saida(conta.consultoria()).get("corpo"));
+        assertThat(pedido.path("termosVersao").asString()).isEqualTo(br.com.treinos.api.termos.Termos.VERSAO);
+        assertThat(pedido.path("termosAceitosEm").asString()).isEqualTo(pedido.path("cadastradoEm").asString());
+    }
+
+    @Test
     void operadorDaCentralReenviaOPedidoQueFalhouSoComOWhatsappEOAlertaSai() throws Exception {
         Conta conta = cadastrar();
         long antes = saidas.saidasFalhadasPorResolver();
         falharDeVez(conta);
         assertThat(saidas.saidasFalhadasPorResolver()).isEqualTo(antes + 1);
+        // Sai a versão aceita no cadastro, não a vigente.
+        jdbc.update("update aceite_termo set versao = 'versao-ficticia' where consultoria_id = ?", conta.consultoria());
 
         assertThat(reenviar(conta.consultoria()).getResponse().getStatus()).isEqualTo(202);
 
@@ -721,6 +740,9 @@ class TesteGratisNoCadastroIntegrationTest extends AbstractIntegrationTest {
         JsonNode pedido = json.readTree((String) saida.get("corpo"));
         assertThat(pedido.propertyNames()).containsExactlyInAnyOrder("idExterno", "adminNome", "adminEmail", "nomeInstancia",
                 "slugInstancia", "cadastradoEm", "termosVersao", "termosAceitosEm", "whatsapp");
+        assertThat(pedido.path("termosVersao").asString()).isEqualTo("versao-ficticia");
+        assertThat(Instant.parse(pedido.path("termosAceitosEm").asString())).isEqualTo(jdbc.queryForObject(
+                "select aceito_em from aceite_termo where consultoria_id = ?", java.sql.Timestamp.class, conta.consultoria()).toInstant());
         assertThat(pedido.path("whatsapp").asString()).isEqualTo("(45) 99999-8888");
         assertThat(pedido.path("adminEmail").asString()).isEqualTo(conta.email());
         assertThat(pedido.path("adminNome").asString()).isEqualTo("Treinador Teste");

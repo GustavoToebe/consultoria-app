@@ -131,7 +131,7 @@ class CadastroComDadosDeCobrancaIntegrationTest extends AbstractIntegrationTest 
 
         MvcResult confirmado = mvc.perform(post("/auth/cadastro-treinador/confirmar").header("X-Treinos-Cliente", "nativo")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(json.writeValueAsString(Map.of("codigo", codigo, "senha", ApiDeTeste.SENHA)))).andReturn();
+                .content(json.writeValueAsString(Map.of("codigo", codigo, "senha", ApiDeTeste.SENHA, "aceitouTermos", true)))).andReturn();
         assertThat(confirmado.getResponse().getStatus()).isEqualTo(200);
         assertThat(pendentes(email)).as("o pedido, com os dados de cobrança, sai na confirmação").isZero();
         // Cadastro novo já grava usuario.telefone formatado e nasce sem dados_cobranca_pendentes.

@@ -141,7 +141,7 @@ class CadastroEProvisionamentoIntegrationTest extends AbstractIntegrationTest {
     private MvcResult confirmar(String codigo) throws Exception {
         return mvc.perform(post("/auth/cadastro-treinador/confirmar").header("X-Treinos-Cliente", "nativo")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(json.writeValueAsString(Map.of("codigo", codigo, "senha", ApiDeTeste.SENHA)))).andReturn();
+                .content(json.writeValueAsString(Map.of("codigo", codigo, "senha", ApiDeTeste.SENHA, "aceitouTermos", true)))).andReturn();
     }
 
     // ---- provisionamento assinado (contrato v1) ----

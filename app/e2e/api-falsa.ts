@@ -382,6 +382,14 @@ export function rotasDoCadastroDeTreinador(opcoes: { indisponivel?: boolean; cep
     'POST /auth/cadastro-treinador': opcoes.indisponivel
       ? erroApi(503, 'O cadastro está indisponível no momento. Tente de novo mais tarde.', 'CADASTRO_INDISPONIVEL')
       : { status: 202, corpo: { aceito: true } },
+    'POST /auth/cadastro-treinador/consultar': (pedido, route) => {
+      const { codigo } = (pedido.corpo ?? {}) as { codigo?: string };
+      if (codigo !== CODIGO_DE_CADASTRO_VALIDO) {
+        const e = erroApi(404, 'Link inválido ou vencido. Faça o cadastro de novo.', 'CADASTRO_LINK_INVALIDO');
+        return json(route, e.corpo, e.status);
+      }
+      return json(route, { nome: 'Pessoa Fictícia' });
+    },
     'POST /auth/cadastro-treinador/confirmar': (pedido, route) => {
       const { codigo } = (pedido.corpo ?? {}) as { codigo?: string };
       if (codigo !== CODIGO_DE_CADASTRO_VALIDO) {

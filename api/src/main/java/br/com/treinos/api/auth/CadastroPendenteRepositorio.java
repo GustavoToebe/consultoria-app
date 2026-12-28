@@ -52,6 +52,21 @@ public class CadastroPendenteRepositorio {
                 codigoHash, Timestamp.from(agora)).stream().findFirst();
     }
 
+    /** O nome de quem fez o pedido vigente do código, sem travar nem consumir. */
+    public Optional<String> nomeVigente(String codigoHash, Instant agora) {
+        return jdbc.query("select nome from cadastro_pendente where codigo_hash = ? and expira_em > ?",
+                (rs, n) -> rs.getString(1), codigoHash, Timestamp.from(agora)).stream().findFirst();
+    }
+
+    /**
+     * O aceite dos termos dado na confirmação, na mesma transação que cria a conta. SQL porque a transação é global (a consultoria
+     * ainda está nascendo, sem {@code TenantContext}); a consultoria e o usuário são os recém-criados.
+     */
+    public void gravarAceite(UUID consultoriaId, UUID usuarioId, String versao, Instant aceitoEm) {
+        jdbc.update("insert into aceite_termo(id, consultoria_id, usuario_id, versao, aceito_em) values (?, ?, ?, ?, ?)",
+                UUID.randomUUID(), consultoriaId, usuarioId, versao, Timestamp.from(aceitoEm));
+    }
+
     /**
      * Uma criação de consultoria por vez, até o fim da transação de quem chama: sem isso duas com o mesmo nome escolhem o mesmo
      * slug. A chave é única, e não por nome, porque "Ana" com sufixo colide com a consultoria "Ana 2".
