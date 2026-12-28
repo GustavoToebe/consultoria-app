@@ -2854,7 +2854,8 @@ export const receita = (id: string) =>
   requisicao<Receita>(`/receitas/${seg(id)}`);
 export const salvarConteudoReceita = (
   id: string,
-  dados: { nome: string; conteudo: unknown; versao: number },
+  /** `descricao`: ausente ou nula mantém a gravada; vazia apaga; até 300. */
+  dados: { nome: string; conteudo: unknown; versao: number; descricao?: string | null },
 ) =>
   requisicao<Receita>(`/receitas/${seg(id)}/conteudo`, {
     metodo: "PUT",
