@@ -25,7 +25,8 @@ import { useIrPara } from './useIrPara';
 
 type AoAbrir = (c: CitacaoDoAgente) => void;
 
-function Disco({ citacao, passando }: { citacao: CitacaoDoAgente; passando?: boolean }) {
+/** O número da citação; na explicação das Fontes é só desenho. */
+export function Disco({ citacao, passando }: { citacao: CitacaoDoAgente; passando?: boolean }) {
   const { cores } = useTema();
   const abre = citacaoAbre(citacao);
   return (

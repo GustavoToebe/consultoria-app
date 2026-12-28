@@ -6,7 +6,7 @@ import type { DetalheDaFonte, FonteDoAgente, TrechoDaFonte } from '../../../api/
 import { Switch } from '../../../components/ui/switch';
 import { dataEmBrasilia } from '../../../dominio/agendaPresencial';
 import { dataParaTela, plural } from '../../../dominio/formatos';
-import { camposDosUsos, linhaDaFonte, nomesNoTrecho, textoDosUsos, textoDoOcultado, USOS_DA_FONTE, usosMarcados, type UsoDaFonte } from '../../../dominio/fontesDoAgente';
+import { camposDosUsos, ESCOLHA_ONDE_USAR, linhaDaFonte, nomesNoTrecho, textoDosUsos, textoDoOcultado, USOS_DA_FONTE, usosMarcados, type UsoDaFonte } from '../../../dominio/fontesDoAgente';
 import { contornoDoCartao } from '../../../dominio/preferencias';
 import { useTema } from '../../../tema/TemaProvider';
 import { espaco, LARGURA_TEXTO_CORRIDO, RAIO, RAIO_CONTROLE } from '../../../tema/tokens';
@@ -107,7 +107,7 @@ function UsoDaFonteNoOver({ fonte, acoes }: Pick<DadosDoDetalhe, 'fonte' | 'acoe
             <Switch checked={fonte.ligada} onCheckedChange={(ligada) => acoes.aoMudar({ ligada })} accessibilityLabel="Ligada" />
           </View>
           <ChipsMultiplos rotulo="Usar em" opcoes={USOS_DA_FONTE} marcados={usosMarcados(fonte)} aoMudar={(m) => acoes.aoMudar(camposDosUsos(m))} />
-          {usos ? null : <Texto variante="pequeno">Sem uso marcado, o Over não a usa.</Texto>}
+          {usos ? null : <ListaComIcones compacta itens={[{ icone: TriangleAlert, tom: 'aviso', texto: `${ESCOLHA_ONDE_USAR}: sem isso, o Over não a usa.` }]} />}
         </>
       ) : (
         <>

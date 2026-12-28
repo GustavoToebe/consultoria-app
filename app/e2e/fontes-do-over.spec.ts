@@ -109,7 +109,8 @@ for (const largura of [390, 1280]) {
       await expect(f.getByText('Cole o texto.')).toBeVisible();
       await f.getByRole('textbox', { name: /^Nome/ }).fill('Meu método');
       await f.getByRole('textbox', { name: 'Texto', exact: true }).fill('Três séries nos isolados.');
-      await f.getByRole('button', { name: 'Posts' }).click();
+      // Só onde o Over consulta: o Posts vai desmarcado no pedido (28/12).
+      await expect(f.getByRole('group', { name: 'Usar em' }).getByRole('button')).toHaveText(['Treinos', 'Dietas']);
       // Sem a confirmação de uso nada sai, e o botão diz o porquê.
       await expect(f.getByText('Marque “Posso usar este material”.')).toBeVisible();
       await capturar(page, `fontes-colar-${largura}`);
@@ -236,9 +237,9 @@ for (const largura of [390, 1280]) {
 
         const novo = detalheDe(page, largura, 'Método revisado');
         // Dois toques seguidos: o segundo leva a versão que o primeiro devolveu.
-        await novo.getByRole('button', { name: 'Posts' }).click();
+        await novo.getByRole('button', { name: 'Dietas' }).click();
         await novo.getByRole('switch', { name: 'Ligada' }).click();
-        await expect.poll(() => s.lista[0]).toMatchObject({ nome: 'Método revisado', usarEmPosts: true, ligada: false, versao: 5 });
+        await expect.poll(() => s.lista[0]).toMatchObject({ nome: 'Método revisado', usarEmTreinos: true, usarEmDietas: false, usarEmPosts: false, ligada: false, versao: 5 });
 
         await novo.getByRole('button', { name: /^Mais ações de/ }).click();
         await page.getByRole('button', { name: /^Excluir/ }).click();
@@ -366,7 +367,7 @@ for (const largura of [360, 390, 430, 1280, 1366, 1920, 2560, 3440]) {
         await expect(page.getByTestId('detalhe-da-fonte').getByRole('heading', { name: 'Texto lido · 4 trechos' })).toBeVisible();
         // A lista e o detalhe enchem a área e terminam juntos.
         const tela = page.getByTestId('configuracao-do-agente');
-        const [area, lista, detalhe] = await Promise.all([tela, tela.getByTestId('cartao'), page.getByTestId('detalhe-da-fonte')].map(async (l) => (await l.boundingBox())!));
+        const [area, lista, detalhe] = await Promise.all([tela, tela.getByTestId('cartao').filter({ has: page.getByRole('list', { name: 'Fontes' }) }), page.getByTestId('detalhe-da-fonte')].map(async (l) => (await l.boundingBox())!));
         expect(Math.abs(detalhe.x + detalhe.width - (area.x + area.width))).toBeLessThanOrEqual(1);
         expect(Math.abs(lista.x - area.x)).toBeLessThanOrEqual(1);
         expect(lista.y + lista.height).toBeGreaterThanOrEqual(detalhe.y + detalhe.height - 1);

@@ -1,11 +1,11 @@
 import {
-  ArrowUp, Ban, Check, CircleHelp, Dumbbell, Ellipsis, Library, Maximize2, MessageCircleOff, MessageSquarePlus, Minimize2, Minus, Salad, ShieldCheck, TriangleAlert, UserRound, UsersRound, X, type LucideIcon,
+  ArrowUp, Ban, Check, CircleHelp, Dumbbell, Ellipsis, Library, Maximize2, MessageCircleOff, MessageSquarePlus, Minimize2, Minus, Salad, ShieldCheck, TriangleAlert, UserRound, X, type LucideIcon,
   type LucideProps,
 } from 'lucide-react-native';
 import { forwardRef } from 'react';
 import { View } from 'react-native';
 
-import { GARANTIAS_DO_OVER, LIMITES_DO_OVER, USO_DAS_PREFERENCIAS } from '../../ajuda/conteudo';
+import { GARANTIAS_DO_OVER, LIMITES_DO_OVER } from '../../ajuda/conteudo';
 import type { BotaoDoGuia, ChaveDoGrupo } from '../../dominio/agente';
 import { useTema } from '../../tema/TemaProvider';
 import { AnelProgresso } from '../../ui/AnelProgresso';
@@ -28,4 +28,3 @@ export const ICONES_DOS_GRUPOS: Readonly<Record<ChaveDoGrupo, LucideIcon>> = {
 
 export const GARANTIAS = comIcones(GARANTIAS_DO_OVER, [Check, ShieldCheck, ArrowUp]);
 export const LIMITES = comIcones(LIMITES_DO_OVER, [Ban, MessageCircleOff, TriangleAlert]);
-export const USO_DAS_PREFERENCIAS_NA_TELA = comIcones(USO_DAS_PREFERENCIAS, [UsersRound, MessageSquarePlus, ShieldCheck]);

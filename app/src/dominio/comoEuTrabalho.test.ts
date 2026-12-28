@@ -1,5 +1,5 @@
 import type { ComoEuTrabalho } from '../api/tipos';
-import { combinadosDaSecao, comSecao, erroComALinha, erroDaSecao, erroDoCombinado, exemploDaSecao, juntarTextos, linhasDoTexto, perguntasQueFaltam, recusaDoCombinado, usoDosCombinados } from './comoEuTrabalho';
+import { combinadosDaSecao, combinadosDeExemplo, comSecao, erroComALinha, erroDaSecao, erroDoCombinado, exemploDaSecao, juntarTextos, linhasDoTexto, perguntasQueFaltam, quantasSugestoes, recusaDoCombinado, SUGESTAO_DE_EXEMPLO, usoDosCombinados } from './comoEuTrabalho';
 
 const METODO: ComoEuTrabalho = {
   secoes: [
@@ -58,5 +58,19 @@ describe('Como eu trabalho', () => {
     expect(perguntasQueFaltam(METODO).map((p) => p.secao)).toEqual(['VOLUME']);
     expect(exemploDaSecao(METODO, 'VOLUME')).toBe('Ex.: 2 séries.\n3 séries.');
     expect(exemploDaSecao(METODO, 'OUTROS')).toBe('Escreva um combinado por linha');
+  });
+
+  it('exemplos: a resposta do meio de volume, descanso e dieta, só do que a API devolve', () => {
+    expect(combinadosDeExemplo([])).toEqual([]);
+    expect(combinadosDeExemplo([
+      ...METODO.comecoRapido, { secao: 'DIETA', pergunta: 'Quantas refeições?', opcoes: ['4.', '5.'] }, { secao: 'DIETA', pergunta: 'E as opções?', opcoes: ['Dar trocas.', 'Uma só.'] },
+      { secao: 'DESCANSO', pergunta: 'Sem respostas?', opcoes: [] },
+    ])).toEqual(['3 séries.', 'Dar trocas.']);
+  });
+
+  it('a situação das sugestões no cartão do topo', () => {
+    expect(quantasSugestoes({ ativas: true, itens: [] })).toBe('Nada novo');
+    expect(quantasSugestoes({ ativas: true, itens: [SUGESTAO_DE_EXEMPLO] })).toBe('1 sugestão');
+    expect(quantasSugestoes({ ativas: false, itens: [] })).toBe('Desligado');
   });
 });
