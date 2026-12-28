@@ -1,6 +1,6 @@
 # Peso: evolução mais legível
 
-Situação: Publicada (`5e46fad6`, `3998c635`, `b0ca7f98`, 13/11/2026) · Onde: `main`, publicado (13/11/2026) · Atualizado: 15/11/2026
+Situação: C1 a C4 publicados (`5e46fad6`, `3998c635`, `b0ca7f98`, 13/11/2026); C5 ("Desde o começo", D8) em andamento · Onde: `main` e branch `peso-desde-o-comeco` · Atualizado: 28/12/2026
 
 ## Objetivo
 O treinador lê o último registro de peso com a data, a diferença desde o anterior (com a referência), um gráfico fiel às medições e um histórico compacto, sem julgar saúde. Fonte: `guia-peso-visual-grafico-e-historico.pdf` (13/11/2026, 5 páginas) e pedido do Gustavo de 13/11. Depende do `GraficoLinha` já alterado em `avaliacao-fisica-visual.md`.
@@ -15,12 +15,14 @@ O treinador lê o último registro de peso com a data, a diferença desde o ante
 | D5 | Estados: vazio compacto e "Registrar peso" (só para quem já pode registrar); um registro = só o ponto; iguais = linha horizontal e "0,0 kg · sem alteração"; falha = mensagem e "Tentar de novo", nunca 0 kg; sem anterior = "Sem registro anterior"; mesmo dia = regra que já existe | Guia p. 3 | Gustavo |
 | D6 | Histórico (Lista): Data, Peso, Variação ("desde dd/mm" embaixo) e Ações; casas padronizadas, números alinhados; destaque suave na linha mais recente; sem coluna de observação cheia de "—" (a observação, só da equipe, vira detalhe do registro); celular com bloco por registro e alvos de 44 px; edição não é criada; excluir com `PainelConfirmacao` (data e valor), e depois atualiza gráfico, resumo e diferenças; a visão escolhida (Lista ou Gráfico) se mantém | Guia p. 4 | Gustavo |
 | D7 | Se o guia e a regra de segurança do projeto divergirem, vale a regra do projeto (peso é dado sensível, e2e e capturas só com dados fictícios) | Pedido do Gustavo | Gustavo |
+| D8 | (28/12) Terceiro cartão "Desde o começo" (completa a D3): último menos o primeiro registro por data, não a soma das variações; só com um registro antes do anterior (3 ou mais); com período, o começo é o primeiro de todos; mesma cor pela meta (D2), seta e sinal; no Histórico do aluno, linha "▼ −2,4 kg desde 18/11" no resumo curto. Sem API nem migration | Pedido do Gustavo (Saraiva) | Gustavo |
 
 ## Passos
 - [x] C1. Regras puras novas em `dominio/` (resumo, diferença desde o anterior, escala e margem, intervalos irregulares, registros fora de ordem, um registro, iguais) com Jest — responsável: executor — commit: `5e46fad6` (`resumoDoPeso.ts`, 19 testes)
 - [x] C2. Tela: resumo, gráfico, estados, histórico compacto, legenda da meta (`CartaoPeso` na ficha e no Histórico) — responsável: executor-front — commit: `3998c635`
 - [x] C3. Verificação: e2e `peso-historico-aluno` e `cor-da-variacao-do-peso` atualizados mais os estados novos, 390/1280/1440, texto ampliado, capturas em Escuro, Claro e Areia, tokens nas outras paletas e no alto contraste; reconferir `CartaoEvolucaoRespostas`, `ProgressoDoExercicio`, catálogo do montador e a Avaliação física — responsável: executor-front e sessão principal — commit: `3998c635` (e2e); correções da revisão em `b0ca7f98` (erro antigo, `key` do gráfico, foco após excluir, código morto, e2e da visão que se mantém)
 - [x] C4. `ajuda/conteudo.ts`, guias em PDF, item do peso no `AGENTS.md`; revisão do `revisor` — commit: "Docs: Avaliação física e Peso" (13/11); revisão corrigida em `b0ca7f98`
+- [ ] C5. "Desde o começo" (D8): `dominio/resumoDoPeso`, `peso/ResumoDoPeso`, resumo curto do Histórico, Ajuda, regras, novidade, Jest e e2e (`peso-ficha`, `peso-historico-aluno`, `cor-da-variacao-do-peso`, `revisao-da-atualizacao`) — branch `peso-desde-o-comeco`, commit/run: —
 
 ## Lacunas conhecidas
 - Origem da meta (do aluno ou padrão da consultoria): **a API só devolve a meta efetiva** (não há `metaDoPesoOrigem` em `AlunoDetalhe`), então a tela escreve só "Cores pela meta: reduzir o peso", sem a origem. Sem frente de API; fica para quando o Gustavo pedir.
