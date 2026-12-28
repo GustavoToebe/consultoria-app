@@ -54,6 +54,9 @@ treinos:
     cors:
       allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:8081}
   app-url: ${APP_URL:http://localhost:8088}
+  # Versão mínima do Overtraining Desktop (X.Y.Z), devolvida em GET /publico/configuracao. Vazia = nenhuma.
+  desktop:
+    versao-minima: ${TREINOS_DESKTOP_VERSAO_MINIMA:}
   # Lista de espera da landing (POST /publico/lista-de-espera): para quem vai o aviso de cadastro novo. Vazio = não avisa.
   # comunidade-url: link do grupo de avisos no WhatsApp, devolvido no 201 e no e-mail de confirmação para quem entrou; vazio =
   # sem link (o e-mail sai sem o botão). Preenchido, precisa começar com https://chat.whatsapp.com/, senão a API não sobe.

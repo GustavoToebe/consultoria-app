@@ -16,7 +16,6 @@
     "dialog:default",
     "notification:default",
     "opener:default",
-    "autostart:default",
-    "updater:default"
+    "autostart:default"
   ]
 }

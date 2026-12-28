@@ -1,313 +1,961 @@
+//! Atualização automática: verifica, baixa, coordena as janelas e instala. Comandos, eventos e estados seguem o contrato de
+//! `docs/planos/overtraining-desktop-atualizacao.md`.
+//!
+//! No Windows `install()` encerra o processo com `exit(0)`: confirmação das janelas, backup e marcador terminam antes dele.
+
+use std::collections::HashMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, State};
-use tauri_plugin_updater::UpdaterExt;
+use tauri::{AppHandle, Emitter, ExitRequestApi, Manager, State, WebviewWindow};
+use tauri_plugin_updater::{Update, UpdaterExt};
+use tokio::sync::mpsc;
 use url::Url;
 
 use crate::banco::EstadoBanco;
-use crate::config::{AmbienteDesktop, ConfigDesktop};
+use crate::config::ConfigDesktop;
 use crate::erro::ErroDesktop;
+use crate::janelas::LABEL_JANELA_PRINCIPAL;
+use crate::sessao::EstadoSessao;
+use crate::verificacao::PREFIXO_LABEL_VERIFICACAO;
 
-/// Evento emitido para todas as janelas antes de baixar/aplicar uma atualização.
-pub const EVENTO_ATUALIZACAO_EM_ANDAMENTO: &str = "overtraining:atualizacao-em-andamento";
+/// Emitido a cada mudança, com o mesmo corpo de `atualizacao_estado`.
+pub const EVENTO_ESTADO: &str = "overtraining:atualizacao-estado";
+/// Pede a cada janela que salve e responda com `atualizacao_janela_pronta`.
+pub const EVENTO_PREPARAR: &str = "overtraining:atualizacao-preparar";
 
-const BASE_DOWNLOADS_DESKTOP: &str = "https://overtraining.app/downloads/desktop";
+const PRAZO_JANELAS: Duration = Duration::from_secs(10);
+const PRIMEIRA_VERIFICACAO: Duration = Duration::from_secs(10);
+const INTERVALO_VERIFICACAO: Duration = Duration::from_secs(6 * 60 * 60);
+const PRAZO_CONEXAO: Duration = Duration::from_secs(15);
+/// Silêncio máximo no meio de uma resposta; não limita a duração do download.
+const PRAZO_LEITURA: Duration = Duration::from_secs(60);
+const PASSO_DO_PROGRESSO: u64 = 256 * 1024;
 
-/// Canais suportados de atualização assinada do aplicativo desktop.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum CanalAtualizacao {
+pub enum Canal {
+    #[default]
     Estavel,
     Piloto,
 }
 
-impl CanalAtualizacao {
-    pub fn de_str(valor: &str) -> Result<Self, ErroDesktop> {
-        match valor.trim().to_ascii_lowercase().as_str() {
-            "estavel" | "estável" | "stable" => Ok(Self::Estavel),
-            "piloto" | "beta" => Ok(Self::Piloto),
-            _ => Err(ErroDesktop::ConfiguracaoInvalida(
-                "Canal de atualização inválido. Use 'estavel' ou 'piloto'.".to_string(),
-            )),
-        }
-    }
-
-    pub fn como_str(self) -> &'static str {
+impl Canal {
+    fn como_str(self) -> &'static str {
         match self {
             Self::Estavel => "estavel",
             Self::Piloto => "piloto",
         }
     }
+}
 
-    pub fn padrao_para_ambiente(ambiente: AmbienteDesktop) -> Self {
-        match ambiente {
-            AmbienteDesktop::Piloto => Self::Piloto,
-            AmbienteDesktop::Producao | AmbienteDesktop::Dev => Self::Estavel,
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Fase {
+    #[default]
+    Ociosa,
+    Verificando,
+    Baixando,
+    Pronta,
+    Preparando,
+    Instalando,
+    Erro,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum CodigoErro {
+    AtualizadorSemChave,
+    VerificacaoFalhou,
+    EnderecoRecusado,
+    DownloadFalhou,
+    AssinaturaInvalida,
+    BackupFalhou,
+    DadosSoNaMemoria,
+    MarcadorFalhou,
+    InstalacaoFalhou,
+    AtualizacaoNaoConcluida,
+}
+
+#[derive(Debug, Clone, Copy, Serialize)]
+pub struct ErroAtualizacao {
+    pub codigo: CodigoErro,
+}
+
+#[derive(Debug, Clone, Copy, Serialize)]
+pub struct Progresso {
+    pub baixado: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub total: Option<u64>,
+}
+
+/// Corpo de `atualizacao_estado` e do evento `overtraining:atualizacao-estado`.
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Retrato {
+    pub fase: Fase,
+    pub versao_atual: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub nova_versao: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notas: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub progresso: Option<Progresso>,
+    pub canal: Canal,
+    pub instalar_ao_sair: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub erro: Option<ErroAtualizacao>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub adiada_por: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub versao_minima: Option<String>,
+}
+
+/// O que sobrevive ao reinício: `atualizacao.json` na pasta de dados do aplicativo, fora do banco da conta.
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct Preferencias {
+    canal: Canal,
+    instalar_ao_sair: bool,
+    versao_esperada: Option<String>,
+}
+
+fn ler_preferencias(arquivo: &Path) -> Preferencias {
+    fs::read(arquivo)
+        .ok()
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .unwrap_or_default()
+}
+
+fn gravar_preferencias(arquivo: &Path, preferencias: &Preferencias) -> std::io::Result<()> {
+    if let Some(pasta) = arquivo.parent() {
+        fs::create_dir_all(pasta)?;
+    }
+    let temporario = arquivo.with_extension("tmp");
+    fs::write(&temporario, serde_json::to_vec(preferencias)?)?;
+    fs::rename(temporario, arquivo)
+}
+
+/// Pacote já baixado e com a assinatura conferida.
+struct Pacote {
+    update: Update,
+    bytes: Vec<u8>,
+}
+
+#[derive(Default)]
+struct Interno {
+    retrato: Retrato,
+    /// Versão que a última instalação prometeu (o marcador).
+    versao_esperada: Option<String>,
+    /// Fica no retrato até o usuário dispensar ou tentar de novo, mesmo com a verificação seguinte dando certo.
+    nao_concluida: bool,
+    pacote: Option<Arc<Pacote>>,
+    /// Só existe enquanto se espera as janelas; soltar cancela a espera.
+    respostas: Option<mpsc::UnboundedSender<(String, u32)>>,
+}
+
+impl Interno {
+    fn publicar(&self) -> Retrato {
+        let mut retrato = self.retrato.clone();
+        if retrato.erro.is_none() && self.nao_concluida {
+            retrato.erro = Some(ErroAtualizacao {
+                codigo: CodigoErro::AtualizacaoNaoConcluida,
+            });
+        }
+        retrato
+    }
+
+    fn preferencias(&self) -> Preferencias {
+        Preferencias {
+            canal: self.retrato.canal,
+            instalar_ao_sair: self.retrato.instalar_ao_sair,
+            versao_esperada: self.versao_esperada.clone(),
+        }
+    }
+
+    fn instalacao_em_curso(&self) -> bool {
+        matches!(self.retrato.fase, Fase::Preparando | Fase::Instalando)
+    }
+
+    /// Resultado de verificação de outro canal, ou que chega durante a instalação, é descartado.
+    fn aceita_resultado(&self, canal: Canal) -> bool {
+        self.retrato.canal == canal && !self.instalacao_em_curso()
+    }
+
+    fn descartar_pacote(&mut self) {
+        self.pacote = None;
+        self.retrato.fase = Fase::Ociosa;
+        self.retrato.nova_versao = None;
+        self.retrato.notas = None;
+        self.retrato.progresso = None;
+        self.retrato.erro = None;
+        self.retrato.adiada_por = None;
+    }
+
+    /// Falha ao verificar ou baixar nunca derruba uma atualização já pronta.
+    fn falhar_verificacao(&mut self, canal: Canal, codigo: CodigoErro) {
+        if self.aceita_resultado(canal) && self.pacote.is_none() {
+            self.descartar_pacote();
+            self.retrato.fase = Fase::Erro;
+            self.retrato.erro = Some(ErroAtualizacao { codigo });
+        }
+    }
+
+    fn adiar(&mut self) {
+        if self.retrato.fase == Fase::Preparando {
+            self.respostas = None;
+        }
+        if self.retrato.fase == Fase::Erro {
+            self.retrato.fase = Fase::Ociosa;
+        }
+        self.retrato.erro = None;
+        self.retrato.adiada_por = None;
+        self.nao_concluida = false;
+    }
+}
+
+pub struct EstadoAtualizacao {
+    interno: Mutex<Interno>,
+    /// Uma verificação por vez.
+    verificacao: tokio::sync::Mutex<()>,
+    arquivo: PathBuf,
+    /// `on_before_exit` já escondeu as janelas: se o instalador não abrir, o processo não tem como continuar.
+    interface_desmontada: AtomicBool,
+    saida_tratada: AtomicBool,
+}
+
+impl EstadoAtualizacao {
+    fn travar(&self) -> MutexGuard<'_, Interno> {
+        self.interno.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn gravar(&self, interno: &Interno) -> std::io::Result<()> {
+        gravar_preferencias(&self.arquivo, &interno.preferencias())
+    }
+}
+
+/// Altera o estado e avisa todas as janelas.
+fn mudar<T>(app: &AppHandle, alterar: impl FnOnce(&mut Interno) -> T) -> T {
+    let (saida, retrato) = {
+        let estado = app.state::<EstadoAtualizacao>();
+        let mut interno = estado.travar();
+        let saida = alterar(&mut interno);
+        (saida, interno.publicar())
+    };
+    let _ = app.emit(EVENTO_ESTADO, retrato);
+    saida
+}
+
+fn retrato_atual(app: &AppHandle) -> Retrato {
+    app.state::<EstadoAtualizacao>().travar().publicar()
+}
+
+// ---- Regras puras ----
+
+/// O pacote tem de vir da origem e da pasta dos manifestos: em produção, `https://overtraining.app/downloads/desktop/`.
+/// O redirecionamento para a hospedagem dos arquivos fica por conta do cliente HTTP (`https_only`) e da assinatura.
+fn url_permitida(url: &Url, base: &Url) -> bool {
+    url.origin() == base.origin()
+        && url.username().is_empty()
+        && url.password().is_none()
+        && url
+            .path()
+            .starts_with(&format!("{}/", base.path().trim_end_matches('/')))
+}
+
+fn numeros(versao: &str) -> Option<[u64; 3]> {
+    let mut partes = versao.trim().split('.').map(|parte| parte.parse().ok());
+    let numeros = [partes.next()??, partes.next()??, partes.next()??];
+    partes.next().is_none().then_some(numeros)
+}
+
+/// Valor que não é `X.Y.Z` é ignorado.
+fn abaixo_da_minima(atual: &str, minima: &str) -> bool {
+    matches!((numeros(atual), numeros(minima)), (Some(a), Some(m)) if a < m)
+}
+
+fn instalacao_nao_concluida(esperada: Option<&str>, atual: &str) -> bool {
+    esperada.is_some_and(|esperada| esperada != atual)
+}
+
+/// Títulos das janelas sem resposta ou com alteração não salva. `janelas` são as abertas agora: `(label, título)`.
+fn janelas_que_impedem(
+    janelas: &[(String, String)],
+    respostas: &HashMap<String, u32>,
+) -> Vec<String> {
+    janelas
+        .iter()
+        .filter(|(label, _)| respostas.get(label) != Some(&0))
+        .map(|(_, titulo)| titulo.clone())
+        .collect()
+}
+
+#[derive(Debug, PartialEq)]
+enum Impedimento {
+    Janelas(Vec<String>),
+    Falha(CodigoErro),
+}
+
+/// Tudo o que precisa terminar antes de `install()`, nesta ordem. `preservar` devolve `false` quando há dado que só existe
+/// na memória.
+fn preparar_instalacao(
+    impedem: Vec<String>,
+    preservar: impl FnOnce() -> Result<bool, ErroDesktop>,
+    marcar: impl FnOnce() -> std::io::Result<()>,
+) -> Result<(), Impedimento> {
+    if !impedem.is_empty() {
+        return Err(Impedimento::Janelas(impedem));
+    }
+    match preservar() {
+        Ok(true) => {}
+        Ok(false) => return Err(Impedimento::Falha(CodigoErro::DadosSoNaMemoria)),
+        Err(_) => return Err(Impedimento::Falha(CodigoErro::BackupFalhou)),
+    }
+    marcar().map_err(|_| Impedimento::Falha(CodigoErro::MarcadorFalhou))
+}
+
+// ---- Verificação e download ----
+
+async fn buscar_versao_minima(url_api: &str) -> Result<Option<String>, reqwest::Error> {
+    let corpo: serde_json::Value = reqwest::Client::builder()
+        .use_rustls_tls()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(PRAZO_CONEXAO)
+        .build()?
+        .get(format!("{url_api}/publico/configuracao"))
+        .send()
+        .await?
+        .error_for_status()?
+        .json()
+        .await?;
+    Ok(corpo["desktopVersaoMinima"].as_str().map(str::to_string))
+}
+
+async fn atualizar_versao_minima(app: &AppHandle) {
+    let url_api = app.state::<EstadoSessao>().api_url_atual();
+    // Sem rede ou API antiga: fica o que já se sabia.
+    let Ok(minima) = buscar_versao_minima(&url_api).await else {
+        return;
+    };
+    let atual = app.package_info().version.to_string();
+    mudar(app, |i| {
+        i.retrato.versao_minima = minima.filter(|m| abaixo_da_minima(&atual, m));
+    });
+}
+
+fn tem_chave_publica(app: &AppHandle) -> bool {
+    app.config()
+        .plugins
+        .0
+        .get("updater")
+        .and_then(|plugin| plugin["pubkey"].as_str())
+        .is_some_and(|chave| !chave.trim().is_empty())
+}
+
+async fn verificar_canal(app: &AppHandle, canal: Canal) -> Result<(), CodigoErro> {
+    // Build de desenvolvimento ou homologação sem endereço de teste: atualizador desligado.
+    let Some(base) = app.state::<ConfigDesktop>().base_manifestos.clone() else {
+        return Ok(());
+    };
+    if !tem_chave_publica(app) {
+        return Err(CodigoErro::AtualizadorSemChave);
+    }
+    mudar(app, |i| {
+        if i.aceita_resultado(canal) && i.pacote.is_none() {
+            i.retrato.fase = Fase::Verificando;
+            i.retrato.erro = None;
+        }
+    });
+
+    let recusado = |_| CodigoErro::EnderecoRecusado;
+    let manifesto =
+        Url::parse(&format!("{base}/{}/latest.json", canal.como_str())).map_err(recusado)?;
+    let base = Url::parse(&base).map_err(recusado)?;
+    let so_https = base.scheme() == "https";
+    let ao_sair = app.clone();
+    let atualizador = app
+        .updater_builder()
+        .endpoints(vec![manifesto])
+        .map_err(|_| CodigoErro::EnderecoRecusado)?
+        .configure_client(move |cliente| {
+            cliente
+                .https_only(so_https)
+                .connect_timeout(PRAZO_CONEXAO)
+                .read_timeout(PRAZO_LEITURA)
+        })
+        // Substitui o gancho padrão do plugin, que é só o `cleanup_before_exit`.
+        .on_before_exit(move || {
+            ao_sair
+                .state::<EstadoAtualizacao>()
+                .interface_desmontada
+                .store(true, Ordering::SeqCst);
+            ao_sair.cleanup_before_exit();
+        })
+        .build()
+        .map_err(|_| CodigoErro::VerificacaoFalhou)?;
+
+    let encontrada = atualizador
+        .check()
+        .await
+        .map_err(|_| CodigoErro::VerificacaoFalhou)?;
+    let Some(update) = encontrada else {
+        mudar(app, |i| {
+            if i.aceita_resultado(canal) {
+                i.descartar_pacote();
+            }
+        });
+        return Ok(());
+    };
+    if !url_permitida(&update.download_url, &base) {
+        return Err(CodigoErro::EnderecoRecusado);
+    }
+
+    // `None`: nada a baixar. `Some(true)`: não há outra pronta, então o download aparece na tela.
+    let visivel = mudar(app, |i| {
+        if !i.aceita_resultado(canal) {
+            return None;
+        }
+        if i.pacote
+            .as_ref()
+            .is_some_and(|p| p.update.version == update.version)
+        {
+            i.retrato.fase = Fase::Pronta;
+            i.retrato.erro = None;
+            return None;
+        }
+        let visivel = i.pacote.is_none();
+        if visivel {
+            i.retrato.fase = Fase::Baixando;
+            i.retrato.nova_versao = Some(update.version.clone());
+            i.retrato.notas = update.body.clone();
+            i.retrato.progresso = Some(Progresso {
+                baixado: 0,
+                total: None,
+            });
+        }
+        Some(visivel)
+    });
+    let Some(visivel) = visivel else {
+        return Ok(());
+    };
+
+    let (mut baixado, mut avisado) = (0_u64, 0_u64);
+    let bytes = update
+        .download(
+            |bloco, total| {
+                baixado += bloco as u64;
+                if visivel && (baixado - avisado >= PASSO_DO_PROGRESSO || Some(baixado) == total) {
+                    avisado = baixado;
+                    mudar(app, |i| {
+                        if i.aceita_resultado(canal) {
+                            i.retrato.progresso = Some(Progresso { baixado, total });
+                        }
+                    });
+                }
+            },
+            || {},
+        )
+        .await
+        .map_err(|erro| match erro {
+            tauri_plugin_updater::Error::Network(_) | tauri_plugin_updater::Error::Reqwest(_) => {
+                CodigoErro::DownloadFalhou
+            }
+            _ => CodigoErro::AssinaturaInvalida,
+        })?;
+
+    mudar(app, |i| {
+        if i.aceita_resultado(canal) {
+            i.descartar_pacote();
+            i.retrato.fase = Fase::Pronta;
+            i.retrato.nova_versao = Some(update.version.clone());
+            i.retrato.notas = update.body.clone();
+            i.pacote = Some(Arc::new(Pacote { update, bytes }));
+        }
+    });
+    Ok(())
+}
+
+async fn verificar(app: &AppHandle) {
+    let estado = app.state::<EstadoAtualizacao>();
+    let Ok(_vez) = estado.verificacao.try_lock() else {
+        return;
+    };
+    atualizar_versao_minima(app).await;
+    loop {
+        let canal = estado.travar().retrato.canal;
+        if let Err(codigo) = verificar_canal(app, canal).await {
+            mudar(app, |i| i.falhar_verificacao(canal, codigo));
+        }
+        // Canal trocado no meio: repete no canal novo.
+        if estado.travar().retrato.canal == canal {
+            break;
         }
     }
 }
 
-/// Resultado da verificação de atualização disponível.
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ResultadoVerificarAtualizacao {
-    pub disponivel: bool,
-    pub versao_atual: String,
-    pub nova_versao: Option<String>,
-    /// Campo espelho para compatibilidade direta com `TelaSobreEDiagnostico`.
-    pub versao: Option<String>,
-    pub notas: Option<String>,
-    pub canal: String,
-    pub mensagem: Option<String>,
+// ---- Instalação ----
+
+/// Janelas que precisam responder. A da verificação humana não tem capability e nunca responderia.
+fn janelas_abertas(app: &AppHandle) -> Vec<(String, String)> {
+    app.webview_windows()
+        .into_iter()
+        .filter(|(label, _)| !label.starts_with(PREFIXO_LABEL_VERIFICACAO))
+        .map(|(label, janela)| {
+            let titulo = janela.title().unwrap_or_else(|_| label.clone());
+            (label, titulo)
+        })
+        .collect()
 }
 
-/// Resultado da aplicação de atualização assinada.
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ResultadoAplicarAtualizacao {
-    pub aplicada: bool,
-    pub backup_criado: bool,
-    pub versao_instalada: Option<String>,
-    pub canal: String,
-    pub mensagem: String,
-}
-
-/// Retorna a URL oficial do manifesto `latest.json` para o canal informado (`estavel` ou `piloto`).
-pub fn url_manifesto_canal(canal: &str) -> Result<String, ErroDesktop> {
-    let canal_validado = CanalAtualizacao::de_str(canal)?;
-    Ok(format!(
-        "{BASE_DOWNLOADS_DESKTOP}/{}/latest.json",
-        canal_validado.como_str()
-    ))
-}
-
-fn resolver_canal(
-    canal: Option<&str>,
-    ambiente: AmbienteDesktop,
-) -> Result<CanalAtualizacao, ErroDesktop> {
-    match canal.map(str::trim).filter(|c| !c.is_empty()) {
-        Some(valor) => CanalAtualizacao::de_str(valor),
-        None => Ok(CanalAtualizacao::padrao_para_ambiente(ambiente)),
+/// `None` quando a espera foi cancelada.
+async fn coletar_respostas(
+    app: &AppHandle,
+    mut recebidas: mpsc::UnboundedReceiver<(String, u32)>,
+) -> Option<HashMap<String, u32>> {
+    let mut respostas = HashMap::new();
+    let prazo = tokio::time::Instant::now() + PRAZO_JANELAS;
+    while janelas_abertas(app)
+        .iter()
+        .any(|(label, _)| !respostas.contains_key(label))
+    {
+        match tokio::time::timeout_at(prazo, recebidas.recv()).await {
+            Ok(Some((label, pendencias))) => {
+                respostas.insert(label, pendencias);
+            }
+            Ok(None) => return None,
+            Err(_) => break,
+        }
     }
+    Some(respostas)
 }
 
-fn construir_url_endpoint(canal: CanalAtualizacao) -> Result<Url, ErroDesktop> {
-    let url_str = url_manifesto_canal(canal.como_str())?;
-    Url::parse(&url_str).map_err(|_| {
-        ErroDesktop::ConfiguracaoInvalida("URL do manifesto de atualização inválida.".to_string())
-    })
+/// Volta sem instalar quando não há pacote, já há instalação em curso ou algo impede. No Windows, instalando, não volta.
+/// `reabrir` falso é o "instalar ao sair".
+async fn instalar(app: &AppHandle, reabrir: bool) {
+    let (envio, recebidas) = mpsc::unbounded_channel();
+    let pacote = mudar(app, |i| {
+        if i.instalacao_em_curso() {
+            return None;
+        }
+        let pacote = i.pacote.clone()?;
+        i.retrato.fase = Fase::Preparando;
+        i.retrato.erro = None;
+        i.retrato.adiada_por = None;
+        i.nao_concluida = false;
+        i.respostas = Some(envio);
+        Some(pacote)
+    });
+    let Some(pacote) = pacote else {
+        return;
+    };
+    let _ = app.emit(EVENTO_PREPARAR, ());
+
+    let respostas = coletar_respostas(app, recebidas).await;
+    let cancelada = mudar(app, |i| i.respostas.take().is_none());
+    let Some(respostas) = respostas.filter(|_| !cancelada) else {
+        mudar(app, |i| i.retrato.fase = Fase::Pronta);
+        return;
+    };
+
+    let estado = app.state::<EstadoAtualizacao>();
+    let preparo = preparar_instalacao(
+        janelas_que_impedem(&janelas_abertas(app), &respostas),
+        || app.state::<EstadoBanco>().preservar_para_atualizacao(),
+        || {
+            let mut interno = estado.travar();
+            interno.versao_esperada = Some(pacote.update.version.clone());
+            estado.gravar(&interno)
+        },
+    );
+    if let Err(impedimento) = preparo {
+        mudar(app, |i| {
+            i.versao_esperada = None;
+            i.retrato.fase = Fase::Pronta;
+            match impedimento {
+                Impedimento::Janelas(titulos) => i.retrato.adiada_por = Some(titulos),
+                Impedimento::Falha(codigo) => i.retrato.erro = Some(ErroAtualizacao { codigo }),
+            }
+        });
+        return;
+    }
+
+    mudar(app, |i| i.retrato.fase = Fase::Instalando);
+    let resultado = pacote
+        .update
+        .clone()
+        .restart_after_install(reabrir)
+        .install(&pacote.bytes);
+    // Daqui em diante só fora do Windows, ou quando o instalador não abriu. Com a interface desmontada, o marcador fica e a
+    // próxima abertura avisa que a atualização não foi concluída.
+    if resultado.is_ok() || estado.interface_desmontada.load(Ordering::SeqCst) {
+        if reabrir {
+            app.request_restart();
+        } else {
+            app.exit(0);
+        }
+        return;
+    }
+    mudar(app, |i| {
+        i.versao_esperada = None;
+        let _ = estado.gravar(i);
+        i.retrato.fase = Fase::Pronta;
+        i.retrato.erro = Some(ErroAtualizacao {
+            codigo: CodigoErro::InstalacaoFalhou,
+        });
+    });
+}
+
+/// "Instalar ao sair": segura a saída uma única vez, instala sem reabrir e, se algo impedir, sai como pedido.
+pub fn ao_pedir_saida(app: &AppHandle, codigo: Option<i32>, api: &ExitRequestApi) {
+    if codigo == Some(tauri::RESTART_EXIT_CODE) {
+        return;
+    }
+    let Some(estado) = app.try_state::<EstadoAtualizacao>() else {
+        return;
+    };
+    {
+        let interno = estado.travar();
+        if !interno.retrato.instalar_ao_sair
+            || interno.pacote.is_none()
+            || interno.instalacao_em_curso()
+        {
+            return;
+        }
+    }
+    if estado.saida_tratada.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    api.prevent_exit();
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        instalar(&app, false).await;
+        app.exit(codigo.unwrap_or(0));
+    });
+}
+
+/// Lê preferências e marcador e agenda as verificações. Chamado no `setup`, depois da configuração e da sessão.
+pub fn iniciar(app: &AppHandle) -> Result<(), ErroDesktop> {
+    let arquivo = app
+        .path()
+        .app_local_data_dir()
+        .map_err(|_| {
+            ErroDesktop::Interno(
+                "Não foi possível localizar o diretório de dados do aplicativo.".to_string(),
+            )
+        })?
+        .join("atualizacao.json");
+    let preferencias = ler_preferencias(&arquivo);
+    let versao_atual = app.package_info().version.to_string();
+    let nao_concluida =
+        instalacao_nao_concluida(preferencias.versao_esperada.as_deref(), &versao_atual);
+    let interno = Interno {
+        retrato: Retrato {
+            fase: if nao_concluida {
+                Fase::Erro
+            } else {
+                Fase::Ociosa
+            },
+            versao_atual,
+            canal: preferencias.canal,
+            instalar_ao_sair: preferencias.instalar_ao_sair,
+            ..Retrato::default()
+        },
+        nao_concluida,
+        ..Interno::default()
+    };
+    if preferencias.versao_esperada.is_some() {
+        // O marcador vale uma abertura.
+        let _ = gravar_preferencias(&arquivo, &interno.preferencias());
+    }
+    app.manage(EstadoAtualizacao {
+        interno: Mutex::new(interno),
+        verificacao: tokio::sync::Mutex::new(()),
+        arquivo,
+        interface_desmontada: AtomicBool::new(false),
+        saida_tratada: AtomicBool::new(false),
+    });
+
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(PRIMEIRA_VERIFICACAO).await;
+        loop {
+            verificar(&app).await;
+            tokio::time::sleep(INTERVALO_VERIFICACAO).await;
+        }
+    });
+    Ok(())
 }
 
 // ---- Comandos Tauri ----
 
+/// Só a janela principal comanda o atualizador; o label vem do Tauri, nunca do JavaScript.
+fn so_principal(janela: &WebviewWindow) -> Result<(), ErroDesktop> {
+    if janela.label() != LABEL_JANELA_PRINCIPAL {
+        return Err(ErroDesktop::NaoAutorizado(
+            "A atualização é controlada pela janela principal.".to_string(),
+        ));
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn atualizacao_estado(app: AppHandle, janela: WebviewWindow) -> Result<Retrato, ErroDesktop> {
+    so_principal(&janela)?;
+    Ok(retrato_atual(&app))
+}
+
 #[tauri::command]
 pub async fn atualizacao_verificar(
     app: AppHandle,
-    config: State<'_, ConfigDesktop>,
-    canal: Option<String>,
-) -> Result<ResultadoVerificarAtualizacao, ErroDesktop> {
-    let canal_efetivo = resolver_canal(canal.as_deref(), config.ambiente)?;
-    let versao_atual = env!("CARGO_PKG_VERSION").to_string();
-    let endpoint = construir_url_endpoint(canal_efetivo)?;
-
-    // Em desenvolvimento local não falha caso não exista manifesto/chave pública configurada.
-    if cfg!(debug_assertions) || config.ambiente.eh_dev() {
-        return Ok(ResultadoVerificarAtualizacao {
-            disponivel: false,
-            versao_atual,
-            nova_versao: None,
-            versao: None,
-            notas: None,
-            canal: canal_efetivo.como_str().to_string(),
-            mensagem: Some(
-                "Verificação de atualizações desabilitada em ambiente de desenvolvimento."
-                    .to_string(),
-            ),
-        });
-    }
-
-    let construtor = match app.updater_builder().endpoints(vec![endpoint]) {
-        Ok(b) => b,
-        Err(_) => {
-            return Ok(ResultadoVerificarAtualizacao {
-                disponivel: false,
-                versao_atual,
-                nova_versao: None,
-                versao: None,
-                notas: None,
-                canal: canal_efetivo.como_str().to_string(),
-                mensagem: Some(
-                    "Atualizador ainda não configurado neste pacote do aplicativo.".to_string(),
-                ),
-            });
-        }
-    };
-
-    let updater = match construtor.build() {
-        Ok(u) => u,
-        Err(_) => {
-            return Ok(ResultadoVerificarAtualizacao {
-                disponivel: false,
-                versao_atual,
-                nova_versao: None,
-                versao: None,
-                notas: None,
-                canal: canal_efetivo.como_str().to_string(),
-                mensagem: Some(
-                    "Chave pública de atualização não configurada nesta compilação.".to_string(),
-                ),
-            });
-        }
-    };
-
-    match updater.check().await {
-        Ok(Some(atualizacao)) => {
-            let nova = atualizacao.version.clone();
-            Ok(ResultadoVerificarAtualizacao {
-                disponivel: true,
-                versao_atual,
-                nova_versao: Some(nova.clone()),
-                versao: Some(nova),
-                notas: atualizacao.body.clone(),
-                canal: canal_efetivo.como_str().to_string(),
-                mensagem: None,
-            })
-        }
-        Ok(None) => Ok(ResultadoVerificarAtualizacao {
-            disponivel: false,
-            versao_atual,
-            nova_versao: None,
-            versao: None,
-            notas: None,
-            canal: canal_efetivo.como_str().to_string(),
-            mensagem: Some("Você já está usando a versão mais recente.".to_string()),
-        }),
-        Err(_) => Ok(ResultadoVerificarAtualizacao {
-            disponivel: false,
-            versao_atual,
-            nova_versao: None,
-            versao: None,
-            notas: None,
-            canal: canal_efetivo.como_str().to_string(),
-            mensagem: Some(
-                "Não foi possível consultar atualizações no momento. Tente novamente mais tarde."
-                    .to_string(),
-            ),
-        }),
-    }
-}
-
-/// Alias compatível com `TelaSobreEDiagnostico.tsx`.
-#[tauri::command]
-pub async fn verificar_atualizacoes(
-    app: AppHandle,
-    config: State<'_, ConfigDesktop>,
-    canal: Option<String>,
-) -> Result<ResultadoVerificarAtualizacao, ErroDesktop> {
-    atualizacao_verificar(app, config, canal).await
+    janela: WebviewWindow,
+) -> Result<Retrato, ErroDesktop> {
+    so_principal(&janela)?;
+    verificar(&app).await;
+    Ok(retrato_atual(&app))
 }
 
 #[tauri::command]
-pub async fn atualizacao_aplicar(
+pub async fn atualizacao_instalar_agora(
     app: AppHandle,
-    config: State<'_, ConfigDesktop>,
-    estado_banco: State<'_, EstadoBanco>,
-    canal: Option<String>,
-) -> Result<ResultadoAplicarAtualizacao, ErroDesktop> {
-    let canal_efetivo = resolver_canal(canal.as_deref(), config.ambiente)?;
-    let endpoint = construir_url_endpoint(canal_efetivo)?;
+    janela: WebviewWindow,
+) -> Result<Retrato, ErroDesktop> {
+    so_principal(&janela)?;
+    instalar(&app, true).await;
+    Ok(retrato_atual(&app))
+}
 
-    // 1. Executa backup pré-migração do banco local caso haja conta aberta.
-    // Se nenhuma conta estiver aberta, prossegue normalmente sem apagar dados.
-    let backup_criado = crate::banco::banco_backup_pre_migracao(estado_banco).is_ok();
+#[tauri::command]
+pub fn atualizacao_adiar(app: AppHandle, janela: WebviewWindow) -> Result<Retrato, ErroDesktop> {
+    so_principal(&janela)?;
+    mudar(&app, Interno::adiar);
+    Ok(retrato_atual(&app))
+}
 
-    if cfg!(debug_assertions) || config.ambiente.eh_dev() {
-        return Ok(ResultadoAplicarAtualizacao {
-            aplicada: false,
-            backup_criado,
-            versao_instalada: None,
-            canal: canal_efetivo.como_str().to_string(),
-            mensagem: "Aplicação de atualização indisponível em ambiente de desenvolvimento."
-                .to_string(),
-        });
-    }
-
-    // 2. Avisa todas as janelas abertas antes de baixar/instalar.
-    let _ = app.emit(EVENTO_ATUALIZACAO_EM_ANDAMENTO, canal_efetivo.como_str());
-
-    let updater = app
-        .updater_builder()
-        .endpoints(vec![endpoint])
-        .map_err(|_| {
-            ErroDesktop::Interno("Não foi possível configurar o canal de atualização.".to_string())
-        })?
-        .build()
-        .map_err(|_| {
-            ErroDesktop::ConfiguracaoInvalida(
-                "Chave pública de verificação de assinatura não configurada.".to_string(),
-            )
-        })?;
-
-    let Some(atualizacao) = updater.check().await.map_err(|_| {
-        ErroDesktop::Interno(
-            "Não foi possível verificar atualizações assinadas no servidor.".to_string(),
-        )
-    })?
-    else {
-        return Ok(ResultadoAplicarAtualizacao {
-            aplicada: false,
-            backup_criado,
-            versao_instalada: None,
-            canal: canal_efetivo.como_str().to_string(),
-            mensagem: "Você já está na versão mais recente.".to_string(),
-        });
-    };
-
-    let versao_alvo = atualizacao.version.clone();
-    atualizacao
-        .download_and_install(|_, _| {}, || {})
-        .await
-        .map_err(|_| {
-            ErroDesktop::Interno(
-                "Falha ao baixar ou validar a assinatura da atualização. Seus dados locais foram preservados."
-                    .to_string(),
-            )
-        })?;
-
-    Ok(ResultadoAplicarAtualizacao {
-        aplicada: true,
-        backup_criado,
-        versao_instalada: Some(versao_alvo),
-        canal: canal_efetivo.como_str().to_string(),
-        mensagem: "Atualização instalada com sucesso. Reinicie o aplicativo para aplicar."
-            .to_string(),
+#[tauri::command]
+pub fn atualizacao_instalar_ao_sair(
+    app: AppHandle,
+    janela: WebviewWindow,
+    estado: State<'_, EstadoAtualizacao>,
+    ligado: bool,
+) -> Result<Retrato, ErroDesktop> {
+    so_principal(&janela)?;
+    mudar(&app, |i| {
+        i.retrato.instalar_ao_sair = ligado;
+        estado.gravar(i)
     })
+    .map_err(|_| ErroDesktop::Interno("Não foi possível guardar a preferência.".to_string()))?;
+    Ok(retrato_atual(&app))
+}
+
+#[tauri::command]
+pub fn atualizacao_definir_canal(
+    app: AppHandle,
+    janela: WebviewWindow,
+    estado: State<'_, EstadoAtualizacao>,
+    canal: Canal,
+) -> Result<Retrato, ErroDesktop> {
+    so_principal(&janela)?;
+    let trocou = mudar(&app, |i| {
+        if i.retrato.canal == canal || i.instalacao_em_curso() {
+            return Ok(false);
+        }
+        i.descartar_pacote();
+        i.retrato.canal = canal;
+        estado.gravar(i).map(|()| true)
+    })
+    .map_err(|_| ErroDesktop::Interno("Não foi possível guardar o canal.".to_string()))?;
+    if trocou {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move { verificar(&app).await });
+    }
+    Ok(retrato_atual(&app))
+}
+
+/// `pendencias`: quantas alterações não salvas a janela ainda tem; `0` libera a instalação.
+#[tauri::command]
+pub fn atualizacao_janela_pronta(
+    janela: WebviewWindow,
+    estado: State<'_, EstadoAtualizacao>,
+    pendencias: u32,
+) {
+    if let Some(respostas) = &estado.travar().respostas {
+        let _ = respostas.send((janela.label().to_string(), pendencias));
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::URL_MANIFESTOS_PRODUCAO;
+
+    fn url(texto: &str) -> Url {
+        Url::parse(texto).expect("URL do teste deve ser válida")
+    }
 
     #[test]
-    fn gera_url_de_manifesto_por_canal_valido() {
+    fn configuracao_do_plugin_exige_versao_assinada_e_aponta_para_o_estavel() {
+        let configuracao: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).expect("JSON válido");
+        let plugin: tauri_plugin_updater::Config =
+            serde_json::from_value(configuracao["plugins"]["updater"].clone())
+                .expect("configuração do atualizador deve ser aceita pelo plugin");
+        assert!(plugin.require_signed_version);
+        assert!(!plugin.dangerous_insecure_transport_protocol);
         assert_eq!(
-            url_manifesto_canal("estavel").unwrap(),
-            "https://overtraining.app/downloads/desktop/estavel/latest.json"
-        );
-        assert_eq!(
-            url_manifesto_canal("piloto").unwrap(),
-            "https://overtraining.app/downloads/desktop/piloto/latest.json"
-        );
-        assert_eq!(
-            url_manifesto_canal("ESTAVEL").unwrap(),
-            "https://overtraining.app/downloads/desktop/estavel/latest.json"
+            plugin.endpoints[0].as_str(),
+            format!("{URL_MANIFESTOS_PRODUCAO}/estavel/latest.json")
         );
     }
 
     #[test]
-    fn rejeita_canal_de_atualizacao_invalido() {
-        assert!(url_manifesto_canal("nightly").is_err());
-        assert!(url_manifesto_canal("../estavel").is_err());
-        assert!(url_manifesto_canal("").is_err());
-        assert!(url_manifesto_canal("https://evil.com").is_err());
+    fn recusa_pacote_fora_da_origem_e_da_pasta_dos_manifestos() {
+        let base = url(URL_MANIFESTOS_PRODUCAO);
+        assert!(url_permitida(
+            &url("https://overtraining.app/downloads/desktop/v0.2.0/instalador.exe"),
+            &base
+        ));
+        for recusada in [
+            "http://overtraining.app/downloads/desktop/v0.2.0/instalador.exe",
+            "https://overtraining.app.evil.example/downloads/desktop/instalador.exe",
+            "https://overtraining.app:8443/downloads/desktop/instalador.exe",
+            "https://usuario:senha@overtraining.app/downloads/desktop/instalador.exe",
+            "https://overtraining.app/downloads/desktop/../outro.exe",
+            "https://overtraining.app/downloads/desktop-falso/instalador.exe",
+            "http://localhost:8099/downloads/desktop/instalador.exe",
+        ] {
+            assert!(!url_permitida(&url(recusada), &base), "aceitou {recusada}");
+        }
+
+        let teste = url("http://localhost:8099");
+        assert!(url_permitida(
+            &url("http://localhost:8099/v0.3.0/i.exe"),
+            &teste
+        ));
+        assert!(!url_permitida(
+            &url("http://localhost:8100/v0.3.0/i.exe"),
+            &teste
+        ));
+    }
+
+    #[test]
+    fn janela_sem_resposta_ou_com_alteracao_nao_salva_adia() {
+        let janelas = [
+            ("main".to_string(), "Overtraining".to_string()),
+            ("ovt-aux-1".to_string(), "Treino".to_string()),
+            ("ovt-aux-2".to_string(), "Dieta".to_string()),
+        ];
+        let mut respostas = HashMap::from([("main".to_string(), 0), ("ovt-aux-1".to_string(), 2)]);
+        assert_eq!(
+            janelas_que_impedem(&janelas, &respostas),
+            ["Treino", "Dieta"]
+        );
+
+        respostas.insert("ovt-aux-1".to_string(), 0);
+        respostas.insert("ovt-aux-2".to_string(), 0);
+        assert!(janelas_que_impedem(&janelas, &respostas).is_empty());
+    }
+
+    #[test]
+    fn so_marca_a_versao_esperada_depois_das_janelas_e_do_backup() {
+        let nao_chega = || -> std::io::Result<()> { panic!("não podia gravar o marcador") };
+        assert_eq!(
+            preparar_instalacao(
+                vec!["Treino".to_string()],
+                || panic!("não podia fazer backup"),
+                nao_chega
+            ),
+            Err(Impedimento::Janelas(vec!["Treino".to_string()]))
+        );
+        assert_eq!(
+            preparar_instalacao(
+                Vec::new(),
+                || Err(ErroDesktop::Interno("disco cheio".to_string())),
+                nao_chega
+            ),
+            Err(Impedimento::Falha(CodigoErro::BackupFalhou))
+        );
+        assert_eq!(
+            preparar_instalacao(Vec::new(), || Ok(false), nao_chega),
+            Err(Impedimento::Falha(CodigoErro::DadosSoNaMemoria))
+        );
+        assert_eq!(
+            preparar_instalacao(
+                Vec::new(),
+                || Ok(true),
+                || Err(std::io::Error::other("sem escrita"))
+            ),
+            Err(Impedimento::Falha(CodigoErro::MarcadorFalhou))
+        );
+        assert_eq!(
+            preparar_instalacao(Vec::new(), || Ok(true), || Ok(())),
+            Ok(())
+        );
+    }
+
+    #[test]
+    fn marcador_divergente_avisa_e_preferencias_sobrevivem_ao_reinicio() {
+        assert!(instalacao_nao_concluida(Some("0.3.0"), "0.2.0"));
+        assert!(!instalacao_nao_concluida(Some("0.3.0"), "0.3.0"));
+        assert!(!instalacao_nao_concluida(None, "0.3.0"));
+
+        let pasta =
+            std::env::temp_dir().join(format!("overtraining_atualizacao_{}", uuid::Uuid::new_v4()));
+        let arquivo = pasta.join("atualizacao.json");
+        assert_eq!(ler_preferencias(&arquivo).canal, Canal::Estavel);
+
+        let preferencias = Preferencias {
+            canal: Canal::Piloto,
+            instalar_ao_sair: true,
+            versao_esperada: Some("0.3.0".to_string()),
+        };
+        gravar_preferencias(&arquivo, &preferencias).expect("deve gravar");
+        gravar_preferencias(&arquivo, &preferencias).expect("deve regravar por cima");
+        assert_eq!(ler_preferencias(&arquivo), preferencias);
+
+        fs::write(&arquivo, b"{ cortado").expect("deve corromper");
+        assert_eq!(ler_preferencias(&arquivo), Preferencias::default());
+        let _ = fs::remove_dir_all(pasta);
+    }
+
+    #[test]
+    fn compara_a_versao_minima_por_numero() {
+        assert!(abaixo_da_minima("0.2.0", "0.10.0"));
+        assert!(!abaixo_da_minima("0.10.0", "0.2.0"));
+        assert!(!abaixo_da_minima("0.2.0", "0.2.0"));
+        for invalida in ["", "0.3", "0.3.0.1", "0.3.0-beta", "nova"] {
+            assert!(!abaixo_da_minima("0.2.0", invalida), "aceitou {invalida}");
+        }
+    }
+
+    #[test]
+    fn aviso_de_nao_concluida_resiste_a_verificacao_ate_ser_dispensado() {
+        let mut interno = Interno {
+            nao_concluida: true,
+            ..Interno::default()
+        };
+        interno.falhar_verificacao(Canal::Piloto, CodigoErro::VerificacaoFalhou);
+        assert_eq!(
+            interno.retrato.fase,
+            Fase::Ociosa,
+            "canal errado é descartado"
+        );
+
+        interno.falhar_verificacao(Canal::Estavel, CodigoErro::VerificacaoFalhou);
+        assert_eq!(interno.retrato.fase, Fase::Erro);
+        interno.adiar();
+        assert_eq!(interno.retrato.fase, Fase::Ociosa);
+        assert!(interno.publicar().erro.is_none());
+
+        interno.nao_concluida = true;
+        let json = serde_json::to_value(interno.publicar()).expect("retrato deve serializar");
+        assert_eq!(json["erro"]["codigo"], "ATUALIZACAO_NAO_CONCLUIDA");
+        assert_eq!(json["fase"], "ociosa");
+        assert_eq!(json["canal"], "estavel");
+        assert_eq!(json["instalarAoSair"], false);
+        assert!(json.get("novaVersao").is_none());
     }
 }

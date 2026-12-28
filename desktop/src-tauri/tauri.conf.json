@@ -56,8 +56,9 @@
   "plugins": {
     "updater": {
       "endpoints": [
-        "https://overtraining.app/downloads/desktop/latest.json"
+        "https://overtraining.app/downloads/desktop/estavel/latest.json"
       ],
+      "requireSignedVersion": true,
       "pubkey": ""
     }
   }

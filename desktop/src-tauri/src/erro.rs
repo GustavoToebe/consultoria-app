@@ -20,6 +20,12 @@ pub enum ErroDesktop {
     /// Janela do Turnstile fechada ou sem resposta a tempo; a mensagem aparece como está na tela de entrada.
     #[error("{0}")]
     VerificacaoNaoConcluida(String),
+
+    /// Versão antiga do aplicativo diante de um banco local gravado por uma mais nova.
+    #[error(
+        "Os dados deste computador foram gravados por uma versão mais nova do Overtraining. Atualize o aplicativo; nada foi alterado."
+    )]
+    BancoMaisNovo,
 }
 
 impl ErroDesktop {
@@ -31,6 +37,7 @@ impl ErroDesktop {
             Self::NaoAutorizado(_) => "NAO_AUTORIZADO",
             Self::Interno(_) => "ERRO_INTERNO",
             Self::VerificacaoNaoConcluida(_) => "VERIFICACAO_NAO_CONCLUIDA",
+            Self::BancoMaisNovo => "BANCO_MAIS_NOVO",
         }
     }
 

@@ -609,12 +609,28 @@ impl BancoConta {
             })?;
             let caminho = diretorio_bancos.join(format!("{hash_conta}.sqlite3"));
             let chave = provedor_chave.obter_ou_criar(servico_cofre, &hash_conta)?;
+            let existia = caminho.exists();
             let conn = Connection::open(&caminho).map_err(|_| {
                 ErroDesktop::Interno(
                     "Não foi possível abrir o arquivo do banco de dados local.".to_string(),
                 )
             })?;
+            // Antes de qualquer pragma ou escrita: banco mais novo que o aplicativo é recusado intacto.
+            let versao: i64 = conn
+                .query_row("PRAGMA user_version", [], |linha| linha.get(0))
+                .map_err(|_| {
+                    ErroDesktop::Interno(
+                        "Não foi possível ler a versão do banco de dados local.".to_string(),
+                    )
+                })?;
+            if versao > VERSAO_ESQUEMA_ATUAL {
+                return Err(ErroDesktop::BancoMaisNovo);
+            }
             configurar_pragmas(&conn, false)?;
+            // Primeira abertura depois de uma versão que muda o esquema: cópia antes de migrar.
+            if existia && versao < VERSAO_ESQUEMA_ATUAL {
+                copiar_banco(&conn, diretorio_bancos, &hash_conta, versao)?;
+            }
             (conn, chave, Some(caminho))
         };
 
@@ -1521,45 +1537,40 @@ impl BancoConta {
             ));
         }
 
-        let _ = self
-            .conexao
-            .execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
-
-        let dir_backups = self.diretorio_bancos.join("backups");
-        fs::create_dir_all(&dir_backups).map_err(|_| {
-            ErroDesktop::Interno("Não foi possível preparar o diretório de backups.".to_string())
-        })?;
-
         let agora_utc = Utc::now().timestamp();
-        let agora_ms = Utc::now().timestamp_millis();
-        let sufixo_unico = &Uuid::new_v4().simple().to_string()[..6];
-        let nome_arquivo = format!(
-            "{}_v{}_{:013}_{sufixo_unico}.sqlite3",
-            self.hash_conta, VERSAO_ESQUEMA_ATUAL, agora_ms
-        );
-        let caminho_destino = dir_backups.join(&nome_arquivo);
-        if caminho_destino.exists() {
-            let _ = fs::remove_file(&caminho_destino);
-        }
-        let caminho_destino_str = caminho_destino.to_str().ok_or_else(|| {
-            ErroDesktop::Interno("Não foi possível resolver o destino do backup local.".to_string())
-        })?;
-
-        self.conexao
-            .execute("VACUUM INTO ?1", params![caminho_destino_str])
-            .map_err(|_| {
-                ErroDesktop::Interno(
-                    "Falha ao concluir o backup consistente do banco local.".to_string(),
-                )
-            })?;
-
-        aplicar_retencao_backups(&dir_backups, &self.hash_conta, MAXIMO_BACKUPS_POR_CONTA)?;
+        let nome_arquivo = copiar_banco(
+            &self.conexao,
+            &self.diretorio_bancos,
+            &self.hash_conta,
+            VERSAO_ESQUEMA_ATUAL,
+        )?;
 
         Ok(ResultadoBackupBanco {
             nome_arquivo,
             versao_esquema: VERSAO_ESQUEMA_ATUAL,
             criado_em_utc: agora_utc,
         })
+    }
+
+    /// Antes de instalar uma atualização: cópia consistente do banco em disco. No computador compartilhado não há disco,
+    /// e `false` diz que há dado só na memória, que o reinício apagaria.
+    pub fn preservar_para_atualizacao(&self) -> Result<bool, ErroDesktop> {
+        if !self.computador_compartilhado {
+            self.fazer_backup_seguro()?;
+            return Ok(true);
+        }
+        let so_na_memoria: i64 = self
+            .conexao
+            .query_row(
+                "SELECT (SELECT COUNT(*) FROM fila_sincronizacao)
+                      + (SELECT COUNT(*) FROM rascunhos WHERE estado <> 'sincronizado')",
+                [],
+                |linha| linha.get(0),
+            )
+            .map_err(|_| {
+                ErroDesktop::Interno("Falha ao conferir pendências do banco local.".to_string())
+            })?;
+        Ok(so_na_memoria == 0)
     }
 
     /// Fecha a conexão e destrói completamente o banco (arquivos SQLite + WAL + SHM + backups + chave do cofre).
@@ -1588,6 +1599,40 @@ impl BancoConta {
 
         Ok(())
     }
+}
+
+/// Cópia consistente (`VACUUM INTO`) em `backups/`, com retenção por conta. Devolve o nome do arquivo.
+fn copiar_banco(
+    conexao: &Connection,
+    diretorio_bancos: &Path,
+    hash_conta: &str,
+    versao: i64,
+) -> Result<String, ErroDesktop> {
+    let _ = conexao.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
+
+    let dir_backups = diretorio_bancos.join("backups");
+    fs::create_dir_all(&dir_backups).map_err(|_| {
+        ErroDesktop::Interno("Não foi possível preparar o diretório de backups.".to_string())
+    })?;
+
+    let agora_ms = Utc::now().timestamp_millis();
+    let sufixo_unico = &Uuid::new_v4().simple().to_string()[..6];
+    let nome_arquivo = format!("{hash_conta}_v{versao}_{agora_ms:013}_{sufixo_unico}.sqlite3");
+    let caminho_destino = dir_backups.join(&nome_arquivo);
+    let caminho_destino_str = caminho_destino.to_str().ok_or_else(|| {
+        ErroDesktop::Interno("Não foi possível resolver o destino do backup local.".to_string())
+    })?;
+
+    conexao
+        .execute("VACUUM INTO ?1", params![caminho_destino_str])
+        .map_err(|_| {
+            ErroDesktop::Interno(
+                "Falha ao concluir o backup consistente do banco local.".to_string(),
+            )
+        })?;
+
+    aplicar_retencao_backups(&dir_backups, hash_conta, MAXIMO_BACKUPS_POR_CONTA)?;
+    Ok(nome_arquivo)
 }
 
 /// Limpa arquivos SQLite (`.sqlite3`, `-wal`, `-shm`, `-journal`), backups pré-migração
@@ -1662,8 +1707,9 @@ fn aplicar_retencao_backups(
         })
         .collect();
 
-    // Nomes contêm timestamp em ms com padding fixo; ordem decrescente mantém os mais recentes primeiro.
-    arquivos.sort_by(|a, b| b.0.cmp(&a.0));
+    // Mais recentes primeiro pelo carimbo em ms do nome; a versão do esquema, que vem antes dele, não ordena.
+    let carimbo = |nome: &str| nome.rsplit('_').nth(1).and_then(|c| c.parse::<i64>().ok());
+    arquivos.sort_by_key(|(nome, _)| std::cmp::Reverse(carimbo(nome)));
 
     for (_, caminho_antigo) in arquivos.into_iter().skip(maximo) {
         let _ = fs::remove_file(caminho_antigo);
@@ -1716,7 +1762,12 @@ fn configurar_pragmas(conn: &Connection, em_memoria: bool) -> Result<(), ErroDes
 }
 
 fn inicializar_esquema(conn: &Connection, ambiente: AmbienteDesktop) -> Result<(), ErroDesktop> {
-    conn.execute_batch(
+    let falha = |_| {
+        ErroDesktop::Interno("Falha ao inicializar esquema do banco de dados local.".to_string())
+    };
+    // Esquema e `user_version` juntos: queda no meio não deixa o banco com versão trocada.
+    let transacao = conn.unchecked_transaction().map_err(falha)?;
+    transacao.execute_batch(
         "CREATE TABLE IF NOT EXISTS metadados_sessao (
             id INTEGER PRIMARY KEY CHECK (id = 1),
             ultima_autorizacao_online_utc INTEGER,
@@ -1762,11 +1813,9 @@ fn inicializar_esquema(conn: &Connection, ambiente: AmbienteDesktop) -> Result<(
         CREATE INDEX IF NOT EXISTS idx_fila_estado_criado
             ON fila_sincronizacao (estado, criado_em);",
     )
-    .map_err(|_| {
-        ErroDesktop::Interno("Falha ao inicializar esquema do banco de dados local.".to_string())
-    })?;
+    .map_err(falha)?;
 
-    conn.execute(
+    transacao.execute(
         "INSERT INTO metadados_sessao (id, ultima_autorizacao_online_utc, versao_esquema, ambiente, politica_offline_horas)
          VALUES (1, NULL, ?1, ?2, ?3)
          ON CONFLICT(id) DO NOTHING",
@@ -1780,7 +1829,10 @@ fn inicializar_esquema(conn: &Connection, ambiente: AmbienteDesktop) -> Result<(
         ErroDesktop::Interno("Falha ao inicializar metadados do banco de dados local.".to_string())
     })?;
 
-    Ok(())
+    transacao
+        .pragma_update(None, "user_version", VERSAO_ESQUEMA_ATUAL)
+        .map_err(falha)?;
+    transacao.commit().map_err(falha)
 }
 
 fn recuperar_itens_presos_sincronizando(conn: &Connection) -> Result<(), ErroDesktop> {
@@ -1891,6 +1943,16 @@ impl EstadoBanco {
             ativo: Mutex::new(None),
             provedor_chave,
         }
+    }
+
+    /// Sem conta aberta não há o que preservar. Ver [`BancoConta::preservar_para_atualizacao`].
+    pub fn preservar_para_atualizacao(&self) -> Result<bool, ErroDesktop> {
+        let guarda = self.ativo.lock().map_err(|_| {
+            ErroDesktop::Interno("Falha ao sincronizar acesso ao banco de dados local.".to_string())
+        })?;
+        guarda
+            .as_ref()
+            .map_or(Ok(true), BancoConta::preservar_para_atualizacao)
     }
 
     fn com_banco_mut<T>(
@@ -2895,6 +2957,128 @@ mod tests {
         );
 
         drop(banco_b);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    fn versao_do_arquivo(caminho: &Path) -> i64 {
+        Connection::open(caminho)
+            .unwrap()
+            .query_row("PRAGMA user_version", [], |linha| linha.get(0))
+            .unwrap()
+    }
+
+    #[test]
+    fn banco_mais_novo_e_recusado_intacto_e_o_anterior_ganha_copia_antes_de_migrar() {
+        let dir = diretorio_temporario_teste("versao_esquema");
+        let provedor = ProvedorChaveMemoria::default();
+        let abrir = || {
+            BancoConta::abrir(
+                &dir,
+                AmbienteDesktop::Dev,
+                "consultoria-1",
+                "usuario-1",
+                false,
+                &provedor,
+            )
+        };
+
+        let banco = abrir().expect("deve criar");
+        let caminho = banco.caminho_arquivo().unwrap().to_path_buf();
+        drop(banco);
+        assert_eq!(versao_do_arquivo(&caminho), VERSAO_ESQUEMA_ATUAL);
+        assert!(!dir.join("backups").exists(), "banco novo não pede cópia");
+
+        // Banco de antes do `user_version`: copia e migra.
+        Connection::open(&caminho)
+            .unwrap()
+            .execute_batch("PRAGMA user_version = 0;")
+            .unwrap();
+        drop(abrir().expect("deve migrar"));
+        assert_eq!(versao_do_arquivo(&caminho), VERSAO_ESQUEMA_ATUAL);
+        assert_eq!(fs::read_dir(dir.join("backups")).unwrap().count(), 1);
+
+        Connection::open(&caminho)
+            .unwrap()
+            .execute_batch("PRAGMA user_version = 99;")
+            .unwrap();
+        let antes = fs::read(&caminho).unwrap();
+        assert!(matches!(abrir(), Err(ErroDesktop::BancoMaisNovo)));
+        assert_eq!(fs::read(&caminho).unwrap(), antes, "nada pode mudar");
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn computador_compartilhado_com_rascunho_nao_salvo_segura_a_atualizacao() {
+        let dir = diretorio_temporario_teste("memoria");
+        let mut banco = BancoConta::abrir(
+            &dir,
+            AmbienteDesktop::Dev,
+            "consultoria-1",
+            "usuario-1",
+            true,
+            &ProvedorChaveMemoria::default(),
+        )
+        .expect("deve abrir banco");
+        assert!(banco.preservar_para_atualizacao().unwrap());
+
+        banco
+            .salvar_rascunho_e_enfileirar(EntradaSalvarRascunho {
+                id: "rasc-1".to_string(),
+                tipo: "dieta".to_string(),
+                recurso_id: "dieta-1".to_string(),
+                revisao_original: None,
+                payload_json: "{}".to_string(),
+                estado: None,
+                enfileirar: None,
+            })
+            .expect("deve salvar");
+        assert!(!banco.preservar_para_atualizacao().unwrap());
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn backup_que_falha_antes_da_atualizacao_e_erro_e_a_retencao_nao_apaga_o_recem_feito() {
+        let dir = diretorio_temporario_teste("preservar");
+        let estado = EstadoBanco::com_provedor(Arc::new(ProvedorChaveMemoria::default()));
+        assert!(estado.preservar_para_atualizacao().unwrap(), "sem conta");
+
+        let banco = BancoConta::abrir(
+            &dir,
+            AmbienteDesktop::Dev,
+            "consultoria-1",
+            "usuario-1",
+            false,
+            &ProvedorChaveMemoria::default(),
+        )
+        .expect("deve abrir banco");
+        let hash = banco.hash_conta().to_string();
+        *estado.ativo.lock().unwrap() = Some(banco);
+
+        // Um arquivo no lugar da pasta: o backup não tem onde ficar.
+        let backups = dir.join("backups");
+        fs::write(&backups, b"x").unwrap();
+        assert!(estado.preservar_para_atualizacao().is_err());
+        fs::remove_file(&backups).unwrap();
+
+        fs::create_dir_all(&backups).unwrap();
+        for carimbo in ["0000000000001", "0000000000002"] {
+            fs::write(backups.join(format!("{hash}_v9_{carimbo}_a.sqlite3")), b"x").unwrap();
+        }
+        assert!(estado.preservar_para_atualizacao().unwrap());
+        let nomes: Vec<String> = fs::read_dir(&backups)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(nomes.len(), 2);
+        assert!(
+            nomes.iter().any(|n| n.contains("_v1_")),
+            "o novo ficou: {nomes:?}"
+        );
+
+        *estado.ativo.lock().unwrap() = None;
         let _ = fs::remove_dir_all(&dir);
     }
 

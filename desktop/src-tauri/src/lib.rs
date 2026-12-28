@@ -9,14 +9,17 @@ pub mod sistema;
 pub mod verificacao;
 
 use serde::Serialize;
-use tauri::{Manager, State};
+use tauri::{AppHandle, Manager, RunEvent, State};
 use tauri_plugin_autostart::MacosLauncher;
 
 use crate::arquivos::{
     EstadoArquivos, arquivos_cancelar, arquivos_ler_bloco, arquivos_mostrar_na_pasta,
     arquivos_otimizar_imagem, arquivos_salvar_como, arquivos_selecionar,
 };
-use crate::atualizacao::{atualizacao_aplicar, atualizacao_verificar, verificar_atualizacoes};
+use crate::atualizacao::{
+    atualizacao_adiar, atualizacao_definir_canal, atualizacao_estado, atualizacao_instalar_agora,
+    atualizacao_instalar_ao_sair, atualizacao_janela_pronta, atualizacao_verificar,
+};
 use crate::banco::{
     EstadoBanco, banco_abrir_conta, banco_backup_pre_migracao, banco_fechar_conta,
     banco_fila_atualizar_estado, banco_fila_listar, banco_fila_resumo, banco_kv_gravar,
@@ -56,9 +59,9 @@ pub struct InfoAmbienteDesktop {
 }
 
 #[tauri::command]
-fn obter_info_ambiente(config: State<'_, ConfigDesktop>) -> InfoAmbienteDesktop {
+fn obter_info_ambiente(app: AppHandle, config: State<'_, ConfigDesktop>) -> InfoAmbienteDesktop {
     InfoAmbienteDesktop {
-        versao_app: env!("CARGO_PKG_VERSION").to_string(),
+        versao_app: app.package_info().version.to_string(),
         sistema_operacional: std::env::consts::OS.to_string(),
         arquitetura: std::env::consts::ARCH.to_string(),
         ambiente: config.ambiente,
@@ -114,6 +117,10 @@ pub fn executar() {
             })?;
             app.manage(config);
             app.manage(estado_sessao);
+            atualizacao::iniciar(app.handle()).map_err(|erro| {
+                Box::new(std::io::Error::other(erro.mensagem_segura()))
+                    as Box<dyn std::error::Error>
+            })?;
 
             configurar_bandeja_e_menu(app).map_err(|erro| {
                 Box::new(std::io::Error::other(erro.mensagem_segura()))
@@ -173,11 +180,20 @@ pub fn executar() {
             sistema_encerrar_app,
             sistema_notificar,
             sistema_gerar_diagnostico,
+            atualizacao_estado,
             atualizacao_verificar,
-            verificar_atualizacoes,
-            atualizacao_aplicar,
+            atualizacao_instalar_agora,
+            atualizacao_adiar,
+            atualizacao_instalar_ao_sair,
+            atualizacao_definir_canal,
+            atualizacao_janela_pronta,
             verificacao_humana_resolver,
         ])
-        .run(tauri::generate_context!())
-        .expect("Erro ao executar o aplicativo desktop do Overtraining");
+        .build(tauri::generate_context!())
+        .expect("Erro ao executar o aplicativo desktop do Overtraining")
+        .run(|app, evento| {
+            if let RunEvent::ExitRequested { code, api, .. } = evento {
+                atualizacao::ao_pedir_saida(app, code, &api);
+            }
+        });
 }

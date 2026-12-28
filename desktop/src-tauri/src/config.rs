@@ -9,6 +9,9 @@ pub const URL_API_PRODUCAO: &str = "https://overtraining.app/api";
 /// Endereço padrão da API em desenvolvimento local.
 pub const URL_API_DEV_PADRAO: &str = "http://localhost:8088/api";
 
+/// Base dos manifestos de atualização (`{base}/{canal}/latest.json`), fixa no binário de produção.
+pub const URL_MANIFESTOS_PRODUCAO: &str = "https://overtraining.app/downloads/desktop";
+
 /// Ambiente de execução do aplicativo desktop.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -42,6 +45,8 @@ impl AmbienteDesktop {
 pub struct ConfigDesktop {
     pub ambiente: AmbienteDesktop,
     pub url_api: String,
+    /// `None` desliga o atualizador (desenvolvimento e homologação sem endereço de teste).
+    pub base_manifestos: Option<String>,
 }
 
 impl ConfigDesktop {
@@ -53,15 +58,16 @@ impl ConfigDesktop {
     /// Carrega a configuração considerando também o identificador do pacote Tauri
     /// (ex.: `app.overtraining.desktop.homolog` inicia em ambiente `Dev` por padrão).
     ///
-    /// `OVERTRAINING_DESKTOP_AMBIENTE` e `OVERTRAINING_DESKTOP_API_URL` só valem em desenvolvimento e homologação: no
-    /// binário de produção são ignoradas, senão quem define o ambiente da máquina libera API (e a página da verificação
-    /// humana) em `localhost`.
+    /// `OVERTRAINING_DESKTOP_AMBIENTE`, `OVERTRAINING_DESKTOP_API_URL` e `OVERTRAINING_DESKTOP_ATUALIZACAO_URL` só valem em
+    /// desenvolvimento e homologação: no binário de produção são ignoradas, senão quem define o ambiente da máquina libera
+    /// API (e a página da verificação humana) em `localhost` ou aponta o atualizador para outro servidor.
     pub fn carregar_com_identificador(identificador: &str) -> Result<Self, ErroDesktop> {
         let eh_homologacao = identificador.trim().ends_with(".homolog");
         Self::resolver(
             cfg!(debug_assertions) || eh_homologacao,
             std::env::var("OVERTRAINING_DESKTOP_AMBIENTE").ok(),
             std::env::var("OVERTRAINING_DESKTOP_API_URL").ok(),
+            std::env::var("OVERTRAINING_DESKTOP_ATUALIZACAO_URL").ok(),
         )
     }
 
@@ -70,6 +76,7 @@ impl ConfigDesktop {
         local: bool,
         ambiente: Option<String>,
         url_api: Option<String>,
+        url_manifestos: Option<String>,
     ) -> Result<Self, ErroDesktop> {
         let variavel = |valor: Option<String>| valor.filter(|v| local && !v.trim().is_empty());
         let ambiente = match variavel(ambiente) {
@@ -86,7 +93,12 @@ impl ConfigDesktop {
             }
         });
 
-        Self::nova(ambiente, &url_bruta)
+        let mut config = Self::nova(ambiente, &url_bruta)?;
+        if local {
+            config.base_manifestos =
+                variavel(url_manifestos).map(|url| url.trim().trim_end_matches('/').to_string());
+        }
+        Ok(config)
     }
 
     /// Constrói e valida uma configuração explícita.
@@ -95,6 +107,7 @@ impl ConfigDesktop {
         Ok(Self {
             ambiente,
             url_api: url_validada.as_str().trim_end_matches('/').to_string(),
+            base_manifestos: Some(URL_MANIFESTOS_PRODUCAO.to_string()),
         })
     }
 }
@@ -230,15 +243,32 @@ mod tests {
             false,
             Some("dev".to_string()),
             Some("http://localhost:8088/api".to_string()),
+            Some("http://localhost:8099".to_string()),
         )
         .expect("produção deve carregar");
         assert_eq!(config.ambiente, AmbienteDesktop::Producao);
         assert_eq!(config.url_api, URL_API_PRODUCAO);
+        assert_eq!(
+            config.base_manifestos.as_deref(),
+            Some(URL_MANIFESTOS_PRODUCAO)
+        );
 
-        let local =
-            ConfigDesktop::resolver(true, None, Some("http://localhost:8091/api".to_string()))
-                .expect("desenvolvimento aceita a variável");
+        let local = ConfigDesktop::resolver(
+            true,
+            None,
+            Some("http://localhost:8091/api".to_string()),
+            Some("http://localhost:8099/".to_string()),
+        )
+        .expect("desenvolvimento aceita a variável");
         assert_eq!(local.url_api, "http://localhost:8091/api");
+        assert_eq!(
+            local.base_manifestos.as_deref(),
+            Some("http://localhost:8099")
+        );
+
+        let sem_teste =
+            ConfigDesktop::resolver(true, None, None, None).expect("desenvolvimento deve carregar");
+        assert_eq!(sem_teste.base_manifestos, None);
     }
 
     #[test]
