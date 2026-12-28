@@ -48,14 +48,19 @@ class AnonimizacaoRepositorio {
      * apagar a inscrição.
      */
     void apagarAssistenteDoAluno(UUID consultoriaId, UUID alunoId) {
+        // Tabela sem entidade, a apagar num deploy posterior. Ela pode ser a única ligação entre a conversa e o aluno. Este comando
+        // precisa sair num deploy ANTERIOR ao do DROP: no blue-green a versão antiga atende enquanto a migration roda.
+        jdbc.update("delete from agente_conversa c where c.consultoria_id = ? and exists (select 1 from agente_mensagem m"
+                        + " join agente_proposta p on p.consultoria_id = m.consultoria_id and p.mensagem_id = m.id"
+                        + " where m.consultoria_id = c.consultoria_id and m.conversa_id = c.id and p.aluno_id = ?)",
+                consultoriaId, alunoId);
         jdbc.update("delete from agente_conversa c where c.consultoria_id = ? and (c.aluno_contexto_id = ? or exists ("
                         + "select 1 from agente_mensagem m"
                         + " left join agente_alteracao a on a.consultoria_id = m.consultoria_id and a.mensagem_id = m.id"
-                        + " left join agente_proposta p on p.consultoria_id = m.consultoria_id and p.mensagem_id = m.id"
-                        + " where m.consultoria_id = c.consultoria_id and m.conversa_id = c.id and (m.aluno_id = ? or a.aluno_id = ? or p.aluno_id = ?"
+                        + " where m.consultoria_id = c.consultoria_id and m.conversa_id = c.id and (m.aluno_id = ? or a.aluno_id = ?"
                         + " or jsonb_exists(m.alunos_citados, ?) or exists (select 1 from inscricao i"
                         + " where i.consultoria_id = m.consultoria_id and i.aluno_id = ? and jsonb_exists(m.alunos_citados, i.id::text)))))",
-                consultoriaId, alunoId, alunoId, alunoId, alunoId, alunoId.toString(), alunoId);
+                consultoriaId, alunoId, alunoId, alunoId, alunoId.toString(), alunoId);
     }
 
     /** O sino do usuário-aluno (V173): os avisos e as marcas de leitura de comunicado saem. O usuário fica anonimizado (não é apagado), então o cascade da FK não roda. */

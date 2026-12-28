@@ -19,8 +19,10 @@ public interface AuditoriaRepository extends JpaRepository<RegistroAuditoria,UUI
                  boolean aluno,boolean pasta,boolean questionario,boolean perfil,boolean treino,boolean dieta,boolean mobilidade) {
         static final Busca NENHUMA=new Busca(false,"%",new UUID(0L,0L),false,false,false,false,false,false,false,false,false,false,false);
     }
-    /** {@code filtraUsuarios}: só os autores de {@code usuarios} e, com {@code sistema}, os eventos sem autor; {@code filtraAcoes}: só as {@code acoes}; {@code filtraExceto}: nenhuma das {@code exceto}; {@code b}: busca livre. */
+    /** {@code filtraUsuarios}: só os autores de {@code usuarios} e, com {@code sistema}, os eventos sem autor; {@code filtraAcoes}: só as {@code acoes}; {@code filtraExceto}: nenhuma das {@code exceto}; {@code b}: busca livre.
+     * Ligar e desligar o acompanhamento do ciclo é gravado, mas a equipe não lê (escolha da aluna): fica fora na consulta, para o total bater. */
     @Query("select a from RegistroAuditoria a where a.criadoEm>=:de and a.criadoEm<:ate "
+            + "and a.acao not in ('CICLO_ACOMPANHAMENTO_ATIVADO','CICLO_ACOMPANHAMENTO_DESATIVADO') "
             + "and (:filtraUsuarios=false or a.usuarioId in :usuarios or (:sistema=true and a.usuarioId is null and a.suporteId is null)) "
             + "and (:filtraAcoes=false or a.acao in :acoes) and (:filtraExceto=false or a.acao not in :exceto) "
             + "and (:#{#b.ativa}=false "

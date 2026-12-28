@@ -24,8 +24,7 @@ import java.util.stream.Collectors;
  * pessoa) viram {@link VerificacaoHumanaException#indisponivel()}; o resto é "recusada" ou "aprovada".
  * <p>Aprovado só quando o {@code hostname} da resposta é o do app: um token resolvido em outro site que use a mesma site key
  * (ela é pública) não vale aqui (revisão de segurança de 19/10). O app nativo carrega o widget com o {@code baseUrl} do site,
- * então o hostname é o mesmo da web. A lista de espera da landing pede outro hostname (o do www) e uma {@code action} exata, sem
- * mudar o que vale para as rotas do app.
+ * então o hostname é o mesmo da web.
  */
 class TurnstileCliente {
 
@@ -47,14 +46,6 @@ class TurnstileCliente {
     }
 
     Veredito verificar(String token, String ipDoCliente) {
-        return verificar(token, ipDoCliente, hostnameEsperado, null);
-    }
-
-    /**
-     * @param hostname host em que o token precisa ter sido resolvido (vazio só no teste contra a Cloudflare real)
-     * @param action {@code action} que o widget declarou; nulo = não confere (as rotas do app)
-     */
-    Veredito verificar(String token, String ipDoCliente, String hostname, String action) {
         Map<String, String> campos = new LinkedHashMap<>();
         campos.put("secret", propriedades.segredo());
         campos.put("response", token);
@@ -89,12 +80,8 @@ class TurnstileCliente {
             throw VerificacaoHumanaException.indisponivel();
         }
         if (raiz != null && raiz.path("success").asBoolean(false)) {
-            if (!hostname.isEmpty() && !hostname.equalsIgnoreCase(raiz.path("hostname").asString(""))) {
+            if (!hostnameEsperado.isEmpty() && !hostnameEsperado.equalsIgnoreCase(raiz.path("hostname").asString(""))) {
                 log.warn("Turnstile: token aprovado pela Cloudflare, mas resolvido em outro site; recusado.");
-                return Veredito.RECUSADO;
-            }
-            if (action != null && !action.equals(raiz.path("action").asString(""))) {
-                log.warn("Turnstile: token aprovado pela Cloudflare, mas de outra ação; recusado.");
                 return Veredito.RECUSADO;
             }
             return Veredito.APROVADO;

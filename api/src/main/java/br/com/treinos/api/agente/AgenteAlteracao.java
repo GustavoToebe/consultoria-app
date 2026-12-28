@@ -50,13 +50,6 @@ public class AgenteAlteracao {
     private String snapshotAntes;
     @Column(name = "versao_depois", nullable = false)
     private long versaoDepois;
-    // descricoes e campos: NOT NULL no banco desde a V175; nada mais as usa
-    @JdbcTypeCode(SqlTypes.JSON)
-    @Column(nullable = false, columnDefinition = "jsonb")
-    private String descricoes = "[]";
-    @JdbcTypeCode(SqlTypes.JSON)
-    @Column(nullable = false, columnDefinition = "jsonb")
-    private String campos = "[]";
     @Column(name = "desfeito_em")
     private Instant desfeitoEm;
     @Column(name = "criado_em", nullable = false, updatable = false)

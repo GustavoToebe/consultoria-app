@@ -23,8 +23,7 @@ import java.util.HexFormat;
  * e as confirmações por IP e profissional (5 em 24 h). O código de 6 dígitos do aluno por e-mail (OTP) conta por IP no pedido (20 na janela), por e-mail em 1 h (5
  * pedidos de conta que pode receber o código), por e-mail e IP em 24 h (10 códigos errados, que fecham o pedido e a verificação) e,
  * por IP em 24 h, as respostas de e-mail sem acesso (20, contra varredura de e-mails). A página pública da
- * anamnese por link conta por IP: consulta (300), envio (20) e fotos (120). A lista de espera da landing conta por IP (5 na janela de 600 s), por e-mail (3 em 24 h), os avisos de cadastro novo (30 em
- * 24 h, sem lançar), os e-mails de confirmação para quem entrou (40 em 24 h, sem lançar, teto à parte do aviso) e as falhas da verificação humana dela num balde à parte do app. A chave é um SHA-256 com o sal {@code plataforma.auth.login.sal}; cada ação tem prefixo
+ * anamnese por link conta por IP: consulta (300), envio (20) e fotos (120). A chave é um SHA-256 com o sal {@code plataforma.auth.login.sal}; cada ação tem prefixo
  * próprio, então uma não consome o limite da outra.
  */
 @Component
@@ -69,10 +68,6 @@ public class LimiteTentativas {
                      @Value("${treinos.limites.anamnese-publica-consulta-ip:300}") int anamneseConsultaIp,
                      @Value("${treinos.limites.anamnese-publica-envio-ip:20}") int anamneseEnvioIp,
                      @Value("${treinos.limites.anamnese-publica-foto-ip:120}") int anamneseFotoIp,
-                     @Value("${treinos.limites.lista-espera-ip:5}") int listaEsperaIp,
-                     @Value("${treinos.limites.lista-espera-email-dia:3}") int listaEsperaEmailDia,
-                     @Value("${treinos.limites.lista-espera-aviso-dia:30}") int listaEsperaAvisoDia,
-                     @Value("${treinos.limites.lista-espera-confirmacao-dia:40}") int listaEsperaConfirmacaoDia,
                      @Value("${treinos.limites.suporte-ip:20}") int suporteIp,
                      @Value("${treinos.limites.janela-segundos:600}") long janelaSegundos,
                      @Value("${plataforma.auth.login.sal:}") String sal,
@@ -81,14 +76,14 @@ public class LimiteTentativas {
         this.limites = new Limites(cadastroIp, conviteIp, refreshIp, verificacaoIp, logoIp, inscricaoIp, inscricaoConsultaIp,
                 conviteEquipeConsultaIp, cepIp, lojaIp, lojaFotoIp, marketplaceIp, contratoPublicoIp, contratoPaginaIp, contratoCpfIp, contratoCpfCodigo,
                 cadastroEmailHora, cadastroDiaTotal, cadastroConfirmarIp, otpIp, otpEmailHora, otpEmailErrosDia, otpSemAcessoIpDia,
-                anamneseConsultaIp, anamneseEnvioIp, anamneseFotoIp, listaEsperaIp, listaEsperaEmailDia, listaEsperaAvisoDia, listaEsperaConfirmacaoDia,
+                anamneseConsultaIp, anamneseEnvioIp, anamneseFotoIp,
                 conviteEquipeCodigoEmailHora, conviteEquipeCodigoErrosDia, suporteIp);
         if (cadastroIp < 1 || conviteIp < 1 || refreshIp < 1 || verificacaoIp < 1 || logoIp < 1 || inscricaoIp < 1
                 || inscricaoConsultaIp < 1 || conviteEquipeConsultaIp < 1 || cepIp < 1 || lojaIp < 1 || lojaFotoIp < 1 || marketplaceIp < 1
                 || contratoPublicoIp < 1 || contratoPaginaIp < 1 || contratoCpfIp < 1 || contratoCpfCodigo < 1
                 || cadastroEmailHora < 1 || cadastroDiaTotal < 1 || cadastroConfirmarIp < 1
                 || otpIp < 1 || otpEmailHora < 1 || otpEmailErrosDia < 1 || otpSemAcessoIpDia < 1 || anamneseConsultaIp < 1 || anamneseEnvioIp < 1
-                || anamneseFotoIp < 1 || listaEsperaIp < 1 || listaEsperaEmailDia < 1 || listaEsperaAvisoDia < 1 || listaEsperaConfirmacaoDia < 1
+                || anamneseFotoIp < 1
                 || conviteEquipeCodigoEmailHora < 1 || conviteEquipeCodigoErrosDia < 1 || suporteIp < 1
                 || leiturasPorHora < 1 || janelaSegundos < 1 || janelaSegundos > 86400) {
             throw new IllegalArgumentException("Limites de tentativas inválidos.");
@@ -121,42 +116,6 @@ public class LimiteTentativas {
     /** Confirmação do cadastro pelo link (chute de código): por IP, 429 com {@code Retry-After}. */
     public void confirmacaoDeCadastro(String ip) {
         porIp("cadastro-confirmar-ip", ip, limites.cadastroConfirmarIp());
-    }
-
-    /** Envio da lista de espera da landing (sem login): todo envio conta, válido ou não; 429 com {@code Retry-After}. */
-    public void listaDeEspera(String ip) {
-        porIp("lista-espera-ip", ip, limites.listaEsperaIp());
-    }
-
-    /**
-     * Lista de espera por e-mail ({@code emailNormalizado} só entra no hash com sal): 24 h de janela; chamado só depois do Turnstile,
-     * para três tokens falsos não travarem o e-mail de outra pessoa. Passou do limite, 429 com {@code Retry-After}.
-     */
-    public void listaDeEsperaPorEmail(String emailNormalizado) {
-        long agora = clock.millis();
-        var estado = contador.tentar(chave("lista-espera-email", emailNormalizado), agora, 86_400_000L);
-        if (estado.tentativas() > limites.listaEsperaEmailDia()) {
-            throw new MuitasRequisicoesException(segundosAte(estado.ateMs(), agora));
-        }
-    }
-
-    /**
-     * Teto total de avisos de cadastro novo da lista de espera em 24 h (protege a cota diária de e-mails, a mesma do "esqueci a
-     * senha" e da confirmação do cadastro): não lança; passou, o cadastro fica gravado e só o aviso não sai.
-     */
-    public boolean listaDeEsperaAvisoCabe() {
-        long agora = clock.millis();
-        return contador.tentar(chave("lista-espera-aviso-dia", "total"), agora, 86_400_000L).tentativas() <= limites.listaEsperaAvisoDia();
-    }
-
-    /**
-     * Teto total de e-mails de confirmação para quem entrou na lista de espera em 24 h, separado do aviso interno (a cota diária
-     * do provedor é a mesma do cadastro e do código de login): não lança; passou, o cadastro fica gravado e só o e-mail não sai.
-     */
-    public boolean listaDeEsperaConfirmacaoCabe() {
-        long agora = clock.millis();
-        return contador.tentar(chave("lista-espera-confirmacao-dia", "total"), agora, 86_400_000L).tentativas()
-                <= limites.listaEsperaConfirmacaoDia();
     }
 
     /** Troca do código de suporte da Central ({@code /auth/suporte/trocar}): por IP, 429 com {@code Retry-After}. */
@@ -585,19 +544,6 @@ public class LimiteTentativas {
         bloqueadoPorIp("verificacao-ip", ip, limites.verificacaoIp());
     }
 
-    /**
-     * Como {@link #verificacaoBloqueada}, num balde próprio para os sites que não são o app (a landing): num IP compartilhado
-     * (CGNAT), as falhas de um não bloqueiam o outro.
-     */
-    public void verificacaoDoSiteBloqueada(String ip) {
-        bloqueadoPorIp("verificacao-site-ip", ip, limites.verificacaoIp());
-    }
-
-    /** Conta uma falha da verificação humana da landing no balde dela; a que cruza o limite já recebe o 429. */
-    public void verificacaoDoSiteFalhou(String ip) {
-        porIp("verificacao-site-ip", ip, limites.verificacaoIp());
-    }
-
     // Reserva online (rotas públicas), por método para não crescer o construtor.
     private int reservaConsultaIp = 300;
     private int reservaPedidoIp = 20;
@@ -730,8 +676,7 @@ public class LimiteTentativas {
                            int inscricaoConsultaIp, int conviteEquipeConsultaIp, int cepIp, int lojaIp,
                            int lojaFotoIp, int marketplaceIp, int contratoPublicoIp, int contratoPaginaIp, int contratoCpfIp, int contratoCpfCodigo,
                            int cadastroEmailHora, int cadastroDiaTotal, int cadastroConfirmarIp, int otpIp, int otpEmailHora,
-                           int otpEmailErrosDia, int otpSemAcessoIpDia, int anamneseConsultaIp, int anamneseEnvioIp, int anamneseFotoIp, int listaEsperaIp,
-                           int listaEsperaEmailDia, int listaEsperaAvisoDia, int listaEsperaConfirmacaoDia,
+                           int otpEmailErrosDia, int otpSemAcessoIpDia, int anamneseConsultaIp, int anamneseEnvioIp, int anamneseFotoIp,
                            int conviteEquipeCodigoEmailHora, int conviteEquipeCodigoErrosDia, int suporteIp) {
     }
 }
