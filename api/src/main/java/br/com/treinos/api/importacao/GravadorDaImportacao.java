@@ -555,7 +555,7 @@ class GravadorDaImportacao {
                     fc = estimado.fatorCorrecao();
                     fcc = estimado.fatorCoccao();
                 }
-                var valores = Alimento.Valores.deAlimento(nome, quantidade, unidade, kcal, proteina, carboidrato, gordura, fibra, gramas, fonte, fc, fcc, grupo);
+                var valores = Alimento.Valores.deAlimento(nome, quantidade, unidade, kcal, proteina, carboidrato, gordura, fibra, gramas, fonte, fc, fcc, grupo, null);
                 if (novo) {
                     Alimento criado = new Alimento(valores, Exercicio.Origem.IMPORTACAO);
                     if (gravar) {

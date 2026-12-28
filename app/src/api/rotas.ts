@@ -2224,6 +2224,9 @@ export const fatoresDosAlimentos = (ids: string[]) =>
   );
 export const similaresDeAlimento = (nome: string, grupo = '') =>
   requisicao<Alimento[]>(`/alimentos/similares?nome=${seg(nome)}&grupo=${seg(grupo)}`);
+/** Os da TACO parecidos com o nome do "Criar alimento" (até 3), fora o que a biblioteca já tem. */
+export const similaresDaTaco = (nome: string, grupo = '') =>
+  requisicao<CatalogoAlimento[]>(`/catalogo/alimentos/similares?nome=${seg(nome)}&grupo=${seg(grupo)}`);
 export const criarAlimentoNaMontagem = (dados: AlimentoRequest, estadoPreparo?: Alimento["estadoPreparo"]) =>
   requisicao<Alimento>(`/alimentos?criadoNaMontagem=true${estadoPreparo ? `&estadoPreparo=${seg(estadoPreparo)}` : ""}`,
     { metodo: "POST", corpo: dados });

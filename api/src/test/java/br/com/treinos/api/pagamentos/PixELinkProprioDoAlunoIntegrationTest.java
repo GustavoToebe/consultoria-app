@@ -88,7 +88,7 @@ class PixELinkProprioDoAlunoIntegrationTest extends AbstractIntegrationTest {
         contratar(trimestral, api.post("/financeiro/planos", admin, Map.of("nome", "Plano " + UUID.randomUUID(),
                 "valorCentavos", 40_000, "periodicidade", "TRIMESTRAL"), 200));
         JsonNode doTrimestral = api.get("/aluno/financeiro", api.convidarEEntrar(admin, trimestral), 200).get("plano");
-        assertThat(doTrimestral.get("terminoVigencia").asString()).isEqualTo(hoje.plusMonths(3).toString());
+        assertThat(doTrimestral.get("terminoVigencia").asString()).isEqualTo(hoje.plusMonths(3).minusDays(1).toString());
         assertThat(doTrimestral.get("diasRestantesVigencia").asLong()).isPositive();
         assertThat(doTrimestral.get("alertaRenovacao").asString()).isEqualTo("EM_DIA");
 

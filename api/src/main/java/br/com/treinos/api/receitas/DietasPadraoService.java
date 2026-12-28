@@ -92,7 +92,7 @@ public class DietasPadraoService {
     private static Alimento copiar(CatalogoAlimento c) {
         Alimento a = new Alimento(Alimento.Valores.deAlimento(c.getNome(), c.getBaseQuantidade(), c.getBaseUnidade(),
                 c.getKcal(), c.getProteina(), c.getCarboidrato(), c.getGordura(), c.getFibra(), c.getGramasPorUnidade(),
-                c.getFonte(), c.getFatorCorrecao(), c.getFatorCoccao(), GrupoDoAlimento.doCatalogo(c.getGrupo())),
+                c.getFonte(), c.getFatorCorrecao(), c.getFatorCoccao(), GrupoDoAlimento.doCatalogo(c.getGrupo()), null),
                 Exercicio.Origem.CATALOGO);
         a.definirTracos(c.getTracos());
         // Como `BibliotecaService.copia`: a curadoria da V199 vai como está.

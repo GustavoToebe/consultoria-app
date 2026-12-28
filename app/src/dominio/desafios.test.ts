@@ -58,7 +58,7 @@ test('o pedido da marca leva os campos dela e só manda a carga que o critério 
 test('em validação é âmbar só para a equipe', () => {
   expect(seloDoDesafio('EM_VALIDACAO').tipo).toBe('neutro');
   expect(seloDoDesafio('EM_VALIDACAO', true).tipo).toBe('atencao');
-  expect(seloDoDesafio('EM_ANDAMENTO', true).tipo).toBe('sucesso');
+  expect(seloDoDesafio('EM_ANDAMENTO', true).tipo).toBe('informacao');
 });
 
 test('o resultado no placar: treinos, marca ou "—"', () => {

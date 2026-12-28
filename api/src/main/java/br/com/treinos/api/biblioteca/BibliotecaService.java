@@ -546,6 +546,22 @@ public class BibliotecaService {
                 "Alimento não encontrado.");
     }
 
+    /**
+     * Os da TACO parecidos com o nome do "Criar alimento" (28/12), pela mesma comparação de {@link #alimentosSimilares};
+     * o que a consultoria já tem pelo nome fica fora (a cópia esconde o original e já aparece nos parecidos dela).
+     */
+    @Transactional(readOnly = true)
+    public List<CatalogoAlimentoResponse> similaresDaTaco(String termo, String grupo) {
+        if (termo.length() < 2 || termo.length() > 160) return List.of();
+        Set<String> nomes = nomesDeAlimentosAtivos();
+        var taco = catalogoAlimentos.findAll().stream()
+                .filter(c -> c.getFonte() != null && c.getFonte().startsWith("TACO") && !nomeNaBiblioteca(nomes, c.getNome()))
+                .toList();
+        var ids = principais(taco, CatalogoAlimento::getId, c -> ConfiancaDaSugestao.alimento(termo, c.getNome()),
+                CatalogoAlimento::getGrupo, grupo);
+        return catalogoAlimentosPorIds(ids);
+    }
+
     @Transactional(readOnly = true)
     public CatalogoPagina<CatalogoAlimentoResponse> catalogoAlimentos(String busca, List<String> grupos, List<String> unidade,
                                                                        Boolean naBiblioteca, Integer limite) {
@@ -672,7 +688,7 @@ public class BibliotecaService {
         FatoresDoAlimento fatores = FatoresDoAlimento.doCatalogo(c);
         Alimento a = new Alimento(Alimento.Valores.deAlimento(c.getNome(), c.getBaseQuantidade(), c.getBaseUnidade(),
                 c.getKcal(), c.getProteina(), c.getCarboidrato(), c.getGordura(), c.getFibra(), c.getGramasPorUnidade(),
-                c.getFonte(), fatores.fatorCorrecao(), fatores.fatorCoccao(), fatores.grupo()),
+                c.getFonte(), fatores.fatorCorrecao(), fatores.fatorCoccao(), fatores.grupo(), null),
                 Exercicio.Origem.CATALOGO);
         a.definirTracos(c.getTracos());
         a.definirMedidasCaseiras(ajuste == null ? c.getMedidasCaseiras() : ajuste.getMedidasCaseiras());
@@ -754,7 +770,9 @@ public class BibliotecaService {
         exigirFatoresEGrupo(fatores.fatorCorrecao(), fatores.fatorCoccao(), grupo);
         return Alimento.Valores.deAlimento(r.nome().trim(), r.baseQuantidade(), r.baseUnidade(), kcal, r.proteina(),
                 r.carboidrato(), r.gordura(), r.fibra(), r.gramasPorUnidade(), Buscas.opcional(r.fonte()),
-                fatores.fatorCorrecao(), fatores.fatorCoccao(), grupo);
+                fatores.fatorCorrecao(), fatores.fatorCoccao(), grupo,
+                // Marca: ausente mantém a gravada; em branco apaga.
+                r.marca() == null && atual != null ? atual.getMarca() : Buscas.opcional(r.marca()));
     }
 
     /**

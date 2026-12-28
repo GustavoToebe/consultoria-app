@@ -66,6 +66,13 @@ public class CatalogoController {
         return biblioteca.catalogoAlimentos(busca, gruposDe(http), unidades, naBiblioteca, limite);
     }
 
+    /** Até 3 da TACO parecidos com o nome, para o "Criar alimento" da montagem. */
+    @PreAuthorize("hasAuthority('PERM_BIBLIOTECA_LER')")
+    @GetMapping("/alimentos/similares")
+    public List<CatalogoAlimentoResponse> alimentosSimilares(@RequestParam String nome, @RequestParam(required = false) String grupo) {
+        return biblioteca.similaresDaTaco(nome.strip(), grupo);
+    }
+
     /**
      * Itens do catálogo pelos ids ({@code ?ids=a,b,...}, até 100 distintos), para o editor da dieta mostrar o item que
      * aponta direto para a TACO (V161). Mesma autorização de {@code /alimentos/fatores}: o catálogo não é dado do aluno.

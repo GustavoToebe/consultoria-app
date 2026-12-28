@@ -511,7 +511,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 - **Pagamento de link antigo depois de trocar a InfiniteTag (22/12/2026): RESOLVIDO em 23/12** (branch `decisoes-cobranca-23-12`): cada link guarda a conta que o gerou (V234 `link_infinitepay`) e o aviso é conferido nela; o de interessado cai em "Para conferir" (`CobrancaPreAceiteIntegrationTest`, `InfinitePayWebhookIntegrationTest`). Link gerado antes da V234 segue como antes.
 - **Lista de espera sem uso (15/12/2026):** a landing não usa mais `POST /publico/lista-de-espera` (o formulário saiu com o cadastro aberto). A rota, a tabela e a limpeza diária continuam no ar. Decidir se apaga. Origem: abertura do cadastro. Responsável: Gustavo.
 - ~~**Termos no teste grátis (15/12/2026)**~~ Resolvido em 28/12: a confirmação do cadastro exige o aceite e `termosAceitosEm` é o instante dele.
-- **Marca e parecido da TACO no "Criar alimento" (18/12/2026):** a API ignora `marca` no alimento comum (`Alimento.Valores.deAlimento` não a recebe; só o suplemento a grava), por isso o campo "Marca" pedido não foi desenhado; e o "Já existe parecido" usa `/alimentos/similares`, que só busca a biblioteca da consultoria (um alimento só na TACO de leitura direta não aparece). Origem: [criar-alimento-18-12.md](criar-alimento-18-12.md). Responsável: executor da API, com o aval do Gustavo.
+- ~~Marca e parecido da TACO no "Criar alimento" (18/12/2026)~~ · feito em 28/12 (aprovado pelo Gustavo): a API grava a marca do alimento comum e `GET /catalogo/alimentos/similares` traz os parecidos da TACO.
 
 | Pendência | Quem | Origem |
 | --- | --- | --- |

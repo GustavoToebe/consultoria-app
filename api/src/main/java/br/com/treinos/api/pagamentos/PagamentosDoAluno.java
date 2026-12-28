@@ -110,7 +110,8 @@ public class PagamentosDoAluno {
         return contratacoes.findFirstByAlunoIdAndSituacao(alunoId, ContratacaoAluno.Situacao.ATIVA)
                 .map(c -> new ContratoDoAcesso(planos.findById(c.getPlanoComercialId()).map(PlanoComercial::getNome).orElse(null),
                         modalidadeLegivel(c.getModoCobranca(), c.getPeriodicidade()),
-                        VigenciaDoPlano.de(c, LocalDate.now(Fuso.BRASILIA)).termino(), c.recorrente()));
+                        // A renovação é o dia seguinte ao último dia da vigência.
+                        VigenciaDoPlano.de(c, LocalDate.now(Fuso.BRASILIA)).termino().plusDays(1), c.recorrente()));
     }
 
     /** O que um contrato digital copia da contratação (D10 de {@code contrato-digital}); dado financeiro, nunca em log. */
@@ -152,9 +153,7 @@ public class PagamentosDoAluno {
         String plano = planos.findById(c.getPlanoComercialId()).map(PlanoComercial::getNome).orElse(null);
         LocalDate fim = null;
         if (c.fechado() || !c.getPeriodicidade().recorrente()) {
-            LocalDate termino = VigenciaDoPlano.de(c, LocalDate.now(Fuso.BRASILIA)).termino();
-            // O término é exclusivo (o primeiro dia depois do ciclo): no texto vai o último dia.
-            fim = termino == null ? null : termino.minusDays(1);
+            fim = VigenciaDoPlano.de(c, LocalDate.now(Fuso.BRASILIA)).termino();
         }
         EntradaDoContrato entrada = null;
         List<ParcelaDoContrato> parcelas = List.of();
@@ -220,9 +219,7 @@ public class PagamentosDoAluno {
             if (c.recorrente()) {
                 return Optional.empty();
             }
-            LocalDate termino = VigenciaDoPlano.de(c, LocalDate.now(Fuso.BRASILIA)).termino();
-            // O término é exclusivo (o primeiro dia depois do ciclo): o fim do contrato é o dia anterior.
-            return termino == null ? Optional.empty() : Optional.of(termino.minusDays(1));
+            return Optional.ofNullable(VigenciaDoPlano.de(c, LocalDate.now(Fuso.BRASILIA)).termino());
         });
     }
 
@@ -272,12 +269,8 @@ public class PagamentosDoAluno {
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
         return contratacoes.ativasDoEscopo(ContratacaoAluno.Situacao.ATIVA, responsavelId).stream()
                 .filter(c -> c.fechado() || c.getPeriodicidade() != PeriodoDoPlano.MENSAL)
-                .map(c -> {
-                    // O término é exclusivo (o primeiro dia depois do ciclo).
-                    LocalDate termino = VigenciaDoPlano.de(c, hoje).termino();
-                    return termino == null ? null : new DataFinanceira(c.getAlunoId(), termino.minusDays(1), null);
-                })
-                .filter(d -> d != null && !d.data().isBefore(de) && !d.data().isAfter(ate))
+                .map(c -> new DataFinanceira(c.getAlunoId(), VigenciaDoPlano.de(c, hoje).termino(), null))
+                .filter(d -> d.data() != null && !d.data().isBefore(de) && !d.data().isAfter(ate))
                 .toList();
     }
 

@@ -197,7 +197,7 @@ class AlimentosDaImportacaoTest {
 
     private static Alimento alimento(String nome, String base, String kcal, Alimento.Tipo tipo) {
         Alimento a = new Alimento(Alimento.Valores.deAlimento(nome, new BigDecimal(base), "g", new BigDecimal(kcal),
-                null, null, null, null, null, null, null, null, null), Exercicio.Origem.MANUAL, tipo);
+                null, null, null, null, null, null, null, null, null, null), Exercicio.Origem.MANUAL, tipo);
         ReflectionTestUtils.setField(a, "id", UUID.randomUUID());
         return a;
     }
