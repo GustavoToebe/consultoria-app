@@ -47,6 +47,7 @@ async function abrirDieta(page: Page, largura: number, c: ConteudoDieta) {
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     'GET /alimentos': (pedido, route) => route.fulfill({ json: pedido.busca.get('tipo') === 'SUPLEMENTO' ? [] : [FEIJAO_DA_CASA, FRANGO] }),
     'GET /alimentos/similares': { corpo: [] },
+    'GET /catalogo/alimentos/similares': { corpo: [] },
     'GET /alimentos/fatores': { corpo: [] },
     'GET /catalogo/alimentos': { corpo: { itens: [FEIJAO_DA_TACO, SEM_KCAL_DA_TACO, DO_BATEL], total: 3 } },
     'GET /catalogo/alimentos/por-ids': { corpo: [FEIJAO_DA_TACO] },

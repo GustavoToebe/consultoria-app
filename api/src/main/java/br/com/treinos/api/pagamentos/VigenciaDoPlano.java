@@ -9,10 +9,10 @@ import java.time.temporal.ChronoUnit;
  *
  * <p>Base = a âncora da contratação quando ela é posterior ao início (retomada depois de pausa: o período até ela já está
  * pago, então ela própria é o fim do ciclo se ainda não chegou), senão o início (contratação futura: o ciclo é o primeiro,
- * até início + período). Em plano recorrente o {@code termino} é o fim do ciclo em curso, <b>exclusivo</b> (o primeiro dia do
- * ciclo seguinte; ver {@link CalendarioDeCobranca#fimDoCicloAtual}): sempre depois de hoje, então {@code diasRestantes} é
- * ≥ 1. Parcela única não tem período: o único ciclo dela é base + 1 mês e ele não se renova, então o término pode ficar
- * para trás (dias negativos).
+ * até início + período). O {@code termino} é o <b>último dia</b> de acesso do ciclo (28/12), então {@code diasRestantes} 0 =
+ * termina hoje. Em plano recorrente é a véspera do ciclo seguinte ({@link CalendarioDeCobranca#fimDoCicloAtual}, exclusivo):
+ * nunca antes de hoje. Parcela única não tem período: o único ciclo dela vai até a véspera de base + 1 mês e não se renova,
+ * então o término pode ficar para trás (dias negativos).
  *
  * <p>{@code alerta}: plano mensal não tem (nulo); os demais seguem {@code PROXIMO_VENCIMENTO} (até {@value #LIMIAR_EM_DIAS}
  * dias) e {@code EM_DIA}. Parcela única só alerta enquanto o fim do ciclo está dentro da janela (0 a 40 dias): passado o
@@ -43,7 +43,7 @@ record VigenciaDoPlano(LocalDate termino, Long diasRestantes, String alerta) {
      * e, como a parcela única, entra em "Encerraram sem renovar" por 30 dias.
      */
     private static VigenciaDoPlano doContrato(ContratacaoAluno c, LocalDate hoje) {
-        LocalDate termino = c.getInicio().plusMonths(Math.max(1, c.getPeriodicidade().meses()));
+        LocalDate termino = c.getInicio().plusMonths(Math.max(1, c.getPeriodicidade().meses())).minusDays(1);
         long dias = ChronoUnit.DAYS.between(hoje, termino);
         return new VigenciaDoPlano(termino, dias, c.getPeriodicidade() == PeriodoDoPlano.MENSAL || dias < 0 ? null : alerta(dias));
     }
@@ -53,9 +53,10 @@ record VigenciaDoPlano(LocalDate termino, Long diasRestantes, String alerta) {
         if (base == null) {
             return new VigenciaDoPlano(null, null, "EM_DIA");
         }
-        LocalDate termino = periodicidade != null && periodicidade.recorrente()
+        LocalDate seguinte = periodicidade != null && periodicidade.recorrente()
                 ? CalendarioDeCobranca.fimDoCicloAtual(base, periodicidade, referencia)
                 : base.plusMonths(1);
+        LocalDate termino = seguinte.minusDays(1);
         long dias = ChronoUnit.DAYS.between(hoje, termino);
         // Só a parcela única chega aqui com dias negativos (o ciclo dela não se renova): sem alerta, como o mensal.
         return new VigenciaDoPlano(termino, dias, periodicidade == PeriodoDoPlano.MENSAL || dias < 0 ? null : alerta(dias));

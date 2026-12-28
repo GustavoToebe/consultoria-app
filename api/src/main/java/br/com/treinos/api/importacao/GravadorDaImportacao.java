@@ -555,7 +555,8 @@ class GravadorDaImportacao {
                     fc = estimado.fatorCorrecao();
                     fcc = estimado.fatorCoccao();
                 }
-                var valores = Alimento.Valores.deAlimento(nome, quantidade, unidade, kcal, proteina, carboidrato, gordura, fibra, gramas, fonte, fc, fcc, grupo);
+                var valores = Alimento.Valores.deAlimento(nome, quantidade, unidade, kcal, proteina, carboidrato, gordura, fibra, gramas, fonte, fc, fcc, grupo,
+                        atual == null ? null : atual.getMarca()); // a planilha não tem coluna de marca: atualizar mantém
                 if (novo) {
                     Alimento criado = new Alimento(valores, Exercicio.Origem.IMPORTACAO);
                     if (gravar) {

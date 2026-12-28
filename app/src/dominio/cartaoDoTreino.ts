@@ -77,8 +77,7 @@ export const ROTULO_DO_FUNDO: Record<FundoDoCartao, string> = {
  * "Com foto" só existe se há foto e fica por último: a do treino é privada no Salvar treino ("só você e seu treinador
  * veem"), então o cartão nunca abre nela; ela só entra se o aluno for até ela ou escolher uma foto na tela.
  */
-export const fundosDisponiveis = (comFoto: boolean, comTransparente = false): FundoDoCartao[] =>
-  ['marca', 'escuro', 'claro', ...(comTransparente ? (['transparente'] as const) : []), ...(comFoto ? (['foto'] as const) : [])];
+export const fundosDisponiveis = (comFoto: boolean): FundoDoCartao[] => ['marca', 'escuro', 'claro', 'transparente', ...(comFoto ? (['foto'] as const) : [])];
 
 /**
  * O fundo na tela: o que o aluno escolheu (pelo id, para a foto que chega depois não trocar a escolha) ou, sem escolha
@@ -260,6 +259,8 @@ export const PRIVACIDADE_DO_CARTAO = [
   'O cartão não mostra peso, medidas nem dieta.',
   'Sua foto fica só neste aparelho até você compartilhar.',
 ] as const;
+
+export const NOTA_DO_TRANSPARENTE = 'Fundo transparente: baixe a imagem e ponha por cima da sua foto.';
 
 export function numerosDoCartao(p: { duracaoSegundos: number | null; volume: Volume | null; series: number; unidade: UnidadeDeCarga }): NumeroDoCartao[] {
   const numeros: NumeroDoCartao[] = [];

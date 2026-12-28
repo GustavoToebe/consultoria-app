@@ -236,6 +236,7 @@ for (const [largura, tema] of [[390, 'ESCURO'], [1280, 'CLARO']] as const) {
       await folha(page).getByRole('button', { name: 'Inativar alunos (3)' }).click();
       const painel = page.getByRole('alertdialog', { name: 'Inativar os alunos selecionados?' });
       await expect(painel).toBeVisible();
+      await expect(painel.getByText(/parcelas de cobrança avulsa que vencem de hoje em diante serão canceladas/)).toBeVisible();
       expect(postsEm(pedidos, '/alunos/lote/desativar')).toHaveLength(0);
       await painel.getByRole('button', { name: 'Inativar', exact: true }).click();
       await expect(folha(page).getByText('2 alunos inativados')).toBeVisible();

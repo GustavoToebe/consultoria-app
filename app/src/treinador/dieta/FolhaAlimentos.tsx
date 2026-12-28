@@ -14,7 +14,7 @@ import {
   bloqueioDoCandidato, calcularTroca, manterAoAbrir, textoDaTroca, type Manter,
 } from '../../dominio/trocaPorEquivalencia';
 import {
-  alimentoDaTaco, BUSCA_MINIMA_DA_TACO, chaveDoItemDaTaco, CITACAO_DA_TACO, NOTA_DO_CARBOIDRATO_DA_TACO, SELO_DA_TACO, sodioNaTela, tacoDaBusca,
+  alimentoDaTaco, BUSCA_MINIMA_DA_TACO, chaveDoItemDaTaco, CITACAO_DA_TACO, ehDaTaco, NOTA_DO_CARBOIDRATO_DA_TACO, SELO_DA_TACO, sodioNaTela, tacoDaBusca,
   temTracoNaLinhaComSodio,
 } from '../../dominio/taco';
 import {
@@ -195,11 +195,11 @@ export function FolhaAlimentos({
         );
         if (previa) {
           return <CartaoDoCandidato nome={a.nome} icone={substitutoDe ? <ComCaixa marcado={marcado} desabilitado={!!motivo}>{icone}</ComCaixa> : icone} troca={previa} ativa={ativa}
-            selos={[origemDoAlimento(a), ...(a.criadoNaMontagem ? ['Criado na montagem'] : []), ...(motivo && motivo !== 'limite' ? [TEXTO_DO_IMPEDIMENTO[motivo]] : [])]} />;
+            selos={[origemDoAlimento(a), ...(a.marca ? [a.marca] : []), ...(a.criadoNaMontagem ? ['Criado na montagem'] : []), ...(motivo && motivo !== 'limite' ? [TEXTO_DO_IMPEDIMENTO[motivo]] : [])]} />;
         }
         return (
           <LinhaDaLista titulo={a.nome} marcado={ativa} valores={<ValoresNaEscolha alimento={a} />}
-            selos={[{ texto: origemDoAlimento(a), tipo: 'neutro' }, ...(a.criadoNaMontagem ? [{ texto: 'Criado na montagem', tipo: 'neutro' as const }] : [])]}
+            selos={[{ texto: origemDoAlimento(a), tipo: 'neutro' }, ...(a.marca ? [{ texto: a.marca, tipo: 'neutro' as const }] : []), ...(a.criadoNaMontagem ? [{ texto: 'Criado na montagem', tipo: 'neutro' as const }] : [])]}
             inicio={icone} />
         );
       }}
@@ -256,8 +256,8 @@ export function FolhaAlimentos({
         </>
       ) : undefined}
       sobreposta={criar !== null ? (
-        <FolhaCriarAlimento inicial={criar} mostrarEstado={pode('BIBLIOTECA_ALTERAR')} gruposDaConsultoria={alimentos.map((a) => a.grupo)}
-          elegivel={(a) => (!substitutoDe || alimentos.some((e) => e.id === a.id)) && !troca(a)?.bloqueio && !contaDoSubstituto(a)?.bloqueio}
+        <FolhaCriarAlimento inicial={criar} semTaco={soDaBiblioteca} mostrarEstado={pode('BIBLIOTECA_ALTERAR')} gruposDaConsultoria={alimentos.map((a) => a.grupo)}
+          elegivel={(a) => (!substitutoDe || ehDaTaco(a) || alimentos.some((e) => e.id === a.id)) && !troca(a)?.bloqueio && !contaDoSubstituto(a)?.bloqueio}
           impedimentoDeUso={doItem ? (valores) => bloqueioDoCandidato(valores, manter) : undefined}
           aoUsar={substitutoDe ? (a) => adicionar([a]) : escolher} aoFechar={() => setCriar(null)} />
       ) : null}

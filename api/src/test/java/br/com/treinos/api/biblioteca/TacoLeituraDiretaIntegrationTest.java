@@ -85,6 +85,24 @@ class TacoLeituraDiretaIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void criarAlimentoMostraOParecidoDaTacoEGuardaAMarca() throws Exception {
+        var api = new ApiDeTeste(mvc, json);
+        JsonNode treinador = api.novoTreinador();
+        String nome = jdbc.queryForObject("select nome from catalogo_alimento where id = ?::uuid", String.class, taco(517));
+        String rota = "/catalogo/alimentos/similares?nome=" + nome; // o MockMvc codifica
+        assertThat(api.get(rota, treinador, 200).valueStream().map(a -> a.path("id").asString())).contains(taco(517));
+
+        java.util.Map<String, Object> novo = json.convertValue(alimento("Iogurte fictício", null), java.util.LinkedHashMap.class);
+        novo.put("marca", "Marca Fictícia");
+        String id = api.post("/alimentos", treinador, novo, 200).path("id").asString();
+        assertThat(jdbc.queryForObject("select marca from alimento where id = ?::uuid", String.class, id)).isEqualTo("Marca Fictícia");
+        novo.remove("marca");
+        assertThat(api.put("/alimentos/" + id, treinador, novo, 200).path("marca").asString()).as("ausente mantém").isEqualTo("Marca Fictícia");
+        novo.put("marca", " ");
+        assertThat(api.put("/alimentos/" + id, treinador, novo, 200).path("marca").isNull()).as("em branco apaga").isTrue();
+    }
+
+    @Test
     void medidasDaTacoSaoAjustadasPorConsultoriaSemMudarAFonte() throws Exception {
         var api = new ApiDeTeste(mvc, json);
         JsonNode dono = api.novoTreinador();

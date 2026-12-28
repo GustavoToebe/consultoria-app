@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { AlunoDetalhe, ConsultoriaResponse, EuResponse, MetaDoPeso, RegistroPeso } from '../src/api/tipos';
 import { AREIA, CLARO, ESCURO, type Cores } from '../src/tema/tokens';
 import { ALUNO, json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
-import { sessaoDeAluno } from './aluno';
+import { MEUS_DADOS_VAZIOS, sessaoDeAluno } from './aluno';
 
 /**
  * Cor da variação do peso pela meta que o treinador decide (plano cor-da-variacao-do-peso): campo em Configurações › Padrões do acompanhamento (na Marca até 27/11) e na ficha,
@@ -149,6 +149,23 @@ for (const tema of Object.keys(TEMAS) as NomeDoTema[]) {
         // No gráfico também: sem meta, balão e ponto neutros (nada de verde ou vermelho inventado).
         const balao = await balaoNoPonto(page, '26/10: 80,5 kg', '▼ −0,7 kg', largura < 1280);
         expect(balao).toEqual({ cor: rgb(cores.texto), fundo: rgb(cores.superficie), miolo: rgb(cores.texto) });
+        expect(errosDaPagina).toEqual([]);
+      });
+
+      test('Histórico do aluno sem nenhum peso: a meta em kg aparece', async ({ page }) => {
+        await preparar(page, largura, tema, ALUNO.id);
+        const base = await sessaoDeAluno(page);
+        const { errosDaPagina, naoTratadas } = await simularApi(page, {
+          ...base,
+          'GET /aluno/pesos': { corpo: [] },
+          'GET /aluno/meus-dados': { corpo: { ...MEUS_DADOS_VAZIOS, metaDoPesoKg: 70 } },
+          'GET /aluno/fotos/linha-do-tempo': { corpo: [] },
+          'GET /aluno/avaliacoes-fisicas': { corpo: [] },
+          'GET /aluno/atualizacoes': { corpo: [] },
+        });
+        await page.goto('/aluno/historico?aba=corpo');
+        await expect(page.getByText('Meta: 70,0 kg · faltam —')).toBeVisible();
+        expect(naoTratadas).toEqual([]);
         expect(errosDaPagina).toEqual([]);
       });
 

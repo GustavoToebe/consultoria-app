@@ -111,6 +111,26 @@ class CicloMenstrualIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void ligarEDesligarFicamGravadosMasForaDaAuditoriaDaEquipe() throws Exception {
+        definirSexo("FEMININO");
+        api.post("/aluno/ciclo/ativar", alunoLogin, Map.of("consentimentoVersao", 1), 200);
+        definirSexo("OUTRO"); // desliga
+        definirSexo("FEMININO");
+        api.post("/aluno/ciclo/ativar", alunoLogin, Map.of("consentimentoVersao", 1), 200);
+        api.delete("/aluno/ciclo", alunoLogin, 204); // apaga tudo, o que também desliga
+        assertThat(banco.queryForList("select acao from auditoria where entidade_id = ?::uuid and acao like 'CICLO_%'",
+                String.class, aluno)).containsExactlyInAnyOrder("CICLO_ACOMPANHAMENTO_ATIVADO",
+                "CICLO_ACOMPANHAMENTO_DESATIVADO", "CICLO_ACOMPANHAMENTO_ATIVADO", "CICLO_REGISTROS_APAGADOS");
+
+        JsonNode tudo = api.get("/auditoria", treinador, 200);
+        assertThat(tudo.path("total").asInt()).isPositive().isEqualTo(tudo.path("itens").size());
+        assertThat(tudo.toString()).doesNotContain("CICLO_");
+        assertThat(api.get("/auditoria?acao=CICLO_ACOMPANHAMENTO_ATIVADO&acao=CICLO_ACOMPANHAMENTO_DESATIVADO", treinador, 200)
+                .path("total").asInt()).isZero();
+        assertThat(api.get("/auditoria?busca=acompanhamento do ciclo", treinador, 200).path("total").asInt()).isZero();
+    }
+
+    @Test
     void configuracaoDaDuracaoAusenteMantemNuloTiraENumeroAltera() throws Exception {
         definirSexo("FEMININO");
         api.post("/aluno/ciclo/ativar", alunoLogin, Map.of("consentimentoVersao", 1, "duracaoHabitual", 28), 200);

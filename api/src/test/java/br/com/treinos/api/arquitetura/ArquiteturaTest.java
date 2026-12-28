@@ -54,8 +54,8 @@ class ArquiteturaTest {
      * {@code EscolhaDeContaRepositorio} (V146, escolha da conta depois da senha ou do código quando o e-mail tem conta em mais de uma
      * consultoria: tabela global, sem tenant, porque o login começa antes de saber a consultoria; guarda só o hash do token, o usuário
      * e a versão das credenciais; não lê tabela de consultoria);
-     * {@code ListaDeEsperaRepositorio} (V138, lista de espera da landing: tabela global, sem tenant, porque quem está nela ainda não é
-     * cliente; grava ou atualiza pelo e-mail normalizado e apaga os parados há 12 meses; não lê dado de consultoria nenhuma);
+     * {@code ListaDeEsperaRepositorio} (V138, antiga lista de espera da landing: tabela global, sem tenant; só apaga os parados há 12
+     * meses; não lê dado de consultoria nenhuma);
      * {@code ExecucaoUpsert} (registro idempotente do aluno, {@code ON CONFLICT ... WHERE} mais novo);
      * {@code TreinoAoVivoUpsert} (V300, último sinal de treino do aluno: um upsert, um update condicional, o apagar de quando o
      * aluno desliga e a leitura da escolha dele com {@code for share}, com consultoria e aluno explícitos, vindos da sessão);
@@ -226,8 +226,6 @@ class ArquiteturaTest {
             // Página pública do contrato do responsável (V109): código no corpo, nunca no caminho; marca e título só com o link, texto e PDF só
             // com o CPF do responsável conferido; limite por IP e por código nos erros de CPF (LimiteTentativas); 503 com a chave desligada.
             "ContratoPublicoController",
-            // Lista de espera da landing (V138): sem login nem cookie, CORS só do www, Turnstile do www, limite por IP e por e-mail.
-            "ListaDeEsperaController",
             // CEP do passo Endereço do cadastro de treinador (15/12): sem login, CEP no corpo, limite por IP, 404 com o cadastro fechado.
             "CepDoCadastroController",
             // Reserva online (V350/V351): sem login; código do link no caminho, credencial no corpo, limite por IP e por e-mail.

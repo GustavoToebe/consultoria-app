@@ -105,8 +105,8 @@ class AgenteAutonomiaIntegrationTest extends AbstractIntegrationTest {
     private String alteracaoAntiga(String mensagemId, String tipo, String aluno, String plano, String tituloAntes,
                                    String rascunhoAntes, long versaoDepois) {
         return jdbc.queryForObject("insert into agente_alteracao (id, consultoria_id, mensagem_id, tipo, plano_id, aluno_id,"
-                        + " titulo_antes, snapshot_antes, versao_depois, descricoes, campos) select gen_random_uuid(), consultoria_id, id,"
-                        + " ?, ?::uuid, ?::uuid, ?, ?::jsonb, ?, '[\"Mudança fictícia\"]'::jsonb, '[\"titulo\"]'::jsonb"
+                        + " titulo_antes, snapshot_antes, versao_depois) select gen_random_uuid(), consultoria_id, id,"
+                        + " ?, ?::uuid, ?::uuid, ?, ?::jsonb, ?"
                         + " from agente_mensagem where id = ?::uuid returning id::text",
                 String.class, tipo, plano, aluno, tituloAntes, rascunhoAntes, versaoDepois, mensagemId);
     }

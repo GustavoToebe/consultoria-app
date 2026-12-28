@@ -120,6 +120,12 @@ também para o antigo. Com o módulo ausente, a função não aparece.
 Testes além dos unitários: trajeto real com tela apagada, modo avião, app encerrado no meio, permissão negada, bateria, corte do
 percurso conferido no que chega ao servidor.
 
+## Respostas do dono (28/12/2026)
+
+GPS primeiro; o Health Connect vem depois, e antes dos passos dele falta confirmar se a decisão de 23/12 caiu. Só o traçado, sem mapa
+de fundo (D2). O treinador vê o percurso só se o aluno compartilhar (D5). Esconder 200 m no começo e no fim (D3). Preparar para a
+Play Store. Implementar exige APK novo: **perguntar antes de começar**.
+
 ## Perguntas para o dono
 1. A decisão de 23/12 contra Health Connect caiu? Sugestão: decidir antes de qualquer passo; o GPS sozinho já entrega valor.
 2. Mapa de fundo ou só o traçado? Sugestão: só o traçado.

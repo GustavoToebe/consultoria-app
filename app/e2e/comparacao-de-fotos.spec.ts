@@ -846,6 +846,34 @@ const capturar = async (page: Page, nome: string) => {
   if (PASTA_DAS_CAPTURAS) await page.screenshot({ path: `${PASTA_DAS_CAPTURAS}/${nome}.png` });
 };
 
+for (const [largura, altura, tema] of [[390, 844, 'claro'], [1280, 900, 'escuro']] as const) {
+  test(`Stories sem moldura: o fundo é a primeira foto desfocada, girada com ela; no Feed fica liso (${largura}px)`, async ({ page }) => {
+    const { errosDaPagina } = await abrirComparacao(page, { largura, altura, preferencias: TEMAS[tema], foto: bonecos });
+    const dialogo = await abrirCriar(page);
+    await abrirAba(dialogo, 'Modelo');
+    await dialogo.getByRole('radio', { name: 'Nenhuma' }).click();
+    await dialogo.getByRole('radio', { name: 'Stories', exact: true }).click();
+    const fundo = dialogo.getByTestId('fundo-desfocado');
+    await expect(fundo.locator('img')).toHaveCSS('filter', /^blur\(/);
+    const [doFundo, daPrevia] = [await caixa(fundo), await caixa(dialogo.getByLabel('Prévia da imagem'))];
+    for (const lado of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(doFundo[lado] - daPrevia[lado])).toBeLessThanOrEqual(1);
+    await capturar(page, `desfoque-${largura}-stories`);
+    // Girar a primeira foto gira o fundo junto.
+    await dialogo.getByRole('application').first().click();
+    await dialogo.getByRole('button', { name: /^Girar.*direita/ }).click();
+    await expect.poll(() => fundo.locator('img').evaluate((e) => {
+      for (let no: Element | null = e; no; no = no.parentElement) if (getComputedStyle(no).transform !== 'none') return true;
+      return false;
+    })).toBe(true);
+    await capturar(page, `desfoque-${largura}-girado`);
+    await abrirAba(dialogo, 'Modelo');
+    await dialogo.getByRole('radio', { name: 'Feed', exact: true }).click();
+    await expect(fundo).toHaveCount(0);
+    await capturar(page, `desfoque-${largura}-feed`);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
 for (const [largura, altura] of [[360, 740], [390, 844], [1280, 900], [1920, 1080]] as const) {
   for (const tema of ['claro', 'escuro'] as const) {
     test(`alinha os corpos com toques e mexe nas duas juntas em ${largura}px, tema ${tema}`, async ({ page }) => {

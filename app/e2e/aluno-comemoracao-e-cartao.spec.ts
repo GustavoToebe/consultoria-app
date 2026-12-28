@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
@@ -130,6 +130,33 @@ async function capturar(page: Page, nome: string) {
   await page.screenshot({ path: path.join(pasta, `mandou-bem-${nome}.png`) });
 }
 
+/** O PNG baixado sobre branco, preto e uma foto clara de faixas, lado a lado: o que a pessoa vê ao pôr por cima. */
+async function capturarPng(page: Page, id: string) {
+  const pasta = process.env.E2E_CAPTURAS;
+  if (!pasta) return;
+  const baixando = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Baixar imagem' }).click();
+  const png = readFileSync((await (await baixando).path())!).toString('base64');
+  const junto = await page.evaluate(async (b64) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${b64}`;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = 1620;
+    c.height = 960;
+    const x = c.getContext('2d')!;
+    ['#FFFFFF', '#000000', ''].forEach((fundo, i) => {
+      for (let y = 0; y < 960; y += 96) {
+        x.fillStyle = fundo || `hsl(${y / 3}, 70%, 75%)`;
+        x.fillRect(i * 540, y, 540, 96);
+      }
+      x.drawImage(img, i * 540, 0, 540, 960);
+    });
+    return c.toDataURL('image/png').split(',')[1]!;
+  }, png);
+  writeFileSync(path.join(pasta, `png-transparente-${id}.png`), Buffer.from(junto, 'base64'));
+}
+
 /** Baixa o PNG e devolve largura, altura e a cor de um ponto (lida num canvas da página). */
 async function baixar(page: Page, x: number, y: number) {
   const baixando = page.waitForEvent('download');
@@ -171,8 +198,8 @@ for (const largura of [390, 1280]) {
       // Sem foto, o cartão abre na cor da marca, Stories; com o "Overtraining" (padrão) e a contagem acessível.
       await expect(cartao(page)).toHaveAttribute('aria-label',
         'Cartão do treino, layout Clássico, fundo Cor da marca, Stories 9:16: 5º treino, Segunda · Posterior de coxa · 19/10. Duração 52 minutos, volume 2.930 kg, 6 séries. Equipe Teste.');
-      await expect(page.getByRole('tab')).toHaveCount(3);
-      await expect(page.getByRole('tab', { name: 'Fundo 1 de 3: Cor da marca' })).toHaveAttribute('aria-selected', 'true');
+      await expect(page.getByRole('tab')).toHaveCount(4);
+      await expect(page.getByRole('tab', { name: 'Fundo 1 de 4: Cor da marca' })).toHaveAttribute('aria-selected', 'true');
       await expect(cartao(page).getByText('Overtraining', { exact: true })).toHaveCount(1);
       // O interruptor do volume saiu (D10); a privacidade virou a lista com ícones (21/12), um item por ideia.
       await expect(page.getByRole('switch', { name: 'Mostrar o volume no cartão' })).toHaveCount(0);
@@ -193,9 +220,9 @@ for (const largura of [390, 1280]) {
       await expect(cartao(page)).toHaveAttribute('aria-label', /fundo Escuro, Stories 9:16/);
       await page.getByRole('button', { name: 'Fundo anterior' }).click();
       await page.getByRole('button', { name: 'Fundo anterior' }).click();
-      await expect(cartao(page)).toHaveAttribute('aria-label', /fundo Claro/);
-      await page.getByRole('tab', { name: 'Fundo 2 de 3: Escuro' }).click();
-      await expect(page.getByRole('tab', { name: 'Fundo 2 de 3: Escuro' })).toHaveAttribute('aria-selected', 'true');
+      await expect(cartao(page)).toHaveAttribute('aria-label', /fundo Transparente/);
+      await page.getByRole('tab', { name: 'Fundo 2 de 4: Escuro' }).click();
+      await expect(page.getByRole('tab', { name: 'Fundo 2 de 4: Escuro' })).toHaveAttribute('aria-selected', 'true');
 
       // Deslizar para a esquerda vai ao próximo (Escuro → Claro).
       const area = (await caixaParada(page.getByTestId('area-de-deslizar')))!;
@@ -236,12 +263,37 @@ for (const largura of [390, 1280]) {
   }
 }
 
+for (const largura of [390, 1280]) {
+  test(`fundo transparente nos quatro layouts: PNG sem fundo, quadriculado só na tela e publicar desligado (${largura} px)`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: largura, height: 900 });
+    const api = await abrir(page, { diasAntes: ['2026-10-17', '2026-10-15', '2026-10-07'] });
+    const publicar = page.getByRole('button', { name: 'Publicar na comunidade' });
+    await expect(publicar).toBeEnabled();
+    await page.getByRole('tab', { name: 'Fundo 4 de 4: Transparente' }).click();
+    await expect(cartao(page)).toHaveAttribute('aria-label', /fundo Transparente, Stories 9:16/);
+    // A publicação vira JPEG, sem transparência: o botão fica apagado e diz por quê.
+    await expect(publicar).toBeDisabled();
+    await expect(page.getByText('A comunidade não aceita fundo transparente: escolha outro fundo.', { exact: true })).toBeVisible();
+    await expect(page.getByRole('listitem').filter({ hasText: 'Fundo transparente: baixe a imagem' })).toHaveCount(1);
+    for (const [nome, id] of LAYOUTS) {
+      await layout(page, nome);
+      await cartao(page).evaluate((e) => e.scrollIntoView({ block: 'center' }));
+      await capturar(page, `transparente-${largura}-${id}`);
+      const png = await baixar(page, 10, 10);
+      expect([png.largura, png.altura, png.pixel[3]], nome).toEqual([1080, 1920, 0]);
+      if (largura === 390) await capturarPng(page, id);
+    }
+    expect(api.errosDaPagina).toEqual([]);
+  });
+}
+
 test('com foto: o cartão não abre na foto (privada); escolhida, ela vai para dentro do PNG baixado', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   const api = await abrir(page, { comFoto: true });
-  await expect(page.getByRole('tab')).toHaveCount(4);
+  await expect(page.getByRole('tab')).toHaveCount(5);
   await expect(cartao(page)).toHaveAttribute('aria-label', /fundo Cor da marca, Stories 9:16/);
-  await page.getByRole('tab', { name: 'Fundo 4 de 4: Com foto' }).click();
+  await page.getByRole('tab', { name: 'Fundo 5 de 5: Com foto' }).click();
   await expect(cartao(page)).toHaveAttribute('aria-label', /fundo Com foto, Stories 9:16/);
   await page.getByRole('button', { name: 'Copiar texto' }).scrollIntoViewIfNeeded();
   await capturar(page, 'comemoracao-com-foto-390');
@@ -261,7 +313,7 @@ for (const largura of [390, 1280]) {
     const api = await abrir(page, { tema: 'ESCURO' });
     const enviados: string[] = [];
     page.on('request', (r) => { if (r.method() !== 'GET' && r.url().includes('/api/')) enviados.push(`${r.method()} ${r.url()}`); });
-    await expect(page.getByRole('tab')).toHaveCount(3);
+    await expect(page.getByRole('tab')).toHaveCount(4);
     await layout(page, 'Lista do treino');
     // No computador não há câmera para abrir: só "Usar minha foto".
     await expect(page.getByRole('button', { name: 'Tirar foto para o cartão' })).toHaveCount(0);
@@ -277,7 +329,7 @@ for (const largura of [390, 1280]) {
     await escolher('Usar minha foto');
     // Vai direto ao cartão com a foto, no layout escolhido.
     await expect(cartao(page)).toHaveAttribute('aria-label', /layout Lista do treino, fundo Com foto, Stories 9:16.*Exercícios: Mesa flexora: 3 WS; Cadeira flexora: 3 WS\./);
-    await expect(page.getByRole('tab')).toHaveCount(4);
+    await expect(page.getByRole('tab')).toHaveCount(5);
     await cartao(page).evaluate((e) => e.scrollIntoView({ block: 'center' }));
     await capturar(page, `minha-foto-cartao-${largura}`);
     const verde = (p: number[]) => p[1]! > 120 && p[1]! > p[0]! + 80 && p[1]! > p[2]! + 80;
@@ -310,7 +362,7 @@ for (const largura of [390, 1280]) {
     await page.getByRole('radio', { name: 'Stories 9:16' }).click();
     await expect.poll(async () => verde((await baixar(page, 540, 800)).pixel)).toBe(true);
     await page.getByRole('button', { name: 'Remover foto' }).click();
-    await expect(page.getByRole('tab')).toHaveCount(3);
+    await expect(page.getByRole('tab')).toHaveCount(4);
     await expect(cartao(page)).toHaveAttribute('aria-label', /fundo Cor da marca/);
     await expect(usar).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -416,7 +468,7 @@ test('a imagem baixada é igual à prévia nos quatro layouts e nos dois formato
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 390, height: 844 });
   const api = await abrir(page, { comFoto: true, listrada: true, diasAntes: ['2026-10-17', '2026-10-15', '2026-10-07'] });
-  await expect(page.getByRole('tab')).toHaveCount(4);
+  await expect(page.getByRole('tab')).toHaveCount(5);
   for (const fundo of ['Escuro', 'Com foto']) {
     await page.getByRole('tab', { name: new RegExp(`: ${fundo}$`) }).click();
     for (const formato of ['Stories 9:16', 'Feed 4:5']) {
@@ -440,7 +492,7 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.setViewportSize({ width: 390, height: 844 });
     const api = await abrir(page, { tema, comFoto: true, listrada: true, compartilha: true });
-    await expect(page.getByRole('tab')).toHaveCount(4);
+    await expect(page.getByRole('tab')).toHaveCount(5);
     // As abas aparecem com a tela ainda se medindo (prévia e "Layout"): um toque no meio do rearranjo se perde.
     const comFoto = page.getByRole('tab', { name: /: Com foto$/ });
     await expect(async () => {

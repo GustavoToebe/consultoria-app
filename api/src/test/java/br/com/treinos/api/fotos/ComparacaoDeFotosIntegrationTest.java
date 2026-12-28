@@ -333,6 +333,11 @@ class ComparacaoDeFotosIntegrationTest extends AbstractIntegrationTest {
         assertThat(cor(inteira, 287, 700)).isEqualTo("preto"); // o fundo #111111
         assertThat(cor(inteira, 163, 877)).isEqualTo("azul");
         assertThat(cor(inteira, 410, 877)).isEqualTo("vermelho");
+        // Sem moldura, no Stories: acima das fotos coladas, a primeira foto desfocada e escurecida (nem lisa, nem na cor cheia).
+        BufferedImage colada = ImageIO.read(new ByteArrayInputStream(postarCorpo(corpo(
+                List.<Map<String, Object>>of(Map.of("fotoIds", List.of(quadros, azul))), "STORIES", List.of()), 200).getResponse().getContentAsByteArray()));
+        Color acima = new Color(colada.getRGB(268, 100));
+        assertThat(Math.max(acima.getRed(), Math.max(acima.getGreen(), acima.getBlue()))).isBetween(40, 125);
 
         List<Map<String, Object>> deFora = List.of(Map.of("fotoIds", List.of(quadros, azul), "fotoInteira", UUID.randomUUID()));
         assertThat(campoRecusado(postarComAjustes(deFora, "STORIES", List.of(), 422))).isEqualTo("imagens[0].fotoInteira");

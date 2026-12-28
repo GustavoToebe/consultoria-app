@@ -11,7 +11,7 @@ import java.util.List;
  */
 public record Arte(int largura, int altura, String fundo, List<Elemento> elementos) {
 
-    public sealed interface Elemento permits Forma, Foto, Logo, Texto {
+    public sealed interface Elemento permits Forma, Foto, Desfoque, Logo, Texto {
         Retangulo lugar();
     }
 
@@ -21,6 +21,10 @@ public record Arte(int largura, int altura, String fundo, List<Elemento> element
 
     /** A foto {@code indice} da lista que o renderizador recebe, cobrindo o lugar com o enquadramento dela. */
     public record Foto(Retangulo lugar, int raio, int indice) implements Elemento {
+    }
+
+    /** A foto {@code indice} inteira (já girada, sem zoom nem centro) cobrindo o lugar, desfocada e escurecida: é fundo. */
+    public record Desfoque(Retangulo lugar, int indice) implements Elemento {
     }
 
     public enum Alinhamento { ESQUERDA, DIREITA }

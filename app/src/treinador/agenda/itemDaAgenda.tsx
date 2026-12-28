@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import {
-  Ban, Cake, CalendarClock, CalendarDays, CircleAlert, CircleCheck, ClipboardCheck, FileText, Flag, Inbox, type LucideIcon, TriangleAlert, UserCheck, UserRound, UsersRound, UserX, Wallet,
+  Ban, Cake, CalendarClock, CalendarDays, CircleAlert, CircleCheck, Info, ClipboardCheck, FileText, Flag, Inbox, type LucideIcon, TriangleAlert, UserCheck, UserRound, UsersRound, UserX, Wallet,
 } from 'lucide-react-native';
 import { createElement, type ReactNode, useState } from 'react';
 import { type GestureResponderEvent, Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
@@ -131,7 +131,7 @@ const ICONE_DA_SITUACAO: Record<SituacaoCompromisso, LucideIcon> = {
   AGENDADO: CalendarClock, REALIZADO: CircleCheck, FALTOU: UserX, CANCELADO: Ban,
 };
 /** Ícone pelo tom, para o selo da atualização (o mesmo da lista de alunos). */
-const ICONE_DO_TOM: Record<TipoSelo, LucideIcon> = { sucesso: CircleCheck, atencao: TriangleAlert, perigo: CircleAlert, neutro: CalendarClock };
+const ICONE_DO_TOM: Record<TipoSelo, LucideIcon> = { sucesso: CircleCheck, atencao: TriangleAlert, perigo: CircleAlert, informacao: Info, neutro: CalendarClock };
 
 /** Selo de um participante: a situação dele, com o ícone. */
 export function seloDoParticipante(situacao: SituacaoCompromisso): SeloDaAgenda {

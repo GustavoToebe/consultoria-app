@@ -48,6 +48,7 @@ async function abrir(page: Page, largura = 1280, altura = 1000) {
     'GET /alimentos': (pedido, route) => json(route, pedido.busca.get('tipo') === 'SUPLEMENTO' ? [] : BIBLIOTECA),
     'GET /alimentos/fatores': { corpo: [] },
     'GET /alimentos/similares': { corpo: [] },
+    'GET /catalogo/alimentos/similares': { corpo: [] },
     'GET /catalogo/alimentos': { corpo: { itens: [], total: 0 } },
     'GET /catalogo/alimentos/grupos': { corpo: [] },
     'GET /consultoria': { corpo: { marca: MARCA, versao: 1, diasAtualizacaoPadrao: null } },

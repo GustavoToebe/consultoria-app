@@ -2751,6 +2751,16 @@ describe.each(implementacoes)('cardio na fila de envio – %s', (_nome, criarApa
     expect(await repo.pendentesCardios()).toHaveLength(1);
   });
 
+  it('série ainda na fila depois do envio: o cardio espera o próximo ciclo', async () => {
+    const repo = aparelho('u1');
+    await repo.registrar(serie('s1'));
+    await repo.registrarCardio(cardio());
+    const enviados: RegistroCardio[] = [];
+    await new Sincronizador(repo, async () => ({ resultados: [] }), aceitaTudoMobilidade, undefined, undefined, undefined, undefined, undefined, undefined, undefined, responde('ACEITO', enviados)).sincronizar();
+    expect(enviados).toEqual([]);
+    expect(await repo.pendentesCardios()).toHaveLength(1);
+  });
+
   it('salvar marca o ✓ na data da sessão, uma vez; avulso e removido não marcam', async () => {
     const repo = aparelho('u1');
     const dados = doPlano('c1', { data: '2026-10-06' });
@@ -2759,7 +2769,17 @@ describe.each(implementacoes)('cardio na fila de envio – %s', (_nome, criarApa
     await repo.registrar(marca!);
     expect(serieDoCardio(dados, await repo.listar())).toBeNull();
     expect(serieDoCardio(cardio(), [])).toBeNull();
-    expect(serieDoCardio({ ...dados, removido: true }, [])).toBeNull();
+    // Excluir desmarca a série marcada sem perder campo. A que não está carregada não vira registro inventado (o servidor
+    // desmarca); a já desmarcada, não muda.
+    const excluir = { ...dados, removido: true };
+    const comDados = (await repo.listar()).map((r) => ({ ...r, observacao: 'leve', carga: 5, repeticoes: 3 }));
+    expect(serieDoCardio(excluir, comDados)).toMatchObject({ serieUid: 'c1', concluida: false, observacao: 'leve', carga: 5, repeticoes: 3 });
+    expect(serieDoCardio(excluir, [])).toBeNull();
+    await repo.registrar(serieDoCardio(excluir, await repo.listar())!);
+    expect(serieDoCardio(excluir, await repo.listar())).toBeNull();
+    expect(serieDoCardio({ ...cardio(), removido: true }, [])).toBeNull();
+    // Desmarcou, trocou o exercício do dia e registrou: o ✓ vai com o exercício do cardio, não com o antigo.
+    expect(serieDoCardio({ ...dados, exercicioId: 'x2' }, await repo.listar())).toMatchObject({ concluida: true, exercicioId: 'x2' });
   });
 
   it('o do aparelho ganha do servidor e o removido esconde a cópia do servidor', async () => {

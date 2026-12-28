@@ -582,6 +582,16 @@ class ImportacaoIntegrationTest extends AbstractIntegrationTest {
         assertThat(api.get("/alimentos", treinador, 200).valueStream()
                 .filter(a -> "Aveia fictícia".equals(a.path("nome").asString()))
                 .map(a -> a.path("grupo").asString())).containsExactly("Cereais e derivados");
+        // Atualizar pela planilha (sem coluna de marca) não apaga a marca preenchida na tela.
+        api.post("/alimentos", treinador, Map.of("nome", "Granola fictícia", "baseQuantidade", 100, "baseUnidade", "g", "kcal", 400,
+                "proteina", 10, "carboidrato", 60, "gordura", 12, "marca", "Marca Fictícia"), 200);
+        String granola = "nome;quantidade;unidade;kcal;proteina;carboidrato;gordura\n" + "Granola fictícia;100;g;410;11;61;12\n";
+        String configGr = config("nome", "ATUALIZAR", Map.of("nome", 0, "quantidade", 1, "unidade", 2, "kcal", 3, "proteina", 4,
+                "carboidrato", 5, "gordura", 6));
+        confirmar("alimentos", "gr.csv", granola.getBytes(StandardCharsets.UTF_8), configGr, hash("alimentos", "gr.csv", granola, configGr));
+        assertThat(api.get("/alimentos", treinador, 200).valueStream()
+                .filter(a -> "Granola fictícia".equals(a.path("nome").asString()))
+                .map(a -> a.path("marca").asString() + " " + a.path("kcal").asInt())).containsExactly("Marca Fictícia 410");
 
         String suplementos = "nome;marca\nWhey fictício;Marca Fictícia\n";
         String configSu = config("nome_marca", "IGNORAR", Map.of("nome", 0, "marca", 1));

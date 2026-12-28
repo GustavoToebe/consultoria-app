@@ -421,6 +421,7 @@ final class ArteDoPost {
         return switch (elemento) {
             case Arte.Forma f -> new Arte.Forma(novo, f.cor(), f.raio());
             case Arte.Foto f -> new Arte.Foto(novo, f.raio(), f.indice());
+            case Arte.Desfoque d -> new Arte.Desfoque(novo, d.indice());
             case Arte.Logo logo -> new Arte.Logo(novo, logo.alinhar());
             case Arte.Texto t -> new Arte.Texto(novo, t.texto(), t.fonte(), t.cor(), t.maximo(), t.minimo(), t.linhas(), t.alinhar(),
                     t.entrelinha());

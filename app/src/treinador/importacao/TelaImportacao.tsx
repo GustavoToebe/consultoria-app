@@ -15,6 +15,7 @@ import {
 import { DESTINOS, destinosPermitidos, faltandoColuna, mapaDasSugestoes, podeCampoSensivel, type Destino, type DestinoDaImportacao } from '../../dominio/mapeamentoDaImportacao';
 import { avisoDosLembretes, CAMINHO_DAS_COBRANCAS, COMO_O_ALUNO_E_RECONHECIDO, contagensDaPrevia, textoDaPreviaDeCobrancas, textoDoResultadoDeCobrancas, type PreviaDeCobrancas } from '../../dominio/importacaoDeCobrancas';
 import { paraSetParams } from '../../dominio/filtrosComuns';
+import { AVISO_DE_INATIVAR_NA_IMPORTACAO, importacaoPodeInativar, TEXTO_GENERICO_DO_INATIVAR } from '../../dominio/saidaDoPlano';
 import {
   ARQUIVOS, CHAVES_DO_ENDERECO, chipsDosFiltros, lerDoEndereco, paraEndereco, pedidoDaApi, SEM_FILTROS, semOFiltro, SITUACOES,
   type ChaveDoFiltro, type FiltrosDaImportacao, type ParametrosDoEndereco, type SituacaoDaImportacao,
@@ -41,6 +42,7 @@ import { Esqueleto } from '../../ui/Esqueleto';
 import { Alerta, MensagemErro, Vazio } from '../../ui/Estados';
 import { Folha } from '../../ui/Folha';
 import { useGuardaDeSaida, useSairSemPerguntar, useSaidaGuardada } from '../../ui/GuardaDeSaida';
+import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { EntradaDaImportacao } from './EntradaDaImportacao';
 import { FolhaNovaImportacao } from './FolhaNovaImportacao';
 import { ImportacoesAssistidasEmAberto } from './ImportacoesAssistidasEmAberto';
@@ -519,8 +521,11 @@ export function AssistenteDaImportacao() {
     });
   };
 
+  // Importação que pode inativar quem já é aluno: o mesmo aviso de consequência da ficha, antes de gravar.
+  const [avisandoInativar, setAvisandoInativar] = useState(false);
   const confirmar = () => {
     if (!destino || !arquivo || !previa) return;
+    setAvisandoInativar(false);
     setOcupado(true);
     setErro(null);
     formulario(arquivo, configuracao()).then((dados) => confirmarImportacao(destino.id, dados, previa.hash)).then((r) => {
@@ -580,7 +585,8 @@ export function AssistenteDaImportacao() {
         <Botao rotulo={etapa === 3 ? 'Validar' : 'Continuar'} carregando={ocupado && etapa === 2} desabilitado={motivo !== null} motivo={motivo ?? undefined} aoTocar={avancar} />
       ) : (
         <Botao rotulo="Confirmar importação" carregando={ocupado} desabilitado={!previa || !resumo || resumo.corretas === 0}
-          motivo={previa ? 'Nenhuma linha correta para importar.' : ocupado ? 'Aguarde a validação.' : 'A validação não terminou. Tente de novo.'} aoTocar={confirmar} />
+          motivo={previa ? 'Nenhuma linha correta para importar.' : ocupado ? 'Aguarde a validação.' : 'A validação não terminou. Tente de novo.'}
+          aoTocar={destino && previa && importacaoPodeInativar(destino.id, existentes, mapa.situacao, previa.atualizados) ? () => setAvisandoInativar(true) : confirmar} />
       )}
     </>
   );
@@ -722,6 +728,10 @@ export function AssistenteDaImportacao() {
           </>
         ) : null}
       </View>
+      <PainelConfirmacao visivel={avisandoInativar} titulo="Confirmar a importação?" mensagem={AVISO_DE_INATIVAR_NA_IMPORTACAO}
+        rotuloConfirmar="Confirmar importação" perigo aoCancelar={() => setAvisandoInativar(false)} aoConfirmar={confirmar}>
+        <Texto variante="suave">{TEXTO_GENERICO_DO_INATIVAR}</Texto>
+      </PainelConfirmacao>
     </TelaDoEditor>
   );
 }

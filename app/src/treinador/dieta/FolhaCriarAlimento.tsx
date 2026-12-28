@@ -2,13 +2,14 @@ import { BookOpen, Pencil, Plus } from 'lucide-react-native';
 import { Children, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { criarAlimentoNaMontagem, gruposDoCatalogo, similaresDeAlimento } from '../../api/rotas';
+import { criarAlimentoNaMontagem, gruposDoCatalogo, similaresDaTaco, similaresDeAlimento } from '../../api/rotas';
 import type { Alimento, AlimentoRequest, ItemDieta } from '../../api/tipos';
 import { fatorDaBase, kcalDivergeDosMacros, kcalDoFormulario, motivoParaSalvar, NOME_DA_MEDIDA_MAXIMO, valoresDoAlimento, type BaseDosValores, type CamposDoAlimento } from '../../dominio/criarAlimento';
 import { origemDoAlimento } from '../../dominio/escolhaDoAlimento';
 import { numeroDaTela, numeroParaTela } from '../../dominio/formatos';
 import { grupoDoTexto, gruposDoCampo } from '../../dominio/gruposDaLista';
 import { kcalDosMacros } from '../../dominio/kcalDosMacros';
+import { alimentoDaTaco, chaveDoItemDaTaco, ehDaTaco } from '../../dominio/taco';
 import type { ValoresDaTroca } from '../../dominio/trocaPorEquivalencia';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco, LARGURA_FOLHA_LARGA, LARGURA_MENU_LATERAL } from '../../tema/tokens';
@@ -31,17 +32,19 @@ const BASES: { valor: BaseDosValores; rotulo: string }[] = [
 const ESTADOS = [{ valor: '', rotulo: 'Não informado' }, { valor: 'CRU', rotulo: 'Cru' }, { valor: 'COZIDO', rotulo: 'Cozido' }] as const;
 // O rótulo à vista é curto ("g" fica dentro do campo); o nome lido pelo leitor de tela leva a unidade.
 const MACROS = [['proteina', 'Proteína', 'Proteína (g)'], ['carboidrato', 'Carboidrato', 'Carboidrato (g)'], ['gordura', 'Gordura', 'Gordura (g)']] as const;
-type CampoDeTexto = 'nome' | 'porcao' | 'pesoDaUnidade' | 'kcal' | 'proteina' | 'carboidrato' | 'gordura' | 'fibra' | 'medidaNome' | 'medidaGramas';
+type CampoDeTexto = 'nome' | 'marca' | 'porcao' | 'pesoDaUnidade' | 'kcal' | 'proteina' | 'carboidrato' | 'gordura' | 'fibra' | 'medidaNome' | 'medidaGramas';
 
 /**
  * "Criar alimento" da montagem da dieta (`docs/planos/criar-alimento-18-12.md`): explicação no topo, nome com o parecido
- * da biblioteca ("Usar este"), base dos valores (100 g, porção da embalagem convertida para 100 g, unidade com o peso),
+ * da biblioteca e o da TACO ("Usar este"), marca opcional, base dos valores (100 g, porção da embalagem convertida para 100 g, unidade com o peso),
  * calorias em destaque com "Calcular pelos macros", P · C · G em colunas, fibra, grupo da lista de compras, estado e
  * medida caseira; rodapé fixo com Cancelar e o Salvar, que diz o que falta. Com `itemManual`, a base é a do item.
  */
-export function FolhaCriarAlimento({ inicial, aoUsar, aoFechar, elegivel = () => true, impedimentoDeUso, itemManual, mostrarEstado = true, gruposDaConsultoria = [] }: {
+export function FolhaCriarAlimento({ inicial, aoUsar, aoFechar, elegivel = () => true, impedimentoDeUso, itemManual, mostrarEstado = true, gruposDaConsultoria = [], semTaco = false }: {
   inicial: string; aoUsar: (a: Alimento) => void; aoFechar: () => void; elegivel?: (a: Alimento) => boolean; itemManual?: ItemDieta; mostrarEstado?: boolean;
   impedimentoDeUso?: (valores: ValoresDaTroca) => string | null;
+  /** Quem abre precisa de um alimento da biblioteca: sem o parecido da TACO. */
+  semTaco?: boolean;
   /** Grupos já usados na biblioteca, para as opções do Grupo. */
   gruposDaConsultoria?: readonly (string | null)[];
 }) {
@@ -53,7 +56,7 @@ export function FolhaCriarAlimento({ inicial, aoUsar, aoFechar, elegivel = () =>
   const [estado, setEstado] = useState<'' | 'CRU' | 'COZIDO'>('');
   const [grupo, setGrupo] = useState(itemManual?.grupo ?? '');
   const [textos, setTextos] = useState<Record<CampoDeTexto, string>>(() => ({
-    nome: inicial, porcao: '', pesoDaUnidade: '', medidaNome: '', medidaGramas: '',
+    nome: inicial, marca: '', porcao: '', pesoDaUnidade: '', medidaNome: '', medidaGramas: '',
     ...Object.fromEntries((['kcal', 'proteina', 'carboidrato', 'gordura', 'fibra'] as const).map((c) => {
       const v = itemManual?.[c];
       return [c, v == null ? '' : numeroParaTela(v, 2)];
@@ -82,7 +85,18 @@ export function FolhaCriarAlimento({ inicial, aoUsar, aoFechar, elegivel = () =>
   const grupoDaBusca = useAtrasado(grupo.trim());
   const consulta = pode('BIBLIOTECA_LER') && busca.length >= 2 ? `similares-na-montagem-alimento-${busca}\u0000${grupoDaBusca}` : null;
   const similares = useCarregar(consulta, async () => (await similaresDeAlimento(busca, grupoDaBusca)).filter(elegivel));
-  const parecidos = consulta && busca === termo && grupoDaBusca === grupo.trim() && !similares.dadosDeOutraChave ? (similares.dados ?? []).slice(0, 3) : [];
+  const consultaDaTaco = consulta && !semTaco ? `taco-similares-${busca}\u0000${grupoDaBusca}` : null;
+  const daTaco = useCarregar(consultaDaTaco, async () => (await similaresDaTaco(busca, grupoDaBusca)).map(alimentoDaTaco).filter(elegivel));
+  const emDia = busca === termo && grupoDaBusca === grupo.trim();
+  const parecidos = !consulta || !emDia ? [] : [
+    ...(similares.dadosDeOutraChave ? [] : (similares.dados ?? []).slice(0, 3)),
+    ...(!consultaDaTaco || daTaco.dadosDeOutraChave ? [] : (daTaco.dados ?? []).slice(0, 3)),
+  ];
+  const usarParecido = (a: Alimento) => {
+    // O item da TACO vai ao cache da sessão, como na seção da TACO: o editor o acha para recalcular.
+    if (ehDaTaco(a)) gravarNaSessao(chaveDoItemDaTaco(a.id), a);
+    aoUsar(a);
+  };
   // Grupos do catálogo como no Editar alimento (a rota pede `BIBLIOTECA_LER`); sem eles, só os da consultoria e o digitado.
   const doCatalogo = useCarregar(pode('BIBLIOTECA_LER') ? 'grupos-catalogo-alimentos' : null, () => gruposDoCatalogo('alimentos'));
   const grupos = gruposDoCampo(gruposDaConsultoria, doCatalogo.dados ?? [], grupo);
@@ -114,7 +128,7 @@ export function FolhaCriarAlimento({ inicial, aoUsar, aoFechar, elegivel = () =>
             emEnvio.current = true;
             setErro(null);
             setOcupado(true);
-            void salvar({ ...valores, nome: termo, grupo: grupo.trim() || null, fonte: null, fatorCorrecao: null, fatorCoccao: null })
+            void salvar({ ...valores, nome: termo, marca: textos.marca.trim() || null, grupo: grupo.trim() || null, fonte: null, fatorCorrecao: null, fatorCoccao: null })
               .catch(setErro).finally(() => { emEnvio.current = false; setOcupado(false); });
           }} />
       </>}>
@@ -131,12 +145,13 @@ export function FolhaCriarAlimento({ inicial, aoUsar, aoFechar, elegivel = () =>
             <Alerta tom="atencao">
               {parecidos.map((a) => (
                 <View key={a.id} style={estilos.parecido}>
-                  <Texto style={estilos.flexivel}>Já existe parecido: {a.nome} ({origemDoAlimento(a)})</Texto>
-                  <Botao tipo="secundario" rotulo="Usar este" rotuloAcessivel={`Usar este: ${a.nome}`} desabilitado={ocupado} aoTocar={() => aoUsar(a)} />
+                  <Texto style={estilos.flexivel}>Já existe parecido: {a.nome} ({[origemDoAlimento(a), a.marca].filter(Boolean).join(' · ')})</Texto>
+                  <Botao tipo="secundario" rotulo="Usar este" rotuloAcessivel={`Usar este: ${a.nome}`} desabilitado={ocupado} aoTocar={() => usarParecido(a)} />
                 </View>
               ))}
             </Alerta>
           ) : null}
+          {biblioteca ? <Campo rotulo="Marca (opcional)" valor={textos.marca} aoMudar={mudar('marca')} maxLength={80} /> : null}
         </View>
 
         <View style={estilos.grupo}>

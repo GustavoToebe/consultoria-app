@@ -366,6 +366,8 @@ export function arteDaComparacao(formato: FormatoDaArte, quantidade: number, o: 
   if (!o.moldura) {
     const lugares = coladas(quantidade, altura);
     const elementos = [...elementosDasFotos(lugares, 0), ...etiquetas(lugares, o.antes, { fundo: PRETO, texto: BRANCO })];
+    // No Stories sobra em cima e embaixo: em vez do fundo liso, a primeira foto desfocada.
+    if (formato === 'STORIES') elementos.unshift({ tipo: 'desfoque', lugar: { x: 0, y: 0, largura: LARGURA_DA_ARTE, altura }, indice: 0 });
     if (temLogo) elementos.push({ tipo: 'logo', lugar: logoSobreAsFotos(lugares) });
     return { largura: LARGURA_DA_ARTE, altura, fundo: QUASE_PRETO, elementos };
   }

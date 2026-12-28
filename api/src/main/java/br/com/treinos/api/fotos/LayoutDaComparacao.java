@@ -12,7 +12,7 @@ import java.util.List;
 /**
  * Onde cada foto, o título, as etiquetas e a marca entram na imagem de comparação. Função pura: não lê arquivo nem desenha.
  * De 1 a 4 fotos ficam numa fileira só, todas do mesmo tamanho. Sem moldura, elas saem coladas e enchem o quadro, com a logo por
- * cima; com moldura, têm a proporção de {@link #proporcao} e ficam centradas dentro da margem, com o título em cima e a marca
+ * cima (no Stories, o que sobra leva a primeira foto desfocada); com moldura, têm a proporção de {@link #proporcao} e ficam centradas dentro da margem, com o título em cima e a marca
  * embaixo. Espelhada em {@code app/src/dominio/comparacaoDeFotos.ts};
  * {@code paridade-arte/arte-casos.json} trava os dois.
  */
@@ -88,6 +88,10 @@ public final class LayoutDaComparacao {
         List<Arte.Elemento> elementos = new ArrayList<>();
         if (o.moldura() == null) {
             List<Retangulo> lugares = coladas(quantidade, formato.altura());
+            // No Stories sobra em cima e embaixo: em vez do fundo liso, a primeira foto desfocada.
+            if (formato == FormatoDaArte.STORIES) {
+                elementos.add(new Arte.Desfoque(new Retangulo(0, 0, LARGURA, formato.altura()), 0));
+            }
             fotos(elementos, lugares, 0);
             etiquetas(elementos, lugares, o, PRETO, BRANCO);
             if (o.temLogo()) {

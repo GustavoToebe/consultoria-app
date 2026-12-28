@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import type { Configuracao, ExercicioPlano, RecordesDoPacote } from '../api/tipos';
 import { diaDaSemana } from './agenda';
-import { cortar, fundosDisponiveis, subtituloDoCartao, type ExercicioDaLista, type FundoDoCartao, type NumeroDoCartao } from './cartaoDoTreino';
+import { cortar, subtituloDoCartao, type ExercicioDaLista, type NumeroDoCartao } from './cartaoDoTreino';
 import type { CorDoTipoDeSerie } from './coresDeSerie';
 import { dataCurta, numeroParaTela, somarDias } from './formatos';
 import { nomesCurtosDosTipos } from './inspetorDoTreino';
@@ -41,10 +41,6 @@ export function motivoSemLayoutDeCardio(layout: LayoutDoCardio, tem: { cardio: o
   if (layout === 'cardio') return tem.cardio ? null : 'Precisa de um cardio registrado';
   return tem.hoje.length ? null : 'Precisa de um treino ou cardio feito';
 }
-
-/** O fundo transparente existe só nos layouts do cardio (D13). */
-export const fundosDoLayout = (layout: LayoutDaImagem, comFoto: boolean): FundoDoCartao[] =>
-  fundosDisponiveis(comFoto, LAYOUTS_DO_CARDIO.some((l) => l.id === layout));
 
 const chaveDoLayout =(usuarioId: string) => `treinos:${usuarioId}:layout-do-cartao`;
 

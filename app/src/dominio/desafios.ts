@@ -18,11 +18,11 @@ export const CRITERIO_DO_DESAFIO = '1 ponto por treino concluído no período, a
 export const AVISO_AO_PARTICIPAR =
   'Os outros participantes veem o seu nome, do jeito que aparece na Comunidade, e quantos treinos você concluiu no campeonato. Nada de carga, peso ou outros dados.';
 
-type Tom = 'neutro' | 'sucesso' | 'atencao';
+type Tom = 'neutro' | 'atencao' | 'informacao';
 const SELOS: Record<SituacaoDoDesafio, { texto: string; tipo: Tom }> = {
   RASCUNHO: { texto: 'Rascunho', tipo: 'neutro' },
   AGENDADO: { texto: 'Agendado', tipo: 'neutro' },
-  EM_ANDAMENTO: { texto: 'Em andamento', tipo: 'sucesso' },
+  EM_ANDAMENTO: { texto: 'Em andamento', tipo: 'informacao' },
   EM_VALIDACAO: { texto: 'Em validação', tipo: 'neutro' },
   PROVISORIO: { texto: 'Resultado provisório', tipo: 'atencao' },
   ENCERRADO: { texto: 'Encerrado', tipo: 'neutro' },

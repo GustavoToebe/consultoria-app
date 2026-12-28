@@ -43,6 +43,8 @@ class LayoutDaComparacaoTest {
     private static void confereColadas(FormatoDaArte formato, int quantidade, Retangulo ultima, Retangulo logo) {
         Arte arte = LayoutDaComparacao.arte(formato, quantidade, opcoes(null, true, 100, 0.75));
         assertThat(arte.fundo()).isEqualTo("#111111");
+        // Só no Stories: a primeira foto desfocada atrás de tudo, sem entrar na conta dos quadros.
+        assertThat(arte.elementos().getFirst() instanceof Arte.Desfoque).isEqualTo(formato == FormatoDaArte.STORIES);
         assertThat(arte.lugaresDasFotos().getFirst()).isEqualTo(new Retangulo(0, ultima.y(), ultima.largura(), ultima.altura()));
         assertThat(arte.lugaresDasFotos().getLast()).isEqualTo(ultima);
         assertThat(arte.elementos()).filteredOn(Arte.Logo.class::isInstance).map(e -> ((Arte.Logo) e).lugar()).containsExactly(logo);

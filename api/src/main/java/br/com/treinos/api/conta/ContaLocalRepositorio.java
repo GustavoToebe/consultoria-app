@@ -172,8 +172,8 @@ public class ContaLocalRepositorio {
 
     /**
      * Teste grátis encerrado, em SQL (o mesmo do {@code AcessoPorDireitos.testeEncerrado}), sobre a coluna qualificada com o id da
-     * consultoria. Cala as cobranças automáticas aos alunos dela (lembretes por e-mail e WhatsApp, aviso e pausa por atraso); o
-     * resto segue. Mais estreita que {@link #suspensaSql}: consultoria em atraso com a plataforma continua cobrando.
+     * consultoria. Cala as cobranças automáticas dela (geração das cobranças, lembretes por e-mail e WhatsApp, pausa por atraso e
+     * o aviso de atraso à equipe); o resto segue. Mais estreita que {@link #suspensaSql}: consultoria em atraso com a plataforma continua cobrando.
      */
     public static String testeEncerradoSql(String colunaDaConsultoria) {
         return "exists (select 1 from direitos_locais d where d.consultoria_id = " + colunaDaConsultoria

@@ -125,6 +125,24 @@ class CardioRegistroIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void removerODoPlanoTiraSoOCheckDaSerieSemPerderOResto() throws Exception {
+        Instant quando = Instant.now().minusSeconds(600);
+        Map<String, Object> serie = new LinkedHashMap<>(doPlano(UUID.randomUUID(), serie1, quando));
+        serie.put("concluida", true);
+        serie.put("observacao", "Observação fictícia");
+        api.post("/aluno/execucoes/lote", aluno, Map.of("registros", List.of(serie)), 200);
+        enviar(doPlano(UUID.randomUUID(), serie1, quando.plusSeconds(10)));
+
+        Map<String, Object> tira = doPlano(UUID.randomUUID(), serie1, quando.plusSeconds(60));
+        tira.put("removido", true);
+        assertThat(situacoes(enviar(tira))).containsExactly("ACEITO");
+
+        Map<String, Object> gravada = jdbc.queryForMap("select concluida, observacao from execucao_serie where aluno_id = ?", alunoId);
+        assertThat(gravada.get("concluida")).isEqualTo(false);
+        assertThat(gravada.get("observacao")).isEqualTo("Observação fictícia");
+    }
+
+    @Test
     void removerSoMarcaEOReenvioAntigoNaoRessuscita() throws Exception {
         Instant quando = Instant.now().minusSeconds(600);
         UUID id = UUID.randomUUID();

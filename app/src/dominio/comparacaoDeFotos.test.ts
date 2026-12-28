@@ -1,5 +1,6 @@
 import type { FotoDaLinha } from '../api/tipos';
 import { alternarComLimite } from './selecaoMultipla';
+import { lugaresDasFotos } from './arte';
 import {
   MAXIMO_DATAS,
   arteDaComparacao,
@@ -155,6 +156,9 @@ describe('criar imagem', () => {
     expect(quadrado.find((e) => e.tipo === 'forma')?.lugar).toMatchObject({ x: 20, y: 20 });
     expect(quadrado.find((e) => e.tipo === 'logo')?.lugar).toEqual({ x: 410, y: 450, largura: 260, altura: 180 });
     // No Stories a foto não vira uma tira de 540×1920; com três fotos, a logo sai do corpo da foto do meio.
+    // Só no Stories: a primeira foto desfocada atrás de tudo, sem entrar na conta dos quadros.
+    expect(arte('STORIES')[0]).toEqual({ tipo: 'desfoque', lugar: { x: 0, y: 0, largura: 1080, altura: 1920 }, indice: 0 });
+    expect(quadrado.some((e) => e.tipo === 'desfoque')).toBe(false);
     expect(arte('STORIES').find((e) => e.tipo === 'foto')?.lugar).toEqual({ x: 0, y: 285, largura: 540, altura: 1350 });
     expect(arte('QUADRADO', 3).find((e) => e.tipo === 'logo')?.lugar).toMatchObject({ y: 770 });
   });
