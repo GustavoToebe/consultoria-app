@@ -38,7 +38,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "O aluno abre Cardio no Início ou no Treino, vê o que você pediu para hoje e conta o tempo em tela cheia, com meta e com cada fase do intervalado. Ao salvar, o bloco do treino fica feito e ele vê a semana e o recorde.",
     "corpo": "",
-    "prs": []
+    "prs": [
+      579
+    ]
   },
   {
     "id": "nov-2026-12-campeonatos",
