@@ -163,6 +163,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 | Frente | Arquivo | Onde | Situação | Atualizado |
 | --- | --- | --- | --- | --- |
+| [Pendências antigas: defeitos, telas e melhorias](pendencias-antigas-27-12.md) | Ondas T1 a T7 | `defeitos-antigos` | Em andamento | 27/12/2026 |
 | Decisões de 23/12: consultoria suspensa sem inscrição, `/consultorias` com `noindex`, baixar e excluir foto de evolução, Comparar de 3 e 4 datas, vão do "Trazer pronto" e texto das fotos antigas | [decisoes-publico-23-12.md](decisoes-publico-23-12.md) | branch `decisoes-publico-23-12` | Em andamento | 23/12/2026 |
 | Seletor de mês com grade, atalhos e período, borda sempre inteira, e a barra de rolagem fina em todo o app (pedido do Gustavo, 22/12) | [seletor-de-mes-22-12.md](seletor-de-mes-22-12.md) | branch `seletor-de-mes-22-12` | Em andamento | 22/12/2026 |
 | Financeiro › Cobranças: o topo de filtros numa linha, com mês, situação com contagem e Exportar CSV do filtrado (pedido do Gustavo, 21/12) | [cobrancas-topo-21-12.md](cobrancas-topo-21-12.md) | branch `cobrancas-topo-21-12` | Em andamento | 21/12/2026 |
