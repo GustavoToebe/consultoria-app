@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, CircleCheck, Crosshair, FolderHeart, Hand, Megaphone, PersonStanding, ShieldCheck, TriangleAlert, ZoomIn } from 'lucide-react-native';
+import { ChevronLeft, ChevronRight, CircleCheck, FolderHeart, Megaphone, ShieldCheck } from 'lucide-react-native';
 import { useId, useRef, useState } from 'react';
 import { AccessibilityInfo, Platform, StyleSheet, useWindowDimensions, View, type TextInput } from 'react-native';
 
@@ -20,6 +20,7 @@ import {
   sugestoesDeTitulo,
   type FormatoComparacao,
   type ImagemDaComparacao,
+  type MolduraDaImagem,
   type PedidoDeComparacao,
   type PosicaoDasFotos,
 } from '../../dominio/comparacaoDeFotos';
@@ -38,12 +39,10 @@ import {
 import {
   ajustePadrao,
   ajustesDoPedido,
-  ehPadrao,
   fotoGirada,
   girar,
   girarAjuste,
   limitarAjuste,
-  PASSO_DO_ZOOM,
   textoDoZoom,
   type Enquadramento,
   type Sentido,
@@ -52,24 +51,22 @@ import {
 import { dataParaTela } from '../../dominio/formatos';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, LARGURA_MENU_LATERAL, RAIO_CONTROLE } from '../../tema/tokens';
+import { espaco, LARGURA_MENU_LATERAL, RAIO_CONTROLE } from '../../tema/tokens';
 import { Abas } from '../../ui/Abas';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
-import { Interruptor } from '../../ui/Campos';
 import { DicaDeTexto } from '../../ui/DicaDeTexto';
-import { Escolha } from '../../ui/Escolha';
 import { MensagemErro } from '../../ui/Estados';
 import { Folha } from '../../ui/Folha';
 import { IconeBotao } from '../../ui/IconeBotao';
-import { ListaComIcones } from '../../ui/ListaComIcones';
 import { Texto } from '../../ui/Texto';
 import { codigoApi, errosPorCampo, textoDoErro } from '../../ui/erros';
 import { baixarComparacao } from '../baixarComparacao';
-import { ControlesDoEnquadramento } from '../ControlesDoEnquadramento';
 import { GuiasDoEnquadramento, QuadroAjustavel, useGuiasDoGesto, type EstadoDaFoto, type Movimento } from '../QuadroAjustavel';
 import { AbaDasFotos } from './AbaDasFotos';
-import { AbaDoTitulo } from './AbaDoTitulo';
+import { AbaDeAjustar, APROXIMADO, type FotoDaVez } from './AbaDeAjustar';
+import { AbaDoModelo, NOMES_DOS_FORMATOS } from './AbaDoModelo';
+import { AbaDoTexto } from './AbaDoTexto';
 import { AlinharCorpos, LARGURA_DA_CRIAR_IMAGEM } from './AlinharCorpos';
 
 const SEM_AUTORIZACAO = 'O aluno ainda não autorizou o uso das fotos para divulgação. Ele libera em Conta\u00a0› Privacidade\u00a0› Uso das suas fotos.';
@@ -81,10 +78,6 @@ const SOBRE_A_AUTORIZACAO = [
   { icone: ShieldCheck, texto: 'O aluno pode retirar a autorização na Conta. Depois disso, nenhuma imagem nova é gerada.' },
 ] as const;
 const INSTRUCOES = 'Setas movem, mais e menos aproximam, colchetes giram, zero restaura, Enter mostra os botões.';
-const APROXIMADO = 'Não deu para igualar tudo: chegamos o mais perto possível.';
-
-const NOMES: Record<FormatoDaArte, string> = { QUADRADO: 'Quadrado', FEED: 'Feed', STORIES: 'Stories' };
-const MEDIDAS: Record<FormatoDaArte, string> = { QUADRADO: '1:1', FEED: 'vertical, 4:5', STORIES: '9:16' };
 
 /** Largura útil do corpo a partir da qual prévia e controles ficam lado a lado (no celular, empilhados). */
 const LARGURA_LADO_A_LADO = 640;
@@ -95,20 +88,15 @@ const FORA_DO_CORPO = 222;
 /** O motivo do botão bloqueado, embaixo dele. */
 const ALTURA_DO_MOTIVO = 18;
 const ALTURA_DA_NAVEGACAO = 52;
-/** A aba mais alta (Título e marca) cabe aqui: trocar de aba não muda a altura da folha nem move a ação. */
+/** A aba mais alta cabe aqui: trocar de aba não muda a altura da folha nem move a ação. */
 const ALTURA_DO_CORPO = 720;
 const LARGURA_DO_MOTIVO = 480;
 const ALTURA_MINIMA_DA_MESA = 260;
 const RESPIRO_DA_MESA = espaco(1.5);
-/** Largura da coluna da prévia em que os controles da foto cabem numa linha; abaixo, três (e o motivo do "Restaurar", em duas linhas). */
-const LARGURA_EM_LINHA = 690;
-const ALTURA_DOS_CONTROLES = { linha: ALVO_TOQUE, pilha: 3 * ALVO_TOQUE + 2 * espaco(1) + espaco(0.5) + 2 * ALTURA_DO_MOTIVO };
-/** Rótulo e chave de cada interruptor na linha do "Alinhar corpos": justos, para a chave não encostar no rótulo do vizinho. */
-const LARGURA_DO_INTERRUPTOR = { inteira: 164, juntas: 204 };
 /** Botões de mover: 5% do quadro por toque (as setas do teclado andam 2%, e com Shift 10%). */
 const PASSO_DO_BOTAO = 0.05;
 
-type Aba = 'fotos' | 'titulo';
+type Aba = 'modelo' | 'fotos' | 'ajustar' | 'texto';
 
 const semInteira = (r: RascunhoDaImagem): RascunhoDaImagem => ({ ...r, fotoInteira: {} });
 const mesmasFotos = (a: ImagemDaComparacao, b: ImagemDaComparacao) =>
@@ -134,10 +122,10 @@ interface Props {
 }
 
 /**
- * "Criar imagem" (P4): a imagem de divulgação das fotos do aluno. À esquerda (em cima, no celular) a prévia numa mesa de
- * tamanho fixo, sempre com o que o arquivo terá, e embaixo dela "Alinhar corpos" e os controles da foto tocada, numa área de
- * altura reservada; ao lado, o formato e duas abas: Fotos, Título e marca. No rodapé, a autorização do aluno com a finalidade,
- * antes de baixar. O arquivo é montado no servidor, da mesma `Arte` da prévia.
+ * "Criar imagem" (P4): a imagem de divulgação das fotos do aluno. À esquerda (em cima, no celular) só a prévia, numa mesa de
+ * tamanho fixo, sempre com o que o arquivo terá; ao lado, uma aba para cada decisão: Modelo (moldura, formato e logo), Fotos,
+ * Ajustar e Texto. Tocar numa foto da prévia abre a Ajustar com os controles dela. No rodapé, a autorização do aluno com a
+ * finalidade, antes de baixar. O arquivo é montado no servidor, da mesma `Arte` da prévia.
  */
 export function FolhaCriarImagem({ poses, escolha, rascunho: r, aoMudar, estados, aoMudarEstados, baixar, gerar, autorizadoEm, aoFechar, aoRecarregar }: Props) {
   const { cores, marca: corDoTema, preferencias, escolherPreferencia } = useTema();
@@ -149,7 +137,7 @@ export function FolhaCriarImagem({ poses, escolha, rascunho: r, aoMudar, estados
   const instrucoesId = useId();
   const campoDoTitulo = useRef<TextInput>(null);
   const [larguraUtil, setLarguraUtil] = useState(0);
-  const [aba, setAba] = useState<Aba>('fotos');
+  const [aba, setAba] = useState<Aba>('modelo');
   const [indice, setIndice] = useState(0);
   const [fotoTocada, setFotoTocada] = useState<string | null>(null);
   const [logo, setLogo] = useState({ largura: 1, altura: 1 });
@@ -202,8 +190,8 @@ export function FolhaCriarImagem({ poses, escolha, rascunho: r, aoMudar, estados
       fotos.map((f) => tamanhos[f.fotoId] && fotoGirada(tamanhos[f.fotoId], com.ajustes[f.fotoId]?.rotacao ?? 0)),
       fotos.findIndex((f) => f.fotoId === fotoInteiraDa(com, { chave, rotulo, fotos })),
     ),
-    moldura: r.moldura,
-    titulo: (r.moldura && limparTexto(titulo)) || null,
+    moldura: com.moldura,
+    titulo: (com.moldura && limparTexto(titulo)) || null,
     antes: r.etiquetas ? indiceDoAntes(fotos) : null,
     comMarca,
     logoLargura: temLogo ? logo.largura : 0,
@@ -221,12 +209,8 @@ export function FolhaCriarImagem({ poses, escolha, rascunho: r, aoMudar, estados
   const ladoALado = larguraUtil >= LARGURA_LADO_A_LADO;
   const larguraDaMesa = ladoALado ? larguraUtil - VAO_DAS_COLUNAS - LARGURA_CONTROLES : larguraUtil;
   const alturaDoCorpo = Math.min(Math.round(height * 0.9) - FORA_DO_CORPO - (autorizado ? 0 : ALTURA_DO_MOTIVO), ALTURA_DO_CORPO);
-  const emLinha = larguraDaMesa >= LARGURA_EM_LINHA;
-  const alturaDosControles = ALTURA_DOS_CONTROLES[emLinha ? 'linha' : 'pilha'];
-  // Embaixo da mesa: "Alinhar corpos", os controles e, empilhado, "Mexer juntas" numa linha própria.
-  const embaixoDaMesa = alturaDosControles + (emLinha ? 1 : 2) * ALVO_TOQUE + (emLinha ? 2 : 3) * espaco(1);
   const alturaDaMesa = Math.max(ALTURA_MINIMA_DA_MESA, Math.min(larguraDaMesa, ladoALado
-    ? alturaDoCorpo - embaixoDaMesa - (imagens.length > 1 ? ALTURA_DA_NAVEGACAO : 0)
+    ? alturaDoCorpo - (imagens.length > 1 ? ALTURA_DA_NAVEGACAO : 0)
     : Math.round(height * 0.38)));
   const larguraDaPrevia = Math.floor(Math.min(
     larguraDaMesa - 2 * RESPIRO_DA_MESA,
@@ -254,7 +238,7 @@ export function FolhaCriarImagem({ poses, escolha, rascunho: r, aoMudar, estados
   };
   const escolherFoto = (id: string) => {
     setFotoTocada(id);
-    if (!preferencias.dicaDoEnquadramentoVista) escolherPreferencia({ dicaDoEnquadramentoVista: true });
+    setAba('ajustar');
   };
   const mover = (id: string, m: Movimento) => {
     const grupo = grupoDe(id);
@@ -316,8 +300,6 @@ export function FolhaCriarImagem({ poses, escolha, rascunho: r, aoMudar, estados
     const novo = alinharImagem(com, imagem, quadroDe(imagem, semInteira(com)), tamanhos);
     if (!novo) return;
     aplicarAlinhamento(novo);
-    // O resultado aparece no lugar dos controles.
-    setFotoTocada(null);
     anunciar(novo.aproximado ? APROXIMADO : 'Corpos alinhados');
   };
   const alinharCorpos = () => {
@@ -329,12 +311,16 @@ export function FolhaCriarImagem({ poses, escolha, rascunho: r, aoMudar, estados
     setMarcando(null);
     alinharAgora({ ...r, marcas: { ...r.marcas, ...marcas } });
   };
-  /** Pose, datas, ordem: imagem com outras fotos, todas já marcadas, se alinha sozinha. Inverter a ordem não mexe em nada. */
+  /**
+   * Pose, datas, ordem: imagem com outras fotos, todas já marcadas, se alinha sozinha. Inverter a ordem não mexe em nada. Pôr ou
+   * tirar a moldura muda a proporção do quadro, e aí vale para todas.
+   */
   const mudarFotos = (mudanca: Partial<RascunhoDaImagem>) => {
     let novo = { ...r, ...mudanca };
     let aproximado = false;
+    const outroQuadro = (novo.moldura === null) !== (r.moldura === null);
     for (const i of escolhaDoRascunho(poses, novo)?.imagens ?? []) {
-      if (imagens.some((antiga) => mesmasFotos(antiga, i))) continue;
+      if (!outroQuadro && imagens.some((antiga) => mesmasFotos(antiga, i))) continue;
       const realinhado = realinharImagem(novo, i, quadroDe(i, semInteira(novo)), tamanhos);
       if (!realinhado) continue;
       novo = realinhado.rascunho;
@@ -344,8 +330,11 @@ export function FolhaCriarImagem({ poses, escolha, rascunho: r, aoMudar, estados
     if (aproximado) avisar(APROXIMADO);
   };
 
+  /** Sem moldura o quadro é o da imagem: "Ver a foto inteira" não vale. */
+  const mudarMoldura = (moldura: MolduraDaImagem | null) => mudarFotos({ moldura, ...(moldura ? {} : { fotoInteira: {} }) });
+
   const mostrarTitulo = () => {
-    setAba('titulo');
+    setAba('texto');
     // O campo só existe depois de a aba abrir.
     requestAnimationFrame(() => campoDoTitulo.current?.focus());
   };
@@ -359,9 +348,8 @@ export function FolhaCriarImagem({ poses, escolha, rascunho: r, aoMudar, estados
     }
     setBaixando(true);
     setErro(null);
-    const ajustes = ajustesDoPedido(r.ajustes, imagens.flatMap((i) => i.fotos.map((f, n) => ({
-      fotoId: f.fotoId, quadros: formatos.map((formato) => lugaresDasFotos(arteNo(formato, i))[n]),
-    }))), tamanhos, true);
+    // Sem quadros: o servidor prende o ajuste em cada formato, como a prévia. Prender aqui nos três de uma vez mudaria todos.
+    const ajustes = ajustesDoPedido(r.ajustes, imagens.flatMap((i) => i.fotos.map((f) => ({ fotoId: f.fotoId, quadros: [] }))), tamanhos, true);
     const pedido: PedidoDeComparacao = {
       formato: formatoPedido,
       comLogo: comMarca,
@@ -416,67 +404,30 @@ export function FolhaCriarImagem({ poses, escolha, rascunho: r, aoMudar, estados
   );
 
   const nomeDaPrevia = [
-    `Prévia da imagem, ${NOMES[r.formato]}`,
+    `Prévia da imagem, ${NOMES_DOS_FORMATOS[r.formato]}`,
     r.moldura && titulo ? `título “${titulo}”` : null,
     comMarca && !temLogo ? marca?.nome : null,
   ].filter(Boolean).join(', ');
-  const comMouse = Platform.OS === 'web' && centralizada;
-  const dicas = [
-    { icone: Hand, texto: comMouse ? 'Clique numa foto para ver os controles dela.' : 'Toque numa foto para ver os controles dela.' },
-    { icone: ZoomIn, texto: comMouse ? 'Aproxime com a roda do mouse e arraste para mover.' : 'Aproxime com dois dedos e arraste para mover.' },
-    { icone: PersonStanding, texto: 'Alinhar corpos iguala o tamanho e a altura.' },
-  ];
   const doAlinhamento = alinhamento && alinhamento.ajustes === r.ajustes && mesmasFotos(alinhamento.imagem, imagem) ? alinhamento : null;
-  const rotuloJuntas = imagem.fotos.length === 2 ? 'Mexer nas duas juntas' : 'Mexer em todas juntas';
-  const juntas = <Interruptor rotulo={rotuloJuntas} valor={r.juntas} aoMudar={(v) => mudar({ juntas: v })} />;
-  const inteira = tocada && !motivo ? (
-    <Interruptor rotulo="Ver a foto inteira" valor={fotoInteiraDa(r, imagem) === tocada.fotoId}
-      aoMudar={(v) => { gravar(verFotoInteira(comMovidas(r, vivos.current), imagem.chave, v ? tocada.fotoId : null)); guias.pulsar(); }} />
-  ) : null;
+  const idDaVez = tocada && !motivo ? tocada.fotoId : null;
+  const fotoDaVez: FotoDaVez | null = tocada && idDaVez ? {
+    rotulo: rotuloDaData(imagem.fotos, tocada.data),
+    ajuste: efetivo(idDaVez),
+    limites: limitesJuntas(quadro, grupoDe(idDaVez).map((g) => ({ foto: tamanhos[g], ajuste: efetivo(g) }))),
+    ajustes: grupoDe(idDaVez).map(efetivo),
+    inteira: r.moldura ? fotoInteiraDa(r, imagem) === idDaVez : null,
+  } : null;
 
-  /** A área reservada embaixo da mesa: por que nada se ajusta ainda, os controles da foto tocada, o resultado do alinhamento ou a dica. */
-  const controlesDaFoto = () => {
-    if (motivo) return <Texto variante="pequeno" role="status" style={estilos.centro}>{motivo}</Texto>;
-    if (tocada) {
-      const id = tocada.fotoId;
-      const e = efetivo(id);
-      const limites = limitesJuntas(quadro, grupoDe(id).map((g) => ({ foto: tamanhos[g], ajuste: efetivo(g) })));
-      return (
-        <View role="group" accessibilityLabel={`Ajustar foto de ${rotuloDaData(imagem.fotos, tocada.data)}`}>
-          <ControlesDoEnquadramento
-            zoom={e.zoom}
-            minimo={e.zoom * limites.minimo}
-            maximo={e.zoom * limites.maximo}
-            padrao={grupoDe(id).every((g) => ehPadrao(efetivo(g)))}
-            motivoDoMinimo="Menos que isso deixaria uma faixa vazia na foto."
-            emLinha={emLinha}
-            antesDoRestaurar={inteira}
-            aoZoom={(z) => passo(id, { fator: z / e.zoom })}
-            aoPasso={(d) => passo(id, { fator: (e.zoom + d * PASSO_DO_ZOOM) / e.zoom }, true)}
-            aoMover={(x, y) => passo(id, { dx: x * PASSO_DO_BOTAO * quadro.largura, dy: y * PASSO_DO_BOTAO * quadro.altura })}
-            aoGirar={(s) => girarFoto(id, s)}
-            aoRestaurar={() => restaurar(id)}
-            aoMexer={guias.aoAtivar}
-          />
-        </View>
-      );
-    }
-    if (doAlinhamento) {
-      const Icone = doAlinhamento.aproximado ? TriangleAlert : CircleCheck;
-      return (
-        <View style={estilos.resultado}>
-          <Icone size={16} color={doAlinhamento.aproximado ? cores.atencao : cores.sucesso} strokeWidth={2.5} style={estilos.icone} aria-hidden />
-          <Texto variante="suave" style={estilos.encolhe}>{doAlinhamento.aproximado ? APROXIMADO : 'Corpos alinhados: mesmo tamanho e mesma altura.'}</Texto>
-        </View>
-      );
-    }
-    if (preferencias.dicaDoEnquadramentoVista) return <Texto variante="pequeno" style={estilos.centro}>{dicas[0].texto} {dicas[1].texto}</Texto>;
-    return (
-      <View style={emLinha ? estilos.dicaEmLinha : estilos.dica}>
-        <View style={emLinha ? estilos.empurra : null}><ListaComIcones itens={dicas} colunas={emLinha ? 3 : 1} compacta /></View>
-        <Botao rotulo="Entendi" tipo="secundario" tamanho="pequeno" aoTocar={() => escolherPreferencia({ dicaDoEnquadramentoVista: true })} />
-      </View>
-    );
+  /** As miniaturas da aba "Modelo": o quadrado de duas fotos, com o título e a marca de agora. */
+  const amostra = (moldura: MolduraDaImagem | null) => {
+    const daMoldura = logoDaComparacao(moldura, corDaMarca, marca);
+    return {
+      arte: arteDaComparacao('QUADRADO', 2, {
+        moldura, titulo: (moldura && limparTexto(titulo)) || null, antes: null, comMarca: preferencias.logoNaComparacao,
+        logoLargura: daMoldura ? 1 : 0, logoAltura: daMoldura ? 1 : 0, nomeDaMarca: marca?.nome ?? '', corDaMarca, fonteDaMarca, proporcao: 3 / 4,
+      }),
+      logoUrl: daMoldura ? urlDaApi(daMoldura) : null,
+    };
   };
 
   return (
@@ -513,7 +464,7 @@ export function FolhaCriarImagem({ poses, escolha, rascunho: r, aoMudar, estados
                         outrosQuadros={[]}
                         ajuste={r.ajustes[f.fotoId] ?? ajustePadrao()}
                         escolhida={f.fotoId === tocada?.fotoId}
-                        marcarEscolhida
+                        marcarEscolhida={aba === 'ajustar'}
                         // No celular o arrasto nasce na horizontal, para a folha rolar; a foto escolhida anda para todo lado.
                         arrastoLivre={f.fotoId === tocada?.fotoId}
                         comparacao={{
@@ -546,40 +497,43 @@ export function FolhaCriarImagem({ poses, escolha, rascunho: r, aoMudar, estados
                 ) : null}
               </View>
             </View>
-            <View style={emLinha ? estilos.linha : estilos.pilha}>
-              <View style={estilos.linha}>
-                <View style={emLinha ? null : estilos.empurra}>
-                  <Botao rotulo="Alinhar corpos" tipo="acao" Icone={PersonStanding} cheio={!emLinha} desabilitado={!!motivo} aoTocar={alinharCorpos} />
-                </View>
-                {idsDaImagem.some((id) => r.marcas[id]) && !motivo
-                  ? <IconeBotao Icone={Crosshair} rotulo="Corrigir os pontos" dica="Corrigir os pontos" moldura aoTocar={() => setMarcando(idsDaImagem)} /> : null}
-              </View>
-              {emLinha ? <><View style={estilos.empurra} />{inteira ? <View style={estilos.chaveInteira}>{inteira}</View> : null}<View style={estilos.chaveJuntas}>{juntas}</View></> : null}
-              {emLinha ? null : juntas}
-            </View>
-            <View testID="controles-da-foto" style={[emLinha && estilos.noMeio, { minHeight: alturaDosControles }]}>{controlesDaFoto()}</View>
             {Platform.OS === 'web' ? <View nativeID={instrucoesId} style={estilos.soParaLeitor}><Texto variante="pequeno">{INSTRUCOES}</Texto></View> : null}
             <Texto style={estilos.soParaLeitor} accessibilityLiveRegion="polite" aria-live="polite">{anuncio}</Texto>
           </View>
         ) : null}
         <View style={[estilos.controles, ladoALado && { width: LARGURA_CONTROLES }]}>
-          <View style={estilos.formato}>
-            <Escolha rotulo="Formato" valor={r.formato} aoMudar={(formato) => mudar({ formato })} distribuida="larguraToda" segmentosIguais
-              opcoes={FORMATOS_DA_ARTE.map((f) => ({ valor: f, rotulo: NOMES[f] }))} />
-            <Texto variante="pequeno">{NOMES[r.formato]} {MEDIDAS[r.formato]} · {LARGURA_DA_ARTE} × {ALTURAS[r.formato]} px</Texto>
-            <Interruptor rotulo="Baixar os três formatos" valor={r.todosOsFormatos} aoMudar={(v) => mudar({ todosOsFormatos: v })} />
-          </View>
           <Abas ativa={aba} aoMudar={setAba} vao={espaco(2)}
-            abas={[{ valor: 'fotos', rotulo: 'Fotos' }, { valor: 'titulo', rotulo: 'Título e marca', ...(problema && conferirTitulo ? { problema: 'perigo' as const } : {}) }]}>
+            abas={[
+              { valor: 'modelo', rotulo: 'Modelo' }, { valor: 'fotos', rotulo: 'Fotos' }, { valor: 'ajustar', rotulo: 'Ajustar' },
+              { valor: 'texto', rotulo: 'Texto', ...(problema && conferirTitulo ? { problema: 'perigo' as const } : {}) },
+            ]}>
+            {aba === 'modelo' ? (
+              <AbaDoModelo moldura={r.moldura} amostra={amostra} formato={r.formato} todosOsFormatos={r.todosOsFormatos} comMarca={comMarca} temLogo={temLogo}
+                aoMudarMoldura={mudarMoldura}
+                aoMudarFormato={(formato) => mudar({ formato })}
+                aoMudarTodos={(todosOsFormatos) => mudar({ todosOsFormatos })}
+                aoMudarMarca={(logoNaComparacao) => escolherPreferencia({ logoNaComparacao })} />
+            ) : null}
             {aba === 'fotos' ? <AbaDasFotos poses={poses} escolha={escolha} porPose={imagens.length > 1} aoMudar={mudarFotos} /> : null}
-            {aba === 'titulo' ? (
-              <AbaDoTitulo moldura={r.moldura} titulo={titulo} erro={tituloRecusado ?? (conferirTitulo ? problema : null)} intervalo={intervalo}
-                etiquetas={antes === null ? null : r.etiquetas} comMarca={comMarca} temLogo={temLogo} campoRef={campoDoTitulo}
-                aoMudarMoldura={(moldura) => mudar({ moldura })}
+            {aba === 'ajustar' ? (
+              <AbaDeAjustar motivo={motivo} alinhamento={doAlinhamento} comPontos={idsDaImagem.some((id) => r.marcas[id])} foto={fotoDaVez}
+                duas={imagem.fotos.length === 2} juntas={r.juntas}
+                aoAlinhar={alinharCorpos}
+                aoCorrigir={() => setMarcando(idsDaImagem)}
+                aoZoom={(fator, dizer) => { if (idDaVez) passo(idDaVez, { fator }, dizer); }}
+                aoGirar={(sentido) => { if (idDaVez) girarFoto(idDaVez, sentido); }}
+                aoRestaurar={() => { if (idDaVez) restaurar(idDaVez); }}
+                aoMexer={guias.aoAtivar}
+                aoMudarJuntas={(juntas) => mudar({ juntas })}
+                aoMudarInteira={(inteira) => { gravar(verFotoInteira(comMovidas(r, vivos.current), imagem.chave, inteira ? idDaVez : null)); guias.pulsar(); }}
+                aoMover={(x, y) => { if (idDaVez) passo(idDaVez, { dx: x * PASSO_DO_BOTAO * quadro.largura, dy: y * PASSO_DO_BOTAO * quadro.altura }); }} />
+            ) : null}
+            {aba === 'texto' ? (
+              <AbaDoTexto comMoldura={r.moldura !== null} titulo={titulo} erro={tituloRecusado ?? (conferirTitulo ? problema : null)} intervalo={intervalo}
+                etiquetas={antes === null ? null : r.etiquetas} campoRef={campoDoTitulo}
                 aoMudarTitulo={(t) => { setTituloRecusado(null); mudar({ titulo: t }); }}
                 aoSairDoTitulo={() => setConferirTitulo(true)}
-                aoMudarEtiquetas={(etiquetas) => mudar({ etiquetas })}
-                aoMudarMarca={(logoNaComparacao) => escolherPreferencia({ logoNaComparacao })} />
+                aoMudarEtiquetas={(etiquetas) => mudar({ etiquetas })} />
             ) : null}
           </Abas>
         </View>
@@ -602,16 +556,6 @@ const estilos = StyleSheet.create({
   guias: { position: 'absolute', left: 0, right: 0 },
   centro: { textAlign: 'center', flexShrink: 1 },
   controles: { gap: espaco(2) },
-  formato: { gap: espaco(1) },
-  linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
-  pilha: { gap: espaco(1) },
-  empurra: { flex: 1 },
-  chaveInteira: { width: LARGURA_DO_INTERRUPTOR.inteira, marginRight: espaco(2) },
-  chaveJuntas: { width: LARGURA_DO_INTERRUPTOR.juntas },
-  noMeio: { justifyContent: 'center' },
-  resultado: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: espaco(0.75) },
-  dica: { gap: espaco(1), alignItems: 'flex-start' },
-  dicaEmLinha: { flexDirection: 'row', alignItems: 'center', gap: espaco(2) },
   rodape: { gap: espaco(0.5), flexShrink: 1 },
   status: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75), flexShrink: 1 },
   encolhe: { flexShrink: 1 },

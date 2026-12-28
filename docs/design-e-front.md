@@ -756,11 +756,11 @@ A seção "Observado no código" de cada padrão são **hipóteses de causa** ac
   em que mudam a prévia · aviso ou motivo (P5) · ação de exportar **no rodapé fixo da folha (P1)**, não no fim do
   corpo. Várias imagens: uma prévia por imagem, com o rótulo em cima de cada.
 - **Peça:** `Folha` (`LARGURA_EDITOR`), `arte/PreviaDaArte`, `Escolha`, `Abas`, `Interruptor`, `Botao`. Desde o E4 (23/12) o
-  corpo vive em `fotos/criar/FolhaCriarImagem.tsx`: **uma prévia só, numa mesa de tamanho fixo** (fundo `superficie2`), com o
-  formato e as abas Fotos e Título e marca ao lado (embaixo, no celular). Trocar formato, aba, moldura ou pose não move a
-  mesa, os controles nem a ação. Várias imagens: a mesma mesa, com ‹ › e "2 de 3". **O ajuste é na própria foto** (sem aba):
-  embaixo da mesa ficam "Alinhar corpos" (`criar/AlinharCorpos`, folha por cima), "Mexer nas duas juntas" e, numa área de
-  altura reservada, os controles da foto tocada. Zoom, girar e restaurar continuam em `fotos/ControlesDoEnquadramento.tsx`, a
+  corpo vive em `fotos/criar/FolhaCriarImagem.tsx`: **uma prévia só, numa mesa de tamanho fixo** (fundo `superficie2`), com as
+  abas ao lado (embaixo, no celular), **uma para cada decisão** (28/12): Modelo (moldura em miniatura, formato, logo), Fotos, Ajustar e
+  Texto. Entre a prévia e as abas não entra controle nenhum. Trocar formato, aba, moldura ou pose não move a mesa nem a ação.
+  Várias imagens: a mesma mesa, com ‹ › e "2 de 3". **O ajuste é na própria foto**: tocar nela abre a aba Ajustar; o que quase
+  ninguém usa fica recolhido em "Mais ajustes". Zoom, girar e restaurar continuam em `fotos/ControlesDoEnquadramento.tsx`, a
   mesma peça do "Ajustar foto" do envio do aluno. As cores dentro da prévia são as do arquivo, não as do tema. O Status abaixo é da folha anterior (`FolhaGerar`, retirada), salvo a última nota.
 - **Responsivo:** no PC, prévia e configurações podem ficar lado a lado quando a prévia é alta (Stories); no celular, em
   coluna, com a prévia limitada à altura da janela.
@@ -781,6 +781,8 @@ A seção "Observado no código" de cada padrão são **hipóteses de causa** ac
   sobem junto. A ação do rodapé continua sem sair do lugar. "Os dois" mostra as duas prévias lado a lado na imagem única.
   **E4, 23/12/2026** (`fotos/criar/FolhaCriarImagem.tsx`; e2e `comparacao-de-fotos.spec.ts`, 390 a 1920, quatro temas): em cada
   formato, fotos e logo no lugar da `arteDaComparacao` (±2 px), prévia inteira dentro da mesa, e mesa, formato e ação parados.
+  **28/12/2026** (abas Modelo, Fotos, Ajustar e Texto; mesmo e2e, 360 a 1920): o mesmo também sem moldura, e as quatro molduras à
+  vista na abertura, sem rolar, em 390.
 
 #### P5. Legendas, resumos, avisos e motivos de ação indisponível
 

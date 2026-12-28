@@ -9,7 +9,6 @@ import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../tema/tokens';
 import { Botao } from '../ui/Botao';
 import { DicaDoBotao } from '../ui/DicaDoBotao';
 import { IconeBotao } from '../ui/IconeBotao';
-import { LinhaDeAcoes } from '../ui/LinhaDeAcoes';
 import { Texto } from '../ui/Texto';
 import { useTeclado } from '../ui/usoWeb';
 
@@ -37,12 +36,6 @@ interface Props {
   aoMexer?: (ativo: boolean) => void;
   /** Por que não afasta mais; sem isto, "Já mostra a foto inteira." (na comparação o mínimo cobre o quadro). */
   motivoDoMinimo?: string;
-  /** Setas para mover a foto sem arrastar (WCAG 2.5.7), onde tocar na foto não a move. */
-  aoMover?: (direcaoX: -1 | 0 | 1, direcaoY: -1 | 0 | 1) => void;
-  /** Tudo numa linha só (cabe a partir de ~680 px). */
-  emLinha?: boolean;
-  /** À esquerda do "Restaurar", quando não é `emLinha` ("Ver a foto inteira" da comparação). */
-  antesDoRestaurar?: ReactNode;
 }
 
 const SETAS = [
@@ -57,54 +50,38 @@ const SETAS = [
  * deslizante com − e + nas pontas e a porcentagem ao lado; girar ↺ ↻ (ícones com dica); "Restaurar" como botão-link
  * pequeno, desabilitado no original com o motivo na dica. Só mostram e avisam: a conta é do `dominio/enquadramento`.
  */
-export function ControlesDoEnquadramento({ zoom, minimo, maximo, padrao, motivo, aoZoom, aoPasso, aoGirar, aoRestaurar, aoMexer, motivoDoMinimo, aoMover, emLinha, antesDoRestaurar }: Props) {
+export function ControlesDoEnquadramento({ zoom, minimo, maximo, padrao, motivo, aoZoom, aoPasso, aoGirar, aoRestaurar, aoMexer, motivoDoMinimo }: Props) {
   const parado = !!motivo;
   const motivoDoRestaurar = parado ? motivo : padrao ? MOTIVO_JA_ORIGINAL : undefined;
-  const linhaDoZoom = <LinhaDoZoom zoom={zoom} minimo={minimo} maximo={maximo} motivo={motivo} motivoDoMinimo={motivoDoMinimo} aoZoom={aoZoom} aoPasso={aoPasso} aoMexer={aoMexer} />;
-  const setas = aoMover ? (
-    <View style={estilos.linha}>
-      {SETAS.map(({ Icone, nome, x, y }) => (
-        <ComDica key={nome} texto={nome}><IconeBotao Icone={Icone} rotulo={nome} moldura desabilitado={parado} motivo={motivo} aoTocar={() => aoMover(x, y)} /></ComDica>
-      ))}
-    </View>
-  ) : null;
-  const girar = (
-    <>
-      <ComDica texto="Girar à esquerda">
-        <IconeBotao Icone={RotateCcw} rotulo="Girar à esquerda" moldura desabilitado={parado} motivo={motivo} aoTocar={() => aoGirar('esquerda')} />
-      </ComDica>
-      <ComDica texto="Girar à direita">
-        <IconeBotao Icone={RotateCw} rotulo="Girar à direita" moldura desabilitado={parado} motivo={motivo} aoTocar={() => aoGirar('direita')} />
-      </ComDica>
-    </>
-  );
-  const restaurar = (
-    <DicaDoBotao rotulo="Restaurar enquadramento" motivo={motivoDoRestaurar}>
-      {(noBotao) => (
-        <Botao rotulo="Restaurar" rotuloAcessivel="Restaurar enquadramento" tipo="fantasma" tamanho="pequeno" Icone={Undo2}
-          desabilitado={!!motivoDoRestaurar} motivo={noBotao} aoTocar={aoRestaurar} />
-      )}
-    </DicaDoBotao>
-  );
-  if (emLinha) {
-    return (
-      <View style={[estilos.linha, estilos.linhaUnica]}>
-        <View style={estilos.empurra}>{linhaDoZoom}</View>
-        {setas}
-        <View style={estilos.linha}>{girar}</View>
-        {restaurar}
-      </View>
-    );
-  }
   return (
     <View style={estilos.controles}>
-      {linhaDoZoom}
-      {setas ? <View style={[estilos.linha, estilos.nasPontas]}>{setas}<View style={estilos.linha}>{girar}</View></View> : null}
-      <View style={[estilos.linha, !!antesDoRestaurar && estilos.peloAlto]}>
-        {setas ? null : girar}
-        <View style={estilos.empurra}>{antesDoRestaurar}</View>
-        {antesDoRestaurar ? <LinhaDeAcoes alinhar="fim" style={estilos.motivoEstreito}>{restaurar}</LinhaDeAcoes> : restaurar}
+      <LinhaDoZoom zoom={zoom} minimo={minimo} maximo={maximo} motivo={motivo} motivoDoMinimo={motivoDoMinimo} aoZoom={aoZoom} aoPasso={aoPasso} aoMexer={aoMexer} />
+      <View style={estilos.linha}>
+        <ComDica texto="Girar à esquerda">
+          <IconeBotao Icone={RotateCcw} rotulo="Girar à esquerda" moldura desabilitado={parado} motivo={motivo} aoTocar={() => aoGirar('esquerda')} />
+        </ComDica>
+        <ComDica texto="Girar à direita">
+          <IconeBotao Icone={RotateCw} rotulo="Girar à direita" moldura desabilitado={parado} motivo={motivo} aoTocar={() => aoGirar('direita')} />
+        </ComDica>
+        <View style={estilos.empurra} />
+        <DicaDoBotao rotulo="Restaurar enquadramento" motivo={motivoDoRestaurar}>
+          {(noBotao) => (
+            <Botao rotulo="Restaurar" rotuloAcessivel="Restaurar enquadramento" tipo="fantasma" tamanho="pequeno" Icone={Undo2}
+              desabilitado={!!motivoDoRestaurar} motivo={noBotao} aoTocar={aoRestaurar} />
+          )}
+        </DicaDoBotao>
       </View>
+    </View>
+  );
+}
+
+/** Setas para mover a foto sem arrastar (WCAG 2.5.7), onde tocar na foto não a move. */
+export function SetasDeMover({ aoMover }: { aoMover: (direcaoX: -1 | 0 | 1, direcaoY: -1 | 0 | 1) => void }) {
+  return (
+    <View style={estilos.linha}>
+      {SETAS.map(({ Icone, nome, x, y }) => (
+        <ComDica key={nome} texto={nome}><IconeBotao Icone={Icone} rotulo={nome} moldura aoTocar={() => aoMover(x, y)} /></ComDica>
+      ))}
     </View>
   );
 }
@@ -237,12 +214,7 @@ function ComDica({ texto, children }: { texto: string; children: ReactNode }) {
 const estilos = StyleSheet.create({
   controles: { gap: espaco(1) },
   linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },
-  linhaUnica: { gap: espaco(1.5) },
-  nasPontas: { justifyContent: 'space-between' },
   empurra: { flex: 1 },
-  // O motivo do "Restaurar" quebra em duas linhas em vez de espremer o que está à esquerda.
-  peloAlto: { alignItems: 'flex-start' },
-  motivoEstreito: { width: 148 },
   // Largura de "300%": o número não empurra a faixa quando muda de dois para três dígitos.
   porcentagem: { width: 44, textAlign: 'right' },
   deslizante: { flex: 1, minWidth: 96, height: ALVO_TOQUE, justifyContent: 'center' },

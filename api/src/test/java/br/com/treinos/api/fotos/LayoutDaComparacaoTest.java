@@ -27,15 +27,28 @@ class LayoutDaComparacaoTest {
             assertThat(LayoutDaComparacao.arte(formato, 2, opcoes(LayoutDaComparacao.Moldura.ESCURA, true, 0, 0.75)).lugaresDasFotos())
                     .as(formato.name()).allMatch(f -> f.largura() == 494 && f.altura() == 658);
         }
-        // Stories sem moldura: antes, cada foto era uma tira de 536×1920.
-        Arte stories = LayoutDaComparacao.arte(FormatoDaArte.STORIES, 2, opcoes(null, true, 100, 0.75));
-        assertThat(stories.fundo()).isEqualTo("#111111");
-        assertThat(stories.lugaresDasFotos()).containsExactly(new Retangulo(0, 548, 536, 714), new Retangulo(544, 548, 536, 714));
-        assertThat(stories.elementos()).filteredOn(Arte.Logo.class::isInstance).map(e -> ((Arte.Logo) e).lugar())
-                .containsExactly(new Retangulo(240, 1584, 600, 86));
     }
 
-    /** Todas as combinações: fotos iguais e dentro do quadro, etiqueta inteira na foto, título, logo e nome sem tocar nelas. */
+    /** Sem moldura: as fotos coladas enchem o quadro, com a logo sobre a emenda; no Stories, sem virar tira. */
+    @Test
+    void semMolduraAsFotosEnchemOQuadro() {
+        confereColadas(FormatoDaArte.QUADRADO, 2, new Retangulo(540, 0, 540, 1080), new Retangulo(410, 450, 260, 180));
+        confereColadas(FormatoDaArte.FEED, 2, new Retangulo(540, 0, 540, 1350), new Retangulo(410, 585, 260, 180));
+        confereColadas(FormatoDaArte.STORIES, 2, new Retangulo(540, 285, 540, 1350), new Retangulo(410, 870, 260, 180));
+        // Número ímpar: no meio estaria o corpo da foto central, e a logo vai para o pé.
+        confereColadas(FormatoDaArte.QUADRADO, 3, new Retangulo(720, 90, 360, 900), new Retangulo(410, 770, 260, 180));
+        confereColadas(FormatoDaArte.QUADRADO, 4, new Retangulo(810, 202, 270, 675), new Retangulo(410, 449, 260, 180));
+    }
+
+    private static void confereColadas(FormatoDaArte formato, int quantidade, Retangulo ultima, Retangulo logo) {
+        Arte arte = LayoutDaComparacao.arte(formato, quantidade, opcoes(null, true, 100, 0.75));
+        assertThat(arte.fundo()).isEqualTo("#111111");
+        assertThat(arte.lugaresDasFotos().getFirst()).isEqualTo(new Retangulo(0, ultima.y(), ultima.largura(), ultima.altura()));
+        assertThat(arte.lugaresDasFotos().getLast()).isEqualTo(ultima);
+        assertThat(arte.elementos()).filteredOn(Arte.Logo.class::isInstance).map(e -> ((Arte.Logo) e).lugar()).containsExactly(logo);
+    }
+
+    /** Todas as combinações: fotos iguais e dentro do quadro, etiqueta inteira na foto; com moldura, título, logo e nome sem tocar nelas. */
     @Test
     void nadaCobreAFoto() {
         List<LayoutDaComparacao.Moldura> molduras = new ArrayList<>(Arrays.asList(LayoutDaComparacao.Moldura.values()));
@@ -63,10 +76,12 @@ class LayoutDaComparacaoTest {
             Retangulo f = fotos.get(i);
             assertThat(f.largura()).as(caso).isEqualTo(fotos.getFirst().largura()).isPositive();
             assertThat(f.altura()).as(caso).isEqualTo(fotos.getFirst().altura()).isPositive();
-            assertThat(Math.abs(f.largura() - f.altura() * proporcao)).as(caso).isLessThan(1 + proporcao);
-            assertThat(f.x() >= (i == 0 ? 0 : fotos.get(i - 1).x() + f.largura() + 1) && f.x() + f.largura() <= 1080).as(caso).isTrue();
+            if (moldura != null) {
+                assertThat(Math.abs(f.largura() - f.altura() * proporcao)).as(caso).isLessThan(1 + proporcao);
+            }
+            assertThat(f.x() >= (i == 0 ? 0 : fotos.get(i - 1).x() + f.largura() + (moldura == null ? 0 : 1)) && f.x() + f.largura() <= 1080).as(caso).isTrue();
             assertThat(f.y() >= 0 && f.y() + f.altura() <= formato.altura()).as(caso).isTrue();
-            if (formato == FormatoDaArte.STORIES) {
+            if (formato == FormatoDaArte.STORIES && (moldura != null || quantidade > 1)) {
                 assertThat(f.y() >= 250 && f.y() + f.altura() <= 1670).as(caso).isTrue();
             }
         }
@@ -80,7 +95,12 @@ class LayoutDaComparacaoTest {
             } else if (elemento instanceof Arte.Texto t) {
                 assertThat(fotos).as(caso).noneMatch(f -> cruza(f, t.lugar()));
             } else if (elemento instanceof Arte.Logo l) {
-                assertThat(fotos).as(caso).noneMatch(f -> cruza(f, l.lugar()));
+                if (moldura != null) {
+                    assertThat(fotos).as(caso).noneMatch(f -> cruza(f, l.lugar()));
+                } else {
+                    assertThat(l.lugar().y() > fotos.getFirst().y() + 72
+                            && l.lugar().y() + l.lugar().altura() < fotos.getFirst().y() + fotos.getFirst().altura()).as(caso).isTrue();
+                }
             }
         }
         assertThat(etiquetas).as(caso).isEqualTo(quantidade == 2 ? 2 : 0);
