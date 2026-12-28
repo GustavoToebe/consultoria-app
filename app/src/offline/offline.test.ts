@@ -2751,6 +2751,16 @@ describe.each(implementacoes)('cardio na fila de envio – %s', (_nome, criarApa
     expect(await repo.pendentesCardios()).toHaveLength(1);
   });
 
+  it('série ainda na fila depois do envio: o cardio espera o próximo ciclo', async () => {
+    const repo = aparelho('u1');
+    await repo.registrar(serie('s1'));
+    await repo.registrarCardio(cardio());
+    const enviados: RegistroCardio[] = [];
+    await new Sincronizador(repo, async () => ({ resultados: [] }), aceitaTudoMobilidade, undefined, undefined, undefined, undefined, undefined, undefined, undefined, responde('ACEITO', enviados)).sincronizar();
+    expect(enviados).toEqual([]);
+    expect(await repo.pendentesCardios()).toHaveLength(1);
+  });
+
   it('salvar marca o ✓ na data da sessão, uma vez; avulso e removido não marcam', async () => {
     const repo = aparelho('u1');
     const dados = doPlano('c1', { data: '2026-10-06' });
