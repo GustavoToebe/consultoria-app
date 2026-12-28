@@ -12,12 +12,12 @@ Um dono por arquivo por onda. O que toca arquivo das PRs do Over ou dos posts es
 
 | ID | O que | Depende | Estado |
 | --- | --- | --- | --- |
-| T1 | Perfil da equipe depois de conflito (#154); "Copiar" que falha (#295); retornos da Agenda fora da faixa (S9); mensagem do cadastro em conflito que não é de e-mail (#349) | — | Fazendo |
-| T2 | Campo de escolha que parece desabilitado (#13a); índice de seções (#30); índice dos Termos (#111) e "Volume" em duas linhas (#116); barra de baixo a 320 px com letra grande (#149) | — | Fazendo |
-| T3 | Contagem por tag no filtro (#306); dúzias no PDF da lista (#337); Padrões em duas colunas a 1280 (#57); valor em R$ sem quebrar linha (#300); contraste da etiqueta (#28) | — | Fazendo |
-| T4 | Fotos e vídeo do "Salvar treino" na web sobrevivem a recarregar (#36) | — | Fazendo |
-| T5 | Meta de peso em kg (#18) e descrição nos modelos de treino e dieta (#63) | Over publicado (migration depois da V366) | — |
-| T6 | Comparar avaliações com um só "Fechar" (#108); Ajuda desatualizada (#321) | Over publicado | — |
+| T1 | Perfil da equipe depois de conflito (#154); "Copiar" que falha (#295); retornos da Agenda fora da faixa (S9); mensagem do cadastro em conflito que não é de e-mail (#349) | — | Feito (`9c14897f6`, `be49494d0`) |
+| T2 | Campo de escolha que parece desabilitado (#13a); índice de seções (#30); índice dos Termos (#111) e "Volume" em duas linhas (#116); barra de baixo a 320 px com letra grande (#149) | — | Feito (`2823050ec`) |
+| T3 | Contagem por tag no filtro (#306); dúzias no PDF da lista (#337); Padrões em duas colunas a 1280 (#57); valor em R$ sem quebrar linha (#300); contraste da etiqueta (#28) | — | Feito (`2823050ec`, `96446a7ff`) |
+| T4 | Fotos e vídeo do "Salvar treino" na web sobrevivem a recarregar (#36) | — | Feito (`2823050ec`, `628e8260b`) |
+| T5 | Meta de peso em kg (#18) e descrição nos modelos de treino e dieta (#63) | Over publicado (migration depois da V366) | Na branch `meta-peso-e-descricao` |
+| T6 | Comparar avaliações com um só "Fechar" (#108); Ajuda desatualizada (#321) | Over publicado | Feito (`19dda012c`) |
 | T7 | Demais melhorias e limpezas da conferência | T1 a T4 | — |
 
 ## Verificações
