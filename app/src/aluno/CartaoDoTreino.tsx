@@ -103,6 +103,8 @@ function desenhar(d: DadosDoCartao, layout: LayoutDoCartao, fundo: FundoDoCartao
   const { sombra, topo } = ESCURECIMENTO[layout];
   const { base, t, apoio, cabendo, numeros: emColunas } = escritor(c, naFoto, sombra);
   const viva = (cor: string) => corLegivel(cor, c.fundo, 4.5);
+  /** No transparente, o traço que separa as formas (bolinha, fio, dia) da foto de quem baixou, como o do texto. */
+  const contornoDaForma = c.contorno ? { stroke: c.contorno, strokeWidth: 1.5 } : null;
 
   const grande = layout === 'classico';
   const lado = grande ? 36 : 32;
@@ -129,7 +131,7 @@ function desenhar(d: DadosDoCartao, layout: LayoutDoCartao, fundo: FundoDoCartao
     const curto = coluna(14, [tituloCurto, rodape]);
     const livre = (pe: Bloco) => altura - MARGEM - pe.altura - RESPIRO - inicio;
     const tiposDoExercicio = (tipos: ListaDoCartao['exercicios'][number]['tipos']) => coluna(4, emLinhas(tipos).map((l) => linha(l.flatMap((tipo) => [
-      { altura: 7, desenhar: (y: number) => <Circle cx={tipo.x + 3.5} cy={y + 3.5} r={3.5} fill={corDaBolinha(tipo.cor, c)} /> },
+      { altura: 7, desenhar: (y: number) => <Circle cx={tipo.x + 3.5} cy={y + 3.5} r={3.5} fill={corDaBolinha(tipo.cor, c)} {...contornoDaForma} /> },
       t(tipo.texto, { tamanho: 11, x: tipo.x + 12, ...apoio(0.85) }),
     ]))));
     const daLista = (maximo: number) => {
@@ -175,13 +177,15 @@ function desenhar(d: DadosDoCartao, layout: LayoutDoCartao, fundo: FundoDoCartao
         cabendo(m.nome, larguraDoNome, { tamanho: 13, peso: m.recorde ? 700 : 600, x: MARGEM + recuo, ...(m.recorde ? { cor: viva(DOURADO) } : null) }, 2),
         t(m.serie, { tamanho: 15, peso: 800, x: LARGURA - MARGEM - doAMais, ancora: 'end' }),
         ...(m.aMais ? [t(m.aMais, { tamanho: 11, peso: 700, cor: viva(DOURADO), x: LARGURA - MARGEM, ancora: 'end' })] : []),
-        ...(m.recorde ? [icone(TROFEU, MARGEM, 13, viva(DOURADO), 2)] : []),
+        ...(m.recorde ? [icone(TROFEU, MARGEM, 13, viva(DOURADO), 2, c.contorno)] : []),
       ]);
       return {
         altura: conteudo.altura + 17,
         desenhar: (y) => (
           <>
-            <Rect x={MARGEM} y={y} width={UTIL} height={1} fill={c.texto} fillOpacity={0.22} />
+            {/* O contorno vai por baixo: um traço no próprio fio de 1 cobriria o fio. */}
+            {c.contorno ? <Rect x={MARGEM} y={y - 1} width={UTIL} height={3} fill={c.contorno} /> : null}
+            <Rect x={MARGEM} y={y} width={UTIL} height={1} fill={c.texto} fillOpacity={c.contorno ? 1 : 0.22} />
             {conteudo.desenhar(y + 9)}
           </>
         ),
@@ -200,7 +204,15 @@ function desenhar(d: DadosDoCartao, layout: LayoutDoCartao, fundo: FundoDoCartao
         ...(dia.hoje ? [disco(x, 21, c.texto), disco(x, 19, naFoto ? '#0A0A0A' : c.fundo)] : []),
         dia.treinou
           ? disco(x, 16, vermelho)
-          : { altura: 32, desenhar: (y: number) => <Circle cx={x} cy={y + 16} r={15.5} fill="none" stroke={c.texto} strokeOpacity={0.2} strokeWidth={1} /> },
+          : {
+            altura: 32,
+            desenhar: (y: number) => (
+              <>
+                {c.contorno ? <Circle cx={x} cy={y + 16} r={15.5} fill="none" stroke={c.contorno} strokeWidth={3} /> : null}
+                <Circle cx={x} cy={y + 16} r={15.5} fill="none" stroke={c.texto} strokeOpacity={c.contorno ? 1 : 0.2} strokeWidth={1} />
+              </>
+            ),
+          },
         t(String(dia.numero), { tamanho: 13, x, ancora: 'middle', ...numero }),
       ]),
     ]);
@@ -211,7 +223,7 @@ function desenhar(d: DadosDoCartao, layout: LayoutDoCartao, fundo: FundoDoCartao
       ...(d.sequencia ? [
         t(d.sequencia, { tamanho: 12, peso: 700, cor: viva(SEQUENCIA), x: LARGURA - MARGEM, ancora: 'end' }),
         // Sem a folga da estimativa (7%), o raio fica junto do texto.
-        icone(RAIO_DA_SEQUENCIA, LARGURA - MARGEM - larguraDoTexto(d.sequencia, 12, 700) * 0.93 - 17, 12, viva(SEQUENCIA), 2.2),
+        icone(RAIO_DA_SEQUENCIA, LARGURA - MARGEM - larguraDoTexto(d.sequencia, 12, 700) * 0.93 - 17, 12, viva(SEQUENCIA), 2.2, c.contorno),
       ] : []),
     ]),
     linha(dias),

@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { ChevronLeft, ChevronRight, CircleCheck, Crosshair, FolderHeart, Hand, Megaphone, PersonStanding, ShieldCheck, TriangleAlert, ZoomIn } from 'lucide-react-native';
 import { useId, useRef, useState } from 'react';
 import { AccessibilityInfo, Platform, StyleSheet, useWindowDimensions, View, type TextInput } from 'react-native';
@@ -62,8 +63,10 @@ import { Escolha } from '../../ui/Escolha';
 import { MensagemErro } from '../../ui/Estados';
 import { Folha } from '../../ui/Folha';
 import { IconeBotao } from '../../ui/IconeBotao';
+import { useEnderecoDoBlob } from '../../ui/ImagemProtegida';
 import { ListaComIcones } from '../../ui/ListaComIcones';
 import { Texto } from '../../ui/Texto';
+import { useCarregar } from '../../ui/useCarregar';
 import { codigoApi, errosPorCampo, textoDoErro } from '../../ui/erros';
 import { baixarComparacao } from '../baixarComparacao';
 import { ControlesDoEnquadramento } from '../ControlesDoEnquadramento';
@@ -499,6 +502,13 @@ export function FolhaCriarImagem({ poses, escolha, rascunho: r, aoMudar, estados
                   nome={nomeDaPrevia}
                   logoUrl={logoUrl ? urlDaApi(logoUrl) : null}
                   aoMedirLogo={(l, a) => setLogo((atual) => (atual.largura === l && atual.altura === a ? atual : { largura: l, altura: a }))}
+                  // Só depois de o quadro da foto a abrir: aí o `buscar` devolve o que já baixou, também após "Tentar de novo".
+                  desfocada={(i, lugar) => {
+                    const f = imagem.fotos[i];
+                    return tamanhos[f.fotoId]
+                      ? <FotoDesfocada key={f.fotoId} chave={f.fotoId} carregar={() => buscar(f)} rotacao={r.ajustes[f.fotoId]?.rotacao ?? 0} {...lugar} />
+                      : null;
+                  }}
                   foto={(i, estilo) => {
                     const f = imagem.fotos[i];
                     return (
@@ -590,6 +600,23 @@ export function FolhaCriarImagem({ poses, escolha, rascunho: r, aoMudar, estados
           aoConcluir={concluirMarcas} aoFechar={() => setMarcando(null)} />
       ) : null}
     </Folha>
+  );
+}
+
+/**
+ * O fundo do Stories sem moldura, como no arquivo: a foto inteira (girada como no quadro, sem o zoom nem o centro) cobrindo o
+ * lugar, desfocada. A imagem passa das bordas porque o desfoque do navegador clareia a beirada.
+ */
+function FotoDesfocada({ chave, carregar, rotacao, largura, altura, raio }: {
+  chave: string; carregar: () => Promise<Blob>; rotacao: number; largura: number; altura: number; raio: number;
+}) {
+  const { endereco } = useEnderecoDoBlob(useCarregar(chave, carregar).dados);
+  if (!endereco) return null;
+  const [l, a] = [largura + 4 * raio, altura + 4 * raio];
+  const [w, h] = rotacao % 180 ? [a, l] : [l, a];
+  return (
+    <Image source={{ uri: endereco }} cachePolicy="none" contentFit="cover" blurRadius={raio}
+      style={{ position: 'absolute', left: (largura - w) / 2, top: (altura - h) / 2, width: w, height: h, transform: [{ rotate: `${rotacao}deg` }] }} />
   );
 }
 

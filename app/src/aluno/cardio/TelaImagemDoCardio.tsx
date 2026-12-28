@@ -4,10 +4,10 @@ import { useRef, useState } from 'react';
 import type Svg from 'react-native-svg';
 
 import { imagemDoCardio, linhaDoDia, linhasDoHoje, tituloDoHoje } from '../../dominio/cartaoDoCardio';
-import { fundoNaTela, nomeDoArquivoDoCartao, PRIVACIDADE_DO_CARTAO, type FundoDoCartao, type Proporcao } from '../../dominio/cartaoDoTreino';
+import { fundoNaTela, fundosDisponiveis, nomeDoArquivoDoCartao, NOTA_DO_TRANSPARENTE, PRIVACIDADE_DO_CARTAO, type FundoDoCartao, type Proporcao } from '../../dominio/cartaoDoTreino';
 import { normalizarTreino } from '../../dominio/editorTreino';
 import { dataParaTela } from '../../dominio/formatos';
-import { fundosDoLayout, LAYOUTS_DO_CARDIO, motivoSemLayoutDeCardio, type LayoutDoCardio } from '../../dominio/layoutsDoCartao';
+import { LAYOUTS_DO_CARDIO, motivoSemLayoutDeCardio, type LayoutDoCardio } from '../../dominio/layoutsDoCartao';
 import { todasAsSessoes } from '../../dominio/semanasDoTreino';
 import { mostrarViaOvertraining } from '../../dominio/viaOvertraining';
 import { useAluno } from '../../offline/AlunoProvider';
@@ -26,7 +26,7 @@ import { TelaDoAluno } from '../TelaDoAluno';
 import { useSessaoDoDia } from '../useSessaoDoDia';
 
 const HISTORICO = '/aluno/historico';
-const NOTAS = comIcones([...PRIVACIDADE_DO_CARTAO, 'Fundo transparente: baixe a imagem e ponha por cima da sua foto.'], [ShieldCheck, Smartphone, Layers]);
+const NOTAS = comIcones([...PRIVACIDADE_DO_CARTAO, NOTA_DO_TRANSPARENTE], [ShieldCheck, Smartphone, Layers]);
 
 /**
  * A imagem do cardio para compartilhar (`?data=&id=`): "Cardio" é o registro `id`; "Hoje teve" junta o treino e os cardios da
@@ -81,7 +81,7 @@ export function TelaImagemDoCardio() {
     nomeDaConsultoria: marca?.nome ?? '', corPrimaria: marca?.corPrimaria ?? null, logo: logo.dados ?? null, foto: foto.atual, via: mostrarViaOvertraining(marca),
     cardio, hoje, tituloDoHoje: tituloDoHoje(data, dia.hoje), linhaDoDia: linhaDoDia(data),
   };
-  const fundos = fundosDoLayout(layout, !!dados.foto);
+  const fundos = fundosDisponiveis(!!dados.foto);
   const fundo = fundoNaTela(fundoEscolhido, fundos);
   return (
     <TelaDoAluno bordas={['top']}>

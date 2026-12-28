@@ -89,8 +89,8 @@ describe('comemoração e cartão do treino (Engajamento 0.4, D10)', () => {
   });
 
   it('fundos: "Com foto" só com foto, por último e nunca o inicial (a foto é privada); a escolha vale pelo id', () => {
-    expect(fundosDisponiveis(false)).toEqual(['marca', 'escuro', 'claro']);
-    expect(fundosDisponiveis(true)).toEqual(['marca', 'escuro', 'claro', 'foto']);
+    expect(fundosDisponiveis(false)).toEqual(['marca', 'escuro', 'claro', 'transparente']);
+    expect(fundosDisponiveis(true)).toEqual(['marca', 'escuro', 'claro', 'transparente', 'foto']);
     expect(fundoNaTela(null, fundosDisponiveis(true))).toBe('marca');
     expect(fundoNaTela('foto', fundosDisponiveis(true))).toBe('foto');
     // A foto chega depois: a escolha do aluno não muda. A foto sai: volta à cor da marca.
@@ -98,9 +98,8 @@ describe('comemoração e cartão do treino (Engajamento 0.4, D10)', () => {
     expect(fundoNaTela('foto', fundosDisponiveis(false))).toBe('marca');
   });
 
-  it('transparente: só quando pedido, antes da foto, texto branco com contorno', () => {
-    expect(fundosDisponiveis(true, true)).toEqual(['marca', 'escuro', 'claro', 'transparente', 'foto']);
-    expect(fundoNaTela('transparente', fundosDisponiveis(false))).toBe('marca');
+  it('transparente: sem foto também, texto branco com contorno', () => {
+    expect(fundoNaTela('transparente', fundosDisponiveis(false))).toBe('transparente');
     expect(coresDoFundo('transparente', '#B91C1C')).toMatchObject({ texto: '#FFFFFF', suave: '#FFFFFF', contorno: '#111318' });
     expect(coresDoFundo('foto', '#B91C1C').contorno).toBeUndefined();
   });

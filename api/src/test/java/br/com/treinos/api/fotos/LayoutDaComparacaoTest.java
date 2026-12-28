@@ -30,6 +30,12 @@ class LayoutDaComparacaoTest {
         // Stories sem moldura: antes, cada foto era uma tira de 536×1920.
         Arte stories = LayoutDaComparacao.arte(FormatoDaArte.STORIES, 2, opcoes(null, true, 100, 0.75));
         assertThat(stories.fundo()).isEqualTo("#111111");
+        // Só no Stories: a primeira foto desfocada atrás de tudo, sem entrar na conta dos quadros.
+        assertThat(stories.elementos().getFirst()).isEqualTo(new Arte.Desfoque(new Retangulo(0, 0, 1080, 1920), 0));
+        for (FormatoDaArte formato : List.of(FormatoDaArte.QUADRADO, FormatoDaArte.FEED)) {
+            assertThat(LayoutDaComparacao.arte(formato, 2, opcoes(null, true, 100, 0.75)).elementos())
+                    .noneMatch(Arte.Desfoque.class::isInstance);
+        }
         assertThat(stories.lugaresDasFotos()).containsExactly(new Retangulo(0, 548, 536, 714), new Retangulo(544, 548, 536, 714));
         assertThat(stories.elementos()).filteredOn(Arte.Logo.class::isInstance).map(e -> ((Arte.Logo) e).lugar())
                 .containsExactly(new Retangulo(240, 1584, 600, 86));
