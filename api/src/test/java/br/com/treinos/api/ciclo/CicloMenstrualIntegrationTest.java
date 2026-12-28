@@ -176,6 +176,13 @@ class CicloMenstrualIntegrationTest extends AbstractIntegrationTest {
         assertThat(exportado.path("cicloMenstrual").path("registros")).hasSize(1);
         assertThat(exportado.path("cadastro").path("sexo").asString()).isEqualTo("FEMININO");
 
+        // Desligado, o que foi registrado continua guardado, mas não sai no arquivo da equipe.
+        api.post("/aluno/ciclo/desativar", alunoLogin, Map.of(), 200);
+        JsonNode semCiclo = api.get("/alunos/" + aluno + "/exportacao", treinador, 200);
+        assertThat(semCiclo.path("cicloMenstrual").path("registros")).isEmpty();
+        assertThat(semCiclo.path("cicloMenstrual").path("ativo").asBoolean()).isFalse();
+        assertThat(banco.queryForObject("select count(*) from ciclo_registro where aluno_id = ?", Integer.class, aluno)).isEqualTo(1);
+
         api.patch("/alunos/" + aluno + "/situacao", treinador, Map.of("ativo", false), 200);
         api.post("/alunos/" + aluno + "/anonimizar", treinador, Map.of("nomeConfirmado", "Aluna Fictícia Ciclo"), 200);
         assertThat(banco.queryForObject("select count(*) from ciclo_registro where aluno_id = ?", Integer.class, aluno)).isZero();
