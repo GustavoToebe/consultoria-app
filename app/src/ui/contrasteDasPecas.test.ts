@@ -485,6 +485,18 @@ describe.each(BASES.flatMap(([nome, base, escuro, variante]) => [false, true].ma
   });
 });
 
+describe.each(VARIANTES)('AreaDeFoto no tema %s', (_nome, cores) => {
+  it('vazia: tracejado `bordaCampo` ≥ 3:1 e rótulo e dica ≥ 4,5:1 sobre `superficie2`', () => {
+    expect(contraste(cores.bordaCampo, cores.superficie2)).toBeGreaterThanOrEqual(3);
+    for (const texto of [cores.texto, cores.textoSuave]) expect(contraste(texto, cores.superficie2)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('soltando: borda `acao` ≥ 3:1 e rótulo e dica ≥ 4,5:1 sobre `acaoSuave`', () => {
+    expect(contraste(cores.acao, cores.acaoSuave)).toBeGreaterThanOrEqual(3);
+    for (const texto of [cores.texto, cores.textoSuave]) expect(contraste(texto, cores.acaoSuave)).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
 describe.each(Object.entries(CORES_DO_BALAO))('prévia do balão do WhatsApp (%s)', (_modo, c) => {
   it('texto, hora e o "Digite a mensagem…" ≥ 4,5:1 sobre o balão e sobre o trecho monoespaçado', () => {
     for (const fundo of [c.balao, c.codigo]) {

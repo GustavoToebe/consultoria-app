@@ -1,4 +1,3 @@
-import * as Clipboard from 'expo-clipboard';
 import { Copy, ExternalLink, Mail, MessageSquareText } from 'lucide-react-native';
 import { Platform, StyleSheet, View } from 'react-native';
 
@@ -17,6 +16,7 @@ import { LinhaDeDado, ListaDeDados } from '../../ui/ListaDeDados';
 import { QuadradoDaRede } from '../../ui/RedesSociais';
 import { Texto } from '../../ui/Texto';
 import { useAbrirWhatsApp } from './useAbrirWhatsApp';
+import { copiarOuFalhar } from '../../ui/copiarOuFalhar';
 
 const WEB = Platform.OS === 'web';
 
@@ -38,7 +38,7 @@ export function ContatoDaInscricao({ dados, podeAlterar, aoResponder }: {
   // A API guarda só o usuário; o link é montado aqui e só abre https do Instagram (`abrirLinkExterno`, sem token).
   const linkDoInstagram = linkDoPerfilDoAluno('instagram', dados.instagram);
   const copiar = (texto: string, oque: string) => {
-    Clipboard.setStringAsync(texto).then(
+    copiarOuFalhar(texto).then(
       () => avisar(`${oque} copiado.`, 'sucesso'),
       () => avisar('Não foi possível copiar. Selecione e copie à mão.', 'perigo'),
     );

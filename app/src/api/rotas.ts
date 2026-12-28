@@ -18,7 +18,6 @@ import type {
   ContratacaoResponse,
   EncerrarContratacaoRequest,
   ResultadoDoLote,
-  ContratarRequest,
   ConferenciasDePagamento,
   FinanceiroDoAluno,
   FiltroDeSituacao,
@@ -3057,13 +3056,11 @@ export const arquivarPlanoComercial = (id: string, versao: number) =>
     corpo: { versao },
   });
 
+export const desarquivarPlanoComercial = (id: string, versao: number) =>
+  requisicao<PlanoResponse>(`/financeiro/planos/${seg(id)}/desarquivar`, { metodo: "POST", corpo: { versao } });
+
 export const listarContratacoesDoAluno = (alunoId: string) =>
   requisicao<ContratacaoResponse[]>(`/alunos/${seg(alunoId)}/contratacoes`);
-export const contratarPlano = (alunoId: string, corpo: ContratarRequest) =>
-  requisicao<ContratacaoResponse>(`/alunos/${seg(alunoId)}/contratacoes`, {
-    metodo: "POST",
-    corpo,
-  });
 export const alterarContratacao = (
   id: string,
   corpo: AlterarContratacaoRequest,

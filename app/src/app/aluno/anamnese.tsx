@@ -7,6 +7,7 @@ import { MensagemErro, Vazio } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { Tela } from '../../ui/Tela';
 import { useCarregar } from '../../ui/useCarregar';
+import { LARGURA_LEITURA_DO_ALUNO } from '../../tema/tokens';
 
 /** Anamnese do aluno: a pendente (para responder) ou a última enviada (só leitura). */
 export default function AnamneseAluno() {
@@ -19,7 +20,7 @@ export default function AnamneseAluno() {
   // memória) e a tela quebrava enquanto a anamnese carregava (achado pelo teste de tela, 19/10).
   const id = a?.id ?? null;
   const rascunho = useCarregar(chave, async (c) => ({ chave: c, valor: id ? await repositorio.lerRascunhoAnamnese(id) : null }));
-  return <Tela largura={720} rolar={false} bordas={['top']}>
+  return <Tela largura={LARGURA_LEITURA_DO_ALUNO} rolar={false} bordas={['top']}>
     <Cabecalho titulo="Anamnese" voltar="/aluno" />
     {resultado.carregando || rascunho.carregando ? <Esqueleto texto="Carregando anamnese" /> : null}
     {resultado.erro ? <MensagemErro texto={textoDoErro(resultado.erro)} /> : null}

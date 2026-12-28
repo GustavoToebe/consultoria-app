@@ -138,10 +138,10 @@ test('trocar a chave: o campo nasce vazio, a máscara segue o tipo e mudar o tip
   await page.getByRole('button', { name: 'Trocar a chave' }).click();
   await expect(page.getByLabel('Nova chave Pix')).toHaveValue('');
   await expect(page.getByLabel('Nova chave Pix')).toBeFocused();
-  // O fantasma "Manter" começa na mesma borda do campo (o texto, sem o recuo do preenchimento de 16 px).
+  // O "Manter" (secundário) começa na mesma borda do campo.
   const campo = await caixaParada(page.getByLabel('Nova chave Pix'));
   const manter = await caixaParada(page.getByRole('button', { name: 'Manter a chave gravada' }));
-  expect(Math.abs((manter?.x ?? 0) + 16 - (campo?.x ?? 0))).toBeLessThan(1.5);
+  expect(Math.abs((manter?.x ?? 0) - (campo?.x ?? 0))).toBeLessThan(1.5);
   await page.getByRole('button', { name: 'Manter a chave gravada' }).click();
   await expect(page.getByText(CHAVE_PIX_FALSA_MASCARADA)).toBeVisible();
   // O campo sumiu: o foco vai ao "Trocar a chave", que voltou no lugar dele (e não ao início da página).

@@ -32,6 +32,7 @@ class TrocaLivreOpcaoIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired private MockMvc mvc;
     @Autowired private JsonMapper json;
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate banco;
     private ApiDeTeste api;
     private JsonNode treinador;
     private UUID alunoId;
@@ -83,6 +84,10 @@ class TrocaLivreOpcaoIntegrationTest extends AbstractIntegrationTest {
 
         assertThat(salvar(treinador, c -> c.put("alunoTrocaLivre", true)).get("alunoTrocaLivre").asBoolean()).isTrue();
         assertThat(api.get("/eu", aluno, 200).get("alunoTrocaLivre").asBoolean()).isTrue();
+        // Só a mudança audita (desligar e religar); ausente e nulo não.
+        assertThat(banco.queryForObject("select count(*) from auditoria a join usuario u on u.consultoria_id = a.consultoria_id "
+                + "where u.email = ? and a.acao = 'TROCA_LIVRE_DO_ALUNO_ALTERADA'", Integer.class,
+                treinador.get("usuario").get("email").asString())).isEqualTo(2);
     }
 
     @Test

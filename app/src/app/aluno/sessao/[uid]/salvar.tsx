@@ -8,6 +8,7 @@ import { Cabecalho } from '../../../../ui/Cabecalho';
 import { Esqueleto } from '../../../../ui/Esqueleto';
 import { Vazio } from '../../../../ui/Estados';
 import { Tela } from '../../../../ui/Tela';
+import { LARGURA_LEITURA_DO_ALUNO } from '../../../../tema/tokens';
 
 /** "Salvar treino" do treino daquele dia (aberto pelo "Concluir treino"). A rota só monta a tela. */
 export default function SalvarTreinoDoDia() {
@@ -18,7 +19,7 @@ export default function SalvarTreinoDoDia() {
 
   if (!dia.carregado) {
     return (
-      <Tela bordas={['top', 'bottom']} largura={720}>
+      <Tela bordas={['top', 'bottom']} largura={LARGURA_LEITURA_DO_ALUNO}>
         <Cabecalho titulo="Salvar treino" voltar={voltar} />
         <Esqueleto />
       </Tela>
@@ -27,7 +28,7 @@ export default function SalvarTreinoDoDia() {
   // Sem a sessão, com a chave desligada ou numa data que o servidor não aceita, não há o que salvar.
   if (!dia.treino || !dia.sessao || !retornoHabilitado || !podeConcluirEm(dia.data, dia.hoje)) {
     return (
-      <Tela bordas={['top', 'bottom']} largura={720}>
+      <Tela bordas={['top', 'bottom']} largura={LARGURA_LEITURA_DO_ALUNO}>
         <Cabecalho titulo="Salvar treino" voltar={voltar} />
         <Vazio texto="Este treino não pode ser salvo agora. Volte ao treino para conferir."
           acao={{ rotulo: 'Voltar ao treino', aoTocar: () => router.replace(dia.sessao ? voltar : '/aluno/treino') }} />

@@ -13,7 +13,7 @@ import { CampoQueCresce } from '../../../ui/CampoQueCresce';
 import { MensagemErro } from '../../../ui/Estados';
 import { separarErros } from '../../../ui/erros';
 import { Folha } from '../../../ui/Folha';
-import { ContadorDeCaracteres } from '../../dieta/ContadorDeCaracteres';
+import { ContadorDeCaracteres } from '../../../ui/ContadorDeCaracteres';
 import { ehConflito } from '../agente';
 import { corpoDaFonte } from './useFontes';
 

@@ -19,6 +19,7 @@ import { useCarregar } from '../../ui/useCarregar';
 import { ConteudoDoAcessoPausado } from './ConteudoDoAcessoPausado';
 import { FolhaCheckoutTransparente } from './FolhaCheckoutTransparente';
 import { pagamentoDoAluno } from './pagamentoDoAluno';
+import { LARGURA_LEITURA_DO_ALUNO } from '../../tema/tokens';
 
 const ERRO_SEM_INTERNET = 'Conecte-se à internet para ver suas cobranças e regularizar o acesso.';
 
@@ -132,7 +133,7 @@ export function TelaAcessoPausado() {
   };
 
   return (
-    <Tela largura={720}>
+    <Tela largura={LARGURA_LEITURA_DO_ALUNO}>
       <ConteudoDoAcessoPausado
         dados={carga.dados}
         falha={semInternet || carga.erro ? (

@@ -27,7 +27,6 @@ export interface PreviaDeGeracao {
 
 const seg = (valor: string) => encodeURIComponent(valor);
 
-/** Substitui o `contratarPlano` de `rotas.ts`, que não manda `gerarMesesAnteriores`. */
 export const contratarPlano = (alunoId: string, corpo: ContratarComGeracaoRequest) =>
   requisicao<ContratacaoResponse>(`/alunos/${seg(alunoId)}/contratacoes`, { metodo: 'POST', corpo });
 

@@ -27,7 +27,7 @@ import { apagarVideoCortado } from '../../../modules/cortar-video';
 import { useAluno } from '../../offline/AlunoProvider';
 import type { RegistroLocal } from '../../offline/repositorioLocal';
 import { useSessao } from '../../sessao/SessaoProvider';
-import { espaco } from '../../tema/tokens';
+import { espaco, LARGURA_LEITURA_DO_ALUNO } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
@@ -70,7 +70,7 @@ function focarDepoisDoPainel(alvo: { current: TextInput | null }) {
 }
 
 /** Coluna central do formulário na tela larga (a mesma largura das telas de formulário do aluno). */
-const LARGURA_DO_FORMULARIO = 720;
+const LARGURA_DO_FORMULARIO = LARGURA_LEITURA_DO_ALUNO;
 
 interface Props {
   versaoId: string;

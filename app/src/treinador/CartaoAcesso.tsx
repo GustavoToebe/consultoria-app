@@ -1,4 +1,3 @@
-import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { Copy, Ellipsis } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
@@ -38,6 +37,7 @@ import { Texto } from '../ui/Texto';
 import { FolhaAlterarEmailDeAcesso } from './FolhaAlterarEmailDeAcesso';
 import { FolhaDeAcoes } from './FolhaDeAcoes';
 import { useCarregarDaFicha } from './cacheDaFicha';
+import { copiarOuFalhar } from '../ui/copiarOuFalhar';
 
 /**
  * Acesso do aluno ao app. Sem conta: gera o convite (código de 10 letras e link, válidos por 7 dias; gerar outro
@@ -62,7 +62,7 @@ import { useCarregarDaFicha } from './cacheDaFicha';
  * diz o caminho (e-mail do cadastro, convite ou senha provisória) e "Cadastrar e-mail"/"Corrigir e-mail" abre a ficha editando.
  * Desde 05/12: a senha volta para a linha Senha ("Definir senha provisória" sem senha, "Definir nova senha" com ela), o ⋯ fica
  * com a pausa e o desativar e some quando não sobra item (`acoesDoAcesso`, `temAcoesNoMenu`), e "Enviar acesso no WhatsApp" e
- * "Copiar mensagem" vão para o rodapé do cartão (`RodapeDeAcoes`, como a `BarraDeSalvar`). Desde 10/12 a linha Convite ("Gerar
+ * "Copiar mensagem" vão para o rodapé do cartão (`RodapeDeAcoes`). Desde 10/12 a linha Convite ("Gerar
  * convite", com o código e o link no destaque) vale também para a conta liberada ainda sem senha (`acoes.conviteNaLinha`; saiu do
  * ⋯, onde o treinador não achava o convite), e "Senha: não criada" diz na nota que ninguém criou senha. Desde 11/12
  * (`docs/planos/acesso-ao-app-rodape-11-12.md`): o rodapé é local (dica sem telefone com "cadastrar telefone" à esquerda ou em
@@ -116,7 +116,7 @@ export function CartaoAcesso({ aluno, aoAlterar, esticar }: {
   };
 
   const copiar = (texto: string, oque: string, aoCopiar?: () => void) => {
-    Clipboard.setStringAsync(texto).then(
+    copiarOuFalhar(texto).then(
       () => { avisar(`${oque} copiado.`, 'sucesso'); aoCopiar?.(); },
       () => avisar('Não foi possível copiar. Selecione e copie à mão.', 'perigo'),
     );

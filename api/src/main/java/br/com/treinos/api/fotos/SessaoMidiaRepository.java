@@ -19,8 +19,6 @@ interface SessaoMidiaRepository extends JpaRepository<SessaoMidia, UUID> {
     /** Da consultoria atual (o tenant da sessão): as que ficaram na {@code situacao} dada antes de {@code limite}. */
     List<SessaoMidia> findBySituacaoAndCriadoEmBefore(String situacao, Instant limite);
 
-    long countBySessaoConcluidaIdAndSituacao(UUID sessaoConcluidaId, String situacao);
-
     /** Limite diário do aluno: as de hoje contam, pendentes e ok (as removidas já não existem). */
     long countByAlunoIdAndCriadoEmAfter(UUID alunoId, Instant desde);
 }

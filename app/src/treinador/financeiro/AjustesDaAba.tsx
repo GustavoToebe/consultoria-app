@@ -1,21 +1,19 @@
 import { Link, router } from 'expo-router';
 import { Children, useEffect, useRef, type ReactNode } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Switch } from '../../components/ui/switch';
 import { deixarParaONavegador, type CliqueDoNavegador } from '../../dominio/cliqueDeLink';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco, fontes, LARGURA_DUAS_COLUNAS, LARGURA_FORMULARIO, LARGURA_MENU_LATERAL } from '../../tema/tokens';
-import { Botao } from '../../ui/Botao';
+import { espaco, fontes, LARGURA_DUAS_COLUNAS, LARGURA_FORMULARIO } from '../../tema/tokens';
 import { useSaidaGuardada } from '../../ui/GuardaDeSaida';
-import { RodapeDeAcoes } from '../../ui/LinhaDeAcoes';
 import { useRolagem } from '../../ui/RolagemComTopo';
 import { Texto } from '../../ui/Texto';
 import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
 
 /**
  * Peças das abas de ajustes do Financeiro (Lembretes e Recebimento; lembretes e recebimento, 19/11): as duas colunas
- * (ajustes 2fr, apoio 1fr), a linha de opção com interruptor, a barra de salvar no rodapé do cartão e o link para outra aba.
+ * (ajustes 2fr, apoio 1fr), a linha de opção com interruptor e o link para outra aba.
  * Locais de propósito: se uma terceira tela precisar, sobem para `ui/` (sugestão para o design system).
  */
 
@@ -102,51 +100,6 @@ export function LinhaDeOpcao({ alvo, titulo, descricao, interruptor, controle, c
   );
 }
 
-/**
- * Rodapé do cartão de ajustes, separado por um fio `divisor` de ponta a ponta. Sem alteração, só o texto (`semAlteracao`,
- * "Tudo salvo"), sem botão desativado; com alteração, "Alterações não salvas", "Descartar" e "Salvar". O status é região viva;
- * descartar leva o foco a ele (os botões somem). No celular as ações vão em coluna, a principal em cima (`RodapeDeAcoes`).
- */
-export function BarraDeSalvar({ mudou, enviando, aoSalvar, aoDescartar, rotuloSalvar = 'Salvar', rotuloAcessivelSalvar, rotuloAcessivelDescartar, semAlteracao = 'Tudo salvo', erro }: {
-  mudou: boolean;
-  enviando: boolean;
-  aoSalvar: () => void;
-  aoDescartar: () => void;
-  rotuloSalvar?: string;
-  rotuloAcessivelSalvar?: string;
-  rotuloAcessivelDescartar?: string;
-  semAlteracao?: string;
-  /** Erro do salvar que não é de um campo: fica na barra, perto da ação. */
-  erro?: ReactNode;
-}) {
-  const { cores, bordas } = useTema();
-  const { width } = useWindowDimensions();
-  const status = useRef<View>(null);
-  // O mesmo recuo do `Cartao`: o fio vai de borda a borda do cartão, como o filete da faixa do título.
-  const recuo = espaco(width >= LARGURA_MENU_LATERAL ? 2.5 : 2);
-  const descartar = () => {
-    aoDescartar();
-    requestAnimationFrame(() => status.current?.focus());
-  };
-  return (
-    <View style={[estilos.barra, { borderTopWidth: bordas.item, borderTopColor: cores.divisor, marginHorizontal: -recuo, paddingHorizontal: recuo }]}>
-      {erro}
-      <RodapeDeAcoes empilhar={width < LARGURA_MENU_LATERAL} status={(
-        <View ref={status} tabIndex={-1} aria-live="polite" style={estilos.status}>
-          <Texto variante="suave" cor={mudou ? cores.texto : undefined}>{mudou ? 'Alterações não salvas' : semAlteracao}</Texto>
-        </View>
-      )}>
-        {mudou ? (
-          <>
-            <Botao rotulo="Descartar" rotuloAcessivel={rotuloAcessivelDescartar} tipo="secundario" desabilitado={enviando} aoTocar={descartar} />
-            <Botao rotulo={rotuloSalvar} rotuloAcessivel={rotuloAcessivelSalvar} carregando={enviando} aoTocar={aoSalvar} />
-          </>
-        ) : null}
-      </RodapeDeAcoes>
-    </View>
-  );
-}
-
 type Aba = 'cobrancas' | 'planos';
 
 /**
@@ -184,7 +137,5 @@ const estilos = StyleSheet.create({
   textos: { flex: 1, minWidth: 0, gap: 2 },
   // Em linha e encostado à direita: o `Selo` tem `alignSelf: flex-start`, que numa coluna o puxaria para a esquerda.
   controle: { width: COLUNA_DO_CONTROLE, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center' },
-  barra: { paddingTop: espaco(2), gap: espaco(1) },
-  status: { minHeight: 44, justifyContent: 'center' },
   link: { fontFamily: fontes.semi, textDecorationLine: 'underline' },
 });
