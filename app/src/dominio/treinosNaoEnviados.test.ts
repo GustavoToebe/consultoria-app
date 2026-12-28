@@ -172,3 +172,19 @@ describe('cardio ainda não enviado', () => {
     expect(avisoAoSairComPendencias(0, 0, 0, { cardios: 1 })).toContain('1 cardio ainda não enviado. Sair apaga esse registro.');
   });
 });
+
+describe('cronômetro do cardio em andamento', () => {
+  const vazia = { registros: [], sessoesConcluidasNoAparelho: [], mobilidadeNoAparelho: [], aguaNoAparelho: [], notasNoAparelho: [], midias: [] };
+  const cardioEmAndamento = { data: '2026-10-19', tipo: null, timer: { inicioEm: 0, pausadoEm: null } };
+
+  it('entra no aviso do "Sair", sozinho ou depois do que falta enviar', () => {
+    expect(avisoAoSairComPendencias(...naoEnviadosDoAparelho({ ...vazia, cardioEmAndamento })))
+      .toBe('Você tem um cardio em andamento, ainda não salvo. Sair o apaga.');
+    expect(avisoAoSairComPendencias(...naoEnviadosDoAparelho({ ...vazia, registros: [{ situacao: 'LOCAL', data: '2026-10-19', sessaoUid: 'a' }], cardioEmAndamento })))
+      .toBe('Você tem 1 treino ainda não enviado. Sair apaga esse registro. Conecte-se e sincronize antes, se puder. Você tem um cardio em andamento, ainda não salvo. Sair o apaga.');
+  });
+
+  it('sem cronômetro, nada muda', () => {
+    expect(avisoAoSairComPendencias(...naoEnviadosDoAparelho({ ...vazia, cardioEmAndamento: null }))).toBeNull();
+  });
+});

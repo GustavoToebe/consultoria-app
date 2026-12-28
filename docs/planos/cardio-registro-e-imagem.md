@@ -108,7 +108,9 @@ inclinacao?, nivel?, andares?, batimentoMedio?, calorias?, esforco?, removido, a
 
 ## Offline e idempotência
 - Depósito próprio nas duas implementações: tabela `registro_cardio` no SQLite (`VERSAO_ESQUEMA` 13 → 14; renumerar se outra
-  frente subir antes) e chave `registrosCardio` na web. `cardioEmAndamento` fica no `kv`.
+  frente subir antes) e chave `registrosCardio` na web. `cardioEmAndamento` fica no `kv` e leva o `id` do registro, criado ao começar (gravar o mesmo tempo duas
+  vezes, por app morto ou duas abas, vira upsert). O cronômetro não é fila, mas entra no aviso do "Sair" e do "Excluir conta" numa frase à parte.
+- Intervalado com registro não oferece o timer de novo (salvar de novo apagaria distância e esforço); desmarcar e apagar com o timer terminado encerra o cronômetro.
 - Fila: último depósito do ciclo do `Sincronizador` (um 5xx dele não segura o treino). Rota ainda inexistente
   (`ehRotaNovaIndisponivel`) mantém `LOCAL`. 403 marca `FALHOU` com texto neutro, sem laço.
 - Entra em toda conta de pendência, no aviso do "Sair", em `reterSoAFila` (só `LOCAL`) e na limpeza.

@@ -1,4 +1,4 @@
-import type { MarcacaoDoDiaLocal, RegistroCardioLocal, RegistroAguaLocal, RegistroLocal, RegistroMobilidadeLocal, RegistroNotaLocal, RegistroSessaoConcluidaLocal } from '../offline/repositorioLocal';
+import type { CardioEmAndamento, MarcacaoDoDiaLocal, RegistroCardioLocal, RegistroAguaLocal, RegistroLocal, RegistroMobilidadeLocal, RegistroNotaLocal, RegistroSessaoConcluidaLocal } from '../offline/repositorioLocal';
 import type { AparelhoLocal } from './aparelhoSincronizado';
 import type { MidiaPendente } from './midiaDoTreino';
 
@@ -57,6 +57,8 @@ export interface OutrosNaoEnviados {
   aparelhos?: number;
   /** Registros de cardio (inclusive a exclusão ainda não enviada). */
   cardios?: number;
+  /** O cronômetro do cardio. Não é fila nem sincroniza: os avisos falam dele numa frase à parte. */
+  cardioEmAndamento?: boolean;
 }
 
 /** A fila do aparelho como o `useAluno()` a entrega (vazia com a chave do retorno desligada). */
@@ -71,6 +73,7 @@ export interface FilaDoAparelho {
   midias: readonly Pick<MidiaPendente, 'tipo' | 'estado'>[];
   aparelhos?: readonly Pick<AparelhoLocal, 'situacao'>[];
   cardiosNoAparelho?: readonly Pick<RegistroCardioLocal, 'situacao'>[];
+  cardioEmAndamento?: CardioEmAndamento | null;
 }
 
 const marcacaoSeHouver = (n: number) => (n > 0 ? { marcacao: n } : {});
@@ -87,6 +90,7 @@ export function naoEnviadosDoAparelho(f: FilaDoAparelho): [number, number, numbe
       ...marcacaoSeHouver(diasDeMarcacaoNaoEnviados(f.marcacoesNoAparelho ?? [])), notas: notasNaoEnviadas(f.notasNoAparelho), ...midiasNaoEnviadas(f.midias),
       ...aparelhosSeHouver((f.aparelhos ?? []).filter((a) => a.situacao !== 'ENVIADO').length),
       ...cardiosSeHouver((f.cardiosNoAparelho ?? []).filter((c) => c.situacao !== 'ENVIADO').length),
+      ...(f.cardioEmAndamento ? { cardioEmAndamento: true } : {}),
     },
   ];
 }
@@ -137,9 +141,12 @@ export function descreverNaoEnviados(
   };
 }
 
+export const CARDIO_EM_ANDAMENTO = 'um cardio em andamento, ainda não salvo';
+
 /** Texto do painel "Sair da conta?" do aluno; sem nada pendente no aparelho não há aviso. */
 export function avisoAoSairComPendencias(treinos: number, diasDeMobilidade = 0, diasDeAgua = 0, outros: OutrosNaoEnviados = {}): string | null {
   const d = descreverNaoEnviados(treinos, diasDeMobilidade, diasDeAgua, outros);
-  if (!d) return null;
-  return `Você tem ${d.texto} ainda não ${d.enviado}. Sair apaga ${d.esse}. Conecte-se e sincronize antes, se puder.`;
+  const envio = d ? `Você tem ${d.texto} ainda não ${d.enviado}. Sair apaga ${d.esse}. Conecte-se e sincronize antes, se puder.` : null;
+  const cardio = outros.cardioEmAndamento ? `Você tem ${CARDIO_EM_ANDAMENTO}. Sair o apaga.` : null;
+  return [envio, cardio].filter(Boolean).join(' ') || null;
 }

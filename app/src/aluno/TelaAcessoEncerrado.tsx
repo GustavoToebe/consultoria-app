@@ -63,11 +63,11 @@ function useFilaParada(usuarioId: string | undefined): string | null {
     if (!usuarioId) return;
     let vivo = true;
     const r = abrirRepositorio(usuarioId, novoUid);
-    Promise.all([r.listar(), r.listarSessoesConcluidas(), r.listarMobilidade(), r.listarAgua(), r.listarMarcacoesDaDieta(), r.listarNotas(), r.listarMidias(), r.lerAparelhos(), r.listarCardios()])
-      .then(([registros, sessoesConcluidasNoAparelho, mobilidadeNoAparelho, aguaNoAparelho, marcacoesNoAparelho, notasNoAparelho, midias, aparelhos, cardiosNoAparelho]) => {
+    Promise.all([r.listar(), r.listarSessoesConcluidas(), r.listarMobilidade(), r.listarAgua(), r.listarMarcacoesDaDieta(), r.listarNotas(), r.listarMidias(), r.lerAparelhos(), r.listarCardios(), r.lerCardioEmAndamento()])
+      .then(([registros, sessoesConcluidasNoAparelho, mobilidadeNoAparelho, aguaNoAparelho, marcacoesNoAparelho, notasNoAparelho, midias, aparelhos, cardiosNoAparelho, cardioEmAndamento]) => {
         if (!vivo) return;
         setAviso(avisoDaFilaParada({
-          registros, sessoesConcluidasNoAparelho, mobilidadeNoAparelho, aguaNoAparelho, marcacoesNoAparelho, notasNoAparelho, midias, aparelhos, cardiosNoAparelho,
+          registros, sessoesConcluidasNoAparelho, mobilidadeNoAparelho, aguaNoAparelho, marcacoesNoAparelho, notasNoAparelho, midias, aparelhos, cardiosNoAparelho, cardioEmAndamento,
         }));
       })
       .catch(() => undefined)

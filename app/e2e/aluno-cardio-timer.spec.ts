@@ -10,7 +10,7 @@ import type { Cardio, RegistroEnvio, Sessao } from '../src/api/tipos';
  * pacote com as chaves novas é aceito pelo aparelho (D16); o bloco novo mostra o protocolo no cabeçalho e a prévia do
  * treinador. Relógio falso do Playwright, com o `Date.now` andando (o `fixarHoje` congelaria o timer); dados fictícios.
  */
-const PASTA = 'C:/Users/gusta/Documents/consultoria-app/capturas/27-11-cardio-aluno';
+const PASTA = process.env.E2E_CAPTURAS ?? 'test-results/capturas-cardio-aluno';
 const CAMINHO = '/aluno/sessao/cardio/esteira?data=2026-10-19';
 
 /**

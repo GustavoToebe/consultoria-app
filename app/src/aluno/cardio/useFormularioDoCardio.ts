@@ -7,6 +7,7 @@ import { dataDaTela, dataParaTela } from '../../dominio/formatos';
 import { camposDoTipo, erroDaData, lerCampos, ritmoDoRegistro, unidadeDaDistancia, type CampoDoCardio } from '../../dominio/registroDeCardio';
 import { novoUid } from '../../dominio/uid';
 import { useAluno } from '../../offline/AlunoProvider';
+import type { RegistroCardioLocal } from '../../offline/repositorioLocal';
 import { useAviso } from '../../ui/Aviso';
 import { focarPrimeiroComErro } from '../../ui/erros';
 import { caminhoDaImagem, pedidoDosCampos, type AlvoDoCardio } from './alvoDoCardio';
@@ -30,8 +31,8 @@ export function useFormularioDoCardio(alvo: AlvoDoCardio, aoSalvo: () => void) {
   const [tentou, setTentou] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [falha, setFalha] = useState<string | null>(null);
-  // Um id por formulário: tocar em salvar de novo depois de uma falha não cria outro cardio.
-  const [id] = useState(() => alvo.registro?.id ?? novoUid());
+  // Um id por formulário (o do cronômetro, quando veio dele): salvar de novo não cria outro cardio.
+  const [id] = useState(() => alvo.registro?.id ?? alvo.id ?? novoUid());
 
   const alvosDoFoco = useRef<Partial<Record<CampoDaTela, Focavel | null>>>({});
 
@@ -62,15 +63,17 @@ export function useFormularioDoCardio(alvo: AlvoDoCardio, aoSalvo: () => void) {
     setSalvando(true);
     // Batimento e calorias ficam fora enquanto a trava de privacidade existir (D15): o aparelho nem os guarda.
     const { duracaoSeg, distanciaM, inclinacao, nivel, andares, esforco } = lido.valores;
+    // O do plano mantém o id do registro anterior (mesmo removido), que pode não ser o daqui.
+    let salvo: RegistroCardioLocal;
     try {
-      await salvarCardio({ ...alvo.registro, ...alvo.vinculo, id, data: dataIso, tipo, duracaoSeg, distanciaM, inclinacao, nivel, andares, esforco });
+      salvo = await salvarCardio({ ...alvo.registro, ...alvo.vinculo, id, data: dataIso, tipo, duracaoSeg, distanciaM, inclinacao, nivel, andares, esforco });
       if (alvo.doCronometro) await definirCardioEmAndamento(null);
     } catch {
       setSalvando(false);
       setFalha('Não foi possível salvar neste aparelho. O que você digitou continua aqui: tente de novo.');
       return;
     }
-    avisar('Cardio salvo.', 'sucesso', { rotulo: 'Criar imagem', aoTocar: () => router.push(caminhoDaImagem({ id, data: dataIso })) });
+    avisar('Cardio salvo.', 'sucesso', { rotulo: 'Criar imagem', aoTocar: () => router.push(caminhoDaImagem(salvo)) });
     aoSalvo();
   };
 

@@ -23,6 +23,8 @@ jest.mock('../../offline/AlunoProvider', () => ({
 const mockFolhas: AlvoDoCardio[] = [];
 jest.mock('./FolhaDoCardio', () => ({ FolhaDoCardio: ({ alvo }: { alvo: AlvoDoCardio }) => { if (mockFolhas.at(-1) !== alvo) mockFolhas.push(alvo); return null; } }));
 jest.mock('../../ui/Aviso', () => ({ useAviso: () => ({ avisar: () => undefined }) }));
+// No jest o `expo-crypto` não gera nada.
+jest.mock('../../dominio/uid', () => ({ novoUid: () => 'id-novo' }));
 jest.mock('../../ui/vibrar', () => ({ vibrar: { leve: () => undefined, sucesso: () => undefined } }));
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
 jest.mock('@rn-primitives/slot', () => jest.requireActual('../primitivosFalsos.apoioTeste').primitivosFalsos());
@@ -94,11 +96,12 @@ describe('bloco de cardio do aluno', () => {
   it('contínuo: começar guarda o cronômetro com o vínculo do plano; finalizar para o relógio e abre o resumo com o tempo', async () => {
     const t = await montar(CONTINUO);
     await t.tocar('Começar cardio do bloco 1');
-    expect(mockEmAndamento).toMatchObject({ data: DIA, tipo: 'ESTEIRA', planoVersaoId: 'v1', sessaoUid: 'ses', exercicioUid: 'ex', serieUid: 'b1', timer: { pausadoEm: null } });
+    expect(mockEmAndamento).toMatchObject({ id: 'id-novo', data: DIA, tipo: 'ESTEIRA', planoVersaoId: 'v1', sessaoUid: 'ses', exercicioUid: 'ex', serieUid: 'b1', timer: { pausadoEm: null } });
     await t.passar(65);
     await t.tocar('Finalizar cardio do bloco 1');
     expect(mockEmAndamento?.timer.pausadoEm).not.toBeNull();
-    expect(mockFolhas.at(-1)).toMatchObject({ doCronometro: true, textos: { duracao: '1:05' }, pedido: CONTINUO });
+    // O resumo leva o id criado ao começar: gravar o mesmo cronômetro duas vezes atualiza o mesmo cardio.
+    expect(mockFolhas.at(-1)).toMatchObject({ id: mockEmAndamento?.id, doCronometro: true, textos: { duracao: '1:05' }, pedido: CONTINUO });
     expect(t.aoMarcar).not.toHaveBeenCalled();
   });
 
@@ -146,6 +149,22 @@ describe('bloco de cardio do aluno', () => {
     await semRegistro.tocar('feito');
     expect(semRegistro.aoMarcar.mock.calls).toEqual([[false]]);
     expect(mockSalvar).not.toHaveBeenCalled();
+  });
+
+  it('intervalado já registrado não oferece o timer de novo', async () => {
+    mockCardios = [gravado];
+    const t = await montar(TIROS, { feita: true });
+    expect(t.tem('Iniciar timer do bloco 1')).toBe(false);
+    expect(t.tem('Editar registro do bloco 1')).toBe(true);
+  });
+
+  it('desmarcar e apagar com o timer terminado leva o cronômetro junto', async () => {
+    mockCardios = [gravado];
+    mockEmAndamento = { data: DIA, tipo: 'ESTEIRA', planoVersaoId: 'v1', serieUid: 'b1', cardio: TIROS, timer: { inicioEm: 0, pausadoEm: 600_000 } };
+    const t = await montar(TIROS, { feita: true });
+    await t.tocar('feito');
+    await t.tocar('Desmarcar e apagar');
+    expect(mockEmAndamento).toBeNull();
   });
 
   it('bloco de outra versão do plano: só o ✓, sem cronômetro nem registro', async () => {

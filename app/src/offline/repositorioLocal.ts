@@ -234,6 +234,8 @@ export const chaveDosDadosDoCardio = (dados: DadosCardio) =>
  * `data` é a da sessão aberta na tela (plano) ou a do começo (avulso), D8.
  */
 export interface CardioEmAndamento {
+  /** O do registro que sai dele, criado ao começar: gravar de novo atualiza em vez de duplicar. Ausente no guardado antes disso. */
+  id?: string;
   data: string;
   tipo: TipoDeRegistroDeCardio | null;
   planoVersaoId?: string | null;

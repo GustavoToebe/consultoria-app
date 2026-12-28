@@ -64,6 +64,7 @@ export function BlocoDeCardio({ exercicio, data, execucao, ...cartao }: Props) {
   const desmarcarEApagar = () => {
     setDesmarcando(false);
     if (!registro) return;
+    if (terminado) acoes.encerrar();
     aoMarcar(false);
     salvarCardio({ ...registro, removido: true }).catch(() => avisar('O bloco foi desmarcado, mas o registro não foi apagado. Apague em Histórico.', 'perigo'));
   };
@@ -78,7 +79,8 @@ export function BlocoDeCardio({ exercicio, data, execucao, ...cartao }: Props) {
           aoParar: acoes.pedirDescarte,
           aoChegarAoFim: acoes.finalizar,
         } : undefined}
-        semTimer={terminado}>
+        // Já registrado: sem novo timer (salvar de novo apagaria o que foi digitado). O que está correndo continua à vista.
+        semTimer={terminado || (!andamento && !!registro)}>
         {andamento && (terminado || !intervalado) ? <CronometroDoCardio andamento={andamento} acoes={acoes} de={doBloco} /> : null}
         {andamento && intervalado && !terminado && parado ? (
           <LinhaDeAcoes><Botao rotulo="Finalizar e registrar" rotuloAcessivel={`Finalizar e registrar o cardio ${doBloco}`} Icone={Check} tipo="secundario" aoTocar={() => acoes.finalizar()} /></LinhaDeAcoes>

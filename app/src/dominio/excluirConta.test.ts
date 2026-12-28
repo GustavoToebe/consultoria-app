@@ -31,3 +31,8 @@ describe('excluir a própria conta', () => {
     expect(avisoDeNaoEnviados(0, 0, 0, { notas: 0, fotos: 0, videos: 0 })).toBeNull();
   });
 });
+
+it('excluir a conta avisa do cardio em andamento, que não é fila', () => {
+  expect(avisoDeNaoEnviados(0, 0, 0, { cardioEmAndamento: true }))
+    .toBe('Você tem um cardio em andamento, ainda não salvo, neste aparelho; ele também será apagado.');
+});

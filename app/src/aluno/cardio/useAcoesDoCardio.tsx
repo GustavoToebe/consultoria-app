@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 
 import { tempoDoCardio } from '../../dominio/cartaoDoCardio';
 import { iniciarTimer, pausarTimer, retomarTimer, type TimerDoBloco } from '../../dominio/cardio';
+import { novoUid } from '../../dominio/uid';
 import { useAluno } from '../../offline/AlunoProvider';
 import type { CardioEmAndamento } from '../../offline/repositorioLocal';
 import { useAviso } from '../../ui/Aviso';
@@ -9,7 +10,7 @@ import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { alvoDoAndamento, rotuloDoTipo, segundosDoAndamento, type AlvoDoCardio } from './alvoDoCardio';
 import { FolhaDoCardio } from './FolhaDoCardio';
 
-type Novo = Omit<CardioEmAndamento, 'timer'>;
+type Novo = Omit<CardioEmAndamento, 'id' | 'timer'>;
 
 /** "Esteira, 12:40", no instante em que o painel abre. */
 const descrever = (e: CardioEmAndamento) => `${rotuloDoTipo(e.tipo)}, ${tempoDoCardio(segundosDoAndamento(e, Date.now()))}`;
@@ -29,7 +30,7 @@ export function useAcoesDoCardio({ aoSalvar }: { aoSalvar?: () => void } = {}) {
   const gravar = (e: CardioEmAndamento | null) => {
     definirCardioEmAndamento(e).catch(() => avisar('O cronômetro não foi guardado neste aparelho. Não feche o aplicativo antes de salvar.', 'perigo'));
   };
-  const iniciar = (novo: Novo) => gravar({ ...novo, timer: iniciarTimer(Date.now()) });
+  const iniciar = (novo: Novo) => gravar({ ...novo, id: novoUid(), timer: iniciarTimer(Date.now()) });
   const comecar = (novo: Novo) => (andamento ? setPendente({ novo, atual: descrever(andamento) }) : iniciar(novo));
   const mudarTimer = (timer: TimerDoBloco) => { if (andamento) gravar({ ...andamento, timer }); };
   const pausarOuRetomar = () => {

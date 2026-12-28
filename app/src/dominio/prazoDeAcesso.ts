@@ -3,7 +3,7 @@ import type { AcessoDoAluno, OrigemDoPrazo } from '../api/tipos';
 import { DIAS_FILA_RETIDA } from '../offline/repositorioLocal';
 import { dataParaTela, SEM_DADO } from './formatos';
 import { precoDoPlano } from './planosDaInscricao';
-import { descreverNaoEnviados, naoEnviadosDoAparelho, type FilaDoAparelho } from './treinosNaoEnviados';
+import { CARDIO_EM_ANDAMENTO, descreverNaoEnviados, naoEnviadosDoAparelho, type FilaDoAparelho } from './treinosNaoEnviados';
 
 export { CODIGO_ACESSO_ENCERRADO, ehAcessoEncerrado } from './acessoEncerrado';
 
@@ -81,10 +81,13 @@ export function linhasDaOferta(o: OfertaPublica): string[] {
 export function avisoDaFilaParada(fila: FilaDoAparelho): string | null {
   const [treinos, mobilidade, agua, outros] = naoEnviadosDoAparelho(fila);
   const d = descreverNaoEnviados(treinos, mobilidade, agua, outros);
-  if (!d) return null;
+  // O cronômetro não é fila: sair o apaga, mesmo que os registros fiquem guardados.
+  const cardio = outros.cardioEmAndamento ? `Há ${CARDIO_EM_ANDAMENTO}. Se sair, ele é apagado.` : null;
+  if (!d) return cardio;
   // A saída daqui guarda só a fila de registros; foto, vídeo e nota não ficam (`limparDadosDoAluno`).
   const apaga = (outros.notas ?? 0) + (outros.fotos ?? 0) + (outros.videos ?? 0) > 0;
-  return `Há ${d.texto} ainda não ${d.enviado} neste aparelho. O envio volta quando o acesso for liberado. `
+  const envio = `Há ${d.texto} ainda não ${d.enviado} neste aparelho. O envio volta quando o acesso for liberado. `
     + (apaga ? `Se sair, fotos, vídeos e notas de exercício não enviados são apagados; o restante fica guardado por até ${DIAS_FILA_RETIDA} dias.`
       : `Se sair, fica guardado aqui por até ${DIAS_FILA_RETIDA} dias.`);
+  return cardio ? `${envio} ${cardio}` : envio;
 }

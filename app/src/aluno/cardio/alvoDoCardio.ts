@@ -11,6 +11,8 @@ export interface VinculoDoCardio { planoVersaoId: string; sessaoUid: string; exe
 /** O que o resumo abre: cardio novo, registro a corrigir, o cronômetro que parou ou o bloco do plano digitado à mão. */
 export interface AlvoDoCardio {
   titulo: string;
+  /** O id que o cardio ainda sem registro vai ter (o do cronômetro). */
+  id?: string;
   data: string;
   /** Só no cardio por conta própria digitado: a data do plano é a da sessão e a do cronômetro, a do começo (D8). */
   dataEditavel: boolean;
@@ -79,7 +81,7 @@ export const alvoDoRegistro = (r: RegistroCardioLocal, pedido: Cardio | null = n
 });
 
 export const alvoDoAndamento = (e: CardioEmAndamento, agora: number): AlvoDoCardio => ({
-  ...NADA, titulo: 'Resumo do cardio', data: e.data, dataEditavel: false, tipo: e.tipo,
+  ...NADA, titulo: 'Resumo do cardio', id: e.id, data: e.data, dataEditavel: false, tipo: e.tipo,
   textos: textosDoRegistro(e.tipo ?? 'OUTRO', { duracaoSeg: segundosDoAndamento(e, agora) }), vinculo: vinculoDe(e), pedido: e.cardio ?? null, doCronometro: true,
 });
 
