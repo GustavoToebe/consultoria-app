@@ -41,7 +41,7 @@ public final class InfinitePayFalsa implements AutoCloseable {
     /** O que {@code POST /payment_check} responde. */
     public enum ModoDaConsulta {
         PAGO_PIX, PAGO_CARTAO, NAO_PAGO, METODO_DESCONHECIDO, METODO_SUJO, SEM_SUCESSO, SEM_CAMPO_SUCESSO, HTTP_500,
-        JSON_INVALIDO, CORPO_GRANDE
+        JSON_INVALIDO, CORPO_GRANDE, PAGO_A_MENOS, PAGO_SEM_VALOR_PAGO
     }
 
     /** Uma requisição recebida: {@code chave} é o valor de {@code X-Api-Key} (nulo = o cabeçalho não veio). */
@@ -476,6 +476,9 @@ public final class InfinitePayFalsa implements AutoCloseable {
         switch (modoDaConsulta) {
             case PAGO_PIX -> responder(troca, 200, pago(valor, valor, "1", "pix"));
             case PAGO_CARTAO -> responder(troca, 200, pago(valor, valor + jurosDoCartao, "3", "credit_card"));
+            case PAGO_A_MENOS -> responder(troca, 200, pago(valor, valor - 1, "1", "pix"));
+            case PAGO_SEM_VALOR_PAGO -> responder(troca, 200, "{\"success\":true,\"paid\":true,\"amount\":" + valor
+                    + ",\"installments\":1,\"capture_method\":\"pix\"}");
             case METODO_DESCONHECIDO -> responder(troca, 200, pago(valor, valor, "1", "boleto"));
             // Nome com maiúscula, espaço, acento e comprimento acima do limite; parcelas zero (inválido).
             case METODO_SUJO -> responder(troca, 200,

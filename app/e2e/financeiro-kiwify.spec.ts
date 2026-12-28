@@ -463,6 +463,7 @@ for (const largura of LARGURAS) for (const t of TEMAS) {
       for (const m of Object.values(MOTIVOS_DA_KIWIFY)) await expect(page.getByText(m, { exact: true })).toBeVisible();
       await expect(page.getByText('Valor diferente do combinado', { exact: true })).toBeVisible();
       await expect(page.getByText('Kiwify', { exact: true })).toHaveCount(8);
+      await expect(page.getByText('Venda no provedor: venda-ficticia-1', { exact: true })).toBeVisible();
     } else {
       await expect(page.getByRole('button', { name: /^Abrir pagamento para conferir de/ })).toHaveCount(8);
       await expect(page.getByText(/Kiwify · Pago R\$\s?150,00 · O e-mail da compra não é de nenhum aluno/)).toBeVisible();

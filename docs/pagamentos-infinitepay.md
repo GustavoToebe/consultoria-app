@@ -193,11 +193,9 @@ Passos (cada um com "anotar"):
    igual ao `slug` do passo 1. Se não for, todo pagamento vai para "Para conferir" com `LINK_DIFERENTE`; nesse caso,
    remover a checagem de slug antes de seguir.
 7. **Estorno (só com chave).** Estornar o R$ 1 pelo app da InfinitePay. Anotar a ordem dos avisos (`paid` e `refunded`), e
-   o que o `payment_check` devolve depois: `success`, `paid`, e se vem `success:false` ou `paid:false`. Anotar também se o
-   `refunded` chega enquanto o `paid` ainda está PENDENTE: ponto aberto, porque o app só marca o estorno para transação já
-   aplicada; se o `payment_check` ainda disser pago, dá baixa. Lembrar: `success` diferente de true é falha de consulta,
-   não estorno. Depois de 12 tentativas, a conferência vira `CONSULTA_FALHOU`. Esperado: a cobrança continua PAGA, com
-   aviso `ESTORNO_INFORMADO`.
+   o que o `payment_check` devolve depois: `success`, `paid`, e se vem `success:false` ou `paid:false`. Lembrar:
+   `success` diferente de true é falha de consulta, não estorno. Depois de 12 tentativas, a conferência
+   vira `CONSULTA_FALHOU`. Esperado: a cobrança continua PAGA, com aviso `ESTORNO_INFORMADO`.
 8. **Juros do parcelamento.** Gerar um link com `assured_installments` 0 (juros do aluno) e outro com 12 (juros do
    treinador, com chave). Pagar em 2x no cartão nos dois. Anotar `amount`, `paid_amount`, `installments` e a diferença
    `paid_amount - amount`. Essa diferença são os juros repassados: é só informação, não é taxa nem líquido.

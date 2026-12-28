@@ -524,6 +524,11 @@ public class LimiteTentativas {
         porUsuario("foto-equipe", usuarioId, 300);
     }
 
+    /** Retorno do checkout pelo navegador: 10 por aluno por hora, contados antes de qualquer checagem; passou, 429. */
+    public void retornoDoPagamento(java.util.UUID alunoId) {
+        porUsuario("retorno-pagamento", alunoId, 10);
+    }
+
     /**
      * CPF enviado pelo próprio aluno em "Meus dados" ({@code PUT /aluno/meus-dados}): o CPF só preenche um cadastro vazio, e a
      * resposta (200 ou 409 {@code ALUNO_CPF_EM_USO}) diria se um CPF já é de outro aluno da consultoria. Dez envios com CPF por
