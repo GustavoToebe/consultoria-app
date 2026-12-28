@@ -10,13 +10,14 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 
 /**
- * Fontes que a arte escreve: {@code TEXTO} (a do app) e uma para cada {@code Consultoria.Fonte}, com o mesmo código. As larguras
+ * Fontes que a arte escreve: {@code TEXTO} (a do app), {@code TEXTO_LEVE} e {@code SERIFADA} (só dos posts) e uma para cada
+ * {@code Consultoria.Fonte}, com o mesmo código. As larguras
  * vêm de {@code arte/larguras-das-fontes.json}, a mesma tabela do app ({@code scripts/arte/gerar-larguras.mjs}): o texto quebra e
  * encolhe igual na prévia e no arquivo.
  */
 public enum FonteDaArte {
     TEXTO, PADRAO, METAL, ESPORTIVA, CONDENSADA, BLOCO, IMPACTO, VELOCIDADE, TECNICA, MILITAR, GOTICA, PINCEL, UNIVERSITARIA,
-    ELEGANTE, ARREDONDADA, FUTURISTA, QUADRINHOS;
+    ELEGANTE, ARREDONDADA, FUTURISTA, QUADRINHOS, TEXTO_LEVE, SERIFADA;
 
     private final int[] larguras = new int[0x2200];
     private String arquivo;

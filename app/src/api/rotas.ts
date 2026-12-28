@@ -1710,14 +1710,15 @@ export const alterarAlunosAnotamAquecimento = (alunosAnotamAquecimento: boolean)
   });
 
 /** `arquivo`: FormData já montado (web: File; nativo: objeto com bytes(), `anexarArquivoDoAparelho`). */
-export const enviarLogo = (arquivo: FormData) =>
-  requisicao<Marca>("/consultoria/marca/logo", {
+/** `escura`: a segunda logo, para fundo escuro. */
+export const enviarLogo = (arquivo: FormData, escura = false) =>
+  requisicao<Marca>(`/consultoria/marca/logo${escura ? "?escura=true" : ""}`, {
     metodo: "PUT",
     corpoBruto: arquivo,
   });
 
-export const removerLogo = () =>
-  requisicao<Marca>("/consultoria/marca/logo", { metodo: "DELETE" });
+export const removerLogo = (escura = false) =>
+  requisicao<Marca>(`/consultoria/marca/logo${escura ? "?escura=true" : ""}`, { metodo: "DELETE" });
 
 /** Grava modelo e sobrescritas dos PDFs; `versao` é a da consultoria lida (409 `CONFLITO_EDICAO` se outra pessoa gravou antes). */
 export const alterarDocumentosPdf = (dados: {

@@ -207,6 +207,11 @@ treinos:
     franquia-entrada: ${TREINOS_AGENTE_FRANQUIA_ENTRADA:1500}
     franquia-completo: ${TREINOS_AGENTE_FRANQUIA_COMPLETO:3000}
     retencao-agendada: ${TREINOS_AGENTE_RETENCAO_AGENDADA:true}
+  # Temas de hoje dos posts (docs/planos/criador-de-posts-24-12.md, B3): uma busca na web por dia, paga pela plataforma, só com o
+  # assistente ligado e com chave. "-" no cron desliga.
+  posts:
+    temas:
+      cron: ${TREINOS_POSTS_TEMAS_CRON:0 10 5-23 * * *}
   # Cardio intervalado novo (docs/planos/cardio-e-hiit.md, D16). Ligado por padrão desde 30/11 (o APK com o timer já está nos
   # aparelhos de teste; a regra "tudo ligado" não tem mais exceção de lançamento). false desliga: o app do aluno antigo recusa o
   # pacote offline com as chaves novas do cardio (modo, protocolo, aquecimento...), então desligado, salvar o rascunho ou
