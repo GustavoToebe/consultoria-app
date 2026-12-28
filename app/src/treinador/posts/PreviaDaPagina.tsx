@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import type { DocumentoDoPost, FocoDaImagem, PaginaDoPost } from '../../api/posts';
 import { PreviaDaArte, type LugarNaTela } from '../../arte/PreviaDaArte';
-import { arteDoPost, type MarcaDoPost } from '../../dominio/post';
+import { arteDoPost, escritoNaPagina, FOTO_DO_AUTOR, logoDaPagina, type MarcaDoPost } from '../../dominio/post';
 import { useEnderecoDoBlob } from '../../ui/ImagemProtegida';
 import { useCarregar } from '../../ui/useCarregar';
 
@@ -19,11 +19,14 @@ export function PreviaDaPagina({ documento, pagina, marca, largura, nome, baixar
   nome: string;
   baixar: (imagemId: string) => Promise<Blob>;
 }) {
-  const arte = arteDoPost(documento, pagina, documento.formato, { nome: marca.nome, temLogo: !!marca.logoUrl });
-  const escrito = [pagina.titulo, pagina.texto].filter(Boolean).join('. ');
+  const logoUrl = logoDaPagina(documento, pagina, marca);
+  const arte = arteDoPost(documento, pagina, documento.formato, { nome: marca.nome, temLogo: !!logoUrl });
+  const escrito = escritoNaPagina(pagina);
   return (
-    <PreviaDaArte arte={arte} largura={largura} nome={escrito ? `${nome}: ${escrito}` : nome} logoUrl={marca.logoUrl}
-      foto={(indice, lugar) => <ImagemDaPagina key={`foto-${indice}`} id={pagina.imagemId!} foco={pagina.foco} lugar={lugar} descricao={pagina.textoAlternativo} baixar={baixar} />} />
+    <PreviaDaArte arte={arte} largura={largura} nome={escrito ? `${nome}: ${escrito}` : nome} logoUrl={logoUrl}
+      foto={(indice, lugar) => indice === FOTO_DO_AUTOR
+        ? <ImagemDaPagina key={`foto-${indice}`} id={documento.autor.imagemId!} foco="CENTRO" lugar={lugar} descricao="Foto de quem assina" baixar={baixar} />
+        : <ImagemDaPagina key={`foto-${indice}`} id={pagina.imagemId!} foco={pagina.foco} lugar={lugar} descricao={pagina.textoAlternativo} baixar={baixar} />} />
   );
 }
 

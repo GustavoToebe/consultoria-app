@@ -30,6 +30,10 @@ plataforma:
       chaves: "teste:Y2hhdmUtYWVzLTI1Ni1zby1kYS1zdWl0ZS10ZXN0ZSE="
       chave-ativa: teste
 treinos:
+  # A busca dos temas de hoje só roda quando o teste chama.
+  posts:
+    temas:
+      cron: "-"
   # A rotina da gamificação só roda quando o teste chama.
   gamificacao:
     job-agendado: false

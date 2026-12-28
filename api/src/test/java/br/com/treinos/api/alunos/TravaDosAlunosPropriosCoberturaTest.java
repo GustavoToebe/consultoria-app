@@ -42,6 +42,7 @@ class TravaDosAlunosPropriosCoberturaTest extends AbstractIntegrationTest {
             "/agenda/reservas/links/{id}", "/agenda/reservas/links/{id}/revogar",
             // Posts: o rascunho é da consultoria inteira, como o mural; o id é do post, não de aluno.
             "/posts/{id}", "/posts/{id}/exportar", "/posts/{id}/gerar", "/posts/{id}/imagens", "/posts/{id}/imagens/{imagemId}",
+            "/posts/{id}/paginas/{pagina}/refazer", "/posts/{id}/revisao",
             // Regras das Automações: só o Administrador (acesso total), a quem a trava nunca se aplica.
             "/automacoes/regras/{id}", "/automacoes/regras/{id}/ativar", "/automacoes/regras/{id}/pausar",
             "/automacoes/regras/{id}/proximos",

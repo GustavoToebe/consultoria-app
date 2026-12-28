@@ -21,6 +21,8 @@ export interface Marca {
   temaPadrao: Tema;
   /** Relativo à API (o app junta com a URL base). */
   logoUrl: string | null;
+  /** A segunda logo, para fundo escuro; nula ou ausente sem ela. */
+  logoEscuraUrl?: string | null;
   /** Modelo dos PDFs da consultoria (`ModeloPdf`); ausente ou desconhecido = `CLASSICO`. */
   temaPdf?: string | null;
   /** Sobrescritas do modelo dos PDFs (`dominio/configuracaoPdf`); nulo ou ausente = as do modelo. */

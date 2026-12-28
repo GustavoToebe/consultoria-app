@@ -1,4 +1,4 @@
-import { arranjoDoEditorDePost, capasPorLinha, paginasNaMesa, sugestoesNaTela, VAO_DAS_CAPAS, vizinhasDaPagina } from './arranjoDosPosts';
+import { arranjoDoEditorDePost, capasPorLinha, gradeDaEscrita, paginasNaMesa, sugestoesNaTela, VAO_DA_ESCRITA, VAO_DAS_CAPAS, vizinhasDaPagina } from './arranjoDosPosts';
 
 const VAO = 24;
 
@@ -64,4 +64,21 @@ test('capas: duas no celular, no mínimo três no resto, e a linha é toda usada
   }
   expect(capasPorLinha(3311).colunas).toBe(12);
   expect(sugestoesNaTela(2)).toBe(4);
+});
+
+test('as páginas sendo escritas cabem na largura e, fora do celular, também na altura', () => {
+  for (const [largura, altura] of [[326, 500], [390, 560], [960, 520], [1560, 800], [2300, 1160], [3100, 1160]]) {
+    for (const proporcao of [1, 4 / 5, 9 / 16]) {
+      for (let total = 1; total <= 10; total++) {
+        const { colunas, pagina } = gradeDaEscrita({ largura, altura, total, proporcao });
+        expect(colunas * pagina + (colunas - 1) * VAO_DA_ESCRITA).toBeLessThanOrEqual(largura);
+        const linhas = Math.ceil(total / colunas);
+        // Na janela baixa demais a página para no menor tamanho legível e a tela rola.
+        if (largura >= 480 && pagina > 132) expect(linhas * (pagina / proporcao + 28) + (linhas - 1) * VAO_DA_ESCRITA).toBeLessThanOrEqual(altura + 1);
+      }
+    }
+  }
+  expect(gradeDaEscrita({ largura: 390, altura: 560, total: 6, proporcao: 4 / 5 }).colunas).toBe(2);
+  // Na tela ultralarga, cinco páginas numa linha só.
+  expect(gradeDaEscrita({ largura: 3100, altura: 1160, total: 5, proporcao: 4 / 5 }).colunas).toBe(5);
 });

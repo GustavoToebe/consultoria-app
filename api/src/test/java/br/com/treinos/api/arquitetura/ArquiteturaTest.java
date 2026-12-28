@@ -149,6 +149,8 @@ class ArquiteturaTest {
             // V331: convite externo da coleta de avaliação (descobre a consultoria pelo hash, só convite vivo)
             "br.com.treinos.api.avaliacoes.ColetaPublicaBusca",
             "br.com.treinos.api.listadeespera.ListaDeEsperaRepositorio",
+            // V299: temas de hoje dos posts (tabela global, iguais para todas as consultorias, sem dado de ninguém)
+            "br.com.treinos.api.posts.TemaDoDiaRepositorio",
             "br.com.treinos.api.execucao.ExecucaoUpsert",
             "br.com.treinos.api.mobilidade.MobilidadeRegistroUpsert",
             "br.com.treinos.api.treinoaovivo.TreinoAoVivoUpsert",
