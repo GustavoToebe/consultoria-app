@@ -1,7 +1,7 @@
 import { aluno, listarAlimentos, listarErgogenicos, listarExercicios, listarPlanos, plano as buscarPlano } from '../../api/rotas';
 import type { PlanoDetalhe, PlanoResumo, TipoPlano } from '../../api/tipos';
 import { buscarPadraoDoEditor, CHAVE_DO_PADRAO_DO_EDITOR } from '../../ui/usePadraoDoEditor';
-import { buscarDaSessao, useVersaoDaSessao, buscarNaRede, chavesDaSessao, esquecerDaSessao, gravarNaSessao, lerDaSessao, preCarregar } from '../../ui/cacheDaSessao';
+import { buscarDaSessao, useVersaoDaSessao, buscarNaRede, chavesDaSessao, esquecerDaSessao, gravarNaSessao, lerDaSessao, lerNaVersao, preCarregar } from '../../ui/cacheDaSessao';
 
 /**
  * Chaves e regras do cache da sessão (`ui/cacheDaSessao`, só em memória) para os editores do plano do aluno: o detalhe do
@@ -98,6 +98,14 @@ export function buscarListas(tipo: TipoPlano, alunoId: string): Promise<PlanoRes
     conferirComALista(tipo, lista);
     return lista;
   });
+}
+
+const chaveDaGeracao = (alunoId: string) => `geracao-dos-planos:${alunoId}`;
+/** Sobe quando um plano nasce ou some fora da tela que mostra as listas (o plano novo do Over): `usePlanosDaPasta` busca de novo. */
+export const useGeracaoDosPlanos = (alunoId: string): number => lerNaVersao<number>(chaveDaGeracao(alunoId), useVersaoDaSessao()) ?? 0;
+export function relerListas(alunoId: string): void {
+  for (const tipo of ['treino', 'dieta', 'mobilidade'] satisfies TipoPlano[]) esquecerDaSessao(`planos:${tipo}:${alunoId}:`);
+  gravarNaSessao(chaveDaGeracao(alunoId), (lerDaSessao<number>(chaveDaGeracao(alunoId)) ?? 0) + 1);
 }
 
 export interface PermissoesDoPreCarregamento {

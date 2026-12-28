@@ -29,6 +29,8 @@ describe('validação (espelho de ValidacaoDaAvaliacao)', () => {
 
   it('ao menos uma medida, na faixa e com uma casa; a mensagem não repete o valor', () => {
     expect(Object.keys(problemasDaAvaliacao({ data: HOJE, medidas: medidasVazias(), observacao: null }, HOJE))).toEqual(['medidas']);
+    // Só com fotos (já gravada): dá para editar sem medida.
+    expect(problemasDaAvaliacao({ data: HOJE, medidas: medidasVazias(), observacao: null }, HOJE, true)).toEqual({});
     const faixa = problemasDaAvaliacao({ data: HOJE, medidas: medidas({ cintura: 4.9, quadril: 300.1, peitoral: 0 }), observacao: null }, HOJE);
     expect(Object.keys(faixa).sort()).toEqual(['medidas.cintura', 'medidas.peitoral', 'medidas.quadril']);
     expect(JSON.stringify(faixa)).not.toContain('4.9');
@@ -71,7 +73,7 @@ describe('formatação', () => {
     expect(corpoDaAvaliacao(HOJE, medidas({ cintura: 80 }), '  ')).toEqual({ data: HOJE, medidas: medidas({ cintura: 80 }), observacao: null });
     expect(corpoDaAvaliacao(HOJE, medidas({}), ' obs ', 3)).toEqual({ data: HOJE, medidas: medidasVazias(), observacao: 'obs', versao: 3 });
     expect(medidasPreenchidas(medidas({ cintura: 80, quadril: 90 }))).toBe(2);
-    expect(MEDIDAS).toHaveLength(10);
+    expect(MEDIDAS).toHaveLength(20);
   });
 });
 

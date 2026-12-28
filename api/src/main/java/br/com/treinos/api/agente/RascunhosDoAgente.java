@@ -6,7 +6,10 @@ import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.dieta.ConteudoDieta;
 import br.com.treinos.api.dieta.PlanoDietaService;
 import br.com.treinos.api.equipe.AcessoAtual;
+import br.com.treinos.api.pastas.PastaPlano;
+import br.com.treinos.api.pastas.PastaRepository;
 import br.com.treinos.api.planos.PlanoServiceBase;
+import br.com.treinos.api.planos.dto.PlanoDtos.CriarPlanoRequest;
 import br.com.treinos.api.planos.dto.PlanoDtos.PlanoDetalhe;
 import br.com.treinos.api.planos.dto.PlanoDtos.SalvarRascunhoRequest;
 import br.com.treinos.api.treino.ConteudoTreino;
@@ -17,13 +20,14 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import java.util.function.UnaryOperator;
 
 /**
  * Plano visto pelo assistente. O modelo só lê; quem grava aqui é a PESSOA, ao confirmar uma proposta ({@link #aplicar}) ou ao
  * desfazê-la ({@link #desfazer}), sempre no RASCUNHO e pelo mesmo serviço da rota do treinador (lock otimista, pasta e
- * ergogênicos). Nunca publica.
+ * ergogênicos). Plano novo vira um rascunho novo, e desfazê-lo o arquiva. Nunca publica.
  */
 @Component
 public class RascunhosDoAgente {
@@ -31,11 +35,15 @@ public class RascunhosDoAgente {
     private final PlanoTreinoService treinos;
     private final PlanoDietaService dietas;
     private final AgenteAlteracaoRepository alteracoes;
+    private final PropostaDePlanoRepository propostas;
+    private final PastaRepository pastas;
     private final Auditoria auditoria;
     private final JsonMapper json;
 
     public RascunhosDoAgente(PlanoTreinoService treinos, PlanoDietaService dietas, AgenteAlteracaoRepository alteracoes,
-                             Auditoria auditoria, JsonMapper json) {
+                             Auditoria auditoria, JsonMapper json, PropostaDePlanoRepository propostas, PastaRepository pastas) {
+        this.propostas = propostas;
+        this.pastas = pastas;
         this.treinos = treinos;
         this.dietas = dietas;
         this.alteracoes = alteracoes;
@@ -88,6 +96,35 @@ public class RascunhosDoAgente {
         return alteracoes.save(a);
     }
 
+    /**
+     * Cria o rascunho do plano novo, pelo serviço do editor, na pasta pedida ou na pasta aberta mais nova do aluno (plano sem pasta
+     * não aparece na ficha). O plano atual não muda. Quem chama confere o dono e o acesso.
+     */
+    @Transactional
+    void aplicarNovo(PropostaDePlano p, String titulo, UUID pastaId) {
+        if (AgenteAlteracao.TREINO.equals(p.getTipo())) {
+            AcessoAtual.exigir("TREINO_ALTERAR");
+            aplicarNovo(treinos, ConteudoTreino.class, p, titulo, pastaId);
+        } else {
+            AcessoAtual.exigir("DIETA_ALTERAR");
+            aplicarNovo(dietas, ConteudoDieta.class, p, titulo, pastaId);
+        }
+    }
+
+    private <C> void aplicarNovo(PlanoServiceBase<?, ?, C> servico, Class<C> classe, PropostaDePlano p, String titulo, UUID pastaId) {
+        UUID pasta = pastaId != null ? pastaId : pastas.findByAlunoIdOrderByCriadoEmDesc(p.getAlunoId()).stream()
+                .filter(x -> !x.isArquivado() && x.getConcluidaEm() == null).map(PastaPlano::getId).findFirst()
+                .orElseThrow(() -> new ConflictException("Este aluno não tem uma pasta aberta. Crie uma na ficha dele e aplique de "
+                        + "novo.", "ALUNO_SEM_PASTA"));
+        var criado = servico.criar(p.getAlunoId(), new CriarPlanoRequest(titulo, null, null, null, null, pasta)).plano();
+        var salvo = servico.salvarRascunho(criado.id(), new SalvarRascunhoRequest<>(titulo, criado.inicio(), criado.fim(),
+                json.readValue(p.getConteudoDepois(), classe), criado.versao())).plano();
+        p.criouPlano(salvo.id());
+        // não há rascunho anterior: o Desfazer arquiva o plano
+        alteracoes.save(new AgenteAlteracao(p.getMensagemId(), p.getTipo(), salvo.id(), p.getAlunoId(), titulo, null, null, "{}",
+                salvo.versao(), Instant.now()));
+    }
+
     /** O plano da proposta ainda é do aluno, não foi removido e não mudou desde a prévia. */
     @Transactional(readOnly = true)
     public boolean naVersao(PropostaDePlano p) {
@@ -129,6 +166,10 @@ public class RascunhosDoAgente {
         var atual = servico.detalhe(a.getPlanoId()).plano();
         if (atual.versao() == null || atual.versao() != a.getVersaoDepois()) {
             throw new ConflictException("O plano foi editado depois da alteração do assistente.", "CONFLITO_EDICAO");
+        }
+        if (propostas.findByMensagemIdIn(List.of(a.getMensagemId())).stream().anyMatch(PropostaDePlano::isNovo)) {
+            servico.excluir(a.getPlanoId(), atual.versao());
+            return;
         }
         C antes = json.readValue(a.getSnapshotAntes(), classe);
         servico.salvarRascunho(a.getPlanoId(), new SalvarRascunhoRequest<>(a.getTituloAntes(), a.getInicioAntes(), a.getFimAntes(),

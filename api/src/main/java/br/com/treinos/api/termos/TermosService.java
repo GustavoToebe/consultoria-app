@@ -10,7 +10,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /** Aceite do termo de uso e do aviso de privacidade: vale para treinador e aluno, e a versão nova pede novo aceite. */
@@ -51,6 +53,12 @@ public class TermosService {
     @Transactional(readOnly = true)
     public boolean pendente(UUID usuarioId) {
         return !aceites.existsByUsuarioIdAndVersao(usuarioId, Termos.VERSAO);
+    }
+
+    /** Destes usuários, os que aceitaram a versão atual. */
+    @Transactional(readOnly = true)
+    public Set<UUID> quemAceitou(Collection<UUID> usuarioIds) {
+        return aceites.quemAceitou(usuarioIds, Termos.VERSAO);
     }
 
     /** Idempotente: aceitar de novo a mesma versão responde igual e não grava outra linha. */

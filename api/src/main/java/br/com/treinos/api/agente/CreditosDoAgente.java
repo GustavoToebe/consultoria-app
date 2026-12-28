@@ -35,7 +35,7 @@ public class CreditosDoAgente {
      * resposta ({@code AgenteMensagem}) e a da leitura com IA em {@code AgenteReservaDeLeitura}: as duas voltam se o processo
      * morrer no meio.
      */
-    public static final long CREDITOS_POR_MENSAGEM = 200;
+    public static final long CREDITOS_POR_MENSAGEM = 300;
     /** shortcut: contado em memória, vale por instância da API (hoje é uma); com duas, contar no banco. */
     public static final int TURNOS_SIMULTANEOS_POR_CONSULTORIA = 5;
 
@@ -118,7 +118,7 @@ public class CreditosDoAgente {
         return reservar(1);
     }
 
-    /** Até {@code teto} créditos, ou o que sobrar: o texto de post. Guardada como a da leitura, volta se o processo morrer. */
+    /** Até {@code teto} créditos, ou o que sobrar: leitura maior (fontes do Over) e texto de post. Guardada como a da leitura, volta se o processo morrer. */
     @Transactional
     public Reserva reservar(long teto) {
         devolverLeiturasVencidas();

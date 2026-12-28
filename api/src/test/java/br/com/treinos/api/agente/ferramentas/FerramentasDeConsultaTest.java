@@ -131,6 +131,32 @@ class FerramentasDeConsultaTest {
         verifyNoInteractions(rascunhos);
     }
 
+    @Test
+    void comASaudeBarradaOContextoNaoMandaTituloDePastaNemPlanoDeDieta() {
+        var detalhe = mock(br.com.treinos.api.alunos.dto.AlunoDtos.AlunoDetalhe.class);
+        when(detalhe.id()).thenReturn(aluno);
+        when(detalhe.nome()).thenReturn("Aluno Fictício");
+        when(alunos.detalhe(aluno)).thenReturn(detalhe);
+        var pasta = mock(br.com.treinos.api.pastas.PastaDtos.PastaResumo.class);
+        when(pasta.id()).thenReturn(UUID.randomUUID());
+        when(pasta.titulo()).thenReturn("Pasta Fictícia Pós Cirurgia");
+        when(pastas.listar(aluno)).thenReturn(List.of(pasta));
+        when(dietas.listar(aluno)).thenReturn(List.of(resumo()));
+
+        ContextoDoAgente barrado = new ContextoDoAgente(aluno, "");
+        barrado.saudeBloqueada("Motivo fictício.");
+        var sem = catalogo.executar("ler_contexto_aluno", json.createObjectNode(), barrado);
+        assertThat(sem.conteudo()).contains("Aluno Fictício").doesNotContain("Pós Cirurgia", "planosDeDieta", "Plano fictício");
+        assertThat(barrado.leuSaude()).isFalse();
+        assertThat(barrado.sensibilidades()).isEmpty();
+
+        ContextoDoAgente livre = new ContextoDoAgente(aluno, "");
+        var com = catalogo.executar("ler_contexto_aluno", json.createObjectNode(), livre);
+        assertThat(com.conteudo()).contains("Pós Cirurgia", "planosDeDieta", "Plano fictício");
+        assertThat(livre.leuSaude()).isTrue();
+        assertThat(livre.sensibilidades()).hasSize(1);
+    }
+
     // ---- treino ----
 
     @Test

@@ -27,7 +27,7 @@ describe('preferências pessoais', () => {
   });
 
   it('aceita o objeto e o texto salvo, valor por valor', () => {
-    const salvo = { tema: 'SISTEMA', contraste: 'ALTO', tamanhoTexto: 'EXTRA', larguraConteudo: 'LIMITADA', detalhesAbrem: 'CENTRO', corDasSeries: 'ACAO', modoDaltonico: true, previaNoEditor: 'SEMPRE_MINIMIZADA', modoDoEditor: 'SIMPLES', anotarAquecimento: false, movimento: 'REDUZIDO', vibracao: 'FORTE', notificacaoDoTreino: false, cargaNoBloqueio: false, botaoConcluirSerie: false, avisoDoDescanso: 'SO_BARRA', somDoAviso: false, barraNoApp: false, graficos: false, bordasReforcadas: true, barrasEscuras: false, diasSemRegistro: 14, mostrarFasesDoCiclo: true, pdfDieta: { modo: 'DETALHADO', periodo: 'mes', fatores: false }, logoNaComparacao: false, lembretesCompromisso: true, avisoNoCelular: true, agendasOcultas: ['compromissos', 'a1'], agendasExtras: ['extra:feriados'], corPorResponsavel: true, horarioDeTrabalho: { inicio: 7, fim: 20 }, agruparAtualizacoes: false, gruposRecolhidos: ['Acompanhamento', 'Gestão'], paineisRecolhidos: ['editor:lista-de-exercicios'], unidadeDeCarga: 'lb', academia: { anilhasKg: [20, 10, 5, 2.5], pilha: { passoKg: 5, maximoKg: 100, auxiliaresKg: [1.25, 2.5] }, halteresKg: [10, 12] }, tipoDeEquipamentoPorExercicio: { ex1: 'HALTER' }, passoDoTutorial: 4, corDeAcao: 'VIOLETA', corDeAcaoPersonalizada: '#12AB34', painelDoInicio: { ordem: ['financeiro', 'alunos', 'atualizacoes', 'interessados', 'treinos', 'pastas', 'agenda', 'recebido', 'aniversarios', 'notas', 'satisfacao', 'semRegistro'], escondidos: ['agenda', 'recebido'], meus: { agenda: true, interessados: false }, tamanhos: { alunos: 3 }, opcoes: { aniversarios: { dias: 3 } } } };
+    const salvo = { tema: 'SISTEMA', contraste: 'ALTO', tamanhoTexto: 'EXTRA', larguraConteudo: 'LIMITADA', detalhesAbrem: 'CENTRO', corDasSeries: 'ACAO', modoDaltonico: true, previaNoEditor: 'SEMPRE_MINIMIZADA', modoDoEditor: 'SIMPLES', anotarAquecimento: false, movimento: 'REDUZIDO', vibracao: 'FORTE', notificacaoDoTreino: false, cargaNoBloqueio: false, botaoConcluirSerie: false, avisoDoDescanso: 'SO_BARRA', somDoAviso: false, barraNoApp: false, graficos: false, bordasReforcadas: true, barrasEscuras: false, diasSemRegistro: 14, mostrarFasesDoCiclo: true, pdfDieta: { modo: 'DETALHADO', periodo: 'mes', fatores: false }, logoNaComparacao: false, lembretesCompromisso: true, avisoNoCelular: true, agendasOcultas: ['compromissos', 'a1'], agendasExtras: ['extra:feriados'], corPorResponsavel: true, horarioDeTrabalho: { inicio: 7, fim: 20 }, agruparAtualizacoes: false, gruposRecolhidos: ['Acompanhamento', 'Gestão'], paineisRecolhidos: ['editor:lista-de-exercicios'], unidadeDeCarga: 'lb', academia: { anilhasKg: [20, 10, 5, 2.5], pilha: { passoKg: 5, maximoKg: 100, auxiliaresKg: [1.25, 2.5] }, halteresKg: [10, 12] }, tipoDeEquipamentoPorExercicio: { ex1: 'HALTER' }, passoDoTutorial: 4, corDeAcao: 'VIOLETA', corDeAcaoPersonalizada: '#12AB34', painelDoInicio: { ordem: ['financeiro', 'alunos', 'atualizacoes', 'interessados', 'treinos', 'pastas', 'agenda', 'recebido', 'aniversarios', 'notas', 'satisfacao', 'semRegistro', 'treinando'], escondidos: ['agenda', 'recebido'], meus: { agenda: true, interessados: false }, tamanhos: { alunos: 3 }, opcoes: { aniversarios: { dias: 3 } } } };
     expect(normalizarPreferencias(salvo)).toEqual(salvo);
     expect(normalizarPreferencias(JSON.stringify(salvo))).toEqual(salvo);
     expect(normalizarPreferencias({ tema: 'CLARO' })).toEqual({ ...PREFERENCIAS_PADRAO, tema: 'CLARO' });
@@ -182,27 +182,27 @@ describe('preferências pessoais', () => {
 
   it('painel do Início: padrão com todos os blocos na ordem do protótipo e nenhum escondido', () => {
     expect(PREFERENCIAS_PADRAO.painelDoInicio).toEqual({ ordem: [...BLOCOS_DO_PAINEL], escondidos: [], meus: {}, tamanhos: {}, opcoes: { aniversarios: { dias: 7 } } });
-    expect(PREFERENCIAS_PADRAO.painelDoInicio.ordem).toHaveLength(12);
-    expect(PREFERENCIAS_PADRAO.painelDoInicio.ordem.at(-1)).toBe('satisfacao');
+    expect(PREFERENCIAS_PADRAO.painelDoInicio.ordem).toHaveLength(13);
+    expect(PREFERENCIAS_PADRAO.painelDoInicio.ordem.at(-1)).toBe('treinando');
     expect(normalizarPreferencias({}).painelDoInicio).toEqual(PREFERENCIAS_PADRAO.painelDoInicio);
   });
 
   it('painel do Início: ordem salva vale; id desconhecido e repetido saem; bloco que falta entra no fim, na ordem padrão', () => {
     const r = normalizarPreferencias({ painelDoInicio: { ordem: ['alunos', 'xis', 'alunos', 7, 'agenda'], escondidos: ['agenda', 'agenda', 'xis', null] } }).painelDoInicio;
-    expect(r.ordem).toEqual(['alunos', 'agenda', 'semRegistro', 'atualizacoes', 'interessados', 'treinos', 'pastas', 'financeiro', 'recebido', 'aniversarios', 'notas', 'satisfacao']);
+    expect(r.ordem).toEqual(['alunos', 'agenda', 'semRegistro', 'atualizacoes', 'interessados', 'treinos', 'pastas', 'financeiro', 'recebido', 'aniversarios', 'notas', 'satisfacao', 'treinando']);
     expect(r.escondidos).toEqual(['agenda']);
   });
 
   it('painel do Início: o layout salvo antes do bloco Notas para ver o recebe no fim, visível, sem mexer no resto', () => {
     const antes = { ordem: ['financeiro', 'alunos', 'atualizacoes', 'interessados', 'treinos', 'pastas', 'agenda', 'recebido', 'aniversarios'], escondidos: ['agenda'], meus: { agenda: true }, tamanhos: { alunos: 3 } };
     const r = normalizarPreferencias({ painelDoInicio: antes }).painelDoInicio;
-    expect(r.ordem).toEqual([...antes.ordem, 'semRegistro', 'notas', 'satisfacao']);
+    expect(r.ordem).toEqual([...antes.ordem, 'semRegistro', 'notas', 'satisfacao', 'treinando']);
     expect(r.escondidos).toEqual(['agenda']);
     expect(r).toMatchObject({ meus: { agenda: true }, tamanhos: { alunos: 3 } });
   });
 
   it('painel do Início: o Sem registro que a pessoa já moveu e salvou fica onde ela pôs', () => {
-    const ordem = ['atualizacoes', 'interessados', 'treinos', 'semRegistro', 'pastas', 'agenda', 'financeiro', 'recebido', 'alunos', 'aniversarios', 'notas', 'satisfacao'];
+    const ordem = ['atualizacoes', 'interessados', 'treinos', 'semRegistro', 'pastas', 'agenda', 'financeiro', 'recebido', 'alunos', 'aniversarios', 'notas', 'satisfacao', 'treinando'];
     expect(normalizarPreferencias({ painelDoInicio: { ordem, escondidos: [] } }).painelDoInicio.ordem).toEqual(ordem);
   });
 
@@ -341,7 +341,7 @@ describe('aniversários como bloco do painel', () => {
 
   it('quem já tinha layout salvo recebe o bloco no fim, visível', () => {
     const r = normalizarPreferencias({ painelDoInicio: { ordem: ['alunos', 'agenda'], escondidos: ['treinos'] } }).painelDoInicio;
-    expect(r.ordem.slice(-3)).toEqual(['aniversarios', 'notas', 'satisfacao']);
+    expect(r.ordem.slice(-4)).toEqual(['aniversarios', 'notas', 'satisfacao', 'treinando']);
     expect(r.escondidos).toEqual(['treinos']);
   });
 

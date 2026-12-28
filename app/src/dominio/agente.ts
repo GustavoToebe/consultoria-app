@@ -1,10 +1,9 @@
-import type { CategoriaDaPreferencia, ConversaDoAgente, PreferenciaDoAgente, PropostaDoPlano, RespostaDoAgente, ResumoDaConversa, SaldoDoAgente, SituacaoDaProposta, TipoPlano, TomDoAgente } from '../api/tipos';
+import type { CitacaoDoAgente, CombinadoDoAgente, ConversaDoAgente, PropostaDoPlano, RespostaDoAgente, ResumoDaConversa, SaldoDoAgente, SituacaoDaProposta, TipoPlano, TomDoAgente } from '../api/tipos';
 import { BOTOES_DO_OVER, GRUPOS_DO_OVER } from '../ajuda/conteudo';
 import { dataSemAnoCorrente } from './periodoCurto';
 import { inteiroComMilhar } from './formatos';
 import { LARGURA_MENU_LATERAL } from '../tema/tokens';
 import { diaEmBrasilia, horaEmBrasilia, tituloDoDia } from './resumoDeAuditoria';
-import { semAcento } from './telas';
 
 /**
  * Assistente de IA do treinador (`docs/planos/assistente-operacional-ia.md`, passo 4): regras puras do painel, dos créditos,
@@ -98,10 +97,17 @@ export interface MensagemNaTela {
   id: string;
   papel: 'USUARIO' | 'ASSISTENTE';
   texto: string;
+  /** As fontes dos números "[1]" do texto. */
+  citacoes?: readonly CitacaoDoAgente[];
   proposta: PropostaDoPlano | null;
   /** O aluno que ia com o pedido: o nome dele na resposta vira o caminho da ficha. */
   aluno?: AlunoDoContexto | null;
+  /** Continuar na conversa do aluno citado, levando o pedido; só na resposta que acabou de chegar. */
+  oferta?: { aluno: AlunoDoContexto; pedido: string };
+  /** O cartão "Guardar isso?", também só na resposta que acabou de chegar. Sem `situacao`, falta a pessoa decidir. */
+  combinado?: CombinadoDoAgente & { situacao?: SituacaoDoCombinado };
 }
+export type SituacaoDoCombinado = 'GUARDADO' | 'DISPENSADO';
 
 export const TEXTO_MAXIMO_DO_PEDIDO = 2000;
 /** O que se mostra quando o servidor guardou o turno mas o assistente não chegou a responder. */
@@ -124,7 +130,8 @@ function textoDaMensagem(m: MensagemGuardada): string {
 export function trocaDaResposta(texto: string, r: RespostaDoAgente, aluno: AlunoDoContexto | null = null): MensagemNaTela[] {
   return [
     { id: `pedido:${r.mensagemId}`, papel: 'USUARIO', texto, proposta: null },
-    { id: r.mensagemId, papel: 'ASSISTENTE', texto: r.resposta, proposta: r.proposta, aluno },
+    { id: r.mensagemId, papel: 'ASSISTENTE', texto: r.resposta, citacoes: r.citacoes, proposta: r.proposta, aluno, ...(r.alunoSugerido ? { oferta: { aluno: r.alunoSugerido, pedido: texto } } : null),
+      ...(r.combinado ? { combinado: r.combinado } : null) },
   ];
 }
 
@@ -133,9 +140,11 @@ export function trocaDaResposta(texto: string, r: RespostaDoAgente, aluno: Aluno
  * mensagem, então mantém o que já estava. `aluno`: o da conversa reaberta.
  */
 export function conversaRelida(c: ConversaDoAgente, antes: readonly MensagemNaTela[], aluno: AlunoDoContexto | null = null): MensagemNaTela[] {
-  return c.mensagens.map((m) => ({
-    id: m.id, papel: m.papel, texto: textoDaMensagem(m), proposta: m.proposta, aluno: antes.find((a) => a.id === m.id)?.aluno ?? aluno,
-  }));
+  return c.mensagens.map((m) => {
+    const vista = antes.find((a) => a.id === m.id);
+    return { id: m.id, papel: m.papel, texto: textoDaMensagem(m), citacoes: m.citacoes, proposta: m.proposta, aluno: vista?.aluno ?? aluno, ...(vista?.oferta ? { oferta: vista.oferta } : null),
+      ...(vista?.combinado ? { combinado: vista.combinado } : null) };
+  });
 }
 
 /** O pedido que ficou sem confirmação chegou ao servidor? (o último pedido da conversa é ele) */
@@ -253,7 +262,7 @@ export function modoDaConversa(janela: { largura: number; altura: number }, expa
   return janela.altura < ALTURA_DA_FLUTUANTE ? 'folha' : 'flutuante';
 }
 
-// ---- Identidade e preferências ----
+// ---- Identidade e permissões ----
 
 /** O nome dele, igual para todas as consultorias. */
 export const NOME_DO_AGENTE = 'Over';
@@ -274,35 +283,9 @@ export const EXEMPLO_DO_JEITO: Readonly<{ pedido: string; respostas: Readonly<Re
   },
 };
 
-export const CATEGORIAS_DA_PREFERENCIA: readonly { valor: CategoriaDaPreferencia; rotulo: string }[] = [
-  { valor: 'TREINO', rotulo: 'Treino' },
-  { valor: 'DIETA', rotulo: 'Dieta' },
-  { valor: 'APELIDO', rotulo: 'Apelido' },
-  { valor: 'ESTILO', rotulo: 'Estilo de resposta' },
-];
-
-/** Na lista vazia: o toque enche o formulário, e a pessoa ajusta e salva. */
-export const EXEMPLOS_DE_PREFERENCIA: readonly { categoria: CategoriaDaPreferencia; texto: string }[] = [
-  { categoria: 'TREINO', texto: '3 séries nos isolados' },
-  { categoria: 'TREINO', texto: 'Descanso de 90 segundos nos compostos' },
-  { categoria: 'DIETA', texto: 'Troque alimento só por outro do mesmo grupo' },
-];
-
-/** As regras da API: vê quem altera treino, dieta ou a marca; criar, editar e apagar é só de quem altera a marca e usa o assistente. */
+/** As regras da API para as fontes, os combinados e as sugestões: vê quem altera treino, dieta ou a marca; criar, editar e apagar é só de quem altera a marca e usa o assistente. */
 export const podeVerPreferencias = (pode: (codigo: string) => boolean): boolean => ['TREINO_ALTERAR', 'DIETA_ALTERAR', 'MARCA_ALTERAR'].some((c) => pode(c));
 export const podeAlterarPreferencias = (pode: (codigo: string) => boolean): boolean => pode('MARCA_ALTERAR') && pode('AGENTE_USAR');
-
-export const PREFERENCIAS_MAXIMAS = 50;
-/** Com mais que isto a lista ganha a busca. */
-export const PREFERENCIAS_PARA_BUSCAR = 8;
-/** Pelo texto ou pelo assunto, sem acento nem maiúscula. */
-export const buscarPreferencias = (lista: readonly PreferenciaDoAgente[], busca: string): PreferenciaDoAgente[] =>
-  lista.filter((p) => semAcento(`${p.texto} ${CATEGORIAS_DA_PREFERENCIA.find((c) => c.valor === p.categoria)?.rotulo ?? ''}`).includes(semAcento(busca)));
-export const TEXTO_MAXIMO_DA_PREFERENCIA = 240;
-export function erroDaPreferencia(texto: string): string | null {
-  if (!texto.trim()) return 'Escreva a preferência.';
-  return texto.trim().length > TEXTO_MAXIMO_DA_PREFERENCIA ? `Use até ${TEXTO_MAXIMO_DA_PREFERENCIA} caracteres (o texto tem ${texto.trim().length}).` : null;
-}
 
 // ---- Falhas do envio ----
 

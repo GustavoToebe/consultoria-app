@@ -237,7 +237,7 @@ describe('gruposDeCartoes', () => {
     const lista = gruposDeCartoes(buscarCartoes('', cartoesVisiveis(TUDO)));
     expect(lista.map((g) => g.grupo)).toEqual(['Sua conta', 'Consultoria', 'Equipe', 'Acompanhamento', 'Inscrição', 'Financeiro', 'Dados', 'Privacidade']);
     const porGrupo = Object.fromEntries(lista.map((g) => [g.grupo, ids(g.cartoes)]));
-    expect(porGrupo['Sua conta']).toEqual(['meus-dados', 'seguranca', 'ajustes']);
+    expect(porGrupo['Sua conta']).toEqual(['meus-dados', 'seguranca', 'ajustes', 'reserva-online']);
     expect(porGrupo.Consultoria).toEqual(['marca', 'contato', 'whatsapp-oficial', 'layouts', 'documentos-pdf', 'editor-de-treino', 'minha-conta']);
     expect(porGrupo.Equipe).toEqual(['equipe-membros', 'equipe-perfis', 'auditoria']);
     expect(porGrupo.Acompanhamento).toEqual(['reengajamento', 'gamificacao', 'padroes-do-acompanhamento', 'tags-dos-alunos']);

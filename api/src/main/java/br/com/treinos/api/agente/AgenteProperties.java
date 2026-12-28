@@ -49,6 +49,8 @@ public class AgenteProperties {
     private int mensagensPorHoraPorConsultoria = 300;
     private int retencaoDias = 90;
     private boolean retencaoAgendada = true;
+    /** A fila em segundo plano das fontes (leitura de imagem e resumo); só os testes a desligam. */
+    private boolean filaDasFontesAgendada = true;
     private int tempoLimiteSegundos = 90;
 
     public boolean isHabilitado() { return habilitado; }
@@ -129,6 +131,8 @@ public class AgenteProperties {
     public void setRetencaoDias(int v) { this.retencaoDias = Math.max(1, v); }
     public boolean isRetencaoAgendada() { return retencaoAgendada; }
     public void setRetencaoAgendada(boolean v) { this.retencaoAgendada = v; }
+    public boolean isFilaDasFontesAgendada() { return filaDasFontesAgendada; }
+    public void setFilaDasFontesAgendada(boolean v) { this.filaDasFontesAgendada = v; }
 
     public int getTempoLimiteSegundos() { return tempoLimiteSegundos; }
     public void setTempoLimiteSegundos(int v) { this.tempoLimiteSegundos = Math.max(5, v); }

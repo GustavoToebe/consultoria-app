@@ -32,7 +32,7 @@ const AVISO: AvisoDeNotaNoTreino = {
 };
 const TODAS = [...PERMISSOES_TREINADOR, 'ATUALIZACAO_LER', 'REGISTRO_LER', 'REGISTRO_REAGIR', 'TREINO_LER', 'AGENDA_LER', 'AGENDA_ALTERAR', 'FINANCEIRO_LER', 'SATISFACAO_LER'];
 
-/** De fábrica (os 12 blocos) e o arranjo do relato: a linha Atualizações, Interessados, Treinos, Pastas e Agenda no ultrawide. */
+/** De fábrica (os 13 blocos) e o arranjo do relato: a linha Atualizações, Interessados, Treinos, Pastas e Agenda no ultrawide. */
 const ARRANJOS: Record<string, BlocoDoPainelId[]> = { 'de fábrica': [], 'sem o bloco Sem registro': ['semRegistro'] };
 
 async function abrir(page: Page, largura: number, o: { escondidos?: BlocoDoPainelId[]; meus?: boolean; passos?: boolean } = {}) {
@@ -81,7 +81,7 @@ const medir = (page: Page): Promise<Cabecalho[]> => page.evaluate(() => [...docu
 }));
 
 /** Espera o layout assentar (duas leituras iguais) e confere todos os cartões. `minimo`: sem ele, a conferência passaria vazia. */
-async function conferir(page: Page, onde: string, minimo = 11) {
+async function conferir(page: Page, onde: string, minimo = 12) {
   await expect(page.locator('[data-testid^="bloco-do-inicio-"]')).toHaveCount(minimo);
   await expect(page.locator('[data-testid^="bloco-do-inicio-"] [role="progressbar"]')).toHaveCount(0);
   let antes = '';
@@ -107,7 +107,7 @@ async function conferir(page: Page, onde: string, minimo = 11) {
 }
 
 for (const [arranjo, escondidos] of Object.entries(ARRANJOS)) {
-  const blocos = 12 - escondidos.length;
+  const blocos = 13 - escondidos.length;
   for (const largura of [390, ...LARGURAS]) {
     for (const meus of [false, true]) {
       test(`cabeçalho sem vazio: ${arranjo}, ${largura} px, ${meus ? 'só os meus' : 'todos'}`, async ({ page }) => {
@@ -132,11 +132,11 @@ for (const [arranjo, escondidos] of Object.entries(ARRANJOS)) {
 test('cabeçalho sem vazio com os Primeiros passos no topo', async ({ page }) => {
   await abrir(page, 1366, { passos: true });
   await expect(page.getByRole('heading', { name: 'Primeiros passos', level: 2 })).toBeVisible();
-  await conferir(page, '1366 com os Primeiros passos', 12);
+  await conferir(page, '1366 com os Primeiros passos', 13);
   await page.setViewportSize({ width: 3440, height: 1440 });
-  await conferir(page, '3440 com os Primeiros passos', 12);
+  await conferir(page, '3440 com os Primeiros passos', 13);
   await page.setViewportSize({ width: 390, height: 844 });
-  await conferir(page, '390 com os Primeiros passos', 12);
+  await conferir(page, '390 com os Primeiros passos', 13);
 });
 
 // O app espera a fonte por até 6 s e abre com a do sistema se ela não vier; ela troca com a tela já montada.
@@ -149,9 +149,9 @@ for (const largura of [1366, 3440]) {
     await abrir(page, largura, { escondidos: ['semRegistro'] });
     // Sem isto a conferência passaria vazia: a tela tem de estar montada antes da fonte.
     expect(await fonteDoTitulo()).toBe(false);
-    await conferir(page, `${largura} com a fonte do sistema`, 11);
+    await conferir(page, `${largura} com a fonte do sistema`, 12);
     soltar();
     await expect.poll(fonteDoTitulo).toBe(true);
-    await conferir(page, `${largura} com a fonte atrasada`, 11);
+    await conferir(page, `${largura} com a fonte atrasada`, 12);
   });
 }

@@ -11,7 +11,7 @@ public interface AvaliacaoFisicaRepository extends JpaRepository<AvaliacaoFisica
 
     List<AvaliacaoFisica> findByAlunoIdOrderByDataDesc(UUID alunoId);
 
-    boolean existsByAlunoIdAndData(UUID alunoId, LocalDate data);
+    boolean existsByAlunoIdAndDataAndOrigem(UUID alunoId, LocalDate data, Origem origem);
 
-    boolean existsByAlunoIdAndDataAndIdNot(UUID alunoId, LocalDate data, UUID id);
+    boolean existsByAlunoIdAndDataAndOrigemAndIdNot(UUID alunoId, LocalDate data, Origem origem, UUID id);
 }
