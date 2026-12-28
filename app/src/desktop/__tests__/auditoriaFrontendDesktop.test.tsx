@@ -175,16 +175,15 @@ describe('desktop — auditoria independente (C3, A1, A5, A6, M3)', () => {
     jest.useRealTimers();
   });
 
-  it('C3: VisualizacaoDivididaDesktop exibe rotas rápidas de aluno quando papel="aluno"', async () => {
+  it('C3: VisualizacaoDivididaDesktop exibe rotas rápidas do treinador no Desktop (exclusivo para treinadores e equipe)', async () => {
     const aoSelecionarRotaSecundaria = jest.fn();
     const r = renderizar(
       <VisualizacaoDivididaDesktop
-        papel="aluno"
         divisao={{
           ativa: true,
           orientacao: 'horizontal',
-          rotaSecundaria: '/aluno/treino',
-          tituloSecundario: 'Treino',
+          rotaSecundaria: '/treinador/alunos',
+          tituloSecundario: 'Alunos',
           maximizado: 'nenhum',
         }}
         abas={[]}
@@ -213,27 +212,36 @@ describe('desktop — auditoria independente (C3, A1, A5, A6, M3)', () => {
         typeof n.props.onPress === 'function',
     );
     const rotulos = itensMenu.map((item) => item.findByType(Text).props.children);
-    expect(rotulos).toEqual(['Início', 'Treino', 'Dieta', 'Comunidade', 'Histórico', 'Conta']);
+    expect(rotulos).toEqual([
+      'Início',
+      'Alunos',
+      'Agenda',
+      'Biblioteca',
+      'Planejamento',
+      'Financeiro',
+      'Comunidade',
+    ]);
 
     act(() => {
       itensMenu[2].props.onPress();
     });
-    expect(aoSelecionarRotaSecundaria).toHaveBeenCalledWith('/aluno/dieta');
+    expect(aoSelecionarRotaSecundaria).toHaveBeenCalledWith('/treinador/agenda');
   });
 
   it('C3: app/index.tsx redireciona para ovt_rota interna quando ehPainelEmbutidoSplitView() é true e bloqueia //', () => {
+    mockPapelSessao = 'TREINADOR';
     globalObj.window = {
-      location: { search: '?ovt_painel=1&ovt_rota=%2Faluno%2Fdieta' },
+      location: { search: '?ovt_painel=1&ovt_rota=%2Ftreinador%2Fagenda' },
     };
     const r1 = renderizar(<Inicio />);
-    expect(r1.root.findByProps({ testID: 'redirect-destino' }).props.children).toBe('/aluno/dieta');
+    expect(r1.root.findByProps({ testID: 'redirect-destino' }).props.children).toBe('/treinador/agenda');
 
     // URL externa protocol-relative é rejeitada
     globalObj.window = {
       location: { search: '?ovt_painel=1&ovt_rota=%2F%2Fmalicioso.com' },
     };
     const r2 = renderizar(<Inicio />);
-    expect(r2.root.findByProps({ testID: 'redirect-destino' }).props.children).toBe('/aluno');
+    expect(r2.root.findByProps({ testID: 'redirect-destino' }).props.children).toBe('/treinador');
   });
 
   it('A1/A5/M3: TelaSobreEDiagnostico exibe aviso ao ativar computador compartilhado, permite baixar/instalar atualização e limpa timer de copiado no unmount', async () => {

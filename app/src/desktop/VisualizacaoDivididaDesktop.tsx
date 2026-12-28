@@ -25,6 +25,7 @@ export interface VisualizacaoDivididaDesktopProps {
   divisao: EstadoDivisaoDesktop;
   abas: readonly AbaDesktop[];
   principal: ReactNode;
+  /** Mantida opcional apenas por compatibilidade com testes existentes; o Desktop é exclusivo para treinadores e equipe. */
   papel?: 'treinador' | 'aluno';
   aoSelecionarRotaSecundaria: (rota: string) => void;
   aoAlternarOrientacao: () => void;
@@ -44,15 +45,6 @@ const ROTAS_RAPIDAS_TREINADOR = [
   { rota: '/treinador/comunidade', rotulo: 'Comunidade' },
 ];
 
-const ROTAS_RAPIDAS_ALUNO = [
-  { rota: '/aluno', rotulo: 'Início' },
-  { rota: '/aluno/treino', rotulo: 'Treino' },
-  { rota: '/aluno/dieta', rotulo: 'Dieta' },
-  { rota: '/aluno/comunidade', rotulo: 'Comunidade' },
-  { rota: '/aluno/historico', rotulo: 'Histórico' },
-  { rota: '/aluno/conta', rotulo: 'Conta' },
-];
-
 function montarUrlPainelSecundario(rota: string): string {
   const limpa = rota.startsWith('/') ? rota : `/${rota}`;
   const origem =
@@ -70,7 +62,6 @@ export function VisualizacaoDivididaDesktop({
   divisao,
   abas,
   principal,
-  papel = 'treinador',
   aoSelecionarRotaSecundaria,
   aoAlternarOrientacao,
   aoTrocarLados,
@@ -118,7 +109,7 @@ export function VisualizacaoDivididaDesktop({
     [proporcaoVertical],
   );
 
-  const rotasRapidas = papel === 'aluno' ? ROTAS_RAPIDAS_ALUNO : ROTAS_RAPIDAS_TREINADOR;
+  const rotasRapidas = ROTAS_RAPIDAS_TREINADOR;
 
   if (!divisao.ativa || !divisao.rotaSecundaria) {
     return <View style={estilos.cheio}>{principal}</View>;

@@ -1,6 +1,7 @@
 import { Redirect, type Href } from 'expo-router';
 
 import { ehPainelEmbutidoSplitView } from '../desktop/barraJanelaDesktop';
+import { ehDesktop } from '../plataforma/ambiente';
 import { useSessao } from '../sessao/SessaoProvider';
 import { Carregando } from '../ui/Estados';
 import { Tela } from '../ui/Tela';
@@ -31,7 +32,10 @@ export default function Inicio() {
     );
   }
   if (situacao === 'anonimo' || !usuario) {
-    return <Redirect href="/entrar" />;
+    return <Redirect href={ehDesktop() ? '/treinador/entrar' : '/entrar'} />;
+  }
+  if (ehDesktop() && usuario.papel === 'ALUNO') {
+    return <Redirect href="/aluno" />;
   }
   const rotaPainel = obterRotaPainelEmbutido();
   if (rotaPainel) {
