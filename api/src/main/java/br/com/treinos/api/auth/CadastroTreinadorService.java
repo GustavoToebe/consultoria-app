@@ -10,6 +10,7 @@ import br.com.treinos.api.receitas.ReceitaService;
 import br.com.treinos.api.security.OpaqueTokenGenerator;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.termos.Termos;
+import br.com.treinos.api.termos.TermosService;
 import br.com.treinos.api.web.Emails;
 import br.com.treinos.api.web.Formatos;
 import org.slf4j.Logger;
@@ -152,7 +153,9 @@ public class CadastroTreinadorService {
      * usado, de e-mail que já tem conta ou que perdeu a corrida dão a mesma resposta; e-mail com convite da Central não usado não
      * cria nada (a pessoa usa o convite da contratação).
      */
-    public AuthService.Sessao confirmar(String codigo, String senha) {
+    public AuthService.Sessao confirmar(String codigo, String senha, String versaoTermos) {
+        // Antes da transação: a recusa não gasta o link.
+        TermosService.exigirVersaoVigente(versaoTermos);
         String hash = OpaqueTokenGenerator.hash(codigo.trim());
         Desfecho desfecho;
         try {
@@ -183,8 +186,7 @@ public class CadastroTreinadorService {
                 return new Desfecho(criado, false);
             });
         } catch (ConflictException corrida) {
-            // CriacaoDeConta recusou: o e-mail já é treinador (existeTreinadorComEmail). É conferência, não índice: desde a V146 nada no
-            // banco impede dois treinadores com o mesmo e-mail, então duas confirmações simultâneas ainda podem criar os dois.
+            // E-mail que já é de treinador: mesma resposta do link inválido.
             throw linkInvalido();
         }
         if (desfecho != null && desfecho.conviteDaCentral()) {

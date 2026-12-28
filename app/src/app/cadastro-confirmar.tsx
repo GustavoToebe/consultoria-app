@@ -2,8 +2,10 @@ import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, View, type TextInput } from 'react-native';
 
-import { consultarCadastroTreinador } from '../api/rotas';
-import { FALTA_O_ACEITE, falhaDaConfirmacao, TEXTO_DO_ACEITE, textoDoLinkInvalido } from '../dominio/cadastroDeTreinador';
+import { consultarCadastroTreinador, termosPublicos } from '../api/rotas';
+import {
+  FALTA_O_ACEITE, falhaDaConfirmacao, saudacaoDoCadastro, TERMOS_NAO_CARREGADOS, TEXTO_DO_ACEITE, textoDoLinkInvalido,
+} from '../dominio/cadastroDeTreinador';
 import { codigoDoFragmento } from '../dominio/linkDeConvite';
 import { problemaDaNovaSenha } from '../dominio/redefinirSenha';
 import { LinkDeLeitura } from '../publico/cadastro/PartesDoCadastro';
@@ -19,6 +21,7 @@ import { BotaoPublico, TelaPublica } from '../ui/TelaPublica';
 import { useSemFragmentoNoEndereco } from '../ui/useSemFragmentoNoEndereco';
 import { useVerificacaoHumana } from '../ui/useVerificacaoHumana';
 import { Texto } from '../ui/Texto';
+import { useCarregar } from '../ui/useCarregar';
 
 const WEB = Platform.OS === 'web' && typeof window !== 'undefined';
 
@@ -28,7 +31,7 @@ type Situacao = { tipo: 'formulario' } | { tipo: 'link-invalido' } | { tipo: 'co
 /**
  * Destino do link do e-mail do cadastro de treinador (`/cadastro-confirmar#codigo=...`). O código está no fragmento, que não
  * vai ao servidor nem ao Referer, e sai do endereço logo após a leitura; vai à API só no corpo. A tela mostra o nome de quem fez
- * o pedido; a pessoa cria a senha, marca o aceite dos termos e da privacidade (nasce desmarcado) e, no
+ * o pedido; a pessoa cria a senha, marca o aceite dos termos e da privacidade (nasce desmarcado; vai com a versão lida) e, no
  * sucesso, a conta nasce e a sessão abre, como o cadastro fazia antes da confirmação de e-mail.
  */
 export default function CadastroConfirmar() {
@@ -50,6 +53,10 @@ export default function CadastroConfirmar() {
   const refAceite = useRef<{ focus: () => void }>(null);
 
   useSemFragmentoNoEndereco();
+
+  const termos = useCarregar(codigo ? 'termos-publicos' : null, () => termosPublicos());
+  // Durante a releitura a versão anterior não vale.
+  const versaoTermos = termos.carregando ? undefined : termos.dados?.versao;
 
   useEffect(() => {
     if (!codigo) return;
@@ -81,15 +88,24 @@ export default function CadastroConfirmar() {
       mostrar(locais, null);
       return;
     }
+    if (!versaoTermos) {
+      if (!termos.carregando) termos.recarregar();
+      mostrar({}, TERMOS_NAO_CARREGADOS);
+      return;
+    }
     setEnviando(true);
     setErro(null);
     setCampos({});
     try {
-      await sessao.confirmarCadastroTreinador(codigo, senha, aceito);
+      await sessao.confirmarCadastroTreinador(codigo, senha, aceito, versaoTermos);
       router.replace('/');
     } catch (e) {
       const falha = falhaDaConfirmacao(e);
-      if (falha === 'formulario') {
+      if (falha === 'termos-desatualizados') {
+        setAceito(false);
+        termos.recarregar();
+        mostrar({ aceitouTermos: textoDoErro(e) }, null);
+      } else if (falha === 'formulario') {
         const senhaRecusada = erroDeSenhaNoCampo(e);
         if (senhaRecusada) {
           mostrar({ senha: senhaRecusada }, null);
@@ -136,7 +152,7 @@ export default function CadastroConfirmar() {
   return (
     <TelaPublica titulo="Criar sua senha" subtitulo="Último passo: com a senha, sua consultoria é criada e você já entra no painel.">
       <Cartao>
-        {nome ? <Texto variante="subtitulo">{`Olá, ${nome}`}</Texto> : null}
+        {nome ? <Texto variante="subtitulo">{saudacaoDoCadastro(nome)}</Texto> : null}
         <CampoSenha ref={refSenha} rotulo="Crie uma senha" valor={senha} aoMudar={setSenha} erro={campos.senha} autoComplete="new-password"
           textContentType="newPassword" ajuda="Mínimo de 8 caracteres." />
         <CampoSenha ref={refConfirmacao} rotulo="Confirmar senha" valor={confirmacao} aoMudar={setConfirmacao} erro={campos.confirmacao}

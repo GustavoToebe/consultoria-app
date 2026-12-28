@@ -5,6 +5,7 @@ import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
 import br.com.treinos.api.conta.ContaLocalRepositorio;
 import br.com.treinos.api.conta.DireitosLocais;
+import br.com.treinos.api.termos.Termos;
 import br.com.treinos.api.web.Fuso;
 import com.sun.net.httpserver.HttpServer;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -248,7 +249,7 @@ class TesteGratisNoCadastroIntegrationTest extends AbstractIntegrationTest {
             try {
                 status = mvc.perform(MockMvcRequestBuilders.post("/auth/cadastro-treinador/confirmar")
                         .header("X-Treinos-Cliente", "nativo").contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of("codigo", ApiDeTeste.codigoDoCadastro(mensagem), "senha", ApiDeTeste.SENHA, "aceitouTermos", true))))
+                        .content(json.writeValueAsString(Map.of("codigo", ApiDeTeste.codigoDoCadastro(mensagem), "senha", ApiDeTeste.SENHA, "aceitouTermos", true, "versaoTermos", Termos.VERSAO))))
                         .andReturn().getResponse().getStatus();
             } catch (jakarta.servlet.ServletException e) {
                 status = 500;
@@ -442,7 +443,7 @@ class TesteGratisNoCadastroIntegrationTest extends AbstractIntegrationTest {
                 "Treinador Teste", br.com.treinos.api.security.OpaqueTokenGenerator.hash(codigo));
         JsonNode login = json.readTree(mvc.perform(MockMvcRequestBuilders.post("/auth/cadastro-treinador/confirmar")
                         .header("X-Treinos-Cliente", "nativo").contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of("codigo", codigo, "senha", ApiDeTeste.SENHA, "aceitouTermos", true))))
+                        .content(json.writeValueAsString(Map.of("codigo", codigo, "senha", ApiDeTeste.SENHA, "aceitouTermos", true, "versaoTermos", Termos.VERSAO))))
                 .andReturn().getResponse().getContentAsString());
         UUID consultoria = jdbc.queryForObject("select consultoria_id from usuario where id = ?::uuid", UUID.class,
                 login.path("usuario").path("id").asString());
@@ -460,7 +461,7 @@ class TesteGratisNoCadastroIntegrationTest extends AbstractIntegrationTest {
         String codigo = ApiDeTeste.codigoDoCadastro(ApiDeTeste.aguardarMensagemDeCadastro(email, antes));
         JsonNode login = json.readTree(mvc.perform(MockMvcRequestBuilders.post("/auth/cadastro-treinador/confirmar")
                         .header("X-Treinos-Cliente", "nativo").contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of("codigo", codigo, "senha", ApiDeTeste.SENHA, "aceitouTermos", true))))
+                        .content(json.writeValueAsString(Map.of("codigo", codigo, "senha", ApiDeTeste.SENHA, "aceitouTermos", true, "versaoTermos", Termos.VERSAO))))
                 .andReturn().getResponse().getContentAsString());
         return jdbc.queryForObject("select consultoria_id from usuario where id = ?::uuid", UUID.class,
                 login.path("usuario").path("id").asString());

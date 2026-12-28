@@ -4,6 +4,7 @@ import {
 
 import { documentoParaEnviar, mascaraDoDocumento } from './assinatura';
 import { enderecoComCep } from './cadastroDoAluno';
+import { primeiroNome } from './inscricoes';
 import { erroDoTelefonePais } from './telefone';
 import { DICA_DE_SPAM } from './dicaDeSpam';
 
@@ -189,6 +190,14 @@ export function textoDoLinkInvalido(validadeHoras?: number): string {
 export const TEXTO_DO_ACEITE = 'Li e aceito os Termos de uso e a Política de privacidade';
 export const FALTA_O_ACEITE = 'Marque que você leu e aceita o Termo de uso e a Política de privacidade.';
 
+export const TERMOS_NAO_CARREGADOS = 'Os termos ainda não carregaram. Confira a internet e tente de novo.';
+
+/** Saudação da confirmação: só a primeira palavra do nome; com dígito, `/`, `:` ou `@` nela, sai sem o nome. */
+export function saudacaoDoCadastro(nome: string): string {
+  const primeiro = primeiroNome(nome);
+  return primeiro && !/[\d/:@]/.test(primeiro) ? `Olá, ${primeiro}` : 'Olá';
+}
+
 export const TEXTO_NAO_CHEGOU = DICA_DE_SPAM;
 /** Um pedido novo substitui o anterior (D7): o link do e-mail antigo deixa de valer. */
 export const TEXTO_REENVIADO = 'Link reenviado. Use o e-mail mais recente: o anterior deixou de valer.';
@@ -221,14 +230,16 @@ export function textoFixoDoPedido(erro: unknown): string | null {
 
 /**
  * Como a tela de confirmação trata a falha: `link-invalido` (qualquer 404: código inexistente, vencido, usado ou de
- * e-mail que já tem conta dão a mesma resposta), `convite-da-contratacao` (409: o e-mail tem contratação pela Central) ou
+ * e-mail que já tem conta dão a mesma resposta), `convite-da-contratacao` (409: o e-mail tem contratação pela Central),
+ * `termos-desatualizados` (409: a versão enviada não é a vigente; a pessoa lê e marca de novo) ou
  * `formulario` (senha recusada, limite, rede: fica no formulário).
  */
-export type FalhaDaConfirmacao = 'link-invalido' | 'convite-da-contratacao' | 'formulario';
+export type FalhaDaConfirmacao = 'link-invalido' | 'convite-da-contratacao' | 'termos-desatualizados' | 'formulario';
 
 export function falhaDaConfirmacao(erro: unknown): FalhaDaConfirmacao {
   const codigo = codigoApi(erro);
   if (codigo === 'CADASTRO_LINK_INVALIDO' || statusDe(erro) === 404) return 'link-invalido';
   if (codigo === 'CADASTRO_CONVITE_DA_CONTRATACAO') return 'convite-da-contratacao';
+  if (codigo === 'TERMOS_DESATUALIZADOS') return 'termos-desatualizados';
   return 'formulario';
 }

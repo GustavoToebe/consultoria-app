@@ -194,7 +194,7 @@ public class AuthController {
         exigirCadastroAberto();
         limite.confirmacaoDeCadastro(http.getRemoteAddr());
         DestinoCliente cliente = DestinoCliente.de(http);
-        return sessaoHttp.responder(cadastroTreinador.confirmar(request.codigo(), request.senha()), cliente, resposta);
+        return sessaoHttp.responder(cadastroTreinador.confirmar(request.codigo(), request.senha(), request.versaoTermos()), cliente, resposta);
     }
 
     private void exigirCadastroAberto() {

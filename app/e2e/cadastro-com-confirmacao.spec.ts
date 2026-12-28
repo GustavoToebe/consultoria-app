@@ -195,7 +195,7 @@ for (const largura of [390, 1280]) {
       await page.goto(`/cadastro-confirmar#codigo=${CODIGO_DE_CADASTRO_VALIDO}`);
       await expect(page.getByRole('heading', { level: 1, name: 'Criar sua senha' })).toBeVisible();
       await expect.poll(() => page.url()).not.toContain('#codigo');
-      await expect(page.getByText('Olá, Pessoa Fictícia')).toBeVisible();
+      await expect(page.getByText('Olá, Pessoa', { exact: true })).toBeVisible();
       const aceite = page.getByRole('checkbox', { name: 'Li e aceito os Termos de uso e a Política de privacidade' });
       await expect(aceite).not.toBeChecked();
 
@@ -219,7 +219,40 @@ for (const largura of [390, 1280]) {
       await criar.click();
       await expect(page).toHaveURL(/\/treinador$/);
       const corpo = pedidos.find((p) => p.caminho === '/auth/cadastro-treinador/confirmar')?.corpo as Record<string, unknown>;
-      expect(corpo).toEqual({ codigo: CODIGO_DE_CADASTRO_VALIDO, senha: 'senha-ficticia-1', aceitouTermos: true });
+      expect(corpo).toEqual({ codigo: CODIGO_DE_CADASTRO_VALIDO, senha: 'senha-ficticia-1', aceitouTermos: true, versaoTermos: '2026-01-01' });
+      expect(errosDaPagina).toEqual([]);
+    });
+
+    test('termos atualizados: a caixa desmarca, a versão é relida e o novo envio a leva', async ({ page }, testInfo) => {
+      let versao = '2026-01-01';
+      const { pedidos, errosDaPagina } = await simularApi(page, {
+        ...ABERTO,
+        'POST /auth/refresh': erroApi(401, 'Sessão expirada.'),
+        ...rotasDoCadastroDeTreinador(),
+        'GET /publico/termos': (_p, route) => json(route, { versao, rascunho: false, documentos: [] }),
+        'POST /auth/cadastro-treinador/confirmar': (_p, route) => {
+          versao = '2026-02-02';
+          const e = erroApi(409, 'Os termos foram atualizados. Leia a versão nova antes de aceitar.', 'TERMOS_DESATUALIZADOS');
+          return json(route, e.corpo, e.status);
+        },
+      });
+      const envios = () => pedidos.filter((p) => p.caminho === '/auth/cadastro-treinador/confirmar').map((p) => p.corpo as Record<string, unknown>);
+      await page.goto(`/cadastro-confirmar#codigo=${CODIGO_DE_CADASTRO_VALIDO}`);
+      await page.getByLabel('Crie uma senha').fill('senha-ficticia-1');
+      await page.getByLabel('Confirmar senha').fill('senha-ficticia-1');
+      const aceite = page.getByRole('checkbox', { name: 'Li e aceito os Termos de uso e a Política de privacidade' });
+      await aceite.click();
+      const relida = page.waitForResponse((r) => r.url().endsWith('/publico/termos') && r.request().method() === 'GET' && versao === '2026-02-02');
+      await page.getByRole('button', { name: 'Criar minha conta' }).click();
+      await relida;
+      await expect(page.getByText('Os termos foram atualizados. Leia a versão nova antes de aceitar.').first()).toBeVisible();
+      await expect(aceite).not.toBeChecked();
+      await expect(page.getByLabel('Crie uma senha')).toHaveValue('senha-ficticia-1');
+      await page.screenshot({ path: testInfo.outputPath(`confirmar-termos-atualizados-${largura}.png`), fullPage: true });
+
+      await aceite.click();
+      await page.getByRole('button', { name: 'Criar minha conta' }).click();
+      await expect.poll(() => envios().map((c) => c.versaoTermos)).toEqual(['2026-01-01', '2026-02-02']);
       expect(errosDaPagina).toEqual([]);
     });
 
@@ -296,7 +329,7 @@ test.describe('tema escuro (capturas)', () => {
       await page.screenshot({ path: testInfo.outputPath(`cadastro-enviado-escuro-${largura}.png`), fullPage: true });
       await page.goto(`/cadastro-confirmar#codigo=${CODIGO_DE_CADASTRO_VALIDO}`);
       await expect(page.getByRole('heading', { level: 1, name: 'Criar sua senha' })).toBeVisible();
-      await expect(page.getByText('Olá, Pessoa Fictícia')).toBeVisible();
+      await expect(page.getByText('Olá, Pessoa', { exact: true })).toBeVisible();
       await page.screenshot({ path: testInfo.outputPath(`confirmar-escuro-${largura}.png`), fullPage: true });
     });
   }

@@ -130,7 +130,7 @@ class CadastroComConfirmacaoIntegrationTest extends AbstractIntegrationTest {
     void semOAceiteMarcadoNaoHaContaEOLinkContinuaValendo() throws Exception {
         String email = ApiDeTeste.emailUnico("sem-aceite");
         String codigo = pedirECodigo(email);
-        Map<String, Object> semCampo = new LinkedHashMap<>(Map.of("codigo", codigo, "senha", ApiDeTeste.SENHA));
+        Map<String, Object> semCampo = new LinkedHashMap<>(Map.of("codigo", codigo, "senha", ApiDeTeste.SENHA, "versaoTermos", Termos.VERSAO));
         Map<String, Object> nulo = new LinkedHashMap<>(semCampo);
         nulo.put("aceitouTermos", null);
         Map<String, Object> falso = new LinkedHashMap<>(semCampo);
@@ -142,6 +142,22 @@ class CadastroComConfirmacaoIntegrationTest extends AbstractIntegrationTest {
             assertThat(r.getResponse().getContentAsString(StandardCharsets.UTF_8)).contains("aceitouTermos");
         }
 
+        assertThat(usuarios(email)).isZero();
+        assertThat(consultorias("Consultoria " + email)).isZero();
+        confirmar(codigo, ApiDeTeste.SENHA, 200);
+    }
+
+    @Test
+    void versaoAntigaDosTermosEh409SemContaEOLinkContinuaValendo() throws Exception {
+        String email = ApiDeTeste.emailUnico("termos-antigos");
+        String codigo = pedirECodigo(email);
+
+        MvcResult r = enviarConfirmacao(Map.of("codigo", codigo, "senha", ApiDeTeste.SENHA, "aceitouTermos", true,
+                "versaoTermos", "2000-01-01"));
+
+        assertThat(r.getResponse().getStatus()).isEqualTo(409);
+        assertThat(json.readTree(r.getResponse().getContentAsString(StandardCharsets.UTF_8)).path("codigo").asString())
+                .isEqualTo("TERMOS_DESATUALIZADOS");
         assertThat(usuarios(email)).isZero();
         assertThat(consultorias("Consultoria " + email)).isZero();
         confirmar(codigo, ApiDeTeste.SENHA, 200);
@@ -188,7 +204,7 @@ class CadastroComConfirmacaoIntegrationTest extends AbstractIntegrationTest {
         String codigo = pedirECodigo(email);
 
         MvcResult r = mvc.perform(post("/auth/cadastro-treinador/confirmar").contentType(MediaType.APPLICATION_JSON)
-                .content(json.writeValueAsString(Map.of("codigo", codigo, "senha", ApiDeTeste.SENHA, "aceitouTermos", true)))).andReturn();
+                .content(json.writeValueAsString(Map.of("codigo", codigo, "senha", ApiDeTeste.SENHA, "aceitouTermos", true, "versaoTermos", Termos.VERSAO)))).andReturn();
 
         assertThat(r.getResponse().getStatus()).isEqualTo(200);
         JsonNode corpo = json.readTree(r.getResponse().getContentAsString(StandardCharsets.UTF_8));
@@ -290,7 +306,7 @@ class CadastroComConfirmacaoIntegrationTest extends AbstractIntegrationTest {
     }
 
     private JsonNode confirmar(String codigo, String senha, int esperado) throws Exception {
-        MvcResult r = enviarConfirmacao(Map.of("codigo", codigo, "senha", senha, "aceitouTermos", true));
+        MvcResult r = enviarConfirmacao(Map.of("codigo", codigo, "senha", senha, "aceitouTermos", true, "versaoTermos", Termos.VERSAO));
         String texto = r.getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(r.getResponse().getStatus()).as(texto).isEqualTo(esperado);
         return texto.isBlank() ? json.nullNode() : json.readTree(texto);

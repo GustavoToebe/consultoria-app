@@ -2,6 +2,7 @@ package br.com.treinos.api.auth;
 
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
+import br.com.treinos.api.termos.Termos;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -100,7 +101,7 @@ class VerificacaoHumanaIntegrationTest extends AbstractIntegrationTest {
         enviar("/auth/cadastro-treinador", cadastro(email, SiteverifyFalso.OK), "198.51.100.14", 202);
         // a confirmação do link não passa pela verificação humana (o código já prova o e-mail)
         String codigo = ApiDeTeste.codigoDoCadastro(ApiDeTeste.aguardarMensagemDeCadastro(email, antes));
-        enviar("/auth/cadastro-treinador/confirmar", Map.of("codigo", codigo, "senha", ApiDeTeste.SENHA, "aceitouTermos", true), "198.51.100.14", 200);
+        enviar("/auth/cadastro-treinador/confirmar", Map.of("codigo", codigo, "senha", ApiDeTeste.SENHA, "aceitouTermos", true, "versaoTermos", Termos.VERSAO), "198.51.100.14", 200);
 
         // senha errada e sem token: quem responde é a verificação (400), não a autenticação (401)
         assertThat(enviar("/auth/login", login(email, "senha-errada", null), "198.51.100.14", 400).path("codigo").asString())
@@ -196,7 +197,7 @@ class VerificacaoHumanaIntegrationTest extends AbstractIntegrationTest {
         int antes = ApiDeTeste.mensagensDeCadastro(doTreinador).size();
         enviar("/auth/cadastro-treinador", cadastro(doTreinador, SiteverifyFalso.OK), "198.51.100.23", 202);
         String codigo = ApiDeTeste.codigoDoCadastro(ApiDeTeste.aguardarMensagemDeCadastro(doTreinador, antes));
-        JsonNode treinador = enviar("/auth/cadastro-treinador/confirmar", Map.of("codigo", codigo, "senha", ApiDeTeste.SENHA, "aceitouTermos", true),
+        JsonNode treinador = enviar("/auth/cadastro-treinador/confirmar", Map.of("codigo", codigo, "senha", ApiDeTeste.SENHA, "aceitouTermos", true, "versaoTermos", Termos.VERSAO),
                 "198.51.100.23", 200);
         String doAluno = ApiDeTeste.emailUnico("otp-teto-aluno");
         new ApiDeTeste(mvc, json).post("/alunos", treinador, Map.of("nome", "Aluno Fictício Teto", "email", doAluno), 200);

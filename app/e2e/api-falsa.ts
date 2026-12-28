@@ -390,6 +390,7 @@ export function rotasDoCadastroDeTreinador(opcoes: { indisponivel?: boolean; cep
       }
       return json(route, { nome: 'Pessoa Fictícia' });
     },
+    'GET /publico/termos': { corpo: { versao: '2026-01-01', rascunho: false, documentos: [] } },
     'POST /auth/cadastro-treinador/confirmar': (pedido, route) => {
       const { codigo } = (pedido.corpo ?? {}) as { codigo?: string };
       if (codigo !== CODIGO_DE_CADASTRO_VALIDO) {
