@@ -1,4 +1,4 @@
-import { aplicarRascunho, chaveDoRascunhoDaSerie, podarRascunhos, rascunhoDaSerie, type ReferenciaDaSerie } from './rascunhoDaSerie';
+import { aplicarRascunho, chaveDoRascunhoDaSerie, podarRascunhos, rascunhoDaSerie, referenciaDaChave, semRascunhosDaSerie, type ReferenciaDaSerie } from './rascunhoDaSerie';
 
 const ref: ReferenciaDaSerie = { planoVersaoId: 'v1', exercicioUid: 'e1', exercicioId: 'x1', serieUid: 's1', data: '2026-11-25' };
 const chave = chaveDoRascunhoDaSerie(ref);
@@ -13,9 +13,9 @@ describe('chave do rascunho', () => {
 describe('aplicarRascunho', () => {
   it('guarda o que foi digitado e junta com o que já havia', () => {
     const a = aplicarRascunho({}, chave, { carga: 90 }, '2026-11-25');
-    expect(a[chave]).toEqual({ carga: 90, repeticoes: null, dia: '2026-11-25' });
+    expect(a[chave]).toEqual({ carga: 90, repeticoes: null, em: '2026-11-25' });
     const b = aplicarRascunho(a, chave, { repeticoes: 7 }, '2026-11-25');
-    expect(b[chave]).toEqual({ carga: 90, repeticoes: 7, dia: '2026-11-25' });
+    expect(b[chave]).toEqual({ carga: 90, repeticoes: 7, em: '2026-11-25' });
     expect(a[chave]!.repeticoes).toBeNull();
   });
   it('apaga quando os dois campos ficam vazios ou quando a mudança é nula', () => {
@@ -30,51 +30,68 @@ describe('aplicarRascunho', () => {
     expect(Object.keys(a).sort()).toEqual([chave, outra].sort());
     expect(Object.keys(aplicarRascunho(a, chave, null, '2026-11-25'))).toEqual([outra]);
   });
-  it('atualiza o dia da digitação', () => {
-    const a = aplicarRascunho({ [chave]: { carga: 90, repeticoes: null, dia: '2026-11-24' } }, chave, { repeticoes: 7 }, '2026-11-25');
-    expect(a[chave]!.dia).toBe('2026-11-25');
+  it('atualiza o instante da digitação', () => {
+    const a = aplicarRascunho({ [chave]: { carga: 90, repeticoes: null, em: '2026-11-24' } }, chave, { repeticoes: 7 }, '2026-11-25');
+    expect(a[chave]!.em).toBe('2026-11-25');
   });
 });
 
 describe('podarRascunhos', () => {
-  it('tira o digitado em dia anterior e fica com o de hoje, mesmo de treino em data passada', () => {
-    const antigo = chaveDoRascunhoDaSerie({ ...ref, serieUid: 's2' });
-    const deOntemDigitadoHoje = chaveDoRascunhoDaSerie({ ...ref, data: '2026-11-24', serieUid: 's3' });
+  it('o digitado de outro dia fica (28/12); só sai o de treino anterior à data que o servidor aceita', () => {
+    const vencido = chaveDoRascunhoDaSerie({ ...ref, data: '2026-09-25' });
     const mapa = {
-      [chave]: { carga: 90, repeticoes: 7, dia: '2026-11-25' },
-      [antigo]: { carga: 50, repeticoes: 8, dia: '2026-11-24' },
-      [deOntemDigitadoHoje]: { carga: 60, repeticoes: null, dia: '2026-11-25' },
+      [chave]: { carga: 90, repeticoes: 7, em: '2026-11-25T10:00:00.000Z' },
+      [vencido]: { carga: 50, repeticoes: 8, em: '2026-12-01T10:00:00.000Z' },
     };
-    expect(Object.keys(podarRascunhos(mapa, '2026-11-25')).sort()).toEqual([chave, deOntemDigitadoHoje].sort());
+    expect(Object.keys(podarRascunhos(mapa, '2026-09-26'))).toEqual([chave]);
+    expect(Object.keys(podarRascunhos(mapa, '2026-09-25')).sort()).toEqual([vencido, chave].sort());
+  });
+  it('o guardado pela versão anterior (só com o dia) continua valendo, desde o começo do dia', () => {
+    expect(podarRascunhos({ [chave]: { carga: 90, repeticoes: 7, dia: '2026-11-25' } }, '2026-09-26')).toEqual({ [chave]: { carga: 90, repeticoes: 7, em: '2026-11-25T03:00:00.000Z' } });
   });
   it('descarta entrada ilegível ou vazia sem quebrar', () => {
     expect(podarRascunhos(null, '2026-11-25')).toEqual({});
     expect(podarRascunhos('x', '2026-11-25')).toEqual({});
-    const mapa = { a: null, b: { carga: 'x', repeticoes: 1, dia: '2026-11-25' }, c: { carga: null, repeticoes: null, dia: '2026-11-25' }, d: { carga: -1, repeticoes: 1, dia: '2026-11-25' }, e: { carga: 10, repeticoes: 2 } };
+    const mapa = { a: null, b: { carga: 'x', repeticoes: 1, em: '2026-11-25' }, c: { carga: null, repeticoes: null, em: '2026-11-25' }, d: { carga: -1, repeticoes: 1, em: '2026-11-25' }, e: { carga: 10, repeticoes: 2 } };
     expect(podarRascunhos(mapa, '2026-11-25')).toEqual({});
   });
 });
 
+describe('chave e série', () => {
+  it('a chave volta a ser a referência, com e sem exercício da biblioteca', () => {
+    expect(referenciaDaChave(chave)).toEqual(ref);
+    expect(referenciaDaChave(chaveDoRascunhoDaSerie({ ...ref, exercicioId: null }))).toEqual({ ...ref, exercicioId: null });
+    expect(referenciaDaChave('k')).toBeNull();
+  });
+  it('sem os rascunhos da série no dia, inclusive o do exercício trocado só hoje', () => {
+    const trocado = chaveDoRascunhoDaSerie({ ...ref, exercicioId: 'x9' });
+    const outroDia = chaveDoRascunhoDaSerie({ ...ref, data: '2026-11-24' });
+    expect(Object.keys(semRascunhosDaSerie({ [chave]: 1, [trocado]: 1, [outroDia]: 1 }, ref))).toEqual([outroDia]);
+  });
+});
+
 describe('rascunhoDaSerie', () => {
-  it('devolve só carga e repetições, ou nulo sem nada digitado', () => {
+  it('devolve o digitado da série, ou nulo sem nada digitado', () => {
     const mapa = aplicarRascunho({}, chave, { carga: 90, repeticoes: 7 }, '2026-11-25');
-    expect(rascunhoDaSerie(mapa, ref)).toEqual({ carga: 90, repeticoes: 7 });
+    expect(rascunhoDaSerie(mapa, ref)).toMatchObject({ carga: 90, repeticoes: 7 });
     expect(rascunhoDaSerie(mapa, { ...ref, serieUid: 's9' })).toBeNull();
   });
 });
 
 describe('rascunho em placas', () => {
+  const A = '2026-12-01|v1|e1|x1|a';
+  const B = '2026-12-01|v1|e1|x1|b';
   it('guarda as placas com a conta em kg; voltar a kg (placas nulas) tira as placas; tudo nulo apaga', () => {
     let mapa = aplicarRascunho({}, 'k', { placas: 6, carga: 30 }, '2026-12-01');
-    expect(mapa.k).toEqual({ carga: 30, repeticoes: null, placas: 6, dia: '2026-12-01' });
+    expect(mapa.k).toEqual({ carga: 30, repeticoes: null, placas: 6, em: '2026-12-01' });
     mapa = aplicarRascunho(mapa, 'k', { carga: 40, placas: null }, '2026-12-01');
-    expect(mapa.k).toEqual({ carga: 40, repeticoes: null, dia: '2026-12-01' });
-    expect(aplicarRascunho({}, 'k', { placas: 60, carga: null }, '2026-12-01').k).toEqual({ carga: null, repeticoes: null, placas: 60, dia: '2026-12-01' });
+    expect(mapa.k).toEqual({ carga: 40, repeticoes: null, em: '2026-12-01' });
+    expect(aplicarRascunho({}, 'k', { placas: 60, carga: null }, '2026-12-01').k).toEqual({ carga: null, repeticoes: null, placas: 60, em: '2026-12-01' });
     expect(aplicarRascunho(mapa, 'k', { carga: null, placas: null }, '2026-12-01')).toEqual({});
   });
   it('a leitura do aparelho mantém as placas e descarta as ilegíveis', () => {
-    expect(podarRascunhos({ a: { carga: 30, repeticoes: 8, placas: 6, dia: '2026-12-01' }, b: { carga: 30, repeticoes: null, placas: 'x', dia: '2026-12-01' } }, '2026-12-01'))
-      .toEqual({ a: { carga: 30, repeticoes: 8, placas: 6, dia: '2026-12-01' }, b: { carga: 30, repeticoes: null, dia: '2026-12-01' } });
+    expect(podarRascunhos({ [A]: { carga: 30, repeticoes: 8, placas: 6, em: '2026-12-01' }, [B]: { carga: 30, repeticoes: null, placas: 'x', em: '2026-12-01' } }, '2026-12-01'))
+      .toEqual({ [A]: { carga: 30, repeticoes: 8, placas: 6, em: '2026-12-01' }, [B]: { carga: 30, repeticoes: null, em: '2026-12-01' } });
   });
 });
 
@@ -83,17 +100,17 @@ describe('carga extra no rascunho', () => {
 
   it('guarda a composição com a soma, mantém nas repetições e sai ao trocar a carga', () => {
     const com = aplicarRascunho({}, chave, { carga: 101.25, cargaExtra: extra }, '2026-11-25');
-    expect(rascunhoDaSerie(com, ref)).toEqual({ carga: 101.25, repeticoes: null, cargaExtra: extra });
+    expect(rascunhoDaSerie(com, ref)).toMatchObject({ carga: 101.25, repeticoes: null, cargaExtra: extra });
     const comReps = aplicarRascunho(com, chave, { repeticoes: 8 }, '2026-11-25');
     expect(rascunhoDaSerie(comReps, ref)?.cargaExtra).toEqual(extra);
     const semExtra = aplicarRascunho(comReps, chave, { carga: 100 }, '2026-11-25');
-    expect(rascunhoDaSerie(semExtra, ref)).toEqual({ carga: 100, repeticoes: 8 });
+    expect(rascunhoDaSerie(semExtra, ref)).toMatchObject({ carga: 100, repeticoes: 8 });
   });
 
   it('ao ler do aparelho, composição ilegível sai e o resto fica', () => {
-    const lido = podarRascunhos({ [chave]: { carga: 101.25, repeticoes: 8, cargaExtra: { base: { valor: -1, unidade: 'kg' } }, dia: '2026-11-25' } }, '2026-11-25');
-    expect(lido[chave]).toEqual({ carga: 101.25, repeticoes: 8, dia: '2026-11-25' });
-    const valido = podarRascunhos({ [chave]: { carga: 101.25, repeticoes: null, cargaExtra: extra, dia: '2026-11-25' } }, '2026-11-25');
+    const lido = podarRascunhos({ [chave]: { carga: 101.25, repeticoes: 8, cargaExtra: { base: { valor: -1, unidade: 'kg' } }, em: '2026-11-25' } }, '2026-11-25');
+    expect(lido[chave]).toEqual({ carga: 101.25, repeticoes: 8, em: '2026-11-25' });
+    const valido = podarRascunhos({ [chave]: { carga: 101.25, repeticoes: null, cargaExtra: extra, em: '2026-11-25' } }, '2026-11-25');
     expect(valido[chave]?.cargaExtra).toEqual(extra);
   });
 });
@@ -111,6 +128,6 @@ describe('aparelho no rascunho', () => {
     expect(podarRascunhos(JSON.parse(JSON.stringify(com)), '2026-10-19')).toEqual(com);
     expect(rascunhoDaSerie(aplicarRascunho(com, chave, { repeticoes: 8 }, '2026-10-19'), ref)?.montagem).toEqual(montagem);
     expect(rascunhoDaSerie(aplicarRascunho(com, chave, { carga: 45 }, '2026-10-19'), ref)?.montagem).toEqual(pino);
-    expect(rascunhoDaSerie(aplicarRascunho(com, chave, { montagem: null }, '2026-10-19'), ref)).toEqual({ carga: 40, repeticoes: null });
+    expect(rascunhoDaSerie(aplicarRascunho(com, chave, { montagem: null }, '2026-10-19'), ref)).toMatchObject({ carga: 40, repeticoes: null });
   });
 });

@@ -15,7 +15,7 @@ import { dataParaTela, hojeIso } from '../../dominio/formatos';
 import { gravacaoDaPreenchida } from '../../dominio/marcarSerie';
 import { papelDe } from '../../dominio/metodologia';
 import { semCargaNaSerieIlegivel } from '../../dominio/modoDeCarga';
-import type { ValoresDoRascunho } from '../../dominio/rascunhoDaSerie';
+import { chaveDoRascunhoDaSerie, type ValoresDoRascunho } from '../../dominio/rascunhoDaSerie';
 import {
   camposDoInicio, horasDasSeries, inicioDosCampos, inicioEDuracaoIniciais, mensagemDoDescarte, nomeDoRegistro, problemaDaMidia, problemaDoFim, textoDoFimEstimado, type MidiaEscolhida,
 } from '../../dominio/salvarTreino';
@@ -207,6 +207,12 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
   const uidsPreenchidos = new Set(preenchidasAgora().map((p) => p.serie.uid));
   const semNadaParaMarcar = !conclusaoLiberada(sessao, metodologia, (uid) => feita(uid) || uidsPreenchidos.has(uid));
 
+  // As completas (e as etapas digitadas) deste treino entram ao abrir a tela; a pergunta fica para as que faltam número.
+  const { salvarPreenchidas } = aluno;
+  useEffect(() => {
+    void salvarPreenchidas((ref, r) => ref.planoVersaoId === versaoId && ref.data === data && r.contexto?.sessaoUid === sessao.uid);
+  }, [salvarPreenchidas, versaoId, data, sessao.uid]);
+
   const perguntarPreenchidas = () => {
     const series = preenchidasAgora();
     if (series.length) setPergunta({ tipo: 'preenchidas', series });
@@ -214,7 +220,7 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
   };
 
   /** Marca as séries pedidas pela mesma gravação do ✓ (sem o descanso) e grava a conclusão. */
-  const gravar = async (marcar: SeriePreenchida[]) => {
+  const gravar = async (marcar: SeriePreenchida[], semMarcar: SeriePreenchida[] = []) => {
     if (emCurso.current) return;
     emCurso.current = true;
     setPergunta(null);
@@ -222,11 +228,11 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
     try {
       for (const p of marcar) {
         const { emPlacas, pesoDaPlacaKg } = aluno.placasDoExercicio(p.exercicio.exercicioId);
-        const registro = registroDe(p.serie.uid);
-        const placas = registro ? registro.placas : rascunhoDe(p.exercicio, p.serie.uid)?.placas;
+        const registro = rascunhoDe(p.exercicio, p.serie.uid) ?? registroDe(p.serie.uid);
+        const placas = registro?.placas;
         // Fora da máquina (D20) a escolha guardada não vale: grava kg como antes.
         const gravar = gravacaoDaPreenchida(p.carga, placas, emPlacas && exercicioEhDeMaquina(p.exercicio.modalidade), pesoDaPlacaKg,
-          registro?.cargaExtra ?? rascunhoDe(p.exercicio, p.serie.uid)?.cargaExtra ?? null);
+          registro?.cargaExtra ?? null);
         const d = semCargaNaSerieIlegivel(p.serie, { ...gravar, repeticoes: p.repeticoes, concluida: true });
         await aluno.registrar({
           planoVersaoId: versaoId, sessaoUid: sessao.uid, exercicioUid: p.exercicio.uid, serieUid: p.serie.uid,
@@ -234,7 +240,7 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
           concluida: true, observacao: null, etapas: null, referenciaCarga: null, referenciaOrigem: null,
           placas: d.carga != null ? d.placas : null, pesoDaPlacaKg: d.carga != null ? d.pesoDaPlacaKg : null,
           cargaExtra: d.carga != null ? d.cargaExtra : null,
-          montagem: registro?.montagem ?? rascunhoDe(p.exercicio, p.serie.uid)?.montagem ?? null,
+          montagem: registro?.montagem ?? null,
         });
 
       }
@@ -248,6 +254,8 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
         })),
       });
       if (r.ok) {
+        // "Salvar sem elas": o aluno já respondeu, o digitado não volta a perguntar amanhã.
+        await aluno.descartarRascunhos(semMarcar.map((p) => chaveDoRascunhoDaSerie({ planoVersaoId: versaoId, exercicioUid: p.exercicio.uid, exercicioId: p.exercicio.exercicioId, serieUid: p.serie.uid, data }))).catch(() => undefined);
         vibrar.sucesso();
         esquecerRascunho(chave);
         router.replace(caminhoDaConclusao(sessao.uid, data));
@@ -343,7 +351,7 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
     const r = registroDe(s.uid);
     return !!r && (r.concluida || !!r.etapas?.some((e) => e.situacao === 'FEITA'));
   }).length;
-  const preenchidas = pergunta?.tipo === 'preenchidas' ? pergunta.series.length : 0;
+  const preenchidas = pergunta?.tipo === 'preenchidas' ? pergunta.series : [];
 
   return (
     <Tela bordas={['top', 'bottom']} largura={LARGURA_DO_FORMULARIO}>
@@ -403,12 +411,12 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
         aoCancelar={() => { setPergunta(null); focarDepoisDoPainel(refMinutos); }}
       />
       <PainelConfirmacao
-        visivel={pergunta?.tipo === 'preenchidas'} titulo="Séries sem marcar" mensagem={perguntaDasPreenchidas(preenchidas)}
+        visivel={pergunta?.tipo === 'preenchidas'} titulo="Séries sem marcar" mensagem={perguntaDasPreenchidas(preenchidas, (i) => serieDePreparacao(papelDe(metodologia, preenchidas[i]!.serie.tipo)))}
         rotuloConfirmar="Marcar e salvar" rotuloCancelar="Voltar"
         aoConfirmar={() => { if (pergunta?.tipo === 'preenchidas') void gravar(pergunta.series); }}
         aoCancelar={() => setPergunta(null)}>
         {/* Sem nenhuma marcada, salvar sem elas concluiria com 0 séries (D1): só "Marcar e salvar". */}
-        {liberado ? <Botao rotulo="Salvar sem elas" tipo="secundario" aoTocar={() => void gravar([])} /> : null}
+        {liberado ? <Botao rotulo="Salvar sem elas" tipo="secundario" aoTocar={() => { if (pergunta?.tipo === 'preenchidas') void gravar([], pergunta.series); }} /> : null}
       </PainelConfirmacao>
       <PainelConfirmacao
         visivel={pergunta?.tipo === 'descartar'} titulo="Descartar treino?" mensagem={mensagemDoDescarte(seriesParaApagar, notasDoTreino, form.midias.length > 0)}

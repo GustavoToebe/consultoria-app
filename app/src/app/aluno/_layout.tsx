@@ -34,7 +34,7 @@ import { ContratosDoAlunoProvider, useContratosDoAluno } from '../../aluno/contr
 import { TelaDeContratoPendente } from '../../aluno/contratos/TelaDeContratoPendente';
 import { situacaoDaTrava } from '../../dominio/travaDoContrato';
 import { SincronizarPush } from '../../aluno/push/SincronizarPush';
-import { AindaTreinando } from '../../aluno/barra/AindaTreinando';
+import { TreinoDeOutroDia } from '../../aluno/barra/TreinoDeOutroDia';
 import { BarraDoTreinoEmAndamento } from '../../aluno/barra/BarraDoTreinoEmAndamento';
 import { SinalDoTreinoAoVivo } from '../../aluno/barra/SinalDoTreinoAoVivo';
 import { ehTelaDaExecucao, ProvedorDoTreinoEmAndamento } from '../../aluno/barra/TreinoEmAndamento';
@@ -200,7 +200,7 @@ function MenuAluno() {
         />
       </ProvedorDaBarraAoRolar>
       </ProvedorDoSino>
-      <AindaTreinando />
+      <TreinoDeOutroDia />
     </ProvedorDoTreinoEmAndamento>
   );
 }

@@ -15,7 +15,7 @@ import { colunaDasSeriesNoBloco, colunasDoExercicio, FOLGA_NO_FIM_DA_ROLAGEM } f
 import { BarraDescanso } from '../../../../aluno/BarraDescanso';
 import { SeloSincronizacao } from '../../../../aluno/SeloSincronizacao';
 import { TopoDoExercicio } from '../../../../aluno/TopoDoExercicio';
-import { NOTA_DO_SALVAMENTO_NO_EXERCICIO } from '../../../../aluno/treino/PecasDoDia';
+import { NOTA_DO_SALVAMENTO } from '../../../../aluno/treino/PecasDoDia';
 import { HistoricoDoExercicio, PorDataDoHistorico, RecentesDoHistorico, temHistorico } from '../../../../aluno/HistoricoDoExercicio';
 import { exercicioPodeEmPlacas } from '../../../../aluno/exercicioEmPlacas';
 import { ehExercicioDeCardio } from '../../../../aluno/serieDoAluno';
@@ -43,6 +43,7 @@ import { textoDaContagem } from '../../../../dominio/recordesPessoais';
 import { contagemDoExercicio } from '../../../../dominio/semana';
 import { ehSerieSomenteGuia } from '../../../../dominio/metodologia';
 import { indiceDaSerieAtiva, progressoDosExercicios, topoDoExercicio } from '../../../../dominio/telaDoExercicio';
+import { situacaoDaPreenchida } from '../../../../dominio/preenchidas';
 import { vezNoGrupo } from '../../../../dominio/vezNoGrupo';
 import { espaco, faixaDeLargura, fontes } from '../../../../tema/tokens';
 import { Botao } from '../../../../ui/Botao';
@@ -56,6 +57,8 @@ import { Texto } from '../../../../ui/Texto';
 import { useTema } from '../../../../tema/TemaProvider';
 import { cargasPossiveisDoExercicio } from '../../../../dominio/cargasPossiveis';
 
+import { useComecarTreino } from '../../../../aluno/barra/useComecarTreino';
+import { useSalvarSozinho } from '../../../../aluno/useSalvarSozinho';
 import { AlvoDoVidro } from '../../../../ui/Vidro';
 
 /**
@@ -69,7 +72,7 @@ export default function ExercicioDaSessao() {
   const { uid, exercicio: exercicioUid, data: dataDaRota } = useLocalSearchParams<{ uid: string; exercicio: string; data?: string }>();
   const dia = useSessaoDoDia(uid, dataDaRota);
   useTelaAcesa();
-  const { iniciarDescanso, cancelarDescansoDe, demonstracoes, sessaoConcluidaDe, notaDoExercicio, vistoDaNota, ultimaNotaDoExercicio, salvarNotaDoExercicio } = useAluno();
+  const { online, iniciarDescanso, cancelarDescansoDe, demonstracoes, sessaoConcluidaDe, notaDoExercicio, vistoDaNota, ultimaNotaDoExercicio, salvarNotaDoExercicio } = useAluno();
   const { retornoHabilitado } = useSessao();
   const anotar = useAnotarAquecimento();
   const { sessao, data } = dia;
@@ -113,6 +116,12 @@ export default function ExercicioDaSessao() {
     if (uid && exercicioUid && marcarExercicio) marcarExercicio(uid, data, exercicioUid);
   }, [uid, data, exercicioUid, marcarExercicio]);
   const sair = useSairDaExecucao(voltar);
+  // "Digitou, salvou" (28/12): trocou de série ou de exercício, ou saiu da tela, o preenchido vira registro (sem descanso).
+  const salvarSozinho = useSalvarSozinho();
+  const { comecar, painel } = useComecarTreino();
+  const mesmoTreino = andamento?.andamento?.sessao.uid === uid && andamento?.andamento?.data === data;
+  const outroTreino = !!andamento?.andamento && !mesmoTreino && data === dia.hoje;
+  useEffect(() => () => salvarSozinho(), [salvarSozinho, uid, data, exercicioUid]);
 
   if (!dia.carregado) {
     return (
@@ -148,7 +157,7 @@ export default function ExercicioDaSessao() {
   const ir = (destino: string) => router.replace(caminhoDaSessao(sessao.uid, data, destino));
   // "x de y séries" do dia: só trabalho e pós-trabalho (D6).
   const { total: totalNoDia, feitas: feitasNoDia } = contagemDeSeries(sessao, dia.estaFeita, dia.config.metodologia);
-  const conclusao = { versaoId: dia.treino.versaoId, sessao, data, hoje: dia.hoje, metodologia: dia.config.metodologia, feita: (serieUid: string) => !!dia.registroDe(serieUid)?.concluida };
+  const conclusao = { versaoId: dia.treino.versaoId, sessao, data, hoje: dia.hoje, metodologia: dia.config.metodologia, feita: dia.estaFeita, preenchida: dia.estaPreenchida };
   // Descanso do plano: o da próxima série a fazer (ou o da primeira que tiver), primeira opção da folha.
   const aFazer = e.series.find((s) => !dia.registroDe(s.uid)?.concluida);
   // Em superset, circuito etc. o descanso do plano é o do grupo (depois da volta); em pré e pós-exaustão, o de cada série.
@@ -168,8 +177,25 @@ export default function ExercicioDaSessao() {
     podeConcluir: podeConcluirEm(data, dia.hoje),
     concluida: !!sessaoConcluidaDe(dia.treino.versaoId, sessao.uid, data)?.concluida,
   });
+  /** Outro treino em andamento: a pergunta de sempre. O que foi digitado ou marcado aqui já está guardado, qualquer que seja a resposta. */
+  const perguntarPeloOutro = () => { if (outroTreino) comecar({ sessaoUid: sessao.uid, data }, dia.comecar); };
+  /** Primeiro número digitado: o treino começa sozinho. Peso ajustado na guia, com a anotação desligada, não é treino. */
+  const digitar = (serieUid: string, mudanca: Parameters<typeof dia.salvarRascunho>[2]) => {
+    dia.salvarRascunho(e, serieUid, mudanca);
+    const serie = e.series.find((s) => s.uid === serieUid);
+    const comNumero = mudanca?.carga != null || mudanca?.repeticoes != null || mudanca?.placas != null || !!mudanca?.etapas?.length;
+    if (!comNumero || outroTreino || !serie || (!anotar.ligado && ehSerieSomenteGuia(serie, e, dia.config.metodologia))) return;
+    if (!mesmoTreino && !sessaoConcluidaDe(conclusao.versaoId, sessao.uid, data)?.concluida) dia.comecar();
+  };
+  const aoAbrirSerie = (aberta: string | null) => {
+    const preenchida = e.series.some((s) => { const r = s.uid === aberta ? null : dia.rascunhoDe(e, s.uid); return !!r && situacaoDaPreenchida(r) === 'COMPLETA'; });
+    if (!preenchida) return;
+    perguntarPeloOutro();
+    salvarSozinho((ref) => ref.serieUid !== aberta);
+  };
   const registrarSerie = (serieUid: string, d: Parameters<typeof dia.registrar>[2]) => {
     const jaFeita = !!dia.registroDe(serieUid)?.concluida;
+    if (d.concluida && !jaFeita) perguntarPeloOutro();
     const recordes = dia.registrar(e, serieUid, d);
     // Só ao marcar como feita (editar uma série já feita não repete o aviso; a medalha continua na série).
     if (recordes.length && !jaFeita) {
@@ -273,7 +299,7 @@ export default function ExercicioDaSessao() {
           {proximo || retornoHabilitado ? <Botao rotulo="Lista do dia" Icone={List} tipo="secundario" aoTocar={sair} /> : null}
         </LinhaDeAcoes>
       </View>
-      <Texto variante="suave">{NOTA_DO_SALVAMENTO_NO_EXERCICIO}</Texto>
+      <Texto variante="suave">{NOTA_DO_SALVAMENTO}</Texto>
     </>
   );
 
@@ -301,6 +327,7 @@ export default function ExercicioDaSessao() {
       versaoId={dia.treino.versaoId} sessao={doDia} data={data} hoje={dia.hoje} registroDe={dia.registroDe} bloco={emColunas ? bloco : null} />
     {/* Na execução o rodapé do aluno não tem o selo (a tela vai até o fim): o "aguardando envio" e a falha ficam aqui, no topo. */}
     <SeloSincronizacao noRodape />
+    {painel}
     <View style={estilos.raiz} onLayout={(ev) => setAlturaDaRolagem(ev.nativeEvent.layout.height)}>
     <Tela bordas={[]}>
       <View ref={blocoMedido} style={estilos.conteudo} onLayout={(ev) => { setArea(ev.nativeEvent.layout.width); medirBloco(); }}>
@@ -317,7 +344,9 @@ export default function ExercicioDaSessao() {
             ultima={dia.ultimaCarga(e)}
             registroDe={dia.registroDe}
             rascunhoDe={(serieUid) => dia.rascunhoDe(e, serieUid)}
-            salvarRascunho={(serieUid, mudanca) => dia.salvarRascunho(e, serieUid, mudanca)}
+            salvarRascunho={digitar}
+            online={online}
+            aoAbrirSerie={aoAbrirSerie}
             config={dia.config}
             aoMudarCargaDoDia={(c) => dia.salvarCargaDoDia(e, c)}
             aoRegistrar={registrarSerie}

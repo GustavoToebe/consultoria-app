@@ -5,8 +5,8 @@ import { mudancaDaMontagem, type CargaExtra, type UnidadeDeCarga } from './unida
 
 /**
  * O ✓ da série na tela redesenhada (pedido do Gustavo, 25/11): a carga sugerida aparece apagada dentro do campo de kg e
- * marcar o ✓ sem digitar USA a sugestão; o ✓ só habilita com kg e repetições (digitados ou sugeridos). Regra pura, sem
- * rede. Não substitui `painelDoCheck.decidirCheck` (o painel "Fez com 60 kg?" da tela atual): quem adota esta regra
+ * marcar o ✓ sem digitar USA a sugestão; o ✓ habilita com kg e repetições (digitados ou sugeridos) ou só com o peso digitado,
+ * que grava as repetições vazias (28/12). Regra pura, sem rede. Não substitui `painelDoCheck.decidirCheck` (o painel "Fez com 60 kg?" da tela atual): quem adota esta regra
  * deixa de abrir o painel.
  *
  * Nada é inventado: a repetição só vem do digitado ou da progressão (`sugestaoReps`), nunca da meta (`repsMin`/`repsMax`).
@@ -53,10 +53,14 @@ export function valoresDaSerie(e: EntradaDaMarcacao): ValoresDaSerie {
   };
 }
 
-/** ✓ habilitado: tem kg (ou não há campo de peso, ou é feeder/aquecimento) e repetições, e nenhum texto inválido. Desmarcar nunca trava. */
+/**
+ * ✓ habilitado: tem kg (ou não há campo de peso, ou é feeder/aquecimento) e repetições, ou o peso DIGITADO sem repetições; e
+ * nenhum texto inválido. Desmarcar nunca trava.
+ */
 export function checkHabilitado(e: EntradaDaMarcacao): boolean {
   if (e.feita) return true;
   if (e.invalido) return false;
+  if (!e.semCampoDePeso && e.carga !== null) return true;
   const v = valoresDaSerie(e);
   return (e.semCampoDePeso || e.dispensaCarga || v.carga !== null) && v.repeticoes !== null;
 }
