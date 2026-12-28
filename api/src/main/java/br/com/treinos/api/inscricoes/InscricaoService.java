@@ -715,7 +715,7 @@ public class InscricaoService {
                 && i.getObjetivo().length() <= OBJETIVO_DO_ALUNO ? i.getObjetivo() : null;
         // Instagram da inscrição vira o do aluno (nulo não mexe; TikTok segue nulo).
         AlunoDetalhe aluno = alunos.criar(new AlunoRequest(i.getNome(), email, i.getWhatsapp(), objetivo, null, null, null,
-                null, null, responsavel, null, null, null, instagramParaOAluno(i.getInstagram()), null, null, null, null, null));
+                null, null, responsavel, null, null, null, instagramParaOAluno(i.getInstagram()), null, null, null, null, null, null));
         if (i.getSexo() != null) {
             alunos.definirSexo(aluno.id(), i.getSexo().name());
         }

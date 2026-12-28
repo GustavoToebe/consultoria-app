@@ -45,6 +45,7 @@ test('adapter conserva revisão otimista sem simular publicação nem associar a
   const detalhe = detalheDoModelo({ id: 'modelo', tipo: 'PLANO_TREINO', origem: 'CONSULTORIA', nome: 'Semana', descricao: null, pastaId: null, ordem: 1, versao: 7, conteudo: normalizarTreino(null) });
   expect(detalhe.plano).toMatchObject({ titulo: 'Semana', versao: 7, versaoPublicada: 0, ativo: false, alunoId: '', inicio: null, fim: null });
   expect(detalhe.versoes).toEqual([]);
+  expect(detalhe.descricao).toBeNull();
 });
 
 test('aplicar modelo pede a permissão de alterar o que ele cria (como a API)', () => {

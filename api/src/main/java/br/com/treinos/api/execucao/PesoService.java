@@ -48,7 +48,7 @@ public class PesoService {
         BigDecimal anterior = null;
         for (RegistroPeso p : pesos.findByAlunoIdOrderByDataAsc(alunoId)) {
             lista.add(new PesoResponse(p.getId(), p.getData(), p.getPesoKg(),
-                    anterior == null ? null : p.getPesoKg().subtract(anterior), p.getObservacao(), meta,
+                    anterior == null ? null : p.getPesoKg().subtract(anterior), p.getObservacao(), meta, aluno.getMetaDoPesoKg(),
                     p.registradoPeloAluno(aluno.getUsuarioId())));
             anterior = p.getPesoKg();
         }
@@ -64,7 +64,7 @@ public class PesoService {
     public List<PesoResponse> listarParaAluno(UUID alunoId) {
         return listar(alunoId).stream()
                 .map(p -> new PesoResponse(p.id(), p.data(), p.pesoKg(), p.variacao(), null, p.metaDoPeso(),
-                        p.registradoPeloAluno()))
+                        p.metaDoPesoKg(), p.registradoPeloAluno()))
                 .toList();
     }
 

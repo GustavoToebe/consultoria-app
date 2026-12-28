@@ -11,7 +11,7 @@ import {
   mascaraCpf, mascaraTelefone, nascimentoParaEnvio, SECOES_DO_ALUNO,
 } from '../dominio/cadastroDoAluno';
 import { hojeEmBrasilia } from '../dominio/agendaPresencial';
-import { dataDaTela, dataParaTela } from '../dominio/formatos';
+import { dataDaTela, dataParaTela, mascaraDeNumero, numeroParaTela } from '../dominio/formatos';
 import { idadeEmAnos, textoDaIdade } from '../dominio/idade';
 import { cicloDoAluno, periodoInicial } from '../dominio/periodo';
 import { CamposDeEndereco, GRADE_A_PARTIR_DE } from '../ui/CamposDeEndereco';
@@ -21,7 +21,7 @@ import {
   erroDaRedeDigitada, redesAdicionadas, redesDoAlunoParaEnvio, REDES_SOCIAIS_DO_ALUNO, valoresDasRedesDoAluno, type RedeSocialDoAluno, type ValoresDasRedes,
 } from '../dominio/redesSociais';
 import { OPCOES_DE_SEXO, sexoDoCampo } from '../dominio/sexo';
-import { metaParaEnvio, opcaoDaMeta, opcoesDaMetaDoAluno, type OpcaoDaMeta } from '../dominio/metaDoPesoNaFicha';
+import { metaEmKgParaEnvio, metaParaEnvio, opcaoDaMeta, opcoesDaMetaDoAluno, type OpcaoDaMeta } from '../dominio/metaDoPesoNaFicha';
 import { idsDasTags } from '../dominio/tagsDeAluno';
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, LARGURA_MENU_LATERAL } from '../tema/tokens';
@@ -83,6 +83,7 @@ const SENSIVEL = { texto: 'Dado sensível', dica: 'Só membros com permissão de
 /** No ⓘ da data: ela nunca chega aos colegas (`ColegaDaComunidade`), só decide como o perfil começa (`RegrasDoPerfil`). */
 const AJUDA_DO_NASCIMENTO = 'Menor de 18 anos, ou sem data, começa com o perfil reservado na comunidade.';
 const TEXTOS_DA_META = ['Verde: o peso vai na direção da meta.', 'Vermelho: vai na direção contrária.', 'O padrão fica em Configurações › Padrões do acompanhamento.'] as const;
+const AJUDA_DA_META_EM_KG = 'O aluno vê no cartão Peso quanto falta para a meta.';
 const TONS_DA_META = ['sucesso', 'perigo', 'neutro'] as const;
 const ITENS_DA_META: ItemComIcone[] = comIcones(TEXTOS_DA_META, [CircleCheck, CircleAlert, Settings]).map((item, i) => ({ ...item, tom: TONS_DA_META[i] }));
 /** As tags sem ordem: tirar uma e pôr de volta não muda nada. */
@@ -145,6 +146,7 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
   const [endereco, setEndereco] = useState(() => (inicial ? enderecoParaForm(inicial.endereco) : ENDERECO_VAZIO));
   const [observacoes, setObservacoes] = useState(inicial?.observacoes ?? '');
   const [meta, setMeta] = useState<OpcaoDaMeta>(opcaoDaMeta(inicial?.metaDoPeso));
+  const [metaKg, setMetaKg] = useState(inicial?.metaDoPesoKg == null ? '' : numeroParaTela(inicial.metaDoPesoKg));
   const [dias, setDias] = useState(inicial?.diasAtualizacao ? String(inicial.diasAtualizacao) : '');
   const [questionarioId, setQuestionarioId] = useState(inicial?.questionarioId ?? null);
   const [tags, setTags] = useState<TagDeAluno[]>(inicial?.tags ?? []);
@@ -175,7 +177,7 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
   // C7: qualquer campo diferente do que abriu deixa a saída guardada ("Sair sem salvar?"). O retrato é o da primeira
   // renderização. Quem salva e sai usa `useSairSemPerguntar`.
   // As redes pelo valor de cada uma (rede vazia = sem rede): remover e adicionar de novo, ou adicionar sem escrever, não muda nada.
-  const retrato = JSON.stringify([nome, sexo, nascimento, email, telefone, REDES_SOCIAIS_DO_ALUNO.map((r) => (redes[r] ?? '').trim()), objetivo, cpf, endereco, observacoes, meta, dias, responsavelId, questionarioId, chaveDasTags(tags)]);
+  const retrato = JSON.stringify([nome, sexo, nascimento, email, telefone, REDES_SOCIAIS_DO_ALUNO.map((r) => (redes[r] ?? '').trim()), objetivo, cpf, endereco, observacoes, meta, metaKg, dias, responsavelId, questionarioId, chaveDasTags(tags)]);
   const [retratoInicial] = useState(retrato);
   // Gravou só uma parte: ainda há o que salvar, mesmo com os campos de volta ao que abriram.
   const mudou = retrato !== retratoInicial || erro instanceof ErroDepoisDosDados;
@@ -200,6 +202,7 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
       } : {}),
       // Na edição vai sempre o escolhido ("Padrão" = PADRAO_DA_CONSULTORIA); no cadastro novo, "Padrão" não vai (nasce nulo).
       ...(comMeta && (inicial || meta !== 'PADRAO') ? { metaDoPeso: metaParaEnvio(meta) } : {}),
+      ...(comMeta && (inicial || metaKg) ? { metaDoPesoKg: metaEmKgParaEnvio(metaKg) } : {}),
       versao: inicial?.versao ?? null,
       sexo: sexoDoCampo(sexo),
       dataNascimento: nascimentoEnvio ?? null,
@@ -353,6 +356,15 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
                   <Escolha descricao="Meta do peso" distribuida="larguraToda" valor={meta} aoMudar={setMeta} opcoes={opcoesDaMetaDoAluno(metaPadrao)} />
                 </View>
               ) : null}
+              {comMeta ? (
+                <View style={estilos.pilhaDoCampo}>
+                  <View style={estilos.campoDaMetaEmKg}>
+                    <Campo numerico rotulo="Meta em kg (opcional)" sufixo="kg" valor={metaKg} aoMudar={(t) => setMetaKg(mascaraDeNumero(t, 2))} erro={campos.metaDoPesoKg}
+                      ajudaForaDoCampo={{ id: 'ajuda-da-meta-em-kg', texto: AJUDA_DA_META_EM_KG }} keyboardType="decimal-pad" inputMode="decimal" maxLength={6} />
+                  </View>
+                  <Texto variante="pequeno" nativeID="ajuda-da-meta-em-kg">{AJUDA_DA_META_EM_KG}</Texto>
+                </View>
+              ) : null}
               <Campo rotulo="Observações (opcional)" valor={observacoes} aoMudar={setObservacoes} erro={campos.observacoes} linhas={4} maxLength={4000} />
             </Cartao>
           ) : null}
@@ -367,7 +379,7 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
           "Voltar ao início" da rolagem. Erro geral à esquerda; no celular em cima, com os botões em coluna. */}
       <View style={[estilos.barra, { borderTopColor: cores.divisor }]}>
         <RodapeDeAcoes empilhar={width < LARGURA_MENU_LATERAL}
-          status={erro && Object.keys(campos).length === 0 && !cpfEmUso ? <MensagemErro texto={erro instanceof ErroDepoisDosDados ? erro.message : textoDoErro(erro)} /> : null}>
+          status={erro && !cpfEmUso ? <MensagemErro texto={inicial && Object.keys(campos).length > 0 ? 'Corrija os campos marcados.' : erro instanceof ErroDepoisDosDados ? erro.message : textoDoErro(erro)} /> : null}>
           {aoCancelar ? <Botao rotulo="Cancelar" tipo="secundario" aoTocar={aoCancelar} /> : null}
           {botaoSalvar}
         </RodapeDeAcoes>
@@ -387,6 +399,7 @@ const estilos = StyleSheet.create({
   // O campo e os atalhos sempre juntos: no estreito é o campo que cede.
   dias: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1), maxWidth: '100%' },
   campoDeDias: { width: 160, flexShrink: 1, minWidth: 0 },
+  campoDaMetaEmKg: { width: 200, maxWidth: '100%' },
   // A trilha tem 3 px em volta dos botões de 44: sem eles, os números ficam no centro do campo.
   atalhos: { marginVertical: -3, flexShrink: 0 },
   naAlturaDoCampo: { minHeight: ALVO_TOQUE, justifyContent: 'center', maxWidth: '100%' },

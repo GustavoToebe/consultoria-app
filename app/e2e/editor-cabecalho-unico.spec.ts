@@ -9,7 +9,7 @@ import { caixaParada } from './layoutEstavel';
 
 /**
  * Cabeçalho do "Montar treino" do modelo (`SERIE-ABERTA.md` 0.1; 10/12: o arranjo do editor de treino do aluno). Na web a
- * partir de 768 px, trilha, título com o lápis "Editar nome" (antes do ⓘ), o subtítulo do modelo e as ações numa faixa só,
+ * partir de 768 px, trilha, título com o lápis "Editar nome e descrição" (antes do ⓘ), o subtítulo do modelo e as ações numa faixa só,
  * que rola com a página: "Ver como o aluno", "Aplicar ao aluno" (secundário), o botão da validação, o salvamento ("● Salvo",
  * "● Alterações não salvas"), Desfazer/Refazer e "Salvar modelo" (primário, na ponta). Sem barra grudada nem faixa fina de
  * estado. O motivo de "Aplicar ao aluno" desabilitado vai na dica (escrito embaixo quebraria a linha); no celular, escrito
@@ -42,7 +42,7 @@ async function abrirModelo(page: Page, tema: 'CLARO' | 'ESCURO') {
 
 /** Renomeia pelo lápis e conclui: o modelo fica com alteração não salva e "Aplicar ao aluno" desabilitado. */
 async function deixarSemSalvar(page: Page) {
-  await page.getByRole('button', { name: 'Editar nome', exact: true }).click();
+  await page.getByRole('button', { name: 'Editar nome e descrição', exact: true }).click();
   await page.getByRole('textbox', { name: 'Nome do modelo' }).fill(`${NOME} 2`);
   await page.getByRole('button', { name: 'Concluir', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(`${NOME} 2`);
@@ -64,7 +64,7 @@ for (const largura of [1280, 1920]) {
       await page.setViewportSize({ width: largura, height: 1000 });
       const api = await abrirModelo(page, tema);
       const titulo = page.getByRole('heading', { level: 1 });
-      const lapis = page.getByRole('button', { name: 'Editar nome', exact: true });
+      const lapis = page.getByRole('button', { name: 'Editar nome e descrição', exact: true });
       const info = page.getByRole('button', { name: 'Sobre esta tela', exact: true });
 
       // Sem barra grudada (10/12): título, subtítulo e ações no mesmo cabeçalho, que rola.
