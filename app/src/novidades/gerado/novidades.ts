@@ -43,6 +43,25 @@ export const NOVIDADES: readonly Novidade[] = [
     ]
   },
   {
+    "id": "nov-2026-12-digitou-salvou",
+    "data": "2026-12-28",
+    "titulo": "O que você preenche no treino agora é salvo sozinho",
+    "tipo": "correcao",
+    "destaque": false,
+    "publico": "aluno",
+    "area": "Treino",
+    "para": [],
+    "status": "publicado",
+    "link": "/aluno",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Preencheu o peso e as repetições? A série é salva sozinha e enviada quando houver internet. Se ficou um treino de outro dia sem salvar, o app avisa ao abrir.",
+    "corpo": "",
+    "prs": [
+      582
+    ]
+  },
+  {
     "id": "nov-2026-12-campeonatos",
     "data": "2026-12-24",
     "titulo": "Os Desafios viraram Campeonatos, com marca validada por vídeo",

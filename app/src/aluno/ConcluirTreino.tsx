@@ -35,6 +35,8 @@ interface Props {
   metodologia: Configuracao | null;
   /** A série (pelo `uid`) está feita nesta data? Dá a sugestão "Fiz tudo"/"Fiz em parte". */
   feita: (serieUid: string) => boolean;
+  /** A série tem número digitado ainda sem registro? Também libera o botão (28/12): o "Salvar treino" pergunta por elas. */
+  preenchida?: (serieUid: string) => boolean;
   /**
    * Um primário por área: o rodapé do último exercício (e o da lista quando não há o que começar) é primário; com todas
    * as séries marcadas, também o rodapé de qualquer exercício (`concluirEmDestaque`, B5). `fantasma`: no cartão do dia,
@@ -69,7 +71,7 @@ function ConcluirNaPrevia({ sessao, data, hoje, metodologia, feita, tipo, cheio,
   return <Botao rotulo={rotuloDoConcluir(marcadas.total, marcadas.feitas)} tipo={tipo === 'primario' ? 'acaoCheia' : tipo} cheio={cheio} Icone={CheckCheck} desabilitado motivo={MOTIVO_NA_PREVIA} aoTocar={() => undefined} />;
 }
 
-function ConcluirDoAluno({ versaoId, sessao, data, hoje, metodologia, feita, tipo, cheio, avisarDataFutura, comFilaDeMidia, semVerResumo }: Props) {
+function ConcluirDoAluno({ versaoId, sessao, data, hoje, metodologia, feita, preenchida, tipo, cheio, avisarDataFutura, comFilaDeMidia, semVerResumo }: Props) {
   const { retornoHabilitado } = useSessao();
   const { sessaoConcluidaDe, reabrirTreino, sessoesConcluidasNoAparelho, midias, reenviarMidia, removerMidia } = useAluno();
   const { avisar } = useAviso();
@@ -85,7 +87,7 @@ function ConcluirDoAluno({ versaoId, sessao, data, hoje, metodologia, feita, tip
   // B5 (30/10): com todas as séries marcadas o botão diz "Revisar e concluir treino"; o toque só abre o Salvar treino.
   const marcadas = contagemDeSeries(sessao, feita, metodologia);
   const rotulo = rotuloDoConcluir(marcadas.total, marcadas.feitas);
-  const liberado = conclusaoLiberada(sessao, metodologia, feita);
+  const liberado = conclusaoLiberada(sessao, metodologia, (uid) => feita(uid) || !!preenchida?.(uid));
 
   const reabrir = async () => {
     setReabrindo(true);

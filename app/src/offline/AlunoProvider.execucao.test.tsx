@@ -4,6 +4,7 @@ import { ErroApi } from '../api/cliente';
 import type { LoteResponse, PlacasDoExercicio, RegistroNotaEnvio, RegistroSessaoConcluidaEnvio, SessoesConcluidasResponse, UltimasNotasResponse } from '../api/tipos';
 import { hojeDoCiclo } from '../dominio/cicloMenstrual';
 import type { MidiaPendente } from '../dominio/midiaDoTreino';
+import { chaveDoRascunhoDaSerie } from '../dominio/rascunhoDaSerie';
 import { chaveDoDescarteDoTreino } from '../dominio/treinoEmAndamento';
 import { AlunoProvider, useAluno } from './AlunoProvider';
 import { emMemoria } from './armazenamento';
@@ -550,5 +551,93 @@ describe('Descartar treino', () => {
       montado!.update(arvore());
     });
     expect(await agir(() => ultimo.descartarTreino(chave))).toMatchObject({ ok: false });
+  });
+});
+
+describe('digitou, salvou (28/12)', () => {
+  const contexto = { sessaoUid: 's1', sessaoNome: 'Peito', exercicioNome: 'Supino', numero: 1, semCarga: false, preparacao: false, trabalho: true };
+  const ref = (serieUid: string, data = HOJE) => ({ planoVersaoId: 'v1', exercicioUid: 'e1', exercicioId: 'x1', serieUid, data });
+  const digitar = (serieUid: string, m: { carga?: number; repeticoes?: number; invalido?: boolean }, data = HOJE) =>
+    agir(async () => ultimo.salvarRascunhoDaSerie(ref(serieUid, data), { ...m, contexto }));
+  const enviados = () => mockEnviarRegistros.mock.calls.flatMap(([lote]) => lote as unknown as DadosRegistro[]);
+  let aoFundo: (estado: string) => void = () => undefined;
+
+  beforeEach(() => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { AppState } = require('react-native') as typeof import('react-native');
+    const ouvintes: ((estado: string) => void)[] = [];
+    aoFundo = (estado) => ouvintes.forEach((o) => o(estado));
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_tipo, ouvinte) => {
+      ouvintes.push(ouvinte as (estado: string) => void);
+      return { remove: () => undefined } as never;
+    });
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('o caso do relato: digitou peso e repetições, não tocou em nada e bloqueou o celular; as séries são enviadas uma vez', async () => {
+    await montar();
+    // Envio atrasado do teste anterior (máquina carregada) não conta como envio deste.
+    mockEnviarRegistros.mockClear();
+    await digitar('a', { carga: 40, repeticoes: 10 });
+    await digitar('b', { carga: 42.5, repeticoes: 8 });
+    expect(await mockRepositorio.pendentes()).toEqual([]);
+    await agir(async () => { aoFundo('background'); aoFundo('background'); });
+    await agir(() => ultimo.sincronizarAgora());
+    expect(enviados().map((r) => [r.serieUid, r.carga, r.repeticoes, r.concluida])).toEqual([['a', 40, 10, true], ['b', 42.5, 8, true]]);
+    expect(await mockRepositorio.lerRascunhosDeSerie()).toEqual({});
+  });
+
+  it('central de notificações do iPhone (inactive), só o peso e texto inválido não salvam sozinhos e continuam guardados', async () => {
+    await montar();
+    await digitar('a', { carga: 40, repeticoes: 10 });
+    await agir(async () => aoFundo('inactive'));
+    expect(ultimo.registroDe('v1', 'a', HOJE)).toBeUndefined();
+    await digitar('b', { carga: 40 });
+    await digitar('c', { carga: 40, repeticoes: 8, invalido: true });
+    await agir(async () => aoFundo('background'));
+    expect((await mockRepositorio.listar()).map((r) => r.serieUid)).toEqual(['a']);
+    expect(Object.keys(ultimo.rascunhosDeSerie)).toHaveLength(2);
+  });
+
+  it('app morto antes de salvar: a próxima abertura salva o de hoje; o de outro dia espera a revisão e sai na data do treino', async () => {
+    const antigo = '2026-12-01' < HOJE && HOJE < '2027-01-20' ? '2026-12-01' : HOJE;
+    const EM = `${antigo}T12:00:00.000Z`;
+    await mockRepositorio.salvarRascunhoDeSerie(chaveDoRascunhoDaSerie(ref('hoje')), { carga: 40, repeticoes: 10, contexto }, new Date().toISOString());
+    await mockRepositorio.salvarRascunhoDeSerie(chaveDoRascunhoDaSerie(ref('velha', antigo)), { carga: 50, contexto }, EM);
+    await montar();
+    expect((await mockRepositorio.listar()).map((r) => r.serieUid)).toEqual(['hoje']);
+    if (antigo === HOJE) return;
+    expect(Object.keys(ultimo.rascunhosDeSerie)).toHaveLength(1);
+    const salvas = await agir(() => ultimo.salvarPreenchidas(() => true, true));
+    expect(salvas.map((s) => s.registro)).toMatchObject([{ serieUid: 'velha', data: antigo, carga: 50, repeticoes: null, concluida: true, alteradoEm: EM }]);
+  });
+
+  it('desmarcada (ou "Desfazer") não volta a se salvar até mudar o número', async () => {
+    await montar();
+    await agir(() => ultimo.registrar(serie('a', { concluida: false })));
+    await agir(async () => aoFundo('background'));
+    expect(ultimo.registroDe('v1', 'a', HOJE)?.concluida).toBe(false);
+    await digitar('a', { carga: 60, repeticoes: 11 });
+    await agir(async () => aoFundo('background'));
+    expect(ultimo.registroDe('v1', 'a', HOJE)).toMatchObject({ concluida: true, repeticoes: 11 });
+  });
+
+  it('"Repetir" não é digitar: só se salva depois de o aluno mudar um número', async () => {
+    await montar();
+    await agir(async () => ultimo.salvarRascunhoDaSerie(ref('a'), { repetido: true, carga: 60, repeticoes: 3, contexto }));
+    await agir(async () => aoFundo('background'));
+    expect(ultimo.registroDe('v1', 'a', HOJE)).toBeUndefined();
+    await digitar('a', { repeticoes: 4 });
+    await agir(async () => aoFundo('background'));
+    expect(ultimo.registroDe('v1', 'a', HOJE)).toMatchObject({ carga: 60, repeticoes: 4, concluida: true });
+  });
+
+  it('digitar não marca o treino como começado; descartar apaga só o que se pediu', async () => {
+    await montar();
+    await digitar('a', { carga: 40 });
+    await digitar('b', { carga: 40 });
+    expect(ultimo.inicioDoTreino('v1', 's1', HOJE)).toBeNull();
+    await agir(() => ultimo.descartarRascunhos([chaveDoRascunhoDaSerie(ref('a'))]));
+    expect(Object.keys(await mockRepositorio.lerRascunhosDeSerie())).toEqual([chaveDoRascunhoDaSerie(ref('b'))]);
   });
 });

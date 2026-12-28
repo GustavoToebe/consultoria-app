@@ -29,9 +29,9 @@ export interface ValorDoTreinoEmAndamento {
   /** A tela do exercício publica a série ativa (só em memória, como `marcarExercicio`); `null` = tudo feito neste exercício. */
   publicarSerieEmFoco: (serie: SerieEmFoco | null) => void;
   /** Volta para a execução, no exercício em que o aluno estava (ou no primeiro por fazer). */
-  voltarAoTreino: (exercicioUid: string | null) => void;
+  voltarAoTreino: (exercicioUid: string | null, treino?: TreinoIniciado & { versaoId: string }) => void;
   /** "Descartar treino em andamento": tira só o andamento, as séries e as notas ficam (ponte `descartarAndamento`); devolve se descartou. */
-  descartar: () => Promise<boolean>;
+  descartar: (treino?: TreinoIniciado & { versaoId: string }) => Promise<boolean>;
 }
 
 const Contexto = createContext<ValorDoTreinoEmAndamento | null>(null);
@@ -99,19 +99,21 @@ export function ProvedorDoTreinoEmAndamento({ children }: { children: ReactNode 
     publicarSerieEmFoco,
     exercicioAtual: (sessaoUid, data) => atuais[`${sessaoUid}|${data}`] ?? null,
     marcarExercicio,
-    voltarAoTreino: (exercicioUid) => {
-      if (!andamento) return;
+    voltarAoTreino: (exercicioUid, treinoDado) => {
+      const alvoDaVolta = treinoDado ?? andamento;
+      if (!alvoDaVolta) return;
       // Sem o exercício em memória (app reaberto ou recarregado), o primeiro por fazer, como a barra: nunca a lista.
-      const feitas = new Set(registros.filter((r) => r.concluida && r.planoVersaoId === andamento.versaoId && r.sessaoUid === andamento.sessao.uid && r.data === andamento.data).map((r) => r.serieUid));
-      const alvo = exercicioUid ?? exercicioParaVoltar(andamento.sessao, (s) => feitas.has(s), guia);
-      const destino = caminhoDaSessao(andamento.sessao.uid, andamento.data, alvo ?? undefined);
+      const feitas = new Set(registros.filter((r) => r.concluida && r.planoVersaoId === alvoDaVolta.versaoId && r.sessaoUid === alvoDaVolta.sessao.uid && r.data === alvoDaVolta.data).map((r) => r.serieUid));
+      const alvo = exercicioUid ?? exercicioParaVoltar(alvoDaVolta.sessao, (s) => feitas.has(s), guia);
+      const destino = caminhoDaSessao(alvoDaVolta.sessao.uid, alvoDaVolta.data, alvo ?? undefined);
       // Já na tela do exercício (toque na notificação com ela aberta): não empilha a mesma tela de novo.
       if (typeof destino === 'string' && destino.split('?')[0] === caminhoAtual.current) return;
       router.push(destino);
     },
-    descartar: async () => {
-      if (!andamento) return false;
-      const r = await descartarAndamento({ planoVersaoId: andamento.versaoId, sessaoUid: andamento.sessao.uid, data: andamento.data })
+    descartar: async (treinoDado) => {
+      const alvo = treinoDado ?? andamento;
+      if (!alvo) return false;
+      const r = await descartarAndamento({ planoVersaoId: alvo.versaoId, sessaoUid: alvo.sessao.uid, data: alvo.data })
         .catch(() => ({ ok: false as const, motivo: 'Não foi possível descartar o treino. Tente de novo.' }));
       if (!r.ok) {
         avisar(r.motivo, 'perigo');

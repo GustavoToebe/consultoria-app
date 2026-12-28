@@ -69,7 +69,7 @@ async function abrir(page: Page, series: Serie[], ultimasCargas: Record<string, 
 const peso = (page: Page, n: number) => page.getByRole('textbox', { name: `Carga da série ${n}, em quilos`, exact: true });
 const reps = (page: Page, n: number) => page.getByRole('textbox', { name: `Repetições da série ${n}`, exact: true });
 const marcar = (page: Page, n: number) => page.getByRole('checkbox', { name: new RegExp(`^Marcar série ${n} como feita`) });
-const AVISO_DO_MARCAR = 'As séries seguintes só usam este peso depois que você marcar a série como feita.';
+const AVISO_DO_MARCAR = 'As séries seguintes usam este peso depois que esta série for salva.';
 
 test('C30: o Back off só recalcula depois do ✓ da WS (regra de 31/10), e a própria série avisa', async ({ page }) => {
   const api = await abrir(page, [ws, backOff]);
@@ -154,8 +154,7 @@ test('C33: digitar a carga na web grava o que foi digitado, e o aquecimento sem 
   await expect(marcar(page, 2)).toBeChecked();
   expect(api.enviados.filter((r) => r.serieUid === 'ws1').every((r) => r.concluida)).toBe(true);
 
-  // Marcar o aquecimento sem carga grava carga vazia (nunca 0) e a série fica feita.
-  await fazerSerie(page, 1);
+  // O aquecimento só com as repetições se salvou sozinho ao abrir a série 2 (28/12), com a carga vazia (nunca 0).
   await expect(marcar(page, 1)).toBeChecked();
   await expect.poll(() => api.enviados.filter((r) => r.serieUid === 'aq1').at(-1)).toMatchObject({ carga: null, repeticoes: 12, concluida: true });
   expect(api.errosDaPagina).toEqual([]);

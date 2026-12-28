@@ -26,8 +26,7 @@ import { fraseDaDataDoTreino } from './arranjoDoTreino';
  */
 
 /** Nota do fim da lista do dia (e, com a frase do rascunho, do exercício): onde a série marcada fica. */
-export const NOTA_DO_SALVAMENTO = 'Cada série marcada fica salva no aparelho na hora e é enviada quando houver internet.';
-export const NOTA_DO_SALVAMENTO_NO_EXERCICIO = `${NOTA_DO_SALVAMENTO} O que você digita também fica guardado no aparelho.`;
+export const NOTA_DO_SALVAMENTO = 'O que você preenche é salvo sozinho e enviado quando houver internet.';
 
 /**
  * Cartão do dia: a data, a barra com "x de y séries · a de b exercícios", os recordes, a ação principal ("Começar/Continuar"
