@@ -59,7 +59,7 @@ existirem as credenciais da Apple.
 - [ ] 1. Rust: estados, download, coordenação das janelas, backup, marcador, canal, permissões e versão do banco — commit/run: —
 - [ ] 2. Tela: aviso discreto, progresso, novidades, adiar, reiniciar, instalar ao sair, canal — commit/run: —
 - [ ] 3. API: `desktopVersaoMinima` — commit/run: —
-- [ ] 4. Pipeline, manifesto e build de release assinado — commit/run: —
+- [ ] 4. Pipeline, manifesto e build de release assinado — escrito e provado no PC (8 testes); falta executar no GitHub
 - [ ] 5. Prova real em ambiente isolado (0.2.0 → 0.3.0 instalado, chave descartável): normal, queda no meio, arquivo truncado, um byte trocado, outra chave, várias abas, alteração não salva, fila offline pendente, instalador que falha e recuperação — commit/run: —
 - [ ] 6. Revisão independente do updater e do workflow — commit/run: —
 

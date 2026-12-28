@@ -67,32 +67,67 @@ cargo test
      desktop/src-tauri/target/release/bundle/dmg/Overtraining_0.1.0_aarch64.dmg
    ```
 
-## Chaves do Updater Assinado (Tauri 2)
+## Publicação
 
-1. Gere o par de chaves (uma única vez; **nunca** versione a chave privada):
+Pelo workflow **Desktop (testar e publicar)** (`.github/workflows/desktop.yml`). Nenhum push publica: pull request só roda
+testes e clippy.
+
+### Uma vez só
+
+1. Gere o par de chaves do atualizador e guarde uma cópia segura (perder a chave privada impede atualizar quem já instalou).
+   **Nunca** a versione:
    ```bash
    npx tauri signer generate -w ~/.tauri/overtraining.key
    ```
-2. Grave o conteúdo da **chave pública** (`.key.pub`) em `desktop/src-tauri/tauri.conf.json` no campo `plugins.updater.pubkey`.
-3. No ambiente de build de release, exporte `TAURI_SIGNING_PRIVATE_KEY` e `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` para que o Tauri gere os arquivos `.sig` junto aos instaladores.
+2. Grave a **chave pública** (`.key.pub`) em `plugins.updater.pubkey` do `src-tauri/tauri.conf.json`.
+3. No GitHub, crie o environment `desktop-release` com aprovador obrigatório e restrito à branch `main`, e cadastre **nele**
+   (não no repositório) `TAURI_SIGNING_PRIVATE_KEY` (o conteúdo do arquivo) e `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
+4. Publique os redirecionamentos abaixo no proxy.
 
-## Distribuição no domínio oficial (`overtraining.app`)
+O build local não precisa da chave privada: só o `src-tauri/tauri.release.conf.json`, usado pelo workflow, liga os
+artefatos assinados.
 
-Os canais suportados são **`estavel`** e **`piloto`**:
+### Cada versão
 
-- Estável: `https://overtraining.app/downloads/desktop/estavel/latest.json`
-- Piloto: `https://overtraining.app/downloads/desktop/piloto/latest.json`
-
-Para gerar o manifesto `latest.json` com assinatura `.sig` e SHA-256 por arquitetura:
+1. Suba o `version` do `tauri.conf.json` (única fonte da versão) e leve para a `main`.
+2. **Publicar** (canal piloto): compila, assina, confere a assinatura contra a chave pública, cria o release `desktop-vX.Y.Z`
+   e aponta o piloto para ele.
+3. Depois de homologar no piloto, **promover** a mesma versão: copia o manifesto para o estável, sem recompilar.
 
 ```bash
-node desktop/scripts/gerar-manifesto-updater.mjs \
-  --versao 0.1.0 \
-  --canal estavel \
-  --notas "Primeira versão desktop do Overtraining." \
-  --artefato windows-x86_64=caminho/instalador.nsis.zip,https://overtraining.app/downloads/desktop/estavel/Overtraining_0.1.0_x64-setup.nsis.zip,caminho/instalador.nsis.zip.sig \
-  --saida dist/latest.json
+gh workflow run desktop.yml --ref main -f versao=0.2.0 -f notas="O que mudou."
+gh workflow run desktop.yml --ref main -f versao=0.2.0 -f modo=promover
 ```
+
+São recusados: chave pública vazia, versão diferente da do `tauri.conf.json` (ao publicar), versão que não seja maior que a do
+canal, release já existente, publicação direta no estável e promoção de versão que não passou pelo piloto.
+
+Se a publicação falhar **depois** de criar o release, corrija a causa, suba o número da versão e publique de novo. Para
+reverter uma versão ruim, publique o código anterior com número **maior**.
+
+Canal **sem** `latest.json` (envio que falhou no meio): publicar e promover ficam recusados e os aplicativos só deixam de achar
+atualização. Restaure baixando o `piloto.json` da última versão válida daquele canal e reenviando-o como `latest.json` ao release
+`desktop-canal-{canal}` (no estável, troque antes o campo `canal` para `estavel`).
+
+### Endereços e redirecionamentos
+
+| O que | Endereço que o aplicativo usa | Destino no GitHub Releases |
+| --- | --- | --- |
+| Manifesto do canal (`estavel`, `piloto`) | `https://overtraining.app/downloads/desktop/{canal}/latest.json` | release fixo `desktop-canal-{canal}` |
+| Instalador de uma versão | `https://overtraining.app/downloads/desktop/vX.Y.Z/{arquivo}` | release `desktop-vX.Y.Z` |
+
+No Caddy da VPS, dentro do site `overtraining.app` (302, e não 301, para poder trocar de hospedagem sem novo instalador):
+
+```caddy
+@manifestoDesktop path_regexp manifesto ^/downloads/desktop/(estavel|piloto)/latest\.json$
+redir @manifestoDesktop https://github.com/<dono>/consultoria-app/releases/download/desktop-canal-{re.manifesto.1}/latest.json 302
+
+@arquivoDesktop path_regexp arquivo ^/downloads/desktop/v(\d+\.\d+\.\d+)/([A-Za-z0-9][A-Za-z0-9._-]*)$
+redir @arquivoDesktop https://github.com/<dono>/consultoria-app/releases/download/desktop-v{re.arquivo.1}/{re.arquivo.2} 302
+```
+
+Não apague os releases `desktop-canal-*` nem o de uma versão apontada por um canal: os aplicativos instalados baixam deles.
+O macOS fica desligado (input `macos`) até existirem as credenciais da Apple; mesmo ligado, só gera o `.dmg` para teste.
 
 ## Segurança e privacidade
 
