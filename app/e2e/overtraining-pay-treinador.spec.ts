@@ -103,7 +103,7 @@ function criarRotasOvertrainingPay(inicial: OvertrainingPayConfigResponse) {
         emailFinanceiro: corpo.emailFinanceiro,
         telefoneMascarado: '(45) *****-8888',
         cep: corpo.cep,
-        enderecoResumo: corpo.enderecoResumo,
+        enderecoResumo: corpo.enderecoResumo ?? null,
         rendaMensalCentavos: corpo.rendaMensalCentavos,
         bancoCodigo: corpo.bancoCodigo,
         bancoNome: corpo.bancoNome,
