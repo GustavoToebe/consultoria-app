@@ -143,6 +143,26 @@ for (const largura of [390, 1280]) {
     expect(api.errosDaPagina).toEqual([]);
   });
 
+  test(`Histórico: excluir o cardio do plano avisa e desmarca o ✓ no treino (${largura}px)`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 844 });
+    await fixarHoje(page);
+    // Só o servidor tem o registro e a série dele não está carregada no aparelho: vai só a remoção, e o servidor desmarca.
+    const doPlano = gravado({ planoVersaoId: 'v-antiga', sessaoUid: 'cardio', exercicioUid: 'esteira', serieUid: 'esteira-s1' });
+    const api = await abrir(page, '/aluno/historico', { cardios: [doPlano], extras: {
+      'GET /aluno/historico': { corpo: [] }, 'GET /aluno/progresso/exercicios': { corpo: [] }, 'GET /aluno/peso': { corpo: [] },
+    } });
+    await botao(page, /^Excluir cardio: Bike/).click();
+    const painel = page.getByRole('alertdialog');
+    await expect(painel.getByText(/O ✓ deste bloco no treino desse dia também é desmarcado\./)).toBeVisible();
+    expect(api.series).toEqual([]);
+    await painel.getByRole('button', { name: 'Excluir cardio', exact: true }).click();
+    await expect(page.getByText('Nenhum cardio registrado', { exact: true })).toBeVisible();
+    await expect.poll(() => api.enviados.at(-1)).toMatchObject({ planoVersaoId: 'v-antiga', serieUid: 'esteira-s1', data: '2026-10-18', removido: true });
+    // Nenhum registro de série inventado, que apagaria a observação guardada no servidor.
+    expect(api.series).toEqual([]);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+
   test(`Histórico: vazio, recusado pelo servidor com motivo, editar e excluir (${largura}px)`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 844 });
     await fixarHoje(page);

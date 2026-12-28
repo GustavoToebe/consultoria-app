@@ -123,6 +123,15 @@ public class SincronizacaoService {
         return new LoteResponse(resultados);
     }
 
+    /**
+     * O cardio do plano excluído leva o ✓ junto (28/12). Quem chama já conferiu dono, pasta e prazo e publica a atividade.
+     * Aqui, e não num registro enviado pelo aparelho, porque ele pode não ter a série e apagaria o que ela guarda.
+     */
+    @Transactional
+    public void desmarcarSerie(UUID consultoriaId, UUID alunoId, UUID planoVersaoId, UUID serieUid, LocalDate data, Instant quando) {
+        upsert.desmarcar(consultoriaId, alunoId, planoVersaoId, serieUid, data, quando);
+    }
+
     /** Os {@code exercicioId} do lote que não são o do plano nem alternativa da versão: só valem pela troca livre. */
     private Map<UUID, Boolean> trocaLivre(UUID consultoriaId, List<RegistroExecucao> registros,
                                           Map<UUID, IndiceVersao> versoes) {

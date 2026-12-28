@@ -72,7 +72,7 @@ export function CartaoDosCardios() {
       ) : null}
       {editando ? <FolhaDoCardio alvo={alvoDoRegistro(editando)} aoFechar={() => setEditando(null)} /> : null}
       <PainelConfirmacao visivel={!!excluindo} titulo="Excluir este cardio?"
-        mensagem={excluindo ? `${rotuloDoTipo(excluindo.tipo)}, ${linhaDoCardio(excluindo)}.${excluindo.planoVersaoId ? ' O bloco continua marcado como feito no treino.' : ''}` : undefined}
+        mensagem={excluindo ? `${rotuloDoTipo(excluindo.tipo)}, ${linhaDoCardio(excluindo)}.${excluindo.planoVersaoId ? ' O ✓ deste bloco no treino desse dia também é desmarcado.' : ''}` : undefined}
         rotuloCancelar="Manter" rotuloConfirmar="Excluir cardio" perigo aoCancelar={() => setExcluindo(null)} aoConfirmar={excluir} />
     </Cartao>
   );

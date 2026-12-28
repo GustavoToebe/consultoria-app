@@ -188,8 +188,8 @@ interface ValorAluno {
   cardiosNoAparelho: RegistroCardioLocal[];
   falhasDeCardio: RegistroCardioLocal[];
   /**
-   * Cria, corrige ou remove (`removido: true`) um cardio; o do plano marca o ✓ da série na data dele (D14). Limites dos
-   * campos são da tela (`lerCampos`). Lança com a data fora do período ou o vínculo incompleto.
+   * Cria, corrige ou remove (`removido: true`) um cardio; o do plano marca o ✓ da série na data dele (D14), e remover o
+   * desmarca. Limites dos campos são da tela (`lerCampos`). Lança com a data fora do período ou o vínculo incompleto.
    */
   salvarCardio: (dados: DadosCardio) => Promise<RegistroCardioLocal>;
   /** Cronômetro em andamento (um por vez), guardado no aparelho; a tela o limpa ao salvar ou descartar. */
@@ -1276,7 +1276,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       if (!vinculoValido(dados)) throw new Error('Cardio do plano incompleto.');
       const problema = dados.removido ? null : erroDaData(dados.data, hojeDoCiclo());
       if (problema) throw new Error(problema);
-      // O ✓ primeiro, pelo mesmo caminho da série: se ele falhar, nada do cardio é gravado.
+      // O ✓ (marcar ou desmarcar) primeiro, pelo mesmo caminho da série: se ele falhar, nada do cardio é gravado.
       const serie = ehDoPlano(dados) ? serieDoCardio(dados, fundirComServidor(await repositorio.listar(), doServidor)) : null;
       if (serie) await registrar(serie);
       const registro = await repositorio.registrarCardio(dados);

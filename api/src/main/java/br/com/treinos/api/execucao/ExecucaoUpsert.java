@@ -90,6 +90,14 @@ class ExecucaoUpsert {
         this.jdbc = jdbc;
     }
 
+    /** Só tira o ✓: carga, observação e o resto ficam como estão. Marca mais nova que {@code quando} não muda. */
+    void desmarcar(UUID consultoriaId, UUID alunoId, UUID planoVersaoId, UUID serieUid, LocalDate data, Instant quando) {
+        jdbc.update("update execucao_serie set concluida = false, alterado_no_aparelho_em = ?, recebido_em = now() "
+                + "where consultoria_id = ? and aluno_id = ? and plano_versao_id = ? and serie_uid = ? and data = ? "
+                + "and concluida and alterado_no_aparelho_em < ?", Timestamp.from(quando), consultoriaId, alunoId, planoVersaoId,
+                serieUid, data, Timestamp.from(quando));
+    }
+
     /** @return {@code true} se gravou (novo ou mais recente); {@code false} se o registro recebido era antigo. */
     boolean gravar(Linha l) {
         List<UUID> gravados = jdbc.query(SQL, (rs, n) -> rs.getObject(1, UUID.class),

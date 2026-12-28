@@ -196,6 +196,27 @@ class ReengajamentoAutomaticoIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void cardioAvulsoAdiaOAvisoDeQuemTreinavaENaoEstreiaQuemNuncaLancouSerie() throws Exception {
+        ligar(admin, 7);
+        Aluno ana = aluno(admin, "Ana Fictícia Avulso", true);
+        Aluno bia = aluno(admin, "Bia Fictícia Avulso", true);
+        registrar(ana, hoje.minusDays(30));
+        for (Aluno a : List.of(ana, bia)) {
+            Map<String, Object> r = Map.of("id", UUID.randomUUID().toString(), "data", hoje.minusDays(20).toString(),
+                    "tipo", "ESTEIRA", "duracaoSeg", 1200, "alteradoNoAparelhoEm", Instant.now().toString());
+            assertThat(api.post("/aluno/cardios", a.login(), Map.of("registros", List.of(r)), 200)
+                    .path("resultados").get(0).path("situacao").asString()).isEqualTo("ACEITO");
+        }
+
+        rotina.rodar(hoje.minusDays(15));
+        assertThat(mensagensPara(ana)).isEmpty();
+        rotina.rodar(hoje.minusDays(12));
+        assertThat(mensagensPara(ana)).hasSize(1);
+        assertThat(avisos(ana)).containsExactly(hoje.minusDays(20));
+        assertThat(mensagensPara(bia)).isEmpty();
+    }
+
+    @Test
     void painelSemAvisoDoSumicoAtualTrazNulo() throws Exception {
         Aluno bia = aluno(admin, "Bia Fictícia Reeng", true);
         registrar(bia, hoje.minusDays(20));

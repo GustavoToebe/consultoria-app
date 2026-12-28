@@ -14,6 +14,7 @@ import br.com.treinos.api.gamificacao.RelogioDaGamificacao;
 import br.com.plataforma.comum.auth.Autenticador;
 import br.com.treinos.api.auth.Usuario;
 import br.com.treinos.api.auth.UsuarioRepository;
+import br.com.treinos.api.cardio.RegistroCardioRepository;
 import br.com.treinos.api.comunidade.ComunidadePod;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.consultoria.RedesSociais;
@@ -62,6 +63,7 @@ public class AlunoService {
     private final br.com.treinos.api.push.PushService push;
     private final PlanoTreinoRepository planos;
     private final ExecucaoSerieRepository execucoes;
+    private final RegistroCardioRepository cardios;
     private final br.com.treinos.api.auditoria.Auditoria auditoria;
     private final AtualizacaoRepository atualizacoes;
     private final br.com.treinos.api.conta.PlanoDaConsultoria plano;
@@ -91,7 +93,9 @@ public class AlunoService {
                         br.com.treinos.api.comunidade.ComunidadePodRepository pods, UltimoPlanoPublicadoService ultimoPlano,
                         br.com.treinos.api.tags.TagsDeAlunoService tags,
                         br.com.treinos.api.pagamentos.AtrasoDosAlunos atraso, AcessoAutomaticoDoAluno acessoAutomatico,
-                        br.com.treinos.api.pagamentos.AlunosDoPlanoComercial alunosDoPlano, RelogioDaGamificacao relogio) {
+                        br.com.treinos.api.pagamentos.AlunosDoPlanoComercial alunosDoPlano, RelogioDaGamificacao relogio,
+                        RegistroCardioRepository cardios) {
+        this.cardios = cardios;
         this.relogio = relogio;
         this.acessoAutomatico = acessoAutomatico;
         this.atraso = atraso;
@@ -250,6 +254,8 @@ public class AlunoService {
         Map<UUID, LocalDate> ultimo = new HashMap<>();
         for (List<UUID> lote : lotesDeIds(ids)) {
             execucoes.ultimoRegistro(lote).forEach(u -> ultimo.put(u.alunoId(), u.data()));
+            // Cardio por conta própria também é registro (28/12): quem só fez isso sai do "nunca registrou".
+            cardios.ultimoAvulso(lote).forEach(c -> ultimo.merge(c.alunoId(), c.data(), (a, b) -> a.isAfter(b) ? a : b));
         }
         return ultimo;
     }
