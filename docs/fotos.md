@@ -70,7 +70,7 @@ Tudo o que a consultoria tem no bucket está sob `consultorias/<consultoriaId>/`
 Anonimizar **um aluno** não precisa disso: a API já enfileira a remoção das fotos dele e o job apaga cada objeto.
 
 ## Comparação: ajustes por foto (01/12, plano `docs/planos/fotos-comparacao-01-12.md`)
-`POST /alunos/{id}/fotos/comparacao` aceita `ajustes` opcional, `[{fotoId, zoom, centroX, centroY, rotacao}]`, válido para todos os formatos: giro horário 0/90/180/270, zoom relativo ao cobrir (de "foto inteira" a 3), centro de 0 a 1 preso dentro da foto, preto onde sobra (`EnquadramentoDaFoto`, paridade em `api/src/test/resources/paridade-enquadramento/`).
+`POST /alunos/{id}/fotos/comparacao` aceita `ajustes` opcional, `[{fotoId, zoom, centroX, centroY, rotacao}]`, válido para todos os formatos: giro horário 0/90/180/270, zoom relativo ao cobrir (de 1 a 3: a foto sempre cobre o quadro; abaixo de 1 é recusado), centro de 0 a 1 preso dentro da foto (`EnquadramentoDaFoto`, paridade em `api/src/test/resources/paridade-enquadramento/`). A proporção do quadro, `imagens[i].fotoInteira` e o "Alinhar corpos" estão em `docs/regras/api-aluno-ficha-e-dados.md`, item "Comparação de fotos".
 Fora da regra, foto fora do pedido ou repetida: 422 `AJUSTE_INVALIDO` com `ajustes[i].<campo>`; foto sem ajuste sai igual a antes. A montagem é no servidor; nada vai a terceiros e os valores não vão a log nem à auditoria.
 
 ## Fotos antigas do aluno (21/12, V196 provisória; plano `docs/planos/fotos-antigas-do-aluno-21-12.md`)

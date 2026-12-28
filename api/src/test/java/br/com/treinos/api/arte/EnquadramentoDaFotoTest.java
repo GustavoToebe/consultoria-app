@@ -39,13 +39,16 @@ class EnquadramentoDaFotoTest {
         double cx = a.path("centroX").asDouble();
         double cy = a.path("centroY").asDouble();
         double rot = a.path("rotacao").asDouble();
+        // O limite de baixo depende da foto e quem prende nele é o app; aqui confere-se o mínimo calculado.
+        boolean zoomNaFaixa = EnquadramentoDaFoto.zoomPossivel(zoom)
+                && zoom >= EnquadramentoDaFoto.calcular(w, h, qw, qh, 1, 0.5, 0.5, (int) rot).zoomMinimo() - tolerancia;
         boolean valido = EnquadramentoDaFoto.rotacaoValida(rot) && EnquadramentoDaFoto.centroValido(cx)
-                && EnquadramentoDaFoto.centroValido(cy) && EnquadramentoDaFoto.zoomNaFaixa(w, h, qw, qh, (int) rot, zoom);
+                && EnquadramentoDaFoto.centroValido(cy) && zoomNaFaixa;
         if (caso.has("erro")) {
             String campo = caso.path("erro").asString();
             assertThat(valido).isFalse();
             switch (campo) {
-                case "zoom" -> assertThat(EnquadramentoDaFoto.zoomNaFaixa(w, h, qw, qh, (int) rot, zoom)).isFalse();
+                case "zoom" -> assertThat(zoomNaFaixa).isFalse();
                 case "rotacao" -> assertThat(EnquadramentoDaFoto.rotacaoValida(rot)).isFalse();
                 case "centroX" -> assertThat(EnquadramentoDaFoto.centroValido(cx)).isFalse();
                 case "centroY" -> assertThat(EnquadramentoDaFoto.centroValido(cy)).isFalse();

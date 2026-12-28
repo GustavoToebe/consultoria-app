@@ -2,12 +2,14 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { ajustarTexto, escreveNaFonte, larguraDoTexto, type Arte, type FormatoDaArte, type TextoAjustado, type TextoDaArte } from './arte';
-import { arteDaComparacao, problemaDoTitulo, type OpcoesDaArte } from './comparacaoDeFotos';
+import { arteDaComparacao, problemaDoTitulo, proporcaoDoQuadro, type OpcoesDaArte } from './comparacaoDeFotos';
+import type { Tamanho } from './enquadramento';
 
 /** Os mesmos casos rodam na API (`ArteTest`): a prévia e o arquivo só batem enquanto as duas contas derem igual. */
 const casos = JSON.parse(readFileSync(resolve(__dirname, '../../../api/src/test/resources/paridade-arte/arte-casos.json'), 'utf8')) as {
   textos: { entrada: TextoDaArte; esperado: TextoAjustado }[];
   artes: { formato: FormatoDaArte; quantidade: number; opcoes: OpcoesDaArte; esperado: Arte }[];
+  proporcoes: { nome: string; fotos: Tamanho[]; inteira: number; esperado: number }[];
   titulos: { titulo: string; fonte: OpcoesDaArte['fonteDaMarca']; esperado: string | null }[];
 };
 
@@ -18,6 +20,10 @@ describe('arte: paridade com o servidor', () => {
 
   it.each(casos.artes.map((c) => [`${c.formato} ${c.quantidade} ${c.opcoes.moldura ?? 'sem moldura'}`, c] as const))('%s', (_, c) => {
     expect(arteDaComparacao(c.formato, c.quantidade, c.opcoes)).toEqual(c.esperado);
+  });
+
+  it.each(casos.proporcoes.map((c) => [c.nome, c] as const))('proporção: %s', (_, c) => {
+    expect(proporcaoDoQuadro(c.fotos, c.inteira)).toBe(c.esperado);
   });
 
   it.each(casos.titulos.map((c) => [c.titulo, c] as const))('título "%s"', (_, c) => {
