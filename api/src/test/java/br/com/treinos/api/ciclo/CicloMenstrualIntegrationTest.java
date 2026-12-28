@@ -169,8 +169,10 @@ class CicloMenstrualIntegrationTest extends AbstractIntegrationTest {
     @Test
     void exportacaoLevaEAnonimizarApaga() throws Exception {
         definirSexo("FEMININO");
+        JsonNode nuncaLigou = api.get("/alunos/" + aluno + "/exportacao", treinador, 200).path("cicloMenstrual");
         api.post("/aluno/ciclo/ativar", alunoLogin, Map.of("consentimentoVersao", 1, "duracaoHabitual", 30), 200);
         api.post("/aluno/ciclo/registros", alunoLogin, Map.of("id", UUID.randomUUID(), "inicio", hoje.minusDays(2).toString()), 200);
+        api.put("/aluno/ciclo/dias/" + hoje, alunoLogin, Map.of("id", UUID.randomUUID(), "colica", "FORTE", "sintomas", List.of("CANSACO")), 200);
         JsonNode exportado = api.get("/alunos/" + aluno + "/exportacao", treinador, 200);
         assertThat(exportado.path("cicloMenstrual").path("ativo").asBoolean()).isTrue();
         assertThat(exportado.path("cicloMenstrual").path("registros")).hasSize(1);
@@ -179,8 +181,7 @@ class CicloMenstrualIntegrationTest extends AbstractIntegrationTest {
         // Desligado, o que foi registrado continua guardado, mas não sai no arquivo da equipe.
         api.post("/aluno/ciclo/desativar", alunoLogin, Map.of(), 200);
         JsonNode semCiclo = api.get("/alunos/" + aluno + "/exportacao", treinador, 200);
-        assertThat(semCiclo.path("cicloMenstrual").path("registros")).isEmpty();
-        assertThat(semCiclo.path("cicloMenstrual").path("ativo").asBoolean()).isFalse();
+        assertThat(semCiclo.path("cicloMenstrual")).isEqualTo(nuncaLigou);
         assertThat(banco.queryForObject("select count(*) from ciclo_registro where aluno_id = ?", Integer.class, aluno)).isEqualTo(1);
 
         api.patch("/alunos/" + aluno + "/situacao", treinador, Map.of("ativo", false), 200);
