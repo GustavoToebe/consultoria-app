@@ -7,6 +7,7 @@ import { hojeIso } from '../dominio/formatos';
 import { buscarDaSessao, preCarregar } from '../ui/cacheDaSessao';
 import { VALIDADE_DA_FICHA } from './cacheDaFicha';
 import { consultaDaAgua } from './CartaoAgua';
+import { consultaDoCardio } from './CartaoCardio';
 import { consultaDaMobilidadeFeita, consultaDoAcompanhamento, consultaDosTreinosPrevistos } from './CartaoFrequencia';
 import { chaveEBuscaDaEvolucaoDasRespostas } from './CartaoEvolucaoRespostas';
 import { consultaDosTreinosConcluidos } from './CartaoTreinosConcluidos';
@@ -26,6 +27,7 @@ function porBloco(b: BlocoDaFicha, alunoId: string, pode: Pode): void {
   switch (b) {
     case 'agua': { const c = consultaDaAgua(alunoId, pode('DIETA_LER')); preCarregar(c.chave, c.buscar, v); return; }
     case 'treinosConcluidos': { const c = consultaDosTreinosConcluidos(alunoId); preCarregar(c.chave, c.buscar, v); return; }
+    case 'cardio': { const c = consultaDoCardio(alunoId); preCarregar(c.chave, c.buscar, v); return; }
     case 'trocasDeExercicio': { const c = consultaDasTrocas(alunoId); preCarregar(c.chave, c.buscar, v); return; }
     case 'evolucaoDasRespostas': { const [chave, buscar] = chaveEBuscaDaEvolucaoDasRespostas(alunoId); preCarregar(chave, buscar, v); return; }
     case 'recordesDaSemana': preCarregar(`recordes-semana:${alunoId}`, () => recordesDaSemanaDoAluno(alunoId), v); return;

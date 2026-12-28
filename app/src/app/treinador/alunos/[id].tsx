@@ -20,6 +20,7 @@ import { CartaoExames } from '../../../treinador/CartaoExames';
 import { CartaoEvolucaoRespostas } from '../../../treinador/CartaoEvolucaoRespostas';
 import { CartaoFrequencia, useAcompanhamentoDoAluno } from '../../../treinador/CartaoFrequencia';
 import { CartaoAgua } from '../../../treinador/CartaoAgua';
+import { CartaoCardio } from '../../../treinador/CartaoCardio';
 import { CartaoAdesaoDaDieta } from '../../../treinador/CartaoAdesaoDaDieta';
 import { CartaoRecordesDaSemana } from '../../../treinador/CartaoRecordesDaSemana';
 import { AvisoDoInativar, useResumoDoInativar } from '../../../treinador/financeiro/AvisoDoInativar';
@@ -237,6 +238,7 @@ export default function FichaAluno() {
       case 'agua': return <CartaoAgua alunoId={a.id} comDieta={pode('DIETA_LER')} esticar={esticar ?? true} />;
       // Retorno ao aluno (Engajamento 0.5): treinos concluídos com o "Visto" e os recordes da semana.
       case 'treinosConcluidos': return <CartaoTreinosConcluidos alunoId={a.id} esticar={esticar} />;
+      case 'cardio': return <CartaoCardio alunoId={a.id} esticar={esticar} />;
       case 'recordesDaSemana': return <CartaoRecordesDaSemana alunoId={a.id} esticar={esticar} />;
       // `?secao=trocas` (a Folha "Trocas para ver" do Início): o cartão rola até ele quando a lista chega e sai do endereço.
       case 'trocasDeExercicio':
