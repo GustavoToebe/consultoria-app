@@ -49,6 +49,17 @@ class ContadorBanco {
                 .stream().findFirst().orElse(new Estado(0, agoraMs));
     }
 
+    /**
+     * Desfaz uma contagem do {@link #tentar}, só na mesma janela ({@code ateMs}), numa instrução só (em duas, uma reserva no meio
+     * faria a devolução se perder). A linha que voltaria a zero fica vencida (o CHECK pede pelo menos 1) e a limpeza a remove.
+     */
+    void devolver(String chave, long ateMs) {
+        Timestamp ate = Timestamp.from(Instant.ofEpochMilli(ateMs));
+        jdbc.update("update login_tentativa set tentativas = greatest(tentativas - 1, 1), "
+                + "janela_ate = case when tentativas = 1 then to_timestamp(0) else janela_ate end where chave = ? and janela_ate = ?",
+                chave, ate);
+    }
+
     /** Apaga a linha de uma chave (esquecer o e-mail de um aluno anonimizado). */
     void apagar(String chave) {
         jdbc.update("delete from login_tentativa where chave = ?", chave);

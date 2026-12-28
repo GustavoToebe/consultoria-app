@@ -112,7 +112,7 @@ test.describe('o que impede gerar aparece antes do clique', () => {
   });
 
   test('nenhum modelo: aviso com o atalho; o botão segue ligado (o PDF próprio não usa modelo)', async ({ page }) => {
-    await abrir(page, { modelos: [], rotas: { 'GET /contratos': { corpo: [] } } });
+    await abrir(page, { modelos: [], rotas: { 'GET /contratos': { corpo: { itens: [], total: 0, porSituacao: { PENDENTE: 0, ASSINADO: 0, CANCELADO: 0 } } } } });
     await expect(itens(page).last()).toHaveText('Nenhum modelo de contrato. Criar modelo');
     await expect(gerar(page)).toBeEnabled();
     await vazio(page).getByRole('link', { name: 'Criar modelo' }).click();

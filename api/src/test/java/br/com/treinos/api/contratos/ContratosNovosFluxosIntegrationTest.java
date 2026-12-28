@@ -227,12 +227,31 @@ class ContratosNovosFluxosIntegrationTest extends AbstractIntegrationTest {
 
         // Outra consultoria não aparece
         JsonNode outra = api.novoTreinador();
-        assertThat(api.get("/contratos", outra, 200)).isEmpty();
+        JsonNode daOutra = api.get("/contratos", outra, 200);
+        assertThat(daOutra.get("itens")).isEmpty();
+        assertThat(daOutra.get("total").asLong()).isZero();
 
         JsonNode lista = api.get("/contratos?situacao=PENDENTE&busca=alpha", admin, 200);
-        assertThat(lista).hasSize(1);
-        assertThat(lista.get(0).get("id").asString()).isEqualTo(c1.get("id").asString());
-        assertThat(lista.get(0).get("alunoNome").asString()).startsWith("Carla Contratos");
+        assertThat(lista.get("itens")).hasSize(1);
+        assertThat(lista.get("itens").get(0).get("id").asString()).isEqualTo(c1.get("id").asString());
+        assertThat(lista.get("itens").get(0).get("alunoNome").asString()).startsWith("Carla Contratos");
+
+        // A página corta depois do filtro; a contagem por situação vale para a busca, sem o filtro de situação.
+        JsonNode cancelado = api.post("/alunos/" + aluno + "/contratos", admin,
+                Map.of("pedidoId", UUID.randomUUID().toString(), "modeloId", modelo.get("id").asString(), "titulo", "Contrato Gama"), 201);
+        api.post("/contratos/" + cancelado.get("id").asString() + "/cancelar", admin,
+                Map.of("motivo", "Gerado por engano", "versao", cancelado.get("versao").asLong()), 200);
+        JsonNode segunda = api.get("/contratos?pagina=1&tamanho=1", admin, 200);
+        assertThat(segunda.get("total").asLong()).isEqualTo(2);
+        assertThat(segunda.get("itens")).hasSize(1);
+        assertThat(segunda.get("itens").get(0).get("id").asString()).isEqualTo(cancelado.get("id").asString());
+        assertThat(segunda.get("itens").get(0).get("apagadoEm").isNull()).isTrue();
+        JsonNode assinados = api.get("/contratos?situacao=ASSINADO", admin, 200);
+        assertThat(assinados.get("total").asLong()).isZero();
+        assertThat(assinados.get("porSituacao").get("PENDENTE").asLong()).isEqualTo(1);
+        assertThat(assinados.get("porSituacao").get("CANCELADO").asLong()).isEqualTo(1);
+        assertThat(assinados.get("porSituacao").get("ASSINADO").asLong()).isZero();
+        assertThat(api.get("/contratos?pagina=9", admin, 200).get("itens")).isEmpty();
 
         // Membro com trava "só os próprios alunos" vê apenas contratos dos seus alunos
         JsonNode perfilRestrito = api.post("/perfis", admin, Map.of(
@@ -248,7 +267,7 @@ class ContratosNovosFluxosIntegrationTest extends AbstractIntegrationTest {
                 "codigo", convite.get("codigo").asString(),
                 "senha", ApiDeTeste.SENHA), 200);
         String membroId = membro.get("usuario").get("id").asString();
-        assertThat(api.get("/contratos", membro, 200)).isEmpty();
+        assertThat(api.get("/contratos", membro, 200).get("itens")).isEmpty();
 
         UUID alunoDoMembro = UUID.fromString(api.post("/alunos", admin, Map.of(
                 "nome", "Aluno Do Membro " + UUID.randomUUID().toString().substring(0, 6),
@@ -257,8 +276,8 @@ class ContratosNovosFluxosIntegrationTest extends AbstractIntegrationTest {
         JsonNode c2 = api.post("/alunos/" + alunoDoMembro + "/contratos", admin,
                 Map.of("pedidoId", UUID.randomUUID().toString(), "modeloId", modelo.get("id").asString(), "titulo", "Contrato Beta"), 201);
         JsonNode listaMembro = api.get("/contratos", membro, 200);
-        assertThat(listaMembro).hasSize(1);
-        assertThat(listaMembro.get(0).get("id").asString()).isEqualTo(c2.get("id").asString());
+        assertThat(listaMembro.get("total").asLong()).isEqualTo(1);
+        assertThat(listaMembro.get("itens").get(0).get("id").asString()).isEqualTo(c2.get("id").asString());
     }
 
     private JsonNode enviarPdf(byte[] pdf, String titulo) throws Exception {

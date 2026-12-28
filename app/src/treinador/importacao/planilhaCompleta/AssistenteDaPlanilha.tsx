@@ -34,6 +34,7 @@ import { Escolha } from '../../../ui/Escolha';
 import { EscolhaEmFolha } from '../../../ui/EscolhaEmFolha';
 import { Esqueleto } from '../../../ui/Esqueleto';
 import { Alerta, MensagemErro } from '../../../ui/Estados';
+import { IndicadorDeEtapas, LARGURA_DO_TEXTO, modoDasEtapas } from '../../../ui/IndicadorDeEtapas';
 import { Grade } from '../../../ui/Grade';
 import { useGuardaDeSaida, useSaidaGuardada } from '../../../ui/GuardaDeSaida';
 import { LinhaDeAcoes } from '../../../ui/LinhaDeAcoes';
@@ -48,7 +49,6 @@ import { ConferirOArquivo } from '../ConferirOArquivo';
 import { Numeros, ZonaDeArquivo } from '../TelaImportacao';
 import { ColunasDoAssistente } from './ColunasDoAssistente';
 import { EtapaDaAmostra, useAmostraDaPlanilha } from './EtapaDaAmostra';
-import { IndicadorDeEtapas, LARGURA_DO_TEXTO } from './IndicadorDeEtapas';
 import { LARGURA_DO_ASSISTENTE, MolduraDoAssistente } from './MolduraDoAssistente';
 import { ProblemasAgrupados } from './ProblemasAgrupados';
 import { RodapeDoAssistente } from './RodapeDoAssistente';
@@ -305,8 +305,8 @@ export function AssistenteDaPlanilha({ voltarPara = '/treinador/importacao' }: {
     <MolduraDoAssistente rodape={rodape}
       cabecalho={<Cabecalho titulo="Planilha completa" descricao="Alunos, pesos, treinos e dietas de uma vez. Nada é gravado antes de Confirmar importação; treinos e dietas entram em rascunho."
         trilha={[{ rotulo: 'Importação', href: voltarPara }]} />}
-      etapas={<IndicadorDeEtapas etapas={etapasDaPlanilha(comAmostra)} atual={etapa} largura={largura}
-        aoVoltarPara={etapa < ETAPA_RESULTADO && !voltarBloqueado ? irParaEtapa : null} />}>
+      etapas={<IndicadorDeEtapas etapas={etapasDaPlanilha(comAmostra)} atual={etapa} modo={modoDasEtapas(largura)} rotuloDaLista="Etapas da importação"
+        aoAbrir={etapa < ETAPA_RESULTADO && !voltarBloqueado ? irParaEtapa : null} />}>
       <View testID="coluna-do-assistente" onLayout={(e) => setLargura(e.nativeEvent.layout.width)} style={estilos.coluna}>
         {/* Sem conexão na leitura ou na prévia, o "Tentar de novo" repete o pedido; a confirmação o treinador refaz. */}
         {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro}

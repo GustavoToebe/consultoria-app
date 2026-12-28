@@ -7,6 +7,7 @@ import br.com.treinos.api.contratos.ContratoAluno.Situacao;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -101,7 +102,7 @@ public final class ContratoDtos {
     /** {@code grupoId} liga o par aluno + responsável (16 a 17 anos); {@code linkExpiraEm} só no responsável pendente com link. */
     public record ContratoResumo(UUID id, UUID alunoId, UUID grupoId, String titulo, Origem origem, Signatario signatario,
                                  Situacao situacao, Instant prazoAte, boolean vencido, UUID contratacaoId, Instant geradoEm,
-                                 Instant assinadoEm, Instant canceladoEm, Instant linkExpiraEm, Long versao) { }
+                                 Instant assinadoEm, Instant canceladoEm, Instant apagadoEm, Instant linkExpiraEm, Long versao) { }
 
     /**
      * O link do responsável (D11). {@code codigo} (144 bits) só vem na resposta que o criou: o gerar (201) e o renovar; nas leituras e no
@@ -117,12 +118,15 @@ public final class ContratoDtos {
 
     public record ContratoConsultoriaResumo(UUID id, UUID alunoId, String alunoNome, String titulo, Origem origem,
                                             Signatario signatario, Situacao situacao, Instant geradoEm, Instant prazoAte,
-                                            Instant assinadoEm, Instant canceladoEm) {
+                                            Instant assinadoEm, Instant canceladoEm, Instant apagadoEm) {
         @Override
         public String toString() {
             return "ContratoConsultoriaResumo[" + id + "]";
         }
     }
+
+    /** A página de "Contratos enviados": {@code total} no filtro pedido; {@code porSituacao} conta a mesma busca sem a situação. */
+    public record PaginaDeContratos(List<ContratoConsultoriaResumo> itens, long total, Map<Situacao, Long> porSituacao) { }
 
     /** As evidências do aceite (D2); a equipe com {@code CONTRATO_LER} as lê. O CPF só existe no responsável. */
     public record Assinatura(Instant assinadoEm, String nome, String cpf, String ip, String agente, Boolean declarouResponsavel) {
@@ -135,7 +139,7 @@ public final class ContratoDtos {
     public record ContratoDetalhe(UUID id, UUID alunoId, UUID grupoId, String titulo, Origem origem, Signatario signatario, Situacao situacao,
                                   Instant prazoAte, boolean vencido, UUID contratacaoId, Instant geradoEm, Instant canceladoEm,
                                   String motivoCancelamento, String texto, FormatoDoContrato formato, String sha256, Integer paginasPdf,
-                                  String geradoPorNome, Assinatura assinatura, LinkDoContrato link, Long versao) {
+                                  String geradoPorNome, Assinatura assinatura, Instant apagadoEm, LinkDoContrato link, Long versao) {
         @Override
         public String toString() {
             return "ContratoDetalhe[" + id + "]";

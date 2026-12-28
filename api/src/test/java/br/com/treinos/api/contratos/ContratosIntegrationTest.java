@@ -387,7 +387,7 @@ class ContratosIntegrationTest extends AbstractIntegrationTest {
         api.post("/contratos/" + cancelado.get("id").asString() + "/cancelar", admin,
                 Map.of("motivo", "Gerado por engano", "versao", cancelado.get("versao").asLong()), 200);
         JsonNode linha = null;
-        for (JsonNode c : api.get("/contratos", admin, 200)) {
+        for (JsonNode c : api.get("/contratos", admin, 200).get("itens")) {
             if (c.get("id").asString().equals(cancelado.get("id").asString())) {
                 linha = c;
             }

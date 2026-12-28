@@ -102,8 +102,7 @@ public class ContratoPublicoAcoes {
     }
 
     /** Página do PDF do contrato público, só com o CPF conferido. Sem transação: a espera pela vaga e a renderização não seguram conexão. */
-    public byte[] paginaPdf(String hash, String cpf, Integer pagina) {
-        byte[] pdf = arquivo(hash, cpf);
+    public byte[] paginaPdf(byte[] pdf, Integer pagina) {
         if (pagina == null) {
             throw new NaoEncontradoException("Página do contrato não encontrada.");
         }

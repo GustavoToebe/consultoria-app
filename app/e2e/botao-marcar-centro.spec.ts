@@ -22,7 +22,8 @@ const MOBILIDADE: VersaoDetalhe<ConteudoMobilidadeApi> = {
     secoes: [0, 4].map((de) => ({
       uid: `sec${de}`,
       titulo: `Bloco ${de / 4 + 1}`,
-      itens: UIDS.slice(de, de + 4).map((uid) => ({ uid, nome: `Exercício ${uid}`, prescricao: '10 repetições', videoUrl: null })),
+      // O quinto item fica sem marcar: bloco completo se recolhe e tiraria as caixas da tela no meio da sequência.
+      itens: [...UIDS.slice(de, de + 4), `sobra${de}`].map((uid) => ({ uid, nome: `Exercício ${uid}`, prescricao: '10 repetições', videoUrl: null })),
     })),
   },
 };
@@ -69,7 +70,7 @@ test('✓ no centro da caixa: marcar e desmarcar vários itens da mobilidade em 
       await json(route, { resultados: lote.map((r) => ({ id: r.id, situacao: 'ACEITO', motivo: null })) });
     },
   });
-  await page.goto('/aluno/treino');
+  await page.goto('/aluno/mobilidade');
   const caixas = UIDS.map((uid) => page.getByTestId(`mobilidade-item-${uid}`).getByRole('checkbox'));
   await expect(caixas[0]!).toBeVisible();
   await vigiarOsVistos(page);

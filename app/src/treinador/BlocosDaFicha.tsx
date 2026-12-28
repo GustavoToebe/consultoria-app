@@ -3,8 +3,8 @@ import { StyleSheet, View } from 'react-native';
 
 import { abaixoDasColunas, colunaUnica, colunasDaAbaDados, colunasDoFormulario, formularioEmLinha, larguraMaximaDasColunas, ordemNumaColuna, pecaQueEstica, tetoDaColunaUnica, type ColunaDaAbaDados, type SecaoDosDados } from '../dominio/colunasDaFicha';
 import type { BlocoDaFicha } from '../dominio/fichaDoAluno';
-import { espaco, LARGURA_EDITOR_DE_CAMPOS, LARGURA_FAIXA_NORMAL } from '../tema/tokens';
-import { useFaixaDaTela } from '../ui/Tela';
+import { espaco, LARGURA_EDITOR_DE_CAMPOS } from '../tema/tokens';
+import { useFaixaMedidaDaTela } from '../ui/Tela';
 import { CartaoLesoes, useLesoes } from './CartaoLesoes';
 
 /**
@@ -45,14 +45,11 @@ export function BlocosDaFicha({ alunoId, blocos, largura, editando, bloco }: {
    */
   bloco: (b: BlocoDaFicha, colunas?: ColunaDaFicha[], esticar?: boolean) => ReactNode;
 }) {
-  const faixa = useFaixaDaTela();
+  const faixa = useFaixaMedidaDaTela();
   const tem = (b: BlocoDaFicha) => blocos.includes(b);
   const lesoes = useLesoes(tem('lesoes') ? alunoId : null);
-  // A faixa da `Tela` ainda `compacta` com a aba já medida larga é medida atrasada (o `onLayout` da `Tela` às vezes vem depois
-  // do do cabeçalho): espera, em vez de montar numa coluna e remontar em duas, buscando tudo de novo (o guarda do Início do
-  // aluno, `CorpoDoInicio`). Fora da `ultralarga` a área da `Tela` é a aba mais o recuo de `espaco(2)` de cada lado.
-  // shortcut: a conta deduz o atraso pelo recuo da `Tela`; trocar por um contexto da `Tela` que diga "ainda não medi" quando o recuo mudar.
-  const atrasada = faixa === 'compacta' && largura + 2 * espaco(2) >= LARGURA_FAIXA_NORMAL;
+  // Sem a medida da `Tela`, espera: montar numa coluna e remontar em duas buscaria tudo de novo.
+  if (!faixa) return null;
   const arranjo = colunasDaAbaDados(faixa, largura, VAO, blocos);
   const maximo = larguraMaximaDasColunas(arranjo, VAO, faixa);
   // Numa só (a esquerda vazia), na largura que a esquerda teria nas duas.
@@ -73,7 +70,6 @@ export function BlocosDaFicha({ alunoId, blocos, largura, editando, bloco }: {
         : <Fragment key={b}>{bloco(b, undefined, b === estica)}</Fragment>)),
     };
   });
-  if (atrasada) return null;
   return (
     // Em duas colunas (normal e larga) a aba ocupa a largura do conteúdo (D1, 25/11); em três, cada coluna para no editor de
     // campos; com a coluna única, ela e o Histórico (o formulário de edição tem a mesma largura da leitura, 25/11).

@@ -1,8 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { BookOpen, Ban, EyeOff, Pencil, Plus, Trash2 } from 'lucide-react-native';
+import { BookOpen, Pencil, Plus, Trash2 } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { QUEM_PODE_ADICIONAR } from '../../../ajuda/conteudo';
 import { ErroApi } from '../../../api/cliente';
 import { detalheDaFonte, excluirFonte } from '../../../api/rotas';
 import type { FonteDoAgente } from '../../../api/tipos';
@@ -19,22 +20,22 @@ import { MensagemErro, Vazio } from '../../../ui/Estados';
 import { textoDoErro } from '../../../ui/erros';
 import { Grade } from '../../../ui/Grade';
 import { depoisDeFecharAsFolhas } from '../../../ui/historicoDasFolhas';
-import { comIcones } from '../../../ui/ListaComIcones';
 import { PainelConfirmacao } from '../../../ui/PainelConfirmacao';
 import { Texto } from '../../../ui/Texto';
 import { useAreaDaTela } from '../../../ui/useAreaDaTela';
 import { useCarregar } from '../../../ui/useCarregar';
 import { FolhaDeAcoes } from '../../FolhaDeAcoes';
 import { focarNaConversa, useAgente } from '../agente';
+import { CartaoDaExplicacao, emDuas, emTres } from '../explicacao/CartaoDaExplicacao';
+import type { ExplicacaoDaArea } from '../explicacao/explicacoes';
 import { CartaoDaFonte } from './CartaoDaFonte';
 import { FolhaDaFonte, PainelDaFonte, type DadosDoDetalhe } from './DetalheDaFonte';
 import { FolhaAdicionarFontes } from './FolhaAdicionarFontes';
 import { FolhaDoTrecho, FolhaRenomear } from './FolhasDaFonte';
-import { useFontes } from './useFontes';
+import type { Fontes } from './useFontes';
 
 /** Largura útil da lista e do detalhe lado a lado (em 1280, com o menu de Configurações, sobram ~700). */
 const LARGURA_LADO_A_LADO = LARGURA_FORMULARIO;
-const O_QUE_ACONTECE = comIcones(['CPF, contato e nome de aluno são tirados antes de guardar', 'O que fala de hormônio ou ergogênico não é usado'], [EyeOff, Ban]);
 
 type Aberto = 'adicionar' | 'menu' | 'renomear' | 'excluir' | null;
 
@@ -42,13 +43,13 @@ type Aberto = 'adicionar' | 'menu' | 'renomear' | 'excluir' | null;
  * Configurações › Assistente de IA › Fontes (A1 de `docs/planos/over-do-treinador-24-12.md`): os materiais da consultoria que o
  * Over leu. PC: a lista e o detalhe lado a lado, sempre com uma fonte aberta; sem espaço, cartões e o detalhe numa folha.
  */
-export function AreaDasFontes() {
+export function AreaDasFontes({ fontes, blocos, noMeio }: Omit<ExplicacaoDaArea, 'contar'> & { fontes: Fontes }) {
   const { pode } = useSessao();
   const { avisar } = useAviso();
   const agente = useAgente();
   const altera = podeAlterarPreferencias(pode);
   const lado = useAreaDaTela().largura >= LARGURA_LADO_A_LADO;
-  const { carga, desligou, mudar, por, acrescentar, tirar } = useFontes();
+  const { carga, desligou, mudar, por, acrescentar, tirar } = fontes;
   const [busca, setBusca] = useState('');
   // `?fonte=`: a fonte que uma citação do chat manda abrir. Escolher ou fechar aqui a tira do endereço, para a mesma citação valer de novo.
   const { fonte: pedida } = useLocalSearchParams<{ fonte?: string }>();
@@ -131,11 +132,23 @@ export function AreaDasFontes() {
   if (carga.erro && !carga.dados) return comFolha(<MensagemErro texto={`Não foi possível carregar as fontes. ${textoDoErro(carga.erro)}`} erro={carga.erro} tentarDeNovo={carga.recarregar} />);
   if (!carga.dados) return comFolha(<Esqueleto texto="Carregando as fontes" cartoes={3} />);
   if (!todas.length) {
+    const [como, ...resto] = blocos.map((b) => <CartaoDaExplicacao key={b.titulo} bloco={b} />);
+    // A aba logo acima já diz "Fontes": o nome do cartão fica só para o leitor de tela.
+    const vazio = (
+      <View key="vazio" role="region" aria-label="Fontes" style={estilos.cresce}>
+        <Cartao style={estilos.cartaoVazio}>
+          <Vazio Icone={BookOpen} nivel={2} titulo="Nenhuma fonte ainda" texto={altera ? 'Envie o primeiro material e o Over já passa a consultar.' : QUEM_PODE_ADICIONAR}
+            acao={altera ? { rotulo: 'Adicionar fontes', tipo: 'acao', Icone: Plus, aoTocar: () => setAberto('adicionar') } : undefined} />
+        </Cartao>
+      </View>
+    );
     return comFolha(
-      <Cartao titulo="Fontes">
-        <Vazio Icone={BookOpen} nivel={3} titulo="Nenhuma fonte ainda" texto={altera ? 'Envie seus materiais para o Over ler: método, apostila, planilha ou anotações.' : 'Quem cuida da marca da consultoria pode adicionar.'}
-          itens={altera ? O_QUE_ACONTECE : undefined} acao={altera ? { rotulo: 'Adicionar fontes', tipo: 'acao', Icone: Plus, aoTocar: () => setAberto('adicionar') } : undefined} />
-      </Cartao>,
+      lado ? (
+        <View style={estilos.pilha}>
+          <Grade gap={espaco(2)} colunas={emDuas}>{vazio}{como}</Grade>
+          <Grade gap={espaco(2)} colunas={emTres} ultimaLinha="esticar">{resto}</Grade>
+        </View>
+      ) : <View style={estilos.pilha}>{vazio}{como}{noMeio}{resto}</View>,
     );
   }
 
@@ -208,5 +221,7 @@ export function AreaDasFontes() {
 const estilos = StyleSheet.create({
   pilha: { gap: espaco(2) },
   lado: { flexDirection: 'row', alignItems: 'stretch', gap: espaco(2) },
+  cresce: { flexGrow: 1 },
+  cartaoVazio: { flexGrow: 1, justifyContent: 'center' },
   colunaDaLista: { flexGrow: 2, flexShrink: 1, flexBasis: 0, minWidth: 0 },
 });

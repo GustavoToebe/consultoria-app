@@ -148,7 +148,7 @@ export function DetalheDoExercicio({ alunoId, exercicio, largura, inteiro, pasta
               <GraficoLinha
                 // Outra visão, posição ou período: o ponto ativo é guardado por índice e não pode sobrar.
                 key={`${daPosicao.valor}:${metrica}:${pontos.length}:${pontos[0].data}`}
-                pontos={pontos.map((p) => ({ rotulo: formatar(p.data), valor: p.valor, data: p.data }))}
+                pontos={pontos.map((p) => ({ rotulo: formatar(p.data), valor: p.valor, data: p.data, comNota: marcadores.has(p.data) }))}
                 unidade={metrica === 'REPS' ? '' : unidade}
                 escala={escalaRedonda(pontos.map((p) => p.valor))}
                 segmentos="retos" semArea semUltimo

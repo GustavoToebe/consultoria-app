@@ -3,6 +3,7 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 import type { AlunoDetalhe, FotoDaLinha } from '../src/api/tipos';
 import { ALUNO, json, MARCA, PERMISSOES_TREINADOR, type Resposta, type RespostasApi, sessao, simularApi, TREINADOR } from './api-falsa';
 import { sessaoDeAluno } from './aluno';
+import { pngDeTeste } from './fotoDeTeste';
 import { caixaParada } from './layoutEstavel';
 
 /**
@@ -150,6 +151,57 @@ for (const largura of [390, 1280, 1920]) {
 }
 
 for (const largura of [390, 1280]) {
+  for (const tema of ['claro', 'escuro'] as const) {
+    test(`Comparar › Sobrepor: as duas datas no mesmo lugar, com a transparência por toque e teclado, em ${largura}px, tema ${tema}`, async ({ page }) => {
+      // As duas fotos têm tamanhos diferentes: na tela ficam da mesma altura e no mesmo centro.
+      const { pedidos, errosDaPagina } = await abrirFicha(page, { largura, tema, foto: (pedido, route) =>
+        route.fulfill({ status: 200, contentType: 'image/png', body: pedido.caminho.endsWith('/f8') ? pngDeTeste(320, 400) : pngDeTeste() }) });
+      await page.getByRole('button', { name: 'Abrir foto: Frente, 01/03/2026' }).click();
+      await dialogo(page, 'Foto').getByRole('button', { name: 'Comparar' }).click();
+      const par = dialogo(page, 'Comparar fotos');
+      const antes = par.getByRole('img', { name: 'Frente, 01/01/2026', exact: true });
+      const depois = par.getByRole('img', { name: 'Frente, 04/03/2026', exact: true });
+      await expect(antes).toBeVisible();
+      await expect(depois).toBeVisible();
+      const slider = par.getByRole('slider', { name: 'Transparência entre as fotos' });
+      await expect(slider).toHaveCount(0);
+
+      const baixadas = pedidos.length;
+      await par.getByRole('radio', { name: 'Sobrepor' }).click();
+      await expect(par.getByRole('group', { name: 'Fotos sobrepostas' })).toBeVisible();
+      await expect(slider).toHaveAttribute('aria-valuetext', '50% da foto de 04/03/2026');
+      const [a, b] = [await caixaParada(antes), await caixaParada(depois)];
+      expect(Math.abs(a!.height - b!.height)).toBeLessThan(2);
+      expect(Math.abs(a!.x + a!.width / 2 - (b!.x + b!.width / 2))).toBeLessThan(2);
+      expect(Math.abs(a!.y - b!.y)).toBeLessThan(2);
+      const opacidade = () => depois.evaluate((e) => { let o = 1; for (let n: Element | null = e; n; n = n.parentElement) o *= Number(getComputedStyle(n).opacity); return o; });
+      await expect.poll(opacidade).toBeCloseTo(0.5, 2);
+      await capturar(page, `visualizador-sobrepor-${largura}-${tema}`);
+
+      // Teclado: setas de 5%, Home e End.
+      await slider.focus();
+      await page.keyboard.press('ArrowRight');
+      await expect(slider).toHaveAttribute('aria-valuenow', '55');
+      await page.keyboard.press('Home');
+      await expect.poll(opacidade).toBe(0);
+      // Sem arrastar: as datas nas pontas mostram só aquela foto, e tocar na faixa leva ao ponto.
+      await par.getByRole('button', { name: 'Ver só a foto de 04/03/2026' }).click();
+      await expect.poll(opacidade).toBe(1);
+      const faixa = (await caixaParada(slider))!;
+      await page.mouse.click(faixa.x + faixa.width * 0.25, faixa.y + faixa.height / 2);
+      await expect.poll(async () => Number(await slider.getAttribute('aria-valuenow'))).toBeLessThan(35);
+
+      // Trocar de modo não baixa as fotos de novo, e a diferença continua à vista.
+      await par.getByRole('radio', { name: 'Lado a lado' }).click();
+      await expect(slider).toHaveCount(0);
+      await expect(par.getByText('62 dias · peso −2,4 kg')).toBeVisible();
+      expect(pedidos.length).toBe(baixadas);
+      await page.keyboard.press('Escape');
+      await expect(dialogo(page, 'Foto')).toBeVisible();
+      expect(errosDaPagina).toEqual([]);
+    });
+  }
+
   test(`foto que não carrega oferece tentar de novo em ${largura}px`, async ({ page }) => {
     let falhar = false;
     await abrirFicha(page, {

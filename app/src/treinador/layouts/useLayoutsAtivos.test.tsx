@@ -3,6 +3,7 @@ import type { ReactTestRenderer } from 'react-test-renderer';
 
 import type { LayoutDeEnvio } from '../../api/layouts';
 import type { TipoLayout } from '../../dominio/tagsDeLayout';
+import { esquecerDaSessao, limparCacheDaSessao } from '../../ui/cacheDaSessao';
 import { useLayoutsAtivos } from './useLayoutsAtivos';
 
 const mockListar = jest.fn<Promise<LayoutDeEnvio[]>, [string, string?]>();
@@ -30,6 +31,26 @@ const estado = (): { ids: string[]; padrao: string | null; carregando: boolean }
 describe('useLayoutsAtivos', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    limparCacheDaSessao();
+  });
+
+  it('não busca de novo o que está no cache e volta a buscar quando o layout é esquecido', async () => {
+    mockListar.mockResolvedValueOnce([layout('a', 'ANIVERSARIO', true)]);
+    await Renderer.act(async () => {
+      r = Renderer.create(<Sonda tipo="ANIVERSARIO" />);
+    });
+    await Renderer.act(async () => {
+      r = Renderer.create(<Sonda tipo="ANIVERSARIO" />);
+    });
+    expect(estado()).toEqual({ ids: ['a'], padrao: 'a', carregando: false });
+    expect(mockListar).toHaveBeenCalledTimes(1);
+
+    esquecerDaSessao('layouts-ativos:');
+    mockListar.mockResolvedValueOnce([layout('b', 'ANIVERSARIO', true)]);
+    await Renderer.act(async () => {
+      r = Renderer.create(<Sonda tipo="ANIVERSARIO" />);
+    });
+    expect(estado().padrao).toBe('b');
   });
 
   it('diz que está carregando até a lista chegar e então devolve o padrão', async () => {

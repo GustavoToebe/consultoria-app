@@ -12,6 +12,7 @@ import br.com.treinos.api.web.Fuso;
 import br.com.treinos.api.web.NaoEncontradoException;
 import br.com.treinos.api.web.ValidacaoException;
 import br.com.plataforma.comum.web.ApiError;
+import jakarta.persistence.EntityManager;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -51,9 +52,12 @@ public class AtualizacoesDaPasta {
     private final AlunoRepository alunos;
     private final QuestionarioService questionarios;
     private final Auditoria auditoria;
+    private final EntityManager entityManager;
 
     public AtualizacoesDaPasta(AtualizacaoItemRepository itens, AtualizacaoRepository atualizacoes, PastaRepository pastas,
-                               AlunoRepository alunos, QuestionarioService questionarios, Auditoria auditoria) {
+                               AlunoRepository alunos, QuestionarioService questionarios, Auditoria auditoria,
+                               EntityManager entityManager) {
+        this.entityManager = entityManager;
         this.itens = itens;
         this.atualizacoes = atualizacoes;
         this.pastas = pastas;
@@ -73,6 +77,22 @@ public class AtualizacoesDaPasta {
         }
         itens.flush();
         sincronizar(pasta);
+    }
+
+    /**
+     * Várias pastas <b>novas e sem período</b> de uma vez (planilha completa): a lista padrão lida uma vez e os itens
+     * persistidos sem flush, para saírem no lote de quem chama ({@code persist}: o id é do Java e o {@code save} faria um
+     * SELECT por item). Sem {@link #sincronizar}: sem fim não há ocorrência. Pasta com período usa o de uma só.
+     */
+    @Transactional
+    public void receberPadrao(List<PastaPlano> novas) {
+        List<AtualizacaoItem> padrao = itens.padrao();
+        Instant agora = Instant.now();
+        for (PastaPlano pasta : novas) {
+            for (AtualizacaoItem p : padrao) {
+                entityManager.persist(new AtualizacaoItem(pasta.getId(), p.getTipo(), p.getSemanas(), null, p.getQuestionarioId(), agora));
+            }
+        }
     }
 
     /** Réplica e "copiar para aluno": a pasta nova leva os itens vivos da origem (D13), valendo a partir de agora. */

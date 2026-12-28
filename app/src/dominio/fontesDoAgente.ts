@@ -28,16 +28,21 @@ export const TIPOS_DA_FONTE: Readonly<Record<TipoDaFonte, string>> = {
   PDF: 'PDF', DOCX: 'Word', PLANILHA: 'Planilha', TEXTO: 'Texto colado', IMAGEM: 'Imagem', PDF_ESCANEADO: 'PDF escaneado',
 };
 
-export type UsoDaFonte = keyof UsosDaFonte;
-export const USOS_DA_FONTE: readonly { valor: UsoDaFonte; rotulo: string }[] = [
-  { valor: 'usarEmTreinos', rotulo: 'Treinos' }, { valor: 'usarEmDietas', rotulo: 'Dietas' }, { valor: 'usarEmPosts', rotulo: 'Posts' },
-];
+/** Sem `usarEmPosts`: a API guarda o campo, mas o criador de posts ainda não consulta fontes (28/12). */
+export type UsoDaFonte = Exclude<keyof UsosDaFonte, 'usarEmPosts'>;
+type Usos = Pick<UsosDaFonte, UsoDaFonte>;
+export const USOS_DA_FONTE: readonly { valor: UsoDaFonte; rotulo: string }[] = [{ valor: 'usarEmTreinos', rotulo: 'Treinos' }, { valor: 'usarEmDietas', rotulo: 'Dietas' }];
 export const TODOS_OS_USOS: readonly UsoDaFonte[] = USOS_DA_FONTE.map((u) => u.valor);
-export const usosMarcados = (f: UsosDaFonte): UsoDaFonte[] => TODOS_OS_USOS.filter((u) => f[u]);
-export const camposDosUsos = (marcados: readonly UsoDaFonte[]): UsosDaFonte =>
-  ({ usarEmTreinos: marcados.includes('usarEmTreinos'), usarEmDietas: marcados.includes('usarEmDietas'), usarEmPosts: marcados.includes('usarEmPosts') });
+export const usosMarcados = (f: Usos): UsoDaFonte[] => TODOS_OS_USOS.filter((u) => f[u]);
+export const camposDosUsos = (marcados: readonly UsoDaFonte[]): Usos =>
+  ({ usarEmTreinos: marcados.includes('usarEmTreinos'), usarEmDietas: marcados.includes('usarEmDietas') });
+/** No envio o Posts vai desmarcado por extenso: sem o campo, a API o marca. */
+export const usosDoEnvio = (marcados: readonly UsoDaFonte[]): UsosDaFonte => ({ ...camposDosUsos(marcados), usarEmPosts: false });
 /** "Treinos e Dietas"; nulo sem nenhum. */
-export const textoDosUsos = (f: UsosDaFonte): string | null => juntar(USOS_DA_FONTE.filter((u) => f[u.valor]).map((u) => u.rotulo)) || null;
+export const textoDosUsos = (f: Usos): string | null => juntar(USOS_DA_FONTE.filter((u) => f[u.valor]).map((u) => u.rotulo)) || null;
+
+/** Fonte sem Treinos nem Dietas (as antigas só de Posts chegam assim): o Over não a consulta. */
+export const ESCOLHA_ONDE_USAR = 'Escolha onde usar';
 
 /** O servidor ainda trabalha nela (a leitura ou só o resumo): a tela relê sozinha. */
 export const emAndamento = (f: Pick<FonteDoAgente, 'situacao' | 'resumoPendente'>): boolean => f.situacao === 'LENDO' || f.resumoPendente;
@@ -49,6 +54,9 @@ export const SITUACAO_DA_FONTE = {
 /** "PDF · 12 páginas · 24/12/2026". */
 export const linhaDaFonte = (f: Pick<FonteDoAgente, 'tipo' | 'paginas' | 'enviadaEm'>): string =>
   [TIPOS_DA_FONTE[f.tipo], f.paginas ? plural(f.paginas, 'página', 'páginas') : null, dataParaTela(dataEmBrasilia(f.enviadaEm))].filter(Boolean).join(' · ');
+
+/** A situação da aba no cartão do topo: "3 fontes". */
+export const quantasFontes = (n: number): string => (n ? plural(n, 'fonte', 'fontes') : 'Nenhuma fonte');
 
 /** "3 de 100 fontes · 41.200 de 3.000.000 caracteres". */
 export const usoDoEspaco = (fontes: readonly Pick<FonteDoAgente, 'caracteres'>[]): string =>

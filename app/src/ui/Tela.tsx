@@ -1,10 +1,10 @@
-import { createContext, useContext, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import { createContext, useContext, useState, type ReactNode } from 'react';
+import { KeyboardAvoidingView, Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
 import { larguraMaximaDoConteudo, respiroLateralDaTela } from '../dominio/larguraDoConteudo';
 import { useTema } from '../tema/TemaProvider';
-import { espaco, LARGURA_MAXIMA, type FaixaDeLargura } from '../tema/tokens';
+import { espaco, faixaDeLargura, LARGURA_MAXIMA, type FaixaDeLargura } from '../tema/tokens';
 import { useFundoDaArea } from './fundoDaArea';
 import { RolagemComTopo } from './RolagemComTopo';
 import { useNoPainelDoTreinador } from './painelDoTreinador';
@@ -36,6 +36,12 @@ interface Props {
 export const useFaixaDaTela = (): FaixaDeLargura => useContext(AreaDaTelaContexto).faixa;
 
 /**
+ * A faixa da última medida real (0 não conta), ou `null` enquanto a `Tela` não mediu: para quem não pode montar um arranjo e trocar por outro um instante
+ * depois (remontaria blocos que leem a API). O `onLayout` da `Tela` pode chegar depois do de um filho.
+ */
+export const useFaixaMedidaDaTela = (): FaixaDeLargura | null => useContext(AreaDaTelaContexto).faixaMedida;
+
+/**
  * De que lado fica a sobra quando um bloco por dentro da `Tela` tem teto próprio menor que a área: no centro (padrão) ou à
  * direita, com o bloco colado à esquerda. Configurações (06/12) passa `flex-start` com a lista ao lado: o item começa junto
  * da lista, sem faixa vazia entre os dois. Lê quem centraliza um bloco próprio (`TelaDaConsultoria`, assistente da planilha,
@@ -55,6 +61,14 @@ export function Tela({ children, rolar = true, largura = LARGURA_MAXIMA, bordas 
   const { preferencias } = useTema();
   const { faixa, aoMedir } = useFaixaDeLargura();
   const util = useFaixaDeLargura();
+  // A última medida real: a tela escondida que meça 0 não volta a "não medi" (desmontaria o que está aberto) nem passa a
+  // informar `compacta`, que ao voltar montaria o arranjo errado antes de a `Tela` medir de novo.
+  const [faixaMedida, setFaixaMedida] = useState<FaixaDeLargura | null>(null);
+  const aoMedirArea = (evento: LayoutChangeEvent) => {
+    aoMedir(evento);
+    const { width } = evento.nativeEvent.layout;
+    if (width > 0) setFaixaMedida(faixaDeLargura(width));
+  };
   const larguraUtil = larguraMaximaDoConteudo(largura, preferencias.larguraConteudo, useNoPainelDoTreinador());
   const lateral = respiroLateralDaTela(faixa, folga);
   const preenchimento =
@@ -63,11 +77,11 @@ export function Tela({ children, rolar = true, largura = LARGURA_MAXIMA, bordas 
       : { ...(folga !== undefined ? { padding: folga } : null), ...(lateral !== undefined ? { paddingHorizontal: lateral } : null) };
   const conteudo = (
     <View onLayout={util.aoMedir} style={[estilos.conteudo, larguraUtil === undefined ? null : { maxWidth: larguraUtil }, !rolar && { flex: 1, minHeight: 0 }]}>
-      <AreaDaTelaContexto.Provider value={{ faixa, largura: util.largura }}>{children}</AreaDaTelaContexto.Provider>
+      <AreaDaTelaContexto.Provider value={{ faixa, largura: util.largura, faixaMedida }}>{children}</AreaDaTelaContexto.Provider>
     </View>
   );
   return (
-    <SafeAreaView edges={bordas} onLayout={aoMedir} style={[estilos.raiz, { backgroundColor: fundo }]}>
+    <SafeAreaView edges={bordas} onLayout={aoMedirArea} style={[estilos.raiz, { backgroundColor: fundo }]}>
       {decoracao}
       {/* Edge-to-edge (Android 15+) ignora o `adjustResize`: sem `padding` aqui o teclado cobria o campo. Se a janela já
           encolher sozinha o KAV não soma nada (mede a sobreposição com o teclado). */}

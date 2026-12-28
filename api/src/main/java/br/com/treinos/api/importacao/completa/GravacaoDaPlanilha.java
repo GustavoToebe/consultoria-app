@@ -251,6 +251,8 @@ public class GravacaoDaPlanilha {
             // Rede de segurança: a montagem já reservou as vagas sob a mesma trava da consultoria. Não captura: a 409
             // LIMITE_DO_PLANO ou LIMITE_DO_TREINADOR desfaz a confirmação inteira.
             long ativos = m.alunosNovos().stream().filter(AlunoNovo::ativo).count();
+            // Uma vez só (no suporte é uma consulta); o mesmo para a vaga e para todo aluno novo.
+            UUID responsavel = usuarios.responsavelDosNovos(TenantContext.get(), eu);
             if (ativos > 0) {
                 Long vagas = plano.vagasDeAluno();
                 if (vagas != null && ativos > vagas) {
@@ -258,14 +260,14 @@ public class GravacaoDaPlanilha {
                             "Seu plano não tem vaga para todos os alunos ativos desta planilha.");
                 }
                 // O importador é o responsável de todo aluno novo.
-                limiteDoTreinador.exigirVaga(usuarios.responsavelDosNovos(TenantContext.get(), eu), ativos, null);
+                limiteDoTreinador.exigirVaga(responsavel, ativos, null);
             }
 
             Map<Dono, UUID> novos = new HashMap<>();
             for (AlunoNovo a : m.alunosNovos()) {
                 Aluno aluno = new Aluno(a.nome(), a.email(), a.objetivo(), a.observacoes(), null);
                 aluno.alterarSituacao(a.ativo(), Instant.now());
-                aluno.alterarResponsavel(usuarios.responsavelDosNovos(TenantContext.get(), eu));
+                aluno.alterarResponsavel(responsavel);
                 aluno.guardarTelefoneSemAcesso(a.telefone()); // sem acesso: o telefone fica no cadastro (V048)
                 aluno.marcarImportacao(id);
                 alunos.save(aluno);
@@ -277,6 +279,7 @@ public class GravacaoDaPlanilha {
                 peso.marcarImportacao(id);
                 pesos.save(peso);
             }
+            List<PastaPlano> pastasNovas = new ArrayList<>();
             List<PlanoTreino> treinosNovos = new ArrayList<>();
             List<PlanoDieta> dietasNovas = new ArrayList<>();
             for (PlanosDoAluno p : m.planos()) {
@@ -284,8 +287,7 @@ public class GravacaoDaPlanilha {
                 PastaPlano pasta = new PastaPlano(alunoId, MontagemDaImportacao.TITULO_PASTA, null, null);
                 pasta.marcarImportacao(id);
                 pastas.save(pasta);
-                // A lista padrão da consultoria; sem período, ainda sem ocorrências (nascem quando o treinador der o período).
-                atualizacoes.receberPadrao(pasta);
+                pastasNovas.add(pasta);
                 if (p.treino() != null) {
                     PlanoTreino t = new PlanoTreino(alunoId, titulo("Treino de ", p.nome()), null, null,
                             json.writeValueAsString(p.treino()));
@@ -301,6 +303,9 @@ public class GravacaoDaPlanilha {
                     dietasNovas.add(d);
                 }
             }
+            // A lista padrão da consultoria, depois de todas as pastas (sem intercalar); sem período, ainda sem ocorrências
+            // (nascem quando o treinador der o período).
+            atualizacoes.receberPadrao(pastasNovas);
             treinos.saveAll(treinosNovos);
             dietas.saveAll(dietasNovas);
             descarregar();

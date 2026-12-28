@@ -5,10 +5,10 @@ import Animated, { FadeIn, ReduceMotion, useAnimatedStyle } from 'react-native-r
 import { BOTOES_EM, temposDaPatente, type FaceDaPatente } from '../../../dominio/comemoracaoDaPatente';
 import { entrando, parte } from '../../../dominio/desenhoDaPatente';
 import { nomeDaPatente } from '../../../dominio/gamificacao';
-import { semPapelNoModal } from '../../../fotos/VisualizadorDeFotos';
 import { PalcoEscuro, useTema } from '../../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, LUZ_DA_PATENTE } from '../../../tema/tokens';
 import { useMargemDaJanela } from '../../../ui/FaixaDeAtualizacao';
+import { semPapelNoModal } from '../../../ui/Folha';
 import { useFolhaNoHistorico } from '../../../ui/historicoDasFolhas';
 import { Texto } from '../../../ui/Texto';
 import { useMovimentoReduzido } from '../../../ui/useMovimentoReduzido';

@@ -32,7 +32,7 @@ Evidência (15/12, branch `front/planos-comerciais-redesenho`, antes do PR): typ
 - "N ativos", "Desarquivar" e "Duplicar" (D7).
 
 ## O que ficou para trás
-- "N ativos" por plano, "Desarquivar" e "Duplicar": pedem API (D7). Também em Pendências soltas do README.
+- "N ativos" entrou em 28/12 (coluna "Alunos ativos"; o equivalente mensal desceu para baixo do valor) e "Desarquivar" também; "Duplicar" ainda pede API (D7). Também em Pendências soltas do README.
 - **Precisa do ok do Gustavo:** o guarda "sem faixa vazia" passa com o modal aberto só por uma `faixaAceita` nova (a coluna da prévia vai até o fim, mas por dentro tem só o cartão do plano, do tamanho do real, que gruda no topo; o guarda conta o vazio dentro de caixa alta). Sem a exceção, o modal reprova em 1920, 2560 e 3440. Alternativa se ele não aceitar: encher a coluna com conteúdo (por exemplo um resumo do plano) ou empilhar a prévia.
 - Periodicidade virou lista suspensa (D9), para caber na linha do Valor.
 - Não conferido: modal só de leitura de quem não tem `FINANCEIRO_ALTERAR` (o do plano arquivado tem e2e); celular nativo (a prévia usa `inert` só na web; no nativo vale o `pointerEvents="none"`) e leitor de tela real.

@@ -54,7 +54,7 @@ import {
   RAIO_CONTROLE,
 } from "../tema/tokens";
 import { Botao } from "../ui/Botao";
-import { escDeOutraCamada } from "../ui/Folha";
+import { escDeOutraCamada, semPapelNoModal } from "../ui/Folha";
 import {
   cancelarConfirmacaoDoTopo,
   useFolhaNoHistorico,
@@ -616,32 +616,6 @@ function PainelDeBaixo({ foto }: { foto: FotoDaLinha }) {
       ) : null}
     </View>
   );
-}
-
-/**
- * Na web o `Modal` do react-native-web põe `role=dialog` sem nome na camada de tela cheia em volta: o leitor de tela
- * anunciaria dois diálogos. O papel sai dela (e volta a sair se ela o repuser), como na `Folha`.
- */
-// shortcut: cópia do `semPapelNoModal` de `ui/Folha.tsx`; exportar o de lá e usar aqui quando a `Folha` puder ser mexida.
-export function semPapelNoModal(modal: Modal | null) {
-  if (
-    Platform.OS !== "web" ||
-    typeof MutationObserver === "undefined" ||
-    !modal
-  )
-    return;
-  const no = modal as unknown as HTMLElement;
-  const limpar = () => {
-    if (no.hasAttribute("role")) no.removeAttribute("role");
-    if (no.hasAttribute("aria-modal")) no.removeAttribute("aria-modal");
-  };
-  limpar();
-  const observador = new MutationObserver(limpar);
-  observador.observe(no, {
-    attributes: true,
-    attributeFilter: ["role", "aria-modal"],
-  });
-  return () => observador.disconnect();
 }
 
 /** Web: o foco entra no "Fechar" ao abrir (as setas do teclado já trocam de foto) e volta a quem abriu ao sair. */

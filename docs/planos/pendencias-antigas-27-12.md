@@ -40,6 +40,7 @@ Ficou, com o motivo:
 - Pede decisão ou contrato de cadastro (revisão separada): #349(5) e (7); #98 (tom novo no `ui/Selo`).
 - Grande ou arriscado: #3, #11, #38, #39, #51, #95, #99, #124, #128, #132, #138; "N ativos" do #1 (a tabela de 15/12 não
   tem folga para a coluna); #295 (os indicadores de etapas diferem entre si).
+  **28/12 (branch `melhorias-telas-28-12`):** #38, #39, #95, #295 e o "N ativos" do #1 feitos.
 - Não reproduzido ou só dá para acertar olhando a tela: #29, #43, S8 (arquivo do Bloco 10), `PrincipalComApoio` do S11,
   #46(3), ícone de ajuda com texto Extra, aviso de privacidade cortado em 1280x720 (S10).
 - Depende do dono, de outro repositório, da VPS ou de um gatilho: #218, #225, #239, #241, #261, #282, #292, #325.

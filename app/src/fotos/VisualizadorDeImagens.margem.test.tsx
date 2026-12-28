@@ -16,7 +16,8 @@ jest.mock('../ui/Texto', () => ({ Texto: ({ children }: { children?: ReactNode }
 jest.mock('../ui/IconeBotao', () => ({ IconeBotao: () => null }));
 jest.mock('../ui/historicoDasFolhas', () => ({ useFolhaNoHistorico: () => undefined }));
 jest.mock('./FotoNoPalco', () => ({ FotoNoPalco: () => null }));
-jest.mock('./VisualizadorDeFotos', () => ({ semPapelNoModal: () => undefined, SetaDoPalco: () => null, useFocoDoDialogo: () => undefined }));
+jest.mock('./VisualizadorDeFotos', () => ({ SetaDoPalco: () => null, useFocoDoDialogo: () => undefined }));
+jest.mock('../ui/Folha', () => ({ semPapelNoModal: () => undefined }));
 jest.mock('react-native-gesture-handler', () => {
   const { View } = require('react-native');
   const pan = new Proxy({}, { get: () => () => pan });

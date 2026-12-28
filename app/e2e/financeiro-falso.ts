@@ -681,6 +681,7 @@ export function rotasDoFinanceiro(estado: EstadoFinanceiro): RespostasApi {
   return {
     'GET /financeiro/planos': (p, route) =>
       json(route, estado.planos.filter((x) => p.busca.get('arquivados') === 'true' || !x.arquivado)),
+    'GET /financeiro/planos/alunos-ativos': { corpo: [] },
     'POST /financeiro/planos': (p, route) => {
       const c = p.corpo as PlanoDoCorpo;
       if (minimoForaDoMensal(c)) return minimoSoNoMensal(route);

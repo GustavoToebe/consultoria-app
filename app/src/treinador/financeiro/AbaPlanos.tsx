@@ -4,7 +4,7 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { PlanoResponse } from '../../api/financeiroTipos';
-import { arquivarPlanoComercial, desarquivarPlanoComercial, listarPlanosComerciais } from '../../api/rotas';
+import { arquivarPlanoComercial, desarquivarPlanoComercial, listarAlunosAtivosPorPlano, listarPlanosComerciais } from '../../api/rotas';
 import { TEXTO_DO_PLANO_KIWIFY } from '../../dominio/kiwify';
 import {
   chipsDoQueInclui, fraseCorrida, ordenarPlanos, SOBRE_OS_PLANOS, textoDoEquivalenteMensal, textoDoMinimoNaLista, textoDoValorDoPlano,
@@ -44,12 +44,12 @@ const LARGURA_DA_TABELA = 680;
 /**
  * Planos comerciais da consultoria (o que o aluno contrata do treinador; não confundir com a assinatura da consultoria
  * em Assinatura e faturas). Redesenho de 15/12 (`docs/planos/planos-comerciais-redesenho-15-12.md`): uma tabela, um plano por
- * linha (Plano, Valor, Equivalente mensal, Tempo mínimo, Inscrição, Link de pagamento e o ⋯), na ordem de `ordenarPlanos`;
- * a linha abre o modal. Criar, editar e arquivar exigem `FINANCEIRO_ALTERAR`; arquivar não apaga as contratações.
+ * linha (Plano, Valor com o equivalente mensal embaixo, Alunos ativos, Tempo mínimo, Inscrição, Link de pagamento e o ⋯),
+ * na ordem de `ordenarPlanos`; a linha abre o modal. Sem `ALUNO_LER` a contagem de alunos não é pedida nem aparece. Criar, editar e arquivar exigem `FINANCEIRO_ALTERAR`; arquivar não apaga as contratações.
  * Com `titulo` (Configurações), o cabeçalho da tela é daqui (título, ⓘ e as ações); sem ele (aba do Financeiro), uma barra.
  */
 export function AbaPlanos({ podeAlterar, titulo }: { podeAlterar: boolean; titulo?: string }) {
-  const { kiwifyHabilitada } = useSessao();
+  const { kiwifyHabilitada, pode } = useSessao();
   const { avisar } = useAviso();
   const { cores } = useTema();
   const [arquivados, setArquivados] = useState(false);
@@ -58,7 +58,14 @@ export function AbaPlanos({ podeAlterar, titulo }: { podeAlterar: boolean; titul
   const [arquivando, setArquivando] = useState(false);
   const [erroAoArquivar, setErroAoArquivar] = useState<unknown>(null);
   const lista = useCarregar(`planos-comerciais|${arquivados}`, () => listarPlanosComerciais(arquivados));
-  const { recarregar } = lista;
+  // Pedido à parte: se a contagem falha, os planos continuam na tela e ela fica "—".
+  const podeVerAlunos = pode('ALUNO_LER');
+  const ativos = useCarregar(podeVerAlunos ? 'planos-comerciais|alunos-ativos' : null, listarAlunosAtivosPorPlano);
+  const { recarregar: recarregarLista } = lista;
+  const { recarregar: recarregarAtivos } = ativos;
+  const recarregar = useCallback(() => { recarregarLista(); recarregarAtivos(); }, [recarregarLista, recarregarAtivos]);
+  /** Plano fora da resposta não tem ninguém ativo; `null` = não se sabe (carregando ou falhou). */
+  const ativosDo = (p: PlanoResponse) => (ativos.dados && !ativos.erro ? ativos.dados.find((a) => a.planoId === p.id)?.alunosAtivos ?? 0 : null);
   useFocusEffect(useCallback(() => { recarregar(); }, [recarregar]));
   const dados = lista.dados ? ordenarPlanos(lista.dados) : null;
 
@@ -111,9 +118,9 @@ export function AbaPlanos({ podeAlterar, titulo }: { podeAlterar: boolean; titul
 
   const colunas: ColunaDaTabela<PlanoResponse>[] = [
     { chave: 'plano', titulo: 'Plano', flex: 1.6, minimo: 140, principal: true, render: (p) => <CelulaDoPlano plano={p} /> },
-    { chave: 'valor', titulo: 'Valor', flex: 1.4, minimo: 120, render: (p) => <Numero apagado={p.arquivado}>{semQuebrarValor(textoDoValorDoPlano(p.valorCentavos, p.periodicidade))}</Numero> },
-    { chave: 'equivalente', titulo: 'Equivalente mensal', flex: 1.3, minimo: 100, render: (p) => <Numero apagado={p.arquivado}>{semQuebrarValor(textoDoEquivalenteMensal(p.valorCentavos, p.periodicidade))}</Numero> },
-    { chave: 'minimo', titulo: 'Tempo mínimo', flex: 1, minimo: 80, render: (p) => <Texto cor={p.arquivado ? cores.textoSuave : undefined}>{semQuebra(textoDoMinimoNaLista(p))}</Texto> },
+    { chave: 'valor', titulo: 'Valor', flex: 1.5, minimo: 130, render: (p) => <CelulaDoValor plano={p} /> },
+    ...(podeVerAlunos ? [{ chave: 'ativos', titulo: 'Alunos ativos', flex: 0.7, minimo: 64, render: (p: PlanoResponse) => <Numero apagado={p.arquivado || !ativosDo(p)}>{String(ativosDo(p) ?? '—')}</Numero> }] : []),
+    { chave: 'minimo', titulo: 'Tempo mínimo', flex: 1.1, minimo: 92, render: (p) => <Texto cor={p.arquivado ? cores.textoSuave : undefined}>{semQuebra(textoDoMinimoNaLista(p))}</Texto> },
     { chave: 'inscricao', titulo: 'Inscrição', flex: 1, minimo: 100, render: (p) => <SeloDaInscricao plano={p} /> },
     { chave: 'link', titulo: 'Link de pagamento', flex: 1.1, minimo: 90, render: (p) => <SelosDoPagamento plano={p} kiwify={kiwifyHabilitada} /> },
   ];
@@ -136,7 +143,7 @@ export function AbaPlanos({ podeAlterar, titulo }: { podeAlterar: boolean; titul
         <ListaOuTabela rotulo="Planos comerciais" linhas={dados} chave={(p) => p.id} colunas={colunas} larguraMinima={LARGURA_DA_TABELA}
           item={(p) => ({
             titulo: p.nome,
-            detalhe: [textoDoValorDoPlano(p.valorCentavos, p.periodicidade), textoDoEquivalenteMensal(p.valorCentavos, p.periodicidade), textoDoMinimoNaLista(p),
+            detalhe: [textoDoValorDoPlano(p.valorCentavos, p.periodicidade), semQuebra(textoDoEquivalenteMensal(p.valorCentavos, p.periodicidade)), textoDosAtivos(ativosDo(p)), textoDoMinimoNaLista(p),
               textoDoQueInclui(p), p.linkDePagamento ? 'Com link' : null, kiwifyHabilitada && p.kiwifyAssinatura ? TEXTO_DO_PLANO_KIWIFY : null]
               .filter((t): t is string => !!t && t !== '—').join(' · '),
             selo: p.arquivado ? { texto: 'Arquivado', tipo: 'neutro' } : seloDoPlanoNaInscricao(p),
@@ -186,6 +193,19 @@ const semQuebra = (t: string) => t.replace(/ /g, '\u00A0');
 /** No valor, o dinheiro ("R$ 225,00", "≈ R$ 18,75") fica inteiro; a linha pode quebrar antes do período ("/ ano", "/mês"). */
 const semQuebrarValor = (t: string) => t.replace(/^(≈ )?R\$\s/, (m) => m.replace(/ /g, '\u00A0')).replace(/\/mês$/, '\u200B/mês');
 
+/** O que se cobra e, embaixo, quanto dá por mês (só quando a periodicidade não é mensal). */
+function CelulaDoValor({ plano: p }: { plano: PlanoResponse }) {
+  const equivalente = textoDoEquivalenteMensal(p.valorCentavos, p.periodicidade);
+  return (
+    <View>
+      <Numero apagado={p.arquivado}>{semQuebrarValor(textoDoValorDoPlano(p.valorCentavos, p.periodicidade))}</Numero>
+      {equivalente !== '—' ? <Texto variante="suave" style={estilos.tabular}>{semQuebrarValor(equivalente)}</Texto> : null}
+    </View>
+  );
+}
+
+const textoDosAtivos = (n: number | null) => (n === null ? null : semQuebra(n === 0 ? 'Nenhum aluno ativo' : n === 1 ? '1 aluno ativo' : `${n} alunos ativos`));
+
 /** Valor em reais: a fonte do app com algarismos tabulares (nunca a mono). */
 function Numero({ apagado, children }: { apagado: boolean; children: string }) {
   const { cores } = useTema();
@@ -205,7 +225,7 @@ function SelosDoPagamento({ plano: p, kiwify }: { plano: PlanoResponse; kiwify: 
   return selos.length ? <View style={estilos.selos}>{selos}</View> : <Texto variante="suave">—</Texto>;
 }
 
-/** O ⋯ da linha: Editar e Arquivar (o plano arquivado só abre, pela linha: não há como desarquivar). */
+/** O ⋯ da linha: Editar e Arquivar; no arquivado, Desarquivar. */
 function MenuDoPlano({ plano, aoEditar, aoArquivar, aoDesarquivar }: { plano: PlanoResponse; aoEditar: () => void; aoArquivar: () => void; aoDesarquivar: () => void }) {
   const [aberto, setAberto] = useState(false);
   return (

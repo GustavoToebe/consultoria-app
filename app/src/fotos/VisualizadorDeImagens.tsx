@@ -27,12 +27,12 @@ import {
   LINHA_DA_FAIXA,
 } from "../tema/tokens";
 import { useMargemDaJanela } from "../ui/FaixaDeAtualizacao";
+import { semPapelNoModal } from "../ui/Folha";
 import { useFolhaNoHistorico } from "../ui/historicoDasFolhas";
 import { IconeBotao } from "../ui/IconeBotao";
 import { Texto } from "../ui/Texto";
 import { FotoNoPalco } from "./FotoNoPalco";
 import {
-  semPapelNoModal,
   SetaDoPalco,
   useFocoDoDialogo,
 } from "./VisualizadorDeFotos";

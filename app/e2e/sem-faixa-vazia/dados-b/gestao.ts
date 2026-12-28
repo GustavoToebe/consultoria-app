@@ -118,13 +118,13 @@ export const ROTAS_CONTRATOS: RespostasApi = {
   },
   // A tela abre na aba "Contratos enviados" (08/12): é ela que a medida vê.
   'GET /contratos': {
-    corpo: Array.from({ length: 10 }, (_, i): ContratoDaConsultoriaResumo => ({
+    corpo: { total: 10, porSituacao: { PENDENTE: 4, ASSINADO: 3, CANCELADO: 3 }, itens: Array.from({ length: 10 }, (_, i): ContratoDaConsultoriaResumo => ({
       id: `k0000000-0000-4000-8000-0000000c${dois(i + 1)}00`, alunoId: `a0000000-0000-4000-8000-0000000c${dois(i + 1)}00`,
       alunoNome: `Aluno fictício ${dois(i + 1)}`, titulo: `Modelo de contrato fictício ${dois((i % 8) + 1)}`, origem: 'MODELO',
       signatario: i % 4 === 3 ? 'RESPONSAVEL' : 'ALUNO', situacao: (['PENDENTE', 'ASSINADO', 'CANCELADO'] as const)[i % 3],
       geradoEm: `2026-10-${dois(i + 1)}T15:00:00Z`, prazoAte: i % 3 === 0 ? `2026-10-${dois(i + 8)}T02:59:59Z` : null,
       assinadoEm: i % 3 === 1 ? `2026-10-${dois(i + 3)}T17:00:00Z` : null,
-    })),
+    })) },
   },
 };
 
