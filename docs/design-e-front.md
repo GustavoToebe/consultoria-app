@@ -761,7 +761,7 @@ A seção "Observado no código" de cada padrão são **hipóteses de causa** ac
   mesa, os controles nem a ação. Várias imagens: a mesma mesa, com ‹ › e "2 de 3". **O ajuste é na própria foto** (sem aba):
   embaixo da mesa ficam "Alinhar corpos" (`criar/AlinharCorpos`, folha por cima), "Mexer nas duas juntas" e, numa área de
   altura reservada, os controles da foto tocada. Zoom, girar e restaurar continuam em `fotos/ControlesDoEnquadramento.tsx`, a
-  mesma peça do "Ajustar foto" do envio do aluno. As cores dentro da prévia são as do arquivo, não as do tema. O Status abaixo é da folha anterior (`FolhaGerar`, retirada), salvo a última nota.
+  mesma peça do "Ajustar foto" do envio do aluno. As cores dentro da prévia são as do arquivo, não as do tema. No Stories sem moldura o fundo é a primeira foto desfocada e escurecida (28/12). O Status abaixo é da folha anterior (`FolhaGerar`, retirada), salvo a última nota.
 - **Responsivo:** no PC, prévia e configurações podem ficar lado a lado quando a prévia é alta (Stories); no celular, em
   coluna, com a prévia limitada à altura da janela.
 - **Conferência visual:** a prévia não corta nem estica; o botão de exportar está visível sem rolar; configurações e

@@ -347,6 +347,8 @@ export function arteDaComparacao(formato: FormatoDaArte, quantidade: number, o: 
     const fim = altura - (temLogo ? m.base[0] : reserva);
     const lugares = encaixar(quantidade, { x: 0, y: reserva, largura: LARGURA_DA_ARTE, altura: fim - reserva }, VAO_SEM_MOLDURA, o.proporcao);
     const elementos = [...elementosDasFotos(lugares, 0), ...etiquetas(lugares, o.antes, { fundo: PRETO, texto: BRANCO })];
+    // No Stories sobra muito em cima e embaixo: em vez do fundo liso, a primeira foto desfocada.
+    if (formato === 'STORIES') elementos.unshift({ tipo: 'desfoque', lugar: { x: 0, y: 0, largura: LARGURA_DA_ARTE, altura }, indice: 0 });
     if (temLogo) elementos.push({ tipo: 'logo', lugar: m.marca });
     return { largura: LARGURA_DA_ARTE, altura, fundo: QUASE_PRETO, elementos };
   }

@@ -1,6 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft, Copy, Medal, ShieldCheck, Smartphone, Users, X } from 'lucide-react-native';
+import { ArrowLeft, Copy, Layers, Medal, ShieldCheck, Smartphone, Users, X } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type Svg from 'react-native-svg';
@@ -30,6 +30,7 @@ import {
   fundoNaTela,
   fundosDisponiveis,
   numerosDoCartao,
+  NOTA_DO_TRANSPARENTE,
   PRIVACIDADE_DO_CARTAO,
   nomeDoArquivoDoCartao,
   recordesPorExercicio,
@@ -81,8 +82,10 @@ import { useCarregar } from '../../../../ui/useCarregar';
 const INICIO = '/aluno';
 /** A partir desta largura do corpo, comemoração à esquerda e cartão à direita. */
 const LARGURA_DAS_COLUNAS = 960;
-const PRIVACIDADE = comIcones(PRIVACIDADE_DO_CARTAO, [ShieldCheck, Smartphone]);
+const PRIVACIDADE = comIcones([...PRIVACIDADE_DO_CARTAO, NOTA_DO_TRANSPARENTE], [ShieldCheck, Smartphone, Layers]);
 const SEM_CONEXAO = 'Sem conexão: a comunidade precisa de internet.';
+/** A publicação vira JPEG, que não tem transparência. */
+const SEM_TRANSPARENTE = 'A comunidade não aceita fundo transparente: escolha outro fundo.';
 /**
  * "Mandou bem!" (Engajamento 0.4, refeito em 30/11/2026 com a D10; 21/12: selo único, "Fechar" no cabeçalho e as grades de
  * botões): abre depois de "Salvar treino" e pelo "Ver resumo" do treino concluído. 🎉, o número do treino, um selo só
@@ -278,10 +281,10 @@ export default function TreinoConcluido() {
       extras={[
         { rotulo: 'Copiar texto', Icone: Copy, carregando: saindo === 'copiar', aoTocar: () => void copiar() },
         // C11: abre a publicação RESULTADO com o texto pronto e editável e o cartão anexado (item 7); nada é publicado daqui.
-        { rotulo: 'Publicar na comunidade', Icone: Users, desabilitado: !aluno.online, carregando: saindo === 'publicar', aoTocar: () => void publicarNaComunidade() },
+        { rotulo: 'Publicar na comunidade', Icone: Users, desabilitado: !aluno.online || fundo === 'transparente', carregando: saindo === 'publicar', aoTocar: () => void publicarNaComunidade() },
       ]}
       // O motivo fica fora da célula para as células manterem a mesma altura.
-      aviso={aluno.online ? null : SEM_CONEXAO}
+      aviso={!aluno.online ? SEM_CONEXAO : fundo === 'transparente' ? SEM_TRANSPARENTE : null}
       notas={PRIVACIDADE}
     />
   );

@@ -328,7 +328,9 @@ class ComparacaoDeFotosIntegrationTest extends AbstractIntegrationTest {
         // Girada em 90, a foto de 400×600 fica 3:2: o quadro passa a 536×357, em y 781. Sem a opção, começaria em 625.
         List<Map<String, Object>> par = List.of(Map.of("fotoIds", List.of(quadros, azul), "fotoInteira", quadros));
         BufferedImage inteira = imagem(par, "STORIES", ajuste(quadros, 1, 0.5, 0.5, 90));
-        assertThat(cor(inteira, 268, 700)).isEqualTo("preto"); // o fundo #111111
+        // Fora do quadro, o fundo do Stories: a primeira foto desfocada e escurecida (nem lisa, nem na cor cheia).
+        Color acima = new Color(inteira.getRGB(268, 300));
+        assertThat(Math.max(acima.getRed(), Math.max(acima.getGreen(), acima.getBlue()))).isBetween(40, 125);
         assertThat(cor(inteira, 134, 870)).isEqualTo("azul");
         assertThat(cor(inteira, 402, 870)).isEqualTo("vermelho");
 

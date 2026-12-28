@@ -3,10 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { ExercicioPlano } from '../api/tipos';
 import { numerosDoCartao } from './cartaoDoTreino';
 import {
-  fundosDoLayout,
   guardarLayoutDoCartao,
-  LAYOUTS_DO_CARDIO,
-  LAYOUTS_DO_CARTAO,
   motivoSemLayoutDeCardio,
   lerLayoutDoCartao,
   linhaDoTreino,
@@ -81,12 +78,10 @@ it('melhores séries: sem série com carga o layout fica indisponível', () => {
   expect(motivoSemLayout('classico', { melhores: vazio, exercicios: [] })).toBeNull();
 });
 
-it('layouts do cardio: motivo por falta de dado e transparente só neles', () => {
+it('layouts do cardio: motivo por falta de dado', () => {
   expect(motivoSemLayoutDeCardio('cardio', { cardio: null, hoje: [1] })).toBe('Precisa de um cardio registrado');
   expect(motivoSemLayoutDeCardio('hoje', { cardio: null, hoje: [] })).toBe('Precisa de um treino ou cardio feito');
   expect(motivoSemLayoutDeCardio('hoje', { cardio: null, hoje: [1] })).toBeNull();
-  for (const { id } of LAYOUTS_DO_CARDIO) expect(fundosDoLayout(id, false)).toContain('transparente');
-  for (const { id } of LAYOUTS_DO_CARTAO) expect(fundosDoLayout(id, true)).toEqual(['marca', 'escuro', 'claro', 'foto']);
 });
 
 it('resumo numa linha: só os números que existem', () => {

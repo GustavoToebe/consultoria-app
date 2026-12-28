@@ -821,6 +821,16 @@
     "fundo": "#111111",
     "elementos": [
      {
+      "lugar": {
+       "x": 0,
+       "y": 0,
+       "largura": 1080,
+       "altura": 1920
+      },
+      "indice": 0,
+      "tipo": "desfoque"
+     },
+     {
       "tipo": "foto",
       "lugar": {
        "x": 0,

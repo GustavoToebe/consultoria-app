@@ -1,5 +1,6 @@
 import type { FotoDaLinha } from '../api/tipos';
 import { alternarComLimite } from './selecaoMultipla';
+import { lugaresDasFotos } from './arte';
 import {
   MAXIMO_DATAS,
   arteDaComparacao,
@@ -149,6 +150,13 @@ describe('criar imagem', () => {
       nomeDaMarca: 'Equipe Fictícia', corDaMarca: '#E11D48', fonteDaMarca: 'ESPORTIVA', proporcao: 3 / 4,
     });
     expect(arte.fundo).toBe('#111111');
+    // Só no Stories: a primeira foto desfocada atrás de tudo, sem entrar na conta dos quadros.
+    expect(arte.elementos[0]).toEqual({ tipo: 'desfoque', lugar: { x: 0, y: 0, largura: 1080, altura: 1920 }, indice: 0 });
+    expect(lugaresDasFotos(arte)).toHaveLength(2);
+    for (const formato of ['QUADRADO', 'FEED'] as const) {
+      const liso = arteDaComparacao(formato, 2, { moldura: null, titulo: null, antes: null, comMarca: false, logoLargura: 0, logoAltura: 0, nomeDaMarca: '', corDaMarca: '#000000', fonteDaMarca: 'PADRAO', proporcao: 3 / 4 });
+      expect(liso.elementos.every((e) => e.tipo === 'foto')).toBe(true);
+    }
     expect(arte.elementos.find((e) => e.tipo === 'foto')?.lugar).toEqual({ x: 0, y: 548, largura: 536, altura: 714 });
     expect(arte.elementos.find((e) => e.tipo === 'forma')?.lugar).toMatchObject({ x: 20, y: 568 });
     expect(arte.elementos.find((e) => e.tipo === 'logo')?.lugar).toEqual({ x: 240, y: 1584, largura: 600, altura: 86 });

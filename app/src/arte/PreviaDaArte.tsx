@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Rect, Text as SvgTexto } from 'react-native-svg';
 
-import { ajustarTexto, type Arte, type FonteDaArte, type Retangulo, type TextoDaArte } from '../dominio/arte';
+import { ajustarTexto, DESFOQUE_DA_ARTE, SOMBRA_DO_DESFOQUE, type Arte, type FonteDaArte, type Retangulo, type TextoDaArte } from '../dominio/arte';
 import { FAMILIA_SERIFADA, useFamiliaCarregada } from '../tema/fontesDaMarca';
 import { fontes } from '../tema/tokens';
 import { FAMILIAS } from '../ui/MarcaTitulo';
@@ -25,7 +25,7 @@ export interface LugarNaTela {
  * elemento por elemento. Não sabe de aluno, de comparação nem de rota: quem usa monta a arte e desenha cada foto em `foto`.
  * As cores são as do arquivo, não as do tema.
  */
-export function PreviaDaArte({ arte, largura, nome, logoUrl, aoMedirLogo, foto }: {
+export function PreviaDaArte({ arte, largura, nome, logoUrl, aoMedirLogo, foto, desfocada }: {
   arte: Arte;
   /** Largura na tela; a altura segue a proporção. */
   largura: number;
@@ -35,6 +35,8 @@ export function PreviaDaArte({ arte, largura, nome, logoUrl, aoMedirLogo, foto }
   /** Medidas naturais da logo, para a arte que depende delas (a logo por cima das fotos). */
   aoMedirLogo?: (largura: number, altura: number) => void;
   foto: (indice: number, lugar: LugarNaTela, noArquivo: Retangulo) => ReactNode;
+  /** A foto do fundo desfocado, num lugar do tamanho dado e que o corta; `raio` é o do desfoque na escala da tela. */
+  desfocada?: (indice: number, lugar: { largura: number; altura: number; raio: number }) => ReactNode;
 }) {
   const escala = largura / arte.largura;
   const altura = Math.round(arte.altura * escala);
@@ -46,6 +48,15 @@ export function PreviaDaArte({ arte, largura, nome, logoUrl, aoMedirLogo, foto }
       {arte.elementos.map((e, i) => {
         if (e.tipo === 'foto') {
           return foto(e.indice, { ...naTela(e.lugar), borderRadius: e.raio * escala, backgroundColor: '#000' }, e.lugar);
+        }
+        if (e.tipo === 'desfoque') {
+          const lugar = naTela(e.lugar);
+          return (
+            <View key="desfoque" testID="fundo-desfocado" pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants" style={[estilos.absoluto, estilos.recorte, lugar]}>
+              {desfocada?.(e.indice, { largura: lugar.width, altura: lugar.height, raio: DESFOQUE_DA_ARTE * escala })}
+              <View style={[StyleSheet.absoluteFill, { backgroundColor: SOMBRA_DO_DESFOQUE }]} />
+            </View>
+          );
         }
         if (e.tipo === 'forma') {
           if (e.raio > 0) {
@@ -105,4 +116,5 @@ function LinhasDeTexto({ fonte, cor, tamanho, linhas, x, ancorado, largura, altu
 const estilos = StyleSheet.create({
   quadro: { position: 'relative', overflow: 'hidden' },
   absoluto: { position: 'absolute' },
+  recorte: { overflow: 'hidden' },
 });
