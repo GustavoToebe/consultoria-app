@@ -119,7 +119,7 @@ public class CancelamentoDeCobrancaAsaas {
                 (pedido.asaasCobrancaId() + ":" + situacao).getBytes(StandardCharsets.UTF_8));
         Boolean concluiu = transacao.execute(st -> {
             avisos.registrar(pedido.consultoriaId(), ProvedorAsaas.CODIGO, pedido.cobrancaId().toString(),
-                    pedido.asaasCobrancaId(), null, hash, false);
+                    pedido.asaasCobrancaId(), null, hash, null);
             return fila.concluirSeAvisado(pedido.id(), pedido.consultoriaId(), pedido.asaasCobrancaId());
         });
         if (!Boolean.TRUE.equals(concluiu)) {
