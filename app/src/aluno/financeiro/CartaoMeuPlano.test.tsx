@@ -226,6 +226,10 @@ describe('CartaoMeuPlano: vigência', () => {
     expect(await textos('web')).toContain('Renovação em 28 dias');
     mockDados = financeiro({ plano: { ...plano, alertaRenovacao: 'EM_DIA' } });
     expect(await textos('web')).toContain('Vigente · 28 dias restantes');
+    for (const semRenovacao of [{ periodicidade: 'PARCELA_UNICA' as const }, { contratoFechado: true }]) {
+      mockDados = financeiro({ plano: { ...plano, ...semRenovacao, alertaRenovacao: 'PROXIMO_VENCIMENTO' } });
+      expect(await textos('web')).toContain('Termina em 28 dias');
+    }
   });
 });
 

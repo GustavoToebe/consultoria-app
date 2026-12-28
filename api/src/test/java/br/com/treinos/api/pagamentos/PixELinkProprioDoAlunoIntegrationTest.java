@@ -91,12 +91,23 @@ class PixELinkProprioDoAlunoIntegrationTest extends AbstractIntegrationTest {
         assertThat(doTrimestral.get("terminoVigencia").asString()).isEqualTo(hoje.plusMonths(3).toString());
         assertThat(doTrimestral.get("diasRestantesVigencia").asLong()).isPositive();
         assertThat(doTrimestral.get("alertaRenovacao").asString()).isEqualTo("EM_DIA");
+
+        // Início no futuro: ainda não há vigência para mostrar.
+        UUID futuro = api.criarAluno(admin, "Aluno Futuro " + UUID.randomUUID());
+        contratar(futuro, api.post("/financeiro/planos", admin, Map.of("nome", "Plano " + UUID.randomUUID(),
+                "valorCentavos", 40_000, "periodicidade", "TRIMESTRAL"), 200), hoje.plusDays(35));
+        JsonNode doFuturo = api.get("/aluno/financeiro", api.convidarEEntrar(admin, futuro), 200).get("plano");
+        assertThat(nulo(doFuturo.get("terminoVigencia"))).isTrue();
     }
 
     private void contratar(UUID aluno, JsonNode plano) throws Exception {
+        contratar(aluno, plano, hoje);
+    }
+
+    private void contratar(UUID aluno, JsonNode plano, LocalDate inicio) throws Exception {
         Map<String, Object> corpo = new LinkedHashMap<>();
         corpo.put("planoComercialId", plano.get("id").asString());
-        corpo.put("inicio", hoje.toString());
+        corpo.put("inicio", inicio.toString());
         corpo.put("diaVencimento", hoje.getDayOfMonth());
         api.post("/alunos/" + aluno + "/contratacoes", admin, corpo, 200);
     }
