@@ -160,3 +160,15 @@ describe('notas de exercício e mídia do treino ainda não enviadas', () => {
     ).toEqual([1, 0, 0, { notas: 1, fotos: 1, videos: 0 }]);
   });
 });
+
+describe('cardio ainda não enviado', () => {
+  it('conta cada registro na fila ou recusado (inclusive a exclusão) e entra na frase', () => {
+    const contagem = naoEnviadosDoAparelho({
+      registros: [], sessoesConcluidasNoAparelho: [], mobilidadeNoAparelho: [], aguaNoAparelho: [], notasNoAparelho: [], midias: [],
+      cardiosNoAparelho: [{ situacao: 'LOCAL' }, { situacao: 'FALHOU' }, { situacao: 'ENVIADO' }],
+    });
+    expect(contagem[3]).toMatchObject({ cardios: 2 });
+    expect(avisoAoSairComPendencias(...contagem)).toBe('Você tem 2 cardios ainda não enviados. Sair apaga esses registros. Conecte-se e sincronize antes, se puder.');
+    expect(avisoAoSairComPendencias(0, 0, 0, { cardios: 1 })).toContain('1 cardio ainda não enviado. Sair apaga esse registro.');
+  });
+});

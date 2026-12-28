@@ -33,6 +33,13 @@ describe('formato do pacote salvo no aparelho', () => {
     expect(pacoteNoFormatoAtual(salvo())).toBe(true);
   });
 
+  it('aceita `tiposDeCardio` no topo e o pacote antigo sem ele (o app instalado não recusa)', () => {
+    const p = salvo();
+    expect(pacoteNoFormatoAtual(p)).toBe(true);
+    p.pacote.tiposDeCardio = { x1: 'ESTEIRA' };
+    expect(pacoteNoFormatoAtual(p)).toBe(true);
+  });
+
   it('aceita pacote sem treino e sem metodologia', () => {
     const p = salvo();
     p.pacote.treino = null;

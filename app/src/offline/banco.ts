@@ -44,14 +44,16 @@ export const nomeDoBanco = (usuarioId: string) => `treinos-${usuarioId}.db`;
  * 11: coluna `carga_extra` em `registro` (composição base + adicional da carga, em JSON; nula = carga simples; docs/planos/registro-e-acompanhamento-21-12.md).
  * 12: coluna `so_guia` em `sessao_concluida` (conclusão só-guia sem série: fora da frequência; nula = conta).
  * 13: coluna `montagem` em `registro` (aparelho, ajustes e anilhas por lado, em JSON; nula = sem aparelho; mesmo plano, passo 2).
+ * 14: tabela `registro_cardio` (registro do cardio, na mesma fila de envio; sem batimento nem calorias, D15).
  */
-export const VERSAO_ESQUEMA = 13;
+export const VERSAO_ESQUEMA = 14;
 
 /**
  * Esquema local. `kv` guarda documentos que só são lidos inteiros (pacote do plano, dieta);
  * `registro` é a fila de envio, com a mesma chave única do servidor (versão, série, dia);
  * `registro_mobilidade` é a mesma fila para a mobilidade (versão, item, dia), em tabela própria;
  * `sessao_concluida` é a mesma fila para o treino concluído (versão, sessão, dia); `agua_do_dia`, para a água (dia); `marcacao_da_dieta`, para a marcação da dieta (dia);
+ * `registro_cardio`, para o cardio (versão, série, dia; o avulso só pelo `id`);
  * `inicio_do_treino` não é fila.
  * Tudo é `create ... if not exists`: subir a versão do esquema é só acrescentar o que falta (banco antigo ganha a
  * tabela nova na próxima abertura, sem perder o que já tinha).
@@ -167,6 +169,28 @@ const ESQUEMA = `
     motivo text
   );
   create index if not exists ix_marcacao_da_dieta_situacao on marcacao_da_dieta (situacao, alterado_em);
+  create table if not exists registro_cardio (
+    id text primary key,
+    data text not null,
+    tipo text not null,
+    plano_versao_id text,
+    sessao_uid text,
+    exercicio_uid text,
+    serie_uid text,
+    exercicio_id text,
+    duracao_seg integer not null,
+    distancia_m integer,
+    inclinacao real,
+    nivel real,
+    andares integer,
+    esforco integer,
+    removido integer not null,
+    alterado_em text not null,
+    situacao text not null check (situacao in ('LOCAL', 'ENVIADO', 'FALHOU')),
+    motivo text
+  );
+  create unique index if not exists ux_registro_cardio_serie on registro_cardio (plano_versao_id, serie_uid, data) where serie_uid is not null;
+  create index if not exists ix_registro_cardio_situacao on registro_cardio (situacao, alterado_em);
   create table if not exists inicio_do_treino (
     chave text primary key,
     data text not null,
