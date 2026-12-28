@@ -224,7 +224,11 @@ public class CicloMenstrualService {
     @Transactional(readOnly = true)
     public CicloDtos.CicloExportado exportar(UUID alunoId) {
         Aluno aluno = buscar(alunoId);
-        return new CicloDtos.CicloExportado(aluno.getCicloAtivadoEm() != null, aluno.getCicloConsentimentoVersao(),
+        // Registro desligado sai igual a nunca ligado: nada do ciclo vai no arquivo, e a equipe não distingue um do outro.
+        if (aluno.getCicloAtivadoEm() == null) {
+            return new CicloDtos.CicloExportado(false, null, null, null, false, List.of(), List.of());
+        }
+        return new CicloDtos.CicloExportado(true, aluno.getCicloConsentimentoVersao(),
                 aluno.getCicloAtivadoEm(), aluno.getCicloDuracaoHabitual(), aluno.isCicloMostrarFases(),
                 registros.findByAlunoIdOrderByInicioAsc(alunoId).stream().map(this::registro).toList(),
                 dias.findByAlunoIdAndDataGreaterThanEqualOrderByDataDesc(alunoId, LocalDate.of(1900, 1, 1)).stream().map(this::dia).toList());

@@ -4,7 +4,7 @@ import { planosDaPasta, versoesDasListas, type PlanosDaPasta } from '../dominio/
 import { useSessao } from '../sessao/SessaoProvider';
 import { useCarregarDaSessao } from '../ui/cacheDaSessao';
 import type { useCarregar } from '../ui/useCarregar';
-import { buscarListas, chaveDasListas } from './plano/cacheDosPlanos';
+import { buscarListas, chaveDasListas, useGeracaoDosPlanos } from './plano/cacheDosPlanos';
 
 /** O carregamento dos planos de um tipo (o mesmo formato do `useCarregar`), repassado ao `CartaoPlanos`. */
 export type CargaDosPlanos = ReturnType<typeof useCarregar<PlanoResumo[]>>;
@@ -19,7 +19,8 @@ export type CargaDosPlanos = ReturnType<typeof useCarregar<PlanoResumo[]>>;
  * plano que o servidor já tem mais novo. `daSessao` (o seletor dos editores) também LÊ de lá, para a troca não buscar de
  * novo; sem ele (a Folha da pasta, antes do "Publicar tudo"), sempre busca na rede ao abrir, como antes.
  */
-export function usePlanosDaPasta(alunoId: string, pastaId: string | null, geracao: number, { daSessao = false } = {}) {
+export function usePlanosDaPasta(alunoId: string, pastaId: string | null, geracaoDaTela: number, { daSessao = false } = {}) {
+  const geracao = geracaoDaTela + useGeracaoDosPlanos(alunoId);
   const { pode, temFuncionalidade } = useSessao();
   const chave = (tipo: TipoPlano) => (pastaId && pode(PERMISSOES_DO_PLANO[tipo].ler) ? chaveDasListas(tipo, alunoId, geracao) : null);
   const treino = useCarregarDaSessao(chave('treino'), () => buscarListas('treino', alunoId), { ler: daSessao });

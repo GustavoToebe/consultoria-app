@@ -61,6 +61,32 @@ public class PoliticaDeAcesso {
         return prazo(consultoriaId, alunoId).map(p -> p.encerrado(hoje())).orElse(false);
     }
 
+    /** Os dias em que o prazo guardado deixou o aluno sem entrar; {@code ate} nulo = segue encerrado. */
+    public record Encerramento(LocalDate de, LocalDate ate) {
+    }
+
+    /**
+     * O encerramento do prazo guardado, mesmo que um contrato posterior já o tenha substituído (aí termina na véspera do contrato).
+     * Prazo definido já no passado encerra no dia em que foi definido. Só há o último prazo: um anterior já trocado não aparece.
+     */
+    public Optional<Encerramento> encerramento(UUID consultoriaId, UUID alunoId) {
+        return banco.query("select a.acesso_ate, a.acesso_definido_em, (select min(c.criado_em) from contratacao_aluno c "
+                        + "where c.consultoria_id = a.consultoria_id and c.aluno_id = a.id and c.criado_em > a.acesso_definido_em) "
+                        + "from aluno a where a.consultoria_id = ? and a.id = ? and a.acesso_ate is not null",
+                (rs, n) -> encerramento(rs.getDate(1).toLocalDate(), dia(rs.getTimestamp(2)), dia(rs.getTimestamp(3)), hoje()),
+                consultoriaId, alunoId).stream().filter(java.util.Objects::nonNull).findFirst();
+    }
+
+    static Encerramento encerramento(LocalDate ultimoDia, LocalDate definidoEm, LocalDate contratoEm, LocalDate hoje) {
+        LocalDate de = definidoEm != null && definidoEm.isAfter(ultimoDia) ? definidoEm : ultimoDia.plusDays(1);
+        LocalDate ate = contratoEm == null ? null : contratoEm.minusDays(1);
+        return de.isAfter(hoje) || (ate != null && ate.isBefore(de)) ? null : new Encerramento(de, ate);
+    }
+
+    private static LocalDate dia(java.sql.Timestamp quando) {
+        return quando == null ? null : LocalDate.ofInstant(quando.toInstant(), Fuso.BRASILIA);
+    }
+
     /** Os alunos da consultoria com o prazo vencido: quem manda push, e-mail ou pedido ao aluno os deixa de fora. */
     public Set<UUID> encerrados(UUID consultoriaId) {
         return new HashSet<>(banco.queryForList("select a.id from aluno a where a.consultoria_id = ? and a.acesso_ate < ? and "

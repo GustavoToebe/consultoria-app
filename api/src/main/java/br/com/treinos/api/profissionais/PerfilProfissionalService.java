@@ -2,6 +2,8 @@ package br.com.treinos.api.profissionais;
 
 import br.com.plataforma.comum.web.ApiError.FieldError;
 import br.com.plataforma.comum.web.ConflictException;
+import br.com.treinos.api.agenda.ReservaLinkRepository;
+import br.com.treinos.api.profissionais.ProfissionaisDtos.AtendimentoDoPerfil;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.auth.LimiteTentativas;
 import br.com.treinos.api.auth.Usuario;
@@ -67,10 +69,14 @@ public class PerfilProfissionalService {
     private final Auditoria auditoria;
     private final PermissoesDoUsuario permissoes;
 
+    private final ReservaLinkRepository reservas;
+
     public PerfilProfissionalService(PerfilProfissionalRepository perfis, PerfilProfissionalFotoRepository fotos,
                                      UsuarioRepository usuarios, ConsultoriaRepository consultorias, MarcaService marcas,
                                      InscricaoService inscricoes, VitrinePaginaService loja, VitrineProperties vitrine,
-                                     LimiteTentativas limite, Auditoria auditoria, PermissoesDoUsuario permissoes) {
+                                     LimiteTentativas limite, Auditoria auditoria, PermissoesDoUsuario permissoes,
+                                     ReservaLinkRepository reservas) {
+        this.reservas = reservas;
         this.permissoes = permissoes;
         this.perfis = perfis;
         this.fotos = fotos;
@@ -289,7 +295,16 @@ public class PerfilProfissionalService {
                 p.getRegistroProfissional(), p.registroVerificado(hoje) ? p.getVerificadoEm() : null, foto != null, foto,
                 p.getWhatsapp() != null, planos,
                 new MarcaDaLoja(m.nome(), m.corPrimaria(), m.fonteTitulo(), m.temaPadrao(), m.logoUrl()), codigoDaLoja,
-                consentimento(m.nome()));
+                consentimento(m.nome()), atendimentos(p.getUsuarioId()));
+    }
+
+    /** Os links de reserva ativos, só de quem ainda pode mexer na agenda (senão o link responde 404). */
+    private List<AtendimentoDoPerfil> atendimentos(UUID usuarioId) {
+        if (usuarios.findById(usuarioId).filter(u -> u.isAtivo() && permissoes.codigos(u).contains("AGENDA_ALTERAR")).isEmpty()) {
+            return List.of();
+        }
+        return reservas.findByMembroIdOrderByCriadoEmAscIdAsc(usuarioId).stream().filter(l -> !l.isRevogado())
+                .map(l -> new AtendimentoDoPerfil(l.getCodigo(), l.getNome(), l.getDuracaoMinutos())).toList();
     }
 
     private MarcaPublica marcaDaSessao() {

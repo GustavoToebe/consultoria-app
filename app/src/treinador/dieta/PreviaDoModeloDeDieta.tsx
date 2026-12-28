@@ -10,6 +10,7 @@ import { diasSemVariacao, secoesDaDieta, textoDosDiasCurtos } from '../../domini
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes } from '../../tema/tokens';
 import { Escolha } from '../../ui/Escolha';
+import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import { kcalNaTela, TotalParaLeitor, ValoresDaDieta } from '../../ui/ValoresDaDieta';
 
@@ -20,15 +21,11 @@ import { kcalNaTela, TotalParaLeitor, ValoresDaDieta } from '../../ui/ValoresDaD
  * têm e diz "(parcial)"; nenhum com valor fica "—", nunca 0); e as refeições com os itens da opção A (nome e quantidade). Só leitura: nada vai ao plano.
  */
 export function PreviaDoModeloDeDieta({ modelo: r }: { modelo: Receita }) {
-  const { cores } = useTema();
   const conteudo = useMemo(() => normalizarDieta(r.conteudo), [r.conteudo]);
   const secoes = useMemo(() => secoesDaDieta(conteudo), [conteudo]);
   // Quem chama remonta a prévia por modelo (`key`): a variação aberta volta à primeira.
   const [uid, setUid] = useState(secoes[0].uid);
   const secao = secoes.find((s) => s.uid === uid) ?? secoes[0];
-  const total = totalDoDia(secao.refeicoes);
-  const semValor = itensSemValorNoTotal(secao.refeicoes).length;
-  const comOpcoes = secao.refeicoes.some((x) => x.opcoes.length > 1);
   const descobertos = diasSemVariacao(conteudo);
   const objetivo = rotuloDoObjetivo(objetivoDoModelo(r));
   const tituloDoTotal = secao.rotulo ? `Total do dia · ${secao.rotulo}` : 'Total do dia';
@@ -52,18 +49,7 @@ export function PreviaDoModeloDeDieta({ modelo: r }: { modelo: Receita }) {
 
       {secao.refeicoes.length ? (
         <>
-          <View role="group" aria-label={tituloDoTotal} style={estilos.bloco}>
-            <TotalParaLeitor rotulo={tituloDoTotal} totais={total} />
-            <Texto variante="secao" aria-hidden>{tituloDoTotal}</Texto>
-            <View aria-hidden><ValoresDaDieta totais={total} forte inicio /></View>
-            {semValor ? (
-              <View style={estilos.aviso}>
-                <Info size={16} color={cores.textoSuave} aria-hidden />
-                <Texto variante="pequeno" style={estilos.textoDoAviso}>{`${textoItensSemValor(semValor)}: o total soma só os itens com valor.`}</Texto>
-              </View>
-            ) : null}
-            {comOpcoes ? <Texto variante="pequeno">{descricaoDoTotalDoDia(secao.refeicoes)}</Texto> : null}
-          </View>
+          <TotalDaPrevia titulo={tituloDoTotal} refeicoes={secao.refeicoes} />
           <View role="list" aria-label="Refeições do modelo" style={estilos.refeicoes}>
             {secao.refeicoes.map((x, i) => <RefeicaoDaPrevia key={x.uid} refeicao={x} posicao={i + 1} />)}
           </View>
@@ -75,8 +61,32 @@ export function PreviaDoModeloDeDieta({ modelo: r }: { modelo: Receita }) {
   );
 }
 
-/** Uma refeição: "07:00 · Café da manhã" com a kcal da opção A à direita e, embaixo, os itens dela (nome e quantidade). */
-function RefeicaoDaPrevia({ refeicao: x, posicao }: { refeicao: Refeicao; posicao: number }) {
+/** O total do dia (opção A de cada refeição), com o aviso dos itens sem valor; também na prévia do plano novo do Over. */
+export function TotalDaPrevia({ titulo, refeicoes }: { titulo: string; refeicoes: Refeicao[] }) {
+  const { cores } = useTema();
+  const total = totalDoDia(refeicoes);
+  const semValor = itensSemValorNoTotal(refeicoes).length;
+  return (
+    <View role="group" aria-label={titulo} style={estilos.bloco}>
+      <TotalParaLeitor rotulo={titulo} totais={total} />
+      <Texto variante="secao" aria-hidden>{titulo}</Texto>
+      <View aria-hidden><ValoresDaDieta totais={total} forte inicio /></View>
+      {semValor ? (
+        <View style={estilos.aviso}>
+          <Info size={16} color={cores.textoSuave} aria-hidden />
+          <Texto variante="pequeno" style={estilos.textoDoAviso}>{`${textoItensSemValor(semValor)}: o total soma só os itens com valor.`}</Texto>
+        </View>
+      ) : null}
+      {refeicoes.some((x) => x.opcoes.length > 1) ? <Texto variante="pequeno">{descricaoDoTotalDoDia(refeicoes)}</Texto> : null}
+    </View>
+  );
+}
+
+/**
+ * Uma refeição: "07:00 · Café da manhã" com a kcal da opção A à direita e, embaixo, os itens dela (nome e quantidade).
+ * `naoEncontrados`: os itens (`uid`) do plano novo do Over que não estão na biblioteca, com o selo no lugar do "Sem valor".
+ */
+export function RefeicaoDaPrevia({ refeicao: x, posicao, naoEncontrados }: { refeicao: Refeicao; posicao: number; naoEncontrados?: ReadonlySet<string> }) {
   const { cores } = useTema();
   const itens = x.opcoes[0]?.itens ?? [];
   const { kcal, parcial } = somar(itens);
@@ -96,7 +106,7 @@ function RefeicaoDaPrevia({ refeicao: x, posicao }: { refeicao: Refeicao; posica
           <View key={i.uid} style={estilos.linha}>
             <View style={estilos.item}>
               <Texto>{i.nome || 'Item sem nome'}</Texto>
-              {semValor ? <Texto variante="pequeno">Sem valor nutricional</Texto> : null}
+              {naoEncontrados?.has(i.uid) ? <Selo texto="Não encontrado" tipo="atencao" /> : semValor ? <Texto variante="pequeno">Sem valor nutricional</Texto> : null}
             </View>
             <Texto numerico>{quantidade}</Texto>
           </View>
@@ -112,7 +122,8 @@ const estilos = StyleSheet.create({
   cabeca: { gap: espaco(0.5) },
   bloco: { gap: espaco(1) },
   aviso: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
-  textoDoAviso: { flexShrink: 1 },
+  // `flex`: com `flexShrink`, o texto longo espremia o ícone na web.
+  textoDoAviso: { flex: 1 },
   refeicoes: { gap: espaco(2) },
   refeicao: { gap: espaco(0.75), borderTopWidth: 1, paddingTop: espaco(1.5) },
   linha: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: espaco(2) },

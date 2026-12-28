@@ -9,8 +9,8 @@ import java.util.List;
  */
 public final class TextoDaArte {
 
-    /** Altura de linha, em centésimos do tamanho da fonte. */
-    static final int ENTRELINHA = 115;
+    /** Altura de linha, em centésimos do tamanho da fonte, do texto que não escolhe a sua. */
+    private static final int ENTRELINHA = 115;
     private static final int PASSO = 2;
     private static final String RETICENCIAS = "…";
 
@@ -29,11 +29,15 @@ public final class TextoDaArte {
         String[] palavras = limpar(t.texto()).split(" ");
         for (int tamanho = t.maximo(); tamanho >= t.minimo(); tamanho -= PASSO) {
             List<String> linhas = quebrar(palavras, t, tamanho);
-            if (linhas != null && linhas.size() <= t.linhas() && linhas.size() * tamanho * ENTRELINHA <= t.lugar().altura() * 100) {
+            if (linhas != null && linhas.size() <= t.linhas() && linhas.size() * tamanho * entrelinha(t) <= t.lugar().altura() * 100) {
                 return posicionar(linhas, t, tamanho, false);
             }
         }
         return posicionar(cortar(palavras, t), t, t.minimo(), true);
+    }
+
+    public static int entrelinha(Arte.Texto t) {
+        return t.entrelinha() == null ? ENTRELINHA : t.entrelinha();
     }
 
     /** Espaços repetidos, quebras de linha e o espaço rígido viram um espaço só. */
@@ -67,7 +71,7 @@ public final class TextoDaArte {
 
     /** No menor tamanho: as linhas que cabem, e na última o que cabe com reticências. */
     private static List<String> cortar(String[] palavras, Arte.Texto t) {
-        int maximo = Math.max(1, Math.min(t.linhas(), t.lugar().altura() * 100 / (t.minimo() * ENTRELINHA)));
+        int maximo = Math.max(1, Math.min(t.linhas(), t.lugar().altura() * 100 / (t.minimo() * entrelinha(t))));
         List<String> linhas = new ArrayList<>();
         int i = 0;
         while (linhas.size() < maximo - 1 && i < palavras.length && cabe(palavras[i], t, t.minimo())) {
@@ -86,7 +90,7 @@ public final class TextoDaArte {
     }
 
     private static Resultado posicionar(List<String> linhas, Arte.Texto t, int tamanho, boolean cortado) {
-        double alturaDaLinha = tamanho * ENTRELINHA / 100.0;
+        double alturaDaLinha = tamanho * entrelinha(t) / 100.0;
         double topo = t.lugar().y() + (t.lugar().altura() - linhas.size() * alturaDaLinha) / 2;
         // A maiúscula fica no meio da linha: as fontes têm caixas muito diferentes, a letra é o que o olho centraliza.
         double daLinhaAteABase = alturaDaLinha / 2 + t.fonte().capitular() * tamanho / 2000.0;

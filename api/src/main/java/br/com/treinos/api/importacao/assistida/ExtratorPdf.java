@@ -24,7 +24,7 @@ public final class ExtratorPdf {
     static final int CARACTERES_MAXIMOS = 500_000;
     /** Leituras ao mesmo tempo na API toda (laudo, leitura única e importação); quem chega depois espera a vez. */
     static final int VAGAS = 2;
-    static final Semaphore LENDO = new Semaphore(VAGAS, true);
+    public static final Semaphore LENDO = new Semaphore(VAGAS, true);
     // shortcut: como no ImportadorPdfContrato, o teto não segura bomba de Flate num content stream; fica para a mesma frente.
     private static final long MEMORIA_MAXIMA = 64L * 1024 * 1024;
 

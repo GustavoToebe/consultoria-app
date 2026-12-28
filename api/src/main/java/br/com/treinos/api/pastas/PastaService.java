@@ -259,7 +259,11 @@ public class PastaService {
     public void excluir(UUID id) {
         PastaPlano p = buscar(id);
         exigirPermissoesDosPlanos(id);
-        treinos.findByPastaId(id).forEach(PlanoBase::arquivar);
+        // O dia da exclusão de cada treino fica na auditoria, como em {@code PlanoServiceBase.excluir}: o relatório do aluno fecha por ele o previsto.
+        treinos.findByPastaId(id).stream().filter(t -> !t.isArquivado()).forEach(t -> {
+            t.arquivar();
+            auditoria.registrarEvento("PLANO_EXCLUIDO", "PLANO", t.getId(), "Excluiu um plano.");
+        });
         dietas.findByPastaId(id).forEach(PlanoBase::arquivar);
         mobilidades.findByPastaId(id).forEach(PlanoBase::arquivar);
         p.arquivar(); pastas.saveAndFlush(p);

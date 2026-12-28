@@ -16,8 +16,9 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Prévia de alteração no rascunho de UM plano, à espera da pessoa. Imutável no conteúdo: só a situação muda, uma vez. O conteúdo
- * e as diferenças podem ter dieta: nunca vão a log nem à auditoria.
+ * Prévia de alteração no rascunho de UM plano, à espera da pessoa. Imutável no conteúdo: só a situação muda, uma vez. O plano novo
+ * ({@code novo}) é a exceção: os itens não encontrados mudam pela escolha da pessoa e {@code planoId}, provisório, vira o do
+ * rascunho criado ao aplicar. O conteúdo, as diferenças e a explicação podem ter dieta: nunca vão a log nem à auditoria.
  */
 @Entity
 @Table(name = "agente_proposta_de_plano")
@@ -41,12 +42,12 @@ public class PropostaDePlano {
     private UUID alunoId;
     @Column(nullable = false, updatable = false, length = 6)
     private String tipo;
-    @Column(name = "plano_id", nullable = false, updatable = false)
+    @Column(name = "plano_id", nullable = false)
     private UUID planoId;
     @Column(name = "versao_base", nullable = false, updatable = false)
     private long versaoBase;
     @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "conteudo_depois", nullable = false, updatable = false, columnDefinition = "jsonb")
+    @Column(name = "conteudo_depois", nullable = false, columnDefinition = "jsonb")
     private String conteudoDepois;
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(nullable = false, updatable = false, columnDefinition = "jsonb")
@@ -54,12 +55,17 @@ public class PropostaDePlano {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 8)
     private Situacao situacao = Situacao.ABERTA;
-    @Column(name = "expira_em", nullable = false, updatable = false)
+    @Column(name = "expira_em", nullable = false)
     private Instant expiraEm;
     @Column(name = "criado_em", nullable = false, updatable = false)
     private Instant criadoEm;
     @Column(name = "decidida_em")
     private Instant decididaEm;
+    @Column(nullable = false, updatable = false)
+    private boolean novo;
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
+    private String explicacao;
 
     protected PropostaDePlano() {
     }
@@ -77,6 +83,26 @@ public class PropostaDePlano {
         this.diferencas = diferencas;
         this.criadoEm = agora;
         this.expiraEm = expiraEm;
+    }
+
+    /** Plano que ainda não existe: sem versão base e com um identificador provisório no lugar do plano. */
+    static PropostaDePlano planoNovo(UUID conversaId, UUID mensagemId, UUID usuarioId, UUID alunoId, String tipo, String conteudo,
+                                     String diferencas, String explicacao, Instant agora, Instant expiraEm) {
+        PropostaDePlano p = new PropostaDePlano(conversaId, mensagemId, usuarioId, alunoId, tipo, UUID.randomUUID(), 0, conteudo,
+                diferencas, agora, expiraEm);
+        p.novo = true;
+        p.explicacao = explicacao;
+        return p;
+    }
+
+    void escolher(String conteudo, String explicacao, Instant expiraEm) {
+        this.conteudoDepois = conteudo;
+        this.explicacao = explicacao;
+        this.expiraEm = expiraEm;
+    }
+
+    void criouPlano(UUID planoId) {
+        this.planoId = planoId;
     }
 
     void decidir(Situacao situacao, Instant agora) {
@@ -126,5 +152,13 @@ public class PropostaDePlano {
 
     public Instant getExpiraEm() {
         return expiraEm;
+    }
+
+    public boolean isNovo() {
+        return novo;
+    }
+
+    public String getExplicacao() {
+        return explicacao;
     }
 }

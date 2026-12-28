@@ -16,6 +16,9 @@ import java.util.List;
 import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiFunction;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
@@ -35,17 +38,45 @@ public class ProvedorDoAgenteDeTeste {
     public static final UsoDoProvedor USO = new UsoDoProvedor(1000, 200, 0, 0);
     /** Próximas respostas da classificação, na ordem; vazio = ALTERACAO. */
     public static final Deque<String> ASSUNTOS = new ConcurrentLinkedDeque<>();
+    /** Roda durante a próxima classificação: o que muda enquanto o provedor responde. */
+    public static final AtomicReference<Runnable> AO_CLASSIFICAR = new AtomicReference<>();
     /** O que foi à classificação. */
     public static final List<String> CLASSIFICADOS = new CopyOnWriteArrayList<>();
     /** Os identificadores do roteiro chegam ao catálogo como o modelo os escreveu. */
     public static final AtomicBoolean IDS_CRUS = new AtomicBoolean();
 
+    /** Respostas em fluxo: o teste escreve os pedaços e pode parar no meio. Vazio = o roteiro, com o texto de uma vez. */
+    public static final Deque<BiFunction<ProvedorDoAgente.Pedido, Consumer<String>, ProvedorDoAgente.Resposta>> FLUXOS =
+            new ConcurrentLinkedDeque<>();
+
     @Bean
     @Primary
     ProvedorDoAgente provedorDeTeste() {
+        ProvedorDoAgente deUmaVez = roteirizado();
+        return new ProvedorDoAgente() {
+            @Override
+            public Resposta completar(Pedido pedido) {
+                return deUmaVez.completar(pedido);
+            }
+
+            @Override
+            public Resposta completar(Pedido pedido, Consumer<String> aoTexto) {
+                var fluxo = FLUXOS.pollFirst();
+                if (fluxo == null) {
+                    return ProvedorDoAgente.super.completar(pedido, aoTexto);
+                }
+                ENVIADOS.add(pedido.sistemaFixo() + "\n" + pedido.mensagens());
+                return fluxo.apply(pedido, aoTexto);
+            }
+        };
+    }
+
+    private static ProvedorDoAgente roteirizado() {
         return pedido -> {
             if (ClassificadorDeAssunto.INSTRUCOES.equals(pedido.sistemaFixo())) {
                 CLASSIFICADOS.add(pedido.mensagens().toString());
+                Runnable durante = AO_CLASSIFICAR.getAndSet(null);
+                if (durante != null) durante.run();
                 if (FALHAR.get()) {
                     throw new AgenteProvedorIndisponivelException();
                 }
@@ -76,8 +107,10 @@ public class ProvedorDoAgenteDeTeste {
     public static void limpar() {
         ASSUNTOS.clear();
         CLASSIFICADOS.clear();
+        AO_CLASSIFICAR.set(null);
         IDS_CRUS.set(false);
         ROTEIRO.clear();
+        FLUXOS.clear();
         ENVIADOS.clear();
         FALHAR.set(false);
     }

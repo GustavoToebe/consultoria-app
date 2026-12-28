@@ -109,6 +109,8 @@ export function podeAcessarTela(caminho:string,tem:(codigo:string)=>boolean,paga
   if(caminho==='/treinador/satisfacao') return tem('SATISFACAO_LER');
   // Automações: a caixa da equipe (avisos e respostas) pede o mesmo que a API; as regras, a tela confere.
   if(caminho==='/treinador/automacoes') return tem('ALUNO_LER')&&tem('ALUNO_SENSIVEL_LER')&&tem('REGISTRO_LER');
+  // Relatório da ficha (23/12): feito com os registros do aluno; a API pede `REGISTRO_LER`.
+  if(/^\/treinador\/alunos\/[^/]+\/relatorio$/.test(caminho)) return tem('ALUNO_LER')&&tem('REGISTRO_LER');
   if(caminho.startsWith('/treinador/alunos')) return tem('ALUNO_LER');
   // Treinos concluídos do Início (Frente 5): a guarda do bloco Treinos e da API (`REGISTRO_LER` + `ALUNO_LER`); antes do prefixo dos planos.
   if(caminho==='/treinador/treinos-concluidos') return tem('REGISTRO_LER')&&tem('ALUNO_LER');
@@ -137,6 +139,8 @@ export function podeAcessarTela(caminho:string,tem:(codigo:string)=>boolean,paga
   if(caminho==='/treinador/whatsapp') return tem('WHATSAPP_ALTERAR');
   // Google Agenda do próprio membro: quem vê a Agenda; a chave da plataforma esconde o cartão e a tela.
   if(caminho==='/treinador/google-agenda') return tem('AGENDA_LER');
+  // Reserva online do próprio membro: quem vê a Agenda.
+  if(caminho==='/treinador/reserva-online') return tem('AGENDA_LER');
   // Contratos (modelos): a chave da plataforma esconde o item no hub; a guarda da rota é a permissão de ler.
   if(caminho==='/treinador/contratos') return tem('CONTRATO_LER');
   if(caminho==='/treinador/layouts') return tem('LAYOUT_LER');

@@ -23,6 +23,8 @@ public class FotosManutencao {
 
     private static final Logger LOG = LoggerFactory.getLogger(FotosManutencao.class);
     static final Duration PRAZO_DA_PENDENTE = Duration.ofHours(24);
+    /** Foto de coleta não enviada: o mesmo prazo do convite externo (o aluno pode preencher em mais de um dia). */
+    static final Duration PRAZO_DA_COLETA_PARADA = Duration.ofDays(7);
     static final Duration RETENCAO_DA_LINHA_REMOVIDA = Duration.ofDays(2);
     private static final int LOTE = 50;
 
@@ -121,6 +123,10 @@ public class FotosManutencao {
         Instant agora = Instant.now();
         Integer pendentes = transacao.execute(s -> remocoes.removerPendentesAntigas(agora.minus(PRAZO_DA_PENDENTE), agora));
         Integer antigas = transacao.execute(s -> remocoes.apagarRemovidasAntigas(agora.minus(RETENCAO_DA_LINHA_REMOVIDA)));
+        Integer deColetas = transacao.execute(s -> remocoes.removerDeColetasParadas(agora.minus(PRAZO_DA_COLETA_PARADA)));
+        if (deColetas != null && deColetas > 0) {
+            LOG.info("Fotos: {} de coletas paradas enviadas para remoção.", deColetas);
+        }
         if ((pendentes != null && pendentes > 0) || (antigas != null && antigas > 0)) {
             LOG.info("Fotos: {} pendentes vencidas enviadas para remoção, {} linhas antigas apagadas.", pendentes, antigas);
         }

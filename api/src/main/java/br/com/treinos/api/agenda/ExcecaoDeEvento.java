@@ -74,6 +74,11 @@ public class ExcecaoDeEvento {
     public Integer getDuracaoMinutos() { return duracaoMinutos; }
     public LocalDate getDataNova() { return dataNova; }
 
+    /** Privacidade: o título próprio da ocorrência sai e ela volta a herdar o do evento. */
+    void esquecerTitulo() {
+        this.titulo = null;
+    }
+
     /** A ocorrência deixa de existir; os campos alterados não importam mais. */
     void cancelar() {
         this.cancelada = true;

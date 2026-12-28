@@ -9,6 +9,7 @@ import { MetalMania_400Regular } from '@expo-google-fonts/metal-mania/400Regular
 import { Orbitron_800ExtraBold } from '@expo-google-fonts/orbitron/800ExtraBold';
 import { Oswald_700Bold } from '@expo-google-fonts/oswald/700Bold';
 import { PermanentMarker_400Regular } from '@expo-google-fonts/permanent-marker/400Regular';
+import { PlayfairDisplay_500Medium } from '@expo-google-fonts/playfair-display/500Medium';
 import { PlayfairDisplay_900Black } from '@expo-google-fonts/playfair-display/900Black';
 import { Righteous_400Regular } from '@expo-google-fonts/righteous/400Regular';
 import { RussoOne_400Regular } from '@expo-google-fonts/russo-one/400Regular';
@@ -22,8 +23,9 @@ import { fontes } from './tokens';
 /**
  * As 15 fontes de estilo do nome da marca, pela família (a de `fontes`). Saíram do boot (14/12): o `useFonts` da raiz
  * espera só a Geist e a Geist Mono; cada uma destas é baixada (web) ou registrada (nativo) só quando um nome de marca
- * nela aparece na tela (a marca da sessão, a de uma página pública ou as 16 opções da Marca).
+ * nela aparece na tela (a marca da sessão, a de uma página pública ou as 16 opções da Marca). A última é só dos posts.
  */
+export const FAMILIA_SERIFADA = 'PlayfairDisplay_500Medium';
 const ARQUIVOS: Record<string, Font.FontSource> = {
   [fontes.metal]: MetalMania_400Regular,
   [fontes.esportiva]: BebasNeue_400Regular,
@@ -40,6 +42,7 @@ const ARQUIVOS: Record<string, Font.FontSource> = {
   [fontes.arredondada]: Righteous_400Regular,
   [fontes.futurista]: Orbitron_800ExtraBold,
   [fontes.quadrinhos]: Bangers_400Regular,
+  [FAMILIA_SERIFADA]: PlayfairDisplay_500Medium,
 };
 
 /** Fonte de estilo ainda não carregada (a Geist e famílias fora da lista contam como prontas). */
