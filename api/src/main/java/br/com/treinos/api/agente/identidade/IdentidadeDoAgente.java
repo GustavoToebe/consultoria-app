@@ -38,6 +38,8 @@ public class IdentidadeDoAgente {
     private String avatarTipo;
     @Column(name = "avatar_bytes")
     private byte[] avatarBytes;
+    @Column(name = "sugestoes_ativas", nullable = false)
+    private boolean sugestoesAtivas = true;
     @Column(name = "atualizado_em", nullable = false)
     private Instant atualizadoEm;
     @Version
@@ -60,6 +62,15 @@ public class IdentidadeDoAgente {
         this.avatarTipo = tipo;
         this.avatarBytes = bytes;
         this.atualizadoEm = agora;
+    }
+
+    void sugerir(boolean ativas, Instant agora) {
+        this.sugestoesAtivas = ativas;
+        this.atualizadoEm = agora;
+    }
+
+    public boolean isSugestoesAtivas() {
+        return sugestoesAtivas;
     }
 
     public String getEstiloAvatar() {

@@ -71,6 +71,9 @@ import { BlocoAniversarios } from '../../treinador/painel/BlocoAniversarios';
 import { CartaoNotasNoTreino } from '../../treinador/painel/CartaoNotasNoTreino';
 import { CartaoSemRegistro } from '../../treinador/painel/CartaoSemRegistro';
 import { telaSemRegistro } from '../../api/semRegistro';
+import { treinandoAgora } from '../../api/treinoAoVivo';
+import { CartaoTreinandoAgora } from '../../treinador/painel/CartaoTreinandoAgora';
+import { useCarregarAoVivo } from '../../treinador/treinoAoVivo/useCarregarAoVivo';
 import { enderecoDoSemRegistro } from '../../dominio/semRegistro';
 import { BlocoDoPainel, CorpoDoBloco } from '../../treinador/painel/BlocoDoPainel';
 import { AcoesDaAgenda, CartaoAgendaDoInicio, FolhaFiltroDaAgenda } from '../../treinador/painel/CartaoAgendaDoInicio';
@@ -196,6 +199,14 @@ export default function InicioTreinador() {
   const recarregarSemRegistro = carregarSemRegistro.recarregar;
   const fonteDoSemRegistro = chaveDoSemRegistro ? fonteDaConsulta(carregarSemRegistro) : FONTE_CARREGANDO;
 
+  // ---- Treinando agora: consulta própria, renovada a cada 30 s só com o Início à vista e o bloco na grade.
+  const meusDoTreinando = meusDe('treinando');
+  const chaveDoTreinando = visiveis.includes('treinando') && preferenciasLidas && !semAlunosSabido
+    ? `inicio:treinando:${meusDoTreinando}` : null;
+  const treinando = useCarregarAoVivo(chaveDoTreinando, () => treinandoAgora(meusDoTreinando));
+  const recarregarTreinando = treinando.recarregar;
+  const fonteDoTreinando: Fonte<unknown> = treinando.dados ? { situacao: 'pronta', dados: null } : treinando.erro ? { situacao: 'falhou' } : FONTE_CARREGANDO;
+
   // ---- Agenda: consulta própria (compromissos, eventos e aniversariantes do mês e dos próximos 30 dias), só com o bloco na
   // grade e depois de ler o aparelho (o Todos/Meus e as agendas escondidas moram lá).
   const meusDaAgenda = meusDe('agenda');
@@ -253,8 +264,9 @@ export default function InicioTreinador() {
     recarregarAgenda();
     recarregarCobrancas();
     recarregarSemRegistro();
+    recarregarTreinando();
     recarregarPassos();
-  }, [recarregar, recarregarAniversarios, recarregarAgenda, recarregarCobrancas, recarregarSemRegistro, recarregarPassos]);
+  }, [recarregar, recarregarAniversarios, recarregarAgenda, recarregarCobrancas, recarregarSemRegistro, recarregarTreinando, recarregarPassos]);
   useFocusEffect(useCallback(() => {
     if (primeiroFoco.current) {
       primeiroFoco.current = false;
@@ -365,7 +377,7 @@ export default function InicioTreinador() {
     .map((id) => montarBloco(id, ctx, {
       ...opcoes(id),
       agendasEscondidas: id === 'agenda' ? agendaDoInicio.escondidas : 0,
-      fontes: id === 'aniversarios' ? { aniversarios: fonteDoAniversario } : id === 'agenda' ? { agenda: fonteDaAgenda } : fontesDe(porBloco.get(id) ?? []),
+      fontes: id === 'treinando' ? { treinando: fonteDoTreinando } : id === 'aniversarios' ? { aniversarios: fonteDoAniversario } : id === 'agenda' ? { agenda: fonteDaAgenda } : fontesDe(porBloco.get(id) ?? []),
     }))
     .filter((b): b is NonNullable<typeof b> => b !== null);
   const porId = new Map(blocos.map((b) => [b.id, b]));
@@ -374,12 +386,14 @@ export default function InicioTreinador() {
   const esperandoTodos = verPainel && fonteTodos.situacao === 'carregando';
 
   const aoAtualizarBloco = (id: BlocoDoPainelId) => {
+    if (id === 'treinando') recarregarTreinando();
     if (id === 'semRegistro') recarregarSemRegistro();
     if (id === 'agenda') recarregarAgenda();
     return id === 'aniversarios' ? recarregarAniversarios() : recarregar(porBloco.get(id) ?? []);
   };
   /** Corpo próprio do bloco sem cartões (Aniversários, Agenda e Notas para ver), no tamanho que vale (na edição, o da prévia). */
   const corpoProprio = (id: BlocoDoPainelId, tamanho: TamanhoDoBloco) => {
+    if (id === 'treinando') return treinando.dados ? <CartaoTreinandoAgora dados={treinando.dados} semAtualizacao={treinando.semAtualizacao} /> : null;
     if (id === 'aniversarios') {
       return (
         <BlocoAniversarios aniversariantes={aniversariantes} tamanho={tamanho} dias={diasDoAniversario} hoje={hoje}

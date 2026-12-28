@@ -233,7 +233,7 @@ public class InscricaoService {
         // shortcut: a trava é da linha do link e o teto é da consultoria; vários links abertos ao mesmo tempo podem passar
         // do teto por até (links - 1) envios; trocar por consultorias.travar se isso importar.
         Questionario q = resolver.porCodigoPublicoParaTrava(codigo).orElseThrow(InscricaoPublicaService::linkInvalido);
-        if (inscricoes.countByOrigemCadastroAndCriadaEmAfter(OrigemCadastro.LINK_PUBLICO,
+        if (inscricoes.entradasDoLink(OrigemCadastro.LINK_PUBLICO,
                 Instant.now().minus(JANELA_DO_TETO)) >= limiteDiario) {
             throw new MuitasRequisicoesException(JANELA_DO_TETO.toSeconds());
         }
@@ -420,7 +420,7 @@ public class InscricaoService {
         consultorias.travar(TenantContext.get()); // de dois envios iguais, o segundo já vê o primeiro
         String whatsapp = Formatos.telefone(whatsappBruto);
         // O teto vem antes de procurar o número: com ele cheio, número conhecido e desconhecido recebem a mesma resposta.
-        if (inscricoes.countByOrigemCadastroAndCriadaEmAfter(OrigemCadastro.LINK_PUBLICO,
+        if (inscricoes.entradasDoLink(OrigemCadastro.LINK_PUBLICO,
                 Instant.now().minus(JANELA_DO_TETO)) >= limiteDiario) {
             throw new MuitasRequisicoesException(JANELA_DO_TETO.toSeconds());
         }

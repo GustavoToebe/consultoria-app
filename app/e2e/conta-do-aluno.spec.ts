@@ -419,6 +419,54 @@ test('390 px: uma coluna, sem índice', async ({ page }) => {
   await expect(page.getByRole('navigation', { name: 'Seções da conta' })).toHaveCount(0);
 });
 
+// "Treinando agora": vem ligado, o aluno desliga na Conta e o app para de enviar o sinal do treino.
+test('390 px: desligar o "Treinando agora" na Conta para o envio do sinal', async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await fixarHoje(page);
+  let ligado = true;
+  const api = await simularApi(page, {
+    ...(await sessaoDeAlunoComTreino(page, sessaoComTopSetEBackOff())),
+    ...(await sessao(page, ALUNO, { retornoHabilitado: true })),
+    'POST /aluno/execucoes/lote': (p: PedidoFalso, route: Route) => json(route, { resultados: (p.corpo as { registros: RegistroEnvio[] }).registros.map((r) => ({ id: r.id, situacao: 'ACEITO', motivo: null })) }),
+    'GET /aluno/foto-perfil': erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
+    'GET /aluno/uso-de-imagem': { corpo: { autorizadoEm: null } },
+    'GET /aluno/treino-ao-vivo/preferencia': (_p: PedidoFalso, route: Route) => json(route, { ligado }),
+    'PUT /aluno/treino-ao-vivo/preferencia': (p: PedidoFalso, route: Route) => {
+      ligado = (p.corpo as { ligado: boolean }).ligado;
+      return json(route, { ligado });
+    },
+  });
+  const sinais = () => pedidosDe(api.pedidos, 'POST', '/aluno/treino-ao-vivo').length;
+  const serie = '/aluno/sessao/topo/agacho?data=2026-10-19';
+  await page.goto(serie);
+  await page.getByRole('textbox', { name: 'Carga da série 1, em quilos', exact: true }).fill('80');
+  await page.getByRole('textbox', { name: 'Repetições da série 1', exact: true }).fill('5');
+  await fazerSerie(page, 1);
+  await expect.poll(sinais).toBeGreaterThan(0);
+
+  await page.goto('/aluno/conta');
+  const privacidade = page.getByTestId('secao-privacidade');
+  const interruptor = privacidade.getByRole('switch', { name: 'Mostrar meu treino em andamento' });
+  await expect(interruptor).toBeChecked();
+  await expect(privacidade.getByText(/a equipe do seu treinador vê o treino/)).toBeVisible();
+  await interruptor.click();
+  await expect(interruptor).not.toBeChecked();
+  await expect(privacidade.getByText('Desligado', { exact: true })).toBeVisible();
+  await privacidade.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath('treinando-agora-desligado-390.png') });
+  await semRolagemHorizontal(page);
+
+  // Reaberto na série com o treino ainda em andamento: lê a escolha e não envia mais nada.
+  const antes = sinais();
+  const lidas = pedidosDe(api.pedidos, 'GET', '/aluno/treino-ao-vivo/preferencia').length;
+  await page.goto(serie);
+  await expect(page.getByText('Agachamento de teste').first()).toBeVisible();
+  await expect.poll(() => pedidosDe(api.pedidos, 'GET', '/aluno/treino-ao-vivo/preferencia').length).toBeGreaterThan(lidas);
+  await page.waitForTimeout(1_000);
+  expect(sinais()).toBe(antes);
+  expect(api.errosDaPagina).toEqual([]);
+});
+
 // 04/12: "Sincronizar agora" só aparece com algo para enviar. Uma série marcada sem internet fica na fila do aparelho; na
 // Conta o selo diz o estado e o botão aparece (e envia quando a conexão volta).
 test('390 px: com pendência, o selo diz o estado e "Sincronizar agora" aparece e envia', async ({ page }) => {

@@ -41,6 +41,11 @@ public final class RedatorLgpdImportacao {
      * Substitui dados sensíveis por marcadores neutros e retorna o texto limpo com as listas de dados extraídos.
      */
     public static RedacaoResultado redigir(String textoOriginal) {
+        return redigir(textoOriginal, TELEFONE_REGEX, CEP_REGEX);
+    }
+
+    /** {@code telefone} e {@code cep}: quem tem tabela de números no texto (as fontes do Over) passa expressões mais exigentes. */
+    public static RedacaoResultado redigir(String textoOriginal, Pattern telefone, Pattern cep) {
         if (textoOriginal == null || textoOriginal.isBlank()) {
             return new RedacaoResultado("", List.of(), List.of(), List.of(), List.of());
         }
@@ -71,7 +76,7 @@ public final class RedatorLgpdImportacao {
         texto = sbCpf.toString();
 
         // 3. CEPs
-        Matcher mCep = CEP_REGEX.matcher(texto);
+        Matcher mCep = cep.matcher(texto);
         StringBuilder sbCep = new StringBuilder();
         while (mCep.find()) {
             ceps.add(mCep.group());
@@ -81,7 +86,7 @@ public final class RedatorLgpdImportacao {
         texto = sbCep.toString();
 
         // 4. Telefones
-        Matcher mTel = TELEFONE_REGEX.matcher(texto);
+        Matcher mTel = telefone.matcher(texto);
         StringBuilder sbTel = new StringBuilder();
         while (mTel.find()) {
             String achado = mTel.group();

@@ -120,9 +120,10 @@ for (const largura of [390, 1280]) {
       });
       await page.goto('/treinador');
       await expect(titulo(page)).toBeVisible();
-      // Último bloco da grade, com os 14 dias e o filtro do membro (Meus); sem o ícone de abrir tela.
+      // Antes só do Treinando agora (bloco novo entra no fim da ordem de fábrica), com os 14 dias e o filtro do membro (Meus); sem o ícone de abrir tela.
       // Espera: logo depois da medida os blocos ainda podem trocar de coluna (a ordem do DOM acompanha).
-      await expect(page.getByRole('heading', { level: 2 }).last()).toHaveText('Notas para ver');
+      await expect(page.getByRole('heading', { level: 2 }).nth(-2)).toHaveText('Notas para ver');
+      await expect(page.getByRole('heading', { level: 2 }).last()).toHaveText('Treinando agora');
       await expect(page.getByText('Últimos 14 dias · Só os meus alunos', { exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Abrir Notas para ver' })).toHaveCount(0);
       expect(api.buscas).toEqual(['meus=true']);
@@ -540,6 +541,9 @@ const MISTURADAS: AvisoDeNotaNoTreino[] = [
 for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
   test(`cartões com 1, 2, 3 e 5 notas: vão igual, coluna pela ordem, dor à vista e "+1 nota" abre no aluno (${largura}px)`, async ({ page }) => {
     const api = await preparar(page, { largura, avisos: { corpo: resposta(MISTURADAS) } });
+    // Sem o Treinando agora: ele dividiria a linha com as Notas, que em 3440 não teriam largura para as 3 colunas daqui.
+    await page.addInitScript(([id]) => localStorage.setItem(`treinos:${id}:preferencias`,
+      JSON.stringify({ painelDoInicio: { ordem: [], escondidos: ['treinando'], meus: {} } })), [TREINADOR.id] as const);
     await page.goto('/treinador');
     const bloco = page.getByRole('list').filter({ has: page.getByRole('button', { name: 'Marcar as 5 como vistas: Davi Fictício' }) }).last();
     const cartoes = bloco.getByRole('listitem');

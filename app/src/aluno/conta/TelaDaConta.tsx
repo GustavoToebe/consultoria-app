@@ -6,6 +6,7 @@ import { Linking, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { ErroApi } from '../../api/cliente';
 import { meuPerfilDaComunidade } from '../../api/comunidade';
 import { linkDeIndicacao, meusDados, usoDeImagem } from '../../api/rotas';
+import { lerEscolhaDoAoVivo } from '../../api/treinoAoVivo';
 import { colunasDaConta } from '../../dominio/colunasDaConta';
 import {
   contatoDaConsultoriaNaConta, existeContratosNaConta, resumoDoApelido, resumoDoContratoNaConta, resumoDosDados, secoesVisiveis, type ChaveDaSecao,
@@ -31,7 +32,8 @@ import { useCarregar } from '../../ui/useCarregar';
 import { CHAVE_DO_MEU_PERFIL } from '../AvisoDoPerfil';
 import { CartaoCiclo } from '../CartaoCiclo';
 import { CartaoConvidarAmigo } from '../CartaoConvidarAmigo';
-import { CartaoUsoDeImagem, usoDeImagemAparece } from '../CartaoUsoDeImagem';
+import { CartaoTreinandoAgora } from '../CartaoTreinandoAgora';
+import { CartaoUsoDeImagem, escolhaAparece } from '../CartaoUsoDeImagem';
 import { InterruptorDeLembretesDeCompromisso } from '../compromissos/InterruptorDeLembretesDeCompromisso';
 import { ColunasMedidas, type PecaMedida } from '../inicio/ColunasMedidas';
 import { useContratosDoAluno, useRecarregarContratosAoFocar } from '../contratos/ContratosDoAlunoProvider';
@@ -67,7 +69,8 @@ const semConexao = (erro: unknown) => erro instanceof ErroApi && erro.semConexao
  * e-mail, selo da situação do plano e as linhas "Meus dados" e "Perfil na comunidade"; o Ciclo logo abaixo), Sua consultoria
  * (WhatsApp e redes; só com algum dos dois), Meu plano (com os lembretes), Meus contratos, Convidar um amigo, App, Privacidade,
  * Conta (Trocar senha, ou "Criar senha" para quem só entra pelo código do e-mail, e Sair) e, por último e sozinho, "Excluir minha conta" (zona de perigo, longe do Sair). A tela lê
- * uma vez o que as linhas, o cabeçalho e as folhas mostram (meus dados, perfil da Comunidade, convite e uso das fotos) e passa
+ * uma vez o que as linhas, o cabeçalho e as folhas mostram (meus dados, perfil da Comunidade, convite, uso das fotos e
+ * "Treinando agora") e passa
  * a eles. Os detalhes (Meu perfil, Meus dados, Trocar senha, Aparência) abrem em folha: painel à direita no PC, folha de baixo
  * no celular; ficam fora do arranjo, para cruzar a largura não perder o que foi digitado. Na web (contêiner do treinador) os
  * cartões vão em colunas empilhadas pela altura medida (`ColunasMedidas`, a variante da `ui/Alvenaria` do Início e da Dieta:
@@ -95,6 +98,7 @@ export function TelaDaConta() {
   const perfil = useCarregar(online ? 'aluno-perfil-comunidade' : null, () => meuPerfilDaComunidade());
   const indicacao = useCarregar(online ? 'aluno-indicacao' : null, () => linkDeIndicacao());
   const uso = useCarregar('uso-de-imagem', usoDeImagem);
+  const aoVivo = useCarregar(sessao.retornoHabilitado ? 'treinando-agora' : null, lerEscolhaDoAoVivo);
 
   // O atalho da Comunidade abre o Meu perfil pelo endereço (sem estado copiado num efeito); fechar tira o parâmetro.
   const pedidoDoAtalho = secao === CHAVE_DO_MEU_PERFIL;
@@ -128,7 +132,7 @@ export function TelaDaConta() {
   const falha = 'Não foi possível carregar. Abra para tentar de novo.';
   const resumoDoPerfil = perfil.dados && meus ? resumoDoApelido(meus.apelido) : perfil.erro || dados.erro ? falha : 'Carregando seu perfil…';
   const resumoDeMeusDados = meus ? resumoDosDados(meus.nome, meus.telefone) : dados.erro ? falha : 'Carregando seus dados…';
-  const usoAparece = usoDeImagemAparece(uso);
+  const usoAparece = escolhaAparece(uso);
   const whatsapp = contato?.whatsapp;
 
   // O conteúdo de cada cartão; a ordem e a coluna fixa vêm de `secoes` (só entra o que existe: peça vazia deixaria um vão).
@@ -181,6 +185,7 @@ export function TelaDaConta() {
     privacidade: () => (
       <SecaoDaConta chave="privacidade" titulo={titulo('privacidade')}>
         {usoAparece ? <CartaoUsoDeImagem carga={uso} /> : null}
+        {escolhaAparece(aoVivo) ? <CartaoTreinandoAgora carga={aoVivo} /> : null}
         <LinhaDaConta titulo="Termos e privacidade" Icone={FileText} href="/aluno/termos" />
       </SecaoDaConta>
     ),

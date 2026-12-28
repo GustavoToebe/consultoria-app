@@ -27,7 +27,7 @@ import java.util.UUID;
 @ExigeAgente
 public class AgentePreferenciasController {
 
-    public record PreferenciaRequest(String categoria, @NotBlank @Size(max = MemoriaDoAgente.TEXTO_MAXIMO) String texto) {
+    public record PreferenciaRequest(String categoria, Secao secao, @NotBlank @Size(max = MemoriaDoAgente.TEXTO_MAXIMO) String texto) {
     }
 
     private static final String PERMISSAO = "hasAuthority('PERM_TREINO_ALTERAR') or hasAuthority('PERM_DIETA_ALTERAR') "
@@ -49,13 +49,13 @@ public class AgentePreferenciasController {
     @PreAuthorize(GRAVAR)
     @PostMapping("/agente/preferencias")
     public MemoriaDoAgente.Preferencia criar(@AuthenticationPrincipal UsuarioAutenticado eu, @RequestBody @Valid PreferenciaRequest corpo) {
-        return memoria.guardar(corpo.categoria(), corpo.texto(), eu.usuarioId());
+        return memoria.guardar(corpo.categoria(), corpo.secao(), corpo.texto(), eu.usuarioId());
     }
 
     @PreAuthorize(GRAVAR)
     @PutMapping("/agente/preferencias/{id}")
     public MemoriaDoAgente.Preferencia alterar(@PathVariable UUID id, @RequestBody @Valid PreferenciaRequest corpo) {
-        return memoria.alterar(id, corpo.categoria(), corpo.texto());
+        return memoria.alterar(id, corpo.categoria(), corpo.secao(), corpo.texto());
     }
 
     @PreAuthorize(GRAVAR)

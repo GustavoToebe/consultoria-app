@@ -1,4 +1,4 @@
-import { router, usePathname, type Href } from 'expo-router';
+import { Navigator, router, usePathname, type Href } from 'expo-router';
 import { createContext, useContext, useEffect, useLayoutEffect, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
@@ -75,6 +75,8 @@ function criarQuadro() {
 }
 type Quadro = ReturnType<typeof criarQuadro>;
 
+const ROTA_DE_EDITOR = /^(treinos|dietas|mobilidades)\/\[id\]\/editar$/;
+
 const ContextoDaMoldura = createContext<Quadro | null>(null);
 
 export { planoDoCaminho, useEstadoDaAba } from './sessaoDaPasta';
@@ -84,9 +86,14 @@ function inerteNaWeb(no: unknown) {
   if (Platform.OS === 'web' && no && typeof (no as HTMLElement).setAttribute === 'function') (no as HTMLElement).setAttribute('inert', '');
 }
 
-/** No layout do treinador, em volta do `<Slot />`: a moldura só nas rotas `editar` dos planos do aluno; entre elas, fica. */
+/**
+ * No layout do treinador, em volta do `<Slot />`: a moldura só nas rotas `editar` dos planos do aluno; entre elas, fica. Decide pela
+ * rota do navegador, não pelo endereço: ele muda um quadro depois, e a tela seguinte montava dentro da moldura e de novo fora dela
+ * (Configurações, que tem navegador próprio, perdia o item aberto).
+ */
 export function MolduraDosEditores({ children }: { children: ReactNode }) {
-  return planoDoCaminho(usePathname()) ? <MolduraDoEditor>{children}</MolduraDoEditor> : <>{children}</>;
+  const { state } = Navigator.useContext();
+  return ROTA_DE_EDITOR.test(state.routes[state.index]?.name ?? '') ? <MolduraDoEditor>{children}</MolduraDoEditor> : <>{children}</>;
 }
 
 /** A moldura: monta uma vez e recebe a rota (`<Slot />`) como conteúdo. */

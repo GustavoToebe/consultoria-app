@@ -18,6 +18,8 @@ import br.com.treinos.api.execucao.dto.ExecucaoDtos.Situacao;
 import br.com.treinos.api.notas.NotaDeExercicioRepository;
 import br.com.treinos.api.notas.NotaDeExercicioService;
 import br.com.treinos.api.tenant.TenantContext;
+import br.com.treinos.api.treinoaovivo.TreinoAoVivo;
+import br.com.treinos.api.treinoaovivo.TreinoAoVivoRepository;
 import br.com.treinos.api.sessoesconcluidas.SessaoConcluidaDtos.RegistroSessaoConcluida;
 import br.com.treinos.api.sessoesconcluidas.SessaoConcluidaDtos.SessaoConcluidaLinha;
 import br.com.treinos.api.sessoesconcluidas.SessaoConcluidaDtos.SessoesConcluidasResponse;
@@ -90,11 +92,13 @@ public class SessaoConcluidaService {
     private final UsuarioRepository usuarios;
 
     private final ApplicationEventPublisher eventos;
+    private final TreinoAoVivoRepository aoVivo;
 
     public SessaoConcluidaService(SessaoConcluidaUpsert upsert, SessaoConcluidaRepository registros,
                                   IndicesDeVersao indicesDeVersao, AlunoRepository alunos, SessaoConcluidaVistoRepository vistos,
                                   NotaDeExercicioService notas, ExecucaoSerieRepository series,
-                                  UsuarioRepository usuarios, ApplicationEventPublisher eventos) {
+                                  UsuarioRepository usuarios, ApplicationEventPublisher eventos, TreinoAoVivoRepository aoVivo) {
+        this.aoVivo = aoVivo;
         this.eventos = eventos;
         this.series = series;
         this.vistos = vistos;
@@ -189,7 +193,8 @@ public class SessaoConcluidaService {
         exigirAluno(alunoId);
         boolean sensivel = AcessoAtual.pode("ALUNO_SENSIVEL_LER");
         SessoesConcluidasResponse base = montar(alunoId, de, ate, sensivel);
-        return new SessoesConcluidasResponse(base.totalConcluidos(), comAcompanhamento(alunoId, base.sessoes(), sensivel));
+        return new SessoesConcluidasResponse(base.totalConcluidos(), comAcompanhamento(alunoId, base.sessoes(), sensivel),
+                aoVivo.findById(alunoId).map(TreinoAoVivo::getRecebidoEm).orElse(null));
     }
 
     /** O que só o cartão da ficha usa: quem viu, a dor, as séries e a miniatura. As linhas vêm da mais nova para a mais antiga. */
@@ -288,7 +293,7 @@ public class SessaoConcluidaService {
             throw new BadRequestException("Período inválido (até 1 ano).");
         }
         return new SessoesConcluidasResponse(registros.contarConcluidas(alunoId),
-                carregar(alunoId, inicio, fim, sensivel));
+                carregar(alunoId, inicio, fim, sensivel), null);
     }
 
     /** {@code sensivel} falso = linha restrita (decisão do Gustavo, 30/11): comentário, esforço e mídias não saem da API. */

@@ -7,8 +7,8 @@ import dados from './largurasDasFontes.json';
  * `paridade-arte/arte-casos.json` trava os dois. Medidas em px do arquivo; cores em `#RRGGBB` (cor de arquivo, não de tela).
  */
 export type FormatoDaArte = 'QUADRADO' | 'FEED' | 'STORIES';
-/** `TEXTO` é a letra do app; as outras são as do nome da consultoria. */
-export type FonteDaArte = Fonte | 'TEXTO';
+/** `TEXTO` é a letra do app; `TEXTO_LEVE` e `SERIFADA`, só dos posts; as outras são as do nome da consultoria. */
+export type FonteDaArte = Fonte | 'TEXTO' | 'TEXTO_LEVE' | 'SERIFADA';
 
 export const LARGURA_DA_ARTE = 1080;
 export const ALTURAS: Record<FormatoDaArte, number> = { QUADRADO: 1080, FEED: 1350, STORIES: 1920 };
@@ -24,10 +24,15 @@ export interface Retangulo {
 export type ElementoDaArte =
   | { tipo: 'forma'; lugar: Retangulo; cor: string; raio: number }
   | { tipo: 'foto'; lugar: Retangulo; raio: number; indice: number }
-  | { tipo: 'logo'; lugar: Retangulo }
+  | { tipo: 'logo'; lugar: Retangulo; alinhar?: Alinhamento }
   | TextoDaArte;
 
-/** Centralizado: o maior tamanho entre `minimo` e `maximo` que cabe em até `linhas`. */
+export type Alinhamento = 'ESQUERDA' | 'DIREITA';
+
+/**
+ * No meio do lugar, ou encostado num lado com `alinhar`: o maior tamanho entre `minimo` e `maximo` que cabe em até `linhas`.
+ * `entrelinha`, em centésimos do tamanho, troca a altura de linha.
+ */
 export interface TextoDaArte {
   tipo: 'texto';
   lugar: Retangulo;
@@ -37,6 +42,8 @@ export interface TextoDaArte {
   maximo: number;
   minimo: number;
   linhas: number;
+  alinhar?: Alinhamento;
+  entrelinha?: number;
 }
 
 export interface Arte {
@@ -54,6 +61,7 @@ export interface TextoAjustado {
 }
 
 const ENTRELINHA = 115;
+export const entrelinhaDoTexto = (t: TextoDaArte): number => t.entrelinha ?? ENTRELINHA;
 const PASSO = 2;
 const RETICENCIAS = '…';
 
@@ -102,7 +110,7 @@ function quebrar(palavras: readonly string[], t: TextoDaArte, tamanho: number): 
 
 /** No menor tamanho: as linhas que cabem, e na última o que cabe com reticências. */
 function cortar(palavras: readonly string[], t: TextoDaArte): string[] {
-  const maximo = Math.max(1, Math.min(t.linhas, Math.floor((t.lugar.altura * 100) / (t.minimo * ENTRELINHA))));
+  const maximo = Math.max(1, Math.min(t.linhas, Math.floor((t.lugar.altura * 100) / (t.minimo * entrelinhaDoTexto(t)))));
   const linhas: string[] = [];
   let i = 0;
   while (linhas.length < maximo - 1 && i < palavras.length && cabe(palavras[i], t, t.minimo)) {
@@ -122,13 +130,13 @@ export function ajustarTexto(t: TextoDaArte): TextoAjustado {
   let linhas: string[] | null = null;
   for (; tamanho >= t.minimo; tamanho -= PASSO) {
     linhas = quebrar(palavras, t, tamanho);
-    if (linhas && linhas.length <= t.linhas && linhas.length * tamanho * ENTRELINHA <= t.lugar.altura * 100) break;
+    if (linhas && linhas.length <= t.linhas && linhas.length * tamanho * entrelinhaDoTexto(t) <= t.lugar.altura * 100) break;
     linhas = null;
   }
   const cortado = linhas === null;
   const prontas = linhas ?? cortar(palavras, t);
   if (cortado) tamanho = t.minimo;
-  const alturaDaLinha = (tamanho * ENTRELINHA) / 100;
+  const alturaDaLinha = (tamanho * entrelinhaDoTexto(t)) / 100;
   const topo = t.lugar.y + (t.lugar.altura - prontas.length * alturaDaLinha) / 2;
   const ateABase = alturaDaLinha / 2 + (fontes[t.fonte].capitular * tamanho) / 2000;
   return { tamanho, linhas: prontas.map((texto, i) => ({ texto, base: topo + i * alturaDaLinha + ateABase })), cortado };

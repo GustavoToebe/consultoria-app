@@ -126,7 +126,7 @@ public class AlunoLoteService {
             } else if (aluno.isAtivo()) {
                 alunoService.aplicarSituacao(aluno, false);
                 alunos.save(aluno);
-                auditoria.registrarEvento("ALUNO_SITUACAO", "ALUNO", aluno.getId(), "Alterou a situação do aluno.");
+                alunoService.auditarSituacao(aluno);
                 alterados++;
             }
         }
@@ -165,7 +165,7 @@ public class AlunoLoteService {
             } else {
                 alunoService.aplicarSituacao(aluno, true);
                 alunos.save(aluno);
-                auditoria.registrarEvento("ALUNO_SITUACAO", "ALUNO", aluno.getId(), "Alterou a situação do aluno.");
+                alunoService.auditarSituacao(aluno);
                 alterados++;
                 if (vagasDoPlano != null) {
                     vagasDoPlano--;

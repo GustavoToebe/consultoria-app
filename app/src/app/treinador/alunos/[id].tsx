@@ -1,6 +1,6 @@
 import { useSessao } from '../../../sessao/SessaoProvider';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Camera, UserCheck, UserMinus } from 'lucide-react-native';
+import { Camera, FileText, UserCheck, UserMinus } from 'lucide-react-native';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { BackHandler, Platform, StyleSheet, View } from 'react-native';
 
@@ -44,6 +44,7 @@ import { DadosDoAluno } from '../../../treinador/DadosDoAluno';
 import { AcoesDePrivacidade } from '../../../treinador/privacidade/AcoesDePrivacidade';
 import { Abas } from '../../../ui/Abas';
 import { useAviso } from '../../../ui/Aviso';
+import { Botao } from '../../../ui/Botao';
 import { useSaidaGuardada } from '../../../ui/GuardaDeSaida';
 import { Esqueleto } from '../../../ui/Esqueleto';
 import { MensagemErro } from '../../../ui/Estados';
@@ -295,7 +296,15 @@ export default function FichaAluno() {
     const lista = blocosDaAba(aba, contexto);
     // Ficha › Dados (24/11): as colunas independentes (duas, ou três pela largura medida) e a ordem no celular moram no `BlocosDaFicha`.
     if (aba === 'ficha') return <BlocosDaFicha alunoId={a.id} blocos={lista} largura={largura} editando={editando} bloco={(b, colunas, esticar) => bloco(b, a, colunas, esticar)} />;
-    const seletor = aba === 'evolucao' ? <SeletorDePeriodo valor={periodoDaAba} aoMudar={(p) => setPeriodoDaAba({ ...p, mexeu: true })} /> : null;
+    const seletor = aba === 'evolucao' ? (
+      <View style={estilos.topoDaEvolucao}>
+        <View style={estilos.periodo}><SeletorDePeriodo valor={periodoDaAba} aoMudar={(p) => setPeriodoDaAba({ ...p, mexeu: true })} /></View>
+        {pode('REGISTRO_LER') ? (
+          <Botao rotulo="Relatório" rotuloAcessivel="Abrir o relatório do aluno" tipo="secundario" Icone={FileText}
+            aoTocar={() => router.navigate({ pathname: '/treinador/alunos/[id]/relatorio', params: { id: a.id } })} />
+        ) : null}
+      </View>
+    ) : null;
     // Tela larga (24/11): Acompanhamento e Evolução em duas pilhas quando cada uma tem 1000 px (2560 em diante), equilibradas
     // pela altura medida (Evolução 28/11; Acompanhamento 11/12).
     const pilhas = aba === 'evolucao' ? (evolucaoEmDuasPilhas(lista, largura, espaco(3)) ? lista : null)
@@ -462,6 +471,10 @@ const estilos = StyleSheet.create({
   // No PC as contagens alinham pelo topo (cada uma com a própria altura, sem esticar o vazio); no celular, uma sequência.
   contagens: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(3), alignItems: 'flex-start' },
   contagem: { flexGrow: 1, flexShrink: 1, flexBasis: 420, minWidth: 0 },
+  // O período à esquerda e o relatório à direita; no celular, um embaixo do outro.
+  topoDaEvolucao: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: espaco(1.5) },
+  // Sem o teto, as opções não quebram linha no celular e saem da tela.
+  periodo: { flexShrink: 1, maxWidth: '100%' },
   blocoDoProgresso: { gap: espaco(3) },
   esticar: { flexGrow: 1 },
 });
