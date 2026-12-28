@@ -1,6 +1,7 @@
 package br.com.treinos.api.gamificacao;
 
 import br.com.treinos.api.gamificacao.regras.Calculo;
+import br.com.treinos.api.gamificacao.regras.Calculo.CardioAPe;
 import br.com.treinos.api.gamificacao.regras.Calculo.Ciclo;
 import br.com.treinos.api.gamificacao.regras.Calculo.Fatos;
 import br.com.treinos.api.gamificacao.regras.Calculo.Periodo;
@@ -54,10 +55,15 @@ class CalculoTest {
         List<LocalDate> atualizacoes = List.of();
         LocalDate publicacao;
         List<LocalDate> enquetes = List.of();
+        List<CardioAPe> cardios = List.of();
+
+        Fatos fatos() {
+            return new Fatos(treinos, versoes, planos, recordes, series, mobilidade, dieta, agua, ciclos,
+                    atualizacoes, publicacao, enquetes, cardios);
+        }
 
         Resultado calcular(LocalDate hoje) {
-            return Calculo.calcular(new Fatos(treinos, versoes, planos, recordes, series, mobilidade, dieta, agua, ciclos,
-                    atualizacoes, publicacao, enquetes), hoje);
+            return Calculo.calcular(fatos(), hoje);
         }
     }
 
@@ -80,6 +86,8 @@ class CalculoTest {
             case DIAS_DE_AGUA -> m.agua = dias(n);
             case ATUALIZACOES_NO_PRAZO -> m.atualizacoes = dias(n);
             case ENQUETES -> m.enquetes = dias(n);
+            case KM_NUM_CARDIO -> m.cardios = List.of(new CardioAPe(SEGUNDA, n * 1000));
+            case KM_DE_CARDIO -> m.cardios = dias(n).stream().map(d -> new CardioAPe(d, 1000)).toList();
             case PUBLICACOES -> m.publicacao = n > 0 ? SEGUNDA : null;
             case CICLOS_FECHADOS -> {
                 for (int i = 0; i < n; i++) {
@@ -114,8 +122,22 @@ class CalculoTest {
     }
 
     @Test
-    void catalogoTem54ESomaOXpDoPlano() {
-        assertThat(Emblema.values()).hasSize(54);
+    void cardioContaOMaiorRegistroEASomaSemDarXpNemSemana() {
+        Montagem m = new Montagem();
+        m.cardios = List.of(new CardioAPe(SEGUNDA.plusDays(1), 4999), new CardioAPe(SEGUNDA, 4999));
+        Resultado r = m.calcular(SEGUNDA.plusDays(1));
+        assertThat(r.ganhoEm(Emblema.CARDIO_5K)).isNull();
+        assertThat(r.progresso(Emblema.CARDIO_5K)).isEqualTo(4);
+        assertThat(r.progresso(Emblema.CARDIO_100KM)).isEqualTo(9); // os metros somam antes de virar km
+        assertThat(r.lancamentos()).isEmpty();
+        assertThat(r.sequencia().atual()).isZero();
+        assertThat(Calculo.daTemporada(m.fatos())).isEmpty();
+        assertThat(List.of(Emblema.CARDIO_5K, Emblema.CARDIO_10K, Emblema.CARDIO_100KM)).allSatisfy(e -> assertThat(e.xp()).isZero());
+    }
+
+    @Test
+    void catalogoTem57ESomaOXpDoPlano() {
+        assertThat(Emblema.values()).hasSize(57);
         assertThat(java.util.Arrays.stream(Emblema.values()).mapToInt(Emblema::xp).sum()).isEqualTo(2530);
     }
 

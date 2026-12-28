@@ -11,18 +11,24 @@ import br.com.treinos.api.execucao.SincronizacaoService;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.LoteResponse;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.ResultadoRegistro;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.Situacao;
+import br.com.treinos.api.gamificacao.AtividadeDoAluno;
 import br.com.treinos.api.pastas.TravaDaPastaConcluida;
+import br.com.treinos.api.treino.ConteudoTreino;
+import br.com.treinos.api.treino.PlanoTreinoVersao;
+import br.com.treinos.api.treino.PlanoTreinoVersaoRepository;
 import br.com.treinos.api.web.Exigir;
 import br.com.treinos.api.web.Fuso;
 import br.com.treinos.api.web.NaoEncontradoException;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -32,8 +38,8 @@ import java.util.stream.Collectors;
 
 /**
  * Registro do que o aluno fez no cardio (docs/planos/cardio-registro-e-imagem.md). Cardio avulso nunca grava em
- * {@code execucao_serie} nem em {@code sessao_concluida} e o registro não publica atividade: não conta XP, semana, ranking nem
- * reengajamento. A consultoria e o aluno vêm sempre da sessão.
+ * {@code execucao_serie} nem em {@code sessao_concluida}: não conta XP, semana, ranking nem reengajamento. A atividade publicada
+ * serve só aos emblemas de cardio, que não dão XP. A consultoria e o aluno vêm sempre da sessão.
  */
 @Service
 public class CardioService {
@@ -42,7 +48,6 @@ public class CardioService {
     private static final int DIAS_PARA_TRAS = 60;
     /** Sem chave natural, cada id novo é uma linha: o teto segura um envio em laço. */
     static final int AVULSOS_POR_DIA = 30;
-    private static final int PERIODO_MAXIMO_DIAS = 366;
 
     private final CardioUpsert upsert;
     private final RegistroCardioRepository registros;
@@ -51,10 +56,14 @@ public class CardioService {
     private final ExercicioRepository biblioteca;
     private final TravaDaPastaConcluida trava;
     private final AlunoRepository alunos;
+    private final PlanoTreinoVersaoRepository planos;
+    private final ApplicationEventPublisher eventos;
+    private final JsonMapper json;
 
     public CardioService(CardioUpsert upsert, RegistroCardioRepository registros, IndicesDeVersao indices,
                          SincronizacaoService sincronizacao, ExercicioRepository biblioteca, TravaDaPastaConcluida trava,
-                         AlunoRepository alunos) {
+                         AlunoRepository alunos, PlanoTreinoVersaoRepository planos, ApplicationEventPublisher eventos,
+                         JsonMapper json) {
         this.upsert = upsert;
         this.registros = registros;
         this.indices = indices;
@@ -62,6 +71,9 @@ public class CardioService {
         this.biblioteca = biblioteca;
         this.trava = trava;
         this.alunos = alunos;
+        this.planos = planos;
+        this.eventos = eventos;
+        this.json = json;
     }
 
     /** O que vale para o lote inteiro, lido uma vez. */
@@ -93,6 +105,7 @@ public class CardioService {
         for (CardioDtos.Registro r : recebidos) {
             resultados.add(receber(lote, r));
         }
+        eventos.publishEvent(new AtividadeDoAluno(consultoriaId, alunoId));
         return new LoteResponse(resultados);
     }
 
@@ -213,8 +226,10 @@ public class CardioService {
     private List<RegistroCardio> noPeriodo(UUID alunoId, LocalDate de, LocalDate ate) {
         LocalDate fim = ate == null ? LocalDate.now(Fuso.BRASILIA) : ate;
         LocalDate inicio = de == null ? fim.minusDays(13) : de;
-        if (inicio.isAfter(fim) || ChronoUnit.DAYS.between(inicio, fim) > PERIODO_MAXIMO_DIAS) {
-            throw new BadRequestException("Período inválido (até 1 ano).");
+        // shortcut: sem teto de período, porque a evolução e os recordes leem o histórico inteiro; paginar quando um aluno passar
+        // de alguns milhares de registros.
+        if (inicio.isAfter(fim)) {
+            throw new BadRequestException("Período inválido.");
         }
         return registros.findByAlunoIdAndRemovidoFalseAndDataBetweenOrderByDataDescAlteradoNoAparelhoEmDesc(alunoId, inicio, fim);
     }
@@ -227,6 +242,7 @@ public class CardioService {
         Map<UUID, String> nomes = biblioteca.findAllById(lista.stream().map(RegistroCardio::getExercicioId)
                         .filter(Objects::nonNull).distinct().toList()).stream()
                 .collect(Collectors.toMap(Exercicio::getId, Exercicio::getNome));
+        Map<UUID, Map<UUID, PedidoDoCardio>> pedidos = pedidos(versoes.keySet());
         return lista.stream().map(c -> {
             IndiceVersao v = c.getPlanoVersaoId() == null ? null : versoes.get(c.getPlanoVersaoId());
             // Como no histórico de séries: o nome da versão executada; a biblioteca só na troca livre e no avulso.
@@ -236,8 +252,30 @@ public class CardioService {
                         ? nomes.getOrDefault(c.getExercicioId(), v.nomeExercicio(c.getExercicioUid()))
                         : v.nomeExercicio(c.getExercicioUid(), c.getExercicioId());
             }
-            return new CardioDtos.DoTreinador(c.registro(restrito), c.getPlanoVersaoId() != null, nome, restrito);
+            PedidoDoCardio pedido = c.getPlanoVersaoId() == null ? null
+                    : pedidos.getOrDefault(c.getPlanoVersaoId(), Map.of()).get(c.getSerieUid());
+            return new CardioDtos.DoTreinador(c.registro(restrito), c.getPlanoVersaoId() != null, nome, restrito, pedido);
         }).toList();
+    }
+
+    /** Por versão executada e série, o que o plano pedia. */
+    private Map<UUID, Map<UUID, PedidoDoCardio>> pedidos(Set<UUID> versaoIds) {
+        Map<UUID, Map<UUID, PedidoDoCardio>> mapa = new HashMap<>();
+        if (versaoIds.isEmpty()) {
+            return mapa;
+        }
+        for (PlanoTreinoVersao v : planos.findByIdIn(versaoIds)) {
+            Map<UUID, PedidoDoCardio> daVersao = new HashMap<>();
+            json.readValue(v.getConteudo(), ConteudoTreino.class).todasAsSessoes().forEach(s -> s.exerciciosOuVazio()
+                    .forEach(e -> e.seriesOuVazio().forEach(serie -> {
+                        PedidoDoCardio pedido = PedidoDoCardio.de(serie.cardio());
+                        if (serie.uid() != null && pedido != null) {
+                            daVersao.put(serie.uid(), pedido);
+                        }
+                    })));
+            mapa.put(v.getId(), daVersao);
+        }
+        return mapa;
     }
 
     private void exigirAluno(UUID alunoId) {

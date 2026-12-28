@@ -1873,6 +1873,14 @@ export interface CardioDoTreinador extends RegistroCardio {
   doPlano: boolean;
   exercicioNome: string | null;
   restrito: boolean;
+  /** O que a versão executada pedia; nulo no avulso ou se o bloco não diz tempo nem distância. */
+  pedido?: PedidoDoCardio | null;
+}
+
+/** Intervalado: `duracaoSeg` é o tempo total calculado (`tempoTotalDoBloco`). */
+export interface PedidoDoCardio {
+  duracaoSeg?: number | null;
+  distanciaM?: number | null;
 }
 
 export interface VersaoDetalhe<C> {

@@ -90,7 +90,8 @@ class LeitorDeFatos {
                 fatos.atualizacoesEnviadas(id).stream().filter(e -> !dia(e.enviadaEm()).isAfter(e.combinada()))
                         .map(FatosRepository.Envio::combinada).toList(),
                 primeiraVoz(aluno.getUsuarioId()),
-                enquetes(aluno.getUsuarioId()));
+                enquetes(aluno.getUsuarioId()),
+                fatos.cardiosAPe(id));
     }
 
     /** Os dias das séries que contam para os emblemas: anotar aquecimento ou feeder é opcional e não soma. */

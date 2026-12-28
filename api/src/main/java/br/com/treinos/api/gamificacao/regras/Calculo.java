@@ -85,6 +85,10 @@ public final class Calculo {
     public record Recorde(LocalDate data, String exercicio) {
     }
 
+    /** Um registro de corrida, esteira ou caminhada com distância. */
+    public record CardioAPe(LocalDate data, int metros) {
+    }
+
     /** Uma pasta concluída pelo treinador. */
     public record Ciclo(LocalDate inicio, LocalDate fim, LocalDate concluidaEm) {
     }
@@ -97,7 +101,8 @@ public final class Calculo {
      */
     public record Fatos(List<Treino> treinos, Map<UUID, List<SemanaDaVersao>> versoes, List<Periodo> planos, List<Recorde> recordes,
                         List<LocalDate> series, List<LocalDate> mobilidade, List<LocalDate> dieta, List<LocalDate> agua,
-                        List<Ciclo> ciclos, List<LocalDate> atualizacoesNoPrazo, LocalDate publicacao, List<LocalDate> enquetes) {
+                        List<Ciclo> ciclos, List<LocalDate> atualizacoesNoPrazo, LocalDate publicacao, List<LocalDate> enquetes,
+                        List<CardioAPe> cardios) {
     }
 
     public record Lancamento(String chave, String origem, int pontos, LocalDate data) {
@@ -167,6 +172,21 @@ public final class Calculo {
         datas.put(Criterio.VIRADA, dias.stream().filter(d -> MonthDay.from(d).equals(MonthDay.of(12, 31))
                 || MonthDay.from(d).equals(MonthDay.of(1, 1))).limit(1).toList());
         datas.put(Criterio.ANO_INTEIRO, anoInteiro(dias));
+        // Cardio não entra em treino, semana nem XP: só nestes dois contadores.
+        List<LocalDate> kmNumSo = new ArrayList<>();
+        List<LocalDate> kmSomados = new ArrayList<>();
+        long metros = 0;
+        for (CardioAPe c : f.cardios().stream().sorted(Comparator.comparing(CardioAPe::data)).toList()) {
+            metros += c.metros();
+            while (kmNumSo.size() < c.metros() / 1000) {
+                kmNumSo.add(c.data());
+            }
+            while (kmSomados.size() < metros / 1000) {
+                kmSomados.add(c.data());
+            }
+        }
+        datas.put(Criterio.KM_NUM_CARDIO, kmNumSo);
+        datas.put(Criterio.KM_DE_CARDIO, kmSomados);
         return new Resultado(lancamentos, datas, sequencia);
     }
 

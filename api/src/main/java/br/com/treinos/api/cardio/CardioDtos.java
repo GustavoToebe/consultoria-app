@@ -34,7 +34,11 @@ public final class CardioDtos {
     public record LoteRequest(@NotNull @Size(max = 100) List<@NotNull Registro> registros) {
     }
 
-    /** {@code restrito} = sem {@code ALUNO_SENSIVEL_LER}: batimento, calorias e esforço vêm nulos. */
-    public record DoTreinador(@JsonUnwrapped Registro registro, boolean doPlano, String exercicioNome, boolean restrito) {
+    /**
+     * {@code restrito} = sem {@code ALUNO_SENSIVEL_LER}: batimento, calorias e esforço vêm nulos. {@code pedido}: o que a versão
+     * executada pedia na série; nulo no avulso ou se o bloco não diz tempo nem distância.
+     */
+    public record DoTreinador(@JsonUnwrapped Registro registro, boolean doPlano, String exercicioNome, boolean restrito,
+                              PedidoDoCardio pedido) {
     }
 }

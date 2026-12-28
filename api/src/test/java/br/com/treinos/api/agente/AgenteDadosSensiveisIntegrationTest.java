@@ -99,6 +99,26 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void cardiosSoDeQuemAceitouOAvisoSemEsforcoEDentroDoAlcance() throws Exception {
+        UUID id = api.criarAluno(admin, "Aluno Fictício Cardio");
+        JsonNode login = api.convidarEEntrar(admin, id);
+        api.post("/aluno/cardios", login, Map.of("registros", List.of(Map.of("id", UUID.randomUUID().toString(), "data",
+                hoje.toString(), "tipo", "ESTEIRA", "duracaoSeg", 1800, "distanciaM", 5000, "esforco", 7, "removido", false,
+                "alteradoNoAparelhoEm", java.time.Instant.now().toString()))), 200);
+
+        recusa(admin, "ainda não aceitou", "ver_cardios_do_aluno", "alunoId", id.toString());
+        aceitar(login);
+
+        Uso uso = feliz(admin, "ver_cardios_do_aluno", "alunoId", id.toString());
+        assertThat(uso.texto()).contains("ESTEIRA", "30:00", "5000", "6:00 min/km")
+                .doesNotContain("esforco", "batimento", "calorias");
+        semPermissao("ver_cardios_do_aluno", "alunoId", id.toString());
+        assertThat(usar(membro(false, "ALUNO_LER"), "ver_cardios_do_aluno", "alunoId", id.toString()).ofertada()).isFalse();
+        semAlcance(api.novoTreinador(), id, "ver_cardios_do_aluno", "alunoId", id.toString());
+        semAlcance(membro(true, "REGISTRO_LER", "ALUNO_LER"), id, "ver_cardios_do_aluno", "alunoId", id.toString());
+    }
+
+    @Test
     void anamneseSoDeQuemAceitouOAvisoESemContato() throws Exception {
         UUID semConta = api.criarAluno(admin, "Aluno Fictício Sem Conta");
         UUID id = api.criarAluno(admin, "Aluno Fictício Anamnese");

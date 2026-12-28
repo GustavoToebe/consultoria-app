@@ -415,7 +415,7 @@ class GamificacaoIntegrationTest extends AbstractIntegrationTest {
         concluir(true, Instant.now());
         JsonNode ficha = api.get("/alunos/" + ana + "/gamificacao", admin, 200);
         assertThat(ficha.get("resumo").get("patente").get("codigo").asString()).isEqualTo("FERRO");
-        assertThat(ficha.get("emblemas")).hasSize(54);
+        assertThat(ficha.get("emblemas")).hasSize(57);
         api.get("/alunos/" + ana + "/gamificacao", api.novoTreinador(), 404);
 
         api.put("/consultoria/gamificacao", admin, Map.of("gamificacaoAtiva", false, "rankingAtivo", true), 200);

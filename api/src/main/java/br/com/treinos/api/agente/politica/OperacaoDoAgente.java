@@ -54,6 +54,7 @@ public enum OperacaoDoAgente {
 
     LER_CONTEXTO_ALUNO("ler_contexto_aluno", CONSULTA, ALUNO_DA_CONVERSA, SAUDE, null, "ALUNO_LER"),
     VER_GAMIFICACAO_ALUNO("ver_gamificacao_aluno", CONSULTA, ALUNO_DA_CONVERSA, GERAL, null, "ALUNO_LER"),
+    VER_CARDIOS_DO_ALUNO("ver_cardios_do_aluno", CONSULTA, ALUNO_DA_CONVERSA, SAUDE, null, "REGISTRO_LER", "ALUNO_LER"),
     LER_PLANO_TREINO("ler_plano_treino", CONSULTA, ALUNO_DA_CONVERSA, GERAL, null, "TREINO_LER", "ALUNO_LER"),
     LER_PLANO_DIETA("ler_plano_dieta", CONSULTA, ALUNO_DA_CONVERSA, SAUDE, null, "DIETA_LER", "ALUNO_LER"),
     LER_SUPLEMENTACAO("ler_suplementacao", CONSULTA, ALUNO_DA_CONVERSA, SAUDE, null, "DIETA_LER", "ALUNO_LER"),
