@@ -11,9 +11,9 @@ import java.util.List;
 
 /**
  * Onde cada foto, o título, as etiquetas e a marca entram na imagem de comparação. Função pura: não lê arquivo nem desenha.
- * De 1 a 4 fotos ficam numa fileira só, todas do mesmo tamanho e na proporção de {@link #proporcao}, centradas na área que sobra.
- * Sem moldura, a área vai de ponta a ponta na largura, e a logo tem faixa própria embaixo; o fundo é neutro, menos no
- * Stories, que leva a primeira foto desfocada atrás de tudo. Com moldura, a área fica dentro da margem, com o título em cima e a marca embaixo. Espelhada em {@code app/src/dominio/comparacaoDeFotos.ts};
+ * De 1 a 4 fotos ficam numa fileira só, todas do mesmo tamanho. Sem moldura, elas saem coladas e enchem o quadro, com a logo por
+ * cima (no Stories, o que sobra leva a primeira foto desfocada); com moldura, têm a proporção de {@link #proporcao} e ficam centradas dentro da margem, com o título em cima e a marca
+ * embaixo. Espelhada em {@code app/src/dominio/comparacaoDeFotos.ts};
  * {@code paridade-arte/arte-casos.json} trava os dois.
  */
 public final class LayoutDaComparacao {
@@ -27,8 +27,12 @@ public final class LayoutDaComparacao {
     private static final String QUASE_PRETO = "#111111";
     private static final int MARGEM = 40;
     private static final int VAO = 12;
-    private static final int VAO_SEM_MOLDURA = 8;
     private static final int RAIO = 20;
+    /** Sem moldura, a foto enche a altura até este tanto da largura: no Stories (e com 3 ou 4 fotos) mais que isso viraria uma tira. */
+    private static final double ALTURA_SEM_MOLDURA = 2.5;
+    /** Sem moldura, a logo cabe aqui, por cima das fotos. */
+    private static final int LARGURA_DA_LOGO = 260;
+    private static final int ALTURA_DA_LOGO = 180;
     /** No Stories, o Instagram cobre as pontas da tela: nada de texto nem logo antes daqui. */
     private static final int RESERVA_DO_STORIES = 250;
     private static final int FILETE = 14;
@@ -43,7 +47,7 @@ public final class LayoutDaComparacao {
      * @param titulo  {@code null} = sem título
      * @param antes   qual das duas fotos é a mais antiga, para as etiquetas "Antes" e "Depois"; {@code null} = sem etiquetas
      * @param logoLargura medidas naturais da logo; 0 = a consultoria não tem logo, e com moldura sai o nome dela
-     * @param proporcao largura ÷ altura de cada foto na imagem ({@link #proporcao})
+     * @param proporcao largura ÷ altura de cada foto na imagem ({@link #proporcao}); só com moldura
      */
     public record Opcoes(Moldura moldura, String titulo, Integer antes, boolean comMarca, int logoLargura, int logoAltura,
                          String nomeDaMarca, String corDaMarca, FonteDaArte fonteDaMarca, double proporcao) {
@@ -53,7 +57,7 @@ public final class LayoutDaComparacao {
     }
 
     /**
-     * Largura ÷ altura do quadro das fotos, a mesma em todos os formatos: a média das fotos da imagem, presa. Com "Ver a foto
+     * Largura ÷ altura do quadro das fotos com moldura, a mesma em todos os formatos: a média das fotos da imagem, presa. Com "Ver a foto
      * inteira", a daquela foto. Espelhada em {@code proporcaoDoQuadro} no app, com a soma na mesma ordem.
      *
      * @param fotos   tamanho de cada foto já girada
@@ -83,16 +87,15 @@ public final class LayoutDaComparacao {
         }
         List<Arte.Elemento> elementos = new ArrayList<>();
         if (o.moldura() == null) {
-            int reserva = formato == FormatoDaArte.STORIES ? RESERVA_DO_STORIES : 0;
-            int fim = formato.altura() - (o.temLogo() ? base(formato, true) : reserva);
-            List<Retangulo> lugares = encaixar(quantidade, 0, LARGURA, reserva, fim - reserva, VAO_SEM_MOLDURA, o.proporcao());
+            List<Retangulo> lugares = coladas(quantidade, formato.altura());
+            // No Stories sobra em cima e embaixo: em vez do fundo liso, a primeira foto desfocada.
             if (formato == FormatoDaArte.STORIES) {
                 elementos.add(new Arte.Desfoque(new Retangulo(0, 0, LARGURA, formato.altura()), 0));
             }
             fotos(elementos, lugares, 0);
             etiquetas(elementos, lugares, o, PRETO, BRANCO);
             if (o.temLogo()) {
-                elementos.add(new Arte.Logo(lugarDaMarca(formato)));
+                elementos.add(new Arte.Logo(logoSobreAsFotos(lugares)));
             }
             return new Arte(LARGURA, formato.altura(), QUASE_PRETO, List.copyOf(elementos));
         }
@@ -178,6 +181,26 @@ public final class LayoutDaComparacao {
             lugares.add(new Retangulo(inicio + i * (largura + vao), topo, largura, altura));
         }
         return lugares;
+    }
+
+    /** Sem moldura: as fotos coladas, de ponta a ponta na largura e centradas na altura. */
+    private static List<Retangulo> coladas(int quantidade, int altura) {
+        int largura = LARGURA / quantidade;
+        int daFoto = Math.min(altura, (int) Math.floor(largura * ALTURA_SEM_MOLDURA));
+        List<Retangulo> lugares = new ArrayList<>();
+        for (int i = 0; i < quantidade; i++) {
+            lugares.add(new Retangulo(i * largura, (altura - daFoto) / 2, largura, daFoto));
+        }
+        return lugares;
+    }
+
+    /** No meio, sobre a emenda; com número ímpar de fotos o meio é o corpo da foto central, e ela vai para o pé. */
+    private static Retangulo logoSobreAsFotos(List<Retangulo> fotos) {
+        Retangulo foto = fotos.getFirst();
+        int y = fotos.size() % 2 == 0
+                ? foto.y() + (foto.altura() - ALTURA_DA_LOGO) / 2
+                : foto.y() + foto.altura() - MARGEM - ALTURA_DA_LOGO;
+        return new Retangulo((LARGURA - LARGURA_DA_LOGO) / 2, y, LARGURA_DA_LOGO, ALTURA_DA_LOGO);
     }
 
     private static void fotos(List<Arte.Elemento> elementos, List<Retangulo> lugares, int raio) {

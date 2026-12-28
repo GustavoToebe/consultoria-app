@@ -41,7 +41,7 @@ fora do corpo. O ajuste passa a ser feito na própria foto, sem aba escondida.
 | D2 | Proporção do quadro (largura ÷ altura) | média aritmética das proporções das fotos da imagem, já giradas, presa em [2/3, 4/5] com 2 fotos e [1/2, 3/4] com 3 ou 4. A mesma nos três formatos, com e sem moldura | proposta deste plano |
 | D3 | Quem calcula a proporção | os dois lados, pela mesma regra e casos de paridade (o servidor lê as dimensões do arquivo). Assim as imagens do carrossel que não foram abertas saem iguais à prévia | proposta deste plano |
 | D4 | "Ver a foto inteira" | `fotoInteira` por imagem: o quadro toma a proporção daquela foto, presa em [0,45, 1,8] | proposta deste plano |
-| D5 | Sem moldura | fundo `#111111`, sem título, fotos de ponta a ponta na largura, logo em faixa própria embaixo. No Stories, a primeira foto desfocada no lugar do fundo liso (28/12) | Gustavo (Stories, 28/12); o resto **Gustavo confirma** |
+| D5 | Sem moldura | fundo `#111111`, sem título, fotos de ponta a ponta na largura, logo em faixa própria embaixo | **recusada em 28/12:** o Gustavo pediu de volta as fotos coladas enchendo o quadro, com a logo sobre a emenda; no Stories, o que sobra em cima e embaixo leva a primeira foto desfocada (regra em `docs/regras/api-aluno-ficha-e-dados.md`, "Comparação de fotos") |
 | D6 | Fotos numa fileira só | como hoje; sem grade 2×2 | **Gustavo confirma** |
 | D7 | Texto do 2º ponto | rótulo com "costas", "lado", "lateral" ou "perfil": "Toque no cós do short"; com "frente": "Toque no umbigo"; sem nenhum: "Toque no umbigo (de costas ou de lado, no cós do short)" | proposta deste plano |
 | D8 | Toque na foto | na comparação, só escolhe e mostra os controles; não centraliza mais no ponto | proposta deste plano |
@@ -193,4 +193,4 @@ novos, não pede trio).
 - Logo para fundo escuro na comparação (ver Riscos).
 - `main` adiantada em relação à branch: conflito em `app/src/dominio/preferencias.test.ts` e, com o AD-4, na linha "Comparação de
   fotos" de `docs/regras/api-aluno-ficha-e-dados.md` (a `main` acrescentou a frase de 24/12 sobre a autorização: manter as duas).
-- D5, D6 e a posição de título e logo no Stories com moldura seguem sem a confirmação do Gustavo.
+- D6 e a posição de título e logo no Stories com moldura seguem sem a confirmação do Gustavo.

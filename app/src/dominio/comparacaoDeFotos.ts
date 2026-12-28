@@ -240,7 +240,7 @@ export function problemaDoTitulo(titulo: string, fonte: Fonte): string | null {
 
 /** O que vai em volta das fotos: as mesmas opções de `LayoutDaComparacao.Opcoes`. */
 export interface OpcoesDaArte {
-  /** `null` = só as fotos, sem título, com a logo em faixa própria. */
+  /** `null` = só as fotos, coladas e enchendo o quadro, sem título, com a logo por cima. */
   moldura: MolduraDaImagem | null;
   titulo: string | null;
   /** `indiceDoAntes`; `null` = sem etiquetas. */
@@ -252,11 +252,14 @@ export interface OpcoesDaArte {
   nomeDaMarca: string;
   corDaMarca: string;
   fonteDaMarca: Fonte;
-  /** Largura ÷ altura de cada foto na imagem (`proporcaoDoQuadro`). */
+  /** Largura ÷ altura de cada foto na imagem (`proporcaoDoQuadro`); só com moldura. */
   proporcao: number;
 }
 
-const VAO_SEM_MOLDURA = 8;
+/** Sem moldura, a foto enche a altura até este tanto da largura: no Stories (e com 3 ou 4 fotos) mais que isso viraria uma tira. */
+const ALTURA_SEM_MOLDURA = 2.5;
+/** Sem moldura, a logo cabe aqui, por cima das fotos. */
+const LOGO_SEM_MOLDURA = { largura: 260, altura: 180 };
 const MARGEM = 40;
 const VAO = 12;
 /** No Stories, o Instagram cobre as pontas da tela: nada de texto nem logo antes daqui. */
@@ -298,7 +301,7 @@ export function logoDaComparacao(moldura: MolduraDaImagem | null, corDaMarca: st
 const prender = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
 /**
- * Largura ÷ altura do quadro das fotos, a mesma em todos os formatos: a média das fotos da imagem, presa. Com "Ver a foto
+ * Largura ÷ altura do quadro das fotos com moldura, a mesma em todos os formatos: a média das fotos da imagem, presa. Com "Ver a foto
  * inteira" (`inteira` = índice dela), a daquela foto. Mesma conta de `LayoutDaComparacao.proporcao` no servidor.
  * `fotos`: tamanho de cada uma já girada (`fotoGirada`); enquanto falta algum, 3:4.
  */
@@ -318,6 +321,24 @@ function encaixar(quantidade: number, area: Retangulo, vao: number, proporcao: n
   const inicio = area.x + Math.floor((area.largura - quantidade * largura - (quantidade - 1) * vao) / 2);
   const y = area.y + Math.floor((area.altura - altura) / 2);
   return Array.from({ length: quantidade }, (_, i) => ({ x: inicio + i * (largura + vao), y, largura, altura }));
+}
+
+/** Sem moldura: as fotos coladas, de ponta a ponta na largura e centradas na altura. */
+function coladas(quantidade: number, altura: number): Retangulo[] {
+  const largura = Math.floor(LARGURA_DA_ARTE / quantidade);
+  const daFoto = Math.min(altura, Math.floor(largura * ALTURA_SEM_MOLDURA));
+  return Array.from({ length: quantidade }, (_, i) => ({ x: i * largura, y: Math.floor((altura - daFoto) / 2), largura, altura: daFoto }));
+}
+
+/** No meio, sobre a emenda; com número ímpar de fotos o meio é o corpo da foto central, e ela vai para o pé. */
+function logoSobreAsFotos([foto, ...outras]: readonly Retangulo[]): Retangulo {
+  const { largura, altura } = LOGO_SEM_MOLDURA;
+  const noMeio = outras.length % 2 === 1;
+  return {
+    x: (LARGURA_DA_ARTE - largura) / 2,
+    y: noMeio ? foto.y + Math.floor((foto.altura - altura) / 2) : foto.y + foto.altura - MARGEM - altura,
+    largura, altura,
+  };
 }
 
 const elementosDasFotos = (lugares: readonly Retangulo[], raio: number): ElementoDaArte[] =>
@@ -343,13 +364,11 @@ export function arteDaComparacao(formato: FormatoDaArte, quantidade: number, o: 
   const temLogo = o.comMarca && o.logoLargura > 0 && o.logoAltura > 0;
   const m = COM_MOLDURA[formato];
   if (!o.moldura) {
-    const reserva = formato === 'STORIES' ? RESERVA_DO_STORIES : 0;
-    const fim = altura - (temLogo ? m.base[0] : reserva);
-    const lugares = encaixar(quantidade, { x: 0, y: reserva, largura: LARGURA_DA_ARTE, altura: fim - reserva }, VAO_SEM_MOLDURA, o.proporcao);
+    const lugares = coladas(quantidade, altura);
     const elementos = [...elementosDasFotos(lugares, 0), ...etiquetas(lugares, o.antes, { fundo: PRETO, texto: BRANCO })];
-    // No Stories sobra muito em cima e embaixo: em vez do fundo liso, a primeira foto desfocada.
+    // No Stories sobra em cima e embaixo: em vez do fundo liso, a primeira foto desfocada.
     if (formato === 'STORIES') elementos.unshift({ tipo: 'desfoque', lugar: { x: 0, y: 0, largura: LARGURA_DA_ARTE, altura }, indice: 0 });
-    if (temLogo) elementos.push({ tipo: 'logo', lugar: m.marca });
+    if (temLogo) elementos.push({ tipo: 'logo', lugar: logoSobreAsFotos(lugares) });
     return { largura: LARGURA_DA_ARTE, altura, fundo: QUASE_PRETO, elementos };
   }
   const cores = coresDaMoldura(o.moldura, o.corDaMarca);
