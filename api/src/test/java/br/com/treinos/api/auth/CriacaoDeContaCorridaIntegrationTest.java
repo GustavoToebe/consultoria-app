@@ -48,7 +48,7 @@ class CriacaoDeContaCorridaIntegrationTest extends AbstractIntegrationTest {
 
     private void esperarBloqueio(CompletableFuture<?> outra) {
         for (int i = 0; i < 400 && !outra.isDone(); i++) {
-            if (banco.queryForObject("select count(*) from pg_locks where not granted", Integer.class) > 0) {
+            if (banco.queryForObject("select count(*) from pg_locks where not granted and locktype = 'advisory'", Integer.class) > 0) {
                 return;
             }
             try {
