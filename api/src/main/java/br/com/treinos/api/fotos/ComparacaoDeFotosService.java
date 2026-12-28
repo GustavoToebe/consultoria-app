@@ -90,7 +90,7 @@ public class ComparacaoDeFotosService {
     public record Ajuste(UUID fotoId, Double zoom, Double centroX, Double centroY, Double rotacao) {
     }
 
-    /** Uma imagem pedida. {@code fotoInteira} (opcional, uma das {@code fotoIds}): o quadro toma a proporção dela. */
+    /** Uma imagem pedida. {@code fotoInteira} (opcional, uma das {@code fotoIds}): com moldura, o quadro toma a proporção dela. */
     public record Imagem(List<UUID> fotoIds, UUID fotoInteira) {
     }
 
@@ -103,7 +103,7 @@ public class ComparacaoDeFotosService {
     }
 
     /**
-     * O que vai em volta das fotos. {@code moldura} nula = só as fotos, sem título, com a logo em faixa própria. {@code comLogo}: a logo; com
+     * O que vai em volta das fotos. {@code moldura} nula = só as fotos, coladas, sem título, com a logo por cima. {@code comLogo}: a logo; com
      * moldura e sem logo, o nome da consultoria. {@code etiquetas}: "Antes" e "Depois", pela data de cada foto, nas imagens de duas.
      */
     public record Aparencia(LayoutDaComparacao.Moldura moldura, String titulo, boolean comLogo, boolean etiquetas) {
