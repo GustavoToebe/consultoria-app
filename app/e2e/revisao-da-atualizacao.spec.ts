@@ -473,6 +473,16 @@ test('revisão: aba Evolução com os cartões da ficha, no endereço (1280px)',
   expect(errosDaPagina).toEqual([]);
 });
 
+test('revisão: o peso da aba Evolução traz o "Desde o começo" ao lado do feedback (1280px)', async ({ page }) => {
+  const pesos = [['2026-09-01', 82], ['2026-10-01', 81], ['2026-11-01', 80]].map(([data, pesoKg], i) => ({ id: `p${i}`, data, pesoKg, variacao: i ? -1 : null, observacao: null }));
+  const { errosDaPagina } = await abrir(page, 1280, 900, { extra: { [`GET /alunos/${ALUNO_ID}/pesos`]: { corpo: pesos } } });
+  await page.getByRole('tab', { name: 'Evolução', exact: true }).click();
+  await expect(page.getByLabel('Desde o começo: desceu 2,0 kg, comparado a 82,0 kg em 01/09/2026', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Seu feedback para o aluno', { exact: true })).toBeVisible();
+  await capturar(page, 'revisao-1280-evolucao-peso');
+  expect(errosDaPagina).toEqual([]);
+});
+
 test('revisão: o feedback digitado sobrevive ao cruzar a largura do apoio', async ({ page }) => {
   await abrir(page, 1280, 900);
   await page.getByLabel('Seu feedback para o aluno', { exact: true }).fill('Texto fictício de feedback.');
