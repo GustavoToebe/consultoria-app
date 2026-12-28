@@ -134,3 +134,9 @@ O macOS fica desligado (input `macos`) até existirem as credenciais da Apple; m
 - Nenhuma credencial, token ou dado clínico é gravado em log, título de janela ou resumo de diagnóstico.
 - A WebView nunca recebe nem envia caminhos livres do sistema de arquivos; todos os arquivos passam por identificadores opacos no backend Rust.
 - Atualizações são sempre verificadas por assinatura criptográfica antes da instalação e precedidas de backup pré-migração do banco local.
+
+### Criar a chave do atualizador (uma vez)
+
+Num terminal seu, na raiz do repositório: `node desktop/scripts/criar-chave-atualizador.mjs`. Pede a senha, guarda a chave em
+`%USERPROFILE%\.overtraining-desktop`, grava a pública no `tauri.conf.json` e envia os dois segredos ao environment
+`desktop-release` (já criado: só a `main`, com aprovação). Guarde cópia da chave e da senha fora do computador.
