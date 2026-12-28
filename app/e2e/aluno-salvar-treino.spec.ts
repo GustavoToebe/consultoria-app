@@ -184,11 +184,12 @@ test('sem internet: salva no aparelho, avisa que a mídia sobe depois e envia qu
   // Série 1 só com o peso: não se salva sozinha, mas o treino já começou no primeiro número (28/12); o "Salvar" a marca no fim.
   await page.goto(EXERCICIO);
   await page.getByRole('textbox', { name: /^Carga da série 1, em / }).fill('40');
+  await page.clock.setFixedTime(new Date('2026-10-19T12:20:00-03:00'));
   await page.goto(SALVAR_DIRETO);
   await expect(titulo(page)).toBeVisible();
-  // O início é o do primeiro número; a duração, sem série marcada, é pedida.
+  // O início é o do primeiro número; a duração conta dele até agora.
   await expect(campo(page, 'Hora do início')).toHaveValue('12:00');
-  await expect(campo(page, 'Duração')).toHaveValue('');
+  await expect(campo(page, 'Duração')).toHaveValue('20');
   await escolherFoto(page);
   await page.context().setOffline(true);
   await page.evaluate(() => window.dispatchEvent(new Event('offline')));
