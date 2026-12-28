@@ -1,0 +1,20 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "leitura",
+  "description": "Permissões mínimas para janelas somente leitura sem escrita nem updater",
+  "windows": ["leitura-*", "ovt-lei-*"],
+  "permissions": [
+    "core:window:allow-set-title",
+    "core:window:allow-start-dragging",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-close",
+    "core:window:allow-set-focus",
+    "core:window:allow-set-fullscreen",
+    "core:window:allow-is-maximized",
+    "core:window:allow-is-fullscreen",
+    "core:webview:allow-set-webview-zoom",
+    "core:event:default",
+    "opener:default"
+  ]
+}

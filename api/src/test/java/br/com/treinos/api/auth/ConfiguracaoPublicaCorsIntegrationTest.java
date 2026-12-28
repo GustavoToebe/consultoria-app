@@ -31,7 +31,9 @@ class ConfiguracaoPublicaCorsIntegrationTest extends AbstractIntegrationTest {
         assertThat(r.getResponse().getHeader("Access-Control-Allow-Credentials")).isNull();
         // A resposta tem cache público de 5 min: sem o Vary, um cache entregaria o cabeçalho de uma origem à outra.
         assertThat(r.getResponse().getHeaders("Vary")).anySatisfy(v -> assertThat(v).contains("Origin"));
-        assertThat(r.getResponse().getContentAsString()).contains("\"cadastroAberto\"");
+        assertThat(r.getResponse().getContentAsString()).contains("\"cadastroAberto\"")
+                // Sem TREINOS_DESKTOP_VERSAO_MINIMA o campo do Desktop nem aparece.
+                .doesNotContain("desktopVersaoMinima");
     }
 
     @Test

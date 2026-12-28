@@ -1,0 +1,281 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+import { avisarBancoMaisNovo } from '../desktop/estadoDaAtualizacao';
+import { SessaoProvider, useSessao } from './SessaoProvider';
+
+const CHAVE_COMPUTADOR_COMPARTILHADO = 'overtraining:desktop:computador_compartilhado';
+
+jest.mock('@react-native-async-storage/async-storage', () =>
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
+jest.mock('@react-native-community/netinfo', () => ({ addEventListener: jest.fn(() => jest.fn()) }));
+
+let mockEhDesktop = true;
+const mockInvocarComando = jest.fn();
+const mockAbrirBanco = jest.fn((..._args: unknown[]) => Promise.resolve(undefined));
+const mockFecharBanco = jest.fn((..._args: unknown[]) => Promise.resolve(undefined));
+const mockRegistrarAutorizacao = jest.fn((..._args: unknown[]) => Promise.resolve(1_800_000_000));
+const mockVerificarDesbloqueioOffline = jest.fn((..._args: unknown[]) =>
+  Promise.resolve({
+    permitido: true,
+    motivo: 'valido',
+    ultimaAutorizacaoOnlineUtc: 1_800_000_000,
+    politicaOfflineHoras: 8,
+    segundosRestantes: 28_800,
+  }),
+);
+
+jest.mock('../desktop/estadoDaAtualizacao', () => ({ avisarBancoMaisNovo: jest.fn() }));
+jest.mock('../plataforma/ambiente', () => ({
+  ehDesktop: () => mockEhDesktop,
+  sistemaDesktop: () => 'windows',
+}));
+jest.mock('../plataforma/ponteDesktop', () => ({
+  invocarComandoDesktop: (...args: unknown[]) => mockInvocarComando(...args),
+}));
+jest.mock('../offline/repositorioDesktop', () => ({
+  abrirBancoContaDesktop: (...args: unknown[]) => mockAbrirBanco(...args),
+  fecharBancoContaDesktop: (...args: unknown[]) => mockFecharBanco(...args),
+  registrarAutorizacaoOnlineDesktop: (...args: unknown[]) => mockRegistrarAutorizacao(...args),
+  verificarDesbloqueioOfflineDesktop: (...args: unknown[]) =>
+    mockVerificarDesbloqueioOffline(...args),
+}));
+
+const mockLogin = {
+  accessToken: '',
+  expiresIn: 900,
+  usuario: { id: 'treinador-1', papel: 'TREINADOR', nome: 'Treinador Fictício', email: 't@teste.com' },
+  marca: { id: 'consultoria-99', nome: 'Consultoria Fictícia' },
+};
+
+let callbackAoEncerrar: (() => void) | null = null;
+const mockRenovarSessao = jest.fn(async () => mockLogin);
+
+jest.mock('../api/cliente', () => ({
+  aoAcessoPausado: jest.fn(),
+  aoAcessoEncerrado: jest.fn(),
+  aoContratoPendente: jest.fn(),
+  aoTesteEncerrado: jest.fn(),
+  aoCicloDesligado: jest.fn(),
+  aoRetornoDesligado: jest.fn(),
+  aoVitrineDesligada: jest.fn(),
+  aoLojaDesligada: jest.fn(),
+  aoMarketplaceDesligado: jest.fn(),
+  aoEncerrar: jest.fn((cb: (() => void) | null) => {
+    callbackAoEncerrar = cb;
+  }),
+  definirSessaoSemRenovacao: jest.fn(),
+  definirUsuarioDaSessao: jest.fn(),
+  ErroApi: class ErroApi extends Error {
+    semConexao: boolean;
+    constructor(status = 0, _codigo = 'SEM_CONEXAO', mensagem = 'Sem conexão') {
+      super(mensagem);
+      this.semConexao = status === 0;
+    }
+  },
+  guardarSessao: jest.fn(async () => undefined),
+  limparSessaoLocal: jest.fn(async () => undefined),
+  recusadaPorTrocaDeUsuario: jest.fn(() => false),
+  renovarSessao: () => mockRenovarSessao(),
+}));
+jest.mock('../api/rotas', () => ({
+  eu: jest.fn(async () => ({
+    usuario: mockLogin.usuario,
+    marca: mockLogin.marca,
+    termosPendentes: false,
+    termosVersao: '1',
+  })),
+  sairDaApi: jest.fn(async () => undefined),
+}));
+jest.mock('../aluno/push/pushNativo', () => ({
+  registrarPushDoAparelho: jest.fn(async () => undefined),
+  removerPushDoAparelho: jest.fn(async () => undefined),
+}));
+jest.mock('../treinador/push/pushDoTreinador', () => ({
+  registrarPushDoTreinador: jest.fn(async () => undefined),
+  removerPushDoTreinadorAoSair: jest.fn(async () => undefined),
+}));
+jest.mock('../dominio/encerrarSessaoLocal', () => ({
+  apagarDadosDaSessaoLocal: jest.fn(async () => undefined),
+}));
+jest.mock('../offline/filasRetidas', () => ({ varrerFilasRetidas: jest.fn(async () => undefined) }));
+jest.mock('../offline/limparDadosDoAluno', () => ({ limparDadosDoAluno: jest.fn(async () => undefined) }));
+jest.mock('../offline/arquivosTemporarios', () => ({ apagarArquivosTemporarios: jest.fn() }));
+jest.mock('../pdf/logoEmMemoria', () => ({ limparLogosEmMemoria: jest.fn() }));
+jest.mock('./armazenamentoSeguro', () => ({ lerRefresh: jest.fn(async () => null) }));
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const Renderer = require('react-test-renderer') as typeof import('react-test-renderer');
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { ErroApi } = require('../api/cliente') as { ErroApi: new (status: number) => Error };
+
+type Sessao = ReturnType<typeof useSessao>;
+const montados: import('react-test-renderer').ReactTestRenderer[] = [];
+
+afterEach(async () => {
+  await Renderer.act(async () => {
+    montados.splice(0).forEach((m) => m.unmount());
+  });
+});
+
+beforeEach(async () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  jest.clearAllMocks();
+  await AsyncStorage.clear();
+  mockEhDesktop = true;
+  callbackAoEncerrar = null;
+  mockRenovarSessao.mockResolvedValue(mockLogin);
+  mockVerificarDesbloqueioOffline.mockResolvedValue({
+    permitido: true,
+    motivo: 'valido',
+    ultimaAutorizacaoOnlineUtc: 1_800_000_000,
+    politicaOfflineHoras: 8,
+    segundosRestantes: 28_800,
+  });
+  mockInvocarComando.mockResolvedValue({
+    versaoApp: '0.1.0',
+    sistemaOperacional: 'windows',
+    arquitetura: 'x86_64',
+    ambiente: 'piloto',
+    urlApi: 'https://overtraining.app/api',
+    emDesenvolvimento: false,
+  });
+});
+
+async function montar(): Promise<() => Sessao> {
+  let ultima!: Sessao;
+  function Sonda() {
+    ultima = useSessao();
+    return null;
+  }
+  await Renderer.act(async () => {
+    montados.push(
+      Renderer.create(
+        <SessaoProvider>
+          <Sonda />
+        </SessaoProvider>,
+      ),
+    );
+  });
+  return () => ultima;
+}
+
+describe('SessaoProvider — ciclo de vida do banco SQLite no desktop', () => {
+  it('ao autenticar online no desktop abre o banco isolado da conta e registra autorização online', async () => {
+    const sessao = await montar();
+
+    expect(sessao().situacao).toBe('autenticado');
+    expect(mockAbrirBanco).toHaveBeenCalledWith({
+      ambiente: 'piloto',
+      consultoriaId: 'consultoria-99',
+      usuarioId: 'treinador-1',
+      computadorCompartilhado: false,
+    });
+    expect(mockRegistrarAutorizacao).toHaveBeenCalledTimes(1);
+
+    // Sair em computador pessoal fecha o banco sem destruir arquivos
+    await Renderer.act(async () => sessao().sair());
+    expect(mockFecharBanco).toHaveBeenCalledWith(false);
+    expect(sessao().situacao).toBe('anonimo');
+  });
+
+  it('banco gravado por versão mais nova: avisa e a sessão abre mesmo assim', async () => {
+    mockAbrirBanco.mockRejectedValueOnce({ codigo: 'BANCO_MAIS_NOVO', mensagem: 'x' });
+    const sessao = await montar();
+    expect(avisarBancoMaisNovo).toHaveBeenLastCalledWith(true);
+    expect(sessao().situacao).toBe('autenticado');
+  });
+
+  it('com computador compartilhado ativo abre banco efêmero e fecha limpando arquivos ao sair', async () => {
+    await AsyncStorage.setItem(CHAVE_COMPUTADOR_COMPARTILHADO, 'true');
+    const sessao = await montar();
+
+    expect(mockAbrirBanco).toHaveBeenCalledWith({
+      ambiente: 'piloto',
+      consultoriaId: 'consultoria-99',
+      usuarioId: 'treinador-1',
+      computadorCompartilhado: true,
+    });
+
+    await Renderer.act(async () => sessao().sair());
+    expect(mockFecharBanco).toHaveBeenCalledWith(true);
+  });
+
+  it('em revogação (aoEncerrar) fecha o banco destruindo arquivos mesmo fora de computador compartilhado', async () => {
+    const sessao = await montar();
+    expect(callbackAoEncerrar).not.toBeNull();
+
+    await Renderer.act(async () => {
+      callbackAoEncerrar?.();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(mockFecharBanco).toHaveBeenCalledWith(true);
+    expect(sessao().situacao).toBe('anonimo');
+  });
+
+  it('na restauração offline no desktop abre o banco sem registrar autorização online', async () => {
+    await AsyncStorage.setItem(
+      'treinos:perfil',
+      JSON.stringify({
+        usuario: mockLogin.usuario,
+        marca: mockLogin.marca,
+      }),
+    );
+    mockRenovarSessao.mockRejectedValueOnce(new ErroApi(0));
+
+    const sessao = await montar();
+
+    expect(sessao().situacao).toBe('autenticado');
+    expect(sessao().offline).toBe(true);
+    expect(mockAbrirBanco).toHaveBeenCalledWith({
+      ambiente: 'piloto',
+      consultoriaId: 'consultoria-99',
+      usuarioId: 'treinador-1',
+      computadorCompartilhado: false,
+    });
+    expect(mockVerificarDesbloqueioOffline).toHaveBeenCalledTimes(1);
+    expect(mockRegistrarAutorizacao).not.toHaveBeenCalled();
+  });
+
+  it('C4: bloqueia restauração offline quando política de 8h/anti-retrocesso nega desbloqueio', async () => {
+    await AsyncStorage.setItem(
+      'treinos:perfil',
+      JSON.stringify({
+        usuario: mockLogin.usuario,
+        marca: mockLogin.marca,
+      }),
+    );
+    mockRenovarSessao.mockRejectedValueOnce(new ErroApi(0));
+    mockVerificarDesbloqueioOffline.mockResolvedValueOnce({
+      permitido: false,
+      motivo: 'expirado',
+      ultimaAutorizacaoOnlineUtc: 1_700_000_000,
+      politicaOfflineHoras: 8,
+      segundosRestantes: 0,
+    });
+
+    const sessao = await montar();
+
+    expect(mockAbrirBanco).toHaveBeenCalledTimes(1);
+    expect(mockVerificarDesbloqueioOffline).toHaveBeenCalledTimes(1);
+    expect(mockFecharBanco).toHaveBeenCalledWith(false);
+    expect(sessao().situacao).toBe('anonimo');
+    expect(sessao().usuario).toBeNull();
+    expect(sessao().offline).toBe(false);
+  });
+
+  it('fora do desktop (web/mobile) não toca no banco SQLite desktop', async () => {
+    mockEhDesktop = false;
+    const sessao = await montar();
+
+    expect(sessao().situacao).toBe('autenticado');
+    expect(mockAbrirBanco).not.toHaveBeenCalled();
+    expect(mockRegistrarAutorizacao).not.toHaveBeenCalled();
+
+    await Renderer.act(async () => sessao().sair());
+    expect(mockFecharBanco).not.toHaveBeenCalled();
+  });
+});

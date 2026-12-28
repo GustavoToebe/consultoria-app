@@ -1,4 +1,5 @@
-import { Slot, usePathname } from 'expo-router';
+import { router, Slot, usePathname } from 'expo-router';
+import { useState } from 'react';
 import { useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BarraDescanso, ehTelaDoExercicio, useDescansoCorrendo } from '../../aluno/BarraDescanso';
@@ -18,6 +19,7 @@ import { GuardaDePapel } from '../../ui/GuardaDePapel';
 import { Navegacao, type ItemMenu } from '../../ui/Navegacao';
 import { ProvedorDoPasseio } from '../../ui/Passeio';
 import { ProvedorDaUnidadeDeCarga } from '../../ui/ProvedorDaUnidadeDeCarga';
+import { ProvedorDesktop } from '../../desktop/ProvedorDesktop';
 import { GUIAS } from '../../ajuda/conteudo';
 import { ProvedorDoTutorial } from '../../ajuda/ProvedorDoTutorial';
 import { ContextoDeImagens } from '../../aluno/atualizacao/ImagemDaPergunta';
@@ -39,6 +41,11 @@ import { ehTelaDaExecucao, ProvedorDoTreinoEmAndamento } from '../../aluno/barra
 import { ProvedorDoTreinoForaDoApp } from '../../aluno/treinoForaDoApp/ProvedorDoTreinoForaDoApp';
 import { ProvedorDoSino } from '../../notificacoes/ProvedorDoSino';
 import { useSinoDoPainel } from '../../notificacoes/sino';
+import { ehDesktop } from '../../plataforma/ambiente';
+import { Cartao } from '../../ui/Cartao';
+import { LinksDosTermos } from '../../ui/LinksDosTermos';
+import { BotaoPublico, TelaPublica } from '../../ui/TelaPublica';
+import { Texto } from '../../ui/Texto';
 
 /** Aluno: barra inferior no celular (< 768 px) e menu lateral no tablet/web (>= 768 px). */
 const ITENS: ItemMenu[] = [
@@ -56,6 +63,51 @@ const ITENS: ItemMenu[] = [
 ];
 
 export default function LayoutAluno() {
+  // Decisão de produto (27/12/2026): o Overtraining Desktop é exclusivo para treinadores e equipe.
+  // Retorna antes de montar qualquer provedor de aluno ou ProvedorDesktop (preservando BarraJanelaPublicaDesktop no topo).
+  if (ehDesktop()) {
+    return <BloqueioAlunoDesktop />;
+  }
+  return <LayoutAlunoCompleto />;
+}
+
+const TITULO_BLOQUEIO_DESKTOP = 'Aplicativo exclusivo para treinadores e equipe';
+const MENSAGEM_BLOQUEIO_DESKTOP =
+  'O Overtraining Desktop é destinado apenas a treinadores e membros da equipe da consultoria. Para acessar sua área de aluno, use o aplicativo móvel (Android ou iOS) ou acesse pelo navegador em overtraining.app.';
+
+function BloqueioAlunoDesktop() {
+  const { usuario, sair } = useSessao();
+  const [saindo, setSaindo] = useState(false);
+
+  const voltarParaLoginTreinador = async () => {
+    if (saindo) return;
+    setSaindo(true);
+    try {
+      if (usuario?.papel === 'ALUNO') {
+        await sair();
+      }
+    } finally {
+      setSaindo(false);
+      router.replace('/treinador/entrar');
+    }
+  };
+
+  return (
+    <TelaPublica comFundo titulo={TITULO_BLOQUEIO_DESKTOP}>
+      <Cartao>
+        <Texto variante="suave">{MENSAGEM_BLOQUEIO_DESKTOP}</Texto>
+        <BotaoPublico
+          rotulo="Voltar para o login de treinador"
+          aoTocar={() => void voltarParaLoginTreinador()}
+          carregando={saindo}
+        />
+      </Cartao>
+      <LinksDosTermos />
+    </TelaPublica>
+  );
+}
+
+function LayoutAlunoCompleto() {
   const { usuario, acessoPausado, acessoEncerrado, contratoPendenteVencido } = useSessao();
   // A trava do contrato vem antes da pausa por atraso (D21) e fica DENTRO do AlunoProvider, para a fila continuar enviando (D19).
   const tela = situacaoDaTrava({ contratoPendenteVencido, acessoPausado }).tela;
@@ -86,7 +138,9 @@ export default function LayoutAluno() {
                       <SincronizarPush usuarioId={usuario.id} />
                       {/* A carga é kg em todo lugar; só a tela do aluno a mostra e a recebe em lb, se ele escolheu (Preferências). */}
                       <ProvedorDaUnidadeDeCarga>
-                        {travado ? <AreaTravada /> : <MenuAluno />}
+                        <ProvedorDesktop papel="aluno">
+                          {travado ? <AreaTravada /> : <MenuAluno />}
+                        </ProvedorDesktop>
                       </ProvedorDaUnidadeDeCarga>
                     </ContratosDoAlunoProvider>
                   </CompromissosDoAlunoProvider>
