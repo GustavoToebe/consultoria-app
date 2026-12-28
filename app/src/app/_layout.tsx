@@ -19,6 +19,9 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AberturaDoApp } from '../abertura/AberturaDoApp';
 import { tituloDaPagina } from '../dominio/telas';
+import { AtualizacaoDesktop } from '../desktop/AtualizacaoDesktop';
+import { BarraJanelaPublicaDesktop } from '../desktop/BarraJanelaPublicaDesktop';
+import { ErrorBoundaryDesktop } from '../desktop/ErrorBoundaryDesktop';
 import { BarraAtualizacaoPwa } from '../pwa/BarraAtualizacaoPwa';
 import { BarraDeTituloPwa } from '../pwa/BarraDeTituloPwa';
 import { iniciarPwaWeb, sincronizarThemeColorWeb } from '../pwa/estadoPwa';
@@ -79,6 +82,7 @@ export default function Raiz() {
 
   return (
     <View style={{ flex: 1 }}>
+      {!fontesOk && <BarraJanelaPublicaDesktop />}
       {fontesOk && (
         <GestureHandlerRootView style={{flex:1}}><SafeAreaProvider>
           <SessaoProvider>
@@ -140,13 +144,18 @@ function Conteudo() {
   }, [fonteDaMarca]);
   return (
     <View testID="raiz-do-tema" style={{ flex: 1, backgroundColor: cores.fundo }} {...capturaDoGatilho}>
-      <StatusBar style={modo === 'ESCURO' ? 'light' : 'dark'} />
-      <BarraDeTituloPwa>
-        <ComFaixaDeAtualizacao>
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: cores.fundo } }} />
-        </ComFaixaDeAtualizacao>
-        <BarraAtualizacaoPwa />
-      </BarraDeTituloPwa>
+      <ErrorBoundaryDesktop>
+        <StatusBar style={modo === 'ESCURO' ? 'light' : 'dark'} />
+        <BarraJanelaPublicaDesktop caminho={caminho} />
+        <BarraDeTituloPwa>
+          <ComFaixaDeAtualizacao>
+            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: cores.fundo } }} />
+          </ComFaixaDeAtualizacao>
+          <BarraAtualizacaoPwa />
+        </BarraDeTituloPwa>
+      </ErrorBoundaryDesktop>
+      {/* Fora do limite de erro: a janela com a tela quebrada continua respondendo ao "Sair" e à atualização. */}
+      <AtualizacaoDesktop />
     </View>
   );
 }

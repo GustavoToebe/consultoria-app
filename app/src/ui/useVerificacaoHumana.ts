@@ -4,6 +4,7 @@ import { configuracaoPublica } from '../api/rotas';
 import type { ConfiguracaoPublica } from '../api/tipos';
 import { criarCachePromessa } from '../dominio/cachePromessa';
 import { aguardandoVerificacao, falhaDeVerificacao } from '../dominio/verificacaoHumana';
+import { ehDesktop } from '../plataforma/ambiente';
 
 /** Uma busca só para o app inteiro (a configuração pública muda raramente); a falha não fica guardada. */
 const configuracao = criarCachePromessa<ConfiguracaoPublica>((forcar) => configuracaoPublica(forcar));
@@ -97,7 +98,9 @@ export function useVerificacaoHumana(): VerificacaoHumana {
 
   const depoisDoEnvio = useCallback((falha?: unknown) => {
     setToken(null);
-    setChave((n) => n + 1);
+    // No Desktop o desafio abre uma janela: `chave` só muda quando um envio espera o token (`adiarSemToken`), senão ela
+    // abriria sozinha depois de todo envio, inclusive o que entrou.
+    if (!ehDesktop()) setChave((n) => n + 1);
     if (falhaDeVerificacao(falha)) {
       configuracao.obter(true).then(
         (config) => setSituacao({ tipo: 'pronta', config }),
@@ -123,6 +126,7 @@ export function useVerificacaoHumana(): VerificacaoHumana {
     if (!falhou) {
       pendente.current = acao;
       setEsperandoToken(true);
+      if (ehDesktop()) setChave((n) => n + 1);
     }
     return true;
   }, [exigida, falhou]);

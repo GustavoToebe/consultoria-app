@@ -4,18 +4,57 @@ import { ErroApi } from '../../api/cliente';
 import { publicarPlano, salvarRascunho, validarPlano, receita, salvarConteudoReceita } from '../../api/rotas';
 import type { CorpoDaLiberacao } from '../../api/liberacaoDePlano';
 import type { PlanoDetalhe, PlanoResumo, Problema, TipoPlano, VersaoResumo } from '../../api/tipos';
+import {
+  adquirirLockDeEdicao,
+  focarJanela,
+  liberarLockDeEdicao,
+  propagarAtualizacaoDeDados,
+} from '../../desktop/gerenciadorDeJanelas';
 import { destinoDoErro } from '../../dominio/liberacaoDePlano';
 import { detalheDoModelo } from '../../dominio/modelos';
 import { TEXTO_DO_CONFLITO_DO_PLANO, type ResultadoDoItem } from '../../dominio/editorDaPasta';
 import { dataDaTelaNaFaixa } from '../../dominio/datasValidas';
 import { dataDaTela, dataParaTela } from '../../dominio/formatos';
 import { desfazer as desfazerNoHistorico, historicoVazio, refazer as refazerNoHistorico, registrar, rotuloDoDesfazer, rotuloDoRefazer, type Historico } from '../../dominio/historicoDoEditor';
+import { bancoSoNaMemoria, lerRascunhoDesktop, salvarRascunhoDesktop } from '../../offline/repositorioDesktop';
+import { ehDesktop } from '../../plataforma/ambiente';
 import { textoDoErro } from '../../ui/erros';
 import { useGuardaDeSaida } from '../../ui/GuardaDeSaida';
 import { buscarPlanoNaSessao, guardarPlanoSalvo, planoNaSessao, revalidacaoEntra } from './cacheDosPlanos';
 import { chaveDoItem, gravarItem, lerItem, mudarItem, operacoesVivas, registrarVivo, useAlgumPendenteNaSessao } from './sessaoDaPasta';
 
 export type SituacaoRascunho = 'salvo' | 'pendente' | 'salvando' | 'erro' | 'conflito' | 'dataInvalida';
+
+const ATRASO_AUTOSAVE_DESKTOP_MS = 1200;
+
+function chaveRecursoPlano(tipo: TipoPlano, id: string, modelo: boolean): string {
+  return `${modelo ? 'modelo' : 'plano'}:${tipo}:${id}`;
+}
+
+/**
+ * Desktop: o que o autosave guardou já está no servidor (ou foi descartado), então a linha deixa de contar como dado que só
+ * existe neste computador. Sem isto, o computador compartilhado (banco só na memória) nunca aceitava atualizar.
+ */
+function encerrarRascunhoDoDesktop(chaveDoRecurso: string, editouDeNovo: () => boolean): void {
+  if (!ehDesktop()) return;
+  void lerRascunhoDesktop(chaveDoRecurso)
+    .then((r) => {
+      // Editou de novo no meio: a linha é do autosave, e o próximo salvar a encerra.
+      if (!r || r.estado === 'sincronizado' || editouDeNovo()) return undefined;
+      const { id, tipo, recursoId, revisaoOriginal, payloadJson } = r;
+      return salvarRascunhoDesktop({ id, tipo, recursoId, revisaoOriginal, payloadJson, estado: 'sincronizado' });
+    })
+    .catch(() => undefined);
+}
+
+export interface RascunhoLocalDesktop<C> {
+  titulo: string;
+  inicio: string;
+  fim: string;
+  conteudo: C;
+  versaoBase: number;
+  salvoEm: string;
+}
 
 interface Estado<C> {
   plano: PlanoResumo;
@@ -129,6 +168,13 @@ export function usePlanoEditor<C>(
   const [mensagemDeErro, setMensagemDeErro] = useState<string | null>(guardado?.falha ?? null);
   /** Quando o último salvamento desta tela terminou; nulo = ainda não salvou aqui. */
   const [salvoAs, setSalvoAs] = useState<Date | null>(guardado?.estado ? guardado.salvoAs : null);
+  /** Somente no desktop: outra janela já detém o lock exclusivo deste rascunho. */
+  const [bloqueioEstado, setBloqueioEstado] = useState<{ chave: string; janelaDona: string } | null>(null);
+  const chaveDesktop = id ? chaveRecursoPlano(tipo, id, modelo) : null;
+  const janelaDona = ehDesktop() && chaveDesktop && bloqueioEstado?.chave === chaveDesktop ? bloqueioEstado.janelaDona : null;
+  const bloqueadoPorJanela = janelaDona ? { janelaDona } : null;
+  /** Somente no desktop: rascunho local mais recente recuperado do SQLite criptografado. */
+  const [rascunhoLocal, setRascunhoLocal] = useState<RascunhoLocalDesktop<C> | null>(null);
 
   const atual = useRef<Estado<C> | null>(null);
   const versao = useRef(guardado?.estado ? guardado.versao : inicial?.plano.versao ?? 0);
@@ -145,6 +191,81 @@ export function usePlanoEditor<C>(
     normalizarAtual.current = normalizar;
     rotularAtual.current = rotular;
   });
+
+  /** `true` só depois de o lock ser desta janela: antes da resposta, `janelaDona` ainda é nulo. */
+  const lockNosso = useRef<Promise<boolean>>(Promise.resolve(false));
+  const timerDoAutosave = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  // Desktop: lock exclusivo de edição por rascunho/modelo.
+  useEffect(() => {
+    if (!ehDesktop() || !chaveDesktop) return;
+    let ativo = true;
+    let adquirido = false;
+    const pedido = adquirirLockDeEdicao(chaveDesktop);
+    lockNosso.current = pedido.then((res) => res.adquirido, () => false);
+    void pedido
+      .then((res) => {
+        if (!ativo) {
+          if (res.adquirido) void liberarLockDeEdicao(chaveDesktop).catch(() => undefined);
+          return;
+        }
+        if (res.adquirido) {
+          adquirido = true;
+          setBloqueioEstado(null);
+        } else {
+          setBloqueioEstado({ chave: chaveDesktop, janelaDona: res.janelaDona });
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      ativo = false;
+      if (adquirido) {
+        void liberarLockDeEdicao(chaveDesktop).catch(() => undefined);
+      }
+    };
+  }, [chaveDesktop]);
+
+  const encerrarRascunhoLocal = useCallback(() => {
+    // Sem o lock, a linha é da janela que edita.
+    if (!chaveDesktop || janelaDona) return;
+    encerrarRascunhoDoDesktop(chaveDesktop, () => {
+      const e = atual.current;
+      return !!e && e.revisao !== e.salvoEm && difereDoSalvo(e);
+    });
+  }, [chaveDesktop, janelaDona]);
+
+  /** Descartado no computador compartilhado: ninguém volta a este banco, e a linha recusaria toda atualização. */
+  const abandonarRascunho = useCallback(() => {
+    if (!chaveDesktop || janelaDona) return;
+    void bancoSoNaMemoria().then((soNaMemoria) => {
+      if (!soNaMemoria) return;
+      clearTimeout(timerDoAutosave.current);
+      encerrarRascunhoDoDesktop(chaveDesktop, () => false);
+    });
+  }, [chaveDesktop, janelaDona]);
+
+  // Desktop: verificar se há rascunho local recuperável no SQLite ao carregar.
+  useEffect(() => {
+    if (!ehDesktop() || !chaveDesktop || !estado) return;
+    let ativo = true;
+    void lerRascunhoDesktop(chaveDesktop)
+      .then(async (registro) => {
+        if (!ativo || !registro?.payloadJson || registro.estado === 'sincronizado') return;
+        const salvoLocal = JSON.parse(registro.payloadJson) as RascunhoLocalDesktop<C>;
+        if (salvoLocal.versaoBase === estado.plano.versao && salvoLocal.titulo) {
+          setRascunhoLocal(salvoLocal);
+        } else if (salvoLocal.versaoBase < estado.plano.versao && (await lockNosso.current)) {
+          // De versão que já passou: nunca mais é oferecido. Maior que a da tela é o plano do cache ainda por revalidar.
+          encerrarRascunhoLocal();
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      ativo = false;
+    };
+    // Só verifica quando a versão base do plano carregado muda.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chaveDesktop, estado?.plano.versao]);
 
   const aplicarDetalhe = useCallback((d: PlanoDetalhe<unknown>) => {
     versao.current = d.plano.versao;
@@ -209,6 +330,12 @@ export function usePlanoEditor<C>(
           // O `tentar` encadeado roda antes do próximo render: precisa do salvo novo para comparar.
           if (atual.current) atual.current = { ...atual.current, salvoEm: enviada, salvo: enviado };
           if (!modelo) guardarPlanoSalvo(tipo, { plano: d.plano, versoes: d.versoes, rascunho: enviado.conteudo });
+          if (ehDesktop()) {
+            setRascunhoLocal(null);
+            encerrarRascunhoLocal();
+            const escopo = tipo === 'dieta' ? 'dieta' : 'treino';
+            void propagarAtualizacaoDeDados(escopo, id).catch(() => undefined);
+          }
           return true;
         },
         (erro: unknown) => {
@@ -226,23 +353,101 @@ export function usePlanoEditor<C>(
       return emVoo.current;
     };
     return tentar();
-  }, [tipo, id, modelo]);
+  }, [tipo, id, modelo, encerrarRascunhoLocal]);
 
   // Nada é salvo sozinho: com alteração pendente, sair da tela pergunta antes ("Salvar e sair", "Sair sem salvar" ou
   // "Continuar editando"). Desfazer até o que o servidor tem não deixa nada pendente.
   const pendente = !!estado && estado.revisao !== estado.salvoEm && difereDoSalvo(estado);
+
+  // Desktop: autosave local criptografado (SQLite) com debounce quando há alterações não salvas.
+  useEffect(() => {
+    if (!ehDesktop() || !chaveDesktop || !id || !estado || !pendente || janelaDona) return;
+    const timer = setTimeout(() => {
+      const e = atual.current;
+      if (!e || !chaveDesktop || !id) return;
+      const payload: RascunhoLocalDesktop<C> = {
+        titulo: e.titulo,
+        inicio: e.inicio,
+        fim: e.fim,
+        conteudo: e.conteudo,
+        versaoBase: versao.current,
+        salvoEm: new Date().toISOString(),
+      };
+      void salvarRascunhoDesktop({
+        id: chaveDesktop,
+        tipo: modelo ? `modelo_${tipo}` : `plano_${tipo}`,
+        recursoId: id,
+        revisaoOriginal: String(versao.current),
+        payloadJson: JSON.stringify(payload),
+      }).catch(() => undefined);
+    }, ATRASO_AUTOSAVE_DESKTOP_MS);
+    timerDoAutosave.current = timer;
+    return () => clearTimeout(timer);
+  }, [chaveDesktop, id, modelo, tipo, estado, pendente, janelaDona]);
+
+  // Desktop: informa a barra de abas se a tela atual tem alterações não salvas.
+  useEffect(() => {
+    if (!ehDesktop() || typeof window === 'undefined') return;
+    window.dispatchEvent(new CustomEvent('overtraining:aba-alteracoes', { detail: { suja: pendente } }));
+    return () => {
+      window.dispatchEvent(new CustomEvent('overtraining:aba-alteracoes', { detail: { suja: false } }));
+    };
+  }, [pendente]);
+
+  const focarJanelaEmEdicao = useCallback(() => {
+    if (janelaDona) {
+      void focarJanela(janelaDona).catch(() => undefined);
+    }
+  }, [janelaDona]);
+
+  // Versão nova chegou (assistente, revalidação, publicação): o rascunho de antes passaria por cima dela sem 409.
+  const rascunhoOferecido = rascunhoLocal && rascunhoLocal.versaoBase === estado?.plano.versao ? rascunhoLocal : null;
+
+  const restaurarRascunhoLocal = useCallback(() => {
+    if (!rascunhoOferecido) return;
+    setEstado((e) =>
+      e
+        ? {
+            ...e,
+            titulo: rascunhoOferecido.titulo,
+            inicio: rascunhoOferecido.inicio,
+            fim: rascunhoOferecido.fim,
+            conteudo: normalizarAtual.current(rascunhoOferecido.conteudo),
+            revisao: e.revisao + 1,
+          }
+        : e,
+    );
+    setRascunhoLocal(null);
+  }, [rascunhoOferecido]);
+
+  const descartarRascunhoLocal = useCallback(() => {
+    setRascunhoLocal(null);
+    encerrarRascunhoLocal();
+  }, [encerrarRascunhoLocal]);
+
+  // Desktop: desfez até o que o servidor tem, ou descartou a edição.
+  const estavaPendente = useRef(false);
+  useEffect(() => {
+    if (estavaPendente.current && !pendente) encerrarRascunhoLocal();
+    estavaPendente.current = pendente;
+  }, [pendente, encerrarRascunhoLocal]);
   // Plano de pasta: cada pendente da sessão (este e os das outras abas) já está na guarda pela moldura, com uma linha na
   // pergunta; aqui só se segura o voltar enquanto houver algum.
   const naPasta = !!chave && !!estado?.plano.pastaId;
   const algumNaPasta = useAlgumPendenteNaSessao();
-  useGuardaDeSaida(naPasta ? pendente || algumNaPasta : pendente, salvar, { nome: estado?.titulo }, { semRegistro: naPasta });
+  useGuardaDeSaida(naPasta ? pendente || algumNaPasta : pendente, salvar, { nome: estado?.titulo }, {
+    semRegistro: naPasta,
+    descartar: ehDesktop() ? abandonarRascunho : undefined,
+  });
 
   /** Volta ao que o servidor tem (o "Descartar" da pergunta de saída). */
   const descartar = useCallback(() => {
     setErroSalvar(null);
     setMensagemDeErro(null);
     setEstado((e) => (e ? { ...e, ...e.salvo, salvoEm: e.revisao, historico: historicoVazio<C>() } : e));
-  }, []);
+    // O "Descartar tudo" da pasta sai da tela antes de o efeito do "desfez" rodar.
+    if (ehDesktop()) abandonarRascunho();
+  }, [abandonarRascunho]);
 
   const receberDoServidor = useCallback((d: PlanoDetalhe<unknown>): boolean => {
     const e = atual.current;
@@ -363,6 +568,13 @@ export function usePlanoEditor<C>(
     descartar,
     /** Descarta o que está na tela e busca o rascunho do servidor (depois de um conflito). */
     recarregar: () => setRodada((r) => r + 1),
+    /** Somente no desktop: indica se outra janela já detém o lock exclusivo deste rascunho. */
+    bloqueadoPorJanela,
+    focarJanelaEmEdicao,
+    /** Somente no desktop: rascunho local recuperado do SQLite criptografado. */
+    rascunhoLocal: rascunhoOferecido,
+    restaurarRascunhoLocal,
+    descartarRascunhoLocal,
   };
 }
 
@@ -389,6 +601,7 @@ export function salvarItemDaPasta(chave: string): Promise<boolean> {
     (d) => {
       mudarItem(chave, { plano: d.plano, versao: d.plano.versao, estado: depoisDeSalvar(e, d, e.revisao, enviado), pendente: false, salvoAs: new Date(), falha: null, conflito: false });
       guardarPlanoSalvo(item.tipo, { plano: d.plano, versoes: d.versoes, rascunho: enviado.conteudo });
+      encerrarRascunhoDoDesktop(chaveRecursoPlano(item.tipo, item.id, false), () => !!lerItem(chave)?.pendente);
       return true;
     },
     (erro: unknown) => {
@@ -406,8 +619,13 @@ export const falhaDoItemDaPasta = (chave: string): string | null => operacoesViv
 /** Descarta o que só está na tela (o editor de outra aba abre de novo do que o servidor tem). */
 export function descartarItemDaPasta(chave: string) {
   const vivo = operacoesVivas(chave);
-  if (vivo) vivo.descartar();
-  else mudarItem(chave, { estado: undefined, pendente: false, falha: null, conflito: false });
+  if (vivo) {
+    vivo.descartar();
+    return;
+  }
+  const item = lerItem(chave);
+  mudarItem(chave, { estado: undefined, pendente: false, falha: null, conflito: false });
+  if (item) encerrarRascunhoDoDesktop(chaveRecursoPlano(item.tipo, item.id, false), () => !!lerItem(chave)?.pendente);
 }
 
 function resultadoDoErro(erro: unknown): ResultadoDoItem {

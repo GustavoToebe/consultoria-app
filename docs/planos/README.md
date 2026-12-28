@@ -166,6 +166,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 | Frente | Arquivo | Onde | Situação | Atualizado |
 | --- | --- | --- | --- | --- |
+| Atualização automática do Desktop: o treinador instala uma vez e as versões seguintes chegam pelo app (pedido do Gustavo, 28/12) | [overtraining-desktop-atualizacao.md](overtraining-desktop-atualizacao.md) | branch `desktop-tauri-23-12`, sem push | Em andamento | 28/12/2026 |
 | [Pendências antigas: defeitos, telas e melhorias](pendencias-antigas-27-12.md) | Ondas T1 a T7 | `defeitos-antigos` | Em andamento | 27/12/2026 |
 | Decisões de 23/12: consultoria suspensa sem inscrição, `/consultorias` com `noindex`, baixar e excluir foto de evolução, Comparar de 3 e 4 datas, vão do "Trazer pronto" e texto das fotos antigas | [decisoes-publico-23-12.md](decisoes-publico-23-12.md) | branch `decisoes-publico-23-12` | Em andamento | 23/12/2026 |
 | Seletor de mês com grade, atalhos e período, borda sempre inteira, e a barra de rolagem fina em todo o app (pedido do Gustavo, 22/12) | [seletor-de-mes-22-12.md](seletor-de-mes-22-12.md) | branch `seletor-de-mes-22-12` | Em andamento | 22/12/2026 |
@@ -503,6 +504,8 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 ## Pendências soltas
 
+- **Desktop, visualização dividida (28/12/2026), defeito provável, não testado:** ligar ou desligar a divisão muda `children` de lugar na árvore (`app/src/desktop/ProvedorDesktop.tsx`, render de `estadoAbas.divisao.ativa`), o que deve remontar a tela e perder o formulário sem perguntar. Decidir entre perguntar "Sair sem salvar?" ou manter a tela montada. Origem: passo 5 de [overtraining-desktop-atualizacao.md](overtraining-desktop-atualizacao.md). Próximo: coordenador.
+- **Desktop, teste vermelho (28/12/2026):** `desktopExclusivoTreinador.test.tsx` falha em 1 caso: o mock de `aluno/barra/TreinoEmAndamento` não exporta `useTreinoEmAndamentoAtual`. Próximo: coordenador.
 - **Antes e depois, sobras (28/12/2026):** (a) a comparação usa a logo normal sobre fundo `#111111` (sem moldura e moldura Escura); a `main` já tem a logo para fundo escuro (`LogoRepositorio.lerEscura`), decidir se troca; (b) não verificado: nativo, API real x prévia e 3 ou 4 fotos no "Alinhar corpos" na tela; (c) confirmar D5, D6 e o Stories com moldura. Origem: [antes-e-depois-alinhar.md](antes-e-depois-alinhar.md). Responsável: Gustavo (a e c), coordenador (b).
 - **Over, sobras de banco (24/12/2026):** `DROP` de `agente_proposta` (só a anonimização ainda a lê) e das colunas sem uso `agente_mensagem.publicacoes` e `agente_alteracao.descricoes`/`campos`, num deploy não aditivo (tirar antes o `join` da `AnonimizacaoRepositorio`). Origem: passo 5 de [seguranca-over.md](seguranca-over.md). Próximo: coordenador.
 - **Pagamento de link antigo depois de trocar a InfiniteTag (22/12/2026): RESOLVIDO em 23/12** (branch `decisoes-cobranca-23-12`): cada link guarda a conta que o gerou (V234 `link_infinitepay`) e o aviso é conferido nela; o de interessado cai em "Para conferir" (`CobrancaPreAceiteIntegrationTest`, `InfinitePayWebhookIntegrationTest`). Link gerado antes da V234 segue como antes.

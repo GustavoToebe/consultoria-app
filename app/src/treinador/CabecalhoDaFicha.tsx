@@ -1,13 +1,15 @@
 import { Link, router, usePathname } from 'expo-router';
-import { ArrowLeft, Ellipsis, FileText, LogIn, Pencil, WifiOff, type LucideIcon } from 'lucide-react-native';
+import { ArrowLeft, Ellipsis, ExternalLink, FileText, LogIn, Pencil, WifiOff, type LucideIcon } from 'lucide-react-native';
 import { useContext, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { AlunoDetalhe } from '../api/tipos';
+import { abrirEmNovaJanela } from '../desktop/gerenciadorDeJanelas';
 import { artigoDaTela } from '../dominio/ajudaDaTela';
 import { hojeEmBrasilia } from '../dominio/agendaPresencial';
 import { chipsDoCabecalho, seloDaSituacao, type ChipDoCabecalho, type IconeDoChip } from '../dominio/cabecalhoDaFicha';
 import { deixarParaONavegador, type CliqueDoNavegador } from '../dominio/cliqueDeLink';
+import { ehDesktop } from '../plataforma/ambiente';
 import { useSessao } from '../sessao/SessaoProvider';
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../tema/tokens';
@@ -63,10 +65,19 @@ export function CabecalhoDaFicha({ aluno, foto, aoVoltar, aoAbrirMenu, abas, aoA
   const nome = aluno?.nome ?? 'Aluno';
   const chips = aluno ? chipsDoCabecalho(aluno, hojeEmBrasilia(), pode('TREINO_LER') || pode('DIETA_LER')) : [];
   const situacao = aluno ? seloDaSituacao(aluno) : null;
-  const lateral = situacao || aoAbrirMenu ? (
+  const podeNovaJanela = ehDesktop() && !!aluno;
+  const lateral = situacao || aoAbrirMenu || podeNovaJanela ? (
     <View style={[estilos.lateral, !emLinha && estilos.lateralEmbaixo]}>
       {/* Na caixa, o `alignSelf` do selo não o tira do centro da linha do ⋯. */}
       {situacao ? <View><Selo texto={situacao.texto} tipo={situacao.tipo} ponto={situacao.ponto} /></View> : null}
+      {podeNovaJanela ? (
+        <IconeBotao
+          Icone={ExternalLink}
+          moldura
+          rotulo="Abrir ficha em nova janela"
+          aoTocar={() => void abrirEmNovaJanela({ rota: `/treinador/alunos/${aluno.id}`, titulo: 'ficha', tipo: 'auxiliar', recursoId: aluno.id })}
+        />
+      ) : null}
       {aoAbrirMenu ? <IconeBotao Icone={Ellipsis} moldura rotulo="Mais ações do aluno" aoTocar={aoAbrirMenu} /> : null}
     </View>
   ) : null;

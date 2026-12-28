@@ -23,6 +23,17 @@ O resumo das regras de código está em `docs/regras/api-integracoes-e-plataform
   `429` antes de a Cloudflare ser chamada. O `503` não conta (não é falha da pessoa).
 - `X-Treinos-Cliente: nativo` **não** dispensa nada. O app nativo resolve o desafio num `WebView` (`react-native-webview`) que
   carrega o widget com `baseUrl` `https://overtraining.app` (o hostname precisa ser o cadastrado no widget).
+- **Desktop (28/12).** A origem do aplicativo (`tauri.localhost`) não é aceita pelo widget. O desafio abre numa janela própria
+  (`desktop/src-tauri/src/verificacao.rs`), com `https://overtraining.app/verificacao-desktop.html` como **página principal**
+  (`app/public/verificacao-desktop.html` e `.js`; a CSP do site não aceita script inline). A página lê a chave em
+  `/api/publico/configuracao`, aceita só `?tema=claro|escuro` e entrega o token navegando para
+  `/verificacao-desktop/concluido#<token>`: o Rust intercepta (o fragmento nunca vai em pedido HTTP), fecha a janela e devolve o token
+  como resposta do comando, só à janela `main`. A janela não tem capability (nenhum comando responde a ela), só navega na própria
+  página, em `challenges.cloudflare.com` e `about:`, e não abre janela nova. No app, a peça é `ui/VerificacaoNaJanela`: a janela
+  abre **quando um envio está esperando o token** (nunca ao abrir a tela nem depois de entrar); fechada ou após 3 min, mostra o
+  motivo com "Tentar de novo". Nada muda na Cloudflare, na API nem nos cabeçalhos do site. **O site precisa ser publicado antes do
+  instalador**: sem o arquivo no ar, o Caddy responde o app (fallback da SPA) e a janela não mostra o desafio. Endereço em
+  `localhost` só em build de desenvolvimento ou homologação (`config.rs` ignora as variáveis de ambiente no binário de produção).
 - `/auth/refresh`, `/auth/redefinir-senha` e `/auth/logout` não passam pela verificação.
 - **Navegador de dentro de outro app (25/11, item 13 de `docs/planos/ajustes-da-revisao-25-11.md`).** Na web, se o widget desiste (script da Cloudflare não carrega ou 3 erros seguidos) num navegador embutido (Instagram, Facebook, WhatsApp, TikTok, Line, WeChat, `; wv)`) ou no Android, `VerificacaoHumana.web` mostra, no lugar do erro, "Abra no navegador para entrar" com "Copiar link" (copia a URL da página), "Abrir no Chrome" (só Android; `intent://` com `S.browser_fallback_url`) e "Tentar de novo". Detecção por userAgent em `dominio/navegadorEmbutido`, bloco em `ui/AbraNoNavegador`, o mesmo nas telas que usam o widget (login, cadastro, "esqueci a senha", inscrição). O Turnstile não é desligado nem contornado e a API não muda; o app nativo (WebView) não muda. O "convite do aluno" (`/convite`) não usa Turnstile: o widget aparece no login que vem depois (`/aluno/entrar`) e na inscrição por link. E2e: `e2e/turnstile-navegador-embutido.spec.ts`.
 
