@@ -1,6 +1,6 @@
 # Pasta: "Iniciar a pasta nova" ao copiar ou renovar
 
-Situação: Em andamento (falta rodar os e2e) · Onde: branch pasta-iniciar-ao-copiar · Atualizado: 28/12/2026
+Situação: Em andamento (falta publicar) · Onde: PR #583 · Atualizado: 28/12/2026
 
 ## Objetivo
 "Copiar para outro período" e "Renovar para o próximo ciclo" já podem publicar (ou agendar) a pasta nova no mesmo passo,
@@ -20,7 +20,7 @@ sem o treinador abrir a pasta e publicar depois.
 
 ## Passos
 - [x] 1. API, tela (`treinador/IniciarPastaNova.tsx`, `dominio/iniciarAoCopiar.ts`), Ajuda, regras e novidade: sem commit; verdes em 28/12: classes Java da área, jest relacionado, typecheck e eslint dos arquivos (as correções da revisão, D4 e D8, ainda sem rodar a classe Java: fila de testes sem vaga)
-- [ ] 2. Rodar os e2e `folha-da-pasta`, `pasta-periodo` e `ficha-resumo-em-cartoes` (escritos e não executados: parados pela prioridade do hotfix) e olhar as capturas
+- [x] 2. e2e `folha-da-pasta`, `pasta-periodo` e `ficha-resumo-em-cartoes`: 123/123 em 28/12, depois que a CI do PR #583 achou 3 testes errados no spec (a tela não mudou); capturas a 390px conferidas
 - [ ] 3. PR e publicação (lote)
 
 ## Fora do escopo

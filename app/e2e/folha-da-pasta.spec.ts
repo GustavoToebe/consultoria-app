@@ -736,7 +736,9 @@ for (const largura of [390, 1280]) {
       await abrirAcao(page, 'Renovar para o próximo ciclo');
       const painel = page.getByRole('alertdialog');
       await expect(painel.getByRole('button', { name: 'Renovar para o próximo ciclo' })).toBeVisible();
-      await expect(painel.getByRole('checkbox')).toHaveCount(0);
+      await expect(painel.getByRole('checkbox', { name: 'Finalizar a pasta atual' })).toHaveCount(0);
+      // Iniciar a pasta nova continua valendo para a finalizada, e nasce desmarcada.
+      await expect(painel.getByRole('checkbox', { name: 'Iniciar a pasta nova' })).not.toBeChecked();
       await painel.getByRole('button', { name: 'Renovar para o próximo ciclo' }).click();
       await expect(page.getByText('Pasta Plano 18 criada como rascunho.', { exact: true })).toBeVisible();
       const post = pedidos.find((p) => p.metodo === 'POST' && p.caminho === `/pastas/${PASTA_ID}/replicar`);
@@ -941,7 +943,8 @@ for (const largura of [390, 1280]) {
       await expect(folha.getByText('Dieta: Dieta do Plano 17', { exact: true })).toBeVisible();
       await expect(folha.getByText('Inclua ao menos uma refeição.')).toBeInViewport();
       await expect(folha.getByRole('button', { name: 'Copiar só como rascunho' })).toBeVisible();
-      await expect(folha.getByRole('button', { name: /^Abrir / })).toHaveCount(0);
+      // Nenhum "Abrir <plano>": a cópia não existe (o "Abrir calendário" é dos campos de data).
+      await expect(folha.getByRole('button', { name: /^Abrir (?!calendário)/ })).toHaveCount(0);
       // Mudar o que foi preenchido tira o resultado, que valia para a tentativa anterior.
       await folha.getByLabel('Título').fill('Plano 19');
       await expect(folha.getByText('A pasta não foi criada')).toHaveCount(0);
@@ -1030,6 +1033,8 @@ for (const [largura, altura] of [[390, 844], [1280, 900], [1920, 1080], [2560, 1
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await page.screenshot({ path: captura(`pasta-iniciar-erro-${sufixo}.png`) });
       await folha.getByRole('button', { name: 'Cancelar' }).click();
+      // Fechar volta no histórico: navegar antes disso aborta o `goto`.
+      await expect(folha).toBeHidden();
       const painel = await abrirCopia(page, 'Renovar para o próximo ciclo');
       await painel.getByRole('checkbox', { name: 'Iniciar a pasta nova' }).click();
       await painel.getByRole('button', { name: 'Renovar e agendar' }).click();
