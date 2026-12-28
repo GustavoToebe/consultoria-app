@@ -21,6 +21,8 @@ interface Estado<C> {
   plano: PlanoResumo;
   versoes: VersaoResumo[];
   titulo: string;
+  /** Só o modelo tem; no plano do aluno fica vazia. */
+  descricao: string;
   inicio: string;
   fim: string;
   conteudo: C;
@@ -35,6 +37,7 @@ interface Estado<C> {
 
 interface Salvo<C> {
   titulo: string;
+  descricao: string;
   inicio: string;
   fim: string;
   conteudo: C;
@@ -42,7 +45,7 @@ interface Salvo<C> {
 
 /** A tela difere do que o servidor tem? (o conteúdo é imutável: comparar a referência basta) */
 const difereDoSalvo = <C,>(e: Estado<C>) =>
-  e.conteudo !== e.salvo.conteudo || e.titulo !== e.salvo.titulo || e.inicio !== e.salvo.inicio || e.fim !== e.salvo.fim;
+  e.conteudo !== e.salvo.conteudo || e.titulo !== e.salvo.titulo || e.descricao !== e.salvo.descricao || e.inicio !== e.salvo.inicio || e.fim !== e.salvo.fim;
 
 /** Nome e chave de uma alteração para o "Desfazer: <rótulo>"; sem chave, cada alteração é uma entrada. */
 export interface OpcoesDaAlteracao {
@@ -70,7 +73,7 @@ function datasDoPlano(e: { plano: PlanoResumo; inicio: string; fim: string }) {
 }
 
 function estadoDoDetalhe<C>(d: PlanoDetalhe<unknown>, normalizar: (c: unknown) => C): Estado<C> {
-  const salvo = { titulo: d.plano.titulo, inicio: dataParaTela(d.plano.inicio), fim: dataParaTela(d.plano.fim), conteudo: normalizar(d.rascunho) };
+  const salvo = { titulo: d.plano.titulo, descricao: d.descricao ?? '', inicio: dataParaTela(d.plano.inicio), fim: dataParaTela(d.plano.fim), conteudo: normalizar(d.rascunho) };
   return { plano: d.plano, versoes: d.versoes, ...salvo, revisao: 0, salvoEm: 0, salvo, historico: historicoVazio<C>() };
 }
 
@@ -85,7 +88,7 @@ function corpoDoRascunho<C>(e: Estado<C>, versao: number) {
   return { titulo: e.titulo.trim(), inicio, fim, conteudo: e.conteudo, versao };
 }
 
-const salvoDe = <C,>(e: Estado<C>): Salvo<C> => ({ titulo: e.titulo, inicio: e.inicio, fim: e.fim, conteudo: e.conteudo });
+const salvoDe = <C,>(e: Estado<C>): Salvo<C> => ({ titulo: e.titulo, descricao: e.descricao, inicio: e.inicio, fim: e.fim, conteudo: e.conteudo });
 
 /** O estado depois de o servidor guardar `enviado` (a revisão `enviada`). */
 function depoisDeSalvar<C>(s: Estado<C>, d: PlanoDetalhe<unknown>, enviada: number, enviado: Salvo<C>): Estado<C> {
@@ -192,7 +195,9 @@ export function usePlanoEditor<C>(
       const enviada = e.revisao;
       const enviado = salvoDe(e);
       setSalvando(true);
-      const envio = (modelo ? salvarConteudoReceita(id, { nome: corpo.titulo, conteudo: e.conteudo, versao: versao.current }).then(detalheDoModelo) : salvarRascunho<C>(tipo, id, corpo)).then(
+      // Só quando mudou: a descrição antiga pode passar do limite de hoje e travaria o salvar do resto.
+      const descricao = e.descricao !== e.salvo.descricao ? { descricao: e.descricao.trim() } : {};
+      const envio = (modelo ? salvarConteudoReceita(id, { nome: corpo.titulo, conteudo: e.conteudo, versao: versao.current, ...descricao }).then(detalheDoModelo) : salvarRascunho<C>(tipo, id, corpo)).then(
         (d) => {
           versao.current = d.plano.versao;
           setErroSalvar(null);

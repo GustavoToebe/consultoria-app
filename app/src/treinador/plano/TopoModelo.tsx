@@ -6,16 +6,15 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { Receita } from '../../api/tipos';
 import { espaco, LARGURA_MENU_EXPANDIDO, LARGURA_MENU_LATERAL } from '../../tema/tokens';
 import { seloDoEditor, type SituacaoDoEditor } from '../../dominio/barraDoEditor';
-import { podeAplicarModelo } from '../../dominio/modelos';
+import { LIMITE_DESCRICAO_DO_MODELO, podeAplicarModelo } from '../../dominio/modelos';
 import { mensagemCopiaCriada } from '../../dominio/planoDoAluno';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
-import { Campo } from '../../ui/Campo';
-import { Cartao } from '../../ui/Cartao';
 import { DicaDoBotao } from '../../ui/DicaDoBotao';
 import { IconeBotao } from '../../ui/IconeBotao';
+import { SobreOModelo } from '../mobilidade/SobreAMobilidade';
 import { AplicarAoAluno } from '../planejamento/AplicarAoAluno';
 import { usoDoModelo } from '../planejamento/modelos';
 import { BarraDoEditor } from './BarraDoEditor';
@@ -204,7 +203,9 @@ export function TopoDoModeloDoEditor<C>({ editor, receita, previa, comDesfazer =
   if (!e) return null;
   return (
     <TopoDoModelo situacao={editor.situacao} salvoAs={editor.salvoAs} mensagemDeErro={editor.mensagemDeErro} salvando={false}
-      desabilitado={!e.titulo.trim()} motivo="Informe o nome do modelo." aoRecarregar={editor.recarregar} receita={receita} previa={previa}
+      desabilitado={!e.titulo.trim()} motivo="Informe o nome do modelo." aoRecarregar={editor.recarregar}
+      // `receita` é a da abertura: "Aplicar ao aluno" mostra o nome e a descrição já salvos aqui.
+      receita={receita ? { ...receita, nome: e.titulo, descricao: e.descricao } : receita} previa={previa}
       desfazer={comDesfazer ? desfazerDoEditor(editor) : undefined} validacao={validacao} cabecalho={cabecalho}
       aoSalvar={() => void editor.salvar().then((ok) => avisar(ok ? 'Modelo salvo.' : (editor.falhaAoSalvar() ?? 'Não foi possível salvar o modelo.'), ok ? 'sucesso' : 'perigo'))} />
   );
@@ -217,16 +218,21 @@ const estilos = StyleSheet.create({
   acoes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: espaco(1), marginLeft: 'auto', maxWidth: '100%' },
 });
 
-/** Nome do modelo, no topo do conteúdo (a barra só tem estado e ações). */
-export function NomeDoModelo<C>({ editor }: { editor: ReturnType<typeof usePlanoEditor<C>> }) {
+/**
+ * Nome e descrição do modelo de treino e de dieta: o nome é o título da tela e os dois se editam pelo lápis do cabeçalho.
+ * Sem nome (modelo novo, ou apagado) o cartão fica aberto com o erro, porque o "Salvar modelo" depende dele.
+ */
+export function SobreOModeloDoEditor<C>({ editor, aberto, aoConcluir }: { editor: ReturnType<typeof usePlanoEditor<C>>; aberto: boolean; aoConcluir: () => void }) {
   const e = editor.estado;
   if (!e) return null;
+  const vazio = !e.titulo.trim();
+  if (!aberto && !vazio) return null;
+  // A descrição antiga (até 400) só precisa caber no limite se for mudada.
+  const longa = e.descricao !== e.salvo.descricao && e.descricao.trim().length > LIMITE_DESCRICAO_DO_MODELO;
   return (
-    // "Sobre o modelo" (28/11): o modelo de dieta só guarda o nome aqui (o `PUT /receitas/{id}/conteudo` não leva descrição, e
-    // as orientações têm o lugar delas no editor), então o Nome ocupa o cartão inteiro, sem vão vazio ao lado.
-    <Cartao titulo="Sobre o modelo">
-      <Campo rotulo="Nome do modelo" valor={e.titulo} aoMudar={(titulo) => editor.alterar(() => ({ titulo }))} maxLength={120}
-        erro={e.titulo.trim() ? null : 'Informe o nome do modelo.'} />
-    </Cartao>
+    <SobreOModelo nome={e.titulo} descricao={e.descricao} maximoDaDescricao={LIMITE_DESCRICAO_DO_MODELO} focarNome={aberto}
+      erroDoNome={vazio ? 'Informe o nome do modelo.' : null} erroDaDescricao={longa ? `Use até ${LIMITE_DESCRICAO_DO_MODELO} caracteres.` : null}
+      aoMudarNome={(titulo) => editor.alterar(() => ({ titulo }))} aoMudarDescricao={(descricao) => editor.alterar(() => ({ descricao }))}
+      acoes={vazio ? undefined : <Botao rotulo="Concluir" tipo="secundario" aoTocar={aoConcluir} />} />
   );
 }

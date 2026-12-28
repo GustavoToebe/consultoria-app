@@ -10,6 +10,7 @@ import { pecaQueEstica, SECOES_DOS_DADOS, type SecaoDosDados } from '../dominio/
 import { linkParaFalarComOTreinador } from '../dominio/contatoDaConsultoria';
 import { dataParaTela } from '../dominio/formatos';
 import { OPCOES_DA_META, textoDaMeta } from '../dominio/metaDoPesoNaFicha';
+import { pesoComCasas } from '../dominio/variacaoDoPeso';
 import { textoDoCiclo } from '../dominio/periodo';
 import { linhaDosPlanosAtivos } from '../dominio/planosAtivos';
 import { textoDoQuestionarioEscolhido } from '../dominio/seletorQuestionario';
@@ -263,6 +264,7 @@ function Leitura({ aluno, padrao, metaPadrao, questionario, aoAlterar, editando,
               <Par rotulo="Objetivo" valor={aluno.objetivo} />
               <Par rotulo="Meta do peso" valor={textoDaMeta(aluno.metaDoPeso)}
                 conteudo={!aluno.metaDoPeso && metaPadrao ? <MetaPadrao meta={metaPadrao} /> : undefined} />
+              <Par rotulo="Meta em kg" valor={aluno.metaDoPesoKg == null ? null : `${pesoComCasas(aluno.metaDoPesoKg)} kg`} numerico />
               <Par rotulo="Observações" valor={aluno.observacoes}
                 conteudo={aluno.observacoes?.trim() ? <TextoComVerMais texto={aluno.observacoes} /> : undefined} />
             </ListaDeDados>

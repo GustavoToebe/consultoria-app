@@ -9,7 +9,7 @@ import type { MetaDoPeso, RegistroPeso } from '../api/tipos';
 import { dataDaTelaNaFaixa } from '../dominio/datasValidas';
 import { dataParaTela, hojeIso } from '../dominio/formatos';
 import { periodoDesdeOPrimeiro } from '../dominio/historicoDoAluno';
-import { linhaDaMeta } from '../dominio/metaDoPesoNaFicha';
+import { linhaDaMeta, linhaDaMetaEmKg } from '../dominio/metaDoPesoNaFicha';
 import { noPeriodo, type Periodo } from '../dominio/periodoDaEvolucao';
 import { escalar } from '../dominio/preferencias';
 import { avisoDoGrafico } from '../dominio/progresso';
@@ -66,7 +66,7 @@ const VAO = espaco(3);
  * o gráfico no resto, terminando na mesma base; "Mostrar todos" rola dentro da lista, sem crescer o cartão. Com `periodo` (a aba Evolução da ficha, 22/12) só aparecem os
  * registros dele; a diferença de cada um continua contra o registro anterior de verdade, mesmo o de antes do período.
  */
-export function CartaoPeso({ alunoId, style, periodo, aoVerTudo }: { alunoId?: string; style?: StyleProp<ViewStyle>; periodo?: Periodo; aoVerTudo?: () => void }) {
+export function CartaoPeso({ alunoId, metaDoPesoKg, style, periodo, aoVerTudo }: { alunoId?: string; metaDoPesoKg?: number | null; style?: StyleProp<ViewStyle>; periodo?: Periodo; aoVerTudo?: () => void }) {
   const { cores, fatorTexto, preferencias, escolherPreferencia } = useTema();
   const azul = useDestaques().azul.cor;
   const daEquipe = alunoId !== undefined;
@@ -163,6 +163,8 @@ export function CartaoPeso({ alunoId, style, periodo, aoVerTudo }: { alunoId?: s
   // (quando há alguma variação para pintar).
   const meta = registros.find((p) => p.metaDoPeso)?.metaDoPeso;
   const fraseDaMeta = registros.length > 1 ? linhaDaMeta(meta, daEquipe ? 'equipe' : 'aluno') : null;
+  // A meta em kg é igual em todos os itens; a da ficha (`metaDoPesoKg`) aparece também sem nenhum registro.
+  const metaEmKg = dados && (registros.length > 0 || dados.length === 0) ? linhaDaMetaEmKg(metaDoPesoKg ?? dados[0]?.metaDoPesoKg, ateOFim) : null;
   // Só o aviso dos gráficos desligados: com um registro o gráfico mostra o ponto, então "pelo menos duas datas" não vale aqui.
   const aviso = registros.length > 0 && !preferencias.graficos ? avisoDoGrafico(registros.length, false, daEquipe ? 'TREINADOR' : 'ALUNO') : null;
   const maisRecente = lista[0]?.id;
@@ -297,6 +299,7 @@ export function CartaoPeso({ alunoId, style, periodo, aoVerTudo }: { alunoId?: s
       {registros.length > 0 ? (daEquipe
         ? <ResumoDoPeso registros={ateOFim} meta={meta} linhaDaMeta={fraseDaMeta} />
         : <ResumoCurto registros={registros} meta={meta} legenda={fraseDaMeta} />) : null}
+      {metaEmKg ? <Texto numerico>{metaEmKg}</Texto> : null}
       {aviso ? <Texto variante="suave">{aviso}</Texto> : null}
       {comAbas ? (
         <Abas abas={[{ valor: 'lista', rotulo: 'Lista' }, { valor: 'grafico', rotulo: 'Gráfico' }]} ativa={visao} aoMudar={setVisao} />

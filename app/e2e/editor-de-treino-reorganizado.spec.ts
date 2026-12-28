@@ -223,7 +223,7 @@ test.describe('PC (1280)', () => {
     await expect(seloDasPendencias(page)).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^Aplicar ao aluno/ })).toBeEnabled();
     await expect(page.getByRole('textbox', { name: 'Nome do modelo' })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Editar nome', exact: true }).click();
+    await page.getByRole('button', { name: 'Editar nome e descrição', exact: true }).click();
     await expect(page.getByRole('textbox', { name: 'Nome do modelo' })).toBeFocused();
     await page.getByRole('textbox', { name: 'Nome do modelo' }).fill('Semana fictícia nova');
     await page.getByRole('button', { name: 'Concluir', exact: true }).click();
@@ -422,7 +422,7 @@ for (const largura of [390, 768]) {
 test('modelo no celular (390): topo com nome, estado e ações sem rolagem lateral', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const api = await abrirModelo(page);
-  for (const nome of ['Editar nome', 'Salvar modelo', 'Aplicar ao aluno']) {
+  for (const nome of ['Editar nome e descrição', 'Salvar modelo', 'Aplicar ao aluno']) {
     const c = (await caixaParada(page.getByRole('button', { name: nome, exact: true })))!;
     expect(c.x).toBeGreaterThanOrEqual(0);
     expect(c.x + c.width).toBeLessThanOrEqual(390);

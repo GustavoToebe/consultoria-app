@@ -14,7 +14,7 @@ A equipe define a meta de peso em kg e o cartão mostra quanto falta; modelos de
 
 ## Passos
 - [x] 1. Banco, API, contrato e domínio — commit desta entrega
-- [ ] 2. Telas (ficha, cartão de peso, editor de modelo) e ajuda — commit/run: —
+- [x] 2. Telas (ficha, cartão de peso, editor de modelo) e ajuda, com guias PDF e JSON do assistente gerados — `e2e/meta-em-kg-e-descricao.spec.ts` (390/1280, claro/escuro) — commit/run: —
 - [ ] 3. Revisão, renumerar migration se preciso, CI e merge — commit/run: —
 
 ## Fora do escopo
