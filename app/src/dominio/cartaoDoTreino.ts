@@ -58,8 +58,8 @@ export const ROTULO_DA_PROPORCAO: Record<Proporcao, string> = { '9:16': 'Stories
 /** O arquivo sai sempre com 1080 de largura: 1080 × 1920 (Stories) ou 1080 × 1350 (feed). */
 export const dimensoesDoCartao = (p: Proporcao) => ({ largura: LARGURA_DO_CARTAO, altura: ALTURAS[p] });
 
-/** `treino-2026-10-19-stories.png` / `treino-2026-10-19-feed.png`. */
-export const nomeDoArquivoDoCartao = (data: string, p: Proporcao) => `treino-${data}-${p === '9:16' ? 'stories' : 'feed'}.png`;
+/** `treino-2026-10-19-stories.png` / `cardio-2026-10-19-feed.png`. */
+export const nomeDoArquivoDoCartao = (data: string, p: Proporcao, assunto: 'treino' | 'cardio' = 'treino') => `${assunto}-${data}-${p === '9:16' ? 'stories' : 'feed'}.png`;
 
 // ---- Fundo ----
 

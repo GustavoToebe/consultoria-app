@@ -1,5 +1,5 @@
 import type { ExercicioPlano } from '../api/tipos';
-import { imagemDoCardio, linhasDoHoje, recorteDoHoje, tituloDoHoje, type RegistroDaImagem, type TreinoDaImagem } from './cartaoDoCardio';
+import { imagemDoCardio, linhasDoHoje, recorteDoHoje, tempoDoCardio, tituloDoHoje, type RegistroDaImagem, type TreinoDaImagem } from './cartaoDoCardio';
 
 const DATA = '2026-12-21';
 
@@ -23,6 +23,10 @@ const treino = (exercicios: ExercicioPlano[], feitas: string[]): TreinoDaImagem 
 });
 
 const linhas = (p: Partial<Parameters<typeof linhasDoHoje>[0]>) => linhasDoHoje({ data: DATA, treinos: [], cardios: [], unidade: 'kg', ...p });
+
+it('mostra horas a partir de 60 minutos', () => {
+  expect([tempoDoCardio(0), tempoDoCardio(2400.9), tempoDoCardio(3599), tempoDoCardio(3905)]).toEqual(['0:00', '40:00', '59:59', '1:05:05']);
+});
 
 it('cardio: distância grande, tempo e ritmo embaixo', () => {
   expect(imagemDoCardio(registro())).toEqual({

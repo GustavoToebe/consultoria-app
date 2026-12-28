@@ -187,10 +187,17 @@ acrescenta as rotas novas na API falsa **antes da onda 2**.
 - [ ] C1-06. Telas do treinador (`executor-front`; C1-00 e C1-01). Escrita: `treinador/CartaoCardio.tsx` (novo),
   `dominio/fichaDoAluno.ts` e `.test.ts`, `app/treinador/alunos/[id].tsx` (PR), `treinador/preCarregarDaFicha.ts`,
   `e2e/cardio-treinador.spec.ts` (novo) — commit/run: —
-- [ ] C1-07. Imagem na tela (`executor-front`; C1-03; o caminho `/aluno/cardio/imagem?data=&id=` é o contrato com C1-05).
+- [x] C1-07. Imagem na tela (`executor-front`; C1-03; o caminho `/aluno/cardio/imagem?data=&id=` é o contrato com C1-05).
   Escrita: `aluno/CartaoDoTreino.tsx` e `.test.tsx`, `aluno/cartao/*`, `app/aluno/cardio/imagem.tsx` (novo),
   `app/aluno/sessao/[uid]/concluido.tsx`, `e2e/cardio-imagem.spec.ts` (novo). Testes: os dois layouts, sem distância, vários
   cardios no dia, transparente, sem batimento e calorias — commit/run: —
+  - Feito em 28/12 (sem commit; o coordenador sobe). Além da lista: `aluno/cardio/TelaImagemDoCardio.tsx` e, em `aluno/cartao/`,
+    `CartaoDoCardio`, `CompartilharCartao` (o bloco "Compartilhar", agora comum ao treino concluído), `SvgDoCartao` e `Quadriculado`.
+  - Entradas: ícone de compartilhar no cartão Cardio do Histórico e a ação "Criar imagem" no aviso "Cardio salvo." (tela, folha e
+    bloco do plano). Sobras da C1-05 fechadas: títulos em `dominio/telas.ts` e `tempoDoCardio` só em `dominio/cartaoDoCardio.ts`.
+  - Evidência: jest relacionado (130), e2e `cardio-imagem` (12) e as telas tocadas (73).
+  - Falta em aparelho: transparência do PNG no Android e no iOS e o envio aos Stories. Treino de versão antiga do plano não entra
+    em "Hoje teve" (o conteúdo não está no aparelho).
 
 ### Onda 3
 - [ ] C1-08. Ajuda e regras (`executor-rapido`). Escrita: `ajuda/conteudo.ts` e `.test.ts` (PR),

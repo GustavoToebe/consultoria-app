@@ -1,7 +1,7 @@
 import type { Cardio } from '../../api/tipos';
 import { lerCampos } from '../../dominio/registroDeCardio';
 import type { CardioEmAndamento, RegistroCardioLocal } from '../../offline/repositorioLocal';
-import { alvoDoAndamento, alvoDoRegistro, chegouAoFim, linhaDoCardio, pedidoDosCampos, tempoDoCardio } from './alvoDoCardio';
+import { alvoDoAndamento, alvoDoRegistro, chegouAoFim, linhaDoCardio, pedidoDosCampos } from './alvoDoCardio';
 
 const TIROS: Cardio = { intervalos: { trabalhoSeg: 30, descansoSeg: 30, voltas: 10 } };
 const doPlano = { planoVersaoId: 'v1', sessaoUid: 's', exercicioUid: 'e', serieUid: 'b' };
@@ -12,10 +12,6 @@ const registro = (extra: Partial<RegistroCardioLocal> = {}): RegistroCardioLocal
 });
 
 describe('alvoDoCardio', () => {
-  it('mostra horas a partir de 60 minutos', () => {
-    expect([tempoDoCardio(0), tempoDoCardio(2400), tempoDoCardio(3599), tempoDoCardio(3905)]).toEqual(['0:00', '40:00', '59:59', '1:05:05']);
-  });
-
   it('a linha só traz o que foi registrado', () => {
     expect(linhaDoCardio(registro())).toBe('40:00 · 5,2\u00a0km · 7:42\u00a0min/km · Esforço\u00a06');
     expect(linhaDoCardio(registro({ distanciaM: null, esforco: null }))).toBe('40:00');

@@ -1,6 +1,6 @@
 import type { Cardio, TipoDeRegistroDeCardio } from '../../api/tipos';
+import { tempoDoCardio } from '../../dominio/cartaoDoCardio';
 import { fasesDoBloco, relogioDoTimer, segundosFeitos, tempoTotalDoBloco } from '../../dominio/cardio';
-import { textoDoTempo } from '../../dominio/descanso';
 import { dataParaTela } from '../../dominio/formatos';
 import { distanciaDoRegistro, ehDoPlano, ritmoDoRegistro, textosDoRegistro, TIPOS_DE_REGISTRO, type CamposDigitados } from '../../dominio/registroDeCardio';
 import type { CardioEmAndamento, RegistroCardioLocal } from '../../offline/repositorioLocal';
@@ -26,12 +26,6 @@ export interface AlvoDoCardio {
 
 export const rotuloDoTipo = (tipo: TipoDeRegistroDeCardio | null | undefined): string =>
   TIPOS_DE_REGISTRO.find((t) => t.codigo === tipo)?.rotulo ?? 'Cardio';
-
-/** "40:00" e, de uma hora em diante, "1:05:00". */
-export function tempoDoCardio(segundos: number): string {
-  const s = Math.max(0, Math.floor(segundos));
-  return s < 3600 ? textoDoTempo(s) : `${Math.floor(s / 3600)}:${textoDoTempo(s % 3600).padStart(5, '0')}`;
-}
 
 /** "40:00 · 5,2 km · 7:41 min/km · Esforço 6": só o que foi registrado; a linha quebra entre as partes, nunca antes da unidade. */
 export function linhaDoCardio(r: Pick<RegistroCardioLocal, 'tipo' | 'duracaoSeg' | 'distanciaM' | 'esforco'>): string {
@@ -64,6 +58,9 @@ export const ehDoBloco = (e: CardioEmAndamento | null, v: VinculoDoCardio, data:
 export const CAMINHO_REGISTRAR = '/aluno/cardio/registrar';
 /** "Fazer agora" da mesma tela: o cronômetro. */
 export const CAMINHO_DO_CRONOMETRO = `${CAMINHO_REGISTRAR}?modo=agora`;
+
+/** A imagem para compartilhar: abre neste cardio; o "Hoje teve" usa a data dele. */
+export const caminhoDaImagem = (r: { id: string; data: string }) => `/aluno/cardio/imagem?data=${r.data}&id=${r.id}` as '/aluno';
 
 const NADA = { textos: {}, vinculo: null, registro: null, pedido: null, doCronometro: false } as const;
 

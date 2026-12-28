@@ -1,4 +1,5 @@
-import { Pencil, Trash2 } from 'lucide-react-native';
+import { router } from 'expo-router';
+import { Pencil, Share2, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -15,7 +16,7 @@ import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
-import { alvoDoRegistro, linhaDoCardio, origemEData, rotuloDoTipo } from './alvoDoCardio';
+import { alvoDoRegistro, caminhoDaImagem, linhaDoCardio, origemEData, rotuloDoTipo } from './alvoDoCardio';
 import { FolhaDoCardio } from './FolhaDoCardio';
 
 /** Quantos aparecem antes do "Ver todos". */
@@ -56,6 +57,7 @@ export function CartaoDosCardios() {
               {c.situacao === 'FALHOU' && c.motivo ? <Texto variante="pequeno">{c.motivo}</Texto> : null}
             </View>
             <View style={estilos.acoes}>
+              <IconeBotao Icone={Share2} rotulo={`Criar imagem do cardio: ${nome}`} aoTocar={() => router.push(caminhoDaImagem(c))} />
               <IconeBotao Icone={Pencil} rotulo={`Editar cardio: ${nome}`} aoTocar={() => setEditando(c)} />
               <IconeBotao Icone={Trash2} rotulo={`Excluir cardio: ${nome}`} aoTocar={() => setExcluindo(c)} />
             </View>

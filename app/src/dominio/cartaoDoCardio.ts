@@ -32,16 +32,21 @@ export interface ImagemDoCardio {
   detalhes: NumeroDoCardio[];
 }
 
-/** "30:00", "1:05:00". */
-const textoDoRelogio = (s: number) =>
-  s < 3600 ? textoDoTempo(s) : `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+/** "40:00" e, de uma hora em diante, "1:05:00". */
+export function tempoDoCardio(segundos: number): string {
+  const s = Math.max(0, Math.floor(segundos));
+  return s < 3600 ? textoDoTempo(s) : `${Math.floor(s / 3600)}:${textoDoTempo(s % 3600).padStart(5, '0')}`;
+}
+
+/** "Segunda · 21/12". */
+export const linhaDoDia = (data: string): string => `${diaDaSemana(data).replace('-feira', '')} · ${dataCurta(data)}`;
 
 /** "Outro" não diz nada numa imagem. */
 const nomeDoCardio = (tipo: TipoDeRegistroDeCardio) => (tipo === 'OUTRO' ? 'Cardio' : TIPOS_DE_REGISTRO.find((t) => t.codigo === tipo)!.rotulo);
 
 /** Só o que existe: nunca "—". Elíptico não tem ritmo; escada não tem distância. */
 function numerosDoCardio(r: RegistroDaImagem): NumeroDoCardio[] {
-  const tempo: NumeroDoCardio = { rotulo: 'Tempo', valor: textoDoRelogio(r.duracaoSeg) };
+  const tempo: NumeroDoCardio = { rotulo: 'Tempo', valor: tempoDoCardio(r.duracaoSeg) };
   if (!r.distanciaM || !unidadeDaDistancia(r.tipo)) return [tempo];
   const ritmo = ritmoDoRegistro(r.tipo, r.duracaoSeg, r.distanciaM);
   return [
@@ -55,7 +60,7 @@ function numerosDoCardio(r: RegistroDaImagem): NumeroDoCardio[] {
 export function imagemDoCardio(r: RegistroDaImagem | null | undefined): ImagemDoCardio | null {
   if (!r || r.removido) return null;
   const [destaque, ...detalhes] = numerosDoCardio(r);
-  return { tipo: r.tipo, nome: nomeDoCardio(r.tipo), linhaDoDia: `${diaDaSemana(r.data).replace('-feira', '')} · ${dataCurta(r.data)}`, destaque: destaque!, detalhes };
+  return { tipo: r.tipo, nome: nomeDoCardio(r.tipo), linhaDoDia: linhaDoDia(r.data), destaque: destaque!, detalhes };
 }
 
 // ---- Hoje teve ----

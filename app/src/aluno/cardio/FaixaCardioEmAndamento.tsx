@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { Play, Trash2 } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
+import { tempoDoCardio } from '../../dominio/cartaoDoCardio';
 import { useAluno } from '../../offline/AlunoProvider';
 import type { CardioEmAndamento } from '../../offline/repositorioLocal';
 import { espaco } from '../../tema/tokens';
@@ -10,7 +11,7 @@ import { Cartao } from '../../ui/Cartao';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { Texto } from '../../ui/Texto';
 import { caminhoDaSessao } from '../useSessaoDoDia';
-import { CAMINHO_DO_CRONOMETRO, chegouAoFim, rotuloDoTipo, segundosDoAndamento, tempoDoCardio } from './alvoDoCardio';
+import { CAMINHO_DO_CRONOMETRO, chegouAoFim, rotuloDoTipo, segundosDoAndamento } from './alvoDoCardio';
 import { useAcoesDoCardio } from './useAcoesDoCardio';
 import { useAgora } from './useAgora';
 

@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 
 import type { TipoDeRegistroDeCardio } from '../../api/tipos';
@@ -8,7 +9,7 @@ import { novoUid } from '../../dominio/uid';
 import { useAluno } from '../../offline/AlunoProvider';
 import { useAviso } from '../../ui/Aviso';
 import { focarPrimeiroComErro } from '../../ui/erros';
-import { pedidoDosCampos, type AlvoDoCardio } from './alvoDoCardio';
+import { caminhoDaImagem, pedidoDosCampos, type AlvoDoCardio } from './alvoDoCardio';
 
 type Focavel = { focus: () => void };
 type CampoDaTela = CampoDoCardio | 'tipo' | 'data';
@@ -69,7 +70,7 @@ export function useFormularioDoCardio(alvo: AlvoDoCardio, aoSalvo: () => void) {
       setFalha('Não foi possível salvar neste aparelho. O que você digitou continua aqui: tente de novo.');
       return;
     }
-    avisar('Cardio salvo.', 'sucesso');
+    avisar('Cardio salvo.', 'sucesso', { rotulo: 'Criar imagem', aoTocar: () => router.push(caminhoDaImagem({ id, data: dataIso })) });
     aoSalvo();
   };
 

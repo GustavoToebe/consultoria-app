@@ -1,13 +1,14 @@
 import { Check, Pause, Play } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
+import { tempoDoCardio } from '../../dominio/cartaoDoCardio';
 import type { CardioEmAndamento } from '../../offline/repositorioLocal';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { fundoPintado, superficiePintada } from '../../ui/superficiePintada';
 import { Texto } from '../../ui/Texto';
-import { chegouAoFim, rotuloDoTipo, segundosDoAndamento, tempoDoCardio } from './alvoDoCardio';
+import { chegouAoFim, rotuloDoTipo, segundosDoAndamento } from './alvoDoCardio';
 import type { AcoesDoCardio } from './useAcoesDoCardio';
 import { useAgora } from './useAgora';
 

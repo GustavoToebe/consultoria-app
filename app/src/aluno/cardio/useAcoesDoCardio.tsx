@@ -1,11 +1,12 @@
 import { useState, type ReactNode } from 'react';
 
+import { tempoDoCardio } from '../../dominio/cartaoDoCardio';
 import { iniciarTimer, pausarTimer, retomarTimer, type TimerDoBloco } from '../../dominio/cardio';
 import { useAluno } from '../../offline/AlunoProvider';
 import type { CardioEmAndamento } from '../../offline/repositorioLocal';
 import { useAviso } from '../../ui/Aviso';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
-import { alvoDoAndamento, rotuloDoTipo, segundosDoAndamento, tempoDoCardio, type AlvoDoCardio } from './alvoDoCardio';
+import { alvoDoAndamento, rotuloDoTipo, segundosDoAndamento, type AlvoDoCardio } from './alvoDoCardio';
 import { FolhaDoCardio } from './FolhaDoCardio';
 
 type Novo = Omit<CardioEmAndamento, 'timer'>;
