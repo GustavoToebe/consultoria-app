@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { act, create } from 'react-test-renderer';
 
 import { marcarPendencia } from '../plataforma/pendenciasDaJanela';
-import { edicaoBloqueada, useAtualizacaoDesktop, type RetratoAtualizacao } from './estadoDaAtualizacao';
+import { avisarSaidaImpedida, avisoDaFaixa, edicaoBloqueada, useAtualizacaoDesktop, type RetratoAtualizacao } from './estadoDaAtualizacao';
 import { fecharEstaJanela, ligarAtualizacao, sairDoOvertraining } from './prepararJanela';
 
 /** "Sair", bandeja, X e Ctrl+W: nada fecha por cima de alteração não salva. Primeiro como auxiliar, depois principal. */
@@ -60,6 +60,7 @@ describe('desktop: saída e fechamento de janela', () => {
     chamadas.length = 0;
     mockPendente = false;
     mockPedir.mockClear();
+    avisarSaidaImpedida(null);
   });
   afterEach(() => {
     desligar();
@@ -91,6 +92,31 @@ describe('desktop: saída e fechamento de janela', () => {
     desmarcar();
   });
 
+  it('auxiliar: conferência do X não solta a guarda na resposta ao Rust; o segundo clique em curso é ignorado', async () => {
+    await ligar();
+    mockPendente = true;
+    const fechar = jest.fn(async () => undefined);
+    fecharEstaJanela(fechar);
+    fecharEstaJanela(fechar);
+    // O "Sair" da bandeja chega com a conferência do X ainda correndo.
+    emitir('overtraining:saida-preparar');
+    await avancar();
+    expect(respostas()).toEqual([{ pendencias: 1 }]);
+    expect(mockPedir).toHaveBeenCalledTimes(1);
+    // "Continuar editando" não avisa ninguém: o X volta a valer.
+    fecharEstaJanela(fechar);
+    await avancar();
+    expect(mockPedir).toHaveBeenCalledTimes(2);
+  });
+
+  it('"Sair" demorando: "Fechando…" até o Rust dizer que não vai mais sair', async () => {
+    await ligar();
+    emitir('overtraining:saida-fechando', true);
+    expect(avisoDaFaixa(retrato)?.texto).toBe('Fechando…');
+    emitir('overtraining:saida-fechando', false);
+    expect(avisoDaFaixa(retrato)).toBeNull();
+  });
+
   it('principal: o X só oculta, sem pergunta', async () => {
     principal = true;
     await ligar();
@@ -105,6 +131,7 @@ describe('desktop: saída e fechamento de janela', () => {
     await ligar();
     mockPendente = true;
     emitir('overtraining:saida-impedida', ['Overtraining']);
+    await avancar();
     expect(chamou('sistema_encerrar_app')).toBe(false);
     act(() => mockPedir.mock.calls[0][0]());
     expect(chamou('sistema_encerrar_app')).toBe(true);
@@ -120,6 +147,17 @@ describe('desktop: saída e fechamento de janela', () => {
     emitir('overtraining:saida-preparar');
     await avancar();
     expect(respostas()).toEqual([{ pendencias: 0 }, { pendencias: 1 }]);
+  });
+
+  it('folha com rascunho além do editor: não oferece descartar o editor, só avisa', async () => {
+    await ligar();
+    mockPendente = true;
+    const desmarcar = marcarPendencia();
+    emitir('overtraining:saida-impedida', ['Overtraining']);
+    await avancar();
+    expect(mockPedir).not.toHaveBeenCalled();
+    expect(retrato.saidaImpedida).toEqual(['Overtraining']);
+    desmarcar();
   });
 
   it('"Sair" com outra janela pendente além desta: não pergunta (nada se descarta) e diz quais', async () => {

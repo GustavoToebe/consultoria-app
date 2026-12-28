@@ -30,8 +30,16 @@ pub const EVENTO_ESTADO: &str = "overtraining:atualizacao-estado";
 pub const EVENTO_PREPARAR: &str = "overtraining:atualizacao-preparar";
 /// Antes de sair: a mesma pergunta, com a mesma resposta, sem bloquear a edição.
 const EVENTO_SAIDA_PREPARAR: &str = "overtraining:saida-preparar";
+/// `true`: a saída está demorando ("Fechando…"); `false`: não vai mais sair.
+const EVENTO_SAIDA_FECHANDO: &str = "overtraining:saida-fechando";
 
 const PRAZO_JANELAS: Duration = Duration::from_secs(10);
+const PRAZOS_DA_SAIDA: PrazosDaSaida = PrazosDaSaida {
+    demora: Duration::from_secs(1),
+    janelas: PRAZO_JANELAS,
+    // Janela escondida atrasa o relógio em até 1 s.
+    segunda_rodada: Duration::from_secs(3),
+};
 /// Curto: as respostas "nada pendente" das janelas envelhecem enquanto se espera.
 const PRAZO_RENOVACAO: Duration = Duration::from_secs(5);
 const PRIMEIRA_VERIFICACAO: Duration = Duration::from_secs(10);
@@ -560,16 +568,23 @@ fn janelas_abertas(app: &AppHandle) -> Vec<(String, String)> {
         .collect()
 }
 
-/// `None` quando a espera foi cancelada.
+fn labels_abertos(app: &AppHandle) -> Vec<String> {
+    janelas_abertas(app)
+        .into_iter()
+        .map(|(label, _)| label)
+        .collect()
+}
+
+/// Junta respostas até cada janela de `esperadas` ter a sua ou o `prazo` vencer. `None` quando a espera foi cancelada.
 async fn coletar_respostas(
-    app: &AppHandle,
-    mut recebidas: mpsc::UnboundedReceiver<(String, u32)>,
-) -> Option<HashMap<String, u32>> {
-    let mut respostas = HashMap::new();
-    let prazo = tokio::time::Instant::now() + PRAZO_JANELAS;
-    while janelas_abertas(app)
+    esperadas: impl Fn() -> Vec<String>,
+    recebidas: &mut mpsc::UnboundedReceiver<(String, u32)>,
+    respostas: &mut HashMap<String, u32>,
+    prazo: tokio::time::Instant,
+) -> Option<()> {
+    while esperadas()
         .iter()
-        .any(|(label, _)| !respostas.contains_key(label))
+        .any(|label| !respostas.contains_key(label))
     {
         match tokio::time::timeout_at(prazo, recebidas.recv()).await {
             Ok(Some((label, pendencias))) => {
@@ -579,13 +594,60 @@ async fn coletar_respostas(
             Err(_) => break,
         }
     }
+    Some(())
+}
+
+#[derive(Clone, Copy)]
+struct PrazosDaSaida {
+    demora: Duration,
+    janelas: Duration,
+    segunda_rodada: Duration,
+}
+
+/// A pergunta da saída. Passando de `demora`, avisa e, no fim, pergunta de novo a quem já tinha respondido: o "nada
+/// pendente" do começo da espera envelheceu. Quem respondeu e agora cala está ocupado (gravando) e segura a saída.
+async fn conferir_saida(
+    abertas: impl Fn() -> Vec<String>,
+    recebidas: &mut mpsc::UnboundedReceiver<(String, u32)>,
+    prazos: PrazosDaSaida,
+    demorou: impl FnOnce(),
+    perguntar_de_novo: impl FnOnce(),
+) -> Option<HashMap<String, u32>> {
+    let inicio = tokio::time::Instant::now();
+    let mut respostas = HashMap::new();
+    coletar_respostas(&abertas, recebidas, &mut respostas, inicio + prazos.demora).await?;
+    if inicio.elapsed() < prazos.demora {
+        return Some(respostas);
+    }
+    demorou();
+    coletar_respostas(&abertas, recebidas, &mut respostas, inicio + prazos.janelas).await?;
+    if respostas.values().any(|pendencias| *pendencias > 0) {
+        return Some(respostas);
+    }
+    perguntar_de_novo();
+    let mut novas = HashMap::new();
+    coletar_respostas(
+        || {
+            let mut esperadas = abertas();
+            esperadas.retain(|label| respostas.contains_key(label));
+            esperadas
+        },
+        recebidas,
+        &mut novas,
+        tokio::time::Instant::now() + prazos.segunda_rodada,
+    )
+    .await?;
+    for pendencias in respostas.values_mut() {
+        *pendencias = 1;
+    }
+    respostas.extend(novas);
     Some(respostas)
 }
 
 /// Volta sem instalar quando não há pacote, já há instalação em curso ou algo impede. No Windows, instalando, não volta.
 /// `reabrir` falso é o "instalar ao sair". Devolve os títulos das janelas que disseram ter alteração não salva.
 async fn instalar(app: &AppHandle, reabrir: bool) -> Vec<String> {
-    let (envio, recebidas) = mpsc::unbounded_channel();
+    let (envio, mut recebidas) = mpsc::unbounded_channel();
     let pacote = mudar(app, |i| {
         if i.instalacao_em_curso() {
             return None;
@@ -603,7 +665,16 @@ async fn instalar(app: &AppHandle, reabrir: bool) -> Vec<String> {
     };
     let _ = app.emit(EVENTO_PREPARAR, ());
 
-    let respostas = coletar_respostas(app, recebidas).await;
+    let mut respostas = HashMap::new();
+    let prazo = tokio::time::Instant::now() + PRAZO_JANELAS;
+    let respostas = coletar_respostas(
+        || labels_abertos(app),
+        &mut recebidas,
+        &mut respostas,
+        prazo,
+    )
+    .await
+    .map(|()| respostas);
     // `install()` encerra o processo: uma renovação cortada no meio deixaria no cofre um refresh já usado. Só depois das
     // janelas, que podem precisar renovar para salvar.
     let sessao = app.state::<EstadoSessao>();
@@ -681,7 +752,7 @@ async fn instalar(app: &AppHandle, reabrir: bool) -> Vec<String> {
 /// alguma, não sai e devolve os títulos; vazio, o processo está saindo (instalando antes, se for "instalar ao sair").
 pub async fn sair(app: &AppHandle) -> Vec<String> {
     let estado = app.state::<EstadoAtualizacao>();
-    let (envio, recebidas) = mpsc::unbounded_channel();
+    let (envio, mut recebidas) = mpsc::unbounded_channel();
     {
         let mut interno = estado.travar();
         // Instalando, ou outra saída ainda conferindo: quem já está em curso decide.
@@ -690,18 +761,37 @@ pub async fn sair(app: &AppHandle) -> Vec<String> {
         }
         interno.respostas = Some(envio);
     }
-    let _ = app.emit(EVENTO_SAIDA_PREPARAR, ());
-    let Some(respostas) = coletar_respostas(app, recebidas).await else {
+    let perguntar = || {
+        let _ = app.emit(EVENTO_SAIDA_PREPARAR, ());
+    };
+    let fechando = |sim: bool| {
+        let _ = app.emit(EVENTO_SAIDA_FECHANDO, sim);
+    };
+    perguntar();
+    let conferencia = conferir_saida(
+        || labels_abertos(app),
+        &mut recebidas,
+        PRAZOS_DA_SAIDA,
+        || fechando(true),
+        perguntar,
+    );
+    let Some(respostas) = conferencia.await else {
+        fechando(false);
         return Vec::new();
     };
     estado.travar().respostas = None;
-    let impedem = janelas_com_pendencia(&janelas_abertas(app), &respostas);
+    let abertas = janelas_abertas(app);
+    let impedem = janelas_com_pendencia(&abertas, &respostas);
     if !impedem.is_empty() {
+        fechando(false);
         return impedem;
     }
     estado.saida_tratada.store(true, Ordering::SeqCst);
-    // Aqui, e não em `ao_pedir_saida`: a janela que pediu a saída ainda está respondendo como confirmada.
-    if estado.travar().instala_ao_sair() {
+    // Aqui, e não em `ao_pedir_saida`: a janela que pediu a saída ainda está respondendo como confirmada. Com janela
+    // muda a instalação seria recusada depois de mais uma espera: sai sem instalar.
+    if estado.travar().instala_ao_sair() && janelas_que_impedem(&abertas, &respostas).is_empty() {
+        // A instalação mostra o próprio bloqueio.
+        fechando(false);
         let impedem = instalar(app, false).await;
         if !impedem.is_empty() {
             estado.saida_tratada.store(false, Ordering::SeqCst);
@@ -967,6 +1057,49 @@ mod tests {
 
         respostas.insert("ovt-aux-1".to_string(), 0);
         assert!(janelas_com_pendencia(&janelas, &respostas).is_empty());
+    }
+
+    #[test]
+    fn saida_demorada_pergunta_de_novo_a_quem_ja_respondeu() {
+        let prazos = PrazosDaSaida {
+            demora: Duration::from_millis(20),
+            janelas: Duration::from_millis(60),
+            segunda_rodada: Duration::from_millis(60),
+        };
+        // `segunda`: o que "a" responde quando perguntada de novo; "b" só responde se `b_na_hora`.
+        let conferir = |b_na_hora: bool, segunda: Option<u32>| {
+            let (envio, mut recebidas) = mpsc::unbounded_channel();
+            envio.send(("a".to_string(), 0)).expect("canal aberto");
+            if b_na_hora {
+                envio.send(("b".to_string(), 0)).expect("canal aberto");
+            }
+            let mut demorou = false;
+            let respostas = tauri::async_runtime::block_on(conferir_saida(
+                || vec!["a".to_string(), "b".to_string()],
+                &mut recebidas,
+                prazos,
+                || demorou = true,
+                || {
+                    if let Some(n) = segunda {
+                        envio.send(("a".to_string(), n)).expect("canal aberto");
+                    }
+                },
+            ))
+            .expect("não cancelada");
+            (demorou, respostas)
+        };
+
+        let (demorou, respostas) = conferir(true, Some(9));
+        assert!(!demorou);
+        assert_eq!(respostas["a"], 0, "resposta rápida não pergunta de novo");
+
+        // "b" travada: vale o que "a" diz agora, e "b" continua sem segurar.
+        let (demorou, respostas) = conferir(false, Some(2));
+        assert!(demorou);
+        assert_eq!(respostas, HashMap::from([("a".to_string(), 2)]));
+        assert_eq!(conferir(false, Some(0)).1["a"], 0);
+        // "a" calou na segunda: está ocupada.
+        assert_eq!(conferir(false, None).1["a"], 1);
     }
 
     #[test]

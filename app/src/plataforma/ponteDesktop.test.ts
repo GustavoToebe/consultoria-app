@@ -105,4 +105,19 @@ describe('plataforma/ponteDesktop', () => {
       eventId: 42,
     });
   });
+
+  it('ouve com o label da janela: o `emit_to` de outra (aba transferida) não chega aqui', async () => {
+    const invoke = jest.fn().mockResolvedValue(1);
+    globalObj.window = {
+      __TAURI_INTERNALS__: { invoke, transformCallback: () => 7, metadata: { currentWindow: { label: 'ovt-aux-1' } } },
+    };
+
+    await ouvirEventoDesktop('overtraining:aba-recebida', jest.fn());
+
+    expect(invoke).toHaveBeenCalledWith('plugin:event|listen', {
+      event: 'overtraining:aba-recebida',
+      target: { kind: 'WebviewWindow', label: 'ovt-aux-1' },
+      handler: 7,
+    });
+  });
 });

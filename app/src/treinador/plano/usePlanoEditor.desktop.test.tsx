@@ -24,7 +24,7 @@ jest.mock('../../desktop/gerenciadorDeJanelas', () => ({
   focarJanela: jest.fn(),
 }));
 jest.mock('../../offline/repositorioDesktop', () => ({
-  bancoSoNaMemoria: () => mockCompartilhado,
+  bancoSoNaMemoria: async () => mockCompartilhado,
   lerRascunhoDesktop: jest.fn(async () => mockLinha),
   salvarRascunhoDesktop: jest.fn(async (entrada: Linha) => {
     mockLinha = { estado: 'salvo_local', ...entrada };

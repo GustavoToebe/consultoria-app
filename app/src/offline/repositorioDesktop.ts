@@ -149,18 +149,18 @@ export function criarRepositorioDesktop(
   return new RepositorioChaveValor(chaveValorDesktop, usuarioId, novoId, agora);
 }
 
-let somenteNaMemoria = false;
-
-/** O banco pedido por esta janela é o do computador compartilhado, que some ao fechar o app. */
-export function bancoSoNaMemoria(): boolean {
-  return somenteNaMemoria;
+/**
+ * O banco aberto agora é o do computador compartilhado, que some ao fechar o app? É um só para todas as janelas, então
+ * quem sabe é o Rust. Sem resposta vale "não": o rascunho fica.
+ */
+export function bancoSoNaMemoria(): Promise<boolean> {
+  return invocarComandoDesktop<boolean>('banco_so_na_memoria').catch(() => false);
 }
 
 /** Abre (ou cria) o banco SQLite isolado da conta ativa no desktop. */
 export function abrirBancoContaDesktop(
   params: ParametrosAbrirBancoContaDesktop,
 ): Promise<InfoBancoAbertoDesktop> {
-  somenteNaMemoria = params.computadorCompartilhado ?? false;
   return invocarComandoDesktop<InfoBancoAbertoDesktop>('banco_abrir_conta', {
     ambiente: params.ambiente,
     consultoriaId: params.consultoriaId,

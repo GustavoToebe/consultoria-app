@@ -25,6 +25,7 @@ function retrato(estado: Partial<EstadoAtualizacao> | null, resto: Partial<Retra
     dispensada: null,
     bancoMaisNovo: false,
     saidaImpedida: null,
+    fechando: false,
     ...resto,
   };
 }

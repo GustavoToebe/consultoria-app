@@ -398,6 +398,8 @@ describe('desktop/ProvedorDesktop', () => {
     const soltar = mockGuarda.registrar('formulario');
     mockInvocarComando.mockImplementation(async (comando: string) => (comando === 'sistema_encerrar_app' ? ['Overtraining'] : undefined));
     await act(async () => barra(r).aoSair());
+    // Antes de oferecer o descarte, a janela confere o que há além da guarda (espera os campos assentarem).
+    await act(() => new Promise<void>((pronto) => setTimeout(pronto, 150)));
     expect(mockPedirSaida).toHaveBeenCalledTimes(1);
     await act(async () => mockPedirSaida.mock.calls[0][0]());
     expect(mockInvocarComando.mock.calls.filter(([c]) => c === 'sistema_encerrar_app')).toHaveLength(2);

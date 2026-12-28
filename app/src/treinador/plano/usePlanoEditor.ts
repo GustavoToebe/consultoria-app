@@ -237,8 +237,11 @@ export function usePlanoEditor<C>(
   /** Descartado no computador compartilhado: ninguém volta a este banco, e a linha recusaria toda atualização. */
   const abandonarRascunho = useCallback(() => {
     if (!chaveDesktop || janelaDona) return;
-    clearTimeout(timerDoAutosave.current);
-    encerrarRascunhoDoDesktop(chaveDesktop, () => false);
+    void bancoSoNaMemoria().then((soNaMemoria) => {
+      if (!soNaMemoria) return;
+      clearTimeout(timerDoAutosave.current);
+      encerrarRascunhoDoDesktop(chaveDesktop, () => false);
+    });
   }, [chaveDesktop, janelaDona]);
 
   // Desktop: verificar se há rascunho local recuperável no SQLite ao carregar.
@@ -434,7 +437,7 @@ export function usePlanoEditor<C>(
   const algumNaPasta = useAlgumPendenteNaSessao();
   useGuardaDeSaida(naPasta ? pendente || algumNaPasta : pendente, salvar, { nome: estado?.titulo }, {
     semRegistro: naPasta,
-    descartar: ehDesktop() && bancoSoNaMemoria() ? abandonarRascunho : undefined,
+    descartar: ehDesktop() ? abandonarRascunho : undefined,
   });
 
   /** Volta ao que o servidor tem (o "Descartar" da pergunta de saída). */
@@ -443,7 +446,7 @@ export function usePlanoEditor<C>(
     setMensagemDeErro(null);
     setEstado((e) => (e ? { ...e, ...e.salvo, salvoEm: e.revisao, historico: historicoVazio<C>() } : e));
     // O "Descartar tudo" da pasta sai da tela antes de o efeito do "desfez" rodar.
-    if (ehDesktop() && bancoSoNaMemoria()) abandonarRascunho();
+    if (ehDesktop()) abandonarRascunho();
   }, [abandonarRascunho]);
 
   const receberDoServidor = useCallback((d: PlanoDetalhe<unknown>): boolean => {

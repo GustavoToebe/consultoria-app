@@ -7,6 +7,8 @@ export const EVENTO_ATUALIZACAO_ESTADO = 'overtraining:atualizacao-estado';
 export const EVENTO_ATUALIZACAO_PREPARAR = 'overtraining:atualizacao-preparar';
 /** Antes de sair: cada janela responde o que tem pendente, sem bloquear a edição. */
 export const EVENTO_SAIDA_PREPARAR = 'overtraining:saida-preparar';
+/** `true`: o "Sair" está demorando a conferir as janelas; `false`: não vai mais sair. */
+export const EVENTO_SAIDA_FECHANDO = 'overtraining:saida-fechando';
 /** "Sair" da bandeja esbarrou em alteração não salva (vem com os títulos das janelas). */
 export const EVENTO_SAIDA_IMPEDIDA = 'overtraining:saida-impedida';
 
@@ -53,6 +55,8 @@ export interface RetratoAtualizacao {
   bancoMaisNovo: boolean;
   /** Janelas que seguraram o "Sair" (ou o fechar) por alteração não salva; nulo sem nada a dizer. */
   saidaImpedida: string[] | null;
+  /** O "Sair" passou de 1 s conferindo as janelas. */
+  fechando: boolean;
 }
 
 const INICIAL: RetratoAtualizacao = {
@@ -64,6 +68,7 @@ const INICIAL: RetratoAtualizacao = {
   dispensada: null,
   bancoMaisNovo: false,
   saidaImpedida: null,
+  fechando: false,
 };
 
 let retrato = INICIAL;
@@ -97,6 +102,10 @@ export function ehJanelaPrincipal(): boolean {
 
 export function avisarSaidaImpedida(titulos: string[] | null): void {
   if (retrato.saidaImpedida !== titulos) mudar({ saidaImpedida: titulos });
+}
+
+export function avisarFechando(fechando: boolean): void {
+  if (retrato.fechando !== fechando) mudar({ fechando });
 }
 
 let eventos = 0;
@@ -261,6 +270,7 @@ export function temVersaoPronta(estado: EstadoAtualizacao | null): boolean {
 export function avisoDaFaixa(r: RetratoAtualizacao): AvisoDaFaixa | null {
   const estado = r.principal ? r.estado : null;
   const falha = estado ? textoDaFalha(r) : null;
+  if (r.fechando) return { atencao: false, texto: 'Fechando…', detalhe: null, rotuloAdiar: null };
   // Vale em qualquer janela: foi nela que a pessoa pediu para sair ou fechar.
   if (r.saidaImpedida) {
     return {

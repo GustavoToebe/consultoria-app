@@ -67,8 +67,8 @@ function Faixa({ retrato }: { retrato: RetratoAtualizacao }) {
   };
 
   const Icone = aviso?.atencao ? TriangleAlert : CircleArrowUp;
-  // Com o aviso de saída segurada, a faixa não é sobre atualização: ficam só o texto e o "Dispensar".
-  const daAtualizacao = principal && !retrato.saidaImpedida;
+  // Saindo ou com a saída segurada, a faixa não é sobre atualização: não leva os botões dela.
+  const daAtualizacao = principal && !retrato.saidaImpedida && !retrato.fechando;
   const fase = principal ? estado?.fase : undefined;
   const pronta = daAtualizacao && temVersaoPronta(estado);
   const baixando = fase === 'baixando';
@@ -88,7 +88,11 @@ function Faixa({ retrato }: { retrato: RetratoAtualizacao }) {
               },
             ]}
           >
-            <Icone size={18} color={aviso.atencao ? cores.atencao : cores.textoSuave} strokeWidth={2} aria-hidden />
+            {retrato.fechando ? (
+              <ActivityIndicator size="small" color={cores.textoSuave} />
+            ) : (
+              <Icone size={18} color={aviso.atencao ? cores.atencao : cores.textoSuave} strokeWidth={2} aria-hidden />
+            )}
             <View style={estilos.textos}>
               <Texto variante="pequeno" cor={cores.texto} style={estilos.principal}>{aviso.texto}</Texto>
               {aviso.detalhe ? <Texto variante="pequeno" cor={cores.texto}>{aviso.detalhe}</Texto> : null}

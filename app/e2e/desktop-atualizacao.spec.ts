@@ -293,6 +293,24 @@ test('painel dividido: o que foi digitado lá dentro segura a atualização', as
   await expect.poll(async () => Number((await respostas(page))[0] ?? 0)).toBeGreaterThan(0);
 });
 
+test('"Sair" demorando mostra "Fechando…"; a tela quebrada continua respondendo ao Rust', async ({ page }) => {
+  await abrir(page);
+  const sair = (evento: string, payload: unknown) => page.evaluate(([e, p]) => (window as unknown as JanelaFalsa).tauriFalso.emitir(e as string, p), [evento, payload]);
+  await sair('overtraining:saida-fechando', true);
+  await expect(faixa(page)).toContainText('Fechando…');
+  await expect(faixa(page).getByRole('button')).toHaveCount(0);
+  await foto(page, 'faixa-fechando-1280-claro');
+  await sair('overtraining:saida-fechando', false);
+  await expect(faixa(page)).toHaveCount(0);
+
+  // Resposta fora do formato derruba a tela no limite de erro.
+  await page.route('**/api/alunos**', (rota) => rota.fulfill({ json: {} }));
+  await page.getByRole('link', { name: 'Alunos' }).first().click();
+  await expect(page.getByTestId('error-boundary-desktop')).toBeVisible();
+  await sair('overtraining:saida-preparar', null);
+  await expect.poll(async () => (await respostas(page)).length).toBe(1);
+});
+
 test('banco de uma versão mais nova: avisa e não abre os dados guardados', async ({ page }) => {
   await abrir(page, { bancoMaisNovo: true });
   await expect(faixa(page)).toContainText('Nada foi apagado');

@@ -143,8 +143,8 @@ function Conteudo() {
     void carregarFamilia(fonteDaMarca);
   }, [fonteDaMarca]);
   return (
-    <ErrorBoundaryDesktop>
-      <View testID="raiz-do-tema" style={{ flex: 1, backgroundColor: cores.fundo }} {...capturaDoGatilho}>
+    <View testID="raiz-do-tema" style={{ flex: 1, backgroundColor: cores.fundo }} {...capturaDoGatilho}>
+      <ErrorBoundaryDesktop>
         <StatusBar style={modo === 'ESCURO' ? 'light' : 'dark'} />
         <BarraJanelaPublicaDesktop caminho={caminho} />
         <BarraDeTituloPwa>
@@ -153,8 +153,9 @@ function Conteudo() {
           </ComFaixaDeAtualizacao>
           <BarraAtualizacaoPwa />
         </BarraDeTituloPwa>
-        <AtualizacaoDesktop />
-      </View>
-    </ErrorBoundaryDesktop>
+      </ErrorBoundaryDesktop>
+      {/* Fora do limite de erro: a janela com a tela quebrada continua respondendo ao "Sair" e à atualização. */}
+      <AtualizacaoDesktop />
+    </View>
   );
 }

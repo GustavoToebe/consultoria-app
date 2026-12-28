@@ -38,6 +38,7 @@ interface TauriInternals {
   invoke: <T = unknown>(comando: string, args?: Record<string, unknown>) => Promise<T>;
   transformCallback?: (callback?: (resposta: unknown) => void, once?: boolean) => number;
   unregisterCallback?: (id: number) => void;
+  metadata?: { currentWindow?: { label?: string } };
 }
 
 interface JanelaComInternals extends Window {
@@ -156,10 +157,12 @@ export async function ouvirEventoDesktop<T>(
     }
   }, false);
 
+  // Com alvo `Any` o Tauri entrega até o `emit_to` de outra janela; com o label, chega o desta e o que vai para todas.
+  const label = internals.metadata?.currentWindow?.label;
   try {
     const eventId = await internals.invoke<number>('plugin:event|listen', {
       event: evento,
-      target: { kind: 'Any' },
+      target: label ? { kind: 'WebviewWindow', label } : { kind: 'Any' },
       handler: handlerId,
     });
 

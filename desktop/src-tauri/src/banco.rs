@@ -1980,6 +1980,15 @@ impl EstadoBanco {
         Ok(info)
     }
 
+    /// Do banco aberto agora (um só no processo), não do que cada janela pediu.
+    fn so_na_memoria(&self) -> bool {
+        self.ativo.lock().is_ok_and(|guarda| {
+            guarda
+                .as_ref()
+                .is_some_and(BancoConta::computador_compartilhado)
+        })
+    }
+
     /// Sem conta aberta não há o que preservar. Ver [`BancoConta::preservar_para_atualizacao`].
     pub fn preservar_para_atualizacao(&self) -> Result<bool, ErroDesktop> {
         let guarda = self.ativo.lock().map_err(|_| {
@@ -2048,6 +2057,11 @@ pub fn banco_abrir_conta(
 
     emitir_sync_estado(&app, &info.resumo_fila);
     Ok(info)
+}
+
+#[tauri::command]
+pub fn banco_so_na_memoria(estado: State<'_, EstadoBanco>) -> bool {
+    estado.so_na_memoria()
 }
 
 #[tauri::command]
@@ -3065,6 +3079,24 @@ mod tests {
             "outra conta começa do zero"
         );
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn so_na_memoria_segue_o_banco_aberto_e_nao_o_pedido_da_janela() {
+        let pasta = std::env::temp_dir().join(format!("overtraining_memoria_{}", Uuid::new_v4()));
+        let estado = EstadoBanco::com_provedor(Arc::new(ProvedorChaveMemoria::default()));
+        let abrir = |compartilhado: bool| {
+            estado
+                .abrir_conta(&pasta, AmbienteDesktop::Dev, "c1", "u1", compartilhado)
+                .expect("deve abrir");
+        };
+        assert!(!estado.so_na_memoria());
+        abrir(true);
+        assert!(estado.so_na_memoria());
+        // Outra janela pediu o banco em disco: é ele que vale para todas.
+        abrir(false);
+        assert!(!estado.so_na_memoria());
+        let _ = fs::remove_dir_all(pasta);
     }
 
     #[test]
