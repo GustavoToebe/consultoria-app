@@ -68,8 +68,8 @@ async function abrirMobilidade(page: Page, largura: number, tema: Tema, inicio?:
       await json(route, { resultados: lote.map((r) => ({ id: r.id, situacao: 'ACEITO', motivo: null })) });
     },
   });
-  await page.goto('/aluno/treino');
-  await expect(page.getByRole('heading', { name: 'Mobilidade', level: 2, exact: true })).toBeVisible();
+  await page.goto('/aluno/mobilidade');
+  await expect(page.getByRole('heading', { name: 'Mobilidade', level: 1, exact: true })).toBeVisible();
 }
 
 /** A janela cresce até não sobrar rolagem e a foto pega a página inteira (o `fullPage` não vê a rolagem interna do RN web). */
@@ -99,11 +99,11 @@ for (const [largura, tema] of CASOS) {
     test.skip(!PASTA, 'sem CAPTURAS_PASTA');
     await abrirMobilidade(page, largura, tema);
     await marcar(page, 'Gato e vaca');
-    await expect(page.getByText('Hoje: 1 de 6 feitos')).toBeVisible();
+    await expect(page.getByText('1 de 6 feitos', { exact: true })).toBeVisible();
     await capturar(page, `${PREFIXO}-${largura}-${tema}-item-marcado`);
     await marcar(page, 'Noventa-noventa');
     await marcar(page, 'Lunge com rotação');
-    await expect(page.getByText('Hoje: 3 de 6 feitos')).toBeVisible();
+    await expect(page.getByText('3 de 6 feitos', { exact: true })).toBeVisible();
     await page.setViewportSize({ width: largura, height: largura < 768 ? 844 : 1080 });
     await capturar(page, `${PREFIXO}-${largura}-${tema}-bloco-completo`);
   });

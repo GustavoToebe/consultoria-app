@@ -148,11 +148,10 @@ test('A06 — Mobilidade', async ({ page }) => {
   if (!secao.titulo) throw new Error('A seção 1 da mobilidade da fatia-01 precisa de título');
   const [jaFeito, marcarAgora, ultimo] = secao.itens;
   const e = novoEstadoDoLucas({ mobilidadeFeita: [jaFeito.uid] });
-  const api = await abrirComoLucas(page, e, '/aluno/treino');
+  const api = await abrirComoLucas(page, e, '/aluno/mobilidade');
   const marca = (item: { nome: string }) => page.getByRole('checkbox', { name: new RegExp(`^${item.nome}: `) });
   await expect(marca(jaFeito)).toHaveAttribute('aria-checked', 'true');
   await expect(marca(marcarAgora)).toHaveAttribute('aria-checked', 'false');
-  await rolarAte(page.getByText('Mobilidade e alongamentos do seu treinador, com vídeo quando houver.'), 72);
   // A seção 1 inteira precisa caber acima da barra de abas (~60 px); se não couber, sobe até o título dela.
   const fundo = await marca(ultimo).evaluate((el) => el.getBoundingClientRect().bottom);
   if (fundo > 844 - 72) await rolarAte(page.getByText(secao.titulo, { exact: true }), 16);
@@ -161,7 +160,7 @@ test('A06 — Mobilidade', async ({ page }) => {
   const g = new GravadorFluxo(page, { id: 'A06', nomeCurto: 'mobilidade', titulo: 'Mobilidade', superficie: 'aluno', api });
   await g.quadro({
     passo: 'rotina',
-    descricao: `Rotina de mobilidade na aba Treino: "${secao.titulo}" com ${secao.itens.length} itens, o primeiro já feito hoje`,
+    descricao: `A lista do dia da mobilidade: "${secao.titulo}" com ${secao.itens.length} itens, o primeiro já feito hoje`,
     foco: [titulo, marca(ultimo)],
     toque: marca(marcarAgora),
   });
@@ -169,22 +168,23 @@ test('A06 — Mobilidade', async ({ page }) => {
   await marca(marcarAgora).click();
   await expect(marca(marcarAgora)).toHaveAttribute('aria-checked', 'true');
   await esperarEnvio(page);
-  // Um quadro só para os dois ✓: o recém-marcado (verde) ao lado do que já estava feito (neutro), sem toque falso entre eles.
+  // Um quadro só para os dois ✓, sem toque falso entre eles.
   await g.quadro({
-    passo: 'item-marcado-agora-e-ja-feito',
-    descricao: `${marcarAgora.nome} marcado agora (✓ verde, linha verde-suave) ao lado de ${jaFeito.nome}, já feito antes de abrir a tela (✓ neutro)`,
+    passo: 'itens-feitos',
+    descricao: `${marcarAgora.nome} marcado agora ao lado de ${jaFeito.nome}, já feito antes: os dois verdes`,
     foco: [page.getByTestId(`mobilidade-item-${jaFeito.uid}`), page.getByTestId(`mobilidade-item-${marcarAgora.uid}`)],
     toque: marca(ultimo),
   });
 
   await marca(ultimo).click();
-  await expect(marca(ultimo)).toHaveAttribute('aria-checked', 'true');
-  await expect(page.getByText('Concluído', { exact: true }).first()).toBeVisible();
+  // O bloco completo recolhe sozinho numa linha.
+  const linha = page.getByRole('button', { name: `${secao.titulo}, ${secao.itens.length} de ${secao.itens.length} feitos` });
+  await expect(linha).toHaveAttribute('aria-expanded', 'false');
   await esperarEnvio(page);
   await g.quadro({
     passo: 'bloco-concluido',
-    descricao: `Último item marcado: o bloco "${secao.titulo}" fica concluído, com a borda verde, o selo "Concluído" e "3 de 3 feitos"`,
-    foco: [titulo, marca(ultimo)],
+    descricao: `Último item marcado: o bloco "${secao.titulo}" recolhe numa linha com "${secao.itens.length} de ${secao.itens.length} feitos"`,
+    foco: linha,
   });
   await g.finalizar();
 });

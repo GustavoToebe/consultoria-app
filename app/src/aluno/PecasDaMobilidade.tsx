@@ -1,169 +1,120 @@
-import { CheckCircle2, ChevronDown, ChevronUp, PlayCircle } from 'lucide-react-native';
-import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Check, MessageSquare, Play } from 'lucide-react-native';
+import type { ReactNode } from 'react';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { ConteudoMobilidadeApi } from '../api/tipos';
 import { itemParaTela } from '../dominio/mobilidade';
 import { contagemDaSecao, secaoCompleta } from '../dominio/mobilidadeFeita';
+import { nomeDoBloco, textoDosFeitos } from '../dominio/mobilidadePassoAPasso';
 import { useTema } from '../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, fontes, LARGURA_TEXTO_CORRIDO, RAIO_CONTROLE } from '../tema/tokens';
+import { ALVO_TOQUE, espaco, fontes, LARGURA_MENU_LATERAL, LARGURA_TEXTO_CORRIDO, RAIO_CONTROLE } from '../tema/tokens';
 import { Botao } from '../ui/Botao';
 import { CabecalhoDeGrupo } from '../ui/CabecalhoDeGrupo';
 import { Cartao } from '../ui/Cartao';
+import { IconeBotao } from '../ui/IconeBotao';
 import { sobre } from '../ui/sobre';
 import { Texto } from '../ui/Texto';
 import { coresDoFeito } from './coresDoFeito';
+import { LinhaQueAbre } from './mobilidade/LinhaQueAbre';
 
-type Secao = ConteudoMobilidadeApi['secoes'][number];
-type Item = Secao['itens'][number];
+export type SecaoDaMobilidade = ConteudoMobilidadeApi['secoes'][number];
+type Item = SecaoDaMobilidade['itens'][number];
 
 /**
- * Uma seção (bloco) da mobilidade como o aluno vê, no padrão da lista do treino do dia (04/12): a faixa do bloco com o
- * resumo, e cada item numa linha com o número da ordem antes do nome ("1. Gato e vaca"), a dose numa pílula ("—" sem ela, em texto), o atalho
- * "Ver vídeo" pequeno (abre fora do app) e a observação do treinador logo abaixo, em texto secundário (só quando há). Usada pela tela do
- * aluno (`ConteudoDaMobilidade`, com `feitos` e o ✓ em `marcar`) e pela prévia ao vivo e pela leitura do treinador
- * (`treinador/mobilidade/PreviaDaMobilidade`, `MobilidadeSomenteLeitura`, sem os dois), para nunca divergirem.
+ * Um bloco da mobilidade como o aluno vê (28/12): a faixa com "0 de 4 feitos" e "Marcar todos", e cada item numa linha com o
+ * nome (que abre o passo a passo nele), a dose numa pílula, a observação do treinador, o botão do vídeo (só se houver) e a
+ * caixa de marcar. Usada pela tela do aluno e, só com `secao` e `aoVerVideo`, pela prévia e pela leitura do treinador
+ * (`treinador/mobilidade`), para nunca divergirem.
  *
- * Com `feitos`: o resumo é "1 de 3 feitos" e o bloco inteiro feito ganha a borda verde e o selo "Concluído"
- * (`secaoCompleta`). A linha feita segue a regra de 11/11 do ✓ (D9, 04/12): o que já estava feito fica neutro, como a série
- * feita do treino (`CartaoDaSerie`), e só a linha marcada nesta abertura (`marcadosAgora`) ganha o verde-suave
- * (`coresDoFeito`). A cor nunca fala sozinha: o ✓, a contagem e o selo dizem o mesmo em texto. Sem `feitos`, o resumo é
- * só "3 itens".
+ * Com `feitos`, a linha feita fica verde, tenha sido marcada agora ou antes (decisão de 28/12, só na mobilidade: troca a regra
+ * do recém-marcado). O bloco completo vira uma linha com o ✓, que abre no toque (`aberto`, `aoAlternar`). A cor nunca fala
+ * sozinha: o ✓ e a contagem dizem o mesmo em texto.
  */
-export function CartaoDaSecaoDaMobilidade({ secao, aoVerVideo, feitos, marcadosAgora, marcar }: {
-  secao: Secao;
-  aoVerVideo: (url: string) => void;
-  /** Itens feitos no dia escolhido (só na mobilidade vigente, com dia para marcar). */
+export function CartaoDaSecaoDaMobilidade({ secao, aoVerVideo, feitos, marcar, aoAbrirItem, aoMarcarTodos, aberto = true, aoAlternar }: {
+  secao: SecaoDaMobilidade;
+  aoVerVideo: (url: string, nome: string) => void;
+  /** Itens feitos no dia aberto (só na mobilidade vigente, com dia para marcar). */
   feitos?: ReadonlySet<string>;
-  /** Itens que o aluno marcou com a tela aberta, neste dia: os únicos com a linha verde. */
-  marcadosAgora?: ReadonlySet<string>;
-  /** O ✓ de cada item; `completaOBloco`: marcar este item conclui o bloco (a vibração de "último"). */
+  /** A caixa de cada item; `completaOBloco`: marcar este item conclui o bloco (a vibração de "último"). */
   marcar?: (item: Item, completaOBloco: boolean) => ReactNode;
+  /** Tocar no nome do item. */
+  aoAbrirItem?: (item: Item) => void;
+  aoMarcarTodos?: () => void;
+  /** Bloco completo: mostra os itens ou só a linha do bloco. */
+  aberto?: boolean;
+  aoAlternar?: () => void;
 }) {
   const { cores } = useTema();
+  const { width } = useWindowDimensions();
   const contagem = feitos ? contagemDaSecao(secao, feitos) : null;
   const completo = feitos ? secaoCompleta(secao, feitos) : false;
-  const feito = coresDoFeito(cores, 'tudo');
+  const verde = coresDoFeito(cores, 'tudo');
+  const titulo = nomeDoBloco(secao);
   const total = secao.itens.length;
-  const resumo = contagem ? `${contagem.feitos} de ${contagem.total} ${contagem.feitos === 1 && contagem.total === 1 ? 'feito' : 'feitos'}`
-    : `${total} ${total === 1 ? 'item' : 'itens'}`;
+  const resumo = contagem ? textoDosFeitos(contagem) : `${total} ${total === 1 ? 'item' : 'itens'}`;
+  // As linhas vão de borda a borda do cartão: o corpo do `Cartao` tem este recuo.
+  const recuo = espaco(width >= LARGURA_MENU_LATERAL ? 2.5 : 2);
+  const linha = (item: Item, indice: number) => {
+    const i = itemParaTela(item);
+    const feito = !!feitos?.has(item.uid);
+    const nome = <Texto numerico style={estilos.nome}>{`${indice + 1}. `}<Texto numerico style={estilos.nome}>{i.nome}</Texto></Texto>;
+    return (
+      <View key={item.uid} testID={`mobilidade-item-${item.uid}`}
+        style={[estilos.linha, { paddingHorizontal: recuo, borderTopColor: cores.divisor, borderTopWidth: indice ? 1 : 0, backgroundColor: feito ? verde.fundo : 'transparent' }]}>
+        <View style={estilos.item}>
+          {aoAbrirItem ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={`Abrir ${i.nome} no passo a passo`} onPress={() => aoAbrirItem(item)}
+              style={(estado) => [estilos.abrir, { backgroundColor: sobre(estado) ? cores.sobre : 'transparent' }]}>{nome}</Pressable>
+          ) : nome}
+          {item.prescricao?.trim() ? (
+            <View style={[estilos.pilula, { backgroundColor: cores.superficie3, borderColor: cores.divisor }]}>
+              <Texto numerico variante="pequeno" cor={cores.texto}>{i.prescricao}</Texto>
+            </View>
+          ) : null}
+          {i.observacao ? <Texto variante="pequeno" style={estilos.corrido}>{i.observacao}</Texto> : null}
+        </View>
+        {i.video ? <IconeBotao Icone={Play} rotulo={`Ver vídeo de ${i.nome}`} moldura aoTocar={() => aoVerVideo(i.video!, i.nome)} /> : null}
+        {marcar?.(item, !!contagem && !feito && contagem.feitos === contagem.total - 1)}
+      </View>
+    );
+  };
   return (
     <Cartao
-      style={completo ? { borderColor: feito.borda } : undefined}
-      cabecalho={<CabecalhoDeGrupo titulo={secao.titulo?.trim() || 'Mobilidade'} resumo={resumo}
-        selo={completo ? { texto: 'Concluído', tipo: 'sucesso', Icone: CheckCircle2 } : undefined} />}>
-      <View style={estilos.itens}>
-        {secao.itens.map((item, indice) => {
-          const i = itemParaTela(item);
-          const marcado = !!feitos?.has(item.uid);
-          const completaOBloco = !!contagem && !marcado && contagem.feitos === contagem.total - 1;
-          return (
-            <View key={item.uid} testID={`mobilidade-item-${item.uid}`}
-              style={[estilos.linha, { backgroundColor: marcado && marcadosAgora?.has(item.uid) ? feito.fundo : 'transparent' }]}>
-              <View style={estilos.item}>
-                {/* "1. Nome", como o exercício na lista do dia; o nome num trecho próprio (é o texto que a prévia procura). */}
-                <Texto numerico style={estilos.nome}>{`${indice + 1}. `}<Texto numerico style={estilos.nome}>{i.nome}</Texto></Texto>
-                <View style={estilos.dose}>
-                  {item.prescricao?.trim() ? (
-                    <View style={[estilos.pilula, { backgroundColor: cores.superficie3, borderColor: cores.divisor }]}>
-                      <Texto numerico variante="pequeno" cor={cores.texto}>{i.prescricao}</Texto>
-                    </View>
-                  ) : <Texto numerico variante="suave">{i.prescricao}</Texto>}
-                  {i.video ? (
-                    <Botao rotulo="Ver vídeo" rotuloAcessivel={`Ver vídeo de ${i.nome}`} tipo="secundario" tamanho="pequeno" Icone={PlayCircle}
-                      aoTocar={() => aoVerVideo(i.video!)} />
-                  ) : null}
-                </View>
-                {i.observacao ? <Texto variante="pequeno" style={estilos.corrido}>{i.observacao}</Texto> : null}
-              </View>
-              {marcar?.(item, completaOBloco)}
-            </View>
-          );
-        })}
-      </View>
+      cabecalho={completo && aoAlternar ? (
+        <LinhaQueAbre titulo={titulo} detalhe={resumo} aberta={aberto} aoAlternar={aoAlternar}
+          inicio={<View style={[estilos.visto, { backgroundColor: verde.fundo }]}><Check size={18} color={verde.sinal} strokeWidth={3} /></View>} />
+      ) : (
+        <CabecalhoDeGrupo titulo={titulo} resumo={resumo} acoesJuntas
+          acoes={aoMarcarTodos && total > 1 ? <Botao rotulo="Marcar todos" rotuloAcessivel={`Marcar todos de ${titulo}`} tipo="acao" tamanho="pequeno" aoTocar={aoMarcarTodos} /> : undefined} />
+      )}>
+      {completo && aoAlternar && !aberto ? null : <View style={{ margin: -recuo }}>{secao.itens.map(linha)}</View>}
     </Cartao>
   );
 }
 
 /**
- * As orientações do treinador, antes das seções; sem texto, nada. Nascem em 3 linhas e, só quando o texto passa disso,
- * "Ver mais"/"Ver menos" (o texto fica parcialmente à vista; não é o cartão recolhível, que esconderia tudo). Quem decide
- * se passa são duas cópias invisíveis medidas na mesma largura, a inteira e a cortada em 3 linhas; elas só existem enquanto
- * medem (depois saem da árvore, para o texto não aparecer três vezes para quem procura por ele) e voltam quando a largura
- * ou o texto mudam.
+ * As orientações do treinador numa linha que abre no toque; sem texto, nada. Sem `aoAlternar` (a prévia e a leitura do
+ * treinador) o texto fica sempre à vista.
  */
-export function CartaoDasOrientacoesDaMobilidade({ texto }: { texto: string | null }) {
+export function CartaoDasOrientacoesDaMobilidade({ texto, aberta = true, aoAlternar }: { texto: string | null; aberta?: boolean; aoAlternar?: () => void }) {
   const { cores } = useTema();
-  const [aberto, setAberto] = useState(false);
-  const [medida, setMedida] = useState<Medida>({ texto, largura: null, inteira: null, cortada: null, vez: 0 });
-  // Outro texto (a prévia ao vivo do treinador): mede de novo. Estado ajustado no render, como o `useMarcadoAgora`.
-  if (medida.texto !== texto) setMedida(remedir(medida, { texto }));
   if (!texto?.trim()) return null;
-  const medindo = medida.inteira === null || medida.cortada === null;
-  const passa = !medindo && medida.inteira! > medida.cortada! + 1;
-  const Seta = aberto ? ChevronUp : ChevronDown;
-  const aoMedir = (qual: 'inteira' | 'cortada') => (e: LayoutChangeEvent) => {
-    const altura = e.nativeEvent.layout.height;
-    setMedida((m) => (m[qual] === altura ? m : { ...m, [qual]: altura }));
-  };
   return (
-    <Cartao titulo="Orientações">
-      <View style={estilos.orientacoes} onLayout={(e) => {
-        const largura = e.nativeEvent.layout.width;
-        setMedida((m) => (m.largura !== null && Math.abs(m.largura - largura) < 1 ? m : remedir(m, { largura })));
-      }}>
-        {medindo ? (
-          // A chave troca a cada nova medida: as cópias montam de novo e o `onLayout` delas sempre volta a vir.
-          <View key={medida.vez} aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={estilos.medidas}>
-            <Texto numerico style={[estilos.corrido, estilos.medida]} testID="orientacoes-medida-inteira" onLayout={aoMedir('inteira')}>{texto}</Texto>
-            <Texto numerico numberOfLines={LINHAS_DAS_ORIENTACOES} style={[estilos.corrido, estilos.medida]} testID="orientacoes-medida-cortada"
-              onLayout={aoMedir('cortada')}>{texto}</Texto>
-          </View>
-        ) : null}
-        {/* Nasce já cortado (sem salto no primeiro quadro); texto de até 3 linhas cabe inteiro do mesmo jeito. */}
-        <Texto numerico numberOfLines={aberto ? undefined : LINHAS_DAS_ORIENTACOES} style={estilos.corrido}>{texto}</Texto>
-        {passa ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={aberto ? 'Ver menos das orientações' : 'Ver mais das orientações'}
-            // `aria-expanded` direto, como no `CabecalhoDeGrupo`: só o `accessibilityState` não chega ao DOM na web.
-            accessibilityState={{ expanded: aberto }}
-            aria-expanded={aberto}
-            onPress={() => setAberto((a) => !a)}
-            style={(estado) => [estilos.verMais, { backgroundColor: sobre(estado) ? cores.sobre : 'transparent' }]}>
-            <Texto style={estilos.verMaisTexto}>{aberto ? 'Ver menos' : 'Ver mais'}</Texto>
-            <Seta size={18} color={cores.textoSuave} aria-hidden />
-          </Pressable>
-        ) : null}
-      </View>
+    <Cartao cabecalho={<LinhaQueAbre titulo="Orientações do treinador" inicio={<MessageSquare size={20} color={cores.textoSuave} />} aberta={aberta} aoAlternar={aoAlternar} />}>
+      {aberta ? <Texto numerico style={[estilos.corrido, estilos.orientacoes]}>{texto}</Texto> : null}
     </Cartao>
   );
 }
 
-interface Medida { texto: string | null; largura: number | null; inteira: number | null; cortada: number | null; vez: number }
-
-/** Zera as alturas para as cópias medirem de novo (outra largura ou outro texto). */
-function remedir(m: Medida, mudou: Partial<Pick<Medida, 'texto' | 'largura'>>): Medida {
-  return { ...m, ...mudou, inteira: null, cortada: null, vez: m.vez + 1 };
-}
-
-/** Linhas das orientações à vista antes do "Ver mais". */
-export const LINHAS_DAS_ORIENTACOES = 3;
-
 const estilos = StyleSheet.create({
-  // A linha tem respiro próprio (o verde da feita vai até perto da borda do cartão) e o texto alinha com o título da faixa.
-  itens: { gap: espaco(0.5), marginHorizontal: -espaco(1.25) },
-  linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), paddingHorizontal: espaco(1.25), paddingVertical: espaco(1.5), borderRadius: RAIO_CONTROLE },
-  item: { flex: 1, minWidth: 0, gap: espaco(0.75) },
+  linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), paddingVertical: espaco(1.25) },
+  item: { flex: 1, minWidth: 0, gap: espaco(0.5), alignItems: 'flex-start' },
   nome: { fontFamily: fontes.semi, fontSize: 16 },
-  dose: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1) },
-  // A pílula da modalidade do `CartaoExercicioDoDia`.
+  // O alvo cresce para fora do texto, sem afastar a dose do nome.
+  abrir: { minHeight: ALVO_TOQUE, justifyContent: 'center', borderRadius: RAIO_CONTROLE, paddingHorizontal: espaco(0.75), marginHorizontal: -espaco(0.75), marginBottom: -espaco(0.75) },
   pilula: { borderWidth: 1, borderRadius: RAIO_CONTROLE, paddingHorizontal: espaco(1), paddingVertical: espaco(0.25) },
   corrido: { maxWidth: LARGURA_TEXTO_CORRIDO },
-  orientacoes: { gap: espaco(0.5) },
-  // As cópias de medida ocupam a largura do texto, fora do fluxo e sem aparecer.
-  medidas: { position: 'absolute', left: 0, right: 0, top: 0, opacity: 0 },
-  medida: { position: 'absolute', left: 0, right: 0, top: 0 },
-  verMais: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), minHeight: ALVO_TOQUE, paddingHorizontal: espaco(1), marginLeft: -espaco(1), borderRadius: RAIO_CONTROLE },
-  verMaisTexto: { fontFamily: fontes.semi },
+  // Cola na linha do título: o recuo de cima do corpo do `Cartao` já separa o bastante.
+  orientacoes: { marginTop: -espaco(1.5) },
+  visto: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
 });
