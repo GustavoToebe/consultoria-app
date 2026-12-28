@@ -1,6 +1,6 @@
 # Ranking, perfil e elos (Frente B)
 
-Situação: Em andamento (B-01 a B-08 feitos; falta o B-09, com o texto legal sem aprovação) · Onde: branch `elo-ranking-perfil` · Atualizado: 28/12/2026
+Situação: Em andamento (B-01 a B-08 feitos; do B-09 o texto legal está aplicado; faltam a bateria completa, a revisão e a PR) · Onde: branch `elo-ranking-perfil` · Atualizado: 28/12/2026
 
 ## Objetivo
 "Patente" passa a se chamar **elo** em tudo que a pessoa lê; o ranking abre o perfil do colega; o perfil destaca o elo e os três
@@ -102,7 +102,8 @@ Detalhes:
 - **Alternativa literal** (P2): `SET DEFAULT true` + `UPDATE` na coluna atual. O classificador marca `quebra` (API parada cerca de
   1 min no deploy) e contraria o "migration só aditiva".
 
-## Textos legais (para o Gustavo aprovar)
+## Textos legais (aprovados e aplicados em 28/12, `Termos.VERSAO` 2026-12-28)
+Junto entraram as três frases do cardio (dados de saúde, treino e exclusão).
 Base: a versão que está na PR aberta (`Termos.VERSAO` 2026-12-24, commit 786a4af36), não a da `main`. Uma única troca de versão,
 junto com a daquela PR se ainda der tempo. Trocar a versão pede novo aceite a todos; até lá o assistente não lê saúde do aluno.
 **O B5 só vai ao ar com este texto aprovado e publicado.** `termo-de-uso.md` e `site/` não citam ranking nem comunidade: sem mudança.
@@ -134,8 +135,8 @@ Testes: cada passo roda só os seus; a bateria completa é do B-09. Arquivo não
 coordenador.
 
 - [ ] **B-00. Portão** (coordenador): respostas P1 a P5, texto legal aprovado, PRs abertas na `main`, rebase, conferir a maior
-  migration. — superado para a API em 28/12: Over e posts na `main`, P1 a P4 pelas sugestões; o texto legal (P5) segue sem aprovação
-  e `aviso-de-privacidade.md` e `Termos.VERSAO` não mudaram. — commit: —
+  migration. — superado para a API em 28/12: Over e posts na `main`, P1 a P4 pelas sugestões; o texto legal (P5) foi aprovado
+  e aplicado depois (ver "Textos legais"). — commit: —
 - [x] **B-01. API da gamificação e migration** (executor) · depende: B-00 · toca PR aberta: sim (testes de migration) — commit: `84520cbd6`
   - Arquivos: `V390__ranking_para_todos.sql` (nova); `gamificacao/{GamificacaoAluno, GamificacaoAlunoRepository, GamificacaoService,
     GamificacaoDtos, AlunoGamificacaoController}.java`; testes `GamificacaoIntegrationTest`, `GamificacaoRegrasIntegrationTest`,
@@ -217,6 +218,11 @@ ganhou `gamificacao.rankingAvisadoEm` e `comunidade.perfil.recordesEmDestaque`. 
 Ondas: B-01 + B-03 · B-02 + B-04 · B-05 + B-06 + B-07 · B-08 · B-09. Nenhum arquivo tem dois donos na mesma onda
 (`gamificacao-explicada.spec.ts` é do B-05; se o B-07 precisar mudá-lo, devolve ao coordenador). Caminhos sem prefixo são de
 `app/src/` (ou de `api/src/main/java/br/com/treinos/api/` nos passos de API).
+
+**Quem sai do ranking (28/12, decisão do Gustavo).** Além de desativado e pausado por atraso: contrato pendente com o prazo
+vencido (`TravaPorContrato`; contrato ainda no prazo não tira) e período de acesso encerrado (`PoliticaDeAcesso`). Vale na lista, no XP
+e posição do perfil, na contagem de participantes, no resumo e na exportação; ao resolver, volta sozinho. A contagem por elo e o
+perfil na comunidade não mudam. Teste em `GamificacaoIntegrationTest`.
 
 ## Riscos
 - O B5 depende do texto legal publicado.

@@ -4,6 +4,7 @@ import br.com.treinos.api.tenant.TenantContext;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -34,5 +35,14 @@ public class TravaPorContrato {
         }
         return TenantContext.executarComo(consultoriaId, () -> contratos.existsByAlunoIdAndSituacaoAndPrazoAteBefore(
                 alunoId, ContratoAluno.Situacao.PENDENTE, Instant.now()));
+    }
+
+    /** A mesma regra em lote: os alunos travados da consultoria. */
+    public Set<UUID> comContratoPendenteVencido(UUID consultoriaId) {
+        if (!propriedades.habilitado()) {
+            return Set.of();
+        }
+        return TenantContext.executarComo(consultoriaId,
+                () -> contratos.alunosComPrazoVencido(ContratoAluno.Situacao.PENDENTE, Instant.now()));
     }
 }

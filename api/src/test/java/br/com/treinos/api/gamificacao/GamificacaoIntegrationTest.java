@@ -2,6 +2,7 @@ package br.com.treinos.api.gamificacao;
 
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
+import br.com.treinos.api.contratos.TravaPorContrato;
 import br.com.treinos.api.gamificacao.regras.Emblema;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.gamificacao.regras.Temporada;
@@ -46,6 +47,7 @@ class GamificacaoIntegrationTest extends AbstractIntegrationTest {
     @Autowired private MotorDeGamificacao motor;
     @Autowired private GamificacaoAlunoRepository estados;
     @Autowired private PlatformTransactionManager transacoes;
+    @Autowired private TravaPorContrato trava;
 
     private ApiDeTeste api;
     private JsonNode admin;
@@ -384,6 +386,58 @@ class GamificacaoIntegrationTest extends AbstractIntegrationTest {
         jdbc.update("update aluno set acesso_desativado_em = now(), acesso_desativado_motivo = 'ATRASO' where id = ?", beto);
         assertThat(noRanking(loginAna)).containsExactly(usuario(ana).toString());
         assertThat(regrasDaEquipe().get("ranking").get("participantes").asInt()).isEqualTo(1);
+    }
+
+    private void prazoDeAcesso(UUID aluno, LocalDate ate) {
+        jdbc.update("update aluno set acesso_ate = ?, acesso_origem = 'LIBERACAO', acesso_definido_em = now() where id = ?", ate, aluno);
+    }
+
+    /** Contrato pendente direto no banco, com o prazo a {@code dias} de agora. */
+    private void contratoPendente(UUID aluno, int dias) {
+        jdbc.update("insert into contrato_aluno (id, consultoria_id, aluno_id, origem, titulo, texto, sha256, signatario, situacao, "
+                        + "prazo_ate, pedido_id) select ?, consultoria_id, id, 'MODELO', 'Contrato fictício', 'Texto fictício.', ?, "
+                        + "'ALUNO', 'PENDENTE', now() + make_interval(days => ?), ? from aluno where id = ?",
+                UUID.randomUUID(), "a".repeat(64), dias, UUID.randomUUID(), aluno);
+    }
+
+    private JsonNode rankingNoPerfil(JsonNode quemOlha, UUID dono) throws Exception {
+        return api.get("/aluno/comunidade/perfis/" + usuario(dono), quemOlha, 200).path("ranking");
+    }
+
+    private void foraDoRanking(UUID aluno) throws Exception {
+        assertThat(noRanking(loginAna)).containsExactly(usuario(ana).toString());
+        assertThat(regrasDaEquipe().get("ranking").get("participantes").asInt()).isEqualTo(1);
+        JsonNode noPerfil = rankingNoPerfil(loginAna, aluno);
+        assertThat(noPerfil.isNull() || noPerfil.isMissingNode()).isTrue();
+        exportou(aluno, false, false);
+    }
+
+    @Test
+    void contratoVencidoOuPeriodoEncerradoSaiDoRankingEDoPerfilEVoltaAoResolver() throws Exception {
+        adulta(ana);
+        adulta(beto);
+        xpNoMes(ana, 30);
+        xpNoMes(beto, 40);
+
+        prazoDeAcesso(beto, hoje);
+        contratoPendente(beto, 3);
+        assertThat(noRanking(loginAna)).containsExactly(usuario(beto).toString(), usuario(ana).toString());
+        assertThat(rankingNoPerfil(loginAna, beto).get("posicao").asInt()).isEqualTo(1);
+
+        prazoDeAcesso(beto, hoje.minusDays(1));
+        foraDoRanking(beto);
+        prazoDeAcesso(beto, null);
+        jdbc.update("update aluno set acesso_origem = null, acesso_definido_em = null where id = ?", beto);
+        assertThat(noRanking(loginAna)).hasSize(2);
+
+        contratoPendente(beto, -2);
+        foraDoRanking(beto);
+        contratoPendente(api.criarAluno(api.novoTreinador(), "Dora Fictícia Alheia"), -2);
+        UUID consultoria = jdbc.queryForObject("select consultoria_id from aluno where id = ?", UUID.class, beto);
+        assertThat(trava.comContratoPendenteVencido(consultoria)).containsExactly(beto);
+        jdbc.update("update contrato_aluno set situacao = 'CANCELADO', cancelado_em = now(), motivo_cancelamento = 'Teste' where aluno_id = ?", beto);
+        assertThat(noRanking(loginAna)).hasSize(2);
+        exportou(beto, true, false);
     }
 
     private void exportou(UUID aluno, boolean participa, boolean saiu) throws Exception {

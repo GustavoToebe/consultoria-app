@@ -6,9 +6,11 @@
 - **Contato para assuntos de privacidade:** {{CONTATO_DA_CONSULTORIA}}
 
 ## 2. Quais dados são tratados
-- **Cadastro:** nome, e-mail e telefone.
+- **Cadastro:** nome, e-mail, telefone e, se informada, data de nascimento, usada para saber se você é maior de idade na
+  comunidade e no ranking.
 - **Dados de saúde e dados sensíveis:** peso, objetivo, observações, lesões, respostas da anamnese e das atualizações,
-  exames, fotos de progresso e da anamnese, feedback do treinador, dieta, suplementação e medicação cadastradas pelo treinador, e observações das séries.
+  exames, fotos de progresso e da anamnese, feedback do treinador, dieta, suplementação e medicação cadastradas pelo treinador, observações das séries e os dados do
+  cardio que você informar, como batimento médio, calorias e esforço.
 - **Cuidados de saúde:** alergias e intolerâncias, lesões, dores, condições de saúde, cirurgias, medicamentos, gestação e pós-parto,
   outras restrições e a liberação médica, informados por você ou cadastrados pela equipe. São dados sensíveis e servem para o seu
   treinador montar e ajustar o seu plano. Quando o aplicativo passar a cruzar esses cuidados com o seu plano, ele vai comparar os
@@ -23,13 +25,16 @@
   aplicativo oferecer a escolha "O que meu treinador vê", eles verão só o que você liberar: nada, só o momento e a fase (com as datas
   da menstruação), ou tudo. Os registros do ciclo não são consultados pelo assistente de inteligência artificial. Se você aceitar, a
   gestação ou o pós-parto também entra nos seus cuidados de saúde e segue as regras deles. Você pode desligar e apagar quando quiser.
-- **Treino:** planos publicados, cargas e repetições registradas.
+- **Treino:** planos publicados, cargas e repetições registradas e o cardio que você registrar (data, tipo, tempo, distância e
+  ajustes do aparelho).
+- **Comunidade:** apelido, foto de perfil, publicações e comentários, preferências do perfil (destaques, recordes em destaque,
+  cor e moldura) e a sua participação no ranking.
 - **Uso do aplicativo:** data do último acesso e registros de segurança, como o endereço de rede e o aparelho usados nas
   ações de gestão.
 
 ## 3. Para que usamos
-Somente para montar e acompanhar o seu treino e a sua dieta, mostrar o seu histórico, enviar lembretes do aplicativo e
-manter o serviço seguro. Os seus dados não são vendidos e não são usados para propaganda.
+Somente para montar e acompanhar o seu treino e a sua dieta, mostrar o seu histórico, enviar lembretes do aplicativo,
+manter a comunidade, as conquistas e o ranking entre os alunos da consultoria e manter o serviço seguro. Os seus dados não são vendidos e não são usados para propaganda.
 
 **Reserva online.** Ao reservar um horário, usamos seu nome, contato e o horário escolhido para confirmar a reserva e organizar a agenda do profissional. A
 reserva é apagada 90 dias depois do horário. Seu nome e contato ficam na lista de interessados do profissional.
@@ -40,11 +45,20 @@ ou anonimizada.
 
 ## 4. Base legal
 Execução do contrato de acompanhamento com a consultoria e, para os dados de saúde, o seu consentimento, dado ao
-aceitar este aviso. Você pode retirar o consentimento, o que pode impedir o acompanhamento.
+aceitar este aviso. Você pode retirar o consentimento, o que pode impedir o acompanhamento. [REVISAR COM ADVOGADO: base legal para exibir o aluno no ranking sem pedido prévio, com saída a qualquer momento]
 
 ## 5. Com quem compartilhamos
-Com o seu treinador e a equipe da consultoria que acompanham você, conforme as permissões de cada pessoa. Nenhum outro
-aluno vê os seus dados. Os dados não são enviados a serviços de terceiros para propaganda.
+Com o seu treinador e a equipe da consultoria que acompanham você, conforme as permissões de cada pessoa. Outros alunos da
+mesma consultoria veem só o que está em **Comunidade e ranking**, abaixo. Os dados não são enviados a serviços de terceiros para
+propaganda.
+
+**Comunidade e ranking.** Os colegas veem o seu nome do jeito que você escolher e o que você publicar ou comentar. Com o perfil
+visível, veem também foto, elo e temporadas anteriores, semanas seguidas e número de treinos, destaques, emblemas, medalhas, dias
+treinados nos últimos 30 dias, maiores cargas e as redes que você ligar. Você pode reservar o perfil quando quiser; reservado,
+ele mostra só o nome. Menores de 18 anos e quem não tem data de nascimento não entram no ranking. Se a consultoria usar o
+ranking, maiores de 18 anos com o perfil visível entram automaticamente: quem participa vê o nome, o elo, o XP e a posição uns
+dos outros. Você pode sair quando quiser, no ranking ou em Meu perfil. O aplicativo mostra quantos alunos estão em cada elo, sem
+dizer quem. Peso, medidas, dieta e saúde não aparecem para os colegas.
 
 **Treinando agora.** Enquanto você treina, seu treinador e a equipe autorizada podem ver que você está treinando: o treino, os exercícios, as séries feitas
 com carga e repetições, o volume, a duração e o horário da última atualização. Você pode desligar isso quando quiser, em Conta >
@@ -122,8 +136,9 @@ medidas de segurança descritas abaixo. [REVISAR COM ADVOGADO: base legal da tra
 
 ## 7. Por quanto tempo
 Enquanto a conta existir. Quando você sair, a consultoria pode anonimizar a sua conta: os dados pessoais e sensíveis são
-apagados ou trocados, e ficam só contagens que não identificam você. Registros de segurança são apagados depois de um
-ano.
+apagados ou trocados, e ficam só contagens que não identificam você. Os treinos feitos, como cargas, repetições, tempo e
+distância do cardio, ficam sem o que identifica você; batimento, calorias e esforço do cardio são apagados. Registros de
+segurança são apagados depois de um ano.
 
 ## 8. Segurança
 Acesso por login e senha, comunicação protegida, separação dos dados de cada consultoria, controle de quem pode ver

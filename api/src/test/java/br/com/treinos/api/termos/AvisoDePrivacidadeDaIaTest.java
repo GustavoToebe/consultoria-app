@@ -9,7 +9,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * o arquivo inteiro ao provedor de IA, sem o nome do arquivo. Em 22/12 o assistente passou a propor ações sensíveis e, por
  * decisão do Gustavo, {@link Termos#VERSAO} subiu (todos aceitam de novo). Em 23/12 o assistente passou a ler cobranças, anamnese,
  * exames e fotos, e o aviso ganhou o parágrafo da Google Agenda: novo aceite. Em 24/12 entrou o texto aprovado
- * ({@code docs/planos/aviso-privacidade-24-12.md}): fontes, "Treinando agora", reserva online e pontos de atenção; novo aceite.
+ * ({@code docs/planos/aviso-privacidade-24-12.md}): fontes, "Treinando agora", reserva online e pontos de atenção; novo aceite. Em
+ * 28/12 entraram comunidade e ranking ({@code docs/planos/ranking-perfil-elos.md}) e os dados do cardio; novo aceite.
  */
 class AvisoDePrivacidadeDaIaTest {
 
@@ -71,7 +72,20 @@ class AvisoDePrivacidadeDaIaTest {
     }
 
     @Test
-    void aVersaoDosTermosSubiuComOTextoAprovadoEm24De12() {
-        assertThat(Termos.VERSAO).isEqualTo("2026-12-24");
+    void avisoDizDaComunidadeDoRankingEDoCardio() {
+        assertThat(emUmaLinha())
+                .contains("se informada, data de nascimento", "- **Comunidade:** apelido, foto de perfil",
+                        "manter a comunidade, as conquistas e o ranking entre os alunos da consultoria",
+                        "Outros alunos da mesma consultoria veem só o que está em **Comunidade e ranking**, abaixo",
+                        "entram automaticamente", "Peso, medidas, dieta e saúde não aparecem para os colegas")
+                .contains("os dados do cardio que você informar, como batimento médio, calorias e esforço",
+                        "o cardio que você registrar (data, tipo, tempo, distância e ajustes do aparelho)",
+                        "tempo e distância do cardio, ficam sem o que identifica você; batimento, calorias e esforço do cardio são apagados")
+                .doesNotContain("Nenhum outro aluno vê os seus dados");
+    }
+
+    @Test
+    void aVersaoDosTermosSubiuComOTextoAprovadoEm28De12() {
+        assertThat(Termos.VERSAO).isEqualTo("2026-12-28");
     }
 }

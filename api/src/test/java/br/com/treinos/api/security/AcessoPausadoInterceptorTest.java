@@ -1,5 +1,6 @@
 package br.com.treinos.api.security;
 
+import br.com.treinos.api.contratos.ContratoPendenteRepository;
 import br.com.treinos.api.contratos.ContratosProperties;
 import br.com.treinos.api.contratos.TravaPorContrato;
 import org.junit.jupiter.api.Test;
@@ -14,6 +15,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 
 /** A lista fechada do aluno pausado falha fechada: método, caminho e grafia exatos; qualquer variação é barrada. */
 class AcessoPausadoInterceptorTest {
@@ -125,18 +127,19 @@ class AcessoPausadoInterceptorTest {
 
     @Test
     void comAChaveDesligadaATravaNemConsultaOBanco() {
-        TravaPorContrato trava = new TravaPorContrato(new ContratosProperties(false), (aluno, situacao, agora) -> {
+        TravaPorContrato trava = new TravaPorContrato(new ContratosProperties(false), mock(ContratoPendenteRepository.class, chamada -> {
             throw new AssertionError("consultou o banco com a chave desligada");
-        });
+        }));
 
         assertThat(trava.contratoPendenteVencido(UUID.randomUUID(), UUID.randomUUID())).isFalse();
+        assertThat(trava.comContratoPendenteVencido(UUID.randomUUID())).isEmpty();
     }
 
     @Test
     void erroNaConsultaDaTravaSobeComo5xxEnuncaLibera() {
-        TravaPorContrato trava = new TravaPorContrato(new ContratosProperties(true), (aluno, situacao, agora) -> {
+        TravaPorContrato trava = new TravaPorContrato(new ContratosProperties(true), mock(ContratoPendenteRepository.class, chamada -> {
             throw new DataAccessResourceFailureException("banco fora do ar");
-        });
+        }));
         // O repositório do ATRASO nem é tocado: a trava do contrato vem antes e falha primeiro.
         AcessoPausadoInterceptor interceptor = new AcessoPausadoInterceptor(null, trava, null);
         var sessao = new UsuarioAutenticado(UUID.randomUUID(), UUID.randomUUID(), "ALUNO", UUID.randomUUID());

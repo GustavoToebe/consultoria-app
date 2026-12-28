@@ -3,12 +3,14 @@ package br.com.treinos.api.gamificacao;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.AlunosDoEscopo;
+import br.com.treinos.api.alunos.PoliticaDeAcesso;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.comunidade.NomeExibido;
 import br.com.treinos.api.comunidade.RegrasDoPerfil;
 import br.com.treinos.api.comunidade.RegrasDoPerfil.ImpedimentoDoRanking;
 import br.com.treinos.api.consultoria.Consultoria;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
+import br.com.treinos.api.contratos.TravaPorContrato;
 import br.com.treinos.api.gamificacao.ConquistaAlunoRepository.Ganharam;
 import br.com.treinos.api.gamificacao.GamificacaoAlunoRepository.NaExplicacao;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.AlunoNaPatente;
@@ -94,11 +96,14 @@ public class GamificacaoService {
     private final AlunosDoEscopo escopo;
     private final TemporadaAlunoRepository temporadas;
     private final RelogioDaGamificacao relogio;
+    private final PoliticaDeAcesso politica;
+    private final TravaPorContrato trava;
 
     public GamificacaoService(AlunoRepository alunos, ConsultoriaRepository consultorias, MotorDeGamificacao motor,
                               LeitorDeFatos leitor, GamificacaoAlunoRepository estados, ConquistaAlunoRepository conquistas,
                               XpLancamentoRepository extrato, Auditoria auditoria, AlunosDoEscopo escopo,
-                              TemporadaAlunoRepository temporadas, RelogioDaGamificacao relogio) {
+                              TemporadaAlunoRepository temporadas, RelogioDaGamificacao relogio, PoliticaDeAcesso politica,
+                              TravaPorContrato trava) {
         this.alunos = alunos;
         this.consultorias = consultorias;
         this.motor = motor;
@@ -110,6 +115,8 @@ public class GamificacaoService {
         this.escopo = escopo;
         this.temporadas = temporadas;
         this.relogio = relogio;
+        this.politica = politica;
+        this.trava = trava;
     }
 
     public Resumo resumo(UUID alunoId) {
@@ -389,8 +396,9 @@ public class GamificacaoService {
         if (!atual.ehPre() && de.isBefore(Temporada.INICIO) && !ate.isBefore(Temporada.INICIO)) {
             de = Temporada.INICIO;
         }
+        Set<UUID> travados = travados();
         var elegiveis = estados.rankingDoPeriodo(de, ate).stream()
-                .filter(p -> impedimento(p.dataNascimento(), p.perfilReservado()) == null)
+                .filter(p -> !travados.contains(p.alunoId()) && impedimento(p.dataNascimento(), p.perfilReservado()) == null)
                 .sorted(Comparator.comparing(GamificacaoAlunoRepository.NoPeriodo::pontos).reversed()
                         .thenComparing(p -> p.alunoId()))
                 .toList();
@@ -462,7 +470,8 @@ public class GamificacaoService {
         Map<String, Long> ganharam = conquistas.quantosGanharam(alcance).stream()
                 .collect(Collectors.toMap(Ganharam::tipo, Ganharam::alunos));
         Map<Patente, List<AlunoNaPatente>> porPatente = porPatente(meus, atual);
-        int participantes = (int) meus.stream().filter(a -> !a.foraDoRanking() && a.usuarioId() != null
+        Set<UUID> travados = travados();
+        int participantes = (int) meus.stream().filter(a -> !a.foraDoRanking() && a.usuarioId() != null && !travados.contains(a.alunoId())
                 && a.acessoDesativado() == null && impedimento(a.dataNascimento(), a.perfilReservado()) == null).count();
         List<PatenteDasRegras> patentes = Arrays.stream(Patente.values()).map(p -> {
             List<AlunoNaPatente> nela = porPatente.getOrDefault(p, List.of());
@@ -567,10 +576,19 @@ public class GamificacaoService {
         return RegrasDoPerfil.impedimentoDoRanking(perfilReservado, nascimento, LocalDate.now(Fuso.BRASILIA));
     }
 
-    /** Elegível ao ranking: ativo, com acesso não desativado nem pausado, maior e com o perfil visível. */
-    private static boolean podeParticipar(Aluno aluno) {
+    /** Contrato pendente vencido ou período de acesso encerrado: fora do ranking (desativado e atraso estão no próprio aluno). */
+    private Set<UUID> travados() {
+        UUID consultoriaId = TenantContext.get();
+        Set<UUID> travados = politica.encerrados(consultoriaId);
+        travados.addAll(trava.comContratoPendenteVencido(consultoriaId));
+        return travados;
+    }
+
+    /** Elegível ao ranking: ativo, com acesso não desativado, pausado nem travado, maior e com o perfil visível. */
+    private boolean podeParticipar(Aluno aluno) {
         return aluno.isAtivo() && aluno.getUsuarioId() != null && aluno.getAcessoDesativadoMotivo() == null
-                && impedimento(aluno.getDataNascimento(), aluno.getPerfilReservado()) == null;
+                && impedimento(aluno.getDataNascimento(), aluno.getPerfilReservado()) == null
+                && !travados().contains(aluno.getId());
     }
 
     /** Elegível e não saiu. */
