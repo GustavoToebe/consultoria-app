@@ -16,14 +16,26 @@ const RELER_A_CADA = 5_000;
 export function useFontes() {
   const { avisar } = useAviso();
   const desligou = useDesligou();
-  const carga = useCarregar('fontes-do-over', () => fontesDoAgente().catch((e: unknown) => { desligou(e); throw e; }));
-  const { definir, recarregar } = carga;
-
   // A lista de agora para as respostas que chegam depois; `mudancas` sobe a cada escrita, e a releitura começada antes dela é descartada.
   const atuais = useRef<readonly FonteDoAgente[]>([]);
   const mudancas = useRef(0);
   const salvando = useRef(0);
   const fila = useRef<Promise<void>>(Promise.resolve());
+  // A lista continua tocável enquanto é relida (cada entrada na aba): lê depois do que está sendo salvo e, se algo mudou no caminho, lê de novo.
+  const carga = useCarregar('fontes-do-over', async () => {
+    try {
+      for (;;) {
+        await fila.current;
+        const antes = mudancas.current;
+        const lista = await fontesDoAgente();
+        if (antes === mudancas.current) return lista;
+      }
+    } catch (e) {
+      desligou(e);
+      throw e;
+    }
+  });
+  const { definir, recarregar } = carga;
   useEffect(() => { atuais.current = carga.dados ?? []; }, [carga.dados]);
 
   const gravar = (lista: FonteDoAgente[]) => {

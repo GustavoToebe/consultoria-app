@@ -166,6 +166,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 | Frente | Arquivo | Onde | Situação | Atualizado |
 | --- | --- | --- | --- | --- |
+| Assistente de IA explicado: o que cada aba faz, o que enviar e o que acontece com o arquivo (pedido do Gustavo, 28/12) | [assistente-explicado-28-12.md](assistente-explicado-28-12.md) | branch `tela-assistente-explicada` | Em andamento | 28/12/2026 |
 | Atualização automática do Desktop: o treinador instala uma vez e as versões seguintes chegam pelo app (pedido do Gustavo, 28/12) | [overtraining-desktop-atualizacao.md](overtraining-desktop-atualizacao.md) | branch `desktop-tauri-23-12`, sem push | Em andamento | 28/12/2026 |
 | [Pendências antigas: defeitos, telas e melhorias](pendencias-antigas-27-12.md) | Ondas T1 a T7 | `defeitos-antigos` | Em andamento | 27/12/2026 |
 | Decisões de 23/12: consultoria suspensa sem inscrição, `/consultorias` com `noindex`, baixar e excluir foto de evolução, Comparar de 3 e 4 datas, vão do "Trazer pronto" e texto das fotos antigas | [decisoes-publico-23-12.md](decisoes-publico-23-12.md) | branch `decisoes-publico-23-12` | Em andamento | 23/12/2026 |
@@ -504,6 +505,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 ## Pendências soltas
 
+- **Criador de posts consultar as fontes (28/12/2026):** `usarEmPosts` é gravado e devolvido, mas nada no servidor o lê; a opção "Posts" saiu do envio e do detalhe da fonte. Quando a leitura existir, devolver a opção (as fontes enviadas desde 28/12 têm o campo em `false`). Origem: [assistente-explicado-28-12.md](assistente-explicado-28-12.md). Próximo: coordenador.
 - **Desktop, visualização dividida (28/12/2026), defeito provável, não testado:** ligar ou desligar a divisão muda `children` de lugar na árvore (`app/src/desktop/ProvedorDesktop.tsx`, render de `estadoAbas.divisao.ativa`), o que deve remontar a tela e perder o formulário sem perguntar. Decidir entre perguntar "Sair sem salvar?" ou manter a tela montada. Origem: passo 5 de [overtraining-desktop-atualizacao.md](overtraining-desktop-atualizacao.md). Próximo: coordenador.
 - **Desktop, teste vermelho (28/12/2026):** `desktopExclusivoTreinador.test.tsx` falha em 1 caso: o mock de `aluno/barra/TreinoEmAndamento` não exporta `useTreinoEmAndamentoAtual`. Próximo: coordenador.
 - **Antes e depois, sobras (28/12/2026):** (a) a comparação usa a logo normal sobre fundo `#111111` (moldura Escura); a `main` já tem a logo para fundo escuro (`LogoRepositorio.lerEscura`), decidir se troca; (b) não verificado: nativo, API real x prévia e 3 ou 4 fotos no "Alinhar corpos" na tela; (c) confirmar D6 e o Stories com moldura (D5 foi recusada e refeita em 28/12). Origem: [antes-e-depois-alinhar.md](antes-e-depois-alinhar.md). Responsável: Gustavo (a e c), coordenador (b).

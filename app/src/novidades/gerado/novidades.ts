@@ -3,6 +3,25 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2026-12-assistente-explicado",
+    "data": "2026-12-28",
+    "titulo": "Assistente de IA: a tela agora explica como o Over aprende com você",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Configurações",
+    "para": [
+      "AGENTE_USAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/configuracoes/assistente-de-ia",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Configurações › Assistente de IA, cada aba diz para que serve, o que enviar e o que acontece com o arquivo, com exemplos. Depois do primeiro material, a explicação fica em Como funciona.",
+    "corpo": "",
+    "prs": []
+  },
+  {
     "id": "nov-2026-12-campeonatos",
     "data": "2026-12-24",
     "titulo": "Os Desafios viraram Campeonatos, com marca validada por vídeo",

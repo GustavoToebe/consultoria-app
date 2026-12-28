@@ -2,8 +2,9 @@ import { Zap } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { QUEM_PODE_ADICIONAR } from '../../../ajuda/conteudo';
 import { comoEuTrabalho, salvarSecaoDoMetodo } from '../../../api/rotas';
-import type { PerguntaRapida, SecaoDoMetodo, TextoDaSecao } from '../../../api/tipos';
+import type { ComoEuTrabalho, PerguntaRapida, SecaoDoMetodo, TextoDaSecao } from '../../../api/tipos';
 import { useFecharComAviso } from '../../../comunidade/useFecharComAviso';
 import { podeAlterarPreferencias } from '../../../dominio/agente';
 import {
@@ -17,7 +18,7 @@ import { useAviso } from '../../../ui/Aviso';
 import { Botao } from '../../../ui/Botao';
 import { Cartao } from '../../../ui/Cartao';
 import { Esqueleto } from '../../../ui/Esqueleto';
-import { MensagemErro, Vazio } from '../../../ui/Estados';
+import { MensagemErro } from '../../../ui/Estados';
 import { codigoApi, textoDoErro } from '../../../ui/erros';
 import { Folha } from '../../../ui/Folha';
 import { Grade } from '../../../ui/Grade';
@@ -26,9 +27,11 @@ import { coresDaSelecao } from '../../../ui/selecao';
 import { sobre } from '../../../ui/sobre';
 import { Texto } from '../../../ui/Texto';
 import { useAreaDaTela } from '../../../ui/useAreaDaTela';
-import { useCarregar } from '../../../ui/useCarregar';
+import type { useCarregar } from '../../../ui/useCarregar';
 import { RodapeDeSalvar } from '../../marca/RodapeDeSalvar';
-import { ehConflito, useAgente, useDesligou } from '../agente';
+import { ehConflito, useDesligou } from '../agente';
+import { CartaoDaExplicacao, emTres } from '../explicacao/CartaoDaExplicacao';
+import type { ExplicacaoDaArea } from '../explicacao/explicacoes';
 import { QUEBRA } from '../fontes/CartaoDaFonte';
 import { EditorDaSecao, type ErroDaSecao, TextoGuardado } from './EditorDaSecao';
 import { FolhaComecoRapido } from './FolhaComecoRapido';
@@ -61,16 +64,17 @@ function ItemDaSecao({ secao, escolhida, aoAbrir }: { secao: TextoDaSecao; escol
  * Aba "Como eu trabalho" (A3): os combinados da consultoria por seção. No PC as seções ficam ao lado do texto; na área estreita
  * cada uma abre numa folha. O rascunho mora aqui, e não no editor: a conversa que abre em coluna troca um desenho pelo outro.
  */
-export function AreaComoEuTrabalho() {
+export function AreaComoEuTrabalho({ carga, chave, blocos, noMeio, contar }: ExplicacaoDaArea & {
+  carga: ReturnType<typeof useCarregar<ComoEuTrabalho>>;
+  /** A da carga: o que se salva aqui vale para ela. */
+  chave: string;
+}) {
   const { pode } = useSessao();
   const { avisar } = useAviso();
   const { confirmar } = useSaidaGuardada();
   const desligou = useDesligou();
   const lado = useAreaDaTela().largura >= LARGURA_FORMULARIO;
   const altera = podeAlterarPreferencias(pode);
-  // Combinado guardado pela conversa, com esta aba aberta por trás: relê, sem piscar.
-  const chave = `como-eu-trabalho/${useAgente()?.combinadosGuardados ?? 0}`;
-  const carga = useCarregar(chave, () => comoEuTrabalho());
   const [escolhida, setEscolhida] = useState<SecaoDoMetodo | null>(null);
   const [rascunho, setRascunho] = useState<Rascunho | null>(null);
   const [erro, setErro] = useState<ErroDaSecao>(null);
@@ -86,7 +90,6 @@ export function AreaComoEuTrabalho() {
 
   if (carga.erro && !m) return <MensagemErro texto={`Não foi possível carregar o Como eu trabalho. ${textoDoErro(carga.erro)}`} erro={carga.erro} tentarDeNovo={carga.recarregar} />;
   if (!m) return <Esqueleto texto="Carregando o Como eu trabalho" cartoes={3} />;
-  if (!m.total && !altera) return <Cartao titulo="Seções"><Vazio nivel={3} titulo="Nenhum combinado ainda" texto="Quem cuida da marca da consultoria pode escrever." /></Cartao>;
 
   const escrever = (texto: string, conflito = rascunho?.conflito ?? false) => {
     if (!aberta) return;
@@ -127,8 +130,8 @@ export function AreaComoEuTrabalho() {
 
   const faltam = altera && m.total < m.maximo ? perguntasQueFaltam(m) : [];
   const comecar = () => confirmar(() => { descartar(); setPerguntas(faltam); });
-  const primeiraVez = !m.total && faltam.length > 0;
-  const comecoRapido = faltam.length && !primeiraVez ? <Botao rotulo="Começo rápido" tipo="secundario" Icone={Zap} aoTocar={comecar} /> : undefined;
+  // Sem nenhum combinado o botão fica no "Comece por aqui", e só lá.
+  const comecoRapido = faltam.length && m.total ? <Botao rotulo="Começo rápido" tipo="secundario" Icone={Zap} aoTocar={comecar} /> : undefined;
 
   const abrir = (s: TextoDaSecao) => {
     if (s.secao !== aberta?.secao) confirmar(() => { descartar(); setEscolhida(s.secao); });
@@ -143,15 +146,19 @@ export function AreaComoEuTrabalho() {
       aoJuntar={() => { if (rascunho) escrever(juntarTextos(aberta.texto, rascunho.texto), false); }} aoFicarComOGuardado={descartar} />
   ) : aberta.texto ? <TextoGuardado texto={aberta.texto} /> : <Texto variante="suave">Nada combinado nesta seção.</Texto>;
 
+  const [comece, ...resto] = m.total ? [] : blocos.map((b, i) => (
+    <CartaoDaExplicacao key={b.titulo} bloco={b} rodape={i ? undefined : altera
+      ? faltam.length ? <Botao rotulo="Começo rápido" tipo="acao" Icone={Zap} aoTocar={comecar} /> : undefined
+      : <Texto variante="suave">{`Nenhum combinado ainda. ${QUEM_PODE_ADICIONAR}`}</Texto>} />
+  ));
+
   return (
     <View style={estilos.pilha}>
-      {primeiraVez ? (
-        <Cartao titulo="Comece por aqui" descricao={`${plural(faltam.length, 'pergunta', 'perguntas')} com respostas prontas para tocar. Dá para pular qualquer uma e ajustar depois.`}
-          acoes={<Botao rotulo="Começo rápido" tipo="acao" Icone={Zap} aoTocar={comecar} />}>{null}</Cartao>
-      ) : null}
-      {lado ? (
+      {m.total ? noMeio : lado ? <Grade gap={espaco(2)} colunas={emTres} ultimaLinha="esticar">{comece}{resto}</Grade> : <>{comece}{noMeio}{resto}</>}
+      {/* Quem só vê não ganha oito seções vazias. */}
+      {!m.total && !altera ? null : lado ? (
         <View style={estilos.lado}>
-          <Cartao titulo="Seções" descricao={usoDosCombinados(m)} acoes={comecoRapido} preencher style={estilos.colunaDaLista}>{lista}</Cartao>
+          <Cartao titulo="Seções" descricao={contar ? usoDosCombinados(m) : undefined} acoes={comecoRapido} preencher style={estilos.colunaDaLista}>{lista}</Cartao>
           {aberta ? (
             <View style={estilos.colunaDoTexto}>
               <Cartao titulo={aberta.titulo} preencher style={estilos.cresce}>{corpo}</Cartao>
@@ -161,10 +168,12 @@ export function AreaComoEuTrabalho() {
         </View>
       ) : (
         <>
-          <View style={estilos.topo}>
-            <Texto variante="pequeno" numerico>{usoDosCombinados(m)}</Texto>
-            {comecoRapido}
-          </View>
+          {contar || comecoRapido ? (
+            <View style={estilos.topo}>
+              {contar ? <Texto variante="pequeno" numerico>{usoDosCombinados(m)}</Texto> : null}
+              {comecoRapido}
+            </View>
+          ) : null}
           {lista}
           {aberta ? (
             <Folha visivel titulo={aberta.titulo} largura={LARGURA_FOLHA_LARGA} telaCheiaNoCelular={altera} corpoQuePreenche aoFechar={salvando ? () => undefined : fechar}

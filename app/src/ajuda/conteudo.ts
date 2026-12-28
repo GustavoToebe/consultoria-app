@@ -41,11 +41,65 @@ export const BOTOES_DO_OVER = {
   enviar: { titulo: 'Seta', frase: 'Envia o pedido' },
 } as const;
 export const LIMITES_DO_OVER = ['Não publica e não exclui: isso se faz nas telas', 'Não fala com o aluno', 'Pode errar: confira antes de usar'] as const;
-/** Para que servem as preferências (Configurações › Assistente de IA). */
-export const USO_DAS_PREFERENCIAS = ['Valem para toda a equipe', 'Entram em toda conversa com o Over', 'Não escreva nome, contato nem dado de aluno'] as const;
+/**
+ * Configurações › Assistente de IA (28/12, `docs/planos/assistente-explicado-28-12.md`): a tela, a folha "Como funciona", a janela
+ * "Adicionar fontes" e a Ajuda dizem isto com as mesmas frases. Os ícones de cada uma estão em `treinador/agente/explicacao`.
+ */
+export const COMO_O_OVER_APRENDE = 'Como o Over aprende com você';
+export const ABAS_DO_OVER = [
+  { aba: 'fontes', titulo: 'Fontes', antes: 'O que ele', forte: 'consulta', detalhe: 'Seu método, apostila e planilhas.' },
+  { aba: 'trabalho', titulo: 'Como eu trabalho', antes: 'O que vale em', forte: 'toda conversa', detalhe: 'Os combinados da sua consultoria.' },
+  { aba: 'percebeu', titulo: 'O que o Over percebeu', antes: 'O que ele', forte: 'sugere', detalhe: 'Hábitos seus que podem virar combinado.' },
+] as const;
+/** No lugar dos botões de quem só vê. */
+export const QUEM_PODE_ADICIONAR = 'Quem cuida da marca da consultoria pode adicionar.';
+
+export interface PassoDoOver { nome: string; texto: string }
+export const PASSOS_DAS_FONTES: readonly PassoDoOver[] = [
+  { nome: 'Envie o material', texto: 'Um arquivo ou um texto colado.' },
+  { nome: 'Escolha onde usar', texto: 'Treinos, Dietas ou os dois.' },
+  { nome: 'O Over lê e resume', texto: 'Pode sair da tela: a lista se atualiza sozinha.' },
+  { nome: 'Pergunte na conversa', texto: 'A resposta traz um número no ponto que saiu do seu material.' },
+];
+export const O_QUE_VALE_ENVIAR = [
+  'Seu método de treino: volume, divisão e descanso', 'Apostila ou e-book que você escreveu', 'Planilha de substituições ou de volume por grupo', 'Anotações soltas: é só colar o texto',
+] as const;
+export const O_QUE_ACONTECE_COM_O_ARQUIVO = [
+  'CPF, e-mail, telefone, CEP e nome completo de aluno saem antes de guardar', 'Primeiro nome sozinho fica marcado para você conferir', 'Trecho sobre hormônio ou ergogênico não é usado',
+  'Foto e PDF escaneado vão inteiros à IA. O app avisa antes e mostra os créditos',
+] as const;
+/** Desenho fixo e fictício: não chama a IA nem gasta crédito. */
+export const EXEMPLO_DA_FONTE = {
+  pergunta: 'Quantas séries de peito eu uso por semana?', resposta: 'Seu método indica de 12 a 16 séries por semana para peito', origem: 'O toque no número abre o trecho:', lugar: 'Meu método · página 4',
+} as const;
+
+export const PASSOS_DO_TRABALHO: readonly PassoDoOver[] = [
+  { nome: 'Toque em Começo rápido', texto: 'Até oito perguntas com respostas prontas. Dá para pular.' },
+  { nome: 'Ajuste nas oito seções', texto: 'Um combinado por linha, do seu jeito.' },
+  { nome: 'Pronto, já está valendo', texto: 'Em toda conversa e para toda a equipe.' },
+];
+export const FONTE_OU_COMBINADO = [
+  { termo: 'Fonte', texto: 'é material de consulta: ele procura quando a pergunta pede' }, { termo: 'Combinado', texto: 'é o seu jeito: ele leva em conta em toda conversa' },
+] as const;
+/** Só no editor da seção, para não se repetir na explicação ao lado. */
+export const CUIDADO_NO_COMBINADO = 'Não escreva nome, contato nem dado de aluno';
+
+export const PASSOS_DAS_SUGESTOES: readonly PassoDoOver[] = [
+  { nome: 'O Over nota um hábito seu', texto: 'Nos planos, nos ajustes, nas recusas ou numa fonte.' },
+  { nome: 'Ele mostra a sugestão e o motivo', texto: 'Sempre dizendo de onde tirou.' },
+  { nome: 'Você decide', texto: 'Aceitar, editar ou recusar.' },
+];
+/** No passo "Você decide" sem sugestões e, com elas, no cartão da lista: nunca nos dois. */
+export const A_RECUSADA_NAO_VOLTA = 'A recusada não volta.';
+export const ORIGENS_DAS_SUGESTOES = [
+  'O que se repete no plano atual dos alunos (a partir de cinco alunos)', 'O ajuste que você repete em vários alunos depois de aplicar uma proposta', 'O tipo de proposta que você recusa várias vezes',
+  'O que ele lê numa fonte de Treinos ou Dietas',
+] as const;
 
 const emMarcadores = (itens: Record<string, { titulo: string; frase: string }>) => Object.values(itens).map((i) => `- **${i.titulo}**: ${i.frase}`).join('\n');
 const emLinhas = (frases: readonly string[], marca: (i: number) => string) => frases.map((f, i) => `${marca(i)} ${f}`).join('\n');
+const emTopicos = (frases: readonly string[]) => emLinhas(frases, () => '-');
+const emPassos = (passos: readonly PassoDoOver[]) => emLinhas(passos.map((p) => `**${p.nome}**: ${p.texto}`), (i) => `${i + 1}.`);
 
 /** Id da seção "Cardio e HIIT", alvo do "Saiba mais" do ⓘ do protocolo no editor do treino. */
 export const SECAO_CARDIO_E_HIIT = 'cardio-e-hiit';
@@ -494,9 +548,10 @@ const TREINADOR: Guia = {
         { titulo: 'Mover e esconder o balão', texto: 'Arraste o balão para onde ele não atrapalhe: ele encosta no lado mais perto e fica guardado neste aparelho. Para esconder, use o ✕ que aparece com o mouse em cima ou, no celular, segure o balão; o ícone vai para o topo, ao lado do sino. Para trazer de volta, abra a conversa e toque em **…** › Mostrar balão, ou ligue Mostrar balão em Configurações › Aparência e preferências, na seção Layout.' },
         { titulo: 'Fazer um pedido', texto: 'Abra a ficha, o treino ou a dieta do aluno e toque no Over: o nome do aluno aparece em Contexto. Fora dessas telas, o pedido pronto que precisa de um aluno abre a busca antes. Cada conversa fica com o aluno com que começou (ou com nenhum), mesmo que você troque de tela: para falar de outro, toque em **Nova conversa**. Na conversa sem aluno, se você citar um, ele pode oferecer **Continuar na conversa** dele: o toque abre a conversa do aluno e envia o mesmo pedido. Pode minimizar e trocar de tela enquanto ele responde: um ponto no balão avisa quando a resposta chegou. Ele lê o que está salvo: se o editor tiver alterações não salvas, salve antes.' },
         { titulo: 'Créditos', texto: 'Cada pedido gasta créditos da consultoria, e a leitura com IA de arquivos e textos (importação assistida, Trazer pronto, laudo de exame e fontes) também. O anel no topo da conversa mostra quanto resta; toque nele para ver o número, o total e quando renova. Sem créditos, o envio fica bloqueado e a leitura segue só com o que o sistema reconhece, sem IA.' },
-        { titulo: 'Fontes', texto: 'São os materiais da consultoria que o Over leu: método, apostila, planilha, anotações. Ficam em Configurações › Assistente de IA.\n\n1. Toque em **Adicionar** e escolha os arquivos (PDF, Word, Excel, CSV, JPG ou PNG) ou **Colar texto**.\n2. Em **Usar em**, marque Treinos, Dietas e Posts.\n3. Marque **Posso usar este material** e envie.\n\nQuando a resposta está no seu material, o Over procura nas fontes ligadas e marcadas em Treinos ou Dietas e põe um número, como [1], no ponto da frase que saiu de um trecho. Excluir a fonte deixa só o número nas conversas antigas. Antes de guardar, o app tira CPF, e-mail, telefone, CEP e nome de aluno cadastrado. Abra a fonte para ler o texto, conferir os nomes que sobraram, corrigir um trecho, renomear, excluir ou desligar. O que fala de hormônio ou ergogênico aparece como **Não usado pelo Over**. Depois de pronta, a fonte traz um resumo e até três perguntas que abrem a conversa já escritas; quem envia é você.\n\n! Imagem e PDF escaneado vão inteiros ao provedor de IA, com o que estiver visível neles (nome, CPF, contato). O app avisa e mostra os créditos previstos antes de enviar.\n\nCabem 100 fontes e 3 milhões de caracteres. Cada arquivo pode ter até 10 MB (planilha, 900 KB). Quem altera a marca e usa o assistente adiciona e muda; quem só altera treino ou dieta vê.\n\nQuando o Over responde com base numa fonte, um número aparece junto da frase. Toque nele para ler o trecho e, se quiser, abrir a fonte.' },
-        { titulo: 'Como eu trabalho', texto: `Em Configurações › Assistente de IA, na aba **Como eu trabalho**, ficam os combinados da consultoria em oito seções: divisão de treino, volume e séries, descanso, técnicas, exercícios preferidos e evitados, dieta, jeito de falar com o aluno e outros. Cada seção é um texto, com um combinado por linha, como "3 séries nos isolados". Cabem 100 combinados de até 240 caracteres. Quem altera a marca e usa o assistente escreve; quem só altera treino ou dieta vê. No **Começo rápido** há até oito perguntas com respostas prontas para tocar, e dá para pular qualquer uma.\n\nQuando você corrige o Over na conversa e a correção vale para as próximas vezes, aparece o cartão **Guardar isso?**: só o seu toque guarda.\n${emLinhas(USO_DAS_PREFERENCIAS, () => '-')}` },
-        { titulo: 'O que o Over percebeu', texto: 'Na aba **O que o Over percebeu** ficam sugestões de combinado, cada uma com o motivo, como "Visto em 14 de 18 alunos". Elas vêm do que se repete no plano atual dos alunos (a partir de cinco alunos), do ajuste que você faz em vários alunos depois de aplicar uma proposta, do tipo de proposta que você recusa várias vezes e do que o Over lê numa fonte usada em Treinos ou Dietas. Nada entra sozinho: **Aceitar** guarda no Como eu trabalho, **Editar** ajusta antes de guardar e **Recusar** descarta, e a recusada não volta. Para parar de receber, desligue **Sugerir coisas novas** (isso também desliga o cartão "Guardar isso?").' },
+        { titulo: 'Fontes', texto: `São os materiais da consultoria que o Over consulta. Ficam em Configurações › Assistente de IA.\n\n${emPassos(PASSOS_DAS_FONTES)}\n\nO que vale a pena enviar:\n${emTopicos(O_QUE_VALE_ENVIAR)}\n\nPara enviar, toque em **Adicionar**, escolha os arquivos (PDF, Word, Excel, CSV, JPG ou PNG) ou **Colar texto**, marque Treinos, Dietas ou os dois em **Usar em** e marque **Posso usar este material**. Cabem 100 fontes e 3 milhões de caracteres. Cada arquivo pode ter até 10 MB (planilha, 900 KB). Quem altera a marca e usa o assistente adiciona e muda; quem só altera treino ou dieta vê.\n\nDepois de pronta, a fonte traz um resumo e até três perguntas que abrem a conversa já escritas; quem envia é você. Abra a fonte para ler o texto, conferir os nomes que sobraram, corrigir um trecho, renomear, excluir ou desligar. Na conversa, o Over procura nas fontes ligadas e marcadas em Treinos ou Dietas: toque no número da resposta, como [1], para ler o trecho e, se quiser, abrir a fonte. Excluir a fonte deixa só o número nas conversas antigas.` },
+        { titulo: 'O que acontece com o arquivo', texto: `${emTopicos(O_QUE_ACONTECE_COM_O_ARQUIVO)}\n\nO trecho que não é usado aparece na fonte como **Não usado pelo Over**.\n\n! Imagem e PDF escaneado vão ao provedor de IA com o que estiver visível neles (nome, CPF, contato).` },
+        { titulo: 'Como eu trabalho', texto: `Em Configurações › Assistente de IA, na aba **Como eu trabalho**, ficam os combinados da consultoria em oito seções: divisão de treino, volume e séries, descanso, técnicas, exercícios preferidos e evitados, dieta, jeito de falar com o aluno e outros. Cabem 100 combinados de até 240 caracteres, como "3 séries nos isolados". Quem altera a marca e usa o assistente escreve; quem só altera treino ou dieta vê.\n\n${emPassos(PASSOS_DO_TRABALHO)}\n\n${emTopicos([...FONTE_OU_COMBINADO.map((f) => `**${f.termo}** ${f.texto}`), CUIDADO_NO_COMBINADO])}\n\nQuando você corrige o Over na conversa e a correção vale para as próximas vezes, aparece o cartão **Guardar isso?**: só o seu toque guarda.` },
+        { titulo: 'O que o Over percebeu', texto: `Na aba **O que o Over percebeu** ficam sugestões de combinado, cada uma com o motivo, como "Visto em 14 de 18 alunos".\n\n${emPassos(PASSOS_DAS_SUGESTOES)}\n\nDe onde vem:\n${emTopicos(ORIGENS_DAS_SUGESTOES)}\n\nNada entra sozinho: **Aceitar** guarda no Como eu trabalho, **Editar** ajusta antes de guardar e **Recusar** descarta. ${A_RECUSADA_NAO_VOLTA} Para parar de receber, desligue **Sugerir coisas novas** (isso também desliga o cartão "Guardar isso?").` },
         { titulo: 'Jeito de responder', texto: 'Em Configurações › Assistente de IA, toque em **Aparência do Over**. Quem altera a marca escolhe como o Over responde: direto, detalhista ou parceiro, além do avatar.' },
         { titulo: 'Conversas anteriores', texto: 'Recarregar a página ou sair da conta começa uma conversa nova. Para voltar a uma anterior, toque em **…** › Conversas e escolha: dá para continuar de onde parou. Cada pessoa vê só as suas, guardadas por 90 dias. Nada da conversa fica no aparelho.' },
       ],

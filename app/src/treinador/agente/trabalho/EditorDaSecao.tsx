@@ -1,6 +1,8 @@
+import { ShieldCheck } from 'lucide-react-native';
 import { useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { CUIDADO_NO_COMBINADO } from '../../../ajuda/conteudo';
 import type { ComoEuTrabalho, TextoDaSecao } from '../../../api/tipos';
 import { exemploDaSecao, linhasDoTexto, TEXTO_MAXIMO_DO_COMBINADO } from '../../../dominio/comoEuTrabalho';
 import { espaco } from '../../../tema/tokens';
@@ -13,7 +15,6 @@ import { LinhaDeAcoes } from '../../../ui/LinhaDeAcoes';
 import { ListaComIcones } from '../../../ui/ListaComIcones';
 import { Texto } from '../../../ui/Texto';
 import { QUEBRA } from '../fontes/CartaoDaFonte';
-import { USO_DAS_PREFERENCIAS_NA_TELA } from '../icones';
 
 /** `campo`: a pessoa corrige no texto. `geral`: a rede ou o servidor. */
 export type ErroDaSecao = { campo: string } | { geral: unknown } | null;
@@ -47,7 +48,7 @@ export function EditorDaSecao({ metodo, secao, texto, conflito, erro, aoEscrever
         placeholder={exemploDaSecao(metodo, secao.secao)} erro={erro && 'campo' in erro ? erro.campo : null}
         ajuda={`Um por linha, até ${TEXTO_MAXIMO_DO_COMBINADO} caracteres cada.`} />
       {erro && 'geral' in erro ? <MensagemErro texto={`A seção não foi salva. ${textoDoErro(erro.geral)}`} erro={erro.geral} /> : null}
-      <ListaComIcones compacta itens={USO_DAS_PREFERENCIAS_NA_TELA} />
+      <ListaComIcones compacta itens={[{ icone: ShieldCheck, texto: CUIDADO_NO_COMBINADO }]} />
     </View>
   );
 }
