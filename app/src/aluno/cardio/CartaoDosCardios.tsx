@@ -4,20 +4,18 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useAluno } from '../../offline/AlunoProvider';
-import type { RegistroCardioLocal } from '../../offline/repositorioLocal';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes } from '../../tema/tokens';
-import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Cartao } from '../../ui/Cartao';
 import { Vazio } from '../../ui/Estados';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
-import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import { alvoDoRegistro, caminhoDaImagem, linhaDoCardio, origemEData, rotuloDoTipo } from './alvoDoCardio';
-import { FolhaDoCardio } from './FolhaDoCardio';
+import { useAcoesDoCardio } from './useAcoesDoCardio';
+import { useExcluirCardio } from './useExcluirCardio';
 
 /** Quantos aparecem antes do "Ver todos". */
 const PRIMEIROS = 5;
@@ -27,19 +25,13 @@ const PRIMEIROS = 5;
  * servidor não fica guardada, então sem internet aparecem os do aparelho). Editar e excluir usam o mesmo registro.
  */
 export function CartaoDosCardios() {
-  const { cardios, falhasDeCardio, tentarDeNovo, salvarCardio, online } = useAluno();
-  const { avisar } = useAviso();
+  const { cardios, falhasDeCardio, tentarDeNovo, online } = useAluno();
   const { cores } = useTema();
   const [todos, setTodos] = useState(false);
-  const [editando, setEditando] = useState<RegistroCardioLocal | null>(null);
-  const [excluindo, setExcluindo] = useState<RegistroCardioLocal | null>(null);
+  const { registrar, pecas } = useAcoesDoCardio();
+  const { pedirExclusao, painel } = useExcluirCardio();
   const lista = [...cardios].sort((a, b) => b.data.localeCompare(a.data) || b.alteradoEm.localeCompare(a.alteradoEm));
   const visiveis = todos ? lista : lista.slice(0, PRIMEIROS);
-  const excluir = () => {
-    if (!excluindo) return;
-    setExcluindo(null);
-    salvarCardio({ ...excluindo, removido: true }).then(() => avisar('Cardio excluído.'), () => avisar('Não foi possível excluir o cardio. Tente de novo.', 'perigo'));
-  };
   return (
     <Cartao titulo="Cardio" periodo="Últimos 60 dias">
       {online ? null : <Texto variante="suave">Sem internet: aparecem só os cardios guardados neste aparelho.</Texto>}
@@ -58,8 +50,8 @@ export function CartaoDosCardios() {
             </View>
             <View style={estilos.acoes}>
               <IconeBotao Icone={Share2} rotulo={`Criar imagem do cardio: ${nome}`} aoTocar={() => router.push(caminhoDaImagem(c))} />
-              <IconeBotao Icone={Pencil} rotulo={`Editar cardio: ${nome}`} aoTocar={() => setEditando(c)} />
-              <IconeBotao Icone={Trash2} rotulo={`Excluir cardio: ${nome}`} aoTocar={() => setExcluindo(c)} />
+              <IconeBotao Icone={Pencil} rotulo={`Editar cardio: ${nome}`} aoTocar={() => registrar(alvoDoRegistro(c))} />
+              <IconeBotao Icone={Trash2} rotulo={`Excluir cardio: ${nome}`} aoTocar={() => pedirExclusao(c)} />
             </View>
           </View>
         );
@@ -70,10 +62,8 @@ export function CartaoDosCardios() {
           {falhasDeCardio.length ? <Botao rotulo="Tentar enviar de novo" rotuloAcessivel="Tentar enviar de novo os cardios" tipo="secundario" aoTocar={() => void tentarDeNovo()} /> : null}
         </LinhaDeAcoes>
       ) : null}
-      {editando ? <FolhaDoCardio alvo={alvoDoRegistro(editando)} aoFechar={() => setEditando(null)} /> : null}
-      <PainelConfirmacao visivel={!!excluindo} titulo="Excluir este cardio?"
-        mensagem={excluindo ? `${rotuloDoTipo(excluindo.tipo)}, ${linhaDoCardio(excluindo)}.${excluindo.planoVersaoId ? ' O ✓ deste bloco no treino desse dia também é desmarcado.' : ''}` : undefined}
-        rotuloCancelar="Manter" rotuloConfirmar="Excluir cardio" perigo aoCancelar={() => setExcluindo(null)} aoConfirmar={excluir} />
+      {pecas}
+      {painel}
     </Cartao>
   );
 }

@@ -5,8 +5,8 @@ import { fixarHoje, sessaoComCardio, sessaoDeAlunoComTreino, SESSOES_COM_DIAS } 
 import { json, simularApi, type RespostasApi } from './api-falsa';
 
 /**
- * Registro de cardio do aluno (docs/planos/cardio-registro-e-imagem.md, C1-05): avulso digitado e cronometrado, resumo do
- * bloco do plano (que marca o ✓), um cronômetro por vez, desmarcar que apaga o registro e a lista do Histórico. Dados fictícios.
+ * Registro de cardio do aluno (docs/planos/cardio-registro-e-imagem.md, C1-05, na tela cheia de docs/planos/cardio-tela-cheia.md):
+ * avulso digitado e cronometrado, "Como foi?" do bloco do plano (que marca o ✓), um cronômetro por vez, desmarcar que apaga o registro e a lista do Histórico. Dados fictícios.
  */
 const EXERCICIO = '/aluno/sessao/cardio/esteira?data=2026-10-19';
 const HOJE = '2026-10-19';
@@ -40,6 +40,7 @@ async function abrir(page: Page, caminho: string, { cardios = [], extras = {}, c
 }
 
 const semRolagemDeLado = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+const janela = (page: Page) => page.getByTestId('janela-do-cardio');
 const botao = (page: Page, nome: string | RegExp) => page.getByRole('button', { name: nome, exact: typeof nome === 'string' });
 async function escolherTipo(page: Page, tipo: string) {
   await page.getByRole('button', { name: /^Tipo de cardio/ }).click();
@@ -51,8 +52,10 @@ for (const largura of [390, 1280]) {
     await page.setViewportSize({ width: largura, height: 844 });
     await fixarHoje(page);
     const api = await abrir(page, '/aluno', { comDias: true });
-    await botao(page, 'Registrar cardio').click();
-    await expect(page.getByRole('heading', { name: 'Registrar cardio', level: 1 })).toBeVisible();
+    await botao(page, 'Cardio').click();
+    await expect(page.getByRole('heading', { name: 'Cardio', level: 1 })).toBeVisible();
+    await botao(page, 'Já fiz: digitar um cardio').click();
+    await expect(page.getByRole('heading', { name: 'Como foi?', level: 1 })).toBeVisible();
     await botao(page, 'Salvar cardio').click();
     await expect(page.getByText('Escolha o tipo de cardio.', { exact: true })).toBeVisible();
     await expect(page.getByText('Informe o tempo.', { exact: true })).toBeVisible();
@@ -66,8 +69,12 @@ for (const largura of [390, 1280]) {
     await expect(page.getByText(/Batimento|Calorias/)).toHaveCount(0);
     expect(await semRolagemDeLado(page)).toBe(true);
     await botao(page, 'Salvar cardio').click();
-    await expect(page.getByText('Cardio salvo.', { exact: true })).toBeVisible();
-    await expect(page).toHaveURL(/\/aluno$/);
+    await expect(page.getByRole('heading', { name: 'Seu primeiro na corrida ao ar livre', level: 1 })).toBeVisible();
+    await expect(page.getByLabel('Distância: 8 km', { exact: true })).toBeVisible();
+    await botao(page, 'Pronto').click();
+    await expect(janela(page)).toHaveCount(0);
+    await expect(page).toHaveURL(/\/aluno\/cardio$/);
+    await expect(botao(page, /^Corrida ao ar livre, 8.km · 40:00 · 5:00.min\/km, hoje/)).toBeVisible();
     await expect.poll(() => api.enviados.length).toBe(1);
     expect(api.enviados[0]).toMatchObject({ data: HOJE, tipo: 'CORRIDA_AO_AR_LIVRE', duracaoSeg: 2400, distanciaM: 8000, removido: false });
     expect(api.enviados[0].serieUid ?? null).toBeNull();
@@ -82,17 +89,20 @@ for (const largura of [390, 1280]) {
     await fixarHoje(page);
     const api = await abrir(page, EXERCICIO);
     await botao(page, 'Registrar o que fiz no bloco 1').click();
-    const folha = page.getByRole('dialog', { name: /^Registrar cardio/ });
+    const folha = page.getByRole('dialog', { name: 'Como foi o cardio' });
     await expect(folha.getByText('Pedido: 30 min', { exact: true })).toBeVisible();
     // O pedido é sugestão: o campo nasce vazio e salvar sem tocar não grava nada.
     await expect(folha.getByLabel('Tempo', { exact: true })).toHaveValue('');
     await escolherTipo(page, 'Esteira');
     await folha.getByRole('button', { name: 'Salvar cardio', exact: true }).click();
     await expect(folha.getByText('Informe o tempo.', { exact: true })).toBeVisible();
-    await folha.getByRole('button', { name: 'Usar 30 min em Tempo', exact: true }).click();
+    await folha.getByRole('button', { name: 'Usar em tempo. Pedido: 30 min', exact: true }).click();
     await expect(folha.getByLabel('Tempo', { exact: true })).toHaveValue('30:00');
     await folha.getByRole('button', { name: 'Salvar cardio', exact: true }).click();
-    await expect(folha).toHaveCount(0);
+    // Do treino: o principal volta ao mesmo exercício, com o ✓ feito.
+    await botao(page, 'Voltar ao treino').click();
+    await expect(janela(page)).toHaveCount(0);
+    await expect(page).toHaveURL(/\/aluno\/sessao\/cardio\/esteira/);
     const feito = page.getByRole('checkbox', { name: 'Marcar cardio da série 1 como feito', exact: true });
     await expect(feito).toBeChecked();
     await expect.poll(() => api.enviados.at(-1)).toMatchObject({ data: HOJE, tipo: 'ESTEIRA', duracaoSeg: 1800, serieUid: 'esteira-s1', exercicioUid: 'esteira', sessaoUid: 'cardio' });
@@ -115,9 +125,10 @@ for (const largura of [390, 1280]) {
     await page.setViewportSize({ width: largura, height: 844 });
     await page.clock.install({ time: new Date('2026-10-19T23:50:00-03:00') });
     const api = await abrir(page, '/aluno/cardio/registrar?modo=agora');
-    await escolherTipo(page, 'Caminhada');
-    await botao(page, 'Começar cardio').click();
-    await expect(page.getByRole('group', { name: 'Cronômetro do cardio' }).getByText('Contando', { exact: true })).toBeVisible();
+    await botao(page, 'Ver todos').click();
+    await page.getByRole('radio', { name: 'Caminhada', exact: true }).click();
+    await botao(page, 'Começar caminhada').click();
+    await expect(janela(page).getByText('Contando', { exact: true })).toBeVisible();
     await page.clock.fastForward('20:00');
     await page.reload();
     await expect(page.getByRole('timer')).toHaveText(/^20:\d\d$/);
@@ -132,13 +143,13 @@ for (const largura of [390, 1280]) {
     const painel = page.getByRole('alertdialog', { name: /Você já tem um cardio em andamento/ });
     await expect(painel).toBeVisible();
     await painel.getByRole('button', { name: 'Finalizar o atual', exact: true }).click();
-    const folha = page.getByRole('dialog', { name: /^Resumo do cardio/ });
+    const folha = page.getByRole('dialog', { name: 'Como foi o cardio' });
     await expect(folha.getByLabel('Tempo', { exact: true })).toHaveValue(/^20:\d\d$/);
-    await expect(folha.getByText('Por conta própria · 19/10/2026').first()).toBeVisible();
+    await expect(folha.getByText(/^Caminhada · ontem, 23:5\d$/)).toBeVisible();
     await folha.getByRole('button', { name: 'Salvar cardio', exact: true }).click();
     await expect.poll(() => api.enviados.at(-1)).toMatchObject({ data: HOJE, tipo: 'CAMINHADA' });
     await page.goto('/aluno');
-    await expect(botao(page, 'Registrar cardio')).toBeVisible();
+    await expect(botao(page, 'Cardio')).toBeVisible();
     await expect(page.getByText('Cardio em andamento', { exact: true })).toHaveCount(0);
     expect(api.errosDaPagina).toEqual([]);
   });
@@ -179,7 +190,7 @@ for (const largura of [390, 1280]) {
     const folha = page.getByRole('dialog', { name: 'Editar cardio' });
     await folha.getByLabel('Tempo', { exact: true }).fill('36:00');
     // Fechar com alteração pergunta antes.
-    await folha.getByRole('button', { name: 'Cancelar', exact: true }).click();
+    await folha.getByRole('button', { name: 'Fechar', exact: true }).click();
     await botao(page, 'Continuar editando').click();
     await folha.getByRole('button', { name: 'Salvar cardio', exact: true }).click();
     await expect(page.getByText('36:00 · 12 km · 20 km/h · Esforço 5', { exact: true })).toBeVisible();
@@ -199,9 +210,10 @@ test('sem plano publicado, o cardio por conta própria continua ao alcance', asy
   await simularApi(page, { ...(await sessaoDeAlunoComTreino(page, null)), 'GET /aluno/cardios': { corpo: [] } });
   await page.goto('/aluno/treino');
   await expect(page.getByText('Sem treino', { exact: true })).toBeVisible();
-  await botao(page, 'Registrar cardio').click();
+  await page.getByRole('link', { name: /^Cardio,/ }).click();
+  await botao(page, 'Já fiz: digitar um cardio').click();
   await page.getByLabel('Tempo', { exact: true }).fill('25');
-  await botao(page, 'Voltar').click();
+  await botao(page, 'Fechar').click();
   await expect(botao(page, 'Sair sem salvar')).toBeVisible();
   await botao(page, 'Continuar editando').click();
   await expect(page.getByLabel('Tempo', { exact: true })).toHaveValue('25');

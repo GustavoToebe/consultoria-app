@@ -11,13 +11,14 @@ import { BarraProgresso } from '../../ui/BarraProgresso';
 import { propsDeLink } from '../../ui/propsDeLink';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
+import { LinhaDeAtalho } from '../treino/AtalhosDoTreino';
 import { useMobilidadeDoDia, type VersaoDaMobilidade } from './useMobilidadeDoDia';
 
 /**
- * A mobilidade de hoje num cartão compacto (Início e, no celular, topo da aba Treino): "3 de 7 feitos hoje", a barra e
+ * A mobilidade de hoje num cartão compacto (Início): "3 de 7 feitos hoje", a barra e
  * Começar ou Continuar. O cartão inteiro é um link só, para `/aluno/mobilidade`. Tudo feito vira uma linha "Concluída hoje".
- * Sem dia para marcar hoje (fora do período, sem o recurso, plano de consulta) não há cartão; com `consulta` (aba Treino, o
- * único caminho até a lista) sobra a linha que abre a mobilidade para ver.
+ * Sem dia para marcar hoje (fora do período, sem o recurso, plano de consulta) não há cartão; com `consulta` (topo
+ * da aba Treino no celular, `AtalhosDoTreino`) é uma linha só, sem a barra, e aparece mesmo sem dia para marcar.
  */
 export function CartaoDaMobilidade({ versao, consulta = false }: { versao: VersaoDaMobilidade | null; consulta?: boolean }) {
   const { cores, preferencias } = useTema();
@@ -31,11 +32,15 @@ export function CartaoDaMobilidade({ versao, consulta = false }: { versao: Versa
   const detalhe = !hojeDaParaMarcar ? (podeMarcar ? 'Marcar os últimos dias' : 'Só para consulta') : tudoFeito ? 'Concluída hoje' : textoDosFeitosNoDia(contagem, hoje, hoje);
   const comBarra = hojeDaParaMarcar && !tudoFeito;
   const rotulo = acao === 'comecar' ? 'Começar' : 'Continuar';
+  const rotuloAcessivel = `Mobilidade, ${detalhe}.${comBarra ? ` ${rotulo}` : ''}`;
+  if (consulta) {
+    return <LinhaDeAtalho testID="cartao-mobilidade" titulo="Mobilidade" detalhe={detalhe} rotulo={rotuloAcessivel} href="/aluno/mobilidade" feito={tudoFeito} icone={<PersonStanding size={22} color={cores.texto} />} />;
+  }
   return (
     <Pressable
       testID="cartao-mobilidade"
       accessibilityRole="link"
-      accessibilityLabel={`Mobilidade, ${detalhe}.${comBarra ? ` ${rotulo}` : ''}`}
+      accessibilityLabel={rotuloAcessivel}
       {...propsDeLink('/aluno/mobilidade', () => router.navigate('/aluno/mobilidade'))}
       style={(estado) => [estilos.cartao, { backgroundColor: sobre(estado) ? cores.sobre : cores.superficie, borderColor: contornoDoCartao(cores, preferencias.contraste) }]}>
       <View style={estilos.linha}>

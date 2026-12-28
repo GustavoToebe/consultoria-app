@@ -1,8 +1,7 @@
 import type { PedidoDoCardio, RegistroCardio, TipoDeRegistroDeCardio } from '../api/tipos';
 import { tempoCurto } from './cardio';
-import { tempoDoCardio } from './cartaoDoCardio';
-import { domingoDaSemana, segundaDaSemana } from './formatos';
-import { distanciaDoRegistro, ritmoDoRegistro, TIPOS_DE_REGISTRO } from './registroDeCardio';
+import { domingoDaSemana, plural, segundaDaSemana, somarDias } from './formatos';
+import { chaveDoCardio, distanciaDoRegistro, ritmoDoRegistro, tempoDoCardio, TIPOS_DE_REGISTRO } from './registroDeCardio';
 
 /**
  * Evolução do cardio (docs/planos/cardio-evolucao.md): totais, séries dos gráficos, recordes e o pedido x feito. Tudo é
@@ -49,6 +48,35 @@ export function totaisDoCardio(registros: readonly RegistroDaEvolucao[], hoje: s
   return {
     semana: somar(registros.filter((r) => r.data >= de && r.data <= ate)),
     mes: somar(registros.filter((r) => r.data.slice(0, 7) === hoje.slice(0, 7))),
+  };
+}
+
+export interface SemanaDoCardio {
+  /** "1 cardio", "3 cardios". */
+  quantos: string;
+  minutos: number;
+  /** Segunda a domingo. */
+  dias: { data: string; minutos: number }[];
+  /** Só com um tipo na semana e alguma distância: nunca soma bike com corrida. */
+  distancia: string | null;
+  /** Com mais de um tipo, uma linha por tipo; com um só, vazio. */
+  porTipo: { tipo: TipoDeRegistroDeCardio; texto: string }[];
+}
+
+/** O resumo "Esta semana". Nulo sem cardio na semana. */
+export function semanaDoCardio(registros: readonly RegistroDaEvolucao[], hoje: string): SemanaDoCardio | null {
+  const { semana } = totaisDoCardio(registros, hoje);
+  if (!semana.length) return null;
+  const minutosDe = (itens: readonly RegistroDaEvolucao[]) => Math.round(itens.reduce((t, r) => t + (r.removido ? 0 : r.duracaoSeg), 0) / 60);
+  const segunda = segundaDaSemana(hoje);
+  const dias = Array.from({ length: 7 }, (_, i) => somarDias(segunda, i)).map((data) => ({ data, minutos: minutosDe(registros.filter((r) => r.data === data)) }));
+  const distanciaDe = (t: TotalDoCardio) => (t.distanciaM ? distanciaDoRegistro(t.tipo, t.distanciaM) : null);
+  return {
+    quantos: plural(semana.reduce((t, s) => t + s.registros, 0), 'cardio', 'cardios'),
+    minutos: minutosDe(registros.filter((r) => r.data >= dias[0].data && r.data <= dias[6].data)),
+    dias,
+    distancia: semana.length === 1 ? distanciaDe(semana[0]) : null,
+    porTipo: semana.length === 1 ? [] : semana.map((t) => ({ tipo: t.tipo, texto: [t.rotulo, `${t.minutos} min`, distanciaDe(t)].filter(Boolean).join(' · ') })),
   };
 }
 
@@ -110,6 +138,52 @@ export function recordesDoCardio(registros: readonly RegistroDaEvolucao[], tipo:
       return r ? [{ aPartirDeKm, data: r.data, texto: ritmoDoRegistro(tipo, r.duracaoSeg, r.distanciaM)! }] : [];
     }),
   };
+}
+
+type RegistroIdentificado = RegistroDaEvolucao & Parameters<typeof chaveDoCardio>[0];
+
+export type Comemoracao =
+  | { tipo: 'PRIMEIRO'; titulo: string }
+  /** O principal primeiro. */
+  | { tipo: 'RECORDE'; recordes: { titulo: string; detalhe: string }[] };
+
+const NO_TIPO: Record<TipoDeRegistroDeCardio, string> = {
+  ESTEIRA: 'na esteira', BIKE: 'na bike', ELIPTICO: 'no elíptico', ESCADA: 'na escada', REMO: 'no remo', CORRIDA_AO_AR_LIVRE: 'na corrida ao ar livre',
+  CAMINHADA: 'na caminhada', NATACAO: 'na natação', OUTRO: 'neste tipo de cardio',
+};
+
+/**
+ * O que o cardio recém-salvo bateu, pelas regras de `recordesDoCardio`, comparando os valores medidos (não o texto): igualar não
+ * é recorde, e sem marca anterior para bater também não. O primeiro do tipo é só "Seu primeiro na esteira". `historico` tem que
+ * ser o COMPLETO (o próprio registro pode já estar nele); com lista parcial, não chame.
+ */
+export function comemoracaoDoCardio(historico: readonly RegistroIdentificado[], salvo: RegistroIdentificado): Comemoracao | null {
+  const chave = chaveDoCardio(salvo);
+  const antes = historico.filter((r) => !r.removido && r.tipo === salvo.tipo && chaveDoCardio(r) !== chave);
+  const onde = NO_TIPO[salvo.tipo];
+  if (!antes.length) return { tipo: 'PRIMEIRO', titulo: `Seu primeiro ${onde}` };
+  const melhor = (valores: number[]) => Math.max(0, ...valores);
+  const recordes: { titulo: string; detalhe: string }[] = [];
+
+  const distancia = salvo.distanciaM ?? 0;
+  const maiorDistancia = melhor(antes.map((r) => r.distanciaM ?? 0));
+  if (maiorDistancia && distancia > maiorDistancia) {
+    const aMais = distancia - maiorDistancia;
+    recordes.push({ titulo: 'Sua maior distância', detalhe: `${onde}, ${aMais < 100 ? `${aMais} m` : distanciaDoRegistro(salvo.tipo, aMais)} a mais que antes` });
+  }
+  const maiorTempo = melhor(antes.map((r) => r.duracaoSeg));
+  if (salvo.duracaoSeg > maiorTempo) recordes.push({ titulo: 'Seu maior tempo', detalhe: `${onde}, ${tempoCurto(salvo.duracaoSeg - maiorTempo)} a mais que antes` });
+  // A menor faixa batida é a que diz mais: a de 1 km compara com todos os registros a partir de 1 km.
+  const velocidade = velocidadeDe(salvo) ?? 0;
+  const faixa = ([1, 5, 10] as const).find((km) => {
+    const anterior = melhor(antes.filter((r) => (r.distanciaM ?? 0) >= km * 1000).map((r) => velocidadeDe(r) ?? 0));
+    return distancia >= km * 1000 && anterior > 0 && velocidade > anterior;
+  });
+  if (faixa) {
+    const titulo = rotuloDoRitmo(salvo.tipo) === 'Velocidade média' ? 'Sua melhor velocidade' : 'Seu melhor ritmo';
+    recordes.push({ titulo, detalhe: `${onde}, a partir de ${faixa} km: ${ritmoDoRegistro(salvo.tipo, salvo.duracaoSeg, distancia)}` });
+  }
+  return recordes.length ? { tipo: 'RECORDE', recordes } : null;
 }
 
 export const FEITO_SEM_TEMPO = 'Feito, sem tempo informado';

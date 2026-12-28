@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { Fragment, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { BotaoRegistrarCardio } from '../../aluno/cardio/BotaoRegistrarCardio';
+import { BotaoDoCardio } from '../../aluno/cardio/BotaoDoCardio';
 import { FaixaCardioEmAndamento } from '../../aluno/cardio/FaixaCardioEmAndamento';
 import { CabecalhoDoInicio } from '../../aluno/CabecalhoDoInicio';
 import { CartaoCompromissos } from '../../aluno/CartaoCompromissos';
@@ -271,7 +271,7 @@ function SecaoHojeDoInicio({
   erro?: { texto: string; aoTentarDeNovo: () => void; causa?: unknown };
 }) {
   return (
-    <SecaoDoInicio titulo="Hoje" direita={<BotaoRegistrarCardio noTituloDaSecao />}>
+    <SecaoDoInicio titulo="Hoje" direita={<BotaoDoCardio noTituloDaSecao />}>
       {carregando && estado.tipo === 'carregando' ? <Esqueleto texto="Carregando seu treino" cartoes={1} /> : (
         <CartaoHoje
           estado={estado}

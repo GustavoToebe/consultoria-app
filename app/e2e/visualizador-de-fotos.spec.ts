@@ -166,6 +166,8 @@ for (const largura of [390, 1280]) {
       const slider = par.getByRole('slider', { name: 'Transparência entre as fotos' });
       await expect(slider).toHaveCount(0);
 
+      // A ficha adianta as outras abas 800 ms depois de o aluno chegar: a contagem de referência vem depois disso.
+      await expect.poll(() => pedidos.some((p) => p.caminho.endsWith('/lesoes'))).toBe(true);
       const baixadas = pedidos.length;
       await par.getByRole('radio', { name: 'Sobrepor' }).click();
       await expect(par.getByRole('group', { name: 'Fotos sobrepostas' })).toBeVisible();
