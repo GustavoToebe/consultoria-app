@@ -118,9 +118,9 @@ type Peca = string | RegExp | { titulo: string };
 const TELAS: Record<'treino' | 'dia' | 'exercicio' | 'dieta', Peca[]> = {
   treino: [{ titulo: 'Treino' }, 'Divisões da semana', 'Peito e tríceps', 'Costas e bíceps', 'Pernas', 'Orientações do treinador', 'Baixar PDF do treino'],
   dia: [{ titulo: 'Segunda · Peito e tríceps' }, '5 exercícios programados', 'Hoje · 19/10/2026', '0 de 15 séries · 0 de 5 exercícios', 'Começar treino', 'Outras datas',
-    'Registrar em outro dia', /Exercício sae1/, /Exercício sae5/, /^Cada série marcada fica salva no aparelho/],
+    'Registrar em outro dia', /Exercício sae1/, /Exercício sae5/, /^O que você preenche é salvo sozinho/],
   exercicio: ['Segunda - Peito e tríceps', 'Exercício 1 de 5', { titulo: 'Exercício sae1' }, 'Guia', /^Descanso/, 'Carga de trabalho de hoje', /^Séries/,
-    'Lista do dia', /O que você digita também fica guardado no aparelho/],
+    'Lista do dia', /^O que você preenche é salvo sozinho/],
   dieta: [{ titulo: 'Dieta' }, 'Água de hoje', 'Orientações', 'Observações', 'Lista de compras', 'Total do dia', 'Almoço', 'Arroz fictício', 'Baixar PDF da dieta'],
 };
 
@@ -244,13 +244,13 @@ for (const largura of [LARGURA, 1280]) test(`"Ver como o aluno" a ${largura} px:
   await folha.getByRole('button', { name: /Peito e tríceps/ }).click();
   await expect(titulo('Segunda · Peito e tríceps')).toBeInViewport();
   // O último exercício da lista do dia, tocado lá embaixo.
-  await aoFim('Segunda · Peito e tríceps', /^Cada série marcada fica salva no aparelho/);
+  await aoFim('Segunda · Peito e tríceps', /^O que você preenche é salvo sozinho/);
   await folha.getByRole('link', { name: /Exercício sae5/ }).click();
   await expect(titulo('Exercício sae5')).toBeInViewport();
-  await aoFim('Exercício sae5', /O que você digita também fica guardado no aparelho/);
+  await aoFim('Exercício sae5', /^O que você preenche é salvo sozinho/);
   await folha.getByRole('button', { name: 'Anterior: Exercício sae4' }).click();
   await expect(titulo('Exercício sae4')).toBeInViewport();
-  await aoFim('Exercício sae4', /O que você digita também fica guardado no aparelho/);
+  await aoFim('Exercício sae4', /^O que você preenche é salvo sozinho/);
   await folha.getByRole('button', { name: 'Próximo: Exercício sae5' }).click();
   await expect(titulo('Exercício sae5')).toBeInViewport();
   expect(errosDaPagina).toEqual([]);
@@ -329,10 +329,10 @@ const COM_RETORNO: Record<'dia' | 'ultimo', Peca[]> = {
   // dentro dele e o "Concluir treino" embaixo; o segundo "Concluir treino" fica depois da lista (contado à parte).
   dia: [{ titulo: 'Segunda · Peito e tríceps' }, '5 exercícios programados', 'Duração', 'Volume', 'Hoje · 19/10/2026', '0 de 15 séries · 0 de 5 exercícios',
     'Começar treino', 'Concluir treino',
-    'Outras datas', /Exercício sae5/, /^Cada série marcada fica salva no aparelho/],
+    'Outras datas', /Exercício sae5/, /^O que você preenche é salvo sozinho/],
   // A faixa do resumo (Duração, Volume, Séries) fica no topo do exercício, antes do nome.
   ultimo: ['Exercício 5 de 5', 'Duração', { titulo: 'Exercício sae5' }, 'Guia', /^Descanso/, 'Nota', /0 de 15 séries feitas neste treino/, 'Concluir treino',
-    'Anterior', 'Lista do dia', /O que você digita também fica guardado no aparelho/],
+    'Anterior', 'Lista do dia', /^O que você preenche é salvo sozinho/],
 };
 
 /** "Como fazer", "Descanso" e "Nota" numa linha só, como no celular do aluno (o motivo da prévia não empurra a "Nota"). */

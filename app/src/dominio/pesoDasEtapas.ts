@@ -1,4 +1,6 @@
-import type { CargaDaEtapa, EtapaRegistrada } from '../api/tipos';
+import type { CargaDaEtapa, EtapaRegistrada, OrigemDaReferencia } from '../api/tipos';
+import { aplicarAcao, todasComSituacao, type GravacaoDeEtapas, type RegistroAtual } from './etapas';
+import type { EtapaDigitada } from './rascunhoDaSerie';
 import { lerCargaExtra, textoDaCarga, type CargaExtra, type UnidadeDeCarga } from './unidadeDeCarga';
 
 /**
@@ -96,4 +98,30 @@ export function dicaDaEtapa(e: { campoVazio: boolean; sugestaoKg: number | null;
   if (e.semCampoDePeso || !e.campoVazio) return null;
   if (e.sugestaoKg != null) return `Sugestão: ${textoDaCarga(e.sugestaoKg, e.unidade ?? 'kg')}`;
   return e.cargaPropria ? 'Sem sugestão: informe a carga de trabalho' : null;
+}
+
+/**
+ * "Digitou, salvou" (28/12) na série com etapas: o registro que as etapas digitadas e ainda sem o ✓ formam por cima do que já
+ * está gravado. Entra, em ordem, a etapa com repetições e peso (o digitado ou o que o aluno já deu a essa carga da série,
+ * nunca a sugestão), como se ele tocasse no ✓ dela; com todas em situação a série fica concluída. A etapa só com o peso ou com
+ * número inválido espera. `null` = nenhuma completa.
+ */
+export function gravacaoDasDigitadas({ registro, digitadas, previstas, semCarga, referencia }: {
+  registro: RegistroAtual | null | undefined;
+  digitadas: readonly EtapaDigitada[];
+  previstas: readonly EtapaDaCarga[];
+  semCarga: boolean;
+  referencia: { valor: number; origem: OrigemDaReferencia } | null;
+}): GravacaoDeEtapas | null {
+  let gravacao: GravacaoDeEtapas | null = null;
+  for (const p of previstas) {
+    const d = digitadas.find((x) => x.posicao === p.posicao);
+    const atual: RegistroAtual | null | undefined = gravacao ?? registro;
+    if (!d || d.invalido || d.desfeita || !((d.repeticoes ?? 0) > 0) || d.repeticoes! > 500 || atual?.etapas?.some((e) => e.posicao === p.posicao)) continue;
+    const carga = semCarga ? null : pesoDoCampo(d.carga, pesoJaDado(p.posicao, previstas, atual?.etapas));
+    if (!semCarga && (carga === null || carga > 2000)) continue;
+    const cargaExtra = semCarga ? null : d.carga === undefined ? extraJaDado(p.posicao, previstas, atual?.etapas) : (d.cargaExtra ?? null);
+    gravacao = aplicarAcao(atual, { tipo: 'FEITA', posicao: p.posicao, repeticoes: d.repeticoes, carga, cargaExtra }, previstas.length, referencia);
+  }
+  return gravacao && todasComSituacao(gravacao.etapas, previstas.length) ? aplicarAcao(gravacao, { tipo: 'CONCLUIR' }, previstas.length, referencia) : gravacao;
 }

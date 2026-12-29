@@ -48,7 +48,7 @@ function Barra({ contexto, andamento }: { contexto: ValorDoTreinoEmAndamento; an
   const atual = exercicioDaBarra(exercicios, contexto.exercicioAtual(andamento.sessao.uid, andamento.data), dia);
   const doDia = atual ? dia.diaDe(atual) : null;
   // A mesma conta da tela do exercício: aquecimento e feeder não entram no "x de y séries".
-  const contagem = doDia ? contagemDoExercicio(doDia, dia.estaFeita, dia.config.metodologia) : null;
+  const contagem = doDia ? contagemDoExercicio(doDia, (uid) => dia.estaFeita(uid) || dia.estaPreenchida(uid), dia.config.metodologia) : null;
   const detalhe = !doDia ? andamento.sessao.nome : contagem?.total ? `${doDia.nome} · ${contagem.feitas} de ${contagem.total} ${contagem.total === 1 ? 'série' : 'séries'}` : doDia.nome;
   const router = useRouter();
   // Treino de ontem esquecido aberto: a acao direta leva a tela de salvar daquele dia.

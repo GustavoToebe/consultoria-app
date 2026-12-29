@@ -1,5 +1,5 @@
 import { BookOpen, Play, StickyNotePlus, Trophy } from 'lucide-react-native';
-import { Fragment, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
 import type { AnteriorDoExercicio, Configuracao, DemonstracaoDoAluno, EtapaRegistrada, ExercicioPlano, OrigemDaReferencia, Serie, UltimaCarga } from '../api/tipos';
@@ -83,11 +83,15 @@ interface Props {
   aoMudarCargaDoDia: (carga: number | null) => void;
   aoRegistrar: (serieUid: string, dados: DadosSerie) => void;
   /**
-   * O digitado antes do ✓, guardado no aparelho a cada mudança (`useSessaoDoDia.rascunhoDe`/`salvarRascunho`). Sem eles
+   * O digitado antes de a série ser salva, guardado no aparelho a cada mudança (`useSessaoDoDia.rascunhoDe`/`salvarRascunho`). Sem eles
    * (prévia do treinador, testes) fica só na memória da tela.
    */
   rascunhoDe?: (serieUid: string) => ValoresDoRascunho | null;
   salvarRascunho?: (serieUid: string, mudanca: MudancaDoRascunho | null) => void;
+  /** Há internet? Liga a linha da situação de cada série ("Salva, aguardando internet"); ausente (prévia, testes) = sem ela. */
+  online?: boolean;
+  /** A série aberta da sanfona mudou (nulo = nenhuma): as outras já preenchidas são salvas. */
+  aoAbrirSerie?: (serieUid: string | null) => void;
   /** Botão "Descanso 1:30" da linha de ações (`DescansoManual`); some na prévia. */
   acaoDescanso?: ReactNode;
   /**
@@ -159,7 +163,7 @@ export function ExercicioAluno(props: Props) {
     salvarRascunho: (uid: string, m: MudancaDoRascunho | null) => setNaMemoria((antes) => aplicarRascunho(antes, uid, m, '')),
   };
   const p: Props = props.previa
-    ? { ...props, ...memoria, registroDe: SEM_EFEITO, aoMudarCargaDoDia: props.aoMudarCargaDoDia ?? SEM_EFEITO, aoRegistrar: SEM_EFEITO, aoIniciarPausa: undefined, aoCancelarPausa: undefined, demonstracao: null, nota: undefined }
+    ? { ...props, ...memoria, registroDe: SEM_EFEITO, aoMudarCargaDoDia: props.aoMudarCargaDoDia ?? SEM_EFEITO, aoRegistrar: SEM_EFEITO, aoIniciarPausa: undefined, aoCancelarPausa: undefined, demonstracao: null, nota: undefined, online: undefined, aoAbrirSerie: undefined }
     : props.rascunhoDe && props.salvarRascunho ? props : { ...props, ...memoria };
   return (
     <ProvedorDaPrevia value={!!props.previa}>
@@ -243,6 +247,10 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   const focada = focoUid ? e.series.findIndex((s) => s.uid === focoUid && !feita(s.uid) && !soLeitura(s)) : -1;
   const editada = editandoUid ? e.series.findIndex((s) => s.uid === editandoUid && feita(s.uid)) : -1;
   const aberta = editada >= 0 ? editada : focada >= 0 ? focada : ativa;
+  const uidAberta = e.series[aberta]?.uid ?? null;
+  const { aoAbrirSerie } = p;
+  const avisarAbertura = useEffectEvent(() => aoAbrirSerie?.(uidAberta));
+  useEffect(() => { avisarAbertura(); }, [uidAberta]);
   const abrirSerie = (uid: string) => { setEditandoUid(null); setFocoUid(uid); };
   const passo = passoDaCarga(e, p.config.arredondamentoKg);
   const semCarga = e.unidade === 'nenhuma';
@@ -404,6 +412,9 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
         etapasAnteriores={(i > 0 ? p.registroDe(e.series[i - 1]!.uid)?.etapas : null) ?? anteriorDaSerie(ultima, e, i)?.etapas}
         ativa={i === aberta}
         aoAbrir={() => abrirSerie(c.serie.uid)}
+        rascunho={p.rascunhoDe?.(c.serie.uid) ?? null}
+        salvarRascunho={(m) => p.salvarRascunho?.(c.serie.uid, m)}
+        online={p.online}
         aoRegistrar={(d) => p.aoRegistrar(c.serie.uid, d)}
         aoIniciarPausa={p.aoIniciarPausa}
         aoCancelarPausa={p.aoCancelarPausa}
@@ -425,6 +436,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
         registro={p.registroDe(c.serie.uid)}
         rascunho={p.rascunhoDe?.(c.serie.uid) ?? null}
         salvarRascunho={(m) => p.salvarRascunho?.(c.serie.uid, m)}
+        online={p.online}
         repetir={i > 0 && !guia(c.serie) ? repeticaoDaAnterior(e.series[i - 1], c.serie, p.registroDe(e.series[i - 1]!.uid), semCarga || cargaIlegivel(c.serie), unidade, emPlacas) : null}
         ultimaDoExercicio={faltaUma && !guia(c.serie)}
         recordes={p.recordes?.[c.serie.uid] ?? null}

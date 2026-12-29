@@ -179,15 +179,33 @@ public class PastaService {
      * Nova pasta com cópia dos treinos, dietas e mobilidades da origem, a partir do rascunho de cada um (inclusive o que foi
      * editado e não publicado); plano com título próprio mantém o título. Com
      * {@code finalizarOrigem}, conclui a origem depois da cópia, na mesma transação (falhou a cópia, nada é finalizado),
-     * sem peso, e grava também {@code PASTA_FINALIZADA}; origem já concluída fica como está, sem erro.
+     * sem peso, e grava também {@code PASTA_FINALIZADA}; origem já concluída fica como está, sem erro (com {@code iniciar},
+     * 409 {@code PASTA_JA_FINALIZADA}; e os agendamentos dos planos da origem finalizada são cancelados).
+     * Com {@code iniciar}, publica a pasta nova pelo {@link #publicarTudo}, na mesma transação (qualquer recusa desfaz a
+     * cópia e a finalização); início depois de hoje (Brasília) vira o {@code liberarEm}. Pasta sem plano a publicar =
+     * 409 {@code PASTA_SEM_PLANOS}; sem o {@code *_PUBLICAR} de algum tipo presente = 403, antes de qualquer efeito.
      */
     @Transactional
     @br.com.treinos.api.auditoria.Auditar(acao="PASTA_REPLICADA",entidade="PASTA",resumo="Replicou uma pasta de plano.")
-    public PastaResumo replicar(UUID id, ReplicarPastaRequest r) {
+    public PastaResumo replicar(UUID id, ReplicarPastaRequest r, UUID usuarioId) {
         exigirPeriodo(r.inicio(), r.fim());
-        PastaPlano origem = buscar(id);
+        boolean iniciar = Boolean.TRUE.equals(r.iniciar());
+        // Ao iniciar, a origem é lida já travada: o reenvio espera a primeira chamada gravar e a vê concluída.
+        PastaPlano origem = iniciar
+                ? pastas.travarParaAtualizacao(id).orElseThrow(() -> new NaoEncontradoException("Pasta não encontrada."))
+                : buscar(id);
         exigirAlunoParaGravar(origem.getAlunoId());
         exigirPermissoesDosPlanos(id);
+        if (iniciar) {
+            if (Boolean.TRUE.equals(r.finalizarOrigem()) && origem.getConcluidaEm() != null) {
+                throw new ConflictException("Esta pasta já foi finalizada.", "PASTA_JA_FINALIZADA");
+            }
+            List<Alvo> daOrigem = planosDaPasta(id);
+            if (daOrigem.isEmpty()) {
+                throw new ConflictException("Esta pasta não tem plano para publicar. Copie só como rascunho.", "PASTA_SEM_PLANOS");
+            }
+            exigirPermissaoDosAlvos(daOrigem, "PUBLICAR");
+        }
         PastaPlano nova = pastas.saveAndFlush(new PastaPlano(origem.getAlunoId(), r.titulo().trim(), r.inicio(), r.fim()));
         // A pasta copiada leva os itens de atualização da origem (D13).
         atualizacoes.copiarItens(id, nova);
@@ -211,8 +229,21 @@ public class PastaService {
         if (Boolean.TRUE.equals(r.finalizarOrigem()) && origem.getConcluidaEm() == null) {
             concluir(origem);
             auditoria.registrarEvento("PASTA_FINALIZADA", "PASTA", origem.getId(), "Finalizou uma pasta de plano.");
+            if (iniciar) cancelarAgendamentos(id);
         }
-        return resumo(nova, null);
+        if (!iniciar) return resumo(nova, null);
+        // As versões são as das cópias de agora: a mesma transação as criou.
+        Map<UUID, Long> versoes = planosDaPasta(nova.getId()).stream()
+                .collect(java.util.stream.Collectors.toMap(a -> a.plano().getId(), a -> a.plano().getVersao()));
+        LocalDate liberarEm = r.inicio() != null && r.inicio().isAfter(FaixaDeData.hoje()) ? r.inicio() : null;
+        publicarTudo(nova.getId(), Boolean.TRUE.equals(r.confirmarAvisos()), versoes, usuarioId, liberarEm, r.avisarAluno());
+        return resumo(nova);
+    }
+
+    /** A origem substituída não pode ser liberada depois pela rotina e desligar os planos da pasta nova. */
+    private void cancelarAgendamentos(UUID pastaId) {
+        java.util.stream.Stream.of(treinos.findByPastaId(pastaId), dietas.findByPastaId(pastaId), mobilidades.findByPastaId(pastaId))
+                .flatMap(List::stream).filter(PlanoBase::isAgendado).forEach(p -> p.alterarLiberarEm(null));
     }
 
     /** Dá a pasta como concluída agora (o "Finalizar" e o replicar com {@code finalizarOrigem}). */

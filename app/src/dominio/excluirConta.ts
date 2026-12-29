@@ -1,6 +1,6 @@
 import type { CredencialDaExclusao } from '../api/tipos';
 import { codigoCompleto, normalizarCodigoOtp, TAMANHO_DO_CODIGO } from './otpAluno';
-import { CARDIO_EM_ANDAMENTO, descreverNaoEnviados, type OutrosNaoEnviados } from './treinosNaoEnviados';
+import { CARDIO_EM_ANDAMENTO, descreverNaoEnviados, textoDosDigitados, type OutrosNaoEnviados } from './treinosNaoEnviados';
 
 /**
  * "Excluir minha conta" do aluno (App Store 5.1.1(v), LGPD). A API confere de novo a palavra e a senha
@@ -54,5 +54,6 @@ export function avisoDeNaoEnviados(treinos: number, diasDeMobilidade = 0, diasDe
   const d = descreverNaoEnviados(treinos, diasDeMobilidade, diasDeAgua, outros);
   const envio = d ? `Você tem ${d.texto} ainda não ${d.enviado} neste aparelho; ${d.ele} também ${d.sera}.` : null;
   const cardio = outros.cardioEmAndamento ? `Você tem ${CARDIO_EM_ANDAMENTO}, neste aparelho; ele também será apagado.` : null;
-  return [envio, cardio].filter(Boolean).join(' ') || null;
+  const digitado = outros.digitados ? `Você tem ${textoDosDigitados(outros.digitados)} neste aparelho, que também será apagado.` : null;
+  return [envio, digitado, cardio].filter(Boolean).join(' ') || null;
 }
