@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
-  AVISO_DA_ESTIMATIVA, configDoCiclo, diferencaEmDias, ehCicloNatural, faseNaData, hojeDoCiclo, podeTerminarHoje, registroEmAndamento,
+  AVISO_DA_ESTIMATIVA, configDoCiclo, diferencaEmDias, ehCicloNatural, faseNaData, podeTerminarHoje, registroEmAndamento,
   ROTULO_DA_COLICA, ROTULO_DO_FLUXO, ROTULO_DO_SINTOMA, SINTOMAS, textoDaPrevisao, textoDeHoje, type FaseDoCiclo,
 } from '../../dominio/cicloMenstrual';
 import { ehCicloDesligado } from '../../dominio/cicloDesligado';
@@ -34,6 +34,7 @@ import type { CicloDaAluna as CicloDaAlunaApi, DiaDeCicloApi, RegistroDeCicloApi
 import { FolhaDeConfiguracoes } from '../../aluno/ciclo/FolhaDeConfiguracoes';
 import { FolhaDeLigar, textoDoNivelAtual } from '../../aluno/ciclo/FolhaDeLigar';
 import { useCicloDaAluna } from '../../aluno/useCicloDaAluna';
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 
 /** O 503 do módulo desligado não vira aviso: o cliente já desligou a chave e a tela volta para a Conta. */
 function avisarErro(avisar: (texto: string, tipo: 'sucesso' | 'perigo') => void, e: unknown) {
@@ -54,8 +55,8 @@ export default function CicloDaAluna() {
 }
 
 function CicloLigado({ ciclo }: { ciclo: ReturnType<typeof useCicloDaAluna> }) {
+  const hoje = useHojeEmBrasilia();
   const { avisar } = useAviso();
-  const hoje = hojeDoCiclo();
   const [mes, setMes] = useState(`${hoje.slice(0, 8)}01`);
   const dados = ciclo.dados;
   // Outro sexo no cadastro, com o perfil deste aparelho ainda velho: volta para a Conta, sem mensagem.

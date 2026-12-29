@@ -3,10 +3,8 @@ import { Check, Play, Plus } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
 import { cardiosPorFazer } from '../../dominio/cardioDoAluno';
 import { semanaDoCardio } from '../../dominio/evolucaoDoCardio';
-import { hojeIso } from '../../dominio/formatos';
 import { useAluno } from '../../offline/AlunoProvider';
 import { espaco, fontes, LARGURA_EDITOR } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
@@ -19,6 +17,7 @@ import { useFaixaDaTela } from '../../ui/Tela';
 import { sessaoDeHoje } from '../mobilidade/useTreinoDeHoje';
 import { ehExercicioDeCardio } from '../serieDoAluno';
 import { TelaDoAluno } from '../TelaDoAluno';
+import { useHojeEmBrasilia, useHojeIso } from '../useDiaDeHoje';
 import { alvoNovo, CAMINHO_REGISTRAR, rotuloDoTipo } from './alvoDoCardio';
 import { CartaoEvolucaoDoCardio } from './CartaoEvolucaoDoCardio';
 import { ALTURA_DO_BOTAO } from './EtapaDaJanela';
@@ -37,14 +36,14 @@ export function TelaDoCardio() {
 }
 
 function Conteudo() {
+  const hoje = useHojeEmBrasilia();
+  const diaDoTreino = useHojeIso();
   const { pacote, cardios, registroDe, carregando, online } = useAluno();
   const duasColunas = useFaixaDaTela() !== 'compacta';
   const [evolucao, setEvolucao] = useState(false);
   const acoes = useAcoesDoCardio();
   const { andamento } = acoes;
-  const hoje = hojeEmBrasilia();
   // O dia do treino é o do aparelho, como no cartão "Hoje" e na tela do dia.
-  const diaDoTreino = hojeIso();
   const treino = pacote?.pacote.treino ?? null;
   const pedidos = treino ? cardiosPorFazer(sessaoDeHoje(treino, diaDoTreino), {
     feita: (uid) => !!registroDe(treino.versaoId, uid, diaDoTreino)?.concluida || (andamento?.serieUid === uid && andamento.data === diaDoTreino),

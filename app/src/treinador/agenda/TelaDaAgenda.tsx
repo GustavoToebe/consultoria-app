@@ -3,6 +3,7 @@ import { CalendarDays, ChevronRight, CircleAlert, Keyboard } from 'lucide-react-
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import {
   type AcaoDoAtalho, acaoDoAtalho, agruparPorDia, alternarAgendaOculta, ATALHOS_DA_AGENDA, deslocarCalendario, diasDoPeriodo, horariosOcupados, itemDeCompromisso, type ItemDoCalendario,
   lerEnderecoDoCalendario, minutoDoDiaEmBrasilia, modoDaVisao, periodoDaPesquisa, periodoDoCalendario, type RetanguloNaJanela, type VisaoDoCalendario, visaoPadrao,
@@ -11,7 +12,7 @@ import type { FaixaDaGrade } from '../../dominio/agendaArraste';
 import { dicaDaGradeVazia, proximoHorarioLivre, type RascunhoDaCriacao, type TipoDaCriacao } from '../../dominio/agendaCriacao';
 import { chaveDoMembro, coresDaEquipe, extrasPermitidas } from '../../dominio/agendaExtras';
 import { horarioDaFaixa } from '../../dominio/agendaLinhas';
-import { DURACAO_PADRAO, hojeEmBrasilia, minutosDaHora, OPCOES_SITUACAO } from '../../dominio/agendaPresencial';
+import { DURACAO_PADRAO, minutosDaHora, OPCOES_SITUACAO } from '../../dominio/agendaPresencial';
 import { caminhoListaAtualizacoes } from '../../dominio/atualizacao';
 import {
   AGENDA_SEM_FILTRO, chipsDaAgenda, comInicioDoTrabalho, enderecoDaAgenda, type ChaveDoFiltroDaAgenda, type ExibicaoDaAgenda, lerFiltrosDaAgenda, type PainelDaAgenda,
@@ -130,6 +131,7 @@ function algoPorCima(menuAberto: boolean): boolean {
  * os dados ficam montados. No PC, as colunas têm a altura da janela nas quatro visões e só o conteúdo delas rola.
  */
 export function TelaDaAgenda() {
+  const hoje = useHojeEmBrasilia();
   // Os parâmetros são os da rota de dentro (o layout não os recebe em `useLocalSearchParams`).
   const p = useGlobalSearchParams<Parametros>();
   const { pode, usuario, offline, pagamentosHabilitados, soAlunosProprios } = useSessao();
@@ -146,7 +148,6 @@ export function TelaDaAgenda() {
   // Agenda da equipe: quem consulta a equipe (`EQUIPE_LER`) e não está preso aos próprios alunos.
   const verEquipe = permissoes.agenda && permissoes.equipe && pode('EQUIPE_LER') && !soAlunosProprios;
 
-  const hoje = hojeEmBrasilia();
   // Celular × PC é pela janela (abaixo de 768 px há a barra de baixo, como no resto do app); o painel lateral é pelo conteúdo
   // medido, que desconta o menu lateral.
   const { width: larguraDaJanela, height: alturaDaJanela } = useWindowDimensions();

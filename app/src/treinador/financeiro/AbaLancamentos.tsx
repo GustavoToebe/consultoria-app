@@ -3,6 +3,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import type { LancamentoResponse, Painel, TipoDeLancamento } from '../../api/financeiroTipos';
 import { alterarLancamento, categoriasDeLancamentos, criarLancamento, excluirLancamento, listarLancamentos } from '../../api/rotas';
 import { hojeEmBrasilia, LIMITES, validarLancamento } from '../../dominio/financeiro';
@@ -98,6 +99,7 @@ export function AbaLancamentos({ podeAlterar, resultado }: {
   /** O `/financeiro/painel` do mês corrente, buscado uma vez pela tela do Financeiro (a mesma resposta serve à folha de exportar). */
   resultado: { dados?: Painel; erro?: unknown; recarregar: () => void };
 }) {
+  const hoje = useHojeEmBrasilia();
   const [pagina, setPagina] = useState(0);
   const [aberto, setAberto] = useState<LancamentoResponse | 'novo' | null>(null);
   const filtros = lerLancamentosDoEndereco(useLocalSearchParams<{ de?: string; ate?: string; tipo?: string; categoria?: string }>());
@@ -116,7 +118,6 @@ export function AbaLancamentos({ podeAlterar, resultado }: {
     router.setParams(paraSetParams(CHAVES_DE_LANCAMENTOS, lancamentosParaEndereco(novos)));
   };
   const filtrado = temFiltroDeLancamentos(filtros) || !!busca;
-  const hoje = hojeEmBrasilia();
   const escolha = escolhaDosLancamentos(filtros);
   const verTodosOsMeses = { rotulo: 'Ver todos os meses', aoTocar: () => aplicar(comOPeriodoDosLancamentos(filtros, null)) };
   const dados = lista.dados;

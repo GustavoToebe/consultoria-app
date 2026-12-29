@@ -4,7 +4,6 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { pastasDoAluno } from '../api/rotas';
 import type { PastaDoAluno } from '../api/tipos';
-import { hojeIso } from '../dominio/formatos';
 import { periodoCurto } from '../dominio/periodoCurto';
 import { planoApagado } from '../dominio/planoConcluido';
 import { useAluno } from '../offline/AlunoProvider';
@@ -18,13 +17,14 @@ import { Selo } from '../ui/Selo';
 import { coresDaSelecao } from '../ui/selecao';
 import { Texto } from '../ui/Texto';
 import { useCarregar } from '../ui/useCarregar';
+import { useHojeIso } from './useDiaDeHoje';
 
 const SOBRE_A_TROCA: readonly ItemComIcone[] = [
   { icone: Layers, texto: 'A troca vale para o treino, a dieta e a mobilidade.' },
   { icone: Archive, texto: 'Planos antigos abrem só para consulta.' },
 ];
 
-const periodoDa = (p: { inicio: string | null; fim: string | null }) => periodoCurto(p, hojeIso());
+const periodoDa = (p: { inicio: string | null; fim: string | null }, hoje: string) => periodoCurto(p, hoje);
 
 function SeloStatus({ pasta }: { pasta: PastaDoAluno }) {
   return pasta.concluidaEm ? <Selo texto="Concluído" tipo="neutro" /> : <Selo texto="Ativo" tipo="sucesso" />;
@@ -36,6 +36,7 @@ function SeloStatus({ pasta }: { pasta: PastaDoAluno }) {
  * trocar: a escolha vale para o treino e para a dieta. Sem conexão a lista não carrega e fica só o rótulo.
  */
 export function SeletorPlano({ rotulo, soComVarios }: { rotulo: string | null; /** Início: sem outro plano para trocar, não mostra nada. */ soComVarios?: boolean }) {
+  const hoje = useHojeIso();
   const { cores } = useTema();
   const { avisar } = useAviso();
   const { pacote, escolhida, escolherPasta } = useAluno();
@@ -46,7 +47,7 @@ export function SeletorPlano({ rotulo, soComVarios }: { rotulo: string | null; /
   const pastas = lista.dados ?? [];
   const emUso = escolhida?.pasta ?? pastas.find((p) => p.atual) ?? null;
   const podeTrocar = pastas.length > 1;
-  const texto = emUso ? [emUso.titulo, periodoDa(emUso)].filter(Boolean).join(' · ') : rotulo;
+  const texto = emUso ? [emUso.titulo, periodoDa(emUso, hoje)].filter(Boolean).join(' · ') : rotulo;
   if (!texto || (soComVarios && !podeTrocar)) return null;
 
   const escolher = (p: PastaDoAluno) => {
@@ -113,7 +114,7 @@ export function SeletorPlano({ rotulo, soComVarios }: { rotulo: string | null; /
                 ]}>
                 <View style={estilos.textos}>
                   <Texto numerico cor={planoApagado(p) ? 'suave' : undefined} style={[estilos.titulo, planoApagado(p) ? estilos.tituloConcluido : null]}>{p.titulo}</Texto>
-                  {periodoDa(p) ? <Texto numerico variante="suave">{periodoDa(p)}</Texto> : null}
+                  {periodoDa(p, hoje) ? <Texto numerico variante="suave">{periodoDa(p, hoje)}</Texto> : null}
                   <Texto variante="pequeno">
                     {[p.temTreino ? 'Treino' : null, p.temDieta ? 'Dieta' : null, p.temMobilidade ? 'Mobilidade' : null].filter(Boolean).join(' · ')}
                   </Texto>

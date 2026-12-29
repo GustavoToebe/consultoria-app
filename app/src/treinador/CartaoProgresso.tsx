@@ -3,9 +3,9 @@ import { useState } from 'react';
 import { type LayoutChangeEvent, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { useNotasDoProgresso } from '../aluno/notasNoProgresso';
+import { useHojeEmBrasilia } from '../aluno/useDiaDeHoje';
 import { ErroApi } from '../api/cliente';
 import { historicoAluno } from '../api/rotas';
-import { hojeEmBrasilia } from '../dominio/financeiro';
 import { somarDias } from '../dominio/formatos';
 import { PERIODO_DO_PROGRESSO, rotuloDosExerciciosDoProgresso } from '../dominio/historicoDoAluno';
 import { chipsDoGrupo } from '../dominio/filtrosDosCartoes';
@@ -48,12 +48,12 @@ const TODOS = 'todos';
  * completo do aluno, de todas as pastas. Com o cartão largo (a partir de 760 px, medido nele e não na janela) os blocos ficam em duas colunas.
  */
 export function CartaoProgresso() {
+  const hoje = useHojeEmBrasilia();
   const { avisar } = useAviso();
   const { preferencias, escolherPreferencia } = useTema();
   const [larguraDoCartao, setLarguraDoCartao] = useState(0);
   const duasColunas = larguraDoCartao >= LARGURA_DUAS_COLUNAS;
   const aoMedir = (e: LayoutChangeEvent) => setLarguraDoCartao(e.nativeEvent.layout.width);
-  const hoje = hojeEmBrasilia();
   const de = somarDias(hoje, -DIAS_DA_LISTA);
   const { dados: dias, erro, recarregar } = useCarregar(`exec-progresso:eu:${de}:${hoje}`, () => historicoAluno(de, hoje));
   const notasDo = useNotasDoProgresso();

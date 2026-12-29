@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { BackHandler, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 
-import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { creditosParaTela, FORCAS_DO_OVER, NOME_DO_AGENTE, rotuloDaForca, TEXTO_MAXIMO_DO_PEDIDO, type MensagemNaTela } from '../../dominio/agente';
 import { saudeDoAlunoNoAgente } from '../../api/rotas';
 import type { CitacaoDoAgente } from '../../api/tipos';
@@ -126,9 +126,10 @@ function Corpo() {
 
 /** O anel do que resta, sempre à vista e sem número (o nome do botão diz): o mouse diz o que é, e o clique abre de quanto e quando renova. */
 function Creditos() {
+  const hoje = useHojeEmBrasilia();
   const { cores } = useTema();
   const { saldo, erroDoSaldo, relerSaldo } = useAgente()!;
-  const t = saldo ? creditosParaTela(saldo, hojeEmBrasilia()) : null;
+  const t = saldo ? creditosParaTela(saldo, hoje) : null;
   const texto = t ? `${t.resumo}. ${t.detalhe}` : erroDoSaldo ? `Não deu para ver os créditos. ${textoDoErro(erroDoSaldo)}` : 'Conferindo os créditos…';
   const zerado = t?.fracao === 0;
   const caixa = useRef<View>(null);

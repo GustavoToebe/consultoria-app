@@ -2,6 +2,7 @@ import { Check, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import type { CobrancaResponse, FormaDePagamento } from '../../api/financeiroTipos';
 import { listarCobrancasDoAluno, registrarPagamentosEmLote } from '../../api/rotas';
 import {
@@ -41,6 +42,7 @@ export function FolhaDoLote({ itens, aoTirar, aoRegistrar, aoTrocar, aoFechar }:
   aoTrocar: (novos: CobrancaResponse[]) => void;
   aoFechar: () => void;
 }) {
+  const hoje = useHojeEmBrasilia();
   const [data, setData] = useState(dataParaTela(hojeEmBrasilia()));
   const [forma, setForma] = useState<FormaDePagamento | null>('PIX_DIRETO');
   const [observacao, setObservacao] = useState('');
@@ -53,7 +55,6 @@ export function FolhaDoLote({ itens, aoTirar, aoRegistrar, aoTrocar, aoFechar }:
   const [saidas, setSaidas] = useState<string | null>(null);
   const [relendo, setRelendo] = useState(false);
 
-  const hoje = hojeEmBrasilia();
   const iso = dataDaTela(data);
   const erroDaBaixa = validarBaixa({ data: iso ?? null, forma }, hoje);
   const problema = problemaDoLote(itens.length);

@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../aluno/useDiaDeHoje';
 import { aguaDoAlunoParaTreinador, listarPlanos, metaDeAguaDoAluno, versaoPlano } from '../api/rotas';
 import type { ConteudoDieta, MetaDeAguaDoTreinador } from '../api/tipos';
 import { DIAS_DA_AGUA, litrosParaTela, resumoDaAgua, ultimosDiasDeAgua } from '../dominio/aguaDoDia';
-import { hojeDoCiclo } from '../dominio/cicloMenstrual';
 import { somarDias } from '../dominio/formatos';
 import { barrasDaAgua } from '../dominio/graficoDaAgua';
 import { metaQueVale } from '../dominio/preferenciaDeAgua';
@@ -34,8 +34,7 @@ import { FolhaMetaDeAgua } from './FolhaMetaDeAgua';
  * embaixo diz de onde ela vem e, com `DIETA_ALTERAR`, "Definir meta"/"Alterar meta" abre a `FolhaMetaDeAgua`.
  */
 /** A chave e a busca do cartão (as mesmas do pré-carregamento da ficha, `preCarregarDaFicha`). */
-export function consultaDaAgua(alunoId: string, comDieta: boolean) {
-  const hoje = hojeDoCiclo();
+export function consultaDaAgua(alunoId: string, comDieta: boolean, hoje: string) {
   return {
     hoje,
     chave: `agua:${alunoId}:${hoje}:${comDieta}`,
@@ -57,7 +56,7 @@ export function CartaoAgua({ alunoId, comDieta, esticar = true }: {
 }) {
   const { identificacao } = useTema();
   const { pode } = useSessao();
-  const consulta = consultaDaAgua(alunoId, comDieta);
+  const consulta = consultaDaAgua(alunoId, comDieta, useHojeEmBrasilia());
   const hoje = consulta.hoje;
   const { dados, erro, recarregar, definir } = useCarregarDaFicha(consulta.chave, consulta.buscar);
   const [definindo, setDefinindo] = useState(false);

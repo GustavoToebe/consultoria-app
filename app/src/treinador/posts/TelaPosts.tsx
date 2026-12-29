@@ -3,11 +3,11 @@ import { Ellipsis, FilePlus2, Plus, Sparkles, Trash2 } from 'lucide-react-native
 import { useCallback, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { baixarImagemDoPost, excluirPost, listarMateriais, temasDeHoje, type DocumentoDoPost, type ResumoDoPost } from '../../api/posts';
 import { assistenteVisivel, NOME_DO_AGENTE, quandoDaConversa } from '../../dominio/agente';
 import { alturaDaCapa, capasPorLinha, sugestoesNaTela, VAO_DAS_CAPAS } from '../../dominio/arranjoDosPosts';
 import { ALTURAS, LARGURA_DA_ARTE } from '../../dominio/arte';
-import { hojeEmBrasilia } from '../../dominio/financeiro';
 import { contagemDePaginas, NOMES_DO_FORMATO, novoPost, type MarcaDoPost } from '../../dominio/post';
 import { sugestoesDoDia, type SugestaoDePost } from '../../dominio/sugestoesDePost';
 import { cabecalhoDosTemas } from '../../dominio/temasDeHoje';
@@ -51,6 +51,7 @@ const temasOuOsJaLidos = () => temasDeHoje().then((r) => (temasLidos = r), () =>
 
 /** Posts da consultoria. Em Materiais (`?aba=materiais`), o que a equipe publicou pronto. Em Criar, os últimos temas buscados (sem nenhum, as sugestões fixas) e os rascunhos guardados no servidor. Abrir um post novo não grava nada. */
 export function TelaPosts() {
+  const hoje = useHojeEmBrasilia();
   const marca = useMarcaDoPost();
   const { agenteHabilitado, pode, suporte } = useSessao();
   const { avisar } = useAviso();
@@ -60,7 +61,6 @@ export function TelaPosts() {
   const materiais = useCarregar(materiaisAbertos ? 'materiais' : null, listarMateriais);
   const lista = useCarregar('posts', listarDepoisDoDescarte);
   const { recarregar } = lista;
-  const hoje = hojeEmBrasilia();
   const temas = useCarregar(`temas-${hoje}`, temasOuOsJaLidos);
   const { recarregar: recarregarTemas } = temas;
   // Ao voltar também os temas: os do dia podem ter chegado.

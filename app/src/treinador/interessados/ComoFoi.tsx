@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Platform, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import type { ResponsavelEquipe } from '../../api/equipeTipos';
 import type { CanalDoContato, InscricaoDetalhe, ResultadoDoContato } from '../../api/inscricoesTipos';
 import { alterarRetorno, concluirRetorno, etapaDaInscricao, marcarRetorno, registrarContato } from '../../api/rotas';
-import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
 import { ofertasDaResposta, retornoDoContato } from '../../dominio/atendimentoDoDia';
 import { dataParaTela } from '../../dominio/formatos';
 import { ATALHOS_DO_PROXIMO, linkDoWhatsApp, OPCOES_DO_CANAL, primeiroNome, proximoRetorno } from '../../dominio/inscricoes';
@@ -46,11 +46,11 @@ export function ComoFoi({ pedido, dados, responsaveis, executar, ocupado, aoAbri
   aoAbrirWhatsApp: () => void;
   aoFechar: () => void;
 }) {
+  const hoje = useHojeEmBrasilia();
   const [passo, setPasso] = useState<Passo>(pedido.tipo);
   const [canal, setCanal] = useState<CanalDoContato>(pedido.tipo === 'registrar_contato' ? 'LIGACAO' : 'WHATSAPP');
   const [enviado, setEnviado] = useState<string | null>(null);
   const [outraData, setOutraData] = useState(false);
-  const hoje = hojeEmBrasilia();
   const nome = primeiroNome(dados.nome);
   const vencido = retornoDoContato(dados.retornos, hoje);
   const ofertas = ofertasDaResposta(dados, hoje);

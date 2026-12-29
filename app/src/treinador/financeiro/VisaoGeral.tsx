@@ -3,9 +3,10 @@ import { CalendarClock, CalendarRange, CalendarX, Filter, HandCoins, Percent, Re
 import { Children, isValidElement, useCallback, useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { painelFinanceiro, visaoGeralDoFinanceiro } from '../../api/rotas';
 import {
-  ATALHOS_DE_PERIODO, cartoesDoPainel, DEFINICOES_DO_PAINEL, definicaoDoPainel, hojeEmBrasilia, TERMO_DO_CARTAO, type TermoDoPainel, inadimplenciaParaTela, LIMITES_DOS_DADOS,
+  ATALHOS_DE_PERIODO, cartoesDoPainel, DEFINICOES_DO_PAINEL, definicaoDoPainel, TERMO_DO_CARTAO, type TermoDoPainel, inadimplenciaParaTela, LIMITES_DOS_DADOS,
   liquidoParaTela, NOTA_VENCEU_NO_PERIODO, periodoDoPainel, rotuloDaForma, serieDoGrafico, valorEQuantidadeParaTela, venceuNoPeriodoParaTela,
   type AtalhoDePeriodo, type CartaoDoPainel, NOTA_CONSIDERA_GERADAS,
 } from '../../dominio/financeiro';
@@ -50,8 +51,9 @@ export function VisaoGeral({ escopo, aoMudarEscopo }: {
   escopo: Responsabilidade;
   aoMudarEscopo: (v: Responsabilidade) => void;
 }) {
+  const hoje = useHojeEmBrasilia();
   const [atalho, setAtalho] = useState<AtalhoDePeriodo>('6m');
-  const periodo = useMemo(() => periodoDoPainel(atalho, hojeEmBrasilia()), [atalho]);
+  const periodo = useMemo(() => periodoDoPainel(atalho, hoje), [atalho, hoje]);
   const meus = escopo === 'meus';
   const painel = useCarregar(`painel|${periodo.de}|${periodo.ate}|${meus}`, () => painelFinanceiro({ ...periodo, meus }));
   // A rota segue o escopo (não filtra por período). Falhar aqui não derruba a tela; o cartão só fica de fora.

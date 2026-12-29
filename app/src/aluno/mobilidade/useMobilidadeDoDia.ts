@@ -1,10 +1,10 @@
 import type { ConteudoMobilidadeApi, VersaoDetalhe } from '../../api/tipos';
-import { hojeIso } from '../../dominio/formatos';
 import { datasDaMobilidade, feitosDoDia } from '../../dominio/mobilidadeFeita';
 import { travadoPelaConclusao } from '../../dominio/planoConcluido';
 import { useAluno } from '../../offline/AlunoProvider';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useAviso } from '../../ui/Aviso';
+import { useHojeIso } from '../useDiaDeHoje';
 
 export type VersaoDaMobilidade = VersaoDetalhe<ConteudoMobilidadeApi>;
 
@@ -14,10 +14,10 @@ export type VersaoDaMobilidade = VersaoDetalhe<ConteudoMobilidadeApi>;
  * que já foi trocada, é consulta), com o recurso no plano e com dia para marcar.
  */
 export function useMobilidadeDoDia(versao: VersaoDaMobilidade | null) {
+  const hoje = useHojeIso();
   const { avisar } = useAviso();
   const { temFuncionalidade } = useSessao();
   const { mobilidade, escolhida, marcasDeMobilidade, marcarMobilidade } = useAluno();
-  const hoje = hojeIso();
   const vigente = !!versao && !escolhida && versao.id === mobilidade?.id;
   const noPlano = temFuncionalidade('MOBILIDADE');
   // Pasta concluída que já não é a atual (D6): só os dias até a conclusão, a mesma regra do servidor, também sem internet.

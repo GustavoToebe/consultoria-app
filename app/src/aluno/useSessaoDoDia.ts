@@ -11,7 +11,6 @@ import { semCargaNaSerieIlegivel } from '../dominio/modoDeCarga';
 import { normalizarTreino } from '../dominio/editorTreino';
 import { grupoDaMontagem } from '../dominio/aparelho';
 import { chaveDaBaseDoDia, exercicioDoDia, foiTrocado, podeTrocarNoDia } from '../dominio/exercicioDoDia';
-import { hojeIso } from '../dominio/formatos';
 import { contextoDaSerie, situacaoDaPreenchida } from '../dominio/preenchidas';
 import { rascunhoDaSerie, type MudancaDoRascunho, type ReferenciaDaSerie } from '../dominio/rascunhoDaSerie';
 import { recordesDoExercicio, seriesComRecorde, type Recorde } from '../dominio/recordesPessoais';
@@ -25,6 +24,7 @@ import { descansoAoMarcar } from './descansoDoGrupo';
 import type { DadosSerie } from './ExercicioAluno';
 import { useNomesDaTrocaLivre } from './nomesDaTrocaLivre';
 import { todasAsSessoes } from '../dominio/semanasDoTreino';
+import { useHojeIso } from './useDiaDeHoje';
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -33,10 +33,10 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/;
  * telas do dia e do exercício precisam: registros da data, última carga e a gravação no aparelho.
  */
 export function useSessaoDoDia(uid: string | undefined, dataDaRota: string | undefined) {
+  const hoje = useHojeIso();
   const aluno = useAluno();
   const { retornoHabilitado, alunoTrocaLivre } = useSessao();
   const { avisar } = useAviso();
-  const hoje = hojeIso();
   const data = dataDaRota && ISO.test(dataDaRota) && podeRegistrarEm(dataDaRota, hoje) ? dataDaRota : hoje;
   const treino = aluno.pacote?.pacote.treino ?? null;
   // `normalizarTreino` é o do editor e descarta o `equipamento` (copiado na publicação, nunca digitado): aqui ele volta do pacote.

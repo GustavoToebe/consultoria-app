@@ -1,7 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
 import { notasDeExercicioDoAluno } from '../api/rotas';
-import { hojeEmBrasilia } from '../dominio/financeiro';
 import { dataCurta, somarDias } from '../dominio/formatos';
 import { notasPorData } from '../dominio/notaDoExercicio';
 import { textoCurto } from '../dominio/treinoConcluidoMarcadoresDeNota';
@@ -12,6 +11,7 @@ import { espaco } from '../tema/tokens';
 import { GraficoLinha } from '../ui/GraficoLinha';
 import { Texto } from '../ui/Texto';
 import { useCarregar } from '../ui/useCarregar';
+import { useHojeEmBrasilia } from './useDiaDeHoje';
 
 type NotasPorData = ReturnType<typeof notasPorData>;
 
@@ -24,9 +24,9 @@ const DIAS_DAS_NOTAS = 364;
  * sem internet ou com erro, o gráfico e a tabela seguem com as do aparelho. Dado do aluno: só na tela, nunca em log.
  */
 export function useNotasDoProgresso(): (exercicioId: string) => NotasPorData {
+  const hoje = useHojeEmBrasilia();
   const { retornoHabilitado } = useSessao();
   const { notasNoAparelho, online } = useAluno();
-  const hoje = hojeEmBrasilia();
   const de = somarDias(hoje, -DIAS_DAS_NOTAS);
   const { dados } = useCarregar(retornoHabilitado && online ? `notas-do-progresso:${de}:${hoje}` : null, () => notasDeExercicioDoAluno(de, hoje));
   return (exercicioId) => notasPorData(exercicioId, dados?.notas ?? [], notasNoAparelho);

@@ -5,7 +5,6 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { obterRanking, participarDoRanking } from '../../api/gamificacao';
 import type { ImpedimentoDoRanking, PeriodoDoRanking, PosicaoNoRanking } from '../../api/gamificacaoTipos';
-import { hojeEmBrasilia } from '../../dominio/financeiro';
 import { mesVizinho, nomeDaPatente, nomeDoMes, rotuloDaPosicao, TEXTO_DO_IMPEDIMENTO, textoDoMesSemElo, textoDoXp } from '../../dominio/gamificacao';
 import { FaixaDosElos } from '../../gamificacao/explicacao/FaixaDosElos';
 import { useTema } from '../../tema/TemaProvider';
@@ -23,6 +22,7 @@ import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
 import { CHAVE_DO_MEU_PERFIL } from '../AvisoDoPerfil';
+import { useHojeEmBrasilia } from '../useDiaDeHoje';
 
 const VISOES: { valor: PeriodoDoRanking; rotulo: string }[] = [{ valor: 'TEMPORADA', rotulo: 'Temporada' }, { valor: 'MES', rotulo: 'Este mês' }];
 
@@ -51,7 +51,8 @@ export function RankingDeXp({ aoAbrirPerfil }: Props) {
  * No "Este mês" da temporada é outra disputa: a linha vai sem o elo.
  */
 function Posicoes({ aoAbrirPerfil }: Props) {
-  const mesAtual = hojeEmBrasilia().slice(0, 7);
+  const hoje = useHojeEmBrasilia();
+  const mesAtual = hoje.slice(0, 7);
   const [visao, setVisao] = useState<PeriodoDoRanking>('TEMPORADA');
   /** Escolhido nas setas da regra permanente; nulo = ainda não mexeu. */
   const [mes, setMes] = useState<string | null>(null);
