@@ -1,4 +1,5 @@
 import type { TipoDeMidia } from '../dominio/midiaDoTreino';
+import { ocupadoAte, registrarOcupacao } from '../plataforma/ocupado';
 import { DIAS_FILA_RETIDA } from './repositorioLocal';
 
 /**
@@ -20,11 +21,19 @@ interface Guardada {
 }
 
 const emMemoria = new Map<string, Blob>();
+/** Arquivos que o recarregar perderia (sem IndexedDB, sem espaço ou só da aba). */
+const soNaAba = new Set<string>();
+registrarOcupacao(() => (soNaAba.size ? 'arquivo-so-na-memoria' : null));
 /** Quem já saiu nesta aba: um "Salvar" ainda em andamento não pode regravar depois da limpeza. */
 const encerrados = new Set<string>();
 
 /** Uma transação por operação, resolvida só quando ela fecha (a falta de espaço só aparece no abort). */
-async function noDeposito<T>(modo: IDBTransactionMode, usar: (deposito: IDBObjectStore) => IDBRequest<T> | void): Promise<T | undefined> {
+function noDeposito<T>(modo: IDBTransactionMode, usar: (deposito: IDBObjectStore) => IDBRequest<T> | void): Promise<T | undefined> {
+  const operacao = transacionar(modo, usar);
+  return modo === 'readwrite' ? ocupadoAte('gravando', operacao) : operacao;
+}
+
+async function transacionar<T>(modo: IDBTransactionMode, usar: (deposito: IDBObjectStore) => IDBRequest<T> | void): Promise<T | undefined> {
   const banco = await new Promise<IDBDatabase>((ok, falha) => {
     const pedido = indexedDB.open(BANCO, 1);
     pedido.onupgradeneeded = () => void pedido.result.createObjectStore(DEPOSITO);
@@ -61,9 +70,10 @@ export async function guardarMidiaLocal(usuarioId: string, origemUri: string, _t
   if (arquivo) {
     emMemoria.set(origemUri, arquivo);
     const guardada: Guardada = { usuarioId, blob: arquivo, guardadaEm: Date.now() };
+    soNaAba.add(origemUri);
     await noDeposito('readwrite', (deposito) => {
       if (!encerrados.has(usuarioId)) deposito.put(guardada, origemUri);
-    }).catch(() => undefined);
+    }).then(() => soNaAba.delete(origemUri), () => undefined);
   }
   return origemUri;
 }
@@ -71,6 +81,7 @@ export async function guardarMidiaLocal(usuarioId: string, origemUri: string, _t
 /** Envio sem fila (campeonato): o rascunho vive só na aba, então o arquivo também. */
 export function guardarSoNaAba(uri: string, arquivo: Blob): void {
   emMemoria.set(uri, arquivo);
+  soNaAba.add(uri);
 }
 
 /** Traz o arquivo do IndexedDB para a memória (depois de recarregar, ou gravado por outra aba). Chame antes de ler. */
@@ -86,6 +97,7 @@ export const arquivoEmMemoria = (uri: string): Blob | null => emMemoria.get(uri)
 
 export function apagarMidiaLocal(uri: string): void {
   emMemoria.delete(uri);
+  soNaAba.delete(uri);
   void noDeposito('readwrite', (deposito) => {
     deposito.delete(uri);
   }).catch(() => undefined);
@@ -94,6 +106,7 @@ export function apagarMidiaLocal(uri: string): void {
 export async function apagarTodasAsMidiasLocais(usuarioId: string): Promise<void> {
   encerrados.add(usuarioId);
   emMemoria.clear();
+  soNaAba.clear();
   await apagarOnde((_, guardada) => guardada.usuarioId === usuarioId);
 }
 

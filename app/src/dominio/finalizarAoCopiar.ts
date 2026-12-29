@@ -9,14 +9,12 @@ export const ROTULO_FINALIZAR_ORIGEM = 'Finalizar a pasta atual';
 export const AJUDA_FINALIZAR_ORIGEM = 'A pasta atual passa a constar como concluída. O aluno só passa a ver os planos novos quando você publicar.';
 export const FINALIZAR_ORIGEM_INICIAL = true;
 
+/** Com "Iniciar a pasta nova" marcado, o "só quando você publicar" deixaria de ser verdade. */
+export const ajudaDoFinalizar = (inicia: boolean, titulo: string) => (inicia ? `“${titulo}” passa a constar como concluída.` : AJUDA_FINALIZAR_ORIGEM);
+
 export const podeOferecerFinalizar = (pasta: Pick<PastaResumo, 'concluidaEm'>) => !pasta.concluidaEm;
 
 /** Com a opção na tela o campo vai explícito; sem ela (origem concluída) é omitido, e a API entende "não finalizar". */
 export function corpoDaCopia<T extends object>(dados: T, origem: Pick<PastaResumo, 'concluidaEm'>, marcada: boolean): T & { finalizarOrigem?: boolean } {
   return podeOferecerFinalizar(origem) ? { ...dados, finalizarOrigem: marcada } : dados;
-}
-
-export function avisoDaCopia(acao: 'renovar' | 'copiar', finalizou: boolean): string {
-  if (finalizou) return `Pasta ${acao === 'renovar' ? 'renovada' : 'copiada'} e a anterior finalizada. Os planos vieram como rascunho.`;
-  return acao === 'renovar' ? 'Pasta renovada. Os planos vieram como rascunho.' : 'Pasta replicada com os treinos, dietas e mobilidades.';
 }

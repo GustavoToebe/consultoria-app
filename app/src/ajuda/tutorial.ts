@@ -103,7 +103,7 @@ const TREINADOR: Readonly<Record<string, ExtraDoPasso>> = {
     resumo: 'Cada pasta tem um período e junta o treino, a dieta e a mobilidade daquele ciclo.',
     pontos: [
       { icone: Smartphone, texto: 'O aluno usa o último treino, a última dieta e a última mobilidade publicados, não a pasta aberta.' },
-      { icone: RefreshCw, texto: 'Em Mais ações (⋯), "Renovar para o próximo ciclo" cria a próxima pasta, com os planos em rascunho.' },
+      { icone: RefreshCw, texto: 'Em Mais ações (⋯), "Renovar para o próximo ciclo" cria a próxima pasta, com os planos em rascunho ou já iniciada.' },
       { icone: ListOrdered, texto: 'Ordem sugerida: ler a atualização, renovar, revisar, publicar cada plano, dar o retorno e finalizar a anterior.' },
       { icone: SlidersHorizontal, texto: 'O botão Filtros da lista de pastas escolhe Todas, Abertas ou Concluídas.' },
       { icone: ArrowLeft, texto: '"Voltar à pasta" leva do editor do plano de volta à pasta.' },
