@@ -62,6 +62,7 @@ public final class PrivacidadeDtos {
                              Secao<br.com.treinos.api.avaliacoes.AvaliacaoFisicaDtos.AvaliacaoResponse> avaliacoesFisicas,
                              Secao<br.com.treinos.api.agua.AguaDoDiaDtos.AguaRegistrada> agua,
                              Secao<br.com.treinos.api.push.PushDtos.PushExportado> pushDoCelular,
+                             Secao<br.com.treinos.api.versao.VersaoDoAppRepositorio.VersaoExportada> versoesDoApp,
                              br.com.treinos.api.comunidade.dto.ComunidadeDtos.ComunidadeExportada comunidade,
                              IndicacaoExportada indicacao,
                              /** Os nomes das tags do aluno (V093), com {@code ALUNO_LER}; nome é texto livre do treinador, por isso sai aqui. */

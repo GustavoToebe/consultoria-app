@@ -92,6 +92,7 @@ public class AuthService {
     private final br.com.treinos.api.alunos.PoliticaDeAcesso politicaDeAcesso;
     private final br.com.treinos.api.atencao.RegrasAtencaoProperties regrasAtencao;
     private final br.com.treinos.api.agente.AgenteDisponibilidade agente;
+    private final br.com.treinos.api.versao.BloqueioDoAndroid bloqueioDoAndroid;
     private final br.com.treinos.api.treino.CardioProperties cardio;
     private final br.com.treinos.api.importacao.assistida.ia.ConfiguracaoIaImportacao ia;
     private final TransactionTemplate transacao;
@@ -124,7 +125,9 @@ public class AuthService {
                        br.com.treinos.api.importacao.assistida.ia.ConfiguracaoIaImportacao ia,
                        br.com.treinos.api.integracao.SuporteService suporte,
                        br.com.treinos.api.agente.AgenteDisponibilidade agente,
-                       br.com.treinos.api.alunos.PoliticaDeAcesso politicaDeAcesso) {
+                       br.com.treinos.api.alunos.PoliticaDeAcesso politicaDeAcesso,
+                       br.com.treinos.api.versao.BloqueioDoAndroid bloqueioDoAndroid) {
+        this.bloqueioDoAndroid = bloqueioDoAndroid;
         this.politicaDeAcesso = politicaDeAcesso;
         this.agente = agente;
         this.dominioDeEmail = dominioDeEmail;
@@ -337,7 +340,7 @@ public class AuthService {
             if (usuario.isTrocarSenha()) { // não deveria acontecer: definir a senha provisória já encerra as sessões
                 throw new UnauthorizedException(SESSAO_INVALIDA);
             }
-            liberarAcesso(usuario);
+            liberarAcesso(usuario, true);
             return Map.of();
         });
         return montar(carregar(sessao.sujeito()), sessao);
@@ -535,13 +538,19 @@ public class AuthService {
 
     /**
      * Todo caminho que abre sessão (login, renovação, convite aceito) passa por aqui: consultoria suspensa não entra. No teste
-     * encerrado, quem tem {@code CONTA_LER} entra (só para assinar; o filtro JWT limita as rotas), os demais recebem 403.
+     * encerrado, quem tem {@code CONTA_LER} entra (só para assinar; o filtro JWT limita as rotas), os demais recebem 403. O APK
+     * antigo, quando o Gustavo liga o bloqueio, também para aqui: sessão nova no BLOQUEIO, renovação só no TOTAL.
      */
     private void liberarAcesso(Usuario usuario) {
+        liberarAcesso(usuario, false);
+    }
+
+    private void liberarAcesso(Usuario usuario, boolean renovacao) {
         var decisao = acesso.decidir(usuario);
         if (!decisao.entra()) {
             throw new AcessoBloqueadoException(decisao);
         }
+        bloqueioDoAndroid.exigirParaSessao(usuario.getEmail(), renovacao);
     }
 
     private Sessao montar(Usuario usuario, Autenticador.Sessao sessao) {

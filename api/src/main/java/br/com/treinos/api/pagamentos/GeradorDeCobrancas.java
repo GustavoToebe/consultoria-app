@@ -78,13 +78,12 @@ class GeradorDeCobrancas {
         LocalDate maior = cobrancas.maiorCompetencia(contratacao.getId()).orElse(null);
         LocalDate maiorCoberta = cobrancas
                 .maiorCompetenciaCoberta(contratacao.getId(), CobrancaAluno.NAO_COBREM_PERIODO).orElse(null);
-        if (retomadaEm != null) {
-            LocalDate antesDaCorrente = CalendarioDeCobranca.primeiraCompetencia(contratacao.getAncora(),
-                    contratacao.getPeriodicidade(), retomadaEm, false).minusDays(1);
-            maior = maior == null || maior.isBefore(antesDaCorrente) ? antesDaCorrente : maior;
-        }
         LocalDate competencia = CalendarioDeCobranca.proximaCompetencia(contratacao.getAncora(),
                 contratacao.getPeriodicidade(), maior, maiorCoberta);
+        if (retomadaEm != null) {
+            competencia = CalendarioDeCobranca.semOsMesesParados(contratacao.getAncora(), contratacao.getPeriodicidade(),
+                    competencia, maiorCoberta, contratacao.getDiaVencimento(), retomadaEm);
+        }
         if (cobrancas.existsMensalidade(contratacao.getId(), competencia)) {
             return Optional.empty();
         }

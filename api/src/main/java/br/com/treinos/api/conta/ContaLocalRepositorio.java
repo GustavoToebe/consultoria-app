@@ -61,7 +61,7 @@ public class ContaLocalRepositorio {
             + "split_modo = excluded.split_modo, split_percentual_bps = excluded.split_percentual_bps, "
             + "saldo_abater_centavos = excluded.saldo_abater_centavos, meta_mensal_centavos = excluded.meta_mensal_centavos, "
             + "cobranca_central_id = excluded.cobranca_central_id, atualizado_em = now(), "
-            // Saiu do teste encerrado (V395): guarda o dia, para a geração não cobrar os meses parados.
+            // Saiu do teste encerrado (V371): guarda o dia, para a geração não cobrar os meses parados.
             + "cobrancas_retomadas_em = case when " + testeEncerradoNaLinha("direitos_locais") + " is true and "
             + testeEncerradoNaLinha("excluded") + " is not true then (now() at time zone '" + Fuso.ID + "')::date "
             + "else direitos_locais.cobrancas_retomadas_em end";

@@ -95,9 +95,12 @@ public class ExecucaoSerie {
 
     /**
      * O grupo de comparação derivado da montagem (só leitura): {@code aparelhoId} e, se informada, {@code |posição}. Recordes e
-     * histórico só comparam o mesmo grupo; nulo = sem aparelho. Espelho de {@code grupoDaMontagem} no app.
+     * histórico só comparam o mesmo grupo; nulo = sem aparelho ou a primeira máquina do exercício (id {@code padrao-}) sem
+     * seletor, que é a de sempre do aluno. Espelho de {@code grupoDaMontagem} no app.
      */
-    @Formula("nullif(concat_ws('|', jsonb_extract_path_text(montagem, 'aparelhoId'), jsonb_extract_path_text(montagem, 'perfil', 'id')), '')")
+    @Formula("nullif(concat_ws('|', case when jsonb_extract_path_text(montagem, 'perfil', 'id') is null and "
+            + "jsonb_extract_path_text(montagem, 'aparelhoId') like 'padrao-%' then null "
+            + "else jsonb_extract_path_text(montagem, 'aparelhoId') end, jsonb_extract_path_text(montagem, 'perfil', 'id')), '')")
     private String perfilId;
 
     @Column(name = "referencia_carga")

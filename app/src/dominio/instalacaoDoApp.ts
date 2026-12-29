@@ -62,7 +62,7 @@ export function comoInstalar(a: AmbienteDaInstalacao): ComoInstalar {
 }
 
 /**
- * `androidApkUrl` da configuração pública (campo opcional; a API ainda não o manda). Só `https:`: o endereço abre fora do
+ * `androidApkUrl` da configuração pública (só vem com `TREINOS_ANDROID_APK_URL` na API; sem ele, PWA). Só `https:`: o endereço abre fora do
  * app e vem do servidor, então nada de `javascript:` nem `http:`.
  */
 export function apkDaConfiguracao(config: unknown): string | null {
