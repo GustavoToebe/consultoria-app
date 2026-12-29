@@ -20,8 +20,9 @@ const FILTROS: readonly { valor: FiltroDeMateriais; rotulo: string }[] = [
 export const materiaisDoFiltro = (materiais: readonly Material[], filtro: FiltroDeMateriais): Material[] =>
   materiais.filter((m) => filtro === 'TUDO' || (filtro === 'DATAS' ? m.ate !== null : m.tipo === filtro));
 
-/** Filtro sem item não aparece. */
-export const filtrosComItem = (materiais: readonly Material[]) => FILTROS.filter((f) => materiaisDoFiltro(materiais, f.valor).length > 0);
+/** Filtro sem item não aparece; `sempre`: os que têm item feito na própria tela (a logo montada com a marca). */
+export const filtrosComItem = (materiais: readonly Material[], sempre: readonly FiltroDeMateriais[] = []) =>
+  FILTROS.filter((f) => sempre.includes(f.valor) || materiaisDoFiltro(materiais, f.valor).length > 0);
 
 const emLista = (nomes: string[]) => (nomes.length > 1 ? `${nomes.slice(0, -1).join(', ')} e ${nomes.at(-1)}` : nomes.join(''));
 /** "Vídeo · Stories e Feed". */

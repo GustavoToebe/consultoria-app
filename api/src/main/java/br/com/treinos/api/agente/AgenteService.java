@@ -220,15 +220,10 @@ public class AgenteService {
         ForcaDoOver escolhida = ForcaDoOver.ler(forcaPedida);
         ForcaDoOver forca = escolhida != null ? escolhida
                 : conversa.getForca() != null ? conversa.getForca() : memoria.identidade().forca();
-        // Nunca se troca sozinho: sem créditos para o Forte, a pessoa escolhe outra. Reserva de turno morto volta antes da conta.
-        if (forca == ForcaDoOver.FORTE) conversas.devolverReservasVencidas(validadeDoTurno());
-        creditos.exigirParaAForca(forca, CustoDoAgente.creditos(
-                CustoDoAgente.usd(UMA_CHAMADA, motores.motor(forca, MotoresDoOver.Uso.CONVERSA).modelo()), propriedades));
         Instant chave = conversas.pegarTurno(conversaId, eu.usuarioId(), validadeDoTurno())
                 .orElseThrow(() -> new ConflictException("O assistente ainda está respondendo. Espere terminar.", "AGENTE_EM_ANDAMENTO"));
         try (CreditosDoAgente.Vaga vaga = creditos.ocuparTurno()) {
-            if (escolhida != null) conversas.escolherForca(conversaId, escolhida);
-            return responder(conversaId, texto, alunoEmFoco, eu.usuarioId(), nivel == SuspensaoDoAgente.Nivel.SO_CONSULTA, forca);
+            return responder(conversaId, texto, alunoEmFoco, eu.usuarioId(), nivel == SuspensaoDoAgente.Nivel.SO_CONSULTA, forca, escolhida);
         } finally {
             conversas.soltarTurno(conversaId, chave);
         }
@@ -247,7 +242,7 @@ public class AgenteService {
 
     /** Com o turno e a vaga na mão. */
     private RespostaDoAgente responder(UUID conversaId, String texto, UUID alunoEmFoco, UUID usuarioId, boolean soConsulta,
-                                       ForcaDoOver forca) {
+                                       ForcaDoOver forca, ForcaDoOver escolhida) {
         long inicio = System.nanoTime();
         // antes de gravar a mensagem nova, para o que se escreve agora não entrar na conta; nulo = o histórico não é reenviado
         Proveniencia anterior = acesso.visiveis(List.of(conversaId)).get(conversaId);
@@ -261,8 +256,10 @@ public class AgenteService {
         } catch (DataAccessException | TransactionException e) {
             // a primeira mensagem de duas chamadas simultâneas: a linha da outra já vale
         }
-        // 409 CREDITOS_IA_ESGOTADOS sem saldo
-        ConversasDoAgente.Turno turno = conversas.abrirTurno(conversaId, texto, alunoEmFoco, validadeDoTurno());
+        // 409 CREDITOS_IA_ESGOTADOS sem saldo. Nunca se troca sozinho: sem o mínimo do Forte, 409 e a pessoa escolhe outra.
+        ConversasDoAgente.Turno turno = conversas.abrirTurno(conversaId, texto, alunoEmFoco, validadeDoTurno(), forca,
+                CustoDoAgente.creditos(CustoDoAgente.usd(UMA_CHAMADA, motores.motor(forca, MotoresDoOver.Uso.CONVERSA).modelo()), propriedades),
+                escolhida);
         Reserva reserva = turno.reserva();
         ContextoDoAgente ctx = new ContextoDoAgente(alunoEmFoco, texto);
         // a resposta que recebe o histórico pode repeti-lo: herda o que ele exige, mesmo que a retenção apague a origem depois

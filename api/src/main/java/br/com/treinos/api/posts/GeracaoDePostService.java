@@ -346,6 +346,8 @@ public class GeracaoDePostService {
         PostEditorial post = posts.buscarParaAlterar(t.post()).orElseThrow(PostsService::naoEncontrado);
         ModeloDoOver modelo = modelo(t.plano().forca());
         creditos.devolverLeiturasVencidas();
+        // ler o saldo antes da trava dava erro de trava otimista com outro pedido ao mesmo tempo
+        creditos.travar();
         creditos.exigirParaAForca(t.plano().forca(), minimo(t.plano().paginas(), modelo));
         CreditosDoAgente.Reserva reserva = creditos.reservar(
                 custo(entrada(!t.plano().fontes().isEmpty()), tetoDeSaida(t.plano().paginas(), modelo), modelo));

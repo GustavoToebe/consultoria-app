@@ -59,7 +59,7 @@ for (const largura of [390, 1280] as const) {
         await expect(page).toHaveURL(/aba=materiais/);
         await expect(cartoes(page)).toHaveCount(2);
         await expect(page.getByRole('heading', { name: 'Seus posts' })).toHaveCount(0);
-        await expect(page.getByRole('radiogroup', { name: 'Filtrar materiais' }).getByRole('radio')).toHaveText(['Tudo', 'Vídeos', 'Papéis de parede', 'Datas']);
+        await expect(page.getByRole('radiogroup', { name: 'Filtrar materiais' }).getByRole('radio')).toHaveText(['Tudo', 'Vídeos', 'Papéis de parede', 'Logos', 'Datas']);
         expect(await semRolagemLateral(page)).toBe(true);
         await capturar(page, `materiais-${largura}-${tema}`);
 

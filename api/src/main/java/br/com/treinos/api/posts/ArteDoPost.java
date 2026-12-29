@@ -33,8 +33,8 @@ final class ArteDoPost {
     static final int FOTO_DO_AUTOR = 1;
     private static final int LARGURA = FormatoDaArte.LARGURA;
     /** O fundo quase preto e o texto claro do Neon: não saem das cores do post. */
-    private static final String NOITE = "#07090A";
-    private static final String CLARO = "#F4F8F7";
+    static final String NOITE = "#07090A";
+    static final String CLARO = "#F4F8F7";
 
     private final DocumentoDoPost doc;
     private final DesenhoDoPost d;
@@ -486,7 +486,7 @@ final class ArteDoPost {
     }
 
     /** {@code quanto}% de {@code a} sobre {@code b}. */
-    private static String mistura(String a, String b, int quanto) {
+    static String mistura(String a, String b, int quanto) {
         StringBuilder cor = new StringBuilder("#");
         for (int i = 1; i < 7; i += 2) {
             int de = Integer.parseInt(b.substring(i, i + 2), 16);
@@ -506,14 +506,14 @@ final class ArteDoPost {
         return (r.linhas().size() * r.tamanho() * TextoDaArte.entrelinha(t) + 99) / 100;
     }
 
-    private static double contraste(String a, String b) {
+    static double contraste(String a, String b) {
         double la = luminancia(a);
         double lb = luminancia(b);
         return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
     }
 
     /** Branco ou preto, o que contrastar mais: sempre passa de 4,5:1. O mesmo {@code textoSobre} de {@code tema/tokens.ts}. */
-    private static String textoSobre(String fundo) {
+    static String textoSobre(String fundo) {
         double l = luminancia(fundo) + 0.05;
         return 1.05 / l >= l / 0.05 ? "#FFFFFF" : "#000000";
     }

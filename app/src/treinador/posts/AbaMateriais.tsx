@@ -1,4 +1,4 @@
-import { Film, Image, Images, Monitor, type LucideIcon } from 'lucide-react-native';
+import { Film, Image, Images, Monitor, Plus, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -17,6 +17,7 @@ import { ImagemProtegida } from '../../ui/ImagemProtegida';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 import type { useCarregar } from '../../ui/useCarregar';
+import { FolhaDaLogo } from './FolhaDaLogo';
 import { FolhaDoMaterial } from './FolhaDoMaterial';
 
 /** Cada capa é um download: a grade cresce aos poucos. */
@@ -37,14 +38,15 @@ function capasBaixadas() {
   };
 }
 
-/** Materiais prontos que a equipe publica na Central, iguais para todas as consultorias. `largura`: a da área, já medida pela tela. */
+/** A logo montada com a marca e os materiais que a equipe publica na Central, iguais para todas as consultorias. `largura`: a da área, já medida pela tela. */
 export function AbaMateriais({ lista, largura }: { lista: ReturnType<typeof useCarregar<Material[]>>; largura: number }) {
   const [baixar] = useState(capasBaixadas);
   const [escolhido, setEscolhido] = useState<FiltroDeMateriais>('TUDO');
   const [aVista, setAVista] = useState(POR_VEZ);
   const [aberto, setAberto] = useState<Material | null>(null);
+  const [criandoLogo, setCriandoLogo] = useState(false);
   const materiais = lista.dados;
-  const filtros = filtrosComItem(materiais ?? []);
+  const filtros = materiais?.length ? filtrosComItem(materiais, ['LOGO']) : [];
   // O filtro pode ficar sem item ao recarregar: volta para Tudo.
   const filtro = filtros.some((f) => f.valor === escolhido) ? escolhido : 'TUDO';
   const noFiltro = materiaisDoFiltro(materiais ?? [], filtro);
@@ -54,12 +56,23 @@ export function AbaMateriais({ lista, largura }: { lista: ReturnType<typeof useC
     <>
       {lista.erro ? <MensagemErro texto={textoDoErro(lista.erro)} erro={lista.erro} tentarDeNovo={lista.recarregar} /> : null}
       {!materiais && lista.carregando ? <Esqueleto texto="Carregando os materiais" /> : null}
+      {largura > 0 && materiais?.length ? (
+        <Escolha<FiltroDeMateriais> chips descricao="Filtrar materiais" valor={filtro} opcoes={filtros} aoMudar={(f) => { setEscolhido(f); setAVista(POR_VEZ); }} />
+      ) : null}
+      {largura > 0 && (filtro === 'TUDO' || filtro === 'LOGO') ? (
+        <View style={estilos.secao}>
+          <View style={estilos.topo}>
+            <Texto variante="subtitulo" nivel={2}>Com a sua marca</Texto>
+            <Texto variante="suave">Saem com o seu nome e a sua cor, sem gastar créditos.</Texto>
+          </View>
+          <CartaoDaLogo capa={capa} aoTocar={() => setCriandoLogo(true)} />
+        </View>
+      ) : null}
       {materiais?.length === 0 ? (
         <Vazio Icone={Images} titulo="Nenhum material por enquanto" texto="Vídeos, artes, papéis de parede e logos do Overtraining aparecem aqui assim que a equipe publicar." />
       ) : null}
-      {largura > 0 && materiais?.length ? (
+      {largura > 0 && noFiltro.length ? (
         <>
-          <Escolha<FiltroDeMateriais> chips descricao="Filtrar materiais" valor={filtro} opcoes={filtros} aoMudar={(f) => { setEscolhido(f); setAVista(POR_VEZ); }} />
           <View style={estilos.secao}>
             <View style={estilos.topo}>
               <Texto variante="subtitulo" nivel={2}>Do Overtraining</Texto>
@@ -72,6 +85,7 @@ export function AbaMateriais({ lista, largura }: { lista: ReturnType<typeof useC
           {noFiltro.length > aVista ? <Botao rotulo="Mostrar mais materiais" tipo="secundario" aoTocar={() => setAVista(aVista + POR_VEZ)} /> : null}
         </>
       ) : null}
+      {criandoLogo ? <FolhaDaLogo aoFechar={() => setCriandoLogo(false)} /> : null}
       {aberto ? (
         <FolhaDoMaterial material={aberto} aoFechar={() => setAberto(null)} aoSumir={lista.recarregar}
           capa={<CapaDoMaterial material={aberto} largura={LARGURA_NA_FOLHA} baixar={baixar} />} />
@@ -81,6 +95,18 @@ export function AbaMateriais({ lista, largura }: { lista: ReturnType<typeof useC
 }
 
 const LARGURA_NA_FOLHA = 240;
+
+/** O mesmo cartão tracejado do "Novo post". */
+function CartaoDaLogo({ capa, aoTocar }: { capa: number; aoTocar: () => void }) {
+  const { cores } = useTema();
+  return (
+    <Pressable accessibilityRole="button" aria-haspopup="dialog" accessibilityLabel="Criar a minha logo" onPress={aoTocar}
+      style={(estado) => [estilos.semCapa, estilos.novaLogo, { width: capa, height: alturaDaCapa(capa), borderColor: cores.bordaCampo, backgroundColor: sobre(estado) ? cores.sobre : cores.superficie }]}>
+      <Plus size={32} color={cores.acao} strokeWidth={2} />
+      <Texto variante="bloco" style={estilos.centro}>Criar a minha logo</Texto>
+    </Pressable>
+  );
+}
 
 function CartaoDoMaterial({ material, capa, baixar, aoTocar }: { material: Material; capa: number; baixar: (id: string) => Promise<Blob>; aoTocar: () => void }) {
   const { cores } = useTema();
@@ -129,4 +155,6 @@ const estilos = StyleSheet.create({
   realce: { borderWidth: 1, borderRadius: RAIO },
   textos: { paddingTop: espaco(1), gap: espaco(0.25) },
   semCapa: { borderWidth: 1, borderRadius: RAIO, alignItems: 'center', justifyContent: 'center' },
+  novaLogo: { borderStyle: 'dashed', gap: espaco(1), padding: espaco(1) },
+  centro: { textAlign: 'center' },
 });

@@ -25,6 +25,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import javax.imageio.ImageIO;
+import javax.sql.DataSource;
 import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
@@ -32,6 +33,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -70,6 +72,7 @@ class PostsIntegrationTest extends AbstractIntegrationTest {
     @Autowired private JsonMapper json;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private GeracaoDePostService geracao;
+    @Autowired private DataSource dataSource;
 
     private ApiDeTeste api;
     private JsonNode admin;
@@ -360,6 +363,8 @@ class PostsIntegrationTest extends AbstractIntegrationTest {
         api.get("/posts", sem, 403);
         api.post("/posts", sem, corpo("#111318", "#C8102E", List.of(pagina("", "LISO", null)), null), 403);
         api.post("/posts/" + id + "/exportar", sem, null, 403);
+        api.post("/posts/logos/previas", sem, Map.of("nome", "Aurora"), 403);
+        api.post("/posts/logos/arquivo", sem, Map.of("nome", "Aurora", "modelo", "NEON"), 403);
         // Só os posts não dá direito a gastar os créditos do assistente.
         JsonNode semAgente = membro(Set.of("POST_ALTERAR"));
         api.get("/posts/geracao/consumo", semAgente, 403);
@@ -552,6 +557,35 @@ class PostsIntegrationTest extends AbstractIntegrationTest {
         esperar(id);
         var opus = new MotoresDoOver.Motor(ModeloDoOver.OPUS, "medium");
         assertThat(motores).containsExactly(new MotoresDoOver.Motor(ModeloDoOver.HAIKU, "high"), opus, opus);
+    }
+
+    @Test
+    void oForteComOSaldoEmUsoPorOutroPedidoEsperaATravaEmVezDeFalhar() throws Exception {
+        String id = criar(admin).get("id").asString();
+        gerar(id, UUID.randomUUID(), "Bastidores");
+        String dono = "consultoria_id = (select consultoria_id from usuario where id = '" + admin.path("usuario").path("id").asString() + "')";
+        jdbc.update("update agente_saldo set saldo_avulso = 500 where " + dono);
+        Map<String, Object> forte = new HashMap<>(pedido(UUID.randomUUID(), "Bastidores", ler(id).get("versao").asLong()));
+        forte.put("forca", "FORTE");
+        ProvedorDoAgenteDeTeste.ROTEIRO.addLast(p -> ProvedorDoAgenteDeTeste.texto(TEXTO_DA_IA));
+
+        // outro pedido segura o saldo e o muda enquanto este chega
+        try (var outro = dataSource.getConnection(); var sql = outro.createStatement()) {
+            outro.setAutoCommit(false);
+            sql.executeUpdate("update agente_saldo set versao = versao + 1 where " + dono);
+            var resposta = CompletableFuture.supplyAsync(() -> {
+                try {
+                    return api.post("/posts/" + id + "/gerar", admin, forte, 200);
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+            await().atMost(Duration.ofSeconds(20)).until(() ->
+                    jdbc.queryForObject("select count(*) from pg_locks where not granted", Integer.class) > 0);
+            outro.commit();
+            resposta.get(20, TimeUnit.SECONDS);
+        }
+        esperar(id);
     }
 
     private static Map<String, Object> pedido(UUID chave, String ideia) {

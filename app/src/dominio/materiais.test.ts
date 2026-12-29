@@ -14,6 +14,7 @@ it('mostra só os filtros com item, com Datas para o que tem data de fim', () =>
   expect(filtrosComItem([video, logo]).map((f) => f.rotulo)).toEqual(['Tudo', 'Vídeos', 'Logos', 'Datas']);
   expect(filtrosComItem([video]).map((f) => f.rotulo)).toEqual(['Tudo', 'Vídeos']);
   expect(filtrosComItem([])).toEqual([]);
+  expect(filtrosComItem([video], ['LOGO']).map((f) => f.rotulo)).toEqual(['Tudo', 'Vídeos', 'Logos']);
   expect(materiaisDoFiltro([video, logo], 'DATAS')).toEqual([logo]);
   expect(materiaisDoFiltro([video, logo], 'VIDEO')).toEqual([video]);
   expect(materiaisDoFiltro([video, logo], 'TUDO')).toEqual([video, logo]);

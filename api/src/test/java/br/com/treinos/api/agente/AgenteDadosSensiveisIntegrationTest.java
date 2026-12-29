@@ -29,6 +29,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import javax.imageio.ImageIO;
+import javax.sql.DataSource;
 import java.awt.Color;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -42,9 +43,11 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.Mockito.doAnswer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -63,6 +66,7 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
     @Autowired private MockMvc mvc;
     @Autowired private JsonMapper json;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private DataSource dataSource;
     @MockitoSpyBean private PastaService pastas;
 
     private ApiDeTeste api;
@@ -601,6 +605,30 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
         assertThat(ProvedorDoAgenteDeTeste.ENVIADOS).isEmpty();
         assertThat(api.get("/agente/conversas/" + conversa, admin, 200).path("forca").isNull()).isTrue();
         api.post("/agente/conversas/" + conversa + "/mensagens", admin, Map.of("texto", "Oi", "forca", "EQUILIBRADO"), 200);
+    }
+
+    @Test
+    void oForteConfereOSaldoDeNovoDepoisDaTravaQuandoOutroPedidoGastaNoMeio() throws Exception {
+        String conversa = conversa(admin);
+        enviar(admin, conversa, "Oi");
+        ProvedorDoAgenteDeTeste.ENVIADOS.clear();
+        try (var outro = dataSource.getConnection(); var sql = outro.createStatement()) {
+            outro.setAutoCommit(false);
+            sql.executeUpdate("update agente_saldo set usados_no_ciclo = 290, saldo_avulso = 0, versao = versao + 1 where consultoria_id = "
+                    + "(select consultoria_id from usuario where id = '" + admin.path("usuario").path("id").asString() + "')");
+            var resposta = CompletableFuture.supplyAsync(() -> {
+                try {
+                    return api.post("/agente/conversas/" + conversa + "/mensagens", admin, Map.of("texto", "Oi", "forca", "FORTE"), 409);
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+            await().atMost(java.time.Duration.ofSeconds(20)).until(() ->
+                    jdbc.queryForObject("select count(*) from pg_locks where not granted", Integer.class) > 0);
+            outro.commit();
+            assertThat(resposta.get(20, TimeUnit.SECONDS).path("codigo").asString()).isEqualTo("CREDITOS_IA_INSUFICIENTES_PARA_A_FORCA");
+        }
+        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS).isEmpty();
     }
 
     @Test

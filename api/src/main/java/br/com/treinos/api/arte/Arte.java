@@ -1,6 +1,8 @@
 package br.com.treinos.api.arte;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonSubTypes;
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
 
 import java.util.List;
 
@@ -11,6 +13,12 @@ import java.util.List;
  */
 public record Arte(int largura, int altura, String fundo, List<Elemento> elementos) {
 
+    /** {@code tipo} no JSON: os nomes de {@code ElementoDaArte} no app. */
+    @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "tipo")
+    @JsonSubTypes({
+            @JsonSubTypes.Type(value = Forma.class, name = "forma"), @JsonSubTypes.Type(value = Halo.class, name = "halo"),
+            @JsonSubTypes.Type(value = Foto.class, name = "foto"), @JsonSubTypes.Type(value = Desfoque.class, name = "desfoque"),
+            @JsonSubTypes.Type(value = Logo.class, name = "logo"), @JsonSubTypes.Type(value = Texto.class, name = "texto")})
     public sealed interface Elemento permits Forma, Halo, Foto, Desfoque, Logo, Texto {
         Retangulo lugar();
     }

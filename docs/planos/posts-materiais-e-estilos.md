@@ -21,7 +21,7 @@ jeito do treinador. Oito partes, um pull request por parte, nesta ordem.
   - [x] 4a. Contrato e servidor (Central e API do app)
   - [x] 4b. Tela "Novo material" no painel da Central (`/materiais`; branch `posts-materiais` da Central) — commit: —
   - [x] 4c. Aba Materiais no app (`treinador/posts/AbaMateriais.tsx`, e2e `posts-materiais`) — commit: —
-- [ ] 5. Logo para quem não tem, pelo motor dos posts — commit/run: —
+- [x] 5. Logo para quem não tem, pelo motor dos posts (sem migration, sem biblioteca nova; branch `posts-parte-5`) — commit/run: —
 - [ ] 6. Vídeo e papel de parede com a marca (medir o ffmpeg antes) — commit/run: —
 - [ ] 7. "Em alta" e "Trazer um link ou print" — commit/run: —
 - [ ] 8. O Over aprende com os posts do treinador — commit/run: —
@@ -105,6 +105,19 @@ vem vazia.
 - Prévia por blob no painel só serve para imagem (não há `media-src`).
 - Antes: regenerar `docs/contrato-api.json` e os tipos do painel (ver "O que ficou para trás"). Sem esta tela ninguém
   cadastra material.
+
+## Parte 5: logo
+- `POST /posts/logos/previas {nome}` devolve as cinco `Arte` prontas (o app só desenha: não há segunda conta no app) e
+  `POST /posts/logos/arquivo {nome, modelo, variante?}` devolve o ZIP (clara, escura, fundo transparente, quadrada) ou um PNG.
+  Ambas `POST_ALTERAR`; a cor vem da consultoria da sessão; 422 `LOGO_NOME_INVALIDO` (vazio, acima de 60, emoji ou não cabe).
+  Desenho em `posts/ArteDaLogo`, pelo mesmo `RenderizadorDeArte` (ganhou `png`). Sem IA nem crédito; nada é gravado.
+- "Usar como minha logo" envia pela rota que já existe, duas vezes: a principal é a do cartão escolhido, justa e **com o fundo
+  dela** (o app usa a principal nos temas claro e escuro, então letra sem fundo sumiria em um deles); a de fundo escuro é letra
+  clara sem fundo (posts). Só administrador com `MARCA_ALTERAR`; no teste grátis fica desabilitado. Decisão do Claude, a confirmar.
+- Entrada: "Com a sua marca" em Materiais (o filtro "Logos" passa a aparecer sempre que há lista). Sem letras espaçadas
+  ("CONSULTORIA" e o Neon do mock): o motor não tem espaçamento entre letras.
+- Antes, do que veio da revisão da parte 2: o saldo é travado antes da conferência mínima do Forte no post e no chat
+  (`ConversasDoAgente.abrirTurno`, que agora também grava a força escolhida).
 
 ## Fora do escopo
 - "Conectar o Instagram" (parte 8): depende da liberação da Meta e não aparece na tela.

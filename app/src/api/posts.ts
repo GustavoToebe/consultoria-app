@@ -1,4 +1,4 @@
-import type { FormatoDaArte, FonteDaArte } from '../dominio/arte';
+import type { Arte, FormatoDaArte, FonteDaArte } from '../dominio/arte';
 import { requisicao } from './cliente';
 import type { ForcaDoOver } from './tipos';
 
@@ -168,3 +168,19 @@ export const capaDoMaterial = (id: string) => requisicao<Blob>(`/posts/materiais
 /** URL de 5 min que baixa o arquivo (`Content-Disposition: attachment`), sem token. Peça só no toque. */
 export const linkDoMaterial = (id: string, arquivoId: string) =>
   requisicao<{ url: string; expiraEm: string }>(`/posts/materiais/${seg(id)}/arquivos/${seg(arquivoId)}/link`, { metodo: 'POST' });
+
+// ---- Logo montada com o nome e a cor da consultoria (sem IA e sem créditos) ----
+
+export type ModeloDeLogo = 'MINIMALISTA' | 'IMPACTO' | 'ELEGANTE' | 'MODERNO' | 'NEON';
+/** `PARA_O_APP`: a escolhida com o fundo dela, justa (lê nos dois temas); `..._ESCURA`: clara sem fundo, para os posts escuros. */
+export type ArquivoDeLogo = 'PARA_O_APP' | 'PARA_O_APP_ESCURA';
+
+/** As cinco opções, já desenhadas pelo servidor. 422 `LOGO_NOME_INVALIDO`. */
+export const previasDeLogo = (nome: string) =>
+  requisicao<{ modelo: ModeloDeLogo; arte: Arte }[]>('/posts/logos/previas', { metodo: 'POST', corpo: { nome } });
+/** ZIP com clara, escura, fundo transparente e quadrada. */
+export const zipDaLogo = (nome: string, modelo: ModeloDeLogo) =>
+  requisicao<Blob>('/posts/logos/arquivo', { metodo: 'POST', corpo: { nome, modelo }, binario: true, limiteMs: 60_000 });
+/** PNG de um dos dois arquivos que "Usar como minha logo" envia. */
+export const pngDaLogo = (nome: string, modelo: ModeloDeLogo, variante: ArquivoDeLogo) =>
+  requisicao<Blob>('/posts/logos/arquivo', { metodo: 'POST', corpo: { nome, modelo, variante }, binario: true, aceita: 'image/png', limiteMs: 60_000 });

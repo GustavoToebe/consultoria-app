@@ -45,14 +45,37 @@ public final class RenderizadorDeArte {
      */
     public static byte[] jpeg(Arte arte, List<FotoDaArte> fotos, BufferedImage logo) {
         BufferedImage quadro = new BufferedImage(arte.largura(), arte.altura(), BufferedImage.TYPE_INT_RGB);
+        desenhar(quadro, arte, fotos, logo, true);
+        return comprimir(quadro);
+    }
+
+    /** PNG sem metadado, para o desenho sem foto (a logo montada); com {@code semFundo}, o que ele não cobre fica transparente. */
+    public static byte[] png(Arte arte, boolean semFundo) {
+        BufferedImage quadro = new BufferedImage(arte.largura(), arte.altura(),
+                semFundo ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB);
+        desenhar(quadro, arte, List.of(), null, !semFundo);
+        ByteArrayOutputStream saida = new ByteArrayOutputStream();
+        try {
+            if (!ImageIO.write(quadro, "png", saida)) {
+                throw FotoDaArte.imagemInvalida();
+            }
+        } catch (IOException e) {
+            throw FotoDaArte.imagemInvalida();
+        }
+        return saida.toByteArray();
+    }
+
+    private static void desenhar(BufferedImage quadro, Arte arte, List<FotoDaArte> fotos, BufferedImage logo, boolean comFundo) {
         Graphics2D g = quadro.createGraphics();
         try {
             g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
             g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
-            g.setColor(Color.decode(arte.fundo()));
-            g.fillRect(0, 0, arte.largura(), arte.altura());
+            if (comFundo) {
+                g.setColor(Color.decode(arte.fundo()));
+                g.fillRect(0, 0, arte.largura(), arte.altura());
+            }
             for (Arte.Elemento elemento : arte.elementos()) {
                 switch (elemento) {
                     case Arte.Forma f -> {
@@ -74,7 +97,6 @@ public final class RenderizadorDeArte {
         } finally {
             g.dispose();
         }
-        return comprimir(quadro);
     }
 
     private static RoundRectangle2D arredondado(Retangulo l, int raio) {
