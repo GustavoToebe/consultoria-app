@@ -458,8 +458,8 @@ public class InscricaoService {
      * dado sensível do {@link #detalhe}. A trava "só os próprios alunos" é da rota ({@code {alunoId}} no caminho).
      */
     @Transactional(readOnly = true)
-    public InscricaoDetalhe doAluno(UUID alunoId) {
-        return detalhes.detalhe(inscricoes.findByAlunoId(alunoId).orElseThrow(InscricaoService::naoEncontrada));
+    public java.util.Optional<InscricaoDetalhe> doAluno(UUID alunoId) {
+        return inscricoes.findByAlunoId(alunoId).map(detalhes::detalhe);
     }
 
     /**

@@ -16,14 +16,14 @@ const ROTULO = 'Respostas da inscrição';
 
 /**
  * Última linha de "Objetivo e observações": o que o aluno respondeu ao se inscrever, só leitura. Some para quem não veio
- * de uma inscrição (404) ou não respondeu nada. Quem a põe já exige `ALUNO_SENSIVEL_LER`: sem ela a API manda as respostas
+ * de uma inscrição (204) ou não respondeu nada. Quem a põe já exige `ALUNO_SENSIVEL_LER`: sem ela a API manda as respostas
  * nulas, e a folha diria um "Não respondeu" falso.
  */
 export function LinhaDaInscricaoNaFicha({ alunoId }: { alunoId: string }) {
   const { pode } = useSessao();
   const [aberta, setAberta] = useState(false);
   const inscricao = useCarregarDaFicha(pode('INSCRICAO_LER') && pode('ALUNO_LER') ? `inscricao-do-aluno:${alunoId}` : null, () =>
-    inscricaoDoAluno(alunoId).catch((e: unknown) => {
+    inscricaoDoAluno(alunoId).then((r) => r ?? null, (e: unknown) => {
       if (e instanceof ErroApi && (e.status === 404 || e.status === 403)) return null;
       throw e;
     }));

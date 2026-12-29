@@ -436,7 +436,7 @@ class InscricaoComPerguntasIntegrationTest extends AbstractIntegrationTest {
         api.get(rota, membro("ALUNO_LER"), 403);
 
         api.get(rota, api.novoTreinador(), 404);
-        api.get("/alunos/" + api.criarAluno(admin, "Aluno Fictício Sem Inscrição") + "/inscricao", admin, 404);
+        api.get("/alunos/" + api.criarAluno(admin, "Aluno Fictício Sem Inscrição") + "/inscricao", admin, 204);
     }
 
     @Test
