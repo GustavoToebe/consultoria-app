@@ -4,6 +4,7 @@ import type { AgendaPessoal, Compromisso, EventoRequest } from '../src/api/agend
 import type { AlunoResumo } from '../src/api/tipos';
 import { json, PERMISSOES_TREINADOR, type PedidoFalso, sessao, simularApi, TREINADOR } from './api-falsa';
 import { fixarHoje } from './aluno';
+import { abrirCriar, abrirLinhas, campoDeHora } from './criarNaAgenda';
 import { caixaParada } from './layoutEstavel';
 
 /**
@@ -11,7 +12,7 @@ import { caixaParada } from './layoutEstavel';
  * no cabeçalho (celular) com o menu dos dois tipos; a barra única (Hoje, setas, período, Filtros e o segmento da visão); a
  * dica da semana vazia no meio da grade; e a janela "Criar" (o `EditorDaAgenda` desde 30/11) com o segmento do tipo, a troca
  * que mantém data, horário, local e observação, o fim que acompanha o início, a duração escrita, o dia inteiro, a agenda com
- * a bolinha, o rodapé (Cancelar e Salvar), os rótulos à vista e o "Sair sem salvar?". Relógio: segunda, 19/10/2026, 12:00
+ * a bolinha, o rodapé (Mais opções e Salvar), os rótulos à vista e o "Sair sem salvar?". Relógio: segunda, 19/10/2026, 12:00
  * de Brasília (o início sugerido é 12:00). Só dados fictícios.
  */
 
@@ -51,16 +52,6 @@ const corpos = (pedidos: PedidoFalso[], metodo: string, caminho: string) => pedi
 const caixa = async (l: Locator) => (await caixaParada(l))!;
 const centroY = (b: { y: number; height: number }) => b.y + b.height / 2;
 
-async function abrirCriar(page: Page, tipo: 'Compromisso com aluno' | 'Evento pessoal'): Promise<Locator> {
-  await page.getByRole('button', { name: 'Criar', exact: true }).click();
-  const menu = page.getByRole('menu', { name: 'Criar' });
-  await expect(menu.getByRole('menuitem')).toHaveCount(2);
-  await menu.getByRole('menuitem', { name: new RegExp(`^${tipo}\\.`) }).click();
-  const folha = page.getByRole('dialog', { name: 'Criar', exact: true });
-  await expect(folha.getByRole('radio', { name: tipo, exact: true, checked: true })).toBeVisible();
-  return folha;
-}
-
 for (const [largura, altura] of [[1280, 900], [390, 844]] as const) {
   test.describe(`${largura} px`, () => {
     test.use({ viewport: { width: largura, height: altura } });
@@ -82,8 +73,8 @@ for (const [largura, altura] of [[1280, 900], [390, 844]] as const) {
       await expect(criar).toHaveAttribute('aria-haspopup', 'menu');
       await criar.click();
       const menu = page.getByRole('menu', { name: 'Criar' });
-      await expect(menu.getByRole('menuitem', { name: /^Compromisso com aluno\./ })).toBeFocused();
-      await expect(menu.getByRole('menuitem', { name: /^Evento pessoal\./ })).toBeVisible();
+      await expect(menu.getByRole('menuitem', { name: 'Compromisso com aluno', exact: true })).toBeFocused();
+      await expect(menu.getByRole('menuitem', { name: 'Evento pessoal', exact: true })).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(menu).toBeHidden();
 
@@ -111,20 +102,19 @@ for (const [largura, altura] of [[1280, 900], [390, 844]] as const) {
       expect(errosDaPagina).toEqual([]);
     });
 
-    // Editor unificado (30/11): o mesmo editor nos dois tipos, sem painel rápido nem "Mais opções"; a hora é digitável.
+    // 29/12: a janela pequena com as linhas abertas; no PC, "Mais opções" vira a grande (`agenda-criar-google.spec.ts`).
     test('janela de criação: segmento, troca que mantém o que dá, fim acompanha o início, rótulos e rodapé', async ({ page }) => {
       const { pedidos, errosDaPagina } = await abrir(page);
       const folha = await abrirCriar(page, 'Compromisso com aluno');
-      const inicio = folha.getByRole('textbox', { name: 'Início', exact: true });
-      const fim = folha.getByRole('textbox', { name: 'Fim', exact: true });
+      await abrirLinhas(folha);
+      const inicio = campoDeHora(folha, 'Início');
+      const fim = campoDeHora(folha, 'Fim');
       // O fim aparece desde o começo: início na próxima meia hora e a duração padrão (1 h).
       await expect(inicio).toHaveValue('12:00');
       await expect(fim).toHaveValue('13:00');
-      // A duração escrita ao lado do fim e o atalho "1 h" marcado.
-      await expect(folha.getByText('1 h', { exact: true }).first()).toBeVisible();
-      await expect(folha.getByRole('radio', { name: '1 h', exact: true, checked: true })).toBeVisible();
-      await expect(folha.getByText('Alunos · 0 de 20')).toBeVisible();
-      await expect(folha.getByRole('button', { name: 'Mais opções', exact: true })).toHaveCount(0);
+      // O dia da semana e a duração escritos embaixo.
+      await expect(folha.getByText('Segunda · 1 h', { exact: true })).toBeVisible();
+      await expect(folha.getByRole('button', { name: 'Mais opções', exact: true })).toHaveCount(celular ? 0 : 1);
       // Fim acompanha o início mantendo a duração; no compromisso, passar da meia-noite é erro no fim ("O compromisso precisa terminar no mesmo dia").
       await inicio.fill('23:30');
       await expect(folha.getByText('Fim: O compromisso precisa terminar no mesmo dia', { exact: true })).toBeVisible();
@@ -133,11 +123,12 @@ for (const [largura, altura] of [[1280, 900], [390, 844]] as const) {
       await folha.getByLabel('Local (opcional)').fill('Sala 2');
       await folha.getByLabel('Observação (opcional)').fill('Trazer a ficha');
 
-      // Rodapé: Cancelar e o primário "Salvar".
-      const cancelar = await caixa(folha.getByRole('button', { name: 'Cancelar', exact: true }));
-      const salvar = await caixa(folha.getByRole('button', { name: 'Salvar', exact: true }));
-      if (celular) expect(salvar.y).toBeLessThan(cancelar.y);
-      else expect(cancelar.x + cancelar.width).toBeLessThanOrEqual(salvar.x);
+      // Rodapé: o primário "Salvar" por último; no PC, "Mais opções" antes dele.
+      await expect(folha.getByRole('button', { name: 'Salvar', exact: true })).toBeInViewport();
+      if (!celular) {
+        const mais = await caixa(folha.getByRole('button', { name: 'Mais opções', exact: true }));
+        expect(mais.x + mais.width).toBeLessThanOrEqual((await caixa(folha.getByRole('button', { name: 'Salvar', exact: true }))).x);
+      }
 
       // Escolhe um aluno e troca para o evento: data, horário, local e observação vão; o aluno fica só no compromisso (aviso).
       await folha.getByRole('button', { name: /^Aluno: Adicionar/ }).click();
@@ -149,7 +140,7 @@ for (const [largura, altura] of [[1280, 900], [390, 844]] as const) {
       await expect(inicio).toHaveValue('09:00');
       await expect(folha.getByLabel('Local (opcional)')).toHaveValue('Sala 2');
       await expect(folha.getByLabel('Descrição (opcional)')).toHaveValue('Trazer a ficha');
-      for (const r of ['Título', 'Data', 'Local (opcional)', 'Descrição (opcional)']) await expect(folha.getByText(r, { exact: true })).toBeVisible();
+      for (const r of ['Título', 'Data', 'Local (opcional)', 'Descrição (opcional)']) await expect(folha.getByLabel(r, { exact: true })).toBeVisible();
       await folha.getByRole('button', { name: 'Agenda: Pessoal, azul. Escolher.', exact: true }).click();
       const agendas = page.getByRole('dialog', { name: 'Escolher agenda', exact: true });
       await agendas.getByRole('radio', { name: 'Estudos, violeta', exact: true }).click();
@@ -157,13 +148,13 @@ for (const [largura, altura] of [[1280, 900], [390, 844]] as const) {
       await expect(folha.getByRole('button', { name: 'Agenda: Estudos, violeta. Escolher.', exact: true })).toBeVisible();
 
       // Dia inteiro (só no evento): ligado, somem o início e o fim.
-      await folha.getByRole('switch', { name: 'Dia inteiro' }).click();
+      await folha.getByRole('checkbox', { name: 'Dia inteiro' }).click();
       await expect(inicio).toHaveCount(0);
       await page.screenshot({ path: test.info().outputPath(`janela-evento-${largura}.png`) });
 
       // Volta ao compromisso: o aluno continua lá; título e dia inteiro ficam só no evento.
       await folha.getByLabel('Título', { exact: true }).fill('Estudo de teste');
-      await folha.getByRole('radio', { name: 'Compromisso com aluno', exact: true }).click();
+      await folha.getByRole('radio', { name: 'Compromisso', exact: true }).click();
       await expect(folha.getByText('Fica só no evento pessoal: título e dia inteiro.', { exact: true })).toBeVisible();
       await expect(folha.getByRole('button', { name: `Remover ${ANA.nome}`, exact: true })).toBeVisible();
       await expect(folha.getByLabel('Observação (opcional)')).toHaveValue('Trazer a ficha');
@@ -181,9 +172,9 @@ for (const [largura, altura] of [[1280, 900], [390, 844]] as const) {
 
     test('Sair sem salvar? só com alteração; Continuar editando mantém, Sair fecha sem salvar', async ({ page }) => {
       const { pedidos } = await abrir(page);
-      // Sem nada digitado, Cancelar fecha direto.
+      // Sem nada digitado, Fechar fecha direto.
       let folha = await abrirCriar(page, 'Evento pessoal');
-      await folha.getByRole('button', { name: 'Cancelar', exact: true }).click();
+      await folha.getByRole('button', { name: 'Fechar', exact: true }).click();
       await expect(folha).toBeHidden();
 
       folha = await abrirCriar(page, 'Evento pessoal');
@@ -193,7 +184,7 @@ for (const [largura, altura] of [[1280, 900], [390, 844]] as const) {
       await expect(pergunta).toBeVisible();
       await pergunta.getByRole('button', { name: 'Continuar editando', exact: true }).click();
       await expect(folha.getByLabel('Título', { exact: true })).toHaveValue('Rascunho');
-      await folha.getByRole('button', { name: 'Cancelar', exact: true }).click();
+      await folha.getByRole('button', { name: 'Fechar', exact: true }).click();
       await page.getByRole('alertdialog', { name: 'Sair sem salvar?' }).getByRole('button', { name: 'Sair sem salvar', exact: true }).click();
       await expect(folha).toBeHidden();
       // Abrir de novo começa limpo.

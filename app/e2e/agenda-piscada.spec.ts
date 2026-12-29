@@ -1,7 +1,8 @@
-import { expect, type Locator, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
 import { json, PERMISSOES_TREINADOR, type PedidoFalso, type Resposta, type RespostasApi, sessao, simularApi, TREINADOR } from './api-falsa';
 import { fixarHoje } from './aluno';
+import { abrirCriar, abrirLinhas, campoDeHora, escolherHora } from './criarNaAgenda';
 import { API_DA_AGENDA } from './sem-faixa-vazia/dados-a/agenda-e-comunidade';
 
 /**
@@ -178,14 +179,6 @@ test.describe('setas, voltar e movimento reduzido', () => {
   });
 });
 
-const abrirCriar = async (page: Page, tipo: string): Promise<Locator> => {
-  await page.getByRole('button', { name: 'Criar', exact: true }).click();
-  await page.getByRole('menu', { name: 'Criar' }).getByRole('menuitem', { name: new RegExp(`^${tipo}\\.`) }).click();
-  const folha = page.getByRole('dialog', { name: 'Criar', exact: true });
-  await expect(folha.getByRole('radio', { name: tipo, exact: true, checked: true })).toBeVisible();
-  return folha;
-};
-
 for (const [largura, altura] of LARGURAS) {
   test.describe(`janela Criar em ${largura} px`, () => {
     test.use({ viewport: { width: largura, height: altura } });
@@ -199,8 +192,8 @@ for (const [largura, altura] of LARGURAS) {
           const d = document.querySelector('[role="dialog"]')!;
           const c = (e: Element) => { const r = e.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), l: Math.round(r.width), a: Math.round(r.height) }; };
           const primeiro = document.querySelector('[data-testid="primeiro-bloco"]');
-          const inicio = document.querySelector('input[aria-label="Início"]');
-          return { janela: c(d), primeiro: primeiro ? c(primeiro) : null, inicio: inicio ? c(inicio) : null };
+          const segmento = document.querySelector('[role="radiogroup"][aria-label="O que criar"]');
+          return { janela: c(d), primeiro: primeiro ? c(primeiro) : null, segmento: segmento ? c(segmento) : null };
         });
       };
       const compromisso = await medir();
@@ -218,9 +211,10 @@ test('trocar de tipo mantém data, hora, duração, repetição, local e notific
   await page.setViewportSize({ width: 1280, height: 900 });
   await abrir(page);
   const folha = await abrirCriar(page, 'Compromisso com aluno');
+  await abrirLinhas(folha);
   await folha.getByLabel('Data', { exact: true }).fill('22/10/2026');
-  await folha.getByRole('textbox', { name: 'Início', exact: true }).fill('09:00');
-  await folha.getByRole('radio', { name: '45 min', exact: true }).click();
+  await campoDeHora(folha, 'Início').fill('09:00');
+  await escolherHora(page, folha, 'Fim', '09:45, 45 min');
   await folha.getByLabel('Local (opcional)').fill('Sala 2');
   await folha.getByRole('button', { name: 'Adicionar notificação', exact: true }).click();
   await folha.getByRole('button', { name: /^Repetição: / }).click();
@@ -228,17 +222,17 @@ test('trocar de tipo mantém data, hora, duração, repetição, local e notific
   await folha.getByLabel('Quantas vezes').fill('6');
   const conferir = async () => {
     await expect(folha.getByLabel('Data', { exact: true })).toHaveValue('22/10/2026');
-    await expect(folha.getByRole('textbox', { name: 'Início', exact: true })).toHaveValue('09:00');
-    await expect(folha.getByRole('textbox', { name: 'Fim', exact: true })).toHaveValue('09:45');
+    await expect(campoDeHora(folha, 'Início')).toHaveValue('09:00');
+    await expect(campoDeHora(folha, 'Fim')).toHaveValue('09:45');
     await expect(folha.getByRole('button', { name: 'Repetição: Toda semana. Escolher.', exact: true })).toBeVisible();
     await expect(folha.getByRole('checkbox', { name: 'Quinta-feira', exact: true })).toBeChecked();
     await expect(folha.getByLabel('Quantas vezes')).toHaveValue('6');
     await expect(folha.getByLabel('Local (opcional)')).toHaveValue('Sala 2');
-    await expect(folha.getByText('Notificações · 2 de 5')).toBeVisible();
+    await expect(folha.getByRole('group', { name: 'Notificações, 2 de 5' })).toBeVisible();
   };
   await conferir();
   await folha.getByRole('radio', { name: 'Evento pessoal', exact: true }).click();
   await conferir();
-  await folha.getByRole('radio', { name: 'Compromisso com aluno', exact: true }).click();
+  await folha.getByRole('radio', { name: 'Compromisso', exact: true }).click();
   await conferir();
 });

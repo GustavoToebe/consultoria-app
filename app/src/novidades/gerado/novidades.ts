@@ -3,6 +3,25 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2026-12-agenda-janela-criar",
+    "data": "2026-12-29",
+    "titulo": "Agenda: criar compromisso e evento ficou mais rápido",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Agenda",
+    "para": [
+      "AGENDA_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/agenda",
+    "video": null,
+    "capitulos": [],
+    "resumo": "O Criar abre uma janela pequena, com o próximo horário livre já sugerido e marcado na grade. O resto fica em linhas que abrem ao tocar, e Mais opções mostra o seu dia ao lado: arraste o compromisso para mudar o horário.",
+    "corpo": "- **Tudo na mesma janela:** alunos ou título em cima; horário, local, observação, notificações e responsável em linhas. Toque para abrir, toque no ícone para fechar: nada se perde.\n- **A lista do fim diz a duração**, como \"10:00 · 1 h\". Digitar a hora continua valendo.\n- **Mais opções** (no computador) leva o que você já preencheu para a janela grande, com o dia do responsável à direita.\n- **Editar** usa a mesma janela.\n- **No celular** é uma tela só, com o Salvar sempre à vista.",
+    "prs": []
+  },
+  {
     "id": "nov-2026-12-assistente-explicado",
     "data": "2026-12-28",
     "titulo": "Assistente de IA: a tela agora explica como o Over aprende com você",

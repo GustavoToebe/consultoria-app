@@ -286,7 +286,7 @@ interface PropsDoBloco<T extends ItemDaAgenda> {
   hoje: string;
   /** Início: a atualização é link direto para a tela dela (`<a href>`), sem o balão. */
   atualizacaoEhLink?: boolean;
-  aoAbrir: (item: T, origem?: HTMLElement | null) => void;
+  aoAbrir?: (item: T, origem?: HTMLElement | null) => void;
   /** Aberto no balão ou nos detalhes: contorno forte e o fundo mais forte. */
   escolhido?: boolean;
   /**
@@ -335,7 +335,8 @@ export function BlocoDaAgenda<T extends ItemDaAgenda>({ item, hoje, atualizacaoE
   const nomeInteiro = aberto || statusEmbaixo;
   const titulo = nomeInteiro && calendario ? tituloCompleto(calendario) : alunos > 1 ? `${alunos} alunos` : calendario ? tituloCurto(calendario) : item.titulo;
   const href = atualizacaoEhLink && calendario?.fonte.origem === 'ATUALIZACAO' ? caminhoAtualizacaoTreinador(calendario.fonte.atualizacao, { situacao: 'PROXIMAS', meus: false }) : null;
-  const toque = href ? { accessibilityRole: 'link' as const, ...propsDeLink(href, () => router.push(href)) }
+  // Sem `aoAbrir` é só para olhar: o nome vai inteiro ao leitor, sem botão nem Tab.
+  const toque = !aoAbrir ? { role: 'img' as const, focusable: false, tabIndex: -1 as const } : href ? { accessibilityRole: 'link' as const, ...propsDeLink(href, () => router.push(href)) }
     : { accessibilityRole: 'button' as const, onPress: (e?: GestureResponderEvent) => aoAbrir(item, elementoDoToque(e)) };
   const iconeDoTipoVisto = <View aria-hidden importantForAccessibility="no-hide-descendants" style={estilos.icone}>
     <IconeDoTipo item={item} cor={corDe(item.cor)} tamanho={TAMANHO_DO_ICONE} />
@@ -392,7 +393,7 @@ export function BlocoDaAgenda<T extends ItemDaAgenda>({ item, hoje, atualizacaoE
     <Pressable {...toque} accessibilityLabel={rotuloDoItemDaAgenda(item, hoje)}
       onHoverIn={() => mudar(true)} onHoverOut={() => mudar(false)} onFocus={() => mudar(true)} onBlur={() => mudar(false)}
       onLayout={(e) => setLargura(Math.round(e.nativeEvent.layout.width))}
-      style={(e) => [altura !== undefined ? estilos.bloco : estilos.blocoEmLinha, compacto && estilos.compacto, coresDe(item.cor, sobre(e), escolhido, estado), aberto && estiloAberto]}>
+      style={(e) => [altura !== undefined ? estilos.bloco : estilos.blocoEmLinha, compacto && estilos.compacto, coresDe(item.cor, sobre(e), escolhido, estado), aberto && estiloAberto, !aoAbrir && CURSOR_DE_QUEM_CONTEM]}>
       {corpo}
     </Pressable>
   );
@@ -421,6 +422,9 @@ const TAMANHO_DO_ICONE = 14;
 const VAO_DA_LINHA = 4;
 /** Onde começa o texto do item compacto (faixa, respiro, ícone do tipo e vão): o "+7" se alinha nele. */
 export const INICIO_DO_TEXTO = LARGURA_DA_FAIXA + espaco(0.5) + TAMANHO_DO_ICONE + VAO_DA_LINHA;
+
+/** O bloco só para olhar segue o cursor da grade (o de arrastar, no que se arrasta). O `inherit` não está no tipo do React Native. */
+const CURSOR_DE_QUEM_CONTEM = (Platform.OS === 'web' ? { cursor: 'inherit' } : {}) as unknown as ViewStyle;
 
 const estilos = StyleSheet.create({
   // A faixa da cor é a borda esquerda (8 px); o que entra já foi medido para caber (`arranjoDoBloco`), com reticências.
