@@ -259,7 +259,8 @@ public class ExportacaoService {
         // Tags do aluno (V093): os nomes, com a permissão da ficha (ALUNO_LER). Anonimizado: a ligação já saiu, a seção vai vazia.
         var tagsDoAluno = secao(AcessoAtual.pode("ALUNO_LER"), "tags", omitidas, () -> tags.nomesDoAluno(alunoId));
         // Quando o aluno autorizou os avisos pelo WhatsApp e o histórico deles (tipo, situação, datas; nunca texto nem telefone),
-        // com a permissão da ficha (ALUNO_LER). Roda com a chave do WhatsApp ligada ou não: o dado fica.
+        // com a permissão da ficha (ALUNO_LER); os de cobrança pedem também FINANCEIRO_LER.
+        // Roda com a chave do WhatsApp ligada ou não: o dado fica.
         var avisosWhatsApp = AcessoAtual.pode("ALUNO_LER") ? avisosPeloWhatsApp.exportarDoAluno(alunoId) : null;
         if (avisosWhatsApp == null) {
             omitidas.add("avisosPeloWhatsApp");

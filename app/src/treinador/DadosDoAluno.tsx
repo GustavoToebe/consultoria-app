@@ -45,6 +45,7 @@ import { RegrasDoAlunoNaFicha } from './regras/RegrasDoAlunoNaFicha';
 import { ChipDeTag } from './tags/ChipDeTag';
 import { gravarTags } from './tags/gravarTags';
 import { nomesDasTags } from './tags/textosDasTags';
+import { LinhaDosAvisosNaFicha } from './whatsapp/LinhaDosAvisosNaFicha';
 import { useCarregarDaFicha } from './cacheDaFicha';
 
 const PADRAO = 'Padrão da consultoria';
@@ -228,6 +229,7 @@ function Leitura({ aluno, padrao, metaPadrao, questionario, aoAlterar, editando,
               nota={!aluno.temAcesso && !aluno.anonimizado ? NOTA_TELEFONE_SEM_ACESSO : undefined}
               acoes={telefone ? <BotoesDeContato tipo="telefone" valor={telefone} nome={aluno.nome} comWhatsapp={!redes.whatsappNoCartao} /> : undefined} />
             {sensivel ? <Par rotulo="Endereço" valor={enderecoParaLeitura(aluno.endereco)} /> : null}
+            {aluno.anonimizado ? null : <LinhaDosAvisosNaFicha alunoId={aluno.id} />}
           </ListaDeDados>
         </Cartao>
     ),
