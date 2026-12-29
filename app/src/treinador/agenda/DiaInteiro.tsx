@@ -22,7 +22,7 @@ const PARTE_DA_JANELA = 0.4;
 /** No Dia, cada item de dia inteiro ocupa uma coluna de pelo menos isto. */
 const COLUNA_DO_ITEM = 280;
 
-interface DosItens { hoje: string; aoAbrir: AoAbrirItem; escolhido: string | null; barraFina: object }
+interface DosItens { hoje: string; aoAbrir?: AoAbrirItem; escolhido: string | null; barraFina: object }
 
 /**
  * "Dia todo" da Semana (22/12): até 5 itens por dia ou 4 e o "+7", que abre a lista só daquele dia. Com algo escondido, a seta

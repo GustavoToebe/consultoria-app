@@ -159,6 +159,8 @@ class ArquiteturaTest {
             "br.com.treinos.api.listadeespera.ListaDeEsperaRepositorio",
             // V299: temas de hoje dos posts (tabela global, iguais para todas as consultorias, sem dado de ninguém)
             "br.com.treinos.api.posts.TemaDoDiaRepositorio",
+            // V561: materiais da Central (tabelas globais, gravadas pelo job sem TenantContext; o treinador só lê)
+            "br.com.treinos.api.posts.MaterialRepositorio",
             "br.com.treinos.api.execucao.ExecucaoUpsert",
             // V368: registro de cardio (upsert pela chave natural ou pelo id, consultoria e aluno explícitos)
             "br.com.treinos.api.cardio.CardioUpsert",

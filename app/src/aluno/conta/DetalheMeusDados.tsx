@@ -17,6 +17,7 @@ import {
 import { LIMITES_QUESTIONARIO } from '../../dominio/questionario';
 import { redesDoAluno, REDES_SOCIAIS_DO_ALUNO } from '../../dominio/redesSociais';
 import { OPCOES_DE_SEXO, rotuloDoSexo, sexoDoCampo } from '../../dominio/sexo';
+import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
@@ -57,6 +58,7 @@ const RECARREGAM = new Set([CPF_SO_PELO_TREINADOR, DATA_NASCIMENTO_SO_PELO_TREIN
 export function DetalheMeusDados({ dados, aoFechar, aoSalvarNascimento }: { dados: Carga<MeusDadosResponse>; aoFechar: () => void; aoSalvarNascimento: () => void }) {
   const { cores } = useTema();
   const { avisar } = useAviso();
+  const { cicloHabilitado, recarregarPerfil } = useSessao();
   const [form, setForm] = useState<FormMeusDados | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [doServidor, setDoServidor] = useState<ErrosMeusDados>(SEM_ERROS);
@@ -81,7 +83,10 @@ export function DetalheMeusDados({ dados, aoFechar, aoSalvarNascimento }: { dado
         setSalvando(false);
         dados.definir(novo);
         setForm(null);
-        if (sexoDoCampo(novo.sexo) !== sexoAntes) avisarQueOSexoMudou();
+        if (sexoDoCampo(novo.sexo) !== sexoAntes) {
+          avisarQueOSexoMudou();
+          void recarregarPerfil().catch(() => undefined);
+        }
         if (novo.dataNascimento !== resp.dataNascimento) aoSalvarNascimento();
         avisar('Seus dados foram salvos.', 'sucesso');
       },
@@ -163,6 +168,7 @@ export function DetalheMeusDados({ dados, aoFechar, aoSalvarNascimento }: { dado
                   </SecaoDeRedes>
                   <View style={estilos.campo}>
                     <Escolha rotulo="Sexo" valor={form.sexo} aoMudar={(sexo) => mudar({ sexo })} opcoes={OPCOES_DO_SEXO} />
+                    {cicloHabilitado && !form.sexo ? <Texto variante="pequeno">Alguns recursos, como o ciclo menstrual, dependem deste campo.</Texto> : null}
                     {doServidor.sexo ? <Texto variante="pequeno" cor={cores.perigo} accessibilityLiveRegion="polite">{doServidor.sexo}</Texto> : null}
                   </View>
                   <Campo rotulo="Profissão (opcional)" valor={form.profissao} aoMudar={(profissao) => mudar({ profissao })} erro={doServidor.profissao}

@@ -8,7 +8,7 @@ import type { Atualizacao, RespostaAtualizacao, RespostasAtualizacao } from '../
 import { limitesNovaDataAtraso, novaDataAtrasoValida, podeResponderAtualizacao, SELO_ENVIADA_DO_ALUNO, statusAtualizacao } from '../../dominio/atualizacao';
 import { rascunhoVigente } from '../../dominio/atualizacaoQuestionario';
 import { erroDoEnvioNoCampo } from '../../dominio/campoItensDoPlano';
-import { hojeDoCiclo, temInicioRecente } from '../../dominio/cicloMenstrual';
+import { configDoCiclo, ehCicloNatural, temInicioRecente } from '../../dominio/cicloMenstrual';
 import { dataDaTelaNaFaixa, erroDaData } from '../../dominio/datasValidas';
 import { avisoDeNaoEnviada, outraParaEnviar, rascunhoTemRespostas, type NaoEnviada } from '../../dominio/envioDaAtualizacao';
 import { dataParaTela, hojeIso, somarDias } from '../../dominio/formatos';
@@ -247,7 +247,8 @@ export function FormularioAtualizacao({atualizacao,somenteLeitura=false,rascunho
 function AvisoDaMenstruacao() {
   const ciclo = useCicloDaAluna();
   if (!ciclo.online || !ciclo.dados?.ativo) return null;
-  if (temInicioRecente(ciclo.dados.registros ?? [], hojeDoCiclo())) return null;
+  const { momentos, hoje } = configDoCiclo(ciclo.dados);
+  if (!ehCicloNatural(momentos, hoje) || temInicioRecente(ciclo.dados.registros ?? [], hoje)) return null;
   return <ItemDeLista titulo="Confira se sua última menstruação está registrada" href="/aluno/ciclo" />;
 }
 

@@ -3,6 +3,42 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2026-12-agenda-janela-criar",
+    "data": "2026-12-29",
+    "titulo": "Agenda: criar compromisso e evento ficou mais rápido",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Agenda",
+    "para": [
+      "AGENDA_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/agenda",
+    "video": null,
+    "capitulos": [],
+    "resumo": "O Criar abre uma janela pequena, com o próximo horário livre já sugerido e marcado na grade. O resto fica em linhas que abrem ao tocar, e Mais opções mostra o seu dia ao lado: arraste o compromisso para mudar o horário.",
+    "corpo": "- **Tudo na mesma janela:** alunos ou título em cima; horário, local, observação, notificações e responsável em linhas. Toque para abrir, toque no ícone para fechar: nada se perde.\n- **A lista do fim diz a duração**, como \"10:00 · 1 h\". Digitar a hora continua valendo.\n- **Mais opções** (no computador) leva o que você já preencheu para a janela grande, com o dia do responsável à direita.\n- **Editar** usa a mesma janela.\n- **No celular** é uma tela só, com o Salvar sempre à vista.",
+    "prs": []
+  },
+  {
+    "id": "nov-2026-12-app-do-aluno-na-ficha",
+    "data": "2026-12-29",
+    "titulo": "Veja na ficha se o app do aluno está atualizado",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Alunos",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "A ficha do aluno mostra se ele está no app atualizado ou num Android antigo, com uma mensagem pronta de WhatsApp para a troca. Em Aparência e preferências, você e seus alunos veem o dia da versão e podem procurar atualização.",
+    "corpo": "",
+    "prs": []
+  },
+  {
     "id": "nov-2026-12-avisos-de-interessados",
     "data": "2026-12-29",
     "titulo": "Aviso na hora quando chega um interessado",
@@ -93,6 +129,25 @@ export const NOVIDADES: readonly Novidade[] = [
     "video": null,
     "capitulos": [],
     "resumo": "No exercício de cardio, Usar receita de cardio traz 9 prontas (leve, HIIT, SIT, RST e mais) e as que você salvar, com o tempo total e o desenho de cada bloco. O editor também mostra o desenho do treino, e o bloco novo não aparece mais com erro antes de você preencher.",
+    "corpo": "",
+    "prs": []
+  },
+  {
+    "id": "nov-2026-12-reserva-online-telas",
+    "data": "2026-12-29",
+    "titulo": "Reserva online mais fácil de configurar",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Agenda",
+    "para": [
+      "AGENDA_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/reserva-online",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Ligue os dias em que atende, escolha os horários e copie para os outros dias. Férias e feriados vão num calendário, cada link fica num cartão com Copiar e Ver página, e a Agenda ganhou o atalho Reserva online.",
     "corpo": "",
     "prs": []
   },

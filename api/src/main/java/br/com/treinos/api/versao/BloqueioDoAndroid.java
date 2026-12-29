@@ -142,6 +142,27 @@ public class BloqueioDoAndroid {
     }
 
     /**
+     * Situação do app para a ficha, com a versão mínima como régua (vale com o nível desligado). A web se atualiza sozinha;
+     * sem mínima, ou em app sem régua (iPhone, computador, aba web de antes da versão), nulo: não se afirma o que não se sabe.
+     */
+    public SituacaoDoApp situacaoDe(ClienteDoApp cliente) {
+        String destino = apkUrl().isEmpty() ? null : apkUrl();
+        if (cliente.versao() == null) {
+            return cliente.tipo() == ClienteDoApp.Tipo.ANDROID
+                    ? new SituacaoDoApp(SituacaoDoApp.Situacao.ANDROID_ANTIGO, null, destino) : null;
+        }
+        if (cliente.tipo() == ClienteDoApp.Tipo.WEB) {
+            return new SituacaoDoApp(SituacaoDoApp.Situacao.ATUALIZADO, null, null);
+        }
+        if (cliente.tipo() != ClienteDoApp.Tipo.ANDROID || regra.minima().isEmpty()) {
+            return null;
+        }
+        return cliente.androidAbaixoDe(regra.minima())
+                ? new SituacaoDoApp(SituacaoDoApp.Situacao.DESATUALIZADO, cliente.publicadaEm(), destino)
+                : new SituacaoDoApp(SituacaoDoApp.Situacao.ATUALIZADO, null, null);
+    }
+
+    /**
      * Porta de toda sessão (login, código, escolha, convite, cadastro; e a renovação, só no TOTAL). 403 {@code ACESSO_BLOQUEADO}, que o
      * app antigo já sabe mostrar sem apagar o que está no aparelho como faria com um 401.
      */

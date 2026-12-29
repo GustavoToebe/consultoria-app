@@ -802,13 +802,16 @@ export const salvarMeusDados = (corpo: MeusDadosRequest) =>
 
 export const cicloDaAluna = () =>
   requisicao<import("./tipos").CicloDaAluna>("/aluno/ciclo");
-export const ativarCiclo = (
-  consentimentoVersao: number,
-  duracaoHabitual: number | null,
-) =>
+/** Liga, religa ou revisa o texto antigo. */
+export const ativarCiclo = (corpo: {
+  consentimentoVersao: number;
+  duracaoHabitual: number | null;
+  compartilhamento: import("../dominio/cicloMenstrual").CompartilhamentoDoCiclo;
+  momento: import("./tipos").MomentoDoCicloApi;
+}) =>
   requisicao<import("./tipos").CicloDaAluna>("/aluno/ciclo/ativar", {
     metodo: "POST",
-    corpo: { consentimentoVersao, duracaoHabitual },
+    corpo,
   });
 export const desativarCiclo = () =>
   requisicao<import("./tipos").CicloDaAluna>("/aluno/ciclo/desativar", {
@@ -864,6 +867,35 @@ export const cicloDoAluno = (alunoId: string) =>
   requisicao<import("./tipos").CicloDoTreinador>(
     `/alunos/${seg(alunoId)}/ciclo`,
   );
+export const compartilharCiclo = (
+  compartilhamento: import("../dominio/cicloMenstrual").CompartilhamentoDoCiclo,
+) =>
+  requisicao<import("./tipos").CicloDaAluna>("/aluno/ciclo/compartilhamento", {
+    metodo: "PUT",
+    corpo: { compartilhamento },
+  });
+export const gravarMomentoDoCiclo = (
+  momento: import("./tipos").MomentoDoCicloApi,
+) =>
+  requisicao<import("./tipos").CicloDaAluna>("/aluno/ciclo/momentos", {
+    metodo: "POST",
+    corpo: momento,
+  });
+export const alterarMomentoDoCiclo = (
+  momento: import("./tipos").MomentoDoCicloApi,
+) =>
+  requisicao<import("./tipos").CicloDaAluna>(
+    `/aluno/ciclo/momentos/${seg(momento.id)}`,
+    { metodo: "PUT", corpo: momento },
+  );
+export const apagarMomentoDoCiclo = (id: string) =>
+  requisicao<import("./tipos").CicloDaAluna>(
+    `/aluno/ciclo/momentos/${seg(id)}`,
+    { metodo: "DELETE" },
+  );
+/** O arquivo é da titular: não passa por tela nem fica em memória além do download. */
+export const exportarMeuCiclo = () =>
+  requisicao<unknown>("/aluno/ciclo/exportacao");
 
 /** 404 = sem foto. */
 export const baixarFotoDePerfil = () =>
@@ -3794,7 +3826,7 @@ export const conversasDoAgente = () =>
 export const conversaDoAgente = (id: string) =>
   requisicao<import("./tipos").ConversaDoAgente>(`/agente/conversas/${seg(id)}`);
 /** A resposta chega inteira (sem fluxo): o servidor trabalha até 90 s, então o prazo aqui é maior que o dele. */
-export const enviarAoAgente = (conversaId: string, corpo: { texto: string }, sinal?: AbortSignal) =>
+export const enviarAoAgente = (conversaId: string, corpo: { texto: string; forca?: import("./tipos").ForcaDoOver }, sinal?: AbortSignal) =>
   requisicao<import("./tipos").RespostaDoAgente>(`/agente/conversas/${seg(conversaId)}/mensagens`, {
     metodo: "POST",
     corpo,
@@ -3823,7 +3855,7 @@ export const recusarPropostaDoAgente = (id: string) =>
 export const identidadeDoAgente = () =>
   requisicao<import("./tipos").IdentidadeDoAgente>("/agente/configuracao");
 /** MARCA_ALTERAR. O nome é "Over" para todos, e a API ignora o que vier. */
-export const salvarIdentidadeDoAgente = (corpo: Pick<import("./tipos").IdentidadeDoAgente, "tom">) =>
+export const salvarIdentidadeDoAgente = (corpo: Partial<Pick<import("./tipos").IdentidadeDoAgente, "tom" | "forca">>) =>
   requisicao<import("./tipos").IdentidadeDoAgente>("/agente/configuracao", { metodo: "PUT", corpo });
 
 /** Um combinado do "Como eu trabalho" de cada vez (Começo rápido e "Guardar isso?"). MARCA_ALTERAR e AGENTE_USAR; o texto que já existe volta como está. */

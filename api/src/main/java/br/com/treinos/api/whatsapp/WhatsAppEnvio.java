@@ -13,7 +13,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Um aviso da fila, só para leitura pela JPA (a exportação do aluno): quem grava e muda a situação é o
+ * Um aviso da fila, só para leitura pela JPA (a exportação do aluno e o histórico do treinador): quem grava e muda a situação é o
  * {@link WhatsAppRepositorio}. Não guarda texto, telefone nem nome.
  */
 @Entity
@@ -36,6 +36,10 @@ public class WhatsAppEnvio {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Situacao situacao;
+    /** Códigos crus do cancelamento e da falha: saem só como texto ({@link MotivosDoAviso}). */
+    private String motivo;
+    @Column(name = "codigo_erro")
+    private String codigoErro;
     @Column(name = "enviado_em")
     private Instant enviadoEm;
     @Column(name = "entregue_em")
@@ -49,6 +53,9 @@ public class WhatsAppEnvio {
     }
 
     public UUID getId() { return id; }
+    public UUID getAlunoId() { return alunoId; }
+    public String getMotivo() { return motivo; }
+    public String getCodigoErro() { return codigoErro; }
     public TipoDeAviso getTipo() { return tipo; }
     public Situacao getSituacao() { return situacao; }
     public Instant getEnviadoEm() { return enviadoEm; }

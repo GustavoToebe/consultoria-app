@@ -8,6 +8,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -56,6 +57,14 @@ public class VersaoDoAppRepositorio {
             org.slf4j.LoggerFactory.getLogger(VersaoDoAppRepositorio.class)
                     .warn("Versão do app não registrada ({}).", e.getClass().getSimpleName());
         }
+    }
+
+    /** O app usado por último. O registro é a cada {@link #INTERVALO}, então entre dois apps a ordem tem essa folga. */
+    public Optional<ClienteDoApp> ultimoDoUsuario(UUID consultoriaId, UUID usuarioId) {
+        return jdbc.query("select tipo, versao, runtime from versao_do_app where consultoria_id = ? and usuario_id = ? "
+                + "order by visto_em desc limit 1",
+                (rs, i) -> new ClienteDoApp(ClienteDoApp.Tipo.valueOf(rs.getString(1)), rs.getString(2), rs.getString(3)),
+                consultoriaId, usuarioId).stream().findFirst();
     }
 
     String email(UUID consultoriaId, UUID usuarioId) {

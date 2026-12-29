@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 
 import { consumoDaEscrita, type DadosDoPost, type DocumentoDoPost, type PedidoDePost } from '../../api/posts';
-import { NOME_DO_AGENTE } from '../../dominio/agente';
+import type { ForcaDoOver } from '../../api/tipos';
+import { FORCAS_DO_OVER, NOME_DO_AGENTE, semCreditoNaForca } from '../../dominio/agente';
 import { FORMATOS_DA_ARTE } from '../../dominio/arte';
 import { ideiaDasRespostas, PAGINAS_DO_CARROSSEL, PERGUNTAS_SEM_IDEIA, temTexto } from '../../dominio/geracaoDoPost';
 import { contagemDePaginas, LIMITES_DO_POST, NOMES_DO_FORMATO, PAGINAS_MAXIMAS, PROPORCAO_DO_FORMATO, textoDoConsumo, type MarcaDoPost } from '../../dominio/post';
@@ -51,6 +52,8 @@ export function FolhaCriarComOver({ visivel, ideiaInicial = '', rascunho, marca,
   const [respostas, setRespostas] = useState(SEM_RESPOSTAS);
   const [escolhidas, setEscolhidas] = useState<number | null>(null);
   const [detalhes, setDetalhes] = useState(false);
+  // Nula = a da consultoria. A escolhida aqui vale só para este post.
+  const [forca, setForca] = useState<ForcaDoOver | null>(null);
   const [tentativa, setTentativa] = useState<{ chave: string; pedido: string } | null>(null);
   const [gerando, setGerando] = useState(false);
   const [erro, setErro] = useState<unknown>(null);
@@ -65,14 +68,16 @@ export function FolhaCriarComOver({ visivel, ideiaInicial = '', rascunho, marca,
 
   // Até a pessoa mexer, vale o tamanho do carrossel que já está no post.
   const paginas = escolhidas ?? (documento.paginas.length > 1 ? documento.paginas.length : PAGINAS_DO_CARROSSEL);
-  const consumo = useCarregar(visivel ? `consumo-${paginas}` : null, () => consumoDaEscrita(paginas));
-  const pedido = { ideia: ideia.trim(), objetivo: rascunho.objetivo?.trim() || null, publico: rascunho.publico?.trim() || null, paginas };
+  const consumo = useCarregar(visivel ? `consumo-${paginas}-${forca ?? ''}` : null, () => consumoDaEscrita(paginas, forca ?? undefined));
+  const pedido = { ideia: ideia.trim(), objetivo: rascunho.objetivo?.trim() || null, publico: rascunho.publico?.trim() || null, paginas, ...(forca && { forca }) };
   const { campos, geral } = erro ? separarErros(erro, NA_TELA) : { campos: {} as Record<string, string>, geral: null };
-  const saldo = consumo.dados;
+  // Enquanto a conta da força (ou das páginas) nova não chega, a faixa anterior não vale.
+  const saldo = consumo.dadosDeOutraChave ? undefined : consumo.dados;
   const semCredito = !!saldo && saldo.disponivel < saldo.minimo;
+  const faltaDaForca = semCredito ? semCreditoNaForca(saldo.forca) : null;
   const motivo = consumo.erro ? `O ${NOME_DO_AGENTE} não está disponível agora.`
     : !saldo ? 'Conferindo os créditos.'
-      : semCredito ? `Faltam créditos. Peça menos páginas ou escreva sem o ${NOME_DO_AGENTE}.`
+      : semCredito ? faltaDaForca ?? `Faltam créditos. Peça menos páginas ou escreva sem o ${NOME_DO_AGENTE}.`
         : bloqueio ?? (pedido.ideia ? null : 'Conte a ideia do post primeiro.');
 
   // As respostas escrevem no próprio campo; quem mexe no texto fica com o dele, e as perguntas saem da frente.
@@ -96,7 +101,7 @@ export function FolhaCriarComOver({ visivel, ideiaInicial = '', rascunho, marca,
       setErro(e);
       const { campos: comErro } = separarErros(e, NA_TELA);
       if (comErro.objetivo || comErro.publico) setDetalhes(true);
-      if (codigoApi(e) === 'CREDITOS_IA_ESGOTADOS') consumo.recarregar();
+      if (codigoApi(e)?.startsWith('CREDITOS_IA_')) consumo.recarregar();
     } finally {
       setGerando(false);
     }
@@ -134,6 +139,12 @@ export function FolhaCriarComOver({ visivel, ideiaInicial = '', rascunho, marca,
           opcoes={FORMATOS_DA_ARTE.map((f) => ({ valor: f, rotulo: `${NOMES_DO_FORMATO[f]} ${PROPORCAO_DO_FORMATO[f]}` }))} />
         <EscolhaSuspensa rotulo="Número de páginas" semBusca valor={paginas} opcoes={PAGINAS} aoMudar={setEscolhidas} />
         <EscolhaDoEstilo documento={documento} indice={0} marca={marca} baixar={baixar} aoMudar={aoMudarDocumento} />
+        {consumo.dados ? (
+          <View style={estilos.forca}>
+            <Escolha rotulo="Força" distribuida="larguraToda" valor={forca ?? consumo.dados.forca} aoMudar={setForca} opcoes={FORCAS_DO_OVER.map((f) => ({ valor: f.valor, rotulo: f.rotulo }))} />
+            <Texto variante="pequeno">Muda só neste post.</Texto>
+          </View>
+        ) : null}
         <SecaoRecolhivel titulo="Objetivo e público" resumo="Opcional" aberta={detalhes} aoMudar={setDetalhes}>
           <View style={estilos.grupo}>
             <Campo ref={campoDoObjetivo} rotulo="Objetivo (opcional)" valor={rascunho.objetivo ?? ''} aoMudar={(objetivo) => aoMudar({ objetivo })} maxLength={LIMITES_DO_POST.curto} erro={campos.objetivo} placeholder="Ex.: divulgar vagas" />
@@ -150,4 +161,5 @@ const estilos = StyleSheet.create({
   corpo: { gap: espaco(3) },
   grupo: { gap: espaco(1.5) },
   perguntas: { gap: espaco(2) },
+  forca: { gap: espaco(0.5) },
 });

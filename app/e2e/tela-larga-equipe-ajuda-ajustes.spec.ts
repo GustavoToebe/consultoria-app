@@ -123,6 +123,15 @@ async function preparar(page: Page, largura: number, altura: number, dados: Dado
     'GET /tags-de-alunos': { corpo: dados.tags },
     'GET /whatsapp/conexao': { corpo: { habilitado: true, configurada: true, phoneNumberId: '123456789012345', wabaId: '987654321098765', tokenGravadoEm: '2026-10-10T12:00:00Z', versao: 2 } },
     'GET /whatsapp/modelos': { corpo: { modelos: MODELOS } },
+    'GET /whatsapp/avisos': {
+      corpo: {
+        total: 3, mes: { enviados: 12, lidos: 9, comFalha: 1 },
+        itens: (['LIDO', 'CANCELADO', 'FALHOU'] as const).map((situacao, i) => ({
+          id: `aviso-${i}`, alunoId: `a0000000-0000-4000-8000-00000000000${i}`, alunoNome: `Aluno Fictício ${i + 1}`, tipo: 'COMPROMISSO_NOVO', situacao,
+          motivo: [null, 'Aluno sem telefone', 'Modelo não aprovado pela Meta'][i], criadoEm: '2026-10-10T12:00:00Z', enviadoEm: null,
+        })),
+      },
+    },
   };
   return simularApi(page, respostas);
 }

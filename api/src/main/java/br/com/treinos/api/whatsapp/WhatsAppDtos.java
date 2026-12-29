@@ -5,6 +5,7 @@ import jakarta.validation.constraints.Size;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Corpos e respostas do WhatsApp. O token de acesso só entra ({@link ConexaoRequest}): nenhuma resposta o devolve, e o
@@ -54,6 +55,25 @@ public final class WhatsAppDtos {
      * {@code temTelefone} (sem telefone no cadastro o aviso não tem para onde ir).
      */
     public record AvisosDoAlunoResponse(boolean receber, boolean disponivel, boolean temTelefone) {
+    }
+
+    /**
+     * Um aviso no histórico do treinador, sem telefone nem texto da mensagem. {@code motivo} é a frase pronta (só em
+     * {@code CANCELADO}, "Não enviado", e {@code FALHOU}); nas outras situações é nulo.
+     */
+    public record AvisoDoHistorico(UUID id, UUID alunoId, String alunoNome, TipoDeAviso tipo, WhatsAppEnvio.Situacao situacao,
+                                   String motivo, Instant criadoEm, Instant enviadoEm) {
+    }
+
+    /** O mês corrente (Brasília), sem os filtros da lista. {@code enviados} inclui os entregues e os lidos. */
+    public record TotaisDoMes(long enviados, long lidos, long comFalha) {
+    }
+
+    public record PaginaDeAvisos(List<AvisoDoHistorico> itens, long total, TotaisDoMes mes) {
+    }
+
+    /** A linha "Avisos pelo WhatsApp" da ficha: {@code ligado} é a escolha do aluno; {@code ultimoAviso} pode ser nulo. */
+    public record AvisosDaFicha(boolean ligado, AvisoDoHistorico ultimoAviso) {
     }
 
     /** A seção {@code avisosPeloWhatsApp} da exportação do aluno: a escolha e o histórico, sem texto, telefone nem nome. */

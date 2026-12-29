@@ -227,7 +227,7 @@ const CASOS: Caso[] = [
       const rotas = await sessaoDeAluno(page);
       const eu = (rotas['GET /eu'] as { corpo: EuResponse }).corpo;
       const ciclo: CicloDaAluna = {
-        disponivel: true, ativo: true, consentimentoVersaoAtual: 1, duracaoHabitual: 28, mostrarFases: true, registros: [], dias: [], textosDasFases: null,
+        disponivel: true, ativo: true, consentimentoVersaoAtual: 2, duracaoHabitual: 28, mostrarFases: true, registros: [], dias: [], textosDasFases: null,
       };
       const respostas: RespostasApi = {
         ...rotas,

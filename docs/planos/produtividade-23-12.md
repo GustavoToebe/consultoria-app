@@ -38,3 +38,15 @@ Medido em 23/12: PR 521 (e2e) e run de `testar-api` da branch `over-ve-modulos-2
 ## Equipe
 
 Um coordenador; 4 a 6 desenvolvedores; 1 ou 2 revisores; integrador, executor de teste pesado e monitor da CI podem ser o próprio coordenador.
+
+## E2E de 30 para 16 min (pedido de 29/12/2026, depois do PR #600)
+
+Medição do Gustavo em 29/12: cerca de 30 min por execução, 10.057 testes, 10,8 h somadas. Cada passo registra o tempo antes e depois.
+
+| ID | Passo | Estado |
+|---|---|---|
+| V1 | `scripts/e2e-partes.mjs`: arredondar as fatias para cima (a `sem-faixa-vazia` tem 1.038 testes, 16% do tempo, e só 2 fatias, cerca de 25 min cada) e atualizar o `e2e-tempos.json` (40 specs sem tempo) | a fazer |
+| V2 | `sem-faixa-vazia`: abrir cada tela uma vez por estado do menu e só mudar o tamanho da janela, com as mesmas medidas e resoluções; provar que ainda reprova uma faixa vazia de propósito | a fazer |
+| V3 | Comparar 2 e 3 workers na CI (máquinas de 4 núcleos); ficar com 3 só se as falhas não aumentarem | a fazer |
+| V4 | Passar de 16 para 32 partes quando o Gustavo confirmar o GitHub Pro (40 jobs) | aguarda o Gustavo |
+| V5 | Consertar a causa dos testes que falham e passam sozinhos, sem tirar teste nem afrouxar asserção | a fazer |

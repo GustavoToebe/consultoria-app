@@ -26,7 +26,8 @@ import java.util.function.Function;
  * ao provedor); sem roteiro responde "Pronto." Guarda o texto de cada pedido em {@link #ENVIADOS} (sistema, ferramentas e mensagens)
  * para o teste conferir o que iria ao provedor. A classificação do assunto é respondida à parte ({@link #ASSUNTOS}, padrão
  * ALTERACAO, sem uso), para não gastar roteiro. Como o roteiro escreve identificadores e o modelo só conhece referências, o catálogo
- * daqui os troca antes de executar, a não ser com {@link #IDS_CRUS}. Estático e compartilhado: os testes da classe do assistente limpam no {@code @BeforeEach}.
+ * daqui os troca antes de executar, a não ser com {@link #IDS_CRUS}. A troca para o modelo de plano fica desligada (os roteiros
+ * contam uma chamada por resposta), a não ser com {@link #TROCAR_DE_MODELO}. Estático e compartilhado: os testes da classe do assistente limpam no {@code @BeforeEach}.
  */
 @TestConfiguration(proxyBeanMethods = false)
 public class ProvedorDoAgenteDeTeste {
@@ -44,6 +45,9 @@ public class ProvedorDoAgenteDeTeste {
     public static final List<String> CLASSIFICADOS = new CopyOnWriteArrayList<>();
     /** Os identificadores do roteiro chegam ao catálogo como o modelo os escreveu. */
     public static final AtomicBoolean IDS_CRUS = new AtomicBoolean();
+
+    /** O pedido de treino ou dieta troca de modelo, como em produção. */
+    public static final AtomicBoolean TROCAR_DE_MODELO = new AtomicBoolean();
 
     /** Respostas em fluxo: o teste escreve os pedaços e pode parar no meio. Vazio = o roteiro, com o texto de uma vez. */
     public static final Deque<BiFunction<ProvedorDoAgente.Pedido, Consumer<String>, ProvedorDoAgente.Resposta>> FLUXOS =
@@ -95,6 +99,17 @@ public class ProvedorDoAgenteDeTeste {
 
     @Bean
     @Primary
+    MotoresDoOver motoresSemTroca() {
+        return new MotoresDoOver() {
+            @Override
+            public Motor motor(ForcaDoOver forca, Uso uso) {
+                return super.motor(forca, uso == Uso.PLANO && !TROCAR_DE_MODELO.get() ? Uso.CONVERSA : uso);
+            }
+        };
+    }
+
+    @Bean
+    @Primary
     CatalogoDeFerramentas catalogoComReferencias(List<GrupoDeFerramentas> grupos, JsonMapper json) {
         return new CatalogoDeFerramentas(grupos, json) {
             @Override
@@ -109,6 +124,7 @@ public class ProvedorDoAgenteDeTeste {
         CLASSIFICADOS.clear();
         AO_CLASSIFICAR.set(null);
         IDS_CRUS.set(false);
+        TROCAR_DE_MODELO.set(false);
         ROTEIRO.clear();
         FLUXOS.clear();
         ENVIADOS.clear();

@@ -323,7 +323,7 @@ class AgenteIntegrationTest extends AbstractIntegrationTest {
                 assertThat(agente.conversas()).isEmpty();
                 assertThatThrownBy(() -> agente.criarConversa(null)).isInstanceOf(AccessDeniedException.class);
                 assertThatThrownBy(() -> agente.conversa(id)).isInstanceOf(AccessDeniedException.class);
-                assertThatThrownBy(() -> agente.enviar(id, "Oi")).isInstanceOf(AccessDeniedException.class);
+                assertThatThrownBy(() -> agente.enviar(id, "Oi", null)).isInstanceOf(AccessDeniedException.class);
                 assertThatThrownBy(() -> agente.desfazer(UUID.randomUUID())).isInstanceOf(AccessDeniedException.class);
                 return null;
             });

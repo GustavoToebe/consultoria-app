@@ -14,8 +14,8 @@ import { Texto } from '../../ui/Texto';
 import { MarcadorDaAgenda } from './itemDaAgenda';
 
 /**
- * "Agenda: ● Pessoal ▾" do evento (agenda: criar unificado, 23/11): o botão com cara de campo do `EscolhaEmFolha` (rótulo
- * à vista na frente do valor), com a bolinha da cor da agenda, que abre a lista numa folha (rádios com a bolinha e o nome).
+ * "Pessoal ▾" do evento: o botão com cara de campo do `EscolhaEmFolha`, que abre a lista numa folha (rádios com a bolinha da
+ * cor e o nome); a bolinha da escolhida fica no começo da linha (`LinhasDoFormulario`).
  * Peça local porque a lista compartilhada não tem marca por opção. A cor nunca fala sozinha: o nome dela vai no nome
  * acessível ("Pessoal, azul"). Sem agenda nenhuma, mostra a "Pessoal" que nasce ao salvar, só leitura.
  */
@@ -31,7 +31,6 @@ export function EscolhaDaAgenda({ agendas, valor, aoMudar, erro, travada }: {
   if (!agendas.length) {
     return (
       <View style={estilos.leitura} accessible accessibilityLabel={`Agenda: ${NOME_DA_AGENDA_PADRAO}, criada ao salvar`}>
-        <Texto variante="suave">Agenda: </Texto>
         <Texto style={estilos.valor}>{`${NOME_DA_AGENDA_PADRAO} (criada ao salvar)`}</Texto>
       </View>
     );
@@ -43,8 +42,6 @@ export function EscolhaDaAgenda({ agendas, valor, aoMudar, erro, travada }: {
         style={(e) => [estilos.botao, travada
           ? { borderColor: coresDoDesabilitado(cores).borda, backgroundColor: coresDoDesabilitado(cores).fundo }
           : { borderColor: erro ? cores.perigo : cores.bordaCampo, backgroundColor: sobre(e) ? cores.sobre : cores.campo }]}>
-        <Texto variante="suave" style={estilos.valor}>Agenda: </Texto>
-        {escolhida ? <MarcadorDaAgenda cor={escolhida.cor} /> : null}
         <Texto style={[estilos.valor, estilos.encolhe]} numberOfLines={1}>{escolhida?.nome ?? 'Escolher'}</Texto>
         <ChevronDown size={18} color={cores.textoSuave} strokeWidth={2} />
       </Pressable>

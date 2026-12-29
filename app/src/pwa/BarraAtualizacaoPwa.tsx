@@ -50,9 +50,9 @@ export function BarraAtualizacaoPwa({ aoVerOQueMudou }: { aoVerOQueMudou?: () =>
  * "Atualizar", dos dois desenhos: passa pela guarda e recarrega. O estado mora em quem aparece (o relógio da liberação
  * não mexe em nada desmontado).
  */
-function useAtualizar(versao: string | null) {
+export function useAtualizar() {
   const [atualizando, setAtualizando] = useState(false);
-  const atualizar = () => {
+  const atualizar = (versao: string | null) => {
     if (atualizando) return;
     const guarda = guardaAtiva();
     guarda.confirmar(() => {
@@ -96,7 +96,7 @@ function assinarMedida(mudou: () => void): () => void {
 
 function BarraVisivel({ versao, aoAdiar, aoVerOQueMudou }: { versao: string | null; aoAdiar: () => void; aoVerOQueMudou?: () => void }) {
   const { cores, bordas } = useTema();
-  const { atualizando, atualizar: aoAtualizar } = useAtualizar(versao);
+  const { atualizando, atualizar } = useAtualizar();
   const margem = useSafeAreaInsets();
   const barraDeBaixo = useSyncExternalStore(assinarMedida, alturaDaBarraDeBaixo, () => 0);
 
@@ -126,7 +126,7 @@ function BarraVisivel({ versao, aoAdiar, aoVerOQueMudou }: { versao: string | nu
         <View style={estilos.acoes}>
           {aoVerOQueMudou ? <Botao tamanho="pequeno" tipo="fantasma" rotulo="Ver o que mudou" aoTocar={aoVerOQueMudou} /> : null}
           <Botao tamanho="pequeno" tipo="secundario" rotulo="Depois" rotuloAcessivel="Lembrar depois da versão nova" desabilitado={atualizando} aoTocar={aoAdiar} />
-          <Botao tamanho="pequeno" rotulo="Atualizar" rotuloAcessivel="Atualizar para a versão nova" carregando={atualizando} aoTocar={aoAtualizar} />
+          <Botao tamanho="pequeno" rotulo="Atualizar" rotuloAcessivel="Atualizar para a versão nova" carregando={atualizando} aoTocar={() => atualizar(versao)} />
         </View>
       </View>
     </View>
@@ -138,7 +138,7 @@ function BarraVisivel({ versao, aoAdiar, aoVerOQueMudou }: { versao: string | nu
 // Prender o foco na janela quando ligar a versão mínima.
 function JanelaDeVersaoObrigatoria({ versao }: { versao: string | null }) {
   const { cores, bordas } = useTema();
-  const { atualizando, atualizar: aoAtualizar } = useAtualizar(versao);
+  const { atualizando, atualizar } = useAtualizar();
   return (
     <View style={[estilos.cobertura, { backgroundColor: VEU }]}>
       <View
@@ -150,7 +150,7 @@ function JanelaDeVersaoObrigatoria({ versao }: { versao: string | null }) {
       >
         <Texto variante="bloco" nivel={2}>Atualize o Overtraining</Texto>
         <Texto variante="suave">Esta versão do app não vale mais. Atualize para continuar; leva poucos segundos.</Texto>
-        <Botao rotulo="Atualizar agora" carregando={atualizando} cheio aoTocar={aoAtualizar} />
+        <Botao rotulo="Atualizar agora" carregando={atualizando} cheio aoTocar={() => atualizar(versao)} />
       </View>
     </View>
   );

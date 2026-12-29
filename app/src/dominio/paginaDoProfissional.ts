@@ -181,6 +181,23 @@ export const filtrosDaPagina = (b: BuscaDaPagina, plataforma: PlataformaDoApp): 
   precoAte: mostraPreco(plataforma) ? b.precoAte ?? undefined : undefined,
 });
 
+// ---- Telefone em texto público ----
+
+export const AVISO_DE_TELEFONE = 'Parece um telefone, e este texto é público. Deixe o número só em “WhatsApp para contato”.';
+
+// Sem `\s` (número não atravessa linha) e sem lookbehind (Safari antigo recusa o pacote inteiro).
+const SEPARADOR = '[ \\u00a0.\\-–]';
+const DDD = String.raw`(?:55${SEPARADOR}?)?\(? ?0?[1-9]{2} ?\)?${SEPARADOR}{0,3}`;
+const CELULAR = String.raw`9${SEPARADOR}?\d{4}${SEPARADOR}{0,3}\d{4}`;
+// shortcut: fixo sem DDD só com separador no meio (8 dígitos colados são CEP); rever se escaparem fixos colados.
+const TELEFONE = new RegExp(String.raw`(?:^|\D)(?:${DDD}(?:${CELULAR}|[2-5]\d{3}${SEPARADOR}{0,3}\d{4})|${CELULAR}|[2-5]\d{3}${SEPARADOR}{1,3}\d{4})(?!\d)`);
+/** Têm o formato 4+4 do fixo e não são telefone: preço em reais (e a faixa "R$ 2500 - 3000") e o período "2019-2023". */
+const PRECO = /R\$ ?\d[\d.,]*(?: ?[-–] ?\d{4}(?![\d-]))?/g;
+const PERIODO = /(^|\D)(?:19|20)\d\d[ .\-–/]{0,3}(?:19|20)\d\d(?!\d)/g;
+
+/** Telefone brasileiro escrito num texto da página, que aparece antes do consentimento. Só avisa: nada é bloqueado. */
+export const pareceTerTelefone = (texto: string): boolean => TELEFONE.test(texto.replace(PRECO, ' ').replace(PERIODO, '$1 '));
+
 // ---- Cores ----
 
 /**

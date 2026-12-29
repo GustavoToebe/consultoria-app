@@ -17,6 +17,7 @@ insert into registro_peso(id,consultoria_id,aluno_id,data,peso_kg,registrado_por
 insert into avaliacao_fisica(id,consultoria_id,aluno_id,data,criado_por,alterado_por,braco_direito_cm) values (gen_random_uuid(),'{C}','{A}',current_date,'{T}','{T}',30);
 insert into ciclo_dia(id,consultoria_id,aluno_id,data,fluxo) values (gen_random_uuid(),'{C}','{A}',current_date,'LEVE');
 insert into ciclo_registro(id,consultoria_id,aluno_id,inicio) values (gen_random_uuid(),'{C}','{A}',current_date);
+insert into ciclo_momento(id,consultoria_id,aluno_id,tipo,inicio) values (gen_random_uuid(),'{C}','{A}','CICLO_NATURAL',current_date);
 insert into lesao_aluno(id,consultoria_id,aluno_id,regiao,situacao,registrado_por) values (gen_random_uuid(),'{C}','{A}','Joelho','ATIVA','{T}');
 insert into atualizacao_item(id,consultoria_id,pasta_id,tipo) values ('{ITEM1}','{C}','{PASTA}','FIM'),('{ITEM2}','{C}','{PASTA2}','FIM'),(gen_random_uuid(),'{C}','{PASTA}','MENSAL');
 insert into atualizacao(id,consultoria_id,aluno_id,pasta_id,item_id,data_atualizacao,estado) values (gen_random_uuid(),'{C}','{A}','{PASTA}','{ITEM1}',current_date,'ABERTA');

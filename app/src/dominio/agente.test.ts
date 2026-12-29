@@ -2,7 +2,7 @@ import type { PropostaDoPlano, RespostaDoAgente, SaldoDoAgente } from '../api/ti
 import {
   assistenteVisivel, alunoEmFoco, alunoFixado, ALUNO_DA_CONVERSA, contextoDaRota, conversaRelida, creditosParaTela, falhaDoEnvio, gruposDePedidos, botoesDoGuia, ALUNO_DESTA_TELA,
   modoDaConversa, pedidoChegou, quandoDaConversa, respostaPendente, saldoDepoisDaResposta, situacaoDaProposta, SEM_RESPOSTA, trocaDaResposta,
-  podeAlterarPreferencias, podeVerPreferencias, CONVERSA_INDISPONIVEL, PEDIDO_OCULTO, RESPOSTA_OCULTA, tituloDaConversa,
+  podeAlterarPreferencias, podeVerPreferencias, FORCAS_DO_OVER, rotuloDaForca, semCreditoNaForca, CONVERSA_INDISPONIVEL, PEDIDO_OCULTO, RESPOSTA_OCULTA, tituloDaConversa,
 } from './agente';
 
 const saldo = (p: Partial<SaldoDoAgente> = {}): SaldoDoAgente => ({
@@ -22,7 +22,7 @@ it('a oferta de continuar na conversa do aluno leva o pedido e sobrevive à rele
   const troca = trocaDaResposta('Ajuste o treino', resposta({ alunoSugerido: aluno }));
   expect(troca[0].oferta).toBeUndefined();
   expect(troca[1].oferta).toEqual({ aluno, pedido: 'Ajuste o treino' });
-  const c = { id: 'c1', alunoContextoId: null, mensagens: troca.map((m) => ({ id: m.id, papel: m.papel, texto: m.texto, criadoEm: '2026-12-24T12:00:00Z', citacoes: [], proposta: null })) };
+  const c = { id: 'c1', alunoContextoId: null, forca: null, mensagens: troca.map((m) => ({ id: m.id, papel: m.papel, texto: m.texto, criadoEm: '2026-12-24T12:00:00Z', citacoes: [], proposta: null })) };
   expect(conversaRelida(c, troca)[1].oferta).toEqual(troca[1].oferta);
 });
 
@@ -32,7 +32,7 @@ it('o cartão "Guardar isso?" e o que a pessoa decidiu sobrevivem à releitura',
   expect(troca[0].combinado).toBeUndefined();
   expect(troca[1].combinado).toEqual(combinado);
   expect(trocaDaResposta('Oi', resposta({ combinado: null }))[1].combinado).toBeUndefined();
-  const c = { id: 'c1', alunoContextoId: null, mensagens: troca.map((m) => ({ id: m.id, papel: m.papel, texto: m.texto, criadoEm: '2026-12-24T12:00:00Z', citacoes: [], proposta: null })) };
+  const c = { id: 'c1', alunoContextoId: null, forca: null, mensagens: troca.map((m) => ({ id: m.id, papel: m.papel, texto: m.texto, criadoEm: '2026-12-24T12:00:00Z', citacoes: [], proposta: null })) };
   const guardada = troca.map((m) => (m.combinado ? { ...m, combinado: { ...m.combinado, situacao: 'GUARDADO' as const } } : m));
   expect(conversaRelida(c, guardada)[1].combinado).toEqual({ ...combinado, situacao: 'GUARDADO' });
   expect(conversaRelida(c, [])[1].combinado).toBeUndefined();
@@ -103,7 +103,7 @@ describe('contexto', () => {
 it('a conversa relida mantém o aluno já visto e diz quando não houve resposta', () => {
   const antes = trocaDaResposta('Troque', resposta(), { id: 'a2', nome: 'Bia' });
   const c = {
-    id: 'c1', alunoContextoId: null, mensagens: [
+    id: 'c1', alunoContextoId: null, forca: null, mensagens: [
       { id: 'u1', papel: 'USUARIO' as const, texto: 'Troque', criadoEm: '', citacoes: [], proposta: null },
       { id: 'm1', papel: 'ASSISTENTE' as const, texto: 'Pronto.', criadoEm: '', citacoes: [], proposta: null },
       { id: 'u2', papel: 'USUARIO' as const, texto: 'E agora?', criadoEm: '', citacoes: [], proposta: null },
@@ -120,7 +120,7 @@ it('a conversa relida mantém o aluno já visto e diz quando não houve resposta
 
 it('o que o acesso não permite mais vira uma frase neutra, sem o que já estava na tela e sem parecer em andamento', () => {
   const nada = { criadoEm: '2026-12-22T12:00:00Z', citacoes: [], proposta: null, oculta: true, texto: null };
-  const c = { id: 'c1', alunoContextoId: null, mensagens: [{ id: 'pedido:m1', papel: 'USUARIO' as const, ...nada }, { id: 'm1', papel: 'ASSISTENTE' as const, ...nada }] };
+  const c = { id: 'c1', alunoContextoId: null, forca: null, mensagens: [{ id: 'pedido:m1', papel: 'USUARIO' as const, ...nada }, { id: 'm1', papel: 'ASSISTENTE' as const, ...nada }] };
   const relida = conversaRelida(c, trocaDaResposta('Ver', resposta({ proposta: proposta() })));
   expect(relida.map((m) => m.texto)).toEqual([PEDIDO_OCULTO, RESPOSTA_OCULTA]);
   expect(relida[1]).toMatchObject({ proposta: null });
@@ -136,7 +136,7 @@ it('preferências: três permissões veem; só a marca com o assistente altera',
 });
 
 it('conversa reaberta: a resposta em branco de agora há pouco ainda está a caminho', () => {
-  const c = (texto: string, papel: 'USUARIO' | 'ASSISTENTE' = 'ASSISTENTE') => ({ id: 'c1', alunoContextoId: null, mensagens: [{ id: 'm', papel, texto, criadoEm: '2026-12-22T12:00:00Z', citacoes: [], proposta: null }] });
+  const c = (texto: string, papel: 'USUARIO' | 'ASSISTENTE' = 'ASSISTENTE') => ({ id: 'c1', alunoContextoId: null, forca: null, mensagens: [{ id: 'm', papel, texto, criadoEm: '2026-12-22T12:00:00Z', citacoes: [], proposta: null }] });
   const depois = (s: number) => Date.parse('2026-12-22T12:00:00Z') + s * 1000;
   expect([respostaPendente(c(''), depois(30)), respostaPendente(c(''), depois(101)), respostaPendente(c('Pronto.'), depois(30)), respostaPendente(c('Oi', 'USUARIO'), depois(30))]).toEqual([true, false, false, false]);
   expect([quandoDaConversa('2026-12-22T17:05:00Z', '2026-12-22'), quandoDaConversa('2026-12-22T01:00:00Z', '2026-12-22'), quandoDaConversa('2026-11-02T12:00:00Z', '2026-12-22')])
@@ -188,8 +188,8 @@ describe('grupos de pedidos da tela inicial', () => {
 });
 
 it('o guia só explica o botão que existe naquele tamanho de tela', () => {
-  expect(botoesDoGuia('folha', false, false)).toEqual(['creditos', 'novaConversa', 'mais', 'fechar', 'contexto', 'enviar']);
-  expect(botoesDoGuia('flutuante', true, false)).toEqual(['creditos', 'novaConversa', 'mais', 'expandir', 'minimizar', 'contexto', 'enviar']);
+  expect(botoesDoGuia('folha', false, false)).toEqual(['creditos', 'novaConversa', 'mais', 'fechar', 'contexto', 'forca', 'enviar']);
+  expect(botoesDoGuia('flutuante', true, false)).toEqual(['creditos', 'novaConversa', 'mais', 'expandir', 'minimizar', 'contexto', 'forca', 'enviar']);
   expect(botoesDoGuia('coluna', true, true)).toContain('recolher');
 });
 
@@ -219,8 +219,22 @@ describe('proposta de alteração', () => {
   });
   it('vem na resposta e, reaberta, a conversa mostra a do servidor', () => {
     const [, daResposta] = trocaDaResposta('Mude', resposta({ proposta: proposta() }));
-    const c = { id: 'c1', alunoContextoId: null, mensagens: [{ id: 'm1', papel: 'ASSISTENTE' as const, texto: 'Veja a proposta.', criadoEm: '', citacoes: [], proposta: proposta({ situacao: 'APLICADA' }) }] };
+    const c = { id: 'c1', alunoContextoId: null, forca: null, mensagens: [{ id: 'm1', papel: 'ASSISTENTE' as const, texto: 'Veja a proposta.', criadoEm: '', citacoes: [], proposta: proposta({ situacao: 'APLICADA' }) }] };
     expect(daResposta.proposta).toEqual(proposta());
     expect(conversaRelida(c, [daResposta])[0].proposta?.situacao).toBe('APLICADA');
+  });
+});
+
+describe('força do Over', () => {
+  it('três forças, sem nome de modelo na tela', () => {
+    expect(FORCAS_DO_OVER.map((f) => f.rotulo)).toEqual(['Rápido', 'Equilibrado', 'Forte']);
+    expect(rotuloDaForca('EQUILIBRADO')).toBe('Equilibrado');
+    expect(JSON.stringify(FORCAS_DO_OVER)).not.toMatch(/haiku|sonnet|opus|claude/i);
+  });
+  it('sem créditos, oferece uma força menor; no Rápido não há menor', () => {
+    expect(semCreditoNaForca('FORTE')).toBe('Os créditos não dão para o Forte. Escolha uma força menor ou peça menos páginas.');
+    expect(semCreditoNaForca('EQUILIBRADO')).toContain('Equilibrado');
+    expect(semCreditoNaForca('FORTE', 'Escolha uma força menor.')).toBe('Os créditos não dão para o Forte. Escolha uma força menor.');
+    expect(semCreditoNaForca('RAPIDO')).toBeNull();
   });
 });

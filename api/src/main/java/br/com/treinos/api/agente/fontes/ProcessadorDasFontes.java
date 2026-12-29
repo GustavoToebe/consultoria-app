@@ -7,6 +7,7 @@ import br.com.treinos.api.agente.AgenteProperties;
 import br.com.treinos.api.agente.CreditosDoAgente;
 import br.com.treinos.api.agente.CreditosDoAgente.Reserva;
 import br.com.treinos.api.agente.CustoDoAgente;
+import br.com.treinos.api.agente.MotoresDoOver;
 import br.com.treinos.api.agente.ProvedorDoAgente;
 import br.com.treinos.api.agente.SuspensaoDoAgente;
 import br.com.treinos.api.agente.ValidadorDaResposta;
@@ -227,7 +228,7 @@ public class ProcessadorDasFontes {
                 int antes = i * LeitorDaFonte.PAGINAS_POR_CHAMADA;
                 var r = provedor.completar(pedidoDeLeitura(arquivo.tipoDeMidia,
                         pdf ? LeitorDaFonte.lote(arquivo.bytes, i) : arquivo.bytes));
-                gasto = gasto.add(CustoDoAgente.usd(r.uso(), false, propriedades));
+                gasto = gasto.add(CustoDoAgente.usd(r.uso(), MotoresDoOver.Motor.PADRAO.modelo()));
                 if ("refusal".equals(r.paradaPor()) || "max_tokens".equals(r.paradaPor())) {
                     throw LeitorDaFonte.recusa("FONTE_ILEGIVEL", "Não conseguimos ler este arquivo inteiro.");
                 }
@@ -289,7 +290,7 @@ public class ProcessadorDasFontes {
             var r = provedor.completar(new ProvedorDoAgente.Pedido(
                     sugerir ? INSTRUCOES_DO_RESUMO + INSTRUCOES_DAS_SUGESTOES : INSTRUCOES_DO_RESUMO, "", null, mensagens,
                     propriedades.getMaxTokensPorRodada()));
-            long custo = CustoDoAgente.creditos(CustoDoAgente.usd(r.uso(), false, propriedades), propriedades);
+            long custo = CustoDoAgente.creditos(r.uso(), propriedades);
             String saida = textoDe(r.conteudo());
             JsonNode lido = json.readTree(saida.substring(saida.indexOf('{'), saida.lastIndexOf('}') + 1));
             LimpezaDaFonte limpeza = transacao.execute(s -> servico.limpeza());

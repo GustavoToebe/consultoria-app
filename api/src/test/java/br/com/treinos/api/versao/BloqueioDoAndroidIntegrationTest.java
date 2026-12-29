@@ -296,6 +296,24 @@ class BloqueioDoAndroidIntegrationTest extends AbstractIntegrationTest {
 
     /** Convite aceito no APK antigo: a conta nasce, o app recusa a sessão e a mesma senha entra pela web. */
     @Test
+    void aFichaMostraOAppDoAluno() throws Exception {
+        assertThat(api.get("/alunos/" + alunoId, treinador, 200).has("appDoAluno")).as("sem registro").isFalse();
+
+        chamar(ANTIGO, HttpMethod.GET, "/aluno/painel", aluno, null);
+        assertThat(api.get("/alunos/" + alunoId, treinador, 200).path("appDoAluno").path("situacao").asString()).isEqualTo("ANDROID_ANTIGO");
+
+        nivel("", "todos");
+        chamar(ABAIXO, HttpMethod.GET, "/aluno/painel", aluno, null);
+        JsonNode app = api.get("/alunos/" + alunoId, treinador, 200).path("appDoAluno");
+        assertThat(app.path("situacao").asString()).isEqualTo("DESATUALIZADO");
+        assertThat(app.path("desde").asString()).isEqualTo("2026-11-30T00:00:00Z");
+
+        // Passou para o navegador: vale o app usado por último, não a linha antiga do Android.
+        chamar(new App(null, WEB.agente(), "web/202612020000"), HttpMethod.GET, "/aluno/painel", aluno, null);
+        assertThat(api.get("/alunos/" + alunoId, treinador, 200).path("appDoAluno").path("situacao").asString()).isEqualTo("ATUALIZADO");
+    }
+
+    @Test
     void conviteAceitoNoAntigoEntraPelaWeb() throws Exception {
         String codigo = api.post("/alunos/" + api.criarAluno(treinador, "Novo Fictício") + "/convite", treinador, null, 200).path("codigo").asString();
         String email = ApiDeTeste.emailUnico("aluno");

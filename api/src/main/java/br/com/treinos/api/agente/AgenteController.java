@@ -70,7 +70,7 @@ public class AgenteController {
     @PreAuthorize(USAR)
     @PostMapping("/agente/conversas/{id}/mensagens")
     public ResponseEntity<RespostaDoAgente> enviar(@PathVariable UUID id, @RequestBody @Valid EnviarMensagem corpo) {
-        return semCache(agente.enviar(id, corpo.texto()));
+        return semCache(agente.enviar(id, corpo.texto(), corpo.forca()));
     }
 
     @PreAuthorize(USAR)

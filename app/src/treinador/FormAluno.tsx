@@ -2,7 +2,7 @@ import { useSessao } from '../sessao/SessaoProvider';
 import { router, useLocalSearchParams } from 'expo-router';
 import { CircleAlert, CircleCheck, Settings } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { StyleSheet, useWindowDimensions, View, type TextInput } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View, type TextInput } from 'react-native';
 
 import type { AlunoDetalhe, AlunoRequest, MetaDoPeso, TagDeAluno } from '../api/tipos';
 import { responsaveisEquipe } from '../api/rotas';
@@ -176,6 +176,11 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
   const nascimentoIncompleto = nascimento.trim().length > 0 && nascimento.trim().length < 10;
   const dadosInvalidos = !!erroTelefone || redeComErroLocal || !!erroCpf || Object.keys(errosEndereco).length > 0 || nascimentoEnvio === undefined;
   const cpfEmUso = codigoApi(erro) === CPF_EM_USO ? MENSAGEM_CPF_EM_USO : undefined;
+  // Web: o erro do campo empurra o rodapé e o aviso ao lado do Salvar saía da janela; traz o rodapé à vista (só o que faltar).
+  const refBarra = useRef<View>(null);
+  useEffect(() => {
+    if (erro && !cpfEmUso && Platform.OS === 'web') (refBarra.current as unknown as HTMLElement | null)?.scrollIntoView?.({ block: 'nearest' });
+  }, [erro, cpfEmUso]);
   // C7: qualquer campo diferente do que abriu deixa a saída guardada ("Sair sem salvar?"). O retrato é o da primeira
   // renderização. Quem salva e sai usa `useSairSemPerguntar`.
   // As redes pelo valor de cada uma (rede vazia = sem rede): remover e adicionar de novo, ou adicionar sem escrever, não muda nada.
@@ -382,7 +387,7 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
       ) : null}
       {/* Barra no fim do formulário, no fluxo (não fixa): nunca cobre o último campo e não disputa o canto com o
           "Voltar ao início" da rolagem. Erro geral à esquerda; no celular em cima, com os botões em coluna. */}
-      <View style={[estilos.barra, { borderTopColor: cores.divisor }]}>
+      <View ref={refBarra} style={[estilos.barra, { borderTopColor: cores.divisor }]}>
         <RodapeDeAcoes empilhar={width < LARGURA_MENU_LATERAL}
           status={erro && !cpfEmUso ? <MensagemErro texto={inicial && Object.keys(campos).length > 0 ? 'Corrija os campos marcados.' : erro instanceof ErroDepoisDosDados ? erro.message : textoDoErro(erro)} /> : null}>
           {aoCancelar ? <Botao rotulo="Cancelar" tipo="secundario" aoTocar={aoCancelar} /> : null}

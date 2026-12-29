@@ -221,6 +221,22 @@ public class CreditosDoAgente {
         return new Saldo(franquia, usados, mensal, avulso, total, percentual, renova);
     }
 
+    /**
+     * O Forte não começa com menos que uma chamada dele: a reserva aceita qualquer sobra e 1 crédito compraria o modelo caro.
+     * Sem saldo nenhum segue o 409 de sempre.
+     *
+     * @throws ConflictException 409 {@code CREDITOS_IA_INSUFICIENTES_PARA_A_FORCA}
+     */
+    @Transactional(readOnly = true)
+    public void exigirParaAForca(ForcaDoOver forca, long minimo) {
+        if (forca != ForcaDoOver.FORTE) return;
+        long disponivel = saldo().disponivelTotal();
+        if (disponivel > 0 && disponivel < minimo) {
+            throw new ConflictException("Os créditos que restam não dão para o " + forca.rotulo() + ". Escolha Equilibrado ou Rápido.",
+                    "CREDITOS_IA_INSUFICIENTES_PARA_A_FORCA");
+        }
+    }
+
     /** Trava o saldo até o fim da transação: quem lê ou muda a reserva gravada numa resposta passa por aqui antes. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void travar() {
