@@ -1,5 +1,5 @@
 -- Avisos de interessado (entrega 3 de Interessados CRM v3): inscrição nova, pagamento antes do aceite e resumo dos retornos. NÚMERO PROVISÓRIO.
--- Só aditiva: a preferência de cada membro por tipo (nasce ligada) e os tipos novos da fila do push.
+-- A preferência de cada membro por tipo (nasce ligada) e os tipos novos da fila do push. A troca do CHECK sai como `quebra` no deploy.
 ALTER TABLE usuario ADD COLUMN push_inscricao boolean NOT NULL DEFAULT true;
 ALTER TABLE usuario ADD COLUMN push_inscricao_paga boolean NOT NULL DEFAULT true;
 ALTER TABLE usuario ADD COLUMN push_retornos boolean NOT NULL DEFAULT true;
