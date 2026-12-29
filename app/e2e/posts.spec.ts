@@ -263,6 +263,9 @@ for (const largura of LARGURAS) {
       expect(documento.paginas.map((p) => [p.tipo, p.fundo, p.imagemId])).toEqual([
         ['CAPA', 'LISO', null], ['TEXTO', 'IMAGEM', IMAGEM], ['LISTA', 'LISO', null], ['CHAMADA_FINAL', 'DESTAQUE', null]]);
       await semRolagemLateral(page);
+      // Um voltar só: a folha que abriu com a tela não deixa nada para trás.
+      await page.goBack();
+      await naLista(page);
     });
 
     test('do zero: páginas, desfazer, texto longo avisa o corte e baixar salva antes', async ({ page }) => {
