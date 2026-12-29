@@ -329,7 +329,7 @@ class MeusDadosDoAlunoIntegrationTest extends AbstractIntegrationTest {
     @Test
     void deixarDeSerFemininoDesligaOCiclo() throws Exception {
         api.put(ROTA, loginAluno, corpo(null, null, null, "FEMININO", versao(loginAluno)), 200);
-        api.post("/aluno/ciclo/ativar", loginAluno, Map.of("consentimentoVersao", 1, "duracaoHabitual", 28), 200);
+        api.post("/aluno/ciclo/ativar", loginAluno, ApiDeTeste.ligarOCiclo("TUDO"), 200);
         assertThat(banco.queryForObject("select ciclo_ativado_em from aluno where id = ?", String.class, aluno)).isNotNull();
 
         JsonNode depois = api.put(ROTA, loginAluno, corpo(null, null, null, "MASCULINO", versao(loginAluno)), 200);

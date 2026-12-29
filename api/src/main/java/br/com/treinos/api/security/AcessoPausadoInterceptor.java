@@ -24,8 +24,8 @@ import java.util.regex.Pattern;
  *
  * <p>Pausa por atraso ({@code aluno.acesso_desativado_motivo = 'ATRASO'}, V104; Fase 2, decisão manual do treinador): o aluno
  * continua entrando e mantendo sessão, mas só acessa a lista fechada de rotas necessárias para consultar sua situação, aceitar
- * termos, gerenciar conta/push, assinar contrato, regularizar o pagamento e sair do ranking. Qualquer outra rota devolve 403
- * {@code ACESSO_PAUSADO_POR_ATRASO}.
+ * termos, gerenciar conta/push, assinar contrato, regularizar o pagamento, sair do ranking e reduzir, desligar, apagar ou
+ * baixar o próprio ciclo menstrual. Qualquer outra rota devolve 403 {@code ACESSO_PAUSADO_POR_ATRASO}.
  */
 @Component
 public class AcessoPausadoInterceptor implements HandlerInterceptor {
@@ -103,7 +103,7 @@ public class AcessoPausadoInterceptor implements HandlerInterceptor {
         return uri;
     }
 
-    /** Lista fechada do ATRASO: situação, termos, conta, pagamento e sair do ranking, mais as quatro rotas {@code /aluno/contratos*} (D21). */
+    /** Lista fechada do ATRASO: situação, termos, conta, pagamento, ranking e ciclo (só para sair), mais as rotas {@code /aluno/contratos*} (D21). */
     static boolean permitido(String metodo, String caminho) {
         return doAtraso(metodo, caminho) || rotaDoContrato(metodo, caminho);
     }
@@ -133,17 +133,20 @@ public class AcessoPausadoInterceptor implements HandlerInterceptor {
                     || "/eu/contratacao".equals(caminho)
                     || "/aluno/contratacao".equals(caminho)
                     || "/aluno/meus-dados".equals(caminho)
+                    || "/aluno/ciclo/exportacao".equals(caminho)
                     || SITUACAO_COBRANCA.matcher(caminho).matches();
         }
         if ("PUT".equals(metodo)) {
-            // Sair do ranking (LGPD); o controller barra quem pede para entrar.
-            return "/eu/senha".equals(caminho) || "/aluno/gamificacao/ranking/participacao".equals(caminho);
+            // Sair do ranking e reduzir o que a equipe vê do ciclo (LGPD); o controller barra quem pede para entrar ou ampliar.
+            return "/eu/senha".equals(caminho) || "/aluno/gamificacao/ranking/participacao".equals(caminho)
+                    || "/aluno/ciclo/compartilhamento".equals(caminho);
         }
         if ("DELETE".equals(metodo)) {
-            return "/aluno/push-token".equals(caminho);
+            return "/aluno/push-token".equals(caminho) || "/aluno/ciclo".equals(caminho);
         }
         if ("POST".equals(metodo)) {
             return "/termos/aceite".equals(caminho)
+                    || "/aluno/ciclo/desativar".equals(caminho)
                     || "/aluno/conta/excluir".equals(caminho)
                     || "/aluno/conta/excluir/codigo".equals(caminho) // quem não tem senha exclui a conta pelo código do e-mail
                     || "/eu/senha/codigo".equals(caminho)

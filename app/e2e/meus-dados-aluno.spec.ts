@@ -210,7 +210,7 @@ test('409 de versão recarrega com aviso neutro; 422 marca o campo e some ao cor
 test('ciclo ligado e sexo Feminino mantém o cartão do ciclo; salvar Masculino faz o ciclo sumir', async ({ page }) => {
   const estado = { atual: { ...MEUS_DADOS_VAZIOS, sexo: 'FEMININO', versao: 1 } };
   const ciclo = (): CicloDaAluna => estado.atual.sexo === 'FEMININO'
-    ? { disponivel: true, ativo: false, consentimentoVersaoAtual: 1, duracaoHabitual: null, mostrarFases: true, registros: [], dias: [], textosDasFases: null }
+    ? { disponivel: true, ativo: false, consentimentoVersaoAtual: 2, duracaoHabitual: null, mostrarFases: true, registros: [], dias: [], textosDasFases: null }
     : ({ disponivel: false } as CicloDaAluna);
   const { pedidos, errosDaPagina, naoTratadas } = await simularApi(page, {
     ...(await rotasDaConta(page, true)),

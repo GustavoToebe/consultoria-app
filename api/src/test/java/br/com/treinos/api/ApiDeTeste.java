@@ -66,6 +66,13 @@ public final class ApiDeTeste {
         return new ApiDeTeste(mvc, json, false);
     }
 
+    /** Corpo do POST /aluno/ciclo/ativar: aceite do texto atual, Ciclo natural desde hoje e o nível escolhido. */
+    public static java.util.Map<String, Object> ligarOCiclo(String compartilhamento) {
+        return java.util.Map.of("consentimentoVersao", br.com.treinos.api.ciclo.CicloMenstrual.VERSAO_CONSENTIMENTO,
+                "compartilhamento", compartilhamento, "momento", java.util.Map.of("id", java.util.UUID.randomUUID(), "tipo", "CICLO_NATURAL",
+                        "inicio", java.time.LocalDate.now(br.com.treinos.api.web.Fuso.BRASILIA).toString()));
+    }
+
     public static String emailUnico(String prefixo) {
         return prefixo + "-" + UUID.randomUUID() + "@teste.local";
     }

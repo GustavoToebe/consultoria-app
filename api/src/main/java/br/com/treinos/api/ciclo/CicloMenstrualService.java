@@ -11,6 +11,7 @@ import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.auth.UsuarioRepository;
 import br.com.treinos.api.consultoria.Consultoria;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
+import br.com.treinos.api.web.FaixaDeData;
 import br.com.treinos.api.web.Fuso;
 import br.com.treinos.api.web.NaoEncontradoException;
 import br.com.treinos.api.web.ValidacaoException;
@@ -31,20 +32,23 @@ import java.util.UUID;
 public class CicloMenstrualService {
 
     private static final int ANOS = 3;
+    private static final LocalDate DESDE_SEMPRE = LocalDate.of(1900, 1, 1);
 
     private final AlunoRepository alunos;
     private final CicloRegistroRepository registros;
     private final CicloDiaRepository dias;
+    private final CicloMomentoRepository momentos;
     private final ConsultoriaRepository consultorias;
     private final UsuarioRepository usuarios;
     private final Auditoria auditoria;
     private final JsonMapper json;
 
     public CicloMenstrualService(AlunoRepository alunos, CicloRegistroRepository registros, CicloDiaRepository dias,
-                                 ConsultoriaRepository consultorias, UsuarioRepository usuarios, Auditoria auditoria, JsonMapper json) {
+                                 CicloMomentoRepository momentos, ConsultoriaRepository consultorias, UsuarioRepository usuarios, Auditoria auditoria, JsonMapper json) {
         this.alunos = alunos;
         this.registros = registros;
         this.dias = dias;
+        this.momentos = momentos;
         this.consultorias = consultorias;
         this.usuarios = usuarios;
         this.auditoria = auditoria;
@@ -62,34 +66,146 @@ public class CicloMenstrualService {
                 aluno.getCicloDuracaoHabitual(), aluno.isCicloMostrarFases(),
                 registros.findByAlunoIdAndInicioGreaterThanEqualOrderByInicioDesc(alunoId, desde).stream().map(this::registro).toList(),
                 dias.findByAlunoIdAndDataGreaterThanEqualOrderByDataDesc(alunoId, desde).stream().map(this::dia).toList(),
-                textos(aluno.getConsultoriaId()));
+                textos(aluno.getConsultoriaId()), momentosDe(alunoId), nivel(aluno), aluno.getCicloConsentimentoVersao(),
+                aluno.getCicloAtivadoEm() != null && !aceitouOTextoAtual(aluno),
+                aluno.getCicloAtivadoEm() == null && aluno.getCicloConsentimentoVersao() == null
+                        && aluno.getCicloConviteDispensadoEm() == null);
     }
 
     @Transactional(readOnly = true)
     public CicloDtos.CicloDoTreinador doTreinador(UUID alunoId) {
         Aluno aluno = alunos.findById(alunoId).orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado."));
-        if (aluno.getSexo() != Sexo.FEMININO || aluno.getCicloAtivadoEm() == null) {
-            return CicloDtos.CicloDoTreinador.oculto();
-        }
-        LocalDate desde = hoje().minusMonths(24);
-        return new CicloDtos.CicloDoTreinador(true, aluno.getCicloDuracaoHabitual(), aluno.isCicloMostrarFases(),
-                registros.findByAlunoIdAndInicioGreaterThanEqualOrderByInicioDesc(alunoId, desde).stream().map(this::registro).toList(),
-                dias.findByAlunoIdAndDataGreaterThanEqualOrderByDataDesc(alunoId, desde).stream().map(this::dia).toList());
+        return paraAEquipe(aluno, hoje().minusMonths(24));
     }
 
+    /**
+     * O único lugar que decide o que vale: desligada ou outro sexo, nada; sem escolha gravada, tudo só para quem está ligada com o
+     * primeiro texto de consentimento (que dizia isso), senão nada.
+     */
+    private static CompartilhamentoDoCiclo nivel(Aluno aluno) {
+        if (aluno.getSexo() != Sexo.FEMININO || aluno.getCicloAtivadoEm() == null) {
+            return CompartilhamentoDoCiclo.NADA;
+        }
+        if (aluno.getCicloCompartilhamento() != null) {
+            return aluno.getCicloCompartilhamento();
+        }
+        return Integer.valueOf(1).equals(aluno.getCicloConsentimentoVersao()) ? CompartilhamentoDoCiclo.TUDO : CompartilhamentoDoCiclo.NADA;
+    }
+
+    /** O corte do que a equipe lê, na ficha e na exportação. "Nada" não consulta nada e sai igual a quem não usa. */
+    private CicloDtos.CicloDoTreinador paraAEquipe(Aluno aluno, LocalDate desde) {
+        if (aluno.getSexo() != Sexo.FEMININO) {
+            return new CicloDtos.CicloFechado(CicloDtos.SituacaoParaAEquipe.INDISPONIVEL);
+        }
+        CompartilhamentoDoCiclo nivel = nivel(aluno);
+        if (nivel == CompartilhamentoDoCiclo.NADA) {
+            return new CicloDtos.CicloFechado(CicloDtos.SituacaoParaAEquipe.NAO_COMPARTILHA);
+        }
+        UUID alunoId = aluno.getId();
+        List<CicloMomento> informados = momentos.findByAlunoIdOrderByInicioDesc(alunoId);
+        CicloDtos.MomentoAtual atual = informados.isEmpty() ? null
+                : new CicloDtos.MomentoAtual(informados.getFirst().getTipo(), informados.getFirst().getInicio());
+        if (nivel == CompartilhamentoDoCiclo.MOMENTO_E_FASE) {
+            List<CicloDtos.PeriodoDeMenstruacao> datas = !natural(informados) ? List.of()
+                    : registros.findByAlunoIdAndInicioGreaterThanEqualOrderByInicioDesc(alunoId, maisRecente(desde, inicioDoPeriodoNatural(informados)))
+                            .stream().map(r -> new CicloDtos.PeriodoDeMenstruacao(r.getInicio(), r.getFim())).toList();
+            return new CicloDtos.CicloComMomentoEFase(CicloDtos.SituacaoParaAEquipe.COMPARTILHA, atual,
+                    aluno.getCicloDuracaoHabitual(), aluno.isCicloMostrarFases(), datas);
+        }
+        return new CicloDtos.CicloCompleto(CicloDtos.SituacaoParaAEquipe.COMPARTILHA, atual,
+                aluno.getCicloDuracaoHabitual(), aluno.isCicloMostrarFases(),
+                registros.findByAlunoIdAndInicioGreaterThanEqualOrderByInicioDesc(alunoId, desde).stream().map(this::registro).toList(),
+                dias.findByAlunoIdAndDataGreaterThanEqualOrderByDataDesc(alunoId, desde).stream().map(this::dia).toList(),
+                informados.stream().map(CicloMenstrualService::momento).toList());
+    }
+
+    /** Liga, religa ou revisa (quem já usava com o texto antigo): em todos, ela aceita o texto atual e escolhe o momento e o nível. */
     @Transactional
     public CicloDtos.CicloDaAluna ativar(UUID alunoId, CicloDtos.AtivarCiclo pedido) {
         Aluno aluno = exigirFeminino(alunoId);
         if (pedido.consentimentoVersao() != CicloMenstrual.VERSAO_CONSENTIMENTO) {
-            throw new ConflictException("Aceite o texto atual para ligar o acompanhamento.", "CICLO_CONSENTIMENTO_DESATUALIZADO");
+            throw consentimentoDesatualizado();
         }
-        if (aluno.getCicloAtivadoEm() == null) {
-            aluno.ativarCiclo(Instant.now(), CicloMenstrual.VERSAO_CONSENTIMENTO, pedido.duracaoHabitual());
-            auditoria.registrarEvento("CICLO_ACOMPANHAMENTO_ATIVADO", "ALUNO", alunoId, "A aluna ligou o acompanhamento do ciclo.");
-        } else if (pedido.duracaoHabitual() != null) {
+        CompartilhamentoDoCiclo nivel = obrigatorio(pedido.compartilhamento(), CompartilhamentoDoCiclo.class, "compartilhamento");
+        if (pedido.momento() == null) {
+            throw invalido("momento", "Escolha o seu momento.");
+        }
+        boolean estavaDesligada = aluno.getCicloAtivadoEm() == null;
+        aluno.aceitarCiclo(Instant.now(), CicloMenstrual.VERSAO_CONSENTIMENTO, nivel);
+        if (estavaDesligada || pedido.duracaoHabitual() != null) {
             aluno.configurarCiclo(pedido.duracaoHabitual(), aluno.isCicloMostrarFases());
         }
+        definirMomentoAtual(alunoId, pedido.momento());
+        if (!estavaDesligada) { // desligada não tem como informar o fim antes: o app pede e grava logo depois de ligar
+            exigirSemMenstruacaoAbertaForaDoNatural(alunoId);
+        } else {
+            auditoria.registrarEvento("CICLO_ACOMPANHAMENTO_ATIVADO", "ALUNO", alunoId, "A aluna ligou o acompanhamento do ciclo.");
+        }
         return daAluna(alunoId);
+    }
+
+    /** Reduzir vale sempre; ampliar, só depois de aceitar o texto atual. Sem auditoria: a equipe não sabe que ela escolheu. */
+    @Transactional
+    public CicloDtos.CicloDaAluna compartilhar(UUID alunoId, CicloDtos.CompartilhamentoRequest pedido, Runnable antesDeAmpliar) {
+        Aluno aluno = exigirLigado(alunoId);
+        CompartilhamentoDoCiclo novo = obrigatorio(pedido.compartilhamento(), CompartilhamentoDoCiclo.class, "compartilhamento");
+        if (novo.compareTo(nivel(aluno)) > 0) {
+            antesDeAmpliar.run();
+            exigirTextoAtual(aluno);
+        }
+        aluno.compartilharCiclo(novo);
+        return daAluna(alunoId);
+    }
+
+    @Transactional
+    public CicloDtos.CicloDaAluna gravarMomento(UUID alunoId, CicloDtos.MomentoRequest pedido) {
+        exigirTextoAtual(exigirLigado(alunoId));
+        TipoDeMomento tipo = tipoDoMomento(pedido);
+        CicloMomento existente = momentoDaAluna(alunoId, pedido.id());
+        if (existente != null) {
+            if (existente.getTipo() == tipo && existente.getInicio().equals(pedido.inicio())) {
+                return daAluna(alunoId);
+            }
+            throw new ConflictException("Este momento já foi gravado.", "CONFLITO_EDICAO");
+        }
+        exigirInicioLivre(alunoId, pedido.id(), pedido.inicio());
+        momentos.save(new CicloMomento(pedido.id(), alunoId, tipo, pedido.inicio()));
+        exigirSemMenstruacaoAbertaForaDoNatural(alunoId);
+        return daAluna(alunoId);
+    }
+
+    @Transactional
+    public CicloDtos.CicloDaAluna alterarMomento(UUID alunoId, UUID id, CicloDtos.MomentoRequest pedido) {
+        exigirTextoAtual(exigirLigado(alunoId));
+        TipoDeMomento tipo = tipoDoMomento(pedido);
+        CicloMomento momento = momentoDaAluna(alunoId, id);
+        if (momento == null) {
+            throw new NaoEncontradoException("Momento não encontrado.");
+        }
+        exigirInicioLivre(alunoId, id, pedido.inicio());
+        momento.alterar(tipo, pedido.inicio());
+        exigirSemMenstruacaoAbertaForaDoNatural(alunoId);
+        return daAluna(alunoId);
+    }
+
+    @Transactional
+    public CicloDtos.CicloDaAluna apagarMomento(UUID alunoId, UUID id) {
+        exigirTextoAtual(exigirLigado(alunoId));
+        CicloMomento momento = momentoDaAluna(alunoId, id);
+        if (momento != null) {
+            if (momentos.findByAlunoIdOrderByInicioDesc(alunoId).size() == 1) {
+                throw new ConflictException("Este é o seu único momento. Mude o momento em vez de apagar.", "CICLO_MOMENTO_UNICO");
+            }
+            momentos.delete(momento);
+            exigirSemMenstruacaoAbertaForaDoNatural(alunoId);
+        }
+        return daAluna(alunoId);
+    }
+
+    /** "Agora não" no convite do Início; repetir não muda nada. */
+    @Transactional
+    public void dispensarConvite(UUID alunoId) {
+        exigirFeminino(alunoId).dispensarConviteDoCiclo(Instant.now());
     }
 
     @Transactional
@@ -122,6 +238,7 @@ public class CicloMenstrualService {
     public CicloDtos.RegistroCiclo gravarRegistro(UUID alunoId, CicloDtos.RegistroRequest pedido) {
         exigirLigado(alunoId);
         validarPeriodo(pedido.inicio(), pedido.fim());
+        List<CicloMomento> informados = momentos.findByAlunoIdOrderByInicioDesc(alunoId);
         CicloRegistro existente = registros.findById(pedido.id()).orElse(null);
         if (existente != null) {
             if (!existente.getAlunoId().equals(alunoId)) {
@@ -132,6 +249,8 @@ public class CicloMenstrualService {
             }
             throw new ConflictException("Este registro já foi gravado.", "CONFLITO_EDICAO");
         }
+        exigirMomentoNatural(informados, pedido.inicio());
+        exigirFimForaDoNatural(informados, pedido.fim());
         exigirSemSobreposicao(alunoId, pedido.id(), pedido.inicio(), pedido.fim());
         return registro(registros.save(new CicloRegistro(pedido.id(), alunoId, pedido.inicio(), pedido.fim())));
     }
@@ -142,6 +261,12 @@ public class CicloMenstrualService {
         CicloRegistro registro = registros.findById(id).filter(r -> r.getAlunoId().equals(alunoId))
                 .orElseThrow(() -> new NaoEncontradoException("Registro não encontrado."));
         validarPeriodo(pedido.inicio(), pedido.fim());
+        List<CicloMomento> informados = momentos.findByAlunoIdOrderByInicioDesc(alunoId);
+        // O que já estava gravado continua podendo ter o fim corrigido, mesmo que o momento tenha mudado depois.
+        if (!pedido.inicio().equals(registro.getInicio())) {
+            exigirMomentoNatural(informados, pedido.inicio());
+        }
+        exigirFimForaDoNatural(informados, pedido.fim());
         exigirSemSobreposicao(alunoId, id, pedido.inicio(), pedido.fim());
         registro.alterar(pedido.inicio(), pedido.fim());
         return registro(registro);
@@ -163,11 +288,12 @@ public class CicloMenstrualService {
     /** A titular apaga os próprios dados com qualquer sexo: o sexo pode ter mudado depois de ela gravar. */
     @Transactional
     public void apagarTudo(UUID alunoId) {
-        Aluno aluno = buscar(alunoId);
+        Aluno aluno = travar(alunoId);
         AlunoService.exigirNaoAnonimizado(aluno);
-        registros.apagarDoAluno(alunoId);
-        dias.apagarDoAluno(alunoId);
-        desligar(aluno);
+        desligar(aluno); // antes do limpar: é por ele que o lembrete sai junto
+        aluno.limparCiclo();
+        aluno.dispensarConviteDoCiclo(Instant.now());
+        apagarRegistros(alunoId);
         auditoria.registrarEvento("CICLO_REGISTROS_APAGADOS", "ALUNO", alunoId, "A aluna apagou os registros do ciclo.");
     }
 
@@ -204,10 +330,10 @@ public class CicloMenstrualService {
         dias.findByAlunoIdAndData(alunoId, data).ifPresent(dias::delete);
     }
 
-    /** Sexo deixou de ser feminino: desliga na mesma transação. Os registros ficam, invisíveis. */
+    /** Sexo saiu de feminino ou voltou a ele: desliga na mesma transação, e religar pede aceite novo. Os registros ficam. */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void desligarSeDeixouDeSerFeminino(Aluno aluno) {
-        if (aluno.getSexo() == Sexo.FEMININO) {
+    public void desligarSeTrocouDeSexo(Aluno aluno, Sexo anterior) {
+        if (anterior == Sexo.FEMININO && aluno.getSexo() == Sexo.FEMININO) {
             return;
         }
         if (desligar(aluno)) {
@@ -215,23 +341,33 @@ public class CicloMenstrualService {
         }
     }
 
+    /** As colunas do cadastro saem em {@code Aluno.anonimizar}. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void apagarNaAnonimizacao(UUID alunoId) {
-        registros.apagarDoAluno(alunoId);
-        dias.apagarDoAluno(alunoId);
+        apagarRegistros(alunoId);
     }
 
+    private void apagarRegistros(UUID alunoId) {
+        registros.apagarDoAluno(alunoId);
+        dias.apagarDoAluno(alunoId);
+        momentos.apagarDoAluno(alunoId);
+    }
+
+    /** O arquivo que a equipe baixa: o mesmo corte da ficha, sem o limite de 24 meses. */
+    @Transactional(readOnly = true)
+    public CicloDtos.CicloDoTreinador exportarParaAEquipe(UUID alunoId) {
+        return paraAEquipe(buscar(alunoId), DESDE_SEMPRE);
+    }
+
+    /** O arquivo da própria titular: tudo, com qualquer sexo, ligada ou não. */
     @Transactional(readOnly = true)
     public CicloDtos.CicloExportado exportar(UUID alunoId) {
         Aluno aluno = buscar(alunoId);
-        // Registro desligado sai igual a nunca ligado: nada do ciclo vai no arquivo, e a equipe não distingue um do outro.
-        if (aluno.getCicloAtivadoEm() == null) {
-            return new CicloDtos.CicloExportado(false, null, null, null, false, List.of(), List.of());
-        }
-        return new CicloDtos.CicloExportado(true, aluno.getCicloConsentimentoVersao(),
-                aluno.getCicloAtivadoEm(), aluno.getCicloDuracaoHabitual(), aluno.isCicloMostrarFases(),
+        return new CicloDtos.CicloExportado(aluno.getCicloAtivadoEm() != null, nivel(aluno), aluno.getCicloConsentimentoVersao(),
+                aluno.getCicloConsentimentoEm(), aluno.getCicloAtivadoEm(), aluno.getCicloDuracaoHabitual(), aluno.isCicloMostrarFases(),
+                momentosDe(alunoId),
                 registros.findByAlunoIdOrderByInicioAsc(alunoId).stream().map(this::registro).toList(),
-                dias.findByAlunoIdAndDataGreaterThanEqualOrderByDataDesc(alunoId, LocalDate.of(1900, 1, 1)).stream().map(this::dia).toList());
+                dias.findByAlunoIdAndDataGreaterThanEqualOrderByDataDesc(alunoId, DESDE_SEMPRE).stream().map(this::dia).toList());
     }
 
     public String textosParaGravar(CicloDtos.TextosDasFases textos) {
@@ -255,8 +391,9 @@ public class CicloMenstrualService {
         return json.readValue(consultoria.getTextosFasesCiclo(), CicloDtos.TextosDasFases.class);
     }
 
+    /** Só quem grava chama: trava o cadastro, para dois aparelhos não cruzarem momento, nível e menstruação aberta. */
     private Aluno exigirFeminino(UUID alunoId) {
-        Aluno aluno = buscar(alunoId);
+        Aluno aluno = travar(alunoId);
         AlunoService.exigirNaoAnonimizado(aluno);
         if (aluno.getSexo() != Sexo.FEMININO) {
             throw new ConflictException("O acompanhamento do ciclo não está disponível.", "CICLO_INDISPONIVEL");
@@ -270,6 +407,118 @@ public class CicloMenstrualService {
             throw new ConflictException("O acompanhamento do ciclo está desligado.", "CICLO_DESLIGADO");
         }
         return aluno;
+    }
+
+    private static boolean aceitouOTextoAtual(Aluno aluno) {
+        Integer aceita = aluno.getCicloConsentimentoVersao();
+        return aceita != null && aceita == CicloMenstrual.VERSAO_CONSENTIMENTO;
+    }
+
+    private static void exigirTextoAtual(Aluno aluno) {
+        if (!aceitouOTextoAtual(aluno)) {
+            throw consentimentoDesatualizado();
+        }
+    }
+
+    private static ConflictException consentimentoDesatualizado() {
+        return new ConflictException("Aceite o texto atual para continuar.", "CICLO_CONSENTIMENTO_DESATUALIZADO");
+    }
+
+    /**
+     * O que ela diz ao ligar ou revisar é o momento de agora: o que estava informado dali em diante deixa de valer. O reenvio e o
+     * mesmo momento que já valia não criam outra linha.
+     */
+    private void definirMomentoAtual(UUID alunoId, CicloDtos.MomentoRequest pedido) {
+        TipoDeMomento tipo = tipoDoMomento(pedido);
+        CicloMomento doId = momentoDaAluna(alunoId, pedido.id());
+        List<CicloMomento> informados = momentos.findByAlunoIdOrderByInicioDesc(alunoId);
+        momentos.deleteAll(informados.stream().filter(m -> !m.getId().equals(pedido.id()) && !m.getInicio().isBefore(pedido.inicio())).toList());
+        momentos.flush(); // o único por início: a linha antiga sai antes de a nova entrar
+        if (doId != null) {
+            doId.alterar(tipo, pedido.inicio());
+            return;
+        }
+        boolean jaValia = informados.stream().filter(m -> m.getInicio().isBefore(pedido.inicio())).findFirst()
+                .filter(m -> m.getTipo() == tipo).isPresent();
+        if (!jaValia) {
+            momentos.save(new CicloMomento(pedido.id(), alunoId, tipo, pedido.inicio()));
+        }
+    }
+
+    /** O momento do id, ou nulo se não existe; de outra aluna é 404 (o de outra consultoria o filtro de tenant já esconde). */
+    private CicloMomento momentoDaAluna(UUID alunoId, UUID id) {
+        CicloMomento momento = momentos.findById(id).orElse(null);
+        if (momento != null && !momento.getAlunoId().equals(alunoId)) {
+            throw new NaoEncontradoException("Momento não encontrado.");
+        }
+        return momento;
+    }
+
+    private static TipoDeMomento tipoDoMomento(CicloDtos.MomentoRequest pedido) {
+        TipoDeMomento tipo = obrigatorio(pedido.tipo(), TipoDeMomento.class, "tipo");
+        // Sem o limite de três anos dos registros: menopausa e anticoncepcional podem ter começado muito antes.
+        if (pedido.inicio() == null || !FaixaDeData.REGISTRO.aceita(pedido.inicio(), hoje())) {
+            throw invalido("inicio", "Confira esta data.");
+        }
+        return tipo;
+    }
+
+    private void exigirInicioLivre(UUID alunoId, UUID ignorar, LocalDate inicio) {
+        if (momentos.findByAlunoIdOrderByInicioDesc(alunoId).stream().anyMatch(m -> !m.getId().equals(ignorar) && m.getInicio().equals(inicio))) {
+            throw new ConflictException("Já existe um momento com esta data de início.", "CICLO_MOMENTO_REPETIDO");
+        }
+    }
+
+    private void exigirSemMenstruacaoAbertaForaDoNatural(UUID alunoId) {
+        if (!natural(momentos.findByAlunoIdOrderByInicioDesc(alunoId)) && registros.existsByAlunoIdAndFimIsNull(alunoId)) {
+            throw new ConflictException("Informe quando a sua menstruação terminou antes de mudar o momento.", "CICLO_EM_ANDAMENTO");
+        }
+    }
+
+    private static void exigirMomentoNatural(List<CicloMomento> informados, LocalDate inicio) {
+        if (!natural(informados.stream().filter(m -> !m.getInicio().isAfter(inicio)).toList())) {
+            throw new ConflictException("Nesta data o seu momento não é o Ciclo natural.", "CICLO_FORA_DO_MOMENTO");
+        }
+    }
+
+    /** Fora do Ciclo natural não há menstruação em andamento: um período antigo só entra com o fim. */
+    private static void exigirFimForaDoNatural(List<CicloMomento> informados, LocalDate fim) {
+        if (fim == null && !natural(informados)) {
+            throw invalido("fim", "Informe quando terminou.");
+        }
+    }
+
+    /** O mais novo da lista (do mais novo ao mais antigo) é o Ciclo natural? Antes do primeiro momento informado, conta como natural. */
+    private static boolean natural(List<CicloMomento> informados) {
+        return informados.isEmpty() || informados.getFirst().getTipo() == TipoDeMomento.CICLO_NATURAL;
+    }
+
+    /** Onde começou o período natural em curso: depois do último momento diferente; sem nenhum, desde sempre. */
+    private static LocalDate inicioDoPeriodoNatural(List<CicloMomento> informados) {
+        LocalDate inicio = DESDE_SEMPRE;
+        for (CicloMomento m : informados) {
+            if (m.getTipo() != TipoDeMomento.CICLO_NATURAL) {
+                return inicio;
+            }
+            inicio = m.getInicio();
+        }
+        return DESDE_SEMPRE;
+    }
+
+    private static LocalDate maisRecente(LocalDate a, LocalDate b) {
+        return a.isAfter(b) ? a : b;
+    }
+
+    private List<CicloDtos.MomentoDoCiclo> momentosDe(UUID alunoId) {
+        return momentos.findByAlunoIdOrderByInicioDesc(alunoId).stream().map(CicloMenstrualService::momento).toList();
+    }
+
+    private static CicloDtos.MomentoDoCiclo momento(CicloMomento m) {
+        return new CicloDtos.MomentoDoCiclo(m.getId(), m.getTipo(), m.getInicio());
+    }
+
+    private Aluno travar(UUID alunoId) {
+        return alunos.buscarParaAlterar(alunoId).orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado."));
     }
 
     private Aluno buscar(UUID alunoId) {
@@ -361,6 +610,14 @@ public class CicloMenstrualService {
             }
         }
         throw invalido(campo, "Confira este campo.");
+    }
+
+    private static <E extends Enum<E>> E obrigatorio(String valor, Class<E> tipo, String campo) {
+        E item = enumDe(valor, tipo, campo);
+        if (item == null) {
+            throw invalido(campo, "Escolha uma opção.");
+        }
+        return item;
     }
 
     private static String texto(String valor, String campo) {
