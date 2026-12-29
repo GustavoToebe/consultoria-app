@@ -4,10 +4,11 @@ import { Linking, StyleSheet, View } from 'react-native';
 
 import type { AnteriorDoExercicio, Configuracao, DemonstracaoDoAluno, EtapaRegistrada, ExercicioPlano, OrigemDaReferencia, Serie, UltimaCarga } from '../api/tipos';
 import { lerMontagem, ultimaMontagemDe, type MontagemDoAparelho } from '../dominio/aparelho';
+import { registroParaRepetir } from '../dominio/cargaEAjustes';
 import { cargaIlegivel as cargaDeFormaDesconhecida } from '../dominio/modoDeCarga';
 import { pesoEfetivoDaPlaca, placasDaSugestao, textoDasPlacas } from '../dominio/cargaEmPlacas';
-import { lerCargaExtra, textoDaCarga, type CargaExtra } from '../dominio/unidadeDeCarga';
-import { cargasPossiveisDoExercicio } from '../dominio/cargasPossiveis';
+import { textoDaCarga, type CargaExtra } from '../dominio/unidadeDeCarga';
+import { cargasPossiveisDoExercicio, tipoDoExercicio } from '../dominio/cargasPossiveis';
 
 import { calcularCargasDoExercicio, cargaQueContaComoReferencia, ehSerieDeTrabalho, textoDaOrigem, passoDaCarga, usaCargaDeTrabalho } from '../dominio/cargas';
 import { ehSerieSomenteGuia, papelDe } from '../dominio/metodologia';
@@ -264,17 +265,20 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   const temComoFazer = (!cardio && !!e.observacao) || comoFazer.length > 0 || !!p.demonstracao;
   const ultima = cardio ? null : (p.ultimaVez ?? null);
   const anterior = (i: number) => (ultima ? textoDoAnterior(anteriorDaSerie(ultima, e, i), semCarga || cargaIlegivel(e.series[i]), unidade) : null);
-  // A montagem para repetir com um toque: a da série anterior de hoje, senão a desta série da última vez.
-  const extraAnterior = (i: number) => lerCargaExtra(i > 0 ? p.registroDe(e.series[i - 1]!.uid)?.cargaExtra : null) ?? lerCargaExtra(anteriorDaSerie(ultima, e, i)?.cargaExtra);
-  // O aparelho para repetir com um toque: o da série anterior de hoje, o último confirmado neste exercício ou o da última vez
-  // (que veio do servidor), se o aluno não o arquivou. Só exercício da biblioteca.
-  const aparelhoDaSerie = (i: number) => {
-    const id = e.exercicioId;
-    if (p.previa || !id) return null;
-    const daUltimaVez = lerMontagem(anteriorDaSerie(ultima, e, i)?.montagem);
-    const anterior = lerMontagem(i > 0 ? p.registroDe(e.series[i - 1]!.uid)?.montagem : null) ?? ultimaMontagemDe(aparelhos, id)
-      ?? (aparelhos.some((a) => a.id === daUltimaVez?.aparelhoId && a.arquivado) ? null : daUltimaVez);
-    return { exercicioId: id, data: p.data, anterior, daUltimaVez };
+  // A escolha de tipo é do aluno: a prévia do treinador leria as preferências DELE.
+  const tipoDeEquipamento = tipoDoExercicio((!p.previa && preferencias.tipoDeEquipamentoPorExercicio) || {}, e);
+  // "Carga e ajustes": o registro que o cartão da série repete e a memória de máquinas (só exercício da biblioteca).
+  const cargaEAjustesDaSerie = (i: number) => {
+    const id = p.previa ? null : e.exercicioId;
+    const daUltimaVez = anteriorDaSerie(ultima, e, i);
+    const anterior = registroParaRepetir({
+      hoje: i > 0 ? p.registroDe(e.series[i - 1]!.uid) : null, ultima: daUltimaVez, guardada: id ? ultimaMontagemDe(aparelhos, id) : null, aparelhos,
+    });
+    return {
+      tipo: tipoDeEquipamento,
+      anterior: anterior && !id ? { ...anterior, montagem: null } : anterior,
+      aparelho: id ? { exercicioId: id, data: p.data, daUltimaVez: lerMontagem(daUltimaVez?.montagem) } : null,
+    };
   };
   const serieDeTrabalho = e.series.find(ehSerieDeTrabalho);
   // Recorde = bater a WS anterior (`recordeDaWs`), só com o exercício inteiro feito.
@@ -448,9 +452,8 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
         emPlacas={emPlacas}
         pesoDaPlacaKg={pesoDaPlacaKg}
         ultimaDoExercicioAnterior={p.ultima}
-        cargaExtraAnterior={extraAnterior(i)}
         modalidade={e.modalidade}
-        aparelho={aparelhoDaSerie(i)}
+        cargaEAjustes={cargaEAjustesDaSerie(i)}
         exercicio={e.nome}
         aoRegistrar={(d) => {
           // Marcou a guia: abre a próxima guia por fazer, como nas outras séries; sem ela, volta à série de trabalho.

@@ -1,0 +1,219 @@
+import { formularioDaMontagem, type Aparelho, type MontagemDoAparelho, type SuporteDeAnilhas } from './aparelho';
+import {
+  aoLigarLadosIguais, comAnilhaNaPilha, comUnidadeNoPino, contaDoPino, contaDosLados, daUltimaVez, ladosIguais, maquinaNova, maquinasDoExercicio,
+  montagemDaFolha, partesDaFolha, registroParaRepetir, resumoDaLinha, resumoDosAjustes, rodapeDaFolha, usaSuportes,
+} from './cargaEAjustes';
+import { cargaDigitada } from './cargaDigitada';
+import { situacaoDaPreenchida } from './preenchidas';
+import { aplicarRascunho, type RascunhosDeSerie } from './rascunhoDaSerie';
+import type { CargaExtra } from './unidadeDeCarga';
+
+const nb = (t: string | null) => t?.replace(/\u00a0/g, ' ') ?? null;
+const lado = (...anilhas: [number, number][]): SuporteDeAnilhas[] => [{ nome: 'Suporte 1', anilhas: anilhas.map(([kg, quantidade]) => ({ kg, quantidade })) }];
+const montagem = (extra: Partial<MontagemDoAparelho> = {}): MontagemDoAparelho => ({
+  aparelhoId: 'a1', apelido: 'Máquina 1', ajustes: [{ nome: 'Banco', posicao: 4, limite: null }, { nome: 'Encosto', posicao: 2, limite: null }],
+  esquerdo: [], direito: [], ...extra,
+});
+const extra: CargaExtra = { base: { valor: 50, unidade: 'kg' }, adicional: { valor: 7.5, unidade: 'kg' }, anilhas: [{ kg: 5, quantidade: 1 }, { kg: 2.5, quantidade: 1 }] };
+const emLb: CargaExtra = { base: { valor: 100, unidade: 'lb' }, adicional: { valor: 5, unidade: 'lb' } };
+
+describe('total e conta', () => {
+  it('pino com e sem anilha; sem dado é "—"', () => {
+    const com = contaDoPino(cargaDigitada(57.5, extra, 'kg'), 'kg');
+    expect([com.numero, nb(com.total), nb(com.conta)]).toEqual(['57,5', '57,5 kg', '50 no pino + 7,5 de anilhas']);
+    expect(com.mudanca).toEqual({ carga: 57.5, cargaExtra: extra, placas: null });
+    expect(nb(contaDoPino(cargaDigitada(50, null, 'kg'), 'kg').conta)).toBe('50 no pino');
+    expect(contaDoPino(cargaDigitada(null, null, 'kg'), 'kg')).toMatchObject({ numero: '—', total: null, conta: null, mudanca: null });
+  });
+
+  it('adicional antigo em lb fica em lb, sem conversão', () => {
+    const c = cargaDigitada(47.63, emLb, 'kg');
+    expect(c.adicional).toEqual({ valor: 5, unidade: 'lb' });
+    expect(nb(contaDoPino(c, 'kg').conta)).toBe('100 lb no pino + 5 lb de anilhas');
+    expect(contaDoPino(c, 'kg').mudanca?.cargaExtra).toEqual(emLb);
+    // Trocar o kg/lb do pino não relê o número do adicional; a grade espera o valor em lb ser apagado.
+    expect(comUnidadeNoPino(c, 'kg').adicional).toEqual({ valor: 5, unidade: 'lb' });
+    expect(comAnilhaNaPilha(c, 2.5, 1)).toBeNull();
+  });
+
+  it('a grade: adicional digitado em kg vira um peso da lista, com o mesmo total; tirar tudo limpa', () => {
+    const digitado = cargaDigitada(55, { base: { valor: 50, unidade: 'kg' }, adicional: { valor: 5, unidade: 'kg' } }, 'kg');
+    const mais = comAnilhaNaPilha(digitado, 2.5, 1)!;
+    expect(mais.anilhas).toEqual([{ kg: 5, quantidade: 1 }, { kg: 2.5, quantidade: 1 }]);
+    expect(contaDoPino(mais, 'kg').totalKg).toBe(57.5);
+    const sem = comAnilhaNaPilha(comAnilhaNaPilha(mais, 2.5, -1)!, 5, -1)!;
+    expect([sem.anilhas, sem.adicional.valor, contaDoPino(sem, 'kg').totalKg]).toEqual([null, null, 50]);
+  });
+
+  it('placas: o campo é o número de placas', () => {
+    const c = contaDoPino(comAnilhaNaPilha(cargaDigitada(6, null, 'kg', 5), 2.5, 1)!, 'kg', 5);
+    expect([c.totalKg, nb(c.total), nb(c.conta)]).toEqual([32.5, '6 placas + 2,5 kg', '6 placas no pino + 2,5 kg de anilhas']);
+    expect(c.mudanca?.placas).toBe(6);
+  });
+
+  it('lados iguais, diferentes e um lado só', () => {
+    const iguais = contaDosLados({ esquerdo: lado([20, 2]), direito: lado([20, 2]), unidade: 'kg', tipo: null });
+    expect([iguais.numero, nb(iguais.conta), iguais.mudanca?.carga]).toEqual(['80', '40 de cada lado, sem contar a máquina', 80]);
+    expect(nb(contaDosLados({ esquerdo: lado([20, 1]), direito: lado([15, 1]), unidade: 'kg', tipo: 'BARRA' }).conta))
+      .toBe('20 à esquerda + 15 à direita, sem contar a barra');
+    const um = contaDosLados({ esquerdo: lado([20, 1]), direito: [], unidade: 'kg', tipo: null });
+    expect(um).toMatchObject({ numero: '—', total: null, mudanca: null });
+    expect(contaDosLados({ esquerdo: lado([20, 1]), direito: [], unidade: 'kg', tipo: null, atual: { carga: 57.5, cargaExtra: extra } }).mudanca)
+      .toEqual({ carga: 57.5, cargaExtra: null, placas: null });
+  });
+
+  it('a chave dos dois lados: nova ligada; diferente ou um lado só desligada', () => {
+    expect(ladosIguais(null)).toBe(true);
+    expect(ladosIguais(montagem())).toBe(true);
+    expect(ladosIguais(montagem({ esquerdo: lado([20, 1]), direito: lado([20, 1]) }))).toBe(true);
+    expect(ladosIguais(montagem({ esquerdo: lado([20, 1]), direito: lado([10, 2]) }))).toBe(false);
+    expect(ladosIguais(montagem({ esquerdo: lado([20, 1]) }))).toBe(false);
+    expect(aoLigarLadosIguais([], lado([10, 1]))).toEqual({ esquerdo: lado([10, 1]), direito: lado([10, 1]) });
+    expect(usaSuportes(montagem({ esquerdo: lado([20, 1]) }))).toBe(false);
+    expect(usaSuportes(montagem({ esquerdo: [{ nome: 'Inferior', anilhas: [] }] }))).toBe(true);
+  });
+});
+
+describe('o que a folha mostra', () => {
+  const base = { modalidade: 'MAQUINA', salva: null, extraSalva: null, ultima: null, temAparelho: true, emPlacas: false, semCampoDePeso: false, podeExtra: true };
+  const comLados = montagem({ esquerdo: lado([20, 1]), direito: lado([20, 1]) });
+
+  it('por tipo de exercício', () => {
+    expect(partesDaFolha({ ...base, tipo: 'PILHA' })).toEqual({ pino: true, anilhas: true, aba: 'pino', anilhasNaPilha: true, ajustes: true });
+    expect(partesDaFolha({ ...base, tipo: 'BARRA', modalidade: 'LIVRE', podeExtra: false })).toMatchObject({ pino: false, aba: 'anilhas' });
+    expect(partesDaFolha({ ...base, tipo: 'HALTER' })).toMatchObject({ pino: false, anilhas: false, aba: null, ajustes: true });
+    expect(partesDaFolha({ ...base, tipo: null, modalidade: 'PESO_CORPORAL' })).toMatchObject({ aba: null });
+    expect(partesDaFolha({ ...base, tipo: null })).toMatchObject({ pino: true, anilhas: true, aba: 'pino' });
+    expect(partesDaFolha({ ...base, tipo: null, ultima: comLados }).aba).toBe('anilhas');
+  });
+
+  it('o que está salvo aparece seja qual for o tipo, e manda na aba', () => {
+    expect(partesDaFolha({ ...base, tipo: 'HALTER', salva: comLados })).toMatchObject({ anilhas: true, aba: 'anilhas' });
+    expect(partesDaFolha({ ...base, tipo: 'BARRA', extraSalva: extra })).toMatchObject({ pino: true, anilhas: true, aba: 'pino' });
+    expect(partesDaFolha({ ...base, tipo: null, salva: montagem(), ultima: comLados }).aba).toBe('pino');
+  });
+
+  it('em placas, sem memória de máquina ou sem campo de peso não há anilhas dos lados', () => {
+    expect(partesDaFolha({ ...base, tipo: 'PILHA', emPlacas: true })).toMatchObject({ pino: true, anilhas: false, aba: 'pino' });
+    expect(partesDaFolha({ ...base, tipo: 'BARRA', temAparelho: false })).toMatchObject({ pino: true, anilhas: false, ajustes: false });
+    expect(partesDaFolha({ ...base, tipo: null, semCampoDePeso: true })).toMatchObject({ pino: false, anilhas: false, aba: null, ajustes: true });
+  });
+});
+
+describe('a máquina', () => {
+  const aparelho = (id: string, apelido: string, exercicioId = 'x1', arquivado = false): Aparelho => ({
+    id, apelido, arquivado, ultimas: { [exercicioId]: { montagem: montagem({ aparelhoId: id, apelido }), data: '2026-12-21', em: '2026-12-21T10:00:00Z' } },
+  });
+
+  it('a primeira do exercício tem o id padrao-; as outras não, contando arquivadas', () => {
+    expect(maquinaNova([], 'x1', 'uid')).toEqual({ id: 'padrao-x1', apelido: 'Máquina 1' });
+    expect(maquinaNova([aparelho('a9', 'Hammer', 'x2')], 'x1', 'uid')).toEqual({ id: 'padrao-x1', apelido: 'Máquina 1' });
+    expect(maquinaNova([aparelho('padrao-x1', 'Máquina 1', 'x1', true)], 'x1', 'uid')).toEqual({ id: 'uid', apelido: 'Máquina 2' });
+    expect(maquinaNova([aparelho('a1', 'Máquina 2')], 'x1', 'uid')).toEqual({ id: 'uid', apelido: 'Máquina 3' });
+    // Escolhida que este celular ainda não conhece (veio do servidor): a nova é a segunda.
+    expect(maquinaNova([], 'x1', 'uid', 'do-servidor')).toEqual({ id: 'uid', apelido: 'Máquina 2' });
+    expect(maquinasDoExercicio([aparelho('a1', 'A'), aparelho('a2', 'B', 'x2'), aparelho('a3', 'C', 'x1', true)], 'x1').map((a) => a.id)).toEqual(['a1']);
+  });
+
+  it('só ajuste, sem nome e sem carga, vira montagem com o nome automático; nada anotado não vira', () => {
+    const nova = maquinaNova([], 'x1', 'uid');
+    const vazia = formularioDaMontagem(null);
+    expect(montagemDaFolha(vazia, 'pino', nova)).toEqual({ montagem: null, erros: {} });
+    expect(montagemDaFolha(vazia, 'anilhas', nova)).toEqual({ montagem: null, erros: {} });
+    const banco = { ...vazia, ajustes: [{ nome: 'Banco', posicao: 4, limite: null }] };
+    expect(montagemDaFolha(banco, 'anilhas', nova).montagem).toEqual({
+      aparelhoId: 'padrao-x1', apelido: 'Máquina 1', ajustes: [{ nome: 'Banco', posicao: 4, limite: null }], esquerdo: [], direito: [],
+    });
+  });
+});
+
+describe('textos', () => {
+  it('a linha e os ajustes', () => {
+    expect(nb(resumoDaLinha({ montagem: montagem(), cargaExtra: extra, carga: 57.5 }))).toBe('50 + 7,5 kg · Banco 4 · Encosto 2');
+    expect(nb(resumoDaLinha({ montagem: montagem({ ajustes: [], esquerdo: lado([20, 2]), direito: lado([20, 2]) }), cargaExtra: null, carga: 80 })))
+      .toBe('40 kg por lado');
+    expect(resumoDaLinha({ montagem: null, cargaExtra: null, carga: null })).toBeNull();
+    expect(resumoDosAjustes([])).toBe('Nenhum anotado');
+    expect(resumoDosAjustes(montagem().ajustes, { id: 'p', rotulo: '5' })).toBe('Banco 4 · Encosto 2 · Perfil 5');
+  });
+
+  it('o rodapé: "Salvar ajustes" não grava a sugestão; "Usar" leva o número do botão', () => {
+    const sugerida = contaDoPino(cargaDigitada(57.5, null, 'kg'), 'kg');
+    const r = (mexeuNaCarga: boolean, mexeuNosAjustes: boolean, conta = sugerida) => rodapeDaFolha({ conta, mexeuNaCarga, mexeuNosAjustes, numero: 1 });
+    expect(r(false, true)).toEqual({ rotulo: 'Salvar ajustes', mudanca: null, bloqueado: false });
+    expect([nb(r(false, false).rotulo), r(false, false).mudanca?.carga]).toEqual(['Usar 57,5 kg na série 1', 57.5]);
+    expect(nb(r(true, true).rotulo)).toBe('Usar 57,5 kg na série 1');
+    const um = contaDosLados({ esquerdo: lado([20, 1]), direito: [], unidade: 'kg', tipo: null });
+    expect(r(true, false, um)).toEqual({ rotulo: 'Usar na série 1', mudanca: null, bloqueado: false });
+    expect(r(true, false, contaDoPino(cargaDigitada(null, null, 'kg'), 'kg')).mudanca).toEqual({ carga: null, cargaExtra: null, placas: null });
+    const semBase = contaDoPino(comAnilhaNaPilha(cargaDigitada(null, null, 'kg'), 5, 1)!, 'kg');
+    expect(r(true, false, semBase)).toMatchObject({ mudanca: null, bloqueado: true });
+    expect(rodapeDaFolha({ conta: null, mexeuNaCarga: false, mexeuNosAjustes: false, numero: 1 }).rotulo).toBe('Salvar ajustes');
+  });
+});
+
+describe('da última vez', () => {
+  const anterior = { montagem: montagem(), cargaExtra: extra, carga: 57.5 };
+
+  it('mostra e devolve a carga como digitada: sobre o "Repetir" ou do zero, com as repetições salva sozinha', () => {
+    const d = daUltimaVez({ anterior, unidade: 'kg', podeExtra: true })!;
+    expect(nb(d.texto)).toBe('50 + 7,5 kg · Banco 4 · Encosto 2');
+    expect(d.mudanca).toEqual({ carga: 57.5, cargaExtra: extra, placas: null });
+    // É o que a tela manda ao rascunho no "Usar".
+    const usar = (antes: RascunhosDeSerie) => aplicarRascunho(antes, 'k', { montagem: d.montagem, ...d.mudanca }, '2026-12-28T10:00:00Z');
+    const repetida: RascunhosDeSerie = { k: { carga: 40, repeticoes: 8, repetido: true, em: '2026-12-28T09:00:00Z' } };
+    expect(situacaoDaPreenchida(repetida.k!)).toBe('REPETIDA');
+    expect(situacaoDaPreenchida(usar(repetida).k!)).toBe('COMPLETA');
+    const doZero = aplicarRascunho(usar({}), 'k', { repeticoes: 8 }, '2026-12-28T10:01:00Z');
+    expect([situacaoDaPreenchida(doZero.k!), doZero.k!.carga, doZero.k!.cargaExtra]).toEqual(['COMPLETA', 57.5, extra]);
+  });
+
+  it('pino simples leva o peso, com ou sem máquina anotada; sem nada, sem cartão', () => {
+    const d = daUltimaVez({ anterior: { montagem: montagem(), cargaExtra: null, carga: 50 }, unidade: 'kg', podeExtra: true })!;
+    expect([nb(d.texto), d.mudanca?.carga]).toEqual(['50 kg · Banco 4 · Encosto 2', 50]);
+    expect(nb(daUltimaVez({ anterior: { montagem: null, cargaExtra: null, carga: 50 }, unidade: 'kg', podeExtra: true })!.texto)).toBe('50 kg');
+    expect(daUltimaVez({ anterior: { montagem: null, cargaExtra: null, carga: null }, unidade: 'kg', podeExtra: true })).toBeNull();
+  });
+
+  it('lados completos levam o total; um lado só leva a carga anterior', () => {
+    const dois = montagem({ ajustes: [], esquerdo: lado([20, 1]), direito: lado([20, 1]) });
+    expect(daUltimaVez({ anterior: { montagem: dois, cargaExtra: null, carga: 40 }, unidade: 'kg', podeExtra: true })!.mudanca?.carga).toBe(40);
+    const um = montagem({ ajustes: [], esquerdo: lado([20, 1]) });
+    expect(daUltimaVez({ anterior: { montagem: um, cargaExtra: null, carga: 45 }, unidade: 'kg', podeExtra: true })!.mudanca?.carga).toBe(45);
+  });
+
+  it('em placas vale o peso em kg nas placas de agora; o que não fecha não vira carga', () => {
+    const em = (montagemAnterior: MontagemDoAparelho, cargaExtra: CargaExtra | null, carga: number, pesoDaPlacaKg: number) =>
+      daUltimaVez({ anterior: { montagem: montagemAnterior, cargaExtra, carga }, unidade: 'kg', pesoDaPlacaKg, podeExtra: true })!;
+    // 30 kg foram 6 placas de 5 kg; com a placa de 10 kg hoje são 3, não 6.
+    expect(em(montagem(), null, 30, 10).mudanca).toEqual({ carga: 30, cargaExtra: null, placas: 3 });
+    expect(em(montagem(), null, 30, 20).mudanca).toBeNull();
+    expect(nb(em(montagem(), extra, 57.5, 20).texto)).toBe('Banco 4 · Encosto 2');
+    const dois = montagem({ ajustes: [], esquerdo: lado([20, 1]), direito: lado([20, 1]) });
+    expect(daUltimaVez({ anterior: { montagem: dois, cargaExtra: null, carga: 40 }, unidade: 'kg', pesoDaPlacaKg: 5, podeExtra: true })).toBeNull();
+  });
+});
+
+describe('registroParaRepetir', () => {
+  const aparelho = (id: string, arquivado = false): Aparelho => ({ id, apelido: id, arquivado, ultimas: {} });
+  const extra: CargaExtra = { base: { valor: 50, unidade: 'kg' }, adicional: { valor: 7.5, unidade: 'kg' } };
+  const ultima = { carga: 57.5, cargaExtra: extra, montagem: montagem() };
+
+  it('montagem, extra e carga saem do mesmo registro', () => {
+    const hoje = { carga: 60, montagem: montagem({ aparelhoId: 'a2' }) };
+    const r = registroParaRepetir({ hoje, ultima, guardada: null, aparelhos: [] })!;
+    expect([r.montagem?.aparelhoId, r.cargaExtra, r.carga, r.deHoje]).toEqual(['a2', null, 60, true]);
+  });
+
+  it('peso simples de hoje não passa na frente da última vez; sem montagem nela, vale a guardada, sem carga', () => {
+    expect(registroParaRepetir({ hoje: { carga: 60 }, ultima, guardada: null, aparelhos: [] })).toMatchObject({ carga: 57.5, deHoje: false });
+    expect(registroParaRepetir({ hoje: null, ultima: { carga: 70 }, guardada: montagem(), aparelhos: [] })).toMatchObject({ montagem: { aparelhoId: 'a1' }, carga: null });
+    expect(registroParaRepetir({ hoje: null, ultima: { carga: 70 }, guardada: null, aparelhos: [] })).toMatchObject({ montagem: null, carga: 70 });
+    expect(registroParaRepetir({ hoje: null, ultima: { carga: 70, etapas: [] }, guardada: null, aparelhos: [] })).toBeNull();
+  });
+
+  it('máquina arquivada não volta, nem pela série anterior de hoje', () => {
+    const r = registroParaRepetir({ hoje: { carga: 60, montagem: montagem() }, ultima: { carga: 70, montagem: montagem() }, guardada: null, aparelhos: [aparelho('a1', true)] });
+    expect(r).toEqual({ montagem: null, cargaExtra: null, carga: 70, deHoje: false });
+  });
+});
