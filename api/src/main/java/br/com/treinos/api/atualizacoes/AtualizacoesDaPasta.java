@@ -21,11 +21,13 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiPredicate;
 
 /**
  * A lista de atualizações da pasta e as ocorrências dela (plano atualizacoes-recorrentes-11-12.md, 2.3). Toda ocorrência
@@ -111,28 +113,68 @@ public class AtualizacoesDaPasta {
     /**
      * Acerta as linhas ABERTA da pasta com as ocorrências desejadas (gerador em {@link OcorrenciasDaPasta}), na transação de
      * quem chama e com a mesma trava da pasta do envio do aluno. Idempotente. Pasta arquivada não muda.
+     *
+     * <p>A resposta ocupa a <b>data</b> dela, não a sequência: mudado o período, a enviada ou revisada do ciclo antigo não
+     * impede a ocorrência nova, que ganha outra sequência (a chave é item + sequência).
      */
     @Transactional
     public void sincronizar(PastaPlano pasta) {
         PastaPlano travada = pastas.travarParaAtualizacao(pasta.getId())
                 .orElseThrow(() -> new NaoEncontradoException("Pasta não encontrada."));
         if (travada.isArquivado()) return;
-        Map<String, OcorrenciasDaPasta.Ocorrencia> desejadas = new LinkedHashMap<>();
-        for (var o : OcorrenciasDaPasta.gerar(travada.getInicio(), travada.getFim(), paraOGerador(itens.vivosDaPasta(travada.getId())))) {
-            desejadas.put(chave(o.itemId(), o.sequencia()), o);
+        LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
+        List<Atualizacao> linhas = atualizacoes.findByPastaIdOrderByDataAtualizacaoAscIdAsc(travada.getId());
+        List<Atualizacao> abertas = new ArrayList<>(linhas.stream().filter(a -> "ABERTA".equals(a.getEstado())).toList());
+        List<OcorrenciasDaPasta.Ocorrencia> desejadas = new ArrayList<>(
+                OcorrenciasDaPasta.gerar(travada.getInicio(), travada.getFim(), paraOGerador(itens.vivosDaPasta(travada.getId()))));
+        Map<UUID, Set<Integer>> usadas = new HashMap<>();
+        Set<String> respondidas = new HashSet<>();
+        Set<UUID> comResposta = new HashSet<>();
+        for (Atualizacao a : linhas) {
+            usadas.computeIfAbsent(a.getItemId(), i -> new HashSet<>()).add(a.getSequencia());
+            if ("ABERTA".equals(a.getEstado())) continue;
+            respondidas.add(chave(a.getItemId(), a.getDataAtualizacao()));
+            comResposta.add(a.getItemId());
         }
-        for (Atualizacao linha : atualizacoes.findByPastaIdOrderByDataAtualizacaoAscIdAsc(travada.getId())) {
-            var desejada = desejadas.remove(chave(linha.getItemId(), linha.getSequencia()));
-            if (!"ABERTA".equals(linha.getEstado())) continue;
-            // O aviso de atraso é dado do aluno: a ocorrência que saiu (item removido, período mudado) fica, respondível.
-            if (desejada == null) {
-                if (!linha.isDadoDoAluno()) atualizacoes.delete(linha);
-            } else if (!desejada.data().equals(linha.getDataAtualizacao())) linha.moverData(desejada.data());
-        }
-        for (var o : desejadas.values()) {
-            atualizacoes.save(new Atualizacao(travada.getAlunoId(), travada.getId(), o.itemId(), o.sequencia(), o.data()));
+        // O maior número do item (gravado ou desejado): de onde sai a sequência de um ciclo novo.
+        Map<UUID, Integer> maior = new HashMap<>();
+        for (Atualizacao a : linhas) maior.merge(a.getItemId(), a.getSequencia(), Math::max);
+        for (var o : desejadas) maior.merge(o.itemId(), o.sequencia(), Math::max);
+        desejadas.removeIf(o -> respondidas.contains(chave(o.itemId(), o.data())));
+        // A linha aberta fica com a desejada da mesma data; depois a da mesma sequência; por fim, a que sobrou do item.
+        casar(abertas, desejadas, (a, o) -> a.getDataAtualizacao().equals(o.data()), comResposta, hoje);
+        casar(abertas, desejadas, (a, o) -> a.getSequencia() == o.sequencia(), comResposta, hoje);
+        casar(abertas, desejadas, (a, o) -> true, comResposta, hoje);
+        // O aviso de atraso é dado do aluno: a ocorrência que saiu (item removido, período mudado) fica, respondível.
+        for (Atualizacao a : abertas) if (!a.isDadoDoAluno()) atualizacoes.delete(a);
+        for (var o : desejadas) {
+            // Item já respondido: só de hoje em diante (mexer no período não inventa atrasada).
+            if (comResposta.contains(o.itemId()) && o.data().isBefore(hoje)) continue;
+            int sequencia = o.sequencia();
+            if (usadas.getOrDefault(o.itemId(), Set.of()).contains(sequencia)) {
+                sequencia = maior.merge(o.itemId(), 1, Integer::sum);
+            }
+            atualizacoes.save(new Atualizacao(travada.getAlunoId(), travada.getId(), o.itemId(), sequencia, o.data()));
         }
         atualizacoes.flush();
+    }
+
+    /**
+     * Passa a linha aberta para a data da desejada do mesmo item que o critério aceitar (o id fica) e tira as duas das listas.
+     * Com o item já respondido, a que ainda não venceu não vai para o passado.
+     */
+    private static void casar(List<Atualizacao> abertas, List<OcorrenciasDaPasta.Ocorrencia> desejadas,
+                              BiPredicate<Atualizacao, OcorrenciasDaPasta.Ocorrencia> criterio, Set<UUID> comResposta, LocalDate hoje) {
+        for (var linhas = abertas.iterator(); linhas.hasNext(); ) {
+            Atualizacao a = linhas.next();
+            var desejada = desejadas.stream().filter(o -> o.itemId().equals(a.getItemId()) && criterio.test(a, o)
+                    && !(comResposta.contains(o.itemId()) && o.data().isBefore(hoje) && !a.getDataAtualizacao().isBefore(hoje)))
+                    .findFirst().orElse(null);
+            if (desejada == null) continue;
+            if (!desejada.data().equals(a.getDataAtualizacao())) a.moverData(desejada.data());
+            desejadas.remove(desejada);
+            linhas.remove();
+        }
     }
 
     private static List<OcorrenciasDaPasta.Item> paraOGerador(List<AtualizacaoItem> vivos) {
@@ -140,8 +182,8 @@ public class AtualizacoesDaPasta {
                 LocalDate.ofInstant(i.getCriadoEm(), Fuso.BRASILIA))).toList();
     }
 
-    private static String chave(UUID item, int sequencia) {
-        return item + "/" + sequencia;
+    private static String chave(UUID item, LocalDate data) {
+        return item + "/" + data;
     }
 
     // ---------------------------------------------------------------- itens da pasta

@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { ChevronRight, CircleAlert, TriangleAlert } from 'lucide-react-native';
+import { ChevronRight, CircleAlert, Plus, TriangleAlert } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import { atualizacaoDoAluno } from '../api/rotas';
@@ -11,6 +11,7 @@ import type { AbaDaFicha } from '../dominio/fichaDoAluno';
 import { hojeIso } from '../dominio/formatos';
 import { pastaSoComRascunho } from '../dominio/pastaEmRascunho';
 import { periodoDaSemana } from '../dominio/progressoSemana';
+import { semProximaAtualizacao } from '../dominio/proximaAtualizacao';
 import { planosDaPasta } from '../dominio/publicarPasta';
 import { corDosTreinosDoResumo, fatoDaAtualizacao, planejamentoDoResumo, prazoDaPasta, proximoPassoDoAluno, treinosDoResumo, type CorDoFato, type SituacaoDaFonte } from '../dominio/resumoDoAluno';
 import { useSessao } from '../sessao/SessaoProvider';
@@ -99,6 +100,9 @@ export function ResumoDoAluno({ aluno, largura, acompanhamento, abas, aoRenovar,
   const listas = { treino: lista(cargas.treino), dieta: lista(cargas.dieta), mobilidade: lista(cargas.mobilidade) };
   const rascunhos = new Set(abertas.filter((p) => pastaSoComRascunho(planosDaPasta(p.id, listas, temFuncionalidade('MOBILIDADE')))).map((p) => p.id));
   const planejamento = dados ? planejamentoDoResumo(pasta, dados.pastas, rascunhos) : null;
+  // Pasta em uso sem nada para o aluno enviar (hotfix de 28/12): a ficha diz e leva a "Adicionar atualização".
+  const vigente = planejamento?.vigente ?? null;
+  const semProxima = verAtualizacao && !!vigente && atual.dados?.alunoId === aluno.id && semProximaAtualizacao(atual.dados, vigente.fim, hoje);
   const atualizacao = fatoDaAtualizacao(fonteAtualizacao === 'sem-permissao' ? 'ok' : fonteAtualizacao, selo);
   const falhou = fonteAtualizacao === 'erro' || fontePastas === 'erro';
 
@@ -176,6 +180,15 @@ export function ResumoDoAluno({ aluno, largura, acompanhamento, abas, aoRenovar,
                     {/* O prazo fica junto da pasta (guia de 11/11, pág. 13), com a mesma regra da lista de pastas. */}
                     {prazo ? <Selo texto={prazo.texto} tipo={prazo.tipo} Icone={ICONE_DO_SELO[prazo.tipo]} /> : null}
                   </View>
+                  {semProxima ? (
+                    <View style={estilos.periodo}>
+                      <Texto>Sem próxima atualização</Texto>
+                      {pode('PASTA_ALTERAR') && abas.includes('planos') ? (
+                        <Botao rotulo="Adicionar" rotuloAcessivel="Adicionar atualização na pasta em uso" tipo="secundario" Icone={Plus}
+                          aoTocar={() => confirmar(() => aoAbrirPasta(planejamento.vigente!.id))} />
+                      ) : null}
+                    </View>
+                  ) : null}
                 </>
               ) : planejamento.linha ? <Texto>{planejamento.linha}</Texto> : null}
               {planejamento.atalho && abas.includes('planos') ? (

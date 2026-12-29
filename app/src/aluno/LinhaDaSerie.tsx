@@ -299,7 +299,7 @@ export function LinhaDaSerie({
   const textoDaCargaFeita = registroEmPlacas ? textoDoRegistro(registro, unidade, 'aluno') : extraAtual ? textoDaCargaExtra(extraAtual) : carga != null ? textoDaCarga(carga, unidade) : '—';
   const resumo = semCampoDePeso ? `${reps ?? '—'} reps` : reps === null && cargaKg !== null ? `${textoDaCargaFeita}, sem repetições` : `${textoDaCargaFeita} × ${reps ?? '—'}`;
   const textoDoErro = cargaInvalida || repsInvalidas ? textoDoNumeroInvalido(cargaInvalida, repsInvalidas) : (erroDasPlacasNaLinha ?? erroDoLimite);
-  const situacao = online === undefined || textoDoErro ? null : textoDaSituacao({ registro, rascunho, pronta, online });
+  const situacao = online === undefined || textoDoErro ? null : textoDaSituacao({ registro, rascunho, pronta, salvaSemReps: !valores.repeticoesEhSugestao, online });
   const linhaDaSituacao = situacao ? <Texto variante="pequeno" cor={cores.textoSuave}>{situacao}</Texto> : null;
   const rapidas = resumida ? [] : repsRapidas(s);
 

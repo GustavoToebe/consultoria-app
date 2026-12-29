@@ -18,6 +18,7 @@ registro" por motivo e dica da primeira vez) fica fora.
 | 6 | Dois aparelhos | O registro automático leva o instante da DIGITAÇÃO: o servidor fica com o mais novo | Execução |
 | 7 | Início | Nasce no primeiro número digitado ou no ✓; o salvamento automático não grava início. Com outro treino em andamento, só o rascunho é guardado e a pergunta de sempre aparece | Gustavo e execução |
 | 8 | Só o peso | Não salva sozinho; o ✓ grava sem repetições e o "Salvar treino" pergunta | Gustavo, 28/12 |
+| 10 | Aviso de só o peso | "Faltam as repetições. Se não quiser anotar, toque no ✓"; com repetição sugerida na tela continua "Falta tocar no ✓", porque o ✓ grava a sugestão (a confirmar) | Gustavo e execução, 28/12 |
 | 9 | Prazo do digitado | 60 dias da data do treino (o que a API aceita); antes disso só sai virando registro ou descartado pelo aluno | Gustavo, 28/12 |
 
 ## Passos
@@ -27,10 +28,10 @@ registro" por motivo e dica da primeira vez) fica fora.
 - [x] 4. Séries com etapas — commit/run: —
 - [x] 5. Treino de outro dia sem salvar e "Sair" — commit/run: —
 - [x] 6. Regras, Ajuda, novidade e consulta de diagnóstico — commit/run: —
-- [ ] 7. CI, publicação na web e OTA (`eas update`, com o Gustavo) — commit/run: —
+- [x] 7. CI, web (28/12 20:45, `aa16e4bb`, run 52408495489) e OTA em `production` (28/12 20:50, grupo `f02ab34a-ab2e-4b8f-81c9-f9d38036ed5f`, runtime `a40ab74f…`, só o APK de 09/12; sem teste prévio em aparelho) — commit/run: ver linha
 
 ## Diagnóstico
-`docs/operacao/sem-registro-diagnostico.sql`: só leitura e só contagens de quem está em "Sem registro", por consultoria. Conferida em Postgres 18 com dados fictícios; em produção, só o Gustavo roda.
+`docs/operacao/sem-registro-diagnostico.sql`: só leitura e só contagens de quem está em "Sem registro", por consultoria. Conferida em Postgres 18 com dados fictícios; em produção, só o Gustavo roda ou autoriza (rodadas em 28/12 com o ok dele).
 
 ## Fora do escopo
 - PR 2 do pedido: "Marcar todas", "Usar nas próximas", "Sem registro" por motivo e dica da primeira vez.

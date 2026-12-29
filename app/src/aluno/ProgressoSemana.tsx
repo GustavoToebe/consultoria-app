@@ -28,11 +28,13 @@ export function ProgressoSemana({ hoje, treinoEmAndamento = false, style }: { ho
   const progresso = progressoSemana(treino, hoje, registros);
   if (!progresso) return null;
   const completa = retornoHabilitado && semanaCompleta(progresso, treinoEmAndamento);
-  const rotulo = `${progresso.feitas} de ${progresso.total} ${progresso.total === 1 ? 'treino' : 'treinos'}`;
+  // Sem dia fixo não há total: só quantos treinos ele fez, sem o anel.
+  const { feitas, total } = progresso;
+  const rotulo = total ? `${feitas} de ${total} ${total === 1 ? 'treino' : 'treinos'}` : `${feitas} ${feitas === 1 ? 'treino' : 'treinos'}`;
   return (
     <Cartao titulo="Sua semana" style={style}>
       <View style={estilos.linha}>
-        <AnelProgresso proporcao={progresso.total ? progresso.feitas / progresso.total : 0} rotulo={`${rotulo} nesta semana`} />
+        {total ? <AnelProgresso proporcao={feitas / total} rotulo={`${rotulo} nesta semana`} /> : null}
         <View style={estilos.textos}>
           <Texto variante="subtitulo" numerico>{rotulo}</Texto>
           <Texto variante="pequeno">Semana atual · segunda a domingo</Texto>
