@@ -117,7 +117,7 @@ import { textoDoErro } from '../../ui/erros';
 import { Tela } from '../../ui/Tela';
 import { SUBTITULO_DO_MODELO, tituloDoModelo, tituloDoPlanoDoAluno } from '../../dominio/planoDoAluno';
 import { subtituloVisivel } from '../../dominio/cabecalhoDoEditor';
-import { CartaoCicloNoPeriodo } from '../ciclo/CicloNaFicha';
+import { CartaoDasProximasSemanas } from '../ciclo/CicloNaFicha';
 import { FaixaDoPlanoDoAluno, useNomeDoAluno } from '../plano/FaixaDoPlano';
 import { trilhaDoPlano } from '../plano/trilha';
 
@@ -650,7 +650,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
       {/* O aviso do modelo mora no subtítulo do cabeçalho (SERIE-ABERTA 0.1). */}
       {/* Sem invólucro: o aviso do plano comercial e o ciclo somem sem deixar caixa vazia (nem o vão de 24 dela). */}
       {modelo ? null : <FaixaDoPlanoDoAluno tipo="treino" alunoId={estado.plano.alunoId} semFrase />}
-      {modelo ? null : <CartaoCicloNoPeriodo alunoId={estado.plano.alunoId} inicio={estado.plano.inicio} fim={estado.plano.fim} />}
+      {modelo ? null : <CartaoDasProximasSemanas alunoId={estado.plano.alunoId} />}
       {modelo && !leitura ? <SobreOModeloDoEditor editor={editor} aberto={editandoNome} aoConcluir={() => setEditandoNome(false)} /> : null}
       {leitura?.antes}
       <View nativeID={ID_DA_CONFIGURACAO}>

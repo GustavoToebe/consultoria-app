@@ -38,7 +38,7 @@ import { aoConfirmarNaSessao, gravarNaSessao, lerNaVersao, useCarregarDaSessao, 
 import { modoDeTrazerDieta } from '../../dominio/importarDietaDeTexto';
 import { alimentoDaTaco, chaveDoItemDaTaco, emLotes, idsDosAlimentosDaDieta } from '../../dominio/taco';
 import { useSecoesAbertas } from '../../ui/useSecoesAbertas';
-import { CartaoCicloNoPeriodo } from '../ciclo/CicloNaFicha';
+import { CartaoDasProximasSemanas } from '../ciclo/CicloNaFicha';
 import { gerarPdfDoPlano } from '../gerarPdf';
 import { CHAVE_DOS_ALIMENTOS, CHAVE_DOS_ERGOGENICOS, CHAVE_DOS_SUPLEMENTOS, useResumoNaSessao } from '../plano/cacheDosPlanos';
 import { cabecalhoDoPlanoDoAluno, ConteudoDaMoldura, EditorCarregando, useEstadoDaAba } from '../plano/MolduraDoEditor';
@@ -354,7 +354,7 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita, 
       {/* No modelo o aviso do molde vai no subtítulo do cabeçalho (28/11, como no treino e no `EditorModelo`). */}
       {/* Sem invólucro (como no treino): o aviso do plano comercial e o ciclo somem sem deixar caixa vazia. */}
       {modelo ? null : <FaixaDoPlanoDoAluno tipo="dieta" alunoId={estado.plano.alunoId} semFrase />}
-      {modelo ? null : <CartaoCicloNoPeriodo alunoId={estado.plano.alunoId} inicio={estado.plano.inicio} fim={estado.plano.fim} />}
+      {modelo ? null : <CartaoDasProximasSemanas alunoId={estado.plano.alunoId} />}
       {modelo && !leitura ? <SobreOModeloDoEditor editor={editor} aberto={editandoNome} aoConcluir={() => setEditandoNome(false)} /> : null}
       {leitura?.antes}
       {unica ? null : (

@@ -121,7 +121,7 @@ export function textoSemIngles(texto: string, erro?: unknown): string {
 }
 
 /** Tentar de novo só ajuda quando o problema pode passar: sem conexão, servidor fora, tempo esgotado ou limite. */
-function valeTentarDeNovo(erro: unknown): boolean {
+export function valeTentarDeNovo(erro: unknown): boolean {
   if (!(erro instanceof ErroApi)) return true;
   return erro.status === 0 || erro.status === 408 || erro.status === 429 || erro.status >= 500;
 }
