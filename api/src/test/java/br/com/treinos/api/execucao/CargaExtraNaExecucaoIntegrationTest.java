@@ -260,6 +260,44 @@ class CargaExtraNaExecucaoIntegrationTest extends AbstractIntegrationTest {
         assertThat(api.get("/recordes/semana", treinador, 200).get("total").asInt()).isZero();
     }
 
+    /**
+     * A primeira máquina do exercício (id {@code padrao-}, criada sem nome) é a de sempre: anotar só um ajuste não separa o
+     * aluno do histórico sem montagem. Outra máquina continua à parte.
+     */
+    @Test
+    void primeiraMaquinaSemSeletorNaoSeparaDoHistoricoSemMontagem() throws Exception {
+        Instant agora = Instant.now();
+        Map<String, Object> antes = registro(UUID.randomUUID(), ws, "65", agora);
+        antes.put("data", hoje.minusDays(2).toString());
+        Map<String, Object> comBanco = registro(UUID.randomUUID(), ws, "80", agora);
+        comBanco.put("data", hoje.minusDays(1).toString());
+        comBanco.put("montagem", comMaquina("padrao-" + exercicioId));
+        Map<String, Object> deHoje = registro(UUID.randomUUID(), ws, "90", agora);
+        deHoje.put("montagem", comMaquina("padrao-" + exercicioId));
+        assertThat(situacoes(enviar(antes, comBanco, deHoje))).containsExactly("ACEITO", "ACEITO", "ACEITO");
+
+        JsonNode painel = api.get("/aluno/painel", aluno, 200);
+        assertThat(painel.get("recordes").get("exercicios").propertyNames()).containsExactly(exercicioId.toString());
+        assertThat(painel.get("recordes").get("exercicios").get(exercicioId.toString()).get("maiorCarga").decimalValue())
+                .isEqualByComparingTo("80");
+        JsonNode progresso = api.get("/alunos/" + alunoId + "/progresso?exercicioId=" + exercicioId, treinador, 200);
+        assertThat(progresso.valueStream().map(p -> p.path("perfilId").asString(null))).containsExactly(null, null, null);
+        // 90 kg hoje bate os 80 e os 65: é o mesmo grupo.
+        assertThat(api.get("/recordes/semana", treinador, 200).get("total").asInt()).isPositive();
+
+        Map<String, Object> outra = registro(UUID.randomUUID(), ws, "40", agora.plusSeconds(1));
+        outra.put("data", hoje.minusDays(3).toString());
+        outra.put("montagem", comMaquina("a2"));
+        assertThat(situacoes(enviar(outra))).containsExactly("ACEITO");
+        assertThat(api.get("/aluno/painel", aluno, 200).get("recordes").get("exercicios").propertyNames())
+                .containsExactlyInAnyOrder(exercicioId.toString(), exercicioId + "|a2");
+    }
+
+    private static Map<String, Object> comMaquina(String aparelhoId) {
+        return Map.of("aparelhoId", aparelhoId, "apelido", "Máquina 1", "ajustes", List.of(Map.of("nome", "Banco", "posicao", 4)),
+                "esquerdo", List.of(), "direito", List.of());
+    }
+
     private static Map<String, Object> comPosicao(String id, String rotulo) {
         return Map.of("aparelhoId", "a1", "apelido", "Inclinado A", "ajustes", List.of(), "esquerdo", List.of(), "direito", List.of(),
                 "perfil", Map.of("id", id, "rotulo", rotulo));
