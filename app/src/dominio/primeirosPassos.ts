@@ -167,6 +167,47 @@ function permitida(a: AcaoDoPasso, c: ContextoDosPassos): boolean {
 export const temPrimeirosPassos = (c: ContextoDosPassos): boolean =>
   PASSOS.some((p) => p.grupo === 'comecar' && p.acoes.some((a) => permitida(a, c)));
 
+/** Por que o passo ainda não tem para onde levar. */
+function motivoDoBloqueio(destino: string, fatos: ReadonlySet<string>): string {
+  if (destino.includes('{aluno}')) return fatos.has('ALUNO') ? 'Precisa de um aluno ativo.' : 'Cadastre um aluno primeiro.';
+  return fatos.has('PLANO') ? 'Precisa de um plano publicado de um aluno ativo.' : 'Publique um plano primeiro.';
+}
+
+/* ============================== teste grátis ============================== */
+
+/**
+ * Os passos do cartão do teste (PR 2 de `docs/planos/teste-gratis-avisos-e-fim.md`). No teste eles são o guia do Início (o
+ * bloco de cima não aparece junto) e não dá para dispensar. Ficam fora de `PASSOS`: não mudam a contagem do guia nem a Ajuda.
+ */
+export const PASSOS_DO_TESTE: readonly { titulo: string; acao: AcaoDoPasso }[] = [
+  { titulo: 'Cadastrar o primeiro aluno', acao: { fato: 'ALUNO', rotulo: 'Cadastrar', destino: '/treinador/alunos/novo', permissoes: [['ALUNO_ALTERAR']] } },
+  { titulo: 'Montar um treino', acao: { fato: 'TREINO', rotulo: 'Montar', destino: '/treinador/alunos/{aluno}?aba=planos', permissoes: [['TREINO_ALTERAR']] } },
+  { titulo: 'Montar uma dieta', acao: { fato: 'DIETA', rotulo: 'Montar', destino: '/treinador/alunos/{aluno}?aba=planos', permissoes: [['DIETA_ALTERAR']] } },
+  {
+    titulo: 'Chamar o aluno para o app',
+    acao: { fato: 'ACESSO', marca: 'ACESSO', rotulo: 'Chamar', destino: '/treinador/alunos/{aluno}?aba=ficha&secao=acesso', permissoes: [['ALUNO_CONVITE']] },
+  },
+];
+
+export interface PassoDoTeste {
+  titulo: string;
+  feito: boolean;
+  /** Nulo quando feito ou quando ainda não dá (`bloqueio` diz por quê). */
+  destino: string | null;
+  bloqueio: string | null;
+  marca?: MarcaDosPrimeirosPassos;
+}
+
+/** Só os que o perfil pode fazer; cada um marca pelo que já existe. */
+export function montarPassosDoTeste(c: ContextoDosPassos, api: PrimeirosPassosDaApi): PassoDoTeste[] {
+  const fatos = new Set<string>(api.feitos);
+  return PASSOS_DO_TESTE.filter((p) => permitida(p.acao, c)).map(({ titulo, acao }) => {
+    const feito = fatos.has(acao.fato);
+    const destino = feito ? null : resolver(acao.destino, api.alunoId, api.plano);
+    return { titulo, feito, destino, bloqueio: feito || destino ? null : motivoDoBloqueio(acao.destino, fatos), marca: acao.marca };
+  });
+}
+
 /* ============================== montagem ============================== */
 
 export interface BotaoDoPasso { rotulo: string; destino: string; marca?: MarcaDosPrimeirosPassos }
@@ -201,10 +242,6 @@ export interface PrimeirosPassos {
 export function montarPrimeirosPassos(c: ContextoDosPassos, api: PrimeirosPassosDaApi, conferidos: readonly string[] = []): PrimeirosPassos {
   const fatos = new Set<string>(api.feitos);
   if (conferidos.length) fatos.add('METODOLOGIA');
-  const motivo = (destino: string): string => {
-    if (destino.includes('{aluno}')) return fatos.has('ALUNO') ? 'Precisa de um aluno ativo.' : 'Cadastre um aluno primeiro.';
-    return fatos.has('PLANO') ? 'Precisa de um plano publicado de um aluno ativo.' : 'Publique um plano primeiro.';
-  };
   const montar = (grupo: Passo['grupo']) => {
     const faltam: PassoMontado[] = [];
     const feitos: PassoMontado[] = [];
@@ -223,7 +260,7 @@ export function montarPrimeirosPassos(c: ContextoDosPassos, api: PrimeirosPassos
       });
       faltam.push({
         ...base, numero: grupo === 'comecar' ? faltam.length + 1 : null, feito: false,
-        bloqueio: botoes.length ? null : motivo(falta.destino), botoes,
+        bloqueio: botoes.length ? null : motivoDoBloqueio(falta.destino, fatos), botoes,
       });
     }
     return { faltam, feitos };

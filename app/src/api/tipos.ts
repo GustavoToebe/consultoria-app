@@ -2868,7 +2868,7 @@ export type ErgogenicoDaBibliotecaRequest = Omit<ErgogenicoDaBiblioteca, 'id'>;
 /** Fato dos Primeiros passos que a API diz ter acontecido na consultoria (`dominio/primeirosPassos.PASSOS`). */
 export type FatoDosPrimeirosPassos =
   | 'MARCA' | 'ALUNO' | 'PLANO' | 'ANAMNESE' | 'FREQUENCIA' | 'VER_COMO_ALUNO' | 'ACESSO' | 'RECEBER' | 'PLANO_COMERCIAL' | 'CONTRATO'
-  | 'LEMBRETES' | 'REENGAJAMENTO' | 'AGENDA' | 'EQUIPE' | 'METODOLOGIA' | 'ALIMENTOS' | 'COMUNIDADE' | 'LINK';
+  | 'LEMBRETES' | 'REENGAJAMENTO' | 'AGENDA' | 'EQUIPE' | 'METODOLOGIA' | 'ALIMENTOS' | 'COMUNIDADE' | 'LINK' | 'TREINO' | 'DIETA';
 /** Os que não têm dado que os prove: a pessoa abriu ou disse que já conferiu, e vale para a consultoria toda. */
 export type MarcaDosPrimeirosPassos = 'VER_COMO_ALUNO' | 'FREQUENCIA' | 'ACESSO' | 'METODOLOGIA' | 'ALIMENTOS';
 /** `GET /primeiros-passos`: o que a consultoria já fez (só o que o perfil pode saber) e se esta pessoa dispensou. */

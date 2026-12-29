@@ -962,6 +962,7 @@ class IntegracaoCentralIntegrationTest extends AbstractIntegrationTest {
         api.get(cobranca + "/situacao", admin, 502);
         api.get("/termos", admin, 200);
         for (JsonNode recusada : List.of(api.get("/alunos", admin, 403), api.get("/minha-conta/planos", admin, 403),
+                api.get("/minha-conta/resumo", admin, 403),
                 api.post("/enderecos/cep/consultar", admin, Map.of("cep", "85810-000"), 403),
                 api.post("/minha-conta/assinatura", admin, Map.of("planoCodigo", "PRO", "periodicidade", "MENSAL"), 403))) {
             assertThat(recusada.path("codigo").asString()).isEqualTo("ACESSO_BLOQUEADO");

@@ -52,6 +52,9 @@ public class PrimeirosPassosService {
         juntar(feitos, "MARCA", f.isMarca());
         juntar(feitos, "ALUNO", f.isAluno());
         juntar(feitos, "PLANO", f.isPlano());
+        // Montado, mesmo em rascunho ou como modelo: os passos do cartão do teste (o "PLANO" é o publicado).
+        juntar(feitos, "TREINO", f.isTreino());
+        juntar(feitos, "DIETA", f.isDieta());
         juntar(feitos, "ANAMNESE", f.isAnamnese());
         juntar(feitos, "FREQUENCIA", f.isFrequencia());
         juntar(feitos, "ACESSO", f.isAcesso());
