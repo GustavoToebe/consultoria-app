@@ -32,7 +32,7 @@ import { sobre } from '../../ui/sobre';
 import { fundoPintado } from '../../ui/superficiePintada';
 import { Texto } from '../../ui/Texto';
 import { useUnidadeDeCarga } from '../../ui/unidadeDeCargaEmUso';
-import { SeloDaSerieNaTela } from '../revisao/TreinoDoPrescrito';
+import { SeloDaSerieNaTela } from './SeloDaSerieNaTela';
 import { pesosDasPlacas } from '../placasNaFicha';
 import { montagensDoAparelho } from '../../dominio/aparelho';
 import { montagensDaCargaExtra } from '../../dominio/unidadeDeCarga';

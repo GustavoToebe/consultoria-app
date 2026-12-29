@@ -96,7 +96,7 @@ export const ROTAS_A: RotaDoPainel[] = [
   })),
   { arquivo: 'treinador/atualizacoes/[id]', nome: 'Revisão · Respostas', caminho: `/treinador/atualizacoes/${ID_DA_REVISAO}`, api: API_DA_REVISAO, ...comRelogio, resolucoesExtras: TELAS_PEQUENAS, pronta: /Semana corrida no trabalho/ },
   { arquivo: 'treinador/atualizacoes/[id]', nome: 'Revisão · Evolução', caminho: `/treinador/atualizacoes/${ID_DA_REVISAO}?aba=evolucao`, api: API_DA_REVISAO, ...comRelogio, resolucoesExtras: TELAS_PEQUENAS, pronta: /5 atualizações enviadas/ },
-  { arquivo: 'treinador/atualizacoes/[id]', nome: 'Revisão · Prescrição no envio', caminho: `/treinador/atualizacoes/${ID_DA_REVISAO}?aba=prescricao`, api: API_DA_REVISAO, ...comRelogio, resolucoesExtras: TELAS_PEQUENAS, pronta: /Treino de outubro · versão/ },
+  { arquivo: 'treinador/atualizacoes/[id]', nome: 'Revisão · Prescrição no envio', caminho: `/treinador/atualizacoes/${ID_DA_REVISAO}?aba=prescricao`, api: API_DA_REVISAO, ...comRelogio, resolucoesExtras: TELAS_PEQUENAS, pronta: /^Treino de outubro/ },
   // "Ver ao lado" lembrado neste aparelho: de 1600 de janela, a prescrição ao lado das Respostas; abaixo, as Respostas de sempre.
   { arquivo: 'treinador/atualizacoes/[id]', nome: 'Revisão · Prescrição ao lado', caminho: `/treinador/atualizacoes/${ID_DA_REVISAO}`, api: API_DA_REVISAO, eu,
     preparar: async (page) => { await fixarHoje(page); await page.addInitScript((id) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ paineisRecolhidos: ['revisao:prescricao-ao-lado'] })), TREINADOR.id); },
