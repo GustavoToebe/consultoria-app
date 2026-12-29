@@ -236,7 +236,7 @@ export function CartaoSerieComEtapas(p: Props) {
                 pesoDaSerie={pesoJaDado(prevista.posicao, previstas, etapas)}
                 extraDaSerie={extraJaDado(prevista.posicao, previstas, etapas)}
                 extraAnterior={lerCargaExtra(p.etapasAnteriores?.find((e) => e.posicao === prevista.posicao)?.cargaExtra)}
-                modalidade={p.modalidade} serieConcluida={feita}
+                modalidade={p.modalidade} passoKg={p.arredondamentoKg} serieConcluida={feita}
                 painelJaUsado={primeiroCheckFeito(prevista.posicao, previstas, etapas)} />
             </View>
           );
@@ -262,7 +262,7 @@ export function CartaoSerieComEtapas(p: Props) {
   );
 }
 
-function LinhaDaEtapa({ prevista, numeroDaSerie, registrada, digitada, aoDigitar, atual, comDivisao, sugestao, cargaPrevista, semCarga, agir, mostrarDica, origem, pesoDaSerie, extraDaSerie, extraAnterior, modalidade, serieConcluida, painelJaUsado }: {
+function LinhaDaEtapa({ prevista, numeroDaSerie, registrada, digitada, aoDigitar, atual, comDivisao, sugestao, cargaPrevista, semCarga, agir, mostrarDica, origem, pesoDaSerie, extraDaSerie, extraAnterior, modalidade, passoKg, serieConcluida, painelJaUsado }: {
   prevista: EtapaPrevista;
   numeroDaSerie: number;
   registrada: EtapaRegistrada | undefined;
@@ -287,6 +287,8 @@ function LinhaDaEtapa({ prevista, numeroDaSerie, registrada, digitada, aoDigitar
   /** A composição desse peso (`extraJaDado`), que a etapa ainda não mexida repete. */
   extraDaSerie: CargaExtra | null;
   extraAnterior: CargaExtra | null;
+  /** Passo do − e do + da carga extra (o arredondamento da metodologia). */
+  passoKg: number;
   modalidade: string | null | undefined;
   /** Série concluída: "Reabrir" antes de pôr carga extra numa etapa feita sem ela. */
   serieConcluida: boolean;
@@ -414,7 +416,7 @@ function LinhaDaEtapa({ prevista, numeroDaSerie, registrada, digitada, aoDigitar
       {dica ? <DicaDoCampo dica={dica} origem={origem} numero={numeroDaSerie} de={`${masculino ? 'o' : 'a'} ${nome}`} /> : null}
       {painel !== null ? <PainelDoCheck sugestaoKg={painel} numero={numeroDaSerie} aoEscolher={escolher} /> : null}
       {podeExtra && extraAberto ? (
-        <BlocoDaCargaExtra de={daEtapa} cargaKg={carga ?? sugestao} cargaExtra={extra} anterior={extraAnterior}
+        <BlocoDaCargaExtra de={daEtapa} cargaKg={carga ?? sugestao} cargaExtra={extra} anterior={extraAnterior} passoKg={passoKg}
           aoRecolher={() => setExtraAberto(false)} aoFechar={() => setExtraAberto(false)} aoMudar={(m) => digitarCarga(m.carga, m.cargaExtra)} />
       ) : null}
       {(!feita && !naoRealizada) || (podeExtra && !extraAberto && (extra || !serieConcluida)) ? (

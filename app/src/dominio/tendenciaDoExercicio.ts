@@ -159,12 +159,13 @@ function posicoesDoExercicio(feitas: readonly { data: string; serie: SerieFeita 
   const mapa = new Map<string, { rotulo: string | null; porDia: Map<string, SerieFeita[]> }>();
   for (const { data, serie } of feitas) {
     const m = lerMontagem(serie.montagem);
-    const valor = grupoDaMontagem(serie.montagem) ?? serie.perfilId ?? '';
+    // Com a montagem em mãos vale a regra do app; sem ela (sem permissão), o grupo que o servidor mandou.
+    const valor = (m ? grupoDaMontagem(m) : serie.perfilId) ?? '';
     const porDia = mapa.get(valor)?.porDia ?? new Map<string, SerieFeita[]>();
     porDia.set(data, [...(porDia.get(data) ?? []), serie]);
     // Reinserir deixa a usada por último no fim do mapa, com o nome mais recente.
     mapa.delete(valor);
-    mapa.set(valor, { rotulo: m ? (m.perfil ? `${m.apelido} · ${textoDoPerfil(m.perfil)}` : m.apelido) : valor ? null : SEM_POSICAO, porDia });
+    mapa.set(valor, { rotulo: !valor ? SEM_POSICAO : m ? (m.perfil ? `${m.apelido} · ${textoDoPerfil(m.perfil)}` : m.apelido) : null, porDia });
   }
   return [...mapa].reverse().map(([valor, { rotulo, porDia }], i) => {
     const registros = [...porDia].map(([data, series]) => ({
