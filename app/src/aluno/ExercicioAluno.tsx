@@ -11,6 +11,8 @@ import { textoDaCarga, type CargaExtra } from '../dominio/unidadeDeCarga';
 import { cargasPossiveisDoExercicio, tipoDoExercicio } from '../dominio/cargasPossiveis';
 
 import { calcularCargasDoExercicio, cargaQueContaComoReferencia, ehSerieDeTrabalho, textoDaOrigem, passoDaCarga, usaCargaDeTrabalho } from '../dominio/cargas';
+import { pedidoParaOAluno, perfilDaSerie } from '../dominio/perfilDeResistencia';
+import { pesoPorPontoDaSerie } from '../dominio/pesoPorPonto';
 import { ehSerieSomenteGuia, papelDe } from '../dominio/metodologia';
 import { InterruptorDoAquecimento } from './InterruptorDoAquecimento';
 import { LinhaSomenteGuia } from './LinhaSomenteGuia';
@@ -230,9 +232,14 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   const pesoDaPlacaKg = p.placas?.pesoDaPlacaKg ?? null;
   // A academia do aparelho (só do aluno: a prévia do treinador leria as preferências DELE) e nunca em placas.
   const possiveis = p.previa ? null : cargasPossiveisDoExercicio(preferencias, e, emPlacas);
+  // Perfil de resistência: o peso de cada ponto só se lança onde há máquina guardada (exercício da biblioteca) e em kg; nas etapas
+  // e na prévia o pedido vai em texto.
+  const porPonto = e.series.map((s, i) => (p.previa || emPlacas || !e.exercicioId || e.unidade === 'nenhuma' || etapasDaSerie(s) ? null
+    : pesoPorPontoDaSerie({ exercicio: e, indice: i, cargasDoDia, registroDe: p.registroDe, academia: preferencias.academia })));
+  // No back-off por ponto a sugestão é a soma dos pontos, para o ✓ gravar o mesmo número que a faixa mostra.
   const calculadas = calcularCargasDoExercicio(e, baseNaCaixa ?? base, cargasDoDia, {
     ...p.config, ultima: p.ultima, cargaManual: temCargaManual, unidade, cargasPossiveis: possiveis,
-  });
+  }).map((c, i) => { const b = porPonto[i]?.backoff; return b ? { ...c, sugestao: b.totalKg } : c; });
   const progressaoDeHoje = !temCargaManual ? calculadas.find((c) => c.progressao === 'SUBIR_CARGA') : undefined;
   const feita = (uid: string) => !!p.registroDe(uid)?.concluida;
   const contagem = contagemDoExercicio(e, feita, p.config.metodologia);
@@ -391,7 +398,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   });
   const cartoes = calculadas.map((c, i) =>
     soLeitura(c.serie) ? (
-      <LinhaSomenteGuia key={c.serie.uid} serie={c.serie} numero={i + 1} tipo={selosDaSerie(c.serie, p.config.metodologia, preferencias).tipo} {...previaDoGuia(c)} />
+      <LinhaSomenteGuia key={c.serie.uid} serie={c.serie} numero={i + 1} tipo={selosDaSerie(c.serie, p.config.metodologia, preferencias).tipo} pedido={pedidoParaOAluno(perfilDaSerie(e, c.serie))} {...previaDoGuia(c)} />
     ) : cardio ? (
       p.previa
         ? <CartaoSerieDeCardio key={c.serie.uid} {...propsDoBloco(c.serie, i)} />
@@ -404,6 +411,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
         data={p.data}
         semCarga={semCarga || cargaIlegivel(c.serie)}
         cargaIlegivel={cargaIlegivel(c.serie)}
+        pedido={pedidoParaOAluno(perfilDaSerie(e, c.serie))}
         metodologia={p.config.metodologia}
         tipoTrabalho={p.config.tipoTrabalho}
         arredondamentoKg={p.config.arredondamentoKg}
@@ -454,6 +462,8 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
         ultimaDoExercicioAnterior={p.ultima}
         modalidade={e.modalidade}
         cargaEAjustes={cargaEAjustesDaSerie(i)}
+        perfil={perfilDaSerie(e, c.serie)}
+        porPonto={porPonto[i]!}
         exercicio={e.nome}
         aoRegistrar={(d) => {
           // Marcou a guia: abre a próxima guia por fazer, como nas outras séries; sem ela, volta à série de trabalho.

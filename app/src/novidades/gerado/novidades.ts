@@ -96,6 +96,25 @@ export const NOVIDADES: readonly Novidade[] = [
     "prs": []
   },
   {
+    "id": "nov-2026-12-peso-de-cada-ponto",
+    "data": "2026-12-29",
+    "titulo": "Lance o peso de cada ponto da máquina",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "aluno",
+    "area": "Treino",
+    "para": [],
+    "status": "publicado",
+    "link": "/aluno",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Na máquina com três pontos de anilha, veja a divisão que o treinador pediu, ponha o peso de um lado e o app soma os dois. No back-off, o peso de cada ponto já vem calculado.",
+    "corpo": "",
+    "prs": [
+      588
+    ]
+  },
+  {
     "id": "nov-2026-12-profissao-do-aluno",
     "data": "2026-12-29",
     "titulo": "Profissão na ficha e nos filtros",
@@ -270,7 +289,7 @@ export const NOVIDADES: readonly Novidade[] = [
   {
     "id": "nov-2026-12-perfil-de-resistencia",
     "data": "2026-12-28",
-    "titulo": "Peça a divisão do peso e a posição da alavanca no treino",
+    "titulo": "Diga quanto do peso vai em cada ponto da máquina",
     "tipo": "novidade",
     "destaque": false,
     "publico": "treinador",
@@ -280,7 +299,7 @@ export const NOVIDADES: readonly Novidade[] = [
     "link": null,
     "video": null,
     "capitulos": [],
-    "resumo": "No exercício, junto da cadência, diga quanto do peso vai em alongado, meio e encurtado, em que posição deixar a alavanca e um recado. Vale para todas as séries ou só algumas. Por enquanto sai no PDF que você gera; na tela do aluno ainda não aparece.",
+    "resumo": "Na máquina com três pontos de anilha, peça a porcentagem em cima, no meio e embaixo, com um desenho e três atalhos. Dá para pedir também a posição da alavanca e deixar um recado. O aluno lança o peso de cada ponto e o app soma.",
     "corpo": "",
     "prs": [
       588

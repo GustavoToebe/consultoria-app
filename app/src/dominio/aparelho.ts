@@ -10,7 +10,8 @@
  * Espelho de `execucao/RegrasDeMontagem` (Java): os mesmos limites.
  */
 import { pesoDoInventarioValido } from './cargasPossiveis';
-import { CARGA_MAXIMA_KG, textoDaCarga, unidadeColada, type UnidadeDeCarga } from './unidadeDeCarga';
+import { regiaoDoPonto } from './perfilDeResistencia';
+import { CARGA_MAXIMA_KG, numeroDaCarga, textoDaCarga, unidadeColada, type UnidadeDeCarga } from './unidadeDeCarga';
 
 export interface AjusteDoAparelho {
   nome: string;
@@ -144,15 +145,26 @@ export function comAnilha(suporte: SuporteDeAnilhas, kg: number, delta: 1 | -1):
 
 export const textoDoAjuste = (a: AjusteDoAparelho) => `${a.nome} ${a.posicao}${a.limite == null ? '' : `/${a.limite}`}`;
 
-/** "57,5 kg por lado", os dois quando diferem, ou só o informado; `null` sem anilhas. */
+export const pesoDoSuporte = (s: SuporteDeAnilhas | undefined): number => (s && subtotalDoLado([s])) ?? 0;
+
+/** O peso de cada suporte de um lado, na unidade da tela: "10 em cima · 90 no meio"; `null` sem peso nenhum. */
+export function textoDosPontos(lado: readonly SuporteDeAnilhas[], unidade: UnidadeDeCarga = 'kg'): string | null {
+  const partes = lado.filter((s) => s.anilhas.length).map((s) => `${numeroDaCarga(pesoDoSuporte(s), unidade)} ${s.nome.trim().toLocaleLowerCase('pt-BR')}`);
+  return partes.join(' · ') || null;
+}
+
+/** "57,5 kg por lado", os dois quando diferem, ou só o informado; `null` sem anilhas. Nos três pontos da máquina, com a divisão. */
 export function textoDosLados(m: MontagemDoAparelho, unidade: UnidadeDeCarga = 'kg'): string | null {
   const e = subtotalDoLado(m.esquerdo);
   const d = subtotalDoLado(m.direito);
+  // "Suporte 1" não diz nada: só os nomes dos três pontos entram.
+  const pontos = (lado: readonly SuporteDeAnilhas[]) => (lado.every((s) => regiaoDoPonto(s.nome)) ? ` (${textoDosPontos(lado, unidade)})` : '');
   if (e != null && d != null) {
-    return e === d ? `${textoDaCarga(e, unidade)} por lado` : `esquerdo ${textoDaCarga(e, unidade)}, direito ${textoDaCarga(d, unidade)}`;
+    const [de, dd] = [pontos(m.esquerdo), pontos(m.direito)];
+    return e === d && de === dd ? `${textoDaCarga(e, unidade)} por lado${de}` : `esquerdo ${textoDaCarga(e, unidade)}${de}, direito ${textoDaCarga(d, unidade)}${dd}`;
   }
-  if (e != null) return `só o lado esquerdo: ${textoDaCarga(e, unidade)}`;
-  return d != null ? `só o lado direito: ${textoDaCarga(d, unidade)}` : null;
+  if (e != null) return `só o lado esquerdo: ${textoDaCarga(e, unidade)}${pontos(m.esquerdo)}`;
+  return d != null ? `só o lado direito: ${textoDaCarga(d, unidade)}${pontos(m.direito)}` : null;
 }
 
 export const textoDoPerfil = (p: PerfilDeResistencia) => `Perfil ${p.rotulo}`;

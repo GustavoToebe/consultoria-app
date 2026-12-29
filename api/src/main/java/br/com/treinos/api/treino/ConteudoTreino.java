@@ -1104,12 +1104,6 @@ public record ConteudoTreino(
     public record PontoDaDivisao(@Size(max = PerfilPrescrito.NOME_DO_PONTO_MAXIMO) String nome, Integer percentual) {
     }
 
-    /** O treino sem nenhum perfil de resistência, no exercício e nas séries (pacote do aluno enquanto a tela dele não existe). */
-    public ConteudoTreino semPerfilDeResistencia() {
-        return comExercicios(e -> e.series() == null ? e.comPerfil(null)
-                : e.comPerfil(null).comSeries(e.uid(), e.series().stream().map(x -> x.comPerfil(null)).toList()));
-    }
-
     public static ConteudoTreino vazio() {
         return new ConteudoTreino(null, null, List.of());
     }

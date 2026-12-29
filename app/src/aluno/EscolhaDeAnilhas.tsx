@@ -22,8 +22,10 @@ const PESOS_NA_GRADE = 9;
  * e o selo diz quantas; embaixo, um botão por peso posto tira uma por vez e "Limpar" tira todas. Os pesos são os da Minha
  * academia ou, sem ela, os comuns. `de` diz de onde são, só para o leitor de tela ("do lado esquerdo").
  */
-export function EscolhaDeAnilhas({ rotulo, de, anilhas, aoTocar, aoLimpar }: {
+export function EscolhaDeAnilhas({ rotulo, rotuloOculto = false, de, anilhas, aoTocar, aoLimpar }: {
   rotulo: string;
+  /** O que está em volta já diz do que são as anilhas; o leitor de tela continua ouvindo o rótulo. */
+  rotuloOculto?: boolean;
   de: string;
   anilhas: readonly AnilhaNoSuporte[];
   /** Mais uma (`1`) ou menos uma (`-1`) desse peso. */
@@ -42,7 +44,7 @@ export function EscolhaDeAnilhas({ rotulo, de, anilhas, aoTocar, aoLimpar }: {
   };
   return (
     <View role="group" aria-label={`${rotulo} ${de}`} style={estilos.bloco}>
-      <Texto variante="rotulo" cor={cores.texto}>{rotulo}</Texto>
+      {rotuloOculto ? null : <Texto variante="rotulo" cor={cores.texto}>{rotulo}</Texto>}
       <View style={estilos.grade}>
         {pesos.map((kg) => {
           const quantidade = anilhas.find((a) => a.kg === kg)?.quantidade ?? 0;

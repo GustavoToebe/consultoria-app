@@ -33,7 +33,7 @@ export interface PartesDaFolha {
  * O que a folha mostra. `tipo` vem de `tipoDoExercicio`. O que já está salvo na série sempre aparece; `ultima` (a montagem
  * sugerida) só decide em qual aba abrir.
  */
-export function partesDaFolha({ tipo, modalidade, salva, extraSalva, ultima, temAparelho, emPlacas, semCampoDePeso, podeExtra }: {
+export function partesDaFolha({ tipo, modalidade, salva, extraSalva, ultima, temAparelho, emPlacas, semCampoDePeso, podeExtra, porPonto = false }: {
   tipo: TipoDeEquipamento | null;
   modalidade: string | null | undefined;
   /** A montagem já gravada na série (ou no rascunho dela). */
@@ -46,8 +46,11 @@ export function partesDaFolha({ tipo, modalidade, salva, extraSalva, ultima, tem
   semCampoDePeso: boolean;
   /** `podeTerCargaExtra`. */
   podeExtra: boolean;
+  /** O treinador dividiu o peso entre os pontos da máquina: a carga se lança só neles, sem o pino. */
+  porPonto?: boolean;
 }): PartesDaFolha {
   const ajustes = temAparelho;
+  if (porPonto) return { pino: false, anilhas: true, aba: 'anilhas', anilhasNaPilha: false, ajustes };
   if (semCampoDePeso) return { pino: false, anilhas: false, aba: null, anilhasNaPilha: false, ajustes };
   const salvaNosLados = !!salva && temAnilhas(salva);
   const soAjustes = tipo === 'HALTER' || (tipo === null && modalidade === 'PESO_CORPORAL');

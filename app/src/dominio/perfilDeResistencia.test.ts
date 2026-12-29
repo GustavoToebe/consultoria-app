@@ -7,8 +7,8 @@ import { CONFIGURACAO_PADRAO } from './metodologiaPadrao';
 import { herdarDoDeCima, motivosAvancados } from './modoSimples';
 import { obsDoExercicio, seriesDoPdf } from '../pdf/pdfTreino';
 import {
-  alcanceDoPerfil, comPerfil, comPerfilNasSeries, comUmPasso, divisaoVazia, errosDoPerfil, limparPerfil, linhaDoPerfilDoExercicio, linhaDoPerfilNaSerie, perfilDaSerie, resumoDoPerfilDoExercicio,
-  semPerfilDoExercicio, textoDoPerfil,
+  alcanceDoPerfil, comPerfil, comPerfilNasSeries, comUmPasso, divisaoPronta, divisaoVazia, errosDoPerfil, limparPerfil, linhaDoPerfilDoExercicio, linhaDoPerfilNaSerie, pedidoParaOAluno, perfilDaSerie, PERFIS_PRONTOS, regiaoDoPonto, resumoDoPerfilDoExercicio,
+  semPerfilDoExercicio, temDesenho, textoDoPerfil,
 } from './perfilDeResistencia';
 import { trocarEmTodasAsSessoes } from './trocarEmTodasAsSessoes';
 import type { ExercicioPlano, PerfilPrescrito } from '../api/tipos';
@@ -20,7 +20,7 @@ jest.mock('./uid', () => {
 });
 
 const divisao = (a: number | null, m: number | null, e: number | null): PerfilPrescrito => ({
-  divisao: [{ nome: 'Alongado', percentual: a }, { nome: 'Meio', percentual: m }, { nome: 'Encurtado', percentual: e }],
+  divisao: [{ nome: 'Em cima', percentual: a }, { nome: 'No meio', percentual: m }, { nome: 'Embaixo', percentual: e }],
 });
 const P = divisao(70, 0, 30);
 
@@ -34,11 +34,31 @@ describe('perfil de resistência prescrito', () => {
     expect(textoDoPerfil({ divisao: divisaoVazia() })).toBeNull();
   });
 
+  it('cada atalho põe 100% num ponto; o nome do ponto diz a parte do movimento', () => {
+    expect(PERFIS_PRONTOS.map((p) => [p.nome, textoDoPerfil({ divisao: divisaoPronta(p.regiao) })])).toEqual([
+      ['Descendente', '100% em cima'], ['U invertido', '100% no meio'], ['Ascendente', '100% embaixo'],
+    ]);
+    expect(PERFIS_PRONTOS.every((p) => !Object.keys(errosDoPerfil({ divisao: divisaoPronta(p.regiao) })).length)).toBe(true);
+    expect([' em CIMA ', 'No meio', 'Embaixo', 'Suporte 1'].map(regiaoDoPonto)).toEqual(['COMECO', 'MEIO', 'FINAL', null]);
+  });
+
   it('resume a divisão sem o ponto em 0% e junta a alavanca', () => {
-    expect(textoDoPerfil(P)).toBe('70% alongado · 30% encurtado');
-    expect(textoDoPerfil({ ...P, alavanca: '3', recado: 'x' })).toBe('70% alongado · 30% encurtado · alavanca 3');
+    expect(textoDoPerfil(P)).toBe('70% em cima · 30% embaixo');
+    expect(textoDoPerfil({ ...P, alavanca: '3', recado: 'x' })).toBe('70% em cima · 30% embaixo · alavanca 3');
     expect(textoDoPerfil({ alavanca: '3' })).toBe('Alavanca 3');
     expect(textoDoPerfil({ recado: 'x' })).toBeNull();
+  });
+
+  it('desenho só para os três pontos conhecidos, na ordem deles', () => {
+    const d = divisaoPronta('MEIO');
+    expect([temDesenho(d), temDesenho([...d].reverse()), temDesenho(d.slice(1)), temDesenho([{ nome: 'A' }, ...d.slice(1)])]).toEqual([true, false, false, false]);
+  });
+
+  it('o que o aluno lê: tudo, ou só a alavanca e o recado quando a divisão já está nos pesos', () => {
+    const p = { ...P, alavanca: '3', recado: ' devagar ' };
+    expect(pedidoParaOAluno(p)).toEqual(['Perfil de resistência: 70% em cima · 30% embaixo · alavanca 3', 'Recado do ajuste: devagar']);
+    expect(pedidoParaOAluno(p, true)).toEqual(['Perfil de resistência: alavanca 3', 'Recado do ajuste: devagar']);
+    expect([pedidoParaOAluno(P, true), pedidoParaOAluno(null)]).toEqual([[], []]);
   });
 
   it('valida como o servidor', () => {
@@ -61,7 +81,7 @@ describe('perfil de resistência prescrito', () => {
     expect(perfilDaSerie(e, e.series[0])).toBe(P);
     expect(perfilDaSerie(e, e.series[1])).toEqual({ alavanca: '2' });
     expect(resumoDoPerfilDoExercicio(e)).toBe('Perfil de resistência diferente por série');
-    expect(resumoDoPerfilDoExercicio(comPerfil(comPerfilNasSeries(e, ['s2'], null), P))).toBe('70% alongado · 30% encurtado');
+    expect(resumoDoPerfilDoExercicio(comPerfil(comPerfilNasSeries(e, ['s2'], null), P))).toBe('70% em cima · 30% embaixo');
     expect(resumoDoPerfilDoExercicio(comPerfil(comPerfilNasSeries(e, ['s2'], null), null))).toBeNull();
     expect(resumoDoPerfilDoExercicio(comPerfil(e, null))).toBe('Alavanca 2 (1 de 2 séries)');
   });
@@ -70,9 +90,9 @@ describe('perfil de resistência prescrito', () => {
     const e = exercicio('e', { series: [serie('s1'), serie('s2')] });
     expect(linhaDoPerfilDoExercicio(e)).toBeNull();
     expect(linhaDoPerfilDoExercicio(comPerfil(e, { recado: 'suporte de cima' }))).toBe('Recado: suporte de cima');
-    expect(linhaDoPerfilDoExercicio(comPerfil(e, { ...P, recado: 'x' }))).toBe('70% alongado · 30% encurtado');
+    expect(linhaDoPerfilDoExercicio(comPerfil(e, { ...P, recado: 'x' }))).toBe('70% em cima · 30% embaixo');
     const { series } = comDois();
-    expect(series.map((s) => linhaDoPerfilNaSerie(P, series, s))).toEqual(['70% alongado · 30% encurtado', 'Alavanca 2']);
+    expect(series.map((s) => linhaDoPerfilNaSerie(P, series, s))).toEqual(['70% em cima · 30% embaixo', 'Alavanca 2']);
     expect(linhaDoPerfilNaSerie(P, e.series, e.series[0])).toBeNull();
   });
 
@@ -134,7 +154,7 @@ describe('perfil de resistência prescrito', () => {
 
   it('PDF: o pedido do exercício nas observações, o da série nela, sem o ponto em 0% e com o recado', () => {
     const e = exercicio('e', { observacao: null, progressao: true, perfilDeResistencia: { ...P, recado: 'o suporte de cima' }, series: [serie('s1'), serie('s2', { perfilDeResistencia: { alavanca: '2' } })] });
-    expect(obsDoExercicio(e)).toEqual(['Perfil de resistência: 70% alongado · 30% encurtado', 'Recado: o suporte de cima']);
+    expect(obsDoExercicio(e)).toEqual(['Perfil de resistência: 70% em cima · 30% embaixo', 'Recado: o suporte de cima']);
     const [doExercicio, daSerie] = seriesDoPdf(e, CONFIGURACAO_PADRAO);
     expect(doExercicio.detalhes).toEqual([]);
     expect(daSerie.detalhes).toContain('Perfil desta série: Alavanca 2');

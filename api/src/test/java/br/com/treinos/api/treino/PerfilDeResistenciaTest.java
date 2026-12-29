@@ -111,10 +111,6 @@ class PerfilDeResistenciaTest {
             assertThat(copia.perfilDeResistencia()).isEqualTo(SETENTA_TRINTA);
             assertThat(copia.series().getFirst().perfilDeResistencia()).isEqualTo(daSerie);
         });
-        assertThat(semanas.semPerfilDeResistencia().todasAsSessoes()).allSatisfy(x -> {
-            assertThat(x.exercicios().getFirst().perfilDeResistencia()).isNull();
-            assertThat(x.exercicios().getFirst().series().getFirst().perfilDeResistencia()).isNull();
-        });
     }
 
     @Test

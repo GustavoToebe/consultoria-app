@@ -7,8 +7,20 @@ import type { ExercicioPlano, PerfilPrescrito, PontoDaDivisao, Serie } from '../
  * `ConteudoTreino.PerfilPrescrito`. Não confundir com a posição que o aluno anota (`montagem.perfil`, `dominio/aparelho`).
  */
 
-/** Só os nomes iniciais da divisão nova; o treinador pode trocar e o formato aceita qualquer nome curto. */
-export const NOMES_INICIAIS_DA_DIVISAO = ['Alongado', 'Meio', 'Encurtado'] as const;
+/**
+ * Os três pontos de anilha da máquina, de cima para baixo. O formato aceita qualquer nome curto: os escritos na máquina entram
+ * quando a foto dela chegar.
+ */
+export const NOMES_INICIAIS_DA_DIVISAO = ['Em cima', 'No meio', 'Embaixo'] as const;
+export type RegiaoDoMovimento = 'COMECO' | 'MEIO' | 'FINAL';
+const REGIOES: readonly RegiaoDoMovimento[] = ['COMECO', 'MEIO', 'FINAL'];
+export const LEGENDA_DA_REGIAO: Record<RegiaoDoMovimento, string> = {
+  COMECO: 'Pesa mais no começo', MEIO: 'Pesa mais no meio', FINAL: 'Pesa mais no final',
+};
+/** Atalhos de "Começar por um perfil": 100% num ponto. "Linear" não é um: não corresponde a ponto nenhum. */
+export const PERFIS_PRONTOS: readonly { nome: string; regiao: RegiaoDoMovimento }[] = [
+  { nome: 'Descendente', regiao: 'COMECO' }, { nome: 'U invertido', regiao: 'MEIO' }, { nome: 'Ascendente', regiao: 'FINAL' },
+];
 /** Passo do botão de mais e menos; digitado vale qualquer inteiro de 0 a 100. */
 export const PASSO_DA_DIVISAO = 5;
 export const MAXIMO_DE_PONTOS = 6;
@@ -24,6 +36,22 @@ type ComPerfil = { perfilDeResistencia?: PerfilPrescrito | null };
 export function divisaoVazia(): PontoDaDivisao[] {
   return NOMES_INICIAIS_DA_DIVISAO.map((nome) => ({ nome, percentual: null }));
 }
+
+/** Em que parte do movimento o ponto pesa mais; só se sabe dos três pontos iniciais (outro nome: nulo, sem legenda nem desenho). */
+export function regiaoDoPonto(nome: string): RegiaoDoMovimento | null {
+  const i = NOMES_INICIAIS_DA_DIVISAO.findIndex((n) => mesmoPonto(n, nome));
+  return REGIOES[i] ?? null;
+}
+
+/** O desenho e a explicação de onde pesa mais só existem para os três pontos conhecidos, na ordem deles. */
+export const temDesenho = (divisao: readonly PontoDaDivisao[]): boolean => divisao.map((p) => regiaoDoPonto(p.nome)).join() === REGIOES.join();
+
+/** O mesmo ponto, sem diferença de maiúscula nem de espaço nas pontas (a validação já recusa nome repetido assim). */
+export const mesmoPonto = (a: string, b: string): boolean => a.trim().toLocaleLowerCase('pt-BR') === b.trim().toLocaleLowerCase('pt-BR');
+
+/** A divisão do atalho: tudo no ponto da região, zero nos outros. */
+export const divisaoPronta = (regiao: RegiaoDoMovimento): PontoDaDivisao[] =>
+  NOMES_INICIAIS_DA_DIVISAO.map((nome) => ({ nome, percentual: regiaoDoPonto(nome) === regiao ? 100 : 0 }));
 
 /** Soma dos percentuais; ponto sem número conta zero. */
 export function somaDaDivisao(divisao: readonly PontoDaDivisao[]): number {
@@ -47,6 +75,16 @@ export function textoDoPerfil(perfil: PerfilPrescrito | null | undefined): strin
 export function linhasDoPerfil(perfil: PerfilPrescrito | null | undefined): string[] {
   const recado = perfil?.recado?.trim();
   return [textoDoPerfil(perfil), recado ? `Recado: ${recado}` : null].filter((t): t is string => t !== null);
+}
+
+/**
+ * O pedido como o aluno lê na série. `porPonto`: a divisão já está nos pesos de cada ponto (`pesoPorPonto`) e sobram a alavanca e
+ * o recado.
+ */
+export function pedidoParaOAluno(perfil: PerfilPrescrito | null | undefined, porPonto = false): string[] {
+  const pedido = textoDoPerfil(porPonto ? { ...perfil, divisao: null } : perfil);
+  const recado = perfil?.recado?.trim();
+  return [pedido ? `Perfil de resistência: ${pedido.charAt(0).toLocaleLowerCase('pt-BR')}${pedido.slice(1)}` : null, recado ? `Recado do ajuste: ${recado}` : null].filter((t): t is string => t !== null);
 }
 
 /** O pedido numa linha: sem divisão nem alavanca, o recado; nada preenchido, nulo. */

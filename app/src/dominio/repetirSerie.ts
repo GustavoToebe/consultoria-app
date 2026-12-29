@@ -15,7 +15,9 @@ export function mesmaPrescricao(a: Serie, b: Serie): boolean {
     canonico(semModoNenhum(a)) === canonico(semModoNenhum(b)) &&
     canonico(a.esforco) === canonico(b.esforco) &&
     canonico(a.tecnica) === canonico(b.tecnica) &&
-    canonico(a.cardio) === canonico(b.cardio)
+    canonico(a.cardio) === canonico(b.cardio) &&
+    // O pedido próprio da série: repetir copia a divisão do peso da anterior, que seria a de outro pedido.
+    canonico(a.perfilDeResistencia) === canonico(b.perfilDeResistencia)
   );
 }
 

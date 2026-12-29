@@ -36,7 +36,7 @@ import { BotaoDeInfo, Explicacao } from './BotaoDeAbrir';
 import { EditorDoCardio } from './EditorDoCardio';
 import { EditorSeries } from './EditorSeries';
 import { DadosDoExercicioEmLeitura, temDadosDoExercicio } from './ExercicioEmLeitura';
-import { PerfilDoExercicio } from './PerfilDeResistencia';
+import { O_QUE_E_O_PERFIL, PerfilDoExercicio } from './PerfilDeResistencia';
 import { SeriesEmLeitura } from './SeriesEmLeitura';
 import { ContextoDosBlocosNovos } from './blocosNovos';
 import { estadoDoExercicio } from './estadoDoExercicio';
@@ -140,7 +140,9 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
   const linhaDoPerfil = comExecucao ? linhaDoPerfilDoExercicio(e) : null;
   // O nome vazio fica vermelho na hora, sem esperar o "Validar" (R1128-C16): o selo já conta esse problema.
   const erroDoNome = erros.nome ?? (e.nome.trim() ? undefined : EXERCICIO_SEM_NOME);
-  const extrasComErro = !!(erroDoNome ?? erroDoVideo(e.videoUrl) ?? erros.videoUrl ?? erroDaExecucao) || perfilComErro;
+  const extrasComErro = !!(erroDoNome ?? erroDoVideo(e.videoUrl) ?? erros.videoUrl ?? erroDaExecucao);
+  // Aberta pelo erro, a seção não pode fechar no meio da digitação quando a soma chega a 100: mexer nela a mantém aberta.
+  const [escolhaDoPerfil, setEscolhaDoPerfil] = useState(false);
   const extrasAbertos = extrasComErro || !e.nome.trim() || escolhaDosExtras;
   const foraDaBiblioteca = e.exercicioId === null && !!e.nome;
   // Arrastar (18/11): as setas saíram da linha e foram para o ⋯ ("Mover para cima/baixo").
@@ -164,9 +166,7 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
   const dados = <>
     {/* Seção recolhível de verdade (27/11): o título com a seta e, fechada, o resumo do que há dentro. Aberta, em grade:
         nome | vídeo; a observação na largura de leitura; cadência | isometria. As explicações ficam no ⓘ. */}
-    <SecaoRecolhivel titulo="Nome de exibição e instruções" aberta={extrasAbertos} aoMudar={setEscolhaDosExtras}
-      // O perfil em linha própria: depois do nome e do vídeo ele sairia cortado.
-      resumo={linhaDoPerfil ? <View><Texto variante="suave" numberOfLines={1}>{resumoDosDados}</Texto><Texto variante="suave" numerico>{linhaDoPerfil}</Texto></View> : resumoDosDados}>
+    <SecaoRecolhivel titulo="Nome de exibição e instruções" aberta={extrasAbertos} aoMudar={setEscolhaDosExtras} resumo={resumoDosDados}>
       <View style={estilos.extras}>
         <View style={estilos.linhaDosExtras}>
           <View style={estilos.metade}>
@@ -221,14 +221,19 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
           </View>
         </View> : null}
         {comExecucao && explicarExecucao ? <Explicacao texto="Cadência: descida-pausa embaixo-subida-pausa em cima, em segundos; X = o mais rápido possível. Isometria: segure N s; diga onde na observação." /> : null}
-        {/* Mexer no perfil mantém a seção aberta: aberta só pelo erro, ela fecharia no meio da digitação ao somar 100%. */}
-        {comExecucao ? <PerfilDoExercicio exercicio={e} config={p.config} aoMudar={(novo) => { setEscolhaDosExtras(true); p.aoMudar(novo); }} /> : null}
       </View>
     </SecaoRecolhivel>
     {!cardio && p.aoAdicionarAlternativa && p.aoTrocarEmTodas ? <>
       {/* Uma linha entre as duas seções, como entre o cabeçalho e elas (mock de 27/11). */}
       <Divisor />
       <AlternativasDoExercicio exercicio={e} erros={erros} aoMudar={p.aoMudar} aoAdicionar={p.aoAdicionarAlternativa} aoTrocarEmTodas={p.aoTrocarEmTodas} />
+    </> : null}
+    {comExecucao ? <>
+      <Divisor />
+      <SecaoRecolhivel titulo="Perfil de resistência" ajuda={O_QUE_E_O_PERFIL} aberta={perfilComErro || escolhaDoPerfil} aoMudar={setEscolhaDoPerfil}
+        resumo={<Texto variante="suave" numerico>{linhaDoPerfil ?? 'Não usa'}</Texto>}>
+        <PerfilDoExercicio semTitulo exercicio={e} config={p.config} aoMudar={(novo) => { setEscolhaDoPerfil(true); p.aoMudar(novo); }} />
+      </SecaoRecolhivel>
     </> : null}
     {p.noGrupo && p.aoTirarDoGrupo ? (
       <Botao rotulo="Tirar do grupo" rotuloAcessivel={`Tirar ${e.nome || 'o exercício'} do grupo`} tipo="fantasma" Icone={Unlink} aoTocar={p.aoTirarDoGrupo} />

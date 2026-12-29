@@ -39,7 +39,7 @@ export interface LinhaDoBloco {
   /** Carga obrigatória ainda vazia: o texto da coluna em âmbar (pendência, não erro; guia premium págs. 4 e 9). */
   cargaFalta?: boolean;
   resumo: ResumoDoBloco;
-  /** "70% alongado · 30% encurtado", quando alguma série do exercício tem pedido próprio (`linhaDoPerfilNaSerie`). */
+  /** "70% em cima · 30% embaixo", quando alguma série do exercício tem pedido próprio (`linhaDoPerfilNaSerie`). */
   perfil?: string | null;
   /** Leitura sem abrir a linha ("Prescrição no envio", 29/12): "falha", "1 RIR", junto da carga (ou, com `duasPontas`, das reps). */
   esforco?: string;

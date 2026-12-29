@@ -21,7 +21,7 @@ import type { SeloDaSerie } from './serieDoAluno';
  */
 export type AjusteDoGuia = { valorKg: number | null; sugestaoKg: number | null; pesoKg: number; passo: number; aoMudarKg: (kg: number | null) => void };
 
-export function LinhaSomenteGuia({ serie, numero, tipo, peso, reps, origem, ajustado = false, ajuste }: { serie: Pick<Serie, 'uid'>; numero: number; tipo: SeloDaSerie | null; peso: string | null; reps: string; origem: string | null; ajustado?: boolean; ajuste?: AjusteDoGuia }) {
+export function LinhaSomenteGuia({ serie, numero, tipo, peso, reps, origem, pedido, ajustado = false, ajuste }: { serie: Pick<Serie, 'uid'>; numero: number; tipo: SeloDaSerie | null; peso: string | null; reps: string; origem: string | null; pedido: readonly string[]; ajustado?: boolean; ajuste?: AjusteDoGuia }) {
   const { cores } = useTema();
   const [aberto, setAberto] = useState(false);
   const valor = peso ? <Texto cor={cores.texto} style={estilos.previa}>{peso}</Texto> : null;
@@ -41,6 +41,7 @@ export function LinhaSomenteGuia({ serie, numero, tipo, peso, reps, origem, ajus
           <Texto numerico variante="pequeno">{reps}</Texto>
         </View>
       </View>
+      {pedido.map((t) => <Texto key={t} numerico variante="pequeno">{t}</Texto>)}
       {aberto && ajuste ? (
         <View style={estilos.stepper}>
           <StepperDeCarga valorKg={ajuste.valorKg} sugestaoKg={ajuste.sugestaoKg} passo={ajuste.passo} rotulo={`placas da série ${numero}`}
