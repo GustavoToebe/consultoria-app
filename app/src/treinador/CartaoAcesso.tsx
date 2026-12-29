@@ -14,7 +14,9 @@ import {
   MOTIVO_SEM_TELEFONE_PARA_ENVIAR, motivoDoAcesso, NOTA_DA_SENHA_NAO_CRIADA, NOTA_SEM_ACESSO, notaDoAcessoDesativado, ROTULO_DA_SENHA, temAcoesNoMenu, TEXTO_NUNCA_PAUSA,
   textoDoEmailAlterado, textosDaPausaAutomatica, traduzirErroDoAcesso, ultimoLoginNaLinha,
 } from '../dominio/acessoAoApp';
+import { linhaDoApp, mensagemDeMigracao } from '../dominio/appDoAluno';
 import { dataHoraParaTela } from '../dominio/formatos';
+import { linkDoWhatsAppComTexto } from '../dominio/inscricoes';
 import { gerarSenhaProvisoria } from '../dominio/senhaProvisoria';
 import { useSessao } from '../sessao/SessaoProvider';
 import { useTema } from '../tema/TemaProvider';
@@ -228,6 +230,15 @@ export function CartaoAcesso({ aluno, aoAlterar, esticar }: {
   };
   // Rodapé (11/12): numa linha (dica à esquerda, botões à direita) se couber; senão a dica em cima e os botões embaixo, na largura.
   const semTelefone = !linkWhatsApp;
+  // Linha "App" (28/12): o que a API afirma sobre o app do aluno e, saindo do Android antigo, a mensagem pronta.
+  const app = linhaDoApp(aluno.appDoAluno);
+  const migracao = app?.migrar && podeAgir ? mensagemDeMigracao(aluno.nome, aluno.appDoAluno?.apkUrl) : null;
+  const linkDaMigracao = migracao ? linkDoWhatsAppComTexto(aluno.telefone, migracao) : null;
+  const enviarMigracao = () => {
+    if (!migracao) return;
+    if (!linkDaMigracao) return copiar(migracao, 'Texto');
+    Linking.openURL(linkDaMigracao).catch(() => avisar('Não foi possível abrir o WhatsApp.', 'perigo'));
+  };
   const rodapeEmUmaLinha = larguraDoRodape >= (LARGURA_DOS_BOTOES + (semTelefone ? VAO_DO_RODAPE + LARGURA_MINIMA_DA_DICA : 0)) * fatorTexto;
   // "cadastrar telefone": a aba Ficha do aluno editando, com o foco no telefone (`?campo=telefone`, lido pelo `FormAluno`).
   const irAoTelefone = propsDeLink(`/treinador/alunos/${aluno.id}?aba=ficha&editar=1&campo=telefone`,
@@ -282,6 +293,14 @@ export function CartaoAcesso({ aluno, aoAlterar, esticar }: {
             {/* A hora na fonte do texto com algarismos tabulares (11/12), não no mono do `numerico`. */}
             <LinhaDeDado rotulo={ultimo.rotulo} valor={ultimo.texto} dica={ultimo.exata ?? undefined}
               conteudo={<Texto style={estilos.algarismosTabulares}>{ultimo.texto}</Texto>} />
+            {app ? (
+              <LinhaDeDado rotulo="App" valor={app.texto}
+                acoes={migracao ? (
+                  <Botao rotulo={linkDaMigracao ? 'Enviar no WhatsApp' : 'Copiar mensagem'}
+                    rotuloAcessivel={linkDaMigracao ? 'Enviar no WhatsApp a mensagem para trocar de app' : 'Copiar a mensagem para trocar de app'}
+                    tipo="secundario" tamanho="pequeno" aoTocar={enviarMigracao} />
+                ) : undefined} />
+            ) : null}
             {/* A exceção à pausa automática por atraso (o campo só vem a quem vê o financeiro); o desfazer fica no ⋯. */}
             {aluno.pausaAutomaticaNunca ? <LinhaDeDado rotulo="Pausa automática" valor={TEXTO_NUNCA_PAUSA} /> : null}
             {/* Os pontos são só desenho: o leitor de tela ouve se a senha é a do aluno ou a provisória. */}

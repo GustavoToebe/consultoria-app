@@ -621,5 +621,48 @@ for (const largura of [390, 1280]) {
     await expect.poll(() => gravado).toEqual({ atencao: true, inscricao: false, inscricaoPaga: true, retornos: true });
     expect(errosDaPagina).toEqual([]);
   });
+
+  test(`treinador ${largura} px: "Versão do app" diz o dia, se está atualizada e procura atualização`, async ({ page }) => {
+    const errosDaPagina = await abrirAjustes(page, largura);
+    const linha = page.getByRole('group', { name: 'Versão do app' });
+    await expect(linha).toContainText(/Versão de \d{2}\/\d{2}, atualizado/);
+    await linha.getByRole('button', { name: 'Procurar atualização' }).click();
+    await expect(page.getByText('Você já está na versão mais nova.')).toBeVisible();
+    await linha.screenshot({ path: test.info().outputPath(`versao-do-app-${largura}.png`) });
+    await semRolagemHorizontal(page);
+    expect(errosDaPagina).toEqual([]);
+  });
 }
 
+for (const largura of [390, 1280]) {
+  test(`aluno ${largura} px: a folha da Conta também mostra "Versão do app"`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    const { errosDaPagina } = await simularApi(page, {
+      ...(await sessaoDeAluno(page)),
+      ...(await sessao(page, ALUNO)),
+      'GET /aluno/foto-perfil': erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
+      'GET /aluno/meus-dados': { corpo: { ...MEUS_DADOS_VAZIOS, nome: 'Aluno Teste', emailDeAcesso: ALUNO.email, versao: 1 } },
+      'GET /aluno/indicacao': { corpo: { link: null } },
+    });
+    await page.goto('/aluno/conta');
+    await page.getByRole('button', { name: /^Aparência e preferências/ }).click();
+    const linha = page.getByRole('dialog', { name: 'Aparência e preferências' }).getByRole('group', { name: 'Versão do app' });
+    await expect(linha).toContainText(/Versão de \d{2}\/\d{2}, atualizado/);
+    await expect(linha.getByRole('button', { name: 'Procurar atualização' })).toBeVisible();
+    await linha.screenshot({ path: test.info().outputPath(`versao-do-app-aluno-${largura}.png`) });
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+test('com versão nova publicada, a linha avisa e "Procurar atualização" recarrega', async ({ page }) => {
+  await page.route('**/version.json', (rota) => rota.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ versao: 'ffffffffffff', versaoMinima: null }) }));
+  const errosDaPagina = await abrirAjustes(page, 1280);
+  const linha = page.getByRole('group', { name: 'Versão do app' });
+  await expect(linha).toContainText(/Versão de \d{2}\/\d{2}, há uma versão nova/);
+  // O HTML não muda, então a troca automática não recarrega: a marca só some se o botão recarregar.
+  await page.evaluate(() => { (window as unknown as { antes?: boolean }).antes = true; });
+  await linha.getByRole('button', { name: 'Procurar atualização' }).click();
+  await page.waitForFunction(() => !(window as unknown as { antes?: boolean }).antes);
+  await expect(page.getByRole('heading', { name: 'Aparência e preferências', level: 1 })).toBeVisible();
+  expect(errosDaPagina).toEqual([]);
+});

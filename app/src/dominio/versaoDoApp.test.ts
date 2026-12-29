@@ -1,4 +1,4 @@
-import { barraVisivel, lerVersaoPublicada, SILENCIO_DO_DEPOIS_MS, situacaoDaVersao, versaoEmbutidaValida } from './versaoDoApp';
+import { barraVisivel, diaDaVersao, lerVersaoPublicada, SILENCIO_DO_DEPOIS_MS, situacaoDaVersao, textoDaVersaoEmUso, versaoEmbutidaValida } from './versaoDoApp';
 
 const A = 'aaaaaaaaaaaa';
 const B = 'bbbbbbbbbbbb';
@@ -46,5 +46,27 @@ describe('versaoDoApp', () => {
     expect(barraVisivel('nova', false)).toBe(true);
     expect(barraVisivel('nova', true)).toBe(false);
     expect(barraVisivel('obrigatoria', true)).toBe(true);
+  });
+});
+
+describe('versão em uso nos Ajustes', () => {
+  const agora = new Date('2026-12-29T15:00:00Z');
+
+  it('lê o dia de Brasília do número em UTC: publicada às 22h de 28/12 é de 28/12', () => {
+    expect(diaDaVersao('web/202612290100', agora)).toBe('28/12');
+    expect(diaDaVersao('android/202612281757/abc123', agora)).toBe('28/12');
+    expect(diaDaVersao('ios/202512281757', agora)).toBe('28/12/2025');
+  });
+
+  it('sem número não inventa data', () => {
+    expect(diaDaVersao(null, agora)).toBeNull();
+    expect(diaDaVersao('android', agora)).toBeNull();
+    expect(diaDaVersao('web/202613401000', agora)).toBeNull();
+  });
+
+  it('só diz atualizado quando conferiu', () => {
+    expect(textoDaVersaoEmUso('28/12', 'atual')).toBe('Versão de 28/12, atualizado');
+    expect(textoDaVersaoEmUso('28/12', 'nova')).toBe('Versão de 28/12, há uma versão nova');
+    expect(textoDaVersaoEmUso('28/12', null)).toBe('Versão de 28/12');
   });
 });
