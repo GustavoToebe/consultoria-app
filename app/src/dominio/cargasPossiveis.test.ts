@@ -7,6 +7,7 @@ import {
   faltaNaAcademia,
   normalizarAcademia,
   normalizarTiposDosExercicios,
+  opcoesDeEquipamento,
   sugerirTipoDeEquipamento,
   tipoDoExercicio,
   type Academia,
@@ -203,4 +204,11 @@ describe('cargas possíveis do exercício na tela', () => {
     // Halteres sem halteres cadastrados: falta o inventário do tipo.
     expect(cargasPossiveisDoExercicio({ ...prefs, tipoDeEquipamentoPorExercicio: { x1: 'HALTER' } }, { exercicioId: 'x1' })).toBeNull();
   });
+});
+
+it('pesos soltos só entram na escolha do equipamento para quem os informou ou já os escolheu', () => {
+  const valores = (a: Academia | null, atual: Parameters<typeof opcoesDeEquipamento>[1] = null) => opcoesDeEquipamento(a, atual).map((o) => o.valor);
+  expect(valores(null)).toEqual(['PILHA', 'PLACAS_POR_LADO', 'BARRA', 'HALTER']);
+  expect(valores(academia({ pilha: { auxiliaresKg: [1, 2.5] } }))).toContain('PILHA_COM_AUXILIARES');
+  expect(valores(null, 'PILHA_COM_AUXILIARES')).toContain('PILHA_COM_AUXILIARES');
 });

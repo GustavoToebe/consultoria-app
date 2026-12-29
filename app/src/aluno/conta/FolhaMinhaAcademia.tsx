@@ -55,9 +55,20 @@ export function OutroPeso({ rotulo, rotuloAcessivel = rotulo, lista, maximo, aut
       <View style={estilos.campo}>
         <CampoNumerico rotulo={rotulo} rotuloAcessivel={rotuloAcessivel} autoFocus={autoFocus} sufixo="kg" sufixoNaCaixa valor={valor} aoMudar={(v) => { setValor(v); setErro(null); }} mascara={mascara} erro={erro} />
       </View>
-      <Botao rotulo="Adicionar" rotuloAcessivel={`Adicionar: ${rotuloAcessivel.toLowerCase()}`} tipo="acao" aoTocar={adicionar} desabilitado={cheio}
+      <Botao rotulo="Adicionar" rotuloAcessivel={`Adicionar: ${rotuloAcessivel.toLowerCase()}`} tipo="acao" style={estilos.adicionar} aoTocar={adicionar} desabilitado={cheio}
         motivo={cheio ? `No máximo ${maximo}.` : undefined} />
     </View>
+  );
+}
+
+/** Os pesos de anilha da academia: os comuns em chips e "Outra anilha" (aqui e em "Minhas anilhas" do treino). */
+export function AnilhasDaAcademia({ marcadas, aoMudar }: { marcadas: readonly number[]; aoMudar: (kg: number[]) => void }) {
+  return (
+    <>
+      <ChipsMultiplos rotulo="Anilhas da academia" rotuloVisivel={false} opcoes={opcoesDe(ANILHAS_COMUNS, marcadas, 'desc')} marcados={marcadas.map(chave)}
+        aoMudar={(m) => aoMudar(m.map(deChave))} />
+      <OutroPeso rotulo="Outra anilha" lista={marcadas} maximo={ANILHAS_MAXIMO} aoAdicionar={(kg) => aoMudar([...new Set([...marcadas, kg])])} />
+    </>
   );
 }
 
@@ -111,9 +122,7 @@ export function FolhaMinhaAcademia({ aoFechar }: { aoFechar: () => void }) {
       <View style={estilos.secao}>
         <Texto variante="bloco" nivel={3}>Anilhas</Texto>
         <Texto variante="pequeno">Marque os pesos que existem. Vale para barra e para máquina com anilhas dos dois lados.</Texto>
-        <ChipsMultiplos rotulo="Anilhas da academia" rotuloVisivel={false} opcoes={opcoesDe(ANILHAS_COMUNS, f.anilhas, 'desc')} marcados={f.anilhas.map(chave)}
-          aoMudar={(m) => mudar({ anilhas: m.map(deChave) })} />
-        <OutroPeso rotulo="Outra anilha" lista={f.anilhas} maximo={ANILHAS_MAXIMO} aoAdicionar={(kg) => mudar({ anilhas: [...new Set([...f.anilhas, kg])] })} />
+        <AnilhasDaAcademia marcadas={f.anilhas} aoMudar={(anilhas) => mudar({ anilhas })} />
       </View>
 
       <View style={estilos.secao}>
@@ -160,6 +169,8 @@ const estilos = StyleSheet.create({
   secao: { gap: espaco(1.5), marginTop: espaco(2) },
   outro: { flexDirection: 'row', alignItems: 'flex-end', gap: espaco(1) },
   campo: { flex: 1, minWidth: 140 },
+  // Na base do campo: o `Botao` sozinho sobe para a altura do rótulo.
+  adicionar: { alignSelf: 'flex-end' },
   dois: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1.5) },
   tres: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1.5) },
 });

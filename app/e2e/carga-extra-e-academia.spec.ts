@@ -28,7 +28,7 @@ function plano(series: Serie[]): Sessao[] {
 /** Leg press (máquina): a carga extra só aparece em exercício de máquina (decisão de 21/12). */
 function planoDaMaquina(series: Serie[]): Sessao[] {
   const s = sessaoFalsa('sa', 'Pernas', 1, 1);
-  s.exercicios[0] = { ...s.exercicios[0]!, uid: 'ex-leg', exercicioId: LEG, nome: 'Leg press', modalidade: 'MAQUINA', equipamento: 'Máquina', alternativas: [], series };
+  s.exercicios[0] = { ...s.exercicios[0]!, uid: 'ex-leg', exercicioId: LEG, nome: 'Leg press', modalidade: 'MAQUINA', equipamento: 'Polia', alternativas: [], series };
   return [s];
 }
 
@@ -40,7 +40,7 @@ const preferenciasSalvas = (page: Page) => page.evaluate((id) => JSON.parse(loca
 const carga = (page: Page, n: number) => page.getByRole('textbox', { name: `Carga da série ${n}, em quilos`, exact: true });
 const reps = (page: Page, n: number) => page.getByRole('textbox', { name: `Repetições da série ${n}`, exact: true });
 const marcar = (page: Page, n: number) => page.getByRole('checkbox', { name: new RegExp(`^Marcar série ${n} como feita`) });
-const folha = (page: Page) => page.getByRole('dialog', { name: /^(Carga e ajustes|Ajustes da máquina), / });
+const folha = (page: Page) => page.getByRole('dialog', { name: /^(Carga e ajustes|Ajustes da máquina|Onde fica o peso\?|Minhas anilhas|Outro ajuste|Alavanca de resistência|Nome das posições), / });
 const pino = (page: Page, n: number, unidade: 'quilos' | 'libras' = 'quilos') => folha(page).getByRole('textbox', { name: `Peso no pino da série ${n}, em ${unidade}`, exact: true });
 const naSerie = (page: Page, n: number) => page.getByTestId(`carga-e-ajustes-${n}`);
 /** O botão, a linha ou o corpo do cartão da série: os três abrem a folha. */
@@ -113,10 +113,10 @@ for (const largura of [390, 1280]) {
     const api = await prepararAluno(page, { largura, sessoes: plano([ws('f1', { modo: 'CARGA_FIXA', percentualMin: null, percentualMax: null, valorKg: 53.9 })]) });
     await page.goto(SUPINO_DO_DIA);
     await expect(page.getByRole('button', { name: 'Equipamento: Barra com anilhas. Escolher.' })).toBeVisible();
-    // Barra vai direto às anilhas dos lados: sem abas e sem pino. A academia do aluno é a grade.
+    // Barra vai direto às anilhas dos lados, sem pino. A academia do aluno é a grade.
     await abrirFolha(page, 1);
     await expect(folha(page).getByRole('switch', { name: 'Os dois lados iguais' })).toBeChecked();
-    await expect(folha(page).getByRole('radio', { name: 'Pino da máquina' })).toHaveCount(0);
+    await expect(folha(page).getByRole('button', { name: 'Trocar o equipamento: Barra com anilhas' })).toBeVisible();
     await expect(pino(page, 1)).toHaveCount(0);
     await expect(folha(page).getByRole('button', { name: /^Adicionar anilha de/ })).toHaveCount(4);
     await folha(page).getByRole('button', { name: 'Fechar', exact: true }).click();
@@ -183,7 +183,7 @@ for (const largura of [390, 1280]) {
     await expect(base).toHaveValue('6');
     // Em placas o peso de cada uma fica à vista e não há anilhas dos lados.
     await expect(folha(page).getByText(/^Cada placa: 5.kg$/)).toBeVisible();
-    await expect(folha(page).getByRole('radio', { name: 'Anilhas dos lados' })).toHaveCount(0);
+    await expect(folha(page).getByRole('button', { name: /^Trocar o equipamento/ })).toHaveCount(0);
     await por(page, '2,5', 'da série 1').click();
     await expect(usar(page, 1, '6 placas + 2,5 kg')).toBeVisible();
     // Trocar as placas (apagando antes) mantém as anilhas.

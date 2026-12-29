@@ -269,6 +269,7 @@ export { default as RotateCcw } from 'lucide-react-native/icons/rotate-ccw';
 export { default as RotateCw } from 'lucide-react-native/icons/rotate-cw';
 export { default as Rows2 } from 'lucide-react-native/icons/rows-2';
 export { default as Rows3 } from 'lucide-react-native/icons/rows-3';
+export { default as Rows4 } from 'lucide-react-native/icons/rows-4';
 export { default as Ruler } from 'lucide-react-native/icons/ruler';
 export { default as Salad } from 'lucide-react-native/icons/salad';
 export { default as Save } from 'lucide-react-native/icons/save';

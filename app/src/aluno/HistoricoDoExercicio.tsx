@@ -194,7 +194,7 @@ function PorData({ exercicioId, nome }: { exercicioId: string; nome: string }) {
   const aviso = avisoDoGrafico(pontos.length, preferencias.graficos, 'ALUNO');
   return (
     <>
-      {daPosicao.opcoes.length ? <ChipsDeUmaOpcao rotulo="Posição do seletor" opcoes={daPosicao.opcoes} valor={daPosicao.valor} aoMudar={setPosicao} /> : null}
+      {daPosicao.opcoes.length ? <ChipsDeUmaOpcao rotulo="Posição da alavanca" opcoes={daPosicao.opcoes} valor={daPosicao.valor} aoMudar={setPosicao} /> : null}
       <Texto variante="suave" numerico>{resumo ?? 'Sem registros com carga.'}</Texto>
       {preferencias.graficos && pontos.length >= 2 ? (
         <GraficoDoProgresso nome={nome} pontos={pontos} unidade={unidade} notas={notas} />
