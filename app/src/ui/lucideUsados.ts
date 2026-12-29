@@ -72,6 +72,7 @@ export { default as Circle } from 'lucide-react-native/icons/circle';
 export { default as CircleAlert } from 'lucide-react-native/icons/circle-alert';
 export { default as CircleArrowUp } from 'lucide-react-native/icons/circle-arrow-up';
 export { default as CircleCheck } from 'lucide-react-native/icons/circle-check';
+export { default as CircleDashed } from 'lucide-react-native/icons/circle-dashed';
 export { default as CircleDollarSign } from 'lucide-react-native/icons/circle-dollar-sign';
 export { default as CircleDot } from 'lucide-react-native/icons/circle-dot';
 export { default as CircleFadingPlus } from 'lucide-react-native/icons/circle-fading-plus';

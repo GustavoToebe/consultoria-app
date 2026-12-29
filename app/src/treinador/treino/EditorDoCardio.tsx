@@ -1,9 +1,9 @@
-import { ChevronDown, ChevronUp, CircleAlert, Copy, Ellipsis, Plus, TriangleAlert } from 'lucide-react-native';
-import { useEffect, useId, useRef, useState } from 'react';
+import { ChevronDown, ChevronUp, CircleAlert, Copy, Ellipsis, NotebookTabs, Plus, TriangleAlert } from 'lucide-react-native';
+import { useContext, useEffect, useId, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import type { Cardio, MedidaDeCardio, Serie } from '../../api/tipos';
-import { avisoForaDaFaixa, blocoContinuo, erroDoBloco, partesDaPrevia } from '../../dominio/cardio';
+import { avisoForaDaFaixa, blocoContinuo, erroDoBloco, errosAMostrar, faltaEscolher, modoDoBloco, partesDaPrevia } from '../../dominio/cardio';
 import { alterarBlocoDeCardio, duplicarSerie, LIMITE_SERIES, mover, novaSerieDeCardio } from '../../dominio/editorTreino';
 import { moverPara } from '../../dominio/reordenar';
 import { useSessao } from '../../sessao/SessaoProvider';
@@ -22,6 +22,7 @@ import { Texto } from '../../ui/Texto';
 import { acoesDeMover } from '../acoesDeMover';
 import { FolhaDeAcoes } from '../FolhaDeAcoes';
 import { BlocoDeCardio } from './BlocoDeCardio';
+import { ContextoDosBlocosNovos } from './blocosNovos';
 import type { Nivel } from './EditorDoGrupoDeSeries';
 
 /** Nenhum bloco aberto ("Fechar edição" ou tocar no aberto): nunca é uid de série (`novoUid` gera UUID). */
@@ -33,9 +34,13 @@ const ALTURA_DA_LINHA = 21 + 18 + 2 + 2 * espaco(1.25);
 
 const cardioDe = (s: Serie): Cardio => s.cardio ?? blocoContinuo();
 
-/** Situação do bloco pela mesma regra do servidor (`erroDoBloco`); fora da faixa do protocolo só avisa. */
-function nivelDoBloco(c: Cardio): Nivel {
-  if (Object.keys(erroDoBloco(c)).length) return 'perigo';
+/**
+ * Situação do bloco pela mesma regra do servidor (`erroDoBloco`); fora da faixa do protocolo só avisa. Nulo no bloco novo que só
+ * espera a escolha (`errosAMostrar`): ainda impede publicar, mas não nasce vermelho.
+ */
+function nivelDoBloco(c: Cardio, deixados: readonly string[] | undefined): Nivel | null {
+  if (Object.keys(errosAMostrar(c, deixados)).length) return 'perigo';
+  if (faltaEscolher(c)) return null;
   return avisoForaDaFaixa(c) ? 'atencao' : 'sucesso';
 }
 
@@ -46,16 +51,19 @@ function nivelDoBloco(c: Cardio): Nivel {
  * no aberto fecha; a alça arrasta e o ⋯ move e duplica. "+ Novo bloco de cardio" é a última linha tracejada e nasce contínuo e vazio. O
  * bloco aberto é controlado por quem usa (`blocoAbertoUid`, o mesmo estado da aba de séries, para o "ir ao primeiro").
  */
-export function EditorDoCardio({ series, medidas, aoMudar, blocoAbertoUid, aoAbrirBloco }: {
+export function EditorDoCardio({ series, medidas, aoMudar, aoUsarReceita, blocoAbertoUid, aoAbrirBloco }: {
   series: Serie[];
   /** Medidas do exercício na biblioteca (D12); nulo = cardio manual ou exercício antigo: as duas. */
   medidas: readonly MedidaDeCardio[] | null | undefined;
   aoMudar: (series: Serie[]) => void;
+  /** Abre a folha de receitas; com ela, o estado vazio oferece "Usar receita de cardio" ao lado do bloco novo. */
+  aoUsarReceita?: () => void;
   blocoAbertoUid?: string | null;
   aoAbrirBloco?: (uid: string | null) => void;
 }) {
   const { cores, variante, bordas } = useTema();
   const { cardioIntervaladoHabilitado } = useSessao();
+  const { novos, criar, deixar } = useContext(ContextoDosBlocosNovos);
   const [abertoInterno, setAbertoInterno] = useState<string | null>(null);
   const guardado = aoAbrirBloco ? blocoAbertoUid ?? null : abertoInterno;
   // Como as séries: nulo e o sentinela = todos recolhidos (11/12, nada abre por padrão); desconhecido = o primeiro.
@@ -89,6 +97,7 @@ export function EditorDoCardio({ series, medidas, aoMudar, blocoAbertoUid, aoAbr
     if (cheio) return;
     const serie = novaSerieDeCardio();
     aoMudar([...series, serie]);
+    criar(serie.uid);
     abrir(serie.uid);
     setCriados((n) => n + 1);
   };
@@ -96,6 +105,7 @@ export function EditorDoCardio({ series, medidas, aoMudar, blocoAbertoUid, aoAbr
     const novas = duplicarSerie(series, i);
     if (novas === series) return;
     aoMudar(novas);
+    if (novos[series[i].uid]) criar(novas[i + 1].uid, novos[series[i].uid]);
     abrir(novas[i + 1].uid);
   };
   const remover = (i: number) => {
@@ -104,7 +114,13 @@ export function EditorDoCardio({ series, medidas, aoMudar, blocoAbertoUid, aoAbr
     // O vizinho fica aberto (o que ocupa o lugar, ou o novo último); sem bloco, nada.
     abrir(novas[Math.min(i, novas.length - 1)]?.uid ?? NENHUM_BLOCO_ABERTO);
   };
-  const mudarBloco = (i: number, c: Cardio) => aoMudar(alterarBlocoDeCardio(series, i, c));
+  const mudarBloco = (i: number, c: Cardio) => {
+    const { uid } = series[i];
+    const antes = cardioDe(series[i]);
+    // Trocar o modo de um bloco salvo traz campos que ninguém visitou: nascem neutros como os do novo; o que já estava vermelho continua.
+    if (!novos[uid] && modoDoBloco(c) !== modoDoBloco(antes)) criar(uid, Object.keys(erroDoBloco(antes)));
+    aoMudar(alterarBlocoDeCardio(series, i, c));
+  };
 
   const acoesDoMenu = menuDe !== null && menuDe < series.length ? [
     ...acoesDeMover({ nome: `bloco ${menuDe + 1}`, posicao: menuDe, total: series.length, aoMover: (d) => aoMudar(mover(series, menuDe, d)), aoMoverPara: (para) => arraste.moverPara(menuDe, para) }),
@@ -114,9 +130,9 @@ export function EditorDoCardio({ series, medidas, aoMudar, blocoAbertoUid, aoAbr
   const linha = (s: Serie, i: number) => {
     const c = cardioDe(s);
     const sel = aberto?.uid === s.uid;
-    const nivel = nivelDoBloco(c);
+    const nivel = nivelDoBloco(c, novos[s.uid]);
     const [modo, ...resto] = partesDaPrevia(c);
-    const detalhe = resto.join(' · ') || 'Sem prescrição';
+    const detalhe = (nivel === null ? faltaEscolher(c) : resto.join(' · ')) || 'Sem prescrição';
     const Icone = nivel === 'perigo' ? CircleAlert : TriangleAlert;
     // ⌄ fechado, ⌃ aberto: o mesmo chevron da `TabelaDeBlocos` (quadro de 27/11).
     const Seta = sel ? ChevronUp : ChevronDown;
@@ -135,11 +151,11 @@ export function EditorDoCardio({ series, medidas, aoMudar, blocoAbertoUid, aoAbr
             <View style={estilos.linha}>
               <View style={estilos.textos}>
                 <View style={estilos.titulo}>
-                  {nivel !== 'sucesso' ? <Icone size={16} color={cores[nivel]} strokeWidth={2.5} aria-hidden /> : null}
+                  {nivel && nivel !== 'sucesso' ? <Icone size={16} color={cores[nivel]} strokeWidth={2.5} aria-hidden /> : null}
                   <Texto style={estilos.forte}>{`Bloco ${i + 1}`}</Texto>
                   <Selo texto={modo} tipo="neutro" />
                 </View>
-                <Texto variante="pequeno" numerico cor={resto.length ? undefined : 'suave'}>{detalhe}</Texto>
+                <Texto variante="pequeno" numerico cor={nivel && resto.length ? undefined : 'suave'}>{detalhe}</Texto>
               </View>
               <View style={estilos.chevron} aria-hidden><Seta size={18} color={sel ? cores.acao : cores.textoSuave} strokeWidth={2} /></View>
             </View>
@@ -148,8 +164,8 @@ export function EditorDoCardio({ series, medidas, aoMudar, blocoAbertoUid, aoAbr
         </ItemArrastavel>
         {sel ? (
           <View nativeID={idDoDetalhe} role="region" aria-label={`Editando bloco ${i + 1}`}>
-            <BlocoDeCardio key={s.uid} cardio={c} numero={i + 1} erros={erroDoBloco(c)} medidas={medidas} nivel={nivel} intervaladoLiberado={cardioIntervaladoHabilitado}
-              aoMudar={(nc) => mudarBloco(i, nc)} aoRemover={() => remover(i)} aoFechar={() => abrir(NENHUM_BLOCO_ABERTO)} />
+            <BlocoDeCardio key={s.uid} cardio={c} numero={i + 1} erros={errosAMostrar(c, novos[s.uid])} medidas={medidas} nivel={nivel} intervaladoLiberado={cardioIntervaladoHabilitado}
+              aoDeixar={(campo) => deixar(s.uid, campo)} aoMudar={(nc) => mudarBloco(i, nc)} aoRemover={() => remover(i)} aoFechar={() => abrir(NENHUM_BLOCO_ABERTO)} />
           </View>
         ) : null}
         <CamadaDaSerie pintura={p} ativa={sel} raio={sel ? RAIO_DO_BLOCO : RAIO_DA_LINHA} />
@@ -157,14 +173,16 @@ export function EditorDoCardio({ series, medidas, aoMudar, blocoAbertoUid, aoAbr
     );
   };
 
+  const vazio = !series.length && !!aoUsarReceita;
   return (
     <View ref={raiz} style={estilos.lista}>
       {series.length ? null : <Texto variante="suave">{`Nenhum bloco ainda. O aluno vê cada bloco na ordem, com a prescrição${cardioIntervaladoHabilitado ? ' e o timer do intervalado' : ''}.`}</Texto>}
-      <View style={estilos.blocos} role="group" aria-label="Blocos de cardio">
+      <View style={[estilos.blocos, vazio ? estilos.semBlocos : null]} role="group" aria-label="Blocos de cardio">
         {series.map(linha)}
+        {vazio ? <Botao rotulo="Usar receita de cardio" tipo="acao" Icone={NotebookTabs} aoTocar={() => aoUsarReceita?.()} /> : null}
         {cheio ? null : (
           <Pressable accessibilityRole="button" accessibilityLabel="Novo bloco de cardio" onPress={novo} testID="novo-bloco-de-cardio"
-            style={(st) => [estilos.novo, { borderColor: cores.bordaCampo, backgroundColor: comMouse(st) ? cores.superficie2 : 'transparent' }]}>
+            style={(st) => [estilos.novo, vazio ? estilos.novoAoLado : null, { borderColor: cores.bordaCampo, backgroundColor: comMouse(st) ? cores.superficie2 : 'transparent' }]}>
             <Plus size={18} color={cores.textoSuave} strokeWidth={2} />
             <Texto style={[estilos.forte, { color: cores.textoSuave }]}>Novo bloco de cardio</Texto>
           </Pressable>
@@ -179,6 +197,7 @@ export function EditorDoCardio({ series, medidas, aoMudar, blocoAbertoUid, aoAbr
 const estilos = StyleSheet.create({
   lista: { gap: espaco(1) },
   blocos: { width: '100%', gap: espaco(0.75) },
+  semBlocos: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1) },
   item: { width: '100%', borderRadius: RAIO_DA_LINHA },
   bloco: { borderRadius: RAIO_DO_BLOCO },
   cabecaDaLinha: { flexDirection: 'row', alignItems: 'stretch' },
@@ -192,4 +211,6 @@ const estilos = StyleSheet.create({
   chevron: { width: 20, alignItems: 'center' },
   menu: { justifyContent: 'center', marginHorizontal: espaco(0.5) },
   novo: { width: '100%', minHeight: ALTURA_DA_LINHA, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: espaco(0.75), borderWidth: 1.5, borderStyle: 'dashed', borderRadius: RAIO_DA_LINHA, paddingHorizontal: espaco(1.5) },
+  // Ao lado de "Usar receita de cardio" quando cabe; no celular, embaixo e na largura toda.
+  novoAoLado: { width: 'auto', flexGrow: 1, flexBasis: 240, minHeight: ALVO_TOQUE },
 });

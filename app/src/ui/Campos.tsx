@@ -127,11 +127,17 @@ export function CampoNumerico({
   altura,
   mono,
   centralizado,
+  rotuloDentro,
+  aoSair,
   ref,
 }: {
   rotulo: string;
   valor: number | null;
   aoMudar: (valor: number | null) => void;
+  /** Rótulo dentro da caixa: o mesmo `rotuloDentro` do `Campo`. */
+  rotuloDentro?: boolean;
+  /** O foco saiu do campo. */
+  aoSair?: () => void;
   /** Para levar o foco ao campo (primeiro erro do formulário), como no `CampoData`. */
   ref?: Ref<TextInput>;
   /** Altura fixa da caixa, `mono` e `centralizado`: os mesmos do `Campo`. */
@@ -169,6 +175,8 @@ export function CampoNumerico({
       rotulo={sufixo && !sufixoNaCaixa ? `${rotulo} (${sufixo})` : rotulo}
       rotuloAcessivel={rotuloAcessivel}
       rotuloOculto={rotuloOculto}
+      rotuloDentro={rotuloDentro}
+      onBlur={aoSair}
       sufixo={sufixoNaCaixa ? sufixo : undefined}
       erroSemTexto={erroSemTexto}
       valor={texto}

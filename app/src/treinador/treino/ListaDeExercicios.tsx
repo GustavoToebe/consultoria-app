@@ -1,5 +1,5 @@
 import { Dumbbell, HeartPulse, Plus } from 'lucide-react-native';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useContext, useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { Configuracao, ExercicioPlano } from '../../api/tipos';
@@ -17,6 +17,7 @@ import { TituloComContagens } from '../plano/SeloContagem';
 import { FixoAbaixoDaBarra } from '../plano/TelaDoEditor';
 import { NumerosDoTrilho, TrilhoDoPainel, type ItemDoTrilho } from '../plano/TrilhoDoPainel';
 import { acoesDeAdicionar, AdicionarProximoExercicio, type AcoesDeAdicionar } from './CartaoSessao';
+import { ContextoDosBlocosNovos } from './blocosNovos';
 import { estadoDoExercicio, type EstadoDoExercicio } from './estadoDoExercicio';
 
 /**
@@ -127,7 +128,8 @@ export function seloDoItem(estado: EstadoDoExercicio, semDescanso: boolean): Est
 
 /** Item da lista: o `ItemDaListaDoEditor` com o selo de pendência e a linha das séries (`linhaDoExercicio`). */
 export function ItemDaListaDeExercicios({ exercicio: e, posicao, total, config, escolhido, comProblema, aoEscolher, alca, descansoPorSerie, semPendencias = false }: PropsDoItem) {
-  const estado = useMemo(() => estadoDoExercicio(e, config), [e, config]);
+  const { novos } = useContext(ContextoDosBlocosNovos);
+  const estado = useMemo(() => estadoDoExercicio(e, config, novos), [e, config, novos]);
   const selo = semPendencias ? undefined : seloDoItem(estado, faltaODescanso(e, descansoPorSerie ?? !e.grupoUid));
   // Cardio: o resumo dos blocos ("SIT · 6 × 30 s · ~25 min", "2 blocos · ~30 min"), o mesmo do cabeçalho do inspetor.
   const linha = useMemo(() => (e.modalidade === 'CARDIO' && e.series.length
