@@ -23,6 +23,8 @@ pedido não veio anexada: a composição segue a descrição escrita.
 | B6b | Sair com o acesso travado | `PUT .../ranking/participacao` passa nas três travas só para `participa=false`. O app travado não oferece a saída (nenhuma tela nova) | Revisão de privacidade (28/12) |
 | B6c | Exportação LGPD | `participaDoRanking` é a mesma regra do resumo; `saiuDoRanking` à parte | Revisão de privacidade (28/12) |
 | B6d | Menor ou sem data com perfil aberto | Colega não recebe `semanasSeguidas`; `recordes` e `maisFortes` só das 10 maiores cargas. O dono vê tudo | Revisão de privacidade (28/12) |
+| B7 | Cores do Ferro e da Prata | Ferro `#776559` (luz `#AD9584`, claro `#DCCDC2`); Prata `#647687` (luz `#E4EEF7`, claro `#FFFFFF`). O resto não muda | Gustavo (29/12) |
+| B8 | "Este mês" da temporada | Linha só com posição, nome e XP; título "Quem mais ganhou XP no mês"; em cima, "Conta só <mês>. O elo está em Temporada." O ranking mensal de antes das temporadas segue com o elo. Só app | Gustavo (29/12) |
 | B5c | Sem data de nascimento | O aluno preenche em Meus dados só quando está vazia; corrigir é com o treinador | Proposta, a confirmar (P1) |
 
 ## Onde o pedido não bate com o código
@@ -253,6 +255,10 @@ não muda.
   histórico é de outra entrega: hoje a equipe só o vê na exportação de dados do aluno, sem o motivo.
 - Com o ranking desligado na consultoria ninguém vê o aviso: o colega recebe o perfil no formato de antes.
 - Contagens para o dono (só leitura, antes da V372): `handoff-relatorios/pendencias-28-12/contagem-ranking.sql`.
+
+- [ ] **B-10. Cores do Ferro e da Prata e "Este mês" sem elo** (executor, 29/12, branch `elos-e-ranking`; B7 e B8): `tema/tokens.ts`,
+  `aluno/conquistas/RankingDeXp`, `dominio/gamificacao`, Ajuda e `e2e/temporadas.spec.ts`. Falta a coordenação regenerar o que sai
+  da Ajuda. — commit: —
 
 ## Riscos
 - O B5 depende do texto legal publicado.

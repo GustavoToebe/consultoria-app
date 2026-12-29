@@ -239,6 +239,30 @@ for (const [largura, tema] of [[390, 'CLARO'], [1280, 'ESCURO']] as const) {
     await semRolagemLateral(page);
     expect(api.errosDaPagina).toEqual([]);
   });
+
+  test(`"Este mês" da temporada: linha sem o elo e a frase do mês (${largura} px, ${tema})`, async ({ page }) => {
+    await preparar(page, largura, tema);
+    const base = { ativo: true, participa: true, podeParticipar: true, voce: null };
+    const linhas: Ranking['primeiros'] = [{ posicao: 1, nome: 'Pessoa Um', xp: 95, ehVoce: false, autorId: 'c1', patente: PLATINA_III },
+      { posicao: 2, nome: ALUNO.nome, xp: 80, ehVoce: true, autorId: ALUNO.id, patente: RESUMO.patente }];
+    const api = await naTemporada(page, {
+      'GET /aluno/gamificacao/ranking': (p, route) => json(route, (p.busca.get('periodo') === 'MES'
+        ? { ...base, primeiros: linhas, periodo: 'MES', mes: '2026-10' } : { ...base, primeiros: linhas, periodo: 'TEMPORADA', mes: null }) satisfies Ranking),
+    });
+    await page.goto('/aluno/conquistas?aba=ranking');
+    await expect(page.getByRole('button', { name: /^1º, Pessoa Um, Platina III, / })).toBeVisible();
+    await page.getByRole('radio', { name: 'Este mês' }).click();
+    await expect(page.getByRole('heading', { name: 'Quem mais ganhou XP no mês', exact: true })).toBeVisible();
+    await expect(page.getByText('Conta só outubro. O elo está em Temporada.')).toBeVisible();
+    const lista = page.getByRole('list', { name: 'Posições' });
+    await expect(page.getByRole('button', { name: '1º, Pessoa Um, 95 XP', exact: true })).toBeVisible();
+    await expect(lista.getByText('Platina III')).toHaveCount(0);
+    await capturar(page, `ranking-mes-${largura}`);
+    await page.getByRole('radio', { name: 'Temporada' }).click();
+    await expect(lista.getByText('Platina III')).toBeVisible();
+    await semRolagemLateral(page);
+    expect(api.errosDaPagina).toEqual([]);
+  });
 }
 
 for (const [largura, tema] of [[360, 'CLARO'], [1280, 'ESCURO']] as const) {
