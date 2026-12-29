@@ -454,6 +454,15 @@ public class InscricaoService {
     }
 
     /**
+     * A inscrição que virou o aluno (404 se ele não veio de uma ou é de outra consultoria), com as mesmas regras de
+     * dado sensível do {@link #detalhe}. A trava "só os próprios alunos" é da rota ({@code {alunoId}} no caminho).
+     */
+    @Transactional(readOnly = true)
+    public InscricaoDetalhe doAluno(UUID alunoId) {
+        return detalhes.detalhe(inscricoes.findByAlunoId(alunoId).orElseThrow(InscricaoService::naoEncontrada));
+    }
+
+    /**
      * Cadastro à mão de quem chegou fora do link (Direct, WhatsApp, indicação presencial). Normaliza como o envio
      * público, sem formulário, ciência nem teto diário (o teto é da página aberta ao mundo). Sem {@code responsavelId}
      * fica com quem cadastrou, se for membro ativo; informado, precisa ser (404). Duplicidade só é avisada no detalhe.

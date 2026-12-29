@@ -3,20 +3,22 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
-    "id": "nov-2026-12-sair-da-pasta",
+    "id": "nov-2026-12-interessados-aceitos",
     "data": "2026-12-29",
-    "titulo": "Sair dos planos da pasta ficou mais direto",
+    "titulo": "Interessados aceitos à vista, com a ficha a um toque",
     "tipo": "melhoria",
     "destaque": false,
     "publico": "treinador",
-    "area": "Planos",
-    "para": [],
+    "area": "Interessados",
+    "para": [
+      "INSCRICAO_LER"
+    ],
     "status": "publicado",
-    "link": null,
+    "link": "/treinador/interessados?situacao=ACEITA",
     "video": null,
     "capitulos": [],
-    "resumo": "Ao sair com um só plano alterado na pasta, a janela mostra o que mudou e os botões Sair sem salvar, Continuar editando e Salvar e sair. Com mais de um, cada plano tem Descartar e Salvar.",
-    "corpo": "",
+    "resumo": "Na Lista de Interessados, uma faixa separa Em atendimento, Aceitos, Encerrados e Todos, com a contagem de cada um. Em Aceitos você vê a data do aceite e abre a ficha do aluno. Na ficha, em Dados, ficam as respostas da inscrição.",
+    "corpo": "- **Aceitos sem abrir o filtro:** a faixa fica acima da busca, na Lista. No Kanban, **Ver aceitos** leva direto a ela.\n- **Data do aceite:** em Aceitos, ela aparece no lugar do próximo retorno, com **Abrir ficha** na linha.\n- **Depois de aprovar:** o app diz onde a inscrição ficou e oferece abrir a ficha do aluno.\n- **Respostas da inscrição:** na ficha do aluno, em Dados, no cartão Objetivo e observações. Aparece só para quem veio de uma inscrição e para quem pode ver dados sensíveis.",
     "prs": []
   },
   {
@@ -57,25 +59,6 @@ export const NOVIDADES: readonly Novidade[] = [
     "corpo": "",
     "prs": [
       579
-    ]
-  },
-  {
-    "id": "nov-2026-12-carga-e-ajustes",
-    "data": "2026-12-28",
-    "titulo": "Montar o peso da série ficou mais simples",
-    "tipo": "melhoria",
-    "destaque": false,
-    "publico": "aluno",
-    "area": "Treino",
-    "para": [],
-    "status": "publicado",
-    "link": "/aluno",
-    "video": null,
-    "capitulos": [],
-    "resumo": "\"Montagem\" agora é \"Carga e ajustes\": o total no topo, as anilhas a um toque e os ajustes do banco sem precisar dar nome à máquina. Na próxima vez, \"Usar\" repete tudo.",
-    "corpo": "",
-    "prs": [
-      589
     ]
   },
   {
@@ -137,25 +120,6 @@ export const NOVIDADES: readonly Novidade[] = [
     "corpo": "",
     "prs": [
       583
-    ]
-  },
-  {
-    "id": "nov-2026-12-proxima-atualizacao",
-    "data": "2026-12-28",
-    "titulo": "A próxima atualização aparece para o aluno mesmo depois da anterior",
-    "tipo": "correcao",
-    "destaque": false,
-    "publico": "treinador",
-    "area": "Alunos",
-    "para": [],
-    "status": "publicado",
-    "link": null,
-    "video": null,
-    "capitulos": [],
-    "resumo": "Ao mudar o período de uma pasta já respondida, a nova data passa a ser criada, e o Início do aluno mostra a próxima. A ficha avisa quando a pasta em uso está sem próxima atualização.",
-    "corpo": "Em **Editar pasta**, se o aluno já enviou a atualização e você mudar as datas, o app sugere **Copiar para outro período** para começar um ciclo novo. Salvar continua funcionando.",
-    "prs": [
-      585
     ]
   },
   {
