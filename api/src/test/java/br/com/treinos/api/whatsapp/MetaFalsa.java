@@ -38,6 +38,7 @@ final class MetaFalsa {
     private final HttpServer servidor;
     private final List<Chamada> chamadas = new CopyOnWriteArrayList<>();
     private final List<String> modelos = new CopyOnWriteArrayList<>();
+    private final List<String> numeros = new CopyOnWriteArrayList<>();
     private volatile Modo modo = Modo.OK;
     private volatile Consumer<Chamada> aoEnviar = c -> { };
 
@@ -64,6 +65,15 @@ final class MetaFalsa {
                 resposta = "{\"error\":{\"message\":\"Invalid OAuth access token.\",\"code\":190}}";
             } else {
                 resposta = "{\"data\":[" + String.join(",", modelos) + "]}";
+            }
+        } else if (chamada.caminho().contains("/phone_numbers") || chamada.caminho().contains("/subscribed_apps")) {
+            if (modo == Modo.TOKEN_INVALIDO) {
+                status = 400;
+                resposta = "{\"error\":{\"message\":\"Invalid OAuth access token.\",\"code\":190}}";
+            } else if (chamada.caminho().contains("/subscribed_apps")) {
+                resposta = "{\"success\":true}";
+            } else {
+                resposta = "{\"data\":[" + String.join(",", numeros) + "]}";
             }
         } else {
             aoEnviar.accept(chamada);
@@ -149,10 +159,16 @@ final class MetaFalsa {
         modelos.add("{\"name\":\"" + nome + "\",\"language\":\"" + idioma + "\",\"status\":\"" + situacao + "\"}");
     }
 
+    /** Um número na conta (WABA) que a Meta lista. */
+    void numeroNaConta(String phoneNumberId, String exibicao) {
+        numeros.add("{\"id\":\"" + phoneNumberId + "\",\"display_phone_number\":\"" + exibicao + "\"}");
+    }
+
     /** Volta ao estado inicial (entre um teste e outro). */
     void zerar() {
         chamadas.clear();
         modelos.clear();
+        numeros.clear();
         modo = Modo.OK;
         aoEnviar = c -> { };
     }

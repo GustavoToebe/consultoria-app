@@ -112,6 +112,8 @@ export interface EuResponse {
   migracaoAssistidaHabilitada?: boolean;
   /** Avisos pelo WhatsApp oficial da Meta ligados na plataforma; falso ou ausente = o app esconde tudo. */
   whatsappHabilitado?: boolean;
+  /** Conversas pelo WhatsApp dentro do app; desligadas, nada delas aparece. */
+  whatsappConversasHabilitado?: boolean;
   /** Sincronização com o Google Agenda ligada na plataforma (só equipe); falso ou ausente = o app esconde tudo. */
   googleAgendaHabilitado?: boolean;
   /** Domínio de e-mail próprio da consultoria ligado na plataforma; falso ou ausente = o app esconde tudo. */
