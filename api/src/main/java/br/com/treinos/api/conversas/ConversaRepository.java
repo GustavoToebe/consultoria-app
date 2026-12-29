@@ -65,9 +65,9 @@ interface ConversaRepository extends JpaRepository<Conversa, UUID> {
     List<Conversa> findByInscricaoId(UUID inscricaoId);
 
     /** Tudo o que é de um aluno: ligado a ele, à inscrição que o trouxe ou, sem aluno, pelo telefone dele. */
-    @Query("select c from Conversa c where c.alunoId = :aluno or c.inscricaoId = :inscricao "
+    @Query("select c from Conversa c where c.alunoId = :aluno or c.inscricaoId in :inscricoes "
             + "or (c.alunoId is null and c.contatoTelefone in :telefones) order by c.criadoEm, c.id")
-    List<Conversa> doAluno(@Param("aluno") UUID aluno, @Param("inscricao") UUID inscricao,
+    List<Conversa> doAluno(@Param("aluno") UUID aluno, @Param("inscricoes") Collection<UUID> inscricoes,
                            @Param("telefones") Collection<String> telefones);
 
     // ---- casar telefone com aluno e interessado (o final do número só reduz o que se compara em Java) ----
@@ -84,9 +84,6 @@ interface ConversaRepository extends JpaRepository<Conversa, UUID> {
 
     @Query("select i.id, i.whatsapp from Inscricao i where i.alunoId = :aluno")
     List<Object[]> inscricaoDoAluno(@Param("aluno") UUID aluno);
-
-    @Query("select i.alunoId from Inscricao i where i.id = :id")
-    List<UUID> alunoDaInscricao(@Param("id") UUID inscricaoId);
 
     @Query("select a.id, a.nome from Aluno a where a.id in :ids")
     List<Object[]> nomesDosAlunos(@Param("ids") Collection<UUID> ids);

@@ -25,15 +25,8 @@ public class VinculoDasConversas {
         this.conversas = conversas;
     }
 
+    /** Só para a conversa que está nascendo: a que já existe sem cadastro continua só do dono. */
     void casar(Conversa c) {
-        if (c.getAlunoId() != null) {
-            return;
-        }
-        if (c.getInscricaoId() != null) {
-            conversas.alunoDaInscricao(c.getInscricaoId()).stream().filter(java.util.Objects::nonNull).findFirst()
-                    .ifPresent(c::vincularAluno);
-            return;
-        }
         String telefone = c.getContatoTelefone();
         if (telefone == null || telefone.length() < 8) {
             return;

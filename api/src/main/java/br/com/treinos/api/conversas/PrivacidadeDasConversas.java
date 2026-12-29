@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * As conversas de um aluno para a LGPD: as ligadas a ele ou à inscrição dele e, sem aluno, as do telefone dele. Vale com a chave
@@ -35,18 +36,24 @@ public class PrivacidadeDasConversas {
         this.cifra = cifra;
     }
 
-    /** Na anonimização, antes de apagar o telefone e a inscrição (é por eles que se acha). As mensagens vão junto pelo banco. */
+    /**
+     * Na anonimização, antes de apagar o telefone e a inscrição (é por eles que se acha). As mensagens vão junto pelo banco. Lado
+     * conservador: apaga também a sem aluno com o mesmo telefone, mesmo ligada à inscrição de outra pessoa com esse número.
+     */
     @Transactional(propagation = Propagation.MANDATORY)
     public void apagarDoAluno(UUID alunoId) {
-        conversas.deleteAll(doAluno(alunoId));
+        conversas.deleteAll(doAluno(alunoId, conversas.inscricaoDoAluno(alunoId)));
         conversas.flush();
     }
 
-    /** A sem cadastro (mesmo telefone em dois cadastros) só sai para o dono do número. */
+    /** Nunca a da inscrição de outra pessoa; a sem cadastro (mesmo telefone em dois cadastros) só sai para o dono do número. */
     @Transactional(readOnly = true)
     public List<MensagemDoWhatsAppExportada> exportar(UUID alunoId, UUID eu, int limite) {
+        List<Object[]> inscricoes = conversas.inscricaoDoAluno(alunoId);
+        Set<UUID> dele = inscricoes.stream().map(i -> (UUID) i[0]).collect(Collectors.toSet());
         Map<UUID, Conversa> visiveis = new HashMap<>();
-        doAluno(alunoId).stream().filter(c -> c.getAlunoId() != null || c.getInscricaoId() != null || c.getDonoId().equals(eu))
+        doAluno(alunoId, inscricoes).stream().filter(c -> c.getAlunoId() != null
+                        || (c.getInscricaoId() != null ? dele.contains(c.getInscricaoId()) : c.getDonoId().equals(eu)))
                 .forEach(c -> visiveis.put(c.getId(), c));
         if (visiveis.isEmpty()) {
             return List.of();
@@ -58,19 +65,20 @@ public class PrivacidadeDasConversas {
         }).toList();
     }
 
-    private List<Conversa> doAluno(UUID alunoId) {
+    private List<Conversa> doAluno(UUID alunoId, List<Object[]> inscricoes) {
         Set<String> telefones = new HashSet<>();
         telefones.add("-");
         for (Object[] a : conversas.telefonesDoCadastro(alunoId)) {
             incluir(telefones, (String) a[0]);
             incluir(telefones, (String) a[1]);
         }
-        UUID inscricao = NENHUMA;
-        for (Object[] i : conversas.inscricaoDoAluno(alunoId)) {
-            inscricao = (UUID) i[0];
+        Set<UUID> ids = new HashSet<>();
+        ids.add(NENHUMA);
+        for (Object[] i : inscricoes) {
+            ids.add((UUID) i[0]);
             incluir(telefones, (String) i[1]);
         }
-        return conversas.doAluno(alunoId, inscricao, telefones);
+        return conversas.doAluno(alunoId, ids, telefones);
     }
 
     private static void incluir(Set<String> telefones, String telefone) {

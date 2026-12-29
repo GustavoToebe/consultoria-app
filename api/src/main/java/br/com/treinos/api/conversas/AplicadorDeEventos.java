@@ -92,7 +92,6 @@ class AplicadorDeEventos {
         // Outra conversa já pode ter este id de usuário (a Meta o mandou antes sem telefone): não se repete, o índice é único.
         conversa.identificar(telefone, usuario == null
                 || conversas.findByPhoneNumberIdAndContatoUsuarioMeta(conexao.getPhoneNumberId(), usuario).isEmpty() ? usuario : null, nome);
-        vinculo.casar(conversa);
         Tipo tipo = apagada ? Tipo.TEXTO : tipo(conteudo.path("type").asString(""));
         String cifrado = apagada ? null : cifra.cifrar(TenantContext.get(), texto(conteudo));
         if (existente.isPresent()) {
@@ -150,7 +149,11 @@ class AplicadorDeEventos {
         if (achada.isEmpty() && usuario != null) {
             achada = conversas.findByPhoneNumberIdAndContatoUsuarioMeta(numero, usuario);
         }
-        return achada.orElseGet(() -> conversas.save(Conversa.nova(numero, conexao.getUsuarioId(), telefone, usuario, quando)));
+        return achada.orElseGet(() -> {
+            Conversa nova = conversas.save(Conversa.nova(numero, conexao.getUsuarioId(), telefone, usuario, quando));
+            vinculo.casar(nova);
+            return nova;
+        });
     }
 
     /** Falso se o id ainda não existe aqui (o status pode chegar antes de o envio gravar o id). */

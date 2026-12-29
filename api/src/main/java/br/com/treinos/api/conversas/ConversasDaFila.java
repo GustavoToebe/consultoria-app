@@ -38,7 +38,6 @@ public class ConversasDaFila {
     static final int EVENTOS_POR_RODADA = 50;
     /** shortcut: 20 a cada 2 s, um por vez, fica abaixo dos 20 por segundo por número da coexistência; medir antes de paralelizar. */
     static final int ENVIOS_POR_RODADA = 20;
-    static final int MAXIMO_DE_TENTATIVAS = 10;
     static final int SEGUNDOS_SEM_CONCLUIR = 120;
     static final Duration ESPERA_PELO_ID = Duration.ofMinutes(2);
     static final Duration LIMITE_DE_TAXA = Duration.ofMinutes(5);
@@ -109,7 +108,7 @@ public class ConversasDaFila {
     }
 
     private void processarEventos() {
-        fila.apagarEventosVencidos(MAXIMO_DE_TENTATIVAS);
+        fila.apagarEventosVencidos();
         for (FilaDasConversas.Evento e : fila.eventosProntos(EVENTOS_POR_RODADA)) {
             try {
                 Set<UUID> novas = naConsultoria(e.consultoriaId(), () -> aplicar(e));

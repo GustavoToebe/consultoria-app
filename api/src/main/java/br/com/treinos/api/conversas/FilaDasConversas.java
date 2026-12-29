@@ -66,15 +66,16 @@ class FilaDasConversas {
         jdbc.update("delete from whatsapp_conversas_evento where consultoria_id = ? and id = ?", consultoriaId, id);
     }
 
+    /** Espera que dobra a cada tentativa, até uma hora: uma falha que dura horas não perde a mensagem. */
     void adiarEvento(UUID consultoriaId, UUID id, int segundos) {
-        jdbc.update("update whatsapp_conversas_evento set tentativas = tentativas + 1, proxima_em = now() + make_interval(secs => ?) "
+        jdbc.update("update whatsapp_conversas_evento set tentativas = tentativas + 1, "
+                + "proxima_em = now() + make_interval(secs => least(3600, ? * power(2, least(tentativas, 12)))) "
                 + "where consultoria_id = ? and id = ?", segundos, consultoriaId, id);
     }
 
     /** Evento que só falha (ou espera o que nunca vem) não fica guardado para sempre. */
-    void apagarEventosVencidos(int tentativas) {
-        jdbc.update("delete from whatsapp_conversas_evento where tentativas >= ? or recebido_em < now() - interval '7 days'",
-                tentativas);
+    void apagarEventosVencidos() {
+        jdbc.update("delete from whatsapp_conversas_evento where recebido_em < now() - interval '7 days'");
     }
 
     // ---- fila de envio ----

@@ -59,13 +59,16 @@ public class AprovacaoDaInscricao {
     private final OfertaDeInscricaoService ofertas;
     private final EntregaDaOferta entrega;
     private final PoliticaDeAcesso politica;
+    private final br.com.treinos.api.conversas.VinculoDasConversas conversasDoWhatsApp;
 
     AprovacaoDaInscricao(InscricaoRepository inscricoes, InscricaoService base, HistoricoDaInscricao historico,
                                 AnamneseService anamneses, QuestionarioService questionarios,
                                 ContratacaoDaAprovacao contratacoes, CobrancaOnlineDaInscricao cobrancaOnline,
                                 ConsultoriaRepository consultorias, Auditoria auditoria,
                                 PagamentosProperties pagamentos, OfertaDeInscricaoService ofertas, EntregaDaOferta entrega,
-                                PoliticaDeAcesso politica) {
+                                PoliticaDeAcesso politica,
+                                br.com.treinos.api.conversas.VinculoDasConversas conversasDoWhatsApp) {
+        this.conversasDoWhatsApp = conversasDoWhatsApp;
         this.ofertas = ofertas;
         this.entrega = entrega;
         this.politica = politica;
@@ -140,6 +143,7 @@ public class AprovacaoDaInscricao {
                     "Registrou o pagamento de uma inscrição como confirmado manualmente.");
         }
         i.aceitar(aluno.id());
+        conversasDoWhatsApp.interessadoVirouAluno(i.getId(), aluno.id());
         if (cortesia) i.marcarAceitaSemCobranca();
         cobrancaOnline.cancelarAberto(i, usuarioId);
         inscricoes.saveAndFlush(i);

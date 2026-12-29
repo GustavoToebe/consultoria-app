@@ -6,8 +6,6 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
-import java.io.IOException;
-import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -17,6 +15,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -315,19 +316,23 @@ public class MetaCliente {
     }
 
     private JsonNode chamar(HttpRequest pedido, int limiteBytes) {
-        HttpResponse<InputStream> resposta;
-        byte[] corpo;
+        // O timeout do pedido só vale até os cabeçalhos: este vale para a chamada inteira, corpo incluído.
+        var futuro = http.sendAsync(pedido,
+                HttpResponse.BodyHandlers.limiting(HttpResponse.BodyHandlers.ofByteArray(), limiteBytes));
+        HttpResponse<byte[]> resposta;
         try {
-            resposta = http.send(pedido, HttpResponse.BodyHandlers.ofInputStream());
-            try (InputStream entrada = resposta.body()) {
-                corpo = entrada.readNBytes(limiteBytes);
-            }
-        } catch (IOException e) {
-            throw new FalhaNaMeta(e.getClass().getSimpleName(), false);
+            resposta = futuro.get(propriedades.timeoutSegundos(), TimeUnit.SECONDS);
+        } catch (TimeoutException e) {
+            futuro.cancel(true);
+            throw new FalhaNaMeta("HttpTimeoutException", false);
+        } catch (ExecutionException e) {
+            throw new FalhaNaMeta(e.getCause().getClass().getSimpleName(), false);
         } catch (InterruptedException e) {
+            futuro.cancel(true);
             Thread.currentThread().interrupt();
             throw new FalhaNaMeta("InterruptedException", false);
         }
+        byte[] corpo = resposta.body();
         int status = resposta.statusCode();
         if (status / 100 == 2) {
             try {

@@ -40,12 +40,19 @@ Situação: Em andamento · Onde: worktree `consultoria-app-mensagens-2`, ramo `
   nova desse contato cai na conversa antiga, que **nenhum usuário ativo vê**, sem push). **Resolver antes de ligar a chave** (contraria a
   D7 ou mexe no índice único da V442).
 - **D14 (webhook):** assinatura com formato válido antes de ler o corpo; teto de 64 KiB sem as conversas e 3 MiB com elas. O evento entra
-  cifrado numa caixa (`whatsapp_conversas_evento`), a Meta recebe 200 na hora e o job apaga o evento depois de aplicar.
+  cifrado numa caixa (`whatsapp_conversas_evento`), a Meta recebe 200 na hora e o job apaga o evento depois de aplicar. O que falha é
+  tentado de novo com espera que dobra até uma hora, e só vence em 7 dias.
 - **D15 (envio):** resultado incerto (sem resposta, 5xx, processo caído) vira `CONFERIR` e só sai de novo por "Tentar de novo". Limite de
   taxa é tentado por até 5 minutos.
 - **D16 (push):** só quando a conversa passa de zero para não lida; ao responsável do aluno, se ele vê as conversas, senão ao dono.
 - **D17 (tela):** `lida`/`nao-lida` pedem só VER; `arquivada`, RESPONDER. Mensagem nova desarquiva. Ler não manda confirmação à Meta.
   Reação abre a janela de 24 horas, como qualquer mensagem recebida. *A confirmar.*
+
+- **D18 (LGPD, PR 2):** a anonimização apaga também a conversa sem aluno com o telefone dele, mesmo ligada à inscrição de outra pessoa
+  com o mesmo número (lado conservador). A exportação só leva a do próprio aluno (vínculo, a própria inscrição ou, sem vínculo, para o
+  dono).
+- **D19 (vínculo automático):** só a conversa que está nascendo é ligada sozinha; a que já existe sem cadastro continua só do dono até o
+  vínculo à mão do PR 5. O aceite e a aprovação levam a conversa do interessado para o aluno.
 
 ## O que a documentação da Meta diz (conferido em 29/12/2026)
 - Coexistência exige ser **Provedor de Tecnologia** ou **Parceiro de Soluções**, com acesso avançado a `whatsapp_business_messaging` e
@@ -124,6 +131,9 @@ nome nunca no endereço.
 
 ## Cuidados
 - Texto, telefone, nome e mídia nunca em log, auditoria, endereço, push ou erro; texto cifrado no banco.
+- Antes de ligar: decidir a retenção da conversa de um interessado apagado.
+- Antes de ligar: tirar o envio à Meta da thread dos jobs agendados (`ConversasDaFila`).
+- Antes de ligar: esconder `WHATSAPP_CONVERSAS_VER` e `_RESPONDER` no editor de perfis enquanto a chave estiver desligada.
 - Antes de ligar: o proxy de produção (Caddy, no repositório da Central) precisa aceitar 3 MB em `/publico/whatsapp/meta`.
 - Antes de ligar: conferir com o número de teste os formatos de edição, apagada e eco do celular (`AplicadorDeEventos`), escritos sem
   exemplo conferido.

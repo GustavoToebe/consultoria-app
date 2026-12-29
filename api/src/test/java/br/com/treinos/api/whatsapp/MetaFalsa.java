@@ -33,7 +33,7 @@ final class MetaFalsa {
         }
     }
 
-    enum Modo { OK, TOKEN_INVALIDO, MODELO_INEXISTENTE, LIMITE_DE_TAXA, ERRO_500, SEM_ID, LENTO }
+    enum Modo { OK, TOKEN_INVALIDO, MODELO_INEXISTENTE, LIMITE_DE_TAXA, ERRO_500, SEM_ID, LENTO, CORPO_LENTO }
 
     private final HttpServer servidor;
     private final List<Chamada> chamadas = new CopyOnWriteArrayList<>();
@@ -106,6 +106,10 @@ final class MetaFalsa {
         troca.getResponseHeaders().add("Content-Type", "application/json");
         try {
             troca.sendResponseHeaders(status, bytes.length);
+            if (modo == Modo.CORPO_LENTO) {
+                troca.getResponseBody().flush();
+                dormir(2_000);
+            }
             troca.getResponseBody().write(bytes);
         } catch (IOException cliente) {
             // O cliente já desistiu (tempo máximo): nada a fazer.

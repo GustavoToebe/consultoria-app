@@ -317,6 +317,14 @@ class ConversasMensagensIntegrationTest extends WhatsAppIntegrationTestBase {
         assertThat(mensagemDe(id, incerta).path("situacao").asString()).isEqualTo("ENVIADA");
         assertThat(saidas()).hasSize(2);
 
+        // Cabeçalhos na hora e corpo que não chega: o tempo máximo vale para a chamada inteira.
+        META.modo(MetaFalsa.Modo.CORPO_LENTO);
+        JsonNode semCorpo = enviar(id, "corpo lento", 200);
+        fila.rodar();
+        assertThat(mensagemDe(id, semCorpo).path("situacao").asString()).isEqualTo("CONFERIR");
+        META.modo(MetaFalsa.Modo.OK);
+        Thread.sleep(1_500);
+
         META.modo(MetaFalsa.Modo.TOKEN_INVALIDO);
         JsonNode recusada = enviar(id, "dois", 200);
         fila.rodar();
@@ -425,6 +433,48 @@ class ConversasMensagensIntegrationTest extends WhatsAppIntegrationTestBase {
         api.post("/inscricoes/" + inscricao.path("id").asString() + "/aceitar", admin,
                 Map.of("convidar", false, "versao", inscricao.path("versao").asLong(), "semCobranca", true), 200);
         assertThat(conversas(admin).getFirst().path("vinculo").asString()).isEqualTo("ALUNO");
+
+        // "Aprovar aluno" em um passo também leva a conversa.
+        String outroTelefone = "(45) 97" + ThreadLocalRandom.current().nextInt(100, 999) + "-"
+                + ThreadLocalRandom.current().nextInt(1000, 9999);
+        JsonNode outra = api.post("/inscricoes", admin, Map.of("pedidoId", UUID.randomUUID(),
+                "nome", "Interessado Fictício " + UUID.randomUUID(), "whatsapp", outroTelefone), 201);
+        receber(texto("55" + outroTelefone.replaceAll("\\D", ""), wamid(), "bom dia"));
+        fila.rodar();
+        api.post("/inscricoes/" + outra.path("id").asString() + "/aprovar", admin,
+                Map.of("versao", outra.path("versao").asLong(), "modoFinanceiro", "CORTESIA"), 200);
+        assertThat(conversas(admin)).hasSize(2).allSatisfy(x -> assertThat(x.path("vinculo").asString()).isEqualTo("ALUNO"));
+    }
+
+    @Test
+    void conversaSemCadastroQueJaExisteContinuaSoDoDono() throws Exception {
+        ligar();
+        String telefone = "(45) 96" + ThreadLocalRandom.current().nextInt(100, 999) + "-"
+                + ThreadLocalRandom.current().nextInt(1000, 9999);
+        String destino = "55" + telefone.replaceAll("\\D", "");
+        receber(texto(destino, wamid(), "antes do cadastro"));
+        fila.rodar();
+        api.post("/alunos", admin, Map.of("nome", "Aluno Fictício Depois " + UUID.randomUUID(), "telefone", telefone), 200);
+        receber(texto(destino, wamid(), "depois do cadastro"));
+        fila.rodar();
+        assertThat(conversas(admin)).hasSize(1).allSatisfy(x -> assertThat(x.path("vinculo").asString()).isEqualTo("SEM_CADASTRO"));
+        assertThat(conversas(outroAdministrador())).isEmpty();
+    }
+
+    @Test
+    void eventoQueFalhaEsperaCadaVezMaisESoVenceEmSeteDias() throws Exception {
+        ligar();
+        UUID consultoria = consultoriaDe(admin);
+        receber(texto(telefoneQualquer(), wamid(), "oi"));
+        jdbc.update("update whatsapp_conversas_evento set corpo_cifrado = 'v1:conversas:AAAA:AAAA' where consultoria_id = ?", consultoria);
+        fila.rodar();
+        jdbc.update("update whatsapp_conversas_evento set tentativas = 30, proxima_em = now() where consultoria_id = ?", consultoria);
+        fila.rodar();
+        assertThat(jdbc.queryForObject("select count(*) from whatsapp_conversas_evento where consultoria_id = ? and tentativas = 31 "
+                + "and proxima_em > now() + interval '50 minutes'", Integer.class, consultoria)).isEqualTo(1);
+        jdbc.update("update whatsapp_conversas_evento set recebido_em = now() - interval '8 days' where consultoria_id = ?", consultoria);
+        fila.rodar();
+        assertThat(linhas("whatsapp_conversas_evento", consultoria)).isZero();
     }
 
     @Test
@@ -459,6 +509,21 @@ class ConversasMensagensIntegrationTest extends WhatsAppIntegrationTestBase {
         assertThat(conversas(admin).getFirst().path("vinculo").asString()).isEqualTo("SEM_CADASTRO");
         api.patch("/alunos/" + tres.id() + "/situacao", admin, Map.of("ativo", false), 200);
         api.post("/alunos/" + tres.id() + "/anonimizar", admin, Map.of("nomeConfirmado", outroNome), 200);
+        assertThat(linhas("whatsapp_conversa", consultoria)).isZero();
+
+        // Inscrição de outra pessoa com o mesmo telefone: não sai na exportação do aluno; a anonimização apaga (conservador).
+        String telefone = "(45) 95" + ThreadLocalRandom.current().nextInt(100, 999) + "-"
+                + ThreadLocalRandom.current().nextInt(1000, 9999);
+        api.post("/inscricoes", admin, Map.of("pedidoId", UUID.randomUUID(), "nome", "Interessada Fictícia " + UUID.randomUUID(),
+                "whatsapp", telefone), 201);
+        receber(texto("55" + telefone.replaceAll("\\D", ""), wamid(), "de quem se inscreveu"));
+        fila.rodar();
+        String quartoNome = "Aluno Fictício Mesmo Número " + UUID.randomUUID();
+        UUID quatro = UUID.fromString(api.post("/alunos", admin, Map.of("nome", quartoNome, "telefone", telefone), 200)
+                .path("id").asString());
+        assertThat(api.get("/alunos/" + quatro + "/exportacao", admin, 200).path("conversasDoWhatsApp").path("itens")).isEmpty();
+        api.patch("/alunos/" + quatro + "/situacao", admin, Map.of("ativo", false), 200);
+        api.post("/alunos/" + quatro + "/anonimizar", admin, Map.of("nomeConfirmado", quartoNome), 200);
         assertThat(linhas("whatsapp_conversa", consultoria)).isZero();
     }
 
