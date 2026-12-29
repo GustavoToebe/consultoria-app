@@ -47,6 +47,7 @@
  "imagemBytes": 300000,
  "imagemLado": 1600,
  "objetivoTamanho": 200,
+ "profissaoTamanho": 80,
  "cpfTamanho": 14,
  "enderecoCepTamanho": 9,
  "enderecoLogradouroTamanho": 200,

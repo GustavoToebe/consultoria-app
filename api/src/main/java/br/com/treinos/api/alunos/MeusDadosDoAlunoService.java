@@ -11,6 +11,7 @@ import br.com.treinos.api.auth.UsuarioRepository;
 import br.com.treinos.api.consultoria.RedesSociais;
 import br.com.treinos.api.execucao.AlunoAppService;
 import br.com.treinos.api.security.UsuarioAutenticado;
+import br.com.treinos.api.web.Buscas;
 import br.com.treinos.api.web.Formatos;
 import br.com.treinos.api.web.NaoEncontradoException;
 import br.com.treinos.api.web.ValidacaoException;
@@ -23,7 +24,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * "Meus dados": o aluno confere e corrige o próprio cadastro (telefone, endereço, sexo e, se estiver vazio, o CPF). Sempre o
+ * "Meus dados": o aluno confere e corrige o próprio cadastro (telefone, endereço, sexo, profissão e, se estiver vazio, o CPF). Sempre o
  * aluno da sessão. As regras são as do {@link AlunoService} (formatos, endereço "vazio ou completo", CPF único por
  * consultoria, telefone no usuário, sexo e ciclo); aqui só a composição. Nada é valor em auditoria, log ou mensagem de erro.
  *
@@ -105,6 +106,7 @@ public class MeusDadosDoAlunoService {
                 || !Objects.equals(aluno.getYoutube(), youtube) || !Objects.equals(aluno.getFacebook(), facebook)
                 || !Objects.equals(aluno.getLinkedin(), linkedin) || !Objects.equals(aluno.getTelegram(), telegram);
         boolean mudaOpcao = redesNaComunidade != aluno.isRedesNaComunidade();
+        boolean mudaProfissao = r.profissao() != null && !Objects.equals(aluno.getProfissao(), Buscas.opcional(r.profissao()));
 
         if (mudaTelefone) {
             alunoService.trocarTelefone(aluno, r.telefone() == null ? "" : r.telefone(), telefone);
@@ -124,11 +126,14 @@ public class MeusDadosDoAlunoService {
         if (mudaOpcao) {
             aluno.definirRedesNaComunidade(redesNaComunidade); // preferência: fora do lock otimista, não sobe a versão
         }
-        if (mudaTelefone || mudaCpf || mudaEndereco || mudaSexo || mudaRedes) {
+        if (mudaProfissao) {
+            aluno.alterarProfissao(Buscas.opcional(r.profissao()));
+        }
+        if (mudaTelefone || mudaCpf || mudaEndereco || mudaSexo || mudaRedes || mudaProfissao) {
             aluno.tocar(); // a versão sobe mesmo quando só o telefone (que mora no usuário) mudou
             aluno = alunoService.gravar(aluno); // traduz a corrida do índice do CPF em 409 ALUNO_CPF_EM_USO
         }
-        if (mudaTelefone || mudaCpf || mudaEndereco || mudaSexo || mudaRedes || mudaOpcao) {
+        if (mudaTelefone || mudaCpf || mudaEndereco || mudaSexo || mudaRedes || mudaOpcao || mudaProfissao) {
             auditoria.registrarEvento("ALUNO_DADOS_ALTERADOS_PELO_ALUNO", "ALUNO", aluno.getId(), RESUMO);
         }
         return resposta(aluno);

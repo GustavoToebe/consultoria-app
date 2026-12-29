@@ -102,13 +102,14 @@ test('opções exatas das quatro escolhas, com ids únicos por pergunta', () => 
   for (const p of perguntas.filter((x) => x.opcoes)) assert.equal(new Set(p.opcoes.map((o) => o.id)).size, p.opcoes.length);
 });
 
-test('passa nas regras da inscrição: sem FOTOS, ENDERECO, PESO, imagem, destino nem ajuda automática', () => {
+test('passa nas regras da inscrição: sem FOTOS, ENDERECO, PESO, imagem, ajuda automática nem destino (só a profissão)', () => {
   assert.deepEqual(problemasDaInscricao(conteudo), []);
   for (const p of perguntas) {
     assert.ok(!TIPOS_FORA_DA_INSCRICAO.includes(p.tipo), p.rotulo);
-    for (const campo of ['imagemId', 'imagem', 'destino', 'destinoData', 'ajudaAutomatica']) assert.ok(!(campo in p), `${p.rotulo}: ${campo}`);
+    for (const campo of ['imagemId', 'imagem', 'destinoData', 'ajudaAutomatica']) assert.ok(!(campo in p), `${p.rotulo}: ${campo}`);
     for (const o of p.opcoes ?? []) assert.ok(!('imagemId' in o) && !('imagem' in o));
   }
+  assert.deepEqual(perguntas.filter((p) => p.destino).map((p) => [p.rotulo, p.destino]), [['Qual a sua profissão?', 'PROFISSAO']]);
   // O verificador de verdade recusa o que a inscrição não aceita.
   const ruim = { ...conteudo, secoes: [{ ...conteudo.secoes[0], perguntas: [
     { id: 'x1', tipo: 'FOTOS', rotulo: 'Foto', obrigatoria: false },
@@ -127,7 +128,7 @@ test('o texto do link é o pedido, com o negrito, e os campos escondidos são os
 
 test('comparação ignora ordem de chaves e campos nulos (a API devolve os ausentes como null)', () => {
   const comNulos = JSON.parse(JSON.stringify(conteudo));
-  for (const p of comNulos.secoes[0].perguntas) { p.ajuda = null; p.mostrarSe ??= null; p.destino = null; }
+  for (const p of comNulos.secoes[0].perguntas) { p.ajuda = null; p.mostrarSe ??= null; p.destino ??= null; }
   assert.ok(mesmoConteudo(comNulos, conteudo));
   assert.deepEqual(canonico({ b: 1, a: null, c: [{ z: 1, y: undefined }] }), { b: 1, c: [{ z: 1 }] });
   const outro = JSON.parse(JSON.stringify(conteudo));

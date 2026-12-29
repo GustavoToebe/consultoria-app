@@ -25,7 +25,9 @@ public record MeusDadosRequest(
         @Size(max = 200) String linkedin,
         @Size(max = 200) String telegram,
         Long versao,
-        JsonNode mostrarRedesNaComunidade) {
+        JsonNode mostrarRedesNaComunidade,
+        /** Até 80 (V401). Também não substitui: nulo (ausente) mantém; em branco apaga. */
+        @Size(max = 80) String profissao) {
 
     @Override
     public String toString() {

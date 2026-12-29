@@ -265,7 +265,9 @@ public final class InscricaoDtos {
                                   String planoOutroTexto,
                                   OrigemCadastro origemCadastro,
                                   /** Há retorno pendente de hoje em diante (com ele a inscrição não está esfriando). */
-                                  boolean temRetornoEmDia) {
+                                  boolean temRetornoEmDia,
+                                  /** Ver {@code ProfissaoDaInscricao}; nulo = não informada. */
+                                  String profissao) {
     }
 
     /** Contagens no escopo dos filtros (sem a situação); o valor é a soma das propostas, em centavos. */
@@ -353,7 +355,9 @@ public final class InscricaoDtos {
                                     */
                                    List<String> provedoresDoLink,
                                    /** A oferta do link por onde entrou (V248); nulo sem oferta. */
-                                   OfertaDaEntrada oferta) {
+                                   OfertaDaEntrada oferta,
+                                   /** Ver {@code ProfissaoDaInscricao}; nulo = não informada. */
+                                   String profissao) {
     }
 
     /**

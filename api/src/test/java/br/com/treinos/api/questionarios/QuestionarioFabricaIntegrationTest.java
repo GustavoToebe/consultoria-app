@@ -87,7 +87,7 @@ class QuestionarioFabricaIntegrationTest extends AbstractIntegrationTest {
         perguntas(q).forEach(p -> {
             if (!p.path("destino").isNull() && !p.path("destino").isMissingNode()) destinos.add(p.path("destino").asString());
         });
-        assertThat(destinos).containsExactlyInAnyOrder("DATA_NASCIMENTO", "SEXO", "PESO", "OBJETIVO");
+        assertThat(destinos).containsExactlyInAnyOrder("DATA_NASCIMENTO", "SEXO", "PESO", "OBJETIVO", "PROFISSAO");
         // A anamnese só pergunta: nenhuma pergunta calculada, de plano ou de endereço.
         assertThat(perguntas(q).stream().map(p -> p.path("tipo").asString()))
                 .doesNotContain("ITENS_DO_PLANO", "NOTAS_POR_DIA", "DATA_AUTOMATICA");

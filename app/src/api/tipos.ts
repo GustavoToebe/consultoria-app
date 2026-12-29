@@ -484,6 +484,8 @@ export interface MeusDadosResponse {
   facebook?: string | null;
   linkedin?: string | null;
   telegram?: string | null;
+  /** Ausente ou nula = não informada. */
+  profissao?: string | null;
   versao: number;
 }
 
@@ -506,6 +508,8 @@ export interface MeusDadosRequest {
   facebook?: string | null;
   linkedin?: string | null;
   telegram?: string | null;
+  /** Até 80. Ausente ou `null` mantém; em branco apaga. */
+  profissao?: string | null;
   versao: number;
 }
 
@@ -515,10 +519,21 @@ export interface EmailDeAcessoAlterado {
   emailEnviado: boolean;
 }
 
+/** Uma profissão já usada (grafia mais comum; acento e caixa não separam) e quantos a têm. */
+export interface OpcaoDeProfissao { nome: string; total: number }
+
+/** `GET /alunos/profissoes` e `GET /inscricoes/profissoes`: opções do filtro (e sugestões ao digitar). */
+export interface Profissoes { itens: OpcaoDeProfissao[]; naoInformada: number }
+
+/** `POST /alunos/profissoes/preencher`: só quantidades; `acimaDoLimite` ficou sem, por a resposta passar de 80. */
+export interface ProfissoesPreenchidas { pelaAnamnese: number; pelaInscricao: number; acimaDoLimite: number }
+
 export interface AlunoDetalhe {
   id: string;
   nome: string;
   email: string | null;
+  /** Omitida quando não há (`ALUNO_LER`). */
+  profissao?: string | null;
   /** Do usuário do aluno (só depois que ele cria o acesso); visível com `ALUNO_LER`. */
   telefone?: string | null;
   objetivo?: string | null;
@@ -603,6 +618,8 @@ export interface AlunoRequest {
   responsavelId?:string|null;
   nome: string;
   email: string | null;
+  /** Até 80. Ausente ou `null` não mexe; em branco apaga. */
+  profissao?: string | null;
   /** Sem acesso fica no cadastro e passa ao acesso quando o aluno entrar. Ausente/`null` não mexe; texto em branco apaga. */
   telefone?: string | null;
   objetivo?: string | null;
@@ -2436,9 +2453,10 @@ export interface CondicaoPergunta { perguntaId: string; valores: string[] }
 /**
  * Campo do cadastro que uma pergunta da anamnese alimenta (`questionarios/DestinoNoPerfil`): PESO (pergunta PESO →
  * registro de peso), OBJETIVO e CPF (pergunta TEXTO → objetivo ou CPF do aluno), TELEFONE (pergunta TELEFONE → telefone do
- * usuário do aluno) e ENDERECO (pergunta ENDERECO → os 7 campos do endereço). Nome e e-mail nunca.
+ * usuário do aluno), ENDERECO (pergunta ENDERECO → os 7 campos do endereço) e PROFISSAO (pergunta TEXTO → profissão,
+ * o único que também vale na inscrição). Nome e e-mail nunca.
  */
-export type DestinoNoPerfil = 'PESO' | 'ALTURA' | 'NOME' | 'EMAIL' | 'TELEFONE' | 'CPF' | 'ENDERECO' | 'DATA_NASCIMENTO' | 'SEXO' | 'OBJETIVO' | 'OBSERVACOES' | 'FOTO_PERFIL';
+export type DestinoNoPerfil = 'PESO' | 'ALTURA' | 'NOME' | 'EMAIL' | 'TELEFONE' | 'CPF' | 'ENDERECO' | 'DATA_NASCIMENTO' | 'SEXO' | 'OBJETIVO' | 'OBSERVACOES' | 'FOTO_PERFIL' | 'PROFISSAO';
 export interface PerguntaAtualizacao {
   id: string;
   tipo: TipoPergunta;

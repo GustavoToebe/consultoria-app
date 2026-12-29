@@ -29,6 +29,7 @@ import br.com.treinos.api.inscricoes.InscricaoDtos.NotaRequest;
 import br.com.treinos.api.inscricoes.InscricaoDtos.ReabrirRequest;
 import br.com.treinos.api.atualizacoes.ValidadorAtualizacao;
 import br.com.treinos.api.questionarios.ConteudoQuestionario;
+import br.com.treinos.api.questionarios.PerguntaDeProfissao;
 import br.com.treinos.api.questionarios.Questionario;
 import br.com.treinos.api.questionarios.QuestionarioResolver;
 import br.com.treinos.api.questionarios.QuestionarioService;
@@ -49,6 +50,7 @@ import tools.jackson.databind.node.ObjectNode;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -97,6 +99,7 @@ public class InscricaoService {
     private final CobrancaOnlineDaInscricao cobrancaOnline;
     private final JsonMapper json;
     private final OfertaDeInscricaoService ofertas;
+    private final ProfissaoDaInscricao profissoes;
     private final int limiteDiario;
 
     public InscricaoService(InscricaoRepository inscricoes, InscricaoNotaRepository notas,
@@ -106,7 +109,7 @@ public class InscricaoService {
                             ConsultoriaRepository consultorias, QuestionarioResolver resolver,
                             ValidadorAtualizacao validadorDeRespostas, PlanosDaInscricao planosComerciais,
                             PerguntarPlanoDoLinkRepository perguntarPlano, CobrancaOnlineDaInscricao cobrancaOnline,
-                            JsonMapper json, OfertaDeInscricaoService ofertas,
+                            JsonMapper json, OfertaDeInscricaoService ofertas, ProfissaoDaInscricao profissoes,
                             @Value("${treinos.limites.inscricao-consultoria-dia:200}") int limiteDiario) {
         if (limiteDiario < 1) {
             throw new IllegalArgumentException("Limite diário de inscrições inválido.");
@@ -130,6 +133,7 @@ public class InscricaoService {
         this.cobrancaOnline = cobrancaOnline;
         this.json = json;
         this.ofertas = ofertas;
+        this.profissoes = profissoes;
     }
 
     // ---- Público (com a consultoria do link no TenantContext) ----
@@ -225,8 +229,8 @@ public class InscricaoService {
      * da atualização e da anamnese (422 {@code INSCRICAO_INVALIDA}, por id da pergunta, sem repetir o valor), e gravadas com
      * a versão fixada. A página manda a versão que mostrou: outra versão (ou respostas sem versão, ou versão sem padrão)
      * é 409 {@code PERGUNTAS_ALTERADAS} e a página recarrega as perguntas. Sem versão e sem respostas vale como "não
-     * respondeu" (a pergunta obrigatória ainda recusa). Nada disso vai a log nem à auditoria; o aceite não copia as
-     * respostas para o cadastro.
+     * respondeu" (a pergunta obrigatória ainda recusa). Nada disso vai a log nem à auditoria; das respostas, o aceite só
+     * copia a profissão para o cadastro.
      */
     @Transactional
     public String registrarPublica(String codigo, InscricaoPublicaRequest r) {
@@ -378,6 +382,8 @@ public class InscricaoService {
         if (versaoEnviada != null ? !versaoEnviada.equals(v.versaoId()) : temRespostas) throw perguntasAlteradas();
         JsonNode modelo = json.readTree(v.conteudo());
         if (planoEscolhido) dispensarPlanoCombinado(modelo);
+        // A página não recebe o destino, então o envio não pode ser recusado pelo limite da ficha: valida como texto comum.
+        modelo.path("secoes").forEach(secao -> secao.path("perguntas").forEach(p -> ((ObjectNode) p).remove("destino")));
         JsonNode limpas = validadorDeRespostas.validar(modelo,
                 temRespostas ? enviadas : json.createObjectNode(), false, "INSCRICAO_INVALIDA", LocalDate.now(Fuso.BRASILIA));
         // Plano escolhido vale mais que o texto de "Outro": o texto não fica gravado ao lado do plano.
@@ -704,7 +710,8 @@ public class InscricaoService {
 
     /**
      * Cria o aluno da inscrição pelo {@link AlunoService#criar} (nome, {@code email} de acesso, WhatsApp como telefone, objetivo
-     * só para quem escreve dado sensível e se couber, Instagram, sexo e o responsável da inscrição). O WhatsApp vai ao aluno
+     * só para quem escreve dado sensível e se couber, profissão respondida se couber, Instagram, sexo e o responsável da
+     * inscrição). O WhatsApp vai ao aluno
      * (D7a: o aceite o perdia, passava nulo); o {@code AlunoService} o guarda no cadastro e, com acesso criado, no usuário.
      * Com a trava "só os próprios alunos", quem aceita fica com o aluno (senão ele sumiria da vista de quem acabou de aceitar).
      */
@@ -713,9 +720,12 @@ public class InscricaoService {
         UUID responsavel = travado != null ? travado : responsaveis.ativo(i.getResponsavelId()) ? i.getResponsavelId() : null;
         String objetivo = AcessoAtual.pode("ALUNO_SENSIVEL_ALTERAR") && i.getObjetivo() != null
                 && i.getObjetivo().length() <= OBJETIVO_DO_ALUNO ? i.getObjetivo() : null;
+        String profissao = profissoes.escrita(i.getQuestionarioVersaoId(), i.getRespostas(), new HashMap<>());
+        if (!PerguntaDeProfissao.cabeNaFicha(profissao)) profissao = null; // fica de fora, sem cortar
         // Instagram da inscrição vira o do aluno (nulo não mexe; TikTok segue nulo).
         AlunoDetalhe aluno = alunos.criar(new AlunoRequest(i.getNome(), email, i.getWhatsapp(), objetivo, null, null, null,
-                null, null, responsavel, null, null, null, instagramParaOAluno(i.getInstagram()), null, null, null, null, null, null));
+                null, null, responsavel, null, null, null, instagramParaOAluno(i.getInstagram()), null, null, null, null, null, null,
+                profissao));
         if (i.getSexo() != null) {
             alunos.definirSexo(aluno.id(), i.getSexo().name());
         }

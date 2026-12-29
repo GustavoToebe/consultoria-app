@@ -97,6 +97,7 @@ export const ROTULO_DO_DESTINO: Record<DestinoNoPerfil, string> = {
   OBJETIVO: 'Objetivo',
   OBSERVACOES: 'Observações',
   FOTO_PERFIL: 'Foto de perfil',
+  PROFISSAO: 'Profissão',
 };
 
 /**
@@ -104,12 +105,12 @@ export const ROTULO_DO_DESTINO: Record<DestinoNoPerfil, string> = {
  * contato do aluno (`ALUNO_ALTERAR`); peso, objetivo, CPF e endereço são dado sensível.
  */
 export const permissaoDeLeituraDoDestino = (d: DestinoNoPerfil): 'ALUNO_LER' | 'ALUNO_SENSIVEL_LER' => (
-  d === 'TELEFONE' || d === 'SEXO' || d === 'NOME' || d === 'EMAIL' || d === 'DATA_NASCIMENTO' || d === 'FOTO_PERFIL'
+  d === 'TELEFONE' || d === 'SEXO' || d === 'NOME' || d === 'EMAIL' || d === 'DATA_NASCIMENTO' || d === 'FOTO_PERFIL' || d === 'PROFISSAO'
     ? 'ALUNO_LER'
     : 'ALUNO_SENSIVEL_LER'
 );
 export const permissaoDoDestino = (d: DestinoNoPerfil): 'ALUNO_ALTERAR' | 'ALUNO_SENSIVEL_ALTERAR' => (
-  d === 'TELEFONE' || d === 'SEXO' || d === 'NOME' || d === 'EMAIL' || d === 'DATA_NASCIMENTO' || d === 'FOTO_PERFIL'
+  d === 'TELEFONE' || d === 'SEXO' || d === 'NOME' || d === 'EMAIL' || d === 'DATA_NASCIMENTO' || d === 'FOTO_PERFIL' || d === 'PROFISSAO'
     ? 'ALUNO_ALTERAR'
     : 'ALUNO_SENSIVEL_ALTERAR'
 );
@@ -117,7 +118,7 @@ export const permissaoDoDestino = (d: DestinoNoPerfil): 'ALUNO_ALTERAR' | 'ALUNO
 /** Valor do cadastro em texto: "80,5 kg em 10/01/2026" ou o objetivo; ausente, "—". */
 export function textoDoValor(destino: DestinoNoPerfil, v: ValorDoCadastro | null | undefined): string {
   if (!v) return SEM_DADO;
-  if (destino === 'OBJETIVO' || destino === 'CPF' || destino === 'TELEFONE') return v.texto?.trim() || SEM_DADO;
+  if (destino === 'OBJETIVO' || destino === 'CPF' || destino === 'TELEFONE' || destino === 'PROFISSAO') return v.texto?.trim() || SEM_DADO;
   if (destino === 'SEXO') {
     const sexo = sexoDoCampo(v.texto);
     return sexo ? ROTULO_DO_SEXO[sexo] : SEM_DADO;

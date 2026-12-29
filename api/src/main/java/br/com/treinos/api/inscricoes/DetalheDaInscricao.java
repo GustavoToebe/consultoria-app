@@ -57,13 +57,15 @@ class DetalheDaInscricao {
     private final br.com.treinos.api.alunos.AlunosDoEscopo escopo;
     private final LinkPreAceiteService links;
     private final OfertaDeInscricaoService ofertas;
+    private final ProfissaoDaInscricao profissoes;
 
     DetalheDaInscricao(InscricaoRepository inscricoes, InscricaoNotaRepository notas, InscricaoEventoRepository eventos,
                        InscricaoRetornoRepository retornos, ResponsaveisDaInscricao responsaveis,
                        QuestionarioResolver questionarios, PlanosDaInscricao planosComerciais, JsonMapper json,
                        br.com.treinos.api.alunos.AlunosDoEscopo escopo, LinkPreAceiteService links,
-                       OfertaDeInscricaoService ofertas) {
+                       OfertaDeInscricaoService ofertas, ProfissaoDaInscricao profissoes) {
         this.ofertas = ofertas;
+        this.profissoes = profissoes;
         this.links = links;
         this.escopo = escopo;
         this.questionarios = questionarios;
@@ -116,7 +118,8 @@ class DetalheDaInscricao {
                 i.getQuestionarioId(), i.getQuestionarioNome(), i.getIndicadoPor(), indicadoPorAluno(i), i.getInstagram(),
                 i.isAceitaSemCobranca(), i.getPlanoComercialId(),
                 planosComerciais.nome(i.getPlanoComercialId()), i.getPlanoOutroTexto(), camposOcultos(i),
-                i.getOrigemCadastro(), nomes.get(i.getCriadaPor()), links.daInscricao(i.getId()), provedoresDoLink(i), oferta(i));
+                i.getOrigemCadastro(), nomes.get(i.getCriadaPor()), links.daInscricao(i.getId()), provedoresDoLink(i), oferta(i),
+                profissoes.de(List.of(ProfissaoDaInscricao.Linha.de(i))).get(i.getId()));
     }
 
     private InscricaoDtos.OfertaDaEntrada oferta(Inscricao i) {
@@ -161,6 +164,7 @@ class DetalheDaInscricao {
         Set<UUID> comRetornoEmDia = new java.util.HashSet<>();
         Map<UUID, ProximoRetorno> proximos = proximosRetornos(lista, comRetornoEmDia);
         Map<UUID, String> planos = planosComerciais.nomes(lista.stream().map(Inscricao::getPlanoComercialId).toList());
+        Map<UUID, String> profissao = profissoes.de(lista.stream().map(ProfissaoDaInscricao.Linha::de).toList());
         return lista.stream().map(i -> new InscricaoResumo(i.getId(), i.getNome(), textoLivre(i, i.getObjetivo()),
                 i.getWhatsapp(), i.getEmail(), i.getSituacao(), i.getPagamento(), i.getResponsavelId(),
                 nomes.get(i.getResponsavelId()), alunoVisivel(i.getAlunoId()), i.getCriadaEm(), i.getUltimaAtividadeEm(),
@@ -168,7 +172,7 @@ class DetalheDaInscricao {
                 duplicidades.getOrDefault(i.getId(), Duplicidade.NENHUMA),
                 i.getQuestionarioId(), i.getQuestionarioNome(), i.getIndicadoPor(), i.isAceitaSemCobranca(),
                 i.getPlanoComercialId(), planos.get(i.getPlanoComercialId()), i.getPlanoOutroTexto(),
-                i.getOrigemCadastro(), comRetornoEmDia.contains(i.getId()))).toList();
+                i.getOrigemCadastro(), comRetornoEmDia.contains(i.getId()), profissao.get(i.getId()))).toList();
     }
 
     static Retorno retorno(InscricaoRetorno r, Map<UUID, String> nomes) {

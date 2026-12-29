@@ -27,6 +27,7 @@ import br.com.treinos.api.inscricoes.InscricaoDtos.PaginaInscricoes;
 import br.com.treinos.api.inscricoes.InscricaoDtos.PlanoDeReferencia;
 import br.com.treinos.api.inscricoes.InscricaoDtos.PropostaRequest;
 import br.com.treinos.api.inscricoes.InscricaoDtos.ReabrirRequest;
+import br.com.treinos.api.alunos.dto.AlunoDtos.Profissoes;
 import br.com.treinos.api.inscricoes.InscricaoDtos.RelacaoRequest;
 import br.com.treinos.api.inscricoes.InscricaoDtos.Semelhantes;
 import br.com.treinos.api.inscricoes.FilaDeInscricoesService.Filtro;
@@ -40,6 +41,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -150,9 +152,12 @@ public class InscricaoController {
                                    @RequestParam(defaultValue = "false") boolean esfriando,
                                    @RequestParam(required = false) String ordem,
                                    @RequestParam(defaultValue = "0") int pagina,
-                                   @RequestParam(defaultValue = "30") int tamanho) {
+                                   @RequestParam(defaultValue = "30") int tamanho,
+                                   // Como veio: um List<String> com um valor só seria partido na vírgula.
+                                   @RequestParam MultiValueMap<String, String> parametros) {
         return fila.listar(new Filtro(situacao, meus ? eu.usuarioId() : null, responsavel, origem, busca, de, ate,
-                atividadeDe, atividadeAte, questionarioId, semRetorno, esfriando, ordem), pagina, tamanho);
+                atividadeDe, atividadeAte, questionarioId, semRetorno, esfriando, ordem, parametros.get("profissao")),
+                pagina, tamanho);
     }
 
     @PreAuthorize("hasAuthority('PERM_INSCRICAO_LER')")
@@ -168,9 +173,30 @@ public class InscricaoController {
                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate atividadeAte,
                                @RequestParam(required = false) UUID questionarioId,
                                @RequestParam(defaultValue = "false") boolean semRetorno,
-                               @RequestParam(defaultValue = "false") boolean esfriando) {
+                               @RequestParam(defaultValue = "false") boolean esfriando,
+                               @RequestParam MultiValueMap<String, String> parametros) {
         return fila.contar(new Filtro(null, meus ? eu.usuarioId() : null, responsavel, origem, busca, de, ate, atividadeDe,
-                atividadeAte, questionarioId, semRetorno, esfriando, null));
+                atividadeAte, questionarioId, semRetorno, esfriando, null, parametros.get("profissao")));
+    }
+
+    /** Opções do filtro "Profissão": os mesmos filtros da lista (menos o próprio), com a {@code situacao} dela. */
+    @PreAuthorize("hasAuthority('PERM_INSCRICAO_LER')")
+    @GetMapping("/profissoes")
+    public Profissoes profissoes(@AuthenticationPrincipal UsuarioAutenticado eu,
+                                 @RequestParam(required = false) String situacao,
+                                 @RequestParam(defaultValue = "false") boolean meus,
+                                 @RequestParam(required = false) List<String> responsavel,
+                                 @RequestParam(required = false) List<String> origem,
+                                 @RequestParam(required = false) String busca,
+                                 @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate de,
+                                 @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate,
+                                 @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate atividadeDe,
+                                 @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate atividadeAte,
+                                 @RequestParam(required = false) UUID questionarioId,
+                                 @RequestParam(defaultValue = "false") boolean semRetorno,
+                                 @RequestParam(defaultValue = "false") boolean esfriando) {
+        return fila.profissoes(new Filtro(situacao, meus ? eu.usuarioId() : null, responsavel, origem, busca, de, ate,
+                atividadeDe, atividadeAte, questionarioId, semRetorno, esfriando, null, null));
     }
 
     /** Troca o responsável de até 100 inscrições (nulo = sem responsável); tudo ou nada. */

@@ -43,6 +43,8 @@ import type {
   AlunosAtivosDoPlano,
   PlanoRequest,
   PlanoResponse,
+  Profissoes,
+  ProfissoesPreenchidas,
   RecebimentoOnline,
   RecebimentoOnlineRequest,
   Lembretes,
@@ -1271,6 +1273,7 @@ function filtroDaFila(
   if (!filtro.meus)
     filtro.responsavel?.forEach((r) => q.append("responsavel", r));
   filtro.origem?.forEach((o) => q.append("origem", o));
+  filtro.profissao?.forEach((p) => q.append("profissao", p));
   for (const chave of ["de", "ate", "atividadeDe", "atividadeAte"] as const) {
     const valor = filtro[chave];
     if (valor) q.set(chave, valor);
@@ -1288,6 +1291,20 @@ export const listarInscricoes = (filtro: FiltroDaFila) => {
   if (filtro.ordem && filtro.ordem !== "FILA") q.set("ordem", filtro.ordem);
   return requisicao<PaginaInscricoes>(`/inscricoes?${q.toString()}`);
 };
+/** Opções do filtro "Profissão" nos outros filtros da fila (o de profissão a API ignora). */
+export const profissoesDaFila = (filtro: Omit<FiltroDaFila, "pagina">) => {
+  const q = filtroDaFila(filtro);
+  q.set("situacao", filtro.situacao);
+  return requisicao<Profissoes>(`/inscricoes/profissoes?${q.toString()}`);
+};
+/** Profissões dos alunos da situação (e, com `meus`, dos meus): sugestões ao digitar e opções do filtro. */
+export const profissoesDosAlunos = (filtro: { situacao?: SituacaoFiltro; meus?: boolean } = {}) =>
+  requisicao<Profissoes>(
+    `/alunos/profissoes?situacao=${filtro.situacao ?? "ATIVO"}&meus=${filtro.meus ?? false}`,
+  );
+/** Preenche a profissão de quem já tinha respondido (só o vazio); pode repetir. */
+export const preencherProfissoes = () =>
+  requisicao<ProfissoesPreenchidas>("/alunos/profissoes/preencher", { metodo: "POST" });
 
 /** Quantas há em cada situação com os mesmos filtros da lista (sem a situação) e os retornos pendentes. */
 export const contagensInscricoes = (

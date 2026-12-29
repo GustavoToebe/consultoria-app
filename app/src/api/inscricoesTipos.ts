@@ -262,6 +262,8 @@ export interface InscricaoResumo {
   origemCadastro: OrigemCadastro;
   /** Há retorno pendente de hoje em diante (com ele a inscrição não está esfriando). */
   temRetornoEmDia: boolean;
+  /** A resposta da inscrição; na aceita, a da ficha e, na falta, a resposta (sem `ALUNO_LER`, nula). */
+  profissao?: string | null;
 }
 
 export interface PaginaInscricoes {
@@ -289,6 +291,8 @@ export interface FiltroDaFila {
   semRetorno?: boolean;
   /** Etapa aberta sem atividade (regra de `seloEsfriando`). */
   esfriando?: boolean;
+  /** Profissões (várias = qualquer uma; acento e caixa não contam) e/ou `NAO_INFORMADA`. */
+  profissao?: readonly string[];
   /** Só da lista; ausente = `FILA`. */
   ordem?: OrdemDaFila;
   pagina: number;
@@ -479,6 +483,8 @@ export interface InscricaoDetalhe {
   cobrancaOnline: CobrancaOnline | null;
   /** Por onde dá para gerar um link agora, o preferido primeiro; vazio = não dá (sem recebimento online, permissão ou já resolvida). */
   provedoresDoLink: ProvedorDoLink[];
+  /** Como na lista (`InscricaoResumo.profissao`). */
+  profissao?: string | null;
 }
 
 export interface RespostasDaInscricao {
