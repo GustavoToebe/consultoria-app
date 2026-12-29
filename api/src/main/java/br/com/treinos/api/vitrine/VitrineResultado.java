@@ -14,7 +14,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Um antes e depois na página da consultoria (V463): a imagem já desenhada, só de aluno que autorizou. Sem data nem medida; os bytes
+ * Um antes e depois na página da consultoria (V634): a imagem já desenhada, só de aluno que autorizou. Sem data nem medida; os bytes
  * nunca vão a log nem a {@code toString}. Some de vez quando o aluno tira a autorização ou uma das fotos de origem é excluída.
  */
 @Entity
@@ -41,6 +41,10 @@ public class VitrineResultado {
     @Column(name = "intervalo_dias", nullable = false, updatable = false)
     private int intervaloDias;
 
+    /** O rosto pode aparecer nesta imagem: só vale enquanto o aluno deixar. */
+    @Column(name = "com_rosto", nullable = false, updatable = false)
+    private boolean comRosto;
+
     @Column(nullable = false)
     private int ordem;
 
@@ -57,11 +61,12 @@ public class VitrineResultado {
     protected VitrineResultado() {
     }
 
-    VitrineResultado(UUID alunoId, UUID antesFotoId, UUID depoisFotoId, int intervaloDias, int ordem, byte[] jpeg) {
+    VitrineResultado(UUID alunoId, UUID antesFotoId, UUID depoisFotoId, int intervaloDias, boolean comRosto, int ordem, byte[] jpeg) {
         this.alunoId = alunoId;
         this.antesFotoId = antesFotoId;
         this.depoisFotoId = depoisFotoId;
         this.intervaloDias = intervaloDias;
+        this.comRosto = comRosto;
         this.ordem = ordem;
         this.jpeg = jpeg.clone();
         this.tamanho = jpeg.length;

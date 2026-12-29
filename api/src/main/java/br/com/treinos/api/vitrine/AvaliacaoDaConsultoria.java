@@ -15,8 +15,8 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Avaliação da consultoria por um aluno (V462), uma por aluno. Só o aluno muda nota, texto, publicação e como aparece; a equipe só
- * oculta o texto e escolhe a ordem. O texto nunca vai a log, auditoria nem {@code toString}.
+ * Avaliação da consultoria por um aluno (V632), uma por aluno. Só o aluno muda nota, texto, publicação e como aparece; a equipe só
+ * escolhe quais textos aparecem e em que ordem. O texto nunca vai a log, auditoria nem {@code toString}.
  */
 @Entity
 @Table(name = "avaliacao_da_consultoria")
@@ -48,8 +48,9 @@ public class AvaliacaoDaConsultoria {
     @Column(nullable = false)
     private Exibicao exibicao;
 
-    @Column(name = "texto_oculto", nullable = false)
-    private boolean textoOculto;
+    /** O texto só vai à página depois que a equipe o escolhe. */
+    @Column(name = "texto_escolhido", nullable = false)
+    private boolean textoEscolhido;
 
     /** O lugar que a equipe escolheu; nulo = depois das escolhidas, da mais nova para a mais antiga. */
     private Integer ordem;
@@ -70,10 +71,11 @@ public class AvaliacaoDaConsultoria {
         this.alunoId = alunoId;
     }
 
-    /** Texto novo volta a aparecer: o que a equipe ocultou foi o anterior. */
+    /** Texto novo sai da página até a equipe escolher de novo: o que ela escolheu foi o anterior. */
     void escrever(int nota, String texto, boolean publicar, Exibicao exibicao) {
         if (!java.util.Objects.equals(this.texto, texto)) {
-            this.textoOculto = false;
+            this.textoEscolhido = false;
+            this.ordem = null;
         }
         this.nota = nota;
         this.texto = texto;
@@ -82,8 +84,11 @@ public class AvaliacaoDaConsultoria {
         this.atualizadaEm = Instant.now();
     }
 
-    void ocultarTexto(boolean oculto) { this.textoOculto = oculto; }
-    void posicionar(Integer ordem) { this.ordem = ordem; }
+    /** {@code ordem} nula = fora da página. */
+    void escolher(Integer ordem) {
+        this.textoEscolhido = ordem != null;
+        this.ordem = ordem;
+    }
 
     public UUID getId() { return id; }
     public UUID getAlunoId() { return alunoId; }
@@ -91,7 +96,7 @@ public class AvaliacaoDaConsultoria {
     public String getTexto() { return texto; }
     public boolean isPublicar() { return publicar; }
     public Exibicao getExibicao() { return exibicao; }
-    public boolean isTextoOculto() { return textoOculto; }
+    public boolean isTextoEscolhido() { return textoEscolhido; }
     public Integer getOrdem() { return ordem; }
     public Instant getCriadaEm() { return criadaEm; }
     public Instant getAtualizadaEm() { return atualizadaEm; }

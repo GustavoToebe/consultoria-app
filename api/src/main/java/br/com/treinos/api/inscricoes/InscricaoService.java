@@ -16,6 +16,7 @@ import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.consultoria.RedesSociais;
 import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.inscricoes.Crm.OrigemCadastro;
+import br.com.treinos.api.inscricoes.Crm.Periodicidade;
 import br.com.treinos.api.inscricoes.Crm.TipoEvento;
 import br.com.treinos.api.inscricoes.InscricaoDtos.AceitarRequest;
 import br.com.treinos.api.inscricoes.InscricaoDtos.AceiteResponse;
@@ -432,6 +433,16 @@ public class InscricaoService {
     @Transactional(readOnly = true)
     public List<InscricaoDtos.PlanoDaPagina> planosAMostrar() {
         return planosComerciais.doFormularioPadrao();
+    }
+
+    /**
+     * O menor plano mensal à mostra, para o "a partir de" da página da consultoria; nulo sem plano mensal. Quem decide mostrar é a
+     * chave da própria página, não a do formulário de inscrição. Não divide plano de outro período.
+     */
+    @Transactional(readOnly = true)
+    public Long menorPrecoMensal() {
+        return planosComerciais.ativos(true).stream().filter(p -> p.periodicidade() == Periodicidade.MENSAL)
+                .map(InscricaoDtos.PlanoDaPagina::valorCentavos).filter(java.util.Objects::nonNull).min(Long::compare).orElse(null);
     }
 
     /**

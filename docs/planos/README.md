@@ -172,6 +172,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 | Frente | Arquivo | Onde | Situação | Atualizado |
 | --- | --- | --- | --- | --- |
+| Vitrines: página da consultoria, lista de consultorias, avaliação do aluno e antes e depois (V631 a V635) | [pagina-da-consultoria.md](pagina-da-consultoria.md) | branch `vitrines-publicas` | Em andamento: servidor pronto, faltam as telas e os textos de privacidade | 29/12 |
 | WhatsApp: histórico dos avisos | [whatsapp-historico-dos-avisos.md](whatsapp-historico-dos-avisos.md) | api e app | Em andamento: servidor e telas prontos, falta integrar | 29/12 |
 | Página pública do treinador: busca e perfil refeitos e, depois, link com nome (pedido do Gustavo, 28/12) | [pagina-do-treinador.md](pagina-do-treinador.md) | branch `pagina-do-treinador` | Em andamento | 28/12/2026 |
 | Mensagens: o WhatsApp do treinador dentro do app (conversas, conexão própria, conversas antigas), em 7 PRs, com a chave desligada | [whatsapp-conversas.md](whatsapp-conversas.md) | branch `mensagens-servidor` | PR 1 (servidor: chave, banco e conexão) escrito, testes da área verdes; falta revisão separada (migration, tenant, webhook) e a fila de lotes | 29/12/2026 |
@@ -520,6 +521,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 ## Pendências soltas
 
+- **Página da consultoria (29/12/2026), decisões e textos:** exigir tempo mínimo ou pagamento para o aluno avaliar (hoje basta ter login, e a equipe pode cadastrar aluno fictício); textos de termos e privacidade sobre avaliação e fotos na página; um texto editado pelo aluno enquanto a tela de escolha está aberta pode entrar sem ser relido (corrigir muda o corpo do `PUT /vitrine/consultoria/avaliacoes`); "Treinador" ou "Nutricionista" no cartão da equipe pede campo novo no perfil. Origem: [pagina-da-consultoria.md](pagina-da-consultoria.md). Próximo: Gustavo.
 - Posts, parte 1 (29/12, `posts-materiais-e-estilos.md`): conferir em produção se a busca dos temas rodou (`tema_do_dia`, log "Temas do dia"). Próximo: Gustavo.
 - **Próxima atualização, sobras da revisão (28/12/2026):** (a) depois de um ciclo novo, o casamento por sequência pode trocar as linhas de semana ao mover o período (o aviso de atraso e o rascunho do aparelho vão junto; respondida não se perde); pede teste próprio; (b) sem internet, abrir pelo cartão a próxima que não é a principal mostra "Conecte-se uma vez para baixar". Próximo: coordenador.
 - **Interessados: ordem de "Aceitos" (28/12/2026):** a lista segue a ordem da fila (entrada ou reabertura), não a data do aceite; o pedido não pede outra. Origem: [interessados-crm-v3.md](interessados-crm-v3.md). Próximo: coordenador, se o Saraiva pedir.

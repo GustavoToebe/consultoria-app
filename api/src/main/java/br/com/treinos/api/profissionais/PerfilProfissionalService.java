@@ -370,7 +370,6 @@ public class PerfilProfissionalService {
                 consentimento(m.nome()), atendimentos(p.getUsuarioId()), oferta(p), capa != null, capa);
     }
 
-    /** Os links de reserva ativos, só de quem ainda pode mexer na agenda (senão o link responde 404). */
     /** A equipe na página pública da consultoria da sessão: a mesma regra da busca, perfil publicado de membro ativo, por nome. */
     @Transactional(readOnly = true)
     public List<MembroDaPagina> equipeDaPagina() {
@@ -386,6 +385,7 @@ public class PerfilProfissionalService {
                 }).toList();
     }
 
+    /** Os links de reserva ativos, só de quem ainda pode mexer na agenda (senão o link responde 404). */
     private List<AtendimentoDoPerfil> atendimentos(UUID usuarioId) {
         if (usuarios.findById(usuarioId).filter(u -> u.isAtivo() && permissoes.codigos(u).contains("AGENDA_ALTERAR")).isEmpty()) {
             return List.of();

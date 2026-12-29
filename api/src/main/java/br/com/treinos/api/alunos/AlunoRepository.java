@@ -85,6 +85,9 @@ public interface AlunoRepository extends JpaRepository<Aluno, UUID>, JpaSpecific
 
     long countByAtivoTrue();
 
+    /** Os "alunos" da página da consultoria. */
+    long countByAtivoTrueAndAnonimizadoEmIsNull();
+
     /** A profissão de cada aluno (nula = não informada), para as opções do filtro; {@code ativo} e responsável nulos = todos. */
     @Query("select a.profissao from Aluno a where (:ativo is null or a.ativo = :ativo) "
             + "and (:responsavelId is null or a.responsavelId = :responsavelId)")

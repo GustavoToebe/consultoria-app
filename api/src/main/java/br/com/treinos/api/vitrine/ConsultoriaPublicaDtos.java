@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Contratos da página pública da consultoria, da lista de consultorias e da avaliação do aluno (V461 a V463). O corpo não usa Bean
+ * Contratos da página pública da consultoria, da lista de consultorias e da avaliação do aluno (V631 a V635). O corpo não usa Bean
  * Validation (daria 400): a recusa é 422 com {@code fieldErrors}, sem repetir o valor. Nada público leva id de consultoria nem de aluno.
  */
 public final class ConsultoriaPublicaDtos {
@@ -56,32 +56,39 @@ public final class ConsultoriaPublicaDtos {
                                      String cidade, String uf, Integer atendeDesde, Boolean mostrarAlunos, Boolean mostrarPreco,
                                      List<String> secoes, Long versao) { }
 
-    public record ConsultoriaResponse(String apresentacao, String especialidades, boolean atendeOnline, boolean atendePresencial,
-                                      String cidade, String uf, Integer atendeDesde, boolean mostrarAlunos, boolean mostrarPreco,
-                                      List<String> secoes, boolean temCapa, Instant capaAtualizadaEm, Long versao) { }
+    /** {@code codigo} e {@code versao} são nulos enquanto a página nunca foi gravada. {@code secoes}: as à mostra, na ordem. */
+    public record ConsultoriaResponse(boolean publicada, String codigo, String apresentacao, String especialidades, boolean atendeOnline,
+                                      boolean atendePresencial, String cidade, String uf, Integer atendeDesde, boolean mostrarAlunos,
+                                      boolean mostrarPreco, List<String> secoes, boolean temCapa, Instant capaAtualizadaEm,
+                                      Long versao) { }
 
-    /** Como a equipe vê: o nome é o que o aluno escolheu mostrar. {@code publicada} falso = só a equipe vê. */
-    public record AvaliacaoDaEquipe(UUID id, int nota, String texto, String nome, boolean publicada, boolean textoOculto,
-                                    Instant atualizadaEm) { }
+    public record PublicacaoDaConsultoriaRequest(Boolean publicada) { }
 
-    public record TextoOcultoRequest(Boolean oculto) { }
+    /** Um texto que o aluno publicou; o nome é o que ele escolheu mostrar. {@code escolhida} = está na página. */
+    public record AvaliacaoDaEquipe(UUID id, int nota, String texto, String nome, boolean escolhida, Instant atualizadaEm) { }
 
+    /** {@code notas} nulo sem nenhuma publicada; conta também as sem texto. */
+    public record AvaliacoesDaEquipeResponse(ResumoDasNotas notas, List<AvaliacaoDaEquipe> avaliacoes) { }
+
+    /** Os ids na ordem em que aparecem. Nas avaliações, o que ficar de fora sai da página. */
     public record OrdemDaPaginaRequest(List<UUID> ids) { }
 
     /** Duas fotos do aluno, em qualquer ordem (a mais antiga é o "antes"). {@code semRosto}: a equipe conferiu que o rosto não aparece. */
     public record ResultadoRequest(List<UUID> fotoIds, List<Ajuste> ajustes, Boolean semRosto) { }
 
-    public record ResultadoDaEquipe(UUID id, int intervaloDias, String nome) { }
+    public record ResultadoDaEquipe(UUID id, UUID alunoId, String nome, int intervaloDias, boolean comRosto) { }
 
-    /** O "sim" do aluno para as fotos dele na página, e se o rosto pode aparecer. */
-    public record AutorizacaoDasFotos(boolean autorizadas, boolean comRosto) { }
+    /** Quem deu o "sim" para as fotos: é de quem a equipe pode montar um resultado. */
+    public record AlunoAutorizado(UUID alunoId, String nome, boolean comRosto) { }
 
     // ---- Aluno ----
 
-    /** {@code podeAvaliarEm}: quando a avaliação abre para quem acabou de chegar; nulo = já pode. */
-    public record MinhaAvaliacaoResponse(boolean paginaLigada, LocalDate podeAvaliarEm, String nomeCurto, String iniciais,
-                                         MinhaAvaliacao avaliacao, boolean fotosNaPagina, boolean rostoNaPagina,
-                                         List<ResultadoPublico> resultados) { }
+    /**
+     * {@code nomeCurto} ("Ana M.") e {@code iniciais} ("A. M.") são a prévia de como o aluno aparece. {@code avaliacao} nula = ainda
+     * não avaliou.
+     */
+    public record MinhaAvaliacaoResponse(boolean paginaPublicada, String nomeCurto, String iniciais, MinhaAvaliacao avaliacao,
+                                         boolean fotosNaPagina, boolean rostoNaPagina, List<ResultadoPublico> resultados) { }
 
     public record MinhaAvaliacao(int nota, String texto, boolean publicar, String exibicao) { }
 
@@ -94,6 +101,12 @@ public final class ConsultoriaPublicaDtos {
 
     public record AutorizacaoRequest(Boolean autorizadas, Boolean comRosto) { }
 
-    /** Exportação do titular. */
+    // ---- Exportação do titular ----
+
     public record AvaliacaoExportada(int nota, String texto, boolean publicada, String exibicao, Instant criadaEm, Instant atualizadaEm) { }
+
+    public record FotosNaPaginaExportadas(Instant autorizadasEm, boolean comRosto, List<VitrineResultadoRepository.Exportado> resultados) { }
+
+    /** O que há dele para a página da consultoria; cada parte nula se não houver. */
+    public record VitrineExportada(AvaliacaoExportada avaliacao, FotosNaPaginaExportadas fotosNaPagina) { }
 }

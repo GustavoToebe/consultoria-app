@@ -7,6 +7,7 @@ import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.execucao.AlunoAppService;
 import br.com.treinos.api.security.UsuarioAutenticado;
+import br.com.treinos.api.vitrine.VitrineResultadoRepository;
 import br.com.treinos.api.web.FaixaDeData;
 import br.com.treinos.api.web.NaoEncontradoException;
 import br.com.treinos.api.web.ValidacaoException;
@@ -50,11 +51,14 @@ public class FotoHistoricaService {
     private final FotosProperties propriedades;
     private final AlunoRepository alunos;
     private final Auditoria auditoria;
+    private final VitrineResultadoRepository resultados;
     private final TransactionTemplate transacao;
 
     public FotoHistoricaService(FotoHistoricaRepository historicas, FotoRemocaoRepositorio remocoes,
                                 ObjectProvider<ArmazenamentoDeFotos> armazenamento, FotosProperties propriedades,
-                                AlunoRepository alunos, Auditoria auditoria, PlatformTransactionManager gerenteDeTransacao) {
+                                AlunoRepository alunos, Auditoria auditoria, VitrineResultadoRepository resultados,
+                                PlatformTransactionManager gerenteDeTransacao) {
+        this.resultados = resultados;
         this.historicas = historicas;
         this.remocoes = remocoes;
         this.armazenamento = armazenamento;
@@ -139,11 +143,13 @@ public class FotoHistoricaService {
     /** Apaga a linha e manda o objeto para a fila de remoção do bucket. Aluno ou foto de outra consultoria (ou de outro aluno): 404. */
     @Transactional
     public void remover(UUID alunoId, UUID fotoId) {
+        alunos.buscarParaAlterar(alunoId); // em fila com quem está gravando um resultado da página com esta foto
         FotoHistorica foto = historicas.findById(fotoId).filter(f -> f.getAlunoId().equals(alunoId))
                 .orElseThrow(() -> new NaoEncontradoException("Foto não encontrada."));
         historicas.delete(foto);
         historicas.flush();
         remocoes.enfileirar(List.of(ObjetoDeFoto.de(foto)));
+        resultados.apagarDaFoto(fotoId);
         auditoria.registrarEvento("FOTO_HISTORICA_REMOVIDA", "ALUNO", alunoId, RESUMO_REMOVIDA);
     }
 

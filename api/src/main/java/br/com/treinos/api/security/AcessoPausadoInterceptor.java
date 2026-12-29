@@ -44,6 +44,8 @@ public class AcessoPausadoInterceptor implements HandlerInterceptor {
     private static final Pattern OVERTRAINING_PAY = Pattern.compile("^/aluno/financeiro/cobrancas/" + UUID_REGEX + "/overtraining-pay/(pix|fatura)$");
     private static final Pattern SITUACAO_COBRANCA = Pattern.compile("^/aluno/financeiro/cobrancas/" + UUID_REGEX + "/situacao$");
 
+    private static final Pattern RESULTADO_DO_ALUNO = Pattern.compile("^/aluno/avaliacao/resultados/" + UUID_REGEX + "$");
+
     private final AlunoRepository alunos;
     private final TravaPorContrato trava;
 
@@ -133,14 +135,17 @@ public class AcessoPausadoInterceptor implements HandlerInterceptor {
                     || "/eu/contratacao".equals(caminho)
                     || "/aluno/contratacao".equals(caminho)
                     || "/aluno/meus-dados".equals(caminho)
+                    || "/aluno/avaliacao".equals(caminho)
+                    || RESULTADO_DO_ALUNO.matcher(caminho).matches()
                     || SITUACAO_COBRANCA.matcher(caminho).matches();
         }
         if ("PUT".equals(metodo)) {
-            // Sair do ranking (LGPD); o controller barra quem pede para entrar.
-            return "/eu/senha".equals(caminho) || "/aluno/gamificacao/ranking/participacao".equals(caminho);
+            // Sair do ranking e retirar as fotos da página da consultoria (LGPD); o controller barra quem pede para entrar.
+            return "/eu/senha".equals(caminho) || "/aluno/gamificacao/ranking/participacao".equals(caminho)
+                    || "/aluno/avaliacao/fotos".equals(caminho);
         }
         if ("DELETE".equals(metodo)) {
-            return "/aluno/push-token".equals(caminho);
+            return "/aluno/push-token".equals(caminho) || "/aluno/avaliacao".equals(caminho);
         }
         if ("POST".equals(metodo)) {
             return "/termos/aceite".equals(caminho)

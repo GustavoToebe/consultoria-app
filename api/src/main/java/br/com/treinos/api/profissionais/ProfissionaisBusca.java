@@ -11,7 +11,6 @@ import java.sql.Date;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -31,16 +30,6 @@ class ProfissionaisBusca {
     /** Filtros já prontos para o banco; nulo = não filtra. */
     record Filtro(Boolean online, Boolean presencial, String uf, String cidade, String especialidade, boolean comPreco, Long precoAte,
                   String texto) {
-    }
-
-    /**
-     * As palavras do campo único ("Cidade, objetivo ou nome"): sem acento, separadas por espaço, vírgula ou barra, até seis. Com
-     * alguma de três letras ou mais, as menores ("de", "em", a UF) não contam.
-     */
-    static List<String> palavras(String texto) {
-        List<String> todas = Arrays.stream(Buscas.semAcento(texto).split("[ ,/]+")).filter(t -> !t.isEmpty()).toList();
-        List<String> longas = todas.stream().filter(t -> t.length() > 2).toList();
-        return (longas.isEmpty() ? todas : longas).stream().limit(6).toList();
     }
 
     record Alvo(UUID consultoriaId, UUID perfilId) {
@@ -92,7 +81,7 @@ class ProfissionaisBusca {
             valores.add(f.precoAte());
         }
         // Cada palavra precisa aparecer na cidade, na especialidade ou no nome: "corrida toledo" acha quem tem as duas coisas.
-        for (String palavra : palavras(f.texto())) {
+        for (String palavra : Buscas.palavras(f.texto())) {
             onde.append(" and (p.cidade_busca like ? escape '\\' or p.especialidades_busca like ? escape '\\'"
                     + " or lower(translate(p.nome_publico, ?, ?)) like ? escape '\\')");
             String padrao = Buscas.padraoSemAcento(palavra);
