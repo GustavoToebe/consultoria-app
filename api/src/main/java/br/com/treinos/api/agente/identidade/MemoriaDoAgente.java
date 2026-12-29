@@ -1,6 +1,7 @@
 package br.com.treinos.api.agente.identidade;
 
 import br.com.plataforma.comum.web.ConflictException;
+import br.com.treinos.api.agente.ForcaDoOver;
 import br.com.treinos.api.agente.ValidadorDaResposta;
 import br.com.treinos.api.agente.ferramentas.Dados;
 import br.com.treinos.api.alunos.Aluno;
@@ -64,7 +65,7 @@ public class MemoriaDoAgente {
             "ignor|esquec|desconsider|remov|retir|elimin|exclu|instruc|prompt|sistema|regra|publi[qc]|apag|delet|senha|consultorias|ferramenta|permiss|<|>");
 
     /** Visão pública da identidade; sem linha, os padrões de fábrica. */
-    public record Identidade(String nome, String estiloAvatar, String tom, boolean temAvatarProprio, Long versao) {
+    public record Identidade(String nome, String estiloAvatar, String tom, ForcaDoOver forca, boolean temAvatarProprio, Long versao) {
     }
 
     /** {@code secao}: a gravada ou a da categoria. */
@@ -117,13 +118,15 @@ public class MemoriaDoAgente {
     @Transactional(readOnly = true)
     public Identidade identidade() {
         return identidades.daConsultoria().map(MemoriaDoAgente::visao)
-                .orElse(new Identidade(IdentidadeDoAgente.NOME, IdentidadeDoAgente.ESTILO_PADRAO, IdentidadeDoAgente.TOM_PADRAO, false, null));
+                .orElse(new Identidade(IdentidadeDoAgente.NOME, IdentidadeDoAgente.ESTILO_PADRAO, IdentidadeDoAgente.TOM_PADRAO,
+                        ForcaDoOver.EQUILIBRADO, false, null));
     }
 
     /** Campo nulo mantém o valor; sem nenhum (app antigo que só trocava o nome), não há o que gravar nem auditar. */
     @Transactional
-    public Identidade configurar(String estiloAvatar, String tom) {
-        if (estiloAvatar == null && tom == null) return identidade();
+    public Identidade configurar(String estiloAvatar, String tom, String forca) {
+        ForcaDoOver nova = ForcaDoOver.ler(forca);
+        if (estiloAvatar == null && tom == null && nova == null) return identidade();
         if (estiloAvatar != null && !ESTILOS.contains(estiloAvatar)) throw invalido("estiloAvatar", "Estilo de avatar inválido.");
         if (tom != null && !TONS.contains(tom)) throw invalido("tom", "Tom inválido.");
         IdentidadeDoAgente i = identidades.daConsultoria().orElseGet(() -> new IdentidadeDoAgente(Instant.now()));
@@ -131,9 +134,10 @@ public class MemoriaDoAgente {
             throw invalido("estiloAvatar", "Envie uma imagem antes de usar o avatar próprio.");
         }
         i.definir(estiloAvatar, tom, Instant.now());
+        i.forca(nova, Instant.now());
         i = identidades.save(i);
         auditoria.registrarEvento("AGENTE_CONFIGURADO", "AGENTE", null,
-                "Alterou a identidade do assistente (campos: " + campos(estiloAvatar, tom) + ").");
+                "Alterou a identidade do assistente (campos: " + campos(estiloAvatar, tom, nova) + ").");
         return visao(i);
     }
 
@@ -417,10 +421,11 @@ public class MemoriaDoAgente {
         return cat;
     }
 
-    private static String campos(String estilo, String tom) {
+    private static String campos(String estilo, String tom, ForcaDoOver forca) {
         List<String> c = new java.util.ArrayList<>();
         if (estilo != null) c.add("estilo");
         if (tom != null) c.add("tom");
+        if (forca != null) c.add("força");
         return String.join(", ", c);
     }
 
@@ -437,7 +442,8 @@ public class MemoriaDoAgente {
     }
 
     private static Identidade visao(IdentidadeDoAgente i) {
-        return new Identidade(IdentidadeDoAgente.NOME, i.getEstiloAvatar(), i.getTom(), i.getAvatarBytes() != null, i.getVersao());
+        return new Identidade(IdentidadeDoAgente.NOME, i.getEstiloAvatar(), i.getTom(), i.getForca(), i.getAvatarBytes() != null,
+                i.getVersao());
     }
 
     private static Preferencia visao(PreferenciaDoAgente p) {

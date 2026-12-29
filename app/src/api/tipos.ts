@@ -2873,11 +2873,15 @@ export interface ContagemDoSino {
 
 export type EstiloDoAgente = 'ORBE' | 'PRISMA' | 'PULSO' | 'ESCUDO' | 'LOGO_CONSULTORIA' | 'AVATAR_PROPRIO';
 export type TomDoAgente = 'DIRETO' | 'DETALHISTA' | 'PARCEIRO';
+/** Quanto o Over se esforça, e quanto gasta. O servidor escolhe o modelo: o app só manda a força. */
+export type ForcaDoOver = 'RAPIDO' | 'EQUILIBRADO' | 'FORTE';
 /** A identidade que a consultoria deu ao assistente (`GET /agente/configuracao`). */
 export interface IdentidadeDoAgente {
   nome: string;
   estiloAvatar: EstiloDoAgente;
   tom: TomDoAgente;
+  /** O padrão da consultoria; a conversa e o post podem trocar. */
+  forca: ForcaDoOver;
   temAvatarProprio: boolean;
   /** Nula enquanto ninguém mudou o padrão. */
   versao: number | null;
@@ -3077,6 +3081,8 @@ export interface ConversaDoAgente {
   id: string;
   /** O aluno fixado na criação; nulo = conversa geral. */
   alunoContextoId: string | null;
+  /** A força trocada nesta conversa; nula = a da consultoria. */
+  forca: ForcaDoOver | null;
   /** `oculta`: o acesso de agora não permite mais ler; vem sem `texto`. */
   mensagens: { id: string; papel: 'USUARIO' | 'ASSISTENTE'; texto: string | null; citacoes: CitacaoDoAgente[]; oculta?: boolean; criadoEm: string; proposta: PropostaDoPlano | null }[];
 }

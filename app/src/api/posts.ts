@@ -1,5 +1,6 @@
 import type { FormatoDaArte, FonteDaArte } from '../dominio/arte';
 import { requisicao } from './cliente';
+import type { ForcaDoOver } from './tipos';
 
 /**
  * Editor de posts da consultoria (`POST_ALTERAR`; E7 de `docs/planos/videos-plano-unico-23-12.md`). Rascunhos no servidor; nada
@@ -73,6 +74,8 @@ export interface GeracaoDoPost {
   creditos: number | null;
   codigo: string | null;
   mensagem: string | null;
+  /** A força pedida neste post: refazer uma página a repete. */
+  forca?: ForcaDoOver;
 }
 
 /** Trecho para a pessoa conferir. `pagina` nula: legenda ou hashtags. `bloqueia`: número sem fonte, que trava o download até ser editado ou tirado. */
@@ -92,14 +95,14 @@ export interface Post extends DadosDoPost {
 /** `capa`: o documento só com a primeira página. */
 export interface ResumoDoPost { id: string; titulo: string; paginas: number; capa: DocumentoDoPost; atualizadoEm: string; versao: number }
 
-export interface PedidoDePost { chave: string; versao: number; ideia: string; objetivo: string | null; publico: string | null; paginas: number }
+export interface PedidoDePost { chave: string; versao: number; ideia: string; objetivo: string | null; publico: string | null; paginas: number; forca?: ForcaDoOver }
 
 export type CategoriaDeTema = 'TREINO' | 'ALIMENTACAO' | 'ROTINA' | 'MERCADO';
 /** Assunto de hoje com a fonte, igual para todas as consultorias. `dataDaFonte` (`AAAA-MM-DD`) é nula quando a busca não diz. */
 export interface TemaDeHoje { titulo: string; resumo: string; categoria: CategoriaDeTema; link: string; dataDaFonte: string | null }
 
 /** Faixa de créditos de um pedido e quanto a consultoria ainda tem. */
-export interface ConsumoDaEscrita { minimo: number; maximo: number; disponivel: number }
+export interface ConsumoDaEscrita { minimo: number; maximo: number; disponivel: number; forca: ForcaDoOver }
 
 const seg = (valor: string) => encodeURIComponent(valor);
 
@@ -123,7 +126,8 @@ export const baixarImagemDoPost = (id: string, imagemId: string) =>
 export const exportarPost = (id: string, formato: FormatoDaArte | null) =>
   requisicao<Blob>(`/posts/${seg(id)}/exportar${formato ? `?formato=${formato}` : ''}`, { metodo: 'POST', binario: true, limiteMs: 120_000 });
 /** Refazer uma página é `paginas` 1. 503 `AGENTE_INDISPONIVEL` com o assistente desligado. */
-export const consumoDaEscrita = (paginas: number) => requisicao<ConsumoDaEscrita>(`/posts/geracao/consumo?paginas=${paginas}`);
+export const consumoDaEscrita = (paginas: number, forca?: ForcaDoOver) =>
+  requisicao<ConsumoDaEscrita>(`/posts/geracao/consumo?paginas=${paginas}${forca ? `&forca=${forca}` : ''}`);
 /**
  * Pede o post inteiro e volta na hora, com o post em `GERANDO`: o texto chega página a página por `buscarPost`. Repetir com a mesma
  * `chave` não cobra de novo; falha não cobra. 422 `POST_PEDIDO_INVALIDO` por campo; 409 `POST_GERACAO_EM_ANDAMENTO`,
@@ -131,7 +135,7 @@ export const consumoDaEscrita = (paginas: number) => requisicao<ConsumoDaEscrita
  */
 export const gerarPost = (id: string, corpo: PedidoDePost) => requisicao<Post>(`/posts/${seg(id)}/gerar`, { metodo: 'POST', corpo, semRepetir: true });
 /** Outro texto para uma página, no mesmo tipo. `indice` a partir de 0; o resto como em `gerarPost`. */
-export const refazerPagina = (id: string, indice: number, corpo: { chave: string; versao: number }) =>
+export const refazerPagina = (id: string, indice: number, corpo: { chave: string; versao: number; forca?: ForcaDoOver }) =>
   requisicao<Post>(`/posts/${seg(id)}/paginas/${indice}/refazer`, { metodo: 'POST', corpo, semRepetir: true });
 /** "Conferi": libera o download do texto da IA. Não muda a versão. */
 export const conferirPost = (id: string, versao: number) => requisicao<Post>(`/posts/${seg(id)}/revisao`, { metodo: 'POST', corpo: { versao } });

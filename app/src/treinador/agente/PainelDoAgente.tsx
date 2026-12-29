@@ -4,7 +4,7 @@ import { BackHandler, Platform, Pressable, StyleSheet, useWindowDimensions, View
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 
 import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
-import { creditosParaTela, NOME_DO_AGENTE, TEXTO_MAXIMO_DO_PEDIDO, type MensagemNaTela } from '../../dominio/agente';
+import { creditosParaTela, FORCAS_DO_OVER, NOME_DO_AGENTE, rotuloDaForca, TEXTO_MAXIMO_DO_PEDIDO, type MensagemNaTela } from '../../dominio/agente';
 import { saudeDoAlunoNoAgente } from '../../api/rotas';
 import type { CitacaoDoAgente } from '../../api/tipos';
 import { useSessao } from '../../sessao/SessaoProvider';
@@ -40,7 +40,7 @@ import { useFaixaDaConversa } from './FaixaDaConversa';
 import { Fala, Pedido } from './Falas';
 import { FolhaDeConversas } from './FolhaDeConversas';
 import { GuiaDoOver } from './GuiaDoOver';
-import { ICONES_DOS_BOTOES } from './icones';
+import { ICONES_DA_FORCA, ICONES_DOS_BOTOES } from './icones';
 import { SimboloDoOver } from './SimboloDoOver';
 import { TextoDaResposta } from './TextoDaResposta';
 
@@ -371,6 +371,7 @@ function CampoDoPedido() {
   const Seta = ICONES_DOS_BOTOES.enviar;
   return (
     <View style={estilos.envio}>
+      <ForcaDaConversa />
       <CampoQueCresce nativeID={ID_DO_CAMPO} rotulo="Pedido ao assistente" rotuloOculto className={web ? 'outline-none!' : undefined} valor={rascunho} aoMudar={agente.escrever} linhas={1} maximoDeLinhas={5}
         autoComplete="off" placeholder="Escreva seu pedido…" onKeyPress={aoTeclar}
         acao={(
@@ -388,7 +389,27 @@ function CampoDoPedido() {
   );
 }
 
+/** A força só desta conversa, junto do campo: vale do próximo pedido em diante. */
+function ForcaDaConversa() {
+  const { forca, escolherForca, enviando } = useAgente()!;
+  const [menu, setMenu] = useState(false);
+  if (!forca) return null;
+  const rotulo = rotuloDaForca(forca);
+  return (
+    <View style={estilos.forca}>
+      <Botao rotulo={rotulo} rotuloAcessivel={`Força desta conversa: ${rotulo}. Trocar`} tipo="secundario" tamanho="pequeno" cheio={false} Icone={ICONES_DA_FORCA[forca]}
+        desabilitado={enviando !== null} aoTocar={() => setMenu(true)} />
+      {menu ? (
+        <FolhaDeAcoes titulo="Força desta conversa" aoFechar={() => setMenu(false)} acoes={FORCAS_DO_OVER.map((f) => ({
+          rotulo: f.valor === forca ? `${f.rotulo} (em uso)` : f.rotulo, detalhe: f.descricao, Icone: ICONES_DA_FORCA[f.valor], aoTocar: () => escolherForca(f.valor),
+        }))} />
+      ) : null}
+    </View>
+  );
+}
+
 const estilos = StyleSheet.create({
+  forca: { alignItems: 'flex-start' },
   janela: { position: 'absolute', borderRadius: RAIO, overflow: 'hidden' },
   coluna: { width: LARGURA_DA_COLUNA, flexShrink: 0 },
   topo: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), paddingLeft: espaco(2), paddingRight: espaco(0.5), borderBottomWidth: 1, minHeight: ALVO_TOQUE + espaco(1) },

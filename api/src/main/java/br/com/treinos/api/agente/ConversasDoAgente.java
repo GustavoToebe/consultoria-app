@@ -83,6 +83,12 @@ public class ConversasDoAgente {
         return conversas.save(new AgenteConversa(usuarioId, alunoContextoId, Instant.now()));
     }
 
+    /** Chamada com o turno na mão. */
+    @Transactional
+    public void escolherForca(UUID conversaId, ForcaDoOver forca) {
+        conversas.findById(conversaId).orElseThrow(() -> new NaoEncontradoException("Conversa não encontrada.")).escolher(forca);
+    }
+
     @Transactional(readOnly = true)
     public AgenteConversa exigir(UUID conversaId, UUID usuarioId) {
         return conversas.findById(conversaId).filter(c -> c.getUsuarioId().equals(usuarioId))

@@ -3,6 +3,8 @@ package br.com.treinos.api.posts;
 import br.com.treinos.api.arte.VagaDeDesenho;
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.agente.AgenteProvedorIndisponivelException;
+import br.com.treinos.api.agente.ModeloDoOver;
+import br.com.treinos.api.agente.MotoresDoOver;
 import br.com.treinos.api.agente.ProvedorDoAgente;
 import br.com.treinos.api.agente.ProvedorDoAgenteDeTeste;
 import br.com.treinos.api.equipe.CatalogoPermissoes;
@@ -29,6 +31,8 @@ import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Function;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -469,6 +473,59 @@ class PostsIntegrationTest extends AbstractIntegrationTest {
             assertThat(falhou.get("legenda").asString()).isEqualTo("Legenda do post");
         }
         assertThat(usados()).isZero();
+    }
+
+    @Test
+    void aForcaEscolheOModeloOPrevistoEOPrecoDoPost() throws Exception {
+        for (var caso : Map.of("RAPIDO", List.of(2, 5), "EQUILIBRADO", List.of(32, 99), "FORTE", List.of(64, 268)).entrySet()) {
+            JsonNode previsto = api.get("/posts/geracao/consumo?paginas=10&forca=" + caso.getKey(), admin, 200);
+            assertThat(List.of(previsto.get("minimo").asInt(), previsto.get("maximo").asInt())).isEqualTo(caso.getValue());
+            assertThat(previsto.get("forca").asString()).isEqualTo(caso.getKey());
+        }
+        api.get("/posts/geracao/consumo?forca=claude-opus-5-6", admin, 422);
+        // o padrão é o da consultoria, e só o dela
+        api.put("/agente/configuracao", admin, Map.of("forca", "FORTE"), 200);
+        assertThat(api.get("/posts/geracao/consumo", admin, 200).get("forca").asString()).isEqualTo("FORTE");
+        assertThat(api.get("/posts/geracao/consumo", api.novoTreinador(), 200).get("forca").asString()).isEqualTo("EQUILIBRADO");
+
+        // sem saldo para o Forte: recusa antes de chamar, sem trocar de força
+        String id = criar(admin).get("id").asString();
+        Map<String, Object> forte = new HashMap<>(pedido(UUID.randomUUID(), "Bastidores", ler(id).get("versao").asLong()));
+        assertThat(codigo("/posts/" + id + "/gerar", forte)).isEqualTo("CREDITOS_IA_INSUFICIENTES_PARA_A_FORCA");
+        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS).isEmpty();
+        assertThat(usados()).isZero();
+
+        List<MotoresDoOver.Motor> motores = new CopyOnWriteArrayList<>();
+        Function<ProvedorDoAgente.Pedido, ProvedorDoAgente.Resposta> escreve = p -> {
+            motores.add(p.motor());
+            return ProvedorDoAgenteDeTeste.texto(TEXTO_DA_IA);
+        };
+        // só neste post
+        forte.put("forca", "RAPIDO");
+        ProvedorDoAgenteDeTeste.ROTEIRO.addLast(escreve);
+        api.post("/posts/" + id + "/gerar", admin, forte, 200);
+        assertThat(esperar(id).at("/geracao/forca").asString()).isEqualTo("RAPIDO");
+        assertThat(usados()).isEqualTo(1);
+
+        jdbc.update("update agente_saldo set saldo_avulso = 500 where consultoria_id = "
+                + "(select consultoria_id from usuario where id = ?::uuid)", admin.path("usuario").path("id").asString());
+        forte.put("chave", UUID.randomUUID().toString());
+        forte.put("versao", ler(id).get("versao").asLong());
+        forte.put("forca", "FORTE");
+        ProvedorDoAgenteDeTeste.ROTEIRO.addLast(escreve);
+        api.post("/posts/" + id + "/gerar", admin, forte, 200);
+        assertThat(esperar(id).at("/geracao/creditos").asLong()).isEqualTo(8);
+
+        // refazer sem dizer a força segue a do post, mesmo com outro padrão
+        api.put("/agente/configuracao", admin, Map.of("forca", "EQUILIBRADO"), 200);
+        ProvedorDoAgenteDeTeste.ROTEIRO.addLast(p -> {
+            motores.add(p.motor());
+            return ProvedorDoAgenteDeTeste.texto("{\"tipo\":\"CAPA\",\"titulo\":\"Outra capa\"}");
+        });
+        api.post("/posts/" + id + "/paginas/0/refazer", admin, Map.of("chave", UUID.randomUUID(), "versao", ler(id).get("versao").asLong()), 200);
+        esperar(id);
+        var opus = new MotoresDoOver.Motor(ModeloDoOver.OPUS, "medium");
+        assertThat(motores).containsExactly(new MotoresDoOver.Motor(ModeloDoOver.HAIKU, "high"), opus, opus);
     }
 
     private static Map<String, Object> pedido(UUID chave, String ideia) {

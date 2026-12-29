@@ -3753,7 +3753,7 @@ export const conversasDoAgente = () =>
 export const conversaDoAgente = (id: string) =>
   requisicao<import("./tipos").ConversaDoAgente>(`/agente/conversas/${seg(id)}`);
 /** A resposta chega inteira (sem fluxo): o servidor trabalha até 90 s, então o prazo aqui é maior que o dele. */
-export const enviarAoAgente = (conversaId: string, corpo: { texto: string }, sinal?: AbortSignal) =>
+export const enviarAoAgente = (conversaId: string, corpo: { texto: string; forca?: import("./tipos").ForcaDoOver }, sinal?: AbortSignal) =>
   requisicao<import("./tipos").RespostaDoAgente>(`/agente/conversas/${seg(conversaId)}/mensagens`, {
     metodo: "POST",
     corpo,
@@ -3782,7 +3782,7 @@ export const recusarPropostaDoAgente = (id: string) =>
 export const identidadeDoAgente = () =>
   requisicao<import("./tipos").IdentidadeDoAgente>("/agente/configuracao");
 /** MARCA_ALTERAR. O nome é "Over" para todos, e a API ignora o que vier. */
-export const salvarIdentidadeDoAgente = (corpo: Pick<import("./tipos").IdentidadeDoAgente, "tom">) =>
+export const salvarIdentidadeDoAgente = (corpo: Partial<Pick<import("./tipos").IdentidadeDoAgente, "tom" | "forca">>) =>
   requisicao<import("./tipos").IdentidadeDoAgente>("/agente/configuracao", { metodo: "PUT", corpo });
 
 /** Um combinado do "Como eu trabalho" de cada vez (Começo rápido e "Guardar isso?"). MARCA_ALTERAR e AGENTE_USAR; o texto que já existe volta como está. */

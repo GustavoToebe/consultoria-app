@@ -89,6 +89,12 @@ public class AgenteService {
     static final String TEXTO_SEM_SALDO = "Parei aqui: os créditos de IA da consultoria acabaram.";
     static final String TEXTO_ACESSO_MUDOU = "Seu acesso mudou enquanto eu respondia, então não vou entregar a resposta.";
     static final String TEXTO_TETO_DA_MENSAGEM = "Parei aqui: esta mensagem chegou ao limite de créditos. Peça em partes menores.";
+    static final String TEXTO_FORCA_MENOR = " Uma força menor gasta menos.";
+    /** Uma chamada no modelo da conversa, com folga (tudo ainda fora do cache): abaixo disso o Forte não começa. */
+    private static final UsoDoProvedor UMA_CHAMADA = new UsoDoProvedor(0, 1_000, 0, 15_000);
+    /** Teto de saída por rodada fora do Haiku: o raciocínio conta na saída e não se desliga. */
+    private static final int TETO_DO_SONNET = 8_192;
+    private static final int TETO_DO_OPUS = 16_000;
     static final String TEXTO_SEM_RESPOSTA = "Não consegui chegar a uma resposta. Pode reformular o pedido?";
     static final String TEXTO_SEM_PROPOSTA = "Não consegui preparar a proposta e nada foi alterado. Peça de novo.";
 
@@ -110,12 +116,14 @@ public class AgenteService {
     private final ClassificadorDeAssunto classificador;
     private final SuspensaoDoAgente suspensao;
     private final FontesDoAgente fontes;
+    private final MotoresDoOver motores;
 
     public AgenteService(AgenteProperties propriedades, ProvedorDoAgente provedor, CreditosDoAgente creditos, CatalogoDeFerramentas catalogo,
                          ConversasDoAgente conversas, MemoriaDoAgente memoria, RascunhosDoAgente rascunhos,
                          PropostasDoAgente propostas, AcessoDaConversa acesso, LimiteTentativas limite, AlunoService alunos, AlunosDoEscopo escopo, JsonMapper json,
                          ClassificadorDeAssunto classificador, SuspensaoDoAgente suspensao, AlunoRepository cadastro, SaudeNaIa saudeNaIa,
-                         FontesDoAgente fontes) {
+                         FontesDoAgente fontes, MotoresDoOver motores) {
+        this.motores = motores;
         this.fontes = fontes;
         this.cadastro = cadastro;
         this.saudeNaIa = saudeNaIa;
@@ -181,7 +189,7 @@ public class AgenteService {
         List<AgenteMensagem> ms = conversas.mensagens(conversaId, eu.usuarioId());
         boolean visivel = acesso.visiveis(List.of(conversaId)).containsKey(conversaId);
         Map<UUID, PropostaDoPlano> doMensagem = !visivel ? Map.of() : propostas.dasMensagens(ms.stream().map(AgenteMensagem::getId).toList());
-        return new ConversaDetalhe(c.getId(), visivel ? c.getAlunoContextoId() : null, ms.stream()
+        return new ConversaDetalhe(c.getId(), visivel ? c.getAlunoContextoId() : null, c.getForca(), ms.stream()
                 // resposta ainda em branco (turno em andamento) não tem o que esconder: o app sabe que o pedido chegou
                 .map(m -> {
                     boolean oculta = !visivel && !m.getTexto().isBlank();
@@ -193,7 +201,8 @@ public class AgenteService {
                 }).toList());
     }
 
-    public RespostaDoAgente enviar(UUID conversaId, String texto) {
+    /** {@code forcaPedida}: a escolhida nesta conversa; nula = a que ela já tinha ou, sem nenhuma, a da consultoria. */
+    public RespostaDoAgente enviar(UUID conversaId, String texto, String forcaPedida) {
         UsuarioAutenticado eu = acesso.pessoa();
         limite.agente("usuario:" + eu.usuarioId(), propriedades.getMensagensPorMinutoPorUsuario(), 60_000L);
         limite.agente("consultoria:" + TenantContext.get(), propriedades.getMensagensPorHoraPorConsultoria(), 3_600_000L);
@@ -208,10 +217,17 @@ public class AgenteService {
             throw new NaoEncontradoException("Aluno não encontrado.");
         }
         conferirAluno(alunoEmFoco);
+        ForcaDoOver escolhida = ForcaDoOver.ler(forcaPedida);
+        ForcaDoOver forca = escolhida != null ? escolhida
+                : conversa.getForca() != null ? conversa.getForca() : memoria.identidade().forca();
+        // Nunca se troca sozinho: sem créditos para o Forte, a pessoa escolhe outra.
+        creditos.exigirParaAForca(forca, CustoDoAgente.creditos(
+                CustoDoAgente.usd(UMA_CHAMADA, motores.motor(forca, MotoresDoOver.Uso.CONVERSA).modelo()), propriedades));
         Instant chave = conversas.pegarTurno(conversaId, eu.usuarioId(), validadeDoTurno())
                 .orElseThrow(() -> new ConflictException("O assistente ainda está respondendo. Espere terminar.", "AGENTE_EM_ANDAMENTO"));
         try (CreditosDoAgente.Vaga vaga = creditos.ocuparTurno()) {
-            return responder(conversaId, texto, alunoEmFoco, eu.usuarioId(), nivel == SuspensaoDoAgente.Nivel.SO_CONSULTA);
+            if (escolhida != null) conversas.escolherForca(conversaId, escolhida);
+            return responder(conversaId, texto, alunoEmFoco, eu.usuarioId(), nivel == SuspensaoDoAgente.Nivel.SO_CONSULTA, forca);
         } finally {
             conversas.soltarTurno(conversaId, chave);
         }
@@ -223,7 +239,8 @@ public class AgenteService {
     }
 
     /** Com o turno e a vaga na mão. */
-    private RespostaDoAgente responder(UUID conversaId, String texto, UUID alunoEmFoco, UUID usuarioId, boolean soConsulta) {
+    private RespostaDoAgente responder(UUID conversaId, String texto, UUID alunoEmFoco, UUID usuarioId, boolean soConsulta,
+                                       ForcaDoOver forca) {
         long inicio = System.nanoTime();
         // antes de gravar a mensagem nova, para o que se escreve agora não entrar na conta; nulo = o histórico não é reenviado
         Proveniencia anterior = acesso.visiveis(List.of(conversaId)).get(conversaId);
@@ -256,7 +273,9 @@ public class AgenteService {
         BigDecimal gasto = BigDecimal.ZERO; // USD, somado chamada a chamada no preço do modelo e da faixa de cada uma
         // a classificação fica à parte: se o assistente não chegar a responder, a mensagem não é cobrada por ela
         BigDecimal classificacao = BigDecimal.ZERO;
-        boolean dePlano = false;
+        MotoresDoOver.Motor daConversa = motores.motor(forca, MotoresDoOver.Uso.CONVERSA);
+        MotoresDoOver.Motor doPlano = motores.motor(forca, MotoresDoOver.Uso.PLANO);
+        MotoresDoOver.Motor motor = daConversa;
         String resposta = null;
         AgenteMensagem.Resultado resultado = AgenteMensagem.Resultado.RESPONDIDA;
         boolean falhou = false;
@@ -273,7 +292,7 @@ public class AgenteService {
             var assunto = revogado ? new ClassificadorDeAssunto.Classificacao(ClassificadorDeAssunto.Assunto.CONSULTA, new UsoDoProvedor(0, 0, 0, 0))
                     : classificador.classificar(historico.stream().filter(m -> AgenteMensagem.USUARIO.equals(m.getPapel()))
                             .map(AgenteMensagem::getTexto).toList(), texto);
-            classificacao = CustoDoAgente.usd(assunto.uso(), false, propriedades);
+            classificacao = CustoDoAgente.usd(assunto.uso(), MotoresDoOver.Motor.PADRAO.modelo());
             if (soConsulta || assunto.assunto() != ClassificadorDeAssunto.Assunto.ALTERACAO) ctx.soConsultar();
             // fora do assunto e abuso nem chegam ao assistente (o laço não roda)
             if (assunto.assunto() == ClassificadorDeAssunto.Assunto.FORA) {
@@ -287,6 +306,8 @@ public class AgenteService {
             ArrayNode mensagens = mensagensIniciais(historico, texto, alunoEmFoco, ctx);
             // sem o dia de hoje, "passa para dia 20" não vira data
             String sistemaDaConsultoria = memoria.textoDoSistema() + "\n\nHoje é " + HOJE.format(LocalDate.now(Fuso.BRASILIA)) + ".";
+            // uma vez por mensagem: com raciocínio ligado, o provedor recusa ferramentas que mudam entre as rodadas
+            ArrayNode ferramentas = catalogo.definicoesPermitidas();
             for (int rodada = 0; !revogado && resultado == AgenteMensagem.Resultado.RESPONDIDA && rodada <= propriedades.getRodadasDeFerramentasMaximas(); rodada++) {
                 if (System.nanoTime() > limiteDeTempo) {
                     falhou = true;
@@ -299,6 +320,7 @@ public class AgenteService {
                         break;
                     }
                     resposta = reserva.total() < CreditosDoAgente.CREDITOS_POR_MENSAGEM ? TEXTO_SEM_SALDO : TEXTO_TETO_DA_MENSAGEM;
+                    if (forca == ForcaDoOver.FORTE) resposta += TEXTO_FORCA_MENOR;
                     resultado = AgenteMensagem.Resultado.SEM_SALDO;
                     break;
                 }
@@ -310,12 +332,10 @@ public class AgenteService {
                 // a definição das ferramentas segue na última rodada (o provedor a exige com tool_use no histórico); o resultado dela é ignorado
                 boolean ultima = rodada == propriedades.getRodadasDeFerramentasMaximas();
                 // o prazo é conferido acima, antes de cada HTTP, e o que sobra limita o tempo da chamada (nunca passa do total)
-                var pedido = new ProvedorDoAgente.Pedido(PromptDoAgente.SISTEMA, sistemaDaConsultoria,
-                        catalogo.definicoesPermitidas(), mensagens,
-                        dePlano ? propriedades.getMaxTokensPorRodadaDePlano() : propriedades.getMaxTokensPorRodada(),
-                        Duration.ofNanos(limiteDeTempo - System.nanoTime()), dePlano);
+                var pedido = new ProvedorDoAgente.Pedido(PromptDoAgente.SISTEMA, sistemaDaConsultoria, ferramentas, mensagens,
+                        tetoDaRodada(motor.modelo()), Duration.ofNanos(limiteDeTempo - System.nanoTime()), motor);
                 var r = provedor.completar(pedido);
-                gasto = gasto.add(CustoDoAgente.usd(r.uso(), dePlano, propriedades));
+                gasto = gasto.add(CustoDoAgente.usd(r.uso(), motor.modelo()));
                 resposta = textoDe(r.conteudo(), ctx);
                 if ("refusal".equals(r.paradaPor())) {
                     resposta = TEXTO_DA_RECUSA;
@@ -327,8 +347,8 @@ public class AgenteService {
                 }
                 // montar ou revisar treino/dieta: o que o modelo da conversa pediu é descartado e a mesma rodada é refeita no modelo
                 // de plano, que segue até o fim desta mensagem
-                if (!dePlano && !propriedades.getModeloDePlano().equals(propriedades.getModelo()) && pedePlano(r.conteudo())) {
-                    dePlano = true;
+                if (motor.modelo() != doPlano.modelo() && pedePlano(r.conteudo())) {
+                    motor = doPlano;
                     rodada--;
                     continue;
                 }
@@ -409,6 +429,14 @@ public class AgenteService {
         return new RespostaDoAgente(turno.mensagemDoAssistenteId(), entregue, fontes.citacoes(ctx.citacoes()), proposta, respondida ? ctx.alunoSugerido() : null,
                 respondida ? ctx.combinado() : null,
                 new Creditos(cobrado, s.disponivelTotal(), s.disponivelMensal(), s.saldoAvulso(), s.percentualDisponivel()));
+    }
+
+    private int tetoDaRodada(ModeloDoOver modelo) {
+        return switch (modelo) {
+            case HAIKU -> propriedades.getMaxTokensPorRodada();
+            case SONNET -> TETO_DO_SONNET;
+            case OPUS -> TETO_DO_OPUS;
+        };
     }
 
     /** Recusas por abuso repetidas suspendem o assistente só para a pessoa, por um dia. */

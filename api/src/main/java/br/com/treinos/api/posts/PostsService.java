@@ -243,7 +243,7 @@ public class PostsService {
         String codigo = situacao != Situacao.FALHOU && situacao != Situacao.RECUSADA ? null
                 : e.codigo() == null ? "POST_IA_FALHOU" : e.codigo();
         return new Geracao(situacao, p.getGeracaoChave(), e.pagina(), e.paginas(), e.prontas(), e.creditos(), codigo,
-                codigo == null ? null : PostException.mensagemDaIa(codigo));
+                codigo == null ? null : PostException.mensagemDaIa(codigo), e.forca());
     }
 
     private static void exigirParado(PostEditorial post) {
