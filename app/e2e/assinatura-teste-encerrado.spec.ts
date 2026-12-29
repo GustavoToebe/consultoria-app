@@ -122,6 +122,8 @@ for (const tema of TEMAS) {
         await expect(page.getByText('R$ 59,90 por mês', { exact: true })).toBeVisible();
         await expect(page.getByText('R$ 79,90 por mês', { exact: true })).toBeVisible();
         await expect(page.getByText('R$ 189,90 por mês', { exact: true })).toBeVisible();
+        await expect(page.getByText('Até 30 alunos · Até 2 pessoas na equipe', { exact: true })).toBeVisible();
+        await expect(page.getByText('Até 50 alunos · Até 5 pessoas na equipe', { exact: true })).toBeVisible();
         await expect(page.getByText(/A cobrança por aluno ainda não é aplicada/)).toBeVisible();
         await expect(page.getByRole('button', { name: 'Contratar pelo WhatsApp' })).toBeVisible();
         await expect(page.getByRole('button', { name: 'Assinar e pagar' })).toHaveCount(0);
