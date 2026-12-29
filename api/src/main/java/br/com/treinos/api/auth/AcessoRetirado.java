@@ -41,12 +41,15 @@ public class AcessoRetirado {
         }
     }
 
-    /** O refresh é de quem perdeu o acesso e continua sem ele. */
+    /**
+     * O refresh é de quem perdeu o acesso e continua sem ele. A marca não é filtro: uma rotação concorrente com a
+     * desativação grava o refresh novo sem ela.
+     */
     public boolean foiRetirado(String refreshBruto) {
-        return jdbc.queryForList("select sujeito from plataforma.refresh_token where token_hash = ? and sujeito like ?",
-                        String.class, TokenOpaco.hash(refreshBruto), MARCA + "%")
+        return jdbc.queryForList("select sujeito from plataforma.refresh_token where token_hash = ?",
+                        String.class, TokenOpaco.hash(refreshBruto))
                 .stream().findFirst()
-                .map(sujeito -> UUID.fromString(sujeito.substring(MARCA.length())))
+                .map(sujeito -> UUID.fromString(sujeito.startsWith(MARCA) ? sujeito.substring(MARCA.length()) : sujeito))
                 .filter(id -> usuarios.findById(id).filter(Usuario::isAtivo).isEmpty())
                 .isPresent();
     }

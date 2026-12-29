@@ -1983,6 +1983,26 @@ impl EstadoBanco {
         Ok(info)
     }
 
+    /// Primeiro passo do abrir: pedir outra conta tira a aberta, mesmo que o pedido falhe depois (sessão, pasta, chave).
+    fn fechar_outra_conta(
+        &self,
+        ambiente: AmbienteDesktop,
+        consultoria_id: &str,
+        usuario_id: &str,
+    ) -> Result<(), ErroDesktop> {
+        let hash = hash_opaco_conta(ambiente, consultoria_id, usuario_id).ok();
+        let mut guarda = self.ativo.lock().map_err(|_| {
+            ErroDesktop::Interno("Falha ao sincronizar acesso ao banco de dados local.".to_string())
+        })?;
+        if guarda
+            .as_ref()
+            .is_some_and(|b| Some(&b.hash_conta) != hash.as_ref())
+        {
+            *guarda = None;
+        }
+        Ok(())
+    }
+
     /// Apaga a conta pelo id, aberta ou não: na abertura do app nenhum banco está aberto, e no "Sair" outra janela
     /// pode já tê-lo fechado.
     fn apagar_conta(
@@ -2070,6 +2090,7 @@ pub fn banco_abrir_conta(
 ) -> Result<InfoBancoAberto, ErroDesktop> {
     let _ = ambiente;
     let ambiente_efetivo = config.ambiente;
+    estado.fechar_outra_conta(ambiente_efetivo, &consultoria_id, &usuario_id)?;
     if let Some(estado_sessao) = app.try_state::<EstadoSessao>() {
         let resumo = estado_sessao.resumo_estado()?;
         validar_conta_com_sessao(&resumo, &consultoria_id, &usuario_id)?;
@@ -3278,6 +3299,17 @@ mod tests {
 
         abrir("usuario-1");
         assert_eq!(ler(), Some("fila".to_string()), "volta com a mesma pessoa");
+
+        // O comando de abrir fecha a outra conta antes de validar: a mesma fica, outra sai mesmo sem abrir nada.
+        let fechar_outra = |usuario: &str| {
+            estado
+                .fechar_outra_conta(AmbienteDesktop::Dev, "consultoria-1", usuario)
+                .expect("deve fechar")
+        };
+        fechar_outra("usuario-1");
+        assert_eq!(ler(), Some("fila".to_string()));
+        fechar_outra("usuario-2");
+        assert!(estado.com_banco_mut(|banco| banco.kv_ler("chave")).is_err());
 
         // Sem nenhum banco aberto (abertura do app, ou outra janela já fechou).
         abrir("usuario-2");

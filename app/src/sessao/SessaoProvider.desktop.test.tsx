@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import * as rotas from '../api/rotas';
 import { avisarBancoMaisNovo } from '../desktop/estadoDaAtualizacao';
 import { apagarDadosDaSessaoLocal } from '../dominio/encerrarSessaoLocal';
 import { limparDadosDoAluno } from '../offline/limparDadosDoAluno';
@@ -241,13 +242,48 @@ describe('SessaoProvider — ciclo de vida do banco SQLite no desktop', () => {
     expect(sessao().situacao).toBe('anonimo');
   });
 
-  it('computador compartilhado apaga também na sessão recusada', async () => {
+  it('computador compartilhado na sessão recusada só fecha: nenhum arquivo é apagado', async () => {
     await AsyncStorage.setItem(CHAVE_COMPUTADOR_COMPARTILHADO, 'true');
     await montar();
 
     await recusarNoMeioDoUso();
 
+    expect(mockFecharBanco).toHaveBeenCalledWith(false);
+    expect(mockApagarBanco).not.toHaveBeenCalled();
+  });
+
+  const CHAVE_A_APAGAR = 'treinos:banco_a_apagar:consultoria-99:treinador-1';
+
+  it('app fechado no meio do "Sair": a exclusão marcada roda na abertura seguinte, antes de abrir o banco', async () => {
+    const sessao = await montar();
+    // A saída não volta da API: a pessoa fecha o app com a credencial ainda por limpar.
+    jest.mocked(rotas.sairDaApi).mockReturnValueOnce(new Promise(() => undefined));
+    await Renderer.act(async () => {
+      void sessao().sair();
+    });
+    expect(await AsyncStorage.getItem(CHAVE_A_APAGAR)).toBe('1');
+    expect(mockApagarBanco).not.toHaveBeenCalled();
+    await Renderer.act(async () => montados.splice(0).forEach((m) => m.unmount()));
+    mockAbrirBanco.mockClear();
+
+    await montar();
+
     expect(mockApagarBanco).toHaveBeenCalledWith(CONTA);
+    expect(mockApagarBanco.mock.invocationCallOrder[0]!).toBeLessThan(mockAbrirBanco.mock.invocationCallOrder[0]!);
+    expect(await AsyncStorage.getItem(CHAVE_A_APAGAR)).toBeNull();
+  });
+
+  it('exclusão que falha continua marcada e é tentada de novo', async () => {
+    const sessao = await montar();
+    mockApagarBanco.mockRejectedValueOnce(new Error('arquivo preso'));
+
+    await Renderer.act(async () => sessao().sair());
+
+    expect(await AsyncStorage.getItem(CHAVE_A_APAGAR)).toBe('1');
+    await Renderer.act(async () => montados.splice(0).forEach((m) => m.unmount()));
+    await montar();
+    expect(mockApagarBanco).toHaveBeenCalledTimes(2);
+    expect(await AsyncStorage.getItem(CHAVE_A_APAGAR)).toBeNull();
   });
 
   it('aluno recusado: a limpeza dos dados dele não roda, as outras sim', async () => {

@@ -69,8 +69,8 @@ import { lerRefresh } from './armazenamentoSeguro';
  * - sem conexão: abre offline com o último perfil salvo (o aluno precisa treinar sem internet).
  * O perfil salvo (nome, papel e marca) serve só para isso e é apagado ao sair.
  * Sessão recusada pelo servidor no meio do uso apaga os dados do aparelho como o "Sair", menos a fila de registros de
- * treino ainda não enviados (`MotivoDoEncerramento`). No desktop a recusa não apaga nada do banco cifrado, que só sai no
- * "Sair", com o acesso retirado pela API, no computador compartilhado e na exclusão da conta.
+ * treino ainda não enviados (`MotivoDoEncerramento`). No desktop a recusa não apaga nada do banco cifrado, que só sai do
+ * disco no "Sair", na exclusão da conta e com o acesso retirado pela API (no computador compartilhado ele é em memória).
  */
 export type Situacao = 'carregando' | 'anonimo' | 'autenticado';
 
@@ -259,6 +259,8 @@ async function abrirBancoDesktopParaPerfil(
   if (!ehDesktop()) return;
   const conta = contaDoBanco(alvo);
   if (!conta) return;
+  // Exclusão que ficou devida sai antes de abrir: depois levaria junto o que for gravado agora.
+  await apagarBancosPendentes();
   try {
     const [ambiente, computadorCompartilhado] = await Promise.all([
       resolverAmbienteDesktop(),
@@ -284,18 +286,44 @@ function contaDoBanco(perfil: Perfil | null): ContaDoBancoDesktop | null {
   return usuarioId ? { usuarioId, consultoriaId: perfil?.marca?.id?.trim() || usuarioId } : null;
 }
 
+/** Banco que tem de sair do disco e ainda não saiu (app fechado no meio, arquivo preso). Uma chave por conta, só ids. */
+const PREFIXO_BANCO_A_APAGAR = 'treinos:banco_a_apagar:';
+const chaveDoBancoAApagar = (conta: ContaDoBancoDesktop) => `${PREFIXO_BANCO_A_APAGAR}${conta.consultoriaId}:${conta.usuarioId}`;
+
+async function marcarBancoAApagar(conta: ContaDoBancoDesktop): Promise<void> {
+  await AsyncStorage.setItem(chaveDoBancoAApagar(conta), '1').catch(() => undefined);
+}
+
+/** A marca só sai com o banco apagado; falhando, a próxima abertura tenta de novo. */
+async function apagarBancoMarcado(conta: ContaDoBancoDesktop): Promise<void> {
+  try {
+    await apagarBancoContaDesktop(conta);
+    await AsyncStorage.removeItem(chaveDoBancoAApagar(conta));
+  } catch {
+    // Fica marcada.
+  }
+}
+
+async function apagarBancosPendentes(): Promise<void> {
+  const chaves = await AsyncStorage.getAllKeys().catch(() => []);
+  for (const chave of chaves.filter((c) => c.startsWith(PREFIXO_BANCO_A_APAGAR))) {
+    const [consultoriaId = '', usuarioId = ''] = chave.slice(PREFIXO_BANCO_A_APAGAR.length).split(':');
+    await apagarBancoMarcado({ consultoriaId, usuarioId });
+  }
+}
+
 /**
  * Fecha o banco SQLite da conta no desktop; com `apagar`, remove arquivos e chave do cofre pelo id da conta (o banco pode
  * não estar aberto: abertura do app, ou outra janela já o fechou). Fora do desktop (`!ehDesktop()`), é no-op completo.
  */
 async function encerrarBancoDesktop(conta: ContaDoBancoDesktop | null, apagar: boolean): Promise<void> {
   if (!ehDesktop()) return;
-  try {
-    if (apagar && conta) await apagarBancoContaDesktop(conta);
-    else await fecharBancoContaDesktop(apagar);
-  } catch {
-    // Ignora falha ao fechar caso o banco não estivesse aberto.
+  if (apagar && conta) {
+    await marcarBancoAApagar(conta);
+    await apagarBancoMarcado(conta);
+    return;
   }
+  await fecharBancoContaDesktop(false).catch(() => undefined);
 }
 
 /** Grava o perfil para abrir offline; a sessão de suporte da Central nunca fica no aparelho (sem renovação, morre ao recarregar). */
@@ -432,8 +460,13 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       const alunoSemProvedor = papel === 'ALUNO' && limpezasDoAluno.current.size === 0;
       const retirado = ehDesktop() && fimDefinitivoDaSessao() === 'retirado';
       const compartilhado = ehDesktop() && (await lerComputadorCompartilhadoDesktop());
-      // Desktop: sessão recusada só pede novo login. Os dados do aluno ficam inteiros no banco cifrado, sem aparar.
+      // Desktop: sessão recusada só pede novo login e não apara os dados do aluno: a fila e os rascunhos ficam no banco
+      // cifrado; fotos e vídeos ficam no IndexedDB, fora dele.
       const guardar = ehDesktop() && motivo === 'recusada' && !compartilhado;
+      // O "Sair" sem `AlunoProvider` preserva a fila (abaixo), que no desktop mora no banco.
+      const apagar = apagarBanco || retirado || (motivo === 'sair' && !alunoSemProvedor);
+      // Marcado antes de a credencial sair: se o app fechar no meio, a próxima abertura termina.
+      if (ehDesktop() && apagar && conta) await marcarBancoAApagar(conta);
       try {
         await apagarDadosDaSessaoLocal({
           usuarioId,
@@ -448,8 +481,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
         // PDFs e exportação LGPD gravados para o compartilhar: nada de dado de aluno sobrando no cache.
         try { apagarArquivosTemporarios(); } catch { /* sem a pasta, nada a apagar */ }
       } finally {
-        // O "Sair" sem `AlunoProvider` preserva a fila (acima), que no desktop mora no banco.
-        await encerrarBancoDesktop(conta, apagarBanco || compartilhado || retirado || (motivo === 'sair' && !alunoSemProvedor));
+        await encerrarBancoDesktop(conta, apagar);
         // Mesmo se apagar falhar, a pessoa sai: manter a tela aberta com a sessão morta é pior.
         limparLogosEmMemoria();
         cacheImagensDesktop.limparTudo();
@@ -493,6 +525,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
     });
     (async () => {
       try {
+        if (ehDesktop()) await apagarBancosPendentes();
         const sessao = await renovarSessao();
         if (!ativo) return;
         if (sessao) {
@@ -502,18 +535,17 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
           // ausência: do aluno, apaga o que é dado sensível e guarda só a fila de registros não enviados; do treinador,
           // cancela os lembretes de compromisso agendados no aparelho.
           const salvo = await AsyncStorage.getItem(CHAVE_PERFIL).catch(() => null);
-          await AsyncStorage.removeItem(CHAVE_PERFIL).catch(() => undefined);
           const anterior = perfilComDono(salvo);
           const dono = anterior?.usuario;
           const retirado = ehDesktop() && fimDefinitivoDaSessao() === 'retirado';
+          // Antes de o perfil salvo sair: é dele que vem a conta.
+          if (retirado) await encerrarBancoDesktop(contaDoBanco(anterior), true);
+          await AsyncStorage.removeItem(CHAVE_PERFIL).catch(() => undefined);
           const compartilhado = ehDesktop() && (await lerComputadorCompartilhadoDesktop());
           const guardar = ehDesktop() && !retirado && !compartilhado;
           if (dono?.papel === 'ALUNO' && !guardar) await limparDadosDoAluno(dono.id, retirado ? 'sair' : 'recusada').catch(() => undefined);
           else if (dono?.papel === 'TREINADOR') await encerrarLembretesDeCompromisso(dono.id).catch(() => undefined);
-          if (ehDesktop() && salvo) {
-            if (retirado || compartilhado) await encerrarBancoDesktop(contaDoBanco(anterior), true);
-            cacheImagensDesktop.limparTudo();
-          }
+          if (ehDesktop() && salvo) cacheImagensDesktop.limparTudo();
           if (!ativo) return;
           setSituacao('anonimo');
         }
@@ -859,6 +891,11 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
           await encerrarLocal('sair');
           return;
         }
+        // Desktop: a exclusão fica marcada antes de qualquer chamada, e antes de a credencial sair (`sairDaApi`). O aluno
+        // sem o `AlunoProvider` preserva o banco (mesma regra do encerramento).
+        const conta = contaDoBanco(perfilAtual.current);
+        const preservaAFila = perfilAtual.current?.usuario.papel === 'ALUNO' && limpezasDoAluno.current.size === 0;
+        if (ehDesktop() && conta && !preservaAFila) await marcarBancoAApagar(conta);
         // Aluno que ligou o aviso neste aparelho: apaga o token dele na API enquanto a sessão ainda vale, mesmo com a chave
         // da plataforma desligada depois. Quem não ligou nem toca no Expo. Falha ou demora não bloqueiam a saída (o token sem
         // uso vence sozinho no servidor em 30 dias).

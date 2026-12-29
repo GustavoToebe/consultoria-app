@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -26,6 +27,7 @@ class AcessoRetiradoIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired private MockMvc mvc;
     @Autowired private JsonMapper json;
+    @Autowired private JdbcTemplate jdbc;
     private ApiDeTeste api;
     private JsonNode treinador;
 
@@ -68,6 +70,20 @@ class AcessoRetiradoIntegrationTest extends AbstractIntegrationTest {
         assertThat(recusa(refresh)).isEqualTo("ACESSO_RETIRADO");
         api.post("/alunos/" + alunoId + "/anonimizar", treinador, Map.of("nomeConfirmado", "Aluno Fictício"), 200);
         assertThat(recusa(refresh)).isEqualTo("ACESSO_RETIRADO");
+    }
+
+    /** A rotação concorrente com a desativação grava o refresh novo sem a marca. */
+    @Test
+    void refreshSemMarcaDeUsuarioInativoTambemDizQueFoiRetirado() throws Exception {
+        UUID alunoId = api.criarAluno(treinador, "Aluno Fictício");
+        JsonNode aluno = api.convidarEEntrar(treinador, alunoId);
+        String sujeito = aluno.path("usuario").path("id").asString();
+
+        api.post("/alunos/" + alunoId + "/acesso/desativar", treinador, Map.of("motivo", "MANUAL"), 200);
+        assertThat(jdbc.update("update plataforma.refresh_token set sujeito = ? where sujeito = ?",
+                sujeito, "retirado:" + sujeito)).isPositive();
+
+        assertThat(recusa(refreshDe(aluno))).isEqualTo("ACESSO_RETIRADO");
     }
 
     /** O único caminho que anonimiza sem inativar antes: "Excluir minha conta". */
