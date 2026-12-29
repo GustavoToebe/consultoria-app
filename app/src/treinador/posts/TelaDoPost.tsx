@@ -6,6 +6,7 @@ import {
   buscarPost, criarPost, enviarImagemDoPost, excluirPost, gerarPost, refazerPagina, salvarPost,
   type AutorDoPost, type DadosDoPost, type PaginaDoPost, type Post,
 } from '../../api/posts';
+import type { ForcaDoOver } from '../../api/tipos';
 import { anexarFoto } from '../../aluno/atualizacao/fotos/enviarFotoDoAparelho';
 import { escolherFoto, FotoRecusada, prepararArquivosDeFoto, type FotoPronta } from '../../aluno/atualizacao/fotos/prepararFoto';
 import { assistenteVisivel, NOME_DO_AGENTE } from '../../dominio/agente';
@@ -263,15 +264,15 @@ function EditorDoPost({ inicial, base: baseInicial, ideia, escrever = false, aoC
     }
     setPedindoPost(false);
   };
-  const refazerEsta = async () => {
+  const refazerEsta = async (forca?: ForcaDoOver) => {
     setRefazer({ aberto: true, pedindo: true, erro: null });
     try {
       const post = await servidor.salvar(rascunho);
       setSalvo(post);
-      const para = `${atual}-${post.versao}`;
+      const para = `${atual}-${post.versao}-${forca ?? ''}`;
       const chave = pedidoDaPagina.current?.para === para ? pedidoDaPagina.current.chave : novoUid();
       pedidoDaPagina.current = { para, chave, antes: paginas[atual] };
-      aceito(await refazerPagina(post.id, atual, { chave, versao: post.versao }));
+      aceito(await refazerPagina(post.id, atual, { chave, versao: post.versao, ...(forca && { forca }) }));
     } catch (e) {
       if (!daTela(e)) { setRefazer({ aberto: true, pedindo: false, erro: e }); return; }
       setErro(e);
@@ -552,7 +553,7 @@ function EditorDoPost({ inicial, base: baseInicial, ideia, escrever = false, aoC
 
       <FolhaBaixarPost visivel={baixando} post={rascunho} problemas={problemas} alterado={situacao !== 'salvo'} salvar={() => salvar()} aoFechar={() => setBaixando(false)}
         conferir={faltaConferir ? salvo : null} semPoderConferir={suporte ? 'Só a equipe da consultoria confere o texto.' : null} aoReceber={adotar} aoFalhar={setErro} aoEditar={editarNoEditor} />
-      <PainelRefazer visivel={refazer.aberto} numero={atual + 1} pedindo={refazer.pedindo} erro={refazer.erro} aoConfirmar={() => void refazerEsta()} aoCancelar={() => setRefazer({ aberto: false, pedindo: false, erro: null })} />
+      <PainelRefazer visivel={refazer.aberto} numero={atual + 1} pedindo={refazer.pedindo} erro={refazer.erro} forcaDoPost={geracao?.forca} aoConfirmar={(forca) => void refazerEsta(forca)} aoCancelar={() => setRefazer({ aberto: false, pedindo: false, erro: null })} />
       {folhaDoOver}
     </TelaDoEditor>
   );

@@ -1,3 +1,4 @@
+import type { LucideIcon } from 'lucide-react-native';
 import { useId, useImperativeHandle, useRef, type ReactNode, type Ref } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
@@ -12,6 +13,8 @@ type Focavel = { focus: () => void };
 export interface OpcaoEmCartao<T extends string> {
   valor: T;
   titulo: string;
+  /** Ao lado do título, só de enfeite (o nome do rádio continua sendo o título). */
+  Icone?: LucideIcon;
   /** Uma ou duas linhas sob o título; o leitor de tela a ouve como descrição do rádio (o nome é só o título). */
   descricao?: string;
   /** Mostrado dentro do cartão, abaixo do título, só com a opção escolhida (o campo que a opção pede). Fica fora do rádio. */
@@ -98,7 +101,12 @@ export function EscolhaEmCartoes<T extends string>({ rotulo, opcoes, valor, aoMu
                   {escolhida ? <View style={[estilos.ponto, { backgroundColor: cores.sobreAcao }]} /> : null}
                 </View>
                 <View style={estilos.textos}>
-                  <Texto variante="bloco">{o.titulo}</Texto>
+                  {o.Icone ? (
+                    <View style={estilos.tituloComIcone}>
+                      <o.Icone size={18} color={cores.textoSuave} aria-hidden />
+                      <Texto variante="bloco" style={estilos.titulo}>{o.titulo}</Texto>
+                    </View>
+                  ) : <Texto variante="bloco">{o.titulo}</Texto>}
                   {o.descricao ? <Texto variante="suave" nativeID={idDaDescricao}>{o.descricao}</Texto> : null}
                 </View>
               </Pressable>
@@ -123,5 +131,7 @@ const estilos = StyleSheet.create({
   circulo: { width: CIRCULO, height: CIRCULO, borderRadius: CIRCULO / 2, borderWidth: 2, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   ponto: { width: 8, height: 8, borderRadius: 4 },
   textos: { flex: 1, minWidth: 0, gap: 2 },
+  tituloComIcone: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
+  titulo: { flexShrink: 1 },
   conteudo: { gap: espaco(1) },
 });

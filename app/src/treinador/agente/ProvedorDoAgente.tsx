@@ -3,8 +3,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { ErroApi } from '../../api/cliente';
-import { aluno as buscarAluno, conversaDoAgente, criarConversaDoAgente, desfazerAlteracaoDoAgente, enviarAoAgente, saldoDoAgente } from '../../api/rotas';
-import type { ConversaDoAgente, PropostaDoPlano } from '../../api/tipos';
+import { aluno as buscarAluno, conversaDoAgente, criarConversaDoAgente, desfazerAlteracaoDoAgente, enviarAoAgente, identidadeDoAgente, saldoDoAgente } from '../../api/rotas';
+import type { ConversaDoAgente, ForcaDoOver, PropostaDoPlano } from '../../api/tipos';
 import {
   ALUNO_DESTA_TELA, alunoEmFoco, alunoFixado, assistenteVisivel, contextoDaRota, conversaRelida, falhaDoEnvio, modoDaConversa, pedidoChegou, PRAZO_DO_SERVIDOR, respostaEmBranco,
   respostaPendente, saldoDepoisDaResposta, tipoDoPlano, trocaDaResposta, type AlunoDoContexto, type MensagemNaTela,
@@ -18,7 +18,7 @@ import { codigoApi, textoDoErro } from '../../ui/erros';
 import { FolgaDoBalao } from '../../ui/Flutuante';
 import { useCarregar } from '../../ui/useCarregar';
 import { buscarPlanoNaSessao, chaveDoAluno, chaveDoPlano, relerListas } from '../plano/cacheDosPlanos';
-import { ContextoDoAgente, focarGatilho, focarNaConversa, idDoGrupo, useAgente, type Agente, type PassoDoComeco } from './agente';
+import { CHAVE_DA_IDENTIDADE, ContextoDoAgente, focarGatilho, focarNaConversa, idDoGrupo, useAgente, type Agente, type PassoDoComeco } from './agente';
 import { CamadaDoAgente } from './CamadaDoAgente';
 import { ColunaDoAgente, FolhaDoAgente } from './PainelDoAgente';
 import { usePreferenciasDoBalao } from './preferenciasDoBalao';
@@ -80,6 +80,9 @@ function Provedor({ children }: { children: ReactNode }) {
   const [foraDoEditor, setForaDoEditor] = useState<ReadonlySet<string>>(new Set());
   const [combinadosGuardados, setCombinadosGuardados] = useState(0);
   const saldo = useCarregar(aberto ? 'agente-creditos' : null, () => saldoDoAgente());
+  const identidade = useCarregarDaSessao(aberto ? CHAVE_DA_IDENTIDADE : null, () => identidadeDoAgente());
+  // Nula = a da consultoria. A escolhida aqui vale só para a conversa aberta.
+  const [forca, setForca] = useState<ForcaDoOver | null>(null);
   const daTela = useAlunoDaTela(aberto);
   const contexto = alunoEmFoco(conversa, daTela, escolhido, dispensado);
   // Um pedido por vez: dois envios no mesmo instante editariam o rascunho duas vezes.
@@ -170,6 +173,7 @@ function Provedor({ children }: { children: ReactNode }) {
       setForaDoEditor(new Set());
       setEscolhido(outro);
       setDispensado(null);
+      setForca(null);
     }
     const atual = outro ? null : conversa;
     let id = atual?.id ?? null;
@@ -177,7 +181,7 @@ function Provedor({ children }: { children: ReactNode }) {
     try {
       id ??= (await criarConversaDoAgente(aluno?.id ?? null, controle.signal)).id;
       setConversa({ id, aluno });
-      const r = await enviarAoAgente(id, { texto: pedido }, controle.signal);
+      const r = await enviarAoAgente(id, { texto: pedido, ...(!outro && forca && { forca }) }, controle.signal);
       setMensagens((m) => [...m, ...trocaDaResposta(pedido, r, aluno)]);
       if (saldo.dados) saldo.definir(saldoDepoisDaResposta(saldo.dados, r.creditos));
       else saldo.recarregar();
@@ -195,7 +199,7 @@ function Provedor({ children }: { children: ReactNode }) {
         else setFalha({ incerto: false, pedido, mensagem: f.tipo === 'erro' ? f.mensagem : textoDoErro(e), repetir: f.tipo === 'incerto' || f.repetir, para: id ? undefined : outro });
         avisarNoBalao('Não consegui responder');
       }
-      if (codigoApi(e) === 'CREDITOS_IA_ESGOTADOS') saldo.recarregar();
+      if (codigoApi(e)?.startsWith('CREDITOS_IA_')) saldo.recarregar();
     } finally {
       ocupado.current = false;
       setEnviando(null);
@@ -237,6 +241,7 @@ function Provedor({ children }: { children: ReactNode }) {
     setPasso(null);
     setEscolhido(null);
     setDispensado(null);
+    setForca(null);
   };
 
   const reabrirConversa = (c: ConversaDoAgente, aluno: AlunoDoContexto | null) => {
@@ -245,6 +250,7 @@ function Provedor({ children }: { children: ReactNode }) {
     const lidas = pendente ? c.mensagens.slice(0, -1) : c.mensagens;
     espera.current = pendente ? { controle: new AbortController(), saiuEm: Date.parse(c.mensagens.at(-1)!.criadoEm) } : null;
     setConversa({ id: c.id, aluno });
+    setForca(c.forca);
     setMensagens(conversaRelida({ ...c, mensagens: lidas }, [], aluno));
     setFalha(pendente ? { incerto: true, pedido: lidas.at(-1)?.texto ?? '', mensagem: AINDA_RESPONDENDO } : null);
     setForaDoEditor(new Set());
@@ -296,6 +302,7 @@ function Provedor({ children }: { children: ReactNode }) {
     mensagens, rascunho, escrever: setRascunho, enviando, enviar: (t, outro) => void enviar(t, outro), parar: () => espera.current?.controle.abort(), falha, relerConversa: () => void relerConversa(), relendo,
     contexto, tirarContexto, tirarApagaConversa: !!contexto && mensagens.length > 0, novaConversa,
     conversaId: conversa?.id ?? null, reabrirConversa, desligado,
+    forca: forca ?? identidade.dados?.forca ?? null, escolherForca: setForca,
     saldo: saldo.dados, erroDoSaldo: saldo.erro, relerSaldo: saldo.recarregar,
     desfazendo, desfazer: (p) => void desfazer(p), mudarProposta, foraDoEditor, resolverCombinado, combinadosGuardados,
   };

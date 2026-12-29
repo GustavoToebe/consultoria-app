@@ -19,7 +19,6 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.Set;
 import java.util.function.Consumer;
 
 /**
@@ -204,13 +203,12 @@ public class ClienteClaudeAgente implements ProvedorDoAgente {
 
     private ObjectNode montar(Pedido pedido) {
         ObjectNode req = json.createObjectNode();
-        String modelo = pedido.modeloDePlano() ? propriedades.getModeloDePlano() : propriedades.getModelo();
-        String esforco = pedido.modeloDePlano() ? propriedades.getEsforcoDePlano() : propriedades.getEsforco();
-        req.put("model", modelo);
+        MotoresDoOver.Motor motor = pedido.motor();
+        req.put("model", motor.modelo().id());
         req.put("max_tokens", pedido.maxTokens());
-        req.putObject("output_config").put("effort", esforco);
-        // Só o Haiku 5.5 desliga o raciocínio (e só até o esforço high): consulta e edição direta não precisam dele.
-        if (modelo.startsWith("claude-haiku-5-5") && !Set.of("xhigh", "max").contains(esforco)) {
+        req.putObject("output_config").put("effort", motor.esforco());
+        // Só o Haiku 5.5 desliga o raciocínio (os 5.6 não deixam): consulta e edição direta não precisam dele.
+        if (motor.modelo() == ModeloDoOver.HAIKU) {
             req.putObject("thinking").put("type", "disabled");
         }
         ArrayNode sistema = req.putArray("system");
@@ -233,16 +231,19 @@ public class ClienteClaudeAgente implements ProvedorDoAgente {
 
     /**
      * O fim da conversa também fica em cache: a rodada seguinte relê os anexos e resultados pelo preço de leitura. Numa cópia, porque
-     * a lista é reaproveitada e o provedor aceita no máximo 4 marcas.
+     * a lista é reaproveitada e o provedor aceita no máximo 4 marcas. Todo texto vai em bloco: entre uma rodada e a outra só a
+     * marca muda (com raciocínio ligado, o provedor recusa histórico editado).
      */
     private static ArrayNode comCacheNoFim(ArrayNode mensagens) {
         if (mensagens.isEmpty()) return mensagens;
         ArrayNode copia = mensagens.deepCopy();
-        ObjectNode ultima = (ObjectNode) copia.get(copia.size() - 1);
-        if (ultima.path("content").isString()) {
-            String texto = ultima.path("content").asString();
-            ultima.putArray("content").addObject().put("type", "text").put("text", texto);
+        for (JsonNode m : copia) {
+            if (m.path("content").isString()) {
+                String texto = m.path("content").asString();
+                ((ObjectNode) m).putArray("content").addObject().put("type", "text").put("text", texto);
+            }
         }
+        ObjectNode ultima = (ObjectNode) copia.get(copia.size() - 1);
         JsonNode blocos = ultima.path("content");
         ((ObjectNode) blocos.get(blocos.size() - 1)).putObject("cache_control").put("type", "ephemeral");
         return copia;

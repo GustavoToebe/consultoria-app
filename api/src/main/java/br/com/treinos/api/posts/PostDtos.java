@@ -1,5 +1,7 @@
 package br.com.treinos.api.posts;
 
+import br.com.treinos.api.agente.ForcaDoOver;
+
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -25,6 +27,10 @@ public final class PostDtos {
     public record PostResumo(UUID id, String titulo, int paginas, DocumentoDoPost capa, Instant atualizadoEm, long versao) {
     }
 
+    /** "Usar este estilo em tudo": um dos cinco estilos (o "Post de texto" não). */
+    public record EstiloPadraoRequest(String estilo) {
+    }
+
     public record ImagemResponse(UUID id) {
     }
 
@@ -33,20 +39,22 @@ public final class PostDtos {
     /**
      * O andamento da escrita com IA. {@code pagina}: a que está sendo refeita (índice a partir de 0), nula no post inteiro;
      * {@code paginas}: quantas foram pedidas; {@code prontas}: quantas já estão no documento; {@code creditos}: o cobrado, ao
-     * concluir; {@code codigo} e {@code mensagem}: só quando não deu certo, e nada foi cobrado.
+     * concluir; {@code codigo} e {@code mensagem}: só quando não deu certo, e nada foi cobrado; {@code forca}: a deste post.
      */
     public record Geracao(Situacao situacao, UUID chave, Integer pagina, int paginas, int prontas, Long creditos, String codigo,
-                          String mensagem) {
+                          String mensagem, ForcaDoOver forca) {
     }
 
     /**
      * {@code chave}: uma por pedido da tela; repetir a mesma não cobra de novo. {@code versao}: a do post, que o texto da IA vai
-     * alterar.
+     * alterar; {@code forca}: só quando a pessoa trocou neste post (nula = a da consultoria).
      */
-    public record GerarRequest(UUID chave, Long versao, String ideia, String objetivo, String publico, Integer paginas) {
+    public record GerarRequest(UUID chave, Long versao, String ideia, String objetivo, String publico, Integer paginas,
+                               String forca) {
     }
 
-    public record RefazerRequest(UUID chave, Long versao) {
+    /** {@code forca} nula: a do post. */
+    public record RefazerRequest(UUID chave, Long versao, String forca) {
     }
 
     /** "Conferi": a pessoa leu a versão que está vendo. */
@@ -79,7 +87,7 @@ public final class PostDtos {
     public record TemasResponse(LocalDate data, Instant atualizadoEm, List<Tema> temas) {
     }
 
-    /** Antes de gastar: faixa de créditos de um pedido e quanto a consultoria ainda tem. */
-    public record ConsumoResponse(long minimo, long maximo, long disponivel) {
+    /** Antes de gastar: faixa de créditos de um pedido, quanto a consultoria ainda tem e a força da conta. */
+    public record ConsumoResponse(long minimo, long maximo, long disponivel, ForcaDoOver forca) {
     }
 }
