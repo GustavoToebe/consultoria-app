@@ -314,7 +314,7 @@ class ColegasDaComunidadeIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void menorSemDataOuSemVerOAvisoNaoMostraAoColegaOsDadosNovos() throws Exception {
+    void soQuemViuOAvisoENaoRecusouMostraAoColegaOsDadosNovos() throws Exception {
         reservar(alunoB, false);
         var treino = treinarB();
         List<UUID> ids = new ArrayList<>();
@@ -344,6 +344,18 @@ class ColegasDaComunidadeIntegrationTest extends AbstractIntegrationTest {
         assertThat(visto.has("ranking")).isTrue();
         assertThat(exercicios(visto.get("recordes"))).hasSize(12);
         assertThat(exercicios(visto.get("maisFortes"))).startsWith("Ficticio 1");
+
+        // Quem recusa (já tinha visto o aviso) volta ao perfil de antes; para ele mesmo nada muda.
+        api.put("/aluno/gamificacao/ranking/participacao", loginB, Map.of("participa", false), 204);
+        JsonNode recusou = api.get(caminho, loginA, 200);
+        assertThat(recusou.has("semanasSeguidas")).isFalse();
+        assertThat(recusou.has("ranking")).isFalse();
+        assertThat(exercicios(recusou.get("recordes"))).hasSize(10).doesNotContain("Ficticio 1");
+        assertThat(exercicios(recusou.get("maisFortes"))).containsExactly("Ficticio 11", "Ficticio 10", "Ficticio 9");
+        assertThat(api.get(caminho, loginB, 200).get("recordes")).hasSize(12);
+
+        api.put("/aluno/gamificacao/ranking/participacao", loginB, Map.of("participa", true), 204);
+        assertThat(api.get(caminho, loginA, 200).has("semanasSeguidas")).isTrue();
     }
 
     @Test

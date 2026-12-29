@@ -113,7 +113,7 @@ function Conteudo() {
       <PainelConfirmacao
         visivel={confirmar}
         titulo="Desconectar o Google Agenda?"
-        mensagem="A agenda “Overtraining” é apagada da sua conta do Google. Sua agenda continua aqui."
+        mensagem="A agenda “Overtraining” é apagada da sua conta do Google. Se o Google não permitir, apague-a por lá. Sua agenda continua aqui."
         rotuloConfirmar="Desconectar"
         perigo
         carregando={ocupado}

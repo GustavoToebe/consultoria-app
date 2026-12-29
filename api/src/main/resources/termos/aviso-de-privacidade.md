@@ -161,8 +161,9 @@ Mudança ou exclusão de compromisso ou retorno feita lá não é aplicada sozin
 escolhe aplicar, com os avisos normais de uma edição, ou manter, e aí o Google volta ao que está na plataforma. O assistente
 de inteligência artificial não consulta os eventos pessoais nem a agenda "Overtraining" do Google.
 
-Desconectar apaga a agenda "Overtraining" no Google e revoga o acesso; o que está na plataforma continua nela. Para a conexão
-funcionar, a plataforma guarda, de forma protegida, a autorização dada pela pessoa e a ligação entre os itens dos dois lados.
+Desconectar apaga a agenda "Overtraining" no Google e revoga o acesso; o que está na plataforma continua nela. Se o Google não permitir apagar, por exemplo porque o acesso já foi retirado pela conta,
+a agenda pode continuar lá e a pessoa pode apagá-la por lá.
+Para a conexão funcionar, a plataforma guarda, de forma protegida, a autorização dada pela pessoa e a ligação entre os itens dos dois lados.
 Ela não recebe a senha nem o e-mail da conta do Google. O que vem do Google não é vendido, nem usado para propaganda ou para
 treinar modelos de inteligência artificial. O uso das informações recebidas das APIs do Google segue a Política de Dados do
 Usuário dos Serviços de API do Google, inclusive os requisitos de uso limitado. [REVISAR COM ADVOGADO: envio de dados de compromisso ao Google e transferência internacional]

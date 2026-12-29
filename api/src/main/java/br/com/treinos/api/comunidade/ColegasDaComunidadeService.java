@@ -110,9 +110,9 @@ public class ColegasDaComunidadeService {
                 .toList();
         var doColega = gamificada ? gamificacao.doColega(aluno.getId()) : null;
         // O que é novo no perfil (semanas seguidas, XP, posição, destaques escolhidos, mais de 10 recordes) só vai ao colega de
-        // um maior de idade que já viu o aviso do ranking; dos outros sai só o que já saía.
+        // um maior de idade que viu o aviso do ranking e não o recusou; dos outros sai só o que já saía.
         boolean completo = ehVoce || (RegrasDoPerfil.maiorDeIdade(aluno.getDataNascimento(), hoje)
-                && gamificacao.avisadoDoRanking(aluno.getId()));
+                && gamificacao.aceitouORanking(aluno.getId()));
         List<RecordeDisponivel> todosOsRecordes = perfis.recordesDe(aluno.getId());
         List<RecordeDisponivel> recordes = completo ? todosOsRecordes
                 : todosOsRecordes.stream().limit(RegrasDoPerfil.MAXIMO_DE_RECORDES).toList();

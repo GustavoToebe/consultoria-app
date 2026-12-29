@@ -382,6 +382,12 @@ public class GamificacaoService {
         return estados.findById(alunoId).map(e -> e.getRankingAvisadoEm() != null).orElse(false);
     }
 
+    /** Viu o aviso e não saiu do ranking: só então o colega recebe o que o perfil ganhou com ele. Quem recusa volta ao de antes. */
+    @Transactional(readOnly = true)
+    public boolean aceitouORanking(UUID alunoId) {
+        return estados.findById(alunoId).map(e -> e.getRankingAvisadoEm() != null && !e.isForaDoRanking()).orElse(false);
+    }
+
     /** As semanas seguidas já gravadas; sem linha, zero. Só leitura (não recalcula). */
     @Transactional(readOnly = true)
     public int semanasSeguidas(UUID alunoId) {
