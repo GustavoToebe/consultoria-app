@@ -215,6 +215,7 @@ function Leitura({ aluno, padrao, metaPadrao, questionario, aoAlterar, editando,
             <Par rotulo="Nome" valor={aluno.nome} />
             <Par rotulo="Data de nascimento" valor={dataParaTela(aluno.dataNascimento ?? null)} numerico />
             <Par rotulo="Sexo" valor={aluno.sexo ? rotuloDoSexo(aluno.sexo) : null} />
+            <Par rotulo="Profissão" valor={aluno.profissao} />
             {sensivel ? <Par rotulo="CPF" valor={aluno.cpf} numerico /> : null}
           </ListaDeDados>
         </Cartao>

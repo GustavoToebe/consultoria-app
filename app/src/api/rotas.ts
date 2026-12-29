@@ -43,8 +43,6 @@ import type {
   AlunosAtivosDoPlano,
   PlanoRequest,
   PlanoResponse,
-  Profissoes,
-  ProfissoesPreenchidas,
   RecebimentoOnline,
   RecebimentoOnlineRequest,
   Lembretes,
@@ -122,6 +120,8 @@ import type {
 } from "./agendaTipos";
 import type {
   DominioDeEmail,
+  Profissoes,
+  ProfissoesPreenchidas,
   Atualizacao,
   AtualizacaoDaLista,
   OrdemDasAtualizacoes,

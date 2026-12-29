@@ -26,7 +26,7 @@ describe('lerDoEndereco', () => {
     }, true);
     expect(lido).toEqual({
       situacao: 'INATIVO', responsaveis: [ID, SEM_RESPONSAVEL], acesso: ['SEM', 'AGUARDANDO'], atualizacao: ['ATRASADA', 'SEM_PASTA'],
-      plano: 'SEM', pastaARenovar: true, registro: 'HA_MAIS_DE_14', patente: null, tags: [TAG_A], emAtraso: false, ordem: 'NOME',
+      plano: 'SEM', pastaARenovar: true, registro: 'HA_MAIS_DE_14', patente: null, tags: [TAG_A], profissoes: [], emAtraso: false, ordem: 'NOME',
     });
   });
 
@@ -131,8 +131,8 @@ describe('chips e contagem', () => {
 
 describe('permissões', () => {
   it('cada filtro aparece só com a permissão de quem já vê o dado', () => {
-    expect(filtrosVisiveis(tudo)).toEqual(['situacao', 'responsavel', 'acesso', 'tag', 'atualizacao', 'plano', 'pasta', 'registro']);
-    expect(filtrosVisiveis(nada)).toEqual(['situacao', 'responsavel', 'acesso', 'tag']);
+    expect(filtrosVisiveis(tudo)).toEqual(['situacao', 'responsavel', 'acesso', 'tag', 'profissao', 'atualizacao', 'plano', 'pasta', 'registro']);
+    expect(filtrosVisiveis(nada)).toEqual(['situacao', 'responsavel', 'acesso', 'tag', 'profissao']);
     // Atualização pede as duas.
     expect(permissoesDosFiltros((c) => c === 'ATUALIZACAO_LER').atualizacao).toBe(false);
   });
@@ -170,11 +170,28 @@ describe('tags', () => {
   });
 });
 
+describe('profissão', () => {
+  it('endereço (a vírgula do nome não separa), API, chips, ✕ e chave', () => {
+    const filtros = f({ profissoes: ['Personal, professor', 'NAO_INFORMADA'] });
+    const q = paraEndereco(filtros, false);
+    expect(q).toEqual({ profissao: 'Personal~1 professor,NAO_INFORMADA' });
+    expect(lerDoEndereco(q, false)).toEqual(filtros);
+    expect(pedidoDaApi(filtros, EU).slice(2)).toEqual([['profissao', 'Personal, professor'], ['profissao', 'NAO_INFORMADA']]);
+    expect(chipsDosFiltros(filtros)).toEqual([{ chave: 'profissao', texto: 'Profissão: Personal, professor, Não informada' }]);
+    expect(chipsDoRascunho(filtros, filtrosVisiveis(nada)).map((c) => c.texto)).toEqual(['Personal, professor', 'Sem profissão informada']);
+    expect(semOChipDoRascunho(filtros, 'profissao:Personal, professor').profissoes).toEqual(['NAO_INFORMADA']);
+    expect(semOFiltro(filtros, 'profissao')).toEqual(SEM_FILTROS);
+    expect(chaveDosFiltros(filtros)).not.toBe(chaveDosFiltros(SEM_FILTROS));
+    // Vale para quem só tem ALUNO_LER.
+    expect(semOQueNaoPode(filtros, nada)).toEqual(filtros);
+  });
+});
+
 describe('em atraso e ordem por atraso (FINANCEIRO_LER)', () => {
   const comFinanceiro = permissoesDosFiltros((c) => todas.has(c) || c === 'FINANCEIRO_LER', true);
 
   it('só aparecem com FINANCEIRO_LER e o financeiro ligado: o filtro em Situação, a ordem por último', () => {
-    expect(filtrosVisiveis(comFinanceiro)).toEqual(['situacao', 'responsavel', 'acesso', 'tag', 'atualizacao', 'plano', 'pasta', 'emAtraso', 'registro', 'ordem']);
+    expect(filtrosVisiveis(comFinanceiro)).toEqual(['situacao', 'responsavel', 'acesso', 'tag', 'profissao', 'atualizacao', 'plano', 'pasta', 'emAtraso', 'registro', 'ordem']);
     expect(permissoesDosFiltros((c) => c === 'FINANCEIRO_LER', false).financeiro).toBe(false);
     expect(permissoesDosFiltros(() => false, true).financeiro).toBe(false);
     expect(filtrosVisiveis(tudo)).not.toContain('emAtraso');
@@ -230,7 +247,7 @@ describe('painel "Filtros de alunos": linhas da atualização, seções, chips d
     expect(todasAsSecoes.map((s) => s.chave)).toEqual(['aluno', 'acompanhamento', 'planoEPasta', 'financeiro']);
     expect(todasAsSecoes.flatMap((s) => s.filtros)).not.toContain('ordem');
     // Com a trava "só os próprios alunos" o responsável sai e a seção fica com o resto.
-    expect(secoesVisiveis(filtrosVisiveis(tudo).filter((c) => c !== 'responsavel'))[0].filtros).toEqual(['situacao', 'tag', 'acesso']);
+    expect(secoesVisiveis(filtrosVisiveis(tudo).filter((c) => c !== 'responsavel'))[0].filtros).toEqual(['situacao', 'tag', 'profissao', 'acesso']);
   });
 
   it('contagem por seção e quais abrem: a primeira sempre, as outras com filtro ligado', () => {

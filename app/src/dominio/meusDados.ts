@@ -9,7 +9,7 @@ import { erroDaRedeDigitada, REDES_SOCIAIS_DO_ALUNO, usuarioDaRede, valoresDasRe
 import { sexoDoCampo } from './sexo';
 
 /**
- * "Meus dados" do aluno (Conta): telefone, endereço, sexo e, só se estiver vazio, o CPF. Regras puras do formulário; as
+ * "Meus dados" do aluno (Conta): telefone, endereço, sexo, profissão e, só se estiver vazio, o CPF. Regras puras do formulário; as
  * de formato e de endereço são as de `cadastroDoAluno` (iguais às da API, que decide de verdade). Dado pessoal: nada
  * daqui vai para log, aviso ou mensagem de erro, e nada fica no aparelho.
  */
@@ -37,6 +37,8 @@ export interface FormMeusDados {
   cpf: string;
   endereco: EnderecoNoForm;
   sexo: string;
+  /** Até 80 (`LIMITES_QUESTIONARIO.profissaoTamanho`, o mesmo teto do campo). */
+  profissao: string;
   /** Como digitado (`@usuario`, usuário ou link). Chave presente (também `''`) = rede adicionada na peça; ausente = não adicionada. */
   redes: ValoresDasRedes<RedeSocialDoAluno>;
   /** "Mostrar minhas redes no meu perfil na Comunidade" (V129): desligado por padrão. */
@@ -55,6 +57,7 @@ export type ErrosMeusDados = Partial<Record<RedeSocialDoAluno, string>> & {
   telefone?: string;
   cpf?: string;
   sexo?: string;
+  profissao?: string;
   endereco: Partial<Record<CampoDoEndereco, string>>;
 };
 
@@ -65,6 +68,7 @@ export function formDeMeusDados(resp: MeusDadosResponse): FormMeusDados {
     cpf: resp.cpf?.trim() ? mascaraCpf(resp.cpf) : '',
     endereco: enderecoParaForm(resp.endereco),
     sexo: sexoDoCampo(resp.sexo) ?? '',
+    profissao: resp.profissao?.trim() ?? '',
     redes: valoresDasRedesDoAluno(resp),
     mostrarRedes: resp.mostrarRedesNaComunidade === true,
   };
@@ -74,7 +78,7 @@ export function formDeMeusDados(resp: MeusDadosResponse): FormMeusDados {
 export const cpfEditavel = (resp: MeusDadosResponse): boolean => !resp.cpf?.trim();
 
 /**
- * Corpo do `PUT`: telefone, endereço, sexo e as seis redes substituem (vazio apaga); `cpf` só vai se o campo é editável e
+ * Corpo do `PUT`: telefone, endereço, sexo e as seis redes substituem (vazio apaga); a `profissao` só vai se mudou (em branco apaga); `cpf` só vai se o campo é editável e
  * está preenchido, senão `null` (sem efeito). A `versao` é a da resposta que a tela mostra. `mostrarRedesNaComunidade` só vai
  * quando mudou (no `PUT` o ausente mantém a escolha gravada).
  */
@@ -85,6 +89,7 @@ export function corpoDoPut(form: FormMeusDados, resp: MeusDadosResponse): MeusDa
     cpf: cpfEditavel(resp) && form.cpf.trim() ? mascaraCpf(form.cpf) : null,
     endereco: enderecoParaEnvio(form.endereco),
     sexo: sexoDoCampo(form.sexo),
+    ...(form.profissao.trim() === (resp.profissao?.trim() ?? '') ? {} : { profissao: form.profissao.trim() }),
     ...corpoDasRedesDoAluno(form.redes),
     ...(form.mostrarRedes === mostrarRedes ? {} : { mostrarRedesNaComunidade: form.mostrarRedes }),
     versao: resp.versao,
@@ -100,7 +105,7 @@ const corpoDasRedesDoAluno = (redes: ValoresDasRedes<RedeSocialDoAluno>): Record
 
 /** Há algum erro (de campo, de rede ou de endereço)? */
 export const temErros = (erros: ErrosMeusDados): boolean =>
-  !!erros.telefone || !!erros.cpf || !!erros.sexo || REDES_SOCIAIS_DO_ALUNO.some((r) => !!erros[r]) || Object.values(erros.endereco).some(Boolean);
+  !!erros.telefone || !!erros.cpf || !!erros.sexo || !!erros.profissao || REDES_SOCIAIS_DO_ALUNO.some((r) => !!erros[r]) || Object.values(erros.endereco).some(Boolean);
 
 /** Erros que o formulário já sabe achar (os mesmos validadores da ficha); o CPF só conta quando é editável. */
 export function errosDoForm(form: FormMeusDados, resp: MeusDadosResponse): ErrosMeusDados {
@@ -124,6 +129,7 @@ export function houveMudanca(form: FormMeusDados, resp: MeusDadosResponse): bool
   if (somenteDigitos(form.telefone) !== somenteDigitos(inicial.telefone)) return true;
   if (cpfEditavel(resp) && somenteDigitos(form.cpf) !== '') return true;
   if (sexoDoCampo(form.sexo) !== sexoDoCampo(inicial.sexo)) return true;
+  if (form.profissao.trim() !== inicial.profissao) return true;
   // Rede ausente e rede adicionada em branco são a mesma coisa (as duas vão `''`).
   if (REDES_SOCIAIS_DO_ALUNO.some((r) => redeOuTexto(r, form.redes[r] ?? '') !== redeOuTexto(r, inicial.redes[r] ?? ''))) return true;
   const atual = enderecoParaEnvio(form.endereco);
@@ -141,13 +147,14 @@ const redeOuTexto = (rede: RedeSocialDoAluno, texto: string): string | null => {
   return usuario === undefined ? texto.trim() : usuario;
 };
 
-/** Erros por campo devolvidos pelo servidor (422 `ALUNO_INVALIDO`: `telefone`, `cpf`, `sexo`, as seis redes, `endereco.<campo>`). */
+/** Erros por campo devolvidos pelo servidor (422 `ALUNO_INVALIDO`: `telefone`, `cpf`, `sexo`, `profissao`, as seis redes, `endereco.<campo>`). */
 export function errosDoServidor(erro: unknown): ErrosMeusDados {
   const campos = errosPorCampo(erro);
   const erros: ErrosMeusDados = { endereco: {} };
   if (campos.telefone) erros.telefone = campos.telefone;
   if (campos.cpf) erros.cpf = campos.cpf;
   if (campos.sexo) erros.sexo = campos.sexo;
+  if (campos.profissao) erros.profissao = campos.profissao;
   for (const r of REDES_SOCIAIS_DO_ALUNO) if (campos[r]) erros[r] = campos[r];
   for (const c of CAMPOS_DO_ENDERECO) {
     const mensagem = campos[`endereco.${c}`];

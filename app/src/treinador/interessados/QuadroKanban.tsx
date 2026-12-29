@@ -304,6 +304,7 @@ function CartaoDoQuadro({ item, arraste, movendo, aoAbrir, aoMover }: {
           <Pressable accessibilityRole="button" accessibilityLabel={`Abrir inscrição de ${item.nome}`} onPress={tocar} style={estilos.abrir}>
             {/* Nome → (a etapa é a coluna) → próximo retorno → responsável; o resto é contexto. Cor só na exceção. */}
             <Texto variante="bloco" numberOfLines={2}>{item.nome}</Texto>
+            {item.profissao ? <Texto variante="pequeno" numberOfLines={1}>{item.profissao}</Texto> : null}
             {esfriando || retorno || item.ciclo > 1 || temDuplicidade(item.duplicidade) ? (
               <View style={estilos.selos}>
                 {esfriando ? <Selo texto={esfriando} tipo="atencao" /> : null}

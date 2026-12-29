@@ -1,10 +1,10 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { UserPlus, UserRound } from 'lucide-react-native';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { EtapaAberta, InscricaoResumo } from '../../api/inscricoesTipos';
-import { contagensInscricoes, listarInscricoes, responsaveisEquipe, retornosPendentes } from '../../api/rotas';
+import { contagensInscricoes, listarInscricoes, profissoesDaFila, responsaveisEquipe, retornosPendentes } from '../../api/rotas';
 import { dataEmBrasilia, hojeEmBrasilia } from '../../dominio/agendaPresencial';
 import { instanteRelativo } from '../../dominio/datasRelativas';
 import { paraSetParams } from '../../dominio/filtrosComuns';
@@ -39,6 +39,7 @@ import { QuadroKanban, type FiltrosDoQuadro } from './QuadroKanban';
 import { useAbrirWhatsApp } from './useAbrirWhatsApp';
 import { EscolhaResponsabilidade } from '../EscolhaResponsabilidade';
 import { FiltroDoEndereco } from '../FiltroDoEndereco';
+import { SeletorDeProfissao } from '../SeletorDeProfissao';
 import { CamposDePeriodo, UmaOpcao } from '../SeletoresDeFiltro';
 import { ChipsMultiplos } from '../../ui/ChipsDeFiltro';
 import { SelecaoMultiplaSuspensa } from '../../ui/SelecaoMultiplaSuspensa';
@@ -102,7 +103,7 @@ function rotuloDasEtapas(etapas: readonly EtapaAberta[]): string {
  * etapa ou nos indicadores (a visão mora no endereço, `?visao=`). Na barra de filtros, busca, responsáveis, origens,
  * entrada e última atividade valem nas duas primeiras e a situação na Lista, com a faixa Em atendimento · Aceitos · Encerrados · Todos no alto (`docs/planos/filtros-nas-listas.md`, D6 e
  * lote 2); as contagens seguem os mesmos filtros. Tudo menos a busca mora no endereço
- * (`?situacao=&meus=&responsavel=&origem=&de=&ate=&atividadeDe=&atividadeAte=`). Tocar abre a folha com contato, proposta, retornos, histórico e as decisões.
+ * (`?situacao=&meus=&responsavel=&origem=&profissao=&de=&ate=&atividadeDe=&atividadeAte=`). Tocar abre a folha com contato, proposta, retornos, histórico e as decisões.
  * Ninguém vira aluno sem um aceite explícito, e o app nunca envia mensagem sozinho.
  */
 export function TelaInteressados({ inscricaoInicial }: {
@@ -115,7 +116,7 @@ export function TelaInteressados({ inscricaoInicial }: {
   // `?situacao=NOVA` vem do contador "Interessados novos" do Início; `?meus=true`, do filtro "Meus" de lá. Os mini-cartões
   // do painel trazem `?retornos=ATE_HOJE` (na Lista) e `?visao=kanban&etapas=EM_CONTATO,EM_NEGOCIACAO`; trocar de visão
   // pelas abas leva só a `visao`, então o filtro do endereço sai junto.
-  const parametros = useLocalSearchParams<{ situacao?: string; visao?: string; meus?: string; responsavel?: string; origem?: string; de?: string; ate?: string; atividadeDe?: string; atividadeAte?: string; semRetorno?: string; esfriando?: string; ordem?: string; retornos?: string; etapas?: string | string[]; abrir?: string }>();
+  const parametros = useLocalSearchParams<{ situacao?: string; visao?: string; meus?: string; responsavel?: string; origem?: string; profissao?: string; de?: string; ate?: string; atividadeDe?: string; atividadeAte?: string; semRetorno?: string; esfriando?: string; ordem?: string; retornos?: string; etapas?: string | string[]; abrir?: string }>();
   const { visao: visaoPedida, retornos: retornosPedidos, etapas: etapasPedidas } = parametros;
   const visao: Visao = VISOES.find((v) => v.valor === visaoPedida)?.valor ?? 'lista';
   const soRetornos = visao === 'lista' && retornosPedidos === RETORNOS_ATE_HOJE;
@@ -260,6 +261,12 @@ export function TelaInteressados({ inscricaoInicial }: {
             painelLateral={{ titulo: 'Filtros de inscrições' }}
             resultado={{ itens: { um: 'inscrição', varios: 'inscrições' }, total: visao === 'lista' && !lista.dadosDeOutraChave ? lista.dados?.total : undefined, buscar: (r) => listarInscricoes({ ...filtrosDaFila(r, busca, usuario?.id), situacao: r.situacao, pagina: 0 }).then((p) => p.total) }}
             seletores={(atuais, mudar) => <SeletoresDeInteressados visiveis={visiveis} filtros={atuais} aoMudar={mudar}
+              profissao={(
+                // O quadro mostra todas as etapas: lá a contagem é de todas as situações.
+                <SeletorDeProfissao chave={`inscricoes|${visao === 'lista' ? atuais.situacao : 'TODAS'}|${chaveDaFila({ ...atuais, profissoes: [] }, busca)}`}
+                  buscar={() => profissoesDaFila({ ...filtrosDaFila({ ...atuais, profissoes: [] }, busca, usuario?.id), situacao: visao === 'lista' ? atuais.situacao : 'TODAS' })}
+                  marcadas={atuais.profissoes} aoMudar={(profissoes) => mudar({ ...atuais, profissoes })} />
+              )}
               opcoesDeSituacao={opcoesDeSituacao} opcoesDeResponsavel={opcoesDeResponsavel(responsaveis.dados ?? [], usuario?.id)} />} />
           {visao === 'lista' ? (
             <>
@@ -283,7 +290,7 @@ export function TelaInteressados({ inscricaoInicial }: {
                         </View>
                       ) : undefined} colunas={[
                       // Nome → etapa → próximo retorno → responsável: a etapa logo ao lado do nome (no celular, o primeiro par).
-                      { chave: 'nome', titulo: 'Nome', flex: 1.4, principal: true, render: (i) => <Texto variante="bloco" numberOfLines={2}>{i.nome}</Texto> },
+                      { chave: 'nome', titulo: 'Nome', flex: 1.4, principal: true, render: (i) => <NomeComProfissao inscricao={i} /> },
                       { chave: 'situacao', titulo: 'Situação', flex: 1.5, render: (i) => <Situacao inscricao={i} /> },
                       emAceitos
                         ? { chave: 'aceite', titulo: 'Aceito em', flex: 1.1, render: (i) => <Texto numerico>{i.aceitaEm ? dataParaTela(dataEmBrasilia(i.aceitaEm)) : '—'}</Texto> }
@@ -325,13 +332,14 @@ export function TelaInteressados({ inscricaoInicial }: {
 
 /**
  * Seletores do painel lateral de filtros (`docs/planos/filtros-laterais.md`, D2), numa coluna: Identificação
- * (responsáveis e origens, várias de cada, nada marcado = todos), Situação (só na Lista, com a contagem de cada uma) e
+ * (responsáveis, origens e profissões, várias de cada, nada marcado = todos), Situação (só na Lista, com a contagem de cada uma) e
  * Datas (entrada e última atividade, De/Até lado a lado, cada campo com o nome inteiro para o leitor de tela).
  */
-function SeletoresDeInteressados({ visiveis, filtros, aoMudar, opcoesDeSituacao, opcoesDeResponsavel }: {
+function SeletoresDeInteressados({ visiveis, filtros, aoMudar, profissao, opcoesDeSituacao, opcoesDeResponsavel }: {
   visiveis: readonly ChaveDoFiltro[];
   filtros: FiltrosDeInteressados;
   aoMudar: (f: FiltrosDeInteressados) => void;
+  profissao: ReactNode;
   opcoesDeSituacao: { valor: FiltrosDeInteressados['situacao']; rotulo: string }[];
   opcoesDeResponsavel: { valor: string; rotulo: string }[];
 }) {
@@ -341,6 +349,7 @@ function SeletoresDeInteressados({ visiveis, filtros, aoMudar, opcoesDeSituacao,
         <SelecaoMultiplaSuspensa rotulo="Responsável" opcoes={opcoesDeResponsavel} marcados={new Set(filtros.responsaveis)} rotuloDeTodos="Toda a equipe"
           aoMudar={(m) => aoMudar({ ...filtros, responsaveis: [...m] })} style={estilos.cheio} />
         <ChipsMultiplos<FiltroDeOrigem> rotulo="Origem" opcoes={OPCOES_FILTRO_ORIGEM} marcados={filtros.origens} aoMudar={(origens) => aoMudar({ ...filtros, origens })} />
+        {profissao}
       </GrupoDoPainel>
       <GrupoDoPainel titulo="Acompanhamento">
         <CaixaSelecao rotulo={ROTULO_SEM_RETORNO} marcado={filtros.semRetorno} aoMudar={(semRetorno) => aoMudar({ ...filtros, semRetorno })} />
@@ -357,6 +366,16 @@ function SeletoresDeInteressados({ visiveis, filtros, aoMudar, opcoesDeSituacao,
         <CamposDePeriodo nomeUnico rotulo="Última atividade" regra="PLANEJAMENTO" valor={filtros.atividade} aoMudar={(atividade) => aoMudar({ ...filtros, atividade })} />
       </GrupoDoPainel>
     </>
+  );
+}
+
+/** O nome e, em texto suave, a profissão (quando a pessoa informou). */
+function NomeComProfissao({ inscricao }: { inscricao: InscricaoResumo }) {
+  return (
+    <View>
+      <Texto variante="bloco" numberOfLines={2}>{inscricao.nome}</Texto>
+      {inscricao.profissao ? <Texto variante="pequeno" numberOfLines={1}>{inscricao.profissao}</Texto> : null}
+    </View>
   );
 }
 
