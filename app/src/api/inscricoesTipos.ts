@@ -9,8 +9,8 @@ export type Encerramento = 'RECUSADA' | 'DESISTIU';
 /** `PAGO_ONLINE` só o servidor grava, quando o provedor confirma o link: nunca vai num `PUT` como mudança. */
 export type PagamentoInscricao = 'NAO_CONTROLADO' | 'AGUARDANDO' | 'CONFIRMADO_MANUAL' | 'PAGO_ONLINE';
 export type ProvedorDoLink = 'ASAAS' | 'INFINITEPAY';
-/** Filtro da lista: `ABERTAS` (nova, em contato, em negociação), `TODAS` ou uma situação. */
-export type FiltroInscricoes = 'ABERTAS' | 'TODAS' | SituacaoInscricao;
+/** Filtro da lista: `ABERTAS` (nova, em contato, em negociação), `ENCERRADAS` (recusadas e desistentes, sem as aceitas), `TODAS` ou uma situação. */
+export type FiltroInscricoes = 'ABERTAS' | 'ENCERRADAS' | 'TODAS' | SituacaoInscricao;
 
 /** Como a inscrição entrou: pela página do link ou cadastrada à mão pela equipe. */
 export type OrigemCadastro = 'LINK_PUBLICO' | 'MANUAL';
@@ -244,7 +244,10 @@ export interface InscricaoResumo {
   aceitaSemCobranca?: boolean;
   responsavelId: string | null;
   responsavelNome: string | null;
+  /** Só com `ALUNO_LER`. */
   alunoId: string | null;
+  /** Quando virou aluno; nulo fora de `ACEITA`. */
+  aceitaEm: string | null;
   criadaEm: string;
   ultimaAtividadeEm: string;
   ciclo: number;
@@ -299,6 +302,8 @@ export interface FiltroDaFila {
 export interface ContagensInscricoes {
   porSituacao: Record<SituacaoInscricao, number>;
   abertas: number;
+  /** Recusadas e desistentes. */
+  encerradas: number;
   todas: number;
   retornosAtrasados: number;
   retornosHoje: number;

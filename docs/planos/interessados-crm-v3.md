@@ -1,6 +1,6 @@
 # Interessados: aceitos à vista, profissão e CRM mais completo (v3)
 
-Situação: Em andamento · Onde: branch `interessados-aceitos` (entrega 1) · Atualizado: 28/12/2026
+Situação: Em andamento · Onde: branch `interessados-aceitos` (entrega 1) · Atualizado: 29/12/2026
 
 ## Objetivo
 Quem atende acha os aceitos sem abrir o filtro, vê e filtra por profissão e ganha um CRM que avisa e acompanha.
@@ -12,9 +12,11 @@ Pedido do Saraiva e da equipe dele (28/12). Continua o [v2](interessados-crm-v2-
 | 1 | Encerrados (recusadas + desistentes) | `?situacao=ENCERRADAS`, resolvido no servidor; contagem `encerradas` | Pedido; nome do valor pelo Claude |
 | 2 | Respostas da inscrição na ficha | `GET /alunos/{alunoId}/inscricao` devolve o detalhe da inscrição; sem `ALUNO_SENSIVEL_LER`, respostas, objetivo e observação seguem nulos | Claude (mantém a regra de 19/10) |
 | 3 | Fora do escopo | Sem WhatsApp automático, sem nota automática de interessado, nada muda de etapa, reabre ou aceita sozinho | Pedido |
+| 4 | Onde ficam as respostas na ficha | Última linha do cartão Objetivo e observações (já exige `ALUNO_SENSIVEL_LER`); some no 404 | Claude, 29/12 |
+| 5 | Nome da caixa do Kanban | "Mostrar aceitas e encerradas": ela mostra as três, e "Encerrados" na faixa não inclui aceitas | Claude, 29/12 |
 
 ## Passos
-- [ ] 1. Achar os aceitos: faixa com contagem, data do aceite e "Abrir ficha", oferta depois de aprovar, respostas na ficha (servidor feito; falta a tela) — commit/run: —
+- [ ] 1. Achar os aceitos: faixa com contagem, data do aceite e "Abrir ficha", oferta depois de aprovar, respostas na ficha (servidor e tela feitos, e2e `interessados-aceitos.spec.ts`; falta publicar) — commit/run: servidor 60e71041a; tela no próximo commit da branch
 - [ ] 2. Profissão: `aluno.profissao`, destino PROFISSAO, preenchimento de quem já respondeu, filtro em Alunos e Interessados — commit/run: —
 - [ ] 3. Avisar na hora: inscrição nova, resumo de retornos, pago antes do aceite, preferências. Se não houver regra de horário e silêncio do push da equipe, perguntar — commit/run: —
 - [ ] 4. "Para fazer agora": uma fila por pessoa, calculada no servidor — commit/run: —

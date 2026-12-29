@@ -590,10 +590,12 @@ describe('CRM: estados vazios, retornos, proposta e indicadores', () => {
     expect(estadoVazio({ filtro: 'ABERTAS', meus: true, busca: '', temFiltros: false }).titulo).toBe('Nenhuma inscrição atribuída a você nesta lista.');
     expect(estadoVazio({ filtro: 'ABERTAS', meus: false, busca: '', temFiltros: true }).titulo).toBe('Nenhuma inscrição com estes filtros.');
     expect(estadoVazio({ filtro: 'ABERTAS', meus: false, busca: '', temFiltros: false }).texto).toContain('Divulgue o link');
+    expect(estadoVazio({ filtro: 'ACEITA', meus: false, busca: '', temFiltros: false }).texto).toBe('Quem você aprovar aparece aqui.');
+    expect(estadoVazio({ filtro: 'ENCERRADAS', meus: false, busca: '', temFiltros: false }).texto).toBe('Quem for recusado ou desistir aparece aqui.');
   });
 
   it('lista vazia com resultado em outra situação: diz onde (contagens já carregadas) e oferece Ver todas', () => {
-    const c = { porSituacao: { NOVA: 0, EM_CONTATO: 0, EM_NEGOCIACAO: 0, ACEITA: 1, RECUSADA: 0, DESISTIU: 2 }, abertas: 0, todas: 3, retornosAtrasados: 0, retornosHoje: 0, valorPropostasPorSituacao: { NOVA: 0, EM_CONTATO: 0, EM_NEGOCIACAO: 0, ACEITA: 0, RECUSADA: 0, DESISTIU: 0 } };
+    const c = { porSituacao: { NOVA: 0, EM_CONTATO: 0, EM_NEGOCIACAO: 0, ACEITA: 1, RECUSADA: 0, DESISTIU: 2 }, abertas: 0, encerradas: 2, todas: 3, retornosAtrasados: 0, retornosHoje: 0, valorPropostasPorSituacao: { NOVA: 0, EM_CONTATO: 0, EM_NEGOCIACAO: 0, ACEITA: 0, RECUSADA: 0, DESISTIU: 0 } };
     const v = estadoVazio({ filtro: 'ABERTAS', meus: false, busca: 'ana', temFiltros: false, contagens: c });
     expect(v).toEqual({ titulo: 'Nada encontrado para esta busca.', texto: 'Também há inscrições em: Aceitas (1), Desistiram (2).', verTodas: true });
     // A situação em que já está não se repete; sem resultado em lugar nenhum, o texto de sempre.
@@ -605,7 +607,7 @@ describe('CRM: estados vazios, retornos, proposta e indicadores', () => {
   });
 
   it('o aviso de onde há resultado vale também com etapas abertas, Meus e outros filtros', () => {
-    const c = { porSituacao: { NOVA: 1, EM_CONTATO: 2, EM_NEGOCIACAO: 0, ACEITA: 0, RECUSADA: 0, DESISTIU: 0 }, abertas: 3, todas: 3, retornosAtrasados: 0, retornosHoje: 0, valorPropostasPorSituacao: { NOVA: 0, EM_CONTATO: 0, EM_NEGOCIACAO: 0, ACEITA: 0, RECUSADA: 0, DESISTIU: 0 } };
+    const c = { porSituacao: { NOVA: 1, EM_CONTATO: 2, EM_NEGOCIACAO: 0, ACEITA: 0, RECUSADA: 0, DESISTIU: 0 }, abertas: 3, encerradas: 0, todas: 3, retornosAtrasados: 0, retornosHoje: 0, valorPropostasPorSituacao: { NOVA: 0, EM_CONTATO: 0, EM_NEGOCIACAO: 0, ACEITA: 0, RECUSADA: 0, DESISTIU: 0 } };
     // Fila em Aceitas vazia, mas há abertas: lista as etapas abertas uma a uma (não "Em atendimento").
     expect(estadoVazio({ filtro: 'ACEITA', meus: false, busca: '', temFiltros: false, contagens: c }))
       .toEqual({ titulo: 'Nenhuma inscrição nesta lista', texto: 'Também há inscrições em: Novas (1), Em contato (2).', verTodas: true });

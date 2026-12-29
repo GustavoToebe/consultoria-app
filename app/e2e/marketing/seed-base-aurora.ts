@@ -636,6 +636,7 @@ export async function prepararTreinadoraAurora(
       corpo: {
         porSituacao: { NOVA: 2, EM_CONTATO: 3, EM_NEGOCIACAO: 1, ACEITA: 8, RECUSADA: 1, DESISTIU: 0 },
         abertas: 6,
+        encerradas: 1,
         todas: 15,
         retornosAtrasados: 0,
         retornosHoje: 1,
