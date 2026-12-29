@@ -34,7 +34,8 @@ class FerramentasDeAjudaTest {
     @Test
     void perguntasReaisAchamOTopicoCerto() {
         assertThat(achados("Como funciona a Gamificação?")).first().isEqualTo("treinador/Gamificação");
-        assertThat(achados("gamificacao niveis")).contains("treinador/Gamificação", "aluno/Patente e XP");
+        assertThat(achados("gamificacao niveis")).contains("treinador/Gamificação", "aluno/Elo e XP");
+        assertThat(achados("patente")).contains("aluno/Elo e XP").doesNotContain("treinador/Criar uma automação");
         assertThat(achados("como mando o acesso pro aluno?")).anyMatch(a -> a.contains("acesso"));
         assertThat(achados("o que o aluno vê no treino?")).isNotEmpty().allMatch(a -> a.startsWith("aluno/"));
         assertThat(achados("como crio um desafio?")).first().isEqualTo("treinador/Campeonatos");

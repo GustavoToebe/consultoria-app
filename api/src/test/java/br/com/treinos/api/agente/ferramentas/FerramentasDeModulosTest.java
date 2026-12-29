@@ -51,10 +51,10 @@ class FerramentasDeModulosTest {
         var naTemporada = gamificacaoCom(temporada);
 
         assertThat(naTemporada.path("temporada").asString()).isEqualTo("Temporada fictícia (2027-01-04 a 2027-04-04)");
-        assertThat(naTemporada.path("xpEPatenteSao").asString()).contains("desta temporada");
+        assertThat(naTemporada.path("xpEEloSao").asString()).contains("desta temporada");
         var antes = gamificacaoCom(null);
         assertThat(antes.has("temporada")).isFalse();
-        assertThat(antes.has("xpEPatenteSao")).isFalse();
+        assertThat(antes.has("xpEEloSao")).isFalse();
     }
 
     @Test
@@ -75,7 +75,7 @@ class FerramentasDeModulosTest {
         var gamificacao = mock(GamificacaoService.class);
         var patente = new PatenteDto("PRATA", "Prata", 1, 150, 325L);
         when(gamificacao.doAluno(any(), eq(false))).thenReturn(new DoAluno(new Resumo(true, false, 200, patente, null,
-                new SequenciaDto(1, 2, 0), false, true, true, temporada == null ? Modo.PERMANENTE : Modo.TEMPORADA, temporada, null),
+                new SequenciaDto(1, 2, 0), false, true, true, temporada == null ? Modo.PERMANENTE : Modo.TEMPORADA, temporada, null, null, false),
                 List.of(emblemas), new Historico(null, List.of())));
         var ferramenta = new FerramentasDeModulos(mock(AlunosDoEscopo.class), gamificacao, null, null, null, null, null, null, null,
                 null, null, null, new RetornoProperties(false)).ferramentas().stream()

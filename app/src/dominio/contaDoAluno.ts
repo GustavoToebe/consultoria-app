@@ -98,18 +98,25 @@ export interface EdicaoDoMeuPerfil {
   perfil: EdicaoDoPerfil;
   /** Usar a moldura da temporada anterior; ausente = não mexeu. */
   daTemporada?: boolean | null;
+  /** Recordes em destaque (ids de exercício); `[]` = voltar ao automático, ausente = não mexeu. */
+  recordes?: string[];
+  /** Interruptor "Aparecer no ranking"; ausente = não mexeu. */
+  noRanking?: boolean;
 }
 
 export const SEM_EDICAO_DO_PERFIL: EdicaoDoMeuPerfil = { apelido: null, perfil: {} };
 
 /**
- * O "Salvar" único do detalhe junta três rotas: o apelido (`PUT /aluno/comunidade/apelido`), o perfil (`PUT
- * /aluno/comunidade/perfil`) e a moldura da temporada (`PUT /aluno/gamificacao/moldura`; `molduraEmUso` nulo = não há).
+ * O "Salvar" único do detalhe junta até cinco rotas: o apelido (`PUT /aluno/comunidade/apelido`), o perfil (`PUT
+ * /aluno/comunidade/perfil`), a moldura da temporada (`PUT /aluno/gamificacao/moldura`; `molduraEmUso` nulo = não há), os
+ * recordes (`PUT .../perfil/recordes`) e o ranking (`PUT /aluno/gamificacao/ranking/participacao`, sempre depois do perfil,
+ * que decide a reserva). Em `atuais`, ausente ou nulo = não lido, e a parte não vai.
  * Só manda o que mudou; `apelido` ausente = não manda, `null` = apaga. O apelido vai primeiro (o nome da prévia depende dele) e cada parte é gravada quando a sua rota responde: falha parcial mantém só o que falhou.
  */
 export function envioDoMeuPerfil(
   salvo: string | null, lido: PreferenciasLidas, edicao: EdicaoDoMeuPerfil, molduraEmUso: boolean | null = null,
-): { apelido?: string | null; perfil?: CorpoDoPerfil; daTemporada?: boolean } {
+  atuais: { recordes?: readonly string[] | null; participaDoRanking?: boolean | null } = {},
+): { apelido?: string | null; perfil?: CorpoDoPerfil; daTemporada?: boolean; recordes?: string[]; participaDoRanking?: boolean } {
   const envio: ReturnType<typeof envioDoMeuPerfil> = {};
   if (edicao.apelido !== null) {
     const novo = apelidoParaEnviar(edicao.apelido);
@@ -117,8 +124,11 @@ export function envioDoMeuPerfil(
   }
   if (perfilMudou(lido, edicao.perfil)) envio.perfil = corpoDoPerfil(lido, edicao.perfil);
   if (molduraEmUso !== null && edicao.daTemporada != null && edicao.daTemporada !== molduraEmUso) envio.daTemporada = edicao.daTemporada;
+  if (atuais.recordes && edicao.recordes && edicao.recordes.join() !== atuais.recordes.join()) envio.recordes = edicao.recordes;
+  if (atuais.participaDoRanking != null && edicao.noRanking !== undefined && edicao.noRanking !== atuais.participaDoRanking) {
+    envio.participaDoRanking = edicao.noRanking;
+  }
   return envio;
 }
 
-export const meuPerfilMudou = (salvo: string | null, lido: PreferenciasLidas, edicao: EdicaoDoMeuPerfil) =>
-  Object.keys(envioDoMeuPerfil(salvo, lido, edicao)).length > 0;
+export const meuPerfilMudou = (...args: Parameters<typeof envioDoMeuPerfil>) => Object.keys(envioDoMeuPerfil(...args)).length > 0;

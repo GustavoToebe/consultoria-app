@@ -20,6 +20,8 @@ export const obterRanking = ({ periodo, mes }: { periodo: PeriodoDoRanking; mes?
   requisicao<Ranking>(`/aluno/gamificacao/ranking?periodo=${periodo}${mes ? `&mes=${encodeURIComponent(mes)}` : ''}`);
 export const participarDoRanking = (participa: boolean) =>
   requisicao<void>('/aluno/gamificacao/ranking/participacao', { metodo: 'PUT', corpo: { participa } });
+/** A tela do aviso apareceu para o aluno (idempotente): é o único jeito de marcar como visto. */
+export const marcarAvisoDoRankingVisto = () => requisicao<void>('/aluno/gamificacao/ranking/aviso/visto', { metodo: 'POST' });
 export const avisarEmblemas = (avisar: boolean) => requisicao<void>('/aluno/gamificacao/avisos', { metodo: 'PUT', corpo: { avisar } });
 
 export const obterGamificacaoDoAluno = (alunoId: string) =>

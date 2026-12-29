@@ -583,7 +583,8 @@ for (const r of RESOLUCOES) for (const [nome, tags] of Object.entries(LISTAS)) {
     await expect(nova).toBeVisible();
     await expect(page.getByRole('heading', { name: `Tags da consultoria · ${tags.length}` })).toBeVisible();
     expect(await medirColunasQueAcabamCedo(page)).toEqual([]);
-    expect(await medirRolagemInterna(page)).toEqual([]);
+    // A lista pode ganhar a altura um quadro depois do título: espera o layout assentar.
+    await expect.poll(() => medirRolagemInterna(page), { timeout: 8000 }).toEqual([]);
     const vazio = await maiorVazioNosCartoes(page, '[data-testid="cartao"]');
     expect(vazio.vazio, `vazio dentro de "${vazio.cartao}"`).toBeLessThan(VAZIO_MAXIMO_NO_CARTAO);
     expect(errosDaPagina).toEqual([]);

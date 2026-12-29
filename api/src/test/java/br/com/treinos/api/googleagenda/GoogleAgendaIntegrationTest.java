@@ -474,6 +474,23 @@ class GoogleAgendaIntegrationTest extends AbstractIntegrationTest {
         assertThat(conexao(admin).get("token_cifrado")).isNull();
     }
 
+    /** O aviso de privacidade diz que a plataforma não recebe o e-mail da conta: o evento devolvido inteiro o traria. */
+    @Test
+    void todaChamadaAoCalendarioPedeSoOId() throws Exception {
+        conectar(admin);
+        marcar(admin, "09:00");
+        job.rodar();
+        GOOGLE.acessoRetirado = true;
+        marcar(admin, "10:00");
+        job.rodar();
+        GOOGLE.acessoRetirado = false;
+        conectar(admin);
+        var aoCalendario = GOOGLE.chamadas.stream()
+                .filter(c -> c.caminho().startsWith("/calendar/") && !"DELETE".equals(c.metodo())).toList();
+        assertThat(aoCalendario).extracting(GoogleDeMentira.Chamada::metodo).contains("GET", "POST", "PUT");
+        assertThat(aoCalendario).allSatisfy(c -> assertThat(c.consulta()).isEqualTo("fields=id"));
+    }
+
     @Test
     void criarRemarcarCancelarTrocarDeResponsavelEExcluirSeguemParaOGoogle() throws Exception {
         String agenda = conectar(admin);

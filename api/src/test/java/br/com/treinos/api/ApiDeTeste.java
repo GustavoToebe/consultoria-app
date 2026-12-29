@@ -291,6 +291,13 @@ public final class ApiDeTeste {
                 Map.of("codigo", codigo, "email", emailUnico("aluno"), "senha", SENHA), 200);
     }
 
+    /** Aceita a versão vigente do aviso: sem o aceite o aluno não entra no ranking. */
+    public void aceitarTermos(JsonNode... logins) throws Exception {
+        for (JsonNode login : logins) {
+            post("/termos/aceite", login, Map.of("versao", Termos.VERSAO), 200);
+        }
+    }
+
     // ---- Planos ----
 
     /** Treino válido com uids conhecidos: uma sessão de treino (segunda) e um descanso (domingo). */

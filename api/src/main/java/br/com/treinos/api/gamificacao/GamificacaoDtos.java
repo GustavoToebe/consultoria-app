@@ -1,5 +1,6 @@
 package br.com.treinos.api.gamificacao;
 
+import br.com.treinos.api.comunidade.RegrasDoPerfil.ImpedimentoDoRanking;
 import br.com.treinos.api.gamificacao.regras.Emblema;
 import br.com.treinos.api.gamificacao.regras.Patente;
 import br.com.treinos.api.gamificacao.regras.Raridade;
@@ -80,10 +81,14 @@ public final class GamificacaoDtos {
     public record DoColega(List<TemporadaDoColega> temporadas, MolduraDoColega moldura) {
     }
 
-    /** Com a gamificação desligada na consultoria, {@code ativa} é falso e o app não mostra cartão, tela nem aviso. */
+    /**
+     * Com a gamificação desligada na consultoria, {@code ativa} é falso e o app não mostra cartão, tela nem aviso.
+     * {@code avisoDoRanking}: o aluno está no ranking e ainda não viu o aviso.
+     */
     public record Resumo(boolean ativa, boolean rankingAtivo, long xp, PatenteDto patente, PatenteDto seguinte,
                          SequenciaDto sequencia, boolean participaDoRanking, boolean podeParticipar, boolean avisarEmblemas,
-                         Modo modo, TemporadaDto temporada, MolduraDaTemporada molduraDaTemporada) {
+                         Modo modo, TemporadaDto temporada, MolduraDaTemporada molduraDaTemporada,
+                         ImpedimentoDoRanking impedimentoDoRanking, boolean avisoDoRanking) {
     }
 
     /** Secreto não ganho vem sem nome, sem critério e sem progresso. */
@@ -120,14 +125,19 @@ public final class GamificacaoDtos {
     public record Comemoracao(PatenteNova patenteNova) {
     }
 
-    public record Posicao(int posicao, String nome, long xp, boolean ehVoce) {
+    /** {@code autorId} é o id de usuário (o do perfil do colega); {@code patente}, o elo atual, mesmo em mês passado. */
+    public record Posicao(int posicao, String nome, long xp, boolean ehVoce, UUID autorId, Rank patente) {
     }
 
     public enum Periodo { TEMPORADA, MES }
 
     /** A lista só vai para quem participa. {@code voce} nulo = sem XP no período. {@code mes} nulo no da temporada. */
     public record Ranking(String mes, boolean ativo, boolean participa, boolean podeParticipar, List<Posicao> primeiros, Posicao voce,
-                          Periodo periodo) {
+                          Periodo periodo, ImpedimentoDoRanking impedimentoDoRanking) {
+    }
+
+    /** O XP e a posição no perfil, no período em vigor; {@code posicao} nula sem XP nele. */
+    public record RankingNoPerfil(Periodo periodo, long xp, Integer posicao) {
     }
 
     public record Participacao(@NotNull Boolean participa) {
@@ -142,9 +152,13 @@ public final class GamificacaoDtos {
     public record Configuracao(@NotNull Boolean gamificacaoAtiva, @NotNull Boolean rankingAtivo) {
     }
 
-    /** As regras em vigor, para explicar na tela. O aluno não recebe secretos, total, alunos, ganharam nem participantes. */
+    /**
+     * As regras em vigor, para explicar na tela. O aluno não recebe secretos, alunos, ganharam, participantes nem
+     * {@code semDataDeNascimento}; o {@code total} por patente é só o número.
+     */
     public record Regras(List<PatenteDasRegras> patentes, XpDasRegras xp, SequenciaDasRegras sequencia,
-                         List<EmblemaDasRegras> emblemas, RankingDasRegras ranking, Modo modo, TemporadaDto temporada) {
+                         List<EmblemaDasRegras> emblemas, RankingDasRegras ranking, Modo modo, TemporadaDto temporada,
+                         Integer semDataDeNascimento) {
     }
 
     public record PatenteDasRegras(String codigo, String nome, List<Patente.Degrau> divisoes, int semanasEstimadas, Integer total,
@@ -174,7 +188,8 @@ public final class GamificacaoDtos {
     }
 
     /** Exportação LGPD. */
-    public record Exportacao(long xp, SequenciaDto sequencia, boolean participaDoRanking, boolean avisarEmblemas,
-                             List<Lancamento> extrato, boolean molduraDeTemporada, List<TemporadaDoHistorico> temporadas) {
+    public record Exportacao(long xp, SequenciaDto sequencia, boolean participaDoRanking, boolean saiuDoRanking, boolean avisarEmblemas,
+                             List<Lancamento> extrato, boolean molduraDeTemporada, List<TemporadaDoHistorico> temporadas,
+                             Instant rankingAvisadoEm) {
     }
 }

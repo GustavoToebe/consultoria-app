@@ -56,6 +56,7 @@ public class TentativasService {
     static final Duration ENVIO_ABANDONADO = Duration.ofHours(1);
     private static final String ENTIDADE = "CAMPEONATO_TENTATIVA";
 
+    private final ForaDaComunidade fora;
     private final ComunidadeDesafioRepository desafios;
     private final ComunidadeDesafioParticipanteRepository participantes;
     private final CampeonatoTentativaRepository tentativas;
@@ -71,7 +72,8 @@ public class TentativasService {
     public TentativasService(ComunidadeDesafioRepository desafios, ComunidadeDesafioParticipanteRepository participantes,
                              CampeonatoTentativaRepository tentativas, CampeonatoMedalhaRepository medalhas, AlunoRepository alunos,
                              LesaoRepository lesoes, VideoCurto video, AlunosDoEscopo escopo, Auditoria auditoria,
-                             PlatformTransactionManager gerenteDeTransacao) {
+                             PlatformTransactionManager gerenteDeTransacao, ForaDaComunidade fora) {
+        this.fora = fora;
         this.desafios = desafios;
         this.participantes = participantes;
         this.tentativas = tentativas;
@@ -248,7 +250,7 @@ public class TentativasService {
         }
         ComunidadeDesafioParticipante dono = participantes.findByDesafioIdAndAlunoId(d.getId(), t.getAlunoId()).orElse(null);
         Aluno colega = alunos.findById(t.getAlunoId()).orElse(null);
-        if (dono == null || !dono.isMostrarVideo() || colega == null || !colega.isAtivo() || colega.isAnonimizado()) {
+        if (dono == null || !dono.isMostrarVideo() || colega == null || fora.fora(colega)) {
             return false;
         }
         if (d.getEncerradoEm() != null) {

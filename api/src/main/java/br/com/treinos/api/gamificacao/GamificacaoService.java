@@ -4,8 +4,10 @@ import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.auditoria.Auditoria;
+import br.com.treinos.api.comunidade.ForaDaComunidade;
 import br.com.treinos.api.comunidade.NomeExibido;
 import br.com.treinos.api.comunidade.RegrasDoPerfil;
+import br.com.treinos.api.comunidade.RegrasDoPerfil.ImpedimentoDoRanking;
 import br.com.treinos.api.consultoria.Consultoria;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.gamificacao.ConquistaAlunoRepository.Ganharam;
@@ -37,6 +39,7 @@ import br.com.treinos.api.gamificacao.GamificacaoDtos.PatenteNova;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.Posicao;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.Ranking;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.RankingDasRegras;
+import br.com.treinos.api.gamificacao.GamificacaoDtos.RankingNoPerfil;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.Regras;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.Resumo;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.SequenciaDasRegras;
@@ -92,11 +95,12 @@ public class GamificacaoService {
     private final AlunosDoEscopo escopo;
     private final TemporadaAlunoRepository temporadas;
     private final RelogioDaGamificacao relogio;
+    private final ForaDaComunidade fora;
 
     public GamificacaoService(AlunoRepository alunos, ConsultoriaRepository consultorias, MotorDeGamificacao motor,
                               LeitorDeFatos leitor, GamificacaoAlunoRepository estados, ConquistaAlunoRepository conquistas,
                               XpLancamentoRepository extrato, Auditoria auditoria, AlunosDoEscopo escopo,
-                              TemporadaAlunoRepository temporadas, RelogioDaGamificacao relogio) {
+                              TemporadaAlunoRepository temporadas, RelogioDaGamificacao relogio, ForaDaComunidade fora) {
         this.alunos = alunos;
         this.consultorias = consultorias;
         this.motor = motor;
@@ -108,6 +112,7 @@ public class GamificacaoService {
         this.escopo = escopo;
         this.temporadas = temporadas;
         this.relogio = relogio;
+        this.fora = fora;
     }
 
     public Resumo resumo(UUID alunoId) {
@@ -119,12 +124,15 @@ public class GamificacaoService {
         Temporada atual = relogio.atual(agora);
         long xp = estado.xpEm(atual);
         PatenteDto patente = PatenteDto.de(xp, atual.escala());
-        boolean pode = podeParticipar(aluno.getDataNascimento(), aluno.getPerfilReservado());
-        return new Resumo(consultoria.isGamificacaoAtiva(), consultoria.isGamificacaoAtiva() && consultoria.isRankingAtivo(), xp,
+        boolean pode = podeParticipar(aluno);
+        boolean participa = pode && !estado.isForaDoRanking();
+        boolean rankingAtivo = consultoria.isGamificacaoAtiva() && consultoria.isRankingAtivo();
+        return new Resumo(consultoria.isGamificacaoAtiva(), rankingAtivo, xp,
                 patente, patente.proximo() == null ? null : PatenteDto.de(patente.proximo(), atual.escala()),
                 new SequenciaDto(estado.getSequenciaAtual(), estado.getSequenciaMaior(), estado.getFolgas()),
-                estado.isParticipaDoRanking() && pode, pode, estado.isAvisarEmblemas(), modo(atual), TemporadaDto.de(atual, hoje),
-                moldura(estado, atual, agora));
+                participa, pode, estado.isAvisarEmblemas(), modo(atual), TemporadaDto.de(atual, hoje),
+                moldura(estado, atual, agora), impedimento(aluno.getDataNascimento(), aluno.getPerfilReservado()),
+                rankingAtivo && participa && estado.getRankingAvisadoEm() == null);
     }
 
     /** O catálogo inteiro com o que já foi ganho e o progresso; com a gamificação desligada, vazio. */
@@ -190,7 +198,7 @@ public class GamificacaoService {
         GamificacaoAluno estado = estado(alunoId);
         Instant agora = relogio.agora();
         if (usar && (!consultoria().isGamificacaoAtiva() || moldura(estado, relogio.atual(agora), agora) == null)) {
-            throw new ValidacaoException("A moldura é a do rank da temporada anterior.", "MOLDURA_INDISPONIVEL",
+            throw new ValidacaoException("A moldura é a do elo da temporada anterior.", "MOLDURA_INDISPONIVEL",
                     List.of(new ApiError.FieldError("usar", "Ainda não há temporada anterior encerrada.")));
         }
         estado.usarMolduraDeTemporada(usar);
@@ -325,53 +333,115 @@ public class GamificacaoService {
         YearMonth doMes = mes(mes, hoje);
         String rotulo = daTemporada ? null : doMes.toString();
         Periodo periodo = daTemporada ? Periodo.TEMPORADA : Periodo.MES;
+        Consultoria consultoria = consultoria();
+        boolean ativo = consultoria.isGamificacaoAtiva() && consultoria.isRankingAtivo();
+        boolean pode = podeParticipar(aluno);
+        boolean participa = participa(aluno);
+        ImpedimentoDoRanking impedimento = impedimento(aluno.getDataNascimento(), aluno.getPerfilReservado());
+        if (!ativo || !participa) {
+            return new Ranking(rotulo, ativo, participa, pode, List.of(), null, periodo, impedimento);
+        }
+        List<Colocado> classificados = classificacao(periodo, atual, doMes, alunoId);
+        List<Colocado> mostrados = new ArrayList<>(classificados.subList(0, Math.min(PRIMEIROS, classificados.size())));
+        classificados.stream().skip(PRIMEIROS).filter(c -> c.aluno().alunoId().equals(alunoId)).forEach(mostrados::add);
+        Map<UUID, PatenteDto> elos = patentesDe(mostrados.stream().map(c -> c.aluno().alunoId()).toList());
+        List<Posicao> linhas = mostrados.stream().map(c -> {
+            var p = c.aluno();
+            PatenteDto elo = elos.get(p.alunoId());
+            return new Posicao(c.posicao(), NomeExibido.paraColegas(p.exibicaoDoNome(), p.nome(), p.apelido()), p.pontos(),
+                    p.alunoId().equals(alunoId), p.usuarioId(), new Rank(elo.codigo(), elo.nome(), elo.divisao()));
+        }).toList();
+        return new Ranking(rotulo, true, true, true, linhas.subList(0, Math.min(PRIMEIROS, linhas.size())),
+                linhas.stream().filter(Posicao::ehVoce).findFirst().orElse(null), periodo, null);
+    }
+
+    /**
+     * O XP e a posição do dono do perfil no ranking em vigor (temporada, ou o mês corrente na regra permanente), pela mesma conta
+     * do ranking. Nulo com o ranking desligado, se o dono não participa ou se quem olha (e não é o dono) não participa; ao
+     * colega, nulo também enquanto o dono não viu o aviso.
+     */
+    @Transactional(readOnly = true)
+    public RankingNoPerfil noRankingDoPerfil(UUID donoId, UUID quemOlhaId) {
+        Consultoria consultoria = consultoria();
+        if (!consultoria.isGamificacaoAtiva() || !consultoria.isRankingAtivo() || !participa(aluno(donoId))
+                || (!donoId.equals(quemOlhaId) && (!avisadoDoRanking(donoId) || !participa(aluno(quemOlhaId))))) {
+            return null;
+        }
+        Instant agora = relogio.agora();
+        Temporada atual = relogio.atual(agora);
+        Periodo periodo = atual.ehPre() ? Periodo.MES : Periodo.TEMPORADA;
+        return classificacao(periodo, atual, YearMonth.from(LeitorDeFatos.dia(agora)), quemOlhaId).stream()
+                .filter(c -> c.aluno().alunoId().equals(donoId)).findFirst()
+                .map(c -> new RankingNoPerfil(periodo, c.aluno().pontos(), c.posicao()))
+                .orElse(new RankingNoPerfil(periodo, 0, null));
+    }
+
+    /** O aluno já viu o aviso do ranking: só então os colegas o veem no ranking e no perfil completo. */
+    @Transactional(readOnly = true)
+    public boolean avisadoDoRanking(UUID alunoId) {
+        return estados.findById(alunoId).map(e -> e.getRankingAvisadoEm() != null).orElse(false);
+    }
+
+    /** Viu o aviso e não saiu do ranking: só então o colega recebe o que o perfil ganhou com ele. Quem recusa volta ao de antes. */
+    @Transactional(readOnly = true)
+    public boolean aceitouORanking(UUID alunoId) {
+        return estados.findById(alunoId).map(e -> e.getRankingAvisadoEm() != null && !e.isForaDoRanking()).orElse(false);
+    }
+
+    /** As semanas seguidas já gravadas; sem linha, zero. Só leitura (não recalcula). */
+    @Transactional(readOnly = true)
+    public int semanasSeguidas(UUID alunoId) {
+        return estados.findById(alunoId).map(GamificacaoAluno::getSequenciaAtual).orElse(0);
+    }
+
+    private record Colocado(GamificacaoAlunoRepository.NoPeriodo aluno, int posicao) {
+    }
+
+    /** Como {@code quemOlhaId} vê: os colegas que já viram o aviso e ele mesmo. O filtro vem antes da numeração, sem buraco. */
+    private List<Colocado> classificacao(Periodo periodo, Temporada atual, YearMonth doMes, UUID quemOlhaId) {
+        boolean daTemporada = periodo == Periodo.TEMPORADA;
         LocalDate de = daTemporada ? atual.inicio() : doMes.atDay(1);
         LocalDate ate = daTemporada ? atual.fim() : doMes.atEndOfMonth();
         // No mês em que as temporadas começam não se somam as duas regras.
         if (!atual.ehPre() && de.isBefore(Temporada.INICIO) && !ate.isBefore(Temporada.INICIO)) {
             de = Temporada.INICIO;
         }
-        Consultoria consultoria = consultoria();
-        boolean ativo = consultoria.isGamificacaoAtiva() && consultoria.isRankingAtivo();
-        boolean pode = podeParticipar(aluno.getDataNascimento(), aluno.getPerfilReservado());
-        boolean participa = pode && estados.findById(alunoId).map(GamificacaoAluno::isParticipaDoRanking).orElse(false);
-        if (!ativo || !participa) {
-            return new Ranking(rotulo, ativo, participa, pode, List.of(), null, periodo);
-        }
-        var elegiveis = estados.rankingDoPeriodo(de, ate).stream()
-                .filter(p -> podeParticipar(p.dataNascimento(), p.perfilReservado()))
+        Set<UUID> semAcesso = fora.porPrazoOuContrato();
+        var elegiveis = estados.rankingDoPeriodo(de, ate, quemOlhaId).stream()
+                .filter(p -> !semAcesso.contains(p.alunoId()) && impedimento(p.dataNascimento(), p.perfilReservado()) == null)
                 .sorted(Comparator.comparing(GamificacaoAlunoRepository.NoPeriodo::pontos).reversed()
                         .thenComparing(p -> p.alunoId()))
                 .toList();
-        List<Posicao> primeiros = new ArrayList<>();
-        Posicao voce = null;
+        List<Colocado> classificados = new ArrayList<>(elegiveis.size());
         int posicao = 0;
         for (int i = 0; i < elegiveis.size(); i++) {
-            var p = elegiveis.get(i);
             // Empate divide a posição: só muda quando os pontos mudam.
-            if (i == 0 || !p.pontos().equals(elegiveis.get(i - 1).pontos())) {
+            if (i == 0 || !elegiveis.get(i).pontos().equals(elegiveis.get(i - 1).pontos())) {
                 posicao = i + 1;
             }
-            Posicao linha = new Posicao(posicao, NomeExibido.paraColegas(p.exibicaoDoNome(), p.nome(), p.apelido()), p.pontos(),
-                    p.alunoId().equals(alunoId));
-            if (i < PRIMEIROS) {
-                primeiros.add(linha);
-            }
-            if (linha.ehVoce()) {
-                voce = linha;
-            }
+            classificados.add(new Colocado(elegiveis.get(i), posicao));
         }
-        return new Ranking(rotulo, true, true, true, primeiros, voce, periodo);
+        return classificados;
     }
 
-    /** Menor de idade (ou sem data de nascimento) e perfil reservado nunca participam. */
+    /** Menor de idade (ou sem data de nascimento) e perfil reservado nunca participam. A escolha não conta como aviso visto. */
     public void participar(UUID alunoId, boolean participa) {
         Aluno aluno = aluno(alunoId);
-        if (participa && !podeParticipar(aluno.getDataNascimento(), aluno.getPerfilReservado())) {
+        if (participa && !podeParticipar(aluno)) {
             throw new ValidacaoException("O ranking é só para maiores de idade com o perfil visível.", "RANKING_INDISPONIVEL",
                     List.of(new ApiError.FieldError("participa", "O ranking é só para maiores de idade com o perfil visível.")));
         }
         estado(alunoId).participar(participa);
+    }
+
+    /**
+     * O único lugar que grava o aviso visto: o app chama quando a tela do aviso aparece para o próprio aluno. Só grava com o
+     * aviso pendente: quem ainda não é elegível continua por avisar. Repetir não muda nada.
+     */
+    public void verAvisoDoRanking(UUID alunoId) {
+        if (resumo(alunoId).avisoDoRanking()) {
+            estado(alunoId).verAvisoDoRanking(Instant.now());
+        }
     }
 
     public void avisar(UUID alunoId, boolean avisar) {
@@ -398,6 +468,7 @@ public class GamificacaoService {
     /**
      * As regras para a equipe, com as contagens dos alunos ativos da consultoria (com a trava "só os próprios alunos", dos
      * próprios). Vale com a gamificação desligada. Sem a permissão de ver aluno, os nomes não vão.
+     * {@code semDataDeNascimento}: quantos deles ficam fora do ranking por falta da data.
      */
     @Transactional(readOnly = true)
     public Regras regrasDaEquipe(boolean veAlunos) {
@@ -409,13 +480,12 @@ public class GamificacaoService {
         List<NaExplicacao> meus = todos.stream().filter(a -> alcance.contains(a.alunoId())).toList();
         Map<String, Long> ganharam = conquistas.quantosGanharam(alcance).stream()
                 .collect(Collectors.toMap(Ganharam::tipo, Ganharam::alunos));
-        // Quem ainda não foi calculado na temporada atual está no começo dela.
-        Map<Patente, List<AlunoNaPatente>> porPatente = meus.stream()
-                .map(a -> new AlunoNaPatente(a.alunoId(), a.nome(),
-                        atual.ehPre() || Integer.valueOf(atual.codigo()).equals(a.temporada()) ? a.xp() : 0))
-                .collect(Collectors.groupingBy(a -> Patente.de(a.xp(), atual.escala()).patente()));
-        int participantes = (int) meus.stream()
-                .filter(a -> a.participaDoRanking() && podeParticipar(a.dataNascimento(), a.perfilReservado())).count();
+        Map<Patente, List<AlunoNaPatente>> porPatente = porPatente(meus, atual);
+        Set<UUID> semAcesso = fora.porPrazoOuContrato();
+        // Os que aparecem no ranking: elegíveis, não saíram e já viram o aviso.
+        int participantes = (int) meus.stream().filter(a -> a.usuarioId() != null && a.rankingAvisadoEm() != null
+                && !a.foraDoRanking() && !semAcesso.contains(a.alunoId()) && a.acessoDesativado() == null
+                && impedimento(a.dataNascimento(), a.perfilReservado()) == null).count();
         List<PatenteDasRegras> patentes = Arrays.stream(Patente.values()).map(p -> {
             List<AlunoNaPatente> nela = porPatente.getOrDefault(p, List.of());
             return patente(p, atual, nela.size(), veAlunos ? nela : null);
@@ -424,10 +494,14 @@ public class GamificacaoService {
                 .map(e -> emblema(e, atual,
                         e.familia() == Familia.DIARIO ? null : ganharam.getOrDefault(e.name(), 0L).intValue()))
                 .toList();
-        return regras(atual, hoje, patentes, emblemas, participantes);
+        return regras(atual, hoje, patentes, emblemas, participantes,
+                (int) meus.stream().filter(a -> a.dataNascimento() == null).count());
     }
 
-    /** As regras para o aluno: sem secretos e sem contagem da consultoria; desligada, sem patentes nem emblemas. */
+    /**
+     * As regras para o aluno: sem secretos; da consultoria só quantos alunos ativos há em cada patente, sem nomes. Desligada,
+     * sem patentes nem emblemas.
+     */
     @Transactional(readOnly = true)
     public Regras regrasDoAluno(UUID alunoId) {
         aluno(alunoId);
@@ -435,16 +509,26 @@ public class GamificacaoService {
         LocalDate hoje = LeitorDeFatos.dia(agora);
         Temporada atual = relogio.atual(agora);
         if (!consultoria().isGamificacaoAtiva()) {
-            return regras(atual, hoje, List.of(), List.of(), null);
+            return regras(atual, hoje, List.of(), List.of(), null, null);
         }
-        return regras(atual, hoje, Arrays.stream(Patente.values()).map(p -> patente(p, atual, null, null)).toList(),
+        Map<Patente, List<AlunoNaPatente>> porPatente = porPatente(estados.alunosNaExplicacao(), atual);
+        return regras(atual, hoje, Arrays.stream(Patente.values())
+                        .map(p -> patente(p, atual, porPatente.getOrDefault(p, List.of()).size(), null)).toList(),
                 Arrays.stream(Emblema.values()).filter(e -> e.familia() != Familia.SECRETO)
                         .map(e -> emblema(e, atual, null)).toList(),
-                null);
+                null, null);
+    }
+
+    /** Quem ainda não foi calculado na temporada atual está no começo dela. */
+    private static Map<Patente, List<AlunoNaPatente>> porPatente(List<NaExplicacao> alunos, Temporada atual) {
+        return alunos.stream()
+                .map(a -> new AlunoNaPatente(a.alunoId(), a.nome(),
+                        atual.ehPre() || Integer.valueOf(atual.codigo()).equals(a.temporada()) ? a.xp() : 0))
+                .collect(Collectors.groupingBy(a -> Patente.de(a.xp(), atual.escala()).patente()));
     }
 
     private static Regras regras(Temporada atual, LocalDate hoje, List<PatenteDasRegras> patentes, List<EmblemaDasRegras> emblemas,
-                                 Integer participantes) {
+                                 Integer participantes, Integer semDataDeNascimento) {
         Map<Raridade, Integer> porRaridade = new EnumMap<>(Raridade.class);
         for (Raridade r : Raridade.values()) {
             porRaridade.put(r, atual.ehPre() ? r.xp() : 0);
@@ -458,7 +542,7 @@ public class GamificacaoService {
                 new SequenciaDasRegras(Calculo.TETO_DE_DIAS_SEM_DIA_FIXO, Calculo.SEMANAS_POR_FOLGA, Calculo.MAXIMO_DE_FOLGAS),
                 emblemas,
                 new RankingDasRegras(PRIMEIROS, atual.ehPre() && XP_DE_EMBLEMA_CONTA_NO_RANKING, participantes),
-                modo(atual), TemporadaDto.de(atual, hoje));
+                modo(atual), TemporadaDto.de(atual, hoje), semDataDeNascimento);
     }
 
     private static PatenteDasRegras patente(Patente p, Temporada atual, Integer total, List<AlunoNaPatente> nela) {
@@ -493,15 +577,27 @@ public class GamificacaoService {
         Instant agora = relogio.agora();
         List<TemporadaDoHistorico> historico = temporadas.findByAlunoIdOrderByTemporadaDesc(alunoId).stream()
                 .map(l -> historico(l, agora)).toList();
-        return e == null ? new Exportacao(0, new SequenciaDto(0, 0, 0), false, true, linhas, false, historico)
+        // Sem o aluno(id): anonimizado também exporta. A participação é a mesma regra do resumo.
+        boolean participa = alunos.findById(alunoId).map(this::participa).orElse(false);
+        return e == null ? new Exportacao(0, new SequenciaDto(0, 0, 0), participa, false, true, linhas, false, historico, null)
                 : new Exportacao(e.getXpTotal(), new SequenciaDto(e.getSequenciaAtual(), e.getSequenciaMaior(), e.getFolgas()),
-                        e.isParticipaDoRanking(), e.isAvisarEmblemas(), linhas, e.isMolduraDeTemporada(), historico);
+                        participa, e.isForaDoRanking(), e.isAvisarEmblemas(), linhas, e.isMolduraDeTemporada(), historico,
+                        e.getRankingAvisadoEm());
     }
 
-    private static boolean podeParticipar(LocalDate nascimento, Boolean perfilReservado) {
-        LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
-        return RegrasDoPerfil.maiorDeIdade(nascimento, hoje)
-                && !RegrasDoPerfil.reservadoEfetivo(perfilReservado, nascimento, hoje);
+    private static ImpedimentoDoRanking impedimento(LocalDate nascimento, Boolean perfilReservado) {
+        return RegrasDoPerfil.impedimentoDoRanking(perfilReservado, nascimento, LocalDate.now(Fuso.BRASILIA));
+    }
+
+    /** Elegível ao ranking: com acesso ao app, maior, com o perfil visível e não fora ({@link ForaDaComunidade}). */
+    private boolean podeParticipar(Aluno aluno) {
+        return aluno.getUsuarioId() != null && impedimento(aluno.getDataNascimento(), aluno.getPerfilReservado()) == null
+                && !fora.fora(aluno);
+    }
+
+    /** Elegível e não saiu. */
+    private boolean participa(Aluno aluno) {
+        return podeParticipar(aluno) && !estados.findById(aluno.getId()).map(GamificacaoAluno::isForaDoRanking).orElse(false);
     }
 
     private Map<Emblema, Instant> ganhos(UUID alunoId) {

@@ -57,7 +57,7 @@ class ComunidadeServiceTest {
     void setUp() {
         service = new ComunidadeService(aulas, aulaComentarios, muralPosts, muralReacoes, muralComentarios,
                 conquistas, alunos, usuarios, fotos, denuncias, configuracao, reacoes, enquetes, capas,
-                new PostsVisiveisDoMural(muralPosts, alunos), pods, playlists, desafios, eventos);
+                new PostsVisiveisDoMural(muralPosts, alunos), pods, playlists, desafios, eventos, mock(ForaDaComunidade.class));
         eu = new UsuarioAutenticado(usuarioId, consultoriaId, "ALUNO", alunoId);
     }
 

@@ -107,13 +107,13 @@ export function DesenhoComEnfeites({ patente, tons }: { patente: FaceDaPatente; 
   );
 }
 
-/** O quadro que cabe tudo: as asas sobem mais do que o resto. */
-const quadroDe = (codigo: CodigoDaPatente) => (ENFEITES_DA_PATENTE[codigo].penas ? { lado: 266, alto: 153 } : { lado: 210, alto: 112 });
+/** O quadro que cabe tudo: as asas sobem mais do que o resto. `alto`: do topo ao centro do símbolo. */
+export const quadroDaPatente = (codigo: CodigoDaPatente) => (ENFEITES_DA_PATENTE[codigo].penas ? { lado: 266, alto: 153 } : { lado: 210, alto: 112 });
 
 /** A patente enfeitada, na lista de "Como funciona". Decorativa: o nome está escrito ao lado. */
 export function PatenteComEnfeites({ patente, tamanho }: { patente: FaceDaPatente; tamanho: number }) {
   const { modo } = useTema();
-  const { lado, alto } = quadroDe(patente.codigo);
+  const { lado, alto } = quadroDaPatente(patente.codigo);
   return (
     <Svg width={tamanho} height={tamanho} viewBox={`${-lado / 2} ${-alto} ${lado} ${lado}`} aria-hidden>
       <DesenhoComEnfeites patente={patente} tons={tonsDaPatente(patente.codigo, modo)} />

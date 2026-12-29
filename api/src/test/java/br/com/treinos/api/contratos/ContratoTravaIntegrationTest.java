@@ -128,6 +128,22 @@ class ContratoTravaIntegrationTest extends AbstractIntegrationTest {
     // ---- a trava ----
 
     @Test
+    void sairDoRankingPassaNasTravasMasEntrarContinuaBarrado() throws Exception {
+        String rota = "/aluno/gamificacao/ranking/participacao";
+        String contrato = vencido().get("id").asString();
+        travaDoContrato(api.put(rota, loginDoAluno, Map.of("participa", true), 403));
+        api.put(rota, loginDoAluno, Map.of("participa", false), 204);
+        travaDoContrato(api.get("/aluno/gamificacao/ranking", loginDoAluno, 403));
+        assertThat(jdbc.queryForObject("select fora_do_ranking from gamificacao_aluno where aluno_id = ?", Boolean.class, aluno))
+                .isTrue();
+
+        definirPrazo(contrato, 48);
+        pausarPorAtraso();
+        travaDoAtraso(api.put(rota, loginDoAluno, Map.of("participa", true), 403));
+        api.put(rota, loginDoAluno, Map.of("participa", false), 204);
+    }
+
+    @Test
     void contratoPendenteVencidoBarraForaDaListaEPassaNasRotasLiberadas() throws Exception {
         api.publicarTreino(admin, aluno, ApiDeTeste.treino().conteudo());
         JsonNode contrato = vencido();

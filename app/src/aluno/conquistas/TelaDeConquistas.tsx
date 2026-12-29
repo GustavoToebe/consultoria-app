@@ -1,11 +1,13 @@
 import { useLocalSearchParams } from 'expo-router';
-import { CircleHelp } from 'lucide-react-native';
+import { CircleHelp, Gem } from 'lucide-react-native';
 import { useState } from 'react';
 import { useWindowDimensions } from 'react-native';
 
 import { obterResumoDaGamificacao } from '../../api/gamificacao';
 import { degrauAnterior } from '../../dominio/comemoracaoDaPatente';
 import { PainelDaPatente } from '../../gamificacao/PainelDaPatente';
+import { FolhaPerfilDoColega } from '../../comunidade/FolhaPerfilDoColega';
+import { FolhaDosElos } from '../../gamificacao/explicacao/FolhaDosElos';
 import { useAluno } from '../../offline/AlunoProvider';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { LARGURA_MENU_LATERAL } from '../../tema/tokens';
@@ -16,6 +18,7 @@ import { Cartao } from '../../ui/Cartao';
 import { textoDoErro } from '../../ui/erros';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro, Vazio } from '../../ui/Estados';
+import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { useCarregar } from '../../ui/useCarregar';
 import { useTreinoEmAndamentoAtual } from '../barra/TreinoEmAndamento';
 import { TelaDoAluno } from '../TelaDoAluno';
@@ -31,7 +34,7 @@ import { SuasTemporadas } from './SuasTemporadas';
 type Aba = 'emblemas' | 'extrato' | 'ranking';
 
 /**
- * "Conquistas" (gamificação, G7): patente, sequência, emblemas, extrato de XP e o ranking; com as temporadas valendo, a atual
+ * "Conquistas" (gamificação, G7): elo, sequência, emblemas, extrato de XP e o ranking; com as temporadas valendo, a atual
  * em destaque e as que passaram. Precisa de internet. Se a temporada acabou ou o aluno subiu, e ele ainda não viu, comemora aqui.
  */
 export function TelaDeConquistas() {
@@ -41,6 +44,8 @@ export function TelaDeConquistas() {
   const resumo = useCarregar(online && retornoHabilitado ? 'conquistas' : null, () => obterResumoDaGamificacao());
   const [escolhida, setAba] = useState<Aba>(params.aba === 'ranking' ? 'ranking' : 'emblemas');
   const [explicando, setExplicando] = useState(false);
+  const [vendoElos, setVendoElos] = useState(false);
+  const [perfilAberto, setPerfilAberto] = useState<string | null>(null);
   const largo = useWindowDimensions().width >= LARGURA_MENU_LATERAL;
   const dados = resumo.dados;
   const comemoracao = useComemoracaoDaPatente(dados?.ativa ? 'novidades-na-galeria' : null, {
@@ -61,22 +66,29 @@ export function TelaDeConquistas() {
     const aba: Aba = escolhida === 'ranking' && !dados.rankingAtivo ? 'emblemas' : escolhida;
     const abas: { valor: Aba; rotulo: string }[] = [{ valor: 'emblemas', rotulo: 'Emblemas' }, { valor: 'extrato', rotulo: 'Extrato' }];
     if (dados.rankingAtivo) abas.push({ valor: 'ranking', rotulo: 'Ranking' });
-    const comoFunciona = <Botao tipo="fantasma" Icone={CircleHelp} rotulo="Como funciona" aoTocar={() => setExplicando(true)} />;
-    // Como no cartão do Início: o botão vai na faixa do título e, no celular, embaixo (ali ele quebraria a linha).
+    // Como no cartão do Início: os botões vão na faixa do título e, no celular, embaixo (ali eles quebrariam a linha).
+    const acoes = (
+      <LinhaDeAcoes>
+        <Botao tipo="fantasma" Icone={Gem} rotulo="Ver elos" aoTocar={() => setVendoElos(true)} />
+        <Botao tipo="fantasma" Icone={CircleHelp} rotulo="Como funciona" aoTocar={() => setExplicando(true)} />
+      </LinhaDeAcoes>
+    );
     return (
       <>
-        <Cartao titulo={dados.temporada ? 'Temporada atual' : 'Sua patente'} acoes={largo ? comoFunciona : undefined}>
+        <Cartao titulo={dados.temporada ? 'Temporada atual' : 'Seu elo'} acoes={largo ? acoes : undefined}>
           {comemoracao.divisao
             ? <SubiuDeDivisao nova={comemoracao.divisao} aoMostrar={comemoracao.aoMostrar} />
             : <PainelDaPatente resumo={dados} tamanho={dados.temporada ? 96 : 64} aoTocarNoSimbolo={() => setRevendo(true)} />}
-          {largo ? null : comoFunciona}
+          {largo ? null : acoes}
         </Cartao>
         {dados.temporada ? <SuasTemporadas atual={dados.temporada} /> : null}
-        <ComoFunciona aberta={explicando} aoFechar={() => setExplicando(false)} resumo={dados} />
+        <ComoFunciona aberta={explicando} aoFechar={() => setExplicando(false)} />
+        <FolhaDosElos aberta={vendoElos} aoFechar={() => setVendoElos(false)} />
         <Abas abas={abas} ativa={aba} aoMudar={setAba}>
           {aba === 'emblemas' ? <EmblemasDoAluno avisar={dados.avisarEmblemas} novas={comemoracao.novidades} modo={dados.modo} />
-            : aba === 'extrato' ? <ExtratoDeXp modo={dados.modo} /> : <RankingDeXp />}
+            : aba === 'extrato' ? <ExtratoDeXp modo={dados.modo} /> : <RankingDeXp aoAbrirPerfil={setPerfilAberto} />}
         </Abas>
+        <FolhaPerfilDoColega autorId={perfilAberto} online={online} aoFechar={() => setPerfilAberto(null)} />
         <ComemoracaoDoFimDeTemporada {...comemoracao.fimDeTemporada} />
         <ComemoracaoDaPatente subida={comemoracao.telaCheia} aoMostrar={comemoracao.aoMostrar} aoFechar={comemoracao.fechar} />
         <ComemoracaoDaPatente subida={revendo ? { de: degrauAnterior(dados.patente), para: dados.patente, seguinte: dados.seguinte, xp: dados.xp } : null}

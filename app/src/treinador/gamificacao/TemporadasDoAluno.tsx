@@ -17,7 +17,7 @@ const numeros = (t: TemporadaDoHistorico) => [
   ...numerosDaTemporada(t).slice(1).map((n) => `${n.valor} ${n.rotulo.toLowerCase()}`),
 ].join(' · ');
 
-/** "Temporadas" na ficha: o melhor rank e uma linha por temporada que passou, da mais nova para a mais antiga, já com os números. */
+/** "Temporadas" na ficha: o melhor elo e uma linha por temporada que passou, da mais nova para a mais antiga, já com os números. */
 export function TemporadasDoAluno({ historico: { melhor, itens }, atual }: { historico: HistoricoDeTemporadas; atual: number }) {
   const { cores } = useTema();
   return (
@@ -25,7 +25,7 @@ export function TemporadasDoAluno({ historico: { melhor, itens }, atual }: { his
       <View style={estilos.topo}>
         <Texto variante="rotulo">Temporadas anteriores</Texto>
         {melhor && itens.length ? (
-          <Texto variante="pequeno">{`Melhor rank: ${nomeDaPatente(melhor.rank)}, ${melhor.codigo === atual ? 'na atual' : melhor.nome}`}</Texto>
+          <Texto variante="pequeno">{`Melhor elo: ${nomeDaPatente(melhor.rank)}, ${melhor.codigo === atual ? 'na atual' : melhor.nome}`}</Texto>
         ) : null}
       </View>
       {itens.length ? (
@@ -46,7 +46,7 @@ export function TemporadasDoAluno({ historico: { melhor, itens }, atual }: { his
             ))}
           </Grade>
         </View>
-      ) : <Texto variante="suave">Nenhuma ainda. O rank final aparece aqui quando a temporada termina.</Texto>}
+      ) : <Texto variante="suave">Nenhuma ainda. O elo final aparece aqui quando a temporada termina.</Texto>}
     </View>
   );
 }

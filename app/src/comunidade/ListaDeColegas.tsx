@@ -27,7 +27,7 @@ import { FotoDoColega } from './FotoDoColega';
 const FOTO = 40;
 const CHAVE = 'colegas-da-comunidade';
 /**
- * Coluna mínima da lista (foto, nome, nível e "Ver perfil"): em 1280 da web cabem duas, e o nome fica perto do botão
+ * Coluna mínima da lista (foto, nome, elo e "Ver perfil"): em 1280 da web cabem duas, e o nome fica perto do botão
  * em vez de cruzar a tela (4.10: espaço extra vira coluna, nunca linha esticada). Celular e tela estreita: uma coluna.
  */
 const MINIMO_DA_COLUNA = 400;
@@ -49,7 +49,7 @@ function ErroDaLista({ erro, tentarDeNovo }: { erro: unknown; tentarDeNovo: () =
 /**
  * Colegas da consultoria com o perfil visível (decisão 12: quem reservou não aparece), por nome, 30 por vez com "Ver mais".
  * Cada linha: foto na moldura simples em tom neutro (a lista não traz a cor nem a moldura de cada um, e pintar todos de azul
- * diria uma escolha que não é deles), nome (já montado pelo servidor pela escolha do colega) e nível; "Ver perfil" (ou tocar no nome) abre a folha do perfil. O total
+ * diria uma escolha que não é deles), nome (já montado pelo servidor pela escolha do colega) e elo; "Ver perfil" (ou tocar no nome) abre a folha do perfil. O total
  * da API só decide se há mais: nunca aparece escrito nem é comparado com nada. Montada só com internet (a tela da Comunidade
  * já troca tudo pelo aviso de sem conexão).
  */
@@ -85,7 +85,7 @@ export function ListaDeColegas({ aoAbrir }: { aoAbrir: (autorId: string) => void
   };
 
   return (
-    <Cartao titulo="Colegas" descricao="Quem deixou o perfil visível na Comunidade. Abra para ver nível, insígnias e recordes.">
+    <Cartao titulo="Colegas" descricao="Quem deixou o perfil visível na Comunidade. Abra para ver elo, insígnias e recordes.">
       {lista.erro ? (
         <ErroDaLista erro={lista.erro} tentarDeNovo={lista.recarregar} />
       ) : !dados ? (

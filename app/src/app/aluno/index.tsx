@@ -18,6 +18,7 @@ import { ComemoracaoDaPatente, ComemoracaoDoFimDeTemporada } from '../../aluno/c
 import { useComemoracaoDaPatente } from '../../aluno/conquistas/patente/useComemoracaoDaPatente';
 import { ParaFazer } from '../../aluno/ParaFazer';
 import { ProgressoSemana } from '../../aluno/ProgressoSemana';
+import { AvisoDoRanking } from '../../aluno/inicio/AvisoDoRanking';
 import { AvisosDoInicio } from '../../aluno/inicio/AvisosDoInicio';
 import { CartaoDietaDeHoje } from '../../aluno/inicio/CartaoDietaDeHoje';
 import { CartaoVitrineLarga } from '../../aluno/inicio/CartaoVitrineLarga';
@@ -221,6 +222,7 @@ export default function InicioAluno() {
       <CartaoInstalarPwa onde="inicio" />
       <ComemoracaoDoFimDeTemporada {...comemoracao.fimDeTemporada} />
       <ComemoracaoDaPatente subida={comemoracao.telaCheia} aoMostrar={comemoracao.aoMostrar} aoFechar={comemoracao.fechar} />
+      <AvisoDoRanking ocupado={!!andamento || !!comemoracao.telaCheia || !!comemoracao.fimDeTemporada.fim} />
     </TelaDoAluno>
   );
 }

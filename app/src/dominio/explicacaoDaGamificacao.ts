@@ -35,8 +35,8 @@ export const RITMO_DA_ESTIMATIVA: Record<ModoDaGamificacao, string> = {
 };
 
 export const regrasDasPatentes = ({ xp, modo }: Pick<RegrasDaGamificacao, 'xp' | 'modo'>) => [
-  'A ordem é III, II, I e depois a próxima patente.',
-  modo === 'TEMPORADA' ? 'Toda temporada recomeça em Ferro III. No meio dela, parar de treinar não derruba a patente.' : 'Parar de treinar não derruba a patente.',
+  'A ordem é III, II, I e depois o próximo elo.',
+  modo === 'TEMPORADA' ? 'Toda temporada recomeça em Ferro III. No meio dela, parar de treinar não derruba o elo.' : 'Parar de treinar não derruba o elo.',
   `Reabrir um treino tira o XP dele e, se a semana deixar de estar cumprida, os ${xp.semanaCumprida} dela também.`,
 ] as const;
 
@@ -47,11 +47,11 @@ export function regrasDaTemporada(t: Temporada, leitor: Leitor) {
     `${t.nome}: ${periodoDaTemporada(t)}. ${textoDoFimDaTemporada(t)}.`,
     `Cada temporada tem ${SEMANAS_DA_TEMPORADA} semanas, igual para todo mundo, e começa logo depois da outra.`,
     `O resultado sai ${HORAS_ATE_O_RESULTADO} horas depois do fim, para dar tempo ao treino feito sem internet. Depois disso não muda mais.`,
-    `O rank final fica no ${historico} para sempre e vira moldura da ${moldura} durante a temporada seguinte.`,
+    `O elo final fica no ${historico} para sempre e vira moldura da ${moldura} durante a temporada seguinte.`,
   ] as const;
 }
 
-/** Todos os degraus em ordem, no formato da patente do aluno (com o início do próximo). */
+/** Todos os degraus em ordem, no formato do elo do aluno (com o início do próximo). */
 export function degraus(patentes: readonly PatenteDasRegras[]): PatenteDoAluno[] {
   const todos = patentes.flatMap((p) => p.divisoes.map((d) => ({ codigo: p.codigo, nome: p.nome, divisao: d.divisao, inicio: d.xp })));
   return todos.map((d, i) => ({ ...d, proximo: todos[i + 1]?.inicio ?? null }));
@@ -65,12 +65,15 @@ export const EXEMPLO_DA_PATENTE = {
 export const EXEMPLO_DOS_EMBLEMAS: readonly Pick<FaceDoEmblema, 'familia' | 'grau' | 'raridade'>[] = [
   { familia: 'PRESENCA', grau: 1, raridade: 'COMUM' }, { familia: 'SEQUENCIA', grau: 2, raridade: 'RARO' }, { familia: 'RECORDE', grau: 3, raridade: 'EPICO' },
 ];
-/** Na temporada o ranking soma o mesmo XP da patente: o de "você" é o do exemplo acima. */
-export const exemploDoRanking = (modo: ModoDaGamificacao): PosicaoNoRanking[] => [
-  { posicao: 1, nome: 'Aluno A', xp: 240, ehVoce: false },
-  { posicao: 2, nome: 'Aluno B', xp: modo === 'TEMPORADA' ? EXEMPLO_DA_PATENTE.TEMPORADA.xp : 215, ehVoce: true },
-  { posicao: 3, nome: 'Aluno C', xp: 190, ehVoce: false },
-];
+/** Na temporada o ranking soma o mesmo XP do elo: o de "você" é o do exemplo acima. */
+export const exemploDoRanking = (modo: ModoDaGamificacao): PosicaoNoRanking[] => {
+  const { patente } = EXEMPLO_DA_PATENTE[modo];
+  return [
+    { posicao: 1, nome: 'Aluno A', xp: 240, ehVoce: false, patente },
+    { posicao: 2, nome: 'Aluno B', xp: modo === 'TEMPORADA' ? EXEMPLO_DA_PATENTE.TEMPORADA.xp : 215, ehVoce: true, patente },
+    { posicao: 3, nome: 'Aluno C', xp: 190, ehVoce: false, patente: { codigo: patente.codigo, nome: patente.nome, divisao: 3 } },
+  ];
+};
 
 export type FonteDeXp = 'TREINO' | 'PARCIAL' | 'SEMANA' | 'RECORDE' | 'EMBLEMA';
 
@@ -134,8 +137,8 @@ export function regrasDaSequencia(s: RegrasDaGamificacao['sequencia'], leitor: L
 
 export function regrasDoRanking({ ranking: r, modo }: Pick<RegrasDaGamificacao, 'ranking' | 'modo'>, leitor: Leitor) {
   return [
-    `Só entra quem escolheu participar e ganhou XP ${modo === 'TEMPORADA' ? 'na temporada' : 'no mês'}.`,
-    'Ficam fora: menor de idade, cadastro sem data de nascimento, perfil reservado e aluno inativo.',
+    `A entrada é automática e dá para sair quando quiser. Aparece quem ganhou XP ${modo === 'TEMPORADA' ? 'na temporada' : 'no mês'}.`,
+    `Ficam fora: quem saiu, menor de idade, cadastro sem data de nascimento, perfil reservado${leitor === 'aluno' ? '' : ', aluno sem acesso ao app'}, aluno inativo. Os colegas só veem ${leitor === 'aluno' ? 'você depois que o aviso do ranking aparece no seu Início' : 'o aluno depois que o aviso do ranking aparece no Início dele'}.`,
     `Mostra os ${r.tamanho} primeiros e ${leitor === 'aluno' ? 'a sua posição' : 'a posição do próprio aluno'}. Empate divide a posição.`,
     modo === 'TEMPORADA' ? 'Conta o XP da temporada. Em "Este mês", só o que foi ganho no mês.' : `Conta o XP ganho no mês, ${r.xpDeEmblemaConta ? 'inclusive o' : 'menos o'} de emblema.`,
   ] as const;

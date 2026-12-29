@@ -59,7 +59,7 @@ export function EmblemasDoAluno({ avisar, novas, modo }: { avisar: boolean; nova
         </Cartao>
       ))}
       <CaixaSelecao rotulo="Avisar quando eu ganhar um emblema" marcado={escolha}
-        ajuda={`Aviso no sino e no celular, também ao chegar a uma patente nova${modo === 'TEMPORADA' ? ' e no fim da temporada' : ''}.`} aoMudar={(v) => void mudarAviso(v)} />
+        ajuda={`Aviso no sino e no celular, também ao chegar a um elo novo${modo === 'TEMPORADA' ? ' e no fim da temporada' : ''}.`} aoMudar={(v) => void mudarAviso(v)} />
       {falha ? <MensagemErro texto={textoDoErro(falha)} erro={falha} /> : null}
     </>
   );

@@ -56,11 +56,12 @@ public interface AlunoRepository extends JpaRepository<Aluno, UUID>, JpaSpecific
     Optional<Aluno> buscarPorUsuarioParaAlterar(UUID usuarioId);
 
     /**
-     * Alunos ativos e não anonimizados com acesso, da consultoria da sessão (o {@code @TenantId}) e sem o do próprio {@code usuarioId}:
+     * Alunos ativos, não anonimizados e com acesso não desativado nem pausado, da consultoria da sessão (o {@code @TenantId}) e sem o do próprio {@code usuarioId}:
      * a base da lista de colegas. Uma consulta só; o filtro de reserva e idade é feito pela regra pura, em memória.
      */
     @Query("select new br.com.treinos.api.alunos.ColegaDaComunidade(a.id, a.usuarioId, a.nome, a.apelido, a.perfilReservado, a.dataNascimento, a.exibicaoDoNome) "
-            + "from Aluno a where a.ativo = true and a.anonimizadoEm is null and a.usuarioId is not null and a.usuarioId <> :usuarioId")
+            + "from Aluno a where a.ativo = true and a.anonimizadoEm is null and a.usuarioId is not null and a.usuarioId <> :usuarioId "
+            + "and a.acessoDesativadoMotivo is null")
     List<ColegaDaComunidade> colegasDaComunidade(UUID usuarioId);
 
     /**
@@ -68,7 +69,7 @@ public interface AlunoRepository extends JpaRepository<Aluno, UUID>, JpaSpecific
      * a usam). Quem não vem é da equipe. Voto de anonimizado não existe (a anonimização os apaga); post e comentário dele ficam.
      */
     @Query("select new br.com.treinos.api.alunos.VotanteDaComunidade(a.id, a.usuarioId, a.nome, a.apelido, a.ativo, a.anonimizadoEm, "
-            + "a.perfilReservado, a.dataNascimento, a.exibicaoDoNome) from Aluno a where a.usuarioId in :usuarioIds")
+            + "a.perfilReservado, a.dataNascimento, a.exibicaoDoNome, a.acessoDesativadoMotivo) from Aluno a where a.usuarioId in :usuarioIds")
     List<VotanteDaComunidade> votantesDaComunidade(java.util.Collection<UUID> usuarioIds);
 
     /** Alunos da consultoria da sessão com este e-mail, sem diferenciar maiúsculas (importação assistida). */

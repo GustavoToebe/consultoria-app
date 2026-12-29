@@ -42,6 +42,9 @@ export interface MolduraDaTemporada { temporada: string; rank: Rank; emUso: bool
 
 export interface SequenciaDoAluno { atual: number; maior: number; folgas: number }
 
+/** Por que o aluno não pode entrar no ranking; a API manda pronto, o app não deduz. */
+export type ImpedimentoDoRanking = 'SEM_DATA' | 'MENOR' | 'RESERVADO';
+
 export interface ResumoDaGamificacao {
   ativa: boolean;
   rankingAtivo: boolean;
@@ -49,8 +52,12 @@ export interface ResumoDaGamificacao {
   patente: PatenteDoAluno;
   seguinte?: PatenteDoAluno | null;
   sequencia: SequenciaDoAluno;
+  /** Nasce ligada (todo elegível entra e pode sair). */
   participaDoRanking: boolean;
   podeParticipar: boolean;
+  impedimentoDoRanking?: ImpedimentoDoRanking | null;
+  /** Elegível, participando, ranking ligado e aviso ainda não visto. */
+  avisoDoRanking?: boolean;
   avisarEmblemas: boolean;
   modo: ModoDaGamificacao;
   /** Nula em `PERMANENTE`. */
@@ -97,7 +104,16 @@ export interface NovidadesDaGamificacao {
   fimDeTemporada?: FimDeTemporada | null;
 }
 
-export interface PosicaoNoRanking { posicao: number; nome: string; xp: number; ehVoce: boolean }
+export interface PosicaoNoRanking {
+  posicao: number;
+  nome: string;
+  xp: number;
+  ehVoce: boolean;
+  /** Id do usuário: abre o perfil do colega. A API sempre manda. */
+  autorId?: string;
+  /** O elo de hoje, mesmo vendo mês passado. A API sempre manda. */
+  patente?: Rank;
+}
 
 export type PeriodoDoRanking = 'TEMPORADA' | 'MES';
 
@@ -109,6 +125,7 @@ export interface Ranking {
   ativo: boolean;
   participa: boolean;
   podeParticipar: boolean;
+  impedimentoDoRanking?: ImpedimentoDoRanking | null;
   primeiros: PosicaoNoRanking[];
   voce?: PosicaoNoRanking | null;
 }
@@ -117,7 +134,7 @@ export interface GamificacaoDoAluno { resumo: ResumoDaGamificacao; emblemas: Emb
 
 export interface ConfiguracaoDaGamificacao { gamificacaoAtiva: boolean; rankingAtivo: boolean }
 
-/** `GET .../gamificacao/regras`: as regras em vigor. Para o aluno, sem secretos e com `total`, `alunos`, `ganharam` e `participantes` nulos. */
+/** `GET .../gamificacao/regras`: as regras em vigor. Para o aluno, sem secretos e com `alunos`, `ganharam`, `participantes` e `semDataDeNascimento` nulos. */
 export interface RegrasDaGamificacao {
   patentes: PatenteDasRegras[];
   xp: XpDasRegras;
@@ -126,6 +143,8 @@ export interface RegrasDaGamificacao {
   ranking: { tamanho: number; xpDeEmblemaConta: boolean; participantes?: number | null };
   modo: ModoDaGamificacao;
   temporada?: Temporada | null;
+  /** Alunos ativos sem data de nascimento (mesmo escopo da lista de alunos); só a equipe recebe. */
+  semDataDeNascimento?: number | null;
 }
 
 export interface PatenteDasRegras {

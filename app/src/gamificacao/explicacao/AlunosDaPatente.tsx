@@ -72,7 +72,7 @@ export function AlunosDaPatente({ nome, alunos, temParaOndeSubir, largura, filtr
 
   const vazio = filtro.busca.trim() ? (
     <View style={estilos.vazio}>
-      <Texto cor="suave">{`Nenhum aluno com esse nome ${divisao ? `em ${divisao}` : 'nesta patente'}.`}</Texto>
+      <Texto cor="suave">{`Nenhum aluno com esse nome ${divisao ? `em ${divisao}` : 'neste elo'}.`}</Texto>
       {/* O botão some ao limpar: o foco volta ao campo. */}
       <Botao rotulo="Limpar busca" tipo="secundario" aoTocar={() => { aoMudar({ busca: '' }); campo.current?.focus(); }} />
     </View>
@@ -85,7 +85,7 @@ export function AlunosDaPatente({ nome, alunos, temParaOndeSubir, largura, filtr
         : <View style={estilos.topoEmpilhado}><View style={[estilos.topo, estilos.pontas]}>{total}{ordem}</View>{busca}</View>}
       {alunos.length ? (
         <InicioDaPaginacao chave={ALVO} texto={p.totalDePaginas > 1 ? `Alunos em ${divisao ?? nome}, ${textoDaPagina(p).toLowerCase()}` : null}>
-          <View role="list" aria-label="Alunos nesta patente" testID="alunos-da-patente"
+          <View role="list" aria-label="Alunos neste elo" testID="alunos-da-patente"
             style={[estilos.lista, p.totalDePaginas > 1 ? { minHeight: Math.ceil(ALUNOS_POR_PAGINA / colunas) * altura } : null]}>
             {alunos.slice(p.inicio, p.fim).map((a) => (
               <View key={a.id} role="listitem" style={[estilos.celula, { width: `${100 / colunas}%` }]}>
@@ -95,7 +95,7 @@ export function AlunosDaPatente({ nome, alunos, temParaOndeSubir, largura, filtr
           </View>
         </InicioDaPaginacao>
       ) : vazio}
-      <Paginacao total={alunos.length} pagina={filtro.pagina} aoMudar={(pagina) => aoMudar({ pagina })} tamanho={ALUNOS_POR_PAGINA} rotulo="Paginação dos alunos da patente" alvo={ALVO} />
+      <Paginacao total={alunos.length} pagina={filtro.pagina} aoMudar={(pagina) => aoMudar({ pagina })} tamanho={ALUNOS_POR_PAGINA} rotulo="Paginação dos alunos do elo" alvo={ALVO} />
     </View>
   );
 }
@@ -123,7 +123,7 @@ function LinhaDoAluno({ aluno: a, aoLado, altura }: { aluno: AlunoNoDegrau; aoLa
   );
 }
 
-/** Patente sem ninguém: diz quem está mais perto de chegar, quando há alguém abaixo. */
+/** Elo sem ninguém: diz quem está mais perto de chegar, quando há alguém abaixo. */
 export function PatenteSemAlunos({ patentes, codigo }: { patentes: readonly PatenteDasRegras[]; codigo: PatenteDasRegras['codigo'] }) {
   const perto = maisPertoDaPatente(patentes, codigo);
   return (

@@ -426,6 +426,15 @@ class CampeonatosIntegrationTest extends AbstractIntegrationTest {
         api.get(tentativa(escondido, noEscondido) + "/link", logins.get(BIA), 404);
         api.get(tentativa(aberto, noAberto) + "/link", logins.get(BIA), 200);
         assertThat(aluno(BIA, aberto).at("/placar/0/videoTentativaId").asString()).isEqualTo(noAberto.toString());
+        // Quem está fora (período encerrado) fica com o vídeo fechado aos colegas; o nome segue no placar e a equipe vê.
+        jdbc.update("update aluno set acesso_ate = ?, acesso_origem = 'LIBERACAO', acesso_definido_em = now() where id = ?",
+                hoje.minusDays(1), alunos.get(ANA));
+        api.get(tentativa(aberto, noAberto) + "/link", logins.get(BIA), 404);
+        assertThat(placar(aluno(BIA, aberto))).containsExactly("1 Ana 100 FEMININO 1");
+        assertThat(aluno(BIA, aberto).at("/placar/0").has("videoTentativaId")).isFalse();
+        assertThat(api.get(FILA + "/" + noAberto + "/link", admin, 200).get("url").asString()).isNotBlank();
+        jdbc.update("update aluno set acesso_ate = null, acesso_origem = null, acesso_definido_em = null where id = ?", alunos.get(ANA));
+        api.get(tentativa(aberto, noAberto) + "/link", logins.get(BIA), 200);
         // Quem não está inscrito não abre.
         api.get(tentativa(aberto, noAberto) + "/link", logins.get(CAIO), 404);
         api.put(ALUNO + "/" + aberto + "/video-publico", logins.get(ANA), Map.of("mostrar", false), 204);

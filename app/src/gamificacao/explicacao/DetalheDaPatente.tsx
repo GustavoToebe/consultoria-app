@@ -3,7 +3,7 @@ import { ArrowRight, Check } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import type { ModoDaGamificacao, PatenteDasRegras, PatenteDoAluno, ResumoDaGamificacao } from '../../api/gamificacaoTipos';
+import type { ModoDaGamificacao, PatenteDasRegras, PatenteDoAluno } from '../../api/gamificacaoTipos';
 import { alunosDaPatente, filtrarAlunosDaPatente } from '../../dominio/alunosDaPatente';
 import { degraus, RITMO_DA_ESTIMATIVA, tempoEstimado, textoDosAlunos } from '../../dominio/explicacaoDaGamificacao';
 import { listaDaPatente } from '../../dominio/filtrosDeAlunos';
@@ -27,17 +27,21 @@ interface Props {
   largura: number;
   /** As oito em linha: há largura para as divisões lado a lado. */
   emLinha: boolean;
-  meu?: ResumoDaGamificacao;
   comLinkDaLista?: boolean;
 }
 
-/** A patente aberta: nome e tempo estimado, as divisões e, só para a equipe, os alunos dela (as divisões viram filtro). */
-export function DetalheDaPatente({ modo, patentes, patente: p, largura, emLinha, meu, comLinkDaLista }: Props) {
+/** O tempo estimado até o elo, na regra em vigor. */
+export function textoParaChegar(p: PatenteDasRegras, modo: ModoDaGamificacao): string {
+  const tempo = tempoEstimado(p.semanasEstimadas, modo);
+  return tempo ? `Leva cerca de ${tempo} para chegar, ${RITMO_DA_ESTIMATIVA[modo]}.` : 'É onde todo mundo começa.';
+}
+
+/** O elo aberto para a equipe: nome e tempo estimado, as divisões e os alunos dele (as divisões viram filtro). */
+export function DetalheDaPatente({ modo, patentes, patente: p, largura, emLinha, comLinkDaLista }: Props) {
   const { cores, fatorTexto } = useTema();
   const emDuasLinhas = emLinha && largura < DIVISAO_NUMA_LINHA * fatorTexto;
   const [filtro, setFiltro] = useState<FiltroComPagina>({ divisao: null, busca: '', ordem: 'SUBIR', pagina: 1 });
   const mudar = (parte: Partial<FiltroComPagina>) => setFiltro((f) => ({ ...f, pagina: 1, ...parte }));
-  const tempo = tempoEstimado(p.semanasEstimadas, modo);
   const divisoes = degraus([p]);
   const alunos = p.alunos ? alunosDaPatente(patentes, p.codigo) : null;
   const escolhida = divisoes.find((d) => d.inicio === filtro.divisao);
@@ -48,14 +52,12 @@ export function DetalheDaPatente({ modo, patentes, patente: p, largura, emLinha,
           <Texto variante="subtitulo" nivel={3}>{p.nome}</Texto>
           {comLinkDaLista && alunos?.length ? <VerNaLista codigo={p.codigo} /> : null}
         </View>
-        <Texto variante="suave">
-          {tempo ? `Leva cerca de ${tempo} para chegar, ${RITMO_DA_ESTIMATIVA[modo]}.` : 'É onde todo mundo começa.'}
-        </Texto>
+        <Texto variante="suave">{textoParaChegar(p, modo)}</Texto>
       </View>
       {divisoes.length > 1 ? (
         <View role="group" aria-label="Divisões" style={emLinha ? estilos.divisoesEmLinha : estilos.divisoes}>
           {divisoes.map((d) => (
-            <Divisao key={d.inicio} degrau={d} emDuasLinhas={emDuasLinhas} minha={meu?.patente.codigo === p.codigo && meu.patente.inicio === d.inicio}
+            <Divisao key={d.inicio} degrau={d} emDuasLinhas={emDuasLinhas}
               alunos={alunos?.filter((a) => a.degrau.inicio === d.inicio).length} escolhida={d === escolhida}
               aoTocar={alunos?.length ? () => mudar({ divisao: d === escolhida ? null : d.inicio }) : undefined} />
           ))}
@@ -82,8 +84,8 @@ function VerNaLista({ codigo }: { codigo: PatenteDasRegras['codigo'] }) {
 }
 
 /** "Ferro III · 0 XP · 96 alunos". Com `aoTocar` é filtro (a escolhida tem contorno e ✓); sem ele, só o texto. */
-function Divisao({ degrau: d, emDuasLinhas, alunos, minha, escolhida, aoTocar }: {
-  degrau: PatenteDoAluno; emDuasLinhas: boolean; alunos?: number; minha: boolean; escolhida: boolean; aoTocar?: () => void;
+function Divisao({ degrau: d, emDuasLinhas, alunos, escolhida, aoTocar }: {
+  degrau: PatenteDoAluno; emDuasLinhas: boolean; alunos?: number; escolhida: boolean; aoTocar?: () => void;
 }) {
   const { cores } = useTema();
   const quebra = emDuasLinhas ? '\n' : ' · ';
@@ -91,9 +93,9 @@ function Divisao({ degrau: d, emDuasLinhas, alunos, minha, escolhida, aoTocar }:
   const conteudo = (
     <>
       <Patente patente={d} tamanho={28} />
-      <Texto variante="pequeno" numerico cor={minha ? cores.texto : undefined} style={estilos.encolhe}>
+      <Texto variante="pequeno" numerico style={estilos.encolhe}>
         <Texto style={estilos.nome}>{nomeDaPatente(d)}</Texto>
-        {`${quebra}${resto}${minha ? `${quebra}Você está aqui` : ''}`}
+        {`${quebra}${resto}`}
       </Texto>
     </>
   );

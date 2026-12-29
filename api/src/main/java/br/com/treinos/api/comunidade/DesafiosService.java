@@ -87,12 +87,15 @@ public class DesafiosService {
     private final CampeonatoMedalhaRepository medalhas;
     private final ExercicioRepository exercicios;
     private final TentativasService envios;
+    private final ForaDaComunidade fora;
 
     public DesafiosService(ComunidadeDesafioRepository desafios, ComunidadeDesafioParticipanteRepository participantes,
                            AlunoRepository alunos, ComunidadePodRepository pods, SessaoConcluidaRepository sessoes,
                            ComunidadeMuralPostRepository posts, UsuarioRepository usuarios, NotificacaoService notificacoes,
                            Auditoria auditoria, AlunosDoEscopo escopo, CampeonatoTentativaRepository tentativas,
-                           CampeonatoMedalhaRepository medalhas, ExercicioRepository exercicios, TentativasService envios) {
+                           CampeonatoMedalhaRepository medalhas, ExercicioRepository exercicios, TentativasService envios,
+                           ForaDaComunidade fora) {
+        this.fora = fora;
         this.tentativas = tentativas;
         this.medalhas = medalhas;
         this.exercicios = exercicios;
@@ -450,6 +453,8 @@ public class DesafiosService {
         Classificacao c = congelado ? null : classificar(d, contados, porId, doCampeonato);
         Set<UUID> comVideo = doCampeonato.stream().filter(t -> t.getVideoId() != null).map(CampeonatoTentativa::getId)
                 .collect(Collectors.toSet());
+        // Vídeo de quem está fora não abre ao colega (o nome fica no placar); a equipe (alunoId nulo) vê todos.
+        Set<UUID> semAcesso = alunoId == null ? Set.of() : fora.porPrazoOuContrato();
         return contados.stream()
                 .filter(p -> congelado ? p.getPosicao() != null : c.marcas().containsKey(p.getAlunoId()))
                 .map(p -> {
@@ -460,7 +465,8 @@ public class DesafiosService {
                             ? new RegrasDoCampeonato.Marca(p.getMarcaTentativaId(), p.getMarcaCargaKg(), p.getMarcaRepeticoes())
                             : c.marcas().get(quem);
                     boolean video = comVideo.contains(m.tentativaId())
-                            && (alunoId == null || voce || (p.isMostrarVideo() && a.isAtivo() && !a.isAnonimizado()));
+                            && (alunoId == null || voce || (p.isMostrarVideo() && a.isAtivo() && !a.isAnonimizado()
+                                    && a.getAcessoDesativadoMotivo() == null && !semAcesso.contains(quem)));
                     return new Colocado(congelado ? p.getPosicao() : c.geral().get(quem), nome(a, !nomeCompleto.contains(quem)), null,
                             voce, m.cargaKg(), m.repeticoes(), congelado ? p.getCategoria() : c.categorias().get(quem),
                             congelado ? p.getPosicaoCategoria() : c.naCategoria().get(quem), video ? m.tentativaId() : null);

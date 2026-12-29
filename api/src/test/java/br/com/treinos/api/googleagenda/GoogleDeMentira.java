@@ -17,7 +17,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 /** Os pedaços do Google que a API chama (token, revogação e Calendar v3), num servidor local. Nada sai da máquina. */
 final class GoogleDeMentira {
 
-    record Chamada(String metodo, String caminho, String corpo) { }
+    record Chamada(String metodo, String caminho, String consulta, String corpo) { }
 
     final List<Chamada> chamadas = new CopyOnWriteArrayList<>();
     /** Eventos que existem, como {@code agendaId/eventoId}. */
@@ -65,7 +65,7 @@ final class GoogleDeMentira {
         String metodo = troca.getRequestMethod();
         String caminho = URLDecoder.decode(troca.getRequestURI().getRawPath(), StandardCharsets.UTF_8);
         String corpo = new String(troca.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
-        chamadas.add(new Chamada(metodo, caminho, corpo));
+        chamadas.add(new Chamada(metodo, caminho, troca.getRequestURI().getRawQuery(), corpo));
         if (fora || (calendarioFora && caminho.startsWith("/calendar/"))) {
             responder(troca, 500, "{}");
         } else if (caminho.equals("/token")) {

@@ -9,7 +9,7 @@ import { Texto } from '../ui/Texto';
 
 /**
  * Faixa no topo do feed (abaixo de 1280 px), sempre presente e sempre o botão para a aba Conquistas: o texto vem de
- * `estadoDosNumeros` (a patente e o XP) e, enquanto carrega, um esqueleto ocupa o lugar dele. A altura (`alturaDaFaixa`) segue a escala do
+ * `estadoDosNumeros` (o elo e o XP) e, enquanto carrega, um esqueleto ocupa o lugar dele. A altura (`alturaDaFaixa`) segue a escala do
  * texto (a do sistema, no mesmo teto do `Texto`, vezes o "Tamanho do texto" do app) e é a mesma em todos os estados: o
  * texto quebra em até duas linhas dentro dela e nada abaixo anda. "Ver conquistas ›" está sempre visível: ao lado do texto
  * ou, na faixa estreita para a escala (`rotuloEmbaixo`), na linha de baixo, dentro da mesma altura.
@@ -22,7 +22,7 @@ export function FaixaDosNumeros({ estado, largura, aoVerConquistas }: { estado: 
   const embaixo = rotuloEmbaixo(largura, escala);
   return (
     <Pressable testID="faixa-dos-numeros" accessibilityRole="button" onPress={aoVerConquistas}
-      accessibilityLabel={`Sua patente: ${carregando ? 'carregando' : estado.texto}. Ver conquistas`}
+      accessibilityLabel={`Seu elo: ${carregando ? 'carregando' : estado.texto}. Ver conquistas`}
       accessibilityHint="Abre a tela Conquistas." accessibilityState={{ busy: carregando }}
       style={(e) => [estilos.faixa, embaixo && estilos.faixaEmColuna, { height: alturaDaFaixa(escala), backgroundColor: sobre(e) ? cores.sobre : cores.superficie, borderColor: cores.borda }]}>
       {/* Sem ícone à esquerda: o texto fica com a largura que sobra. */}

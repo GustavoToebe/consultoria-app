@@ -541,6 +541,11 @@ class ComunidadeEnquetesIntegrationTest extends AbstractIntegrationTest {
         mvc.perform(get("/comunidade/perfis/" + usuarioA + "/foto").header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(admin)))
                 .andExpect(status().isOk());
 
+        // Sem acesso ao app: a foto também some (a rota do colega dá 404).
+        jdbc.update("update aluno set acesso_desativado_em = now(), acesso_desativado_motivo = 'ATRASO' where id = ?", alunoA);
+        assertThat(votos(loginB, post, "", 200).get("votantes").get("itens").get(0).get("temFoto").asBoolean()).isFalse();
+        jdbc.update("update aluno set acesso_desativado_em = null, acesso_desativado_motivo = null where id = ?", alunoA);
+
         // Reservou: some o temFoto e a rota da foto dá 404, para o aluno e para a equipe.
         jdbc.update("update aluno set perfil_reservado = true where id = ?", alunoA);
         assertThat(votos(loginB, post, "", 200).get("votantes").get("itens").get(0).get("temFoto").asBoolean()).isFalse();

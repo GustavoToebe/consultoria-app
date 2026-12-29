@@ -1,4 +1,4 @@
-import { semAcento } from '../dominio/telas';
+import { acharNaBusca, semAcento } from '../dominio/telas';
 import { idDoTopico, semMarcacao } from './blocos';
 import type { Guia, SecaoGuia } from './conteudo';
 
@@ -62,13 +62,13 @@ const DEPOIS = 140;
  */
 export function trechoDoResultado(texto: string, palavras: readonly string[]): TrechoDoResultado {
   const alvo = normalizar(texto);
-  const achada = palavras.map((p) => ({ p, i: alvo.indexOf(p) })).filter((x) => x.i >= 0).sort((a, b) => a.i - b.i)[0];
+  const achada = palavras.map((p) => acharNaBusca(alvo, p)).filter((x) => x !== null).sort((a, b) => a.inicio - b.inicio)[0];
   if (!achada) {
     const fim = texto.length > ANTES + DEPOIS ? texto.lastIndexOf(' ', ANTES + DEPOIS) : texto.length;
     return { antes: fim < texto.length ? `${texto.slice(0, fim)}…` : texto, achado: '', depois: '' };
   }
-  const inicio = achada.i;
-  const fim = inicio + achada.p.length;
+  const inicio = achada.inicio;
+  const fim = inicio + achada.tamanho;
   let de = Math.max(0, inicio - ANTES);
   if (de > 0) de = texto.indexOf(' ', de) + 1 || de;
   if (de > inicio) de = inicio;
@@ -85,7 +85,7 @@ export function trechoDoResultado(texto: string, palavras: readonly string[]): T
 }
 
 /**
- * Busca da Ajuda, sem acento e sem diferença de maiúsculas: um resultado por tópico em que todas as palavras aparecem
+ * Busca da Ajuda (com os sinônimos do elo, `acharNaBusca`), sem acento e sem diferença de maiúsculas: um resultado por tópico em que todas as palavras aparecem
  * (no nome do assunto, no título do tópico ou no texto, sem a marcação). Primeiro os tópicos cujo título tem todas as
  * palavras, depois os do assunto que casa, depois os que casam só pelo texto; dentro de cada grupo, a ordem do guia. Os
  * textos chegam já como a tela mostra (`textoDoItem`). Sem palavras, nenhum resultado.
@@ -95,7 +95,7 @@ export function buscarNaAjuda(artigos: readonly Artigo[], termo: string): Result
   if (!palavras.length) return [];
   const todas = (texto: string) => {
     const alvo = semAcento(texto);
-    return palavras.every((p) => alvo.includes(p));
+    return palavras.every((p) => acharNaBusca(alvo, p));
   };
   const achados = artigos.flatMap((a) => a.topicos.map((t) => {
     const texto = semMarcacao(t.texto);

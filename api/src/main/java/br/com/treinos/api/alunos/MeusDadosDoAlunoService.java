@@ -18,13 +18,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
 /**
- * "Meus dados": o aluno confere e corrige o próprio cadastro (telefone, endereço, sexo e, se estiver vazio, o CPF). Sempre o
- * aluno da sessão. As regras são as do {@link AlunoService} (formatos, endereço "vazio ou completo", CPF único por
+ * "Meus dados": o aluno confere e corrige o próprio cadastro (telefone, endereço, sexo e, se estiverem vazios, o CPF e a data
+ * de nascimento). Sempre o aluno da sessão. As regras são as do {@link AlunoService} (formatos, endereço "vazio ou completo", CPF único por
  * consultoria, telefone no usuário, sexo e ciclo); aqui só a composição. Nada é valor em auditoria, log ou mensagem de erro.
  *
  * <p>Inativo não é conferido aqui: inativar encerra as sessões e o filtro JWT só aceita usuário ativo (o aluno inativo recebe
@@ -75,6 +76,7 @@ public class MeusDadosDoAlunoService {
         String linkedin = AlunoService.Dados.link(erros, "linkedin", RedesSociais.Rede.LINKEDIN, r.linkedin());
         String telegram = AlunoService.Dados.link(erros, "telegram", RedesSociais.Rede.TELEGRAM, r.telegram());
         boolean redesNaComunidade = redesNaComunidade(erros, r.mostrarRedesNaComunidade(), aluno.isRedesNaComunidade());
+        LocalDate nascimento = AlunoService.Dados.dataNascimento(erros, r.dataNascimento());
         Sexo sexo = Sexo.ler(r.sexo());
         if (sexo == null && r.sexo() != null && !r.sexo().isBlank()) {
             erros.add(new ApiError.FieldError("sexo", AlunoService.SEXO_INVALIDO));
@@ -94,6 +96,17 @@ public class MeusDadosDoAlunoService {
             } else if (!aluno.getCpf().equals(cpf)) {
                 throw new ConflictException("O CPF já cadastrado só pode ser corrigido pelo seu treinador.",
                         "CPF_SO_PELO_TREINADOR");
+            }
+        }
+
+        // Data de nascimento: também só preenche o vazio (ela decide quem é menor); corrigir é com o treinador.
+        boolean mudaNascimento = false;
+        if (nascimento != null) {
+            if (aluno.getDataNascimento() == null) {
+                mudaNascimento = true;
+            } else if (!aluno.getDataNascimento().equals(nascimento)) {
+                throw new ConflictException("A data de nascimento já cadastrada só pode ser corrigida pelo seu treinador.",
+                        "DATA_NASCIMENTO_SO_PELO_TREINADOR");
             }
         }
 
@@ -121,14 +134,17 @@ public class MeusDadosDoAlunoService {
         if (mudaRedes) {
             aluno.alterarRedes(instagram, tiktok, youtube, facebook, linkedin, telegram);
         }
+        if (mudaNascimento) {
+            aluno.alterarDataNascimento(nascimento);
+        }
         if (mudaOpcao) {
             aluno.definirRedesNaComunidade(redesNaComunidade); // preferência: fora do lock otimista, não sobe a versão
         }
-        if (mudaTelefone || mudaCpf || mudaEndereco || mudaSexo || mudaRedes) {
+        if (mudaTelefone || mudaCpf || mudaEndereco || mudaSexo || mudaRedes || mudaNascimento) {
             aluno.tocar(); // a versão sobe mesmo quando só o telefone (que mora no usuário) mudou
             aluno = alunoService.gravar(aluno); // traduz a corrida do índice do CPF em 409 ALUNO_CPF_EM_USO
         }
-        if (mudaTelefone || mudaCpf || mudaEndereco || mudaSexo || mudaRedes || mudaOpcao) {
+        if (mudaTelefone || mudaCpf || mudaEndereco || mudaSexo || mudaRedes || mudaNascimento || mudaOpcao) {
             auditoria.registrarEvento("ALUNO_DADOS_ALTERADOS_PELO_ALUNO", "ALUNO", aluno.getId(), RESUMO);
         }
         return resposta(aluno);

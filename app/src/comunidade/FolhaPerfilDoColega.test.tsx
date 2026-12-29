@@ -13,10 +13,10 @@ jest.mock('expo-router', () => ({ router: { push: (...a: unknown[]) => mockPush(
 jest.mock('lucide-react-native', () => new Proxy({} as Record<string | symbol, unknown>, { get: (alvo, nome) => (alvo[nome] ??= () => null) }));
 jest.mock('../ui/Emblema', () => ({ Emblema: () => null }));
 jest.mock('../ui/Patente', () => ({ Patente: () => null }));
+jest.mock('./EloComBrilho', () => ({ EloComBrilho: () => null }));
 jest.mock('../api/comunidade', () => ({ obterPerfilDaComunidade: jest.fn(), baixarFotoDoColega: jest.fn() }));
 jest.mock('../aluno/AvisoDoPerfil', () => ({ CHAVE_DO_MEU_PERFIL: 'meu-perfil' }));
 jest.mock('../aluno/MapaDeTreinos', () => ({ MapaDeTreinos: () => require('react').createElement(require('react-native').Text, null, 'Mapa dos treinos') }));
-jest.mock('../aluno/conquistas/CartaoDaPatente', () => ({ CartaoDaPatente: () => require('react').createElement(require('react-native').Text, null, 'Cartão da patente') }));
 jest.mock('../tema/TemaProvider', () => ({ useTema: () => ({ cores: require('../tema/tokens').CLARO, modo: 'CLARO', variante: 'claro' }) }));
 jest.mock('../ui/unidadeDeCargaEmUso', () => ({ useUnidadeDeCarga: () => 'kg' }));
 jest.mock('../ui/Folha', () => ({
@@ -65,7 +65,7 @@ const VISIVEL: PerfilDaComunidade = {
   autorId: 'u2', nome: 'Aluno (Fictí)', ehVoce: false, reservado: false, treinosConcluidos: 8, patente: { codigo: 'FERRO', nome: 'Ferro', divisao: 2, inicio: 80, proximo: 160 },
   conquistas: [{ tipo: 'PRIMEIRO_TREINO', titulo: 'Primeiro treino', descricao: 'Concluiu o primeiro treino.', familia: 'PRESENCA', grau: 1, raridade: 'COMUM' }],
   destaques: [], cor: 'LARANJA', moldura: 'SIMPLES', temFoto: true,
-  atividade: { diasTreinadosUltimos30: [], ultimasConquistas: [] }, recordes: [{ exercicio: 'Supino reto', carga: 60 }],
+  atividade: { diasTreinadosUltimos30: [], ultimasConquistas: [] }, maisFortes: [{ exercicio: 'Supino reto', carga: 60 }], recordes: [{ exercicio: 'Supino reto', carga: 60 }],
 };
 const RESERVADO: PerfilDaComunidade = { autorId: 'u2', nome: 'Aluno', ehVoce: false, reservado: true };
 
@@ -93,17 +93,31 @@ it('medalhas de campeonato dizem a colocação em texto; sem medalha, o bloco n�
   expect(textos(await abrir('u2'))).not.toContain('Medalhas de campeonato');
 });
 
-it('perfil visível: patente, treinos, insígnias, recordes em kg e a foto pedida só com `temFoto`', async () => {
+it('perfil visível: elo, treinos, insígnias, recordes em kg e a foto pedida só com `temFoto`', async () => {
   obter.mockResolvedValueOnce(VISIVEL);
   const r = await abrir('u2');
   expect(obter).toHaveBeenCalledWith('u2');
   const t = textos(r);
-  expect(t).toEqual(expect.arrayContaining(['Aluno (Fictí)', 'Ferro II', '8 treinos concluídos', 'Primeiro treino', 'Supino reto', 'foto']));
+  expect(t).toEqual(expect.arrayContaining(['Aluno (Fictí)', 'Ferro II', '8', 'Treinos', 'Mais fortes', 'Primeiro treino', 'Supino reto', 'foto']));
   expect(t.some((x) => /60\s*kg/.test(x))).toBe(true);
   expect(t).not.toContain('Você');
   expect(t).not.toContain('Mapa dos treinos');
-  expect(t).not.toContain('Cartão da patente');
+  // Fora do ranking (ou quem olha está fora): a API não manda XP nem posição.
+  expect(t.some((x) => /XP|no ranking/.test(x))).toBe(false);
+  expect(botao(r, 'Ver todos os recordes (1)')).toBeUndefined();
   expect(botao(r, 'Editar meu perfil')).toBeUndefined();
+});
+
+it('no ranking: posição ao lado do elo e os três números; "Ver todos os recordes" abre a lista inteira', async () => {
+  const recordes = [{ exercicio: 'Leg press', carga: 200 }, { exercicio: 'Supino reto', carga: 60 }];
+  obter.mockResolvedValueOnce({ ...VISIVEL, ranking: { periodo: 'MES', xp: 1240, posicao: 3 }, semanasSeguidas: 1, maisFortes: [recordes[1]], recordes });
+  const r = await abrir('u2');
+  expect(textos(r)).toEqual(expect.arrayContaining(['3º no ranking', '1.240', 'XP no mês', '1', 'Semana seguida', '8', 'Treinos']));
+  expect(textos(r)).not.toContain('Leg press');
+  await act(async () => { botao(r, 'Ver todos os recordes (2)').props.onPress(); });
+  expect(textos(r)).toContain('Leg press');
+  await act(async () => { botao(r, 'Ocultar os outros recordes').props.onPress(); });
+  expect(textos(r)).not.toContain('Leg press');
 });
 
 it('redes (V129): aparecem com o nome do colega só quando a API manda; tocar na foto abre o visualizador', async () => {
@@ -120,11 +134,11 @@ it('redes (V129): aparecem com o nome do colega só quando a API manda; tocar na
   expect(textos(await abrir('u4')).some((x) => x.startsWith('Abrir '))).toBe(false);
 });
 
-it('reservado para outro aluno: só nome e o aviso, nada de patente, foto, insígnia ou recorde', async () => {
+it('reservado para outro aluno: só nome e o aviso, nada de elo, foto, insígnia ou recorde', async () => {
   obter.mockResolvedValueOnce(RESERVADO);
   const t = textos(await abrir('u2'));
   expect(t).toEqual(expect.arrayContaining(['Aluno', 'Este aluno reservou o perfil.']));
-  for (const fora of ['foto', 'iniciais', 'Insígnias', 'Recordes de carga', 'Atividade recente']) expect(t).not.toContain(fora);
+  for (const fora of ['foto', 'iniciais', 'Insígnias', 'Mais fortes', 'Atividade recente']) expect(t).not.toContain(fora);
   expect(t.some((x) => x.startsWith('Ferro'))).toBe(false);
 });
 
@@ -133,7 +147,7 @@ it('o próprio aluno, mesmo reservado, vê tudo e o atalho leva ao cartão da Co
   const fechar = jest.fn();
   let r!: ReactTestRenderer;
   await act(async () => { r = create(<FolhaPerfilDoColega autorId="u2" online aoFechar={fechar} />); });
-  expect(textos(r)).toEqual(expect.arrayContaining(['Mapa dos treinos', 'Cartão da patente', 'Você', 'Ferro II', 'Seu perfil está reservado: os colegas veem só o seu nome.']));
+  expect(textos(r)).toEqual(expect.arrayContaining(['Mapa dos treinos', 'Você', 'Ferro II', 'Seu perfil está reservado: os colegas veem só o seu nome.']));
   await act(async () => { botao(r, 'Editar meu perfil').props.onPress(); });
   expect(fechar).toHaveBeenCalled();
   expect(mockPush).toHaveBeenCalledWith({ pathname: '/aluno/conta', params: { secao: 'meu-perfil' } });

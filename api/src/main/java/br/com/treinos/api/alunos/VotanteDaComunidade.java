@@ -11,7 +11,8 @@ import java.util.UUID;
  */
 public record VotanteDaComunidade(UUID alunoId, UUID usuarioId, String nome, String apelido, boolean ativo, Instant anonimizadoEm,
                                   Boolean perfilReservado, LocalDate dataNascimento,
-                                  br.com.treinos.api.comunidade.ExibicaoDoNome exibicaoDoNome) {
+                                  br.com.treinos.api.comunidade.ExibicaoDoNome exibicaoDoNome,
+                                  MotivoDoAcessoDesativado acessoDesativado) {
 
     @Override
     public String toString() {

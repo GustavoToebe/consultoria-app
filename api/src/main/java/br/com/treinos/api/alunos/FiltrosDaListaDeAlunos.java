@@ -43,7 +43,8 @@ import java.util.UUID;
  */
 public record FiltrosDaListaDeAlunos(Set<UUID> responsaveis, boolean semResponsavel, Set<Acesso> acesso,
                                      Set<String> atualizacao, Plano plano, boolean pastaARenovar, Registro registro,
-                                     Set<UUID> tags, boolean emAtraso, Ordem ordem, Set<UUID> planosComerciais, Patente patente) {
+                                     Set<UUID> tags, boolean emAtraso, Ordem ordem, Set<UUID> planosComerciais, Patente patente,
+                                     boolean semNascimento) {
 
     public static final String CODIGO = "FILTRO_INVALIDO";
     public static final String SEM_RESPONSAVEL = "nenhum";
@@ -78,10 +79,10 @@ public record FiltrosDaListaDeAlunos(Set<UUID> responsaveis, boolean semResponsa
     /** O que veio na URL, cru. */
     public record Pedido(List<String> responsavel, List<String> acesso, List<String> atualizacao, String plano, String pasta,
                          String registro, List<String> tag, boolean emAtraso, String ordem, List<String> planoComercial,
-                         String patente) {
+                         String patente, boolean semNascimento) {
 
         public static Pedido vazio() {
-            return new Pedido(null, null, null, null, null, null, null, false, null, null, null);
+            return new Pedido(null, null, null, null, null, null, null, false, null, null, null, false);
         }
     }
 
@@ -122,7 +123,7 @@ public record FiltrosDaListaDeAlunos(Set<UUID> responsaveis, boolean semResponsa
         Ordem ordem = vazio(p.ordem()) ? null : valor(Ordem.class, p.ordem().trim(), "ordem");
         Patente patente = vazio(p.patente()) ? null : valor(Patente.class, p.patente().trim(), "patente");
         return new FiltrosDaListaDeAlunos(Set.copyOf(ids), nenhum, acesso, Set.copyOf(fases), plano, aRenovar, registro,
-                Set.copyOf(tags), p.emAtraso(), ordem, Set.copyOf(planosComerciais), patente);
+                Set.copyOf(tags), p.emAtraso(), ordem, Set.copyOf(planosComerciais), patente, p.semNascimento());
     }
 
     /** Algum filtro que precisa de conta fora do banco: a lista inteira do escopo é lida e paginada em memória. */
@@ -133,7 +134,7 @@ public record FiltrosDaListaDeAlunos(Set<UUID> responsaveis, boolean semResponsa
     /** O mesmo pedido só com os alunos deste responsável (a trava "só os próprios alunos", {@link AlunosDoEscopo}). */
     FiltrosDaListaDeAlunos soDoResponsavel(UUID responsavelId) {
         return new FiltrosDaListaDeAlunos(Set.of(responsavelId), false, acesso, atualizacao, plano, pastaARenovar, registro, tags,
-                emAtraso, ordem, planosComerciais, patente);
+                emAtraso, ordem, planosComerciais, patente, semNascimento);
     }
 
     public boolean filtraResponsavel() {
@@ -147,7 +148,7 @@ public record FiltrosDaListaDeAlunos(Set<UUID> responsaveis, boolean semResponsa
 
     /**
      * Busca, situação ({@code ATIVO}, {@code INATIVO} ou {@code TODOS}), responsável, acesso, plano em uso, tags e atraso
-     * ({@code hoje} = dia de Brasília), e patente. Ordena por nome (e id no empate), ou pelo atraso e depois nome, só na consulta da
+     * ({@code hoje} = dia de Brasília), patente e sem data de nascimento. Ordena por nome (e id no empate), ou pelo atraso e depois nome, só na consulta da
      * lista; a de contagem fica sem ordem.
      */
     public Specification<Aluno> especificacao(String padrao, String situacao, Set<UUID> responsaveisDoFiltro, LocalDate hoje,
@@ -198,6 +199,7 @@ public record FiltrosDaListaDeAlunos(Set<UUID> responsaveis, boolean semResponsa
                 Arrays.stream(Patente.values()).filter(seguinte -> seguinte.compareTo(patente) > 0).findFirst()
                         .ifPresent(seguinte -> e.add(cb.not(cb.exists(comXpDe(seguinte, atual, root, query, cb)))));
             }
+            if (semNascimento) e.add(cb.isNull(root.get("dataNascimento")));
             if (emAtraso) e.add(AtrasoDosAlunos.temVencida(root, query, cb, hoje));
             if (!planosComerciais.isEmpty()) e.add(AlunosDoPlanoComercial.temContratacaoAtiva(root, query, cb, planosComerciais));
             if (Aluno.class.equals(query.getResultType())) {
