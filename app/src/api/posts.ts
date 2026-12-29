@@ -9,8 +9,8 @@ export type FundoDaPagina = 'LISO' | 'DESTAQUE' | 'IMAGEM';
 export type FocoDaImagem = 'CENTRO' | 'CIMA' | 'BAIXO' | 'ESQUERDA' | 'DIREITA';
 export type PosicaoDoTexto = 'TOPO' | 'MEIO' | 'BASE';
 
-/** `TEXTO` é o "Post de texto": foto ou logo, nome e @, sem a marca no pé. */
-export type EstiloDoPost = 'IMPACTO' | 'ELEGANTE' | 'MODERNO' | 'MINIMALISTA' | 'TEXTO';
+/** `TEXTO` é o "Post de texto": foto ou logo, nome e @, sem a marca no pé. `MANCHETE`: título grande, marca no alto e a seta para passar. */
+export type EstiloDoPost = 'IMPACTO' | 'ELEGANTE' | 'MODERNO' | 'MINIMALISTA' | 'TEXTO' | 'MANCHETE';
 export type TipoDePagina = 'CAPA' | 'TEXTO' | 'LISTA' | 'MITO_REALIDADE' | 'COMPARACAO' | 'FRASE' | 'CHAMADA_FINAL';
 export type TamanhoDaMarca = 'PEQUENA' | 'MEDIA' | 'GRANDE' | 'SO_NOME';
 /** Quem assina o "Post de texto". Nome vazio = o da consultoria; `arroba` sem o "@"; `imagemId` é uma imagem do post. */

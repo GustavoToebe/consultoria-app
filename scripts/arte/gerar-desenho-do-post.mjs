@@ -12,10 +12,11 @@
 //                        sozinhos: suave (fundo com um pouco do texto) e sobreSuave; apagado (texto de apoio); sobreEnfeite
 //                        (branco ou preto sobre o enfeite); vivo (o enfeite, ou o texto se ele não contrastar: só letra grande)
 //   enfeites             formas atrás de tudo: x, largura, raio, cor e a altura por `topo`, `base` e `altura` (duas bastam);
-//                        `acimaDaMarca` mede a `base` a partir do fim do conteúdo, e não da página
+//                        `acimaDaMarca` mede a `base` a partir do fim do conteúdo, e não da página; `menosNaUltima` a tira da última
+//                        página do post (a seta para passar)
 //   marca                lugar da logo ou do nome, no pé (null = sem); `espaco` é o vão até o resto; `tamanhos.PEQUENA|GRANDE`
 //                        troca x, largura, altura, recuoX, recuoY e nome (MEDIA e SO_NOME usam os da base); `alinhar` encosta num lado (sobre a foto
-//                        inteira fica no centro da tarja)
+//                        inteira fica no centro da tarja); `noAlto` põe a marca em cima (`pe` conta do alto) e o conteúdo começa depois dela
 //   painel               atrás da pilha quando há imagem; `alturaMaxima` é o % da área que ela pode tomar;
 //                        `semFundo` quando cada texto traz a própria caixa
 //   foto                 a imagem numa parte da página, e não atrás de tudo: x, largura, raio, `topo` e `base` (até onde vai do

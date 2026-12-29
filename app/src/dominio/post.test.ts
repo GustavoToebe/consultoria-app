@@ -31,7 +31,7 @@ const PAGINAS: Partial<PaginaDoPost>[] = [
   { titulo: 'Sem imagem escolhida', fundo: 'IMAGEM' },
 ];
 const TIPOS = Object.keys(CAMPOS_DO_TIPO) as TipoDePagina[];
-const ESTILOS: EstiloDoPost[] = ['IMPACTO', 'ELEGANTE', 'MODERNO', 'MINIMALISTA', 'TEXTO'];
+const ESTILOS: EstiloDoPost[] = ['IMPACTO', 'ELEGANTE', 'MODERNO', 'MINIMALISTA', 'TEXTO', 'MANCHETE'];
 /** Palavras de verdade até o tamanho pedido. */
 const ate = (n: number) => LONGO.repeat(3).slice(0, n).trim();
 /** A página de cada tipo com todos os campos, no tamanho pedido (`cheio`: o máximo que a API aceita). */
@@ -62,6 +62,8 @@ const casos = () => [
     gerar(documento([{ ...completa(tipo, true), fundo: 'IMAGEM', imagemId: IMAGEM }], { estilo, formato, tamanhoDaMarca: 'GRANDE', autor: AUTOR }), formato, false),
   ]))),
   ...(['SO_NOME', 'GRANDE'] as const).map((tamanhoDaMarca) => gerar(documento([completa('LISTA', false)], { estilo: 'TEXTO', tamanhoDaMarca }), 'FEED', true)),
+  // Com outra página depois: a seta da Manchete aparece.
+  ...FORMATOS_DA_ARTE.map((formato) => gerar(documento([completa('CAPA', false), completa('TEXTO', false)], { estilo: 'MANCHETE', formato, cores: paletasDoPost('#C8102E')[1].cores }), formato, true)),
 ];
 
 test('a arte é a mesma do servidor (paridade-post/casos.json)', () => {

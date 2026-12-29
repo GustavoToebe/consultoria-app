@@ -45,6 +45,7 @@ export const ESTILOS_DO_POST: readonly { valor: EstiloDoPost; rotulo: string; le
   { valor: 'IMPACTO', rotulo: 'Impacto', letra: 'BLOCO' },
   { valor: 'ELEGANTE', rotulo: 'Elegante', letra: 'SERIFADA' },
   { valor: 'MODERNO', rotulo: 'Moderno', letra: 'PADRAO' },
+  { valor: 'MANCHETE', rotulo: 'Manchete', letra: 'PADRAO' },
   { valor: 'TEXTO', rotulo: 'Post de texto', letra: 'PADRAO' },
 ];
 export const TIPOS_DE_PAGINA: readonly { valor: TipoDePagina; rotulo: string }[] = [
@@ -205,7 +206,7 @@ type Bloco = ({ depois?: number } & (
   | (Itens & { tipo: 'colunas'; entre: number; titulo: Letra; rotulos?: string[]; cartoes?: CartaoDaColuna[]; recuo?: number; raio?: number; cheia?: boolean; divisoria?: { largura: number; cor: Papel } })
 )) | BlocoDeAutor;
 interface Medidas { x: number; largura: number; altura: number; recuoX: number; recuoY: number; nome: Omit<Letra, 'linhas'> }
-interface Enfeite { x: number; largura: number; topo?: number; base?: number; altura?: number; raio: number; cor: Papel; acimaDaMarca?: boolean }
+interface Enfeite { x: number; largura: number; topo?: number; base?: number; altura?: number; raio: number; cor: Papel; acimaDaMarca?: boolean; menosNaUltima?: boolean }
 /** Cada chave está explicada em `scripts/arte/gerar-desenho-do-post.mjs`. */
 interface Desenho {
   margem: number;
@@ -213,7 +214,7 @@ interface Desenho {
   cores: Cores;
   noDestaque: Cores;
   enfeites?: Enfeite[];
-  marca: (Medidas & { espaco: number; raio: number; alinhar?: Alinhamento; tamanhos?: Partial<Record<TamanhoDaMarca, Medidas>> }) | null;
+  marca: (Medidas & { espaco: number; raio: number; alinhar?: Alinhamento; noAlto?: boolean; tamanhos?: Partial<Record<TamanhoDaMarca, Medidas>> }) | null;
   painel: { x: number; largura: number; recuo: number; raio: number; alturaMaxima: number; semFundo?: boolean };
   foto?: { x: number; largura: number; topo: number; base?: number; vao: number; raio: number; meio: 'TOPO' | 'BASE' } | null;
   espaco: number;
@@ -288,6 +289,7 @@ function montar(d: DocumentoDoPost, p: PaginaDoPost, formato: FormatoDaArte, mar
   const fundo = cor('fundo');
   const campos: Record<Campo, string> = { titulo: limparTexto(p.titulo), texto: limparTexto(p.texto) };
   const { margem } = desenho;
+  let comeco = margem;
   let fim = altura - margem;
   const daMarca: ElementoDaArte[] = [];
   const elementos: ElementoDaArte[] = [];
@@ -464,17 +466,21 @@ function montar(d: DocumentoDoPost, p: PaginaDoPost, formato: FormatoDaArte, mar
   const { painel } = desenho;
 
   if (d.comMarca && desenho.marca) {
-    const { espaco, raio, alinhar, tamanhos, ...basica } = desenho.marca;
+    const { espaco, raio, alinhar, noAlto, tamanhos, ...basica } = desenho.marca;
     const m = tamanhos?.[d.tamanhoDaMarca] ?? basica;
-    const y = altura - (desenho.pe ?? margem) - m.altura;
+    const y = noAlto ? desenho.pe ?? margem : altura - (desenho.pe ?? margem) - m.altura;
     if (sobreAFoto) daMarca.push({ tipo: 'forma', lugar: { x: m.x, y, largura: m.largura, altura: m.altura }, cor: fundo, raio });
     const lugar = { x: m.x + m.recuoX, y: y + m.recuoY, largura: m.largura - 2 * m.recuoX, altura: m.altura - 2 * m.recuoY };
     const aoLado = alinhar && !sobreAFoto ? { alinhar } : {};
     daMarca.push(comLogo ? { tipo: 'logo', lugar, ...aoLado }
       : elemento({ ...m.nome, linhas: 1, ...aoLado }, marca.nome, lugar.x, lugar.y, lugar.largura, lugar.altura));
-    fim = y - espaco;
+    if (noAlto) comeco = y + m.altura + espaco;
+    else fim = y - espaco;
   }
+  // Pela identidade: duas páginas iguais não são a mesma.
+  const ultima = p === d.paginas.at(-1);
   for (const e of desenho.enfeites ?? []) {
+    if (ultima && e.menosNaUltima) continue;
     const chao = (e.acimaDaMarca ? fim : altura) - (e.base ?? 0);
     const y = e.topo ?? chao - (e.altura ?? 0);
     elementos.push(forma(e.x, y, e.largura, e.altura ?? chao - y, cor(e.cor), e.raio));
@@ -486,7 +492,7 @@ function montar(d: DocumentoDoPost, p: PaginaDoPost, formato: FormatoDaArte, mar
 
   const alturaFixa = (b: Bloco): number => (b.tipo === 'forma' || b.tipo === 'autor' ? b.altura : 0);
   const recuo = sobreAFoto ? painel.recuo : 0;
-  const area = fim - margem;
+  const area = fim - comeco;
   // Com imagem o texto não toma a página inteira: a foto precisa aparecer.
   const cabe = (comImagem ? Math.trunc((area * painel.alturaMaxima) / 100) : area) - 2 * recuo;
   const vaos = blocos.map((b, i) => (i === blocos.length - 1 ? 0 : b.depois ?? desenho.espaco));
@@ -513,7 +519,7 @@ function montar(d: DocumentoDoPost, p: PaginaDoPost, formato: FormatoDaArte, mar
   });
   const bloco = partes.reduce((soma, parte) => soma + parte.altura, 0) + vaos.reduce((soma, v) => soma + v, 0) + 2 * recuo;
   const posicao = dividida && p.posicao === 'MEIO' ? dividida.meio : p.posicao;
-  const topo = margem + (posicao === 'TOPO' ? 0 : posicao === 'BASE' ? area - bloco : Math.trunc((area - bloco) / 2));
+  const topo = comeco + (posicao === 'TOPO' ? 0 : posicao === 'BASE' ? area - bloco : Math.trunc((area - bloco) / 2));
   if (dividida) {
     const y = posicao === 'TOPO' ? topo + bloco + dividida.vao : dividida.topo;
     const ate = posicao === 'TOPO' ? fim + (dividida.base ?? 0) : topo - dividida.vao;

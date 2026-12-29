@@ -55,6 +55,7 @@ import { AvisoDaFalha, AvisoDeConferir } from './AvisosDoOver';
 import { apagarAoSair } from './descarte';
 import { FolhaBaixarPost } from './FolhaBaixarPost';
 import { FolhaCriarComOver, type PedidoDaFolha } from './FolhaCriarComOver';
+import { FolhaTextoPronto, type LugarDaFoto, type PostDoTexto } from './FolhaTextoPronto';
 import { imagensDoPost } from './imagensDoPost';
 import { LugarDaPagina } from './LugarDaPagina';
 import { PaginasSendoEscritas } from './PaginasSendoEscritas';
@@ -82,9 +83,9 @@ const ESPERE_A_IMAGEM = 'Aguarde a imagem terminar de enviar.';
 
 /**
  * `sugestao`: por onde o post novo começa. `escrever`: já abre a folha do Over. `ideia`: o tema que vai preenchido nela; sem
- * `escrever`, a primeira linha vira o título da primeira página. `aoCriar`: o post novo foi salvo e tem endereço.
+ * `escrever`, a primeira linha vira o título da primeira página. `colar`: já abre "Já tenho o texto". `aoCriar`: o post novo foi salvo e tem endereço.
  */
-interface Novo { sugestao?: string; ideia?: string; escrever?: boolean; aoCriar: (id: string) => void }
+interface Novo { sugestao?: string; ideia?: string; escrever?: boolean; colar?: boolean; aoCriar: (id: string) => void }
 
 export function TelaDoPost({ id, ...novo }: Novo & { id: string }) {
   const marca = useMarcaDoPost();
@@ -103,7 +104,7 @@ export function TelaDoPost({ id, ...novo }: Novo & { id: string }) {
 }
 
 /** O rascunho mora aqui; `salvo` é o que está no servidor, onde o post novo só entra quando precisa (`postNoServidor`). */
-function EditorDoPost({ inicial, base: baseInicial, ideia, escrever = false, aoCriar }: { inicial: Post | null; base: DadosDoPost } & Partial<Novo>) {
+function EditorDoPost({ inicial, base: baseInicial, ideia, escrever = false, colar = false, aoCriar }: { inicial: Post | null; base: DadosDoPost } & Partial<Novo>) {
   const { agenteHabilitado, pode, suporte } = useSessao();
   const relerSaldo = useAgente()?.relerSaldo;
   const { cores } = useTema();
@@ -130,6 +131,7 @@ function EditorDoPost({ inicial, base: baseInicial, ideia, escrever = false, aoC
   // A sessão de suporte não escreve pela consultoria.
   const comOver = assistenteVisivel(agenteHabilitado, pode) && !suporte;
   const [pedindoPost, setPedindoPost] = useState(escrever && comOver);
+  const [colando, setColando] = useState(colar);
   /** O nome que saiu da ideia: uma ideia nova pode trocá-lo; o que a pessoa escreveu, não. */
   const [nomeDoOver, setNomeDoOver] = useState<string | null>(null);
   const [refazer, setRefazer] = useState<{ aberto: boolean; pedindo: boolean; erro: unknown }>({ aberto: false, pedindo: false, erro: null });
@@ -309,7 +311,7 @@ function EditorDoPost({ inicial, base: baseInicial, ideia, escrever = false, aoC
   // Salvo pela primeira vez, o endereço passa a ser o do post (recarregar e copiar o link funcionam). Espera a pergunta de saída
   // e a folha devolverem as entradas delas no histórico; saindo, quem navega é a guarda. Duas vezes porque ao baixar são duas
   // voltas (a da guarda e a da folha), e a segunda só é pedida depois que a primeira chega.
-  const idParaOEndereco = aoCriar && guardado && !perdeAoSair && !baixando && !pedindoPost && !refazer.aberto && !saindo ? salvo?.id : undefined;
+  const idParaOEndereco = aoCriar && guardado && !perdeAoSair && !baixando && !pedindoPost && !colando && !refazer.aberto && !saindo ? salvo?.id : undefined;
   useEffect(() => {
     if (!idParaOEndereco) return;
     let vivo = true;
@@ -318,7 +320,7 @@ function EditorDoPost({ inicial, base: baseInicial, ideia, escrever = false, aoC
   }, [idParaOEndereco, aoCriar]);
 
   // ---- Imagem própria ----
-  const enviar = async (alvo: Alvo, pronta: FotoPronta) => {
+  const enviar = async (alvo: Alvo, pronta: FotoPronta): Promise<boolean> => {
     setEnvio({ alvo, enviando: true, erro: null });
     try {
       const dados = new FormData();
@@ -328,9 +330,23 @@ function EditorDoPost({ inicial, base: baseInicial, ideia, escrever = false, aoC
       if (alvo === 'autor') mudarAutor({ imagemId });
       else mudarPagina(alvo, { fundo: 'IMAGEM', imagemId });
       setEnvio(null);
+      return true;
     } catch (e) {
       setEnvio({ alvo, enviando: false, erro: textoDoErro(e), pronta });
+      return false;
     }
+  };
+  /** O texto colado vira o post, e as imagens sobem uma por uma. A que falhar fica na página dela, com Tentar de novo. */
+  const usarTexto = async ({ fotos, ...mudanca }: PostDoTexto) => {
+    setColando(false);
+    setRascunho((r) => ({ ...r, ...mudanca }));
+    setEscolhida(0);
+    const falharam: LugarDaFoto[] = [];
+    for (const f of fotos) if (montada.current && !(await enviar(f.pagina, f.foto))) falharam.push(f);
+    if (!montada.current || !falharam.length) return;
+    setEscolhida(falharam[0].pagina);
+    // Só uma cabe no aviso de tentar de novo: as outras a pessoa escolhe outra vez.
+    if (falharam.length > 1) avisar(`${falharam.length} imagens não subiram. Escolha de novo nas páginas ${falharam.map((f) => f.pagina + 1).join(', ')}.`, 'perigo');
   };
   const usar = async (alvo: Alvo, escolher: () => Promise<FotoPronta | null>) => {
     try {
@@ -475,6 +491,10 @@ function EditorDoPost({ inicial, base: baseInicial, ideia, escrever = false, aoC
       aoMudar={mudar} aoMudarDocumento={mudarDocumento} aoGerar={gerar} aoFechar={() => setPedindoPost(false)} />
   ) : null;
 
+  const folhaDoTexto = colando ? (
+    <FolhaTextoPronto documento={documento} marca={marca} comOver={comOver} aoUsar={(p) => void usarTexto(p)} aoFechar={() => setColando(false)} />
+  ) : null;
+
   if (emCurso && emCurso.pagina === null) {
     return (
       <TelaDoEditor barra={null} largura={LARGURA_EDITOR}
@@ -554,6 +574,7 @@ function EditorDoPost({ inicial, base: baseInicial, ideia, escrever = false, aoC
         conferir={faltaConferir ? salvo : null} semPoderConferir={suporte ? 'Só a equipe da consultoria confere o texto.' : null} aoReceber={adotar} aoFalhar={setErro} aoEditar={editarNoEditor} />
       <PainelRefazer visivel={refazer.aberto} numero={atual + 1} pedindo={refazer.pedindo} erro={refazer.erro} aoConfirmar={() => void refazerEsta()} aoCancelar={() => setRefazer({ aberto: false, pedindo: false, erro: null })} />
       {folhaDoOver}
+      {folhaDoTexto}
     </TelaDoEditor>
   );
 }

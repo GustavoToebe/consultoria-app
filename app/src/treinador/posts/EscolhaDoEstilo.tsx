@@ -12,7 +12,7 @@ import { Texto } from '../../ui/Texto';
 import { GradeDeAmostras, OpcaoDeAmostra } from '../marca/GradeDeAmostras';
 import { PreviaDaPagina } from './PreviaDaPagina';
 
-const COLUNAS = 4;
+const COLUNAS = 5;
 /** O anel de seleção em volta da miniatura, dos dois lados. */
 const ANEL = 8;
 const MINIATURA = { minima: 48, maxima: 96, raio: 6 } as const;
