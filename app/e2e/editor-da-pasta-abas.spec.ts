@@ -1,7 +1,10 @@
-import { expect, test, type Page } from '@playwright/test';
+import path from 'node:path';
+
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { PlanoDetalhe, PlanoResumo, TipoPlano } from '../src/api/tipos';
 import { erroApi, json, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 import { ACESSO_TOTAL, PAINEL_BASE } from './sem-faixa-vazia/base';
 import { ALUNO_ID, PASTA, ROTAS_DOS_EDITORES } from './sem-faixa-vazia/dados-b/editores';
 import { DIETA, MOBILIDADE, TREINO } from './sem-faixa-vazia/dados-b/planejamento';
@@ -10,7 +13,8 @@ import { DIETA, MOBILIDADE, TREINO } from './sem-faixa-vazia/dados-b/planejament
  * Editor da pasta (pedido de 18/12, `docs/planos/editor-da-pasta-18-12.md`): Treino, Dieta e Mobilidade da mesma pasta
  * trocam sem perguntar e voltam como estavam (rascunhos só em memória); bolinha "Alterações não salvas" na aba;
  * "Publicar alterações (N)" com seleção, "Salvar rascunho de todos" e resultado item a item; ao sair da pasta, a janela
- * única "Sair sem salvar?" com uma linha por item; `beforeunload`; conflito 409. Só dados fictícios.
+ * única "Sair sem salvar?" (um pendente: cartão; dois ou mais: uma linha por item); `beforeunload`; conflito 409. Só dados
+ * fictícios. Com `E2E_CAPTURAS=<pasta>`, grava as capturas da janela.
  */
 
 const CAMINHO: Record<TipoPlano, string> = { treino: '/treinador/treinos', dieta: '/treinador/dietas', mobilidade: '/treinador/mobilidades' };
@@ -35,7 +39,7 @@ const PLANOS: Record<TipoPlano, PlanoResumo> = {
   mobilidade: resumo('p2000000-0000-4000-8000-0000000000a3', 'Mobilidade da pasta'),
 };
 
-type Falha = 'conflito' | 'invalido';
+type Falha = 'conflito' | 'invalido' | 'servidor';
 /** Listas, detalhe, salvar e publicar dos três; `falhar` faz o salvar/publicar de um tipo responder com erro. */
 function rotasDaPasta({ falharPublicar = {}, falharSalvar = {} }: { falharPublicar?: Partial<Record<TipoPlano, Falha>>; falharSalvar?: Partial<Record<TipoPlano, Falha>> } = {}): RespostasApi {
   const rotas: RespostasApi = {};
@@ -44,6 +48,7 @@ function rotasDaPasta({ falharPublicar = {}, falharSalvar = {} }: { falharPublic
     rotas[`GET /alunos/${ALUNO_ID}/${PREFIXO[tipo]}`] = (_p, route) => json(route, [atual]);
     rotas[`GET /${PREFIXO[tipo]}/${atual.id}`] = (_p, route) => json(route, detalhe(tipo, atual));
     rotas[`PUT /${PREFIXO[tipo]}/${atual.id}/rascunho`] = (p, route) => {
+      if (falharSalvar[tipo] === 'servidor') return json(route, erroApi(500, 'Falha fictícia.').corpo, 500);
       if (falharSalvar[tipo] === 'conflito') {
         const e = erroApi(409, 'Este plano foi alterado por outra pessoa.', 'CONFLITO_EDICAO');
         return json(route, e.corpo, e.status);
@@ -95,6 +100,31 @@ async function alterarTitulo(page: Page, titulo: string) {
 }
 const pedidos = (api: Awaited<ReturnType<typeof abrir>>, metodo: string, fim: string) => api.pedidos.filter((p) => p.metodo === metodo && p.caminho.endsWith(fim));
 const janelaDeSaida = (page: Page) => page.getByRole('alertdialog', { name: 'Sair sem salvar?' });
+const botao = (janela: Locator, nome: string) => janela.getByRole('button', { name: nome, exact: true });
+const NOTA = 'O aluno só vê depois que você publicar.';
+const FALHA = /Falha fictícia\.|Algo deu errado/;
+const capturar = async (page: Page, nome: string) => {
+  if (process.env.E2E_CAPTURAS) await page.screenshot({ path: path.join(process.env.E2E_CAPTURAS, `${nome}.png`) });
+};
+/** No PC os três numa linha, "Sair sem salvar" à esquerda; no celular em coluna, na largura toda, com o principal em cima. */
+async function conferirRodape(janela: Locator, largura: number, principal: string) {
+  const painel = (await caixaParada(janela))!;
+  const [sair, continuar, salvar] = await Promise.all(['Sair sem salvar', 'Continuar editando', principal].map((n) => caixaParada(botao(janela, n))));
+  for (const b of [sair!, continuar!, salvar!]) {
+    expect(b.x).toBeGreaterThanOrEqual(painel.x);
+    expect(b.x + b.width).toBeLessThanOrEqual(painel.x + painel.width);
+    expect(b.height).toBeGreaterThanOrEqual(44);
+  }
+  if (largura >= 768) {
+    expect(sair!.x + sair!.width).toBeLessThan(continuar!.x);
+    expect(continuar!.x + continuar!.width).toBeLessThanOrEqual(salvar!.x);
+    expect(Math.abs(sair!.y - salvar!.y)).toBeLessThan(4);
+  } else {
+    expect(salvar!.y + salvar!.height).toBeLessThanOrEqual(continuar!.y);
+    expect(continuar!.y + continuar!.height).toBeLessThanOrEqual(sair!.y);
+    for (const b of [sair!, continuar!, salvar!]) expect(b.width).toBeGreaterThan(painel.width - 60);
+  }
+}
 /** O nó que rola a página do editor (a rolagem da moldura). */
 const rolagem = (page: Page) => page.evaluate(() => Math.max(0, ...[...document.querySelectorAll('div')].map((d) => d.scrollTop)));
 
@@ -140,7 +170,7 @@ for (const largura of [390, 1280]) {
   });
 }
 
-test('sair pela trilha: janela única com uma linha por pendente; Cancelar fica, Salvar rascunho de um e Descartar do outro saem (1280px)', async ({ page }) => {
+test('sair pela trilha: janela única com uma linha por pendente; continuar fica, Salvar de um e Descartar do outro saem (1280px)', async ({ page }) => {
   const api = await abrir(page, 'treino');
   await alterarTitulo(page, 'Treino editado');
   await aba(page, 'dieta').click();
@@ -155,18 +185,19 @@ test('sair pela trilha: janela única com uma linha por pendente; Cancelar fica,
   await expect(janela.getByTestId('linha-da-saida')).toHaveCount(2);
   await expect(janela.getByTestId('resumo-da-saida')).toHaveText(['1 alteração', '1 alteração']);
   await expect(janela.getByText(PLANOS.treino.titulo)).toHaveCount(1);
-  await expect(janela.getByRole('button', { name: 'Descartar tudo' })).toBeVisible();
-  await expect(janela.getByRole('button', { name: 'Salvar tudo' })).toBeVisible();
-  await janela.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(janela.getByText(NOTA)).toBeVisible();
+  await expect(botao(janela, 'Sair sem salvar')).toBeVisible();
+  await expect(botao(janela, 'Salvar tudo e sair')).toBeVisible();
+  await botao(janela, 'Continuar editando').click();
   await expect(janela).toHaveCount(0);
   await noEditor(page, 'dieta');
 
   await sair();
-  await janela.getByRole('button', { name: 'Salvar rascunho: Treino' }).click();
+  await janela.getByRole('button', { name: 'Salvar: Treino' }).click();
   // A linha salva fica, sem botões, com "✓ Rascunho salvo"; a outra segue com os dela.
   await expect(janela.getByTestId('linha-da-saida')).toHaveCount(2);
   await expect(janela.getByTestId('linha-da-saida').first().getByText('✓ Rascunho salvo')).toBeVisible();
-  await expect(janela.getByRole('button', { name: 'Salvar rascunho: Treino' })).toHaveCount(0);
+  await expect(janela.getByRole('button', { name: 'Salvar: Treino' })).toHaveCount(0);
   await expect(janela.getByRole('button', { name: 'Descartar: Treino' })).toHaveCount(0);
   expect(pedidos(api, 'PUT', `/planos-treino/${PLANOS.treino.id}/rascunho`)[0]?.corpo).toMatchObject({ titulo: 'Treino editado' });
   await janela.getByRole('button', { name: 'Descartar: Dieta' }).click();
@@ -175,22 +206,26 @@ test('sair pela trilha: janela única com uma linha por pendente; Cancelar fica,
   expect(api.errosDaPagina).toEqual([]);
 });
 
-test('o pendente de outra aba segura a saída: a seta Voltar pergunta e "Salvar tudo" salva e sai (1280px)', async ({ page }) => {
+test('o pendente de outra aba segura a saída: a seta Voltar pergunta e "Salvar e sair" salva e sai (1280px)', async ({ page }) => {
   const api = await abrir(page, 'treino');
   await alterarTitulo(page, 'Treino editado');
   await aba(page, 'mobilidade').click();
   await noEditor(page, 'mobilidade');
   await page.getByRole('button', { name: 'Voltar', exact: true }).click();
   const janela = janelaDeSaida(page);
-  await expect(janela.getByTestId('linha-da-saida')).toHaveCount(1);
-  await expect(janela.getByText(`Você tem alterações não salvas na pasta ${PLANOS.treino.titulo}.`)).toBeVisible();
-  await janela.getByRole('button', { name: 'Salvar tudo' }).click();
+  // Um só: o cartão, sem as ações repetidas na linha.
+  const cartao = janela.getByTestId('linha-da-saida');
+  await expect(cartao).toHaveCount(1);
+  await expect(cartao.getByTestId('resumo-da-saida')).toHaveText('Treino · 1 alteração');
+  await expect(janela.getByText(PLANOS.treino.titulo)).toHaveCount(1);
+  await expect(cartao.getByRole('button')).toHaveCount(0);
+  await botao(janela, 'Salvar e sair').click();
   await expect(page).toHaveURL(new RegExp(`/treinador/alunos/${ALUNO_ID}`));
   expect(pedidos(api, 'PUT', `/planos-treino/${PLANOS.treino.id}/rascunho`)).toHaveLength(1);
   expect(api.errosDaPagina).toEqual([]);
 });
 
-test('"Descartar tudo" sai sem salvar; o voltar do navegador depois de trocar de aba também pergunta (1280px)', async ({ page }) => {
+test('"Sair sem salvar" sai sem salvar; o voltar do navegador depois de trocar de aba também pergunta (1280px)', async ({ page }) => {
   const api = await abrir(page, 'treino');
   await alterarTitulo(page, 'Treino editado');
   await aba(page, 'dieta').click();
@@ -198,14 +233,92 @@ test('"Descartar tudo" sai sem salvar; o voltar do navegador depois de trocar de
   await page.goBack();
   const janela = janelaDeSaida(page);
   await expect(janela).toBeVisible();
-  await janela.getByRole('button', { name: 'Cancelar' }).click();
+  await botao(janela, 'Continuar editando').click();
   await noEditor(page, 'dieta');
   await page.getByRole('navigation', { name: 'Trilha' }).getByRole('link', { name: 'Ficha do aluno' }).click();
-  await janela.getByRole('button', { name: 'Descartar tudo' }).click();
+  await botao(janela, 'Sair sem salvar').click();
   await expect(page).toHaveURL(new RegExp(`/treinador/alunos/${ALUNO_ID}`));
   expect(api.pedidos.some((p) => p.metodo === 'PUT')).toBe(false);
   expect(api.errosDaPagina).toEqual([]);
 });
+
+const voltarDoEditor = (page: Page) => page.getByRole('button', { name: 'Voltar', exact: true }).click();
+
+for (const largura of [390, 1280]) {
+  test(`um pendente: cartão, nota e três botões; o salvar que falha fica no cartão e ninguém sai (${largura}px)`, async ({ page }) => {
+    const api = await abrir(page, 'treino', { largura, extra: rotasDaPasta({ falharSalvar: { treino: 'servidor' } }) });
+    await alterarTitulo(page, 'Treino editado');
+    await voltarDoEditor(page);
+    const janela = janelaDeSaida(page);
+    await expect(janela.getByTestId('resumo-da-saida')).toHaveText('Treino · 1 alteração');
+    await expect(janela.getByText(NOTA)).toBeVisible();
+    await expect(botao(janela, 'Salvar e sair')).toBeFocused();
+    await conferirRodape(janela, largura, 'Salvar e sair');
+    await capturar(page, `sair-um-${largura}`);
+    await botao(janela, 'Salvar e sair').click();
+    await expect(janela.getByTestId('linha-da-saida').getByText(FALHA)).toBeVisible();
+    await capturar(page, `sair-um-falha-${largura}`);
+    await expect(botao(janela, 'Salvar e sair')).toBeEnabled();
+    await expect(page).toHaveURL(new RegExp(`${CAMINHO.treino}/${PLANOS.treino.id}/editar$`));
+    expect(api.errosDaPagina).toEqual([]);
+  });
+
+  test(`dois pendentes: a falha fica na linha do item e ninguém sai; o que passou fica salvo (${largura}px)`, async ({ page }) => {
+    const api = await abrir(page, 'treino', { largura, extra: rotasDaPasta({ falharSalvar: { dieta: 'servidor' } }) });
+    await alterarTitulo(page, 'Treino editado');
+    await aba(page, 'dieta').click();
+    await noEditor(page, 'dieta');
+    await alterarTitulo(page, 'Dieta editada');
+    await voltarDoEditor(page);
+    const janela = janelaDeSaida(page);
+    const linhas = janela.getByTestId('linha-da-saida');
+    await expect(linhas).toHaveCount(2);
+    await expect(janela.getByText(NOTA)).toBeVisible();
+    await expect(botao(janela, 'Salvar tudo e sair')).toBeFocused();
+    await conferirRodape(janela, largura, 'Salvar tudo e sair');
+    // O Tab segue o que se vê: as linhas (Descartar, Salvar) e depois o rodapé.
+    const nomes: (string | null | undefined)[] = [];
+    for (let i = 0; i < 7; i += 1) {
+      await page.keyboard.press('Tab');
+      nomes.push(await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent));
+    }
+    const dasLinhas = ['Descartar: Treino', 'Salvar: Treino', 'Descartar: Dieta', 'Salvar: Dieta'];
+    // O foco abre no principal, que no celular é o primeiro do rodapé e no PC o último.
+    expect(nomes).toEqual(largura >= 768
+      ? [...dasLinhas, 'Sair sem salvar', 'Continuar editando', 'Salvar tudo e sair']
+      : ['Continuar editando', 'Sair sem salvar', ...dasLinhas, 'Salvar tudo e sair']);
+    await capturar(page, `sair-dois-${largura}`);
+    await botao(janela, 'Salvar tudo e sair').click();
+    await expect(linhas.nth(0).getByText('✓ Rascunho salvo')).toBeVisible();
+    await expect(linhas.nth(1).getByText(FALHA)).toBeVisible();
+    await capturar(page, `sair-dois-falha-${largura}`);
+    expect(pedidos(api, 'PUT', `/planos-treino/${PLANOS.treino.id}/rascunho`)).toHaveLength(1);
+    await expect(page).toHaveURL(new RegExp(`${CAMINHO.dieta}/${PLANOS.dieta.id}/editar$`));
+    expect(api.errosDaPagina).toEqual([]);
+  });
+
+  test(`descartar um só não toca no outro (${largura}px)`, async ({ page }) => {
+    const api = await abrir(page, 'treino', { largura });
+    await alterarTitulo(page, 'Treino editado');
+    await aba(page, 'dieta').click();
+    await noEditor(page, 'dieta');
+    await alterarTitulo(page, 'Dieta editada');
+    await voltarDoEditor(page);
+    const janela = janelaDeSaida(page);
+    await botao(janela, 'Descartar: Treino').click();
+    // A janela continua a de dois itens, com a linha resolvida.
+    await expect(janela.getByTestId('linha-da-saida')).toHaveCount(2);
+    await expect(janela.getByTestId('linha-da-saida').nth(0).getByText('Descartado')).toBeVisible();
+    await botao(janela, 'Continuar editando').click();
+    await expect(page.getByRole('textbox', { name: 'Título', exact: true })).toHaveValue('Dieta editada');
+    await expect(aba(page, 'treino').getByTestId('ponto-naoSalvo')).toHaveCount(0);
+    await expect(aba(page, 'dieta').getByTestId('ponto-naoSalvo')).toBeVisible();
+    await voltarDoEditor(page);
+    await expect(janela.getByTestId('resumo-da-saida')).toHaveText('Dieta · 1 alteração');
+    expect(api.pedidos.some((p) => p.metodo === 'PUT')).toBe(false);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+}
 
 test('fechar ou recarregar a aba com pendência em outra aba do editor cai no aviso do navegador (beforeunload) (1280px)', async ({ page }) => {
   await abrir(page, 'treino');
