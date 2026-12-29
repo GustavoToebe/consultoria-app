@@ -14,15 +14,12 @@ import {
 import { LIMITES_ENDERECO } from '../../dominio/cadastroDoAluno';
 import { centavosDaTela, centavosParaCampo, SEM_DADO } from '../../dominio/formatos';
 import {
-  CODIGO_OUTRO_BANCO,
   estadoInicialOvertrainingPay,
   etapasDaHomologacao,
   formatarCep,
   formatarDocumentoTitular,
   formatarTelefoneTitular,
   motivoBloqueioCobrancaTeste,
-  OPCOES_DE_BANCO,
-  OPCOES_TIPO_CONTA,
   OPCOES_TIPO_EMPRESA,
   OPCOES_TIPO_PESSOA,
   podeGerarCobrancaTeste,
@@ -44,7 +41,6 @@ import { CampoData } from '../../ui/Campos';
 import { CamposEmLinha } from '../../ui/CamposEmLinha';
 import { Cartao } from '../../ui/Cartao';
 import { Escolha } from '../../ui/Escolha';
-import { EscolhaSuspensa } from '../../ui/EscolhaSuspensa';
 import { Alerta, MensagemErro } from '../../ui/Estados';
 import { errosPorCampo, textoDoErro } from '../../ui/erros';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
@@ -93,7 +89,6 @@ export function HomologacaoOvertrainingPay({ dados, podeAlterar, aoMudar, aoReca
     dados.rendaMensalCentavos !== null && dados.rendaMensalCentavos > 0 ? centavosParaCampo(dados.rendaMensalCentavos) : ''
   ));
   const [trocandoDoc, setTrocandoDoc] = useState(false);
-  const [trocandoBancoDados, setTrocandoBancoDados] = useState(false);
   const [erros, setErros] = useState<ErrosOvertrainingPay>({});
   const [erroGeral, setErroGeral] = useState<unknown>(null);
   const [salvando, setSalvando] = useState(false);
@@ -141,7 +136,6 @@ export function HomologacaoOvertrainingPay({ dados, podeAlterar, aoMudar, aoReca
       (novo) => {
         setSalvando(false);
         setTrocandoDoc(false);
-        setTrocandoBancoDados(false);
         avisar('Dados de homologação salvos com sucesso.', 'sucesso');
         aoMudar(novo);
       },
@@ -237,7 +231,7 @@ export function HomologacaoOvertrainingPay({ dados, podeAlterar, aoMudar, aoReca
         style={style}
         preencher={preencher}
         titulo="Homologação e conta de repasse"
-        descricao="Configure o titular, a conta bancária de repasse e realize a cobrança teste para ativar o Overtraining Pay."
+        descricao="Configure o titular e faça a cobrança teste para ativar o Overtraining Pay."
         acoes={(
           <View style={estilos.acoesTopo}>
             <Selo texto={selo.texto} tipo={selo.tipo} />
@@ -268,7 +262,7 @@ export function HomologacaoOvertrainingPay({ dados, podeAlterar, aoMudar, aoReca
           </View>
         ) : undefined}
       >
-        {/* Trilha visual de 4 passos */}
+        {/* Trilha visual de 3 passos */}
         <View style={estilos.trilha} role="list" aria-label="Etapas da homologação">
           {etapas.map((etapa) => {
             const corIcone = etapa.estado === 'concluida'
@@ -332,19 +326,19 @@ export function HomologacaoOvertrainingPay({ dados, podeAlterar, aoMudar, aoReca
         {dados.situacao === 'REJEITADA' ? (
           <Alerta
             tom="perigo"
-            texto="A validação anterior foi recusada. Revise os dados do titular e da conta de repasse e salve novamente."
+            texto="A validação anterior foi recusada. Revise os dados do titular e salve novamente."
           />
         ) : null}
 
         {podeAlterar ? (
           <View style={estilos.formulario}>
-            {/* Titular e conta de repasse: lado a lado quando o cartão comporta duas seções (2560 e 3440), senão uma embaixo da
+            {/* Titular e endereço: lado a lado quando o cartão comporta duas seções (2560 e 3440), senão uma embaixo da
                 outra. A mesma árvore nos dois arranjos: só o estilo muda, os campos não remontam. Lado a lado, cada seção fica numa
                 raia com contorno que vai até a base da mais alta (09/12, como as raias do Kanban); os campos ficam no topo. */}
             <View onLayout={aoMedir} style={[estilos.secoes, emColunas ? estilos.secoesLado : null]}>
-              {/* 1. Titular / Emissor */}
+              {/* Titular / Emissor */}
               <View style={[estilos.secao, emColunas ? [estilos.metade, { borderColor: cores.borda }] : null]}>
-                <Texto variante="secao">1. Titular da conta</Texto>
+                <Texto variante="secao">Titular da conta</Texto>
                 {comoFunciona}
                 <Escolha
                   rotulo="Tipo de cadastro"
@@ -468,6 +462,11 @@ export function HomologacaoOvertrainingPay({ dados, podeAlterar, aoMudar, aoReca
                   />
                 ) : null}
 
+              </View>
+
+              {/* Endereço e renda */}
+              <View style={[estilos.secao, emColunas ? [estilos.metade, { borderColor: cores.borda }] : null]}>
+                <Texto variante="secao">Endereço e renda</Texto>
                 <CamposEmLinha minimo={220}>
                   <Campo
                     rotulo="CEP"
@@ -540,112 +539,6 @@ export function HomologacaoOvertrainingPay({ dados, podeAlterar, aoMudar, aoReca
                   />
                 )}
               </View>
-
-              {/* 2. Conta Bancária de Repasse */}
-              <View style={[estilos.secao, emColunas ? [estilos.metade, { borderColor: cores.borda }] : null]}>
-                <Texto variante="secao">2. Conta bancária de repasse</Texto>
-                <EscolhaSuspensa
-                  rotulo="Banco"
-                  valor={estado.bancoSelecionado}
-                  opcoes={OPCOES_DE_BANCO}
-                  rotuloDaBusca="Buscar banco pelo nome ou código"
-                  textoVazio="Nenhum banco encontrado."
-                  aoMudar={(bancoSelecionado) => {
-                    mudar({ bancoSelecionado });
-                    setErros((e) => ({ ...e, bancoCodigo: undefined, bancoNome: undefined }));
-                  }}
-                />
-                {estado.bancoSelecionado === CODIGO_OUTRO_BANCO ? (
-                  <CamposEmLinha minimo={200}>
-                    <Campo
-                      rotulo="Código do banco (3 dígitos)"
-                      valor={estado.bancoCodigoCustom}
-                      aoMudar={(t) => {
-                        mudar({ bancoCodigoCustom: t.replace(/\D/g, '').slice(0, 3) });
-                        setErros((e) => ({ ...e, bancoCodigo: undefined }));
-                      }}
-                      erro={erros.bancoCodigo ?? null}
-                      keyboardType="number-pad"
-                      inputMode="numeric"
-                      maxLength={3}
-                    />
-                    <Campo
-                      rotulo="Nome do banco"
-                      valor={estado.bancoNomeCustom}
-                      aoMudar={(bancoNomeCustom) => {
-                        mudar({ bancoNomeCustom });
-                        setErros((e) => ({ ...e, bancoNome: undefined }));
-                      }}
-                      erro={erros.bancoNome ?? null}
-                      maxLength={80}
-                    />
-                  </CamposEmLinha>
-                ) : null}
-
-                <Escolha
-                  rotulo="Tipo de conta"
-                  valor={estado.tipoConta}
-                  opcoes={[...OPCOES_TIPO_CONTA]}
-                  aoMudar={(tipoConta) => mudar({ tipoConta })}
-                />
-
-                {estado.agenciaJaSalva && estado.contaJaSalva && !trocandoBancoDados ? (
-                  <View style={estilos.blocoMascarado}>
-                    <CamposEmLinha minimo={160}>
-                      <CampoLeitura rotulo="Agência" valor={dados.agenciaMascarada ?? SEM_DADO} />
-                      <CampoLeitura rotulo="Conta com dígito" valor={dados.contaMascarada ?? SEM_DADO} />
-                    </CamposEmLinha>
-                    <LinhaDeAcoes>
-                      <Botao
-                        rotulo="Alterar agência e conta"
-                        tipo="secundario"
-                        aoTocar={() => setTrocandoBancoDados(true)}
-                      />
-                    </LinhaDeAcoes>
-                  </View>
-                ) : (
-                  <View style={estilos.blocoMascarado}>
-                    <CamposEmLinha minimo={200}>
-                      <Campo
-                        rotulo="Agência (sem dígito)"
-                        valor={estado.agencia}
-                        aoMudar={(t) => {
-                          mudar({ agencia: t.replace(/\D/g, '').slice(0, 6) });
-                          setErros((e) => ({ ...e, agencia: undefined }));
-                        }}
-                        erro={erros.agencia ?? null}
-                        keyboardType="number-pad"
-                        inputMode="numeric"
-                        maxLength={6}
-                      />
-                      <Campo
-                        rotulo="Conta com dígito"
-                        valor={estado.conta}
-                        placeholder="123456-7"
-                        aoMudar={(t) => {
-                          mudar({ conta: t.replace(/[^0-9A-Za-z-]/g, '').slice(0, 16) });
-                          setErros((e) => ({ ...e, conta: undefined }));
-                        }}
-                        erro={erros.conta ?? null}
-                        maxLength={16}
-                      />
-                    </CamposEmLinha>
-                    {estado.agenciaJaSalva && estado.contaJaSalva ? (
-                      <LinhaDeAcoes>
-                        <Botao
-                          rotulo="Manter agência e conta salvas"
-                          tipo="fantasma"
-                          aoTocar={() => {
-                            setTrocandoBancoDados(false);
-                            mudar({ agencia: '', conta: '' });
-                          }}
-                        />
-                      </LinhaDeAcoes>
-                    ) : null}
-                  </View>
-                )}
-
-              </View>
             </View>
 
             {configurada ? (
@@ -668,9 +561,6 @@ export function HomologacaoOvertrainingPay({ dados, podeAlterar, aoMudar, aoReca
               <CampoLeitura rotulo="Titular" valor={dados.nomeTitular ?? SEM_DADO} />
               <CampoLeitura rotulo="Documento" valor={dados.documentoMascarado ?? SEM_DADO} />
               <CampoLeitura rotulo="E-mail financeiro" valor={dados.emailFinanceiro ?? SEM_DADO} />
-              <CampoLeitura rotulo="Banco" valor={dados.bancoCodigo && dados.bancoNome ? `${dados.bancoCodigo} - ${dados.bancoNome}` : SEM_DADO} />
-              <CampoLeitura rotulo="Agência" valor={dados.agenciaMascarada ?? SEM_DADO} />
-              <CampoLeitura rotulo="Conta" valor={dados.contaMascarada ?? SEM_DADO} />
             </CamposEmLinha>
             <Texto variante="suave">Para alterar a homologação do Overtraining Pay, peça a quem administra o financeiro.</Texto>
           </View>

@@ -204,9 +204,9 @@ for (const largura of [390, 1280]) {
       await expect(janela.getByText('1 arquivo vai inteiro ao provedor de IA')).toBeVisible();
     });
 
-    test('Posts não aparece, e a fonte antiga só de Posts pede para escolher onde usar', async ({ page }) => {
+    test('a fonte sem nenhum uso pede para escolher onde usar, e Posts é uma das opções', async ({ page }) => {
       const corpos: unknown[] = [];
-      const antiga = { ...FONTE, usarEmTreinos: false, usarEmDietas: false, usarEmPosts: true };
+      const antiga = { ...FONTE, usarEmTreinos: false, usarEmDietas: false, usarEmPosts: false, perguntas: ['Quantas séries por semana?'] };
       await abrirAba(page, 'fontes', true, { largura, rotas: {
         'GET /agente/fontes': { corpo: [antiga] }, 'GET /agente/fontes/{id}': { corpo: { fonte: antiga, ocultado: {}, nomesAConferir: [], trechos: [] } },
         'PUT /agente/fontes/{id}': (p, r) => { corpos.push(p.corpo); return json(r, { ...antiga, ...(p.corpo as object), versao: 2 }); },
@@ -215,12 +215,14 @@ for (const largura of [390, 1280]) {
       if (largura < 1280) await page.getByRole('button', { name: /^Método fictício/ }).click();
       const detalhe = largura < 1280 ? page.getByRole('dialog', { name: /^Método fictício/ }) : page.getByTestId('detalhe-da-fonte');
       await expect(detalhe.getByText('Escolha onde usar: sem isso, o Over não a usa.')).toBeVisible();
-      await expect(page.getByText(/Posts/)).toHaveCount(0);
-      await capturar(page, `explicado-so-de-posts-${largura}`);
-      await detalhe.getByRole('button', { name: 'Treinos' }).click();
+      await capturar(page, `explicado-sem-uso-${largura}`);
+      await detalhe.getByRole('button', { name: 'Posts' }).click();
       await expect(page.getByText(/Escolha onde usar/)).toHaveCount(0);
-      // O que a tela não mostra mais continua guardado.
-      await expect.poll(() => corpos.at(-1)).toMatchObject({ usarEmTreinos: true, usarEmDietas: false, usarEmPosts: true });
+      await expect.poll(() => corpos.at(-1)).toMatchObject({ usarEmTreinos: false, usarEmDietas: false, usarEmPosts: true });
+      // Só de Posts a conversa não a consulta: as perguntas que a abrem ficam de fora.
+      await expect(page.getByText('Perguntas para começar')).toHaveCount(0);
+      await detalhe.getByRole('button', { name: 'Treinos' }).click();
+      await expect(detalhe.getByText('Perguntas para começar')).toBeVisible();
     });
 
     test('o exemplo da sugestão é só desenho: sem foco, sem toque e fora do leitor de tela', async ({ page }) => {

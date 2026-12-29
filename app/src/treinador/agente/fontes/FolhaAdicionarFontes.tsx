@@ -9,7 +9,7 @@ import { useFecharComAviso } from '../../../comunidade/useFecharComAviso';
 import { tamanhoParaTela } from '../../../dominio/assistenteDaImportacao';
 import {
   FONTES_MAXIMAS, FORMATOS_DA_FONTE, LIMITE_DO_ARQUIVO_DA_FONTE, motivoDaPrevisao, motivoDoArquivoDaFonte, motivoParaNaoEnviar, NOME_MAXIMO_DA_FONTE, resumoDoEnvio,
-  TEXTO_MAXIMO_DA_FONTE, TIPOS_DA_FONTE, TODOS_OS_USOS, USOS_DA_FONTE, usosDoEnvio, type SituacaoDoArquivo, type UsoDaFonte,
+  TEXTO_MAXIMO_DA_FONTE, TIPOS_DA_FONTE, camposDosUsos, TODOS_OS_USOS, USOS_DA_FONTE, type SituacaoDoArquivo, type UsoDaFonte,
 } from '../../../dominio/fontesDoAgente';
 import { inteiroComMilhar, plural } from '../../../dominio/formatos';
 import { novoUid } from '../../../dominio/uid';
@@ -151,7 +151,7 @@ export function FolhaAdicionarFontes({ quantas, aoFechar, aoAdicionar, aoTermina
         const dados = await formulario(i.arquivo);
         dados.append('pedidoId', i.pedidoId);
         dados.append('possoUsar', 'true');
-        for (const [uso, vale] of Object.entries(usosDoEnvio(usos))) dados.append(uso, String(vale));
+        for (const [uso, vale] of Object.entries(camposDosUsos(usos))) dados.append(uso, String(vale));
         aoAdicionar(await enviarFonte(dados));
         enviadas += 1;
         mudar(i.pedidoId, { situacao: 'ENVIADO' });
@@ -172,7 +172,7 @@ export function FolhaAdicionarFontes({ quantas, aoFechar, aoAdicionar, aoTermina
   };
   const enviarTexto = async () => {
     try {
-      aoAdicionar(await enviarTextoComoFonte({ pedidoId: pedidoDoTexto, nome: nome.trim(), texto, possoUsar, ...usosDoEnvio(usos) }));
+      aoAdicionar(await enviarTextoComoFonte({ pedidoId: pedidoDoTexto, nome: nome.trim(), texto, possoUsar, ...camposDosUsos(usos) }));
       aoTerminar(1);
     } catch (e) {
       if (desligou(e)) return;

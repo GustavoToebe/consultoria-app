@@ -15,12 +15,12 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * O que conferir num post escrito pela IA antes de baixar: números e afirmações de saúde. Ainda não há fonte, então todo número
- * que a IA escreveu bloqueia enquanto o campo estiver como ela deixou; o campo que a pessoa editou passa a ser dela. Contagem
+ * O que conferir num post escrito pela IA antes de baixar: números e afirmações de saúde. Ninguém diz de onde o número veio, então
+ * todo número que a IA escreveu (mesmo o que está numa fonte) bloqueia enquanto o campo estiver como ela deixou; o campo que a pessoa editou passa a ser dela. Contagem
  * da própria lista ("3 erros", "1. ...") não é número a conferir.
  * <p>
- * shortcut: só número em algarismos ("setenta por cento" passa) e saúde por lista de palavras; com as fontes do Over, o número
- * com fonte deixa de bloquear.
+ * shortcut: só número em algarismos ("setenta por cento" passa) e saúde por lista de palavras; quando a tela mostrar de qual
+ * fonte veio cada número, o número com fonte deixa de bloquear.
  */
 final class RevisaoDoPost {
 

@@ -83,6 +83,12 @@ public class PostEditorial {
     @Column(name = "textos_da_ia", columnDefinition = "jsonb")
     private String textosDaIa;
 
+    /** Os ids das fontes que foram ao provedor para escrever o texto; nunca o conteúdo delas. */
+    @OptimisticLock(excluded = true)
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "fontes_usadas", columnDefinition = "jsonb")
+    private String fontesUsadas;
+
     @Column(name = "criado_em", nullable = false, updatable = false)
     private Instant criadoEm = Instant.now();
 
@@ -97,6 +103,14 @@ public class PostEditorial {
 
     PostEditorial(ValidacaoDoPost.Valido v) {
         alterar(v);
+    }
+
+    String getFontesUsadas() {
+        return fontesUsadas;
+    }
+
+    void anotarFontes(String idsEmJson) {
+        this.fontesUsadas = idsEmJson;
     }
 
     void alterar(ValidacaoDoPost.Valido v) {

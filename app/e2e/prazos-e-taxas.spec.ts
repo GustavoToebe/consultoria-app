@@ -13,8 +13,8 @@ const LARGURAS = [390, 1280] as const;
 
 const CONFIG: OvertrainingPayConfigResponse = {
   situacao: 'NAO_CONFIGURADA', etapas: null, tipoPessoa: null, documentoMascarado: null, nomeTitular: null, emailFinanceiro: null,
-  telefoneMascarado: null, cep: null, enderecoResumo: null, rendaMensalCentavos: null, bancoCodigo: null, bancoNome: null, tipoConta: null,
-  agenciaMascarada: null, contaMascarada: null, repasseAutomatico: true, onboardingUrl: null, cobrancasLiquidadas: 0, homologadaEm: null, versao: null,
+  telefoneMascarado: null, cep: null, enderecoResumo: null, rendaMensalCentavos: null,
+  repasseAutomatico: true, onboardingUrl: null, cobrancasLiquidadas: 0, homologadaEm: null, versao: null,
 };
 
 const taxa = (codigo: string, valorFixoCentavos: number, percentualMilesimos: number, prazoDias: number | null, franquiaMensal: number | null = null) =>
