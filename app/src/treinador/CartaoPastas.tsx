@@ -7,7 +7,7 @@ import { BookmarkPlus, CalendarClock, CheckCircle2, ChevronRight, Copy, Ellipsis
 import { sobre } from '../ui/sobre';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { ListaEmColunas, MINIMO_DA_COLUNA_COM_ACOES } from './ListaEmColunas';
 import { atualizacaoDoAluno, atualizacoesDoAluno, excluirPasta, finalizarPasta, reabrirPasta, salvarPastaComoModelo, atualizarPasta, criarPasta, listarPastas, pastaVigenteDoAluno, pesosDoAluno, pesoSugeridoDaPasta, replicarPasta } from '../api/rotas';
@@ -55,7 +55,8 @@ import { LinhaDeAcoes } from '../ui/LinhaDeAcoes';
 import { Selo } from '../ui/Selo';
 import { PainelConfirmacao } from '../ui/PainelConfirmacao';
 import { CaixaSelecao } from '../ui/CaixaSelecao';
-import { AJUDA_FINALIZAR_ORIGEM, avisoDaCopia, corpoDaCopia, FINALIZAR_ORIGEM_INICIAL, podeOferecerFinalizar, ROTULO_FINALIZAR_ORIGEM } from '../dominio/finalizarAoCopiar';
+import { ajudaDoFinalizar, FINALIZAR_ORIGEM_INICIAL, podeOferecerFinalizar, ROTULO_FINALIZAR_ORIGEM } from '../dominio/finalizarAoCopiar';
+import { rotuloDaCopia } from '../dominio/iniciarAoCopiar';
 import { AplicarAoAluno } from './planejamento/AplicarAoAluno';
 import { FolhaReceitas } from './FolhaReceitas';
 import { FolhaSalvarReceita } from './FolhaSalvarReceita';
@@ -68,6 +69,7 @@ import { CartaoPlanos, podeCriarPlano } from './CartaoPlanos';
 import { FolhaDeAcoes } from './FolhaDeAcoes';
 import { ICONE_DO_SELO } from './iconesDosSelos';
 import { CopiarPastaParaAluno } from './CopiarPastaParaAluno';
+import { useCopiaDaPasta } from './IniciarPastaNova';
 import { usePublicarDaPasta } from './PublicarTudoDaPasta';
 import { usePlanosDaPasta } from './usePlanosDaPasta';
 import { useCarregarDaFicha, useRevalidarAoVoltar } from './cacheDaFicha';
@@ -104,30 +106,38 @@ interface PropsPastas {
 
 /**
  * "Renovar" da pasta (menu ⋯, linha da pasta e resumo da ficha): confirma e cria a pasta do próximo ciclo com cópia
- * em rascunho dos planos (`dadosDaRenovacao`). Devolve o pedido e o painel de confirmação, que a tela coloca onde quiser.
+ * dos planos (`dadosDaRenovacao`), em rascunho ou já iniciada. Devolve o pedido e o painel de confirmação, que a tela
+ * coloca onde quiser.
  */
 export function useRenovarPasta(diasAtualizacao: number | null, aoRenovar: () => void) {
-  const { avisar } = useAviso();
+  const { height } = useWindowDimensions();
   const [renovar, setRenovar] = useState<PastaResumo | null>(null);
-  const [renovando, setRenovando] = useState(false);
   const [finalizarOrigem, setFinalizarOrigem] = useState(FINALIZAR_ORIGEM_INICIAL);
+  const [erro, setErro] = useState<unknown>(null);
   const dados = renovar ? dadosDaRenovacao(renovar, hojeIso(), diasAtualizacao) : null;
-  // O hook vive entre as aberturas: cada pedido volta a opção para o padrão (marcada).
-  const pedir = (pasta: PastaResumo | null) => { setFinalizarOrigem(FINALIZAR_ORIGEM_INICIAL); setRenovar(pasta); };
+  const copia = useCopiaDaPasta({
+    origem: dados?.erro ? null : renovar,
+    dados: { titulo: dados?.titulo ?? '', inicio: dados?.inicio ?? null, fim: dados?.fim ?? null },
+    finalizarOrigem,
+    aoCopiar: () => { setRenovar(null); aoRenovar(); },
+    aoFalhar: setErro,
+  });
+  // O hook vive entre as aberturas: cada pedido volta as opções para o padrão (finalizar marcada, iniciar desmarcada).
+  const pedir = (pasta: PastaResumo | null) => { setFinalizarOrigem(FINALIZAR_ORIGEM_INICIAL); setErro(null); copia.reiniciar(); setRenovar(pasta); };
   const painel = (
     <PainelConfirmacao visivel={!!renovar} titulo={`Renovar “${renovar?.titulo ?? ''}” para o próximo ciclo?`}
-      mensagem={dados?.erro ? `${dados.erro}. Para escolher as datas, use “Copiar para outro período” na pasta.` : dados ? `Cria a pasta “${dados.titulo}” para ${dados.texto}, com cópia em rascunho dos treinos, dietas e mobilidades. Para escolher o título ou as datas, use “Copiar para outro período” na pasta.` : ''}
-      rotuloConfirmar="Renovar para o próximo ciclo" carregando={renovando} desabilitado={!!dados?.erro} motivo={dados?.erro ?? undefined} aoCancelar={() => setRenovar(null)} aoConfirmar={() => {
-        if (!renovar || !dados) return;
-        setRenovando(true);
-        const corpo = corpoDaCopia({ titulo: dados.titulo, inicio: dados.inicio, fim: dados.fim }, renovar, finalizarOrigem);
-        replicarPasta(renovar.id, corpo).then(
-          () => { setRenovando(false); setRenovar(null); avisar(avisoDaCopia('renovar', !!corpo.finalizarOrigem), 'sucesso'); aoRenovar(); },
-          (e: unknown) => { setRenovando(false); setRenovar(null); avisar(textoDoErro(e), 'perigo'); },
-        );
-      }}>
-      {renovar && !dados?.erro && podeOferecerFinalizar(renovar) ? (
-        <CaixaSelecao rotulo={ROTULO_FINALIZAR_ORIGEM} ajuda={AJUDA_FINALIZAR_ORIGEM} marcado={finalizarOrigem} aoMudar={setFinalizarOrigem} />
+      mensagem={dados?.erro ? `${dados.erro}. Para escolher as datas, use “Copiar para outro período” na pasta.` : dados ? `Cria a pasta “${dados.titulo}” para ${dados.texto}, com cópia ${copia.marcado ? '' : 'em rascunho '}dos treinos, dietas e mobilidades. Para escolher o título ou as datas, use “Copiar para outro período” na pasta.` : ''}
+      rotuloConfirmar={rotuloDaCopia('renovar', copia.marcado, dados?.inicio ?? null)} carregando={copia.enviando} desabilitado={!!dados?.erro} motivo={dados?.erro ?? undefined} aoCancelar={() => setRenovar(null)} aoConfirmar={() => { setErro(null); copia.enviar(); }}>
+      {renovar && !dados?.erro ? (
+        // O painel não rola sozinho: a lista de erros ou avisos rola aqui, com os botões sempre à vista.
+        <ScrollView style={{ maxHeight: Math.max(160, height - 420) }} contentContainerStyle={estilos.opcoesDaCopia}>
+          {podeOferecerFinalizar(renovar) ? (
+            <CaixaSelecao rotulo={ROTULO_FINALIZAR_ORIGEM} ajuda={ajudaDoFinalizar(copia.marcado, renovar.titulo)} marcado={finalizarOrigem} aoMudar={setFinalizarOrigem} />
+          ) : null}
+          {copia.opcao}
+          {copia.resultado}
+          {erro ? <MensagemErro texto={textoDoErro(erro)} /> : null}
+        </ScrollView>
       ) : null}
     </PainelConfirmacao>
   );
@@ -281,7 +291,7 @@ export function CartaoPastas({ alunoId, alunoNome = '', diasAtualizacao = null, 
             largura do cartão (D1, 25/11): numa coluna de duas sobrava uma faixa vazia à direita em 1920 (`Infinity` = uma coluna). */}
         {visiveis.length > 0 ? <ListaEmColunas minimo={visiveis.length > 1 ? MINIMO_DA_COLUNA_COM_ACOES : Infinity}>
         {visiveis.map((p) => (
-          <LinhaPasta key={p.id} pasta={p} atualizacao={daPasta(p.id)} rascunho={!p.concluidaEm && emRascunho(p.id)} prazo={prazoDaPasta(p, dados ?? [], hoje, p.id === idDaVigente)} aoAbrir={() => setAbertaId(p.id)} hoje={hoje}
+          <LinhaPasta key={p.id} pasta={p} vigente={situacaoDaPasta(p, dados ?? [], p.id === idDaVigente, hoje)?.texto === 'Vigente'} atualizacao={daPasta(p.id)} rascunho={!p.concluidaEm && emRascunho(p.id)} prazo={prazoDaPasta(p, dados ?? [], hoje, p.id === idDaVigente)} aoAbrir={() => setAbertaId(p.id)} hoje={hoje}
             aoRevisar={(a) => confirmar(() => router.push(caminhoAtualizacaoTreinador(a)))}
             aoRenovar={pode('PASTA_ALTERAR') && precisaRenovar(p, dados ?? [], hoje) ? () => renovacao.pedir(p) : undefined} />
         ))}
@@ -347,8 +357,8 @@ export function CartaoPastas({ alunoId, alunoNome = '', diasAtualizacao = null, 
       ) : null}
       {menuPasta ? <FolhaDeAcoes titulo={tituloDaFolhaDaPasta(menuPasta, hoje)} aoFechar={() => setMenuPasta(null)} acoes={[
         pode('PASTA_ALTERAR') ? { rotulo: 'Editar pasta', detalhe: 'Título e período.', Icone: Pencil, aoTocar: () => setModo({ tipo: 'editar', pasta: menuPasta }) } : null,
-        pode('PASTA_ALTERAR') ? { rotulo: 'Copiar para outro período', detalhe: 'Você escolhe o título e as datas; os planos vêm como rascunho.', Icone: Copy, aoTocar: () => setModo({ tipo: 'replicar', pasta: menuPasta }) } : null,
-        pode('PASTA_ALTERAR') ? { rotulo: 'Renovar para o próximo ciclo', detalhe: 'Próximo período com as datas automáticas; os planos vêm como rascunho.', Icone: Copy, aoTocar: () => renovacao.pedir(menuPasta) } : null,
+        pode('PASTA_ALTERAR') ? { rotulo: 'Copiar para outro período', detalhe: 'Você escolhe o título e as datas e, se quiser, já inicia a pasta nova.', Icone: Copy, aoTocar: () => setModo({ tipo: 'replicar', pasta: menuPasta }) } : null,
+        pode('PASTA_ALTERAR') ? { rotulo: 'Renovar para o próximo ciclo', detalhe: 'Próximo período com as datas automáticas; dá para já iniciar a pasta nova.', Icone: Copy, aoTocar: () => renovacao.pedir(menuPasta) } : null,
         podeSalvarPastaComoModelo(pode) ? { rotulo: 'Salvar como pacote', detalhe: 'Para usar com outros alunos.', Icone: BookmarkPlus, aoTocar: () => setSalvarModelo(menuPasta) } : null,
         pode('PASTA_ALTERAR') && pode('ALUNO_LER') ? {
           rotulo: 'Copiar pasta para outro aluno',
@@ -397,8 +407,8 @@ function SeletoresDasPastas({ filtro, aoMudar, alunoNome }: { filtro: FiltroPast
  * à direita da linha quando cabem (descem para baixo dela no celular): a pasta com ação tinha uma faixa a mais e, com as pastas
  * em colunas (`ListaEmColunas`), a coluna dela passava ~56 px das outras (regra "sem faixa vazia embaixo das colunas").
  */
-function LinhaPasta({ pasta, atualizacao, rascunho, prazo, hoje, aoAbrir, aoRevisar, aoRenovar }: {
-  pasta: PastaResumo; atualizacao: Atualizacao | null; rascunho: boolean; prazo: PrazoDaPasta | null; hoje: string; aoAbrir: () => void;
+function LinhaPasta({ pasta, vigente, atualizacao, rascunho, prazo, hoje, aoAbrir, aoRevisar, aoRenovar }: {
+  pasta: PastaResumo; vigente: boolean; atualizacao: Atualizacao | null; rascunho: boolean; prazo: PrazoDaPasta | null; hoje: string; aoAbrir: () => void;
   aoRevisar: (a: Atualizacao) => void; aoRenovar?: () => void;
 }) {
   const { cores } = useTema();
@@ -415,7 +425,7 @@ function LinhaPasta({ pasta, atualizacao, rascunho, prazo, hoje, aoAbrir, aoRevi
     <View style={[estilos.linha, { backgroundColor: cores.superficie2, borderColor: cores.borda }]}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Pasta ${pasta.titulo}, ${concluida ? 'concluída' : 'aberta'}${rascunho ? ', rascunho' : ''}${prazo ? `, ${prazo.texto.toLowerCase()}` : ''}${agendado ? `, ${agendado.toLowerCase()}` : ''}, período ${periodoTexto}${situacao ? `, ${situacao.texto}` : ''}. Abrir.`}
+        accessibilityLabel={`Pasta ${pasta.titulo}, ${concluida ? 'concluída' : 'aberta'}${vigente ? ', vigente' : ''}${rascunho ? ', rascunho' : ''}${prazo ? `, ${prazo.texto.toLowerCase()}` : ''}${agendado ? `, ${agendado.toLowerCase()}` : ''}, período ${periodoTexto}${situacao ? `, ${situacao.texto}` : ''}. Abrir.`}
         onPress={aoAbrir}
         style={(estado) => [estilos.linhaToque, { backgroundColor: sobre(estado) ? cores.sobre : 'transparent' }]}>
         {/* Ícone neutro: a marca não diz situação; quem diz é o selo. */}
@@ -425,6 +435,7 @@ function LinhaPasta({ pasta, atualizacao, rascunho, prazo, hoje, aoAbrir, aoRevi
         {/* Título, selos e período numa linha de leitura só (guia de 11/11, pág. 33); quebra no celular. */}
         <View style={estilos.linhaTextos}>
           <Texto numerico style={estilos.linhaTitulo}>{pasta.titulo}</Texto>
+          {vigente ? <Selo texto="Vigente" tipo="sucesso" ponto /> : null}
           {rascunho ? <Selo texto="Rascunho" tipo="atencao" /> : null}
           {concluida ? <Selo texto="Concluída" tipo="neutro" /> : null}
           {prazo ? <Selo texto={prazo.texto} tipo={prazo.tipo} Icone={ICONE_DO_SELO[prazo.tipo]} /> : null}
@@ -501,20 +512,26 @@ function FolhaPasta({ alunoId, modo, diasAtualizacao, pastas, aoFechar, aoSalvar
     setDuracao(diasDoPeriodo(proximo.inicio, proximo.fim));
   };
 
+  // Só o "Copiar para outro período" oferece finalizar a origem e iniciar a nova; o "Copiar de" da pasta nova, não.
+  const copia = useCopiaDaPasta({
+    origem: modo.tipo === 'replicar' ? modo.pasta : null,
+    dados: { titulo: titulo.trim(), inicio: ini ?? null, fim: fi ?? null },
+    finalizarOrigem, aoCopiar: aoSalvar, aoFalhar: setErro,
+  });
+
   const salvar = () => {
     if (!valido) return;
+    setErro(null);
+    if (modo.tipo === 'replicar') { copia.enviar(); return; }
     const dados = { titulo: titulo.trim(), inicio: ini ?? null, fim: fi ?? null };
     setSalvando(true);
-    setErro(null);
     const copiando = modo.tipo === 'nova' ? copiarDe : null;
-    // Só o "Copiar para outro período" oferece finalizar a origem; o "Copiar de" da pasta nova nunca manda o campo.
-    const replica = modo.tipo === 'replicar' ? corpoDaCopia(dados, modo.pasta, finalizarOrigem) : null;
     const chamada = copiando
       ? replicarPasta(copiando, dados)
-      : modo.tipo === 'nova' ? criarPasta(alunoId, dados) : modo.tipo === 'editar' ? atualizarPasta(modo.pasta.id, dados) : replicarPasta(modo.pasta.id, replica ?? dados);
+      : modo.tipo === 'nova' ? criarPasta(alunoId, dados) : atualizarPasta(modo.pasta.id, dados);
     chamada.then(
       () => {
-        avisar(copiando || replica ? avisoDaCopia('copiar', !!replica?.finalizarOrigem) : 'Pasta salva.', 'sucesso');
+        avisar(copiando ? 'Pasta replicada com os treinos, dietas e mobilidades.' : 'Pasta salva.', 'sucesso');
         aoSalvar();
       },
       (e: unknown) => {
@@ -533,12 +550,14 @@ function FolhaPasta({ alunoId, modo, diasAtualizacao, pastas, aoFechar, aoSalvar
       rodape={
         <>
           <Botao rotulo="Cancelar" tipo="secundario" aoTocar={aoFechar} />
-          <Botao rotulo="Salvar" aoTocar={salvar} carregando={salvando} desabilitado={!valido} motivo={titulo.trim() === '' ? 'Informe o título.' : 'Confira as datas de início e fim.'} />
+          <Botao rotulo={modo.tipo === 'replicar' ? rotuloDaCopia('copiar', copia.marcado, ini ?? null) : 'Salvar'} aoTocar={salvar} carregando={salvando || copia.enviando} desabilitado={!valido} motivo={titulo.trim() === '' ? 'Informe o título.' : 'Confira as datas de início e fim.'} />
         </>
       }>
       {modo.tipo === 'replicar' ? (
         <Texto variante="suave">
-          Cria uma pasta nova com cópia dos treinos, das dietas e da mobilidade de “{modo.pasta.titulo}” como estão no editor (inclusive o que não foi publicado), como rascunhos.
+          {copia.marcado
+            ? `Copia os treinos, as dietas e a mobilidade de “${modo.pasta.titulo}” como estão no editor.`
+            : `Cria uma pasta nova com cópia dos treinos, das dietas e da mobilidade de “${modo.pasta.titulo}” como estão no editor (inclusive o que não foi publicado), como rascunhos.`}
         </Texto>
       ) : null}
       {modo.tipo === 'nova' && diasAtualizacao ? (
@@ -581,8 +600,10 @@ function FolhaPasta({ alunoId, modo, diasAtualizacao, pastas, aoFechar, aoSalvar
         </View>
       ) : null}
       {modo.tipo === 'replicar' && podeOferecerFinalizar(modo.pasta) ? (
-        <CaixaSelecao rotulo={ROTULO_FINALIZAR_ORIGEM} ajuda={AJUDA_FINALIZAR_ORIGEM} marcado={finalizarOrigem} aoMudar={setFinalizarOrigem} />
+        <CaixaSelecao rotulo={ROTULO_FINALIZAR_ORIGEM} ajuda={ajudaDoFinalizar(copia.marcado, modo.pasta.titulo)} marcado={finalizarOrigem} aoMudar={setFinalizarOrigem} />
       ) : null}
+      {copia.opcao}
+      {copia.resultado}
       {erro ? <MensagemErro texto={textoDoErro(erro)} /> : null}
     </Folha>
   );
@@ -709,6 +730,7 @@ const estilos = StyleSheet.create({
   // O mesmo espaço do conteúdo da `Folha` (`gap` de 1,5): embrulhar o corpo não muda a pasta.
   corpoDaPasta: { gap: espaco(1.5) },
   escondido: { display: 'none' },
+  opcoesDaCopia: { gap: espaco(1) },
   selosDaFolha: { flexGrow: 1, flexShrink: 1, flexBasis: 240, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(0.75) },
   linha: { borderWidth: 1, borderRadius: RAIO, overflow: 'hidden', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
   linhaToque: {

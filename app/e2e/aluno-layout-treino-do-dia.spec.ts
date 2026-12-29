@@ -17,7 +17,7 @@ import { conferirAlturasDeColunas } from './alturasDeColunas';
  * Capturas só com `E2E_CAPTURAS` apontando uma pasta fora do git.
  */
 
-const NOTA = 'Cada série marcada fica salva no aparelho na hora e é enviada quando houver internet.';
+const NOTA = 'O que você preenche é salvo sozinho e enviado quando houver internet.';
 /** Os exercícios do treino de hoje vêm da biblioteca (têm Histórico); os outros dois, livres. */
 const comBiblioteca = (s: Sessao): Sessao => ({ ...s, exercicios: s.exercicios.map((e) => ({ ...e, exercicioId: `ex-${e.uid}` })) });
 const SESSOES = [

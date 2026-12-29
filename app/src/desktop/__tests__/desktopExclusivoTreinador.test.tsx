@@ -299,6 +299,10 @@ jest.mock('../../aluno/treinoForaDoApp/ProvedorDoTreinoForaDoApp', () => ({
   ProvedorDoTreinoForaDoApp: () => null,
 }));
 
+jest.mock('../../aluno/barra/TreinoDeOutroDia', () => ({
+  TreinoDeOutroDia: () => null,
+}));
+
 jest.mock('../../aluno/barra/AindaTreinando', () => ({
   AindaTreinando: () => null,
 }));

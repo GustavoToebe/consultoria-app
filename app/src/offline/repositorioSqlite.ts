@@ -1,7 +1,7 @@
 import type { AnamneseDetalhe, Atualizacao, DemonstracaoDoAluno, EtapaRegistrada, DietaDoAluno, MobilidadeDoAluno, OrigemDaReferencia, PainelAluno, PreferenciaDeAgua } from '../api/tipos';
 import { nomeDoBanco, prepararEsquema, type BancoSql, type ConexaoSql, type FabricaBanco, type ValorSql } from './banco';
 import type { ListaDeComprasSalva } from '../dominio/listaDeComprasDoAluno';
-import { aplicarRascunho, chaveDoRascunhoDaSerie, podarRascunhos, type MudancaDoRascunho, type RascunhosDeSerie } from '../dominio/rascunhoDaSerie';
+import { aplicarRascunho, podarRascunhos, semRascunhosDaSerie, type MudancaDoRascunho, type RascunhosDeSerie } from '../dominio/rascunhoDaSerie';
 import type { MidiaPendente } from '../dominio/midiaDoTreino';
 import type { UltimaNota } from '../dominio/notaDoExercicio';
 import { pacoteNoFormatoAtual } from './formatoDoPacote';
@@ -12,6 +12,7 @@ import { ehDoPlano } from '../dominio/registroDeCardio';
 import { lerAparelhosLocais, reenviarAparelhos, type AparelhoLocal } from '../dominio/aparelhoSincronizado';
 import {
   filaRetidaVenceu,
+  instanteDaDigitacao,
   limiteGuardados,
   proximoInstante,
   registroComPlacas,
@@ -542,11 +543,11 @@ export class RepositorioSqlite implements RepositorioLocal {
 
   // ---- Rascunho das séries (antes do ✓): documento `rascunhosDeSerie` na tabela kv, fora da fila de envio ----
 
-  lerRascunhosDeSerie(hoje: string): Promise<RascunhosDeSerie> {
+  lerRascunhosDeSerie(): Promise<RascunhosDeSerie> {
     return this.emFila({}, (b) =>
       b.transacao(async (t) => {
         const lidos = await this.lerDocumento<unknown>(t, 'rascunhosDeSerie');
-        const podados = podarRascunhos(lidos, hoje);
+        const podados = podarRascunhos(lidos, limiteGuardados(this.agora()));
         if (lidos && typeof lidos === 'object' && Object.keys(lidos).length !== Object.keys(podados).length) {
           await this.gravarDocumento(t, 'rascunhosDeSerie', podados);
         }
@@ -555,10 +556,10 @@ export class RepositorioSqlite implements RepositorioLocal {
     );
   }
 
-  salvarRascunhoDeSerie(chave: string, mudanca: MudancaDoRascunho | null, hoje: string): Promise<RascunhosDeSerie> {
+  salvarRascunhoDeSerie(chave: string, mudanca: MudancaDoRascunho | null, em: string): Promise<RascunhosDeSerie> {
     return this.emFila({}, (b) =>
       b.transacao(async (t) => {
-        const novos = aplicarRascunho(podarRascunhos(await this.lerDocumento<unknown>(t, 'rascunhosDeSerie'), hoje), chave, mudanca, hoje);
+        const novos = aplicarRascunho(podarRascunhos(await this.lerDocumento<unknown>(t, 'rascunhosDeSerie'), limiteGuardados(this.agora())), chave, mudanca, em);
         await this.gravarDocumento(t, 'rascunhosDeSerie', novos);
         return novos;
       }),
@@ -575,57 +576,64 @@ export class RepositorioSqlite implements RepositorioLocal {
 
   registrar(dados: DadosRegistro): Promise<RegistroLocal> {
     const semBanco: RegistroLocal = { ...dados, id: '', alteradoEm: '', situacao: 'LOCAL', motivo: null };
-    return this.emFila(semBanco, (b) =>
+    return this.emFila(semBanco, (b) => b.transacao((t) => this.gravarRegistro(t, dados, this.agora())));
+  }
+
+  registrarPreenchida(dados: DadosRegistro, rascunho: { chave: string; em: string }): Promise<RegistroLocal | null> {
+    return this.emFila(null, (b) =>
       b.transacao(async (t) => {
-        const anterior = await t.primeiro<{ id: string; alterado_em: string }>(
-          'select id, alterado_em from registro where plano_versao_id = ? and serie_uid = ? and data = ?',
-          [dados.planoVersaoId, dados.serieUid, dados.data],
-        );
-        const registro: RegistroLocal = {
-          ...registroComPlacas(dados),
-          id: anterior?.id ?? this.novoId(),
-          alteradoEm: proximoInstante(this.agora(), anterior?.alterado_em),
-          situacao: 'LOCAL',
-          motivo: null,
-        };
-        if (anterior) {
-          await t.rodar(
-            'update registro set sessao_uid = ?, exercicio_uid = ?, exercicio_id = ?, trabalho = ?, carga = ?, ' +
-              "repeticoes = ?, concluida = ?, observacao = ?, alterado_em = ?, situacao = 'LOCAL', motivo = null, " +
-              'etapas = ?, referencia_carga = ?, referencia_origem = ?, placas = ?, peso_da_placa_kg = ?, carga_extra = ?, montagem = ? where id = ?',
-            [
-              registro.sessaoUid,
-              registro.exercicioUid,
-              registro.exercicioId,
-              registro.trabalho ? 1 : 0,
-              registro.carga,
-              registro.repeticoes,
-              registro.concluida ? 1 : 0,
-              registro.observacao,
-              registro.alteradoEm,
-              registro.etapas ? JSON.stringify(registro.etapas) : null,
-              registro.referenciaCarga ?? null,
-              registro.referenciaOrigem ?? null,
-              registro.placas ?? null,
-              registro.pesoDaPlacaKg ?? null,
-              registro.cargaExtra ? JSON.stringify(registro.cargaExtra) : null,
-              registro.montagem ? JSON.stringify(registro.montagem) : null,
-              registro.id,
-            ],
-          );
-        } else {
-          await t.rodar(INSERIR_REGISTRO, paraLinha(registro));
-        }
-        // O registro manda nos campos da série daqui em diante: o rascunho dela sai, na mesma transação.
-        const rascunhos = await this.lerDocumento<Record<string, unknown>>(t, 'rascunhosDeSerie');
-        const chaveDoRascunho = chaveDoRascunhoDaSerie(dados);
-        if (rascunhos && typeof rascunhos === 'object' && chaveDoRascunho in rascunhos) {
-          delete rascunhos[chaveDoRascunho];
-          await this.gravarDocumento(t, 'rascunhosDeSerie', rascunhos);
-        }
-        return registro;
+        const atual = podarRascunhos(await this.lerDocumento<unknown>(t, 'rascunhosDeSerie'), '')[rascunho.chave];
+        return atual?.em === rascunho.em ? this.gravarRegistro(t, dados, instanteDaDigitacao(rascunho.em, this.agora())) : null;
       }),
     );
+  }
+
+  /** Dentro da transação: o registro da série no dia (mesmo id) e a saída do rascunho dela. */
+  private async gravarRegistro(t: BancoSql, dados: DadosRegistro, instante: Date): Promise<RegistroLocal> {
+    const anterior = await t.primeiro<{ id: string; alterado_em: string }>(
+      'select id, alterado_em from registro where plano_versao_id = ? and serie_uid = ? and data = ?',
+      [dados.planoVersaoId, dados.serieUid, dados.data],
+    );
+    const registro: RegistroLocal = {
+      ...registroComPlacas(dados),
+      id: anterior?.id ?? this.novoId(),
+      alteradoEm: proximoInstante(instante, anterior?.alterado_em),
+      situacao: 'LOCAL',
+      motivo: null,
+    };
+    if (anterior) {
+      await t.rodar(
+        'update registro set sessao_uid = ?, exercicio_uid = ?, exercicio_id = ?, trabalho = ?, carga = ?, ' +
+          "repeticoes = ?, concluida = ?, observacao = ?, alterado_em = ?, situacao = 'LOCAL', motivo = null, " +
+          'etapas = ?, referencia_carga = ?, referencia_origem = ?, placas = ?, peso_da_placa_kg = ?, carga_extra = ?, montagem = ? where id = ?',
+        [
+          registro.sessaoUid,
+          registro.exercicioUid,
+          registro.exercicioId,
+          registro.trabalho ? 1 : 0,
+          registro.carga,
+          registro.repeticoes,
+          registro.concluida ? 1 : 0,
+          registro.observacao,
+          registro.alteradoEm,
+          registro.etapas ? JSON.stringify(registro.etapas) : null,
+          registro.referenciaCarga ?? null,
+          registro.referenciaOrigem ?? null,
+          registro.placas ?? null,
+          registro.pesoDaPlacaKg ?? null,
+          registro.cargaExtra ? JSON.stringify(registro.cargaExtra) : null,
+          registro.montagem ? JSON.stringify(registro.montagem) : null,
+          registro.id,
+        ],
+      );
+    } else {
+      await t.rodar(INSERIR_REGISTRO, paraLinha(registro));
+    }
+    // O registro manda nos campos da série daqui em diante: o rascunho dela sai, na mesma transação.
+    const rascunhos = (await this.lerDocumento<Record<string, unknown>>(t, 'rascunhosDeSerie')) ?? {};
+    const semOsDela = semRascunhosDaSerie(rascunhos, dados);
+    if (semOsDela !== rascunhos) await this.gravarDocumento(t, 'rascunhosDeSerie', semOsDela);
+    return registro;
   }
 
   pendentes(limite = 300): Promise<RegistroLocal[]> {
@@ -1467,12 +1475,16 @@ export class RepositorioSqlite implements RepositorioLocal {
         const daAgua = await this.lerDocumento<PreferenciaDeAguaLocal>(t, 'preferenciaDeAgua');
         // Lida antes de o `kv` ser limpo: reter de novo sem ter retomado (o "Sair" na pausa) não renova o prazo.
         const marca = await this.lerDocumento<MarcaDaFilaRetida>(t, 'filaRetida');
+        // A série recusada e o digitado ainda sem salvar também ficam (28/12): só existem aqui, e o aluno resolve ao voltar.
+        const digitado = podarRascunhos(await this.lerDocumento<unknown>(t, 'rascunhosDeSerie'), limiteGuardados(this.agora()));
+        const digitados = Object.keys(digitado).length;
         const aparelhos = aparelhosRetidos(lerAparelhosLocais(await this.lerDocumento<unknown>(t, 'aparelhos')));
         await this.apagarDadosDaPessoa(t);
         if (aparelhos.length) await this.gravarDocumento(t, 'aparelhos', aparelhos);
+        if (digitados) await this.gravarDocumento(t, 'rascunhosDeSerie', digitado);
         if (preferencia?.situacao === 'LOCAL') await this.gravarDocumento(t, 'preferenciaDeMarcacao', preferencia);
         if (daAgua?.situacao === 'LOCAL') await this.gravarDocumento(t, 'preferenciaDeAgua', daAgua);
-        await t.rodar("delete from registro where situacao <> 'LOCAL'");
+        await t.rodar("delete from registro where situacao = 'ENVIADO'");
         await t.rodar("delete from registro_mobilidade where situacao <> 'LOCAL'");
         await t.rodar("delete from sessao_concluida where situacao <> 'LOCAL'");
         await t.rodar("delete from agua_do_dia where situacao <> 'LOCAL'");
@@ -1483,7 +1495,7 @@ export class RepositorioSqlite implements RepositorioLocal {
             '(select count(*) from sessao_concluida) + (select count(*) from agua_do_dia) + ' +
             '(select count(*) from marcacao_da_dieta) + (select count(*) from registro_cardio) as n',
         )) ?? { n: 0 };
-        const preferencias = (preferencia?.situacao === 'LOCAL' ? 1 : 0) + (daAgua?.situacao === 'LOCAL' ? 1 : 0) + aparelhos.length;
+        const preferencias = (preferencia?.situacao === 'LOCAL' ? 1 : 0) + (daAgua?.situacao === 'LOCAL' ? 1 : 0) + aparelhos.length + digitados;
         if (n > 0 || preferencias > 0) await this.gravarDocumento(t, 'filaRetida', { desde: marca?.desde ?? this.agora().toISOString() });
         return n + preferencias;
       });

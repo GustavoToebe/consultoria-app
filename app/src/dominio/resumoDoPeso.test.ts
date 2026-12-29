@@ -164,6 +164,60 @@ describe('Histórico do aluno: resumo curto e célula "vs. anterior"', () => {
   });
 });
 
+describe('desde o começo', () => {
+  // Fora de ordem de propósito.
+  const lista = [
+    peso('c', '2026-12-09', 110), peso('a', '2026-11-18', 110.9), peso('d', '2026-12-23', 108.5), peso('b', '2026-12-02', 111),
+  ];
+
+  it('último menos o primeiro por data (não a soma das variações), com a referência', () => {
+    expect(resumo(lista).desdeComeco).toEqual({
+      diferenca: -2.4, seta: 'desce', texto: '−2,4 kg', kgReferencia: 110.9, dataReferencia: '2026-11-18', referencia: '110,9 kg em 18/11/2026',
+    });
+  });
+
+  it('0, 1 e 2 registros não têm total; com 3 datas, tem', () => {
+    const tres = [peso('a', '2026-08-01', 80), peso('b', '2026-08-02', 82), peso('c', '2026-08-03', 83)];
+    expect(resumoDoPeso([])).toEqual({ vazio: true });
+    expect(resumo(tres.slice(0, 1)).desdeComeco).toBeNull();
+    expect(resumo(tres.slice(0, 2)).desdeComeco).toBeNull();
+    expect(resumo(tres).desdeComeco).toMatchObject({ diferenca: 3, seta: 'sobe', texto: '+3,0 kg' });
+    // Datas repetidas ou registro inválido não contam: o total seria igual ao "desde o anterior".
+    expect(resumo([tres[0], peso('r', '2026-08-01', 81), tres[1]]).desdeComeco).toBeNull();
+    expect(resumo([tres[0], peso('n', '2026-07-01', Number.NaN), tres[1]]).desdeComeco).toBeNull();
+  });
+
+  it('igual ao primeiro: "0,0 kg · sem alteração"', () => {
+    expect(resumo([peso('a', '2026-08-01', 80), peso('b', '2026-08-02', 82), peso('c', '2026-08-03', 80)]).desdeComeco)
+      .toMatchObject({ diferenca: 0, seta: 'igual', texto: '0,0 kg · sem alteração' });
+  });
+
+  it('excluir o primeiro passa a referência para o seguinte; com 2, o total some', () => {
+    const semPrimeiro = lista.filter((p) => p.id !== 'a');
+    expect(resumo(semPrimeiro).desdeComeco).toMatchObject({ diferenca: -2.5, referencia: '111,0 kg em 02/12/2026' });
+    expect(resumo(semPrimeiro.filter((p) => p.id !== 'b')).desdeComeco).toBeNull();
+  });
+
+  it('período que termina antes: o último é o do período e o começo segue o primeiro de todos', () => {
+    // `CartaoPeso` manda tudo até o fim do período (nunca corta o começo).
+    expect(resumo(lista.filter((p) => p.data <= '2026-12-09')).desdeComeco).toMatchObject({ diferenca: -0.9, referencia: '110,9 kg em 18/11/2026' });
+  });
+
+  it('resumo curto: "−2,4 kg desde 18/11", cor pela meta e fala própria; sem meta, neutro', () => {
+    const reduzir = resumoCurtoDoPeso(lista, 'REDUZIR');
+    expect(reduzir?.comeco).toEqual({
+      seta: 'desce', texto: '−2,4 kg', desde: 'desde 18/11', tom: 'positivo',
+      falado: 'Desde o começo: desceu 2,4 kg, comparado a 110,9 kg em 18/11/2026, a favor da meta',
+    });
+    expect(resumoCurtoDoPeso(lista, 'AUMENTAR')?.comeco?.tom).toBe('problema');
+    expect(resumoCurtoDoPeso(lista, 'SEM_META')?.comeco?.tom).toBe('neutro');
+    expect(resumoCurtoDoPeso(lista, undefined)?.comeco?.falado).toBe('Desde o começo: desceu 2,4 kg, comparado a 110,9 kg em 18/11/2026');
+    expect(resumoCurtoDoPeso(lista.slice(0, 2), 'REDUZIR')?.comeco).toBeUndefined();
+    const igual = [peso('a', '2026-08-01', 80), peso('b', '2026-08-02', 82), peso('c', '2026-08-03', 80)];
+    expect(resumoCurtoDoPeso(igual, 'REDUZIR')?.comeco).toMatchObject({ seta: 'igual', texto: 'sem mudança', tom: 'neutro' });
+  });
+});
+
 describe('gráfico do peso', () => {
   it('intervalos irregulares: a posição horizontal é proporcional à data, não ao índice', () => {
     const pontos = pontosDoPeso([

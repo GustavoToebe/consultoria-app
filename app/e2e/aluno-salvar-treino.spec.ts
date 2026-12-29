@@ -112,9 +112,8 @@ for (const [largura, tema] of [[390, 'CLARO'], [1280, 'ESCURO']] as const) {
     const api = await abrir(page, { tema });
     await page.goto(EXERCICIO);
     await fazerSerie(page, 1, '20', '8');
-    // Série 2 preenchida e sem o ✓ (fica no rascunho do aparelho).
+    // Série 2 só com o peso: não se salva sozinha (28/12), a pergunta do fim cuida dela.
     await page.getByRole('textbox', { name: /^Carga da série 2, em / }).fill('42');
-    await campo(page, 'Repetições da série 2').fill('7');
     // Sem cronômetro, a duração vem dos horários da primeira e da última série marcadas (12:00 e 12:40).
     await page.clock.setFixedTime(new Date('2026-10-19T12:40:00-03:00'));
     await fazerSerie(page, 3, '20', '8');
@@ -159,7 +158,7 @@ for (const [largura, tema] of [[390, 'CLARO'], [1280, 'ESCURO']] as const) {
 
     await salvar(page).click();
     const pergunta = page.getByRole('alertdialog', { name: 'Séries sem marcar' });
-    await expect(pergunta.getByText('1 série preenchida não foi marcada. Marcar como feita?')).toBeVisible();
+    await expect(pergunta.getByText('1 série preenchida não foi marcada. 1 tem só o peso e fica sem repetições. Marcar como feita?')).toBeVisible();
     await expect(pergunta.getByRole('button', { name: 'Salvar sem elas' })).toBeVisible();
     await capturar(page, 'pergunta-series', largura, tema);
     await pergunta.getByRole('button', { name: 'Marcar e salvar' }).click();
@@ -171,7 +170,7 @@ for (const [largura, tema] of [[390, 'CLARO'], [1280, 'ESCURO']] as const) {
       comentario: 'Comentario-ficticio do treino.', nome: 'Treino curto pesado', esforco: 8, inicioEm: '2026-10-19T15:00:00.000Z',
     });
     // A série preenchida foi marcada pela mesma gravação do ✓.
-    await expect.poll(() => api.series.some((r) => r.serieUid === 'sxe1-s2' && r.concluida && r.carga === 42 && r.repeticoes === 7), { timeout: 15_000 }).toBe(true);
+    await expect.poll(() => api.series.some((r) => r.serieUid === 'sxe1-s2' && r.concluida && r.carga === 42 && r.repeticoes === null), { timeout: 15_000 }).toBe(true);
     // A foto sobe depois de a conclusão ser aceita.
     await expect.poll(() => api.pedidos.some((p) => p.metodo === 'PUT' && /\/midias\//.test(p.caminho)), { timeout: 20_000 }).toBe(true);
     expect(api.mensagens.filter((m) => m.includes('Comentario-ficticio'))).toEqual([]);
@@ -182,16 +181,15 @@ for (const [largura, tema] of [[390, 'CLARO'], [1280, 'ESCURO']] as const) {
 test('sem internet: salva no aparelho, avisa que a mídia sobe depois e envia quando a conexão volta', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   const api = await abrir(page);
-  // Série 1 preenchida e sem o ✓: o treino segue sem início e o "Salvar" a marca no fim (D1, 21/12).
+  // Série 1 só com o peso: não se salva sozinha, mas o treino já começou no primeiro número (28/12); o "Salvar" a marca no fim.
   await page.goto(EXERCICIO);
   await page.getByRole('textbox', { name: /^Carga da série 1, em / }).fill('40');
-  await campo(page, 'Repetições da série 1').fill('8');
+  await page.clock.setFixedTime(new Date('2026-10-19T12:20:00-03:00'));
   await page.goto(SALVAR_DIRETO);
   await expect(titulo(page)).toBeVisible();
-  // Sem série marcada não há início: hora vazia, duração pedida, nada inventado.
-  await expect(campo(page, 'Hora do início')).toHaveValue('');
-  await expect(page.getByText('Não sabemos quando começou. Preencha se lembrar.')).toBeVisible();
-  await expect(campo(page, 'Duração')).toHaveValue('');
+  // O início é o do primeiro número; a duração conta dele até agora.
+  await expect(campo(page, 'Hora do início')).toHaveValue('12:00');
+  await expect(campo(page, 'Duração')).toHaveValue('20');
   await escolherFoto(page);
   await page.context().setOffline(true);
   await page.evaluate(() => window.dispatchEvent(new Event('offline')));
@@ -213,7 +211,7 @@ test('sem internet: salva no aparelho, avisa que a mídia sobe depois e envia qu
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await expect.poll(() => api.conclusoes.length, { timeout: 30_000 }).toBeGreaterThan(0);
   expect(api.conclusoes[0]).toMatchObject({ duracaoSegundos: 2400, inicioEm: '2026-10-19T14:15:00.000Z', esforco: null, nome: null });
-  await expect.poll(() => api.series.some((r) => r.serieUid === 'sxe1-s1' && r.concluida && r.carga === 40 && r.repeticoes === 8), { timeout: 30_000 }).toBe(true);
+  await expect.poll(() => api.series.some((r) => r.serieUid === 'sxe1-s1' && r.concluida && r.carga === 40 && r.repeticoes === null), { timeout: 30_000 }).toBe(true);
   await expect.poll(() => api.pedidos.some((p) => p.metodo === 'PUT' && /\/midias\//.test(p.caminho)), { timeout: 30_000 }).toBe(true);
   expect(api.errosDaPagina).toEqual([]);
 });
@@ -224,7 +222,6 @@ test('erros por campo: hora torta, fim depois de agora; "Salvar sem elas" não m
   await page.goto(EXERCICIO);
   await fazerSerie(page, 1, '40', '8');
   await page.getByRole('textbox', { name: /^Carga da série 2, em / }).fill('42');
-  await campo(page, 'Repetições da série 2').fill('7');
   await page.clock.setFixedTime(new Date('2026-10-19T12:30:00-03:00'));
   await page.getByRole('button', { name: 'Concluir treino', exact: true }).last().click();
   await expect(titulo(page)).toBeVisible();

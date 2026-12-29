@@ -1,5 +1,6 @@
 import type { PainelAluno, UltimaCarga } from '../api/tipos';
 import type { RegistroLocal, RegistroSessaoConcluidaLocal } from '../offline/repositorioLocal';
+import { referenciaDaChave, type RascunhosDeSerie } from './rascunhoDaSerie';
 import { chaveDoDescarteDoTreino } from './treinoEmAndamento';
 
 /**
@@ -19,10 +20,12 @@ export interface AndamentoNoAparelho {
   /** `versao|sessao|data → instante`, com as marcas do descarte. */
   inicios: Readonly<Record<string, string>>;
   conclusoes: readonly Pick<RegistroSessaoConcluidaLocal, 'planoVersaoId' | 'sessaoUid' | 'data' | 'concluida' | 'alteradoEm'>[];
+  /** O digitado ainda sem registro (28/12): quem está preenchendo também está treinando. */
+  rascunhos?: RascunhosDeSerie;
 }
 
 /** O aluno está treinando nesta versão agora (ou acabou de concluir)? */
-export function treinandoNaVersao(versaoId: string, { registros, inicios, conclusoes }: AndamentoNoAparelho, agora: Date): boolean {
+export function treinandoNaVersao(versaoId: string, { registros, inicios, conclusoes, rascunhos = {} }: AndamentoNoAparelho, agora: Date): boolean {
   const ultima = new Map<string, string>();
   const anotar = (sessaoUid: string, data: string, instante: string) => {
     const k = `${sessaoUid}|${data}`;
@@ -34,6 +37,10 @@ export function treinandoNaVersao(versaoId: string, { registros, inicios, conclu
   }
   // Recusada pelo servidor não segura: ele pode ter deixado de aceitar esta versão.
   for (const r of registros) if (r.planoVersaoId === versaoId && r.concluida && r.situacao !== 'FALHOU') anotar(r.sessaoUid, r.data, r.alteradoEm);
+  for (const [chave, r] of Object.entries(rascunhos)) {
+    const ref = referenciaDaChave(chave);
+    if (ref?.planoVersaoId === versaoId && r.contexto) anotar(r.contexto.sessaoUid, ref.data, r.em);
+  }
   const recente = (instante: string, limite: number) => agora.getTime() - Date.parse(instante) < limite;
   for (const c of conclusoes) {
     if (c.planoVersaoId !== versaoId || !c.concluida) continue;
