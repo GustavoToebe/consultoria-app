@@ -24,7 +24,7 @@ import { NumerosDaTemporada } from './NumerosDaTemporada';
 
 const colunas = (largura: number) => (largura >= 1040 ? 4 : largura >= 760 ? 3 : largura >= 480 ? 2 : 1);
 
-/** "Suas temporadas": o melhor rank e o de cada temporada que passou, da mais nova para a mais antiga; tocar abre o resumo dela. */
+/** "Suas temporadas": o melhor elo e o de cada temporada que passou, da mais nova para a mais antiga; tocar abre o resumo dela. */
 export function SuasTemporadas({ atual }: { atual: Temporada }) {
   const { cores } = useTema();
   const historico = useCarregar(`temporadas:${atual.codigo}`, () => obterTemporadas());
@@ -36,14 +36,14 @@ export function SuasTemporadas({ atual }: { atual: Temporada }) {
         : <Esqueleto texto="Carregando suas temporadas" cartoes={1} />;
     }
     const { melhor, itens } = historico.dados;
-    if (!itens.length) return <Texto variante="suave">Quando esta temporada terminar, o seu rank final fica guardado aqui.</Texto>;
+    if (!itens.length) return <Texto variante="suave">Quando esta temporada terminar, o seu elo final fica guardado aqui.</Texto>;
     return (
       <>
         {melhor ? (
           <View accessible testID="melhor-rank" style={estilos.linha}>
             <Patente patente={melhor.rank} tamanho={56} />
             <View style={estilos.textos}>
-              <Texto variante="pequeno">Melhor rank</Texto>
+              <Texto variante="pequeno">Melhor elo</Texto>
               <Texto variante="subtitulo">{nomeDaPatente(melhor.rank)}</Texto>
               <Texto variante="pequeno">{melhor.codigo === atual.codigo ? `${melhor.nome}, em andamento` : melhor.nome}</Texto>
             </View>
@@ -84,7 +84,7 @@ function ResumoDaTemporada({ temporada: t }: { temporada: TemporadaDoHistorico }
     <View testID="resumo-da-temporada" style={estilos.resumo}>
       <View style={estilos.rank}>
         <PatenteComEnfeites patente={t.rank} tamanho={144} />
-        <Texto variante="pequeno">{t.encerrada ? 'Rank final' : 'Rank até agora'}</Texto>
+        <Texto variante="pequeno">{t.encerrada ? 'Elo final' : 'Elo até agora'}</Texto>
         <Texto variante="titulo" nivel={3}>{nomeDaPatente(t.rank)}</Texto>
       </View>
       <NumerosDaTemporada temporada={t} />

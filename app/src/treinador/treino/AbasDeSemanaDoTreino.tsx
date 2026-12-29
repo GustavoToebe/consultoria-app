@@ -24,6 +24,8 @@ interface Props {
   leitura?: boolean;
   aoAdicionar?: () => void;
   aoRemover?: (semana: number) => void;
+  /** Cor atrás da faixa, para o esmaecido casar (padrão, o fundo da página). */
+  fundo?: string;
 }
 
 /** "19 séries", "1 série"; sem nenhuma, "vazia" (como a opção da dieta: nunca "0"). */
@@ -38,7 +40,7 @@ export function textoDasSeries(n: number): string {
  * aberta traz "Remover semana N", confirmado num painel (sai só do rascunho e dá para desfazer). Na leitura, só as abas (com 2 semanas ou mais).
  * Fica no fundo da página (não num cartão): o esmaecido das pontas pinta com o `fundo`.
  */
-export function AbasDeSemanaDoTreino({ quantas, aberta, series, comErro, aoAbrir, leitura = false, aoAdicionar, aoRemover }: Props) {
+export function AbasDeSemanaDoTreino({ quantas, aberta, series, comErro, aoAbrir, leitura = false, aoAdicionar, aoRemover, fundo }: Props) {
   const { cores } = useTema();
   const [menu, setMenu] = useState(false);
   const [removendo, setRemovendo] = useState(false);
@@ -50,7 +52,7 @@ export function AbasDeSemanaDoTreino({ quantas, aberta, series, comErro, aoAbrir
   if (leitura && quantas <= 1) return null;
   return (
     <View>
-      <AbasDasOpcoes rotulo="Semanas do treino" aberta={String(aberta)} aoAbrir={(v) => aoAbrir(Number(v))} fundo={cores.fundo}
+      <AbasDasOpcoes rotulo="Semanas do treino" aberta={String(aberta)} aoAbrir={(v) => aoAbrir(Number(v))} fundo={fundo ?? cores.fundo}
         acaoDaAberta={comMenu ? <IconeBotao compacto Icone={Ellipsis} rotulo={`Mais ações da ${semana}`} aoTocar={() => setMenu(true)} /> : undefined}
         depois={leitura || !aoAdicionar ? undefined : (
           <NovaAba rotulo="Nova semana" rotuloAcessivel="Nova semana" aoTocar={aoAdicionar} desabilitado={noLimite}

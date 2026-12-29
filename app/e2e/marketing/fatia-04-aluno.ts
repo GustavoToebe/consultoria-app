@@ -695,7 +695,7 @@ export function registrarCapturasAlunoMobile(test: typeof import('@playwright/te
     await expect(page.getByText('Dieta', { exact: true }).first()).toBeVisible();
     await expect(page.getByText(/3,2 L/)).toBeVisible();
     await expect(page.getByText('Sua semana')).toBeVisible();
-    await expect(page.getByText('Sua patente')).toBeVisible();
+    await expect(page.getByText('Seu elo', { exact: true })).toBeVisible();
 
     await salvarCapturaMarketing(page, {
       arquivo: 'm01-aluno-inicio-390-escuro.png',

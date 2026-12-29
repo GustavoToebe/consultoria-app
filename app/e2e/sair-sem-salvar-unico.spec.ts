@@ -11,8 +11,8 @@ import { caixaParada } from './layoutEstavel';
 
 /**
  * A janela única "Sair sem salvar?" (pedido de 11/12, `docs/planos/sair-sem-salvar-unico-11-12.md`) em três editores: o
- * treino do aluno (de pasta: a janela por item de 18/12), o perfil de permissões e o layout. As saídas de sempre (Salvar e sair, Continuar editando, Sair sem
- * salvar), Esc e clique fora = continuar, "Salvando…" e a falha que deixa a janela aberta, o foco inicial e a ordem do
+ * treino do aluno (de pasta: o cartão do pendente, 28/12), o perfil de permissões e o layout. As saídas de sempre
+ * (Salvar e sair, Continuar editando, Sair sem salvar), Esc e clique fora = continuar, "Salvando…" e a falha que deixa a janela aberta, o foco inicial e a ordem do
  * Tab, e os botões empilhados em 390. Só dados fictícios.
  */
 
@@ -73,10 +73,10 @@ async function abrirTreino(page: Page, put: RespostasApi[string]) {
 // O primeiro "Alunos" é o do menu lateral (o outro, o da trilha).
 const sairPeloMenu = (page: Page) => page.getByRole('link', { name: 'Alunos', exact: true }).first().click();
 
-// O treino do aluno é de pasta: desde 18/12 (`docs/planos/editor-da-pasta-18-12.md`) a saída é a janela por item
-// (uma linha por pendente com "Salvar rascunho" e "Descartar"; rodapé "Descartar tudo", "Cancelar", "Salvar tudo").
+// O treino do aluno é de pasta (`docs/planos/editor-da-pasta-18-12.md`): com um pendente só, o cartão dele e o mesmo rodapé
+// das outras telas (28/12). Dois ou mais pendentes: `editor-da-pasta-abas.spec.ts`.
 test.describe('treino do aluno (1280)', () => {
-  test('foco em "Salvar tudo", Tab na ordem que se vê; Esc, clique fora e "Cancelar" ficam; salvar que falha fica aberto com o erro na linha; salvar que dá certo sai', async ({ page }) => {
+  test('foco em "Salvar e sair", Tab na ordem que se vê; Esc, clique fora e "Continuar editando" ficam; salvar que falha fica aberto com o erro na linha; salvar que dá certo sai', async ({ page }) => {
     let tentativas = 0;
     const api = await abrirTreino(page, async (p, route) => {
       tentativas += 1;
@@ -90,34 +90,34 @@ test.describe('treino do aluno (1280)', () => {
     await sairPeloMenu(page);
     const dialogo = janela(page);
     await expect(dialogo).toBeVisible();
-    await expect(dialogo.getByText(/^Você tem alterações não salvas na pasta .+\.$/)).toBeVisible();
+    await expect(dialogo.getByText('Você tem alterações não salvas.', { exact: true })).toBeVisible();
     const linha = dialogo.getByTestId('linha-da-saida');
     await expect(linha).toHaveCount(1);
-    await expect(botao(dialogo, 'Salvar tudo')).toBeFocused();
-    // No PC: "Descartar tudo" à esquerda; "Cancelar" e "Salvar tudo" à direita, na mesma linha.
-    const [descartar, cancelar, salvar] = await Promise.all(['Descartar tudo', 'Cancelar', 'Salvar tudo'].map((n) => caixaParada(botao(dialogo, n))));
+    await expect(botao(dialogo, 'Salvar e sair')).toBeFocused();
+    // No PC: "Sair sem salvar" à esquerda; "Continuar editando" e "Salvar e sair" à direita, na mesma linha.
+    const [descartar, cancelar, salvar] = await Promise.all(['Sair sem salvar', 'Continuar editando', 'Salvar e sair'].map((n) => caixaParada(botao(dialogo, n))));
     expect(descartar!.x + descartar!.width).toBeLessThan(cancelar!.x);
     expect(cancelar!.x + cancelar!.width).toBeLessThanOrEqual(salvar!.x);
     expect(Math.abs(descartar!.y - salvar!.y)).toBeLessThan(4);
-    // O Tab dá a volta na janela na ordem que se vê: a linha, depois o rodapé.
-    expect(await ordemDoTab(page, 5)).toEqual(['Salvar rascunho: Treino', 'Descartar: Treino', 'Descartar tudo', 'Cancelar', 'Salvar tudo']);
+    // O Tab dá a volta na janela na ordem que se vê (o cartão não tem botão).
+    expect(await ordemDoTab(page, 3)).toEqual(['Sair sem salvar', 'Continuar editando', 'Salvar e sair']);
 
-    await botao(dialogo, 'Cancelar').click();
+    await botao(dialogo, 'Continuar editando').click();
     await expect(dialogo).toHaveCount(0);
     await escEFora(page, () => sairPeloMenu(page));
     await expect(page.getByRole('textbox', { name: 'Título', exact: true })).toHaveValue('Treino de dezembro (editado)');
 
     // Salvar que falha: "Salvando…" desabilitado enquanto espera; depois a janela continua aberta, com o erro na linha, e ninguém sai.
     await sairPeloMenu(page);
-    await botao(dialogo, 'Salvar tudo').click();
+    await botao(dialogo, 'Salvar e sair').click();
     await expect(botao(dialogo, 'Salvando…')).toBeDisabled();
-    await expect(botao(dialogo, 'Salvar tudo')).toBeEnabled();
+    await expect(botao(dialogo, 'Salvar e sair')).toBeEnabled();
     await expect(linha).toHaveCount(1);
     await expect(linha.getByText(/Falha fictícia\.|Algo deu errado/)).toBeVisible();
     expect(page.url()).toBe(url);
 
     // De novo, agora dá certo: salva e sai para onde a pessoa ia.
-    await botao(dialogo, 'Salvar tudo').click();
+    await botao(dialogo, 'Salvar e sair').click();
     await expect(page).toHaveURL(/\/treinador\/alunos$/);
     expect(tentativas).toBe(2);
     const put = api.pedidos.filter((p) => p.metodo === 'PUT').at(-1);
@@ -125,10 +125,10 @@ test.describe('treino do aluno (1280)', () => {
     expect(api.errosDaPagina).toEqual([]);
   });
 
-  test('"Descartar tudo" sai na hora, sem segunda pergunta e sem salvar', async ({ page }) => {
+  test('"Sair sem salvar" sai na hora, sem segunda pergunta e sem salvar', async ({ page }) => {
     const api = await abrirTreino(page, (_p, route) => json(route, TREINO_SALVO));
     await sairPeloMenu(page);
-    await botao(janela(page), 'Descartar tudo').click();
+    await botao(janela(page), 'Sair sem salvar').click();
     await expect(page).toHaveURL(/\/treinador\/alunos$/);
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
     expect(api.pedidos.some((p) => p.metodo === 'PUT')).toBe(false);

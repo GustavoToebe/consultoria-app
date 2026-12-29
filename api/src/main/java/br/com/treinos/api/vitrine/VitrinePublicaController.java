@@ -1,6 +1,7 @@
 package br.com.treinos.api.vitrine;
 
 import br.com.treinos.api.auth.LimiteTentativas;
+import br.com.treinos.api.comunidade.JpegDoMural;
 import br.com.treinos.api.fotos.RespostaDeFoto;
 import br.com.treinos.api.vitrine.VitrineDtos.LojaPublicaResponse;
 import jakarta.servlet.http.HttpServletRequest;
@@ -9,6 +10,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
@@ -40,8 +42,9 @@ public class VitrinePublicaController {
 
     @PreAuthorize("permitAll()")
     @GetMapping("/itens/{itemId}/foto")
-    public ResponseEntity<byte[]> foto(@PathVariable String codigo, @PathVariable UUID itemId, HttpServletRequest http) {
+    public ResponseEntity<byte[]> foto(@PathVariable String codigo, @PathVariable UUID itemId,
+                                       @RequestParam(required = false) Integer largura, HttpServletRequest http) {
         limite.lojaFoto(http.getRemoteAddr());
-        return RespostaDeFoto.de(loja.foto(codigo, itemId));
+        return RespostaDeFoto.de(JpegDoMural.naLargura(largura, () -> loja.foto(codigo, itemId)));
     }
 }

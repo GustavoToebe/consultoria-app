@@ -515,6 +515,7 @@ const SEM_DUPLICIDADE = {
 
 const INTERESSADOS_AURORA: InscricaoResumo[] = [
   {
+    tentativasSemResposta: 0, destaques: [], primeirosPassos: null, chamarDeNovoEm: null,
     id: RENATA_ID,
     nome: 'Renata Azevedo',
     objetivo: 'Recomposição corporal e definição muscular',
@@ -525,6 +526,7 @@ const INTERESSADOS_AURORA: InscricaoResumo[] = [
     responsavelId: TREINADORA_AURORA.id,
     responsavelNome: TREINADORA_AURORA.nome,
     alunoId: null,
+    aceitaEm: null,
     criadaEm: '2026-11-30T09:15:00-03:00',
     ultimaAtividadeEm: '2026-11-30T09:15:00-03:00',
     ciclo: 1,
@@ -543,6 +545,7 @@ const INTERESSADOS_AURORA: InscricaoResumo[] = [
     duplicidade: SEM_DUPLICIDADE,
   },
   {
+    tentativasSemResposta: 0, destaques: [], primeirosPassos: null, chamarDeNovoEm: null,
     id: HENRIQUE_ID,
     nome: 'Henrique Lopes',
     objetivo: 'Hipertrofia e organização da dieta',
@@ -553,6 +556,7 @@ const INTERESSADOS_AURORA: InscricaoResumo[] = [
     responsavelId: TREINADORA_AURORA.id,
     responsavelNome: TREINADORA_AURORA.nome,
     alunoId: null,
+    aceitaEm: null,
     criadaEm: '2026-11-27T16:40:00-03:00',
     ultimaAtividadeEm: '2026-11-30T11:20:00-03:00',
     ciclo: 1,
@@ -571,6 +575,7 @@ const INTERESSADOS_AURORA: InscricaoResumo[] = [
     duplicidade: SEM_DUPLICIDADE,
   },
   {
+    tentativasSemResposta: 0, destaques: [], primeirosPassos: null, chamarDeNovoEm: null,
     id: MARIANA_ID,
     nome: 'Mariana Castro',
     objetivo: 'Condicionamento físico e redução de medidas',
@@ -581,6 +586,7 @@ const INTERESSADOS_AURORA: InscricaoResumo[] = [
     responsavelId: TREINADORA_AURORA.id,
     responsavelNome: TREINADORA_AURORA.nome,
     alunoId: null,
+    aceitaEm: null,
     criadaEm: '2026-11-28T14:05:00-03:00',
     ultimaAtividadeEm: '2026-11-29T18:10:00-03:00',
     ciclo: 1,
@@ -599,6 +605,7 @@ const INTERESSADOS_AURORA: InscricaoResumo[] = [
     duplicidade: SEM_DUPLICIDADE,
   },
   {
+    tentativasSemResposta: 0, destaques: [], primeirosPassos: null, chamarDeNovoEm: null,
     id: EDUARDO_ID,
     nome: 'Eduardo Teixeira',
     objetivo: 'Ganho de força e massa magra',
@@ -609,6 +616,7 @@ const INTERESSADOS_AURORA: InscricaoResumo[] = [
     responsavelId: TREINADORA_AURORA.id,
     responsavelNome: TREINADORA_AURORA.nome,
     alunoId: null,
+    aceitaEm: null,
     criadaEm: '2026-11-26T10:30:00-03:00',
     ultimaAtividadeEm: '2026-11-29T15:00:00-03:00',
     ciclo: 1,
@@ -627,6 +635,7 @@ const INTERESSADOS_AURORA: InscricaoResumo[] = [
     duplicidade: SEM_DUPLICIDADE,
   },
   {
+    tentativasSemResposta: 0, destaques: [], primeirosPassos: null, chamarDeNovoEm: null,
     id: VANESSA_ID,
     nome: 'Vanessa Moraes',
     objetivo: 'Retomar rotina de treino com acompanhamento',
@@ -637,6 +646,7 @@ const INTERESSADOS_AURORA: InscricaoResumo[] = [
     responsavelId: TREINADORA_AURORA.id,
     responsavelNome: TREINADORA_AURORA.nome,
     alunoId: null,
+    aceitaEm: null,
     criadaEm: '2026-11-29T20:45:00-03:00',
     ultimaAtividadeEm: '2026-11-29T20:45:00-03:00',
     ciclo: 1,
@@ -655,6 +665,7 @@ const INTERESSADOS_AURORA: InscricaoResumo[] = [
     duplicidade: SEM_DUPLICIDADE,
   },
   {
+    tentativasSemResposta: 0, destaques: [], primeirosPassos: null, chamarDeNovoEm: null,
     id: GUSTAVO_ID,
     nome: 'Gustavo Peixoto',
     objetivo: 'Preparação física e melhora de desempenho',
@@ -665,6 +676,7 @@ const INTERESSADOS_AURORA: InscricaoResumo[] = [
     responsavelId: TREINADORA_AURORA.id,
     responsavelNome: TREINADORA_AURORA.nome,
     alunoId: null,
+    aceitaEm: null,
     criadaEm: '2026-11-25T17:15:00-03:00',
     ultimaAtividadeEm: '2026-11-28T11:30:00-03:00',
     ciclo: 1,
@@ -685,6 +697,7 @@ const INTERESSADOS_AURORA: InscricaoResumo[] = [
 ];
 
 const DETALHE_RENATA: InscricaoDetalhe = {
+  tentativasSemResposta: 0, destaques: [], chamarDeNovoEm: null,
   id: RENATA_ID,
   nome: 'Renata Azevedo',
   whatsapp: '(11) 90000-0000',
@@ -787,6 +800,7 @@ const DETALHE_RENATA: InscricaoDetalhe = {
 };
 
 const DETALHE_HENRIQUE: InscricaoDetalhe = {
+  tentativasSemResposta: 0, destaques: [], chamarDeNovoEm: null,
   id: HENRIQUE_ID,
   nome: 'Henrique Lopes',
   whatsapp: '(11) 90000-0000',
@@ -890,6 +904,7 @@ const DETALHE_HENRIQUE: InscricaoDetalhe = {
 const CONTAGENS_INTERESSADOS: ContagensInscricoes = {
   porSituacao: { NOVA: 2, EM_CONTATO: 2, EM_NEGOCIACAO: 2, ACEITA: 4, RECUSADA: 1, DESISTIU: 1 },
   abertas: 6,
+  encerradas: 2,
   todas: 12,
   retornosAtrasados: 0,
   retornosHoje: 1,
@@ -1237,6 +1252,7 @@ export function registrarCapturasAcompanhamento(test: typeof import('@playwright
               ? {
                   porSituacao: { NOVA: 2, EM_CONTATO: 2, EM_NEGOCIACAO: 1, ACEITA: 5, RECUSADA: 1, DESISTIU: 1 },
                   abertas: 5,
+                  encerradas: 2,
                   todas: 12,
                   retornosAtrasados: 0,
                   retornosHoje: 0,

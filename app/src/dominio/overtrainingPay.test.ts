@@ -1,9 +1,6 @@
 import type { OvertrainingPayConfigResponse } from '../api/financeiroOvertrainingPay';
 import {
-  BANCOS_BRASILEIROS,
-  bancoPorCodigo,
   checklistCobrancaTeste,
-  CODIGO_OUTRO_BANCO,
   estadoInicialOvertrainingPay,
   etapasDaHomologacao,
   formatarCep,
@@ -35,14 +32,6 @@ const estadoValido = (extra: Partial<EstadoFormularioOvertrainingPay> = {}): Est
   dataNascimento: '10/03/1985',
   tipoEmpresa: '',
   rendaMensalCentavos: 800_000,
-  bancoSelecionado: '260',
-  bancoCodigoCustom: '',
-  bancoNomeCustom: '',
-  tipoConta: 'CORRENTE',
-  agencia: '0001',
-  agenciaJaSalva: false,
-  conta: '123456-7',
-  contaJaSalva: false,
   repasseAutomatico: true,
   versao: null,
   ...extra,
@@ -60,13 +49,13 @@ describe('seloDaHomologacao', () => {
 });
 
 describe('etapasDaHomologacao', () => {
-  it('calcula as 4 etapas corretamente para cada estado da trilha', () => {
-    expect(etapasDaHomologacao('NAO_CONFIGURADA').map((e) => e.estado)).toEqual(['atual', 'pendente', 'pendente', 'pendente']);
-    expect(etapasDaHomologacao('DOCUMENTOS_PENDENTES').map((e) => e.estado)).toEqual(['concluida', 'concluida', 'atual', 'pendente']);
-    expect(etapasDaHomologacao('PRONTA_PARA_TESTE').map((e) => e.estado)).toEqual(['concluida', 'concluida', 'concluida', 'atual']);
-    expect(etapasDaHomologacao('ATIVA').map((e) => e.estado)).toEqual(['concluida', 'concluida', 'concluida', 'concluida']);
-    expect(etapasDaHomologacao('REJEITADA', { titular: true, contaRepasse: true }).map((e) => e.estado)).toEqual([
-      'concluida', 'concluida', 'erro', 'pendente',
+  it('calcula as 3 etapas corretamente para cada estado da trilha', () => {
+    expect(etapasDaHomologacao('NAO_CONFIGURADA').map((e) => e.estado)).toEqual(['atual', 'pendente', 'pendente']);
+    expect(etapasDaHomologacao('DOCUMENTOS_PENDENTES').map((e) => e.estado)).toEqual(['concluida', 'atual', 'pendente']);
+    expect(etapasDaHomologacao('PRONTA_PARA_TESTE').map((e) => e.estado)).toEqual(['concluida', 'concluida', 'atual']);
+    expect(etapasDaHomologacao('ATIVA').map((e) => e.estado)).toEqual(['concluida', 'concluida', 'concluida']);
+    expect(etapasDaHomologacao('REJEITADA', { titular: true }).map((e) => e.estado)).toEqual([
+      'concluida', 'erro', 'pendente',
     ]);
   });
 
@@ -76,28 +65,28 @@ describe('etapasDaHomologacao', () => {
       documentosAprovados: false,
       testeHomologado: false,
       ativa: false,
-    }).map((e) => e.estado)).toEqual(['concluida', 'concluida', 'atual', 'pendente']);
+    }).map((e) => e.estado)).toEqual(['concluida', 'atual', 'pendente']);
 
     expect(etapasDaHomologacao('NAO_CONFIGURADA', {
       dadosCadastrados: true,
       documentosAprovados: true,
       testeHomologado: false,
       ativa: false,
-    }).map((e) => e.estado)).toEqual(['concluida', 'concluida', 'concluida', 'atual']);
+    }).map((e) => e.estado)).toEqual(['concluida', 'concluida', 'atual']);
 
     expect(etapasDaHomologacao('NAO_CONFIGURADA', {
       dadosCadastrados: true,
       documentosAprovados: true,
       testeHomologado: true,
       ativa: true,
-    }).map((e) => e.estado)).toEqual(['concluida', 'concluida', 'concluida', 'concluida']);
+    }).map((e) => e.estado)).toEqual(['concluida', 'concluida', 'concluida']);
 
     expect(etapasDaHomologacao('REJEITADA', {
       dadosCadastrados: true,
       documentosAprovados: false,
       testeHomologado: false,
       ativa: false,
-    }).map((e) => e.estado)).toEqual(['concluida', 'concluida', 'erro', 'pendente']);
+    }).map((e) => e.estado)).toEqual(['concluida', 'erro', 'pendente']);
   });
 });
 
@@ -121,15 +110,7 @@ describe('cobrança teste e checklist', () => {
   });
 });
 
-describe('bancos brasileiros e utilitários', () => {
-  it('contém os 10 principais bancos com código COMPE', () => {
-    const codigos = BANCOS_BRASILEIROS.map((b) => b.codigo);
-    expect(codigos).toEqual(['260', '341', '077', '001', '237', '033', '748', '756', '336', '208']);
-    expect(bancoPorCodigo('260')?.nome).toBe('Nubank');
-    expect(bancoPorCodigo('1')?.nome).toBe('Banco do Brasil');
-    expect(bancoPorCodigo('999')).toBeNull();
-  });
-
+describe('utilitários', () => {
   it('formata CEP, documento e valida URL de onboarding https', () => {
     expect(formatarCep('85801000')).toBe('85801-000');
     expect(formatarDocumentoTitular('PF', '52998224725')).toBe(CPF_VALIDO);
@@ -156,10 +137,6 @@ describe('estadoInicialOvertrainingPay e validarFormularioOvertrainingPay', () =
         numeroEndereco: '123',
         bairro: 'Bairro Fictício',
         dataNascimento: '1985-03-10',
-        bancoCodigo: '260',
-        bancoNome: 'Nubank',
-        agencia: '0001',
-        conta: '123456-7',
       });
       // O parcelamento é decidido na página do Asaas: o corpo não leva política de parcelas nem de juros.
       expect(r.corpo).not.toHaveProperty('maxParcelas');
@@ -167,22 +144,17 @@ describe('estadoInicialOvertrainingPay e validarFormularioOvertrainingPay', () =
     }
   });
 
-  it('valida PJ com CNPJ e opção de outro banco', () => {
+  it('valida PJ com CNPJ', () => {
     const r = validarFormularioOvertrainingPay(estadoValido({
       tipoPessoa: 'PJ',
       documento: CNPJ_VALIDO,
       tipoEmpresa: 'MEI',
-      bancoSelecionado: CODIGO_OUTRO_BANCO,
-      bancoCodigoCustom: '104',
-      bancoNomeCustom: 'Caixa Econômica',
     }));
     expect(r.ok).toBe(true);
     if (r.ok) {
       expect(r.corpo.documento).toBe('11222333000181');
       expect(r.corpo.tipoEmpresa).toBe('MEI');
       expect(r.corpo).not.toHaveProperty('dataNascimento');
-      expect(r.corpo.bancoCodigo).toBe('104');
-      expect(r.corpo.bancoNome).toBe('Caixa Econômica');
     }
   });
 
@@ -197,11 +169,6 @@ describe('estadoInicialOvertrainingPay e validarFormularioOvertrainingPay', () =
       cep: '85801-000',
       enderecoResumo: 'Rua Exemplo, 123',
       rendaMensalCentavos: 800_000,
-      bancoCodigo: '341',
-      bancoNome: 'Itaú',
-      tipoConta: 'CORRENTE',
-      agenciaMascarada: '**01',
-      contaMascarada: '****56-7',
       repasseAutomatico: true,
       onboardingUrl: null,
       cobrancasLiquidadas: 0,
@@ -211,14 +178,10 @@ describe('estadoInicialOvertrainingPay e validarFormularioOvertrainingPay', () =
     const inicial = estadoInicialOvertrainingPay(respostaApi);
     expect(inicial.documento).toBe('');
     expect(inicial.documentoJaSalvo).toBe(true);
-    expect(inicial.agenciaJaSalva).toBe(true);
-    expect(inicial.contaJaSalva).toBe(true);
     const r = validarFormularioOvertrainingPay(inicial);
     expect(r.ok).toBe(true);
     if (r.ok) {
       expect(r.corpo.documento).toBeUndefined();
-      expect(r.corpo.agencia).toBeUndefined();
-      expect(r.corpo.conta).toBeUndefined();
       expect(r.corpo.versao).toBe(2);
       // Alteração: só o endereço numa linha; o resto é da criação.
       expect(r.corpo.enderecoResumo).toBe('Rua Exemplo, 123');
@@ -226,7 +189,7 @@ describe('estadoInicialOvertrainingPay e validarFormularioOvertrainingPay', () =
     }
   });
 
-  it('recusa CPF, CNPJ, e-mail, CEP, agência, conta, renda inválidos', () => {
+  it('recusa CPF, CNPJ, e-mail, CEP e renda inválidos', () => {
     const r = validarFormularioOvertrainingPay(estadoValido({
       documento: '111.111.111-11',
       nomeTitular: 'AB',
@@ -238,11 +201,6 @@ describe('estadoInicialOvertrainingPay e validarFormularioOvertrainingPay', () =
       bairro: '',
       dataNascimento: '31/02/1990',
       rendaMensalCentavos: 0,
-      bancoSelecionado: CODIGO_OUTRO_BANCO,
-      bancoCodigoCustom: '12',
-      bancoNomeCustom: '',
-      agencia: '1',
-      conta: '12',
     }));
     expect(r.ok).toBe(false);
     if (!r.ok) {
@@ -256,10 +214,6 @@ describe('estadoInicialOvertrainingPay e validarFormularioOvertrainingPay', () =
       expect(r.erros.bairro).toBeTruthy();
       expect(r.erros.dataNascimento).toBeTruthy();
       expect(r.erros.rendaMensalCentavos).toBeTruthy();
-      expect(r.erros.bancoCodigo).toBeTruthy();
-      expect(r.erros.bancoNome).toBeTruthy();
-      expect(r.erros.agencia).toBeTruthy();
-      expect(r.erros.conta).toBeTruthy();
     }
   });
 

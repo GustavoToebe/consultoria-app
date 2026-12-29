@@ -1,293 +1,355 @@
-import { Copy, Plus, X } from 'lucide-react-native';
-import { useRef, useState } from 'react';
-import { StyleSheet, View, type TextInput } from 'react-native';
+import { ArrowLeft, ChevronRight, Plus, SlidersHorizontal, X } from 'lucide-react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Pressable, StyleSheet, View, type TextInput } from 'react-native';
 
 import { useFecharComAviso } from '../comunidade/useFecharComAviso';
 import {
-  AJUSTES_MAXIMO, APELIDO_MAXIMO, aparelhosDoExercicio, copiarLado, formularioDaMontagem, montagemDoFormulario,
-  NOME_DO_AJUSTE_MAXIMO, perfilNovo, perfisDoFormulario, PERFIS_MAXIMO, ROTULO_DO_PERFIL_MAXIMO, SUPORTES_MAXIMO, resumoDasAnilhas, semAparelho, subtotalDoLado, suporteNovo,
+  comAnilha, formularioDaMontagem, NOME_DO_AJUSTE_MAXIMO, perfisDoFormulario, SUPORTES_MAXIMO, suporteNovo, temAnilhas,
   type FormularioDaMontagem, type MontagemDoAparelho, type PerfilDeResistencia, type SuporteDeAnilhas,
 } from '../dominio/aparelho';
-import { diferencasDoConflito, type AparelhoLocal } from '../dominio/aparelhoSincronizado';
-import { cargaDigitada, leituraDaCarga, type MudancaDaCarga } from '../dominio/cargaDigitada';
+import type { AparelhoLocal } from '../dominio/aparelhoSincronizado';
+import {
+  aoLigarLadosIguais, contaDoPino, contaDosLados, ladosIguais, maquinaNova, maquinasDoExercicio, mesmosLados, montagemDaFolha, nosDoisLados, partesDaFolha, resumoDosAjustes, rodapeDaFolha,
+  semAjustesIntocados, usaSuportes,
+} from '../dominio/cargaEAjustes';
+import { cargaDigitada, leituraDaCarga, type CargaDigitada, type MudancaDaCarga } from '../dominio/cargaDigitada';
+import type { TipoDeEquipamento } from '../dominio/cargasPossiveis';
 import { novoUid } from '../dominio/uid';
-import { textoDaCarga, unidadeColada } from '../dominio/unidadeDeCarga';
+import type { CargaExtra } from '../dominio/unidadeDeCarga';
 import { useAparelhosDoAluno } from '../offline/AlunoProvider';
-import { espaco } from '../tema/tokens';
+import { useTema } from '../tema/TemaProvider';
+import { espaco, fontes, RAIO } from '../tema/tokens';
 import { Botao } from '../ui/Botao';
 import { Campo, MensagemDeErro } from '../ui/Campo';
-import { CampoNumerico } from '../ui/Campos';
-import { ChipsDeUmaOpcao } from '../ui/ChipsDeFiltro';
 import { Escolha } from '../ui/Escolha';
-import { Alerta } from '../ui/Estados';
 import { Folha } from '../ui/Folha';
+import { AvisoSairSemSalvar } from '../ui/GuardaDeSaida';
 import { IconeBotao } from '../ui/IconeBotao';
+import { InterruptorComMotivo } from '../ui/InterruptorComMotivo';
+import { useRolagem } from '../ui/RolagemComTopo';
+import { sobre } from '../ui/sobre';
 import { Texto } from '../ui/Texto';
-import { focarPrimeiroComErro } from '../ui/erros';
 import { useUnidadeDeCarga } from '../ui/unidadeDeCargaEmUso';
+import { AjustesDaMaquina } from './AjustesDaMaquina';
+import { AlvoDoFoco } from './AlvoDoFoco';
 import type { CargaDaMontagem } from './AparelhoDaSerie';
-import { CamposDaCargaExtra } from './CargaExtraDaSerie';
+import { CamposDoPino } from './CargaExtraDaSerie';
+import { DesenhoDasAnilhas } from './DesenhoDasAnilhas';
 import { EscolhaDeAnilhas } from './EscolhaDeAnilhas';
 
-const NOVO = 'novo';
-const AJUSTES_COMUNS = ['Banco', 'Encosto'] as const;
-const SEM_POSICAO = '';
+const ABAS = [{ valor: 'pino' as const, rotulo: 'Pino da máquina' }, { valor: 'anilhas' as const, rotulo: 'Anilhas dos lados' }];
+
+type Lados = Pick<FormularioDaMontagem, 'esquerdo' | 'direito'>;
+const ladosDe = ({ esquerdo, direito }: Lados): Lados => ({ esquerdo, direito });
+const iguais = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** O que a carga digitada vale; a unidade do campo vazio não é mudança. */
+const valorDoPino = (c: CargaDigitada, pesoDaPlacaKg: number | null) => {
+  const { mudanca, erro, faltaABase } = leituraDaCarga(c, pesoDaPlacaKg);
+  return { mudanca, erro, faltaABase };
+};
+
+/** Trocar de tela dentro da folha: volta ao começo e leva o foco, porque o que foi tocado deixou de existir. */
+function InicioDaTela({ rotulo }: { rotulo: string }) {
+  const { rolarAoInicio } = useRolagem();
+  const alvo = useRef<View>(null);
+  useEffect(() => {
+    rolarAoInicio();
+    (alvo.current as unknown as { focus?: (o?: object) => void } | null)?.focus?.({ preventScroll: true });
+  }, [rolarAoInicio]);
+  return <AlvoDoFoco ref={alvo} rotulo={rotulo} />;
+}
+
+/** O que a folha mostra ao abrir: a carga da série ou, com ela vazia, o registro do cartão "Da última vez". */
+export interface PartidaDaFolha {
+  montagem: MontagemDoAparelho | null;
+  /** Em kg ou, em placas, em placas. */
+  valor: number | null;
+  extra: CargaExtra | null;
+}
 
 /**
- * "Montagem" da série (`docs/planos/videos-plano-unico-23-12.md` 1B): escolher ou cadastrar o aparelho por apelido, os ajustes
- * (posição e total opcional), o seletor de resistência (só em máquina que tem) e a carga: "Pino + extra" (base e adicional) ou
- * "Anilhas por lado". O aparelho é opcional para quem só quer a carga extra. O apelido editado renomeia o aparelho; arquivar
- * tira da lista (as séries já registradas guardam a cópia delas). Nada muda na série antes de "Usar na série".
+ * "Carga e ajustes" da série (`docs/planos/carga-e-ajustes.md`): o total e a conta no topo, "Pino da máquina" ou "Anilhas dos
+ * lados" conforme o equipamento, e a linha "Ajustes da máquina", que abre a segunda tela na mesma folha (o voltar volta para
+ * cá). Nada muda na série antes do botão do rodapé, que grava o número que mostra; só com ajustes mudados ele é "Salvar
+ * ajustes" e não leva carga. O X avisa se há mudança. As regras são de `dominio/cargaEAjustes`.
  */
-export function FolhaDoAparelho({ numero, exercicioId, exercicio, atual, carga, aoUsar, aoArquivar, aoFechar }: {
+export function FolhaDoAparelho({ numero, exercicioId, exercicio, tipo, modalidade, passoKg, partida: aoAbrir, daSerie, carga, aoUsar, aoTirar, aoArquivar, aoFechar }: {
   numero: number;
-  /** Nulo = sem memória de aparelho (fora da biblioteca ou prévia): só a carga extra. */
+  /** Nulo = sem memória de máquina (fora da biblioteca ou prévia): só o pino. */
   exercicioId: string | null;
   exercicio: string;
-  /** A montagem da série (ou a sugerida): a folha abre nela. */
-  atual: MontagemDoAparelho | null;
+  tipo: TipoDeEquipamento | null;
+  modalidade: string | null | undefined;
+  passoKg: number;
+  partida: PartidaDaFolha;
+  /** A montagem gravada na série (a `partida` pode ser só a sugestão do cartão). */
+  daSerie: MontagemDoAparelho | null;
+  /** A carga que a série tem agora. */
   carga: CargaDaMontagem;
-  /** Carga nula = a da série não muda (só o aparelho ou os ajustes mudaram). */
+  /** Carga nula = a da série não muda. */
   aoUsar: (m: MontagemDoAparelho | null, carga: MudancaDaCarga | null, perfis: PerfilDeResistencia[]) => void;
+  /** Nulo = a série não tem montagem nem adicional. */
+  aoTirar: (() => void) | null;
   aoArquivar: (aparelhoId: string) => void;
   aoFechar: () => void;
 }) {
+  const { cores } = useTema();
   const { aparelhos, resolverConflito } = useAparelhosDoAluno();
   const unidade = useUnidadeDeCarga();
   const { pesoDaPlacaKg } = carga;
-  // Em placas, ou sem aparelho, não há anilhas por lado.
   const semAnilhas = pesoDaPlacaKg != null || !exercicioId;
-  const lista = exercicioId ? aparelhosDoExercicio(aparelhos, exercicioId) : [];
-  const guardado = atual ? aparelhos.find((a) => a.id === atual.aparelhoId) : undefined;
-  // De um aparelho que este celular ainda não conhece (veio do servidor): o id dele continua e ele aparece na escolha.
-  const doServidor = atual && !guardado ? atual : null;
-  // Arquivado abre como "novo"; o apelido igual o traz de volta (abaixo).
-  const [id, setId] = useState(() => (atual && !guardado?.arquivado ? atual.aparelhoId : NOVO));
-  const [idNovo] = useState(novoUid);
-  const [partida, setPartida] = useState(() => formularioDaMontagem(atual, semAnilhas, guardado?.arquivado ? [] : guardado?.perfis));
-  const [editandoPosicoes, setEditandoPosicoes] = useState(false);
-  const [f, setF] = useState(partida);
+  // Tudo aqui parte do que havia ao abrir: a gravação que chega com a folha aberta não mexe no que o aluno está montando.
+  const [partida] = useState(aoAbrir);
+  const [partes] = useState(() => partesDaFolha({
+    tipo, modalidade, salva: partida.montagem, extraSalva: partida.extra, ultima: null, temAparelho: !!exercicioId, emPlacas: pesoDaPlacaKg != null, semCampoDePeso: false, podeExtra: carga.podeExtra,
+  }));
+  const [tela, setTela] = useState<'carga' | 'ajustes'>(partes.aba ? 'carga' : 'ajustes');
+  const [trocouDeTela, setTrocouDeTela] = useState(false);
+  const [aba, setAba] = useState(partes.aba);
+  const [abertura, setAbertura] = useState(() => {
+    const guardada = aparelhos.find((a) => a.id === partida.montagem?.aparelhoId);
+    return { id: partida.montagem?.aparelhoId ?? null, f: formularioDaMontagem(partida.montagem, semAnilhas, guardada?.perfis) };
+  });
+  const [id, setId] = useState(abertura.id);
+  const [f, setF] = useState(abertura.f);
+  // "Outra máquina" tocado: ela existe mesmo sem nome e sem ajuste.
+  const [outra, setOutra] = useState(false);
+  const [uid] = useState(novoUid);
+  // Os lados da última máquina escolhida: enquanto o aluno não mexer neles, trocar de máquina traz os dela.
+  const [ladosCarregados, setLadosCarregados] = useState(() => ladosDe(abertura.f));
+  const [juntos, setJuntos] = useState(() => ladosIguais(partida.montagem));
+  const [comSuportes, setComSuportes] = useState(() => usaSuportes(partida.montagem));
+  const [pinoDaAbertura] = useState(() => cargaDigitada(partida.valor, partida.extra, unidade, pesoDaPlacaKg));
+  const [pino, setPino] = useState(pinoDaAbertura);
+  const [pinoInvalido, setPinoInvalido] = useState(false);
+  const [editando, setEditando] = useState<number | null>(null);
   const [tentou, setTentou] = useState(false);
-  const [cargaDePartida] = useState(() => cargaDigitada(carga.valor, carga.extra, unidade, pesoDaPlacaKg));
-  const [digitada, setDigitada] = useState(cargaDePartida);
-  const [cargaInvalida, setCargaInvalida] = useState(false);
-  const campoDoApelido = useRef<TextInput>(null);
-  const comExtra = carga.podeExtra && !f.comAnilhas;
-  const leitura = leituraDaCarga(digitada, pesoDaPlacaKg);
-  const mexeuNaCarga = JSON.stringify(digitada) !== JSON.stringify(cargaDePartida);
-  const alterado = JSON.stringify(f) !== JSON.stringify(partida) || (comExtra && (mexeuNaCarga || cargaInvalida));
-  const { fechar, aviso } = useFecharComAviso(true, alterado, aoFechar);
-  const mudar = (parcial: Partial<FormularioDaMontagem>) => setF((antes) => ({ ...antes, ...parcial }));
-  // Digitar o apelido de um arquivado reaproveita o id dele (é o mesmo aparelho de volta).
-  const arquivado = id === NOVO ? aparelhos.find((a) => a.arquivado && a.apelido.toLowerCase() === f.apelido.trim().toLowerCase()) : undefined;
-  const idFinal = id === NOVO ? (arquivado?.id ?? idNovo) : id;
-  const { montagem, erros } = montagemDoFormulario(f, idFinal);
-  const perfis = perfisDoFormulario(f);
+  const [avisandoDaCarga, setAvisandoDaCarga] = useState(false);
+  const campoDoPino = useRef<TextInput>(null);
+  const campoDoAjuste = useRef<TextInput>(null);
 
+  const mudar = (parcial: Partial<FormularioDaMontagem>) => { setTentou(false); setF((antes) => ({ ...antes, ...parcial })); };
+
+  const conta = aba === 'pino' ? contaDoPino(pino, unidade, pesoDaPlacaKg)
+    : aba === 'anilhas' ? contaDosLados({ ...ladosDe(f), unidade, tipo, atual: { carga: carga.valor, cargaExtra: carga.extra, montagem: daSerie } }) : null;
+  const mexeuNoPino = pinoInvalido || !iguais(valorDoPino(pino, pesoDaPlacaKg), valorDoPino(pinoDaAbertura, pesoDaPlacaKg));
+  const mexeuNosLados = !mesmosLados(f, abertura.f);
+  const prontos = semAjustesIntocados(f);
+  const dosAjustes = (qual: string | null, x: FormularioDaMontagem) => [qual, x.apelido, x.ajustes, x.perfis, x.perfilId];
+  const mexeuNosAjustes = outra || !iguais(dosAjustes(id, prontos), dosAjustes(abertura.id, abertura.f));
+  const rodape = rodapeDaFolha({ conta, mexeuNaCarga: aba === 'pino' ? mexeuNoPino : mexeuNosLados, mexeuNosAjustes, numero });
+  const alterado = mexeuNosAjustes || (partes.pino && mexeuNoPino) || (partes.anilhas && mexeuNosLados);
+  const { fechar, aviso } = useFecharComAviso(true, alterado, aoFechar);
+
+  const doExercicio = exercicioId ? maquinasDoExercicio(aparelhos, exercicioId) : [];
+  const daPartida = partida.montagem;
+  // A da série continua na escolha mesmo sem ter sido usada neste exercício neste celular (veio do servidor).
+  const foraDaLista = daPartida && !doExercicio.some((a) => a.id === daPartida.aparelhoId)
+    && (id === daPartida.aparelhoId || !aparelhos.some((a) => a.arquivado && a.id === daPartida.aparelhoId));
+  const maquinas = [...doExercicio, ...(foraDaLista ? [{ id: daPartida.aparelhoId, apelido: aparelhos.find((a) => a.id === daPartida.aparelhoId)?.apelido ?? daPartida.apelido }] : [])];
+  const nova = maquinaNova(aparelhos, exercicioId ?? '', uid, daPartida?.aparelhoId ?? null);
+  // Digitar o nome de uma arquivada deste exercício a traz de volta (é a mesma máquina); o nome automático nunca passa por aqui.
+  const arquivada = id || !exercicioId ? undefined : aparelhos.find((a) => a.arquivado && !!a.ultimas[exercicioId] && !!f.apelido.trim() && a.apelido.toLowerCase() === f.apelido.trim().toLowerCase());
+  const maquina = id ? { id, apelido: maquinas.find((m) => m.id === id)?.apelido ?? abertura.f.apelido } : { id: arquivada?.id ?? nova.id, apelido: nova.apelido };
+
+  // Só os ajustes: os lados que valem são os que a série já tem, não os da aba em que a folha parou nem os da sugestão.
+  const soAjustes = rodape.mudanca === null && !rodape.bloqueado && mexeuNosAjustes && rodape.rotulo === 'Salvar ajustes';
+  const aGravar = { ...prontos, ...(outra && !f.apelido.trim() && { apelido: nova.apelido }), ...(soAjustes && { esquerdo: daSerie?.esquerdo ?? [], direito: daSerie?.direito ?? [] }) };
+  const { montagem, erros } = exercicioId ? montagemDaFolha(aGravar, soAjustes ? 'anilhas' : aba, maquina) : { montagem: null, erros: {} };
+  const nadaASalvar = !montagem && !rodape.mudanca && !(aoTirar && mexeuNosAjustes);
+
+  // O texto inválido do peso some com o campo: não pode travar a volta.
+  const irPara = (qual: 'carga' | 'ajustes') => { setTrocouDeTela(true); setPinoInvalido(false); setTela(qual); };
+  // O botão que não leva peso nenhum: o que o aluno montou na outra aba não some sem ele saber.
+  const cargaNaOutraAba = rodape.mudanca?.carga == null && (aba === 'pino' ? partes.anilhas && mexeuNosLados : aba === 'anilhas' && partes.pino && mexeuNoPino);
+  const usar = (semACarga = false) => {
+    setTentou(true);
+    if (rodape.bloqueado || pinoInvalido && aba === 'pino') return void setTimeout(() => campoDoPino.current?.focus(), 0);
+    if (erros.ajustes) {
+      setEditando(f.ajustes.findIndex((a) => prontos.ajustes.includes(a) && (!a.nome.trim() || a.posicao == null || (a.limite != null && a.limite < a.posicao))));
+      if (tela !== 'ajustes') irPara('ajustes');
+      return void setTimeout(() => campoDoAjuste.current?.focus(), 50);
+    }
+    if (Object.keys(erros).length || nadaASalvar) return;
+    if (cargaNaOutraAba && !semACarga) return setAvisandoDaCarga(true);
+    aoUsar(montagem, rodape.mudanca, perfisDoFormulario(f));
+  };
+
+  const mudarLados = (lados: Lados) => mudar(lados);
+  // As anilhas de uma máquina valem enquanto o aluno não montou nem digitou a carga; daí em diante a escolha é dele.
+  const ladosIntocados = !mexeuNoPino && mesmosLados(f, ladosCarregados);
+  /** Os lados que vieram de outra máquina saem com ela: voltam os da abertura. */
+  const ladosDaAbertura = (): Lados | null => {
+    if (!ladosIntocados || mesmosLados(ladosCarregados, abertura.f)) return null;
+    const dela = ladosDe(abertura.f);
+    setLadosCarregados(dela);
+    setJuntos(ladosIguais(partida.montagem));
+    setComSuportes(usaSuportes(partida.montagem));
+    setAba(partes.aba);
+    return dela;
+  };
   const escolher = (novo: string) => {
     const a = aparelhos.find((x) => x.id === novo);
-    // A última montagem dele neste exercício; sem ela, só os ajustes de outro exercício (as anilhas não passam).
-    const deOutro = Object.values(a?.ultimas ?? {}).sort((x, y) => (x.data < y.data ? 1 : -1))[0]?.montagem;
-    const daqui = (exercicioId ? a?.ultimas[exercicioId]?.montagem : null) ?? (deOutro ? { ...deOutro, esquerdo: [], direito: [] } : null) ?? (novo === doServidor?.aparelhoId ? doServidor : null);
-    const proximo = { ...formularioDaMontagem(daqui, semAnilhas, a?.perfis), apelido: a?.apelido ?? daqui?.apelido ?? '' };
-    setEditandoPosicoes(false);
+    // A da abertura volta como estava nela, não como a memória a guardou depois.
+    const daqui = novo === daPartida?.aparelhoId ? daPartida : (exercicioId ? a?.ultimas[exercicioId]?.montagem : null) ?? null;
+    const dela = { ...formularioDaMontagem(daqui, semAnilhas, a?.perfis), apelido: a?.apelido ?? daqui?.apelido ?? '' };
+    const digitada = carga.digitada && !(daPartida && temAnilhas(daPartida));
+    const trazLados = partes.anilhas && !!daqui && temAnilhas(daqui) && ladosIntocados && !digitada;
     setId(novo);
-    setPartida(proximo);
-    setF(proximo);
+    setOutra(false);
     setTentou(false);
+    setF({ ...dela, ...(!trazLados && (ladosDaAbertura() ?? ladosDe(f))) });
+    if (!trazLados) return;
+    setLadosCarregados(ladosDe(dela));
+    setJuntos(ladosIguais(daqui));
+    setComSuportes(usaSuportes(daqui));
+    setAba('anilhas');
   };
-  const escolherVersao = (a: AparelhoLocal, escolha: 'APARELHO' | 'SERVIDOR') => {
+  const novaMaquina = (escolhida: boolean) => {
+    setId(null);
+    setOutra(escolhida);
+    setTentou(false);
+    setF({ ...formularioDaMontagem(null), ...(ladosDaAbertura() ?? ladosDe(f)) });
+  };
+  const resolver = (a: AparelhoLocal, escolha: 'APARELHO' | 'SERVIDOR') => {
     void resolverConflito(a.id, escolha);
     const c = a.conflito;
     if (escolha !== 'SERVIDOR' || !c || a.id !== id) return;
-    if (c.arquivado) return escolher(NOVO);
-    // O formulário aberto passa a mostrar a cópia escolhida: "Usar na série" não pode devolver o apelido antigo à fila.
+    if (c.arquivado) return novaMaquina(false);
+    // O formulário aberto passa a mostrar a cópia escolhida: "Usar" não pode devolver o nome antigo à fila.
     const deLa = formularioDaMontagem({ aparelhoId: a.id, apelido: c.apelido, ajustes: c.ajustes, esquerdo: [], direito: [] }, semAnilhas, c.perfis);
     const aplicar = (x: FormularioDaMontagem): FormularioDaMontagem => ({
       ...x, apelido: deLa.apelido, ajustes: deLa.ajustes, perfis: deLa.perfis, perfilId: deLa.perfis.some((p) => p.id === x.perfilId) ? x.perfilId : null,
     });
     setF(aplicar);
-    setPartida(aplicar);
+    setAbertura((x) => ({ ...x, f: aplicar(x.f) }));
   };
-  const usar = () => {
-    setTentou(true);
-    if (comExtra && (cargaInvalida || leitura.erro || leitura.faltaABase)) return;
-    // A base que a série já tinha (ou a sugestão) não vira carga digitada só porque a folha abriu.
-    const mudanca = comExtra && mexeuNaCarga ? (leitura.mudanca ?? { carga: null, cargaExtra: null, placas: null })
-      // Um lado só de anilhas: a carga fica a que estava, sem a composição que valia no pino.
-      : f.comAnilhas && carga.extra ? { carga: carga.valor, cargaExtra: null, placas: null } : null;
-    // Só a carga extra: o aparelho é opcional.
-    const soACarga = !exercicioId || (id === NOVO && semAparelho(f) && (mudanca != null || (comExtra && carga.extra != null)));
-    if (soACarga || montagem) return aoUsar(soACarga ? null : montagem, mudanca, perfis);
-    focarPrimeiroComErro({ apelido: erros.apelido ?? '' }, [['apelido', campoDoApelido]]);
-  };
+  const conflitos = exercicioId ? aparelhos.filter((a) => a.conflito) : [];
 
-  const lado = (chave: 'esquerdo' | 'direito', nome: string) => {
-    const suportes = f[chave];
-    const trocar = (i: number, s: SuporteDeAnilhas) => mudar({ [chave]: suportes.map((x, j) => (j === i ? s : x)) });
-    const subtotal = subtotalDoLado(suportes);
+  /** Um lado (ou os dois, com a chave ligada): a grade ou, com suportes, uma por suporte. */
+  const lado = (qual: 'esquerdo' | 'direito' | 'ambos') => {
+    const suportes = f[qual === 'ambos' ? 'esquerdo' : qual];
+    const gravar = (novos: SuporteDeAnilhas[]) => mudarLados(qual === 'ambos' ? nosDoisLados(novos) : { ...ladosDe(f), [qual]: novos });
+    const trocar = (i: number, s: SuporteDeAnilhas) => gravar(suportes.map((x, j) => (j === i ? s : x)));
+    const de = qual === 'ambos' ? 'de cada lado' : `do lado ${qual}`;
+    const titulo = qual === 'ambos' ? 'Anilhas de cada lado' : `Lado ${qual}`;
+    const grade = (s: SuporteDeAnilhas, i: number, rotulo: string, deQual: string) => (
+      <EscolhaDeAnilhas rotulo={rotulo} de={deQual} anilhas={s.anilhas} aoTocar={(kg, delta) => trocar(i, comAnilha(s, kg, delta))} aoLimpar={() => trocar(i, { ...s, anilhas: [] })} />
+    );
+    if (!comSuportes) return <View key={qual}>{grade(suportes[0]!, 0, titulo, de)}</View>;
     return (
-      <View style={estilos.secao} role="group" aria-label={`Lado ${nome}`}>
-        <Texto variante="bloco" nivel={3}>Lado {nome}</Texto>
-        {suportes.map((s, i) => {
-          const deQual = `do suporte ${i + 1}, lado ${nome}`;
-          return (
-            <View key={i} style={estilos.suporte}>
-              <View style={estilos.linha}>
-                <View style={estilos.campo}>
-                  <Campo rotulo={`Suporte ${i + 1}`} rotuloAcessivel={`Nome ${deQual}`} valor={s.nome} maxLength={NOME_DO_AJUSTE_MAXIMO} aoMudar={(v) => trocar(i, { ...s, nome: v })} />
-                </View>
-                {suportes.length > 1 ? <IconeBotao Icone={X} rotulo={`Remover o suporte ${i + 1}, lado ${nome}`} aoTocar={() => mudar({ [chave]: suportes.filter((_, j) => j !== i) })} /> : null}
+      <View key={qual} role="group" aria-label={titulo} style={estilos.suportes}>
+        <Texto variante="bloco" nivel={3}>{titulo}</Texto>
+        {suportes.map((s, i) => (
+          <View key={i} style={estilos.suporte}>
+            <View style={estilos.linhaDoSuporte}>
+              <View style={estilos.cresce}>
+                <Campo rotulo={`Nome do suporte ${i + 1}`} rotuloAcessivel={`Nome do suporte ${i + 1}, ${de}`} valor={s.nome} maxLength={NOME_DO_AJUSTE_MAXIMO} aoMudar={(v) => trocar(i, { ...s, nome: v })} />
               </View>
-              <EscolhaDeAnilhas anilhas={s.anilhas} de={deQual} aoMudar={(anilhas) => trocar(i, { ...s, anilhas })} />
+              {suportes.length > 1 ? <IconeBotao Icone={X} rotulo={`Remover o suporte ${i + 1}, ${de}`} aoTocar={() => gravar(suportes.filter((_, j) => j !== i))} /> : null}
             </View>
-          );
-        })}
+            {grade(s, i, 'Anilhas', `do suporte ${i + 1}, ${de}`)}
+          </View>
+        ))}
         {suportes.length < SUPORTES_MAXIMO ? (
-          <View style={estilos.chips}>
-            <Botao rotulo="Adicionar suporte" rotuloAcessivel={`Adicionar suporte no lado ${nome}`} tipo="acao" tamanho="pequeno" Icone={Plus} aoTocar={() => mudar({ [chave]: [...suportes, suporteNovo(suportes)] })} />
+          <View style={estilos.naLinha}>
+            <Botao rotulo="Adicionar suporte" rotuloAcessivel={`Adicionar suporte, ${de}`} tipo="acao" tamanho="pequeno" Icone={Plus} aoTocar={() => gravar([...suportes, suporteNovo(suportes)])} />
           </View>
         ) : null}
-        <Texto numerico variante="rotulo" accessibilityLiveRegion="polite">Subtotal do lado {nome}: {subtotal == null ? '—' : textoDaCarga(subtotal, unidade)}</Texto>
       </View>
     );
   };
-  // A soma fica junto do "Usar na série" e não depende do apelido; com um lado só o total é ausente, nunca o dobro.
-  const resumo = f.comAnilhas ? resumoDasAnilhas({ aparelhoId: '', apelido: '', ajustes: [], esquerdo: f.esquerdo, direito: f.direito }, unidade) : null;
-  const somaDoExtra = leitura.mudanca?.cargaExtra ? unidadeColada(textoDaCarga(leitura.mudanca.carga, unidade)) : '—';
-  const status = f.comAnilhas ? (resumo ? `${resumo.texto}${resumo.total == null ? ' • total —' : ''}` : 'Total: —')
-    : comExtra && leitura.adicional.valor != null ? `Soma: ${somaDoExtra}` : null;
-  const opcoes = [...lista.map((a) => ({ valor: a.id, rotulo: a.apelido })), ...(doServidor ? [{ valor: doServidor.aparelhoId, rotulo: doServidor.apelido }] : [])];
+
+  const tirar = aoTirar ? (
+    <View style={estilos.naLinha}>
+      <Botao rotulo="Tirar anilhas e ajustes" rotuloAcessivel={`Tirar anilhas e ajustes da série ${numero}`} tipo="fantasma" tamanho="pequeno" Icone={X} aoTocar={aoTirar} />
+    </View>
+  ) : null;
+  const botaoDeUsar = <Botao cheio rotulo={rodape.rotulo} aoTocar={() => usar()} />;
+  const naTelaDeAjustes = tela === 'ajustes';
 
   return (
-    <Folha visivel lateral detalhe titulo="Montagem" subtitulo={exercicio} aoFechar={fechar}
-      statusDoRodape={status ? <Texto numerico variante="rotulo" accessibilityLiveRegion="polite">{status}</Texto> : null}
-      rodape={<>
-        <Botao rotulo="Cancelar" tipo="secundario" aoTocar={fechar} />
-        <Botao rotulo="Usar na série" rotuloAcessivel={`Usar na série ${numero}`} aoTocar={usar} />
-      </>}>
-      {exercicioId ? <>
-      {aparelhos.filter((a) => a.conflito).map((a) => (
-        <View key={a.id} style={estilos.secao}>
-          <Alerta tom="atencao" titulo={`"${a.apelido}" mudou em outro aparelho`} texto="Escolha qual versão do cadastro fica. As séries registradas não mudam.">
-            {diferencasDoConflito(a).map((d) => (
-              <View key={d.campo}>
-                <Texto variante="rotulo">{d.campo}</Texto>
-                <Texto variante="pequeno">Neste aparelho: {d.aqui}</Texto>
-                <Texto variante="pequeno">No servidor: {d.servidor}</Texto>
-              </View>
-            ))}
-            <View style={estilos.chips}>
-              <Botao rotulo="Ficar com o deste aparelho" rotuloAcessivel={`Ficar com o ${a.apelido} deste aparelho`} tipo="secundario" tamanho="pequeno" aoTocar={() => escolherVersao(a, 'APARELHO')} />
-              <Botao rotulo="Ficar com o do servidor" rotuloAcessivel={`Ficar com o ${a.apelido} do servidor`} tipo="secundario" tamanho="pequeno" aoTocar={() => escolherVersao(a, 'SERVIDOR')} />
+    <Folha visivel lateral detalhe titulo={naTelaDeAjustes ? 'Ajustes da máquina' : 'Carga e ajustes'}
+      subtitulo={naTelaDeAjustes && partes.aba ? 'Ficam salvos para a próxima vez' : `Série ${numero} · ${exercicio}`}
+      iconeDoTitulo={naTelaDeAjustes && partes.aba ? <IconeBotao Icone={ArrowLeft} rotulo="Voltar para a carga" moldura aoTocar={() => irPara('carga')} /> : undefined}
+      aoFechar={naTelaDeAjustes && partes.aba ? () => irPara('carga') : fechar} aoFecharNoX={fechar}
+      rodape={naTelaDeAjustes && partes.aba ? <Botao cheio rotulo="Pronto" aoTocar={() => irPara('carga')} /> : botaoDeUsar}>
+      {trocouDeTela ? <InicioDaTela key={tela} rotulo={naTelaDeAjustes ? 'Ajustes da máquina' : 'Carga e ajustes'} /> : null}
+      {naTelaDeAjustes ? (
+        <>
+          <AjustesDaMaquina f={f} aoMudar={mudar} maquinas={maquinas} maquinaId={id} nomeAutomatico={nova.apelido} editando={editando} aoEditar={setEditando}
+            erro={tentou ? erros.ajustes ?? null : null} campoComErro={campoDoAjuste} conflitos={conflitos} aoEscolher={escolher} aoAdicionar={() => novaMaquina(true)}
+            aoArquivar={id && doExercicio.some((a) => a.id === id) ? () => { aoArquivar(id); novaMaquina(false); } : null} aoResolver={resolver} podeTerSeletor={!!partes.aba} />
+          {partes.aba ? null : tirar}
+          {tentou && nadaASalvar && !partes.aba ? <MensagemDeErro erro="Anote pelo menos um ajuste." /> : null}
+        </>
+      ) : (
+        <View style={estilos.corpo}>
+          <View accessible accessibilityLiveRegion="polite" accessibilityLabel={`Total: ${conta!.total ?? 'não informado'}${conta!.conta ? `. ${conta!.conta}` : ''}`}>
+            <View style={estilos.total}>
+              <Texto variante="destaque" style={estilos.numero}>{conta!.numero}</Texto>
+              {conta!.totalKg == null ? null : <Texto variante="suave" style={estilos.unidade}>{unidade}</Texto>}
             </View>
-          </Alerta>
-        </View>
-      ))}
-      <View style={estilos.secao}>
-        {opcoes.length ? (
-          <ChipsDeUmaOpcao rotulo="Qual aparelho" opcoes={[...opcoes, { valor: NOVO, rotulo: 'Novo aparelho' }]} valor={id} aoMudar={escolher} />
-        ) : null}
-        <Campo ref={campoDoApelido} rotulo="Apelido do aparelho" valor={f.apelido} maxLength={APELIDO_MAXIMO} placeholder="Ex.: Inclinado A" aoMudar={(v) => mudar({ apelido: v })} erro={tentou ? erros.apelido ?? null : null} />
-        {lista.some((a) => a.id === id) ? (
-          <View style={estilos.chips}>
-            <Botao rotulo="Arquivar aparelho" tipo="fantasma" tamanho="pequeno" aoTocar={() => { aoArquivar(id); escolher(NOVO); }} />
+            {/* A linha fica reservada: a conta que aparece no primeiro toque não empurra a grade. */}
+            <Texto variante="suave" style={estilos.conta}>{conta!.conta ?? ' '}</Texto>
           </View>
-        ) : null}
-      </View>
-
-      <View style={estilos.secao}>
-        <Texto variante="bloco" nivel={3}>Ajustes</Texto>
-        {f.ajustes.map((a, i) => {
-          const trocar = (parcial: Partial<typeof a>) => mudar({ ajustes: f.ajustes.map((x, j) => (j === i ? { ...x, ...parcial } : x)) });
-          const qual = a.nome.trim() || `ajuste ${i + 1}`;
-          return (
-            <View key={i} style={estilos.linha}>
-              <View style={estilos.campo}>
-                <Campo rotulo="Ajuste" rotuloAcessivel={`Nome do ajuste ${i + 1}`} valor={a.nome} maxLength={NOME_DO_AJUSTE_MAXIMO} aoMudar={(v) => trocar({ nome: v })} />
-              </View>
-              <View style={estilos.numero}>
-                <CampoNumerico rotulo="Posição" rotuloAcessivel={`Posição de ${qual}`} inteiro valor={a.posicao} aoMudar={(v) => trocar({ posicao: v })} />
-              </View>
-              <View style={estilos.numero}>
-                <CampoNumerico rotulo="De" rotuloAcessivel={`Total de posições de ${qual}`} inteiro valor={a.limite} aoMudar={(v) => trocar({ limite: v })} />
-              </View>
-              <IconeBotao Icone={X} rotulo={`Remover ${qual}`} aoTocar={() => mudar({ ajustes: f.ajustes.filter((_, j) => j !== i) })} />
-            </View>
-          );
-        })}
-        {tentou && erros.ajustes ? <MensagemDeErro erro={erros.ajustes} /> : null}
-        {f.ajustes.length < AJUSTES_MAXIMO ? (
-          <View style={estilos.chips}>
-            {[...AJUSTES_COMUNS.filter((n) => !f.ajustes.some((a) => a.nome === n)), ''].map((n) => (
-              <Botao key={n} rotulo={n || 'Outro ajuste'} rotuloAcessivel={`Adicionar ajuste ${n || 'de outro nome'}`} tipo="acao" tamanho="pequeno" Icone={Plus}
-                aoTocar={() => mudar({ ajustes: [...f.ajustes, { nome: n, posicao: null, limite: null }] })} />
-            ))}
-          </View>
-        ) : null}
-      </View>
-
-      <View style={estilos.secao}>
-        <Texto variante="bloco" nivel={3}>Seletor de resistência</Texto>
-        {f.perfis.length ? null : <Texto variante="pequeno">Só em máquina com posições (came). Use a numeração ou o nome que está nela.</Texto>}
-        {perfis.length ? (
-          <ChipsDeUmaOpcao rotulo="Posição nesta série" opcoes={[...perfis.map((p) => ({ valor: p.id, rotulo: p.rotulo })), { valor: SEM_POSICAO, rotulo: 'Não informar' }]}
-            valor={f.perfilId ?? SEM_POSICAO} aoMudar={(v) => mudar({ perfilId: v === SEM_POSICAO ? null : v })} />
-        ) : null}
-        {editandoPosicoes ? f.perfis.map((p, i) => (
-          <View key={p.id} style={estilos.linha}>
-            <View style={estilos.campo}>
-              <Campo rotulo={`Nome da posição ${i + 1}`} valor={p.rotulo} maxLength={ROTULO_DO_PERFIL_MAXIMO}
-                aoMudar={(v) => mudar({ perfis: f.perfis.map((x) => (x.id === p.id ? { ...x, rotulo: v } : x)) })} />
-            </View>
-            <IconeBotao Icone={X} rotulo={`Remover a posição ${i + 1}`} aoTocar={() => mudar({ perfis: f.perfis.filter((x) => x.id !== p.id) })} />
-          </View>
-        )) : null}
-        <View style={estilos.chips}>
-          {f.perfis.length < PERFIS_MAXIMO ? (
-            <Botao rotulo="Adicionar posição" tipo="acao" tamanho="pequeno" Icone={Plus}
-              aoTocar={() => { setEditandoPosicoes(true); mudar({ perfis: [...f.perfis, perfilNovo(f.perfis, novoUid())] }); }} />
+          {partes.pino && partes.anilhas ? (
+            <Escolha descricao="Onde está o peso" segmentosIguais opcoes={ABAS} valor={aba} aoMudar={(v) => { setTentou(false); setPinoInvalido(false); setAba(v); }} />
           ) : null}
-          {f.perfis.length && !editandoPosicoes ? <Botao rotulo="Editar posições" tipo="fantasma" tamanho="pequeno" aoTocar={() => setEditandoPosicoes(true)} /> : null}
-        </View>
-      </View>
-
-      </> : null}
-
-      {semAnilhas ? null : (
-        <View style={estilos.secao}>
-          <Escolha rotulo="Como é a carga" distribuida opcoes={[{ valor: 'pino' as const, rotulo: 'Pino + extra' }, { valor: 'anilhas' as const, rotulo: 'Anilhas por lado' }]}
-            valor={f.comAnilhas ? 'anilhas' : 'pino'} aoMudar={(v) => { setCargaInvalida(false); mudar({ comAnilhas: v === 'anilhas' }); }} />
-          {f.comAnilhas ? <Texto variante="pequeno">A carga da série é a soma dos dois lados, em kg. O peso da máquina ou da barra fica fora.</Texto>
-            : comExtra ? null : <Texto variante="pequeno">A carga você digita na série, como sempre.</Texto>}
+          {aba === 'pino' ? (
+            <CamposDoPino de={`da série ${numero}`} carga={pino} pesoDaPlacaKg={pesoDaPlacaKg} passoKg={passoKg} comAnilhas={partes.anilhasNaPilha} campo={campoDoPino}
+              aoMudar={(c) => { setTentou(false); setPino(c); }} aoValidade={(ok) => setPinoInvalido(!ok)} />
+          ) : (
+            <>
+              <DesenhoDasAnilhas {...ladosDe(f)} />
+              <InterruptorComMotivo rotulo="Os dois lados iguais" valor={juntos}
+                aoMudar={(v) => { setJuntos(v); if (v) mudarLados(aoLigarLadosIguais(f.esquerdo, f.direito)); }} />
+              {juntos ? lado('ambos') : [lado('esquerdo'), lado('direito')]}
+              {comSuportes ? null : (
+                <View style={estilos.naLinha}>
+                  <Botao rotulo="Mais de um suporte por lado" tipo="fantasma" tamanho="pequeno" aoTocar={() => setComSuportes(true)} />
+                </View>
+              )}
+              {erros.anilhas ? <MensagemDeErro erro={erros.anilhas} /> : null}
+            </>
+          )}
+          {partes.ajustes ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={`Ajustes da máquina: ${resumoDosAjustes(f.ajustes, perfisDoFormulario(f).find((p) => p.id === f.perfilId))}${conflitos.length ? '. Uma máquina tem duas versões' : ''}`}
+              onPress={() => irPara('ajustes')} style={(estado) => [estilos.linhaDosAjustes, { backgroundColor: sobre(estado) ? cores.sobre : cores.superficie2, borderColor: cores.divisor }]}>
+              <SlidersHorizontal size={20} color={cores.texto} strokeWidth={2} />
+              <View style={estilos.cresce}>
+                <Texto style={estilos.titulo}>Ajustes da máquina</Texto>
+                <Texto variante="pequeno">{resumoDosAjustes(f.ajustes, perfisDoFormulario(f).find((p) => p.id === f.perfilId))}</Texto>
+                {conflitos.length ? <Texto variante="pequeno" cor={cores.atencao}>Uma máquina tem duas versões: escolha qual fica.</Texto> : null}
+              </View>
+              <ChevronRight size={20} color={cores.textoSuave} />
+            </Pressable>
+          ) : null}
+          {tirar}
+          {tentou && nadaASalvar && !rodape.bloqueado ? <MensagemDeErro erro="Informe o peso ou anote um ajuste." /> : null}
         </View>
       )}
-      {comExtra ? (
-        <View style={estilos.secao}>
-          {semAnilhas ? <Texto variante="bloco" nivel={3}>Carga extra</Texto> : null}
-          <CamposDaCargaExtra de={`da série ${numero}`} carga={digitada} pesoDaPlacaKg={pesoDaPlacaKg} anterior={carga.extraAnterior} aoMudar={setDigitada} aoValidade={(ok) => setCargaInvalida(!ok)} />
-        </View>
-      ) : null}
-      {f.comAnilhas ? (
-        <>
-          {lado('esquerdo', 'esquerdo')}
-          <View style={estilos.chips}>
-            <Botao rotulo="Copiar o esquerdo para o direito" tipo="secundario" tamanho="pequeno" Icone={Copy} aoTocar={() => mudar({ direito: copiarLado(f.esquerdo) })} />
-          </View>
-          {lado('direito', 'direito')}
-          {tentou && erros.anilhas ? <MensagemDeErro erro={erros.anilhas} /> : null}
-        </>
-      ) : null}
       {aviso}
+      <AvisoSairSemSalvar visivel={avisandoDaCarga} aoContinuar={() => setAvisandoDaCarga(false)} aoSair={() => { setAvisandoDaCarga(false); usar(true); }}
+        textos={{
+          titulo: 'Salvar sem esse peso?', sair: 'Salvar sem esse peso',
+          mensagem: aba === 'pino' ? 'O que você mudou em "Anilhas dos lados" não entra na série. Para usar, volte para essa aba.' : 'O que você mudou em "Pino da máquina" não entra na série. Para usar, volte para essa aba.',
+        }} />
     </Folha>
   );
 }
 
 const estilos = StyleSheet.create({
-  secao: { gap: espaco(1.5), marginBottom: espaco(2) },
+  corpo: { gap: espaco(2) },
+  total: { flexDirection: 'row', alignItems: 'baseline', gap: espaco(0.75) },
+  numero: { fontFamily: fontes.negrito, fontSize: 40, lineHeight: 46 },
+  unidade: { fontSize: 18, lineHeight: 24 },
+  conta: { minHeight: 20 },
+  suportes: { gap: espaco(1.5) },
   suporte: { gap: espaco(1) },
-  linha: { flexDirection: 'row', alignItems: 'flex-end', gap: espaco(1) },
-  campo: { flex: 1, minWidth: 0 },
-  numero: { width: 72 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
+  linhaDoSuporte: { flexDirection: 'row', alignItems: 'flex-end', gap: espaco(1) },
+  naLinha: { flexDirection: 'row' },
+  cresce: { flex: 1, minWidth: 0 },
+  linhaDosAjustes: { minHeight: espaco(7), flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), borderWidth: 1, borderRadius: RAIO, paddingHorizontal: espaco(1.5), paddingVertical: espaco(1) },
+  titulo: { fontFamily: fontes.semi },
 });

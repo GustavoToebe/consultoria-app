@@ -141,7 +141,7 @@ class AgenteModulosIntegrationTest extends AbstractIntegrationTest {
         Aluno ana = aluno("Ana Fictícia Gama");
 
         Uso r = feliz(admin, "ver_gamificacao_aluno", "alunoId", ana.id().toString());
-        assertThat(r.dados().path("patente").asString()).startsWith("Ferro");
+        assertThat(r.dados().path("elo").asString()).startsWith("Ferro");
         assertThat(r.dados().path("xp").asInt()).isZero();
 
         semPermissao("ver_gamificacao_aluno", "alunoId", ana.id().toString());
@@ -150,11 +150,11 @@ class AgenteModulosIntegrationTest extends AbstractIntegrationTest {
         api.post("/agente/conversas", travado, Map.of("alunoId", ana.id()), 404);
         Uso alheio = usar(travado, "ver_gamificacao_aluno", "alunoId", ana.id().toString());
         assertThat(alheio.erro()).isTrue();
-        assertThat(alheio.texto()).contains("Só consulto o aluno desta conversa").doesNotContain("patente");
+        assertThat(alheio.texto()).contains("Só consulto o aluno desta conversa").doesNotContain("\"elo\"");
         assertThat(usar(api.novoTreinador(), "ver_gamificacao_aluno", "alunoId", ana.id().toString()).erro()).isTrue();
 
         api.put("/consultoria/gamificacao", admin, Map.of("gamificacaoAtiva", false, "rankingAtivo", false), 200);
-        assertThat(feliz(admin, "ver_gamificacao_aluno", "alunoId", ana.id().toString()).dados().has("patente")).isFalse();
+        assertThat(feliz(admin, "ver_gamificacao_aluno", "alunoId", ana.id().toString()).dados().has("elo")).isFalse();
     }
 
     @Test

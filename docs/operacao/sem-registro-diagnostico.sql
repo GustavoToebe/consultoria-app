@@ -40,3 +40,37 @@ SELECT dense_rank() OVER (ORDER BY consultoria_id) AS consultoria,
        count(*) FILTER (WHERE outra_atividade AND ultimo_login_em IS NOT NULL AND ultima_serie IS NULL) AS sem_serie_mas_com_outra_atividade
   FROM marcados GROUP BY consultoria_id ORDER BY 1;
 COMMIT;
+
+-- Segunda consulta (28/12): quem abriu o app. LIMITE DA PRIMEIRA: "com_outra_atividade" é só o mínimo dos suspeitos,
+-- porque quem abre o treino, digita e sai não grava nada; e o último login não diz uso recente (o app fica conectado).
+-- "Abriu" aqui é a sessão renovada nos últimos 7 dias (`plataforma.refresh_token.criado_em`, uma linha por renovação; as
+-- antigas não são apagadas). Só conta quem abriu com internet, e não prova que o aluno digitou e perdeu.
+-- As três colunas somam `sem_registro`.
+BEGIN TRANSACTION READ ONLY;
+WITH hoje AS (SELECT (now() AT TIME ZONE 'America/Sao_Paulo')::date AS dia),
+base AS (
+    SELECT a.id, a.consultoria_id, a.usuario_id,
+           (SELECT max(e.data) FROM execucao_serie e WHERE e.aluno_id = a.id) AS ultima_serie,
+           (SELECT (min(v.publicado_em) AT TIME ZONE 'America/Sao_Paulo')::date
+              FROM plano_treino p JOIN plano_treino_versao v ON v.plano_id = p.id WHERE p.aluno_id = a.id) AS plano_desde,
+           (SELECT max(c.data) FROM registro_cardio c WHERE c.aluno_id = a.id AND c.serie_uid IS NULL AND NOT c.removido) AS cardio
+      FROM aluno a
+     WHERE a.ativo AND a.usuario_id IS NOT NULL
+),
+parados AS (
+    SELECT b.* FROM base b, hoje h
+     WHERE COALESCE(b.ultima_serie, b.plano_desde) IS NOT NULL
+       AND GREATEST(COALESCE(b.ultima_serie, b.plano_desde), b.cardio) < h.dia - 7
+),
+marcados AS (
+    SELECT p.*, EXISTS (SELECT 1 FROM plataforma.refresh_token t
+                         WHERE t.sujeito = p.usuario_id::text AND t.criado_em >= now() - interval '7 days') AS abriu
+      FROM parados p
+)
+SELECT dense_rank() OVER (ORDER BY consultoria_id) AS consultoria,
+       count(*) AS sem_registro,
+       count(*) FILTER (WHERE abriu AND ultima_serie IS NULL) AS abriu_e_nunca_registrou,
+       count(*) FILTER (WHERE abriu AND ultima_serie IS NOT NULL) AS abriu_registrou_e_parou,
+       count(*) FILTER (WHERE NOT abriu) AS nao_abriu
+  FROM marcados GROUP BY consultoria_id ORDER BY 1;
+COMMIT;

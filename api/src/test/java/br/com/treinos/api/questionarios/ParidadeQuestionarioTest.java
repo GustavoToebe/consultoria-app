@@ -106,6 +106,7 @@ class ParidadeQuestionarioTest {
         daqui.put("imagemBytes", LimitesQuestionario.IMAGEM_BYTES);
         daqui.put("imagemLado", LimitesQuestionario.IMAGEM_LADO);
         daqui.put("objetivoTamanho", LimitesQuestionario.OBJETIVO_TAMANHO);
+        daqui.put("profissaoTamanho", LimitesQuestionario.PROFISSAO_TAMANHO);
         daqui.put("cpfTamanho", LimitesQuestionario.CPF_TAMANHO);
         daqui.put("enderecoCepTamanho", LimitesQuestionario.ENDERECO_CEP_TAMANHO);
         daqui.put("enderecoLogradouroTamanho", LimitesQuestionario.ENDERECO_LOGRADOURO_TAMANHO);

@@ -1,6 +1,5 @@
-import type { ConteudoDieta, ItemDieta, PrescricaoDaAtualizacao, Refeicao, Serie, Sessao, TipoPlano } from '../api/tipos';
-import { totaisSemTrabalho, partesDaSessao } from './abasDasSessoes';
-import { dataEmBrasilia, juntarComE } from './agendaPresencial';
+import type { ConteudoDieta, PrescricaoDaAtualizacao, Serie, Sessao, TipoPlano } from '../api/tipos';
+import { dataEmBrasilia } from './agendaPresencial';
 import {
   agrupar, descreverGrupo, faixa, modoDoGrupo, textoCardio, textoCarga, textoDosPercentuaisDoGrupo, textoEsforcoDoGrupo, textoTecnica,
 } from './agrupamento';
@@ -8,28 +7,26 @@ import { textoDeBlocos } from './blocos';
 import type { CorDoTipoDeSerie } from './coresDeSerie';
 import { corDoTipoDeSerie } from './corDaSerie';
 import { dataRelativa, dataSemAnoCorrente } from './datasRelativas';
-import { ehRotuloPadrao, letraDaPosicao, normalizarDieta, somar, type TotaisComFibra } from './dieta';
+import { normalizarDieta } from './dieta';
 import { doseNaTela } from './doseDoSuplemento';
-import { DIAS_CURTOS, DIAS_SEMANA, normalizarTreino } from './editorTreino';
+import { normalizarTreino } from './editorTreino';
 import { ergogenicosPreenchidos } from './ergogenicos';
 import { hojeIso } from './formatos';
 import { nomeCurtoDoTipo, nomesCurtosDosTipos } from './inspetorDoTreino';
-import { quantidadeParaTela } from './listaDeCompras';
 import { nomeDoTipo, tipoPorCodigo } from './metodologia';
 import { CONFIGURACAO_PADRAO } from './metodologiaPadrao';
 import { mobilidadeSemItens, normalizarMobilidade } from './mobilidade';
 import type { Preferencias } from './preferencias';
 import { todasAsSessoes } from './semanasDoTreino';
-import { textoDoSubstituto } from './substitutos';
-import { secoesDaDieta, textoDosDiasCurtos } from './variacoesDaDieta';
+import { secoesDaDieta } from './variacoesDaDieta';
 
 /**
  * "Prescrição no envio" na revisão da atualização (bloco D de `docs/planos/atualizacao-pasta-e-questionarios.md`; painel
- * reorganizado em `docs/planos/prescricao-no-envio-10-12.md`; cartões em colunas em
+ * reorganizado em `docs/planos/prescricao-no-envio-10-12.md`; nas peças de leitura do editor desde 29/12,
  * `docs/planos/prescricao-no-envio-22-12.md`): o treino, a dieta e a mobilidade da pasta desta atualização, só leitura,
  * para o treinador comparar com as respostas sem sair da tela. Pura: decide as abas pela permissão, a contagem de cada
- * aba, o treino por dia com as séries em selos, as refeições e os suplementos agrupados pelo momento. O conteúdo sai dos
- * mesmos formatadores do editor, do PDF e do aluno (`descreverGrupo`, `quantidadeParaTela`); aqui só muda a arrumação.
+ * aba, quando a lista e o item aberto cabem lado a lado e os suplementos agrupados pelo momento. O treino, a dieta e a
+ * mobilidade são lidos direto pelas peças. Os selos das séries (`selosDasSeries`) são do "Ver treino" dos concluídos.
  */
 
 export type AbaDoPrescrito = 'treino' | 'dieta' | 'suplementos' | 'medicacao' | 'mobilidade';
@@ -80,35 +77,37 @@ export function versaoMudouDepoisDoEnvio(enviadaEm: string | null, p: Pick<Presc
   return p.versao?.planoId === p.atual.planoId && p.versao.numero === p.atual.numero ? null : p.atual;
 }
 
+/** Menor área em que a lista (240) e o item aberto (256) cabem lado a lado, com o vão de 16. */
+const LARGURA_DAS_DUAS_COLUNAS = 512;
+
 /**
- * Quantas colunas de cartões cabem na largura medida da área (não da janela: o menu e o feedback ao lado mudam a sobra):
- * 1 no celular, 2 em 1280 e 1366, 3 de 1920 a 2560, 4 em 3440. Nunca mais colunas que cartões.
+ * Lista à esquerda e o item aberto à direita (29/12) pela largura medida da área, não da janela: o menu e o feedback ao lado
+ * mudam a sobra. No celular e no painel "Ver ao lado" (`umaColuna`) é sempre uma coluna; sem medida ainda, também.
  */
-export function colunasDoPrescrito(largura: number, cartoes: number): number {
-  const cabem = largura < 500 ? 1 : largura < 900 ? 2 : largura < 2200 ? 3 : 4;
-  return Math.max(1, Math.min(cabem, cartoes));
-}
+export const listaEDetalhe = (largura: number | null, umaColuna: boolean): boolean =>
+  !umaColuna && largura !== null && largura >= LARGURA_DAS_DUAS_COLUNAS;
 
 /**
  * Contagem no selo ao lado do nome da aba ("Treino 7"; 11/12, antes "Treino · 7 dias", que não cabia); `vazia` = a aba não
  * tem nada a mostrar (fica apagada, mas abre).
  */
-export interface ContagemDaAba { numero: number | null; vazia: boolean }
+export interface ContagemDaAba { numero: number; vazia: boolean }
 
 /**
  * Contagem da aba pelo conteúdo da versão do tipo dela: `undefined` = ainda buscando (sem contagem), `null` = nada
- * publicado (apagada, sem número). Treino: só as sessões de treino, sem as folgas (22/12). Dieta: as refeições ou, com
+ * publicado (apagada, com 0; 29/12). Treino: só as sessões de treino, sem as folgas (22/12). Dieta: as refeições ou, com
  * variações por dia, as variações. Suplementos e Medicação: quantos itens preenchidos. Mobilidade: as seções.
  */
 export function contagemDaAba(aba: AbaDoPrescrito, conteudo: unknown): ContagemDaAba | null {
   if (conteudo === undefined) return null;
-  if (conteudo === null) return { numero: null, vazia: true };
+  if (conteudo === null) return { numero: 0, vazia: true };
   if (aba === 'treino') {
     const sessoes = todasAsSessoes(normalizarTreino(conteudo));
     return { numero: sessoes.filter((s) => !ehFolga(s)).length, vazia: sessoes.length === 0 };
   }
   if (aba === 'mobilidade') {
-    const n = mobilidadeDoPrescrito(conteudo).length;
+    const m = normalizarMobilidade(conteudo);
+    const n = mobilidadeSemItens(m) ? 0 : m.secoes.length;
     return { numero: n, vazia: n === 0 };
   }
   const dieta = dietaLida(conteudo);
@@ -132,42 +131,6 @@ export interface SeloDaSerie { chave: string; texto: string; dica: string; cor: 
 
 /** O que muda a cor dos selos: o modo daltônico troca a cor do tipo pela paleta distinguível (`useTema().preferencias`). */
 type PreferenciasDaCor = Pick<Preferencias, 'modoDaltonico'>;
-export interface ExercicioDoPrescrito {
-  chave: string;
-  nome: string;
-  selos: SeloDaSerie[];
-  /** Só na mobilidade: a prescrição e a observação que o treinador escreveu, no lugar dos selos. */
-  textos?: string[];
-}
-export interface DiaDoPrescrito {
-  chave: string;
-  /** "Segunda · Inferiores"; sem dia fixo, o nome ("Treino A"). */
-  titulo: string;
-  /** Texto do atalho: "Seg" (o dia fixo ou, sem ele, o dia no começo do nome); sem dia nenhum, o nome. */
-  atalho: string;
-  /** O chip do atalho (`docs/planos/chips-prescricao-no-envio.md`): tipo (ícone), dia curto e nome, como a aba do editor. */
-  tipo: Sessao['tipo'];
-  dia: string | null;
-  nome: string;
-  /** "6 exercícios · 18 séries". */
-  totais: string;
-  exercicios: ExercicioDoPrescrito[];
-}
-/** O treino da versão: os cartões das sessões e, à parte, as folgas numa linha por tipo ("Off ativo: sexta e domingo"). */
-export interface TreinoDoPrescrito { dias: DiaDoPrescrito[]; folgas: string[] }
-
-const semAcento = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
-const DIAS_SEM_ACENTO = DIAS_SEMANA.map(semAcento);
-
-/**
- * O dia curto pelo começo do nome da sessão sem dia fixo ("Quinta - Inferiores", "Segunda-feira") → "Qui", "Seg"; `null`
- * se o nome não começa por um dia (o "Quintal" não conta: o dia termina no fim da palavra).
- */
-export function diaNoComecoDoNome(nome: string): string | null {
-  const t = semAcento(nome.trim());
-  const i = DIAS_SEM_ACENTO.findIndex((d) => t.startsWith(d) && !/[a-z0-9]/.test(t.charAt(d.length)));
-  return i < 0 ? null : DIAS_CURTOS[i];
-}
 
 /** "10 a 15" → "10–15" e "85% a 90%" → "85–90%"; só nos números que o app escreve (a observação do treinador fica como está). */
 const comTravessao = (texto: string) => texto.replace(/(\d+(?:,\d+)?)(%?) a (\d+(?:,\d+)?)\2/g, '$1–$3$2');
@@ -226,68 +189,8 @@ export function selosDasSeries(series: Serie[], config: Parameters<typeof descre
 }
 
 /** Folga = `DESCANSO`, ou `DESCANSO_ATIVO` sem exercício ou só com cardio; descanso ativo com musculação é uma sessão. */
-const ehFolga = (s: Sessao) => s.tipo === 'DESCANSO'
+export const ehFolga = (s: Sessao) => s.tipo === 'DESCANSO'
   || (s.tipo === 'DESCANSO_ATIVO' && s.exercicios.every((e) => e.modalidade === 'CARDIO' || (e.series.length > 0 && e.series.every((x) => x.cardio))));
-
-/**
- * Treino por dia, na ordem do plano, e as folgas juntas (`ehFolga`): uma linha por nome e cardio iguais, com os dias por
- * extenso ("Off ativo: sexta e domingo · Cardio 1× 50 min"). Sem metodologia na versão vale a padrão (como no editor).
- * `curto` = celular (o tipo da série abreviado nos selos; ver `nomesDosTiposNoSelo`).
- */
-export function treinoDoPrescrito(conteudo: unknown, curto: boolean, preferencias?: PreferenciasDaCor): TreinoDoPrescrito {
-  const treino = normalizarTreino(conteudo);
-  const cfg = treino.metodologia?.configuracao ?? CONFIGURACAO_PADRAO;
-  const dias: DiaDoPrescrito[] = [];
-  const folgas = new Map<string, { nome: string; dias: Set<string>; cardio: string }>();
-  todasAsSessoes(treino).forEach((s, i) => {
-    const exercicios = s.exercicios.map((e, j) => ({
-      chave: e.uid || `${i}-${j}`, nome: e.nome.trim() || 'Exercício', selos: selosDasSeries(e.series, cfg, curto, preferencias),
-    }));
-    if (ehFolga(s)) {
-      // Sem dia fixo, o dia no começo do nome ("Sexta - Off") também conta.
-      const curtoDoNome = diaNoComecoDoNome(s.nome);
-      const dia = s.diaSemana ?? (curtoDoNome ? DIAS_CURTOS.indexOf(curtoDoNome) + 1 : null);
-      const { nome } = partesDaSessao({ ...s, diaSemana: dia }, i);
-      const cardio = exercicios.map((e) => [e.nome, ...e.selos.map((x) => x.texto)].join(' ')).join(' · ');
-      const chave = semAcento(`${nome}|${cardio}`);
-      const folga = folgas.get(chave) ?? { nome, dias: new Set(), cardio };
-      if (dia) folga.dias.add(DIAS_SEMANA[dia - 1].toLocaleLowerCase('pt-BR'));
-      folgas.set(chave, folga);
-      return;
-    }
-    const partes = partesDaSessao(s, i);
-    dias.push({
-      chave: s.uid || `sessao-${i}`,
-      titulo: s.diaSemana ? `${DIAS_SEMANA[s.diaSemana - 1]} · ${partes.nome}` : partes.nome,
-      atalho: partes.dia ?? diaNoComecoDoNome(s.nome) ?? partes.nome,
-      tipo: s.tipo,
-      dia: partes.dia,
-      nome: partes.nome,
-      totais: totaisSemTrabalho({ exercicios: s.exercicios.length, series: s.exercicios.reduce((t, e) => t + e.series.length, 0) }),
-      exercicios,
-    });
-  });
-  return {
-    dias,
-    folgas: [...folgas.values()].map((f) => [f.dias.size ? `${f.nome}: ${juntarComE([...f.dias])}` : f.nome, f.cardio].filter(Boolean).join(' · ')),
-  };
-}
-
-/** Mobilidade: cada seção num cartão igual ao da sessão de treino, com a prescrição escrita no lugar dos selos. */
-export function mobilidadeDoPrescrito(conteudo: unknown): DiaDoPrescrito[] {
-  const m = normalizarMobilidade(conteudo);
-  if (mobilidadeSemItens(m)) return [];
-  return m.secoes.map((s, i) => {
-    const nome = s.titulo.trim() || `Seção ${i + 1}`;
-    return {
-      chave: s.uid, titulo: nome, atalho: nome, tipo: 'DESCANSO_ATIVO', dia: null, nome,
-      totais: s.itens.length === 1 ? '1 item' : `${s.itens.length} itens`,
-      exercicios: s.itens.map((it) => ({
-        chave: it.uid, nome: it.nome.trim() || 'Item', selos: [], textos: [it.prescricao, it.observacao].map((t) => t.trim()).filter(Boolean),
-      })),
-    };
-  });
-}
 
 // ---------------------------------------------------------------- dieta
 
@@ -298,57 +201,6 @@ export interface LinhaDoPrescrito {
   detalhe: string | null;
   /** Prescrição e observação que o treinador escreveu (suplementos e medicação), embaixo. */
   observacao?: string | null;
-  /** Substitutos do alimento ("Batata · 120 g"), abertos no popover. */
-  substitutos?: string[];
-}
-
-/** Uma opção da refeição: "A", "B" ou o rótulo do treinador; `totais` = `somar` dos itens dela, `null` sem itens. */
-export interface OpcaoDoPrescrito { chave: string; rotulo: string; itens: LinhaDoPrescrito[]; totais: TotaisComFibra | null }
-
-export interface RefeicaoDoPrescrito {
-  chave: string;
-  nome: string;
-  /** Atalho no topo da aba: "R1". */
-  atalho: string;
-  horario: string | null;
-  /** As opções na ordem do plano (o aluno escolhe uma; o total do dia soma só a primeira). */
-  opcoes: OpcaoDoPrescrito[];
-}
-export interface SecaoDoPrescrito {
-  chave: string;
-  /** Variação por dia da semana ("Dia de treino · Seg, Qua e Sex"); `null` sem variação. */
-  rotulo: string | null;
-  refeicoes: RefeicaoDoPrescrito[];
-  /** Para o total do dia (`totalDoDia`), calculado na tela com a peça dos valores. */
-  paraOTotal: Refeicao[];
-}
-
-const linhaDoAlimento = (it: ItemDieta, chave: string): LinhaDoPrescrito => ({
-  chave: it.uid || chave,
-  nome: it.nome.trim() || 'Item',
-  detalhe: it.quantidade == null ? null : quantidadeParaTela(it.quantidade, it.unidade),
-  substitutos: (it.substitutos ?? []).map((s) => textoDoSubstituto(s)),
-});
-
-/** Dieta: uma seção por variação (ou uma só), refeições com todas as opções; a quantidade ausente fica `null`. */
-export function dietaDoPrescrito(c: ConteudoDieta): SecaoDoPrescrito[] {
-  return secoesDaDieta(c).map((s, i) => ({
-    chave: s.uid ?? `secao-${i}`,
-    rotulo: s.rotulo === null ? null : `${s.rotulo.trim() || `Variação ${i + 1}`} · ${textoDosDiasCurtos(s.dias)}`,
-    paraOTotal: s.refeicoes,
-    refeicoes: s.refeicoes.map((r, j) => ({
-      chave: r.uid || `${i}-${j}`,
-      nome: r.nome.trim() || `Refeição ${j + 1}`,
-      atalho: `R${j + 1}`,
-      horario: r.horario?.trim() || null,
-      opcoes: r.opcoes.map((o, k) => ({
-        chave: o.uid || `${i}-${j}-${k}`,
-        rotulo: ehRotuloPadrao(o.rotulo) ? o.rotulo.trim() || letraDaPosicao(k) : o.rotulo.trim(),
-        itens: o.itens.map((it, n) => linhaDoAlimento(it, `${i}-${j}-${k}-${n}`)),
-        totais: o.itens.length ? somar(o.itens) : null,
-      })),
-    })),
-  }));
 }
 
 /** Itens com o mesmo momento ("Primeira refeição"), na ordem em que o momento aparece primeiro; sem momento, por último. */

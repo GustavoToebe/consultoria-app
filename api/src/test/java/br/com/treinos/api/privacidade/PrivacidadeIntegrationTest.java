@@ -545,7 +545,8 @@ class PrivacidadeIntegrationTest extends AbstractIntegrationTest {
         assertThat(dados.get("secoesOmitidas").valueStream().map(JsonNode::asString))
                 .containsExactlyInAnyOrder("treinos", "dietas", "mobilidades", "registros", "mobilidadeRegistros", "sessoesConcluidas", "notasDeExercicio", "avisosDeNotaNoTreino",
                         "atualizacoes", "anamneses", "inscricao", "financeiro", "compromissos", "avisosDeCompromisso", "agua", "contratos",
-                        "comunidade", "regrasDeAtencao", "placasDosExercicios", "aparelhos", "ultimoSinalDeTreino", "satisfacao", "marcacoesDaDieta", "preferenciaDeAgua", "fotosHistoricas", "exames", "mensagensDasAutomacoes", "gamificacao", "reservas", "cardios");
+                        "comunidade", "regrasDeAtencao", "placasDosExercicios", "aparelhos", "ultimoSinalDeTreino", "satisfacao", "marcacoesDaDieta", "preferenciaDeAgua", "fotosHistoricas", "exames", "mensagensDasAutomacoes", "gamificacao", "reservas", "cardios",
+                        "avisosPeloWhatsApp.cobranca");
         assertThat(dados.has("treinos")).isFalse();
         assertThat(dados.has("anamneses")).isFalse();
         assertThat(dados.has("dietas")).isFalse();
@@ -632,6 +633,10 @@ class PrivacidadeIntegrationTest extends AbstractIntegrationTest {
     @Test
     void anonimizarApagaOPessoalMantemAsContagensEFechaAsPortas() throws Exception {
         String id = alunoId.toString();
+        String recorde = UUID.randomUUID().toString();
+        jdbc.update("update aluno set perfil_recordes = ? where id = ?::uuid", recorde, id);
+        assertThat(api.get("/alunos/" + alunoId + "/exportacao", admin, 200).get("comunidade").get("perfil").get("recordesEmDestaque")
+                .get(0).asString()).isEqualTo(recorde);
         int series = jdbc.queryForObject("select count(*) from execucao_serie where aluno_id = ?::uuid", Integer.class, id);
         int pastas = jdbc.queryForObject("select count(*) from pasta_plano where aluno_id = ?::uuid", Integer.class, id);
         int treinos = jdbc.queryForObject("select count(*) from plano_treino where aluno_id = ?::uuid", Integer.class, id);
@@ -651,6 +656,7 @@ class PrivacidadeIntegrationTest extends AbstractIntegrationTest {
         assertThat(anonimo.has("observacoes")).isFalse();
 
         // Apagado.
+        assertThat(jdbc.queryForObject("select perfil_recordes is null from aluno where id = ?::uuid", Boolean.class, id)).isTrue();
         for (String tabela : List.of("registro_peso", "lesao_aluno", "plano_dieta")) {
             assertThat(jdbc.queryForObject("select count(*) from " + tabela + " where aluno_id = ?::uuid", Integer.class, id))
                     .as(tabela).isZero();

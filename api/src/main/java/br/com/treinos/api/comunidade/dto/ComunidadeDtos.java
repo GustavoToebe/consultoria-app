@@ -292,12 +292,15 @@ public final class ComunidadeDtos {
             RedesDoColega redes,
             List<br.com.treinos.api.gamificacao.GamificacaoDtos.TemporadaDoColega> temporadas,
             br.com.treinos.api.gamificacao.GamificacaoDtos.MolduraDoColega molduraDaTemporada,
-            List<MedalhaResponse> medalhas) {
+            List<MedalhaResponse> medalhas,
+            Integer semanasSeguidas,
+            br.com.treinos.api.gamificacao.GamificacaoDtos.RankingNoPerfil ranking,
+            List<RecordeDoColega> maisFortes) {
 
         /** A resposta de quem não pode ver mais que o nome e o apelido. */
         public static PerfilResponse soONome(UUID autorId, String nome, String apelido) {
             return new PerfilResponse(autorId, nome, apelido, false, true, null, null, null, null, null, null, null, null, null, null,
-                    null, null, null);
+                    null, null, null, null, null, null);
         }
     }
 
@@ -331,6 +334,15 @@ public final class ComunidadeDtos {
 
     /** Maior carga levantada num exercício (kg, como o {@code RecordesService} calcula): sem data, série nem treino. */
     public record RecordeDoColega(String exercicio, java.math.BigDecimal carga) {}
+
+    /** Um recorde do próprio aluno que pode ir para o destaque. */
+    public record RecordeDisponivel(UUID exercicioId, String nome, java.math.BigDecimal carga) {}
+
+    /** {@code escolhidos}: os destacados que ainda têm recorde; vazio = automático. {@code opcoes}: da maior carga para a menor. */
+    public record PerfilRecordesResponse(List<UUID> escolhidos, List<RecordeDisponivel> opcoes) {}
+
+    /** Até 3, sem repetir, cada um com recorde; vazio ou ausente volta ao automático. */
+    public record PerfilRecordesRequest(List<UUID> exercicios) {}
 
     /**
      * Item da lista de colegas visíveis (decisão 12). {@code autorId} é o id de usuário que o mural expõe; {@code nome} já montado
@@ -377,7 +389,7 @@ public final class ComunidadeDtos {
      * {@code mostrarRedesNaComunidade} é a opção de Meus dados (V129; as redes em si saem no cadastro).
      */
     public record PerfilExportado(Boolean perfilReservado, List<String> destaques, String cor, String moldura, String exibicaoDoNome,
-                                  boolean mostrarRedesNaComunidade) {}
+                                  boolean mostrarRedesNaComunidade, List<UUID> recordesEmDestaque) {}
 
     /** Tudo o que o aluno escreveu ou marcou na comunidade (exportação LGPD). Inclui o que a moderação ocultou. */
     public record ComunidadeExportada(

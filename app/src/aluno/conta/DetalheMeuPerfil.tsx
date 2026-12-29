@@ -2,18 +2,19 @@ import { Check } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { definirMeuApelido, salvarMeuPerfilDaComunidade } from '../../api/comunidade';
+import { definirMeuApelido, recordesDoMeuPerfil, salvarMeuPerfilDaComunidade, salvarRecordesDoMeuPerfil } from '../../api/comunidade';
 import type { PreferenciasDoPerfil } from '../../api/comunidadeTipos';
-import { obterResumoDaGamificacao, usarMolduraDaTemporada } from '../../api/gamificacao';
+import { obterResumoDaGamificacao, participarDoRanking, usarMolduraDaTemporada } from '../../api/gamificacao';
 import { baixarFotoDePerfil } from '../../api/rotas';
 import type { MeusDadosResponse } from '../../api/tipos';
 import { useFecharComAviso } from '../../comunidade/useFecharComAviso';
 import { MolduraDaFoto, MolduraDoRank } from '../../comunidade/MolduraDaFoto';
+import { Switch } from '../../components/ui/switch';
 import { apelidoParaEnviar, erroDoApelido } from '../../dominio/comunidade';
 import { envioDoMeuPerfil, SEM_EDICAO_DO_PERFIL, type EdicaoDoMeuPerfil } from '../../dominio/contaDoAluno';
-import { nomeDaPatente } from '../../dominio/gamificacao';
+import { nomeDaPatente, TEXTO_DO_IMPEDIMENTO } from '../../dominio/gamificacao';
 import {
-  AJUDA_DO_RESERVAR, alternarDestaque, contadorDeDestaques, CORES_DO_PERFIL, corDoPerfil, corpoDoManterVisivel, MAXIMO_DE_DESTAQUES,
+  AJUDA_DO_RESERVAR, alternarDestaque, contadorDeDestaques, CORES_DO_PERFIL, corDoPerfil, corpoDoManterVisivel,
   molduraDoPerfil, MOLDURAS_DO_PERFIL, mostrarAvisoDoPerfil, nomeParaColegas, notaDoReservar, reservadoNaTela, type EdicaoDoPerfil,
 } from '../../dominio/perfilDaComunidade';
 import { useSessao } from '../../sessao/SessaoProvider';
@@ -39,6 +40,7 @@ import { AvisoDoPerfil, textoDoErroDoPerfil } from '../AvisoDoPerfil';
 import { EscolhaDoNome } from '../EscolhaDoNome';
 import { avisarQueOApelidoMudou } from '../versaoDoApelido';
 import { useVersaoDaFotoDePerfil } from '../versaoDaFotoDePerfil';
+import { EscolhaDosMaisFortes } from './EscolhaDosMaisFortes';
 import type { Carga } from './tipos';
 
 const FOTO = 56;
@@ -49,9 +51,10 @@ const ALVO_DO_RESERVAR = 'reservar-meu-perfil';
 
 /**
  * Detalhe "Meu perfil" da Conta (23/11): junta o que eram os cartões Comunidade (apelido) e Meu perfil. A prévia fica fixa
- * no topo da folha; embaixo, apelido, como o nome aparece, destaques, cor e moldura (escolhas compactas) e "Reservar meu
- * perfil". Um "Salvar perfil" só, no rodapé da folha ("Tudo salvo" / "Alterações não salvas" + Descartar + Salvar perfil):
- * manda o apelido, depois o perfil e a moldura da temporada anterior, se houver (`envioDoMeuPerfil`), e cada parte é gravada quando a sua rota responde. Fechar com
+ * no topo da folha; embaixo, apelido, como o nome aparece, destaques, os exercícios de "Mais fortes", cor e moldura (escolhas
+ * compactas), "Reservar meu perfil" e "Aparecer no ranking". Um "Salvar perfil" só, no rodapé da folha ("Tudo salvo" / "Alterações não salvas" + Descartar + Salvar perfil):
+ * manda o apelido, o perfil, a moldura da temporada anterior, os recordes e o ranking (`envioDoMeuPerfil`; o ranking por último,
+ * porque a reserva decide se ele pode), e cada parte é gravada quando a sua rota responde. Fechar com
  * alteração pergunta "Sair sem salvar?". Só com internet: sem conexão, as escolhas ficam e o salvar espera a rede.
  * `focarReservar` (atalho da Comunidade) rola até o interruptor.
  */
@@ -63,7 +66,7 @@ export function DetalheMeuPerfil({ perfil, dados, online, focarReservar, aoFecha
   aoFechar: () => void;
 }) {
   const { cores, variante } = useTema();
-  const { usuario } = useSessao();
+  const { usuario, retornoHabilitado } = useSessao();
   const { avisar } = useAviso();
   const versaoDaFoto = useVersaoDaFotoDePerfil();
   const [edicao, setEdicao] = useState<EdicaoDoMeuPerfil>(SEM_EDICAO_DO_PERFIL);
@@ -74,10 +77,17 @@ export function DetalheMeuPerfil({ perfil, dados, online, focarReservar, aoFecha
   const lido = perfil.dados;
   const meus = dados.dados;
   const salvo = meus?.apelido ?? null;
-  // A moldura do rank só existe com uma temporada anterior encerrada; sem o resumo (falhou, desligada), a opção não aparece.
+  // A moldura do elo só existe com uma temporada anterior encerrada; com a gamificação ou o ranking desligados, as opções deles não aparecem.
   const resumo = useCarregar(online ? 'moldura-da-temporada' : null, () => obterResumoDaGamificacao());
   const daTemporada = resumo.dados?.molduraDaTemporada ?? null;
-  const envio = lido && meus ? envioDoMeuPerfil(salvo, lido, edicao, daTemporada?.emUso ?? null) : {};
+  const recordes = useCarregar(online ? 'recordes-do-perfil' : null, () => recordesDoMeuPerfil());
+  // Recorde escolhido que saiu das opções (a lista foi lida de novo) não aparece para desmarcar: sai da escolha.
+  const maisFortes = (edicao.recordes ?? recordes.dados?.escolhidos ?? []).filter((id) => recordes.dados?.opcoes.some((o) => o.exercicioId === id));
+  const ranking = resumo.dados?.ativa && resumo.dados.rankingAtivo ? resumo.dados : null;
+  const envio = lido && meus
+    ? envioDoMeuPerfil(salvo, lido, { ...edicao, recordes: edicao.recordes && maisFortes }, daTemporada?.emUso ?? null,
+      { recordes: recordes.dados?.escolhidos, participaDoRanking: ranking?.participaDoRanking })
+    : {};
   const mudou = Object.keys(envio).length > 0;
   const { fechar, aviso } = useFecharComAviso(true, mudou, aoFechar);
 
@@ -97,23 +107,37 @@ export function DetalheMeuPerfil({ perfil, dados, online, focarReservar, aoFecha
 
   const salvar = async () => {
     if (!lido || !meus || salvando) return;
-    const apelidoLocal = edicao.apelido === null ? null : erroDoApelido(edicao.apelido);
-    if (apelidoLocal) return;
+    if (edicao.apelido !== null && erroDoApelido(edicao.apelido)) return;
     setSalvando('salvar');
     setErros({});
+    const salvou = await enviar(meus);
+    setSalvando(null);
+    // A reserva muda quem pode estar no ranking: quem diz é a API.
+    if (envio.perfil || envio.participaDoRanking !== undefined) resumo.recarregar();
+    if (salvou) avisar('Perfil salvo.', 'sucesso');
+  };
+
+  /** A API recusou uma parte: o erro vai ao campo ou ao aviso, e o que falta salvar continua na tela. */
+  const recusado = (erro: unknown, campos: readonly string[], geralDoErro?: string): false => {
+    if (codigoApi(erro) === 'ALUNO_ANONIMIZADO') {
+      anonimizado(erro);
+      return false;
+    }
+    const { campos: doCampo, geral } = separarErros(erro, campos, geralDoErro);
+    setErros(doCampo);
+    if (geral) avisar(geral, 'perigo');
+    return false;
+  };
+
+  const enviar = async (cadastro: MeusDadosResponse): Promise<boolean> => {
     if ('apelido' in envio) {
       const apelido = envio.apelido ?? null;
       try {
         await definirMeuApelido(apelido);
       } catch (erro) {
-        setSalvando(null);
-        if (codigoApi(erro) === 'ALUNO_ANONIMIZADO') return anonimizado(erro);
-        const { campos, geral } = separarErros(erro, ['apelido']);
-        setErros(campos);
-        if (geral) avisar(geral, 'perigo');
-        return;
+        return recusado(erro, ['apelido']);
       }
-      dados.definir({ ...meus, apelido });
+      dados.definir({ ...cadastro, apelido });
       setEdicao((atual) => ({ ...atual, apelido: null }));
       avisarQueOApelidoMudou();
     }
@@ -123,12 +147,7 @@ export function DetalheMeuPerfil({ perfil, dados, online, focarReservar, aoFecha
         setEdicao((atual) => ({ ...atual, perfil: {} }));
         setRecusou(false);
       } catch (erro) {
-        setSalvando(null);
-        if (codigoApi(erro) === 'ALUNO_ANONIMIZADO') return anonimizado(erro);
-        const { campos, geral } = separarErros(erro, ['destaques', 'cor', 'moldura', 'exibicaoDoNome'], textoDoErroDoPerfil(erro));
-        setErros(campos);
-        if (geral) avisar(geral, 'perigo');
-        return;
+        return recusado(erro, ['destaques', 'cor', 'moldura', 'exibicaoDoNome'], textoDoErroDoPerfil(erro));
       }
     }
     if (envio.daTemporada !== undefined && resumo.dados && daTemporada) {
@@ -137,19 +156,41 @@ export function DetalheMeuPerfil({ perfil, dados, online, focarReservar, aoFecha
         resumo.definir({ ...resumo.dados, molduraDaTemporada: { ...daTemporada, emUso: envio.daTemporada } });
         setEdicao((atual) => ({ ...atual, daTemporada: null }));
       } catch (erro) {
-        setSalvando(null);
-        if (codigoApi(erro) === 'ALUNO_ANONIMIZADO') return anonimizado(erro);
+        if (codigoApi(erro) === 'ALUNO_ANONIMIZADO') return recusado(erro, []);
         // A temporada virou com a tela aberta: a opção é outra, ou não há mais.
         if (codigoApi(erro) === 'MOLDURA_INDISPONIVEL') {
           setEdicao((atual) => ({ ...atual, daTemporada: null }));
           resumo.recarregar();
         }
         avisar(textoDoErro(erro), 'perigo');
-        return;
+        return false;
       }
     }
-    setSalvando(null);
-    avisar('Perfil salvo.', 'sucesso');
+    if (envio.recordes) {
+      try {
+        recordes.definir(await salvarRecordesDoMeuPerfil(envio.recordes));
+        setEdicao((atual) => ({ ...atual, recordes: undefined }));
+      } catch (erro) {
+        if (codigoApi(erro) === 'PERFIL_INVALIDO') recordes.recarregar();
+        return recusado(erro, ['exercicios'], textoDoErroDoPerfil(erro));
+      }
+    }
+    if (envio.participaDoRanking !== undefined) {
+      try {
+        await participarDoRanking(envio.participaDoRanking);
+        // Até a releitura chegar, o interruptor fica no que acabou de ser salvo (com a moldura salva logo antes).
+        if (resumo.dados) {
+          resumo.definir({
+            ...resumo.dados, participaDoRanking: envio.participaDoRanking,
+            molduraDaTemporada: daTemporada && { ...daTemporada, emUso: envio.daTemporada ?? daTemporada.emUso },
+          });
+        }
+        setEdicao((atual) => ({ ...atual, noRanking: undefined }));
+      } catch (erro) {
+        return recusado(erro, [], textoDoErroDoPerfil(erro));
+      }
+    }
+    return true;
   };
 
   const entender = () => {
@@ -173,6 +214,10 @@ export function DetalheMeuPerfil({ perfil, dados, online, focarReservar, aoFecha
 
   const carregado = !!lido && !!meus;
   const reservado = lido ? reservadoNaTela(lido, edicao.perfil) : false;
+  const impedimento = ranking?.impedimentoDoRanking;
+  const semRanking = impedimento && impedimento !== 'RESERVADO' ? TEXTO_DO_IMPEDIMENTO[impedimento]
+    : reservado ? 'Com o perfil reservado, você fica fora do ranking.'
+      : impedimento ? 'Ao salvar com o perfil visível, você volta ao ranking, se não tinha saído dele.' : null;
   const cor = corDoPerfil(edicao.perfil.cor ?? lido?.cor);
   const moldura = molduraDoPerfil(edicao.perfil.moldura ?? lido?.moldura);
   const rankNaFoto = daTemporada && (edicao.daTemporada ?? daTemporada.emUso) ? daTemporada.rank : null;
@@ -250,7 +295,7 @@ export function DetalheMeuPerfil({ perfil, dados, online, focarReservar, aoFecha
             <View style={estilos.grupo} role="group" aria-label="Destaques">
               <View style={estilos.topoDoGrupo}>
                 <Texto variante="rotulo" cor={cores.texto}>Destaques</Texto>
-                <ContadorDeDestaques quantos={destaques.length} recusou={recusou} />
+                <Texto variante="pequeno" numerico accessibilityLiveRegion="polite">{contadorDeDestaques(destaques.length, recusou)}</Texto>
               </View>
               <Texto variante="pequeno">Escolha até 4 conquistas para aparecer no topo do seu perfil, na ordem em que marcar.</Texto>
               {lido?.opcoesDeDestaque.length ? (
@@ -267,6 +312,12 @@ export function DetalheMeuPerfil({ perfil, dados, online, focarReservar, aoFecha
               ) : <Vazio texto="Você ainda não tem conquistas. Conforme treinar, elas aparecem aqui para você destacar." />}
               {erroDoGrupo('destaques')}
             </View>
+            {recordes.dados ? (
+              <EscolhaDosMaisFortes opcoes={recordes.dados.opcoes} escolhidos={maisFortes} erro={erros.exercicios}
+                aoMudar={(ids) => { setEdicao((atual) => ({ ...atual, recordes: ids })); setErros({}); }} />
+            ) : recordes.erro ? (
+              <MensagemErro texto={`Seus recordes não carregaram. ${textoDoErro(recordes.erro)}`} erro={recordes.erro} tentarDeNovo={recordes.recarregar} />
+            ) : recordes.carregando ? <Esqueleto cartoes={1} texto="Carregando seus recordes" /> : null}
             <EscolhaDaCor valor={cor.valor} aoEscolher={(v) => mudar({ cor: v })} />
             {erroDoGrupo('cor')}
             <View style={estilos.grupo}>
@@ -294,15 +345,27 @@ export function DetalheMeuPerfil({ perfil, dados, online, focarReservar, aoFecha
             {erroDoGrupo('moldura')}
             {daTemporada ? (
               <Interruptor rotulo={`Usar a moldura de ${nomeDaPatente(daTemporada.rank)}`} valor={edicao.daTemporada ?? daTemporada.emUso}
-                ajuda={`Seu rank final na ${daTemporada.temporada}. Fica no lugar da moldura acima até esta temporada terminar.`}
+                ajuda={`Seu elo final na ${daTemporada.temporada}. Fica no lugar da moldura acima até esta temporada terminar.`}
                 aoMudar={(v) => setEdicao((atual) => ({ ...atual, daTemporada: v }))} />
             ) : null}
             <AlvoDeRolagem chave={ALVO_DO_RESERVAR}>
               <View style={estilos.grupo}>
-                <Interruptor rotulo="Reservar meu perfil" ajuda={AJUDA_DO_RESERVAR} valor={reservado} aoMudar={(v) => mudar({ reservado: v })} />
+                <Interruptor rotulo="Reservar meu perfil" ajuda={AJUDA_DO_RESERVAR} valor={reservado}
+                  aoMudar={(v) => {
+                    mudar({ reservado: v });
+                    // Reservado não entra no ranking: o pedido de entrar, ainda não salvo, cai junto.
+                    if (v) setEdicao((atual) => (atual.noRanking ? { ...atual, noRanking: undefined } : atual));
+                  }} />
                 {lido && notaDoReservar(lido, edicao.perfil) ? <Texto variante="pequeno">{notaDoReservar(lido, edicao.perfil)}</Texto> : null}
               </View>
             </AlvoDeRolagem>
+            {ranking ? (
+              <AparecerNoRanking valor={!semRanking && (edicao.noRanking ?? ranking.participaDoRanking)} motivo={semRanking}
+                aoMudar={(v) => setEdicao((atual) => ({ ...atual, noRanking: v }))} />
+            ) : null}
+            {resumo.erro && retornoHabilitado ? (
+              <MensagemErro texto={`As opções do ranking não carregaram. ${textoDoErro(resumo.erro)}`} erro={resumo.erro} tentarDeNovo={resumo.recarregar} />
+            ) : null}
             {!online ? <Alerta tom="atencao" texto="Sem conexão. Suas escolhas continuam aqui; salve quando a internet voltar." /> : null}
             {focarReservar ? <RolarAteOReservar /> : null}
           </>
@@ -322,13 +385,17 @@ function RolarAteOReservar() {
   return null;
 }
 
-/** "2 de 4": a fonte numérica só nos números; cheio, a frase de como trocar vem em texto comum. */
-function ContadorDeDestaques({ quantos, recusou }: { quantos: number; recusou: boolean }) {
-  const resto = contadorDeDestaques(quantos, recusou).slice(`${quantos} de ${MAXIMO_DE_DESTAQUES}`.length);
+/** O interruptor do ranking, apagado e com o motivo quando o aluno não pode entrar. */
+function AparecerNoRanking({ valor, motivo, aoMudar }: { valor: boolean; motivo: string | null; aoMudar: (v: boolean) => void }) {
+  const { cores } = useTema();
   return (
-    <Texto variante="pequeno" accessibilityLiveRegion="polite">
-      <Texto variante="pequeno" numerico>{quantos}</Texto> de <Texto variante="pequeno" numerico>{MAXIMO_DE_DESTAQUES}</Texto>{resto}
-    </Texto>
+    <View style={estilos.ranking}>
+      <Pressable accessible={false} tabIndex={-1} disabled={!!motivo} onPress={() => aoMudar(!valor)} style={estilos.textosDoRanking}>
+        <Texto variante="rotulo" cor={motivo ? cores.textoSuave : cores.texto}>Aparecer no ranking</Texto>
+        <Texto variante="pequeno">{motivo ?? 'Quem participa vê o nome, o elo, o XP e a posição uns dos outros. Desligado, você sai do ranking e não vê o dos colegas.'}</Texto>
+      </Pressable>
+      <Switch checked={valor} onCheckedChange={aoMudar} disabled={!!motivo} accessibilityLabel="Aparecer no ranking" accessibilityHint={motivo ?? undefined} />
+    </View>
   );
 }
 
@@ -372,5 +439,7 @@ const estilos = StyleSheet.create({
   moldura: { flexGrow: 1, flexBasis: 72, minHeight: ALVO_TOQUE, alignItems: 'center', gap: espaco(0.75), paddingVertical: espaco(1), paddingHorizontal: espaco(0.5), borderWidth: 1, borderRadius: RAIO_CONTROLE },
   miniatura: { width: AMOSTRA, height: AMOSTRA, borderRadius: AMOSTRA / 2 },
   nomeDaMoldura: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.25) },
+  ranking: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), minHeight: ALVO_TOQUE },
+  textosDoRanking: { flex: 1, gap: 2 },
   status: { minHeight: 44, justifyContent: 'center' },
 });

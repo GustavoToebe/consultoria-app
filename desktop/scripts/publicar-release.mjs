@@ -4,10 +4,10 @@
  *
  *   conferir  recusa o pedido antes de compilar ou de pedir aprovação (não grava nada)
  *   publicar  cria o release `desktop-vX.Y.Z` e aponta o canal piloto para ele
- *   promover  copia para o estável o manifesto de uma versão que passou pelo piloto, sem recompilar
+ *   promover  copia para o estável o manifesto de uma versão que passou pelo piloto, sem recompilar e sem o macOS
  *
- * Lê do ambiente: MODO, VERSAO, CANAL, NOTAS, ARTEFATOS (pasta com o instalador e o .sig), GITHUB_REPOSITORY,
- * GITHUB_SHA e GH_TOKEN (usado pelo `gh`).
+ * Lê do ambiente: MODO, VERSAO, CANAL, NOTAS, ARTEFATOS (pasta com os instaladores e os .sig), MACOS (`true` publica
+ * também o macOS), GITHUB_REPOSITORY, GITHUB_SHA e GH_TOKEN (usado pelo `gh`).
  */
 
 import { execFileSync } from 'node:child_process';
@@ -121,24 +121,38 @@ function apontarCanal(repositorio, canal, manifesto, alvo) {
   });
 }
 
-export function publicar(repositorio, { versao, canal, notas, pasta, alvo }, conf) {
+export function publicar(repositorio, { versao, canal, notas, pasta, alvo, macos }, conf) {
   // Repetido aqui porque o canal pode ter mudado enquanto a execução esperava aprovação.
   conferir(repositorio, { modo: 'publicar', versao, canal }, conf);
 
+  const artefato = (plataforma, nome) => {
+    const arquivo = path.join(pasta, nome);
+    return { plataforma, arquivo, url: urlDoArtefato(versao, nome), assinatura: `${arquivo}.sig` };
+  };
   const instalador = `${conf.productName}_${versao}_x64-setup.exe`;
-  const arquivo = path.join(pasta, instalador);
+  const artefatos = [artefato('windows-x86_64', instalador)];
+  const arquivos = [instalador, `${instalador}.sig`];
+  if (macos) {
+    // Universal: o mesmo pacote serve Apple Silicon e Intel. O .dmg é só para a primeira instalação.
+    const pacote = `${conf.productName}_${versao}_universal.app.tar.gz`;
+    const dmg = `${conf.productName}_${versao}_universal.dmg`;
+    if (!fs.existsSync(path.join(pasta, dmg))) {
+      throw new Error(`Falta o ${dmg}: com o macOS pedido, nada é publicado pela metade.`);
+    }
+    artefatos.push(artefato('darwin-aarch64', pacote), artefato('darwin-x86_64', pacote));
+    arquivos.push(pacote, `${pacote}.sig`, dmg);
+  }
   const texto = notas?.trim() || `Overtraining Desktop ${versao}.`;
   const manifesto = gerarManifesto({
     versao,
     canal,
     notas: texto,
     chavePublica: conf.plugins.updater.pubkey,
-    artefatos: [
-      { plataforma: 'windows-x86_64', arquivo, url: urlDoArtefato(versao, instalador), assinatura: `${arquivo}.sig` },
-    ],
+    artefatos,
   });
 
-  repositorio.criar(tagDaVersao(versao), [arquivo, `${arquivo}.sig`], {
+  // O manifesto acima já leu e conferiu todos os pacotes: se algo faltar ou não conferir, para ali, antes de gravar.
+  repositorio.criar(tagDaVersao(versao), arquivos.map((nome) => path.join(pasta, nome)), {
     titulo: `Overtraining Desktop ${versao}`,
     notas: texto,
     alvo,
@@ -153,17 +167,19 @@ export function promover(repositorio, { versao, alvo }, conf) {
   if (manifesto.version !== versao) {
     throw new Error(`O manifesto do release diz ${manifesto.version}, não ${versao}.`);
   }
-  apontarCanal(repositorio, 'estavel', { ...manifesto, canal: 'estavel' }, alvo);
+  // shortcut: o estável não leva macOS enquanto a assinatura for ad-hoc (sem conta da Apple); com a conta, tirar o filtro.
+  const platforms = Object.fromEntries(Object.entries(manifesto.platforms).filter(([nome]) => !nome.startsWith('darwin-')));
+  apontarCanal(repositorio, 'estavel', { ...manifesto, canal: 'estavel', platforms }, alvo);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    const { MODO, VERSAO, CANAL, NOTAS, ARTEFATOS, GITHUB_REPOSITORY, GITHUB_SHA } = process.env;
+    const { MODO, VERSAO, CANAL, NOTAS, ARTEFATOS, MACOS, GITHUB_REPOSITORY, GITHUB_SHA } = process.env;
     const comando = { conferir, publicar, promover }[process.argv[2]];
     if (!comando || !GITHUB_REPOSITORY) {
       throw new Error('Uso: publicar-release.mjs conferir|publicar|promover, com GITHUB_REPOSITORY definido.');
     }
-    const pedido = { modo: MODO, versao: VERSAO, canal: CANAL, notas: NOTAS, pasta: ARTEFATOS, alvo: GITHUB_SHA };
+    const pedido = { modo: MODO, versao: VERSAO, canal: CANAL, notas: NOTAS, pasta: ARTEFATOS, alvo: GITHUB_SHA, macos: MACOS === 'true' };
     comando(repositorioNoGitHub(GITHUB_REPOSITORY), pedido, lerConfiguracaoTauri());
     console.log(`${process.argv[2]} ${VERSAO}: ok`);
   } catch (erro) {

@@ -12,7 +12,7 @@ import { estadoKiwify, rotasDaKiwify } from './kiwify-falso';
  * Overtraining Pay na primeira linha das formas, com a homologação logo depois (embaixo numa coluna só; no topo da coluna do
  * meio nas três colunas, 08/12), e as integrações externas (InfinitePay e Kiwify) depois dela, recolhidas só no celular (28/11);
  * nas três colunas, todas da mesma altura, com o último cartão de cada uma esticado até a base (30/11) ->
- * preenchimento de titular e conta de repasse -> PRONTA_PARA_TESTE ->
+ * preenchimento do titular -> PRONTA_PARA_TESTE ->
  * cobrança de teste de R$ 5,00 (QR Code Pix + Copia e Cola) -> confirmação via polling ->
  * conta "Ativo e homologado" + prévia "O que o aluno vê" atualizada.
  */
@@ -61,11 +61,6 @@ function criarConfigInicial(): OvertrainingPayConfigResponse {
     cep: null,
     enderecoResumo: null,
     rendaMensalCentavos: null,
-    bancoCodigo: null,
-    bancoNome: null,
-    tipoConta: null,
-    agenciaMascarada: null,
-    contaMascarada: null,
     repasseAutomatico: true,
     onboardingUrl: null,
     cobrancasLiquidadas: 0,
@@ -105,11 +100,6 @@ function criarRotasOvertrainingPay(inicial: OvertrainingPayConfigResponse) {
         cep: corpo.cep,
         enderecoResumo: corpo.enderecoResumo ?? null,
         rendaMensalCentavos: corpo.rendaMensalCentavos,
-        bancoCodigo: corpo.bancoCodigo,
-        bancoNome: corpo.bancoNome,
-        tipoConta: corpo.tipoConta,
-        agenciaMascarada: '**01',
-        contaMascarada: '****56-7',
         repasseAutomatico: corpo.repasseAutomatico,
         versao: (config.versao ?? 0) + 1,
       };
@@ -213,7 +203,7 @@ for (const largura of LARGURAS) {
     // Botão de cobrança teste começa desabilitado antes de salvar homologação
     await expect(page.getByRole('button', { name: 'Gerar cobrança de teste' })).toBeDisabled();
 
-    // 3. Preencher titular e conta de repasse. O documento pede ao navegador e aos gerenciadores de senha para não preencher
+    // 3. Preencher o titular. O documento pede ao navegador e aos gerenciadores de senha para não preencher
     // (defeito de 28/11), e nenhum campo da aba é de senha.
     const documento = page.getByLabel('CPF do titular');
     await expect(documento).toHaveAttribute('autocomplete', 'off');
@@ -228,8 +218,6 @@ for (const largura of LARGURAS) {
     await page.getByLabel('Telefone').fill('45999998888');
     await page.getByLabel('CEP').fill('85801000');
     await page.getByLabel('Renda mensal aproximada').pressSequentially('800000');
-    await page.getByLabel('Agência (sem dígito)').fill('0001');
-    await page.getByLabel('Conta com dígito').fill('123456-7');
 
     // Sem os dados que o provedor exige, cada campo mostra o seu erro e nada é enviado.
     await page.getByRole('button', { name: 'Salvar homologação' }).click();
@@ -248,12 +236,12 @@ for (const largura of LARGURAS) {
     await expect(page.getByText('Dados de homologação salvos com sucesso.')).toBeVisible();
     await expect(page.getByText('Pronto para teste', { exact: true }).first()).toBeVisible();
     expect(ot.putsRecebidos).toHaveLength(1);
+    // Banco, agência e conta saíram do formulário (28/12): o Asaas não os recebe.
+    for (const campo of ['bancoCodigo', 'bancoNome', 'agencia', 'conta', 'tipoConta']) expect(ot.putsRecebidos[0]).not.toHaveProperty(campo);
+    await expect(page.getByLabel(/Agência|Conta com dígito/)).toHaveCount(0);
     expect(ot.putsRecebidos[0]).toMatchObject({
       tipoPessoa: 'PF',
       documento: '52998224725',
-      bancoCodigo: '260',
-      agencia: '0001',
-      conta: '123456-7',
       endereco: 'Rua das Palmeiras',
       numeroEndereco: '120',
       bairro: 'Centro',
@@ -333,8 +321,6 @@ test('503 no primeiro salvar: o app recarrega e o próximo salvar vai com a vers
     } else {
       await page.getByLabel('Endereço completo').fill('Rua das Palmeiras, 120, Centro, Cascavel - PR');
     }
-    await page.getByLabel('Agência (sem dígito)').fill('0001');
-    await page.getByLabel('Conta com dígito').fill('123456-7');
   };
 
   await preencher(true);
@@ -398,11 +384,6 @@ for (const tema of TEMAS) {
         cep: '85801-000',
         enderecoResumo: 'Rua das Palmeiras, 120',
         rendaMensalCentavos: 800_000,
-        bancoCodigo: '260',
-        bancoNome: 'Nubank',
-        tipoConta: 'CORRENTE',
-        agenciaMascarada: '**01',
-        contaMascarada: '****56-7',
         cobrancasLiquidadas: 4,
         homologadaEm: '2026-10-18T10:00:00Z',
         versao: 2,

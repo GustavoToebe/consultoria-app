@@ -3,6 +3,8 @@ package br.com.treinos.api.inscricoes;
 import br.com.treinos.api.alunos.dto.AlunoDtos.ConviteResponse;
 import br.com.treinos.api.consultoria.MarcaComRedes;
 import br.com.treinos.api.inscricoes.Crm.AcaoDaMensagem;
+import br.com.treinos.api.inscricoes.Crm.CanalDoContato;
+import br.com.treinos.api.inscricoes.Crm.ResultadoDoContato;
 import br.com.treinos.api.inscricoes.Crm.Interesse;
 import br.com.treinos.api.inscricoes.Crm.Modalidade;
 import br.com.treinos.api.inscricoes.Crm.ModalidadeDesejada;
@@ -22,6 +24,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import br.com.treinos.api.questionarios.ConteudoQuestionario;
+import br.com.treinos.api.questionarios.TipoPergunta;
 import tools.jackson.databind.JsonNode;
 
 import java.time.Instant;
@@ -265,12 +268,28 @@ public final class InscricaoDtos {
                                   String planoOutroTexto,
                                   OrigemCadastro origemCadastro,
                                   /** Há retorno pendente de hoje em diante (com ele a inscrição não está esfriando). */
-                                  boolean temRetornoEmDia) {
+                                  boolean temRetornoEmDia,
+                                  /** Quando foi aceita; nulo nas demais. */
+                                  Instant aceitaEm,
+                                  /** Ver {@code ProfissaoDaInscricao}; nulo = não informada. */
+                                  String profissao,
+                                  /** "Não respondeu" seguidos desde a última resposta, no ciclo atual. */
+                                  int tentativasSemResposta,
+                                  /** Respostas às perguntas em destaque; vazio = não respondeu (ou não pode ver). */
+                                  List<RespostaDestaque> destaques,
+                                  /** Só na aceita; nulo sem {@code ALUNO_LER}. */
+                                  PrimeirosPassosDoAluno primeirosPassos,
+                                  /** Só na desistência com data marcada. */
+                                  LocalDate chamarDeNovoEm) {
     }
 
-    /** Contagens no escopo dos filtros (sem a situação); o valor é a soma das propostas, em centavos. */
-    public record Contagens(Map<SituacaoInscricao, Long> porSituacao, long abertas, long todas, long retornosAtrasados,
-                            long retornosHoje, Map<SituacaoInscricao, Long> valorPropostasPorSituacao) {
+    /**
+     * Contagens no escopo dos filtros (sem a situação); {@code encerradas} = recusadas e desistentes. O valor é a soma
+     * das propostas, em centavos.
+     */
+    public record Contagens(Map<SituacaoInscricao, Long> porSituacao, long abertas, long encerradas, long todas,
+                            long retornosAtrasados, long retornosHoje,
+                            Map<SituacaoInscricao, Long> valorPropostasPorSituacao) {
     }
 
     /** Ações em lote: de 1 a 100 inscrições, sem repetir. */
@@ -353,7 +372,12 @@ public final class InscricaoDtos {
                                     */
                                    List<String> provedoresDoLink,
                                    /** A oferta do link por onde entrou (V248); nulo sem oferta. */
-                                   OfertaDaEntrada oferta) {
+                                   OfertaDaEntrada oferta,
+                                   /** Ver {@code ProfissaoDaInscricao}; nulo = não informada. */
+                                   String profissao,
+                                   int tentativasSemResposta,
+                                   List<RespostaDestaque> destaques,
+                                   LocalDate chamarDeNovoEm) {
     }
 
     /**
@@ -383,9 +407,62 @@ public final class InscricaoDtos {
     public record EtapaRequest(@NotNull SituacaoInscricao situacao, @NotNull Long versao) {
     }
 
-    /** Recusar ou "desistiu", sempre com motivo; detalhe opcional. {@code cienteDoPagamento}: obrigatório (true) se já pagou online. */
+    /**
+     * Recusar ou "desistiu", sempre com motivo; detalhe opcional. {@code cienteDoPagamento}: obrigatório (true) se já pagou
+     * online. {@code chamarDeNovoEm}: opcional, só em {@code DESISTIU}, de amanhã até 179 dias.
+     */
     public record EncerrarRequest(@NotNull SituacaoInscricao situacao, @NotNull MotivoEncerramento motivo,
-                                  @Size(max = 300) String detalhe, @NotNull Long versao, Boolean cienteDoPagamento) {
+                                  @Size(max = 300) String detalhe, @NotNull Long versao, Boolean cienteDoPagamento,
+                                  LocalDate chamarDeNovoEm) {
+    }
+
+    // ---- Contato, destaques e primeiros passos ----
+
+    /** "Como foi?". {@code pedidoId}: um por pergunta feita na tela; o mesmo não grava outra tentativa. */
+    public record ContatoRequest(@NotNull UUID pedidoId, @NotNull CanalDoContato canal,
+                                 @NotNull ResultadoDoContato resultado) {
+    }
+
+    /** {@code taxa} = respondidos / registrados; nula sem contato registrado. */
+    public record Contatos(long registrados, long respondidos, Double taxa) {
+    }
+
+    /** {@code valor}: id da opção, ou {@code sim}/{@code nao}; {@code texto}: o rótulo da versão respondida. */
+    public record RespostaDestaque(String perguntaId, String pergunta, String valor, String texto) {
+    }
+
+    public record OpcaoDeDestaque(String valor, String rotulo) {
+    }
+
+    /**
+     * {@code noFormulario} falso = saiu dos formulários publicados (as opções vêm das versões respondidas; sem nenhuma
+     * resposta, {@code rotulo} e {@code tipo} nulos).
+     */
+    public record PerguntaDeDestaque(String perguntaId, String rotulo, TipoPergunta tipo, List<OpcaoDeDestaque> opcoes,
+                                     boolean noFormulario) {
+    }
+
+    public record Destaques(List<PerguntaDeDestaque> escolhidas, List<PerguntaDeDestaque> disponiveis) {
+    }
+
+    /** A lista inteira, na ordem do cartão; vazia tira todos. */
+    public record DestaquesRequest(@NotNull @Size(max = DestaquesDaInscricao.MAXIMO) List<@NotBlank @Size(max = 40) String> perguntaIds) {
+    }
+
+    /** {@code valor} como no filtro ({@code SEM_RESPOSTA} = não respondeu). */
+    public record ConversaoPorOpcao(String valor, String rotulo, long entradas, long aceites, Double conversao) {
+    }
+
+    public record ConversaoPorResposta(String perguntaId, String pergunta, List<ConversaoPorOpcao> opcoes) {
+    }
+
+    public enum Passo { ENTROU_NO_APP, ANAMNESE_RESPONDIDA, TREINO_PUBLICADO, PRIMEIRO_TREINO }
+
+    public record PassoDoAluno(Passo passo, boolean feito) {
+    }
+
+    /** {@code proximo} nulo = tudo pronto. Só os passos que se aplicam e que quem pede pode ver. */
+    public record PrimeirosPassosDoAluno(List<PassoDoAluno> passos, Passo proximo) {
     }
 
     public record ReabrirRequest(@NotBlank @Size(max = 200) String motivo, @NotNull Long versao) {
@@ -473,7 +550,9 @@ public final class InscricaoDtos {
                               MedianaEMedia diasAteAceite, List<PorMotivo> porMotivo, List<PorOrigem> porOrigem,
                               long aguardandoPagamento, long pagaram, long cortesias,
                               MedianaEMedia horasAtePrimeiroContato, Funil funil, List<PorOrigemCadastro> porOrigemCadastro,
-                              List<PorResponsavel> porResponsavel, Propostas propostas) {
+                              List<PorResponsavel> porResponsavel, Propostas propostas, Contatos contatos,
+                              /** Vazio sem destaque ou sem {@code ALUNO_SENSIVEL_LER}. */
+                              List<ConversaoPorResposta> porResposta) {
     }
 
     /**
@@ -546,7 +625,12 @@ public final class InscricaoDtos {
                                      UUID questionarioVersaoId, JsonNode respostas, String instagram,
                                      /** Texto de "Outro" na escolha do plano (V116): o que a pessoa escreveu é dela. */
                                      String planoOutroTexto,
-                                     OrigemCadastro origemCadastro) {
+                                     OrigemCadastro origemCadastro,
+                                     List<ContatoExportado> contatos) {
+    }
+
+    /** Tentativas de contato registradas pela equipe (sem o autor, que é dado da equipe). */
+    public record ContatoExportado(Instant criadaEm, CanalDoContato canal, ResultadoDoContato resultado) {
     }
 
     /** Os termos que a consultoria propôs à pessoa (nulo sem proposta). */

@@ -213,7 +213,9 @@ Verificação por passo: só as classes, specs e unitários tocados. Suítes com
 saúde e rota nova: **revisão separada antes da fila**.
 
 ## Perguntas para o dono
-1. Texto de privacidade para batimento, calorias e localização futura. Sugestão: acrescentar em "Dados de saúde" "os dados do
+1. **Respondida em 28/12:** texto aprovado e aplicado no aviso (`Termos.VERSAO` 2026-12-28; localização segue sem texto), na branch
+   `elo-ranking-perfil`. Ligar `BATIMENTO_E_CALORIAS_LIBERADOS` (API e app) só depois do aviso publicado, em outro passo.
+   Pergunta original: texto de privacidade para batimento, calorias e localização futura. Sugestão: acrescentar em "Dados de saúde" "os dados do
    cardio que você informar, como batimento médio e calorias", na mesma revisão do aviso que hoje retém E2, E4 e E6. Sem o texto aprovado, batimento e calorias não entram na tela (D15).
 2. Desmarcar o ✓ apaga o registro (D4)? Sugestão: sim, com aviso.
 3. Aluno que só faz cardio avulso deve sair do "sem registro" (D12)? Respondida em 28/12: sim.

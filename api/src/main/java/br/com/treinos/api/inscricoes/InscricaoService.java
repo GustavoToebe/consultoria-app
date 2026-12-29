@@ -29,6 +29,7 @@ import br.com.treinos.api.inscricoes.InscricaoDtos.NotaRequest;
 import br.com.treinos.api.inscricoes.InscricaoDtos.ReabrirRequest;
 import br.com.treinos.api.atualizacoes.ValidadorAtualizacao;
 import br.com.treinos.api.questionarios.ConteudoQuestionario;
+import br.com.treinos.api.questionarios.PerguntaDeProfissao;
 import br.com.treinos.api.questionarios.Questionario;
 import br.com.treinos.api.questionarios.QuestionarioResolver;
 import br.com.treinos.api.questionarios.QuestionarioService;
@@ -39,7 +40,10 @@ import br.com.treinos.api.web.Formatos;
 import br.com.treinos.api.web.Fuso;
 import br.com.treinos.api.web.MuitasRequisicoesException;
 import br.com.treinos.api.web.NaoEncontradoException;
+import br.com.treinos.api.push.PushService;
+import br.com.treinos.api.push.TipoDePush;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
@@ -49,6 +53,7 @@ import tools.jackson.databind.node.ObjectNode;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -97,7 +102,10 @@ public class InscricaoService {
     private final CobrancaOnlineDaInscricao cobrancaOnline;
     private final JsonMapper json;
     private final OfertaDeInscricaoService ofertas;
+    private final ProfissaoDaInscricao profissoes;
     private final int limiteDiario;
+    private final ApplicationEventPublisher eventos;
+    private final PushService push;
 
     public InscricaoService(InscricaoRepository inscricoes, InscricaoNotaRepository notas,
                             ResponsaveisDaInscricao responsaveis, HistoricoDaInscricao historico,
@@ -106,11 +114,14 @@ public class InscricaoService {
                             ConsultoriaRepository consultorias, QuestionarioResolver resolver,
                             ValidadorAtualizacao validadorDeRespostas, PlanosDaInscricao planosComerciais,
                             PerguntarPlanoDoLinkRepository perguntarPlano, CobrancaOnlineDaInscricao cobrancaOnline,
-                            JsonMapper json, OfertaDeInscricaoService ofertas,
+                            JsonMapper json, OfertaDeInscricaoService ofertas, ProfissaoDaInscricao profissoes,
+                            ApplicationEventPublisher eventos, PushService push,
                             @Value("${treinos.limites.inscricao-consultoria-dia:200}") int limiteDiario) {
         if (limiteDiario < 1) {
             throw new IllegalArgumentException("Limite diário de inscrições inválido.");
         }
+        this.eventos = eventos;
+        this.push = push;
         this.limiteDiario = limiteDiario;
         this.inscricoes = inscricoes;
         this.notas = notas;
@@ -130,6 +141,7 @@ public class InscricaoService {
         this.cobrancaOnline = cobrancaOnline;
         this.json = json;
         this.ofertas = ofertas;
+        this.profissoes = profissoes;
     }
 
     // ---- Público (com a consultoria do link no TenantContext) ----
@@ -225,8 +237,8 @@ public class InscricaoService {
      * da atualização e da anamnese (422 {@code INSCRICAO_INVALIDA}, por id da pergunta, sem repetir o valor), e gravadas com
      * a versão fixada. A página manda a versão que mostrou: outra versão (ou respostas sem versão, ou versão sem padrão)
      * é 409 {@code PERGUNTAS_ALTERADAS} e a página recarrega as perguntas. Sem versão e sem respostas vale como "não
-     * respondeu" (a pergunta obrigatória ainda recusa). Nada disso vai a log nem à auditoria; o aceite não copia as
-     * respostas para o cadastro.
+     * respondeu" (a pergunta obrigatória ainda recusa). Nada disso vai a log nem à auditoria; das respostas, o aceite só
+     * copia a profissão para o cadastro.
      */
     @Transactional
     public String registrarPublica(String codigo, InscricaoPublicaRequest r) {
@@ -299,7 +311,11 @@ public class InscricaoService {
             }
             ofertas.exigirDisponivel(q.getId(), oferta);
         }
+        // Sem oferta o reenvio cria outra inscrição; o aviso é que não repete. A linha do link está travada: o segundo vê o primeiro.
+        boolean reenviada = inscricoes.existsByQuestionarioIdAndWhatsappAndNomeAndCriadaEmAfter(q.getId(), nova.getWhatsapp(),
+                nova.getNome(), Instant.now().minus(JANELA_DO_REENVIO));
         Inscricao gravada = inscricoes.saveAndFlush(nova);
+        if (!reenviada) avisarDepoisDoCommit(gravada, false);
         // A indicação só depois do INSERT (que já prende a consultoria): a ordem é consultoria, depois aluno, a mesma da
         // anonimização e do inativar. Travar o aluno antes inverteria a ordem e fecharia um círculo (40P01) numa rota pública.
         UUID indicador = indicadorValido(r.codigoIndicacao());
@@ -309,6 +325,11 @@ public class InscricaoService {
         }
         historico.registrar(gravada, TipoEvento.CRIADA, null, null, null, null);
         return codigoDoProximo(q);
+    }
+
+    private void avisarDepoisDoCommit(Inscricao i, boolean soResponsavel) {
+        eventos.publishEvent(new AvisosDeInscricao.Aviso(TenantContext.get(), i.getId(), TipoDePush.INSCRICAO_NOVA,
+                i.getResponsavelId(), soResponsavel));
     }
 
     private static br.com.treinos.api.web.ValidacaoException invalido(String campo, String mensagem) {
@@ -378,6 +399,8 @@ public class InscricaoService {
         if (versaoEnviada != null ? !versaoEnviada.equals(v.versaoId()) : temRespostas) throw perguntasAlteradas();
         JsonNode modelo = json.readTree(v.conteudo());
         if (planoEscolhido) dispensarPlanoCombinado(modelo);
+        // A página não recebe o destino, então o envio não pode ser recusado pelo limite da ficha: valida como texto comum.
+        modelo.path("secoes").forEach(secao -> secao.path("perguntas").forEach(p -> ((ObjectNode) p).remove("destino")));
         JsonNode limpas = validadorDeRespostas.validar(modelo,
                 temRespostas ? enviadas : json.createObjectNode(), false, "INSCRICAO_INVALIDA", LocalDate.now(Fuso.BRASILIA));
         // Plano escolhido vale mais que o texto de "Outro": o texto não fica gravado ao lado do plano.
@@ -439,7 +462,9 @@ public class InscricaoService {
         Inscricao nova = new Inscricao(nome, whatsapp, null, null, null, consentimento,
                 responsaveis.ativo(profissional) ? profissional : null, null);
         nova.qualificar(null, null, null, null, ORIGEM_DO_PERFIL);
-        historico.registrar(inscricoes.saveAndFlush(nova), TipoEvento.CRIADA, null, null, resumo, null);
+        Inscricao gravada = inscricoes.saveAndFlush(nova);
+        avisarDepoisDoCommit(gravada, false); // só quem nasce aqui: o reenvio para no ramo de cima
+        historico.registrar(gravada, TipoEvento.CRIADA, null, null, resumo, null);
     }
 
     // ---- Fila da equipe ----
@@ -451,6 +476,16 @@ public class InscricaoService {
     @Transactional(readOnly = true)
     public InscricaoDetalhe detalhe(UUID id) {
         return detalhes.detalhe(buscar(id));
+    }
+
+    /**
+     * A inscrição que virou o aluno (vazio se ele não veio de uma; 404 se o aluno é de outra consultoria), com as
+     * mesmas regras de dado sensível do {@link #detalhe}. A trava "só os próprios alunos" é da rota ({@code {alunoId}} no caminho).
+     */
+    @Transactional(readOnly = true)
+    public java.util.Optional<InscricaoDetalhe> doAluno(UUID alunoId) {
+        alunos.exigir(alunoId);
+        return inscricoes.findByAlunoId(alunoId).map(detalhes::detalhe);
     }
 
     /**
@@ -484,6 +519,7 @@ public class InscricaoService {
         String nota = Buscas.opcional(r.notaInicial());
         if (nota != null) notas.saveAndFlush(new InscricaoNota(gravada.getId(), quem, nota));
         auditoria.registrarEvento("INSCRICAO_CRIADA_MANUAL", "INSCRICAO", gravada.getId(), "Cadastrou um interessado manualmente.");
+        if (responsavel != null && !responsavel.equals(quem)) avisarDepoisDoCommit(gravada, true);
         return new Cadastrada(detalhes.detalhe(gravada), true);
     }
 
@@ -514,6 +550,10 @@ public class InscricaoService {
             i.alterarResponsavel(novo);
             String nome = novo == null ? "Sem responsável" : responsaveis.nomes(List.of(novo)).getOrDefault(novo, "Membro");
             historico.registrar(i, TipoEvento.RESPONSAVEL, null, null, nome, quem);
+            // A aceita é o aluno, e o responsável do aluno não muda por aqui.
+            if (i.getSituacao() != SituacaoInscricao.ACEITA) {
+                push.avisarNovoResponsavel(TenantContext.get(), novo, quem, TipoDePush.INSCRICAO_RECEBIDA, List.of(i.getId()));
+            }
         }
         if (r.pagamento() != i.getPagamento()) {
             if (r.pagamento() == PagamentoInscricao.PAGO_ONLINE || i.getPagamento() == PagamentoInscricao.PAGO_ONLINE) {
@@ -573,12 +613,29 @@ public class InscricaoService {
             throw new ConflictException("Esta pessoa já pagou pelo link, e encerrar não devolve o dinheiro. Confirme que está ciente "
                     + "para encerrar.", "PAGAMENTO_ONLINE_RECEBIDO");
         }
+        LocalDate chamar = r.chamarDeNovoEm();
+        if (chamar != null) validarChamarDeNovo(r.situacao(), chamar);
         String de = i.getSituacao().name();
         String detalhe = Buscas.opcional(r.detalhe());
         i.encerrar(r.situacao(), r.motivo(), detalhe, quem);
+        i.chamarDeNovo(chamar);
         historico.encerramento(i, de, r.motivo(), detalhe, quem);
         cobrancaOnline.cancelarAberto(i, quem);
         return detalhes.detalhe(inscricoes.saveAndFlush(i));
+    }
+
+    /**
+     * Só na desistência, de amanhã até 179 dias: a retenção de 180 dias roda de madrugada, e uma data mais longe poderia ser
+     * apagada antes do dia. Marcar a data não estende a retenção.
+     */
+    private static void validarChamarDeNovo(SituacaoInscricao situacao, LocalDate dia) {
+        if (situacao != SituacaoInscricao.DESISTIU) {
+            throw invalido("chamarDeNovoEm", "Só a desistência pode ser chamada de novo.");
+        }
+        LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
+        if (!dia.isAfter(hoje) || dia.isAfter(hoje.plusDays(InscricaoRetencao.PRAZO.toDays() - 1))) {
+            throw invalido("chamarDeNovoEm", "Escolha uma data de amanhã até 179 dias.");
+        }
     }
 
     /**
@@ -704,7 +761,8 @@ public class InscricaoService {
 
     /**
      * Cria o aluno da inscrição pelo {@link AlunoService#criar} (nome, {@code email} de acesso, WhatsApp como telefone, objetivo
-     * só para quem escreve dado sensível e se couber, Instagram, sexo e o responsável da inscrição). O WhatsApp vai ao aluno
+     * só para quem escreve dado sensível e se couber, profissão respondida se couber, Instagram, sexo e o responsável da
+     * inscrição). O WhatsApp vai ao aluno
      * (D7a: o aceite o perdia, passava nulo); o {@code AlunoService} o guarda no cadastro e, com acesso criado, no usuário.
      * Com a trava "só os próprios alunos", quem aceita fica com o aluno (senão ele sumiria da vista de quem acabou de aceitar).
      */
@@ -713,9 +771,12 @@ public class InscricaoService {
         UUID responsavel = travado != null ? travado : responsaveis.ativo(i.getResponsavelId()) ? i.getResponsavelId() : null;
         String objetivo = AcessoAtual.pode("ALUNO_SENSIVEL_ALTERAR") && i.getObjetivo() != null
                 && i.getObjetivo().length() <= OBJETIVO_DO_ALUNO ? i.getObjetivo() : null;
+        String profissao = profissoes.escrita(i.getQuestionarioVersaoId(), i.getRespostas(), new HashMap<>());
+        if (!PerguntaDeProfissao.cabeNaFicha(profissao)) profissao = null; // fica de fora, sem cortar
         // Instagram da inscrição vira o do aluno (nulo não mexe; TikTok segue nulo).
         AlunoDetalhe aluno = alunos.criar(new AlunoRequest(i.getNome(), email, i.getWhatsapp(), objetivo, null, null, null,
-                null, null, responsavel, null, null, null, instagramParaOAluno(i.getInstagram()), null, null, null, null, null, null));
+                null, null, responsavel, null, null, null, instagramParaOAluno(i.getInstagram()), null, null, null, null, null, null,
+                profissao));
         if (i.getSexo() != null) {
             alunos.definirSexo(aluno.id(), i.getSexo().name());
         }

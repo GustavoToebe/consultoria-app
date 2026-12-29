@@ -57,7 +57,7 @@ export function Patente({ patente, tamanho = 64, rotulado = false }: { patente: 
       aria-hidden={!rotulado}
       accessible={rotulado}
       accessibilityRole={rotulado ? 'image' : undefined}
-      accessibilityLabel={rotulado ? `Patente ${nomeDaPatente(patente)}` : undefined}
+      accessibilityLabel={rotulado ? `Elo ${nomeDaPatente(patente)}` : undefined}
       style={{ width: tamanho, height: tamanho }}
     >
       <Svg width={tamanho} height={tamanho} viewBox="-50 -50 100 100">

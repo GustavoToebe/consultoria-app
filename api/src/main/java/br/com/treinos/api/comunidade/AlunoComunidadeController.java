@@ -250,6 +250,21 @@ public class AlunoComunidadeController {
         return perfil.alterar(eu, request);
     }
 
+    /** Os recordes que o aluno pode destacar no perfil e os escolhidos. À parte de {@code /perfil}: lê o histórico de séries. */
+    @PreAuthorize("hasRole('ALUNO')")
+    @GetMapping("/perfil/recordes")
+    public PerfilRecordesResponse meusRecordes(@AuthenticationPrincipal UsuarioAutenticado eu) {
+        return perfil.obterRecordes(eu);
+    }
+
+    @PreAuthorize("hasRole('ALUNO')")
+    @PutMapping("/perfil/recordes")
+    public PerfilRecordesResponse alterarRecordes(@RequestBody @Valid PerfilRecordesRequest request,
+                                                  @AuthenticationPrincipal UsuarioAutenticado eu) {
+        limite.comunidade(eu.usuarioId());
+        return perfil.alterarRecordes(eu, request.exercicios());
+    }
+
     /**
      * Colegas que não reservaram o perfil (nunca quem reservou nem o próprio aluno), paginado: {@code {itens,total}}. A lista e o
      * perfil gastam o balde {@code perfilDoColega} (300 por hora por usuário), contado antes de qualquer checagem.

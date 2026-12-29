@@ -34,7 +34,7 @@ const painel = (extra: Partial<PainelTreinador> = {}): PainelTreinador => ({
 
 const contagens = (extra: Partial<ContagensInscricoes> = {}): ContagensInscricoes => ({
   porSituacao: { NOVA: 6, EM_CONTATO: 3, EM_NEGOCIACAO: 2, CONVERTIDA: 1, PERDIDA: 0 },
-  abertas: 11, todas: 12, retornosAtrasados: 1, retornosHoje: 2, ...extra,
+  abertas: 11, encerradas: 0, todas: 12, retornosAtrasados: 1, retornosHoje: 2, ...extra,
 } as unknown as ContagensInscricoes);
 
 const financeiro = (extra: Record<string, unknown> = {}): PainelFinanceiro => ({

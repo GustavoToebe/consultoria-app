@@ -1,16 +1,18 @@
-import { Medal } from 'lucide-react-native';
-import type { ReactNode } from 'react';
+import { ChevronDown, ChevronUp, Medal } from 'lucide-react-native';
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { ConquistaDoColega, ConquistaRecente, DestaqueDoColega, MedalhaDoCampeonato, PerfilDaComunidade, RecordeDoColega } from '../api/comunidadeTipos';
 import { CATEGORIAS } from '../dominio/campeonatoDeMarca';
 import { dataParaTela } from '../dominio/formatos';
 import { nomeDaPatente } from '../dominio/gamificacao';
-import { gradeDaAtividade } from '../dominio/perfilDoColega';
+import { gradeDaAtividade, numerosDoPerfil } from '../dominio/perfilDoColega';
 import { textoDaCarga } from '../dominio/unidadeDeCarga';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, fontes, RAIO } from '../tema/tokens';
+import { Botao } from '../ui/Botao';
 import { Emblema } from '../ui/Emblema';
+import { LinhaDeAcoes } from '../ui/LinhaDeAcoes';
 import { Patente } from '../ui/Patente';
 import { Texto } from '../ui/Texto';
 import { useUnidadeDeCarga } from '../ui/unidadeDeCargaEmUso';
@@ -28,7 +30,24 @@ function Secao({ titulo, children }: { titulo: string; children: ReactNode }) {
   );
 }
 
-/** O rank final de cada temporada que passou, da mais nova para a mais antiga, sem XP. Sem nenhuma, o bloco não aparece. */
+/** XP do período, semanas seguidas e treinos, lado a lado; o que a API não mandou não aparece. */
+export function NumerosDoPerfil({ perfil }: { perfil: Parameters<typeof numerosDoPerfil>[0] }) {
+  const { cores } = useTema();
+  const numeros = numerosDoPerfil(perfil);
+  if (!numeros.length) return null;
+  return (
+    <View role="list" aria-label="Números do perfil" style={[estilos.numeros, { borderTopColor: cores.divisor }]}>
+      {numeros.map((n) => (
+        <View key={n.rotulo} role="listitem" style={estilos.numero}>
+          <Texto numerico style={estilos.valor}>{n.valor}</Texto>
+          <Texto variante="pequeno">{n.rotulo}</Texto>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** O elo final de cada temporada que passou, da mais nova para a mais antiga, sem XP. Sem nenhuma, o bloco não aparece. */
 export function RanksDasTemporadas({ temporadas }: { temporadas: NonNullable<PerfilDaComunidade['temporadas']> }) {
   const { cores } = useTema();
   if (!temporadas.length) return null;
@@ -162,31 +181,51 @@ export function Insignias({ conquistas }: { conquistas: readonly ConquistaDoCole
   );
 }
 
-/** A maior carga de cada exercício, na unidade de quem vê (a API manda kg). Nunca data, série nem treino. */
-export function RecordesDeCarga({ recordes }: { recordes: readonly RecordeDoColega[] }) {
+/**
+ * Os até 3 recordes em destaque e, em "Ver todos os recordes", a maior carga de cada exercício. Na unidade de quem vê (a API
+ * manda kg). Nunca data, série nem treino.
+ */
+export function MaisFortes({ maisFortes, recordes }: { maisFortes: readonly RecordeDoColega[]; recordes: readonly RecordeDoColega[] }) {
+  const [todos, setTodos] = useState(false);
+  return (
+    <Secao titulo="Mais fortes">
+      {maisFortes.length ? <LinhasDeRecorde recordes={maisFortes} grande /> : <Texto variante="suave">Nenhum recorde de carga ainda.</Texto>}
+      {recordes.length > maisFortes.length ? (
+        <LinhaDeAcoes>
+          <Botao rotulo={todos ? 'Ocultar os outros recordes' : `Ver todos os recordes (${recordes.length})`} tipo="secundario" Icone={todos ? ChevronUp : ChevronDown}
+            aoTocar={() => setTodos(!todos)} />
+        </LinhaDeAcoes>
+      ) : null}
+      {todos ? (
+        <>
+          <Texto variante="suave">A maior carga de cada exercício.</Texto>
+          <LinhasDeRecorde recordes={recordes} />
+        </>
+      ) : null}
+    </Secao>
+  );
+}
+
+function LinhasDeRecorde({ recordes, grande = false }: { recordes: readonly RecordeDoColega[]; grande?: boolean }) {
   const { cores } = useTema();
   const unidade = useUnidadeDeCarga();
   return (
-    <Secao titulo="Recordes de carga">
-      {recordes.length ? (
-        <>
-          <Texto variante="suave">A maior carga de cada exercício.</Texto>
-          <View style={[estilos.linhas, estilos.caixa, { backgroundColor: cores.superficie2, borderColor: cores.borda }]}>
-            {recordes.map((r, i) => (
-              <View key={r.exercicio} style={[estilos.linhaDaLista, estilos.recuo, i > 0 && { borderTopWidth: 1, borderTopColor: cores.divisor }]}>
-                <Texto style={estilos.encolher}>{r.exercicio}</Texto>
-                <Texto variante="bloco" numerico>{textoDaCarga(r.carga, unidade)}</Texto>
-              </View>
-            ))}
-          </View>
-        </>
-      ) : <Texto variante="suave">Nenhum recorde de carga ainda.</Texto>}
-    </Secao>
+    <View style={[estilos.linhas, estilos.caixa, { backgroundColor: cores.superficie2, borderColor: cores.borda }]}>
+      {recordes.map((r, i) => (
+        <View key={`${r.exercicio}:${i}`} style={[estilos.linhaDaLista, estilos.recuo, i > 0 && { borderTopWidth: 1, borderTopColor: cores.divisor }]}>
+          <Texto style={[estilos.encolher, grande && estilos.forte]}>{r.exercicio}</Texto>
+          <Texto variante="bloco" numerico style={grande ? estilos.valor : null}>{textoDaCarga(r.carga, unidade)}</Texto>
+        </View>
+      ))}
+    </View>
   );
 }
 
 const estilos = StyleSheet.create({
   secao: { gap: espaco(1) },
+  numeros: { flexDirection: 'row', gap: espaco(2), borderTopWidth: 1, paddingTop: espaco(2) },
+  numero: { flex: 1, minWidth: 0 },
+  valor: { fontFamily: fontes.semi, fontSize: 24, lineHeight: 30 },
   grade: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1.5) },
   temporada: { flexGrow: 1, flexBasis: 200, flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), borderRadius: RAIO, padding: espaco(1.5) },
   forte: { fontFamily: fontes.semi },

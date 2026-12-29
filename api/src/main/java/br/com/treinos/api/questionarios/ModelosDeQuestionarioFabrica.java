@@ -16,8 +16,8 @@ import java.util.List;
  * {@code atualizacao_modelo}. Ids de seção, pergunta e opção são fixos e legíveis (versão publicada guarda o tipo de cada id, que não
  * muda). Todo modelo passa no {@link ValidadorQuestionario} da sua finalidade, sem aviso (teste {@code QuestionarioFabricaIntegrationTest}).
  *
- * <p>Anamnese: os destinos no cadastro (nascimento, sexo, peso e objetivo) já vêm ligados, um por campo. Inscrição: a página pública não
- * aceita destino, foto, peso nem endereço ({@link ValidadorQuestionario#FORA_DA_INSCRICAO}); o modelo da ficha rápida repete a única
+ * <p>Anamnese: os destinos no cadastro (nascimento, sexo, peso, objetivo e, na completa, profissão) já vêm ligados, um por campo.
+ * Inscrição: a página pública não aceita outro destino além da profissão, nem foto, peso nem endereço ({@link ValidadorQuestionario#FORA_DA_INSCRICAO}); o modelo da ficha rápida repete a única
  * pergunta que {@code ConfiguracaoInscricaoService.criarFichaRapida} cria ({@code plano_combinado}, que o link sem plano esconde).
  */
 public final class ModelosDeQuestionarioFabrica {
@@ -53,7 +53,8 @@ public final class ModelosDeQuestionarioFabrica {
     private static ConteudoQuestionario anamneseCompleta() {
         return conteudo(
                 secao("dados-rotina", "Dados e rotina", mais(dadosBasicos(), List.of(
-                        texto("profissao", "Qual é a sua profissão?", false, null),
+                        montar("profissao", TipoPergunta.TEXTO, "Qual é a sua profissão?", false, null, null, null, null,
+                                DestinoNoPerfil.PROFISSAO, null, null, null),
                         escolha("rotina", "Como é a sua rotina durante o dia?", false, null,
                                 "Maior parte do tempo sentado", "Maior parte do tempo em pé ou me movimentando", "Um pouco de cada"),
                         escolha("sono", "Quantas horas você dorme por noite?", false, null,

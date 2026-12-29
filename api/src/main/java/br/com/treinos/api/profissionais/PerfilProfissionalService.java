@@ -15,7 +15,9 @@ import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.equipe.PermissoesDoUsuario;
 import br.com.treinos.api.fotos.FotoException;
 import br.com.treinos.api.inscricoes.CodigoDeInscricao;
+import br.com.treinos.api.inscricoes.InscricaoDtos.PlanoDaPagina;
 import br.com.treinos.api.inscricoes.InscricaoService;
+import br.com.treinos.api.profissionais.ProfissionaisDtos.ItemDaOferta;
 import br.com.treinos.api.profissionais.ProfissionaisDtos.PerfilPublico;
 import br.com.treinos.api.profissionais.ProfissionaisDtos.PerfilRequest;
 import br.com.treinos.api.profissionais.ProfissionaisDtos.PerfilResponse;
@@ -35,6 +37,7 @@ import br.com.treinos.api.web.NaoEncontradoException;
 import br.com.treinos.api.web.ValidacaoException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -43,6 +46,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -56,9 +60,16 @@ public class PerfilProfissionalService {
 
     static final long PRECO_MAXIMO = 100_000_000L;
     static final int FOTOS_POR_DIA = 100;
+    static final int LINHAS_DA_OFERTA = 5;
+    static final int LETRAS_DA_OFERTA = 80;
+    /** Lista fechada; o app mapeia cada código para um ícone que já tem. Espelho em {@code dominio/paginaDoProfissional.ts}. */
+    static final Set<String> ICONES_DA_OFERTA = Set.of("TREINO", "DIETA", "ACOMPANHAMENTO", "CONVERSA", "VIDEO", "AGENDA",
+            "EVOLUCAO", "APLICATIVO", "OUTRO");
 
     private final PerfilProfissionalRepository perfis;
     private final PerfilProfissionalFotoRepository fotos;
+    private final PerfilProfissionalCapaRepository capas;
+    private final JsonMapper json;
     private final UsuarioRepository usuarios;
     private final ConsultoriaRepository consultorias;
     private final MarcaService marcas;
@@ -75,7 +86,9 @@ public class PerfilProfissionalService {
                                      UsuarioRepository usuarios, ConsultoriaRepository consultorias, MarcaService marcas,
                                      InscricaoService inscricoes, VitrinePaginaService loja, VitrineProperties vitrine,
                                      LimiteTentativas limite, Auditoria auditoria, PermissoesDoUsuario permissoes,
-                                     ReservaLinkRepository reservas) {
+                                     ReservaLinkRepository reservas, PerfilProfissionalCapaRepository capas, JsonMapper json) {
+        this.capas = capas;
+        this.json = json;
         this.reservas = reservas;
         this.permissoes = permissoes;
         this.perfis = perfis;
@@ -95,12 +108,12 @@ public class PerfilProfissionalService {
     public PerfilResponse meu(UUID usuarioId) {
         return perfis.findByUsuarioId(usuarioId).map(this::resposta).orElseGet(() -> new PerfilResponse(null, null, false,
                 usuarios.findById(usuarioId).map(Usuario::getNome).orElse(""), null, null, null, false, false, null, null, null, false,
-                null, null, null, null, false, null, null));
+                null, null, null, null, false, null, null, List.of(), null, false, null));
     }
 
     @Transactional
     public PerfilResponse salvar(UUID usuarioId, PerfilRequest r) {
-        PerfilProfissional.Dados dados = validar(r);
+        PerfilProfissional.Dados dados = validar(r, r.oferta() == null ? null : json.writeValueAsString(linhasDaOferta(r.oferta())));
         travar(); // duas primeiras gravações não criam dois perfis
         Optional<PerfilProfissional> existente = perfis.findByUsuarioId(usuarioId);
         if (existente.isEmpty() ? r.versao() != null : !existente.get().getVersao().equals(r.versao())) {
@@ -109,6 +122,14 @@ public class PerfilProfissionalService {
         // Ligar os planos publica dado comercial da consultoria: pede a permissão de quem o vê.
         if (dados.mostrarPlanos() && !existente.map(PerfilProfissional::isMostrarPlanos).orElse(false)) {
             AcessoAtual.exigir("FINANCEIRO_LER");
+        }
+        // Só a troca é conferida: plano arquivado depois de destacado não pode travar o resto do formulário.
+        if (dados.planoDestacadoId() != null
+                && !dados.planoDestacadoId().equals(existente.map(PerfilProfissional::getPlanoDestacadoId).orElse(null))) {
+            AcessoAtual.exigir("FINANCEIRO_LER");
+            if (inscricoes.planosAMostrar().stream().noneMatch(x -> x.id().equals(dados.planoDestacadoId()))) {
+                throw invalido("planoDestacadoId", "Escolha um plano da lista.");
+            }
         }
         PerfilProfissional p = existente.orElseGet(() -> new PerfilProfissional(usuarioId, CodigoDeInscricao.novo()));
         p.alterar(dados);
@@ -175,7 +196,9 @@ public class PerfilProfissionalService {
         List<PerfilProfissional> todos = perfis.findAllByOrderByNomePublicoAscIdAsc();
         Map<UUID, Instant> comFoto = fotos.quaisTemFoto(todos.stream().map(PerfilProfissional::getId).toList()).stream()
                 .collect(Collectors.toMap(PerfilProfissionalFotoRepository.ComFoto::perfilId, PerfilProfissionalFotoRepository.ComFoto::atualizadaEm));
-        return todos.stream().map(p -> resposta(p, comFoto.get(p.getId())).semWhatsapp()).toList();
+        Map<UUID, Instant> comCapa = capas.quaisTemCapa(todos.stream().map(PerfilProfissional::getId).toList()).stream()
+                .collect(Collectors.toMap(PerfilProfissionalCapaRepository.ComCapa::perfilId, PerfilProfissionalCapaRepository.ComCapa::atualizadaEm));
+        return todos.stream().map(p -> resposta(p, comFoto.get(p.getId()), comCapa.get(p.getId())).semWhatsapp()).toList();
     }
 
     @Transactional
@@ -217,20 +240,65 @@ public class PerfilProfissionalService {
         return resposta(p).semWhatsapp();
     }
 
+    /** O que o treinador pode destacar: os planos que a página mostra (os mesmos da inscrição). */
+    @Transactional(readOnly = true)
+    public List<PlanoDaPagina> planosParaDestacar() {
+        return inscricoes.planosAMostrar();
+    }
+
     /** Mesmo formato e teto da foto da vitrine (só JPEG sem metadados); o perfil precisa já ter sido salvo. */
     @Transactional
     public PerfilResponse gravarFoto(UUID usuarioId, byte[] recebido) {
         travar();
         PerfilProfissional p = perfis.findByUsuarioId(usuarioId).orElseThrow(() -> invalido("foto", "Salve o perfil antes de enviar a foto."));
-        byte[] jpeg = FotosDaVitrineService.limpar(recebido);
-        if (!limite.fotoDaVitrineCabe(Objects.requireNonNull(TenantContext.get()), FOTOS_POR_DIA)) {
-            throw FotoException.limiteDoDia();
-        }
+        byte[] jpeg = imagemAceita(recebido);
         PerfilProfissionalFoto foto = fotos.findById(p.getId()).orElseGet(() -> new PerfilProfissionalFoto(p.getId()));
         foto.trocar(jpeg, Instant.now());
         fotos.saveAndFlush(foto);
         auditoria.registrarEvento("PERFIL_PROFISSIONAL_FOTO_ALTERADA", "PERFIL_PROFISSIONAL", p.getId(), "Trocou a foto do perfil profissional.");
         return resposta(p, foto.getAtualizadaEm());
+    }
+
+    /** A capa segue os limites e o teto diário da foto. */
+    @Transactional
+    public PerfilResponse gravarCapa(UUID usuarioId, byte[] recebido) {
+        travar();
+        PerfilProfissional p = perfis.findByUsuarioId(usuarioId).orElseThrow(() -> invalido("capa", "Salve o perfil antes de enviar a capa."));
+        byte[] jpeg = imagemAceita(recebido);
+        PerfilProfissionalCapa capa = capas.findById(p.getId()).orElseGet(() -> new PerfilProfissionalCapa(p.getId()));
+        capa.trocar(jpeg, Instant.now());
+        capas.saveAndFlush(capa);
+        auditoria.registrarEvento("PERFIL_PROFISSIONAL_CAPA_ALTERADA", "PERFIL_PROFISSIONAL", p.getId(), "Trocou a capa do perfil profissional.");
+        return resposta(p);
+    }
+
+    @Transactional
+    public void removerCapa(UUID usuarioId) {
+        travar();
+        perfis.findByUsuarioId(usuarioId).ifPresent(p -> capas.findById(p.getId()).ifPresent(capa -> {
+            capas.delete(capa);
+            auditoria.registrarEvento("PERFIL_PROFISSIONAL_CAPA_REMOVIDA", "PERFIL_PROFISSIONAL", p.getId(), "Removeu a capa do perfil profissional.");
+        }));
+    }
+
+    @Transactional(readOnly = true)
+    public byte[] minhaCapa(UUID usuarioId) {
+        return perfis.findByUsuarioId(usuarioId).flatMap(p -> capas.findById(p.getId())).map(PerfilProfissionalCapa::getJpeg)
+                .orElseThrow(PerfilProfissionalService::semFoto);
+    }
+
+    /** Como {@link #foto(UUID)}: só depois de a busca pública confirmar que o perfil está visível. */
+    @Transactional(readOnly = true)
+    public byte[] capa(UUID perfilId) {
+        return capas.findById(perfilId).map(PerfilProfissionalCapa::getJpeg).orElseThrow(PerfilProfissionalService::semFoto);
+    }
+
+    private byte[] imagemAceita(byte[] recebido) {
+        byte[] jpeg = FotosDaVitrineService.limpar(recebido);
+        if (!limite.fotoDaVitrineCabe(Objects.requireNonNull(TenantContext.get()), FOTOS_POR_DIA)) {
+            throw FotoException.limiteDoDia();
+        }
+        return jpeg;
     }
 
     @Transactional
@@ -284,7 +352,9 @@ public class PerfilProfissionalService {
         MarcaPublica m = marcaDaSessao();
         Instant foto = fotoDe(p);
         List<PlanoDoPerfil> planos = !p.isMostrarPlanos() ? List.of() : inscricoes.planosAMostrar().stream()
-                .map(x -> new PlanoDoPerfil(x.nome(), x.periodicidade().name(), x.valorCentavos())).toList();
+                .map(x -> new PlanoDoPerfil(x.nome(), x.periodicidade().name(), x.valorCentavos(),
+                        x.id().equals(p.getPlanoDestacadoId()))).toList();
+        Instant capa = capaDe(p);
         String codigoDaLoja = null;
         if (vitrine.lojaEfetiva()) {
             PaginaResponse pagina = loja.ler();
@@ -295,7 +365,7 @@ public class PerfilProfissionalService {
                 p.getRegistroProfissional(), p.registroVerificado(hoje) ? p.getVerificadoEm() : null, foto != null, foto,
                 p.getWhatsapp() != null, planos,
                 new MarcaDaLoja(m.nome(), m.corPrimaria(), m.fonteTitulo(), m.temaPadrao(), m.logoUrl()), codigoDaLoja,
-                consentimento(m.nome()), atendimentos(p.getUsuarioId()));
+                consentimento(m.nome()), atendimentos(p.getUsuarioId()), oferta(p), capa != null, capa);
     }
 
     /** Os links de reserva ativos, só de quem ainda pode mexer na agenda (senão o link responde 404). */
@@ -316,20 +386,46 @@ public class PerfilProfissionalService {
                 .findFirst().orElse(null);
     }
 
+    private Instant capaDe(PerfilProfissional p) {
+        return capas.atualizadaEm(p.getId()).orElse(null);
+    }
+
+    private List<ItemDaOferta> oferta(PerfilProfissional p) {
+        return p.getOferta() == null ? List.of() : List.of(json.readValue(p.getOferta(), ItemDaOferta[].class));
+    }
+
     private PerfilResponse resposta(PerfilProfissional p) {
         return resposta(p, fotoDe(p));
     }
 
-    private static PerfilResponse resposta(PerfilProfissional p, Instant foto) {
+    private PerfilResponse resposta(PerfilProfissional p, Instant foto) {
+        return resposta(p, foto, capaDe(p));
+    }
+
+    private PerfilResponse resposta(PerfilProfissional p, Instant foto, Instant capa) {
         Verificacao v = p.getVerificadoEm() == null ? null : new Verificacao(p.getVerificadoEm(), p.getVerificadoAte(),
                 p.getVerificadoFonte(), p.registroVerificado(FaixaDeData.hoje()));
         return new PerfilResponse(p.getId(), p.getCodigoPublico(), p.isPublicado(), p.getNomePublico(), p.getApresentacao(), p.getFormacao(),
                 p.getEspecialidades(), p.isAtendeOnline(), p.isAtendePresencial(), p.getCidade(), p.getUf(), p.getPrecoMensalCentavos(),
                 p.isMostrarPlanos(), p.getAvaliacaoInicial(), p.getWhatsapp(), p.getRegistroProfissional(), v, foto != null, foto,
-                p.getVersao());
+                p.getVersao(), oferta(p), p.getPlanoDestacadoId(), capa != null, capa);
     }
 
-    static PerfilProfissional.Dados validar(PerfilRequest r) {
+    /** Linha sem texto é descartada (o app não inventa nenhuma); ícone fora da lista, linha longa ou a sexta linha recusam. */
+    static List<ItemDaOferta> linhasDaOferta(List<ItemDaOferta> enviadas) {
+        List<ItemDaOferta> linhas = enviadas.stream().filter(i -> i != null && Buscas.opcional(i.texto()) != null)
+                .map(i -> new ItemDaOferta(i.icone(), i.texto().strip())).toList();
+        String erro = linhas.size() > LINHAS_DA_OFERTA ? "Use até " + LINHAS_DA_OFERTA + " linhas."
+                : linhas.stream().anyMatch(i -> i.texto().length() > LETRAS_DA_OFERTA) ? "Use até " + LETRAS_DA_OFERTA + " caracteres por linha."
+                : linhas.stream().anyMatch(i -> i.icone() == null || !ICONES_DA_OFERTA.contains(i.icone())) ? "Escolha o ícone de cada linha."
+                : null;
+        if (erro != null) {
+            throw invalido("oferta", erro);
+        }
+        return linhas;
+    }
+
+    static PerfilProfissional.Dados validar(PerfilRequest r, String oferta) {
         List<FieldError> erros = new ArrayList<>();
         String nome = texto(erros, "nomePublico", r.nomePublico(), 120);
         if (nome == null || nome.length() < 2) {
@@ -353,7 +449,8 @@ public class PerfilProfissionalService {
                 texto(erros, "formacao", r.formacao(), 500), texto(erros, "especialidades", r.especialidades(), 200),
                 Boolean.TRUE.equals(r.atendeOnline()), Boolean.TRUE.equals(r.atendePresencial()), texto(erros, "cidade", r.cidade(), 80),
                 uf, preco, Boolean.TRUE.equals(r.mostrarPlanos()), texto(erros, "avaliacaoInicial", r.avaliacaoInicial(), 200), whatsapp,
-                texto(erros, "registroProfissional", r.registroProfissional(), 40));
+                texto(erros, "registroProfissional", r.registroProfissional(), 40), "[]".equals(oferta) ? null : oferta,
+                r.planoDestacadoId());
         if (!erros.isEmpty()) {
             throw new ValidacaoException("Confira os dados do perfil.", "PERFIL_PROFISSIONAL_INVALIDO", erros);
         }

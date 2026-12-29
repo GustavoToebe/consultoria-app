@@ -1,6 +1,6 @@
 # Cardio e HIIT
 
-Situação: Em andamento: P1, P3 e P4a na leva 1; P2, P4b, a Ajuda/guia e a chave D16 (`TREINOS_CARDIO_INTERVALADO_HABILITADO`, **ligada por padrão desde 30/11**, sem exceção) na leva 2 (27/11), aguardando verificação final e push; P5 do plano (PDF, exportação e modelos) por conferir · Onde: branch `leva-2` · Atualizado: 30/11/2026
+Situação: Em andamento: P1, P3 e P4a na leva 1; P2, P4b, a Ajuda/guia e a chave D16 (`TREINOS_CARDIO_INTERVALADO_HABILITADO`, **ligada por padrão desde 30/11**, sem exceção) na leva 2 (27/11), aguardando verificação final e push; P5 do plano (PDF, exportação e modelos) por conferir · Onde: branch `leva-2` · entregas de 29/12 (P6 e P7) na branch `cardio-bloco-melhor` · Atualizado: 29/12/2026
 
 Base: `main` em `fb57efa9`, com trabalho não commitado de outras frentes na árvore. Validade: este contrato vale enquanto
 `ConteudoTreino.Cardio`, `formatoDoPacote.cardio` e `exercicio` (biblioteca) estiverem como no mapa abaixo. Se alguém mexer
@@ -241,6 +241,11 @@ offline. Em Java, todo `new Cardio(` com os 11 componentes precisa receber os ca
   - Exportação: o JSON do plano sai inteiro, sem mudança esperada; só conferir.
   - Modelos e receitas padrão (`SemanasPadrao`, `receitas-padrao/semanas/*.json`) só têm o texto antigo e não mudam.
   - `importarTreinoDeTexto` continua gerando o formato antigo, que é válido (melhoria opcional fora do escopo) — commit/run: —
+
+- [x] P6. (29/12, pedido "cardio e sair", entrega 2) Bloco novo em tom neutro, controles novos e `ui/DesenhoDoTreino` — commit: `51079d0a6`
+- [x] P7. (29/12, pedido "cardio e sair", entrega 3) Receitas de cardio: folha "Usar receita" no modo cardio, "Salvar como receita", Planejamento com o editor de cardio, 9 prontas (`ReceitasPadrao.cardio()`, V395 provisória) e Ajuda — commit/run: — (branch `cardio-bloco-melhor`, sem commit)
+  - As 9 prontas foram aprovadas pelo Gustavo em 29/12, com os tempos e zonas como estão (ajuste depois pede migration nova).
+  - Renumerar a V395 e acertar o total dos dois testes no merge com a `main`.
 
 ## Critérios de aceite
 - Plano antigo com contínuo ou intervalado publica, replica e chega ao aluno como antes, sem nenhuma chave nova no JSON. O contínuo salvo pelo editor novo também sai sem chave nova.

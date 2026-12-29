@@ -64,8 +64,12 @@ const PERFIL: PerfilDaComunidade = {
   temFoto: false, atividade: { diasTreinadosUltimos30: [], ultimasConquistas: [] }, recordes: [],
 };
 const RANKING: Ranking = {
-  periodo: 'MES', mes: '2026-10', ativo: true, participa: true, podeParticipar: true, voce: { posicao: 2, nome: 'Aluno Fictício', xp: 80, ehVoce: true },
-  primeiros: [{ posicao: 1, nome: NOME_DO_COLEGA, xp: 130, ehVoce: false }, { posicao: 2, nome: 'Aluno Fictício', xp: 80, ehVoce: true }],
+  periodo: 'MES', mes: '2026-10', ativo: true, participa: true, podeParticipar: true, impedimentoDoRanking: null,
+  voce: { posicao: 2, nome: 'Aluno Fictício', xp: 80, ehVoce: true, autorId: ALUNO.id, patente: PATENTE_BRONZE },
+  primeiros: [
+    { posicao: 1, nome: NOME_DO_COLEGA, xp: 130, ehVoce: false, autorId: 'u2', patente: PATENTE_BRONZE },
+    { posicao: 2, nome: 'Aluno Fictício', xp: 80, ehVoce: true, autorId: ALUNO.id, patente: PATENTE_BRONZE },
+  ],
 };
 
 const COMENTARIOS: ComentarioDoMural[] = [
@@ -193,7 +197,7 @@ for (const largura of [390, 1280]) {
     test('aluno: mural, vídeos e o ranking do mês; um h1 e selos neutros', async ({ page }) => {
       await tema(page, ALUNO.id, 'CLARO');
       const api = await simularApi(page, { ...(await sessaoDeAluno(page)), ...(await sessao(page, ALUNO, { retornoHabilitado: true })), ...cheia,
-        // Com o retorno ligado (a patente e o ranking pedem), o app do aluno também lê as conclusões e as notas.
+        // Com o retorno ligado (o elo e o ranking pedem), o app do aluno também lê as conclusões e as notas.
         'GET /aluno/sessoes-concluidas': { corpo: { totalConcluidos: 0, sessoes: [] } },
         'GET /aluno/notas-de-exercicio/ultimas': { corpo: { ultimas: [] } }, 'GET /aluno/notas-de-exercicio': { corpo: { notas: [] } } });
       await page.goto(MURAL_DOS_ALUNOS);
@@ -228,8 +232,8 @@ for (const largura of [390, 1280]) {
 
       await page.getByRole('tab', { name: 'Ranking' }).click();
       await expect(page.getByRole('heading', { name: 'Ranking do mês' })).toBeVisible();
-      await expect(page.getByLabel('2º, Aluno Fictício, você, 80 XP')).toBeVisible();
-      await expect(page.getByRole('heading', { name: 'Sua patente' })).toBeVisible();
+      await expect(page.getByLabel('2º, Aluno Fictício, você, Bronze II, 80 XP')).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Seu elo' })).toBeVisible();
       await capturar(page, `aluno-ranking-${largura}`);
       expect(api.naoTratadas).toEqual([]);
       expect(api.errosDaPagina).toEqual([]);
@@ -331,14 +335,14 @@ for (const largura of [390, 1280]) {
       await page.getByRole('tab', { name: 'Vídeos' }).click();
       await expect(page.getByText('Nenhum vídeo por enquanto.')).toBeVisible();
       await page.getByRole('tab', { name: 'Ranking' }).click();
-      await expect(page.getByRole('button', { name: 'Participar do ranking' })).toBeVisible();
+      await expect(page.getByText('Ninguém pontuou neste mês ainda.')).toBeVisible();
       await capturar(page, `aluno-vazio-${largura}`);
 
       await page.context().setOffline(true);
       await expect(page.getByText(/^Sem conexão\. O mural/)).toBeVisible();
       // As abas ficam (dá para ir aos campeonatos já lidos); o conteúdo das outras some.
       await expect(page.getByRole('tab', { name: 'Campeonatos' })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Participar do ranking' })).toHaveCount(0);
+      await expect(page.getByText('Ninguém pontuou neste mês ainda.')).toHaveCount(0);
       await capturar(page, `aluno-offline-${largura}`);
       await page.context().setOffline(false);
       expect(api.errosDaPagina).toEqual([]);
@@ -606,7 +610,7 @@ for (const largura of [390, 1280]) {
         const folha = page.getByRole('dialog', { name: 'Perfil na Comunidade' });
         await expect(folha.getByText(NOME_DO_COLEGA, { exact: true })).toBeVisible();
         await expect(folha.getByText('«Fictí»')).toHaveCount(0);
-        await expect(folha.getByText('8 treinos concluídos')).toBeVisible();
+        await expect(folha.getByRole('list', { name: 'Números do perfil' })).toContainText('8Treinos');
         await expect(folha.getByText('Bronze II', { exact: true })).toBeVisible();
         await expect(folha.getByText('Primeiro treino', { exact: true })).toBeVisible();
         // Nunca horário de conquista.
@@ -644,7 +648,7 @@ for (const largura of [390, 1280]) {
       await autor.click();
       await expect(folha.getByText('Perfil não encontrado.')).toBeVisible();
       await expect(folha.getByRole('button', { name: 'Tentar de novo' })).toHaveCount(0);
-      await expect(folha.getByText('8 treinos concluídos')).toHaveCount(0);
+      await expect(folha.getByRole('list', { name: 'Números do perfil' })).toHaveCount(0);
       await capturar(page, `aluno-perfil-404-${largura}`);
       await page.keyboard.press('Escape');
       await expect(folha).toHaveCount(0);
@@ -654,7 +658,7 @@ for (const largura of [390, 1280]) {
       await expect(folha.getByRole('button', { name: 'Tentar de novo' })).toBeVisible();
       resposta = 'meu';
       await folha.getByRole('button', { name: 'Tentar de novo' }).click();
-      await expect(folha.getByText('8 treinos concluídos')).toBeVisible();
+      await expect(folha.getByRole('list', { name: 'Números do perfil' })).toContainText('8Treinos');
       // O próprio perfil leva ao "Meu perfil" da Conta, fechando a folha (conta do aluno reorganizada, 23/11: o `?secao=`
       // abre o detalhe "Meu perfil" em folha, como o atalho do aviso).
       await folha.getByRole('button', { name: 'Editar meu perfil' }).click();
@@ -759,7 +763,7 @@ for (const largura of [390, 1280]) {
       // Perfil do colega por cima dos comentários; o Esc fecha só o perfil.
       await folha.getByRole('button', { name: `Ver perfil de ${NOME_DO_COLEGA}` }).click();
       const perfil = page.getByRole('dialog', { name: 'Perfil na Comunidade' });
-      await expect(perfil.getByText('8 treinos concluídos')).toBeVisible();
+      await expect(perfil.getByRole('list', { name: 'Números do perfil' })).toContainText('8Treinos');
       await capturar(page, `aluno-comentarios-perfil-${largura}`);
       await page.keyboard.press('Escape');
       await expect(perfil).toHaveCount(0);

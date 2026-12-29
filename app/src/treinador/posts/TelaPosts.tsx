@@ -10,6 +10,7 @@ import { ALTURAS, LARGURA_DA_ARTE } from '../../dominio/arte';
 import { hojeEmBrasilia } from '../../dominio/financeiro';
 import { contagemDePaginas, NOMES_DO_FORMATO, novoPost, type MarcaDoPost } from '../../dominio/post';
 import { sugestoesDoDia, type SugestaoDePost } from '../../dominio/sugestoesDePost';
+import { cabecalhoDosTemas } from '../../dominio/temasDeHoje';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, LARGURA_LISTA, RAIO } from '../../tema/tokens';
@@ -40,7 +41,11 @@ const EM_BRANCO = '/treinador/posts/novo';
 const COM_O_OVER = '/treinador/posts/novo?over=1';
 const SEM_IMAGEM = () => Promise.reject(new Error('Sugestão não tem imagem.'));
 
-/** Posts da consultoria: temas do dia (sem eles, as sugestões fixas) e os rascunhos guardados no servidor. Abrir um post novo não grava nada. */
+/** Iguais para todas as consultorias, por isso podem ficar no módulo: a leitura que falha não os troca pelas sugestões. */
+let temasLidos: Awaited<ReturnType<typeof temasDeHoje>> | undefined;
+const temasOuOsJaLidos = () => temasDeHoje().then((r) => (temasLidos = r), () => temasLidos ?? { data: null, atualizadoEm: null, temas: [] });
+
+/** Posts da consultoria: os últimos temas buscados (sem nenhum, as sugestões fixas) e os rascunhos guardados no servidor. Abrir um post novo não grava nada. */
 export function TelaPosts() {
   const marca = useMarcaDoPost();
   const { agenteHabilitado, pode, suporte } = useSessao();
@@ -48,19 +53,23 @@ export function TelaPosts() {
   const { largura, aoMedir } = useFaixaDeLargura();
   const lista = useCarregar('posts', listarDepoisDoDescarte);
   const { recarregar } = lista;
-  useFocusEffect(useCallback(() => recarregar(), [recarregar]));
+  const hoje = hojeEmBrasilia();
+  const temas = useCarregar(`temas-${hoje}`, temasOuOsJaLidos);
+  const { recarregar: recarregarTemas } = temas;
+  // Ao voltar também os temas: os do dia podem ter chegado.
+  useFocusEffect(useCallback(() => { recarregar(); recarregarTemas(); }, [recarregar, recarregarTemas]));
   const [escolhendo, setEscolhendo] = useState(false);
   const [menu, setMenu] = useState<ResumoDoPost | null>(null);
   const [excluindo, setExcluindo] = useState<ResumoDoPost | null>(null);
   const [apagando, setApagando] = useState(false);
   const [erroAoExcluir, setErroAoExcluir] = useState<string | null>(null);
   const [aVista, setAVista] = useState(POR_VEZ);
-  const hoje = hojeEmBrasilia();
   const posts = lista.dados;
-  // Sem tema nenhum ou com a leitura falhando, valem as sugestões fixas: a faixa nunca vira erro.
-  const temas = useCarregar(`temas-${hoje}`, temasDeHoje);
+  // Sem tema nenhum ou com a primeira leitura falhando, valem as sugestões fixas: a faixa nunca vira erro nem pisca ao voltar.
   const comTemas = !!temas.dados?.temas.length;
-  const semTemas = !comTemas && !temas.carregando;
+  const cabecalho = comTemas ? cabecalhoDosTemas(temas.dados!.data!, temas.dados!.atualizadoEm!, hoje) : null;
+  const tituloDosTemas = cabecalho?.titulo ?? 'Temas';
+  const semTemas = !!temas.dados && !comTemas;
   const comOver = assistenteVisivel(agenteHabilitado, pode) && !suporte;
   const { colunas, capa } = capasPorLinha(largura);
 
@@ -85,11 +94,11 @@ export function TelaPosts() {
 
       <View style={estilos.secao} onLayout={aoMedir}>
         <View style={estilos.topo}>
-          <Texto variante="subtitulo" nivel={2}>{semTemas ? 'Sugestões' : 'Temas de hoje'}</Texto>
-          <Texto variante="suave">{semTemas ? 'Ideias prontas para editar. Mudam todo dia.' : 'Assuntos para o seu próximo post, com a fonte. Mudam todo dia.'}</Texto>
+          <Texto variante="subtitulo" nivel={2}>{semTemas ? 'Sugestões' : tituloDosTemas}</Texto>
+          <Texto variante="suave">{semTemas ? 'Ideias prontas para editar. Mudam todo dia.' : cabecalho?.atualizado ?? 'Assuntos para o seu próximo post, com a fonte.'}</Texto>
         </View>
-        {!comTemas && temas.carregando ? <Esqueleto texto="Carregando os temas de hoje" cartoes={1} /> : null}
-        {largura > 0 && temas.dados && comTemas ? <TemasDeHoje temas={temas.dados.temas} largura={largura} comOver={comOver} /> : null}
+        {!temas.dados ? <Esqueleto texto="Carregando os temas de hoje" cartoes={1} /> : null}
+        {largura > 0 && temas.dados && comTemas ? <TemasDeHoje titulo={tituloDosTemas} temas={temas.dados.temas} largura={largura} comOver={comOver} /> : null}
         {largura > 0 && semTemas ? (
           <View role="list" aria-label="Sugestões" style={estilos.capas}>
             {sugestoesDoDia(hoje, sugestoesNaTela(colunas)).map((s) => <CartaoDaSugestao key={s.id} sugestao={s} marca={marca} capa={capa} />)}
@@ -102,7 +111,7 @@ export function TelaPosts() {
           <Texto variante="subtitulo" nivel={2}>Seus posts</Texto>
           {posts ? (
             <Texto variante="suave">
-              {posts.length === 0 ? `Nenhum post ainda. Comece do zero ou por ${semTemas ? 'uma das sugestões' : 'um dos temas de hoje'}.`
+              {posts.length === 0 ? `Nenhum post ainda. Comece do zero ou por ${semTemas ? 'uma das sugestões' : `um dos ${tituloDosTemas.toLowerCase()}`}.`
                 : posts.length === 1 ? '1 rascunho guardado na consultoria.' : `${posts.length} rascunhos guardados na consultoria.`}
             </Texto>
           ) : null}

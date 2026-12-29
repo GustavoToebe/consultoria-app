@@ -8,7 +8,9 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.TenantId;
+import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -89,6 +91,13 @@ public class PerfilProfissional {
     @Column(name = "registro_verificado_por")
     private UUID verificadoPor;
 
+    /** Lista de {@code {icone, texto}} em JSON (V393); nula sem nenhuma linha. Quem converte é o service. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    private String oferta;
+
+    @Column(name = "plano_destacado_id")
+    private UUID planoDestacadoId;
+
     @Column(name = "criado_em", nullable = false, updatable = false)
     private Instant criadoEm = Instant.now();
 
@@ -101,7 +110,7 @@ public class PerfilProfissional {
     /** O que o formulário grava, já validado e normalizado. */
     record Dados(String nomePublico, String apresentacao, String formacao, String especialidades, boolean atendeOnline,
                  boolean atendePresencial, String cidade, String uf, Long precoMensalCentavos, boolean mostrarPlanos,
-                 String avaliacaoInicial, String whatsapp, String registroProfissional) {
+                 String avaliacaoInicial, String whatsapp, String registroProfissional, String oferta, UUID planoDestacadoId) {
     }
 
     protected PerfilProfissional() {
@@ -132,6 +141,8 @@ public class PerfilProfissional {
         this.avaliacaoInicial = d.avaliacaoInicial();
         this.whatsapp = d.whatsapp();
         this.registroProfissional = d.registroProfissional();
+        this.oferta = d.oferta();
+        this.planoDestacadoId = d.planoDestacadoId();
         tocar();
     }
 
@@ -186,6 +197,8 @@ public class PerfilProfissional {
     LocalDate getVerificadoAte() { return verificadoAte; }
     String getVerificadoFonte() { return verificadoFonte; }
     Long getVersao() { return versao; }
+    String getOferta() { return oferta; }
+    UUID getPlanoDestacadoId() { return planoDestacadoId; }
 
     @Override
     public String toString() {

@@ -66,6 +66,7 @@ public class ComunidadeService {
     private final ComunidadePodRepository pods;
     private final PlaylistsService playlists;
     private final DesafiosService desafios;
+    private final ForaDaComunidade fora;
 
     public ComunidadeService(ComunidadeAulaRepository aulas,
                              ComunidadeAulaComentarioRepository aulaComentarios,
@@ -85,7 +86,9 @@ public class ComunidadeService {
                              ComunidadePodRepository pods,
                              PlaylistsService playlists,
                              DesafiosService desafios,
-                             ApplicationEventPublisher eventos) {
+                             ApplicationEventPublisher eventos,
+                             ForaDaComunidade fora) {
+        this.fora = fora;
         this.desafios = desafios;
         this.eventos = eventos;
         this.playlists = playlists;
@@ -166,7 +169,7 @@ public class ComunidadeService {
         exigirAula(aulaId, eu);
         Page<ComunidadeAulaComentario> pg = aulaComentarios.findByAulaIdAndOcultoFalseOrderByCriadoEmAscIdAsc(aulaId,
                 paginar(pagina, tamanho));
-        Map<UUID, VotanteDaComunidade> autores = alunosAutores(pg.getContent().stream().map(ComunidadeAulaComentario::getAutorId));
+        Map<UUID, Autor> autores = alunosAutores(pg.getContent().stream().map(ComunidadeAulaComentario::getAutorId));
         boolean paraAluno = souAluno(eu);
         return new PaginaDeComentarios(pg.getContent().stream()
                 .map(c -> comentario(c.getId(), c.getAutorId(), c.getAutorNome(), c.getAutorFotoUrl(), c.getTexto(), c.getCriadoEm(),
@@ -278,7 +281,7 @@ public class ComunidadeService {
         List<UUID> ids = page.getContent().stream().map(ComunidadeMuralPost::getId).toList();
         Map<UUID, String> nomesDosPods = nomesDosPods(page.getContent().stream().map(ComunidadeMuralPost::getPodId));
         // Uma consulta de cada coisa por página, não por post.
-        Map<UUID, VotanteDaComunidade> autores = alunosAutores(page.getContent().stream().map(ComunidadeMuralPost::getAutorId));
+        Map<UUID, Autor> autores = alunosAutores(page.getContent().stream().map(ComunidadeMuralPost::getAutorId));
         Map<UUID, List<ComunidadeMuralFotoRepository.IdDaFoto>> fotosDosPosts = new HashMap<>();
         Map<UUID, Long> denunciasDosPosts = new HashMap<>();
         Set<UUID> respondidos = new HashSet<>();
@@ -507,7 +510,7 @@ public class ComunidadeService {
         Page<ComunidadeMuralComentario> pg = TipoDePost.DUVIDA.name().equals(post.getTipo())
                 ? muralComentarios.findByPostIdAndOcultoFalseOrderByDaEquipeDescCriadoEmAscIdAsc(postId, daPagina)
                 : muralComentarios.findByPostIdAndOcultoFalseOrderByCriadoEmAscIdAsc(postId, daPagina);
-        Map<UUID, VotanteDaComunidade> autores = alunosAutores(pg.getContent().stream().map(ComunidadeMuralComentario::getAutorId));
+        Map<UUID, Autor> autores = alunosAutores(pg.getContent().stream().map(ComunidadeMuralComentario::getAutorId));
         boolean paraAluno = souAluno(eu);
         return new PaginaDeComentarios(pg.getContent().stream()
                 .map(c -> comentario(c.getId(), c.getAutorId(), c.getAutorNome(), c.getAutorFotoUrl(), c.getTexto(), c.getCriadoEm(),
@@ -559,36 +562,42 @@ public class ComunidadeService {
      * vem. O nome gravado no post é cópia do nome completo da hora da criação: para o aluno-visualizador ele nunca sai (ver
      * {@link #autorDe}).
      */
-    private Map<UUID, VotanteDaComunidade> alunosAutores(Stream<UUID> autores) {
+    private Map<UUID, Autor> alunosAutores(Stream<UUID> autores) {
         List<UUID> ids = autores.distinct().toList();
-        Map<UUID, VotanteDaComunidade> mapa = new HashMap<>();
+        Map<UUID, Autor> mapa = new HashMap<>();
         if (!ids.isEmpty()) {
-            for (VotanteDaComunidade a : alunos.votantesDaComunidade(ids)) {
-                mapa.putIfAbsent(a.usuarioId(), a);
+            List<VotanteDaComunidade> deAluno = alunos.votantesDaComunidade(ids);
+            Set<UUID> semAcesso = deAluno.isEmpty() ? Set.of() : fora.porPrazoOuContrato();
+            for (VotanteDaComunidade a : deAluno) {
+                mapa.putIfAbsent(a.usuarioId(), new Autor(a, a.ativo() && a.anonimizadoEm() == null
+                        && a.acessoDesativado() == null && !semAcesso.contains(a.alunoId())));
             }
         }
         return mapa;
     }
 
-    /** Nome e apelido como o visualizador vê; {@code ehAluno} = aluno ativo e não anonimizado (o perfil dele abre). */
+    /** O aluno autor e se o perfil dele abre ({@link ForaDaComunidade}). */
+    private record Autor(VotanteDaComunidade aluno, boolean perfilAbre) {}
+
+    /** Nome e apelido como o visualizador vê; {@code ehAluno} = aluno que os colegas veem ({@link ForaDaComunidade}): o perfil dele abre. */
     private record AutorNoMural(String nome, String apelido, boolean ehAluno) {}
 
     /**
      * Autor aluno: para a equipe, o nome gravado + o apelido atual (só ativo); para outro aluno, o nome montado por
      * {@link NomeExibido} a partir do aluno de hoje e {@code apelido} nulo (já entrou no nome). Autor da equipe: o nome gravado.
      */
-    private static AutorNoMural autorDe(Map<UUID, VotanteDaComunidade> alunos, UUID autorId, String nomeGravado, boolean paraAluno) {
-        VotanteDaComunidade a = alunos.get(autorId);
+    private static AutorNoMural autorDe(Map<UUID, Autor> alunos, UUID autorId, String nomeGravado, boolean paraAluno) {
+        Autor a = alunos.get(autorId);
         if (a == null) {
             return new AutorNoMural(nomeGravado, null, false);
         }
-        NomeExibido.Nome n = NomeExibido.doAluno(paraAluno, a, nomeGravado);
-        return new AutorNoMural(n.nome(), n.apelido(), a.ativo() && a.anonimizadoEm() == null);
+        NomeExibido.Nome n = NomeExibido.doAluno(paraAluno, a.aluno(), nomeGravado);
+        return new AutorNoMural(n.nome(), n.apelido(), a.perfilAbre());
     }
 
     private static ComentarioResponse comentario(UUID id, UUID autorId, String nomeGravado, String fotoUrl, String texto,
                                                  java.time.Instant criadoEm, boolean daEquipe,
-                                                 Map<UUID, VotanteDaComunidade> alunos, boolean paraAluno) {
+                                                 Map<UUID, Autor> alunos, boolean paraAluno) {
         AutorNoMural a = autorDe(alunos, autorId, nomeGravado, paraAluno);
         return new ComentarioResponse(id, autorId, a.nome(), a.apelido(), a.ehAluno(), fotoUrl, texto, criadoEm, daEquipe);
     }
@@ -614,7 +623,8 @@ public class ComunidadeService {
         var perfil = new PerfilExportado(aluno.getPerfilReservado(), aluno.getPerfilDestaques(),
                 aluno.getPerfilCor() == null ? null : aluno.getPerfilCor().name(),
                 aluno.getPerfilMoldura() == null ? null : aluno.getPerfilMoldura().name(),
-                aluno.getExibicaoDoNome() == null ? null : aluno.getExibicaoDoNome().name(), aluno.isRedesNaComunidade());
+                aluno.getExibicaoDoNome() == null ? null : aluno.getExibicaoDoNome().name(), aluno.isRedesNaComunidade(),
+                aluno.getPerfilRecordes());
         // Só o nome do próprio pod; a lista de membros é dado de terceiros e nunca sai.
         PodExportado pod = aluno.getPodId() == null ? null
                 : pods.findById(aluno.getPodId()).map(p -> new PodExportado(p.getNome())).orElse(null);

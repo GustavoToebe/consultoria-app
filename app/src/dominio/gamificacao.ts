@@ -1,5 +1,6 @@
 import type {
-  Emblema, FamiliaDoEmblema, LancamentoDeXp, PatenteDoAluno, Raridade, SequenciaDoAluno, Temporada, TemporadaDoHistorico,
+  Emblema, FamiliaDoEmblema, ImpedimentoDoRanking, LancamentoDeXp, PatenteDasRegras, PatenteDoAluno, PosicaoNoRanking, Raridade, SequenciaDoAluno,
+  Temporada, TemporadaDoHistorico,
 } from '../api/gamificacaoTipos';
 import { dataParaTela, inteiroComMilhar } from './formatos';
 
@@ -25,13 +26,31 @@ export const textoDoXp = (xp: number): string => `${String(xp).replace(/\B(?=(\d
 
 /** A barra até a próxima divisão; na Lenda, cheia. */
 export function progressoDaPatente(xp: number, patente: PatenteDoAluno, seguinte?: PatenteDoAluno | null) {
-  if (!patente.proximo || !seguinte) return { feito: 1, total: 1, texto: 'Você chegou à patente mais alta.' };
+  if (!patente.proximo || !seguinte) return { feito: 1, total: 1, texto: 'Você chegou ao elo mais alto.' };
   return {
     feito: Math.max(0, xp - patente.inicio),
     total: patente.proximo - patente.inicio,
     texto: `Faltam ${textoDoXp(Math.max(0, patente.proximo - xp))} para ${nomeDaPatente(seguinte)}`,
   };
 }
+
+/** Os elos da tela Elos, o mais alto em cima. `falta`: XP até a primeira divisão dele (0 nos já alcançados). */
+export const elosDoAluno = (elos: readonly PatenteDasRegras[], atual: PatenteDoAluno['codigo'], xp: number) =>
+  [...elos].reverse().map((e) => ({ ...e, atual: e.codigo === atual, falta: Math.max(0, e.divisoes[0].xp - xp) }));
+
+/** Nome acessível da linha do ranking: "1º, Nome, você, Ouro II, 240 XP". */
+export const rotuloDaPosicao = (p: PosicaoNoRanking): string =>
+  [`${p.posicao}º`, p.nome, p.ehVoce ? 'você' : null, p.patente ? nomeDaPatente(p.patente) : null, textoDoXp(p.xp)].filter(Boolean).join(', ');
+
+/** Por que não dá para entrar no ranking (ranking e interruptor em Meu perfil). Sem citar idade. */
+export const TEXTO_DO_IMPEDIMENTO: Record<ImpedimentoDoRanking, string> = {
+  SEM_DATA: 'Complete sua data de nascimento para entrar no ranking.',
+  MENOR: 'O ranking ainda não está disponível para a sua conta.',
+  RESERVADO: 'Seu perfil está reservado. Para entrar no ranking, deixe o perfil visível em Meu perfil.',
+};
+
+/** A tela do aviso, uma vez por aluno: diz o que os colegas passam a ver quando ela aparece. */
+export const TEXTO_DO_AVISO_DO_RANKING = 'Os colegas veem seu nome, elo, XP e posição no ranking e, no seu perfil, as semanas seguidas e os recordes de carga.';
 
 /** "Termina em 23 dias": o número vem da API, o app não olha a data. */
 export function textoDoFimDaTemporada({ diasRestantes }: Pick<Temporada, 'diasRestantes'>): string {

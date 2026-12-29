@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { ConfiguracaoDaGamificacao, ModoDaGamificacao } from '../../api/gamificacaoTipos';
-import { EXEMPLO_DA_PATENTE, exemploDoRanking, EXEMPLO_DOS_EMBLEMAS } from '../../dominio/explicacaoDaGamificacao';
+import { EXEMPLO_DA_PATENTE, exemploDoRanking, EXEMPLO_DOS_EMBLEMAS, textoDosAlunos } from '../../dominio/explicacaoDaGamificacao';
+import { LISTA_SEM_NASCIMENTO } from '../../dominio/filtrosDeAlunos';
 import { nomeDaPatente, textoDoXp } from '../../dominio/gamificacao';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
@@ -13,6 +14,7 @@ import { Divisor } from '../../ui/Divisor';
 import { Emblema } from '../../ui/Emblema';
 import { textoDoErro } from '../../ui/erros';
 import { MensagemErro } from '../../ui/Estados';
+import { LinkTexto } from '../../ui/LinkTexto';
 import { Patente } from '../../ui/Patente';
 import { Texto } from '../../ui/Texto';
 
@@ -27,8 +29,10 @@ const RANKING: Record<ModoDaGamificacao, string> = { PERMANENTE: 'Ranking do mê
  * As duas chaves da consultoria, gravadas ao marcar, cada uma no seu cartão com um exemplo fixo do que o aluno vê. Sem o `modo`
  * (regras carregando ou com falha), o exemplo sai sem XP: não se sabe qual das duas regras vale.
  */
-export function OQueOAlunoVe({ dados, modo, salvando, falha, aoSalvar, largura }: {
+export function OQueOAlunoVe({ dados, modo, semNascimento, salvando, falha, aoSalvar, largura }: {
   dados: ConfiguracaoDaGamificacao; modo?: ModoDaGamificacao; salvando: boolean; falha: unknown;
+  /** Alunos ativos sem data de nascimento, que por isso ficam fora do ranking; zero ou nulo, a linha não existe. */
+  semNascimento?: number | null;
   aoSalvar: (nova: ConfiguracaoDaGamificacao) => void; largura: number;
 }) {
   const { fatorTexto } = useTema();
@@ -39,20 +43,26 @@ export function OQueOAlunoVe({ dados, modo, salvando, falha, aoSalvar, largura }
     <Cartao titulo="O que o aluno vê">
       <View style={[estilos.cartoes, emLinha ? estilos.ladoALado : null]}>
         <CartaoDaChave testID="chave-patentes" emLinha={emLinha} ligado={dados.gamificacaoAtiva} chave={(
-          <CaixaSelecao emCartao={linhas} rotulo="Patentes e emblemas" ajuda="Patente no Início, emblemas e aviso a cada conquista."
+          <CaixaSelecao emCartao={linhas} rotulo="Elos e emblemas" ajuda="Elo no Início, emblemas e aviso a cada conquista."
             marcado={dados.gamificacaoAtiva} desabilitado={salvando} aoMudar={(v) => aoSalvar({ ...dados, gamificacaoAtiva: v })} />
         )}>
           <ExemploDaPatente modo={modo} />
         </CartaoDaChave>
         <CartaoDaChave testID="chave-ranking" emLinha={emLinha} ligado={ranking} chave={(
           <CaixaSelecao emCartao={linhas} rotulo={modo ? RANKING[modo] : 'Ranking'}
-            ajuda={dados.gamificacaoAtiva ? 'Só quem escolhe participar aparece.' : 'Ligue "Patentes e emblemas" para usar o ranking.'}
+            ajuda={dados.gamificacaoAtiva ? 'A entrada é automática e o aluno pode sair.' : 'Ligue "Elos e emblemas" para usar o ranking.'}
             marcado={ranking} desabilitado={salvando || !dados.gamificacaoAtiva} aoMudar={(v) => aoSalvar({ ...dados, rankingAtivo: v })} />
         )}>
           <ExemploDoRanking modo={modo} />
         </CartaoDaChave>
       </View>
       {falha ? <MensagemErro texto={textoDoErro(falha)} erro={falha} /> : null}
+      {semNascimento ? (
+        <View style={estilos.semNascimento}>
+          <LinkTexto href={LISTA_SEM_NASCIMENTO} texto={`${textoDosAlunos(semNascimento)} sem data de nascimento`} />
+          <Texto variante="suave">Sem a data, o aluno não entra no ranking.</Texto>
+        </View>
+      ) : null}
       <Texto variante="pequeno">Desligou e religou? O que os alunos fizeram no período conta.</Texto>
     </Cartao>
   );
@@ -106,6 +116,7 @@ function ExemploDoRanking({ modo }: { modo?: ModoDaGamificacao }) {
       {exemploDoRanking(modo ?? 'PERMANENTE').map((p) => (
         <View key={p.posicao} style={estilos.linha}>
           <Texto numerico style={estilos.posicao}>{`${p.posicao}º`}</Texto>
+          {p.patente ? <Patente patente={p.patente} tamanho={24} /> : null}
           <Texto style={[estilos.cresce, p.ehVoce ? estilos.semi : null]}>{p.ehVoce ? `${p.nome} (você)` : p.nome}</Texto>
           {modo ? <Texto numerico>{textoDoXp(p.xp)}</Texto> : null}
         </View>
@@ -124,6 +135,7 @@ const estilos = StyleSheet.create({
   // A sobra de altura do cartão mais baixo se divide entre as linhas do exemplo.
   conteudo: { flexGrow: 1, justifyContent: 'space-between', gap: espaco(1) },
   linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), minHeight: 28 },
+  semNascimento: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1.5) },
   emblema: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },
   posicao: { minWidth: 28, fontFamily: fontes.semi },
   semi: { fontFamily: fontes.semi },

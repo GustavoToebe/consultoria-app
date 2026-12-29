@@ -112,6 +112,8 @@ export interface EuResponse {
   migracaoAssistidaHabilitada?: boolean;
   /** Avisos pelo WhatsApp oficial da Meta ligados na plataforma; falso ou ausente = o app esconde tudo. */
   whatsappHabilitado?: boolean;
+  /** Conversas pelo WhatsApp dentro do app; desligadas, nada delas aparece. */
+  whatsappConversasHabilitado?: boolean;
   /** Sincronização com o Google Agenda ligada na plataforma (só equipe); falso ou ausente = o app esconde tudo. */
   googleAgendaHabilitado?: boolean;
   /** Domínio de e-mail próprio da consultoria ligado na plataforma; falso ou ausente = o app esconde tudo. */
@@ -215,6 +217,8 @@ export interface ConfiguracaoPublica {
   cadastroValidadeHoras?: number;
   /** E-mail de verdade ligado: `/aluno/entrar` oferece o código de 6 dígitos. Falso ou ausente = só senha e convite. */
   otpEmailDisponivel?: boolean;
+  /** APK atual para oferecer no Android; ausente = sem APK, o aluno recebe o PWA. */
+  androidApkUrl?: string;
 }
 
 /** `POST /auth/otp/solicitar` (202 só com o código enviado; 404, 429 e 503 explícitos, D19) e as rotas de código da conta (202 sempre). */
@@ -469,6 +473,8 @@ export interface MeusDadosResponse {
   emailDeAcesso?: string | null;
   telefone?: string | null;
   cpf?: string | null;
+  /** `AAAA-MM-DD`; vazia, o aluno preenche uma vez (corrigir é com o treinador). */
+  dataNascimento?: string | null;
   endereco?: EnderecoDoAluno | null;
   /** `MASCULINO`, `FEMININO` ou `OUTRO`. Ausente ou nulo = não informado. */
   sexo?: string | null;
@@ -482,6 +488,8 @@ export interface MeusDadosResponse {
   facebook?: string | null;
   linkedin?: string | null;
   telegram?: string | null;
+  /** Ausente ou nula = não informada. */
+  profissao?: string | null;
   versao: number;
 }
 
@@ -494,6 +502,8 @@ export interface MeusDadosRequest {
   mostrarRedesNaComunidade?: boolean;
   telefone: string | null;
   cpf: string | null;
+  /** Como o CPF: só vai quando o cadastro está vazio e o aluno preencheu; ausente = não mexe. */
+  dataNascimento?: string;
   endereco: EnderecoDoAluno | null;
   sexo: string | null;
   /** Substituem (em branco apaga); a API aceita `@usuario`, usuário ou link e grava só o usuário. */
@@ -504,6 +514,8 @@ export interface MeusDadosRequest {
   facebook?: string | null;
   linkedin?: string | null;
   telegram?: string | null;
+  /** Até 80. Ausente ou `null` mantém; em branco apaga. */
+  profissao?: string | null;
   versao: number;
 }
 
@@ -513,10 +525,21 @@ export interface EmailDeAcessoAlterado {
   emailEnviado: boolean;
 }
 
+/** Uma profissão já usada (grafia mais comum; acento e caixa não separam) e quantos a têm. */
+export interface OpcaoDeProfissao { nome: string; total: number }
+
+/** `GET /alunos/profissoes` e `GET /inscricoes/profissoes`: opções do filtro (e sugestões ao digitar). */
+export interface Profissoes { itens: OpcaoDeProfissao[]; naoInformada: number }
+
+/** `POST /alunos/profissoes/preencher`: só quantidades; `acimaDoLimite` ficou sem, por a resposta passar de 80. */
+export interface ProfissoesPreenchidas { pelaAnamnese: number; pelaInscricao: number; acimaDoLimite: number }
+
 export interface AlunoDetalhe {
   id: string;
   nome: string;
   email: string | null;
+  /** Omitida quando não há (`ALUNO_LER`). */
+  profissao?: string | null;
   /** Do usuário do aluno (só depois que ele cria o acesso); visível com `ALUNO_LER`. */
   telefone?: string | null;
   objetivo?: string | null;
@@ -552,6 +575,8 @@ export interface AlunoDetalhe {
   pausaAutomaticaNunca?: boolean;
   /** "Não usar IA com os dados de saúde deste aluno". Só com `ALUNO_SENSIVEL_LER`; ausente = falso. */
   semIaNaSaude?: boolean;
+  /** App usado por último (ficha); ausente sem registro ou sem como afirmar. `apkUrl`: destino da migração, se houver APK. */
+  appDoAluno?: { situacao: 'ATUALIZADO' | 'DESATUALIZADO' | 'ANDROID_ANTIGO'; desde?: string; apkUrl?: string };
   /** Usuário (sem `@`) no Instagram e no TikTok; opcionais, só quem lê dados de contato (`ALUNO_LER`). */
   instagram?: string | null;
   tiktok?: string | null;
@@ -601,6 +626,8 @@ export interface AlunoRequest {
   responsavelId?:string|null;
   nome: string;
   email: string | null;
+  /** Até 80. Ausente ou `null` não mexe; em branco apaga. */
+  profissao?: string | null;
   /** Sem acesso fica no cadastro e passa ao acesso quando o aluno entrar. Ausente/`null` não mexe; texto em branco apaga. */
   telefone?: string | null;
   objetivo?: string | null;
@@ -2453,9 +2480,10 @@ export interface CondicaoPergunta { perguntaId: string; valores: string[] }
 /**
  * Campo do cadastro que uma pergunta da anamnese alimenta (`questionarios/DestinoNoPerfil`): PESO (pergunta PESO →
  * registro de peso), OBJETIVO e CPF (pergunta TEXTO → objetivo ou CPF do aluno), TELEFONE (pergunta TELEFONE → telefone do
- * usuário do aluno) e ENDERECO (pergunta ENDERECO → os 7 campos do endereço). Nome e e-mail nunca.
+ * usuário do aluno), ENDERECO (pergunta ENDERECO → os 7 campos do endereço) e PROFISSAO (pergunta TEXTO → profissão,
+ * o único que também vale na inscrição). Nome e e-mail nunca.
  */
-export type DestinoNoPerfil = 'PESO' | 'ALTURA' | 'NOME' | 'EMAIL' | 'TELEFONE' | 'CPF' | 'ENDERECO' | 'DATA_NASCIMENTO' | 'SEXO' | 'OBJETIVO' | 'OBSERVACOES' | 'FOTO_PERFIL';
+export type DestinoNoPerfil = 'PESO' | 'ALTURA' | 'NOME' | 'EMAIL' | 'TELEFONE' | 'CPF' | 'ENDERECO' | 'DATA_NASCIMENTO' | 'SEXO' | 'OBJETIVO' | 'OBSERVACOES' | 'FOTO_PERFIL' | 'PROFISSAO';
 export interface PerguntaAtualizacao {
   id: string;
   tipo: TipoPergunta;
@@ -2669,8 +2697,8 @@ export interface FatoDeAtencao {
   /** Nomes dos itens marcados (ITEM_MARCADO), se a API os mandar; senão o app lê da resposta. */
   itensMarcados?: string[] | null;
 }
-/** `GET|PUT /eu/preferencias-de-push`: preferência da conta (C7). */
-export interface PreferenciasDePush { atencao: boolean }
+/** `GET|PUT /eu/preferencias-de-push`: os avisos no celular do membro da equipe (pontos de atenção, interessados e retornos). */
+export interface PreferenciasDePush { atencao: boolean; inscricao: boolean; inscricaoPaga: boolean; retornos: boolean }
 /** `GET|PUT /aluno/preferencias-de-push`: o lembrete diário da aluna (V214). `lembreteDisponivel` falso = não oferecer. */
 export interface PreferenciaDoLembrete { lembreteDiario: boolean; lembreteDisponivel: boolean }
 /** Etapa 2 (C8): a exceção do aluno numa regra; nula = vale a regra geral. */

@@ -19,6 +19,9 @@ const guardar = (p: Recebido) => { recebidos[p.rotulo] = p; return null; };
 jest.mock('../ui/ChipsDeFiltro', () => ({ ChipsMultiplos: (p: Recebido) => guardar(p), ChipsDeUmaOpcao: (p: Recebido) => guardar(p) }));
 jest.mock('./filtrosDeAlunos/SegmentoDoFiltro', () => ({ SegmentoDoFiltro: (p: Recebido) => guardar(p) }));
 jest.mock('../ui/SelecaoMultiplaSuspensa', () => ({ SelecaoMultiplaSuspensa: (p: Recebido) => guardar(p) }));
+// O seletor busca as opções na API (conferido no e2e): aqui guarda o que recebe.
+jest.mock('../api/rotas', () => ({ profissoesDosAlunos: jest.fn() }));
+jest.mock('./SeletorDeProfissao', () => ({ SeletorDeProfissao: (p: Record<string, unknown>) => guardar({ ...p, rotulo: 'Profissão' }) }));
 const rascunho: { chips: { chave: string; texto: string }[]; aoTirar?: (c: string) => void; aoLimpar?: () => void } = { chips: [] };
 jest.mock('./filtrosDeAlunos/ChipsDoRascunho', () => ({
   ChipsDoRascunho: (p: typeof rascunho) => { Object.assign(rascunho, p); return null; },
@@ -51,6 +54,13 @@ describe('SeletoresDosFiltrosDeAlunos', () => {
     expect(recebidos['Último registro']).toBeUndefined();
     secoes()[1].tocar();
     expect(recebidos['Último registro']).toBeDefined();
+  });
+
+  it('profissão: as opções seguem a situação e "Meus alunos" do rascunho e a escolha volta no rascunho', () => {
+    const { mudancas } = montar(f({ situacao: 'INATIVO', responsaveis: ['meus'], profissoes: ['Dentista'] }));
+    expect(recebidos['Profissão']).toMatchObject({ chave: 'alunos|INATIVO|true', marcadas: ['Dentista'] });
+    act(() => { (recebidos['Profissão'].aoMudar as (p: string[]) => void)(['Dentista', 'NAO_INFORMADA']); });
+    expect(mudancas.at(-1)?.profissoes).toEqual(['Dentista', 'NAO_INFORMADA']);
   });
 
   it('seção sem filtro permitido não aparece; a ordem nunca é seção', () => {

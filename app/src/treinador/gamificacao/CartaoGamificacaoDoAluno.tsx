@@ -13,7 +13,7 @@ import { useCarregarDaFicha } from '../cacheDaFicha';
 import { TemporadasDoAluno } from './TemporadasDoAluno';
 
 /**
- * Resumo da ficha: patente, sequência, histórico de temporadas (só com elas valendo), últimos emblemas e "falta pouco" do aluno. Gamificação desligada (ou leitura ainda
+ * Resumo da ficha: elo, sequência, histórico de temporadas (só com elas valendo), últimos emblemas e "falta pouco" do aluno. Gamificação desligada (ou leitura ainda
  * não respondida) não ocupa lugar; os emblemas do Diário só chegam com `ALUNO_SENSIVEL_LER` (a API filtra).
  */
 export function CartaoGamificacaoDoAluno({ alunoId }: { alunoId: string }) {

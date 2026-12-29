@@ -1,27 +1,25 @@
 import { UFS } from '@plataforma/web';
 import { router } from 'expo-router';
-import { Camera, Eye, ExternalLink } from 'lucide-react-native';
-import { useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { CircleCheck, Copy, ExternalLink, Eye } from 'lucide-react-native';
+import { useState, type ReactNode } from 'react';
+import { StyleSheet, View, type ViewStyle } from 'react-native';
 
 import {
-  baixarFotoDoPerfil, excluirPerfilProfissional, meuPerfilProfissional, previaDoPerfilProfissional, publicarPerfilProfissional, removerFotoDoPerfil,
-  salvarPerfilProfissional, trocarFotoDoPerfil, type PerfilProfissional,
+  baixarCapaDoPerfil, baixarFotoDoPerfil, excluirPerfilProfissional, meuPerfilProfissional, planosDoPerfilProfissional, previaDoPerfilProfissional,
+  publicarPerfilProfissional, removerCapaDoPerfil, removerFotoDoPerfil, salvarPerfilProfissional, trocarCapaDoPerfil, trocarFotoDoPerfil,
+  type PerfilProfissional,
 } from '../../../api/profissionais';
-import { anexarFoto } from '../../../aluno/atualizacao/fotos/enviarFotoDoAparelho';
-import { apagarTemporaria } from '../../../aluno/atualizacao/fotos/fotosLocais';
-import { escolherFoto, FotoRecusada, type FotoPronta, type OrigemDaFoto } from '../../../aluno/atualizacao/fotos/prepararFoto';
 import { mascaraDeMoeda } from '../../../dominio/formatos';
-import { ORIGEM_PUBLICA_DO_APP } from '../../../dominio/loja';
+import { oQueFaltaNaPagina, previaAoVivo, type ItemQueFalta } from '../../../dominio/paginaDoProfissional';
 import {
-  caminhoDoProfissional, corpoDoPerfil, faltaParaPublicar, LIMITES_DO_PERFIL, ondeAtende, perfilMudou, rascunhoDoPerfil,
-  situacaoDaConferencia, type RascunhoDoPerfil,
+  caminhoDoProfissional, corpoDoPerfil, faltaParaPublicar, LIMITES_DO_PERFIL, perfilMudou, rascunhoDoPerfil, situacaoDaConferencia,
+  type RascunhoDoPerfil,
 } from '../../../dominio/profissionais';
-import { DICA_DA_FOTO_DA_VITRINE, LIMITES_FOTO_DA_VITRINE } from '../../../dominio/vitrine';
-import { FotoPublicaDoProfissional, PerfilDoProfissional } from '../../../publico/profissionais/PerfilDoProfissional';
+import { useLinkDaPagina } from '../../../publico/profissionais/linkDaPagina';
 import { useSessao } from '../../../sessao/SessaoProvider';
-import { espaco, LARGURA_FOLHA_LARGA } from '../../../tema/tokens';
-import { AreaDeFoto } from '../../../ui/AreaDeFoto';
+import { useTema } from '../../../tema/TemaProvider';
+import { espaco, LARGURA_FOLHA_LARGA, RAIO } from '../../../tema/tokens';
+import { AlvoDeRolagem } from '../../../ui/AlvoDeRolagem';
 import { useAviso } from '../../../ui/Aviso';
 import { Botao } from '../../../ui/Botao';
 import { Campo } from '../../../ui/Campo';
@@ -29,27 +27,39 @@ import { CampoDeTelefone } from '../../../ui/CampoDeTelefone';
 import { Interruptor } from '../../../ui/Campos';
 import { CamposEmLinha } from '../../../ui/CamposEmLinha';
 import { Cartao } from '../../../ui/Cartao';
+import { ColunasLivres } from '../../../ui/ColunasLivres';
 import { errosPorCampo, textoDoErro } from '../../../ui/erros';
 import { EscolhaEmFolha } from '../../../ui/EscolhaEmFolha';
-import { Carregando, MensagemErro } from '../../../ui/Estados';
+import { MensagemErro } from '../../../ui/Estados';
 import { Folha } from '../../../ui/Folha';
-import { useGuardaDeSaida } from '../../../ui/GuardaDeSaida';
-import { ImagemProtegida } from '../../../ui/ImagemProtegida';
+import { useGuardaDeSaida, useSaidaGuardada } from '../../../ui/GuardaDeSaida';
 import { LinhaDeAcoes } from '../../../ui/LinhaDeAcoes';
 import { PainelConfirmacao } from '../../../ui/PainelConfirmacao';
+import { useRolagem } from '../../../ui/RolagemComTopo';
 import { Selo } from '../../../ui/Selo';
 import { Texto } from '../../../ui/Texto';
+import { useAlturaDaColunaGrudada } from '../../../ui/useAlturaDaColunaGrudada';
+import { useAreaDaTela } from '../../../ui/useAreaDaTela';
 import { useCarregar } from '../../../ui/useCarregar';
 import { ehConflito } from '../../financeiro/comum';
-import { fotoDoArquivo } from '../fotoDoArquivo';
+import { ComAvisoDeTelefone } from './ComAvisoDeTelefone';
+import { ImagemDoPerfil } from './ImagemDoPerfil';
+import { OfertaDoPerfil } from './OfertaDoPerfil';
+import { PreviaDoPerfil } from './PreviaDoPerfil';
 
-const WEB = Platform.OS === 'web';
-const LADO_DA_FOTO = 160;
 const OPCOES_UF = [{ valor: '', rotulo: 'Não informar' }, ...UFS.map((uf) => ({ valor: uf as string, rotulo: uf as string }))];
 
-/** A cópia local da foto (só no celular há arquivo no cache para apagar). */
-const descartar = (foto: FotoPronta) => {
-  if (!WEB) void apagarTemporaria(foto.uri);
+const MARCA_VAZIA = { nome: '', corPrimaria: '', fonteTitulo: 'PADRAO', temaPadrao: 'CLARO', logoUrl: null } as const;
+
+/** Com a área do conteúdo a partir daqui, a prévia fica ao lado do formulário; abaixo, abre numa folha. */
+const AREA_COM_PREVIA = 880;
+type Bloco = 'IMAGENS' | 'SOBRE' | 'OFERTA' | 'ATENDIMENTO' | 'CONTATO';
+const BLOCOS: { chave: Bloco; peso: number }[] = [
+  { chave: 'IMAGENS', peso: 5 }, { chave: 'SOBRE', peso: 9 }, { chave: 'OFERTA', peso: 5 }, { chave: 'ATENDIMENTO', peso: 8 }, { chave: 'CONTATO', peso: 5 },
+];
+/** Onde se resolve cada item que falta. */
+const LUGAR_DO_QUE_FALTA: Record<ItemQueFalta, Bloco> = {
+  Foto: 'IMAGENS', Apresentação: 'SOBRE', 'O que você recebe': 'OFERTA', Planos: 'ATENDIMENTO',
 };
 
 /** O formulário do próprio perfil. O que está gravado vem de `perfil`; o que se digita fica aqui até "Salvar". */
@@ -60,7 +70,11 @@ export function EditorDoPerfil({ perfil, definir, aoMudar }: {
   aoMudar: () => void;
 }) {
   const { avisar } = useAviso();
-  const { pode } = useSessao();
+  const { pode, marca } = useSessao();
+  const { cores } = useTema();
+  const { largura } = useAreaDaTela();
+  const { rolarAte } = useRolagem();
+  const alturaDaPrevia = useAlturaDaColunaGrudada();
   const [excluindo, setExcluindo] = useState(false);
   const [apagando, setApagando] = useState(false);
   const [r, setR] = useState(() => rascunhoDoPerfil(perfil));
@@ -68,12 +82,17 @@ export function EditorDoPerfil({ perfil, definir, aoMudar }: {
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [publicando, setPublicando] = useState(false);
-  const [enviandoFoto, setEnviandoFoto] = useState(false);
-  const [erroDaFoto, setErroDaFoto] = useState<string | null>(null);
+  const [gravandoImagem, setGravandoImagem] = useState(false);
   const [previa, setPrevia] = useState(false);
   const mudou = perfilMudou(r, perfil);
   const salvo = perfil.id !== null;
-  const ocupado = salvando || publicando || enviandoFoto;
+  const { copiar } = useLinkDaPagina(perfil.codigo ?? '', perfil.nomePublico);
+  // Marca, loja, horários e texto do consentimento só o servidor sabe; sem eles (perfil novo ou falha) a prévia usa o que há aqui.
+  const doServidor = useCarregar(salvo ? `previa-do-perfil:${perfil.versao}` : null, () => previaDoPerfilProfissional());
+  const listaDePlanos = useCarregar(pode('FINANCEIRO_LER') ? 'planos-do-perfil' : null, () => planosDoPerfilProfissional());
+  const planos = listaDePlanos.dados ?? null;
+  const aoVivo = previaAoVivo({ previa: doServidor.dados ?? null, marca: marca ?? MARCA_VAZIA, gravado: perfil, rascunho: r, planos });
+  const ocupado = salvando || publicando || gravandoImagem;
 
   const mudar = <K extends keyof RascunhoDoPerfil>(campo: K, valor: RascunhoDoPerfil[K]) => {
     setR((atual) => ({ ...atual, [campo]: valor }));
@@ -120,6 +139,7 @@ export function EditorDoPerfil({ perfil, definir, aoMudar }: {
     }
   };
   useGuardaDeSaida(mudou, salvar);
+  const { confirmar: confirmarSaida } = useSaidaGuardada();
 
   const publicar = async (publicado: boolean) => {
     setPublicando(true);
@@ -153,91 +173,44 @@ export function EditorDoPerfil({ perfil, definir, aoMudar }: {
     }
   };
 
-  const enviarFoto = async (pronta: FotoPronta) => {
-    setEnviandoFoto(true);
-    setErroDaFoto(null);
-    try {
-      const dados = new FormData();
-      await anexarFoto(dados, pronta);
-      definir(await trocarFotoDoPerfil(dados));
-      avisar('Foto do perfil salva.', 'sucesso');
-      aoMudar();
-    } catch (e) {
-      setErroDaFoto(textoDoErro(e));
-    } finally {
-      descartar(pronta);
-      setEnviandoFoto(false);
-    }
-  };
-  const recusar = (e: unknown) => setErroDaFoto(e instanceof FotoRecusada ? e.message : textoDoErro(e));
-  const escolher = async (origem: OrigemDaFoto) => {
-    try {
-      const pronta = await escolherFoto(origem, LIMITES_FOTO_DA_VITRINE);
-      if (pronta) await enviarFoto(pronta);
-    } catch (e) { recusar(e); }
-  };
-  const soltar = async (arquivo: File) => {
-    try { await enviarFoto(await fotoDoArquivo(arquivo)); } catch (e) { recusar(e); }
-  };
-  const removerFoto = () => {
-    setEnviandoFoto(true);
-    removerFotoDoPerfil().then(() => {
-      definir({ ...perfil, temFoto: false, fotoAtualizadaEm: null });
-      avisar('Foto do perfil removida.', 'sucesso');
-      setEnviandoFoto(false);
-      aoMudar();
-    }, (e: unknown) => {
-      setEnviandoFoto(false);
-      setErroDaFoto(textoDoErro(e));
-    });
-  };
-
   const falta = faltaParaPublicar(perfil);
   const caminho = perfil.codigo ? caminhoDoProfissional(perfil.codigo) : null;
   const texto = (campo: keyof typeof LIMITES_DO_PERFIL, rotulo: string, extra?: { linhas?: number; ajuda?: string }) => (
-    <Campo rotulo={rotulo} valor={r[campo]} aoMudar={(t) => mudar(campo, t)} maxLength={LIMITES_DO_PERFIL[campo]} erro={erros[campo] ?? null} {...extra} />
+    <ComAvisoDeTelefone texto={r[campo]}>
+      <Campo rotulo={rotulo} valor={r[campo]} aoMudar={(t) => mudar(campo, t)} maxLength={LIMITES_DO_PERFIL[campo]} erro={erros[campo] ?? null} {...extra} />
+    </ComAvisoDeTelefone>
   );
 
-  return (
-    <View style={estilos.blocos}>
-      <Cartao titulo="Situação">
-        <View style={estilos.linha}>
-          <Selo texto={perfil.publicado ? 'Publicado' : 'Fora do ar'} tipo={perfil.publicado ? 'sucesso' : 'neutro'} />
-          <Texto variante="suave" style={estilos.cresce}>
-            {perfil.publicado ? 'Qualquer pessoa encontra você na busca de profissionais.' : 'Ninguém vê o seu perfil.'}
-          </Texto>
-        </View>
-        {perfil.publicado && caminho ? <Texto selectable variante="pequeno">{`${ORIGEM_PUBLICA_DO_APP}${caminho}`}</Texto> : null}
-        <LinhaDeAcoes>
-          {perfil.publicado ? (
-            <Botao rotulo="Retirar do ar" tipo="perigoTexto" carregando={publicando} desabilitado={salvando} aoTocar={() => void publicar(false)} />
-          ) : (
-            <Botao rotulo="Publicar perfil" carregando={publicando} desabilitado={!!falta || mudou || salvando}
-              motivo={falta ?? 'Salve as alterações antes de publicar.'} aoTocar={() => void publicar(true)} />
-          )}
-          <Botao rotulo="Ver prévia" tipo="secundario" Icone={Eye} desabilitado={!salvo || mudou} motivo="Salve para ver a prévia."
-            aoTocar={() => setPrevia(true)} />
-          {perfil.publicado && caminho ? (
-            <Botao rotulo="Abrir página pública" tipo="secundario" Icone={ExternalLink} aoTocar={() => router.push(caminho as never)} />
-          ) : null}
-        </LinhaDeAcoes>
-      </Cartao>
+  const faltando = oQueFaltaNaPagina(r, perfil.temFoto, planos);
+  const aoLado = largura >= AREA_COM_PREVIA;
+  const larguraDaPrevia = largura >= 2200 ? 600 : largura >= 1500 ? 500 : 400;
+  const larguraDoFormulario = aoLado ? largura - larguraDaPrevia - espaco(3) : largura;
+  const colunas = larguraDoFormulario >= 1500 ? 3 : larguraDoFormulario >= 980 ? 2 : 1;
+  const imagem = { ocupado, aoOcupar: setGravandoImagem, aoTrocar: (p: PerfilProfissional) => { definir(p); aoMudar(); } };
 
-      {erro ? <MensagemErro texto={erro} /> : null}
-
-      <Cartao titulo="Foto">
+  const blocos: Record<Bloco, () => ReactNode> = {
+    IMAGENS: () => (
+      <Cartao titulo="Foto e capa">
         {salvo ? (
-          <AreaDeFoto rotulo="Foto do perfil" dica={DICA_DA_FOTO_DA_VITRINE} lado={LADO_DA_FOTO} carregando={enviandoFoto}
-            desabilitado={salvando || publicando} erro={erroDaFoto}
-            previa={perfil.temFoto ? (
-              <ImagemProtegida chave={`foto-do-perfil:${perfil.fotoAtualizadaEm}`} carregar={baixarFotoDoPerfil} descricao="Foto do perfil"
-                tamanho={LADO_DA_FOTO} />
-            ) : null}
-            aoEscolher={() => void escolher('galeria')} aoSoltarArquivo={WEB ? (a) => void soltar(a) : undefined} aoRemover={removerFoto}
-            extras={!WEB ? <Botao rotulo="Tirar foto" tipo="secundario" Icone={Camera} aoTocar={() => void escolher('camera')} desabilitado={ocupado} /> : null} />
-        ) : <Texto variante="suave">Salve o perfil uma vez para enviar a foto.</Texto>}
+          <View style={estilos.imagens}>
+            <View style={estilos.imagem}>
+              <Texto variante="rotulo" cor={cores.texto}>Foto</Texto>
+              <ImagemDoPerfil {...imagem} nome="Foto" chave={`foto-do-perfil:${perfil.fotoAtualizadaEm}`} tem={perfil.temFoto} baixar={baixarFotoDoPerfil}
+                trocar={trocarFotoDoPerfil} remover={removerFotoDoPerfil}
+                aoRemover={() => { definir({ ...perfil, temFoto: false, fotoAtualizadaEm: null }); aoMudar(); }} />
+            </View>
+            <View style={estilos.imagem}>
+              <Texto variante="rotulo" cor={cores.texto}>Capa (opcional)</Texto>
+              <ImagemDoPerfil {...imagem} nome="Capa" chave={`capa-do-perfil:${perfil.capaAtualizadaEm}`} tem={perfil.temCapa} baixar={baixarCapaDoPerfil}
+                trocar={trocarCapaDoPerfil} remover={removerCapaDoPerfil}
+                aoRemover={() => { definir({ ...perfil, temCapa: false, capaAtualizadaEm: null }); aoMudar(); }} />
+              <Texto variante="pequeno">Use uma imagem deitada. Sem capa, a página usa a cor da consultoria.</Texto>
+            </View>
+          </View>
+        ) : <Texto variante="suave">Salve o perfil uma vez para enviar a foto e a capa.</Texto>}
       </Cartao>
-
+    ),
+    SOBRE: () => (
       <Cartao titulo="Sobre você">
         {texto('nomePublico', 'Nome que aparece')}
         {texto('apresentacao', 'Apresentação', { linhas: 4 })}
@@ -245,7 +218,13 @@ export function EditorDoPerfil({ perfil, definir, aoMudar }: {
         {texto('especialidades', 'Especialidades', { ajuda: 'Separe por vírgula. A busca procura por este texto.' })}
         {texto('avaliacaoInicial', 'Avaliação inicial', { ajuda: 'Como é o primeiro contato, se houver.' })}
       </Cartao>
-
+    ),
+    OFERTA: () => (
+      <Cartao titulo="O que você recebe">
+        <OfertaDoPerfil itens={r.oferta} aoMudar={(oferta) => mudar('oferta', oferta)} erro={erros.oferta} />
+      </Cartao>
+    ),
+    ATENDIMENTO: () => (
       <Cartao titulo="Atendimento e preço">
         <Interruptor rotulo="Atendo online" valor={r.atendeOnline} aoMudar={(v) => mudar('atendeOnline', v)} />
         {erros.atendeOnline ? <MensagemErro texto={erros.atendeOnline} /> : null}
@@ -262,8 +241,17 @@ export function EditorDoPerfil({ perfil, definir, aoMudar }: {
           <Interruptor rotulo="Mostrar os planos da consultoria" valor={r.mostrarPlanos} aoMudar={(v) => mudar('mostrarPlanos', v)}
             ajuda="Os planos ativos da inscrição. O preço só aparece se o formulário de inscrição padrão mostrar preço." />
         ) : null}
+        {r.mostrarPlanos && planos?.length ? (
+          <EscolhaEmFolha<string> rotulo="Plano em destaque" titulo="Escolha o plano em destaque" valor={r.planoDestacadoId ?? ''}
+            opcoes={[{ valor: '', rotulo: 'Nenhum' }, ...planos.map((p) => ({ valor: p.id, rotulo: p.nome }))]}
+            aoMudar={(id) => mudar('planoDestacadoId', id || null)} rotuloEmCima />
+        ) : null}
+        {erros.planoDestacadoId ? <MensagemErro texto={erros.planoDestacadoId} /> : null}
+        {r.mostrarPlanos && planos?.length === 0 ? <Texto variante="pequeno">Nenhum plano ativo na inscrição da consultoria.</Texto> : null}
+        {listaDePlanos.erro ? <MensagemErro texto="Não foi possível carregar os planos." tentarDeNovo={listaDePlanos.recarregar} /> : null}
       </Cartao>
-
+    ),
+    CONTATO: () => (
       <Cartao titulo="Contato e registro">
         <CampoDeTelefone rotulo="WhatsApp para contato" valor={r.whatsapp} aoMudar={(t) => mudar('whatsapp', t)} erro={erros.whatsapp ?? null}
           ajuda="Só aparece para quem autorizar o envio dos próprios dados." />
@@ -273,47 +261,105 @@ export function EditorDoPerfil({ perfil, definir, aoMudar }: {
           <Texto variante="pequeno">Trocar o nome ou o registro apaga a conferência.</Texto>
         ) : null}
       </Cartao>
+    ),
+  };
+
+  const formulario = (
+    <View style={estilos.blocos}>
+      <Cartao titulo="Situação">
+        <View style={estilos.linha}>
+          <Selo texto={perfil.publicado ? 'Publicado' : 'Fora do ar'} tipo={perfil.publicado ? 'sucesso' : 'neutro'} />
+          <Texto variante="suave" style={estilos.cresce}>
+            {perfil.publicado ? 'Qualquer pessoa encontra você na busca de profissionais.' : 'Ninguém vê o seu perfil.'}
+          </Texto>
+        </View>
+        {faltando.length ? (
+          <View role="group" aria-label="Falta na sua página" style={estilos.falta}>
+            <Texto variante="rotulo" cor={cores.texto}>Falta na sua página</Texto>
+            <View style={estilos.linha}>
+              {faltando.map((item) => (
+                <Botao key={item} rotulo={item} rotuloAcessivel={`${item}: ir para o campo`} tipo="secundario" tamanho="pequeno"
+                  aoTocar={() => rolarAte([LUGAR_DO_QUE_FALTA[item]])} />
+              ))}
+            </View>
+          </View>
+        ) : (
+          <View style={estilos.linha}>
+            <CircleCheck size={18} color={cores.textoSuave} aria-hidden />
+            <Texto style={estilos.cresce}>Sua página tem foto, apresentação, o que o aluno recebe e planos.</Texto>
+          </View>
+        )}
+        <LinhaDeAcoes>
+          {perfil.publicado ? (
+            <Botao rotulo="Retirar do ar" tipo="perigoTexto" carregando={publicando} desabilitado={salvando} aoTocar={() => void publicar(false)} />
+          ) : (
+            <Botao rotulo="Publicar perfil" carregando={publicando} desabilitado={!!falta || mudou || salvando}
+              motivo={falta ?? 'Salve as alterações antes de publicar.'} aoTocar={() => void publicar(true)} />
+          )}
+          {aoLado ? null : <Botao rotulo="Ver prévia" tipo="secundario" Icone={Eye} aoTocar={() => setPrevia(true)} />}
+          <Botao rotulo="Ver minha página" tipo="secundario" Icone={ExternalLink} desabilitado={!perfil.publicado || !caminho} motivo="Publique para abrir."
+            aoTocar={() => confirmarSaida(() => router.push(caminho as never))} />
+          <Botao rotulo="Copiar link" tipo="secundario" Icone={Copy} desabilitado={!perfil.publicado || !caminho} motivo="Publique para copiar."
+            aoTocar={() => void copiar()} />
+        </LinhaDeAcoes>
+      </Cartao>
+
+      {erro ? <MensagemErro texto={erro} /> : null}
+
+      <ColunasLivres itens={BLOCOS} chave={(b) => b.chave} peso={(b) => b.peso} colunas={colunas} vao={espaco(2)}>
+        {(b) => <AlvoDeRolagem chave={b.chave}>{blocos[b.chave]()}</AlvoDeRolagem>}
+      </ColunasLivres>
 
       <LinhaDeAcoes alinhar="fim">
         {salvo ? <Botao rotulo="Excluir perfil" tipo="perigoTexto" desabilitado={ocupado} aoTocar={() => setExcluindo(true)} /> : null}
         <Botao rotulo="Salvar perfil" carregando={salvando} desabilitado={(salvo && !mudou) || publicando} motivo="Nada mudou."
           aoTocar={() => void salvar()} />
       </LinhaDeAcoes>
+    </View>
+  );
 
+  return (
+    <View style={aoLado ? estilos.lado : null}>
+      <View style={aoLado ? estilos.formulario : null}>{formulario}</View>
+      {aoLado ? (
+        <View style={[SEM_ALTURA_PROPRIA, { width: larguraDaPrevia }]}>
+          <View role="region" aria-label="Prévia da página" {...({ dataSet: { colunaQueGruda: 'sim', rolagemFina: 'tema' } } as object)}
+            style={[estilos.previa, grudada(alturaDaPrevia), { backgroundColor: cores.fundo, borderColor: cores.divisor }]}>
+            <View>
+              <Texto variante="bloco" nivel={2}>Prévia da página</Texto>
+              <Texto variante="pequeno">{TEXTO_DA_PREVIA}</Texto>
+            </View>
+            <PreviaDoPerfil perfil={aoVivo} />
+          </View>
+        </View>
+      ) : null}
+      {previa && !aoLado ? (
+        <Folha visivel titulo="Prévia da página" subtitulo={TEXTO_DA_PREVIA} aoFechar={() => setPrevia(false)} largura={LARGURA_FOLHA_LARGA}>
+          <PreviaDoPerfil perfil={aoVivo} />
+        </Folha>
+      ) : null}
       <PainelConfirmacao visivel={excluindo} titulo="Excluir o perfil?" perigo carregando={apagando}
-        mensagem="Os dados e a foto são apagados e a página pública deixa de abrir." rotuloConfirmar="Excluir perfil"
+        mensagem="Os dados, a foto e a capa são apagados e a página pública deixa de abrir." rotuloConfirmar="Excluir perfil"
         aoConfirmar={() => void excluir()} aoCancelar={() => setExcluindo(false)} />
-
-      {previa ? <Previa aoFechar={() => setPrevia(false)} /> : null}
     </View>
   );
 }
 
-/** A página como o público veria, com o que está salvo (mesmo antes de publicar). */
-function Previa({ aoFechar }: { aoFechar: () => void }) {
-  const dados = useCarregar('previa-do-perfil', () => previaDoPerfilProfissional());
-  const p = dados.dados;
-  return (
-    <Folha visivel titulo="Prévia do perfil" subtitulo="Como fica na página pública." aoFechar={aoFechar} largura={LARGURA_FOLHA_LARGA}>
-      {dados.erro ? <MensagemErro texto={textoDoErro(dados.erro)} erro={dados.erro} tentarDeNovo={dados.recarregar} /> : null}
-      {!p && !dados.erro ? <Carregando texto="Carregando a prévia…" /> : null}
-      {p ? (
-        <View style={estilos.blocos}>
-          <View>
-            <Texto variante="titulo" nivel={3}>{p.nome}</Texto>
-            {ondeAtende(p) ? <Texto variante="suave">{ondeAtende(p)}</Texto> : null}
-          </View>
-          <PerfilDoProfissional perfil={p} foto={p.temFoto ? (
-            <ImagemProtegida chave={`previa-do-perfil:${p.fotoAtualizadaEm}`} carregar={baixarFotoDoPerfil} descricao={`Foto de ${p.nome}`} tamanho={120} />
-          ) : <FotoPublicaDoProfissional codigo={p.codigo} nome={p.nome} temFoto={false} versao={null} lado={120} />} />
-        </View>
-      ) : null}
-    </Folha>
-  );
-}
+const TEXTO_DA_PREVIA = 'Com o que está no formulário agora, mesmo sem salvar.';
+/** `sticky`, `contain` e `min()` existem no react-native-web (CSS), mas não no tipo do React Native. */
+const grudada = (altura: number) =>
+  ({ position: 'sticky', top: espaco(2), overflowY: 'auto', maxHeight: `min(${altura}px, 100%)` }) as unknown as ViewStyle;
+/** A prévia nunca passa da base do formulário (21:9): a altura da linha é só a dele, e ela rola por dentro. */
+const SEM_ALTURA_PROPRIA = { alignSelf: 'stretch', flexShrink: 0, contain: 'size' } as unknown as ViewStyle;
 
 const estilos = StyleSheet.create({
   blocos: { gap: espaco(2) },
+  lado: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(3) },
+  formulario: { flex: 1, minWidth: 0 },
+  previa: { gap: espaco(2), borderWidth: 1, borderRadius: RAIO, padding: espaco(2) },
   linha: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1) },
+  falta: { gap: espaco(0.5) },
+  imagens: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(3) },
+  imagem: { gap: espaco(1), flexShrink: 1, maxWidth: 240 },
   cresce: { flexShrink: 1 },
 });

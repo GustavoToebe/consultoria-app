@@ -31,6 +31,7 @@ import {
   invocarComandoDesktop,
   ouvirEventoDesktop,
 } from '../plataforma/ponteDesktop';
+import { versaoDoCliente } from '../plataforma/versaoDoCliente';
 import { apagarRefresh, lerRefresh, salvarRefresh } from '../sessao/armazenamentoSeguro';
 import {
   devoRepetir,
@@ -117,13 +118,14 @@ interface RespostaApiDesktop {
   corpoBase64?: string;
   sessaoEncerrada: boolean;
   trocaDeUsuario: boolean;
+  acessoRetirado?: boolean;
   erroRedeCodigo?: string;
   erroRedeMensagem?: string;
 }
 
 type RespostaRenovacaoDesktop =
   | { situacao: 'renovada'; sessao: LoginResponse }
-  | { situacao: 'encerrada' }
+  | { situacao: 'encerrada'; acessoRetirado?: boolean }
   | { situacao: 'troca_de_usuario' }
   | { situacao: 'sem_conexao'; codigo: string; mensagem: string };
 
@@ -143,6 +145,8 @@ let bloqueioDaRenovacao: ErroApi | null = null;
 /** Quem está com a sessão aberta nesta aba; a renovação que devolve outra pessoa não é aceita. */
 let usuarioEsperado: string | null = null;
 let recusaPorTroca = false;
+/** Só no desktop: por que a sessão acabou, quando o banco local deve sair junto; some ao abrir outra. */
+let fimDefinitivo: 'retirado' | 'saiu' | null = null;
 /** Sessão de suporte da Central: sem refresh; o 401 encerra direto, sem tocar no cookie de renovação de quem usa o navegador. */
 let semRenovacao = false;
 /**
@@ -164,6 +168,11 @@ function iniciarOuvinteSessaoDesktop(): void {
       accessToken = null;
       if (evento.motivo === 'troca_de_usuario') {
         recusaPorTroca = true;
+      }
+      if (evento.motivo === 'acesso_retirado') {
+        fimDefinitivo = 'retirado';
+      } else if (evento.motivo === 'sair' && !encerrandoVoluntariamente) {
+        fimDefinitivo = 'saiu';
       }
       if (!encerrandoVoluntariamente) {
         aoEncerrarSessao?.();
@@ -282,6 +291,7 @@ export function esquecerBloqueioDaRenovacao(): void {
 
 export async function guardarSessao(resposta: LoginResponse): Promise<void> {
   bloqueioDaRenovacao = null;
+  fimDefinitivo = null;
   // Outra pessoa (ou o login depois de anônimo): o que estava repetindo não sai com este token. A renovação do mesmo usuário não mexe.
   if (resposta.usuario?.id && resposta.usuario.id !== usuarioEsperado) geracaoDaSessao += 1;
   if (DESKTOP) {
@@ -303,6 +313,11 @@ export async function guardarSessao(resposta: LoginResponse): Promise<void> {
   if (!WEB_NAVEGADOR && resposta.refreshToken) {
     await salvarRefresh(resposta.refreshToken);
   }
+}
+
+/** `retirado`: a API confirmou que o acesso saiu. `saiu`: a pessoa tocou em "Sair" em outra janela. Só no desktop. */
+export function fimDefinitivoDaSessao(): 'retirado' | 'saiu' | null {
+  return fimDefinitivo;
 }
 
 /**
@@ -546,6 +561,9 @@ async function fazerRefreshDesktop(): Promise<LoginResponse | null> {
     if (resultado.situacao === 'sem_conexao') {
       throw new ErroApi(0, resultado.codigo, resultado.mensagem);
     }
+    if (resultado.acessoRetirado) {
+      fimDefinitivo = 'retirado';
+    }
     accessToken = null;
     return null;
   } catch (erro) {
@@ -712,6 +730,9 @@ async function requisicaoDesktop<T>(caminho: string, opcoes: Opcoes): Promise<T>
     if (resposta.trocaDeUsuario) {
       recusaPorTroca = true;
     }
+    if (resposta.acessoRetirado) {
+      fimDefinitivo = 'retirado';
+    }
     accessToken = null;
     aoEncerrarSessao?.();
   }
@@ -802,6 +823,8 @@ async function enviarUmaVez(caminho: string, opcoes: Opcoes, body: BodyInit | un
     ...opcoes.cabecalhos,
     'X-Treinos-Cliente': WEB_NAVEGADOR ? 'web' : 'nativo',
   };
+  const versao = versaoDoCliente();
+  if (versao) headers['X-Treinos-Versao'] = versao;
   if (opcoes.corpoBruto !== undefined) {
     if (opcoes.tipoConteudo) {
       headers['Content-Type'] = opcoes.tipoConteudo;

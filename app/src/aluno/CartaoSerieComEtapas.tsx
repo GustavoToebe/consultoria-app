@@ -17,7 +17,7 @@ import { TEXTO_CARGA_ILEGIVEL } from '../dominio/modoDeCarga';
 import { nomeDaSerieDeTrabalho } from '../dominio/metodologia';
 import { aplicarEscolhaDoPainel, type EscolhaDoPainel } from '../dominio/painelDoCheck';
 import { decidirCheckDaEtapa, dicaDaEtapa, extraJaDado, gravacaoDasDigitadas, pesoDoCampo, pesoJaDado, primeiroCheckFeito } from '../dominio/pesoDasEtapas';
-import { textoDaSituacao } from '../dominio/preenchidas';
+import { erroDeLimite, textoDaSituacao } from '../dominio/preenchidas';
 import type { EtapaDigitada, MudancaDoRascunho, ValoresDoRascunho } from '../dominio/rascunhoDaSerie';
 import { estruturaDaSerie } from '../dominio/resumoDaSerie';
 import { temEtapaEmPercentual } from '../dominio/validacaoDeSerie';
@@ -183,7 +183,7 @@ export function CartaoSerieComEtapas(p: Props) {
     }
   };
 
-  const situacao = p.online === undefined ? null : textoDaSituacao({ registro, rascunho: p.rascunho, pronta: false, online: p.online });
+  const situacao = p.online === undefined ? null : textoDaSituacao({ registro, rascunho: p.rascunho, pronta: false, salvaSemReps: false, online: p.online });
   const linhaDaSituacao = situacao ? <Texto variante="pequeno" cor={cores.textoSuave}>{situacao}</Texto> : null;
 
   // Etapa parcial recolhida: o andamento ("1 de 2 etapas feitas") vem antes da estrutura, para não parecer que nada foi feito.
@@ -236,7 +236,7 @@ export function CartaoSerieComEtapas(p: Props) {
                 pesoDaSerie={pesoJaDado(prevista.posicao, previstas, etapas)}
                 extraDaSerie={extraJaDado(prevista.posicao, previstas, etapas)}
                 extraAnterior={lerCargaExtra(p.etapasAnteriores?.find((e) => e.posicao === prevista.posicao)?.cargaExtra)}
-                modalidade={p.modalidade} serieConcluida={feita}
+                modalidade={p.modalidade} passoKg={p.arredondamentoKg} serieConcluida={feita}
                 painelJaUsado={primeiroCheckFeito(prevista.posicao, previstas, etapas)} />
             </View>
           );
@@ -262,7 +262,7 @@ export function CartaoSerieComEtapas(p: Props) {
   );
 }
 
-function LinhaDaEtapa({ prevista, numeroDaSerie, registrada, digitada, aoDigitar, atual, comDivisao, sugestao, cargaPrevista, semCarga, agir, mostrarDica, origem, pesoDaSerie, extraDaSerie, extraAnterior, modalidade, serieConcluida, painelJaUsado }: {
+function LinhaDaEtapa({ prevista, numeroDaSerie, registrada, digitada, aoDigitar, atual, comDivisao, sugestao, cargaPrevista, semCarga, agir, mostrarDica, origem, pesoDaSerie, extraDaSerie, extraAnterior, modalidade, passoKg, serieConcluida, painelJaUsado }: {
   prevista: EtapaPrevista;
   numeroDaSerie: number;
   registrada: EtapaRegistrada | undefined;
@@ -287,6 +287,8 @@ function LinhaDaEtapa({ prevista, numeroDaSerie, registrada, digitada, aoDigitar
   /** A composição desse peso (`extraJaDado`), que a etapa ainda não mexida repete. */
   extraDaSerie: CargaExtra | null;
   extraAnterior: CargaExtra | null;
+  /** Passo do − e do + da carga extra (o arredondamento da metodologia). */
+  passoKg: number;
   modalidade: string | null | undefined;
   /** Série concluída: "Reabrir" antes de pôr carga extra numa etapa feita sem ela. */
   serieConcluida: boolean;
@@ -308,7 +310,6 @@ function LinhaDaEtapa({ prevista, numeroDaSerie, registrada, digitada, aoDigitar
   // Painel do ✓ (D17): aberto com a sugestão que ele pergunta; fecha ao escolher, ao digitar o peso ou com a etapa feita.
   const [painel, setPainel] = useState<number | null>(null);
   const campoDoPeso = useRef<TextInput>(null);
-  const invalido = repsInvalidas || cargaInvalida;
   const feita = registrada?.situacao === 'FEITA';
   const naoRealizada = registrada?.situacao === 'NAO_REALIZADA';
   const agora = useMarcadoAgora(feita);
@@ -324,6 +325,9 @@ function LinhaDaEtapa({ prevista, numeroDaSerie, registrada, digitada, aoDigitar
   if (cargaAcompanhada !== pendenteDaCarga) setPendenteDaCarga(cargaAcompanhada);
   const reps = feita ? (valorExibido(repsAcompanhadas, repsGravadas) ?? null) : repsDigitadas;
   const carga = semCarga ? null : feita ? (valorExibido(cargaAcompanhada, cargaGravada) ?? null) : pesoDoCampo(cargaDigitada, pesoDaSerie);
+  // Acima do que o servidor aceita: o ✓ trava, como na série simples.
+  const erroDoLimite = registrada ? null : erroDeLimite(carga, reps);
+  const invalido = repsInvalidas || cargaInvalida || erroDoLimite !== null;
   const extra = semCarga ? null : feita ? lerCargaExtra(registrada!.cargaExtra) : cargaDigitada === undefined ? extraDaSerie : extraDigitado;
   const podeExtra = !naoRealizada && podeTerCargaExtra({ modalidade, semCampoDePeso: semCarga, montagemGravada: extra !== null });
   // O painel pergunta pelo peso vazio: se o campo ganhou um peso por outro caminho (outra etapa marcada preencheu as
@@ -410,11 +414,11 @@ function LinhaDaEtapa({ prevista, numeroDaSerie, registrada, digitada, aoDigitar
           </View>
         )}
       </View>
-      {invalido ? <Texto variante="pequeno" cor={cores.perigo} accessibilityLiveRegion="polite">{textoDoNumeroInvalido(cargaInvalida, repsInvalidas)}</Texto> : null}
+      {invalido ? <Texto variante="pequeno" cor={cores.perigo} accessibilityLiveRegion="polite">{textoDoNumeroInvalido(cargaInvalida, repsInvalidas) ?? erroDoLimite}</Texto> : null}
       {dica ? <DicaDoCampo dica={dica} origem={origem} numero={numeroDaSerie} de={`${masculino ? 'o' : 'a'} ${nome}`} /> : null}
       {painel !== null ? <PainelDoCheck sugestaoKg={painel} numero={numeroDaSerie} aoEscolher={escolher} /> : null}
       {podeExtra && extraAberto ? (
-        <BlocoDaCargaExtra de={daEtapa} cargaKg={carga ?? sugestao} cargaExtra={extra} anterior={extraAnterior}
+        <BlocoDaCargaExtra de={daEtapa} cargaKg={carga ?? sugestao} cargaExtra={extra} anterior={extraAnterior} passoKg={passoKg}
           aoRecolher={() => setExtraAberto(false)} aoFechar={() => setExtraAberto(false)} aoMudar={(m) => digitarCarga(m.carga, m.cargaExtra)} />
       ) : null}
       {(!feita && !naoRealizada) || (podeExtra && !extraAberto && (extra || !serieConcluida)) ? (

@@ -1,121 +1,104 @@
-import { Dumbbell, PersonStanding } from 'lucide-react-native';
-import { useId } from 'react';
-import { StyleSheet, View, type ViewStyle } from 'react-native';
+import { Fragment, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
-import { rotulosCompactosDosDias } from '../../dominio/chipsCompactos';
-import type { DiaDoPrescrito, SeloDaSerie } from '../../dominio/prescritoDaAtualizacao';
+import type { Configuracao, Sessao } from '../../api/tipos';
+import { gruposDaSessao, type GrupoDeExercicios } from '../../dominio/combinacoes';
+import { normalizarTreino } from '../../dominio/editorTreino';
+import { ehFolga } from '../../dominio/prescritoDaAtualizacao';
+import { daSemana, quantasSemanas, semanaDoUid, todasAsSessoes } from '../../dominio/semanasDoTreino';
+import { descansoSoDoGrupo } from '../../dominio/textoDoGrupo';
+import { resumoDoTreino } from '../../dominio/volumeDoTreino';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco, fontes } from '../../tema/tokens';
-import { useCorDaSerie } from '../../ui/CamadaDaSerie';
-import { elementoDaWeb } from '../../ui/FaixaRolavel';
-import { Selo } from '../../ui/Selo';
+import { espaco } from '../../tema/tokens';
 import { Texto } from '../../ui/Texto';
-import { ICONE_DA_SESSAO } from '../treino/ChipDaSessao';
-import { Bloco, BlocosEmColunas, CabecalhoQueRecolhe, estiloDoTituloDoBloco, type AtalhoDoBloco, type BlocosRecolhiveis } from './BlocosDoPrescrito';
+import { mostrarAbaixoDaBarra } from '../plano/TelaDoEditor';
+import { AbasDeSemanaDoTreino } from '../treino/AbasDeSemanaDoTreino';
+import { CartaoExercicio } from '../treino/CartaoExercicio';
+import { GrupoNaLista } from '../treino/CartaoGrupo';
+import { CartaoSessao } from '../treino/CartaoSessao';
+import { ID_DO_INSPETOR, InspetorDoExercicio, type PropsDoInspetor } from '../treino/InspetorDoExercicio';
+import { ItemDaListaDeExercicios, ListaDeExercicios } from '../treino/ListaDeExercicios';
+import { SeletorDeSessoes } from '../treino/SeletorDeSessoes';
+import { useAbertos } from './useAbertos';
+
+const nada = () => undefined;
+const SEM_PROBLEMA: ReadonlySet<string> = new Set();
+/** As peças do editor pedem as ações de escrita; em `leitura` nenhuma tem botão, então nenhuma é chamada. */
+const SEM_ACOES_DA_SESSAO = { aoMudar: nada, aoMover: nada, aoMoverPara: nada, aoRemover: nada, aoNovoExercicio: nada, aoNovoCardio: nada, comProblema: false, nomes: [] };
+const SEM_ACOES_DO_EXERCICIO = { aoMudar: nada, aoMover: nada, aoRemover: nada, aoEscolherDaBiblioteca: nada, aoUsarReceita: nada, aoSalvarReceita: nada, comProblema: false };
+
+/** A sessão que abre primeiro: a primeira de treino; um plano só de folgas abre a primeira delas. */
+const primeiraSessao = (sessoes: readonly Sessao[]) => sessoes.find((s) => !ehFolga(s)) ?? sessoes[0];
 
 /**
- * O treino e a mobilidade do "Prescrição no envio" (`docs/planos/prescricao-no-envio-22-12.md`): cada sessão (ou seção da
- * mobilidade) um cartão que abre e fecha (nasce aberto, pedido do Gustavo, exceção à 4.8 do documento de design), em colunas,
- * com as séries em selos na cor do tipo, os mesmos do editor (`Selo categoria` pela preferência "Cor das séries"); as folgas
- * juntas num cartão baixo, no fim. O estado dos cartões fechados (`useBlocosRecolhiveis`) mora em quem desenha o painel: os
- * atalhos ficam no topo grudado e a lista embaixo.
+ * O treino do "Prescrição no envio" (29/12, `docs/planos/prescricao-no-envio-22-12.md`): as peças da tela do treino em
+ * leitura. Os chips das sessões (com 2 semanas ou mais, as abas delas em cima), a faixa da sessão e os exercícios: com
+ * `duas`, a lista e o exercício aberto ao lado; senão, um cartão por exercício que abre e fecha, o primeiro aberto. A
+ * semana sai da sessão escolhida (`sessaoUid`), que mora no painel para sobreviver à troca de aba. Uma versão por
+ * instância (`key`): os uids que faltarem são gerados uma vez só.
  */
-
-/**
- * Os atalhos das sessões, no chip das abas de sessão do editor: ícone do tipo, dia curto, nome e quantos exercícios; o nome
- * inteiro na dica. `nomeCompacto` ("Qui", "A") é o que o chip mostra quando os completos não cabem na faixa.
- */
-export const atalhosDosDias = (dias: DiaDoPrescrito[], mobilidade = false): AtalhoDoBloco[] => {
-  const compactos = rotulosCompactosDosDias(dias);
-  return dias.map((d, i) => ({
-    chave: d.chave, rotulo: d.atalho, titulo: d.titulo, recolhivel: true, nomeCompacto: compactos[i],
-    Icone: mobilidade ? PersonStanding : ICONE_DA_SESSAO[d.tipo] ?? Dumbbell, apoio: d.dia, nome: d.nome, contagem: d.exercicios.length,
-  }));
-};
-
-/** Altura estimada do cartão, para escolher a coluna (não muda ao fechar um cartão: ninguém troca de lugar). */
-const peso = (d: DiaDoPrescrito) => 2 + d.exercicios.reduce((n, e) => n + 1.5 + (e.textos?.length ?? Math.max(1, Math.ceil(e.selos.length / 2))), 0);
-
-/** As sessões, na ordem do plano, e as folgas no fim. */
-export function DiasDoPrescrito({ dias, folgas = [], estado, margem, umaColuna }: {
-  dias: DiaDoPrescrito[]; folgas?: string[]; estado: BlocosRecolhiveis; margem: number; umaColuna?: boolean;
+export function TreinoDoPrescrito({ conteudo, duas, sessaoUid, aoMudarSessao }: {
+  conteudo: unknown; duas: boolean; sessaoUid: string | undefined; aoMudarSessao: (uid: string) => void;
 }) {
-  // Tab até um dia escondido sob o topo grudado: o navegador o traz para logo abaixo dele (WCAG 2.4.11).
-  const abaixoDoTopo = { scrollMarginTop: margem } as unknown as ViewStyle;
-  return (
-    <BlocosEmColunas umaColuna={umaColuna} cartoes={[
-      ...dias.map((d) => ({ chave: d.chave, peso: peso(d), conteudo: (
-        <Bloco registrar={(no) => estado.registrar(d.chave, no)}>
-          <BlocoDoDia dia={d} aberto={!estado.fechados.has(d.chave)} aoAlternar={() => estado.alternar(d.chave)} estiloDoTitulo={abaixoDoTopo} />
-        </Bloco>
-      ) })),
-      ...(folgas.length > 0 ? [{ chave: 'folgas', peso: 1, conteudo: (
-        <Bloco style={estilos.folgas}>
-          <View testID="dias-de-folga">{folgas.map((f) => <Texto key={f} variante="suave" style={estilos.tabular}>{f}</Texto>)}</View>
-        </Bloco>
-      ) }] : []),
-    ]} />
-  );
-}
-
-function BlocoDoDia({ dia, aberto, aoAlternar, estiloDoTitulo }: { dia: DiaDoPrescrito; aberto: boolean; aoAlternar: () => void; estiloDoTitulo: ViewStyle }) {
   const { cores } = useTema();
-  const id = `dia-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const [treino] = useState(() => normalizarTreino(conteudo));
+  const config = treino.metodologia?.configuracao ?? null;
+  const todas = todasAsSessoes(treino);
+  const sessao = todas.find((s) => s.uid === sessaoUid) ?? primeiraSessao(todas);
+  if (!sessao) return null;
+  const semana = semanaDoUid(treino, [sessao.uid]) ?? 0;
+  const semanas = Array.from({ length: quantasSemanas(treino) }, (_, i) => daSemana(treino, i).sessoes);
+  const sessoes = semanas[semana];
   return (
-    <>
-      <CabecalhoQueRecolhe aberto={aberto} aoAlternar={aoAlternar} rotuloAcessivel={`${dia.titulo}, ${dia.totais}`} idDoCorpo={id} estiloDoTitulo={estiloDoTitulo}>
-        <View style={estilos.cabecalho}>
-          <Texto style={[estilos.titulo, { color: cores.texto }]}>{dia.titulo}</Texto>
-          <Texto variante="pequeno" style={estilos.totais}>{dia.totais}</Texto>
-        </View>
-      </CabecalhoQueRecolhe>
-      {aberto ? (
-        dia.exercicios.length === 0 ? <Texto variante="suave" style={estilos.corpo}>Sem exercícios.</Texto> : (
-          <View role="list" nativeID={id} style={[estilos.corpo, estilos.exercicios]}>
-            {dia.exercicios.map((e) => (
-              <View key={e.chave} role="listitem" style={estilos.exercicio}>
-                <Texto style={[estilos.nome, { color: cores.texto }]}>{e.nome}</Texto>
-                {e.textos ? e.textos.map((t, i) => <Texto key={i} variante="pequeno">{t}</Texto>) : e.selos.length === 0 ? <Texto variante="pequeno">Sem séries.</Texto> : (
-                  <View style={estilos.selos}>{e.selos.map((s) => <SeloDaSerieNaTela key={s.chave} selo={s} />)}</View>
-                )}
-              </View>
-            ))}
-          </View>
-        )
-      ) : null}
-    </>
-  );
-}
-
-/**
- * Um grupo de séries: o selo curto na cor do tipo ("Working 2× 6–8 · 1 RIR" no PC, "WS 2× 6–8 · 1 RIR" no celular)
- * e o texto inteiro ("2x6 a 8 - Working set · 1 RIR") para o leitor de tela e, na web, na dica do mouse; o selo sai da
- * leitura para não ler "Aquec." e "WS". Também nas séries feitas do registro aberto da lista de treinos concluídos (11/12).
- */
-export function SeloDaSerieNaTela({ selo }: { selo: SeloDaSerie }) {
-  const { categoria } = useCorDaSerie(selo.cor);
-  const comDica = (no: View | null) => elementoDaWeb(no)?.setAttribute('title', selo.dica);
-  return (
-    <View testID="selo-da-serie">
-      <View ref={comDica} aria-hidden>
-        <Selo texto={selo.texto} categoria={categoria ?? undefined} pilula />
-      </View>
-      <Texto style={estilos.soParaLeitor}>{selo.dica}</Texto>
+    <View style={estilos.pilha}>
+      <AbasDeSemanaDoTreino leitura fundo={cores.superficie} quantas={semanas.length} aberta={semana}
+        series={semanas.map((s) => resumoDoTreino(s, config, () => null).series)}
+        aoAbrir={(i) => { const s = primeiraSessao(semanas[i]); if (s) aoMudarSessao(s.uid); }} />
+      <SeletorDeSessoes sessoes={sessoes} selecionada={sessao.uid} comProblema={SEM_PROBLEMA} aoSelecionar={aoMudarSessao} />
+      <SessaoDoPrescrito key={sessao.uid} sessao={sessao} posicao={sessoes.indexOf(sessao)} total={sessoes.length} config={config} duas={duas} />
     </View>
   );
 }
 
+function SessaoDoPrescrito({ sessao, posicao, total, config, duas }: {
+  sessao: Sessao; posicao: number; total: number; config: Configuracao | null; duas: boolean;
+}) {
+  const primeiro = sessao.exercicios[0]?.uid;
+  const [escolhido, setEscolhido] = useState(primeiro);
+  const { abertos, alternar } = useAbertos(primeiro);
+  const quantos = sessao.exercicios.length;
+  const grupos = gruposDaSessao(sessao, config);
+  const propsDe = (g: GrupoDeExercicios, i: number): PropsDoInspetor => ({
+    ...SEM_ACOES_DO_EXERCICIO, exercicio: g.exercicios[i], posicao: g.inicio + i, total: quantos, config, noGrupo: !!g.grupo,
+    descansoPorSerie: !(g.grupo && descansoSoDoGrupo(g.grupo)), leitura: true, direta: true,
+  });
+  const doEscolhido = grupos.find((g) => g.exercicios.some((e) => e.uid === escolhido));
+  const itens = grupos.map((g) => {
+    const cartoes = g.exercicios.map((e, i) => {
+      const props = propsDe(g, i);
+      if (!duas) return <CartaoExercicio key={e.uid} {...props} aberto={abertos.has(e.uid)} aoAbrir={() => alternar(e.uid)} />;
+      return <ItemDaListaDeExercicios key={e.uid} exercicio={e} posicao={props.posicao} total={quantos} config={config} descansoPorSerie={props.descansoPorSerie}
+        escolhido={e.uid === escolhido} comProblema={false} semPendencias aoEscolher={() => { setEscolhido(e.uid); mostrarAbaixoDaBarra(ID_DO_INSPETOR); }} />;
+    });
+    return g.grupo
+      ? <GrupoNaLista key={`grupo-${g.inicio}`} grupo={g.grupo} config={config} tamanho={g.exercicios.length} comErro={false} escolhido={false} duas={duas}>{cartoes}</GrupoNaLista>
+      : <Fragment key={g.exercicios[0].uid}>{cartoes}</Fragment>;
+  });
+  return (
+    <CartaoSessao {...SEM_ACOES_DA_SESSAO} leitura sessao={sessao} posicao={posicao} total={total} config={config}
+      totais={quantos ? resumoDoTreino([sessao], config, () => null) : undefined}>
+      {!quantos ? <Texto variante="suave">{ehFolga(sessao) ? 'Dia de descanso, sem exercícios.' : 'Nenhum exercício nesta sessão.'}</Texto>
+        : duas ? (
+          <View style={estilos.colunas} {...({ dataSet: { colunasLivres: 'sim' } } as object)}>
+            <ListaDeExercicios leitura noFluxo total={quantos}>{itens}</ListaDeExercicios>
+            <InspetorDoExercicio props={doEscolhido ? propsDe(doEscolhido, doEscolhido.exercicios.findIndex((e) => e.uid === escolhido)) : null} />
+          </View>
+        ) : itens}
+    </CartaoSessao>
+  );
+}
+
 const estilos = StyleSheet.create({
-  // Sempre em duas linhas: na mesma linha de cartões, um nome comprido não deixa um cabeçalho mais alto que os outros.
-  cabecalho: { gap: 2 },
-  titulo: estiloDoTituloDoBloco,
-  totais: { fontVariant: ['tabular-nums'] },
-  folgas: { paddingVertical: espaco(1), paddingHorizontal: espaco(1.5) },
-  tabular: { fontVariant: ['tabular-nums'] },
-  corpo: { paddingHorizontal: espaco(1.5), paddingVertical: espaco(1.5) },
-  exercicios: { gap: espaco(2) },
-  exercicio: { gap: espaco(0.75) },
-  nome: { fontFamily: fontes.semi, fontSize: 14, lineHeight: 20 },
-  selos: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(0.75) },
-  soParaLeitor: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 },
+  pilha: { gap: espaco(2) },
+  colunas: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(2) },
 });

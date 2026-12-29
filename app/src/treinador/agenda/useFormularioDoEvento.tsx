@@ -8,12 +8,12 @@ import {
   type FormularioDoEvento, garantirAgendaPadrao, type OpcoesDoPedidoDoEvento, pedidoDeCruzamento, pedidoDoEvento, textoDoCruzamento,
   textoDoErroDoCalendario,
 } from '../../dominio/agendaEvento';
-import type { TravasDoEscopo } from '../../dominio/agendaRepeticao';
 import { errosDosLembretesDaApi, type LinhaDeLembrete } from '../../dominio/antecedenciaDoLembrete';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { MensagemErro } from '../../ui/Estados';
 import { errosPorCampo, textoDoErro } from '../../ui/erros';
-import { CamposDoEvento } from './CamposDoEvento';
+import { partesDoEvento } from './CamposDoEvento';
+import type { DaJanela } from './LinhasDoFormulario';
 import { useAvisoDeCruzamento } from './useAvisoDeCruzamento';
 
 interface Opcoes {
@@ -23,6 +23,8 @@ interface Opcoes {
   inicial: () => FormularioDoEvento;
   /** As agendas pessoais (`null` = carregando ou a leitura falhou). */
   agendas: readonly AgendaPessoal[] | null;
+  erroDasAgendas?: unknown;
+  recarregarAgendas: () => void;
   /** O formulário está à vista: só então o aviso de cruzamento pergunta à API. */
   ativo: boolean;
   hoje: string;
@@ -39,7 +41,7 @@ const CAMPOS_DA_API: Readonly<Record<string, keyof FormularioDoEvento>> = {
  * enquanto a pessoa não escolhe; sem agenda nenhuma a "Pessoal" nasce ao salvar), o aviso de outro evento no mesmo horário
  * (só aviso, P5), as notificações (A3 do plano de 30/11) e o envio (o 422 no campo certo). Usado pelo `EditorDaAgenda`.
  */
-export function useFormularioDoEvento({ evento: e, inicial, agendas, ativo, hoje }: Opcoes) {
+export function useFormularioDoEvento({ evento: e, inicial, agendas, erroDasAgendas, recarregarAgendas, ativo, hoje }: Opcoes) {
   const { offline } = useSessao();
   const lista = agendas ?? [];
   const [form, setForm] = useState<FormularioDoEvento>(inicial);
@@ -138,14 +140,9 @@ export function useFormularioDoEvento({ evento: e, inicial, agendas, ativo, hoje
 
   const texto = erro ? textoDoErroDoCalendario(erro, 'evento') ?? textoDoErro(erro) : conferir ? 'Confira os campos destacados.' : null;
   const mensagem = texto ? <MensagemErro texto={texto} erro={erro ?? undefined} /> : null;
-  const campos = (extra: { comRepeticao: boolean; travas: TravasDoEscopo; aoEnviar: () => void }) => (
-    <CamposDoEvento form={formComAgenda} erros={erros} errosDaRepeticao={errosDaRepeticao} errosDosLembretes={errosDosLembretes} mudar={mudar}
-      mudarRepeticao={mudarRepeticao} mudarLembretes={mudarLembretes} agendas={lista} comRepeticao={extra.comRepeticao} hoje={hoje}
-      aviso={textoDoAviso} travas={extra.travas} aoEnviar={extra.aoEnviar} />
-  );
+  const partes = (j: DaJanela) => partesDoEvento({
+    form: formComAgenda, erros, errosDaRepeticao, errosDosLembretes, mudar, mudarRepeticao, mudarLembretes, agendas, erroDasAgendas, recarregarAgendas, hoje, aviso: textoDoAviso,
+  }, j);
 
-  return {
-    form: formComAgenda, erros, avisoDeCruzamento: textoDoAviso, salvando, mensagem, campos, mudar,
-    substituir, limparMensagens, mostrarErro: setErro, conferirPedido, enviar,
-  };
+  return { form: formComAgenda, salvando, mensagem, partes, mudar, substituir, mostrarErro: setErro, enviar };
 }

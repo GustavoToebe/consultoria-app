@@ -104,18 +104,18 @@ const ARTIGO: Record<CodigoDaPatente, string> = {
 /** A tela cheia: a linha de cima, o nome grande, o que falta e a frase inteira do leitor de tela. */
 export function textosDaPatente(para: PatenteDoAluno, xp: number, seguinte?: PatenteDoAluno | null) {
   const nome = nomeDaPatente(para);
-  if (para.codigo === 'LENDA') return { antes: 'Você é', nome, falta: 'É a patente mais alta.', falado: 'Você é Lenda. É a patente mais alta.' };
+  if (para.codigo === 'LENDA') return { antes: 'Você é', nome, falta: 'É o elo mais alto.', falado: 'Você é Lenda. É o elo mais alto.' };
   const falta = progressoDaPatente(xp, para, seguinte).texto;
-  return { antes: 'Você chegou à patente', nome, falta, falado: `Você chegou ${ARTIGO[para.codigo]} ${nome}. ${falta}.` };
+  return { antes: 'Você chegou ao elo', nome, falta, falado: `Você chegou ${ARTIGO[para.codigo]} ${nome}. ${falta}.` };
 }
 
-/** O fim da temporada em dois passos: o rank final e a temporada nova. */
+/** O fim da temporada em dois passos: o elo final e a temporada nova. */
 export function textosDoFimDeTemporada({ encerrada, nova }: FimDeTemporada) {
   const nome = nomeDaPatente(encerrada.rank);
   const recomeco = 'Todo mundo recomeçou em Ferro III, com 0 XP.';
   const fim = `${textoDoFimDaTemporada(nova)}.`;
   return {
-    encerrada: { antes: `${encerrada.nome} encerrada`, nome, falta: 'Seu rank final', falado: `${encerrada.nome} encerrada. Seu rank final: ${nome}.` },
+    encerrada: { antes: `${encerrada.nome} encerrada`, nome, falta: 'Seu elo final', falado: `${encerrada.nome} encerrada. Seu elo final: ${nome}.` },
     nova: {
       antes: 'Nova temporada', nome: nova.nome, recomeco, fim,
       moldura: `Durante ela, a moldura de ${nome} fica liberada para a sua foto, em Meu perfil.`,
@@ -124,7 +124,7 @@ export function textosDoFimDeTemporada({ encerrada, nova }: FimDeTemporada) {
   };
 }
 
-/** O cartão dos Stories: só o primeiro nome e a patente. */
+/** O cartão dos Stories: só o primeiro nome e o elo. */
 export function textosDoCartaoDaPatente(para: PatenteDoAluno, primeiroNome: string): { antes: string; nome: string } {
   const quem = primeiroNome || 'Eu';
   if (para.codigo === 'LENDA') return { antes: primeiroNome ? `${quem} é` : 'Eu sou', nome: 'Lenda' };

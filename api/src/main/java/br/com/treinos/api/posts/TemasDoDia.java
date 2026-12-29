@@ -103,10 +103,11 @@ public class TemasDoDia {
         this.json = json;
     }
 
-    /** Vazio enquanto a busca de hoje não rodou, falhou ou não achou nada: a tela mostra as sugestões fixas. */
-    public TemasResponse deHoje() {
-        LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
-        return new TemasResponse(hoje, temas.ler(hoje).map(t -> Arrays.asList(json.readValue(t, Tema[].class))).orElse(List.of()));
+    /** Os últimos guardados, até os novos chegarem; vazio só quando não há nenhum, e a tela mostra as sugestões fixas. */
+    public TemasResponse ultimos() {
+        return temas.ultimos()
+                .map(g -> new TemasResponse(g.data(), g.atualizadoEm(), Arrays.asList(json.readValue(g.temas(), Tema[].class))))
+                .orElseGet(() -> new TemasResponse(null, null, List.of()));
     }
 
     /**

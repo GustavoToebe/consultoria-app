@@ -62,6 +62,7 @@ public class AuthService {
     private final AlunoRepository alunos;
     private final PasswordEncoder passwordEncoder;
     private final Autenticador autenticador;
+    private final AcessoRetirado acessoRetirado;
     private final Mfa mfa;
     private final EscolhaDeContaRepositorio escolhas;
     private volatile String hashFalso;
@@ -85,6 +86,7 @@ public class AuthService {
     private final br.com.treinos.api.migracao.MigracaoAssistidaProperties migracao;
     private final br.com.treinos.api.vitrine.VitrineProperties vitrine;
     private final br.com.treinos.api.whatsapp.WhatsAppProperties whatsapp;
+    private final br.com.treinos.api.conversas.ConversasProperties conversas;
     private final br.com.treinos.api.googleagenda.GoogleAgendaProperties googleAgenda;
     private final br.com.treinos.api.dominioemail.DominioDeEmailProperties dominioDeEmail;
     private final br.com.treinos.api.contratos.ContratosProperties contratos;
@@ -92,6 +94,7 @@ public class AuthService {
     private final br.com.treinos.api.alunos.PoliticaDeAcesso politicaDeAcesso;
     private final br.com.treinos.api.atencao.RegrasAtencaoProperties regrasAtencao;
     private final br.com.treinos.api.agente.AgenteDisponibilidade agente;
+    private final br.com.treinos.api.versao.BloqueioDoAndroid bloqueioDoAndroid;
     private final br.com.treinos.api.treino.CardioProperties cardio;
     private final br.com.treinos.api.importacao.assistida.ia.ConfiguracaoIaImportacao ia;
     private final TransactionTemplate transacao;
@@ -115,6 +118,7 @@ public class AuthService {
                        br.com.treinos.api.pagamentos.KiwifyProperties kiwify,
                        br.com.treinos.api.pagamentos.AsaasProperties asaas,
                        br.com.treinos.api.whatsapp.WhatsAppProperties whatsapp,
+                       br.com.treinos.api.conversas.ConversasProperties conversas,
                        br.com.treinos.api.googleagenda.GoogleAgendaProperties googleAgenda,
                        br.com.treinos.api.dominioemail.DominioDeEmailProperties dominioDeEmail,
                        br.com.treinos.api.contratos.ContratosProperties contratos,
@@ -124,7 +128,11 @@ public class AuthService {
                        br.com.treinos.api.importacao.assistida.ia.ConfiguracaoIaImportacao ia,
                        br.com.treinos.api.integracao.SuporteService suporte,
                        br.com.treinos.api.agente.AgenteDisponibilidade agente,
-                       br.com.treinos.api.alunos.PoliticaDeAcesso politicaDeAcesso) {
+                       br.com.treinos.api.alunos.PoliticaDeAcesso politicaDeAcesso,
+                       br.com.treinos.api.versao.BloqueioDoAndroid bloqueioDoAndroid,
+                       AcessoRetirado acessoRetirado) {
+        this.acessoRetirado = acessoRetirado;
+        this.bloqueioDoAndroid = bloqueioDoAndroid;
         this.politicaDeAcesso = politicaDeAcesso;
         this.agente = agente;
         this.dominioDeEmail = dominioDeEmail;
@@ -135,6 +143,7 @@ public class AuthService {
         this.travaPorContrato = travaPorContrato;
         this.contratos = contratos;
         this.whatsapp = whatsapp;
+        this.conversas = conversas;
         this.googleAgenda = googleAgenda;
         this.asaas = asaas;
         this.kiwify = kiwify;
@@ -332,15 +341,21 @@ public class AuthService {
 
     public Sessao renovar(String refreshTokenBruto, String ip) {
         // A conferência da consultoria roda dentro da rotação: se ela recusar, o refresh antigo continua valendo.
-        Autenticador.Sessao sessao = autenticador.renovar(refreshTokenBruto, ip, sujeito -> {
-            Usuario usuario = carregar(sujeito);
-            if (usuario.isTrocarSenha()) { // não deveria acontecer: definir a senha provisória já encerra as sessões
-                throw new UnauthorizedException(SESSAO_INVALIDA);
-            }
-            liberarAcesso(usuario);
-            return Map.of();
-        });
-        return montar(carregar(sessao.sujeito()), sessao);
+        try {
+            Autenticador.Sessao sessao = autenticador.renovar(refreshTokenBruto, ip, sujeito -> {
+                Usuario usuario = carregar(sujeito);
+                if (usuario.isTrocarSenha()) { // não deveria acontecer: definir a senha provisória já encerra as sessões
+                    throw new UnauthorizedException(SESSAO_INVALIDA);
+                }
+                liberarAcesso(usuario, true);
+                return Map.of();
+            });
+            return montar(carregar(sessao.sujeito()), sessao);
+        } catch (UnauthorizedException recusada) {
+            // Todo 401 da renovação leva código: o app de computador só encerra a sessão com ele (um HTML de borda não é recusa).
+            throw new UnauthorizedException(recusada.getMessage(),
+                    acessoRetirado.foiRetirado(refreshTokenBruto) ? "ACESSO_RETIRADO" : "SESSAO_EXPIRADA");
+        }
     }
 
     public void sair(String refreshTokenBruto) {
@@ -435,6 +450,7 @@ public class AuthService {
                 pagamentos.pagarNoIos(), pagamentos.pagarNoAndroid(),
                 ciclo.habilitado(), retorno.habilitado(), push.habilitado(), unidadeDeCarga.habilitado(), migracao.habilitado(),
                 vitrine.habilitada(), vitrine.lojaEfetiva(), vitrine.marketplaceEfetivo(), whatsapp.habilitado(),
+                conversas.habilitado(),
                 dominioDeEmail.habilitado(),
                 contratos.habilitado(), regrasAtencao.habilitado(), cardio.intervaladoHabilitado(), ia.arquivoVaiAoProvedor(),
                 contato.map(br.com.treinos.api.consultoria.Consultoria::whatsappParaLink).orElse(null),
@@ -535,13 +551,19 @@ public class AuthService {
 
     /**
      * Todo caminho que abre sessão (login, renovação, convite aceito) passa por aqui: consultoria suspensa não entra. No teste
-     * encerrado, quem tem {@code CONTA_LER} entra (só para assinar; o filtro JWT limita as rotas), os demais recebem 403.
+     * encerrado, quem tem {@code CONTA_LER} entra (só para assinar; o filtro JWT limita as rotas), os demais recebem 403. O APK
+     * antigo, quando o Gustavo liga o bloqueio, também para aqui: sessão nova no BLOQUEIO, renovação só no TOTAL.
      */
     private void liberarAcesso(Usuario usuario) {
+        liberarAcesso(usuario, false);
+    }
+
+    private void liberarAcesso(Usuario usuario, boolean renovacao) {
         var decisao = acesso.decidir(usuario);
         if (!decisao.entra()) {
             throw new AcessoBloqueadoException(decisao);
         }
+        bloqueioDoAndroid.exigirParaSessao(usuario.getEmail(), renovacao);
     }
 
     private Sessao montar(Usuario usuario, Autenticador.Sessao sessao) {

@@ -42,8 +42,13 @@ public class GamificacaoAluno {
     @Column(nullable = false)
     private int folgas;
 
-    @Column(name = "participa_do_ranking", nullable = false)
-    private boolean participaDoRanking;
+    /** Só a saída é gravada: quem não saiu (ou ainda não tem linha) participa, se puder. */
+    @Column(name = "fora_do_ranking", nullable = false)
+    private boolean foraDoRanking;
+
+    /** Quando o aluno viu o aviso de que está no ranking. */
+    @Column(name = "ranking_avisado_em")
+    private Instant rankingAvisadoEm;
 
     @Column(name = "avisar_emblemas", nullable = false)
     private boolean avisarEmblemas = true;
@@ -119,7 +124,12 @@ public class GamificacaoAluno {
     void verTemporada(int codigo) { this.temporadaVista = codigo; }
     void usarMolduraDeTemporada(boolean usar) { this.molduraDeTemporada = usar; }
 
-    void participar(boolean participa) { this.participaDoRanking = participa; }
+    void participar(boolean participa) { this.foraDoRanking = !participa; }
+    void verAvisoDoRanking(Instant quando) {
+        if (rankingAvisadoEm == null) {
+            rankingAvisadoEm = quando;
+        }
+    }
     void avisar(boolean avisar) { this.avisarEmblemas = avisar; }
     void marcarConquistasAtualizadas(boolean pendente) { this.conquistasAtualizadas = pendente; }
 
@@ -128,7 +138,8 @@ public class GamificacaoAluno {
     public int getSequenciaAtual() { return sequenciaAtual; }
     public int getSequenciaMaior() { return sequenciaMaior; }
     public int getFolgas() { return folgas; }
-    public boolean isParticipaDoRanking() { return participaDoRanking; }
+    public boolean isForaDoRanking() { return foraDoRanking; }
+    public Instant getRankingAvisadoEm() { return rankingAvisadoEm; }
     public boolean isAvisarEmblemas() { return avisarEmblemas; }
     public boolean isConquistasAtualizadas() { return conquistasAtualizadas; }
     public Long getPatenteVistaXp() { return patenteVistaXp; }

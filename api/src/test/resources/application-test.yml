@@ -167,6 +167,12 @@ treinos:
     meta-app-secret: segredo-do-app-so-de-teste
     meta-verify-token: verify-token-so-de-teste
     envio-agendado: false
+  # Conversas ligadas na suíte, com chave fictícia e o token manual liberado; o desligado tem as suas classes.
+  whatsapp-conversas:
+    habilitado: true
+    chaves: "conversas:Y2hhdmUtd2hhdHNhcHAtc28tZGEtc3VpdGUtdGVzdGU="
+    chave-ativa: conversas
+    token-manual: true
   # Domínio de e-mail próprio ligado na suíte, com chave fictícia; o teste das rotas aponta a URL para o Resend de mentira. O modo
   # desligado tem a sua classe (DominioDeEmailDesligadoIntegrationTest).
   email-dominio:

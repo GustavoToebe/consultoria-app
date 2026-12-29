@@ -5,7 +5,7 @@ import { nomeDaPatente, textoDoXp } from './gamificacao';
 /**
  * Arranjo do mural em tela larga (decisão 3 de `docs/planos/tela-larga-revisao-2.md`, 24/11), o mesmo no treinador e no
  * aluno: o feed numa coluna de leitura de ~720 px e, ao lado, uma coluna de apoio (treinador: "Fixados" e "Enquetes
- * abertas"; aluno: o cartão "Sua patente"), fixa ao rolar na web. A medida é a da própria área do mural (o
+ * abertas"; aluno: o cartão "Seu elo"), fixa ao rolar na web. A medida é a da própria área do mural (o
  * `onLayout` dele), nunca a da janela: o menu lateral e o teto da tela do aluno comem largura.
  */
 export const LARGURA_DO_FEED = 720;
@@ -37,14 +37,14 @@ export function arranjoDoMural(area: number | null, temLateral: boolean, limite:
 
 interface Fonte<T> { dados?: T; erro?: unknown }
 
-export const TEXTO_NUMEROS_INDISPONIVEIS = 'Patente indisponível';
+export const TEXTO_NUMEROS_INDISPONIVEIS = 'Elo indisponível';
 
 /** `com`: `texto` é a linha da faixa ("Bronze II · 420 XP"); `sem`: o aviso de indisponível. */
 export type EstadoDosNumeros = { tipo: 'carregando' } | { tipo: 'com' | 'sem'; texto: string };
 
 /**
  * A patente do aluno na faixa do mural. Com dado, a patente e o XP; sem dado, carregando enquanto a leitura não respondeu e
- * "Patente indisponível" na falha ou sem rede.
+ * "Elo indisponível" na falha ou sem rede.
  */
 export function estadoDosNumeros(resumo: Fonte<Pick<ResumoDaGamificacao, 'patente' | 'xp'>>, conectado = true): EstadoDosNumeros {
   if (resumo.dados) return { tipo: 'com', texto: `${nomeDaPatente(resumo.dados.patente)} · ${textoDoXp(resumo.dados.xp)}` };

@@ -21,7 +21,7 @@ export function ConferirTexto({ post, aoEditar }: { post: Post; aoEditar: (pagin
   return (
     <View style={estilos.corpo}>
       {travas ? <Alerta tom="perigo" titulo={quantosNumeros(travas)} texto="Edite ou tire para poder baixar. Escreva um número só se você sabe de onde ele vem." /> : null}
-      <Texto>{`Leia antes de publicar. O ${NOME_DO_AGENTE} escreveu sem consultar fontes. Números e afirmações de saúde estão sublinhados.`}</Texto>
+      <Texto>{`Leia antes de publicar. O ${NOME_DO_AGENTE} pode errar. Números e afirmações de saúde estão sublinhados.`}</Texto>
       {grupos.map(({ pagina, textos: doGrupo }) => {
         const tipo = pagina === null ? null : TIPOS_DE_PAGINA.find((t) => t.valor === post.documento.paginas[pagina].tipo)?.rotulo;
         const nome = pagina === null ? 'Legenda e hashtags' : `Página ${pagina + 1}`;

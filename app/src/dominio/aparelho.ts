@@ -4,7 +4,7 @@
  * A montagem vai COPIADA em cada série registrada (ajustes e anilhas daquele dia); a lista de aparelhos, com a última montagem
  * confirmada de cada exercício, fica no repositório local e sincroniza entre os celulares (`aparelhoSincronizado`). A `carga` do registro continua sendo o
  * total em kg (os dois lados; a barra e a máquina ficam fora): por lado é só o que se mostra, nunca o que se grava como carga.
- * Sem anilhas nos dois lados = "Pino + extra" (a carga é a de sempre). Um lado só: não se infere o outro, não há total.
+ * Sem anilhas nos dois lados = "Pino da máquina" (a carga é a de sempre). Um lado só: não se infere o outro, não há total.
  * Perfil de resistência (passo 5): a posição do seletor (came) com o nome que a máquina traz. Só registra o que o aluno
  * informa; nunca vira carga. O `id` fica igual ao renomear; a série guarda a cópia do rótulo daquele dia.
  * Espelho de `execucao/RegrasDeMontagem` (Java): os mesmos limites.
@@ -183,13 +183,21 @@ export function resumoDasAnilhas(m: MontagemDoAparelho, unidade: UnidadeDeCarga 
 }
 
 /**
+ * Começo do id da primeira máquina do exercício (`maquinaNova`): é a "de sempre" do aluno, a mesma de antes de ele
+ * anotar qualquer coisa. Está também no `@Formula` de `ExecucaoSerie`.
+ */
+export const PREFIXO_DA_PRIMEIRA_MAQUINA = 'padrao-';
+
+/**
  * O que se compara com o quê em recordes e histórico: o aparelho e, com o seletor informado, a posição (`aparelhoId` ou
- * `aparelhoId|posiçãoId`); sem montagem, `undefined` (grupo "sem identificação", que nunca se perde). Espelho do
- * `@Formula` de `ExecucaoSerie` (o `perfilId` que a API devolve é este valor).
+ * `aparelhoId|posiçãoId`); sem montagem, ou na primeira máquina sem seletor, `undefined` (grupo "sem identificação",
+ * que nunca se perde). Espelho do `@Formula` de `ExecucaoSerie` (o `perfilId` que a API devolve é este valor).
  */
 export function grupoDaMontagem(montagem: unknown): string | undefined {
   const m = lerMontagem(montagem);
-  return m ? [m.aparelhoId, m.perfil?.id].filter(Boolean).join('|') : undefined;
+  if (!m) return undefined;
+  if (m.perfil) return `${m.aparelhoId}|${m.perfil.id}`;
+  return m.aparelhoId.startsWith(PREFIXO_DA_PRIMEIRA_MAQUINA) ? undefined : m.aparelhoId;
 }
 
 /** A chave dos recordes: o exercício e o grupo da montagem. Espelho de `RecordesPessoais.chave`. */
@@ -216,12 +224,12 @@ export function montagensDoAparelho(series: readonly { montagem?: unknown }[], u
   return textos.length ? textos.join('; ') : null;
 }
 
-// ---- A folha "Montagem" ----
+// ---- A folha "Carga e ajustes" ----
 
 export interface FormularioDaMontagem {
   apelido: string;
   ajustes: { nome: string; posicao: number | null; limite: number | null }[];
-  /** "Anilhas por lado"; falso = "Pino + extra". */
+  /** "Anilhas dos lados"; falso = "Pino da máquina". */
   comAnilhas: boolean;
   esquerdo: SuporteDeAnilhas[];
   direito: SuporteDeAnilhas[];
@@ -287,7 +295,7 @@ export function montagemDoFormulario(
     f.comAnilhas ? l.map((s, i) => ({ nome: s.nome.trim() || `Suporte ${i + 1}`, anilhas: s.anilhas })).filter((s) => s.anilhas.length) : [];
   const esquerdo = lado(f.esquerdo);
   const direito = lado(f.direito);
-  if (f.comAnilhas && !esquerdo.length && !direito.length) erros.anilhas = 'Adicione as anilhas de pelo menos um lado ou escolha "Pino + extra".';
+  if (f.comAnilhas && !esquerdo.length && !direito.length) erros.anilhas = 'Adicione as anilhas de pelo menos um lado ou volte ao pino da máquina.';
   else if ((subtotalDoLado(esquerdo) ?? 0) + (subtotalDoLado(direito) ?? 0) > CARGA_MAXIMA_KG) erros.anilhas = `A soma passa de ${CARGA_MAXIMA_KG} kg.`;
   const perfil = perfisDoFormulario(f).find((p) => p.id === f.perfilId);
   const montagem = Object.keys(erros).length ? null : lerMontagem({ aparelhoId, apelido, ajustes, esquerdo, direito, perfil });

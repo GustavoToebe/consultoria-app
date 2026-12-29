@@ -20,6 +20,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -138,11 +139,6 @@ class CobrancaPreAceiteIntegrationTest extends AbstractIntegrationTest {
         sub.put("bairro", "Bairro Fictício");
         sub.put("dataNascimento", "1985-03-10");
         sub.put("rendaMensalCentavos", 1500000L);
-        sub.put("bancoCodigo", "341");
-        sub.put("bancoNome", "Itaú");
-        sub.put("agencia", "1234");
-        sub.put("conta", "12345-6");
-        sub.put("tipoConta", "CORRENTE");
         sub.put("repasseAutomatico", true);
         api.put("/financeiro/overtraining-pay", admin, sub, 200);
         String teste = api.post("/financeiro/overtraining-pay/cobranca-teste", admin, Map.of(), 200).path("cobrancaTesteId").asString();
@@ -347,6 +343,8 @@ class CobrancaPreAceiteIntegrationTest extends AbstractIntegrationTest {
         assertThat(recusa.path("fieldErrors").path(0).path("field").asString()).isEqualTo("pagamento");
 
         String transacao = transacao();
+        // O conciliador roda nesta thread: sem a requisição falsa do Spring Test, como no agendador (o aviso sai após o commit).
+        RequestContextHolder.resetRequestAttributes();
         pagarNaInfinite(cobranca, transacao, VALOR_COMBINADO);
         pagarNaInfinite(cobranca, transacao, VALOR_COMBINADO);
         JsonNode paga = detalhe(id);
@@ -358,6 +356,9 @@ class CobrancaPreAceiteIntegrationTest extends AbstractIntegrationTest {
         assertThat(paga.path("provedoresDoLink")).isEmpty();
         assertThat(aviso(transacao)).isEqualTo("APLICADO");
         assertThat(eventos(id, "PAGAMENTO_ONLINE_CONFIRMADO")).isEqualTo(1);
+        // O aviso repetido do provedor não repete o da equipe.
+        assertThat(contar("select count(*) from notificacao where consultoria_id = ? and tipo = 'INSCRICAO_PAGA'", consultoria))
+                .isEqualTo(1);
         assertThat(alunos()).isZero();
 
         // Um segundo pagamento do mesmo link é dinheiro a mais: conferência, e a inscrição não muda.

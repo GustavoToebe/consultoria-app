@@ -3,7 +3,9 @@ name: Desktop (testar e publicar)
 # Separado do deploy da web e da API, e de propósito SEM `push`: nada é compilado nem publicado sozinho.
 # - Pull request que mexe em desktop/: testes e clippy, sem nenhum segredo.
 # - Publicar (só manual, na main, com aprovação no environment `desktop-release`): compila, assina e aponta o canal piloto.
-# - Promover (idem): copia para o estável o manifesto de uma versão que passou pelo piloto, sem recompilar.
+#   O macOS (input `macos`) sai com assinatura ad-hoc, sem conta da Apple, e só no piloto.
+# - Promover (idem): copia para o estável o manifesto de uma versão que passou pelo piloto, sem recompilar e sem o macOS.
+# - Testar a chave (idem): assina um arquivo de teste e confere com a chave pública; não compila nem publica.
 # Como publicar, segredos e redirecionamentos do proxy: desktop/README.md.
 on:
   pull_request:
@@ -14,9 +16,9 @@ on:
         description: 'Versão (1.2.3). Para publicar, igual à do tauri.conf.json'
         required: true
       modo:
-        description: 'publicar (compila) ou promover (piloto para estável, sem compilar)'
+        description: 'publicar (compila), promover (piloto para estável) ou testar-chave (só assina um arquivo de teste)'
         type: choice
-        options: [publicar, promover]
+        options: [publicar, promover, testar-chave]
         default: publicar
       canal:
         description: 'Canal de publicação nova (o estável só recebe por "promover")'
@@ -28,7 +30,7 @@ on:
         required: false
         default: ''
       macos:
-        description: 'Compilar também para macOS (exige as credenciais da Apple; não publica)'
+        description: 'Publicar também o macOS no piloto (universal, assinatura ad-hoc, sem conta da Apple)'
         type: boolean
         default: false
 
@@ -71,7 +73,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Conferir o pedido
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && inputs.modo != 'testar-chave'
         env:
           GH_TOKEN: ${{ github.token }}
           MODO: ${{ inputs.modo }}
@@ -110,6 +112,24 @@ jobs:
         working-directory: desktop/src-tauri
         run: cargo test --locked
 
+  # Só compila: o código `cfg(target_os = "macos")` não pode ser descoberto quebrado na hora de publicar.
+  testar-macos:
+    needs: escopo
+    if: github.event_name == 'pull_request' && needs.escopo.outputs.desktop == 'true'
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Frontend de mentira (o Rust só precisa que a pasta exista)
+        run: |
+          mkdir -p app/dist-desktop
+          echo '<!doctype html>' > app/dist-desktop/index.html
+      - name: Compilar para conferir
+        working-directory: desktop/src-tauri
+        run: cargo check --locked
+
   # Quem compila roda npm, Expo e os build scripts do Cargo, então não tem segredo nem environment: separar em passos do
   # mesmo job não isola, um processo ou o PATH plantado num passo alcança o seguinte.
   # Sem cache restaurado, para o binário distribuído sair só do código e dos locks.
@@ -139,9 +159,56 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # Universal (Apple Silicon e Intel) com assinatura ad-hoc: sem conta da Apple e sem segredo. O pacote da atualização já sai
+  # pronto daqui (o artefato não guardaria a permissão de execução); a assinatura do atualizador vem no job `assinar`.
+  compilar-macos:
+    needs: escopo
+    if: github.event_name == 'workflow_dispatch' && inputs.modo == 'publicar' && inputs.macos
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: app/.nvmrc
+      - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - run: npm ci --no-audit --no-fund
+        working-directory: app
+      - run: npm ci --no-audit --no-fund
+        working-directory: desktop
+      - name: Compilar (sem segredo)
+        working-directory: desktop
+        env:
+          APPLE_SIGNING_IDENTITY: '-' # ad-hoc; nunca no tauri.conf.json
+        run: npx --no-install tauri build --ci --target universal-apple-darwin --bundles app,dmg -- --locked
+      - name: Empacotar a atualização e conferir o pacote
+        working-directory: desktop/src-tauri/target/universal-apple-darwin/release/bundle
+        env:
+          VERSAO: ${{ inputs.versao }}
+          COPYFILE_DISABLE: '1' # sem os arquivos `._*`, que quebrariam a extração do atualizador
+        run: |
+          saida="$RUNNER_TEMP/macos"
+          pacote="$saida/Overtraining_${VERSAO}_universal.app.tar.gz"
+          mkdir -p "$saida" "$RUNNER_TEMP/conferir"
+          tar -czf "$pacote" -C macos Overtraining.app
+          cp "dmg/Overtraining_${VERSAO}_universal.dmg" "$saida/"
+          tar -xzf "$pacote" -C "$RUNNER_TEMP/conferir"
+          codesign --verify --deep --strict --verbose=2 "$RUNNER_TEMP/conferir/Overtraining.app"
+          lipo "$RUNNER_TEMP/conferir/Overtraining.app/Contents/MacOS/overtraining-desktop" -verify_arch x86_64 arm64
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-macos-sem-assinatura
+          path: ${{ runner.temp }}/macos
+          if-no-files-found: error
+          retention-days: 7
+
   # Runner limpo com a chave: só o CLI do Tauri, travado pelo lock e sem scripts de instalação.
+  # Os `if` são explícitos porque um job pulado (macOS não pedido) pularia os que dependem dele.
   assinar:
-    needs: compilar
+    needs: [compilar, compilar-macos]
+    if: ${{ !cancelled() && needs.compilar.result == 'success' && needs.compilar-macos.result == (inputs.macos && 'success' || 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: desktop-release
@@ -158,23 +225,37 @@ jobs:
         with:
           name: desktop-windows-sem-assinatura
           path: ${{ runner.temp }}/artefatos
-      - name: Assinar o instalador
+      # Pasta à parte: o que veio de um build nunca sobrescreve o do outro antes de assinar.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.macos
+        with:
+          name: desktop-macos-sem-assinatura
+          path: ${{ runner.temp }}/macos
+      - name: Assinar o que o atualizador baixa
         working-directory: desktop
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           VERSAO: ${{ inputs.versao }}
-        run: npx --no-install tauri signer sign --app-version "$VERSAO" "$RUNNER_TEMP/artefatos/Overtraining_${VERSAO}_x64-setup.exe"
+          MACOS: ${{ inputs.macos }}
+        run: |
+          assinar() { npx --no-install tauri signer sign --app-version "$VERSAO" "$RUNNER_TEMP/artefatos/$1"; }
+          assinar "Overtraining_${VERSAO}_x64-setup.exe"
+          if [ "$MACOS" = true ]; then
+            mv "$RUNNER_TEMP/macos/Overtraining_${VERSAO}_universal.app.tar.gz" "$RUNNER_TEMP/macos/Overtraining_${VERSAO}_universal.dmg" "$RUNNER_TEMP/artefatos/"
+            assinar "Overtraining_${VERSAO}_universal.app.tar.gz"
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: desktop-windows
-          path: ${{ runner.temp }}/artefatos/*-setup.exe*
+          name: desktop-assinado
+          path: ${{ runner.temp }}/artefatos
           if-no-files-found: error
           retention-days: 7
 
   # Sem a chave de assinatura e sem código de terceiros: é o único passo que grava nos releases.
   publicar:
     needs: assinar
+    if: ${{ !cancelled() && needs.assinar.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -188,7 +269,7 @@ jobs:
           node-version-file: app/.nvmrc
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: desktop-windows
+          name: desktop-assinado
           path: ${{ runner.temp }}/artefatos
       - name: Conferir a assinatura, criar o release e apontar o canal
         env:
@@ -197,6 +278,7 @@ jobs:
           CANAL: ${{ inputs.canal }}
           NOTAS: ${{ inputs.notas }}
           ARTEFATOS: ${{ runner.temp }}/artefatos
+          MACOS: ${{ inputs.macos }}
         run: node desktop/scripts/publicar-release.mjs publicar
 
   promover:
@@ -220,38 +302,12 @@ jobs:
           VERSAO: ${{ inputs.versao }}
         run: node desktop/scripts/publicar-release.mjs promover
 
-  # shortcut: só compila, assina e guarda o .dmg para teste, sem entrar no manifesto; quando existirem as credenciais da Apple e um
-  # Mac para homologar, incluir darwin-aarch64 em publicar-release.mjs (e assinar o .app.tar.gz com a chave do atualizador).
-  compilar-macos:
+  # Prova que a chave e a senha dos segredos assinam e que o par bate com a chave pública do app. Nada sai do runner.
+  testar-chave:
     needs: escopo
-    if: github.event_name == 'workflow_dispatch' && inputs.modo == 'publicar' && inputs.macos
-    runs-on: macos-15
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
-        with:
-          node-version-file: app/.nvmrc
-      - run: npm ci --no-audit --no-fund
-        working-directory: app
-      - run: npm ci --no-audit --no-fund
-        working-directory: desktop
-      - name: Compilar (sem segredo)
-        working-directory: desktop
-        run: npx --no-install tauri build --ci --no-bundle -- --locked
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: desktop-macos-binario
-          path: desktop/src-tauri/target/release/overtraining-desktop
-          if-no-files-found: error
-          retention-days: 1
-
-  assinar-macos:
-    needs: compilar-macos
-    runs-on: macos-15
-    timeout-minutes: 60
+    if: github.event_name == 'workflow_dispatch' && inputs.modo == 'testar-chave' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     environment: desktop-release
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -262,26 +318,20 @@ jobs:
           node-version-file: app/.nvmrc
       - run: npm ci --ignore-scripts --no-audit --no-fund
         working-directory: desktop
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: desktop-macos-binario
-          path: desktop/src-tauri/target/release
-      - name: Empacotar, assinar e notarizar
+      - name: Assinar um arquivo de teste
         working-directory: desktop
         env:
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
-          if [ -z "$APPLE_CERTIFICATE" ]; then echo "Faltam as credenciais da Apple no environment desktop-release."; exit 1; fi
-          chmod +x src-tauri/target/release/overtraining-desktop # o artefato não guarda a permissão
-          npx --no-install tauri bundle --ci --bundles app,dmg
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: desktop-macos
-          path: desktop/src-tauri/target/release/bundle/dmg/*.dmg
-          if-no-files-found: error
-          retention-days: 7
+          echo 'teste da chave do atualizador' > "$RUNNER_TEMP/teste.txt"
+          npx --no-install tauri signer sign --app-version 0.0.0 "$RUNNER_TEMP/teste.txt" > /dev/null
+      - name: Conferir com a chave pública do app
+        run: |
+          node --input-type=module -e "
+          import fs from 'node:fs';
+          import { lerConfiguracaoTauri, verificarAssinatura } from './desktop/scripts/gerar-manifesto-updater.mjs';
+          const arquivo = process.env.RUNNER_TEMP + '/teste.txt';
+          verificarAssinatura(fs.readFileSync(arquivo), fs.readFileSync(arquivo + '.sig', 'utf8'), lerConfiguracaoTauri().plugins.updater.pubkey, '0.0.0');
+          console.log('Chave e senha assinam, e a assinatura confere com a chave pública do tauri.conf.json.');
+          "

@@ -313,6 +313,9 @@ class ProfissionaisIntegrationTest extends AbstractIntegrationTest {
         assertThat(linha.get("responsavel_id")).isNotNull();
         assertThat(jdbc.queryForObject("select count(*) from inscricao_evento where consultoria_id = ? and detalhe like '%Conversa A%'",
                 Integer.class, a.consultoria())).isEqualTo(1);
+        // Três envios, um aviso no sino.
+        assertThat(jdbc.queryForObject("select count(*) from notificacao where consultoria_id = ? and tipo = 'INSCRICAO_NOVA'",
+                Integer.class, a.consultoria())).isEqualTo(1);
 
         // O mesmo número em outra consultoria é outro interessado; nenhuma vê o da outra.
         assertThat(inscricoes(b.consultoria())).isZero();
@@ -343,6 +346,142 @@ class ProfissionaisIntegrationTest extends AbstractIntegrationTest {
         assertThat(buscar("").get("total").asInt()).isZero();
         api.get(BUSCA + "/" + codigo, null, 404);
         mvc.perform(get(BUSCA + "/" + codigo + "/foto")).andExpect(status().isNotFound());
+    }
+
+    private byte[] jpeg(int largura, int altura) throws Exception {
+        ByteArrayOutputStream saida = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(largura, altura, BufferedImage.TYPE_INT_RGB), "jpg", saida);
+        return saida.toByteArray();
+    }
+
+    private void enviar(JsonNode sessao, String rota, byte[] imagem) throws Exception {
+        MvcResult enviado = mvc.perform(MockMvcRequestBuilders.multipart(HttpMethod.PUT, rota)
+                .file(new MockMultipartFile("arquivo", "f.jpg", "image/jpeg", imagem))
+                .header("X-Treinos-Cliente", "nativo")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + sessao.get("accessToken").asString())).andReturn();
+        assertThat(enviado.getResponse().getStatus()).isEqualTo(200);
+    }
+
+    private int larguraDe(String rota) throws Exception {
+        byte[] corpo = mvc.perform(get(rota)).andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, org.hamcrest.Matchers.containsString("no-store")))
+                .andReturn().getResponse().getContentAsByteArray();
+        return ImageIO.read(new java.io.ByteArrayInputStream(corpo)).getWidth();
+    }
+
+    private UUID planoNaInscricao(Conta c, String nome) {
+        UUID plano = UUID.randomUUID();
+        jdbc.update("insert into plano_comercial (id, consultoria_id, nome, periodicidade, valor_centavos, mostrar_na_inscricao) "
+                + "values (?, ?, ?, 'TRIMESTRAL', 45000, true)", plano, c.consultoria(), nome);
+        return plano;
+    }
+
+    private static Map<String, Object> linha(String icone, String texto) {
+        return Map.of("icone", icone, "texto", texto);
+    }
+
+    @Test
+    void ofertaTemAteCincoLinhasComIconeDaListaEVazioNaoAparece() throws Exception {
+        Conta c = conta();
+        Map<String, Object> corpo = corpo("Oferta " + id);
+        corpo.put("oferta", java.util.Collections.nCopies(6, linha("TREINO", "Treino")));
+        assertThat(api.put(MEU, c.admin(), corpo, 422).toString()).contains("oferta");
+        corpo.put("oferta", List.of(linha("FOGUETE", "Treino")));
+        api.put(MEU, c.admin(), corpo, 422);
+        corpo.put("oferta", List.of(linha("TREINO", "a".repeat(81))));
+        api.put(MEU, c.admin(), corpo, 422);
+        corpo.put("oferta", List.of(linha("TREINO", "  Treino no aplicativo  "), linha("DIETA", " ")));
+        JsonNode salvo = api.put(MEU, c.admin(), corpo, 200);
+        assertThat(salvo.path("oferta")).hasSize(1);
+        assertThat(salvo.path("oferta").get(0).get("texto").asString()).isEqualTo("Treino no aplicativo");
+
+        String codigo = api.put(PUBLICACAO, c.admin(), Map.of("publicado", true), 200).get("codigo").asString();
+        assertThat(api.get(BUSCA + "/" + codigo, null, 200).path("oferta").get(0).get("icone").asString()).isEqualTo("TREINO");
+        // O estado inteiro do formulário: sem a lista, ela sai.
+        corpo.remove("oferta");
+        corpo.put("versao", api.get(MEU, c.admin(), 200).get("versao").asLong());
+        assertThat(api.put(MEU, c.admin(), corpo, 200).path("oferta")).isEmpty();
+    }
+
+    @Test
+    void planoDestacadoEhDaConsultoriaNaoExpoeIdEArquivadoNaoTravaOFormulario() throws Exception {
+        Conta c = conta();
+        Conta outra = conta();
+        UUID plano = planoNaInscricao(c, "Plano Fictício " + id);
+        Map<String, Object> corpo = corpo("Destaque " + id);
+        corpo.put("planoDestacadoId", planoNaInscricao(outra, "Plano de outra " + id));
+        assertThat(api.put(MEU, c.admin(), corpo, 422).toString()).contains("planoDestacadoId");
+        corpo.put("planoDestacadoId", plano);
+        String codigo = api.put(MEU, c.admin(), corpo, 200).get("codigo").asString();
+        api.put(PUBLICACAO, c.admin(), Map.of("publicado", true), 200);
+
+        JsonNode pagina = api.get(BUSCA + "/" + codigo, null, 200);
+        assertThat(pagina.path("planos").get(0).get("destaque").asBoolean()).isTrue();
+        assertThat(pagina.toString()).doesNotContain(plano.toString()).doesNotContain(c.consultoria().toString());
+        assertThat(api.get(MEU + "/planos", c.admin(), 200).get(0).get("id").asString()).isEqualTo(plano.toString());
+        api.get(MEU + "/planos", membro(c, Set.of("VITRINE_ALTERAR")), 403);
+        api.get(MEU + "/planos", suporte(c), 403);
+
+        jdbc.update("update plano_comercial set mostrar_na_inscricao = false where id = ?", plano);
+        assertThat(api.get(BUSCA + "/" + codigo, null, 200).path("planos")).isEmpty();
+        corpo.put("versao", api.get(MEU, c.admin(), 200).get("versao").asLong());
+        api.put(MEU, c.admin(), corpo, 200);
+    }
+
+    @Test
+    void fotoECapaReduzidasSoDoVisivelELojaSomeComAConsultoriaSuspensa() throws Exception {
+        Conta c = conta();
+        JsonNode perfil = publicado(c, "Capa " + id);
+        String rota = BUSCA + "/" + perfil.get("codigo").asString();
+        assertThat(api.get(rota, null, 200).get("temCapa").asBoolean()).isFalse();
+        mvc.perform(get(rota + "/capa")).andExpect(status().isNotFound());
+        enviar(c.admin(), MEU + "/foto", jpeg(1000, 1000));
+        enviar(c.admin(), MEU + "/capa", jpeg(1600, 600));
+        assertThat(api.get(rota, null, 200).get("temCapa").asBoolean()).isTrue();
+        assertThat(larguraDe(rota + "/foto?largura=480")).isEqualTo(480);
+        assertThat(larguraDe(rota + "/capa?largura=800")).isEqualTo(800);
+        assertThat(larguraDe(rota + "/capa")).isEqualTo(1600);
+        mvc.perform(get(rota + "/foto?largura=99")).andExpect(status().isBadRequest());
+
+        JsonNode item = api.post("/vitrine/itens", c.admin(),
+                Map.of("nome", "Item Fictício " + id, "tipo", "DIGITAL", "ativo", true, "naPaginaPublica", true), 200);
+        enviar(c.admin(), "/vitrine/itens/" + item.get("id").asString() + "/foto", jpeg(1000, 1000));
+        String loja = "/publico/loja/" + api.put("/vitrine/configuracao", c.admin(), Map.of("paginaLigada", true), 200)
+                .get("codigo").asString();
+        String fotoDoItem = loja + "/itens/" + item.get("id").asString() + "/foto";
+        assertThat(larguraDe(fotoDoItem + "?largura=480")).isEqualTo(480);
+
+        // Retirado do ar: nada do perfil responde.
+        api.put(PUBLICACAO, c.admin(), Map.of("publicado", false), 200);
+        for (String caminho : List.of(rota, rota + "/foto", rota + "/foto?largura=480", rota + "/capa", rota + "/capa?largura=800")) {
+            mvc.perform(get(caminho)).andExpect(status().isNotFound());
+        }
+        // Publicado, mas suspensa: nem o perfil nem a loja.
+        api.put(PUBLICACAO, c.admin(), Map.of("publicado", true), 200);
+        jdbc.update("""
+                insert into direitos_locais (consultoria_id, contratacao_id, versao, situacao, acesso_liberado, plano_codigo,
+                    plano_nome, confirmado_em) values (?, ?, 1, 'BLOQUEADA', false, 'PLANO_FICTICIO', 'Plano Fictício', now())""",
+                c.consultoria(), UUID.randomUUID());
+        for (String caminho : List.of(rota, rota + "/foto?largura=480", rota + "/capa", loja, fotoDoItem)) {
+            mvc.perform(get(caminho)).andExpect(status().isNotFound());
+        }
+    }
+
+    @Test
+    void campoUnicoAchaPorCidadeObjetivoOuNomeSemAcento() throws Exception {
+        publicado(conta(), "Conceição " + id);
+        for (String termo : List.of("conceicao " + id, "CORRIDA, " + id, "ficticio " + id + "/pr", "musculação são " + id)) {
+            assertThat(naBusca(termo)).as(termo).isEqualTo(1);
+        }
+        assertThat(naBusca("natacao " + id)).isZero();
+        // Curinga digitado é texto, não padrão.
+        assertThat(naBusca("%%% " + id)).isZero();
+    }
+
+    private int naBusca(String termo) throws Exception {
+        String texto = mvc.perform(get(BUSCA).param("busca", termo)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        return json.readTree(texto).get("total").asInt();
     }
 
     @Test

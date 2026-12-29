@@ -121,11 +121,6 @@ class AsaasWebhookHttpIntegrationTest extends AbstractIntegrationTest {
         m.put("bairro", "Bairro Fictício");
         m.put("dataNascimento", "1985-03-10");
         m.put("rendaMensalCentavos", 1200000L);
-        m.put("bancoCodigo", "341");
-        m.put("bancoNome", "Itaú");
-        m.put("agencia", "1234");
-        m.put("conta", "12345-6");
-        m.put("tipoConta", "CORRENTE");
         m.put("repasseAutomatico", true);
         if (versao != null) {
             m.put("versao", versao);

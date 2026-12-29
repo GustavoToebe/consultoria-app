@@ -1,7 +1,7 @@
 import {
   alternarDestaque, contadorDeDestaques, CORES_DO_PERFIL, corDoPerfil, corpoDoManterVisivel, corpoDoPerfil, MAXIMO_DE_DESTAQUES,
   molduraDoPerfil, MOLDURAS_DO_PERFIL, mostrarAvisoDoPerfil, nomeParaColegas, notaDoReservar, OPCOES_DE_NOME, perfilMudou, reservadoNaTela,
-  type PreferenciasLidas,
+  type PreferenciasLidas, MAXIMO_DE_RECORDES,
 } from './perfilDaComunidade';
 
 const lido = (p: Partial<PreferenciasLidas> = {}): PreferenciasLidas => ({
@@ -106,5 +106,13 @@ describe('perfil da comunidade', () => {
     expect(notaDoReservar(lido({ reservadoEfetivo: true }), { reservado: true })).toBeNull();
     expect(notaDoReservar(lido({ perfilReservado: true, reservadoEfetivo: true }), {})).toBeNull();
     expect(notaDoReservar(lido(), {})).toBeNull();
+  });
+});
+
+describe('recordes em destaque', () => {
+  it('até 3, com o mesmo alternar e contador dos destaques', () => {
+    expect(alternarDestaque(['a', 'b', 'c'], 'd', true, MAXIMO_DE_RECORDES)).toEqual({ destaques: ['a', 'b', 'c'], recusado: true });
+    expect(alternarDestaque(['a'], 'b', true, MAXIMO_DE_RECORDES).destaques).toEqual(['a', 'b']);
+    expect(contadorDeDestaques(3, false, MAXIMO_DE_RECORDES)).toBe('3 de 3. Para trocar, desmarque um.');
   });
 });

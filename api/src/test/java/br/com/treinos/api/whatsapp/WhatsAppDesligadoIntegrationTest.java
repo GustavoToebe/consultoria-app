@@ -44,6 +44,9 @@ class WhatsAppDesligadoIntegrationTest extends AbstractIntegrationTest {
         registry.add("treinos.whatsapp.meta-app-secret", () -> "");
         registry.add("treinos.whatsapp.meta-verify-token", () -> "");
         registry.add("treinos.whatsapp.envio-agendado", () -> "true");
+        registry.add("treinos.whatsapp-conversas.habilitado", () -> "false");
+        registry.add("treinos.whatsapp-conversas.chaves", () -> "");
+        registry.add("treinos.whatsapp-conversas.chave-ativa", () -> "");
     }
 
     @Autowired private MockMvc mvc;
@@ -81,6 +84,7 @@ class WhatsAppDesligadoIntegrationTest extends AbstractIntegrationTest {
     @Test
     void euDizQueNaoEstaLigadoETodasAsRotasRespondem503() throws Exception {
         assertThat(api.get("/eu", admin, 200).path("whatsappHabilitado").asBoolean()).isFalse();
+        assertThat(api.get("/eu", admin, 200).path("whatsappConversasHabilitado").asBoolean()).isFalse();
         UUID alunoId = api.criarAluno(admin, "Aluno Fictício WhatsApp Desligado " + UUID.randomUUID());
         JsonNode aluno = api.convidarEEntrar(admin, alunoId);
         assertThat(api.get("/eu", aluno, 200).path("whatsappHabilitado").asBoolean()).isFalse();
@@ -93,6 +97,8 @@ class WhatsAppDesligadoIntegrationTest extends AbstractIntegrationTest {
         api.get("/whatsapp/modelos", admin, 503);
         api.put("/whatsapp/modelos/ANTES", admin, modelo, 503);
         api.delete("/whatsapp/modelos/ANTES", admin, 503);
+        api.get("/whatsapp/avisos", admin, 503);
+        api.get("/alunos/" + alunoId + "/avisos-pelo-whatsapp", admin, 503);
         api.get("/aluno/avisos-pelo-whatsapp", aluno, 503);
         api.put("/aluno/avisos-pelo-whatsapp", aluno, Map.of("receber", true), 503);
         assertThat(jdbc.queryForObject("select count(*) from whatsapp_conexao where consultoria_id = ?", Integer.class,

@@ -3,13 +3,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { listarPastasModelos, listarReceitas } from '../../api/rotas';
-import type { Configuracao, Receita } from '../../api/tipos';
+import type { Configuracao, MedidaDeCardio, Receita } from '../../api/tipos';
 import { motivoParaAcrescentar, seriesDaReceita, type ModoDaReceita } from '../../dominio/editorTreino';
 import {
-  ABAS_DE_RECEITAS, abaInicial, avisoDasSeriesAtuais, contagemPorAba, filtroEfetivo, filtrosDasReceitas, idDaTecla, receitaEscolhida, receitasDaAba,
+  ABAS_DE_RECEITAS, ABAS_DE_RECEITAS_DE_CARDIO, abaInicial, avisoDasSeriesAtuais, contagemPorAba, filtroEfetivo, filtrosDasReceitas, idDaTecla, receitaEscolhida, receitasDaAba,
   receitasDaLista, rotuloDeSubstituir, SEM_FILTRO, type AbaDeReceitas,
 } from '../../dominio/listaDeReceitas';
+import { blocosDaReceita, receitasDoExercicio, selosDaReceita, tempoDaReceita } from '../../dominio/receitasDeCardio';
 import { trechosDaComposicao } from '../../dominio/receitasDeSeries';
+import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes, LARGURA_MENU_LATERAL } from '../../tema/tokens';
 import { Abas } from '../../ui/Abas';
@@ -50,9 +52,14 @@ const ALTURA_MINIMA_DAS_PARTES = 320;
  * fim"; sem séries, só "Usar receita"). A lista é um `listbox` (APG): só a escolhida entra no Tab, setas, Home e End trocam
  * a escolha e Enter aplica. No celular é um passo de cada vez: a lista e, ao tocar, a prévia com "Voltar"; o X, o voltar
  * do aparelho e o do navegador voltam à lista antes de fechar. O editor oferece "Desfazer" depois de aplicar.
+ *
+ * Com `cardio` (o exercício é de cardio) a mesma folha mostra só as receitas de cardio: abas Prontas e Da consultoria, chips de
+ * protocolo, o tempo total na linha e os blocos desenhados na prévia. Receita de séries e de cardio nunca aparecem juntas.
  */
-export function FolhaUsarReceita({ config, seriesAtuais, aoUsar, aoFechar }: {
+export function FolhaUsarReceita({ config, cardio, seriesAtuais, aoUsar, aoFechar }: {
   config: Configuracao | null;
+  /** Exercício de cardio, com as medidas dele na biblioteca (nulo = usa todas); ausente = musculação. */
+  cardio?: { medidas: readonly MedidaDeCardio[] | null };
   /** Quantas séries o exercício já tem: com alguma, substituir ou acrescentar; sem nenhuma, "Usar receita". */
   seriesAtuais: number;
   aoUsar: (r: Receita, modo: ModoDaReceita) => void;
@@ -60,6 +67,9 @@ export function FolhaUsarReceita({ config, seriesAtuais, aoUsar, aoFechar }: {
 }) {
   const { width, height } = useWindowDimensions();
   const { cores } = useTema();
+  const { cardioIntervaladoHabilitado } = useSessao();
+  const deCardio = !!cardio;
+  const abas = deCardio ? ABAS_DE_RECEITAS_DE_CARDIO : ABAS_DE_RECEITAS;
   const duasPartes = width >= LARGURA_MENU_LATERAL;
   const largura = width >= JANELA_DA_LARGURA_CHEIA ? LARGURA_DA_FOLHA : Math.round(width * 0.92);
   const alturaDasPartes = Math.min(ALTURA_MAXIMA_DAS_PARTES, Math.max(ALTURA_MINIMA_DAS_PARTES, Math.round(height * 0.9) - FORA_DAS_PARTES));
@@ -73,9 +83,10 @@ export function FolhaUsarReceita({ config, seriesAtuais, aoUsar, aoFechar }: {
   const [naPrevia, setNaPrevia] = useState(false);
   const previaNoCelular = naPrevia && !duasPartes;
 
-  const receitas = useMemo(() => (dados ?? []).filter((r) => r.tipo === 'SERIES'), [dados]);
-  const contagem = contagemPorAba(receitas, busca, config);
-  // Sem aba escolhida, abre na primeira que tem receita (Completas, senão Partes; "Da consultoria" só se tocada).
+  const receitas = useMemo(() => receitasDoExercicio(dados ?? [], { cardio: deCardio, intervaladoLiberado: cardioIntervaladoHabilitado }),
+    [dados, deCardio, cardioIntervaladoHabilitado]);
+  const contagem = contagemPorAba(receitas, busca, config, abas);
+  // Sem aba escolhida, abre na primeira que tem receita (Completas, senão Partes; no cardio, Prontas; "Da consultoria" só se tocada ou se não houver outra).
   const aba: AbaDeReceitas = abaEscolhida ?? abaInicial(receitas, config);
   const daAba = useMemo(() => receitasDaAba(receitas, aba, config), [receitas, aba, config]);
   const filtros = useMemo(() => filtrosDasReceitas(daAba, config), [daAba, config]);
@@ -110,7 +121,7 @@ export function FolhaUsarReceita({ config, seriesAtuais, aoUsar, aoFechar }: {
 
   const aplicar = (modo: ModoDaReceita) => { if (escolhida) aoUsar(escolhida, modo); };
   const quantasDaReceita = escolhida ? seriesDaReceita(escolhida.conteudo).length : 0;
-  const motivoAcrescentar = seriesAtuais > 0 ? motivoParaAcrescentar(seriesAtuais, quantasDaReceita) : undefined;
+  const motivoAcrescentar = seriesAtuais > 0 ? motivoParaAcrescentar(seriesAtuais, quantasDaReceita, deCardio) : undefined;
 
   // Teclado da lista (web): escuta na captura do documento, como o `ui/EscolhaSuspensa`, porque o `Pressable` do
   // react-native-web para a propagação; o Enter não chega a virar o toque da opção (aplicaria e escolheria duas vezes).
@@ -156,24 +167,27 @@ export function FolhaUsarReceita({ config, seriesAtuais, aoUsar, aoFechar }: {
       : busca.trim()
         ? <Vazio texto="Nenhuma receita com essa busca." acao={{ rotulo: 'Limpar busca', aoTocar: () => setBusca('') }} />
         : aba === 'CONSULTORIA'
-          ? <Vazio titulo="Nenhuma receita da consultoria ainda" texto="Num exercício com séries, toque em “Salvar como receita” para guardar a estrutura; ela aparece aqui." />
+          ? <Vazio titulo="Nenhuma receita da consultoria ainda" texto={deCardio
+            ? 'Num exercício de cardio com blocos, toque em “Salvar como receita” para guardar a prescrição; ela aparece aqui.'
+            : 'Num exercício com séries, toque em “Salvar como receita” para guardar a estrutura; ela aparece aqui.'} />
+          : aba === 'PRONTAS' ? <Vazio texto="Nenhuma receita pronta de cardio." />
           : <Vazio texto={aba === 'COMPLETAS' ? 'Nenhuma receita completa ainda.' : 'Nenhuma receita de partes ainda.'} />
   ) : null;
 
   const listaDeReceitas = (
     <View {...({ role: 'listbox' } as object)} aria-label="Receitas" style={estilos.lista}>
       {lista.map((r) => (
-        <LinhaDaReceita key={r.id} receita={r} config={config} escolhida={escolhida?.id === r.id}
+        <LinhaDaReceita key={r.id} receita={r} config={config} cardio={deCardio} escolhida={escolhida?.id === r.id}
           guardar={(no) => { opcoes.current.set(r.id, no); }} aoTocar={() => tocar(r)} />
       ))}
     </View>
   );
 
-  const chips = <Escolha compacta chips descricao="Filtrar por tipo ou técnica" opcoes={filtros} valor={chip} aoMudar={setFiltro} />;
+  const chips = <Escolha compacta chips descricao={deCardio ? 'Filtrar por protocolo' : 'Filtrar por tipo ou técnica'} opcoes={filtros} valor={chip} aoMudar={setFiltro} />;
   const controles = (
     <View style={estilos.controles}>
-      <Campo rotulo="Buscar receita" valor={busca} aoMudar={setBusca} placeholder="Nome, tipo ou técnica (ex.: back off, cluster)" autoCorrect={false} />
-      <Abas abas={ABAS_DE_RECEITAS.map((a) => ({ ...a, contagem: contagem[a.valor] }))} ativa={aba} aoMudar={setAba} />
+      <Campo rotulo="Buscar receita" valor={busca} aoMudar={setBusca} placeholder={deCardio ? 'Nome, protocolo ou zona (ex.: tabata, zona 2)' : 'Nome, tipo ou técnica (ex.: back off, cluster)'} autoCorrect={false} />
+      <Abas abas={abas.map((a) => ({ ...a, contagem: contagem[a.valor] }))} ativa={aba} aoMudar={setAba} />
       {/* Um tipo só não pede filtro. Os chips quebram linha na largura da coluna, sem a `FaixaDeChips` (no celular ela rola e
           o escolhido ficava sob o esmaecido; no PC, numa coluna estreita, o último chip passava da borda). */}
       {filtros.length > 2 ? chips : null}
@@ -181,27 +195,28 @@ export function FolhaUsarReceita({ config, seriesAtuais, aoUsar, aoFechar }: {
   );
 
   const previa = escolhida
-    ? <PreviaDaReceita key={escolhida.id} receita={escolhida} config={config} colecao={escolhida.pastaId ? nomeDaColecao.get(escolhida.pastaId) ?? null : null} />
+    ? <PreviaDaReceita key={escolhida.id} receita={escolhida} config={config} cardio={cardio} colecao={escolhida.pastaId ? nomeDaColecao.get(escolhida.pastaId) ?? null : null} />
     : <Texto variante="suave">A prévia aparece quando houver uma receita na lista.</Texto>;
 
   const comRodape = duasPartes ? !!dados && receitas.length > 0 : previaNoCelular;
   const motivoSemEscolha = escolhida ? undefined : 'Escolha uma receita na lista.';
   const rodape = !comRodape ? undefined : seriesAtuais > 0 ? (
     <>
-      <Botao rotulo="Acrescentar ao fim" rotuloAcessivel={escolhida ? `Acrescentar ao fim as séries de ${escolhida.nome}` : undefined} tipo="secundario" Icone={ListPlus}
+      <Botao rotulo="Acrescentar ao fim" rotuloAcessivel={escolhida ? `Acrescentar ao fim ${deCardio ? 'os blocos' : 'as séries'} de ${escolhida.nome}` : undefined} tipo="secundario" Icone={ListPlus}
         desabilitado={!escolhida || !!motivoAcrescentar} motivo={motivoAcrescentar ?? motivoSemEscolha} aoTocar={() => aplicar('acrescentar')} />
-      <Botao rotulo={rotuloDeSubstituir(seriesAtuais)} rotuloAcessivel={escolhida ? `${rotuloDeSubstituir(seriesAtuais)} por ${escolhida.nome}` : undefined} Icone={Replace}
+      <Botao rotulo={rotuloDeSubstituir(seriesAtuais, deCardio)} rotuloAcessivel={escolhida ? `${rotuloDeSubstituir(seriesAtuais, deCardio)} por ${escolhida.nome}` : undefined} Icone={Replace}
         desabilitado={!escolhida} aoTocar={() => aplicar('substituir')} />
     </>
   ) : (
     <Botao rotulo="Usar receita" rotuloAcessivel={escolhida ? `Usar receita ${escolhida.nome}` : undefined} desabilitado={!escolhida} motivo={motivoSemEscolha} aoTocar={() => aplicar('substituir')} />
   );
-  const aviso = comRodape ? avisoDasSeriesAtuais(seriesAtuais) : null;
+  const aviso = comRodape ? avisoDasSeriesAtuais(seriesAtuais, deCardio) : null;
 
   const corpo = () => {
     if (erro && !dados) return <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} />;
     if (!dados) return <Esqueleto texto="Carregando as receitas" />;
     if (!receitas.length) {
+      if (deCardio) return <Vazio titulo="Nenhuma receita de cardio ainda" texto={`Num exercício de cardio com blocos, use “${rotuloSalvarComo('SERIES', true)}” para guardar a prescrição e reaproveitar aqui.`} />;
       return <Vazio titulo="Nenhuma receita de séries ainda" texto={`Num exercício com séries, use “${rotuloSalvarComo('SERIES')}” para guardar a estrutura e reaproveitar aqui.`} />;
     }
     if (previaNoCelular) {
@@ -229,7 +244,7 @@ export function FolhaUsarReceita({ config, seriesAtuais, aoUsar, aoFechar }: {
   };
 
   return (
-    <Folha visivel titulo="Usar receita" aoFechar={previaNoCelular ? voltarALista : aoFechar} largura={largura}
+    <Folha visivel titulo={deCardio ? 'Usar receita de cardio' : 'Usar receita'} aoFechar={previaNoCelular ? voltarALista : aoFechar} largura={largura}
       rodape={rodape} statusDoRodape={aviso ? <Texto variante="suave">{aviso}</Texto> : undefined}>
       {corpo()}
     </Folha>
@@ -240,10 +255,12 @@ export function FolhaUsarReceita({ config, seriesAtuais, aoUsar, aoFechar }: {
  * Uma receita da lista: o nome em negrito e, embaixo, os selos da composição ("FS ×3"), cada um na cor do tipo pela
  * preferência "Cor das séries" (no modo "Cor de ação" os selos ficam neutros, como no editor). A escolhida tem o destaque
  * do item ativo (`superficie3`, a barrinha da marca e o nome no semi; o índice da Ajuda e a coluna das Configurações).
+ * A de cardio mostra o tempo total ao lado do nome e um selo por modo ou protocolo.
  */
-function LinhaDaReceita({ receita: r, config, escolhida, guardar, aoTocar }: {
+function LinhaDaReceita({ receita: r, config, cardio, escolhida, guardar, aoTocar }: {
   receita: Receita;
   config: Configuracao | null;
+  cardio: boolean;
   escolhida: boolean;
   guardar: (no: View | null) => void;
   aoTocar: () => void;
@@ -251,15 +268,24 @@ function LinhaDaReceita({ receita: r, config, escolhida, guardar, aoTocar }: {
   const { cores, marcaPeca } = useTema();
   const corDosTipos = useCorDosTipos(config);
   const trechos = useMemo(() => trechosDaComposicao(seriesDaReceita(r.conteudo), config), [r.conteudo, config]);
-  const composicao = trechos.map((t) => `${t.nome} ×${t.quantas}`).join(', ');
+  const blocos = useMemo(() => (cardio ? blocosDaReceita(r.conteudo) : []), [r.conteudo, cardio]);
+  const selos = selosDaReceita(blocos);
+  const composicao = cardio ? [tempoDaReceita(blocos), ...selos].join(', ') : trechos.map((t) => `${t.nome} ×${t.quantas}`).join(', ');
   return (
     <Pressable ref={guardar} nativeID={`receita-${r.id}`} role="option" aria-selected={escolhida} focusable={escolhida}
       accessibilityLabel={composicao ? `${r.nome}: ${composicao}` : `${r.nome}: sem séries`}
       onPress={aoTocar}
       style={(estado) => [estilos.opcao, escolhida ? { backgroundColor: cores.superficie3 } : sobre(estado) ? { backgroundColor: cores.superficie2 } : null]}>
       {escolhida ? <View aria-hidden style={[estilos.indicador, { backgroundColor: marcaPeca }]} /> : null}
-      <Texto style={estilos.nome}>{r.nome}</Texto>
-      {trechos.length ? (
+      {cardio ? (
+        <View style={estilos.nomeETempo}>
+          <Texto style={[estilos.nome, estilos.nomeFlexivel]}>{r.nome}</Texto>
+          <Texto variante="suave" numerico>{tempoDaReceita(blocos)}</Texto>
+        </View>
+      ) : <Texto style={estilos.nome}>{r.nome}</Texto>}
+      {cardio ? (
+        <View style={estilos.selos} aria-hidden>{selos.map((s) => <Selo key={s} texto={s} pilula />)}</View>
+      ) : trechos.length ? (
         <View style={estilos.selos} aria-hidden>
           {trechos.map((t, i) => {
             const { categoria, marcador } = corDosTipos.daSerie(t.codigo);
@@ -289,6 +315,8 @@ const estilos = StyleSheet.create({
   opcao: { position: 'relative', gap: espaco(0.75), paddingVertical: espaco(1.25), paddingLeft: espaco(2), paddingRight: espaco(1.5), borderRadius: 8, minHeight: 44 },
   indicador: { position: 'absolute', left: 0, top: '50%', marginTop: -8, width: 3, height: 16, borderTopRightRadius: 2, borderBottomRightRadius: 2 },
   nome: { fontFamily: fontes.semi },
+  nomeETempo: { flexDirection: 'row', alignItems: 'baseline', gap: espaco(1.5) },
+  nomeFlexivel: { flex: 1, minWidth: 0 },
   selos: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(0.5) },
   comMarcador: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },
 });

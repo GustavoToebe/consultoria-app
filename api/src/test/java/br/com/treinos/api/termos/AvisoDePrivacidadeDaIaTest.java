@@ -9,7 +9,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * o arquivo inteiro ao provedor de IA, sem o nome do arquivo. Em 22/12 o assistente passou a propor ações sensíveis e, por
  * decisão do Gustavo, {@link Termos#VERSAO} subiu (todos aceitam de novo). Em 23/12 o assistente passou a ler cobranças, anamnese,
  * exames e fotos, e o aviso ganhou o parágrafo da Google Agenda: novo aceite. Em 24/12 entrou o texto aprovado
- * ({@code docs/planos/aviso-privacidade-24-12.md}): fontes, "Treinando agora", reserva online e pontos de atenção; novo aceite.
+ * ({@code docs/planos/aviso-privacidade-24-12.md}): fontes, "Treinando agora", reserva online e pontos de atenção; novo aceite. Em
+ * 28/12 entraram comunidade e ranking ({@code docs/planos/ranking-perfil-elos.md}) e os dados do cardio; novo aceite.
  */
 class AvisoDePrivacidadeDaIaTest {
 
@@ -61,8 +62,11 @@ class AvisoDePrivacidadeDaIaTest {
     @Test
     void secaoCincoDizOQueVaiParaAGoogleAgenda() {
         assertThat(aviso().replaceAll("\\s+", " "))
-                .contains("Google Agenda (opcional, só a equipe)", "os próprios eventos pessoais", "os retornos de interessados")
-                .contains("Não vão o título escrito no evento, o nome do aluno ou do interessado", "uso limitado");
+                .contains("Google Agenda (opcional, só a equipe)", "os eventos pessoais dela", "os retornos de interessados")
+                .contains("A plataforma não envia o nome do aluno ou do interessado", "uso limitado",
+                        "não consulta os eventos pessoais nem a agenda \"Overtraining\" do Google",
+                        "Ela não recebe a senha nem o e-mail da conta do Google")
+                .contains("Avisos pelo WhatsApp (opcional)", "Esse histórico", "o que ainda não saiu é cancelado");
     }
 
     @Test
@@ -71,7 +75,29 @@ class AvisoDePrivacidadeDaIaTest {
     }
 
     @Test
-    void aVersaoDosTermosSubiuComOTextoAprovadoEm24De12() {
-        assertThat(Termos.VERSAO).isEqualTo("2026-12-24");
+    void avisoDizDaComunidadeDoRankingEDoCardio() {
+        assertThat(emUmaLinha())
+                .contains("se informada, data de nascimento", "- **Comunidade:** apelido, foto de perfil",
+                        "manter a comunidade, as conquistas e o ranking entre os alunos da consultoria",
+                        "Outros alunos da mesma consultoria veem só o que está em **Comunidade e ranking**, abaixo",
+                        "entram automaticamente", "Peso, medidas, dieta e saúde não aparecem para os colegas")
+                .contains("o seu voto em enquete", "quem também participa vê no placar o seu nome",
+                        "o seu nome continua no que você publica ou comenta, nos votos em enquetes e no placar",
+                        "o contrato que você ou o responsável assinou", "o texto pode ter CPF e endereço",
+                        "apagados 5 anos depois do fim da contratação", "da assinatura ou da exclusão da conta, o que vier por último", "para definir quem assina o contrato",
+                        "para a equipe ver o seu aniversário e para a mensagem de parabéns",
+                        "CPF, endereço, sexo e redes sociais", "medidas e fotos da avaliação física",
+                        "começa visível; o de menores e de quem não informou a data começa reservado",
+                        "entram automaticamente, depois de ver o aviso no aplicativo: quem participa vê", "nem vídeo de campeonato", "**Cobranças e contrato:**", "os dados do responsável financeiro",
+                        "cuidar das cobranças e dos lembretes delas, preparar e assinar o contrato")
+                .contains("os dados do cardio que você informar, como batimento médio, calorias e esforço",
+                        "o cardio que você registrar (data, tipo, tempo, distância e ajustes do aparelho)",
+                        "tempo e distância do cardio, ficam sem o que identifica você; batimento, calorias e esforço do cardio são apagados")
+                .doesNotContain("Nenhum outro aluno vê os seus dados");
+    }
+
+    @Test
+    void aVersaoDosTermosSubiuComOTextoAprovadoEm29De12() {
+        assertThat(Termos.VERSAO).isEqualTo("2026-12-29");
     }
 }

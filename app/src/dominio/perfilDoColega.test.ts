@@ -3,7 +3,8 @@ import { ErroApi } from '@plataforma/web';
 import type { ColegaDaLista } from '../api/comunidadeTipos';
 import {
   buscarFotoDoColega, colegasDaPrimeiraPagina, COLEGAS_POR_PAGINA, erroDaLeitura, gradeDaAtividade, haMaisColegas, juntarPaginaDeColegas,
-  proximaPaginaDeColegas, rotuloDoColega, soONome, textoDosTreinos,
+  proximaPaginaDeColegas, rotuloDoColega, soONome,
+  numerosDoPerfil, textoDaPosicao,
 } from './perfilDoColega';
 
 const colega = (i: number): ColegaDaLista => ({ autorId: `u${i}`, nome: `Colega ${i}`, temFoto: false });
@@ -61,11 +62,6 @@ describe('perfil do colega', () => {
     expect(buscarFotoDoColega({ reservado: true, ehVoce: true, temFoto: true })).toBe(true);
   });
 
-  it('textos de treinos', () => {
-    expect(textoDosTreinos(1)).toBe('1 treino concluído');
-    expect(textoDosTreinos(0)).toBe('0 treinos concluídos');
-  });
-
 });
 
 describe('gradeDaAtividade', () => {
@@ -96,5 +92,16 @@ describe('gradeDaAtividade', () => {
     const g = gradeDaAtividade(['2025-12-31'], '2026-01-05');
     expect(g.semanas.flat().find(Boolean)?.data).toBe('2025-12-07');
     expect(g.treinados).toBe(1);
+  });
+});
+
+describe('números do topo do perfil', () => {
+  it('XP do período, semanas seguidas e treinos, só o que veio', () => {
+    expect(numerosDoPerfil({ ranking: { periodo: 'TEMPORADA', xp: 1200, posicao: 3 }, semanasSeguidas: 1, treinosConcluidos: 0 })).toEqual(
+      [{ rotulo: 'XP na temporada', valor: '1.200' }, { rotulo: 'Semana seguida', valor: '1' }, { rotulo: 'Treinos', valor: '0' }]);
+    expect(numerosDoPerfil({ treinosConcluidos: 1 })).toEqual([{ rotulo: 'Treino', valor: '1' }]);
+    expect(textoDaPosicao({ periodo: 'MES', xp: 10, posicao: 3 })).toBe('3º no ranking');
+    expect(textoDaPosicao({ periodo: 'MES', xp: 0, posicao: null })).toBeNull();
+    expect(textoDaPosicao(undefined)).toBeNull();
   });
 });

@@ -6,11 +6,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -21,10 +24,11 @@ import static br.com.treinos.api.pagamentos.ContratoDeTeste.HOJE;
 import static br.com.treinos.api.pagamentos.ContratoDeTeste.corpo;
 import static br.com.treinos.api.pagamentos.ContratoDeTeste.parcela;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 
 /**
- * Inativar pelo treinador (rota e lote) recusa o aluno com contrato fechado vigente (contratação ATIVA e fechada): 409
- * {@code CONTRATO_FECHADO_VIGENTE} na rota, {@code recusados} no lote, e nada muda. Encerrar o contrato libera. Anonimizar e excluir a
+ * Inativar pelo treinador (rota, lote e importação) recusa o aluno com contrato fechado vigente (contratação ATIVA e fechada): 409
+ * {@code CONTRATO_FECHADO_VIGENTE} na rota, {@code recusados} no lote, erro da linha na importação, e nada muda. Encerrar o contrato libera. Anonimizar e excluir a
  * conta (LGPD) não são bloqueados, e o resumo da saída avisa. Só dados fictícios.
  */
 @AutoConfigureMockMvc
@@ -195,5 +199,49 @@ class InativarComContratoFechadoIntegrationTest extends AbstractIntegrationTest 
         api.post("/alunos/lote/desativar", outro, Map.of("alunoIds", List.of(aluno.toString())), 404);
         api.get("/alunos/" + aluno + "/resumo-da-saida", outro, 404);
         assertThat(ativo(aluno)).isTrue();
+    }
+
+    @Test
+    void aImportacaoRecusaALinhaQueInativariaNaPreviaENaConfirmacao() throws Exception {
+        UUID comContrato = comContrato(contrato);
+        UUID semContrato = contrato.aluno();
+        StringBuilder csv = new StringBuilder("nome;email;situacao\n");
+        for (UUID aluno : List.of(comContrato, semContrato)) {
+            String email = ApiDeTeste.emailUnico("importa-contrato");
+            jdbc.update("update aluno set email = ? where id = ?", email, aluno);
+            csv.append("Nome Trocado Pela Planilha;").append(email).append(";inativo\n");
+        }
+        byte[] arquivo = csv.toString().getBytes(StandardCharsets.UTF_8);
+        String config = json.writeValueAsString(Map.of("aba", 0, "linhaDoCabecalho", 1, "chave", "email", "existentes",
+                "ATUALIZAR", "mapeamento", Map.of("nome", 0, "email", 1, "situacao", 2)));
+
+        JsonNode previa = importar("alunos/previa", arquivo, config, null);
+        assertThat(previa.get("comErro").asInt()).isEqualTo(1);
+        assertThat(previa.get("atualizados").asInt()).isEqualTo(1);
+        assertThat(previa.get("erros").get(0).get("linha").asInt()).isEqualTo(2);
+        assertThat(previa.get("erros").get(0).get("campo").asString()).isEqualTo("situacao");
+        assertThat(previa.get("erros").get(0).get("motivo").asString()).isEqualTo(MENSAGEM);
+
+        importar("alunos", arquivo, config, previa.get("hash").asString());
+        assertThat(ativo(comContrato)).isTrue();
+        assertThat(situacaoDaContratacao(comContrato)).isEqualTo("ATIVA");
+        assertThat(api.get("/alunos/" + comContrato, admin, 200).get("nome").asString())
+                .as("a linha recusada não grava nada").isNotEqualTo("Nome Trocado Pela Planilha");
+        assertThat(ativo(semContrato)).isFalse();
+    }
+
+    private JsonNode importar(String caminho, byte[] csv, String config, String hash) throws Exception {
+        var pedido = multipart("/importacoes/" + caminho)
+                .file(new MockMultipartFile("arquivo", "contrato.csv", "text/csv", csv))
+                .file(new MockMultipartFile("configuracao", "config.json", "application/json",
+                        config.getBytes(StandardCharsets.UTF_8)))
+                .header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(admin))
+                .header("X-Treinos-Cliente", "nativo");
+        if (hash != null) {
+            pedido.param("hash", hash);
+        }
+        var resposta = mvc.perform(pedido).andReturn().getResponse();
+        assertThat(resposta.getStatus()).isEqualTo(200);
+        return json.readTree(resposta.getContentAsString(StandardCharsets.UTF_8));
     }
 }

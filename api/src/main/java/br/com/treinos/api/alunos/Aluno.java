@@ -120,6 +120,9 @@ public class Aluno {
     private String instagram;
     private String tiktok;
 
+    /** V401, até 80 caracteres; nulo = não informada. Dado pessoal: nunca em log nem em auditoria. */
+    private String profissao;
+
     /** Link https normalizado (V103) de YouTube, Facebook, LinkedIn e Telegram, por {@code RedesSociais}; nulo = sem. Dado pessoal, como o Instagram. */
     private String youtube;
     private String facebook;
@@ -182,6 +185,11 @@ public class Aluno {
     @OptimisticLock(excluded = true)
     @Column(name = "perfil_destaques")
     private String perfilDestaques;
+
+    /** Até 3 ids de exercício separados por vírgula, na ordem escolhida (V372); nulo = os mais fortes pela carga. */
+    @OptimisticLock(excluded = true)
+    @Column(name = "perfil_recordes")
+    private String perfilRecordes;
 
     /** Meta do peso do aluno (V052); nulo = vale a da consultoria. Dado sensível: nunca em log nem em auditoria. */
     @Enumerated(EnumType.STRING)
@@ -462,6 +470,16 @@ public class Aluno {
     }
 
     /** Já normalizados (usuário no Instagram e no TikTok, link nas outras); nulo apaga. */
+    public String getProfissao() {
+        return profissao;
+    }
+
+    /** Já sem as pontas e dentro do limite; nulo apaga. */
+    public void alterarProfissao(String profissao) {
+        this.profissao = profissao;
+        this.atualizadoEm = Instant.now();
+    }
+
     public void alterarRedes(String instagram, String tiktok, String youtube, String facebook, String linkedin, String telegram) {
         this.instagram = instagram;
         this.tiktok = tiktok;
@@ -488,6 +506,7 @@ public class Aluno {
         this.observacoes = null;
         this.cpf = null;
         this.telefoneSemAcesso = null;
+        this.profissao = null;
         this.cep = null;
         this.logradouro = null;
         this.numero = null;
@@ -511,6 +530,7 @@ public class Aluno {
         this.perfilCor = null;
         this.perfilMoldura = null;
         this.perfilDestaques = null;
+        this.perfilRecordes = null;
         this.metaDoPeso = null;
         this.metaDoPesoKg = null;
         this.instagram = null;
@@ -651,6 +671,17 @@ public class Aluno {
     /** Os destaques na ordem escolhida (nomes de {@code TipoConquista}); lista vazia = nenhum. */
     public java.util.List<String> getPerfilDestaques() {
         return perfilDestaques == null || perfilDestaques.isBlank() ? java.util.List.of() : java.util.List.of(perfilDestaques.split(","));
+    }
+
+    /** Os recordes em destaque na ordem escolhida (ids de exercício); lista vazia = automático. */
+    public java.util.List<UUID> getPerfilRecordes() {
+        return perfilRecordes == null || perfilRecordes.isBlank() ? java.util.List.of()
+                : java.util.Arrays.stream(perfilRecordes.split(",")).map(UUID::fromString).toList();
+    }
+
+    public void definirPerfilRecordes(java.util.List<UUID> exercicios) {
+        this.perfilRecordes = exercicios.isEmpty() ? null
+                : exercicios.stream().map(UUID::toString).collect(java.util.stream.Collectors.joining(","));
     }
 
     /** Preferências do perfil, já validadas pelo serviço; {@code reservado} nulo = voltar à regra da idade. */

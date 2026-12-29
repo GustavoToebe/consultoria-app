@@ -95,7 +95,9 @@ public final class AlunoDtos {
             /** YouTube, Facebook, LinkedIn e Telegram (V103): mesma regra (nulo mantém, em branco apaga); texto livre, grava o link https normalizado. Dado pessoal. */
             @Size(max = 200) String youtube, @Size(max = 200) String facebook, @Size(max = 200) String linkedin,
             @Size(max = 200) String telegram,
-            @Size(max = 10) String metaDoPesoKg) {
+            @Size(max = 10) String metaDoPesoKg,
+            /** Até 80 (V401): nulo (ausente) não mexe; em branco apaga. Dado pessoal. */
+            @Size(max = LimitesQuestionario.PROFISSAO_TAMANHO) String profissao) {
 
         /** Dado pessoal e de saúde: o texto padrão do record os mostraria. */
         @Override
@@ -104,7 +106,7 @@ public final class AlunoDtos {
         }
 
         public AlunoRequest(String nome,String email,String objetivo,String observacoes,Long versao,Integer diasAtualizacao,UUID responsavelId) {
-            this(nome,email,null,objetivo,observacoes,null,null,versao,diasAtualizacao,responsavelId,null,null,null,null,null,null,null,null,null,null);
+            this(nome,email,null,objetivo,observacoes,null,null,versao,diasAtualizacao,responsavelId,null,null,null,null,null,null,null,null,null,null,null);
         }
 
         public AlunoRequest(String nome,String email,String objetivo,String observacoes,Long versao,Integer diasAtualizacao) {
@@ -136,6 +138,14 @@ public final class AlunoDtos {
     }
 
     public record PaginaAlunos(List<AlunoResumo> itens, long total) {
+    }
+
+    /** Uma profissão já usada, na grafia mais comum (acento e caixa não separam), e quantos a têm. */
+    public record OpcaoDeProfissao(String nome, long total) {
+    }
+
+    /** Opções do filtro "Profissão" e as sugestões ao digitar, em ordem de nome; {@code naoInformada} = quantos não têm. */
+    public record Profissoes(List<OpcaoDeProfissao> itens, long naoInformada) {
     }
 
     /**
@@ -189,14 +199,21 @@ public final class AlunoDtos {
                                boolean temSenhaDefinida,
                                /** "Não usar IA com os dados de saúde deste aluno" (V353); omitido sem {@code ALUNO_SENSIVEL_LER}. */
                                @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-                               Boolean semIaNaSaude) {
+                               Boolean semIaNaSaude,
+                               /** Profissão (V401), com {@code ALUNO_LER}; omitida quando não informada. */
+                               @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                               String profissao,
+                               /** App usado por último (V369); com {@code ALUNO_LER}. Omitido sem registro ou sem como afirmar. */
+                               @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                               br.com.treinos.api.versao.SituacaoDoApp appDoAluno) {
         /**
          * {@code usuario} é o do aluno (o chamador o busca pelo {@code usuarioId}); nulo se ele ainda não tem acesso. Dele
          * saem o telefone e o e-mail de login (com {@code ALUNO_LER}) e se a senha provisória do treinador ainda não foi trocada.
          */
         public static AlunoDetalhe de(Aluno a, br.com.treinos.api.auth.Usuario usuario,
                                       br.com.treinos.api.comunidade.ComunidadePod pod, UltimoPlanoPublicado ultimoPlano,
-                                      PlanosAtivos planosAtivos, List<TagResumo> tags) {
+                                      PlanosAtivos planosAtivos, List<TagResumo> tags,
+                                      br.com.treinos.api.versao.SituacaoDoApp appDoAluno) {
             boolean conviteValido = a.getConviteExpiraEm() != null && a.getConviteExpiraEm().isAfter(Instant.now());
             boolean sensivel = br.com.treinos.api.equipe.AcessoAtual.pode("ALUNO_SENSIVEL_LER");
             boolean ler = br.com.treinos.api.equipe.AcessoAtual.pode("ALUNO_LER");
@@ -225,7 +242,9 @@ public final class AlunoDtos {
                     ler ? a.getYoutube() : null, ler ? a.getFacebook() : null, ler ? a.getLinkedin() : null, ler ? a.getTelegram() : null,
                     br.com.treinos.api.equipe.AcessoAtual.pode("FINANCEIRO_LER") ? a.isPausaAutomaticaNunca() : null,
                     ler && usuario != null && !a.isAnonimizado() && usuario.temSenha(),
-                    sensivel ? a.isSemIaNaSaude() : null);
+                    sensivel ? a.isSemIaNaSaude() : null,
+                    ler ? a.getProfissao() : null,
+                    ler && !a.isAnonimizado() ? appDoAluno : null);
         }
     }
 

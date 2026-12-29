@@ -24,7 +24,7 @@ import java.util.regex.Pattern;
  *
  * <p>Pausa por atraso ({@code aluno.acesso_desativado_motivo = 'ATRASO'}, V104; Fase 2, decisão manual do treinador): o aluno
  * continua entrando e mantendo sessão, mas só acessa a lista fechada de rotas necessárias para consultar sua situação, aceitar
- * termos, gerenciar conta/push, assinar contrato e regularizar o pagamento. Qualquer outra rota devolve 403
+ * termos, gerenciar conta/push, assinar contrato, regularizar o pagamento e sair do ranking. Qualquer outra rota devolve 403
  * {@code ACESSO_PAUSADO_POR_ATRASO}.
  */
 @Component
@@ -71,8 +71,18 @@ public class AcessoPausadoInterceptor implements HandlerInterceptor {
         if (permitido(metodo, caminho)) {
             return true; // a lista do ATRASO está inteira dentro da lista do contrato
         }
+        exigirSemTrava(eu, permitidoComContratoVencido(metodo, caminho));
+        return true;
+    }
+
+    /** As três travas para uma rota liberada só em parte (sair do ranking passa; entrar é barrado pelo controller). */
+    public void exigirSemTrava(UsuarioAutenticado eu) {
+        exigirSemTrava(eu, false);
+    }
+
+    private void exigirSemTrava(UsuarioAutenticado eu, boolean passaNoContrato) {
         // A trava do contrato vem antes da do ATRASO; com a chave desligada ela nem consulta o banco.
-        if (!permitidoComContratoVencido(metodo, caminho) && trava.contratoPendenteVencido(eu.consultoriaId(), eu.alunoId())) {
+        if (!passaNoContrato && trava.contratoPendenteVencido(eu.consultoriaId(), eu.alunoId())) {
             throw new ForbiddenException(MENSAGEM_CONTRATO, CODIGO_CONTRATO);
         }
         // O MANUAL não chega aqui: o usuário fica inativo e as sessões caem (o filtro JWT recusa antes).
@@ -82,7 +92,6 @@ public class AcessoPausadoInterceptor implements HandlerInterceptor {
         if (politica.encerrado(eu.consultoriaId(), eu.alunoId())) {
             throw new ForbiddenException(MENSAGEM_ENCERRADO, CODIGO_ENCERRADO);
         }
-        return true;
     }
 
     private static String caminho(HttpServletRequest request) {
@@ -94,7 +103,7 @@ public class AcessoPausadoInterceptor implements HandlerInterceptor {
         return uri;
     }
 
-    /** Lista fechada do ATRASO: situação, termos, conta e pagamento, mais as quatro rotas {@code /aluno/contratos*} (D21). */
+    /** Lista fechada do ATRASO: situação, termos, conta, pagamento e sair do ranking, mais as quatro rotas {@code /aluno/contratos*} (D21). */
     static boolean permitido(String metodo, String caminho) {
         return doAtraso(metodo, caminho) || rotaDoContrato(metodo, caminho);
     }
@@ -127,7 +136,8 @@ public class AcessoPausadoInterceptor implements HandlerInterceptor {
                     || SITUACAO_COBRANCA.matcher(caminho).matches();
         }
         if ("PUT".equals(metodo)) {
-            return "/eu/senha".equals(caminho);
+            // Sair do ranking (LGPD); o controller barra quem pede para entrar.
+            return "/eu/senha".equals(caminho) || "/aluno/gamificacao/ranking/participacao".equals(caminho);
         }
         if ("DELETE".equals(metodo)) {
             return "/aluno/push-token".equals(caminho);

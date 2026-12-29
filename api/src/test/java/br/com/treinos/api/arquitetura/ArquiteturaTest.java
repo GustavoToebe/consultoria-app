@@ -32,8 +32,14 @@ import java.util.function.BiPredicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Regras de arquitetura que viraram teste (como o {@code ArquiteturaTest} da Central). Exceção nova entra numa
@@ -133,6 +139,8 @@ class ArquiteturaTest {
      */
     private static final Set<String> SQL_NATIVO_PERMITIDO = Set.of(
             "br.com.treinos.api.auth.ContadorBanco",
+            // plataforma.refresh_token (sem tenant, só hash e sujeito): marca as sessões de quem perdeu o acesso e acha a marca pelo hash
+            "br.com.treinos.api.auth.AcessoRetirado",
             // V244: suspensão do Over (a linha global não tem consultoria; a leitura e a gravação filtram a consultoria atual)
             "br.com.treinos.api.agente.SuspensaoDoAgente",
             // V360: fila das fontes do Over (FOR UPDATE SKIP LOCKED) e retenção dos bytes temporários; consultoria_id em tudo
@@ -188,6 +196,8 @@ class ArquiteturaTest {
             "br.com.treinos.api.pagamentos.FilaDeCancelamentoAsaas",
             "br.com.treinos.api.pagamentos.LembretesRepositorio",
             "br.com.treinos.api.push.PushRepositorio",
+            // V369: última versão do app por usuário ("on conflict do update" fora de transação; o job do aviso lê todas as consultorias)
+            "br.com.treinos.api.versao.VersaoDoAppRepositorio",
             // V233: Google Agenda (o job sem TenantContext; consultoria_id explícito em tudo)
             "br.com.treinos.api.googleagenda.GoogleAgendaRepositorio",
             // V173: avisos do sino (INSERT ... SELECT idempotente pela chave de origem, consultoria_id explícito; a retenção apaga os lidos
@@ -200,6 +210,7 @@ class ArquiteturaTest {
             "br.com.treinos.api.reengajamento.AvisosDeReengajamento",
             // V222: inserções idempotentes das Automações ("on conflict do nothing") e a limpeza da anonimização; consultoria_id explícito
             "br.com.treinos.api.automacoes.AutomacoesRepositorio",
+            "br.com.treinos.api.conversas.EventosDaContaRepositorio",
             "br.com.treinos.api.whatsapp.WhatsAppRepositorio",
             "br.com.treinos.api.whatsapp.VerificacaoDasConexoes",
             // Domínio de e-mail: o endereço verificado (lido também pelo job, com a consultoria explícita) e o "já é de outra
@@ -383,6 +394,8 @@ class ArquiteturaTest {
     void controllerDoWhatsAppExigeWhatsAppHabilitado() {
         classes().that().areAnnotatedWith(RestController.class)
                 .and().resideInAPackage("br.com.treinos.api.whatsapp..")
+                // O webhook também serve as conversas: confere as duas chaves no serviço (WhatsAppWebhookService.exigirLigado).
+                .and().doNotHaveFullyQualifiedName("br.com.treinos.api.whatsapp.WhatsAppWebhookController")
                 .should().beAnnotatedWith(br.com.treinos.api.whatsapp.ExigeWhatsApp.class)
                 .because("com TREINOS_WHATSAPP_HABILITADO=false toda rota do WhatsApp (webhook inclusive, que nunca aceita assinatura com "
                         + "app secret vazio) responde 503 (WhatsAppConfiguracao); controller novo sem a anotação ficaria aberto com o módulo desligado")
@@ -467,6 +480,35 @@ class ArquiteturaTest {
                     .should().dependOnClassesThat().haveSimpleNameStartingWith(prefixo)
                     .because("o financeiro do aluno é só informação: nenhum acesso é negado por cobrança aberta ou vencida")
                     .check(codigo);
+        }
+    }
+
+    @Test
+    void controllerDasConversasExigeConversasHabilitadas() {
+        classes().that().areAnnotatedWith(RestController.class)
+                .and().resideInAPackage("br.com.treinos.api.conversas..")
+                .should().beAnnotatedWith(br.com.treinos.api.conversas.ExigeConversas.class)
+                .because("com TREINOS_WHATSAPP_CONVERSAS_HABILITADO=false toda rota das conversas responde 503")
+                .check(codigo);
+    }
+
+    /** Conversa é dado sensível e o assistente não a lê: nem as classes nem as tabelas. */
+    @Test
+    void iaNaoLeConversas() throws IOException {
+        noClasses().that().resideInAnyPackage("..api.agente..", "..api.importacao.assistida..", "..api.exames..")
+                .should().dependOnClassesThat().resideInAPackage("br.com.treinos.api.conversas..")
+                .check(codigo);
+        try (var fontes = Files.walk(Path.of("src/main/java/br/com/treinos/api"))) {
+            assertThat(fontes.filter(p -> p.toString().endsWith(".java") && p.toString().replace('\\', '/')
+                            .matches(".*/api/(agente|exames|importacao/assistida)/.*"))
+                    .filter(p -> {
+                        try {
+                            String texto = Files.readString(p);
+                            return texto.contains("whatsapp_conversa") || texto.contains("whatsapp_mensagem");
+                        } catch (IOException e) {
+                            throw new UncheckedIOException(e);
+                        }
+                    })).isEmpty();
         }
     }
 
@@ -630,6 +672,37 @@ class ArquiteturaTest {
                         .forEach(a -> eventos.add(SimpleConditionEvent.violated(c, a.getDescription())));
             }
         };
+    }
+
+    /** O aviso de privacidade promete: o assistente não consulta os eventos pessoais nem a agenda do Google. */
+    @Test
+    void iaNaoLeEventoPessoalNemGoogle() throws IOException {
+        noClasses().that().resideInAnyPackage("..api.agente..", "..api.importacao.assistida..", "..api.exames..")
+                .should().dependOnClassesThat(DescribedPredicate.describe("podem dar evento pessoal ou dado do Google",
+                        (JavaClass c) -> (c.getPackageName().equals("br.com.treinos.api.agenda")
+                                && !c.getName().matches(".*\\.(AgendaService|AgendaDtos|SituacaoCompromisso|TipoDeCompromisso)(\\$.*)?"))
+                                || (c.getPackageName().startsWith("br.com.treinos.api.googleagenda")
+                                && !c.getSimpleName().equals("GoogleAgendaProperties"))))
+                .check(codigo);
+        // A porta que o assistente usa na agenda também não pode passar a ler evento pessoal.
+        noClasses().that().haveFullyQualifiedName("br.com.treinos.api.agenda.AgendaService")
+                .should().dependOnClassesThat().haveSimpleNameStartingWith("EventoAgenda")
+                .orShould().dependOnClassesThat().haveSimpleNameStartingWith("ExcecaoDeEvento")
+                .orShould().dependOnClassesThat().haveSimpleNameStartingWith("AgendaPessoal")
+                .check(codigo);
+        // SQL nativo o ArchUnit não vê: as tabelas não aparecem no código da IA.
+        try (var fontes = Files.walk(Path.of("src/main/java/br/com/treinos/api"))) {
+            assertThat(fontes.filter(p -> p.toString().endsWith(".java") && p.toString().replace('\\', '/')
+                            .matches(".*/api/(agente|exames|importacao/assistida)/.*"))
+                    .filter(p -> {
+                        try {
+                            String texto = Files.readString(p);
+                            return texto.contains("evento_agenda") || texto.contains("google_agenda");
+                        } catch (IOException e) {
+                            throw new UncheckedIOException(e);
+                        }
+                    })).isEmpty();
+        }
     }
 
     @Test

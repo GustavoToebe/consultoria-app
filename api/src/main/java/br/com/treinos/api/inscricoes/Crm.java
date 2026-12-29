@@ -42,8 +42,18 @@ public final class Crm {
     public enum TipoEvento {
         CRIADA, ETAPA, RESPONSAVEL, PAGAMENTO, ENCERRADA, REABERTA, ACEITA, PROPOSTA, MENSAGEM_PREPARADA,
         RETORNO_MARCADO, RETORNO_ALTERADO, RETORNO_CONCLUIDO, RELACIONADA, RELACAO_DESFEITA, ORIGEM,
-        COBRANCA_ONLINE_GERADA, COBRANCA_ONLINE_CANCELADA, PAGAMENTO_ONLINE_CONFIRMADO
+        COBRANCA_ONLINE_GERADA, COBRANCA_ONLINE_CANCELADA, PAGAMENTO_ONLINE_CONFIRMADO,
+        /**
+         * Resultado de um contato: só no detalhe, vindo de {@code inscricao_contato} ({@code de} = canal, {@code para} =
+         * resultado). Nunca gravado em {@code inscricao_evento} (o CHECK de lá não o tem).
+         */
+        CONTATO
     }
+
+    /** Por onde se tentou o contato (V421). */
+    public enum CanalDoContato { WHATSAPP, LIGACAO, PRESENCIAL }
+
+    public enum ResultadoDoContato { RESPONDEU, NAO_RESPONDEU }
 
     /** O que se fez com a mensagem preparada. Nunca "enviada": o app não sabe. */
     public enum AcaoDaMensagem { COPIADA, WHATSAPP_ABERTO }

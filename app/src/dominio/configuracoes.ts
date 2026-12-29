@@ -1,7 +1,7 @@
 import { temFuncionalidade } from './funcionalidadesDoPlano';
 import { podeAcessarTela } from './permissoes';
 import { caminhoDoItem, ehItemEmbutido } from './rotasDasConfiguracoes';
-import { caminhoDoHref, semAcento } from './telas';
+import { acharNaBusca, caminhoDoHref, semAcento } from './telas';
 
 /**
  * Grupos do hub de Configurações, na ordem em que aparecem (`docs/planos/configuracoes-centralizadas.md`, H5; 10/12, "um
@@ -88,7 +88,7 @@ export const CARTOES_DE_CONFIGURACAO: readonly CartaoDeConfiguracao[] = [
   // Reengajamento automático (05/12): tela só de Configurações, com a guarda da Marca (`rotasDasConfiguracoes`) e MARCA_ALTERAR, como a API.
   { id: 'reengajamento', grupo: 'Acompanhamento', titulo: 'Aviso para quem sumiu', descricao: 'Notificação automática para o aluno que parou de registrar treinos.', href: '/treinador/configuracoes/reengajamento', palavras: ['reengajamento', 'sumiu', 'sumico', 'sem registro', 'parou de treinar', 'voltar a treinar', 'notificacao', 'push', 'lembrete', 'aviso automatico'], permissao: 'MARCA_ALTERAR' },
   // Gamificação (22/12): tela só de Configurações; liga e desliga com COMUNIDADE_MODERAR, como a API.
-  { id: 'gamificacao', grupo: 'Acompanhamento', titulo: 'Gamificação', descricao: 'Patentes, emblemas e o ranking dos alunos.', href: '/treinador/configuracoes/gamificacao', palavras: ['gamificacao', 'patente', 'emblema', 'conquista', 'ranking', 'xp', 'nivel', 'sequencia'], permissao: 'COMUNIDADE_MODERAR' },
+  { id: 'gamificacao', grupo: 'Acompanhamento', titulo: 'Gamificação', descricao: 'Elos, emblemas e o ranking dos alunos.', href: '/treinador/configuracoes/gamificacao', palavras: ['gamificacao', 'elo', 'patente', 'emblema', 'conquista', 'ranking', 'rank', 'xp', 'nivel', 'sequencia'], permissao: 'COMUNIDADE_MODERAR' },
   // Tela própria só de Configurações (27/11, saiu da Marca): grava o mesmo PUT da Marca, com a mesma guarda.
   { id: 'padroes-do-acompanhamento', grupo: 'Acompanhamento', titulo: 'Padrões do acompanhamento', descricao: 'Prazo da nova atualização, meta do peso e textos do ciclo.', href: '/treinador/configuracoes/padroes-do-acompanhamento', palavras: ['acompanhamento', 'nova atualizacao', 'dias de atualizacao', 'prazo da atualizacao', 'ciclo de atualizacao', 'pasta nova', 'meta do peso', 'peso', 'variacao do peso', 'fases do ciclo', 'ciclo menstrual'], permissao: 'MARCA_ALTERAR' },
   // Tela própria em /treinador/alunos/tags: a guarda da lista de alunos (ALUNO_LER); gerir pede ALUNO_ALTERAR, conferido na tela.
@@ -97,7 +97,7 @@ export const CARTOES_DE_CONFIGURACAO: readonly CartaoDeConfiguracao[] = [
   { id: 'financeiro-planos', grupo: 'Financeiro', titulo: 'Planos comerciais', descricao: 'Os planos que você cobra dos alunos.', href: '/treinador/financeiro?aba=planos', palavras: ['pagamentos', 'mensalidade', 'valores', 'cobranca', 'planos'] },
   { id: 'financeiro-lembretes', grupo: 'Financeiro', titulo: 'Lembretes de cobrança', descricao: 'Quando avisar o aluno por e-mail sobre uma cobrança.', href: '/treinador/financeiro?aba=lembretes', palavras: ['lembrete', 'avisos', 'email', 'vencimento', 'atraso', 'inadimplencia'] },
   { id: 'financeiro-recebimento', grupo: 'Financeiro', titulo: 'Recebimento online', descricao: 'Como o aluno paga: Pix, link próprio, InfinitePay e manual.', href: '/treinador/financeiro?aba=recebimento', palavras: ['formas de recebimento', 'infinitepay', 'pix', 'copia e cola', 'chave pix', 'cartao', 'link de pagamento', 'link proprio', 'manual', 'parcelamento', 'juros'] },
-  { id: 'financeiro-homologacao', grupo: 'Financeiro', titulo: 'Homologação e Conta de Repasse', descricao: 'Cadastro do titular, conta bancária e validação do Overtraining Pay.', href: '/treinador/financeiro?aba=recebimento', palavras: ['overtraining pay', 'homologacao', 'conta de repasse', 'repasse', 'banco', 'titular', 'documentos', 'cobranca teste', 'pix', 'cartao'], chave: 'overtrainingPayHabilitado' },
+  { id: 'financeiro-homologacao', grupo: 'Financeiro', titulo: 'Homologação e Conta de Repasse', descricao: 'Cadastro do titular e validação do Overtraining Pay.', href: '/treinador/financeiro?aba=recebimento', palavras: ['overtraining pay', 'homologacao', 'conta de repasse', 'repasse', 'banco', 'titular', 'documentos', 'cobranca teste', 'pix', 'cartao'], chave: 'overtrainingPayHabilitado' },
   // Uma página com abas (10/12): importar, planilha completa e dicionário; cada aba com a permissão dela.
   { id: 'importacao', grupo: 'Dados', titulo: 'Importação', descricao: 'Trazer alunos, pesos, alimentos e exercícios de planilhas, a planilha completa e o dicionário.', href: '/treinador/importacao', palavras: ['planilha', 'xlsx', 'csv', 'importar', 'alunos', 'pesos', 'alimentos', 'exercicios', 'planilha completa', 'migrar', 'migracao', 'outra plataforma', 'treinos', 'dietas', 'dicionario', 'apelidos', 'abreviacoes', 'termos', 'importacao assistida', 'sinonimos'] },
   { id: 'termos', grupo: 'Privacidade', titulo: 'Termos e privacidade', descricao: 'Termo de uso e aviso de privacidade.', href: '/treinador/termos', palavras: ['termo de uso', 'aviso de privacidade', 'lgpd', 'dados pessoais', 'politica'] },
@@ -136,7 +136,7 @@ export function buscarCartoes(texto: string, cartoes: readonly CartaoDeConfigura
   const palavras = consulta.split(/\s+/);
   return cartoes.filter((c) => {
     const todo = [c.titulo, c.descricao, c.lugar ?? '', ...c.palavras].map(semAcento).join(' ');
-    return palavras.every((p) => todo.includes(p));
+    return palavras.every((p) => acharNaBusca(todo, p));
   });
 }
 

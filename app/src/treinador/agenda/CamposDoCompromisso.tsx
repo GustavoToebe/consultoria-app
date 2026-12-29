@@ -1,4 +1,4 @@
-import { X } from 'lucide-react-native';
+import { AlignLeft, Bell, Clock, Link2, MapPin, Repeat, Tag, UserRound, X } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -9,25 +9,27 @@ import {
   ALUNOS_MAXIMO, type ErrosDaRepeticao, type ErrosDoCompromisso, type ErrosDosLembretes, type FormularioDaRepeticao, type FormularioDoCompromisso,
   LIMITES_COMPROMISSO, OPCOES_DO_TIPO_DE_COMPROMISSO, repeticaoDoFormulario, textoDaPrevisao,
 } from '../../dominio/agendaPresencial';
+import { type FormularioDaRepeticaoDoEvento } from '../../dominio/agendaEvento';
+import { quemRecebe, resumoDasNotificacoes, resumoDoHorario, resumoDoLocal } from '../../dominio/agendaLinhas';
 import { TAMANHO_MAXIMO_LINK } from '../../dominio/links';
-import type { TravasDoEscopo } from '../../dominio/agendaRepeticao';
 import type { LinhaDeLembrete } from '../../dominio/antecedenciaDoLembrete';
 import { dataDaTela } from '../../dominio/formatos';
 import { useTema } from '../../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, RAIO } from '../../tema/tokens';
+import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
 import { Escolha } from '../../ui/Escolha';
 import { EscolhaEmFolha } from '../../ui/EscolhaEmFolha';
 import { MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
-import { Grade } from '../../ui/Grade';
+import { IniciaisDePerfil } from '../../ui/FotoDePerfil';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { Texto } from '../../ui/Texto';
 import { useAtrasado, useCarregar } from '../../ui/useCarregar';
 import { ListaDeNotificacoes } from './ListaDeNotificacoes';
-import { CampoDeNotas, CamposDoHorario, ErroDoCampo, RepeticaoDoFormulario, TituloDaParte } from './PecasDoFormulario';
+import type { DaJanela, LinhaDoFormulario, PartesDoFormulario } from './LinhasDoFormulario';
+import { CampoDeNotas, CamposDoHorario, DetalhesDaRepeticao, ErroDoCampo, erroDoHorario, SeletorDaRepeticao, textoDaRepeticaoDoFormulario } from './PecasDoFormulario';
 import { TABULAR } from './NumeroDoDia';
 
 // O `PainelDeAgendas` importa o erro daqui.
@@ -52,77 +54,81 @@ interface Props {
   aoAdicionarAluno: (id: string, nome: string) => void;
   aoRemoverAluno: (id: string) => void;
   responsaveis: readonly ResponsavelEquipe[];
-  /** Nome do responsável gravado, quando ele não está mais entre os ativos. */
+  /** Nome do responsável gravado, quando ele não está entre os ativos (ou a equipe ainda não chegou). */
   nomeDoResponsavel: string | null;
+  /** O responsável é quem está criando ("para você"). */
+  responsavelEhVoce: boolean;
   comObservacao: boolean;
-  /** A repetição só aparece ao marcar um compromisso novo (a API recusa repetição ao remarcar). */
-  comRepeticao: boolean;
   hoje: string;
-  /** Avisos que não bloqueiam (aluno ocupado, responsável com outro compromisso), logo depois do horário. */
-  avisos?: ReactNode;
-  /** O que o escopo da série trava (a data fora de "Só este"). */
-  travas: TravasDoEscopo;
-  /** Enter num campo de uma linha salva. */
-  aoEnviar: () => void;
+  /** Avisos que não bloqueiam (aluno ocupado, responsável com outro compromisso). */
+  avisos: ReactNode;
 }
 
 /**
- * Campos do compromisso com aluno no editor unificado (30/11), com a mesma estrutura do evento (21/12, trocar o tipo não mexe
- * na janela): o primeiro bloco são os alunos (em chips, "1 de 20"), no lugar e no tamanho do título do evento; "Quando" (data,
- * início e fim digitáveis com atalhos, repetição ao marcar e os avisos) à esquerda; "Detalhes" (tipo, responsável, local, observação
- * com "Só a equipe vê" e as notificações) à direita, uma coluna só abaixo de 760 px. Sem título nem dia inteiro (A2: o título
- * é o nome do aluno). Os botões ficam no rodapé da folha. Toda regra vem de `dominio/agendaPresencial`, `agendaHorario` e
- * `agendaRepeticao`.
+ * As partes do compromisso com aluno na janela "Criar" (29/12): os alunos em chips no topo, o tipo, o horário com a repetição e
+ * as linhas (local e link, observação com "Só a equipe vê", notificações e responsável). Sem título nem dia inteiro (A2: o título é o
+ * nome do aluno). A repetição só aparece ao marcar (a API recusa ao remarcar). Toda regra vem de `dominio/`.
  */
-export function CamposDoCompromisso(p: Props) {
+export function partesDoCompromisso(p: Props, j: DaJanela): PartesDoFormulario {
   const { form, erros, mudar } = p;
+  const largo = j.arranjo === 'largo';
   const r = form.repeticao;
-  const opcoesResponsavel = p.responsaveis.map((x) => ({ valor: x.id, rotulo: x.nome }));
   const { previsao } = repeticaoDoFormulario(r, dataDaTela(form.data) || null);
   const previa = previsao ? (previsao.erro ? previsao.erro.mensagem : textoDaPrevisao(previsao, p.hoje)) : null;
-  return (
-    <View style={estilos.parte}>
-    <Participantes alunoIds={form.alunoIds} nomes={p.nomes} erro={erros.alunoIds} aoAdicionar={p.aoAdicionarAluno} aoRemover={p.aoRemoverAluno} />
-    <Grade gap={espaco(3)} alinhar="inicio">
-      <View style={estilos.parte}>
-        <TituloDaParte texto="Quando" />
-        <CamposDoHorario tipo="compromisso" data={form.data} hora={form.hora} duracao={form.duracao} nomeDaData="Data do compromisso"
-          erros={{ data: erros.data, hora: erros.hora, duracao: erros.duracao }} aoMudarData={(t) => mudar('data', t)}
-          aoMudarHora={(h) => mudar('hora', h)} aoMudarDuracao={(d) => mudar('duracao', d)} dataTravada={p.travas.data} aoEnviar={p.aoEnviar} />
-        {p.comRepeticao ? <RepeticaoDoFormulario tipoDoItem="compromisso" repeticao={r} data={form.data} hoje={p.hoje} erros={p.errosDaRepeticao}
-          previa={previa} aoMudar={(x) => p.mudarRepeticao({ ...x, fim: x.fim === 'NUNCA' ? 'VEZES' : x.fim })} /> : null}
-        {p.avisos}
-      </View>
-      <View style={estilos.parte}>
-        <TituloDaParte texto="Detalhes" />
-        <TipoDoCompromisso valor={form.tipo} aoMudar={(t) => mudar('tipo', t)} />
-        <View style={estilos.grupo}>
-          <EscolhaEmFolha rotulo="Responsável" titulo="Escolher responsável" valor={form.responsavelId} opcoes={opcoesResponsavel}
-            rotuloDoValor={p.nomeDoResponsavel ?? 'Escolher'} aoMudar={(id) => mudar('responsavelId', id)} textoVazio="Nenhum membro ativo na equipe." />
-          {erros.responsavelId ? <ErroDoCampo texto={erros.responsavelId} /> : null}
-        </View>
-        <Campo rotulo="Local (opcional)" valor={form.local} aoMudar={(t) => mudar('local', t)} erro={erros.local}
-          maxLength={LIMITES_COMPROMISSO.local} placeholder="Ex.: Sala 2, academia, online" onSubmitEditing={p.aoEnviar} />
-        <Campo rotulo="Link da chamada (opcional)" valor={form.linkChamada} aoMudar={(t) => mudar('linkChamada', t)} erro={erros.linkChamada}
-          maxLength={TAMANHO_MAXIMO_LINK} placeholder="https://" autoCapitalize="none" autoCorrect={false} keyboardType="url" onSubmitEditing={p.aoEnviar} />
-        {p.comObservacao ? <CampoDeNotas rotulo="Observação (opcional)" valor={form.observacao} aoMudar={(t) => mudar('observacao', t)}
-          erro={erros.observacao} maxLength={LIMITES_COMPROMISSO.observacao} nota="Só a equipe vê. Os alunos não veem a observação." /> : null}
-        <ListaDeNotificacoes lembretes={form.lembretes} erros={p.errosDosLembretes} erroDaLista={erros.lembretes} aoMudar={p.mudarLembretes}
-          ajuda="No app do celular, antes do início, para os alunos e o responsável."
-          textoVazio="Sem notificação: ninguém recebe lembrete deste compromisso." />
-      </View>
-    </Grade>
-    </View>
-  );
+  const mudarRepeticao = (x: FormularioDaRepeticaoDoEvento) => p.mudarRepeticao({ ...x, fim: x.fim === 'NUNCA' ? 'VEZES' : x.fim });
+  const { personalizando } = j.digitacao;
+  const horario = <CamposDoHorario tipo="compromisso" arranjo={j.arranjo} data={form.data} hora={form.hora} duracao={form.duracao} nomeDaData="Data do compromisso"
+    erros={{ data: erros.data, hora: erros.hora, duracao: erros.duracao }} aoMudarData={(t) => mudar('data', t)}
+    aoMudarHora={(h) => mudar('hora', h)} aoMudarDuracao={(d) => mudar('duracao', d)} dataTravada={j.travas.data} aoEnviar={j.aoEnviar}
+    fimDigitado={j.digitacao.fim} aoMudarFimDigitado={(fim) => j.aoDigitar({ fim })}
+    repeticao={j.comRepeticao ? <SeletorDaRepeticao repeticao={r} data={form.data} aoMudar={mudarRepeticao} personalizando={personalizando} aoPersonalizar={(v) => j.aoDigitar({ personalizando: v })} /> : null} />;
+  const detalhes = j.comRepeticao && (r.tipo !== 'NENHUMA' || p.errosDaRepeticao.tipo) ? <DetalhesDaRepeticao tipoDoItem="compromisso" repeticao={r} data={form.data} hoje={p.hoje} erros={p.errosDaRepeticao} previa={previa}
+    aoMudar={mudarRepeticao} personalizando={personalizando} /> : null;
+  const repeticao = j.comRepeticao ? textoDaRepeticaoDoFormulario(r, form.data, p.hoje) : null;
+  const tipo = <Escolha<TipoDeCompromisso> descricao="Tipo" chips compacta={j.arranjo === 'celular'} valor={form.tipo} opcoes={[...OPCOES_DO_TIPO_DE_COMPROMISSO]} aoMudar={(t) => mudar('tipo', t)} />;
+
+  const campoLocal = <Campo rotulo="Local (opcional)" rotuloOculto valor={form.local} aoMudar={(t) => mudar('local', t)} erro={erros.local}
+    maxLength={LIMITES_COMPROMISSO.local} placeholder="Local: sala 2, academia, online" onSubmitEditing={j.aoEnviar} />;
+  const campoLink = <Campo rotulo="Link da chamada (opcional)" rotuloOculto valor={form.linkChamada} aoMudar={(t) => mudar('linkChamada', t)} erro={erros.linkChamada}
+    maxLength={TAMANHO_MAXIMO_LINK} placeholder="Link da chamada: https://" autoCapitalize="none" autoCorrect={false} keyboardType="url" onSubmitEditing={j.aoEnviar} />;
+  const local = resumoDoLocal(form.local, form.linkChamada);
+  const linhasDoLocal: LinhaDoFormulario[] = largo ? [
+    { chave: 'local', Icone: MapPin, nome: 'Local', valor: null, vazio: '', campos: campoLocal },
+    { chave: 'link', Icone: Link2, nome: 'Link da chamada', valor: null, vazio: '', campos: campoLink },
+  ] : [{ chave: 'local', Icone: MapPin, nome: 'Local', valor: local?.valor ?? null, detalhe: local?.detalhe, vazio: 'Adicionar local ou link da chamada',
+    erro: erros.local ?? erros.linkChamada, campos: <>{campoLocal}{campoLink}</> }];
+  const notas: LinhaDoFormulario[] = p.comObservacao ? [{ chave: 'notas', Icone: AlignLeft, nome: 'Observação', valor: form.observacao.trim() || null, vazio: 'Adicionar observação', erro: erros.observacao,
+    campos: <CampoDeNotas rotulo="Observação (opcional)" rotuloOculto placeholder="Observação" valor={form.observacao} aoMudar={(t) => mudar('observacao', t)}
+      erro={erros.observacao} maxLength={LIMITES_COMPROMISSO.observacao} nota="Só a equipe vê. Os alunos não veem a observação." /> }] : [];
+  const notificacoes: LinhaDoFormulario = { chave: 'notificacoes', Icone: Bell, nome: 'Notificações', valor: resumoDasNotificacoes(form.lembretes), detalhe: quemRecebe(form.alunoIds.length, p.responsavelEhVoce),
+    vazio: 'Adicionar notificação', erro: erros.lembretes ?? Object.values(p.errosDosLembretes)[0],
+    campos: <ListaDeNotificacoes lembretes={form.lembretes} erros={p.errosDosLembretes} erroDaLista={erros.lembretes} aoMudar={p.mudarLembretes}
+      ajuda="No app do celular, antes do início, para os alunos e o responsável." textoVazio="Sem notificação: ninguém recebe lembrete deste compromisso." /> };
+  const nomeDoResponsavel = p.responsaveis.find((x) => x.id === form.responsavelId)?.nome ?? p.nomeDoResponsavel;
+  const pessoa: LinhaDoFormulario = { chave: 'pessoa', Icone: UserRound, nome: 'Responsável', valor: form.responsavelId ? nomeDoResponsavel ?? 'Responsável' : null, detalhe: 'Responsável', vazio: 'Escolher o responsável', erro: erros.responsavelId,
+    campos: <>
+      <EscolhaEmFolha rotulo="Responsável" rotuloFora style={estilos.noConteudo} titulo="Escolher responsável" valor={form.responsavelId} opcoes={p.responsaveis.map((x) => ({ valor: x.id, rotulo: x.nome }))}
+        rotuloDoValor={nomeDoResponsavel ?? 'Escolher'} aoMudar={(id) => mudar('responsavelId', id)} textoVazio="Nenhum membro ativo na equipe." />
+      {erros.responsavelId ? <ErroDoCampo texto={erros.responsavelId} /> : null}
+    </> };
+
+  return {
+    topo: <Participantes alunoIds={form.alunoIds} nomes={p.nomes} erro={erros.alunoIds} aoAdicionar={p.aoAdicionarAluno} aoRemover={p.aoRemoverAluno} />,
+    tipo, horario, avisos: p.avisos,
+    linhas: largo ? [
+      ...(detalhes ? [{ chave: 'horario' as const, Icone: Repeat, nome: 'Repetição', valor: null, vazio: '', campos: detalhes }] : []),
+      { chave: 'tipo', Icone: Tag, nome: 'Tipo', valor: null, vazio: '', campos: tipo },
+      ...linhasDoLocal, notificacoes, pessoa, ...notas,
+    ] : [
+      { chave: 'horario', Icone: Clock, nome: 'Horário', valor: resumoDoHorario(form, p.hoje, j.arranjo === 'celular'), detalhe: repeticao, vazio: '',
+        erro: erroDoHorario('compromisso', form, j.digitacao.fim, [erros.data, erros.hora, erros.duracao, ...Object.values(p.errosDaRepeticao)]), campos: <>{horario}{detalhes}</> },
+      ...linhasDoLocal, ...notas, notificacoes, pessoa,
+    ],
+  };
 }
 
-/** Consulta, Retorno, Avaliação ou Outro. */
-export function TipoDoCompromisso({ valor, aoMudar }: { valor: TipoDeCompromisso; aoMudar: (t: TipoDeCompromisso) => void }) {
-  return <Escolha<TipoDeCompromisso> rotulo="Tipo" valor={valor} opcoes={[...OPCOES_DO_TIPO_DE_COMPROMISSO]} aoMudar={aoMudar} />;
-}
-
-/** Os alunos escolhidos em chips (com remover) e o "Adicionar" com a busca da API, sem repetir e até o máximo. */
-export function Participantes({ alunoIds, nomes, erro, aoAdicionar, aoRemover }: {
+/** Os alunos escolhidos em chips (com remover) e o "Adicionar aluno" com a busca da API, sem repetir e até o máximo. */
+function Participantes({ alunoIds, nomes, erro, aoAdicionar, aoRemover }: {
   alunoIds: readonly string[]; nomes: Readonly<Record<string, string>>; erro?: string;
   aoAdicionar: (id: string, nome: string) => void; aoRemover: (id: string) => void;
 }) {
@@ -136,35 +142,36 @@ export function Participantes({ alunoIds, nomes, erro, aoAdicionar, aoRemover }:
   const cheio = alunoIds.length >= ALUNOS_MAXIMO;
   const opcoes = itens.filter((a) => !alunoIds.includes(a.id)).map((a) => ({ valor: a.id, rotulo: a.nome }));
   return (
-    <View testID="primeiro-bloco" style={estilos.participantes}>
-      {/* Só os números em fonte numérica; o resto fica na fonte do texto. */}
-      <Texto variante="rotulo" cor={cores.texto} style={TABULAR}>{`Alunos · ${alunoIds.length} de ${ALUNOS_MAXIMO}`}</Texto>
-      {/* Os chips e o "Adicionar" na mesma faixa, com a altura do campo do título do evento. */}
-      <View style={estilos.faixa}>
-      {alunoIds.length ? (
-        <View style={estilos.chips} accessibilityRole="list" accessibilityLabel="Alunos do compromisso">
-          {alunoIds.map((id) => {
-            const nome = nomes[id] ?? 'Aluno';
-            return (
-              <View key={id} accessibilityRole="text" style={[estilos.chip, { backgroundColor: cores.superficie2, borderColor: cores.borda }]}>
-                <Texto numberOfLines={1} style={estilos.nomeDoChip}>{nome}</Texto>
-                <IconeBotao Icone={X} rotulo={`Remover ${nome}`} aoTocar={() => aoRemover(id)} />
-              </View>
-            );
-          })}
+    <View testID="primeiro-bloco" style={estilos.participantes} {...({ dataSet: { primeiroCampo: 'sim' } } as object)}>
+      <View style={[estilos.faixa, { borderBottomColor: erro ? cores.perigo : cores.bordaCampo }]}>
+        {alunoIds.length ? (
+          <View style={estilos.chips} accessibilityRole="list" accessibilityLabel={`Alunos do compromisso, ${alunoIds.length} de ${ALUNOS_MAXIMO}`}>
+            {alunoIds.map((id) => {
+              const nome = nomes[id] ?? 'Aluno';
+              return (
+                <View key={id} accessibilityRole="text" style={[estilos.chip, { backgroundColor: cores.superficie2, borderColor: cores.borda }]}>
+                  <IniciaisDePerfil nome={nome} tamanho={28} />
+                  <Texto numberOfLines={1} style={estilos.nomeDoChip}>{nome}</Texto>
+                  <IconeBotao Icone={X} rotulo={`Remover ${nome}`} aoTocar={() => aoRemover(id)} />
+                </View>
+              );
+            })}
+          </View>
+        ) : null}
+        <View style={estilos.adicionar} {...({ dataSet: { adicionarAluno: 'sim' } } as object)}>
+          <EscolhaEmFolha rotulo="Aluno" soTexto titulo="Adicionar aluno" valor="" rotuloDoValor="Adicionar aluno" opcoes={opcoes} desabilitado={cheio}
+            aoMudar={(id) => { const a = itens.find((i) => i.id === id); if (a) aoAdicionar(a.id, a.nome); }}
+            busca={{ valor: busca, rotulo: 'Buscar aluno', aoMudar: (v) => { setBusca(v); setPagina(0); } }}
+            textoVazio={itens.length ? 'Todos os alunos desta busca já estão no compromisso.' : 'Nenhum aluno ativo encontrado.'} carregando={alunos.carregando}
+            rodape={<>
+              {pagina > 0 || temMais ? <LinhaDeAcoes>
+                {pagina > 0 ? <Botao rotulo="Alunos anteriores" tipo="secundario" aoTocar={() => setPagina(pagina - 1)} /> : null}
+                {temMais ? <Botao rotulo="Próximos alunos" tipo="secundario" aoTocar={() => setPagina(pagina + 1)} /> : null}
+              </LinhaDeAcoes> : null}
+              {alunos.erro ? <MensagemErro texto={textoDoErro(alunos.erro)} erro={alunos.erro} tentarDeNovo={alunos.recarregar} /> : null}
+            </>} />
         </View>
-      ) : null}
-      <EscolhaEmFolha rotulo="Aluno" titulo="Adicionar aluno" valor="" rotuloDoValor="Adicionar" opcoes={opcoes} desabilitado={cheio} style={alunoIds.length ? estilos.adicionar : estilos.adicionarSozinho}
-        aoMudar={(id) => { const a = itens.find((i) => i.id === id); if (a) aoAdicionar(a.id, a.nome); }}
-        busca={{ valor: busca, rotulo: 'Buscar aluno', aoMudar: (v) => { setBusca(v); setPagina(0); } }}
-        textoVazio={itens.length ? 'Todos os alunos desta busca já estão no compromisso.' : 'Nenhum aluno ativo encontrado.'} carregando={alunos.carregando}
-        rodape={<>
-          {pagina > 0 || temMais ? <LinhaDeAcoes>
-            {pagina > 0 ? <Botao rotulo="Alunos anteriores" tipo="secundario" aoTocar={() => setPagina(pagina - 1)} /> : null}
-            {temMais ? <Botao rotulo="Próximos alunos" tipo="secundario" aoTocar={() => setPagina(pagina + 1)} /> : null}
-          </LinhaDeAcoes> : null}
-          {alunos.erro ? <MensagemErro texto={textoDoErro(alunos.erro)} erro={alunos.erro} tentarDeNovo={alunos.recarregar} /> : null}
-        </>} />
+        {alunoIds.length > 1 ? <Texto variante="pequeno" aria-hidden style={[estilos.contagem, TABULAR]}>{`${alunoIds.length} de ${ALUNOS_MAXIMO}`}</Texto> : null}
       </View>
       {cheio ? <Texto variante="pequeno">{`O compromisso já tem ${ALUNOS_MAXIMO} alunos, o máximo. Remova um para incluir outro.`}</Texto> : null}
       {erro ? <ErroDoCampo texto={erro} /> : null}
@@ -173,14 +180,13 @@ export function Participantes({ alunoIds, nomes, erro, aoAdicionar, aoRemover }:
 }
 
 const estilos = StyleSheet.create({
-  parte: { gap: espaco(2) },
-  grupo: { gap: espaco(1) },
-  // O vão entre o rótulo e o campo é o do `Campo`; a altura da faixa, a do campo grande do título.
+  noConteudo: { alignSelf: 'flex-start' },
   participantes: { gap: espaco(0.5) },
-  faixa: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1), minHeight: ALTURA_DO_CAMPO_GRANDE },
-  adicionar: { minHeight: ALTURA_DO_CAMPO_GRANDE },
-  adicionarSozinho: { minHeight: ALTURA_DO_CAMPO_GRANDE, flexGrow: 1, maxWidth: '100%' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1), flexShrink: 1 },
-  chip: { flexDirection: 'row', alignItems: 'center', maxWidth: '100%', minHeight: ALVO_TOQUE, paddingLeft: espaco(1.5), borderWidth: 1, borderRadius: RAIO },
-  nomeDoChip: { flexShrink: 1 },
+  // A altura e a linha de baixo são as do título do evento (`Campo` grande e sublinhado): trocar o tipo não mexe no resto.
+  faixa: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(0.5), columnGap: espaco(1), minHeight: ALTURA_DO_CAMPO_GRANDE, paddingBottom: espaco(0.5), borderBottomWidth: 2 },
+  adicionar: { flexGrow: 1 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(0.5), columnGap: espaco(1), flexShrink: 1 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75), maxWidth: '100%', minHeight: ALVO_TOQUE, paddingLeft: espaco(0.75), borderWidth: 1, borderRadius: RAIO_CONTROLE },
+  nomeDoChip: { flexShrink: 1, fontFamily: fontes.semi },
+  contagem: { marginLeft: 'auto' },
 });
