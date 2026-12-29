@@ -145,7 +145,7 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) for (const tema of ['
     expect(colunas).toHaveLength(COLUNAS[largura]);
     const resumo = colunas.map((c) => `${c.pecas.join('+')}=${Math.round(c.fim)}`).join(' | ');
     // 15/12: as peças na ordem fixa da faixa (`dominio/arranjoDasPreferencias.ORDEM_POR_COLUNAS`), nunca pela altura medida;
-    // "Avisos no celular" no fim da última coluna.
+    // "Avisos no celular" no fim da coluna dele.
     expect(colunas.flatMap((c) => c.pecas), resumo).toContain('avisos');
     const larguraDaColuna = (await caixa(page.getByTestId('preferencias-tema'))).width;
     for (const chave of ['leitura', 'layout', 'treino', 'navegador', 'avisos']) {
@@ -313,10 +313,10 @@ test('treinador 1280 px: com o aviso ainda carregando, as seções já aparecem;
   soltar();
   await expect(page.getByRole('switch', { name: 'Avisar quando a atualização de um aluno tiver pontos de atenção' })).toBeChecked();
   const colunas = await colunasEstaveis(page, 'preferencias');
-  // 15/12: ordem fixa por faixa: o cartão entra no lugar dele (o fim da segunda coluna em 1280) sem mover os outros, com o
+  // 15/12: ordem fixa por faixa: o cartão entra no lugar dele (o fim da primeira coluna em 1280) sem mover os outros, com o
   // vão padrão.
   const resumo = colunas.map((c) => `${c.pecas.join('+')}=${Math.round(c.fim)}`).join(' | ');
-  expect(colunas.map((c) => c.pecas), resumo).toEqual([['tema', 'navegador', 'layout'], ['leitura', 'treino', 'avisos']]);
+  expect(colunas.map((c) => c.pecas), resumo).toEqual([['tema', 'navegador', 'avisos'], ['leitura', 'treino', 'layout']]);
   await conferirVaosEntreCartoes(page, 'preferencias-', 16);
   expect(errosDaPagina).toEqual([]);
 });
