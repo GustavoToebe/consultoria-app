@@ -13,7 +13,9 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Chamada à API de push do Expo, SEMPRE fora de transação. Conexão e resposta com tempo máximo curto, sem redirecionamento
@@ -56,6 +58,11 @@ class ExpoCliente {
      * de cada uma ({@code null} = aceita). Lança {@link FalhaNoEnvio} se a chamada falhar.
      */
     List<String> enviar(List<String> tokens, List<TipoDePush> tipos, List<String> corpos) {
+        return enviar(tokens, tipos, corpos, Collections.nCopies(tokens.size(), null));
+    }
+
+    /** {@code inscricoes}: o id que o toque abre ({@code data.inscricao}), ou nulo; só os de {@link TipoDePush#daInscricao}. */
+    List<String> enviar(List<String> tokens, List<TipoDePush> tipos, List<String> corpos, List<UUID> inscricoes) {
         if (tokens.isEmpty() || tokens.size() > MAXIMO_POR_CHAMADA || tipos.size() != tokens.size() || corpos.size() != tokens.size()) {
             throw new IllegalArgumentException("Lote fora do limite.");
         }
@@ -67,7 +74,10 @@ class ExpoCliente {
             m.put("body", corpos.get(i));
             m.put("sound", "default");
             m.put("priority", "high");
-            m.putObject("data").put("tipo", tipos.get(i).codigoNoApp());
+            ObjectNode dados = m.putObject("data").put("tipo", tipos.get(i).codigoNoApp());
+            if (inscricoes.get(i) != null) {
+                dados.put("inscricao", inscricoes.get(i).toString());
+            }
         }
         HttpRequest.Builder pedido = HttpRequest.newBuilder(URI.create(propriedades.expoUrl()))
                 .timeout(Duration.ofSeconds(propriedades.timeoutSegundos()))

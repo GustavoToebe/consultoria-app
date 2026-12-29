@@ -54,6 +54,9 @@ public interface InscricaoRepository extends JpaRepository<Inscricao, UUID>, Jpa
     List<Inscricao> findByQuestionarioIdAndWhatsappAndNomeAndOfertaIdAndCriadaEmAfter(UUID questionarioId, String whatsapp,
                                                                                      String nome, UUID ofertaId, Instant desde);
 
+    /** O mesmo formulário enviado há pouco pela mesma pessoa (WhatsApp e nome): o aviso de interessado não repete. */
+    boolean existsByQuestionarioIdAndWhatsappAndNomeAndCriadaEmAfter(UUID questionarioId, String whatsapp, String nome, Instant desde);
+
     /** Trava a inscrição: dois aceites (ou aceite e recusa) simultâneos ficam em série. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select i from Inscricao i where i.id = :id")
