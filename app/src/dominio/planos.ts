@@ -16,8 +16,8 @@ export interface PlanoDeVenda {
 }
 
 export const PLANOS: readonly PlanoDeVenda[] = [
-  { codigo: 'STARTER', nome: 'Starter', mensal: 59.9, alunos: 30, equipe: 1 },
-  { codigo: 'PREMIUM', nome: 'Premium', mensal: 79.9, alunos: 50, equipe: 3 },
+  { codigo: 'STARTER', nome: 'Starter', mensal: 59.9, alunos: 30, equipe: 2 },
+  { codigo: 'PREMIUM', nome: 'Premium', mensal: 79.9, alunos: 50, equipe: 5 },
   { codigo: 'PRO', nome: 'Pro', mensal: 189.9, alunos: null, equipe: 10 },
 ];
 

@@ -4,15 +4,15 @@ import { fraseQueAtende, limitesDoPlanoDeVenda, linkParaContratar, mensagemParaC
 describe('planos', () => {
   it('preços e limites de hoje', () => {
     expect(PLANOS.map((p) => [p.nome, p.mensal, p.alunos, p.equipe])).toEqual([
-      ['Starter', 59.9, 30, 1], ['Premium', 79.9, 50, 3], ['Pro', 189.9, null, 10],
+      ['Starter', 59.9, 30, 2], ['Premium', 79.9, 50, 5], ['Pro', 189.9, null, 10],
     ]);
-    expect(limitesDoPlanoDeVenda(PLANOS[0]!)).toBe('Até 30 alunos\n1 pessoa na equipe');
+    expect(limitesDoPlanoDeVenda(PLANOS[0]!)).toBe('Até 30 alunos\n2 pessoas na equipe');
     expect(limitesDoPlanoDeVenda(PLANOS[2]!)).toBe('Alunos sem limite\n10 pessoas na equipe');
   });
 
   it.each([
-    [0, 1, 'STARTER'], [8, 1, 'STARTER'], [30, 1, 'STARTER'], [31, 1, 'PREMIUM'], [8, 2, 'PREMIUM'],
-    [50, 3, 'PREMIUM'], [51, 1, 'PRO'], [8, 4, 'PRO'], [500, 10, 'PRO'],
+    [0, 1, 'STARTER'], [8, 1, 'STARTER'], [30, 1, 'STARTER'], [31, 1, 'PREMIUM'], [8, 2, 'STARTER'], [8, 3, 'PREMIUM'], [8, 5, 'PREMIUM'],
+    [50, 3, 'PREMIUM'], [51, 1, 'PRO'], [8, 6, 'PRO'], [500, 10, 'PRO'],
   ])('%i alunos e %i na equipe: %s', (alunos, equipe, codigo) => {
     expect(planoQueAtende(alunos, equipe)?.codigo).toBe(codigo);
   });
