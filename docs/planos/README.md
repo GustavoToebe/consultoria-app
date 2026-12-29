@@ -170,6 +170,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 | Frente | Arquivo | Onde | Situação | Atualizado |
 | --- | --- | --- | --- | --- |
+| Página pública do treinador: busca e perfil refeitos e, depois, link com nome (pedido do Gustavo, 28/12) | [pagina-do-treinador.md](pagina-do-treinador.md) | branch `pagina-do-treinador` | Em andamento | 28/12/2026 |
 | "Montagem" vira "Carga e ajustes" no treino do aluno: peso primeiro, "Máquina 1" sem apelido e "Da última vez" na série (pedido de 28/12) | [carga-e-ajustes.md](carga-e-ajustes.md) | branch `carga-e-ajustes` | Em andamento | 28/12/2026 |
 | Bloco de cardio, receitas de cardio e "Sair sem salvar?" (pedido do Gustavo, 28/12) | [cardio-receitas-e-sair.md](cardio-receitas-e-sair.md) | branch `sair-sem-salvar-editores` | Em andamento: entrega 1 feita, sem commit; 2 e 3 pendentes | 29/12/2026 |
 | Interessados v3: aceitos à vista, profissão, avisos na hora, "Para fazer agora", resultado do contato, filtro pelas respostas e depois do aceite (pedido do Saraiva, 28/12) | [interessados-crm-v3.md](interessados-crm-v3.md) | branch `interessados-aceitos` | Em andamento: entrega 1 com servidor e tela feitos, falta publicar | 29/12/2026 |

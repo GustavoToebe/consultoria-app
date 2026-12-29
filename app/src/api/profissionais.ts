@@ -6,6 +6,13 @@ import type { MarcaDaLoja } from './vitrineTipos';
  * 422 `PERFIL_PROFISSIONAL_INVALIDO` com `fieldErrors`, versão velha é 409 `CONFLITO_EDICAO`. Dinheiro em centavos.
  */
 
+/** Códigos aceitos pela API em "O que você recebe"; o rótulo de cada um está em `dominio/paginaDoProfissional`. */
+export type IconeDaOferta = 'TREINO' | 'DIETA' | 'ACOMPANHAMENTO' | 'CONVERSA' | 'VIDEO' | 'AGENDA' | 'EVOLUCAO' | 'APLICATIVO' | 'OUTRO';
+export interface ItemDaOferta {
+  icone: IconeDaOferta;
+  texto: string;
+}
+
 /** O que o formulário grava (o estado inteiro). `versao` ausente só na primeira gravação. */
 export interface PerfilProfissionalCorpo {
   nomePublico: string;
@@ -21,6 +28,8 @@ export interface PerfilProfissionalCorpo {
   avaliacaoInicial: string;
   whatsapp: string;
   registroProfissional: string;
+  oferta: ItemDaOferta[];
+  planoDestacadoId: string | null;
   versao?: number;
 }
 
@@ -53,9 +62,22 @@ export interface PerfilProfissional {
   temFoto: boolean;
   fotoAtualizadaEm: string | null;
   versao: number | null;
+  oferta: ItemDaOferta[];
+  planoDestacadoId: string | null;
+  temCapa: boolean;
+  capaAtualizadaEm: string | null;
 }
 
 export interface PlanoDoPerfil {
+  nome: string;
+  periodicidade: string;
+  valorCentavos: number | null;
+  destaque: boolean;
+}
+
+/** Plano que o treinador pode destacar (`GET /perfil-profissional/planos`, pede `FINANCEIRO_LER`). */
+export interface PlanoParaDestacar {
+  id: string;
   nome: string;
   periodicidade: string;
   valorCentavos: number | null;
@@ -86,6 +108,10 @@ export interface PerfilPublico {
   marca: MarcaDaLoja;
   codigoDaLoja: string | null;
   textoConsentimento: string;
+  oferta: ItemDaOferta[];
+  /** Sem capa, a página usa a cor da consultoria (`marca.corPrimaria`). */
+  temCapa: boolean;
+  capaAtualizadaEm: string | null;
 }
 
 export interface CartaoDoProfissional {
@@ -118,6 +144,8 @@ export interface FiltrosDeProfissionais {
   especialidade?: string;
   comPreco?: boolean;
   precoAte?: number | null;
+  /** O campo único "Cidade, objetivo ou nome". */
+  busca?: string;
 }
 
 const seg = (valor: string) => encodeURIComponent(valor);
@@ -135,9 +163,19 @@ export const buscarProfissionais = (filtros: FiltrosDeProfissionais, pagina: num
 export const perfilPublicoDoProfissional = (codigo: string) =>
   requisicao<PerfilPublico>(`/publico/profissionais/${seg(codigo)}`, { semRenovar: true });
 
+/** Largura pedida à API nas imagens públicas (4G); sem ela vai o arquivo inteiro. */
+export type LarguraDaImagem = 480 | 800 | 1200;
+
+const imagemPublica = (codigo: string, qual: 'foto' | 'capa', versao?: string | null, largura?: LarguraDaImagem) => {
+  const q = [largura ? `largura=${largura}` : null, versao ? `v=${seg(versao)}` : null].filter(Boolean).join('&');
+  return `/publico/profissionais/${seg(codigo)}/${qual}${q ? `?${q}` : ''}`;
+};
+
 /** Sem token (vai direto ao componente de imagem, por `urlDaApi`); `?v=` só para o navegador não mostrar a foto trocada. */
-export const caminhoDaFotoDoProfissional = (codigo: string, versao?: string | null) =>
-  `/publico/profissionais/${seg(codigo)}/foto${versao ? `?v=${seg(versao)}` : ''}`;
+export const caminhoDaFotoDoProfissional = (codigo: string, versao?: string | null, largura?: LarguraDaImagem) =>
+  imagemPublica(codigo, 'foto', versao, largura);
+export const caminhoDaCapaDoProfissional = (codigo: string, versao?: string | null, largura?: LarguraDaImagem) =>
+  imagemPublica(codigo, 'capa', versao, largura);
 
 /**
  * 202 com o WhatsApp do profissional (nulo se ele não informou). 400 `CIENCIA_OBRIGATORIA` sem o consentimento; 409
@@ -166,6 +204,11 @@ export const baixarFotoDoPerfil = () => requisicao<Blob>('/perfil-profissional/f
 export const trocarFotoDoPerfil = (arquivo: FormData) =>
   requisicao<PerfilProfissional>('/perfil-profissional/foto', { metodo: 'PUT', corpoBruto: arquivo, limiteMs: 60000 });
 export const removerFotoDoPerfil = () => requisicao<void>('/perfil-profissional/foto', { metodo: 'DELETE' });
+export const baixarCapaDoPerfil = () => requisicao<Blob>('/perfil-profissional/capa', { binario: true, limiteMs: 30000 });
+export const trocarCapaDoPerfil = (arquivo: FormData) =>
+  requisicao<PerfilProfissional>('/perfil-profissional/capa', { metodo: 'PUT', corpoBruto: arquivo, limiteMs: 60000 });
+export const removerCapaDoPerfil = () => requisicao<void>('/perfil-profissional/capa', { metodo: 'DELETE' });
+export const planosDoPerfilProfissional = () => requisicao<PlanoParaDestacar[]>('/perfil-profissional/planos');
 
 export const perfisProfissionaisDaEquipe = () => requisicao<PerfilProfissional[]>('/perfis-profissionais');
 export const retirarPerfilProfissional = (id: string) =>
