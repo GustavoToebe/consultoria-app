@@ -53,6 +53,8 @@ interface Props extends Omit<TextInputProps, 'style' | 'onChangeText' | 'value'>
   erroSemTexto?: boolean;
   /** Texto maior e em semi-negrito (o título do evento, como o "Adicionar título" do Google Agenda). */
   grande?: boolean;
+  /** Sem caixa, só a linha embaixo (o título da janela "Criar" da Agenda, como no Google Agenda); foco e erro mudam a linha. */
+  sublinhado?: boolean;
   /** Cor do texto digitado, quando ela carrega um sinal (valor de entrada ou de saída); desabilitado continua cinza. */
   corDoTexto?: string;
   /** Número em fonte monoespaçada no peso mais forte carregado (Geist Mono 600): carga, reps e pausa da série. */
@@ -71,7 +73,7 @@ interface Props extends Omit<TextInputProps, 'style' | 'onChangeText' | 'value'>
  * leitor de tela: `aria-invalid` na web, região viva no Android e anúncio no iOS. Foco = borda de 2 px na cor do anel de
  * foco (a cor da marca não contrasta no escuro).
  */
-export function Campo({ rotulo, valor, aoMudar, erro, ajuda, ajudaForaDoCampo, linhas, altura, numerico, acao, rotuloAcessivel, rotuloOculto, rotuloDentro, rotuloDiscreto, sufixo, erroSemTexto, grande, corDoTexto, mono, centralizado, corDaBorda, preencher, ...resto }: Props) {
+export function Campo({ rotulo, valor, aoMudar, erro, ajuda, ajudaForaDoCampo, linhas, altura, numerico, acao, rotuloAcessivel, rotuloOculto, rotuloDentro, rotuloDiscreto, sufixo, erroSemTexto, grande, sublinhado, corDoTexto, mono, centralizado, corDaBorda, preencher, ...resto }: Props) {
   const { cores, fatorTexto } = useTema();
   const [foco, setFoco] = useState(false);
   const cinza = coresDoDesabilitado(cores);
@@ -120,6 +122,7 @@ export function Campo({ rotulo, valor, aoMudar, erro, ajuda, ajudaForaDoCampo, l
           { color: corDoTexto ?? cores.texto, backgroundColor: cores.campo, borderColor: corBorda, fontSize: escalar(16, fatorTexto) },
           grande ? { fontSize: escalar(22, fatorTexto), fontFamily: fontes.semi, minHeight: ALVO_TOQUE + 8 } : null,
           rotuloDentro ? { fontSize: escalar(15, fatorTexto), fontFamily: valor ? fontes.semi : fontes.normal, minHeight: ALVO_TOQUE + 8, paddingTop: escalar(ESTILOS_TEXTO.pequeno.lineHeight!, fatorTexto) + espaco(0.75) - destaque, paddingBottom: espaco(0.5) - destaque } : null,
+          sublinhado ? { borderWidth: 0, borderBottomWidth: 2, borderRadius: 0, paddingHorizontal: 0, backgroundColor: 'transparent' } : null,
           mono ? { fontFamily: fontes.monoSemi } : null,
           centralizado ? { textAlign: 'center' as const } : null,
           resto.editable === false ? { color: cinza.texto, backgroundColor: cinza.fundo, borderColor: cinza.borda } : null,

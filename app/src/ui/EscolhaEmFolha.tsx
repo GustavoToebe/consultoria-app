@@ -56,6 +56,8 @@ interface Props<T> {
   rotuloEmCima?: boolean;
   /** O rótulo fica fora e quem chama o desenha (a ficha, lote F, com o `RotuloDoCampo`): o botão mostra só o valor. */
   rotuloFora?: boolean;
+  /** Só o texto do valor, sem caixa nem seta ("Adicionar aluno" ao lado dos chips, na linha do topo da janela "Criar"). */
+  soTexto?: boolean;
 }
 
 /** A partir de quantas opções a lista ganha busca própria. */
@@ -69,10 +71,10 @@ export const OPCOES_PARA_BUSCAR = 8;
  */
 export function EscolhaEmFolha<T extends string | number | null>({
   rotulo, valor, opcoes, aoMudar, titulo, rotuloDoValor, busca, rodape, textoVazio = 'Nenhuma opção encontrada.', carregando, desabilitado, style,
-  digitado, rotuloEmCima: emCima, rotuloFora,
+  digitado, rotuloEmCima: emCima, rotuloFora, soTexto,
 }: Props<T>) {
   // Com o rótulo fora, o botão é o mesmo do rótulo em cima (só o valor); o rótulo some daqui.
-  const rotuloEmCima = emCima || rotuloFora;
+  const rotuloEmCima = emCima || rotuloFora || soTexto;
   const { cores } = useTema();
   const [aberta, setAberta] = useState(false);
   const [filtro, setFiltro] = useState('');
@@ -101,18 +103,18 @@ export function EscolhaEmFolha<T extends string | number | null>({
       accessibilityState={{ disabled: !!desabilitado, expanded: aberta }}
       disabled={desabilitado}
       onPress={() => setAberta(true)}
-      style={(estado) => [estilos.botao, { borderColor: desabilitado ? coresDoDesabilitado(cores).borda : cores.bordaCampo, backgroundColor: desabilitado ? coresDoDesabilitado(cores).fundo : sobre(estado) ? cores.sobre : cores.campo }, rotuloEmCima ? estilos.botaoLargo : null, style]}>
-      <Texto style={[estilos.textoBotao, rotuloEmCima ? estilos.valorEmCima : null]} numberOfLines={1} cor={desabilitado ? cores.textoSuave : undefined}>
+      style={(estado) => [estilos.botao, { borderColor: desabilitado ? coresDoDesabilitado(cores).borda : cores.bordaCampo, backgroundColor: desabilitado ? coresDoDesabilitado(cores).fundo : sobre(estado) ? cores.sobre : cores.campo }, rotuloEmCima ? estilos.botaoLargo : null, soTexto ? [estilos.soTexto, { backgroundColor: sobre(estado) ? cores.sobre : 'transparent' }] : null, style]}>
+      <Texto style={[estilos.textoBotao, rotuloEmCima ? estilos.valorEmCima : null, soTexto ? estilos.textoSolto : null]} numberOfLines={1} cor={desabilitado || soTexto ? cores.textoSuave : undefined}>
         {rotuloEmCima ? null : <Texto variante="suave" style={estilos.rotuloDentro}>{rotulo}: </Texto>}
         {textoDoValor}
       </Texto>
       {/* Valor em semi e seta na cor do texto dizem "dá para abrir": no claro, o fundo do campo é quase o do desabilitado. */}
-      <ChevronDown size={18} color={desabilitado ? coresDoDesabilitado(cores).texto : cores.texto} strokeWidth={desabilitado ? 2 : 2.5} />
+      {soTexto ? null : <ChevronDown size={18} color={desabilitado ? coresDoDesabilitado(cores).texto : cores.texto} strokeWidth={desabilitado ? 2 : 2.5} />}
     </Pressable>
   );
   return (
     <>
-      {rotuloEmCima && !rotuloFora ? (
+      {emCima && !rotuloFora ? (
         <View style={estilos.comRotulo}>
           {/* O rótulo visível fica fora da leitura: o nome do botão já começa por ele (WCAG 2.5.3). */}
           <Texto variante="rotulo" cor={cores.texto} accessible={false} aria-hidden>{rotulo}</Texto>
@@ -177,6 +179,8 @@ const estilos = StyleSheet.create({
   botaoLargo: { alignSelf: 'stretch' },
   rotuloDentro: { fontFamily: fontes.normal, fontSize: 15 },
   valorEmCima: { flex: 1 },
+  soTexto: { alignSelf: 'auto', borderWidth: 0, paddingHorizontal: espaco(0.5) },
+  textoSolto: { fontFamily: fontes.normal, fontSize: 16 },
   lista: { gap: espaco(0.75) },
   opcao: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), minHeight: ALVO_TOQUE, paddingHorizontal: espaco(1.5), paddingVertical: espaco(0.75), borderWidth: 1, borderRadius: RAIO_CONTROLE },
   textosOpcao: { flex: 1, gap: 1 },
