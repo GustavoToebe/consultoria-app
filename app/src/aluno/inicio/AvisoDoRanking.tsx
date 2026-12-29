@@ -86,7 +86,7 @@ export function AvisoDoRanking({ ocupado }: { ocupado: boolean }) {
       </>}>
       <View testID="aviso-do-ranking" style={estilos.texto} onLayout={() => setDesenhada(true)}>
         <Texto>{TEXTO_DO_AVISO_DO_RANKING}</Texto>
-        <Texto variante="suave">"Não quero aparecer" tira do ranking seu nome, XP e posição. Para o perfil mostrar só o nome, reserve-o em Meu perfil.</Texto>
+        <Texto variante="suave">{'"Não quero aparecer" tira do ranking seu nome, XP e posição. Para o perfil mostrar só o nome, reserve-o em Meu perfil.'}</Texto>
       </View>
     </Folha>
   );
