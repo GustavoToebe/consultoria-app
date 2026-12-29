@@ -72,3 +72,6 @@ select count(distinct v.usuario_id) as pessoas, count(*) as aparelhos from versa
 
 ## O que ficou para trás
 - Conferir o user agent `okhttp/` num APK antigo de verdade antes de ligar (passo 2).
+- A contagem de Androids antigos é um piso: há uma linha por usuário e tipo, então quem usa dois aparelhos pode sumir da contagem (ou receber o aviso no já atualizado).
+- No BLOQUEIO, o código de acesso do aluno é gasto antes da recusa: ele pede outro ao abrir no navegador.
+- Push de aviso com erro permanente volta ao topo da fila (200 por hora); rever só se o volume crescer.

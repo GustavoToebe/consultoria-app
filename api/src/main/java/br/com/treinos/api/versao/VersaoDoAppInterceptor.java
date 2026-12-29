@@ -45,6 +45,8 @@ public class VersaoDoAppInterceptor implements HandlerInterceptor, WebMvcConfigu
             le("/aluno/atualizacao"), le("/aluno/atualizacoes/{id}"), post("/aluno/atualizacao/enviar"),
             le("/aluno/fotos/configuracao"), post("/aluno/fotos"), CAMINHO.matcher(HttpMethod.DELETE, "/aluno/fotos/{id}"),
             le("/aluno/anamnese"), post("/aluno/anamnese/{id}/enviar"), le("/aluno/questionarios/imagens/{id}"),
+            le("/aluno/coleta-de-avaliacao"), post("/aluno/coleta-de-avaliacao/{id}/fotos"),
+            CAMINHO.matcher(HttpMethod.DELETE, "/aluno/coleta-de-avaliacao/{id}/fotos/{fotoId}"), post("/aluno/coleta-de-avaliacao/{id}/enviar"),
             CAMINHO.matcher("/aluno/push-token"), CAMINHO.matcher("/eu/push-token"));
 
     private final BloqueioDoAndroid bloqueio;

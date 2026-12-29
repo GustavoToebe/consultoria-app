@@ -54,6 +54,7 @@ class BloqueioDoAndroidIntegrationTest extends AbstractIntegrationTest {
     @Autowired private JsonMapper json;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private BloqueioDoAndroid bloqueio;
+    @Autowired private org.springframework.core.env.Environment ambiente;
     @Autowired @Qualifier("requestMappingHandlerMapping") private RequestMappingHandlerMapping rotas;
 
     private ApiDeTeste api;
@@ -138,6 +139,13 @@ class BloqueioDoAndroidIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void semConfiguracaoNasceDesligado() {
+        for (String chave : new String[] {"bloqueio", "versao-minima", "bloqueio-para", "apk-url", "aviso-push"}) {
+            org.assertj.core.api.Assertions.assertThat(ambiente.getProperty("treinos.android." + chave)).as(chave).isEmpty();
+        }
+    }
+
+    @Test
     void desligadoEAvisoNaoMudamNada() throws Exception {
         for (String n : new String[] {"", "AVISO"}) {
             nivel(n, "todos");
@@ -216,7 +224,8 @@ class BloqueioDoAndroidIntegrationTest extends AbstractIntegrationTest {
                 {"PUT", "/aluno/placas/" + id}, {"GET", "/aluno/atualizacao"}, {"GET", "/aluno/atualizacoes/" + id},
                 {"POST", "/aluno/atualizacao/enviar"}, {"GET", "/aluno/fotos/configuracao"}, {"POST", "/aluno/fotos"},
                 {"DELETE", "/aluno/fotos/" + id}, {"GET", "/aluno/anamnese"}, {"POST", "/aluno/anamnese/" + id + "/enviar"},
-                {"GET", "/aluno/questionarios/imagens/" + id}, {"PUT", "/aluno/push-token"}, {"DELETE", "/aluno/push-token"}};
+                {"GET", "/aluno/questionarios/imagens/" + id}, {"GET", "/aluno/coleta-de-avaliacao"}, {"POST", "/aluno/coleta-de-avaliacao/" + id + "/fotos"},
+                {"DELETE", "/aluno/coleta-de-avaliacao/" + id + "/fotos/" + id}, {"POST", "/aluno/coleta-de-avaliacao/" + id + "/enviar"}, {"PUT", "/aluno/push-token"}, {"DELETE", "/aluno/push-token"}};
         assertThat(envio.length).as("rota nova na lista entra aqui").isEqualTo(VersaoDoAppInterceptor.PARA_ENVIAR.size());
         var padroes = rotas.getHandlerMethods().keySet().stream()
                 .flatMap(m -> m.getPathPatternsCondition().getPatterns().stream().flatMap(p -> m.getMethodsCondition().getMethods().stream()
@@ -224,7 +233,7 @@ class BloqueioDoAndroidIntegrationTest extends AbstractIntegrationTest {
         for (String[] rota : envio) {
             assertThat(padroes).as("%s %s existe", rota[0], rota[1]).anyMatch(e -> e.getKey().equals(rota[0])
                     && e.getValue().matches(org.springframework.http.server.PathContainer.parsePath(rota[1])));
-            boolean arquivo = rota[1].equals("/aluno/fotos") || rota[1].endsWith("/midias/" + id);
+            boolean arquivo = rota[0].equals("POST") && rota[1].endsWith("/fotos") || rota[1].endsWith("/midias/" + id);
             var r = arquivo ? enviarArquivo(rota[0], rota[1])
                     : chamar(ANTIGO, HttpMethod.valueOf(rota[0]), rota[1], aluno, "GET".equals(rota[0]) ? null : Map.of());
             assertThat(corpo(r).path("codigo").asString("")).as("%s %s", rota[0], rota[1]).isNotEqualTo("APP_DESATUALIZADO");
