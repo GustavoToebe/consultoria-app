@@ -17,12 +17,15 @@ import java.io.InputStream;
 
 /**
  * Rotas públicas que a Meta chama (webhook). A autoridade não é um login: o {@code GET} confere o verify token e o {@code POST}
- * a assinatura do corpo cru, ambos no serviço. O corpo é lido à mão, cru e com teto de 64 KiB ({@code @RequestBody} o
- * reinterpretaria antes da assinatura e leria até 1 MiB). É a exceção ao {@link ExigeWhatsApp}: o webhook também serve as
- * conversas, então responde 503 só com as duas chaves desligadas ({@link WhatsAppWebhookService#exigirLigado}).
+ * a assinatura do corpo cru, ambos no serviço. O corpo é lido à mão, cru e com teto próprio de 3 MiB ({@code @RequestBody} o
+ * reinterpretaria antes da assinatura), no lugar do teto geral de 1 MiB ({@link WhatsAppConfiguracao}). É a exceção ao
+ * {@link ExigeWhatsApp}: o webhook também serve as conversas, então responde 503 só com as duas chaves
+ * desligadas ({@link WhatsAppWebhookService#exigirLigado}).
  */
 @RestController
 public class WhatsAppWebhookController {
+
+    static final String ROTA = "/publico/whatsapp/meta";
 
     private final WhatsAppWebhookService webhook;
 
@@ -31,7 +34,7 @@ public class WhatsAppWebhookController {
     }
 
     @PreAuthorize("permitAll()")
-    @GetMapping("/publico/whatsapp/meta")
+    @GetMapping(ROTA)
     public ResponseEntity<String> verificar(@RequestParam(name = "hub.mode", required = false) String modo,
                                             @RequestParam(name = "hub.verify_token", required = false) String verifyToken,
                                             @RequestParam(name = "hub.challenge", required = false) String desafio) {
@@ -41,7 +44,7 @@ public class WhatsAppWebhookController {
     }
 
     @PreAuthorize("permitAll()")
-    @PostMapping("/publico/whatsapp/meta")
+    @PostMapping(ROTA)
     public ResponseEntity<Void> receber(@RequestHeader(name = "X-Hub-Signature-256", required = false) String assinatura,
                                         HttpServletRequest http) throws IOException {
         webhook.exigirLigado();

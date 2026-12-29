@@ -32,8 +32,8 @@ import java.util.regex.Pattern;
 @Service
 public class WhatsAppWebhookService {
 
-    /** Teto do corpo (a Meta manda poucos KiB; mais que isso não é dela). */
-    public static final int MAXIMO_DO_CORPO = 64 * 1024;
+    /** Teto do corpo: a Meta agrupa avisos num só envio, de até 3 MB. */
+    public static final int MAXIMO_DO_CORPO = 3 * 1024 * 1024;
 
     private static final String PREFIXO_DA_ASSINATURA = "sha256=";
     private static final Pattern DESAFIO = Pattern.compile("^[A-Za-z0-9_-]{1,200}$");

@@ -217,6 +217,21 @@ class WhatsAppEnvioIntegrationTest extends WhatsAppIntegrationTestBase {
     }
 
     @Test
+    void contaRestritaNaMetaNaoTentaDeNovo() throws Exception {
+        META.modo(MetaFalsa.Modo.CONTA_RESTRITA);
+        AlunoDeTeste aluno = alunoPronto("Ivo");
+        marcar(admin, aluno.id());
+
+        fila.rodar();
+
+        Map<String, Object> linha = envioDe(aluno.id());
+        assertThat(linha.get("situacao")).isEqualTo("FALHOU");
+        assertThat(linha.get("codigo_erro")).isEqualTo("META_368");
+        assertThat(linha.get("tentativas")).isEqualTo(1);
+        assertThat(META.enviosDe(token)).hasSize(1);
+    }
+
+    @Test
     void modeloInexistenteNaMetaViraFalhouNaHora() throws Exception {
         META.modo(MetaFalsa.Modo.MODELO_INEXISTENTE);
         AlunoDeTeste aluno = alunoPronto("Igor");
@@ -463,10 +478,25 @@ class WhatsAppEnvioIntegrationTest extends WhatsAppIntegrationTestBase {
 
     @Test
     void corpoGrandeDemaisDa413ELixoAssinadoDa400() throws Exception {
-        String grande = "{\"x\":\"" + "a".repeat(70 * 1024) + "\"}";
+        String grande = "{\"x\":\"" + "a".repeat(3 * 1024 * 1024) + "\"}";
         assertThat(webhookAssinado(grande)).isEqualTo(413);
         assertThat(webhookAssinado("isto não é json")).isEqualTo(400);
         assertThat(webhookAssinado("{\"entry\":\"nada\"}")).as("JSON sem status é só ignorado").isEqualTo(200);
+    }
+
+    @Test
+    void avisoAcimaDoTetoGeralDe1MiBValeComAAssinaturaConferida() throws Exception {
+        AlunoDeTeste aluno = alunoPronto("Ulisses");
+        marcar(admin, aluno.id());
+        fila.rodar();
+        String grande = "{\"enchimento\":\"" + "a".repeat(2 * 1024 * 1024) + "\","
+                + status(idExterno(aluno), "read", null).substring(1);
+
+        assertThat(webhook(grande, "sha256=" + "0".repeat(64))).isEqualTo(401);
+        assertThat(envioDe(aluno.id()).get("situacao")).isEqualTo("ENVIADO");
+
+        assertThat(webhookAssinado(grande)).isEqualTo(200);
+        assertThat(envioDe(aluno.id()).get("situacao")).isEqualTo("LIDO");
     }
 
     @Test

@@ -38,10 +38,11 @@ public class MetaCliente {
 
     /**
      * Códigos de erro da Meta que passam sozinhos (limite de taxa, instabilidade): tentam de novo. Qualquer outro erro 4xx da
-     * Meta (token inválido, modelo inexistente ou não aprovado, parâmetros, número que não tem WhatsApp...) é definitivo.
+     * Meta (token inválido, modelo inexistente ou não aprovado, parâmetros, número que não tem WhatsApp...) é definitivo,
+     * inclusive o 368 (bloqueio da conta, que repetir o envio não desfaz).
      * Lista escrita de memória da documentação da Cloud API, sem consulta ao Context7 (indisponível na sessão).
      */
-    private static final Set<Integer> CODIGOS_PASSAGEIROS = Set.of(1, 2, 4, 17, 32, 341, 368, 613, 80007, 130429, 131000, 131016,
+    private static final Set<Integer> CODIGOS_PASSAGEIROS = Set.of(1, 2, 4, 17, 32, 341, 613, 80007, 130429, 131000, 131016,
             131048, 131056);
 
     /** Falha da chamada. {@code codigo} é curto e sem dado; {@code definitiva}: não adianta tentar de novo. */

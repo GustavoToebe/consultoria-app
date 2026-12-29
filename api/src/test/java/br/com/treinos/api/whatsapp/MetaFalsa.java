@@ -33,7 +33,7 @@ final class MetaFalsa {
         }
     }
 
-    enum Modo { OK, TOKEN_INVALIDO, MODELO_INEXISTENTE, LIMITE_DE_TAXA, ERRO_500, SEM_ID, LENTO }
+    enum Modo { OK, TOKEN_INVALIDO, MODELO_INEXISTENTE, LIMITE_DE_TAXA, CONTA_RESTRITA, ERRO_500, SEM_ID, LENTO }
 
     private final HttpServer servidor;
     private final List<Chamada> chamadas = new CopyOnWriteArrayList<>();
@@ -85,6 +85,10 @@ final class MetaFalsa {
                 case MODELO_INEXISTENTE -> {
                     status = 400;
                     resposta = "{\"error\":{\"message\":\"Template name does not exist\",\"code\":132001}}";
+                }
+                case CONTA_RESTRITA -> {
+                    status = 403;
+                    resposta = "{\"error\":{\"message\":\"Blocked\",\"code\":368}}";
                 }
                 case LIMITE_DE_TAXA -> {
                     status = 429;
