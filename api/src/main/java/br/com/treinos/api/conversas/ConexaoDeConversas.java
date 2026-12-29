@@ -90,6 +90,9 @@ public class ConexaoDeConversas {
     }
 
     boolean temToken() { return tokenCifrado != null; }
+    UUID getUsuarioId() { return usuarioId; }
+    String getPhoneNumberId() { return phoneNumberId; }
+    String getTokenCifrado() { return tokenCifrado; }
 
     public UUID getId() { return id; }
     public Situacao getSituacao() { return situacao; }

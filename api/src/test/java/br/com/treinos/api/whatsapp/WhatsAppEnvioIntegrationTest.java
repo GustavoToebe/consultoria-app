@@ -463,7 +463,8 @@ class WhatsAppEnvioIntegrationTest extends WhatsAppIntegrationTestBase {
 
     @Test
     void corpoGrandeDemaisDa413ELixoAssinadoDa400() throws Exception {
-        String grande = "{\"x\":\"" + "a".repeat(70 * 1024) + "\"}";
+        // Com as conversas ligadas na suíte o teto é o delas (3 MiB); o dos avisos sozinhos está no ConversasDesligadas.
+        String grande = "{\"x\":\"" + "a".repeat(3 * 1024 * 1024) + "\"}";
         assertThat(webhookAssinado(grande)).isEqualTo(413);
         assertThat(webhookAssinado("isto não é json")).isEqualTo(400);
         assertThat(webhookAssinado("{\"entry\":\"nada\"}")).as("JSON sem status é só ignorado").isEqualTo(200);

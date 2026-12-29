@@ -17,8 +17,9 @@ import java.io.InputStream;
 
 /**
  * Rotas públicas que a Meta chama (webhook). A autoridade não é um login: o {@code GET} confere o verify token e o {@code POST}
- * a assinatura do corpo cru, ambos no serviço. O corpo é lido à mão, cru e com teto de 64 KiB ({@code @RequestBody} o
- * reinterpretaria antes da assinatura e leria até 1 MiB). É a exceção ao {@link ExigeWhatsApp}: o webhook também serve as
+ * a assinatura do corpo cru, ambos no serviço. O corpo é lido à mão, cru e com teto ({@code @RequestBody} o
+ * reinterpretaria antes da assinatura): 64 KiB só com os avisos e 3 MiB com as conversas, fora do limite geral de 1 MiB
+ * ({@code LimiteDoWebhookDaMeta}). É a exceção ao {@link ExigeWhatsApp}: o webhook também serve as
  * conversas, então responde 503 só com as duas chaves desligadas ({@link WhatsAppWebhookService#exigirLigado}).
  */
 @RestController
@@ -45,7 +46,8 @@ public class WhatsAppWebhookController {
     public ResponseEntity<Void> receber(@RequestHeader(name = "X-Hub-Signature-256", required = false) String assinatura,
                                         HttpServletRequest http) throws IOException {
         webhook.exigirLigado();
-        int maximo = WhatsAppWebhookService.MAXIMO_DO_CORPO;
+        webhook.exigirCaraDeAssinatura(assinatura);
+        int maximo = webhook.maximoDoCorpo();
         if (http.getContentLengthLong() > maximo) {
             throw new CorpoExcedidoException();
         }

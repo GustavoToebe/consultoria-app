@@ -33,5 +33,7 @@ class ConversasDesligadasIntegrationTest extends WhatsAppIntegrationTestBase {
         Map<String, Object> antes = conversasDe(admin);
         assertThat(avisar(contaAtualizada(conta, Instant.now().getEpochSecond(), "ACCOUNT_DELETED", ""))).isEqualTo(200);
         assertThat(conversasDe(admin)).isEqualTo(antes);
+        // Sem as conversas, o webhook fica no teto dos avisos (64 KiB).
+        assertThat(avisar("x".repeat(70 * 1024))).isEqualTo(413);
     }
 }

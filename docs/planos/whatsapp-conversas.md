@@ -1,6 +1,6 @@
 # Mensagens: o WhatsApp do treinador dentro do app
 
-Situação: Em andamento · Onde: worktree `consultoria-app-mensagens`, ramo `mensagens-servidor` · Atualizado: 29/12/2026 (base `357474ad4`, sem commit)
+Situação: Em andamento · Onde: worktree `consultoria-app-mensagens-2`, ramo `mensagens-conversas` (sai de `mensagens-servidor`, PR 1) · Atualizado: 29/12/2026 (base `35816b8fb`; PR 2 sem commit)
 
 ## Objetivo
 - O treinador conecta o próprio WhatsApp Business (coexistência oficial: o celular segue com o mesmo número) e conversa com o aluno e o
@@ -31,6 +31,22 @@ Situação: Em andamento · Onde: worktree `consultoria-app-mensagens`, ramo `me
 - **D10 (suporte):** escrita barrada em `/whatsapp/conversas/**`. As leituras de conversa do PR 2 precisam de checagem própria, porque a
   lista `SessaoDeSuporte.SENSIVEIS` só barra escrita.
 
+- **D11 (interessado, PR 2):** conversa ligada a interessado exige também `INSCRICAO_LER`; com "só os próprios alunos", aparece a de
+  interessado ainda sem aluno. *A confirmar.*
+- **D12 (suporte, PR 2):** sessão de suporte não lê nem escreve em `/whatsapp/conversas/**` (só o `GET` da conexão) e a exportação feita
+  por ela omite as conversas.
+- **D13 (dono desativado):** desativar o usuário dono apaga o token (motivo `DONO_DESATIVADO`); as conversas ficam. Trocar o perfil dele
+  não desconecta. As sem cadastro continuam só dele: outro Administrador não as vê, nem depois de reconectar o mesmo número (mensagem
+  nova desse contato cai na conversa antiga, que **nenhum usuário ativo vê**, sem push). **Resolver antes de ligar a chave** (contraria a
+  D7 ou mexe no índice único da V442).
+- **D14 (webhook):** assinatura com formato válido antes de ler o corpo; teto de 64 KiB sem as conversas e 3 MiB com elas. O evento entra
+  cifrado numa caixa (`whatsapp_conversas_evento`), a Meta recebe 200 na hora e o job apaga o evento depois de aplicar.
+- **D15 (envio):** resultado incerto (sem resposta, 5xx, processo caído) vira `CONFERIR` e só sai de novo por "Tentar de novo". Limite de
+  taxa é tentado por até 5 minutos.
+- **D16 (push):** só quando a conversa passa de zero para não lida; ao responsável do aluno, se ele vê as conversas, senão ao dono.
+- **D17 (tela):** `lida`/`nao-lida` pedem só VER; `arquivada`, RESPONDER. Mensagem nova desarquiva. Ler não manda confirmação à Meta.
+  Reação abre a janela de 24 horas, como qualquer mensagem recebida. *A confirmar.*
+
 ## O que a documentação da Meta diz (conferido em 29/12/2026)
 - Coexistência exige ser **Provedor de Tecnologia** ou **Parceiro de Soluções**, com acesso avançado a `whatsapp_business_messaging` e
   `whatsapp_business_management` pela Análise do App. App WhatsApp Business 2.24.17 ou mais novo. Taxa fixa de 20 mensagens por segundo.
@@ -52,10 +68,11 @@ Situação: Em andamento · Onde: worktree `consultoria-app-mensagens`, ramo `me
   (`MetaCliente.VERSAO_DA_API`); os exemplos novos usam `v27.0`. Conferir o prazo da `v23.0` antes de ligar.
 
 ## Banco
+- V451 (PR 2, provisória): `whatsapp_conversas_evento` (caixa do webhook) e `whatsapp_conversas_envio` (fila de envio); só tabelas novas.
 - V441 `whatsapp_conversas_conexao`, V442 `whatsapp_conversa`, V443 `whatsapp_mensagem`: números **provisórios**, só tabelas novas
   (classificador: `compativel`). Texto só em `texto_cifrado`; telefone e nome do contato em claro, como no cadastro do aluno (a busca e o
   casamento precisam deles).
-- Caixa de eventos, fila de envio, mídia, histórico e contatos escondidos entram nos PRs que os usam. Índice novo nestas três tabelas,
+- Mídia, histórico e contatos escondidos entram nos PRs que os usam. Índice novo nestas três tabelas,
   depois do merge, sai `quebra`.
 
 ## Contrato
@@ -72,26 +89,33 @@ nome nunca no endereço.
 - PR 7: `POST /whatsapp/conversas/conexao/inicio` (`state` de uso único, do mesmo usuário e consultoria, hash no banco) e
   `POST /whatsapp/conversas/conexao/cadastro` `{codigo, state, wabaId}`.
 
-### Conversas (PR 2 em diante; o formato fino fecha no PR 2)
-- `GET /whatsapp/conversas?filtro=TODAS|NAO_LIDAS|ALUNOS|INTERESSADOS|SEM_CADASTRO&cursor=` e `POST /whatsapp/conversas/buscar` (nome ou
-  telefone no corpo).
-- `GET /whatsapp/conversas/contadores` → `{naoLidas}`; `GET /whatsapp/conversas/situacao` (quem só vê: conectado e uso do mês).
-- `GET /whatsapp/conversas/{id}`; `GET /whatsapp/conversas/{id}/mensagens?antes=&depois=` (cursor).
-- `POST /whatsapp/conversas/{id}/mensagens` `{idDoAparelho, texto, respondeA}` (idempotente por `idDoAparelho`);
-  `POST /whatsapp/conversas/{id}/mensagens/{mensagemId}/reenviar`.
-- `PUT /whatsapp/conversas/{id}/lida`, `/nao-lida`, `/arquivada`.
+### Conversas (✓ PR 2; VER, salvo indicação)
+- ✓ `GET /whatsapp/conversas?filtro=TODAS|NAO_LIDAS|ALUNOS|INTERESSADOS|SEM_CADASTRO&cursor=` → `{conversas, proximoCursor}` (30, sem as
+  arquivadas) e `POST /whatsapp/conversas/buscar` `{termo}` (nome ou telefone; até 30, com as arquivadas). Item: `{id, nome, telefone,
+  vinculo: ALUNO|INTERESSADO|SEM_CADASTRO, alunoId, inscricaoId, previa{tipo, texto, daConsultoria, apagada}, ultimaMensagemEm, naoLidas,
+  arquivada, respostaLivreAte}`.
+- ✓ `GET /whatsapp/conversas/contadores` → `{naoLidas}` (conversas); `GET /whatsapp/conversas/situacao` → `{situacao, usoDoMes{enviadas,
+  gratis: 1000, estimativa: true}}`.
+- ✓ `GET /whatsapp/conversas/{id}`; `GET /whatsapp/conversas/{id}/mensagens?antes=` (50, `antes` = cursor da resposta) ou `?depois=`
+  (instante `sincronizadoAte`; até 200 mudadas, o app junta pelo `id`) → `{mensagens, antes, sincronizadoAte}`. Mensagem: `{id,
+  idDoAparelho, origem: CONTATO|APP|CELULAR|AVISO, tipo, situacao: RECEBIDA|ENVIANDO|ENVIADA|ENTREGUE|LIDA|NAO_ENVIADA|CONFERIR, motivo,
+  texto, autorId, autorNome, respondeA, importada, enviadaEm, editadaEm, apagadaEm}`.
+- ✓ RESPONDER: `POST /whatsapp/conversas/{id}/mensagens` `{idDoAparelho, texto (até 4096), respondeA}` → a mensagem `ENVIANDO`
+  (idempotente por `idDoAparelho`; 409 `WHATSAPP_ENVIO_REPETIDO` se o id é de outra conversa, `WHATSAPP_DESCONECTADO`,
+  `WHATSAPP_FORA_DA_JANELA`; 422 `WHATSAPP_SEM_TELEFONE`, `WHATSAPP_INVALIDO`) e `POST .../mensagens/{mensagemId}/reenviar`.
+- ✓ `PUT /whatsapp/conversas/{id}/lida` e `/nao-lida` (204); RESPONDER: `/arquivada` `{arquivada}` (204).
 - PR 3: `GET /whatsapp/conversas/{id}/mensagens/{mensagemId}/midia` → endereço curto do bucket, pedido no toque.
 - PR 5: `PUT /whatsapp/conversas/{id}/vinculo` `{alunoId | inscricaoId}`, `POST /whatsapp/conversas/{id}/esconder`, apagar tudo.
 - PR 6: `GET /whatsapp/conversas/modelos`, `POST /whatsapp/conversas/{id}/modelos`; o prazo da janela vem em `respostaLivreAte`.
-- Como a tela se atualiza: consulta periódica pelo cursor `depois`, só com a tela visível (sem biblioteca nova); conferir no PR 2 o
+- Como a tela se atualiza: consulta periódica pelo cursor `depois`, só com a tela visível (sem biblioteca nova); a tela escolhe o
   mecanismo que o app já usa.
-- Push (PR 2): texto fixo "Nova mensagem", sem nome nem conteúdo.
+- ✓ Push: texto fixo "Nova mensagem", sem nome nem conteúdo.
 
 ## Passos
 | ID | Passo | Depende | Situação | Aceitação | Evidência |
 |---|---|---|---|---|---|
 | T-001 | Plano, chave, banco e conexão (token manual, `account_update`) | — | Feito, falta revisão separada | Testes de isolamento e permissão verdes | 29/12, sem commit: 127 testes das classes da área verdes (`mvn test` filtrado; a lista de descrições do Flyway foi corrigida e a classe rodou de novo) |
-| T-002 | Receber e enviar texto, lista e conversa | T-001 | A fazer | Webhook repetido, fora de ordem e de número desconhecido não duplica nem derruba; anonimizar, excluir conta e exportar cobrem as conversas | — |
+| T-002 | Receber e enviar texto, lista e conversa | T-001 | Feito, falta revisão separada | Webhook repetido, fora de ordem e de número desconhecido não duplica nem derruba; anonimizar, excluir conta e exportar cobrem as conversas | 29/12, sem commit: `mvn test` filtrado, 244 testes das classes da área; 4 falharam (texto cifrado sem a consultoria na conversa nova, 3; lista de seções omitidas na exportação, 1), corrigidos e as 2 classes rodaram verdes |
 | T-003 | Mídia | T-002 | A fazer | Bucket privado, sem metadados, tipos e tamanho limitados | — |
 | T-004 | Conversas antigas | T-002 | A fazer | Três fases fora de ordem, recusa, reinício no meio | — |
 | T-005 | Sobre o aluno, sem cadastro, ficha e Interessados | T-002 | A fazer | Sem cadastro só o dono vê; dois com o mesmo número, pergunta | — |
@@ -100,11 +124,12 @@ nome nunca no endereço.
 
 ## Cuidados
 - Texto, telefone, nome e mídia nunca em log, auditoria, endereço, push ou erro; texto cifrado no banco.
-- **PR 2 não entra sem** anonimização, "Excluir minha conta" e exportação cobrindo `whatsapp_conversa` e `whatsapp_mensagem`.
-- `whatsapp_conversas_conexao` (token e número) é do Administrador: hoje nada apaga usuário de equipe nem consultoria, e a conexão dos avisos
-  também fica. No PR 2, decidir o que acontece quando o dono é desativado.
-- PR 2: levar `whatsappConversasHabilitado` a `app/src/dominio/perfilDaSessao.ts` e `sessao/SessaoProvider.tsx` (hoje só o tipo).
-- PR 2: subir o teto do webhook (64 KiB hoje; a Meta manda até 3 MB), sempre com a assinatura conferida antes de ler.
+- Antes de ligar: o proxy de produção (Caddy, no repositório da Central) precisa aceitar 3 MB em `/publico/whatsapp/meta`.
+- Antes de ligar: conferir com o número de teste os formatos de edição, apagada e eco do celular (`AplicadorDeEventos`), escritos sem
+  exemplo conferido.
+- Um evento ainda na caixa no momento da anonimização, ou reentregue pela Meta depois dela, recria uma conversa sem cadastro com o
+  telefone e o texto da pessoa. Resolver antes de ligar a chave.
+- Contato que a Meta só identifica por `user_id` (sem telefone) não recebe resposta nem é achado pela anonimização (vínculo à mão no PR 5).
 - Não assinar `history`, `smb_app_state_sync` nem `smb_message_echoes` na Meta antes do PR que os processa.
 - Proposta de retenção (a confirmar): guardar até a pessoa apagar, a consultoria sair ou o aluno ser anonimizado.
 - Proposta para o aviso de privacidade (mostrar ao Gustavo; `Termos.VERSAO` não muda): "Se o seu profissional ligar o WhatsApp dele ao
@@ -115,7 +140,7 @@ nome nunca no endereço.
 **Da revisão do PR 1, antes de ligar a chave:**
 - `PARTNER_REMOVED` apaga o token de todas as conexões da conta (WABA). Com `phone_number` no evento, comparar com o número gravado.
 - Conferir na Meta que o token é do nosso aplicativo: token de outro app conecta, mas os eventos vão para lá.
-- PR 2: conferir na subida se as chaves cobrem os tokens gravados, como `VerificacaoDasConexoes`.
+- ✓ PR 2: a subida confere se as chaves cobrem os tokens, textos e eventos gravados (`VerificacaoDasConversas`).
 
 ## Meta, variáveis e teste com o número de teste
 - App da Meta (o mesmo dos avisos): produto WhatsApp; URL de retorno `https://<domínio da API>/publico/whatsapp/meta` com o verify token;
@@ -123,12 +148,14 @@ nome nunca no endereço.
 - Variáveis: `TREINOS_WHATSAPP_CONVERSAS_HABILITADO`, `_CHAVES` (`id:base64` de 32 bytes), `_CHAVE_ATIVA`, `_TOKEN_MANUAL`,
   `TREINOS_WHATSAPP_META_APP_SECRET`, `TREINOS_WHATSAPP_META_VERIFY_TOKEN`. Nenhuma tem valor no git.
 - Teste: no painel do app, WhatsApp › Configuração da API, pegue o número de teste, o Phone Number ID, o ID da conta e um token; com a
-  chave e o token manual ligados, `PUT /whatsapp/conversas/conexao` como Administrador. Neste PR não há tela nem mensagem: o que se vê é
-  a situação da conexão. Desligue o token manual depois do teste.
+  chave e o token manual ligados, `PUT /whatsapp/conversas/conexao` como Administrador. Ainda não há tela: mande mensagem ao número de
+  teste, confira `GET /whatsapp/conversas` e responda por `POST .../mensagens`. Desligue o token manual depois do teste.
 - Produção (antes do PR 7): verificação da empresa, Provedor de Tecnologia, Análise do App e a configuração do Cadastro Incorporado
   (`config_id`).
 
 ## Retomada
-- Feito: PR 1 escrito no ramo, sem commit; testes da área verdes. `typecheck`, `lint`, `jest` e `mvn verify` inteiro ficam para o lote.
-- Próximo passo: revisão independente (migration, tenant e webhook) e fila de lotes; depois T-002.
-- Vale enquanto: a documentação da Meta acima (29/12/2026) e a base `357474ad4`. Renumerar V441 a V443 no merge.
+- Feito: PR 1 (commit no ramo `mensagens-servidor`) e PR 2 (ramo `mensagens-conversas`, sem commit); testes das classes da área verdes.
+  `typecheck`, `lint`, `jest` (inclusive a paridade do catálogo de permissões) e `mvn verify` inteiro ficam para o lote.
+- Próximo passo: revisão independente (migrations, tenant, permissão, webhook e LGPD) e fila de lotes; depois T-003 e a tela (T-005/T-006).
+- Vale enquanto: a documentação da Meta acima (29/12/2026) e a base `35816b8fb`. Renumerar V441 a V443 e V451 no merge e ajustar o total
+  nos testes e em `docs/regras/api-migrations.md`.

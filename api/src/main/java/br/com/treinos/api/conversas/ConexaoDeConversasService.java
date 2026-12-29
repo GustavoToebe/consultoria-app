@@ -6,7 +6,6 @@ import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.conversas.ConversasDtos.ConexaoRequest;
 import br.com.treinos.api.conversas.ConversasDtos.ConexaoResponse;
 import br.com.treinos.api.conversas.ConversasDtos.Situacao;
-import br.com.treinos.api.security.CifraAesGcm;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.ValidacaoException;
 import br.com.treinos.api.whatsapp.MetaCliente;
@@ -38,17 +37,16 @@ public class ConexaoDeConversasService {
     private final MetaCliente meta;
     private final Auditoria auditoria;
     private final TransactionTemplate transacao;
-    private final CifraAesGcm cifra;
+    private final CifraDasConversas cifra;
 
     ConexaoDeConversasService(ConexaoDeConversasRepository conexoes, ConversasProperties propriedades, MetaCliente meta,
-                              Auditoria auditoria, PlatformTransactionManager transacoes) {
+                              Auditoria auditoria, PlatformTransactionManager transacoes, CifraDasConversas cifra) {
         this.conexoes = conexoes;
         this.propriedades = propriedades;
         this.meta = meta;
         this.auditoria = auditoria;
         this.transacao = new TransactionTemplate(transacoes);
-        this.cifra = new CifraAesGcm("consultoria:whatsapp-conversas:", propriedades.chaves(), propriedades.chaveAtiva(),
-                "TREINOS_WHATSAPP_CONVERSAS_CHAVES", "TREINOS_WHATSAPP_CONVERSAS_CHAVE_ATIVA");
+        this.cifra = cifra;
     }
 
     @Transactional(readOnly = true)
@@ -102,6 +100,20 @@ public class ConexaoDeConversasService {
                 throw conflito();
             }
             c.desconectar("PELO_APP", Instant.now());
+            conexoes.flush();
+            auditoria.registrarEvento("WHATSAPP_CONVERSAS_REMOVIDO", "WHATSAPP_CONVERSAS", c.getId(),
+                    "Desconectou o WhatsApp das conversas.");
+        });
+    }
+
+    /**
+     * Membro desativado: se era o dono do número (é o WhatsApp pessoal dele), o token é apagado na mesma transação. As conversas
+     * ficam; as sem cadastro não passam a outra pessoa. Vale com a chave desligada.
+     */
+    @Transactional
+    public void desconectarDoDono(UUID usuarioId) {
+        conexoes.findFirstBy().filter(ConexaoDeConversas::temToken).filter(c -> c.getUsuarioId().equals(usuarioId)).ifPresent(c -> {
+            c.desconectar("DONO_DESATIVADO", Instant.now());
             conexoes.flush();
             auditoria.registrarEvento("WHATSAPP_CONVERSAS_REMOVIDO", "WHATSAPP_CONVERSAS", c.getId(),
                     "Desconectou o WhatsApp das conversas.");

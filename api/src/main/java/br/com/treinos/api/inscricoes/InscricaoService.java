@@ -98,6 +98,7 @@ public class InscricaoService {
     private final JsonMapper json;
     private final OfertaDeInscricaoService ofertas;
     private final int limiteDiario;
+    private final br.com.treinos.api.conversas.VinculoDasConversas conversasDoWhatsApp;
 
     public InscricaoService(InscricaoRepository inscricoes, InscricaoNotaRepository notas,
                             ResponsaveisDaInscricao responsaveis, HistoricoDaInscricao historico,
@@ -107,11 +108,13 @@ public class InscricaoService {
                             ValidadorAtualizacao validadorDeRespostas, PlanosDaInscricao planosComerciais,
                             PerguntarPlanoDoLinkRepository perguntarPlano, CobrancaOnlineDaInscricao cobrancaOnline,
                             JsonMapper json, OfertaDeInscricaoService ofertas,
+                            br.com.treinos.api.conversas.VinculoDasConversas conversasDoWhatsApp,
                             @Value("${treinos.limites.inscricao-consultoria-dia:200}") int limiteDiario) {
         if (limiteDiario < 1) {
             throw new IllegalArgumentException("Limite diário de inscrições inválido.");
         }
         this.limiteDiario = limiteDiario;
+        this.conversasDoWhatsApp = conversasDoWhatsApp;
         this.inscricoes = inscricoes;
         this.notas = notas;
         this.responsaveis = responsaveis;
@@ -679,6 +682,7 @@ public class InscricaoService {
         AlunoDetalhe aluno = cadastrarAluno(i, i.getEmail());
         String de = i.getSituacao().name();
         i.aceitar(aluno.id());
+        conversasDoWhatsApp.interessadoVirouAluno(i.getId(), aluno.id());
         if (semCobranca) {
             i.marcarAceitaSemCobranca();
         }

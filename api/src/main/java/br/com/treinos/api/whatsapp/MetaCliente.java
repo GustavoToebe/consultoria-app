@@ -49,10 +49,17 @@ public class MetaCliente {
         private static final long serialVersionUID = 1L;
 
         private final boolean definitiva;
+        /** Status HTTP da resposta; 0 = não houve resposta. */
+        private int status;
 
         FalhaNaMeta(String codigo, boolean definitiva) {
             super(codigo, null, false, false);
             this.definitiva = definitiva;
+        }
+
+        FalhaNaMeta(String codigo, boolean definitiva, int status) {
+            this(codigo, definitiva);
+            this.status = status;
         }
 
         String codigo() {
@@ -124,6 +131,46 @@ public class MetaCliente {
             throw new FalhaNaMeta("RESPOSTA_INVALIDA", false);
         }
         return id;
+    }
+
+    /** O que se sabe de um envio de texto: {@code INCERTA} pode ter saído e nunca se repete sozinho. */
+    public enum Desfecho { ENVIADA, RECUSADA, ESPERAR, INCERTA }
+
+    /** {@code motivo}: código curto, nunca texto da Meta. */
+    public record EnvioDeTexto(Desfecho desfecho, String idMeta, String motivo) {
+    }
+
+    private static final Set<String> CODIGOS_DE_TAXA = Set.of("META_4", "META_80007", "META_130429", "META_131056", "HTTP_429");
+
+    /**
+     * Texto livre das conversas (dentro da janela de 24 h). Só há certeza de que não saiu quando a Meta responde 4xx; tempo
+     * esgotado, rede, 5xx e resposta sem id são {@code INCERTA}. {@code respondeA}: id da mensagem citada, ou nulo.
+     */
+    public EnvioDeTexto enviarTexto(String token, String phoneNumberId, String para, String texto, String respondeA) {
+        ObjectNode corpo = json.createObjectNode();
+        corpo.put("messaging_product", "whatsapp");
+        corpo.put("recipient_type", "individual");
+        corpo.put("to", para);
+        corpo.put("type", "text");
+        corpo.putObject("text").put("body", texto);
+        if (respondeA != null) {
+            corpo.putObject("context").put("message_id", respondeA);
+        }
+        try {
+            JsonNode resposta = chamar(base(token, "/" + VERSAO_DA_API + "/" + phoneNumberId + "/messages")
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(corpo))).build());
+            String id = resposta.path("messages").path(0).path("id").asString("");
+            return id.isBlank() || id.length() > 255 ? new EnvioDeTexto(Desfecho.INCERTA, null, "RESPOSTA_INVALIDA")
+                    : new EnvioDeTexto(Desfecho.ENVIADA, id, null);
+        } catch (FalhaNaMeta e) {
+            boolean recusada = e.status / 100 == 4 && e.status != 408;
+            Desfecho desfecho = !recusada ? Desfecho.INCERTA
+                    : CODIGOS_DE_TAXA.contains(e.codigo()) ? Desfecho.ESPERAR : Desfecho.RECUSADA;
+            return new EnvioDeTexto(desfecho, null, e.codigo());
+        } catch (RuntimeException e) {
+            return new EnvioDeTexto(Desfecho.INCERTA, null, "FALHA");
+        }
     }
 
     /**
@@ -302,6 +349,6 @@ public class MetaCliente {
         }
         String rotulo = codigo > 0 ? "META_" + codigo : "HTTP_" + status;
         boolean cliente = status / 100 == 4 && status != 429 && status != 408;
-        return new FalhaNaMeta(rotulo, cliente && !CODIGOS_PASSAGEIROS.contains(codigo));
+        return new FalhaNaMeta(rotulo, cliente && !CODIGOS_PASSAGEIROS.contains(codigo), status);
     }
 }

@@ -55,6 +55,8 @@ export const CATALOGO_DE_EXEMPLO: PermissaoEquipe[] = [
   p('FINANCEIRO_LER', 'Consultoria', 'Financeiro', 'Consultar: planos comerciais, cobranças dos alunos, painel e lançamentos.', true),
   p('FINANCEIRO_ALTERAR', 'Consultoria', 'Financeiro', 'Criar, editar e registrar pagamento: planos comerciais, contratações, cobranças e lançamentos.', true),
   p('WHATSAPP_ALTERAR', 'Consultoria', 'WhatsApp', 'Configurar: conexão e modelos de mensagem do WhatsApp da consultoria.', true),
+  p('WHATSAPP_CONVERSAS_VER', 'Consultoria', 'WhatsApp', 'Consultar: conversas do WhatsApp com alunos e interessados.', true),
+  p('WHATSAPP_CONVERSAS_RESPONDER', 'Consultoria', 'WhatsApp', 'Responder e arquivar: conversas do WhatsApp.', true),
   p('VITRINE_LER', 'Consultoria', 'Vitrine', 'Consultar: itens da vitrine.'),
   p('VITRINE_ALTERAR', 'Consultoria', 'Vitrine', 'Criar, editar, ordenar e apagar: itens da vitrine e fotos. Publicar o próprio perfil profissional.'),
   p('CONTRATO_LER', 'Consultoria', 'Contratos', 'Consultar: modelos de contrato e contratos dos alunos (o texto leva CPF e endereço).', true),

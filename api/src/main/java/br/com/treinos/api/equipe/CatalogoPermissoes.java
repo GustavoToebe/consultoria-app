@@ -59,6 +59,8 @@ public final class CatalogoPermissoes {
         new Permissao("FINANCEIRO_LER","Consultoria","Financeiro","Consultar: planos comerciais, cobranças dos alunos, painel e lançamentos.",true),
         new Permissao("FINANCEIRO_ALTERAR","Consultoria","Financeiro","Criar, editar e registrar pagamento: planos comerciais, contratações, cobranças e lançamentos.",true),
         new Permissao("WHATSAPP_ALTERAR","Consultoria","WhatsApp","Configurar: conexão e modelos de mensagem do WhatsApp da consultoria.",true),
+        new Permissao("WHATSAPP_CONVERSAS_VER","Consultoria","WhatsApp","Consultar: conversas do WhatsApp com alunos e interessados.",true),
+        new Permissao("WHATSAPP_CONVERSAS_RESPONDER","Consultoria","WhatsApp","Responder e arquivar: conversas do WhatsApp.",true),
         new Permissao("VITRINE_LER","Consultoria","Vitrine","Consultar: itens da vitrine.",false),
         new Permissao("VITRINE_ALTERAR","Consultoria","Vitrine","Criar, editar, ordenar e apagar: itens da vitrine e fotos. Publicar o próprio perfil profissional.",false),
         new Permissao("CONTRATO_LER","Consultoria","Contratos","Consultar: modelos de contrato e contratos dos alunos (o texto leva CPF e endereço).",true),
@@ -73,6 +75,8 @@ public final class CatalogoPermissoes {
     public static final Map<String,Set<String>> DEPENDENCIAS=Map.ofEntries(
         Map.entry("ALUNO_ALTERAR",Set.of("ALUNO_LER")),
         Map.entry("ALUNO_CONVITE",Set.of("ALUNO_LER")),
+        Map.entry("WHATSAPP_CONVERSAS_VER",Set.of("ALUNO_LER")),
+        Map.entry("WHATSAPP_CONVERSAS_RESPONDER",Set.of("WHATSAPP_CONVERSAS_VER","ALUNO_LER")),
         Map.entry("ALUNO_SENSIVEL_LER",Set.of("ALUNO_LER")),
         Map.entry("ALUNO_SENSIVEL_ALTERAR",Set.of("ALUNO_SENSIVEL_LER")),
         Map.entry("ALUNO_EXPORTAR",Set.of("ALUNO_LER","ALUNO_SENSIVEL_LER")),

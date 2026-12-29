@@ -117,6 +117,8 @@ interface ValorSessao {
   migracaoAssistidaHabilitada: boolean;
   /** Avisos pelo WhatsApp oficial da Meta ligados? Desligado ou desconhecido, o app esconde a configuração e o opt-in. */
   whatsappHabilitado: boolean;
+  /** Conversas do WhatsApp dentro do app ligadas? Desligado ou desconhecido, nada delas aparece. */
+  whatsappConversasHabilitado: boolean;
   /** Sincronização com o Google Agenda ligada? Desligada ou desconhecida, o cartão e a tela dela não existem. */
   googleAgendaHabilitado: boolean;
   /** Domínio de e-mail próprio ligado? Desligado ou desconhecido, o cartão dele some de Configurações. */
@@ -776,6 +778,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       unidadeDeCargaHabilitada:perfil?.unidadeDeCargaHabilitada===true,
       migracaoAssistidaHabilitada:perfil?.migracaoAssistidaHabilitada===true,
       whatsappHabilitado:perfil?.whatsappHabilitado===true,
+      whatsappConversasHabilitado:perfil?.whatsappConversasHabilitado===true,
       googleAgendaHabilitado:perfil?.googleAgendaHabilitado===true,
       emailDominioProprioHabilitado:perfil?.emailDominioProprioHabilitado===true,
       contratosHabilitados:perfil?.contratosHabilitados===true,

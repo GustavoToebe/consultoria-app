@@ -14,7 +14,7 @@ import java.util.Set;
  * Regras da sessão de suporte da Central (contrato v1, 5.4). O operador entra na consultoria do código, nunca em outra, como o
  * usuário técnico "Suporte da Central" dela (V149): perfil Administrador, as mesmas permissões e funcionalidades do dono, e toda
  * ação vai para a auditoria com o {@code suporte_id} da sessão. Algumas escritas nunca são do suporte ({@link #CONTA_E_EQUIPE}) e
- * outras ficam barradas até decisão ({@link #SENSIVEIS}): 403 na cadeia de segurança, antes da validação do corpo e de qualquer
+ * outras ficam barradas até decisão ({@link #SENSIVEIS}); as conversas do WhatsApp nem se leem ({@link #NEM_LER}): 403 na cadeia de segurança, antes da validação do corpo e de qualquer
  * {@code @PreAuthorize}. O caminho é casado como o Spring MVC o casa ({@link PathPatternRequestMatcher}: decodificado), então
  * {@code /%65u/...} não escapa de {@code /eu/**}.
  */
@@ -62,10 +62,21 @@ public final class SessaoDeSuporte {
             CAMINHO.matcher(HttpMethod.POST, "/alunos/{id}/convite"),
             CAMINHO.matcher(HttpMethod.POST, "/alunos/lote/convites"), CAMINHO.matcher(HttpMethod.POST, "/alunos/lote/acesso/liberar"));
 
-    /** Escrita que o suporte não faz (qualquer método além de GET, HEAD e OPTIONS; o "Sair" passa). */
+    /** Conversa de terceiros: o suporte não abre, nem para ler. A conexão segue legível (a escrita dela está em {@link #SENSIVEIS}). */
+    private static final List<RequestMatcher> NEM_LER = List.of(CAMINHO.matcher("/whatsapp/conversas"),
+            CAMINHO.matcher("/whatsapp/conversas/**"));
+    private static final RequestMatcher A_CONEXAO_DAS_CONVERSAS = CAMINHO.matcher("/whatsapp/conversas/conexao");
+
+    /** O que o suporte não faz: escrita barrada (além de GET, HEAD e OPTIONS; o "Sair" passa) e a leitura das conversas. */
     public static boolean barrada(Authentication autenticacao, HttpServletRequest request) {
         if (!(autenticacao != null && autenticacao.getPrincipal() instanceof UsuarioAutenticado u && u.suporte())
-                || METODOS_DE_LEITURA.contains(request.getMethod()) || O_SAIR.matches(request)) {
+                || O_SAIR.matches(request)) {
+            return false;
+        }
+        if (NEM_LER.stream().anyMatch(m -> m.matches(request)) && !A_CONEXAO_DAS_CONVERSAS.matches(request)) {
+            return true;
+        }
+        if (METODOS_DE_LEITURA.contains(request.getMethod())) {
             return false;
         }
         return CONTA_E_EQUIPE.stream().anyMatch(m -> m.matches(request)) || SENSIVEIS.stream().anyMatch(m -> m.matches(request));

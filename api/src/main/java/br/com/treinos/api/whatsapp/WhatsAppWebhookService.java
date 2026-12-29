@@ -6,6 +6,7 @@ import br.com.plataforma.comum.web.ForbiddenException;
 import br.com.plataforma.comum.web.UnauthorizedException;
 import br.com.treinos.api.conversas.ConversasProperties;
 import br.com.treinos.api.conversas.EventosDaContaDaMeta;
+import br.com.treinos.api.conversas.RecebimentoDaMeta;
 import br.com.treinos.api.whatsapp.WhatsAppRepositorio.Achado;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,18 +23,20 @@ import java.util.regex.Pattern;
 
 /**
  * O webhook da Meta, um só para os avisos e para as conversas (é o mesmo aplicativo): responde se qualquer um dos dois estiver
- * ligado e cada parte só trata o que é dela ({@code statuses} dos avisos; {@code account_update} das conversas). O app secret e o verify token vêm da configuração (nunca de resposta, log ou erro). O {@code POST} só é
+ * ligado e cada parte só trata o que é dela ({@code statuses} dos avisos; {@code account_update}, mensagens e status das conversas). O app secret e o verify token vêm da configuração (nunca de resposta, log ou erro). O {@code POST} só é
  * interpretado depois de a assinatura {@code X-Hub-Signature-256} (HMAC-SHA256 do corpo cru com o app secret) bater, em tempo
  * constante; assinatura ausente, malformada ou errada é 401 sem gravar nada. Cada {@code status} atualiza a linha da fila pelo id
- * da mensagem na Meta, só para frente e só situação e data; id desconhecido é ignorado (a mensagem recebida do aluno também: o
- * Nível 2 não guarda nada dela). Corrida conhecida: um status que chega antes de o job gravar o id da mensagem não acha a linha
+ * da mensagem na Meta, só para frente e só situação e data; id desconhecido é ignorado (a mensagem recebida do aluno é das conversas
+ * ({@code RecebimentoDaMeta}), que só a guardam com a chave delas ligada). Corrida conhecida: um status que chega antes de o job gravar o id da mensagem não acha a linha
  * e é ignorado.
  */
 @Service
 public class WhatsAppWebhookService {
 
-    /** Teto do corpo (a Meta manda poucos KiB; mais que isso não é dela). */
-    public static final int MAXIMO_DO_CORPO = 64 * 1024;
+    /** Teto do corpo só com os avisos (a Meta manda poucos KiB; mais que isso não é dela). */
+    static final int MAXIMO_DOS_AVISOS = 64 * 1024;
+    /** Com as conversas a Meta manda até 3 MB (docs/planos/whatsapp-conversas.md). */
+    static final int MAXIMO_DAS_CONVERSAS = 3 * 1024 * 1024;
 
     private static final String PREFIXO_DA_ASSINATURA = "sha256=";
     private static final Pattern DESAFIO = Pattern.compile("^[A-Za-z0-9_-]{1,200}$");
@@ -44,9 +47,11 @@ public class WhatsAppWebhookService {
     private final JsonMapper json;
     private final ConversasProperties conversas;
     private final EventosDaContaDaMeta contaDaMeta;
+    private final RecebimentoDaMeta mensagensRecebidas;
 
     WhatsAppWebhookService(WhatsAppProperties propriedades, WhatsAppRepositorio fila, JsonMapper json,
-                           ConversasProperties conversas, EventosDaContaDaMeta contaDaMeta) {
+                           ConversasProperties conversas, EventosDaContaDaMeta contaDaMeta, RecebimentoDaMeta mensagensRecebidas) {
+        this.mensagensRecebidas = mensagensRecebidas;
         this.propriedades = propriedades;
         this.fila = fila;
         this.json = json;
@@ -58,6 +63,19 @@ public class WhatsAppWebhookService {
     public void exigirLigado() {
         if (!propriedades.habilitado() && !conversas.habilitado()) {
             throw new WhatsAppIndisponivelException();
+        }
+    }
+
+    /** Quanto do corpo se aceita ler. */
+    public int maximoDoCorpo() {
+        return conversas.habilitado() ? MAXIMO_DAS_CONVERSAS : MAXIMO_DOS_AVISOS;
+    }
+
+    /** Antes de ler o corpo: sem assinatura com cara de assinatura, nada é lido. */
+    public void exigirCaraDeAssinatura(String assinatura) {
+        if (assinatura == null || !assinatura.startsWith(PREFIXO_DA_ASSINATURA)
+                || !HEX.matcher(assinatura.substring(PREFIXO_DA_ASSINATURA.length()).toLowerCase(java.util.Locale.ROOT)).matches()) {
+            throw new UnauthorizedException("Assinatura inválida.", "ASSINATURA_INVALIDA");
         }
     }
 
@@ -76,7 +94,7 @@ public class WhatsAppWebhookService {
     /** O {@code POST}: confere a assinatura do corpo cru e só então o interpreta. */
     @Transactional
     public void receber(byte[] corpo, String assinatura) {
-        if (corpo.length > MAXIMO_DO_CORPO) {
+        if (corpo.length > maximoDoCorpo()) {
             throw new CorpoExcedidoException();
         }
         if (!assinaturaValida(corpo, assinatura)) {
@@ -96,8 +114,13 @@ public class WhatsAppWebhookService {
                         aplicar(status);
                     }
                 }
-                if (conversas.habilitado() && "account_update".equals(mudanca.path("field").asString(""))) {
-                    contaDaMeta.aplicar(entrada, valor);
+                if (conversas.habilitado()) {
+                    String campo = mudanca.path("field").asString("");
+                    if ("account_update".equals(campo)) {
+                        contaDaMeta.aplicar(entrada, valor);
+                    } else {
+                        mensagensRecebidas.guardar(campo, valor);
+                    }
                 }
             }
         }
