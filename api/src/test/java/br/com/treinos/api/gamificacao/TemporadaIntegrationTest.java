@@ -61,6 +61,7 @@ class TemporadaIntegrationTest extends AbstractIntegrationTest {
         beto = api.criarAluno(admin, "Beto Fictício Temporada");
         loginAna = api.convidarEEntrar(admin, ana);
         loginBeto = api.convidarEEntrar(admin, beto);
+        api.aceitarTermos(loginAna, loginBeto);
         // Um treino de dia fixo por semana: meta 1.
         treino = ApiDeTeste.treino();
         api.publicarTreino(admin, ana, treino.conteudo());

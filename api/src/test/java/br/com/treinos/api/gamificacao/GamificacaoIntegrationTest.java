@@ -69,6 +69,7 @@ class GamificacaoIntegrationTest extends AbstractIntegrationTest {
         beto = api.criarAluno(admin, "Beto Fictício Patente");
         loginAna = api.convidarEEntrar(admin, ana);
         loginBeto = api.convidarEEntrar(admin, beto);
+        api.aceitarTermos(loginAna, loginBeto);
         treino = ApiDeTeste.treino();
         api.publicarTreino(admin, ana, treino.conteudo());
         versao = api.get("/aluno/painel", loginAna, 200).get("treino").get("versaoId").asString();
@@ -438,6 +439,25 @@ class GamificacaoIntegrationTest extends AbstractIntegrationTest {
         jdbc.update("update contrato_aluno set situacao = 'CANCELADO', cancelado_em = now(), motivo_cancelamento = 'Teste' where aluno_id = ?", beto);
         assertThat(noRanking(loginAna)).hasSize(2);
         exportou(beto, true, false);
+    }
+
+    @Test
+    void quemNaoAceitouAVersaoVigenteDoAvisoNaoApareceNoRanking() throws Exception {
+        adulta(ana);
+        adulta(beto);
+        xpNoMes(ana, 30);
+        xpNoMes(beto, 40);
+        jdbc.update("delete from aceite_termo where usuario_id = ?", usuario(beto));
+        assertThat(noRanking(loginAna)).containsExactly(usuario(ana).toString());
+        assertThat(ranking(loginBeto).get("participa").asBoolean()).isFalse();
+        assertThat(regrasDaEquipe().get("ranking").get("participantes").asInt()).isEqualTo(1);
+        JsonNode noPerfil = rankingNoPerfil(loginAna, beto);
+        assertThat(noPerfil.isNull() || noPerfil.isMissingNode()).isTrue();
+
+        api.aceitarTermos(loginBeto);
+        assertThat(noRanking(loginAna)).containsExactly(usuario(beto).toString(), usuario(ana).toString());
+        assertThat(regrasDaEquipe().get("ranking").get("participantes").asInt()).isEqualTo(2);
+        assertThat(rankingNoPerfil(loginAna, beto).get("posicao").asInt()).isEqualTo(1);
     }
 
     private void exportou(UUID aluno, boolean participa, boolean saiu) throws Exception {

@@ -125,6 +125,11 @@ aparece em voto de enquete e placar de desafio e campeonato (também com o perfi
 fica depois de anonimizar ou excluir (cobranças e contrato assinado, por 5 anos contados como em `GuardaDoContratoAssinado`). Texto vigente:
 `resources/termos/aviso-de-privacidade.md`. A revisão jurídica confere estes trechos antes de publicar.
 
+**Ajuste da revisão independente (28/12).** Só entra no ranking (lista, posição, XP e contagem) quem aceitou a versão vigente
+do aviso; o perfil não abre pelo mural para quem está fora (`autorEhAluno` falso em post e comentário); o vídeo de campeonato de
+quem está fora fecha para os colegas, com o nome no placar; o aviso ganhou sexo, redes sociais, medidas da avaliação física e a
+regra do perfil que começa visível ou reservado.
+
 ## Textos de produto
 - "Só quem escolhe participar" sai de: `RankingDeXp`, `treinador/gamificacao/OQueOAlunoVe`, `dominio/explicacaoDaGamificacao`,
   `ajuda/conteudo.ts` (Gamificação e Ranking), `ajuda-do-assistente.json` e PDFs (gerados), `docs/regras`.

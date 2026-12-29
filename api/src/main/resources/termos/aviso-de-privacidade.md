@@ -6,13 +6,14 @@
 - **Contato para assuntos de privacidade:** {{CONTATO_DA_CONSULTORIA}}
 
 ## 2. Quais dados são tratados
-- **Cadastro:** nome, e-mail, telefone, o CPF e o endereço (quando informados) e, se informada, data de nascimento. A data fica no seu cadastro e serve para saber se
-  você é maior de idade na comunidade e no ranking, para definir quem assina o contrato (você, o responsável ou os dois), para
-  confirmar quem você é no link de avaliação física, para a equipe ver o seu aniversário e para a mensagem de parabéns, quando
-  a consultoria a usa.
-- **Dados de saúde e dados sensíveis:** peso, objetivo, observações, lesões, respostas da anamnese e das atualizações,
-  exames, fotos de progresso e da anamnese, feedback do treinador, dieta, suplementação e medicação cadastradas pelo treinador, observações das séries e os dados do
-  cardio que você informar, como batimento médio, calorias e esforço.
+- **Cadastro:** nome, e-mail, telefone e, quando informados, CPF, endereço, sexo e redes sociais; e, se informada, data de
+  nascimento. A data fica no seu cadastro e serve para saber se você é maior de idade na comunidade e no ranking, para definir
+  quem assina o contrato (você, o responsável ou os dois), para confirmar quem você é no link de avaliação física, para a equipe
+  ver o seu aniversário e para a mensagem de parabéns, quando a consultoria a usa.
+- **Dados de saúde e dados sensíveis:** peso, objetivo, observações, lesões, respostas da anamnese e das atualizações, exames,
+  fotos de progresso e da anamnese, medidas e fotos da avaliação física, feedback do treinador, dieta, suplementação e medicação
+  cadastradas pelo treinador, observações das séries e os dados do cardio que você informar, como batimento médio, calorias e
+  esforço.
 - **Cuidados de saúde:** alergias e intolerâncias, lesões, dores, condições de saúde, cirurgias, medicamentos, gestação e pós-parto,
   outras restrições e a liberação médica, informados por você ou cadastrados pela equipe. São dados sensíveis e servem para o seu
   treinador montar e ajustar o seu plano. Quando o aplicativo passar a cruzar esses cuidados com o seu plano, ele vai comparar os
@@ -58,18 +59,20 @@ Com o seu treinador e a equipe da consultoria que acompanham você, conforme as 
 mesma consultoria veem só o que está em **Comunidade e ranking**, abaixo. Os dados não são enviados a serviços de terceiros para
 propaganda.
 
-**Comunidade e ranking.** Os colegas veem o seu nome do jeito que você escolher, o que você publicar ou comentar e o seu voto em
-enquete (a opção e o horário). Nos desafios e campeonatos, quem também participa vê no placar o seu nome, a colocação e o número
-de treinos ou a carga e as repetições (e a categoria por sexo, quando houver, e o vídeo, se você deixar). Com o perfil
-visível, veem também foto, elo e temporadas anteriores, semanas seguidas e número de treinos, destaques, emblemas, medalhas, dias
-treinados nos últimos 30 dias, maiores cargas e as redes que você ligar. Você pode reservar o perfil quando quiser. Reservado, o
-perfil mostra só o nome, sem foto, e você sai da lista de Colegas e do ranking, mas o seu nome continua no que você publica ou
-comenta, nos votos em enquetes e no placar de desafios e campeonatos. Quem está inativo, com o acesso desativado ou pausado,
-com o período de acesso encerrado ou com contrato pendente fora do prazo não tem perfil nem foto visíveis aos colegas, nem
-aparece na lista de Colegas e no ranking. Menores de 18 anos e quem não tem data de nascimento não entram no ranking. Se a consultoria usar o
-ranking, maiores de 18 anos com o perfil visível entram automaticamente: quem participa vê o nome, o elo, o XP e a posição uns
-dos outros. Você pode sair quando quiser, no ranking ou em Meu perfil. O aplicativo mostra quantos alunos estão em cada elo, sem
-dizer quem. Peso, medidas, dieta e saúde não aparecem para os colegas.
+**Comunidade e ranking.** Os colegas veem o seu nome do jeito que você escolher, o que você publicar ou comentar e o seu voto
+em enquete (a opção e o horário). Nos desafios e campeonatos, quem também participa vê no placar o seu nome, a colocação e o
+número de treinos ou a carga e as repetições (e a categoria por sexo, quando houver, e o vídeo, se você deixar). Com o perfil
+visível, veem também foto, elo e temporadas anteriores, semanas seguidas e número de treinos, destaques, emblemas, medalhas,
+dias treinados nos últimos 30 dias, maiores cargas e as redes que você ligar. O perfil de maiores de 18 anos começa visível;
+o de menores e de quem não informou a data começa reservado. Informar a data pode deixar o perfil visível. Você pode reservar
+o perfil quando quiser. Reservado, o perfil mostra só o nome, sem foto, e você sai da lista de Colegas e do ranking, mas o
+seu nome continua no que você publica ou comenta, nos votos em enquetes e no placar de desafios e campeonatos. Quem está
+inativo, com o acesso desativado ou pausado, com o período de acesso encerrado ou com contrato pendente fora do prazo não tem
+perfil, foto nem vídeo de campeonato visíveis aos colegas, nem aparece na lista de Colegas e no ranking. Menores de 18 anos e
+quem não tem data de nascimento não entram no ranking. Se a consultoria usar o ranking, maiores de 18 anos com o perfil
+visível entram automaticamente. O ranking só mostra quem aceitou este aviso. Quem participa vê o nome, o elo, o XP e a
+posição uns dos outros. Você pode sair quando quiser, no ranking ou em Meu perfil. O aplicativo mostra quantos alunos estão
+em cada elo, sem dizer quem. Peso, medidas, dieta e saúde não aparecem para os colegas.
 
 **Treinando agora.** Enquanto você treina, seu treinador e a equipe autorizada podem ver que você está treinando: o treino, os exercícios, as séries feitas
 com carga e repetições, o volume, a duração e o horário da última atualização. Você pode desligar isso quando quiser, em Conta >

@@ -52,6 +52,7 @@ import br.com.treinos.api.gamificacao.regras.Patente;
 import br.com.treinos.api.gamificacao.regras.Raridade;
 import br.com.treinos.api.gamificacao.regras.Temporada;
 import br.com.treinos.api.tenant.TenantContext;
+import br.com.treinos.api.termos.TermosService;
 import br.com.treinos.api.web.Fuso;
 import br.com.treinos.api.web.NaoEncontradoException;
 import br.com.treinos.api.web.ValidacaoException;
@@ -70,6 +71,7 @@ import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -96,11 +98,13 @@ public class GamificacaoService {
     private final TemporadaAlunoRepository temporadas;
     private final RelogioDaGamificacao relogio;
     private final ForaDaComunidade fora;
+    private final TermosService termos;
 
     public GamificacaoService(AlunoRepository alunos, ConsultoriaRepository consultorias, MotorDeGamificacao motor,
                               LeitorDeFatos leitor, GamificacaoAlunoRepository estados, ConquistaAlunoRepository conquistas,
                               XpLancamentoRepository extrato, Auditoria auditoria, AlunosDoEscopo escopo,
-                              TemporadaAlunoRepository temporadas, RelogioDaGamificacao relogio, ForaDaComunidade fora) {
+                              TemporadaAlunoRepository temporadas, RelogioDaGamificacao relogio, ForaDaComunidade fora,
+                              TermosService termos) {
         this.alunos = alunos;
         this.consultorias = consultorias;
         this.motor = motor;
@@ -113,6 +117,7 @@ public class GamificacaoService {
         this.temporadas = temporadas;
         this.relogio = relogio;
         this.fora = fora;
+        this.termos = termos;
     }
 
     public Resumo resumo(UUID alunoId) {
@@ -393,8 +398,11 @@ public class GamificacaoService {
             de = Temporada.INICIO;
         }
         Set<UUID> semAcesso = fora.porPrazoOuContrato();
-        var elegiveis = estados.rankingDoPeriodo(de, ate).stream()
-                .filter(p -> !semAcesso.contains(p.alunoId()) && impedimento(p.dataNascimento(), p.perfilReservado()) == null)
+        var doPeriodo = estados.rankingDoPeriodo(de, ate);
+        Set<UUID> aceitaram = termos.quemAceitou(doPeriodo.stream().map(GamificacaoAlunoRepository.NoPeriodo::usuarioId).toList());
+        var elegiveis = doPeriodo.stream()
+                .filter(p -> aceitaram.contains(p.usuarioId()) && !semAcesso.contains(p.alunoId())
+                        && impedimento(p.dataNascimento(), p.perfilReservado()) == null)
                 .sorted(Comparator.comparing(GamificacaoAlunoRepository.NoPeriodo::pontos).reversed()
                         .thenComparing(p -> p.alunoId()))
                 .toList();
@@ -467,7 +475,8 @@ public class GamificacaoService {
                 .collect(Collectors.toMap(Ganharam::tipo, Ganharam::alunos));
         Map<Patente, List<AlunoNaPatente>> porPatente = porPatente(meus, atual);
         Set<UUID> semAcesso = fora.porPrazoOuContrato();
-        int participantes = (int) meus.stream().filter(a -> !a.foraDoRanking() && a.usuarioId() != null && !semAcesso.contains(a.alunoId())
+        Set<UUID> aceitaram = termos.quemAceitou(meus.stream().map(NaExplicacao::usuarioId).filter(Objects::nonNull).toList());
+        int participantes = (int) meus.stream().filter(a -> !a.foraDoRanking() && aceitaram.contains(a.usuarioId()) && !semAcesso.contains(a.alunoId())
                 && a.acessoDesativado() == null && impedimento(a.dataNascimento(), a.perfilReservado()) == null).count();
         List<PatenteDasRegras> patentes = Arrays.stream(Patente.values()).map(p -> {
             List<AlunoNaPatente> nela = porPatente.getOrDefault(p, List.of());
@@ -572,10 +581,13 @@ public class GamificacaoService {
         return RegrasDoPerfil.impedimentoDoRanking(perfilReservado, nascimento, LocalDate.now(Fuso.BRASILIA));
     }
 
-    /** Elegível ao ranking: com acesso ao app, maior, com o perfil visível e não fora ({@link ForaDaComunidade}). */
+    /**
+     * Elegível ao ranking: com acesso ao app, maior, com o perfil visível, não fora ({@link ForaDaComunidade}) e com a versão vigente
+     * do aviso de privacidade aceita (é ela que diz aos colegas o que aparece).
+     */
     private boolean podeParticipar(Aluno aluno) {
         return aluno.getUsuarioId() != null && impedimento(aluno.getDataNascimento(), aluno.getPerfilReservado()) == null
-                && !fora.fora(aluno);
+                && !fora.fora(aluno) && !termos.pendente(aluno.getUsuarioId());
     }
 
     /** Elegível e não saiu. */

@@ -83,7 +83,9 @@ class AvisoDePrivacidadeDaIaTest {
                         "o contrato que você ou o responsável assinou", "o texto pode ter CPF e endereço",
                         "apagados 5 anos depois do fim da contratação", "da assinatura ou da exclusão da conta, o que vier por último", "para definir quem assina o contrato",
                         "para a equipe ver o seu aniversário e para a mensagem de parabéns",
-                        "o CPF e o endereço (quando informados)", "**Cobranças e contrato:**", "os dados do responsável financeiro",
+                        "CPF, endereço, sexo e redes sociais", "medidas e fotos da avaliação física",
+                        "começa visível; o de menores e de quem não informou a data começa reservado",
+                        "O ranking só mostra quem aceitou este aviso", "nem vídeo de campeonato", "**Cobranças e contrato:**", "os dados do responsável financeiro",
                         "cuidar das cobranças e dos lembretes delas, preparar e assinar o contrato")
                 .contains("os dados do cardio que você informar, como batimento médio, calorias e esforço",
                         "o cardio que você registrar (data, tipo, tempo, distância e ajustes do aparelho)",

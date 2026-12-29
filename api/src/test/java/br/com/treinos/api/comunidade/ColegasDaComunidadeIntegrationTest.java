@@ -70,6 +70,7 @@ class ColegasDaComunidadeIntegrationTest extends AbstractIntegrationTest {
         alunoB = api.criarAluno(admin, "Beto Fictício Colegas");
         loginA = api.convidarEEntrar(admin, alunoA);
         loginB = api.convidarEEntrar(admin, alunoB);
+        api.aceitarTermos(loginA, loginB);
         usuarioB = usuarioDoAluno(alunoB);
     }
 
@@ -353,7 +354,7 @@ class ColegasDaComunidadeIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * Período vencido ou contrato pendente com o prazo passado: B responde como inexistente (perfil e foto), sai da lista e a
+     * Período vencido, acesso pausado ou contrato pendente com o prazo passado: B responde como inexistente (perfil e foto), sai da lista e a
      * enquete não diz que ele tem foto. Contrato dentro do prazo e o último dia do período não escondem ninguém.
      */
     @Test
@@ -366,6 +367,9 @@ class ColegasDaComunidadeIntegrationTest extends AbstractIntegrationTest {
                 Map.of("tipo", "ENQUETE", "texto", "Enquete fictícia", "opcoes", List.of("Sim", "Não")), 200);
         String votos = "/aluno/comunidade/mural/" + post.get("id").asString() + "/votos";
         api.put(votos, loginB, Map.of("opcaoIds", List.of(post.get("enquete").get("opcoes").get(0).get("id").asString())), 200);
+        postDeB = api.post("/aluno/comunidade/mural", loginB, Map.of("texto", "Post fictício de B"), 200).get("id").asString();
+        api.post("/aluno/comunidade/mural/" + post.get("id").asString() + "/comentarios", loginB,
+                Map.of("texto", "Comentário fictício de B"), 200);
 
         jdbc.update("update aluno set acesso_ate = ?, acesso_origem = 'LIBERACAO', acesso_definido_em = now() where id = ?", hoje, alunoB);
         contratoPendente(alunoB, 3);
@@ -374,6 +378,10 @@ class ColegasDaComunidadeIntegrationTest extends AbstractIntegrationTest {
         jdbc.update("update aluno set acesso_ate = ? where id = ?", hoje.minusDays(1), alunoB);
         naoVeOColega(votos);
         jdbc.update("update aluno set acesso_ate = null, acesso_origem = null, acesso_definido_em = null where id = ?", alunoB);
+        veOColega(votos);
+        jdbc.update("update aluno set acesso_desativado_em = now(), acesso_desativado_motivo = 'ATRASO' where id = ?", alunoB);
+        naoVeOColega(votos);
+        jdbc.update("update aluno set acesso_desativado_em = null, acesso_desativado_motivo = null where id = ?", alunoB);
         veOColega(votos);
 
         contratoPendente(alunoB, -2);
@@ -403,7 +411,22 @@ class ColegasDaComunidadeIntegrationTest extends AbstractIntegrationTest {
                 UUID.randomUUID(), "a".repeat(64), dias, UUID.randomUUID(), aluno);
     }
 
+    private String postDeB;
+
+    /** O {@code autorEhAluno} (o perfil abre) do post de B e do comentário dele na enquete, como A os lê. */
+    private List<Boolean> perfilDeBAbre(String votos) throws Exception {
+        List<Boolean> lista = new ArrayList<>();
+        for (JsonNode p : api.get("/aluno/comunidade/mural?tamanho=50", loginA, 200).get("content")) {
+            if (p.get("id").asString().equals(postDeB)) {
+                lista.add(p.get("autorEhAluno").asBoolean());
+            }
+        }
+        lista.add(api.get(votos.replace("/votos", "/comentarios"), loginA, 200).get("itens").get(0).get("autorEhAluno").asBoolean());
+        return lista;
+    }
+
     private void veOColega(String votos) throws Exception {
+        assertThat(perfilDeBAbre(votos)).containsExactly(true, true);
         api.get("/aluno/comunidade/perfis/" + usuarioB, loginA, 200);
         baixar("/aluno/comunidade/perfis/" + usuarioB + "/foto", loginA, 200);
         baixar("/comunidade/perfis/" + usuarioB + "/foto", admin, 200);
@@ -414,6 +437,7 @@ class ColegasDaComunidadeIntegrationTest extends AbstractIntegrationTest {
     private void naoVeOColega(String votos) throws Exception {
         String inexistente = "/aluno/comunidade/perfis/" + UUID.randomUUID();
         String colega = "/aluno/comunidade/perfis/" + usuarioB;
+        assertThat(perfilDeBAbre(votos)).containsExactly(false, false);
         assertThat(erroNormalizado(colega, loginA)).isEqualTo(erroNormalizado(inexistente, loginA));
         assertThat(erroNormalizado(colega + "/foto", loginA)).isEqualTo(erroNormalizado(inexistente + "/foto", loginA));
         baixar("/comunidade/perfis/" + usuarioB + "/foto", admin, 404);
