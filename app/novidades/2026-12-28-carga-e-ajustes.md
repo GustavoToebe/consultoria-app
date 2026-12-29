@@ -10,5 +10,5 @@ para: []
 status: publicado
 resumo: "\"Montagem\" agora é \"Carga e ajustes\": o total no topo, as anilhas a um toque e os ajustes do banco sem precisar dar nome à máquina. Na próxima vez, \"Usar\" repete tudo."
 link: /aluno
-prs: []
+prs: [589]
 ---

@@ -57,7 +57,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "\"Montagem\" agora é \"Carga e ajustes\": o total no topo, as anilhas a um toque e os ajustes do banco sem precisar dar nome à máquina. Na próxima vez, \"Usar\" repete tudo.",
     "corpo": "",
-    "prs": []
+    "prs": [
+      589
+    ]
   },
   {
     "id": "nov-2026-12-digitou-salvou",
