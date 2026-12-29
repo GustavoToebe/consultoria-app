@@ -182,6 +182,7 @@ jobs:
         working-directory: desktop
         env:
           APPLE_SIGNING_IDENTITY: '-' # ad-hoc; nunca no tauri.conf.json
+          NODE_OPTIONS: --max-old-space-size=4096 # o Metro estoura o heap padrão no libheif (runner de 7 GB)
         run: npx --no-install tauri build --ci --target universal-apple-darwin --bundles app,dmg -- --locked
       - name: Empacotar a atualização e conferir o pacote
         working-directory: desktop/src-tauri/target/universal-apple-darwin/release/bundle
