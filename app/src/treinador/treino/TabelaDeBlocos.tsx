@@ -7,7 +7,7 @@ import { textoAcessivelDoBloco, textoDaVariacao, type ResumoDoBloco } from '../.
 import { TEXTO_FALTA_DESCANSO } from '../../dominio/pontosParaRevisar';
 import { useTema } from '../../tema/TemaProvider';
 import { escalar } from '../../dominio/preferencias';
-import { ALVO_TOQUE, espaco, fontes } from '../../tema/tokens';
+import { ALVO_TOQUE, espaco, fontes, LARGURA_TEXTO_CORRIDO } from '../../tema/tokens';
 import { AlcaDeArraste, ItemArrastavel, LARGURA_DA_ALCA, useArrasteDaLista } from '../../ui/ArrasteDaLista';
 import { Selo } from '../../ui/Selo';
 import { IconeBotao } from '../../ui/IconeBotao';
@@ -39,6 +39,10 @@ export interface LinhaDoBloco {
   /** Carga obrigatória ainda vazia: o texto da coluna em âmbar (pendência, não erro; guia premium págs. 4 e 9). */
   cargaFalta?: boolean;
   resumo: ResumoDoBloco;
+  /** Leitura sem abrir a linha ("Prescrição no envio", 29/12): "falha", "1 RIR", junto da carga (ou, com `duasPontas`, das reps). */
+  esforco?: string;
+  /** Idem: a técnica por extenso, a observação da série ou a prescrição do cardio, embaixo da linha. */
+  nota?: string;
   problema?: 'perigo' | 'atencao';
   /** "Editando série 2, WS": nome acessível do bloco aberto (o título visível saiu: a própria linha é o título). */
   edicao: string;
@@ -93,7 +97,7 @@ export const descansoSemQuebra = (texto: string) => texto.split(', ').map((v) =>
  * 27/11: "6 séries · cluster" embaixo do número (a técnica sai do nome por extenso do Tipo), "5 × 5 (25)" na Reps (vem
  * pronto de `resumoDoBloco`) e as colunas pelo modo do exercício (`colunasDasSeries`: sem carga, sem a coluna Carga).
  */
-export function TabelaDeBlocos({ linhas, ativa, aoMudar, depois, nova, empilhado = false, semCarga = false, detalhe, aoSoltar, aoMover, somenteLeitura = false }: {
+export function TabelaDeBlocos({ linhas, ativa, aoMudar, depois, nova, empilhado = false, semCarga = false, detalhe, aoSoltar, aoMover, somenteLeitura = false, duasPontas = false }: {
   linhas: LinhaDoBloco[];
   /** O bloco aberto; nulo = todos fechados. */
   ativa: string | null;
@@ -121,6 +125,11 @@ export function TabelaDeBlocos({ linhas, ativa, aoMudar, depois, nova, empilhado
    * fora do Tab, sem chevron, alça, ⋯, hover nem "+ Nova série"; o cabeçalho fica sem a coluna do chevron.
    */
   somenteLeitura?: boolean;
+  /**
+   * Leitura direta (29/12): sem o nome por extenso nem o "Varia entre as séries". Com `empilhado`, o tipo, as séries e a carga à
+   * esquerda; as reps em destaque, o esforço e o descanso à direita.
+   */
+  duasPontas?: boolean;
 }) {
   const { cores, variante, bordas, fatorTexto } = useTema();
   const descanso = { flexBasis: escalar(BASE_DO_DESCANSO, fatorTexto), minWidth: escalar(BASE_DO_DESCANSO, fatorTexto) };
@@ -181,7 +190,8 @@ export function TabelaDeBlocos({ linhas, ativa, aoMudar, depois, nova, empilhado
         {l.tipo ? <Selo texto={l.tipo} categoria={l.categoria} /> : <Texto cor="suave">—</Texto>}
       </View>
     );
-    const detalhes = (
+    // Na leitura direta (`duasPontas`), a linha já diz o tipo e cada valor: o nome por extenso e o "Varia…" só repetiriam.
+    const detalhes = duasPontas ? null : (
       <>
         {/* O nome por extenso só quando diz mais que o selo ("Preparação · FS"); "Aquecimento" não se repete, e com técnica
             ele só repetiria o "· cluster" que já está embaixo do número. */}
@@ -189,22 +199,48 @@ export function TabelaDeBlocos({ linhas, ativa, aoMudar, depois, nova, empilhado
         {variacao ? <Texto variante="pequeno" cor="suave">{variacao}</Texto> : null}
       </>
     );
-    if (!empilhado) {
+    const esforco = l.esforco ? <Texto variante="pequeno" numerico cor="suave">{l.esforco}</Texto> : null;
+    const nota = l.nota ? <Texto variante="pequeno" numerico style={estilos.nota}>{l.nota}</Texto> : null;
+    if (empilhado && duasPontas) {
+      const daDireita = [l.esforco, l.resumo.descanso === '—' ? null : descansoSemQuebra(l.resumo.descanso)].filter(Boolean).join(' · ');
       return (
+        <View style={estilos.comNota}>
+          <View style={estilos.linha}>
+            <View style={estilos.empilhado}>
+              {l.tipo ? tipo : numero}
+              <Texto variante="pequeno" numerico cor="suave">{[series, comCarga && l.carga !== '—' ? l.carga : null].filter(Boolean).join(' · ')}</Texto>
+              {detalhes}
+            </View>
+            <View style={estilos.direita}>
+              <Texto numerico style={[estilos.forte, estilos.aDireita]}>{l.resumo.repeticoes}</Texto>
+              {daDireita ? <Texto variante="pequeno" numerico cor="suave" style={estilos.aDireita}>{daDireita}</Texto> : null}
+            </View>
+          </View>
+          {nota}
+        </View>
+      );
+    }
+    if (!empilhado) {
+      const colunas = (
         <View style={estilos.linha}>
           <View style={[estilos.serie, estilos.celula]}>
             {numero}
             <Texto variante="pequeno" numerico cor="suave">{series}</Texto>
           </View>
           <View style={[estilos.tipo, estilos.celula]}>{tipo}{detalhes}</View>
-          {comCarga ? <Texto numerico style={[estilos.carga, corDaCarga]}>{l.carga}</Texto> : null}
-          <Texto numerico style={estilos.reps}>{l.resumo.repeticoes}</Texto>
+          {comCarga ? (esforco
+            ? <View style={estilos.carga}><Texto numerico>{l.carga}</Texto>{esforco}</View>
+            : <Texto numerico style={[estilos.carga, corDaCarga]}>{l.carga}</Texto>) : null}
+          {!comCarga && esforco
+            ? <View style={estilos.reps}><Texto numerico>{l.resumo.repeticoes}</Texto>{esforco}</View>
+            : <Texto numerico style={estilos.reps}>{l.resumo.repeticoes}</Texto>}
           {l.resumo.semDescanso
             ? <Texto style={[estilos.descanso, descanso, estilos.semi, ambar]}>{`● ${TEXTO_FALTA_DESCANSO}`}</Texto>
             : <Texto numerico style={[estilos.descanso, descanso]}>{descansoSemQuebra(l.resumo.descanso)}</Texto>}
           {chevron}
         </View>
       );
+      return nota ? <View style={estilos.comNota}>{colunas}{nota}</View> : colunas;
     }
     return (
       <View style={estilos.linha}>
@@ -224,6 +260,7 @@ export function TabelaDeBlocos({ linhas, ativa, aoMudar, depois, nova, empilhado
   const rotuloDe = (l: LinhaDoBloco) => [
     textoAcessivelDoBloco(l.rotulo, l.resumo),
     !comCarga ? null : l.cargaFalta ? 'falta a carga' : l.carga !== '—' ? `carga ${l.carga}` : null,
+    l.esforco, l.nota,
     l.problema ? TEXTO_DO_PROBLEMA[l.problema] : null,
   ].filter(Boolean).join(', ');
 
@@ -334,6 +371,10 @@ const estilos = StyleSheet.create({
   forte: { fontFamily: fontes.semi, fontSize: 15, lineHeight: 21, flexShrink: 1 },
   semi: { fontFamily: fontes.semi },
   empilhado: { gap: espaco(0.5), flex: 1, minWidth: 0 },
+  comNota: { gap: espaco(0.5) },
+  nota: { maxWidth: LARGURA_TEXTO_CORRIDO },
+  direita: { flexShrink: 0, maxWidth: '50%', alignItems: 'flex-end', gap: espaco(0.25) },
+  aDireita: { textAlign: 'right' },
   depois: { alignItems: 'flex-start', paddingTop: espaco(0.5) },
   nova: { width: '100%', minHeight: ALTURA_DA_LINHA, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: espaco(0.75), borderWidth: 1.5, borderStyle: 'dashed', borderRadius: RAIO_DA_LINHA, paddingHorizontal: espaco(1.5) },
 });

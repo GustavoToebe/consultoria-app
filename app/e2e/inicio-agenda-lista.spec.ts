@@ -172,7 +172,7 @@ for (const [largura, altura] of [[390, 844], [1920, 1080]] as const) {
       await cartao(page).getByRole('button', { name: 'Marcar neste dia: quarta-feira, 28 de outubro', exact: true }).click();
       const editor = page.getByRole('dialog', { name: 'Criar' });
       await expect(editor).toBeVisible();
-      await expect(editor.getByLabel(/^Data/).first()).toHaveValue('28/10/2026');
+      await expect(editor.getByRole('button', { name: /^Horário: (Quarta, 28 de outubro|Qua\., 28 de out\.) · / })).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(editor).toHaveCount(0);
       // Dia que já passou não oferece marcar; "Ver próximos" volta.
@@ -213,8 +213,8 @@ for (const [largura, altura] of [[390, 844], [1920, 1080]] as const) {
       await page.getByRole('button', { name: 'Marcar na agenda', exact: true }).click();
       const editor = page.getByRole('dialog', { name: 'Criar' });
       await expect(editor).toBeVisible();
-      await expect(editor.getByText('Compromisso com aluno').first()).toBeVisible();
-      await expect(editor.getByText('Evento pessoal').first()).toBeVisible();
+      await expect(editor.getByRole('radio', { name: 'Compromisso', exact: true })).toBeVisible();
+      await expect(editor.getByRole('radio', { name: 'Evento pessoal', exact: true })).toBeVisible();
       expect(errosDaPagina).toEqual([]);
     });
 

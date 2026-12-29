@@ -55,12 +55,12 @@ export const PROPORCAO_DAS_TRES_COLUNAS: readonly number[] = [1, 1.2, 1];
 
 /**
  * Três colunas sem o financeiro nem as lesões (a do meio das `TRES_COLUNAS_DA_FICHA` vazia; 08/12, regra "sem faixa vazia"):
- * as seções da esquerda das duas e a coluna da direita delas (`COLUNAS_DA_FICHA.direita`) dividida em duas, terços iguais. Antes a aba voltava às duas e,
+ * Identificação e Contato, depois o resto das seções (as Redes aqui desde 29/12: com os avisos pelo WhatsApp no Contato a primeira ficava alta demais) e a coluna da direita delas (`COLUNAS_DA_FICHA.direita`) dividida em duas, terços iguais. Antes a aba voltava às duas e,
  * na `ultralarga`, elas paravam no teto do editor de campos com mais da metade da tela vazia à direita.
  */
 export const TRES_COLUNAS_SEM_O_MEIO: readonly (readonly PecaDaAbaDados[])[] = [
-  ['identificacao', 'contato', 'redes'],
-  ['acompanhamento', 'objetivo'],
+  ['identificacao', 'contato'],
+  ['acompanhamento', 'objetivo', 'redes'],
   ['acessoAoApp', 'prazoDeAcesso'],
 ];
 

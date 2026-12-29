@@ -97,6 +97,8 @@ class WhatsAppDesligadoIntegrationTest extends AbstractIntegrationTest {
         api.get("/whatsapp/modelos", admin, 503);
         api.put("/whatsapp/modelos/ANTES", admin, modelo, 503);
         api.delete("/whatsapp/modelos/ANTES", admin, 503);
+        api.get("/whatsapp/avisos", admin, 503);
+        api.get("/alunos/" + alunoId + "/avisos-pelo-whatsapp", admin, 503);
         api.get("/aluno/avisos-pelo-whatsapp", aluno, 503);
         api.put("/aluno/avisos-pelo-whatsapp", aluno, Map.of("receber", true), 503);
         assertThat(jdbc.queryForObject("select count(*) from whatsapp_conexao where consultoria_id = ?", Integer.class,

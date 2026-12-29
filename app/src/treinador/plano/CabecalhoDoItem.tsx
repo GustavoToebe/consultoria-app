@@ -69,6 +69,7 @@ export function CabecalhoDoItem({ titulo, alca, contexto, resumo, contagens, det
           accessibilityRole="button"
           accessibilityLabel={`${contexto ? `${contexto}: ` : ''}${titulo}, ${aberto ? 'aberto' : 'fechado'}`}
           accessibilityState={{ expanded: aberto }}
+          aria-expanded={aberto}
           onPress={aoAlternar}
           style={({ pressed }) => [estilos.textos, { opacity: pressed ? 0.7 : 1 }]}>
           {textos}

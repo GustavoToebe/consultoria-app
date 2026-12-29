@@ -81,6 +81,8 @@ public class AlunoService {
     private final AcessoAutomaticoDoAluno acessoAutomatico;
 
     private final RelogioDaGamificacao relogio;
+    private final br.com.treinos.api.versao.VersaoDoAppRepositorio versoesDoApp;
+    private final br.com.treinos.api.versao.BloqueioDoAndroid bloqueioDoAndroid;
 
     public AlunoService(AlunoRepository alunos, UsuarioRepository usuarios, br.com.treinos.api.auth.AcessoRetirado acessoRetirado,
                         PlanoTreinoRepository planos, ExecucaoSerieRepository execucoes,br.com.treinos.api.auditoria.Auditoria auditoria,
@@ -94,7 +96,11 @@ public class AlunoService {
                         br.com.treinos.api.tags.TagsDeAlunoService tags,
                         br.com.treinos.api.pagamentos.AtrasoDosAlunos atraso, AcessoAutomaticoDoAluno acessoAutomatico,
                         br.com.treinos.api.pagamentos.AlunosDoPlanoComercial alunosDoPlano, RelogioDaGamificacao relogio,
-                        RegistroCardioRepository cardios) {
+                        RegistroCardioRepository cardios,
+                        br.com.treinos.api.versao.VersaoDoAppRepositorio versoesDoApp,
+                        br.com.treinos.api.versao.BloqueioDoAndroid bloqueioDoAndroid) {
+        this.versoesDoApp = versoesDoApp;
+        this.bloqueioDoAndroid = bloqueioDoAndroid;
         this.cardios = cardios;
         this.relogio = relogio;
         this.acessoAutomatico = acessoAutomatico;
@@ -375,7 +381,9 @@ public class AlunoService {
      * passa por aqui, para o telefone nunca sumir de uma tela que o mostra.
      */
     public AlunoDetalhe detalheDe(Aluno aluno) {
-        return montarDetalhe(aluno, ultimoPlano.de(aluno.getId()));
+        var app = aluno.getUsuarioId() == null ? null
+                : versoesDoApp.ultimoDoUsuario(aluno.getConsultoriaId(), aluno.getUsuarioId()).map(bloqueioDoAndroid::situacaoDe).orElse(null);
+        return montarDetalhe(aluno, ultimoPlano.de(aluno.getId()), app);
     }
 
     /**
@@ -384,14 +392,15 @@ public class AlunoService {
      */
     @Transactional(readOnly = true)
     public AlunoDetalhe detalheParaExportar(UUID id) {
-        return montarDetalhe(buscar(id), null);
+        return montarDetalhe(buscar(id), null, null);
     }
 
-    private AlunoDetalhe montarDetalhe(Aluno aluno, br.com.treinos.api.alunos.dto.AlunoDtos.UltimoPlanoPublicado ultimoPlanoPublicado) {
+    private AlunoDetalhe montarDetalhe(Aluno aluno, br.com.treinos.api.alunos.dto.AlunoDtos.UltimoPlanoPublicado ultimoPlanoPublicado,
+                                       br.com.treinos.api.versao.SituacaoDoApp app) {
         Usuario usuario = aluno.getUsuarioId() == null ? null : usuarios.findById(aluno.getUsuarioId()).orElse(null);
         var planosAtivos = aluno.isAnonimizado() ? null : pagamentos.planosAtivos(aluno.getId()).orElse(null);
         return AlunoDetalhe.de(aluno, usuario, podParaAFicha(aluno), ultimoPlanoPublicado, planosAtivos,
-                tags.doAluno(aluno.getId()));
+                tags.doAluno(aluno.getId()), app);
     }
 
     /**

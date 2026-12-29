@@ -12,8 +12,8 @@ import { Texto } from '../../ui/Texto';
 export const CONTRATAR_E_PAGAR_NO_APP = process.env.EXPO_PUBLIC_CONTA_CONTRATAR_E_PAGAR_NO_APP === 'true';
 
 const PLANOS = [
-  { nome: 'Starter', valor: 59.90, alunos: 30, equipe: 1 },
-  { nome: 'Premium', valor: 79.90, alunos: 50, equipe: 3 },
+  { nome: 'Starter', valor: 59.90, alunos: 30, equipe: 2 },
+  { nome: 'Premium', valor: 79.90, alunos: 50, equipe: 5 },
   { nome: 'Pro', valor: 189.90, alunos: null, equipe: 10 },
 ];
 

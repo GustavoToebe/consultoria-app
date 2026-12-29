@@ -78,11 +78,11 @@ describe('colunasDaFicha', () => {
 
   // Regra mudada em 08/12 ("sem faixa vazia"): antes a do meio vazia voltava às duas, que na ultralarga paravam em 1400 px.
   it('a coluna do meio vazia (sem financeiro nem lesões): três colunas iguais, a direita das duas dividida; abaixo de três, 3:2', () => {
-    expect(TRES_COLUNAS_SEM_O_MEIO).toEqual([['identificacao', 'contato', 'redes'], ['acompanhamento', 'objetivo'], ['acessoAoApp', 'prazoDeAcesso']]);
+    expect(TRES_COLUNAS_SEM_O_MEIO).toEqual([['identificacao', 'contato'], ['acompanhamento', 'objetivo', 'redes'], ['acessoAoApp', 'prazoDeAcesso']]);
     const SEM_O_MEIO: BlocoDaFicha[] = ['dadosDoAluno', 'acessoAoApp'];
     const tres = [
-      { secoes: ['identificacao', 'contato', 'redes'], blocos: [], proporcao: 1 },
-      { secoes: ['acompanhamento', 'objetivo'], blocos: [], proporcao: 1 },
+      { secoes: ['identificacao', 'contato'], blocos: [], proporcao: 1 },
+      { secoes: ['acompanhamento', 'objetivo', 'redes'], blocos: [], proporcao: 1 },
       { secoes: [], blocos: ['acessoAoApp'], proporcao: 1 },
     ];
     expect(colunasDaAbaDados('larga', 2272, VAO, SEM_O_MEIO)).toEqual(tres);
