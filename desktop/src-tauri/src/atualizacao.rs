@@ -413,6 +413,17 @@ fn tem_chave_publica(app: &AppHandle) -> bool {
         .is_some_and(|chave| !chave.trim().is_empty())
 }
 
+/// Canal sem versão publicada (o estável nasce assim) não é erro: a hospedagem responde 404.
+// shortcut: o plugin junta todo status fora de 2xx em `ReleaseNotFound`, então um 5xx também passa por "sem novidade"; separar se atrapalhar.
+fn versao_do_canal<T>(
+    resultado: Result<Option<T>, tauri_plugin_updater::Error>,
+) -> Result<Option<T>, CodigoErro> {
+    match resultado {
+        Err(tauri_plugin_updater::Error::ReleaseNotFound) => Ok(None),
+        outro => outro.map_err(|_| CodigoErro::VerificacaoFalhou),
+    }
+}
+
 async fn verificar_canal(app: &AppHandle, canal: Canal) -> Result<(), CodigoErro> {
     // Build de desenvolvimento ou homologação sem endereço de teste: atualizador desligado.
     let Some(base) = app.state::<ConfigDesktop>().base_manifestos.clone() else {
@@ -455,10 +466,7 @@ async fn verificar_canal(app: &AppHandle, canal: Canal) -> Result<(), CodigoErro
         .build()
         .map_err(|_| CodigoErro::VerificacaoFalhou)?;
 
-    let encontrada = atualizador
-        .check()
-        .await
-        .map_err(|_| CodigoErro::VerificacaoFalhou)?;
+    let encontrada = versao_do_canal(atualizador.check().await)?;
     let Some(update) = encontrada else {
         mudar(app, |i| {
             if i.aceita_resultado(canal) {
@@ -974,6 +982,16 @@ pub fn atualizacao_janela_pronta(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn canal_sem_versao_nao_e_erro_mas_rede_e() {
+        use tauri_plugin_updater::Error;
+        assert!(matches!(
+            super::versao_do_canal::<()>(Err(Error::ReleaseNotFound)),
+            Ok(None)
+        ));
+        assert!(super::versao_do_canal::<()>(Err(Error::Network("fora do ar".into()))).is_err());
+    }
+
     use super::*;
     use crate::config::URL_MANIFESTOS_PRODUCAO;
 
