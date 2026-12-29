@@ -5,7 +5,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import java.net.URI;
 
 /**
- * Sincronização só de ida com o Google Agenda ({@code TREINOS_GOOGLE_AGENDA_HABILITADO}). Desligada por padrão: as rotas
+ * Sincronização de ida e volta com o Google Agenda ({@code TREINOS_GOOGLE_AGENDA_HABILITADO}). Desligada por padrão: as rotas
  * {@link ExigeGoogleAgenda} respondem 503 {@code GOOGLE_AGENDA_INDISPONIVEL}, o job não faz nada e a API sobe sem nenhuma
  * variável do Google. Ligada, a subida exige o client id, o client secret e as chaves de cifra (sem valor padrão).
  *

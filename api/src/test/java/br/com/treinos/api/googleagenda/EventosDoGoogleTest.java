@@ -16,7 +16,7 @@ class EventosDoGoogleTest {
     private static final LocalDate DIA = LocalDate.of(2026, 12, 7);
 
     private static Serie serie(LocalTime hora, String recorrencia, LocalDate ate, Integer vezes) {
-        return new Serie(DIA, hora, hora == null ? null : 60, "Sala", recorrencia, 0b0000101, ate, vezes);
+        return new Serie(DIA, hora, hora == null ? null : 60, "Sala", recorrencia, 0b0000101, ate, vezes, null);
     }
 
     private static String regra(String recorrencia) {
@@ -40,7 +40,7 @@ class EventosDoGoogleTest {
         assertThat(EventosDoGoogle.regra(serie(LocalTime.of(22, 0), "DIARIA", ate, null), List.of()))
                 .containsExactly("RRULE:FREQ=DAILY;UNTIL=20270101T025959Z");
         assertThat(EventosDoGoogle.regra(serie(null, "DIARIA", ate, null),
-                List.of(new Excecao(DIA.plusDays(1), true, null, null, null, null, null))))
+                List.of(new Excecao(DIA.plusDays(1), true, null, null, null, null, null, null))))
                 .containsExactly("RRULE:FREQ=DAILY;UNTIL=20261231", "EXDATE;VALUE=DATE:20261208");
     }
 
@@ -48,9 +48,9 @@ class EventosDoGoogleTest {
     @Test
     void serieComTodasAsOcorrenciasForaNaoVai() {
         LocalTime nove = LocalTime.of(9, 0);
-        Excecao excluida = new Excecao(DIA, true, null, null, null, null, null);
-        Excecao primeira = new Excecao(DIA, false, null, null, LocalTime.of(14, 0), null, null);
-        Excecao segunda = new Excecao(DIA.plusDays(1), false, DIA.plusDays(3), null, null, null, null);
+        Excecao excluida = new Excecao(DIA, true, null, null, null, null, null, null);
+        Excecao primeira = new Excecao(DIA, false, null, null, LocalTime.of(14, 0), null, null, null);
+        Excecao segunda = new Excecao(DIA.plusDays(1), false, DIA.plusDays(3), null, null, null, null, null);
 
         assertThat(EventosDoGoogle.temOcorrencia(serie(nove, "DIARIA", DIA, null), List.of(excluida))).isFalse();
         assertThat(EventosDoGoogle.temOcorrencia(serie(nove, "DIARIA", null, 2), List.of(primeira, segunda))).isFalse();
@@ -62,12 +62,12 @@ class EventosDoGoogleTest {
     void aOcorrenciaRemarcadaHerdaOQueNaoMudouEApagaOLocalVazio() {
         Serie s = serie(LocalTime.of(9, 0), "DIARIA", null, null);
         GoogleCliente.Evento movida = EventosDoGoogle.ocorrencia("a", s,
-                new Excecao(DIA, false, DIA.plusDays(2), null, null, null, ""));
+                new Excecao(DIA, false, DIA.plusDays(2), null, null, null, "", null));
         assertThat(movida.local()).isNull();
         assertThat(movida.inicio().toString()).isEqualTo("2026-12-09T12:00:00Z");
         assertThat(movida.fim().toString()).isEqualTo("2026-12-09T13:00:00Z");
         GoogleCliente.Evento diaTodo = EventosDoGoogle.ocorrencia("a", s,
-                new Excecao(DIA, false, null, true, null, null, null));
+                new Excecao(DIA, false, null, true, null, null, null, null));
         assertThat(diaTodo.inicio()).isEqualTo(DIA);
         assertThat(diaTodo.local()).isEqualTo("Sala");
     }

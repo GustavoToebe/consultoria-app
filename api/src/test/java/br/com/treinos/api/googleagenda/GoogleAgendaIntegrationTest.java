@@ -248,7 +248,7 @@ class GoogleAgendaIntegrationTest extends AbstractIntegrationTest {
     // ---- testes ----
 
     @Test
-    void eventoPessoalVaiComoCompromissoComARegraDaSerieENuncaOTitulo() throws Exception {
+    void comOTituloDesligadoEventoPessoalVaiComoCompromissoComARegraDaSerie() throws Exception {
         LocalDate dia = LocalDate.now(Fuso.BRASILIA).plusDays(10);
         String pessoal = agendaPessoal();
         Map<String, Object> semanal = pedidoDeEvento(pessoal, dia, "09:00", "Dentista fictício");
@@ -259,6 +259,7 @@ class GoogleAgendaIntegrationTest extends AbstractIntegrationTest {
         api.post("/agenda/eventos", admin, pedidoDeEvento(pessoal, dia.minusDays(20), "08:00", "Passado fictício"), 200);
 
         String agenda = conectar(admin);
+        api.put("/agenda/google/preferencias", admin, Map.of("mostrarTitulo", false), 200);
         job.rodar();
 
         String daSerie = agenda + "/" + hex(serie.path("id").asString());
@@ -476,7 +477,7 @@ class GoogleAgendaIntegrationTest extends AbstractIntegrationTest {
 
     /** O aviso de privacidade diz que a plataforma não recebe o e-mail da conta: o evento devolvido inteiro o traria. */
     @Test
-    void todaChamadaAoCalendarioPedeSoOId() throws Exception {
+    void nenhumaChamadaAoCalendarioTrazPessoaNemDescricao() throws Exception {
         conectar(admin);
         marcar(admin, "09:00");
         job.rodar();
@@ -488,7 +489,14 @@ class GoogleAgendaIntegrationTest extends AbstractIntegrationTest {
         var aoCalendario = GOOGLE.chamadas.stream()
                 .filter(c -> c.caminho().startsWith("/calendar/") && !"DELETE".equals(c.metodo())).toList();
         assertThat(aoCalendario).extracting(GoogleDeMentira.Chamada::metodo).contains("GET", "POST", "PUT");
-        assertThat(aoCalendario).allSatisfy(c -> assertThat(c.consulta()).isEqualTo("fields=id"));
+        assertThat(aoCalendario).allSatisfy(c -> {
+            if ("GET".equals(c.metodo()) && c.caminho().endsWith("/events")) {
+                assertThat(c.consulta()).contains("fields=items")
+                        .doesNotContain("creator", "organizer", "attendees", "description");
+            } else {
+                assertThat(c.consulta()).isEqualTo("fields=id");
+            }
+        });
     }
 
     @Test
