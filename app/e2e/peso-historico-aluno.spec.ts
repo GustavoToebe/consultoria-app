@@ -48,6 +48,10 @@ for (const largura of [390, 1280]) {
     await expect(resumo.getByText('80,5 kg', { exact: true })).toBeVisible();
     await expect(resumo.getByText('26/10 ·', { exact: true })).toBeVisible();
     await expect(resumo.getByText('desde 19/10', { exact: true })).toBeVisible();
+    // Com 3 registros, a linha do total desde o primeiro (peso-visual D8), com fala própria.
+    const total = page.getByLabel('Desde o começo: subiu 0,5 kg, comparado a 80,0 kg em 12/10/2026', { exact: true });
+    await expect(total.getByText('▲ +0,5 kg', { exact: true })).toBeVisible();
+    await expect(total.getByText('desde 12/10', { exact: true })).toBeVisible();
     // Os dois cartões antigos (último registro e desde o anterior, com a referência) não voltam.
     await expect(page.getByLabel(/^Desde o registro anterior/)).toHaveCount(0);
     await expect(page.getByText('81,2 kg em 19/10/2026', { exact: true })).toHaveCount(0);
@@ -166,6 +170,8 @@ for (const largura of [390, 1280]) {
     ] });
     const resumo = page.getByLabel('Último registro: 80,0 kg em 19/10/2026. Sem mudança desde 12/10.', { exact: true });
     await expect(resumo.getByText('sem mudança', { exact: true })).toBeVisible();
+    // Com 2 registros não há total: seria igual ao "desde o anterior".
+    await expect(page.getByLabel(/^Desde o começo/)).toHaveCount(0);
     const celula = page.getByLabel('Sem mudança desde 12/10', { exact: true });
     await expect(celula).toHaveText('Sem mudança');
     await expect(page.getByText(/(^|[^0-9])0,0 kg/)).toHaveCount(0);

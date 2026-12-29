@@ -184,6 +184,9 @@ for (const tema of Object.keys(TEMAS) as NomeDoTema[]) {
         // O resumo do aluno é um só (04/12): a variação fica na linha pequena dele, na mesma cor.
         const resumo = page.getByLabel('Último registro: 80,5 kg em 26/10/2026. Desceu 0,7 kg desde 19/10, contra a meta.', { exact: true });
         expect(await resumo.getByText('▼ −0,7 kg', { exact: true }).evaluate((e) => getComputedStyle(e).color)).toBe(rgb(cores.perigo));
+        // O total desde o primeiro (subiu 0,5) também segue a meta: com AUMENTAR, verde.
+        const total = page.getByLabel('Desde o começo: subiu 0,5 kg, comparado a 80,0 kg em 12/10/2026, a favor da meta', { exact: true });
+        expect(await total.getByText('▲ +0,5 kg', { exact: true }).evaluate((e) => getComputedStyle(e).color)).toBe(rgb(cores.sucesso));
         // A legenda explica o verde uma vez: o ponto é sempre o verde, mesmo quando o último registro foi contra a meta.
         const legenda = page.getByLabel('Verde: no caminho da sua meta', { exact: true });
         await expect(legenda.getByText('Verde: no caminho da meta', { exact: true })).toBeVisible();

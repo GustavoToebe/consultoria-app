@@ -62,6 +62,48 @@ export const NOVIDADES: readonly Novidade[] = [
     ]
   },
   {
+    "id": "nov-2026-12-iniciar-pasta-nova",
+    "data": "2026-12-28",
+    "titulo": "Copie a pasta e já entregue ao aluno no mesmo passo",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Planos",
+    "para": [
+      "PASTA_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Ao copiar ou renovar uma pasta, marque Iniciar a pasta nova: ela é publicada na hora ou agendada para a data de início, sem precisar publicar depois.",
+    "corpo": "",
+    "prs": [
+      583
+    ]
+  },
+  {
+    "id": "nov-2026-12-peso-desde-o-comeco",
+    "data": "2026-12-28",
+    "titulo": "O peso do aluno agora mostra o total desde o começo",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Alunos",
+    "para": [
+      "ALUNO_SENSIVEL_LER"
+    ],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "A partir de três registros, o cartão Peso mostra \"Desde o começo\": a diferença entre o último e o primeiro peso do aluno, também na revisão da atualização.",
+    "corpo": "",
+    "prs": [
+      583
+    ]
+  },
+  {
     "id": "nov-2026-12-proxima-atualizacao",
     "data": "2026-12-28",
     "titulo": "A próxima atualização aparece para o aluno mesmo depois da anterior",
@@ -77,6 +119,25 @@ export const NOVIDADES: readonly Novidade[] = [
     "resumo": "Ao mudar o período de uma pasta já respondida, a nova data passa a ser criada, e o Início do aluno mostra a próxima. A ficha avisa quando a pasta em uso está sem próxima atualização.",
     "corpo": "Em **Editar pasta**, se o aluno já enviou a atualização e você mudar as datas, o app sugere **Copiar para outro período** para começar um ciclo novo. Salvar continua funcionando.",
     "prs": []
+  },
+  {
+    "id": "nov-2026-12-web-atualiza-sozinha",
+    "data": "2026-12-28",
+    "titulo": "No navegador, o app passa a se atualizar sozinho",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Quando sai uma versão nova, o app no navegador (ou instalado pela tela inicial) troca sozinho num momento em que nada se perde: sem treino em andamento, edição por salvar ou envio em curso. Você e seus alunos continuam logados.",
+    "corpo": "",
+    "prs": [
+      583
+    ]
   },
   {
     "id": "nov-2026-12-campeonatos",

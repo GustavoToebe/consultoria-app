@@ -9,6 +9,7 @@ import { cargaDasPlacas, pesoEfetivoDaPlaca } from '../dominio/cargaEmPlacas';
 import { somaDaCargaExtra, type CargaExtra } from '../dominio/unidadeDeCarga';
 import { montagemDaSerie, type MontagemDoAparelho } from '../dominio/aparelho';
 import { lerAparelhosLocais, reenviarAparelhos, type AparelhoLocal } from '../dominio/aparelhoSincronizado';
+import { ocupadoAte } from '../plataforma/ocupado';
 import type { ChaveValor } from './armazenamento';
 import { pacoteNoFormatoAtual } from './formatoDoPacote';
 import type { PlacasSalvas } from './placasDoAluno';
@@ -678,7 +679,8 @@ export class RepositorioChaveValor implements RepositorioLocal {
   private emFila<T>(op: () => Promise<T>): Promise<T> {
     const resultado = this.fila.then(op, op);
     this.fila = resultado.catch(() => undefined);
-    return resultado;
+    // Gravação em curso segura a troca automática da web.
+    return ocupadoAte('gravando', resultado);
   }
 
   private async lerJson<T>(nome: string, padrao: T): Promise<T> {
