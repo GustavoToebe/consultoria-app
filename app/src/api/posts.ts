@@ -144,3 +144,27 @@ export const refazerPagina = (id: string, indice: number, corpo: { chave: string
   requisicao<Post>(`/posts/${seg(id)}/paginas/${indice}/refazer`, { metodo: 'POST', corpo, semRepetir: true });
 /** "Conferi": libera o download do texto da IA. Não muda a versão. */
 export const conferirPost = (id: string, versao: number) => requisicao<Post>(`/posts/${seg(id)}/revisao`, { metodo: 'POST', corpo: { versao } });
+
+// ---- Materiais prontos, publicados pela equipe na Central (só leitura; globais) ----
+
+export type TipoDeMaterial = 'VIDEO' | 'ARTE' | 'PAPEL_DE_PAREDE' | 'LOGO';
+export type FormatoDoMaterial = 'STORIES' | 'FEED' | 'COMPUTADOR' | 'CELULAR' | 'CLARO' | 'ESCURO';
+export interface ArquivoDeMaterial { id: string; formato: FormatoDoMaterial; tipoDeConteudo: 'image/jpeg' | 'image/png' | 'video/mp4'; tamanho: number }
+/** `ate` (AAAA-MM-DD) é o último dia em que aparece; com ele, entra no filtro "Datas". `arquivos` não traz a capa. */
+export interface Material {
+  id: string;
+  titulo: string;
+  tipo: TipoDeMaterial;
+  legenda: string | null;
+  ate: string | null;
+  temCapa: boolean;
+  arquivos: ArquivoDeMaterial[];
+}
+
+/** Mais novos primeiro; vazia sem material publicado ou sem bucket no servidor. */
+export const listarMateriais = () => requisicao<Material[]>('/posts/materiais');
+/** Imagem de prévia; só chame com `temCapa`. */
+export const capaDoMaterial = (id: string) => requisicao<Blob>(`/posts/materiais/${seg(id)}/capa`, { binario: true, limiteMs: 30_000 });
+/** URL de 5 min que baixa o arquivo (`Content-Disposition: attachment`), sem token. Peça só no toque. */
+export const linkDoMaterial = (id: string, arquivoId: string) =>
+  requisicao<{ url: string; expiraEm: string }>(`/posts/materiais/${seg(id)}/arquivos/${seg(arquivoId)}/link`, { metodo: 'POST' });

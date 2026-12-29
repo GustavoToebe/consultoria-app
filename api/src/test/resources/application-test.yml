@@ -231,6 +231,9 @@ treinos:
   # de mentira e contam as chamadas): os testes montam o job à mão e chamam buscar().
   comunicados:
     atraso-inicial-ms: 86400000
+  # Idem para os materiais da Central (MateriaisDaCentral).
+  materiais:
+    atraso-inicial-ms: 86400000
   # Plano aplicado DESLIGADO na suíte (ligado por padrão na produção): várias classes gravam direitos_locais no banco
   # compartilhado. O modo ligado tem as suas classes (PlanoAplicadoIntegrationTest e as com treinos.plano.aplicar=true) e os
   # padrões da produção, a ChavesPadraoDaProducaoIntegrationTest.
