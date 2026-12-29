@@ -360,18 +360,23 @@ export const AVISOS_DA_LEITURA_POR_IA = [
   'O app não inventa número: valor que o texto do laudo não mostra vem marcado para conferir.',
 ] as const;
 
+/** O que um anexo (PDF ou foto) aceita: o teto em bytes, o nome do documento nas mensagens e o do arquivo enviado. */
+export interface RegraDoAnexo { bytes: number; documento: string; arquivo: string }
+export const ANEXO_DO_EXAME: RegraDoAnexo = { bytes: LIMITES_DO_EXAME.arquivoBytes, documento: 'laudo', arquivo: 'exame' };
+const megas = (r: RegraDoAnexo) => Math.floor(r.bytes / 1_000_000);
+
 /**
  * O arquivo escolhido, antes de enviar, pelos primeiros bytes (o nome e o tipo que o sistema informa enganam; a API confere de
  * novo). O erro diz QUAL arquivo: vários são escolhidos de uma vez. Foto grande não é erro: ela é reduzida no aparelho.
  */
-export function tipoDoArquivoEscolhido({ nome, tamanho, inicio }: { nome: string; tamanho: number | null; inicio: Uint8Array }): { tipo: 'PDF' | 'JPEG' } | { erro: string } {
+export function tipoDoArquivoEscolhido({ nome, tamanho, inicio }: { nome: string; tamanho: number | null; inicio: Uint8Array }, regra: RegraDoAnexo = ANEXO_DO_EXAME): { tipo: 'PDF' | 'JPEG' } | { erro: string } {
   if (String.fromCharCode(...inicio.subarray(0, 5)) === '%PDF-') {
-    return tamanho !== null && tamanho > LIMITES_DO_EXAME.arquivoBytes ? { erro: `“${nome}” passa de 10 MB. Envie um PDF menor ou uma foto do laudo.` } : { tipo: 'PDF' };
+    return tamanho !== null && tamanho > regra.bytes ? { erro: `“${nome}” passa de ${megas(regra)} MB. Envie um PDF menor ou uma foto do ${regra.documento}.` } : { tipo: 'PDF' };
   }
   return formatoPelaAssinatura(inicio) ? { tipo: 'JPEG' } : { erro: `“${nome}” não é PDF nem foto. Escolha outro arquivo.` };
 }
 
-export const MENSAGEM_DA_FOTO_GRANDE = 'A foto passa de 10 MB mesmo depois de reduzida. Escolha outra.';
+export const mensagemDaFotoGrande = (regra: RegraDoAnexo): string => `A foto passa de ${megas(regra)} MB mesmo depois de reduzida. Escolha outra.`;
 /** A foto foi reconhecida, mas não entrou (estragada, grande demais mesmo reduzida): a mensagem com o nome dela. */
 export const erroDaFotoDoExame = (nome: string, mensagem: string): string => `“${nome}” não entrou. ${mensagem}`;
 

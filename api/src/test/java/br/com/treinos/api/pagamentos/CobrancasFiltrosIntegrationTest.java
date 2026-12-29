@@ -135,6 +135,7 @@ class CobrancasFiltrosIntegrationTest extends AbstractIntegrationTest {
         corpo.put("tipo", tipo);
         corpo.put("categoria", categoria);
         corpo.put("versao", null);
+        corpo.put("pedidoId", UUID.randomUUID());
         api.post("/financeiro/lancamentos", admin, corpo, 200);
     }
 

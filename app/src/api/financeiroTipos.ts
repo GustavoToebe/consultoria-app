@@ -253,6 +253,8 @@ export interface BaixaManualRequest {
   forma: FormaDePagamento;
   observacao?: string | null;
   versao: number;
+  /** "Entrou na conta"; omitida = a padrão da forma. */
+  contaId?: string | null;
 }
 
 /** Desfazer a baixa e cancelar a cobrança: motivo obrigatório, versão conferida. */
@@ -345,6 +347,7 @@ export interface BaixaEmLoteRequest {
   data: string;
   forma: FormaDePagamento;
   observacao?: string | null;
+  contaId?: string | null;
 }
 
 /**
@@ -434,13 +437,37 @@ export type FiltroDeSituacao = 'TODAS' | 'ABERTA' | 'A_VENCER' | 'VENCIDA' | 'PA
 
 // ---- Lançamentos avulsos ----
 
+export type SituacaoDeLancamento = 'PAGO' | 'A_PAGAR';
+export type Repeticao = 'MENSAL' | 'ANUAL' | 'PARCELADO';
+export type EscopoDoLancamento = 'SO_ESTA' | 'ESTA_E_PROXIMAS';
+export type FormaDoLancamento = 'DINHEIRO' | 'PIX' | 'BOLETO' | 'CARTAO' | 'TRANSFERENCIA' | 'OUTRO';
+
+/**
+ * O PUT substitui o lançamento (`situacao` omitida mantém a atual). `data`: quando saiu ou entrou; a pagar, o vencimento.
+ * `valorCentavos`: no parcelado, o de cada parcela.
+ */
 export interface LancamentoRequest {
   data: string;
   descricao: string;
   valorCentavos: number;
   tipo: TipoDeLancamento;
+  /** Texto livre; a API o liga à categoria cadastrada quando não vem `categoriaId`. */
   categoria?: string | null;
   versao?: number | null;
+  /** Mande sempre ao criar: o mesmo de novo não duplica (com outro conteúdo, 409 `PEDIDO_JA_USADO`). */
+  pedidoId?: string;
+  categoriaId?: string | null;
+  contaId?: string | null;
+  /** Mande sempre ao editar: sem ela, conta, para quem, forma e observação omitidos ficam como estão. */
+  situacao?: SituacaoDeLancamento | null;
+  /** Só ao criar uma saída. `parcelas` (2 a 24) só no parcelado. */
+  repeticao?: Repeticao | null;
+  parcelas?: number | null;
+  /** Só ao editar um item que se repete. */
+  escopo?: EscopoDoLancamento | null;
+  paraQuem?: string | null;
+  forma?: FormaDoLancamento | null;
+  observacao?: string | null;
 }
 
 export interface LancamentoResponse {
@@ -451,6 +478,112 @@ export interface LancamentoResponse {
   tipo: TipoDeLancamento;
   categoria: string | null;
   criadoEm: string;
+  versao: number;
+  categoriaId: string | null;
+  contaId: string | null;
+  situacao: SituacaoDeLancamento;
+  vencimento: string | null;
+  paraQuem: string | null;
+  forma: FormaDoLancamento | null;
+  observacao: string | null;
+  temComprovante: boolean;
+  /** Nulos quando não se repete. */
+  repeticao: Repeticao | null;
+  parcela: number | null;
+  parcelas: number | null;
+}
+
+// ---- Contas, transferências e categorias (Movimentações) ----
+
+export type TipoDeConta = 'BANCO' | 'DINHEIRO' | 'RECEBIMENTO';
+export type OrigemDoRecebimento = 'OVERTRAINING_PAY' | 'INFINITEPAY' | 'KIWIFY' | 'PIX_DIRETO' | 'DINHEIRO' | 'TRANSFERENCIA' | 'OUTRO';
+export type GrupoDeCategoria = 'RECEITA' | 'DESPESA' | 'RETIRADA';
+
+export interface ContaRequest {
+  nome: string;
+  tipo: TipoDeConta;
+  saldoInicialCentavos: number;
+  dataInicial: string;
+  versao?: number | null;
+}
+
+export interface ContaFinanceira {
+  id: string;
+  nome: string;
+  tipo: TipoDeConta;
+  saldoInicialCentavos: number;
+  dataInicial: string;
+  arquivada: boolean;
+  /** O registrado no app, não o do banco. */
+  saldoCentavos: number;
+  /** Com movimentação, só arquivar. */
+  temMovimentacao: boolean;
+  versao: number;
+}
+
+export interface PadraoDoRecebimento {
+  origem: OrigemDoRecebimento;
+  /** Nulo tira o padrão. */
+  contaId: string | null;
+}
+
+export interface Contas {
+  contas: ContaFinanceira[];
+  /** Só as não arquivadas. */
+  saldoSomadoCentavos: number;
+  padroes: PadraoDoRecebimento[];
+  semConta: { pagamentos: number; lancamentos: number };
+  comprovanteDisponivel: boolean;
+}
+
+/** Com `origem`, só os pagamentos daquela forma. */
+export interface DefinirContaRequest {
+  de?: string | null;
+  ate?: string | null;
+  origem?: OrigemDoRecebimento | null;
+}
+
+export interface TransferenciaRequest {
+  pedidoId?: string;
+  origemId: string;
+  destinoId: string;
+  valorCentavos: number;
+  data: string;
+  descricao?: string | null;
+  versao?: number | null;
+}
+
+export interface Transferencia {
+  id: string;
+  origemId: string;
+  destinoId: string;
+  valorCentavos: number;
+  data: string;
+  descricao: string | null;
+  versao: number;
+}
+
+export interface PaginaTransferencias {
+  itens: Transferencia[];
+  total: number;
+  pagina: number;
+}
+
+export interface CategoriaRequest {
+  nome: string;
+  grupo: GrupoDeCategoria;
+  versao?: number | null;
+}
+
+export interface Categoria {
+  id: string;
+  nome: string;
+  grupo: GrupoDeCategoria;
+  /** Só nas prontas. */
+  codigo: string | null;
+  arquivada: boolean;
+  /** Usada ou pronta: o grupo não muda. */
+  usada: boolean;
   versao: number;
 }
 
@@ -545,11 +678,14 @@ export interface ResultadoDoMes {
   resultadoCentavos: number | null;
 }
 
-/** Na Fase 1 não há taxa conhecida: `disponivel` é sempre falso e nada é descontado. */
+/** Só o que tem líquido informado pelo provedor, já sem a retenção da plataforma; nada é estimado. */
 export interface Liquido {
+  /** Sempre falso, para o app antigo não mostrar o bruto como líquido: decida por `liquidoCentavos`. */
   disponivel: boolean;
   motivo: string | null;
   brutoCentavos: number | null;
+  liquidoCentavos: number | null;
+  cobrancasSemLiquido: number;
 }
 
 /**

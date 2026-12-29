@@ -102,6 +102,7 @@ public class ContratacaoDaAprovacao {
             baixada.registrarAsaasCobranca(paga.getTransacao());
         }
         baixada.registrarValorLiquido(paga.getValorLiquidoCentavos());
+        baixada.reter(paga.getRetencaoCentavos());
         paga.vincular(baixada.getId());
         cobrancas.flush();
         auditoria.registrarEvento("PAGAMENTO_ONLINE_VINCULADO", "COBRANCA", baixada.getId(),

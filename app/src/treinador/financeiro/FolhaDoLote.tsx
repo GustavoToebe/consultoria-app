@@ -22,6 +22,7 @@ import { Folha } from '../../ui/Folha';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Texto } from '../../ui/Texto';
+import { useContaDaBaixa } from './CampoDaConta';
 
 const OPCOES_DE_FORMA = FORMAS_MANUAIS.map((f) => ({ valor: f.valor as FormaDePagamento | null, rotulo: f.rotulo }));
 
@@ -53,6 +54,7 @@ export function FolhaDoLote({ itens, aoTirar, aoRegistrar, aoTrocar, aoFechar }:
   const [saidas, setSaidas] = useState<string | null>(null);
   const [relendo, setRelendo] = useState(false);
 
+  const conta = useContaDaBaixa(forma);
   const hoje = hojeEmBrasilia();
   const iso = dataDaTela(data);
   const erroDaBaixa = validarBaixa({ data: iso ?? null, forma }, hoje);
@@ -74,7 +76,7 @@ export function FolhaDoLote({ itens, aoTirar, aoRegistrar, aoTrocar, aoFechar }:
     setEnviando(true);
     setErro(null);
     registrarPagamentosEmLote({
-      itens: enviadas.map((c) => ({ cobrancaId: c.id, versao: c.versao })), data: iso, forma, observacao: observacao.trim() || null,
+      itens: enviadas.map((c) => ({ cobrancaId: c.id, versao: c.versao })), data: iso, forma, observacao: observacao.trim() || null, ...conta.noPedido,
     }).then(
       ({ resultados }) => {
         const resumo = resumoDoLote(enviadas.map((c) => c.id), resultados);
@@ -198,6 +200,7 @@ export function FolhaDoLote({ itens, aoTirar, aoRegistrar, aoTrocar, aoFechar }:
         {/* Empilhadas como na baixa de uma cobrança: as quatro formas não cabem ao lado da data na folha. */}
         <CampoData rotulo="Data do pagamento" valor={data} aoMudar={setData} erro={dataInvalida} />
         <Escolha rotulo="Forma de pagamento" opcoes={OPCOES_DE_FORMA} valor={forma} aoMudar={setForma} />
+        {conta.campo}
         <Campo rotulo="Observação (opcional)" valor={observacao} aoMudar={setObservacao} linhas={2} maxLength={LIMITES.observacao}
           ajuda="Vai para todas as cobranças do lote. Só a equipe vê; o aluno não." />
         {erro && !confirmando ? <MensagemErro texto={textoDoErro(erro)} erro={erro} /> : null}

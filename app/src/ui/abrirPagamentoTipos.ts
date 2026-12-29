@@ -1,5 +1,7 @@
 /** Pede o link de pagamento à API (`POST /aluno/financeiro/cobrancas/{id}/link`). */
 export type BuscarLinkDePagamento = () => Promise<{ url: string }>;
+/** O que a aba em branco diz enquanto o link não chega (web). */
+export interface TextosDaEspera { titulo: string; texto: string }
 
 /**
  * O que aconteceu com o "Pagar":

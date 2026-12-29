@@ -24,6 +24,17 @@ import type {
   TipoDeLancamento,
   LancamentoRequest,
   LancamentoResponse,
+  Categoria,
+  CategoriaRequest,
+  ContaFinanceira,
+  ContaRequest,
+  Contas,
+  DefinirContaRequest,
+  EscopoDoLancamento,
+  PadraoDoRecebimento,
+  PaginaTransferencias,
+  Transferencia,
+  TransferenciaRequest,
   LinkDePagamento,
   MotivoRequest,
   Painel,
@@ -3423,12 +3434,50 @@ export const alterarLancamento = (id: string, corpo: LancamentoRequest) =>
     metodo: "PUT",
     corpo,
   });
-/** A versão vai na query, não no corpo. */
-export const excluirLancamento = (id: string, versao: number) =>
+/** A versão vai na query, não no corpo. `escopo` só num item que se repete. */
+export const excluirLancamento = (id: string, versao: number, escopo?: EscopoDoLancamento) =>
   requisicao<void>(
-    `/financeiro/lancamentos/${seg(id)}${consultaFinanceiro({ versao })}`,
+    `/financeiro/lancamentos/${seg(id)}${consultaFinanceiro({ versao, escopo })}`,
     { metodo: "DELETE" },
   );
+/** `arquivo`: FormData com o campo `arquivo` (PDF, ou JPEG já reduzido), até 5 MB. */
+export const anexarComprovante = (id: string, arquivo: FormData) =>
+  requisicao<LancamentoResponse>(`/financeiro/lancamentos/${seg(id)}/comprovante`, { metodo: "POST", corpo: arquivo });
+/** Endereço de leitura curto, pedido no toque. */
+export const linkDoComprovante = (id: string) =>
+  requisicao<{ url: string; expiraEm: string }>(`/financeiro/lancamentos/${seg(id)}/comprovante`);
+export const removerComprovante = (id: string) =>
+  requisicao<LancamentoResponse>(`/financeiro/lancamentos/${seg(id)}/comprovante`, { metodo: "DELETE" });
+
+// Contas, "onde cai cada recebimento", transferências e categorias (Movimentações).
+export const contasDoFinanceiro = () => requisicao<Contas>("/financeiro/contas");
+export const criarConta = (corpo: ContaRequest) =>
+  requisicao<ContaFinanceira>("/financeiro/contas", { metodo: "POST", corpo });
+export const alterarConta = (id: string, corpo: ContaRequest) =>
+  requisicao<ContaFinanceira>(`/financeiro/contas/${seg(id)}`, { metodo: "PUT", corpo });
+export const arquivarConta = (id: string, arquivar: boolean) =>
+  requisicao<ContaFinanceira>(`/financeiro/contas/${seg(id)}/${arquivar ? "arquivar" : "desarquivar"}`, { metodo: "POST" });
+export const excluirConta = (id: string, versao: number) =>
+  requisicao<void>(`/financeiro/contas/${seg(id)}${consultaFinanceiro({ versao })}`, { metodo: "DELETE" });
+export const definirContaPadrao = (corpo: PadraoDoRecebimento) =>
+  requisicao<void>("/financeiro/contas/padroes", { metodo: "PUT", corpo });
+export const definirContaDoQueEstaSemConta = (id: string, corpo: DefinirContaRequest) =>
+  requisicao<{ pagamentos: number; lancamentos: number }>(`/financeiro/contas/${seg(id)}/definir-sem-conta`, { metodo: "POST", corpo });
+export const listarTransferencias = (pagina = 0) =>
+  requisicao<PaginaTransferencias>(`/financeiro/transferencias${consultaFinanceiro({ pagina })}`);
+export const transferir = (corpo: TransferenciaRequest) =>
+  requisicao<Transferencia>("/financeiro/transferencias", { metodo: "POST", corpo });
+export const alterarTransferencia = (id: string, corpo: TransferenciaRequest) =>
+  requisicao<Transferencia>(`/financeiro/transferencias/${seg(id)}`, { metodo: "PUT", corpo });
+export const excluirTransferencia = (id: string, versao: number) =>
+  requisicao<void>(`/financeiro/transferencias/${seg(id)}${consultaFinanceiro({ versao })}`, { metodo: "DELETE" });
+export const categoriasDoFinanceiro = () => requisicao<Categoria[]>("/financeiro/categorias");
+export const criarCategoria = (corpo: CategoriaRequest) =>
+  requisicao<Categoria>("/financeiro/categorias", { metodo: "POST", corpo });
+export const alterarCategoria = (id: string, corpo: CategoriaRequest) =>
+  requisicao<Categoria>(`/financeiro/categorias/${seg(id)}`, { metodo: "PUT", corpo });
+export const arquivarCategoria = (id: string, arquivar: boolean) =>
+  requisicao<Categoria>(`/financeiro/categorias/${seg(id)}/${arquivar ? "arquivar" : "desarquivar"}`, { metodo: "POST" });
 
 /** O que o aluno vê do próprio plano e das cobranças. `plano` nulo = nada contratado. */
 export const financeiroDoAluno = () =>
