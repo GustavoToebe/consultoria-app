@@ -40,32 +40,40 @@ export function AbaDaAparencia({ documento, indice, marca, envio, baixar, aoMuda
   const { cores: tema } = useTema();
   const { cores } = documento;
   const comLogo = !!(marca.logoUrl || marca.logoEscuraUrl);
+  // No Neon o fundo e o texto são do estilo: só o destaque (o brilho) se escolhe.
+  const neon = documento.estilo === 'NEON';
+  const corDaMarca = paletasDoPost(marca.corPrimaria)[0].cores.destaque;
   return (
     <View style={estilos.bloco}>
       <EscolhaDoEstilo documento={documento} indice={indice} marca={marca} baixar={baixar} aoMudar={aoMudar} />
       {documento.estilo === 'TEXTO' ? <QuemAssina documento={documento} marca={marca} envio={envio} baixar={baixar} aoMudar={aoMudarAutor} aoEscolherFoto={aoEscolherFoto} aoSoltarFoto={aoSoltarFoto} /> : null}
       <Escolha rotulo="Formato" distribuida="larguraToda" valor={documento.formato} aoMudar={(formato) => aoMudar({ formato })}
         opcoes={FORMATOS_DA_ARTE.map((f) => ({ valor: f, rotulo: `${NOMES_DO_FORMATO[f]} ${PROPORCAO_DO_FORMATO[f]}` }))} />
-      <GradeDeAmostras rotulo="Paleta" rotuloVisivel minimo={88} maximo={6}>
-        {paletasDoPost(marca.corPrimaria).map((p) => (
-          <OpcaoDeAmostra key={p.id} nome={p.nome} selecionada={mesmasCores(p.cores, cores)} largura={AMOSTRA.largura} altura={AMOSTRA.altura} raio={8} aoEscolher={() => aoMudar({ cores: p.cores })}>
-            <View style={[estilos.amostra, { backgroundColor: p.cores.fundo, borderColor: tema.divisor }]}>
-              <Texto aria-hidden cor={p.cores.texto} style={estilos.letra}>Aa</Texto>
-              <View style={[estilos.barra, { backgroundColor: p.cores.destaque }]} />
-            </View>
-          </OpcaoDeAmostra>
-        ))}
-      </GradeDeAmostras>
+      {neon ? null : (
+        <GradeDeAmostras rotulo="Paleta" rotuloVisivel minimo={88} maximo={6}>
+          {paletasDoPost(marca.corPrimaria).map((p) => (
+            <OpcaoDeAmostra key={p.id} nome={p.nome} selecionada={mesmasCores(p.cores, cores)} largura={AMOSTRA.largura} altura={AMOSTRA.altura} raio={8} aoEscolher={() => aoMudar({ cores: p.cores })}>
+              <View style={[estilos.amostra, { backgroundColor: p.cores.fundo, borderColor: tema.divisor }]}>
+                <Texto aria-hidden cor={p.cores.texto} style={estilos.letra}>Aa</Texto>
+                <View style={[estilos.barra, { backgroundColor: p.cores.destaque }]} />
+              </View>
+            </OpcaoDeAmostra>
+          ))}
+        </GradeDeAmostras>
+      )}
       <View role="group" aria-label="Cores deste post" style={estilos.cores}>
         <Texto variante="rotulo" cor={tema.texto}>Cores deste post</Texto>
-        {PECAS.map(({ cor, nome }) => (
+        {neon ? <Texto variante="suave">No Neon o fundo é escuro e o texto é claro. A cor vale no brilho.</Texto> : null}
+        {PECAS.filter(({ cor }) => !neon || cor === 'destaque').map(({ cor, nome }) => (
           <CorDaPeca key={cor} nome={nome} cor={cores[cor]} aoMudar={(hex) => aoMudar({ cores: { ...cores, [cor]: hex } })}
             previa={(hex, largura) => (
               <PreviaDaPagina documento={{ ...documento, formato: 'QUADRADO', cores: { ...cores, [cor]: hex } }} pagina={documento.paginas[indice]} marca={marca} largura={Math.min(largura, 160)} nome="Prévia da cor" baixar={baixar} />
             )} />
         ))}
+        {neon && cores.destaque.toUpperCase() !== corDaMarca.toUpperCase()
+          ? <Botao rotulo="Usar a cor da marca" tipo="secundario" aoTocar={() => aoMudar({ cores: { ...cores, destaque: corDaMarca } })} /> : null}
       </View>
-      {contrasteBaixo(cores) ? (
+      {!neon && contrasteBaixo(cores) ? (
         <Alerta tom="atencao" titulo="Texto difícil de ler"
           texto={`O contraste entre o fundo e o texto é ${contrasteDoPost(cores).toFixed(1).replace('.', ',')}:1. O recomendado é ${CONTRASTE_MINIMO.toFixed(1).replace('.', ',')}:1 ou mais.`}>
           <Botao rotulo="Corrigir contraste" tipo="secundario" aoTocar={() => aoMudar({ cores: comContrasteCorrigido(cores) })} />

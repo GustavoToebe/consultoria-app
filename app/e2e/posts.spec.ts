@@ -688,7 +688,7 @@ for (const largura of LARGURAS) {
       await page.getByRole('link', { name: 'Novo post' }).click();
       await page.getByRole('tab', { name: 'Aparência' }).click();
       const estilos = page.getByRole('radiogroup', { name: 'Estilo' });
-      await expect(estilos.getByRole('radio')).toHaveCount(5);
+      await expect(estilos.getByRole('radio')).toHaveCount(6);
       await expect(estilos.getByRole('radio', { name: 'Minimalista' })).toHaveAttribute('aria-checked', 'true');
       await capturarInteira(page, `estilos-em-branco-${largura}-claro`, 2000);
       await estilos.getByRole('radio', { name: 'Impacto' }).click();
@@ -733,6 +733,37 @@ for (const largura of LARGURAS) {
       await page.reload();
       await escolherTipo(page, 'Texto');
       await expect(page.getByLabel('Texto da página')).toHaveValue('Este fica guardado');
+      expect(api.errosDaPagina).toEqual([]);
+    });
+
+    test('Neon: só a cor do brilho se escolhe, e "Usar este estilo em tudo" vale nos posts novos', async ({ page }) => {
+      const api = await abrir(page, { largura, posts: [], rotas: { 'PUT /posts/estilo-padrao': (_p, route) => route.fulfill({ status: 204 }) } });
+      await page.getByRole('link', { name: 'Novo post' }).click();
+      await page.getByLabel('Título da página').fill('Voltar a treinar sem complicar');
+      await page.getByRole('tab', { name: 'Aparência' }).click();
+      const estilos = page.getByRole('radiogroup', { name: 'Estilo' });
+      await expect(page.getByText('Minimalista é o estilo padrão')).toBeVisible();
+      await estilos.getByRole('radio', { name: 'Neon' }).click();
+      await expect(estilos.getByRole('radio', { name: 'Neon' })).toHaveAttribute('aria-checked', 'true');
+      await expect(page.getByRole('radiogroup', { name: 'Paleta' })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /^Cor do fundo:/ })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /^Cor de destaque:/ })).toBeVisible();
+      await expect(page.getByText('Trocar de estilo não gasta créditos')).toBeVisible();
+      await page.getByRole('button', { name: /^Usar este estilo em tudo/ }).click();
+      await expect(page.getByText('Os próximos posts começam em Neon.')).toBeVisible();
+      await expect(page.getByText('Neon é o estilo padrão')).toBeVisible();
+      expect(api.pedidos.filter((p) => p.caminho === '/posts/estilo-padrao').map((p) => p.corpo)).toEqual([{ estilo: 'NEON' }]);
+      await semRolagemLateral(page);
+      await capturarInteira(page, `neon-aparencia-${largura}-claro`, 2000);
+
+      // Sem recarregar o app: o post novo já nasce no estilo padrão.
+      await page.getByRole('button', { name: 'Salvar rascunho' }).click();
+      await expect(page.getByText('Rascunho salvo.')).toBeVisible();
+      expect(api.servidor.guardados()[0].documento.estilo).toBe('NEON');
+      await page.goBack();
+      await page.getByRole('link', { name: 'Novo post' }).first().click();
+      await page.getByRole('tab', { name: 'Aparência' }).last().click();
+      await expect(page.getByRole('radio', { name: 'Neon' }).last()).toHaveAttribute('aria-checked', 'true');
       expect(api.errosDaPagina).toEqual([]);
     });
 
@@ -964,9 +995,10 @@ for (const largura of [360, 390, 430, 768, 1366, 1920, 2560, 3440]) {
     await semRolagemLateral(page);
     if (largura < 2560) await page.getByRole('tab', { name: 'Aparência' }).click();
     const caixas = await page.getByRole('radiogroup', { name: 'Estilo' }).getByRole('radio').evaluateAll((nos) => nos.map((n) => { const c = n.getBoundingClientRect(); return { y: Math.round(c.y), altura: c.height, largura: c.width }; }));
-    // Os quatro estilos numa linha; o Post de texto na linha dele, na largura toda.
-    expect(new Set(caixas.slice(0, 4).map((c) => c.y)).size).toBe(1);
-    expect(caixas[4].y).toBeGreaterThan(caixas[0].y);
+    // No celular os cinco estilos vão três por linha (com folga, os cinco cabem numa); o Post de texto fica na linha dele.
+    const porLinha = caixas.slice(0, 5).filter((c) => c.y === caixas[0].y).length;
+    expect(largura < 768 ? [3] : [3, 5]).toContain(porLinha);
+    expect(caixas[5].y).toBeGreaterThan(caixas[4].y);
     for (const c of caixas) expect(Math.min(c.altura, c.largura)).toBeGreaterThanOrEqual(44);
     // A foto e os campos lado a lado: nada sobra ao lado da foto.
     const foto = (await page.getByRole('button', { name: /^Foto de quem assina/ }).boundingBox())!;

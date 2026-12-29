@@ -305,6 +305,32 @@ class PostsIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void usarEsteEstiloEmTudoGuardaOPadraoSoDaConsultoriaENaoMexeNosPosts() throws Exception {
+        String id = criar(admin).get("id").asString();
+        JsonNode vizinho = api.novoTreinador();
+        assertThat(api.get("/consultoria", admin, 200).at("/marca/estiloDosPosts").asString()).isEqualTo("MINIMALISTA");
+
+        api.put("/posts/estilo-padrao", membro(Set.of("POST_ALTERAR")), Map.of("estilo", "NEON"), 204);
+        assertThat(api.get("/consultoria", admin, 200).at("/marca/estiloDosPosts").asString()).isEqualTo("NEON");
+        assertThat(api.get("/consultoria", vizinho, 200).at("/marca/estiloDosPosts").asString()).isEqualTo("MINIMALISTA");
+        JsonNode antigo = api.get("/posts/" + id, admin, 200);
+        assertThat(antigo.at("/documento/estilo").asString()).isEqualTo("MINIMALISTA");
+        assertThat(antigo.get("versao").asLong()).isZero();
+
+        for (Map<String, String> ruim : List.of(Map.of("estilo", "TEXTO"), Map.of("estilo", "ROSA"), Map.<String, String>of())) {
+            assertThat(api.put("/posts/estilo-padrao", admin, ruim, 422).get("codigo").asString()).isEqualTo("POST_INVALIDO");
+        }
+        api.put("/posts/estilo-padrao", membro(Set.of("TREINO_LER")), Map.of("estilo", "IMPACTO"), 403);
+
+        // O post no Neon volta como foi e sai no arquivo com o fundo quase preto, sejam quais forem as cores dele.
+        Map<String, Object> documento = documento(List.of(pagina("Título", "LISO", null)));
+        documento.put("estilo", "NEON");
+        String neon = api.post("/posts", admin, comDocumento(documento, null), 200).get("id").asString();
+        assertThat(api.get("/posts/" + neon, admin, 200).at("/documento/estilo").asString()).isEqualTo("NEON");
+        perto(imagem(exportar(neon, admin, "FEED")), new Color(0x07090A));
+    }
+
+    @Test
     void outraConsultoriaNaoVeNemMexe() throws Exception {
         String id = criar(admin).get("id").asString();
         String foto = enviarImagem(id, admin, FotosDeTeste.jpeg(Color.GREEN), 200).get("id").asString();

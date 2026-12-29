@@ -3,6 +3,7 @@
  */
 
 import type { OpcoesPdf } from '../dominio/configuracaoPdf';
+import type { EstiloDoPost } from './posts';
 import type { ModoDoEditor } from '../dominio/preferencias';
 import type { CargaExtra } from '../dominio/unidadeDeCarga';
 import type { MontagemDoAparelho } from '../dominio/aparelho';
@@ -29,6 +30,8 @@ export interface Marca {
   opcoesPdf?: OpcoesPdf | null;
   /** "via Overtraining" nos cartões de compartilhar (D8); ausente (pacote salvo antes do campo) = `true`, ver `dominio/viaOvertraining`. */
   mostrarViaOvertraining?: boolean;
+  /** Estilo em que os posts novos começam ("Usar este estilo em tudo"); ausente = `MINIMALISTA`. */
+  estiloDosPosts?: EstiloDoPost;
 }
 
 export interface UsuarioResumo {

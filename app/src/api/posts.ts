@@ -10,8 +10,11 @@ export type FundoDaPagina = 'LISO' | 'DESTAQUE' | 'IMAGEM';
 export type FocoDaImagem = 'CENTRO' | 'CIMA' | 'BAIXO' | 'ESQUERDA' | 'DIREITA';
 export type PosicaoDoTexto = 'TOPO' | 'MEIO' | 'BASE';
 
-/** `TEXTO` é o "Post de texto": foto ou logo, nome e @, sem a marca no pé. */
-export type EstiloDoPost = 'IMPACTO' | 'ELEGANTE' | 'MODERNO' | 'MINIMALISTA' | 'TEXTO';
+/**
+ * `TEXTO` é o "Post de texto": foto ou logo, nome e @, sem a marca no pé. No `NEON` o fundo é quase preto e o texto claro,
+ * sejam quais forem as cores do post: o destaque vira o brilho.
+ */
+export type EstiloDoPost = 'IMPACTO' | 'ELEGANTE' | 'MODERNO' | 'NEON' | 'MINIMALISTA' | 'TEXTO';
 export type TipoDePagina = 'CAPA' | 'TEXTO' | 'LISTA' | 'MITO_REALIDADE' | 'COMPARACAO' | 'FRASE' | 'CHAMADA_FINAL';
 export type TamanhoDaMarca = 'PEQUENA' | 'MEDIA' | 'GRANDE' | 'SO_NOME';
 /** Quem assina o "Post de texto". Nome vazio = o da consultoria; `arroba` sem o "@"; `imagemId` é uma imagem do post. */
@@ -106,6 +109,8 @@ export interface ConsumoDaEscrita { minimo: number; maximo: number; disponivel: 
 
 const seg = (valor: string) => encodeURIComponent(valor);
 
+/** "Usar este estilo em tudo": os posts novos da consultoria começam nele; os já criados não mudam. */
+export const usarEstiloEmTudo = (estilo: EstiloDoPost) => requisicao<void>('/posts/estilo-padrao', { metodo: 'PUT', corpo: { estilo } });
 /** Do mais recente para o mais antigo; no máximo 100. */
 export const listarPosts = () => requisicao<ResumoDoPost[]>('/posts');
 /** Até 8; vazia quando a busca do dia não trouxe nada. Não depende do assistente ligado. */

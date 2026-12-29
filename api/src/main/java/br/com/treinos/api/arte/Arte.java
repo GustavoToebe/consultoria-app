@@ -11,12 +11,25 @@ import java.util.List;
  */
 public record Arte(int largura, int altura, String fundo, List<Elemento> elementos) {
 
-    public sealed interface Elemento permits Forma, Foto, Desfoque, Logo, Texto {
+    public sealed interface Elemento permits Forma, Halo, Foto, Desfoque, Logo, Texto {
         Retangulo lugar();
     }
 
     /** Retângulo de uma cor só, com cantos arredondados se {@code raio} > 0. */
     public record Forma(Retangulo lugar, String cor, int raio) implements Elemento {
+    }
+
+    /**
+     * Luz difusa atrás de tudo: degradê radial na elipse do lugar, da cor no meio (a {@code opacidade} em %) até sumir na borda.
+     */
+    public record Halo(Retangulo lugar, String cor, int opacidade) implements Elemento {
+    }
+
+    /**
+     * Brilho em volta das letras: {@code camadas} contornos da cor, um sobre o outro, cada um com a {@code opacidade} em %; o
+     * mais largo passa {@code raio} px do desenho da letra. Sem desfoque: a tela e o arquivo fazem a mesma conta.
+     */
+    public record Brilho(String cor, int raio, int camadas, int opacidade) {
     }
 
     /** A foto {@code indice} da lista que o renderizador recebe, cobrindo o lugar com o enquadramento dela. */
@@ -43,10 +56,11 @@ public record Arte(int largura, int altura, String fundo, List<Elemento> element
      */
     public record Texto(Retangulo lugar, String texto, FonteDaArte fonte, String cor, int maximo, int minimo, int linhas,
                         @JsonInclude(JsonInclude.Include.NON_NULL) Alinhamento alinhar,
-                        @JsonInclude(JsonInclude.Include.NON_NULL) Integer entrelinha) implements Elemento {
+                        @JsonInclude(JsonInclude.Include.NON_NULL) Integer entrelinha,
+                        @JsonInclude(JsonInclude.Include.NON_NULL) Brilho brilho) implements Elemento {
 
         public Texto(Retangulo lugar, String texto, FonteDaArte fonte, String cor, int maximo, int minimo, int linhas) {
-            this(lugar, texto, fonte, cor, maximo, minimo, linhas, null, null);
+            this(lugar, texto, fonte, cor, maximo, minimo, linhas, null, null, null);
         }
     }
 
