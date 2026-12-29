@@ -1,6 +1,6 @@
 # Ciclo menstrual refeito (frente B)
 
-Situação: Planejando (aguarda o ok do Gustavo) · Onde: branch `planos-saude-e-ciclo` · Atualizado: 25/12/2026
+Situação: Aprovado (pacote de 29/12), em andamento · Onde: branch `ciclo-e1` (E1) · Atualizado: 29/12/2026
 
 Fonte: pedido do Gustavo de 24/12, frente B. Código conferido em 25/12 sobre `13e0a7778` (`main`). Independe da frente A
 (`cuidados-de-saude.md`); a única ligação entre as duas é a entrega E6.
@@ -31,6 +31,29 @@ Diferente do que o pedido supõe:
 | Textos de ajuda | A Ajuda do aluno cita o ciclo para qualquer sexo | Entra em B5 |
 | Meus dados | Não explica que o ciclo depende do campo Sexo | Entra em B5 |
 
+## Respostas do Gustavo (29/12) e conferência antes da E1
+
+Respostas, que valem sobre o texto abaixo: **D1** resolvida (a frase já está no aviso, versão `2026-12-29`; falta só conferir o que está
+publicado). **D2** a equipe exporta o que o nível permite; a aluna baixa tudo. **D3** o treinador não sabe que ela escolheu Nada, inclusive
+na auditoria. **D4** "Só o momento e a fase" leva as datas, com isso escrito na opção. **D5** pode mudar as duas regras de `ciclo_dia`, com
+parada de cerca de 1 minuto: o PR fica pronto e o Gustavo escolhe a hora do merge. **D6** sim, 3 dias para cada lado.
+
+Conferido em 29/12 sobre `0db0e4198`:
+- A lista "O que existe hoje" continua valendo para a E1. Nas telas e na regra do ciclo nada mudou desde `13e0a7778`.
+- Já existe e não precisa refazer: a auditoria da equipe não devolve ligar, desligar nem apagar (parte da D3), e a exportação com o registro
+  desligado sai vazia.
+- Em produção a chave está desligada (`TREINOS_CICLO_HABILITADO=false`), embora o padrão do código seja ligado: nada é anunciado antes de liberar.
+- A Ajuda não descreve a regra da previsão: a E1 não mexe em `conteudo.ts` nem regenera arquivo.
+- `docs/ciclo-menstrual.md` dizia que "Mostrar fases" desligado tirava a previsão, mas o app a mantinha. Ficou o comportamento e o texto foi corrigido.
+
+Escolhas da E1 onde o plano não dizia (a confirmar):
+- Próximas semanas: a menstruação projetada não vira fase (os dias até a média dela depois da janela ficam neutros). A imagem 3 pinta esses
+  dias; o plano não dá a duração. Rever na E5.
+- Passou da previsão: saem as fases estimadas de todo o ciclo aberto, também as de dias já passados.
+- Data projetada não tem "Dia N". Na voz do treinador, a previsão diz "ela informou" e "Os ciclos dela variam".
+- Com previsão e sem fase por duração fora de 21 a 45 dias, nenhuma frase explica (a E3 precisa do motivo no anel).
+- "Fase só no Ciclo natural" só fica garantida na E2, quando existir o momento.
+
 ## Decisões
 | # | Decisão | Valor | Quem decidiu |
 | --- | --- | --- | --- |
@@ -43,7 +66,7 @@ Diferente do que o pedido supõe:
 | C7 | Campos novos (momento, energia, sono, humor) | Só depois do aceite da versão 2 | plano |
 | C8 | Marcar período no calendário | Arrastar de lado já troca o mês: o período começa ao segurar o dia (celular) ou arrastar com o mouse (PC) | plano |
 | C9 | O Over não lê o ciclo | Nenhuma ferramenta nova; teste garante | plano |
-| D1 a D6 | Ver "Decisões para o Gustavo" | — | a decidir |
+| D1 a D6 | Ver "Respostas do Gustavo (29/12)" | — | Gustavo, 29/12 |
 
 ## Regra da previsão (`dominio/cicloMenstrual.ts`, pura, com teste)
 
@@ -300,8 +323,8 @@ Frase para **trocar** o item "Ciclo menstrual (opcional)" antes de a versão sai
 
 Uma branch por entrega, cada uma completa. Ordem: E1, E2, E3; depois E4 e E5 em paralelo; E6 quando a frente A permitir.
 
-- [ ] 0. Aviso: trocar a frase na `publicacao-aviso`, depois do ok (D1) — commit/run: —
-- [ ] E1. **Previsão em intervalo** (`ciclo-e1-previsao`) nas telas de hoje da aluna e do treinador, sem migration — commit/run: —
+- [x] 0. Aviso: a frase já está em `api/src/main/resources/termos/aviso-de-privacidade.md` (versão `2026-12-29`); falta conferir o publicado.
+- [x] E1. **Previsão em intervalo** (branch `ciclo-e1`) nas telas de hoje da aluna e do treinador, sem migration — commit/run: — (no worktree, aguarda o lote)
   - Executor: `executor`. Arquivos: `dominio/cicloMenstrual.ts`, `CalendarioDoCiclo`, `FaixaDoCiclo`, `CicloNaFicha`, `ciclo.tsx`.
   - Jest: exemplo acima; ciclos iguais; irregulares de 8 a 14 dias e acima de 14; um e dois ciclos, com e sem duração habitual; ciclo longo de 60 dias;
     passou da previsão; sem registro recente; projeção de três ciclos; virada de ano.

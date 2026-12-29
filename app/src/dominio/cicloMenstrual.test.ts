@@ -1,9 +1,9 @@
 import {
-  contarSintomas, DIAS_MAXIMOS_DA_MENSTRUACAO, diaTemMarca, diasDeMenstruacaoRegistrada, duracaoDoCiclo, faixasSobrePontos, faseNaData,
-  fasesNoPeriodo, hojeDoCiclo, menstruacaoPrevista, podeTerminarHoje, proximaMenstruacaoPrevista, segmentosDoPeriodo,
-  semRegistroRecente, temInicioRecente, textoDaContagem, textoDaLeitura, type ConfigDoCiclo, type RegistroDeCiclo,
+  contarSintomas, DIAS_MAXIMOS_DA_MENSTRUACAO, diaTemMarca, diasDeMenstruacaoRegistrada, faixasSobrePontos, faseNaData,
+  fasesNoPeriodo, hojeDoCiclo, intervaloDoCiclo, janelasPrevistas, podeTerminarHoje, previsaoDoCiclo, segmentosDoPeriodo,
+  semRegistroRecente, temInicioRecente, textoDaContagem, textoDaLeitura, textoDaPrevisao, type ConfigDoCiclo, type RegistroDeCiclo,
 } from './cicloMenstrual';
-import { hojeIso } from './formatos';
+import { hojeIso, somarDias } from './formatos';
 
 const config = (parcial: Partial<ConfigDoCiclo> = {}): ConfigDoCiclo => ({
   duracaoHabitual: null, mostrarFases: true, hoje: '2026-02-10', ...parcial,
@@ -14,20 +14,143 @@ const regular: RegistroDeCiclo[] = [
   { inicio: '2026-01-29', fim: '2026-02-02' },
 ];
 
-describe('fase do ciclo', () => {
-  it('ciclo regular de 28 dias', () => {
-    expect(duracaoDoCiclo(regular, null)).toBe(28);
-    expect(faseNaData(regular, config(), '2026-01-03')).toEqual({ fase: 'MENSTRUAL', diaDoCiclo: 3, estimada: false });
-    expect(faseNaData(regular, config(), '2026-01-10')).toEqual({ fase: 'FOLICULAR', diaDoCiclo: 10, estimada: true });
-    expect(faseNaData(regular, config(), '2026-01-15')).toEqual({ fase: 'OVULATORIA', diaDoCiclo: 15, estimada: true });
-    expect(faseNaData(regular, config(), '2026-01-20')).toEqual({ fase: 'LUTEA', diaDoCiclo: 20, estimada: true });
-    expect(proximaMenstruacaoPrevista(regular, config({ hoje: '2026-02-10' }))).toBe('2026-02-26');
+/** Inícios a partir de `primeiro`, um por duração de ciclo, cada menstruação com `menstruacao` dias. */
+function inicios(primeiro: string, ciclos: number[], menstruacao = 5): RegistroDeCiclo[] {
+  return ciclos.reduce((datas, dias) => [...datas, somarDias(datas.at(-1)!, dias)], [primeiro])
+    .map((inicio) => ({ inicio, fim: somarDias(inicio, menstruacao - 1) }));
+}
+
+/** O exemplo do plano: inícios 01/10, 29/10, 28/11 e 26/12 (ciclos de 28, 30 e 28 dias). */
+const exemplo = inicios('2026-10-01', [28, 30, 28]);
+const em = (hoje: string, parcial: Partial<ConfigDoCiclo> = {}) => config({ hoje, ...parcial });
+const fases = (registros: RegistroDeCiclo[], c: ConfigDoCiclo, ...datas: string[]) => datas.map((d) => faseNaData(registros, c, d).fase);
+
+describe('previsão em intervalo', () => {
+  it('três ciclos ou mais: do mais curto ao mais longo, com as fases do exemplo', () => {
+    const c = em('2027-01-03');
+    expect(intervaloDoCiclo(exemplo, null)).toEqual({ menor: 28, maior: 30, origem: 'REGISTROS' });
+    expect(fases(exemplo, c, '2026-12-30', '2026-12-31', '2027-01-08', '2027-01-09', '2027-01-11', '2027-01-12', '2027-01-22'))
+      .toEqual(['MENSTRUAL', 'FOLICULAR', 'FOLICULAR', 'OVULATORIA', 'OVULATORIA', 'LUTEA', 'LUTEA']);
+    expect(textoDaLeitura(faseNaData(exemplo, c, c.hoje))).toBe('Dia 9 do ciclo · Folicular (estimativa)');
+    for (const dia of ['2027-01-23', '2027-01-25']) expect(faseNaData(exemplo, c, dia)).toMatchObject({ fase: null, previsao: true });
+    expect(textoDaLeitura(faseNaData(exemplo, em('2027-01-24'), '2027-01-24'))).toBe('Dia 30 do ciclo · Previsão da menstruação');
+    expect(textoDaPrevisao(exemplo, c, 'ALUNA')).toBe('Próxima menstruação entre 23 e 25/01');
+    expect(textoDaPrevisao(exemplo, c, 'TREINADOR')).toBe('Menstruação prevista entre 23 e 25/01 (estimativa)');
   });
 
-  it('ciclo de 35 dias', () => {
+  it('ciclos iguais não viram data única: um dia para cada lado', () => {
+    expect(intervaloDoCiclo(inicios('2026-01-01', [28, 28, 28]), null)).toEqual({ menor: 27, maior: 29, origem: 'REGISTROS' });
+    expect(intervaloDoCiclo(inicios('2026-01-01', [28, 29, 28]), null)).toEqual({ menor: 27, maior: 29, origem: 'REGISTROS' });
+  });
+
+  it('valem os seis últimos ciclos de 15 a 90 dias', () => {
+    expect(intervaloDoCiclo(inicios('2026-01-01', [40, 28, 28, 28, 28, 28, 30]), null)).toMatchObject({ menor: 28, maior: 30 });
+    expect(intervaloDoCiclo(inicios('2025-01-01', [28, 14, 91, 30, 28]), null)).toMatchObject({ menor: 28, maior: 30 });
+  });
+
+  it('variação de 8 a 14 dias: intervalo e dia do ciclo, sem fase', () => {
+    const registros = inicios('2026-01-01', [24, 28, 34]);
+    const c = em('2026-04-05');
+    expect(previsaoDoCiclo(registros, c)).toMatchObject({ tipo: 'PREVISTA', de: '2026-04-21', ate: '2026-05-01' });
+    expect(faseNaData(registros, c, c.hoje)).toEqual({ fase: null, diaDoCiclo: 9, estimada: false });
+    expect(textoDaPrevisao(registros, c, 'ALUNA')).toBe('Próxima menstruação entre 21/04 e 01/05. Seus ciclos variam. Por isso não mostramos a fase.');
+    // Ciclos já fechados continuam com as fases.
+    expect(faseNaData(registros, c, '2026-01-07').fase).toBe('FOLICULAR');
+  });
+
+  it('variação acima de 14 dias: sem previsão', () => {
+    const registros = inicios('2026-01-01', [24, 28, 52]);
+    const c = em('2026-04-20');
+    expect(janelasPrevistas(registros, c)).toEqual([]);
+    expect(faseNaData(registros, c, c.hoje).fase).toBeNull();
+    expect(textoDaPrevisao(registros, c, 'ALUNA')).toBe('Seus últimos ciclos variaram de 24 a 52 dias. Ainda não dá para prever.');
+  });
+
+  it.each([[[] as number[]], [[28]], [[28, 30]]])('menos de três ciclos (%j): só com a duração informada, três dias para cada lado', (ciclos) => {
+    const registros = inicios('2026-01-01', ciclos);
+    const ultimo = registros.at(-1)!.inicio;
+    const sem = em(somarDias(ultimo, 8));
+    expect(janelasPrevistas(registros, sem)).toEqual([]);
+    expect(faseNaData(registros, sem, sem.hoje)).toMatchObject({ fase: null, diaDoCiclo: 9 });
+    expect(textoDaPrevisao(registros, sem, 'ALUNA')).toBe('Registre mais ciclos para ver a previsão');
+    const com = { ...sem, duracaoHabitual: 28 };
+    expect(previsaoDoCiclo(registros, com)).toMatchObject({ tipo: 'PREVISTA', menor: 25, maior: 31, origem: 'INFORMADA' });
+    expect(faseNaData(registros, com, com.hoje).fase).toBe('FOLICULAR');
+    expect(textoDaPrevisao(registros, com, 'ALUNA')).toMatch(/, pela duração que você informou$/);
+    expect(textoDaPrevisao(registros, com, 'TREINADOR')).toMatch(/\(estimativa\), pela duração que ela informou$/);
+  });
+
+  it('duração informada perto do limite: tem previsão, sem fase e sem falar em variação', () => {
+    const registros = inicios('2026-01-01', []);
+    const c = em('2026-01-09', { duracaoHabitual: 22 });
+    expect(faseNaData(registros, c, c.hoje).fase).toBeNull();
+    expect(textoDaPrevisao(registros, c, 'ALUNA')).toBe('Próxima menstruação entre 20 e 26/01, pela duração que você informou');
+  });
+
+  it('ciclos longos de 60 dias: previsão sem fase, e o registro recente vale até o mais longo mais 15', () => {
+    const registros = inicios('2026-01-01', [60, 60, 60]);
+    const ultimo = registros.at(-1)!.inicio;
+    const c = em(somarDias(ultimo, 70));
+    expect(previsaoDoCiclo(registros, c)).toMatchObject({ tipo: 'PASSOU', menor: 59, maior: 61 });
+    expect(faseNaData(registros, c, c.hoje)).toMatchObject({ fase: null, diaDoCiclo: 71 });
+    expect(faseNaData(registros, em(somarDias(ultimo, 30)), somarDias(ultimo, 30)).fase).toBeNull();
+    expect(semRegistroRecente(registros, somarDias(ultimo, 76))).toBe(false);
+    expect(semRegistroRecente(registros, somarDias(ultimo, 77))).toBe(true);
+  });
+
+  it('passou da previsão: diz a janela, sem fase e sem projetar o ciclo seguinte', () => {
+    const c = em('2027-01-28');
+    expect(textoDaPrevisao(exemplo, c, 'ALUNA')).toBe('A previsão era entre 23 e 25/01');
+    expect(faseNaData(exemplo, c, c.hoje)).toEqual({ fase: null, diaDoCiclo: 34, estimada: false });
+    expect(janelasPrevistas(exemplo, c)).toEqual([{ de: '2027-01-23', ate: '2027-01-25' }]);
+    // As fases estimadas do ciclo aberto saem; a menstruação registrada e os ciclos fechados ficam.
+    expect(fases(exemplo, c, '2026-12-30', '2027-01-09', '2027-02-05', '2026-12-20')).toEqual(['MENSTRUAL', null, null, 'LUTEA']);
+  });
+
+  it('sem registro recente: só a previsão e o dia somem', () => {
+    const c = em('2027-02-25');
+    expect(textoDaPrevisao(exemplo, c, 'ALUNA')).toBe('Sem registro recente');
+    expect(janelasPrevistas(exemplo, c)).toEqual([]);
+    expect(faseNaData(exemplo, c, c.hoje)).toEqual({ fase: null, diaDoCiclo: null, estimada: false });
+  });
+
+  it('próximas semanas: três ciclos, enquanto a variação somada for de até 7 dias', () => {
+    const c = em('2027-01-03');
+    expect(janelasPrevistas(exemplo, c)).toEqual([
+      { de: '2027-01-23', ate: '2027-01-25' }, { de: '2027-02-20', ate: '2027-02-24' }, { de: '2027-03-20', ate: '2027-03-26' },
+    ]);
+    // Depois da janela, os dias da menstruação (média de 5) não viram fase.
+    expect(fases(exemplo, c, '2027-01-26', '2027-01-29', '2027-01-30', '2027-02-06', '2027-02-10', '2027-02-11', '2027-02-19'))
+      .toEqual([null, null, 'FOLICULAR', 'OVULATORIA', 'OVULATORIA', 'LUTEA', 'LUTEA']);
+    expect(faseNaData(exemplo, c, '2027-02-06')).toEqual({ fase: 'OVULATORIA', diaDoCiclo: null, estimada: true });
+    expect(fases(exemplo, c, '2027-03-19', '2027-03-27', '2027-04-10')).toEqual(['LUTEA', null, null]);
+    // Sem média da menstruação não há como dizer onde a folicular projetada começa.
+    const semFim = exemplo.map((r) => ({ ...r, fim: null }));
+    expect(faseNaData(semFim, c, '2027-01-30').fase).toBeNull();
+  });
+
+  it('virada de ano no texto', () => {
+    expect(textoDaPrevisao(inicios('2026-09-08', [28, 30, 28]), em('2026-12-10'), 'ALUNA')).toBe('Próxima menstruação entre 31/12 e 02/01');
+  });
+
+  it('"mostrar fases" desligado mantém a previsão e tira as fases estimadas', () => {
+    const c = em('2027-01-03', { mostrarFases: false });
+    expect(fases(exemplo, c, '2026-12-28', '2027-01-09', '2026-12-10')).toEqual(['MENSTRUAL', null, null]);
+    expect(textoDaPrevisao(exemplo, c, 'ALUNA')).toBe('Próxima menstruação entre 23 e 25/01');
+  });
+});
+
+describe('fase do ciclo', () => {
+  it('ciclo passado de 28 dias: fases pela data real, com ovulatória de três dias', () => {
+    expect(faseNaData(regular, config(), '2026-01-03')).toEqual({ fase: 'MENSTRUAL', diaDoCiclo: 3, estimada: false });
+    expect(faseNaData(regular, config(), '2026-01-10')).toEqual({ fase: 'FOLICULAR', diaDoCiclo: 10, estimada: true });
+    expect(fases(regular, config(), '2026-01-13', '2026-01-14', '2026-01-16', '2026-01-17')).toEqual(['FOLICULAR', 'OVULATORIA', 'OVULATORIA', 'LUTEA']);
+    expect(previsaoDoCiclo(regular, config())).toEqual({ tipo: 'POUCOS_CICLOS' });
+  });
+
+  it('ciclo passado de 35 dias', () => {
     const registros = [{ inicio: '2026-01-01', fim: '2026-01-04' }, { inicio: '2026-02-05', fim: '2026-02-08' }];
-    expect(duracaoDoCiclo(registros, null)).toBe(35);
-    expect(faseNaData(registros, config({ hoje: '2026-02-10' }), '2026-01-22').fase).toBe('OVULATORIA');
+    expect(fases(registros, config({ hoje: '2026-02-10' }), '2026-01-21', '2026-01-23', '2026-01-24')).toEqual(['OVULATORIA', 'OVULATORIA', 'LUTEA']);
   });
 
   it('ciclo curto inválido de 18 dias fica só com a menstrual', () => {
@@ -112,6 +235,12 @@ describe('fase do ciclo', () => {
     expect(segmentosDoPeriodo([], '2026-01-01', '2026-01-04')).toEqual([{ de: '2026-01-01', ate: '2026-01-04', fase: null, estimada: false, dias: 4 }]);
   });
 
+  it('faixa do período: a janela de previsão é um trecho próprio, recortado no período', () => {
+    const janelas = [{ de: '2026-01-10', ate: '2026-01-12' }, { de: '2026-02-07', ate: '2026-02-11' }];
+    expect(segmentosDoPeriodo([], '2026-01-11', '2026-01-14', janelas).map((s) => [s.de, s.dias, s.previsao === true]))
+      .toEqual([['2026-01-11', 2, true], ['2026-01-13', 2, false]]);
+  });
+
   describe('"hoje" do ciclo é o de Brasília, não o do aparelho', () => {
     // O `TZ` do processo não vale no Windows, então o aparelho em outro fuso é simulado: um `Date` do mesmo instante cujas
     // leituras "locais" (as que `hojeIso` usa) respondem como num fuso de `deslocamentoHoras` em relação ao UTC.
@@ -147,7 +276,7 @@ describe('fase do ciclo', () => {
     });
   });
 
-  it('conta sintomas do período e a previsão da menstruação', () => {
+  it('conta sintomas do período e o início recente', () => {
     const contas = contarSintomas([
       { data: '2026-01-02', colica: 'FORTE', sintomas: ['INCHACO'] },
       { data: '2026-01-03', colica: 'FORTE', sintomas: ['INCHACO', 'CANSACO'] },
@@ -155,7 +284,6 @@ describe('fase do ciclo', () => {
     ], '2026-01-01', '2026-01-31');
     expect(textoDaContagem(contas)).toBe('Cólica forte: 2 dias · Inchaço: 2 dias · Cansaço: 1 dia');
     expect(textoDaContagem([])).toBe('Nenhum sintoma registrado');
-    expect(menstruacaoPrevista(regular, config())).toEqual({ inicio: '2026-02-26', fim: '2026-03-02' });
     expect(temInicioRecente(regular, '2026-02-10')).toBe(true);
     expect(temInicioRecente(regular, '2026-04-01')).toBe(false);
   });

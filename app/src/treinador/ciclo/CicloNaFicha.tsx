@@ -4,10 +4,10 @@ import { StyleSheet, View } from 'react-native';
 import { cicloDoAluno, consultoria, listarPastas } from '../../api/rotas';
 import type { DiaDeCicloApi } from '../../api/tipos';
 import {
-  contarSintomas, faseNaData, fasesNoPeriodo, hojeDoCiclo, menstruacaoPrevista, ROTULO_DA_COLICA, ROTULO_DA_FASE, ROTULO_DO_FLUXO,
-  ROTULO_DO_SINTOMA, textoDaContagem, textoDaLeitura, type ConfigDoCiclo, type FaixaDoGrafico,
+  contarSintomas, faseNaData, fasesNoPeriodo, hojeDoCiclo, janelasPrevistas, ROTULO_DA_COLICA, ROTULO_DA_FASE, ROTULO_DO_FLUXO,
+  ROTULO_DO_SINTOMA, textoDaContagem, textoDaLeitura, textoDaPrevisao, type ConfigDoCiclo, type FaixaDoGrafico,
 } from '../../dominio/cicloMenstrual';
-import { dataParaTela } from '../../dominio/formatos';
+import { dataCurta, dataParaTela } from '../../dominio/formatos';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
@@ -102,13 +102,15 @@ export function CartaoCicloNoPeriodo({ alunoId, inicio, fim }: { alunoId: string
   if (!inicio || !fim || !ciclo.ativo || !ciclo.dados) return null;
   const config = configDe(ciclo.dados);
   const faixas = fasesNoPeriodo(ciclo.dados.registros, config, inicio, fim);
-  const prevista = menstruacaoPrevista(ciclo.dados.registros, config);
-  const texto = prevista
-    ? `Menstruação prevista: ${dataParaTela(prevista.inicio)}${prevista.fim ? ` a ${dataParaTela(prevista.fim)}` : ''} (estimativa)`
-    : null;
+  const janelas = janelasPrevistas(ciclo.dados.registros, config);
+  const ultima = janelas.at(-1);
+  // Depois da última janela não há fase nem previsão: o trecho neutro da faixa precisa dizer o porquê.
+  const semEstimativa = ultima && ultima.ate >= config.hoje && fim > ultima.ate ? ` Sem estimativa depois de ${dataCurta(ultima.ate)}.` : '';
+  const texto = textoDaPrevisao(ciclo.dados.registros, config, 'TREINADOR');
   return (
     <Cartao titulo="Ciclo no período da pasta" recolhivel>
-      <FaixaDoCiclo faixas={faixas} de={inicio} ate={fim} textos={textos.dados?.textosFasesCiclo} previsto={texto} />
+      <FaixaDoCiclo faixas={faixas} de={inicio} ate={fim} janelas={janelas} textos={textos.dados?.textosFasesCiclo}
+        previsto={semEstimativa ? `${texto.replace(/\.$/, '')}.${semEstimativa}` : texto} />
     </Cartao>
   );
 }

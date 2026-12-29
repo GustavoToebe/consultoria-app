@@ -408,6 +408,52 @@ test('interruptor "Mostrar fases estimadas" grava a duração já salva, não a 
   expect(gravacoes()[1].corpo).toEqual({ duracaoHabitual: 35, mostrarFases: false });
 });
 
+// ---- Previsão em intervalo: ciclos de 28, 30 e 28 dias; a próxima cai daqui a 20 a 22 dias ----
+
+const CICLOS_28_30_28: RegistroDeCicloApi[] = [-94, -66, -36, -8]
+  .map((d, i) => ({ id: `c${i}`, inicio: deslocar(HOJE, d), fim: deslocar(HOJE, d + 4) }));
+const PREVISTA_DE = deslocar(HOJE, 20);
+const PREVISTA_ATE = deslocar(HOJE, 22);
+const diaEMes = (iso: string) => `${iso.slice(8)}/${iso.slice(5, 7)}`;
+const ENTRE = `entre ${PREVISTA_DE.slice(0, 7) === PREVISTA_ATE.slice(0, 7) ? PREVISTA_DE.slice(8) : diaEMes(PREVISTA_DE)} e ${diaEMes(PREVISTA_ATE)}`;
+
+for (const largura of [390, 1280]) {
+  test(`aluna vê a previsão em intervalo e a janela no calendário (${largura})`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    const ciclo = cicloAberto(HOJE);
+    ciclo.atual = { ...ciclo.atual, registros: CICLOS_28_30_28 };
+    const { errosDaPagina } = await simularApi(page, { ...(await rotasDaAluna(page, 'FEMININO')), ...rotasDoCiclo(ciclo) });
+    await page.goto('/aluno/ciclo');
+    await expect(page.getByText(`Próxima menstruação ${ENTRE}`, { exact: true })).toBeVisible();
+    await expect(page.getByText('Estimativa pelos seus registros. Não serve para evitar nem para planejar gravidez.')).toBeVisible();
+    await expect(page.getByText('Dia 9 do ciclo · Folicular (estimativa)')).toBeVisible();
+    if (PREVISTA_DE.slice(0, 7) !== HOJE.slice(0, 7)) await page.getByRole('button', { name: 'Próximo mês' }).click();
+    await expect(celulaDoDia(page, PREVISTA_DE)).toHaveAttribute('aria-label', /previsão da menstruação/);
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`treinador vê a janela da previsão na faixa da pasta (${largura})`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    // A pasta passa da terceira janela (daqui a 76 a 82 dias): depois dela a faixa diz que não há estimativa.
+    const pasta: PastaResumo = { ...PASTA, inicio: deslocar(HOJE, -10), fim: deslocar(HOJE, 90) };
+    const { errosDaPagina } = await simularApi(page, {
+      ...(await sessao(page, TREINADOR, { cicloHabilitado: true })),
+      'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
+      'GET /consultoria': { corpo: MARCA },
+      [`GET /alunos/${ALUNO_ID}`]: { corpo: FICHA },
+      [`GET /alunos/${ALUNO_ID}/ciclo`]: { corpo: { ...CICLO_LIGADO, registros: CICLOS_28_30_28 } },
+      [`GET /alunos/${ALUNO_ID}/pastas`]: { corpo: [pasta] },
+      [`GET /alunos/${ALUNO_ID}/pesos`]: { corpo: PESOS },
+    });
+    await page.goto(`/treinador/alunos/${ALUNO_ID}?aba=planos`);
+    await page.getByText('Pasta de janeiro').click();
+    await page.getByRole('button', { name: 'Ciclo no período da pasta, recolhido' }).click();
+    await expect(page.getByText(`Menstruação prevista ${ENTRE} (estimativa). Sem estimativa depois de ${diaEMes(deslocar(HOJE, 82))}.`, { exact: true })).toBeVisible();
+    await expect(page.getByText('Previsão da menstruação', { exact: true })).toBeVisible();
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
 function atualizacaoDoCiclo(fase: 'ABERTA' | 'ENVIADA'): Atualizacao {
   return {
     id: 'z0000000-0000-4000-8000-000000000001', pastaId: 'p0000000-0000-4000-8000-000000000001', alunoId: ALUNO_ID, nomeAluno: null,

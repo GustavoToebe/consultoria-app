@@ -3,8 +3,8 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
-  AJUDA_MOSTRAR_FASES, diferencaEmDias, faseNaData, hojeDoCiclo, podeTerminarHoje, registroEmAndamento, ROTULO_DA_COLICA, ROTULO_DO_FLUXO,
-  ROTULO_DO_SINTOMA, SINTOMAS, textoDaLeitura, textoDaPrevisao, VERSAO_CONSENTIMENTO, type ConfigDoCiclo, type FaseDoCiclo,
+  AJUDA_MOSTRAR_FASES, AVISO_DA_ESTIMATIVA, diferencaEmDias, faseNaData, hojeDoCiclo, podeTerminarHoje, registroEmAndamento, ROTULO_DA_COLICA,
+  ROTULO_DO_FLUXO, ROTULO_DO_SINTOMA, SINTOMAS, textoDaLeitura, textoDaPrevisao, VERSAO_CONSENTIMENTO, type ConfigDoCiclo, type FaseDoCiclo,
 } from '../../dominio/cicloMenstrual';
 import { ehCicloDesligado } from '../../dominio/cicloDesligado';
 import { dataDaTela, dataParaTela } from '../../dominio/formatos';
@@ -154,7 +154,8 @@ function Conteudo({ registros, dias, config, textos, mes, aoMes, aoRecarregar, a
     <>
       <Cartao>
         <Texto variante="destaque">{textoDaLeitura(leitura)}</Texto>
-        <Texto>{textoDaPrevisao(registros, config, dataParaTela)}</Texto>
+        <Texto>{textoDaPrevisao(registros, config, 'ALUNA')}</Texto>
+        <Texto variante="pequeno">{AVISO_DA_ESTIMATIVA}</Texto>
         {textoFase ? <TextoFormatado texto={textoFase} /> : null}
         {aberto && !podeTerminar ? <Texto variante="suave">Esta menstruação ainda está sem data de fim. Informe quando terminou.</Texto> : null}
         <Botao rotulo={aberto ? (podeTerminar ? 'Minha menstruação terminou hoje' : 'Informar quando terminou') : 'Minha menstruação começou hoje'}
