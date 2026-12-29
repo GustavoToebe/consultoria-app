@@ -3,6 +3,25 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2026-12-avisos-de-interessados",
+    "data": "2026-12-29",
+    "titulo": "Aviso na hora quando chega um interessado",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Interessados",
+    "para": [
+      "INSCRICAO_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/interessados",
+    "video": null,
+    "capitulos": [],
+    "resumo": "O sino e o celular avisam quando alguém se inscreve, quando pagam antes do aceite e, às 8h, quantos retornos você tem no dia.",
+    "corpo": "- **Interessado novo:** o aviso vai para o responsável; sem responsável, para quem atende interessados.\n- **Pagou antes do aceite:** \"Pagamento recebido, falta aprovar\".\n- **Retornos do dia:** às 8h (Brasília), um resumo com a quantidade.\n- **Sem dados da pessoa:** o aviso não mostra nome, telefone nem respostas.\n- **Para desligar:** em Aparência e preferências, no cartão **Avisos no celular**.",
+    "prs": []
+  },
+  {
     "id": "nov-2026-12-interessados-aceitos",
     "data": "2026-12-29",
     "titulo": "Interessados aceitos à vista, com a ficha a um toque",
@@ -19,6 +38,25 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "Na Lista de Interessados, uma faixa separa Em atendimento, Aceitos, Encerrados e Todos, com a contagem de cada um. Em Aceitos você vê a data do aceite e abre a ficha do aluno. Na ficha, em Dados, ficam as respostas da inscrição.",
     "corpo": "- **Aceitos sem abrir o filtro:** a faixa fica acima da busca, na Lista. No Kanban, **Ver aceitos** leva direto a ela.\n- **Data do aceite:** em Aceitos, ela aparece no lugar do próximo retorno, com **Abrir ficha** na linha.\n- **Depois de aprovar:** o app diz onde a inscrição ficou e oferece abrir a ficha do aluno.\n- **Respostas da inscrição:** na ficha do aluno, em Dados, no cartão Objetivo e observações. Aparece só para quem veio de uma inscrição e para quem pode ver dados sensíveis.",
+    "prs": []
+  },
+  {
+    "id": "nov-2026-12-interessados-para-fazer-agora",
+    "data": "2026-12-29",
+    "titulo": "Interessados: o que fazer agora, numa fila só",
+    "tipo": "novidade",
+    "destaque": true,
+    "publico": "treinador",
+    "area": "Interessados",
+    "para": [
+      "INSCRICAO_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/interessados",
+    "video": null,
+    "capitulos": [],
+    "resumo": "No alto de Interessados, uma fila diz quem atender primeiro e o que fazer. Depois do WhatsApp, o app pergunta como foi.",
+    "corpo": "- **Para fazer agora:** quem pagou e falta aprovar, retornos atrasados, novas sem contato, retornos de hoje e paradas. Cada pessoa aparece uma vez, com um botão.\n- **Como foi?** Ao abrir o WhatsApp, marque **Respondeu**, **Não respondeu** ou **Depois**. A lista mostra quantas tentativas ficaram sem resposta. Também dá para registrar ligação e conversa presencial.\n- **Perguntas em destaque:** escolha até 3 perguntas do formulário em **Configurar**. A resposta aparece na lista e no Kanban, vira filtro e mostra a conversão nos indicadores.\n- **Aceitos:** cada pessoa mostra o próximo passo que falta, como \"Falta a anamnese\", e há o filtro **Com passo pendente**.\n- **Chamar de novo em:** ao registrar uma desistência, marque uma data. No dia, a pessoa volta para a fila com **Reabrir e chamar**.",
     "prs": []
   },
   {

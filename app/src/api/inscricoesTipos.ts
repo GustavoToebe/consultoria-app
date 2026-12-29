@@ -267,6 +267,85 @@ export interface InscricaoResumo {
   temRetornoEmDia: boolean;
   /** A resposta da inscrição; na aceita, a da ficha e, na falta, a resposta (sem `ALUNO_LER`, nula). */
   profissao?: string | null;
+  /** "Não respondeu" seguidos desde a última resposta, no ciclo atual. */
+  tentativasSemResposta: number;
+  /** Respostas às perguntas em destaque, na ordem escolhida (quem não respondeu não vem; aceita sem `ALUNO_SENSIVEL_LER`, vazio). */
+  destaques: RespostaDestaque[];
+  /** Só nas aceitas e com `ALUNO_LER`. */
+  primeirosPassos: PrimeirosPassos | null;
+  /** Desistente com data combinada para tentar de novo (`AAAA-MM-DD`). */
+  chamarDeNovoEm: string | null;
+}
+
+/** Resposta a uma pergunta em destaque, com os textos da versão respondida. */
+export interface RespostaDestaque {
+  perguntaId: string;
+  pergunta: string;
+  valor: string;
+  texto: string;
+}
+
+/** Os primeiros passos de quem foi aceito, na ordem; passo que não se aplica não vem. */
+export type PassoDoAluno = 'ENTROU_NO_APP' | 'ANAMNESE_RESPONDIDA' | 'TREINO_PUBLICADO' | 'PRIMEIRO_TREINO';
+export interface PrimeirosPassos {
+  passos: { passo: PassoDoAluno; feito: boolean }[];
+  /** O próximo que falta; nulo = tudo pronto. */
+  proximo: PassoDoAluno | null;
+}
+
+/** Pergunta que pode virar destaque (escolha única ou sim/não). Rótulo e tipo nulos: saiu do formulário e ninguém respondeu. */
+export interface PerguntaDeDestaque {
+  perguntaId: string;
+  rotulo: string | null;
+  tipo: 'ESCOLHA_UNICA' | 'SIM_NAO' | null;
+  opcoes: { valor: string; rotulo: string }[];
+  /** Ainda está num formulário publicado. */
+  noFormulario: boolean;
+}
+
+/** `GET/PUT /inscricoes/destaques`: as escolhidas (até 3, na ordem) e todas as que dá para escolher. */
+export interface Destaques {
+  escolhidas: PerguntaDeDestaque[];
+  disponiveis: PerguntaDeDestaque[];
+}
+
+export type MotivoParaFazer = 'PAGOU_FALTA_APROVAR' | 'RETORNO_ATRASADO' | 'NOVA_SEM_CONTATO' | 'RETORNO_HOJE' | 'CHAMAR_DE_NOVO' | 'PARADA_SEM_RETORNO';
+export type AcaoParaFazer = 'APROVAR' | 'ABRIR_WHATSAPP' | 'MARCAR_RETORNO' | 'REABRIR_E_CHAMAR';
+
+/** Uma pessoa da fila "Para fazer agora", pelo motivo mais urgente. */
+export interface ItemParaFazer {
+  inscricaoId: string;
+  nome: string;
+  whatsapp: string;
+  situacao: SituacaoInscricao;
+  versao: number;
+  motivo: MotivoParaFazer;
+  acao: AcaoParaFazer;
+  ultimaAtividadeEm: string;
+  /** Os três do retorno só nos motivos de retorno. */
+  retornoId: string | null;
+  retornoData: string | null;
+  retornoDescricao: string | null;
+  responsavelId: string | null;
+  responsavelNome: string | null;
+  /** Os dois só em `CHAMAR_DE_NOVO`. */
+  motivoEncerramento: MotivoEncerramento | null;
+  chamarDeNovoEm: string | null;
+}
+
+export interface ParaFazer {
+  itens: ItemParaFazer[];
+  total: number;
+}
+
+export type CanalDoContato = 'WHATSAPP' | 'LIGACAO' | 'PRESENCIAL';
+export type ResultadoDoContato = 'RESPONDEU' | 'NAO_RESPONDEU';
+
+/** "Como foi?": `pedidoId` nasce com a pergunta e vai de novo no reenvio (não duplica a tentativa). */
+export interface ContatoRequest {
+  pedidoId: string;
+  canal: CanalDoContato;
+  resultado: ResultadoDoContato;
 }
 
 export interface PaginaInscricoes {
@@ -296,6 +375,10 @@ export interface FiltroDaFila {
   esfriando?: boolean;
   /** Profissões (várias = qualquer uma; acento e caixa não contam) e/ou `NAO_INFORMADA`. */
   profissao?: readonly string[];
+  /** `perguntaId:valor` das perguntas em destaque (`SEM_RESPOSTA` = não respondeu): OU na mesma pergunta, E entre elas. */
+  destaque?: readonly string[];
+  /** Só aceitas com algum primeiro passo faltando. */
+  passoPendente?: boolean;
   /** Só da lista; ausente = `FILA`. */
   ordem?: OrdemDaFila;
   pagina: number;
@@ -339,6 +422,7 @@ export type TipoEventoInscricao =
   | 'RETORNO_MARCADO'
   | 'RETORNO_ALTERADO'
   | 'RETORNO_CONCLUIDO'
+  | 'CONTATO'
   | 'RELACIONADA'
   | 'RELACAO_DESFEITA'
   | 'ORIGEM'
@@ -490,6 +574,10 @@ export interface InscricaoDetalhe {
   provedoresDoLink: ProvedorDoLink[];
   /** Como na lista (`InscricaoResumo.profissao`). */
   profissao?: string | null;
+  /** Os três como na lista. */
+  tentativasSemResposta: number;
+  destaques: RespostaDestaque[];
+  chamarDeNovoEm: string | null;
 }
 
 export interface RespostasDaInscricao {
@@ -530,6 +618,8 @@ export interface EncerrarRequest {
   versao: number;
   /** Obrigatório (true) quando a pessoa já pagou online; sem ele, 409 `PAGAMENTO_ONLINE_RECEBIDO`. */
   cienteDoPagamento?: boolean;
+  /** Só em `DESISTIU`, de amanhã até hoje + 179 dias (422 `INSCRICAO_INVALIDA` no campo). */
+  chamarDeNovoEm?: string | null;
 }
 
 export interface RetornoRequest {
@@ -593,6 +683,10 @@ export interface IndicadoresInscricoes {
   porResponsavel: { responsavelId: string | null; responsavelNome: string | null; entradas: number; aceites: number; conversao: number }[];
   /** Valor proposto em aberto hoje e aceito no período; centavos nulos sem proposta com valor. */
   propostas: { abertasCentavos: number | null; abertasQuantidade: number; aceitasCentavos: number | null; aceitasQuantidade: number };
+  /** Contatos registrados no período e os respondidos; `taxa` de 0 a 1, nula sem registro. */
+  contatos: { registrados: number; respondidos: number; taxa: number | null };
+  /** Entradas do período por resposta das perguntas em destaque; vazio sem destaque ou sem `ALUNO_SENSIVEL_LER`. */
+  porResposta: { perguntaId: string; pergunta: string; opcoes: { valor: string; rotulo: string; entradas: number; aceites: number; conversao: number | null }[] }[];
 }
 
 export interface AceiteInscricao {

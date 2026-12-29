@@ -43,12 +43,16 @@ export function resumoFalso(n: number, extra: Partial<InscricaoResumo> = {}): In
     temRetornoEmDia: false,
     versao: 1,
     duplicidade: { alunoExistente: false, alunoId: null, outrasInscricoesAbertas: 0, outrasInscricoesAnteriores: 0 },
+    tentativasSemResposta: 0,
+    destaques: [],
+    primeirosPassos: null,
+    chamarDeNovoEm: null,
     ...extra,
   };
 }
 
 export function detalheFalso(r: InscricaoResumo, extra: Partial<InscricaoDetalhe> = {}): InscricaoDetalhe {
-  const { proximoRetorno: _retorno, propostaPlanoNome: _plano, ...base } = r;
+  const { proximoRetorno: _retorno, propostaPlanoNome: _plano, primeirosPassos: _passos, ...base } = r;
   return {
     ...base,
     instagram: null,
@@ -163,4 +167,6 @@ export const SEM_COMERCIAIS = {
   porOrigemCadastro: [],
   porResponsavel: [],
   propostas: { abertasCentavos: null, abertasQuantidade: 0, aceitasCentavos: null, aceitasQuantidade: 0 },
+  contatos: { registrados: 0, respondidos: 0, taxa: null },
+  porResposta: [],
 };

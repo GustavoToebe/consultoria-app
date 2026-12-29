@@ -72,7 +72,9 @@ import type {
   ConfiguracaoInscricao,
   ConfiguracaoInscricaoRequest,
   ContagensInscricoes,
+  ContatoRequest,
   CriarInscricaoManualRequest,
+  Destaques,
   EncerrarRequest,
   EtapaAberta,
   FiltroDaFila,
@@ -83,6 +85,7 @@ import type {
   InscricaoPublicaRequest,
   Origem,
   PaginaInscricoes,
+  ParaFazer,
   PlanoDeReferencia,
   PropostaRequest,
   RetornoPendente,
@@ -1280,6 +1283,8 @@ function filtroDaFila(
   }
   if (filtro.semRetorno) q.set("semRetorno", "true");
   if (filtro.esfriando) q.set("esfriando", "true");
+  filtro.destaque?.forEach((d) => q.append("destaque", d));
+  if (filtro.passoPendente) q.set("passoPendente", "true");
   return q;
 }
 
@@ -1333,6 +1338,20 @@ export const retornosPendentes = (meus: boolean, periodo?: { de: string; ate: st
   requisicao<RetornoPendente[]>(
     `/inscricoes/retornos?meus=${meus}${periodo ? `&de=${seg(periodo.de)}&ate=${seg(periodo.ate)}` : ""}`,
   );
+
+/** "Para fazer agora": uma linha por pessoa, da mais urgente à menos (até 100 por página). */
+export const paraFazerAgora = (meus: boolean, tamanho: number) =>
+  requisicao<ParaFazer>(`/inscricoes/para-fazer?meus=${meus}&pagina=0&tamanho=${tamanho}`);
+
+/** Registra o resultado de um contato (409 `INSCRICAO_ENCERRADA` fora do atendimento). */
+export const registrarContato = (id: string, corpo: ContatoRequest) =>
+  requisicao<InscricaoDetalhe>(`/inscricoes/${seg(id)}/contatos`, { metodo: "POST", corpo });
+
+export const destaquesDaInscricao = () => requisicao<Destaques>("/inscricoes/destaques");
+
+/** Grava a lista inteira das perguntas em destaque (até 3; vazia = nenhuma). */
+export const escolherDestaques = (perguntaIds: string[]) =>
+  requisicao<Destaques>("/inscricoes/destaques", { metodo: "PUT", corpo: { perguntaIds } });
 
 /** Indicadores do período (`AAAA-MM-DD`, Brasília, até 366 dias). */
 export const indicadoresInscricoes = (de: string, ate: string) =>

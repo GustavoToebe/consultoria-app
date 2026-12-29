@@ -77,7 +77,7 @@ it('registra ao abrir e, ao voltar para a frente, só depois de 24 h', async () 
 
 it('sem a chave do push, sem as regras ou sem permissão de ver os pontos, não registra', async () => {
   for (const s of [{ push: false, regras: true, podeVer: true }, { push: true, regras: false, podeVer: true }, { push: true, regras: true, podeVer: false }]) {
-    mockSessao = s;
+    mockSessao = { ...s, interessados: false };
     const raiz = await montar();
     await Renderer.act(async () => raiz.unmount());
   }

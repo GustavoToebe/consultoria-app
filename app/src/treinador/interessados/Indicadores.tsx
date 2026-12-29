@@ -1,5 +1,5 @@
 import {
-  BadgeCheck, CalendarClock, CircleDollarSign, Filter, Gift, Handshake, Hourglass, Inbox, Link2, ListX, MessageCircle, Minus, Percent,
+  BadgeCheck, CalendarClock, CircleDollarSign, Filter, Gift, Handshake, Hourglass, Inbox, Link2, ListChecks, ListX, MessageCircle, MessageCircleReply, Minus, Percent,
   RotateCcw, Signpost, Tag, Timer, Trash2, UserCheck, UserRound, Users, UserX,
 } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
@@ -65,11 +65,13 @@ const ICONES: Record<TermoDeInteressados, MetricaDoGlossario['icone']> = {
   Pagaram: BadgeCheck,
   Cortesias: Gift,
   '1º contato': MessageCircle,
+  'Respostas por contato': MessageCircleReply,
   'Em negociação (propostas)': Handshake,
   'Aceitas com proposta': CircleDollarSign,
   'Funil das entradas': Filter,
   'Por responsável': UserRound,
   'Link público e cadastro manual': Link2,
+  'Conversão por resposta': ListChecks,
 };
 const METRICAS: readonly MetricaDoGlossario[] = COMO_CONTAMOS_INTERESSADOS.map((d) => ({ ...d, icone: ICONES[d.termo] }));
 
@@ -151,6 +153,16 @@ export function Indicadores() {
       ]} />
     </Cartao>
   ) : null;
+  const respostas = ind?.porResposta.map((p) => (
+    <Cartao key={p.perguntaId} titulo={p.pergunta} aoLadoDoTitulo={<Dica termo="Conversão por resposta" />} style={estilos.esticado}>
+      <Tabela rotulo={`Conversão por resposta: ${p.pergunta}`} larguraMinima={440} linhas={p.opcoes} chave={(o) => o.valor} colunas={[
+        { chave: 'resposta', titulo: 'Resposta', flex: 2, principal: true, render: (o) => <Texto>{o.rotulo}</Texto> },
+        { chave: 'entradas', titulo: 'Entradas', flex: 1, alinhar: 'direita', render: (o) => <Texto numerico>{contagemParaTela(o.entradas)}</Texto> },
+        { chave: 'aceites', titulo: 'Aceites', flex: 1, alinhar: 'direita', render: (o) => <Texto numerico>{contagemParaTela(o.aceites)}</Texto> },
+        { chave: 'conversao', titulo: 'Conversão', flex: 1, alinhar: 'direita', render: (o) => <Texto numerico>{porcentagem(o.conversao)}</Texto> },
+      ]} />
+    </Cartao>
+  ));
   const glossario = <GlossarioDeMetricas titulo="Como contamos" chave="interessados" metricas={METRICAS} />;
   const limites = (
     <Cartao titulo="Limites dos dados" style={estilos.esticado}>
@@ -182,6 +194,8 @@ export function Indicadores() {
                 <Numero key="contato" rotulo="1º contato (mediana)" valor={ind.horasAtePrimeiroContato.mediana} texto={tempoAteContato(ind.horasAtePrimeiroContato.mediana)} medida
                   motivo="Sem contato registrado" termo="1º contato"
                   detalhe={ind.horasAtePrimeiroContato.media === null ? undefined : `Média: ${tempoAteContato(ind.horasAtePrimeiroContato.media)}`} />,
+                <Numero key="respostas" rotulo="Respostas por contato" valor={ind.contatos.taxa} texto={porcentagem(ind.contatos.taxa)} medida motivo="Sem contato com resultado registrado"
+                  detalhe={ind.contatos.registrados > 0 ? `${ind.contatos.respondidos} de ${ind.contatos.registrados} ${ind.contatos.registrados === 1 ? 'contato' : 'contatos'}` : undefined} termo="Respostas por contato" />,
                 <Numero key="abertas" rotulo="Em negociação (propostas)" valor={ind.propostas.abertasCentavos} texto={centavosParaTela(ind.propostas.abertasCentavos)} medida
                   motivo="Nenhuma proposta em aberto" detalhe={propostasEmTexto(ind.propostas.abertasQuantidade, 'em aberto hoje')} termo="Em negociação (propostas)" />,
                 <Numero key="aceitas" rotulo="Aceitas com proposta" valor={ind.propostas.aceitasCentavos} texto={centavosParaTela(ind.propostas.aceitasCentavos)} medida tom="sucesso"
@@ -208,6 +222,12 @@ export function Indicadores() {
               embaixo. "Como contamos" sempre no fim, em faixa inteira e recolhido (14/12). */}
           <View onLayout={aoMedir} style={estilos.analises}>
             <Grade gap={VAO_ANALISES} ultimaLinha="esticar" colunas={analisesEmUmaLinha(largura) ? () => 3 : COLUNAS_DAS_ANALISES}>{funil}{cadastros}{responsaveis}</Grade>
+            {respostas?.length ? (
+              <View style={estilos.grupo}>
+                <Texto variante="secao" nivel={3}>Conversão por resposta</Texto>
+                <Grade gap={VAO_ANALISES} ultimaLinha="esticar" colunas={analisesEmUmaLinha(largura) ? () => 3 : COLUNAS_DAS_ANALISES}>{respostas}</Grade>
+              </View>
+            ) : null}
             {analisesEmUmaLinha(largura) ? (
               <Grade gap={VAO_ANALISES} colunas={() => 3}>{perdas}{origens}{limites}</Grade>
             ) : (
