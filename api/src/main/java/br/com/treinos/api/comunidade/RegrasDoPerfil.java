@@ -35,6 +35,11 @@ public final class RegrasDoPerfil {
         return dataNascimento != null && Period.between(dataNascimento, hoje).getYears() >= MAIORIDADE;
     }
 
+    /** Quem nasceu até este dia é maior em {@code hoje}: a mesma conta de {@link #maiorDeIdade}, para filtrar no banco. */
+    public static LocalDate nascidoAte(LocalDate hoje) {
+        return hoje.minusYears(MAIORIDADE);
+    }
+
     /** Nulo = o perfil e a idade não impedem o ranking (quem chama ainda exige aluno ativo e com acesso). */
     public static ImpedimentoDoRanking impedimentoDoRanking(Boolean escolhaExplicita, LocalDate dataNascimento, LocalDate hoje) {
         if (dataNascimento == null) {

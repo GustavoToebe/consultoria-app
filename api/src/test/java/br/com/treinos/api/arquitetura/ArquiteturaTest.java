@@ -347,6 +347,8 @@ class ArquiteturaTest {
                                 "IndicacaoDoAlunoController",
                                 // Vitrine vista pelo próprio aluno, só os itens ativos (hasRole ALUNO); a equipe declara PERM_VITRINE_LER/ALTERAR.
                                 "VitrineAlunoController",
+                                // O próprio aluno retirando avaliação e fotos (hasRole ALUNO).
+                                "RetiradaDaPaginaController",
                                 // Opt-in do próprio aluno aos avisos pelo WhatsApp (hasRole ALUNO, sempre o da sessão); a conexão e os modelos declaram PERM_WHATSAPP_ALTERAR.
                                 "AlunoAvisosPeloWhatsAppController",
                                 // Contratos do próprio aluno: ler e assinar (hasRole ALUNO, sempre o da sessão); a equipe declara PERM_CONTRATO_LER/ALTERAR.
@@ -462,6 +464,8 @@ class ArquiteturaTest {
     void controllerDaVitrineExigeVitrineLojaOuMarketplaceHabilitado() {
         classes().that().areAnnotatedWith(RestController.class)
                 .and().resideInAPackage("br.com.treinos.api.vitrine..")
+                // Retirar consentimento vale com as chaves desligadas; o controller confere as chaves no que liga.
+                .and().doNotHaveFullyQualifiedName("br.com.treinos.api.vitrine.RetiradaDaPaginaController")
                 .should().beAnnotatedWith(br.com.treinos.api.vitrine.ExigeVitrine.class)
                 .orShould().beAnnotatedWith(br.com.treinos.api.vitrine.ExigeLoja.class)
                 .orShould().beAnnotatedWith(br.com.treinos.api.vitrine.ExigeMarketplace.class)

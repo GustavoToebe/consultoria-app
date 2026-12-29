@@ -59,5 +59,12 @@ class MarketplaceDesligadoIntegrationTest extends AbstractIntegrationTest {
         JsonNode item = api.post("/vitrine/itens", treinador,
                 Map.of("nome", "Planilha Fictícia", "tipo", "DIGITAL", "ativo", true, "naPaginaPublica", true, "noMarketplace", true), 200);
         assertThat(item.get("noMarketplace").asBoolean()).isTrue();
+
+        // Retirar consentimento funciona com a chave desligada; ligar e escrever, não.
+        api.delete("/aluno/avaliacao", login, 204);
+        api.put("/aluno/avaliacao/fotos", login, Map.of("autorizadas", false), 200);
+        assertThat(api.put("/aluno/avaliacao/fotos", login, Map.of("autorizadas", true), 503).path("codigo").asString())
+                .isEqualTo("MARKETPLACE_INDISPONIVEL");
+        api.put("/aluno/avaliacao", login, Map.of("nota", 5, "publicar", true, "exibicao", "NOME"), 503);
     }
 }

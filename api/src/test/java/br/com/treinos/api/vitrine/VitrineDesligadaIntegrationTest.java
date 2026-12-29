@@ -84,5 +84,12 @@ class VitrineDesligadaIntegrationTest extends AbstractIntegrationTest {
         // O marketplace também: depende da loja, que depende da vitrine.
         assertThat(api.get("/publico/lojas", null, 503).path("codigo").asString()).isEqualTo("MARKETPLACE_INDISPONIVEL");
         assertThat(api.get("/eu", treinador, 200).get("marketplaceHabilitado").asBoolean()).isFalse();
+
+        // Retirar consentimento funciona com a chave desligada; ligar e escrever, não.
+        api.delete("/aluno/avaliacao", login, 204);
+        api.put("/aluno/avaliacao/fotos", login, Map.of("autorizadas", false), 200);
+        assertThat(api.put("/aluno/avaliacao/fotos", login, Map.of("autorizadas", true), 503).path("codigo").asString())
+                .isEqualTo("VITRINE_INDISPONIVEL");
+        api.put("/aluno/avaliacao", login, Map.of("nota", 5, "publicar", true, "exibicao", "NOME"), 503);
     }
 }

@@ -70,8 +70,14 @@ public final class ConsultoriaPublicaDtos {
     /** {@code notas} nulo sem nenhuma publicada; conta também as sem texto. */
     public record AvaliacoesDaEquipeResponse(ResumoDasNotas notas, List<AvaliacaoDaEquipe> avaliacoes) { }
 
-    /** Os ids na ordem em que aparecem. Nas avaliações, o que ficar de fora sai da página. */
+    /** Os ids na ordem em que aparecem. */
     public record OrdemDaPaginaRequest(List<UUID> ids) { }
+
+    /** A avaliação como a equipe a leu: a data diz se ela ainda é a mesma. */
+    public record AvaliacaoEscolhida(UUID id, Instant atualizadaEm) { }
+
+    /** Na ordem em que aparecem; o que ficar de fora sai da página. */
+    public record EscolhaDasAvaliacoesRequest(List<AvaliacaoEscolhida> avaliacoes) { }
 
     /** Duas fotos do aluno, em qualquer ordem (a mais antiga é o "antes"). {@code semRosto}: a equipe conferiu que o rosto não aparece. */
     public record ResultadoRequest(List<UUID> fotoIds, List<Ajuste> ajustes, Boolean semRosto) { }
@@ -85,10 +91,10 @@ public final class ConsultoriaPublicaDtos {
 
     /**
      * {@code nomeCurto} ("Ana M.") e {@code iniciais} ("A. M.") são a prévia de como o aluno aparece. {@code avaliacao} nula = ainda
-     * não avaliou.
+     * não avaliou. {@code podeAutorizarFotos} falso = menor de idade ou sem data de nascimento no cadastro.
      */
     public record MinhaAvaliacaoResponse(boolean paginaPublicada, String nomeCurto, String iniciais, MinhaAvaliacao avaliacao,
-                                         boolean fotosNaPagina, boolean rostoNaPagina, List<ResultadoPublico> resultados) { }
+                                         boolean podeAutorizarFotos, boolean fotosNaPagina, boolean rostoNaPagina, List<ResultadoPublico> resultados) { }
 
     public record MinhaAvaliacao(int nota, String texto, boolean publicar, String exibicao) { }
 

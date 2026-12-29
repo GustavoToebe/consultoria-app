@@ -65,7 +65,20 @@ class PaginaDaConsultoriaIntegrationTest extends AbstractIntegrationTest {
         UUID aluno = api.criarAluno(admin, "Ana de Souza Modelo");
         UUID consultoria = jdbc.queryForObject("select consultoria_id from aluno where id = ?", UUID.class, aluno);
         jdbc.update("update consultoria set nome = ?, whatsapp = ? where id = ?", "Consultoria Fictícia " + id, WHATSAPP, consultoria);
+        nascimento(aluno, LocalDate.of(1990, 1, 1));
         return new Conta(admin, consultoria, aluno, api.convidarEEntrar(admin, aluno));
+    }
+
+    private void nascimento(UUID aluno, LocalDate data) {
+        jdbc.update("update aluno set data_nascimento = ? where id = ?", data, aluno);
+    }
+
+    /** A escolha como a tela a manda: cada id com a data que a equipe leu. */
+    private Map<String, Object> escolha(Conta c) throws Exception {
+        List<Map<String, String>> lidas = new ArrayList<>();
+        api.get(PAGINA + "/avaliacoes", c.admin(), 200).get("avaliacoes").forEach(a -> lidas.add(
+                Map.of("id", a.get("id").asString(), "atualizadaEm", a.get("atualizadaEm").asString())));
+        return Map.of("avaliacoes", lidas);
     }
 
     private Map<String, Object> corpo(JsonNode atual) {
@@ -241,10 +254,10 @@ class PaginaDaConsultoriaIntegrationTest extends AbstractIntegrationTest {
 
         JsonNode daEquipe = api.get(PAGINA + "/avaliacoes", c.admin(), 200);
         assertThat(daEquipe.get("avaliacoes")).hasSize(1);
-        String avaliacao = daEquipe.get("avaliacoes").get(0).get("id").asString();
+        Map<String, Object> lida = escolha(c);
         // Outra consultoria não escolhe nem enxerga a desta.
-        api.put(PAGINA + "/avaliacoes", outra.admin(), Map.of("ids", List.of(avaliacao)), 404);
-        api.put(PAGINA + "/avaliacoes", c.admin(), Map.of("ids", List.of(avaliacao)), 204);
+        api.put(PAGINA + "/avaliacoes", outra.admin(), lida, 404);
+        api.put(PAGINA + "/avaliacoes", c.admin(), lida, 204);
         JsonNode aMostra = pagina(codigo).get("avaliacoes").get(0);
         assertThat(aMostra.get("nome").asString()).isEqualTo("Ana M.");
         assertThat(aMostra.get("iniciais").asString()).isEqualTo("AM");
@@ -255,7 +268,10 @@ class PaginaDaConsultoriaIntegrationTest extends AbstractIntegrationTest {
         // Texto editado sai até a equipe escolher de novo.
         avaliar(c, 5, "Texto novo.", "ANONIMO", true);
         assertThat(pagina(codigo).get("avaliacoes")).isEmpty();
-        api.put(PAGINA + "/avaliacoes", c.admin(), Map.of("ids", List.of(avaliacao)), 204);
+        // Com a data de antes da edição, o texto que ninguém leu não vai ao ar.
+        api.put(PAGINA + "/avaliacoes", c.admin(), lida, 409);
+        assertThat(pagina(codigo).get("avaliacoes")).isEmpty();
+        api.put(PAGINA + "/avaliacoes", c.admin(), escolha(c), 204);
         JsonNode anonima = pagina(codigo).get("avaliacoes").get(0);
         assertThat(anonima.get("nome").asString()).isEqualTo("Aluno");
         assertThat(anonima.get("iniciais").asString()).isEmpty();
@@ -345,6 +361,38 @@ class PaginaDaConsultoriaIntegrationTest extends AbstractIntegrationTest {
         api.post(resultados(c), c.admin(), Map.of("fotoIds", fotos, "semRosto", true), 201);
         api.delete("/alunos/" + c.aluno() + "/fotos/historicas/" + fotos.get(0), c.admin(), 204);
         assertThat(contar("vitrine_resultado", c)).isZero();
+    }
+
+    @Test
+    void menorOuSemDataNaoPoeFotoNaPagina() throws Exception {
+        Conta c = conta();
+        String codigo = publicada(c);
+        List<UUID> fotos = duasFotos(c);
+        LocalDate fazDezoitoHoje = LocalDate.now(Fuso.BRASILIA).minusYears(18);
+        for (LocalDate data : new LocalDate[] {null, fazDezoitoHoje.plusDays(1)}) {
+            nascimento(c.aluno(), data);
+            assertThat(api.get(MINHA, c.login(), 200).get("podeAutorizarFotos").asBoolean()).isFalse();
+            api.put(FOTOS, c.login(), Map.of("autorizadas", true, "comRosto", false), 409);
+        }
+        nascimento(c.aluno(), fazDezoitoHoje);
+        assertThat(autorizar(c, true, true).get("podeAutorizarFotos").asBoolean()).isTrue();
+        // Mudar só o rosto registra de novo, com resumo próprio.
+        autorizar(c, true, false);
+        String resultado = api.post(resultados(c), c.admin(), Map.of("fotoIds", fotos, "semRosto", true), 201).get("id").asString();
+        String publico = LISTA + "/" + codigo + "/resultados/" + resultado;
+        assertThat(imagem(publico, null)).isEqualTo(200);
+
+        // Data corrigida no cadastro: o que já estava no ar some, e a equipe não monta outro.
+        nascimento(c.aluno(), fazDezoitoHoje.plusDays(1));
+        assertThat(imagem(publico, null)).isEqualTo(404);
+        assertThat(pagina(codigo).get("resultados")).isEmpty();
+        assertThat(api.get(PAGINA + "/autorizados", c.admin(), 200)).isEmpty();
+        api.post(resultados(c), c.admin(), Map.of("fotoIds", fotos, "semRosto", true), 409);
+        autorizar(c, false, false);
+        assertThat(jdbc.queryForList("select resumo from auditoria where entidade_id = ? and acao like 'FOTOS_NA_PAGINA%' "
+                + "order by criado_em", String.class, c.aluno())).containsExactly(
+                "Autorizou fotos na página da consultoria, com o rosto.", "Autorizou fotos na página da consultoria, sem o rosto.",
+                "Retirou as fotos da página da consultoria.");
     }
 
     @Test

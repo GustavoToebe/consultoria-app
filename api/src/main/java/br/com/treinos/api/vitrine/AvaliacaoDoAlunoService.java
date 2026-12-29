@@ -1,6 +1,9 @@
 package br.com.treinos.api.vitrine;
 
 import br.com.plataforma.comum.web.ApiError.FieldError;
+import br.com.plataforma.comum.web.ConflictException;
+import br.com.treinos.api.comunidade.RegrasDoPerfil;
+import br.com.treinos.api.web.FaixaDeData;
 import br.com.treinos.api.posts.GeracaoDePostService;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
@@ -104,11 +107,15 @@ public class AvaliacaoDoAlunoService {
         }
         Aluno aluno = travar(eu);
         boolean autorizar = r.autorizadas();
+        if (autorizar && !maiorDeIdade(aluno)) {
+            throw new ConflictException("Só quem tem 18 anos ou mais, com a data de nascimento no cadastro, pode liberar as fotos.",
+                    "FOTOS_NA_PAGINA_SO_MAIOR_DE_IDADE");
+        }
         boolean comRosto = autorizar && Boolean.TRUE.equals(r.comRosto());
         boolean estava = aluno.getFotosNaPaginaEm() != null;
         boolean tinhaRosto = aluno.isRostoNaPagina();
         if (estava != autorizar || tinhaRosto != comRosto) {
-            aluno.definirFotosNaPagina(!autorizar ? null : estava ? aluno.getFotosNaPaginaEm() : Instant.now(), comRosto);
+            aluno.definirFotosNaPagina(autorizar ? Instant.now() : null, comRosto);
             alunos.flush();
             if (!autorizar) {
                 resultados.apagarDoAluno(aluno.getId());
@@ -116,7 +123,9 @@ public class AvaliacaoDoAlunoService {
                 resultados.apagarComRostoDoAluno(aluno.getId());
             }
             auditoria.registrarEvento(autorizar ? "FOTOS_NA_PAGINA_AUTORIZADAS" : "FOTOS_NA_PAGINA_REVOGADAS", "ALUNO", aluno.getId(),
-                    autorizar ? "Autorizou fotos na página da consultoria." : "Retirou as fotos da página da consultoria.");
+                    !autorizar ? "Retirou as fotos da página da consultoria."
+                            : comRosto ? "Autorizou fotos na página da consultoria, com o rosto."
+                            : "Autorizou fotos na página da consultoria, sem o rosto.");
         }
         return resposta(aluno);
     }
@@ -124,7 +133,7 @@ public class AvaliacaoDoAlunoService {
     /** A imagem de um resultado do próprio aluno, com a página no ar ou não. */
     @Transactional(readOnly = true)
     public byte[] imagem(UsuarioAutenticado eu, UUID id) {
-        return resultados.jpegDoAluno(id, AlunoAppService.alunoDaSessao(eu))
+        return resultados.jpegDoAluno(id, AlunoAppService.alunoDaSessao(eu), VitrineResultadoRepository.adultos())
                 .orElseThrow(() -> new NaoEncontradoException("Foto não encontrada."));
     }
 
@@ -155,8 +164,13 @@ public class AvaliacaoDoAlunoService {
                 .map(a -> new MinhaAvaliacao(a.getNota(), a.getTexto(), a.isPublicar(), a.getExibicao().name())).orElse(null);
         return new MinhaAvaliacaoResponse(paginas.daConsultoria().filter(VitrinePagina::isConsultoriaPublicada).isPresent(),
                 NomeNaPagina.de(aluno.getNome(), Exibicao.NOME), NomeNaPagina.de(aluno.getNome(), Exibicao.INICIAIS), avaliacao,
-                aluno.getFotosNaPaginaEm() != null, aluno.isRostoNaPagina(), resultados.doAluno(aluno.getId()).stream()
-                .map(r -> new ResultadoPublico(r.id(), r.intervaloDias())).toList());
+                maiorDeIdade(aluno), aluno.getFotosNaPaginaEm() != null, aluno.isRostoNaPagina(),
+                resultados.doAluno(aluno.getId(), VitrineResultadoRepository.adultos()).stream()
+                        .map(r -> new ResultadoPublico(r.id(), r.intervaloDias())).toList());
+    }
+
+    private static boolean maiorDeIdade(Aluno aluno) {
+        return RegrasDoPerfil.maiorDeIdade(aluno.getDataNascimento(), FaixaDeData.hoje());
     }
 
     private static ValidacaoException invalida(List<FieldError> erros) {

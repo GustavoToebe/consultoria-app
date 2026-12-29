@@ -7,6 +7,7 @@ import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.auth.LimiteTentativas;
+import br.com.treinos.api.comunidade.RegrasDoPerfil;
 import br.com.treinos.api.consultoria.Consultoria;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.consultoria.MarcaPublica;
@@ -23,6 +24,7 @@ import br.com.treinos.api.security.UsuarioAutenticado;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.vitrine.ConsultoriaPublicaDtos.AlunoAutorizado;
 import br.com.treinos.api.vitrine.ConsultoriaPublicaDtos.AvaliacaoDaEquipe;
+import br.com.treinos.api.vitrine.ConsultoriaPublicaDtos.AvaliacaoEscolhida;
 import br.com.treinos.api.vitrine.ConsultoriaPublicaDtos.AvaliacaoPublica;
 import br.com.treinos.api.vitrine.ConsultoriaPublicaDtos.AvaliacoesDaEquipeResponse;
 import br.com.treinos.api.vitrine.ConsultoriaPublicaDtos.AvaliacoesResponse;
@@ -166,7 +168,7 @@ public class PaginaDaConsultoriaService {
         Instant capa = capas.atualizadaEm().orElse(null);
         boolean textos = secoes.contains("AVALIACOES");
         List<ResultadoPublico> fotos = !secoes.contains("RESULTADOS") ? List.of()
-                : resultados.visiveis().stream().map(r -> new ResultadoPublico(r.id(), r.intervaloDias())).toList();
+                : resultados.visiveis(VitrineResultadoRepository.adultos()).stream().map(r -> new ResultadoPublico(r.id(), r.intervaloDias())).toList();
         Long alunosAtivos = p.isMostrarAlunos() ? arredondar(alunos.countByAtivoTrueAndAnonimizadoEmIsNull()) : null;
         return new PaginaDaConsultoria(p.getCodigoPublico(),
                 new MarcaDaLoja(m.nome(), m.corPrimaria(), m.fonteTitulo(), m.temaPadrao(), m.logoUrl()), p.getApresentacao(),
@@ -195,7 +197,7 @@ public class PaginaDaConsultoriaService {
         if (!secoes(publicada()).contains("RESULTADOS")) {
             throw semFoto();
         }
-        return resultados.jpegVisivel(id).orElseThrow(PaginaDaConsultoriaService::semFoto);
+        return resultados.jpegVisivel(id, VitrineResultadoRepository.adultos()).orElseThrow(PaginaDaConsultoriaService::semFoto);
     }
 
     /** O WhatsApp só sai pela rota de interesse, depois do consentimento. */
@@ -327,18 +329,28 @@ public class PaginaDaConsultoriaService {
     }
 
     /**
-     * Os textos que aparecem, na ordem; o que ficar de fora sai da página. Não mexe em nota nem em texto.
-     * shortcut: texto editado pelo aluno entre a leitura e esta gravação pode entrar sem ser relido; mandar a data lida se isso ocorrer.
+     * Os textos que aparecem, na ordem; o que ficar de fora sai da página. Não mexe em nota nem em texto. Cada um vem com a data em
+     * que foi lido: se o aluno mexeu depois, nada é gravado (texto não lido nunca vai ao ar).
      */
     @Transactional
-    public void escolher(List<UUID> ids) {
-        List<UUID> pedidos = semRepetir(ids);
+    public void escolher(List<AvaliacaoEscolhida> lidas) {
+        if (lidas == null || lidas.stream().anyMatch(l -> l == null || l.id() == null || l.atualizadaEm() == null)
+                || lidas.stream().map(AvaliacaoEscolhida::id).distinct().count() != lidas.size()) {
+            throw invalido("avaliacoes", "Informe cada avaliação uma vez, como foi lida.");
+        }
         consultorias.travar(TenantContext.get());
         Map<UUID, AvaliacaoDaConsultoria> todas = avaliacoes.comTextoPublicado().stream()
                 .collect(Collectors.toMap(AvaliacaoDaConsultoria::getId, Function.identity()));
-        if (!todas.keySet().containsAll(pedidos)) {
-            throw new NaoEncontradoException("Avaliação não encontrada.");
+        for (AvaliacaoEscolhida lida : lidas) {
+            AvaliacaoDaConsultoria atual = todas.get(lida.id());
+            if (atual == null) {
+                throw new NaoEncontradoException("Avaliação não encontrada.");
+            }
+            if (!atual.getAtualizadaEm().equals(lida.atualizadaEm())) {
+                throw new ConflictException("Uma avaliação mudou depois que você a leu. Confira de novo.", "AVALIACAO_MUDOU");
+            }
         }
+        List<UUID> pedidos = lidas.stream().map(AvaliacaoEscolhida::id).toList();
         todas.values().forEach(a -> a.escolher(pedidos.contains(a.getId()) ? pedidos.indexOf(a.getId()) : null));
         auditoria.registrarEvento("VITRINE_AVALIACOES_ESCOLHIDAS", "VITRINE_PAGINA", null,
                 "Escolheu as avaliações que aparecem na página.");
@@ -346,14 +358,14 @@ public class PaginaDaConsultoriaService {
 
     @Transactional(readOnly = true)
     public List<AlunoAutorizado> autorizados() {
-        List<AlunoAutorizado> todos = resultados.autorizados();
+        List<AlunoAutorizado> todos = resultados.autorizados(VitrineResultadoRepository.adultos());
         Set<UUID> meus = escopo.alcancaveis(todos.stream().map(AlunoAutorizado::alunoId).toList());
         return todos.stream().filter(a -> meus.contains(a.alunoId())).toList();
     }
 
     @Transactional(readOnly = true)
     public List<ResultadoDaEquipe> listarResultados() {
-        List<VitrineResultadoRepository.Linha> todos = resultados.visiveis();
+        List<VitrineResultadoRepository.Linha> todos = resultados.visiveis(VitrineResultadoRepository.adultos());
         Set<UUID> meus = escopo.alcancaveis(todos.stream().map(VitrineResultadoRepository.Linha::alunoId).toList());
         return todos.stream().filter(r -> meus.contains(r.alunoId()))
                 .map(r -> new ResultadoDaEquipe(r.id(), r.alunoId(), r.nomeDoAluno(), r.intervaloDias(), r.comRosto())).toList();
@@ -361,7 +373,7 @@ public class PaginaDaConsultoriaService {
 
     @Transactional(readOnly = true)
     public byte[] imagemDoResultado(UUID alunoId, UUID id) {
-        return resultados.jpegDoAluno(id, alunoId).orElseThrow(PaginaDaConsultoriaService::semFoto);
+        return resultados.jpegDoAluno(id, alunoId, VitrineResultadoRepository.adultos()).orElseThrow(PaginaDaConsultoriaService::semFoto);
     }
 
     /** Sem transação no topo: o desenho é demorado. O "sim" do aluno e as fotos são conferidos de novo na hora de gravar. */
@@ -387,10 +399,14 @@ public class PaginaDaConsultoriaService {
         if (aluno.getFotosNaPaginaEm() == null) {
             throw new ConflictException("O aluno não autorizou as fotos na página.", "FOTOS_NA_PAGINA_NAO_AUTORIZADAS");
         }
+        if (!RegrasDoPerfil.maiorDeIdade(aluno.getDataNascimento(), FaixaDeData.hoje())) {
+            throw new ConflictException("O aluno precisa ter 18 anos ou mais, com a data de nascimento no cadastro.",
+                    "FOTOS_NA_PAGINA_SO_MAIOR_DE_IDADE");
+        }
         if (!aluno.isRostoNaPagina() && !semRosto) {
             throw invalido("semRosto", "O aluno não autorizou o rosto. Confira que o rosto não aparece nas duas fotos.");
         }
-        if (resultados.quantosVisiveis() >= RESULTADOS_MAXIMO) {
+        if (resultados.quantosVisiveis(VitrineResultadoRepository.adultos()) >= RESULTADOS_MAXIMO) {
             throw invalido("fotoIds", "A página já tem " + RESULTADOS_MAXIMO + " resultados. Remova um antes.");
         }
         return aluno;

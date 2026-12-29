@@ -7,6 +7,7 @@ import br.com.treinos.api.vitrine.ConsultoriaPublicaDtos.AlunoAutorizado;
 import br.com.treinos.api.vitrine.ConsultoriaPublicaDtos.AvaliacoesDaEquipeResponse;
 import br.com.treinos.api.vitrine.ConsultoriaPublicaDtos.ConsultoriaRequest;
 import br.com.treinos.api.vitrine.ConsultoriaPublicaDtos.ConsultoriaResponse;
+import br.com.treinos.api.vitrine.ConsultoriaPublicaDtos.EscolhaDasAvaliacoesRequest;
 import br.com.treinos.api.vitrine.ConsultoriaPublicaDtos.OrdemDaPaginaRequest;
 import br.com.treinos.api.vitrine.ConsultoriaPublicaDtos.PublicacaoDaConsultoriaRequest;
 import br.com.treinos.api.vitrine.ConsultoriaPublicaDtos.ResultadoDaEquipe;
@@ -94,8 +95,8 @@ public class PaginaDaConsultoriaController {
 
     @PreAuthorize("hasAuthority('PERM_VITRINE_ALTERAR')")
     @PutMapping("/vitrine/consultoria/avaliacoes")
-    public ResponseEntity<Void> escolher(@RequestBody OrdemDaPaginaRequest request) {
-        pagina.escolher(request.ids());
+    public ResponseEntity<Void> escolher(@RequestBody EscolhaDasAvaliacoesRequest request) {
+        pagina.escolher(request.avaliacoes());
         return ResponseEntity.noContent().build();
     }
 

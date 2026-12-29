@@ -14,6 +14,7 @@ antes e depois autorizados, equipe e "Quero conversar". Aprovado pelo Gustavo em
 | 3 | Texto | Só aparece depois que a consultoria o escolhe; editar tira da página. A nota publicada conta sempre | agente, 29/12 |
 | 4 | Sem o "publicar" do aluno | Não entra na média nem aparece para a equipe | agente, 29/12 |
 | 5 | Fotos | "Sim" próprio do aluno, separado do uso de imagem; revogar o uso de imagem retira também o da página | agente, 29/12 |
+| 9 | Idade | Fotos só de maior de 18 com data de nascimento no cadastro; conferido ao autorizar, ao montar e em toda leitura da imagem | revisão, 29/12 |
 | 6 | Rosto | Sem a autorização do rosto, a equipe tem de afirmar `semRosto` (não há detecção de rosto) | agente, 29/12 |
 | 7 | Alunos ativos | Só com a chave ligada; de 10 em 10, para baixo (abaixo de 10, exato) | rascunho da nuvem |
 | 8 | "A partir de" | Menor plano mensal à mostra na inscrição; não divide plano de outro período | agente, 29/12 |
@@ -45,14 +46,14 @@ Texto livre (apresentação, especialidades, cidade e texto da avaliação) com 
 - `alunos` de 10 em diante é o piso da dezena: o app escreve "120+".
 
 ### Aluno (`ROLE ALUNO`)
-Com a chave desligada, estas rotas dão 503 `MARKETPLACE_INDISPONIVEL` (vitrine desligada, `VITRINE_INDISPONIVEL`).
+Com a chave desligada, estas rotas dão 503 `MARKETPLACE_INDISPONIVEL` (vitrine desligada, `VITRINE_INDISPONIVEL`), menos a retirada: `DELETE /aluno/avaliacao` e `PUT /aluno/avaliacao/fotos` com `autorizadas: false` funcionam sempre. O `GET /aluno/avaliacao` continua atrás das chaves: a tela de retirada não pode depender dele para oferecer as duas ações. `fotosNaPagina: true` com `podeAutorizarFotos: false` acontece (data de nascimento corrigida), e a retirada continua oferecida.
 
 | Rota | Corpo e resposta |
 | --- | --- |
-| `GET /aluno/avaliacao` | `{paginaPublicada, nomeCurto, iniciais, avaliacao{nota,texto,publicar,exibicao}\|null, fotosNaPagina, rostoNaPagina, resultados[{id,intervaloDias}]}` |
+| `GET /aluno/avaliacao` | `{paginaPublicada, nomeCurto, iniciais, avaliacao{nota,texto,publicar,exibicao}\|null, podeAutorizarFotos, fotosNaPagina, rostoNaPagina, resultados[{id,intervaloDias}]}` |
 | `PUT /aluno/avaliacao` | `{nota 1..5, texto (até 600), publicar, exibicao: NOME\|INICIAIS\|ANONIMO}`; 422 `AVALIACAO_INVALIDA` |
 | `DELETE /aluno/avaliacao` | 204, idempotente |
-| `PUT /aluno/avaliacao/fotos` | `{autorizadas, comRosto}`; devolve o mesmo do `GET`. Retirar apaga os resultados |
+| `PUT /aluno/avaliacao/fotos` | `{autorizadas, comRosto}`; devolve o mesmo do `GET`. Retirar apaga os resultados. Ligar com menos de 18 anos ou sem data de nascimento: 409 `FOTOS_NA_PAGINA_SO_MAIOR_DE_IDADE` (a tela usa `podeAutorizarFotos` para explicar) |
 | `GET /aluno/avaliacao/resultados/{id}` | imagem |
 
 Com o acesso pausado por atraso ou encerrado, ler (inclusive as imagens), apagar a avaliação e retirar as fotos continuam; avaliar e autorizar, não.
@@ -69,11 +70,11 @@ As mesmas chaves e os mesmos 503 valem aqui.
 | `PUT /vitrine/consultoria/publicacao` | `VITRINE_ALTERAR` | `{publicada}`; publicar pede online ou presencial (presencial com cidade e UF) |
 | `GET\|PUT\|DELETE /vitrine/consultoria/capa` | ler / alterar | `PUT` multipart `arquivo` (JPEG até 300 KB) |
 | `GET /vitrine/consultoria/avaliacoes` | `VITRINE_LER` | `{notas, avaliacoes[{id,nota,texto,nome,escolhida,atualizadaEm}]}` |
-| `PUT /vitrine/consultoria/avaliacoes` | `VITRINE_ALTERAR` | `{ids[]}`: os textos que aparecem, na ordem; 204 |
+| `PUT /vitrine/consultoria/avaliacoes` | `VITRINE_ALTERAR` | `{avaliacoes[{id, atualizadaEm}]}`: os textos que aparecem, na ordem, com a `atualizadaEm` lida no `GET`; 204. 409 `AVALIACAO_MUDOU` se o aluno mexeu depois, inclusive só na nota ou em como aparece (reler), 404 se ela não está mais publicada. Devolver a `atualizadaEm` exatamente como o texto veio: convertida para `Date` ela perde os microssegundos e sempre dá 409 |
 | `GET /vitrine/consultoria/autorizados` | `VITRINE_ALTERAR` e `ALUNO_LER` | `[{alunoId,nome,comRosto}]` |
 | `GET /vitrine/consultoria/resultados` | `VITRINE_LER` e `ALUNO_LER` | `[{id,alunoId,nome,intervaloDias,comRosto}]` |
 | `PUT /vitrine/consultoria/resultados/ordem` | `VITRINE_ALTERAR` | `{ids[]}`; 204 |
-| `POST /alunos/{alunoId}/vitrine-resultados` | `VITRINE_ALTERAR`, `ATUALIZACAO_LER`, `ALUNO_SENSIVEL_LER` | `{fotoIds[2], ajustes[] (os da comparação de fotos), semRosto}`; 201. 409 `FOTOS_NA_PAGINA_NAO_AUTORIZADAS` e `RESULTADO_REPETIDO`; 422 `RESULTADO_INVALIDO`, `AJUSTE_INVALIDO` e campo `semRosto`. Até 30 |
+| `POST /alunos/{alunoId}/vitrine-resultados` | `VITRINE_ALTERAR`, `ATUALIZACAO_LER`, `ALUNO_SENSIVEL_LER` | `{fotoIds[2], ajustes[] (os da comparação de fotos), semRosto}`; 201. 409 `FOTOS_NA_PAGINA_NAO_AUTORIZADAS`, `FOTOS_NA_PAGINA_SO_MAIOR_DE_IDADE` e `RESULTADO_REPETIDO`; 422 `RESULTADO_INVALIDO`, `AJUSTE_INVALIDO` e campo `semRosto`. Até 30 |
 | `GET /alunos/{alunoId}/vitrine-resultados/{id}/imagem` | `VITRINE_LER`, `ALUNO_SENSIVEL_LER` | imagem |
 | `DELETE /alunos/{alunoId}/vitrine-resultados/{id}` | `VITRINE_ALTERAR` | 204 |
 
