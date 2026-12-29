@@ -97,7 +97,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "No exercício, junto da cadência, diga quanto do peso vai em alongado, meio e encurtado, em que posição deixar a alavanca e um recado. Vale para todas as séries ou só algumas. Por enquanto sai no PDF que você gera; na tela do aluno ainda não aparece.",
     "corpo": "",
-    "prs": []
+    "prs": [
+      588
+    ]
   },
   {
     "id": "nov-2026-12-peso-desde-o-comeco",
