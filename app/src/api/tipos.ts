@@ -1080,6 +1080,23 @@ export interface Serie {
   tecnica?: Tecnica | null;
   cardio?: Cardio | null;
   alvoExtra?: string | null;
+  /** Perfil de resistência só desta série: vale no lugar do do exercício. Ausente = segue o exercício. */
+  perfilDeResistencia?: PerfilPrescrito | null;
+}
+
+/** Um ponto da divisão do peso; `percentual` nulo = ainda não digitado. */
+export interface PontoDaDivisao {
+  nome: string;
+  percentual?: number | null;
+}
+
+/** O que o treinador pede de perfil de resistência (`dominio/perfilDeResistencia`). Cada campo ausente = "Não usar". */
+export interface PerfilPrescrito {
+  divisao?: PontoDaDivisao[] | null;
+  /** Posição da alavanca: número ou nome curto (até 20). */
+  alavanca?: string | null;
+  /** Recado para o aluno (até 120). */
+  recado?: string | null;
 }
 
 export type TipoDeTecnica =
@@ -1195,6 +1212,8 @@ export interface ExercicioPlano {
   equipamento?: string | null;
   /** Até 3 trocas que o aluno pode fazer só naquele dia (`dominio/exercicioDoDia`); ausente = sem alternativa. */
   alternativas?: AlternativaDeExercicio[];
+  /** Perfil de resistência de todas as séries; a série pode ter o próprio. */
+  perfilDeResistencia?: PerfilPrescrito | null;
 }
 
 export interface Sessao {

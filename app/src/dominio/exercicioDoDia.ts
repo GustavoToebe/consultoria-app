@@ -1,5 +1,6 @@
 import type { ExercicioPlano } from '../api/tipos';
 import { NOME_DA_TROCA_DESCONHECIDA } from './trocaLivre';
+import { semPerfilDoExercicio } from './perfilDeResistencia';
 
 /**
  * "Trocar só hoje" (Lote B, plano `docs/planos/trocar-exercicio.md`, opção A: a troca mora na própria série).
@@ -63,7 +64,8 @@ export function exercicioDoDia(principal: ExercicioPlano, ctx: ContextoDoDia): E
     ?? (feitas.length ? { exercicioId: id, nome: NOME_DA_TROCA_DESCONHECIDA, videoUrl: null } : null);
   if (!alternativa) return principal;
   // O equipamento é o do exercício principal (copiado da biblioteca na publicação): não vale para a alternativa.
-  return { ...principal, exercicioId: alternativa.exercicioId, nome: alternativa.nome, videoUrl: alternativa.videoUrl ?? null, equipamento: null };
+  // O perfil de resistência pedido também é do aparelho do principal, no exercício e nas séries.
+  return semPerfilDoExercicio({ ...principal, exercicioId: alternativa.exercicioId, nome: alternativa.nome, videoUrl: alternativa.videoUrl ?? null, equipamento: null });
 }
 
 /** O dia está com uma alternativa no lugar do principal? */

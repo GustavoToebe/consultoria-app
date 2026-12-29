@@ -13,6 +13,7 @@ import type { DestinoDoMover } from '../../dominio/moverParaOutraSessao';
 import type { Problemas } from '../../dominio/validacaoDeSerie';
 import { EXERCICIO_SEM_NOME } from '../../dominio/validacaoDoTreino';
 import { erroDoVideo } from '../../dominio/video';
+import { errosDoPerfil, linhaDoPerfilDoExercicio, alcanceDoPerfil } from '../../dominio/perfilDeResistencia';
 import { useTema } from '../../tema/TemaProvider';
 import { BORDA_BLOCO, espaco, LARGURA_MENU_LATERAL, LARGURA_TEXTO_CORRIDO, LINHA_DA_FAIXA, RAIO } from '../../tema/tokens';
 import { AlvoDeRolagem } from '../../ui/AlvoDeRolagem';
@@ -35,6 +36,7 @@ import { BotaoDeInfo, Explicacao } from './BotaoDeAbrir';
 import { EditorDoCardio } from './EditorDoCardio';
 import { EditorSeries } from './EditorSeries';
 import { DadosDoExercicioEmLeitura } from './ExercicioEmLeitura';
+import { PerfilDoExercicio } from './PerfilDeResistencia';
 import { SeriesEmLeitura } from './SeriesEmLeitura';
 import { estadoDoExercicio } from './estadoDoExercicio';
 
@@ -125,9 +127,13 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
   // com nome vazio (exercício recém-criado, o campo é obrigatório) e com erro dentro, para o "ir ao primeiro" cair num campo visível.
   const [escolhaDosExtras, setEscolhaDosExtras] = useState(false);
   const erroDaExecucao = comExecucao ? erroDaCadencia(e.cadencia) ?? erros.cadencia ?? erroDaIsometria(e.isometriaSegundos) ?? erros.isometriaSegundos : undefined;
+  const perfil = comExecucao ? alcanceDoPerfil(e) : null;
+  // Pedidos diferentes por série se corrigem na série, não aqui.
+  const perfilComErro = !!perfil && !perfil.diferentes && Object.keys(errosDoPerfil(perfil.perfil)).length > 0;
+  const linhaDoPerfil = comExecucao ? linhaDoPerfilDoExercicio(e) : null;
   // O nome vazio fica vermelho na hora, sem esperar o "Validar" (R1128-C16): o selo já conta esse problema.
   const erroDoNome = erros.nome ?? (e.nome.trim() ? undefined : EXERCICIO_SEM_NOME);
-  const extrasComErro = !!(erroDoNome ?? erroDoVideo(e.videoUrl) ?? erros.videoUrl ?? erroDaExecucao);
+  const extrasComErro = !!(erroDoNome ?? erroDoVideo(e.videoUrl) ?? erros.videoUrl ?? erroDaExecucao) || perfilComErro;
   const extrasAbertos = extrasComErro || !e.nome.trim() || escolhaDosExtras;
   const foraDaBiblioteca = e.exercicioId === null && !!e.nome;
   // Arrastar (18/11): as setas saíram da linha e foram para o ⋯ ("Mover para cima/baixo").
@@ -151,7 +157,9 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
   const dados = <>
     {/* Seção recolhível de verdade (27/11): o título com a seta e, fechada, o resumo do que há dentro. Aberta, em grade:
         nome | vídeo; a observação na largura de leitura; cadência | isometria. As explicações ficam no ⓘ. */}
-    <SecaoRecolhivel titulo="Nome de exibição e instruções" resumo={resumoDosDados} aberta={extrasAbertos} aoMudar={setEscolhaDosExtras}>
+    <SecaoRecolhivel titulo="Nome de exibição e instruções" aberta={extrasAbertos} aoMudar={setEscolhaDosExtras}
+      // O perfil em linha própria: depois do nome e do vídeo ele sairia cortado.
+      resumo={linhaDoPerfil ? <View><Texto variante="suave" numberOfLines={1}>{resumoDosDados}</Texto><Texto variante="suave" numerico>{linhaDoPerfil}</Texto></View> : resumoDosDados}>
       <View style={estilos.extras}>
         <View style={estilos.linhaDosExtras}>
           <View style={estilos.metade}>
@@ -206,6 +214,8 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
           </View>
         </View> : null}
         {comExecucao && explicarExecucao ? <Explicacao texto="Cadência: descida-pausa embaixo-subida-pausa em cima, em segundos; X = o mais rápido possível. Isometria: segure N s; diga onde na observação." /> : null}
+        {/* Mexer no perfil mantém a seção aberta: aberta só pelo erro, ela fecharia no meio da digitação ao somar 100%. */}
+        {comExecucao ? <PerfilDoExercicio exercicio={e} config={p.config} aoMudar={(novo) => { setEscolhaDosExtras(true); p.aoMudar(novo); }} /> : null}
       </View>
     </SecaoRecolhivel>
     {!cardio && p.aoAdicionarAlternativa && p.aoTrocarEmTodas ? <>
@@ -234,7 +244,7 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
     {cardio
       ? <EditorDoCardio series={e.series} medidas={p.medidasDeCardio} aoMudar={(series) => mudar({ series })}
         blocoAbertoUid={p.grupoAbertoUid} aoAbrirBloco={p.aoAbrirGrupo} />
-      : <EditorSeries cardio={false} series={e.series} config={p.config} semCarga={semCarga}
+      : <EditorSeries cardio={false} series={e.series} perfilDoExercicio={e.perfilDeResistencia} config={p.config} semCarga={semCarga}
         aoUsarReceita={p.aoUsarReceita}
         descansoPorSerie={p.descansoPorSerie !== false} aoMudar={(series) => mudar({ series })}
         grupoAbertoUid={p.grupoAbertoUid} aoAbrirGrupo={p.aoAbrirGrupo} />}
@@ -281,6 +291,7 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
               tem campo: fica também aberto. */}
           {!p.aberto ? resumo.map((r, i) => <Texto key={i} variante="suave">{r}</Texto>) : null}
           {!p.aberto && execucao ? <Texto variante="suave">{execucao}</Texto> : null}
+          {!p.aberto && linhaDoPerfil ? <Texto variante="suave" numerico>{linhaDoPerfil}</Texto> : null}
           {/* O "Cardio" já está na linha de cima (a modalidade, 27/11): sem o selo repetido. */}
           {foraDaBiblioteca ? (
             <View style={estilos.selos}>
@@ -325,7 +336,7 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
               <Texto variante="secao" nivel={3}>{cardio ? 'Prescrição do cardio' : 'Séries'}</Texto>
               {total ? <Texto variante="pequeno" numerico>{cardio ? `· ${resumoDoCardio}` : `· ${total} no total`}</Texto> : null}
             </View>
-            {total ? <SeriesEmLeitura series={e.series} config={p.config} semCarga={semCarga} semPendencias /> : <Texto variante="suave">Sem séries.</Texto>}
+            {total ? <SeriesEmLeitura series={e.series} perfilDoExercicio={e.perfilDeResistencia} config={p.config} semCarga={semCarga} semPendencias /> : <Texto variante="suave">Sem séries.</Texto>}
           </> : series}
         </View>
       ) : null}

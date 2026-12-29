@@ -13,6 +13,7 @@ import type {
   Tecnica,
   TipoDeTecnica,
   TipoSessao,
+  PerfilPrescrito,
 } from '../api/tipos';
 import { agrupar, type GrupoDeSeries } from './agrupamento';
 import { blocosValidos, somaDosBlocos } from './blocos';
@@ -32,6 +33,7 @@ import {
 import type { UnidadeDeCarga } from './unidadeDeCarga';
 import { novoUid } from './uid';
 import { limparAquecimento, limparAquecimentoDasSessoes } from './camposDoAquecimento';
+import { limparPerfil, semPerfilDoExercicio } from './perfilDeResistencia';
 
 /**
  * Operações do editor de treino. Todas puras (devolvem cópia), para o "Desfazer" e os testes. Nenhuma inventa carga
@@ -535,7 +537,14 @@ function serieNormalizada(s: Partial<Serie>, uid: string): Serie {
     tecnica: s.tecnica ? { ...tecnicaVazia(s.tecnica.tipo), ...s.tecnica, blocos: s.tecnica.blocos ? [...s.tecnica.blocos] : null } : null,
     cardio: null,
     alvoExtra: s.alvoExtra ?? null,
+    ...copiaDoPerfil(s),
   };
+}
+
+/** A chave só entra quando há valor: o app instalado recusa o pacote offline com chave que não conhece. */
+function copiaDoPerfil(x: { perfilDeResistencia?: PerfilPrescrito | null }): { perfilDeResistencia?: PerfilPrescrito } {
+  const perfil = limparPerfil(x.perfilDeResistencia);
+  return perfil ? { perfilDeResistencia: perfil } : {};
 }
 
 /** Séries com uid novo (cópia profunda). */
@@ -665,6 +674,7 @@ function normalizarSessao(s: Partial<Sessao>): Sessao {
         ? { alternativas: e.alternativas.map((a) => ({ exercicioId: a.exercicioId, nome: a.nome, videoUrl: a.videoUrl ?? null })) }
         : {}),
       series: (e.series ?? []).map((x) => serieNormalizada(x, x.uid ?? novoUid())),
+      ...copiaDoPerfil(e),
     })),
   };
 }
@@ -685,7 +695,8 @@ export function trocaApagaSeries(e: Pick<ExercicioPlano, 'modalidade' | 'series'
  * Fora isso, as séries ficam como estão.
  */
 export function comModalidade(e: ExercicioPlano, modalidade: string | null): ExercicioPlano {
-  return { ...e, modalidade, unidade: unidadeDaModalidade(modalidade), series: trocaApagaSeries(e, modalidade) ? [] : e.series };
+  const novo = { ...e, modalidade, unidade: unidadeDaModalidade(modalidade), series: trocaApagaSeries(e, modalidade) ? [] : e.series };
+  return modalidade === 'CARDIO' ? semPerfilDoExercicio(novo) : novo;
 }
 
 // ---- Sessão selecionada do editor (uma sessão aparece por vez) ----

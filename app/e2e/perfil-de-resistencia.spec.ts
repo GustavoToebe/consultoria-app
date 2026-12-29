@@ -1,0 +1,157 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+
+import { linhaDaSerie } from './linhaDaSerie';
+import {
+  abrirExercicio, abrirModelo, acaoDoMenu, conteudo, crucifixoSimples, dia, linhaSimples, menuDaLinha, radioDoModo, semRolagemHorizontal, supinoSimples, type Tema,
+} from './modo-simples.dados';
+
+/**
+ * Perfil de resistência no editor do treinador (`docs/planos/perfil-de-resistencia.md`): dividir o peso, posição da
+ * alavanca, recado, "Vale para" e o pedido próprio de uma série, no Avançado e no Simples, em 390 e 1280, claro e escuro.
+ * Só dados fictícios. Capturas com `E2E_CAPTURAS`: `<pasta>/perfil-<onde>-<largura>-<tema>.png`.
+ */
+test.use({ contextOptions: { reducedMotion: 'reduce' } });
+
+const RESUMO = '70% alongado · 30% encurtado';
+const DIVISAO = [{ nome: 'Alongado', percentual: 70 }, { nome: 'Meio', percentual: null }, { nome: 'Encurtado', percentual: 30 }];
+const SOMA_ERRADA = 'A divisão do peso precisa somar 100% (está em 70%).';
+
+const semana = () => conteudo(dia('seg', 'Peito', 1, [supinoSimples(), crucifixoSimples()]));
+const usar = (area: Locator, campo: string, opcao = 'Usar') => area.getByRole('radiogroup', { name: campo, exact: true }).getByRole('radio', { name: opcao, exact: true });
+const ponto = (area: Locator, nome: string) => area.getByRole('textbox', { name: `${nome}, em %`, exact: true });
+const painel = (page: Page) => page.getByTestId('perfil-de-resistencia');
+const salvar = (page: Page) => page.getByRole('button', { name: 'Salvar modelo', exact: true }).first().click();
+
+async function foto(page: Page, nome: string, alvo?: Locator) {
+  if (!process.env.E2E_CAPTURAS) return;
+  if (alvo) await alvo.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${process.env.E2E_CAPTURAS}/perfil-${nome}.png` });
+}
+
+/** Nada do painel sai da janela nem fica por cima do vizinho na mesma linha. */
+async function dentroDaTela(page: Page, area: Locator) {
+  await semRolagemHorizontal(page);
+  const fora = await area.evaluate((raiz) => [...raiz.querySelectorAll('input, button, [role="radio"]')]
+    .map((el) => el.getBoundingClientRect()).filter((r) => r.left < 0 || r.right > window.innerWidth || r.height < 44).length);
+  expect(fora).toBe(0);
+}
+
+for (const largura of [390, 1280]) {
+  for (const tema of ['CLARO', 'ESCURO'] as Tema[]) {
+    const marca = `${largura}-${tema.toLowerCase()}`;
+    test(`Avançado: dividir o peso, alavanca, recado e só algumas séries (${marca})`, async ({ page }) => {
+      const { salvos } = await abrirModelo(page, { largura, tema, modo: 'avancado', conteudo: semana() });
+      await abrirExercicio(page, 'Supino reto');
+      const secao = page.getByRole('button', { name: 'Nome de exibição e instruções', exact: true });
+      await secao.click();
+      const area = painel(page);
+
+      // Nada escolhido e nada preenchido.
+      await expect(usar(area, 'Dividir o peso', 'Não usar')).toBeChecked();
+      await expect(usar(area, 'Posição da alavanca', 'Não usar')).toBeChecked();
+      await expect(area.getByRole('radiogroup', { name: 'Vale para' })).toHaveCount(0);
+
+      await usar(area, 'Dividir o peso').click();
+      for (const nome of ['Alongado', 'Meio', 'Encurtado']) await expect(ponto(area, nome)).toHaveValue('');
+      // A alavanca continua fora: os dois são independentes.
+      await expect(usar(area, 'Posição da alavanca', 'Não usar')).toBeChecked();
+      await area.getByRole('button', { name: 'Aumentar 5% em Alongado', exact: true }).click();
+      await expect(ponto(area, 'Alongado')).toHaveValue('5');
+      await ponto(area, 'Alongado').fill('70');
+      await expect(area.getByText(SOMA_ERRADA, { exact: true })).toBeVisible();
+      await dentroDaTela(page, area);
+      await foto(page, `avancado-erro-${marca}`, area);
+
+      await ponto(area, 'Encurtado').fill('30');
+      await expect(area.getByText(/^Soma: 100%/)).toBeVisible();
+      await usar(area, 'Posição da alavanca').click();
+      await area.getByRole('textbox', { name: 'Posição da alavanca pedida' }).fill('3');
+      await area.getByRole('textbox', { name: 'Recado sobre o ajuste (opcional)' }).fill('o suporte de cima é o alongado');
+
+      // Só algumas: começa com todas marcadas; tirar duas deixa o pedido nas outras, em grupos separados na tabela.
+      await usar(area, 'Vale para', 'Só algumas').click();
+      const series = area.getByRole('group', { name: 'Séries com o pedido' });
+      await expect(series.getByRole('button', { pressed: true })).toHaveCount(4);
+      await series.getByRole('button', { name: '1ª · WS', exact: true }).click();
+      await series.getByRole('button', { name: '2ª · WS', exact: true }).click();
+      await dentroDaTela(page, area);
+      await foto(page, `avancado-${marca}`, area);
+      await expect(linhaDaSerie(page, new RegExp(`^Série 2 · WS.*2 séries.*${RESUMO} · alavanca 3`))).toBeVisible();
+
+      await secao.click();
+      await expect(page.getByText(`${RESUMO} · alavanca 3 (2 de 4 séries)`, { exact: true })).toBeVisible();
+      await foto(page, `avancado-fechado-${marca}`, secao);
+
+      await salvar(page);
+      await expect.poll(() => salvos.length).toBe(1);
+      const [supino, crucifixo] = salvos[0].sessoes[0].exercicios;
+      const pedido = { divisao: DIVISAO, alavanca: '3', recado: 'o suporte de cima é o alongado' };
+      expect(supino).not.toHaveProperty('perfilDeResistencia');
+      expect(supino.series.map((s) => s.perfilDeResistencia ?? null)).toEqual([null, null, pedido, pedido]);
+      expect(JSON.stringify(crucifixo)).not.toContain('perfilDeResistencia');
+    });
+
+    test(`Simples: na folha da observação, com o resumo na linha e o erro que leva a ela (${marca})`, async ({ page }) => {
+      const { salvos } = await abrirModelo(page, { largura, tema, modo: 'simples', conteudo: semana() });
+      const linha = linhaSimples(page, 'Supino reto');
+      await acaoDoMenu(await menuDaLinha(page, 'Supino reto'), 'Observação para o aluno').click();
+      const folha = page.getByRole('dialog', { name: 'Observação para o aluno', exact: true });
+      const area = painel(page);
+      await usar(area, 'Dividir o peso').click();
+      await ponto(area, 'Alongado').fill('70');
+      await foto(page, `simples-folha-${marca}`, area);
+      await folha.getByRole('button', { name: 'Concluir', exact: true }).click();
+
+      // A pendência reabre a folha certa, com os campos marcados.
+      await page.getByRole('button', { name: /Ir à primeira pendência|1 pendência/ }).first().click();
+      await expect(folha).toBeVisible();
+      await expect(area.getByText(SOMA_ERRADA, { exact: true })).toBeVisible();
+      await ponto(area, 'Encurtado').fill('30');
+      await expect(area.getByText(/^Vale para todas as séries\./)).toBeVisible();
+      await dentroDaTela(page, area);
+      await folha.getByRole('button', { name: 'Concluir', exact: true }).click();
+
+      // Continua simples, com o resumo na linha; o outro exercício não mostra nada.
+      await expect(linha.getByText(RESUMO, { exact: true })).toBeVisible();
+      await expect(linha.getByText('Avançado', { exact: true })).toHaveCount(0);
+      await expect(linhaSimples(page, 'Crucifixo').getByText(/alongado|Recado|Perfil/)).toHaveCount(0);
+      await semRolagemHorizontal(page);
+      await foto(page, `simples-linha-${marca}`, linha);
+
+      await salvar(page);
+      await expect.poll(() => salvos.length).toBe(1);
+      expect(salvos[0].sessoes[0].exercicios[0].perfilDeResistencia).toEqual({ divisao: DIVISAO });
+    });
+  }
+
+  test(`série com pedido próprio vale no lugar do do exercício, e dá para voltar (${largura})`, async ({ page }) => {
+    const supino = { ...supinoSimples(), perfilDeResistencia: { divisao: DIVISAO } };
+    await abrirModelo(page, { largura, modo: 'avancado', conteudo: conteudo(dia('seg', 'Peito', 1, [supino])) });
+    await abrirExercicio(page, 'Supino reto');
+    await linhaDaSerie(page, /^Série 1 · WS/).click();
+    const serie = page.getByRole('region', { name: /^Editando série 1/ });
+    await expect(serie.getByText(`Vale o do exercício: ${RESUMO}`, { exact: true })).toBeVisible();
+    await serie.getByRole('button', { name: 'Usar outro nesta série', exact: true }).click();
+    await expect(ponto(serie, 'Alongado')).toHaveValue('70');
+    // Passar por "Não usar" nos dois não fecha a linha no meio da edição.
+    await usar(serie, 'Dividir o peso', 'Não usar').click();
+    await usar(serie, 'Posição da alavanca').click();
+    await serie.getByRole('textbox', { name: 'Posição da alavanca pedida' }).fill('2');
+    await dentroDaTela(page, serie);
+    await foto(page, `serie-${largura}-claro`, serie.getByRole('group', { name: 'Perfil de resistência' }));
+    await expect(linhaDaSerie(page, /^Série 1 · WS.*Alavanca 2/)).toBeVisible();
+    await serie.getByRole('button', { name: 'Voltar ao do exercício', exact: true }).click();
+    await expect(serie.getByText(`Vale o do exercício: ${RESUMO}`, { exact: true })).toBeVisible();
+  });
+}
+
+test('voltar ao Simples com pedido por série: a linha diz e leva ao Avançado', async ({ page }) => {
+  const base = supinoSimples();
+  const series = base.series.map((s, i) => (i ? s : { ...s, perfilDeResistencia: { recado: 'suporte de cima' } }));
+  await abrirModelo(page, { largura: 390, modo: 'simples', conteudo: conteudo(dia('seg', 'Peito', 1, [{ ...base, series }])) });
+  const linha = linhaSimples(page, 'Supino reto');
+  await expect(linha.getByText('Recado: suporte de cima', { exact: true })).toBeVisible();
+  await linha.getByRole('button', { name: 'Editar no Avançado: Supino reto', exact: true }).click();
+  await expect(radioDoModo(page, 'Avançado')).toBeChecked();
+});

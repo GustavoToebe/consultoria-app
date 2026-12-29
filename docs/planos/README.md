@@ -11,6 +11,7 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 
 ## Planejamento de 21/12/2026
 
+- [Perfil de resistência](perfil-de-resistencia.md) · Em andamento (branch `perfil-de-resistencia`). O treinador prescreve a divisão do peso e a posição da alavanca; o PR não entra antes da resposta do Saraiva.
 - [Antes e depois: alinhar os corpos](antes-e-depois-alinhar.md) · Em andamento (branch `fotos-alinhar-corpos`; feito, falta o lote e a CI). Toque no pescoço e no umbigo alinha os corpos, ajuste na própria foto, "Ver a foto inteira" e zoom sem faixa vazia no quadro.
 - [Over do treinador: fontes, método e montagem de plano](over-do-treinador-24-12.md) · Planejando (24/12; aguarda o ok). Arquivos do treinador com citação, "Como eu trabalho", sugestões e treino e dieta em rascunho.
 - [Criador de posts](criador-de-posts-24-12.md) · Planejando (24/12; aguarda o ok). Quatro estilos, do tema ao carrossel, revisão antes de baixar e temas de hoje.

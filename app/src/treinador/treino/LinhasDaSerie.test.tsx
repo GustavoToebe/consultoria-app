@@ -9,6 +9,7 @@ import { DICA_DO_DESCANSO_DO_CLUSTER, LinhasDaSerie } from './LinhasDaSerie';
 jest.mock('../../tema/TemaProvider', () => ({
   useTema: () => ({ cores: require('../../tema/tokens').ESCURO, variante: 'escuro', identificacao: require('../../tema/tokens').coresDeIdentificacao(require('../../tema/tokens').ESCURO, 'escuro'), bordas: { bloco: 2, item: 2 }, fatorTexto: 1, preferencias: { animacoes: false } }),
 }));
+jest.mock('./PerfilDeResistencia', () => ({ LinhaDoPerfilDaSerie: () => null }));
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
 jest.mock('@rn-primitives/switch', () => jest.requireActual('../../aluno/primitivosFalsos.apoioTeste').primitivosFalsos());
 jest.mock('@rn-primitives/label', () => jest.requireActual('../../aluno/primitivosFalsos.apoioTeste').primitivosFalsos());

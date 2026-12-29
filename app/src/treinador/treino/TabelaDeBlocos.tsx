@@ -39,6 +39,8 @@ export interface LinhaDoBloco {
   /** Carga obrigatória ainda vazia: o texto da coluna em âmbar (pendência, não erro; guia premium págs. 4 e 9). */
   cargaFalta?: boolean;
   resumo: ResumoDoBloco;
+  /** "70% alongado · 30% encurtado", quando alguma série do exercício tem pedido próprio (`linhaDoPerfilNaSerie`). */
+  perfil?: string | null;
   problema?: 'perigo' | 'atencao';
   /** "Editando série 2, WS": nome acessível do bloco aberto (o título visível saiu: a própria linha é o título). */
   edicao: string;
@@ -187,6 +189,7 @@ export function TabelaDeBlocos({ linhas, ativa, aoMudar, depois, nova, empilhado
             ele só repetiria o "· cluster" que já está embaixo do número. */}
         {l.resumo.nome && !l.resumo.tecnica && !mesmoTexto(l.resumo.nome, l.tipo) ? <Texto variante="pequeno" cor="suave">{l.resumo.nome}</Texto> : null}
         {variacao ? <Texto variante="pequeno" cor="suave">{variacao}</Texto> : null}
+        {l.perfil ? <Texto variante="pequeno" numerico cor="suave">{l.perfil}</Texto> : null}
       </>
     );
     if (!empilhado) {
@@ -224,6 +227,7 @@ export function TabelaDeBlocos({ linhas, ativa, aoMudar, depois, nova, empilhado
   const rotuloDe = (l: LinhaDoBloco) => [
     textoAcessivelDoBloco(l.rotulo, l.resumo),
     !comCarga ? null : l.cargaFalta ? 'falta a carga' : l.carga !== '—' ? `carga ${l.carga}` : null,
+    l.perfil ?? null,
     l.problema ? TEXTO_DO_PROBLEMA[l.problema] : null,
   ].filter(Boolean).join(', ');
 

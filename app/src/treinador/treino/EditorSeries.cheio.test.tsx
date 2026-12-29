@@ -7,6 +7,7 @@ import { EditorSeries } from './EditorSeries';
  * "Nova série" com o exercício cheio: desabilitado ele perdia o tracejado da faixa e o motivo ficava escondido dentro da
  * rolagem das abas, então sai da faixa e vai para baixo dela. Mesmas peças falsas do `EditorSeries.abas.test.tsx`.
  */
+jest.mock('./PerfilDeResistencia', () => ({ LinhaDoPerfilDaSerie: () => null }));
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
 jest.mock('@rn-primitives/label', () => jest.requireActual('../../aluno/primitivosFalsos.apoioTeste').primitivosFalsos());
 jest.mock('@rn-primitives/switch', () => jest.requireActual('../../aluno/primitivosFalsos.apoioTeste').primitivosFalsos());

@@ -99,6 +99,11 @@ class FerramentasDeTreino implements GrupoDeFerramentas {
             ex.put("videoUrl", novo.getVideoUrl());
             ex.putNull("equipamento");
             ex.putArray("alternativas");
+            // O perfil de resistência foi escrito para o aparelho do exercício que saiu.
+            ex.remove("perfilDeResistencia");
+            for (JsonNode s : ex.path("series")) {
+                if (s instanceof ObjectNode serie) serie.remove("perfilDeResistencia");
+            }
         });
     }
 

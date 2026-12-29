@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import type { Configuracao } from '../../api/tipos';
 import { modoDoGrupo, rotuloDoTipoDaSerie, textoCardio, textoDosPercentuaisDoGrupo, textoEsforcoDoGrupo, textoTecnicaPorExtenso, type GrupoDeSeries } from '../../dominio/agrupamento';
 import { resumoDoBloco } from '../../dominio/editorDeTreino';
+import { linhaDoPerfil, linhasDoPerfil } from '../../dominio/perfilDeResistencia';
 import { espaco } from '../../tema/tokens';
 import { Texto } from '../../ui/Texto';
 import { useUnidadeDeCarga } from '../../ui/unidadeDeCargaEmUso';
@@ -29,6 +30,7 @@ export function SerieAbertaEmLeitura({ grupo: g, config, semCarga = false }: { g
       ...(semCarga ? [] : [['Carga', (modoDoGrupo(g) === 'PERCENTUAL_WS' ? textoDosPercentuaisDoGrupo(g, config) : cargaDoBloco(g, config, unidade)) || '—'] as [string, string]]),
       ['Esforço', textoEsforcoDoGrupo(g) || '—'],
       ['Descanso', resumoDoBloco(g, config).descanso],
+      ...(linhaDoPerfil(s.perfilDeResistencia) ? [['Perfil de resistência', linhasDoPerfil(s.perfilDeResistencia).join('\n')] as [string, string]] : []),
       ['Observação', s.alvoExtra?.trim() || '—'],
     ];
   return (

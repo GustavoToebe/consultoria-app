@@ -83,6 +83,23 @@ export const NOVIDADES: readonly Novidade[] = [
     ]
   },
   {
+    "id": "nov-2026-12-perfil-de-resistencia",
+    "data": "2026-12-28",
+    "titulo": "Peça a divisão do peso e a posição da alavanca no treino",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Treino",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "No exercício, junto da cadência, diga quanto do peso vai em alongado, meio e encurtado, em que posição deixar a alavanca e um recado. Vale para todas as séries ou só algumas. Por enquanto sai no PDF que você gera; na tela do aluno ainda não aparece.",
+    "corpo": "",
+    "prs": []
+  },
+  {
     "id": "nov-2026-12-peso-desde-o-comeco",
     "data": "2026-12-28",
     "titulo": "O peso do aluno agora mostra o total desde o começo",

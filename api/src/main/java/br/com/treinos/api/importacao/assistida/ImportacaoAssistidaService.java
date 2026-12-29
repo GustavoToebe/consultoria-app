@@ -1243,7 +1243,8 @@ public class ImportacaoAssistidaService {
                 if (!java.util.Objects.equals(ex.nome(), novoNome) || !java.util.Objects.equals(ex.exercicioId(), novoId)) {
                     novosExs.add(new ConteudoTreino.ExercicioPlano(ex.uid(), novoId, novoNome, ex.modalidade(),
                             ex.videoUrl(), ex.observacao(), ex.progressao(), ex.unidade(), ex.series(),
-                            ex.cadencia(), ex.isometriaSegundos(), ex.grupoUid(), ex.equipamento(), ex.alternativas()));
+                            ex.cadencia(), ex.isometriaSegundos(), ex.grupoUid(), ex.equipamento(), ex.alternativas(),
+                            ex.perfilDeResistencia()));
                     alterou = true;
                 } else {
                     novosExs.add(ex);

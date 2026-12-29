@@ -11,6 +11,7 @@ import { EditorSeries } from './EditorSeries';
  * B1…B4 sumiam. Vermelho conferido com essa chave antiga; verde com a chave pela série aberta. Pai de verdade, peças reais
  * do formulário; só a prévia do aluno e os seletores suspensos ficam de fora.
  */
+jest.mock('./PerfilDeResistencia', () => ({ LinhaDoPerfilDaSerie: () => null }));
 jest.mock('../../tema/TemaProvider', () => ({
   useTema: () => ({ cores: require('../../tema/tokens').ESCURO, variante: 'escuro', identificacao: require('../../tema/tokens').coresDeIdentificacao(require('../../tema/tokens').ESCURO, 'escuro'), bordas: { bloco: 2, item: 2 }, marca: '#E11D48', sobreMarca: '#FFFFFF', fatorTexto: 1, preferencias: { animacoes: false } }),
 }));

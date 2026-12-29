@@ -10,6 +10,7 @@ import { EditorSeries } from './EditorSeries';
  * falsas, como em `EditorSeries.abas.test.tsx`.
  */
 const mockTema = { previa: 'AUTOMATICA' as PreviaNoEditor, escolher: jest.fn() };
+jest.mock('./PerfilDeResistencia', () => ({ LinhaDoPerfilDaSerie: () => null }));
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
 jest.mock('@rn-primitives/label', () => jest.requireActual('../../aluno/primitivosFalsos.apoioTeste').primitivosFalsos());
 jest.mock('@rn-primitives/switch', () => jest.requireActual('../../aluno/primitivosFalsos.apoioTeste').primitivosFalsos());

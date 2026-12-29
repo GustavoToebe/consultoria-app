@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
 
-import type { Configuracao, Serie } from '../../api/tipos';
+import type { Configuracao, PerfilPrescrito, Serie } from '../../api/tipos';
 import { agrupar, tituloDoGrupoDeSeries } from '../../dominio/agrupamento';
 import { resumoDoBloco } from '../../dominio/editorDeTreino';
 import { nomeDoTipo } from '../../dominio/metodologia';
 import { CONFIGURACAO_PADRAO } from '../../dominio/metodologiaPadrao';
+import { linhaDoPerfilNaSerie } from '../../dominio/perfilDeResistencia';
 import { useUnidadeDeCarga } from '../../ui/unidadeDeCargaEmUso';
 import { cargaDoBloco } from './cargaDaSerie';
 import { SerieAbertaEmLeitura } from './SerieAbertaEmLeitura';
@@ -18,12 +19,13 @@ import { useCorDosTipos } from '../../ui/useCorDosTipos';
  * série". Abrir uma linha mostra as linhas da série aberta do editor com os valores (`SerieAbertaEmLeitura`, 14/12).
  * Nenhuma validação: quem lê não corrige nada aqui. `semPendencias` tira o "● Falta o descanso" (o descanso vazio fica "—").
  */
-export function SeriesEmLeitura({ series, config, semCarga = false, semPendencias = false }: {
+export function SeriesEmLeitura({ series, config, semCarga = false, semPendencias = false, perfilDoExercicio }: {
   series: Serie[];
   config: Configuracao | null;
   /** Exercício sem carga (elástico, peso corporal): sem a coluna Carga. */
   semCarga?: boolean;
   semPendencias?: boolean;
+  perfilDoExercicio?: PerfilPrescrito | null;
 }) {
   const unidade = useUnidadeDeCarga();
   const cfg = config ?? CONFIGURACAO_PADRAO;
@@ -46,6 +48,7 @@ export function SeriesEmLeitura({ series, config, semCarga = false, semPendencia
       marcador: c.marcador,
       carga: s.cardio ? '—' : cargaDoBloco(g, cfg, unidade),
       resumo: resumoDoBloco(g, cfg, { ignorarDescanso: semPendencias }),
+      perfil: linhaDoPerfilNaSerie(perfilDoExercicio, series, s),
       edicao: `Série ${i + 1}${s.cardio ? '' : `, ${tituloDoGrupoDeSeries(g, cfg)}`}`,
     };
   });

@@ -10,6 +10,7 @@ import { EditorSeries } from './EditorSeries';
  * fecha a aba, os botões de 1 clique do "Nova série" abrem a nova e, sem as props, o componente guarda a aba sozinho (receita do Planejamento).
  * As peças de `ui/` com primitivos nativos viram falsas que só repassam rótulo, estado e toque.
  */
+jest.mock('./PerfilDeResistencia', () => ({ LinhaDoPerfilDaSerie: () => null }));
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
 jest.mock('@rn-primitives/label', () => jest.requireActual('../../aluno/primitivosFalsos.apoioTeste').primitivosFalsos());
 jest.mock('@rn-primitives/switch', () => jest.requireActual('../../aluno/primitivosFalsos.apoioTeste').primitivosFalsos());

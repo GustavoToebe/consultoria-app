@@ -4,6 +4,7 @@ import { exercicio, serie } from '../../dominio/exemplosDeTreino.apoioTeste';
 import { FolhaObservacaoDoExercicio } from './FolhaObservacaoDoExercicio';
 
 /** "Observação para o aluno": a observação (vazia = nulo) e, na musculação, cadência e isometria; o cardio só a observação. */
+jest.mock('./PerfilDeResistencia', () => ({ PerfilDoExercicio: () => null }));
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
 jest.mock('../../ui/Folha', () => ({
   LARGURA_FOLHA: 600,

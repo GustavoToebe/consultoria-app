@@ -60,6 +60,12 @@ public class AlunoAppService {
      */
     private static final boolean COR_DO_TIPO_NO_ALUNO = false;
 
+    /**
+     * Perfil de resistência prescrito no pacote do aluno. Desligado até a tela do aluno existir e a OTA que aceita o campo
+     * ({@code offline/formatoDoPacote}) chegar aos aparelhos: o app instalado recusa o plano com chave que não conhece.
+     */
+    private static final boolean PERFIL_NO_ALUNO = false;
+
     private final AlunoRepository alunos;
     private final PlanoTreinoService treinos;
     private final PlanoDietaService dietas;
@@ -202,7 +208,8 @@ public class AlunoAppService {
                 a.versao().getInicio(), a.versao().getFim(), a.versao().getPublicadoEm(), paraOAluno(a.conteudo()));
     }
 
-    private static ConteudoTreino paraOAluno(ConteudoTreino c) {
+    static ConteudoTreino paraOAluno(ConteudoTreino c) {
+        if (!PERFIL_NO_ALUNO) c = c.semPerfilDeResistencia();
         ConteudoTreino.Metodologia m = c.metodologia();
         if (COR_DO_TIPO_NO_ALUNO || m == null || m.configuracao() == null) return c;
         return new ConteudoTreino(c.objetivo(), c.orientacoes(), c.sessoes(),

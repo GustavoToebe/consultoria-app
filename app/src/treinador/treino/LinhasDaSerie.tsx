@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
-import type { Configuracao, Serie } from '../../api/tipos';
+import type { Configuracao, PerfilPrescrito, Serie } from '../../api/tipos';
 import { type GrupoDeSeries } from '../../dominio/agrupamento';
 import { explicacaoDoCatalogo } from '../../dominio/catalogoMetodologia';
 import { camposDaSerieAberta } from '../../dominio/camposDoAquecimento';
@@ -9,6 +9,7 @@ import { lerDescanso, lerQuantidade, maximoDeSeriesNoGrupo, MENSAGEM_DESCANSO_DO
 import { DESCANSO_MAXIMO_SEGUNDOS, LIMITE_SERIES, tecnicaVazia, type AlteracaoDeGrupo } from '../../dominio/editorTreino';
 import { podeRestPauseNaUltima } from '../../dominio/exemplosDePrescricao';
 import { explicacaoDaTecnica, explicacaoDoTipo, nomeDoTipo, padraoDaTecnica } from '../../dominio/metodologia';
+import { comPerfil } from '../../dominio/perfilDeResistencia';
 import { blocoSemDescanso } from '../../dominio/pontosParaRevisar';
 import { escalar } from '../../dominio/preferencias';
 import { ROTULO_DA_OBSERVACAO_DA_SERIE } from '../../dominio/resumoDaSerie';
@@ -23,6 +24,7 @@ import { BotaoDeInfo, Explicacao } from './BotaoDeAbrir';
 import { AvisoDoCampo, CamposDasRepeticoes, ErroDoCampo, LARGURA_DAS_REPETICOES, rodapeDasRepeticoes, RodapeDasRepeticoes } from './CamposBasicos';
 import { CargaERirDaSerie } from './CargaERirDaSerie';
 import { ALTURA_DO_CONTROLE, LARGURA_DO_NOME_DA_LINHA, LinhaDoFormulario } from './LinhaDoFormulario';
+import { LinhaDoPerfilDaSerie } from './PerfilDeResistencia';
 import { useCorDosTipos } from '../../ui/useCorDosTipos';
 import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
 import { formaVisivel, opcoesDeTecnica, problemasDoGrupoDeSeries, type EscolhaDeTecnica, type FormaDasRepeticoes, type ProblemasDaSerie } from './opcoesDoEditor';
@@ -199,6 +201,8 @@ export interface PropsDasLinhas {
   linhasDaTecnica?: ReactNode;
   /** Membro de grupo com o descanso só no fim do grupo: sem o aviso "Falta o descanso." (como o `ignorarDescanso` do resumo). */
   descansoSoDoGrupo?: boolean;
+  /** O pedido do exercício, que vale enquanto a série não tem o próprio. */
+  perfilDoExercicio?: PerfilPrescrito | null;
 }
 
 /**
@@ -213,7 +217,7 @@ export const DICA_DO_DESCANSO_DO_CLUSTER = 'É o tempo depois de cada série (os
  * de cada bloco no cluster) e Observação. A prévia e o rodapé ("Excluir série", "Fechar edição") ficam com quem usa.
  * Cardio não passa por aqui.
  */
-export function LinhasDaSerie({ grupo: g, series, config, semCarga, tipos, porSerie, aoAlterar, aoMudarSeries, aoQuantidade, aoRestPauseNaUltima, linhasDaTecnica, descansoSoDoGrupo = false }: PropsDasLinhas) {
+export function LinhasDaSerie({ grupo: g, series, config, semCarga, tipos, porSerie, aoAlterar, aoMudarSeries, aoQuantidade, aoRestPauseNaUltima, linhasDaTecnica, descansoSoDoGrupo = false, perfilDoExercicio }: PropsDasLinhas) {
   const s = g.series[0];
   const cluster = s.tecnica?.tipo === 'CLUSTER';
   const problemas = problemasDoGrupoDeSeries(porSerie, g.inicio, g.series.length);
@@ -242,6 +246,8 @@ export function LinhasDaSerie({ grupo: g, series, config, semCarga, tipos, porSe
     {cluster || juntas ? null : <LinhaDoFormulario nome="Repetições" dica={repeticoes.dica}>{repeticoes.controles}</LinhaDoFormulario>}
     {linhasDaTecnica}
     <CargaERirDaSerie grupo={g} series={series} config={config} porSerie={porSerie} semCarga={semCarga} semEsforco={!campos.esforco} aoMudar={aoMudarSeries} />
+    <LinhaDoPerfilDaSerie series={g.series} doExercicio={perfilDoExercicio}
+      aoMudar={(perfil) => aoMudarSeries(series.map((x) => (g.series.some((y) => y.uid === x.uid) ? comPerfil(x, perfil) : x)))} />
     <LinhaDaObservacao valor={s.alvoExtra ?? ''} erro={erros.alvoExtra} aoMudar={(alvoExtra) => aoAlterar({ alvoExtra })} />
   </View>;
 }
