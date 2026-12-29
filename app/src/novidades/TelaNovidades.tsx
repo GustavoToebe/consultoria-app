@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { CheckCheck, Sparkles } from 'lucide-react-native';
+import { CheckCheck, Rocket } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -142,7 +142,7 @@ function PaginaDasNovidades() {
         depoisDaAjuda={estado && naoVistas.length ? <Selo texto={plural(naoVistas.length, 'não vista', 'não vistas')} pilula /> : undefined}
         acoes={arranjo === 'completo' ? undefined : marcarTodas} />
       {lista.length === 0 ? (
-        <Vazio Icone={Sparkles} titulo="Nenhuma novidade por enquanto" texto="Quando o Overtraining ganhar algo novo para você, a novidade aparece aqui." />
+        <Vazio Icone={Rocket} titulo="Nenhuma novidade por enquanto" texto="Quando o Overtraining ganhar algo novo para você, a novidade aparece aqui." />
       ) : arranjo === 'estreito' ? (
         <View style={estilos.pilha}>
           <BarraDeFiltros busca={{ valor: busca, aoMudar: setBusca, rotulo: BUSCA_DAS_NOVIDADES.rotulo, placeholder: BUSCA_DAS_NOVIDADES.placeholder, inputMode: 'search' }}
