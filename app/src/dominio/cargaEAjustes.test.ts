@@ -70,6 +70,9 @@ describe('total e conta', () => {
     expect(tirou(40, montagem({ esquerdo: lado([20, 1]), direito: lado([20, 1]) }))).toEqual({ carga: null, cargaExtra: null, placas: null });
     expect(tirou(40, montagem())).toBeNull();
     expect(tirou(45, montagem({ esquerdo: lado([20, 1]) }))).toBeNull();
+    // Limpar o único lado não apaga os 45 kg que o aluno digitou.
+    const limpou = contaDosLados({ esquerdo: [], direito: [], unidade: 'kg', tipo: null, atual: { carga: 45, cargaExtra: null, montagem: montagem({ esquerdo: lado([20, 1]) }) } });
+    expect(rodapeDaFolha({ conta: limpou, mexeuNaCarga: true, mexeuNosAjustes: false, numero: 1 }).mudanca).toBeNull();
   });
 
   it('suporte vazio ou renomeado não apaga os 60 kg da série; tirar as anilhas da abertura, sim', () => {

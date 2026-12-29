@@ -74,6 +74,8 @@ export interface ContaDaCarga {
   /** Motivo para mostrar no campo; com ele (ou `faltaABase`) não se usa. */
   erro: string | null;
   faltaABase: boolean;
+  /** Sem total, mas a série tem um peso que não veio dos lados: limpar as anilhas o mantém. */
+  pesoFica?: boolean;
 }
 
 const semTotal = { totalKg: null, numero: SEM_DADO, total: null };
@@ -118,7 +120,8 @@ export function contaDosLados({ esquerdo, direito, unidade, tipo, atual }: {
     // Um lado só: o peso que não veio dos lados fica (sem a composição do pino); o total dos dois lados deixou de valer.
     const eraDosLados = !!atual?.montagem && atual.carga != null && totalDaMontagem(atual.montagem) === atual.carga;
     const mudanca = conta && (eraDosLados || atual?.cargaExtra) ? { carga: eraDosLados ? null : atual!.carga, cargaExtra: null, placas: null } : null;
-    return { ...semTotal, conta, mudanca, erro: null, faltaABase: false };
+    // Peso digitado, que os lados não compunham: limpar as anilhas não o apaga.
+    return { ...semTotal, conta, mudanca, erro: null, faltaABase: false, pesoFica: !eraDosLados && atual?.carga != null && !!atual.montagem && temAnilhas(atual.montagem) };
   }
   return {
     totalKg: total, numero: n(total), total: unidadeColada(textoDaCarga(total, unidade)), conta,
@@ -269,7 +272,7 @@ export function rodapeDaFolha({ conta, mexeuNaCarga, mexeuNosAjustes, numero }: 
   if (!conta || (!mexeuNaCarga && mexeuNosAjustes)) return { rotulo: 'Salvar ajustes', mudanca: null, bloqueado: false };
   const bloqueado = conta.erro != null || conta.faltaABase;
   // Apagou tudo: a série fica sem peso.
-  const apagou = mexeuNaCarga && !bloqueado && conta.totalKg == null && conta.conta == null;
+  const apagou = mexeuNaCarga && !bloqueado && conta.totalKg == null && conta.conta == null && !conta.pesoFica;
   return {
     rotulo: conta.total ? `Usar ${conta.total} na série ${numero}` : `Usar na série ${numero}`,
     mudanca: bloqueado ? null : apagou ? { carga: null, cargaExtra: null, placas: null } : conta.mudanca,
