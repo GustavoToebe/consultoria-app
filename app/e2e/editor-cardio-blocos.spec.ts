@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { Cardio, ConteudoTreino, Exercicio, Receita, Serie } from '../src/api/tipos';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { sessaoFalsa } from './aluno';
+import { escolherDuracao } from './duracaoDoCardio';
 import { caixaParada } from './layoutEstavel';
 
 /**
@@ -85,7 +86,7 @@ for (const largura of [390, 1280]) {
     // O erro aparece uma vez, no campo da duração; a distância some (a biblioteca só marca o ritmo).
     await expect(page.getByText('Informe a duração ou a distância.', { exact: true })).toHaveCount(1);
     await expect(page.getByRole('textbox', { name: 'Distância (km)', exact: true })).toHaveCount(0);
-    await page.getByRole('textbox', { name: 'Duração (min)', exact: true }).fill('40');
+    await escolherDuracao(page, '40');
     await page.getByRole('textbox', { name: 'Ritmo (opcional)', exact: true }).fill('6');
     await page.getByRole('radio', { name: 'Zona 2', exact: true }).click();
     await expect(page.getByRole('textbox', { name: 'Ritmo (opcional)', exact: true })).toHaveValue('6 min/km');
@@ -122,15 +123,15 @@ for (const largura of [390, 1280]) {
     await expect(page.getByText('6 × 30 s / 3 min · ~25 min no total', { exact: true })).toBeVisible();
     await expect(paraOAluno(page)).toContainText('SIT · 6 × 30 s all-out / 3 min · ~25 min');
     await expect(paraOAluno(page)).toContainText('Aquecimento 4 min · Desaquecimento 3 min');
-    // O ⓘ explica o protocolo e leva à Ajuda.
+    // A definição fica ao lado do select, uma vez só; o ⓘ leva à Ajuda.
+    await expect(page.getByText(/^Tiros all-out de 20–30 s/)).toHaveCount(1);
     await page.getByRole('button', { name: /^O que é SIT/ }).click();
-    await expect(page.getByText(/^Tiros all-out de 20–30 s/)).toBeVisible();
     await expect(page.getByRole('link', { name: 'Saiba mais sobre os protocolos' })).toBeVisible();
     await capturar(page, `sit-${largura}-claro.png`, testInfo.outputPath(), true);
     // Fora da faixa: avisa, não bloqueia.
     await digitarNaLista(page, /^Tiro: /, '45');
     await expect(page.getByText('Fora da faixa do SIT (tiro de 20 a 30 s)', { exact: true })).toBeVisible();
-    await page.getByRole('radio', { name: 'Passiva', exact: true }).click();
+    await escolherNaLista(page, /^Tipo da recuperação/, /^Passiva$/);
     await capturar(page, `fora-da-faixa-${largura}-claro.png`, testInfo.outputPath(), true);
     // "Fechar edição" devolve o foco à linha do bloco (WCAG 2.4.3) e reabre pelo toque.
     await page.getByRole('button', { name: 'Fechar edição do bloco 1', exact: true }).click();
@@ -138,7 +139,7 @@ for (const largura of [390, 1280]) {
     await page.getByRole('button', { name: /^Bloco 1 · SIT/ }).click();
     // Segundo bloco, contínuo de 10 min; o cabeçalho soma os dois.
     await page.getByRole('button', { name: 'Novo bloco de cardio', exact: true }).click();
-    await page.getByRole('textbox', { name: 'Duração (min)', exact: true }).fill('10');
+    await escolherDuracao(page, '10');
     await expect(page.getByText('· 2 blocos · ~37 min', { exact: true })).toBeVisible();
     // Na lista de exercícios (duas colunas), o mesmo resumo.
     if (largura >= 960) await expect(page.getByRole('button', { name: /^Exercício 1 de 1: Bike de teste\. Cardio · 2 blocos · ~37 min/ })).toBeVisible();
@@ -163,11 +164,11 @@ for (const largura of [390, 1280]) {
     await expect(page.getByText(/^Nenhum bloco ainda\./)).toBeVisible();
     await capturar(page, `vazio-${largura}-claro.png`, testInfo.outputPath());
     await page.getByRole('button', { name: 'Novo bloco de cardio', exact: true }).click();
-    await page.getByRole('textbox', { name: 'Duração (min)', exact: true }).fill('20');
+    await escolherDuracao(page, '20');
     await page.getByRole('button', { name: 'Salvar modelo', exact: true }).click();
     // A falha do servidor aparece no topo e no aviso; nada do que foi digitado se perde.
     await expect(page.getByText('O plano tem problemas que impedem salvar.').first()).toBeVisible();
-    await expect(page.getByRole('textbox', { name: 'Duração (min)', exact: true })).toHaveValue('20');
+    await expect(page.getByRole('button', { name: 'Duração: 20 min. Escolher.', exact: true })).toBeVisible();
     await capturar(page, `erro-api-${largura}-claro.png`, testInfo.outputPath());
     expect(api.naoTratadas).toEqual([]);
   });

@@ -51,6 +51,19 @@ describe('EscolhaSuspensa', () => {
     expect(bolinhas()).toHaveLength(2);
   });
 
+  it('aoSair: avisa quando a lista fecha sem escolha; escolher não é sair', () => {
+    const aoSair = jest.fn();
+    const { raiz, botao } = montar({ aoSair });
+    const fechar = () => raiz.root.find((x) => x.props.accessibilityLabel === 'Fechar Tipo' || typeof x.props.aoFechar === 'function' && x.props.visivel === true);
+    Renderer.act(() => botao().props.onPress());
+    const alvo = fechar();
+    Renderer.act(() => (alvo.props.aoFechar ?? alvo.props.onPress)());
+    expect(aoSair).toHaveBeenCalledTimes(1);
+    Renderer.act(() => botao().props.onPress());
+    Renderer.act(() => raiz.root.find((x) => x.props.role === 'option' && x.props.accessibilityLabel === 'Aquecimento' && typeof x.props.onPress === 'function').props.onPress());
+    expect(aoSair).toHaveBeenCalledTimes(1);
+  });
+
   it('sem cor nenhuma não desenha bolinha', () => {
     const { botao, bolinhas } = montar({ valor: 'AQ', opcoes: [{ valor: 'AQ', rotulo: 'Aquecimento' }] });
     expect(bolinhas()).toHaveLength(0);

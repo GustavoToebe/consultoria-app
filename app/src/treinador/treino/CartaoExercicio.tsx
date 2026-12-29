@@ -1,5 +1,5 @@
 import { ArrowLeftRight, BookPlus, CalendarDays, ChevronDown, ChevronUp, Ellipsis, NotebookTabs, Save, Trash2, Unlink } from 'lucide-react-native';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useContext, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { AlternativaDeExercicio, Configuracao, ExercicioPlano, MedidaDeCardio } from '../../api/tipos';
@@ -36,6 +36,7 @@ import { EditorDoCardio } from './EditorDoCardio';
 import { EditorSeries } from './EditorSeries';
 import { DadosDoExercicioEmLeitura } from './ExercicioEmLeitura';
 import { SeriesEmLeitura } from './SeriesEmLeitura';
+import { ContextoDosBlocosNovos } from './blocosNovos';
 import { estadoDoExercicio } from './estadoDoExercicio';
 
 export interface PropsDoCartaoExercicio {
@@ -118,7 +119,8 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
   const execucao = textoExecucao(e);
   const mudar = (parcial: Partial<ExercicioPlano>) => p.aoMudar({ ...e, ...parcial });
   // Estado do exercício na faixa, pela mesma validação da publicação, ao vivo (protótipo de 30/10).
-  const estado = useMemo(() => estadoDoExercicio(e, p.config), [e, p.config]);
+  const { novos } = useContext(ContextoDosBlocosNovos);
+  const estado = useMemo(() => estadoDoExercicio(e, p.config, novos), [e, p.config, novos]);
   const semCarga = e.unidade === 'nenhuma';
   const comErro = p.comProblema || estado.tipo === 'perigo';
   // "Nome de exibição e instruções" nasce fechado, mesmo com conteúdo (18/11; o botão diz o que há dentro). Abre sozinho

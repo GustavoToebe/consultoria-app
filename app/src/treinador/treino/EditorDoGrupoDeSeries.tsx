@@ -1,4 +1,4 @@
-import { Check, CircleAlert, Trash2, TriangleAlert, X, type LucideIcon } from 'lucide-react-native';
+import { Check, CircleAlert, CircleDashed, Trash2, TriangleAlert, X, type LucideIcon } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -128,21 +128,26 @@ function ParaOAlunoDoCardio({ grupo: g, config, nivel }: { grupo: GrupoDeSeries;
  * "Cor das séries" (`ui/CamadaDaSerie`, a peça das linhas das séries: faixa reta e fundo), com a leitura numa linha
  * ("1×AMRAP · Aquecimento · RIR 2") e o descanso embaixo. O estado fica no ícone da cor dele (✓ pronta, ⚠ aviso, ⊗ erro).
  */
-export function ParaOAluno({ nivel, cor, texto, descanso, extra }: { nivel: Nivel; cor: string | null; texto: string; descanso: string | null;
+export function ParaOAluno({ nivel, cor, texto, descanso, extra, desenho }: {
+  /** Nulo = ainda só espera uma escolha (bloco de cardio recém-criado): ícone neutro. */
+  nivel: Nivel | null; cor: string | null; texto: string; descanso: string | null;
   /** Uma linha a mais, já pronta (o aquecimento e o desaquecimento do bloco de cardio). */
-  extra?: string | null }) {
+  extra?: string | null;
+  /** Embaixo do texto (o `DesenhoDoTreino` do cardio): decorativo, o texto já diz tudo. */
+  desenho?: ReactNode }) {
   const { cores } = useTema();
   const pintura = usePinturaDaSerie(cor, 'CHEIA');
-  const Icone = ICONE_DO_NIVEL[nivel];
+  const Icone = nivel ? ICONE_DO_NIVEL[nivel] : CircleDashed;
   return (
     <View style={[estilos.previa, fundoDaSerie(pintura, cores.superficie2), cor ? estilos.previaPintada : null]} role="group" aria-label="Prévia para o aluno">
-      <View style={estilos.iconeDaPrevia} aria-hidden><Icone size={16} color={cores[nivel]} strokeWidth={2.25} /></View>
+      <View style={estilos.iconeDaPrevia} aria-hidden><Icone size={16} color={nivel ? cores[nivel] : cores.textoSuave} strokeWidth={2.25} /></View>
       <View style={estilos.flexivel}>
         <Texto numerico cor={cores.texto}>
           <Texto variante="rotulo" cor={cores.texto}>Para o aluno: </Texto>{texto}
         </Texto>
         {descanso ? <Texto variante="pequeno" numerico>{`Descanso ${descanso}`}</Texto> : null}
         {extra ? <Texto variante="pequeno" numerico>{extra}</Texto> : null}
+        {desenho ? <View style={estilos.desenho}>{desenho}</View> : null}
       </View>
       <CamadaDaSerie pintura={pintura} ativa={false} raio={RAIO_DA_PREVIA} />
     </View>
@@ -161,6 +166,7 @@ const estilos = StyleSheet.create({
   series: { width: 96 },
   previa: { flexGrow: 1, flexShrink: 1, flexBasis: 260, maxWidth: 560, minWidth: 0, flexDirection: 'row', alignItems: 'flex-start', gap: espaco(0.75),
     paddingVertical: espaco(1), paddingHorizontal: espaco(1.5), borderRadius: RAIO_DA_PREVIA },
+  desenho: { marginTop: espaco(0.75) },
   // A faixa reta da cor (4 px) fica à esquerda: o conteúdo começa depois dela.
   previaPintada: { paddingLeft: espaco(1.5) + 4 },
   iconeDaPrevia: { marginTop: 2 },
