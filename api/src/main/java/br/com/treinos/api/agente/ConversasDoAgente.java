@@ -150,10 +150,17 @@ public class ConversasDoAgente {
         mensagens.comReservaAntesDe(limite).forEach(m -> creditos.devolver(m.retirarReserva()));
     }
 
-    /** Reserva os créditos e grava a pergunta e uma resposta ainda vazia, com a reserva, tudo junto (sem saldo, 409 e nada fica). */
+    /**
+     * Reserva os créditos e grava a pergunta e uma resposta ainda vazia, com a reserva, tudo junto (sem saldo, 409 e nada fica).
+     * {@code minimo}: uma chamada da força; {@code escolhida}: a pedida nesta conversa, gravada só se o turno abrir.
+     */
     @Transactional
-    public Turno abrirTurno(UUID conversaId, String texto, UUID alunoContextoId, Duration validade) {
+    public Turno abrirTurno(UUID conversaId, String texto, UUID alunoContextoId, Duration validade, ForcaDoOver forca,
+                            long minimo, ForcaDoOver escolhida) {
         devolverReservasVencidas(validade);
+        // antes da conferência do mínimo: ler o saldo sem a trava deixaria outro pedido gastá-lo no meio
+        creditos.travar();
+        creditos.exigirParaAForca(forca, minimo);
         Reserva reserva = creditos.reservarMensagem();
         Instant agora = Instant.now();
         AgenteConversa c = conversas.findById(conversaId).orElseThrow(() -> new NaoEncontradoException("Conversa não encontrada."));
@@ -163,6 +170,7 @@ public class ConversasDoAgente {
         AgenteMensagem resposta = mensagens.save(new AgenteMensagem(conversaId, alunoContextoId, AgenteMensagem.ASSISTENTE, "", agora.plusMillis(1)));
         resposta.reservar(reserva);
         c.tocar(alunoContextoId, agora);
+        if (escolhida != null) c.escolher(escolhida);
         conversas.save(c);
         return new Turno(pergunta.getId(), resposta.getId(), List.copyOf(recentes), reserva);
     }

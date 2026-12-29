@@ -2,25 +2,43 @@
 
 O acompanhamento é opcional e só existe quando o sexo do cadastro é Feminino. Só a aluna liga e grava; a titular apaga os próprios dados com qualquer sexo, mesmo depois de o sexo mudar. O treinador lê, se tiver acesso a dados sensíveis.
 
-A API guarda datas, fluxo, cólica, sintomas e observação. Ela não calcula fase, não avisa e não muda treino nem dieta.
+A API guarda o momento, as datas, fluxo, cólica, sintomas e observação. Ela não calcula fase, não avisa e não muda treino nem dieta.
+
+## Momento e o que o treinador vê
+
+**Momento:** Ciclo natural, Anticoncepcional hormonal, Gestante, Pós-parto, Menopausa, Sem menstruar ou Prefiro não dizer, com a data de início. O fim é o início do seguinte. Dia do ciclo, fase e previsão existem **só no Ciclo natural**. Quem ainda não informou, e as datas antes do primeiro momento informado, contam como Ciclo natural.
+
+**O que o treinador vê** (ela escolhe ao ligar, sem opção marcada, e troca quando quiser; o corte é da API):
+
+| | Nada, ou não ligou | Só o momento e a fase | Tudo |
+| --- | --- | --- | --- |
+| Momento atual, duração habitual, mostrar fases | não | sim | sim |
+| Início e fim da menstruação | não | só do período natural em curso | 24 meses |
+| Fluxo, cólica, sintomas, observação | não | não | 24 meses |
+| Histórico de momentos | não | não | sim |
+
+O treinador não sabe que ela escolheu Nada: a ficha diz "A aluna não compartilha o ciclo" para as duas. A exportação que a equipe baixa segue o mesmo corte; a aluna baixa tudo em "Baixar meus registros".
+
+**Consentimento, versão 2** (`TEXTO_DO_CONSENTIMENTO` no app, `CicloMenstrual.VERSAO_CONSENTIMENTO` na API): quem ligou com a versão 1 continua como estava, com o nível Tudo, e vê o aviso para revisar. Até revisar, só pode reduzir o nível.
 
 ## Estimativa, só no app
 
 Arquivo `app/src/dominio/cicloMenstrual.ts`. Sem dado, a tela mostra "—".
 
-1. A duração do ciclo é a média das diferenças de 21 a 45 dias entre os inícios, usando até os seis últimos intervalos válidos. Sem nenhum, vale a duração habitual (21 a 45). Sem as duas, não há fase estimada: só "Dia N do ciclo", contado do último início (e, no último ciclo, só enquanto há registro recente: passados 60 dias a tela mostra "—").
-2. A duração da menstruação é a média dos registros que já têm fim. Ela só entra na previsão. O passado usa o fim registrado.
-3. Fases, do início `I` até a véspera do próximo início `P`:
-   - Menstrual: de `I` até o fim registrado. Em andamento, até hoje e no máximo 15 dias depois do início (a API recusa fim além disso; passado o limite, o botão "terminou hoje" vira "Informar quando terminou" e abre a edição do período).
-   - Ovulatória: o dia `P − 14`.
-   - Folicular: do dia seguinte à menstrual até a véspera da ovulatória.
-   - Lútea: do dia seguinte à ovulatória até `P − 1`.
-   - No ciclo atual, `P` é o último início mais a duração. No ciclo passado, `P` é o próximo início real.
-   - Ciclo real fora de 21 a 45 dias fica só com a menstrual.
-4. Último início há mais de 60 dias: sem previsão. A tela diz "Sem registro recente". Só a previsão some: ciclos já fechados por um início real mantêm as fases.
-5. Com "Mostrar fases estimadas" desligado, só a menstruação registrada e o dia do ciclo.
+Os limites são critérios de exibição, não clínicos. Nunca sai data única.
 
-Exemplo de 28 dias, inícios em 01/01 e 29/01, menstruação até o dia 5: 03/01 é menstrual, 10/01 é folicular, 15/01 é ovulatória e 20/01 é lútea.
+1. **Ciclo que conta:** de 15 a 90 dias entre dois inícios seguidos, os dois no mesmo período de Ciclo natural (trocar de momento recomeça a conta; o ciclo interrompido pela troca não se projeta). Valem os seis últimos.
+2. **Intervalo:** com três ciclos ou mais, do mais curto ao mais longo (diferença menor que 2 dias: a média com um dia para cada lado). Com menos de três, a duração habitual (21 a 45) com três dias para cada lado, "pela duração que você informou"; sem ela, "Registre mais ciclos para ver a previsão".
+3. **Previsão:** entre `início + menor` e `início + maior`. Esses dias não têm fase, só "Previsão da menstruação". Variação acima de 14 dias: sem previsão.
+4. **Menstrual:** o período registrado; em andamento, até hoje e no máximo 15 dias depois do início (a API recusa fim além disso; passado o limite, o botão "terminou hoje" vira "Informar quando terminou" e abre a edição do período). A registrada vence qualquer estimativa.
+5. **Fases do ciclo atual**, só se `maior − menor` for até 7 dias e os dois ficarem entre 21 e 45: folicular até a véspera da ovulatória; ovulatória de `início + menor − 14` a `início + maior − 14`; lútea até `início + menor − 1`. Variação de 8 a 14 dias: previsão e dia do ciclo, sem fase.
+6. **Ciclo passado** (fechado por um início real): pela data real, com ovulatória de 15 a 13 dias antes do próximo início. Fora de 21 a 45 dias, só a menstrual.
+7. **Próximas semanas:** o ciclo `n` à frente usa `n × menor` e `n × maior` e aparece enquanto `n × (maior − menor)` for até 7 dias. A menstruação projetada não vira fase: os dias até a média dela depois da janela ficam sem fase, e sem média não há folicular projetada. Data projetada não tem "Dia N".
+8. **Passou da previsão:** "A previsão era entre 23 e 25/01", sem fase estimada no ciclo aberto e sem projetar o seguinte. O app não diz atraso nem sugere motivo.
+9. **Sem registro recente:** passados 60 dias do último início, ou `maior + 15` se for mais: "Sem registro recente". A previsão e o "Dia N" somem; ciclos já fechados mantêm as fases.
+10. Com "Mostrar fases estimadas" desligado, saem as fases estimadas; ficam a menstruação registrada, o dia do ciclo e a previsão.
+
+Exemplo: inícios em 01/10, 29/10, 28/11 e 26/12 (ciclos de 28, 30 e 28 dias), menstruação até 30/12. Folicular de 31/12 a 08/01, ovulatória de 09 a 11/01, lútea de 12 a 22/01 e previsão entre 23 e 25/01.
 
 ## O que fica de fora
 

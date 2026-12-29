@@ -3,35 +3,25 @@ package br.com.treinos.api.agente;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
-/** Custo real da mensagem (contadores do provedor × preços da configuração) convertido em créditos inteiros, no mínimo 1. */
+/** Custo real da mensagem (contadores do provedor × preço do modelo) convertido em créditos inteiros, no mínimo 1. */
 public final class CustoDoAgente {
 
-    private static final long PROMPT_LONGO = 100_000;
     private static final BigDecimal FATOR_DO_PROMPT_LONGO = BigDecimal.valueOf(5);
     private static final BigDecimal MILHAO = new BigDecimal("1000000");
 
     private CustoDoAgente() {
     }
 
-    /** {@code max(1, ceil(custoUsd / custoBaseCreditoUsd))}. */
+    /** O que roda no modelo padrão (Haiku): {@code max(1, ceil(custoUsd / custoBaseCreditoUsd))}. */
     public static long creditos(UsoDoProvedor uso, AgenteProperties p) {
-        return creditos(usd(uso, false, p), p);
+        return creditos(usd(uso, ModeloDoOver.HAIKU), p);
     }
 
-    /**
-     * O custo de UMA chamada, no preço do modelo que rodou. O Haiku 5.5 tem duas tabelas pelo tamanho do prompt: acima de 100 mil
-     * tokens (entrada + cache), tudo custa 5 vezes mais (tabela de preços da Anthropic, 23/12).
-     */
-    public static BigDecimal usd(UsoDoProvedor uso, boolean dePlano, AgenteProperties p) {
-        if (dePlano) {
-            return usd(uso, p.getPrecoPlanoEntradaUsdPorMilhao(), p.getPrecoPlanoSaidaUsdPorMilhao(),
-                    p.getPrecoPlanoCacheLeituraUsdPorMilhao(), p.getPrecoPlanoCacheEscritaUsdPorMilhao());
-        }
-        BigDecimal valor = usd(uso, p.getPrecoEntradaUsdPorMilhao(), p.getPrecoSaidaUsdPorMilhao(), p.getPrecoCacheLeituraUsdPorMilhao(),
-                p.getPrecoCacheEscritaUsdPorMilhao());
-        boolean promptLongo = p.getModelo().startsWith("claude-haiku-5-5")
-                && uso.entrada() + uso.cacheLido() + uso.cacheGravado() > PROMPT_LONGO;
-        return promptLongo ? valor.multiply(FATOR_DO_PROMPT_LONGO) : valor;
+    /** O custo de UMA chamada, no preço do modelo que rodou ({@link ModeloDoOver}). */
+    public static BigDecimal usd(UsoDoProvedor uso, ModeloDoOver modelo) {
+        BigDecimal valor = usd(uso, modelo.entrada(), modelo.saida(), modelo.cacheLido(), modelo.cacheGravado());
+        boolean longo = uso.entrada() + uso.cacheLido() + uso.cacheGravado() > modelo.promptLongo();
+        return longo ? valor.multiply(FATOR_DO_PROMPT_LONGO) : valor;
     }
 
     /** Créditos do que se gastou na mensagem, somado chamada a chamada: um arredondamento só. */

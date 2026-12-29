@@ -13,6 +13,15 @@ const EU: EuResponse = {
 };
 
 describe('perfilDoEu', () => {
+  it('do sexo do aluno guarda só se o ciclo existe para ele', () => {
+    const doSexo = (sexo?: string | null) => perfilDoEu({ ...EU, aluno: { id: 'a1', nome: 'Aluno', sexo } }).cicloPeloSexo;
+    expect(doSexo('FEMININO')).toBe(true);
+    for (const outro of ['MASCULINO', 'OUTRO', null]) expect(doSexo(outro)).toBe(false);
+    // Treinador, ou resposta sem o campo: quem decide é o servidor.
+    expect(doSexo()).toBeUndefined();
+    expect(perfilDoEu(EU).cicloPeloSexo).toBeUndefined();
+  });
+
   it('guarda a chave da unidade da carga (sem ela o valor salvo no aparelho chegaria vazio)', () => {
     expect(perfilDoEu({ ...EU, unidadeDeCargaHabilitada: true }).unidadeDeCargaHabilitada).toBe(true);
     expect(perfilDoEu(EU).unidadeDeCargaHabilitada).toBeUndefined();

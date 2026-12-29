@@ -21,6 +21,8 @@ public interface PrimeirosPassosRepository extends JpaRepository<PrimeirosPassos
         boolean isMarca();
         boolean isAluno();
         boolean isPlano();
+        boolean isTreino();
+        boolean isDieta();
         boolean isAnamnese();
         boolean isFrequencia();
         boolean isAcesso();
@@ -44,6 +46,8 @@ public interface PrimeirosPassosRepository extends JpaRepository<PrimeirosPassos
                      or exists (select d.id from PlanoDieta d where d.consultoriaId = c.id and d.versaoPublicada > 0)
                      or exists (select m.id from PlanoMobilidade m where m.consultoriaId = c.id and m.versaoPublicada > 0)
                    then true else false end as plano,
+              case when exists (select t2.id from PlanoTreino t2 where t2.consultoriaId = c.id) then true else false end as treino,
+              case when exists (select d2.id from PlanoDieta d2 where d2.consultoriaId = c.id) then true else false end as dieta,
               case when exists (select q.id from Questionario q where q.consultoriaId = c.id and q.versaoPublicada > 0
                                 and q.finalidade = br.com.treinos.api.questionarios.Finalidade.ANAMNESE)
                    then true else false end as anamnese,

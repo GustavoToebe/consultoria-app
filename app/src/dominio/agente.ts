@@ -1,4 +1,4 @@
-import type { CitacaoDoAgente, CombinadoDoAgente, ConversaDoAgente, PropostaDoPlano, RespostaDoAgente, ResumoDaConversa, SaldoDoAgente, SituacaoDaProposta, TipoPlano, TomDoAgente } from '../api/tipos';
+import type { CitacaoDoAgente, CombinadoDoAgente, ConversaDoAgente, ForcaDoOver, PropostaDoPlano, RespostaDoAgente, ResumoDaConversa, SaldoDoAgente, SituacaoDaProposta, TipoPlano, TomDoAgente } from '../api/tipos';
 import { BOTOES_DO_OVER, GRUPOS_DO_OVER } from '../ajuda/conteudo';
 import { dataSemAnoCorrente } from './periodoCurto';
 import { inteiroComMilhar } from './formatos';
@@ -54,6 +54,20 @@ export const saldoDepoisDaResposta = (s: SaldoDoAgente, c: RespostaDoAgente['cre
   ...s, disponivelMensal: c.disponivelMensal, saldoAvulso: c.saldoAvulso, disponivelTotal: c.disponivelTotal, percentualDisponivel: c.percentualDisponivel,
   usadosNoCiclo: Math.max(0, s.franquiaMensal - c.disponivelMensal),
 });
+
+// ---- Força do Over ----
+
+export const FORCAS_DO_OVER: readonly { valor: ForcaDoOver; rotulo: string; descricao: string }[] = [
+  { valor: 'RAPIDO', rotulo: 'Rápido', descricao: 'Dúvidas, consultas e textos curtos. Gasta menos créditos.' },
+  { valor: 'EQUILIBRADO', rotulo: 'Equilibrado', descricao: 'Escolhe sozinho: leve na conversa, forte ao montar treino, dieta e post. Recomendado.' },
+  { valor: 'FORTE', rotulo: 'Forte', descricao: 'Casos difíceis: revisão completa e carrossel grande. Gasta bem mais créditos.' },
+];
+
+export const rotuloDaForca = (forca: ForcaDoOver): string => FORCAS_DO_OVER.find((f) => f.valor === forca)!.rotulo;
+
+/** O que dizer quando os créditos não dão: só quem não está no Rápido tem uma força menor para oferecer. A troca é sempre da pessoa. */
+export const semCreditoNaForca = (forca: ForcaDoOver, saida = 'Escolha uma força menor ou peça menos páginas.'): string | null =>
+  (forca === 'RAPIDO' ? null : `Os créditos não dão para o ${rotuloDaForca(forca)}. ${saida}`);
 
 // ---- Contexto (o aluno de quem se fala) ----
 
@@ -244,7 +258,7 @@ export const botoesDoGuia = (modo: ModoDaConversa, temTamanho: boolean, expandid
   'creditos', 'novaConversa', 'mais',
   ...(temTamanho ? [expandida ? 'recolher' as const : 'expandir' as const] : []),
   modo === 'folha' ? 'fechar' : 'minimizar',
-  'contexto', 'enviar',
+  'contexto', 'forca', 'enviar',
 ];
 
 // ---- Onde a conversa abre ----

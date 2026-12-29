@@ -140,3 +140,6 @@ export function nomeDoMes(mes: string): string {
   const [ano, m] = mes.split('-').map(Number);
   return `${MESES[m - 1] ?? mes} de ${ano}`;
 }
+
+/** Em cima do "Este mês" da temporada: só o nome do mês, sem o ano. */
+export const textoDoMesSemElo = (mes: string): string => `Conta só ${MESES[Number(mes.split('-')[1]) - 1]}. O elo está em Temporada.`;

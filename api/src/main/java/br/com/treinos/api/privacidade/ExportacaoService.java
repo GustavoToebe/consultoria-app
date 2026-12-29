@@ -229,7 +229,8 @@ public class ExportacaoService {
             omitidas.add("financeiro");
         }
         var fotoDePerfil = fotoPerfil.atualizadaEm(alunoId).map(PrivacidadeDtos.FotoPerfilExportada::new).orElse(null);
-        var cicloMenstrual = AcessoAtual.pode("ALUNO_SENSIVEL_LER") ? ciclo.exportar(alunoId) : null;
+        // Só o que a aluna escolheu mostrar, o mesmo corte da ficha: "Nada" sai igual a quem não usa. O completo é dela (GET /aluno/ciclo/exportacao).
+        var cicloMenstrual = AcessoAtual.pode("ALUNO_SENSIVEL_LER") ? ciclo.exportarParaAEquipe(alunoId) : null;
         if (cicloMenstrual == null) {
             omitidas.add("cicloMenstrual");
         }

@@ -9,6 +9,7 @@ import { espaco, LARGURA_FOLHA_LARGA, LARGURA_MENU_LATERAL } from '../tema/token
 import { Botao } from '../ui/Botao';
 import { Folha } from '../ui/Folha';
 import { useSaidaGuardada } from '../ui/GuardaDeSaida';
+import { useJanelaAberta } from '../ui/historicoDasFolhas';
 import { LinhaDeAcoes } from '../ui/LinhaDeAcoes';
 import { usePasseio } from '../ui/Passeio';
 import { Selo } from '../ui/Selo';
@@ -36,6 +37,7 @@ export function JanelaDeNovidades() {
   const { situacao } = usePasseio();
   const caminho = usePathname();
   const { confirmar } = useSaidaGuardada();
+  const haJanela = useJanelaAberta();
   const { width } = useWindowDimensions();
   const reduzido = useMovimentoReduzido();
   const [jaAbriu, setJaAbriu] = useState(false);
@@ -43,7 +45,7 @@ export function JanelaDeNovidades() {
   const [indice, setIndice] = useState(0);
 
   // Ajuste de estado na renderização (o padrão do React para "abrir quando a condição passa a valer"), sem efeito.
-  if (!jaAbriu && caminho !== PAGINA && lembretePodeAbrir(situacao) && janelaDeveAbrir(lista, estado)) {
+  if (!jaAbriu && !haJanela && caminho !== PAGINA && lembretePodeAbrir(situacao) && janelaDeveAbrir(lista, estado)) {
     setJaAbriu(true);
     setAberta(conteudoDaJanela(lista, estado));
   }

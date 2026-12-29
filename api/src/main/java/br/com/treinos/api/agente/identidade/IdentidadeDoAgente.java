@@ -1,7 +1,10 @@
 package br.com.treinos.api.agente.identidade;
 
+import br.com.treinos.api.agente.ForcaDoOver;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -34,6 +37,10 @@ public class IdentidadeDoAgente {
     private String estiloAvatar = ESTILO_PADRAO;
     @Column(nullable = false, length = 12)
     private String tom = TOM_PADRAO;
+    /** O padrão da consultoria; a conversa e o post podem trocar. */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 12)
+    private ForcaDoOver forca = ForcaDoOver.EQUILIBRADO;
     @Column(name = "avatar_tipo", length = 10)
     private String avatarTipo;
     @Column(name = "avatar_bytes")
@@ -58,6 +65,11 @@ public class IdentidadeDoAgente {
         this.atualizadoEm = agora;
     }
 
+    void forca(ForcaDoOver forca, Instant agora) {
+        if (forca != null) this.forca = forca;
+        this.atualizadoEm = agora;
+    }
+
     void avatar(String tipo, byte[] bytes, Instant agora) {
         this.avatarTipo = tipo;
         this.avatarBytes = bytes;
@@ -79,6 +91,10 @@ public class IdentidadeDoAgente {
 
     public String getTom() {
         return tom;
+    }
+
+    public ForcaDoOver getForca() {
+        return forca;
     }
 
     public String getAvatarTipo() {

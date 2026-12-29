@@ -56,6 +56,20 @@ public class ContaController {
         return service.minhaConta();
     }
 
+    /** Só contagens. Fora da lista do pagamento em atraso: aquela tela não mostra números. */
+    @PreAuthorize("hasAuthority('PERM_CONTA_LER')")
+    @GetMapping("/minha-conta/resumo")
+    public ContaService.ResumoDaConta resumo() {
+        return service.resumo();
+    }
+
+    /** POST porque grava: reserva a janela do fim do teste de hoje para quem pede. */
+    @PreAuthorize("hasAuthority('PERM_CONTA_LER')")
+    @PostMapping("/minha-conta/aviso-do-teste")
+    public ContaService.AvisoDoTeste avisoDoTeste(@AuthenticationPrincipal UsuarioAutenticado eu) {
+        return service.reservarAvisoDoTeste(eu);
+    }
+
     @PreAuthorize("hasAuthority('PERM_CONTA_LER')")
     @GetMapping("/minha-conta/consumo")
     public ConsumoPlanoDto consumo() {

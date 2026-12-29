@@ -1,7 +1,7 @@
 import type { Emblema, PatenteDasRegras } from '../api/gamificacaoTipos';
 import {
   maisProximos, mesVizinho, nomeDaPatente, numerosDaTemporada, periodoDaTemporada, porFamilia, progressoDaPatente, resumoDoXp, textoDoFimDaTemporada, textoDoXp,
-  elosDoAluno, rotuloDaPosicao,
+  elosDoAluno, rotuloDaPosicao, textoDoMesSemElo,
 } from './gamificacao';
 
 const emblema = (tipo: string, atual: number, alvo: number, extra: Partial<Emblema> = {}): Emblema =>
@@ -61,5 +61,9 @@ describe('tela Elos e ranking', () => {
   it('a linha do ranking diz posição, nome, elo e XP', () => {
     const p = { posicao: 1, nome: 'Aluno A', xp: 1240, ehVoce: true, patente: { codigo: 'OURO', nome: 'Ouro', divisao: 2 } } as const;
     expect(rotuloDaPosicao(p)).toBe('1º, Aluno A, você, Ouro II, 1.240 XP');
+  });
+
+  it('o "Este mês" da temporada diz o mês, sem o ano', () => {
+    expect(textoDoMesSemElo('2027-02')).toBe('Conta só fevereiro. O elo está em Temporada.');
   });
 });

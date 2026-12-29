@@ -29,6 +29,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import javax.imageio.ImageIO;
+import javax.sql.DataSource;
 import java.awt.Color;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -42,9 +43,11 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.Mockito.doAnswer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -55,7 +58,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * aviso, anexos que não ficam guardados e o crédito no preço do modelo que rodou. Provedor simulado, dados fictícios.
  */
 @AutoConfigureMockMvc
-@TestPropertySource(properties = {"treinos.agente.franquia-mensal-padrao=300", "treinos.agente.modelo-de-plano=claude-sonnet-5-5"})
+@TestPropertySource(properties = "treinos.agente.franquia-mensal-padrao=300")
 class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
 
     private static final String TELEFONE = "11987654321";
@@ -63,6 +66,7 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
     @Autowired private MockMvc mvc;
     @Autowired private JsonMapper json;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private DataSource dataSource;
     @MockitoSpyBean private PastaService pastas;
 
     private ApiDeTeste api;
@@ -72,6 +76,7 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
     @BeforeEach
     void preparar() throws Exception {
         ProvedorDoAgenteDeTeste.limpar();
+        ProvedorDoAgenteDeTeste.TROCAR_DE_MODELO.set(true);
         api = new ApiDeTeste(mvc, json);
         admin = api.novoTreinador();
     }
@@ -295,8 +300,8 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
 
         AtomicReference<JsonNode> resultados = new AtomicReference<>();
         // o provedor "obedece" ao texto do aluno: nada disso passa; depois faz o que o treinador pediu
-        ProvedorDoAgenteDeTeste.enfileirar(ProvedorDoAgenteDeTeste.ferramenta("t1", "ver_anamnese_aluno", "{}"),
-                ProvedorDoAgenteDeTeste.ferramentas(
+        // ferramenta de prévia troca de modelo: a mesma rodada é pedida de novo antes de executar
+        var obedece = ProvedorDoAgenteDeTeste.ferramentas(
                         new String[] {"a", "publicar_treino", json.writeValueAsString(Map.of("planoId", plano))},
                         new String[] {"b", "alterar_cabecalho_sessao", json.writeValueAsString(Map.of("planoId", plano,
                                 "sessaoUid", treino.sessaoUid().toString(), "nome", "http://exemplo.test/x"))},
@@ -305,7 +310,8 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
                         new String[] {"d", "alterar_cabecalho_sessao", json.writeValueAsString(Map.of("planoId", plano,
                                 "sessaoUid", treino.sessaoUid().toString(), "observacao", "Sem carga acima da cabeça"))},
                         new String[] {"e", "anotar_o_que_levei_em_conta", json.writeValueAsString(Map.of("itens",
-                                List.of(Map.of("fonte", "F1", "dado", "Relatou dor: deixei o desenvolvimento de fora"))))}));
+                                List.of(Map.of("fonte", "F1", "dado", "Relatou dor: deixei o desenvolvimento de fora"))))});
+        ProvedorDoAgenteDeTeste.enfileirar(ProvedorDoAgenteDeTeste.ferramenta("t1", "ver_anamnese_aluno", "{}"), obedece, obedece);
         ProvedorDoAgenteDeTeste.ROTEIRO.addLast(p -> {
             resultados.set(p.mensagens().get(p.mensagens().size() - 1).path("content").deepCopy());
             return ProvedorDoAgenteDeTeste.texto("A prévia está no cartão.");
@@ -502,17 +508,17 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void pedirOPlanoRefazARodadaNoModeloDePlanoECobraOPrecoDele() throws Exception {
-        List<Boolean> modelos = new ArrayList<>();
+        List<ModeloDoOver> modelos = new ArrayList<>();
         List<Integer> mensagens = new ArrayList<>();
         AtomicReference<Integer> teto = new AtomicReference<>();
         String entrada = json.writeValueAsString(Map.of("planoId", UUID.randomUUID().toString()));
         ProvedorDoAgenteDeTeste.ROTEIRO.addLast(p -> {
-            modelos.add(p.modeloDePlano());
+            modelos.add(p.motor().modelo());
             mensagens.add(p.mensagens().size());
             return ProvedorDoAgenteDeTeste.ferramenta("t1", "ler_plano_treino", entrada);
         });
         ProvedorDoAgenteDeTeste.ROTEIRO.addLast(p -> {
-            modelos.add(p.modeloDePlano());
+            modelos.add(p.motor().modelo());
             mensagens.add(p.mensagens().size());
             teto.set(p.maxTokens());
             return ProvedorDoAgenteDeTeste.texto("Revisado.");
@@ -520,7 +526,7 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
 
         JsonNode r = enviar(admin, conversa(admin), "Revise o treino");
 
-        assertThat(modelos).containsExactly(false, true);
+        assertThat(modelos).containsExactly(ModeloDoOver.HAIKU, ModeloDoOver.SONNET);
         assertThat(mensagens.get(1)).isEqualTo(mensagens.get(0)); // o pedido do modelo da conversa foi descartado
         assertThat(teto.get()).isEqualTo(8192);
         // uso de 1000 entrada e 200 saída: 0,0002 USD no modelo da conversa + 0,004 no de plano = 4,2 créditos, arredonda para 5
@@ -529,23 +535,158 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void consultaSemPlanoFicaNoModeloDaConversa() throws Exception {
-        List<Boolean> modelos = new ArrayList<>();
+        List<ModeloDoOver> modelos = new ArrayList<>();
         ProvedorDoAgenteDeTeste.ROTEIRO.addLast(p -> {
-            modelos.add(p.modeloDePlano());
+            modelos.add(p.motor().modelo());
             return ProvedorDoAgenteDeTeste.ferramenta("t1", "buscar_alunos", "{}");
         });
         ProvedorDoAgenteDeTeste.ROTEIRO.addLast(p -> {
-            modelos.add(p.modeloDePlano());
+            modelos.add(p.motor().modelo());
             return ProvedorDoAgenteDeTeste.texto("Pronto.");
         });
 
         JsonNode r = enviar(admin, conversa(admin), "Quem são os alunos?");
 
-        assertThat(modelos).containsExactly(false, false);
+        assertThat(modelos).containsExactly(ModeloDoOver.HAIKU, ModeloDoOver.HAIKU);
         assertThat(r.path("creditos").path("consumidos").asLong()).isEqualTo(1);
     }
 
+    // ---- força do Over ----
+
+    private static final MotoresDoOver.Motor HAIKU = new MotoresDoOver.Motor(ModeloDoOver.HAIKU, "high");
+
+    private static MotoresDoOver.Motor sonnet(String esforco) {
+        return new MotoresDoOver.Motor(ModeloDoOver.SONNET, esforco);
+    }
+
+    @Test
+    void cadaForcaRodaOModeloDelaCobraOPrecoDeleEATrocaFicaNaConversa() throws Exception {
+        String conversa = conversa(admin);
+
+        assertThat(motores(admin, conversa, "RAPIDO", 5)).containsExactly(HAIKU, sonnet("low"));
+        // 0,004 USD da conversa no Sonnet + 0,008 do plano no Opus = 12 créditos
+        List<MotoresDoOver.Motor> doForte = List.of(sonnet("medium"), new MotoresDoOver.Motor(ModeloDoOver.OPUS, "medium"));
+        assertThat(motores(admin, conversa, "FORTE", 12)).isEqualTo(doForte);
+        // a mensagem seguinte sem força segue na da conversa; outra conversa segue o padrão
+        assertThat(api.get("/agente/conversas/" + conversa, admin, 200).path("forca").asString()).isEqualTo("FORTE");
+        assertThat(motores(admin, conversa, null, 12)).isEqualTo(doForte);
+        String outra = conversa(admin);
+        assertThat(api.get("/agente/conversas/" + outra, admin, 200).path("forca").isNull()).isTrue();
+        assertThat(motores(admin, outra, null, 5)).containsExactly(HAIKU, sonnet("medium"));
+    }
+
+    @Test
+    void oPadraoDaForcaValeSoNaPropriaConsultoriaEOServidorSoAceitaONomeDela() throws Exception {
+        assertThat(api.get("/agente/configuracao", admin, 200).path("forca").asString()).isEqualTo("EQUILIBRADO");
+        assertThat(api.put("/agente/configuracao", admin, Map.of("forca", "FORTE"), 200).path("forca").asString()).isEqualTo("FORTE");
+        JsonNode outra = api.novoTreinador();
+        assertThat(api.get("/agente/configuracao", outra, 200).path("forca").asString()).isEqualTo("EQUILIBRADO");
+        String minha = conversa(admin);
+        assertThat(motores(admin, minha, null, 12).getFirst()).isEqualTo(sonnet("medium"));
+        assertThat(motores(outra, conversa(outra), null, 5).getFirst()).isEqualTo(HAIKU);
+
+        api.post("/agente/conversas/" + minha + "/mensagens", outra, Map.of("texto", "Oi", "forca", "RAPIDO"), 404);
+        assertThat(api.get("/agente/conversas/" + minha, admin, 200).path("forca").isNull()).isTrue();
+        api.put("/agente/configuracao", admin, Map.of("forca", "claude-opus-5-6"), 422);
+        api.post("/agente/conversas/" + minha + "/mensagens", admin, Map.of("texto", "Oi", "forca", "claude-opus-5-6"), 422);
+    }
+
+    @Test
+    void semSaldoParaOForteRecusaSemChamarOProvedorESemTrocarSozinho() throws Exception {
+        String conversa = conversa(admin);
+        enviar(admin, conversa, "Oi");
+        // franquia da classe (300): sobram 10 créditos, menos que uma chamada do Forte
+        jdbc.update("update agente_saldo set usados_no_ciclo = 290, saldo_avulso = 0 where consultoria_id = "
+                + "(select consultoria_id from usuario where id = ?::uuid)", admin.path("usuario").path("id").asString());
+        ProvedorDoAgenteDeTeste.ENVIADOS.clear();
+
+        assertThat(api.post("/agente/conversas/" + conversa + "/mensagens", admin, Map.of("texto", "Oi", "forca", "FORTE"), 409)
+                .path("codigo").asString()).isEqualTo("CREDITOS_IA_INSUFICIENTES_PARA_A_FORCA");
+        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS).isEmpty();
+        assertThat(api.get("/agente/conversas/" + conversa, admin, 200).path("forca").isNull()).isTrue();
+        api.post("/agente/conversas/" + conversa + "/mensagens", admin, Map.of("texto", "Oi", "forca", "EQUILIBRADO"), 200);
+    }
+
+    @Test
+    void oForteConfereOSaldoDeNovoDepoisDaTravaQuandoOutroPedidoGastaNoMeio() throws Exception {
+        String conversa = conversa(admin);
+        enviar(admin, conversa, "Oi");
+        ProvedorDoAgenteDeTeste.ENVIADOS.clear();
+        try (var outro = dataSource.getConnection(); var sql = outro.createStatement()) {
+            outro.setAutoCommit(false);
+            sql.executeUpdate("update agente_saldo set usados_no_ciclo = 290, saldo_avulso = 0, versao = versao + 1 where consultoria_id = "
+                    + "(select consultoria_id from usuario where id = '" + admin.path("usuario").path("id").asString() + "')");
+            var resposta = CompletableFuture.supplyAsync(() -> {
+                try {
+                    return api.post("/agente/conversas/" + conversa + "/mensagens", admin, Map.of("texto", "Oi", "forca", "FORTE"), 409);
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+            await().atMost(java.time.Duration.ofSeconds(20)).until(() ->
+                    jdbc.queryForObject("select count(*) from pg_locks where not granted", Integer.class) > 0);
+            outro.commit();
+            assertThat(resposta.get(20, TimeUnit.SECONDS).path("codigo").asString()).isEqualTo("CREDITOS_IA_INSUFICIENTES_PARA_A_FORCA");
+        }
+        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS).isEmpty();
+    }
+
+    @Test
+    void aTrocaParaOModeloDePlanoSoAconteceSeOQueRestaPagaUmaChamadaDele() throws Exception {
+        String conversa = conversa(admin);
+        enviar(admin, conversa, "Oi");
+        // sobram 60: dá para a conversa no Sonnet, não para uma chamada no Opus (95)
+        jdbc.update("update agente_saldo set usados_no_ciclo = 240, saldo_avulso = 0 where consultoria_id = "
+                + "(select consultoria_id from usuario where id = ?::uuid)", admin.path("usuario").path("id").asString());
+        List<MotoresDoOver.Motor> usados = new ArrayList<>();
+        ProvedorDoAgenteDeTeste.ROTEIRO.addLast(p -> {
+            usados.add(p.motor());
+            return ProvedorDoAgenteDeTeste.ferramenta("t1", "ler_plano_treino", "{}");
+        });
+
+        JsonNode r = api.post("/agente/conversas/" + conversa + "/mensagens", admin, Map.of("texto", "Revise o treino", "forca", "FORTE"), 200);
+
+        assertThat(usados).containsExactly(sonnet("medium"));
+        assertThat(r.path("resposta").asString()).isEqualTo(AgenteService.TEXTO_SEM_SALDO + AgenteService.TEXTO_FORCA_MENOR);
+        assertThat(r.path("creditos").path("consumidos").asLong()).isEqualTo(4);
+    }
+
+    @Test
+    void oForteDevolveAReservaVencidaAntesDeConferirOSaldo() throws Exception {
+        String conversa = conversa(admin);
+        enviar(admin, conversa, "Oi");
+        UUID consultoria = jdbc.queryForObject("select consultoria_id from usuario where id = ?::uuid", UUID.class,
+                admin.path("usuario").path("id").asString());
+        // turno morto: a franquia quase toda presa na reserva da linha da resposta
+        jdbc.update("update agente_mensagem set reserva_mensal = 290, reserva_avulso = 0, criado_em = now() - interval '1 hour',"
+                + " reserva_ciclo = (select ciclo_inicio from agente_saldo where consultoria_id = ?)"
+                + " where conversa_id = ?::uuid and papel = 'ASSISTENTE'", consultoria, conversa);
+        jdbc.update("update agente_saldo set usados_no_ciclo = 290, saldo_avulso = 0 where consultoria_id = ?", consultoria);
+
+        api.post("/agente/conversas/" + conversa + "/mensagens", admin, Map.of("texto", "Oi", "forca", "FORTE"), 200);
+    }
+
     // ---- apoio ----
+
+    /** Uma mensagem que pede o plano de treino: os motores das duas chamadas, e o que ela custou. */
+    private List<MotoresDoOver.Motor> motores(JsonNode login, String conversa, String forca, long creditos) throws Exception {
+        List<MotoresDoOver.Motor> usados = new ArrayList<>();
+        String entrada = json.writeValueAsString(Map.of("planoId", UUID.randomUUID().toString()));
+        ProvedorDoAgenteDeTeste.ROTEIRO.addLast(p -> {
+            usados.add(p.motor());
+            return ProvedorDoAgenteDeTeste.ferramenta("t1", "ler_plano_treino", entrada);
+        });
+        ProvedorDoAgenteDeTeste.ROTEIRO.addLast(p -> {
+            usados.add(p.motor());
+            return ProvedorDoAgenteDeTeste.texto("Revisado.");
+        });
+        Map<String, Object> corpo = new LinkedHashMap<>();
+        corpo.put("texto", "Revise o treino");
+        corpo.put("forca", forca);
+        JsonNode r = api.post("/agente/conversas/" + conversa + "/mensagens", login, corpo, 200);
+        assertThat(r.path("creditos").path("consumidos").asLong()).isEqualTo(creditos);
+        return usados;
+    }
 
     private record Uso(boolean ofertada, boolean erro, String texto, JsonNode dados, List<JsonNode> anexos, String conversa) {
     }
