@@ -19,8 +19,8 @@ jeito do treinador. Oito partes, um pull request por parte, nesta ordem.
 - [x] 3. Cinco estilos (entra o Neon) e "Usar este estilo em tudo" — commit: `fa1e7b0f5` (branch `posts-parte-3`, fora da main)
 - [ ] 4. Aba Materiais e "Novo material" na Central (contrato abaixo)
   - [x] 4a. Contrato e servidor (Central e API do app)
-  - [ ] 4b. Tela "Novo material" no painel da Central (abaixo)
-  - [ ] 4c. Aba Materiais no app (abaixo)
+  - [x] 4b. Tela "Novo material" no painel da Central (`/materiais`; branch `posts-materiais` da Central) — commit: —
+  - [x] 4c. Aba Materiais no app (`treinador/posts/AbaMateriais.tsx`, e2e `posts-materiais`) — commit: —
 - [ ] 5. Logo para quem não tem, pelo motor dos posts — commit/run: —
 - [ ] 6. Vídeo e papel de parede com a marca (medir o ffmpeg antes) — commit/run: —
 - [ ] 7. "Em alta" e "Trazer um link ou print" — commit/run: —
@@ -111,8 +111,6 @@ vem vazia.
 
 ## O que ficou para trás
 - Parte 1: conferir em produção se a busca do dia rodou (tabela `tema_do_dia` e o log "Temas do dia").
-- Parte 4: na Central, antes do PR, regenerar `docs/contrato-api.json` (`-Dcontrato.atualizar=true`), `schema.sql`
-  (`scripts/gerar-schema.ps1`, cabeçalho V001-V023) e os tipos do painel; sem isso `ContratoApiTest` e `verificar-docs.py`
-  ficam vermelhos.
+- Parte 4: no celular, conferir num aparelho o "Compartilhar" de imagem e de vídeo (só a web foi testada).
 - Parte 4: a Central sobe antes do app (sem a rota o job só registra o 404 e mantém o que tem).
 - Parte 4: conferir em produção se `TREINOS_FOTOS_HABILITADO` está ligado; sem o bucket a aba fica vazia.
