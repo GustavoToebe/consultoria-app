@@ -442,6 +442,8 @@ public class AlunoService {
             auditoria.registrarEvento("ALUNO_RESPONSAVEL_ALTERADO","ALUNO",aluno.getId(),"Alterou o responsável do aluno.");
         var depois = fotografia(aluno);
         Aluno gravado = gravar(aluno);
+        if (!java.util.Objects.equals(anterior, gravado.getResponsavelId()))
+            avisarNovoResponsavel(gravado.getResponsavelId(), List.of(gravado.getId()));
         // Auditoria com os NOMES dos campos que mudaram, nunca os valores (CPF, endereço, objetivo e telefone são sensíveis).
         auditoria.registrarEvento("ALUNO_ALTERADO", "ALUNO", gravado.getId(), "Editou o cadastro do aluno.",
                 depois.keySet().stream().filter(c -> !java.util.Objects.equals(antes.get(c), depois.get(c))).toList());
@@ -620,6 +622,14 @@ public class AlunoService {
     public static void exigirNaoAnonimizado(Aluno aluno) {
         if (aluno.isAnonimizado())
             throw new ConflictException("Este aluno foi anonimizado e não pode mais ser alterado.", "ALUNO_ANONIMIZADO");
+    }
+
+    /** Aviso ao novo responsável, um por operação (não por aluno). Usado também pelo lote. */
+    void avisarNovoResponsavel(UUID responsavel, List<UUID> alunoIds) {
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        UUID quem = auth != null && auth.getPrincipal() instanceof br.com.treinos.api.security.UsuarioAutenticado eu ? eu.usuarioId() : null;
+        push.avisarNovoResponsavel(br.com.treinos.api.tenant.TenantContext.get(), responsavel, quem,
+                br.com.treinos.api.push.TipoDePush.ALUNO_RECEBIDO, alunoIds);
     }
 
     /** Responsável tem de ser treinador ativo da mesma consultoria; sem id, não muda nada. Usado também pelo lote. */

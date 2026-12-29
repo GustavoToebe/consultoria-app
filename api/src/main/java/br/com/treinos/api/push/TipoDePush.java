@@ -75,7 +75,13 @@ public enum TipoDePush {
      * Resumo diário das 8h a quem tem retorno de interessado para hoje ou atrasado (V411, {@link ResumoDeRetornos}). Só a
      * contagem ({@link #corpoDosRetornos}), refeita no envio; este corpo é o de quando ela faltar.
      */
-    RETORNOS_DO_DIA("Retornos de hoje", "Você tem retornos para hoje.", "retornos");
+    RETORNOS_DO_DIA("Retornos de hoje", "Você tem retornos para hoje.", "retornos"),
+    /**
+     * Ao membro que passou a ser o responsável por interessados (V411): um por troca, sem nome nem quantidade. O push abre a lista.
+     */
+    INSCRICAO_RECEBIDA("Você agora é o responsável", "Abra o app para ver os interessados.", "interessado"),
+    /** O mesmo, por alunos (V411). */
+    ALUNO_RECEBIDO("Você agora é o responsável", "Abra o app para ver os alunos.", "responsavel");
 
     private final String titulo;
     private final String corpo;
@@ -112,19 +118,19 @@ public enum TipoDePush {
             case MENSAGEM -> "/aluno/mensagens";
             case EMBLEMAS -> "/aluno/conquistas";
             case REENGAJAMENTO, ATUALIZACAO_ATENCAO, NOTA_NO_TREINO, COBRANCA_ATRASADA, ACESSO_PAUSADO, LEMBRETE_DIARIO,
-                 ATUALIZE_O_APP, INSCRICAO_NOVA, INSCRICAO_PAGA, RETORNOS_DO_DIA -> null;
+                 ATUALIZE_O_APP, INSCRICAO_NOVA, INSCRICAO_PAGA, RETORNOS_DO_DIA, INSCRICAO_RECEBIDA, ALUNO_RECEBIDO -> null;
         };
     }
 
     /** Vai a um membro da equipe (o job confere o membro, não o aluno): senão o join com {@code aluno} apagaria o token do treinador. */
     boolean paraMembro() {
         return this == ATUALIZACAO_ATENCAO || this == NOTA_NO_TREINO || this == COBRANCA_ATRASADA || this == ACESSO_PAUSADO
-                || deInteressados();
+                || this == ALUNO_RECEBIDO || deInteressados();
     }
 
     /** De interessados: o job confere {@code INSCRICAO_LER} e a preferência do tipo. */
     boolean deInteressados() {
-        return daInscricao() || this == RETORNOS_DO_DIA;
+        return daInscricao() || this == RETORNOS_DO_DIA || this == INSCRICAO_RECEBIDA;
     }
 
     /** De uma inscrição: a {@code referencia} é ela. */

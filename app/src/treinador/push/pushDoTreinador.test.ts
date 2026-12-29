@@ -109,6 +109,7 @@ describe('toque na notificação', () => {
     expect(destinoDoToque(resposta('1', { tipo: 'interessado' }), 'padrao')).toBe('/treinador/interessados');
     expect(destinoDoToque(resposta('1', { tipo: 'interessado', inscricao: '../alunos' }), 'padrao')).toBe('/treinador/interessados');
     expect(destinoDoToque(resposta('1', { tipo: 'retornos' }), 'padrao')).toBe('/treinador/interessados?retornos=ATE_HOJE&meus=true');
+    expect(destinoDoToque(resposta('1', { tipo: 'responsavel' }), 'padrao')).toBe('/treinador/alunos?meus=true');
   });
 
   it('o ouvinte navega para a lista de alunos no push "nota"', async () => {

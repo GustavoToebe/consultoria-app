@@ -57,7 +57,8 @@ public class NotificacaoService {
     private static final List<String> TIPOS_DO_FINANCEIRO = List.of("COBRANCA_ATRASADA", "ACESSO_PAUSADO");
     /** Nenhum tipo se chama assim: o {@code not in} da consulta nunca recebe lista vazia. */
     private static final List<String> TIPOS_DA_ATENCAO = List.of("ATUALIZACAO_ATENCAO", "NOTA_NO_TREINO");
-    private static final List<String> TIPOS_DA_INSCRICAO = List.of("INSCRICAO_NOVA", "INSCRICAO_PAGA", "RETORNOS_DO_DIA");
+    private static final List<String> TIPOS_DA_INSCRICAO =
+            List.of("INSCRICAO_NOVA", "INSCRICAO_PAGA", "RETORNOS_DO_DIA", "INSCRICAO_RECEBIDA");
     private static final List<String> NENHUM_OCULTO = List.of("-");
 
     private static final Set<String> PAPEIS = Set.of(Papel.TREINADOR.name(), Papel.ALUNO.name());
@@ -199,6 +200,9 @@ public class NotificacaoService {
         }
         if (!AcessoAtual.pode("INSCRICAO_LER")) {
             ocultos.addAll(TIPOS_DA_INSCRICAO);
+        }
+        if (!AcessoAtual.pode("ALUNO_LER")) {
+            ocultos.add("ALUNO_RECEBIDO");
         }
         return ocultos;
     }

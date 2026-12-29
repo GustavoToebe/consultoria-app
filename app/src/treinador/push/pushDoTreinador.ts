@@ -66,6 +66,8 @@ export const DESTINO_DO_TOQUE_DE_PAUSA = '/treinador/alunos?emAtraso=true';
 export const DESTINO_DO_TOQUE_DE_INTERESSADO = '/treinador/interessados';
 /** O toque no resumo diário (`TipoDePush.RETORNOS_DO_DIA`): os seus retornos de hoje e atrasados. */
 export const DESTINO_DO_TOQUE_DE_RETORNOS = '/treinador/interessados?retornos=ATE_HOJE&meus=true';
+/** O toque num push `responsavel` (`TipoDePush.ALUNO_RECEBIDO`): os seus alunos. */
+export const DESTINO_DO_TOQUE_DE_ALUNOS_RECEBIDOS = '/treinador/alunos?meus=true';
 const ID_DA_INSCRICAO = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 const DESTINOS_DO_TOQUE: Readonly<Record<string, string>> = {
@@ -75,11 +77,12 @@ const DESTINOS_DO_TOQUE: Readonly<Record<string, string>> = {
   pausa: DESTINO_DO_TOQUE_DE_PAUSA,
   interessado: DESTINO_DO_TOQUE_DE_INTERESSADO,
   retornos: DESTINO_DO_TOQUE_DE_RETORNOS,
+  responsavel: DESTINO_DO_TOQUE_DE_ALUNOS_RECEBIDOS,
 };
 
 /**
- * Regra pura: só o toque no corpo (ação padrão) de um push `atencao`, `nota`, `cobranca`, `pausa`, `interessado` ou `retornos`
- * leva ao destino; o resto (compromisso, lembrete local) não. O de um interessado só traz o id e abre a inscrição dele.
+ * Regra pura: só o toque no corpo (ação padrão) de um push `atencao`, `nota`, `cobranca`, `pausa`, `interessado`, `retornos` ou
+ * `responsavel` leva ao destino; o resto (compromisso, lembrete local) não. O de um interessado só traz o id e abre a inscrição dele.
  */
 export function destinoDoToque(resposta: RespostaDoToque, acaoPadrao: string): string | null {
   if (resposta.actionIdentifier !== acaoPadrao) return null;

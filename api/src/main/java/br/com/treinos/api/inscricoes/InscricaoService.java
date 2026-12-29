@@ -39,6 +39,7 @@ import br.com.treinos.api.web.Formatos;
 import br.com.treinos.api.web.Fuso;
 import br.com.treinos.api.web.MuitasRequisicoesException;
 import br.com.treinos.api.web.NaoEncontradoException;
+import br.com.treinos.api.push.PushService;
 import br.com.treinos.api.push.TipoDePush;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
@@ -101,6 +102,7 @@ public class InscricaoService {
     private final OfertaDeInscricaoService ofertas;
     private final int limiteDiario;
     private final ApplicationEventPublisher eventos;
+    private final PushService push;
 
     public InscricaoService(InscricaoRepository inscricoes, InscricaoNotaRepository notas,
                             ResponsaveisDaInscricao responsaveis, HistoricoDaInscricao historico,
@@ -110,11 +112,13 @@ public class InscricaoService {
                             ValidadorAtualizacao validadorDeRespostas, PlanosDaInscricao planosComerciais,
                             PerguntarPlanoDoLinkRepository perguntarPlano, CobrancaOnlineDaInscricao cobrancaOnline,
                             JsonMapper json, OfertaDeInscricaoService ofertas, ApplicationEventPublisher eventos,
+                            PushService push,
                             @Value("${treinos.limites.inscricao-consultoria-dia:200}") int limiteDiario) {
         if (limiteDiario < 1) {
             throw new IllegalArgumentException("Limite diário de inscrições inválido.");
         }
         this.eventos = eventos;
+        this.push = push;
         this.limiteDiario = limiteDiario;
         this.inscricoes = inscricoes;
         this.notas = notas;
@@ -452,7 +456,9 @@ public class InscricaoService {
         Inscricao nova = new Inscricao(nome, whatsapp, null, null, null, consentimento,
                 responsaveis.ativo(profissional) ? profissional : null, null);
         nova.qualificar(null, null, null, null, ORIGEM_DO_PERFIL);
-        historico.registrar(inscricoes.saveAndFlush(nova), TipoEvento.CRIADA, null, null, resumo, null);
+        Inscricao gravada = inscricoes.saveAndFlush(nova);
+        avisarDepoisDoCommit(gravada, false); // só quem nasce aqui: o reenvio para no ramo de cima
+        historico.registrar(gravada, TipoEvento.CRIADA, null, null, resumo, null);
     }
 
     // ---- Fila da equipe ----
@@ -528,6 +534,10 @@ public class InscricaoService {
             i.alterarResponsavel(novo);
             String nome = novo == null ? "Sem responsável" : responsaveis.nomes(List.of(novo)).getOrDefault(novo, "Membro");
             historico.registrar(i, TipoEvento.RESPONSAVEL, null, null, nome, quem);
+            // A aceita é o aluno, e o responsável do aluno não muda por aqui.
+            if (i.getSituacao() != SituacaoInscricao.ACEITA) {
+                push.avisarNovoResponsavel(TenantContext.get(), novo, quem, TipoDePush.INSCRICAO_RECEBIDA, List.of(i.getId()));
+            }
         }
         if (r.pagamento() != i.getPagamento()) {
             if (r.pagamento() == PagamentoInscricao.PAGO_ONLINE || i.getPagamento() == PagamentoInscricao.PAGO_ONLINE) {

@@ -2,8 +2,11 @@ package br.com.treinos.api.push;
 
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
+import br.com.treinos.api.inscricoes.ContatoDaReserva;
+import br.com.treinos.api.inscricoes.InscricaoService;
 import br.com.treinos.api.pagamentos.InscricaoDoPagamento;
 import br.com.treinos.api.tenant.TenantContext;
+import br.com.treinos.api.web.Formatos;
 import br.com.treinos.api.web.Fuso;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,7 +39,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Aviso na hora de interessado (V411): quem recebe (responsável, ou quem tem {@code INSCRICAO_LER}), cadastro manual, reenvio,
- * várias seguidas num push só, preferências, pagamento antes do aceite, o resumo diário dos retornos e isolamento. Expo de mentira; só dados fictícios.
+ * várias seguidas num push só, preferências, pagamento antes do aceite, o resumo diário dos retornos, "Quero conversar", reserva,
+ * troca de responsável e isolamento. Expo de mentira; só dados fictícios.
  */
 @AutoConfigureMockMvc
 class AvisoDeInteressadoIntegrationTest extends AbstractIntegrationTest {
@@ -58,6 +62,8 @@ class AvisoDeInteressadoIntegrationTest extends AbstractIntegrationTest {
     @Autowired private ResumoDeRetornos resumo;
     @Autowired private InscricaoDoPagamento pagamento;
     @Autowired private PlatformTransactionManager transacoes;
+    @Autowired private InscricaoService inscricoes;
+    @Autowired private ContatoDaReserva contato;
 
     private ApiDeTeste api;
     private JsonNode admin;
@@ -305,7 +311,125 @@ class AvisoDeInteressadoIntegrationTest extends AbstractIntegrationTest {
         assertThat(envios(outro)).isZero();
     }
 
+    @Test
+    void queroConversarEReservaAvisamOResponsavelSoQuandoNasceOInteressado() throws Exception {
+        JsonNode atende = membro(Set.of("INSCRICAO_LER"));
+        String token = registrar(atende);
+
+        conversar(NOME, TELEFONE, idDe(atende));
+        job.rodar();
+        // A mesma pessoa de novo, pelo perfil e depois reservando com o mesmo WhatsApp: já está no CRM.
+        conversar(NOME, TELEFONE, idDe(atende));
+        reservar(NOME, TELEFONE, "aderbal@exemplo.test", idDe(atende));
+        job.rodar();
+
+        assertThat(avisos(atende, "INSCRICAO_NOVA")).isEqualTo(1);
+        assertThat(avisos(admin, "INSCRICAO_NOVA")).isZero();
+        assertThat(envios(atende)).isEqualTo(1);
+        assertThat(mensagensPara(token)).hasSize(1);
+        assertThat(mensagensPara(token).get(0).toString()).doesNotContain("Aderbal", TELEFONE, "98765-1234", "exemplo.test", "Reservou");
+
+        reservar("Outra Pessoa", "11987650007", "outra@exemplo.test", idDe(atende));
+        reservar("Outra Pessoa", "11987650007", "outra@exemplo.test", idDe(atende));
+        assertThat(avisos(atende, "INSCRICAO_NOVA")).isEqualTo(2);
+        assertThat(envios(atende)).isEqualTo(2);
+    }
+
+    @Test
+    void trocaDeResponsavelDeInteressadosAvisaSoQuemRecebeUmaVezPorTroca() throws Exception {
+        List<UUID> ids = new ArrayList<>();
+        for (int i = 1; i <= 3; i++) {
+            inscrever("Pessoa " + i, "1198765300" + i);
+            ids.add(ultimaInscricao());
+        }
+        JsonNode outro = membro(Set.of("INSCRICAO_LER"));
+        String token = registrar(outro);
+        JsonNode cego = membro(Set.of("ALUNO_LER"));
+
+        responsavelEmLote(ids, idDe(outro));
+        responsavelEmLote(ids, idDe(outro)); // ninguém mudou
+        assertThat(avisos(outro, "INSCRICAO_RECEBIDA")).isEqualTo(1);
+        assertThat(envios(outro, "INSCRICAO_RECEBIDA")).isEqualTo(1);
+        assertThat(destino(outro)).isEqualTo("/treinador/interessados?meus=true");
+        job.rodar();
+        JsonNode m = mensagensPara(token).get(0);
+        assertThat(mensagensPara(token)).hasSize(1);
+        assertThat(m.path("body").asString()).isEqualTo("Abra o app para ver os interessados.");
+        assertThat(m.path("data").path("tipo").asString()).isEqualTo("interessado");
+        assertThat(m.toString()).doesNotContain("Pessoa", "1198765300");
+
+        responsavelEmLote(ids, idDe(admin)); // para si
+        responsavelEmLote(ids, null);
+        responsavelEmLote(ids, idDe(cego));
+        assertThat(avisos(admin, "INSCRICAO_RECEBIDA")).isZero();
+        assertThat(avisos(cego, "INSCRICAO_RECEBIDA")).isZero();
+
+        // Uma só, pela ficha da inscrição: o item do sino abre ela. Com o aviso desligado, fica o sino.
+        api.put("/eu/preferencias-de-push", outro, Map.of("atencao", true, "inscricao", false), 200);
+        JsonNode atual = api.get("/inscricoes/" + ids.get(0), admin, 200);
+        api.put("/inscricoes/" + ids.get(0), admin, Map.of("situacao", "NOVA", "pagamento", atual.path("pagamento").asString(),
+                "responsavelId", idDe(outro), "versao", atual.path("versao").asLong()), 200);
+        assertThat(avisos(outro, "INSCRICAO_RECEBIDA")).isEqualTo(2);
+        assertThat(envios(outro, "INSCRICAO_RECEBIDA")).isEqualTo(1);
+        assertThat(destino(outro)).isEqualTo("/treinador/interessados/" + ids.get(0));
+    }
+
+    @Test
+    void trocaDeResponsavelDeAlunosAvisaSoQuemRecebeUmaVezPorTroca() throws Exception {
+        JsonNode outro = membro(Set.of("ALUNO_LER"));
+        String token = registrar(outro);
+        UUID um = api.criarAluno(admin, "Aluno Fictício Um");
+        UUID dois = api.criarAluno(admin, "Aluno Fictício Dois");
+        Map<String, Object> lote = Map.of("alunoIds", List.of(um, dois), "responsavelId", idDe(outro));
+
+        api.post("/alunos/lote/responsavel", admin, lote, 200);
+        api.post("/alunos/lote/responsavel", admin, lote, 200); // ninguém mudou
+        assertThat(avisos(outro, "ALUNO_RECEBIDO")).isEqualTo(1);
+        assertThat(envios(outro, "ALUNO_RECEBIDO")).isEqualTo(1);
+        assertThat(destino(outro)).isEqualTo("/treinador/alunos?meus=true");
+        job.rodar();
+        List<JsonNode> mensagens = mensagensPara(token);
+        assertThat(mensagens).hasSize(1);
+        assertThat(mensagens.get(0).path("body").asString()).isEqualTo("Abra o app para ver os alunos.");
+        assertThat(mensagens.get(0).path("data").path("tipo").asString()).isEqualTo("responsavel");
+        assertThat(mensagens.get(0).toString()).doesNotContain("Fictício");
+
+        api.post("/alunos/lote/responsavel", admin, Map.of("alunoIds", List.of(um, dois), "responsavelId", idDe(admin)), 200);
+        assertThat(avisos(admin, "ALUNO_RECEBIDO")).isZero();
+
+        long versao = api.get("/alunos/" + um, admin, 200).path("versao").asLong();
+        api.put("/alunos/" + um, admin, Map.of("nome", "Aluno Fictício Um", "responsavelId", idDe(outro), "versao", versao), 200);
+        assertThat(avisos(outro, "ALUNO_RECEBIDO")).isEqualTo(2);
+        assertThat(destino(outro)).isEqualTo("/treinador/alunos/" + um);
+    }
+
     // ---- apoio ----
+
+    private void conversar(String nome, String whatsapp, UUID profissional) {
+        foraDeRequisicao(() -> inscricoes.registrarInteresse(nome, whatsapp, "Autorizo o contato.", profissional, "Profissional"));
+    }
+
+    private void reservar(String nome, String whatsapp, String email, UUID membro) {
+        // Como o controller da reserva: o WhatsApp chega já no formato gravado.
+        foraDeRequisicao(() -> contato.registrar(nome, Formatos.telefone(whatsapp), email, membro, "Reservou um horário.",
+                "Ciência fictícia."));
+    }
+
+    private void responsavelEmLote(List<UUID> ids, UUID responsavel) throws Exception {
+        Map<String, Object> corpo = new HashMap<>();
+        corpo.put("ids", ids);
+        corpo.put("responsavelId", responsavel);
+        api.put("/inscricoes/lote/responsavel", admin, corpo, 200);
+    }
+
+    private int envios(JsonNode quem, String tipo) {
+        return jdbc.queryForObject("select count(*) from push_envio where usuario_id = ? and tipo = ?", Integer.class, idDe(quem), tipo);
+    }
+
+    private String destino(JsonNode quem) {
+        return jdbc.queryForObject("select destino from notificacao where usuario_id = ? order by criada_em desc limit 1",
+                String.class, idDe(quem));
+    }
 
     private void marcarRetorno(UUID inscricao, LocalDate data, JsonNode responsavel) throws Exception {
         api.post("/inscricoes/" + inscricao + "/retornos", admin,
@@ -314,11 +438,15 @@ class AvisoDeInteressadoIntegrationTest extends AbstractIntegrationTest {
 
     /** Como a rotina de conciliação: fora de requisição (o MockMvc deixa uma, sem fim, na thread do teste). */
     private void pagar(UUID inscricao) {
+        foraDeRequisicao(() -> pagamento.pagaOnline(inscricao, 10_000));
+    }
+
+    private void foraDeRequisicao(Runnable acao) {
         RequestAttributes anterior = RequestContextHolder.getRequestAttributes();
         RequestContextHolder.resetRequestAttributes();
         try {
             TenantContext.executarComo(consultoria, () -> new TransactionTemplate(transacoes).execute(s -> {
-                pagamento.pagaOnline(inscricao, 10_000);
+                acao.run();
                 return null;
             }));
         } finally {

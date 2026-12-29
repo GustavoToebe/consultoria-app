@@ -45,6 +45,9 @@ public class PushService {
     /** Quem recebe e abre os avisos de interessado. */
     static final Set<String> PERMISSOES_DA_INSCRICAO = Set.of("INSCRICAO_LER");
 
+    /** Quem abre a ficha que recebeu ({@link TipoDePush#ALUNO_RECEBIDO}). */
+    static final Set<String> PERMISSOES_DO_ALUNO = Set.of("ALUNO_LER");
+
     /**
      * shortcut: "várias inscrições seguidas" = chegadas até 5 min depois do último push do mesmo tipo; virar ajuste se a equipe
      * pedir outro ritmo.
@@ -274,6 +277,30 @@ public class PushService {
     }
 
     /**
+     * Troca de responsável (V411), na transação que troca, uma vez por operação (não por aluno ou interessado): só o novo
+     * responsável. Quem troca para si ou tira o responsável não avisa, nem quem não pode ver o que recebeu; nunca cai para a equipe.
+     * No sino, um item só abre a ficha; vários, a lista dele. shortcut: o push vai sem referência, então duas trocas antes do envio
+     * saem num push só.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void avisarNovoResponsavel(UUID consultoriaId, UUID responsavelId, UUID quem, TipoDePush tipo, List<UUID> ids) {
+        if (responsavelId == null || responsavelId.equals(quem) || ids.isEmpty()) {
+            return;
+        }
+        boolean deAlunos = tipo == TipoDePush.ALUNO_RECEBIDO;
+        String lista = deAlunos ? "/treinador/alunos" : "/treinador/interessados";
+        usuarios.findById(responsavelId)
+                .filter(u -> consultoriaId.equals(u.getConsultoriaId()) && (deAlunos ? veAlunos(u) : veInscricoes(u)))
+                .ifPresent(u -> {
+                    avisarMembro(consultoriaId, u.getId(), tipo, ids.size() == 1 ? lista + "/" + ids.getFirst() : lista + "?meus=true",
+                            UUID.randomUUID().toString());
+                    if (propriedades.habilitado() && ligado(u, tipo)) {
+                        repositorio.enfileirarDeInteressados(consultoriaId, u.getId(), tipo, PushRepositorio.Reservado.SEM_REFERENCIA, 0);
+                    }
+                });
+    }
+
+    /**
      * Resumo dos retornos (V411) de uma consultoria no dia {@code hoje}: um por responsável que pode ver interessados. O item do
      * sino tem o dia como chave (único no banco): só quem o gravou enfileira o push, então rodar de novo, ou em duas instâncias ao
      * mesmo tempo (blue-green), não repete. Devolve quantos entraram no sino.
@@ -303,9 +330,13 @@ public class PushService {
                 && permissoes.codigos(u).containsAll(PERMISSOES_DA_INSCRICAO);
     }
 
+    private boolean veAlunos(Usuario u) {
+        return u.isAtivo() && u.getPapel() == Papel.TREINADOR && !u.isTecnico() && permissoes.codigos(u).containsAll(PERMISSOES_DO_ALUNO);
+    }
+
     private static boolean ligado(Usuario u, TipoDePush tipo) {
         return switch (tipo) {
-            case INSCRICAO_NOVA -> u.isPushInscricao();
+            case INSCRICAO_NOVA, INSCRICAO_RECEBIDA -> u.isPushInscricao();
             case INSCRICAO_PAGA -> u.isPushInscricaoPaga();
             case RETORNOS_DO_DIA -> u.isPushRetornos();
             default -> u.isPushAtencao();
@@ -366,7 +397,8 @@ public class PushService {
             return Membro.INATIVO;
         }
         Set<String> exigidas = tipo.deInteressados() ? PERMISSOES_DA_INSCRICAO
-                : tipo.doFinanceiro() ? PERMISSOES_DO_FINANCEIRO : PERMISSOES_DA_ATENCAO;
+                : tipo.doFinanceiro() ? PERMISSOES_DO_FINANCEIRO
+                : tipo == TipoDePush.ALUNO_RECEBIDO ? PERMISSOES_DO_ALUNO : PERMISSOES_DA_ATENCAO;
         boolean recebe = u.getPapel() == Papel.TREINADOR && ligado(u, tipo) && permissoes.codigos(u).containsAll(exigidas);
         return recebe ? Membro.RECEBE : Membro.NAO_RECEBE;
     }

@@ -25,6 +25,9 @@ import br.com.treinos.api.inscricoes.InscricaoDtos.Semelhantes;
 import br.com.treinos.api.pagamentos.PagamentosProperties;
 import br.com.treinos.api.pagamentos.PlanoComercial;
 import br.com.treinos.api.pagamentos.PlanoComercialRepository;
+import br.com.treinos.api.push.PushService;
+import br.com.treinos.api.push.TipoDePush;
+import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.Buscas;
 import br.com.treinos.api.web.NaoEncontradoException;
 import org.springframework.data.domain.PageRequest;
@@ -59,12 +62,14 @@ public class AtendimentoService {
     private final br.com.treinos.api.alunos.AlunosDoEscopo escopo;
     private final ResponsaveisDaInscricao responsaveis;
     private final Auditoria auditoria;
+    private final PushService push;
 
     public AtendimentoService(InscricaoRepository inscricoes, LayoutEnvioRepository layouts,
                               HistoricoDaInscricao historico, DetalheDaInscricao detalhes,
                               PlanoComercialRepository planos, PagamentosProperties pagamentos,
                               CobrancaOnlineDaInscricao cobrancaOnline, br.com.treinos.api.alunos.AlunosDoEscopo escopo, ResponsaveisDaInscricao responsaveis,
-                              Auditoria auditoria) {
+                              Auditoria auditoria, PushService push) {
+        this.push = push;
         this.responsaveis = responsaveis;
         this.auditoria = auditoria;
         this.escopo = escopo;
@@ -253,15 +258,18 @@ public class AtendimentoService {
         UUID novo = responsaveis.exigirValido(r.responsavelId());
         String nome = novo == null ? "Sem responsável" : responsaveis.nomes(List.of(novo)).getOrDefault(novo, "Membro");
         int alteradas = 0;
+        List<UUID> recebidas = new ArrayList<>(); // as que o aviso conta: a aceita é o aluno
         for (Inscricao i : lista) {
             if (Objects.equals(novo, i.getResponsavelId())) continue;
             i.alterarResponsavel(novo);
             historico.registrar(i, TipoEvento.RESPONSAVEL, null, null, nome, quem);
             alteradas++;
+            if (i.getSituacao() != SituacaoInscricao.ACEITA) recebidas.add(i.getId());
         }
         if (alteradas > 0) {
             auditoria.registrarEvento("INSCRICAO_RESPONSAVEL_LOTE", "INSCRICAO", null,
                     "Trocou o responsável de inscrições em lote: " + alteradas + ".");
+            push.avisarNovoResponsavel(TenantContext.get(), novo, quem, TipoDePush.INSCRICAO_RECEBIDA, recebidas);
         }
         return new LoteResultado(alteradas);
     }
