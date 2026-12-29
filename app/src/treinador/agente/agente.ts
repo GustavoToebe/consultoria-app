@@ -2,7 +2,7 @@ import { ArrowLeftRight, EyeOff, MessageCircle } from 'lucide-react-native';
 import { createContext, useContext } from 'react';
 import { Platform, useWindowDimensions } from 'react-native';
 
-import type { ConversaDoAgente, PropostaDoPlano, SaldoDoAgente } from '../../api/tipos';
+import type { ConversaDoAgente, ForcaDoOver, PropostaDoPlano, SaldoDoAgente } from '../../api/tipos';
 import { modoDaConversa, NOME_DO_AGENTE, type AlunoDoContexto, type ChaveDoGrupo, type MensagemNaTela, type ModoDaConversa, type PedidoPronto, type SituacaoDoCombinado } from '../../dominio/agente';
 import { useAviso } from '../../ui/Aviso';
 import { codigoApi } from '../../ui/erros';
@@ -52,6 +52,9 @@ export interface Agente {
   falha: { incerto: boolean; mensagem: string; pedido: string; repetir?: boolean; para?: AlunoDoContexto } | null;
   relerConversa: () => void;
   relendo: boolean;
+  /** A força desta conversa: a escolhida aqui ou, sem escolha, a da consultoria (nula enquanto ela não chega). */
+  forca: ForcaDoOver | null;
+  escolherForca: (forca: ForcaDoOver) => void;
   contexto: AlunoDoContexto | null;
   /** Com a conversa começada, começa outra: o aluno dela não muda. `tirarApagaConversa`: há mensagens na tela, e ela pergunta antes. */
   tirarContexto: () => void;

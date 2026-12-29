@@ -41,6 +41,8 @@ interface Props {
   erro?: string | null;
   /** Enter no campo (o editor salva). */
   aoEnviar?: () => void;
+  /** Dentro de uma pílula que já tem a moldura (Reserva online): só o texto, com a linha embaixo no foco e no erro. */
+  naPilula?: boolean;
 }
 
 /**
@@ -53,8 +55,8 @@ export function CampoDeHora(p: Props) {
   return Platform.OS === 'web' && width >= LARGURA_MENU_LATERAL ? <HoraComLista {...p} /> : <HoraComFolha {...p} />;
 }
 
-const doCampo = ({ rotulo, texto, erro, aoEnviar }: Props) => ({
-  rotulo, rotuloOculto: true, valor: texto, erro, erroSemTexto: true, placeholder: 'HH:MM', keyboardType: 'number-pad', inputMode: 'numeric',
+const doCampo = ({ rotulo, texto, erro, aoEnviar, naPilula }: Props) => ({
+  ...(naPilula ? { sublinhado: true, centralizado: true, corDaBorda: 'transparent' } : null), rotulo, rotuloOculto: true, valor: texto, erro, erroSemTexto: true, placeholder: 'HH:MM', keyboardType: 'number-pad', inputMode: 'numeric',
   maxLength: 5, numerico: true, autoCorrect: false, onSubmitEditing: aoEnviar, returnKeyType: 'done',
 } as const);
 
@@ -112,7 +114,7 @@ const ALTURA_DA_LISTA = 5 * ALVO_TOQUE + espaco(1);
  * outros campos) e Esc fecha só a lista. Hora completa digitada, sair do campo ou girar a roda também a fecham.
  */
 function HoraComLista(p: Props) {
-  const { titulo, aoDigitar, aoSair, opcoes, atual, aoEscolher } = p;
+  const { titulo, aoDigitar, aoSair, opcoes, atual, aoEscolher, naPilula } = p;
   const { cores, bordas, fatorTexto } = useTema();
   const { height } = useWindowDimensions();
   const caixa = useRef<View>(null);
@@ -160,7 +162,7 @@ function HoraComLista(p: Props) {
   const abaixo = lugar ? lugar.y + lugar.h + 4 : 0;
   const topo = lugar && abaixo + ALTURA_DA_LISTA > height - espaco(1) && lugar.y > ALTURA_DA_LISTA ? { bottom: height - lugar.y + 4 } : { top: abaixo };
   return (
-    <View ref={caixa} collapsable={false} style={{ width: escalar(80, fatorTexto), maxWidth: '100%' }}>
+    <View ref={caixa} collapsable={false} style={{ width: escalar(naPilula ? 48 : 80, fatorTexto), maxWidth: '100%' }}>
       <Campo {...doCampo(p)} aoMudar={(t) => {
         const hora = mascaraDaHora(t);
         aoDigitar(hora);

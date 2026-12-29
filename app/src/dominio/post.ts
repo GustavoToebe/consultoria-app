@@ -2,7 +2,7 @@ import type { ColunaDaPagina, CoresDoPost, DadosDoPost, DocumentoDoPost, EstiloD
 import type { Marca } from '../api/tipos';
 import { contraste, textoSobre } from '../tema/tokens';
 import desenhos from './desenhoDoPost.json';
-import { ajustarTexto, ALTURAS, entrelinhaDoTexto, escreveNaFonte, FORMATOS_DA_ARTE, LARGURA_DA_ARTE, larguraDoTexto, limparTexto, type Alinhamento, type Arte, type ElementoDaArte, type FonteDaArte, type FormatoDaArte, type TextoDaArte } from './arte';
+import { ajustarTexto, ALTURAS, entrelinhaDoTexto, escreveNaFonte, FORMATOS_DA_ARTE, LARGURA_DA_ARTE, larguraDoTexto, limparTexto, type Alinhamento, type Arte, type BrilhoDaArte, type ElementoDaArte, type FonteDaArte, type FormatoDaArte, type TextoDaArte } from './arte';
 
 /** Regras do editor de posts (sem tela). Os tetos são os de `ValidacaoDoPost` na API. */
 export const PAGINAS_MAXIMAS = 10;
@@ -45,6 +45,7 @@ export const ESTILOS_DO_POST: readonly { valor: EstiloDoPost; rotulo: string; le
   { valor: 'IMPACTO', rotulo: 'Impacto', letra: 'BLOCO' },
   { valor: 'ELEGANTE', rotulo: 'Elegante', letra: 'SERIFADA' },
   { valor: 'MODERNO', rotulo: 'Moderno', letra: 'PADRAO' },
+  { valor: 'NEON', rotulo: 'Neon' },
   { valor: 'TEXTO', rotulo: 'Post de texto', letra: 'PADRAO' },
 ];
 export const TIPOS_DE_PAGINA: readonly { valor: TipoDePagina; rotulo: string }[] = [
@@ -60,7 +61,7 @@ export const TAMANHOS_DA_MARCA: readonly { valor: TamanhoDaMarca; rotulo: string
   { valor: 'PEQUENA', rotulo: 'Pequena' }, { valor: 'MEDIA', rotulo: 'Média' }, { valor: 'GRANDE', rotulo: 'Grande' }, { valor: 'SO_NOME', rotulo: 'Só o nome' },
 ];
 
-export type MarcaDoPost = Pick<Marca, 'nome' | 'corPrimaria' | 'fonteTitulo' | 'logoUrl' | 'logoEscuraUrl'>;
+export type MarcaDoPost = Pick<Marca, 'nome' | 'corPrimaria' | 'fonteTitulo' | 'logoUrl' | 'logoEscuraUrl' | 'estiloDosPosts'>;
 
 export interface PaletaDoPost { id: string; nome: string; cores: CoresDoPost }
 
@@ -89,7 +90,11 @@ export interface PostEmEdicao extends DadosDoPost { documento: Omit<DocumentoDoP
 
 export const NOME_DO_POST_NOVO = 'Novo post';
 
-/** Rascunho novo, com a marca da consultoria. O carrossel começa por uma capa. */
+/** A letra dos títulos que o estilo pede; sem ela, a da marca. */
+const letraDoEstilo = (estilo: EstiloDoPost, marca: Pick<MarcaDoPost, 'fonteTitulo'>): FonteDaArte =>
+  ESTILOS_DO_POST.find((x) => x.valor === estilo)?.letra ?? marca.fonteTitulo;
+
+/** Rascunho novo, com a marca e o estilo padrão da consultoria. O carrossel começa por uma capa. */
 export function novoPost(marca: MarcaDoPost, base: { titulo: string; objetivo?: string; publico?: string; legenda?: string; paginas?: Partial<PaginaDoPost>[] }): DadosDoPost {
   return {
     titulo: base.titulo,
@@ -97,9 +102,9 @@ export function novoPost(marca: MarcaDoPost, base: { titulo: string; objetivo?: 
     publico: base.publico ?? null,
     legenda: base.legenda ?? null,
     documento: {
-      estilo: 'MINIMALISTA',
+      estilo: marca.estiloDosPosts ?? 'MINIMALISTA',
       formato: 'FEED',
-      fonte: marca.fonteTitulo,
+      fonte: letraDoEstilo(marca.estiloDosPosts ?? 'MINIMALISTA', marca),
       cores: paletasDoPost(marca.corPrimaria)[0].cores,
       comMarca: true,
       tamanhoDaMarca: 'MEDIA',
@@ -112,8 +117,7 @@ export function novoPost(marca: MarcaDoPost, base: { titulo: string; objetivo?: 
 
 /** Troca o estilo e, com ele, a letra dos títulos; a letra que a pessoa escolheu fica. */
 export function comEstilo(d: DocumentoDoPost, estilo: EstiloDoPost, marca: Pick<MarcaDoPost, 'fonteTitulo'>): DocumentoDoPost {
-  const letra = (e: EstiloDoPost) => ESTILOS_DO_POST.find((x) => x.valor === e)?.letra ?? marca.fonteTitulo;
-  return { ...d, estilo, fonte: d.fonte === letra(d.estilo) ? letra(estilo) : d.fonte };
+  return { ...d, estilo, fonte: d.fonte === letraDoEstilo(d.estilo, marca) ? letraDoEstilo(estilo, marca) : d.fonte };
 }
 
 // ---- Páginas ----
@@ -186,10 +190,10 @@ type Campo = 'titulo' | 'texto';
 type CampoEscrito = Campo | 'itens' | 'colunas' | 'autor';
 type DaPagina = 'fundo' | 'texto' | 'enfeite';
 type Papel = DaPagina | 'suave' | 'sobreSuave' | 'apagado' | 'sobreEnfeite' | 'vivo';
-type Cores = Record<DaPagina, keyof CoresDoPost | 'sobreDestaque'>;
+type Cores = Record<DaPagina, keyof CoresDoPost | 'sobreDestaque' | 'noite' | 'claro' | 'brilho' | 'noiteViva'>;
 type Fonte = FonteDaArte | 'POST';
 interface Caixa { forma: 'BLOCO' | 'JUSTA' | 'LINHAS'; cor: Papel; recuoX: number; recuoY: number; raio: number; borda?: number }
-interface Letra { fonte: Fonte; cor: Papel; maximo: number; minimo: number; linhas: number; alinhar?: Alinhamento; entrelinha?: number; maiusculas?: boolean; caixa?: Caixa }
+interface Letra { fonte: Fonte; cor: Papel; maximo: number; minimo: number; linhas: number; alinhar?: Alinhamento; entrelinha?: number; maiusculas?: boolean; caixa?: Caixa; brilho?: BrilhoDaArte }
 interface Itens extends Omit<Letra, 'caixa' | 'maiusculas'> {
   x: number; largura: number; vao: number; marcador?: number;
   numeros?: { fonte: Fonte; cor: Papel; escala: number; largura: number; vao: number; circulo?: Papel };
@@ -205,7 +209,7 @@ type Bloco = ({ depois?: number } & (
   | (Itens & { tipo: 'colunas'; entre: number; titulo: Letra; rotulos?: string[]; cartoes?: CartaoDaColuna[]; recuo?: number; raio?: number; cheia?: boolean; divisoria?: { largura: number; cor: Papel } })
 )) | BlocoDeAutor;
 interface Medidas { x: number; largura: number; altura: number; recuoX: number; recuoY: number; nome: Omit<Letra, 'linhas'> }
-interface Enfeite { x: number; largura: number; topo?: number; base?: number; altura?: number; raio: number; cor: Papel; acimaDaMarca?: boolean }
+interface Enfeite { x: number; largura: number; topo?: number; base?: number; altura?: number; raio: number; cor: Papel; acimaDaMarca?: boolean; halo?: number }
 /** Cada chave está explicada em `scripts/arte/gerar-desenho-do-post.mjs`. */
 interface Desenho {
   margem: number;
@@ -296,6 +300,7 @@ function montar(d: DocumentoDoPost, p: PaginaDoPost, formato: FormatoDaArte, mar
   const elemento = (l: Letra, escrito: string, x: number, y: number, largura: number, h: number): TextoDaArte => ({
     tipo: 'texto', lugar: { x, y, largura, altura: h }, texto: l.maiusculas ? escrito.toUpperCase() : escrito, fonte: fonte(l.fonte), cor: cor(l.cor),
     maximo: l.maximo, minimo: l.minimo, linhas: l.linhas, ...(l.alinhar ? { alinhar: l.alinhar } : {}), ...(l.entrelinha ? { entrelinha: l.entrelinha } : {}),
+    ...(l.brilho ? { brilho: { ...l.brilho, cor: cor(l.brilho.cor as Papel) } } : {}),
   });
   /** `campo` nulo: o que o desenho escreve sozinho (número, aspas), que não entra no aviso. */
   const por = (em: Parte, campo: CampoEscrito | null, t: TextoDaArte) => {
@@ -477,7 +482,9 @@ function montar(d: DocumentoDoPost, p: PaginaDoPost, formato: FormatoDaArte, mar
   for (const e of desenho.enfeites ?? []) {
     const chao = (e.acimaDaMarca ? fim : altura) - (e.base ?? 0);
     const y = e.topo ?? chao - (e.altura ?? 0);
-    elementos.push(forma(e.x, y, e.largura, e.altura ?? chao - y, cor(e.cor), e.raio));
+    const alturaDoEnfeite = e.altura ?? chao - y;
+    elementos.push(e.halo ? { tipo: 'halo', lugar: { x: e.x, y, largura: e.largura, altura: alturaDoEnfeite }, cor: cor(e.cor), opacidade: e.halo }
+      : forma(e.x, y, e.largura, alturaDoEnfeite, cor(e.cor), e.raio));
   }
   if (sobreAFoto) elementos.push({ tipo: 'foto', lugar: { x: 0, y: 0, largura: LARGURA_DA_ARTE, altura }, raio: 0, indice: FOTO_DA_PAGINA });
   elementos.push(...daMarca);
@@ -536,10 +543,26 @@ const mistura = (a: string, b: string, quanto: number): string => {
   return `#${canais(a).map((c, i) => Math.floor((c * quanto + de[i] * (100 - quanto) + 50) / 100).toString(16).padStart(2, '0')).join('').toUpperCase()}`;
 };
 
+/** O fundo quase preto e o texto claro do Neon: não saem das cores do post. */
+export const NOITE = '#07090A';
+export const CLARO = '#F4F8F7';
+
+/** A cor do brilho e do enfeite do Neon: a de destaque no tom mais vivo, clareada se sumir no fundo escuro e escurecida se apagar o texto claro. */
+export function brilhoDe(destaque: string): string {
+  const de = canais(destaque);
+  const maior = Math.max(...de);
+  const viva = maior === 0 ? CLARO : `#${de.map((c) => Math.floor((c * 255 + Math.floor(maior / 2)) / maior).toString(16).padStart(2, '0')).join('').toUpperCase()}`;
+  let brilho = viva;
+  for (let q = 90; q > 0 && contraste(brilho, NOITE) < 3; q -= 10) brilho = mistura(viva, '#FFFFFF', q);
+  for (let q = 90; q > 0 && contraste(brilho, CLARO) < 2; q -= 10) brilho = mistura(viva, NOITE, q);
+  return brilho;
+}
+
 /** As três cores da página vêm do post; as outras saem delas, sempre legíveis (como `ArteDoPost.cor`). */
 function corDaPagina(d: DocumentoDoPost, p: PaginaDoPost, desenho: Desenho): (papel: Papel) => string {
   const papeis = p.fundo === 'DESTAQUE' ? desenho.noDestaque : desenho.cores;
-  const doPost = { ...d.cores, sobreDestaque: textoSobre(d.cores.destaque) };
+  const brilho = brilhoDe(d.cores.destaque);
+  const doPost = { ...d.cores, sobreDestaque: textoSobre(d.cores.destaque), noite: NOITE, claro: CLARO, brilho, noiteViva: mistura(brilho, NOITE, 16) };
   const da = (papel: DaPagina) => doPost[papeis[papel]];
   const seLer = (cor: string, sobre: string, minimo: number, senao: string) => (contraste(cor, sobre) >= minimo ? cor : senao);
   return (papel) => {

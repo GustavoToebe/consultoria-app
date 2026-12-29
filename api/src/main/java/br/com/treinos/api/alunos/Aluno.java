@@ -11,6 +11,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.OptimisticLock;
 import org.hibernate.annotations.TenantId;
 import org.hibernate.type.SqlTypes;
@@ -24,6 +25,7 @@ import java.util.UUID;
  * O telefone fica em {@code Usuario} (o aluno só o tem depois de criar o acesso).
  */
 @Entity
+@DynamicUpdate // só as colunas mudadas: ver as do ciclo menstrual
 @Table(name = "aluno")
 public class Aluno {
 
@@ -200,17 +202,39 @@ public class Aluno {
     @Column(name = "meta_do_peso_kg")
     private java.math.BigDecimal metaDoPesoKg;
 
+    // Ciclo menstrual: escolhas só da aluna. Não sobem a versão nem o atualizadoEm, que a equipe lê na ficha e denunciaria quem usa e
+    // escolheu não compartilhar; o @DynamicUpdate da classe impede que outro UPDATE em paralelo regrave o nível antigo.
+    @OptimisticLock(excluded = true)
     @Column(name = "ciclo_ativado_em")
     private Instant cicloAtivadoEm;
 
+    @OptimisticLock(excluded = true)
     @Column(name = "ciclo_consentimento_versao")
     private Integer cicloConsentimentoVersao;
 
+    @OptimisticLock(excluded = true)
     @Column(name = "ciclo_duracao_habitual")
     private Integer cicloDuracaoHabitual;
 
+    @OptimisticLock(excluded = true)
     @Column(name = "ciclo_mostrar_fases", nullable = false)
     private boolean cicloMostrarFases = true;
+
+    /** O que a equipe vê (V542). Só {@code CicloMenstrualService.nivel} decide o que vale: nulo depende do consentimento. */
+    @OptimisticLock(excluded = true)
+    @Enumerated(EnumType.STRING)
+    @Column(name = "ciclo_compartilhamento")
+    private br.com.treinos.api.ciclo.CompartilhamentoDoCiclo cicloCompartilhamento;
+
+    /** Quando ela aceitou a versão gravada (V542): com a versão, é a prova do aceite. */
+    @OptimisticLock(excluded = true)
+    @Column(name = "ciclo_consentimento_em")
+    private Instant cicloConsentimentoEm;
+
+    /** "Agora não" no convite do Início (V542); quem já ligou uma vez também não o vê de novo. */
+    @OptimisticLock(excluded = true)
+    @Column(name = "ciclo_convite_dispensado_em")
+    private Instant cicloConviteDispensadoEm;
 
     @JdbcTypeCode(SqlTypes.CHAR)
     @Column(name = "convite_hash", length = 64)
@@ -542,10 +566,8 @@ public class Aluno {
         this.redesNaComunidade = false;
         this.acessoDesativadoEm = null;
         this.acessoDesativadoMotivo = null;
-        this.cicloAtivadoEm = null;
-        this.cicloConsentimentoVersao = null;
-        this.cicloDuracaoHabitual = null;
-        this.cicloMostrarFases = true;
+        limparCiclo();
+        this.cicloConviteDispensadoEm = null;
         this.atualizadoEm = quando;
     }
 
@@ -571,7 +593,7 @@ public class Aluno {
         return sexo;
     }
 
-    /** Nulo apaga. A troca que sai de feminino desliga o ciclo no serviço, na mesma transação. */
+    /** Nulo apaga. A troca que sai de feminino ou volta a ele desliga o ciclo no serviço, na mesma transação. */
     public void alterarSexo(Sexo sexo) {
         this.sexo = sexo;
         this.atualizadoEm = Instant.now();
@@ -593,22 +615,53 @@ public class Aluno {
         return cicloMostrarFases;
     }
 
-    public void ativarCiclo(Instant quando, int versaoConsentimento, Integer duracaoHabitual) {
-        this.cicloAtivadoEm = quando;
-        this.cicloConsentimentoVersao = versaoConsentimento;
-        this.cicloDuracaoHabitual = duracaoHabitual;
-        this.atualizadoEm = quando;
+    public br.com.treinos.api.ciclo.CompartilhamentoDoCiclo getCicloCompartilhamento() {
+        return cicloCompartilhamento;
     }
 
+    public Instant getCicloConsentimentoEm() {
+        return cicloConsentimentoEm;
+    }
+
+    public Instant getCicloConviteDispensadoEm() {
+        return cicloConviteDispensadoEm;
+    }
+
+    /** Liga ou, para quem já usava, registra o aceite novo sem mexer na data em que ligou. */
+    public void aceitarCiclo(Instant quando, int versaoConsentimento, br.com.treinos.api.ciclo.CompartilhamentoDoCiclo nivel) {
+        if (this.cicloAtivadoEm == null) this.cicloAtivadoEm = quando;
+        this.cicloConsentimentoVersao = versaoConsentimento;
+        this.cicloConsentimentoEm = quando;
+        this.cicloCompartilhamento = nivel;
+        dispensarConviteDoCiclo(quando);
+    }
+
+    public void compartilharCiclo(br.com.treinos.api.ciclo.CompartilhamentoDoCiclo nivel) {
+        this.cicloCompartilhamento = nivel;
+    }
+
+    public void dispensarConviteDoCiclo(Instant quando) {
+        if (this.cicloConviteDispensadoEm == null) this.cicloConviteDispensadoEm = quando;
+    }
+
+    /** Os registros e o último aceite ficam; o nível volta a nada. */
     public void desligarCiclo() {
         this.cicloAtivadoEm = null;
-        this.atualizadoEm = Instant.now();
+        this.cicloCompartilhamento = null;
     }
 
     public void configurarCiclo(Integer duracaoHabitual, boolean mostrarFases) {
         this.cicloDuracaoHabitual = duracaoHabitual;
         this.cicloMostrarFases = mostrarFases;
-        this.atualizadoEm = Instant.now();
+    }
+
+    /** Apagar tudo e anonimizar: nada do ciclo fica no cadastro. O convite dispensado é da preferência dela e sai só na anonimização. */
+    public void limparCiclo() {
+        desligarCiclo();
+        this.cicloConsentimentoVersao = null;
+        this.cicloConsentimentoEm = null;
+        this.cicloDuracaoHabitual = null;
+        this.cicloMostrarFases = true;
     }
 
     /** Marca o cadastro como alterado (sobe a versão) quando a mudança foi só fora desta linha, como o telefone no usuário. */

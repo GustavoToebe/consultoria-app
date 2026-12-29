@@ -61,17 +61,17 @@ class PrimeirosPassosIntegrationTest extends AbstractIntegrationTest {
         // Plano só conta publicado.
         String rascunho = api.post("/alunos/" + aluno + "/planos-treino", admin, Map.of("titulo", "Só rascunho"), 200).path("id").asString();
         r = api.get(PASSOS, admin, 200);
-        assertThat(feitos(r)).containsExactly("ALUNO");
+        assertThat(feitos(r)).containsExactly("ALUNO", "TREINO");
         assertThat(r.path("plano").isNull()).isTrue();
         String publicado = api.publicarTreino(admin, aluno, ApiDeTeste.treino().conteudo()).path("plano").path("id").asString();
         r = api.get(PASSOS, admin, 200);
-        assertThat(feitos(r)).containsExactly("ALUNO", "PLANO");
+        assertThat(feitos(r)).containsExactly("ALUNO", "PLANO", "TREINO");
         assertThat(r.path("plano").path("tipo").asString()).isEqualTo("treino");
         assertThat(r.path("plano").path("id").asString()).isEqualTo(publicado).isNotEqualTo(rascunho);
 
         // O convite gerado já é "mandar o acesso", mesmo sem o aluno ter entrado.
         api.post("/alunos/" + aluno + "/convite", admin, null, 200);
-        assertThat(feitos(api.get(PASSOS, admin, 200))).containsExactly("ACESSO", "ALUNO", "PLANO");
+        assertThat(feitos(api.get(PASSOS, admin, 200))).containsExactly("ACESSO", "ALUNO", "PLANO", "TREINO");
 
         UUID consultoria = consultoriaDe(admin);
         jdbc.update("update consultoria set cor_primaria = '#1F6FEB', dias_atualizacao_padrao = 15 where id = ?", consultoria);
@@ -79,7 +79,7 @@ class PrimeirosPassosIntegrationTest extends AbstractIntegrationTest {
         api.post("/contratos/modelos", admin, Map.of("nome", "Contrato fictício", "texto", "Texto fictício do contrato."), 201);
         membro(Set.of("ALUNO_LER"));
         assertThat(feitos(api.get(PASSOS, admin, 200))).containsExactly("ACESSO", "ALUNO", "CONTRATO", "EQUIPE", "FREQUENCIA", "MARCA",
-                "PLANO", "PLANO_COMERCIAL");
+                "PLANO", "PLANO_COMERCIAL", "TREINO");
     }
 
     @Test
@@ -89,6 +89,14 @@ class PrimeirosPassosIntegrationTest extends AbstractIntegrationTest {
         JsonNode membro = membro(Set.of("ALUNO_LER"));
         assertThat(feitos(api.get(PASSOS, membro, 200))).containsExactly("EQUIPE");
         assertThat(feitos(api.get(PASSOS, admin, 200))).contains("PLANO_COMERCIAL", "CONTRATO");
+    }
+
+    @Test
+    void treinoEDietaMontadosContamMesmoEmRascunho() throws Exception {
+        UUID aluno = api.criarAluno(admin, "Aluno Fictício");
+        api.post("/alunos/" + aluno + "/planos-dieta", admin, Map.of("titulo", "Dieta fictícia"), 200);
+        assertThat(feitos(api.get(PASSOS, admin, 200))).containsExactly("ALUNO", "DIETA");
+        assertThat(feitos(api.get(PASSOS, api.novoTreinador(), 200))).isEmpty();
     }
 
     @Test

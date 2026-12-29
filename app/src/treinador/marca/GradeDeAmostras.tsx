@@ -24,6 +24,8 @@ interface Grade {
   /** Largura mínima de cada célula (amostra + nome embaixo). */
   minimo: number;
   maximo: number;
+  /** Colunas já decididas por quem usa, mesmo com a última linha incompleta (os estilos de post no celular, 3 + 2). */
+  colunas?: number;
   /** Um `OpcaoDeAmostra` por filho. */
   children: ReactNode;
   /** Opção do mesmo grupo, numa linha própria na largura toda, embaixo das amostras (a "Personalizada" da cor da marca). */
@@ -35,10 +37,10 @@ interface Grade {
  * sem buraco (`dominio/colunasSemBuraco`, 11/12): toda linha cheia, todas as células da mesma largura. Antes da medida usa
  * `maximo` com células de `minimo` (nada pisca largo).
  */
-export function GradeDeAmostras({ rotulo, rotuloVisivel = false, papel = 'radiogroup', minimo, maximo, children, depois }: Grade) {
+export function GradeDeAmostras({ rotulo, rotuloVisivel = false, papel = 'radiogroup', minimo, maximo, colunas: fixas, children, depois }: Grade) {
   const [largura, setLargura] = useState(0);
   const itens = Children.toArray(children);
-  const colunas = largura > 0 ? colunasSemBuraco(itens.length, largura, minimo, VAO_COLUNA, maximo) : maximo;
+  const colunas = fixas ?? (largura > 0 ? colunasSemBuraco(itens.length, largura, minimo, VAO_COLUNA, maximo) : maximo);
   // O `- 1` segura o arredondamento do onLayout na web (a última célula cairia para a linha de baixo), como na `Grade`.
   const celula = largura > 0 ? (largura - 1 - VAO_COLUNA * (colunas - 1)) / colunas : minimo;
   return (

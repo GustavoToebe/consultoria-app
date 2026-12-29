@@ -9,18 +9,20 @@ import java.util.UUID;
  * {@code logoUrl} é relativo à API (o app junta com a URL base) e muda de versão a cada envio, para o cache.
  * {@code temaPdf} leva o id do modelo dos PDFs e {@code opcoesPdf} só as opções sobrescritas (objeto; ausente = valor do modelo).
  * {@code mostrarViaOvertraining} (V199, padrão {@code true}): o cartão de compartilhar do aluno leva "via Overtraining".
+ * {@code estiloDosPosts} (V482): o estilo em que os posts novos começam.
  */
 public record MarcaPublica(UUID id, String nome, String corPrimaria, String fonteTitulo,
                            String temaPadrao, String logoUrl, String temaPdf, JsonNode opcoesPdf,
                            boolean mostrarViaOvertraining,
                            /* A segunda logo, para fundo escuro (V370); nula sem ela. */
-                           String logoEscuraUrl) {
+                           String logoEscuraUrl, String estiloDosPosts) {
 
     public static MarcaPublica de(Consultoria c) {
         return new MarcaPublica(c.getId(), c.getNome(), c.getCorPrimaria(), c.getFonteTitulo().name(),
                 c.getTemaPadrao().name(), logoUrl(c.getId(), c.getLogoTipo(), c.getLogoVersao()),
                 c.getModeloPdf().name(), OpcoesPdf.ler(c.getOpcoesPdf()), c.isMostrarViaOvertraining(),
-                c.getLogoEscuraTipo() == null ? null : logoUrl(c.getId(), c.getLogoEscuraTipo(), c.getLogoVersao()) + "&escura=true");
+                c.getLogoEscuraTipo() == null ? null : logoUrl(c.getId(), c.getLogoEscuraTipo(), c.getLogoVersao()) + "&escura=true",
+                c.getEstiloDosPosts());
     }
 
     /**
@@ -29,7 +31,7 @@ public record MarcaPublica(UUID id, String nome, String corPrimaria, String font
      */
     MarcaPublica semLogin() {
         return new MarcaPublica(id, nome, corPrimaria, fonteTitulo, temaPadrao, logoUrl, temaPdf, OpcoesPdf.publicas(opcoesPdf), mostrarViaOvertraining,
-                logoEscuraUrl);
+                logoEscuraUrl, estiloDosPosts);
     }
 
     /** O caminho da logo pública; nulo sem logo ({@code logoTipo} nulo). Quem não carrega a entidade (marketplace) usa este. */

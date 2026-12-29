@@ -11,11 +11,14 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Reúne as ferramentas e as executa com as travas: só as permitidas a quem está logado vão ao modelo, e a execução confere a
@@ -32,11 +35,13 @@ public class CatalogoDeFerramentas {
     public static final int RESULTADO_MAXIMO_CARACTERES = 12_000;
 
     /**
-     * Pedir uma destas é montar ou revisar treino ou dieta: a mensagem passa ao modelo de plano
-     * ({@code treinos.agente.modelo-de-plano}).
+     * Pedir uma destas é montar ou revisar treino ou dieta: a mensagem passa ao modelo de plano da força
+     * ({@code MotoresDoOver}). São as leituras do plano e tudo o que prepara prévia.
      */
-    public static final Set<String> DE_PLANO = Set.of("ler_plano_treino", "ler_plano_dieta", "montar_plano_treino",
-            "montar_plano_dieta");
+    public static final Set<String> DE_PLANO = Stream.concat(Stream.of("ler_plano_treino", "ler_plano_dieta"),
+                    Arrays.stream(OperacaoDoAgente.values()).filter(o -> o.tipo() == OperacaoDoAgente.Tipo.PROPOSTA)
+                            .map(OperacaoDoAgente::nome))
+            .collect(Collectors.toUnmodifiableSet());
 
     /** {@code conteudo}: texto do resultado, já no envelope de dado do sistema; {@code anexos}: blocos de imagem, documento ou texto. */
     public record Resultado(String conteudo, boolean erro, List<ObjectNode> anexos) {

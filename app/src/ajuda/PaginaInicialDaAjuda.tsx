@@ -13,6 +13,7 @@ import { AVISO_DE_VOLTA, mostrarDeNovo } from '../dominio/primeirosPassos';
 import { useSessao } from '../sessao/SessaoProvider';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, LARGURA_TEXTO_CORRIDO, RAIO } from '../tema/tokens';
+import { useDiasDoTeste, useTesteDaConsultoria } from '../treinador/conta/testeEmCurso';
 import { usePrimeirosPassosGuardados } from '../treinador/painel/usePrimeirosPassosGuardados';
 import { AlvoDeRolagem } from '../ui/AlvoDeRolagem';
 import { Botao } from '../ui/Botao';
@@ -132,6 +133,8 @@ function CartaoPrimeirosPassosDoTreinador() {
   const [voltou, setVoltou] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  // No teste grátis o bloco não aparece no Início: os passos estão no cartão do teste.
+  const emTeste = useDiasDoTeste(useTesteDaConsultoria()) > 0;
   const conferindo = !estado || (carregando && !dados);
   // Dispensado neste aparelho ou em outro (a API guarda por pessoa).
   const fora = !!estado && (estado.dispensado || !!dados?.dispensado);
@@ -144,6 +147,14 @@ function CartaoPrimeirosPassosDoTreinador() {
       setVoltou(true);
     }, (e: unknown) => setErro(textoDoErro(e))).finally(() => setEnviando(false));
   };
+  if (emTeste) {
+    return (
+      <Cartao titulo="Primeiros passos" nivel={3} style={estilos.esticado}>
+        <Texto variante="suave">No teste grátis, os primeiros passos estão no cartão Teste grátis, no Início. O bloco completo volta depois de assinar.</Texto>
+        <LinhaDeAcoes><Botao rotulo="Abrir o Início" tipo="secundario" aoTocar={() => router.navigate('/treinador')} /></LinhaDeAcoes>
+      </Cartao>
+    );
+  }
   return (
     <Cartao titulo="Primeiros passos" nivel={3} style={estilos.esticado}>
       <Texto variante="suave">

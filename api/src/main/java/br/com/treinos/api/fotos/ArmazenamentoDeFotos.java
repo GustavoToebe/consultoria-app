@@ -20,6 +20,16 @@ public interface ArmazenamentoDeFotos {
 
     void gravar(String chave, byte[] jpeg);
 
+    /** Para o que não é JPEG (materiais dos Posts: PNG, MP4). */
+    default void gravar(String chave, byte[] bytes, String contentType) {
+        throw new UnsupportedOperationException();
+    }
+
+    /** GET pré-assinado que o navegador salva com {@code nome} (só letras, números, ponto e hífen) em vez de abrir. */
+    default LinkAssinado urlParaBaixar(String chave, String nome, Duration validade) {
+        throw new UnsupportedOperationException();
+    }
+
     /** @throws br.com.treinos.api.web.NaoEncontradoException se o objeto não existe no bucket */
     byte[] ler(String chave);
 

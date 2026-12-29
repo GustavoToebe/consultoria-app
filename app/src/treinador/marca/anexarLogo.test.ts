@@ -45,6 +45,19 @@ describe('anexarLogo no celular', () => {
   });
 });
 
+describe('anexarLogo no celular, com a logo que veio do servidor', () => {
+  beforeEach(() => { jest.replaceProperty(Platform, 'OS', 'ios'); });
+
+  it('manda os bytes em memória, sem arquivo no aparelho', async () => {
+    const dados = new FormData();
+    const file = { arrayBuffer: async () => new Uint8Array([9, 8, 7]).buffer } as Blob;
+    await anexarLogo(dados, { uri: '', fileName: 'logo.png', file }, 'image/png');
+    const { texto, bytes } = await multipartDe(dados);
+    expect(texto).toContain('filename="logo.png"');
+    expect(bytes.join()).toContain('9,8,7');
+  });
+});
+
 describe('anexarLogo na web', () => {
   beforeEach(() => { jest.replaceProperty(Platform, 'OS', 'web'); });
 

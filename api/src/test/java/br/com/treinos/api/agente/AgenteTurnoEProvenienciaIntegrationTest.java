@@ -444,7 +444,7 @@ class AgenteTurnoEProvenienciaIntegrationTest extends AbstractIntegrationTest {
         jdbc.update("update agente_saldo set usados_no_ciclo = 0, saldo_avulso = 1000 where consultoria_id = ?", consultoria);
 
         TenantContext.executarComo(consultoria, () -> {
-            var turno = doAgente.abrirTurno(conversa, "Demorado", null, PRAZO);
+            var turno = doAgente.abrirTurno(conversa, "Demorado", null, PRAZO, ForcaDoOver.EQUILIBRADO, 0, null);
             // passou do prazo, a reserva voltou e a conversa saiu (retenção ou anonimização)
             jdbc.update("update agente_mensagem set criado_em = now() - interval '1 hour' where id = ?", turno.mensagemDoAssistenteId());
             doAgente.devolverReservasVencidas(PRAZO);

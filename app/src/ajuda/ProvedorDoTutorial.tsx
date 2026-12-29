@@ -8,7 +8,7 @@ import { useSessao } from '../sessao/SessaoProvider';
 import { useTema } from '../tema/TemaProvider';
 import { LARGURA_MENU_LATERAL } from '../tema/tokens';
 import { useDestaqueDoPasseio } from '../ui/Passeio';
-import type { Publico } from './conteudo';
+import { textoDoItem, type Publico } from './conteudo';
 import { PainelDoTutorial, type VistaDoTutorial } from './PainelDoTutorial';
 import { passosDoTutorial } from './tutorial';
 
@@ -35,7 +35,7 @@ export const useTutorial = (): ValorDoTutorial => useContext(Contexto);
  * "Concluir" e "Pular tutorial" esquecem.
  */
 export function ProvedorDoTutorial({ publico, children }: { publico: Publico; children: ReactNode }) {
-  const { pode, pagamentosHabilitados, perfilEquipe, vitrineHabilitada, soAlunosProprios } = useSessao();
+  const { pode, pagamentosHabilitados, perfilEquipe, vitrineHabilitada, soAlunosProprios, cicloHabilitado, cicloPeloSexo } = useSessao();
   const { preferencias, escolherPreferencia } = useTema();
   const destacar = useDestaqueDoPasseio();
   const { width, height } = useWindowDimensions();
@@ -48,7 +48,8 @@ export function ProvedorDoTutorial({ publico, children }: { publico: Publico; ch
   const podeAbrir = (rota: string) => publico === 'aluno'
     || podeAcessarTela(rota, pode, pagamentosHabilitados, !!perfilEquipe?.acessoTotal, vitrineHabilitada, soAlunosProprios);
   const visiveis = passosVisiveisDoTutorial(todos, podeAbrir);
-  const passos = visiveis.map((i) => todos[i]);
+  // A frase do ciclo segue a regra dos assuntos da Ajuda (`TelaAjuda`).
+  const passos = visiveis.map((i) => ({ ...todos[i], texto: textoDoItem(todos[i].texto, cicloHabilitado && (publico !== 'aluno' || cicloPeloSexo)) }));
   const guardado = preferencias.passoDoTutorial;
 
   const irPara = (posicao: number) => {

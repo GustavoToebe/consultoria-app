@@ -85,7 +85,7 @@ class LembreteDiarioIntegrationTest extends AbstractIntegrationTest {
         UUID usuarioId = UUID.fromString(login.path("usuario").path("id").asString());
         UUID consultoriaId = jdbc.queryForObject("select consultoria_id from usuario where id = ?", UUID.class, usuarioId);
         jdbc.update("update aluno set sexo = 'FEMININO' where id = ?", alunoId);
-        api.post("/aluno/ciclo/ativar", login, Map.of("consentimentoVersao", 1), 200);
+        api.post("/aluno/ciclo/ativar", login, ApiDeTeste.ligarOCiclo("NADA"), 200);
         String token = "ExponentPushToken[" + UUID.randomUUID().toString().replace("-", "") + "]";
         api.put("/aluno/push-token", login, Map.of("token", token, "plataforma", "ANDROID"), 204);
         Aluna a = new Aluna(treinador, login, alunoId, usuarioId, consultoriaId, token);
@@ -177,7 +177,7 @@ class LembreteDiarioIntegrationTest extends AbstractIntegrationTest {
         api.post("/aluno/ciclo/desativar", a.login(), Map.of(), 200);
         rotina.rodar(hoje);
         assertThat(envios(a, "PENDENTE")).as("acompanhamento desligado").isZero();
-        api.post("/aluno/ciclo/ativar", a.login(), Map.of("consentimentoVersao", 1), 200);
+        api.post("/aluno/ciclo/ativar", a.login(), ApiDeTeste.ligarOCiclo("NADA"), 200);
         assertThat(api.get("/aluno/preferencias-de-push", a.login(), 200).path("lembreteDiario").asBoolean()).isFalse();
         ligar(a, true);
 

@@ -3,6 +3,7 @@
  */
 
 import type { OpcoesPdf } from '../dominio/configuracaoPdf';
+import type { EstiloDoPost } from './posts';
 import type { ModoDoEditor } from '../dominio/preferencias';
 import type { CargaExtra } from '../dominio/unidadeDeCarga';
 import type { MontagemDoAparelho } from '../dominio/aparelho';
@@ -29,6 +30,8 @@ export interface Marca {
   opcoesPdf?: OpcoesPdf | null;
   /** "via Overtraining" nos cartões de compartilhar (D8); ausente (pacote salvo antes do campo) = `true`, ver `dominio/viaOvertraining`. */
   mostrarViaOvertraining?: boolean;
+  /** Estilo em que os posts novos começam ("Usar este estilo em tudo"); ausente = `MINIMALISTA`. */
+  estiloDosPosts?: EstiloDoPost;
 }
 
 export interface UsuarioResumo {
@@ -377,14 +380,41 @@ export interface CicloDaAluna {
   registros?: RegistroDeCicloApi[] | null;
   dias?: DiaDeCicloApi[] | null;
   textosDasFases?: TextosDasFases | null;
+  /** Do mais novo ao mais antigo; vazio = ela ainda não informou. */
+  momentos?: MomentoDoCicloApi[] | null;
+  /** O que o treinador vê hoje. */
+  compartilhamento?: import('../dominio/cicloMenstrual').CompartilhamentoDoCiclo | null;
+  /** A versão do texto que ela aceitou. */
+  consentimentoVersao?: number | null;
+  /** Ligada com um texto antigo: o app convida a revisar, sem desligar nada. */
+  revisaoPendente?: boolean | null;
+  /** Convite do Início (E3): nunca ligou e não tocou em "Agora não". */
+  mostrarConvite?: boolean | null;
 }
 
-export interface CicloDoTreinador {
-  ativo: boolean;
+export interface MomentoDoCicloApi {
+  id: string;
+  tipo: import('../dominio/cicloMenstrual').TipoDeMomento;
+  inicio: string;
+}
+
+/**
+ * O que a equipe lê: a API corta pelo nível que a aluna escolheu. "Nada" chega igual a quem não usa. `dias` e `momentos` só existem
+ * em "Tudo": ausente quer dizer "ela não liberou", e a tela não mostra nem como vazio.
+ */
+export type CicloDoTreinador =
+  | { situacao: 'INDISPONIVEL' | 'NAO_COMPARTILHA' }
+  | CicloCompartilhado;
+
+export interface CicloCompartilhado {
+  situacao: 'COMPARTILHA';
+  /** Nulo = ela ainda não informou. */
+  momento: Omit<MomentoDoCicloApi, 'id'> | null;
   duracaoHabitual: number | null;
-  mostrarFases: boolean | null;
-  registros: RegistroDeCicloApi[];
-  dias: DiaDeCicloApi[];
+  mostrarFases: boolean;
+  registros: Omit<RegistroDeCicloApi, 'id'>[];
+  dias?: DiaDeCicloApi[];
+  momentos?: MomentoDoCicloApi[];
 }
 
 // ---- Alunos ----
@@ -2838,7 +2868,7 @@ export type ErgogenicoDaBibliotecaRequest = Omit<ErgogenicoDaBiblioteca, 'id'>;
 /** Fato dos Primeiros passos que a API diz ter acontecido na consultoria (`dominio/primeirosPassos.PASSOS`). */
 export type FatoDosPrimeirosPassos =
   | 'MARCA' | 'ALUNO' | 'PLANO' | 'ANAMNESE' | 'FREQUENCIA' | 'VER_COMO_ALUNO' | 'ACESSO' | 'RECEBER' | 'PLANO_COMERCIAL' | 'CONTRATO'
-  | 'LEMBRETES' | 'REENGAJAMENTO' | 'AGENDA' | 'EQUIPE' | 'METODOLOGIA' | 'ALIMENTOS' | 'COMUNIDADE' | 'LINK';
+  | 'LEMBRETES' | 'REENGAJAMENTO' | 'AGENDA' | 'EQUIPE' | 'METODOLOGIA' | 'ALIMENTOS' | 'COMUNIDADE' | 'LINK' | 'TREINO' | 'DIETA';
 /** Os que não têm dado que os prove: a pessoa abriu ou disse que já conferiu, e vale para a consultoria toda. */
 export type MarcaDosPrimeirosPassos = 'VER_COMO_ALUNO' | 'FREQUENCIA' | 'ACESSO' | 'METODOLOGIA' | 'ALIMENTOS';
 /** `GET /primeiros-passos`: o que a consultoria já fez (só o que o perfil pode saber) e se esta pessoa dispensou. */
@@ -2895,11 +2925,15 @@ export interface ContagemDoSino {
 
 export type EstiloDoAgente = 'ORBE' | 'PRISMA' | 'PULSO' | 'ESCUDO' | 'LOGO_CONSULTORIA' | 'AVATAR_PROPRIO';
 export type TomDoAgente = 'DIRETO' | 'DETALHISTA' | 'PARCEIRO';
+/** Quanto o Over se esforça, e quanto gasta. O servidor escolhe o modelo: o app só manda a força. */
+export type ForcaDoOver = 'RAPIDO' | 'EQUILIBRADO' | 'FORTE';
 /** A identidade que a consultoria deu ao assistente (`GET /agente/configuracao`). */
 export interface IdentidadeDoAgente {
   nome: string;
   estiloAvatar: EstiloDoAgente;
   tom: TomDoAgente;
+  /** O padrão da consultoria; a conversa e o post podem trocar. */
+  forca: ForcaDoOver;
   temAvatarProprio: boolean;
   /** Nula enquanto ninguém mudou o padrão. */
   versao: number | null;
@@ -3099,6 +3133,8 @@ export interface ConversaDoAgente {
   id: string;
   /** O aluno fixado na criação; nulo = conversa geral. */
   alunoContextoId: string | null;
+  /** A força trocada nesta conversa; nula = a da consultoria. */
+  forca: ForcaDoOver | null;
   /** `oculta`: o acesso de agora não permite mais ler; vem sem `texto`. */
   mensagens: { id: string; papel: 'USUARIO' | 'ASSISTENTE'; texto: string | null; citacoes: CitacaoDoAgente[]; oculta?: boolean; criadoEm: string; proposta: PropostaDoPlano | null }[];
 }

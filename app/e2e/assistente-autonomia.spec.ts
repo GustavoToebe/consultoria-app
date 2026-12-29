@@ -16,7 +16,7 @@ const RESUMOS: ResumoDaConversa[] = [
   { id: CONVERSA, titulo: 'Troque o supino e publique o treino', alunoContextoId: ALUNO_ID, criadoEm: '2026-12-21T12:00:00Z', atualizadoEm: '2026-12-21T12:01:00Z' },
   { id: 'b0000000-0000-4000-8000-0000000000bb', titulo: 'Quais exercícios da biblioteca têm no nome remada e servem para quem treina em casa…', alunoContextoId: null, criadoEm: '2026-12-02T12:00:00Z', atualizadoEm: '2026-12-02T12:00:00Z' },
 ];
-const guardada = (mensagens: ConversaDoAgente['mensagens']): ConversaDoAgente => ({ id: CONVERSA, alunoContextoId: ALUNO_ID, mensagens });
+const guardada = (mensagens: ConversaDoAgente['mensagens']): ConversaDoAgente => ({ id: CONVERSA, alunoContextoId: ALUNO_ID, forca: null, mensagens });
 const JA_DECIDIDA = guardada([
   mensagem('m1', 'USUARIO', 'Troque o supino e publique o treino'),
   mensagem('m2', 'ASSISTENTE', 'Troquei e deixei pronto.'),

@@ -3,6 +3,7 @@ package br.com.treinos.api.posts;
 import br.com.plataforma.comum.web.BadRequestException;
 import br.com.treinos.api.arte.FormatoDaArte;
 import br.com.treinos.api.fotos.RespostaDeFoto;
+import br.com.treinos.api.posts.PostDtos.EstiloPadraoRequest;
 import br.com.treinos.api.posts.PostDtos.ImagemResponse;
 import br.com.treinos.api.posts.PostDtos.PostRequest;
 import br.com.treinos.api.posts.PostDtos.PostResponse;
@@ -50,6 +51,14 @@ public class PostsController {
     @GetMapping("/posts/temas")
     public TemasResponse temas() {
         return temas.ultimos();
+    }
+
+    /** "Usar este estilo em tudo". */
+    @PreAuthorize("hasAuthority('PERM_POST_ALTERAR')")
+    @PutMapping("/posts/estilo-padrao")
+    public ResponseEntity<Void> definirEstiloPadrao(@RequestBody EstiloPadraoRequest request) {
+        posts.definirEstiloPadrao(request.estilo());
+        return ResponseEntity.noContent().build();
     }
 
     @PreAuthorize("hasAuthority('PERM_POST_ALTERAR')")
