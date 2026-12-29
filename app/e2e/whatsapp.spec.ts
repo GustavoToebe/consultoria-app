@@ -105,6 +105,8 @@ async function abrirTela(page: Page, largura: number, rotas: RespostasApi, extra
     ...(await sessao(page, TREINADOR, extra)),
     'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
+    // O histórico ("Avisos enviados") tem spec próprio: `whatsapp-avisos-enviados.spec.ts`.
+    'GET /whatsapp/avisos': { corpo: { itens: [], total: 0, mes: { enviados: 0, lidos: 0, comFalha: 0 } } },
     ...rotas,
   });
   await page.goto('/treinador/whatsapp');
