@@ -6,9 +6,14 @@
 - **Contato para assuntos de privacidade:** {{CONTATO_DA_CONSULTORIA}}
 
 ## 2. Quais dados são tratados
-- **Cadastro:** nome, e-mail e telefone.
-- **Dados de saúde e dados sensíveis:** peso, objetivo, observações, lesões, respostas da anamnese e das atualizações,
-  exames, fotos de progresso e da anamnese, feedback do treinador, dieta, suplementação e medicação cadastradas pelo treinador, e observações das séries.
+- **Cadastro:** nome, e-mail, telefone e, quando informados, CPF, endereço, sexo e redes sociais; e, se informada, data de
+  nascimento. A data fica no seu cadastro e serve para saber se você é maior de idade na comunidade e no ranking, para definir
+  quem assina o contrato (você, o responsável ou os dois), para confirmar quem você é no link de avaliação física, para a equipe
+  ver o seu aniversário e para a mensagem de parabéns, quando a consultoria a usa.
+- **Dados de saúde e dados sensíveis:** peso, objetivo, observações, lesões, respostas da anamnese e das atualizações, exames,
+  fotos de progresso e da anamnese, medidas e fotos da avaliação física, feedback do treinador, dieta, suplementação e medicação
+  cadastradas pelo treinador, observações das séries e os dados do cardio que você informar, como batimento médio, calorias e
+  esforço.
 - **Cuidados de saúde:** alergias e intolerâncias, lesões, dores, condições de saúde, cirurgias, medicamentos, gestação e pós-parto,
   outras restrições e a liberação médica, informados por você ou cadastrados pela equipe. São dados sensíveis e servem para o seu
   treinador montar e ajustar o seu plano. Quando o aplicativo passar a cruzar esses cuidados com o seu plano, ele vai comparar os
@@ -23,13 +28,20 @@
   aplicativo oferecer a escolha "O que meu treinador vê", eles verão só o que você liberar: nada, só o momento e a fase (com as datas
   da menstruação), ou tudo. Os registros do ciclo não são consultados pelo assistente de inteligência artificial. Se você aceitar, a
   gestação ou o pós-parto também entra nos seus cuidados de saúde e segue as regras deles. Você pode desligar e apagar quando quiser.
-- **Treino:** planos publicados, cargas e repetições registradas.
+- **Treino:** planos publicados, cargas e repetições registradas e o cardio que você registrar (data, tipo, tempo, distância e
+  ajustes do aparelho).
+- **Comunidade:** apelido, foto de perfil, publicações e comentários, preferências do perfil (destaques, recordes em destaque,
+  cor e moldura) e a sua participação no ranking.
+- **Cobranças e contrato:** plano contratado, valores, vencimentos, situação, forma e data do pagamento; os dados do responsável
+  financeiro, quando houver (nome, parentesco, CPF, telefone e e-mail); o texto do contrato e o registro da assinatura (nome de quem
+  assinou, data, endereço de rede e aparelho, e o CPF do responsável, quando é ele quem assina).
 - **Uso do aplicativo:** data do último acesso e registros de segurança, como o endereço de rede e o aparelho usados nas
   ações de gestão.
 
 ## 3. Para que usamos
 Somente para montar e acompanhar o seu treino e a sua dieta, mostrar o seu histórico, enviar lembretes do aplicativo e
-manter o serviço seguro. Os seus dados não são vendidos e não são usados para propaganda.
+mensagens de parabéns, cuidar das cobranças e dos lembretes delas, preparar e assinar o contrato,
+manter a comunidade, as conquistas e o ranking entre os alunos da consultoria e manter o serviço seguro. Os seus dados não são vendidos e não são usados para propaganda.
 
 **Reserva online.** Ao reservar um horário, usamos seu nome, contato e o horário escolhido para confirmar a reserva e organizar a agenda do profissional. A
 reserva é apagada 90 dias depois do horário. Seu nome e contato ficam na lista de interessados do profissional.
@@ -40,11 +52,27 @@ ou anonimizada.
 
 ## 4. Base legal
 Execução do contrato de acompanhamento com a consultoria e, para os dados de saúde, o seu consentimento, dado ao
-aceitar este aviso. Você pode retirar o consentimento, o que pode impedir o acompanhamento.
+aceitar este aviso. Você pode retirar o consentimento, o que pode impedir o acompanhamento. [REVISAR COM ADVOGADO: base legal para exibir o aluno no ranking sem pedido prévio, com saída a qualquer momento]
 
 ## 5. Com quem compartilhamos
-Com o seu treinador e a equipe da consultoria que acompanham você, conforme as permissões de cada pessoa. Nenhum outro
-aluno vê os seus dados. Os dados não são enviados a serviços de terceiros para propaganda.
+Com o seu treinador e a equipe da consultoria que acompanham você, conforme as permissões de cada pessoa. Outros alunos da
+mesma consultoria veem só o que está em **Comunidade e ranking**, abaixo. Os dados não são enviados a serviços de terceiros para
+propaganda.
+
+**Comunidade e ranking.** Os colegas veem o seu nome do jeito que você escolher, o que você publicar ou comentar e o seu voto
+em enquete (a opção e o horário). Nos desafios e campeonatos, quem também participa vê no placar o seu nome, a colocação e o
+número de treinos ou a carga e as repetições (e a categoria por sexo, quando houver, e o vídeo, se você deixar). Com o perfil
+visível, veem também foto, elo e temporadas anteriores, semanas seguidas e número de treinos, destaques, emblemas, medalhas,
+dias treinados nos últimos 30 dias, maiores cargas e as redes que você ligar. O perfil de maiores de 18 anos começa visível;
+o de menores e de quem não informou a data começa reservado. Informar a data pode deixar o perfil visível. Você pode reservar
+o perfil quando quiser. Reservado, o perfil mostra só o nome, sem foto, e você sai da lista de Colegas e do ranking, mas o
+seu nome continua no que você publica ou comenta, nos votos em enquetes e no placar de desafios e campeonatos. Quem está
+inativo, com o acesso desativado ou pausado, com o período de acesso encerrado ou com contrato pendente fora do prazo não tem
+perfil, foto nem vídeo de campeonato visíveis aos colegas, nem aparece na lista de Colegas e no ranking. Menores de 18 anos e
+quem não tem data de nascimento não entram no ranking. Se a consultoria usar o ranking, maiores de 18 anos com o perfil
+visível entram automaticamente, depois de ver o aviso no aplicativo: quem participa vê o nome, o elo, o XP e a
+posição uns dos outros. Você pode sair quando quiser, no ranking ou em Meu perfil. O aplicativo mostra quantos alunos estão
+em cada elo, sem dizer quem. Peso, medidas, dieta e saúde não aparecem para os colegas.
 
 **Treinando agora.** Enquanto você treina, seu treinador e a equipe autorizada podem ver que você está treinando: o treino, os exercícios, as séries feitas
 com carga e repetições, o volume, a duração e o horário da última atualização. Você pode desligar isso quando quiser, em Conta >
@@ -108,22 +136,50 @@ Privacidade.
 - Você pode retirar o consentimento para o uso dos seus dados de saúde pelo assistente falando com a consultoria. Seu treinador continua
   montando o seu plano sem ele.
 
-**Google Agenda (opcional, só a equipe).** Cada pessoa da equipe pode ligar a própria conta do Google para ver nela os
-compromissos em que é a responsável, os próprios eventos pessoais e os retornos de interessados sob sua
-responsabilidade. Vão para o Google, para uma agenda separada: o tipo (por exemplo, "Consulta", "Compromisso" ou
-"Retorno"), a data, o horário, o local escrito pela equipe e o link da chamada. Não vão o título escrito no evento, o
-nome do aluno ou do interessado, o e-mail, o telefone, observações, dados de saúde nem cobranças. A sincronização é só de ida: a plataforma não lê as agendas da
-pessoa. Desligar apaga a agenda criada e revoga o acesso. O uso das informações recebidas das APIs do Google segue a
-Política de Dados do Usuário dos Serviços de API do Google, inclusive os requisitos de uso limitado. [REVISAR COM ADVOGADO: envio de dados de compromisso ao Google e transferência internacional]
+**Avisos pelo WhatsApp (opcional).** Se a consultoria usar este recurso e você autorizar, ela envia pelo WhatsApp lembretes de
+cobrança e avisos de compromisso marcado, remarcado ou cancelado, pelo serviço oficial da Meta, o que pode envolver
+transferência internacional. Vão para a Meta o número do seu telefone, o nome da consultoria e, na cobrança, o seu primeiro
+nome, o valor e o vencimento. Guardamos a data em que você autorizou e, de cada aviso, o tipo, as datas, a situação (na fila,
+enviado, entregue, lido, não enviado ou falhou) e o motivo quando ele não saiu, sem o telefone e sem o texto. Esse histórico é
+apagado 180 dias depois da última mudança e pode ser visto pela equipe autorizada. Você pode desligar quando quiser em Conta >
+Aparência e preferências > Avisos pelo WhatsApp, e o que ainda não saiu é cancelado. [REVISAR COM ADVOGADO: envio de dados à Meta e transferência internacional]
+
+**Google Agenda (opcional, só a equipe).** Cada pessoa da equipe pode ligar a própria conta do Google a uma agenda separada,
+chamada "Overtraining", criada pela plataforma. Vão para essa agenda os compromissos em que a pessoa é a responsável, os
+eventos pessoais dela e os retornos de interessados sob sua responsabilidade. Dos compromissos vão o tipo (por exemplo,
+"Consulta"), a data, o horário, o local e o link da chamada. Dos retornos vão a palavra "Retorno" e a data. Dos eventos
+pessoais vão a data, o horário, o local, a repetição e, quando o aplicativo oferecer a opção "Mostrar o título dos meus
+eventos" e ela estiver ligada (vem ligada), o título escrito pela pessoa; sem essa opção, ou com ela desligada, vai só
+"Compromisso". A plataforma não envia o nome do aluno ou do interessado, e-mail, telefone, observações, descrições, dados de
+saúde nem cobranças; o que a pessoa digitar no local, no link ou no título vai como foi escrito.
+
+Enquanto a sincronização nos dois sentidos não for oferecida no aplicativo, a plataforma só envia e não lê nenhuma agenda do
+Google. Quando for, ela passa a ler também a agenda "Overtraining", e somente ela: as outras agendas da pessoa não são lidas.
+Um evento criado nessa agenda vira evento pessoal de quem conectou, com título, data, horário, dia inteiro, local e
+repetição, sem convidados, descrição nem anexos. Mudança ou exclusão de evento pessoal feita lá vale também na plataforma.
+Mudança ou exclusão de compromisso ou retorno feita lá não é aplicada sozinha nem avisa o aluno: a pessoa vê a diferença e
+escolhe aplicar, com os avisos normais de uma edição, ou manter, e aí o Google volta ao que está na plataforma. O assistente
+de inteligência artificial não consulta os eventos pessoais nem a agenda "Overtraining" do Google.
+
+Desconectar apaga a agenda "Overtraining" no Google e revoga o acesso; o que está na plataforma continua nela. Se o Google não permitir apagar, por exemplo porque o acesso já foi retirado pela conta,
+a agenda pode continuar lá e a pessoa pode apagá-la por lá.
+Para a conexão funcionar, a plataforma guarda, de forma protegida, a autorização dada pela pessoa e a ligação entre os itens dos dois lados.
+Ela não recebe a senha nem o e-mail da conta do Google. O que vem do Google não é vendido, nem usado para propaganda ou para
+treinar modelos de inteligência artificial. O uso das informações recebidas das APIs do Google segue a Política de Dados do
+Usuário dos Serviços de API do Google, inclusive os requisitos de uso limitado. [REVISAR COM ADVOGADO: envio de dados de compromisso ao Google e transferência internacional]
 
 ## 6. Onde os dados ficam
 Os dados ficam em servidor localizado no **Canadá**. Isso é uma transferência internacional de dados, feita com as
 medidas de segurança descritas abaixo. [REVISAR COM ADVOGADO: base legal da transferência internacional]
 
 ## 7. Por quanto tempo
-Enquanto a conta existir. Quando você sair, a consultoria pode anonimizar a sua conta: os dados pessoais e sensíveis são
-apagados ou trocados, e ficam só contagens que não identificam você. Registros de segurança são apagados depois de um
-ano.
+Enquanto a conta existir. Quando você sair, a consultoria pode anonimizar a sua conta, ou você pode excluí-la no aplicativo:
+os dados pessoais e sensíveis são apagados ou trocados, e ficam contagens que não identificam você. Os treinos feitos, como cargas, repetições, tempo e
+distância do cardio, ficam sem o que identifica você; batimento, calorias e esforço do cardio são apagados. Também
+ficam os valores, as datas e a situação das cobranças, e o contrato que você ou o responsável assinou. O contrato continua
+identificando quem assinou: o texto pode ter CPF e endereço, e o registro da assinatura guarda o nome, o endereço de rede e o
+aparelho (e o CPF do responsável, quando é ele quem assina). O texto, o PDF e esse registro são apagados 5 anos depois do fim
+da contratação ou, se o contrato não estiver ligado a uma, da assinatura ou da exclusão da conta, o que vier por último. Registros de segurança são apagados depois de um ano.
 
 ## 8. Segurança
 Acesso por login e senha, comunicação protegida, separação dos dados de cada consultoria, controle de quem pode ver

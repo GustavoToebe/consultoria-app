@@ -13,6 +13,7 @@ import br.com.treinos.api.gamificacao.GamificacaoDtos.Participacao;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.Ranking;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.Regras;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.Resumo;
+import br.com.treinos.api.security.AcessoPausadoInterceptor;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import jakarta.validation.Valid;
 import org.springframework.http.CacheControl;
@@ -34,8 +35,11 @@ public class AlunoGamificacaoController {
 
     private final GamificacaoService gamificacao;
 
-    public AlunoGamificacaoController(GamificacaoService gamificacao) {
+    private final AcessoPausadoInterceptor travas;
+
+    public AlunoGamificacaoController(GamificacaoService gamificacao, AcessoPausadoInterceptor travas) {
         this.gamificacao = gamificacao;
+        this.travas = travas;
     }
 
     @PreAuthorize("hasRole('ALUNO')")
@@ -112,7 +116,17 @@ public class AlunoGamificacaoController {
     @PreAuthorize("hasRole('ALUNO')")
     @PutMapping("/aluno/gamificacao/ranking/participacao")
     public ResponseEntity<Void> participar(@AuthenticationPrincipal UsuarioAutenticado eu, @RequestBody @Valid Participacao corpo) {
+        if (corpo.participa()) {
+            travas.exigirSemTrava(eu); // a rota passa nas travas só para sair
+        }
         gamificacao.participar(AlunoAppService.alunoDaSessao(eu), corpo.participa());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PreAuthorize("hasRole('ALUNO')")
+    @PostMapping("/aluno/gamificacao/ranking/aviso/visto")
+    public ResponseEntity<Void> avisoDoRankingVisto(@AuthenticationPrincipal UsuarioAutenticado eu) {
+        gamificacao.verAvisoDoRanking(AlunoAppService.alunoDaSessao(eu));
         return ResponseEntity.noContent().build();
     }
 

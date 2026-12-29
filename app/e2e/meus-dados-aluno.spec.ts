@@ -40,7 +40,7 @@ function rotasDosMeusDados(estado: { atual: MeusDadosResponse }): RespostasApi {
       const corpo = p.corpo as MeusDadosRequest;
       estado.atual = {
         ...estado.atual, telefone: corpo.telefone, endereco: corpo.endereco, sexo: corpo.sexo,
-        cpf: estado.atual.cpf ?? corpo.cpf, versao: estado.atual.versao + 1,
+        cpf: estado.atual.cpf ?? corpo.cpf, dataNascimento: estado.atual.dataNascimento ?? corpo.dataNascimento ?? null, versao: estado.atual.versao + 1,
       };
       return json(route, estado.atual);
     },
@@ -232,4 +232,70 @@ test('ciclo ligado e sexo Feminino mantém o cartão do ciclo; salvar Masculino 
   expect(pedidos.filter((p) => p.metodo === 'GET' && p.caminho === '/aluno/ciclo').length).toBeGreaterThanOrEqual(2);
   expect(naoTratadas).toEqual([]);
   expect(errosDaPagina).toEqual([]);
+});
+
+for (const [largura, tema] of [[390, 'CLARO'], [390, 'ESCURO'], [1280, 'CLARO'], [1280, 'ESCURO']] as const) {
+  test(`atalho do ranking: abre Meus dados, a data vazia diz o efeito antes de salvar e, salva, é só leitura (${largura}, ${tema})`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 844 });
+    await page.addInitScript(([id, t]) => {
+      try { localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: t })); } catch { /* sem armazenamento */ }
+    }, [ALUNO.id, tema] as const);
+    const estado = { atual: { ...MEUS_DADOS_VAZIOS, versao: 1 } as MeusDadosResponse };
+    const { pedidos, errosDaPagina, naoTratadas } = await simularApi(page, { ...(await rotasDaConta(page, false)), ...rotasDosMeusDados(estado) });
+    const capturar = async (nome: string) => { if (process.env.E2E_CAPTURAS) await page.screenshot({ path: `${process.env.E2E_CAPTURAS}/aviso-meus-dados-${nome}-${largura}-${tema}.png` }); };
+    await page.goto('/aluno/conta?secao=meus-dados');
+    const folha = page.getByRole('dialog', { name: 'Meus dados' });
+    await expect(folha.getByLabel('Data de nascimento: Não informado')).toBeVisible();
+    await capturar('leitura');
+
+    await folha.getByRole('button', { name: 'Editar', exact: true }).click();
+    const data = folha.getByRole('textbox', { name: /^Data de nascimento/ });
+    const salvar = folha.getByRole('button', { name: 'Salvar', exact: true });
+    await expect(folha.getByText(/salvar a data deixa o seu perfil visível aos colegas e coloca você no ranking/)).toBeVisible();
+    await data.fill('1503');
+    await expect(folha.getByText('Complete a data: DD/MM/AAAA.')).toBeVisible();
+    await expect(salvar).toBeDisabled();
+    await data.scrollIntoViewIfNeeded();
+    await capturar('erro');
+    await data.fill('15032999');
+    await expect(salvar).toBeDisabled();
+    await data.fill('15031990');
+    await expect(data).toHaveValue('15/03/1990');
+    await capturar('edicao');
+    await semRolagemHorizontal(page);
+    const lidos = () => pedidos.filter((p) => p.metodo === 'GET' && p.caminho === '/aluno/comunidade/perfil').length;
+    const antes = lidos();
+    await salvar.click();
+    await expect(page.getByText('Seus dados foram salvos.')).toBeVisible();
+    expect((envios(pedidos)[0].corpo as MeusDadosRequest).dataNascimento).toBe('1990-03-15');
+    // A reserva do perfil pode ter mudado: a Conta lê de novo.
+    await expect.poll(lidos).toBe(antes + 1);
+
+    await expect(folha.getByLabel('Data de nascimento: 15/03/1990')).toBeVisible();
+    await folha.getByRole('button', { name: 'Editar', exact: true }).click();
+    await expect(data).toHaveCount(0);
+    await expect(folha.getByLabel('Data de nascimento: 15/03/1990')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(folha).toHaveCount(0);
+    await expect(page).toHaveURL(/\/aluno\/conta$/);
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+test('data que o treinador preencheu antes: volta à leitura com a do cadastro e o aviso neutro', async ({ page }) => {
+  const estado = { atual: { ...MEUS_DADOS_VAZIOS, versao: 1 } as MeusDadosResponse };
+  await simularApi(page, {
+    ...(await rotasDaConta(page, false)), ...rotasDosMeusDados(estado),
+    'PUT /aluno/meus-dados': (_p, route) => {
+      estado.atual = { ...estado.atual, dataNascimento: '1991-04-20', versao: 2 };
+      return json(route, erroApi(409, 'Já cadastrada.', 'DATA_NASCIMENTO_SO_PELO_TREINADOR').corpo, 409);
+    },
+  });
+  await abrirMeusDados(page);
+  await page.getByRole('button', { name: 'Editar', exact: true }).click();
+  await page.getByRole('textbox', { name: /^Data de nascimento/ }).fill('15031990');
+  await page.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect(page.getByText('A data de nascimento já cadastrada só pode ser alterada pelo seu treinador.')).toBeVisible();
+  await expect(page.getByLabel('Data de nascimento: 20/04/1991')).toBeVisible();
 });

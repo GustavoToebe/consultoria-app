@@ -2,10 +2,10 @@
 import type { ReactNode } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
-import { definirMeuApelido, meuPerfilDaComunidade, salvarMeuPerfilDaComunidade } from '../../api/comunidade';
+import { definirMeuApelido, meuPerfilDaComunidade, recordesDoMeuPerfil, salvarMeuPerfilDaComunidade, salvarRecordesDoMeuPerfil } from '../../api/comunidade';
 import { meusDados } from '../../api/rotas';
-import { usarMolduraDaTemporada } from '../../api/gamificacao';
-import type { MolduraDaTemporada } from '../../api/gamificacaoTipos';
+import { obterResumoDaGamificacao, participarDoRanking, usarMolduraDaTemporada } from '../../api/gamificacao';
+import type { MolduraDaTemporada, ResumoDaGamificacao } from '../../api/gamificacaoTipos';
 import type { PreferenciasDoPerfil } from '../../api/comunidadeTipos';
 import { NOTA_SEM_APELIDO, TEXTO_LIMITE_DO_PERFIL } from '../../dominio/perfilDaComunidade';
 import { useCarregar } from '../../ui/useCarregar';
@@ -18,13 +18,14 @@ import { DetalheMeuPerfil } from './DetalheMeuPerfil';
  */
 const mockAvisar = jest.fn();
 let mockMoldura: MolduraDaTemporada | null = null;
+let mockResumo: Partial<ResumoDaGamificacao> = {};
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
 jest.mock('../../api/cliente', () => ({ ErroApi: require('@plataforma/web').ErroApi }));
-jest.mock('../../api/comunidade', () => ({ meuPerfilDaComunidade: jest.fn(), salvarMeuPerfilDaComunidade: jest.fn(), definirMeuApelido: jest.fn() }));
-jest.mock('../../api/gamificacao', () => ({ obterResumoDaGamificacao: jest.fn(async () => ({ molduraDaTemporada: mockMoldura })), usarMolduraDaTemporada: jest.fn() }));
+jest.mock('../../api/comunidade', () => ({ meuPerfilDaComunidade: jest.fn(), salvarMeuPerfilDaComunidade: jest.fn(), definirMeuApelido: jest.fn(), recordesDoMeuPerfil: jest.fn(), salvarRecordesDoMeuPerfil: jest.fn() }));
+jest.mock('../../api/gamificacao', () => ({ obterResumoDaGamificacao: jest.fn(async () => ({ ...mockResumo, molduraDaTemporada: mockMoldura })), usarMolduraDaTemporada: jest.fn(), participarDoRanking: jest.fn() }));
 jest.mock('../../ui/Patente', () => ({ Patente: () => null }));
 jest.mock('../../api/rotas', () => ({ baixarFotoDePerfil: jest.fn(), meusDados: jest.fn() }));
-jest.mock('../../sessao/SessaoProvider', () => ({ useSessao: () => ({ usuario: { nome: 'Aluno Fictício' } }) }));
+jest.mock('../../sessao/SessaoProvider', () => ({ useSessao: () => ({ usuario: { nome: 'Aluno Fictício' }, retornoHabilitado: true }) }));
 jest.mock('../../tema/TemaProvider', () => ({ useTema: () => ({ cores: require('../../tema/tokens').CLARO, modo: 'CLARO', variante: 'claro' }) }));
 jest.mock('../versaoDaFotoDePerfil', () => ({ useVersaoDaFotoDePerfil: () => 0 }));
 jest.mock('../versaoDoApelido', () => ({ avisarQueOApelidoMudou: jest.fn() }));
@@ -66,6 +67,12 @@ jest.mock('../../ui/Campos', () => ({
   Interruptor: ({ rotulo, valor, aoMudar }: { rotulo: string; valor: boolean; aoMudar: (v: boolean) => void }) =>
     mockPressionavel(rotulo, () => aoMudar(!valor), { accessibilityState: { checked: valor } }),
 }));
+jest.mock('../../components/ui/switch', () => ({
+  Switch: ({ accessibilityLabel, checked, disabled, onCheckedChange }: { accessibilityLabel: string; checked: boolean; disabled?: boolean; onCheckedChange: (v: boolean) => void }) =>
+    mockPressionavel(accessibilityLabel, () => { if (!disabled) onCheckedChange(!checked); }, { accessibilityState: { checked, disabled: !!disabled } }),
+}));
+jest.mock('../../ui/EscolhaEmFolha', () => ({ OPCOES_PARA_BUSCAR: 8 }));
+jest.mock('../../ui/LinhaDeAcoes', () => ({ LinhaDeAcoes: ({ children }: { children?: ReactNode }) => children }));
 jest.mock('../../ui/CaixaSelecao', () => ({
   CaixaSelecao: ({ rotulo, marcado, aoMudar }: { rotulo: string; marcado: boolean; aoMudar: (v: boolean) => void }) =>
     mockPressionavel(rotulo, () => aoMudar(!marcado), { accessibilityState: { checked: marcado } }),
@@ -120,6 +127,13 @@ const montar = async (lido: PreferenciasDoPerfil, apelido: string | null = 'Fict
 };
 
 beforeAll(() => { (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true; });
+beforeEach(() => {
+  mockResumo = {};
+  (recordesDoMeuPerfil as jest.Mock).mockReset().mockResolvedValue({ escolhidos: [], opcoes: [] });
+  (salvarRecordesDoMeuPerfil as jest.Mock).mockReset();
+  (participarDoRanking as jest.Mock).mockReset();
+  (obterResumoDaGamificacao as jest.Mock).mockClear();
+});
 beforeEach(() => { mockMoldura = null; (usarMolduraDaTemporada as jest.Mock).mockReset(); ler.mockReset(); salvar.mockReset(); salvarApelido.mockReset(); lerMeusDados.mockReset(); mockAvisar.mockReset(); });
 
 it('reservado por padrão e sem escolha: trocar só a cor manda perfilReservado null e o resto como estava', async () => {
@@ -251,10 +265,10 @@ it('moldura da temporada: só com temporada encerrada, entra no mesmo Salvar e a
 
   // A temporada virou com a tela aberta: avisa e a opção some.
   mockMoldura = null;
-  (usarMolduraDaTemporada as jest.Mock).mockRejectedValueOnce(new ErroApi(422, 'MOLDURA_INDISPONIVEL', 'A moldura é a do rank da temporada anterior.'));
+  (usarMolduraDaTemporada as jest.Mock).mockRejectedValueOnce(new ErroApi(422, 'MOLDURA_INDISPONIVEL', 'A moldura é a do elo da temporada anterior.'));
   await tocar(r, 'Usar a moldura de Ouro I');
   await tocar(r, 'Salvar perfil');
-  expect(mockAvisar).toHaveBeenCalledWith('A moldura é a do rank da temporada anterior.', 'perigo');
+  expect(mockAvisar).toHaveBeenCalledWith('A moldura é a do elo da temporada anterior.', 'perigo');
   expect(achar(r, 'Usar a moldura de Ouro I')).toBeUndefined();
 });
 
@@ -283,4 +297,74 @@ it('apelido inválido mostra o erro no campo e o Salvar espera a correção', as
   expect(alvo(r, 'Salvar perfil').props.accessibilityState.disabled).toBe(true);
   await tocar(r, 'Salvar perfil');
   expect(salvarApelido).not.toHaveBeenCalled();
+});
+
+const RECORDES = { escolhidos: ['e2'], opcoes: ['e1', 'e2', 'e3', 'e4'].map((id, i) => ({ exercicioId: id, nome: `Exercício ${id}`, carga: 100 - i * 10 })) };
+const marcado = (r: ReactTestRenderer, rotulo: string) => alvo(r, rotulo).props.accessibilityState.checked;
+
+it('mais fortes: até 3 na ordem marcada, o 422 fica no grupo e "Voltar ao automático" manda a lista vazia', async () => {
+  const [lerRecordes, salvarRecordes] = [recordesDoMeuPerfil as jest.Mock, salvarRecordesDoMeuPerfil as jest.Mock];
+  lerRecordes.mockResolvedValue(RECORDES);
+  const r = await montar(perfil());
+  expect(marcado(r, 'Exercício e2')).toBe(true);
+  await tocar(r, 'Exercício e4');
+  await tocar(r, 'Exercício e1');
+  await tocar(r, 'Exercício e3');
+  expect(marcado(r, 'Exercício e3')).toBe(false);
+  expect(textos(r).some((t) => t.endsWith('Você já escolheu 3: desmarque um para trocar.'))).toBe(true);
+
+  // O exercício deixou de ter recorde com a tela aberta: o erro fica no grupo e, relida a lista, ele sai da escolha.
+  lerRecordes.mockResolvedValue({ escolhidos: ['e2'], opcoes: RECORDES.opcoes.filter((o) => o.exercicioId !== 'e4') });
+  salvarRecordes.mockRejectedValueOnce(new ErroApi(422, 'PERFIL_INVALIDO', 'Confira o perfil.', [{ field: 'exercicios', message: 'Só dá para destacar um exercício em que você já tem recorde.' }]));
+  await tocar(r, 'Salvar perfil');
+  expect(salvarRecordes).toHaveBeenLastCalledWith(['e2', 'e4', 'e1']);
+  expect(textos(r)).toContain('Só dá para destacar um exercício em que você já tem recorde.');
+  salvarRecordes.mockResolvedValueOnce({ ...RECORDES, escolhidos: ['e2', 'e1'] });
+  await tocar(r, 'Salvar perfil');
+  expect(salvarRecordes).toHaveBeenLastCalledWith(['e2', 'e1']);
+
+  await tocar(r, 'Voltar ao automático');
+  salvarRecordes.mockRejectedValueOnce(new ErroApi(429, 'LOGIN_LIMITADO', 'Muitas tentativas.'));
+  await tocar(r, 'Salvar perfil');
+  expect(mockAvisar).toHaveBeenLastCalledWith(TEXTO_LIMITE_DO_PERFIL, 'perigo');
+  salvarRecordes.mockResolvedValueOnce({ ...RECORDES, escolhidos: [] });
+  await tocar(r, 'Salvar perfil');
+  expect(salvarRecordes).toHaveBeenLastCalledWith([]);
+  expect(textos(r)).toContain('Tudo salvo');
+  expect(salvar).not.toHaveBeenCalled();
+});
+
+it('ranking: sai por aqui, depois do perfil; reservar apaga o interruptor e o resumo é lido de novo', async () => {
+  mockResumo = { ativa: true, rankingAtivo: true, participaDoRanking: true, impedimentoDoRanking: null };
+  const lido = perfil();
+  const r = await montar(lido);
+  const ordem: string[] = [];
+  salvar.mockImplementation(async (c: object) => { ordem.push('perfil'); return { ...lido, ...c, reservadoEfetivo: (c as PreferenciasDoPerfil).perfilReservado }; });
+  (participarDoRanking as jest.Mock).mockImplementation(async (participa: boolean) => { ordem.push('ranking'); mockResumo = { ...mockResumo, participaDoRanking: participa }; });
+  await tocar(r, 'Roxo');
+  await tocar(r, 'Aparecer no ranking');
+  await tocar(r, 'Salvar perfil');
+  expect(ordem).toEqual(['perfil', 'ranking']);
+  expect(participarDoRanking).toHaveBeenLastCalledWith(false);
+  expect(obterResumoDaGamificacao).toHaveBeenCalledTimes(2);
+  expect(marcado(r, 'Aparecer no ranking')).toBe(false);
+  expect(textos(r)).toContain('Tudo salvo');
+
+  // Pediu para voltar e reservou antes de salvar: o pedido cai, só o perfil vai.
+  await tocar(r, 'Aparecer no ranking');
+  await tocar(r, 'Reservar meu perfil');
+  expect(alvo(r, 'Aparecer no ranking').props.accessibilityState).toEqual({ checked: false, disabled: true });
+  expect(textos(r)).toContain('Com o perfil reservado, você fica fora do ranking.');
+  await tocar(r, 'Salvar perfil');
+  expect(participarDoRanking).toHaveBeenCalledTimes(1);
+  expect(obterResumoDaGamificacao).toHaveBeenCalledTimes(3);
+});
+
+it('ranking: sem data de nascimento fica apagado com o motivo; ranking desligado, a opção não existe', async () => {
+  mockResumo = { ativa: true, rankingAtivo: true, participaDoRanking: false, impedimentoDoRanking: 'SEM_DATA' };
+  const r = await montar(perfil());
+  expect(alvo(r, 'Aparecer no ranking').props.accessibilityState.disabled).toBe(true);
+  expect(textos(r)).toContain('Complete sua data de nascimento para entrar no ranking.');
+  mockResumo = { ativa: true, rankingAtivo: false, participaDoRanking: false };
+  expect(achar(await montar(perfil()), 'Aparecer no ranking')).toBeUndefined();
 });

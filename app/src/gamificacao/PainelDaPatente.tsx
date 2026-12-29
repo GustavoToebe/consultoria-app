@@ -11,9 +11,9 @@ import { sobre } from '../ui/sobre';
 import { Texto } from '../ui/Texto';
 
 /**
- * Patente, XP, barra até a próxima e a sequência: o miolo do cartão no Início, na tela de conquistas e na ficha. Com temporada
+ * Elo, XP, barra até o próximo e a sequência: o miolo do cartão no Início, na tela de conquistas e na ficha. Com temporada
  * em andamento, diz qual é e quando termina. Com `aoTocarNoSimbolo` (Conquistas do aluno), o símbolo é um botão que passa a
- * animação da patente de novo; `tamanho` é o do símbolo.
+ * animação do elo de novo; `tamanho` é o do símbolo.
  */
 export function PainelDaPatente({ resumo, aoTocarNoSimbolo, tamanho = 64 }: { resumo: ResumoDaGamificacao; aoTocarNoSimbolo?: () => void; tamanho?: number }) {
   const { cores } = useTema();
@@ -22,7 +22,7 @@ export function PainelDaPatente({ resumo, aoTocarNoSimbolo, tamanho = 64 }: { re
   return (
     <View style={estilos.linha}>
       {aoTocarNoSimbolo ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={`Ver a animação da patente ${nome}`} onPress={aoTocarNoSimbolo}
+        <Pressable accessibilityRole="button" accessibilityLabel={`Ver a animação do elo ${nome}`} onPress={aoTocarNoSimbolo}
           style={(estado) => [estilos.simbolo, { backgroundColor: sobre(estado) ? cores.sobre : 'transparent' }]}>
           <Patente patente={resumo.patente} tamanho={tamanho} />
           <View aria-hidden style={[estilos.play, { backgroundColor: cores.superficie, borderColor: cores.bordaCampo }]}><Play size={10} color={cores.texto} fill={cores.texto} /></View>
@@ -40,7 +40,7 @@ export function PainelDaPatente({ resumo, aoTocarNoSimbolo, tamanho = 64 }: { re
           <Texto variante="suave" numerico>{textoDoXp(resumo.xp)}</Texto>
         </View>
         <BarraProgresso feitas={progresso.feito} total={progresso.total} cor={cores.conquista} trilho={cores.faixaForte}
-          rotulo="Progresso até a próxima patente" valorEmTexto={`${nome}. ${progresso.texto}.`} />
+          rotulo="Progresso até o próximo elo" valorEmTexto={`${nome}. ${progresso.texto}.`} />
         {/* Lado a lado quando cabe (o cartão baixo mantém as colunas do Início niveladas); no celular, uma embaixo da outra. */}
         <View style={estilos.topo}>
           <Texto variante="pequeno" numerico>{progresso.texto}</Texto>

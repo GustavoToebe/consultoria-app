@@ -1,4 +1,4 @@
-import type { FaceDoEmblema, MolduraDaTemporada, PatenteDoAluno, TemporadaDoHistorico } from './gamificacaoTipos';
+import type { FaceDoEmblema, MolduraDaTemporada, PatenteDoAluno, PeriodoDoRanking, TemporadaDoHistorico } from './gamificacaoTipos';
 import type { IniciarVideoRequest, RedeDaConsultoria } from './tipos';
 
 
@@ -252,8 +252,14 @@ export interface PerfilDaComunidade {
   ehVoce: boolean;
   reservado: boolean;
   treinosConcluidos?: number;
-  /** Ausente com a gamificação desligada. Nunca vem XP nem extrato de outro aluno. */
+  /** Ausente com a gamificação desligada. Nunca vem extrato de outro aluno; XP, só o de `ranking`. */
   patente?: PatenteDoAluno;
+  /** Semanas seguidas; só com a gamificação ligada. */
+  semanasSeguidas?: number;
+  /** XP e posição do ranking em vigor: só se o dono participa e quem olha também (ou é o próprio). `posicao` nula sem XP. */
+  ranking?: { periodo: PeriodoDoRanking; xp: number; posicao?: number | null };
+  /** Até 3: os escolhidos pelo dono, completados pelas maiores cargas. */
+  maisFortes?: RecordeDoColega[];
   /** Os ranks das temporadas passadas, da mais nova para a mais antiga, sem XP; ausente sem nenhuma. */
   temporadas?: Pick<TemporadaDoHistorico, 'codigo' | 'nome' | 'rank'>[];
   /** O rank da temporada anterior como moldura, no lugar de `moldura`; ausente se o colega não a usa. */
@@ -265,11 +271,18 @@ export interface PerfilDaComunidade {
   temFoto?: boolean;
   /** `diasTreinadosUltimos30`: `AAAA-MM-DD` de Brasília, de hoje−29 a hoje, sem repetir, do mais antigo ao mais novo. */
   atividade?: { diasTreinadosUltimos30: string[]; ultimasConquistas: ConquistaRecente[] };
+  /** A lista inteira (sem corte). */
   recordes?: RecordeDoColega[];
   /** V129: as redes do colega, só quando ele ligou a opção em Meus dados e o perfil não está reservado (formato em `redesNaComunidade`). */
   redes?: RedesDoColega;
   /** Medalhas de campeonato; ausente quando não há ou o perfil está reservado para quem vê. */
   medalhas?: MedalhaDoCampeonato[];
+}
+
+/** Os recordes em destaque do próprio perfil (`GET /aluno/comunidade/perfil/recordes`); `escolhidos` vazio = automático. */
+export interface RecordesDoPerfil {
+  escolhidos: string[];
+  opcoes: { exercicioId: string; nome: string; carga: number }[];
 }
 
 /** Colega na lista (`GET /aluno/comunidade/perfis`): só quem não reservou o perfil, `nome` já montado pela escolha dele. Sem cor nem moldura. */

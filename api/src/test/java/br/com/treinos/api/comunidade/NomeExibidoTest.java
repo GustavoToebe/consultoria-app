@@ -99,7 +99,7 @@ class NomeExibidoTest {
     @Test
     void anonimizadoViraMembroParaOAlunoEOTextoAnonimizadoParaAEquipe() {
         VotanteDaComunidade anonimizado = new VotanteDaComunidade(UUID.randomUUID(), UUID.randomUUID(), "Aluno anonimizado", null, false,
-                Instant.now(), null, null, null);
+                Instant.now(), null, null, null, null);
         assertThat(NomeExibido.doAluno(true, anonimizado, "Aluno anonimizado")).isEqualTo(new NomeExibido.Nome("Membro", null));
         assertThat(NomeExibido.doAluno(false, anonimizado, "Aluno anonimizado")).isEqualTo(new NomeExibido.Nome("Aluno anonimizado", null));
         // Mesmo que algo tenha sobrado de apelido ou escolha, o anonimizado não mostra nada disso.
@@ -110,6 +110,6 @@ class NomeExibidoTest {
 
     private static VotanteDaComunidade aluno(boolean ativo, Instant anonimizadoEm, String apelido, ExibicaoDoNome exibicao) {
         return new VotanteDaComunidade(UUID.randomUUID(), UUID.randomUUID(), "Ana Souzalima", apelido, ativo, anonimizadoEm, null, null,
-                exibicao);
+                exibicao, null);
     }
 }

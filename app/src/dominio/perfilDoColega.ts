@@ -1,7 +1,7 @@
 import { ErroApi } from '@plataforma/web';
 
 import type { ColegaDaLista, PerfilDaComunidade } from '../api/comunidadeTipos';
-import { dataParaTela } from './formatos';
+import { dataParaTela, inteiroComMilhar } from './formatos';
 import { nomeDaPatente } from './gamificacao';
 
 // Perfil de um colega e lista de colegas na Comunidade (plano `perfil-estilo-steam`, passo 7). Quem decide o que é visível é
@@ -34,7 +34,7 @@ export function juntarPaginaDeColegas(c: ColegasLidos, p: ColegasLidos): Colegas
   return { itens, total: novos.length === 0 ? Math.min(p.total, itens.length) : p.total };
 }
 
-/** Nome acessível da linha: nome (já montado pelo servidor) e patente (ausente com a gamificação desligada). */
+/** Nome acessível da linha: nome (já montado pelo servidor) e elo (ausente com a gamificação desligada). */
 export const rotuloDoColega = (c: Pick<ColegaDaLista, 'nome' | 'patente'>): string =>
   c.patente ? `${c.nome}, ${nomeDaPatente(c.patente)}` : c.nome;
 
@@ -62,7 +62,19 @@ export const soONome = (p: Pick<PerfilDaComunidade, 'reservado' | 'ehVoce'>): bo
 /** Busca a foto só quando a API disse que há e o perfil está aberto a quem vê (o 404 da foto não distingue os casos). */
 export const buscarFotoDoColega = (p: Pick<PerfilDaComunidade, 'reservado' | 'ehVoce' | 'temFoto'>): boolean => !soONome(p) && p.temFoto === true;
 
-export const textoDosTreinos = (n: number): string => (n === 1 ? '1 treino concluído' : `${n} treinos concluídos`);
+/** Os três números do topo do perfil, na ordem; o que a API não mandou não aparece. */
+export function numerosDoPerfil({ ranking, semanasSeguidas, treinosConcluidos }: Pick<PerfilDaComunidade, 'ranking' | 'semanasSeguidas' | 'treinosConcluidos'>) {
+  const numero = (rotulo: string, valor: number | undefined) => (valor === undefined ? [] : [{ rotulo, valor: inteiroComMilhar(valor) }]);
+  return [
+    ...numero(ranking?.periodo === 'TEMPORADA' ? 'XP na temporada' : 'XP no mês', ranking?.xp),
+    ...numero(semanasSeguidas === 1 ? 'Semana seguida' : 'Semanas seguidas', semanasSeguidas),
+    ...numero(treinosConcluidos === 1 ? 'Treino' : 'Treinos', treinosConcluidos),
+  ];
+}
+
+/** "3º no ranking"; nulo sem posição (sem XP no período, ou fora das condições de ver). */
+export const textoDaPosicao = (ranking: PerfilDaComunidade['ranking']): string | null =>
+  ranking?.posicao ? `${ranking.posicao}º no ranking` : null;
 
 // ---- Atividade: os últimos 30 dias ----
 

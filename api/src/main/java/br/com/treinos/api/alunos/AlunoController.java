@@ -46,7 +46,7 @@ public class AlunoController {
      * lista e SEM_PASTA; ATUALIZACAO_LER + ALUNO_SENSIVEL_LER), {@code plano} (COM, SEM; TREINO_LER), {@code pasta}
      * (A_RENOVAR; TREINO_LER), {@code registro} (NUNCA, HA_MAIS_DE_7, HA_MAIS_DE_14, HA_MAIS_DE_30; REGISTRO_LER) e {@code tag}
      * (repetível, ids de tag de aluno; OU entre as tags; id de outra consultoria = 404), {@code patente} (FERRO a LENDA;
-     * COMUNIDADE_MODERAR). Sem a permissão do filtro = 403; valor desconhecido ou malformado = 400 {@code FILTRO_INVALIDO}.
+     * COMUNIDADE_MODERAR) e {@code semNascimento} (só quem está sem data de nascimento; basta ALUNO_LER). Sem a permissão do filtro = 403; valor desconhecido ou malformado = 400 {@code FILTRO_INVALIDO}.
      */
     @PreAuthorize("hasAuthority('PERM_ALUNO_LER')")
     @GetMapping
@@ -65,10 +65,11 @@ public class AlunoController {
                                @RequestParam(defaultValue = "false") boolean emAtraso,
                                @RequestParam(required = false) String ordem,
                                @RequestParam(required = false) List<String> planoComercial,
-                               @RequestParam(required = false) String patente) {
+                               @RequestParam(required = false) String patente,
+                               @RequestParam(defaultValue = "false") boolean semNascimento) {
         return alunos.listar(busca, situacao, pagina, tamanho, meus,
                 new FiltrosDaListaDeAlunos.Pedido(responsavel, acesso, atualizacao, plano, pasta, registro, tag, emAtraso, ordem,
-                        planoComercial, patente));
+                        planoComercial, patente, semNascimento));
     }
 
     @PreAuthorize("hasAuthority('PERM_ALUNO_ALTERAR')")

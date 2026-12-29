@@ -57,6 +57,10 @@ describe('explicação da gamificação', () => {
       expect(doRanking).toEqual([...doRanking].sort((a, b) => b - a));
     }
     expect(exemploDoRanking('TEMPORADA')[1].xp).toBe(EXEMPLO_DA_PATENTE.TEMPORADA.xp);
+    // Na temporada o ranking é o XP do elo: cada posição mostra o degrau em que o XP dela cai.
+    for (const p of exemploDoRanking('TEMPORADA')) {
+      expect(p.patente?.divisao).toBe(degraus(PATENTES_DA_TEMPORADA).findLast((d) => d.inicio <= p.xp)?.divisao);
+    }
     expect(degraus(PATENTES).at(-1)?.proximo).toBeNull();
   });
 
@@ -70,7 +74,7 @@ describe('explicação da gamificação', () => {
     expect(PATENTES_DA_TEMPORADA.map((p) => tempoEstimado(p.semanasEstimadas, 'TEMPORADA'))).toEqual(
       [null, '2 semanas', '4 semanas', '6 semanas', '8 semanas', '9 semanas', '11 semanas', '13 semanas']);
     expect(regrasDasPatentes(r)[1]).toContain('Toda temporada recomeça em Ferro III.');
-    expect(regrasDoRanking(r, 'aluno')[0]).toBe('Só entra quem escolheu participar e ganhou XP na temporada.');
+    expect(regrasDoRanking(r, 'aluno')[0]).toBe('A entrada é automática e dá para sair quando quiser. Aparece quem ganhou XP na temporada.');
     expect(regrasDoRanking(r, 'aluno')[3]).not.toContain('emblema');
     expect(regrasDaTemporada(TEMPORADA_ATUAL, 'aluno')[0]).toBe('Temporada 2 · 2027: 05/04/2027 a 04/07/2027. Termina em 23 dias.');
   });

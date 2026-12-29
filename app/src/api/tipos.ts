@@ -471,6 +471,8 @@ export interface MeusDadosResponse {
   emailDeAcesso?: string | null;
   telefone?: string | null;
   cpf?: string | null;
+  /** `AAAA-MM-DD`; vazia, o aluno preenche uma vez (corrigir é com o treinador). */
+  dataNascimento?: string | null;
   endereco?: EnderecoDoAluno | null;
   /** `MASCULINO`, `FEMININO` ou `OUTRO`. Ausente ou nulo = não informado. */
   sexo?: string | null;
@@ -496,6 +498,8 @@ export interface MeusDadosRequest {
   mostrarRedesNaComunidade?: boolean;
   telefone: string | null;
   cpf: string | null;
+  /** Como o CPF: só vai quando o cadastro está vazio e o aluno preencheu; ausente = não mexe. */
+  dataNascimento?: string;
   endereco: EnderecoDoAluno | null;
   sexo: string | null;
   /** Substituem (em branco apaga); a API aceita `@usuario`, usuário ou link e grava só o usuário. */

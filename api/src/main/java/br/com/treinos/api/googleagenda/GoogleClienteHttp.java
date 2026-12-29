@@ -25,6 +25,9 @@ import java.util.stream.Collectors;
 @Component
 class GoogleClienteHttp implements GoogleCliente {
 
+    /** Só o id volta: a resposta inteira do evento traz o e-mail da conta, que o aviso de privacidade diz não receber. */
+    private static final String SO_O_ID = "?fields=id";
+
     private final GoogleAgendaProperties propriedades;
     private final HttpClient http;
     private final JsonMapper json = new JsonMapper();
@@ -55,7 +58,7 @@ class GoogleClienteHttp implements GoogleCliente {
     @Override
     public String criarAgenda(String tokenDeAcesso, String nome) {
         ObjectNode corpo = json.createObjectNode().put("summary", nome).put("timeZone", Fuso.BRASILIA.getId());
-        HttpResponse<String> r = enviar(api("/calendars", tokenDeAcesso).POST(corpoJson(corpo)));
+        HttpResponse<String> r = enviar(api("/calendars" + SO_O_ID, tokenDeAcesso).POST(corpoJson(corpo)));
         exigir2xx(r);
         String id = ler(r.body()).path("id").asString("");
         if (id.isEmpty()) {
@@ -66,7 +69,7 @@ class GoogleClienteHttp implements GoogleCliente {
 
     @Override
     public boolean agendaExiste(String tokenDeAcesso, String agendaId) {
-        HttpResponse<String> r = enviar(api("/calendars/" + codificar(agendaId), tokenDeAcesso).GET());
+        HttpResponse<String> r = enviar(api("/calendars/" + codificar(agendaId) + SO_O_ID, tokenDeAcesso).GET());
         if (r.statusCode() == 404 || r.statusCode() == 410) {
             return false;
         }
@@ -89,9 +92,9 @@ class GoogleClienteHttp implements GoogleCliente {
             e.recorrencia().forEach(corpo.putArray("recurrence")::add);
         }
         // PUT substitui o evento inteiro (e traz de volta o apagado); o que ainda não existe é inserido com o nosso id.
-        HttpResponse<String> r = enviar(api(eventos(agendaId) + "/" + e.id(), tokenDeAcesso).PUT(corpoJson(corpo)));
+        HttpResponse<String> r = enviar(api(eventos(agendaId) + "/" + e.id() + SO_O_ID, tokenDeAcesso).PUT(corpoJson(corpo)));
         if (r.statusCode() == 404) {
-            r = enviar(api(eventos(agendaId), tokenDeAcesso).POST(corpoJson(corpo)));
+            r = enviar(api(eventos(agendaId) + SO_O_ID, tokenDeAcesso).POST(corpoJson(corpo)));
             if (r.statusCode() == 404) {
                 throw new AgendaNaoEncontrada();
             }

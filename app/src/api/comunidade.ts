@@ -6,7 +6,7 @@ import { requisicao } from './cliente';
 import type {
   AlvoDosComentarios, AulaDaComunidade, CodigoDeReacao, ComentarioDoMural, ConfiguracaoDaComunidade, ConfiguracaoDoAluno,
   CorrecaoDeTentativa, CriarPostRequest, Desafio, DesafioPedido, EnqueteDoMural, EnvioDeTentativa, FiltrosDoMural, FiltrosDoMuralEmPaginas,
-  FilaDeValidacao, MotivoDeDenuncia, NovaAula, PaginaDeColegas, PaginaDeComentarios, PaginaDoMural, PerfilDaComunidade, PlaylistDaComunidade,
+  FilaDeValidacao, MotivoDeDenuncia, NovaAula, PaginaDeColegas, PaginaDeComentarios, PaginaDoMural, PerfilDaComunidade, PlaylistDaComunidade, RecordesDoPerfil,
   PodResumo, PostDoMural, PreferenciasDoPerfil, RecusaDeTentativa, TentativaDoCampeonato, VotosDaEnquete,
 } from './comunidadeTipos';
 import type { IniciarVideoResponse, LinkDoVideo } from './tipos';
@@ -142,6 +142,11 @@ export const meuPerfilDaComunidade = () => requisicao<PreferenciasDoPerfil>('/al
 
 export const salvarMeuPerfilDaComunidade = (corpo: CorpoDoPerfil) =>
   requisicao<PreferenciasDoPerfil>('/aluno/comunidade/perfil', { metodo: 'PUT', corpo });
+/** Os recordes em destaque. Rota à parte: o `GET .../perfil` é lido no topo da Comunidade e não lê o histórico de séries. */
+export const recordesDoMeuPerfil = () => requisicao<RecordesDoPerfil>('/aluno/comunidade/perfil/recordes');
+/** Ids de exercício, 0 a 3 (vazio = automático); inválido = 422 `PERFIL_INVALIDO`. */
+export const salvarRecordesDoMeuPerfil = (exercicios: readonly string[]) =>
+  requisicao<RecordesDoPerfil>('/aluno/comunidade/perfil/recordes', { metodo: 'PUT', corpo: { exercicios } });
 
 // ---- Equipe (TREINO_LER para ler, COMUNIDADE_MODERAR para publicar e moderar) ----
 

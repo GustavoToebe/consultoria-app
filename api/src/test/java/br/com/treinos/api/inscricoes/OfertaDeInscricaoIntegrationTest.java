@@ -133,6 +133,10 @@ class OfertaDeInscricaoIntegrationTest extends AbstractIntegrationTest {
         assertThat(api.get("/aluno/painel", sessao, 403).path("codigo").asString()).isEqualTo("ACESSO_ENCERRADO");
         api.post("/aluno/agua", sessao, Map.of("data", hoje.toString(), "ml", 200), 403);
         assertThat(api.get("/eu", sessao, 200).path("aluno").path("acessoOrigem").asString()).isEqualTo("TESTE");
+        // Do ranking dá para sair mesmo com o prazo vencido; entrar, não.
+        String participacao = "/aluno/gamificacao/ranking/participacao";
+        assertThat(api.put(participacao, sessao, Map.of("participa", true), 403).path("codigo").asString()).isEqualTo("ACESSO_ENCERRADO");
+        api.put(participacao, sessao, Map.of("participa", false), 204);
         api.get("/aluno/financeiro", sessao, 200);
         assertThat(contar("cobranca_aluno", aluno)).isZero();
         assertThat(api.get("/alunos/" + aluno + "/acesso-ate", admin, 200).path("motivoBloqueio").asString()).isEqualTo("TESTE");

@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { Emblema, PaginaDoExtrato, Ranking, ResumoDaGamificacao } from '../src/api/gamificacaoTipos';
 import type { AlunoDetalhe, PainelAluno, RegistroSessaoConcluidaEnvio } from '../src/api/tipos';
 import { fazerSerie, fixarHoje, sessaoDeAluno, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
-import { ALUNO, json, PATENTE_BRONZE, PERMISSOES_TREINADOR, RESUMO_SEM_TREINO, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
+import { ALUNO, json, PATENTE_BRONZE, PATENTE_FERRO, PERMISSOES_TREINADOR, RESUMO_SEM_TREINO, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 
 /**
  * Gamificação (G5 a G9): cartão do Início, tela Conquistas (emblemas, extrato, ranking), a comemoração no "Mandou bem!", o
@@ -18,7 +18,7 @@ type Tema = 'CLARO' | 'AREIA' | 'ESCURO';
 const RESUMO: ResumoDaGamificacao = {
   ...RESUMO_SEM_TREINO, rankingAtivo: true, xp: 465, patente: PATENTE_BRONZE,
   seguinte: { codigo: 'BRONZE', nome: 'Bronze', divisao: 1, inicio: 580, proximo: 750 },
-  sequencia: { atual: 6, maior: 9, folgas: 1 }, participaDoRanking: false, podeParticipar: true,
+  sequencia: { atual: 6, maior: 9, folgas: 1 },
 };
 
 const emblema = (e: Partial<Emblema> & Pick<Emblema, 'tipo' | 'titulo' | 'familia'>): Emblema =>
@@ -46,11 +46,11 @@ const EXTRATO: PaginaDoExtrato = {
 const RANKING: Ranking = {
   periodo: 'MES', mes: '2026-10', ativo: true, participa: true, podeParticipar: true,
   primeiros: [
-    { posicao: 1, nome: 'Pessoa Um', xp: 210, ehVoce: false },
-    { posicao: 2, nome: ALUNO.nome, xp: 165, ehVoce: true },
-    { posicao: 3, nome: 'Pessoa Três', xp: 90, ehVoce: false },
+    { posicao: 1, nome: 'Pessoa Um', xp: 210, ehVoce: false, autorId: 'c1', patente: { codigo: 'LENDA', nome: 'Lenda' } },
+    { posicao: 2, nome: ALUNO.nome, xp: 165, ehVoce: true, autorId: ALUNO.id, patente: PATENTE_BRONZE },
+    { posicao: 3, nome: 'Pessoa Três de Nome Bastante Comprido da Silva', xp: 90, ehVoce: false, autorId: 'c3', patente: PATENTE_FERRO },
   ],
-  voce: { posicao: 2, nome: ALUNO.nome, xp: 165, ehVoce: true },
+  voce: { posicao: 2, nome: ALUNO.nome, xp: 165, ehVoce: true, autorId: ALUNO.id, patente: PATENTE_BRONZE },
 };
 
 async function preparar(page: Page, usuarioId: string, largura: number, tema: Tema) {
@@ -71,7 +71,7 @@ const semRolagemLateral = async (page: Page) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
 async function rotasDoAluno(page: Page, resumo: ResumoDaGamificacao = RESUMO): Promise<RespostasApi> {
-  let participa = false;
+  let participa = true;
   return {
     ...(await sessaoDeAluno(page)),
     ...(await sessao(page, ALUNO, { retornoHabilitado: true })),
@@ -79,6 +79,7 @@ async function rotasDoAluno(page: Page, resumo: ResumoDaGamificacao = RESUMO): P
     'GET /aluno/gamificacao/emblemas': { corpo: EMBLEMAS },
     'GET /aluno/gamificacao/extrato': { corpo: EXTRATO },
     'GET /aluno/gamificacao/ranking': (_p, route) => json(route, participa ? RANKING : { ...RANKING, participa: false, primeiros: [], voce: null }),
+    'GET /aluno/comunidade/perfis/{id}': { corpo: { autorId: 'c1', nome: 'Pessoa Um', ehVoce: false, reservado: true } },
     'PUT /aluno/gamificacao/ranking/participacao': (p, route) => {
       participa = (p.corpo as { participa: boolean }).participa;
       return json(route, {}, 204);
@@ -87,12 +88,12 @@ async function rotasDoAluno(page: Page, resumo: ResumoDaGamificacao = RESUMO): P
 }
 
 for (const [largura, tema] of [[390, 'CLARO'], [390, 'ESCURO'], [1280, 'AREIA'], [1280, 'ESCURO']] as const) {
-  test(`do Início à tela Conquistas: patente, emblemas, extrato e ranking (${largura} px, ${tema})`, async ({ page }) => {
+  test(`do Início à tela Conquistas: elo, emblemas, extrato e ranking (${largura} px, ${tema})`, async ({ page }) => {
     await fixarHoje(page);
     await preparar(page, ALUNO.id, largura, tema);
     const api = await simularApi(page, await rotasDoAluno(page));
     await page.goto('/aluno');
-    await expect(page.getByRole('heading', { name: 'Sua patente', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Seu elo', exact: true })).toBeVisible();
     await capturar(page, `inicio-${largura}-${tema.toLowerCase()}`);
     await page.getByRole('button', { name: 'Ver conquistas' }).click();
 
@@ -108,12 +109,52 @@ for (const [largura, tema] of [[390, 'CLARO'], [390, 'ESCURO'], [1280, 'AREIA'],
     await capturar(page, `extrato-${largura}-${tema.toLowerCase()}`);
 
     await page.getByRole('tab', { name: 'Ranking' }).click();
-    await page.getByRole('button', { name: 'Participar do ranking' }).click();
-    await expect(page.getByText('Pessoa Um')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Sair do ranking' })).toBeVisible();
+    // Todo aluno já entra; sair troca pela porta de volta.
+    const linha = page.getByRole('button', { name: '1º, Pessoa Um, Lenda, 210 XP' });
+    await expect(linha).toBeVisible();
+    expect((await linha.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await semRolagemLateral(page);
     await capturar(page, `ranking-${largura}-${tema.toLowerCase()}`);
+    await page.getByRole('button', { name: 'Sair do ranking' }).click();
+    await expect(page.getByText(/^Você saiu do ranking\./)).toBeVisible();
+    await expect(page.getByTestId('faixa-dos-elos')).toBeVisible();
+    await capturar(page, `ranking-fora-${largura}-${tema.toLowerCase()}`);
+    await page.getByRole('button', { name: 'Participar do ranking' }).click();
+    await linha.click();
+    const perfil = page.getByRole('dialog', { name: 'Perfil na Comunidade' });
+    await expect(perfil.getByText('Pessoa Um').first()).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(perfil).toHaveCount(0);
     expect(api.errosDaPagina).toEqual([]);
+  });
+}
+
+for (const [impedimento, texto, botao, secao] of [
+  ['SEM_DATA', 'Complete sua data de nascimento para entrar no ranking.', 'Preencher data de nascimento', 'meus-dados'],
+  ['RESERVADO', 'Seu perfil está reservado. Para entrar no ranking, deixe o perfil visível em Meu perfil.', 'Abrir Meu perfil', 'meu-perfil'],
+  ['MENOR', 'O ranking ainda não está disponível para a sua conta.', null, null],
+] as const) {
+  test(`ranking: quem não pode entrar lê o motivo e o caminho, sem citar idade (${impedimento})`, async ({ page }) => {
+    await fixarHoje(page);
+    await preparar(page, ALUNO.id, 390, 'CLARO');
+    await simularApi(page, {
+      ...(await rotasDoAluno(page)),
+      'GET /aluno/gamificacao/ranking': { corpo: { ...RANKING, participa: false, podeParticipar: false, impedimentoDoRanking: impedimento, primeiros: [], voce: null } },
+    });
+    await page.goto('/aluno/conquistas?aba=ranking');
+    await expect(page.getByText(texto)).toBeVisible();
+    await expect(page.getByText(/\b18\b|menor|maior de/i)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Participar do ranking' })).toHaveCount(0);
+    await expect(page.getByTestId('faixa-dos-elos')).toBeVisible();
+    await capturar(page, `ranking-${impedimento.toLowerCase()}-390`);
+    if (!botao) return;
+    const pedida = page.waitForURL((url) => url.pathname === '/aluno/conta');
+    const enderecos: string[] = [];
+    page.on('framenavigated', (f) => enderecos.push(f.url()));
+    await page.getByRole('button', { name: botao }).click();
+    await pedida;
+    // A Conta consome o parâmetro assim que abre a seção.
+    expect(enderecos.some((u) => u.includes(`secao=${secao}`))).toBe(true);
   });
 }
 
@@ -124,7 +165,7 @@ test('gamificação desligada na consultoria: sem cartão no Início e a tela av
   await page.goto('/aluno');
   await expect(page.getByRole('heading', { name: /^Olá/ })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Dias de treino' })).toBeVisible();
-  await expect(page.getByText('Sua patente')).toHaveCount(0);
+  await expect(page.getByText('Seu elo')).toHaveCount(0);
   await page.goto('/aluno/conquistas');
   await expect(page.getByText('Sua consultoria não está usando as conquistas.')).toBeVisible();
 });

@@ -1,5 +1,6 @@
 package br.com.treinos.api.security;
 
+import br.com.treinos.api.contratos.ContratoPendenteRepository;
 import br.com.treinos.api.contratos.ContratosProperties;
 import br.com.treinos.api.contratos.TravaPorContrato;
 import org.junit.jupiter.api.Test;
@@ -14,6 +15,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 
 /** A lista fechada do aluno pausado falha fechada: método, caminho e grafia exatos; qualquer variação é barrada. */
 class AcessoPausadoInterceptorTest {
@@ -25,6 +27,7 @@ class AcessoPausadoInterceptorTest {
         assertThat(AcessoPausadoInterceptor.permitido("GET", "/eu")).isTrue();
         assertThat(AcessoPausadoInterceptor.permitido("GET", "/aluno/financeiro")).isTrue();
         assertThat(AcessoPausadoInterceptor.permitido("PUT", "/eu/senha")).isTrue();
+        assertThat(AcessoPausadoInterceptor.permitido("PUT", "/aluno/gamificacao/ranking/participacao")).isTrue();
         assertThat(AcessoPausadoInterceptor.permitido("DELETE", "/aluno/push-token")).isTrue();
         assertThat(AcessoPausadoInterceptor.permitido("POST", "/termos/aceite")).isTrue();
         assertThat(AcessoPausadoInterceptor.permitido("POST", COBRANCA + "/link")).isTrue();
@@ -55,6 +58,8 @@ class AcessoPausadoInterceptorTest {
             "GET /aluno/indicacao", "GET /aluno/vitrine", "GET /aluno/uso-de-imagem", "PUT /aluno/uso-de-imagem",
             "GET /aluno/lembretes-de-cobranca", "PUT /aluno/lembretes-de-cobranca", "PUT /aluno/push-token", "PUT /aluno/meus-dados",
             "GET /aluno/comunidade/mural", "POST /aluno/comunidade/mural", "GET /aluno/comunidade/perfil", "GET /aluno/gamificacao/ranking",
+            "POST /aluno/gamificacao/ranking/participacao", "GET /aluno/gamificacao/ranking/participacao",
+            "POST /aluno/gamificacao/ranking/aviso/visto",
             "GET /aluno/financeiro/cobrancas", "POST /aluno/financeiro/cobrancas/" + UUID.randomUUID() + "/baixa",
             "GET /alunos", "GET /alunos/" + UUID.randomUUID() + "/contratos", "POST /alunos/" + UUID.randomUUID() + "/contratos",
             "POST /contratos/" + UUID.randomUUID() + "/cancelar", "GET /consultoria", "GET /consultoria/contratos",
@@ -122,18 +127,19 @@ class AcessoPausadoInterceptorTest {
 
     @Test
     void comAChaveDesligadaATravaNemConsultaOBanco() {
-        TravaPorContrato trava = new TravaPorContrato(new ContratosProperties(false), (aluno, situacao, agora) -> {
+        TravaPorContrato trava = new TravaPorContrato(new ContratosProperties(false), mock(ContratoPendenteRepository.class, chamada -> {
             throw new AssertionError("consultou o banco com a chave desligada");
-        });
+        }));
 
         assertThat(trava.contratoPendenteVencido(UUID.randomUUID(), UUID.randomUUID())).isFalse();
+        assertThat(trava.comContratoPendenteVencido(UUID.randomUUID())).isEmpty();
     }
 
     @Test
     void erroNaConsultaDaTravaSobeComo5xxEnuncaLibera() {
-        TravaPorContrato trava = new TravaPorContrato(new ContratosProperties(true), (aluno, situacao, agora) -> {
+        TravaPorContrato trava = new TravaPorContrato(new ContratosProperties(true), mock(ContratoPendenteRepository.class, chamada -> {
             throw new DataAccessResourceFailureException("banco fora do ar");
-        });
+        }));
         // O repositório do ATRASO nem é tocado: a trava do contrato vem antes e falha primeiro.
         AcessoPausadoInterceptor interceptor = new AcessoPausadoInterceptor(null, trava, null);
         var sessao = new UsuarioAutenticado(UUID.randomUUID(), UUID.randomUUID(), "ALUNO", UUID.randomUUID());

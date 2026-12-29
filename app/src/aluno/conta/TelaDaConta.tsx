@@ -18,6 +18,7 @@ import { useAluno } from '../../offline/AlunoProvider';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTemSenha } from '../../sessao/useTemSenha';
 import { espaco, LARGURA_MENU_LATERAL } from '../../tema/tokens';
+import { depoisDeFecharAsFolhas } from '../../ui/historicoDasFolhas';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
@@ -76,7 +77,7 @@ const semConexao = (erro: unknown) => erro instanceof ErroApi && erro.semConexao
  * cartões vão em colunas empilhadas pela altura medida (`ColunasMedidas`, a variante da `ui/Alvenaria` do Início e da Dieta:
  * o peso estimado não acompanha o Meu plano com N cobranças nem o Ciclo e deixava buraco): 1 no celular, 2 na faixa normal
  * e na larga, 3 na ultralarga (`dominio/colunasDaConta`), o Perfil no topo da primeira e "Sua consultoria" no da segunda.
- * `?secao=meu-perfil` (atalho da Comunidade) abre o Meu perfil no interruptor.
+ * `?secao=meu-perfil` (atalho da Comunidade) abre o Meu perfil no interruptor; `?secao=meus-dados` (atalho do ranking), Meus dados.
  */
 export function TelaDaConta() {
   const sessao = useSessao();
@@ -102,14 +103,23 @@ export function TelaDaConta() {
 
   // O atalho da Comunidade abre o Meu perfil pelo endereço (sem estado copiado num efeito); fechar tira o parâmetro.
   const pedidoDoAtalho = secao === CHAVE_DO_MEU_PERFIL;
+  // "Complete sua data de nascimento", no ranking.
+  const pedidoDosDados = secao === 'meus-dados';
   // O cartão da água abre as preferências pelo endereço (`?secao=aparencia`, 18/12), sem precisar de internet.
   const pedidoDaAparencia = secao === 'aparencia';
   // O "Minha academia" do exercício abre a folha pelo endereço (`?secao=academia`), também sem internet.
   const pedidoDaAcademia = secao === 'academia';
-  const detalhe: Detalhe | null = aberto ?? (pedidoDoAtalho && online ? 'perfil' : pedidoDaAparencia ? 'aparencia' : pedidoDaAcademia ? 'academia' : null);
+  // A seção fechada fica marcada até o endereço soltar o parâmetro: tirá-lo com a folha ainda aberta cairia na entrada dela
+  // no histórico, e a volta traria o `?secao=` (e a folha) de novo.
+  const [fechada, setFechada] = useState<string>();
+  if (fechada && !secao) setFechada(undefined);
+  const detalhe: Detalhe | null = aberto ?? (fechada === secao && secao ? null : pedidoDoAtalho && online ? 'perfil' : pedidoDosDados && online ? 'dados' : pedidoDaAparencia ? 'aparencia' : pedidoDaAcademia ? 'academia' : null);
   const fechar = () => {
     setAberto(null);
-    if (pedidoDoAtalho || pedidoDaAparencia || pedidoDaAcademia) router.setParams({ secao: undefined });
+    if (pedidoDoAtalho || pedidoDosDados || pedidoDaAparencia || pedidoDaAcademia) {
+      setFechada(secao);
+      depoisDeFecharAsFolhas(() => router.setParams({ secao: undefined }));
+    }
   };
   const { preferencias } = useTema();
 
@@ -214,7 +224,7 @@ export function TelaDaConta() {
       <ConfirmarSaida visivel={confirmandoSaida} aoFechar={() => setConfirmandoSaida(false)}
         aviso={avisoAoSair} />
       {detalhe === 'perfil' ? <DetalheMeuPerfil perfil={perfil} dados={dados} online={online} focarReservar={pedidoDoAtalho} aoFechar={fechar} /> : null}
-      {detalhe === 'dados' ? <DetalheMeusDados dados={dados} aoFechar={fechar} /> : null}
+      {detalhe === 'dados' ? <DetalheMeusDados dados={dados} aoFechar={fechar} aoSalvarNascimento={perfil.recarregar} /> : null}
       {detalhe === 'senha' && criarSenha ? <FolhaCriarSenha aoFechar={fechar} aoCriar={recarregarSenha} /> : null}
       {detalhe === 'senha' && !criarSenha ? <FolhaTrocarSenha aoFechar={fechar} aoSemSenha={recarregarSenha} /> : null}
       {detalhe === 'academia' ? <FolhaMinhaAcademia aoFechar={fechar} /> : null}

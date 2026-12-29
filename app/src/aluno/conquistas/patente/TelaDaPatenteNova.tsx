@@ -61,8 +61,8 @@ function Acoes({ svg, nome, aoFechar }: { svg: RefObject<Svg | null>; nome: stri
     setSaindo(true);
     setAviso(null);
     try {
-      setAviso(await exportarCartao(svg.current, 'patente-stories.png', compartilha ? 'stories' : 'baixar', dimensoesDoCartao('9:16'),
-        { id: ID_DO_CARTAO_DA_PATENTE, titulo: `Patente ${nome}` }));
+      setAviso(await exportarCartao(svg.current, 'elo-stories.png', compartilha ? 'stories' : 'baixar', dimensoesDoCartao('9:16'),
+        { id: ID_DO_CARTAO_DA_PATENTE, titulo: `Elo ${nome}` }));
     } catch (erro) {
       setAviso(textoDoErroDoCartao(erro));
     } finally {

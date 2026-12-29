@@ -132,6 +132,37 @@ class AlunoDataDeNascimentoIntegrationTest extends AbstractIntegrationTest {
                 .values()).containsOnlyNulls();
     }
 
+    @Test
+    void oAlunoPreencheOVazioEmMeusDadosENaoTrocaOGravado() throws Exception {
+        String id = criar(null, 200).path("id").asString();
+        JsonNode login = api.convidarEEntrar(treinador, UUID.fromString(id));
+        JsonNode antes = api.get("/aluno/meus-dados", login, 200);
+        assertThat(antes.path("dataNascimento").isNull()).isTrue();
+
+        JsonNode erro = meusDados(login, "1899-12-31", antes.path("versao").asLong(), 422);
+        assertThat(erro.path("fieldErrors").get(0).path("field").asString()).isEqualTo("dataNascimento");
+        assertThat(coluna(id)).isNull();
+
+        JsonNode depois = meusDados(login, NASCIMENTO, antes.path("versao").asLong(), 200);
+        assertThat(depois.path("dataNascimento").asString()).isEqualTo(NASCIMENTO);
+        assertThat(coluna(id)).isEqualTo(NASCIMENTO);
+        long versao = depois.path("versao").asLong();
+        assertThat(versao).isGreaterThan(antes.path("versao").asLong());
+
+        // Em branco e igual não têm efeito; outra data é do treinador.
+        assertThat(meusDados(login, "  ", versao, 200).path("dataNascimento").asString()).isEqualTo(NASCIMENTO);
+        assertThat(meusDados(login, NASCIMENTO, versao, 200).path("versao").asLong()).isEqualTo(versao);
+        assertThat(meusDados(login, "2000-02-29", versao, 409).path("codigo").asString())
+                .isEqualTo("DATA_NASCIMENTO_SO_PELO_TREINADOR");
+        assertThat(coluna(id)).isEqualTo(NASCIMENTO);
+        assertThat(banco.queryForObject("select count(*) from auditoria a where a.entidade_id = ?::uuid and a::text like ?",
+                Integer.class, id, "%" + NASCIMENTO + "%")).isZero();
+    }
+
+    private JsonNode meusDados(JsonNode login, String dataNascimento, long versao, int status) throws Exception {
+        return api.put("/aluno/meus-dados", login, Map.of("dataNascimento", dataNascimento, "versao", versao), status);
+    }
+
     /** O `timestamp` do erro é UTC e, depois das 21h de Brasília, traz a data de amanhã: não conta como repetir o valor. */
     private static String semHorario(JsonNode erro) {
         ObjectNode copia = (ObjectNode) erro.deepCopy();

@@ -63,7 +63,7 @@ async function capturar(page: Page, nome: string) {
 const semRolagemLateral = async (page: Page) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
-test('Início e Conquistas na temporada: quanto falta, a atual em destaque, o melhor rank e o resumo de cada uma, em todas as larguras', async ({ page }) => {
+test('Início e Conquistas na temporada: quanto falta, a atual em destaque, o melhor elo e o resumo de cada uma, em todas as larguras', async ({ page }) => {
   await preparar(page, LARGURAS[0]);
   const api = await naTemporada(page);
   await page.goto('/aluno');
@@ -114,12 +114,12 @@ test('Suas temporadas: a que está fechando avisa, a vazia diz o que vem e a fal
   await expect(page.getByText('Bronze III').first()).toBeVisible();
   resposta = { melhor: null, itens: [] };
   await page.getByRole('button', { name: 'Tentar de novo' }).click();
-  await expect(page.getByText('Quando esta temporada terminar, o seu rank final fica guardado aqui.')).toBeVisible();
+  await expect(page.getByText('Quando esta temporada terminar, o seu elo final fica guardado aqui.')).toBeVisible();
   resposta = { melhor: PRIMEIRA, itens: [{ ...PRIMEIRA, encerrada: false }] };
   await page.reload();
   await expect(page.getByText('Fechando')).toBeVisible();
   await page.getByRole('button', { name: /fechando\. Ver o resumo$/ }).click();
-  await expect(page.getByText('Rank até agora')).toBeVisible();
+  await expect(page.getByText('Elo até agora')).toBeVisible();
   await expect(page.getByText(/72 horas depois do fim/)).toBeVisible();
 });
 
@@ -138,12 +138,12 @@ function rotasDoFim(patenteNova: PatenteNova | null = null) {
 }
 
 for (const [largura, tema, onde] of [[360, 'CLARO', '/aluno'], [390, 'ESCURO', '/aluno/conquistas'], [1280, 'CLARO', '/aluno']] as const) {
-  test(`fim da temporada: rank final e resumo, depois a nova, uma vez só e sem confete (${largura} px, ${onde})`, async ({ page }) => {
+  test(`fim da temporada: elo final e resumo, depois a nova, uma vez só e sem confete (${largura} px, ${onde})`, async ({ page }) => {
     await preparar(page, largura, tema);
     const { conta, respostas } = rotasDoFim();
     const api = await naTemporada(page, respostas);
     await page.goto(onde);
-    await expect(page.getByRole('dialog', { name: 'Temporada 1 · 2027 encerrada. Seu rank final: Ouro I.' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Temporada 1 · 2027 encerrada. Seu elo final: Ouro I.' })).toBeVisible();
     const continuar = page.getByRole('button', { name: 'Continuar' });
     await expect(continuar).toBeVisible();
     await expect(tela(page).getByRole('heading', { name: 'Ouro I' })).toBeVisible();
@@ -212,7 +212,9 @@ for (const [largura, tema] of [[390, 'CLARO'], [1280, 'ESCURO']] as const) {
         }
         return json(route, {
           ...base, periodo: 'TEMPORADA', mes: null,
-          primeiros: [{ posicao: 1, nome: 'Pessoa Um', xp: 290, ehVoce: false }, { posicao: 2, nome: ALUNO.nome, xp: 183, ehVoce: true }, { posicao: 2, nome: 'Pessoa Três', xp: 183, ehVoce: false }],
+          primeiros: [{ posicao: 1, nome: 'Pessoa Um', xp: 290, ehVoce: false, autorId: 'c1', patente: PLATINA_III },
+            { posicao: 2, nome: ALUNO.nome, xp: 183, ehVoce: true, autorId: ALUNO.id, patente: RESUMO.patente },
+            { posicao: 2, nome: 'Pessoa Três', xp: 183, ehVoce: false, autorId: 'c3', patente: RESUMO.patente }],
         } satisfies Ranking);
       },
     });

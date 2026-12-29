@@ -106,6 +106,20 @@ export function semAcento(texto: string): string {
   return texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 }
 
+/** O nome antigo (e o que a pessoa chama) do elo: quem busca por eles acha também o "elo". */
+const CHAMAM_O_ELO = /^(elos?|patentes?|ranks?|nivel|niveis)$/;
+
+/**
+ * Onde a palavra digitada está no alvo (os dois sem acento e em minúsculas); `null` = não está. "elo" só casa como palavra
+ * inteira: por trecho acharia "modelo", "pelo" e "elogio".
+ */
+export function acharNaBusca(alvo: string, palavra: string): { inicio: number; tamanho: number } | null {
+  const direta = palavra === 'elo' || palavra === 'elos' ? -1 : alvo.indexOf(palavra);
+  if (direta >= 0) return { inicio: direta, tamanho: palavra.length };
+  const elo = CHAMAM_O_ELO.test(palavra) ? /\belos?\b/.exec(alvo) : null;
+  return elo ? { inicio: elo.index, tamanho: elo[0].length } : null;
+}
+
 /** Parte do caminho antes da query: é a que `podeAcessarTela` entende. */
 export function caminhoDoHref(href: string): string {
   const fim = href.indexOf('?');
@@ -146,7 +160,7 @@ export function buscarTelas(texto: string, permitidas: readonly TelaDoCatalogo[]
   permitidas.forEach((tela, ordem) => {
     const nome = semAcento(tela.rotulo);
     const todo = [nome, semAcento(tela.secao ?? ''), semAcento(tela.lugar ?? ''), ...tela.palavras.map(semAcento)].join(' ');
-    if (!palavras.every((p) => todo.includes(p))) return;
+    if (!palavras.every((p) => acharNaBusca(todo, p))) return;
     const peso = nome.startsWith(consulta) ? 0 : nome.includes(consulta) ? 1 : palavras.every((p) => nome.includes(p)) ? 2 : 3;
     pontuados.push({ tela, ordem, peso });
   });
@@ -297,7 +311,7 @@ const ORIGEM_NO_CELULAR: readonly [string, string][] = [
   ['/aluno/ciclo', '/aluno/conta'],
   // O histórico do sino abre pelo Início (N5, 21/12).
   ['/aluno/notificacoes', '/aluno'],
-  // As conquistas abrem pelo cartão da patente do Início.
+  // As conquistas abrem pelo cartão do elo do Início.
   ['/aluno/conquistas', '/aluno'],
   ['/aluno/exames', '/aluno/conta'],
   ['/aluno/mensagens', '/aluno/conta'],

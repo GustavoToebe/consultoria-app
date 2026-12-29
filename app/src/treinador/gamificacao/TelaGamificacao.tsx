@@ -17,7 +17,7 @@ import { useCarregar } from '../../ui/useCarregar';
 import { CartaoDosEmblemas } from './CartaoDosEmblemas';
 import { OQueOAlunoVe } from './OQueOAlunoVe';
 
-/** Área útil em que a explicação abre em duas colunas (as oito patentes ainda cabem em linha na metade). */
+/** Área útil em que a explicação abre em duas colunas (os oito elos ainda cabem em linha na metade). */
 const DUAS_COLUNAS = 1240;
 const VAO = espaco(3);
 
@@ -29,7 +29,7 @@ const VAO = espaco(3);
 export function TelaGamificacao() {
   return (
     <Tela largura={LARGURA_LISTA} bordas={['top']}>
-      <Cabecalho titulo="Gamificação" descricao="Patentes, emblemas e o ranking que os seus alunos veem no app." />
+      <Cabecalho titulo="Gamificação" descricao="Elos, emblemas e o ranking que os seus alunos veem no app." />
       <Conteudo />
     </Tela>
   );
@@ -61,7 +61,7 @@ function Conteudo() {
 
   const topo = () => {
     if (chaves.dados && area) {
-      return <OQueOAlunoVe dados={chaves.dados} modo={regras.dados?.modo} salvando={salvando} falha={falha} aoSalvar={(v) => void salvar(v)} largura={area - recuo} />;
+      return <OQueOAlunoVe dados={chaves.dados} modo={regras.dados?.modo} semNascimento={regras.dados?.semDataDeNascimento} salvando={salvando} falha={falha} aoSalvar={(v) => void salvar(v)} largura={area - recuo} />;
     }
     return chaves.erro
       ? <MensagemErro texto={textoDoErro(chaves.erro)} erro={chaves.erro} tentarDeNovo={chaves.recarregar} />
@@ -85,7 +85,7 @@ function Conteudo() {
     const emblemas = <CartaoDosEmblemas emblemas={r.emblemas} modo={r.modo} />;
     const ranking = <CartaoDoRanking regras={r} leitor="equipe" largura={largura} desligado={semRanking} />;
     if (!duas) return <View style={estilos.coluna}>{temporada}{patentes}{xp}{sequencia}{emblemas}{ranking}</View>;
-    // Coluna fixa por cartão: abrir uma patente ou uma família nunca troca ninguém de lado.
+    // Coluna fixa por cartão: abrir um elo ou uma família nunca troca ninguém de lado.
     return (
       <View style={estilos.colunas} {...({ dataSet: { colunasLivres: 'sim' } } as object)}>
         <View testID="gamificacao-coluna-1" style={[estilos.coluna, estilos.metade]}>{patentes}{emblemas}</View>

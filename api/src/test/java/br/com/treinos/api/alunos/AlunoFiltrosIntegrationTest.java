@@ -231,6 +231,29 @@ class AlunoFiltrosIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void semDataDeNascimentoRespeitaAConsultoriaEATravaDosProprios() throws Exception {
+        JsonNode membro = membroCom(Set.of("ALUNO_LER"));
+        String perfilTravado = api.post("/perfis", admin, Map.of("nome", "Travado", "permissoes", Set.of("ALUNO_LER"),
+                "soAlunosProprios", true), 200).path("id").asString();
+        JsonNode convite = api.post("/usuarios/convites", admin, Map.of("nome", "Membro fictício",
+                "email", ApiDeTeste.emailUnico("travado"), "perfilId", perfilTravado), 200);
+        JsonNode travado = api.post("/publico/convites-equipe/aceitar", null,
+                Map.of("codigo", convite.path("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
+
+        aluno("Ana sem data");
+        aluno("Bruno do travado sem data", travado);
+        UUID carla = aluno("Carla com data", travado);
+        banco.update("update aluno set data_nascimento = date '1990-01-01' where id = ?", carla);
+        JsonNode outra = api.novoTreinador();
+        api.criarAluno(outra, "Dora de fora sem data");
+
+        assertThat(nomes(listar(admin, "semNascimento=true"))).containsExactly("Ana sem data", "Bruno do travado sem data");
+        assertThat(nomes(listar(admin, "semNascimento=false"))).hasSize(3);
+        assertThat(nomes(listar(membro, "semNascimento=true"))).hasSize(2);
+        assertThat(nomes(listar(travado, "semNascimento=true"))).containsExactly("Bruno do travado sem data");
+    }
+
+    @Test
     void valorDesconhecidoE400SemRepetirOValor() throws Exception {
         for (String consulta : List.of("acesso=TALVEZ", "atualizacao=QUALQUERCOISA", "plano=TALVEZ", "pasta=VENCIDA",
                 "registro=HA_MAIS_DE_3", "situacao=ALGUNS")) {
