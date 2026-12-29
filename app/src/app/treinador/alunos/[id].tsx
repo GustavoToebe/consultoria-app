@@ -108,7 +108,11 @@ export default function FichaAluno() {
   };
   // Mudou alguma pasta (aqui ou pelo resumo): resumo, frequência e lista de pastas buscam de novo.
   const [geracaoPastas, setGeracaoPastas] = useState(0);
-  const mudouPastas = () => setGeracaoPastas((g) => g + 1);
+  const mudouPastas = () => {
+    // O Resumo não pode voltar dizendo "Sem próxima atualização" logo depois de ela ser criada.
+    if (id) esquecerDaSessao(`resumo-atualizacao:${id}`);
+    setGeracaoPastas((g) => g + 1);
+  };
   // Encerrar o contrato ou inativar pelo painel do menu ⋯ muda as cobranças: o cartão Plano contratado é remontado.
   const [geracaoFinanceiro, setGeracaoFinanceiro] = useState(0);
   const acompanhamento = useAcompanhamentoDoAluno(id ?? '', geracaoPastas);

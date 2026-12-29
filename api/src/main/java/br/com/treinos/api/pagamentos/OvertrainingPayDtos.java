@@ -25,8 +25,7 @@ public final class OvertrainingPayDtos {
     public record OvertrainingPayResposta(String situacao, Etapas etapas, String tipoPessoa, String documentoMascarado,
                                           String nomeTitular, String emailFinanceiro, String telefoneMascarado,
                                           String cep, String enderecoResumo, Long rendaMensalCentavos,
-                                          String bancoCodigo, String bancoNome, String agenciaMascarada,
-                                          String contaMascarada, String tipoConta, boolean repasseAutomatico,
+                                          boolean repasseAutomatico,
                                           String onboardingUrl,
                                           long cobrancasLiquidadas, Instant homologadaEm,
                                           CobrancaTesteResposta cobrancaTesteAtiva, Long versao) {
@@ -41,8 +40,7 @@ public final class OvertrainingPayDtos {
                                                String endereco, String numeroEndereco, String bairro,
                                                String enderecoResumo,
                                                Long rendaMensalCentavos, String tipoEmpresa, LocalDate dataNascimento,
-                                               String bancoCodigo, String bancoNome, String agencia, String conta,
-                                               String tipoConta, Boolean repasseAutomatico,
+                                               Boolean repasseAutomatico,
                                                Boolean rotacionarWebhook, Long versao) {
         @Override
         public String toString() {

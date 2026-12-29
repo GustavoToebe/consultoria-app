@@ -31,7 +31,15 @@ function opcoesDe(comuns: readonly number[], marcados: readonly number[], ordem:
 }
 
 /** Campo "Outro peso" + "Adicionar" de uma lista de pesos. */
-export function OutroPeso({ rotulo, lista, maximo, aoAdicionar }: { rotulo: string; lista: readonly number[]; maximo: number; aoAdicionar: (kg: number) => void }) {
+export function OutroPeso({ rotulo, rotuloAcessivel = rotulo, lista, maximo, autoFocus, aoAdicionar }: {
+  rotulo: string;
+  /** Nome para o leitor de tela quando o rótulo visível se repete na tela ("Outro peso, do lado esquerdo"). */
+  rotuloAcessivel?: string;
+  lista: readonly number[];
+  maximo: number;
+  autoFocus?: boolean;
+  aoAdicionar: (kg: number) => void;
+}) {
   const [valor, setValor] = useState<number | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const cheio = lista.length >= maximo;
@@ -45,9 +53,9 @@ export function OutroPeso({ rotulo, lista, maximo, aoAdicionar }: { rotulo: stri
   return (
     <View style={estilos.outro}>
       <View style={estilos.campo}>
-        <CampoNumerico rotulo={rotulo} sufixo="kg" sufixoNaCaixa valor={valor} aoMudar={(v) => { setValor(v); setErro(null); }} mascara={mascara} erro={erro} />
+        <CampoNumerico rotulo={rotulo} rotuloAcessivel={rotuloAcessivel} autoFocus={autoFocus} sufixo="kg" sufixoNaCaixa valor={valor} aoMudar={(v) => { setValor(v); setErro(null); }} mascara={mascara} erro={erro} />
       </View>
-      <Botao rotulo="Adicionar" rotuloAcessivel={`Adicionar: ${rotulo.toLowerCase()}`} tipo="acao" aoTocar={adicionar} desabilitado={cheio}
+      <Botao rotulo="Adicionar" rotuloAcessivel={`Adicionar: ${rotuloAcessivel.toLowerCase()}`} tipo="acao" aoTocar={adicionar} desabilitado={cheio}
         motivo={cheio ? `No máximo ${maximo}.` : undefined} />
     </View>
   );

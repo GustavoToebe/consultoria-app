@@ -39,7 +39,7 @@ import java.util.UUID;
  * chave não colide com um registro aceito. As demais recusas (data, id repetido, versão alheia) só saem na resposta, para
  * nunca sobrescrever um registro aceito. Leituras devolvem apenas o que foi aceito.</p>
  *
- * <p>Pasta concluída que já não é a atual: o item com data depois do dia da conclusão volta {@code RECUSADO} com
+ * <p>Pasta concluída que já não é a atual: o item com data depois do dia-limite volta {@code RECUSADO} com
  * {@code codigo PASTA_CONCLUIDA} ({@link TravaDaPastaConcluida}) e não é gravado (reabrir a pasta solta a trava). A checagem
  * vem logo depois de "Mobilidade não encontrada": quem não é dono da versão nunca descobre a conclusão.</p>
  */

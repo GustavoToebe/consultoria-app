@@ -330,9 +330,7 @@ public class OvertrainingPayService {
                     d.nomeTitular(), d.emailFinanceiro(),
                     mascararTelefone(d.telefoneLimpo()),
                     d.cep(), d.enderecoResumo(), d.rendaMensalCentavos(),
-                    d.bancoCodigo(), d.bancoNome(),
-                    mascararAgencia(d.agencia()), mascararConta(d.conta()),
-                    d.tipoConta(), d.repasseAutomatico() == null || d.repasseAutomatico(),
+                    d.repasseAutomatico() == null || d.repasseAutomatico(),
                     SubcontaAsaas.Situacao.NAO_CONFIGURADA, null, agora);
             SubcontaAsaas gravada;
             try {
@@ -370,10 +368,7 @@ public class OvertrainingPayService {
             s.atualizarDados(d.tipoPessoa(), docCifrado, docMascarado, d.nomeTitular(), d.emailFinanceiro(),
                     d.telefoneLimpo() != null ? mascararTelefone(d.telefoneLimpo()) : null,
                     d.cep(), d.enderecoResumo(), d.rendaMensalCentavos(),
-                    d.bancoCodigo(), d.bancoNome(),
-                    d.agencia() != null ? mascararAgencia(d.agencia()) : null,
-                    d.conta() != null ? mascararConta(d.conta()) : null,
-                    d.tipoConta(), d.repasseAutomatico() == null ? s.isRepasseAutomatico() : d.repasseAutomatico(), agora);
+                    d.repasseAutomatico() == null ? s.isRepasseAutomatico() : d.repasseAutomatico(), agora);
             if (tokenParaSalvar != null) {
                 s.rotacionarWebhook(cifra.cifrar(consultoriaId, tokenParaSalvar),
                         agora.plus(VALIDADE_TOKEN_ANTERIOR), agora);
@@ -390,8 +385,7 @@ public class OvertrainingPayService {
             return new OvertrainingPayResposta(
                     SubcontaAsaas.Situacao.NAO_CONFIGURADA.name(),
                     new Etapas(false, false, false, false),
-                    null, null, null, null, null, null, null, null,
-                    null, null, null, null, null, true,
+                    null, null, null, null, null, null, null, null, true,
                     null, 0L, null, null, null);
         }
         SubcontaAsaas s = opt.get();
@@ -407,8 +401,7 @@ public class OvertrainingPayService {
                 new Etapas(true, docsAprovados, homologada, homologada),
                 s.getTipoPessoa().name(), s.getDocumentoMascarado(), s.getNomeTitular(), s.getEmailFinanceiro(),
                 s.getTelefoneMascarado(), s.getCep(), s.getEnderecoResumo(), s.getRendaMensalCentavos(),
-                s.getBancoCodigo(), s.getBancoNome(), s.getAgenciaMascarada(), s.getContaMascarada(),
-                s.getTipoConta().name(), s.isRepasseAutomatico(),
+                s.isRepasseAutomatico(),
                 s.getOnboardingUrl(), liquidadas, s.getHomologadaEm(),
                 cobrancaTesteDe(s), s.getVersao());
     }
@@ -436,8 +429,7 @@ public class OvertrainingPayService {
                                   String emailFinanceiro, String telefoneLimpo, String cep, String endereco,
                                   String numeroEndereco, String bairro, String enderecoResumo,
                                   Long rendaMensalCentavos, String tipoEmpresa, LocalDate dataNascimento,
-                                  String bancoCodigo, String bancoNome, String agencia, String conta,
-                                  SubcontaAsaas.TipoConta tipoConta, Boolean repasseAutomatico) {
+                                  Boolean repasseAutomatico) {
     }
 
     private record SubcontaSnapshot(UUID id, String apiKeyCifrada, String documentoCifrado, String walletId,
@@ -481,26 +473,6 @@ public class OvertrainingPayService {
         String email = textoLimpo(r.emailFinanceiro());
         if (email == null || email.length() > 160 || !email.contains("@")) {
             erros.add(new ApiError.FieldError("emailFinanceiro", "Informe um e-mail financeiro válido."));
-        }
-        String bancoCodigo = textoLimpo(r.bancoCodigo());
-        if (bancoCodigo == null || bancoCodigo.length() > 10) {
-            erros.add(new ApiError.FieldError("bancoCodigo", "Informe o código do banco."));
-        }
-        String bancoNome = textoLimpo(r.bancoNome());
-        if (bancoNome == null || bancoNome.length() > 80) {
-            erros.add(new ApiError.FieldError("bancoNome", "Informe o nome do banco."));
-        }
-        String agencia = textoLimpo(r.agencia());
-        if (agencia == null && criando) {
-            erros.add(new ApiError.FieldError("agencia", "Informe a agência."));
-        }
-        String conta = textoLimpo(r.conta());
-        if (conta == null && criando) {
-            erros.add(new ApiError.FieldError("conta", "Informe o número da conta."));
-        }
-        SubcontaAsaas.TipoConta tipoConta = parseEnum(SubcontaAsaas.TipoConta.class, r.tipoConta());
-        if (tipoConta == null) {
-            erros.add(new ApiError.FieldError("tipoConta", "Escolha CORRENTE, POUPANCA ou PAGAMENTO."));
         }
         Long renda = r.rendaMensalCentavos();
         if (criando ? renda == null || renda <= 0 : renda != null && renda < 0) {
@@ -552,7 +524,6 @@ public class OvertrainingPayService {
         }
         return new DadosValidados(tipoPessoa, docLimpo, nome, email, telefoneLimpo, cepLimpo,
                 endereco, numero, bairro, resumo, r.rendaMensalCentavos(), tipoEmpresa, dataNascimento,
-                bancoCodigo, bancoNome, agencia, conta, tipoConta,
                 r.repasseAutomatico());
     }
 
@@ -565,22 +536,6 @@ public class OvertrainingPayService {
                     + "/" + digitos.substring(8, 12) + "-**";
         }
         return "****";
-    }
-
-    static String mascararAgencia(String agencia) {
-        String limpa = agencia.strip();
-        if (limpa.length() <= 2) {
-            return "*".repeat(limpa.length());
-        }
-        return "*".repeat(Math.min(8, limpa.length() - 2)) + limpa.substring(limpa.length() - 2);
-    }
-
-    static String mascararConta(String conta) {
-        String limpa = conta.strip();
-        if (limpa.length() <= 3) {
-            return "*".repeat(limpa.length());
-        }
-        return "*".repeat(Math.min(12, limpa.length() - 3)) + limpa.substring(limpa.length() - 3);
     }
 
     static String mascararTelefone(String digitos) {

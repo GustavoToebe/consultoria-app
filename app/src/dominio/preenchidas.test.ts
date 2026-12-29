@@ -63,10 +63,13 @@ describe('treino de outro dia sem salvar', () => {
 });
 
 it('a situação de cada série', () => {
-  const de = (registro: { concluida: boolean; situacao: string } | null, rascunho: RascunhoDaSerie | null, online = true) => textoDaSituacao({ registro, rascunho, pronta: false, online });
+  const de = (registro: { concluida: boolean; situacao: string } | null, rascunho: RascunhoDaSerie | null, online = true, salvaSemReps = true) => textoDaSituacao({ registro, rascunho, pronta: false, salvaSemReps, online });
   expect(de({ concluida: true, situacao: 'ENVIADO' }, null)).toBe('Salva');
   expect(de({ concluida: true, situacao: 'LOCAL' }, null, false)).toBe('Salva, aguardando internet');
-  expect(de(null, r({ carga: 40 }))).toBe('Falta tocar no ✓');
+  expect(de(null, r({ carga: 40 }))).toBe('Faltam as repetições. Se não quiser anotar, toque no ✓');
+  // Com sugestão na tela o ✓ grava a repetição sugerida; a do "Repetir" também só espera o toque.
+  expect(de(null, r({ carga: 40 }), true, false)).toBe('Falta tocar no ✓');
+  expect(de(null, r({ carga: 40, repeticoes: 8, repetido: true }))).toBe('Falta tocar no ✓');
   expect(de(null, null)).toBeNull();
 });
 

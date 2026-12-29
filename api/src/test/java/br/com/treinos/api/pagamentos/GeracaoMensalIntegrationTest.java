@@ -122,15 +122,33 @@ class GeracaoMensalIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void testeGratisEncerradoNaoGeraEAssinandoVoltaAGerar() throws Exception {
+    void testeGratisEncerradoNaoGeraEAssinandoRetomaDaCompetenciaCorrenteSemOsMesesParados() throws Exception {
         UUID aluno = aluno();
         contratar(aluno, "MENSAL", hoje, hoje.getDayOfMonth());
         direitos(1, "TRIAL", hoje.minusDays(1), "TESTE");
+        direitos(2, "TRIAL", hoje.minusDays(1), "TESTE"); // segue parada: não é retomada
+        assertThat(retomadaEm()).isNull();
 
         assertThat(rotina.rodarNa(consultoria, hoje.plusMonths(2)).cobrancas()).isZero();
 
-        direitos(2, "ATIVA", null, "PRO");
-        assertThat(rotina.rodarNa(consultoria, hoje.plusMonths(2)).cobrancas()).isEqualTo(2);
+        direitos(3, "ATIVA", null, "PRO");
+        assertThat(retomadaEm()).isEqualTo(hoje);
+        // O relógio do banco não anda no teste: a assinatura "dois meses depois" vai direto na marca.
+        jdbc.update("update direitos_locais set cobrancas_retomadas_em = ? where consultoria_id = ?", hoje.plusMonths(2),
+                consultoria);
+        assertThat(rotina.rodarNa(consultoria, hoje.plusMonths(2)).cobrancas()).isEqualTo(1);
+        assertThat(competencias(aluno)).containsExactly(hoje.toString(), hoje.plusMonths(2).toString());
+
+        // Depois de retomada, a rotina que falhar por meses recupera todos, e outro aviso da Central não move a marca.
+        direitos(4, "ATIVA", null, "PRO");
+        assertThat(retomadaEm()).isEqualTo(hoje.plusMonths(2));
+        assertThat(rotina.rodarNa(consultoria, hoje.plusMonths(5)).cobrancas()).isEqualTo(3);
+        assertThat(competencias(aluno)).containsExactly(hoje.toString(), hoje.plusMonths(2).toString(),
+                hoje.plusMonths(3).toString(), hoje.plusMonths(4).toString(), hoje.plusMonths(5).toString());
+    }
+
+    private LocalDate retomadaEm() {
+        return contas.cobrancasRetomadasEm(consultoria);
     }
 
     private void direitos(long versao, String situacao, LocalDate vigenteAte, String plano) {

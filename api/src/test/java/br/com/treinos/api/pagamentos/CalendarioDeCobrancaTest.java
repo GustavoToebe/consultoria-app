@@ -211,4 +211,15 @@ class CalendarioDeCobrancaTest {
         assertThat(competencia).isEqualTo(ancora);
         assertThat(CalendarioDeCobranca.vencimento(competencia, 5, null)).isEqualTo(d("2027-07-05"));
     }
+
+    @Test
+    void depoisDoTesteEncerradoPulaSoOQueJaTinhaVencidoNaRetomada() {
+        // Início no dia 25, vencimento no dia 22: a de 25/12 só vence em 22/01, então assinar em 03/01 ainda a cobra.
+        LocalDate ancora = d("2027-10-25");
+        assertThat(CalendarioDeCobranca.semOsMesesParados(ancora, PeriodoDoPlano.MENSAL, d("2027-12-25"), d("2027-11-25"),
+                22, d("2028-01-03"))).isEqualTo(d("2027-12-25"));
+        // Assinando só em março, ficam para trás as vencidas e sobra a primeira que ainda vence.
+        assertThat(CalendarioDeCobranca.semOsMesesParados(ancora, PeriodoDoPlano.MENSAL, d("2027-12-25"), d("2027-11-25"),
+                22, d("2028-03-03"))).isEqualTo(d("2028-02-25"));
+    }
 }

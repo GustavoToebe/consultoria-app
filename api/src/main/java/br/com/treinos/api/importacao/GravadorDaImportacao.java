@@ -281,6 +281,10 @@ class GravadorDaImportacao {
         }
         boolean estavaAtivo = !novo && situacoes.getOrDefault(atual, atual.isAtivo());
         boolean ativo = situacao == null ? (novo || estavaAtivo) : situacao;
+        // A mesma recusa da ficha e do lote, antes de qualquer efeito da linha (vaga, dados), na prévia e na confirmação.
+        if (estavaAtivo && !ativo && alunoService.temContratoFechadoVigente(atual)) {
+            throw falha(linha, "situacao", AlunoService.MENSAGEM_CONTRATO_FECHADO_VIGENTE);
+        }
         LocalDate nascimento = nascimentoFinal(novo, atual == null ? null : atual.getDataNascimento(), leitura(linha, config, "nascimento"), data1904);
         Sexo sexo = sexoFinal(novo, atual == null ? null : atual.getSexo(), leitura(linha, config, "sexo"));
         String cpf = cpfFinal(novo, atual, leitura(linha, config, "cpf"), indice, regra);

@@ -59,6 +59,19 @@ final class CalendarioDeCobranca {
     }
 
     /**
+     * Depois de um teste encerrado: pula o que é anterior à competência corrente no dia da retomada e já tinha vencido
+     * nesse dia. O que ainda vence depois da retomada não é retroativo e é cobrado.
+     */
+    static LocalDate semOsMesesParados(LocalDate ancora, PeriodoDoPlano periodo, LocalDate competencia,
+                                       LocalDate maiorCoberta, int diaVencimento, LocalDate retomadaEm) {
+        LocalDate corrente = primeiraCompetencia(ancora, periodo, retomadaEm, false);
+        while (competencia.isBefore(corrente) && vencimento(competencia, diaVencimento, null).isBefore(retomadaEm)) {
+            competencia = proximaCompetencia(ancora, periodo, competencia, maiorCoberta);
+        }
+        return competencia;
+    }
+
+    /**
      * As competências que contratar cria agora, em ordem: a primeira e, em plano recorrente, cada seguinte até a primeira com
      * vencimento a partir de {@code hoje} (a mesma regra de {@code GeradorDeCobrancas.garantirAteHoje}, sem banco).
      */

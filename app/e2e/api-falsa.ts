@@ -194,7 +194,7 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'GET /financeiro/overtraining-pay': {
       corpo: {
         situacao: 'NAO_CONFIGURADA',
-        etapas: { titular: false, contaRepasse: false, documentos: false, cobrancaTeste: false },
+        etapas: { titular: false, documentos: false, cobrancaTeste: false },
         tipoPessoa: null,
         documentoMascarado: null,
         nomeTitular: null,
@@ -203,11 +203,6 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
         cep: null,
         enderecoResumo: null,
         rendaMensalCentavos: null,
-        bancoCodigo: null,
-        bancoNome: null,
-        tipoConta: null,
-        agenciaMascarada: null,
-        contaMascarada: null,
         repasseAutomatico: true,
         onboardingUrl: null,
         cobrancasLiquidadas: 0,

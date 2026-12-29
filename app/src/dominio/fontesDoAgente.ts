@@ -28,20 +28,21 @@ export const TIPOS_DA_FONTE: Readonly<Record<TipoDaFonte, string>> = {
   PDF: 'PDF', DOCX: 'Word', PLANILHA: 'Planilha', TEXTO: 'Texto colado', IMAGEM: 'Imagem', PDF_ESCANEADO: 'PDF escaneado',
 };
 
-/** Sem `usarEmPosts`: a API guarda o campo, mas o criador de posts ainda não consulta fontes (28/12). */
-export type UsoDaFonte = Exclude<keyof UsosDaFonte, 'usarEmPosts'>;
-type Usos = Pick<UsosDaFonte, UsoDaFonte>;
-export const USOS_DA_FONTE: readonly { valor: UsoDaFonte; rotulo: string }[] = [{ valor: 'usarEmTreinos', rotulo: 'Treinos' }, { valor: 'usarEmDietas', rotulo: 'Dietas' }];
+export type UsoDaFonte = keyof UsosDaFonte;
+type Usos = UsosDaFonte;
+/** Treinos e Dietas: o Over consulta na conversa; Posts: ao escrever um post. */
+export const USOS_DA_FONTE: readonly { valor: UsoDaFonte; rotulo: string }[] = [
+  { valor: 'usarEmTreinos', rotulo: 'Treinos' }, { valor: 'usarEmDietas', rotulo: 'Dietas' }, { valor: 'usarEmPosts', rotulo: 'Posts' },
+];
 export const TODOS_OS_USOS: readonly UsoDaFonte[] = USOS_DA_FONTE.map((u) => u.valor);
 export const usosMarcados = (f: Usos): UsoDaFonte[] => TODOS_OS_USOS.filter((u) => f[u]);
+/** Os três sempre por extenso: no envio, sem o campo a API o marca. */
 export const camposDosUsos = (marcados: readonly UsoDaFonte[]): Usos =>
-  ({ usarEmTreinos: marcados.includes('usarEmTreinos'), usarEmDietas: marcados.includes('usarEmDietas') });
-/** No envio o Posts vai desmarcado por extenso: sem o campo, a API o marca. */
-export const usosDoEnvio = (marcados: readonly UsoDaFonte[]): UsosDaFonte => ({ ...camposDosUsos(marcados), usarEmPosts: false });
-/** "Treinos e Dietas"; nulo sem nenhum. */
+  ({ usarEmTreinos: marcados.includes('usarEmTreinos'), usarEmDietas: marcados.includes('usarEmDietas'), usarEmPosts: marcados.includes('usarEmPosts') });
+/** "Treinos, Dietas e Posts"; nulo sem nenhum. */
 export const textoDosUsos = (f: Usos): string | null => juntar(USOS_DA_FONTE.filter((u) => f[u.valor]).map((u) => u.rotulo)) || null;
 
-/** Fonte sem Treinos nem Dietas (as antigas só de Posts chegam assim): o Over não a consulta. */
+/** Fonte sem nenhum uso marcado: o Over não a consulta. */
 export const ESCOLHA_ONDE_USAR = 'Escolha onde usar';
 
 /** O servidor ainda trabalha nela (a leitura ou só o resumo): a tela relê sozinha. */

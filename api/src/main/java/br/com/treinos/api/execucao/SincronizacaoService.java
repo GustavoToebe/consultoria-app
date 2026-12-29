@@ -42,7 +42,7 @@ import java.util.UUID;
  * lista {@code etapas} é obrigatória (vazia = nada registrado) e o total e a carga da série são calculados aqui, a
  * partir dela; o que o cliente manda nesses dois campos é ignorado. Assim um envio sem detalhe nunca apaga um detalhe.</p>
  *
- * <p>Pasta concluída que já não é a atual: a série com data depois do dia da conclusão volta {@code RECUSADO} com
+ * <p>Pasta concluída que já não é a atual: a série com data depois do dia-limite volta {@code RECUSADO} com
  * {@code codigo PASTA_CONCLUIDA} (regra e definição de "atual" em {@link TravaDaPastaConcluida}). A checagem vem logo depois
  * de "Plano não encontrado": quem não é dono da versão nunca descobre que a pasta foi concluída.</p>
  */

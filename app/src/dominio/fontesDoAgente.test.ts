@@ -1,7 +1,7 @@
 import type { PrevisaoDaFonte } from '../api/tipos';
 import {
   buscarFontes, camposDosUsos, emAndamento, linhaDaFonte, motivoDaPrevisao, motivoDoArquivoDaFonte, motivoParaNaoEnviar, nomesNoTrecho, quantasFontes, resumoDoEnvio, textoDosUsos, textoDoOcultado,
-  usoDoEspaco, usosDoEnvio, usosMarcados,
+  usoDoEspaco, TODOS_OS_USOS, usosMarcados,
 } from './fontesDoAgente';
 
 const previsao = (p: Partial<PrevisaoDaFonte> = {}): PrevisaoDaFonte =>
@@ -37,15 +37,13 @@ describe('fontes do Over', () => {
 
   it('textos da fonte', () => {
     const usos = camposDosUsos(['usarEmDietas', 'usarEmTreinos']);
-    // Sem `usarEmPosts`: mudar os usos no detalhe conserva o que está guardado.
-    expect(usos).toEqual({ usarEmTreinos: true, usarEmDietas: true });
+    expect(usos).toEqual({ usarEmTreinos: true, usarEmDietas: true, usarEmPosts: false });
     expect(usosMarcados(usos)).toEqual(['usarEmTreinos', 'usarEmDietas']);
     expect(textoDosUsos(usos)).toBe('Treinos e Dietas');
-    expect(usosDoEnvio(['usarEmTreinos'])).toEqual({ usarEmTreinos: true, usarEmDietas: false, usarEmPosts: false });
-    // A antiga marcada só para Posts conta como sem uso: a tela pede para escolher.
-    const soPosts = { usarEmTreinos: false, usarEmDietas: false, usarEmPosts: true };
-    expect(textoDosUsos(soPosts)).toBeNull();
-    expect(usosMarcados(soPosts)).toEqual([]);
+    const soPosts = camposDosUsos(['usarEmPosts']);
+    expect(textoDosUsos(soPosts)).toBe('Posts');
+    expect(usosMarcados(soPosts)).toEqual(['usarEmPosts']);
+    expect(textoDosUsos(camposDosUsos(TODOS_OS_USOS))).toBe('Treinos, Dietas e Posts');
     expect([0, 1, 3].map(quantasFontes)).toEqual(['Nenhuma fonte', '1 fonte', '3 fontes']);
     expect(textoDosUsos(camposDosUsos([]))).toBeNull();
     expect(textoDoOcultado({ CPF: 2, EMAIL: 1, CEP: 0 })).toBe('2 CPFs e 1 e-mail');

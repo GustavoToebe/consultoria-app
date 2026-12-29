@@ -43,11 +43,21 @@ class GeradorDeCobrancas {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     int garantirAteHoje(ContratacaoAluno contratacao, LocalDate hoje) {
+        return garantirAteHoje(contratacao, hoje, null);
+    }
+
+    /**
+     * Como {@link #garantirAteHoje(ContratacaoAluno, LocalDate)}, sem criar competência anterior à corrente em
+     * {@code retomadaEm} (a mesma de contratar sem os meses anteriores, D10): os meses de consultoria parada não são cobrados.
+     * Nula = sem parada.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    int garantirAteHoje(ContratacaoAluno contratacao, LocalDate hoje, LocalDate retomadaEm) {
         int criadas = 0;
         LocalDate vencimento = geracao.maiorVencimentoDaMensalidade(contratacao.getId(), CobrancaAluno.Tipo.MENSALIDADE)
                 .orElse(null);
         while (vencimento == null || vencimento.isBefore(hoje)) {
-            Optional<CobrancaAluno> nova = proxima(contratacao);
+            Optional<CobrancaAluno> nova = proxima(contratacao, retomadaEm);
             if (nova.isEmpty()) {
                 break;
             }
@@ -61,7 +71,7 @@ class GeradorDeCobrancas {
      * A próxima competência depois da maior que existe (e nunca antes do fim do período da última que cobre período);
      * nada para contratação parada, encerrada ou parcela única.
      */
-    private Optional<CobrancaAluno> proxima(ContratacaoAluno contratacao) {
+    private Optional<CobrancaAluno> proxima(ContratacaoAluno contratacao, LocalDate retomadaEm) {
         if (contratacao.getSituacao() != ContratacaoAluno.Situacao.ATIVA || !contratacao.recorrente()) {
             return Optional.empty();
         }
@@ -70,6 +80,10 @@ class GeradorDeCobrancas {
                 .maiorCompetenciaCoberta(contratacao.getId(), CobrancaAluno.NAO_COBREM_PERIODO).orElse(null);
         LocalDate competencia = CalendarioDeCobranca.proximaCompetencia(contratacao.getAncora(),
                 contratacao.getPeriodicidade(), maior, maiorCoberta);
+        if (retomadaEm != null) {
+            competencia = CalendarioDeCobranca.semOsMesesParados(contratacao.getAncora(), contratacao.getPeriodicidade(),
+                    competencia, maiorCoberta, contratacao.getDiaVencimento(), retomadaEm);
+        }
         if (cobrancas.existsMensalidade(contratacao.getId(), competencia)) {
             return Optional.empty();
         }

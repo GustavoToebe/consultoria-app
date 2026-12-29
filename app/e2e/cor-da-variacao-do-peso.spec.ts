@@ -169,7 +169,7 @@ for (const tema of Object.keys(TEMAS) as NomeDoTema[]) {
         expect(errosDaPagina).toEqual([]);
       });
 
-      test('Histórico do aluno com AUMENTAR: queda vermelha, aumento verde e a legenda "● No caminho da meta" em verde', async ({ page }) => {
+      test('Histórico do aluno com AUMENTAR: queda vermelha, aumento verde e a legenda "● Verde: no caminho da meta" em verde', async ({ page }) => {
         await preparar(page, largura, tema, ALUNO.id);
         const { errosDaPagina } = await simularApi(page, {
           ...(await sessaoDeAluno(page)),
@@ -189,7 +189,7 @@ for (const tema of Object.keys(TEMAS) as NomeDoTema[]) {
         expect(await total.getByText('▲ +0,5 kg', { exact: true }).evaluate((e) => getComputedStyle(e).color)).toBe(rgb(cores.sucesso));
         // A legenda explica o verde uma vez: o ponto é sempre o verde, mesmo quando o último registro foi contra a meta.
         const legenda = page.getByLabel('Verde: no caminho da sua meta', { exact: true });
-        await expect(legenda.getByText('No caminho da meta', { exact: true })).toBeVisible();
+        await expect(legenda.getByText('Verde: no caminho da meta', { exact: true })).toBeVisible();
         expect(await legenda.evaluate((e) => [...e.querySelectorAll('div')].map((d) => getComputedStyle(d).backgroundColor))).toContain(rgb(cores.sucesso));
         await expect(page.getByText(/Cores pela meta/)).toHaveCount(0);
         // A inversão vale no balão: com AUMENTAR a queda é vermelha.

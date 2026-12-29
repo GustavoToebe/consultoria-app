@@ -31,7 +31,8 @@ public final class OcorrenciasDaPasta {
      * MENSAL: a k-ésima ({@code k ≥ 1}) a partir do início ({@code inicio + 7·N·k} ou {@code inicio.plusMonths(k)}, que cai no
      * último dia do mês sem o dia âncora), até o fim. Recorrente não nasce antes do dia em que o item foi criado, nem em
      * {@code [fim − 3, fim]} com o FIM vivo (D14), nem a até 3 dias de uma de prioridade maior (D12: DATA, MENSAL, depois
-     * SEMANAS com mais semanas). A sequência da recorrente é o {@code k}, estável quando o período muda.
+     * SEMANAS com mais semanas). A sequência desejada da recorrente é o {@code k}; a gravada pode ser outra depois de um ciclo
+     * respondido ({@code AtualizacoesDaPasta.sincronizar}).
      */
     public static List<Ocorrencia> gerar(LocalDate inicio, LocalDate fim, List<Item> itens) {
         List<Ocorrencia> fixas = new ArrayList<>();

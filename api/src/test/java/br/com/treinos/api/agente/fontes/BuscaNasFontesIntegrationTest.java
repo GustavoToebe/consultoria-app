@@ -162,7 +162,7 @@ class BuscaNasFontesIntegrationTest extends AbstractIntegrationTest {
 
         List<String> erros = new ArrayList<>();
         for (String[] caso : CASOS) {
-            List<String> achados = busca.buscar(consultoria, List.of(caso[0]), true, true, 5).stream().map(titulos::get).toList();
+            List<String> achados = busca.buscar(consultoria, List.of(caso[0]), true, true, false, 5).stream().map(titulos::get).toList();
             if (!achados.contains(caso[1])) erros.add(caso[0] + " -> esperava " + caso[1] + ", veio " + achados);
         }
 

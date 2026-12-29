@@ -3,6 +3,7 @@ package br.com.treinos.api.execucao;
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
 import br.com.treinos.api.dieta.ConteudoDieta;
+import br.com.treinos.api.planos.liberacao.RotinaDeLiberacaoDePlanos;
 import br.com.treinos.api.web.Fuso;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -38,6 +39,8 @@ class PastaConcluidaIntegrationTest extends AbstractIntegrationTest {
     private JsonMapper json;
     @Autowired
     private JdbcTemplate jdbc;
+    @Autowired
+    private RotinaDeLiberacaoDePlanos rotina;
 
     private ApiDeTeste api;
     private JsonNode treinador;
@@ -116,6 +119,33 @@ class PastaConcluidaIntegrationTest extends AbstractIntegrationTest {
                 .isZero();
     }
 
+    /** "Copiar e agendar" com "Finalizar": o treino offline na pasta antiga até a nova começar chega depois da liberação. */
+    @Test
+    void novaAgendadaAceitaAteODiaEmQueElaComecaMesmoSincronizadoDepoisDaLiberacao() throws Exception {
+        finalizarHaTresDias();
+        String nova = novaPasta("Plano 2", hoje.minusDays(1));
+        JsonNode plano = api.post("/alunos/" + alunoId + "/planos-treino", treinador,
+                Map.of("titulo", "Plano", "pastaId", nova), 200);
+        String id = plano.get("plano").get("id").asString();
+        JsonNode salvo = api.put("/planos-treino/" + id + "/rascunho", treinador,
+                ApiDeTeste.rascunho("Plano", treino.conteudo(), plano.get("plano").get("versao").asLong()), 200);
+        api.post("/planos-treino/" + id + "/publicar", treinador, Map.of("versao", salvo.get("plano").get("versao").asLong(),
+                "confirmarAvisos", true, "liberarEm", hoje.plusDays(1).toString()), 200);
+        rotina.rodarNa(jdbc.queryForObject("select consultoria_id from aluno where id = ?", UUID.class, alunoId),
+                hoje.plusDays(1));
+        assertThat(api.get("/aluno/mobilidade", aluno, 200).get("pastaAtual").asBoolean()).isFalse();
+
+        // Entre a conclusão e o início da nova, e no próprio dia do início: aceito. Depois dele: recusado.
+        assertThat(situacoes(enviarTreino(aluno, List.of(
+                serie(UUID.randomUUID(), versaoTreino, hoje.minusDays(2)),
+                serie(UUID.randomUUID(), versaoTreino, hoje.minusDays(1)),
+                serie(UUID.randomUUID(), versaoTreino, hoje))))).containsExactly("ACEITO", "ACEITO", "RECUSADO");
+        assertThat(situacoes(enviarMobilidade(aluno, List.of(
+                item(UUID.randomUUID(), versaoMobilidade, hoje.minusDays(2)),
+                item(UUID.randomUUID(), versaoMobilidade, hoje.minusDays(1)),
+                item(UUID.randomUUID(), versaoMobilidade, hoje))))).containsExactly("ACEITO", "ACEITO", "RECUSADO");
+    }
+
     /** A dieta ativa leva a pasta como a mobilidade: de plano anterior (pasta concluída, outra atual), o app mostra a faixa. */
     @Test
     void dietaDePastaConcluidaQueJaNaoEAAtualVemComPastaAtualFalso() throws Exception {
@@ -187,8 +217,12 @@ class PastaConcluidaIntegrationTest extends AbstractIntegrationTest {
     }
 
     private String novaPasta(String titulo) throws Exception {
+        return novaPasta(titulo, hoje.minusDays(10));
+    }
+
+    private String novaPasta(String titulo, LocalDate inicio) throws Exception {
         return api.post("/alunos/" + alunoId + "/pastas", treinador, Map.of("titulo", titulo,
-                "inicio", hoje.minusDays(10).toString(), "fim", hoje.plusDays(10).toString()), 200).get("id").asString();
+                "inicio", inicio.toString(), "fim", hoje.plusDays(10).toString()), 200).get("id").asString();
     }
 
     private void publicar(String tipo, String pastaId, Object conteudo) throws Exception {

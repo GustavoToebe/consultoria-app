@@ -7,7 +7,7 @@ import { capturar, LEG, prepararAluno, semRolagemHorizontal, SUPINO, ultimoDaSer
 
 /**
  * Telas da segunda leva de 21/12 (`docs/planos/registro-e-acompanhamento-21-12.md` P1 e `academia-e-cargas-possiveis-21-12.md`
- * P5): carga extra pela "Montagem" da série (base e adicional com kg/lb próprios, soma no lugar do campo, repetir e tirar), a
+ * P5): carga extra pela folha "Carga e ajustes" da série (pino, anilhas em cima da pilha, soma no lugar do campo, repetir e tirar), a
  * academia do aparelho (vizinhas e a dica da carga fixa, linha Equipamento) e Conta › Minha academia. Só dados fictícios;
  * relógio em 19/10/2026. Capturas só com `E2E_CAPTURAS=<pasta fora do git>`.
  */
@@ -40,11 +40,13 @@ const preferenciasSalvas = (page: Page) => page.evaluate((id) => JSON.parse(loca
 const carga = (page: Page, n: number) => page.getByRole('textbox', { name: `Carga da série ${n}, em quilos`, exact: true });
 const reps = (page: Page, n: number) => page.getByRole('textbox', { name: `Repetições da série ${n}`, exact: true });
 const marcar = (page: Page, n: number) => page.getByRole('checkbox', { name: new RegExp(`^Marcar série ${n} como feita`) });
-const parte = (page: Page, n: number, qual: 'Base' | 'Adicional', unidade: 'quilos' | 'libras') =>
-  page.getByRole('textbox', { name: `${qual} da série ${n}, em ${unidade}`, exact: true });
-const montagem = (page: Page, n: number, texto = 'Montagem') => page.getByRole('button', { name: `${texto} da série ${n}`, exact: true });
-const folha = (page: Page) => page.getByRole('dialog', { name: 'Montagem' });
-const usar = (page: Page, n: number) => folha(page).getByRole('button', { name: `Usar na série ${n}`, exact: true });
+const folha = (page: Page) => page.getByRole('dialog', { name: /^(Carga e ajustes|Ajustes da máquina), / });
+const pino = (page: Page, n: number, unidade: 'quilos' | 'libras' = 'quilos') => folha(page).getByRole('textbox', { name: `Peso no pino da série ${n}, em ${unidade}`, exact: true });
+const naSerie = (page: Page, n: number) => page.getByTestId(`carga-e-ajustes-${n}`);
+/** O botão, a linha ou o corpo do cartão da série: os três abrem a folha. */
+const abrirFolha = (page: Page, n: number) => naSerie(page, n).getByRole('button', { name: new RegExp(`arga e ajustes da série ${n}`) }).click();
+const usar = (page: Page, n: number, total: string) => folha(page).getByRole('button', { name: new RegExp(`^Usar ${total.replace(/ /g, '.').replace('+', '\\+')} na série ${n}$`) });
+const por = (page: Page, kg: string, de: string) => page.getByRole('button', { name: new RegExp(`^Adicionar anilha de ${kg} kg ${de}(, \\d+ agora)?$`) });
 
 for (const largura of [390, 1280]) {
   test(`carga extra: base + adicional, soma, kg/lb independentes, repetir e remover (${largura})`, async ({ page }) => {
@@ -54,21 +56,21 @@ for (const largura of [390, 1280]) {
     // Sem academia: nenhuma linha de equipamento nem de cargas possíveis (nada muda para quem não cadastrou).
     await expect(page.getByRole('button', { name: /^Equipamento:/ })).toHaveCount(0);
 
-    // Série 1: 100 kg + 1,25 kg = 101,25 kg.
+    // Série 1: 100 kg no pino + uma anilha de 1,25 kg.
     await carga(page, 1).fill('100');
-    await montagem(page, 1).click();
-    await expect(parte(page, 1, 'Base', 'quilos')).toHaveValue('100');
-    // Sem a base não grava: a folha fica aberta e diz o que falta. O aparelho é opcional.
-    await parte(page, 1, 'Adicional', 'quilos').fill('1,25');
-    await parte(page, 1, 'Base', 'quilos').fill('');
-    await usar(page, 1).click();
-    await expect(folha(page).getByText('Digite a base para somar o adicional.')).toBeVisible();
-    await expect(folha(page).getByText('Soma: —')).toBeInViewport();
-    await parte(page, 1, 'Base', 'quilos').fill('100');
-    await expect(folha(page).getByText('Soma: 101,25 kg')).toBeInViewport();
+    await abrirFolha(page, 1);
+    await expect(pino(page, 1)).toHaveValue('100');
+    // Sem o peso do pino não grava: a folha fica aberta, diz o que falta e o foco vai ao campo.
+    await por(page, '1,25', 'da série 1').click();
+    await pino(page, 1).fill('');
+    await folha(page).getByRole('button', { name: 'Usar na série 1', exact: true }).click();
+    await expect(folha(page).getByText('Digite o peso no pino para somar as anilhas.')).toBeVisible();
+    await expect(pino(page, 1)).toBeFocused();
+    await pino(page, 1).fill('100');
+    await expect(folha(page).getByLabel(/^Total: 101,25.kg\. 100 no pino \+ 1,25 de anilhas$/)).toBeVisible();
     await capturar(page, `montagem-pino-${largura}`);
-    await usar(page, 1).click();
-    await expect(page.getByText('Montagem: 100 kg + 1,25 kg')).toBeVisible();
+    await usar(page, 1, '101,25 kg').click();
+    await expect(naSerie(page, 1).getByText(/^100 \+ 1,25.kg$/)).toBeVisible();
     await expect(page.getByLabel(/Carga da série 1, soma da base com o adicional: 101,25 kg/)).toBeVisible();
     await capturar(page, `carga-extra-aberta-${largura}`);
     await reps(page, 1).fill('8');
@@ -83,19 +85,23 @@ for (const largura of [390, 1280]) {
     await page.getByRole('button', { name: /^Repetir 100 kg \+ 1,25 kg × 8 da série 1/ }).click();
     await expect.poll(() => ultimoDaSerie(api.pedidos, 'w2')).toMatchObject({ carga: 101.25, cargaExtra: { adicional: { valor: 1.25, unidade: 'kg' } } });
 
-    // Série 3: base em libra e adicional em kg (230 lb + 2,5 kg = 106,83 kg); depois remover volta à base.
+    // Série 3: pino em libra e anilha em kg (230 lb + 2,5 kg = 106,83 kg); depois tirar volta ao pino.
     await abrirSerie(page, 3);
-    await expect(page.getByText('Da última vez: 100 kg + 1,25 kg')).toBeVisible();
-    await montagem(page, 3, 'Alterar montagem').click();
-    await page.getByRole('radiogroup', { name: 'Unidade da base da série 3' }).getByRole('radio', { name: 'lb' }).click();
-    await parte(page, 3, 'Base', 'libras').fill('230');
-    await parte(page, 3, 'Adicional', 'quilos').fill('2,5');
-    await usar(page, 3).click();
+    await expect(naSerie(page, 3).getByText(/^100 \+ 1,25.kg$/)).toBeVisible();
+    await abrirFolha(page, 3);
+    // A folha abre no que o cartão mostra.
+    await expect(usar(page, 3, '101,25 kg')).toBeVisible();
+    await page.getByRole('radiogroup', { name: 'Unidade do peso da série 3' }).getByRole('radio', { name: 'lb' }).click();
+    await pino(page, 3, 'libras').fill('230');
+    await folha(page).getByRole('button', { name: 'Limpar as anilhas da série 3' }).click();
+    await por(page, '2,5', 'da série 3').click();
+    await usar(page, 3, '106,83 kg').click();
     await expect(page.getByLabel(/Carga da série 3, soma da base com o adicional: 106,83 kg/)).toBeVisible();
-    await montagem(page, 3, 'Tirar montagem').click();
+    await abrirFolha(page, 3);
+    await folha(page).getByRole('button', { name: 'Tirar anilhas e ajustes da série 3' }).click();
     await expect(carga(page, 3)).toHaveValue('104,33');
-    // Com a carga digitada a sugestão some (não passa por cima dela) e a entrada volta a ser uma só.
-    await expect(montagem(page, 3)).toBeVisible();
+    // Com a carga digitada o cartão some (não passa por cima dela) e a entrada volta a ser o botão.
+    await expect(page.getByRole('button', { name: 'Carga e ajustes da série 3', exact: true })).toBeVisible();
     await semRolagemHorizontal(page);
     expect(api.naoTratadas).toEqual([]);
     expect(api.errosDaPagina).toEqual([]);
@@ -107,11 +113,13 @@ for (const largura of [390, 1280]) {
     const api = await prepararAluno(page, { largura, sessoes: plano([ws('f1', { modo: 'CARGA_FIXA', percentualMin: null, percentualMax: null, valorKg: 53.9 })]) });
     await page.goto(SUPINO_DO_DIA);
     await expect(page.getByRole('button', { name: 'Equipamento: Barra com anilhas. Escolher.' })).toBeVisible();
-    // Barra não é máquina: a folha não oferece carga extra (decisão de 21/12).
-    await montagem(page, 1).click();
-    await expect(folha(page).getByText('A carga você digita na série, como sempre.')).toBeVisible();
-    await expect(parte(page, 1, 'Adicional', 'quilos')).toHaveCount(0);
-    await folha(page).getByRole('button', { name: 'Cancelar' }).click();
+    // Barra vai direto às anilhas dos lados: sem abas e sem pino. A academia do aluno é a grade.
+    await abrirFolha(page, 1);
+    await expect(folha(page).getByRole('switch', { name: 'Os dois lados iguais' })).toBeChecked();
+    await expect(folha(page).getByRole('radio', { name: 'Pino da máquina' })).toHaveCount(0);
+    await expect(pino(page, 1)).toHaveCount(0);
+    await expect(folha(page).getByRole('button', { name: /^Adicionar anilha de/ })).toHaveCount(4);
+    await folha(page).getByRole('button', { name: 'Fechar', exact: true }).click();
     // A carga do treinador não muda: continua 53,9 no campo; a dica traz a mais próxima (55) e a vizinha de baixo (50).
     await expect(carga(page, 1)).toHaveAttribute('placeholder', '53,9');
     await expect(page.getByText('Mais próxima que dá para montar: 55 kg')).toBeVisible();
@@ -136,18 +144,21 @@ for (const largura of [390, 1280]) {
     const api = await prepararAluno(page, { largura, ...(largura === 1280 && { tema: 'ESCURO' as const }), sessoes: planoDaMaquina([ws('w1', TRABALHO), ws('w2', TRABALHO)]) });
     await page.goto(LEG_DO_DIA);
     await carga(page, 1).fill('100');
-    await montagem(page, 1).click();
-    await page.getByRole('radio', { name: 'Somar anilhas' }).click();
-    const por = (kg: string) => page.getByRole('button', { name: `Adicionar anilha de ${kg} kg do adicional da série 1`, exact: true });
-    await por('1,25').click();
-    await por('1,25').click();
-    await por('5').click();
-    await expect(folha(page).getByText('Soma: 107,5 kg')).toBeInViewport();
-    await page.getByRole('button', { name: 'Tirar uma anilha de 5 kg do adicional da série 1' }).click();
-    await expect(page.getByText('Adicional: 2,5 kg')).toBeVisible();
+    await abrirFolha(page, 1);
+    await por(page, '1,25', 'da série 1').click();
+    await por(page, '1,25', 'da série 1').click();
+    await por(page, '5', 'da série 1').click();
+    await expect(usar(page, 1, '107,5 kg')).toBeVisible();
+    await folha(page).getByRole('button', { name: 'Tirar uma anilha de 5 kg da série 1' }).click();
+    // "Outro": o peso que não está na grade entra na lista e sai como os outros.
+    await folha(page).getByRole('button', { name: 'Outro peso de anilha da série 1' }).click();
+    await folha(page).getByRole('textbox', { name: 'Peso da anilha da série 1' }).fill('0,75');
+    await folha(page).getByRole('button', { name: 'Adicionar: peso da anilha da série 1' }).click();
+    await expect(usar(page, 1, '103,25 kg')).toBeVisible();
+    await folha(page).getByRole('button', { name: 'Tirar uma anilha de 0,75 kg da série 1' }).click();
     await capturar(page, `carga-extra-anilhas-${largura}`);
     await semRolagemHorizontal(page);
-    await usar(page, 1).click();
+    await usar(page, 1, '102,5 kg').click();
     await expect(page.getByLabel(/Carga da série 1, soma da base com o adicional: 102,5 kg/)).toBeVisible();
     await reps(page, 1).fill('8');
     await marcar(page, 1).click();
@@ -167,19 +178,23 @@ for (const largura of [390, 1280]) {
     await page.goto(LEG_DO_DIA);
     const placas = page.getByRole('textbox', { name: 'Placas da série 1', exact: true });
     await placas.fill('6');
-    await montagem(page, 1).click();
-    const base = folha(page).getByRole('textbox', { name: 'Placas da série 1', exact: true });
+    await abrirFolha(page, 1);
+    const base = folha(page).getByRole('textbox', { name: 'Placas no pino da série 1', exact: true });
     await expect(base).toHaveValue('6');
-    await parte(page, 1, 'Adicional', 'quilos').fill('2,5');
-    await expect(folha(page).getByText('Soma: 32,5 kg')).toBeInViewport();
-    // Trocar as placas (apagando antes) mantém o adicional.
+    // Em placas o peso de cada uma fica à vista e não há anilhas dos lados.
+    await expect(folha(page).getByText(/^Cada placa: 5.kg$/)).toBeVisible();
+    await expect(folha(page).getByRole('radio', { name: 'Anilhas dos lados' })).toHaveCount(0);
+    await por(page, '2,5', 'da série 1').click();
+    await expect(usar(page, 1, '6 placas + 2,5 kg')).toBeVisible();
+    // Trocar as placas (apagando antes) mantém as anilhas.
     await base.fill('');
-    await expect(folha(page).getByText('Digite as placas para somar o adicional.')).toBeVisible();
-    await base.fill('8');
-    await expect(folha(page).getByText('Soma: 42,5 kg')).toBeInViewport();
+    await expect(folha(page).getByText('Digite as placas para somar as anilhas.')).toBeVisible();
+    await base.fill('7');
+    await folha(page).getByRole('button', { name: 'Aumentar 1 placa em placas no pino da série 1' }).click();
+    await expect(folha(page).getByLabel(/^Total: 8 placas \+ 2,5.kg/)).toBeVisible();
     await capturar(page, `carga-extra-placas-${largura}`);
-    await usar(page, 1).click();
-    await expect(page.getByText('Montagem: 8 placas + 2,5 kg')).toBeVisible();
+    await usar(page, 1, '8 placas + 2,5 kg').click();
+    await expect(naSerie(page, 1).getByText(/^8 placas \+ 2,5.kg$/)).toBeVisible();
     await capturar(page, `carga-extra-placas-na-serie-${largura}`);
     await reps(page, 1).fill('8');
     await marcar(page, 1).click();
@@ -191,39 +206,47 @@ for (const largura of [390, 1280]) {
     await expect.poll(() => ultimoDaSerie(api.pedidos, 'w2')).toMatchObject(gravado);
     // Editar a feita: mudar as placas recalcula a base e a soma.
     await page.getByRole('button', { name: 'Editar série 1' }).click();
-    await montagem(page, 1, 'Alterar montagem').click();
+    await abrirFolha(page, 1);
     await base.fill('9');
-    await usar(page, 1).click();
+    await usar(page, 1, '9 placas + 2,5 kg').click();
     await page.getByRole('button', { name: 'Salvar série 1' }).click();
     await expect.poll(() => ultimoDaSerie(api.pedidos, 'w1')).toMatchObject({ carga: 47.5, placas: 9, cargaExtra: { base: { valor: 45, unidade: 'kg' } }, concluida: true });
     await semRolagemHorizontal(page);
     expect(api.errosDaPagina).toEqual([]);
   });
 
-  test(`montagem: aparelho e carga extra na mesma folha, repetidos num toque (${largura})`, async ({ page }) => {
+  test(`máquina e carga extra na mesma folha, repetidos num toque (${largura})`, async ({ page }) => {
     const api = await prepararAluno(page, { largura, ...(largura === 1280 && { tema: 'ESCURO' as const }), sessoes: planoDaMaquina([ws('w1', TRABALHO), ws('w2', TRABALHO), ws('w3', TRABALHO)]) });
     await page.goto(LEG_DO_DIA);
-    await montagem(page, 1).click();
-    await folha(page).getByRole('textbox', { name: 'Apelido do aparelho', exact: true }).fill('Leg A');
-    await parte(page, 1, 'Base', 'quilos').fill('100');
-    await parte(page, 1, 'Adicional', 'quilos').fill('2,5');
-    await usar(page, 1).click();
-    await expect(page.getByText('Montagem: Leg A · 100 kg + 2,5 kg')).toBeVisible();
+    await abrirFolha(page, 1);
+    await folha(page).getByRole('button', { name: /^Ajustes da máquina: Nenhum anotado$/ }).click();
+    await folha(page).getByRole('button', { name: 'Adicionar ajuste Banco' }).click();
+    await folha(page).getByRole('button', { name: 'Aumentar 1 posição em Banco' }).click();
+    // O voltar do aparelho volta à carga sem fechar a folha nem perder o digitado.
+    await page.goBack();
+    await expect(folha(page).getByRole('button', { name: 'Ajustes da máquina: Banco 1' })).toBeVisible();
+    await pino(page, 1).fill('100');
+    await por(page, '2,5', 'da série 1').click();
+    await usar(page, 1, '102,5 kg').click();
+    await expect(naSerie(page, 1).getByText(/^100 \+ 2,5.kg · Banco 1$/)).toBeVisible();
     await capturar(page, `montagem-na-serie-${largura}`);
     await reps(page, 1).fill('8');
     await marcar(page, 1).click();
     await abrirSerie(page, 2);
-    await page.getByRole('button', { name: 'Usar Leg A · 100 kg + 2,5 kg na série 2' }).click();
+    await page.getByRole('button', { name: /^Usar 100 \+ 2,5.kg · Banco 1 na série 2$/ }).click();
     await reps(page, 2).fill('8');
     await marcar(page, 2).click();
     for (const uid of ['w1', 'w2']) {
-      await expect.poll(() => ultimoDaSerie(api.pedidos, uid)).toMatchObject({ carga: 102.5, concluida: true, montagem: { apelido: 'Leg A' }, cargaExtra: { adicional: { valor: 2.5 } } });
+      await expect.poll(() => ultimoDaSerie(api.pedidos, uid)).toMatchObject({ carga: 102.5, concluida: true, montagem: { apelido: 'Máquina 1' }, cargaExtra: { adicional: { valor: 2.5 } } });
     }
-    // Série 3: só o aparelho; a sugestão que aparece na base não vira carga digitada.
+    // Série 3: só o ajuste muda; nem a sugestão nem a carga do cartão viram carga digitada.
     await abrirSerie(page, 3);
-    await montagem(page, 3, 'Alterar montagem').click();
-    await usar(page, 3).click();
-    await expect(page.getByText('Montagem: Leg A', { exact: true })).toBeVisible();
+    await abrirFolha(page, 3);
+    await folha(page).getByRole('button', { name: 'Ajustes da máquina: Banco 1' }).click();
+    await folha(page).getByRole('button', { name: 'Aumentar 1 posição em Banco' }).click();
+    await folha(page).getByRole('button', { name: 'Pronto' }).click();
+    await folha(page).getByRole('button', { name: 'Salvar ajustes' }).click();
+    await expect(naSerie(page, 3).getByText('Banco 2', { exact: true })).toBeVisible();
     await expect(carga(page, 3)).toHaveValue('');
     await semRolagemHorizontal(page);
     expect(api.naoTratadas).toEqual([]);
@@ -236,15 +259,15 @@ for (const largura of [390, 1280]) {
     await page.goto(LEG_DO_DIA);
     await expect(page.getByTestId('serie-cl')).toBeVisible();
     await page.getByRole('button', { name: 'Adicionar carga extra no bloco 1 da série 1' }).click();
-    await page.getByRole('textbox', { name: 'Base do bloco 1 da série 1, em quilos' }).fill('100');
-    await page.getByRole('textbox', { name: 'Adicional do bloco 1 da série 1, em quilos' }).fill('1,25');
+    await page.getByRole('textbox', { name: 'Peso no pino do bloco 1 da série 1, em quilos' }).fill('100');
+    await por(page, '1,25', 'do bloco 1 da série 1').click();
     await expect(page.getByLabel(/Carga do bloco 1 da série 1, soma da base com o adicional: 101,25 kg/)).toBeVisible();
     await capturar(page, `carga-extra-etapa-aberta-${largura}`);
     await page.getByRole('textbox', { name: 'Repetições feitas, bloco 1 da série 1' }).fill('3');
     await page.getByRole('checkbox', { name: 'Bloco 1 feito, série 1' }).click();
     // O bloco 2 nasce com a montagem do 1, recolhida numa linha; trocar o adicional não mexe no bloco 1.
     await page.getByRole('button', { name: 'Alterar a carga extra do bloco 2 da série 1: 100 kg + 1,25 kg' }).click();
-    await page.getByRole('textbox', { name: 'Adicional do bloco 2 da série 1, em quilos' }).fill('2,5');
+    await por(page, '1,25', 'do bloco 2 da série 1').click();
     await page.getByRole('button', { name: 'Pronto: fechar a carga extra do bloco 2 da série 1' }).click();
     await page.getByRole('textbox', { name: 'Repetições feitas, bloco 2 da série 1' }).fill('3');
     await page.getByRole('checkbox', { name: 'Bloco 2 feito, série 1' }).click();
