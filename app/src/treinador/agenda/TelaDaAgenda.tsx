@@ -38,6 +38,7 @@ import { TABULAR } from './NumeroDoDia';
 import { AgendaDaEquipe, PainelDeAgendas, SecaoDaLateral } from './PainelDeAgendas';
 import { useCalendario } from './useCalendario';
 import { useMudancaDeHorario } from './useMudancaDeHorario';
+import { GoogleAgendaNaLateral } from '../googleAgenda/PecasDoGoogle';
 import { useItensDoGoogle, useSincronizarAoAbrir } from '../googleAgenda/useGoogle';
 import { UmaOpcao } from '../SeletoresDeFiltro';
 import { VisaoDoAno } from './VisaoDoAno';
@@ -134,7 +135,7 @@ function algoPorCima(menuAberto: boolean): boolean {
 export function TelaDaAgenda() {
   // Os parâmetros são os da rota de dentro (o layout não os recebe em `useLocalSearchParams`).
   const p = useGlobalSearchParams<Parametros>();
-  const { pode, usuario, offline, pagamentosHabilitados, soAlunosProprios } = useSessao();
+  const { pode, usuario, offline, pagamentosHabilitados, soAlunosProprios, googleAgendaHabilitado } = useSessao();
   const { preferencias, preferenciasLidas, escolherPreferencia, modo: modoDoTema } = useTema();
   const permissoes = useMemo(() => ({
     agenda: pode('AGENDA_LER'),
@@ -375,6 +376,9 @@ export function TelaDaAgenda() {
   </SecaoDaLateral> : null;
   const painel = cal.painelDeAgendas.length ? <PainelDeAgendas agendas={cal.painelDeAgendas} pessoais={cal.agendas} carregando={cal.agendasCarregando}
     podeAlterar={podeAlterar} aoAlternar={alternar} aoMudar={() => { cal.recarregarAgendas(); cal.recarregarEventos(); }} /> : null;
+  // Junto das agendas, com a chave ligada e quem vê a Agenda (a mesma permissão das rotas). Na folha, ela fecha antes de sair.
+  const linhaDoGoogle = googleAgendaHabilitado && permissoes.agenda ? <GoogleAgendaNaLateral situacao={google.conexao?.situacao}
+    aoAbrir={(navegar) => { setAgendasAbertas(false); depoisDeFecharAsFolhas(navegar); }} /> : null;
 
   const conteudo = buscando ? <ResultadoDaBusca texto={textoDaBusca} consulta={cal.consultaDeItens(periodoDaPesquisa(hoje), textoDaBusca)} hoje={hoje}
     nomesDasAgendas={nomesDasAgendas} aoAbrir={abrirItem} escolhido={escolhido} /> : !cal.pronto && !cal.erros.length ? <Esqueleto texto="Carregando a agenda" /> : <>
@@ -420,7 +424,7 @@ export function TelaDaAgenda() {
     antes={<PeriodoDoCalendario visao={visao} data={data} aoDeslocar={(s) => escolherData(deslocarCalendario(visao, data, s))}
       aoHoje={irParaHoje} />}
     depois={<>
-      {lateral || (!painel && !atrasadas) ? null : <Botao rotulo="Agendas" tipo="secundario" Icone={CalendarDays} aoTocar={() => setAgendasAbertas(true)} />}
+      {lateral || (!painel && !atrasadas && !linhaDoGoogle) ? null : <Botao rotulo="Agendas" tipo="secundario" Icone={CalendarDays} aoTocar={() => setAgendasAbertas(true)} />}
       <SegmentoDaVisao visao={visao} aoMudar={mudarVisao} />
     </>} />;
   // PC com a coluna da esquerda: o Criar no topo dela; sem ela (celular, PC estreito), no cabeçalho. Antes de medir a área não há
@@ -449,6 +453,7 @@ export function TelaDaAgenda() {
               {menuCriar(true)}
               <MiniCalendario visao={visao} data={data} hoje={hoje} diasComItem={cal.diasComItem} aoEscolher={escolherData} aoFolhear={setMesDoMini} />
               {painel}
+              {linhaDoGoogle}
               {daEquipe}
               {atrasadas}
               {Platform.OS === 'web' ? <Botao rotulo="Atalhos do teclado" tipo="fantasma" tamanho="pequeno" Icone={Keyboard} aoTocar={() => setAtalhosAbertos(true)} /> : null}
@@ -472,6 +477,7 @@ export function TelaDaAgenda() {
     {lateral ? null : <Folha visivel={agendasAbertas} titulo="Agendas" aoFechar={() => setAgendasAbertas(false)}>
       <View style={estilos.painelDaFolha}>
         {painel}
+        {linhaDoGoogle}
         {daEquipe}
         {atrasadas}
       </View>

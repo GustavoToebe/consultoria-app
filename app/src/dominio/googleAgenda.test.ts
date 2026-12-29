@@ -2,7 +2,7 @@ import type { Compromisso } from '../api/agendaTipos';
 import type { MudancaGoogleAgenda } from '../api/tipos';
 import { podeArrastar } from './agendaArraste';
 import { itemDeCompromisso } from './agendaCalendario';
-import { aplicacaoDaMudanca, avisoAoAplicar, cartaoDaSituacao, linhasDaMudanca, marcarDoGoogle, retornoDoGoogle, textoDasPendencias } from './googleAgenda';
+import { aplicacaoDaMudanca, avisoAoAplicar, cartaoDaSituacao, linhasDaMudanca, marcarDoGoogle, retornoDoGoogle, situacaoNaAgenda, textoDasPendencias } from './googleAgenda';
 
 const HOJE = '2026-12-29';
 const AGORA = new Date('2026-12-29T12:00:00Z');
@@ -33,6 +33,16 @@ describe('cartaoDaSituacao', () => {
   it('desligando não oferece ação; com falha no envio avisa e deixa desconectar', () => {
     expect(cartaoDaSituacao('DESCONECTANDO')).toMatchObject({ acao: null, selo: 'Desconectando' });
     expect(cartaoDaSituacao('FALHA_NO_ENVIO')).toMatchObject({ acao: 'desconectar', tipo: 'atencao' });
+  });
+});
+
+describe('situacaoNaAgenda', () => {
+  it('diz Conectar ou Conectado; todo erro de conexão pede para reconectar; sem resposta não diz nada', () => {
+    expect(situacaoNaAgenda('DESCONECTADA')).toEqual({ texto: 'Conectar', tipo: 'neutro' });
+    expect(situacaoNaAgenda('CONECTADA')).toEqual({ texto: 'Conectado', tipo: 'sucesso' });
+    for (const s of ['REVOGADO', 'AGENDA_APAGADA', 'FALHA_NO_ENVIO'] as const) expect(situacaoNaAgenda(s)).toEqual({ texto: 'Precisa reconectar', tipo: 'atencao' });
+    expect(situacaoNaAgenda('DESCONECTANDO')).toEqual({ texto: 'Desconectando', tipo: 'neutro' });
+    expect(situacaoNaAgenda(undefined)).toBeNull();
   });
 });
 

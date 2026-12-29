@@ -1,14 +1,19 @@
-import { Copy, ExternalLink } from 'lucide-react-native';
-import { StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
+import { ChevronRight, Copy, ExternalLink, TriangleAlert } from 'lucide-react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { ENDERECO_DO_GOOGLE_AGENDA } from '../../dominio/googleAgenda';
-import { espaco } from '../../tema/tokens';
+import type { SituacaoGoogleAgenda } from '../../api/tipos';
+import { ENDERECO_DO_GOOGLE_AGENDA, situacaoNaAgenda } from '../../dominio/googleAgenda';
+import { useTema } from '../../tema/TemaProvider';
+import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
 import { abrirLinkExterno } from '../../ui/abrirLinkExterno';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { copiarOuFalhar } from '../../ui/copiarOuFalhar';
 import { Alerta } from '../../ui/Estados';
+import { propsDeLink } from '../../ui/propsDeLink';
+import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 
 /** O "G" do Google numa cor só, para o item sincronizado. Caminho do Simple Icons 16.38.1 (CC0), como em `ui/IconesDeRedes`. */
@@ -23,6 +28,32 @@ export function AbrirNoGoogle() {
   const { avisar } = useAviso();
   return <Botao rotulo="Abrir no Google Agenda" tipo="secundario" Icone={ExternalLink}
     aoTocar={() => void abrirLinkExterno(ENDERECO_DO_GOOGLE_AGENDA).then((ok) => { if (!ok) avisar('Não foi possível abrir o Google Agenda.', 'perigo'); })} />;
+}
+
+/**
+ * A linha "Google Agenda" junto das agendas, na lateral e na folha "Agendas": a situação escrita (a cor só repete) e o toque que
+ * abre a tela da conta. `aoAbrir` recebe a navegação, para quem está numa folha fechá-la antes. O e-mail da conta não aparece.
+ */
+export function GoogleAgendaNaLateral({ situacao, aoAbrir }: { situacao: SituacaoGoogleAgenda | undefined; aoAbrir: (navegar: () => void) => void }) {
+  const { cores } = useTema();
+  const estado = situacaoNaAgenda(situacao);
+  const cor = estado?.tipo === 'sucesso' ? cores.sucesso : estado?.tipo === 'atencao' ? cores.atencao : cores.textoSuave;
+  const href = '/treinador/google-agenda';
+  return (
+    <Pressable accessibilityRole="link" accessibilityLabel={estado ? `Google Agenda: ${estado.texto}` : 'Google Agenda'}
+      {...propsDeLink(href, () => aoAbrir(() => router.push(href)))}
+      style={(e) => [estilos.linha, { borderColor: sobre(e) ? cores.bordaCampo : cores.borda, backgroundColor: cores.superficie2 }]}>
+      <IconeDoGoogle color={cores.textoSuave} />
+      <View style={estilos.textos}>
+        <Texto style={estilos.nome}>Google Agenda</Texto>
+        {estado ? <View style={estilos.estado}>
+          {estado.tipo === 'atencao' ? <TriangleAlert size={14} color={cor} strokeWidth={2.25} aria-hidden /> : null}
+          <Texto variante="pequeno" cor={cor} style={estilos.textos}>{estado.texto}</Texto>
+        </View> : null}
+      </View>
+      <ChevronRight size={18} color={cores.textoSuave} aria-hidden />
+    </Pressable>
+  );
 }
 
 /** O que houve, o que fazer e o código curto do registro no servidor, com "Copiar código". */
@@ -41,4 +72,8 @@ export function AvisoComCodigo({ mensagem, oQueFazer, codigo }: { mensagem: stri
 
 const estilos = StyleSheet.create({
   codigo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1.5) },
+  linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), minHeight: ALVO_TOQUE, paddingHorizontal: espaco(1.5), paddingVertical: espaco(0.5), borderWidth: 1, borderRadius: RAIO_CONTROLE },
+  textos: { flex: 1, minWidth: 0 },
+  nome: { fontFamily: fontes.semi },
+  estado: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },
 });

@@ -1,7 +1,7 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { ArrowDown, ArrowUp, CalendarPlus, EyeOff, RefreshCw, ShieldCheck, Unplug } from 'lucide-react-native';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { Platform, View } from 'react-native';
+import { Platform, useWindowDimensions, View } from 'react-native';
 
 import {
   autorizarGoogleAgenda, conectarGoogleAgenda, desconectarGoogleAgenda, listarMudancasGoogleAgenda, obterGoogleAgenda, registrarRecusaGoogleAgenda, salvarPreferenciasGoogleAgenda,
@@ -11,7 +11,7 @@ import type { ConexaoGoogleAgenda, RecusaGoogleAgenda } from '../../api/tipos';
 import { diaCurtoEmBrasilia, instanteRelativo } from '../../dominio/datasRelativas';
 import { cartaoDaSituacao, estaLigada, retornoDoGoogle } from '../../dominio/googleAgenda';
 import { useSessao } from '../../sessao/SessaoProvider';
-import { espaco } from '../../tema/tokens';
+import { espaco, LARGURA_MENU_LATERAL } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
@@ -41,17 +41,30 @@ const problemaDoErro = (e: unknown): Problema => ({ mensagem: textoDoErro(e), co
  * A conta do Google do próprio membro (`docs/planos/google-agenda.md`, imagem 4 do pedido): a situação e a última
  * sincronização, o que vai, volta e nunca vai, a opção do título e o que mudou no Google. É também o retorno da autorização:
  * o Google volta para cá com `?code=&state=` (ou `?error=`), tratado uma vez, com a sessão. Conectar só na web (o retorno é um
- * endereço web); no celular a tela mostra a situação e desconecta. Chave desligada no servidor: a tela não existe.
+ * endereço web); no celular a tela mostra a situação e desconecta. Chave desligada no servidor: a tela não existe. Sem o menu
+ * lateral há a seta de voltar (a tela também abre pela linha da Agenda).
  */
 export function TelaGoogleAgenda() {
   const { googleAgendaHabilitado } = useSessao();
+  const { width } = useWindowDimensions();
   if (!googleAgendaHabilitado) return <Redirect href="/treinador" />;
   return (
     <Tela bordas={['top']}>
-      <Cabecalho titulo="Google Agenda" descricao="A sua agenda daqui e a do Google, juntas." />
+      <Cabecalho titulo="Google Agenda" descricao="A sua agenda daqui e a do Google, juntas."
+        voltar={width < LARGURA_MENU_LATERAL ? '/treinador/agenda' : undefined} aoVoltar={voltarUmPasso} />
       <Conteudo />
     </Tela>
   );
+}
+
+/**
+ * Na web, o voltar do navegador: o `router.back()` perde a visão e a data da Agenda, que moram na rota de dentro do layout dela
+ * (desmontado enquanto esta tela está aberta). Sem histórico (retorno da autorização), vai à Agenda.
+ */
+function voltarUmPasso() {
+  if (!router.canGoBack()) router.replace('/treinador/agenda');
+  else if (Platform.OS === 'web') window.history.back();
+  else router.back();
 }
 
 function Conteudo() {

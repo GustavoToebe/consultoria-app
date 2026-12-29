@@ -15,6 +15,20 @@ export const AVISO_NO_COMPROMISSO = 'Pode ir para o Google Agenda do responsáve
 /** Ligada e sincronizando (a `FALHA_NO_ENVIO` continua ligada). */
 export const estaLigada = (s: SituacaoGoogleAgenda | undefined): boolean => s === 'CONECTADA' || s === 'FALHA_NO_ENVIO';
 
+/**
+ * A linha "Google Agenda" junto das agendas, na Agenda. Sem resposta ainda não há situação (nunca um "Conectar" falso); com
+ * falha no envio a conta segue ligada, mas só reconectando o que ficou para trás é reenviado.
+ */
+export function situacaoNaAgenda(situacao: SituacaoGoogleAgenda | undefined): { texto: string; tipo: 'neutro' | 'sucesso' | 'atencao' } | null {
+  switch (situacao) {
+    case undefined: return null;
+    case 'CONECTADA': return { texto: 'Conectado', tipo: 'sucesso' };
+    case 'DESCONECTADA': return { texto: 'Conectar', tipo: 'neutro' };
+    case 'DESCONECTANDO': return { texto: 'Desconectando', tipo: 'neutro' };
+    default: return { texto: 'Precisa reconectar', tipo: 'atencao' };
+  }
+}
+
 /** O que o cartão da conta mostra em cada situação: selo, texto e a ação (ou nenhuma, enquanto desliga). */
 export function cartaoDaSituacao(situacao: SituacaoGoogleAgenda): {
   selo: string;

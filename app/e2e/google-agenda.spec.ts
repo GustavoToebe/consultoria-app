@@ -355,3 +355,71 @@ for (const largura of [390, 1280]) {
     await page.screenshot({ path: captura(`criar-compromisso-${largura}`) });
   });
 }
+
+const linha = (page: Page, situacao: string) => page.getByRole('link', { name: `Google Agenda: ${situacao}`, exact: true });
+/** Na largura do celular as agendas moram na folha "Agendas"; no PC, na lateral. */
+async function abrirAsAgendas(page: Page, largura: number) {
+  if (largura === 390) await botao(page, 'Agendas').click();
+  return largura === 390 ? page.getByRole('dialog', { name: 'Agendas' }) : page.getByTestId('lateral-da-agenda');
+}
+
+for (const largura of [390, 1280]) {
+  test(`linha na Agenda (${largura}): abre a tela do Google, o voltar retorna à mesma visão e a situação acompanha`, async ({ page }) => {
+    const { errosDaPagina } = await abrir(page, conexao('DESCONECTADA'), { largura, rotas: NA_AGENDA, caminho: `/treinador/agenda?visao=mes&data=${HOJE.slice(0, 8)}01` });
+    const agendas = await abrirAsAgendas(page, largura);
+    await expect(linha(page, 'Conectar')).toBeVisible();
+    await expect(agendas.getByRole('link', { name: 'Google Agenda: Conectar' })).toBeVisible();
+    await page.screenshot({ path: captura(`linha-conectar-${largura}`) });
+
+    await linha(page, 'Conectar').click();
+    await expect(page).toHaveURL(/\/treinador\/google-agenda$/);
+    await expect(page.getByText('Não conectada', { exact: true })).toBeVisible();
+    // No celular há a seta na tela; no PC, o voltar é o do navegador.
+    if (largura === 390) await botao(page, 'Voltar').click(); else await page.goBack();
+    await expect(page).toHaveURL(/\/treinador\/agenda\?visao=mes&data=2026-10-01$/);
+    await expect(page.getByRole('dialog', { name: 'Agendas' })).toHaveCount(0);
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`linha na Agenda (${largura}): conectada diz Conectado e, depois de desconectar, Conectar`, async ({ page }) => {
+    await abrir(page, conexao('CONECTADA'), { largura, rotas: NA_AGENDA, caminho: '/treinador/agenda' });
+    await abrirAsAgendas(page, largura);
+    await linha(page, 'Conectado').click();
+    await botao(page, 'Desconectar').click();
+    await page.getByRole('alertdialog', { name: 'Desconectar o Google Agenda?' }).getByRole('button', { name: 'Desconectar', exact: true }).click();
+    await expect(page.getByText('Não conectada', { exact: true })).toBeVisible();
+    if (largura === 390) await botao(page, 'Voltar').click(); else await page.goBack();
+    await abrirAsAgendas(page, largura);
+    await expect(linha(page, 'Conectar')).toBeVisible();
+  });
+
+  test(`linha na Agenda (${largura}): com erro de conexão, "Precisa reconectar"`, async ({ page }) => {
+    await abrir(page, conexao('REVOGADO'), { largura, escuro: true, rotas: NA_AGENDA, caminho: '/treinador/agenda' });
+    await abrirAsAgendas(page, largura);
+    await expect(linha(page, 'Precisa reconectar')).toBeVisible();
+    // Só a linha: a lateral da Agenda já sobra 4 px na horizontal sem ela (a margem da lista de agendas).
+    expect(await linha(page, 'Precisa reconectar').evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: captura(`linha-reconectar-${largura}`) });
+  });
+
+  test(`linha na Agenda (${largura}): com o recurso desligado ela não existe`, async ({ page }) => {
+    const { pedidos } = await abrir(page, conexao('CONECTADA'), { largura, ligada: false, caminho: '/treinador/agenda' });
+    await abrirAsAgendas(page, largura);
+    await expect(page.getByRole('checkbox', { name: /Compromissos com alunos/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /^Google Agenda/ })).toHaveCount(0);
+    expect(pedidos.filter((p) => p.caminho.startsWith('/agenda/google'))).toEqual([]);
+  });
+
+  test(`linha na Agenda (${largura}): quem não vê a Agenda (só as atualizações) não a tem`, async ({ page }) => {
+    const { pedidos } = await abrir(page, conexao('CONECTADA'), { largura, permissoes: ['ATUALIZACAO_LER', 'ALUNO_SENSIVEL_LER'], caminho: '/treinador/agenda' });
+    await expect(page.getByRole('radiogroup', { name: /Vis/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /^Google Agenda/ })).toHaveCount(0);
+    expect(pedidos.filter((p) => p.caminho.startsWith('/agenda/google'))).toEqual([]);
+  });
+}
+
+test('tela do Google no celular aberta direto (ou no retorno da autorização): a seta leva à Agenda', async ({ page }) => {
+  await abrir(page, conexao('CONECTADA'), { largura: 390, rotas: NA_AGENDA });
+  await botao(page, 'Voltar').click();
+  await expect(page).toHaveURL(/\/treinador\/agenda$/);
+});
