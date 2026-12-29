@@ -5,7 +5,7 @@ import { StyleSheet, View, type TextInput } from 'react-native';
 import { useFecharComAviso } from '../../comunidade/useFecharComAviso';
 import { ANILHAS_COMUNS, ANILHAS_MAXIMO, AUXILIARES_COMUNS, AUXILIARES_MAXIMO, COMO_FUNCIONA_A_ACADEMIA, pesoDoInventarioValido, tipoDoExercicio } from '../../dominio/cargasPossiveis';
 import { academiaDoFormulario, ERRO_DO_PESO_DO_INVENTARIO, errosDaAcademia, formularioDaAcademia, textoDosHalteres, textoDosPesos, type FormularioDaAcademia } from '../../dominio/minhaAcademia';
-import { APELIDO_MAXIMO, comPesos, maquinaDoExercicio, nomeDaMaquinaNaLista, PREFIXO_DA_PRIMEIRA_MAQUINA } from '../../dominio/aparelho';
+import { APELIDO_MAXIMO, comPesos, maquinaDoExercicio, nomeDaMaquinaNaLista, PREFIXO_DA_PRIMEIRA_MAQUINA, SEM_VAGA_DE_MAQUINA, semVagaDeMaquina } from '../../dominio/aparelho';
 import { pesosDoRascunho, rascunhoDaPilha, textoDaPilha, type RascunhoDaPilha } from '../../dominio/pilhaDaMaquina';
 import { todasAsSessoes } from '../../dominio/semanasDoTreino';
 import { mascaraDeNumero, numeroParaTela } from '../../dominio/formatos';
@@ -109,6 +109,15 @@ export function FolhaMinhaAcademia({ aoFechar }: { aoFechar: () => void }) {
   const pesosDe = (id: string) => aparelhos.find((a) => a.id === id)?.pesos;
   const mudouOFormulario = JSON.stringify(f) !== JSON.stringify(inicial);
   const mudouMaquina = Object.entries(rascunhos).some(([id, r]) => JSON.stringify(r) !== JSON.stringify(rascunhoDaPilha(pesosDe(id), unidade)));
+  // A conta pode chegar depois de a folha abrir (celular novo): a parte que o aluno não mexeu passa a ser a salva.
+  const [daConta, setDaConta] = useState(() => JSON.stringify(preferencias.academia));
+  if (JSON.stringify(preferencias.academia) !== daConta) {
+    setDaConta(JSON.stringify(preferencias.academia));
+    const agora = formularioDaAcademia(preferencias.academia);
+    const mexidas = (Object.keys(agora) as (keyof Formulario)[]).filter((k) => JSON.stringify(f[k]) !== JSON.stringify(inicial[k]));
+    setF({ ...agora, ...Object.fromEntries(mexidas.map((k) => [k, f[k]])) });
+    setInicial(agora);
+  }
   const { fechar, aviso } = useFecharComAviso(true, mudouOFormulario || mudouMaquina, aoFechar);
   const erros = errosDaAcademia(f);
   const mudar = (parcial: Partial<Formulario>) => setF((antes) => ({ ...antes, ...parcial }));
@@ -131,6 +140,7 @@ export function FolhaMinhaAcademia({ aoFechar }: { aoFechar: () => void }) {
     const salva = preferencias.academia;
     const academia = academiaDoFormulario({ ...formularioDaAcademia(salva), ...(!salva && { anilhas: [] }), ...parte });
     escolherPreferencia({ academia });
+    setDaConta(JSON.stringify(academia));
     setInicial((antes) => ({ ...antes, ...parte }));
     avisar(academia ? 'Academia salva.' : 'Academia removida. A sugestão de carga volta a ser a de sempre.', 'sucesso');
     voltar();
@@ -150,6 +160,7 @@ export function FolhaMinhaAcademia({ aoFechar }: { aoFechar: () => void }) {
   const salvarMaquina = () => {
     if (tela.qual !== 'maquina' || !pesosNovos) return;
     const { maquina, exercicioId } = tela;
+    if (semVagaDeMaquina(aparelhos, maquina.id)) { avisar(SEM_VAGA_DE_MAQUINA, 'perigo'); return; }
     void alterar((atuais) => comPesos(atuais, maquina, pesosNovos));
     const e = doPlano.find((x) => x.exercicioId === exercicioId);
     if (exercicioId && e && !tipoDoExercicio(preferencias.tipoDeEquipamentoPorExercicio, e)?.startsWith('PILHA')) guardarEquipamento(exercicioId, 'PILHA');

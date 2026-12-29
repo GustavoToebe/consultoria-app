@@ -5,7 +5,7 @@ import { StyleSheet, View, type TextInput } from 'react-native';
 import { useFecharComAviso } from '../comunidade/useFecharComAviso';
 import { montagemPronta, textoDoPedido, type Lados, type MontagemPronta } from '../dominio/anilhasMontadas';
 import {
-  comAnilha, comMaisUmaPosicao, comPesos, formularioDaMontagem, maquinaDoExercicio, NOME_DO_AJUSTE_MAXIMO, nomeDaMaquinaNaLista, perfisDoFormulario, posicaoQueFica, posicoesUsadas, SUPORTES_MAXIMO, suporteNovo, temAnilhas,
+  comAnilha, comMaisUmaPosicao, comPesos, formularioDaMontagem, maquinaDoExercicio, NOME_DO_AJUSTE_MAXIMO, nomeDaMaquinaNaLista, perfisDoFormulario, posicaoQueFica, posicoesUsadas, SUPORTES_MAXIMO, suporteNovo, temAnilhas, SEM_VAGA_DE_MAQUINA, semVagaDeMaquina,
   type Aparelho, type FormularioDaMontagem, type MontagemDoAparelho, type PerfilDeResistencia, type SuporteDeAnilhas,
 } from '../dominio/aparelho';
 import type { AparelhoLocal } from '../dominio/aparelhoSincronizado';
@@ -20,6 +20,7 @@ import { indiceDaPlaca, kgDasPlacas, pesosDoRascunho, rascunhoDaPilha, type Rasc
 import { todasAsSessoes } from '../dominio/semanasDoTreino';
 import { novoUid } from '../dominio/uid';
 import { telaParaKg, type CargaExtra } from '../dominio/unidadeDeCarga';
+import { useAviso } from '../ui/Aviso';
 import { useAparelhosDoAluno } from '../offline/AlunoProvider';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, fontes } from '../tema/tokens';
@@ -113,6 +114,7 @@ export function FolhaDoAparelho({ numero, exercicioId, exercicio, tipo, modalida
   const academia = preferencias.academia;
   const guardarEquipamento = useEscolherEquipamento();
   const { aparelhos, alterar, resolverConflito, registros, rascunhos, painel } = useAparelhosDoAluno();
+  const { avisar } = useAviso();
   const unidade = useUnidadeDeCarga();
   const { pesoDaPlacaKg } = carga;
   const semAnilhas = pesoDaPlacaKg != null || !exercicioId;
@@ -323,6 +325,7 @@ export function FolhaDoAparelho({ numero, exercicioId, exercicio, tipo, modalida
   };
   const salvarPesos = () => {
     if (!pesosNovos || !exercicioId) return;
+    if (semVagaDeMaquina(aparelhos, destino.id)) { avisar(SEM_VAGA_DE_MAQUINA, 'perigo'); return; }
     const apelido = jaUsada?.apelido ?? (f.apelido.trim() || maquina.apelido);
     void alterar((atuais) => comPesos(atuais, { id: destino.id, apelido }, pesosNovos));
     if (id !== destino.id) {

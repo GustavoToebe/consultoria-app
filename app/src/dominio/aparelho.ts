@@ -411,6 +411,9 @@ export function maquinaDoExercicio(aparelhos: readonly Aparelho[], exercicioId: 
     ?? aparelhos.find((a) => !a.arquivado && a.id === `${PREFIXO_DA_PRIMEIRA_MAQUINA}${exercicioId}`) ?? null;
 }
 
+export const SEM_VAGA_DE_MAQUINA = `Você chegou ao limite de ${APARELHOS_MAXIMO} máquinas. Os pesos não foram salvos.`;
+export const semVagaDeMaquina = (aparelhos: readonly Aparelho[], id: string) => aparelhos.length >= APARELHOS_MAXIMO && !aparelhos.some((a) => a.id === id);
+
 /** Guarda as placas da máquina; a que ainda não existia entra na lista (cheia, não entra: o servidor recusaria). */
 export function comPesos(aparelhos: readonly Aparelho[], maquina: { id: string; apelido: string }, pesos: PesosDaMaquina): Aparelho[] {
   if (aparelhos.some((a) => a.id === maquina.id)) return aparelhos.map((a) => (a.id === maquina.id ? { ...a, pesos, arquivado: false } : a));
