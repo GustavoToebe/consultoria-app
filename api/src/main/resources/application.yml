@@ -57,6 +57,14 @@ treinos:
   # Versão mínima do Overtraining Desktop (X.Y.Z), devolvida em GET /publico/configuracao. Vazia = nenhuma.
   desktop:
     versao-minima: ${TREINOS_DESKTOP_VERSAO_MINIMA:}
+  # Aposentadoria do APK antigo (docs/planos/versao-do-app-e-bloqueio-de-apk.md). Vazio ou inválido = desligado, e a API sobe do
+  # mesmo jeito. Só atinge Android nativo sem versão ou abaixo da mínima; web, iPhone e computador nunca.
+  android:
+    bloqueio: ${TREINOS_ANDROID_BLOQUEIO:}
+    versao-minima: ${TREINOS_ANDROID_VERSAO_MINIMA:}
+    bloqueio-para: ${TREINOS_ANDROID_BLOQUEIO_PARA:}
+    apk-url: ${TREINOS_ANDROID_APK_URL:}
+    aviso-push: ${TREINOS_ANDROID_AVISO_PUSH:}
   # Integração com a Central (docs/integracao-central.md). Desligada por padrão: Minha conta usa os dados locais de
   # demonstração. Ligada, a API só sobe com chaves e URL completas. Segredos só em variável de ambiente.
   integracao:

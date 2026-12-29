@@ -253,6 +253,12 @@ class PushRepositorio {
                 String.class, consultoriaId, usuarioId);
     }
 
+    /** Só os aparelhos Android: o aviso de APK antigo não vai ao iPhone da mesma pessoa. */
+    List<String> tokensDeAndroid(UUID consultoriaId, UUID usuarioId) {
+        return jdbc.queryForList("select token from push_token where consultoria_id = ? and usuario_id = ? and plataforma = 'ANDROID' "
+                + "order by criado_em, id", String.class, consultoriaId, usuarioId);
+    }
+
     void enviado(UUID consultoriaId, UUID id, UUID dono) {
         jdbc.update("update push_envio set situacao = 'ENVIADO', tentativas = tentativas + 1, enviado_em = now(), "
                 + "erro = null, corpo = null, atualizado_em = now(), reservado_por = null, reserva_ate = null "

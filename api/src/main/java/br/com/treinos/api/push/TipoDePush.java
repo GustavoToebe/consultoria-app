@@ -58,7 +58,12 @@ public enum TipoDePush {
      * Ao aluno que ganhou emblema (gamificação, V230): um aviso por sincronização, com quantos estão por ver. Nunca o nome do
      * emblema (a família Diário diria que ele registra dieta ou água).
      */
-    EMBLEMAS("Conquista nova", "Você ganhou um emblema.", "conquistas");
+    EMBLEMAS("Conquista nova", "Você ganhou um emblema.", "conquistas"),
+    /**
+     * A quem usa um APK antigo ({@link AvisoDeAndroidAntigo}): sai direto, fora da fila, com o texto de {@code BloqueioDoAndroid}
+     * (o daqui não é usado). O app antigo não conhece o código e só abre.
+     */
+    ATUALIZE_O_APP("Atualize o app", "Abra o app para ver como atualizar.", "versao");
 
     private final String titulo;
     private final String corpo;
@@ -94,7 +99,8 @@ public enum TipoDePush {
             case SATISFACAO -> "/aluno/satisfacao";
             case MENSAGEM -> "/aluno/mensagens";
             case EMBLEMAS -> "/aluno/conquistas";
-            case REENGAJAMENTO, ATUALIZACAO_ATENCAO, NOTA_NO_TREINO, COBRANCA_ATRASADA, ACESSO_PAUSADO, LEMBRETE_DIARIO -> null;
+            case REENGAJAMENTO, ATUALIZACAO_ATENCAO, NOTA_NO_TREINO, COBRANCA_ATRASADA, ACESSO_PAUSADO, LEMBRETE_DIARIO,
+                 ATUALIZE_O_APP -> null;
         };
     }
 

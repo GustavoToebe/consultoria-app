@@ -215,6 +215,8 @@ export interface ConfiguracaoPublica {
   cadastroValidadeHoras?: number;
   /** E-mail de verdade ligado: `/aluno/entrar` oferece o código de 6 dígitos. Falso ou ausente = só senha e convite. */
   otpEmailDisponivel?: boolean;
+  /** APK atual para oferecer no Android; ausente = sem APK, o aluno recebe o PWA. */
+  androidApkUrl?: string;
 }
 
 /** `POST /auth/otp/solicitar` (202 só com o código enviado; 404, 429 e 503 explícitos, D19) e as rotas de código da conta (202 sempre). */
