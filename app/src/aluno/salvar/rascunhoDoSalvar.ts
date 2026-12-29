@@ -9,7 +9,8 @@ export interface RascunhoDoSalvar {
   nome: string;
   comentario: string;
   esforco: number | null;
-  resultado: ResultadoDoTreino;
+  /** Nulo = o aluno não escolheu: vale a sugestão pelas séries marcadas agora. */
+  resultado: ResultadoDoTreino | null;
   diaDoInicio: string;
   horaDoInicio: string;
   minutos: string;

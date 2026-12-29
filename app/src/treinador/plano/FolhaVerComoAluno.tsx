@@ -20,7 +20,7 @@ import { ResumoAoVivo } from '../../aluno/ResumoAoVivo';
 import { SecaoDoInicio } from '../../aluno/SecaoDoInicio';
 import { ehExercicioDeCardio } from '../../aluno/serieDoAluno';
 import { TopoDoExercicio } from '../../aluno/TopoDoExercicio';
-import { BotaoDoTreinoDoDia, CardioEObservacao, CartaoDoDia, EquipamentosDoDia, NOTA_DO_SALVAMENTO, NOTA_DO_SALVAMENTO_NO_EXERCICIO, OutrasDatas } from '../../aluno/treino/PecasDoDia';
+import { BotaoDoTreinoDoDia, CardioEObservacao, CartaoDoDia, EquipamentosDoDia, NOTA_DO_SALVAMENTO, OutrasDatas } from '../../aluno/treino/PecasDoDia';
 import type { ConteudoDieta, ConteudoTreino, Sessao , PlacasDoExercicio } from '../../api/tipos';
 import { acaoPrincipalDaDivisao } from '../../dominio/acaoDaDivisao';
 import { posicaoNoGrupo } from '../../dominio/combinacoes';
@@ -334,7 +334,7 @@ function PreviaDoTreino({ estado, abrirEm, agora, aoFechar }: { estado: PlanoNoE
               {proximo || retornoHabilitado ? <Botao rotulo="Lista do dia" Icone={List} tipo="secundario" aoTocar={listaDoDia} /> : null}
             </LinhaDeAcoes>
           </View>
-          <Texto variante="suave">{NOTA_DO_SALVAMENTO_NO_EXERCICIO}</Texto>
+          <Texto variante="suave">{NOTA_DO_SALVAMENTO}</Texto>
         </Entrada>
       </FolhaDaPrevia>
     );

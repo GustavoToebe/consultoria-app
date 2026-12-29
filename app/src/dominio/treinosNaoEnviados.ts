@@ -1,4 +1,6 @@
 import type { CardioEmAndamento, MarcacaoDoDiaLocal, RegistroCardioLocal, RegistroAguaLocal, RegistroLocal, RegistroMobilidadeLocal, RegistroNotaLocal, RegistroSessaoConcluidaLocal } from '../offline/repositorioLocal';
+import { digitadas } from './preenchidas';
+import { referenciaDaChave, type RascunhosDeSerie } from './rascunhoDaSerie';
 import type { AparelhoLocal } from './aparelhoSincronizado';
 import type { MidiaPendente } from './midiaDoTreino';
 
@@ -59,6 +61,8 @@ export interface OutrosNaoEnviados {
   cardios?: number;
   /** O cronômetro do cardio. Não é fila nem sincroniza: os avisos falam dele numa frase à parte. */
   cardioEmAndamento?: boolean;
+  /** Treinos com número digitado ainda não salvo (28/12); como o cronômetro, não estão na fila. */
+  digitados?: number;
 }
 
 /** A fila do aparelho como o `useAluno()` a entrega (vazia com a chave do retorno desligada). */
@@ -74,11 +78,22 @@ export interface FilaDoAparelho {
   aparelhos?: readonly Pick<AparelhoLocal, 'situacao'>[];
   cardiosNoAparelho?: readonly Pick<RegistroCardioLocal, 'situacao'>[];
   cardioEmAndamento?: CardioEmAndamento | null;
+  rascunhosDeSerie?: RascunhosDeSerie;
 }
 
 const marcacaoSeHouver = (n: number) => (n > 0 ? { marcacao: n } : {});
 const aparelhosSeHouver = (n: number) => (n > 0 ? { aparelhos: n } : {});
 const cardiosSeHouver = (n: number) => (n > 0 ? { cardios: n } : {});
+
+const digitadosSeHouver = (n: number) => (n > 0 ? { digitados: n } : {});
+
+/** Treinos (dia e sessão) com série digitada e ainda não salva. */
+const treinosDigitados = (mapa: RascunhosDeSerie) =>
+  new Set(digitadas(mapa, () => false).map((d) => `${referenciaDaChave(d.chave)!.data}|${d.rascunho.contexto?.sessaoUid ?? ''}`)).size;
+
+/** "um treino digitado e ainda não salvo", para o "Sair" e o "Excluir minha conta"; `null` sem nenhum. */
+export const textoDosDigitados = (n: number | undefined): string | null =>
+  !n ? null : n === 1 ? 'um treino digitado e ainda não salvo' : `${n} treinos digitados e ainda não salvos`;
 
 /** As contagens na ordem de `descreverNaoEnviados` e dos avisos: um lugar só para o "Sair" e o "Excluir minha conta". */
 export function naoEnviadosDoAparelho(f: FilaDoAparelho): [number, number, number, OutrosNaoEnviados] {
@@ -90,6 +105,7 @@ export function naoEnviadosDoAparelho(f: FilaDoAparelho): [number, number, numbe
       ...marcacaoSeHouver(diasDeMarcacaoNaoEnviados(f.marcacoesNoAparelho ?? [])), notas: notasNaoEnviadas(f.notasNoAparelho), ...midiasNaoEnviadas(f.midias),
       ...aparelhosSeHouver((f.aparelhos ?? []).filter((a) => a.situacao !== 'ENVIADO').length),
       ...cardiosSeHouver((f.cardiosNoAparelho ?? []).filter((c) => c.situacao !== 'ENVIADO').length),
+      ...digitadosSeHouver(treinosDigitados(f.rascunhosDeSerie ?? {})),
       ...(f.cardioEmAndamento ? { cardioEmAndamento: true } : {}),
     },
   ];
@@ -148,5 +164,7 @@ export function avisoAoSairComPendencias(treinos: number, diasDeMobilidade = 0, 
   const d = descreverNaoEnviados(treinos, diasDeMobilidade, diasDeAgua, outros);
   const envio = d ? `Você tem ${d.texto} ainda não ${d.enviado}. Sair apaga ${d.esse}. Conecte-se e sincronize antes, se puder.` : null;
   const cardio = outros.cardioEmAndamento ? `Você tem ${CARDIO_EM_ANDAMENTO}. Sair o apaga.` : null;
-  return [envio, cardio].filter(Boolean).join(' ') || null;
+  const texto = textoDosDigitados(outros.digitados);
+  const digitado = texto ? `Você tem ${texto}. Sair ${outros.digitados === 1 ? 'o apaga' : 'os apaga'}: abra o app e salve antes.` : null;
+  return [envio, digitado, cardio].filter(Boolean).join(' ') || null;
 }

@@ -12,39 +12,45 @@ type Registro = ValoresDaSerie & { concluida: boolean };
 describe('preenchidasSemMarcar', () => {
   const supino = exercicio('supino', [serie('s1'), serie('s2'), serie('s3')]);
 
-  it('conta o rascunho com carga e repetições e o registro desmarcado com os dois', () => {
+  it('conta o rascunho com carga e repetições e o registro desmarcado com os dois; o rascunho vale mais que o registro', () => {
     const registros: Record<string, Registro> = {
       s1: { carga: 60, repeticoes: 10, concluida: true },
       s2: { carga: 60, repeticoes: 8, concluida: false },
     };
-    const rascunhos: Record<string, ValoresDaSerie> = { s3: { carga: 62.5, repeticoes: 6 } };
+    const rascunhos: Record<string, ValoresDaSerie> = { s2: { carga: 61, repeticoes: 8 }, s3: { carga: 62.5, repeticoes: 6 } };
     const r = preenchidasSemMarcar([supino], (uid) => registros[uid], (_e, uid) => rascunhos[uid] ?? null);
-    expect(r.map((x) => [x.serie.uid, x.carga, x.repeticoes])).toEqual([['s2', 60, 8], ['s3', 62.5, 6]]);
+    expect(r.map((x) => [x.serie.uid, x.carga, x.repeticoes])).toEqual([['s2', 61, 8], ['s3', 62.5, 6]]);
     expect(r[0]!.exercicio).toBe(supino);
   });
 
-  it('deixa de fora o que falta carga ou repetições, o cardio e a série com etapas', () => {
+  it('só o peso entra sem repetições e só as repetições entram sem peso (28/12); ficam de fora o cardio, as etapas, a inválida e a vazia', () => {
     const cluster = serie('c1', { tecnica: { tipo: 'CLUSTER', blocos: [4, 2], pausaSegundos: 15 } as Serie['tecnica'] });
     const esteira = exercicio('esteira', [serie('e1')], { modalidade: 'CARDIO' });
     const rascunhos: Record<string, ValoresDaSerie> = {
       s1: { carga: 60, repeticoes: null },
       s2: { carga: null, repeticoes: 10 },
       s3: { carga: 60, repeticoes: 0 },
+      i1: { carga: 40, repeticoes: 6, invalido: true },
+      v1: { carga: null, repeticoes: null },
       c1: { carga: 40, repeticoes: 6 },
       e1: { carga: 1, repeticoes: 1 },
     };
-    const r = preenchidasSemMarcar([supino, exercicio('x', [cluster]), esteira], () => undefined, (_e, uid) => rascunhos[uid] ?? null);
-    expect(r).toEqual([]);
+    const r = preenchidasSemMarcar([supino, exercicio('y', [serie('i1'), serie('v1')]), exercicio('x', [cluster]), esteira], () => undefined, (_e, uid) => rascunhos[uid] ?? null);
+    expect(r.map((x) => [x.serie.uid, x.carga, x.repeticoes])).toEqual([['s1', 60, null], ['s2', null, 10], ['s3', 60, null]]);
   });
 
-  it('feeder e aquecimento (dispensam carga) com repetições entram sem carga; a série de trabalho sem carga segue de fora', () => {
+  it('feeder e aquecimento (dispensam carga) só entram com repetições; só com o peso ajustado, não', () => {
     const e = exercicio('agacho', [serie('f1', { tipo: 'FEEDER' }), serie('w1', { tipo: 'WARM_UP' }), serie('t1', { tipo: 'WORKING' })]);
-    const rascunhos: Record<string, ValoresDaSerie> = { f1: { carga: null, repeticoes: 10 }, w1: { carga: null, repeticoes: 12 }, t1: { carga: null, repeticoes: 8 } };
+    const rascunhos: Record<string, ValoresDaSerie> = { f1: { carga: null, repeticoes: 10 }, w1: { carga: null, repeticoes: 12 }, t1: { carga: 50, repeticoes: null } };
     const dispensa = (s: Serie) => s.tipo === 'FEEDER' || s.tipo === 'WARM_UP';
     const r = preenchidasSemMarcar([e], () => undefined, (_e, uid) => rascunhos[uid] ?? null, dispensa);
-    expect(r.map((x) => [x.serie.uid, x.carga, x.repeticoes])).toEqual([['f1', null, 10], ['w1', null, 12]]);
-    // Sem o predicado a regra é a de antes: nenhuma das três tem carga.
-    expect(preenchidasSemMarcar([e], () => undefined, (_e, uid) => rascunhos[uid] ?? null)).toEqual([]);
+    expect(r.map((x) => [x.serie.uid, x.carga, x.repeticoes])).toEqual([['f1', null, 10], ['w1', null, 12], ['t1', 50, null]]);
+    expect(preenchidasSemMarcar([e], () => undefined, () => ({ carga: 20, repeticoes: null }), dispensa).map((x) => x.serie.uid)).toEqual(['t1']);
+  });
+
+  it('a preenchida pelo "Repetir" não se salva sozinha: entra na pergunta do fim (28/12)', () => {
+    const r = preenchidasSemMarcar([supino], () => undefined, (_e, uid) => (uid === 's1' ? { carga: 60, repeticoes: 3, repetido: true } as ValoresDaSerie : null));
+    expect(r.map((x) => [x.serie.uid, x.carga, x.repeticoes])).toEqual([['s1', 60, 3]]);
   });
 
   it('exercício sem carga só precisa das repetições', () => {
@@ -55,8 +61,16 @@ describe('preenchidasSemMarcar', () => {
 });
 
 describe('perguntaDasPreenchidas', () => {
+  const e = exercicio('supino', []);
+  const cheia = { exercicio: e, carga: 60, repeticoes: 10 };
   it('singular e plural', () => {
-    expect(perguntaDasPreenchidas(1)).toBe('1 série preenchida não foi marcada. Marcar como feita?');
-    expect(perguntaDasPreenchidas(3)).toBe('3 séries preenchidas não foram marcadas. Marcar como feitas?');
+    expect(perguntaDasPreenchidas([cheia])).toBe('1 série preenchida não foi marcada. Marcar como feita?');
+    expect(perguntaDasPreenchidas([cheia, cheia, cheia])).toBe('3 séries preenchidas não foram marcadas. Marcar como feitas?');
+  });
+  it('diz quantas ficam sem repetições e quantas ficam sem carga; nada é completado', () => {
+    expect(perguntaDasPreenchidas([cheia, { ...cheia, repeticoes: null }, { ...cheia, repeticoes: null }]))
+      .toBe('3 séries preenchidas não foram marcadas. 2 têm só o peso e ficam sem repetições. Marcar como feitas?');
+    expect(perguntaDasPreenchidas([{ ...cheia, carga: null }])).toBe('1 série preenchida não foi marcada. 1 não tem peso e fica sem carga. Marcar como feita?');
+    expect(perguntaDasPreenchidas([{ ...cheia, carga: null }], () => true)).toBe('1 série preenchida não foi marcada. Marcar como feita?');
   });
 });
