@@ -8,7 +8,7 @@ import { ajustarTexto, ALTURAS, entrelinhaDoTexto, escreveNaFonte, FORMATOS_DA_A
 export const PAGINAS_MAXIMAS = 10;
 export const LIMITES_DO_POST = {
   titulo: 100, curto: 200, legenda: 2200, tituloDaPagina: 120, textoDaPagina: 500, textoAlternativo: 500, ideia: 500,
-  itensDaLista: 6, itemDaLista: 80, itensDaColuna: 4, itemDaColuna: 60, tituloDaColuna: 30, hashtags: 5, hashtag: 50, nomeDoAutor: 40, arroba: 30,
+  itensDaLista: 6, itemDaLista: 80, feedbacks: 3, feedback: 280, itensDaColuna: 4, itemDaColuna: 60, tituloDaColuna: 30, hashtags: 5, hashtag: 50, nomeDoAutor: 40, arroba: 30,
 } as const;
 export const LIMITES_DA_IMAGEM_DO_POST = { lados: [1920, 1600, 1280, 1080], bytesMaximo: 700_000 } as const;
 /** WCAG 2.2 AA para texto. */
@@ -56,7 +56,12 @@ export const TIPOS_DE_PAGINA: readonly { valor: TipoDePagina; rotulo: string }[]
   { valor: 'COMPARACAO', rotulo: 'Comparação' },
   { valor: 'FRASE', rotulo: 'Frase' },
   { valor: 'CHAMADA_FINAL', rotulo: 'Chamada final' },
+  { valor: 'FEEDBACKS', rotulo: 'Feedbacks' },
 ];
+/** Quantos itens a página aceita e o tamanho de cada um: os balões de Feedbacks são poucos e compridos. */
+export const limiteDosItens = (tipo: TipoDePagina): { quantos: number; tamanho: number } => (tipo === 'FEEDBACKS'
+  ? { quantos: LIMITES_DO_POST.feedbacks, tamanho: LIMITES_DO_POST.feedback }
+  : { quantos: LIMITES_DO_POST.itensDaLista, tamanho: LIMITES_DO_POST.itemDaLista });
 export const TAMANHOS_DA_MARCA: readonly { valor: TamanhoDaMarca; rotulo: string }[] = [
   { valor: 'PEQUENA', rotulo: 'Pequena' }, { valor: 'MEDIA', rotulo: 'Média' }, { valor: 'GRANDE', rotulo: 'Grande' }, { valor: 'SO_NOME', rotulo: 'Só o nome' },
 ];
@@ -137,6 +142,7 @@ export const CAMPOS_DO_TIPO: Record<TipoDePagina, readonly ('titulo' | 'texto' |
   COMPARACAO: ['titulo', 'colunas'],
   FRASE: ['titulo', 'texto'],
   CHAMADA_FINAL: ['titulo', 'texto'],
+  FEEDBACKS: ['titulo', 'itens'],
 };
 
 const preenchidos = (itens: readonly string[]) => itens.map(limparTexto).filter(Boolean);

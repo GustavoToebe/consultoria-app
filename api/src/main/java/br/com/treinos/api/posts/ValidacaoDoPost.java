@@ -24,6 +24,8 @@ final class ValidacaoDoPost {
     static final int TEXTO_ALTERNATIVO = 500;
     static final int ITENS_DA_LISTA = 6;
     static final int ITEM_DA_LISTA = 80;
+    /** O que se guarda, em qualquer tipo: o balão de Feedbacks é mais comprido, e trocar o tipo da página não pode perdê-lo. */
+    static final int ITEM_GUARDADO = 280;
     static final int ITENS_DA_COLUNA = 4;
     static final int ITEM_DA_COLUNA = 60;
     static final int TITULO_DA_COLUNA = 30;
@@ -88,7 +90,7 @@ final class ValidacaoDoPost {
             }
             paginas.add(new Pagina(p.tipo(), vazioSeNulo(texto(campo + ".titulo", p.titulo(), TITULO_DA_PAGINA)),
                     vazioSeNulo(texto(campo + ".texto", p.texto(), TEXTO_DA_PAGINA)),
-                    itens(campo + ".itens", p.itens(), ITENS_DA_LISTA, ITEM_DA_LISTA), colunas(campo + ".colunas", p.colunas()),
+                    itens(campo + ".itens", p.itens(), ITENS_DA_LISTA, ITEM_GUARDADO), colunas(campo + ".colunas", p.colunas()),
                     vazioSeNulo(texto(campo + ".textoAlternativo", p.textoAlternativo(), TEXTO_ALTERNATIVO)),
                     p.fundo(), p.fundo() == Fundo.IMAGEM ? p.imagemId() : null, p.foco(), p.posicao()));
         }

@@ -5,7 +5,7 @@ import type { DocumentoDoPost, EstiloDoPost, PaginaDoPost, Post, TamanhoDaMarca,
 import { contraste } from '../tema/tokens';
 import { ajustarTexto, entrelinhaDoTexto, FORMATOS_DA_ARTE, type Arte, type ElementoDaArte, type TextoDaArte } from './arte';
 import {
-  arrobaDe, arteDoPost, CAMPOS_DO_TIPO, comContrasteCorrigido, comEstilo, contrasteBaixo, dadosDoPost, duplicarPagina, escritoNaPagina, LIMITES_DO_POST, logoDaPagina, logoEscura,
+  arrobaDe, arteDoPost, CAMPOS_DO_TIPO, comContrasteCorrigido, comEstilo, contrasteBaixo, dadosDoPost, duplicarPagina, escritoNaPagina, limiteDosItens, LIMITES_DO_POST, logoDaPagina, logoEscura,
   hashtagsDe, legendaParaColar, moverPagina, nomeDoArquivo, novaPagina, novoPost, paletasDoPost, posicoesDoTexto, postAlterado, problemasDaPagina, rascunhoDe, textoDoConsumo, textoDoProblema, type PostEmEdicao,
 } from './post';
 import { SUGESTOES, sugestoesDoDia } from './sugestoesDePost';
@@ -43,7 +43,7 @@ function completa(tipo: TipoDePagina, cheio: boolean): Partial<PaginaDoPost> {
     tipo,
     titulo: cheio ? ate(LIMITES_DO_POST.tituloDaPagina) : 'Organize a sua semana',
     texto: cheio ? ate(LIMITES_DO_POST.textoDaPagina) : 'Um passo de cada vez.',
-    itens: cheio ? itens(LIMITES_DO_POST.itensDaLista, LIMITES_DO_POST.itemDaLista) : curto('').itens,
+    itens: cheio ? itens(limiteDosItens(tipo).quantos, limiteDosItens(tipo).tamanho) : curto('').itens,
     colunas: [coluna(tipo === 'COMPARACAO' ? 'Sem agenda' : ''), coluna(tipo === 'COMPARACAO' ? 'Com agenda' : '')],
   };
 }

@@ -23,7 +23,7 @@ public record DocumentoDoPost(Estilo estilo, FormatoDaArte formato, FonteDaArte 
     /** {@code TEXTO} é o "Post de texto": foto ou logo, nome e @, sem a marca no pé. */
     public enum Estilo { IMPACTO, ELEGANTE, MODERNO, MINIMALISTA, TEXTO, MANCHETE }
 
-    public enum TipoDePagina { CAPA, TEXTO, LISTA, MITO_REALIDADE, COMPARACAO, FRASE, CHAMADA_FINAL }
+    public enum TipoDePagina { CAPA, TEXTO, LISTA, MITO_REALIDADE, COMPARACAO, FRASE, CHAMADA_FINAL, FEEDBACKS }
 
     public enum TamanhoDaMarca { PEQUENA, MEDIA, GRANDE, SO_NOME }
 

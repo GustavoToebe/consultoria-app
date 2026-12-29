@@ -19,6 +19,7 @@ import { comOQueChegou, escrevendo, nomeDaIdeia, numerosSemFonte, textoDoNumero,
 import { postNoServidor, salvoHoje, situacaoDoPost } from '../../dominio/postNoServidor';
 import { SUGESTOES } from '../../dominio/sugestoesDePost';
 import { postDoTema } from '../../dominio/temasDeHoje';
+import { esquecerFeedbacks, feedbacksGuardados, paginasDeFeedbacks } from '../../dominio/feedbackEmPost';
 import { novoUid } from '../../dominio/uid';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
@@ -83,16 +84,22 @@ const ESPERE_A_IMAGEM = 'Aguarde a imagem terminar de enviar.';
 
 /**
  * `sugestao`: por onde o post novo começa. `escrever`: já abre a folha do Over. `ideia`: o tema que vai preenchido nela; sem
- * `escrever`, a primeira linha vira o título da primeira página. `colar`: já abre "Já tenho o texto". `aoCriar`: o post novo foi salvo e tem endereço.
+ * `escrever`, a primeira linha vira o título da primeira página. `colar`: já abre "Já tenho o texto". `comFeedbacks`: começa com o que foi juntado nas atualizações. `aoCriar`: o post novo foi salvo e tem endereço.
  */
-interface Novo { sugestao?: string; ideia?: string; escrever?: boolean; colar?: boolean; aoCriar: (id: string) => void }
+interface Novo { sugestao?: string; ideia?: string; escrever?: boolean; colar?: boolean; comFeedbacks?: boolean; aoCriar: (id: string) => void }
 
 export function TelaDoPost({ id, ...novo }: Novo & { id: string }) {
   const marca = useMarcaDoPost();
+  const { usuario } = useSessao();
+  const [feedbacks] = useState(() => (novo.comFeedbacks && usuario ? feedbacksGuardados(usuario.id) : []));
+  // Já está no editor: o próximo post não começa com os mesmos.
+  useEffect(() => { if (feedbacks.length) esquecerFeedbacks(); }, [feedbacks]);
   const post = useCarregar(id === POST_NOVO ? null : id, buscarPost);
   if (id === POST_NOVO) {
     const base = novoPost(marca, SUGESTOES.find((s) => s.id === novo.sugestao) ?? (novo.ideia && !novo.escrever ? postDoTema(novo.ideia) : { titulo: NOME_DO_POST_NOVO }));
-    return <EditorDoPost inicial={null} base={base} {...novo} />;
+    // O que veio dos alunos entra como mudança, não como base: sair sem salvar pergunta antes.
+    const comeco = feedbacks.length ? novoPost(marca, { titulo: 'Feedbacks', paginas: paginasDeFeedbacks(feedbacks) }) : undefined;
+    return <EditorDoPost inicial={null} base={base} comeco={comeco} {...novo} />;
   }
   if (post.dados) return <EditorDoPost inicial={post.dados} base={post.dados} />;
   return (
@@ -104,7 +111,7 @@ export function TelaDoPost({ id, ...novo }: Novo & { id: string }) {
 }
 
 /** O rascunho mora aqui; `salvo` é o que está no servidor, onde o post novo só entra quando precisa (`postNoServidor`). */
-function EditorDoPost({ inicial, base: baseInicial, ideia, escrever = false, colar = false, aoCriar }: { inicial: Post | null; base: DadosDoPost } & Partial<Novo>) {
+function EditorDoPost({ inicial, base: baseInicial, comeco, ideia, escrever = false, colar = false, aoCriar }: { inicial: Post | null; base: DadosDoPost; comeco?: DadosDoPost } & Partial<Novo>) {
   const { agenteHabilitado, pode, suporte } = useSessao();
   const relerSaldo = useAgente()?.relerSaldo;
   const { cores } = useTema();
@@ -117,7 +124,7 @@ function EditorDoPost({ inicial, base: baseInicial, ideia, escrever = false, col
   const [imagens] = useState(() => imagensDoPost(() => servidor.atual()?.id ?? ''));
   const [salvo, setSalvo] = useState(inicial);
   const [guardado, setGuardado] = useState(inicial !== null);
-  const [rascunho, setRascunho] = useState<PostEmEdicao>(base);
+  const [rascunho, setRascunho] = useState<PostEmEdicao>(() => (comeco ? rascunhoDe(comeco) : base));
   const [escolhida, setEscolhida] = useState(0);
   const [aba, setAba] = useState<Aba>('pagina');
   const [editandoNome, setEditandoNome] = useState(false);
