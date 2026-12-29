@@ -159,7 +159,7 @@ class HistoricoDosAvisosIntegrationTest extends WhatsAppIntegrationTestBase {
                 .path("envios");
         assertThat(exportados.size()).isEqualTo(1);
         assertThat(exportados.get(0).path("tipo").asString()).isEqualTo("COMPROMISSO_NOVO");
-        assertThat(api.get("/alunos/" + aluno + "/exportacao", sem, 200).path("omitidas").toString())
+        assertThat(api.get("/alunos/" + aluno + "/exportacao", sem, 200).path("secoesOmitidas").toString())
                 .contains("avisosPeloWhatsApp.cobranca");
 
         JsonNode completa = api.get("/whatsapp/avisos", com, 200);
