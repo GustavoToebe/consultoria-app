@@ -31,7 +31,7 @@ import java.util.regex.Pattern;
 public class ConexaoDeConversasService {
 
     private static final Pattern IDENTIFICADOR = Pattern.compile("^[0-9]{5,40}$");
-    private static final Pattern TOKEN = Pattern.compile("^[^\\s\\p{Cntrl}]{20,1024}$");
+    private static final Pattern TOKEN = Pattern.compile("^[\\x21-\\x7E]{20,1024}$");
 
     private final ConexaoDeConversasRepository conexoes;
     private final ConversasProperties propriedades;

@@ -23,7 +23,8 @@ CREATE TABLE whatsapp_mensagem (
     editada_em          timestamptz,
     apagada_em          timestamptz,
     criado_em           timestamptz NOT NULL DEFAULT now(),
-    atualizado_em       timestamptz NOT NULL DEFAULT now()
+    atualizado_em       timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT ux_whatsapp_mensagem_consultoria_id UNIQUE (consultoria_id, id)
 );
 
 CREATE UNIQUE INDEX ux_whatsapp_mensagem_meta ON whatsapp_mensagem (consultoria_id, id_meta) WHERE id_meta IS NOT NULL;

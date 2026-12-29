@@ -112,6 +112,11 @@ nome nunca no endereço.
   guardadas na conta da consultoria, com o texto cifrado, para ele e a equipe autorizada responderem. Elas entram na exportação dos seus
   dados e são apagadas quando o seu cadastro é anonimizado. Não usamos essas conversas em inteligência artificial."
 
+**Da revisão do PR 1, antes de ligar a chave:**
+- `PARTNER_REMOVED` apaga o token de todas as conexões da conta (WABA). Com `phone_number` no evento, comparar com o número gravado.
+- Conferir na Meta que o token é do nosso aplicativo: token de outro app conecta, mas os eventos vão para lá.
+- PR 2: conferir na subida se as chaves cobrem os tokens gravados, como `VerificacaoDasConexoes`.
+
 ## Meta, variáveis e teste com o número de teste
 - App da Meta (o mesmo dos avisos): produto WhatsApp; URL de retorno `https://<domínio da API>/publico/whatsapp/meta` com o verify token;
   assinar `account_update` e `messages`; publicar o app.

@@ -96,6 +96,8 @@ class ConversasConexaoIntegrationTest extends WhatsAppIntegrationTestBase {
         JsonNode curto = api.put(ROTA, admin, pedido(numero, conta, "curto demais", null), 422);
         assertThat(curto.path("codigo").asString()).isEqualTo("WHATSAPP_INVALIDO");
         assertThat(curto.toString()).doesNotContain("curto demais");
+        // Caractere fora do ASCII (aspas curvas, reticências) é recusado aqui, antes de virar cabeçalho HTTP.
+        api.put(ROTA, admin, pedido(numero, conta, token + "\u2026", null), 422);
         api.put(ROTA, admin, pedido("abc", conta, token, null), 422);
         api.put(ROTA, admin, pedido(numero, conta, token, 0L), 409);
         assertThat(api.get(ROTA, admin, 200).path("situacao").asString()).isEqualTo("NAO_CONECTADA");
