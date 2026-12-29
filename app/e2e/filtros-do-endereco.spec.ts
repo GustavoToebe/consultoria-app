@@ -74,7 +74,7 @@ for (const largura of [390, 1280]) {
       await page.getByRole('button', { name: 'Limpar filtro: Retornos atrasados ou de hoje' }).click();
       await expect(page).toHaveURL(/\/treinador\/interessados\?meus=true$/);
       await expect(page.getByText('Retornos atrasados ou de hoje')).toHaveCount(0);
-      await expect(page.getByText('Pessoa Fictícia 3', { exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Para fazer agora' })).toBeVisible();
       await expect(page.getByText('Pessoa Fictícia 10', { exact: true })).toBeVisible();
       expect(pedidos.some((p) => daTela(p) && p.busca.get('meus') === 'true')).toBe(true);
       expect(naoTratadas).toEqual([]);
@@ -123,7 +123,7 @@ test('Interessados com valores desconhecidos no endereço: a tela abre sem filtr
   await page.setViewportSize({ width: 1280, height: 900 });
   const { naoTratadas, errosDaPagina } = await abrirInteressados(page, '/treinador/interessados?retornos=SEMPRE');
   await expect(page.getByText('Pessoa Fictícia 10', { exact: true })).toBeVisible();
-  await expect(page.getByText('Pessoa Fictícia 3', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Para fazer agora' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Limpar filtro/ })).toHaveCount(0);
 
   await page.goto('/treinador/interessados?visao=kanban&etapas=QUALQUER,ACEITA');

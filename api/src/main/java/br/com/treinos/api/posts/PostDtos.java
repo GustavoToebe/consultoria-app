@@ -80,8 +80,11 @@ public final class PostDtos {
     public record Tema(String titulo, String resumo, CategoriaDeTema categoria, String link, LocalDate dataDaFonte) {
     }
 
-    /** {@code data}: hoje em Brasília. {@code temas}: até 8; vazia = a tela mostra as sugestões fixas. */
-    public record TemasResponse(LocalDate data, List<Tema> temas) {
+    /**
+     * Os últimos temas guardados. {@code data}: o dia deles em Brasília; {@code atualizadoEm}: quando foram buscados. {@code temas}:
+     * até 8; vazia (sem data) = não há nenhum guardado e a tela mostra as sugestões fixas.
+     */
+    public record TemasResponse(LocalDate data, Instant atualizadoEm, List<Tema> temas) {
     }
 
     /** Antes de gastar: faixa de créditos de um pedido, quanto a consultoria ainda tem e a força da conta. */

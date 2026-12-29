@@ -43,11 +43,11 @@ describe('emailParaLeitura', () => {
 describe('formDeMeusDados', () => {
   it('traz os dados com máscara', () => {
     expect(formDeMeusDados({ ...RESP, telefone: '45999998888', cpf: '52998224725' })).toEqual({
-      telefone: '(45) 99999-8888', cpf: CPF_DE_TESTE, dataNascimento: '', endereco: ENDERECO, sexo: 'FEMININO', redes: { instagram: '@aluno.exemplo' }, mostrarRedes: false,
+      telefone: '(45) 99999-8888', cpf: CPF_DE_TESTE, dataNascimento: '', endereco: ENDERECO, sexo: 'FEMININO', profissao: '', redes: { instagram: '@aluno.exemplo' }, mostrarRedes: false,
     });
   });
   it('ausente e nulo viram vazio; sexo inválido vira "Não informado"', () => {
-    expect(formDeMeusDados(SEM_NADA)).toEqual({ telefone: '', cpf: '', dataNascimento: '', endereco: ENDERECO_VAZIO, sexo: '', redes: {}, mostrarRedes: false });
+    expect(formDeMeusDados(SEM_NADA)).toEqual({ telefone: '', cpf: '', dataNascimento: '', endereco: ENDERECO_VAZIO, sexo: '', profissao: '', redes: {}, mostrarRedes: false });
     expect(formDeMeusDados({ ...RESP, sexo: 'XYZ', endereco: null }).sexo).toBe('');
   });
   it('só as redes com valor entram: usuário com @, as outras como o link', () => {
@@ -74,7 +74,7 @@ describe('corpoDoPut', () => {
     });
   });
   it('telefone em branco apaga, endereço vazio apaga, sexo vazio = não informado, redes em branco apagam', () => {
-    const form = { telefone: '  ', cpf: '', dataNascimento: '', endereco: ENDERECO_VAZIO, sexo: '', redes: { instagram: ' ' }, mostrarRedes: false };
+    const form = { telefone: '  ', cpf: '', dataNascimento: '', endereco: ENDERECO_VAZIO, sexo: '', profissao: ' ', redes: { instagram: ' ' }, mostrarRedes: false };
     expect(corpoDoPut(form, RESP)).toEqual({ telefone: null, cpf: null, endereco: null, sexo: null, ...SEIS_VAZIAS, versao: 3 });
   });
   it('leva sempre as seis redes: removida ou nunca adicionada vai em branco', () => {
@@ -102,6 +102,16 @@ describe('corpoDoPut', () => {
   it('Instagram e TikTok vão como digitados, aparados (a API normaliza)', () => {
     const form = { ...formDeMeusDados(RESP), redes: { instagram: ' https://www.instagram.com/outro ', tiktok: '@tt.exemplo' } };
     expect(corpoDoPut(form, RESP)).toMatchObject({ instagram: 'https://www.instagram.com/outro', tiktok: '@tt.exemplo' });
+  });
+  it('profissão: vai aparada, em branco apaga, só a mudança liga o Salvar e ausente mantém', () => {
+    const com = { ...RESP, profissao: 'Dentista' };
+    const form = formDeMeusDados(com);
+    expect(form.profissao).toBe('Dentista');
+    expect(houveMudanca({ ...form, profissao: ' Dentista ' }, com)).toBe(false);
+    expect(houveMudanca({ ...form, profissao: '' }, com)).toBe(true);
+    expect('profissao' in corpoDoPut(form, com)).toBe(false);
+    expect(corpoDoPut({ ...form, profissao: ' Médica ' }, com).profissao).toBe('Médica');
+    expect(corpoDoPut({ ...form, profissao: '' }, com).profissao).toBe('');
   });
   it('sexo desconhecido não vai', () => {
     expect(corpoDoPut({ ...formDeMeusDados(RESP), sexo: 'XYZ' }, RESP).sexo).toBeNull();

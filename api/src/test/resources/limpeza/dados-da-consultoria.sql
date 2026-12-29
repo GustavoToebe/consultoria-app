@@ -31,6 +31,7 @@ insert into inscricao(id,consultoria_id,nome,whatsapp,questionario_versao_id,res
 insert into inscricao_evento(id,consultoria_id,inscricao_id,ciclo,tipo) values (gen_random_uuid(),'{C}','{INS}',1,'CRIADA');
 insert into inscricao_nota(id,consultoria_id,inscricao_id,texto) values (gen_random_uuid(),'{C}','{INS}','nota');
 insert into inscricao_retorno(id,consultoria_id,inscricao_id,descricao,data) values (gen_random_uuid(),'{C}','{INS}','ligar',current_date);
+insert into inscricao_contato(id,consultoria_id,inscricao_id,ciclo,canal,resultado,pedido_id) values (gen_random_uuid(),'{C}','{INS}',1,'WHATSAPP','RESPONDEU',gen_random_uuid());
 insert into inscricao_configuracao(id,consultoria_id,codigo) values (gen_random_uuid(),'{C}','cfg-{CODIGO}');
 insert into compromisso(id,consultoria_id,inicio,duracao_minutos,fim) values ('{COMP}','{C}',now(),30,now()+interval '30 minutes');
 insert into compromisso_aluno(id,consultoria_id,compromisso_id,aluno_id) values (gen_random_uuid(),'{C}','{COMP}','{A}');

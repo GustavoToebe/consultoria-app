@@ -1,6 +1,6 @@
 import type { Cardio } from '../api/tipos';
 import {
-  anuncioDaFase, avisoForaDaFaixa, blocoContinuo, definicaoDoProtocolo, erroDoBloco, esforcoDaFase, fasesDoBloco, iniciarTimer,
+  anuncioDaFase, avisoForaDaFaixa, blocoContinuo, definicaoDoProtocolo, erroDoBloco, errosAMostrar, esforcoDaFase, esperandoEscolha, faltaEscolher, lerDuracao, opcoesDeDuracao, fasesDoBloco, iniciarTimer,
   modoDoBloco, mostraMedida, nomeDaFase, padraoDoProtocolo, partesDaPrevia, pausarTimer, previaDoBloco, previaParaOAluno,
   PROTOCOLOS, pularFase, relogioDoTimer, resumoDaLista, resumoDoBloco, retomarTimer, ritmoTexto, segundosDoTexto, tempoCurto,
   tempoTotalDoBloco, tempoTotalDoCardio, textoDoAquecimento, voltaDaFase, segundosFeitos,
@@ -398,5 +398,55 @@ describe('MAIOR_TEXTO_DOS_TEMPOS', () => {
   it('é o "Sem …" mais longo, e nenhum tempo ou número de voltas passa dele', () => {
     expect(MAIOR_TEXTO_DOS_TEMPOS).toBe('Sem desaquecimento');
     for (const t of ['59 min 59 s', '60 min', '100', '10 min 30 s']) expect(t.length).toBeLessThanOrEqual(MAIOR_TEXTO_DOS_TEMPOS.length);
+  });
+});
+
+describe('bloco novo: espera a escolha sem nascer vermelho', () => {
+  const novo = blocoContinuo();
+  const intervalado = trocarModoDoBloco(novo, 'INTERVALADO');
+  const antigo: Cardio = { ...novo, intervalos: { trabalhoSeg: null, descansoSeg: null, voltas: 8 } } as Cardio;
+
+  it('o texto neutro só existe quando falta a escolha e nada está inválido; a validação continua acusando', () => {
+    expect(faltaEscolher(novo)).toBe('Escolha a duração ou a distância');
+    expect(faltaEscolher(intervalado)).toBe('Escolha o tiro e os intervalos');
+    expect(faltaEscolher(comIntervalos(intervalado, 30, null))).toBe('Escolha o tiro e os intervalos');
+    expect(erroDoBloco(novo)).not.toEqual({});
+    expect(erroDoBloco(intervalado)).not.toEqual({});
+    for (const c of [continuo({ duracaoMin: 20 }), continuo({ duracaoMin: 601 }), continuo({ distanciaKm: 5000 }), padraoDoProtocolo('SIT'), antigo]) expect(faltaEscolher(c)).toBeNull();
+  });
+
+  it('os erros à mostra: todos no bloco antigo; no novo, só os dos campos de que a pessoa saiu; valor inválido aparece sempre', () => {
+    expect(errosAMostrar(novo, undefined)).toEqual(erroDoBloco(novo));
+    expect(errosAMostrar(novo, [])).toEqual({});
+    expect(errosAMostrar(novo, ['duracaoMin'])).toEqual(erroDoBloco(novo));
+    expect(Object.keys(errosAMostrar(intervalado, ['intervalos.trabalhoSeg']))).toEqual(['intervalos.trabalhoSeg']);
+    // Saiu da duração e trocou de modo: os campos do outro modo ainda não foram visitados.
+    expect(errosAMostrar(intervalado, ['duracaoMin'])).toEqual({});
+    expect(errosAMostrar(continuo({ distanciaKm: 5000 }), [])).toEqual(erroDoBloco(continuo({ distanciaKm: 5000 })));
+    expect(errosAMostrar(antigo, [])).toEqual(erroDoBloco(antigo));
+  });
+
+  it('acha o bloco pelo caminho do erro, no exercício e no plano; o de um bloco desconhecido é erro de sempre', () => {
+    const exercicio = { series: [{ uid: 'a', cardio: novo }, { uid: 'b', cardio: novo }] };
+    const plano = { sessoes: [{ exercicios: [exercicio] }] };
+    const novos = { b: [] };
+    expect(esperandoEscolha(exercicio, 'series[1].cardio.duracaoMin', novos)).toBe(true);
+    expect(esperandoEscolha(exercicio, 'series[0].cardio.duracaoMin', novos)).toBe(false);
+    expect(esperandoEscolha(plano, 'sessoes[0].exercicios[0].series[1].cardio.duracaoMin', novos)).toBe(true);
+    expect(esperandoEscolha(plano, 'sessoes[0].exercicios[0].series[1].cardio.duracaoMin', { b: ['duracaoMin'] })).toBe(false);
+    expect(esperandoEscolha(plano, 'sessoes[0].exercicios[0].series[9].cardio.duracaoMin', novos)).toBe(false);
+    expect(esperandoEscolha(plano, 'sessoes[0].exercicios[0].nome', novos)).toBe(false);
+  });
+});
+
+describe('duração "Escolha ou digite"', () => {
+  it('aceita os inteiros que o contrato aceita (1 a 600) e nada mais', () => {
+    expect(['1', '35', '35 min', ' 600 '].map(lerDuracao)).toEqual([1, 35, 35, 600]);
+    expect(['0', '601', '1,5', '-5', 'abc', ''].map(lerDuracao)).toEqual([null, null, null, null, null, null]);
+  });
+
+  it('o valor gravado nunca some da lista, e "Sem duração" só aparece quando há o que limpar', () => {
+    expect(opcoesDeDuracao(null).map((o) => o.valor)).toEqual([10, 15, 20, 25, 30, 40, 45, 50, 60, 90]);
+    expect(opcoesDeDuracao(35).map((o) => o.valor)).toEqual([null, 10, 15, 20, 25, 30, 35, 40, 45, 50, 60, 90]);
   });
 });

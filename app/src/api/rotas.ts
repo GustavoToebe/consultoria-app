@@ -72,7 +72,9 @@ import type {
   ConfiguracaoInscricao,
   ConfiguracaoInscricaoRequest,
   ContagensInscricoes,
+  ContatoRequest,
   CriarInscricaoManualRequest,
+  Destaques,
   EncerrarRequest,
   EtapaAberta,
   FiltroDaFila,
@@ -83,6 +85,7 @@ import type {
   InscricaoPublicaRequest,
   Origem,
   PaginaInscricoes,
+  ParaFazer,
   PlanoDeReferencia,
   PropostaRequest,
   RetornoPendente,
@@ -120,6 +123,8 @@ import type {
 } from "./agendaTipos";
 import type {
   DominioDeEmail,
+  Profissoes,
+  ProfissoesPreenchidas,
   Atualizacao,
   AtualizacaoDaLista,
   OrdemDasAtualizacoes,
@@ -1271,12 +1276,15 @@ function filtroDaFila(
   if (!filtro.meus)
     filtro.responsavel?.forEach((r) => q.append("responsavel", r));
   filtro.origem?.forEach((o) => q.append("origem", o));
+  filtro.profissao?.forEach((p) => q.append("profissao", p));
   for (const chave of ["de", "ate", "atividadeDe", "atividadeAte"] as const) {
     const valor = filtro[chave];
     if (valor) q.set(chave, valor);
   }
   if (filtro.semRetorno) q.set("semRetorno", "true");
   if (filtro.esfriando) q.set("esfriando", "true");
+  filtro.destaque?.forEach((d) => q.append("destaque", d));
+  if (filtro.passoPendente) q.set("passoPendente", "true");
   return q;
 }
 
@@ -1288,6 +1296,20 @@ export const listarInscricoes = (filtro: FiltroDaFila) => {
   if (filtro.ordem && filtro.ordem !== "FILA") q.set("ordem", filtro.ordem);
   return requisicao<PaginaInscricoes>(`/inscricoes?${q.toString()}`);
 };
+/** Opções do filtro "Profissão" nos outros filtros da fila (o de profissão a API ignora). */
+export const profissoesDaFila = (filtro: Omit<FiltroDaFila, "pagina">) => {
+  const q = filtroDaFila(filtro);
+  q.set("situacao", filtro.situacao);
+  return requisicao<Profissoes>(`/inscricoes/profissoes?${q.toString()}`);
+};
+/** Profissões dos alunos da situação (e, com `meus`, dos meus): sugestões ao digitar e opções do filtro. */
+export const profissoesDosAlunos = (filtro: { situacao?: SituacaoFiltro; meus?: boolean } = {}) =>
+  requisicao<Profissoes>(
+    `/alunos/profissoes?situacao=${filtro.situacao ?? "ATIVO"}&meus=${filtro.meus ?? false}`,
+  );
+/** Preenche a profissão de quem já tinha respondido (só o vazio); pode repetir. */
+export const preencherProfissoes = () =>
+  requisicao<ProfissoesPreenchidas>("/alunos/profissoes/preencher", { metodo: "POST" });
 
 /** Quantas há em cada situação com os mesmos filtros da lista (sem a situação) e os retornos pendentes. */
 export const contagensInscricoes = (
@@ -1316,6 +1338,20 @@ export const retornosPendentes = (meus: boolean, periodo?: { de: string; ate: st
   requisicao<RetornoPendente[]>(
     `/inscricoes/retornos?meus=${meus}${periodo ? `&de=${seg(periodo.de)}&ate=${seg(periodo.ate)}` : ""}`,
   );
+
+/** "Para fazer agora": uma linha por pessoa, da mais urgente à menos (até 100 por página). */
+export const paraFazerAgora = (meus: boolean, tamanho: number) =>
+  requisicao<ParaFazer>(`/inscricoes/para-fazer?meus=${meus}&pagina=0&tamanho=${tamanho}`);
+
+/** Registra o resultado de um contato (409 `INSCRICAO_ENCERRADA` fora do atendimento). */
+export const registrarContato = (id: string, corpo: ContatoRequest) =>
+  requisicao<InscricaoDetalhe>(`/inscricoes/${seg(id)}/contatos`, { metodo: "POST", corpo });
+
+export const destaquesDaInscricao = () => requisicao<Destaques>("/inscricoes/destaques");
+
+/** Grava a lista inteira das perguntas em destaque (até 3; vazia = nenhuma). */
+export const escolherDestaques = (perguntaIds: string[]) =>
+  requisicao<Destaques>("/inscricoes/destaques", { metodo: "PUT", corpo: { perguntaIds } });
 
 /** Indicadores do período (`AAAA-MM-DD`, Brasília, até 366 dias). */
 export const indicadoresInscricoes = (de: string, ate: string) =>

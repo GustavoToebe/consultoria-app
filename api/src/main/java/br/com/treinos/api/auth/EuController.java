@@ -127,18 +127,18 @@ public class EuController {
         return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
     }
 
-    /** Preferência da conta do membro (R8): o aviso no celular quando a atualização de um aluno tem pontos de atenção. */
+    /** Preferências da conta do membro: os avisos no celular (pontos de atenção, R8, e interessados). */
     @PreAuthorize("hasRole('TREINADOR')")
     @GetMapping("/preferencias-de-push")
     public PushDtos.PreferenciasDePush preferenciasDePush(@AuthenticationPrincipal UsuarioAutenticado eu) {
-        return new PushDtos.PreferenciasDePush(push.preferenciaDeAtencao(eu.usuarioId()));
+        return push.preferencias(eu.usuarioId());
     }
 
     @PreAuthorize("hasRole('TREINADOR')")
     @PutMapping("/preferencias-de-push")
     public PushDtos.PreferenciasDePush salvarPreferenciasDePush(@AuthenticationPrincipal UsuarioAutenticado eu,
                                                                 @RequestBody @Valid PushDtos.PreferenciasDePush corpo) {
-        return new PushDtos.PreferenciasDePush(push.alterarPreferenciaDeAtencao(eu.usuarioId(), corpo.atencao()));
+        return push.alterarPreferencias(eu.usuarioId(), corpo);
     }
 
     /**

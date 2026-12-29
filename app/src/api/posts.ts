@@ -114,7 +114,7 @@ export const usarEstiloEmTudo = (estilo: EstiloDoPost) => requisicao<void>('/pos
 /** Do mais recente para o mais antigo; no máximo 100. */
 export const listarPosts = () => requisicao<ResumoDoPost[]>('/posts');
 /** Até 8; vazia quando a busca do dia não trouxe nada. Não depende do assistente ligado. */
-export const temasDeHoje = () => requisicao<{ data: string; temas: TemaDeHoje[] }>('/posts/temas');
+export const temasDeHoje = () => requisicao<{ data: string | null; atualizadoEm: string | null; temas: TemaDeHoje[] }>('/posts/temas');
 /** 422 `POST_INVALIDO` com `fieldErrors`; 409 `POSTS_LIMITE`. */
 export const criarPost = (corpo: DadosDoPost) => requisicao<Post>('/posts', { metodo: 'POST', corpo, semRepetir: true });
 export const buscarPost = (id: string) => requisicao<Post>(`/posts/${seg(id)}`);

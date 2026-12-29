@@ -202,6 +202,15 @@ describe('CartaoExercicio: cardio sem os campos da musculação (R1128-C13)', ()
     expect(a.root.findAll((n) => n.props.accessibilityLabel === 'secao Alternativas de troca')).toHaveLength(0);
   });
 
+  // O estado vazio e o bloco incompleto ficam no `e2e/receitas-de-cardio.spec.ts` (o `Botao` e o `EditorDoCardio` daqui são de mentira).
+  it('receitas: com blocos, os dois botões no cabeçalho com o texto de cardio; sem blocos, nenhum deles se repete ali', () => {
+    const comBloco = textos(montar({ ...cardio, series: [serie('b1', { tipo: null, cardio: { duracaoMin: 30, distanciaKm: null, ritmo: null, zona: 2, intervalos: null } })] }));
+    expect(comBloco).toContain('Usar receita de cardio');
+    expect(comBloco).toContain('Salvar como receita de cardio');
+    expect(comBloco).not.toContain('receita de séries');
+    expect(textos(montar(cardio))).not.toContain('Salvar como receita');
+  });
+
   it('cadência inválida que ficou gravada no cardio não abre a seção nem aparece no resumo', () => {
     const a = montar({ ...cardio, nome: 'Bike', cadencia: '9-9', isometriaSegundos: 500 });
     expect(aberto(a)).toBe(false);

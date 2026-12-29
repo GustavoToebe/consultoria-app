@@ -212,8 +212,10 @@ const ROTULO_DO_INTERRUPTOR: Record<DestinoOferecido, string> = {
   PESO: 'Guardar no registro de peso do aluno', OBJETIVO: 'Guardar no objetivo do cadastro do aluno', CPF: 'Guardar no CPF do cadastro do aluno',
   TELEFONE: 'Guardar no telefone do cadastro do aluno', ENDERECO: 'Guardar no endereço do cadastro do aluno',
   SEXO: 'Guardar no sexo do cadastro do aluno', DATA_NASCIMENTO: 'Guardar na data de nascimento do cadastro do aluno',
+  PROFISSAO: 'Guardar na profissão do cadastro do aluno',
 };
 const AJUDA_DO_DESTINO: Partial<Record<DestinoNoPerfil, string>> = {
+  PROFISSAO: `Até ${L.profissaoTamanho} caracteres. Na inscrição, vai para a ficha ao aceitar. Na anamnese, preenche se estiver vazia; com outra, a mudança fica para você revisar.`,
   OBJETIVO: `Até ${L.objetivoTamanho} caracteres. Objetivo vazio é preenchido; se já houver outro, a mudança fica para você revisar na ficha.`,
   CPF: 'A resposta precisa ser um CPF válido. CPF vazio é preenchido; se já houver outro, ou se for de outro aluno, a mudança fica para você revisar na ficha.',
   TELEFONE: 'Vale para quem já tem acesso. Telefone vazio é preenchido; se já houver outro, a mudança fica para você revisar na ficha.',
@@ -224,7 +226,7 @@ const AJUDA_DO_DESTINO: Partial<Record<DestinoNoPerfil, string>> = {
 const SEM_DESTINO = '__nenhum__';
 
 /**
- * "Guardar no cadastro do aluno" (só na anamnese): peso → registro de peso, texto curto → objetivo ou CPF, telefone →
+ * "Guardar no cadastro do aluno" (anamnese; na inscrição, só a profissão): peso → registro de peso, texto curto → objetivo ou CPF, telefone →
  * telefone, endereço → endereço. Campo vazio é preenchido no envio; com outro valor, a mudança fica para a equipe
  * revisar na ficha. No peso, escolhe a data: a de uma pergunta de data "só hoje ou antes" ou a do envio (o aluno vê
  * qual vale). Um destino possível = interruptor; mais de um (texto curto) = escolha entre eles.

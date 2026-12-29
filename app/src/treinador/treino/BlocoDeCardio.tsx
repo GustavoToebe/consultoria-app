@@ -2,30 +2,32 @@ import { Trash2, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import type { Cardio, MedidaDeCardio, ModoDeCardio, ProtocoloDeCardio, TipoDeRecuperacao } from '../../api/tipos';
+import type { Cardio, MedidaDeCardio, ModoDeCardio, ProtocoloDeCardio } from '../../api/tipos';
 import { SECAO_CARDIO_E_HIIT } from '../../ajuda/conteudo';
 import { lerQuantidade, opcoesDeQuantidade } from '../../dominio/camposDaSerie';
 import {
-  alterarIntervalado, avisoDoIntervaladoAntigo, avisoDoIntervaladoDesligado, avisoForaDaFaixa, comEsforco, definicaoDoProtocolo, esforcoDoBloco, lerTempo, modoDoBloco,
-  mostraMedida, opcoesDeEsforco, opcoesDeTempo, padraoDoProtocolo, previaDoBloco, PROTOCOLOS, protocoloDoBloco, resumoDoBloco, ritmoTexto,
+  alterarIntervalado, avisoDoIntervaladoAntigo, avisoDoIntervaladoDesligado, avisoForaDaFaixa, comEsforco, definicaoDoProtocolo, esforcoDoBloco, lerDuracao, lerTempo, modoDoBloco,
+  mostraMedida, OPCOES_DA_RECUPERACAO, opcoesDeDuracao, opcoesDeEsforco, opcoesDeTempo, padraoDoProtocolo, previaDoBloco, PROTOCOLOS, protocoloDoBloco, resumoDoBloco, ritmoTexto,
   MAIOR_TEXTO_DOS_TEMPOS, tempoCurto, textoDoAquecimento, trocarModoDoBloco, type CampoDeTempo, type EsforcoDoBloco,
 } from '../../dominio/cardio';
-import { colunasDe } from '../../dominio/grade';
+import { colunasDe, tresColunasOuUma } from '../../dominio/grade';
 import { escalar } from '../../dominio/preferencias';
 import type { Problemas } from '../../dominio/validacaoDeSerie';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco } from '../../tema/tokens';
+import { ALVO_TOQUE, espaco } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
 import { CampoNumerico } from '../../ui/Campos';
 import { Escolha } from '../../ui/Escolha';
+import { depoisDoToque } from '../../ui/depoisDoToque';
+import { DesenhoDoTreino } from '../../ui/DesenhoDoTreino';
 import { EscolhaSuspensa } from '../../ui/EscolhaSuspensa';
 import { Alerta } from '../../ui/Estados';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { Grade } from '../../ui/Grade';
 import { LinkTexto } from '../../ui/LinkTexto';
 import { Texto } from '../../ui/Texto';
-import { BotaoDeInfo, Explicacao } from './BotaoDeAbrir';
+import { BotaoDeInfo } from './BotaoDeAbrir';
 import { AvisoDoCampo, ErroDoCampo } from './CamposBasicos';
 import { Faixa, ParaOAluno, type Nivel } from './EditorDoGrupoDeSeries';
 
@@ -34,7 +36,7 @@ const MODOS: { valor: ModoDeCardio; rotulo: string }[] = [{ valor: 'CONTINUO', r
 const SO_CONTINUO = MODOS.slice(0, 1);
 const AJUDA_DO_SO_CONTINUO = 'O intervalado ainda não foi liberado: por enquanto, só contínuo.';
 const PROTOCOLOS_DO_SELECT = PROTOCOLOS.map((p) => ({ valor: p.codigo, rotulo: p.rotulo, detalhe: p.definicao }));
-const RECUPERACOES: { valor: TipoDeRecuperacao | null; rotulo: string }[] = [{ valor: 'ATIVA', rotulo: 'Ativa' }, { valor: 'PASSIVA', rotulo: 'Passiva' }];
+const SEM_RECUPERACAO = 'Escolha a recuperação para definir o tipo.';
 const AJUDA_DO_TEMPO = 'Use 30 s, 1:30 ou 2 min, até 60 min.';
 /** Os campos que esta tela mostra; erro de outro campo (dado antigo) vai numa linha no fim, para nunca sumir. */
 const CAMPOS_NA_TELA = new Set(['duracaoMin', 'distanciaKm', 'ritmo', 'zona', 'esforcoMaximo', 'protocolo', 'aquecimentoSeg', 'desaquecimentoSeg',
@@ -47,7 +49,9 @@ const CAMPOS_NA_TELA = new Set(['duracaoMin', 'distanciaKm', 'ritmo', 'zona', 'e
 const LARGURA_DO_PROTOCOLO = 320;
 const LARGURA_POR_LETRA = 9.3; // fonte semibold de 15 px, ~0,62 em
 const CHROME_DO_SELECT = espaco(1.5) * 2 + 2 + espaco(1) + 18;
-const VAO_DOS_TEMPOS = espaco(2);
+const VAO_DOS_CAMPOS = espaco(2);
+/** Duração, distância e ritmo: a menor coluna em que "Escolha ou digite" e "Ritmo (opcional)" cabem numa linha. */
+const LARGURA_DA_MEDIDA = 176;
 const larguraMinimaDoTempo = (fatorTexto: number) => Math.ceil(MAIOR_TEXTO_DOS_TEMPOS.length * LARGURA_POR_LETRA * fatorTexto) + CHROME_DO_SELECT;
 
 /**
@@ -55,13 +59,14 @@ const larguraMinimaDoTempo = (fatorTexto: number) => Math.ceil(MAIOR_TEXTO_DOS_T
  * contínuo tem duração, distância e ritmo (as medidas que a biblioteca marcou, `mostraMedida`) e a zona. O intervalado tem
  * o protocolo (com o ⓘ e o "Saiba mais" da Ajuda), os tempos "Digite ou escolha" (`segundosDoTexto`), os intervalos, o tipo da
  * recuperação e o esforço (zona ou máximo), com o resumo `resumoDoBloco` e o aviso de fora da faixa, que não bloqueia. Os
- * erros são os de `erroDoBloco`, no campo, os mesmos que o servidor devolve. No rodapé, "Para o aluno" (`previaDoBloco`).
+ * erros são os de `erroDoBloco`, no campo, os mesmos que o servidor devolve; no bloco novo, só os dos campos de que a pessoa saiu
+ * sem preencher (`aoDeixar`, `errosAMostrar`). No rodapé, "Para o aluno" (`previaDoBloco`) com o desenho do treino.
  * Com `intervaladoLiberado` falso (D16) o segmento só tem o contínuo e o intervalado que já existe fica só para leitura,
  * com o aviso (`avisoDoIntervaladoDesligado`): "Contínuo" e "Excluir bloco" continuam valendo.
  */
-export function BlocoDeCardio({ cardio: c, numero, erros, medidas, nivel, intervaladoLiberado, aoMudar, aoRemover, aoFechar }: {
-  cardio: Cardio; numero: number; erros: Problemas; medidas: readonly MedidaDeCardio[] | null | undefined; nivel: Nivel;
-  intervaladoLiberado: boolean; aoMudar: (c: Cardio) => void; aoRemover: () => void; aoFechar: () => void;
+export function BlocoDeCardio({ cardio: c, numero, erros, medidas, nivel, intervaladoLiberado, aoMudar, aoDeixar, aoRemover, aoFechar }: {
+  cardio: Cardio; numero: number; erros: Problemas; medidas: readonly MedidaDeCardio[] | null | undefined; nivel: Nivel | null;
+  intervaladoLiberado: boolean; aoMudar: (c: Cardio) => void; aoDeixar: (campo: string) => void; aoRemover: () => void; aoFechar: () => void;
 }) {
   const modo = modoDoBloco(c);
   const travado = avisoDoIntervaladoDesligado(c, intervaladoLiberado);
@@ -74,15 +79,15 @@ export function BlocoDeCardio({ cardio: c, numero, erros, medidas, nivel, interv
     </View>
     {travado ? <Alerta tom="atencao" texto={travado} /> : null}
     {modo === 'CONTINUO'
-      ? <Continuo c={c} erros={erros} medidas={medidas} aoMudar={aoMudar} />
+      ? <Continuo c={c} erros={erros} medidas={medidas} aoMudar={aoMudar} aoDeixar={aoDeixar} />
       : travado
         ? (resumo ? <Texto numerico>{resumo}</Texto> : null)
-        : <Intervalado c={c} erros={erros} aoMudar={aoMudar} />}
+        : <Intervalado c={c} erros={erros} aoMudar={aoMudar} aoDeixar={aoDeixar} />}
     {outros.map((m) => <ErroDoCampo key={m} mensagem={m} />)}
 
     <Faixa>
       <View style={estilos.rodape}>
-        <ParaOAluno nivel={nivel} cor={null} texto={previaDoBloco(c)} descanso={null} extra={textoDoAquecimento(c)} />
+        <ParaOAluno nivel={nivel} cor={null} texto={previaDoBloco(c)} descanso={null} extra={textoDoAquecimento(c)} desenho={<DesenhoDoTreino cardio={c} />} />
         <LinhaDeAcoes alinhar="fim" style={estilos.acoesDoRodape}>
           <Botao tipo="perigoTexto" rotulo="Excluir bloco" rotuloAcessivel={`Excluir bloco ${numero}`} Icone={Trash2} aoTocar={aoRemover} />
           <Botao tipo="secundario" rotulo="Fechar edição" rotuloAcessivel={`Fechar edição do bloco ${numero}`} Icone={X} aoTocar={aoFechar} />
@@ -92,24 +97,31 @@ export function BlocoDeCardio({ cardio: c, numero, erros, medidas, nivel, interv
   </View>;
 }
 
-function Continuo({ c, erros, medidas, aoMudar }: { c: Cardio; erros: Problemas; medidas: readonly MedidaDeCardio[] | null | undefined; aoMudar: (c: Cardio) => void }) {
+function Continuo({ c, erros, medidas, aoMudar, aoDeixar }: {
+  c: Cardio; erros: Problemas; medidas: readonly MedidaDeCardio[] | null | undefined; aoMudar: (c: Cardio) => void; aoDeixar: (campo: string) => void;
+}) {
+  const { fatorTexto } = useTema();
   const mudar = (parte: Partial<Cardio>) => aoMudar({ ...c, ...parte });
+  // Basta um dos dois: sair de qualquer um deles com ambos vazios mostra o erro, que mora na duração.
+  const deixar = () => { if (c.duracaoMin == null && c.distanciaKm == null) aoDeixar('duracaoMin'); };
   return <>
     <Faixa titulo="Volume">
-      <View style={estilos.linha}>
-        <View style={estilos.campo}><CampoNumerico rotulo="Duração" inteiro sufixo="min" valor={c.duracaoMin ?? null} aoMudar={(duracaoMin) => mudar({ duracaoMin })} erro={erros.duracaoMin} /></View>
+      <Grade gap={VAO_DOS_CAMPOS} colunas={tresColunasOuUma(escalar(LARGURA_DA_MEDIDA, fatorTexto), VAO_DOS_CAMPOS)} alinhar="inicio">
+        <EscolhaSuspensa<number | null> rotulo="Duração" valor={c.duracaoMin ?? null} opcoes={opcoesDeDuracao(c.duracaoMin)} semEscolha="Escolha ou digite"
+          rotuloDaBusca="Escolha ou digite" textoVazio="Digite um número inteiro de 1 a 600 minutos."
+          digitado={{ maxLength: 7, opcao: (t) => { const n = lerDuracao(t); return n ? { valor: n, rotulo: `${n} min` } : null; } }}
+          aoMudar={(duracaoMin) => mudar({ duracaoMin })} aoSair={deixar} erro={erros.duracaoMin} />
         {mostraMedida('DISTANCIA', medidas, c)
-          ? <View style={estilos.campo}><CampoNumerico rotulo="Distância" sufixo="km" valor={c.distanciaKm ?? null} aoMudar={(distanciaKm) => mudar({ distanciaKm })} erro={erros.distanciaKm} /></View>
+          ? <CampoNumerico rotuloDentro rotulo="Distância" sufixo="km" valor={c.distanciaKm ?? null} aoMudar={(distanciaKm) => mudar({ distanciaKm })}
+            aoSair={() => depoisDoToque(deixar)} erro={erros.distanciaKm} />
           : null}
+        {/* O ritmo é texto (D11): "6" ou "5:30" ganham " min/km" ao sair do campo; o que já veio escrito fica. */}
         {mostraMedida('RITMO', medidas, c)
-          ? <View style={estilos.campoLargo}>
-            {/* O ritmo é texto (D11): "6" ou "5:30" ganham " min/km" ao sair do campo; o que já veio escrito fica. */}
-            <Campo rotulo="Ritmo (opcional)" valor={c.ritmo ?? ''} maxLength={40} placeholder="Ex.: 5:30"
-              aoMudar={(t) => mudar({ ritmo: t.trim() ? t : null })}
-              onBlur={() => { const r = ritmoTexto(c.ritmo); if (r !== (c.ritmo ?? null)) mudar({ ritmo: r }); }} erro={erros.ritmo} />
-          </View>
+          ? <Campo rotuloDentro rotulo="Ritmo (opcional)" valor={c.ritmo ?? ''} maxLength={40} placeholder="Ex.: 5:30"
+            aoMudar={(t) => mudar({ ritmo: t.trim() ? t : null })}
+            onBlur={() => { const r = ritmoTexto(c.ritmo); if (r !== (c.ritmo ?? null)) mudar({ ritmo: r }); }} erro={erros.ritmo} />
           : null}
-      </View>
+      </Grade>
     </Faixa>
     <Faixa titulo="Esforço">
       <Esforco c={c} modo="CONTINUO" erros={erros} aoMudar={mudar} />
@@ -117,62 +129,64 @@ function Continuo({ c, erros, medidas, aoMudar }: { c: Cardio; erros: Problemas;
   </>;
 }
 
-function Intervalado({ c, erros, aoMudar }: { c: Cardio; erros: Problemas; aoMudar: (c: Cardio) => void }) {
+function Intervalado({ c, erros, aoMudar, aoDeixar }: { c: Cardio; erros: Problemas; aoMudar: (c: Cardio) => void; aoDeixar: (campo: string) => void }) {
   const { fatorTexto } = useTema();
   const [info, setInfo] = useState(false);
   const protocolo = protocoloDoBloco(c);
   const definicao = definicaoDoProtocolo(protocolo);
   const mudar = (parte: Parameters<typeof alterarIntervalado>[1]) => aoMudar(alterarIntervalado(c, parte));
   const i = c.intervalos;
-  const colunas = colunasDe(larguraMinimaDoTempo(fatorTexto), VAO_DOS_TEMPOS, 5);
+  const colunas = colunasDe(larguraMinimaDoTempo(fatorTexto), VAO_DOS_CAMPOS, 3);
   const antigo = avisoDoIntervaladoAntigo(c);
   const faixa = avisoForaDaFaixa(c);
   const resumo = resumoDoBloco(c);
   const temRecuperacao = !!i?.descansoSeg || c.recuperacaoTipo != null;
-  const tempo = (campo: CampoDeTempo, rotulo: string, valor: number | null | undefined, erro: string | undefined, aoEscolher: (v: number | null) => void) =>
+  const tempo = (campo: CampoDeTempo, rotulo: string, valor: number | null | undefined, erro: string | undefined, aoEscolher: (v: number | null) => void, aoSair?: () => void) =>
     <View>
       {/* `linhasDoValor` 2: janela tão estreita que nem o mínimo cabe, o valor quebra em duas linhas em vez de cortar. */}
       <EscolhaSuspensa<number | null> rotulo={rotulo} valor={valor ?? null} opcoes={opcoesDeTempo(campo, valor)} linhasDoValor={2}
         rotuloDaBusca="Digite ou escolha" textoVazio={AJUDA_DO_TEMPO}
         digitado={{ maxLength: 12, opcao: (t) => { const s = lerTempo(campo, t); return s != null ? { valor: s, rotulo: tempoCurto(s) } : null; } }}
-        aoMudar={aoEscolher} />
-      <ErroDoCampo mensagem={erro} />
+        aoMudar={aoEscolher} aoSair={aoSair} erro={erro} />
     </View>;
   return <>
     <Faixa titulo="Protocolo">
       {antigo ? <Alerta tom="atencao" texto={antigo} /> : null}
-      <View style={estilos.selectEInfo}>
-        <View style={[estilos.protocolo, { maxWidth: escalar(LARGURA_DO_PROTOCOLO, fatorTexto) }]}>
-          <EscolhaSuspensa<ProtocoloDeCardio> rotulo="Protocolo" valor={protocolo} opcoes={PROTOCOLOS_DO_SELECT} semBusca
-            // O protocolo preenche os valores típicos dele (D7); "Personalizado" guarda o que já está escrito.
-            aoMudar={(p) => { if (p !== protocolo || c.modo == null) aoMudar(padraoDoProtocolo(p, c)); }} />
+      <View style={estilos.protocoloEDefinicao}>
+        <View style={[estilos.selectEInfo, { maxWidth: escalar(LARGURA_DO_PROTOCOLO, fatorTexto) + espaco(0.5) + ALVO_TOQUE }]}>
+          <View style={estilos.protocolo}>
+            <EscolhaSuspensa<ProtocoloDeCardio> rotulo="Protocolo" valor={protocolo} opcoes={PROTOCOLOS_DO_SELECT} semBusca
+              // O protocolo preenche os valores típicos dele (D7); "Personalizado" guarda o que já está escrito.
+              aoMudar={(p) => { if (p !== protocolo || c.modo == null) aoMudar(padraoDoProtocolo(p, c)); }} />
+          </View>
+          <BotaoDeInfo rotulo={`O que é ${definicao.rotulo}?`} aberto={info} aoAlternar={() => setInfo(!info)} />
         </View>
-        <BotaoDeInfo rotulo={`O que é ${definicao.rotulo}?`} aberto={info} aoAlternar={() => setInfo(!info)} />
+        <Texto variante="suave" style={estilos.definicao}>{definicao.definicao}</Texto>
       </View>
-      {info ? <View style={estilos.explicacao}>
-        <Explicacao texto={definicao.definicao} />
-        <LinkTexto href={`/treinador/ajuda?secao=${SECAO_CARDIO_E_HIIT}`} texto="Saiba mais sobre os protocolos" />
-      </View> : null}
+      {/* A definição já está à vista: o ⓘ leva ao resto, na Ajuda. */}
+      {info ? <LinkTexto href={`/treinador/ajuda?secao=${SECAO_CARDIO_E_HIIT}`} texto="Saiba mais sobre os protocolos" /> : null}
       <ErroDoCampo mensagem={erros.protocolo} />
     </Faixa>
     <Faixa titulo="Tempos e intervalos">
-      <Grade gap={VAO_DOS_TEMPOS} colunas={colunas} alinhar="inicio" ultimaLinha="esticar">
+      <Grade gap={VAO_DOS_CAMPOS} colunas={colunas} alinhar="inicio">
         {tempo('aquecimento', 'Aquecimento', c.aquecimentoSeg, erros.aquecimentoSeg, (aquecimentoSeg) => mudar({ aquecimentoSeg }))}
-        {tempo('estimulo', 'Tiro', i?.trabalhoSeg, erros['intervalos.trabalhoSeg'], (trabalhoSeg) => mudar({ intervalos: { trabalhoSeg } }))}
+        {tempo('estimulo', 'Tiro', i?.trabalhoSeg, erros['intervalos.trabalhoSeg'], (trabalhoSeg) => mudar({ intervalos: { trabalhoSeg } }),
+          () => { if (i?.trabalhoSeg == null) aoDeixar('intervalos.trabalhoSeg'); })}
         {tempo('recuperacao', 'Recuperação', i?.descansoSeg, erros['intervalos.descansoSeg'], (descansoSeg) => mudar({ intervalos: { descansoSeg } }))}
         <View>
           <EscolhaSuspensa<number | null> rotulo="Intervalos" valor={i?.voltas ?? null} linhasDoValor={2} opcoes={opcoesDeQuantidade(i?.voltas ?? 0, 100)}
             rotuloDaBusca="Digite ou escolha" textoVazio="Digite um número de 1 a 100."
             digitado={{ maxLength: 3, opcao: (t) => { const n = lerQuantidade(t, 100); return n ? { valor: n, rotulo: String(n) } : null; } }}
-            aoMudar={(voltas) => mudar({ intervalos: { voltas } })} />
-          <ErroDoCampo mensagem={erros['intervalos.voltas']} />
+            aoMudar={(voltas) => mudar({ intervalos: { voltas } })} erro={erros['intervalos.voltas']}
+            aoSair={() => { if (i?.voltas == null) aoDeixar('intervalos.voltas'); }} />
+        </View>
+        <View>
+          <EscolhaSuspensa rotulo="Tipo da recuperação (opcional)" titulo="Tipo da recuperação" valor={c.recuperacaoTipo ?? null} opcoes={OPCOES_DA_RECUPERACAO} semBusca linhasDoValor={2}
+            desabilitado={!temRecuperacao} motivo={SEM_RECUPERACAO} aoMudar={(recuperacaoTipo) => mudar({ recuperacaoTipo })} />
+          {temRecuperacao ? null : <Texto variante="pequeno" style={estilos.motivo}>{SEM_RECUPERACAO}</Texto>}
         </View>
         {tempo('desaquecimento', 'Desaquecimento', c.desaquecimentoSeg, erros.desaquecimentoSeg, (desaquecimentoSeg) => mudar({ desaquecimentoSeg }))}
       </Grade>
-      {temRecuperacao
-        ? <Escolha rotulo="Tipo da recuperação (opcional)" opcoes={RECUPERACOES} valor={c.recuperacaoTipo ?? null} limpavel
-          aoMudar={(recuperacaoTipo) => mudar({ recuperacaoTipo })} />
-        : null}
       {resumo ? <Texto numerico accessibilityLiveRegion="polite">{resumo}</Texto> : null}
       <AvisoDoCampo mensagem={faixa} />
     </Faixa>
@@ -192,12 +206,12 @@ const estilos = StyleSheet.create({
   // O mesmo recuo da série aberta (`EditorDoGrupoDeSeries`), para os campos começarem embaixo do "Bloco N".
   corpo: { gap: espaco(2.5), paddingHorizontal: espaco(1.5), paddingTop: espaco(0.25), paddingBottom: espaco(2) },
   modo: { gap: espaco(0.75) },
-  linha: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: espaco(2), rowGap: espaco(1.5) },
-  campo: { width: 140 },
-  campoLargo: { flexGrow: 1, flexBasis: 180, maxWidth: 260 },
-  selectEInfo: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },
+  // A definição ao lado do select; sem espaço, embaixo dele.
+  protocoloEDefinicao: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1), rowGap: espaco(0.5) },
+  selectEInfo: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), flexGrow: 1, flexShrink: 1, flexBasis: 280 },
+  definicao: { flexGrow: 1, flexShrink: 1, flexBasis: 220 },
   protocolo: { flex: 1, minWidth: 0 },
-  explicacao: { gap: espaco(0.5) },
+  motivo: { marginTop: espaco(0.5) },
   acoesDoRodape: { marginLeft: 'auto' },
   rodape: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1.5) },
 });

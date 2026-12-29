@@ -48,6 +48,9 @@ jest.mock('../ui/CamposDeEndereco', () => ({ CamposDeEndereco: () => null }));
 interface PropsDasRedes { valores: ValoresDasRedes<RedeSocialDoAluno>; aoMudar: (v: ValoresDasRedes<RedeSocialDoAluno>) => void; erros?: Partial<Record<RedeSocialDoAluno, string | undefined>>; redesPermitidas: readonly RedeSocialDoAluno[] }
 const mockRedes: { props?: PropsDasRedes } = {};
 jest.mock('../ui/RedesSociais', () => ({ RedesSociais: (p: PropsDasRedes) => { mockRedes.props = p; return null; } }));
+// A profissão com sugestões da API (conferida no e2e): guarda as props para o teste mudar o valor.
+const mockProfissao: { props?: { valor: string; aoMudar: (v: string) => void } } = {};
+jest.mock('./CampoDaProfissao', () => ({ CampoDaProfissao: (p: NonNullable<typeof mockProfissao.props>) => { mockProfissao.props = p; return null; } }));
 // Tocar no campo de data apaga o que estava escrito (o suficiente para conferir o envio).
 jest.mock('../ui/Campos', () => ({
   CampoData: ({ rotulo, aoMudar, erro }: { rotulo: string; aoMudar: (valor: string) => void; erro?: string | null }) =>
@@ -178,6 +181,17 @@ describe('FormAluno responsável', () => {
     tocar(raiz, 'Nome');
     await tocarEEsperar(raiz, 'Cadastrar');
     expect(aoSalvar).toHaveBeenCalledWith(expect.objectContaining({ responsavelId: 'u1' }));
+    await Renderer.act(async () => { raiz.unmount(); });
+  });
+
+  it('profissão: só vai quando muda, e em branco apaga', async () => {
+    const { raiz, aoSalvar } = await montar(aluno({ profissao: 'Dentista' }));
+    tocar(raiz, 'Objetivo (opcional)');
+    await tocarEEsperar(raiz, 'Salvar');
+    expect(aoSalvar.mock.calls[0][0]).not.toHaveProperty('profissao');
+    Renderer.act(() => { mockProfissao.props?.aoMudar(''); });
+    await tocarEEsperar(raiz, 'Salvar');
+    expect(aoSalvar.mock.calls[1][0].profissao).toBe('');
     await Renderer.act(async () => { raiz.unmount(); });
   });
 

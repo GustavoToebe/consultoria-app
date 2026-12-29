@@ -172,7 +172,7 @@ test('contato: copiar cada um, abrir WhatsApp e Instagram fora do app', async ({
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await context.route('https://wa.me/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '' }));
   await context.route('https://www.instagram.com/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '' }));
-  await abrir(page);
+  const { pedidos } = await abrir(page, { extra: { [`POST /inscricoes/${ID}/mensagens`]: { status: 204 } } });
   const modal = await abrirDetalhe(page);
   for (const [botao, esperado, aviso] of [
     ['Copiar WhatsApp', '(11) 98765-4321', 'WhatsApp copiado.'],
@@ -187,6 +187,10 @@ test('contato: copiar cada um, abrir WhatsApp e Instagram fora do app', async ({
   // A aba nasce em branco: espera o endereço chegar. Fechá-la devolve a frente à tela (atrás de outra aba o Chromium a deixa lenta).
   await whats.waitForURL('https://wa.me/**');
   await whats.close();
+  // Na volta, a pergunta já está na inscrição; "Depois" não grava nada além da abertura.
+  await modal.getByRole('group', { name: 'Como foi?' }).getByRole('button', { name: 'Depois' }).click();
+  await expect(modal.getByRole('group', { name: 'Como foi?' })).toHaveCount(0);
+  expect(pedidos.filter((p) => p.metodo === 'POST' && p.caminho.startsWith('/inscricoes')).map((p) => p.corpo)).toEqual([{ modeloId: null, acao: 'WHATSAPP_ABERTO' }]);
   const [insta] = await Promise.all([page.waitForEvent('popup'), modal.getByRole('button', { name: 'Abrir Instagram' }).click()]);
   await insta.waitForURL(/instagram\.com\/pessoa\.ficticia/);
 });

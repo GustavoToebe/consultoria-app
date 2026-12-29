@@ -1,10 +1,22 @@
 import type { CategoriaDeTema, TemaDeHoje } from '../api/posts';
 import type { ChaveDeIdentificacao } from '../tema/tokens';
+import { dataParaTela, somarDias } from './formatos';
 import { nomeDaIdeia } from './geracaoDoPost';
 import { colunasDaGradeDeIndicadores } from './gradeDeIndicadores';
 import { LIMITES_DO_POST } from './post';
 
 /** Os "Temas de hoje" da lista de posts: assuntos com fonte que o servidor busca uma vez por dia. Sem tela aqui. */
+
+/**
+ * Enquanto a busca do dia não chega (ou falhou), valem os últimos guardados, e nem o título nem a linha de baixo dizem "hoje"
+ * deles. `dia`: o dos temas; `atualizadoEm`: o instante da busca, mostrado na hora de Brasília.
+ */
+export function cabecalhoDosTemas(dia: string, atualizadoEm: string, hoje: string): { titulo: string; atualizado: string } {
+  // shortcut: Brasília é UTC-3 fixo, como em `hojeEmBrasilia`; trocar os dois se o horário de verão voltar.
+  const hora = new Date(Date.parse(atualizadoEm) - 3 * 3600 * 1000).toISOString().slice(11, 16).replace(/^0/, '');
+  const quando = dia === hoje ? `hoje, às ${hora}` : dia === somarDias(hoje, -1) ? `ontem, às ${hora}` : `em ${dataParaTela(dia)}`;
+  return { titulo: dia === hoje ? 'Temas de hoje' : 'Últimos temas', atualizado: `Atualizado ${quando}` };
+}
 
 export const CATEGORIA_DO_TEMA: Record<CategoriaDeTema, { nome: string; cor: ChaveDeIdentificacao }> = {
   TREINO: { nome: 'Treino', cor: 'AZUL' },

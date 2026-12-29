@@ -1,12 +1,12 @@
 import { ArrowLeftRight, BookPlus, CalendarDays, ChevronDown, ChevronUp, Ellipsis, NotebookTabs, Save, Trash2, Unlink } from 'lucide-react-native';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useContext, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { AlternativaDeExercicio, Configuracao, ExercicioPlano, MedidaDeCardio } from '../../api/tipos';
 import { descreverSeries } from '../../dominio/agrupamento';
 import { resumoDosExtras } from '../../dominio/camposDaSerie';
 import { linhaDoExercicio } from '../../dominio/inspetorDoTreino';
-import { blocoContinuo, resumoDaLista } from '../../dominio/cardio';
+import { blocoContinuo, erroDoBloco, resumoDaLista } from '../../dominio/cardio';
 import { MODALIDADES } from '../../dominio/modalidades';
 import { erroDaCadencia, erroDaIsometria, normalizarCadencia, temCadenciaEIsometria, textoExecucao } from '../../dominio/execucaoDoExercicio';
 import type { DestinoDoMover } from '../../dominio/moverParaOutraSessao';
@@ -36,6 +36,7 @@ import { EditorDoCardio } from './EditorDoCardio';
 import { EditorSeries } from './EditorSeries';
 import { DadosDoExercicioEmLeitura } from './ExercicioEmLeitura';
 import { SeriesEmLeitura } from './SeriesEmLeitura';
+import { ContextoDosBlocosNovos } from './blocosNovos';
 import { estadoDoExercicio } from './estadoDoExercicio';
 
 export interface PropsDoCartaoExercicio {
@@ -118,7 +119,8 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
   const execucao = textoExecucao(e);
   const mudar = (parcial: Partial<ExercicioPlano>) => p.aoMudar({ ...e, ...parcial });
   // Estado do exercício na faixa, pela mesma validação da publicação, ao vivo (protótipo de 30/10).
-  const estado = useMemo(() => estadoDoExercicio(e, p.config), [e, p.config]);
+  const { novos } = useContext(ContextoDosBlocosNovos);
+  const estado = useMemo(() => estadoDoExercicio(e, p.config, novos), [e, p.config, novos]);
   const semCarga = e.unidade === 'nenhuma';
   const comErro = p.comProblema || estado.tipo === 'perigo';
   // "Nome de exibição e instruções" nasce fechado, mesmo com conteúdo (18/11; o botão diz o que há dentro). Abre sozinho
@@ -219,20 +221,23 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
   </>;
   // 27/11: o total no cabeçalho ("SÉRIES · 5 no total") e as duas ações de receita à direita; o rodapé saiu.
   const total = e.series.length;
+  // A API recusa receita com bloco sem prescrição; avisar aqui evita preencher o nome à toa.
+  const blocoIncompleto = cardio && e.series.some((s) => Object.keys(erroDoBloco(s.cardio ?? blocoContinuo())).length > 0);
   const series = <>
     <View style={estilos.tituloDasSeries}>
       <View style={estilos.tituloETotal}>
         <Texto variante="secao" nivel={3}>{cardio ? 'Prescrição do cardio' : 'Séries'}</Texto>
         {total ? <Texto variante="pequeno" numerico>{cardio ? `· ${resumoDoCardio}` : `· ${total} no total`}</Texto> : null}
       </View>
-      {/* Sem séries, "Usar receita" fica no estado vazio do `EditorSeries` (D13), não duas vezes. */}
-      {cardio || !total ? null : <View style={estilos.acoesDasSeries}>
-        <Botao rotulo="Usar receita de séries" tipo="acao" Icone={NotebookTabs} aoTocar={p.aoUsarReceita} />
-        <Botao rotulo="Salvar como receita" rotuloAcessivel="Salvar como receita de séries" tipo="secundario" Icone={Save} aoTocar={p.aoSalvarReceita} />
+      {/* Sem séries, "Usar receita" fica no estado vazio do `EditorSeries` ou do `EditorDoCardio` (D13), não duas vezes. */}
+      {!total ? null : <View style={estilos.acoesDasSeries}>
+        <Botao rotulo={cardio ? 'Usar receita de cardio' : 'Usar receita de séries'} tipo="acao" Icone={NotebookTabs} aoTocar={p.aoUsarReceita} />
+        <Botao rotulo="Salvar como receita" rotuloAcessivel={cardio ? 'Salvar como receita de cardio' : 'Salvar como receita de séries'} tipo="secundario" Icone={Save}
+          desabilitado={blocoIncompleto} motivo="Complete os blocos antes." aoTocar={p.aoSalvarReceita} />
       </View>}
     </View>
     {cardio
-      ? <EditorDoCardio series={e.series} medidas={p.medidasDeCardio} aoMudar={(series) => mudar({ series })}
+      ? <EditorDoCardio series={e.series} medidas={p.medidasDeCardio} aoUsarReceita={p.aoUsarReceita} aoMudar={(series) => mudar({ series })}
         blocoAbertoUid={p.grupoAbertoUid} aoAbrirBloco={p.aoAbrirGrupo} />
       : <EditorSeries cardio={false} series={e.series} config={p.config} semCarga={semCarga}
         aoUsarReceita={p.aoUsarReceita}

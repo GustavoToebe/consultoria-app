@@ -35,7 +35,7 @@ export function destinoValido(destino: string | null | undefined): string | null
 }
 
 /** O nome do ícone (a tela traduz para o `lucide`): um por tipo, `sino` para o que não se conhece. */
-export type IconeDoSino = 'calendario' | 'treino' | 'alerta' | 'nota' | 'cobranca' | 'pausa' | 'retorno' | 'satisfacao' | 'exame' | 'desafio' | 'mensagem' | 'comunicado' | 'conquista' | 'novidade' | 'sino';
+export type IconeDoSino = 'calendario' | 'treino' | 'alerta' | 'nota' | 'cobranca' | 'pausa' | 'retorno' | 'satisfacao' | 'exame' | 'desafio' | 'mensagem' | 'comunicado' | 'conquista' | 'novidade' | 'interessado' | 'sino';
 
 const ICONES: Readonly<Record<string, IconeDoSino>> = {
   COMPROMISSO: 'calendario',
@@ -54,6 +54,11 @@ const ICONES: Readonly<Record<string, IconeDoSino>> = {
   AUTOMACAO_RESPOSTA: 'mensagem',
   COMUNICADO: 'comunicado',
   EMBLEMAS: 'conquista',
+  INSCRICAO_NOVA: 'interessado',
+  INSCRICAO_PAGA: 'interessado',
+  RETORNOS_DO_DIA: 'retorno',
+  INSCRICAO_RECEBIDA: 'interessado',
+  ALUNO_RECEBIDO: 'interessado',
   NOVIDADE: 'novidade',
 };
 
@@ -99,6 +104,8 @@ const VARIOS: Readonly<Record<string, { titulo: (n: number) => string; destino: 
   COBRANCA_ATRASADA: { titulo: (n) => `${n} pagamentos atrasados`, destino: '/treinador/financeiro?aba=cobrancas&situacao=VENCIDA' },
   ACESSO_PAUSADO: { titulo: (n) => `${n} acessos pausados por atraso`, destino: '/treinador/alunos?emAtraso=true' },
   EXAME_ENVIADO: { titulo: (n) => `${n} exames enviados`, destino: '/treinador/alunos' },
+  INSCRICAO_NOVA: { titulo: (n) => `${n} interessados novos`, destino: '/treinador/interessados' },
+  INSCRICAO_PAGA: { titulo: (n) => `${n} interessados pagaram, falta aprovar`, destino: '/treinador/interessados' },
 };
 
 /**

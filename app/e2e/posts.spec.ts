@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import type { DadosDoPost, GeracaoDoPost, Post, TemaDeHoje } from '../src/api/posts';
+import { hojeEmBrasilia } from '../src/dominio/financeiro';
+import { somarDias } from '../src/dominio/formatos';
 import { novoPost } from '../src/dominio/post';
 import { erroApi, json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { pngDeCor } from './imagens-falsas';
@@ -68,7 +70,9 @@ const TEMAS: TemaDeHoje[] = [
   { titulo: 'Estudo acompanha a rotina de sono de quem treina à noite', categoria: 'ROTINA', link: 'https://sono.exemplo.org/noite', dataDaFonte: '2026-12-20', resumo: 'Estudo fictício acompanhou turmas da noite por seis semanas.' },
   { titulo: 'Academias pequenas crescem fora das capitais', categoria: 'MERCADO', link: 'https://mercado.exemplo.org/academias', dataDaFonte: '2026-12-19', resumo: 'Levantamento fictício do setor.' },
 ];
-const temasDoDia = (temas: TemaDeHoje[]) => ({ corpo: { data: '2026-12-25', temas } });
+/** Buscados às 5:10 de Brasília do `dia`. */
+const temasDoDia = (temas: TemaDeHoje[], dia = hojeEmBrasilia()) =>
+  ({ corpo: temas.length ? { data: dia, atualizadoEm: `${dia}T08:10:00Z`, temas } : { data: null, atualizadoEm: null, temas } });
 const DO_OVER = pronto({ ...POST, titulo: 'Vagas de janeiro' });
 
 async function abrir(page: Page, { largura, tema = 'CLARO', posts = [POST], caminho = '/treinador/posts', over = false, rotas = {} }: {
@@ -819,6 +823,7 @@ for (const largura of LARGURAS) {
       const api = await abrir(page, { largura, over: true, rotas: { 'GET /posts/temas': temasDoDia(TEMAS) } });
       const temas = page.getByRole('list', { name: 'Temas de hoje' });
       await expect(page.getByRole('heading', { level: 2, name: 'Temas de hoje' })).toBeVisible();
+      await expect(page.getByText('Atualizado hoje, às 5:10')).toBeVisible();
       await expect(page.getByText(/em alta|viral|popular|tend[eê]ncia/i)).toHaveCount(0);
       if (largura < 768) {
         await expect(temas.getByRole('listitem')).toHaveCount(4);
@@ -876,6 +881,14 @@ for (const largura of LARGURAS) {
       await page.goBack();
       await naLista(page);
       expect(gravados(api)).toEqual([]);
+    });
+
+    test('antes da busca de hoje: os de ontem ficam, como "Últimos temas"', async ({ page }) => {
+      await abrir(page, { largura, rotas: { 'GET /posts/temas': temasDoDia(TEMAS.slice(0, 3), somarDias(hojeEmBrasilia(), -1)) } });
+      await expect(page.getByRole('heading', { level: 2, name: 'Últimos temas' })).toBeVisible();
+      await expect(page.getByText('Atualizado ontem, às 5:10')).toBeVisible();
+      await expect(page.getByRole('list', { name: 'Últimos temas' }).getByRole('listitem')).toHaveCount(3);
+      await expect(page.getByRole('list', { name: 'Sugestões' })).toHaveCount(0);
     });
 
     test('temas com erro: as sugestões fixas tomam o lugar, sem mensagem de erro', async ({ page }) => {

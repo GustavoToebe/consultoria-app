@@ -21,9 +21,9 @@ use crate::atualizacao::{
     atualizacao_instalar_ao_sair, atualizacao_janela_pronta, atualizacao_verificar,
 };
 use crate::banco::{
-    EstadoBanco, banco_abrir_conta, banco_backup_pre_migracao, banco_fechar_conta,
-    banco_fila_atualizar_estado, banco_fila_listar, banco_fila_resumo, banco_kv_gravar,
-    banco_kv_ler, banco_kv_listar_chaves, banco_kv_remover, banco_rascunho_ler,
+    EstadoBanco, banco_abrir_conta, banco_apagar_conta, banco_backup_pre_migracao,
+    banco_fechar_conta, banco_fila_atualizar_estado, banco_fila_listar, banco_fila_resumo,
+    banco_kv_gravar, banco_kv_ler, banco_kv_listar_chaves, banco_kv_remover, banco_rascunho_ler,
     banco_rascunho_listar, banco_rascunho_salvar, banco_registrar_autorizacao_online,
     banco_so_na_memoria, banco_verificar_desbloqueio_offline,
 };
@@ -141,6 +141,7 @@ pub fn executar() {
             sessao_configurar_api_url,
             banco_abrir_conta,
             banco_fechar_conta,
+            banco_apagar_conta,
             banco_kv_ler,
             banco_kv_gravar,
             banco_kv_remover,

@@ -313,6 +313,9 @@ class ProfissionaisIntegrationTest extends AbstractIntegrationTest {
         assertThat(linha.get("responsavel_id")).isNotNull();
         assertThat(jdbc.queryForObject("select count(*) from inscricao_evento where consultoria_id = ? and detalhe like '%Conversa A%'",
                 Integer.class, a.consultoria())).isEqualTo(1);
+        // Três envios, um aviso no sino.
+        assertThat(jdbc.queryForObject("select count(*) from notificacao where consultoria_id = ? and tipo = 'INSCRICAO_NOVA'",
+                Integer.class, a.consultoria())).isEqualTo(1);
 
         // O mesmo número em outra consultoria é outro interessado; nenhuma vê o da outra.
         assertThat(inscricoes(b.consultoria())).isZero();

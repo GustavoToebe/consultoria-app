@@ -1,5 +1,6 @@
 import type { Configuracao, ConteudoDieta, ConteudoTreino, ExercicioPlano, FatoresDoAlimento, Serie, TreinoAtual, VersaoDetalhe } from '../api/tipos';
 import { normalizarDieta } from './dieta';
+import { ehReceitaDeCardio } from './receitasDeCardio';
 import { normalizarTreino } from './editorTreino';
 import { dataDaTela } from './formatos';
 import { comFatoresDaBiblioteca } from './listaDeCompras';
@@ -57,7 +58,7 @@ export function treinoDaPrevia(e: PlanoNoEditor<ConteudoTreino>, agora: Date): T
  * controle" do Como fazer.
  */
 export function planoDaReceitaDeSeries(receita: { id: string; nome: string }, series: Serie[], config: Configuracao): PlanoNoEditor<ConteudoTreino> {
-  const exercicio: ExercicioPlano = { uid: 'receita', exercicioId: null, nome: '', modalidade: null, videoUrl: null, observacao: null, progressao: true, unidade: 'kg', series };
+  const exercicio: ExercicioPlano = { uid: 'receita', exercicioId: null, nome: '', modalidade: ehReceitaDeCardio({ series }) ? 'CARDIO' : null, videoUrl: null, observacao: null, progressao: true, unidade: 'kg', series };
   return {
     plano: { id: receita.id, versaoPublicada: 0 },
     titulo: receita.nome,

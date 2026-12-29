@@ -563,9 +563,9 @@ export function seriesComReceita(atuais: Serie[], daReceita: Serie[], modo: Modo
 }
 
 /** Por que "Acrescentar ao fim" não vale para esta receita; `undefined` quando cabe. */
-export function motivoParaAcrescentar(quantasAtuais: number, quantasDaReceita: number): string | undefined {
+export function motivoParaAcrescentar(quantasAtuais: number, quantasDaReceita: number, cardio = false): string | undefined {
   if (quantasAtuais + quantasDaReceita <= LIMITE_SERIES) return undefined;
-  return `Passaria de ${LIMITE_SERIES} séries, o máximo: o exercício tem ${quantasAtuais} e a receita traz ${quantasDaReceita}.`;
+  return `Passaria de ${LIMITE_SERIES} ${cardio ? 'blocos' : 'séries'}, o máximo: o exercício tem ${quantasAtuais} e a receita traz ${quantasDaReceita}.`;
 }
 
 /** Séries prontas para virar receita: os uids nascem ao aplicar, então saem. */

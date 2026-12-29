@@ -57,6 +57,7 @@ public final class SessaoDeSuporte {
             CAMINHO.matcher("/financeiro/recebimento-online"), CAMINHO.matcher("/financeiro/recebimento-online/**"),
             CAMINHO.matcher("/financeiro/kiwify"), CAMINHO.matcher("/financeiro/kiwify/**"),
             CAMINHO.matcher("/whatsapp/conexao"), CAMINHO.matcher("/whatsapp/conexao/**"),
+            CAMINHO.matcher("/whatsapp/conversas/**"),
             CAMINHO.matcher(HttpMethod.PUT, "/alunos/{id}/acesso"), CAMINHO.matcher(HttpMethod.PUT, "/alunos/{id}/acesso/email"),
             CAMINHO.matcher(HttpMethod.POST, "/alunos/{id}/convite"),
             CAMINHO.matcher(HttpMethod.POST, "/alunos/lote/convites"), CAMINHO.matcher(HttpMethod.POST, "/alunos/lote/acesso/liberar"));

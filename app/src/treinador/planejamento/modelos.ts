@@ -3,6 +3,8 @@ import { normalizarDieta, novaRefeicao, totalDoDia } from '../../dominio/dieta';
 import { numeroParaTela } from '../../dominio/formatos';
 import { secoesDaDieta } from '../../dominio/variacoesDaDieta';
 import { normalizarTreino, novaSerie, novaSessao, seriesDaReceita } from '../../dominio/editorTreino';
+import { resumoDaLista } from '../../dominio/cardio';
+import { blocosDaReceita, ehReceitaDeCardio } from '../../dominio/receitasDeCardio';
 import { quantasSemanas, todasAsSessoes } from '../../dominio/semanasDoTreino';
 import { temFuncionalidade } from '../../dominio/funcionalidadesDoPlano';
 import { mobilidadeParaApi, normalizarMobilidade } from '../../dominio/mobilidade';
@@ -14,7 +16,7 @@ import { mobilidadeParaApi, normalizarMobilidade } from '../../dominio/mobilidad
 const INFORMACOES: Record<TipoReceita, { rotulo: string; descricao: string }> = {
   PLANO_TREINO: { rotulo: 'Semanas de treino', descricao: 'A semana inteira de treino. Aplicada ao aluno, vira o treino de uma pasta dele.' },
   SESSAO_TREINO: { rotulo: 'Dias de treino', descricao: 'Um dia de treino pronto, com exercícios e séries.' },
-  SERIES: { rotulo: 'Receitas de séries', descricao: 'Estrutura de séries (tipos, repetições, carga, esforço e técnica).' },
+  SERIES: { rotulo: 'Receitas de séries', descricao: 'Estrutura de séries (tipos, repetições, carga, esforço e técnica) ou blocos de cardio.' },
   METODOLOGIA: { rotulo: 'Metodologias', descricao: 'Regras de séries e preparação.' },
   PLANO_DIETA: { rotulo: 'Dietas', descricao: 'A dieta inteira, com refeições, opções e itens. Aplicada ao aluno, vira a dieta de uma pasta dele.' },
   REFEICAO: { rotulo: 'Refeições', descricao: 'Uma refeição pronta.' },
@@ -99,6 +101,9 @@ const NOME: Record<TipoReceita, { nome: string; feminino: boolean }> = {
   MOBILIDADE: { nome: 'modelo de mobilidade', feminino: false },
 };
 
+/** A receita de séries em que toda série é um bloco de cardio (o tipo na API é o mesmo). */
+const RECEITA_DE_CARDIO = { nome: 'receita de cardio', feminino: true };
+
 /** "dia de treino". */
 export const nomeDoModelo = (tipo: TipoReceita): string => NOME[tipo].nome;
 
@@ -106,11 +111,11 @@ export const nomeDoModelo = (tipo: TipoReceita): string => NOME[tipo].nome;
 export const rotuloNovoModelo = (tipo: TipoReceita): string => `${NOME[tipo].feminino ? 'Nova' : 'Novo'} ${NOME[tipo].nome}`;
 
 /** Botão e título da folha que guardam parte de um plano como modelo: "Salvar como dia de treino". */
-export const rotuloSalvarComo = (tipo: TipoReceita): string => `Salvar como ${NOME[tipo].nome}`;
+export const rotuloSalvarComo = (tipo: TipoReceita, cardio = false): string => `Salvar como ${cardio ? RECEITA_DE_CARDIO.nome : NOME[tipo].nome}`;
 
 /** Aviso depois de salvar: "Dia de treino salvo no Planejamento."; `semColecao` = salvou, mas a coleção escolhida não entrou. */
-export function avisoModeloSalvo(tipo: TipoReceita, semColecao = false): string {
-  const { nome, feminino } = NOME[tipo];
+export function avisoModeloSalvo(tipo: TipoReceita, semColecao = false, cardio = false): string {
+  const { nome, feminino } = cardio ? RECEITA_DE_CARDIO : NOME[tipo];
   const salvo = `${nome.charAt(0).toUpperCase()}${nome.slice(1)} ${feminino ? 'salva' : 'salvo'} no Planejamento`;
   return semColecao ? `${salvo}, mas sem a coleção. Escolha-a lá, em “Renomear ou mudar de coleção”.` : `${salvo}.`;
 }
@@ -148,7 +153,7 @@ export function metadadosDoModelo(tipo: TipoReceita, conteudo: unknown): string 
       const semanas = quantasSemanas(treino);
       return `${semanas > 1 ? `${semanas} semanas · ` : ''}${contar(sessoes.length, 'sessão', 'sessões')} · ${exercicios ? contar(exercicios, 'exercício', 'exercícios') : 'sem exercícios'}`;
     }
-    case 'SERIES': return contar(seriesDaReceita(conteudo).length, 'série', 'séries');
+    case 'SERIES': return ehReceitaDeCardio(conteudo) ? `Cardio · ${resumoDaLista(blocosDaReceita(conteudo))}` : contar(seriesDaReceita(conteudo).length, 'série', 'séries');
     case 'PLANO_DIETA': case 'REFEICAO': {
       const d = normalizarDieta(conteudo);
       // Com variações a raiz é vazia: conta as refeições de todas e só mostra kcal quando há um total único (uma seção).
