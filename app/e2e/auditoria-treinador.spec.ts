@@ -227,7 +227,8 @@ test('atalhos: viram a lista de ações, combinam com o filtro Ação e o confli
   // +1 de 24/12: anamnese importada (`ANAMNESE_IMPORTADA`).
   // +3 de 24/12 (Over): lesões e respostas lidas pelo assistente e a opção da ficha sobre IA com dados de saúde.
   // +2 de 24/12: o aluno liga e desliga o "Treinando agora" (`TREINO_AO_VIVO_LIGADO`, `TREINO_AO_VIVO_DESLIGADO`).
-  expect(ultimo().getAll('acao').length).toBe(109);
+  // +1 de 28/12: profissão preenchida pelas respostas (`ALUNO_PROFISSOES_PREENCHIDAS`).
+  expect(ultimo().getAll('acao').length).toBe(110);
 
   // Equipe com a Ação "Aluno cadastrado" e "Perfil editado": fica só o que está nos dois.
   await page.goto('/treinador/auditoria?atalho=equipe&acao=ALUNO_CRIADO,PERFIL_ALTERADO', { waitUntil: 'domcontentloaded' });

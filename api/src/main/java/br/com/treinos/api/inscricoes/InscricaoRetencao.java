@@ -70,6 +70,7 @@ public class InscricaoRetencao {
         inscricoes.apagarNotasDasEncerradas(consultoria, encerradas, limite);
         inscricoes.apagarRetornosDasEncerradas(consultoria, encerradas, limite);
         inscricoes.apagarEventosDasEncerradas(consultoria, encerradas, limite, EVENTOS_DO_PAGAMENTO);
+        inscricoes.apagarContatosDasEncerradas(consultoria, encerradas, limite);
         inscricoes.reduzirEncerradas(consultoria, encerradas, limite);
         return apagadas;
     }

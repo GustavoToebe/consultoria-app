@@ -149,6 +149,7 @@ public class PushDoExpo {
         int apagados = 0;
         Map<String, Integer> porCodigo = new TreeMap<>();
         List<Grupo> grupos = new ArrayList<>();
+        Map<UUID, UUID> inscricaoDoToque = new HashMap<>(); // envio -> inscrição que o toque abre (só quando é uma)
         // Avisos com corpo guardado (nota no treino, pagamento atrasado, acesso pausado) do mesmo tipo e do mesmo membro, reservados
         // juntos nesta rodada: um push só (o primeiro pelo id lidera; os outros só são concluídos, cancelados ou falhados com ele).
         Map<UUID, List<Reservado>> juntos = juntar(lote);
@@ -189,6 +190,9 @@ public class PushDoExpo {
                 }
                 // Um usuário tem no máximo 5 aparelhos; o corte é só para um envio nunca estourar sozinho o limite do Expo.
                 grupos.add(new Grupo(envio, faltam.subList(0, Math.min(faltam.size(), ExpoCliente.MAXIMO_POR_CHAMADA)), corpo(envio, membros)));
+                if (envio.tipo().daInscricao() && membros.stream().map(Reservado::referencia).distinct().count() == 1) {
+                    inscricaoDoToque.put(envio.id(), envio.referencia());
+                }
             } catch (RuntimeException e) {
                 falhouTodos(membros, dono, e.getClass().getSimpleName(), false, porCodigo);
             }
@@ -198,7 +202,8 @@ public class PushDoExpo {
         for (List<Mensagem> parte : emChamadas(grupos)) {
             try {
                 List<String> erros = expo.enviar(parte.stream().map(Mensagem::token).toList(),
-                        parte.stream().map(m -> m.envio().tipo()).toList(), parte.stream().map(Mensagem::corpo).toList());
+                        parte.stream().map(m -> m.envio().tipo()).toList(), parte.stream().map(Mensagem::corpo).toList(),
+                        parte.stream().map(m -> inscricaoDoToque.get(m.envio().id())).toList());
                 for (int i = 0; i < parte.size(); i++) {
                     String erro = erros.get(i);
                     Mensagem m = parte.get(i);
@@ -295,7 +300,10 @@ public class PushDoExpo {
      */
     private PushService.Membro situacao(Reservado envio) {
         if (envio.tipo().paraMembro()) {
-            return TenantContext.executarComo(envio.consultoriaId(), () -> push.situacaoDoMembro(envio.consultoriaId(), envio.usuarioId(), envio.tipo()));
+            PushService.Membro membro = TenantContext.executarComo(envio.consultoriaId(), () -> push.situacaoDoMembro(envio.consultoriaId(), envio.usuarioId(), envio.tipo()));
+            // Concluídos ou encerrados depois das 8h: não há o que lembrar, só cancela.
+            return membro == PushService.Membro.RECEBE && envio.tipo() == TipoDePush.RETORNOS_DO_DIA && retornosDe(envio) == 0
+                    ? PushService.Membro.NAO_RECEBE : membro;
         }
         if (!fila.elegivel(envio.consultoriaId(), envio.usuarioId())) {
             return PushService.Membro.INATIVO;
@@ -319,6 +327,9 @@ public class PushDoExpo {
             String guardado = fila.corpoGuardado(envio.consultoriaId(), envio.id());
             return guardado == null || guardado.isBlank() ? envio.tipo().corpo() : guardado;
         }
+        if (envio.tipo() == TipoDePush.RETORNOS_DO_DIA) {
+            return TipoDePush.corpoDosRetornos(retornosDe(envio));
+        }
         if (envio.tipo() == TipoDePush.EMBLEMAS) {
             String guardado = fila.corpoGuardado(envio.consultoriaId(), envio.id());
             return guardado == null || guardado.isBlank() ? envio.tipo().corpo() : guardado;
@@ -328,6 +339,10 @@ public class PushDoExpo {
         }
         List<String> nomes = fila.nomesDaAtencao(envio.consultoriaId(), envio.id());
         return TipoDePush.corpoDaAtencao(nomes.size() == 1 ? nomes.get(0) : null);
+    }
+
+    private int retornosDe(Reservado envio) {
+        return fila.retornosPendentes(envio.consultoriaId(), envio.usuarioId(), LocalDate.now(Fuso.BRASILIA));
     }
 
     /**

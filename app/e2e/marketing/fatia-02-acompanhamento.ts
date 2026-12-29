@@ -515,6 +515,7 @@ const SEM_DUPLICIDADE = {
 
 const INTERESSADOS_AURORA: InscricaoResumo[] = [
   {
+    tentativasSemResposta: 0, destaques: [], primeirosPassos: null, chamarDeNovoEm: null,
     id: RENATA_ID,
     nome: 'Renata Azevedo',
     objetivo: 'Recomposição corporal e definição muscular',
@@ -544,6 +545,7 @@ const INTERESSADOS_AURORA: InscricaoResumo[] = [
     duplicidade: SEM_DUPLICIDADE,
   },
   {
+    tentativasSemResposta: 0, destaques: [], primeirosPassos: null, chamarDeNovoEm: null,
     id: HENRIQUE_ID,
     nome: 'Henrique Lopes',
     objetivo: 'Hipertrofia e organização da dieta',
@@ -573,6 +575,7 @@ const INTERESSADOS_AURORA: InscricaoResumo[] = [
     duplicidade: SEM_DUPLICIDADE,
   },
   {
+    tentativasSemResposta: 0, destaques: [], primeirosPassos: null, chamarDeNovoEm: null,
     id: MARIANA_ID,
     nome: 'Mariana Castro',
     objetivo: 'Condicionamento físico e redução de medidas',
@@ -602,6 +605,7 @@ const INTERESSADOS_AURORA: InscricaoResumo[] = [
     duplicidade: SEM_DUPLICIDADE,
   },
   {
+    tentativasSemResposta: 0, destaques: [], primeirosPassos: null, chamarDeNovoEm: null,
     id: EDUARDO_ID,
     nome: 'Eduardo Teixeira',
     objetivo: 'Ganho de força e massa magra',
@@ -631,6 +635,7 @@ const INTERESSADOS_AURORA: InscricaoResumo[] = [
     duplicidade: SEM_DUPLICIDADE,
   },
   {
+    tentativasSemResposta: 0, destaques: [], primeirosPassos: null, chamarDeNovoEm: null,
     id: VANESSA_ID,
     nome: 'Vanessa Moraes',
     objetivo: 'Retomar rotina de treino com acompanhamento',
@@ -660,6 +665,7 @@ const INTERESSADOS_AURORA: InscricaoResumo[] = [
     duplicidade: SEM_DUPLICIDADE,
   },
   {
+    tentativasSemResposta: 0, destaques: [], primeirosPassos: null, chamarDeNovoEm: null,
     id: GUSTAVO_ID,
     nome: 'Gustavo Peixoto',
     objetivo: 'Preparação física e melhora de desempenho',
@@ -691,6 +697,7 @@ const INTERESSADOS_AURORA: InscricaoResumo[] = [
 ];
 
 const DETALHE_RENATA: InscricaoDetalhe = {
+  tentativasSemResposta: 0, destaques: [], chamarDeNovoEm: null,
   id: RENATA_ID,
   nome: 'Renata Azevedo',
   whatsapp: '(11) 90000-0000',
@@ -793,6 +800,7 @@ const DETALHE_RENATA: InscricaoDetalhe = {
 };
 
 const DETALHE_HENRIQUE: InscricaoDetalhe = {
+  tentativasSemResposta: 0, destaques: [], chamarDeNovoEm: null,
   id: HENRIQUE_ID,
   nome: 'Henrique Lopes',
   whatsapp: '(11) 90000-0000',

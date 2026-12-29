@@ -41,8 +41,8 @@ record FiltrosDaFila(Set<UUID> responsaveis, boolean semResponsavel, Set<Crm.Ori
                      String busca, Periodo entrada, Periodo atividade, UUID questionarioId, boolean semRetorno,
                      boolean esfriando) {
 
-    private static final Duration ESFRIA_NOVA = Duration.ofHours(24);
-    private static final Duration ESFRIA_EM_ATENDIMENTO = Duration.ofDays(3);
+    static final Duration ESFRIA_NOVA = Duration.ofHours(24);
+    static final Duration ESFRIA_EM_ATENDIMENTO = Duration.ofDays(3);
 
     /** Os mesmos filtros com os de acompanhamento. */
     FiltrosDaFila comAcompanhamento(boolean semRetorno, boolean esfriando) {

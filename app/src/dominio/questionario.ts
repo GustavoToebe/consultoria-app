@@ -68,6 +68,8 @@ export const LIMITES_QUESTIONARIO = {
   imagemLado: 1600,
   /** Resposta do TEXTO com destino OBJETIVO: o tamanho do objetivo do cadastro. */
   objetivoTamanho: 200,
+  /** Resposta do TEXTO com destino PROFISSAO: o tamanho da profissão do cadastro. */
+  profissaoTamanho: 80,
   /** Resposta do TEXTO com destino CPF: o CPF formatado (123.456.789-09) tem 14 caracteres. */
   cpfTamanho: 14,
   /** Campos da resposta ENDERECO e do endereço do aluno (colunas de `aluno`, V015). */
@@ -121,6 +123,7 @@ export const TIPO_DO_DESTINO: Record<DestinoNoPerfil, TipoPergunta> = {
   OBJETIVO: 'TEXTO',
   OBSERVACOES: 'TEXTO_LONGO',
   FOTO_PERFIL: 'FOTOS',
+  PROFISSAO: 'TEXTO',
 };
 
 /**
@@ -325,11 +328,11 @@ function itens(p: PerguntaAtualizacao, cp: string, estado: Estado, erro: Erro) {
   if (pedeMotivo) estado.capacidadeDeTexto += maximoDeItens(p) * L.motivoTamanho;
 }
 
-/** Destino no perfil (só na anamnese): tipo compatível e um por campo; `destinoData` só no PESO com destino. */
+/** Destino no perfil (só na anamnese; na inscrição, só a profissão): tipo compatível e um por campo; `destinoData` só no PESO com destino. */
 function destino(p: PerguntaAtualizacao, cp: string, estado: Estado, erro: Erro) {
   const d = p.destino;
   if (d != null) {
-    if (estado.finalidade !== 'ANAMNESE') erro(`${cp}.destino`, 'O campo do perfil só vale na anamnese.');
+    if (estado.finalidade !== 'ANAMNESE' && !(estado.finalidade === 'INSCRICAO' && d === 'PROFISSAO')) erro(`${cp}.destino`, 'O campo do perfil só vale na anamnese.');
     else if (!temEfeitoNoCadastro(d)) erro(`${cp}.destino`, 'O sistema ainda não grava este campo no cadastro do aluno.');
     else if (TIPO_DO_DESTINO[d] !== p.tipo) erro(`${cp}.destino`, 'Este tipo de pergunta não alimenta este campo.');
     else if (estado.destinos.has(d)) erro(`${cp}.destino`, 'Outra pergunta já alimenta este campo.');

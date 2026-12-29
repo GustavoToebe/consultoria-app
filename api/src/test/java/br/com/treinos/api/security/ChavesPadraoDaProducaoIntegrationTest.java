@@ -65,6 +65,8 @@ class ChavesPadraoDaProducaoIntegrationTest extends AbstractIntegrationTest {
         PADROES.put("treinos.integracao.ativa", "false");
         PADROES.put("treinos.turnstile.habilitado", "false");
         PADROES.put("treinos.whatsapp.habilitado", "false");
+        PADROES.put("treinos.whatsapp-conversas.habilitado", "false");
+        PADROES.put("treinos.whatsapp-conversas.token-manual", "false");
         PADROES.put("treinos.fotos.habilitado", "false");
         PADROES.put("treinos.pagamentos.infinitepay.habilitado", "false");
         PADROES.put("treinos.pagamentos.kiwify.habilitado", "false");
@@ -90,6 +92,7 @@ class ChavesPadraoDaProducaoIntegrationTest extends AbstractIntegrationTest {
         registry.add("treinos.cadastro.aberto", () -> "true");
         for (String segredo : new String[] {"treinos.pagamentos.chaves", "treinos.pagamentos.chave-ativa",
                 "treinos.pagamentos.infinitepay.url-publica", "treinos.whatsapp.chaves", "treinos.whatsapp.chave-ativa",
+                "treinos.whatsapp-conversas.chaves", "treinos.whatsapp-conversas.chave-ativa",
                 "treinos.whatsapp.meta-app-secret", "treinos.whatsapp.meta-verify-token", "treinos.fotos.endpoint",
                 "treinos.fotos.bucket", "treinos.fotos.chave", "treinos.fotos.segredo", "plataforma.auth.mfa.chaves",
                 "plataforma.auth.mfa.chave-ativa", "plataforma.auth.email.remetente"}) {
@@ -126,7 +129,7 @@ class ChavesPadraoDaProducaoIntegrationTest extends AbstractIntegrationTest {
             assertThat(eu.path(ligada).asBoolean()).as(ligada).isTrue();
         }
         for (String desligada : new String[] {"recebimentoOnlineHabilitado", "kiwifyHabilitada", "overtrainingPayHabilitado",
-                "whatsappHabilitado", "agenteHabilitado"}) {
+                "whatsappHabilitado", "whatsappConversasHabilitado", "agenteHabilitado"}) {
             assertThat(eu.path(desligada).asBoolean()).as(desligada).isFalse();
         }
         // Plano aplicado ligado, mas a consultoria sem linha em direitos_locais: nada é barrado.

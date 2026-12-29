@@ -153,6 +153,46 @@ abstract class WhatsAppIntegrationTestBase extends AbstractIntegrationTest {
         return jdbc.queryForObject("select count(*) from whatsapp_envio where aluno_id = ?", Integer.class, alunoId);
     }
 
+    /** Identificador fictício da Meta, único (o banco é compartilhado entre os testes). */
+    static String idDaMeta() {
+        return "9" + Math.abs(UUID.randomUUID().getMostSignificantBits() / 10);
+    }
+
+    /** O webhook como a Meta o chama, assinado com o app secret do {@code application-test.yml}. */
+    protected int avisar(String corpo) throws Exception {
+        return avisar(corpo, "segredo-do-app-so-de-teste");
+    }
+
+    protected int avisar(String corpo, String segredo) throws Exception {
+        javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
+        mac.init(new javax.crypto.spec.SecretKeySpec(segredo.getBytes(java.nio.charset.StandardCharsets.UTF_8), "HmacSHA256"));
+        byte[] bytes = corpo.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        return mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/publico/whatsapp/meta")
+                        .header("X-Hub-Signature-256", "sha256=" + java.util.HexFormat.of().formatHex(mac.doFinal(bytes)))
+                        .content(bytes))
+                .andReturn().getResponse().getStatus();
+    }
+
+    /** Um {@code account_update}: {@code extra} são os outros campos de {@code value}, começando por vírgula. */
+    protected static String contaAtualizada(String entryId, long hora, String evento, String extra) {
+        return "{\"object\":\"whatsapp_business_account\",\"entry\":[{\"id\":\"" + entryId + "\",\"time\":" + hora
+                + ",\"changes\":[{\"field\":\"account_update\",\"value\":{\"event\":\"" + evento + "\"" + extra + "}}]}]}";
+    }
+
+    /** Conexão de conversas gravada direto, para os contextos em que a rota não a cria. Devolve a conta (WABA). */
+    protected String conexaoDeConversasNoBanco(JsonNode dono) {
+        String conta = idDaMeta();
+        jdbc.update("insert into whatsapp_conversas_conexao (id, consultoria_id, usuario_id, phone_number_id, waba_id, token_cifrado, "
+                + "conectada_em) values (?, ?, ?::uuid, ?, ?, 'v1:ficticio:AAAA:AAAA', now() - interval '1 minute')", UUID.randomUUID(),
+                consultoriaDe(dono), dono.path("usuario").path("id").asString(), idDaMeta(), conta);
+        return conta;
+    }
+
+    protected Map<String, Object> conversasDe(JsonNode quem) {
+        return jdbc.queryForMap("select situacao, motivo, token_cifrado, versao from whatsapp_conversas_conexao where consultoria_id = ?",
+                consultoriaDe(quem));
+    }
+
     protected int auditorias(UUID consultoria, String acao) {
         return jdbc.queryForObject("select count(*) from auditoria where consultoria_id = ? and acao = ?", Integer.class,
                 consultoria, acao);

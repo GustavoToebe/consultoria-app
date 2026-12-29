@@ -241,6 +241,7 @@ function resumoInteressado(
   criadaEm: string, plano: PlanoDaPagina, retorno: { data: string; descricao: string } | null, versao = 1,
 ): InscricaoResumo {
   return {
+    tentativasSemResposta: 0, destaques: [], primeirosPassos: null, chamarDeNovoEm: null,
     id, nome, objetivo, whatsapp: '(11) 90000-0000', email: `${nome.toLowerCase().split(' ').join('.').normalize('NFD').replace(/[̀-ͯ]/g, '')}@exemplo.com`,
     situacao, pagamento: 'NAO_CONTROLADO', responsavelId: TREINADORA_AURORA.id, responsavelNome: TREINADORA_AURORA.nome,
     alunoId: null, aceitaEm: null, criadaEm, ultimaAtividadeEm: criadaEm, ciclo: 1, origem, propostaPlanoNome: null,
@@ -272,6 +273,7 @@ export const OUTROS_INTERESSADOS: InscricaoResumo[] = [
 ];
 
 export const DETALHE_INTERESSADA: InscricaoDetalhe = {
+  tentativasSemResposta: 0, destaques: [], chamarDeNovoEm: null,
   id: INTERESSADA.id,
   nome: INTERESSADA.nome,
   whatsapp: INTERESSADA.whatsapp,

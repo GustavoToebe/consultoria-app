@@ -25,6 +25,7 @@ import { metaEmKgParaEnvio, metaParaEnvio, opcaoDaMeta, opcoesDaMetaDoAluno, typ
 import { idsDasTags } from '../dominio/tagsDeAluno';
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, LARGURA_MENU_LATERAL } from '../tema/tokens';
+import { CampoDaProfissao } from './CampoDaProfissao';
 import { Botao } from '../ui/Botao';
 import { Cartao } from '../ui/Cartao';
 import { EscolhaEmFolha } from '../ui/EscolhaEmFolha';
@@ -104,7 +105,7 @@ function diasDoCampo(texto: string): number | null {
 
 /**
  * Dados do aluno nas quatro seções da ficha (`SECOES_DO_ALUNO`, a mesma ordem da leitura): Identificação (nome,
- * nascimento, CPF, sexo), Contato e endereço, Configuração do acompanhamento (responsável, questionário e tags na ficha, dias) e
+ * nascimento, CPF, sexo, profissão), Contato e endereço, Configuração do acompanhamento (responsável, questionário e tags na ficha, dias) e
  * Objetivo e observações (objetivo, meta, observações). O cartão "Redes sociais" vai embaixo das duas colunas, na largura toda, com
  * todas as redes à mostra (21/12). O Salvar do fim vale para tudo o que está aqui, tags e questionário inclusive. CPF, endereço e a seção 4 inteira só com permissão de alterar
  * dado sensível; seção sem campo não aparece. O e-mail é opcional (o aluno escolhe o dele ao aceitar o convite).
@@ -119,6 +120,7 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
   const {dados:responsaveis,erro:erroResponsaveis,recarregar}=useCarregar('responsaveis-form',()=>responsaveisEquipe());
   const [nome, setNome] = useState(inicial?.nome ?? '');
   const [sexo, setSexo] = useState(inicial?.sexo ?? '');
+  const [profissao, setProfissao] = useState(inicial?.profissao ?? '');
   const [nascimento, setNascimento] = useState(dataParaTela(inicial?.dataNascimento ?? null));
   // A idade ao lado da data, no "hoje" de Brasília: só exibição, da data que está no campo (completa e válida).
   const idade = idadeEmAnos(dataDaTela(nascimento) ?? null, hojeEmBrasilia());
@@ -177,7 +179,7 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
   // C7: qualquer campo diferente do que abriu deixa a saída guardada ("Sair sem salvar?"). O retrato é o da primeira
   // renderização. Quem salva e sai usa `useSairSemPerguntar`.
   // As redes pelo valor de cada uma (rede vazia = sem rede): remover e adicionar de novo, ou adicionar sem escrever, não muda nada.
-  const retrato = JSON.stringify([nome, sexo, nascimento, email, telefone, REDES_SOCIAIS_DO_ALUNO.map((r) => (redes[r] ?? '').trim()), objetivo, cpf, endereco, observacoes, meta, metaKg, dias, responsavelId, questionarioId, chaveDasTags(tags)]);
+  const retrato = JSON.stringify([nome, sexo, profissao, nascimento, email, telefone, REDES_SOCIAIS_DO_ALUNO.map((r) => (redes[r] ?? '').trim()), objetivo, cpf, endereco, observacoes, meta, metaKg, dias, responsavelId, questionarioId, chaveDasTags(tags)]);
   const [retratoInicial] = useState(retrato);
   // Gravou só uma parte: ainda há o que salvar, mesmo com os campos de volta ao que abriram.
   const mudou = retrato !== retratoInicial || erro instanceof ErroDepoisDosDados;
@@ -205,6 +207,8 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
       ...(comMeta && (inicial || metaKg) ? { metaDoPesoKg: metaEmKgParaEnvio(metaKg) } : {}),
       versao: inicial?.versao ?? null,
       sexo: sexoDoCampo(sexo),
+      // Só se mudou (ausente não mexe, em branco apaga).
+      ...(profissao !== (inicial?.profissao ?? '') ? { profissao } : {}),
       dataNascimento: nascimentoEnvio ?? null,
       diasAtualizacao: diasDoCampo(dias),
       responsavelId:responsavelId||null,
@@ -240,7 +244,7 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
         {...({ dataSet: { colunasLivres: 'sim' } } as object)}>
         <View style={coluna(0)} {...livresNaLinha}>
           <Cartao titulo={SECOES_DO_ALUNO.identificacao} nivel={nivel} style={cartao}>
-            {/* Nome; Data de nascimento · CPF; Sexo (21/12). Uma coluna no estreito. */}
+            {/* Nome; Data de nascimento · CPF; Sexo; Profissão. Uma coluna no estreito. */}
             <View style={estilos.grade} onLayout={(e) => setLarguraDaIdentificacao(e.nativeEvent.layout.width)}>
               <Campo rotulo="Nome" valor={nome} aoMudar={setNome} erro={campos.nome} autoComplete="off" maxLength={120} />
               <View style={duasNaIdentificacao ? estilos.linhaDaGrade : estilos.pilhaDaGrade}>
@@ -260,6 +264,7 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
                 ) : null}
               </View>
               <Escolha rotulo="Sexo" segmentosIguais valor={sexo} aoMudar={setSexo} opcoes={[{ valor: '', rotulo: 'Não informado' }, ...OPCOES_DE_SEXO]} />
+              <CampoDaProfissao valor={profissao} aoMudar={setProfissao} erro={campos.profissao} />
             </View>
           </Cartao>
           <Cartao titulo={SECOES_DO_ALUNO.contato} nivel={nivel} style={cartao}>

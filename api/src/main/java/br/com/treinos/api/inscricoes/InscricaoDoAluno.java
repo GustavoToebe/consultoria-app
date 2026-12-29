@@ -1,5 +1,6 @@
 package br.com.treinos.api.inscricoes;
 
+import br.com.treinos.api.inscricoes.InscricaoDtos.ContatoExportado;
 import br.com.treinos.api.inscricoes.InscricaoDtos.InscricaoExportada;
 import br.com.treinos.api.inscricoes.InscricaoDtos.NotaExportada;
 import br.com.treinos.api.inscricoes.InscricaoDtos.PropostaExportada;
@@ -22,9 +23,12 @@ public class InscricaoDoAluno {
 
     private final InscricaoRepository inscricoes;
     private final InscricaoNotaRepository notas;
+    private final InscricaoContatoRepository contatos;
     private final JsonMapper json;
 
-    public InscricaoDoAluno(InscricaoRepository inscricoes, InscricaoNotaRepository notas, JsonMapper json) {
+    public InscricaoDoAluno(InscricaoRepository inscricoes, InscricaoNotaRepository notas,
+                            InscricaoContatoRepository contatos, JsonMapper json) {
+        this.contatos = contatos;
         this.inscricoes = inscricoes;
         this.notas = notas;
         this.json = json;
@@ -42,7 +46,9 @@ public class InscricaoDoAluno {
                         i.getPropostaPlanoNome(), i.getPropostaModalidade(), i.getPropostaPeriodicidade(),
                         i.getPropostaValorCentavos(), i.getPropostaCondicoes()) : null,
                 i.getQuestionarioVersaoId(), i.getRespostas() == null ? null : json.readTree(i.getRespostas()), i.getInstagram(),
-                i.getPlanoOutroTexto(), i.getOrigemCadastro())))
+                i.getPlanoOutroTexto(), i.getOrigemCadastro(),
+                contatos.findByInscricaoIdInOrderByCriadoEmAsc(List.of(i.getId())).stream()
+                        .map(c -> new ContatoExportado(c.getCriadoEm(), c.getCanal(), c.getResultado())).toList())))
                 .orElse(List.of());
     }
 

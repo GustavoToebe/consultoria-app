@@ -20,7 +20,7 @@ import { FormularioDoRetorno } from './FormularioDoRetorno';
 import { ProximoPasso } from './ProximoPasso';
 
 /**
- * Retornos (próxima ação): o que fazer, quando e quem faz. Fica só na tela (sem notificação); atrasado em vermelho,
+ * Retornos (próxima ação): o que fazer, quando e quem faz. Entra no resumo diário do responsável; atrasado em vermelho,
  * hoje em âmbar. Concluir guarda quem e quando e pergunta o próximo no mesmo lugar (`ProximoPasso`); reagendar muda data,
  * texto ou responsável.
  */
@@ -42,7 +42,7 @@ export function RetornosDaInscricao({ dados, podeAlterar, responsaveis, executar
   const pode = podeAlterar && estaAberta(dados.situacao);
   return (
     <Cartao titulo="Retornos" nivel={3}
-      aoLadoDoTitulo={<DicaDeTexto rotulo="Sobre os retornos" texto="Ficam só aqui: o app não manda lembrete." />}>
+      aoLadoDoTitulo={<DicaDeTexto rotulo="Sobre os retornos" texto="No dia (ou atrasado), a pessoa aparece em Para fazer agora. Quem ligou os avisos de Interessados também recebe um resumo às 8h." />}>
       {pendentes.length === 0 && !editando ? <Texto variante="suave">Nenhum retorno marcado.</Texto> : null}
       {pendentes.map((r) => (editando !== 'novo' && editando?.id === r.id ? (
         <FormularioDoRetorno key={r.id} inicial={r} rotuloSalvar="Salvar retorno" responsaveis={responsaveis} ocupado={ocupado === 'retorno'}

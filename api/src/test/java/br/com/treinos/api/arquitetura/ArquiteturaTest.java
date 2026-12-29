@@ -139,6 +139,8 @@ class ArquiteturaTest {
      */
     private static final Set<String> SQL_NATIVO_PERMITIDO = Set.of(
             "br.com.treinos.api.auth.ContadorBanco",
+            // plataforma.refresh_token (sem tenant, só hash e sujeito): marca as sessões de quem perdeu o acesso e acha a marca pelo hash
+            "br.com.treinos.api.auth.AcessoRetirado",
             // V244: suspensão do Over (a linha global não tem consultoria; a leitura e a gravação filtram a consultoria atual)
             "br.com.treinos.api.agente.SuspensaoDoAgente",
             // V360: fila das fontes do Over (FOR UPDATE SKIP LOCKED) e retenção dos bytes temporários; consultoria_id em tudo
@@ -208,6 +210,7 @@ class ArquiteturaTest {
             "br.com.treinos.api.reengajamento.AvisosDeReengajamento",
             // V222: inserções idempotentes das Automações ("on conflict do nothing") e a limpeza da anonimização; consultoria_id explícito
             "br.com.treinos.api.automacoes.AutomacoesRepositorio",
+            "br.com.treinos.api.conversas.EventosDaContaRepositorio",
             "br.com.treinos.api.whatsapp.WhatsAppRepositorio",
             "br.com.treinos.api.whatsapp.VerificacaoDasConexoes",
             // Domínio de e-mail: o endereço verificado (lido também pelo job, com a consultoria explícita) e o "já é de outra
@@ -391,6 +394,8 @@ class ArquiteturaTest {
     void controllerDoWhatsAppExigeWhatsAppHabilitado() {
         classes().that().areAnnotatedWith(RestController.class)
                 .and().resideInAPackage("br.com.treinos.api.whatsapp..")
+                // O webhook também serve as conversas: confere as duas chaves no serviço (WhatsAppWebhookService.exigirLigado).
+                .and().doNotHaveFullyQualifiedName("br.com.treinos.api.whatsapp.WhatsAppWebhookController")
                 .should().beAnnotatedWith(br.com.treinos.api.whatsapp.ExigeWhatsApp.class)
                 .because("com TREINOS_WHATSAPP_HABILITADO=false toda rota do WhatsApp (webhook inclusive, que nunca aceita assinatura com "
                         + "app secret vazio) responde 503 (WhatsAppConfiguracao); controller novo sem a anotação ficaria aberto com o módulo desligado")
@@ -475,6 +480,35 @@ class ArquiteturaTest {
                     .should().dependOnClassesThat().haveSimpleNameStartingWith(prefixo)
                     .because("o financeiro do aluno é só informação: nenhum acesso é negado por cobrança aberta ou vencida")
                     .check(codigo);
+        }
+    }
+
+    @Test
+    void controllerDasConversasExigeConversasHabilitadas() {
+        classes().that().areAnnotatedWith(RestController.class)
+                .and().resideInAPackage("br.com.treinos.api.conversas..")
+                .should().beAnnotatedWith(br.com.treinos.api.conversas.ExigeConversas.class)
+                .because("com TREINOS_WHATSAPP_CONVERSAS_HABILITADO=false toda rota das conversas responde 503")
+                .check(codigo);
+    }
+
+    /** Conversa é dado sensível e o assistente não a lê: nem as classes nem as tabelas. */
+    @Test
+    void iaNaoLeConversas() throws IOException {
+        noClasses().that().resideInAnyPackage("..api.agente..", "..api.importacao.assistida..", "..api.exames..")
+                .should().dependOnClassesThat().resideInAPackage("br.com.treinos.api.conversas..")
+                .check(codigo);
+        try (var fontes = Files.walk(Path.of("src/main/java/br/com/treinos/api"))) {
+            assertThat(fontes.filter(p -> p.toString().endsWith(".java") && p.toString().replace('\\', '/')
+                            .matches(".*/api/(agente|exames|importacao/assistida)/.*"))
+                    .filter(p -> {
+                        try {
+                            String texto = Files.readString(p);
+                            return texto.contains("whatsapp_conversa") || texto.contains("whatsapp_mensagem");
+                        } catch (IOException e) {
+                            throw new UncheckedIOException(e);
+                        }
+                    })).isEmpty();
         }
     }
 
