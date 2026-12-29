@@ -21,6 +21,22 @@ export const festaDoInstante = (agora: number): Festa | null =>
   PERIODOS_DAS_FESTAS.find((p) => agora >= Date.parse(p.de) && agora < Date.parse(p.ate))?.festa ?? null;
 
 /**
+ * Ícone da aba (web) com o gorro ou o chapéu. `festa` nula (sem login, ou fora da festa) devolve os ícones de sempre. Os
+ * normais ficam guardados com outro `rel`, senão o navegador prefere o .ico.
+ */
+export function trocarIconeDaAba(doc: Document, festa: Festa | null): void {
+  doc.querySelector('link[data-da-festa]')?.remove();
+  doc.querySelectorAll('link[rel="icon"], link[rel="icon-guardado"]').forEach((l) => l.setAttribute('rel', festa ? 'icon-guardado' : 'icon'));
+  if (!festa) return;
+  const link = doc.createElement('link');
+  link.setAttribute('rel', 'icon');
+  link.setAttribute('type', 'image/svg+xml');
+  link.setAttribute('href', `/favicon-${festa}.svg`);
+  link.setAttribute('data-da-festa', '');
+  doc.head.appendChild(link);
+}
+
+/**
  * O modo que o app usou por último neste aparelho (`TemaProvider`), para a abertura não destoar da tela que vem depois.
  * Sem valor = seguir o aparelho. É aparência, não dado da pessoa.
  */

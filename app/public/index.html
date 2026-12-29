@@ -7,14 +7,16 @@
          de início; as áreas seguras são desenhadas pelo react-native-safe-area-context (Tela, Navegacao). -->
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover" />
     <title>%WEB_TITLE%</title>
+    <meta name="description" content="Entre no Overtraining: treino, dieta, acompanhamento e cobrança da sua consultoria em um só lugar." />
     <meta name="theme-color" content="#0A0A0A" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <!-- default (barra opaca, relógio escuro) e não black-translucent: este deixa o relógio sempre branco, ilegível no tema claro. -->
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Overtraining" />
-    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/icon-192.png" sizes="192x192" type="image/png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.json" />
     <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
@@ -297,7 +299,7 @@
   <body style="margin:0;background:#0A0A0A">
     <noscript>Ative o JavaScript para abrir o Overtraining.</noscript>
     <!-- Fora do #root: o React não a apaga; sai quando o app chama window.__abertura.pronto(). -->
-    <div id="abertura">
+    <div id="abertura" data-nosnippet>
       <div class="tudo">
         <div class="grade" aria-hidden="true">
           <span class="bloco d1"></span><span class="bloco vermelho b2 d2"></span><span class="bloco b3 d3"></span>
