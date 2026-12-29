@@ -562,6 +562,8 @@ pub struct EstadoSessao {
     geracao: AtomicU64,
     trava_renovacao: AsyncMutex<()>,
     cofre: Arc<dyn CofreCredenciais>,
+    /// Refresh que o servidor já trocou e o cofre recusou gravar: vale sobre o do cofre, que ficou com o já usado.
+    registro_pendente: RwLock<Option<RegistroCofre>>,
     transporte: Arc<dyn TransporteHttp>,
 }
 
@@ -592,6 +594,7 @@ impl EstadoSessao {
             geracao: AtomicU64::new(0),
             trava_renovacao: AsyncMutex::new(()),
             cofre,
+            registro_pendente: RwLock::new(None),
             transporte,
         }
     }
@@ -618,8 +621,7 @@ impl EstadoSessao {
             .map(|g| g.is_some())
             .unwrap_or(false);
         let metadados = self.metadados.read().map(|g| g.clone()).unwrap_or_default();
-        let tem_refresh_no_cofre =
-            ler_registro_cofre(self.cofre.as_ref(), self.ambiente)?.is_some();
+        let tem_refresh_no_cofre = self.registro_atual()?.is_some();
 
         Ok(ResumoEstadoSessao {
             autenticado: tem_access,
@@ -662,15 +664,11 @@ impl EstadoSessao {
             .map(str::trim)
             .filter(|s| !s.is_empty())
         {
-            salvar_registro_cofre(
-                self.cofre.as_ref(),
-                self.ambiente,
-                &RegistroCofre {
-                    refresh_token: refresh.to_string(),
-                    usuario_id: entrada.usuario_id.clone(),
-                    consultoria_id: entrada.consultoria_id.clone(),
-                },
-            )?;
+            self.gravar_registro(&RegistroCofre {
+                refresh_token: refresh.to_string(),
+                usuario_id: entrada.usuario_id.clone(),
+                consultoria_id: entrada.consultoria_id.clone(),
+            })?;
         }
 
         if let Ok(mut guarda_token) = self.access_token.write() {
@@ -701,7 +699,7 @@ impl EstadoSessao {
         revogar_remoto: bool,
     ) -> Result<Option<EventoSessaoAlterada>, ErroDesktop> {
         let _trava = self.trava_renovacao.lock().await;
-        let registro_anterior = ler_registro_cofre(self.cofre.as_ref(), self.ambiente)?;
+        let registro_anterior = self.registro_atual()?;
         let token_anterior = self.access_token.read().ok().and_then(|g| g.clone());
 
         let tinha_sessao = registro_anterior.is_some() || token_anterior.is_some();
@@ -948,7 +946,7 @@ impl EstadoSessao {
             return Ok(DesfechoRenovacaoInterna::Encerrada { evento: None });
         }
 
-        let registro = match ler_registro_cofre(self.cofre.as_ref(), self.ambiente)? {
+        let registro = match self.registro_atual()? {
             Some(reg) if !reg.refresh_token.trim().is_empty() => reg,
             _ => {
                 let tinha_token = self
@@ -969,6 +967,10 @@ impl EstadoSessao {
                 return Ok(DesfechoRenovacaoInterna::Encerrada { evento });
             }
         };
+
+        // Antes do POST: o servidor troca o refresh, e reenviar o antigo derruba as sessões (o app então apaga o banco
+        // local). Cofre que não grava, nada sai daqui.
+        self.gravar_registro(&registro)?;
 
         let url_base = self.api_url_atual();
         let url_refresh = validar_caminho_api(&url_base, "/auth/refresh")?;
@@ -1058,15 +1060,17 @@ impl EstadoSessao {
         }
 
         let novo_refresh = tokens.refresh_token.unwrap_or(registro.refresh_token);
-        salvar_registro_cofre(
-            self.cofre.as_ref(),
-            self.ambiente,
-            &RegistroCofre {
-                refresh_token: novo_refresh,
-                usuario_id: tokens.usuario_id.clone().or(registro.usuario_id),
-                consultoria_id: tokens.consultoria_id.clone().or(registro.consultoria_id),
-            },
-        )?;
+        let novo_registro = RegistroCofre {
+            refresh_token: novo_refresh,
+            usuario_id: tokens.usuario_id.clone().or(registro.usuario_id),
+            consultoria_id: tokens.consultoria_id.clone().or(registro.consultoria_id),
+        };
+        // O servidor já trocou: falhar aqui descartaria o único refresh válido.
+        if self.gravar_registro(&novo_registro).is_err()
+            && let Ok(mut pendente) = self.registro_pendente.write()
+        {
+            *pendente = Some(novo_registro);
+        }
 
         if let Ok(mut guarda_token) = self.access_token.write() {
             *guarda_token = Some(tokens.access_token);
@@ -1215,15 +1219,11 @@ impl EstadoSessao {
         payload_sanitizado: &Value,
     ) -> Result<EventoSessaoAlterada, ErroDesktop> {
         if let Some(refresh) = tokens.refresh_token {
-            salvar_registro_cofre(
-                self.cofre.as_ref(),
-                self.ambiente,
-                &RegistroCofre {
-                    refresh_token: refresh,
-                    usuario_id: tokens.usuario_id.clone(),
-                    consultoria_id: tokens.consultoria_id.clone(),
-                },
-            )?;
+            self.gravar_registro(&RegistroCofre {
+                refresh_token: refresh,
+                usuario_id: tokens.usuario_id.clone(),
+                consultoria_id: tokens.consultoria_id.clone(),
+            })?;
         }
 
         if let Ok(mut guarda_token) = self.access_token.write() {
@@ -1249,7 +1249,28 @@ impl EstadoSessao {
         Ok(EventoSessaoAlterada { tipo, motivo: None })
     }
 
+    fn registro_atual(&self) -> Result<Option<RegistroCofre>, ErroDesktop> {
+        match self.registro_pendente.read().ok().and_then(|g| g.clone()) {
+            Some(pendente) => Ok(Some(pendente)),
+            None => ler_registro_cofre(self.cofre.as_ref(), self.ambiente),
+        }
+    }
+
+    /// Gravou: o cofre volta a ser a fonte.
+    fn gravar_registro(&self, registro: &RegistroCofre) -> Result<(), ErroDesktop> {
+        salvar_registro_cofre(self.cofre.as_ref(), self.ambiente, registro)?;
+        self.esquecer_pendente();
+        Ok(())
+    }
+
+    fn esquecer_pendente(&self) {
+        if let Ok(mut pendente) = self.registro_pendente.write() {
+            *pendente = None;
+        }
+    }
+
     fn limpar_estado_interno(&self) -> Result<(), ErroDesktop> {
+        self.esquecer_pendente();
         if let Ok(mut guarda_token) = self.access_token.write() {
             *guarda_token = None;
         }
@@ -2212,6 +2233,103 @@ mod tests {
                 deserializada.chave_idempotencia.as_deref(),
                 Some("chave-camel-1")
             );
+        });
+    }
+
+    /// Grava só enquanto restar permissão: a pessoa negando o pedido do chaveiro do macOS.
+    struct CofreQueNega {
+        dentro: CofreEmMemoria,
+        gravacoes: AtomicUsize,
+    }
+
+    impl CofreCredenciais for CofreQueNega {
+        fn salvar(&self, servico: &str, conta: &str, segredo: &str) -> Result<(), ErroDesktop> {
+            if self.gravacoes.load(Ordering::SeqCst) == 0 {
+                return Err(ErroDesktop::Interno("Gravação negada.".to_string()));
+            }
+            self.gravacoes.fetch_sub(1, Ordering::SeqCst);
+            self.dentro.salvar(servico, conta, segredo)
+        }
+
+        fn ler(&self, servico: &str, conta: &str) -> Result<Option<String>, ErroDesktop> {
+            self.dentro.ler(servico, conta)
+        }
+
+        fn apagar(&self, servico: &str, conta: &str) -> Result<(), ErroDesktop> {
+            self.dentro.apagar(servico, conta)
+        }
+    }
+
+    fn sessao_com_cofre_que_nega() -> (Arc<CofreQueNega>, Arc<TransporteMock>, EstadoSessao) {
+        let cofre = Arc::new(CofreQueNega {
+            dentro: CofreEmMemoria::novo(),
+            gravacoes: AtomicUsize::new(usize::MAX),
+        });
+        let transporte = TransporteMock::novo(|_| async {
+            Ok(resposta_json(
+                200,
+                json!({
+                    "accessToken": "token-novo",
+                    "refreshToken": "refresh-2",
+                    "usuario": { "id": "treinador-1" },
+                    "marca": { "id": "consultoria-1" }
+                }),
+            ))
+        });
+        let estado =
+            EstadoSessao::com_dependencias(&config_dev(), cofre.clone(), transporte.clone());
+        estado
+            .definir_tokens(EntradaDefinirTokens {
+                access_token: "token".to_string(),
+                refresh_token: Some("refresh-1".to_string()),
+                usuario_id: Some("treinador-1".to_string()),
+                consultoria_id: Some("consultoria-1".to_string()),
+            })
+            .unwrap();
+        (cofre, transporte, estado)
+    }
+
+    fn refresh_enviado(requisicao: &RequisicaoHttpInterna) -> String {
+        match &requisicao.corpo {
+            CorpoHttpInterno::Json(corpo) => corpo["refreshToken"].as_str().unwrap().to_string(),
+            outro => panic!("corpo inesperado: {outro:?}"),
+        }
+    }
+
+    #[test]
+    fn cofre_que_nao_grava_segura_o_refresh_antes_de_sair_para_a_rede() {
+        rodar_async(async {
+            let (cofre, transporte, estado) = sessao_com_cofre_que_nega();
+            cofre.gravacoes.store(0, Ordering::SeqCst);
+
+            assert!(estado.renovar_sessao_comando(None).await.is_err());
+            assert!(transporte.chamadas().is_empty());
+            let guardado = ler_registro_cofre(cofre.as_ref(), AmbienteDesktop::Dev).unwrap();
+            assert_eq!(guardado.unwrap().refresh_token, "refresh-1");
+        });
+    }
+
+    #[test]
+    fn segunda_gravacao_negada_nao_reenvia_o_refresh_ja_usado() {
+        rodar_async(async {
+            let (cofre, transporte, estado) = sessao_com_cofre_que_nega();
+            cofre.gravacoes.store(1, Ordering::SeqCst);
+
+            let (resposta, _) = estado.renovar_sessao_comando(None).await.unwrap();
+            assert!(matches!(
+                resposta,
+                RespostaRenovacaoDesktop::Renovada { .. }
+            ));
+
+            // Ainda negando: nada sai.
+            assert!(estado.renovar_sessao_comando(None).await.is_err());
+            assert_eq!(transporte.chamadas().len(), 1);
+
+            cofre.gravacoes.store(usize::MAX, Ordering::SeqCst);
+            estado.renovar_sessao_comando(None).await.unwrap();
+            assert_eq!(refresh_enviado(&transporte.chamadas()[1]), "refresh-2");
+            let guardado = ler_registro_cofre(cofre.as_ref(), AmbienteDesktop::Dev).unwrap();
+            assert_eq!(guardado.unwrap().refresh_token, "refresh-2");
         });
     }
 }

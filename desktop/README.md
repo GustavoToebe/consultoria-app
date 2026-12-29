@@ -47,7 +47,9 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
-## Build, assinatura e notarização (macOS)
+## Build, assinatura e notarização (macOS, para quando houver conta da Apple)
+
+Hoje o piloto do Mac sai pelo workflow, com assinatura ad-hoc e sem conta da Apple (ver "Publicação"). O roteiro abaixo é o caminho pago, necessário antes de levar o Mac ao estável.
 
 1. Gere o bundle em um Mac com certificado **Developer ID Application** instalado no Keychain:
    ```bash
@@ -92,13 +94,48 @@ pedida nesse job.
 
 1. Suba o `version` do `tauri.conf.json` (única fonte da versão) e leve para a `main`.
 2. **Publicar** (canal piloto): compila, assina (depois da aprovação), confere a assinatura contra a chave pública, cria o
-   release `desktop-vX.Y.Z` e aponta o piloto para ele.
-3. Depois de homologar no piloto, **promover** a mesma versão: copia o manifesto para o estável, sem recompilar.
+   release `desktop-vX.Y.Z` e aponta o piloto para ele. Com `macos=true`, o mesmo manifesto leva também o Mac.
+3. Depois de homologar no piloto, **promover** a mesma versão: copia o manifesto para o estável, sem recompilar e **sem o Mac**.
 
 ```bash
-gh workflow run desktop.yml --ref main -f versao=0.2.0 -f notas="O que mudou."
+gh workflow run desktop.yml --ref main -f versao=0.2.0 -f macos=true -f notas="O que mudou."
 gh workflow run desktop.yml --ref main -f versao=0.2.0 -f modo=promover
 ```
+
+### macOS no piloto, sem conta da Apple
+
+- Um pacote universal (Apple Silicon e Intel, macOS 12 ou mais novo) com assinatura **ad-hoc**. Nenhum segredo da Apple.
+- `compilar-macos` (sem segredo) gera o `.dmg` (primeira instalação) e o `.app.tar.gz` (atualização); o job `assinar` assina
+  o `.app.tar.gz` com a mesma chave do atualizador. É uma aprovação só para Windows e Mac.
+- No manifesto, `darwin-aarch64` e `darwin-x86_64` apontam para o mesmo pacote. Com o Mac pedido e qualquer artefato dele
+  faltando, **nada** é publicado, nem o Windows.
+- **Marque `macos=true` em toda versão que o Mac deva receber.** Versão publicada sem ele não quebra o Mac instalado: ele
+  continua na versão que tem, sem erro (a busca diz que não há versão nova), e volta a atualizar na próxima versão com Mac.
+  Não ponha `TREINOS_DESKTOP_VERSAO_MINIMA` acima da última versão com Mac.
+- O estável não leva Mac: "promover" retira as entradas `darwin-*`.
+- Link da primeira instalação: `https://overtraining.app/downloads/desktop/vX.Y.Z/Overtraining_X.Y.Z_universal.dmg`.
+
+### Como abrir no Mac pela primeira vez
+
+Para quem vai usar. O Overtraining de teste ainda não é registrado na Apple, por isso o Mac avisa na primeira vez.
+
+1. Baixe o arquivo `.dmg` pelo link que você recebeu e abra-o.
+2. Arraste o **Overtraining** para a pasta **Aplicativos**. Depois ejete o disco que apareceu.
+3. Abra o Overtraining pela pasta Aplicativos. O Mac avisa que não conseguiu verificar o app. Feche o aviso em
+   **OK** ou **Concluído** (não em "Mover para o Lixo").
+4. Abra o menu Apple > **Ajustes do Sistema** > **Privacidade e Segurança**, role até **Segurança** e clique em
+   **Abrir Mesmo Assim**. O botão fica disponível por cerca de uma hora depois da tentativa. (No macOS 12:
+   Preferências do Sistema > Segurança e Privacidade.)
+5. Confirme e digite a senha do Mac. Das próximas vezes é só abrir normalmente.
+6. Entre na sua conta, abra o menu **Ajuda** > **Sobre e diagnóstico** e ligue **Receber versões de teste**. Sem isso o
+   aplicativo não recebe as atualizações.
+
+Isso libera **só este aplicativo**. Não desligue a proteção do Mac (Gatekeeper). Se o aviso disser que o app está
+**danificado**, não insista: avise o suporte.
+
+**Depois de cada atualização**, o Mac pode pedir a senha para o Overtraining usar o **Chaveiro** (onde ficam a sua sessão e
+a chave dos dados deste computador), mais de uma vez seguida. Digite a senha do Mac e escolha a opção de **permitir
+sempre**, em todos os avisos. Se tiver negado algum, **encerre o aplicativo e avise o suporte antes de continuar usando**.
 
 Para conferir a chave e a senha sem compilar nem publicar (assina um arquivo de teste e confere com a chave pública; pede aprovação):
 
@@ -114,7 +151,7 @@ reverter uma versão ruim, publique o código anterior com número **maior**.
 
 Canal **sem** `latest.json` (envio que falhou no meio): publicar e promover ficam recusados e os aplicativos só deixam de achar
 atualização. Restaure baixando o `piloto.json` da última versão válida daquele canal e reenviando-o como `latest.json` ao release
-`desktop-canal-{canal}` (no estável, troque antes o campo `canal` para `estavel`).
+`desktop-canal-{canal}` (no estável, antes troque o campo `canal` para `estavel` e apague as entradas `darwin-*`).
 
 ### Endereços e redirecionamentos
 
@@ -134,7 +171,6 @@ redir @arquivoDesktop https://github.com/<dono>/consultoria-app/releases/downloa
 ```
 
 Não apague os releases `desktop-canal-*` nem o de uma versão apontada por um canal: os aplicativos instalados baixam deles.
-O macOS fica desligado (input `macos`) até existirem as credenciais da Apple; mesmo ligado, só gera o `.dmg` para teste.
 
 ## Segurança e privacidade
 

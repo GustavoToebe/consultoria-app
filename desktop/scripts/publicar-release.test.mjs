@@ -28,12 +28,22 @@ function gerarChave(nome) {
   return fs.readFileSync(`${caminho}.pub`, 'utf8');
 }
 
-/** Cria e assina um "instalador" da versão, devolvendo a pasta onde ficou. */
-function assinar(versao) {
+const pacoteMac = (versao) => `Overtraining_${versao}_universal.app.tar.gz`;
+const dmgMac = (versao) => `Overtraining_${versao}_universal.dmg`;
+
+/** Cria e assina um "instalador" da versão (e o pacote do Mac, se pedido), devolvendo a pasta onde ficou. */
+function assinar(versao, { macos = false } = {}) {
   const destino = fs.mkdtempSync(path.join(pasta, 'v-'));
-  const arquivo = path.join(destino, `Overtraining_${versao}_x64-setup.exe`);
-  fs.writeFileSync(arquivo, `instalador ${versao}`);
-  tauri('sign', '-f', path.join(pasta, 'chave'), '-p', 'descartavel', '--app-version', versao, arquivo);
+  const nomes = [`Overtraining_${versao}_x64-setup.exe`];
+  if (macos) {
+    nomes.push(pacoteMac(versao));
+    fs.writeFileSync(path.join(destino, dmgMac(versao)), `dmg ${versao}`);
+  }
+  for (const nome of nomes) {
+    const arquivo = path.join(destino, nome);
+    fs.writeFileSync(arquivo, `${nome} ${versao}`);
+    tauri('sign', '-f', path.join(pasta, 'chave'), '-p', 'descartavel', '--app-version', versao, arquivo);
+  }
   return destino;
 }
 
@@ -142,6 +152,51 @@ test('assinatura de outra chave não publica nada', () => {
   const pedido = { versao: '0.2.0', canal: 'piloto', pasta: assinar('0.2.0') };
   assert.throws(() => publicar(repositorio, pedido, conf('0.2.0', outraChavePublica)), /não confere/);
   assert.equal(repositorio.releases.size, 0);
+});
+
+const lerManifesto = (repositorio, tag, nome = 'latest.json') => JSON.parse(repositorio.baixar(tag, nome));
+
+test('com o macOS, um manifesto só leva as duas arquiteturas; o estável sai sem o Mac', () => {
+  const repositorio = repositorioFalso();
+  const pedido = { versao: '0.2.0', canal: 'piloto', macos: true, pasta: assinar('0.2.0', { macos: true }) };
+  publicar(repositorio, pedido, conf('0.2.0'));
+
+  const { platforms } = lerManifesto(repositorio, 'desktop-canal-piloto');
+  assert.deepEqual(Object.keys(platforms), ['windows-x86_64', 'darwin-aarch64', 'darwin-x86_64']);
+  assert.deepEqual(platforms['darwin-aarch64'], platforms['darwin-x86_64']);
+  assert.equal(platforms['darwin-x86_64'].url, `https://overtraining.app/downloads/desktop/v0.2.0/${pacoteMac('0.2.0')}`);
+  for (const nome of [pacoteMac('0.2.0'), `${pacoteMac('0.2.0')}.sig`, dmgMac('0.2.0')]) {
+    assert.ok(repositorio.releases.get('desktop-v0.2.0').has(nome), nome);
+  }
+
+  promover(repositorio, { versao: '0.2.0' }, conf('0.2.0'));
+  const estavel = lerManifesto(repositorio, 'desktop-canal-estavel');
+  assert.deepEqual(estavel.platforms, { 'windows-x86_64': platforms['windows-x86_64'] });
+});
+
+test('sem pedir o macOS, publica só o Windows mesmo que os arquivos do Mac estejam na pasta', () => {
+  const repositorio = repositorioFalso();
+  publicar(repositorio, { versao: '0.2.0', canal: 'piloto', pasta: assinar('0.2.0', { macos: true }) }, conf('0.2.0'));
+  assert.deepEqual(Object.keys(lerManifesto(repositorio, 'desktop-canal-piloto').platforms), ['windows-x86_64']);
+  assert.ok(!repositorio.releases.get('desktop-v0.2.0').has(dmgMac('0.2.0')));
+});
+
+test('macOS pedido e incompleto ou com assinatura que não confere: não publica nada', () => {
+  const pacote = pacoteMac('0.2.0');
+  const estragar = {
+    'sem o pacote': (p) => fs.rmSync(path.join(p, pacote)),
+    'sem a assinatura': (p) => fs.rmSync(path.join(p, `${pacote}.sig`)),
+    'sem o dmg': (p) => fs.rmSync(path.join(p, dmgMac('0.2.0'))),
+    'pacote trocado': (p) => fs.writeFileSync(path.join(p, pacote), 'outro conteúdo'),
+  };
+  for (const [caso, mexer] of Object.entries(estragar)) {
+    const repositorio = repositorioFalso();
+    const origem = assinar('0.2.0', { macos: true });
+    mexer(origem);
+    const pedido = { versao: '0.2.0', canal: 'piloto', macos: true, pasta: origem };
+    assert.throws(() => publicar(repositorio, pedido, conf('0.2.0')), caso);
+    assert.equal(repositorio.releases.size, 0, caso);
+  }
 });
 
 test('canal que ficou sem manifesto trava publicação e promoção', () => {
