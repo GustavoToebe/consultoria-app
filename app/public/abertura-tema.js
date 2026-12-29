@@ -15,8 +15,9 @@
     else if (agora >= Date.parse('2026-12-28T00:00:00-03:00') && agora < Date.parse('2027-01-05T00:00:00-03:00')) festa = 'ano-novo';
     if (festa) {
       raiz.setAttribute('data-festa', festa);
-      // Ícone da aba com o gorro ou o chapéu; o .ico sai para o navegador não o preferir.
-      let icone = document.querySelector('link[rel="icon"][type="image/svg+xml"]');
+      // Ícone da aba com o gorro ou o chapéu, só na área logada (fora do robots.txt): nas páginas públicas o buscador precisa
+      // achar sempre o mesmo ícone, e num formato que ele aceita. O .ico sai para o navegador não o preferir.
+      let icone = /^\/(treinador|aluno)(\/|$)/.test(window.location.pathname) && document.querySelector('link[rel="icon"][type="image/svg+xml"]');
       if (icone) {
         icone.setAttribute('href', '/favicon-' + festa + '.svg');
         document.querySelectorAll('link[rel="icon"]').forEach(function (outro) {

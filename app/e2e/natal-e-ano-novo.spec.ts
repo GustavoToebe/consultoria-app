@@ -36,7 +36,8 @@ for (const festa of FESTAS) {
       // A variação é sorteada: a das frases troca a saudação pelas frases da festa.
       const frases = await page.evaluate(() => document.documentElement.getAttribute('data-carregamento') === '3');
       if (!frases) await expect(page.locator('#abertura').getByText(TEXTOS_DA_FESTA[festa].saudacao)).toBeVisible();
-      expect(await page.locator('link[rel="icon"]').evaluateAll((l) => l.map((e) => e.getAttribute('href')))).toEqual([`/favicon-${festa}.svg`]);
+      // Página pública: o ícone de sempre, que é o que o buscador lê (a área logada está no teste seguinte).
+      expect(await page.locator('link[rel="icon"]').evaluateAll((l) => l.map((e) => e.getAttribute('href')))).toEqual(['/favicon.ico', '/icon-192.png', '/favicon.svg']);
       expect((await page.request.get(`/favicon-${festa}.svg`)).headers()['content-type']).toContain('image/svg+xml');
       expect(await semRolagem(page)).toBe(true);
       await expect(page.getByText(TEXTOS_DA_FESTA[festa].demora)).toBeVisible({ timeout: 12_000 });
@@ -66,6 +67,17 @@ for (const festa of FESTAS) {
       });
     }
   }
+}
+
+for (const festa of FESTAS) {
+  test(`na área logada, a aba leva o ícone do ${festa}`, async ({ page }) => {
+    await page.clock.setFixedTime(new Date(DIAS[festa]));
+    await simularApi(page);
+    await segurarOApp(page);
+    await page.goto('/treinador/alunos', { waitUntil: 'commit' });
+    await expect(page.locator('#abertura .tudo')).toBeVisible();
+    expect(await page.locator('link[rel="icon"]').evaluateAll((l) => l.map((e) => e.getAttribute('href')))).toEqual([`/favicon-${festa}.svg`]);
+  });
 }
 
 test('no dia 05/01 volta ao normal, com o modo claro do carregamento', async ({ page }) => {

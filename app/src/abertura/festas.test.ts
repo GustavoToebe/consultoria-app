@@ -38,7 +38,7 @@ describe('modo e cores', () => {
 });
 
 /** Roda o `public/abertura-tema.js` de verdade num navegador de mentira. */
-function rodarNaWeb({ agora, guardado = null, aparelhoClaro = false }: { agora: number; guardado?: string | null; aparelhoClaro?: boolean }) {
+function rodarNaWeb({ agora, guardado = null, aparelhoClaro = false, caminho = '/' }: { agora: number; guardado?: string | null; aparelhoClaro?: boolean; caminho?: string }) {
   const atributos: Record<string, string> = {};
   const meta = { content: '#0A0A0A', setAttribute(_: string, v: string) { this.content = v; } };
   const svg = { href: '/favicon.svg', setAttribute(_: string, v: string) { this.href = v; }, remove: jest.fn() };
@@ -52,7 +52,7 @@ function rodarNaWeb({ agora, guardado = null, aparelhoClaro = false }: { agora: 
   };
   runInNewContext(readFileSync(join(__dirname, '../../public/abertura-tema.js'), 'utf8'), {
     document: documento,
-    window: { matchMedia: () => ({ matches: aparelhoClaro }), navigator: {} },
+    window: { matchMedia: () => ({ matches: aparelhoClaro }), navigator: {}, location: { pathname: caminho } },
     localStorage: { getItem: (k: string) => { chaves.push(k); return guardado; } },
     Date: { now: () => agora, parse: Date.parse },
   });
@@ -60,12 +60,18 @@ function rodarNaWeb({ agora, guardado = null, aparelhoClaro = false }: { agora: 
 }
 
 describe('public/abertura-tema.js', () => {
-  it.each(CASOS)('%s: a mesma festa do app (%s), com o ícone da aba dela', (iso, festa) => {
-    const r = rodarNaWeb({ agora: em(iso) });
+  it.each(CASOS)('%s: a mesma festa do app (%s), com o ícone da aba dela na área logada', (iso, festa) => {
+    const r = rodarNaWeb({ agora: em(iso), caminho: '/treinador/alunos' });
     expect(r.atributos['data-festa'] ?? null).toBe(festa);
     expect(r.icone).toBe(festa ? `/favicon-${festa}.svg` : '/favicon.svg');
     expect(r.semIco).toBe(festa !== null);
     expect(r.chaves).toEqual([CHAVE_MODO_DA_ABERTURA]);
+  });
+  it.each(['/', '/entrar', '/privacidade', '/alunos', '/treinadores'])('%s: página pública fica com o ícone de sempre, também na festa', (caminho) => {
+    for (const [iso, festa] of CASOS) {
+      const r = rodarNaWeb({ agora: em(iso), caminho });
+      expect([r.atributos['data-festa'] ?? null, r.icone, r.semIco]).toEqual([festa, '/favicon.svg', false]);
+    }
   });
   it('claro ou escuro: vale o que o app guardou e, sem ele, o aparelho', () => {
     const agora = em('2027-02-01T12:00:00-03:00');
@@ -95,5 +101,11 @@ describe('index.html × festas', () => {
     expect(html.indexOf('src="/abertura-tema.js"')).toBeGreaterThan(html.indexOf('name="theme-color"'));
     expect(html.indexOf('src="/abertura-tema.js"')).toBeLessThan(html.indexOf('id="abertura-estilo"'));
     expect(html).not.toMatch(/<script(?![^>]*src=)/);
+  });
+  it('o que o buscador lê: descrição, ícone em formato aceito e nada do carregamento no resumo', () => {
+    expect(html).toMatch(/<meta name="description" content="[^"]{50,160}"/);
+    expect(html).toContain('<link rel="icon" href="/favicon.ico" sizes="48x48" />');
+    expect(html).toContain('<link rel="icon" href="/icon-192.png" sizes="192x192" type="image/png" />');
+    expect(html).toContain('<div id="abertura" data-nosnippet>');
   });
 });

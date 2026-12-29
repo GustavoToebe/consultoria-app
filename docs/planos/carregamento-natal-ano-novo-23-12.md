@@ -26,7 +26,7 @@ no escuro da pessoa (antes era sempre escura). O ícone da aba do navegador acom
 - Celular e telas de entrada: `ui/EnfeitesDaFesta` (na entrada, por `ui/FundoDaEntrada` e `ui/TelaPublica`).
 - Over: `ChapeuDoOver` em `treinador/agente/SimboloDoOver.tsx`, a partir de 28 px (a fala, de 20 px, se repete e fica sem). Usa
   `useFestaAgora`, que confere a data de novo quando a pessoa volta à aba ou ao app: o balão fica dias aberto sem remontar.
-- Ícone da aba: `public/favicon-natal.svg` e `public/favicon-ano-novo.svg`.
+- Ícone da aba: `public/favicon-natal.svg` e `public/favicon-ano-novo.svg`, só na área logada (29/12): nas páginas públicas fica o de sempre, que o Google lê.
 
 ## Passos
 - [x] 1. Web: modo claro, Natal e Ano Novo no HTML da abertura e ícone da aba
