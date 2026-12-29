@@ -1,15 +1,15 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { UserPlus } from 'lucide-react-native';
-import { useCallback, useEffect, useState } from 'react';
+import { UserPlus, UserRound } from 'lucide-react-native';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { EtapaAberta, InscricaoResumo } from '../../api/inscricoesTipos';
-import { contagensInscricoes, listarInscricoes, responsaveisEquipe, retornosPendentes } from '../../api/rotas';
-import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
+import { contagensInscricoes, listarInscricoes, profissoesDaFila, responsaveisEquipe, retornosPendentes } from '../../api/rotas';
+import { dataEmBrasilia, hojeEmBrasilia } from '../../dominio/agendaPresencial';
 import { instanteRelativo } from '../../dominio/datasRelativas';
 import { paraSetParams } from '../../dominio/filtrosComuns';
 import {
-  chaveDosFiltros as chaveDaFila, CHAVES_DO_ENDERECO, chipsDosFiltros, ehSoMeus, filtrosDaFila, filtrosVisiveis, lerDoEndereco, limpos,
+  chaveDosFiltros as chaveDaFila, CHAVES_DO_ENDERECO, chipsDosFiltros, ehSoMeus, filtrosDaFila, filtrosVisiveis, grupoDaSituacao, gruposDaFaixa, lerDoEndereco, limpos,
   OPCOES_FILTRO_ORIGEM, opcoesDeResponsavel, ORDENS_DA_FILA, ordemDoEndereco, paraEndereco, paraEnderecoSemSituacao, ROTULO_ESFRIANDO,
   ROTULO_SEM_RETORNO, semOFiltro, temOutrosFiltros,
   type ChaveDoFiltro, type FiltroDeOrigem, type FiltrosDeInteressados,
@@ -27,7 +27,7 @@ import {
   temDuplicidade,
 } from '../../dominio/inscricoes';
 import { useSessao } from '../../sessao/SessaoProvider';
-import { espaco, LARGURA_LISTA } from '../../tema/tokens';
+import { ALVO_TOQUE, espaco, LARGURA_LISTA } from '../../tema/tokens';
 import { atalhoRespostasProntas } from './AtalhoRespostasProntas';
 import { CartaoLinkInscricao } from './CartaoLinkInscricao';
 import { CartaoRetornos, retornosAteHoje } from './CartaoRetornos';
@@ -39,6 +39,7 @@ import { QuadroKanban, type FiltrosDoQuadro } from './QuadroKanban';
 import { useAbrirWhatsApp } from './useAbrirWhatsApp';
 import { EscolhaResponsabilidade } from '../EscolhaResponsabilidade';
 import { FiltroDoEndereco } from '../FiltroDoEndereco';
+import { SeletorDeProfissao } from '../SeletorDeProfissao';
 import { CamposDePeriodo, UmaOpcao } from '../SeletoresDeFiltro';
 import { ChipsMultiplos } from '../../ui/ChipsDeFiltro';
 import { SelecaoMultiplaSuspensa } from '../../ui/SelecaoMultiplaSuspensa';
@@ -65,6 +66,8 @@ import { useAtrasado, useCarregar } from '../../ui/useCarregar';
 const TAMANHO_PAGINA = 30;
 /** Abaixo disto as inscrições da Lista viram cartões e o WhatsApp rápido da linha sai (no celular ele fica no detalhe). */
 const LARGURA_DA_TABELA = 760;
+/** "Abrir ficha" (botão pequeno) e o WhatsApp no fim da linha de Aceitos. */
+const LARGURA_DO_FIM_EM_ACEITOS = espaco(13) + ALVO_TOQUE;
 
 type Visao = 'lista' | 'kanban' | 'indicadores';
 const VISOES: { valor: Visao; rotulo: string }[] = [
@@ -98,9 +101,9 @@ function rotuloDasEtapas(etapas: readonly EtapaAberta[]): string {
  * Interessados: o link de inscrição da consultoria e o atendimento de quem se inscreveu por ele (ou foi cadastrado à mão,
  * em "Novo interessado"), em lista, em Kanban por
  * etapa ou nos indicadores (a visão mora no endereço, `?visao=`). Na barra de filtros, busca, responsáveis, origens,
- * entrada e última atividade valem nas duas primeiras e a situação na Lista (`docs/planos/filtros-nas-listas.md`, D6 e
+ * entrada e última atividade valem nas duas primeiras e a situação na Lista, com a faixa Em atendimento · Aceitos · Encerrados · Todos no alto (`docs/planos/filtros-nas-listas.md`, D6 e
  * lote 2); as contagens seguem os mesmos filtros. Tudo menos a busca mora no endereço
- * (`?situacao=&meus=&responsavel=&origem=&de=&ate=&atividadeDe=&atividadeAte=`). Tocar abre a folha com contato, proposta, retornos, histórico e as decisões.
+ * (`?situacao=&meus=&responsavel=&origem=&profissao=&de=&ate=&atividadeDe=&atividadeAte=`). Tocar abre a folha com contato, proposta, retornos, histórico e as decisões.
  * Ninguém vira aluno sem um aceite explícito, e o app nunca envia mensagem sozinho.
  */
 export function TelaInteressados({ inscricaoInicial }: {
@@ -113,7 +116,7 @@ export function TelaInteressados({ inscricaoInicial }: {
   // `?situacao=NOVA` vem do contador "Interessados novos" do Início; `?meus=true`, do filtro "Meus" de lá. Os mini-cartões
   // do painel trazem `?retornos=ATE_HOJE` (na Lista) e `?visao=kanban&etapas=EM_CONTATO,EM_NEGOCIACAO`; trocar de visão
   // pelas abas leva só a `visao`, então o filtro do endereço sai junto.
-  const parametros = useLocalSearchParams<{ situacao?: string; visao?: string; meus?: string; responsavel?: string; origem?: string; de?: string; ate?: string; atividadeDe?: string; atividadeAte?: string; semRetorno?: string; esfriando?: string; ordem?: string; retornos?: string; etapas?: string | string[]; abrir?: string }>();
+  const parametros = useLocalSearchParams<{ situacao?: string; visao?: string; meus?: string; responsavel?: string; origem?: string; profissao?: string; de?: string; ate?: string; atividadeDe?: string; atividadeAte?: string; semRetorno?: string; esfriando?: string; ordem?: string; retornos?: string; etapas?: string | string[]; abrir?: string }>();
   const { visao: visaoPedida, retornos: retornosPedidos, etapas: etapasPedidas } = parametros;
   const visao: Visao = VISOES.find((v) => v.valor === visaoPedida)?.valor ?? 'lista';
   const soRetornos = visao === 'lista' && retornosPedidos === RETORNOS_ATE_HOJE;
@@ -176,7 +179,7 @@ export function TelaInteressados({ inscricaoInicial }: {
   const rotuloDoFiltro = FILTROS_INSCRICOES.find((f) => f.valor === filtro)?.rotulo ?? 'Em atendimento';
   const c = contagens.dados;
   const opcoesDeSituacao = FILTROS_INSCRICOES.map((f) => {
-    const n = !c ? undefined : f.valor === 'ABERTAS' ? c.abertas : f.valor === 'TODAS' ? c.todas : c.porSituacao[f.valor];
+    const n = !c ? undefined : f.valor === 'ABERTAS' ? c.abertas : f.valor === 'ENCERRADAS' ? c.encerradas : f.valor === 'TODAS' ? c.todas : c.porSituacao[f.valor];
     return { valor: f.valor, rotulo: n === undefined ? f.rotulo : `${f.rotulo} · ${n}` };
   });
   const vazio = estadoVazio({ filtro, meus, busca, temFiltros: temOutrosFiltros(filtrosDaTela), // Contagem de outra busca (a troca ainda carrega) não vale: melhor sem a dica do que com ela errada.
@@ -192,6 +195,10 @@ export function TelaInteressados({ inscricaoInicial }: {
   const manterEscopo = paraEnderecoSemSituacao(filtrosDaTela);
   const limparRetornos = () => trocarEndereco(manterEscopo);
   const limparEtapas = () => trocarEndereco({ visao: 'kanban', ...manterEscopo });
+  // Aceitos já saíram da fila: a data do aceite toma o lugar do próximo retorno e a linha ganha "Abrir ficha".
+  const emAceitos = filtro === 'ACEITA';
+  const naTabela = width >= LARGURA_DA_TABELA;
+  const verAceitos = () => { setPagina(0); trocarEndereco({ situacao: 'ACEITA', ...manterEscopo }); };
   const respostasProntas = atalhoRespostasProntas(pode);
   const podeCadastrar = pode('INSCRICAO_ALTERAR');
   const lote = useLoteDeInteressados({
@@ -242,6 +249,7 @@ export function TelaInteressados({ inscricaoInicial }: {
         <>
           {etapas ? <FiltroDoEndereco rotulo={rotuloDasEtapas(etapas)} aoLimpar={limparEtapas} /> : null}
           <CartaoRetornos retornos={retornos.dados} {...dosRetornos} />
+          {visao === 'lista' ? <Abas abas={gruposDaFaixa(c)} ativa={grupoDaSituacao(filtro)} aoMudar={(situacao) => aplicar({ ...filtrosDaTela, situacao })} /> : null}
           {/* Ordem das listas: busca → filtros (botão "Filtros" com o painel e o "Filtrando:"). */}
           <BarraDeFiltros
             busca={{ valor: buscaDigitada, aoMudar: (t) => { setBuscaDigitada(t); setPagina(0); }, placeholder: 'Nome, e-mail ou WhatsApp' }}
@@ -253,6 +261,12 @@ export function TelaInteressados({ inscricaoInicial }: {
             painelLateral={{ titulo: 'Filtros de inscrições' }}
             resultado={{ itens: { um: 'inscrição', varios: 'inscrições' }, total: visao === 'lista' && !lista.dadosDeOutraChave ? lista.dados?.total : undefined, buscar: (r) => listarInscricoes({ ...filtrosDaFila(r, busca, usuario?.id), situacao: r.situacao, pagina: 0 }).then((p) => p.total) }}
             seletores={(atuais, mudar) => <SeletoresDeInteressados visiveis={visiveis} filtros={atuais} aoMudar={mudar}
+              profissao={(
+                // O quadro mostra todas as etapas: lá a contagem é de todas as situações.
+                <SeletorDeProfissao chave={`inscricoes|${visao === 'lista' ? atuais.situacao : 'TODAS'}|${chaveDaFila({ ...atuais, profissoes: [] }, busca)}`}
+                  buscar={() => profissoesDaFila({ ...filtrosDaFila({ ...atuais, profissoes: [] }, busca, usuario?.id), situacao: visao === 'lista' ? atuais.situacao : 'TODAS' })}
+                  marcadas={atuais.profissoes} aoMudar={(profissoes) => mudar({ ...atuais, profissoes })} />
+              )}
               opcoesDeSituacao={opcoesDeSituacao} opcoesDeResponsavel={opcoesDeResponsavel(responsaveis.dados ?? [], usuario?.id)} />} />
           {visao === 'lista' ? (
             <>
@@ -268,15 +282,19 @@ export function TelaInteressados({ inscricaoInicial }: {
                       rotuloDaLinha={(i) => (lote.selecionando ? `Marcar ${i.nome}` : `Abrir inscrição de ${i.nome}`)}
                       inicio={lote.selecionando ? (i) => <CaixaDaLinha rotulo={`Selecionar inscrição de ${i.nome}`} marcado={lote.marcados.has(i.id)} aoMudar={() => lote.alternar(i.id)} /> : undefined}
                       selecionada={lote.selecionando ? (i) => lote.marcados.has(i.id) : undefined}
-                      fim={width >= LARGURA_DA_TABELA && !lote.selecionando ? (i) => {
-                        const temNumero = !!linkDoWhatsApp(i.whatsapp);
-                        return <IconeBotao Icone={iconeWhatsApp(temNumero)} rotulo={`Abrir WhatsApp de ${i.nome}`} dica="Abrir WhatsApp" aoTocar={() => abrirWhatsApp(i.whatsapp)}
-                          desabilitado={!temNumero} motivo="O número não tem DDD válido." />;
-                      } : undefined} colunas={[
+                      larguraDoFim={emAceitos && naTabela ? LARGURA_DO_FIM_EM_ACEITOS : undefined}
+                      fim={(naTabela || (emAceitos && pode('ALUNO_LER'))) && !lote.selecionando ? (i) => (
+                        <View style={estilos.fim}>
+                          {emAceitos && i.alunoId ? <AbrirFicha nome={i.nome} alunoId={i.alunoId} soIcone={!naTabela} /> : null}
+                          {naTabela ? <WhatsAppDaLinha inscricao={i} aoAbrir={abrirWhatsApp} /> : null}
+                        </View>
+                      ) : undefined} colunas={[
                       // Nome → etapa → próximo retorno → responsável: a etapa logo ao lado do nome (no celular, o primeiro par).
-                      { chave: 'nome', titulo: 'Nome', flex: 1.4, principal: true, render: (i) => <Texto variante="bloco" numberOfLines={2}>{i.nome}</Texto> },
+                      { chave: 'nome', titulo: 'Nome', flex: 1.4, principal: true, render: (i) => <NomeComProfissao inscricao={i} /> },
                       { chave: 'situacao', titulo: 'Situação', flex: 1.5, render: (i) => <Situacao inscricao={i} /> },
-                      { chave: 'retorno', titulo: 'Próximo retorno', flex: 1.1, render: (i) => <ProximoRetorno inscricao={i} hoje={hoje} /> },
+                      emAceitos
+                        ? { chave: 'aceite', titulo: 'Aceito em', flex: 1.1, render: (i) => <Texto numerico>{i.aceitaEm ? dataParaTela(dataEmBrasilia(i.aceitaEm)) : '—'}</Texto> }
+                        : { chave: 'retorno', titulo: 'Próximo retorno', flex: 1.1, render: (i) => <ProximoRetorno inscricao={i} hoje={hoje} /> },
                       { chave: 'responsavel', titulo: 'Responsável', flex: 1.1, render: (i) => <Texto>{nomeDoResponsavel(i)}</Texto> },
                       { chave: 'atividade', titulo: 'Última atividade', flex: 1, render: (i) => <Texto variante="suave" numerico>{instanteRelativo(i.ultimaAtividadeEm)}</Texto> },
                     ]} />
@@ -292,7 +310,7 @@ export function TelaInteressados({ inscricaoInicial }: {
               ) : null}
             </>
           ) : (
-            <QuadroKanban filtros={filtros} contagens={c} rodada={rodada} etapas={etapas ?? undefined} aoAbrir={abrir} aoMudou={recarregar} />
+            <QuadroKanban filtros={filtros} contagens={c} rodada={rodada} etapas={etapas ?? undefined} aoAbrir={abrir} aoMudou={recarregar} aoVerAceitos={verAceitos} />
           )}
         </>
       )}
@@ -314,13 +332,14 @@ export function TelaInteressados({ inscricaoInicial }: {
 
 /**
  * Seletores do painel lateral de filtros (`docs/planos/filtros-laterais.md`, D2), numa coluna: Identificação
- * (responsáveis e origens, várias de cada, nada marcado = todos), Situação (só na Lista, com a contagem de cada uma) e
+ * (responsáveis, origens e profissões, várias de cada, nada marcado = todos), Situação (só na Lista, com a contagem de cada uma) e
  * Datas (entrada e última atividade, De/Até lado a lado, cada campo com o nome inteiro para o leitor de tela).
  */
-function SeletoresDeInteressados({ visiveis, filtros, aoMudar, opcoesDeSituacao, opcoesDeResponsavel }: {
+function SeletoresDeInteressados({ visiveis, filtros, aoMudar, profissao, opcoesDeSituacao, opcoesDeResponsavel }: {
   visiveis: readonly ChaveDoFiltro[];
   filtros: FiltrosDeInteressados;
   aoMudar: (f: FiltrosDeInteressados) => void;
+  profissao: ReactNode;
   opcoesDeSituacao: { valor: FiltrosDeInteressados['situacao']; rotulo: string }[];
   opcoesDeResponsavel: { valor: string; rotulo: string }[];
 }) {
@@ -330,6 +349,7 @@ function SeletoresDeInteressados({ visiveis, filtros, aoMudar, opcoesDeSituacao,
         <SelecaoMultiplaSuspensa rotulo="Responsável" opcoes={opcoesDeResponsavel} marcados={new Set(filtros.responsaveis)} rotuloDeTodos="Toda a equipe"
           aoMudar={(m) => aoMudar({ ...filtros, responsaveis: [...m] })} style={estilos.cheio} />
         <ChipsMultiplos<FiltroDeOrigem> rotulo="Origem" opcoes={OPCOES_FILTRO_ORIGEM} marcados={filtros.origens} aoMudar={(origens) => aoMudar({ ...filtros, origens })} />
+        {profissao}
       </GrupoDoPainel>
       <GrupoDoPainel titulo="Acompanhamento">
         <CaixaSelecao rotulo={ROTULO_SEM_RETORNO} marcado={filtros.semRetorno} aoMudar={(semRetorno) => aoMudar({ ...filtros, semRetorno })} />
@@ -337,8 +357,8 @@ function SeletoresDeInteressados({ visiveis, filtros, aoMudar, opcoesDeSituacao,
       </GrupoDoPainel>
       {visiveis.includes('situacao') ? (
         <GrupoDoPainel titulo="Situação">
-          {/* Oito situações em chips de uma escolha (quebram linha dentro do painel); nada escolhido = todas. */}
-          <View style={estilos.caber}><UmaOpcao rotulo="Situação" opcoes={opcoesDeSituacao} todos="TODAS" valor={filtros.situacao} aoMudar={(situacao) => aoMudar({ ...filtros, situacao })} /></View>
+          {/* As situações em chips de uma escolha (quebram linha dentro do painel); nada escolhido = todas, por isso "Todas" não vai (com nove opções viraria lista). */}
+          <View style={estilos.caber}><UmaOpcao rotulo="Situação" opcoes={opcoesDeSituacao.filter((o) => o.valor !== 'TODAS')} todos="TODAS" valor={filtros.situacao} aoMudar={(situacao) => aoMudar({ ...filtros, situacao })} /></View>
         </GrupoDoPainel>
       ) : null}
       <GrupoDoPainel titulo="Datas">
@@ -349,9 +369,31 @@ function SeletoresDeInteressados({ visiveis, filtros, aoMudar, opcoesDeSituacao,
   );
 }
 
+/** O nome e, em texto suave, a profissão (quando a pessoa informou). */
+function NomeComProfissao({ inscricao }: { inscricao: InscricaoResumo }) {
+  return (
+    <View>
+      <Texto variante="bloco" numberOfLines={2}>{inscricao.nome}</Texto>
+      {inscricao.profissao ? <Texto variante="pequeno" numberOfLines={1}>{inscricao.profissao}</Texto> : null}
+    </View>
+  );
+}
+
 function nomeDoResponsavel(i: InscricaoResumo): string {
   if (i.responsavelNome) return i.responsavelNome;
   return i.responsavelId ? 'Membro inativo' : 'Sem responsável';
+}
+
+function AbrirFicha({ nome, alunoId, soIcone }: { nome: string; alunoId: string; soIcone: boolean }) {
+  const aoTocar = () => router.push(`/treinador/alunos/${alunoId}`);
+  return soIcone ? <IconeBotao Icone={UserRound} rotulo={`Abrir ficha de ${nome}`} dica="Abrir ficha" aoTocar={aoTocar} />
+    : <Botao rotulo="Abrir ficha" rotuloAcessivel={`Abrir ficha de ${nome}`} tipo="secundario" tamanho="pequeno" aoTocar={aoTocar} />;
+}
+
+function WhatsAppDaLinha({ inscricao, aoAbrir }: { inscricao: InscricaoResumo; aoAbrir: (whatsapp: string) => void }) {
+  const temNumero = !!linkDoWhatsApp(inscricao.whatsapp);
+  return <IconeBotao Icone={iconeWhatsApp(temNumero)} rotulo={`Abrir WhatsApp de ${inscricao.nome}`} dica="Abrir WhatsApp" aoTocar={() => aoAbrir(inscricao.whatsapp)}
+    desabilitado={!temNumero} motivo="O número não tem DDD válido." />;
 }
 
 function ProximoRetorno({ inscricao, hoje }: { inscricao: InscricaoResumo; hoje: string }) {
@@ -383,6 +425,7 @@ const estilos = StyleSheet.create({
   raiz: { flex: 1 },
   filtros: { flexDirection: 'row', flexWrap: 'wrap', columnGap: espaco(3), rowGap: espaco(1.5), alignItems: 'flex-end' },
   selos: { flexDirection: 'row', gap: espaco(0.75), flexWrap: 'wrap', alignItems: 'center' },
+  fim: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },
   caber: { flexShrink: 1, maxWidth: '100%' },
   cheio: { alignSelf: 'stretch' },
   ordem: { minWidth: espaco(30) },

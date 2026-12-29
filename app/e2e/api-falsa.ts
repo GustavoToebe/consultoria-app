@@ -171,6 +171,9 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'GET /alunos/{id}/cardios': { corpo: [] },
     // Aniversariantes do Início (com ALUNO_LER): ninguém nos testes que não conferem isso (o bloco diz que não há).
     'GET /alunos/aniversariantes': { corpo: [] },
+    // Sugestões do campo e opções do filtro "Profissão"; o `profissao.spec.ts` troca.
+    'GET /alunos/profissoes': { corpo: { itens: [], naoInformada: 0 } },
+    'GET /inscricoes/profissoes': { corpo: { itens: [], naoInformada: 0 } },
     // Bloco Satisfação do Início (com SATISFACAO_LER): nenhuma resposta nos testes que não conferem isso.
     'GET /satisfacao/painel': { corpo: { totalRespostas: 0, nps: null, promotores: 0, neutros: 0, detratores: 0, convidados: 0, respondidos: 0, taxaDeResposta: null, comAtencao: 0, poucasRespostas: true, areas: [] } },
     // Tags de aluno: nenhuma na consultoria nem no aluno nos testes que não conferem isso (o `e2e/tags-de-aluno.spec.ts` troca).
@@ -233,6 +236,8 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     },
     // Meta de água do treinador no cadastro (21/12): nenhuma nos testes que não conferem isso (`agua-do-aluno.spec.ts` troca).
     'GET /alunos/{id}/agua/meta': { corpo: { metaMl: null, atualizadaEm: null } },
+    // A inscrição que virou o aluno: ele não veio de uma nos testes que não conferem isso (`interessados-aceitos.spec.ts` troca).
+    'GET /alunos/{id}/inscricao': erroApi(404, 'Não encontrado.', 'NAO_ENCONTRADO'),
     // Lembrete de saúde da conversa com o assistente: liberado nos testes que não conferem isso.
     'GET /agente/alunos/{id}/saude': { corpo: { bloqueada: false } },
     // Blocos do formulário e coleta de avaliação (4A): padrões e nenhuma coleta.
@@ -351,7 +356,7 @@ export async function sessao(page: Page, usuario: UsuarioResumo, extra: Partial<
   // O Início do treinador conta os interessados novos e os retornos pelas contagens da fila (zeradas aqui; o teste que
   // precisa de outro número a substitui). A Agenda pede os retornos do período.
   const contagens: RespostasApi = usuario.papel === 'TREINADOR'
-    ? { 'GET /inscricoes/contagens': { corpo: { porSituacao: { NOVA: 0, EM_CONTATO: 0, EM_NEGOCIACAO: 0, ACEITA: 0, RECUSADA: 0, DESISTIU: 0 }, abertas: 0, todas: 0, retornosAtrasados: 0, retornosHoje: 0 } }, 'GET /inscricoes/retornos': { corpo: [] } }
+    ? { 'GET /inscricoes/contagens': { corpo: { porSituacao: { NOVA: 0, EM_CONTATO: 0, EM_NEGOCIACAO: 0, ACEITA: 0, RECUSADA: 0, DESISTIU: 0 }, abertas: 0, encerradas: 0, todas: 0, retornosAtrasados: 0, retornosHoje: 0 } }, 'GET /inscricoes/retornos': { corpo: [] } }
     : {};
   return { 'POST /auth/refresh': { corpo: login }, 'GET /eu': { corpo: eu }, ...contagens };
 }

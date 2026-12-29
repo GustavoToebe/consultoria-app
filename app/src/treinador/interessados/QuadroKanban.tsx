@@ -65,9 +65,9 @@ export type FiltrosDoQuadro = Omit<FiltroDaFila, 'situacao' | 'pagina' | 'tamanh
  * no mouse o cartão inteiro depois de 4 px, no toque o toque longo; só com as colunas lado a lado) e o ⋯ do cartão
  * ("Ações de", teclado e leitor de tela) fazem o mesmo; o ⋯ também abre o WhatsApp e a resposta com modelo. O cartão só muda de coluna quando as colunas recarregam depois
  * da resposta: nunca fica num lugar falso. `etapas` (o filtro do endereço, `?etapas=`) limita o quadro a essas colunas,
- * sem "Mostrar encerradas"; quem sai delas some do quadro.
+ * sem "Mostrar aceitas e encerradas"; quem sai delas some do quadro. "Ver aceitos" leva à Lista, no grupo Aceitos.
  */
-export function QuadroKanban({ filtros, contagens, rodada, etapas, aoAbrir, aoMudou }: {
+export function QuadroKanban({ filtros, contagens, rodada, etapas, aoAbrir, aoMudou, aoVerAceitos }: {
   filtros: FiltrosDoQuadro;
   /** Só estas colunas, na ordem dada; ausente = as etapas abertas (e as encerradas, se pedidas). */
   etapas?: readonly SituacaoInscricao[];
@@ -76,6 +76,7 @@ export function QuadroKanban({ filtros, contagens, rodada, etapas, aoAbrir, aoMu
   rodada: number;
   aoAbrir: (id: string, pedido?: PedidoDaFolha) => void;
   aoMudou: () => void;
+  aoVerAceitos: () => void;
 }) {
   const { avisar } = useAviso();
   const [largura, setLargura] = useState(0);
@@ -140,7 +141,8 @@ export function QuadroKanban({ filtros, contagens, rodada, etapas, aoAbrir, aoMu
               opcoes={situacoes.map((s) => ({ valor: s, rotulo: contagem(s) === undefined ? rotulo(s) : `${rotulo(s)} · ${inteiroComMilhar(contagem(s)!)}` }))} />
           </View>
         ) : null}
-        {etapas?.length ? null : <CaixaSelecao rotulo="Mostrar encerradas" marcado={encerradas} aoMudar={setEncerradas} />}
+        {etapas?.length ? null : <CaixaSelecao rotulo="Mostrar aceitas e encerradas" marcado={encerradas} aoMudar={setEncerradas} />}
+        <Botao rotulo={contagens ? `Ver aceitos (${inteiroComMilhar(contagens.porSituacao.ACEITA)})` : 'Ver aceitos'} tipo="secundario" aoTocar={aoVerAceitos} />
       </View>
       <Texto variante="pequeno">{ladoALado ? 'Arraste pelo ⋮⋮ ou use o ⋯ do cartão.' : 'Use o ⋯ do cartão para mudar de etapa.'}</Texto>
       <View style={ladoALado ? estilos.colunasLado : estilos.colunasPilha}>
@@ -302,6 +304,7 @@ function CartaoDoQuadro({ item, arraste, movendo, aoAbrir, aoMover }: {
           <Pressable accessibilityRole="button" accessibilityLabel={`Abrir inscrição de ${item.nome}`} onPress={tocar} style={estilos.abrir}>
             {/* Nome → (a etapa é a coluna) → próximo retorno → responsável; o resto é contexto. Cor só na exceção. */}
             <Texto variante="bloco" numberOfLines={2}>{item.nome}</Texto>
+            {item.profissao ? <Texto variante="pequeno" numberOfLines={1}>{item.profissao}</Texto> : null}
             {esfriando || retorno || item.ciclo > 1 || temDuplicidade(item.duplicidade) ? (
               <View style={estilos.selos}>
                 {esfriando ? <Selo texto={esfriando} tipo="atencao" /> : null}

@@ -105,12 +105,12 @@ for (const largura of [390, 1280]) {
         await expect(page.getByText('Pessoa Fictícia 12', { exact: true })).toBeVisible();
       }
       await expect(page.getByText('Pessoa Fictícia 10', { exact: true })).toHaveCount(0);
-      await expect(page.getByText('Mostrar encerradas')).toHaveCount(0);
+      await expect(page.getByText('Mostrar aceitas e encerradas')).toHaveCount(0);
       expect(pedidos.some((p) => daTela(p) && p.busca.get('situacao') === 'NOVA')).toBe(false);
 
       await page.getByRole('button', { name: 'Limpar filtro: Em contato ou em negociação' }).click();
       await expect(page).toHaveURL(/\/treinador\/interessados\?visao=kanban$/);
-      await expect(page.getByText('Mostrar encerradas')).toBeVisible();
+      await expect(page.getByText('Mostrar aceitas e encerradas')).toBeVisible();
       if (largura >= 1280) await expect(page.getByText('Pessoa Fictícia 10', { exact: true })).toBeVisible();
       else await expect(opcao(page, 'Coluna', 'Novas · 1')).toBeVisible();
       expect(naoTratadas).toEqual([]);
@@ -127,7 +127,7 @@ test('Interessados com valores desconhecidos no endereço: a tela abre sem filtr
   await expect(page.getByRole('button', { name: /Limpar filtro/ })).toHaveCount(0);
 
   await page.goto('/treinador/interessados?visao=kanban&etapas=QUALQUER,ACEITA');
-  await expect(page.getByText('Mostrar encerradas')).toBeVisible();
+  await expect(page.getByText('Mostrar aceitas e encerradas')).toBeVisible();
   await expect(page.getByText('Pessoa Fictícia 10', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /Limpar filtro/ })).toHaveCount(0);
   expect(naoTratadas).toEqual([]);

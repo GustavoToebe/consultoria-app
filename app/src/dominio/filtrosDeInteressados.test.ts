@@ -1,5 +1,5 @@
 import {
-  chipsDosFiltros, ehSoMeus, filtrosDaFila, filtrosVisiveis, lerDoEndereco, limpos, MEUS, opcoesDeResponsavel, ordemDoEndereco, paraEndereco,
+  chaveDosFiltros, chipsDosFiltros, ehSoMeus, filtrosDaFila, filtrosVisiveis, grupoDaSituacao, gruposDaFaixa, lerDoEndereco, limpos, MEUS, opcoesDeResponsavel, ordemDoEndereco, paraEndereco,
   paraEnderecoSemSituacao, SEM_FILTROS, SEM_RESPONSAVEL, semOFiltro, temOutrosFiltros,
 } from './filtrosDeInteressados';
 
@@ -22,9 +22,9 @@ describe('filtros de Interessados', () => {
   });
 
   test('ida e volta; trocar de visão leva tudo menos a situação', () => {
-    const f = { situacao: 'ACEITA' as const, responsaveis: [SEM_RESPONSAVEL, ID], origens: ['GOOGLE' as const, 'NAO_INFORMADA' as const],
+    const f = { situacao: 'ACEITA' as const, responsaveis: [SEM_RESPONSAVEL, ID], origens: ['GOOGLE' as const, 'NAO_INFORMADA' as const], profissoes: ['Personal, professor', 'NAO_INFORMADA'],
       entrada: OUTUBRO, atividade: { de: '2026-10-15', ate: null }, semRetorno: false, esfriando: false };
-    expect(paraEndereco(f)).toEqual({ situacao: 'ACEITA', responsavel: `nenhum,${ID}`, origem: 'GOOGLE,NAO_INFORMADA',
+    expect(paraEndereco(f)).toEqual({ situacao: 'ACEITA', responsavel: `nenhum,${ID}`, origem: 'GOOGLE,NAO_INFORMADA', profissao: 'Personal~1 professor,NAO_INFORMADA',
       de: '2026-10-01', ate: '2026-10-31', atividadeDe: '2026-10-15' });
     expect(lerDoEndereco(paraEndereco(f))).toEqual(f);
     expect(paraEnderecoSemSituacao(f)).not.toHaveProperty('situacao');
@@ -41,9 +41,18 @@ describe('filtros de Interessados', () => {
     expect(ehSoMeus({ ...SEM_FILTROS, responsaveis: [MEUS, ID] })).toBe(false);
   });
 
+  test('profissão: vai à API como está, vira um chip, conta como filtro e o ✕ tira', () => {
+    const f = { ...SEM_FILTROS, profissoes: ['Dentista', 'NAO_INFORMADA'] };
+    expect(filtrosDaFila(f, '', EU).profissao).toEqual(['Dentista', 'NAO_INFORMADA']);
+    expect(chipsDosFiltros(f, 'kanban')).toEqual([{ chave: 'profissao', texto: 'Profissão: Dentista, Não informada' }]);
+    expect(temOutrosFiltros(f)).toBe(true);
+    expect(semOFiltro(f, 'profissao')).toEqual(SEM_FILTROS);
+    expect(chaveDosFiltros(f, '')).not.toBe(chaveDosFiltros(SEM_FILTROS, ''));
+  });
+
   test('a situação só aparece na Lista; Limpar na Kanban mantém a situação da Lista', () => {
-    expect(filtrosVisiveis('lista')).toEqual(['situacao', 'responsavel', 'origem', 'semRetorno', 'esfriando', 'entrada', 'atividade']);
-    expect(filtrosVisiveis('kanban')).toEqual(['responsavel', 'origem', 'semRetorno', 'esfriando', 'entrada', 'atividade']);
+    expect(filtrosVisiveis('lista')).toEqual(['situacao', 'responsavel', 'origem', 'profissao', 'semRetorno', 'esfriando', 'entrada', 'atividade']);
+    expect(filtrosVisiveis('kanban')).toEqual(['responsavel', 'origem', 'profissao', 'semRetorno', 'esfriando', 'entrada', 'atividade']);
     const f = { ...SEM_FILTROS, situacao: 'NOVA' as const, responsaveis: [ID, MEUS], origens: ['GOOGLE' as const, 'INSTAGRAM' as const],
       entrada: OUTUBRO, atividade: { de: '2026-10-20', ate: null } };
     expect(chipsDosFiltros(f, 'lista', () => 'Bia').map((c) => c.texto)).toEqual([
@@ -53,6 +62,24 @@ describe('filtros de Interessados', () => {
     expect(chipsDosFiltros(f, 'kanban', () => 'Bia').map((c) => c.chave)).toEqual(['responsavel', 'origem', 'entrada', 'atividade']);
     expect(limpos(f, 'lista')).toEqual(SEM_FILTROS);
     expect(limpos(f, 'kanban')).toEqual({ ...SEM_FILTROS, situacao: 'NOVA' });
+  });
+
+  test('faixa da Lista: a situação fina marca o grupo dela, e o chip e o Limpar voltam ao grupo', () => {
+    expect((['ABERTAS', 'NOVA', 'EM_CONTATO', 'EM_NEGOCIACAO', 'ACEITA', 'ENCERRADAS', 'RECUSADA', 'DESISTIU', 'TODAS'] as const).map(grupoDaSituacao))
+      .toEqual(['ABERTAS', 'ABERTAS', 'ABERTAS', 'ABERTAS', 'ACEITA', 'ENCERRADAS', 'ENCERRADAS', 'ENCERRADAS', 'TODAS']);
+    expect(lerDoEndereco({ situacao: 'ENCERRADAS' }).situacao).toBe('ENCERRADAS');
+    for (const situacao of ['ACEITA', 'ENCERRADAS', 'TODAS'] as const) expect(chipsDosFiltros({ ...SEM_FILTROS, situacao }, 'lista')).toEqual([]);
+    const recusadas = { ...SEM_FILTROS, situacao: 'RECUSADA' as const, responsaveis: [ID] };
+    expect(chipsDosFiltros(recusadas, 'lista', () => 'Bia').map((c) => c.texto)).toEqual(['Situação: Recusadas', 'Responsável: Bia']);
+    expect(semOFiltro(recusadas, 'situacao').situacao).toBe('ENCERRADAS');
+    expect(limpos(recusadas, 'lista')).toEqual({ ...SEM_FILTROS, situacao: 'ENCERRADAS' });
+  });
+
+  test('faixa da Lista: contagens do servidor; antes delas, só os rótulos', () => {
+    const porSituacao = { NOVA: 2, EM_CONTATO: 1, EM_NEGOCIACAO: 0, ACEITA: 4, RECUSADA: 1, DESISTIU: 2 };
+    const c = { porSituacao, abertas: 3, encerradas: 3, todas: 10, retornosAtrasados: 0, retornosHoje: 0, valorPropostasPorSituacao: porSituacao };
+    expect(gruposDaFaixa(c).map((g) => `${g.rotulo} ${g.contagem}`)).toEqual(['Em atendimento 3', 'Aceitos 4', 'Encerrados 3', 'Todos 10']);
+    expect(gruposDaFaixa(undefined).every((g) => g.contagem === undefined)).toBe(true);
   });
 
   test('sem retorno e esfriando: endereço, API, chips e ✕; ordem desconhecida = padrão', () => {

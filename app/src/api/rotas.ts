@@ -43,8 +43,6 @@ import type {
   AlunosAtivosDoPlano,
   PlanoRequest,
   PlanoResponse,
-  Profissoes,
-  ProfissoesPreenchidas,
   RecebimentoOnline,
   RecebimentoOnlineRequest,
   Lembretes,
@@ -122,6 +120,8 @@ import type {
 } from "./agendaTipos";
 import type {
   DominioDeEmail,
+  Profissoes,
+  ProfissoesPreenchidas,
   Atualizacao,
   AtualizacaoDaLista,
   OrdemDasAtualizacoes,
@@ -1350,6 +1350,10 @@ export const criarInscricaoManual = (corpo: CriarInscricaoManualRequest) =>
 
 export const inscricao = (id: string) =>
   requisicao<InscricaoDetalhe>(`/inscricoes/${seg(id)}`);
+
+/** A inscrição que virou este aluno (`INSCRICAO_LER` e `ALUNO_LER`); 404 = ele não veio de uma. */
+export const inscricaoDoAluno = (alunoId: string) =>
+  requisicao<InscricaoDetalhe>(`/alunos/${seg(alunoId)}/inscricao`);
 
 export const alterarInscricao = (id: string, corpo: AlterarInscricaoRequest) =>
   requisicao<InscricaoDetalhe>(`/inscricoes/${seg(id)}`, {

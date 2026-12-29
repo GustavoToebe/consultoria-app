@@ -123,6 +123,8 @@ for (const largura of [390, 1280]) {
 
       const feito = page.getByRole('dialog', { name: 'Aluno aprovado' });
       await expect(feito.getByText('Bruna Aprovada agora é aluno da consultoria.')).toBeVisible();
+      await expect(feito.getByText('A inscrição fica em Aceitos.')).toBeVisible();
+      await expect(feito.getByRole('button', { name: 'Abrir ficha do aluno' })).toBeVisible();
       await expect(feito.getByText('Acesso liberado', { exact: true })).toBeVisible();
       await expect(feito.getByText('Entra no app com este e-mail e um código de 6 dígitos.')).toBeVisible();
       await expect(feito.getByLabel('E-mail de acesso: bruna@exemplo.test')).toBeVisible();
@@ -223,7 +225,7 @@ for (const largura of [390, 1280]) {
 
       if (largura === 1280) {
         // PC: arrastar até a coluna Aceitas (só com as encerradas à mostra).
-        await page.getByRole('checkbox', { name: 'Mostrar encerradas' }).click();
+        await page.getByRole('checkbox', { name: 'Mostrar aceitas e encerradas' }).click();
         const cartao = page.getByRole('button', { name: `Abrir inscrição de ${item.nome}` });
         const destino = page.getByRole('list', { name: /^Aceitas/ });
         await expect(destino).toBeVisible();

@@ -201,7 +201,8 @@ class DetalheDaInscricao {
                 duplicidades.getOrDefault(i.getId(), Duplicidade.NENHUMA),
                 i.getQuestionarioId(), i.getQuestionarioNome(), i.getIndicadoPor(), i.isAceitaSemCobranca(),
                 i.getPlanoComercialId(), planos.get(i.getPlanoComercialId()), i.getPlanoOutroTexto(),
-                i.getOrigemCadastro(), comRetornoEmDia.contains(i.getId()), profissao.get(i.getId()),
+                i.getOrigemCadastro(), comRetornoEmDia.contains(i.getId()), i.getAceitaEm(),
+                profissao.get(i.getId()),
                 semResposta.getOrDefault(i.getId(), 0), destaque.getOrDefault(i.getId(), List.of()),
                 i.getSituacao() == SituacaoInscricao.ACEITA ? dosAlunos.get(i.getAlunoId()) : null,
                 i.getChamarDeNovoEm())).toList();

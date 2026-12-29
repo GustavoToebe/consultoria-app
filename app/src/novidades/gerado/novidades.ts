@@ -3,6 +3,45 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2026-12-interessados-aceitos",
+    "data": "2026-12-29",
+    "titulo": "Interessados aceitos à vista, com a ficha a um toque",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Interessados",
+    "para": [
+      "INSCRICAO_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/interessados?situacao=ACEITA",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Na Lista de Interessados, uma faixa separa Em atendimento, Aceitos, Encerrados e Todos, com a contagem de cada um. Em Aceitos você vê a data do aceite e abre a ficha do aluno. Na ficha, em Dados, ficam as respostas da inscrição.",
+    "corpo": "- **Aceitos sem abrir o filtro:** a faixa fica acima da busca, na Lista. No Kanban, **Ver aceitos** leva direto a ela.\n- **Data do aceite:** em Aceitos, ela aparece no lugar do próximo retorno, com **Abrir ficha** na linha.\n- **Depois de aprovar:** o app diz onde a inscrição ficou e oferece abrir a ficha do aluno.\n- **Respostas da inscrição:** na ficha do aluno, em Dados, no cartão Objetivo e observações. Aparece só para quem veio de uma inscrição e para quem pode ver dados sensíveis.",
+    "prs": []
+  },
+  {
+    "id": "nov-2026-12-profissao-do-aluno",
+    "data": "2026-12-29",
+    "titulo": "Profissão na ficha e nos filtros",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Alunos",
+    "para": [
+      "ALUNO_LER",
+      "INSCRICAO_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/alunos",
+    "video": null,
+    "capitulos": [],
+    "resumo": "A ficha do aluno ganhou a profissão, e dá para filtrar Alunos e Interessados por ela. O que a pessoa responde na inscrição ou na anamnese vai para a ficha.",
+    "corpo": "- **Na ficha:** em Dados, no cartão Identificação, e no cadastro novo. Ao digitar, aparecem as que a sua consultoria já usa.\n- **Filtro Profissão:** em Alunos e em Interessados, com quantas pessoas têm cada uma, busca e **Não informada**. Dá para marcar várias.\n- **Em Interessados:** a profissão aparece abaixo do nome, na Lista e no Kanban.\n- **Sem digitar de novo:** ao aprovar o interessado, a resposta da inscrição vai para a ficha. Na anamnese, preenche se estiver vazia; se for diferente, fica para você revisar.\n- **O aluno corrige a dele:** em Conta › Meus dados.",
+    "prs": []
+  },
+  {
     "id": "nov-2026-12-assistente-explicado",
     "data": "2026-12-28",
     "titulo": "Assistente de IA: a tela agora explica como o Over aprende com você",
