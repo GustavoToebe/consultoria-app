@@ -11,7 +11,7 @@ import java.util.UUID;
 public interface WhatsAppEnvioRepository extends JpaRepository<WhatsAppEnvio, UUID>,
         JpaSpecificationExecutor<WhatsAppEnvio> {
 
-    List<WhatsAppEnvio> findByAlunoIdOrderByCriadoEmAscIdAsc(UUID alunoId);
+    List<WhatsAppEnvio> findByAlunoIdAndTipoInOrderByCriadoEmAscIdAsc(UUID alunoId, List<TipoDeAviso> tipos);
 
-    Optional<WhatsAppEnvio> findFirstByAlunoIdOrderByCriadoEmDescIdDesc(UUID alunoId);
+    Optional<WhatsAppEnvio> findFirstByAlunoIdAndTipoInOrderByCriadoEmDescIdDesc(UUID alunoId, List<TipoDeAviso> tipos);
 }

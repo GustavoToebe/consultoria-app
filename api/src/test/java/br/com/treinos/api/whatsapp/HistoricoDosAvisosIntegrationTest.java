@@ -18,7 +18,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** O histórico dos avisos para o treinador: campos e motivos, filtros, totais do mês, isolamento, trava e permissão. */
+/** O histórico dos avisos para o treinador: campos e motivos, filtros, totais do mês, isolamento, trava, permissão e financeiro. */
 class HistoricoDosAvisosIntegrationTest extends WhatsAppIntegrationTestBase {
 
     @Test
@@ -111,9 +111,9 @@ class HistoricoDosAvisosIntegrationTest extends WhatsAppIntegrationTestBase {
         UUID meu = UUID.fromString(api.post("/alunos", admin, Map.of("nome", "Aluno Próprio Fictício",
                 "responsavelId", travado.path("usuario").path("id").asString()), 200).path("id").asString());
         UUID alheio = api.criarAluno(admin, "Aluno Alheio Fictício");
-        linha(admin, meu, "ANTES", "LIDO", null, null, Instant.now());
-        linha(admin, alheio, "ANTES", "LIDO", null, null, Instant.now());
-        linha(admin, alheio, "NO_DIA", "FALHOU", null, "META_190", Instant.now());
+        linha(admin, meu, "COMPROMISSO_NOVO", "LIDO", null, null, Instant.now());
+        linha(admin, alheio, "COMPROMISSO_NOVO", "LIDO", null, null, Instant.now());
+        linha(admin, alheio, "COMPROMISSO_CANCELADO", "FALHOU", null, "META_190", Instant.now());
 
         JsonNode pagina = api.get("/whatsapp/avisos", travado, 200);
 
@@ -124,6 +124,51 @@ class HistoricoDosAvisosIntegrationTest extends WhatsAppIntegrationTestBase {
         api.get("/whatsapp/avisos?alunoId=" + alheio, travado, 404);
         api.get("/alunos/" + alheio + "/avisos-pelo-whatsapp", travado, 404);
         api.get("/alunos/" + meu + "/avisos-pelo-whatsapp", travado, 200);
+    }
+
+    @Test
+    void semFinanceiroLerOAvisoDeCobrancaNaoApareceNemConta() throws Exception {
+        Set<String> semFinanceiro = Set.of("WHATSAPP_ALTERAR", "ALUNO_LER", "ALUNO_SENSIVEL_LER", "ALUNO_EXPORTAR");
+        Set<String> comFinanceiro = Set.of("WHATSAPP_ALTERAR", "ALUNO_LER", "ALUNO_SENSIVEL_LER", "ALUNO_EXPORTAR", "FINANCEIRO_LER");
+        JsonNode sem = membro(semFinanceiro, false);
+        JsonNode com = membro(comFinanceiro, false);
+        UUID aluno = api.criarAluno(admin, "Aluno Fictício Cobrança");
+        UUID soCobranca = api.criarAluno(admin, "Aluno Fictício Só Cobrança");
+        // O compromisso é o mais antigo: o "último aviso" de quem não vê cobrança tem de pular as três mais novas.
+        Instant agora = Instant.now();
+        linha(admin, aluno, "COMPROMISSO_NOVO", "LIDO", null, null, agora.minusSeconds(40));
+        linha(admin, aluno, "ANTES", "LIDO", null, null, agora.minusSeconds(30));
+        linha(admin, aluno, "NO_DIA", "FALHOU", null, "META_190", agora.minusSeconds(20));
+        linha(admin, aluno, "DEPOIS", "CANCELADO", "EXPIRADO", null, agora.minusSeconds(10));
+        linha(admin, soCobranca, "DEPOIS", "ENVIADO", null, null, agora);
+
+        JsonNode pagina = api.get("/whatsapp/avisos?tamanho=1", sem, 200);
+        assertThat(pagina.path("total").asLong()).isEqualTo(1);
+        assertThat(pagina.path("itens").get(0).path("tipo").asString()).isEqualTo("COMPROMISSO_NOVO");
+        assertThat(pagina.path("mes").path("enviados").asLong()).isEqualTo(1);
+        assertThat(pagina.path("mes").path("lidos").asLong()).isEqualTo(1);
+        assertThat(pagina.path("mes").path("comFalha").asLong()).isZero();
+        assertThat(api.get("/whatsapp/avisos?pagina=1&tamanho=1", sem, 200).path("itens").size()).isZero();
+        assertThat(api.get("/whatsapp/avisos?tipo=ANTES", sem, 200).path("total").asLong()).isZero();
+        assertThat(api.get("/whatsapp/avisos?alunoId=" + soCobranca, sem, 200).path("total").asLong()).isZero();
+        assertThat(api.get("/alunos/" + aluno + "/avisos-pelo-whatsapp", sem, 200).path("ultimoAviso").path("tipo")
+                .asString()).isEqualTo("COMPROMISSO_NOVO");
+        assertThat(api.get("/alunos/" + soCobranca + "/avisos-pelo-whatsapp", sem, 200).path("ultimoAviso").isNull())
+                .isTrue();
+        JsonNode exportados = api.get("/alunos/" + aluno + "/exportacao", sem, 200).path("avisosPeloWhatsApp")
+                .path("envios");
+        assertThat(exportados.size()).isEqualTo(1);
+        assertThat(exportados.get(0).path("tipo").asString()).isEqualTo("COMPROMISSO_NOVO");
+
+        JsonNode completa = api.get("/whatsapp/avisos", com, 200);
+        assertThat(completa.path("total").asLong()).isEqualTo(5);
+        assertThat(completa.path("mes").path("enviados").asLong()).isEqualTo(3);
+        assertThat(completa.path("mes").path("lidos").asLong()).isEqualTo(2);
+        assertThat(completa.path("mes").path("comFalha").asLong()).isEqualTo(1);
+        assertThat(api.get("/alunos/" + aluno + "/avisos-pelo-whatsapp", com, 200).path("ultimoAviso").path("tipo")
+                .asString()).isEqualTo("DEPOIS");
+        assertThat(api.get("/alunos/" + aluno + "/exportacao", com, 200).path("avisosPeloWhatsApp").path("envios").size())
+                .isEqualTo(4);
     }
 
     @Test

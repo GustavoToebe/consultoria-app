@@ -28,9 +28,9 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
- * O que a consultoria mandou (ou deixou de mandar) pelo WhatsApp, só para leitura. Tudo filtrado pela consultoria
- * ({@code @TenantId}) e pela trava "só os próprios alunos", inclusive os totais. O histórico some em
- * {@value WhatsAppDaFila#DIAS_DE_HISTORICO} dias.
+ * O que a consultoria mandou (ou deixou de mandar) pelo WhatsApp, só para leitura. Tudo filtrado na consulta, inclusive os
+ * totais: pela consultoria ({@code @TenantId}), pela trava "só os próprios alunos" e, sem {@code FINANCEIRO_LER}, sem os avisos
+ * de cobrança. O histórico some em {@value WhatsAppDaFila#DIAS_DE_HISTORICO} dias.
  */
 @Service
 public class HistoricoDosAvisosService {
@@ -54,7 +54,7 @@ public class HistoricoDosAvisosService {
         Situacao daSituacao = FiltrosDeLista.umEnum(Situacao.class, situacao, "situacao");
         TipoDeAviso doTipo = FiltrosDeLista.umEnum(TipoDeAviso.class, tipo, "tipo");
         FiltrosDeLista.exigirPeriodoNaFaixa(de, ate, 0, "PERIODO_INVALIDO");
-        Specification<WhatsAppEnvio> filtro = daTrava();
+        Specification<WhatsAppEnvio> filtro = visiveis();
         if (daSituacao != null) {
             filtro = filtro.and(nasSituacoes(daSituacao));
         }
@@ -84,8 +84,10 @@ public class HistoricoDosAvisosService {
     @Transactional(readOnly = true)
     public AvisosDaFicha daFicha(UUID alunoId) {
         Aluno aluno = aluno(alunoId);
-        return new AvisosDaFicha(aluno.getWhatsappAvisosAutorizadoEm() != null,
-                envios.findFirstByAlunoIdOrderByCriadoEmDescIdDesc(alunoId).map(e -> aviso(e, aluno.getNome())).orElse(null));
+        AvisoDoHistorico ultimo = envios
+                .findFirstByAlunoIdAndTipoInOrderByCriadoEmDescIdDesc(alunoId, TipoDeAviso.visiveisParaAEquipe())
+                .map(e -> aviso(e, aluno.getNome())).orElse(null);
+        return new AvisosDaFicha(aluno.getWhatsappAvisosAutorizadoEm() != null, ultimo);
     }
 
     private Aluno aluno(UUID alunoId) {
@@ -94,10 +96,17 @@ public class HistoricoDosAvisosService {
 
     private TotaisDoMes totaisDoMes() {
         LocalDate inicio = LocalDate.now(Fuso.BRASILIA).withDayOfMonth(1);
-        Specification<WhatsAppEnvio> doMes = daTrava().and(desde(inicio)).and(antesDe(inicio.plusMonths(1)));
+        Specification<WhatsAppEnvio> doMes = visiveis().and(desde(inicio)).and(antesDe(inicio.plusMonths(1)));
         return new TotaisDoMes(envios.count(doMes.and(nasSituacoes(Situacao.ENVIADO, Situacao.ENTREGUE, Situacao.LIDO))),
                 envios.count(doMes.and(nasSituacoes(Situacao.LIDO))),
                 envios.count(doMes.and(nasSituacoes(Situacao.FALHOU))));
+    }
+
+    /** A base de toda lista e contagem: os tipos que a permissão deixa ver e a trava "só os próprios alunos". */
+    private static Specification<WhatsAppEnvio> visiveis() {
+        List<TipoDeAviso> tipos = TipoDeAviso.visiveisParaAEquipe();
+        Specification<WhatsAppEnvio> dosTipos = (r, q, cb) -> r.get("tipo").in(tipos);
+        return dosTipos.and(daTrava());
     }
 
     private static Specification<WhatsAppEnvio> daTrava() {
