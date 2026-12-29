@@ -169,6 +169,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 | Frente | Arquivo | Onde | Situação | Atualizado |
 | --- | --- | --- | --- | --- |
+| Bloco de cardio, receitas de cardio e "Sair sem salvar?" (pedido do Gustavo, 28/12) | [cardio-receitas-e-sair.md](cardio-receitas-e-sair.md) | branch `sair-sem-salvar-editores` | Em andamento: entrega 1 feita, sem commit; 2 e 3 pendentes | 29/12/2026 |
 | A web se atualiza sozinha, sem perder nada nem deslogar (pedido do Gustavo, 28/12) | [web-atualiza-sozinha-28-12.md](web-atualiza-sozinha-28-12.md) | branch `web-atualiza-sozinha` | Em andamento; sobe depois do hotfix; e2e por rodar | 28/12/2026 |
 | Pasta: "Iniciar a pasta nova" ao copiar ou renovar (pedido do Saraiva, 28/12) | [pasta-iniciar-ao-copiar.md](pasta-iniciar-ao-copiar.md) | PR #583 | Falta publicar | 28/12/2026 |
 | Assistente de IA explicado: o que cada aba faz, o que enviar e o que acontece com o arquivo (pedido do Gustavo, 28/12) | [assistente-explicado-28-12.md](assistente-explicado-28-12.md) | branch `tela-assistente-explicada` | Em andamento | 28/12/2026 |
