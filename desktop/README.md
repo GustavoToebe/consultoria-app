@@ -135,7 +135,11 @@ Isso libera **só este aplicativo**. Não desligue a proteção do Mac (Gatekeep
 
 **Depois de cada atualização**, o Mac pode pedir a senha para o Overtraining usar o **Chaveiro** (onde ficam a sua sessão e
 a chave dos dados deste computador), mais de uma vez seguida. Digite a senha do Mac e escolha a opção de **permitir
-sempre**, em todos os avisos. Se tiver negado algum, **encerre o aplicativo e avise o suporte antes de continuar usando**.
+sempre**, em todos os avisos.
+
+Se tiver negado algum, **não feche o aplicativo**: deixe-o aberto, com a internet ligada, e escolha permitir sempre no
+próximo aviso. Se você já fechou, abra o Overtraining de novo com a internet ligada. Se o problema continuar, avise o
+suporte.
 
 Para conferir a chave e a senha sem compilar nem publicar (assina um arquivo de teste e confere com a chave pública; pede aprovação):
 
