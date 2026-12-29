@@ -221,7 +221,8 @@ export const ROTAS_B: RotaDoPainel[] = [
       },
     },
   },
-  financeiro('Lançamentos', 'lancamentos', 'Lançamento fictício 01'),
+  financeiro('Movimentações · Extrato', 'lancamentos', 'Lançamento fictício 01'),
+  financeiro('Movimentações · Contas', 'lancamentos&parte=contas', 'Onde cai cada recebimento'),
   financeiro('Lembretes', 'lembretes', 'Lembretes 3 dias antes, no dia e 3 dias depois do vencimento.'),
   financeiro('Recebimento', 'recebimento', 't***@exemplo.invalid'),
 

@@ -1,6 +1,6 @@
 # Financeiro: Movimentações (contas, categorias, lançamento, extrato e resultado)
 
-Situação: Em andamento (entrega 1: servidor, regras puras e contrato; falta a tela. **API e tela publicam juntas**) · Onde: branch `financeiro-movimentacoes-1` (`eca0e28f4` + correções da revisão, sem commit) · Atualizado: 29/12/2026 · Base: `107546da2`
+Situação: Em andamento (entrega 1: servidor em `853f14849`, tela pronta sem commit; faltam gerar o PDF do guia do treinador e o lote de integração. **API e tela publicam juntas**) · Onde: branch `financeiro-movimentacoes-1` · Atualizado: 29/12/2026 · Base: `107546da2`
 
 Fonte: pedido do Gustavo, "Parte E: Financeiro", e a imagem da entrega 1. Reabre a decisão de 17/11 que deixou o plano de contas de fora: entra um simples, com categorias prontas. Validade: até o Gustavo mudar o pedido.
 
@@ -44,7 +44,8 @@ A aba Lançamentos vira "Movimentações" (Extrato, A pagar, Contas, Resultado).
 - [x] 1.5 Lançamento (situação, detalhes, repetição, comprovante) — idem 1.1
 - [x] 1.6 `app/src/dominio/movimentacoes.ts`, `financeiroTipos.ts`, `rotas.ts` — idem 1.1
 - [x] Revisão da entrega 1 (líquido no app antigo, retenção gravada, PUT antigo, arquivar conta, reenvio, menores) — commit/run: sem commit; 29/12: 12 classes Java, 179 testes, 0 falhas; jest (`dominio/financeiro`, `dominio/movimentacoes`, `api`) 252/252; typecheck, lint e e2e não rodados
-- [ ] 1.7 Tela (agente de tela; ver abaixo), Ajuda, guias e e2e — commit/run: —
+- [x] 1.7 Tela, Ajuda, novidade e e2e — commit/run: sem commit; 29/12: `financeiro-movimentacoes.spec.ts` (390 e 1280, claro e escuro) e os specs do financeiro, filtros, exames e `sem-faixa-vazia` de Movimentações verdes no PC; typecheck limpo
+- [ ] 1.8 Gerar `app/public/guias/guia-treinador.pdf` (a Ajuda mudou) — commit/run: —
 
 ### Entrega 2 (extrato e a pagar) e 3 (resultado e exportação)
 - [ ] 2. Extrato (junta pagas, lançamentos, transferências e taxas no servidor, paginado), A pagar, cartão no Início; medir com 5 mil movimentações — commit/run: —
@@ -62,7 +63,14 @@ Contrato em `app/src/api/rotas.ts` e `financeiroTipos.ts`; regras puras em `app/
 6. Baixa manual e em lote: campo "Entrou na conta", preenchido com `contaDaBaixa(forma, contas)` (a resposta de `GET /financeiro/contas`) e enviado em `contaId` (omitido = o servidor usa o padrão). Quem tem "só os próprios alunos" dá baixa mas recebe 403 nas contas: nesse perfil a folha não chama a rota nem mostra o campo. Importação de cobranças e contrato fechado não têm o campo e usam a conta padrão da forma.
 7. Ajuda e guias; e2e em 390 e 1280, claro e escuro, lista vazia e valores grandes.
 
-Já feito na tela atual, só para não quebrar: `AbaLancamentos` envia `pedidoId`; o cartão "Líquido para você" mostra o valor e quantas cobranças ficaram sem. O campo de categoria em texto segue aceito pela API (vira a categoria cadastrada).
+O cartão "Líquido para você" mostra o valor e quantas cobranças ficaram sem. O campo de categoria em texto segue aceito pela API (vira a categoria cadastrada).
+
+Decisões da tela (29/12, agente de tela):
+- O endereço continua `?aba=lancamentos` (atalhos e links já salvos); as Contas são `&parte=contas`. As transferências registradas ficam em Contas, para um engano poder ser corrigido antes do extrato da entrega 2.
+- A API não diz quando uma cobrança do Asaas ficou sem retenção gravada (P1): a tela mostra só o que vem do servidor e não estima.
+- "Entrou na conta" mostra "Sem conta" só quando a forma não tem conta padrão: sem `contaId`, o servidor usaria o padrão.
+- Comprovante que falha não perde o lançamento: a folha passa a editar o que já foi salvo e salvar de novo repete só o envio.
+- Fechar o lançamento ou a transferência com algo digitado pergunta "Sair sem salvar?".
 
 ## Verificação
 Isolamento (404), permissão (403), "só os próprios alunos", saldo, transferência, baixa e desfazer, estorno, troca do padrão, pagamento sem conta, repetição, parcelas, dias 29 a 31, virada do mês em Brasília, clique repetido e conversão do legado. Entrega 2: total do extrato = resultado − retirada e soma das contas = saldo somado.
@@ -71,7 +79,7 @@ Isolamento (404), permissão (403), "só os próprios alunos", saldo, transferê
 Código contábil, partida dobrada, centro de custo, nota fiscal, conexão com banco, OFX, cartão de crédito e entrada a receber.
 
 ## O que ficou para trás
-- P1 (resolvido na revisão): a retenção é gravada por cobrança. Cobrança criada no Asaas antes da V606 fica sem ela e conta como zero.
+- P1 (resolvido na revisão): a retenção é gravada por cobrança. Cobrança criada no Asaas antes da V606 fica sem ela e conta como zero. A API não sinaliza esse caso, então a tela não tem como avisar: falta decidir se a resposta passa a contar essas cobranças à parte ou se não existe nenhuma em produção (a confirmar antes de publicar).
 - P4: repetição com início antigo cria uma por mês até a primeira que não venceu (M5). O pedido diz "mantém só a próxima criada", que não decide se as vencidas contam; ficou como estava, a confirmar.
 - P2 (deploy seguinte): FK e índice de `lancamento_financeiro.categoria_id/conta_id/serie_id`, `cobranca_aluno.conta_id` e índice único de `lancamento_financeiro.pedido_id` (hoje garantidos pela aplicação, com a trava da consultoria).
 - P3: entrada antiga com data futura vira "a pagar", como o texto diz, e fica fora dos totais; entrada a receber não existe nas telas.

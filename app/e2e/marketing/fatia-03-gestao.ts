@@ -550,7 +550,7 @@ const PAINEL_FINANCEIRO_AURORA: Painel = {
     saidasAvulsasCentavos: 0,
     resultadoCentavos: 247000,
   },
-  liquido: { disponivel: false, motivo: null, brutoCentavos: 247000 },
+  liquido: { disponivel: false, motivo: null, brutoCentavos: 247000, liquidoCentavos: null, cobrancasSemLiquido: 0 },
 };
 
 // ---------------------------------------------------------------------------------------------------------------------

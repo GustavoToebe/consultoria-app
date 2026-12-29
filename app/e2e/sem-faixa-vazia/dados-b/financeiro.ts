@@ -1,6 +1,6 @@
 import type { CobrancaResponse, Inadimplente, LancamentoResponse, PlanoResponse } from '../../../src/api/financeiroTipos';
 import type { RespostasApi } from '../../api-falsa';
-import { estadoFinanceiro, FORMAS_COM_PIX, LANCAMENTO_SIMPLES, LEMBRETES_PADRAO, RECEBIMENTO_CONFIGURADO, rotasDoFinanceiro } from '../../financeiro-falso';
+import { estadoFinanceiro, FORMAS_COM_PIX, CONTA_BANCO, CONTA_CAIXA, LANCAMENTO_SIMPLES, LEMBRETES_PADRAO, RECEBIMENTO_CONFIGURADO, rotasDoFinanceiro } from '../../financeiro-falso';
 
 /**
  * Financeiro do grupo B: planos, 24 cobranças em situações variadas, 18 lançamentos, 12 inadimplentes e renovações. Datas
@@ -50,7 +50,7 @@ export const MUITOS_PLANOS: PlanoResponse[] = Array.from({ length: 30 }, (_, i) 
 
 export function rotasDoFinanceiroB(planos: PlanoResponse[] = PLANOS): RespostasApi {
   return rotasDoFinanceiro(estadoFinanceiro({
-    planos, cobrancas: COBRANCAS, lancamentos: LANCAMENTOS, inadimplentes: INADIMPLENTES, renovacoes: RENOVACOES,
+    planos, cobrancas: COBRANCAS, lancamentos: LANCAMENTOS, contas: [{ ...CONTA_BANCO }, { ...CONTA_CAIXA }], inadimplentes: INADIMPLENTES, renovacoes: RENOVACOES,
     recebimento: { ...RECEBIMENTO_CONFIGURADO }, lembretes: { ...LEMBRETES_PADRAO, ligado: true, versao: 1 }, formas: { ...FORMAS_COM_PIX }, pagamentoOnline: true,
   }));
 }
