@@ -15,6 +15,7 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 
 - [Antes e depois: alinhar os corpos](antes-e-depois-alinhar.md) · Em andamento (branch `fotos-alinhar-corpos`; feito, falta o lote e a CI). Toque no pescoço e no umbigo alinha os corpos, ajuste na própria foto, "Ver a foto inteira" e zoom sem faixa vazia no quadro.
 - [Over do treinador: fontes, método e montagem de plano](over-do-treinador-24-12.md) · Planejando (24/12; aguarda o ok). Arquivos do treinador com citação, "Como eu trabalho", sugestões e treino e dieta em rascunho.
+- [Posts: materiais e estilos](posts-materiais-e-estilos.md) · Em andamento (branch `posts-temas-de-hoje`; parte 1 de 8 feita, sem commit). Temas de hoje que não somem, força do Over, Neon, Materiais, logo, vídeo, "Em alta" e aprender com os posts.
 - [Criador de posts](criador-de-posts-24-12.md) · Planejando (24/12; aguarda o ok). Quatro estilos, do tema ao carrossel, revisão antes de baixar e temas de hoje.
 - [Plano único dos 18 vídeos (E1 a E7)](videos-plano-unico-23-12.md) · Em andamento. Contagem de sessões, montagem sincronizada, acompanhamento ao vivo, relatório, importação, avaliações, inscrição, captação, agenda e editor de posts.
 - [Cardio C2: evolução do cardio](cardio-evolucao.md) · Em execução (branch `cardio-evolucao`; C2-00 a C2-05 feitos, sem commit). Aluno e treinador veem a evolução do cardio, o pedido × feito, emblemas de cardio sem XP e o Over lê os registros.
@@ -516,6 +517,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 ## Pendências soltas
 
+- Posts, parte 1 (29/12, `posts-materiais-e-estilos.md`): conferir em produção se a busca dos temas rodou (`tema_do_dia`, log "Temas do dia"). Próximo: Gustavo.
 - **Próxima atualização, sobras da revisão (28/12/2026):** (a) depois de um ciclo novo, o casamento por sequência pode trocar as linhas de semana ao mover o período (o aviso de atraso e o rascunho do aparelho vão junto; respondida não se perde); pede teste próprio; (b) sem internet, abrir pelo cartão a próxima que não é a principal mostra "Conecte-se uma vez para baixar". Próximo: coordenador.
 - **Interessados: ordem de "Aceitos" (28/12/2026):** a lista segue a ordem da fila (entrada ou reabertura), não a data do aceite; o pedido não pede outra. Origem: [interessados-crm-v3.md](interessados-crm-v3.md). Próximo: coordenador, se o Saraiva pedir.
 - **Interessados: metas (28/12/2026):** fora do v3. Origem: [interessados-crm-v3.md](interessados-crm-v3.md). Próximo: Gustavo decide se entra.
