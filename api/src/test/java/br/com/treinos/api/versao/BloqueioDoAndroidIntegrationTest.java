@@ -233,7 +233,7 @@ class BloqueioDoAndroidIntegrationTest extends AbstractIntegrationTest {
         for (String[] rota : envio) {
             assertThat(padroes).as("%s %s existe", rota[0], rota[1]).anyMatch(e -> e.getKey().equals(rota[0])
                     && e.getValue().matches(org.springframework.http.server.PathContainer.parsePath(rota[1])));
-            boolean arquivo = rota[0].equals("POST") && rota[1].endsWith("/fotos") || rota[1].endsWith("/midias/" + id);
+            boolean arquivo = (rota[0].equals("POST") && rota[1].endsWith("/fotos")) || rota[1].endsWith("/midias/" + id);
             var r = arquivo ? enviarArquivo(rota[0], rota[1])
                     : chamar(ANTIGO, HttpMethod.valueOf(rota[0]), rota[1], aluno, "GET".equals(rota[0]) ? null : Map.of());
             assertThat(corpo(r).path("codigo").asString("")).as("%s %s", rota[0], rota[1]).isNotEqualTo("APP_DESATUALIZADO");
