@@ -1,5 +1,5 @@
 import { router, Slot, useGlobalSearchParams } from 'expo-router';
-import { CalendarDays, ChevronRight, CircleAlert, Keyboard } from 'lucide-react-native';
+import { CalendarClock, CalendarDays, ChevronRight, CircleAlert, Keyboard } from 'lucide-react-native';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 
@@ -333,6 +333,8 @@ export function TelaDaAgenda() {
   const atrasadas = cal.atrasadas ? <SecaoDaLateral titulo="Atualizações" divisoria={cal.painelDeAgendas.length > 0}>
     <LinkDasAtrasadas texto={cal.atrasadas} meus={meus} />
   </SecaoDaLateral> : null;
+  const reservaOnline = permissoes.agenda ? <Botao rotulo="Reserva online" tipo="fantasma" tamanho="pequeno" Icone={CalendarClock}
+    aoTocar={() => router.push('/treinador/reserva-online')} /> : null;
   const painel = cal.painelDeAgendas.length ? <PainelDeAgendas agendas={cal.painelDeAgendas} pessoais={cal.agendas} carregando={cal.agendasCarregando}
     podeAlterar={podeAlterar} aoAlternar={alternar} aoMudar={() => { cal.recarregarAgendas(); cal.recarregarEventos(); }} /> : null;
 
@@ -407,6 +409,7 @@ export function TelaDaAgenda() {
               {painel}
               {daEquipe}
               {atrasadas}
+              {reservaOnline}
               {Platform.OS === 'web' ? <Botao rotulo="Atalhos do teclado" tipo="fantasma" tamanho="pequeno" Icone={Keyboard} aoTocar={() => setAtalhosAbertos(true)} /> : null}
             </ScrollView>
           ) : null}
@@ -430,6 +433,7 @@ export function TelaDaAgenda() {
         {painel}
         {daEquipe}
         {atrasadas}
+        {reservaOnline}
       </View>
     </Folha>}
     {diaAberto ? <ItensDoDia data={diaAberto.data} itens={itensDoDiaAberto} erros={cal.errosDoDia} hoje={hoje} ancora={diaAberto.ancora}

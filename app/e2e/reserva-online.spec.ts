@@ -177,37 +177,142 @@ test('link revogado dá página não encontrada', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Página não encontrada.' })).toBeVisible();
 });
 
-for (const largura of [390, 1280]) {
+/** Hoje fixo: o calendário e os dias que já passaram não dependem do dia em que o teste roda. */
+const HOJE = '2027-01-04T12:00:00-03:00';
+
+async function abrirConfiguracao(page: Page, { largura, tema = 'ESCURO', config = CONFIG, permissoes = ['AGENDA_LER', 'AGENDA_ALTERAR'], extra = {} }: {
+  largura: number; tema?: 'CLARO' | 'ESCURO'; config?: ConfiguracaoDaReserva; permissoes?: string[]; extra?: RespostasApi;
+}) {
+  await page.clock.setFixedTime(new Date(HOJE));
+  await page.setViewportSize({ width: largura, height: 900 });
+  await page.addInitScript(([id, t]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: t })), [TREINADOR.id, tema]);
+  const api = await simularApi(page, {
+    ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR.filter((p) => !p.startsWith('AGENDA_')), ...permissoes] })),
+    'GET /inscricoes': { corpo: { itens: [], total: 0 } },
+    'GET /agenda/reservas': { corpo: config },
+    ...extra,
+  });
+  await page.goto('/treinador/reserva-online');
+  await expect(page.getByRole('heading', { level: 1, name: 'Reserva online' })).toBeVisible();
+  return api;
+}
+
+const hora = (page: Page, dia: string, qual: 'início' | 'fim', n = 1) => page.getByRole('textbox', { name: `${dia}, ${qual} do horário ${n}` });
+
+for (const largura of [390, 1280, 1920, 2560]) {
   for (const tema of ['CLARO', 'ESCURO'] as const) {
-    test(`configuração: horários e links (${largura}px, ${tema.toLowerCase()})`, async ({ page }) => {
-      await page.setViewportSize({ width: largura, height: 900 });
-      await page.addInitScript(([id, t]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: t })), [TREINADOR.id, tema]);
-      const { pedidos, naoTratadas, errosDaPagina } = await simularApi(page, {
-        ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'AGENDA_LER', 'AGENDA_ALTERAR'] })),
-        'GET /inscricoes': { corpo: { itens: [], total: 0 } },
-        'GET /agenda/reservas': { corpo: CONFIG },
-        'PUT /agenda/reservas/disponibilidade': { corpo: { ...CONFIG.disponibilidade, versao: 2 } },
-        'POST /agenda/reservas/links': { status: 201, corpo: CONFIG.links[0] },
+    test(`configuração: horários e link novo (${largura}px, ${tema.toLowerCase()})`, async ({ page }) => {
+      const celular = largura === 390;
+      const { pedidos, naoTratadas, errosDaPagina } = await abrirConfiguracao(page, {
+        largura, tema, extra: {
+          'PUT /agenda/reservas/disponibilidade': { corpo: { ...CONFIG.disponibilidade, janelas: [{ dia: 1, inicio: '08:00:00', fim: '12:00:00' }, { dia: 2, inicio: '14:00:00', fim: '18:00:00' }], versao: 2 } },
+          'POST /agenda/reservas/links': { status: 201, corpo: CONFIG.links[0] },
+        },
       });
-      await page.goto('/treinador/reserva-online');
-      await expect(page.getByRole('heading', { level: 1, name: 'Reserva online' })).toBeVisible();
-      await expect(page.getByText(/O link também aparece no seu perfil profissional/)).toBeVisible();
-      await expect(page.getByRole('textbox', { name: 'Segunda' })).toHaveValue('08:00-12:00');
-      await page.getByRole('textbox', { name: 'Terça' }).fill('14:00-18:00');
+      await expect(page.getByRole('button', { name: 'Salvar horários' })).toHaveCount(0);
+      await page.getByRole('switch', { name: 'Atende: Terça' }).click();
+      if (celular) await page.getByRole('button', { name: /^Ajustar Terça/ }).click();
+      // O dia novo vem com os horários sugeridos: tira o da manhã e fica com o da tarde.
+      await expect(hora(page, 'Terça', 'início')).toHaveValue('08:00');
+      await page.getByRole('button', { name: 'Tirar Terça, horário 1' }).click();
+      await hora(page, 'Terça', 'fim').fill('1800');
+      await expect(hora(page, 'Terça', 'fim')).toHaveValue('18:00');
+      if (celular) await page.getByRole('button', { name: 'Pronto' }).click();
+      expect(await semRolagemLateral(page)).toBe(true);
+      await capturar(page, `horarios-${tema.toLowerCase()}-${largura}`);
       await page.getByRole('button', { name: 'Salvar horários' }).click();
       await expect.poll(() => pedidos.find((p) => p.metodo === 'PUT')?.corpo).toEqual({
         fuso: 'America/Sao_Paulo', excecoes: [], versao: 1,
         janelas: [{ dia: 1, inicio: '08:00', fim: '12:00' }, { dia: 2, inicio: '14:00', fim: '18:00' }],
       });
+      await expect(page.getByRole('button', { name: 'Salvar horários' })).toHaveCount(0);
+
+      if (celular) await page.getByRole('tab', { name: 'Links' }).click();
       await page.getByRole('button', { name: 'Novo link' }).click();
-      await page.getByRole('textbox', { name: 'Tipo de atendimento' }).fill('Retorno');
-      expect(await semRolagemLateral(page)).toBe(true);
-      await capturar(page, `configuracao-${tema.toLowerCase()}-${largura}`);
-      await page.getByRole('button', { name: 'Criar link' }).click();
+      const folha = page.getByRole('dialog', { name: 'Novo link' });
+      await folha.getByRole('textbox', { name: 'Tipo de atendimento' }).fill('Retorno');
+      await folha.getByRole('radio', { name: '45 min' }).click();
+      await expect(folha.getByText('08:00 · 08:45 · 09:30 · 10:15 · 11:00')).toBeVisible();
+      await capturar(page, `link-${tema.toLowerCase()}-${largura}`);
+      await folha.getByRole('button', { name: 'Criar link' }).click();
       await expect.poll(() => pedidos.find((p) => p.metodo === 'POST' && p.caminho === '/agenda/reservas/links')?.corpo)
-        .toMatchObject({ nome: 'Retorno', duracaoMinutos: 60 });
+        .toEqual({ nome: 'Retorno', duracaoMinutos: 45, intervaloMinutos: 0, antecedenciaHoras: 12, diasAFrente: 14, local: null });
       expect(naoTratadas).toEqual([]);
       expect(errosDaPagina).toEqual([]);
     });
   }
 }
+
+test('copiar a segunda para os outros dias e descartar volta ao que estava salvo', async ({ page }) => {
+  await abrirConfiguracao(page, { largura: 1280 });
+  await page.getByRole('button', { name: 'Copiar Segunda para outros dias' }).click();
+  const folha = page.getByRole('dialog', { name: /^Copiar segunda para/ });
+  await expect(folha.getByRole('checkbox', { name: 'Sábado' })).not.toBeChecked();
+  await folha.getByRole('button', { name: 'Copiar para 4 dias' }).click();
+  await expect(hora(page, 'Sexta', 'fim')).toHaveValue('12:00');
+  await expect(page.getByText('20 h por semana')).toBeVisible();
+  await page.getByRole('button', { name: 'Descartar as alterações dos horários' }).click();
+  await expect(hora(page, 'Sexta', 'fim')).toHaveCount(0);
+  await expect(page.getByText('4 h por semana')).toBeVisible();
+});
+
+test('horário errado não é enviado, e sair com alteração pergunta antes', async ({ page }) => {
+  const { pedidos } = await abrirConfiguracao(page, { largura: 1280 });
+  await hora(page, 'Segunda', 'fim').fill('0700');
+  await expect(page.getByText('O fim precisa ser depois do início.')).toBeVisible();
+  await page.getByRole('button', { name: 'Salvar horários' }).click();
+  await expect(page.getByText('Confira os horários marcados.')).toBeVisible();
+  expect(pedidos.filter((p) => p.metodo === 'PUT')).toEqual([]);
+  await page.getByRole('link', { name: 'Alunos', exact: true }).first().click();
+  await expect(page.getByText('Sair sem salvar?')).toBeVisible();
+});
+
+test('dias sem atendimento gravam na hora, com os horários salvos, e o rascunho dos horários continua', async ({ page }) => {
+  const { pedidos } = await abrirConfiguracao(page, {
+    largura: 1920, config: { ...CONFIG, disponibilidade: { ...CONFIG.disponibilidade, excecoes: [{ de: '2026-12-24', ate: '2027-01-02' }] } },
+    extra: { 'PUT /agenda/reservas/disponibilidade': { corpo: { ...CONFIG.disponibilidade, excecoes: [{ de: '2027-01-18', ate: '2027-01-22' }], versao: 2 } } },
+  });
+  // O recesso que já passou não aparece mais.
+  await expect(page.getByText('Férias, feriados e folgas aparecem aqui.')).toBeVisible();
+  await hora(page, 'Segunda', 'fim').fill('1100');
+  await page.getByRole('button', { name: 'Adicionar dias sem atendimento' }).click();
+  const folha = page.getByRole('dialog', { name: 'Dias sem atendimento' });
+  await folha.getByRole('button', { name: /^Segunda, 18\/01\/2027/ }).click();
+  await folha.getByRole('button', { name: /^Sexta, 22\/01\/2027/ }).click();
+  await expect(folha.getByText('18/01/2027 a 22/01/2027 · 5 dias sem horários no link')).toBeVisible();
+  await capturar(page, 'dias-sem-1920');
+  await folha.getByRole('button', { name: 'Adicionar', exact: true }).click();
+  await expect.poll(() => pedidos.find((p) => p.metodo === 'PUT')?.corpo).toEqual({
+    fuso: 'America/Sao_Paulo', versao: 1, janelas: [{ dia: 1, inicio: '08:00:00', fim: '12:00:00' }], excecoes: [{ de: '2027-01-18', ate: '2027-01-22' }],
+  });
+  await expect(page.getByRole('button', { name: 'Remover 18/01/2027 a 22/01/2027' })).toBeVisible();
+  await expect(hora(page, 'Segunda', 'fim')).toHaveValue('11:00');
+  await page.getByRole('button', { name: 'Salvar horários' }).click();
+  await expect.poll(() => pedidos.filter((p) => p.metodo === 'PUT')[1]?.corpo).toMatchObject({ versao: 2, excecoes: [{ de: '2027-01-18', ate: '2027-01-22' }] });
+});
+
+test('conflito com outra aba: avisa e mantém o que foi digitado', async ({ page }) => {
+  await abrirConfiguracao(page, {
+    largura: 1280, extra: { 'PUT /agenda/reservas/disponibilidade': erroApi(409, 'Outra aba alterou estes dados.', 'CONFLITO_EDICAO') },
+  });
+  await hora(page, 'Segunda', 'fim').fill('1100');
+  await page.getByRole('button', { name: 'Salvar horários' }).click();
+  await expect(page.getByText(/O que você digitou continua aqui/)).toBeVisible();
+  await expect(hora(page, 'Segunda', 'fim')).toHaveValue('11:00');
+});
+
+test('primeira vez: os passos e o link esperando os horários; sem permissão, só leitura', async ({ page }) => {
+  const vazia: ConfiguracaoDaReserva = { envioDisponivel: true, disponibilidade: { fuso: 'America/Sao_Paulo', janelas: [], excecoes: [], versao: null }, links: [] };
+  await abrirConfiguracao(page, { largura: 1280, config: vazia });
+  await expect(page.getByText('Ligue os dias em que atende')).toBeVisible();
+  await expect(page.getByText('Salve seus horários e crie o primeiro.')).toBeVisible();
+  await capturar(page, 'primeira-vez-1280');
+});
+
+test('sem AGENDA_ALTERAR: só leitura', async ({ page }) => {
+  await abrirConfiguracao(page, { largura: 1280, permissoes: ['AGENDA_LER'] });
+  await expect(page.getByText('08:00 às 12:00')).toBeVisible();
+  await expect(page.getByRole('switch')).toHaveCount(0);
+  for (const nome of ['Novo link', 'Adicionar dias sem atendimento', 'Mais ações de Avaliação inicial']) await expect(page.getByRole('button', { name: nome })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Copiar link de Avaliação inicial' })).toBeVisible();
+});

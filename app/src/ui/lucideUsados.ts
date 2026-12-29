@@ -48,6 +48,7 @@ export { default as CalendarCheck } from 'lucide-react-native/icons/calendar-che
 export { default as CalendarClock } from 'lucide-react-native/icons/calendar-clock';
 export { default as CalendarCog } from 'lucide-react-native/icons/calendar-cog';
 export { default as CalendarDays } from 'lucide-react-native/icons/calendar-days';
+export { default as CalendarOff } from 'lucide-react-native/icons/calendar-off';
 export { default as CalendarPlus } from 'lucide-react-native/icons/calendar-plus';
 export { default as CalendarRange } from 'lucide-react-native/icons/calendar-range';
 export { default as CalendarSync } from 'lucide-react-native/icons/calendar-sync';
