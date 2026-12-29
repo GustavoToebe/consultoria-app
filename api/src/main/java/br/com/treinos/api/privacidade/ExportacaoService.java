@@ -264,6 +264,8 @@ public class ExportacaoService {
         var avisosWhatsApp = AcessoAtual.pode("ALUNO_LER") ? avisosPeloWhatsApp.exportarDoAluno(alunoId) : null;
         if (avisosWhatsApp == null) {
             omitidas.add("avisosPeloWhatsApp");
+        } else if (!AcessoAtual.pode("FINANCEIRO_LER")) {
+            omitidas.add("avisosPeloWhatsApp.cobranca");
         }
         // Avisos de "plano liberado" (V106): só as datas de criação e de visto, sem texto; com a permissão da ficha (ALUNO_LER).
         var avisosDePlanoLiberado = secao(AcessoAtual.pode("ALUNO_LER"), "avisosDePlanoLiberado", omitidas,

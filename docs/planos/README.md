@@ -170,9 +170,9 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 ## Frentes
 
-- [WhatsApp: histórico dos avisos](whatsapp-historico-dos-avisos.md) · Em andamento (servidor e telas prontos, falta integrar).
 | Frente | Arquivo | Onde | Situação | Atualizado |
 | --- | --- | --- | --- | --- |
+| WhatsApp: histórico dos avisos | [whatsapp-historico-dos-avisos.md](whatsapp-historico-dos-avisos.md) | api e app | Em andamento: servidor e telas prontos, falta integrar | 29/12 |
 | Página pública do treinador: busca e perfil refeitos e, depois, link com nome (pedido do Gustavo, 28/12) | [pagina-do-treinador.md](pagina-do-treinador.md) | branch `pagina-do-treinador` | Em andamento | 28/12/2026 |
 | Mensagens: o WhatsApp do treinador dentro do app (conversas, conexão própria, conversas antigas), em 7 PRs, com a chave desligada | [whatsapp-conversas.md](whatsapp-conversas.md) | branch `mensagens-servidor` | PR 1 (servidor: chave, banco e conexão) escrito, testes da área verdes; falta revisão separada (migration, tenant, webhook) e a fila de lotes | 29/12/2026 |
 | "Montagem" vira "Carga e ajustes" no treino do aluno: peso primeiro, "Máquina 1" sem apelido e "Da última vez" na série (pedido de 28/12) | [carga-e-ajustes.md](carga-e-ajustes.md) | branch `carga-e-ajustes` | Em andamento | 28/12/2026 |
