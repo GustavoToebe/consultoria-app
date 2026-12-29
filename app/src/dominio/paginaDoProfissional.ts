@@ -56,7 +56,7 @@ export type SecaoDoPerfil =
 export function secoesDoPerfil(p: PerfilPublico, produtos: number): SecaoDoPerfil[] {
   const tem: [SecaoDoPerfil, boolean][] = [
     ['APRESENTACAO', !!(p.apresentacao || p.especialidades)],
-    ['OFERTA', p.oferta.length > 0],
+    ['OFERTA', !!p.oferta?.length],
     ['PLANOS', p.planos.length > 0],
     ['AGENDA', !!p.atendimentos?.length],
     ['PRODUTOS', produtos > 0],

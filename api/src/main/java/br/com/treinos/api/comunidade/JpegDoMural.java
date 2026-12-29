@@ -33,6 +33,7 @@ public final class JpegDoMural {
      */
     static final Semaphore REDUZINDO = new Semaphore(Math.clamp(Runtime.getRuntime().availableProcessors() - 1, 1, 2), true);
     private static final int ESPERA_EM_SEGUNDOS = 2;
+    private static final int MAXIMO_NA_FILA = 20;
 
     record Medida(Integer largura, Integer altura) {
     }
@@ -102,6 +103,10 @@ public final class JpegDoMural {
     }
 
     private static boolean pegarVaga() {
+        // Rota pública também reduz: com a fila cheia, devolve o original na hora em vez de segurar mais fotos na memória.
+        if (REDUZINDO.getQueueLength() >= MAXIMO_NA_FILA) {
+            return false;
+        }
         try {
             return REDUZINDO.tryAcquire(ESPERA_EM_SEGUNDOS, TimeUnit.SECONDS);
         } catch (InterruptedException e) {

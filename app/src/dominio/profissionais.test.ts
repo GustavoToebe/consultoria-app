@@ -16,6 +16,7 @@ const PERFIL: PerfilProfissional = {
 describe('profissionais', () => {
   it('diz onde atende sem inventar cidade', () => {
     expect(ondeAtende({ atendeOnline: true, atendePresencial: true, cidade: 'Toledo', uf: 'PR' })).toBe('Online · Presencial em Toledo/PR');
+    expect(ondeAtende({ atendeOnline: true, atendePresencial: false, cidade: 'Toledo', uf: 'PR' })).toBe('Online · Toledo/PR');
     expect(ondeAtende({ atendeOnline: false, atendePresencial: true, cidade: null, uf: null })).toBe('Presencial');
     expect(ondeAtende({ atendeOnline: false, atendePresencial: false, cidade: null, uf: null })).toBeNull();
     expect(listaDeEspecialidades(' Corrida, Musculação ;;')).toEqual(['Corrida', 'Musculação']);

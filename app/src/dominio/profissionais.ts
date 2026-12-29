@@ -31,7 +31,8 @@ export const cidadeDoPerfil = (p: { cidade: string | null; uf: string | null }):
 /** "Online · Presencial em Toledo/PR"; nada marcado = nulo. */
 export function ondeAtende(p: { atendeOnline: boolean; atendePresencial: boolean; cidade: string | null; uf: string | null }): string | null {
   const local = cidadeDoPerfil(p);
-  const partes = [p.atendeOnline ? 'Online' : null, p.atendePresencial ? (local ? `Presencial em ${local}` : 'Presencial') : null];
+  // Só online também mostra a cidade: a busca acha por ela.
+  const partes = [p.atendeOnline ? 'Online' : null, p.atendePresencial ? (local ? `Presencial em ${local}` : 'Presencial') : local];
   return partes.filter(Boolean).join(' · ') || null;
 }
 

@@ -133,9 +133,9 @@ export function PerfilDoProfissional({ perfil, produtos, foto, capa, largo, colu
         {especialidades.length ? <Etiquetas itens={especialidades} /> : null}
       </Cartao>
     ) },
-    OFERTA: { peso: 4 + perfil.oferta.length * 2, desenho: () => (
+    OFERTA: { peso: 4 + (perfil.oferta?.length ?? 0) * 2, desenho: () => (
       <Cartao titulo="O que você recebe" nivel={nivel}>
-        <ListaComIcones compacta itens={perfil.oferta.map((i) => ({ icone: DESENHO_DA_OFERTA[i.icone] ?? CircleCheck, texto: <Texto>{i.texto}</Texto> }))} />
+        <ListaComIcones compacta itens={(perfil.oferta ?? []).map((i) => ({ icone: DESENHO_DA_OFERTA[i.icone] ?? CircleCheck, texto: <Texto>{i.texto}</Texto> }))} />
       </Cartao>
     ) },
     PLANOS: { peso: 4 + perfil.planos.length * 4, desenho: () => (
