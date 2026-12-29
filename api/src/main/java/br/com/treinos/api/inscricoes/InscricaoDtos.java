@@ -266,13 +266,19 @@ public final class InscricaoDtos {
                                   OrigemCadastro origemCadastro,
                                   /** Há retorno pendente de hoje em diante (com ele a inscrição não está esfriando). */
                                   boolean temRetornoEmDia,
+                                  /** Quando foi aceita; nulo nas demais. */
+                                  Instant aceitaEm,
                                   /** Ver {@code ProfissaoDaInscricao}; nulo = não informada. */
                                   String profissao) {
     }
 
-    /** Contagens no escopo dos filtros (sem a situação); o valor é a soma das propostas, em centavos. */
-    public record Contagens(Map<SituacaoInscricao, Long> porSituacao, long abertas, long todas, long retornosAtrasados,
-                            long retornosHoje, Map<SituacaoInscricao, Long> valorPropostasPorSituacao) {
+    /**
+     * Contagens no escopo dos filtros (sem a situação); {@code encerradas} = recusadas e desistentes. O valor é a soma
+     * das propostas, em centavos.
+     */
+    public record Contagens(Map<SituacaoInscricao, Long> porSituacao, long abertas, long encerradas, long todas,
+                            long retornosAtrasados, long retornosHoje,
+                            Map<SituacaoInscricao, Long> valorPropostasPorSituacao) {
     }
 
     /** Ações em lote: de 1 a 100 inscrições, sem repetir. */

@@ -89,6 +89,7 @@ export const FILTROS_INSCRICOES: { valor: FiltroInscricoes; rotulo: string }[] =
   { valor: 'EM_CONTATO', rotulo: 'Em contato' },
   { valor: 'EM_NEGOCIACAO', rotulo: 'Em negociação' },
   { valor: 'ACEITA', rotulo: 'Aceitas' },
+  { valor: 'ENCERRADAS', rotulo: 'Encerradas' },
   { valor: 'RECUSADA', rotulo: 'Recusadas' },
   { valor: 'DESISTIU', rotulo: 'Desistiram' },
   { valor: 'TODAS', rotulo: 'Todas' },
@@ -103,7 +104,7 @@ export const OPCOES_PAGAMENTO: { valor: PagamentoInscricao; rotulo: string }[] =
 
 /** Etapas abertas, na ordem do atendimento (as colunas do Kanban). */
 export const ETAPAS_ABERTAS: readonly EtapaAberta[] = ['NOVA', 'EM_CONTATO', 'EM_NEGOCIACAO'];
-/** Situações encerradas, mostradas à parte ("Mostrar encerradas"). */
+/** Fora do atendimento, mostradas à parte no Kanban ("Mostrar aceitas e encerradas"). */
 export const SITUACOES_ENCERRADAS: readonly SituacaoInscricao[] = ['ACEITA', 'RECUSADA', 'DESISTIU'];
 
 export const estaAberta = (s: SituacaoInscricao): s is EtapaAberta => (ETAPAS_ABERTAS as readonly string[]).includes(s);
@@ -800,9 +801,9 @@ export function estadoVazio(p: {
 }): { titulo: string; texto: string; verTodas: boolean } {
   const base = estadoVazioBase(p);
   // As contagens seguem os mesmos filtros (busca, responsável...) menos a situação: se a lista está vazia mas outra
-  // situação tem resultado, diz onde. "Em atendimento" não entra: as abertas já são as três etapas abertas.
+  // situação tem resultado, diz onde. Os grupos ("Em atendimento", "Encerradas") não entram: as situações deles já estão.
   const onde = p.contagens
-    ? FILTROS_INSCRICOES.filter((f) => f.valor !== p.filtro && f.valor !== 'ABERTAS' && f.valor !== 'TODAS' && p.contagens!.porSituacao[f.valor] > 0)
+    ? FILTROS_INSCRICOES.filter((f) => f.valor !== p.filtro && f.valor !== 'ABERTAS' && f.valor !== 'ENCERRADAS' && f.valor !== 'TODAS' && p.contagens!.porSituacao[f.valor] > 0)
       .map((f) => `${f.rotulo} (${p.contagens!.porSituacao[f.valor as SituacaoInscricao]})`)
     : [];
   return onde.length ? { titulo: base.titulo, texto: `Também há inscrições em: ${onde.join(', ')}.`, verTodas: true } : { ...base, verTodas: false };
@@ -813,6 +814,8 @@ function estadoVazioBase(p: { filtro: FiltroInscricoes; meus: boolean; busca: st
   if (p.meus) return { titulo: 'Nenhuma inscrição atribuída a você nesta lista.', texto: 'Escolha "Toda a equipe" no filtro de responsável para ver as inscrições de todos.' };
   if (p.temFiltros) return { titulo: 'Nenhuma inscrição com estes filtros.', texto: 'Tire um filtro para ver mais.' };
   if (p.filtro === 'ABERTAS') return { titulo: 'Nenhuma inscrição nesta lista', texto: 'Divulgue o link de inscrição: quem se inscrever aparece aqui.' };
+  if (p.filtro === 'ACEITA') return { titulo: 'Nenhuma inscrição nesta lista', texto: 'Quem você aprovar aparece aqui.' };
+  if (p.filtro === 'ENCERRADAS') return { titulo: 'Nenhuma inscrição nesta lista', texto: 'Quem for recusado ou desistir aparece aqui.' };
   return { titulo: 'Nenhuma inscrição nesta lista', texto: 'Tente outra situação.' };
 }
 

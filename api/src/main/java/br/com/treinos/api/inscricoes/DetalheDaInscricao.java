@@ -172,7 +172,8 @@ class DetalheDaInscricao {
                 duplicidades.getOrDefault(i.getId(), Duplicidade.NENHUMA),
                 i.getQuestionarioId(), i.getQuestionarioNome(), i.getIndicadoPor(), i.isAceitaSemCobranca(),
                 i.getPlanoComercialId(), planos.get(i.getPlanoComercialId()), i.getPlanoOutroTexto(),
-                i.getOrigemCadastro(), comRetornoEmDia.contains(i.getId()), profissao.get(i.getId()))).toList();
+                i.getOrigemCadastro(), comRetornoEmDia.contains(i.getId()), i.getAceitaEm(),
+                profissao.get(i.getId()))).toList();
     }
 
     static Retorno retorno(InscricaoRetorno r, Map<UUID, String> nomes) {

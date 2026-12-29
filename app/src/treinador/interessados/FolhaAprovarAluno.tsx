@@ -528,7 +528,7 @@ export function useAlunoAprovado({ dados, resultado: r, aoAbrirFicha }: {
     </>,
     conteudo: (
       <View style={estilos.corpo} accessibilityLiveRegion="polite">
-        <Texto>{`${dados.nome} agora é aluno da consultoria.`}</Texto>
+        <Texto>{`${dados.nome} agora é aluno da consultoria. A inscrição fica em Aceitos.`}</Texto>
         <View style={estilos.grupo}>
           <View style={estilos.linhaDoSelo}>
             <Texto variante="rotulo" cor={cores.texto}>Acesso ao app</Texto>
