@@ -129,19 +129,19 @@ export function treinosSemSalvar(mapa: RascunhosDeSerie, feita: (ref: Referencia
 }
 
 /** Situação da série na tela do exercício (28/12): salva, aguardando internet ou o que falta. `null` = nada a dizer. */
-export function textoDaSituacao({ registro, rascunho, pronta, repsSugeridas, online }: {
+export function textoDaSituacao({ registro, rascunho, pronta, salvaSemReps, online }: {
   registro: { concluida: boolean; situacao: string } | null | undefined;
   rascunho: ValoresDoRascunho | null;
   /** O ✓ está habilitado (a sugestão completa o que falta). */
   pronta: boolean;
-  /** Há repetição sugerida na tela: o ✓ a grava, então o aviso não pode dizer que ele salva sem repetições. */
-  repsSugeridas: boolean;
+  /** O ✓ grava só o peso, sem repetições: falso com sugestão na tela (ele a grava) e na série com etapas. */
+  salvaSemReps: boolean;
   online: boolean;
 }): string | null {
   if (registro?.concluida) return registro.situacao === 'FALHOU' ? null : registro.situacao === 'ENVIADO' ? 'Salva' : online ? 'Salva, enviando' : 'Salva, aguardando internet';
   if (!rascunho) return null;
   const s = situacaoDaPreenchida(rascunho);
-  if (s === 'SO_PESO' && !repsSugeridas) return 'Faltam as repetições. Se não quiser anotar, toque no ✓';
+  if (s === 'SO_PESO' && salvaSemReps) return 'Faltam as repetições. Se não quiser anotar, toque no ✓';
   if (s === 'SO_PESO' || s === 'REPETIDA') return 'Falta tocar no ✓';
   if (s === 'SEM_PESO') return pronta ? 'Falta o peso ou tocar no ✓' : 'Falta o peso';
   return s === 'INVALIDA' ? 'Confira o número' : null;

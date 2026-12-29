@@ -183,7 +183,7 @@ export function CartaoSerieComEtapas(p: Props) {
     }
   };
 
-  const situacao = p.online === undefined ? null : textoDaSituacao({ registro, rascunho: p.rascunho, pronta: false, online: p.online });
+  const situacao = p.online === undefined ? null : textoDaSituacao({ registro, rascunho: p.rascunho, pronta: false, salvaSemReps: false, online: p.online });
   const linhaDaSituacao = situacao ? <Texto variante="pequeno" cor={cores.textoSuave}>{situacao}</Texto> : null;
 
   // Etapa parcial recolhida: o andamento ("1 de 2 etapas feitas") vem antes da estrutura, para não parecer que nada foi feito.
