@@ -60,7 +60,11 @@ public class ContaLocalRepositorio {
             + "funcionalidades = excluded.funcionalidades, confirmado_em = excluded.confirmado_em, "
             + "split_modo = excluded.split_modo, split_percentual_bps = excluded.split_percentual_bps, "
             + "saldo_abater_centavos = excluded.saldo_abater_centavos, meta_mensal_centavos = excluded.meta_mensal_centavos, "
-            + "cobranca_central_id = excluded.cobranca_central_id, atualizado_em = now()";
+            + "cobranca_central_id = excluded.cobranca_central_id, atualizado_em = now(), "
+            // Saiu do teste encerrado (V395): guarda o dia, para a geração não cobrar os meses parados.
+            + "cobrancas_retomadas_em = case when " + testeEncerradoNaLinha("direitos_locais") + " is true and "
+            + testeEncerradoNaLinha("excluded") + " is not true then (now() at time zone '" + Fuso.ID + "')::date "
+            + "else direitos_locais.cobrancas_retomadas_em end";
 
     /** Grava ou substitui a linha da consultoria (um snapshot por consultoria, como na Central). */
     public void gravarDireitos(DireitosLocais d) {
@@ -177,14 +181,24 @@ public class ContaLocalRepositorio {
      */
     public static String testeEncerradoSql(String colunaDaConsultoria) {
         return "exists (select 1 from direitos_locais d where d.consultoria_id = " + colunaDaConsultoria
-                + " and ((d.situacao = 'TRIAL' and d.plano_codigo = 'TESTE'"
-                + " and d.vigente_ate < (now() at time zone '" + Fuso.ID + "')::date)"
-                + " or (d.situacao = 'BLOQUEADA' and d.motivo_bloqueio = 'TESTE_ENCERRADO')))";
+                + " and " + testeEncerradoNaLinha("d") + ")";
+    }
+
+    private static String testeEncerradoNaLinha(String d) {
+        return "((" + d + ".situacao = 'TRIAL' and " + d + ".plano_codigo = 'TESTE'"
+                + " and " + d + ".vigente_ate < (now() at time zone '" + Fuso.ID + "')::date)"
+                + " or (" + d + ".situacao = 'BLOQUEADA' and " + d + ".motivo_bloqueio = 'TESTE_ENCERRADO'))";
     }
 
     /** {@link #testeEncerradoSql} para uma consultoria. */
     public boolean testeEncerrado(UUID consultoriaId) {
         return Boolean.TRUE.equals(jdbc.queryForObject("select " + testeEncerradoSql("?"), Boolean.class, consultoriaId));
+    }
+
+    /** O dia em que a consultoria voltou de um teste encerrado; nulo se nunca parou. */
+    public LocalDate cobrancasRetomadasEm(UUID consultoriaId) {
+        return jdbc.query("select cobrancas_retomadas_em from direitos_locais where consultoria_id = ?",
+                rs -> rs.next() ? data(rs.getDate(1)) : null, consultoriaId);
     }
 
     public Optional<DireitosLocais> direitos(UUID consultoriaId) {

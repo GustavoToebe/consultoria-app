@@ -138,11 +138,6 @@ class CobrancaPreAceiteIntegrationTest extends AbstractIntegrationTest {
         sub.put("bairro", "Bairro Fictício");
         sub.put("dataNascimento", "1985-03-10");
         sub.put("rendaMensalCentavos", 1500000L);
-        sub.put("bancoCodigo", "341");
-        sub.put("bancoNome", "Itaú");
-        sub.put("agencia", "1234");
-        sub.put("conta", "12345-6");
-        sub.put("tipoConta", "CORRENTE");
         sub.put("repasseAutomatico", true);
         api.put("/financeiro/overtraining-pay", admin, sub, 200);
         String teste = api.post("/financeiro/overtraining-pay/cobranca-teste", admin, Map.of(), 200).path("cobrancaTesteId").asString();
