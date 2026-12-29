@@ -20,7 +20,7 @@ import { FormularioDoRetorno } from './FormularioDoRetorno';
 import { ProximoPasso } from './ProximoPasso';
 
 /**
- * Retornos (próxima ação): o que fazer, quando e quem faz. Fica só na tela (sem notificação); atrasado em vermelho,
+ * Retornos (próxima ação): o que fazer, quando e quem faz. Entra no resumo diário do responsável; atrasado em vermelho,
  * hoje em âmbar. Concluir guarda quem e quando e pergunta o próximo no mesmo lugar (`ProximoPasso`); reagendar muda data,
  * texto ou responsável.
  */

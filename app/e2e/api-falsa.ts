@@ -244,6 +244,8 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     },
     'GET /alunos/{id}/coletas-de-avaliacao': { corpo: [] },
     'GET /aluno/coleta-de-avaliacao': { status: 204 },
+    // Avisos no celular (Ajustes): quem tem `INSCRICAO_LER` vê o cartão; tudo ligado nos testes que não conferem isso.
+    'GET /eu/preferencias-de-push': { corpo: { atencao: true, inscricao: true, inscricaoPaga: true, retornos: true } },
     ...respostas,
   };
   const rotas = Object.keys(mapa).sort((a, b) => b.length - a.length);

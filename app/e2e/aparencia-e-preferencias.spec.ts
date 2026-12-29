@@ -606,3 +606,20 @@ test('aluno 1280 px: desligar a barra do treino grava na hora e "Restaurar padrÃ
   await expect.poll(gravado).not.toContain('"barraNoApp":false');
   expect(errosDaPagina).toEqual([]);
 });
+
+for (const largura of [390, 1280]) {
+  test(`avisos de interessado ${largura} px: desligar um grava no servidor sem mexer nos outros`, async ({ page }) => {
+    let gravado = { atencao: true, inscricao: true, inscricaoPaga: true, retornos: true };
+    const errosDaPagina = await abrirAjustes(page, largura, {}, async (_p, r) => { await json(r, gravado); }, {
+      'PUT /eu/preferencias-de-push': async (p, r) => { gravado = p.corpo as typeof gravado; await json(r, gravado); },
+    });
+    const interessado = page.getByRole('switch', { name: 'Avisar quando chegar um interessado novo' });
+    await expect(page.getByRole('switch', { name: 'Avisar quando um interessado pagar antes do aceite' })).toBeChecked();
+    await expect(page.getByRole('switch', { name: 'Resumo dos retornos de interessados Ã s 8h' })).toBeChecked();
+    await interessado.click();
+    await expect(interessado).not.toBeChecked();
+    await expect.poll(() => gravado).toEqual({ atencao: true, inscricao: false, inscricaoPaga: true, retornos: true });
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
