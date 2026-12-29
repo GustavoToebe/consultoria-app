@@ -136,6 +136,13 @@ describe('Infraestrutura PWA (manifesto, ícones, sw.js e pós-build)', () => {
       expect(htmlGerado.match(/<meta name="overtraining-version" content="([a-f0-9]{12})" \/>/)?.[1]).toBe(versao);
       expect(htmlGerado.indexOf('overtraining-version')).toBeLessThan(htmlGerado.indexOf('</head>'));
       expect(precache).not.toContain('/version.json');
+      // Número que cresce, para a API: não entra no hash, então rodar de novo (outro minuto) mantém a versão.
+      expect(htmlGerado).toMatch(/<meta name="overtraining-build" content="20\d{10}" \/>/);
+      writeFileSync(join(dirTemp, 'index.html'), htmlGerado.replace(/(overtraining-build" content=")\d+/, '$1202001010000'), 'utf8');
+      copyFileSync(join(PUBLIC_DIR, 'sw.js'), join(dirTemp, 'sw.js'));
+      execFileSync(process.execPath, [SCRIPT_POS_EXPORT, '--dist', dirTemp], { stdio: 'pipe' });
+      expect((JSON.parse(readFileSync(join(dirTemp, 'version.json'), 'utf8')) as { versao: string }).versao).toBe(versao);
+      expect(readFileSync(join(dirTemp, 'index.html'), 'utf8').match(/overtraining-build/g)).toHaveLength(1);
     } finally {
       rmSync(dirTemp, { recursive: true, force: true });
     }

@@ -56,7 +56,11 @@ public class PushDeReengajamento {
         if (!propriedades.habilitado() || !fila.elegivel(consultoriaId, usuarioId)) {
             return false;
         }
-        List<String> tokens = fila.tokens(consultoriaId, usuarioId);
+        return enviarAosAparelhos(consultoriaId, fila.tokens(consultoriaId, usuarioId), tipo, corpo);
+    }
+
+    /** O envio em si; quem chama já conferiu a chave do push e se a pessoa pode receber. */
+    boolean enviarAosAparelhos(UUID consultoriaId, List<String> tokens, TipoDePush tipo, String corpo) {
         if (tokens.isEmpty()) {
             return false;
         }

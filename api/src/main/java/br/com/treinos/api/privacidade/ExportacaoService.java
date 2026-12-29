@@ -68,6 +68,7 @@ public class ExportacaoService {
     private final br.com.treinos.api.agua.AguaDoDiaService agua;
     private final br.com.treinos.api.marcacaodieta.MarcacaoDaDietaService marcacoesDaDieta;
     private final br.com.treinos.api.push.PushService push;
+    private final br.com.treinos.api.versao.VersaoDoAppRepositorio versoesDoApp;
     private final br.com.treinos.api.comunidade.ComunidadeService comunidade;
     private final AlunoRepository alunosRepositorio;
     private final br.com.treinos.api.tags.TagsDeAlunoService tags;
@@ -103,6 +104,7 @@ public class ExportacaoService {
                              br.com.treinos.api.agua.AguaDoDiaService agua,
                              br.com.treinos.api.marcacaodieta.MarcacaoDaDietaService marcacoesDaDieta,
                              br.com.treinos.api.push.PushService push,
+                             br.com.treinos.api.versao.VersaoDoAppRepositorio versoesDoApp,
                              br.com.treinos.api.comunidade.ComunidadeService comunidade, AlunoRepository alunosRepositorio,
                              br.com.treinos.api.tags.TagsDeAlunoService tags,
                              br.com.treinos.api.whatsapp.AvisosDoAlunoService avisosPeloWhatsApp,
@@ -137,6 +139,7 @@ public class ExportacaoService {
         this.alunosRepositorio = alunosRepositorio;
         this.comunidade = comunidade;
         this.push = push;
+        this.versoesDoApp = versoesDoApp;
         this.agua = agua;
         this.marcacoesDaDieta = marcacoesDaDieta;
         this.agenda = agenda;
@@ -238,6 +241,9 @@ public class ExportacaoService {
                 () -> avisosDeCompromisso.exportar(alunoId));
         // Aparelhos com push do aluno: só plataforma e data de registro, nunca o valor do token (ALUNO_LER, a da ficha).
         var pushDoCelular = secao(AcessoAtual.pode("ALUNO_LER"), "pushDoCelular", omitidas, () -> push.exportarDoAluno(alunoId));
+        // Última versão do app por tipo (web, Android, iOS, computador): sem modelo de aparelho.
+        var versoes = secao(AcessoAtual.pode("ALUNO_LER"), "versoesDoApp", omitidas,
+                () -> versoesDoApp.exportarDoAluno(br.com.treinos.api.tenant.TenantContext.get(), alunoId));
         // Posts, comentários e reações do aluno na comunidade, mais as conquistas: com a permissão da rota que mostra o mural à equipe.
         var comunidadeDoAluno = AcessoAtual.pode("TREINO_LER") ? comunidade.exportarDoAluno(alunoId) : null;
         if (comunidadeDoAluno == null) {
@@ -297,7 +303,7 @@ public class ExportacaoService {
         var cardios = secao(AcessoAtual.pode("REGISTRO_LER"), "cardios", omitidas, () -> cardio.completoDoAluno(alunoId));
         return new Exportacao(Instant.now(), List.copyOf(omitidas), cadastro, pastasDoAluno, treino, dieta, mobilidade,
                 registros, mobilidadeFeita, sessaoConcluida, peso, lesao, atualizacao, anamnese, inscricaoDoAluno, financeiro, fotoDePerfil,
-                cicloMenstrual, compromissos, avisos, avaliacaoFisica, aguaDoDia, pushDoCelular, comunidadeDoAluno, indicacao,
+                cicloMenstrual, compromissos, avisos, avaliacaoFisica, aguaDoDia, pushDoCelular, versoes, comunidadeDoAluno, indicacao,
                 tagsDoAluno, avisosWhatsApp, avisosDePlanoLiberado, contratos, regrasDeAtencao, notas, avisosDeNota, placasDosExercicios, satisfacaoDoAluno, marcacoes, preferenciaDeAgua, fotosHistoricas, examesDeSangue,
                 mensagens, gamificacaoDoAluno, coletas, aparelhosDoAluno, ultimoSinal, aoVivoDesligadoEm, doAssistente, reservasOnline, cardios);
     }

@@ -65,8 +65,9 @@ public class PastaController {
 
     @PreAuthorize("hasAuthority('PERM_PASTA_ALTERAR')")
     @PostMapping("/pastas/{id}/replicar")
-    public PastaResumo replicar(@PathVariable UUID id, @RequestBody @Valid ReplicarPastaRequest request) {
-        return pastas.replicar(id, request);
+    public PastaResumo replicar(@PathVariable UUID id, @RequestBody @Valid ReplicarPastaRequest request,
+                                @AuthenticationPrincipal UsuarioAutenticado eu) {
+        return pastas.replicar(id, request, eu.usuarioId());
     }
 
     /**

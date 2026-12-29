@@ -188,6 +188,8 @@ class ArquiteturaTest {
             "br.com.treinos.api.pagamentos.FilaDeCancelamentoAsaas",
             "br.com.treinos.api.pagamentos.LembretesRepositorio",
             "br.com.treinos.api.push.PushRepositorio",
+            // V369: última versão do app por usuário ("on conflict do update" fora de transação; o job do aviso lê todas as consultorias)
+            "br.com.treinos.api.versao.VersaoDoAppRepositorio",
             // V233: Google Agenda (o job sem TenantContext; consultoria_id explícito em tudo)
             "br.com.treinos.api.googleagenda.GoogleAgendaRepositorio",
             // V173: avisos do sino (INSERT ... SELECT idempotente pela chave de origem, consultoria_id explícito; a retenção apaga os lidos

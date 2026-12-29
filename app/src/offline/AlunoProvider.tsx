@@ -75,6 +75,10 @@ import { ehContratoPendente } from '../dominio/travaDoContrato';
 import { erroDoPesoDaPlaca } from '../dominio/cargaEmPlacas';
 import { aposEnvio, corpoDoPendente, definirNoAparelho, fundirDoServidor, lerPlacasSalvas, placasDoExercicio as placasDe, RECUSAS_DEFINITIVAS, SEM_PLACAS, type MudancaDePlacas, type PlacasSalvas } from './placasDoAluno';
 import { ESPERAS_MS, Sincronizador } from './sincronizacao';
+import { registrarOcupacao } from '../plataforma/ocupado';
+
+const naoGravados = new Set<string>();
+registrarOcupacao(() => (naoGravados.size ? 'gravando' : null));
 
 /** Plano que o aluno escolheu só para consultar (não é o vigente). */
 export interface PlanoEscolhido {
@@ -542,7 +546,8 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     ultimaDigitacao.current = em;
     // Atualiza antes de gravar: esperar o aparelho devolveria o número antigo à caixa (o mesmo B1 do `valorPendente`).
     trocarRascunhos((antes) => aplicarRascunho(antes, chave, mudanca, em));
-    repositorio.salvarRascunhoDeSerie(chave, mudanca, em).catch(() => undefined);
+    // Gravação que falhou deixa o número só na memória: a web não pode recarregar enquanto não gravar.
+    repositorio.salvarRascunhoDeSerie(chave, mudanca, em).then(() => naoGravados.delete(chave), () => naoGravados.add(chave));
   }, [repositorio, trocarRascunhos]);
   const descartarRascunhos = useCallback(async (chaves: readonly string[]) => {
     trocarRascunhos((antes) => chaves.reduce((mapa, c) => aplicarRascunho(mapa, c, null, ''), antes));
