@@ -3,6 +3,23 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2026-12-app-do-aluno-na-ficha",
+    "data": "2026-12-29",
+    "titulo": "Veja na ficha se o app do aluno está atualizado",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Alunos",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "A ficha do aluno mostra se ele está no app atualizado ou num Android antigo, com uma mensagem pronta de WhatsApp para a troca. Em Aparência e preferências, você e seus alunos veem o dia da versão e podem procurar atualização.",
+    "corpo": "",
+    "prs": []
+  },
+  {
     "id": "nov-2026-12-assistente-explicado",
     "data": "2026-12-28",
     "titulo": "Assistente de IA: a tela agora explica como o Over aprende com você",

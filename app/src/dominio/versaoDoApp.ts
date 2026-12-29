@@ -4,6 +4,9 @@
  * servidor. Tudo aqui é puro: o `fetch`, o DOM e o relógio ficam em `pwa/useVersaoNova`.
  */
 
+import { dataEmBrasilia, hojeEmBrasilia } from './agendaPresencial';
+import { dataSemAnoCorrente } from './datasRelativas';
+
 export interface VersaoPublicada {
   versao: string;
   /** Nula = nenhuma versão obrigatória. Preenchida, quem não está nela nem na atual é obrigado a atualizar. */
@@ -57,4 +60,22 @@ export const INTERVALO_DA_CONFERENCIA_MS = 5 * 60_000;
 /** A barra aparece? `adiada` = "Depois" ainda valendo; a versão obrigatória o ignora (vira a janela que não fecha). */
 export function barraVisivel(situacao: SituacaoDaVersao, adiada: boolean): boolean {
   return situacao === 'obrigatoria' || (situacao === 'nova' && !adiada);
+}
+
+/** "28/12" (com o ano só se for outro), no dia de Brasília. */
+export function diaDoInstante(iso: string, hoje: string = hojeEmBrasilia()): string | null {
+  return Number.isNaN(Date.parse(iso)) ? null : dataSemAnoCorrente(dataEmBrasilia(iso), hoje);
+}
+
+/** Dia da versão em uso, do valor de `versaoDoCliente` (`tipo/AAAAMMDDHHmm[/runtime]`, em UTC); nulo sem o número. */
+export function diaDaVersao(versaoDoCliente: string | null, agora: Date = new Date()): string | null {
+  const m = /^\w+\/(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\/|$)/.exec(versaoDoCliente ?? '');
+  return m ? diaDoInstante(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:00Z`, hojeEmBrasilia(agora)) : null;
+}
+
+/** `null` = não deu para conferir: só a data, sem afirmar que está atualizado. */
+export function textoDaVersaoEmUso(dia: string, situacao: 'atual' | 'nova' | null): string {
+  const base = `Versão de ${dia}`;
+  if (situacao === null) return base;
+  return situacao === 'atual' ? `${base}, atualizado` : `${base}, há uma versão nova`;
 }

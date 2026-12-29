@@ -96,6 +96,26 @@ class BloqueioDoAndroidTest {
         }
     }
 
+    /** A ficha usa a mínima mesmo com o nível desligado; sem como saber, nada. */
+    @Test
+    void situacaoParaAFicha() {
+        var semMinima = new BloqueioDoAndroid("", "", "", "", "");
+        var comMinima = new BloqueioDoAndroid("", "202612010000", "", "https://exemplo.test/app.apk", "");
+        var antigo = new ClienteDoApp(Tipo.ANDROID, null, null);
+        var abaixo = new ClienteDoApp(Tipo.ANDROID, "202611300100", "fp");
+
+        assertThat(semMinima.situacaoDe(antigo)).isEqualTo(new SituacaoDoApp(SituacaoDoApp.Situacao.ANDROID_ANTIGO, null, null));
+        assertThat(semMinima.situacaoDe(abaixo)).as("sem mínima").isNull();
+        assertThat(comMinima.situacaoDe(abaixo)).isEqualTo(new SituacaoDoApp(SituacaoDoApp.Situacao.DESATUALIZADO,
+                Instant.parse("2026-11-30T01:00:00Z"), "https://exemplo.test/app.apk"));
+        assertThat(comMinima.situacaoDe(new ClienteDoApp(Tipo.ANDROID, "202612010000", null)).situacao()).isEqualTo(SituacaoDoApp.Situacao.ATUALIZADO);
+        assertThat(semMinima.situacaoDe(new ClienteDoApp(Tipo.WEB, "202601010000", null)).situacao()).isEqualTo(SituacaoDoApp.Situacao.ATUALIZADO);
+        assertThat(comMinima.situacaoDe(new ClienteDoApp(Tipo.WEB, null, null))).as("aba web antiga").isNull();
+        assertThat(comMinima.situacaoDe(new ClienteDoApp(Tipo.IOS, null, null))).isNull();
+        assertThat(comMinima.situacaoDe(new ClienteDoApp(Tipo.IOS, "202601010000", null))).isNull();
+        assertThat(comMinima.situacaoDe(new ClienteDoApp(Tipo.COMPUTADOR, "0.3.0", null))).isNull();
+    }
+
     @Test
     void oPushDoAvisoExigeAsDuasChaves() {
         assertThat(new BloqueioDoAndroid("AVISO", "202612010000", "todos", "", "").avisoPorPush()).isFalse();

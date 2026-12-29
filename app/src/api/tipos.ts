@@ -558,6 +558,8 @@ export interface AlunoDetalhe {
   pausaAutomaticaNunca?: boolean;
   /** "Não usar IA com os dados de saúde deste aluno". Só com `ALUNO_SENSIVEL_LER`; ausente = falso. */
   semIaNaSaude?: boolean;
+  /** App usado por último (ficha); ausente sem registro ou sem como afirmar. `apkUrl`: destino da migração, se houver APK. */
+  appDoAluno?: { situacao: 'ATUALIZADO' | 'DESATUALIZADO' | 'ANDROID_ANTIGO'; desde?: string; apkUrl?: string };
   /** Usuário (sem `@`) no Instagram e no TikTok; opcionais, só quem lê dados de contato (`ALUNO_LER`). */
   instagram?: string | null;
   tiktok?: string | null;
