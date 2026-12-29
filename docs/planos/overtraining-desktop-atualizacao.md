@@ -1,6 +1,6 @@
 # Atualização automática do Desktop
 
-Situação: Em andamento · Onde: branch desktop-tauri-23-12 (local, sem push) · Atualizado: 28/12/2026 (prova real repetida sobre 1d1aacce2, com a saída final)
+Situação: Em andamento · Onde: branch desktop-mac-adhoc (sem commit, base 234a8656c) · Atualizado: 29/12/2026 (caminho do macOS no piloto, sem conta da Apple)
 
 ## Objetivo
 
@@ -24,6 +24,8 @@ compilação. Instalador 0.1.0 não se distribui.
 | 5 | Endereço de teste | Só em build de homologação. O binário de produção ignora variáveis de ambiente e recusa HTTP e localhost | Sessão |
 | 6 | Assinatura | `require_signed_version`; `download_url` só `https`; `sha256` e `canal` do manifesto são informativos, não proteção | Sessão |
 | 7 | Reversão | Código anterior republicado com número **maior**. Binário antigo diante de banco mais novo recusa abrir o banco sem alterar | Sessão |
+| 8 | macOS no piloto | Universal, assinatura **ad-hoc** (`APPLE_SIGNING_IDENTITY=-`), sem conta paga da Apple; `.app.tar.gz` assinado com a chave do atualizador; mesmo `latest.json` | Gustavo (29/12) |
+| 9 | macOS no estável | Fora até haver conta da Apple: "promover" retira `darwin-*` (retirar, e não recusar, para o Mac não travar o estável do Windows) | Sessão |
 
 ## Contrato (Rust ↔ tela)
 
@@ -62,8 +64,12 @@ Desktop usa.
 segredo. Build e publicação só por execução manual, informando versão, canal e notas. Quem compila não tem segredo nem
 environment; a assinatura é feita em outro job, em runner limpo, no environment com aprovação. Publica
 release `desktop-vX.Y.Z` (instalador, assinatura) e atualiza o `latest.json` do release do canal. "Promover" copia o manifesto da
-versão para o estável. Falha se a chave pública estiver vazia ou a versão não for maior que a publicada. macOS fica desligado até
-existirem as credenciais da Apple.
+versão para o estável. Falha se a chave pública estiver vazia ou a versão não for maior que a publicada.
+
+macOS (input `macos`, só piloto): job sem segredo em `macos-15` gera o `.app` universal ad-hoc, o `.dmg` e o `.app.tar.gz`; o mesmo
+job `assinar` assina. Pedido o Mac e faltando artefato, nada é publicado. Versão sem Mac: o Mac instalado fica onde está e volta a
+atualizar na próxima com Mac, sem erro. O menu nativo tem "Editar" e o clique no Dock reabre a janela principal. Aberto do `.dmg` ou de Downloads, o app pede para mover
+para Aplicativos (aviso nativo). Passo a passo de quem instala e efeito no Chaveiro: `desktop/README.md`.
 
 ## Passos
 
@@ -72,6 +78,14 @@ existirem as credenciais da Apple.
 - [ ] 3. API: `desktopVersaoMinima` — commit/run: —
 - [ ] 4. Pipeline, manifesto e build de release assinado — escrito e provado no PC (8 testes); falta executar no GitHub
 - [x] 5. Prova real em ambiente isolado (0.2.0 → 0.3.0 instalado, chave descartável): normal, queda no meio, arquivo truncado, um byte trocado, outra chave, várias abas, alteração não salva, fila offline pendente, instalador que falha e recuperação — feita em 28/12 no Windows: negativos e atualização normal sobre 372050000; a correção das abas (f8607145d) entrou só na 0.2.0 da repetição do caso "várias abas". Repetida em 28/12 sobre 1529a7629: "Reiniciar e atualizar", "instalar ao sair", Sair pela janela e pela bandeja com alteração não salva (principal e auxiliar) e depois de salvar, todos passaram. Terceira rodada sobre 1d1aacce2 (inclui a2669552e): os mesmos casos, mais X na auxiliar, "Fechando…" com janela muda e transferência de aba com três janelas, todos passaram
+- [ ] 7. macOS ad-hoc no piloto — escrito em 29/12; testes dos scripts 11/11 e Rust de sessão, atualização e sistema 29/29 no Windows; falta a CI compilar no macOS, publicar e ensaiar
+  num Mac real: liberar o app, Chaveiro, atualizar sozinho (0.1.0 → próxima), rascunho e fila depois da atualização — commit/run: —
+- [ ] 8. Chaveiro que recusa gravar não perde rascunho nem fila — `sessao.rs`: grava antes do `/auth/refresh` (negado, nada sai) e
+  guarda em memória o refresh novo se a gravação seguinte for negada; 2 testes; falta revisão independente — commit/run: —
+  - Sobra: negou a segunda gravação, fechou o app antes de gravar, reabriu **sem rede** e a rede voltou: o token usado é
+    reenviado e o banco é apagado. Reabrindo com rede, só pede login (banco ainda fechado).
+  - Sobra em qualquer sistema: resposta do `/auth/refresh` perdida na rede depois de o servidor trocar o token. Não conferido
+    se a biblioteca de autenticação tolera o reuso.
 - [ ] 6. Revisão independente do updater e do workflow — os 8 achados de perda de dado corrigidos em 28/12; falta o resto — commit/run: 1529a7629
 
 ## Depende do Gustavo
@@ -83,7 +97,8 @@ existirem as credenciais da Apple.
 | Environment `desktop-release` | Criar no GitHub, com você como aprovador | Grátis (repositório público) |
 | Redirecionamento `/downloads/desktop/*` | Aprovar a mudança no proxy da VPS | Grátis |
 | Assinatura do Windows | Certificado de assinatura de código; sem ele o Windows avisa "editor desconhecido" na instalação | Pago por ano; cotar |
-| macOS | Apple Developer Program, Developer ID e um Mac para testar | US$ 99 por ano, mais o Mac |
+| Mac do piloto | Confirmar o chip (o pacote é universal) e seguir o passo a passo do `desktop/README.md` no Mac | Grátis |
+| macOS no estável | Apple Developer Program e Developer ID | US$ 99 por ano; só depois do piloto |
 
 ## Fora do escopo
 

@@ -40,9 +40,10 @@ use crate::sessao::{
     sessao_renovar, sessao_requisicao_api,
 };
 use crate::sistema::{
-    EstadoSistema, configurar_bandeja_e_menu, emitir_visibilidade_janela_principal,
-    sistema_abrir_link_externo, sistema_definir_segundo_plano, sistema_encerrar_app,
-    sistema_gerar_diagnostico, sistema_notificar,
+    EstadoSistema, avisar_se_fora_de_aplicativos, configurar_bandeja_e_menu,
+    emitir_visibilidade_janela_principal, sistema_abrir_link_externo,
+    sistema_definir_segundo_plano, sistema_encerrar_app, sistema_gerar_diagnostico,
+    sistema_notificar,
 };
 use crate::verificacao::verificacao_humana_resolver;
 
@@ -126,6 +127,7 @@ pub fn executar() {
                 Box::new(std::io::Error::other(erro.mensagem_segura()))
                     as Box<dyn std::error::Error>
             })?;
+            avisar_se_fora_de_aplicativos(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -193,6 +195,15 @@ pub fn executar() {
         .build(tauri::generate_context!())
         .expect("Erro ao executar o aplicativo desktop do Overtraining")
         .run(|app, evento| {
+            // macOS: o X da principal só a oculta; o clique no ícone do Dock a traz de volta.
+            #[cfg(target_os = "macos")]
+            if let RunEvent::Reopen { .. } = evento
+                && app
+                    .get_webview_window("main")
+                    .is_some_and(|janela| !janela.is_visible().unwrap_or(false))
+            {
+                crate::sistema::focar_janela_principal(app);
+            }
             if let RunEvent::ExitRequested { code, api, .. } = evento {
                 atualizacao::ao_pedir_saida(app, code, &api);
             }

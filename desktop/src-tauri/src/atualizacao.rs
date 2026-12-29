@@ -413,13 +413,17 @@ fn tem_chave_publica(app: &AppHandle) -> bool {
         .is_some_and(|chave| !chave.trim().is_empty())
 }
 
-/// Canal sem versão publicada (o estável nasce assim) não é erro: a hospedagem responde 404.
+/// Sem versão para este aplicativo não é erro: canal ainda vazio (o estável nasce assim; a hospedagem responde 404) ou
+/// versão nova publicada sem pacote para este sistema (Windows sem o macOS).
 // shortcut: o plugin junta todo status fora de 2xx em `ReleaseNotFound`, então um 5xx também passa por "sem novidade"; separar se atrapalhar.
 fn versao_do_canal<T>(
     resultado: Result<Option<T>, tauri_plugin_updater::Error>,
 ) -> Result<Option<T>, CodigoErro> {
     match resultado {
-        Err(tauri_plugin_updater::Error::ReleaseNotFound) => Ok(None),
+        Err(
+            tauri_plugin_updater::Error::ReleaseNotFound
+            | tauri_plugin_updater::Error::TargetsNotFound(_),
+        ) => Ok(None),
         outro => outro.map_err(|_| CodigoErro::VerificacaoFalhou),
     }
 }
@@ -987,6 +991,10 @@ mod tests {
         use tauri_plugin_updater::Error;
         assert!(matches!(
             super::versao_do_canal::<()>(Err(Error::ReleaseNotFound)),
+            Ok(None)
+        ));
+        assert!(matches!(
+            super::versao_do_canal::<()>(Err(Error::TargetsNotFound(vec!["darwin-x86_64".into()]))),
             Ok(None)
         ));
         assert!(super::versao_do_canal::<()>(Err(Error::Network("fora do ar".into()))).is_err());

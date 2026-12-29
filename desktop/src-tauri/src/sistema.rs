@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::path::Path;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -10,6 +11,7 @@ use tauri::menu::SubmenuBuilder;
 use tauri::menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
+use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 use url::Url;
@@ -203,7 +205,7 @@ pub fn emitir_visibilidade_janela_principal(app: &AppHandle, visivel: bool) {
     );
 }
 
-fn focar_janela_principal(app: &AppHandle) {
+pub(crate) fn focar_janela_principal(app: &AppHandle) {
     if let Some(janela) = app.get_webview_window("main") {
         let _ = janela.unminimize();
         let _ = janela.show();
@@ -276,6 +278,19 @@ pub fn configurar_bandeja_e_menu(app: &tauri::App) -> Result<(), ErroDesktop> {
             .build()
             .map_err(|_| ErroDesktop::Interno("Falha ao montar submenu Arquivo.".to_string()))?;
 
+        // Sem este menu o macOS não entrega Cmd+C, Cmd+V e companhia aos campos. Fica em segundo: o primeiro submenu
+        // vira o menu do aplicativo.
+        let submenu_editar = SubmenuBuilder::new(app, "Editar")
+            .undo_with_text("Desfazer")
+            .redo_with_text("Refazer")
+            .separator()
+            .cut_with_text("Recortar")
+            .copy_with_text("Copiar")
+            .paste_with_text("Colar")
+            .select_all_with_text("Selecionar tudo")
+            .build()
+            .map_err(|_| ErroDesktop::Interno("Falha ao montar submenu Editar.".to_string()))?;
+
         let jan_principal = MenuItemBuilder::with_id(ID_MENU_ABRIR, "Focar janela principal")
             .build(app)
             .map_err(|_| ErroDesktop::Interno("Falha ao criar item de Janela.".to_string()))?;
@@ -304,7 +319,12 @@ pub fn configurar_bandeja_e_menu(app: &tauri::App) -> Result<(), ErroDesktop> {
             .map_err(|_| ErroDesktop::Interno("Falha ao montar submenu Ajuda.".to_string()))?;
 
         let menu_app = MenuBuilder::new(app)
-            .items(&[&submenu_arquivo, &submenu_janela, &submenu_ajuda])
+            .items(&[
+                &submenu_arquivo,
+                &submenu_editar,
+                &submenu_janela,
+                &submenu_ajuda,
+            ])
             .build()
             .map_err(|_| ErroDesktop::Interno("Falha ao montar menu nativo.".to_string()))?;
 
@@ -467,6 +487,34 @@ pub fn sistema_gerar_diagnostico(
     )
 }
 
+/// Aberto de dentro do .dmg, de Downloads ou da cópia temporária que o macOS faz de app baixado (App Translocation).
+fn fora_de_aplicativos(executavel: &Path) -> bool {
+    executavel.starts_with("/Volumes")
+        || executavel.components().any(|parte| {
+            matches!(
+                parte.as_os_str().to_str(),
+                Some("AppTranslocation" | "Downloads")
+            )
+        })
+}
+
+/// Só no macOS: fora de Aplicativos a atualização automática não consegue trocar o aplicativo.
+pub fn avisar_se_fora_de_aplicativos(app: &AppHandle) {
+    // `cfg!` e não `#[cfg]`: o Windows também compila e testa.
+    if cfg!(target_os = "macos")
+        && std::env::current_exe().is_ok_and(|executavel| fora_de_aplicativos(&executavel))
+    {
+        app.dialog()
+            .message(
+                "Feche o Overtraining, arraste-o para a pasta Aplicativos e abra de lá. \
+                 Aqui onde está, ele não consegue se atualizar.",
+            )
+            .title("Mova o Overtraining para Aplicativos")
+            .kind(MessageDialogKind::Warning)
+            .show(|_| {});
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -528,6 +576,23 @@ mod tests {
         assert!(!minusculo.contains("/home/"));
         assert!(!minusculo.contains("bearer "));
         assert!(!minusculo.contains("token="));
+    }
+
+    #[test]
+    fn so_avisa_para_mover_quando_aberto_fora_de_aplicativos() {
+        for fora in [
+            "/Volumes/Overtraining/Overtraining.app/Contents/MacOS/overtraining-desktop",
+            "/private/var/folders/ab/T/AppTranslocation/123/d/Overtraining.app/Contents/MacOS/x",
+            "/Users/pessoa/Downloads/Overtraining.app/Contents/MacOS/x",
+        ] {
+            assert!(fora_de_aplicativos(Path::new(fora)), "{fora}");
+        }
+        for dentro in [
+            "/Applications/Overtraining.app/Contents/MacOS/x",
+            "/Users/pessoa/Applications/Overtraining.app/Contents/MacOS/x",
+        ] {
+            assert!(!fora_de_aplicativos(Path::new(dentro)), "{dentro}");
+        }
     }
 
     #[test]
