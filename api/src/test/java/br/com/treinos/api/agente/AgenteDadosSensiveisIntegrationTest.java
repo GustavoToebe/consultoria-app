@@ -603,6 +603,41 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
         api.post("/agente/conversas/" + conversa + "/mensagens", admin, Map.of("texto", "Oi", "forca", "EQUILIBRADO"), 200);
     }
 
+    @Test
+    void aTrocaParaOModeloDePlanoSoAconteceSeOQueRestaPagaUmaChamadaDele() throws Exception {
+        String conversa = conversa(admin);
+        enviar(admin, conversa, "Oi");
+        // sobram 60: dá para a conversa no Sonnet, não para uma chamada no Opus (95)
+        jdbc.update("update agente_saldo set usados_no_ciclo = 240, saldo_avulso = 0 where consultoria_id = "
+                + "(select consultoria_id from usuario where id = ?::uuid)", admin.path("usuario").path("id").asString());
+        List<MotoresDoOver.Motor> usados = new ArrayList<>();
+        ProvedorDoAgenteDeTeste.ROTEIRO.addLast(p -> {
+            usados.add(p.motor());
+            return ProvedorDoAgenteDeTeste.ferramenta("t1", "ler_plano_treino", "{}");
+        });
+
+        JsonNode r = api.post("/agente/conversas/" + conversa + "/mensagens", admin, Map.of("texto", "Revise o treino", "forca", "FORTE"), 200);
+
+        assertThat(usados).containsExactly(sonnet("medium"));
+        assertThat(r.path("resposta").asString()).isEqualTo(AgenteService.TEXTO_SEM_SALDO + AgenteService.TEXTO_FORCA_MENOR);
+        assertThat(r.path("creditos").path("consumidos").asLong()).isEqualTo(4);
+    }
+
+    @Test
+    void oForteDevolveAReservaVencidaAntesDeConferirOSaldo() throws Exception {
+        String conversa = conversa(admin);
+        enviar(admin, conversa, "Oi");
+        UUID consultoria = jdbc.queryForObject("select consultoria_id from usuario where id = ?::uuid", UUID.class,
+                admin.path("usuario").path("id").asString());
+        // turno morto: a franquia quase toda presa na reserva da linha da resposta
+        jdbc.update("update agente_mensagem set reserva_mensal = 290, reserva_avulso = 0, criado_em = now() - interval '1 hour',"
+                + " reserva_ciclo = (select ciclo_inicio from agente_saldo where consultoria_id = ?)"
+                + " where conversa_id = ?::uuid and papel = 'ASSISTENTE'", consultoria, conversa);
+        jdbc.update("update agente_saldo set usados_no_ciclo = 290, saldo_avulso = 0 where consultoria_id = ?", consultoria);
+
+        api.post("/agente/conversas/" + conversa + "/mensagens", admin, Map.of("texto", "Oi", "forca", "FORTE"), 200);
+    }
+
     // ---- apoio ----
 
     /** Uma mensagem que pede o plano de treino: os motores das duas chamadas, e o que ela custou. */

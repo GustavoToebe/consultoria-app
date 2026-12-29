@@ -516,6 +516,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 ## Pendências soltas
 
+- **Força do Over, teto da mensagem (29/12/2026):** o teto de 300 créditos por mensagem fica como está (decisão do Gustavo). Uma rodada de Opus no teto de 16.000 tokens custa 320 só de saída e pode passar dele; cobra-se o custo real, até o saldo. Origem: Parte 2 de `posts-29-12` (branch `posts-forca-do-over`). Próximo: Gustavo, se o uso mostrar que incomoda.
 - **Próxima atualização, sobras da revisão (28/12/2026):** (a) depois de um ciclo novo, o casamento por sequência pode trocar as linhas de semana ao mover o período (o aviso de atraso e o rascunho do aparelho vão junto; respondida não se perde); pede teste próprio; (b) sem internet, abrir pelo cartão a próxima que não é a principal mostra "Conecte-se uma vez para baixar". Próximo: coordenador.
 - **Interessados: ordem de "Aceitos" (28/12/2026):** a lista segue a ordem da fila (entrada ou reabertura), não a data do aceite; o pedido não pede outra. Origem: [interessados-crm-v3.md](interessados-crm-v3.md). Próximo: coordenador, se o Saraiva pedir.
 - **Interessados: metas (28/12/2026):** fora do v3. Origem: [interessados-crm-v3.md](interessados-crm-v3.md). Próximo: Gustavo decide se entra.

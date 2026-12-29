@@ -220,7 +220,8 @@ public class AgenteService {
         ForcaDoOver escolhida = ForcaDoOver.ler(forcaPedida);
         ForcaDoOver forca = escolhida != null ? escolhida
                 : conversa.getForca() != null ? conversa.getForca() : memoria.identidade().forca();
-        // Nunca se troca sozinho: sem créditos para o Forte, a pessoa escolhe outra.
+        // Nunca se troca sozinho: sem créditos para o Forte, a pessoa escolhe outra. Reserva de turno morto volta antes da conta.
+        if (forca == ForcaDoOver.FORTE) conversas.devolverReservasVencidas(validadeDoTurno());
         creditos.exigirParaAForca(forca, CustoDoAgente.creditos(
                 CustoDoAgente.usd(UMA_CHAMADA, motores.motor(forca, MotoresDoOver.Uso.CONVERSA).modelo()), propriedades));
         Instant chave = conversas.pegarTurno(conversaId, eu.usuarioId(), validadeDoTurno())
@@ -236,6 +237,12 @@ public class AgenteService {
     /** Quanto um turno pode durar (as ferramentas da última rodada passam do prazo); depois disso é dado por morto. */
     private Duration validadeDoTurno() {
         return Duration.ofSeconds(propriedades.getTempoLimiteSegundos() + 60L);
+    }
+
+    /** Parou antes de outra chamada: acabou o saldo que sobrava, ou a mensagem chegou ao teto dela. */
+    private static String textoDoTeto(Reserva reserva, ForcaDoOver forca) {
+        String texto = reserva.total() < CreditosDoAgente.CREDITOS_POR_MENSAGEM ? TEXTO_SEM_SALDO : TEXTO_TETO_DA_MENSAGEM;
+        return forca == ForcaDoOver.FORTE ? texto + TEXTO_FORCA_MENOR : texto;
     }
 
     /** Com o turno e a vaga na mão. */
@@ -319,8 +326,7 @@ public class AgenteService {
                         cortada = true;
                         break;
                     }
-                    resposta = reserva.total() < CreditosDoAgente.CREDITOS_POR_MENSAGEM ? TEXTO_SEM_SALDO : TEXTO_TETO_DA_MENSAGEM;
-                    if (forca == ForcaDoOver.FORTE) resposta += TEXTO_FORCA_MENOR;
+                    resposta = textoDoTeto(reserva, forca);
                     resultado = AgenteMensagem.Resultado.SEM_SALDO;
                     break;
                 }
@@ -348,6 +354,13 @@ public class AgenteService {
                 // montar ou revisar treino/dieta: o que o modelo da conversa pediu é descartado e a mesma rodada é refeita no modelo
                 // de plano, que segue até o fim desta mensagem
                 if (motor.modelo() != doPlano.modelo() && pedePlano(r.conteudo())) {
+                    // a troca só acontece se o que resta da reserva paga uma chamada do modelo novo
+                    if (CustoDoAgente.atingiu(gasto.add(classificacao).add(CustoDoAgente.usd(UMA_CHAMADA, doPlano.modelo())),
+                            reserva.total(), propriedades)) {
+                        resposta = textoDoTeto(reserva, forca);
+                        resultado = AgenteMensagem.Resultado.SEM_SALDO;
+                        break;
+                    }
                     motor = doPlano;
                     rodada--;
                     continue;
