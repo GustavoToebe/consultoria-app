@@ -22,6 +22,23 @@ export const NOVIDADES: readonly Novidade[] = [
     "prs": []
   },
   {
+    "id": "nov-2026-12-sair-da-pasta",
+    "data": "2026-12-29",
+    "titulo": "Sair dos planos da pasta ficou mais direto",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Planos",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Ao sair com um só plano alterado na pasta, a janela mostra o que mudou e os botões Sair sem salvar, Continuar editando e Salvar e sair. Com mais de um, cada plano tem Descartar e Salvar.",
+    "corpo": "",
+    "prs": []
+  },
+  {
     "id": "nov-2026-12-assistente-explicado",
     "data": "2026-12-28",
     "titulo": "Assistente de IA: a tela agora explica como o Over aprende com você",
@@ -59,6 +76,25 @@ export const NOVIDADES: readonly Novidade[] = [
     "corpo": "",
     "prs": [
       579
+    ]
+  },
+  {
+    "id": "nov-2026-12-carga-e-ajustes",
+    "data": "2026-12-28",
+    "titulo": "Montar o peso da série ficou mais simples",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "aluno",
+    "area": "Treino",
+    "para": [],
+    "status": "publicado",
+    "link": "/aluno",
+    "video": null,
+    "capitulos": [],
+    "resumo": "\"Montagem\" agora é \"Carga e ajustes\": o total no topo, as anilhas a um toque e os ajustes do banco sem precisar dar nome à máquina. Na próxima vez, \"Usar\" repete tudo.",
+    "corpo": "",
+    "prs": [
+      589
     ]
   },
   {
@@ -139,6 +175,25 @@ export const NOVIDADES: readonly Novidade[] = [
     "corpo": "",
     "prs": [
       583
+    ]
+  },
+  {
+    "id": "nov-2026-12-proxima-atualizacao",
+    "data": "2026-12-28",
+    "titulo": "A próxima atualização aparece para o aluno mesmo depois da anterior",
+    "tipo": "correcao",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Alunos",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Ao mudar o período de uma pasta já respondida, a nova data passa a ser criada, e o Início do aluno mostra a próxima. A ficha avisa quando a pasta em uso está sem próxima atualização.",
+    "corpo": "Em **Editar pasta**, se o aluno já enviou a atualização e você mudar as datas, o app sugere **Copiar para outro período** para começar um ciclo novo. Salvar continua funcionando.",
+    "prs": [
+      585
     ]
   },
   {
