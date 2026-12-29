@@ -25,10 +25,11 @@ import java.util.stream.Collectors;
 class ProfissaoDaInscricao {
 
     /** O que basta de cada inscrição. */
-    record Linha(UUID id, UUID alunoId, UUID versaoId, String respostas) {
+    record Linha(UUID id, UUID alunoId, boolean aceita, UUID versaoId, String respostas) {
 
         static Linha de(Inscricao i) {
-            return new Linha(i.getId(), i.getAlunoId(), i.getQuestionarioVersaoId(), i.getRespostas());
+            return new Linha(i.getId(), i.getAlunoId(), i.getSituacao() == SituacaoInscricao.ACEITA,
+                    i.getQuestionarioVersaoId(), i.getRespostas());
         }
     }
 

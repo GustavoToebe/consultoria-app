@@ -25,6 +25,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /**
  * A fila de interessados vista pela equipe: a lista paginada e as contagens por situação, com os mesmos filtros
@@ -39,6 +40,8 @@ public class FilaDeInscricoesService {
     private final DetalheDaInscricao detalhes;
     private final MembrosDoFiltro membros;
     private final ProfissaoDaInscricao profissoes;
+    private final DestaquesDaInscricao destaques;
+    private final PassosDoAluno passos;
     private final EntityManager em;
 
     /** Ordem da lista: {@code FILA} é a padrão. */
@@ -46,8 +49,10 @@ public class FilaDeInscricoesService {
 
     FilaDeInscricoesService(InscricaoRepository inscricoes, InscricaoRetornoRepository retornos,
                             DetalheDaInscricao detalhes, MembrosDoFiltro membros, ProfissaoDaInscricao profissoes,
-                            EntityManager em) {
+                            DestaquesDaInscricao destaques, PassosDoAluno passos, EntityManager em) {
         this.profissoes = profissoes;
+        this.destaques = destaques;
+        this.passos = passos;
         this.em = em;
         this.inscricoes = inscricoes;
         this.retornos = retornos;
@@ -62,15 +67,24 @@ public class FilaDeInscricoesService {
      * {@code origem} = origens e/ou {@code NAO_INFORMADA}; {@code busca} = nome (sem acento), e-mail ou dígitos do WhatsApp
      * (4 ou mais); {@code de}/{@code ate} = entrada e {@code atividadeDe}/{@code atividadeAte} = última atividade (dias
      * de Brasília, cada ponta opcional); {@code semRetorno} e {@code esfriando} como em {@link FiltrosDaFila};
-     * {@code ordem} = {@link OrdemDaFila}, só da lista; {@code profissao} como em {@link FiltroDeProfissao}. As contagens
-     * usam todos menos a situação e a ordem.
+     * {@code ordem} = {@link OrdemDaFila}, só da lista; {@code profissao} como em {@link FiltroDeProfissao};
+     * {@code destaque} como em {@link DestaquesDaInscricao#filtro}; {@code passoPendente} = só aceitas com algum primeiro
+     * passo por fazer. As contagens usam todos menos a situação e a ordem.
      */
     public record Filtro(String situacao, UUID meus, List<String> responsavel, List<String> origem, String busca,
                          LocalDate de, LocalDate ate, LocalDate atividadeDe, LocalDate atividadeAte, UUID questionarioId,
-                         boolean semRetorno, boolean esfriando, String ordem, List<String> profissao) {
+                         boolean semRetorno, boolean esfriando, String ordem, List<String> profissao,
+                         List<String> destaque, boolean passoPendente) {
         public Filtro(String situacao, UUID meus, List<String> responsavel, List<String> origem, String busca,
                       LocalDate de, LocalDate ate, LocalDate atividadeDe, LocalDate atividadeAte) {
-            this(situacao, meus, responsavel, origem, busca, de, ate, atividadeDe, atividadeAte, null, false, false, null, null);
+            this(situacao, meus, responsavel, origem, busca, de, ate, atividadeDe, atividadeAte, null, false, false, null, null,
+                    null, false);
+        }
+
+        /** Para as opções do filtro "Profissão": os outros filtros, sem o dela. */
+        Filtro semProfissao() {
+            return new Filtro(situacao, meus, responsavel, origem, busca, de, ate, atividadeDe, atividadeAte, questionarioId,
+                    semRetorno, esfriando, ordem, null, destaque, passoPendente);
         }
     }
 
@@ -122,26 +136,43 @@ public class FilaDeInscricoesService {
      */
     @Transactional(readOnly = true)
     public Profissoes profissoes(Filtro f) {
-        List<ProfissaoDaInscricao.Linha> linhas = linhas(ler(f)
-                .especificacao(FiltrosDaFila.situacoes(f.situacao())).and(aceitasDoEscopo()));
+        FiltrosDaFila filtros = ler(f);
+        List<ProfissaoDaInscricao.Linha> linhas = linhas(filtros
+                .especificacao(FiltrosDaFila.situacoes(f.situacao())).and(recorte(filtros, f.semProfissao())));
         Map<UUID, String> achadas = profissoes.de(linhas);
         return FiltroDeProfissao.contar(linhas.stream().map(l -> achadas.get(l.id())).toList());
     }
 
     /**
-     * A trava e, se pedida, a profissão: o que vale por cima dos filtros da fila. A profissão sai das respostas pela versão
-     * de cada uma ({@link ProfissaoDaInscricao}), então é resolvida aqui e entra na consulta como lista de ids.
+     * A trava e, se pedidos, profissão, destaques e passo pendente: o que vale por cima dos filtros da fila. Os três saem de
+     * fora da linha (respostas pela versão de cada uma, dados do aluno), então são resolvidos aqui e entram na consulta como
+     * lista de ids.
      * shortcut: lê as respostas de quem passa nos outros filtros e manda os ids no {@code in} (teto de 65 mil parâmetros);
      * gravar a profissão numa coluna da inscrição se uma consultoria chegar perto disso.
      */
     private Specification<Inscricao> recorte(FiltrosDaFila filtros, Filtro f) {
         Specification<Inscricao> escopo = aceitasDoEscopo();
         FiltroDeProfissao pedido = FiltroDeProfissao.ler(f.profissao());
-        if (!pedido.filtra()) return escopo;
+        Map<String, List<String>> destaque = destaques.filtro(f.destaque());
+        if (!pedido.filtra() && destaque.isEmpty() && !f.passoPendente()) return escopo;
         List<ProfissaoDaInscricao.Linha> linhas = linhas(filtros.especificacao(null).and(escopo));
-        Map<UUID, String> achadas = profissoes.de(linhas);
-        List<UUID> ids = linhas.stream().map(ProfissaoDaInscricao.Linha::id)
-                .filter(id -> pedido.passa(achadas.get(id))).toList();
+        Stream<ProfissaoDaInscricao.Linha> passam = linhas.stream();
+        if (pedido.filtra()) {
+            Map<UUID, String> achadas = profissoes.de(linhas);
+            passam = passam.filter(l -> pedido.passa(achadas.get(l.id())));
+        }
+        if (!destaque.isEmpty()) {
+            var respostas = destaques.de(linhas);
+            passam = passam.filter(l -> DestaquesDaInscricao.passa(destaque, respostas.get(l.id())));
+        }
+        if (f.passoPendente()) {
+            var dosAlunos = passos.de(linhas);
+            passam = passam.filter(l -> {
+                var p = l.aceita() ? dosAlunos.get(l.alunoId()) : null;
+                return p != null && p.proximo() != null;
+            });
+        }
+        List<UUID> ids = passam.map(ProfissaoDaInscricao.Linha::id).toList();
         return escopo.and((root, consulta, cb) -> ids.isEmpty() ? cb.disjunction() : root.get("id").in(ids));
     }
 
@@ -149,10 +180,12 @@ public class FilaDeInscricoesService {
         var cb = em.getCriteriaBuilder();
         var consulta = cb.createTupleQuery();
         Root<Inscricao> root = consulta.from(Inscricao.class);
-        consulta.multiselect(root.get("id"), root.get("alunoId"), root.get("questionarioVersaoId"), root.get("respostas"))
+        consulta.multiselect(root.get("id"), root.get("alunoId"), root.get("situacao"), root.get("questionarioVersaoId"),
+                        root.get("respostas"))
                 .where(quais.toPredicate(root, consulta, cb));
         return em.createQuery(consulta).getResultList().stream().map(t -> new ProfissaoDaInscricao.Linha(
-                t.get(0, UUID.class), t.get(1, UUID.class), t.get(2, UUID.class), t.get(3, String.class))).toList();
+                t.get(0, UUID.class), t.get(1, UUID.class), t.get(2, SituacaoInscricao.class) == SituacaoInscricao.ACEITA,
+                t.get(3, UUID.class), t.get(4, String.class))).toList();
     }
 
     /** Soma (centavos) das propostas com valor em cada situação, com os mesmos filtros; zero sem nenhuma. */

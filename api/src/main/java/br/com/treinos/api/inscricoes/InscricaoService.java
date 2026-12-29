@@ -579,12 +579,29 @@ public class InscricaoService {
             throw new ConflictException("Esta pessoa já pagou pelo link, e encerrar não devolve o dinheiro. Confirme que está ciente "
                     + "para encerrar.", "PAGAMENTO_ONLINE_RECEBIDO");
         }
+        LocalDate chamar = r.chamarDeNovoEm();
+        if (chamar != null) validarChamarDeNovo(r.situacao(), chamar);
         String de = i.getSituacao().name();
         String detalhe = Buscas.opcional(r.detalhe());
         i.encerrar(r.situacao(), r.motivo(), detalhe, quem);
+        i.chamarDeNovo(chamar);
         historico.encerramento(i, de, r.motivo(), detalhe, quem);
         cobrancaOnline.cancelarAberto(i, quem);
         return detalhes.detalhe(inscricoes.saveAndFlush(i));
+    }
+
+    /**
+     * Só na desistência, de amanhã até 179 dias: a retenção de 180 dias roda de madrugada, e uma data mais longe poderia ser
+     * apagada antes do dia. Marcar a data não estende a retenção.
+     */
+    private static void validarChamarDeNovo(SituacaoInscricao situacao, LocalDate dia) {
+        if (situacao != SituacaoInscricao.DESISTIU) {
+            throw invalido("chamarDeNovoEm", "Só a desistência pode ser chamada de novo.");
+        }
+        LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
+        if (!dia.isAfter(hoje) || dia.isAfter(hoje.plusDays(InscricaoRetencao.PRAZO.toDays() - 1))) {
+            throw invalido("chamarDeNovoEm", "Escolha uma data de amanhã até 179 dias.");
+        }
     }
 
     /**

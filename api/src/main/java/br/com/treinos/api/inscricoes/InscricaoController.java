@@ -131,7 +131,8 @@ public class InscricaoController {
      * Fila filtrada (todos opcionais, combinados com E; {@link FiltrosDaFila}): {@code responsavel} e {@code origem}
      * repetíveis ({@code nenhum} e {@code NAO_INFORMADA} valem; {@code meus} junto de {@code responsavel} = 400), período
      * de entrada ({@code de}/{@code ate}) e de última atividade ({@code atividadeDe}/{@code atividadeAte}),
-     * {@code semRetorno} e {@code esfriando}. {@code ordem}: {@code FILA} (padrão), {@code SEM_ATIVIDADE}, {@code ENTRADA}
+     * {@code semRetorno} e {@code esfriando}. {@code destaque=perguntaId:valor} repetível e {@code passoPendente} (aceitas
+     * com primeiro passo por fazer). {@code ordem}: {@code FILA} (padrão), {@code SEM_ATIVIDADE}, {@code ENTRADA}
      * ou {@code RETORNO}. As contagens aceitam os mesmos filtros (sem a situação e a ordem), para o número de cada situação
      * bater com a lista e o Kanban.
      */
@@ -151,13 +152,14 @@ public class InscricaoController {
                                    @RequestParam(defaultValue = "false") boolean semRetorno,
                                    @RequestParam(defaultValue = "false") boolean esfriando,
                                    @RequestParam(required = false) String ordem,
+                                   @RequestParam(defaultValue = "false") boolean passoPendente,
                                    @RequestParam(defaultValue = "0") int pagina,
                                    @RequestParam(defaultValue = "30") int tamanho,
                                    // Como veio: um List<String> com um valor só seria partido na vírgula.
                                    @RequestParam MultiValueMap<String, String> parametros) {
         return fila.listar(new Filtro(situacao, meus ? eu.usuarioId() : null, responsavel, origem, busca, de, ate,
-                atividadeDe, atividadeAte, questionarioId, semRetorno, esfriando, ordem, parametros.get("profissao")),
-                pagina, tamanho);
+                atividadeDe, atividadeAte, questionarioId, semRetorno, esfriando, ordem, parametros.get("profissao"),
+                parametros.get("destaque"), passoPendente), pagina, tamanho);
     }
 
     @PreAuthorize("hasAuthority('PERM_INSCRICAO_LER')")
@@ -174,9 +176,11 @@ public class InscricaoController {
                                @RequestParam(required = false) UUID questionarioId,
                                @RequestParam(defaultValue = "false") boolean semRetorno,
                                @RequestParam(defaultValue = "false") boolean esfriando,
+                               @RequestParam(defaultValue = "false") boolean passoPendente,
                                @RequestParam MultiValueMap<String, String> parametros) {
         return fila.contar(new Filtro(null, meus ? eu.usuarioId() : null, responsavel, origem, busca, de, ate, atividadeDe,
-                atividadeAte, questionarioId, semRetorno, esfriando, null, parametros.get("profissao")));
+                atividadeAte, questionarioId, semRetorno, esfriando, null, parametros.get("profissao"),
+                parametros.get("destaque"), passoPendente));
     }
 
     /** Opções do filtro "Profissão": os mesmos filtros da lista (menos o próprio), com a {@code situacao} dela. */
@@ -194,9 +198,12 @@ public class InscricaoController {
                                  @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate atividadeAte,
                                  @RequestParam(required = false) UUID questionarioId,
                                  @RequestParam(defaultValue = "false") boolean semRetorno,
-                                 @RequestParam(defaultValue = "false") boolean esfriando) {
+                                 @RequestParam(defaultValue = "false") boolean esfriando,
+                                 @RequestParam(defaultValue = "false") boolean passoPendente,
+                                 @RequestParam MultiValueMap<String, String> parametros) {
         return fila.profissoes(new Filtro(situacao, meus ? eu.usuarioId() : null, responsavel, origem, busca, de, ate,
-                atividadeDe, atividadeAte, questionarioId, semRetorno, esfriando, null, null));
+                atividadeDe, atividadeAte, questionarioId, semRetorno, esfriando, null, null,
+                parametros.get("destaque"), passoPendente));
     }
 
     /** Troca o responsável de até 100 inscrições (nulo = sem responsável); tudo ou nada. */
