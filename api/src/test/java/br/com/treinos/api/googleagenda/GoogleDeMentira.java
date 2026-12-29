@@ -42,6 +42,8 @@ final class GoogleDeMentira {
     volatile boolean pelaMetade;
     /** A próxima alteração é aplicada, mas a resposta se perde (500). */
     volatile boolean respostaPerdida;
+    /** {@code /instances} volta sem a lista: resposta pela metade. */
+    volatile boolean instanciasPelaMetade;
     /** Resposta de {@code /instances} quando não é 200. */
     volatile int statusDasInstancias;
     /** Itens por página da lista. */
@@ -79,6 +81,7 @@ final class GoogleDeMentira {
         syncVencido = false;
         pelaMetade = false;
         statusDasInstancias = 200;
+        instanciasPelaMetade = false;
         respostaPerdida = false;
         porPagina = 250;
         guardados.clear();
@@ -172,6 +175,8 @@ final class GoogleDeMentira {
             responder(troca, 200, "{}");
         } else if (partes.length == 4 && statusDasInstancias != 200) {
             responder(troca, statusDasInstancias, "{}");
+        } else if (partes.length == 4 && instanciasPelaMetade) {
+            responder(troca, 200, "{}");
         } else if (partes.length == 4) {
             ObjectNode pagina = json.createObjectNode();
             instancias.getOrDefault(partes[0] + "/" + partes[2], List.of()).forEach(pagina.putArray("items")::add);

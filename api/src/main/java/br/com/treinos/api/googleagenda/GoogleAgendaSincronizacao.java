@@ -114,7 +114,6 @@ public class GoogleAgendaSincronizacao {
         if (!repositorio.pedirLeitura(c, intervaloDeLeitura, LIMITE_DE_LEITURA_EM_SEGUNDOS)) {
             return;
         }
-        repositorio.limparFalha(c, List.of(FalhaDoGoogle.ITEM_IGNORADO, FalhaDoGoogle.LIMITE_DE_EVENTOS));
         rodarConexao(c, transacao.execute(s -> repositorio.reservar(LOTE, RESERVA_EM_SEGUNDOS, c.id())), true);
     }
 
@@ -281,8 +280,9 @@ public class GoogleAgendaSincronizacao {
             return;
         }
         RetratoDoGoogle retrato = RetratoDoGoogle.de(evento);
-        // Com o título desligado, o que nasceu lá mantém o título de lá: nada do que foi escrito aqui sai.
-        if (!c.mostrarTitulo() && pessoal(item) && v != null && v.nasceuNoGoogle()) {
+        // Com o título desligado ou mascarado ("Reserva"), o que nasceu lá mantém o título de lá: nada o substitui.
+        if (pessoal(item) && v != null && v.nasceuNoGoogle()
+                && (!c.mostrarTitulo() || "Reserva".equals(evento.titulo()))) {
             evento = new GoogleCliente.Evento(evento.id(), null, evento.local(), evento.descricao(), evento.inicio(),
                     evento.fim(), evento.recorrencia());
             retrato = new RetratoDoGoogle(v.retrato() == null ? retrato.titulo() : v.retrato().titulo(), retrato.local(),

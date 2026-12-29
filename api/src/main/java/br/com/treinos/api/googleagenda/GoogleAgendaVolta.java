@@ -14,9 +14,11 @@ import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.Fuso;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.TransientDataAccessException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionException;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
@@ -75,6 +77,10 @@ class GoogleAgendaVolta {
         } catch (GoogleCliente.SyncVencido e) {
             leitura = google.listar(acesso, c.agendaId(), null);
         }
+        // O aviso de item ignorado só sai quando chega novidade de lá (o que falhar de novo volta a marcar).
+        if (leitura.eventos().stream().anyMatch(g -> novidade(c, g))) {
+            repositorio.limparFalha(c, List.of(FalhaDoGoogle.ITEM_IGNORADO, FalhaDoGoogle.LIMITE_DE_EVENTOS));
+        }
         Map<String, Lido> copiar = new LinkedHashMap<>();
         repositorio.seriesParaRecopiar(c).forEach(id -> copiar.put(id, null));
         int mudancas = 0;
@@ -97,6 +103,13 @@ class GoogleAgendaVolta {
         repositorio.concluirLeitura(c, leitura.proximoSyncToken());
     }
 
+    /** Algo além do eco do que já está ligado. */
+    private boolean novidade(Conexao c, Lido g) {
+        return repositorio.vinculo(c, g.id())
+                .map(v -> g.cancelado() || !RetratoDoGoogle.de(g).equals(v.retrato()))
+                .orElse(!g.cancelado());
+    }
+
     /** Cada evento na própria transação. */
     private boolean isolado(Conexao c, Supplier<Boolean> mudanca) {
         return semDerrubar(c, () -> TenantContext.executarComo(c.consultoriaId(),
@@ -105,17 +118,21 @@ class GoogleAgendaVolta {
 
     /**
      * Um evento ou série que dá erro (data fora da faixa, limite) fica de fora e é avisado, sem travar o resto. Google fora,
-     * conta recusada ou banco ocupado derrubam a leitura, para refazer depois.
+     * conta recusada, resposta pela metade ou falha do banco derrubam a leitura, para refazer depois.
      */
     private boolean semDerrubar(Conexao c, Supplier<Boolean> acao) {
         try {
             return acao.get();
-        } catch (GoogleCliente.Indisponivel | GoogleCliente.ContaRecusada | TransientDataAccessException e) {
+        } catch (GoogleCliente.Indisponivel | GoogleCliente.ContaRecusada | TransientDataAccessException
+                 | DataAccessResourceFailureException | TransactionException e) {
             throw e;
         } catch (ApiException e) {
             repositorio.marcarFalha(c, "LIMITE_DE_EVENTOS".equals(e.getCodigo()) ? FalhaDoGoogle.LIMITE_DE_EVENTOS
                     : FalhaDoGoogle.ITEM_IGNORADO);
         } catch (RuntimeException e) {
+            if (e instanceof GoogleCliente.Falha && "RESPOSTA_INVALIDA".equals(e.getMessage())) {
+                throw e;
+            }
             // Só a classe: a mensagem poderia trazer título ou local.
             LOG.warn("Evento do Google Agenda ignorado ({}).", e.getClass().getSimpleName());
             repositorio.marcarFalha(c, FalhaDoGoogle.ITEM_IGNORADO);
@@ -213,8 +230,9 @@ class GoogleAgendaVolta {
                 !la.local().equals(v.retrato().local()),
                 g.local(), mudouQuando ? quando.orElseThrow() : null);
         repositorio.gravarVinculo(c, v.com(la));
-        // Série fica na fila: o envio devolve as datas de exceção se o Google as perdeu.
-        if (!pendente && !atual.repete()) {
+        // Série fica na fila: o envio devolve as datas de exceção se o Google as perdeu. Sem equivalente no app (quando vazio),
+        // nunca: o envio desfaria a repetição de lá.
+        if (quando.isEmpty() || (!pendente && !atual.repete())) {
             repositorio.descartarDaFila(c, v.itemId());
         }
         return true;
@@ -240,6 +258,7 @@ class GoogleAgendaVolta {
             fora.cancelarOcorrencia(c.usuarioId(), o.eventoId(), o.dataOriginal());
             repositorio.removerVinculo(c, g.id());
             repositorio.descartarDaFila(c, v.itemId());
+            naoRegravar(c, o.eventoId());
             return true;
         }
         if (appMaisNovo) {
@@ -255,6 +274,7 @@ class GoogleAgendaVolta {
                 tituloSeMudou(g, la, v.retrato(), v.nasceuNoGoogle()), !la.local().equals(v.retrato().local()), g.local(),
                 q.data(), q.hora(),
                 q.duracao());
+        naoRegravar(c, o.eventoId());
         // Vazia = voltou a ser igual à série: o envio tira o evento à parte.
         if (alterada.isPresent()) {
             repositorio.gravarVinculo(c, v.com(la));
@@ -276,6 +296,11 @@ class GoogleAgendaVolta {
             return false;
         }
         if (!"EVENTO".equals(pai.origem()) || g.original() == null) {
+            return false;
+        }
+        // A repetição de lá não existe no app: ocorrência mudada lá não entra, senão o envio regravaria a regra.
+        if (!pai.nasceuNoGoogle() && pai.retrato() != null && pai.retrato().regraSemEquivalente()) {
+            repositorio.marcarFalha(c, FalhaDoGoogle.ITEM_IGNORADO);
             return false;
         }
         UUID serie = pai.itemId();
@@ -475,6 +500,14 @@ class GoogleAgendaVolta {
 
     private static boolean maisNovo(Lido g, Atual atual) {
         return g.atualizado() != null && g.atualizado().isAfter(atual.atualizadoEm());
+    }
+
+    /** Mexer numa alteração põe a série na fila; se lá ela repete de um jeito que o app não tem, ela não é reenviada. */
+    private void naoRegravar(Conexao c, UUID serie) {
+        if (repositorio.vinculoDoItem(c, serie).map(s -> s.retrato() != null && s.retrato().regraSemEquivalente())
+                .orElse(false)) {
+            repositorio.descartarDaFila(c, serie);
+        }
     }
 
     /** O app manda: o que está aqui volta para o Google e a mudança de lá não vale. */

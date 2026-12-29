@@ -532,6 +532,68 @@ class GoogleAgendaVoltaIntegrationTest extends AbstractIntegrationTest {
         assertThat(unico(admin).path("titulo").asString()).isEqualTo("Um inventado");
         assertThat(codigoDaFalha()).isEqualTo("ITEM_IGNORADO");
         assertThat(api.get("/agenda/google", admin, 200).path("sincronizadoEm").isNull()).isFalse();
+
+        // Abrir a Agenda sem novidade no Google não apaga o aviso; com novidade que entra, sim.
+        banco.update("update google_agenda_conexao set proxima_leitura = now() where consultoria_id = ?",
+                consultorias.getFirst());
+        api.post("/agenda/google/sincronizar", admin, Map.of(), 200);
+        assertThat(codigoDaFalha()).isEqualTo("ITEM_IGNORADO");
+        GOOGLE.noGoogle(agenda, la("nascido2", "Outro inventado", DIA.plusDays(1), "08:00", 30), Instant.now());
+        ler();
+        assertThat(codigoDaFalha()).isNull();
+    }
+
+    @Test
+    void respostaPelaMetadeNasDatasNaoPerdeAMudanca() throws Exception {
+        GOOGLE.noGoogle(agenda, la("nascido1", "Reunião inventada", DIA, "09:00", 60), Instant.now());
+        ler();
+        List<UUID> antes = eventosDe(admin);
+
+        GOOGLE.instanciasPelaMetade = true;
+        GOOGLE.instancias.put(agenda + "/nascido1", List.of(la("nascido1_a", "Reunião inventada", DIA, "09:00", 60),
+                la("nascido1_b", "Reunião inventada", DIA.plusWeeks(2), "09:00", 60)));
+        GOOGLE.noGoogle(agenda, quinzenal("nascido1", "Reunião inventada"), depois());
+        ler();
+        assertThat(eventosDe(admin)).isEqualTo(antes);
+
+        GOOGLE.instanciasPelaMetade = false;
+        ler();
+        assertThat(eventosDe(admin)).hasSize(2);
+    }
+
+    @Test
+    void comReservaNoTituloOQueNasceuNoGoogleMantemOTituloDeLa() throws Exception {
+        GOOGLE.noGoogle(agenda, la("nascido1", "Reserva: mesa inventada", DIA, "08:00", 30), Instant.now());
+        ler();
+        editar(eventosDe(admin).getFirst(), pedido("16:00", "Reserva: mesa inventada"));
+        ler();
+
+        assertThat(GOOGLE.guardado(agenda, "nascido1").path("summary").asString()).isEqualTo("Reserva: mesa inventada");
+        assertThat(GOOGLE.guardado(agenda, "nascido1").path("start").path("dateTime").asString()).contains("T16:00");
+    }
+
+    @Test
+    void serieDoAppComRepeticaoSoDoGoogleNaoEReescritaPorMudancaDeLa() throws Exception {
+        Map<String, Object> semanal = pedido("09:00", "Treino inventado");
+        semanal.put("repeticao", Map.of("tipo", "SEMANAL", "diasDaSemana", List.of(DIA.getDayOfWeek().name())));
+        UUID id = UUID.fromString(api.post("/agenda/eventos", admin, semanal, 200).path("id").asString());
+        ler();
+        GOOGLE.noGoogle(agenda, quinzenal(hex(id), "Treino inventado"), depois());
+        ler();
+
+        GOOGLE.noGoogle(agenda, quinzenal(hex(id), "Outro nome inventado"), depois());
+        ObjectNode cancelada = json.createObjectNode().put("id", hex(id) + "_x").put("status", "cancelled")
+                .put("recurringEventId", hex(id));
+        cancelada.putObject("originalStartTime").put("dateTime", DIA.plusWeeks(2) + "T09:00:00-03:00");
+        GOOGLE.noGoogle(agenda, cancelada, depois());
+        ler();
+        ler();
+
+        assertThat(evento(admin, id).path("titulo").asString()).isEqualTo("Outro nome inventado");
+        assertThat(evento(admin, id).path("repeticao").path("tipo").asString()).isEqualTo("SEMANAL");
+        assertThat(banco.queryForObject("select count(*) from evento_agenda_excecao where evento_id = ?", Integer.class, id))
+                .isZero();
+        assertThat(GOOGLE.guardado(agenda, hex(id)).path("recurrence").get(0).asString()).contains("INTERVAL=2");
     }
 
     @Test

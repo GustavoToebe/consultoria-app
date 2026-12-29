@@ -38,6 +38,11 @@ record RetratoDoGoogle(String titulo, String local, String quando) {
     static final int DURACAO_MINIMA = 5;
     static final int DURACAO_MAXIMA = 1440;
 
+    /** A repetição guardada é uma que o app não tem (ficaram as linhas do Google, não uma {@link Regra}). */
+    boolean regraSemEquivalente() {
+        return quando.contains("|") && !quando.contains("|Regra[");
+    }
+
     static RetratoDoGoogle de(GoogleCliente.Evento e) {
         return de(e.titulo(), e.descricao(), e.local(), e.inicio(), e.fim(), e.recorrencia());
     }
