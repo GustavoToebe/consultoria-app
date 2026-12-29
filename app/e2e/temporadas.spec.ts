@@ -74,7 +74,8 @@ test('Início e Conquistas na temporada: quanto falta, a atual em destaque, o me
     await expect(page.getByText('Faltam 25 XP para Bronze II')).toBeVisible();
     await semRolagemLateral(page);
     if (largura === 390 || largura === 1280) {
-      await page.getByText('Termina em 23 dias').scrollIntoViewIfNeeded();
+      // A largura acabou de mudar: o cartão pode ser remontado no meio da rolagem.
+      await expect(() => page.getByText('Termina em 23 dias').scrollIntoViewIfNeeded({ timeout: 2000 })).toPass();
       await capturar(page, `inicio-${largura}`);
     }
   }
@@ -86,8 +87,11 @@ test('Início e Conquistas na temporada: quanto falta, a atual em destaque, o me
     await expect(page.getByRole('button', { name: /Ver o resumo$/ })).toHaveCount(2);
     await semRolagemLateral(page);
     // Sem faixa vazia: a última temporada da linha vai até a borda do cartão, como o conteúdo de cima.
-    const [ultima, melhor] = await Promise.all([page.getByRole('button', { name: /^Pré-temporada 2026/ }).boundingBox(), page.getByTestId('melhor-rank').boundingBox()]);
-    expect(Math.abs(ultima!.x + ultima!.width - (melhor!.x + melhor!.width))).toBeLessThanOrEqual(2);
+    // Medida com a grade já assentada na largura nova.
+    await expect.poll(async () => {
+      const [ultima, melhor] = await Promise.all([page.getByRole('button', { name: /^Pré-temporada 2026/ }).boundingBox(), page.getByTestId('melhor-rank').boundingBox()]);
+      return Math.abs(ultima!.x + ultima!.width - (melhor!.x + melhor!.width));
+    }).toBeLessThanOrEqual(2);
     await capturar(page, `conquistas-${largura}`);
   }
   await page.setViewportSize({ width: 390, height: 900 });
