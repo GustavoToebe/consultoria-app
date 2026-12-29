@@ -32,7 +32,7 @@ import java.util.UUID;
 
 /**
  * Contas e o saldo registrado: saldo inicial + entradas - saídas ± transferências, da data inicial até hoje. Entram as
- * cobranças pagas (o líquido quando informado, senão o bruto; desfazer a baixa ou estornar as tira) e os lançamentos
+ * cobranças pagas (o líquido quando informado, senão o bruto, menos a retenção; desfazer a baixa ou estornar as tira) e os lançamentos
  * realizados. Quem não tem conta fica fora. O nome da conta nunca vai a log nem a auditoria.
  */
 @Service
@@ -43,18 +43,21 @@ public class ContaFinanceiraService {
     private final ContasDaBaixa daBaixa;
     private final CobrancaAlunoRepository cobrancas;
     private final LancamentoFinanceiroRepository lancamentos;
+    private final SerieDeLancamentoRepository series;
     private final ConsultoriaRepository consultorias;
     private final ArquivosDeComprovante comprovantes;
     private final Auditoria auditoria;
 
     ContaFinanceiraService(ContaFinanceiraRepository contas, ContaPadraoRepository padroes, ContasDaBaixa daBaixa,
                  CobrancaAlunoRepository cobrancas, LancamentoFinanceiroRepository lancamentos,
-                 ConsultoriaRepository consultorias, ArquivosDeComprovante comprovantes, Auditoria auditoria) {
+                 SerieDeLancamentoRepository series, ConsultoriaRepository consultorias,
+                 ArquivosDeComprovante comprovantes, Auditoria auditoria) {
         this.contas = contas;
         this.padroes = padroes;
         this.daBaixa = daBaixa;
         this.cobrancas = cobrancas;
         this.lancamentos = lancamentos;
+        this.series = series;
         this.consultorias = consultorias;
         this.comprovantes = comprovantes;
         this.auditoria = auditoria;
@@ -101,9 +104,13 @@ public class ContaFinanceiraService {
         return resposta(id);
     }
 
-    /** Arquivar tira a conta dos padrões: nada novo cai nela. O histórico e o saldo ficam. */
+    /**
+     * Arquivar tira a conta dos padrões, das repetições ativas e do que está a pagar: nada novo cai nela. O histórico e o saldo
+     * ficam.
+     */
     @Transactional
     public ContaResponse arquivar(UUID id, boolean arquivar) {
+        consultorias.travar(TenantContext.get());
         ContaFinanceira conta = paraAlterar(id);
         if (conta.arquivada() != arquivar) {
             conta.arquivar(arquivar);
@@ -111,6 +118,11 @@ public class ContaFinanceiraService {
                 padroes.deleteAll(padroes.findByContaId(id));
             }
             contas.saveAndFlush(conta);
+            if (arquivar) {
+                // Séries antes: a ocorrência que a rotina estiver criando nasce antes do update dos lançamentos.
+                series.tirarConta(TenantContext.get(), id);
+                lancamentos.tirarContaDosAPagar(TenantContext.get(), id);
+            }
             auditoria.registrarEvento("CONTA_FINANCEIRA_ALTERADA", "CONTA_FINANCEIRA", id,
                     arquivar ? "Arquivou uma conta do financeiro." : "Desarquivou uma conta do financeiro.");
         }

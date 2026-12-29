@@ -36,6 +36,11 @@ class ContasDaBaixa {
                 .orElse(null);
     }
 
+    @Transactional(propagation = Propagation.MANDATORY)
+    boolean arquivada(UUID id) {
+        return id != null && contas.findById(id).map(ContaFinanceira::arquivada).orElse(false);
+    }
+
     /** A conta que o treinador escolheu para um registro; a arquivada só passa se já era a do registro ({@code atual}). */
     @Transactional(propagation = Propagation.MANDATORY)
     UUID usar(UUID escolhida, UUID atual) {

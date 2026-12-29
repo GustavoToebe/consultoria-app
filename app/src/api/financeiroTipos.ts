@@ -454,10 +454,11 @@ export interface LancamentoRequest {
   /** Texto livre; a API o liga à categoria cadastrada quando não vem `categoriaId`. */
   categoria?: string | null;
   versao?: number | null;
-  /** Obrigatório ao criar: o mesmo de novo não duplica. */
+  /** Mande sempre ao criar: o mesmo de novo não duplica (com outro conteúdo, 409 `PEDIDO_JA_USADO`). */
   pedidoId?: string;
   categoriaId?: string | null;
   contaId?: string | null;
+  /** Mande sempre ao editar: sem ela, conta, para quem, forma e observação omitidos ficam como estão. */
   situacao?: SituacaoDeLancamento | null;
   /** Só ao criar uma saída. `parcelas` (2 a 24) só no parcelado. */
   repeticao?: Repeticao | null;
@@ -677,8 +678,9 @@ export interface ResultadoDoMes {
   resultadoCentavos: number | null;
 }
 
-/** Só o que tem líquido informado pelo provedor; nada é estimado. */
+/** Só o que tem líquido informado pelo provedor, já sem a retenção da plataforma; nada é estimado. */
 export interface Liquido {
+  /** Sempre falso, para o app antigo não mostrar o bruto como líquido: decida por `liquidoCentavos`. */
   disponivel: boolean;
   motivo: string | null;
   brutoCentavos: number | null;

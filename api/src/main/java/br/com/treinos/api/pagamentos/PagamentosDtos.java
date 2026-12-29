@@ -498,8 +498,9 @@ public final class PagamentosDtos {
     // ---- Lançamentos avulsos ----
 
     /**
-     * {@code pedidoId} é obrigatório ao criar (o mesmo de novo devolve o que já foi gravado). {@code situacao} nula: ao criar,
-     * pago (saída com data futura, a pagar); ao editar, a que já tem. {@code categoria} em texto vira a categoria cadastrada,
+     * {@code pedidoId}: o mesmo de novo devolve o que já foi gravado (outro conteúdo, 409); sem ele (app instalado), grava
+     * sempre. {@code situacao} nula: ao criar, pago (saída com data futura, a pagar); ao editar, a que já tem, e conta, para
+     * quem, forma e observação omitidos ficam como estão. {@code categoria} em texto vira a categoria cadastrada,
      * quando não vem {@code categoriaId}. {@code data}: quando saiu ou entrou; a pagar, o vencimento. {@code repeticao} e
      * {@code parcelas} só valem ao criar; {@code escopo}, ao editar um item que se repete (nulo = só este).
      */
@@ -596,8 +597,8 @@ public final class PagamentosDtos {
                                  Long saidasAvulsasCentavos, Long resultadoCentavos) { }
 
     /**
-     * Só o que tem valor informado, sem estimar: {@code liquidoCentavos} soma o líquido gravado nas cobranças pagas do período
-     * (nulo sem nenhum) e {@code cobrancasSemLiquido} conta as pagas que ficaram de fora. {@code brutoCentavos}: o recebido.
+     * Só o que tem valor informado, sem estimar: {@code liquidoCentavos} soma o líquido gravado nas cobranças pagas do período,
+     * menos a retenção da plataforma (nulo sem nenhum; {@code disponivel} é sempre falso, para o app instalado) e {@code cobrancasSemLiquido} conta as pagas que ficaram de fora. {@code brutoCentavos}: o recebido.
      */
     public record Liquido(boolean disponivel, String motivo, Long brutoCentavos, Long liquidoCentavos, long cobrancasSemLiquido) { }
 

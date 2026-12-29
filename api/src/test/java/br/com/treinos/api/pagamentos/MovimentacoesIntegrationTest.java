@@ -3,6 +3,7 @@ package br.com.treinos.api.pagamentos;
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
 import br.com.treinos.api.MinioDeTeste;
+import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.pagamentos.provedor.InfinitePay;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.Fuso;
@@ -43,6 +44,7 @@ class MovimentacoesIntegrationTest extends AbstractIntegrationTest {
     @Autowired private RotinaDeLancamentos rotina;
     @Autowired private BaixaDeCobranca baixaDeCobranca;
     @Autowired private PlatformTransactionManager transacoes;
+    @Autowired private ConsultoriaRepository consultorias;
 
     private final LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
     private ApiDeTeste api;
@@ -283,7 +285,8 @@ class MovimentacoesIntegrationTest extends AbstractIntegrationTest {
         jdbc.update("update cobranca_aluno set provedor = 'ASAAS', forma = 'PIX', valor_liquido_centavos = 9801 where id = ?::uuid",
                 paga.get("id").asString());
         JsonNode depois = api.get("/financeiro/painel", admin, 200).get("liquido");
-        assertThat(depois.get("disponivel").asBoolean()).isTrue();
+        // Sempre falso: o app instalado mostraria o bruto como líquido. O atual decide por liquidoCentavos.
+        assertThat(depois.get("disponivel").asBoolean()).isFalse();
         assertThat(depois.get("liquidoCentavos").asLong()).isEqualTo(9_801);
         assertThat(depois.get("cobrancasSemLiquido").asLong()).isEqualTo(1);
     }
@@ -362,6 +365,172 @@ class MovimentacoesIntegrationTest extends AbstractIntegrationTest {
                     "/financeiro/lancamentos", "/financeiro/lancamentos/" + lancamento + "/comprovante")) {
                 api.get(rota, quem, 403);
             }
+        }
+    }
+
+    @Test
+    void appInstaladoEditaSemApagarOQueNaoConhece() throws Exception {
+        String banco = conta("Banco fictício", "BANCO", 0, hoje.minusDays(5));
+        Map<String, Object> completo = corpo("Fornecedor fictício", "SAIDA", 100, hoje);
+        completo.put("contaId", banco);
+        completo.put("paraQuem", "Alguém fictício");
+        completo.put("forma", "PIX");
+        completo.put("observacao", "Nota fictícia");
+        String id = api.post("/financeiro/lancamentos", admin, completo, 200).get("id").asString();
+
+        Map<String, Object> antigo = corpo("Editado", "SAIDA", 200, hoje);
+        antigo.remove("pedidoId");
+        antigo.put("versao", 0);
+        JsonNode editado = api.put("/financeiro/lancamentos/" + id, admin, antigo, 200);
+        assertThat(editado.get("contaId").asString()).isEqualTo(banco);
+        assertThat(editado.get("paraQuem").asString()).isEqualTo("Alguém fictício");
+        assertThat(editado.get("forma").asString()).isEqualTo("PIX");
+        assertThat(editado.get("observacao").asString()).isEqualTo("Nota fictícia");
+
+        // A tela nova manda a situação: aí o PUT substitui e o omitido é apagado.
+        antigo.put("situacao", "PAGO");
+        antigo.put("versao", editado.get("versao").asLong());
+        JsonNode limpo = api.put("/financeiro/lancamentos/" + id, admin, antigo, 200);
+        for (String campo : List.of("contaId", "paraQuem", "forma", "observacao")) {
+            assertThat(limpo.get(campo).isNull()).as(campo).isTrue();
+        }
+
+        // Sem pedidoId (app instalado) grava, e cada envio é um lançamento.
+        antigo.remove("versao");
+        antigo.remove("situacao");
+        api.post("/financeiro/lancamentos", admin, antigo, 200);
+        api.post("/financeiro/lancamentos", admin, antigo, 200);
+        assertThat(total()).isEqualTo(3);
+    }
+
+    @Test
+    void entradaAntigaComDataFuturaContinuaEditavel() throws Exception {
+        jdbc.update("insert into lancamento_financeiro(id, consultoria_id, data, descricao, valor_centavos, tipo) "
+                + "values (gen_random_uuid(), ?::uuid, ?::date, 'Entrada antiga', 100, 'ENTRADA')",
+                consultoria(), hoje.plusDays(3).toString());
+        rotina.rodarNa(consultoria(), hoje);
+        JsonNode entrada = api.get("/financeiro/lancamentos", admin, 200).get("itens").get(0);
+        assertThat(entrada.get("situacao").asString()).isEqualTo("A_PAGAR");
+        assertThat(api.get("/financeiro/painel", admin, 200).get("resultadoDoMes").get("entradasAvulsasCentavos").asLong())
+                .isZero();
+
+        Map<String, Object> antigo = corpo("Entrada corrigida", "ENTRADA", 100, hoje.plusDays(3));
+        antigo.put("versao", entrada.get("versao").asLong());
+        String caminho = "/financeiro/lancamentos/" + entrada.get("id").asString();
+        JsonNode editada = api.put(caminho, admin, antigo, 200);
+        assertThat(editada.get("situacao").asString()).isEqualTo("A_PAGAR");
+        antigo.put("data", hoje.toString());
+        antigo.put("situacao", "PAGO");
+        antigo.put("versao", editada.get("versao").asLong());
+        assertThat(api.put(caminho, admin, antigo, 200).get("situacao").asString()).isEqualTo("PAGO");
+    }
+
+    @Test
+    void arquivarTiraAContaDaRepeticaoEDoQueEstaAPagar() throws Exception {
+        String banco = conta("Banco fictício", "BANCO", 0, hoje.minusDays(5));
+        Map<String, Object> mensal = corpo("Assinatura fictícia", "SAIDA", 100, hoje);
+        mensal.put("repeticao", "MENSAL");
+        mensal.put("situacao", "PAGO");
+        mensal.put("contaId", banco);
+        api.post("/financeiro/lancamentos", admin, mensal, 200);
+        assertThat(porParcela(admin, 2).get("contaId").asString()).isEqualTo(banco);
+
+        api.post("/financeiro/contas/" + banco + "/arquivar", admin, Map.of(), 200);
+        assertThat(porParcela(admin, 2).get("contaId").isNull()).isTrue();
+        JsonNode paga = porParcela(admin, 1);
+        assertThat(paga.get("contaId").asString()).isEqualTo(banco);
+
+        // Editar a paga "esta e as próximas" não devolve a conta arquivada à série.
+        Map<String, Object> editar = corpo("Assinatura fictícia", "SAIDA", 150, hoje);
+        editar.put("contaId", banco);
+        editar.put("situacao", "PAGO");
+        editar.put("escopo", "ESTA_E_PROXIMAS");
+        editar.put("versao", paga.get("versao").asLong());
+        api.put("/financeiro/lancamentos/" + paga.get("id").asString(), admin, editar, 200);
+        assertThat(porParcela(admin, 2).get("contaId").isNull()).isTrue();
+        assertThat(jdbc.queryForObject("select count(*) from serie_de_lancamento where consultoria_id = ?::uuid "
+                + "and conta_id is not null", Long.class, consultoria())).isZero();
+    }
+
+    @Test
+    void mesmoPedidoComOutroConteudoEConflito() throws Exception {
+        Map<String, Object> lancamento = corpo("Compra fictícia", "SAIDA", 100, hoje);
+        lancamento.put("categoria", "Material fictício");
+        api.post("/financeiro/lancamentos", admin, lancamento, 200);
+        api.post("/financeiro/lancamentos", admin, lancamento, 200);
+        lancamento.put("valorCentavos", 101);
+        assertThat(api.post("/financeiro/lancamentos", admin, lancamento, 409).get("codigo").asString())
+                .isEqualTo("PEDIDO_JA_USADO");
+        assertThat(total()).isEqualTo(1);
+
+        String origem = conta("Banco fictício", "BANCO", 0, hoje);
+        String destino = conta("Em mãos", "DINHEIRO", 0, hoje);
+        Map<String, Object> transferencia = new LinkedHashMap<>(Map.of("pedidoId", UUID.randomUUID(), "origemId", origem,
+                "destinoId", destino, "valorCentavos", 1, "data", hoje.toString()));
+        api.post("/financeiro/transferencias", admin, transferencia, 200);
+        transferencia.put("valorCentavos", 2);
+        assertThat(api.post("/financeiro/transferencias", admin, transferencia, 409).get("codigo").asString())
+                .isEqualTo("PEDIDO_JA_USADO");
+        assertThat(saldo(destino)).isEqualTo(1);
+    }
+
+    @Test
+    void categoriaArquivadaNaoVoltaPeloNome() throws Exception {
+        Map<String, Object> corpo = corpo("Anúncio fictício", "SAIDA", 100, hoje);
+        corpo.put("categoria", "Marketing");
+        String id = api.post("/financeiro/lancamentos", admin, corpo, 200).get("id").asString();
+        api.post("/financeiro/categorias/" + categoria("Marketing").get("id").asString() + "/arquivar", admin, Map.of(), 200);
+
+        Map<String, Object> novo = corpo("Outro", "SAIDA", 100, hoje);
+        novo.put("categoria", "marketing");
+        assertThat(api.post("/financeiro/lancamentos", admin, novo, 409).get("codigo").asString())
+                .isEqualTo("CATEGORIA_ARQUIVADA");
+        // Quem já a tinha continua com ela (o app instalado reenvia o nome a cada edição), e o legado ainda a recebe.
+        corpo.put("versao", 0);
+        assertThat(api.put("/financeiro/lancamentos/" + id, admin, corpo, 200).get("categoria").asString()).isEqualTo("Marketing");
+        legado("Antiga", hoje, "Marketing");
+        rotina.rodarNa(consultoria(), hoje);
+        assertThat(jdbc.queryForObject("select categoria_id::text from lancamento_financeiro where consultoria_id = ?::uuid "
+                + "and descricao = 'Antiga'", String.class, consultoria())).isEqualTo(categoria("Marketing").get("id").asString());
+    }
+
+    @Test
+    void estaEAsProximasAPartirDeUmPagoNaoFingeExcluir() throws Exception {
+        Map<String, Object> mensal = corpo("Assinatura fictícia", "SAIDA", 100, hoje);
+        mensal.put("repeticao", "MENSAL");
+        JsonNode paga = api.post("/financeiro/lancamentos", admin, mensal, 200);
+        String exclusao = "/financeiro/lancamentos/" + paga.get("id").asString() + "?escopo=ESTA_E_PROXIMAS&versao="
+                + paga.get("versao").asLong();
+        assertThat(api.delete(exclusao, admin, 409).get("codigo").asString()).isEqualTo("LANCAMENTO_PAGO");
+        assertThat(total()).isEqualTo(2);
+        assertThat(jdbc.queryForObject("select count(*) from serie_de_lancamento where consultoria_id = ?::uuid "
+                + "and encerrada_em is null", Long.class, consultoria())).isEqualTo(1);
+    }
+
+    @Test
+    void rotinaTravaAConsultoriaAntesDeMexerNosLancamentos() throws Exception {
+        UUID consultoria = consultoria();
+        legado("Antiga", hoje, "Categoria fictícia");
+        var tx = new TransactionTemplate(transacoes);
+        Thread emParalelo = new Thread(() -> rotina.rodarNa(consultoria, hoje));
+        tx.executeWithoutResult(s -> {
+            consultorias.travar(consultoria);
+            emParalelo.start();
+            esperarAlguemNaTrava();
+            // A rotina está parada na consultoria sem ter travado linha: o nowait passa.
+            assertThat(jdbc.queryForList("select id from lancamento_financeiro where consultoria_id = ?::uuid for update nowait",
+                    consultoria)).hasSize(1);
+        });
+        emParalelo.join(30_000);
+        assertThat(jdbc.queryForObject("select situacao from lancamento_financeiro where consultoria_id = ?::uuid",
+                String.class, consultoria)).isEqualTo("PAGO");
+    }
+
+    private void esperarAlguemNaTrava() {
+        long limite = System.nanoTime() + 20_000_000_000L;
+        while (jdbc.queryForObject("select count(*) from pg_locks where not granted", Long.class) == 0) {
+            assertThat(System.nanoTime()).as("a rotina não chegou na trava").isLessThan(limite);
+            Thread.onSpinWait();
         }
     }
 

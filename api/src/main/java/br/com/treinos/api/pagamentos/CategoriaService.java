@@ -17,7 +17,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -134,25 +133,29 @@ public class CategoriaService {
                     new ApiError.FieldError("categoriaId", "Essa categoria não serve para este tipo de lançamento.")));
         }
         if (c.arquivada() && !id.equals(atual)) {
-            throw new ConflictException("Esta categoria está arquivada. Escolha outra.", "CATEGORIA_ARQUIVADA");
+            throw arquivada();
         }
         return c;
     }
 
-    /** Pelo nome digitado (sem caixa nem acento): a cadastrada que serve para o tipo ou, sem ela, uma nova. */
+    static ConflictException arquivada() {
+        return new ConflictException("Esta categoria está arquivada. Escolha outra.", "CATEGORIA_ARQUIVADA");
+    }
+
+    /**
+     * Pelo nome digitado (sem caixa nem acento): a cadastrada que serve para o tipo (a ativa primeiro) ou, sem nenhuma, uma
+     * nova. Pode devolver arquivada: a conversão do legado a usa; quem atende a tela recusa.
+     */
     @Transactional(propagation = Propagation.MANDATORY)
     CategoriaFinanceira porNome(String digitado, TipoDeLancamento tipo) {
         garantirProntas();
         travar();
         String nome = limpo(digitado);
         String chave = Buscas.semAcento(nome);
-        for (GrupoDeCategoria grupo : gruposDe(tipo)) {
-            Optional<CategoriaFinanceira> ja = categorias.findByGrupoAndChave(grupo, chave);
-            if (ja.isPresent()) {
-                return ja.get();
-            }
-        }
-        return categorias.saveAndFlush(new CategoriaFinanceira(null, nome, gruposDe(tipo).getFirst()));
+        List<CategoriaFinanceira> ja = gruposDe(tipo).stream()
+                .flatMap(grupo -> categorias.findByGrupoAndChave(grupo, chave).stream()).toList();
+        return ja.stream().filter(c -> !c.arquivada()).findFirst().or(() -> ja.stream().findFirst())
+                .orElseGet(() -> categorias.saveAndFlush(new CategoriaFinanceira(null, nome, gruposDe(tipo).getFirst())));
     }
 
     @Transactional(propagation = Propagation.MANDATORY)

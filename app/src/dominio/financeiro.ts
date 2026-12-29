@@ -885,7 +885,8 @@ export function venceuNoPeriodoParaTela(
 
 /** Líquido: só o que o provedor informou, dizendo quantas cobranças ficaram de fora; nunca um desconto inventado. */
 export function liquidoParaTela(l: Liquido | null | undefined): { valor: string; detalhe: string } {
-  if (!l || !l.disponivel) {
+  // `disponivel` é sempre falso (app antigo); o que vale é haver líquido informado.
+  if (!l || l.liquidoCentavos == null) {
     const bruto = l && l.brutoCentavos !== null && l.brutoCentavos !== undefined ? ` Bruto: ${centavosParaTela(l.brutoCentavos)}.` : '';
     return {
       valor: TEXTO_LIQUIDO_INDISPONIVEL,

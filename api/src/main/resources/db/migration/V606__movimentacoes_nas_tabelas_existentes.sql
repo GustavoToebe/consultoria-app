@@ -15,5 +15,10 @@ ALTER TABLE lancamento_financeiro
     ADD COLUMN serie_id         uuid,
     ADD COLUMN serie_numero     integer;
 
+-- retencao_centavos: o valor fixo do split enviado ao Asaas quando a cobrança é criada lá; o netValue ainda não o desconta.
 ALTER TABLE cobranca_aluno
-    ADD COLUMN conta_id uuid;
+    ADD COLUMN conta_id          uuid,
+    ADD COLUMN retencao_centavos bigint;
+
+ALTER TABLE inscricao_cobranca
+    ADD COLUMN retencao_centavos bigint;

@@ -94,7 +94,7 @@ public class LancamentoController {
         lancamentos.excluir(id, versao, escopo);
     }
 
-    /** PDF ou JPEG de até 10 MB; substitui o anterior. */
+    /** PDF ou JPEG de até 5 MB; substitui o anterior. */
     @PreAuthorize(ALTERAR)
     @PostMapping(value = COMPROVANTE, consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public LancamentoResponse anexar(@PathVariable UUID id, @RequestPart("arquivo") MultipartFile arquivo) throws IOException {

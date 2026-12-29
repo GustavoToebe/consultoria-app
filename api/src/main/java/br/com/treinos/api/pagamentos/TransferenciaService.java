@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 /** Transferência entre contas: um registro, duas pontas, nunca receita nem despesa. A descrição não vai a log nem a auditoria. */
@@ -45,7 +46,7 @@ public class TransferenciaService {
                 page.getTotalElements(), Math.max(0, pagina));
     }
 
-    /** O mesmo {@code pedidoId} de novo devolve o que já foi gravado, sem gravar nem auditar. */
+    /** O mesmo {@code pedidoId} de novo devolve o que já foi gravado, sem gravar nem auditar; com outro conteúdo é 409. */
     @Transactional
     public TransferenciaResponse criar(TransferenciaRequest r, UUID usuarioId) {
         if (r.pedidoId() == null) {
@@ -54,7 +55,13 @@ public class TransferenciaService {
         consultorias.travar(TenantContext.get());
         var repetida = transferencias.findByPedidoId(r.pedidoId());
         if (repetida.isPresent()) {
-            return resposta(repetida.get());
+            TransferenciaFinanceira ja = repetida.get();
+            if (!ja.getOrigemId().equals(r.origemId()) || !ja.getDestinoId().equals(r.destinoId())
+                    || ja.getValorCentavos() != r.valorCentavos() || !ja.getData().equals(r.data())
+                    || !Objects.equals(ja.getDescricao(), Buscas.opcional(r.descricao()))) {
+                throw new ConflictException("Este pedido já foi usado em outra transferência.", "PEDIDO_JA_USADO");
+            }
+            return resposta(ja);
         }
         TransferenciaFinanceira t = new TransferenciaFinanceira(r.pedidoId(), usuarioId);
         preencher(t, r);

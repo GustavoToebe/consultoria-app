@@ -62,6 +62,11 @@ public interface LancamentoFinanceiroRepository extends JpaRepository<Lancamento
             + "where l.consultoriaId = :consultoriaId and l.contaId is null and l.data between :de and :ate and " + REALIZADO)
     int definirContaNosSemConta(UUID consultoriaId, UUID contaId, LocalDate de, LocalDate ate);
 
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update LancamentoFinanceiro l set l.contaId = null, l.versao = l.versao + 1 where l.consultoriaId = :consultoriaId "
+            + "and l.contaId = :contaId and l.situacao = br.com.treinos.api.pagamentos.SituacaoDeLancamento.A_PAGAR")
+    void tirarContaDosAPagar(UUID consultoriaId, UUID contaId);
+
     // ---- conversão do que veio antes desta frente (RotinaDeLancamentos) ----
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)

@@ -238,8 +238,10 @@ public class LinkPreAceiteService {
         if (!mesma) {
             throw new ConflictException("O recebimento online mudou enquanto o link era gerado. Tente de novo.", "CONFLITO_EDICAO");
         }
-        cobrancas.saveAndFlush(new CobrancaPreAceite(p.id(), p.pedido().inscricaoId(), p.pedido().planoComercialId(), p.provedor(),
-                g.referencia(), g.url(), g.slug(), p.pedido().valorCentavos(), p.validade(), usuarioId));
+        CobrancaPreAceite link = new CobrancaPreAceite(p.id(), p.pedido().inscricaoId(), p.pedido().planoComercialId(),
+                p.provedor(), g.referencia(), g.url(), g.slug(), p.pedido().valorCentavos(), p.validade(), usuarioId);
+        link.reter(p.split() == null ? null : p.split().retencaoTotalCentavos());
+        cobrancas.saveAndFlush(link);
         if (INFINITEPAY.equals(p.provedor())) {
             avisos.registrarContaDoLink(p.consultoriaId(), p.id(), p.infinitePay().conta());
         }

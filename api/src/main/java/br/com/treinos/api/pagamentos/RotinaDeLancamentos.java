@@ -82,6 +82,8 @@ public class RotinaDeLancamentos {
     }
 
     private void converter(UUID consultoriaId, LocalDate hoje) {
+        // Antes de qualquer linha, como quem cria: travar depois (na categoria) daria deadlock.
+        consultorias.travar(consultoriaId);
         lancamentos.converterPagos(consultoriaId, hoje);
         lancamentos.converterAPagar(consultoriaId, hoje);
         // A projeção é lida inteira antes de gravar: criar a categoria e ligar as linhas limpam a sessão.

@@ -113,6 +113,10 @@ public class CobrancaAluno {
     private final List<String> asaasOrfas = new ArrayList<>();
     @Column(name = "valor_liquido_centavos")
     private Long valorLiquidoCentavos;
+    /** A parte da plataforma (split) na cobrança criada no Asaas; vale só enquanto essa cobrança vale. */
+    @OptimisticLock(excluded = true)
+    @Column(name = "retencao_centavos")
+    private Long retencaoCentavos;
     @Column(name = "pago_em")
     private LocalDate pagoEm;
     /** A conta em que o pagamento entrou, gravada na baixa; nula = "Sem conta" (fora dos saldos). */
@@ -367,6 +371,7 @@ public class CobrancaAluno {
     }
 
     void orfanarAsaas() {
+        retencaoCentavos = null;
         if (asaasCobrancaId != null) {
             asaasOrfas.add(asaasCobrancaId);
             asaasCobrancaId = null;
@@ -382,6 +387,10 @@ public class CobrancaAluno {
 
     void entrouNaConta(UUID contaId) {
         this.contaId = contaId;
+    }
+
+    void reter(Long retencaoCentavos) {
+        this.retencaoCentavos = retencaoCentavos;
     }
 
     void registrarValorLiquido(Long valorLiquidoCentavos) {

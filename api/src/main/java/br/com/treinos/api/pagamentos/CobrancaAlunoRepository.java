@@ -230,15 +230,15 @@ public interface CobrancaAlunoRepository extends JpaRepository<CobrancaAluno, UU
      * e sem id. Devolve 0 se outra aba ou um reajuste chegou antes. Sem {@code versioned}: o id é metadado do provedor.
      */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("update CobrancaAluno c set c.asaasCobrancaId = :novo where c.id = :id and c.situacao = :aberta "
-            + "and c.valorCentavos = :valor and c.asaasCobrancaId is null")
-    int registrarPrimeiraCobrancaAsaas(UUID id, long valor, String novo, CobrancaAluno.Situacao aberta);
+    @Query("update CobrancaAluno c set c.asaasCobrancaId = :novo, c.retencaoCentavos = :retencao where c.id = :id "
+            + "and c.situacao = :aberta and c.valorCentavos = :valor and c.asaasCobrancaId is null")
+    int registrarPrimeiraCobrancaAsaas(UUID id, long valor, String novo, long retencao, CobrancaAluno.Situacao aberta);
 
     /** Igual ao anterior, trocando o id que o checkout viu ({@code anterior}) pelo novo. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("update CobrancaAluno c set c.asaasCobrancaId = :novo where c.id = :id and c.situacao = :aberta "
-            + "and c.valorCentavos = :valor and c.asaasCobrancaId = :anterior")
-    int trocarCobrancaAsaas(UUID id, long valor, String anterior, String novo, CobrancaAluno.Situacao aberta);
+    @Query("update CobrancaAluno c set c.asaasCobrancaId = :novo, c.retencaoCentavos = :retencao where c.id = :id "
+            + "and c.situacao = :aberta and c.valorCentavos = :valor and c.asaasCobrancaId = :anterior")
+    int trocarCobrancaAsaas(UUID id, long valor, String anterior, String novo, long retencao, CobrancaAluno.Situacao aberta);
 
     boolean existsByContratacaoIdAndCompetenciaAndTipo(UUID contratacaoId, LocalDate competencia, CobrancaAluno.Tipo tipo);
 
@@ -578,11 +578,11 @@ public interface CobrancaAlunoRepository extends JpaRepository<CobrancaAluno, UU
         Long getTotal();
     }
 
-    /** Das pagas no período: o líquido informado e quantas existem. {@code semAsaas}: o líquido do Asaas não conta (split ativo). */
-    @Query("select sum(case when c.valorLiquidoCentavos is not null and (:semAsaas = false or c.provedor <> 'ASAAS') "
-            + "then c.valorLiquidoCentavos else 0 end) as liquido, "
-            + "sum(case when c.valorLiquidoCentavos is not null and (:semAsaas = false or c.provedor <> 'ASAAS') then 1 else 0 end) "
-            + "as comLiquido, count(c) as total from CobrancaAluno c, Aluno a where a.id = c.alunoId and c.situacao = :paga "
+    /** Das pagas no período: o líquido informado, já sem a retenção da plataforma, e quantas existem. */
+    @Query("select sum(case when c.valorLiquidoCentavos is not null "
+            + "then c.valorLiquidoCentavos - coalesce(c.retencaoCentavos, 0) else 0 end) as liquido, "
+            + "sum(case when c.valorLiquidoCentavos is not null then 1 else 0 end) as comLiquido, count(c) as total "
+            + "from CobrancaAluno c, Aluno a where a.id = c.alunoId and c.situacao = :paga "
             + "and c.pagoEm between :de and :ate and (:responsavelId is null or a.responsavelId = :responsavelId)")
-    LiquidoDoPeriodo liquidoDasPagas(CobrancaAluno.Situacao paga, LocalDate de, LocalDate ate, UUID responsavelId, boolean semAsaas);
+    LiquidoDoPeriodo liquidoDasPagas(CobrancaAluno.Situacao paga, LocalDate de, LocalDate ate, UUID responsavelId);
 }

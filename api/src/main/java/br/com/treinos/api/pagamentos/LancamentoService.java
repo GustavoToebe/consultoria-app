@@ -23,6 +23,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -99,23 +100,25 @@ public class LancamentoService {
         return lancamentos.categorias(PageRequest.of(0, 200));
     }
 
-    /** O mesmo {@code pedidoId} de novo devolve o que já foi gravado, sem gravar nem auditar. */
+    /**
+     * O mesmo {@code pedidoId} de novo devolve o que já foi gravado, sem gravar nem auditar; com outro conteúdo é 409. Sem
+     * {@code pedidoId} (app instalado), grava sempre.
+     */
     @Transactional
     public LancamentoResponse criar(LancamentoRequest r, UUID usuarioId) {
-        if (r.pedidoId() == null) {
-            throw invalido("pedidoId", "Informe o identificador do pedido.");
-        }
         // Trava a consultoria antes de olhar o pedido: o segundo clique espera o primeiro e o enxerga.
         consultorias.travar(TenantContext.get());
         LocalDate hoje = hoje();
-        var repetido = lancamentos.findFirstByPedidoId(r.pedidoId());
+        var repetido = r.pedidoId() == null ? Optional.<LancamentoFinanceiro>empty()
+                : lancamentos.findFirstByPedidoId(r.pedidoId());
         if (repetido.isPresent()) {
+            conferirMesmoPedido(repetido.get(), r);
             return resposta(repetido.get(), hoje);
         }
         SituacaoDeLancamento situacao = r.situacao() != null ? r.situacao()
                 : r.tipo() == TipoDeLancamento.SAIDA && r.data().isAfter(hoje) ? SituacaoDeLancamento.A_PAGAR
                 : SituacaoDeLancamento.PAGO;
-        conferir(r, situacao, hoje, true);
+        conferir(r, situacao, hoje, true, false);
         conferirRepeticaoNova(r);
         var conteudo = conteudo(r, null);
         LancamentoFinanceiro l = new LancamentoFinanceiro(usuarioId);
@@ -140,17 +143,22 @@ public class LancamentoService {
 
     /**
      * Substitui o lançamento. Com {@code escopo} "esta e as próximas", muda também o modelo da série e as que estão a pagar
-     * daqui em diante; o que já foi pago não muda, nem este.
+     * daqui em diante; o que já foi pago não muda, nem este. Sem {@code situacao} (app instalado), conta, para quem, forma e
+     * observação omitidos ficam como estão.
      */
     @Transactional
     public LancamentoResponse alterar(UUID id, LancamentoRequest r) {
         LocalDate hoje = hoje();
+        // Antes da série e da conta, na mesma ordem de quem cria e de quem arquiva a conta.
+        consultorias.travar(TenantContext.get());
         LancamentoFinanceiro l = buscar(id);
         conferirVersao(l, r.versao());
         SerieDeLancamento serie = serieTravada(l);
         SituacaoDeLancamento antes = l.situacaoEm(hoje);
         SituacaoDeLancamento situacao = r.situacao() != null ? r.situacao() : antes;
-        conferir(r, situacao, hoje, !r.data().equals(l.getData()));
+        // A entrada antiga com data futura foi convertida em "a pagar": pode continuar assim.
+        conferir(r, situacao, hoje, !r.data().equals(l.getData()),
+                antes == SituacaoDeLancamento.A_PAGAR && l.getTipo() == TipoDeLancamento.ENTRADA);
         if (serie != null && r.tipo() != TipoDeLancamento.SAIDA) {
             throw invalido("tipo", "Um lançamento que se repete é sempre uma saída.");
         }
@@ -159,20 +167,22 @@ public class LancamentoService {
         }
         boolean asProximas = serie != null && r.escopo() == EscopoDoLancamento.ESTA_E_PROXIMAS;
         var conteudo = conteudo(r, l);
+        // O que ainda falta pagar (este, o modelo e as próximas) não fica com conta arquivada.
+        var porPagar = contas.arquivada(conteudo.contaId()) ? conteudo.semConta() : conteudo;
         boolean novoVencimento = false;
         if (!asProximas || antes == SituacaoDeLancamento.A_PAGAR) {
             novoVencimento = asProximas && situacao == SituacaoDeLancamento.A_PAGAR && !r.data().equals(l.getData());
-            l.preencher(conteudo);
+            l.preencher(situacao == SituacaoDeLancamento.A_PAGAR ? porPagar : conteudo);
             datar(l, situacao, r.data());
         }
         if (asProximas) {
-            serie.modelo(conteudo);
+            serie.modelo(porPagar);
             if (novoVencimento) {
                 serie.reancorar(r.data(), l.getSerieNumero());
             }
             for (LancamentoFinanceiro proxima : lancamentos.findBySerieIdAndSerieNumeroGreaterThanEqualAndSituacao(
                     serie.getId(), l.getSerieNumero() + 1, SituacaoDeLancamento.A_PAGAR)) {
-                proxima.preencher(conteudo);
+                proxima.preencher(porPagar);
                 if (novoVencimento) {
                     proxima.aPagar(serie.data(proxima.getSerieNumero()));
                 }
@@ -190,7 +200,7 @@ public class LancamentoService {
 
     /**
      * Só este, ou este e as próximas: aí saem as que estão a pagar daqui em diante e a repetição acaba; o que já foi pago
-     * fica. O comprovante sai junto.
+     * fica. Pedir "esta e as próximas" a partir de um pago é 409: ele não sairia. O comprovante sai junto.
      */
     @Transactional
     public void excluir(UUID id, Long versao, EscopoDoLancamento escopo) {
@@ -199,6 +209,10 @@ public class LancamentoService {
         SerieDeLancamento serie = serieTravada(l);
         List<LancamentoFinanceiro> saem = List.of(l);
         if (serie != null && escopo == EscopoDoLancamento.ESTA_E_PROXIMAS) {
+            if (l.situacaoEm(hoje()) == SituacaoDeLancamento.PAGO) {
+                throw new ConflictException("O que já foi pago não é excluído junto com as próximas. Para encerrar a repetição, "
+                        + "exclua a partir da próxima a pagar.", "LANCAMENTO_PAGO");
+            }
             saem = lancamentos.findBySerieIdAndSerieNumeroGreaterThanEqualAndSituacao(serie.getId(), l.getSerieNumero(),
                     SituacaoDeLancamento.A_PAGAR);
             serie.encerrar();
@@ -212,11 +226,12 @@ public class LancamentoService {
     }
 
     /** A janela da data só vale para data escolhida agora: a próxima de uma repetição anual pode passar dela. */
-    private void conferir(LancamentoRequest r, SituacaoDeLancamento situacao, LocalDate hoje, boolean dataNova) {
+    private void conferir(LancamentoRequest r, SituacaoDeLancamento situacao, LocalDate hoje, boolean dataNova,
+                          boolean eraEntradaAPagar) {
         if (dataNova && (r.data().isBefore(hoje.minusYears(10)) || r.data().isAfter(hoje.plusYears(1)))) {
             throw invalido("data", "A data precisa estar entre os últimos 10 anos e o próximo ano.");
         }
-        if (situacao == SituacaoDeLancamento.A_PAGAR && r.tipo() == TipoDeLancamento.ENTRADA) {
+        if (situacao == SituacaoDeLancamento.A_PAGAR && r.tipo() == TipoDeLancamento.ENTRADA && !eraEntradaAPagar) {
             throw invalido("situacao", "Uma entrada só pode ser registrada como já recebida.");
         }
         if (situacao == SituacaoDeLancamento.PAGO && r.data().isAfter(hoje)) {
@@ -238,15 +253,52 @@ public class LancamentoService {
         }
     }
 
+    /** O reenvio só vale com o mesmo conteúdo do que foi gravado; não cria nem resolve categoria ou conta. */
+    private void conferirMesmoPedido(LancamentoFinanceiro l, LancamentoRequest r) {
+        SerieDeLancamento serie = l.getSerieId() == null ? null : series.findById(l.getSerieId()).orElse(null);
+        boolean categoria = r.categoriaId() != null ? r.categoriaId().equals(l.getCategoriaId())
+                : Buscas.semAcento(r.categoria()).equals(Buscas.semAcento(l.getCategoria()));
+        boolean igual = r.tipo() == l.getTipo() && r.data().equals(l.getData())
+                && (r.situacao() == null || r.situacao() == l.situacaoEm(hoje()))
+                && r.valorCentavos() == l.getValorCentavos() && r.descricao().trim().equals(l.getDescricao()) && categoria
+                && Objects.equals(r.contaId(), l.getContaId()) && r.forma() == l.getForma()
+                && Objects.equals(Buscas.opcional(r.paraQuem()), l.getParaQuem())
+                && Objects.equals(Buscas.opcional(r.observacao()), l.getObservacao())
+                && r.repeticao() == (serie == null ? null : serie.getRepeticao())
+                && Objects.equals(r.parcelas(), serie == null ? null : serie.getParcelas());
+        if (!igual) {
+            throw new ConflictException("Este pedido já foi usado em outro lançamento.", "PEDIDO_JA_USADO");
+        }
+    }
+
     /** Resolve categoria e conta (404 de outra consultoria); as arquivadas só passam se já eram as dele ({@code atual}). */
     private LancamentoFinanceiro.Conteudo conteudo(LancamentoRequest r, LancamentoFinanceiro atual) {
-        CategoriaFinanceira categoria = r.categoriaId() != null
-                ? categorias.paraLancamento(r.categoriaId(), r.tipo(), atual == null ? null : atual.getCategoriaId())
-                : Buscas.opcional(r.categoria()) != null ? categorias.porNome(r.categoria(), r.tipo()) : null;
-        return new LancamentoFinanceiro.Conteudo(r.tipo(), r.descricao().trim(), r.valorCentavos(),
-                categoria == null ? null : categoria.getId(), categoria == null ? null : categoria.getNome(),
-                contas.usar(r.contaId(), atual == null ? null : atual.getContaId()), Buscas.opcional(r.paraQuem()), r.forma(),
-                Buscas.opcional(r.observacao()));
+        UUID categoriaId = null;
+        String nome = null;
+        String digitado = Buscas.opcional(r.categoria());
+        boolean mesmoNome = atual != null && atual.getCategoria() != null && atual.getTipo() == r.tipo()
+                && Buscas.semAcento(atual.getCategoria()).equals(Buscas.semAcento(digitado));
+        if (r.categoriaId() == null && mesmoNome && atual.getCategoriaId() != null) {
+            categoriaId = atual.getCategoriaId();
+            nome = atual.getCategoria();
+        } else if (r.categoriaId() != null || digitado != null) {
+            CategoriaFinanceira categoria = r.categoriaId() != null
+                    ? categorias.paraLancamento(r.categoriaId(), r.tipo(), atual == null ? null : atual.getCategoriaId())
+                    : categorias.porNome(digitado, r.tipo());
+            if (r.categoriaId() == null && categoria.arquivada() && !mesmoNome) {
+                throw CategoriaService.arquivada();
+            }
+            categoriaId = categoria.getId();
+            nome = categoria.getNome();
+        }
+        // O app instalado não manda situação nem conhece conta, para quem, forma e observação: omitidos, ficam como estão.
+        boolean manter = atual != null && r.situacao() == null;
+        UUID conta = manter && r.contaId() == null ? atual.getContaId() : r.contaId();
+        return new LancamentoFinanceiro.Conteudo(r.tipo(), r.descricao().trim(), r.valorCentavos(), categoriaId, nome,
+                contas.usar(conta, atual == null ? null : atual.getContaId()),
+                manter && r.paraQuem() == null ? atual.getParaQuem() : Buscas.opcional(r.paraQuem()),
+                manter && r.forma() == null ? atual.getForma() : r.forma(),
+                manter && r.observacao() == null ? atual.getObservacao() : Buscas.opcional(r.observacao()));
     }
 
     private static void datar(LancamentoFinanceiro l, SituacaoDeLancamento situacao, LocalDate data) {

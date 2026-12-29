@@ -2,7 +2,6 @@ package br.com.treinos.api.pagamentos;
 
 import br.com.plataforma.comum.web.BadRequestException;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
-import br.com.treinos.api.conta.ContaLocalRepositorio;
 import br.com.treinos.api.pagamentos.CobrancaAlunoRepository.PorForma;
 import br.com.treinos.api.pagamentos.CobrancaAlunoRepository.PorPlano;
 import br.com.treinos.api.pagamentos.CobrancaAlunoRepository.Soma;
@@ -77,15 +76,11 @@ public class FinanceiroService {
     private final LancamentoFinanceiroRepository lancamentos;
     private final ConsultoriaRepository consultorias;
     private final AlunoRepository alunos;
-    private final ContaLocalRepositorio contasLocais;
-    private final CalculadorDeSplitAsaas split;
 
     public FinanceiroService(CobrancaAlunoRepository cobrancas, ContratacaoAlunoRepository contratacoes,
                              LancamentoFinanceiroRepository lancamentos, ConsultoriaRepository consultorias,
-                             AlunoRepository alunos, ContaLocalRepositorio contasLocais, CalculadorDeSplitAsaas split) {
+                             AlunoRepository alunos) {
         this.alunos = alunos;
-        this.contasLocais = contasLocais;
-        this.split = split;
         this.cobrancas = cobrancas;
         this.contratacoes = contratacoes;
         this.lancamentos = lancamentos;
@@ -199,30 +194,21 @@ public class FinanceiroService {
     }
 
     /**
-     * "Líquido para você": só o que as cobranças pagas trazem gravado (o {@code netValue} do Asaas), com a contagem do resto.
-     * Esse valor desconta só a tarifa do Asaas; a retenção da plataforma (split) sai depois e não é gravada por cobrança, então,
-     * com split ativo na consultoria, o líquido do Asaas não é "para você" e fica de fora em vez de ser estimado.
+     * "Líquido para você": só o que as cobranças pagas trazem gravado (o {@code netValue} do Asaas, menos a retenção da
+     * plataforma gravada na cobrança), com a contagem do resto. {@code disponivel} fica sempre falso: o app instalado mostraria
+     * o bruto como líquido; o atual decide por {@code liquidoCentavos}.
      */
     private Liquido liquido(Long recebidoTotal, LocalDate inicio, LocalDate ateHoje, UUID responsavelId) {
         if (recebidoTotal == null) {
             return new Liquido(false, "Período sem recebimentos ainda.", null, null, 0);
         }
-        boolean retem = retencaoDaPlataforma();
-        var linha = cobrancas.liquidoDasPagas(PAGA, inicio, ateHoje, responsavelId, retem);
+        var linha = cobrancas.liquidoDasPagas(PAGA, inicio, ateHoje, responsavelId);
         long com = ouZero(linha.getComLiquido());
         long sem = ouZero(linha.getTotal()) - com;
         String motivo = com + sem == 0 ? "Nenhum pagamento no período."
                 : sem == 0 ? null
-                : retem ? "A retenção da plataforma não é gravada em cada cobrança, por isso o Overtraining Pay fica de fora."
                 : "Só o Overtraining Pay informa o líquido; nada é estimado.";
-        return new Liquido(com > 0, motivo, recebidoTotal, com > 0 ? ouZero(linha.getLiquido()) : null, sem);
-    }
-
-    /** A mesma regra da criação da cobrança no Asaas: há retenção se o cálculo do split reteria algo de um valor qualquer. */
-    private boolean retencaoDaPlataforma() {
-        UUID consultoriaId = TenantContext.get();
-        return consultoriaId != null && split.calcular(100_00, null, contasLocais.direitos(consultoriaId).orElse(null))
-                .retencaoTotalCentavos() > 0;
+        return new Liquido(false, motivo, recebidoTotal, com > 0 ? ouZero(linha.getLiquido()) : null, sem);
     }
 
     /** De hoje ao fim do mês corrente; o mensal fica fora (renova todo mês), pela mesma regra das renovações próximas. */

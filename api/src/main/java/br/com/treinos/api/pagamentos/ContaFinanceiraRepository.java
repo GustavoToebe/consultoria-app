@@ -30,8 +30,9 @@ public interface ContaFinanceiraRepository extends JpaRepository<ContaFinanceira
         Long getTotal();
     }
 
-    /** Cobranças pagas que caíram em cada conta, da data inicial dela até hoje: o líquido quando informado, senão o bruto. */
-    @Query("select c.contaId as contaId, sum(coalesce(c.valorLiquidoCentavos, c.valorCentavos)) as total "
+    /** Pagas que caíram em cada conta, da data inicial dela até hoje: líquido (ou bruto) menos a retenção da plataforma. */
+    @Query("select c.contaId as contaId, "
+            + "sum(coalesce(c.valorLiquidoCentavos, c.valorCentavos) - coalesce(c.retencaoCentavos, 0)) as total "
             + "from CobrancaAluno c, ContaFinanceira k where c.contaId = k.id and c.situacao = :paga "
             + "and c.pagoEm >= k.dataInicial and c.pagoEm <= :hoje group by c.contaId")
     List<Movimento> recebidoPorConta(CobrancaAluno.Situacao paga, LocalDate hoje);

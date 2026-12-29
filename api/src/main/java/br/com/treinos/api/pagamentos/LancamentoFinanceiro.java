@@ -84,6 +84,10 @@ public class LancamentoFinanceiro {
     record Conteudo(TipoDeLancamento tipo, String descricao, long valorCentavos, UUID categoriaId, String categoria,
                     UUID contaId, String paraQuem, FormaDePagamento forma, String observacao) {
 
+        Conteudo semConta() {
+            return new Conteudo(tipo, descricao, valorCentavos, categoriaId, categoria, null, paraQuem, forma, observacao);
+        }
+
         @Override
         public String toString() {
             return "Conteudo[tipo=" + tipo + "]";
