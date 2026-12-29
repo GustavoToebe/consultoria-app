@@ -41,7 +41,15 @@ public class ContatosService {
         // Trava a linha antes de olhar o pedido: dois envios iguais ficam em série (e o de fora da consultoria é 404).
         historico.atividade(id);
         Inscricao i = inscricoes.findById(id).orElseThrow(InscricaoService::naoEncontrada);
-        if (contatos.existsByPedidoId(r.pedidoId())) return detalhes.detalhe(i);
+        var anterior = contatos.findByPedidoId(r.pedidoId());
+        if (anterior.isPresent()) {
+            // A exceção desfaz a atividade acima: pedido de outra inscrição não adia a retenção desta.
+            if (!anterior.get().getInscricaoId().equals(id)) {
+                throw new ConflictException("Este registro já foi usado em outra inscrição. Recarregue a tela.",
+                        "PEDIDO_JA_USADO");
+            }
+            return detalhes.detalhe(i);
+        }
         if (!i.getSituacao().aberta()) {
             throw new ConflictException("Contato só em inscrição em atendimento. Reabra o atendimento antes.",
                     "INSCRICAO_ENCERRADA");

@@ -13,7 +13,7 @@ import java.util.UUID;
 /** Contatos da consultoria da sessão ({@code @TenantId}). */
 public interface InscricaoContatoRepository extends JpaRepository<InscricaoContato, UUID> {
 
-    boolean existsByPedidoId(UUID pedidoId);
+    java.util.Optional<InscricaoContato> findByPedidoId(UUID pedidoId);
 
     /** Quais destas têm contato registrado no ciclo atual. */
     @Query("select c.inscricaoId from InscricaoContato c join Inscricao i on i.id = c.inscricaoId "

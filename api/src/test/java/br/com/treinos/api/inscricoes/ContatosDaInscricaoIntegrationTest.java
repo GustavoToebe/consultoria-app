@@ -27,6 +27,10 @@ class ContatosDaInscricaoIntegrationTest extends CrmDoDiaTesteBase {
         UUID primeiro = UUID.randomUUID();
         api.post("/inscricoes/" + id + "/contatos", admin, pedido(primeiro, "WHATSAPP", "NAO_RESPONDEU"), 200);
         api.post("/inscricoes/" + id + "/contatos", admin, pedido(primeiro, "WHATSAPP", "NAO_RESPONDEU"), 200);
+        // O mesmo pedido apontado para outra inscrição não vale como reenvio.
+        String outra = inscrever("Outro contato fictício");
+        assertThat(api.post("/inscricoes/" + outra + "/contatos", admin, pedido(primeiro, "WHATSAPP", "NAO_RESPONDEU"), 409)
+                .path("codigo").asString()).isEqualTo("PEDIDO_JA_USADO");
         JsonNode depois = contato(id, "LIGACAO", "NAO_RESPONDEU");
         assertThat(depois.path("tentativasSemResposta").asInt()).isEqualTo(2);
         assertThat(depois.path("situacao").asString()).isEqualTo("NOVA");
