@@ -3,6 +3,7 @@
 Toda frente nova ganha um arquivo nesta pasta **antes do primeiro commit de código**. Aqui fica o que está aberto, o que
 foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 
+- [Versão do app e bloqueio do APK antigo](versao-do-app-e-bloqueio-de-apk.md) · Em andamento (branch `versao-do-app-e-bloqueio`; sobe desligado). A API sabe a versão de cada pessoa e o Gustavo pode aposentar o APK antigo em três níveis, começando por uma conta.
 - [Produtividade de desenvolvimento](produtividade-23-12.md) · Em andamento (branch `produtividade-23-12`). Fila de lotes, um teste pesado por vez, export único e e2e mais rápido, back em grupos e regressão rápida com API real.
 - [Ranking, perfil e elos](ranking-perfil-elos.md) · Em andamento (branch `elo-ranking-perfil`; API, telas, Ajuda e docs prontos). "Patente" vira elo, ranking para todos com aviso e saída, tela Elos e perfil com três recordes em destaque. Texto do aviso de privacidade aplicado em 28/12 (vai ao ar no mesmo deploy do ranking); contrato vencido e período encerrado saem do ranking e ficam escondidos dos colegas (lista, perfil e foto); aviso completado na mesma versão (enquete, placar, cobranças e contrato guardados, usos da data de nascimento). Falta do B-09: bateria completa e revisão.
 - [Criar na montagem](criar-na-montagem.md) — formulários rápidos nos seletores de treino e dieta.

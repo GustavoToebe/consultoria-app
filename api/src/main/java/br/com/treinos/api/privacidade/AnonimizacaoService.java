@@ -49,6 +49,7 @@ public class AnonimizacaoService {
     private final UsuarioRepository usuarios;
     private final Autenticador autenticador;
     private final br.com.treinos.api.push.PushService push;
+    private final br.com.treinos.api.versao.VersaoDoAppRepositorio versoesDoApp;
     private final PasswordEncoder senhas;
     private final RegistroPesoRepository pesos;
     private final LesaoRepository lesoes;
@@ -95,6 +96,7 @@ public class AnonimizacaoService {
                                br.com.treinos.api.avaliacoes.AvaliacaoFisicaService avaliacoesFisicas,
                                br.com.treinos.api.agua.AguaDoDiaService agua,
                                br.com.treinos.api.marcacaodieta.MarcacaoDaDietaService marcacoesDaDieta, br.com.treinos.api.push.PushService push,
+                               br.com.treinos.api.versao.VersaoDoAppRepositorio versoesDoApp,
                                br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDoAluno importacoesAssistidas,
                                br.com.treinos.api.whatsapp.FilaDeAvisos avisosPeloWhatsApp,
                                br.com.treinos.api.planos.liberacao.AvisosDePlanoLiberado avisosDePlano,
@@ -128,6 +130,7 @@ public class AnonimizacaoService {
         this.avisosPeloWhatsApp = avisosPeloWhatsApp;
         this.importacoesAssistidas = importacoesAssistidas;
         this.push = push;
+        this.versoesDoApp = versoesDoApp;
         this.agua = agua;
         this.marcacoesDaDieta = marcacoesDaDieta;
         this.agenda = agenda;
@@ -282,6 +285,7 @@ public class AnonimizacaoService {
                         senhas.encode(segredoAleatorio()));
             });
             push.apagarDoUsuario(consultoriaId, aluno.getUsuarioId());
+            versoesDoApp.apagarDoUsuario(consultoriaId, aluno.getUsuarioId());
             nativo.apagarNotificacoesDoUsuario(consultoriaId, aluno.getUsuarioId()); // o sino (V173): avisos do aluno saem junto
             // Códigos de 6 dígitos pendentes (entrar, criar senha, excluir): o usuário fica anonimizado, então o cascade do banco não roda.
             codigosDeLogin.apagarDoUsuario(aluno.getUsuarioId());
