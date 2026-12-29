@@ -52,6 +52,7 @@ export { default as CalendarPlus } from 'lucide-react-native/icons/calendar-plus
 export { default as CalendarRange } from 'lucide-react-native/icons/calendar-range';
 export { default as CalendarSync } from 'lucide-react-native/icons/calendar-sync';
 export { default as CalendarX } from 'lucide-react-native/icons/calendar-x';
+export { default as CalendarX2 } from 'lucide-react-native/icons/calendar-x-2';
 export { default as Camera } from 'lucide-react-native/icons/camera';
 export { default as Candy } from 'lucide-react-native/icons/candy';
 export { default as Carrot } from 'lucide-react-native/icons/carrot';
@@ -213,6 +214,7 @@ export { default as Megaphone } from 'lucide-react-native/icons/megaphone';
 export { default as Merge } from 'lucide-react-native/icons/merge';
 export { default as MessageCircle } from 'lucide-react-native/icons/message-circle';
 export { default as MessageCircleOff } from 'lucide-react-native/icons/message-circle-off';
+export { default as MessageCircleReply } from 'lucide-react-native/icons/message-circle-reply';
 export { default as MessageSquare } from 'lucide-react-native/icons/message-square';
 export { default as MessageSquareOff } from 'lucide-react-native/icons/message-square-off';
 export { default as MessageSquarePlus } from 'lucide-react-native/icons/message-square-plus';
