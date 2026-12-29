@@ -18,6 +18,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -29,13 +30,20 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Busca periódica dos materiais da Central (contrato v1, 6.11), no mesmo desenho dos comunicados: a API chama por HMAC, o retrato
  * é revalidado e falha mantém o que já tem. Os arquivos novos são conferidos (tamanho, SHA-256 e primeiros bytes) e copiados para
  * o bucket; o material só aparece com todos copiados. O que sumiu do retrato é apagado do bucket e do banco. Só existe com a
- * integração ligada; sem bucket (fotos desligadas) não faz nada.
+ * integração ligada; sem bucket (fotos desligadas) não faz nada. A tarefa roda em thread própria: o agendador tem uma thread só,
+ * a mesma dos conciliadores de pagamento, do push, do WhatsApp e da agenda.
  */
 @Component
 @ConditionalOnProperty(name = "treinos.integracao.ativa", havingValue = "true")
@@ -53,6 +61,12 @@ public class MateriaisDaCentral {
 
     record Item(UUID id, String titulo, String tipo, String legenda, LocalDate apareceDe, LocalDate apareceAte,
                 Instant publicadoEm, List<ArquivoDoItem> arquivos) { }
+
+    /** Lê fora da thread da rodada, para o prazo total poder cortar um corpo parado. */
+    private static final ExecutorService LEITURA = Executors.newVirtualThreadPerTaskExecutor();
+
+    /** Por resposta da Central, corpo incluído: o tempo do {@link CentralClient} só vale até os cabeçalhos. */
+    Duration prazo = Duration.ofSeconds(60);
 
     private final CentralClient central;
     private final IntegracaoProperties propriedades;
@@ -78,7 +92,8 @@ public class MateriaisDaCentral {
 
     @Scheduled(fixedDelayString = "${treinos.materiais.intervalo-ms:600000}", initialDelayString = "${treinos.materiais.atraso-inicial-ms:60000}")
     public void periodica() {
-        buscar();
+        // Sem rodada dupla: quem não pega a trava em buscar() volta na hora.
+        Thread.ofVirtual().name("materiais-da-central").start(this::buscar);
     }
 
     /** Uma rodada. Nunca lança. Devolve quantos do retrato estão copiados, ou -1 se não houve retrato (nada mudou). */
@@ -89,7 +104,7 @@ public class MateriaisDaCentral {
         }
         try {
             String base = "/integracao/v1/produtos/" + propriedades.produto() + "/materiais";
-            CentralClient.Resposta resposta = central.get(base);
+            CentralClient.Resposta resposta = baixar(base);
             if (!resposta.sucesso()) {
                 LOG.warn("Busca de materiais: a Central respondeu {}; mantém o que está guardado.", resposta.status());
                 return -1;
@@ -119,6 +134,17 @@ public class MateriaisDaCentral {
         }
     }
 
+    private CentralClient.Resposta baixar(String caminho) throws IOException, InterruptedException {
+        Future<CentralClient.Resposta> chamada = LEITURA.submit(() -> central.get(caminho));
+        try {
+            return chamada.get(prazo.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (TimeoutException | ExecutionException e) {
+            throw new IOException(e);
+        } finally {
+            chamada.cancel(true); // sem efeito se já terminou; senão aborta a leitura
+        }
+    }
+
     private void encerrarSumidos(List<Item> retrato) {
         Set<UUID> vindos = new HashSet<>();
         retrato.forEach(i -> vindos.add(i.id()));
@@ -139,21 +165,38 @@ public class MateriaisDaCentral {
 
     /** Fora de transação: os downloads e o envio ao bucket não seguram conexão do banco. */
     private boolean copiar(String base, Item item, ArmazenamentoDeFotos bucket) throws InterruptedException {
+        boolean copiado = false;
         try {
             transacao.executeWithoutResult(s -> repositorio.reservar(item));
             for (ArquivoDoItem a : item.arquivos()) {
-                CentralClient.Resposta r = central.get(base + "/" + item.id() + "/arquivos/" + a.id());
+                CentralClient.Resposta r = baixar(base + "/" + item.id() + "/arquivos/" + a.id());
                 if (!r.sucesso() || !confere(a, r.corpo())) {
                     LOG.warn("Cópia de material: arquivo recusado ou indisponível (status {}).", r.status());
                     return false;
                 }
                 bucket.gravar(chave(item.id(), a.id()), r.corpo(), a.tipoDeConteudo());
             }
-            repositorio.marcarCopiado(item.id());
-            return true;
+            copiado = repositorio.marcarCopiado(item.id());
+            return copiado;
         } catch (IOException | RuntimeException e) {
             LOG.warn("Cópia de material falhou ({}); tenta na próxima.", e.getClass().getSimpleName());
             return false;
+        } finally {
+            if (!copiado) {
+                limparSeRemovido(item, bucket);
+            }
+        }
+    }
+
+    /** Outra instância (blue-green) removeu o material no meio da cópia: o que foi ao bucket ficaria sem linha que o apagasse. */
+    private void limparSeRemovido(Item item, ArmazenamentoDeFotos bucket) {
+        try {
+            if (!repositorio.vivo(item.id())) {
+                // shortcut: se o bucket falhar aqui e a linha já saiu, o objeto fica órfão; varrer o prefixo materiais/ se ocorrer.
+                item.arquivos().forEach(a -> bucket.apagar(chave(item.id(), a.id())));
+            }
+        } catch (RuntimeException e) {
+            LOG.warn("Objetos de material removido não saíram do bucket ({}).", e.getClass().getSimpleName());
         }
     }
 

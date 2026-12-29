@@ -7,6 +7,7 @@ import br.com.treinos.api.equipe.CatalogoPermissoes;
 import br.com.treinos.api.fotos.ArmazenamentoDeFotos;
 import br.com.treinos.api.integracao.CentralClient;
 import br.com.treinos.api.integracao.IntegracaoProperties;
+import br.com.treinos.api.web.NaoEncontradoException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -15,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.PlatformTransactionManager;
 import tools.jackson.databind.JsonNode;
@@ -26,6 +28,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
@@ -33,8 +36,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -46,6 +53,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * treinador só vê o que está copiado e no período. A Central é de mentira; o job é montado à mão.
  */
 @AutoConfigureMockMvc
+@TestPropertySource(properties = {
+        "treinos.integracao.ativa=true",
+        "treinos.integracao.chaves-entrada=entrada-t:VFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRU",
+        "treinos.integracao.chave-saida-id=saida-t",
+        "treinos.integracao.chave-saida-segredo=VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV",
+        "treinos.integracao.central-url=http://central.invalida",
+        "treinos.integracao.saida-agendada=false",
+        // O job de verdade não pode correr por fora dos testes, que o montam à mão.
+        "treinos.materiais.atraso-inicial-ms=86400000"
+})
 class MateriaisIntegrationTest extends AbstractIntegrationTest {
 
     private static final String BASE = "/integracao/v1/produtos/TREINOS/materiais";
@@ -60,6 +77,8 @@ class MateriaisIntegrationTest extends AbstractIntegrationTest {
     @Autowired private PlatformTransactionManager transacoes;
 
     private final Map<String, CentralClient.Resposta> central = new java.util.HashMap<>();
+    /** O que acontece enquanto a Central de mentira atende um caminho. */
+    private final Map<String, Runnable> aoPedir = new java.util.concurrent.ConcurrentHashMap<>();
     private ApiDeTeste api;
 
     @BeforeEach
@@ -71,6 +90,7 @@ class MateriaisIntegrationTest extends AbstractIntegrationTest {
     /** Retrato vazio: tira do banco e do bucket, que são das classes todas. */
     @AfterEach
     void limpar() throws Exception {
+        aoPedir.clear();
         rodar();
     }
 
@@ -157,19 +177,91 @@ class MateriaisIntegrationTest extends AbstractIntegrationTest {
         api.post("/posts/materiais/" + id(ultimoDia) + "/arquivos/" + arquivoId(ultimoDia, "FEED") + "/link", sem, null, 403);
     }
 
+    @Test
+    void naoDeixaObjetoOrfaoQuandoOutraInstanciaRemoveOMaterialDuranteACopia() throws Exception {
+        // Removido antes de marcar copiado; e removido com o 2º arquivo já recusado.
+        Map<String, Object> removido = item("Removido", "ARTE", null, null, arquivo("FEED", "image/png", PNG));
+        Map<String, Object> pelaMetade = item("Pela metade", "ARTE", null, null, arquivo("FEED", "image/png", PNG),
+                arquivo("STORIES", "image/png", PNG));
+        central.remove(caminho(pelaMetade, "STORIES"));
+        aoPedir.put(caminho(removido, "FEED"), () -> apagarLinha(removido));
+        aoPedir.put(caminho(pelaMetade, "STORIES"), () -> apagarLinha(pelaMetade));
+
+        assertThat(rodar(removido, pelaMetade)).isZero();
+
+        assertThat(MinioDeTeste.existe("materiais/" + id(removido) + "/" + arquivoId(removido, "FEED"))).isFalse();
+        assertThat(MinioDeTeste.existe("materiais/" + id(pelaMetade) + "/" + arquivoId(pelaMetade, "FEED"))).isFalse();
+    }
+
+    @Test
+    void downloadParadoTemPrazoENaoSeguraOAgendador() throws Exception {
+        Map<String, Object> parado = item("Parado", "ARTE", null, null, arquivo("FEED", "image/png", PNG));
+        CountDownLatch pediu = new CountDownLatch(1);
+        CountDownLatch solta = new CountDownLatch(1);
+        aoPedir.put(caminho(parado, "FEED"), () -> {
+            pediu.countDown();
+            try {
+                solta.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        responderRetrato(parado);
+        MateriaisDaCentral job = job();
+        job.prazo = Duration.ofSeconds(2);
+
+        assertTimeoutPreemptively(Duration.ofSeconds(1), job::periodica);
+        assertThat(pediu.await(10, TimeUnit.SECONDS)).isTrue();
+        // Com a rodada em curso, outra não começa.
+        assertThat(job.buscar()).isEqualTo(-1);
+        aoPedir.clear();
+        // Estourado o prazo, a trava volta e a rodada seguinte copia.
+        int copiados = -1;
+        for (int i = 0; i < 100 && copiados < 0; i++) {
+            Thread.sleep(100);
+            copiados = job.buscar();
+        }
+        solta.countDown();
+        assertThat(copiados).isOne();
+    }
+
+    @Test
+    void comAIntegracaoDesligadaNaoMostraNadaDoQueJaFoiCopiado() throws Exception {
+        Map<String, Object> arte = item("Arte", "ARTE", null, null, arquivo("FEED", "image/png", PNG));
+        assertThat(rodar(arte)).isOne();
+        var desligada = new IntegracaoProperties(false, "", "", "", "", null, null, false);
+        var materiais = new MateriaisService(repositorio, armazenamento, desligada);
+
+        assertThat(materiais.listar()).isEmpty();
+        assertThatThrownBy(() -> materiais.capa(id(arte))).isInstanceOf(NaoEncontradoException.class);
+        assertThatThrownBy(() -> materiais.link(id(arte), arquivoId(arte, "FEED"))).isInstanceOf(NaoEncontradoException.class);
+    }
+
+    private void apagarLinha(Map<String, Object> item) {
+        jdbc.update("delete from material where id = ?", id(item));
+    }
+
     private MateriaisDaCentral job() throws Exception {
         CentralClient cliente = mock(CentralClient.class);
-        when(cliente.get(anyString())).thenAnswer(c -> central.getOrDefault(c.getArgument(0, String.class),
-                new CentralClient.Resposta(404, new byte[0])));
+        when(cliente.get(anyString())).thenAnswer(c -> {
+            String caminho = c.getArgument(0, String.class);
+            aoPedir.getOrDefault(caminho, () -> { }).run();
+            return central.getOrDefault(caminho, new CentralClient.Resposta(404, new byte[0]));
+        });
         var props = new IntegracaoProperties(true, "", "", "", "http://central.invalida", null, null, false);
         return new MateriaisDaCentral(cliente, props, repositorio, armazenamento, json, transacoes);
     }
 
     @SafeVarargs
     private int rodar(Map<String, Object>... itens) throws Exception {
+        responderRetrato(itens);
+        return job().buscar();
+    }
+
+    @SafeVarargs
+    private void responderRetrato(Map<String, Object>... itens) {
         central.put(BASE, new CentralClient.Resposta(200,
                 json.writeValueAsString(Map.of("materiais", List.of(itens))).getBytes(StandardCharsets.UTF_8)));
-        return job().buscar();
     }
 
     /** Monta o item do retrato e deixa os bytes de cada arquivo na Central de mentira. */

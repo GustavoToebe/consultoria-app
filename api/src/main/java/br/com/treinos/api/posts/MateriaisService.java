@@ -1,6 +1,7 @@
 package br.com.treinos.api.posts;
 
 import br.com.treinos.api.fotos.ArmazenamentoDeFotos;
+import br.com.treinos.api.integracao.IntegracaoProperties;
 import br.com.treinos.api.web.Fuso;
 import br.com.treinos.api.web.NaoEncontradoException;
 import org.springframework.beans.factory.ObjectProvider;
@@ -17,8 +18,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * O que o treinador vê dos materiais da Central: globais e só de leitura, sem nada de consultoria. Sem bucket (fotos
- * desligadas) a lista é vazia e o resto é 404.
+ * O que o treinador vê dos materiais da Central: globais e só de leitura, sem nada de consultoria. Sem a integração ou sem
+ * bucket (fotos desligadas) a lista é vazia e o resto é 404.
  */
 @Service
 public class MateriaisService {
@@ -46,14 +47,17 @@ public class MateriaisService {
 
     private final MaterialRepositorio repositorio;
     private final ObjectProvider<ArmazenamentoDeFotos> armazenamento;
+    private final IntegracaoProperties integracao;
 
-    MateriaisService(MaterialRepositorio repositorio, ObjectProvider<ArmazenamentoDeFotos> armazenamento) {
+    MateriaisService(MaterialRepositorio repositorio, ObjectProvider<ArmazenamentoDeFotos> armazenamento,
+                     IntegracaoProperties integracao) {
         this.repositorio = repositorio;
         this.armazenamento = armazenamento;
+        this.integracao = integracao;
     }
 
     public List<MaterialResponse> listar() {
-        if (armazenamento.getIfAvailable() == null) {
+        if (disponivel() == null) {
             return List.of();
         }
         // shortcut: uma consulta de arquivos por material (até 100, o teto da Central); juntar numa só se o teto subir.
@@ -105,8 +109,13 @@ public class MateriaisService {
                 .orElseThrow(() -> new NaoEncontradoException(NAO_ENCONTRADO));
     }
 
+    /** O bucket; nulo = materiais desligados (sem integração o retrato não se renova, sem bucket não há arquivo). */
+    private ArmazenamentoDeFotos disponivel() {
+        return integracao.ativa() ? armazenamento.getIfAvailable() : null;
+    }
+
     private ArmazenamentoDeFotos bucket() {
-        ArmazenamentoDeFotos bucket = armazenamento.getIfAvailable();
+        ArmazenamentoDeFotos bucket = disponivel();
         if (bucket == null) {
             throw new NaoEncontradoException(NAO_ENCONTRADO);
         }

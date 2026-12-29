@@ -41,8 +41,14 @@ class MaterialRepositorio {
         }
     }
 
-    void marcarCopiado(UUID id) {
-        jdbc.update("update material set copiado_em = now() where id = ?", id);
+    /** Falso = o material saiu (apagado ou encerrado) durante a cópia. */
+    boolean marcarCopiado(UUID id) {
+        return jdbc.update("update material set copiado_em = now() where id = ? and encerrado_em is null", id) > 0;
+    }
+
+    /** A linha existe e não foi encerrada. */
+    boolean vivo(UUID id) {
+        return !jdbc.queryForList("select 1 from material where id = ? and encerrado_em is null", id).isEmpty();
     }
 
     boolean copiado(UUID id) {
