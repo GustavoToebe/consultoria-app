@@ -5,6 +5,7 @@ import br.com.treinos.api.comunidade.ExibicaoDoNome;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
@@ -28,20 +29,23 @@ public interface GamificacaoAlunoRepository extends JpaRepository<GamificacaoAlu
 
     /** Um aluno ativo com o que a explicação das regras conta; sem linha ainda, vale o começo (XP zero). */
     record NaExplicacao(UUID alunoId, String nome, LocalDate dataNascimento, Boolean perfilReservado, UUID usuarioId, Long xp,
-                        Boolean foraDoRanking, Integer temporada, MotivoDoAcessoDesativado acessoDesativado) {
+                        Boolean foraDoRanking, Integer temporada, MotivoDoAcessoDesativado acessoDesativado, Instant rankingAvisadoEm) {
     }
 
     @Query("""
             select new br.com.treinos.api.gamificacao.GamificacaoAlunoRepository$NaExplicacao(a.id, a.nome, a.dataNascimento,
                 a.perfilReservado, a.usuarioId, coalesce(g.xpTotal, 0L), coalesce(g.foraDoRanking, false), g.temporada,
-                a.acessoDesativadoMotivo)
+                a.acessoDesativadoMotivo, g.rankingAvisadoEm)
             from Aluno a left join GamificacaoAluno g on g.alunoId = a.id
             where a.ativo = true and a.anonimizadoEm is null
             order by a.nome, a.id
             """)
     List<NaExplicacao> alunosNaExplicacao();
 
-    /** Quem tem acesso, não saiu do ranking e somou XP no período, com o que decide o nome e a elegibilidade. */
+    /**
+     * Quem tem acesso, não saiu do ranking, somou XP no período e já viu o aviso (ou é {@code quemOlha}), com o que decide o nome
+     * e a elegibilidade.
+     */
     record NoPeriodo(UUID alunoId, UUID usuarioId, String nome, String apelido, ExibicaoDoNome exibicaoDoNome,
                      LocalDate dataNascimento, Boolean perfilReservado, Long pontos) {
     }
@@ -52,8 +56,9 @@ public interface GamificacaoAlunoRepository extends JpaRepository<GamificacaoAlu
             from XpLancamento x join Aluno a on a.id = x.alunoId left join GamificacaoAluno g on g.alunoId = a.id
             where x.data between :de and :ate and coalesce(g.foraDoRanking, false) = false
                 and a.usuarioId is not null and a.acessoDesativadoMotivo is null and a.ativo = true and a.anonimizadoEm is null
+                and (g.rankingAvisadoEm is not null or a.id = :quemOlha)
             group by a.id, a.usuarioId, a.nome, a.apelido, a.exibicaoDoNome, a.dataNascimento, a.perfilReservado
             having sum(x.pontos) > 0
             """)
-    List<NoPeriodo> rankingDoPeriodo(LocalDate de, LocalDate ate);
+    List<NoPeriodo> rankingDoPeriodo(LocalDate de, LocalDate ate, UUID quemOlha);
 }

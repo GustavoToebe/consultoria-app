@@ -138,7 +138,7 @@ export function regrasDaSequencia(s: RegrasDaGamificacao['sequencia'], leitor: L
 export function regrasDoRanking({ ranking: r, modo }: Pick<RegrasDaGamificacao, 'ranking' | 'modo'>, leitor: Leitor) {
   return [
     `A entrada é automática e dá para sair quando quiser. Aparece quem ganhou XP ${modo === 'TEMPORADA' ? 'na temporada' : 'no mês'}.`,
-    `Ficam fora: quem saiu, menor de idade, cadastro sem data de nascimento, perfil reservado${leitor === 'aluno' ? '' : ', aluno sem acesso ao app'}, aluno inativo e quem ainda não aceitou o aviso de privacidade atual.`,
+    `Ficam fora: quem saiu, menor de idade, cadastro sem data de nascimento, perfil reservado${leitor === 'aluno' ? '' : ', aluno sem acesso ao app'}, aluno inativo. Os colegas só veem ${leitor === 'aluno' ? 'você depois que o aviso do ranking aparece no seu Início' : 'o aluno depois que o aviso do ranking aparece no Início dele'}.`,
     `Mostra os ${r.tamanho} primeiros e ${leitor === 'aluno' ? 'a sua posição' : 'a posição do próprio aluno'}. Empate divide a posição.`,
     modo === 'TEMPORADA' ? 'Conta o XP da temporada. Em "Este mês", só o que foi ganho no mês.' : `Conta o XP ganho no mês, ${r.xpDeEmblemaConta ? 'inclusive o' : 'menos o'} de emblema.`,
   ] as const;

@@ -70,7 +70,7 @@ seu nome continua no que você publica ou comenta, nos votos em enquetes e no pl
 inativo, com o acesso desativado ou pausado, com o período de acesso encerrado ou com contrato pendente fora do prazo não tem
 perfil, foto nem vídeo de campeonato visíveis aos colegas, nem aparece na lista de Colegas e no ranking. Menores de 18 anos e
 quem não tem data de nascimento não entram no ranking. Se a consultoria usar o ranking, maiores de 18 anos com o perfil
-visível entram automaticamente. O ranking só mostra quem aceitou este aviso. Quem participa vê o nome, o elo, o XP e a
+visível entram automaticamente, depois de ver o aviso no aplicativo: quem participa vê o nome, o elo, o XP e a
 posição uns dos outros. Você pode sair quando quiser, no ranking ou em Meu perfil. O aplicativo mostra quantos alunos estão
 em cada elo, sem dizer quem. Peso, medidas, dieta e saúde não aparecem para os colegas.
 
@@ -136,13 +136,36 @@ Privacidade.
 - Você pode retirar o consentimento para o uso dos seus dados de saúde pelo assistente falando com a consultoria. Seu treinador continua
   montando o seu plano sem ele.
 
-**Google Agenda (opcional, só a equipe).** Cada pessoa da equipe pode ligar a própria conta do Google para ver nela os
-compromissos em que é a responsável, os próprios eventos pessoais e os retornos de interessados sob sua
-responsabilidade. Vão para o Google, para uma agenda separada: o tipo (por exemplo, "Consulta", "Compromisso" ou
-"Retorno"), a data, o horário, o local escrito pela equipe e o link da chamada. Não vão o título escrito no evento, o
-nome do aluno ou do interessado, o e-mail, o telefone, observações, dados de saúde nem cobranças. A sincronização é só de ida: a plataforma não lê as agendas da
-pessoa. Desligar apaga a agenda criada e revoga o acesso. O uso das informações recebidas das APIs do Google segue a
-Política de Dados do Usuário dos Serviços de API do Google, inclusive os requisitos de uso limitado. [REVISAR COM ADVOGADO: envio de dados de compromisso ao Google e transferência internacional]
+**Avisos pelo WhatsApp (opcional).** Se a consultoria usar este recurso e você autorizar, ela envia pelo WhatsApp lembretes de
+cobrança e avisos de compromisso marcado, remarcado ou cancelado, pelo serviço oficial da Meta, o que pode envolver
+transferência internacional. Vão para a Meta o número do seu telefone, o nome da consultoria e, na cobrança, o seu primeiro
+nome, o valor e o vencimento. Guardamos a data em que você autorizou e, de cada aviso, o tipo, as datas, a situação (na fila,
+enviado, entregue, lido, não enviado ou falhou) e o motivo quando ele não saiu, sem o telefone e sem o texto. Esse histórico é
+apagado 180 dias depois da última mudança e pode ser visto pela equipe autorizada. Você pode desligar quando quiser em Conta >
+Aparência e preferências > Avisos pelo WhatsApp, e o que ainda não saiu é cancelado. [REVISAR COM ADVOGADO: envio de dados à Meta e transferência internacional]
+
+**Google Agenda (opcional, só a equipe).** Cada pessoa da equipe pode ligar a própria conta do Google a uma agenda separada,
+chamada "Overtraining", criada pela plataforma. Vão para essa agenda os compromissos em que a pessoa é a responsável, os
+eventos pessoais dela e os retornos de interessados sob sua responsabilidade. Dos compromissos vão o tipo (por exemplo,
+"Consulta"), a data, o horário, o local e o link da chamada. Dos retornos vão a palavra "Retorno" e a data. Dos eventos
+pessoais vão a data, o horário, o local, a repetição e, quando o aplicativo oferecer a opção "Mostrar o título dos meus
+eventos" e ela estiver ligada (vem ligada), o título escrito pela pessoa; sem essa opção, ou com ela desligada, vai só
+"Compromisso". A plataforma não envia o nome do aluno ou do interessado, e-mail, telefone, observações, descrições, dados de
+saúde nem cobranças; o que a pessoa digitar no local, no link ou no título vai como foi escrito.
+
+Enquanto a sincronização nos dois sentidos não for oferecida no aplicativo, a plataforma só envia e não lê nenhuma agenda do
+Google. Quando for, ela passa a ler também a agenda "Overtraining", e somente ela: as outras agendas da pessoa não são lidas.
+Um evento criado nessa agenda vira evento pessoal de quem conectou, com título, data, horário, dia inteiro, local e
+repetição, sem convidados, descrição nem anexos. Mudança ou exclusão de evento pessoal feita lá vale também na plataforma.
+Mudança ou exclusão de compromisso ou retorno feita lá não é aplicada sozinha nem avisa o aluno: a pessoa vê a diferença e
+escolhe aplicar, com os avisos normais de uma edição, ou manter, e aí o Google volta ao que está na plataforma. O assistente
+de inteligência artificial não consulta os eventos pessoais nem a agenda "Overtraining" do Google.
+
+Desconectar apaga a agenda "Overtraining" no Google e revoga o acesso; o que está na plataforma continua nela. Para a conexão
+funcionar, a plataforma guarda, de forma protegida, a autorização dada pela pessoa e a ligação entre os itens dos dois lados.
+Ela não recebe a senha nem o e-mail da conta do Google. O que vem do Google não é vendido, nem usado para propaganda ou para
+treinar modelos de inteligência artificial. O uso das informações recebidas das APIs do Google segue a Política de Dados do
+Usuário dos Serviços de API do Google, inclusive os requisitos de uso limitado. [REVISAR COM ADVOGADO: envio de dados de compromisso ao Google e transferência internacional]
 
 ## 6. Onde os dados ficam
 Os dados ficam em servidor localizado no **Canadá**. Isso é uma transferência internacional de dados, feita com as

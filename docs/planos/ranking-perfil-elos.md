@@ -71,8 +71,8 @@ passa a ter o perfil visível aos colegas, além de entrar no ranking. A tela di
 | Rota | Mudança |
 | --- | --- |
 | `GET /aluno/gamificacao` | + `impedimentoDoRanking`, `avisoDoRanking` (booleano: elegível, participando, ranking ligado e ainda não visto). `participaDoRanking` nasce verdadeiro |
-| `POST /aluno/gamificacao/ranking/aviso/visto` (nova) | Sem corpo, 204, idempotente. Usada pelo "Ver ranking" |
-| `PUT /aluno/gamificacao/ranking/participacao` | Mesmo corpo; também marca o aviso como visto. "Não quero aparecer" usa esta |
+| `POST /aluno/gamificacao/ranking/aviso/visto` (nova) | Sem corpo, 204, idempotente. Chamada quando a folha do aviso aparece para o aluno |
+| `PUT /aluno/gamificacao/ranking/participacao` | Mesmo corpo; não grava o visto. "Não quero aparecer" usa esta |
 | `GET /aluno/gamificacao/ranking` | cada posição + `autorId` (id de usuário) e `patente` `{codigo, nome, divisao}` (o elo atual, mesmo vendo mês passado); raiz + `impedimentoDoRanking` |
 | `GET /aluno/gamificacao/regras` | `patentes[].total` passa a vir para o aluno; `alunos` e `ranking.participantes` continuam nulos |
 | `GET /aluno/comunidade/perfis/{autorId}` | + `semanasSeguidas` (com gamificação ligada); + `ranking` `{periodo, xp, posicao}` (ausente fora das condições de B3a; `posicao` nula sem XP); + `maisFortes` `[{exercicio, carga}]` (até 3); `recordes` sem o corte de 10. Reservado para quem vê: nada disso |
@@ -125,7 +125,7 @@ aparece em voto de enquete e placar de desafio e campeonato (também com o perfi
 fica depois de anonimizar ou excluir (cobranças e contrato assinado, por 5 anos contados como em `GuardaDoContratoAssinado`). Texto vigente:
 `resources/termos/aviso-de-privacidade.md`. A revisão jurídica confere estes trechos antes de publicar.
 
-**Ajuste da revisão independente (28/12).** Só entra no ranking (lista, posição, XP e contagem) quem aceitou a versão vigente
+**Ajuste da revisão independente (28/12).** (A exigência do aceite foi substituída por "Aviso visto antes de aparecer", abaixo.) Só entra no ranking (lista, posição, XP e contagem) quem aceitou a versão vigente
 do aviso; o perfil não abre pelo mural para quem está fora (`autorEhAluno` falso em post e comentário); o vídeo de campeonato de
 quem está fora fecha para os colegas, com o nome no placar; o aviso ganhou sexo, redes sociais, medidas da avaliação física e a
 regra do perfil que começa visível ou reservado.
@@ -200,7 +200,7 @@ coordenador.
     `gamificacao/explicacao/{CartoesDasRegras, AlunosDaPatente}.tsx`, `treinador/SeletoresDosFiltrosDeAlunos.tsx`,
     `treinador/gamificacao/{CartaoGamificacaoDoAluno, TemporadasDoAluno}.tsx`,
     `app/treinador/alunos/index.tsx`; e2e `meus-dados-aluno.spec.ts`, `aluno-layout-inicio.spec.ts`, `temporadas-treinador.spec.ts`.
-  - Aviso: "Você está no ranking. Os colegas veem seu nome, elo e XP." com "Ver ranking" e "Não quero aparecer", só online. O
+  - (Substituído por "Aviso visto antes de aparecer": virou folha no Início.) Aviso: "Você está no ranking. Os colegas veem seu nome, elo e XP." com "Ver ranking" e "Não quero aparecer", só online. O
     `CartaoDeAviso` hoje tem uma ação só (ou um link): ganha a segunda.
   - Meus dados: campo da data (só quando vazia), com o efeito dito antes de salvar, e o atalho `?secao=meus-dados` (hoje
     `TelaDaConta` só abre `meu-perfil`, `aparencia` e `academia`).
@@ -238,6 +238,21 @@ inexistente. Testes em `ColegasDaComunidadeIntegrationTest` e `GamificacaoIntegr
 vencido (`TravaPorContrato`; contrato ainda no prazo não tira) e período de acesso encerrado (`PoliticaDeAcesso`). Vale na lista, no XP
 e posição do perfil, na contagem de participantes, no resumo e na exportação; ao resolver, volta sozinho. A contagem por elo
 não muda.
+
+**Aviso visto antes de aparecer (28/12, condições finais do dono).**
+- Aos colegas (lista, XP e posição do perfil, contagem de participantes e o que é novo no perfil) o aluno só aparece com
+  `ranking_avisado_em`; o próprio se vê normalmente. O ranking deixou de exigir o aceite dos termos (o aceite da versão nova
+  continua sendo a porta do app). `PUT .../participacao` não grava mais o visto.
+- O aviso virou uma folha no Início (`aluno/inicio/AvisoDoRanking`) com "Não quero aparecer" e "Ver ranking" de mesmo peso; o
+  visto é gravado quando ela aparece.
+- Quem tinha saído: não dá para identificar (`participar` nunca auditou e `participa_do_ranking` nasce falso, V229), então todos
+  recebem a saída à vista.
+- Texto de privacidade: aprovado com as quatro frases de `e1b4381fe` e a troca do §5 ("depois de ver o aviso no aplicativo");
+  saiu "O ranking só mostra quem aceitou este aviso". `VERSAO` 2026-12-28, uma troca só.
+- Na mesma troca de versão entrou o trecho "Avisos pelo WhatsApp (opcional)" (§5), só sobre avisos. A tela da equipe com o
+  histórico é de outra entrega: hoje a equipe só o vê na exportação de dados do aluno, sem o motivo.
+- Com o ranking desligado na consultoria ninguém vê o aviso: o colega recebe o perfil no formato de antes.
+- Contagens para o dono (só leitura, antes da V392): `handoff-relatorios/pendencias-28-12/contagem-ranking.sql`.
 
 ## Riscos
 - O B5 depende do texto legal publicado.

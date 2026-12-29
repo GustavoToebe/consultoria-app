@@ -62,8 +62,11 @@ class AvisoDePrivacidadeDaIaTest {
     @Test
     void secaoCincoDizOQueVaiParaAGoogleAgenda() {
         assertThat(aviso().replaceAll("\\s+", " "))
-                .contains("Google Agenda (opcional, só a equipe)", "os próprios eventos pessoais", "os retornos de interessados")
-                .contains("Não vão o título escrito no evento, o nome do aluno ou do interessado", "uso limitado");
+                .contains("Google Agenda (opcional, só a equipe)", "os eventos pessoais dela", "os retornos de interessados")
+                .contains("A plataforma não envia o nome do aluno ou do interessado", "uso limitado",
+                        "não consulta os eventos pessoais nem a agenda \"Overtraining\" do Google",
+                        "Ela não recebe a senha nem o e-mail da conta do Google")
+                .contains("Avisos pelo WhatsApp (opcional)", "Esse histórico", "o que ainda não saiu é cancelado");
     }
 
     @Test
@@ -85,7 +88,7 @@ class AvisoDePrivacidadeDaIaTest {
                         "para a equipe ver o seu aniversário e para a mensagem de parabéns",
                         "CPF, endereço, sexo e redes sociais", "medidas e fotos da avaliação física",
                         "começa visível; o de menores e de quem não informou a data começa reservado",
-                        "O ranking só mostra quem aceitou este aviso", "nem vídeo de campeonato", "**Cobranças e contrato:**", "os dados do responsável financeiro",
+                        "entram automaticamente, depois de ver o aviso no aplicativo: quem participa vê", "nem vídeo de campeonato", "**Cobranças e contrato:**", "os dados do responsável financeiro",
                         "cuidar das cobranças e dos lembretes delas, preparar e assinar o contrato")
                 .contains("os dados do cardio que você informar, como batimento médio, calorias e esforço",
                         "o cardio que você registrar (data, tipo, tempo, distância e ajustes do aparelho)",

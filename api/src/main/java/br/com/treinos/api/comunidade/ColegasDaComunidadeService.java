@@ -83,8 +83,9 @@ public class ColegasDaComunidadeService {
     /**
      * Perfil de um aluno ativo da mesma consultoria. Reservado (e não é o próprio aluno): só o nome (já montado) e {@code reservado}.
      * Senão traz a patente, emblemas, destaques, cor, moldura, foto (só se tem), atividade (só datas), semanas seguidas, XP e posição
-     * (só com os dois no ranking), recordes de carga (todos, e os até 3 em destaque) e, só se o dono ligou a opção em Meus dados e é maior de idade (ou é o próprio aluno), as redes preenchidas (V129). De um menor
-     * ou sem data de nascimento, o colega não recebe as semanas seguidas e os recordes param nas 10 maiores cargas. Quem está fora
+     * (só com os dois no ranking), recordes de carga (todos, e os até 3 em destaque) e, só se o dono ligou a opção em Meus dados e é maior de idade (ou é o próprio aluno), as redes preenchidas (V129). De um menor,
+     * sem data de nascimento ou que ainda não viu o aviso do ranking, o colega não recebe semanas seguidas, XP, posição nem a
+     * escolha dos destaques, e os recordes param nas 10 maiores cargas. Quem está fora
      * ({@link ForaDaComunidade}) não tem perfil (404). O filtro é daqui, nunca da tela.
      */
     @Transactional(readOnly = true)
@@ -108,15 +109,16 @@ public class ColegasDaComunidadeService {
                         : ConquistaDoColega.de(emblema(c)))
                 .toList();
         var doColega = gamificada ? gamificacao.doColega(aluno.getId()) : null;
-        // Menor ou sem data que abriu o perfil por escolha: ao colega não sai nada além do que já saía (sem semanas seguidas,
-        // só as maiores cargas de antes). Mesmo critério das redes.
-        boolean adultoOuVoce = ehVoce || RegrasDoPerfil.maiorDeIdade(aluno.getDataNascimento(), hoje);
+        // O que é novo no perfil (semanas seguidas, XP, posição, destaques escolhidos, mais de 10 recordes) só vai ao colega de
+        // um maior de idade que já viu o aviso do ranking; dos outros sai só o que já saía.
+        boolean completo = ehVoce || (RegrasDoPerfil.maiorDeIdade(aluno.getDataNascimento(), hoje)
+                && gamificacao.avisadoDoRanking(aluno.getId()));
         List<RecordeDisponivel> todosOsRecordes = perfis.recordesDe(aluno.getId());
-        List<RecordeDisponivel> recordes = adultoOuVoce ? todosOsRecordes
+        List<RecordeDisponivel> recordes = completo ? todosOsRecordes
                 : todosOsRecordes.stream().limit(RegrasDoPerfil.MAXIMO_DE_RECORDES).toList();
         Map<UUID, RecordeDoColega> porExercicio = recordes.stream().collect(Collectors.toMap(RecordeDisponivel::exercicioId,
                 r -> new RecordeDoColega(r.nome(), r.carga())));
-        List<RecordeDoColega> maisFortes = RegrasDoPerfil.maisFortes(aluno.getPerfilRecordes(),
+        List<RecordeDoColega> maisFortes = RegrasDoPerfil.maisFortes(completo ? aluno.getPerfilRecordes() : List.of(),
                 recordes.stream().map(RecordeDisponivel::exercicioId).toList()).stream().map(porExercicio::get).toList();
         return new PerfilResponse(autorId, nome, null, ehVoce, reservado, treinos,
                 gamificada ? gamificacao.patentesDe(List.of(aluno.getId())).get(aluno.getId()) : null,
@@ -129,8 +131,8 @@ public class ColegasDaComunidadeService {
                         ? RedesDoColega.de(aluno) : null,
                 doColega == null ? null : doColega.temporadas(), doColega == null ? null : doColega.moldura(),
                 medalhas(aluno),
-                gamificada && adultoOuVoce ? gamificacao.semanasSeguidas(aluno.getId()) : null,
-                gamificada ? gamificacao.noRankingDoPerfil(aluno.getId(), eu.alunoId()) : null,
+                gamificada && completo ? gamificacao.semanasSeguidas(aluno.getId()) : null,
+                gamificada && completo ? gamificacao.noRankingDoPerfil(aluno.getId(), eu.alunoId()) : null,
                 maisFortes);
     }
 

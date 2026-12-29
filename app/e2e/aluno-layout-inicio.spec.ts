@@ -326,39 +326,47 @@ function rotasDoRanking() {
   };
   return { estado, extra };
 }
-const avisoDoRanking = (page: Page) => page.getByRole('region', { name: 'Você está no ranking' });
+const avisoDoRanking = (page: Page) => page.getByRole('dialog', { name: 'Você está no ranking' });
+const vistos = (pedidos: { metodo: string; caminho: string }[]) => pedidos.filter((p) => p.metodo === 'POST' && p.caminho.endsWith('/ranking/aviso/visto')).length;
+/** O que dá peso de leitura a um botão: tamanho, cores, contorno e letra. */
+const pesoDoBotao = (b: Locator) => b.evaluate((no) => {
+  const rotulo = [...no.querySelectorAll('*')].find((f) => f.childElementCount === 0 && f.textContent)!;
+  const c = getComputedStyle(no), t = getComputedStyle(rotulo), r = no.getBoundingClientRect();
+  return [Math.round(r.width), Math.round(r.height), c.backgroundColor, c.borderTopColor, c.borderTopWidth, t.color, t.fontSize, t.fontWeight].join(' | ');
+});
 
 for (const [largura, tema] of [[360, 'CLARO'], [390, 'CLARO'], [390, 'ESCURO'], [1280, 'CLARO'], [1280, 'ESCURO'], [1920, 'CLARO']] as const) {
-  test(`aviso do ranking em ${largura} px (${tema}): diz o que os colegas veem, com as duas escolhas inteiras; "Ver ranking" marca como visto e abre o ranking`, async ({ page }) => {
+  test(`aviso do ranking em ${largura} px (${tema}): aparecer grava o visto; "Ver ranking" e "Não quero aparecer" têm o mesmo peso`, async ({ page }) => {
     const { extra } = rotasDoRanking();
     const { pedidos, errosDaPagina } = await abrir(page, { largura, tema, extra });
     const aviso = avisoDoRanking(page);
-    await expect(aviso).toContainText('Os colegas veem seu nome, elo e XP.');
+    await expect(aviso).toContainText('Os colegas veem seu nome, elo, XP e posição no ranking');
+    // Grava só por aparecer, antes de qualquer toque.
+    await expect.poll(() => vistos(pedidos)).toBe(1);
     const [ver, sair] = [aviso.getByRole('button', { name: 'Ver ranking' }), aviso.getByRole('button', { name: 'Não quero aparecer' })];
     await assentar(page);
-    const [c, v, s] = [await caixa(aviso), await caixa(ver), await caixa(sair)];
-    for (const b of [v, s]) { expect(dentro(b, c)).toBe(true); expect(Math.abs(b.height - 44)).toBeLessThan(1); }
-    if (largura <= 390) expect(s.y).toBeGreaterThanOrEqual(fim(v) + 8); else expect(Math.abs(s.width - v.width)).toBeLessThan(1);
+    for (const b of [ver, sair]) await expect(b).toBeInViewport({ ratio: 1 });
+    expect(await pesoDoBotao(ver)).toBe(await pesoDoBotao(sair));
     expect(await semRolagemDeLado(page)).toBe(true);
     if (process.env.E2E_CAPTURAS) await page.screenshot({ path: `${process.env.E2E_CAPTURAS}/aviso-inicio-${largura}-${tema}.png` });
 
     await ver.click();
     await expect(page).toHaveURL(/\/aluno\/conquistas\?aba=ranking/);
-    await expect.poll(() => pedidos.filter((p) => p.metodo === 'POST' && p.caminho.endsWith('/ranking/aviso/visto')).length).toBe(1);
-    await page.goBack();
-    await expect(titulo(page, 'Hoje')).toBeVisible();
     await expect(aviso).toHaveCount(0);
+    expect(vistos(pedidos)).toBe(1);
+    expect(pedidos.filter((p) => p.metodo === 'PUT' && p.caminho.endsWith('/ranking/participacao'))).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });
 }
 
-test('aviso do ranking: "Não quero aparecer" que falha mantém o aviso; na segunda sai do ranking e o aviso some', async ({ page }) => {
+test('aviso do ranking: "Não quero aparecer" que falha mantém a tela; na segunda sai do ranking e ela fecha', async ({ page }) => {
   const { estado, extra } = rotasDoRanking();
   estado.falharAoSair = true;
   const { pedidos } = await abrir(page, { largura: 390, extra });
   const sair = avisoDoRanking(page).getByRole('button', { name: 'Não quero aparecer' });
+  await expect.poll(() => vistos(pedidos)).toBe(1);
   await sair.click();
-  await expect(page.getByText('Servidor fora do ar.')).toBeVisible();
+  await expect(avisoDoRanking(page).getByText('Servidor fora do ar.')).toBeVisible();
   await expect(sair).toBeEnabled();
   estado.falharAoSair = false;
   await sair.click();

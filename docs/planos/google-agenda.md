@@ -40,15 +40,33 @@ separada ("Overtraining") do Google Agenda, sem nome de aluno. É a opção B de
 2. Colocar o parágrafo na seção 5 de `termos/aviso-de-privacidade.md` e subir `Termos.VERSAO` (pede novo aceite de todos),
    acertando os testes de `termos/`.
 
-Parágrafo proposto:
+Parágrafo aprovado em 29/12 e aplicado na seção 5 (mesma `VERSAO` 2026-12-28 do ranking); a revisão do advogado fica para depois.
 
-> **Google Agenda (opcional, só a equipe).** Cada pessoa da equipe pode ligar a própria conta do Google para ver nela os
-> compromissos em que é a responsável, os próprios eventos pessoais e os retornos de interessados sob sua
-> responsabilidade. Vão para o Google, para uma agenda separada: o tipo (por exemplo, "Consulta", "Compromisso" ou
-> "Retorno"), a data, o horário, o local escrito pela equipe e o link da chamada. Não vão o título escrito no evento, o
-> nome do aluno ou do interessado, o e-mail, o telefone, observações, dados de saúde nem cobranças. A sincronização é só de ida: a plataforma não lê as agendas da
-> pessoa. Desligar apaga a agenda criada e revoga o acesso. O uso das informações recebidas das APIs do Google segue a
-> Política de Dados do Usuário dos Serviços de API do Google, inclusive os requisitos de uso limitado. [REVISAR COM ADVOGADO: envio de dados de compromisso ao Google e transferência internacional]
+Parágrafo aplicado:
+
+> **Google Agenda (opcional, só a equipe).** Cada pessoa da equipe pode ligar a própria conta do Google a uma agenda separada,
+> chamada "Overtraining", criada pela plataforma. Vão para essa agenda os compromissos em que a pessoa é a responsável, os
+> eventos pessoais dela e os retornos de interessados sob sua responsabilidade. Dos compromissos vão o tipo (por exemplo,
+> "Consulta"), a data, o horário, o local e o link da chamada. Dos retornos vão a palavra "Retorno" e a data. Dos eventos
+> pessoais vão a data, o horário, o local, a repetição e, quando o aplicativo oferecer a opção "Mostrar o título dos meus
+> eventos" e ela estiver ligada (vem ligada), o título escrito pela pessoa; sem essa opção, ou com ela desligada, vai só
+> "Compromisso". A plataforma não envia o nome do aluno ou do interessado, e-mail, telefone, observações, descrições, dados de
+> saúde nem cobranças; o que a pessoa digitar no local, no link ou no título vai como foi escrito.
+>
+> Enquanto a sincronização nos dois sentidos não for oferecida no aplicativo, a plataforma só envia e não lê nenhuma agenda do
+> Google. Quando for, ela passa a ler também a agenda "Overtraining", e somente ela: as outras agendas da pessoa não são lidas.
+> Um evento criado nessa agenda vira evento pessoal de quem conectou, com título, data, horário, dia inteiro, local e
+> repetição, sem convidados, descrição nem anexos. Mudança ou exclusão de evento pessoal feita lá vale também na plataforma.
+> Mudança ou exclusão de compromisso ou retorno feita lá não é aplicada sozinha nem avisa o aluno: a pessoa vê a diferença e
+> escolhe aplicar, com os avisos normais de uma edição, ou manter, e aí o Google volta ao que está na plataforma. O assistente
+> de inteligência artificial não consulta os eventos pessoais nem a agenda "Overtraining" do Google.
+>
+> Desconectar apaga a agenda "Overtraining" no Google e revoga o acesso; o que está na plataforma continua nela. Para a conexão
+> funcionar, a plataforma guarda, de forma protegida, a autorização dada pela pessoa e a ligação entre os itens dos dois lados.
+> Ela não recebe a senha nem o e-mail da conta do Google. O que vem do Google não é vendido, nem usado para propaganda ou para
+> treinar modelos de inteligência artificial. O uso das informações recebidas das APIs do Google segue a Política de Dados do
+> Usuário dos Serviços de API do Google, inclusive os requisitos de uso limitado. [REVISAR COM ADVOGADO: envio de dados de
+> compromisso ao Google e transferência internacional]
 
 ## Antes de desligar a chave (depois de ligada)
 Encerrar as conexões **antes**: com `TREINOS_GOOGLE_AGENDA_HABILITADO=false` o job não roda e as rotas dão 503, então os

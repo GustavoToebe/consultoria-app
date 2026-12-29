@@ -173,14 +173,14 @@ class GamificacaoRegrasIntegrationTest extends AbstractIntegrationTest {
             api.get("/alunos/" + id + "/gamificacao", admin, 200);
         }
         api.get("/alunos/" + alheio + "/gamificacao", outro, 200);
-        // Só entra no ranking quem tem acesso ao app e aceitou o aviso.
+        // Só aparece no ranking quem tem acesso ao app e viu o aviso.
         JsonNode loginAna = api.convidarEEntrar(admin, ana);
-        api.aceitarTermos(loginAna);
         jdbc.update("update gamificacao_aluno set xp_total = 250 where aluno_id in (?, ?, ?)",
                 ana, caio, alheio);
         jdbc.update("update aluno set data_nascimento = ? where id in (?, ?)",
                 LocalDate.now(Fuso.BRASILIA).minusYears(30), ana, alheio);
         jdbc.update("update aluno set data_nascimento = ? where id = ?", LocalDate.now(Fuso.BRASILIA).minusYears(15), caio);
+        api.post("/aluno/gamificacao/ranking/aviso/visto", loginAna, null, 204);
         for (UUID id : List.of(ana, beto, alheio)) {
             jdbc.update("insert into conquista_aluno (id, consultoria_id, aluno_id, tipo, conquistada_em) "
                     + "select ?, consultoria_id, id, 'PRIMEIRO_TREINO', now() from aluno where id = ?", UUID.randomUUID(), id);

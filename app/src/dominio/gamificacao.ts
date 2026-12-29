@@ -49,8 +49,8 @@ export const TEXTO_DO_IMPEDIMENTO: Record<ImpedimentoDoRanking, string> = {
   RESERVADO: 'Seu perfil está reservado. Para entrar no ranking, deixe o perfil visível em Meu perfil.',
 };
 
-/** O aviso único do Início, para quem passou a aparecer. */
-export const TEXTO_DO_AVISO_DO_RANKING = 'Você está no ranking. Os colegas veem seu nome, elo e XP.';
+/** A tela do aviso, uma vez por aluno: diz o que os colegas passam a ver quando ela aparece. */
+export const TEXTO_DO_AVISO_DO_RANKING = 'Os colegas veem seu nome, elo, XP e posição no ranking e, no seu perfil, as semanas seguidas e os recordes de carga.';
 
 /** "Termina em 23 dias": o número vem da API, o app não olha a data. */
 export function textoDoFimDaTemporada({ diasRestantes }: Pick<Temporada, 'diasRestantes'>): string {

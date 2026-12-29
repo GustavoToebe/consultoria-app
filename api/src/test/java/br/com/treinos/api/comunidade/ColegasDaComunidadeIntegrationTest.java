@@ -156,6 +156,7 @@ class ColegasDaComunidadeIntegrationTest extends AbstractIntegrationTest {
         enviarFoto(loginB, FotosDeTeste.jpeg(Color.BLUE));
         api.put("/aluno/comunidade/perfil", loginB, Map.of("perfilReservado", false, "destaques", List.of("PRIMEIRO_TREINO"),
                 "cor", "ROXO", "moldura", "DUPLA"), 200);
+        avisoDoRankingVisto(loginB);
 
         JsonNode perfil = api.get("/aluno/comunidade/perfis/" + usuarioB, loginA, 200);
         assertThat(campos(perfil)).containsExactlyInAnyOrder("autorId", "nome", "apelido", "ehVoce", "reservado", "treinosConcluidos",
@@ -206,6 +207,7 @@ class ColegasDaComunidadeIntegrationTest extends AbstractIntegrationTest {
     void xpEPosicaoSoComODonoEQuemOlhaNoRanking() throws Exception {
         nascidoEm(alunoB, hoje.minusYears(30));
         treinarB();
+        avisoDoRankingVisto(loginB);
         String caminho = "/aluno/comunidade/perfis/" + usuarioB;
         // A não tem data: não participa e não vê; B, o próprio, vê o dele.
         assertThat(api.get(caminho, loginA, 200).has("ranking")).isFalse();
@@ -215,6 +217,7 @@ class ColegasDaComunidadeIntegrationTest extends AbstractIntegrationTest {
         assertThat(proprio.get("posicao").asInt()).isEqualTo(1);
 
         nascidoEm(alunoA, hoje.minusYears(30));
+        avisoDoRankingVisto(loginA);
         assertThat(api.get(caminho, loginA, 200).get("ranking")).isEqualTo(proprio);
         // Sem XP no período: participa, mas sem posição.
         JsonNode deA = api.get("/aluno/comunidade/perfis/" + usuarioDoAluno(alunoA), loginB, 200);
@@ -268,6 +271,7 @@ class ColegasDaComunidadeIntegrationTest extends AbstractIntegrationTest {
         for (int i = 1; i <= 11; i++) {
             ids.add(recorde(treino, "Ficticio " + i, 100 + i));
         }
+        avisoDoRankingVisto(loginB);
         String caminho = "/aluno/comunidade/perfis/" + usuarioB;
         String minhas = "/aluno/comunidade/perfil/recordes";
 
@@ -310,7 +314,7 @@ class ColegasDaComunidadeIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void menorOuSemDataComPerfilAbertoNaoMostraAoColegaOsDadosNovos() throws Exception {
+    void menorSemDataOuSemVerOAvisoNaoMostraAoColegaOsDadosNovos() throws Exception {
         reservar(alunoB, false);
         var treino = treinarB();
         List<UUID> ids = new ArrayList<>();
@@ -320,10 +324,13 @@ class ColegasDaComunidadeIntegrationTest extends AbstractIntegrationTest {
         // O destaque escolhido fica fora das 10 maiores cargas.
         api.put("/aluno/comunidade/perfil/recordes", loginB, Map.of("exercicios", List.of(ids.get(0))), 200);
         String caminho = "/aluno/comunidade/perfis/" + usuarioB;
-        for (LocalDate nascimento : java.util.Arrays.asList(null, hoje.minusYears(17))) {
+        nascidoEm(alunoA, hoje.minusYears(30));
+        // O último é o adulto que ainda não viu o aviso do ranking.
+        for (LocalDate nascimento : java.util.Arrays.asList(null, hoje.minusYears(17), hoje.minusYears(30))) {
             nascidoEm(alunoB, nascimento);
             JsonNode perfil = api.get(caminho, loginA, 200);
             assertThat(perfil.has("semanasSeguidas")).isFalse();
+            assertThat(perfil.has("ranking")).isFalse();
             assertThat(exercicios(perfil.get("recordes"))).hasSize(10).doesNotContain("Ficticio 1");
             assertThat(exercicios(perfil.get("maisFortes"))).containsExactly("Ficticio 11", "Ficticio 10", "Ficticio 9");
             JsonNode proprio = api.get(caminho, loginB, 200);
@@ -331,6 +338,48 @@ class ColegasDaComunidadeIntegrationTest extends AbstractIntegrationTest {
             assertThat(proprio.get("recordes")).hasSize(12);
             assertThat(exercicios(proprio.get("maisFortes"))).startsWith("Ficticio 1");
         }
+        avisoDoRankingVisto(loginB);
+        JsonNode visto = api.get(caminho, loginA, 200);
+        assertThat(visto.has("semanasSeguidas")).isTrue();
+        assertThat(visto.has("ranking")).isTrue();
+        assertThat(exercicios(visto.get("recordes"))).hasSize(12);
+        assertThat(exercicios(visto.get("maisFortes"))).startsWith("Ficticio 1");
+    }
+
+    @Test
+    void pesoDietaEDadosDeSaudeNuncaChegamAoColega() throws Exception {
+        reservar(alunoB, false);
+        nascidoEm(alunoB, hoje.minusYears(30));
+        nascidoEm(alunoA, hoje.minusYears(30));
+        treinarB();
+        avisoDoRankingVisto(loginB);
+        jdbc.update("update aluno set objetivo = 'Objetivo sigiloso', observacoes = 'Restricao sigilosa' where id = ?", alunoB);
+        jdbc.update("insert into registro_peso (id, consultoria_id, aluno_id, data, peso_kg, observacao, registrado_por) "
+                + "select ?, consultoria_id, id, ?, 87.65, 'Pesagem sigilosa', usuario_id from aluno where id = ?",
+                UUID.randomUUID(), hoje, alunoB);
+        for (Emblema diario : List.of(Emblema.DIETA_7, Emblema.AGUA_7)) {
+            jdbc.update("insert into conquista_aluno (id, consultoria_id, aluno_id, tipo, conquistada_em) "
+                    + "select ?, consultoria_id, id, ?, now() from aluno where id = ?", UUID.randomUUID(), diario.name(), alunoB);
+        }
+
+        String paraOColega = api.get("/aluno/comunidade/perfis/" + usuarioB, loginA, 200).toString()
+                + api.get("/aluno/comunidade/perfis", loginA, 200)
+                + api.get("/aluno/gamificacao/ranking", loginA, 200);
+        // O colega recebe o perfil completo e o ranking preenchido: as ausências abaixo não são de resposta vazia.
+        assertThat(paraOColega).contains("semanasSeguidas", "recordes", "\"primeiros\":[{");
+        assertThat(paraOColega).doesNotContain("sigilos").doesNotContain("87.65").doesNotContain("DIETA_")
+                .doesNotContain("AGUA_").doesNotContainIgnoringCase("peso").doesNotContainIgnoringCase("dieta")
+                .doesNotContain("nascimento");
+        // O próprio vê os emblemas de diário (a fixture acima existe de fato).
+        assertThat(api.get("/aluno/comunidade/perfis/" + usuarioB, loginB, 200).toString()).contains("DIETA_7");
+
+        // Cada linha do ranking: só estes campos.
+        JsonNode linha = api.get("/aluno/gamificacao/ranking", loginA, 200).get("primeiros").get(0);
+        assertThat(campos(linha)).containsExactlyInAnyOrder("posicao", "nome", "xp", "ehVoce", "autorId", "patente");
+    }
+
+    private void avisoDoRankingVisto(JsonNode login) throws Exception {
+        api.post("/aluno/gamificacao/ranking/aviso/visto", login, null, 204);
     }
 
     @Test

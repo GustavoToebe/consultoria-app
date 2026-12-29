@@ -193,6 +193,7 @@ class TermosIntegrationTest extends AbstractIntegrationTest {
                 "dados de alunos e de interessados enviados ao provedor de IA e transferência internacional",
                 "dado de saúde (anamnese, exames e fotos) enviado ao provedor de IA; base legal e transferência internacional",
                 "valores e pagamentos de alunos citados pela equipe na conversa e enviados ao provedor de IA",
+                "envio de dados à Meta e transferência internacional",
                 "envio de dados de compromisso ao Google e transferência internacional",
                 "base legal da transferência internacional");
         // Mesmo para a equipe a nota não entra no texto: fica só na lista à parte.

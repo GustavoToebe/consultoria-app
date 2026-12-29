@@ -32,8 +32,14 @@ import java.util.function.BiPredicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Regras de arquitetura que viraram teste (como o {@code ArquiteturaTest} da Central). Exceção nova entra numa
@@ -632,6 +638,37 @@ class ArquiteturaTest {
                         .forEach(a -> eventos.add(SimpleConditionEvent.violated(c, a.getDescription())));
             }
         };
+    }
+
+    /** O aviso de privacidade promete: o assistente não consulta os eventos pessoais nem a agenda do Google. */
+    @Test
+    void iaNaoLeEventoPessoalNemGoogle() throws IOException {
+        noClasses().that().resideInAnyPackage("..api.agente..", "..api.importacao.assistida..", "..api.exames..")
+                .should().dependOnClassesThat(DescribedPredicate.describe("podem dar evento pessoal ou dado do Google",
+                        (JavaClass c) -> (c.getPackageName().equals("br.com.treinos.api.agenda")
+                                && !c.getName().matches(".*\\.(AgendaService|AgendaDtos|SituacaoCompromisso|TipoDeCompromisso)(\\$.*)?"))
+                                || (c.getPackageName().startsWith("br.com.treinos.api.googleagenda")
+                                && !c.getSimpleName().equals("GoogleAgendaProperties"))))
+                .check(codigo);
+        // A porta que o assistente usa na agenda também não pode passar a ler evento pessoal.
+        noClasses().that().haveFullyQualifiedName("br.com.treinos.api.agenda.AgendaService")
+                .should().dependOnClassesThat().haveSimpleNameStartingWith("EventoAgenda")
+                .orShould().dependOnClassesThat().haveSimpleNameStartingWith("ExcecaoDeEvento")
+                .orShould().dependOnClassesThat().haveSimpleNameStartingWith("AgendaPessoal")
+                .check(codigo);
+        // SQL nativo o ArchUnit não vê: as tabelas não aparecem no código da IA.
+        try (var fontes = Files.walk(Path.of("src/main/java/br/com/treinos/api"))) {
+            assertThat(fontes.filter(p -> p.toString().endsWith(".java") && p.toString().replace('\\', '/')
+                            .matches(".*/api/(agente|exames|importacao/assistida)/.*"))
+                    .filter(p -> {
+                        try {
+                            String texto = Files.readString(p);
+                            return texto.contains("evento_agenda") || texto.contains("google_agenda");
+                        } catch (IOException e) {
+                            throw new UncheckedIOException(e);
+                        }
+                    })).isEmpty();
+        }
     }
 
     @Test

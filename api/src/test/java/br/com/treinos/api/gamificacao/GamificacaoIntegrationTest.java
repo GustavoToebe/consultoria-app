@@ -343,11 +343,9 @@ class GamificacaoIntegrationTest extends AbstractIntegrationTest {
         xpNoMes(alheio, 90);
         assertThat(contar("select count(*) from gamificacao_aluno where aluno_id = ?", beto)).isZero();
 
-        JsonNode ranking = ranking(loginAna);
-        assertThat(ranking.get("primeiros").valueStream().map(p -> p.get("autorId").asString()))
-                .containsExactly(usuario(beto).toString());
-        // Sem XP no período não há linha própria.
-        assertThat(ranking.get("voce").isNull()).isTrue();
+        // Sem linha ele já participa e vê a própria posição; os colegas só o veem depois do aviso.
+        assertThat(ranking(loginBeto).get("voce").get("posicao").asInt()).isEqualTo(1);
+        assertThat(noRanking(loginAna)).isEmpty();
 
         JsonNode exportada = api.get("/alunos/" + beto + "/exportacao", admin, 200).get("gamificacao");
         assertThat(exportada.get("participaDoRanking").asBoolean()).isTrue();
@@ -355,6 +353,11 @@ class GamificacaoIntegrationTest extends AbstractIntegrationTest {
         avisoVisto(loginBeto);
         assertThat(api.get("/alunos/" + beto + "/exportacao", admin, 200).get("gamificacao").get("rankingAvisadoEm").isNull())
                 .isFalse();
+        // Criar a linha recalcula o extrato e tira o XP avulso do teste.
+        xpNoMes(beto, 40);
+        assertThat(noRanking(loginAna)).containsExactly(usuario(beto).toString());
+        // Sem XP no período não há linha própria.
+        assertThat(ranking(loginAna).get("voce").isNull()).isTrue();
     }
 
     private JsonNode regrasDaEquipe() throws Exception {
@@ -369,6 +372,9 @@ class GamificacaoIntegrationTest extends AbstractIntegrationTest {
     void semAcessoSaiDoRankingEDaContagemDeParticipantes() throws Exception {
         adulta(ana);
         adulta(beto);
+        // O XP avulso entra depois: o primeiro aviso cria a linha e recalcula o extrato.
+        avisoVisto(loginAna);
+        avisoVisto(loginBeto);
         xpNoMes(ana, 30);
         xpNoMes(beto, 40);
         JsonNode antes = regrasDaEquipe();
@@ -417,6 +423,9 @@ class GamificacaoIntegrationTest extends AbstractIntegrationTest {
     void contratoVencidoOuPeriodoEncerradoSaiDoRankingEDoPerfilEVoltaAoResolver() throws Exception {
         adulta(ana);
         adulta(beto);
+        // O XP avulso entra depois: o primeiro aviso cria a linha e recalcula o extrato.
+        avisoVisto(loginAna);
+        avisoVisto(loginBeto);
         xpNoMes(ana, 30);
         xpNoMes(beto, 40);
 
@@ -442,19 +451,34 @@ class GamificacaoIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void quemNaoAceitouAVersaoVigenteDoAvisoNaoApareceNoRanking() throws Exception {
+    void quemNaoViuOAvisoNaoApareceAosColegasMasVeAPropriaPosicao() throws Exception {
         adulta(ana);
         adulta(beto);
+        // Sair e voltar (Meu perfil, aba Ranking) não é ver o aviso.
+        participar(loginBeto, false);
+        participar(loginBeto, true);
+        assertThat(resumo(loginBeto).get("avisoDoRanking").asBoolean()).isTrue();
+        assertThat(contar("select count(*) from gamificacao_aluno where ranking_avisado_em is not null and aluno_id = ?", beto))
+                .isZero();
+        avisoVisto(loginAna);
+        // Depois das linhas criadas (o recálculo tiraria o XP avulso).
         xpNoMes(ana, 30);
         xpNoMes(beto, 40);
-        jdbc.update("delete from aceite_termo where usuario_id = ?", usuario(beto));
+
+        // Para Ana, Beto não existe: ela é a primeira, sem buraco na numeração.
         assertThat(noRanking(loginAna)).containsExactly(usuario(ana).toString());
-        assertThat(ranking(loginBeto).get("participa").asBoolean()).isFalse();
+        assertThat(ranking(loginAna).get("voce").get("posicao").asInt()).isEqualTo(1);
+        // Beto se vê, na frente de quem já viu o aviso.
+        assertThat(noRanking(loginBeto)).containsExactly(usuario(beto).toString(), usuario(ana).toString());
+        assertThat(ranking(loginBeto).get("voce").get("posicao").asInt()).isEqualTo(1);
         assertThat(regrasDaEquipe().get("ranking").get("participantes").asInt()).isEqualTo(1);
         JsonNode noPerfil = rankingNoPerfil(loginAna, beto);
-        assertThat(noPerfil.isNull() || noPerfil.isMissingNode()).isTrue();
+        assertThat(noPerfil.isMissingNode()).isTrue();
+        assertThat(rankingNoPerfil(loginBeto, beto).get("posicao").asInt()).isEqualTo(1);
 
-        api.aceitarTermos(loginBeto);
+        // Aparecer não depende do aceite: só do aviso mostrado.
+        jdbc.update("delete from aceite_termo where usuario_id = ?", usuario(beto));
+        avisoVisto(loginBeto);
         assertThat(noRanking(loginAna)).containsExactly(usuario(beto).toString(), usuario(ana).toString());
         assertThat(regrasDaEquipe().get("ranking").get("participantes").asInt()).isEqualTo(2);
         assertThat(rankingNoPerfil(loginAna, beto).get("posicao").asInt()).isEqualTo(1);
