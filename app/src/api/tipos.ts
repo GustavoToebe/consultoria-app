@@ -2656,8 +2656,8 @@ export interface FatoDeAtencao {
   /** Nomes dos itens marcados (ITEM_MARCADO), se a API os mandar; senão o app lê da resposta. */
   itensMarcados?: string[] | null;
 }
-/** `GET|PUT /eu/preferencias-de-push`: preferência da conta (C7). */
-export interface PreferenciasDePush { atencao: boolean }
+/** `GET|PUT /eu/preferencias-de-push`: os avisos no celular do membro da equipe (pontos de atenção, interessados e retornos). */
+export interface PreferenciasDePush { atencao: boolean; inscricao: boolean; inscricaoPaga: boolean; retornos: boolean }
 /** `GET|PUT /aluno/preferencias-de-push`: o lembrete diário da aluna (V214). `lembreteDisponivel` falso = não oferecer. */
 export interface PreferenciaDoLembrete { lembreteDiario: boolean; lembreteDisponivel: boolean }
 /** Etapa 2 (C8): a exceção do aluno numa regra; nula = vale a regra geral. */

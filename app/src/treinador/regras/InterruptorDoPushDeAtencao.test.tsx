@@ -2,7 +2,10 @@
 import { Platform } from 'react-native';
 
 import { ativarPushDoTreinador, pushPermitido } from '../push/pushDoTreinador';
-import { InterruptorDoPushDeAtencao, ROTULO_RECEBER_NESTE_CELULAR } from './InterruptorDoPushDeAtencao';
+import {
+  InterruptorDoPushDeAtencao, ROTULO_DO_PUSH_DE_ATENCAO, ROTULO_DO_PUSH_DE_INTERESSADO, ROTULO_DO_PUSH_DE_PAGAMENTO, ROTULO_DO_PUSH_DE_RETORNOS,
+  ROTULO_RECEBER_NESTE_CELULAR,
+} from './InterruptorDoPushDeAtencao';
 
 /**
  * "Avisos no celular" do treinador (C7): a permissão do aparelho só é pedida pelo "Receber neste celular" (a preferência nasce
@@ -102,4 +105,15 @@ it('com o aviso desligado não há botão; ligar o interruptor grava e pede a pe
   await Renderer.act(async () => interruptor.props.onValueChange(true));
   expect(mockSalvar).toHaveBeenCalledWith({ atencao: true });
   expect(ativarPushDoTreinador).toHaveBeenCalledTimes(1);
+});
+
+it('cada tipo de interessado tem o seu interruptor e grava só a mudança sobre o que veio', async () => {
+  const r = await renderizar();
+  const rotulos = r.root.findAll((n) => typeof n.props.onValueChange === 'function').map((n) => n.props.accessibilityLabel);
+  expect([...new Set(rotulos)]).toEqual([
+    ROTULO_DO_PUSH_DE_ATENCAO, ROTULO_DO_PUSH_DE_INTERESSADO, ROTULO_DO_PUSH_DE_PAGAMENTO, ROTULO_DO_PUSH_DE_RETORNOS,
+  ]);
+  const pagamento = r.root.findAll((n) => n.props.accessibilityLabel === ROTULO_DO_PUSH_DE_PAGAMENTO && typeof n.props.onValueChange === 'function')[0];
+  await Renderer.act(async () => pagamento.props.onValueChange(true));
+  expect(mockSalvar).toHaveBeenCalledWith({ atencao: true, inscricaoPaga: true });
 });

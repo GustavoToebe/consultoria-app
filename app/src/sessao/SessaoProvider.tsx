@@ -39,7 +39,7 @@ import { varrerFilasRetidas } from '../offline/filasRetidas';
 import { avisoNoCelularLigado } from '../aluno/push/avisoLigado';
 import { registrarPushDoAparelho, removerPushDoAparelho } from '../aluno/push/pushNativo';
 import { registrarPushDoTreinador, removerPushDoTreinadorAoSair } from '../treinador/push/pushDoTreinador';
-import { recebePushDeAtencao } from '../treinador/push/regraDoPushDoTreinador';
+import { recebePushDaEquipe } from '../treinador/push/regraDoPushDoTreinador';
 import { limparDadosDoAluno } from '../offline/limparDadosDoAluno';
 import { encerrarLembretesDeCompromisso } from '../aluno/compromissos/lembretes';
 import { apagarArquivosTemporarios } from '../offline/arquivosTemporarios';
@@ -349,11 +349,12 @@ async function comAvisoNoCelular(perfil: Perfil | null): Promise<boolean> {
   return perfil?.usuario.papel === 'ALUNO' && perfil.pushHabilitado === true && (await avisoNoCelularLigado(perfil.usuario.id));
 }
 
-/** Treinador que registra o token do push de atenção (C7): a mesma regra do `SincronizarPushDoTreinador`. */
-function treinadorRecebeAtencao(perfil: Perfil | null): boolean {
-  return perfil?.usuario.papel === 'TREINADOR' && recebePushDeAtencao({
+/** Treinador que registra o token do push da equipe (C7): a mesma regra do `SincronizarPushDoTreinador`. */
+function treinadorRecebePush(perfil: Perfil | null): boolean {
+  return perfil?.usuario.papel === 'TREINADOR' && recebePushDaEquipe({
     os: Platform.OS, pushHabilitado: perfil.pushHabilitado === true, regrasAtencaoHabilitada: perfil.regrasAtencaoHabilitada === true,
     podeVer: conferirPermissao(perfil.permissoes, 'ATUALIZACAO_LER') && conferirPermissao(perfil.permissoes, 'ALUNO_SENSIVEL_LER'),
+    atendeInteressados: conferirPermissao(perfil.permissoes, 'INSCRICAO_LER'),
   });
 }
 
@@ -363,7 +364,7 @@ function treinadorRecebeAtencao(perfil: Perfil | null): boolean {
  */
 async function registrarPushDepoisDeMudarASenha(perfil: Perfil | null): Promise<void> {
   if (await comAvisoNoCelular(perfil)) await registrarPushDoAparelho().catch(() => undefined);
-  else if (treinadorRecebeAtencao(perfil)) await registrarPushDoTreinador().catch(() => undefined);
+  else if (treinadorRecebePush(perfil)) await registrarPushDoTreinador().catch(() => undefined);
 }
 
 /**
