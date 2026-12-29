@@ -2,10 +2,12 @@ import {
   contarSintomas, DIAS_MAXIMOS_DA_MENSTRUACAO, diaTemMarca, diasDeMenstruacaoRegistrada, faixasSobrePontos, faseNaData,
   fasesNoPeriodo, hojeDoCiclo, intervaloDoCiclo, janelasPrevistas, podeTerminarHoje, previsaoDoCiclo, segmentosDoPeriodo,
   semRegistroRecente, temInicioRecente, textoDaContagem, textoDaLeitura, textoDaPrevisao, type ConfigDoCiclo, type RegistroDeCiclo,
+  comoMudarMomento, faltaNoMomento, textoDeHoje, textoDoMomentoInformado,
 } from './cicloMenstrual';
-import { hojeIso, somarDias } from './formatos';
+import { dataParaTela, hojeIso, somarDias } from './formatos';
 
 const config = (parcial: Partial<ConfigDoCiclo> = {}): ConfigDoCiclo => ({
+  momentos: [],
   duracaoHabitual: null, mostrarFases: true, hoje: '2026-02-10', ...parcial,
 });
 
@@ -316,5 +318,85 @@ describe('fase do ciclo', () => {
       { de: 2, ate: 2, rotulo: 'Lútea (estimativa)', tom: '#222222' },
     ]);
     expect(faixasSobrePontos([{}], definidas)).toEqual([]);
+  });
+});
+
+describe('momentos', () => {
+  // Ciclos regulares de 28 dias; hoje é o dia 9 do último.
+  const inicios = ['2026-01-01', '2026-01-29', '2026-02-26', '2026-03-26'];
+  const registros = inicios.map((inicio) => ({ inicio, fim: somarDias(inicio, 4) }));
+  const hoje = '2026-04-03';
+  const vazio = { fase: null, diaDoCiclo: null, estimada: false };
+
+  it('sem momento informado conta como Ciclo natural', () => {
+    expect(faseNaData(registros, em(hoje), hoje)).toEqual({ fase: 'FOLICULAR', diaDoCiclo: 9, estimada: true });
+    expect(previsaoDoCiclo(registros, em(hoje)).tipo).toBe('PREVISTA');
+  });
+
+  it.each(['ANTICONCEPCIONAL_HORMONAL', 'GESTANTE', 'POS_PARTO', 'MENOPAUSA', 'SEM_MENSTRUAR', 'PREFIRO_NAO_DIZER'] as const)(
+    '%s: sem dia, fase nem previsão, inclusive nos próximos dias', (tipo) => {
+      const c = em(hoje, { momentos: [{ tipo, inicio: '2026-04-01' }], duracaoHabitual: 28 });
+      for (const data of ['2026-04-01', hoje, '2026-04-23', '2026-05-10']) expect(faseNaData(registros, c, data)).toEqual(vazio);
+      expect(previsaoDoCiclo(registros, c)).toEqual({ tipo: 'OUTRO_MOMENTO' });
+      expect(janelasPrevistas(registros, c)).toEqual([]);
+      // O que já era ciclo fechado antes da troca continua com a fase pela data real; o interrompido fica só com o dia.
+      expect(faseNaData(registros, c, '2026-03-20').fase).toBe('LUTEA');
+      expect(faseNaData(registros, c, '2026-03-28').fase).toBe('MENSTRUAL');
+      expect(faseNaData(registros, c, '2026-03-31')).toEqual({ fase: null, diaDoCiclo: 6, estimada: false });
+    });
+
+  it('informar Ciclo natural desde hoje não apaga a previsão de antes', () => {
+    const c = em(hoje, { momentos: [{ tipo: 'CICLO_NATURAL', inicio: hoje }] });
+    expect(previsaoDoCiclo(registros, c)).toEqual(previsaoDoCiclo(registros, em(hoje)));
+  });
+
+  it('trocar de momento recomeça a conta, e dois naturais seguidos são um período só', () => {
+    const pausa = [{ tipo: 'GESTANTE', inicio: '2026-02-10' }, { tipo: 'CICLO_NATURAL', inicio: '2026-02-20' }] as const;
+    const c = em(hoje, { momentos: pausa });
+    // Sobra um ciclo só depois da pausa: sem a duração informada, ainda não prevê; os de antes não entram na média.
+    expect(previsaoDoCiclo(registros, c)).toEqual({ tipo: 'POUCOS_CICLOS' });
+    expect(previsaoDoCiclo(registros, { ...c, duracaoHabitual: 30 })).toMatchObject({ tipo: 'PREVISTA', menor: 27, maior: 33, origem: 'INFORMADA' });
+    expect(faseNaData(registros, c, '2026-02-15')).toEqual(vazio);
+    // Voltou ao natural e ainda não registrou nada no período novo.
+    expect(faseNaData(registros, c, '2026-02-22')).toEqual(vazio);
+    const seguidos = em(hoje, { momentos: [...pausa, { tipo: 'CICLO_NATURAL', inicio: '2026-03-01' }], duracaoHabitual: 30 });
+    expect(previsaoDoCiclo(registros, seguidos)).toMatchObject({ tipo: 'PREVISTA', de: '2026-04-22', ate: '2026-04-28' });
+    expect(faseNaData(registros, seguidos, '2026-02-27')).toMatchObject({ fase: 'MENSTRUAL', diaDoCiclo: 2 });
+  });
+
+  it('textos da aluna e do treinador', () => {
+    const gestante = { tipo: 'GESTANTE', inicio: '2026-03-01' } as const;
+    expect(textoDeHoje(registros, em(hoje, { momentos: [gestante] }))).toBe('Gestante · desde 01/03/2026');
+    expect(textoDeHoje(registros, em(hoje))).toBe('Dia 9 do ciclo · Folicular (estimativa)');
+    expect(textoDoMomentoInformado(gestante)).toBe('Momento informado: Gestante');
+    // Quem preferiu não dizer e quem ainda não revisou saem iguais.
+    expect(textoDoMomentoInformado({ tipo: 'PREFIRO_NAO_DIZER', inicio: hoje })).toBe(textoDoMomentoInformado(null));
+  });
+
+  it('mudar o momento: data nova entra no histórico; mesma data, data antes ou o mesmo momento corrigem o atual', () => {
+    const lista = [
+      { id: 'a', tipo: 'CICLO_NATURAL', inicio: '2026-01-10' }, { id: 'b', tipo: 'GESTANTE', inicio: '2026-03-01' },
+    ] as const;
+    expect(comoMudarMomento([], 'GESTANTE', hoje)).toEqual({ acao: 'NOVO' });
+    expect(comoMudarMomento(lista, 'POS_PARTO', hoje)).toEqual({ acao: 'NOVO' });
+    expect(comoMudarMomento(lista, 'POS_PARTO', '2026-03-01')).toEqual({ acao: 'CORRIGIR', id: 'b' });
+    expect(comoMudarMomento(lista, 'GESTANTE', hoje)).toEqual({ acao: 'CORRIGIR', id: 'b' });
+    expect(comoMudarMomento(lista, 'GESTANTE', '2026-01-10')).toEqual({
+      acao: 'RECUSAR', motivo: 'Use uma data depois de 10/01/2026, quando começou o momento anterior.',
+    });
+  });
+
+  it('o que falta para gravar o momento, e o fim da menstruação aberta fora do Ciclo natural', () => {
+    const dia = hojeIso();
+    const aberta = { id: 'r', inicio: somarDias(dia, -3), fim: null };
+    const form = { tipo: 'GESTANTE' as const, desde: dataParaTela(dia), fimDaAberta: '' };
+    expect(faltaNoMomento({ ...form, tipo: null }, null, dia)).toBe('Escolha o seu momento.');
+    expect(faltaNoMomento({ ...form, desde: '' }, null, dia)).toBe('Informe desde quando.');
+    expect(faltaNoMomento({ ...form, desde: dataParaTela(somarDias(dia, 3)) }, null, dia)).toBe('Confira desde quando.');
+    expect(faltaNoMomento(form, null, dia)).toBeNull();
+    expect(faltaNoMomento({ ...form, tipo: 'CICLO_NATURAL' }, aberta, dia)).toBeNull();
+    expect(faltaNoMomento(form, aberta, dia)).toBe('Informe quando a sua menstruação terminou.');
+    expect(faltaNoMomento({ ...form, fimDaAberta: dataParaTela(somarDias(dia, -4)) }, aberta, dia)).toBe('Confira quando a sua menstruação terminou.');
+    expect(faltaNoMomento({ ...form, fimDaAberta: dataParaTela(dia) }, aberta, dia)).toBeNull();
   });
 });

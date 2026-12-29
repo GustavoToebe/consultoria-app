@@ -105,6 +105,8 @@ interface ValorSessao {
   pagarNoAndroid: boolean;
   /** Ciclo menstrual ligado? Desligado ou desconhecido, o app esconde tudo dele e não o consulta. */
   cicloHabilitado: boolean;
+  /** Só do aluno: falso = o sexo do cadastro não é Feminino, e nada do ciclo aparece nem é consultado. */
+  cicloPeloSexo: boolean;
   /** "Concluir treino" ligado? Desligado ou desconhecido, o app esconde tudo e nunca consulta nem enfileira conclusões. */
   retornoHabilitado: boolean;
   /** Vitrine da consultoria ligada? Desligada ou desconhecida, o app esconde tudo dela e não a consulta. */
@@ -815,6 +817,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       pagarNoIos:perfil?.pagarNoIos===true,
       pagarNoAndroid:perfil?.pagarNoAndroid===true,
       cicloHabilitado:perfil?.cicloHabilitado===true,
+      cicloPeloSexo:perfil?.cicloPeloSexo!==false,
       retornoHabilitado:perfil?.retornoHabilitado===true,
       vitrineHabilitada:perfil?.vitrineHabilitada===true,
       lojaHabilitada:perfil?.lojaHabilitada===true,

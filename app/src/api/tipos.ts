@@ -377,14 +377,41 @@ export interface CicloDaAluna {
   registros?: RegistroDeCicloApi[] | null;
   dias?: DiaDeCicloApi[] | null;
   textosDasFases?: TextosDasFases | null;
+  /** Do mais novo ao mais antigo; vazio = ela ainda não informou. */
+  momentos?: MomentoDoCicloApi[] | null;
+  /** O que o treinador vê hoje. */
+  compartilhamento?: import('../dominio/cicloMenstrual').CompartilhamentoDoCiclo | null;
+  /** A versão do texto que ela aceitou. */
+  consentimentoVersao?: number | null;
+  /** Ligada com um texto antigo: o app convida a revisar, sem desligar nada. */
+  revisaoPendente?: boolean | null;
+  /** Convite do Início (E3): nunca ligou e não tocou em "Agora não". */
+  mostrarConvite?: boolean | null;
 }
 
-export interface CicloDoTreinador {
-  ativo: boolean;
+export interface MomentoDoCicloApi {
+  id: string;
+  tipo: import('../dominio/cicloMenstrual').TipoDeMomento;
+  inicio: string;
+}
+
+/**
+ * O que a equipe lê: a API corta pelo nível que a aluna escolheu. "Nada" chega igual a quem não usa. `dias` e `momentos` só existem
+ * em "Tudo": ausente quer dizer "ela não liberou", e a tela não mostra nem como vazio.
+ */
+export type CicloDoTreinador =
+  | { situacao: 'INDISPONIVEL' | 'NAO_COMPARTILHA' }
+  | CicloCompartilhado;
+
+export interface CicloCompartilhado {
+  situacao: 'COMPARTILHA';
+  /** Nulo = ela ainda não informou. */
+  momento: Omit<MomentoDoCicloApi, 'id'> | null;
   duracaoHabitual: number | null;
-  mostrarFases: boolean | null;
-  registros: RegistroDeCicloApi[];
-  dias: DiaDeCicloApi[];
+  mostrarFases: boolean;
+  registros: Omit<RegistroDeCicloApi, 'id'>[];
+  dias?: DiaDeCicloApi[];
+  momentos?: MomentoDoCicloApi[];
 }
 
 // ---- Alunos ----

@@ -799,7 +799,7 @@ class AnamnesePerfilIntegrationTest extends AbstractIntegrationTest {
                 Map.of("questionarioId", q.path("id").asString()), 200).path("anamnese");
         enviar(x[1], segunda, Map.of("sexo", "f"), 200);
         assertThat(ficha(x[0]).path("sexo").asString()).isEqualTo("FEMININO");
-        api.post("/aluno/ciclo/ativar", x[1], Map.of("consentimentoVersao", 1), 200);
+        api.post("/aluno/ciclo/ativar", x[1], ApiDeTeste.ligarOCiclo("TUDO"), 200);
 
         JsonNode terceira = api.post("/alunos/" + alunoId(x[0]) + "/anamneses", treinador,
                 Map.of("questionarioId", q.path("id").asString()), 200).path("anamnese");

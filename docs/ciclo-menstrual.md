@@ -2,7 +2,24 @@
 
 O acompanhamento é opcional e só existe quando o sexo do cadastro é Feminino. Só a aluna liga e grava; a titular apaga os próprios dados com qualquer sexo, mesmo depois de o sexo mudar. O treinador lê, se tiver acesso a dados sensíveis.
 
-A API guarda datas, fluxo, cólica, sintomas e observação. Ela não calcula fase, não avisa e não muda treino nem dieta.
+A API guarda o momento, as datas, fluxo, cólica, sintomas e observação. Ela não calcula fase, não avisa e não muda treino nem dieta.
+
+## Momento e o que o treinador vê
+
+**Momento:** Ciclo natural, Anticoncepcional hormonal, Gestante, Pós-parto, Menopausa, Sem menstruar ou Prefiro não dizer, com a data de início. O fim é o início do seguinte. Dia do ciclo, fase e previsão existem **só no Ciclo natural**. Quem ainda não informou, e as datas antes do primeiro momento informado, contam como Ciclo natural.
+
+**O que o treinador vê** (ela escolhe ao ligar, sem opção marcada, e troca quando quiser; o corte é da API):
+
+| | Nada, ou não ligou | Só o momento e a fase | Tudo |
+| --- | --- | --- | --- |
+| Momento atual, duração habitual, mostrar fases | não | sim | sim |
+| Início e fim da menstruação | não | só do período natural em curso | 24 meses |
+| Fluxo, cólica, sintomas, observação | não | não | 24 meses |
+| Histórico de momentos | não | não | sim |
+
+O treinador não sabe que ela escolheu Nada: a ficha diz "A aluna não compartilha o ciclo" para as duas. A exportação que a equipe baixa segue o mesmo corte; a aluna baixa tudo em "Baixar meus registros".
+
+**Consentimento, versão 2** (`TEXTO_DO_CONSENTIMENTO` no app, `CicloMenstrual.VERSAO_CONSENTIMENTO` na API): quem ligou com a versão 1 continua como estava, com o nível Tudo, e vê o aviso para revisar. Até revisar, só pode reduzir o nível.
 
 ## Estimativa, só no app
 
@@ -10,7 +27,7 @@ Arquivo `app/src/dominio/cicloMenstrual.ts`. Sem dado, a tela mostra "—".
 
 Os limites são critérios de exibição, não clínicos. Nunca sai data única.
 
-1. **Ciclo que conta:** de 15 a 90 dias entre dois inícios seguidos. Valem os seis últimos.
+1. **Ciclo que conta:** de 15 a 90 dias entre dois inícios seguidos, os dois no mesmo período de Ciclo natural (trocar de momento recomeça a conta; o ciclo interrompido pela troca não se projeta). Valem os seis últimos.
 2. **Intervalo:** com três ciclos ou mais, do mais curto ao mais longo (diferença menor que 2 dias: a média com um dia para cada lado). Com menos de três, a duração habitual (21 a 45) com três dias para cada lado, "pela duração que você informou"; sem ela, "Registre mais ciclos para ver a previsão".
 3. **Previsão:** entre `início + menor` e `início + maior`. Esses dias não têm fase, só "Previsão da menstruação". Variação acima de 14 dias: sem previsão.
 4. **Menstrual:** o período registrado; em andamento, até hoje e no máximo 15 dias depois do início (a API recusa fim além disso; passado o limite, o botão "terminou hoje" vira "Informar quando terminou" e abre a edição do período). A registrada vence qualquer estimativa.

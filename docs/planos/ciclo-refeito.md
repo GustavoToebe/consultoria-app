@@ -1,6 +1,6 @@
 # Ciclo menstrual refeito (frente B)
 
-Situação: Aprovado (pacote de 29/12), em andamento · Onde: branch `ciclo-e1` (E1) · Atualizado: 29/12/2026
+Situação: Aprovado (pacote de 29/12), em andamento · Onde: branches `ciclo-e1` (E1) e `ciclo-e2` (E2) · Atualizado: 29/12/2026
 
 Fonte: pedido do Gustavo de 24/12, frente B. Código conferido em 25/12 sobre `13e0a7778` (`main`). Independe da frente A
 (`cuidados-de-saude.md`); a única ligação entre as duas é a entrega E6.
@@ -53,6 +53,30 @@ Escolhas da E1 onde o plano não dizia (a confirmar):
 - Data projetada não tem "Dia N". Na voz do treinador, a previsão diz "ela informou" e "Os ciclos dela variam".
 - Com previsão e sem fase por duração fora de 21 a 45 dias, nenhuma frase explica (a E3 precisa do motivo no anel).
 - "Fase só no Ciclo natural" só fica garantida na E2, quando existir o momento.
+
+### Conferência antes da E2 (29/12, sobre `a90e1deef`)
+
+O que o plano diz e o código tinha de diferente:
+- A `versao` do aluno subia quando ela ligava o ciclo. A ficha mostra esse número, então a equipe notaria a escolha. As colunas `ciclo_*` saíram da
+  versão, e `Aluno` passou a gravar só o que mudou (sem isso, salvar a ficha ao mesmo tempo devolveria o nível antigo).
+- `AnonimizacaoService` não precisou mudar: já chama o serviço do ciclo, que agora apaga também `ciclo_momento`.
+- O perfil salvo no aparelho não tinha o sexo. Agora guarda `cicloPeloSexo` (se o ciclo existe para ela), que, verdadeiro, equivale a Feminino.
+- O tutorial da Ajuda do aluno (passo "Meus dados") citava o ciclo para todos, inclusive com o módulo desligado. Agora seguem a mesma regra dos assuntos.
+- As telas da ficha, dos editores e do peso já consultavam o ciclo pela ficha. Só a linha dos Dados evita a consulta com outro sexo; nas outras, a API responde
+  `INDISPONIVEL`.
+
+Escolhas da E2 onde o plano não dizia (a confirmar):
+- Antes do primeiro momento informado conta como Ciclo natural. Sem isso, "desde hoje" apagaria a previsão de quem revisa.
+- "Momento sem ciclo" é qualquer um fora do Ciclo natural. Período antigo, do tempo natural, ainda entra, com a data do fim.
+- "Só o momento e a fase" manda início e fim, sem identificador nem hora de gravação.
+- A exportação da equipe deixou de trazer a versão e a data do aceite (denunciaria "Nada"). A da aluna traz.
+- Opção Nada: "Para ele, fica igual a quem não usa." (imagem), no lugar do texto do plano, que diria ao treinador mais do que a D3 permite.
+- Ligar ou revisar com um "desde" antigo diz o momento de agora: os momentos informados daquela data em diante saem.
+- Trocar o nível só grava no botão "Salvar o que ele vê": as setas do teclado passam por "Tudo".
+- Desligada com menstruação aberta e voltando em outro momento: liga, e o fim pedido na folha é gravado em seguida.
+- Baixar e apagar com outro sexo no cadastro existem na API; nenhuma tela leva até lá, porque a rota volta para a Conta.
+- Convite do Início: coluna, rota e `mostrarConvite` prontos; o cartão, o atalho com anel e o aviso de revisão no Início ficam para a E3.
+- Voltar a API para antes da E2 ignora os níveis (mostra tudo ou nada). Com a chave desligada em produção não há efeito; depois de liberar, não voltar.
 
 ## Decisões
 | # | Decisão | Valor | Quem decidiu |
@@ -329,8 +353,8 @@ Uma branch por entrega, cada uma completa. Ordem: E1, E2, E3; depois E4 e E5 em 
   - Jest: exemplo acima; ciclos iguais; irregulares de 8 a 14 dias e acima de 14; um e dois ciclos, com e sem duração habitual; ciclo longo de 60 dias;
     passou da previsão; sem registro recente; projeção de três ciclos; virada de ano.
   - E2e: `ciclo-menstrual.spec.ts`, previsão em intervalo e faixa.
-- [ ] E2. **Momento, privacidade e consentimento 2** (`ciclo-e2-privacidade`): migration, rotas, corte, folha de ligar, revisão, configurações, textos da ficha e
-  B5 — commit/run: —
+- [x] E2. **Momento, privacidade e consentimento 2** (branch `ciclo-e2`): migration, rotas, corte, folha de ligar, revisão, configurações, textos da ficha e
+  B5 — commit/run: — (no worktree, aguarda a revisão de segurança e o lote; migrations V541 e V542 provisórias)
   - Executor: `executor` (API e regra), depois `executor-front` (folhas). Revisão de segurança separada antes do lote.
   - API: os três níveis campo a campo no JSON; não ligou igual a Nada; os sete momentos; nível nulo com versão 1 e sem versão; versão antiga
     recusada; reduzir sem aceitar; sexo trocado e destrocado; sem permissão, 403; outra consultoria e outra aluna, 404; reenvio sem duplicar;

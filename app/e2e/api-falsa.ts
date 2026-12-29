@@ -138,7 +138,7 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'GET /comunidade/playlists': { corpo: [] },
     'GET /aluno/comunidade/playlists': { corpo: [] },
     // A faixa do ciclo na pasta e nos editores do aluno consulta isto; desligado não desenha nada.
-    'GET /alunos/{id}/ciclo': { corpo: { ativo: false, registros: [], dias: [] } },
+    'GET /alunos/{id}/ciclo': { corpo: { situacao: 'INDISPONIVEL' } },
     // Ficha: o cartão "Prazo de acesso" (V245). Sem prazo nos testes que não conferem isso.
     'GET /alunos/{id}/acesso-ate': { corpo: { motivoBloqueio: null, ate: null, origem: null, contrato: null, financeiroVisivel: false } },
     // Editor da Inscrição: o cartão "Oferta do link", sem oferta por padrão.

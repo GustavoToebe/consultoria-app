@@ -3,6 +3,8 @@ package br.com.treinos.api.ciclo;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import br.com.plataforma.comum.web.ForbiddenException;
 import jakarta.validation.Valid;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -93,6 +95,44 @@ public class CicloAlunoController {
     @ResponseStatus(NO_CONTENT)
     public void apagarDia(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable LocalDate data) {
         ciclo.apagarDia(aluno(eu), data);
+    }
+
+    @PreAuthorize("hasRole('ALUNO')")
+    @PutMapping("/aluno/ciclo/compartilhamento")
+    public CicloDtos.CicloDaAluna compartilhar(@AuthenticationPrincipal UsuarioAutenticado eu, @RequestBody @Valid CicloDtos.CompartilhamentoRequest pedido) {
+        return ciclo.compartilhar(aluno(eu), pedido);
+    }
+
+    @PreAuthorize("hasRole('ALUNO')")
+    @PostMapping("/aluno/ciclo/momentos")
+    public CicloDtos.CicloDaAluna gravarMomento(@AuthenticationPrincipal UsuarioAutenticado eu, @RequestBody @Valid CicloDtos.MomentoRequest pedido) {
+        return ciclo.gravarMomento(aluno(eu), pedido);
+    }
+
+    @PreAuthorize("hasRole('ALUNO')")
+    @PutMapping("/aluno/ciclo/momentos/{id}")
+    public CicloDtos.CicloDaAluna alterarMomento(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID id,
+                                                 @RequestBody @Valid CicloDtos.MomentoRequest pedido) {
+        return ciclo.alterarMomento(aluno(eu), id, pedido);
+    }
+
+    @PreAuthorize("hasRole('ALUNO')")
+    @DeleteMapping("/aluno/ciclo/momentos/{id}")
+    public CicloDtos.CicloDaAluna apagarMomento(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID id) {
+        return ciclo.apagarMomento(aluno(eu), id);
+    }
+
+    @PreAuthorize("hasRole('ALUNO')")
+    @PostMapping("/aluno/ciclo/convite/dispensar")
+    @ResponseStatus(NO_CONTENT)
+    public void dispensarConvite(@AuthenticationPrincipal UsuarioAutenticado eu) {
+        ciclo.dispensarConvite(aluno(eu));
+    }
+
+    @PreAuthorize("hasRole('ALUNO')")
+    @GetMapping("/aluno/ciclo/exportacao")
+    public ResponseEntity<CicloDtos.CicloExportado> exportar(@AuthenticationPrincipal UsuarioAutenticado eu) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ciclo.exportar(aluno(eu)));
     }
 
     private static UUID aluno(UsuarioAutenticado eu) {
