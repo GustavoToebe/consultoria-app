@@ -1,13 +1,13 @@
-import { anelDoCiclo, diaTemMarca, ROTULO_DO_FLUXO, ROTULO_DO_SINTOMA, SINTOMAS, type ConfigDoCiclo } from './cicloMenstrual';
+import { anelDoCiclo, diaTemMarca, previsaoDaAluna, ROTULO_DO_FLUXO, ROTULO_DO_SINTOMA, SINTOMAS, trechosDoAnel, type ConfigDoCiclo } from './cicloMenstrual';
 import {
-  alternar, alternarSintoma, botaoDoCiclo, criarFilaDoDia, diaEstaVazio, diaMarcado, motivoParaNaoSalvarPeriodo, periodoSelecionado,
-  sugereInicio, type DiaMarcado,
+  alternar, alternarSintoma, botaoDoCiclo, criarFilaDoDia, diaEstaVazio, diaMarcado, diasDaTela, motivoParaNaoSalvarPeriodo, periodoSelecionado,
+  sugereInicio, tocarNoPeriodo, type DiaMarcado,
 } from './registroDoDiaDoCiclo';
 
 const HOJE = '2027-01-03';
 const config: ConfigDoCiclo = { momentos: [], duracaoHabitual: null, mostrarFases: true, hoje: HOJE };
 const gestante: ConfigDoCiclo = { ...config, momentos: [{ tipo: 'GESTANTE', inicio: '2026-12-01' }] };
-const periodo = (inicio: string, fim: string | null) => ({ inicio, fim });
+const periodo = (inicio: string, fim: string) => ({ inicio, fim });
 // Ciclos de 28, 30 e 28 dias (o exemplo do plano).
 const REGISTROS = [periodo('2026-10-01', '2026-10-05'), periodo('2026-10-29', '2026-11-02'), periodo('2026-11-28', '2026-12-02'),
   periodo('2026-12-26', '2026-12-30')];
@@ -130,12 +130,12 @@ describe('escolhas do dia', () => {
 describe('botão principal e sugestão de início', () => {
   it('começou, terminou, informar o fim', () => {
     expect(botaoDoCiclo([], config)).toEqual({ acao: 'COMECOU' });
-    expect(botaoDoCiclo([periodo('2026-12-19', null)], config)?.acao).toBe('TERMINOU');
-    expect(botaoDoCiclo([periodo('2026-12-18', null)], config)?.acao).toBe('INFORMAR_FIM');
+    expect(botaoDoCiclo([{ inicio: '2026-12-19', fim: null }], config)?.acao).toBe('TERMINOU');
+    expect(botaoDoCiclo([{ inicio: '2026-12-18', fim: null }], config)?.acao).toBe('INFORMAR_FIM');
     // Hoje já registrado, ou outro momento: não há o que oferecer; o período aberto continua podendo ser fechado.
     expect(botaoDoCiclo([periodo('2027-01-01', HOJE)], config)).toBeNull();
     expect(botaoDoCiclo([], gestante)).toBeNull();
-    expect(botaoDoCiclo([periodo('2027-01-01', null)], gestante)?.acao).toBe('TERMINOU');
+    expect(botaoDoCiclo([{ inicio: '2027-01-01', fim: null }], gestante)?.acao).toBe('TERMINOU');
   });
 
   it('sugere só com fluxo, sem período aberto e sem cruzar outro', () => {
@@ -143,12 +143,21 @@ describe('botão principal e sugestão de início', () => {
     expect(sugereInicio(REGISTROS, config, HOJE, alternar(vazio, 'colica', 'FORTE'))).toBe(false);
     expect(sugereInicio(REGISTROS, config, '2026-12-27', leve)).toBe(false);
     expect(sugereInicio(REGISTROS, config, '2026-12-20', leve)).toBe(false);
-    expect(sugereInicio([periodo('2027-01-01', null)], config, HOJE, leve)).toBe(false);
+    expect(sugereInicio([{ inicio: '2027-01-01', fim: null }], config, HOJE, leve)).toBe(false);
     expect(sugereInicio(REGISTROS, gestante, HOJE, leve)).toBe(false);
   });
 });
 
 describe('seleção do período', () => {
+  it('por toque: primeiro, último, e o terceiro toque começa de novo', () => {
+    const primeiro = tocarNoPeriodo(null, 'b');
+    expect(primeiro).toEqual({ primeiro: 'b', ultimo: null });
+    expect(tocarNoPeriodo(primeiro, 'b')).toEqual({ primeiro: 'b', ultimo: 'b' });
+    const dois = tocarNoPeriodo({ primeiro: 'b', ultimo: 'b' }, 'a');
+    expect(dois).toEqual({ primeiro: 'b', ultimo: 'a' });
+    expect(tocarNoPeriodo(dois, 'c')).toEqual({ primeiro: 'c', ultimo: null });
+  });
+
   it('ordena os dois dias', () => {
     expect(periodoSelecionado('2027-01-03', '2027-01-01')).toEqual(periodo('2027-01-01', '2027-01-03'));
     expect(periodoSelecionado('2027-01-01', '2027-01-01')).toEqual(periodo('2027-01-01', '2027-01-01'));
@@ -191,5 +200,50 @@ describe('anel do ciclo', () => {
     expect(anelDoCiclo(longos, config)?.motivo).toBe(foraDaFaixa);
     // Ela informou 22 dias (dentro da faixa), mas a folga de 3 leva a janela a 19.
     expect(anelDoCiclo([REGISTROS[3]], { ...config, duracaoHabitual: 22 })?.motivo).toBe(foraDaFaixa);
+  });
+});
+
+describe('dias da tela', () => {
+  const gravado = (data: string, fluxo: string | null) => ({ id: `id-${data}`, data, fluxo, colica: null, sintomas: [], observacao: null });
+
+  it('o que ela marcou vale mais que a recarga, e o dia esvaziado some', () => {
+    const salvamento = (dia: ReturnType<typeof diaMarcado>) => ({ dia, situacao: 'SALVANDO' as const, podeDesfazer: true });
+    const dias = diasDaTela([gravado('2027-01-01', 'LEVE'), gravado('2027-01-02', 'LEVE'), gravado('2027-01-03', 'LEVE')], {
+      '2027-01-02': salvamento(diaMarcado(gravado('2027-01-02', 'INTENSO'))),
+      '2027-01-03': salvamento(diaMarcado(null)),
+    });
+    expect(dias.map((d) => [d.id, d.fluxo])).toEqual([['id-2027-01-01', 'LEVE'], ['id-2027-01-02', 'INTENSO']]);
+  });
+});
+
+describe('previsão da aluna, em partes', () => {
+  const partes = (registros: typeof REGISTROS, c: ConfigDoCiclo) => previsaoDaAluna(registros, c, anelDoCiclo(registros, c)?.motivo ?? null);
+
+  it('diz a janela em destaque, e cada porquê uma vez', () => {
+    expect(partes(REGISTROS, config)).toEqual({ rotulo: 'Próxima menstruação', destaque: 'entre 23 e 25/01', detalhe: null });
+    expect(partes(REGISTROS, { ...config, mostrarFases: false }).detalhe).toBe('As fases estimadas estão desligadas.');
+    expect(partes([REGISTROS[3]], config)).toEqual({ rotulo: null, destaque: 'Registre mais ciclos para ver a previsão', detalhe: null });
+    expect(partes([REGISTROS[3]], { ...config, duracaoHabitual: 28 }).detalhe).toBe('Pela duração que você informou.');
+  });
+
+  it('com ciclos que variam demais, diz a variação e não inventa data', () => {
+    const variam = ['2026-09-10', '2026-10-04', '2026-11-25', '2026-12-26'].map((inicio) => periodo(inicio, inicio));
+    expect(partes(variam, config)).toEqual({ rotulo: null, destaque: 'Ainda não dá para prever', detalhe: 'Seus últimos ciclos variaram de 24 a 52 dias.' });
+  });
+});
+
+describe('anel do ciclo, frações da volta', () => {
+  const arco = (dias: number, previsao?: true) => ({ de: '2027-01-01', ate: '2027-01-01', fase: previsao ? null : 'FOLICULAR' as const, estimada: true, dias, previsao });
+
+  it('cada arco ocupa os dias dele e o marcador fica no meio do dia de hoje', () => {
+    const { trechos, hoje } = trechosDoAnel([arco(5), arco(4), arco(1, true)], 9);
+    expect(trechos.map((t) => [t.de, t.ate, t.previsao])).toEqual([[0, 0.5, false], [0.5, 0.9, false], [0.9, 1, true]]);
+    expect(hoje).toBeCloseTo(0.85);
+  });
+
+  it('sem arcos, ou com hoje depois da previsão, não há marcador', () => {
+    expect(trechosDoAnel([], 9)).toEqual({ trechos: [], hoje: null });
+    expect(trechosDoAnel([arco(5)], 6).hoje).toBeNull();
+    expect(trechosDoAnel([arco(5)], null).hoje).toBeNull();
   });
 });

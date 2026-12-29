@@ -154,6 +154,12 @@ describe('frase do ciclo no guia', () => {
     expect(textoDoItem(avisos?.texto ?? '', false)).not.toMatch(/ciclo|registr/i);
   });
 
+  it('o assunto do ciclo só aparece para quem pode usar', () => {
+    const titulos = (ciclo: boolean) => secoesDoGuia(GUIAS.aluno, true, true, true, true, true, true, { ciclo }).flatMap((s) => s.itens.map((i) => i.titulo));
+    expect(titulos(true)).toContain('Ciclo menstrual');
+    expect(titulos(false)).not.toContain('Ciclo menstrual');
+  });
+
   it('texto sem a frase não muda', () => {
     expect(textoDoItem('Outro texto.', false)).toBe('Outro texto.');
   });

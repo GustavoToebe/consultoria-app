@@ -1,0 +1,45 @@
+import { Archive } from 'lucide-react-native';
+import { useState } from 'react';
+
+import { exportarMeuCiclo } from '../../api/rotas';
+import { useSessao } from '../../sessao/SessaoProvider';
+import { Esqueleto } from '../../ui/Esqueleto';
+import { MensagemErro } from '../../ui/Estados';
+import { textoDoErro } from '../../ui/erros';
+import { Folha } from '../../ui/Folha';
+import { Texto } from '../../ui/Texto';
+import { useCarregar } from '../../ui/useCarregar';
+import { BaixarOuApagar } from '../ciclo/BaixarOuApagar';
+import { LinhaDaConta } from './SecaoDaConta';
+
+/**
+ * Quem registrou o ciclo e hoje tem outro sexo no cadastro ainda pode levar embora ou apagar (LGPD). O perfil não diz se há registro, então
+ * a linha é neutra, aparece para todos desse caso e só consulta depois do toque: nada na Conta sugere o ciclo a quem nunca usou.
+ */
+export function LinhaRegistrosGuardados({ online }: { online: boolean }) {
+  const { cicloHabilitado, cicloPeloSexo, offline } = useSessao();
+  const [aberta, setAberta] = useState(false);
+  if (!cicloHabilitado || cicloPeloSexo || !online || offline) return null;
+  return (
+    <>
+      <LinhaDaConta titulo="Registros de recursos desligados" resumo="Baixe ou apague o que ficou guardado" Icone={Archive} aoTocar={() => setAberta(true)} />
+      {aberta ? <FolhaDosRegistros aoFechar={() => setAberta(false)} /> : null}
+    </>
+  );
+}
+
+function FolhaDosRegistros({ aoFechar }: { aoFechar: () => void }) {
+  const { dados, erro, recarregar } = useCarregar('aluno-registros-guardados', () => exportarMeuCiclo());
+  const tem = [dados?.momentos, dados?.registros, dados?.dias].some((lista) => (lista ?? []).length > 0);
+  return (
+    <Folha visivel titulo="Registros guardados" aoFechar={aoFechar}>
+      {!dados ? (erro ? <MensagemErro texto={textoDoErro(erro)} tentarDeNovo={recarregar} /> : <Esqueleto texto="Procurando registros" cartoes={1} />)
+        : tem ? (
+          <>
+            <Texto>Você tem registros do ciclo menstrual. Seu treinador não vê.</Texto>
+            <BaixarOuApagar aoApagar={recarregar} />
+          </>
+        ) : <Texto>Não há nada guardado.</Texto>}
+    </Folha>
+  );
+}

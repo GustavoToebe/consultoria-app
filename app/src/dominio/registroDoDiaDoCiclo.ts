@@ -116,6 +116,15 @@ export function criarFilaDoDia(porta: {
   };
 }
 
+/** Os dias da API com o que ela marcou nesta tela por cima: uma recarga no meio não apaga o que ainda está sendo salvo. */
+export function diasDaTela(gravados: readonly DiaDeCicloApi[], marcados: Readonly<Record<string, SalvamentoDoDia>>): DiaDeCicloApi[] {
+  const ids = new Map(gravados.map((d) => [d.data, d.id]));
+  return [
+    ...gravados.filter((d) => !marcados[d.data]),
+    ...Object.entries(marcados).filter(([, s]) => !diaEstaVazio(s.dia)).map(([data, s]) => ({ id: ids.get(data) ?? data, data, ...s.dia })),
+  ];
+}
+
 export type BotaoDoCiclo = { acao: 'COMECOU' } | { acao: 'TERMINOU' | 'INFORMAR_FIM'; registro: RegistroDeCiclo };
 
 /**
@@ -141,6 +150,12 @@ export const MOTIVO_DO_DIA_FUTURO = 'Este dia ainda não chegou.';
 /** Do primeiro dia tocado (ou arrastado) ao último, em qualquer ordem. */
 export function periodoSelecionado(primeiro: string, ultimo: string): { inicio: string; fim: string } {
   return primeiro <= ultimo ? { inicio: primeiro, fim: ultimo } : { inicio: ultimo, fim: primeiro };
+}
+
+/** "Marcar período" por toque: o primeiro dia, depois o último (o mesmo dia duas vezes vale um dia só). Com os dois, começa de novo. */
+export function tocarNoPeriodo(marcado: { primeiro: string; ultimo: string | null } | null, data: string): { primeiro: string; ultimo: string | null } {
+  if (!marcado || (marcado.ultimo !== null && marcado.ultimo !== marcado.primeiro)) return { primeiro: data, ultimo: null };
+  return { primeiro: marcado.primeiro, ultimo: data };
 }
 
 /** O que impede "Salvar período", em uma frase; nulo = pode salvar. As mesmas recusas da API, antes do envio. */

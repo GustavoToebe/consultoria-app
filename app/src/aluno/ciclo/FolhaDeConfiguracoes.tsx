@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import {
-  alterarMomentoDoCiclo, alterarRegistroDeCiclo, apagarCiclo, apagarMomentoDoCiclo, compartilharCiclo, configurarCiclo, desativarCiclo,
-  exportarMeuCiclo, gravarMomentoDoCiclo,
+  alterarMomentoDoCiclo, alterarRegistroDeCiclo, apagarMomentoDoCiclo, compartilharCiclo, configurarCiclo, desativarCiclo,
+  gravarMomentoDoCiclo,
 } from '../../api/rotas';
 import type { CicloDaAluna, MomentoDoCicloApi } from '../../api/tipos';
 import { ehCicloDesligado } from '../../dominio/cicloDesligado';
@@ -12,12 +12,10 @@ import {
   type CompartilhamentoDoCiclo,
 } from '../../dominio/cicloMenstrual';
 import { dataDaTela, dataParaTela } from '../../dominio/formatos';
-import { textoDaExportacao } from '../../dominio/privacidade';
 import { novoUid } from '../../dominio/uid';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
-import { baixarJson } from '../../treinador/privacidade/baixarJson';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { CampoNumerico, Interruptor } from '../../ui/Campos';
@@ -27,6 +25,7 @@ import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { textoDoErro } from '../../ui/erros';
 import { Texto } from '../../ui/Texto';
 import { InterruptorDoLembrete } from '../push/InterruptorDeAvisoNoCelular';
+import { BaixarOuApagar } from './BaixarOuApagar';
 import { CamposDoMomento, fimAGravar, type FormDoMomento } from './CamposDoMomento';
 
 type Agir = (pedido: Promise<unknown>, ok: string) => Promise<boolean>;
@@ -37,19 +36,11 @@ export function FolhaDeConfiguracoes({ dados, aoFechar, aoMudar }: { dados: Cicl
   const config = configDoCiclo(dados);
   const natural = ehCicloNatural(config.momentos, config.hoje);
   const [duracao, setDuracao] = useState<number | null>(config.duracaoHabitual);
-  const [confirmar, setConfirmar] = useState<'DESLIGAR' | 'APAGAR' | null>(null);
-  const [baixando, setBaixando] = useState(false);
+  const [desligar, setDesligar] = useState(false);
   const agir: Agir = (pedido, ok) => pedido.then(
     () => { avisar(ok, 'sucesso'); aoMudar(); return true; },
     (e: unknown) => { if (!ehCicloDesligado(e)) avisar(textoDoErro(e), 'perigo'); return false; },
   );
-  const baixar = () => {
-    setBaixando(true);
-    exportarMeuCiclo().then((tudo) => baixarJson(`meu-ciclo-${config.hoje}.json`, textoDaExportacao(tudo))).then(
-      () => { setBaixando(false); avisar('Arquivo gerado. Guarde com cuidado: ele tem dados de saúde.', 'sucesso'); },
-      (e: unknown) => { setBaixando(false); if (!ehCicloDesligado(e)) avisar(textoDoErro(e), 'perigo'); },
-    );
-  };
   return (
     <Folha visivel titulo="Configurações do ciclo" aoFechar={aoFechar}>
       {dados.revisaoPendente ? null : <MeuMomento dados={dados} hoje={config.hoje} agir={agir} />}
@@ -63,18 +54,13 @@ export function FolhaDeConfiguracoes({ dados, aoFechar, aoMudar }: { dados: Cicl
         </View>
       ) : null}
       <Lembrete />
-      <View style={estilos.bloco}>
-        <Botao rotulo="Baixar meus registros" tipo="secundario" carregando={baixando} aoTocar={baixar} />
-        <Botao rotulo="Desligar acompanhamento" tipo="secundario" aoTocar={() => setConfirmar('DESLIGAR')} />
-        <Botao rotulo="Apagar todos os registros" tipo="perigo" aoTocar={() => setConfirmar('APAGAR')} />
-      </View>
-      <PainelConfirmacao visivel={confirmar === 'DESLIGAR'} titulo="Desligar o acompanhamento?"
+      <BaixarOuApagar aoApagar={() => { aoMudar(); aoFechar(); }}>
+        <Botao rotulo="Desligar acompanhamento" tipo="secundario" aoTocar={() => setDesligar(true)} />
+      </BaixarOuApagar>
+      <PainelConfirmacao visivel={desligar} titulo="Desligar o acompanhamento?"
         mensagem="Os registros deixam de aparecer para o treinador. Eles continuam guardados até você apagar. Para ligar de novo, você escolhe outra vez o que ele vê."
-        rotuloConfirmar="Desligar" aoCancelar={() => setConfirmar(null)}
-        aoConfirmar={() => { setConfirmar(null); void agir(desativarCiclo(), 'Acompanhamento desligado.').then((ok) => { if (ok) aoFechar(); }); }} />
-      <PainelConfirmacao visivel={confirmar === 'APAGAR'} titulo="Apagar todos os registros?" mensagem="Momentos, datas, sintomas e o acompanhamento saem. Esta ação não volta."
-        rotuloConfirmar="Apagar tudo" perigo aoCancelar={() => setConfirmar(null)}
-        aoConfirmar={() => { setConfirmar(null); void agir(apagarCiclo(), 'Registros apagados.').then((ok) => { if (ok) aoFechar(); }); }} />
+        rotuloConfirmar="Desligar" aoCancelar={() => setDesligar(false)}
+        aoConfirmar={() => { setDesligar(false); void agir(desativarCiclo(), 'Acompanhamento desligado.').then((ok) => { if (ok) aoFechar(); }); }} />
     </Folha>
   );
 }

@@ -419,6 +419,29 @@ export function textoDaPrevisao(registros: readonly RegistroDeCiclo[], config: C
   return `${base}${origem}${varia}`;
 }
 
+/**
+ * A mesma previsão de `textoDaPrevisao`, em partes para o cartão da aluna: o que é, o destaque e o porquê. Cada frase aparece uma vez
+ * (o `motivo` do anel repete a previsão em alguns casos).
+ */
+export function previsaoDaAluna(registros: readonly RegistroDeCiclo[], config: ConfigDoCiclo, motivo: string | null): {
+  rotulo: string | null; destaque: string; detalhe: string | null;
+} {
+  const previsao = previsaoDoCiclo(registros, config);
+  if (previsao.tipo === 'PREVISTA' || previsao.tipo === 'PASSOU') {
+    const porque = [
+      previsao.origem === 'INFORMADA' ? 'Pela duração que você informou.' : null,
+      previsao.tipo === 'PREVISTA' && motivo && motivo !== PREVISAO_DA_MENSTRUACAO ? motivo : null,
+    ].filter(Boolean).join(' ');
+    return {
+      rotulo: previsao.tipo === 'PREVISTA' ? 'Próxima menstruação' : 'A previsão era', destaque: entreDatas(previsao.de, previsao.ate), detalhe: porque || null,
+    };
+  }
+  if (previsao.tipo === 'VARIA_DEMAIS') {
+    return { rotulo: null, destaque: 'Ainda não dá para prever', detalhe: `Seus últimos ciclos variaram de ${previsao.menor} a ${previsao.maior} dias.` };
+  }
+  return { rotulo: null, destaque: textoDaPrevisao(registros, config, 'ALUNA'), detalhe: null };
+}
+
 /** No lugar do dia e da fase, na voz da aluna: "Gestante · desde 10/10/2026". */
 export function textoDoMomento(momento: MomentoDoCiclo): string {
   return `${ROTULO_DO_MOMENTO[momento.tipo]} · desde ${dataParaTela(momento.inicio)}`;
@@ -554,6 +577,9 @@ export function podeTerminarHoje(registro: RegistroDeCiclo, hoje: string): boole
   return registro.fim == null && hoje >= registro.inicio && hoje <= somarDias(registro.inicio, DIAS_MAXIMOS_DA_MENSTRUACAO);
 }
 
+/** Sem nenhum início registrado neste momento: no lugar do anel, a pergunta com a data. */
+export const PERGUNTA_DO_PRIMEIRO_INICIO = 'Quando começou sua última menstruação?';
+
 export interface AnelDoCiclo {
   /** A leitura de hoje: o dia do centro e a fase. */
   leitura: LeituraDaFase;
@@ -569,7 +595,7 @@ export function anelDoCiclo(registros: readonly RegistroDeCiclo[], config: Confi
   if (!natural) return null;
   const leitura = faseNaData(registros, config, config.hoje);
   const ultimo = natural.registros.filter((r) => r.inicio <= config.hoje).at(-1);
-  if (!ultimo) return { leitura, arcos: [], motivo: 'Quando começou sua última menstruação?' };
+  if (!ultimo) return { leitura, arcos: [], motivo: PERGUNTA_DO_PRIMEIRO_INICIO };
   const previsao = previsaoDoCiclo(registros, config);
   const arcos = previsao.tipo === 'PREVISTA' || previsao.tipo === 'PASSOU'
     ? segmentosDoPeriodo(fasesNoPeriodo(registros, config, ultimo.inicio, previsao.ate), ultimo.inicio, previsao.ate,
@@ -584,6 +610,20 @@ export function anelDoCiclo(registros: readonly RegistroDeCiclo[], config: Confi
   // A janela (com a folga) pode sair da faixa mesmo quando a duração informada está dentro dela.
   else motivo = `A estimativa sai da faixa de ${CICLO_COM_FASE.minimo} a ${CICLO_COM_FASE.maximo} dias. Por isso não mostramos a fase.`;
   return { leitura, arcos, motivo };
+}
+
+export interface TrechoDoAnel { de: number; ate: number; fase: FaseDoCiclo | null; previsao: boolean }
+
+/** Cada arco em fração da volta (0 = o alto, no sentido do relógio), e o meio do dia de hoje; nulo se hoje está fora dos arcos. */
+export function trechosDoAnel(arcos: readonly SegmentoDaFaixa[], diaDoCiclo: number | null): { trechos: TrechoDoAnel[]; hoje: number | null } {
+  const total = arcos.reduce((soma, a) => soma + a.dias, 0);
+  let antes = 0;
+  const trechos = arcos.map((a) => {
+    const de = antes / total;
+    antes += a.dias;
+    return { de, ate: antes / total, fase: a.fase, previsao: !!a.previsao };
+  });
+  return { trechos, hoje: diaDoCiclo !== null && diaDoCiclo <= total ? (diaDoCiclo - 0.5) / total : null };
 }
 
 export interface SegmentoDaFaixa {

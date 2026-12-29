@@ -107,6 +107,13 @@ Escolhas onde o plano não dizia (a confirmar):
 - "Começou hoje" some quando hoje já está num período registrado (a API recusaria).
 - Janela de previsão fora de 21 a 45 dias: "A estimativa sai da faixa de 21 a 45 dias. Por isso não mostramos a fase."
 - A sugestão de início vale para qualquer fluxo, inclusive Escape.
+- Início: um cartão do ciclo por vez, no fim dos avisos (revisão no lugar do atalho até ela revisar ou fechar). O convite só some com "Agora não" ou ao ligar.
+- Desligada com registros guardados: baixar e apagar ficam na seção Ciclo menstrual da Conta. Com outro sexo no cadastro, a linha neutra "Registros de
+  recursos desligados", em Privacidade, só consulta depois do toque. Ela aparece para todo aluno que não é Feminino, porque o `GET /eu` não diz se há registro.
+- Com a chave da plataforma desligada a API responde 503 em tudo: não há como baixar nem apagar pela tela.
+- As opções de fluxo, cólica, energia e sono usam a `Escolha` segmentada do app (a imagem mostra caixas separadas).
+- Três colunas a partir da faixa larga (1600 px de área): anel; registro; calendário e histórico. O resumo entra na E4.
+- A `GuardaDeSaida` passou a existir no layout do aluno: o dia que não salvou pergunta antes de sair da tela.
 
 ## Decisões
 | # | Decisão | Valor | Quem decidiu |
@@ -392,7 +399,7 @@ Uma branch por entrega, cada uma completa. Ordem: E1, E2, E3; depois E4 e E5 em 
     que leia o ciclo; lembrete em cada momento e desligado junto.
   - Jest: fase só no Ciclo natural; troca de momento reinicia a conta; sem momento informado.
   - E2e: ligar escolhendo nível; quem já usa vê o aviso e nada muda; masculino, Outro e não informado sem nada do ciclo; Meus dados explica.
-- [ ] E3. **Tela da aluna** (`ciclo-e3`): anel, registro do dia, calendário, Início e convite; migration de `ciclo_dia`. API e regra prontas (V543 provisória), falta a tela — commit/run: —
+- [x] E3. **Tela da aluna** (`ciclo-e3`): anel, registro do dia, calendário, Início e convite; migration de `ciclo_dia`. API e regra em 9f0ad63ba (V543 provisória); tela pronta no worktree, aguarda o lote — commit/run: —
   - Executor: `executor` (migration, campos e regra de salvar), depois `executor-front`.
   - Jest: fila de salvar (um por vez, vale o último), Desfazer, dia vazio apaga, seleção do período.
   - API: dia só com energia; valores inválidos; sintomas antigos legíveis; aceite da versão 2 exigido.
