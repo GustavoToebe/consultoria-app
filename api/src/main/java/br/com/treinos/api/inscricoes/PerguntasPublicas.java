@@ -10,8 +10,8 @@ import java.util.List;
 /**
  * O que a página pública mostra das perguntas do treinador: só o necessário para responder. Saem o resumo do treinador
  * ({@code destaque}, {@code rotuloCurto}), a ajuda automática, a imagem e o destino no cadastro (a publicação de um
- * questionário de inscrição já recusa os três últimos; aqui é a segunda linha de defesa) e o {@code valorNoCadastro} das
- * opções. O nome e a descrição do questionário nunca entram (são de trabalho da equipe).
+ * questionário de inscrição já recusa a ajuda e a imagem e só aceita o destino PROFISSAO; aqui é a segunda linha de defesa)
+ * e o {@code valorNoCadastro} das opções. O nome e a descrição do questionário nunca entram (são de trabalho da equipe).
  */
 final class PerguntasPublicas {
 

@@ -25,6 +25,10 @@ import java.util.UUID;
 @Table(name = "consultoria")
 public class Consultoria {
 
+    /** Ids das perguntas da inscrição em destaque (V422), separados por vírgula; gravado só pelo {@code ConsultoriaRepository}. */
+    @jakarta.persistence.Column(name = "inscricao_destaques", insertable = false, updatable = false)
+    private String inscricaoDestaques;
+
     public enum Fonte { PADRAO, METAL, ESPORTIVA, CONDENSADA, BLOCO, IMPACTO, VELOCIDADE, TECNICA, MILITAR, GOTICA, PINCEL, UNIVERSITARIA,
         ELEGANTE, ARREDONDADA, FUTURISTA, QUADRINHOS }
 

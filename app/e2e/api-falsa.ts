@@ -174,6 +174,9 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'GET /alunos/{id}/cardios': { corpo: [] },
     // Aniversariantes do Início (com ALUNO_LER): ninguém nos testes que não conferem isso (o bloco diz que não há).
     'GET /alunos/aniversariantes': { corpo: [] },
+    // Sugestões do campo e opções do filtro "Profissão"; o `profissao.spec.ts` troca.
+    'GET /alunos/profissoes': { corpo: { itens: [], naoInformada: 0 } },
+    'GET /inscricoes/profissoes': { corpo: { itens: [], naoInformada: 0 } },
     // Bloco Satisfação do Início (com SATISFACAO_LER): nenhuma resposta nos testes que não conferem isso.
     'GET /satisfacao/painel': { corpo: { totalRespostas: 0, nps: null, promotores: 0, neutros: 0, detratores: 0, convidados: 0, respondidos: 0, taxaDeResposta: null, comAtencao: 0, poucasRespostas: true, areas: [] } },
     // Tags de aluno: nenhuma na consultoria nem no aluno nos testes que não conferem isso (o `e2e/tags-de-aluno.spec.ts` troca).
@@ -351,9 +354,11 @@ export async function sessao(page: Page, usuario: UsuarioResumo, extra: Partial<
     ...extra,
   };
   // O Início do treinador conta os interessados novos e os retornos pelas contagens da fila (zeradas aqui; o teste que
-  // precisa de outro número a substitui). A Agenda pede os retornos do período.
+  // precisa de outro número a substitui). A Agenda pede os retornos do período;
+  // Interessados, a fila "Para fazer agora" e as perguntas em destaque.
   const contagens: RespostasApi = usuario.papel === 'TREINADOR'
-    ? { 'GET /inscricoes/contagens': { corpo: { porSituacao: { NOVA: 0, EM_CONTATO: 0, EM_NEGOCIACAO: 0, ACEITA: 0, RECUSADA: 0, DESISTIU: 0 }, abertas: 0, encerradas: 0, todas: 0, retornosAtrasados: 0, retornosHoje: 0 } }, 'GET /inscricoes/retornos': { corpo: [] } }
+    ? { 'GET /inscricoes/contagens': { corpo: { porSituacao: { NOVA: 0, EM_CONTATO: 0, EM_NEGOCIACAO: 0, ACEITA: 0, RECUSADA: 0, DESISTIU: 0 }, abertas: 0, encerradas: 0, todas: 0, retornosAtrasados: 0, retornosHoje: 0 } }, 'GET /inscricoes/retornos': { corpo: [] },
+      'GET /inscricoes/para-fazer': { corpo: { itens: [], total: 0 } }, 'GET /inscricoes/destaques': { corpo: { escolhidas: [], disponiveis: [] } } }
     : {};
   return { 'POST /auth/refresh': { corpo: login }, 'GET /eu': { corpo: eu }, ...contagens };
 }

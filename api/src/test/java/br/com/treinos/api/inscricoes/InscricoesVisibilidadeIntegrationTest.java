@@ -182,7 +182,7 @@ class InscricoesVisibilidadeIntegrationTest extends AbstractIntegrationTest {
         assertThat(ids("?busca=(11) 98765-0013")).containsExactly(luiza);
         assertThat(ids("?busca=11987650013")).containsExactly(luiza);
         assertThat(ids("?busca=0013")).containsExactly(luiza);
-        assertThat(total("?busca=013")).isZero(); // menos de 4 dígitos não busca WhatsApp
+        assertThat(total("?busca=(013)")).isZero(); // menos de 4 dígitos não busca WhatsApp; os parênteses evitam casar com o UUID do e-mail
 
         // As contagens usam a mesma busca e mostram onde a encerrada está: é o que a tela exibe nos chips de situação.
         JsonNode daBusca = api.get("/inscricoes/contagens?busca=maria", admin, 200);

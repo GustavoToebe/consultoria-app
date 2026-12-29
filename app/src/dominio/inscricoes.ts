@@ -4,6 +4,7 @@ import type {
   AprovacaoResponse,
   AprovarInscricaoRequest,
   CampoDaInscricao,
+  CanalDoContato,
   ContagensInscricoes,
   DuplicidadeInscricao,
   Encerramento,
@@ -638,6 +639,10 @@ export function linkDoWhatsAppComTexto(whatsapp: string | null | undefined, text
 
 // ---- Histórico ----
 
+const CANAIS: Record<CanalDoContato, string> = { WHATSAPP: 'WhatsApp', LIGACAO: 'Ligação', PRESENCIAL: 'Conversa presencial' };
+/** "Registrar contato" sem abrir o WhatsApp: a ligação primeiro (o WhatsApp já pergunta sozinho ao abrir). */
+export const OPCOES_DO_CANAL = (['LIGACAO', 'PRESENCIAL', 'WHATSAPP'] as const).map((valor) => ({ valor, rotulo: CANAIS[valor] }));
+
 const rotuloDeCodigo = (codigo: string | null): string => {
   if (!codigo) return SEM_DADO;
   if (codigo in SITUACOES) return SITUACOES[codigo as SituacaoInscricao].texto;
@@ -668,6 +673,7 @@ export function textoDoEvento(e: Pick<EventoInscricao, 'tipo' | 'de' | 'para' | 
     case 'RETORNO_MARCADO': return comDetalhe('Retorno marcado');
     case 'RETORNO_ALTERADO': return comDetalhe('Retorno reagendado');
     case 'RETORNO_CONCLUIDO': return comDetalhe('Retorno concluído');
+    case 'CONTATO': return `${CANAIS[e.de as CanalDoContato] ?? 'Contato'}: ${e.para === 'RESPONDEU' ? 'respondeu' : 'não respondeu'}`;
     case 'RELACIONADA': return 'Relacionada a outra inscrição';
     case 'RELACAO_DESFEITA': return 'Relação com outra inscrição desfeita';
     case 'ORIGEM': return `Origem: ${e.de ? rotuloDeCodigo(e.de) : 'Não informada'} → ${e.para ? rotuloDeCodigo(e.para) : 'Não informada'}`;

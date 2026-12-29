@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Copy, Plus, Settings } from 'lucide-react-native';
+import { Copy, ListChecks, Plus, Settings } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -13,7 +13,7 @@ import {
   listarLinksDeInscricao,
   novoLinkQuestionario,
 } from '../../api/fichaRapida';
-import type { CampoDaInscricao, ConfiguracaoInscricao, LinkDeInscricao } from '../../api/inscricoesTipos';
+import type { CampoDaInscricao, ConfiguracaoInscricao, Destaques, LinkDeInscricao } from '../../api/inscricoesTipos';
 import { alterarConfiguracaoInscricao, configuracaoInscricao, novoLinkInscricao } from '../../api/rotas';
 import { alternarCampoOculto, CAMPOS_DA_INSCRICAO, SEM_FORMULARIO_PADRAO } from '../../dominio/inscricoes';
 import { useSessao } from '../../sessao/SessaoProvider';
@@ -31,6 +31,7 @@ import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
+import { FolhaDosDestaques } from './FolhaDosDestaques';
 import { SecaoDaFolha, SecaoLink, SecaoPlanos, SecaoRecebimento, SecaoTexto, SEM_RESPONSAVEL, statusDaConfiguracao } from './SecoesDoLink';
 import { copiarOuFalhar } from '../../ui/copiarOuFalhar';
 
@@ -61,7 +62,13 @@ const copiarLink = (link: string, avisar: ReturnType<typeof useAviso>['avisar'],
  *
  * Também lista os links públicos secundários (como a Ficha rápida pós-WhatsApp) ou oferece criá-la quando ainda não há.
  */
-export function CartaoLinkInscricao({ podeAlterar, responsaveis }: { podeAlterar: boolean; responsaveis: readonly ResponsavelEquipe[] }) {
+export function CartaoLinkInscricao({ podeAlterar, responsaveis, destaques, aoMudarDestaques }: {
+  podeAlterar: boolean;
+  responsaveis: readonly ResponsavelEquipe[];
+  /** Perguntas em destaque (`undefined` enquanto não chegam ou se falharam: a seção não aparece). */
+  destaques: Destaques | undefined;
+  aoMudarDestaques: (d: Destaques) => void;
+}) {
   const config = useCarregar('inscricao-configuracao', () => configuracaoInscricao());
   const links = useCarregar('inscricoes-links', () => listarLinksDeInscricao());
   const extras = (links.dados ?? []).filter((l) => !l.padrao);
@@ -95,6 +102,8 @@ export function CartaoLinkInscricao({ podeAlterar, responsaveis }: { podeAlterar
       idDoPadrao={idDoPadrao}
       podeAlterar={podeAlterar}
       responsaveis={responsaveis}
+      destaques={destaques}
+      aoMudarDestaques={aoMudarDestaques}
       aoGravar={config.definir}
       aoConflito={config.recarregar}
       aoMudarExtras={links.recarregar}
@@ -102,13 +111,15 @@ export function CartaoLinkInscricao({ podeAlterar, responsaveis }: { podeAlterar
   );
 }
 
-function Formulario({ config, extras, idDoPadrao, podeAlterar, responsaveis, aoGravar, aoConflito, aoMudarExtras }: {
+function Formulario({ config, extras, idDoPadrao, podeAlterar, responsaveis, destaques, aoMudarDestaques, aoGravar, aoConflito, aoMudarExtras }: {
   config: ConfiguracaoInscricao;
   extras: readonly LinkDeInscricao[];
   /** Questionário do link padrão (para "Editar perguntas e campos"); `null` enquanto a lista de links não chegou. */
   idDoPadrao: string | null;
   podeAlterar: boolean;
   responsaveis: readonly ResponsavelEquipe[];
+  destaques: Destaques | undefined;
+  aoMudarDestaques: (d: Destaques) => void;
   aoGravar: (c: ConfiguracaoInscricao) => void;
   aoConflito: () => void;
   aoMudarExtras: () => void;
@@ -122,6 +133,7 @@ function Formulario({ config, extras, idDoPadrao, podeAlterar, responsaveis, aoG
   const [salvando, setSalvando] = useState(false);
   const [confirmarNovo, setConfirmarNovo] = useState(false);
   const [configurando, setConfigurando] = useState(false);
+  const [destacando, setDestacando] = useState(false);
   // Fechar sem salvar volta os campos ao que está gravado.
   const fecharConfiguracao = () => {
     setConfigurando(false);
@@ -201,6 +213,17 @@ function Formulario({ config, extras, idDoPadrao, podeAlterar, responsaveis, aoG
             responsaveis={responsaveis} responsavelGravado={config.responsavelId} />
           <SecaoTexto texto={texto} aoMudar={setTexto} />
           <SecaoPlanos perguntar={perguntar} aoMudarPerguntar={setPerguntar} mostrarPreco={mostrarPreco} aoMudarPreco={setMostrarPreco} />
+          {destaques ? (
+            <SecaoDaFolha titulo="Perguntas em destaque">
+              <Texto variante="suave">{destaques.escolhidas.length
+                ? destaques.escolhidas.map((p) => p.rotulo ?? 'Pergunta que saiu do formulário').join(' · ')
+                : 'Mostre até 3 respostas na Lista e no Kanban e filtre por elas.'}</Texto>
+              <LinhaDeAcoes>
+                <Botao rotulo="Escolher perguntas" tipo="secundario" Icone={ListChecks} aoTocar={() => setDestacando(true)} />
+              </LinhaDeAcoes>
+              {destacando ? <FolhaDosDestaques destaques={destaques} aoFechar={() => setDestacando(false)} aoGravar={aoMudarDestaques} /> : null}
+            </SecaoDaFolha>
+          ) : null}
           <SecaoLink link={config.link} semLink='Ligue "Receber inscrições pelo link" e salve para gerar o link.' aoCopiar={() => copiar(config.link ?? '')}
             editarPerguntas={editarPerguntas}
             gerarNovo={config.codigo ? { desabilitado: mudou || salvando, aoTocar: () => setConfirmarNovo(true) } : null} />

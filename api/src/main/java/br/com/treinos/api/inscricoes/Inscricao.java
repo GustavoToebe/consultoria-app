@@ -117,6 +117,10 @@ public class Inscricao {
     @Column(name = "encerrada_em")
     private Instant encerradaEm;
 
+    /** Só em desistência (V423): o dia em que a pessoa volta para o "Para fazer agora". Não estende a retenção. */
+    @Column(name = "chamar_de_novo_em")
+    private java.time.LocalDate chamarDeNovoEm;
+
     @Column(name = "proposta_plano_id")
     private UUID propostaPlanoId;
 
@@ -314,6 +318,12 @@ public class Inscricao {
     public String getMotivoDetalhe() { return motivoDetalhe; }
     public UUID getEncerradaPor() { return encerradaPor; }
     public Instant getEncerradaEm() { return encerradaEm; }
+    public java.time.LocalDate getChamarDeNovoEm() { return chamarDeNovoEm; }
+
+    /** Junto do {@code encerrar} (já validado: só desistência). */
+    void chamarDeNovo(java.time.LocalDate dia) {
+        this.chamarDeNovoEm = dia;
+    }
     public UUID getPropostaPlanoId() { return propostaPlanoId; }
     public String getPropostaPlanoNome() { return propostaPlanoNome; }
     public Modalidade getPropostaModalidade() { return propostaModalidade; }
@@ -401,6 +411,7 @@ public class Inscricao {
         this.motivoDetalhe = null;
         this.encerradaPor = null;
         this.encerradaEm = null;
+        this.chamarDeNovoEm = null;
         if (this.responsavelId == null) this.responsavelId = responsavel;
         this.naFilaDesde = Instant.now();
         alterarSituacao(SituacaoInscricao.EM_CONTATO);

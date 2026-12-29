@@ -198,7 +198,8 @@ public interface InscricaoRepository extends JpaRepository<Inscricao, UUID>, Jpa
     @Modifying
     @Query("update Inscricao i set i.questionarioVersaoId = null, i.respostas = null, i.objetivo = null, i.observacao = null, "
             + "i.sexo = null, i.interesse = null, i.modalidadeDesejada = null, i.previsaoInicio = null, i.indicadoPor = null, "
-            + "i.indicadoPorAlunoId = null, i.planoOutroTexto = null, i.motivoDetalhe = null, i.propostaCondicoes = null "
+            + "i.indicadoPorAlunoId = null, i.planoOutroTexto = null, i.motivoDetalhe = null, i.propostaCondicoes = null, "
+            + "i.chamarDeNovoEm = null "
             + "where i.consultoriaId = :consultoriaId and i.situacao in :situacoes and i.ultimaAtividadeEm < :limite")
     int reduzirEncerradas(UUID consultoriaId, Collection<SituacaoInscricao> situacoes, Instant limite);
 
@@ -211,6 +212,15 @@ public interface InscricaoRepository extends JpaRepository<Inscricao, UUID>, Jpa
     @Query("delete from InscricaoRetorno r where r.consultoriaId = :consultoriaId and r.inscricaoId in (select i.id from Inscricao i "
             + "where i.consultoriaId = :consultoriaId and i.situacao in :situacoes and i.ultimaAtividadeEm < :limite)")
     int apagarRetornosDasEncerradas(UUID consultoriaId, Collection<SituacaoInscricao> situacoes, Instant limite);
+
+    @Modifying
+    @Query("delete from InscricaoContato c where c.consultoriaId = :consultoriaId and c.inscricaoId in (select i.id from Inscricao i "
+            + "where i.consultoriaId = :consultoriaId and i.situacao in :situacoes and i.ultimaAtividadeEm < :limite)")
+    int apagarContatosDasEncerradas(UUID consultoriaId, Collection<SituacaoInscricao> situacoes, Instant limite);
+
+    /** Versões que alguma inscrição respondeu (os destaques leem as opções antigas por elas). */
+    @Query("select distinct i.questionarioVersaoId from Inscricao i where i.questionarioVersaoId is not null")
+    List<UUID> versoesRespondidas();
 
     /** Do histórico só ficam os eventos do pagamento ({@code manter}); os outros levam texto da equipe. */
     @Modifying

@@ -6,6 +6,7 @@ import br.com.treinos.api.alunos.dto.AlunoDtos.AlunoRequest;
 import br.com.treinos.api.alunos.dto.AlunoDtos.AlunoResumo;
 import br.com.treinos.api.alunos.dto.AlunoDtos.PaginaAlunos;
 import br.com.treinos.api.alunos.dto.AlunoDtos.PlanoAtivoResumo;
+import br.com.treinos.api.alunos.dto.AlunoDtos.Profissoes;
 import br.com.treinos.api.alunos.dto.AlunoDtos.SituacaoAtualizacao;
 import br.com.treinos.api.tags.TagsDeAlunoDtos.TagResumo;
 import br.com.treinos.api.atualizacoes.AtualizacaoRepository;
@@ -195,6 +196,22 @@ public class AlunoService {
         return new PaginaAlunos(itens, total);
     }
 
+    /**
+     * As profissões dos alunos com quantos têm cada uma, na mesma situação da lista ({@code ATIVO}, padrão, {@code INATIVO} ou
+     * {@code TODOS}) e com a mesma trava "só os próprios alunos". Os outros filtros da lista não entram na contagem.
+     */
+    @Transactional(readOnly = true)
+    public Profissoes profissoes(String situacao, boolean meus) {
+        String filtro = situacao == null ? "ATIVO" : situacao.toUpperCase(Locale.ROOT);
+        if (!SITUACOES.contains(filtro)) {
+            throw new BadRequestException("Situação precisa ser ATIVO, INATIVO ou TODOS.", FiltrosDaListaDeAlunos.CODIGO);
+        }
+        var eu = (br.com.treinos.api.security.UsuarioAutenticado)
+                org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+        return FiltroDeProfissao.contar(alunos.profissoesDoEscopo("TODOS".equals(filtro) ? null : "ATIVO".equals(filtro),
+                AlunosDoEscopo.responsavel(meus, eu.usuarioId())));
+    }
+
     /** Cada filtro pede a permissão de quem já vê aquele dado na lista; sem ela, 403 (o app nem mostra o filtro). */
     private static void exigirPermissoesDosFiltros(FiltrosDaListaDeAlunos f) {
         boolean semPermissao = (!f.atualizacao().isEmpty() && !(br.com.treinos.api.equipe.AcessoAtual.pode("ATUALIZACAO_LER")
@@ -342,6 +359,7 @@ public class AlunoService {
         aplicarSexo(aluno, r.sexo());
         aluno.alterarDataNascimento(dados.dataNascimento());
         aluno.alterarRedes(dados.instagram(), dados.tiktok(), dados.youtube(), dados.facebook(), dados.linkedin(), dados.telegram());
+        aluno.alterarProfissao(Buscas.opcional(r.profissao()));
         Aluno gravado = gravar(aluno);
         acessoAutomatico.liberarPeloEmail(gravado); // D4: com e-mail livre o acesso nasce liberado (entra pelo código); em uso, salva sem acesso
         return detalheDe(gravado);
@@ -435,6 +453,9 @@ public class AlunoService {
                 r.facebook() == null ? aluno.getFacebook() : dados.facebook(),
                 r.linkedin() == null ? aluno.getLinkedin() : dados.linkedin(),
                 r.telegram() == null ? aluno.getTelegram() : dados.telegram());
+        if (r.profissao() != null) { // nulo mantém, em branco apaga (como as redes)
+            aluno.alterarProfissao(Buscas.opcional(r.profissao()));
+        }
         UUID anterior=aluno.getResponsavelId();
         definirResponsavel(aluno,r.responsavelId());
         if(!java.util.Objects.equals(anterior,aluno.getResponsavelId()))
@@ -473,6 +494,7 @@ public class AlunoService {
         m.put("Facebook", a.getFacebook());
         m.put("LinkedIn", a.getLinkedin());
         m.put("Telegram", a.getTelegram());
+        m.put("Profissão", a.getProfissao());
         return m;
     }
 

@@ -120,6 +120,9 @@ public class Aluno {
     private String instagram;
     private String tiktok;
 
+    /** V401, até 80 caracteres; nulo = não informada. Dado pessoal: nunca em log nem em auditoria. */
+    private String profissao;
+
     /** Link https normalizado (V103) de YouTube, Facebook, LinkedIn e Telegram, por {@code RedesSociais}; nulo = sem. Dado pessoal, como o Instagram. */
     private String youtube;
     private String facebook;
@@ -467,6 +470,16 @@ public class Aluno {
     }
 
     /** Já normalizados (usuário no Instagram e no TikTok, link nas outras); nulo apaga. */
+    public String getProfissao() {
+        return profissao;
+    }
+
+    /** Já sem as pontas e dentro do limite; nulo apaga. */
+    public void alterarProfissao(String profissao) {
+        this.profissao = profissao;
+        this.atualizadoEm = Instant.now();
+    }
+
     public void alterarRedes(String instagram, String tiktok, String youtube, String facebook, String linkedin, String telegram) {
         this.instagram = instagram;
         this.tiktok = tiktok;
@@ -493,6 +506,7 @@ public class Aluno {
         this.observacoes = null;
         this.cpf = null;
         this.telefoneSemAcesso = null;
+        this.profissao = null;
         this.cep = null;
         this.logradouro = null;
         this.numero = null;

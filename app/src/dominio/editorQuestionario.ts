@@ -432,8 +432,9 @@ export const alterarCondicaoDaSecao = (c: ConteudoQuestionario, secao: number, m
  * (`temEfeitoNoCadastro`: nome, e-mail, altura e observações a API recusa). A ordem é a do menu.
  */
 export function destinosPossiveis(tipo: TipoPergunta, finalidade: FinalidadeQuestionario): DestinoOferecido[] {
-  if (finalidade !== 'ANAMNESE') return [];
-  return (Object.keys(TIPO_DO_DESTINO) as DestinoNoPerfil[]).filter((x): x is DestinoOferecido => temEfeitoNoCadastro(x) && TIPO_DO_DESTINO[x] === tipo);
+  if (finalidade !== 'ANAMNESE' && finalidade !== 'INSCRICAO') return [];
+  return (Object.keys(TIPO_DO_DESTINO) as DestinoNoPerfil[]).filter((x): x is DestinoOferecido =>
+    temEfeitoNoCadastro(x) && TIPO_DO_DESTINO[x] === tipo && (finalidade === 'ANAMNESE' || x === 'PROFISSAO'));
 }
 
 /** Ligar este destino nesta pergunta: só um por campo no questionário. */

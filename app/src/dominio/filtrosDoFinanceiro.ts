@@ -1,6 +1,6 @@
 import type { FiltroDeSituacao, TipoDeLancamento } from '../api/financeiroTipos';
 import {
-  ehId, lista, periodoDoEndereco, periodoParaEndereco, SEM_PERIODO, temPeriodo, textoDoPeriodo, um, validos, type Parametro, type Periodo,
+  ehId, lista, periodoDoEndereco, periodoParaEndereco, SEM_PERIODO, temPeriodo, textoDoPeriodo, textosDoEndereco, textosParaEndereco, um, validos, type Parametro, type Periodo,
 } from './filtrosComuns';
 import { atalhoDasSituacoes } from './atalhosDeCobrancas';
 import { periodoDoMes } from './financeiro';
@@ -268,26 +268,14 @@ export type ChaveDoFiltroDeLancamentos = 'tipo' | 'categoria';
 export const SEM_FILTROS_DE_LANCAMENTOS: FiltrosDeLancamentos = { periodo: SEM_PERIODO, tipo: null, categorias: [] };
 export const CHAVES_DE_LANCAMENTOS = ['de', 'ate', 'tipo', 'categoria'] as const;
 
-/**
- * Categoria é texto livre e pode ter vírgula: no endereço as categorias vão separadas por vírgula, com `~` escrito `~0` e
- * a vírgula de dentro escrita `~1` (`categoria=Aluguel~1 luz,Aulas`); a leitura desfaz. Escape de `%` não serve: o
- * endereço decodifica `%2C` antes de a tela ler.
- */
-const escaparCategoria = (c: string) => c.replace(/~/g, '~0').replace(/,/g, '~1');
-function lerCategorias(valor: Parametro): string[] {
-  const partes = (Array.isArray(valor) ? valor : valor ? [valor] : []).flatMap((v) => v.split(','));
-  const lidas = partes.map((p) => p.replace(/~1/g, ',').replace(/~0/g, '~').trim()).filter((c) => c && c.length <= 60);
-  return [...new Set(lidas)];
-}
-
 export function lerLancamentosDoEndereco(q: { de?: Parametro; ate?: Parametro; tipo?: Parametro; categoria?: Parametro }): FiltrosDeLancamentos {
-  return { periodo: periodoDoEndereco(q.de, q.ate), tipo: um(q.tipo, TIPOS_DO_FILTRO), categorias: lerCategorias(q.categoria) };
+  return { periodo: periodoDoEndereco(q.de, q.ate), tipo: um(q.tipo, TIPOS_DO_FILTRO), categorias: textosDoEndereco(q.categoria, 60) };
 }
 
 export const lancamentosParaEndereco = (f: FiltrosDeLancamentos): Record<string, string> => ({
   ...periodoParaEndereco(f.periodo),
   ...(f.tipo ? { tipo: f.tipo } : {}),
-  ...(f.categorias.length ? { categoria: f.categorias.map(escaparCategoria).join(',') } : {}),
+  ...(f.categorias.length ? { categoria: textosParaEndereco(f.categorias) } : {}),
 });
 
 export const chaveDosLancamentos = (f: FiltrosDeLancamentos, busca = '') =>
