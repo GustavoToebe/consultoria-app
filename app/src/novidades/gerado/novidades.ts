@@ -58,6 +58,25 @@ export const NOVIDADES: readonly Novidade[] = [
     "prs": []
   },
   {
+    "id": "nov-2026-12-extrato-e-contas-a-pagar",
+    "data": "2026-12-29",
+    "titulo": "Extrato completo e contas a pagar no Financeiro",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Financeiro",
+    "para": [
+      "FINANCEIRO_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/financeiro",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Movimentações, o Extrato junta pagamentos dos alunos, lançamentos, transferências e taxas, com o quanto entrou e saiu. Em A pagar, veja o que está atrasado e marque como paga; o Início avisa.",
+    "corpo": "",
+    "prs": []
+  },
+  {
     "id": "nov-2026-12-interessados-aceitos",
     "data": "2026-12-29",
     "titulo": "Interessados aceitos à vista, com a ficha a um toque",

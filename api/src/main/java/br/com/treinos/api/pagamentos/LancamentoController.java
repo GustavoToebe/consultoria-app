@@ -1,9 +1,11 @@
 package br.com.treinos.api.pagamentos;
 
 import br.com.treinos.api.pagamentos.MovimentacoesDtos.LinkDoComprovante;
+import br.com.treinos.api.pagamentos.MovimentacoesDtos.PagarRequest;
 import br.com.treinos.api.pagamentos.PagamentosDtos.LancamentoRequest;
 import br.com.treinos.api.pagamentos.PagamentosDtos.LancamentoResponse;
 import br.com.treinos.api.pagamentos.PagamentosDtos.PaginaLancamentos;
+import br.com.treinos.api.pagamentos.PagamentosDtos.VersaoRequest;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -84,6 +86,18 @@ public class LancamentoController {
     @PutMapping("/financeiro/lancamentos/{id}")
     public LancamentoResponse alterar(@PathVariable UUID id, @Valid @RequestBody LancamentoRequest r) {
         return lancamentos.alterar(id, r);
+    }
+
+    @PreAuthorize(ALTERAR)
+    @PostMapping("/financeiro/lancamentos/{id}/pagar")
+    public LancamentoResponse pagar(@PathVariable UUID id, @Valid @RequestBody PagarRequest r) {
+        return lancamentos.pagar(id, r);
+    }
+
+    @PreAuthorize(ALTERAR)
+    @PostMapping("/financeiro/lancamentos/{id}/desfazer-pagamento")
+    public LancamentoResponse desfazerPagamento(@PathVariable UUID id, @Valid @RequestBody VersaoRequest r) {
+        return lancamentos.desfazerPagamento(id, r);
     }
 
     @PreAuthorize(ALTERAR)

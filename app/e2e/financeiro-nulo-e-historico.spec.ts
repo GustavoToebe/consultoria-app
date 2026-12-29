@@ -115,9 +115,9 @@ for (const tema of TEMAS) for (const largura of LARGURAS) {
     await expect(page.getByText(NOTA_QUE_SAIU)).toHaveCount(0);
     await capturar(page, `financeiro-historico-parcial-${sufixo}`);
 
-    // Aberta direto na aba Lançamentos (que lê o painel para o resultado do mês).
+    // Aberta direto em Movimentações (o Extrato tem os totais dele).
     await page.goto('/treinador/financeiro?aba=lancamentos');
-    await expect(page.getByRole('heading', { name: /^Resultado do mês/ }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Novo lançamento' })).toBeVisible();
     await expect(page.getByText(/limpeza anterior/)).toHaveCount(0);
     await expect(page.getByText(NOTA_QUE_SAIU)).toHaveCount(0);
     await capturar(page, `lancamentos-historico-parcial-${sufixo}`);
@@ -160,7 +160,7 @@ for (const parcial of [false, true]) {
 const PLANO = { id: 'b0000000-0000-4000-8000-000000000001', nome: 'Consultoria mensal', valorCentavos: 15_000, periodicidade: 'MENSAL' as const, arquivado: false, criadoEm: '2026-10-01T12:00:00Z', versao: 0, tempoMinimoMeses: null, regraDeSaida: null, linkDePagamento: null, incluiTreino: true, incluiDieta: true };
 const PARCIAL: Painel = { ...PAINEL_COM_DADOS, historicoFinanceiroParcial: true };
 const DADOS_DAS_ABAS = { planos: [PLANO], cobrancas: [COBRANCA_ATRASADA] };
-const ABAS_COM_VALORES = [['visao', 'Recebido no período'], ['cobrancas', 'Aluna Atrasada'], ['planos', 'Consultoria mensal'], ['lancamentos', 'Resultado do mês']] as const;
+const ABAS_COM_VALORES = [['visao', 'Recebido no período'], ['cobrancas', 'Aluna Atrasada'], ['planos', 'Consultoria mensal'], ['lancamentos', 'Novo lançamento']] as const;
 const painelCom = (status: number, codigo: string | null) => (_p: unknown, route: Parameters<typeof json>[0]) => json(route, erroApi(status, 'Falha.', codigo).corpo, status);
 
 for (const [aba, conteudo] of ABAS_COM_VALORES) {
@@ -237,7 +237,7 @@ for (const aba of ['visao', 'cobrancas', 'planos', 'lancamentos'] as const) {
       rota: `/treinador/financeiro?aba=${aba}`,
       extra: {
         'GET /financeiro/painel': indisponivel, 'GET /financeiro/cobrancas': indisponivel, 'GET /financeiro/planos': indisponivel,
-        'GET /financeiro/lancamentos': indisponivel, 'GET /financeiro/inadimplentes/por-aluno': indisponivel, 'GET /financeiro/visao-geral': indisponivel,
+        'GET /financeiro/extrato': indisponivel, 'GET /financeiro/contas': indisponivel, 'GET /financeiro/categorias': indisponivel, 'GET /financeiro/inadimplentes/por-aluno': indisponivel, 'GET /financeiro/visao-geral': indisponivel,
       },
     });
     await expect(page.getByText('Recurso desativado', { exact: true }).first()).toBeVisible();

@@ -493,6 +493,79 @@ export interface LancamentoResponse {
   parcelas: number | null;
 }
 
+// ---- Extrato e contas a pagar ----
+
+export type OrigemDoExtrato = 'COBRANCA' | 'TAXA' | 'LANCAMENTO' | 'TRANSFERENCIA';
+export type TipoNoExtrato = TipoDeLancamento | 'TRANSFERENCIA';
+
+/**
+ * Uma linha do extrato. `tipo` é o sinal (nulo na transferência sem conta filtrada, fora dos totais). Vem só o registro da própria
+ * origem (a taxa traz a cobrança dela).
+ */
+export interface ItemDoExtrato {
+  origem: OrigemDoExtrato;
+  id: string;
+  data: string;
+  tipo: TipoDeLancamento | null;
+  valorCentavos: number;
+  contaId: string | null;
+  destinoId: string | null;
+  categoria: string | null;
+  grupo: GrupoDeCategoria | null;
+  descricao: string | null;
+  alunoNome: string | null;
+  cobranca: CobrancaResponse | null;
+  lancamento: LancamentoResponse | null;
+  transferencia: Transferencia | null;
+}
+
+/** Os três totais são do filtro inteiro, não só da página. */
+export interface PaginaDoExtrato {
+  itens: ItemDoExtrato[];
+  total: number;
+  pagina: number;
+  entrouCentavos: number;
+  saiuCentavos: number;
+  diferencaCentavos: number;
+}
+
+export interface FiltroDoExtrato {
+  de?: string | null;
+  ate?: string | null;
+  /** Id da conta ou `SEM`. */
+  conta?: string | null;
+  categoria?: string | null;
+  tipo?: TipoNoExtrato | null;
+  busca?: string;
+  pagina?: number;
+}
+
+export interface GrupoDoAPagar {
+  valorCentavos: number;
+  quantidade: number;
+}
+
+/** As saídas que faltam pagar, da mais antiga à mais distante; `proximos7` vai de amanhã a hoje + 7. */
+export interface ContasAPagar {
+  itens: LancamentoResponse[];
+  atrasadas: GrupoDoAPagar;
+  hoje: GrupoDoAPagar;
+  proximos7: GrupoDoAPagar;
+  depois: GrupoDoAPagar;
+}
+
+export interface PagarRequest {
+  data: string;
+  valorCentavos: number;
+  contaId: string | null;
+  versao: number;
+}
+
+export interface ItensSemConta {
+  cobrancaIds: string[];
+  lancamentoIds: string[];
+}
+
 // ---- Contas, transferências e categorias (Movimentações) ----
 
 export type TipoDeConta = 'BANCO' | 'DINHEIRO' | 'RECEBIMENTO';
@@ -585,12 +658,6 @@ export interface Categoria {
   /** Usada ou pronta: o grupo não muda. */
   usada: boolean;
   versao: number;
-}
-
-export interface PaginaLancamentos {
-  itens: LancamentoResponse[];
-  total: number;
-  pagina: number;
 }
 
 // ---- Painel ----

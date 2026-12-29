@@ -9,8 +9,8 @@ import {
 } from './financeiro-falso';
 
 /**
- * Financeiro › Movimentações, entrega 1 (`docs/planos/financeiro-movimentacoes.md`): o Extrato com a situação, a repetição, a conta e o
- * comprovante; as Contas, onde cai cada recebimento, o que está sem conta e a transferência; as categorias; "Entrou na conta" na
+ * Financeiro › Movimentações (`docs/planos/financeiro-movimentacoes.md`): o Extrato junto, com os totais do filtro; o A pagar, com
+ * marcar como paga e desfazer; o cartão do Início; o "sem conta" item a item; as Contas, onde cai cada recebimento, o que está sem conta e a transferência; as categorias; "Entrou na conta" na
  * baixa; quem só lê e a trava "só os próprios alunos". API simulada, só dados fictícios; relógio em 19/10/2026.
  * `E2E_CAPTURAS=<pasta>` grava as capturas.
  */
@@ -18,6 +18,8 @@ test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
 const EXTRATO = '/treinador/financeiro?aba=lancamentos';
 const CONTAS = `${EXTRATO}&parte=contas`;
+const PAGAR = `${EXTRATO}&parte=pagar`;
+const COBRANCA_PAGA = { ...COBRANCA_ATRASADA, situacao: 'PAGA' as const, vencida: false, diasDeAtraso: null, forma: 'PIX_DIRETO' as const, provedor: 'MANUAL' as const, pagoEm: '2026-10-08' };
 const ALUGUEL = CATEGORIAS_PRONTAS.find((c) => c.nome === 'Aluguel')!;
 const NOME_LONGO = 'Conta de recebimento da consultoria com um nome comprido de sessenta';
 
@@ -65,16 +67,32 @@ async function novo(page: Page, descricao: string, valor: string) {
 
 for (const largura of [390, 1280]) {
   for (const tema of ['CLARO', 'ESCURO'] as const) {
-    test(`Extrato e Contas em ${largura}px, tema ${tema}: situação, repetição e conta na lista; saldos grandes e nome comprido inteiros, sem rolagem lateral`, async ({ page }) => {
-      const { naoTratadas, errosDaPagina } = await abrir(page, EXTRATO, { largura, tema, estado: COMPLETO() });
+    test(`Extrato, A pagar e Contas em ${largura}px, tema ${tema}: totais, grupos por vencimento e valores grandes inteiros, sem rolagem lateral`, async ({ page }) => {
+      const completo = COMPLETO();
+      const estado = { ...completo, cobrancas: [{ ...COBRANCA_PAGA }], lancamentos: [...completo.lancamentos!, lancamento(4, { descricao: 'Patrocínio fictício', tipo: 'ENTRADA', valorCentavos: 987_654_321 })] };
+      const { naoTratadas, errosDaPagina } = await abrir(page, EXTRATO, { largura, tema, estado });
       await expect(page.getByRole('tab', { name: 'Movimentações' })).toHaveAttribute('aria-selected', 'true');
-      const lista = largura === 390 ? page.getByRole('list', { name: 'Lançamentos avulsos' }) : page.getByRole('table', { name: 'Lançamentos avulsos' });
-      for (const texto of ['A pagar', 'Vencido', 'Recebido']) await expect(lista.getByText(texto, { exact: true })).toBeVisible();
-      if (largura > 390) await expect(lista.getByText('Parcela 3 de 12')).toBeVisible();
+      const lista = largura === 390 ? page.getByRole('list', { name: 'Movimentações' }) : page.getByRole('table', { name: 'Movimentações' });
+      for (const texto of ['Mensalidade', 'Venda de camiseta', 'Transferência']) await expect(lista.getByText(texto, { exact: true })).toBeVisible();
+      // Entrou = 150 (aluna) + 350 (venda) + o patrocínio; a transferência fica fora e o que está a pagar não entra. No celular, sem "R$".
+      await expect(page.getByText(/^(R\$\s)?9\.877\.043,21$/).first()).toBeVisible();
+      if (largura === 390) await expect(lista.getByText('Mensalidade', { exact: true })).toBeInViewport();
+      await expect(lista.getByText('Aluguel da sala')).toHaveCount(0);
       await semRolagemLateral(page);
       await foto(page, `extrato-${largura}-${tema}`);
-      await lista.getByText('Recebido', { exact: true }).scrollIntoViewIfNeeded();
-      await foto(page, `extrato-lista-${largura}-${tema}`);
+
+      await page.getByRole('radio', { name: 'A pagar' }).click();
+      await expect(page).toHaveURL(/aba=lancamentos&parte=pagar$/);
+      await expect(page.getByRole('heading', { name: 'Atrasadas' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Próximos 7 dias' })).toBeVisible();
+      await expect(page.getByRole('list', { name: 'Atrasadas' }).getByText('R$ 9.876.543,21', { exact: true })).toBeVisible();
+      await expect(page.getByRole('list', { name: 'Próximos 7 dias' }).getByText('Vence 25/10')).toBeVisible();
+      await semRolagemLateral(page);
+      await foto(page, `a-pagar-${largura}-${tema}`);
+      await page.getByRole('button', { name: 'Marcar como paga: Aluguel da sala' }).click();
+      await expect(page.getByRole('dialog', { name: 'Marcar como paga' }).getByLabel('Pago em')).toHaveValue('19/10/2026');
+      await foto(page, `marcar-como-paga-${largura}-${tema}`);
+      await page.keyboard.press('Escape');
 
       await page.getByRole('radio', { name: 'Contas' }).click();
       await expect(page).toHaveURL(/aba=lancamentos&parte=contas$/);
@@ -137,8 +155,11 @@ for (const largura of [390, 1280]) {
     await expect(page.getByText('Nenhuma conta', { exact: true })).toBeVisible();
     await foto(page, `contas-vazio-${largura}`);
     await page.getByRole('radio', { name: 'Extrato' }).click();
-    await expect(page.getByText('Nenhum lançamento', { exact: true })).toBeVisible();
+    await expect(page.getByText('Nenhuma movimentação neste período', { exact: true })).toBeVisible();
     await foto(page, `extrato-vazio-${largura}`);
+    await page.getByRole('radio', { name: 'A pagar' }).click();
+    await expect(page.getByText('Nada a pagar', { exact: true })).toBeVisible();
+    await foto(page, `a-pagar-vazio-${largura}`);
     // Sem duas contas não há o que transferir: a folha diz o que falta.
     await page.getByRole('button', { name: 'Novo lançamento' }).click();
     await page.getByRole('dialog').getByRole('radio', { name: 'Transferência' }).click();
@@ -212,8 +233,8 @@ test('sem resposta, reenvio e clique duplo levam o mesmo pedidoId; mudou o conte
 });
 
 test('marcar como paga não pergunta das próximas; mudar o valor pergunta e manda o escopo', async ({ page }) => {
-  const { enviados } = await abrir(page, EXTRATO, { estado: COMPLETO() });
-  const linha = page.getByRole('button', { name: /^Abrir lançamento Aluguel da sala/ });
+  const { enviados } = await abrir(page, PAGAR, { estado: COMPLETO() });
+  const linha = page.getByRole('button', { name: /^Abrir Aluguel da sala/ });
   await linha.click();
   let folha = page.getByRole('dialog', { name: 'Editar lançamento' });
   await expect(folha.getByText('Repete todo mês')).toBeVisible();
@@ -224,7 +245,7 @@ test('marcar como paga não pergunta das próximas; mudar o valor pergunta e man
   await expect(page.getByText('Lançamento salvo.')).toBeVisible();
   expect(enviados('PUT', /lancamentos/)[0].corpo).toMatchObject({ situacao: 'PAGO', data: '2026-10-19', escopo: 'SO_ESTA', versao: 0, categoriaId: ALUGUEL.id, contaId: CONTA_BANCO.id });
 
-  await page.getByRole('button', { name: /^Abrir lançamento Anúncio/ }).click();
+  await page.getByRole('button', { name: /^Abrir Anúncio/ }).click();
   folha = page.getByRole('dialog', { name: 'Editar lançamento' });
   await folha.getByLabel('Valor', { exact: true }).fill('90,00');
   await folha.getByRole('button', { name: 'Salvar lançamento' }).click();
@@ -240,13 +261,14 @@ test('excluir: a que se repete oferece "Esta e as próximas"; a já paga sai soz
   const { enviados } = await abrir(page, EXTRATO, { estado: { lancamentos: [
     lancamento(1, { descricao: 'Aberta', situacao: 'A_PAGAR', data: '2026-10-25', repeticao: 'MENSAL' }), lancamento(2, { descricao: 'Quitada', repeticao: 'MENSAL' }),
   ] } });
-  await page.getByRole('button', { name: /^Abrir lançamento Quitada/ }).click();
+  await page.getByRole('button', { name: /^Abrir Quitada/ }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Excluir' }).click();
   await expect(page.getByRole('alertdialog').getByText(/exclua a partir da próxima a pagar/)).toBeVisible();
   await expect(page.getByRole('alertdialog').getByRole('radio')).toHaveCount(0);
   await page.getByRole('alertdialog').getByRole('button', { name: 'Voltar' }).click();
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: /^Abrir lançamento Aberta/ }).click();
+  await page.getByRole('radio', { name: 'A pagar' }).click();
+  await page.getByRole('button', { name: /^Abrir Aberta/ }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Excluir' }).click();
   await page.getByRole('alertdialog').getByRole('radio', { name: 'Esta e as próximas' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Excluir lançamento' }).click();
@@ -408,7 +430,7 @@ test('quem só lê vê os dados, sem nenhuma ação', async ({ page }) => {
   for (const nome of [/Nova conta/, /Transferir/, /Definir conta/, /^Ações de/, /Escolher\.$/]) await expect(page.getByRole('button', { name: nome })).toHaveCount(0);
   await foto(page, 'contas-so-leitura');
   await page.getByRole('radio', { name: 'Extrato' }).click();
-  await page.getByRole('button', { name: /^Abrir lançamento Venda de camiseta/ }).click();
+  await page.getByRole('button', { name: /^Abrir Venda de camiseta/ }).click();
   const folha = page.getByRole('dialog', { name: 'Lançamento' });
   await expect(folha.getByRole('button', { name: 'Ver o comprovante' })).toBeVisible();
   await expect(folha.getByRole('button', { name: /Salvar|Excluir/ })).toHaveCount(0);
@@ -428,5 +450,97 @@ test('"só os próprios alunos": a aba não existe nem pelo endereço, e nada de
   await page.getByRole('button', { name: /^Registrar pagamento/ }).click();
   await expect(page.getByRole('dialog', { name: 'Revisar pagamentos' })).toBeVisible();
   await expect(page.getByText('Entrou na conta')).toHaveCount(0);
-  expect(pedidos.filter((p) => /\/financeiro\/(contas|lancamentos|transferencias|categorias)/.test(p.caminho))).toEqual([]);
+  expect(pedidos.filter((p) => /\/financeiro\/(contas|extrato|a-pagar|lancamentos|transferencias|categorias)/.test(p.caminho))).toEqual([]);
 });
+
+test('Extrato: os filtros moram no endereço e os totais são os do filtro', async ({ page }) => {
+  const { pedidos } = await abrir(page, EXTRATO, { estado: COMPLETO() });
+  const ultimo = () => pedidos.filter((p) => p.caminho === '/financeiro/extrato').at(-1)?.busca;
+  await expect.poll(() => ultimo()?.get('de')).toBe('2026-10-01');
+  await page.getByPlaceholder('Buscar').fill('camiseta');
+  await expect.poll(() => ultimo()?.get('busca')).toBe('camiseta');
+  await expect(page).toHaveURL(/busca=camiseta/);
+  await expect(page.getByRole('table', { name: 'Movimentações' }).getByText('Transferência', { exact: true })).toHaveCount(0);
+  await page.getByPlaceholder('Buscar').fill('');
+  await page.getByRole('button', { name: /^Conta: Todas as contas/ }).click();
+  await page.getByRole('option', { name: /Dinheiro em mãos/ }).click();
+  await expect(page).toHaveURL(new RegExp(`conta=${CONTA_CAIXA.id}`));
+  await expect.poll(() => ultimo()?.get('conta')).toBe(CONTA_CAIXA.id);
+  await page.getByRole('button', { name: 'Mês do extrato anterior' }).click();
+  await expect.poll(() => ultimo()?.get('de')).toBe('2026-09-01');
+  await expect(page.getByText('Nada com esses filtros')).toBeVisible();
+});
+
+test('marcar como paga confirma data, valor e conta; o aviso desfaz', async ({ page }) => {
+  const { enviados, estado } = await abrir(page, PAGAR, { estado: COMPLETO() });
+  await page.getByRole('button', { name: 'Marcar como paga: Aluguel da sala' }).click();
+  const folha = page.getByRole('dialog', { name: 'Marcar como paga' });
+  await folha.getByLabel('Pago em').fill('20/10/2026');
+  await folha.getByRole('button', { name: 'Confirmar pagamento' }).click();
+  await expect(folha.getByText('A data não pode ser no futuro.')).toBeVisible();
+  await folha.getByLabel('Pago em').fill('18/10/2026');
+  await folha.getByRole('button', { name: 'Confirmar pagamento' }).click();
+  await expect(page.getByText('Pagamento registrado.')).toBeVisible();
+  expect(enviados('POST', /\/pagar$/)[0].corpo).toEqual({ data: '2026-10-18', valorCentavos: 35_000, contaId: CONTA_BANCO.id, versao: 0 });
+  await page.getByRole('button', { name: 'Desfazer' }).click();
+  await expect(page.getByText('Pagamento desfeito.')).toBeVisible();
+  expect(enviados('POST', /desfazer-pagamento$/)[0].corpo).toEqual({ versao: 1 });
+  expect(estado.lancamentos[0].situacao).toBe('A_PAGAR');
+  await expect(page.getByRole('button', { name: 'Marcar como paga: Aluguel da sala' })).toBeVisible();
+});
+
+test('desfazer também pela folha do lançamento pago', async ({ page }) => {
+  const { enviados } = await abrir(page, EXTRATO, { estado: { lancamentos: [lancamento(1, { descricao: 'Internet', vencimento: '2026-10-10' })] } });
+  await page.getByRole('button', { name: /^Abrir Internet/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Desfazer pagamento' }).click();
+  await expect(page.getByText(/voltou a ficar a pagar/)).toBeVisible();
+  expect(enviados('POST', /desfazer-pagamento$/)).toHaveLength(1);
+});
+
+for (const largura of [390, 1280]) {
+  test(`sem conta, um a um, em ${largura}px: marca os itens e define a conta`, async ({ page }) => {
+    const { enviados } = await abrir(page, CONTAS, { largura, estado: { ...COMPLETO(), cobrancas: [{ ...COBRANCA_PAGA }] } });
+    await page.getByRole('button', { name: 'Escolher um a um' }).click();
+    await expect(page).toHaveURL(/conta=SEM/);
+    await page.getByRole('checkbox', { name: /^Selecionar Mensalidade/ }).click();
+    await expect(page.getByText('1 marcado')).toBeVisible();
+    await page.getByRole('button', { name: 'Definir conta' }).click();
+    const folha = page.getByRole('dialog', { name: 'Definir conta' });
+    await folha.getByRole('button', { name: 'Conta: Escolher.' }).click();
+    await page.getByRole('option', { name: /Banco Fictício/ }).click();
+    await foto(page, `sem-conta-um-a-um-${largura}`);
+    await folha.getByRole('button', { name: 'Definir conta' }).click();
+    await expect(page.getByText('Conta definida.')).toBeVisible();
+    expect(enviados('POST', /definir-sem-conta-itens$/)[0].corpo).toEqual({ cobrancaIds: [COBRANCA_PAGA.id], lancamentoIds: [] });
+  });
+
+  for (const tema of ['CLARO', 'ESCURO'] as const) {
+    test(`Início em ${largura}px, tema ${tema}: o cartão "Contas a pagar" mostra atrasadas e de hoje e leva ao A pagar`, async ({ page }) => {
+      await abrir(page, '/treinador', { largura, tema, estado: COMPLETO() });
+      await expect(page.getByText('Contas a pagar', { exact: true })).toBeVisible();
+      await expect(page.getByText(/R\$\s9\.876\.543,21 · 1 conta/)).toBeVisible();
+      await page.getByText('Contas a pagar', { exact: true }).scrollIntoViewIfNeeded();
+      await foto(page, `inicio-contas-a-pagar-${largura}-${tema}`);
+      await page.getByRole('button', { name: 'Ver contas a pagar' }).click();
+      await expect(page).toHaveURL(/aba=lancamentos&parte=pagar/);
+    });
+  }
+}
+
+test('Início sem nada a pagar, ou sem o financeiro: o cartão não aparece', async ({ page }) => {
+  await abrir(page, '/treinador');
+  await expect(page.getByRole('heading', { name: 'Início', level: 1 })).toBeVisible();
+  await expect(page.getByText('Contas a pagar', { exact: true })).toHaveCount(0);
+});
+
+for (const [quem, opcoes] of [
+  ['sem FINANCEIRO_LER', { permissoes: ['ALUNO_LER', 'PAINEL_VER'] }],
+  ['"só os próprios alunos"', { perfil: { id: 'p-sp', nome: 'Treinador júnior', acessoTotal: false, soAlunosProprios: true } as EuResponse['perfil'] }],
+] as const) {
+  test(`Início, ${quem}: sem o cartão e sem pedir o que está a pagar`, async ({ page }) => {
+    const { pedidos } = await abrir(page, '/treinador', { estado: COMPLETO(), ...opcoes, permissoes: 'permissoes' in opcoes ? [...opcoes.permissoes] : undefined });
+    await expect(page.getByRole('heading', { name: 'Início', level: 1 })).toBeVisible();
+    await expect(page.getByText('Contas a pagar', { exact: true })).toHaveCount(0);
+    expect(pedidos.filter((p) => p.caminho === '/financeiro/a-pagar')).toEqual([]);
+  });
+}

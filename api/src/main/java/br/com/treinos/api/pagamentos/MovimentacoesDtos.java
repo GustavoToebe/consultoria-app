@@ -60,6 +60,42 @@ public final class MovimentacoesDtos {
 
     public record ContasDefinidas(int pagamentos, int lancamentos) { }
 
+    /** O "Sem conta" item a item: as cobranças e os lançamentos escolhidos (ao menos um). */
+    public record ItensSemContaRequest(@Size(max = 100) List<@NotNull UUID> cobrancaIds,
+                                       @Size(max = 100) List<@NotNull UUID> lancamentoIds) { }
+
+    /** "Marcar como paga": quando, quanto e de qual conta saiu ({@code contaId} nulo = sem conta). */
+    public record PagarRequest(
+            @NotNull LocalDate data,
+            @NotNull @Positive @Max(PagamentosDtos.VALOR_MAXIMO) Long valorCentavos,
+            UUID contaId,
+            @NotNull Long versao) { }
+
+    /**
+     * Uma linha do extrato. {@code tipo} é o sinal (nulo na transferência sem conta filtrada: fica fora dos totais). Só vem o
+     * registro da própria origem.
+     */
+    public record ItemDoExtrato(OrigemDoExtrato origem, UUID id, LocalDate data, TipoDeLancamento tipo, long valorCentavos,
+                                UUID contaId, UUID destinoId, String categoria, GrupoDeCategoria grupo, String descricao,
+                                String alunoNome, PagamentosDtos.CobrancaResponse cobranca,
+                                PagamentosDtos.LancamentoResponse lancamento, TransferenciaResponse transferencia) {
+
+        @Override
+        public String toString() {
+            return "ItemDoExtrato[" + origem + " " + id + "]";
+        }
+    }
+
+    /** Os três totais são do filtro inteiro, não só da página. */
+    public record PaginaDoExtrato(List<ItemDoExtrato> itens, long total, int pagina, long entrouCentavos, long saiuCentavos,
+                                  long diferencaCentavos) { }
+
+    public record GrupoAPagar(long valorCentavos, long quantidade) { }
+
+    /** Próximos 7 dias: de amanhã até hoje + 7; {@code depois}: daí em diante. */
+    public record ContasAPagar(List<PagamentosDtos.LancamentoResponse> itens, GrupoAPagar atrasadas, GrupoAPagar hoje,
+                               GrupoAPagar proximos7, GrupoAPagar depois) { }
+
     public record TransferenciaRequest(
             UUID pedidoId,
             @NotNull UUID origemId,

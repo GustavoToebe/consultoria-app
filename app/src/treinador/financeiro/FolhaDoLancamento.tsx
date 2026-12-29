@@ -3,13 +3,13 @@ import { type TextInput, View } from 'react-native';
 
 import { corpoDosArquivos } from '../../api/exames';
 import type { Categoria, Contas, EscopoDoLancamento, FormaDoLancamento, LancamentoResponse, Repeticao, SituacaoDeLancamento, TipoDeLancamento } from '../../api/financeiroTipos';
-import { alterarLancamento, anexarComprovante, criarLancamento, excluirLancamento, removerComprovante } from '../../api/rotas';
+import { alterarLancamento, anexarComprovante, criarLancamento, desfazerPagamentoDoLancamento, excluirLancamento, removerComprovante } from '../../api/rotas';
 import { useFecharComAviso } from '../../comunidade/useFecharComAviso';
 import { hojeEmBrasilia, LIMITES } from '../../dominio/financeiro';
 import { centavosDaTela, centavosParaCampo, dataDaTela, dataParaTela } from '../../dominio/formatos';
 import {
   categoriaNova, categoriasDoTipo, corpoDoLancamento, dataAoTrocarSituacao, errosDoLancamento, FORMAS_DO_LANCAMENTO, mexeNasProximas, PARA_QUEM_MAXIMO,
-  PARCELAS_MAXIMO, PARCELAS_MINIMO, pedidoDoEnvio, podeFicarAPagar, repeticaoParaTela, ROTULO_DO_GRUPO, situacaoParaTela, type FormularioDoLancamento, type Pedido,
+  PARCELAS_MAXIMO, PARCELAS_MINIMO, pedidoDoEnvio, podeDesfazerPagamento, podeFicarAPagar, repeticaoParaTela, ROTULO_DO_GRUPO, situacaoParaTela, type FormularioDoLancamento, type Pedido,
 } from '../../dominio/movimentacoes';
 import { novoUid } from '../../dominio/uid';
 import { espaco } from '../../tema/tokens';
@@ -92,7 +92,7 @@ function Formulario({ lancamento, contas, categorias, aoFechar, aoMudar }: Props
   const [comprovante, setComprovante] = useState<MudancaDoComprovante>(null);
   const [detalhes, setDetalhes] = useState(false);
   const [tentou, setTentou] = useState(false);
-  const [enviando, setEnviando] = useState<'salvar' | 'incluir' | 'excluir' | null>(null);
+  const [enviando, setEnviando] = useState<'salvar' | 'incluir' | 'excluir' | 'desfazer' | null>(null);
   const [erro, setErro] = useState<unknown>(null);
   const [erroDoComprovante, setErroDoComprovante] = useState<string | null>(null);
   const [perguntando, setPerguntando] = useState<'salvar' | 'excluir' | null>(null);
@@ -232,6 +232,14 @@ function Formulario({ lancamento, contas, categorias, aoFechar, aoMudar }: Props
     excluirLancamento(gravado.id, gravado.versao, alcance).then(() => terminar(alcance === 'ESTA_E_PROXIMAS' ? 'Lançamentos excluídos.' : 'Lançamento excluído.'), falhar);
   };
 
+  const desfazer = () => {
+    if (!gravado || ocupado.current) return;
+    ocupado.current = true;
+    setEnviando('desfazer');
+    setErro(null);
+    desfazerPagamentoDoLancamento(gravado.id, gravado.versao).then(() => terminar('Pagamento desfeito. O lançamento voltou a ficar a pagar.'), falhar);
+  };
+
   const doTipo = categoriasDoTipo(f.tipo, categorias, f.categoriaId);
   const doGrupo = categorias.filter((c) => (c.grupo === 'RECEITA') === !saida);
   const valorDaCategoria = f.categoriaId ? `id:${f.categoriaId}` : f.categoria ? `texto:${f.categoria}` : null;
@@ -297,6 +305,11 @@ function Formulario({ lancamento, contas, categorias, aoFechar, aoMudar }: Props
             {formulario.repeticao === 'PARCELADO' ? (
               <Campo ref={refParcelas} rotulo="Parcelas" valor={f.parcelas} aoMudar={(t) => mudar({ parcelas: t.replace(/\D/g, '') })} keyboardType="number-pad" inputMode="numeric" maxLength={2}
                 numerico ajuda={`De ${PARCELAS_MINIMO} a ${PARCELAS_MAXIMO}, uma por mês. O valor acima é o de cada uma.`} erro={erros.parcelas} />
+            ) : null}
+            {gravado && podeDesfazerPagamento(gravado) && !alterado ? (
+              <View style={{ alignItems: 'flex-start' }}>
+                <Botao rotulo="Desfazer pagamento" tipo="secundario" aoTocar={desfazer} desabilitado={parado} carregando={enviando === 'desfazer'} />
+              </View>
             ) : null}
             <SecaoRecolhivel titulo="Mais detalhes" resumo="Para quem, forma, observação e comprovante" aberta={detalhes} aoMudar={setDetalhes} seta="na-borda">
               <View style={{ gap: espaco(1.5) }}>

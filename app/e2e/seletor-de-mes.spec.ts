@@ -320,32 +320,36 @@ for (const [largura, altura] of [[1280, 720], [1366, 768], [1920, 1080], [2560, 
 }
 
 for (const largura of [390, 1280]) {
-  test(`Lançamentos em ${largura}px: o mesmo seletor, sem "Próximos 7 dias"; mês, período e todos os meses vão ao pedido e o vazio oferece todos`, async ({ page }) => {
+  test(`Extrato em ${largura}px: o mesmo seletor, sem "Próximos 7 dias"; mês, período e todos os meses vão ao pedido e o vazio oferece todos`, async ({ page }) => {
     const lancamento = (n: number, data: string): LancamentoResponse => ({
       id: `l0000000-0000-4000-8000-00000000000${n}`, data, descricao: `Lançamento ${n}`, valorCentavos: 5_000, tipo: 'SAIDA', categoria: null, criadoEm: '2026-10-10T12:00:00Z', versao: 0, ...LANCAMENTO_SIMPLES,
     });
     const todos = [lancamento(1, '2026-10-10'), lancamento(2, '2026-09-10')];
     const { pedidos, naoTratadas, errosDaPagina } = await abrir(page, largura, { rotas: {
-      'GET /financeiro/lancamentos': (p, route) => {
-        const itens = todos.filter((l) => (!p.busca.get('de') || l.data >= p.busca.get('de')!) && (!p.busca.get('ate') || l.data <= p.busca.get('ate')!));
-        return route.fulfill({ json: { itens, total: itens.length, pagina: 0 }, headers: { 'access-control-allow-origin': '*' } });
+      'GET /financeiro/extrato': (p, route) => {
+        const itens = todos.filter((l) => (!p.busca.get('de') || l.data >= p.busca.get('de')!) && (!p.busca.get('ate') || l.data <= p.busca.get('ate')!)).map((l) => ({
+          origem: 'LANCAMENTO', id: l.id, data: l.data, tipo: l.tipo, valorCentavos: l.valorCentavos, contaId: null, destinoId: null, categoria: null, grupo: null,
+          descricao: l.descricao, alunoNome: null, cobranca: null, lancamento: l, transferencia: null,
+        }));
+        const saiu = itens.reduce((soma, i) => soma + i.valorCentavos, 0);
+        return route.fulfill({ json: { itens, total: itens.length, pagina: 0, entrouCentavos: 0, saiuCentavos: saiu, diferencaCentavos: -saiu }, headers: { 'access-control-allow-origin': '*' } });
       },
     } });
     await page.goto('/treinador/financeiro?aba=lancamentos');
-    const seletor = 'Mês do lançamento';
-    const pedido = () => { const p = pedidos.filter((x) => x.caminho === '/financeiro/lancamentos').at(-1); return [p?.busca.get('de') ?? null, p?.busca.get('ate') ?? null]; };
-    await expect(page.getByRole('button', { name: `${seletor}: Todos os meses. Escolher.` })).toBeVisible();
+    const seletor = 'Mês do extrato';
+    const pedido = () => { const p = pedidos.filter((x) => x.caminho === '/financeiro/extrato').at(-1); return [p?.busca.get('de') ?? null, p?.busca.get('ate') ?? null]; };
+    await expect(page.getByRole('button', { name: `${seletor}: Outubro 2026. Escolher.` })).toBeVisible();
     const painel = await abrirSeletorDeMes(page, seletor);
     await expect(painel.getByRole('button', { name: 'Próximos 7 dias' })).toHaveCount(0);
-    await foto(page, `lancamentos-${largura}`);
+    await foto(page, `extrato-mes-${largura}`);
     await painel.getByRole('button', { name: 'Setembro 2026' }).click();
     await expect(page.getByRole('button', { name: `${seletor}: Setembro 2026. Escolher.` })).toBeVisible();
     await expect(page.getByText('Lançamento 2', { exact: true }).first()).toBeVisible();
     await expect(page.getByText('Lançamento 1', { exact: true })).toHaveCount(0);
     expect(pedido()).toEqual(['2026-09-01', '2026-09-30']);
     await page.getByRole('button', { name: `${seletor} anterior` }).click();
-    await expect(page.getByText('Nenhum lançamento neste período')).toBeVisible();
-    await expect(page.getByText('Não há entrada nem saída registrada nestas datas.')).toBeVisible();
+    await expect(page.getByText('Nenhuma movimentação neste período')).toBeVisible();
+    await expect(page.getByText('Nada entrou nem saiu nestas datas.')).toBeVisible();
     await page.getByRole('button', { name: 'Ver todos os meses' }).click();
     await expect(page.getByText('Lançamento 1', { exact: true }).first()).toBeVisible();
     expect(pedido()).toEqual([null, null]);

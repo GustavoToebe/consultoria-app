@@ -117,7 +117,7 @@ public class TransferenciaService {
         }
     }
 
-    private static TransferenciaResponse resposta(TransferenciaFinanceira t) {
+    static TransferenciaResponse resposta(TransferenciaFinanceira t) {
         return new TransferenciaResponse(t.getId(), t.getOrigemId(), t.getDestinoId(), t.getValorCentavos(), t.getData(),
                 t.getDescricao(), t.getVersao());
     }
