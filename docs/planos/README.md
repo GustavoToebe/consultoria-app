@@ -13,6 +13,7 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 
 ## Planejamento de 21/12/2026
 
+- [Reserva online: telas novas](reserva-online-telas.md) · Em andamento (branch `reserva-online-telas`). Dia com interruptor e horários, dias sem atendimento no calendário, links em cartões e atalho na Agenda; a API não muda.
 - [Antes e depois: alinhar os corpos](antes-e-depois-alinhar.md) · Em andamento (branch `fotos-alinhar-corpos`; feito, falta o lote e a CI). Toque no pescoço e no umbigo alinha os corpos, ajuste na própria foto, "Ver a foto inteira" e zoom sem faixa vazia no quadro.
 - [Over do treinador: fontes, método e montagem de plano](over-do-treinador-24-12.md) · Planejando (24/12; aguarda o ok). Arquivos do treinador com citação, "Como eu trabalho", sugestões e treino e dieta em rascunho.
 - [Posts: materiais e estilos](posts-materiais-e-estilos.md) · Em andamento (branch `posts-temas-de-hoje`; parte 1 de 8 feita, sem commit). Temas de hoje que não somem, força do Over, Neon, Materiais, logo, vídeo, "Em alta" e aprender com os posts.
