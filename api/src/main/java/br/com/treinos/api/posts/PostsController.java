@@ -45,11 +45,11 @@ public class PostsController {
         this.temas = temas;
     }
 
-    /** Fora do {@code @ExigeAgente}: sem temas (assistente desligado, busca que falhou), a lista vem vazia. */
+    /** Fora do {@code @ExigeAgente}: com o assistente desligado ou a busca falhando, vêm os últimos guardados. */
     @PreAuthorize("hasAuthority('PERM_POST_ALTERAR')")
     @GetMapping("/posts/temas")
     public TemasResponse temas() {
-        return temas.deHoje();
+        return temas.ultimos();
     }
 
     @PreAuthorize("hasAuthority('PERM_POST_ALTERAR')")
