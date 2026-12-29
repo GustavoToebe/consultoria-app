@@ -113,10 +113,15 @@ class GoogleAgendaRepositorio {
             + "c.encerrar_em is not null as encerrando, c.mostrar_titulo, c.sync_token, c.sincronizado_em, "
             + "coalesce(c.conectado_em, c.criado_em) as conectado_em, c.falha, c.falha_codigo";
 
+    /** O evento de uma reserva online leva o nome de quem reservou no título: para o Google vai só "Reserva". */
     private static final String SERIE = "e.data_inicio, e.hora_inicio, e.duracao_minutos, e.local, e.recorrencia, "
-            + "e.dias_da_semana, e.repete_ate, e.repete_vezes, e.titulo";
+            + "e.dias_da_semana, e.repete_ate, e.repete_vezes, case when e.titulo like 'Reserva: %' or exists (select 1 "
+            + "from reserva r where r.consultoria_id = e.consultoria_id and r.evento_id = e.id) then 'Reserva' "
+            + "else e.titulo end as titulo";
     private static final String EXCECAO = "x.data_original, x.cancelada, x.data_nova, x.dia_inteiro, "
-            + "x.hora_inicio as x_hora, x.duracao_minutos as x_duracao, x.local as x_local, x.titulo as x_titulo";
+            + "x.hora_inicio as x_hora, x.duracao_minutos as x_duracao, x.local as x_local, case when x.titulo is not null "
+            + "and (x.titulo like 'Reserva: %' or exists (select 1 from reserva r where r.consultoria_id = x.consultoria_id "
+            + "and r.evento_id = x.evento_id)) then 'Reserva' else x.titulo end as x_titulo";
     private static final String VINCULO = "evento_id, origem, item_id, nasceu_no_google, serie_id, titulo_hash, local_hash, "
             + "quando";
     /** Letras e números que não se confundem, para o código ser ditado ou digitado. */
@@ -432,6 +437,12 @@ class GoogleAgendaRepositorio {
         return jdbc.update("update google_agenda_conexao set proxima_leitura = now() where consultoria_id = ? and id = ? "
                 + "and proxima_leitura <= now() + make_interval(secs => ?)", c.consultoriaId(), c.id(),
                 (double) (intervalo - limite)) == 1;
+    }
+
+    /** Evento criado por uma reserva online: o que mudar nele no Google não vale aqui. */
+    boolean deReserva(Conexao c, UUID eventoId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("select exists (select 1 from reserva where consultoria_id = ? "
+                + "and evento_id = ?)", Boolean.class, c.consultoriaId(), eventoId));
     }
 
     // ---- preferência, fila à mão e vínculos ----

@@ -34,9 +34,8 @@ CREATE TABLE google_agenda_vinculo (
         CHECK (origem IN ('COMPROMISSO', 'EVENTO', 'OCORRENCIA', 'RETORNO', 'FORA', 'FORA_SERIE'))
 );
 CREATE UNIQUE INDEX ux_google_agenda_vinculo_item ON google_agenda_vinculo (conexao_id, item_id) WHERE item_id IS NOT NULL;
--- A FK trava a conexão: daqui para baixo, só ALTER (regra do classificador de migrations).
-ALTER TABLE google_agenda_vinculo ADD CONSTRAINT fk_google_agenda_vinculo_conexao FOREIGN KEY (consultoria_id, conexao_id)
-    REFERENCES google_agenda_conexao (consultoria_id, id) ON DELETE CASCADE;
+-- Evento que o app só mostra (repetição ou duração que ele não representa): edite no Google.
+ALTER TABLE evento_agenda ADD COLUMN somente_google boolean NOT NULL DEFAULT false;
 ALTER TABLE google_agenda_conexao ADD COLUMN mostrar_titulo boolean NOT NULL DEFAULT true;
 ALTER TABLE google_agenda_conexao ADD COLUMN conectado_em timestamptz;
 ALTER TABLE google_agenda_conexao ADD COLUMN sync_token text;
@@ -45,5 +44,3 @@ ALTER TABLE google_agenda_conexao ADD COLUMN proxima_leitura timestamptz NOT NUL
 ALTER TABLE google_agenda_conexao ADD COLUMN ocupada_ate timestamptz;
 ALTER TABLE google_agenda_conexao ADD COLUMN falha varchar(30);
 ALTER TABLE google_agenda_conexao ADD COLUMN falha_codigo varchar(12);
--- Evento que o app só mostra (repetição ou duração que ele não representa): edite no Google.
-ALTER TABLE evento_agenda ADD COLUMN somente_google boolean NOT NULL DEFAULT false;

@@ -29,7 +29,9 @@ separada ("Overtraining") do Google Agenda, sem nome de aluno. É a opção B de
 | 17 | Eco e "o que mudou" | Cada item ligado guarda um retrato (hash do título e do local, horário e regra). Igual ao retrato = nada a fazer. Não usa ETag: o evento pessoal é sempre lido antes de ser enviado | Claude |
 | 18 | O que nasceu no Google | Vira evento da agenda "Pessoal" (a criada pela pessoa, ou a mais antiga); o app só o retoca por PATCH, sem apagar descrição nem convidados de lá | Claude |
 | 23 | Opção do título desligada | Vale para o que o app manda, inclusive do que nasceu no Google: o app não escreve título lá (o título de lá fica como está); o do app não muda | Claude |
-| 19 | O que o app não representa | Intervalo, "2ª terça", mais de 1 dia, mais de 24 h ou menos de 5 min: vira cópia só de leitura (31 dias para trás e 366 para a frente, até 100), com `EVENTO_SO_NO_GOOGLE` ao editar | Claude |
+| 24 | Reserva online | O evento de uma reserva (e título começando com "Reserva: ") vai só como "Reserva"; mudar ou apagar no Google não mexe na reserva: o app manda de novo | revisão, 29/12 |
+| 25 | Nascido no app e repetição que o app não tem | Nunca vira cópia: o do app fica como está e a falha `ITEM_IGNORADO` avisa. Uma edição depois no app volta a mandar o dele | revisão, 29/12 |
+| 19 | O que o app não representa | Só no que nasceu no Google: intervalo, "2ª terça", mais de 1 dia, mais de 24 h ou menos de 5 min: vira cópia só de leitura (31 dias para trás e 366 para a frente, até 100), com `EVENTO_SO_NO_GOOGLE` ao editar | Claude |
 | 20 | Sem `AGENDA_ALTERAR` | A sincronização continua só de ida para essa pessoa | Claude, a confirmar |
 | 21 | "Aplicar no app" | Usa as rotas de sempre (mesmas regras e avisos). Retorno não tem exclusão no app: apagado no Google, a tela oferece "Concluir retorno" ou "Manter" | Claude, a confirmar |
 | 22 | Intervalo de leitura | `TREINOS_GOOGLE_AGENDA_INTERVALO_SEGUNDOS`, padrão 300; "Sincronizar agora" e abrir a Agenda no máximo a cada 30 s | Claude |
@@ -40,8 +42,11 @@ separada ("Overtraining") do Google Agenda, sem nome de aluno. É a opção B de
 - [ ] 4. Evento pessoal e retorno no Google (V235) e a grade de janeiro/2000 e dezembro do último ano na Agenda (a tela pedia atualizações e retornos fora da faixa de datas e a API respondia 400) — commit/run: —; feito e testado local em 23/12, sem commit
 - [ ] 3. Gustavo: projeto no Google Cloud, tela de consentimento, verificação do Google e variáveis na VPS — commit/run: —
 
-- [ ] 5. Parte 2, servidor (V461, `GoogleAgendaVolta`, rotas, contrato em `api/tipos.ts` e `api/rotas.ts`) — commit/run: —
+- [ ] 5. Parte 2, servidor (V461, V462, `GoogleAgendaVolta`, rotas, contrato em `api/tipos.ts` e `api/rotas.ts`) — commit/run: —
 - [ ] 6. Parte 2, tela (imagem 4 do pedido) e textos — commit/run: —
+
+**A parte 2 só entra junto com a tela (revisão, 29/12):** o servidor não sobe sem a tela e os textos ("Nunca vai" e o aviso curto).
+A opção do título já vem ligada no servidor, então a tela **precisa** mostrar o interruptor "Mostrar o título dos meus eventos".
 
 ## O que a tela da parte 2 precisa
 - `obterGoogleAgenda()` devolve situação, `conectadoEm` ("Conectado desde dd/mm", sem e-mail), `sincronizadoEm`, `mostrarTitulo`,

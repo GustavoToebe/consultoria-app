@@ -40,6 +40,8 @@ final class GoogleDeMentira {
     volatile boolean syncVencido;
     /** A leitura volta sem o {@code nextSyncToken}: resposta pela metade. */
     volatile boolean pelaMetade;
+    /** A próxima alteração é aplicada, mas a resposta se perde (500). */
+    volatile boolean respostaPerdida;
     /** Resposta de {@code /instances} quando não é 200. */
     volatile int statusDasInstancias;
     /** Itens por página da lista. */
@@ -77,6 +79,7 @@ final class GoogleDeMentira {
         syncVencido = false;
         pelaMetade = false;
         statusDasInstancias = 200;
+        respostaPerdida = false;
         porPagina = 250;
         guardados.clear();
         mudadoEm.clear();
@@ -196,7 +199,9 @@ final class GoogleDeMentira {
                     novo.put("id", partes[2]);
                 }
                 noGoogle(partes[0], novo, Instant.now());
-                responder(troca, 200, "{}");
+                int status = respostaPerdida ? 500 : 200;
+                respostaPerdida = false;
+                responder(troca, status, "{}");
             }
         }
     }

@@ -69,7 +69,10 @@ class GoogleAgendaVoltaIntegrationTest extends AbstractIntegrationTest {
 
     @AfterEach
     void limpar() {
-        consultorias.forEach(c -> banco.update("delete from google_agenda_conexao where consultoria_id = ?", c));
+        consultorias.forEach(c -> {
+            banco.update("delete from google_agenda_conexao where consultoria_id = ?", c);
+            banco.update("delete from reserva_link where consultoria_id = ?", c);
+        });
     }
 
     // ---- auxiliares ----
@@ -455,35 +458,128 @@ class GoogleAgendaVoltaIntegrationTest extends AbstractIntegrationTest {
         api.post("/agenda/google/recusa", admin, Map.of("motivo", "Texto Livre"), 400);
     }
 
+    private ObjectNode quinzenal(String id, String titulo) {
+        ObjectNode e = la(id, titulo, DIA, "09:00", 60);
+        e.putArray("recurrence").add("RRULE:FREQ=WEEKLY;INTERVAL=2");
+        return e;
+    }
+
+    private String codigoDaFalha() {
+        return banco.queryForObject("select falha from google_agenda_conexao where consultoria_id = ?", String.class,
+                consultorias.getFirst());
+    }
+
     @Test
-    void eventoDoAppQueLaGanhaRepeticaoSemEquivalenteSoETrocadoQuandoAsDatasChegam() throws Exception {
+    void oQueNasceuNoAppNuncaViraCopiaENaoPerdeOTituloAoVoltarAoSimples() throws Exception {
         UUID id = UUID.fromString(api.post("/agenda/eventos", admin, pedido("09:00", "Dentista fictício"), 200).path("id")
                 .asString());
-        api.put("/agenda/google/preferencias", admin, Map.of("mostrarTitulo", false), 200);
         ler();
-        ObjectNode quinzenal = la(hex(id), "Compromisso", DIA, "09:00", 60);
-        quinzenal.putArray("recurrence").add("RRULE:FREQ=WEEKLY;INTERVAL=2");
+        GOOGLE.noGoogle(agenda, quinzenal(hex(id), "Dentista fictício"), depois());
+        ler();
+        ler();
+
+        assertThat(eventosDe(admin)).containsExactly(id);
+        assertThat(unico(admin).path("descricao").asString()).isEqualTo("Descrição fictícia");
+        assertThat(codigoDaFalha()).isEqualTo("ITEM_IGNORADO");
+        assertThat(GOOGLE.guardado(agenda, hex(id)).has("recurrence")).isTrue();
+
+        ObjectNode simples = la(hex(id), "Dentista fictício", DIA, "11:00", 60);
+        GOOGLE.noGoogle(agenda, simples, depois());
+        ler();
+        assertThat(eventosDe(admin)).containsExactly(id);
+        assertThat(unico(admin).path("hora").asString()).startsWith("11:00");
+        assertThat(unico(admin).path("titulo").asString()).isEqualTo("Dentista fictício");
+    }
+
+    @Test
+    void doGoogleViraCopiaSoQuandoAsDatasChegamEARenovacaoSemRespostaNaoApaga() throws Exception {
+        GOOGLE.noGoogle(agenda, la("nascido1", "Reunião inventada", DIA, "09:00", 60), Instant.now());
+        ler();
+        UUID id = eventosDe(admin).getFirst();
+
         GOOGLE.statusDasInstancias = 500;
-        GOOGLE.noGoogle(agenda, quinzenal, depois());
+        GOOGLE.noGoogle(agenda, quinzenal("nascido1", "Reunião inventada"), depois());
         ler();
         assertThat(eventosDe(admin)).containsExactly(id);
 
         GOOGLE.statusDasInstancias = 200;
-        GOOGLE.instancias.put(agenda + "/" + hex(id), List.of(la(hex(id) + "_a", "Compromisso", DIA, "09:00", 60),
-                la(hex(id) + "_b", "Compromisso", DIA.plusWeeks(2), "09:00", 60)));
+        GOOGLE.instancias.put(agenda + "/nascido1", List.of(la("nascido1_a", "Reunião inventada", DIA, "09:00", 60),
+                la("nascido1_b", "Reunião inventada", DIA.plusWeeks(2), "09:00", 60)));
         ler();
         List<UUID> copias = eventosDe(admin);
         assertThat(copias).hasSize(2).doesNotContain(id);
-        // O título escrito aqui fica, mesmo com o Google mostrando só "Compromisso".
-        assertThat(evento(admin, copias.getFirst()).path("titulo").asString()).isEqualTo("Dentista fictício");
-        assertThat(GOOGLE.eventos).containsExactly(agenda + "/" + hex(id));
 
-        // A renovação mensal sem resposta das datas não apaga nada.
         GOOGLE.statusDasInstancias = 404;
         banco.update("update google_agenda_vinculo set expandido_em = current_date - 60 where consultoria_id = ?",
                 consultorias.getFirst());
         ler();
         assertThat(eventosDe(admin)).isEqualTo(copias);
+
+        // Acesso retirado e desligado: não há mais onde editar lá, então passa a ser editável aqui.
+        GOOGLE.acessoRetirado = true;
+        ler();
+        api.delete("/agenda/google/conexao", admin, 204);
+        editar(copias.getFirst(), pedido("10:00", "Agora daqui"));
+    }
+
+    @Test
+    void umaSerieComErroNaoTravaORestoDaLeitura() throws Exception {
+        GOOGLE.statusDasInstancias = 400;
+        GOOGLE.noGoogle(agenda, quinzenal("quinzenal1", "Reunião inventada"), Instant.now());
+        GOOGLE.noGoogle(agenda, la("nascido1", "Um inventado", DIA, "08:00", 30), Instant.now());
+        ler();
+
+        assertThat(unico(admin).path("titulo").asString()).isEqualTo("Um inventado");
+        assertThat(codigoDaFalha()).isEqualTo("ITEM_IGNORADO");
+        assertThat(api.get("/agenda/google", admin, 200).path("sincronizadoEm").isNull()).isFalse();
+    }
+
+    @Test
+    void comARespostaDoEnvioPerdidaOTituloDaquiFica() throws Exception {
+        UUID id = UUID.fromString(api.post("/agenda/eventos", admin, pedido("09:00", "Dentista fictício"), 200).path("id")
+                .asString());
+        ler();
+        api.put("/agenda/google/preferencias", admin, Map.of("mostrarTitulo", false), 200);
+        GOOGLE.respostaPerdida = true;
+        ler();
+        assertThat(GOOGLE.guardado(agenda, hex(id)).path("summary").asString()).isEqualTo("Compromisso");
+
+        ler();
+        assertThat(unico(admin).path("titulo").asString()).isEqualTo("Dentista fictício");
+    }
+
+    @Test
+    void reservaVaiSemONomeENadaNoGoogleACancelaOuMuda() throws Exception {
+        UUID reservado = UUID.fromString(api.post("/agenda/eventos", admin, pedido("09:00", "Fulana Inventada, avaliação"),
+                200).path("id").asString());
+        api.post("/agenda/eventos", admin, pedido("14:00", "Reserva: Beltrano Inventado"), 200);
+        UUID link = UUID.randomUUID();
+        banco.update("insert into reserva_link (id, consultoria_id, membro_id, codigo, nome, duracao_minutos, "
+                + "intervalo_minutos, antecedencia_horas, dias_a_frente) values (?, ?, ?::uuid, ?, 'Avaliação', 60, 0, 0, 30)",
+                link, consultorias.getFirst(), usuarioId(admin), link.toString());
+        banco.update("insert into reserva (id, consultoria_id, link_id, membro_id, situacao, inicio, fim, nome, whatsapp, "
+                + "email, evento_id, origem_hash, ciencia_texto) values (?, ?, ?, ?::uuid, 'CONFIRMADA', now(), now(), "
+                + "'Fulana Inventada', '11987654321', 'fulana@exemplo.invalid', ?, 'x', 'x')", UUID.randomUUID(),
+                consultorias.getFirst(), link, usuarioId(admin), reservado);
+        ler();
+        assertThat(GOOGLE.guardado(agenda, hex(reservado)).path("summary").asString()).isEqualTo("Reserva");
+        assertThat(GOOGLE.chamadas).noneMatch(c -> c.corpo().contains("Fulana") || c.corpo().contains("Beltrano"));
+
+        GOOGLE.apagarNoGoogle(agenda, hex(reservado), depois());
+        ler();
+        ler();
+        assertThat(evento(admin, reservado).path("hora").asString()).startsWith("09:00");
+        assertThat(banco.queryForObject("select evento_id from reserva where consultoria_id = ?", UUID.class,
+                consultorias.getFirst())).isEqualTo(reservado);
+        assertThat(GOOGLE.eventos).contains(agenda + "/" + hex(reservado));
+
+        GOOGLE.noGoogle(agenda, la(hex(reservado), "Outro nome", DIA, "18:00", 60), depois());
+        ler();
+        ler();
+        assertThat(evento(admin, reservado).path("hora").asString()).startsWith("09:00");
+        assertThat(evento(admin, reservado).path("titulo").asString()).isEqualTo("Fulana Inventada, avaliação");
+        assertThat(GOOGLE.guardado(agenda, hex(reservado)).path("summary").asString()).isEqualTo("Reserva");
+        assertThat(GOOGLE.guardado(agenda, hex(reservado)).path("start").path("dateTime").asString()).contains("T09:00");
     }
 
     @Test

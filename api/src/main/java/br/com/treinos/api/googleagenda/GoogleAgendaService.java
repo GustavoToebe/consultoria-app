@@ -164,7 +164,10 @@ public class GoogleAgendaService {
             return;
         }
         if (c.tokenCifrado() == null) {
-            repositorio.remover(consultoriaId, c.id(), null);
+            transacao.executeWithoutResult(s -> {
+                repositorio.destravarEventos(consultoriaId, usuarioId);
+                repositorio.remover(consultoriaId, c.id(), null);
+            });
             return;
         }
         transacao.executeWithoutResult(s -> {

@@ -12,6 +12,9 @@ import br.com.treinos.api.googleagenda.GoogleAgendaRepositorio.Vinculo;
 import br.com.treinos.api.googleagenda.GoogleCliente.Lido;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.Fuso;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.TransientDataAccessException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -40,6 +43,8 @@ import java.util.regex.Pattern;
  */
 @Component
 class GoogleAgendaVolta {
+
+    private static final Logger LOG = LoggerFactory.getLogger(GoogleAgendaVolta.class);
 
     /** Cópias só de leitura de um mesmo evento do Google. */
     private static final int COPIAS_MAXIMO = 100;
@@ -80,7 +85,10 @@ class GoogleAgendaVolta {
             }
         }
         for (Map.Entry<String, Lido> serie : copiar.entrySet()) {
-            copiar(c, acesso, serie.getKey(), serie.getValue());
+            semDerrubar(c, () -> {
+                copiar(c, acesso, serie.getKey(), serie.getValue());
+                return true;
+            });
         }
         if (mudancas > 0 || !copiar.isEmpty()) {
             transacao.executeWithoutResult(s -> auditoria.registrarDoSistema(c.consultoriaId(), "GOOGLE_AGENDA_TRAZIDA",
@@ -89,15 +97,30 @@ class GoogleAgendaVolta {
         repositorio.concluirLeitura(c, leitura.proximoSyncToken());
     }
 
-    /** Cada evento na própria transação; o que o app recusa (data fora da faixa, limite) fica de fora e é avisado. */
+    /** Cada evento na própria transação. */
     private boolean isolado(Conexao c, Supplier<Boolean> mudanca) {
+        return semDerrubar(c, () -> TenantContext.executarComo(c.consultoriaId(),
+                () -> transacao.execute(s -> mudanca.get())));
+    }
+
+    /**
+     * Um evento ou série que dá erro (data fora da faixa, limite) fica de fora e é avisado, sem travar o resto. Google fora,
+     * conta recusada ou banco ocupado derrubam a leitura, para refazer depois.
+     */
+    private boolean semDerrubar(Conexao c, Supplier<Boolean> acao) {
         try {
-            return TenantContext.executarComo(c.consultoriaId(), () -> transacao.execute(s -> mudanca.get()));
+            return acao.get();
+        } catch (GoogleCliente.Indisponivel | GoogleCliente.ContaRecusada | TransientDataAccessException e) {
+            throw e;
         } catch (ApiException e) {
             repositorio.marcarFalha(c, "LIMITE_DE_EVENTOS".equals(e.getCodigo()) ? FalhaDoGoogle.LIMITE_DE_EVENTOS
                     : FalhaDoGoogle.ITEM_IGNORADO);
-            return false;
+        } catch (RuntimeException e) {
+            // Só a classe: a mensagem poderia trazer título ou local.
+            LOG.warn("Evento do Google Agenda ignorado ({}).", e.getClass().getSimpleName());
+            repositorio.marcarFalha(c, FalhaDoGoogle.ITEM_IGNORADO);
         }
+        return false;
     }
 
     /** {@code true} = a agenda do app mudou. */
@@ -148,8 +171,12 @@ class GoogleAgendaVolta {
 
     private boolean evento(Conexao c, Lido g, Vinculo v, Map<String, Lido> copiar) {
         Atual atual = fora.atual(c.usuarioId(), v.itemId()).orElse(null);
-        // Apagado aqui (o envio tira de lá) ou esperando o envio do app.
-        if (atual == null || v.retrato() == null) {
+        // Apagado aqui (o envio tira de lá), esperando o envio do app ou o eco dele.
+        if (atual == null || v.retrato() == null || (!g.cancelado() && RetratoDoGoogle.de(g).equals(v.retrato()))) {
+            return false;
+        }
+        if (repositorio.deReserva(c, v.itemId())) {
+            oAppManda(c, v);
             return false;
         }
         boolean pendente = repositorio.naFila(c, v.itemId());
@@ -164,18 +191,26 @@ class GoogleAgendaVolta {
             repositorio.descartarDaFila(c, v.itemId());
             return true;
         }
-        RetratoDoGoogle la = RetratoDoGoogle.de(g);
-        if (la.equals(v.retrato()) || appMaisNovo) {
+        if (appMaisNovo) {
             return false;
         }
+        RetratoDoGoogle la = RetratoDoGoogle.de(g);
         boolean mudouQuando = !la.quando().equals(v.retrato().quando());
         Optional<Quando> quando = RetratoDoGoogle.representavel(g);
+        if (mudouQuando && quando.isEmpty() && !v.nasceuNoGoogle()) {
+            // O que nasceu aqui nunca vira cópia: fica como está (descrição, lembretes e remarcadas) e a pessoa é avisada.
+            repositorio.gravarVinculo(c, v.com(la));
+            repositorio.descartarDaFila(c, v.itemId());
+            repositorio.marcarFalha(c, FalhaDoGoogle.ITEM_IGNORADO);
+            return false;
+        }
         if (mudouQuando && quando.isEmpty()) {
             // Nada é apagado aqui: a troca pelas cópias é uma transação só, depois de o Google responder as datas.
             copiar.put(g.id(), g);
             return false;
         }
-        fora.alterar(c.usuarioId(), v.itemId(), tituloSeMudou(g, la, v.retrato()), !la.local().equals(v.retrato().local()),
+        fora.alterar(c.usuarioId(), v.itemId(), tituloSeMudou(g, la, v.retrato(), v.nasceuNoGoogle()),
+                !la.local().equals(v.retrato().local()),
                 g.local(), mudouQuando ? quando.orElseThrow() : null);
         repositorio.gravarVinculo(c, v.com(la));
         // Série fica na fila: o envio devolve as datas de exceção se o Google as perdeu.
@@ -188,7 +223,11 @@ class GoogleAgendaVolta {
     /** Uma ocorrência que o app mandou como evento à parte. */
     private boolean ocorrenciaAParte(Conexao c, Lido g, Vinculo v) {
         var o = fora.ocorrencia(c.usuarioId(), v.itemId()).orElse(null);
-        if (o == null || v.retrato() == null) {
+        if (o == null || v.retrato() == null || (!g.cancelado() && RetratoDoGoogle.de(g).equals(v.retrato()))) {
+            return false;
+        }
+        if (repositorio.deReserva(c, o.eventoId())) {
+            oAppManda(c, v);
             return false;
         }
         boolean pendente = repositorio.naFila(c, v.itemId());
@@ -203,17 +242,18 @@ class GoogleAgendaVolta {
             repositorio.descartarDaFila(c, v.itemId());
             return true;
         }
-        RetratoDoGoogle la = RetratoDoGoogle.de(g);
-        if (la.equals(v.retrato()) || appMaisNovo) {
+        if (appMaisNovo) {
             return false;
         }
+        RetratoDoGoogle la = RetratoDoGoogle.de(g);
         Quando q = RetratoDoGoogle.representavel(g).orElse(null);
         if (q == null) {
             repositorio.marcarFalha(c, FalhaDoGoogle.ITEM_IGNORADO);
             return false;
         }
         Optional<UUID> alterada = fora.alterarOcorrencia(c.usuarioId(), o.eventoId(), o.dataOriginal(),
-                tituloSeMudou(g, la, v.retrato()), !la.local().equals(v.retrato().local()), g.local(), q.data(), q.hora(),
+                tituloSeMudou(g, la, v.retrato(), v.nasceuNoGoogle()), !la.local().equals(v.retrato().local()), g.local(),
+                q.data(), q.hora(),
                 q.duracao());
         // Vazia = voltou a ser igual à série: o envio tira o evento à parte.
         if (alterada.isPresent()) {
@@ -245,6 +285,10 @@ class GoogleAgendaVolta {
         if (atual == null || (v == null && fora.temExcecao(serie, dia)) || (v != null && v.retrato() == null)) {
             return false;
         }
+        if (repositorio.deReserva(c, serie)) {
+            oAppManda(c, pai);
+            return false;
+        }
         boolean appMaisNovo = v != null && repositorio.naFila(c, v.itemId()) && !maisNovo(g, atual);
         if (g.cancelado()) {
             if (appMaisNovo) {
@@ -268,7 +312,7 @@ class GoogleAgendaVolta {
         }
         RetratoDoGoogle base = v != null ? v.retrato() : pai.retrato();
         Optional<UUID> alterada = fora.alterarOcorrencia(c.usuarioId(), serie, dia,
-                base == null ? null : tituloSeMudou(g, la, base), base != null && !la.local().equals(base.local()), g.local(),
+                base == null ? null : tituloSeMudou(g, la, base, pai.nasceuNoGoogle()), base != null && !la.local().equals(base.local()), g.local(),
                 q.data(), q.hora(), q.duracao());
         if (alterada.isPresent()) {
             repositorio.gravarVinculo(c, new Vinculo(g.id(), "OCORRENCIA", alterada.get(), true, g.serieId(), la));
@@ -433,9 +477,18 @@ class GoogleAgendaVolta {
         return g.atualizado() != null && g.atualizado().isAfter(atual.atualizadoEm());
     }
 
-    /** Nulo = o título não mudou lá (o do app fica, mesmo quando para o Google vai "Compromisso"). */
-    private static String tituloSeMudou(Lido g, RetratoDoGoogle la, RetratoDoGoogle antes) {
-        if (la.titulo().equals(antes.titulo())) {
+    /** O app manda: o que está aqui volta para o Google e a mudança de lá não vale. */
+    private void oAppManda(Conexao c, Vinculo v) {
+        repositorio.gravarVinculo(c, v.com(null));
+        repositorio.enfileirar(c, v.itemId(), v.origem());
+    }
+
+    /**
+     * Nulo = o título não mudou lá (o do app fica). No que nasceu no app, "Compromisso" é o que o próprio app manda com a opção
+     * desligada: nunca troca o título escrito aqui.
+     */
+    private static String tituloSeMudou(Lido g, RetratoDoGoogle la, RetratoDoGoogle antes, boolean nasceuNoGoogle) {
+        if (la.titulo().equals(antes.titulo()) || (!nasceuNoGoogle && "Compromisso".equals(g.titulo()))) {
             return null;
         }
         return g.titulo() == null ? "" : g.titulo();

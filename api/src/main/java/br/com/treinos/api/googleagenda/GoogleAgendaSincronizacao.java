@@ -80,7 +80,8 @@ public class GoogleAgendaSincronizacao {
         this.intervaloDeLeitura = Math.max(intervaloDeLeitura, LIMITE_DE_LEITURA_EM_SEGUNDOS);
     }
 
-    @Scheduled(fixedDelay = 30_000, initialDelay = 30_000)
+    // cron, e não fixedDelay: com threads virtuais só o cron roda fora da thread única do agendador, e a rodada espera o Google
+    @Scheduled(cron = "*/30 * * * * *")
     void rodarAgendado() {
         if (!propriedades.envioAgendado()) {
             return;
@@ -103,8 +104,8 @@ public class GoogleAgendaSincronizacao {
         List<Item> lote = transacao.execute(s -> repositorio.reservar(LOTE, RESERVA_EM_SEGUNDOS));
         Map<UUID, List<Item>> porConexao = lote.stream().collect(Collectors.groupingBy(Item::conexaoId));
         porConexao.values().forEach(itens -> repositorio.porId(itens.getFirst().consultoriaId(), itens.getFirst().conexaoId())
-                .filter(Conexao::conectada).ifPresent(c -> rodarConexao(c, itens, false)));
-        repositorio.paraLer(LOTE).forEach(c -> rodarConexao(c, List.of(), true));
+                .filter(Conexao::conectada).ifPresent(c -> semParar(c, itens, false)));
+        repositorio.paraLer(LOTE).forEach(c -> semParar(c, List.of(), true));
         repositorio.apagarErrosAntigos();
     }
 
@@ -125,6 +126,15 @@ public class GoogleAgendaSincronizacao {
             }
         } catch (RuntimeException e) {
             LOG.warn("Google Agenda não conferido ({}).", GoogleAgendaService.motivo(e));
+        }
+    }
+
+    /** O erro de uma conexão não para as outras. */
+    private void semParar(Conexao c, List<Item> itens, boolean ler) {
+        try {
+            rodarConexao(c, itens, ler);
+        } catch (RuntimeException e) {
+            LOG.warn("Google Agenda não sincronizado ({}).", GoogleAgendaService.motivo(e));
         }
     }
 
@@ -261,6 +271,9 @@ public class GoogleAgendaSincronizacao {
         if (evento == null) {
             // O id pode já ser de outro item (um evento que virou cópia só de leitura): aí não é nosso para apagar.
             if (v != null || repositorio.vinculo(c, eventoId).isEmpty()) {
+                if (v != null) {
+                    repositorio.gravarVinculo(c, v.com(null));
+                }
                 google.apagarEvento(acesso, c.agendaId(), eventoId);
                 repositorio.removerVinculo(c, eventoId);
                 repositorio.removerDivergencia(c, id);
@@ -277,6 +290,10 @@ public class GoogleAgendaSincronizacao {
         }
         if (v != null && retrato.equals(v.retrato())) {
             return;
+        }
+        // Se o Google aplicar e a resposta se perder, sem retrato a próxima leitura não toma o nosso envio por mudança de lá.
+        if (v != null && !v.nasceuNoGoogle() && v.serieId() == null) {
+            repositorio.gravarVinculo(c, v.com(null));
         }
         // O que nasceu lá (ou é uma ocorrência de lá) só é retocado: a descrição e os convidados de lá ficam.
         if (v != null && (v.nasceuNoGoogle() || v.serieId() != null)) {
