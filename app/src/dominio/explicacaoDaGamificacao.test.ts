@@ -12,11 +12,11 @@ import {
 const regras = REGRAS_DO_ALUNO;
 
 describe('explicação da gamificação', () => {
-  it('lê as 8 patentes e os 54 emblemas do código que calcula', () => {
+  it('lê as 8 patentes e os 57 emblemas do código que calcula', () => {
     expect(PATENTES.map((p) => p.divisoes.map((d) => d.xp))).toEqual([
       [0, 80, 160], [250, 410, 580], [750, 1030, 1310], [1600, 2060, 2530], [3000, 3660, 4330], [5000, 6000, 7000], [8000, 9330, 10660], [12000],
     ]);
-    expect(EMBLEMAS_DAS_REGRAS).toHaveLength(54);
+    expect(EMBLEMAS_DAS_REGRAS).toHaveLength(57);
     expect(regras.emblemas.some((e) => e.secreto)).toBe(false);
   });
 
@@ -87,7 +87,7 @@ describe('explicação da gamificação', () => {
 
   it('filtra os emblemas por família e raridade', () => {
     const { emblemas } = regrasDaEquipe();
-    expect(emblemasPorFamilia(emblemas, { familia: null, raridade: null })).toHaveLength(12);
+    expect(emblemasPorFamilia(emblemas, { familia: null, raridade: null })).toHaveLength(13);
     const raros = emblemasPorFamilia(emblemas, { familia: 'DIARIO', raridade: 'RARO' });
     expect(raros.map((g) => [g.nome, g.itens.map((e) => e.codigo)])).toEqual([['Diário', ['DIETA_30', 'AGUA_30']]]);
     expect(emblemasPorFamilia(emblemas, { familia: 'DIARIO', raridade: 'LENDARIO' })).toEqual([]);

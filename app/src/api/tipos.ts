@@ -211,6 +211,8 @@ export interface ConfiguracaoPublica {
   siteKey: string;
   /** Cadastro público de treinador aberto (só com o envio de e-mail de verdade ligado: a conta nasce na confirmação pelo link). */
   cadastroAberto: boolean;
+  /** Prazo do link de confirmação do cadastro, em horas. */
+  cadastroValidadeHoras?: number;
   /** E-mail de verdade ligado: `/aluno/entrar` oferece o código de 6 dígitos. Falso ou ausente = só senha e convite. */
   otpEmailDisponivel?: boolean;
 }
@@ -460,6 +462,8 @@ export interface EnderecoDoAluno {
 export interface MeusDadosResponse {
   /** Outro aluno vê as redes no perfil da Comunidade (V129; desligado por padrão, ausente = desligado). */
   mostrarRedesNaComunidade?: boolean;
+  /** Meta de peso em kg definida pelo treinador (só leitura); nula = sem. */
+  metaDoPesoKg?: number | null;
   nome: string;
   email: string;
   emailDeAcesso?: string | null;
@@ -1877,6 +1881,14 @@ export interface CardioDoTreinador extends RegistroCardio {
   doPlano: boolean;
   exercicioNome: string | null;
   restrito: boolean;
+  /** O que a versão executada pedia; nulo no avulso ou se o bloco não diz tempo nem distância. */
+  pedido?: PedidoDoCardio | null;
+}
+
+/** Intervalado: `duracaoSeg` é o tempo total calculado (`tempoTotalDoBloco`). */
+export interface PedidoDoCardio {
+  duracaoSeg?: number | null;
+  distanciaM?: number | null;
 }
 
 export interface VersaoDetalhe<C> {

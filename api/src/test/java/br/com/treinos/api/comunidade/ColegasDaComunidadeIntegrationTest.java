@@ -352,6 +352,75 @@ class ColegasDaComunidadeIntegrationTest extends AbstractIntegrationTest {
         assertThat(api.get("/aluno/comunidade/perfis", loginA, 200).get("total").asLong()).isZero();
     }
 
+    /**
+     * Período vencido ou contrato pendente com o prazo passado: B responde como inexistente (perfil e foto), sai da lista e a
+     * enquete não diz que ele tem foto. Contrato dentro do prazo e o último dia do período não escondem ninguém.
+     */
+    @Test
+    void periodoVencidoOuContratoPendenteEscondemOPerfilEAFotoAteResolver() throws Exception {
+        reservar(alunoA, false);
+        reservar(alunoB, false);
+        enviarFoto(loginA, FotosDeTeste.jpeg(Color.RED));
+        enviarFoto(loginB, FotosDeTeste.jpeg(Color.BLUE));
+        JsonNode post = api.post("/comunidade/mural", admin,
+                Map.of("tipo", "ENQUETE", "texto", "Enquete fictícia", "opcoes", List.of("Sim", "Não")), 200);
+        String votos = "/aluno/comunidade/mural/" + post.get("id").asString() + "/votos";
+        api.put(votos, loginB, Map.of("opcaoIds", List.of(post.get("enquete").get("opcoes").get(0).get("id").asString())), 200);
+
+        jdbc.update("update aluno set acesso_ate = ?, acesso_origem = 'LIBERACAO', acesso_definido_em = now() where id = ?", hoje, alunoB);
+        contratoPendente(alunoB, 3);
+        veOColega(votos);
+
+        jdbc.update("update aluno set acesso_ate = ? where id = ?", hoje.minusDays(1), alunoB);
+        naoVeOColega(votos);
+        jdbc.update("update aluno set acesso_ate = null, acesso_origem = null, acesso_definido_em = null where id = ?", alunoB);
+        veOColega(votos);
+
+        contratoPendente(alunoB, -2);
+        naoVeOColega(votos);
+        jdbc.update("update contrato_aluno set situacao = 'CANCELADO', cancelado_em = now(), motivo_cancelamento = 'Teste' "
+                + "where aluno_id = ?", alunoB);
+        veOColega(votos);
+
+        // Outra consultoria: o período e o contrato vencidos de lá não escondem ninguém daqui; em dia, ela não enxerga o B.
+        JsonNode outraEquipe = api.novoTreinador();
+        UUID alunoDeFora = api.criarAluno(outraEquipe, "Aluno de outra consultoria");
+        JsonNode loginDeFora = api.convidarEEntrar(outraEquipe, alunoDeFora);
+        String colega = "/aluno/comunidade/perfis/" + usuarioB;
+        String inexistente = "/aluno/comunidade/perfis/" + UUID.randomUUID();
+        assertThat(erroNormalizado(colega, loginDeFora)).isEqualTo(erroNormalizado(inexistente, loginDeFora));
+        assertThat(erroNormalizado(colega + "/foto", loginDeFora)).isEqualTo(erroNormalizado(inexistente + "/foto", loginDeFora));
+        jdbc.update("update aluno set acesso_ate = ?, acesso_origem = 'LIBERACAO', acesso_definido_em = now() where id = ?",
+                hoje.minusDays(1), alunoDeFora);
+        contratoPendente(alunoDeFora, -2);
+        veOColega(votos);
+    }
+
+    private void contratoPendente(UUID aluno, int dias) {
+        jdbc.update("insert into contrato_aluno (id, consultoria_id, aluno_id, origem, titulo, texto, sha256, signatario, situacao, "
+                        + "prazo_ate, pedido_id) select ?, consultoria_id, id, 'MODELO', 'Contrato fictício', 'Texto fictício.', ?, "
+                        + "'ALUNO', 'PENDENTE', now() + make_interval(days => ?), ? from aluno where id = ?",
+                UUID.randomUUID(), "a".repeat(64), dias, UUID.randomUUID(), aluno);
+    }
+
+    private void veOColega(String votos) throws Exception {
+        api.get("/aluno/comunidade/perfis/" + usuarioB, loginA, 200);
+        baixar("/aluno/comunidade/perfis/" + usuarioB + "/foto", loginA, 200);
+        baixar("/comunidade/perfis/" + usuarioB + "/foto", admin, 200);
+        assertThat(api.get("/aluno/comunidade/perfis", loginA, 200).get("total").asLong()).isEqualTo(1);
+        assertThat(api.get(votos, loginA, 200).get("votantes").get("itens").get(0).get("temFoto").asBoolean()).isTrue();
+    }
+
+    private void naoVeOColega(String votos) throws Exception {
+        String inexistente = "/aluno/comunidade/perfis/" + UUID.randomUUID();
+        String colega = "/aluno/comunidade/perfis/" + usuarioB;
+        assertThat(erroNormalizado(colega, loginA)).isEqualTo(erroNormalizado(inexistente, loginA));
+        assertThat(erroNormalizado(colega + "/foto", loginA)).isEqualTo(erroNormalizado(inexistente + "/foto", loginA));
+        baixar("/comunidade/perfis/" + usuarioB + "/foto", admin, 404);
+        assertThat(api.get("/aluno/comunidade/perfis", loginA, 200).get("total").asLong()).isZero();
+        assertThat(api.get(votos, loginA, 200).get("votantes").get("itens").get(0).get("temFoto").asBoolean()).isFalse();
+    }
+
     @Test
     void perfilReservadoSoTrazNomeEApelidoMasODonoVeTudoDoProprio() throws Exception {
         reservar(alunoB, true);

@@ -20,7 +20,7 @@ import { ResumoAoVivo } from '../../aluno/ResumoAoVivo';
 import { SecaoDoInicio } from '../../aluno/SecaoDoInicio';
 import { ehExercicioDeCardio } from '../../aluno/serieDoAluno';
 import { TopoDoExercicio } from '../../aluno/TopoDoExercicio';
-import { BotaoDoTreinoDoDia, CardioEObservacao, CartaoDoDia, EquipamentosDoDia, NOTA_DO_SALVAMENTO, NOTA_DO_SALVAMENTO_NO_EXERCICIO, OutrasDatas } from '../../aluno/treino/PecasDoDia';
+import { BotaoDoTreinoDoDia, CardioEObservacao, CartaoDoDia, EquipamentosDoDia, NOTA_DO_SALVAMENTO, OutrasDatas } from '../../aluno/treino/PecasDoDia';
 import type { ConteudoDieta, ConteudoTreino, Sessao , PlacasDoExercicio } from '../../api/tipos';
 import { acaoPrincipalDaDivisao } from '../../dominio/acaoDaDivisao';
 import { posicaoNoGrupo } from '../../dominio/combinacoes';
@@ -80,7 +80,6 @@ const SEM_REGISTRO = () => undefined;
 /** As descrições do ⓘ das telas do aluno (`app/aluno/treino.tsx` e `dieta.tsx`). */
 const SOBRE_O_TREINO = 'As divisões da semana, do jeito que o treinador montou.';
 const SOBRE_A_DIETA = 'A dieta que o seu treinador publicou, só para consulta.';
-const SOBRE_A_MOBILIDADE = 'Mobilidade e alongamentos do seu treinador, com vídeo quando houver.';
 
 /**
  * O que a folha mostra. No treino, `abrirEm` é onde ela abre (e até onde o "Voltar" sobe): `semana` (o padrão: o plano do
@@ -130,7 +129,7 @@ export function FolhaVerComoAluno({ previa, aoFechar }: { previa: PreviaDoPlano;
     return (
       <FolhaDaPrevia aoFechar={aoFechar}>
         <Entrada chave="mobilidade">
-          <TituloDaTela titulo="Mobilidade" descricao={SOBRE_A_MOBILIDADE} />
+          <TituloDaTela titulo="Mobilidade" />
           <MobilidadeComoOAluno conteudo={previa.conteudo} />
         </Entrada>
       </FolhaDaPrevia>
@@ -180,7 +179,7 @@ function FolhaDaPrevia({ aoFechar, rodape, children }: { aoFechar: () => void; r
   );
 }
 
-const AREA_DO_CELULAR = { faixa: 'compacta', largura: LARGURA_DO_CELULAR } as const;
+const AREA_DO_CELULAR = { faixa: 'compacta', largura: LARGURA_DO_CELULAR, faixaMedida: 'compacta' } as const;
 
 /** No PC, uma "tela" de celular no meio da folha, com o fundo do app do aluno; no celular, a folha já tem essa largura. */
 function TelaDoCelular({ children }: { children: ReactNode }) {
@@ -335,7 +334,7 @@ function PreviaDoTreino({ estado, abrirEm, agora, aoFechar }: { estado: PlanoNoE
               {proximo || retornoHabilitado ? <Botao rotulo="Lista do dia" Icone={List} tipo="secundario" aoTocar={listaDoDia} /> : null}
             </LinhaDeAcoes>
           </View>
-          <Texto variante="suave">{NOTA_DO_SALVAMENTO_NO_EXERCICIO}</Texto>
+          <Texto variante="suave">{NOTA_DO_SALVAMENTO}</Texto>
         </Entrada>
       </FolhaDaPrevia>
     );

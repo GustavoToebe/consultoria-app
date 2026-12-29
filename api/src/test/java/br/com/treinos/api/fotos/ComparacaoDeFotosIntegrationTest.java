@@ -291,7 +291,7 @@ class ComparacaoDeFotosIntegrationTest extends AbstractIntegrationTest {
                 "fotos", List.of(quadros.toString(), azul.toString())), 200);
         api.put("/aluno/uso-de-imagem", loginAluno, Map.of("autorizado", true), 200);
         List<Map<String, Object>> par = List.of(Map.of("fotoIds", List.of(quadros, azul)));
-        // 400×600 e 64×64 prendem o quadro em 4:5. Stories: a primeira foto é 536×670 a partir de (0, 625); o centro é (268, 960).
+        // Sem moldura, no Stories: a primeira foto é 540×1350 a partir de (0, 285); o centro é (270, 960).
 
         // Zoom 2 com o centro num canto: a janela fica presa dentro da foto e mostra só aquele quadrante.
         assertThat(cor(imagem(par, "STORIES", ajuste(quadros, 2, 0, 0, 0)), 268, 960)).isEqualTo("vermelho");
@@ -306,7 +306,7 @@ class ComparacaoDeFotosIntegrationTest extends AbstractIntegrationTest {
         assertThat(campoRecusado(postarComAjustes(par, "STORIES", List.of(ajuste(quadros, 0.5, 0, 0.5, 0)), 422)))
                 .isEqualTo("ajustes[0].zoom");
         BufferedImage cheia = imagem(par, "STORIES", ajuste(quadros, 1 - 1e-7, 0.5, 0.5, 0));
-        for (int[] canto : new int[][] {{2, 627}, {533, 627}, {2, 1292}, {533, 1292}}) {
+        for (int[] canto : new int[][] {{2, 287}, {537, 287}, {2, 1632}, {537, 1632}}) {
             assertThat(cor(cheia, canto[0], canto[1])).isNotEqualTo("preto");
         }
 
@@ -325,12 +325,19 @@ class ComparacaoDeFotosIntegrationTest extends AbstractIntegrationTest {
                 "fotos", List.of(quadros.toString(), azul.toString())), 200);
         api.put("/aluno/uso-de-imagem", loginAluno, Map.of("autorizado", true), 200);
 
-        // Girada em 90, a foto de 400×600 fica 3:2: o quadro passa a 536×357, em y 781. Sem a opção, começaria em 625.
+        // Com moldura e girada em 90, a foto de 400×600 fica 3:2: o quadro passa a 494×329, em (40, 795). Sem a opção, começaria em 651.
         List<Map<String, Object>> par = List.of(Map.of("fotoIds", List.of(quadros, azul), "fotoInteira", quadros));
-        BufferedImage inteira = imagem(par, "STORIES", ajuste(quadros, 1, 0.5, 0.5, 90));
-        assertThat(cor(inteira, 268, 700)).isEqualTo("preto"); // o fundo #111111
-        assertThat(cor(inteira, 134, 870)).isEqualTo("azul");
-        assertThat(cor(inteira, 402, 870)).isEqualTo("vermelho");
+        Map<String, Object> comMoldura = new LinkedHashMap<>(corpo(par, "STORIES", List.of(ajuste(quadros, 1, 0.5, 0.5, 90))));
+        comMoldura.put("moldura", "ESCURA");
+        BufferedImage inteira = ImageIO.read(new ByteArrayInputStream(postarCorpo(comMoldura, 200).getResponse().getContentAsByteArray()));
+        assertThat(cor(inteira, 287, 700)).isEqualTo("preto"); // o fundo #111111
+        assertThat(cor(inteira, 163, 877)).isEqualTo("azul");
+        assertThat(cor(inteira, 410, 877)).isEqualTo("vermelho");
+        // Sem moldura, no Stories: acima das fotos coladas, a primeira foto desfocada e escurecida (nem lisa, nem na cor cheia).
+        BufferedImage colada = ImageIO.read(new ByteArrayInputStream(postarCorpo(corpo(
+                List.<Map<String, Object>>of(Map.of("fotoIds", List.of(quadros, azul))), "STORIES", List.of()), 200).getResponse().getContentAsByteArray()));
+        Color acima = new Color(colada.getRGB(268, 100));
+        assertThat(Math.max(acima.getRed(), Math.max(acima.getGreen(), acima.getBlue()))).isBetween(40, 125);
 
         List<Map<String, Object>> deFora = List.of(Map.of("fotoIds", List.of(quadros, azul), "fotoInteira", UUID.randomUUID()));
         assertThat(campoRecusado(postarComAjustes(deFora, "STORIES", List.of(), 422))).isEqualTo("imagens[0].fotoInteira");
@@ -348,7 +355,7 @@ class ComparacaoDeFotosIntegrationTest extends AbstractIntegrationTest {
         byte[] semCampo = postar(par, "STORIES", false, 200).getResponse().getContentAsByteArray();
         byte[] vazio = postarComAjustes(par, "STORIES", List.of(), 200).getResponse().getContentAsByteArray();
         assertThat(vazio).isEqualTo(semCampo);
-        // Sem ajuste, o recorte central de sempre (código intocado): janela de 400 × 500 px no meio da foto de 400 × 600.
+        // Sem ajuste, o recorte central de sempre (código intocado): janela de 240 × 600 px no meio da foto de 400 × 600.
         BufferedImage antes = ImageIO.read(new ByteArrayInputStream(semCampo));
         assertThat(cor(antes, 100, 760)).isEqualTo("vermelho");
         assertThat(cor(antes, 450, 760)).isEqualTo("verde");
@@ -445,7 +452,7 @@ class ComparacaoDeFotosIntegrationTest extends AbstractIntegrationTest {
     @Test
     void fundoEscuroUsaALogoParaFundoEscuro() throws Exception {
         List<UUID> ids = List.of(autorizarEEnviarFotos(2));
-        // Só a de fundo escuro: sem moldura o fundo é escuro e ela basta.
+        // Só a de fundo escuro: sem moldura ela vale também, por cima das fotos.
         enviarLogo(Color.GREEN, true);
         assertThat(corDaLogo(ids, null)).isEqualTo("verde");
         enviarLogo(Color.RED, false);
@@ -454,7 +461,7 @@ class ComparacaoDeFotosIntegrationTest extends AbstractIntegrationTest {
         assertThat(corDaLogo(ids, "CLARA")).isEqualTo("vermelho");
     }
 
-    /** A cor no centro do lugar da logo, no Stories (o mesmo com e sem moldura). */
+    /** A cor no centro do lugar da logo, no Stories: no meio das fotos sem moldura, embaixo delas com moldura. */
     private String corDaLogo(List<UUID> ids, String moldura) throws Exception {
         Map<String, Object> corpo = new LinkedHashMap<>(Map.of("formato", "STORIES", "comLogo", true,
                 "imagens", List.of(Map.of("fotoIds", ids))));
@@ -467,7 +474,7 @@ class ComparacaoDeFotosIntegrationTest extends AbstractIntegrationTest {
                         .header("X-Treinos-Cliente", "nativo")
                         .header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(treinador)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
-        return cor(ImageIO.read(new ByteArrayInputStream(bytes)), 540, 1627);
+        return cor(ImageIO.read(new ByteArrayInputStream(bytes)), 540, moldura == null ? 960 : 1627);
     }
 
     private MvcResult criar(List<UUID> ids, String formato, String moldura, String titulo, int esperado) throws Exception {
@@ -513,9 +520,13 @@ class ComparacaoDeFotosIntegrationTest extends AbstractIntegrationTest {
 
     private MvcResult postarComAjustes(List<Map<String, Object>> imagens, String formato, List<Map<String, Object>> ajustes,
                                        int esperado) throws Exception {
+        return postarCorpo(corpo(imagens, formato, ajustes), esperado);
+    }
+
+    private MvcResult postarCorpo(Map<String, Object> corpo, int esperado) throws Exception {
         return mvc.perform(post("/alunos/" + aluno + "/fotos/comparacao")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(corpo(imagens, formato, ajustes)))
+                        .content(json.writeValueAsString(corpo))
                         .header("X-Treinos-Cliente", "nativo")
                         .header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(treinador)))
                 .andExpect(status().is(esperado)).andReturn();

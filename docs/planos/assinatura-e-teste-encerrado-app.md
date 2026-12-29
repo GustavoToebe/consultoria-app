@@ -50,10 +50,10 @@ O cadastro de treinador abre sozinho o teste de 7 dias e o registra na Central (
 - [x] 1. V157 `central_saida`, `TesteGratisNoCadastro`, `EntregadorDeTesteGratis`, `AlertaDeOperacao`, adoção atômica (`ContaLocalRepositorio.adotarContratacaoDoTeste`) — PR #316 (branch `feat/teste-gratis-app`), commit `f62c2f649` + o lote da revisão independente (V157 reescrita para o classificador dar `compativel`, desfecho só sobre `PENDENTE`, reserva de 5 min, falha nossa contada, teto de 7 dias, e-mail até 200 caracteres)
 - [x] 2. `TesteGratisNoCadastroIntegrationTest` e docs — PR #316, commit `f62c2f649` + o lote da revisão
 - [ ] 3. CI do PR verde — commit/run: —
-- [ ] 4. **Pré-condições para abrir o cadastro em produção** (README dos planos, Pendências soltas): aceite real de termos, alerta no `alertas.yml` da Central, reenvio do operador, limpeza, slug local × slug da Central, v0 nunca confirmada × tolerância de 72 h com `TREINOS_INTEGRACAO_BLOQUEIO_ATIVO=true`, e o T5b
+- [ ] 4. **Pré-condições para abrir o cadastro em produção** (README dos planos, Pendências soltas): aceite real de termos (**resolvido em 28/12**), alerta no `alertas.yml` da Central, reenvio do operador, limpeza, slug local × slug da Central, v0 nunca confirmada × tolerância de 72 h com `TREINOS_INTEGRACAO_BLOQUEIO_ATIVO=true`, e o T5b
 
 ## Pendências
-- **Termos**: o cadastro não tem passo de aceite; `termosVersao` = `Termos.VERSAO` e `termosAceitosEm` = instante do cadastro (`TesteGratisNoCadastro.termosAceitosEm`, um ponto só). Decidir: aceite no cadastro (checkbox na confirmação) ou avisar a Central de que o campo é o do cadastro.
+- **Termos** (**resolvido em 28/12**): a confirmação do cadastro tem a caixa de aceite e envia a versão lida; `termosAceitosEm` é o horário real do aceite (igual ao `cadastradoEm`) e `termosVersao` é a versão aceita.
 - **T5b**: ao fim dos 5 slugs o app não consegue mostrar "Tente com outro nome da consultoria" nem desfazer a conta (o registro é assíncrono e a pessoa já está dentro): só o alerta de operação. Decisão da Coordenação (A, B ou C acima).
 - Sem tela nem rota para o operador reenviar um pedido `FALHOU`: hoje é SQL (`update central_saida ... situacao = 'PENDENTE'` exige também o corpo, que já foi apagado). Se a Central criar a contratação à mão, o PUT de direitos adota a linha sozinho.
 - `central_saida` mantém as linhas `ENTREGUE` e `FALHOU` (sem dado pessoal): sem rotina de limpeza, e também ficam `PENDENTE` as de quem desligar a integração.

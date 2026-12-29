@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { PlanoResponse } from '../src/api/financeiroTipos';
 import { fixarHoje } from './aluno';
-import { json, simularApi } from './api-falsa';
+import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { estadoFinanceiro, rotasDoFinanceiro, sessaoComFinanceiro, type EstadoFinanceiro } from './financeiro-falso';
 import { caixaParada } from './layoutEstavel';
 
@@ -26,11 +26,19 @@ const PLANOS = [
   plano(4, { nome: 'Antigo', arquivado: true }),
 ];
 
-async function abrir(page: Page, estado: EstadoFinanceiro, largura = 1280, caminho = '/treinador/financeiro?aba=planos') {
+async function abrir(page: Page, estado: EstadoFinanceiro, largura = 1280, caminho = '/treinador/financeiro?aba=planos', extra: RespostasApi = {}) {
   await page.setViewportSize({ width: largura, height: 900 });
   await fixarHoje(page);
   const api = await simularApi(page, {
     ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estado),
+    // O Free fica de fora: plano ausente da resposta não tem ninguém ativo.
+    'GET /financeiro/planos/alunos-ativos': { corpo: [{ planoId: PLANOS[0].id, alunosAtivos: 12 }, { planoId: PLANOS[1].id, alunosAtivos: 1 }] },
+    ...extra,
+    'POST /financeiro/planos/{id}/desarquivar': (p, route) => {
+      const alvo = estado.planos.find((x) => p.caminho.includes(x.id));
+      if (alvo) alvo.arquivado = false;
+      return json(route, alvo);
+    },
     'POST /financeiro/planos/{id}/arquivar': (p, route) => {
       const alvo = estado.planos.find((x) => p.caminho.includes(x.id));
       if (alvo) alvo.arquivado = true;
@@ -47,7 +55,7 @@ test.describe('lista', () => {
   test('colunas, chips e textos de cada plano; ordem com a inscrição antes dos internos', async ({ page }) => {
     const { errosDaPagina } = await abrir(page, estadoFinanceiro({ planos: structuredClone(PLANOS) }));
     const tabela = page.getByRole('table', { name: 'Planos comerciais' });
-    for (const titulo of ['Plano', 'Valor', 'Equivalente mensal', 'Tempo mínimo', 'Inscrição', 'Link de pagamento']) {
+    for (const titulo of ['Plano', 'Valor', 'Alunos ativos', 'Tempo mínimo', 'Inscrição', 'Link de pagamento']) {
       await expect(tabela.getByRole('columnheader', { name: titulo, exact: true })).toBeVisible();
     }
     // Ordem: na inscrição pelo equivalente mensal (Anual ≈ 249,75 antes do Mensal 320), depois o interno; arquivado fora.
@@ -65,14 +73,40 @@ test.describe('lista', () => {
     const mensal = page.getByRole('button', { name: 'Abrir plano Mensal' });
     await expect(mensal.getByText('R$ 320,00 / mês')).toBeVisible();
     await expect(mensal.getByText('12 meses')).toBeVisible();
+    await expect(mensal.getByText('12', { exact: true })).toBeVisible();
+    await expect(mensal.getByText(/^≈/)).toHaveCount(0);
     await expect(mensal.getByText('Dieta', { exact: true })).toHaveCount(0);
     const free = page.getByRole('button', { name: 'Abrir plano Free' });
     await expect(free.getByText('R$ 0,01 · parcela única')).toBeVisible();
     await expect(free.getByText('Interno', { exact: true })).toBeVisible();
+    await expect(free.getByText('0', { exact: true })).toBeVisible();
     // A fonte do valor não é a mono (pedido de 15/12): a do app, com algarismos tabulares.
     const fonte = await anual.getByText('R$ 2.997,00 / ano').evaluate((e) => getComputedStyle(e).fontFamily);
     expect(fonte.toLowerCase()).not.toContain('mono');
     expect(errosDaPagina).toEqual([]);
+  });
+
+  test('no celular, os alunos ativos vão no detalhe do cartão', async ({ page }) => {
+    await abrir(page, estadoFinanceiro({ planos: structuredClone(PLANOS) }), 390);
+    await expect(page.getByText(/12\salunos\sativos/)).toBeVisible();
+    await expect(page.getByText(/1\saluno\sativo/)).toBeVisible();
+    await expect(page.getByText(/Nenhum\saluno\sativo/)).toBeVisible();
+  });
+
+  test('a contagem de alunos falhou: os planos continuam e a coluna fica "—"', async ({ page }) => {
+    await abrir(page, estadoFinanceiro({ planos: structuredClone(PLANOS) }), 1280, undefined, { 'GET /financeiro/planos/alunos-ativos': erroApi(500, 'Erro inesperado no servidor.') });
+    await expect(page.getByRole('button', { name: 'Abrir plano Anual' }).getByText('R$ 2.997,00 / ano')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Abrir plano Mensal' }).getByText('—', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText('Erro inesperado no servidor.')).toHaveCount(0);
+  });
+
+  test('sem permissão de ver alunos, a coluna não aparece e a contagem não é pedida', async ({ page }) => {
+    const { pedidos } = await abrir(page, estadoFinanceiro({ planos: structuredClone(PLANOS) }), 1280, undefined, await sessao(page, TREINADOR, {
+      pagamentosHabilitados: true, permissoes: [...PERMISSOES_TREINADOR.filter((p) => p !== 'ALUNO_LER'), 'FINANCEIRO_LER'],
+    }));
+    await expect(page.getByRole('button', { name: 'Abrir plano Anual' })).toBeVisible();
+    await expect(page.getByRole('columnheader', { name: 'Alunos ativos' })).toHaveCount(0);
+    expect(pedidos.filter((p) => p.caminho.endsWith('/alunos-ativos'))).toEqual([]);
   });
 
   test('"Mostrar arquivados" traz o arquivado, por último e com o chip', async ({ page }) => {
@@ -82,10 +116,19 @@ test.describe('lista', () => {
     const antigo = page.getByRole('button', { name: 'Abrir plano Antigo' });
     await expect(antigo.getByText('Arquivado', { exact: true })).toBeVisible();
     await expect.poll(async () => (await linhas(page).evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))).at(-1)).toBe('Abrir plano Antigo');
-    // O arquivado não tem ⋯ (não há como desarquivar) e abre só para ler.
-    await expect(page.getByRole('button', { name: 'Ações do plano Antigo' })).toHaveCount(0);
+    // O arquivado abre só para ler; o ⋯ dele só desarquiva.
     await antigo.click();
     await expect(page.getByRole('dialog', { name: 'Plano' }).getByText('Plano arquivado: não aceita novas contratações nem edição.')).toBeVisible();
+  });
+
+  test('desarquivar pelo ⋯ leva a versão e tira o chip', async ({ page }) => {
+    const { pedidos } = await abrir(page, estadoFinanceiro({ planos: structuredClone(PLANOS) }));
+    await page.getByRole('switch', { name: 'Mostrar arquivados' }).click();
+    await page.getByRole('button', { name: 'Ações do plano Antigo' }).click();
+    await page.getByRole('button', { name: /^Desarquivar/ }).click();
+    await expect(page.getByText('Plano desarquivado.')).toBeVisible();
+    expect(pedidos.find((p) => p.caminho.endsWith('/desarquivar'))?.corpo).toEqual({ versao: 3 });
+    await expect(page.getByRole('button', { name: 'Abrir plano Antigo' }).getByText('Arquivado', { exact: true })).toHaveCount(0);
   });
 
   test('arquivar pelo ⋯ pede confirmação, manda a versão e tira o plano da lista', async ({ page }) => {

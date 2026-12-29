@@ -10,13 +10,15 @@ import { espaco, RAIO, VEU } from '../tema/tokens';
 import { Botao } from '../ui/Botao';
 import { guardaAtiva } from '../ui/GuardaDeSaida';
 import { Texto } from '../ui/Texto';
+import { useTrocaAutomatica } from './useTrocaAutomatica';
 import { recarregarNaVersaoNova, useVersaoNova } from './useVersaoNova';
 
 /** Quanto tempo a saída fica liberada depois do "Atualizar": se o recarregar não vier, a guarda volta a perguntar. */
 const LIBERACAO_DO_RECARREGAR_MS = 10_000;
 
 /**
- * Aviso de versão nova (só web, D20/D21): `/version.json` diferente da versão embutida (`useVersaoNova`). "Atualizar" passa pela guarda de saída (com alteração não salva, o mesmo "Sair sem salvar?",
+ * Versão nova na web (D20/D21; 28/12): `/version.json` diferente da versão embutida (`useVersaoNova`). A troca é automática
+ * em momento seguro (`useTrocaAutomatica`); a barra é a reserva, para quando isso não foi possível. "Atualizar" passa pela guarda de saída (com alteração não salva, o mesmo "Sair sem salvar?",
  * com "Salvar e sair" quando a tela sabe salvar); "Depois" esconde por 30 minutos ou até a próxima tela. "Ver o que
  * mudou" só com `aoVerOQueMudou` (hoje ninguém passa: as Novidades da versão nova só existem no código dela, e a janela
  * de Novidades já as mostra depois de atualizar). Versão obrigatória (`versaoMinima`) vira uma janela que não fecha.
@@ -26,6 +28,7 @@ export function BarraAtualizacaoPwa({ aoVerOQueMudou }: { aoVerOQueMudou?: () =>
   // Só a versão publicada decide: Service Worker novo em espera sozinho não avisa (a página já veio da rede, e o aviso
   // voltava a cada recarregar quando ele não ativava, 15/12).
   const { situacao, versao } = useVersaoNova(rota);
+  const { liberarBarra, treinando } = useTrocaAutomatica(rota, situacao, versao);
   const [adiadaEm, setAdiadaEm] = useState<string | null>(null);
 
   // "Depois" vale até a próxima tela (ajuste na renderização, sem efeito) ou até passar o silêncio.
@@ -36,19 +39,11 @@ export function BarraAtualizacaoPwa({ aoVerOQueMudou }: { aoVerOQueMudou?: () =>
     return () => clearTimeout(relogio);
   }, [adiadaEm]);
 
-  // No treino do aluno, recarregar perderia o cronômetro do descanso (só em memória): nem barra nem janela obrigatória.
-  if (rotaDeTreino(rota) || !barraVisivel(situacao, adiadaEm !== null)) return null;
+  // Treinando, nem barra nem janela obrigatória: o cronômetro do descanso vive só em memória.
+  if (treinando || !barraVisivel(situacao, adiadaEm !== null) || (situacao === 'nova' && !liberarBarra)) return null;
 
   if (situacao === 'obrigatoria') return <JanelaDeVersaoObrigatoria versao={versao} />;
   return <BarraVisivel versao={versao} aoAdiar={() => setAdiadaEm(rota)} aoVerOQueMudou={aoVerOQueMudou} />;
-}
-
-// shortcut: só pela rota (a barra fica fora do AlunoProvider): descanso ou treino em andamento visto de outra aba ainda
-// mostra a barra, na web o `repositorio.fechar()` não espera a fila (é vazio no chave-valor) e a mídia ainda não
-// enviada (só em memória) se perde no recarregar. Trocar por um sinal
-// publicado pelo AlunoProvider quando o recarregar precisar esperar a fila ou o descanso.
-function rotaDeTreino(rota: string): boolean {
-  return rota === '/aluno/treino' || rota.startsWith('/aluno/sessao/');
 }
 
 /**

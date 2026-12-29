@@ -29,6 +29,11 @@ const estadoValido = (extra: Partial<EstadoFormularioOvertrainingPay> = {}): Est
   telefone: '(45) 99999-8888',
   cep: '85801-000',
   enderecoResumo: 'Rua Exemplo, 123, Centro',
+  endereco: 'Rua Exemplo',
+  numeroEndereco: '123',
+  bairro: 'Bairro Fictício',
+  dataNascimento: '10/03/1985',
+  tipoEmpresa: '',
   rendaMensalCentavos: 800_000,
   bancoSelecionado: '260',
   bancoCodigoCustom: '',
@@ -147,6 +152,10 @@ describe('estadoInicialOvertrainingPay e validarFormularioOvertrainingPay', () =
         emailFinanceiro: 'financeiro@exemplo.test',
         telefone: '45999998888',
         cep: '85801-000',
+        endereco: 'Rua Exemplo',
+        numeroEndereco: '123',
+        bairro: 'Bairro Fictício',
+        dataNascimento: '1985-03-10',
         bancoCodigo: '260',
         bancoNome: 'Nubank',
         agencia: '0001',
@@ -162,6 +171,7 @@ describe('estadoInicialOvertrainingPay e validarFormularioOvertrainingPay', () =
     const r = validarFormularioOvertrainingPay(estadoValido({
       tipoPessoa: 'PJ',
       documento: CNPJ_VALIDO,
+      tipoEmpresa: 'MEI',
       bancoSelecionado: CODIGO_OUTRO_BANCO,
       bancoCodigoCustom: '104',
       bancoNomeCustom: 'Caixa Econômica',
@@ -169,6 +179,8 @@ describe('estadoInicialOvertrainingPay e validarFormularioOvertrainingPay', () =
     expect(r.ok).toBe(true);
     if (r.ok) {
       expect(r.corpo.documento).toBe('11222333000181');
+      expect(r.corpo.tipoEmpresa).toBe('MEI');
+      expect(r.corpo).not.toHaveProperty('dataNascimento');
       expect(r.corpo.bancoCodigo).toBe('104');
       expect(r.corpo.bancoNome).toBe('Caixa Econômica');
     }
@@ -208,6 +220,9 @@ describe('estadoInicialOvertrainingPay e validarFormularioOvertrainingPay', () =
       expect(r.corpo.agencia).toBeUndefined();
       expect(r.corpo.conta).toBeUndefined();
       expect(r.corpo.versao).toBe(2);
+      // Alteração: só o endereço numa linha; o resto é da criação.
+      expect(r.corpo.enderecoResumo).toBe('Rua Exemplo, 123');
+      expect(r.corpo).not.toHaveProperty('endereco');
     }
   });
 
@@ -218,7 +233,10 @@ describe('estadoInicialOvertrainingPay e validarFormularioOvertrainingPay', () =
       emailFinanceiro: 'invalido',
       telefone: '123',
       cep: '123',
-      enderecoResumo: '',
+      endereco: '',
+      numeroEndereco: ' ',
+      bairro: '',
+      dataNascimento: '31/02/1990',
       rendaMensalCentavos: 0,
       bancoSelecionado: CODIGO_OUTRO_BANCO,
       bancoCodigoCustom: '12',
@@ -233,12 +251,24 @@ describe('estadoInicialOvertrainingPay e validarFormularioOvertrainingPay', () =
       expect(r.erros.emailFinanceiro).toBeTruthy();
       expect(r.erros.telefone).toBeTruthy();
       expect(r.erros.cep).toBeTruthy();
-      expect(r.erros.enderecoResumo).toBeTruthy();
+      expect(r.erros.endereco).toBeTruthy();
+      expect(r.erros.numeroEndereco).toBeTruthy();
+      expect(r.erros.bairro).toBeTruthy();
+      expect(r.erros.dataNascimento).toBeTruthy();
       expect(r.erros.rendaMensalCentavos).toBeTruthy();
       expect(r.erros.bancoCodigo).toBeTruthy();
       expect(r.erros.bancoNome).toBeTruthy();
       expect(r.erros.agencia).toBeTruthy();
       expect(r.erros.conta).toBeTruthy();
     }
+  });
+
+  it('na criação pede telefone, data de nascimento (PF) e tipo de empresa (PJ); na alteração, o endereço numa linha', () => {
+    const pf = validarFormularioOvertrainingPay(estadoValido({ telefone: '', dataNascimento: '' }));
+    expect(!pf.ok && Object.keys(pf.erros).sort()).toEqual(['dataNascimento', 'telefone']);
+    const pj = validarFormularioOvertrainingPay(estadoValido({ tipoPessoa: 'PJ', documento: CNPJ_VALIDO }));
+    expect(!pj.ok && Object.keys(pj.erros)).toEqual(['tipoEmpresa']);
+    const alteracao = validarFormularioOvertrainingPay(estadoValido({ versao: 1, telefone: '', enderecoResumo: '' }));
+    expect(!alteracao.ok && Object.keys(alteracao.erros)).toEqual(['enderecoResumo']);
   });
 });

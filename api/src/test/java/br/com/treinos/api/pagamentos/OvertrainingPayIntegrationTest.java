@@ -19,7 +19,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -95,7 +97,8 @@ class OvertrainingPayIntegrationTest extends AbstractIntegrationTest {
         m.put("cep", "80010000");
         m.put("endereco", "Rua XV de Novembro");
         m.put("numeroEndereco", "100");
-        m.put("bairro", "Centro");
+        m.put("bairro", "Bairro Fictício");
+        m.put("dataNascimento", "1985-03-10");
         m.put("rendaMensalCentavos", 1500000L);
         m.put("bancoCodigo", "341");
         m.put("bancoNome", "Itaú Unibanco");
@@ -358,5 +361,50 @@ class OvertrainingPayIntegrationTest extends AbstractIntegrationTest {
         minimo.put("repasseAutomatico", true);
         minimo.put("versao", mantida.get("versao").asLong());
         assertThat(api.put(ROTA, admin, minimo, 200).get("repasseAutomatico").asBoolean()).isTrue();
+    }
+
+    @Test
+    void criarSemOsDadosDoTitularPedeCadaUmESemChamarOAsaas() throws Exception {
+        Map<String, Object> pf = payloadPf(null);
+        pf.keySet().removeAll(List.of("telefone", "cep", "rendaMensalCentavos", "endereco", "numeroEndereco", "bairro",
+                "dataNascimento"));
+        pf.put("enderecoResumo", "Rua Fictícia, 1");
+        String erroPf = api.put(ROTA, admin, pf, 422).toString();
+        assertThat(erroPf).contains("telefone", "cep", "rendaMensalCentavos", "endereco", "numeroEndereco", "bairro",
+                "dataNascimento");
+
+        Map<String, Object> pj = payloadPj(null);
+        pj.remove("tipoEmpresa");
+        assertThat(api.put(ROTA, admin, pj, 422).toString()).contains("tipoEmpresa");
+        assertThat(ASAAS.requisicoes("/accounts")).isEmpty();
+
+        api.put(ROTA, admin, payloadPf(null), 200);
+        var enviado = ASAAS.requisicoes("/accounts").getFirst().corpo();
+        assertThat(enviado.path("addressNumber").asString()).isEqualTo("100");
+        assertThat(enviado.path("province").asString()).isEqualTo("Bairro Fictício");
+        assertThat(enviado.path("birthDate").asString()).isEqualTo("1985-03-10");
+    }
+
+    @Test
+    void valorForaDoAceitoNosDadosDoTitularE422NoCampoSemChamarOAsaas() throws Exception {
+        Map<String, Object> pf = payloadPf(null);
+        pf.put("endereco", "a".repeat(201));
+        pf.put("numeroEndereco", "1".repeat(21));
+        pf.put("bairro", "b".repeat(101));
+        pf.put("telefone", "4".repeat(12));
+        pf.put("dataNascimento", "1899-12-31");
+        assertThat(camposComErro(pf))
+                .containsExactlyInAnyOrder("endereco", "numeroEndereco", "bairro", "telefone", "dataNascimento");
+
+        Map<String, Object> pj = payloadPj(null);
+        pj.put("tipoEmpresa", "OUTRA");
+        assertThat(camposComErro(pj)).containsExactly("tipoEmpresa");
+        assertThat(ASAAS.requisicoes("/accounts")).isEmpty();
+    }
+
+    private List<String> camposComErro(Map<String, Object> corpo) throws Exception {
+        List<String> campos = new ArrayList<>();
+        api.put(ROTA, admin, corpo, 422).path("fieldErrors").forEach(e -> campos.add(e.path("field").asString()));
+        return campos;
     }
 }

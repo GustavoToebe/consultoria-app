@@ -6,8 +6,10 @@
 - **Contato para assuntos de privacidade:** {{CONTATO_DA_CONSULTORIA}}
 
 ## 2. Quais dados são tratados
-- **Cadastro:** nome, e-mail, telefone e, se informada, data de nascimento, usada para saber se você é maior de idade na
-  comunidade e no ranking.
+- **Cadastro:** nome, e-mail, telefone, o CPF e o endereço (quando informados) e, se informada, data de nascimento. A data fica no seu cadastro e serve para saber se
+  você é maior de idade na comunidade e no ranking, para definir quem assina o contrato (você, o responsável ou os dois), para
+  confirmar quem você é no link de avaliação física, para a equipe ver o seu aniversário e para a mensagem de parabéns, quando
+  a consultoria a usa.
 - **Dados de saúde e dados sensíveis:** peso, objetivo, observações, lesões, respostas da anamnese e das atualizações,
   exames, fotos de progresso e da anamnese, feedback do treinador, dieta, suplementação e medicação cadastradas pelo treinador, observações das séries e os dados do
   cardio que você informar, como batimento médio, calorias e esforço.
@@ -29,11 +31,15 @@
   ajustes do aparelho).
 - **Comunidade:** apelido, foto de perfil, publicações e comentários, preferências do perfil (destaques, recordes em destaque,
   cor e moldura) e a sua participação no ranking.
+- **Cobranças e contrato:** plano contratado, valores, vencimentos, situação, forma e data do pagamento; os dados do responsável
+  financeiro, quando houver (nome, parentesco, CPF, telefone e e-mail); o texto do contrato e o registro da assinatura (nome de quem
+  assinou, data, endereço de rede e aparelho, e o CPF do responsável, quando é ele quem assina).
 - **Uso do aplicativo:** data do último acesso e registros de segurança, como o endereço de rede e o aparelho usados nas
   ações de gestão.
 
 ## 3. Para que usamos
-Somente para montar e acompanhar o seu treino e a sua dieta, mostrar o seu histórico, enviar lembretes do aplicativo,
+Somente para montar e acompanhar o seu treino e a sua dieta, mostrar o seu histórico, enviar lembretes do aplicativo e
+mensagens de parabéns, cuidar das cobranças e dos lembretes delas, preparar e assinar o contrato,
 manter a comunidade, as conquistas e o ranking entre os alunos da consultoria e manter o serviço seguro. Os seus dados não são vendidos e não são usados para propaganda.
 
 **Reserva online.** Ao reservar um horário, usamos seu nome, contato e o horário escolhido para confirmar a reserva e organizar a agenda do profissional. A
@@ -52,10 +58,15 @@ Com o seu treinador e a equipe da consultoria que acompanham você, conforme as 
 mesma consultoria veem só o que está em **Comunidade e ranking**, abaixo. Os dados não são enviados a serviços de terceiros para
 propaganda.
 
-**Comunidade e ranking.** Os colegas veem o seu nome do jeito que você escolher e o que você publicar ou comentar. Com o perfil
+**Comunidade e ranking.** Os colegas veem o seu nome do jeito que você escolher, o que você publicar ou comentar e o seu voto em
+enquete (a opção e o horário). Nos desafios e campeonatos, quem também participa vê no placar o seu nome, a colocação e o número
+de treinos ou a carga e as repetições (e a categoria por sexo, quando houver, e o vídeo, se você deixar). Com o perfil
 visível, veem também foto, elo e temporadas anteriores, semanas seguidas e número de treinos, destaques, emblemas, medalhas, dias
-treinados nos últimos 30 dias, maiores cargas e as redes que você ligar. Você pode reservar o perfil quando quiser; reservado,
-ele mostra só o nome. Menores de 18 anos e quem não tem data de nascimento não entram no ranking. Se a consultoria usar o
+treinados nos últimos 30 dias, maiores cargas e as redes que você ligar. Você pode reservar o perfil quando quiser. Reservado, o
+perfil mostra só o nome, sem foto, e você sai da lista de Colegas e do ranking, mas o seu nome continua no que você publica ou
+comenta, nos votos em enquetes e no placar de desafios e campeonatos. Quem está inativo, com o acesso desativado ou pausado,
+com o período de acesso encerrado ou com contrato pendente fora do prazo não tem perfil nem foto visíveis aos colegas, nem
+aparece na lista de Colegas e no ranking. Menores de 18 anos e quem não tem data de nascimento não entram no ranking. Se a consultoria usar o
 ranking, maiores de 18 anos com o perfil visível entram automaticamente: quem participa vê o nome, o elo, o XP e a posição uns
 dos outros. Você pode sair quando quiser, no ranking ou em Meu perfil. O aplicativo mostra quantos alunos estão em cada elo, sem
 dizer quem. Peso, medidas, dieta e saúde não aparecem para os colegas.
@@ -135,10 +146,13 @@ Os dados ficam em servidor localizado no **Canadá**. Isso é uma transferência
 medidas de segurança descritas abaixo. [REVISAR COM ADVOGADO: base legal da transferência internacional]
 
 ## 7. Por quanto tempo
-Enquanto a conta existir. Quando você sair, a consultoria pode anonimizar a sua conta: os dados pessoais e sensíveis são
-apagados ou trocados, e ficam só contagens que não identificam você. Os treinos feitos, como cargas, repetições, tempo e
-distância do cardio, ficam sem o que identifica você; batimento, calorias e esforço do cardio são apagados. Registros de
-segurança são apagados depois de um ano.
+Enquanto a conta existir. Quando você sair, a consultoria pode anonimizar a sua conta, ou você pode excluí-la no aplicativo:
+os dados pessoais e sensíveis são apagados ou trocados, e ficam contagens que não identificam você. Os treinos feitos, como cargas, repetições, tempo e
+distância do cardio, ficam sem o que identifica você; batimento, calorias e esforço do cardio são apagados. Também
+ficam os valores, as datas e a situação das cobranças, e o contrato que você ou o responsável assinou. O contrato continua
+identificando quem assinou: o texto pode ter CPF e endereço, e o registro da assinatura guarda o nome, o endereço de rede e o
+aparelho (e o CPF do responsável, quando é ele quem assina). O texto, o PDF e esse registro são apagados 5 anos depois do fim
+da contratação ou, se o contrato não estiver ligado a uma, da assinatura ou da exclusão da conta, o que vier por último. Registros de segurança são apagados depois de um ano.
 
 ## 8. Segurança
 Acesso por login e senha, comunicação protegida, separação dos dados de cada consultoria, controle de quem pode ver

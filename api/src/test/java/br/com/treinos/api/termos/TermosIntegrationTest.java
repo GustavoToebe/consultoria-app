@@ -39,6 +39,7 @@ class TermosIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void usuarioNovoTemOsTermosPendentesEOsTextosSaoRascunho() throws Exception {
+        semAceite(treinador);
         JsonNode eu = api.get("/eu", treinador, 200);
         assertThat(eu.get("termosPendentes").asBoolean()).isTrue();
         assertThat(eu.get("termosVersao").asString()).isEqualTo(Termos.VERSAO);
@@ -76,6 +77,11 @@ class TermosIntegrationTest extends AbstractIntegrationTest {
         assertThat(contato(outro)).doesNotContain("99999-8888", "contato@teste.local");
     }
 
+    /** O cadastro já nasce com o aceite; aqui o treinador volta a ter a pendência, como quando a versão muda. */
+    private void semAceite(JsonNode quem) {
+        jdbc.update("delete from aceite_termo where usuario_id = ?::uuid", quem.get("usuario").get("id").asString());
+    }
+
     private String contato(JsonNode quem) throws Exception {
         String texto = api.get("/termos", quem, 200).get("documentos").get(0).get("texto").asString();
         return texto.substring(texto.indexOf("## 8. Contato"));
@@ -95,15 +101,17 @@ class TermosIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void aceitarGravaVersaoEDataESaiDaPendenciaSemDuplicar() throws Exception {
-        String usuarioId = treinador.get("usuario").get("id").asString();
-        JsonNode primeiro = api.post("/termos/aceite", treinador, Map.of("versao", Termos.VERSAO), 200);
+        UUID alunoId = api.criarAluno(treinador, "Aluno Fictício");
+        JsonNode aluno = api.convidarEEntrar(treinador, alunoId);
+        String usuarioId = aluno.get("usuario").get("id").asString();
+        JsonNode primeiro = api.post("/termos/aceite", aluno, Map.of("versao", Termos.VERSAO), 200);
         // A resposta do próprio aceite já traz a data (lida do banco, não da entidade recém-gravada).
         assertThat(primeiro.get("aceitoEm").isNull()).isFalse();
-        JsonNode segundo = api.post("/termos/aceite", treinador, Map.of("versao", Termos.VERSAO), 200);
+        JsonNode segundo = api.post("/termos/aceite", aluno, Map.of("versao", Termos.VERSAO), 200);
         assertThat(segundo.get("aceitoEm").asString()).isEqualTo(primeiro.get("aceitoEm").asString());
 
-        assertThat(api.get("/eu", treinador, 200).get("termosPendentes").asBoolean()).isFalse();
-        assertThat(api.get("/termos", treinador, 200).get("aceito").asBoolean()).isTrue();
+        assertThat(api.get("/eu", aluno, 200).get("termosPendentes").asBoolean()).isFalse();
+        assertThat(api.get("/termos", aluno, 200).get("aceito").asBoolean()).isTrue();
         assertThat(jdbc.queryForObject("select count(*) from aceite_termo where usuario_id = ?::uuid and versao = ?"
                 + " and aceito_em is not null", Integer.class, usuarioId, Termos.VERSAO)).isEqualTo(1);
         // A auditoria registra uma vez só e sem conteúdo.
@@ -113,6 +121,7 @@ class TermosIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void versaoDiferenteDaVigenteEhRecusada() throws Exception {
+        semAceite(treinador);
         JsonNode erro = api.post("/termos/aceite", treinador, Map.of("versao", "1999-01-01"), 409);
         assertThat(erro.get("codigo").asString()).isEqualTo("TERMOS_DESATUALIZADOS");
         assertThat(api.get("/eu", treinador, 200).get("termosPendentes").asBoolean()).isTrue();
@@ -121,6 +130,7 @@ class TermosIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void alunoTambemAceitaEOAceiteNaoVazaEntreUsuarios() throws Exception {
+        semAceite(treinador);
         UUID alunoId = api.criarAluno(treinador, "Aluno Fictício");
         JsonNode aluno = api.convidarEEntrar(treinador, alunoId);
 

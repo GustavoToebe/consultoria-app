@@ -125,6 +125,24 @@ class CardioRegistroIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void removerODoPlanoTiraSoOCheckDaSerieSemPerderOResto() throws Exception {
+        Instant quando = Instant.now().minusSeconds(600);
+        Map<String, Object> serie = new LinkedHashMap<>(doPlano(UUID.randomUUID(), serie1, quando));
+        serie.put("concluida", true);
+        serie.put("observacao", "Observação fictícia");
+        api.post("/aluno/execucoes/lote", aluno, Map.of("registros", List.of(serie)), 200);
+        enviar(doPlano(UUID.randomUUID(), serie1, quando.plusSeconds(10)));
+
+        Map<String, Object> tira = doPlano(UUID.randomUUID(), serie1, quando.plusSeconds(60));
+        tira.put("removido", true);
+        assertThat(situacoes(enviar(tira))).containsExactly("ACEITO");
+
+        Map<String, Object> gravada = jdbc.queryForMap("select concluida, observacao from execucao_serie where aluno_id = ?", alunoId);
+        assertThat(gravada.get("concluida")).isEqualTo(false);
+        assertThat(gravada.get("observacao")).isEqualTo("Observação fictícia");
+    }
+
+    @Test
     void removerSoMarcaEOReenvioAntigoNaoRessuscita() throws Exception {
         Instant quando = Instant.now().minusSeconds(600);
         UUID id = UUID.randomUUID();
@@ -286,6 +304,44 @@ class CardioRegistroIntegrationTest extends AbstractIntegrationTest {
             assertThat(jdbc.queryForObject("select count(*) from " + tabela + " where aluno_id = ?", Integer.class, alunoId))
                     .as(tabela).isZero();
         }
+    }
+
+    @Test
+    void treinadorVeOPedidoDaVersaoExecutadaSoNoDoPlanoEOHistoricoInteiro() throws Exception {
+        enviar(doPlano(UUID.randomUUID(), serie1, Instant.now()), avulso(UUID.randomUUID(), Instant.now()));
+
+        JsonNode lista = api.get("/alunos/" + alunoId + "/cardios?de=2000-01-01", treinador, 200);
+        assertThat(lista).hasSize(2);
+        lista.forEach(c -> {
+            if (c.get("doPlano").asBoolean()) {
+                assertThat(c.at("/pedido/duracaoSeg").asInt()).isEqualTo(600);
+                assertThat(c.at("/pedido/distanciaM").asInt(0)).isZero();
+            } else {
+                assertThat(c.at("/pedido/duracaoSeg").isMissingNode()).isTrue();
+            }
+        });
+        assertThat(api.get("/aluno/cardios?de=2000-01-01", aluno, 200)).hasSize(2);
+        api.get("/aluno/cardios?de=" + hoje.plusDays(1), aluno, 400);
+    }
+
+    @Test
+    void avulsoGanhaEmblemaDeCardioSemXpEORetroativoEntraVisto() throws Exception {
+        Map<String, Object> corrida = avulso(UUID.randomUUID(), Instant.now());
+        corrida.put("tipo", "CORRIDA_AO_AR_LIVRE");
+        corrida.put("data", hoje.minusDays(10).toString());
+        corrida.put("duracaoSeg", 3600);
+        corrida.put("distanciaM", 10_000);
+        // Bike não conta.
+        Map<String, Object> bike = avulso(UUID.randomUUID(), Instant.now());
+        bike.put("tipo", "BIKE");
+        bike.put("duracaoSeg", 18_000);
+        bike.put("distanciaM", 200_000);
+        assertThat(situacoes(enviar(corrida, bike))).containsExactly("ACEITO", "ACEITO");
+
+        assertThat(jdbc.queryForList("select tipo from conquista_aluno where aluno_id = ? and visto_em is not null order by tipo",
+                String.class, alunoId)).containsExactly("CARDIO_10K", "CARDIO_5K");
+        assertThat(jdbc.queryForObject("select count(*) from xp_lancamento where aluno_id = ?", Integer.class, alunoId)).isZero();
+        assertThat(jdbc.queryForObject("select xp_total from gamificacao_aluno where aluno_id = ?", Long.class, alunoId)).isZero();
     }
 
     // ---- Apoio ----

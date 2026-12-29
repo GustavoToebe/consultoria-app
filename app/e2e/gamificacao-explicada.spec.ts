@@ -150,11 +150,11 @@ test('treinador: a tela mostra os valores do cálculo (patentes, XP, sequência,
   await expect(page.getByText('2 alunos participam hoje')).toBeVisible();
   await expect(page.getByText('Conta o XP ganho no mês, inclusive o de emblema.')).toBeVisible();
 
-  // Fechadas, as famílias mostram só os desenhos; abertas, os 54 com como ganha, raridade e XP.
-  expect(EMBLEMAS_DAS_REGRAS).toHaveLength(54);
+  // Fechadas, as famílias mostram só os desenhos; abertas, os 57 com como ganha, raridade e XP.
+  expect(EMBLEMAS_DAS_REGRAS).toHaveLength(57);
   await expect(page.locator('[data-testid^="regra-"]')).toHaveCount(0);
   for (const f of new Set(REGRAS.emblemas.map((e) => e.familia))) await page.getByTestId(`familia-${f}`).getByRole('button').first().click();
-  await expect(page.locator('[data-testid^="regra-"]')).toHaveCount(54);
+  await expect(page.locator('[data-testid^="regra-"]')).toHaveCount(57);
   const textos = await page.locator('[data-testid^="regra-"]').evaluateAll((els) => els.map((e) => [e.getAttribute('data-testid'), e.textContent ?? '']));
   for (const e of REGRAS.emblemas) {
     const texto = textos.find(([id]) => id === `regra-${e.codigo}`)![1];
@@ -175,12 +175,12 @@ test('treinador: filtro dos emblemas abre as famílias com resultado, e o vazio 
   await page.getByRole('option', { name: 'Lendário' }).click();
   const lendarios = EMBLEMAS_DAS_REGRAS.filter((e) => e.raridade === 'LENDARIO').length;
   await expect(page.locator('[data-testid^="regra-"]')).toHaveCount(lendarios);
-  await expect(page.getByText(`${lendarios} de 54 emblemas`)).toBeVisible();
+  await expect(page.getByText(`${lendarios} de 57 emblemas`)).toBeVisible();
   await page.getByRole('button', { name: 'Família: Todas. Escolher.' }).click();
   await page.getByRole('option', { name: 'Diário' }).click();
   await expect(page.getByText('Nenhum emblema com esses filtros.')).toBeVisible();
   await page.getByRole('button', { name: 'Limpar filtros' }).click();
-  await expect(page.getByText('54 emblemas', { exact: true })).toBeVisible();
+  await expect(page.getByText('57 emblemas', { exact: true })).toBeVisible();
   await expect(page.locator('[data-testid^="regra-"]')).toHaveCount(0);
 });
 

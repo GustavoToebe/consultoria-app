@@ -119,6 +119,12 @@ junto com a daquela PR se ainda der tempo. Trocar a versão pede novo aceite a t
 | §5, 1º parágrafo | "Com o seu treinador e a equipe da consultoria que acompanham você, conforme as permissões de cada pessoa. Nenhum outro aluno vê os seus dados." | "Com o seu treinador e a equipe da consultoria que acompanham você, conforme as permissões de cada pessoa. Outros alunos da mesma consultoria veem só o que está em **Comunidade e ranking**, abaixo." |
 | §5, parágrafo novo | (não há) | "**Comunidade e ranking.** Os colegas veem o seu nome do jeito que você escolher e o que você publicar ou comentar. Com o perfil visível, veem também foto, elo e temporadas anteriores, semanas seguidas e número de treinos, destaques, emblemas, medalhas, dias treinados nos últimos 30 dias, maiores cargas e as redes que você ligar. Você pode reservar o perfil quando quiser; reservado, ele mostra só o nome. Menores de 18 anos e quem não tem data de nascimento não entram no ranking. Se a consultoria usar o ranking, maiores de 18 anos com o perfil visível entram automaticamente: quem participa vê o nome, o elo, o XP e a posição uns dos outros. Você pode sair quando quiser, no ranking ou em Meu perfil. O aplicativo mostra quantos alunos estão em cada elo, sem dizer quem. Peso, medidas, dieta e saúde não aparecem para os colegas." |
 
+**Complemento na mesma versão (28/12).** §2 lista CPF, endereço, cobranças (com o responsável financeiro) e contrato e os usos
+da data de nascimento; §3 cita parabéns, cobranças e contrato; §5 diz que o nome
+aparece em voto de enquete e placar de desafio e campeonato (também com o perfil reservado) e quem fica escondido; §7 diz o que
+fica depois de anonimizar ou excluir (cobranças e contrato assinado, por 5 anos contados como em `GuardaDoContratoAssinado`). Texto vigente:
+`resources/termos/aviso-de-privacidade.md`. A revisão jurídica confere estes trechos antes de publicar.
+
 ## Textos de produto
 - "Só quem escolhe participar" sai de: `RankingDeXp`, `treinador/gamificacao/OQueOAlunoVe`, `dominio/explicacaoDaGamificacao`,
   `ajuda/conteudo.ts` (Gamificação e Ranking), `ajuda-do-assistente.json` e PDFs (gerados), `docs/regras`.
@@ -219,10 +225,14 @@ Ondas: B-01 + B-03 · B-02 + B-04 · B-05 + B-06 + B-07 · B-08 · B-09. Nenhum 
 (`gamificacao-explicada.spec.ts` é do B-05; se o B-07 precisar mudá-lo, devolve ao coordenador). Caminhos sem prefixo são de
 `app/src/` (ou de `api/src/main/java/br/com/treinos/api/` nos passos de API).
 
+**Quem os colegas não veem (28/12, decisão do Gustavo).** Contrato pendente vencido e período encerrado escondem também o
+perfil, a foto e o nome na lista de colegas, com a mesma regra do ranking (`comunidade/ForaDaComunidade`); perfil e foto dão 404 de
+inexistente. Testes em `ColegasDaComunidadeIntegrationTest` e `GamificacaoIntegrationTest`.
+
 **Quem sai do ranking (28/12, decisão do Gustavo).** Além de desativado e pausado por atraso: contrato pendente com o prazo
 vencido (`TravaPorContrato`; contrato ainda no prazo não tira) e período de acesso encerrado (`PoliticaDeAcesso`). Vale na lista, no XP
-e posição do perfil, na contagem de participantes, no resumo e na exportação; ao resolver, volta sozinho. A contagem por elo e o
-perfil na comunidade não mudam. Teste em `GamificacaoIntegrationTest`.
+e posição do perfil, na contagem de participantes, no resumo e na exportação; ao resolver, volta sozinho. A contagem por elo
+não muda.
 
 ## Riscos
 - O B5 depende do texto legal publicado.

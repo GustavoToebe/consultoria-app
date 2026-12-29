@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Platform, useWindowDimensions, type ViewStyle } from 'react-native';
+import { Platform, type ViewStyle } from 'react-native';
 
 import { LARGURA_DO_INDICE_DOS_TERMOS } from '../dominio/colunasDosTermos';
 import { secaoAtiva, type SecaoDoDocumento } from '../dominio/termos';
@@ -7,6 +7,7 @@ import { espaco } from '../tema/tokens';
 import { IndiceDeSecoes, type ItemDeSecao } from './IndiceDeSecoes';
 import { useRolagem } from './RolagemComTopo';
 import { SecaoRecolhivel } from './SecaoRecolhivel';
+import { useAlturaDaColunaGrudada } from './useAlturaDaColunaGrudada';
 
 /** Teclas que rolam a página à mão (fora de campo e de botão, onde Espaço e Enter são do controle). */
 const TECLAS_DE_ROLAR = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
@@ -122,7 +123,7 @@ export function IrParaSecao({ titulo, secoes }: { titulo: string; secoes: readon
  * coluna das notas para o advogado, à direita do texto. O pai precisa de `alignItems: 'flex-start'`, senão a coluna estica e não para.
  */
 export function useFixoAoRolar(): ViewStyle {
-  const { height } = useWindowDimensions();
+  const altura = useAlturaDaColunaGrudada();
   // `sticky` e `overflowY` não estão no tipo do React Native; o react-native-web os passa direto ao CSS.
-  return (Platform.OS === 'web' ? { position: 'sticky', top: espaco(2), maxHeight: height - espaco(4), overflowY: 'auto' } : {}) as unknown as ViewStyle;
+  return (Platform.OS === 'web' ? { position: 'sticky', top: espaco(2), maxHeight: altura, overflowY: 'auto' } : {}) as unknown as ViewStyle;
 }

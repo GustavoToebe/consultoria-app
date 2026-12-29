@@ -412,6 +412,19 @@ class GuardaDoContratoAssinadoIntegrationTest extends AbstractIntegrationTest {
     // ---- o que o resto do app enxerga depois ----
 
     @Test
+    void contratoDeModeloRicoApagadoSegueAbrindoParaAEquipe() throws Exception {
+        JsonNode rico = api.post("/contratos/modelos", admin,
+                Map.of("nome", "Modelo rico " + UUID.randomUUID(), "texto", "<p>Contrato de <strong>teste</strong>.</p>"), 201);
+        Aluno aluno = novoAluno(admin);
+        Contrato c = assinado(admin, aluno, rico, null);
+        assinadoEm(c, HOJE.minusYears(6));
+        anonimizado(aluno);
+        assertThat(guarda.rodarNa(consultoria, HOJE)).isEqualTo(1);
+
+        assertThat(api.get("/contratos/" + c.id(), admin, 200).get("apagadoEm").isNull()).isFalse();
+    }
+
+    @Test
     void contratoApagadoSegueSendoLidoPelaEquipePeloAlunoEPelaExportacaoSemQuebrar() throws Exception {
         Aluno aluno = novoAluno(admin);
         Contrato c = assinado(admin, aluno, modelo, null);
@@ -423,6 +436,10 @@ class GuardaDoContratoAssinadoIntegrationTest extends AbstractIntegrationTest {
         assertThat(detalhe.get("situacao").asString()).isEqualTo("ASSINADO");
         assertThat(detalhe.get("sha256").asString()).isEqualTo(c.sha256());
         assertThat(detalhe.path("texto").isNull() || detalhe.path("texto").isMissingNode()).isTrue();
+        assertThat(detalhe.get("assinatura").isNull()).isTrue();
+        assertThat(detalhe.get("apagadoEm").isNull()).isFalse();
+        assertThat(api.get("/alunos/" + aluno.id() + "/contratos", admin, 200).get(0).get("apagadoEm").isNull()).isFalse();
+        assertThat(api.get("/contratos", admin, 200).get("itens").get(0).get("apagadoEm").isNull()).isFalse();
         assertThat(api.get("/alunos/" + aluno.id() + "/contratos", admin, 200).toString()).contains(c.id());
         assertThat(api.get("/aluno/contratos/" + c.id(), aluno.login(), 200).get("situacao").asString()).isEqualTo("ASSINADO");
         assertThat(api.get("/alunos/" + aluno.id() + "/exportacao", admin, 200).get("contratos").get("itens")).hasSize(1);

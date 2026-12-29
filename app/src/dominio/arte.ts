@@ -11,6 +11,10 @@ export type FormatoDaArte = 'QUADRADO' | 'FEED' | 'STORIES';
 export type FonteDaArte = Fonte | 'TEXTO' | 'TEXTO_LEVE' | 'SERIFADA';
 
 export const LARGURA_DA_ARTE = 1080;
+/** Raio do desfoque na prévia, em px da arte: parecido com o que a miniatura do servidor (`FotoDaArte.desfocada`) dá. */
+export const DESFOQUE_DA_ARTE = 40;
+/** O preto sobre o desfoque (o `SOMBRA_DO_DESFOQUE` do servidor). */
+export const SOMBRA_DO_DESFOQUE = 'rgba(0,0,0,0.55)';
 export const ALTURAS: Record<FormatoDaArte, number> = { QUADRADO: 1080, FEED: 1350, STORIES: 1920 };
 export const FORMATOS_DA_ARTE: readonly FormatoDaArte[] = ['QUADRADO', 'FEED', 'STORIES'];
 
@@ -24,6 +28,8 @@ export interface Retangulo {
 export type ElementoDaArte =
   | { tipo: 'forma'; lugar: Retangulo; cor: string; raio: number }
   | { tipo: 'foto'; lugar: Retangulo; raio: number; indice: number }
+  /** A foto `indice` inteira (girada, sem zoom nem centro) cobrindo o lugar, desfocada e escurecida: é fundo. */
+  | { tipo: 'desfoque'; lugar: Retangulo; indice: number }
   | { tipo: 'logo'; lugar: Retangulo; alinhar?: Alinhamento }
   | TextoDaArte;
 

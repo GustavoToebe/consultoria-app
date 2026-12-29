@@ -10,7 +10,7 @@ import { fundoPintado, superficiePintada } from '../ui/superficiePintada';
 import { useEmPrevia } from '../ui/emPrevia';
 import { Texto } from '../ui/Texto';
 import { AlvoDoFoco, useFocoAoAbrir } from './AlvoDoFoco';
-import { TimerDoIntervalado, type ControleDoTimer } from './cardio/TimerDoIntervalado';
+import { TimerDoIntervalado } from './cardio/TimerDoIntervalado';
 import { CartaoDaSerie } from './CartaoDaSerie';
 import { LinhaFechadaDaSerie } from './LinhaFechadaDaSerie';
 import { MarcarSerie } from './MarcarSerie';
@@ -18,9 +18,9 @@ import { linhasDoCardio } from './serieDoAluno';
 
 /**
  * Um bloco de cardio (cada série de um exercício `CARDIO` é um bloco, docs/planos/cardio-e-hiit.md D1): no cabeçalho
- * "Bloco N · <protocolo>" ("Contínuo", "SIT"…), embaixo a prescrição e, no intervalado, o timer das fases. O ✓ (ou o fim do
- * timer) vai com carga e repetições nulas; o que o aluno fez (tempo, distância) é o registro do cardio, que `BlocoDeCardio`
- * põe em `children`. O bloco novo (com `modo`) mostra a prévia que o treinador viu em "Para o aluno" (`partesDaPrevia`); o
+ * "Bloco N · <protocolo>" ("Contínuo", "SIT"…), embaixo a prescrição e, na prévia do intervalado, o timer das fases. O ✓ (ou
+ * o fim do timer) vai com carga e repetições nulas; o cronômetro em tela cheia e o que o aluno fez (tempo, distância) são de
+ * `BlocoDeCardio`, que os põe em `children`. O bloco novo (com `modo`) mostra a prévia que o treinador viu em "Para o aluno" (`partesDaPrevia`); o
  * dado antigo (sem `modo`) mantém as linhas de sempre (`linhasDoCardio`). Mesmo desenho da linha da série (25/11): a
  * ativa com a borda na cor de ação, a feita pintada de verde com o ✓ verde.
  */
@@ -34,7 +34,6 @@ export function CartaoSerieDeCardio({
   aoMarcar,
   aoAbrir,
   emCurso = false,
-  controle,
   semTimer = false,
   children,
 }: {
@@ -50,8 +49,7 @@ export function CartaoSerieDeCardio({
   aoAbrir?: () => void;
   /** O cronômetro guardado no aparelho é deste bloco: ele fica aberto mesmo fora de foco. */
   emCurso?: boolean;
-  controle?: ControleDoTimer;
-  /** O timer já terminou e falta salvar: `children` mostra o tempo no lugar dele. */
+  /** Sem o timer do cartão: o cardio do plano corre na tela cheia e `children` mostra o tempo. */
   semTimer?: boolean;
   /** Cronômetro, registro e ações do bloco (`cardio/BlocoDeCardio`); a prévia do treinador não tem. */
   children?: ReactNode;
@@ -97,7 +95,7 @@ export function CartaoSerieDeCardio({
           aoTocar={() => aoMarcar(!feita)}
         />
       </View>
-      {comTimer && c ? <TimerDoIntervalado cardio={c} numero={numero} feita={feita} aoTerminar={() => aoMarcar(true)} aoMudarEmCurso={setTimerEmCurso} controle={controle} /> : null}
+      {comTimer && c ? <TimerDoIntervalado cardio={c} numero={numero} feita={feita} aoTerminar={() => aoMarcar(true)} aoMudarEmCurso={setTimerEmCurso} /> : null}
       {children}
     </View>
   );

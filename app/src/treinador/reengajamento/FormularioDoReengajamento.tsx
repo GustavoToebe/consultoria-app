@@ -22,7 +22,7 @@ import { LinhaDeConfiguracao } from '../../ui/LinhaDeConfiguracao';
 import { Texto } from '../../ui/Texto';
 import { useAreaDaTela } from '../../ui/useAreaDaTela';
 import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
-import { ContadorDeCaracteres } from '../dieta/ContadorDeCaracteres';
+import { ContadorDeCaracteres } from '../../ui/ContadorDeCaracteres';
 import { avisoDeConflito, ehConflito } from '../financeiro/comum';
 import { RodapeDeSalvar } from '../marca/RodapeDeSalvar';
 import { PreviaDoAviso } from './PreviaDoAviso';

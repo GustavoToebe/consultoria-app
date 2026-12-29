@@ -31,7 +31,7 @@ import { UNIDADES } from '../biblioteca/AbaAlimentos';
 import { acoesDeMover } from '../acoesDeMover';
 import { type AcaoDoMenu, FolhaDeAcoes } from '../FolhaDeAcoes';
 import { CampoDaQuantidade } from './CampoDaQuantidade';
-import { ContadorDeCaracteres } from './ContadorDeCaracteres';
+import { ContadorDeCaracteres } from '../../ui/ContadorDeCaracteres';
 import { FolhaCriarAlimento } from './FolhaCriarAlimento';
 import { FolhaAlimentos } from './FolhaAlimentos';
 import { FolhaMedidaCaseira } from './FolhaMedidaCaseira';

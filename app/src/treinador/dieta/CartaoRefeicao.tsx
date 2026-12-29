@@ -57,7 +57,7 @@ import { AbasDeOpcao, type ReordenarOpcoes } from './AbasDeOpcao';
 import { AlimentosDaOpcao } from './AlimentosDaOpcao';
 import { colunasDaComparacao, larguraDaTabela, largurasDasColunas } from './colunasDoAlimento';
 import { ComparacaoDasOpcoes } from './ComparacaoDasOpcoes';
-import { ContadorDeCaracteres } from './ContadorDeCaracteres';
+import { ContadorDeCaracteres } from '../../ui/ContadorDeCaracteres';
 
 // Quem já lia daqui (editor, testes) continua lendo: as regras da tabela e da grade moram nas peças dos alimentos (30/11).
 export { larguraDaTabela } from './colunasDoAlimento';

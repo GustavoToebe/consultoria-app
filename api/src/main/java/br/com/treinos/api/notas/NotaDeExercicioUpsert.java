@@ -62,7 +62,23 @@ class NotaDeExercicioUpsert {
     /** O que o upsert fez: criou a linha, atualizou uma que já existia (o registro era o mais novo) ou não mexeu (era antigo). */
     enum Resultado { INSERIDO, ATUALIZADO, IGNORADO_ANTIGO }
 
+    /**
+     * Texto novo (28/12): o "Visto" do aviso "Nota no treino" também volta a não visto. Antes do upsert, enquanto a linha ainda
+     * tem o texto antigo; reenvio, registro antigo e texto igual não mexem.
+     */
+    private static final String REABRIR_AVISO = """
+            update aviso_nota_no_treino a set visto_em = null, visto_por = null
+            from nota_de_exercicio n
+            where a.nota_id = n.id and a.consultoria_id = ? and n.consultoria_id = ? and n.aluno_id = ?
+              and n.plano_versao_id = ? and n.exercicio_uid = ? and n.data = ?
+              and n.texto is distinct from ? and n.alterado_no_aparelho_em < ?
+            """;
+
     Resultado gravar(Linha l) {
+        if (l.texto() != null) {
+            jdbc.update(REABRIR_AVISO, l.consultoriaId(), l.consultoriaId(), l.alunoId(), l.planoVersaoId(), l.exercicioUid(),
+                    l.data(), l.texto(), Timestamp.from(l.alteradoNoAparelhoEm()));
+        }
         // xmax = 0 só na linha recém-inserida (numa atualização por ON CONFLICT a linha nova leva o xmax da transação).
         List<Boolean> gravados = jdbc.query(SQL, (rs, n) -> rs.getBoolean(1),
                 l.id(), l.consultoriaId(), l.alunoId(), l.planoVersaoId(), l.sessaoUid(), l.exercicioUid(), l.exercicioId(),

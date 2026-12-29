@@ -120,8 +120,8 @@ class AgenteIntegrationTest extends AbstractIntegrationTest {
     /** Uma alteração do assistente como as de antes: nenhuma ferramenta a cria mais, então vai direto ao banco. */
     private String alteracaoAntiga(String mensagemId, PlanoDeTreino p, long versaoDepois) {
         return jdbc.queryForObject("insert into agente_alteracao (id, consultoria_id, mensagem_id, tipo, plano_id, aluno_id,"
-                        + " titulo_antes, snapshot_antes, versao_depois, descricoes, campos) select gen_random_uuid(), consultoria_id, id,"
-                        + " 'TREINO', ?::uuid, ?, 'Plano de antes', '{}'::jsonb, ?, '[\"Mudança fictícia\"]'::jsonb, '[\"titulo\"]'::jsonb"
+                        + " titulo_antes, snapshot_antes, versao_depois) select gen_random_uuid(), consultoria_id, id,"
+                        + " 'TREINO', ?::uuid, ?, 'Plano de antes', '{}'::jsonb, ?"
                         + " from agente_mensagem where id = ?::uuid returning id::text",
                 String.class, p.planoId(), p.aluno(), versaoDepois, mensagemId);
     }

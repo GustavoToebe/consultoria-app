@@ -7,7 +7,7 @@ import java.time.LocalDate;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** A vigência do plano, sem banco nem relógio: fim do ciclo em curso (exclusivo), dia 29/30/31 e alerta de renovação. */
+/** A vigência do plano, sem banco nem relógio: último dia do ciclo em curso, dia 29/30/31 e alerta de renovação. */
 class VigenciaDoPlanoTest {
 
     private static LocalDate d(String iso) {
@@ -89,25 +89,28 @@ class VigenciaDoPlanoTest {
     @Test
     void mensalNaoTemAlertaDeRenovacaoENuncaVence() {
         VigenciaDoPlano v = de("2027-01-15", PeriodoDoPlano.MENSAL, "2027-04-20");
-        assertThat(v.termino()).isEqualTo(d("2027-05-15"));
-        assertThat(v.diasRestantes()).isEqualTo(25);
+        assertThat(v.termino()).isEqualTo(d("2027-05-14"));
+        assertThat(v.diasRestantes()).isEqualTo(24);
         assertThat(v.alerta()).isNull();
         assertThat(v.renovacaoProxima()).isFalse();
     }
 
     @Test
     void maioresQueUmMesAlertamPelosMesmosLimiares() {
-        // 42 dias: em dia; 40: próximo; hoje no fim do ciclo vira o seguinte (nunca vencido).
+        // 41 dias: em dia; 40: próximo; o último dia é 0 e o seguinte já é outro ciclo (nunca vencido).
         VigenciaDoPlano folgada = de("2027-01-01", PeriodoDoPlano.TRIMESTRAL, "2027-02-18");
-        assertThat(folgada.termino()).isEqualTo(d("2027-04-01"));
-        assertThat(folgada.diasRestantes()).isEqualTo(42);
+        assertThat(folgada.termino()).isEqualTo(d("2027-03-31"));
+        assertThat(folgada.diasRestantes()).isEqualTo(41);
         assertThat(folgada.alerta()).isEqualTo("EM_DIA");
-        VigenciaDoPlano limite = de("2027-01-01", PeriodoDoPlano.TRIMESTRAL, "2027-02-20");
+        VigenciaDoPlano limite = de("2027-01-01", PeriodoDoPlano.TRIMESTRAL, "2027-02-19");
         assertThat(limite.diasRestantes()).isEqualTo(40);
         assertThat(limite.alerta()).isEqualTo("PROXIMO_VENCIMENTO");
         assertThat(limite.renovacaoProxima()).isTrue();
+        VigenciaDoPlano ultimoDia = de("2027-01-01", PeriodoDoPlano.TRIMESTRAL, "2027-03-31");
+        assertThat(ultimoDia.termino()).isEqualTo(d("2027-03-31"));
+        assertThat(ultimoDia.diasRestantes()).isZero();
         VigenciaDoPlano noFim = de("2027-01-01", PeriodoDoPlano.TRIMESTRAL, "2027-04-01");
-        assertThat(noFim.termino()).isEqualTo(d("2027-07-01"));
+        assertThat(noFim.termino()).isEqualTo(d("2027-06-30"));
         assertThat(noFim.alerta()).isEqualTo("EM_DIA");
         assertThat(de("2027-01-01", PeriodoDoPlano.ANUAL, "2027-12-25").alerta()).isEqualTo("PROXIMO_VENCIMENTO");
     }
@@ -118,17 +121,18 @@ class VigenciaDoPlanoTest {
         VigenciaDoPlano dentro = de("2027-01-15", PeriodoDoPlano.PARCELA_UNICA, "2027-01-20");
         assertThat(dentro.alerta()).isEqualTo("PROXIMO_VENCIMENTO");
         assertThat(dentro.renovacaoProxima()).isTrue();
-        assertThat(de("2027-01-15", PeriodoDoPlano.PARCELA_UNICA, "2027-02-15").alerta()).isEqualTo("PROXIMO_VENCIMENTO");
+        assertThat(de("2027-01-15", PeriodoDoPlano.PARCELA_UNICA, "2027-02-14").alerta()).isEqualTo("PROXIMO_VENCIMENTO");
         VigenciaDoPlano passada = de("2027-01-15", PeriodoDoPlano.PARCELA_UNICA, "2027-04-20");
-        assertThat(passada.termino()).isEqualTo(d("2027-02-15"));
-        assertThat(passada.diasRestantes()).isEqualTo(-64);
+        assertThat(passada.termino()).isEqualTo(d("2027-02-14"));
+        assertThat(passada.diasRestantes()).isEqualTo(-65);
         assertThat(passada.alerta()).isNull();
         assertThat(passada.renovacaoProxima()).isFalse();
         // Encerrou sem renovar: de 1 a 30 dias depois do término (o dia do término ainda é o último do ciclo).
-        assertThat(de("2027-01-15", PeriodoDoPlano.PARCELA_UNICA, "2027-02-15").encerrouSemRenovar()).isFalse();
-        assertThat(de("2027-01-15", PeriodoDoPlano.PARCELA_UNICA, "2027-02-16").encerrouSemRenovar()).isTrue();
-        assertThat(de("2027-01-15", PeriodoDoPlano.PARCELA_UNICA, "2027-03-17").encerrouSemRenovar()).isTrue();
-        assertThat(de("2027-01-15", PeriodoDoPlano.PARCELA_UNICA, "2027-03-18").encerrouSemRenovar()).isFalse();
+        assertThat(de("2027-01-15", PeriodoDoPlano.PARCELA_UNICA, "2027-02-14").diasRestantes()).isZero();
+        assertThat(de("2027-01-15", PeriodoDoPlano.PARCELA_UNICA, "2027-02-14").encerrouSemRenovar()).isFalse();
+        assertThat(de("2027-01-15", PeriodoDoPlano.PARCELA_UNICA, "2027-02-15").encerrouSemRenovar()).isTrue();
+        assertThat(de("2027-01-15", PeriodoDoPlano.PARCELA_UNICA, "2027-03-16").encerrouSemRenovar()).isTrue();
+        assertThat(de("2027-01-15", PeriodoDoPlano.PARCELA_UNICA, "2027-03-17").encerrouSemRenovar()).isFalse();
         assertThat(passada.encerrouSemRenovar()).isFalse();
         // Contratação futura longe do início: o término ainda está além da janela.
         VigenciaDoPlano longe = VigenciaDoPlano.de(d("2027-06-01"), PeriodoDoPlano.PARCELA_UNICA, d("2027-06-01"), d("2027-01-15"));

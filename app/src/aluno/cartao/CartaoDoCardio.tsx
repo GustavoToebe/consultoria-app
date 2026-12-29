@@ -8,6 +8,7 @@ import { contraste } from '../../tema/tokens';
 import {
   alturaDoDesenho, coluna, compor, consultoriaNoCartao, escritor, icone, linha, MARGEM, rodapeOvertraining, UTIL, VERMELHO, type Bloco, type Parada, type Parte,
 } from './blocosDoCartao';
+import { ICONES_DO_CARDIO } from './iconesDoCardio';
 import { SvgDoCartao } from './SvgDoCartao';
 
 export const ID_DO_CARTAO_DO_CARDIO = 'imagem-do-cardio';
@@ -27,22 +28,6 @@ export interface DadosDoCartaoDoCardio {
   /** "Segunda · 21/12". */
   linhaDoDia: string;
 }
-
-/** Ícones em 24 × 24, num traço só. Bike, caminhada, remo, natação, força e "outro" são do Lucide; os aparelhos sem ícone lá foram desenhados aqui. */
-const ICONES: Record<LinhaDoHoje['tipo'], string> = {
-  FORCA: 'M17.596 12.768a2 2 0 1 0 2.829-2.829l-1.768-1.767a2 2 0 0 0 2.828-2.829l-2.828-2.828a2 2 0 0 0-2.829 2.828l-1.767-1.768a2 2 0 1 0-2.829 2.829zM2.5 21.5l1.4-1.4M20.1 3.9l1.4-1.4M5.343 21.485a2 2 0 1 0 2.829-2.828l1.767 1.768a2 2 0 1 0 2.829-2.829l-6.364-6.364a2 2 0 1 0-2.829 2.829l1.768 1.767a2 2 0 0 0-2.828 2.829zM9.6 14.4l4.8-4.8',
-  BIKE: 'M15 17.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0M2 17.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0M14 5a1 1 0 1 0 2 0a1 1 0 1 0-2 0M12 17.5V14l-3-3 4-3 2 3h2',
-  CAMINHADA: 'M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0ZM20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0ZM16 17h4M4 13h4',
-  REMO: 'M18 17a1 1 0 0 0-1 1v1a2 2 0 1 0 2-2zM20.97 3.61a.45.45 0 0 0-.58-.58C10.2 6.6 6.6 10.2 3.03 20.39a.45.45 0 0 0 .58.58C13.8 17.4 17.4 13.8 20.97 3.61M6.707 6.707l10.586 10.586M7 5a2 2 0 1 0-2 2h1a1 1 0 0 0 1-1z',
-  NATACAO: 'M2 12q2.5 2 5 0t5 0 5 0 5 0M2 19q2.5 2 5 0t5 0 5 0 5 0M2 5q2.5 2 5 0t5 0 5 0 5 0',
-  OUTRO: 'M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2',
-  // Quem corre.
-  CORRIDA_AO_AR_LIVRE: 'M13.5 4a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M6 11l2.5-3.5L13 8l-3 6 4 3-1 5M10 14l-1.5 3.5L4 18M13 8l2.5 3.5L19 12',
-  // Quem corre sobre a esteira.
-  ESTEIRA: 'M10.5 3a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0M5 9l2-2.5 3.8.5-2.3 4.5 3 2.2-.8 3.3M8.5 11.5L7.3 14 4 14.4M10.8 7l1.9 2.4 2.3.1M2 21h17l2.5-13H18',
-  ESCADA: 'M2 21h5v-4.5h5V12h5V7.5h5M2 14.5l9-9M7 5h4.5v4.5',
-  ELIPTICO: 'M3 18a9 3.2 0 1 0 18 0a9 3.2 0 1 0-18 0M7 17L9.5 4M9.5 4H7M17 17L14.5 4M14.5 4H17M12 9v5.5',
-};
 
 /** Vão mínimo entre a consultoria, a lista e o rodapé. */
 const RESPIRO = 20;
@@ -67,7 +52,7 @@ function desenhar(d: DadosDoCartaoDoCardio, layout: LayoutDoCardio, fundo: Fundo
     return {
       ...montar(coluna(22, [
         coluna(14, [
-          linha([icone(ICONES[tipo], MARGEM, 32, c.texto, 2, c.contorno), cabendo(nome, UTIL - 44, { tamanho: 20, peso: 700, x: MARGEM + 44 })]),
+          linha([icone(ICONES_DO_CARDIO[tipo], MARGEM, 32, c.texto, 2, c.contorno), cabendo(nome, UTIL - 44, { tamanho: 20, peso: 700, x: MARGEM + 44 })]),
           numero,
           t(d.cardio.linhaDoDia, { tamanho: 14, ...apoio(0.85) }),
         ]),
@@ -83,7 +68,7 @@ function desenhar(d: DadosDoCartaoDoCardio, layout: LayoutDoCardio, fundo: Fundo
       coluna(4, [cabendo(d.tituloDoHoje, UTIL, { tamanho: 40, peso: 800, linha: 1 }), t(d.linhaDoDia, { tamanho: 14, ...apoio(0.85) })]),
       coluna(14, [
         ...linhas.map((l) => linha([
-          icone(ICONES[l.tipo], MARGEM, 26, c.texto, 2, c.contorno),
+          icone(ICONES_DO_CARDIO[l.tipo], MARGEM, 26, c.texto, 2, c.contorno),
           coluna(2, [
             cabendo(l.nome, UTIL - 40, { tamanho: 17, peso: 700, linha: 1.2, x: MARGEM + 40 }, 2),
             cabendo(l.texto, UTIL - 40, { tamanho: 13, x: MARGEM + 40, ...apoio(0.85) }),

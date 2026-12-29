@@ -379,7 +379,7 @@ test('(b) peso livre, halter e peso do corpo com "em placas" guardado: sem selet
   await page.keyboard.press('Escape');
   await expect(historicoDoSupino).toHaveCount(0);
 
-  // Uma série marcada e outra só preenchida: o "Salvar treino" marca a preenchida em kg. A 2 abre antes (sanfona); marcada,
+  // Uma série marcada e outra só preenchida: a preenchida se salva sozinha em kg (28/12). A 2 abre antes (sanfona); marcada,
   // a aberta volta a ser a 1.
   await abrirSerie(page, 2);
   await carga(page, 2).fill('40');
@@ -395,7 +395,6 @@ test('(b) peso livre, halter e peso do corpo com "em placas" guardado: sem selet
   await page.getByRole('button', { name: 'Concluir treino', exact: true }).last().click();
   await expect(page.getByRole('heading', { name: 'Salvar treino' })).toBeVisible();
   await page.getByRole('button', { name: 'Salvar treino', exact: true }).click();
-  await page.getByRole('alertdialog', { name: 'Séries sem marcar' }).getByRole('button', { name: 'Marcar e salvar' }).click();
   await expect.poll(() => ultimoDaSerie(api.pedidos, 'sup-1')).toMatchObject({ carga: 42.5, repeticoes: 8, concluida: true });
   const sup1 = ultimoDaSerie(api.pedidos, 'sup-1');
   expect(sup1?.placas ?? null).toBeNull();

@@ -47,6 +47,25 @@ export function vistoDaNota(
 export const chaveDaNota = (n: { planoVersaoId: string; exercicioUid: string; data: string }): string =>
   `${n.planoVersaoId}|${n.exercicioUid}|${n.data}`;
 
+/**
+ * As notas de um exercício da biblioteca por data, para marcar o ponto no Progresso. A do aparelho vale sobre a do servidor
+ * da mesma chave, inclusive apagada (texto nulo). Dois treinos no mesmo dia com nota: os textos juntos.
+ */
+export function notasPorData<N extends { planoVersaoId: string; exercicioUid: string; exercicioId: string | null; data: string; texto: string | null }>(
+  exercicioId: string,
+  doServidor: readonly N[],
+  doAparelho: readonly Pick<N, 'planoVersaoId' | 'exercicioUid' | 'exercicioId' | 'data' | 'texto'>[],
+): ReadonlyMap<string, string> {
+  const fundidas = new Map([...doServidor, ...doAparelho].map((n) => [chaveDaNota(n), n]));
+  const porData = new Map<string, string>();
+  for (const n of fundidas.values()) {
+    if (n.exercicioId !== exercicioId || !n.texto) continue;
+    const outra = porData.get(n.data);
+    porData.set(n.data, outra ? `${outra} · ${n.texto}` : n.texto);
+  }
+  return porData;
+}
+
 /** Uma "última vez": a nota mais recente do exercício da biblioteca. */
 export interface UltimaNota {
   exercicioId: string;

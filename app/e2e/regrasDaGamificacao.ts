@@ -40,7 +40,7 @@ export const EMBLEMAS_DAS_REGRAS: EmblemaDasRegras[] = [
   ...ler('Emblema').matchAll(/^ {4}([A-Z0-9_]+)\((?:Familia\.)?([A-Z_]+), (?:Criterio\.)?[A-Z_]+, \d+, (\d+), ([A-Z]+), "([^"]+)", "([^"]+)"\)/gm),
 ].map(([, codigo, familia, grau, raridade, nome, comoGanha]) => ({
   codigo, nome, comoGanha, familia: familia as EmblemaDasRegras['familia'], familiaNome: FAMILIA[familia], nivel: Number(grau),
-  raridade: raridade as Raridade, raridadeNome: RARIDADE[raridade as Raridade].nome, xp: familia === 'DIARIO' ? 0 : RARIDADE[raridade as Raridade].xp,
+  raridade: raridade as Raridade, raridadeNome: RARIDADE[raridade as Raridade].nome, xp: familia === 'DIARIO' || familia === 'CARDIO' ? 0 : RARIDADE[raridade as Raridade].xp,
   secreto: familia === 'SECRETO', privado: familia === 'DIARIO', ganharam: null,
 }));
 

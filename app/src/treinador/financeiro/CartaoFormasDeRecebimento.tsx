@@ -1,5 +1,5 @@
 import { Trash2 } from 'lucide-react-native';
-import { useRef, useState, type ReactNode } from 'react';
+import { createContext, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View, type KeyboardTypeOptions, type StyleProp, type TextInput, type TextInputProps, type ViewStyle } from 'react-native';
 
 import type { SituacaoHomologacao } from '../../api/financeiroOvertrainingPay';
@@ -38,6 +38,9 @@ import { CampoEmDestaque, ConfiguracaoDaForma } from './BlocoDaForma';
 import { ColunasDoRecebimento, PREENCHER_A_COLUNA } from './ColunasDoRecebimento';
 import { PreviaDoRecebimento } from './PreviaDoRecebimento';
 import { useSecaoDoSalvar } from './SalvarDoRecebimento';
+
+/** Para a homologação (renderizada aqui dentro) buscar as formas de novo quando o servidor desliga uma delas. */
+export const RecarregarAsFormas = createContext<() => void>(() => {});
 
 const TITULO = 'Formas de recebimento';
 const DESCRICAO = 'Como o aluno pode pagar as cobranças, na Conta dele.';
@@ -167,7 +170,7 @@ export function CartaoFormasDeRecebimento({
     <ColunasDoRecebimento
       tresColunas={tresColunas}
       formas={cartao}
-      homologacao={comHomologacao ? homologacao : null}
+      homologacao={comHomologacao ? <RecarregarAsFormas value={recarregar}>{homologacao}</RecarregarAsFormas> : null}
       integracoes={integracoes}
       previa={podeLer ? (
         <PreviaDoRecebimento
@@ -459,7 +462,7 @@ function Formulario({
                     {estado.chaveConfigurada && estado.tipoChave === estado.tipoChaveGravado ? (
                       <LinhaDeAcoes>
                         {/* O campo some ao tocar: o foco vai ao "Trocar a chave", que volta no lugar dele (senão cairia no início da página). */}
-                        <Botao rotulo="Manter a chave gravada" tipo="fantasma" style={estilos.fantasmaNaColuna}
+                        <Botao rotulo="Manter a chave gravada" tipo="secundario"
                           aoTocar={() => { setTrocando(false); mudar({ chave: '' }, 'chave'); requestAnimationFrame(() => refTrocar.current?.focus()); }} />
                       </LinhaDeAcoes>
                     ) : null}
@@ -534,8 +537,6 @@ const estilos = StyleSheet.create({
   // Valor e botão da chave são um grupo (8); até o grupo seguinte, o `secao` (12) mais a margem: o dobro (30/11, estava colado).
   chave: { gap: espaco(1) },
   grupoDaChave: { marginBottom: espaco(0.5) },
-  // O fantasma não tem contorno: sem o recuo do preenchimento, o texto dele começa na mesma borda dos rótulos dos campos.
-  fantasmaNaColuna: { marginLeft: -espaco(2) },
   resumo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1), paddingTop: espaco(1) },
   // `flexShrink`: sem ele (padrão 0 na web) a fila não cabe na linha e os selos vazam do cartão em vez de quebrar (390 px).
   selos: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(0.5), flexShrink: 1, minWidth: 0 },

@@ -482,8 +482,10 @@ describe('desktop/ProvedorDesktop', () => {
     );
 
     dispararTecla({ key: 'w', ctrlKey: true });
-    // Antes de fechar, a auxiliar confere o que falta salvar.
-    await act(() => new Promise<void>((r) => setTimeout(r, 300)));
+    // Antes de fechar, a auxiliar confere o que falta salvar (duas esperas em série): prazo fixo falhava na CI carregada.
+    for (let i = 0; i < 80 && !mockInvocarComando.mock.calls.some(([c]) => c === 'fechar_janela_atual'); i++) {
+      await act(() => new Promise<void>((r) => setTimeout(r, 50)));
+    }
     expect(mockInvocarComando).toHaveBeenCalledWith('fechar_janela_atual');
   });
 

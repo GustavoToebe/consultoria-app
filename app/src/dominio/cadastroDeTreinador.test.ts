@@ -1,8 +1,8 @@
 import { ErroApi } from '@plataforma/web';
 
 import {
-  avisoDoCep, CADASTRO_VAZIO, cadastroComCep, CAMPOS_DO_CADASTRO, CONTATOS_DO_CADASTRO, corpoDoPedido, errosDoPasso, errosDoPedido, falhaDaConfirmacao,
-  LINK_TESTE_JA_USADO, mascaraDoDocumentoDoTipo, passoComErro, rotuloDoNomeCobranca, TEXTO_CADASTRO_FECHADO, TEXTO_SEM_INTERNET, textoDoEnvio,
+  avisoDoCep, CADASTRO_VAZIO, cadastroComCep, CAMPOS_DO_CADASTRO, CONTATOS_DO_CADASTRO, corpoDoPedido, errosDoPasso, errosDoPedido, falhaDaConfirmacao, saudacaoDoCadastro,
+  LINK_TESTE_JA_USADO, mascaraDoDocumentoDoTipo, passoComErro, rotuloDoNomeCobranca, TEXTO_CADASTRO_FECHADO, TEXTO_SEM_INTERNET, textoDoEnvio, textoDoLinkInvalido,
   textoFixoDoPedido, type PedidoDeCadastro,
 } from './cadastroDeTreinador';
 import { codigoDoFragmento } from './linkDeConvite';
@@ -104,12 +104,18 @@ describe('cadastro de treinador com confirmação de e-mail', () => {
     expect(LINK_TESTE_JA_USADO).toBe(`https://wa.me/5545998108716?text=${encodeURIComponent('Oi! Já usei o teste do Overtraining e quero continuar.')}`);
   });
 
-  it('o texto do envio é o mesmo para qualquer e-mail, só muda o endereço, e diz a validade', () => {
-    const a = textoDoEnvio(' ana@exemplo.test ');
-    const b = textoDoEnvio('bia@exemplo.test');
+  it('o texto do envio é o mesmo para qualquer e-mail, só muda o endereço, e diz a validade configurada', () => {
+    const a = textoDoEnvio(' ana@exemplo.test ', 72);
+    const b = textoDoEnvio('bia@exemplo.test', 72);
     expect(a).toContain('ana@exemplo.test.');
-    expect(a).toContain('48 horas');
+    expect(a).toContain('Ele vale por 72 horas.');
     expect(a.replace('ana@exemplo.test', 'X')).toBe(b.replace('bia@exemplo.test', 'X'));
+  });
+
+  it('o prazo vem da configuração: singular em 1 hora e nenhum número sem ela', () => {
+    expect(textoDoLinkInvalido(1)).toContain('O link vale por 1 hora e só o mais recente funciona.');
+    expect(textoDoEnvio('ana@exemplo.test')).not.toMatch(/vale por/);
+    expect(textoDoLinkInvalido()).toBe('Só o mais recente funciona. Faça o cadastro de novo para receber outro.');
   });
 
   it('o código do link vem do fragmento (#codigo=); sem ele não há link', () => {
@@ -130,9 +136,17 @@ describe('cadastro de treinador com confirmação de e-mail', () => {
     expect(falhaDaConfirmacao(new ErroApi(404, 'CADASTRO_LINK_INVALIDO', 'x'))).toBe('link-invalido');
     expect(falhaDaConfirmacao(new ErroApi(404, null, 'x'))).toBe('link-invalido');
     expect(falhaDaConfirmacao(new ErroApi(409, 'CADASTRO_CONVITE_DA_CONTRATACAO', 'x'))).toBe('convite-da-contratacao');
+    expect(falhaDaConfirmacao(new ErroApi(409, 'TERMOS_DESATUALIZADOS', 'x'))).toBe('termos-desatualizados');
     expect(falhaDaConfirmacao(new ErroApi(400, null, 'A senha é curta.'))).toBe('formulario');
     expect(falhaDaConfirmacao(new ErroApi(429, 'LOGIN_LIMITADO', 'x'))).toBe('formulario');
     expect(falhaDaConfirmacao(new ErroApi(0, null, 'x'))).toBe('formulario');
+  });
+
+  it('a saudação leva só a primeira palavra do nome, e nenhuma com dígito, barra, dois-pontos ou arroba', () => {
+    expect(saudacaoDoCadastro('  Pessoa Fictícia ')).toBe('Olá, Pessoa');
+    for (const nome of ['', 'Pessoa2 Fictícia', 'exemplo.test/x', 'https:exemplo', 'pessoa@exemplo.test']) {
+      expect(saudacaoDoCadastro(nome)).toBe('Olá');
+    }
   });
 
   it('com o cadastro fechado, os dois WhatsApps levam a mensagem pronta da demonstração', () => {

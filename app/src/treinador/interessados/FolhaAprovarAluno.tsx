@@ -1,4 +1,3 @@
-import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { ClipboardList, Copy, Dumbbell, FileSignature, Gift, KeyRound, Link, Send, UserPlus, Wallet } from 'lucide-react-native';
 import { useRef, useState, type RefObject } from 'react';
@@ -55,6 +54,7 @@ import { useAvisoDoPlano } from '../../ui/useAvisoDoPlano';
 import { useCarregar } from '../../ui/useCarregar';
 import { CampoMoeda } from '../financeiro/comum';
 import { useLayoutsAtivos } from '../layouts/useLayoutsAtivos';
+import { copiarOuFalhar } from '../../ui/copiarOuFalhar';
 
 const SEM_PLANO = null;
 const CARREGANDO_A_MENSAGEM = 'Carregando a mensagem…';
@@ -514,7 +514,7 @@ export function useAlunoAprovado({ dados, resultado: r, aoAbrirFicha }: {
   };
   const copiar = () => {
     if (mensagem === null) return;
-    Clipboard.setStringAsync(mensagem).then(
+    copiarOuFalhar(mensagem).then(
       () => avisar('Mensagem copiada.', 'sucesso'),
       () => avisar('Não foi possível copiar. Selecione e copie à mão.', 'perigo'),
     );

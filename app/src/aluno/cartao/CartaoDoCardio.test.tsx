@@ -1,8 +1,8 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 import type { TipoDeRegistroDeCardio } from '../../api/tipos';
 import { imagemDoCardio, type LinhaDoHoje, type RegistroDaImagem } from '../../dominio/cartaoDoCardio';
-import type { FundoDoCartao, Proporcao } from '../../dominio/cartaoDoTreino';
-import { fundosDoLayout, LAYOUTS_DO_CARDIO, type LayoutDoCardio } from '../../dominio/layoutsDoCartao';
+import { fundosDisponiveis, type FundoDoCartao, type Proporcao } from '../../dominio/cartaoDoTreino';
+import { LAYOUTS_DO_CARDIO, type LayoutDoCardio } from '../../dominio/layoutsDoCartao';
 import { TIPOS_DE_REGISTRO } from '../../dominio/registroDeCardio';
 import { CartaoDoCardio, inicioDosTextosDoCardio, rotuloDoCartaoDoCardio, type DadosDoCartaoDoCardio } from './CartaoDoCardio';
 
@@ -42,7 +42,7 @@ function desenho(d: DadosDoCartaoDoCardio, layout: LayoutDoCardio, fundo: FundoD
 }
 
 it('em cada layout, fundo e formato: consultoria em cima, "Overtraining" embaixo, nada fora da margem nem "—"', () => {
-  for (const { id } of LAYOUTS_DO_CARDIO) for (const proporcao of PROPORCOES) for (const fundo of fundosDoLayout(id, true)) {
+  for (const { id } of LAYOUTS_DO_CARDIO) for (const proporcao of PROPORCOES) for (const fundo of fundosDisponiveis(true)) {
     const { textos } = desenho({ ...BASE, hoje: linhas(9) }, id, fundo, proporcao);
     expect(textos.find((e) => e.texto === 'EQUIPE TESTE')!.y).toBeLessThan(60);
     expect(textos.find((e) => e.texto === 'Overtraining')!.y).toBeGreaterThan(ALTURA[proporcao] - 40);

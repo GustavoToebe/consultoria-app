@@ -78,6 +78,13 @@ class AvisoDePrivacidadeDaIaTest {
                         "manter a comunidade, as conquistas e o ranking entre os alunos da consultoria",
                         "Outros alunos da mesma consultoria veem só o que está em **Comunidade e ranking**, abaixo",
                         "entram automaticamente", "Peso, medidas, dieta e saúde não aparecem para os colegas")
+                .contains("o seu voto em enquete", "quem também participa vê no placar o seu nome",
+                        "o seu nome continua no que você publica ou comenta, nos votos em enquetes e no placar",
+                        "o contrato que você ou o responsável assinou", "o texto pode ter CPF e endereço",
+                        "apagados 5 anos depois do fim da contratação", "da assinatura ou da exclusão da conta, o que vier por último", "para definir quem assina o contrato",
+                        "para a equipe ver o seu aniversário e para a mensagem de parabéns",
+                        "o CPF e o endereço (quando informados)", "**Cobranças e contrato:**", "os dados do responsável financeiro",
+                        "cuidar das cobranças e dos lembretes delas, preparar e assinar o contrato")
                 .contains("os dados do cardio que você informar, como batimento médio, calorias e esforço",
                         "o cardio que você registrar (data, tipo, tempo, distância e ajustes do aparelho)",
                         "tempo e distância do cardio, ficam sem o que identifica você; batimento, calorias e esforço do cardio são apagados")

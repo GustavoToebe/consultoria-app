@@ -1,4 +1,4 @@
-import { Check, FileUp, RefreshCw, X } from 'lucide-react-native';
+import { Check, FileUp, Info, RefreshCw, X } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
@@ -8,8 +8,8 @@ import type { FonteDoAgente, PrevisaoDaFonte } from '../../../api/tipos';
 import { useFecharComAviso } from '../../../comunidade/useFecharComAviso';
 import { tamanhoParaTela } from '../../../dominio/assistenteDaImportacao';
 import {
-  camposDosUsos, FONTES_MAXIMAS, FORMATOS_DA_FONTE, LIMITE_DO_ARQUIVO_DA_FONTE, motivoDaPrevisao, motivoDoArquivoDaFonte, motivoParaNaoEnviar, NOME_MAXIMO_DA_FONTE, resumoDoEnvio,
-  TEXTO_MAXIMO_DA_FONTE, TIPOS_DA_FONTE, TODOS_OS_USOS, USOS_DA_FONTE, type SituacaoDoArquivo, type UsoDaFonte,
+  FONTES_MAXIMAS, FORMATOS_DA_FONTE, LIMITE_DO_ARQUIVO_DA_FONTE, motivoDaPrevisao, motivoDoArquivoDaFonte, motivoParaNaoEnviar, NOME_MAXIMO_DA_FONTE, resumoDoEnvio,
+  TEXTO_MAXIMO_DA_FONTE, TIPOS_DA_FONTE, TODOS_OS_USOS, USOS_DA_FONTE, usosDoEnvio, type SituacaoDoArquivo, type UsoDaFonte,
 } from '../../../dominio/fontesDoAgente';
 import { inteiroComMilhar, plural } from '../../../dominio/formatos';
 import { novoUid } from '../../../dominio/uid';
@@ -26,9 +26,11 @@ import { codigoApi, separarErros, textoDoErro } from '../../../ui/erros';
 import { Folha } from '../../../ui/Folha';
 import { IconeBotao } from '../../../ui/IconeBotao';
 import { Texto } from '../../../ui/Texto';
-import { ContadorDeCaracteres } from '../../dieta/ContadorDeCaracteres';
+import { ContadorDeCaracteres } from '../../../ui/ContadorDeCaracteres';
 import { escolherDocumentos } from '../../importacao/escolherDocumentos';
 import { formulario, type ArquivoEscolhido } from '../../importacao/formularioDaImportacao';
+import { BotaoDeTexto } from '../../treino/BotaoDeAbrir';
+import { O_QUE_ACONTECE, OQueAconteceComOArquivo } from '../explicacao/explicacoes';
 import { QUEBRA } from './CartaoDaFonte';
 
 interface Item {
@@ -99,6 +101,7 @@ export function FolhaAdicionarFontes({ quantas, aoFechar, aoAdicionar, aoTermina
   const [usos, setUsos] = useState<readonly UsoDaFonte[]>(TODOS_OS_USOS);
   const [possoUsar, setPossoUsar] = useState(false);
   const [enviando, setEnviando] = useState(false);
+  const [explicando, setExplicando] = useState(false);
   const aberta = useRef(true);
   useEffect(() => { aberta.current = true; return () => { aberta.current = false; }; }, []);
 
@@ -148,7 +151,7 @@ export function FolhaAdicionarFontes({ quantas, aoFechar, aoAdicionar, aoTermina
         const dados = await formulario(i.arquivo);
         dados.append('pedidoId', i.pedidoId);
         dados.append('possoUsar', 'true');
-        for (const [uso, vale] of Object.entries(camposDosUsos(usos))) dados.append(uso, String(vale));
+        for (const [uso, vale] of Object.entries(usosDoEnvio(usos))) dados.append(uso, String(vale));
         aoAdicionar(await enviarFonte(dados));
         enviadas += 1;
         mudar(i.pedidoId, { situacao: 'ENVIADO' });
@@ -169,7 +172,7 @@ export function FolhaAdicionarFontes({ quantas, aoFechar, aoAdicionar, aoTermina
   };
   const enviarTexto = async () => {
     try {
-      aoAdicionar(await enviarTextoComoFonte({ pedidoId: pedidoDoTexto, nome: nome.trim(), texto, possoUsar, ...camposDosUsos(usos) }));
+      aoAdicionar(await enviarTextoComoFonte({ pedidoId: pedidoDoTexto, nome: nome.trim(), texto, possoUsar, ...usosDoEnvio(usos) }));
       aoTerminar(1);
     } catch (e) {
       if (desligou(e)) return;
@@ -220,7 +223,12 @@ export function FolhaAdicionarFontes({ quantas, aoFechar, aoAdicionar, aoTermina
       )}
       <ChipsMultiplos rotulo="Usar em" opcoes={USOS_DA_FONTE} marcados={usos} aoMudar={(m) => { if (!enviando) setUsos(m); }} />
       <CaixaSelecao rotulo="Posso usar este material" ajuda="É meu ou tenho autorização para usar." marcado={possoUsar} aoMudar={setPossoUsar} desabilitado={enviando} />
-      <Texto variante="pequeno">CPF, contato e nome de aluno são tirados antes de guardar. O resumo gasta créditos de IA; sem créditos, a fonte entra sem ele.</Texto>
+      <View style={estilos.antesDeEnviar}>
+        <Texto variante="pequeno">O resumo gasta créditos de IA. Sem créditos, a fonte entra sem ele.</Texto>
+        <BotaoDeTexto texto={O_QUE_ACONTECE} Icone={Info} aoTocar={() => setExplicando(true)} />
+      </View>
+      {/* Por cima, sem desmontar esta: o que já foi escolhido continua aqui ao voltar. */}
+      {explicando ? <Folha visivel titulo={O_QUE_ACONTECE} aoFechar={() => setExplicando(false)}><OQueAconteceComOArquivo /></Folha> : null}
       {aviso}
     </Folha>
   );
@@ -234,4 +242,5 @@ const estilos = StyleSheet.create({
   nome: { fontFamily: fontesDeTexto.semi },
   alvo: { width: ALVO_TOQUE, height: ALVO_TOQUE, alignItems: 'center', justifyContent: 'center' },
   campo: { gap: espaco(1) },
+  antesDeEnviar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: espaco(2) },
 });

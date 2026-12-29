@@ -1,6 +1,6 @@
 import { ErroApi, somenteDigitos } from '@plataforma/web';
 import { useEffect, useRef, useState } from 'react';
-import { Redirect, router } from 'expo-router';
+import { Redirect } from 'expo-router';
 import { BackHandler, Linking, Platform, StyleSheet, View, type TextInput } from 'react-native';
 
 import { buscarCepDoCadastro, cadastrarTreinador } from '../api/rotas';
@@ -12,10 +12,10 @@ import {
 } from '../dominio/cadastroDeTreinador';
 import { mascaraCep } from '../dominio/cadastroDoAluno';
 import { mensagemDaVerificacao, MOTIVO_VERIFICACAO_FALHOU } from '../dominio/verificacaoHumana';
-import { CabecalhoDoPasso, CamposDoPasso, EnderecoDoCadastro, QuemRecebeNoCadastro } from '../publico/cadastro/PartesDoCadastro';
+import { CabecalhoDoPasso, CamposDoPasso, EnderecoDoCadastro, LinkDeLeitura, QuemRecebeNoCadastro } from '../publico/cadastro/PartesDoCadastro';
 import { useSessao } from '../sessao/SessaoProvider';
 import { useTema } from '../tema/TemaProvider';
-import { espaco, fontes } from '../tema/tokens';
+import { espaco } from '../tema/tokens';
 import { Botao } from '../ui/Botao';
 import { Campo } from '../ui/Campo';
 import { CampoDeTelefone } from '../ui/CampoDeTelefone';
@@ -40,8 +40,8 @@ const OPCOES_DO_TIPO: { valor: TipoPessoa; rotulo: string }[] = [
  * Cadastro de treinador em 3 passos (`docs/planos/cadastro-em-teste.md`, A2): Conta (consultoria, seu nome, e-mail), Dados
  * (tipo, CPF ou CNPJ, nome ou razão social da cobrança, WhatsApp) e Endereço (CEP com busca, rua, número, complemento, bairro,
  * cidade, UF), sem senha. "Continuar" confere só o passo atual; "Voltar" (e o voltar do navegador ou do aparelho) não perde
- * nada: o que foi digitado mora só no estado desta tela, nunca no aparelho. Os termos e a verificação humana ficam no último
- * passo, com o "Criar conta". A API responde igual exista o e-mail ou não e manda o link `/cadastro-confirmar#codigo=...`;
+ * nada: o que foi digitado mora só no estado desta tela, nunca no aparelho. Os links dos termos e a verificação humana ficam no
+ * último passo, com o "Criar conta"; o aceite é na confirmação (`/cadastro-confirmar`). A API responde igual exista o e-mail ou não e manda o link `/cadastro-confirmar#codigo=...`;
  * a conta nasce só na confirmação. Depois do envio, "Confira seu e-mail" com reenviar, corrigir e a linha fixa para quem já
  * usou o teste. Com o cadastro fechado (ou a configuração que não chegou), um convite pelo WhatsApp no lugar do formulário.
  */
@@ -279,7 +279,7 @@ export default function Cadastro() {
       <TelaPublica titulo="Confira seu e-mail">
         <Cartao>
           <View accessibilityLiveRegion="polite" style={estilos.textos}>
-            <Texto>{textoDoEnvio(enviadoPara)}</Texto>
+            <Texto>{textoDoEnvio(enviadoPara, verificacao.cadastroValidadeHoras)}</Texto>
             <Texto variante="suave">{TEXTO_NAO_CHEGOU}</Texto>
           </View>
           {reenviado ? <Alerta tom="sucesso" texto={TEXTO_REENVIADO} /> : null}
@@ -336,7 +336,7 @@ export default function Cadastro() {
         {passo === 3 ? (
           <>
             <Texto variante="pequeno">
-              Ao criar a conta, você concorda com os <LinkDeLeitura caminho="/termos-de-uso" texto="Termos de uso" /> e a{' '}
+              No último passo, pelo link do e-mail, você lê e aceita os <LinkDeLeitura caminho="/termos-de-uso" texto="Termos de uso" /> e a{' '}
               <LinkDeLeitura caminho="/privacidade" texto="Política de privacidade" />.
             </Texto>
             {widget}
@@ -350,21 +350,6 @@ export default function Cadastro() {
         <LinkTexto href="/treinador/entrar" texto="Já tenho conta" />
       </View>
     </TelaPublica>
-  );
-}
-
-/**
- * Link para os termos ou a privacidade no meio da frase. Na web abre noutra aba: o cadastro não sai da tela (o digitado mora só
- * nela e o voltar do navegador é o dos passos). No celular entra na pilha por cima, e voltar devolve o cadastro como estava.
- */
-function LinkDeLeitura({ caminho, texto }: { caminho: '/termos-de-uso' | '/privacidade'; texto: string }) {
-  const { cores } = useTema();
-  const abrir = () => {
-    if (Platform.OS === 'web' && typeof window !== 'undefined') window.open(caminho, '_blank', 'noopener');
-    else router.push(caminho);
-  };
-  return (
-    <Texto variante="pequeno" accessibilityRole="link" onPress={abrir} style={[estilos.link, { color: cores.texto }]}>{texto}</Texto>
   );
 }
 
@@ -401,6 +386,5 @@ function ConviteDoCadastro() {
 const estilos = StyleSheet.create({
   textos: { gap: espaco(1) },
   links: { alignItems: 'center', marginTop: espaco(1) },
-  link: { textDecorationLine: 'underline', fontFamily: fontes.semi },
   jaUsou: { gap: espaco(1), borderTopWidth: 1, paddingTop: espaco(2) },
 });

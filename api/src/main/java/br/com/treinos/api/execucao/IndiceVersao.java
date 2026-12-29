@@ -5,6 +5,7 @@ import br.com.treinos.api.treino.ConteudoTreino;
 import br.com.treinos.api.treino.ConteudoTreino.ExercicioPlano;
 import br.com.treinos.api.treino.ConteudoTreino.Serie;
 import br.com.treinos.api.treino.ConteudoTreino.Sessao;
+import br.com.treinos.api.treino.PedidoDoCardio;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -50,6 +51,8 @@ public final class IndiceVersao {
     /** Pasta do plano desta versão; nula = plano sem pasta (a trava da pasta concluída não vale). */
     private final UUID pastaId;
     private final Map<UUID, LocalSerie> series = new HashMap<>();
+    /** Tempo e distância pedidos, por série; só as que dizem um dos dois (sem o texto do ritmo). */
+    private final Map<UUID, PedidoDoCardio> pedidosDeCardio = new HashMap<>();
     /** Papel do tipo da série na metodologia da versão; ausente = cardio ou código que a metodologia não tem. */
     private final Map<UUID, ConfiguracaoConsultoria.Papel> papeis = new HashMap<>();
     private final Map<UUID, String> nomesSessao = new HashMap<>();
@@ -121,6 +124,10 @@ public final class IndiceVersao {
                     String codigo = cardio ? null : x.tipo();
                     int ordemNoTipo = codigo == null ? 0 : porCodigo.merge(codigo, 1, Integer::sum);
                     if (x.uid() != null) {
+                        PedidoDoCardio pedido = PedidoDoCardio.de(x.cardio());
+                        if (pedido != null) {
+                            pedidosDeCardio.put(x.uid(), pedido);
+                        }
                         series.put(x.uid(), new LocalSerie(s.uid(), e.uid(), e.exercicioId(), x.deTrabalho(), unidade,
                                 cardio ? CARDIO : nomeDoTipo(metodologia, x.tipo()), ordem++,
                                 !cardio && (x.deTrabalho() || deTrabalhoNaMetodologia(metodologia, x.tipo())),
@@ -191,6 +198,11 @@ public final class IndiceVersao {
 
     public Optional<LocalSerie> serie(UUID serieUid) {
         return Optional.ofNullable(series.get(serieUid));
+    }
+
+    /** O que o plano pedia no bloco de cardio desta série; nulo se não diz tempo nem distância. */
+    public PedidoDoCardio pedidoDoCardio(UUID serieUid) {
+        return pedidosDeCardio.get(serieUid);
     }
 
     /** As séries da sessão (uid e lugar), na ordem do plano. */

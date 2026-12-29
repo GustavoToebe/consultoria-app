@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { Fragment, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { BotaoRegistrarCardio } from '../../aluno/cardio/BotaoRegistrarCardio';
+import { BotaoDoCardio } from '../../aluno/cardio/BotaoDoCardio';
 import { FaixaCardioEmAndamento } from '../../aluno/cardio/FaixaCardioEmAndamento';
 import { CabecalhoDoInicio } from '../../aluno/CabecalhoDoInicio';
 import { CartaoCompromissos } from '../../aluno/CartaoCompromissos';
@@ -12,6 +12,7 @@ import { CartaoHoje } from '../../aluno/CartaoHoje';
 import { DescartarTreinoEmAndamento } from '../../aluno/DescartarTreinoEmAndamento';
 import { FaixaTreinoEmAndamento, useTreinoEmAndamento } from '../../aluno/FaixaTreinoEmAndamento';
 import { MapaDeTreinos } from '../../aluno/MapaDeTreinos';
+import { CartaoDaMobilidade } from '../../aluno/mobilidade/CartaoDaMobilidade';
 import { CartaoDaPatente } from '../../aluno/conquistas/CartaoDaPatente';
 import { ComemoracaoDaPatente, ComemoracaoDoFimDeTemporada } from '../../aluno/conquistas/patente/ComemoracaoDaPatente';
 import { useComemoracaoDaPatente } from '../../aluno/conquistas/patente/useComemoracaoDaPatente';
@@ -56,13 +57,13 @@ import { PrincipalComApoio } from '../../ui/PrincipalComApoio';
 
 /**
  * Início do aluno: o resumo do dia. Marca (só no celular; com o menu lateral ela fica no menu) e "Olá", a faixa "Treino em andamento" (só com o retorno ligado e só quando o
- * treino começado não é o do Hoje) e, em qualquer largura, o cartão Hoje primeiro (o único primário); depois a dieta compacta
+ * treino começado não é o do Hoje) e, em qualquer largura, o cartão Hoje primeiro (o único primário); depois a mobilidade de hoje (só com o que marcar), a dieta compacta
  * com a água, a água do dia (só com meta na dieta), as pendências, os próximos compromissos presenciais (só leitura), a
- * semana, o nível e os dias de treino (calendário do mês; os dois só com o retorno ligado). Arranjo por largura em `dominio/arranjoDoInicio`. A lista de divisões, o PDF e
- * a mobilidade ficam na aba Treino. Sempre o plano em uso. Em 390 o botão do treino de hoje precisa aparecer na primeira tela.
+ * semana, o nível e os dias de treino (calendário do mês; os dois só com o retorno ligado). Arranjo por largura em `dominio/arranjoDoInicio`. A lista de divisões e o
+ * PDF ficam na aba Treino. Sempre o plano em uso. Em 390 o botão do treino de hoje precisa aparecer na primeira tela.
  */
 export default function InicioAluno() {
-  const { pacote, carregando, erroPacote, pacoteRecusado, tentarDeNovo, sessaoConcluidaDe, atualizacao, online, pendentes } = useAluno();
+  const { pacote, carregando, erroPacote, pacoteRecusado, tentarDeNovo, sessaoConcluidaDe, atualizacao, online, pendentes, mobilidade } = useAluno();
   const { usuario, retornoHabilitado } = useSessao();
   const dieta = useDietaDoAluno();
   const vitrine = useVitrineDoAluno().dados;
@@ -117,6 +118,7 @@ export default function InicioAluno() {
             erro={semPacote && erroPacote ? { texto: `${textoDoErro(erroPacote)} Conecte-se uma vez para baixar o treino; depois ele funciona sem internet.`, aoTentarDeNovo: () => void tentarDeNovo(), causa: erroPacote } : undefined}
           />
         );
+      case 'mobilidade': return <CartaoDaMobilidade versao={mobilidade} />;
       case 'dieta':
         return (
           <>
@@ -269,7 +271,7 @@ function SecaoHojeDoInicio({
   erro?: { texto: string; aoTentarDeNovo: () => void; causa?: unknown };
 }) {
   return (
-    <SecaoDoInicio titulo="Hoje" direita={<BotaoRegistrarCardio noTituloDaSecao />}>
+    <SecaoDoInicio titulo="Hoje" direita={<BotaoDoCardio noTituloDaSecao />}>
       {carregando && estado.tipo === 'carregando' ? <Esqueleto texto="Carregando seu treino" cartoes={1} /> : (
         <CartaoHoje
           estado={estado}

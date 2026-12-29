@@ -34,7 +34,8 @@ import java.util.UUID;
 /**
  * Cliente HTTP da API v3 do Asaas. Tempo limite de conexão (5 s) e resposta (15 s), sem redirecionamento e leitura máxima
  * de 256 KiB. Nunca executa dentro de transação ativa e nunca registra segredos, CPF/CNPJ, API keys ou corpos de
- * erro em log nem em exceção. Qualquer falha HTTP, rede, tamanho ou JSON vira {@link ProvedorIndisponivelException}.
+ * erro em log nem em exceção. Qualquer falha HTTP, rede, tamanho ou JSON vira {@link ProvedorIndisponivelException}; chave
+ * recusada (401/403) e recurso inexistente (404) saem como subclasses dela, para o worker de cancelamento distinguir.
  */
 @Component
 public class AsaasCliente {
@@ -49,6 +50,16 @@ public class AsaasCliente {
     static final List<String> EVENTOS_DO_WEBHOOK = List.of("PAYMENT_RECEIVED", "PAYMENT_CONFIRMED", "PAYMENT_OVERDUE",
             "PAYMENT_REFUNDED", "PAYMENT_PARTIALLY_REFUNDED", "PAYMENT_CHARGEBACK_REQUESTED",
             "PAYMENT_CHARGEBACK_DISPUTE", "PAYMENT_AWAITING_CHARGEBACK_REVERSAL", "PAYMENT_DELETED");
+
+    /** 401 ou 403: a chave não foi aceita agora. Nada diz sobre a cobrança. */
+    public static final class CredencialRecusada extends ProvedorIndisponivelException {
+        private static final long serialVersionUID = 1L;
+    }
+
+    /** 404: não existe nesta conta. */
+    public static final class NaoExisteNoProvedor extends ProvedorIndisponivelException {
+        private static final long serialVersionUID = 1L;
+    }
 
     private static final Logger log = LoggerFactory.getLogger(AsaasCliente.class);
     private static final Duration CONEXAO = Duration.ofSeconds(5);
@@ -283,6 +294,10 @@ public class AsaasCliente {
             log.warn("Asaas: consulta de cobrança veio sem id ou status.");
             throw new ProvedorIndisponivelException();
         }
+        // Cobrança apagada continua sendo devolvida, com o status de antes e a marca deleted.
+        if (resp.path("deleted").asBoolean(false)) {
+            status = "DELETED";
+        }
         String billingType = texto(resp, "billingType");
         Long valorCentavos = centavosDeReais(resp.path("value"));
         Long valorLiquidoCentavos = centavosDeReais(resp.path("netValue"));
@@ -300,8 +315,9 @@ public class AsaasCliente {
 
     /**
      * {@code DELETE /payments/{id}}: apaga a cobrança que ficou órfã, para ninguém pagá-la. {@code true} = apagada ou já não
-     * existe (404); {@code false} = o Asaas recusou (outro 4xx, por exemplo cobrança já paga): não adianta repetir. Falha de
-     * rede ou 5xx lança {@link ProvedorIndisponivelException}: vale tentar de novo. Corpo de resposta nunca é lido nem logado.
+     * existe (404); {@code false} = o Asaas recusou (outro 4xx, por exemplo cobrança já paga). Chave recusada lança
+     * {@link CredencialRecusada}; falha de rede ou 5xx, {@link ProvedorIndisponivelException}: vale tentar de novo. Corpo de
+     * resposta nunca é lido nem logado.
      */
     public boolean excluirCobranca(String apiKeySubconta, String paymentId) {
         exigirForaDeTransacao();
@@ -317,6 +333,9 @@ public class AsaasCliente {
                 return true;
             }
             log.warn("Asaas: exclusão de cobrança respondeu {}.", status);
+            if (status == 401 || status == 403) {
+                throw new CredencialRecusada();
+            }
             if (status >= 500 || status == 429 || status == 408) {
                 throw new ProvedorIndisponivelException();
             }
@@ -417,7 +436,11 @@ public class AsaasCliente {
             try (InputStream entrada = resp.body()) {
                 if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
                     log.warn("Asaas: {} respondeu {}.", operacao, resp.statusCode());
-                    throw new ProvedorIndisponivelException();
+                    throw switch (resp.statusCode()) {
+                        case 401, 403 -> new CredencialRecusada();
+                        case 404 -> new NaoExisteNoProvedor();
+                        default -> new ProvedorIndisponivelException();
+                    };
                 }
                 bytes = entrada.readNBytes(MAXIMO_BYTES + 1);
             }

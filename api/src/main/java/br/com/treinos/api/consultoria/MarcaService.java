@@ -209,8 +209,10 @@ public class MarcaService {
         if (r.mostrarViaOvertraining() != null) {
             c.definirMostrarViaOvertraining(r.mostrarViaOvertraining());
         }
-        if (r.alunoTrocaLivre() != null) {
+        if (r.alunoTrocaLivre() != null && r.alunoTrocaLivre() != c.isAlunoTrocaLivre()) {
             c.definirAlunoTrocaLivre(r.alunoTrocaLivre());
+            auditoria.registrarEvento("TROCA_LIVRE_DO_ALUNO_ALTERADA", "CONSULTORIA", c.getId(),
+                    "Ligou ou desligou a troca livre de exercício pelo aluno.");
         }
         if (totais != c.getTotaisContam()) {
             c.definirTotaisContam(totais);

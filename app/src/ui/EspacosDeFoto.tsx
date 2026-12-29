@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import { apagarTemporaria } from '../aluno/atualizacao/fotos/fotosLocais';
-import { escolherFoto, type FotoPronta } from '../aluno/atualizacao/fotos/prepararFoto';
+import { escolherFoto, FotoRecusada, type FotoPronta } from '../aluno/atualizacao/fotos/prepararFoto';
 import type { FotoDeAvaliacao, VistaDaFoto } from '../api/avaliacaoFisicaTipos';
 import { rotuloDaVista } from '../dominio/avaliacaoFisica';
 import { useTema } from '../tema/TemaProvider';
@@ -111,7 +111,7 @@ export function EspacosDeFoto({ vistas, fotos = [], carregar, locais = {}, aoEsc
           );
         })}
       </View>
-      {erro ? <MensagemErro texto={textoDoErro(erro)} /> : null}
+      {erro ? <MensagemErro texto={erro instanceof FotoRecusada ? erro.message : textoDoErro(erro)} /> : null}
       <PainelConfirmacao
         visivel={removendo !== null}
         titulo="Tirar esta foto?"

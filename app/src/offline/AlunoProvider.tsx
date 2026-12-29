@@ -3,7 +3,7 @@ import { vibrar } from '../ui/vibrar';
 import { iniciarLembretesAtualizacao, reagendarLembretesAtualizacao } from '../aluno/atualizacao/lembretes';
 import NetInfo from '@react-native-community/netinfo';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { ErroApi } from '../api/cliente';
 import {
@@ -59,12 +59,14 @@ import { conclusaoDe, fundirConclusoes, totalDeConcluidos, type ConclusaoDoTrein
 import { periodoDasConclusoes } from '../dominio/mapaDeTreinos';
 import { periodoDaSemana } from '../dominio/progressoSemana';
 import { fundirMarcas, type MarcaDeMobilidade } from '../dominio/mobilidadeFeita';
+import { pacoteParaGuardar } from '../dominio/pacoteNoTreino';
 import { novoUid } from '../dominio/uid';
 import { useSessao } from '../sessao/SessaoProvider';
 import { abrirRepositorio } from './abrirRepositorio';
 import { fundirComServidor, registrosDoServidor, trocarPeriodo } from './execucoesDoServidor';
 import { limparDadosDoAluno } from './limparDadosDoAluno';
-import { aplicarRascunho, chaveDoRascunhoDaSerie, type MudancaDoRascunho, type ReferenciaDaSerie, type RascunhosDeSerie } from '../dominio/rascunhoDaSerie';
+import { chavesDoTreino, comContextoDoPlano, digitadas, ehDeAgora, registroDaPreenchida, type SerieDigitada } from '../dominio/preenchidas';
+import { aplicarRascunho, chaveDoRascunhoDaSerie, referenciaDaChave, semRascunhosDaSerie, type MudancaDoRascunho, type RascunhoDaSerie, type ReferenciaDaSerie, type RascunhosDeSerie } from '../dominio/rascunhoDaSerie';
 import { apagarMidiaLocal, conciliarMidiasLocais, guardarMidiaLocal } from './arquivoDeMidia';
 import { EnviadorDeMidias } from './enviadorDeMidias';
 import { enviarMidiaDoAparelho } from './enviarMidia';
@@ -73,6 +75,10 @@ import { ehContratoPendente } from '../dominio/travaDoContrato';
 import { erroDoPesoDaPlaca } from '../dominio/cargaEmPlacas';
 import { aposEnvio, corpoDoPendente, definirNoAparelho, fundirDoServidor, lerPlacasSalvas, placasDoExercicio as placasDe, RECUSAS_DEFINITIVAS, SEM_PLACAS, type MudancaDePlacas, type PlacasSalvas } from './placasDoAluno';
 import { ESPERAS_MS, Sincronizador } from './sincronizacao';
+import { registrarOcupacao } from '../plataforma/ocupado';
+
+const naoGravados = new Set<string>();
+registrarOcupacao(() => (naoGravados.size ? 'gravando' : null));
 
 /** Plano que o aluno escolheu só para consultar (não é o vigente). */
 export interface PlanoEscolhido {
@@ -188,8 +194,8 @@ interface ValorAluno {
   cardiosNoAparelho: RegistroCardioLocal[];
   falhasDeCardio: RegistroCardioLocal[];
   /**
-   * Cria, corrige ou remove (`removido: true`) um cardio; o do plano marca o ✓ da série na data dele (D14). Limites dos
-   * campos são da tela (`lerCampos`). Lança com a data fora do período ou o vínculo incompleto.
+   * Cria, corrige ou remove (`removido: true`) um cardio; o do plano marca o ✓ da série na data dele (D14), e remover o
+   * desmarca. Limites dos campos são da tela (`lerCampos`). Lança com a data fora do período ou o vínculo incompleto.
    */
   salvarCardio: (dados: DadosCardio) => Promise<RegistroCardioLocal>;
   /** Cronômetro em andamento (um por vez), guardado no aparelho; a tela o limpa ao salvar ou descartar. */
@@ -224,12 +230,20 @@ interface ValorAluno {
   registroDe: (planoVersaoId: string, serieUid: string, data: string) => RegistroLocal | undefined;
   cargasDeTrabalho: Record<string, number>;
   /**
-   * Rascunhos das séries do aparelho (o digitado antes do ✓; `dominio/rascunhoDaSerie`), por `chaveDoRascunhoDaSerie`.
-   * Nunca entram na fila de envio: só o ✓ cria o registro.
+   * O digitado das séries do aparelho ainda sem registro (`dominio/rascunhoDaSerie`), por `chaveDoRascunhoDaSerie`. Fora da
+   * fila de envio até virar registro: pelo ✓ ou sozinho (`salvarPreenchidas`).
    */
   rascunhosDeSerie: RascunhosDeSerie;
-  /** Guarda a mudança no estado na hora e no aparelho em seguida; `null` apaga. Falha ao gravar nunca atrapalha a digitação. */
+  /** Guarda a mudança no estado na hora e no aparelho em seguida, a cada tecla; `null` apaga. Falha ao gravar nunca atrapalha a digitação. */
   salvarRascunhoDaSerie: (ref: ReferenciaDaSerie, mudanca: MudancaDoRascunho | null) => void;
+  /**
+   * "Digitou, salvou" (28/12): as séries preenchidas viram registro pela mesma fila do ✓, sem descanso e sem gravar início.
+   * `quais` limita (uma série, um treino); `revisadas` = o aluno confirmou, então vai também a que tem só o peso. Devolve o
+   * que gravou, para o aviso com "Desfazer". O app no fundo, a página fechando e a abertura chamam sozinhos.
+   */
+  salvarPreenchidas: (quais?: (ref: ReferenciaDaSerie, r: RascunhoDaSerie) => boolean, revisadas?: boolean) => Promise<SerieSalva[]>;
+  /** Joga fora o digitado (o aluno pediu). */
+  descartarRascunhos: (chaves: readonly string[]) => Promise<void>;
   /** Marcas de mobilidade: as do aparelho mais as que o servidor já tem (a do aparelho ganha). Só leitura. */
   marcasDeMobilidade: MarcaDeMobilidade[];
   /** O que a mobilidade tem no aparelho (inclui o que ainda não foi enviado). */
@@ -376,6 +390,11 @@ function desdeDoPlano(inicio: string | null): string {
 const ESPERA_APOS_GRAVAR_MS = 2_000;
 const INTERVALO_COM_PENDENCIA_MS = 60_000;
 
+/** Uma série que se salvou sozinha: o registro e o que o aviso diz dela. */
+export interface SerieSalva extends SerieDigitada {
+  registro: RegistroLocal;
+}
+
 /**
  * Área do aluno sem depender de internet: o plano vem do pacote salvo; cada série marcada grava no
  * aparelho na hora e vai para o servidor depois. Envia 2 s depois de gravar, quando a rede volta, quando o app volta
@@ -427,6 +446,8 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     setEscolhida(pasta.atual ? null : { pasta, planos: await planosDaPastaAluno(pasta.id) });
   }, []);
   const [carregando, setCarregando] = useState(true);
+  // Até os registros do aparelho serem lidos (antes disso não se sabe o que já está concluído).
+  const [carregandoAparelho, setCarregandoAparelho] = useState(true);
   const [erroPacote, setErroPacote] = useState<unknown>(null);
   const [pacoteRecusado, setPacoteRecusado] = useState(false);
   const [registros, setRegistros] = useState<RegistroLocal[]>([]);
@@ -503,20 +524,42 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
   const [semanaDoAparelho, setSemanaDoAparelho] = useState(false);
   const semanasPedidas = useRef(new Set<string>());
   const [cargas, setCargas] = useState<Record<string, number>>({});
+  // O digitado: o ref é a fonte da verdade (quem salva ao ir para o fundo lê na hora, sem esperar o desenho) e o estado acompanha.
   const [rascunhos, setRascunhos] = useState<RascunhosDeSerie>({});
+  const rascunhosRef = useRef<RascunhosDeSerie>({});
+  const rascunhosLidos = useRef<Promise<void>>(Promise.resolve());
+  const ultimaDigitacao = useRef('');
+  const trocarRascunhos = useCallback((mudar: (antes: RascunhosDeSerie) => RascunhosDeSerie) => {
+    rascunhosRef.current = mudar(rascunhosRef.current);
+    setRascunhos(rascunhosRef.current);
+  }, []);
   // O que a pessoa já digitou antes de a leitura chegar vale mais que o lido (ver `salvarRascunhoDaSerie`).
   useEffect(() => {
     let vivo = true;
-    repositorio.lerRascunhosDeSerie(hojeIso()).then((lidos) => vivo && setRascunhos((agora) => ({ ...lidos, ...agora })), () => undefined);
+    rascunhosLidos.current = repositorio.lerRascunhosDeSerie().then((lidos) => { if (vivo) trocarRascunhos((agora) => ({ ...lidos, ...agora })); }, () => undefined);
     return () => { vivo = false; };
-  }, [repositorio]);
+  }, [repositorio, trocarRascunhos]);
   const salvarRascunhoDaSerie = useCallback((ref: ReferenciaDaSerie, mudanca: MudancaDoRascunho | null) => {
     const chave = chaveDoRascunhoDaSerie(ref);
-    const hoje = hojeIso();
+    // Sempre depois da última: o instante é a identidade do rascunho em `registrarPreenchida`.
+    const em = proximoInstante(new Date(), ultimaDigitacao.current || null);
+    ultimaDigitacao.current = em;
     // Atualiza antes de gravar: esperar o aparelho devolveria o número antigo à caixa (o mesmo B1 do `valorPendente`).
-    setRascunhos((antes) => aplicarRascunho(antes, chave, mudanca, hoje));
-    repositorio.salvarRascunhoDeSerie(chave, mudanca, hoje).catch(() => undefined);
-  }, [repositorio]);
+    trocarRascunhos((antes) => aplicarRascunho(antes, chave, mudanca, em));
+    // Gravação que falhou deixa o número só na memória: a web não pode recarregar enquanto não gravar.
+    repositorio.salvarRascunhoDeSerie(chave, mudanca, em).then(() => naoGravados.delete(chave), () => naoGravados.add(chave));
+  }, [repositorio, trocarRascunhos]);
+  const descartarRascunhos = useCallback(async (chaves: readonly string[]) => {
+    trocarRascunhos((antes) => chaves.reduce((mapa, c) => aplicarRascunho(mapa, c, null, ''), antes));
+    for (const c of chaves) await repositorio.salvarRascunhoDeSerie(c, null, '');
+  }, [repositorio, trocarRascunhos]);
+  // Depois de gravar a série: sai o rascunho dela que existia antes; o digitado durante a gravação fica.
+  const esquecerGravados = useCallback((gravada: Pick<ReferenciaDaSerie, 'planoVersaoId' | 'serieUid' | 'data'>, existiam: RascunhosDeSerie) => {
+    trocarRascunhos((agora) => {
+      const daSerie = semRascunhosDaSerie(existiam, gravada);
+      return daSerie === existiam ? agora : Object.fromEntries(Object.entries(agora).filter(([c, x]) => c in daSerie || existiam[c] !== x));
+    });
+  }, [trocarRascunhos]);
 
   // Placas por exercício (D5): o ref é a fonte da verdade (chamadas seguidas não partem de um estado velho) e o estado
   // acompanha. Toda mudança espera a leitura do aparelho, para não pisar no que estava guardado.
@@ -795,7 +838,12 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     const doServidor = baixarPlacas();
     const dosAparelhos = baixarAparelhos();
     try {
-      const novo = await painelAluno();
+      const recebido = await painelAluno();
+      // No meio do treino a versão em uso fica: trocar agora some com as séries já marcadas (`dominio/pacoteNoTreino`).
+      const [salvo, registros, inicios, conclusoes] = await Promise.all([
+        repositorio.lerPacote(), repositorio.listar(), repositorio.lerIniciosDoTreino(), repositorio.listarSessoesConcluidas(),
+      ]);
+      const novo = pacoteParaGuardar({ salvo: salvo?.pacote ?? null, novo: recebido, andamento: { registros, inicios, conclusoes, rascunhos: rascunhosRef.current }, hoje: hojeIso(), agora: new Date() });
       await repositorio.salvarPacote(novo);
       if(novo.atualizacao)await atualizarAtualizacao(novo.atualizacao);
       setPacote(await repositorio.lerPacote());
@@ -925,6 +973,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
         const atual=a??p?.pacote.atualizacao??null;
         setAtualizacao(atual);
         void reagendarLembretesAtualizacao(usuarioId,atual).catch(()=>undefined);
+        setCarregandoAparelho(false);
         void baixarPacote().finally(() => vivo && setCarregando(false));
         void sincronizar();
       },
@@ -1016,9 +1065,10 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     async (dados: DadosRegistro) => {
       // Marcar em data futura nunca vale (a conclusão a recusa); desmarcar vale, para mover o treino de volta a hoje.
       if (dados.concluida && dados.data > hojeIso()) throw new Error('Não dá para marcar série em data futura.');
+      const existiam = rascunhosRef.current;
       const registro = await repositorio.registrar(dados);
       // O repositório já apagou o rascunho da série; aqui só o estado da tela o acompanha.
-      setRascunhos((antes) => aplicarRascunho(antes, chaveDoRascunhoDaSerie(dados), null, hojeIso()));
+      esquecerGravados(dados, existiam);
       // A primeira série feita do treino marca o início (só no aparelho, uma vez); falha aqui não atrapalha o registro.
       // Com a chave desligada nada é gravado (o app fica como era); ligada no meio do treino, o início só falta.
       if (dados.concluida && retornoRef.current) {
@@ -1032,8 +1082,66 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       if (envioAgendado.current) clearTimeout(envioAgendado.current);
       envioAgendado.current = setTimeout(() => void sincronizar(), ESPERA_APOS_GRAVAR_MS);
     },
-    [repositorio, recarregarRegistros, sincronizar],
+    [repositorio, recarregarRegistros, sincronizar, esquecerGravados],
   );
+
+  // O que já está concluído (deste aparelho ou do servidor), lido na hora por quem salva sozinho.
+  const registrosRef = useRef<RegistroLocal[]>([]);
+  useEffect(() => { registrosRef.current = fundirComServidor(registros, doServidor); }, [registros, doServidor]);
+  const salvarPreenchidas = useCallback(
+    async (quais: (ref: ReferenciaDaSerie, r: RascunhoDaSerie) => boolean = () => true, revisadas = false): Promise<SerieSalva[]> => {
+      const existiam = rascunhosRef.current;
+      const hoje = hojeIso();
+      const feita = (ref: ReferenciaDaSerie) => registrosRef.current.some((r) => r.concluida && r.planoVersaoId === ref.planoVersaoId && r.serieUid === ref.serieUid && r.data === ref.data);
+      const alvos = digitadas(existiam, feita, (ref, r) => ref.data <= hoje && quais(ref, r)).filter((s) => revisadas || s.situacao === 'COMPLETA');
+      // Todas entram na fila do aparelho agora, sem esperar uma pela outra: a página pode estar fechando.
+      const salvas = (await Promise.all(alvos.map(async (s): Promise<SerieSalva | null> => {
+        const dados = registroDaPreenchida(s.chave, s.rascunho, (id) => placasDe(placasRef.current.porExercicio, id));
+        // Falhou ao gravar: o rascunho continua no aparelho e a próxima vez tenta de novo.
+        const registro = dados && await repositorio.registrarPreenchida(dados, { chave: s.chave, em: s.rascunho.em }).catch(() => null);
+        if (!registro) return null;
+        esquecerGravados(registro, existiam);
+        // Série com etapas: a etapa só com o peso (ou com número inválido) continua digitada.
+        const resto = s.rascunho.etapas?.filter((e) => !registro.etapas?.some((g) => g.posicao === e.posicao)) ?? [];
+        if (resto.length) salvarRascunhoDaSerie(referenciaDaChave(s.chave)!, { etapas: resto, gravacao: null, contexto: s.rascunho.contexto });
+        return { ...s, registro };
+      }))).filter((s): s is SerieSalva => s !== null);
+      if (salvas.length) {
+        // Indo para o fundo não há 2 s para esperar: o envio sai já.
+        if (envioAgendado.current) clearTimeout(envioAgendado.current);
+        if (AppState.currentState === 'active') envioAgendado.current = setTimeout(() => void sincronizar(), ESPERA_APOS_GRAVAR_MS);
+        else void sincronizar();
+        await recarregarRegistros();
+      }
+      return salvas;
+    },
+    [repositorio, recarregarRegistros, sincronizar, esquecerGravados, salvarRascunhoDaSerie],
+  );
+
+  // Bloqueou o celular, trocou de app, trocou ou fechou a aba: o preenchido é salvo já. Nunca em `inactive` (a central de
+  // notificações do iOS, no meio da digitação). Se o processo morrer antes, o digitado já está no aparelho e a abertura salva.
+  useEffect(() => {
+    const salvarAgora = () => void salvarPreenchidas((ref, r) => ehDeAgora(ref, r, hojeIso(), new Date()));
+    const app = AppState.addEventListener('change', (estado) => { if (estado === 'background') salvarAgora(); });
+    const web = Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.addEventListener === 'function';
+    if (web) window.addEventListener('pagehide', salvarAgora);
+    return () => {
+      app.remove();
+      if (web) window.removeEventListener('pagehide', salvarAgora);
+    };
+  }, [salvarPreenchidas]);
+
+  // Abertura: o que ficou digitado quando o app foi morto. Só o treino de agora; o de outro dia espera a revisão do aluno.
+  const abriu = useRef(false);
+  useEffect(() => {
+    if (carregandoAparelho || abriu.current) return;
+    abriu.current = true;
+    void rascunhosLidos.current.then(() => {
+      // Digitado antes de 28/12 não dizia de que treino era: completa pelo plano, se ainda for a mesma versão.
+      trocarRascunhos((antes) => comContextoDoPlano(antes, pacote?.pacote.treino ?? null));
+      return salvarPreenchidas((ref, r) => ehDeAgora(ref, r, hojeIso(), new Date()));
+    });
+  }, [carregandoAparelho, pacote, salvarPreenchidas, trocarRascunhos]);
 
   const mudarAparelhos = useCallback(
     async (mudar: (atuais: AparelhoLocal[]) => AparelhoLocal[]) => {
@@ -1276,7 +1384,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       if (!vinculoValido(dados)) throw new Error('Cardio do plano incompleto.');
       const problema = dados.removido ? null : erroDaData(dados.data, hojeDoCiclo());
       if (problema) throw new Error(problema);
-      // O ✓ primeiro, pelo mesmo caminho da série: se ele falhar, nada do cardio é gravado.
+      // O ✓ (marcar ou desmarcar) primeiro, pelo mesmo caminho da série: se ele falhar, nada do cardio é gravado.
       const serie = ehDoPlano(dados) ? serieDoCardio(dados, fundirComServidor(await repositorio.listar(), doServidor)) : null;
       if (serie) await registrar(serie);
       const registro = await repositorio.registrarCardio(dados);
@@ -1332,6 +1440,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       const series = seriesParaDesmarcar(fundirComServidor(await repositorio.listar(), doServidor), treino);
       for (const s of series) await repositorio.registrar(s);
       for (const c of cardiosParaDescartar(fundirCardios(await repositorio.listarCardios(), cardiosRemotos), treino)) await repositorio.registrarCardio(c);
+      await descartarRascunhos(chavesDoTreino(rascunhosRef.current, treino));
       const notas = await repositorio.apagarNotasDoTreino(treino);
       const chave = chaveDoInicioDoTreino(treino.planoVersaoId, treino.sessaoUid, treino.data);
       await repositorio.apagarInicioDoTreino(chave);
@@ -1342,7 +1451,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       agendarEnvio();
       return { ok: true, series: series.length, notas };
     },
-    [repositorio, recarregarRegistros, agendarEnvio, conclusoesDoServidor, doServidor, cardiosRemotos],
+    [repositorio, recarregarRegistros, agendarEnvio, conclusoesDoServidor, doServidor, cardiosRemotos, descartarRascunhos],
   );
 
   const descartarAndamento = useCallback(
@@ -1352,6 +1461,9 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       if (conclusaoDe(fundirConclusoes(locais, conclusoesDoServidor), treino.planoVersaoId, treino.sessaoUid, treino.data)?.concluida) {
         return { ok: false, motivo: 'Este treino já foi concluído.' };
       }
+      // Só o andamento sai: o que já estava preenchido é salvo antes da marca, senão ele reabriria o treino depois.
+      const doTreino = new Set(chavesDoTreino(rascunhosRef.current, treino));
+      await salvarPreenchidas((ref) => doTreino.has(chaveDoRascunhoDaSerie(ref)));
       const chave = chaveDoInicioDoTreino(treino.planoVersaoId, treino.sessaoUid, treino.data);
       const marca = chaveDoDescarteDoTreino(treino.planoVersaoId, treino.sessaoUid, treino.data);
       // Depois de toda série deste treino (o `alteradoEm` pode estar um tico à frente do relógio): só atividade nova o reabre.
@@ -1366,7 +1478,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       setInicios((antes) => ({ ...Object.fromEntries(Object.entries(antes).filter(([k]) => k !== chave)), [marca]: instante }));
       return { ok: true };
     },
-    [repositorio, conclusoesDoServidor],
+    [repositorio, conclusoesDoServidor, salvarPreenchidas],
   );
 
   const salvarNotaDoExercicio = useCallback(
@@ -1453,6 +1565,8 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       cargasDeTrabalho: cargas,
       rascunhosDeSerie: rascunhos,
       salvarRascunhoDaSerie,
+      salvarPreenchidas,
+      descartarRascunhos,
       marcasDeMobilidade: fundirMarcas(mobilidadeLocal, marcasDoServidor),
       mobilidadeNoAparelho: mobilidadeLocal,
       marcarMobilidade,
@@ -1517,7 +1631,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       sincronizarAgora: sincronizar,
       tentarDeNovo,
     };
-  }, [cardiosLocais, cardiosRemotos, salvarCardio, cardioEmAndamento, definirCardioEmAndamento, aparelhos, alterarAparelhos, resolverConflitoDoAparelho, placas, definirPlacas, atualizacao,atualizarAtualizacao,descanso, iniciarDescanso, reservarDescanso, cancelarDescansoDe, ajustarDescanso, pularDescanso, repositorio, escolhida, escolherPasta, pacote, mobilidade, demonstracoes, carregando, erroPacote, pacoteRecusado, registros, doServidor, mobilidadeLocal, marcasDoServidor, marcarMobilidade, aguaLocal, aguaDoServidor, marcarAgua, preferenciaDeAgua, definirPreferenciaDeAgua, marcacaoDaDieta, marcacoesLocais, conclusoesLocais, conclusoesDoServidor, conclusoesLidas, totalDoServidor, inicios, retornoHabilitado, sessoesConcluidasNoAparelho, falhasDeConclusao, concluirTreino, reabrirTreino, iniciarTreino, moverTreinoParaHoje, descartarTreino, descartarAndamento, notasLocais, ultimasNotas, notasDoServidor, midiasLocais, salvarNotaDoExercicio, adicionarMidia, reenviarMidia, removerMidia, carregarSemanaDoServidor, semanaDoAparelho, cargas, pendentes, envio, mensagemEnvio, online, registrar, salvarCargaDeTrabalho, rascunhos, salvarRascunhoDaSerie, sincronizar, tentarDeNovo]);
+  }, [cardiosLocais, cardiosRemotos, salvarCardio, cardioEmAndamento, definirCardioEmAndamento, aparelhos, alterarAparelhos, resolverConflitoDoAparelho, placas, definirPlacas, atualizacao,atualizarAtualizacao,descanso, iniciarDescanso, reservarDescanso, cancelarDescansoDe, ajustarDescanso, pularDescanso, repositorio, escolhida, escolherPasta, pacote, mobilidade, demonstracoes, carregando, erroPacote, pacoteRecusado, registros, doServidor, mobilidadeLocal, marcasDoServidor, marcarMobilidade, aguaLocal, aguaDoServidor, marcarAgua, preferenciaDeAgua, definirPreferenciaDeAgua, marcacaoDaDieta, marcacoesLocais, conclusoesLocais, conclusoesDoServidor, conclusoesLidas, totalDoServidor, inicios, retornoHabilitado, sessoesConcluidasNoAparelho, falhasDeConclusao, concluirTreino, reabrirTreino, iniciarTreino, moverTreinoParaHoje, descartarTreino, descartarAndamento, notasLocais, ultimasNotas, notasDoServidor, midiasLocais, salvarNotaDoExercicio, adicionarMidia, reenviarMidia, removerMidia, carregarSemanaDoServidor, semanaDoAparelho, cargas, pendentes, envio, mensagemEnvio, online, registrar, salvarCargaDeTrabalho, rascunhos, salvarRascunhoDaSerie, salvarPreenchidas, descartarRascunhos, sincronizar, tentarDeNovo]);
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 }

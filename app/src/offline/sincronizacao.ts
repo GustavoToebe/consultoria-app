@@ -205,7 +205,8 @@ export class Sincronizador {
     if (dosAparelhos) return dosAparelhos;
     const enviarCardios = this.enviarCardios;
     let cardios: ResultadoSincronizacao = { tipo: 'ok', enviados: 0 };
-    if (enviarCardios) {
+    // Com série ainda na fila, o cardio espera: excluído no servidor, ele desmarca a série e a edição mais velha seria ignorada.
+    if (enviarCardios && (await this.repositorio.pendentes(1)).length === 0) {
       cardios = await this.enviarEmLotes(
         (limite) => this.repositorio.pendentesCardios(limite),
         (lote) => enviarCardios(lote.map(paraEnvioCardio)),

@@ -18,7 +18,6 @@ import type {
   ContratacaoResponse,
   EncerrarContratacaoRequest,
   ResultadoDoLote,
-  ContratarRequest,
   ConferenciasDePagamento,
   FinanceiroDoAluno,
   FiltroDeSituacao,
@@ -41,6 +40,7 @@ import type {
   PreviaDoDesconto,
   PaginaLancamentos,
   CobrancaResponse,
+  AlunosAtivosDoPlano,
   PlanoRequest,
   PlanoResponse,
   RecebimentoOnline,
@@ -422,6 +422,8 @@ export const enviarAtualizacao = (
       questionarioVersaoId,
       respostas,
     },
+    // Conexão ruim de academia: 15 s é pouco para um questionário inteiro, e o reenvio é idempotente.
+    limiteMs: 60000,
   });
 // Questionários de atualização (gestão pelo treinador; a API autoriza pelo banco).
 /** `arquivados`: só os ativos (`false`), só os arquivados (`true`) ou os dois juntos (`'todos'`). */
@@ -1028,10 +1030,22 @@ export const cadastrarTreinador = (dados: CorpoDoCadastro) =>
     semRenovar: true,
   });
 
-/** Confirma o cadastro pelo código do link (sempre no corpo) e cria a conta: devolve a sessão. 404 `CADASTRO_LINK_INVALIDO`, 409 `CADASTRO_CONVITE_DA_CONTRATACAO`. */
+/** O nome digitado no pedido, para a tela do link; não gasta o código. 404 `CADASTRO_LINK_INVALIDO`. */
+export const consultarCadastroTreinador = (codigo: string) =>
+  requisicao<{ nome: string }>("/auth/cadastro-treinador/consultar", {
+    metodo: "POST",
+    corpo: { codigo },
+    semRenovar: true,
+  });
+
+/** Confirma o cadastro pelo código do link (sempre no corpo) e cria a conta: devolve a sessão. 404 `CADASTRO_LINK_INVALIDO`, 409 `CADASTRO_CONVITE_DA_CONTRATACAO` ou `TERMOS_DESATUALIZADOS`. */
 export const confirmarCadastroTreinador = (dados: {
   codigo: string;
   senha: string;
+  /** A caixa de aceite dos termos e da privacidade: a API só cria a conta com `true`. */
+  aceitouTermos: boolean;
+  /** A versão lida (`GET /publico/termos`): só a vigente é aceita. */
+  versaoTermos: string;
 }) =>
   requisicao<LoginResponse>("/auth/cadastro-treinador/confirmar", {
     metodo: "POST",
@@ -1065,7 +1079,8 @@ export const termos = () => requisicao<TermosVigentes>("/termos");
 
 /** Página pública de Privacidade e de Termos de uso (sem login); o texto é sempre o da API. */
 export const termosPublicos = () =>
-  requisicao<TermosPublicos>("/publico/termos", { semRenovar: true });
+  // Sem o cache HTTP: a versão enviada no aceite e o texto aberto têm de ser os vigentes.
+  requisicao<TermosPublicos>("/publico/termos", { semRenovar: true, semCache: true });
 
 export const aceitarTermos = (versao: string) =>
   requisicao<TermosVigentes>("/termos/aceite", {
@@ -2212,6 +2227,9 @@ export const fatoresDosAlimentos = (ids: string[]) =>
   );
 export const similaresDeAlimento = (nome: string, grupo = '') =>
   requisicao<Alimento[]>(`/alimentos/similares?nome=${seg(nome)}&grupo=${seg(grupo)}`);
+/** Os da TACO parecidos com o nome do "Criar alimento" (até 3), fora o que a biblioteca já tem. */
+export const similaresDaTaco = (nome: string, grupo = '') =>
+  requisicao<CatalogoAlimento[]>(`/catalogo/alimentos/similares?nome=${seg(nome)}&grupo=${seg(grupo)}`);
 export const criarAlimentoNaMontagem = (dados: AlimentoRequest, estadoPreparo?: Alimento["estadoPreparo"]) =>
   requisicao<Alimento>(`/alimentos?criadoNaMontagem=true${estadoPreparo ? `&estadoPreparo=${seg(estadoPreparo)}` : ""}`,
     { metodo: "POST", corpo: dados });
@@ -2479,10 +2497,15 @@ export const atualizarPasta = (id: string, dados: DadosPasta) =>
     corpo: dados,
   });
 
-/** `finalizarOrigem`: conclui a pasta de origem no mesmo passo (sem peso); omitido = não finaliza. */
+/**
+ * `finalizarOrigem`: conclui a pasta de origem no mesmo passo (sem peso); omitido = não finaliza. `iniciar`: publica a
+ * pasta nova na mesma transação (início depois de hoje agenda; `liberarEm` vem na resposta); omitido = rascunho.
+ * `avisarAluno` (omitido = avisa) e `confirmarAvisos` só valem com `iniciar`. Recusas sem criar nada: 422
+ * `PLANO_INVALIDO` ou `CONFIRMAR_AVISOS`, 409 `PLANOS_PENDENTES_DUPLICADOS` `PASTA_SEM_PLANOS` ou `PASTA_JA_FINALIZADA` (com `finalizarOrigem`, origem já concluída), 403.
+ */
 export const replicarPasta = (
   id: string,
-  dados: DadosPasta & { finalizarOrigem?: boolean },
+  dados: DadosPasta & { finalizarOrigem?: boolean; iniciar?: boolean; avisarAluno?: boolean; confirmarAvisos?: boolean },
 ) =>
   requisicao<PastaResumo>(`/pastas/${seg(id)}/replicar`, {
     metodo: "POST",
@@ -3044,6 +3067,9 @@ export const listarPlanosComerciais = (arquivados = false) =>
   requisicao<PlanoResponse[]>(
     `/financeiro/planos${consultaFinanceiro({ arquivados })}`,
   );
+/** Quantos alunos ativos há em cada plano; o plano sem ninguém não vem. Pede também `ALUNO_LER`. */
+export const listarAlunosAtivosPorPlano = () =>
+  requisicao<AlunosAtivosDoPlano[]>("/financeiro/planos/alunos-ativos");
 export const criarPlanoComercial = (corpo: PlanoRequest) =>
   requisicao<PlanoResponse>("/financeiro/planos", { metodo: "POST", corpo });
 export const alterarPlanoComercial = (id: string, corpo: PlanoRequest) =>
@@ -3057,13 +3083,11 @@ export const arquivarPlanoComercial = (id: string, versao: number) =>
     corpo: { versao },
   });
 
+export const desarquivarPlanoComercial = (id: string, versao: number) =>
+  requisicao<PlanoResponse>(`/financeiro/planos/${seg(id)}/desarquivar`, { metodo: "POST", corpo: { versao } });
+
 export const listarContratacoesDoAluno = (alunoId: string) =>
   requisicao<ContratacaoResponse[]>(`/alunos/${seg(alunoId)}/contratacoes`);
-export const contratarPlano = (alunoId: string, corpo: ContratarRequest) =>
-  requisicao<ContratacaoResponse>(`/alunos/${seg(alunoId)}/contratacoes`, {
-    metodo: "POST",
-    corpo,
-  });
 export const alterarContratacao = (
   id: string,
   corpo: AlterarContratacaoRequest,

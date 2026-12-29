@@ -41,7 +41,7 @@ import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
 import { avisoDeConflito, ehConflito } from '../financeiro/comum';
 import { CampoCategoria } from './CampoCategoria';
 import { fotoDoArquivo } from './fotoDoArquivo';
-import { InterruptorComMotivo } from './InterruptorComMotivo';
+import { InterruptorComMotivo } from '../../ui/InterruptorComMotivo';
 
 const WEB = Platform.OS === 'web';
 /** Lado da foto na seção "Item". */

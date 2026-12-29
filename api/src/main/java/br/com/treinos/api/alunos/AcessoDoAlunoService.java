@@ -130,7 +130,8 @@ public class AcessoDoAlunoService {
         try {
             usuarios.saveAndFlush(usuario);
         } catch (DataIntegrityViolationException corrida) {
-            throw emailEmUso();
+            if (AlunoService.violouEmailDeUsuario(corrida)) throw emailEmUso();
+            throw corrida;
         }
         auditoria.registrarEvento("ALUNO_EMAIL_DE_ACESSO_ALTERADO", "ALUNO", aluno.getId(), RESUMO_EMAIL);
         var preparado = aviso.preparar(aluno.getConsultoriaId(), anterior, novo);
@@ -291,7 +292,8 @@ public class AcessoDoAlunoService {
         try {
             usuario = usuarios.saveAndFlush(usuario);
         } catch (DataIntegrityViolationException corrida) {
-            throw emailEmUso();
+            if (AlunoService.violouEmailDeUsuario(corrida)) throw emailEmUso();
+            throw corrida;
         }
         aluno.ligarUsuario(usuario.getId()); // também consome o convite pendente: o link antigo deixa de valer
         alunos.saveAndFlush(aluno);
@@ -311,7 +313,8 @@ public class AcessoDoAlunoService {
         try {
             usuarios.saveAndFlush(usuario);
         } catch (DataIntegrityViolationException corrida) {
-            throw emailEmUso();
+            if (AlunoService.violouEmailDeUsuario(corrida)) throw emailEmUso();
+            throw corrida;
         }
         // Por último: a revogação das sessões não volta atrás se algo depois falhar. O push do aparelho antigo cai junto.
         push.apagarDoUsuario(usuario.getConsultoriaId(), usuarioId);

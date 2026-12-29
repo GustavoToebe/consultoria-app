@@ -16,14 +16,10 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * Siteverify de mentira (servidor do JDK, sem rede). O veredito sai do token recebido: {@code token-ok} passa,
  * {@code token-ruim} é recusado, {@code token-segredo} acusa segredo inválido, {@code token-queda} responde 503 e
  * {@code token-lixo} responde algo que não é JSON e {@code token-outro-site} passa, mas resolvido em outro site. Qualquer
- * outro token é recusado. O token aprovado vem do host {@link #HOST} (o do {@code APP_URL} padrão). {@code token-www} passa, resolvido
- * na landing ({@code www.overtraining.app}, action {@code lista_espera}), e {@code token-www-login} também, mas com a action
- * {@code login}. Guarda os campos de cada chamada.
+ * outro token é recusado. O token aprovado vem do host {@link #HOST} (o do {@code APP_URL} padrão). Guarda os campos de cada chamada.
  */
 public final class SiteverifyFalso implements AutoCloseable {
 
-    public static final String WWW = "token-www";
-    public static final String WWW_OUTRA_ACAO = "token-www-login";
     public static final String OK = "token-ok";
     public static final String RUIM = "token-ruim";
     static final String SEGREDO_INVALIDO = "token-segredo";
@@ -56,8 +52,6 @@ public final class SiteverifyFalso implements AutoCloseable {
             int status = 200;
             String resposta = switch (token) {
                 case OK -> "{\"success\":true,\"hostname\":\"" + HOST + "\",\"error-codes\":[]}";
-                case WWW -> "{\"success\":true,\"hostname\":\"www.overtraining.app\",\"action\":\"lista_espera\",\"error-codes\":[]}";
-                case WWW_OUTRA_ACAO -> "{\"success\":true,\"hostname\":\"www.overtraining.app\",\"action\":\"login\",\"error-codes\":[]}";
                 case OUTRO_SITE -> "{\"success\":true,\"hostname\":\"site-alheio.example\",\"error-codes\":[]}";
                 case SEGREDO_INVALIDO -> "{\"success\":false,\"error-codes\":[\"invalid-input-secret\"]}";
                 case QUEDA -> {

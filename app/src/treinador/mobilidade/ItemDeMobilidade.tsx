@@ -19,7 +19,7 @@ import { CampoQueCresce } from '../../ui/CampoQueCresce';
 import { Selo } from '../../ui/Selo';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
-import { ContadorDeCaracteres } from '../dieta/ContadorDeCaracteres';
+import { ContadorDeCaracteres } from '../../ui/ContadorDeCaracteres';
 import { miniaturaDoYoutube } from '../biblioteca/VideoDoExercicioEditor';
 import { LARGURA_DO_NOME_DA_LINHA, LinhaDoFormulario } from '../treino/LinhaDoFormulario';
 

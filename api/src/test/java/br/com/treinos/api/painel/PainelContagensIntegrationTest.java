@@ -461,11 +461,74 @@ class PainelContagensIntegrationTest extends AbstractIntegrationTest {
         assertThat(api.get("/painel/contadores-menu", membroCom(Set.of("PAINEL_VER", "ALUNO_LER")), 200).path("semRegistro").isNull()).isTrue();
     }
 
+    /** Aluno com acesso que só lança cardio por conta própria, se tanto. */
+    private record Cardista(UUID id, JsonNode login) {
+    }
+
+    private Cardista cardista(String nome, Integer treinoHaDias) throws Exception {
+        UUID id = aluno(admin, nome);
+        if (treinoHaDias != null) {
+            api.publicarTreinoHa(admin, id, treinoHaDias, jdbc);
+        }
+        return new Cardista(id, api.convidarEEntrar(admin, id));
+    }
+
+    private void avulso(JsonNode login, UUID registro, LocalDate data, boolean removido) throws Exception {
+        Map<String, Object> r = new LinkedHashMap<>(Map.of("id", registro.toString(), "data", data.toString(), "tipo", "ESTEIRA",
+                "duracaoSeg", 1200, "removido", removido, "alteradoNoAparelhoEm", Instant.now().toString()));
+        assertThat(api.post("/aluno/cardios", login, Map.of("registros", List.of(r)), 200)
+                .path("resultados").get(0).path("situacao").asString()).isEqualTo("ACEITO");
+    }
+
+    private Map<String, JsonNode> porId(JsonNode lista) {
+        Map<String, JsonNode> mapa = new LinkedHashMap<>();
+        lista.forEach(i -> mapa.put(i.path("id").asString(), i));
+        return mapa;
+    }
+
+    @Test
+    void cardioAvulsoContaComoRegistroSemNuncaPorNinguemNaLista() throws Exception {
+        Cardista soCardio = cardista("Aluno só com avulso recente", 30);
+        avulso(soCardio.login(), UUID.randomUUID(), hoje.minusDays(1), false);
+        Cardista apagou = cardista("Aluno que apagou o avulso", 30);
+        UUID registro = UUID.randomUUID();
+        avulso(apagou.login(), registro, hoje.minusDays(1), false);
+        avulso(apagou.login(), registro, hoje.minusDays(1), true);
+        Cardista semTreino = cardista("Aluno sem treino publicado", null);
+        avulso(semTreino.login(), UUID.randomUUID(), hoje.minusDays(20), false);
+        Cardista treinoNovo = cardista("Aluno com avulso antigo e treino novo", 2);
+        avulso(treinoNovo.login(), UUID.randomUUID(), hoje.minusDays(30), false);
+        UUID serieEAvulso = aluno(admin, "Aluno com série antiga e avulso depois");
+        avulso(registrarEm(serieEAvulso, hoje.minusDays(20)), UUID.randomUUID(), hoje.minusDays(10), false);
+
+        JsonNode tela = api.get("/painel/sem-registro?dias=7", admin, 200);
+        Map<String, JsonNode> itens = porId(tela.path("itens"));
+        assertThat(itens.keySet()).containsExactlyInAnyOrder(apagou.id().toString(), serieEAvulso.toString());
+        JsonNode parado = itens.get(serieEAvulso.toString());
+        assertThat(parado.path("ultimoRegistro").asString()).isEqualTo(hoje.minusDays(10).toString());
+        assertThat(parado.path("dias").asInt()).isEqualTo(10);
+        assertThat(parado.path("ultimaSessao").asString()).isEqualTo("Cardio avulso");
+        assertThat(painel(admin, false).path("alunosSemRegistroTotal").asLong()).isEqualTo(2);
+        assertThat(api.get("/painel/contadores-menu?dias=7", admin, 200).path("semRegistro").asLong()).isEqualTo(2);
+
+        // Quem estava parado e fez um cardio voltou a registrar.
+        avulso(apagou.login(), UUID.randomUUID(), hoje, false);
+        JsonNode depois = api.get("/painel/sem-registro?dias=7", admin, 200);
+        assertThat(porId(depois.path("itens")).keySet()).containsExactly(serieEAvulso.toString());
+        Map<String, JsonNode> voltaram = porId(depois.path("voltaram"));
+        assertThat(voltaram.keySet()).contains(apagou.id().toString()).doesNotContain(semTreino.id().toString());
+        assertThat(voltaram.get(apagou.id().toString()).path("diasParado").asInt()).isEqualTo(30);
+
+        // Na lista de alunos, quem só fez avulso deixa de ser "nunca registrou".
+        assertThat(porId(api.get("/alunos?registro=NUNCA&tamanho=100", admin, 200).path("itens")).keySet())
+                .doesNotContain(soCardio.id().toString(), semTreino.id().toString(), treinoNovo.id().toString());
+    }
+
     private void registrarHoje(UUID aluno) throws Exception {
         registrarEm(aluno, hoje);
     }
 
-    private void registrarEm(UUID aluno, LocalDate... datas) throws Exception {
+    private JsonNode registrarEm(UUID aluno, LocalDate... datas) throws Exception {
         ApiDeTeste.TreinoDeTeste treino = ApiDeTeste.treino();
         api.publicarTreino(admin, aluno, treino.conteudo());
         JsonNode login = api.convidarEEntrar(admin, aluno);
@@ -487,5 +550,6 @@ class PainelContagensIntegrationTest extends AbstractIntegrationTest {
         }
         JsonNode resposta = api.post("/aluno/execucoes/lote", login, Map.of("registros", registros), 200);
         resposta.path("resultados").forEach(x -> assertThat(x.path("situacao").asString()).isEqualTo("ACEITO"));
+        return login;
     }
 }

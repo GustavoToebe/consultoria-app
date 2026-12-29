@@ -41,6 +41,7 @@ async function abrirCriar(page: Page, largura: number, altura: number, nome = 'G
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     'GET /alimentos': { corpo: [ARROZ] },
     'GET /alimentos/similares': (pedido, route) => json(route, /^avei/i.test(pedido.busca.get('nome') ?? '') ? [AVEIA] : []),
+    'GET /catalogo/alimentos/similares': { corpo: [] },
     'POST /alimentos': criar ?? ((pedido, route) => json(route, { ...(pedido.corpo as object), id: 'f0000000-0000-4000-8000-0000000000ff', origem: 'MANUAL', criadoNaMontagem: true })),
     'GET /alimentos/fatores': { corpo: [] },
     'GET /catalogo/alimentos': { corpo: { itens: [], total: 0 } },

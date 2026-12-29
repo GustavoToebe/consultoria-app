@@ -641,13 +641,6 @@ class SessaoMidiaIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void contarOkContaSoAsProntas() throws Exception {
-        foto(a, UUID.randomUUID(), jpeg(), 200);
-        iniciar(a, UUID.randomUUID(), 1024, "video/mp4", 5, 200);
-        assertThat(TenantContext.executarComo(a.consultoriaId(), () -> servico.contarOk(a.sessaoId()))).isEqualTo(1);
-    }
-
-    @Test
     void assinaturaFtypSoNosBytesQuatroASete() {
         assertThat(VideoCurto.temAssinaturaFtyp(videoDeMentira(64))).isTrue();
         assertThat(VideoCurto.temAssinaturaFtyp(naoEVideo(64))).isFalse();

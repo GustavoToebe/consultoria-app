@@ -1,4 +1,4 @@
-import type { ComoEuTrabalho, PerguntaRapida, SecaoDoMetodo, TextoDaSecao } from '../api/tipos';
+import type { ComoEuTrabalho, PerguntaRapida, SecaoDoMetodo, SugestaoDoAgente, SugestoesDoAgente, TextoDaSecao } from '../api/tipos';
 import { plural } from './formatos';
 import { semAcento } from './telas';
 
@@ -74,3 +74,17 @@ export function exemploDaSecao(m: Pick<ComoEuTrabalho, 'comecoRapido'>, secao: S
   const opcoes = m.comecoRapido.find((p) => p.secao === secao)?.opcoes.slice(0, 2);
   return opcoes?.length ? `Ex.: ${opcoes.join('\n')}` : 'Escreva um combinado por linha';
 }
+
+/** "Combinados que ajudam": a resposta do meio de três perguntas do Começo rápido; a seção sem pergunta fica de fora. */
+export const combinadosDeExemplo = (perguntas: readonly PerguntaRapida[]): string[] =>
+  (['VOLUME', 'DESCANSO', 'DIETA'] as const).flatMap((secao) => {
+    const opcoes = perguntas.filter((p) => p.secao === secao).at(-1)?.opcoes ?? [];
+    return opcoes.slice(Math.floor((opcoes.length - 1) / 2)).slice(0, 1);
+  });
+
+/** A situação das sugestões no cartão do topo. */
+export const quantasSugestoes = (s: SugestoesDoAgente): string =>
+  (!s.ativas ? 'Desligado' : s.itens.length ? plural(s.itens.length, 'sugestão', 'sugestões') : 'Nada novo');
+
+/** O cartão de "Como aparece": fixo e fictício. */
+export const SUGESTAO_DE_EXEMPLO: SugestaoDoAgente = { id: 'exemplo', secao: 'DESCANSO', texto: 'Descanso de 90 segundos entre as séries.', motivo: 'Visto em 14 de 18 alunos', origem: 'PLANOS' };

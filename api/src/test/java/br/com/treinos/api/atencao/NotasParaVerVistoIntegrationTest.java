@@ -128,6 +128,35 @@ class NotasParaVerVistoIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void textoNovoDoAlunoVoltaOVistoParaNaoVistoEReenvioNaoMexe() throws Exception {
+        Alvo a = notaComAviso(admin, consultoria, "Nina Fictícia Nv1");
+        api.put("/notas-de-exercicio/avisos/" + a.avisoId() + "/visto", admin, null, 204);
+        JsonNode eu = api.convidarEEntrar(admin, a.alunoId());
+        var nota = jdbc.queryForMap("select id, plano_versao_id, sessao_uid, exercicio_uid, data from nota_de_exercicio where aluno_id = ?",
+                a.alunoId());
+
+        enviarNota(eu, nota, SEGREDO);
+        assertThat(aviso(admin, a.avisoId()).path("vistoEm").isNull()).as("o mesmo texto não reabre").isFalse();
+
+        enviarNota(eu, nota, SEM_DOR);
+        assertThat(aviso(admin, a.avisoId()).path("vistoEm").isNull()).isTrue();
+        assertThat(aviso(admin, a.avisoId()).path("vistoPorNome").isNull()).isTrue();
+    }
+
+    private void enviarNota(JsonNode aluno, Map<String, Object> nota, String texto) throws Exception {
+        Map<String, Object> registro = new java.util.LinkedHashMap<>();
+        registro.put("id", nota.get("id").toString());
+        registro.put("planoVersaoId", nota.get("plano_versao_id").toString());
+        registro.put("sessaoUid", nota.get("sessao_uid").toString());
+        registro.put("exercicioUid", nota.get("exercicio_uid").toString());
+        registro.put("data", nota.get("data").toString());
+        registro.put("texto", texto);
+        registro.put("alteradoNoAparelhoEm", java.time.Instant.now().toString());
+        assertThat(api.post("/aluno/notas-de-exercicio", aluno, Map.of("registros", List.of(registro)), 200)
+                .path("resultados").get(0).path("situacao").asString()).isEqualTo("ACEITO");
+    }
+
+    @Test
     void vistoValeParaAEquipeGuardaQuemDeuOPrimeiroFicaEDesfazerLimpa() throws Exception {
         Alvo a = notaComAviso(admin, consultoria, "Marta Fictícia Nv1");
         JsonNode colega = membro(Set.of("REGISTRO_LER", "REGISTRO_REAGIR", "ALUNO_LER", "ALUNO_SENSIVEL_LER"));

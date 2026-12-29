@@ -1,6 +1,7 @@
 import { aparenciaDoChip, superficiesDoChip } from '../dominio/corDaTag';
 import { coresComBordasReforcadas, coresComContraste } from '../dominio/preferencias';
 import { COR_DAS_TAGS } from '../dominio/tagsDeAluno';
+import { coresDaFase } from '../aluno/cardio/coresDaFase';
 import { aparenciaDoIndicador } from './aparenciaDoIndicador';
 import { coresDoBotaoDePerigo } from './botaoDePerigo';
 import { superficiePintada } from './superficiePintada';
@@ -485,11 +486,42 @@ describe.each(BASES.flatMap(([nome, base, escuro, variante]) => [false, true].ma
   });
 });
 
+describe.each(VARIANTES)('AreaDeFoto no tema %s', (_nome, cores) => {
+  it('vazia: tracejado `bordaCampo` ≥ 3:1 e rótulo e dica ≥ 4,5:1 sobre `superficie2`', () => {
+    expect(contraste(cores.bordaCampo, cores.superficie2)).toBeGreaterThanOrEqual(3);
+    for (const texto of [cores.texto, cores.textoSuave]) expect(contraste(texto, cores.superficie2)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('soltando: borda `acao` ≥ 3:1 e rótulo e dica ≥ 4,5:1 sobre `acaoSuave`', () => {
+    expect(contraste(cores.acao, cores.acaoSuave)).toBeGreaterThanOrEqual(3);
+    for (const texto of [cores.texto, cores.textoSuave]) expect(contraste(texto, cores.acaoSuave)).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
 describe.each(Object.entries(CORES_DO_BALAO))('prévia do balão do WhatsApp (%s)', (_modo, c) => {
   it('texto, hora e o "Digite a mensagem…" ≥ 4,5:1 sobre o balão e sobre o trecho monoespaçado', () => {
     for (const fundo of [c.balao, c.codigo]) {
       expect(contraste(c.texto, fundo)).toBeGreaterThanOrEqual(4.5);
       expect(contraste(c.secundario, fundo)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
+
+// A exceção da 4.5 de `docs/design-e-front.md`: no intervalado, a cor é o esforço da fase (tiro, recuperação ou neutra).
+describe.each(BASES)('fase do cardio intervalado no tema %s', (_nome, base, escuro, variante) => {
+  it('texto e contagem ≥ 4,5:1 sobre a fase; contorno e barra ≥ 3:1 contra ela e contra a tela', () => {
+    for (const cores of [base, coresComContraste(base, 'ALTO', escuro)]) {
+      for (const fase of ['ESTIMULO', 'RECUPERACAO', 'AQUECIMENTO', null] as const) {
+        const { pintada, contorno, destaque } = coresDaFase(fase, cores, variante);
+        for (const fundo of pintada ? [pintada.forte, pintada.base] : [cores.superficie]) {
+          for (const texto of [cores.texto, destaque]) expect(contraste(texto, fundo)).toBeGreaterThanOrEqual(4.5);
+          expect(contraste(contorno, fundo)).toBeGreaterThanOrEqual(3);
+        }
+        expect(contraste(contorno, cores.fundo)).toBeGreaterThanOrEqual(3);
+      }
+      // Pausado, o número fica em `textoSuave` no cartão neutro; o anel da meta e as barras da semana usam `informacao`.
+      expect(contraste(cores.textoSuave, cores.superficie)).toBeGreaterThanOrEqual(4.5);
+      for (const fundo of [cores.fundo, cores.superficie]) expect(contraste(cores.informacao, fundo)).toBeGreaterThanOrEqual(3);
     }
   });
 });

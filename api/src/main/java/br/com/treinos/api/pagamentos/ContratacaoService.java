@@ -179,7 +179,7 @@ public class ContratacaoService {
         String motivo = motivoDoValor(r.valorCentavos(), plano.getValorCentavos(), r.motivoValor());
         c.alterar(r.valorCentavos(), motivo, r.diaVencimento(), minimoValido(c, r.minimoAte()));
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
-        for (CobrancaAluno aberta : cobrancas.findByContratacaoIdAndTipoAndSituacaoAndVencimentoGreaterThanEqual(
+        for (CobrancaAluno aberta : cobrancas.aVencerTravadas(
                 c.getId(), CobrancaAluno.Tipo.MENSALIDADE, CobrancaAluno.Situacao.ABERTA, hoje)) {
             if (aberta.vencimentoDaDivida().isBefore(hoje)) {
                 continue;

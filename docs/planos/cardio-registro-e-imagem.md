@@ -28,7 +28,7 @@ própria e gera imagem para compartilhar. O treinador vê o que foi feito, separ
 | --- | --- | --- | --- |
 | D1 | O que se grava | Segundos e metros inteiros. Ritmo e velocidade são sempre calculados, nunca gravados. Nada é estimado | Plano |
 | D2 | Do plano x avulso | Do plano = tem versão, sessão, exercício e série (os quatro ou nenhum). Um registro por série (bloco) e dia. Avulso: só o `id`; pode haver vários no dia | Plano |
-| D3 | XP, semana, ranking | O avulso nunca grava em `execucao_serie` nem `sessao_concluida`; é isso que o deixa fora de XP, semana cumprida, ranking, painel e reengajamento. O cardio do plano segue como hoje (✓ em `execucao_serie`); o registro detalhado não conta nada | Pedido |
+| D3 | XP, semana, ranking | O avulso nunca grava em `execucao_serie` nem `sessao_concluida`; é isso que o deixa fora de XP, semana cumprida, ranking e das contas do painel (menos o "sem registro", D12). O cardio do plano segue como hoje (✓ em `execucao_serie`); o registro detalhado não conta nada | Pedido |
 | D4 | Desmarcar o ✓ | Com registro preenchido, um painel avisa "Desmarcar apaga o que você registrou"; confirmando, o registro vira `removido`. Sem registro, desmarca direto | Sugestão; dono confirma |
 | D5 | Exclusão | Marca `removido` (nunca apaga a linha), para o reenvio offline não ressuscitar | Plano |
 | D6 | "Começar" x digitar | Os dois levam ao mesmo resumo. O prescrito aparece como sugestão ("Pedido: 40 min") e um botão "Usar" preenche; salvar sem tocar não grava o prescrito | Pedido |
@@ -37,7 +37,7 @@ própria e gera imagem para compartilhar. O treinador vê o que foi feito, separ
 | D9 | Unidade por tipo | Esteira, corrida e caminhada: min/km. Bike e outro: km/h. Remo: /500 m. Natação: /100 m (distância digitada em metros nesses dois). Escada: andares ou nível, sem ritmo. Elíptico: tempo e distância, sem ritmo. Sem distância: "—" | Pedido (elíptico e outro: plano) |
 | D10 | Migration | `V368__registro_cardio.sql` (nasceu V390, renumerada no merge com a `main` de 28/12, que ia até a V367) | Plano |
 | D11 | Dado de saúde | Batimento, calorias e esforço: o treinador só vê com `ALUNO_SENSIVEL_LER` (senão `restrito`), inclusive na exportação. Nunca em log, erro, auditoria ou imagem | Pedido + regra do projeto |
-| D12 | Atividade e atenção | Cardio avulso não muda "sem registro", reengajamento nem regras de atenção na C1 | Sugestão; dono confirma |
+| D12 | Atividade e atenção | Desde 28/12 o cardio avulso conta como registro no "sem registro" (e, por usarem a mesma data, no "Aviso para quem sumiu" e nas automações de ausência); XP, semana, ranking e regras de atenção seguem sem ele. Excluir um cardio do plano pelo Histórico desmarca o ✓ | Dono, 28/12 |
 | D13 | Fundo transparente | Só nos dois layouts novos (Cardio e Hoje teve); os 4 de força não mudam | Sugestão; dono confirma |
 | D14 | Salvar marca o ✓ | Salvar o resumo de um cardio do plano marca o ✓ da série (cronômetro, digitado ou fim do intervalado), pelo mesmo caminho e data; sem isso o registro não contaria o treino. Teste em C1-02 e C1-05 | Plano |
 | D15 | Trava de privacidade | Batimento e calorias **só aparecem na tela com o texto do aviso de privacidade aprovado e publicado**. A tabela e a API já nascem com as colunas; o resto da C1 não espera | Plano (mesmo critério que retém E2, E4 e E6) |
@@ -218,7 +218,7 @@ saúde e rota nova: **revisão separada antes da fila**.
    Pergunta original: texto de privacidade para batimento, calorias e localização futura. Sugestão: acrescentar em "Dados de saúde" "os dados do
    cardio que você informar, como batimento médio e calorias", na mesma revisão do aviso que hoje retém E2, E4 e E6. Sem o texto aprovado, batimento e calorias não entram na tela (D15).
 2. Desmarcar o ✓ apaga o registro (D4)? Sugestão: sim, com aviso.
-3. Aluno que só faz cardio avulso deve sair do "sem registro" (D12)? Sugestão: não por ora.
+3. Aluno que só faz cardio avulso deve sair do "sem registro" (D12)? Respondida em 28/12: sim.
 4. Fundo transparente também nos 4 layouts de força (D13)? Sugestão: depois, se pedirem.
 
 ## Fora do escopo

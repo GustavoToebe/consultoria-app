@@ -113,7 +113,7 @@ export default function SessaoAluno() {
   const datas = datasDoCartao(sessao, dia.treino.inicio, dia.treino.fim, hoje, dia.datasComRegistro);
   const abrir = (exercicioUid: string) => router.push(caminhoDaSessao(sessao.uid, data, exercicioUid));
   // "Concluir treino" no topo e no rodapé (some com a chave desligada): os dois leem a mesma conclusão.
-  const conclusao = { versaoId: dia.treino.versaoId, sessao, data, hoje, metodologia: dia.config.metodologia, feita: (serieUid: string) => !!dia.registroDe(serieUid)?.concluida };
+  const conclusao = { versaoId: dia.treino.versaoId, sessao, data, hoje, metodologia: dia.config.metodologia, feita: dia.estaFeita, preenchida: dia.estaPreenchida };
 
   // Logo depois do cartão do dia, antes de "Outras datas": em 390×844 o começar aparece sem rolar (auditoria de 03/11).
   const dataFutura = data === hoje ? dia.datasFuturas[0] : undefined;

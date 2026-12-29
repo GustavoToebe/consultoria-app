@@ -504,70 +504,101 @@ describe.each(implementacoes)('offline do aluno – %s', (_nome, criarAparelho) 
     await repo.apagarTudo();
     await repo.registrar(serie('y'));
     await repo.salvarCargaDeTrabalho('e1', '2026-10-07', 30);
-    await repo.salvarRascunhoDeSerie('k', { carga: 30 }, '2026-10-07');
+    await repo.salvarRascunhoDeSerie('2026-10-07|v1|e1|x1|k', { carga: 30 }, '2026-10-07T12:00:00.000Z');
     expect(await repo.listar()).toEqual([]);
     expect(await repo.lerCargasDeTrabalho()).toEqual({});
-    expect(await repo.lerRascunhosDeSerie('2026-10-07')).toEqual({});
+    expect(await repo.lerRascunhosDeSerie()).toEqual({});
   });
 
   describe('rascunho da série (antes do ✓)', () => {
     const HOJE = '2026-10-07';
+    const EM = '2026-10-07T12:00:00.000Z';
     const ref = { planoVersaoId: 'v1', exercicioUid: 'e1', exercicioId: 'x1', serieUid: 's1', data: HOJE };
 
     it('guarda a cada mudança, sobrevive a fechar o app e nunca entra na fila de envio', async () => {
       const repo = aparelho('u1');
       const chave = chaveDoRascunhoDaSerie(ref);
-      await repo.salvarRascunhoDeSerie(chave, { carga: 90 }, HOJE);
-      expect(await repo.salvarRascunhoDeSerie(chave, { repeticoes: 7 }, HOJE)).toEqual({ [chave]: { carga: 90, repeticoes: 7, dia: HOJE } });
+      await repo.salvarRascunhoDeSerie(chave, { carga: 90 }, EM);
+      expect(await repo.salvarRascunhoDeSerie(chave, { repeticoes: 7 }, EM)).toEqual({ [chave]: { carga: 90, repeticoes: 7, em: EM } });
       await repo.fechar();
       const depois = aparelho('u1');
-      expect(await depois.lerRascunhosDeSerie(HOJE)).toEqual({ [chave]: { carga: 90, repeticoes: 7, dia: HOJE } });
+      expect(await depois.lerRascunhosDeSerie()).toEqual({ [chave]: { carga: 90, repeticoes: 7, em: EM } });
       expect(await depois.listar()).toEqual([]);
       expect(await depois.pendentes()).toEqual([]);
     });
 
     it('é do aluno: outro usuário no mesmo aparelho não vê', async () => {
       const chave = chaveDoRascunhoDaSerie(ref);
-      await aparelho('u1').salvarRascunhoDeSerie(chave, { carga: 90 }, HOJE);
-      expect(await aparelho('u2').lerRascunhosDeSerie(HOJE)).toEqual({});
+      await aparelho('u1').salvarRascunhoDeSerie(chave, { carga: 90 }, EM);
+      expect(await aparelho('u2').lerRascunhosDeSerie()).toEqual({});
     });
 
-    it('apaga quando os campos ficam vazios e sai no dia seguinte', async () => {
+    it('apaga quando os campos ficam vazios; na virada do dia fica (28/12)', async () => {
       const repo = aparelho('u1');
       const chave = chaveDoRascunhoDaSerie(ref);
-      await repo.salvarRascunhoDeSerie(chave, { carga: 90, repeticoes: 7 }, HOJE);
-      expect(await repo.salvarRascunhoDeSerie(chave, { carga: null, repeticoes: null }, HOJE)).toEqual({});
-      await repo.salvarRascunhoDeSerie(chave, { carga: 90 }, HOJE);
-      expect(await repo.lerRascunhosDeSerie('2026-10-08')).toEqual({});
-      expect(await aparelho('u1').lerRascunhosDeSerie(HOJE)).toEqual({});
+      await repo.salvarRascunhoDeSerie(chave, { carga: 90, repeticoes: 7 }, EM);
+      expect(await repo.salvarRascunhoDeSerie(chave, { carga: null, repeticoes: null }, EM)).toEqual({});
+      await repo.salvarRascunhoDeSerie(chave, { carga: 90 }, EM);
+      const doisDiasDepois = aparelho('u1', () => new Date('2026-10-09T12:00:00Z'));
+      expect(await doisDiasDepois.lerRascunhosDeSerie()).toEqual({ [chave]: { carga: 90, repeticoes: null, em: EM } });
     });
 
     it('o ✓ (registrar) tira o rascunho da série e deixa o das outras', async () => {
       const repo = aparelho('u1');
       const doS1 = chaveDoRascunhoDaSerie(ref);
       const doS2 = chaveDoRascunhoDaSerie({ ...ref, serieUid: 's2' });
-      await repo.salvarRascunhoDeSerie(doS1, { carga: 90, repeticoes: 7 }, HOJE);
-      await repo.salvarRascunhoDeSerie(doS2, { carga: 80 }, HOJE);
+      await repo.salvarRascunhoDeSerie(doS1, { carga: 90, repeticoes: 7 }, EM);
+      await repo.salvarRascunhoDeSerie(doS2, { carga: 80 }, EM);
       await repo.registrar(serie('s1', { data: HOJE, carga: 90, repeticoes: 7 }));
-      expect(Object.keys(await repo.lerRascunhosDeSerie(HOJE))).toEqual([doS2]);
+      expect(Object.keys(await repo.lerRascunhosDeSerie())).toEqual([doS2]);
       expect(await repo.pendentes()).toHaveLength(1);
     });
 
     it('sair da conta apaga o rascunho', async () => {
       const repo = aparelho('u1');
-      await repo.salvarRascunhoDeSerie(chaveDoRascunhoDaSerie(ref), { carga: 90 }, HOJE);
+      await repo.salvarRascunhoDeSerie(chaveDoRascunhoDaSerie(ref), { carga: 90 }, EM);
       await repo.apagarTudo();
-      expect(await aparelho('u1').lerRascunhosDeSerie(HOJE)).toEqual({});
+      expect(await aparelho('u1').lerRascunhosDeSerie()).toEqual({});
     });
 
-    it('sessão recusada guarda a série da fila e apaga o rascunho', async () => {
+    it('sessão recusada guarda a série da fila e o digitado (28/12)', async () => {
       const repo = aparelho('u1');
       await repo.registrar(serie('fila'));
-      await repo.salvarRascunhoDeSerie(chaveDoRascunhoDaSerie(ref), { carga: 90 }, HOJE);
-      expect(await repo.reterSoAFila()).toBe(1);
+      await repo.salvarRascunhoDeSerie(chaveDoRascunhoDaSerie(ref), { carga: 90 }, EM);
+      expect(await repo.reterSoAFila()).toBe(2);
       const depois = aparelho('u1');
-      expect(await depois.lerRascunhosDeSerie(HOJE)).toEqual({});
+      expect(Object.keys(await depois.lerRascunhosDeSerie())).toEqual([chaveDoRascunhoDaSerie(ref)]);
       expect((await depois.listar()).map((r) => r.serieUid)).toEqual(['fila']);
+    });
+
+    describe('registrarPreenchida: o digitado vira registro uma vez só', () => {
+      const chave = chaveDoRascunhoDaSerie(ref);
+      const dados = serie('s1', { data: HOJE, carga: 90, repeticoes: 7 });
+
+      it('troca o rascunho pelo registro na fila; a segunda chamada (fundo e pagehide juntos) não faz nada', async () => {
+        const repo = aparelho('u1');
+        await repo.salvarRascunhoDeSerie(chave, { carga: 90, repeticoes: 7 }, EM);
+        const [a, b] = await Promise.all([repo.registrarPreenchida(dados, { chave, em: EM }), repo.registrarPreenchida(dados, { chave, em: EM })]);
+        expect(a).toMatchObject({ carga: 90, repeticoes: 7, concluida: true, situacao: 'LOCAL' });
+        expect(b).toBeNull();
+        expect(await repo.pendentes()).toHaveLength(1);
+        expect(await repo.lerRascunhosDeSerie()).toEqual({});
+      });
+
+      it('digitou de novo no meio: não grava o valor velho e mantém o novo', async () => {
+        const repo = aparelho('u1');
+        await repo.salvarRascunhoDeSerie(chave, { carga: 90, repeticoes: 7 }, EM);
+        await repo.salvarRascunhoDeSerie(chave, { repeticoes: 8 }, '2026-10-07T12:00:01.000Z');
+        expect(await repo.registrarPreenchida(dados, { chave, em: EM })).toBeNull();
+        expect(await repo.pendentes()).toEqual([]);
+        expect((await repo.lerRascunhosDeSerie())[chave]).toMatchObject({ carga: 90, repeticoes: 8 });
+      });
+
+      it('salvo dias depois leva o instante da digitação: o registro mais novo de outro aparelho ganha no servidor', async () => {
+        const repo = aparelho('u1', () => new Date('2026-10-09T12:00:00Z'));
+        await repo.salvarRascunhoDeSerie(chave, { carga: 90, repeticoes: 7 }, EM);
+        expect((await repo.registrarPreenchida(dados, { chave, em: EM }))?.alteradoEm).toBe(EM);
+      });
     });
   });
 
@@ -596,15 +627,15 @@ describe.each(implementacoes)('offline do aluno – %s', (_nome, criarAparelho) 
       await repo.salvarDemonstracoes([{ exercicioId: 'e1', imagens: ['A/0.jpg'], imagemPropriaEm: null }]);
       await repo.salvarCargaDeTrabalho('e1', '2026-10-07', 30);
       await repo.salvarRascunhoAtualizacao('p1', { questionarioVersaoId: 'q1', respostas: { peso: 80 } });
-      await repo.salvarRascunhoDeSerie('rascunho-1', { carga: 50, repeticoes: 8 }, '2026-10-07');
+      await repo.salvarRascunhoDeSerie('2026-10-07|v1|e1|x1|r1', { carga: 50, repeticoes: 8 }, '2026-10-07T12:00:00.000Z');
       await repo.salvarHistoricoSemana({ inicio: '2026-10-05', dias: [] });
       return todos;
     }
 
-    it('apaga plano, dieta, mobilidade, rascunho e o resto, e fica só com os registros não enviados', async () => {
+    it('apaga plano, dieta, mobilidade e o resto, e fica só com os registros não enviados e o digitado', async () => {
       const repo = aparelho('u1');
       const [fila1, fila2] = await encher(repo);
-      expect(await repo.reterSoAFila()).toBe(2);
+      expect(await repo.reterSoAFila()).toBe(4);
 
       const depois = aparelho('u1');
       expect(await depois.lerPacote()).toBeNull();
@@ -616,9 +647,11 @@ describe.each(implementacoes)('offline do aluno – %s', (_nome, criarAparelho) 
       expect(await depois.lerRascunhoAtualizacao('p1')).toBeNull();
       expect(await depois.lerHistoricoSemana()).toBeNull();
       expect(await depois.lerCargasDeTrabalho()).toEqual({});
-      expect(await depois.lerRascunhosDeSerie('2026-10-07')).toEqual({});
-      // Os dois da fila voltam iguais (mesmo id, para o servidor reconhecer o reenvio); enviado e recusado se foram.
-      expect(await depois.listar()).toEqual([fila1, fila2]);
+      // 28/12: o digitado e a série recusada (com o motivo) não somem calados.
+      expect(Object.keys(await depois.lerRascunhosDeSerie())).toEqual(['2026-10-07|v1|e1|x1|r1']);
+      expect((await depois.listar()).map((r) => [r.serieUid, r.situacao])).toEqual([['fila-1', 'LOCAL'], ['fila-2', 'LOCAL'], ['recusada', 'FALHOU']]);
+      // Os dois da fila voltam iguais (mesmo id, para o servidor reconhecer o reenvio); o enviado se foi.
+      expect((await depois.listar()).slice(0, 2)).toEqual([fila1, fila2]);
       expect((await depois.pendentes()).map((r) => r.id)).toEqual([fila1.id, fila2.id]);
     });
 
@@ -630,7 +663,7 @@ describe.each(implementacoes)('offline do aluno – %s', (_nome, criarAparelho) 
       await repo.salvarPacote({ aluno: { nome: 'Fictício' } } as never);
       await repo.salvarCargaDeTrabalho('e1', '2026-10-07', 99);
       const depois = aparelho('u1');
-      expect((await depois.listar()).map((r) => r.serieUid)).toEqual(['fila-1', 'fila-2']);
+      expect((await depois.listar()).map((r) => r.serieUid)).toEqual(['fila-1', 'fila-2', 'recusada']);
       expect(await depois.lerPacote()).toBeNull();
       expect(await depois.lerCargasDeTrabalho()).toEqual({});
     });
@@ -667,7 +700,7 @@ describe.each(implementacoes)('offline do aluno – %s', (_nome, criarAparelho) 
       // O servidor é idempotente por id: o envio leva os mesmos ids que o aparelho já tinha antes da recusa.
       expect(enviados.map((e) => e.id)).toEqual([fila1.id, fila2.id]);
       expect(enviados[1]).toMatchObject({ carga: 35, repeticoes: 6, observacao: 'pesado', concluida: true });
-      expect((await volta.listar()).map((r) => r.situacao)).toEqual(['ENVIADO', 'ENVIADO']);
+      expect((await volta.listar()).map((r) => r.situacao)).toEqual(['ENVIADO', 'ENVIADO', 'FALHOU']);
       expect(await volta.pendentes()).toEqual([]);
       // Marca tirada: nada mais a descartar por prazo.
       expect(await aparelho('u1').descartarFilaRetidaVencida()).toBe('nenhuma');
@@ -705,7 +738,7 @@ describe.each(implementacoes)('offline do aluno – %s', (_nome, criarAparelho) 
 
       const quase = aparelho('u1', instante(t0, DIAS_FILA_RETIDA * DIA_MS - 1000));
       expect(await quase.descartarFilaRetidaVencida()).toBe('retida');
-      expect(await quase.listar()).toHaveLength(2);
+      expect(await quase.listar()).toHaveLength(3);
 
       const vencida = aparelho('u1', instante(t0, DIAS_FILA_RETIDA * DIA_MS));
       expect(await vencida.descartarFilaRetidaVencida()).toBe('vencida');
@@ -2751,6 +2784,16 @@ describe.each(implementacoes)('cardio na fila de envio – %s', (_nome, criarApa
     expect(await repo.pendentesCardios()).toHaveLength(1);
   });
 
+  it('série ainda na fila depois do envio: o cardio espera o próximo ciclo', async () => {
+    const repo = aparelho('u1');
+    await repo.registrar(serie('s1'));
+    await repo.registrarCardio(cardio());
+    const enviados: RegistroCardio[] = [];
+    await new Sincronizador(repo, async () => ({ resultados: [] }), aceitaTudoMobilidade, undefined, undefined, undefined, undefined, undefined, undefined, undefined, responde('ACEITO', enviados)).sincronizar();
+    expect(enviados).toEqual([]);
+    expect(await repo.pendentesCardios()).toHaveLength(1);
+  });
+
   it('salvar marca o ✓ na data da sessão, uma vez; avulso e removido não marcam', async () => {
     const repo = aparelho('u1');
     const dados = doPlano('c1', { data: '2026-10-06' });
@@ -2759,7 +2802,17 @@ describe.each(implementacoes)('cardio na fila de envio – %s', (_nome, criarApa
     await repo.registrar(marca!);
     expect(serieDoCardio(dados, await repo.listar())).toBeNull();
     expect(serieDoCardio(cardio(), [])).toBeNull();
-    expect(serieDoCardio({ ...dados, removido: true }, [])).toBeNull();
+    // Excluir desmarca a série marcada sem perder campo. A que não está carregada não vira registro inventado (o servidor
+    // desmarca); a já desmarcada, não muda.
+    const excluir = { ...dados, removido: true };
+    const comDados = (await repo.listar()).map((r) => ({ ...r, observacao: 'leve', carga: 5, repeticoes: 3 }));
+    expect(serieDoCardio(excluir, comDados)).toMatchObject({ serieUid: 'c1', concluida: false, observacao: 'leve', carga: 5, repeticoes: 3 });
+    expect(serieDoCardio(excluir, [])).toBeNull();
+    await repo.registrar(serieDoCardio(excluir, await repo.listar())!);
+    expect(serieDoCardio(excluir, await repo.listar())).toBeNull();
+    expect(serieDoCardio({ ...cardio(), removido: true }, [])).toBeNull();
+    // Desmarcou, trocou o exercício do dia e registrou: o ✓ vai com o exercício do cardio, não com o antigo.
+    expect(serieDoCardio({ ...dados, exercicioId: 'x2' }, await repo.listar())).toMatchObject({ concluida: true, exercicioId: 'x2' });
   });
 
   it('o do aparelho ganha do servidor e o removido esconde a cópia do servidor', async () => {

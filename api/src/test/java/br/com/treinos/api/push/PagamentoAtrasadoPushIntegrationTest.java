@@ -1,5 +1,7 @@
 package br.com.treinos.api.push;
 
+import br.com.treinos.api.conta.ContaLocalRepositorio;
+import br.com.treinos.api.conta.DireitosLocais;
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
 import br.com.treinos.api.equipe.CatalogoPermissoes;
@@ -51,6 +53,7 @@ class PagamentoAtrasadoPushIntegrationTest extends AbstractIntegrationTest {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private PushDoExpo job;
     @Autowired private AvisoDeCobrancaAtrasada rotina;
+    @Autowired private ContaLocalRepositorio contas;
     @Autowired private PausaAutomaticaDeAcesso pausa;
 
     private ApiDeTeste api;
@@ -113,6 +116,19 @@ class PagamentoAtrasadoPushIntegrationTest extends AbstractIntegrationTest {
         assertThat(mensagemPara(token).path("body").asString()).isEqualTo("Ana não pagou depois do último lembrete.");
         assertThat(total("COBRANCA_ATRASADA")).isEqualTo(2);
         assertThat(regra).isNotBlank();
+    }
+
+    @Test
+    void testeGratisEncerradoNaoAvisaNemGravaOMarco() throws Exception {
+        registrar(admin);
+        ligar(true, 3);
+        UUID cobranca = cobranca(api.criarAluno(admin, "Lia Fictícia Teste"), hoje.minusDays(5), 10_000);
+        contas.gravarDireitos(new DireitosLocais(consultoria, null, 1, "TRIAL", true, null, hoje.minusDays(1), "TESTE", "Teste",
+                Map.of(), List.of(), Instant.now()));
+
+        assertThat(rotina.rodarNa(consultoria, hoje).avisos()).isZero();
+        assertThat(marcos(cobranca)).isEmpty();
+        assertThat(total("COBRANCA_ATRASADA")).isZero();
     }
 
     @Test

@@ -53,6 +53,7 @@ class PoliticaDoAgenteTest {
                 "calcular_equivalencia_alimento CONSULTA NENHUM GERAL null AGENTE_USAR+DIETA_LER+BIBLIOTECA_LER",
                 "ler_contexto_aluno CONSULTA ALUNO_DA_CONVERSA SAUDE null AGENTE_USAR+ALUNO_LER",
                 "ver_gamificacao_aluno CONSULTA ALUNO_DA_CONVERSA GERAL null AGENTE_USAR+ALUNO_LER",
+                "ver_cardios_do_aluno CONSULTA ALUNO_DA_CONVERSA SAUDE null AGENTE_USAR+REGISTRO_LER+ALUNO_LER",
                 "ler_plano_treino CONSULTA ALUNO_DA_CONVERSA GERAL null AGENTE_USAR+TREINO_LER+ALUNO_LER",
                 "ler_plano_dieta CONSULTA ALUNO_DA_CONVERSA SAUDE null AGENTE_USAR+DIETA_LER+ALUNO_LER",
                 "ler_suplementacao CONSULTA ALUNO_DA_CONVERSA SAUDE null AGENTE_USAR+DIETA_LER+ALUNO_LER",

@@ -104,6 +104,10 @@ public class Auditoria {
     public void senhaDoPrimeiroAcesso(Usuario u) {
         gravar(u,"SENHA_ALTERADA","USUARIO",u.getId(),"Trocou a senha provisória no primeiro acesso.");
     }
+    /** Aceite dado na confirmação do cadastro (rota global, sem {@code TenantContext}), na transação de quem chama. */
+    public void termosAceitosNoCadastro(Usuario u) {
+        gravar(u,"TERMOS_ACEITOS","USUARIO",u.getId(),"Aceitou o termo de uso e o aviso de privacidade.");
+    }
     private void gravar(Usuario u,String acao,String entidade,UUID id,String resumo) { gravar(u,acao,entidade,id,resumo,null); }
     private void gravar(Usuario u,String acao,String entidade,UUID id,String resumo,List<String> campos) {
         String ip=null;String agente=null;

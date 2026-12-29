@@ -617,7 +617,9 @@ public final class PagamentosDtos {
      */
     public record PlanoDoAluno(UUID contratacaoId, String planoNome, long valorCentavos, PeriodoDoPlano periodicidade,
                                ContratacaoAluno.Situacao situacao, LocalDate proximoVencimento,
-                               String linkDePagamento, boolean contratoFechado) { }
+                               String linkDePagamento, boolean contratoFechado,
+                               // Vigência só com a contratação ativa e fora do mensal (que não tem o que renovar); senão nulos.
+                               LocalDate terminoVigencia, Long diasRestantesVigencia, String alertaRenovacao) { }
 
     /**
      * {@code competencia} é nula na AVULSA, que traz {@code descricao}. {@code cobrancaAutomatica} é {@code KIWIFY} na mensalidade

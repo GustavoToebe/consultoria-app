@@ -42,7 +42,9 @@ jest.mock('../../ui/CamposEmLinha', () => ({ CamposEmLinha: passa }));
 jest.mock('../../ui/CampoLeitura', () => ({
   CampoLeitura: ({ rotulo, valor }: { rotulo: string; valor: string | null }) => require('react').createElement(require('react-native').Text, null, `{${rotulo}: ${valor ?? '—'}}`),
 }));
-jest.mock('../../ui/Selo', () => ({ Selo: () => null }));
+jest.mock('../../ui/Selo', () => ({
+  Selo: ({ texto }: { texto: string }) => require('react').createElement(require('react-native').Text, null, `(${texto})`),
+}));
 jest.mock('../../ui/Esqueleto', () => ({ Esqueleto: () => null }));
 jest.mock('../../ui/Estados', () => ({
   MensagemErro: ({ texto }: { texto: string }) => require('react').createElement(require('react-native').Text, null, texto),
@@ -214,6 +216,21 @@ describe('CartaoMeuPlano: Overtraining Pay (checkout transparente no app)', () =
     mockDados = { ...financeiro({ pagamentoOnline: false, formasDePagamento: ['MANUAL'] }), overtrainingPayDisponivel: true } as FinanceiroDoAluno;
     mockChaves = { ...chaves };
     expect(await textos(os)).toContain('[Pagar agora]');
+  });
+});
+
+describe('CartaoMeuPlano: vigência', () => {
+  it('o selo de renovação segue o alerta da API, não uma janela de dias do app', async () => {
+    const plano = { ...financeiro().plano!, periodicidade: 'TRIMESTRAL' as const, terminoVigencia: '2026-12-01', diasRestantesVigencia: 28 };
+    mockDados = financeiro({ plano: { ...plano, alertaRenovacao: 'PROXIMO_VENCIMENTO' } });
+    expect(await textos('web')).toContain('Renovação em 29 dias');
+    mockDados = financeiro({ plano: { ...plano, alertaRenovacao: 'EM_DIA' } });
+    expect(await textos('web')).toContain('Vigente · 28 dias restantes');
+    // No último dia de acesso (a data do "Término da vigência"): quem renova, renova amanhã; o que acaba, termina hoje.
+    mockDados = financeiro({ plano: { ...plano, diasRestantesVigencia: 0, alertaRenovacao: 'PROXIMO_VENCIMENTO' } });
+    expect(await textos('web')).toContain('Renova amanhã');
+    mockDados = financeiro({ plano: { ...plano, periodicidade: 'PARCELA_UNICA', diasRestantesVigencia: 0, alertaRenovacao: 'PROXIMO_VENCIMENTO' } });
+    expect(await textos('web')).toContain('Termina hoje');
   });
 });
 

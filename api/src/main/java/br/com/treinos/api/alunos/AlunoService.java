@@ -14,6 +14,7 @@ import br.com.treinos.api.gamificacao.RelogioDaGamificacao;
 import br.com.plataforma.comum.auth.Autenticador;
 import br.com.treinos.api.auth.Usuario;
 import br.com.treinos.api.auth.UsuarioRepository;
+import br.com.treinos.api.cardio.RegistroCardioRepository;
 import br.com.treinos.api.comunidade.ComunidadePod;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.consultoria.RedesSociais;
@@ -62,6 +63,7 @@ public class AlunoService {
     private final br.com.treinos.api.push.PushService push;
     private final PlanoTreinoRepository planos;
     private final ExecucaoSerieRepository execucoes;
+    private final RegistroCardioRepository cardios;
     private final br.com.treinos.api.auditoria.Auditoria auditoria;
     private final AtualizacaoRepository atualizacoes;
     private final br.com.treinos.api.conta.PlanoDaConsultoria plano;
@@ -91,7 +93,9 @@ public class AlunoService {
                         br.com.treinos.api.comunidade.ComunidadePodRepository pods, UltimoPlanoPublicadoService ultimoPlano,
                         br.com.treinos.api.tags.TagsDeAlunoService tags,
                         br.com.treinos.api.pagamentos.AtrasoDosAlunos atraso, AcessoAutomaticoDoAluno acessoAutomatico,
-                        br.com.treinos.api.pagamentos.AlunosDoPlanoComercial alunosDoPlano, RelogioDaGamificacao relogio) {
+                        br.com.treinos.api.pagamentos.AlunosDoPlanoComercial alunosDoPlano, RelogioDaGamificacao relogio,
+                        RegistroCardioRepository cardios) {
+        this.cardios = cardios;
         this.relogio = relogio;
         this.acessoAutomatico = acessoAutomatico;
         this.atraso = atraso;
@@ -250,6 +254,8 @@ public class AlunoService {
         Map<UUID, LocalDate> ultimo = new HashMap<>();
         for (List<UUID> lote : lotesDeIds(ids)) {
             execucoes.ultimoRegistro(lote).forEach(u -> ultimo.put(u.alunoId(), u.data()));
+            // Cardio por conta própria também é registro (28/12): quem só fez isso sai do "nunca registrou".
+            cardios.ultimoAvulso(lote).forEach(c -> ultimo.merge(c.alunoId(), c.data(), (a, b) -> a.isAfter(b) ? a : b));
         }
         return ultimo;
     }
@@ -746,16 +752,21 @@ public class AlunoService {
 
     /** Violação do índice único do CPF. Só olha o nome da restrição: a mensagem do banco pode trazer o valor. */
     public static boolean violouCpf(DataIntegrityViolationException e) {
+        return violou(e, "ux_aluno_cpf");
+    }
+
+    /** Só o índice único de e-mail por consultoria (V146) é "e-mail em uso"; qualquer outra violação sobe como erro. */
+    static boolean violouEmailDeUsuario(DataIntegrityViolationException e) {
+        return violou(e, "ux_usuario_email_consultoria");
+    }
+
+    private static boolean violou(DataIntegrityViolationException e, String restricao) {
         for (Throwable t = e; t != null; t = t.getCause()) {
-            if (t instanceof org.hibernate.exception.ConstraintViolationException c && "ux_aluno_cpf".equals(c.getConstraintName())) {
+            if (t instanceof org.hibernate.exception.ConstraintViolationException c && restricao.equals(c.getConstraintName())) {
                 return true;
             }
         }
         return false;
-    }
-
-    public static ConflictException semAcesso() {
-        return new ConflictException("O telefone entra depois que o aluno criar o acesso.", "ALUNO_SEM_ACESSO");
     }
 
     /** Grava e traduz a corrida do CPF (a checagem prévia não pega duas gravações ao mesmo tempo) sem repetir o valor. */

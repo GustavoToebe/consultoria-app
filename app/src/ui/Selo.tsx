@@ -7,14 +7,14 @@ import { useTema } from '../tema/TemaProvider';
 import { espaco, fontes } from '../tema/tokens';
 import { Texto } from './Texto';
 
-export type TipoSelo = 'sucesso' | 'atencao' | 'perigo' | 'neutro';
+export type TipoSelo = 'sucesso' | 'atencao' | 'perigo' | 'informacao' | 'neutro';
 
-const FUNDO_DO_SELO = { sucesso: 'sucessoSuave', atencao: 'atencaoSuave', perigo: 'perigoSuave' } as const;
+const FUNDO_DO_SELO = { sucesso: 'sucessoSuave', atencao: 'atencaoSuave', perigo: 'perigoSuave', informacao: 'informacaoSuave' } as const;
 
 /**
  * Situação sempre com texto, nunca na cor da marca (11/11, guia pág. 4). O estado normal (`neutro`: em dia, inativo,
  * encerrado, código "3× WS") não ganha selo colorido: é só o texto secundário. O que pede ação ou confirma (`atencao`,
- * `perigo`, `sucesso`) vira pílula com o ponto e o texto na cor da situação sobre o fundo `*Suave` dela (≥ 4,5:1 e ponto
+ * `perigo`, `sucesso`) e o que está acontecendo agora, sem juízo (`informacao`, 4.5), viram pílula com o ponto e o texto na cor da situação sobre o fundo `*Suave` dela (≥ 4,5:1 e ponto
  * ≥ 3:1, `tema/tokens.test.ts`; fundo opaco, então vale sobre qualquer faixa). Com `Icone`, o ícone ocupa o lugar do ponto.
  * `ponto` no neutro: o mesmo texto secundário sem pílula com o "●" em `textoSuave` (≥ 4,5:1 sobre qualquer superfície),
  * para separar dois estados neutros de mesmo texto (acesso desativado × nunca teve acesso, 26/11); nos outros tipos o ponto já existe.

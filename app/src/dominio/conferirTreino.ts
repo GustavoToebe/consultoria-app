@@ -3,6 +3,7 @@ import type { Configuracao, Sessao } from '../api/tipos';
 import { comModalidade, comUidsNovos, LIMITE_SERIES, normalizarTreino } from './editorTreino';
 import { chaveDeNome, descreverSeries, type ExercicioDaBibliotecaParaTexto, lerTreinoDeTexto, type LeituraDoTexto } from './importarTreinoDeTexto';
 import type { Dicionario } from './dicionarioDoColar';
+import { nomeDaCombinacao } from './metodologia';
 import { todasAsSessoes } from './semanasDoTreino';
 import type { GrupoDaConferencia } from './trazerPronto';
 
@@ -51,14 +52,20 @@ function soUmDia(l: TreinoLido, unica: boolean): TreinoLido {
 export const conferirTreino = (l: TreinoLido, config: Configuracao): GrupoDaConferencia[] => l.sessoes.map((s) => ({
   uid: s.uid,
   titulo: s.nome,
-  itens: s.exercicios.map((e) => ({
-    uid: e.uid,
-    nome: e.nome,
-    termo: l.termos[e.uid] ?? e.nome,
-    detalhe: [e.series.length ? descreverSeries(e.series, config) : null, e.observacao].filter(Boolean).join(' · ') || null,
-    vinculado: !!e.exercicioId,
-    duvidas: [...(e.exercicioId || l.soAqui.includes(e.uid) ? [] : ['Fora da biblioteca']), ...(e.series.length ? [] : ['Sem séries'])],
-  })),
+  itens: s.exercicios.map((e) => {
+    // O conjugado vem escrito em cada exercício dele ("Superset · 3×8"): a conferência não desenha o grupo.
+    // Com o par ignorado o grupo se desfaz (`sessoesConferidas`), então o nome não aparece.
+    const juntos = s.exercicios.filter((o) => o.grupoUid === e.grupoUid && !l.ignorados.includes(o.uid)).length;
+    const grupo = juntos > 1 ? s.grupos.find((g) => g.uid === e.grupoUid) : undefined;
+    return {
+      uid: e.uid,
+      nome: e.nome,
+      termo: l.termos[e.uid] ?? e.nome,
+      detalhe: [grupo ? nomeDaCombinacao(config, grupo.tecnica) : null, e.series.length ? descreverSeries(e.series, config) : null, e.observacao].filter(Boolean).join(' · ') || null,
+      vinculado: !!e.exercicioId,
+      duvidas: [...(e.exercicioId || l.soAqui.includes(e.uid) ? [] : ['Fora da biblioteca']), ...(e.series.length ? [] : ['Sem séries'])],
+    };
+  }),
 }));
 
 const mudarExercicios = (l: TreinoLido, fn: (e: Sessao['exercicios'][number]) => Sessao['exercicios'][number]): TreinoLido =>

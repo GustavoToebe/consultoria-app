@@ -3,7 +3,7 @@ import { Platform, Pressable, StyleSheet, View, type TextStyle } from 'react-nat
 
 import type { FonteDoAgente, TipoDaFonte } from '../../../api/tipos';
 import { Switch } from '../../../components/ui/switch';
-import { linhaDaFonte, SITUACAO_DA_FONTE, textoDosUsos } from '../../../dominio/fontesDoAgente';
+import { ESCOLHA_ONDE_USAR, linhaDaFonte, SITUACAO_DA_FONTE, textoDosUsos } from '../../../dominio/fontesDoAgente';
 import { plural } from '../../../dominio/formatos';
 import { useTema } from '../../../tema/TemaProvider';
 import { espaco, fontes, RAIO_CONTROLE } from '../../../tema/tokens';
@@ -60,7 +60,7 @@ export function CartaoDaFonte({ fonte, escolhida, aoAbrir, aoLigar }: {
       </Pressable>
       {lida ? (
         <View style={[estilos.pe, { borderTopColor: cores.divisor }]}>
-          <Texto variante="pequeno" style={estilos.usos}>{usos ? `Usar em ${usos}` : 'Sem uso marcado'}</Texto>
+          <View style={estilos.usos}>{usos ? <Texto variante="pequeno">{`Usar em ${usos}`}</Texto> : aoLigar ? <Selo texto={ESCOLHA_ONDE_USAR} tipo="atencao" Icone={TriangleAlert} /> : <Texto variante="pequeno">Sem uso marcado</Texto>}</View>
           <Texto variante="pequeno" aria-hidden={!!aoLigar}>{fonte.ligada ? 'Ligada' : 'Desligada'}</Texto>
           {aoLigar ? <Switch checked={fonte.ligada} onCheckedChange={aoLigar} accessibilityLabel={`Ligada: ${fonte.nome}`} /> : null}
         </View>

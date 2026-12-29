@@ -102,19 +102,18 @@ class VisaoGeralComMeusIntegrationTest extends AbstractIntegrationTest {
     /** O número do resumo da Agenda no Início ({@code GET /financeiro/painel}): término neste mês, sem o mensal. */
     @Test
     void contratosQueTerminamNoMesSeguemOEscopoEOMensalNaoConta() throws Exception {
-        // Anuais que acabam amanhã (neste mês, menos no último dia dele) e no dia 1 do mês que vem.
-        LocalDate amanha = hoje.plusDays(1);
-        int noMes = amanha.getMonth() == hoje.getMonth() ? 1 : 0;
-        contratar(admin, admin, "ANUAL", 10_000, amanha.minusYears(1));
-        contratar(admin, leitor, "ANUAL", 5_000, amanha.minusYears(1));
-        contratar(admin, leitor, "ANUAL", 5_000, hoje.withDayOfMonth(1).plusMonths(1).minusYears(1));
-        contratar(admin, leitor, "MENSAL", 7_000, amanha.minusMonths(1));
+        // Anuais com o último dia hoje (um ano atrás, mais um dia) e no dia 1 do mês que vem.
+        LocalDate terminaHoje = hoje.plusDays(1).minusYears(1);
+        contratar(admin, admin, "ANUAL", 10_000, terminaHoje);
+        contratar(admin, leitor, "ANUAL", 5_000, terminaHoje);
+        contratar(admin, leitor, "ANUAL", 5_000, hoje.withDayOfMonth(1).plusMonths(1).plusDays(1).minusYears(1));
+        contratar(admin, leitor, "MENSAL", 7_000, hoje);
         JsonNode outro = api.novoTreinador();
-        contratar(outro, outro, "ANUAL", 99_000, amanha.minusYears(1));
+        contratar(outro, outro, "ANUAL", 99_000, terminaHoje);
 
-        assertThat(terminamNoMes(admin, "")).isEqualTo(2 * noMes);
-        assertThat(terminamNoMes(admin, "?meus=true")).isEqualTo(noMes);
-        assertThat(terminamNoMes(leitor, "?meus=true")).isEqualTo(noMes);
+        assertThat(terminamNoMes(admin, "")).isEqualTo(2);
+        assertThat(terminamNoMes(admin, "?meus=true")).isEqualTo(1);
+        assertThat(terminamNoMes(leitor, "?meus=true")).isEqualTo(1);
     }
 
     private int terminamNoMes(JsonNode quem, String consulta) throws Exception {

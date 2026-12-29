@@ -11,17 +11,19 @@ import br.com.treinos.api.execucao.SincronizacaoService;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.LoteResponse;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.ResultadoRegistro;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.Situacao;
+import br.com.treinos.api.gamificacao.AtividadeDoAluno;
 import br.com.treinos.api.pastas.TravaDaPastaConcluida;
+import br.com.treinos.api.treino.PedidoDoCardio;
 import br.com.treinos.api.web.Exigir;
 import br.com.treinos.api.web.Fuso;
 import br.com.treinos.api.web.NaoEncontradoException;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -32,8 +34,9 @@ import java.util.stream.Collectors;
 
 /**
  * Registro do que o aluno fez no cardio (docs/planos/cardio-registro-e-imagem.md). Cardio avulso nunca grava em
- * {@code execucao_serie} nem em {@code sessao_concluida} e o registro não publica atividade: não conta XP, semana, ranking nem
- * reengajamento. A consultoria e o aluno vêm sempre da sessão.
+ * {@code execucao_serie} nem em {@code sessao_concluida}: não conta XP, semana nem ranking. Conta como registro só para o "sem
+ * registro" ({@code SemRegistroService}). A atividade publicada serve só aos emblemas de cardio, que não dão XP. A consultoria e
+ * o aluno vêm sempre da sessão.
  */
 @Service
 public class CardioService {
@@ -42,7 +45,6 @@ public class CardioService {
     private static final int DIAS_PARA_TRAS = 60;
     /** Sem chave natural, cada id novo é uma linha: o teto segura um envio em laço. */
     static final int AVULSOS_POR_DIA = 30;
-    private static final int PERIODO_MAXIMO_DIAS = 366;
 
     private final CardioUpsert upsert;
     private final RegistroCardioRepository registros;
@@ -51,10 +53,11 @@ public class CardioService {
     private final ExercicioRepository biblioteca;
     private final TravaDaPastaConcluida trava;
     private final AlunoRepository alunos;
+    private final ApplicationEventPublisher eventos;
 
     public CardioService(CardioUpsert upsert, RegistroCardioRepository registros, IndicesDeVersao indices,
                          SincronizacaoService sincronizacao, ExercicioRepository biblioteca, TravaDaPastaConcluida trava,
-                         AlunoRepository alunos) {
+                         AlunoRepository alunos, ApplicationEventPublisher eventos) {
         this.upsert = upsert;
         this.registros = registros;
         this.indices = indices;
@@ -62,6 +65,7 @@ public class CardioService {
         this.biblioteca = biblioteca;
         this.trava = trava;
         this.alunos = alunos;
+        this.eventos = eventos;
     }
 
     /** O que vale para o lote inteiro, lido uma vez. */
@@ -93,6 +97,7 @@ public class CardioService {
         for (CardioDtos.Registro r : recebidos) {
             resultados.add(receber(lote, r));
         }
+        eventos.publishEvent(new AtividadeDoAluno(consultoriaId, alunoId));
         return new LoteResponse(resultados);
     }
 
@@ -143,6 +148,10 @@ public class CardioService {
                     ? upsert.removerDoPlano(lote.consultoriaId(), lote.alunoId(), r.planoVersaoId(), r.serieUid(), r.data(),
                             r.alteradoNoAparelhoEm())
                     : upsert.removerAvulso(lote.consultoriaId(), lote.alunoId(), r.id(), r.alteradoNoAparelhoEm());
+            if (removeu && doPlano) {
+                sincronizacao.desmarcarSerie(lote.consultoriaId(), lote.alunoId(), r.planoVersaoId(), r.serieUid(), r.data(),
+                        r.alteradoNoAparelhoEm());
+            }
             return new ResultadoRegistro(r.id(), removeu ? Situacao.ACEITO : Situacao.IGNORADO_ANTIGO, null);
         }
         LimitesDoCardio.Tipo tipo = LimitesDoCardio.Tipo.de(r.tipo());
@@ -213,8 +222,10 @@ public class CardioService {
     private List<RegistroCardio> noPeriodo(UUID alunoId, LocalDate de, LocalDate ate) {
         LocalDate fim = ate == null ? LocalDate.now(Fuso.BRASILIA) : ate;
         LocalDate inicio = de == null ? fim.minusDays(13) : de;
-        if (inicio.isAfter(fim) || ChronoUnit.DAYS.between(inicio, fim) > PERIODO_MAXIMO_DIAS) {
-            throw new BadRequestException("Período inválido (até 1 ano).");
+        // shortcut: sem teto de período, porque a evolução e os recordes leem o histórico inteiro; paginar quando um aluno passar
+        // de alguns milhares de registros.
+        if (inicio.isAfter(fim)) {
+            throw new BadRequestException("Período inválido.");
         }
         return registros.findByAlunoIdAndRemovidoFalseAndDataBetweenOrderByDataDescAlteradoNoAparelhoEmDesc(alunoId, inicio, fim);
     }
@@ -236,7 +247,8 @@ public class CardioService {
                         ? nomes.getOrDefault(c.getExercicioId(), v.nomeExercicio(c.getExercicioUid()))
                         : v.nomeExercicio(c.getExercicioUid(), c.getExercicioId());
             }
-            return new CardioDtos.DoTreinador(c.registro(restrito), c.getPlanoVersaoId() != null, nome, restrito);
+            PedidoDoCardio pedido = v == null ? null : v.pedidoDoCardio(c.getSerieUid());
+            return new CardioDtos.DoTreinador(c.registro(restrito), c.getPlanoVersaoId() != null, nome, restrito, pedido);
         }).toList();
     }
 

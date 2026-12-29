@@ -31,6 +31,8 @@ public final class FotoDaArte {
         }
     }
 
+    private static final int LARGURA_DA_MINIATURA_DO_DESFOQUE = 24;
+
     private final BufferedImage imagem;
     private final int largura;
     private final int altura;
@@ -69,6 +71,33 @@ public final class FotoDaArte {
     /** A foto no tamanho do lugar. */
     BufferedImage noLugar(int larguraDoLugar, int alturaDoLugar) {
         return enquadramento == null ? recorte(imagem, larguraDoLugar, alturaDoLugar) : enquadrar(larguraDoLugar, alturaDoLugar);
+    }
+
+    /**
+     * A foto cobrindo o lugar pelo meio, desfocada: reduzida de metade em metade até uma miniatura e ampliada dobrando. Sem
+     * filtro de convolução, que deixa a borda sem tratar. A amplitude é a do {@code DESFOQUE_DA_ARTE} do app.
+     */
+    BufferedImage desfocada(int larguraDoLugar, int alturaDoLugar) {
+        BufferedImage atual = recorte(imagem, larguraDoLugar, alturaDoLugar);
+        while (atual.getWidth() > LARGURA_DA_MINIATURA_DO_DESFOQUE) {
+            atual = escalar(atual, atual.getWidth() / 2, Math.max(1, atual.getHeight() / 2));
+        }
+        while (atual.getWidth() * 2 < larguraDoLugar) {
+            atual = escalar(atual, atual.getWidth() * 2, atual.getHeight() * 2);
+        }
+        return escalar(atual, larguraDoLugar, alturaDoLugar);
+    }
+
+    private static BufferedImage escalar(BufferedImage origem, int largura, int altura) {
+        BufferedImage saida = new BufferedImage(largura, altura, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = saida.createGraphics();
+        try {
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            g.drawImage(origem, 0, 0, largura, altura, null);
+        } finally {
+            g.dispose();
+        }
+        return saida;
     }
 
     /** Tamanho em que a foto vai aparecer na imagem final. */

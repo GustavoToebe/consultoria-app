@@ -407,8 +407,8 @@ class GamificacaoIntegrationTest extends AbstractIntegrationTest {
     private void foraDoRanking(UUID aluno) throws Exception {
         assertThat(noRanking(loginAna)).containsExactly(usuario(ana).toString());
         assertThat(regrasDaEquipe().get("ranking").get("participantes").asInt()).isEqualTo(1);
-        JsonNode noPerfil = rankingNoPerfil(loginAna, aluno);
-        assertThat(noPerfil.isNull() || noPerfil.isMissingNode()).isTrue();
+        // Regra de 28/12: quem está fora também não tem perfil para o colega.
+        api.get("/aluno/comunidade/perfis/" + usuario(aluno), loginAna, 404);
         exportou(aluno, false, false);
     }
 
@@ -662,7 +662,7 @@ class GamificacaoIntegrationTest extends AbstractIntegrationTest {
         concluir(true, Instant.now());
         JsonNode ficha = api.get("/alunos/" + ana + "/gamificacao", admin, 200);
         assertThat(ficha.get("resumo").get("patente").get("codigo").asString()).isEqualTo("FERRO");
-        assertThat(ficha.get("emblemas")).hasSize(54);
+        assertThat(ficha.get("emblemas")).hasSize(57);
         api.get("/alunos/" + ana + "/gamificacao", api.novoTreinador(), 404);
 
         api.put("/consultoria/gamificacao", admin, Map.of("gamificacaoAtiva", false, "rankingAtivo", true), 200);

@@ -20,6 +20,16 @@ it('marca o que está fora da biblioteca e o que ficou sem séries', () => {
   expect(b.itens[0].duvidas).toEqual(['Fora da biblioteca']);
 });
 
+it('cada exercício conjugado diz a combinação no detalhe; o sozinho não', () => {
+  const lido = ler('Treino A\nSupino reto\n3x8\nRemada fictícia\n3x8\nCrucifixo fictício\n3x8');
+  const [s] = lido.sessoes;
+  const comGrupo = { ...lido, sessoes: [{ ...s, grupos: [{ uid: 'g', tecnica: 'SUPERSET' as const }] as typeof s.grupos,
+    exercicios: s.exercicios.map((e, i) => (i < 2 ? { ...e, grupoUid: 'g' } : e)) }] };
+  expect(conferirTreino(comGrupo, CONFIGURACAO_PADRAO)[0].itens.map((i) => i.detalhe?.startsWith('Superset · '))).toEqual([true, true, false]);
+  const semPar = { ...comGrupo, ignorados: [s.exercicios[1].uid] };
+  expect(conferirTreino(semPar, CONFIGURACAO_PADRAO)[0].itens[0].detalhe).not.toContain('Superset');
+});
+
 it('ligar vale para todas as ocorrências do mesmo nome', () => {
   const lido = ler(TEXTO);
   const novo = ligarExercicio(lido, lido.sessoes[0].exercicios[1].uid, exercicio('ex-remada', 'Remada curvada'));

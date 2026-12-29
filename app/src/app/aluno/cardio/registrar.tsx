@@ -1,1 +1,1 @@
-export { TelaRegistrarCardio as default } from '../../../aluno/cardio/TelaRegistrarCardio';
+export { TelaEscolherCardio as default } from '../../../aluno/cardio/TelaEscolherCardio';

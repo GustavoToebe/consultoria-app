@@ -3,6 +3,7 @@ package br.com.treinos.api.pagamentos;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.atencao.PagamentoAtrasadoAtencao;
+import br.com.treinos.api.conta.ContaLocalRepositorio;
 import br.com.treinos.api.push.PushService;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.Fuso;
@@ -58,13 +59,15 @@ public class AvisoDeCobrancaAtrasada {
     private final PushService push;
     private final PagamentosProperties pagamentos;
     private final AvisoDeCobrancaAtrasadaProperties propriedades;
+    private final ContaLocalRepositorio contas;
     private final TransactionTemplate transacao;
 
     AvisoDeCobrancaAtrasada(GeracaoRepositorio consultorias, PendenciasDeCobrancaRepository pendencias,
                             CobrancaAlunoRepository cobrancas, AvisoDeAtrasoRepository avisos, AlunoRepository alunos,
                             CobrancaAutomatica automatica, PagamentoAtrasadoAtencao regra, PushService push,
                             PagamentosProperties pagamentos, AvisoDeCobrancaAtrasadaProperties propriedades,
-                            PlatformTransactionManager transacoes) {
+                            ContaLocalRepositorio contas, PlatformTransactionManager transacoes) {
+        this.contas = contas;
         this.consultorias = consultorias;
         this.pendencias = pendencias;
         this.cobrancas = cobrancas;
@@ -108,11 +111,11 @@ public class AvisoDeCobrancaAtrasada {
         return new Resultado(true, avisados, falhas);
     }
 
-    /** Uma rodada só numa consultoria, com {@code hoje} (Brasília); regra desligada = nada. */
+    /** Uma rodada só numa consultoria, com {@code hoje} (Brasília); regra desligada ou teste grátis encerrado = nada. */
     public Resultado rodarNa(UUID consultoriaId, LocalDate hoje) {
         Optional<PagamentoAtrasadoAtencao.Vigente> vigente = TenantContext.executarComo(consultoriaId, () ->
                 transacao.execute(s -> regra.vigente()));
-        if (vigente == null || vigente.isEmpty()) {
+        if (vigente == null || vigente.isEmpty() || contas.testeEncerrado(consultoriaId)) {
             return new Resultado(true, 0, 0);
         }
         // Todas as vencidas: a exceção do aluno pode ter menos dias que a regra.

@@ -25,7 +25,7 @@ import { CabecalhoDoItem } from '../plano/CabecalhoDoItem';
 import { BotaoDeAbrir } from '../treino/BotaoDeAbrir';
 import { CampoDaTabela } from './CampoDaTabela';
 import { COLUNA_DA_DOSE, COLUNA_DE_DETALHE, COLUNA_DO_HORARIO, LARGURA_DA_TABELA } from './colunasDosComplementos';
-import { ContadorDeCaracteres } from './ContadorDeCaracteres';
+import { ContadorDeCaracteres } from '../../ui/ContadorDeCaracteres';
 import { OrientacoesDaDieta } from './OrientacoesDaDieta';
 import { SuplementacaoDaDieta } from './SuplementacaoDaDieta';
 

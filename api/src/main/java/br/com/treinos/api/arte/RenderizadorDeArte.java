@@ -27,6 +27,8 @@ import java.util.List;
 public final class RenderizadorDeArte {
 
     private static final float QUALIDADE = 0.9f;
+    /** Preto a 55% sobre o desfoque: a letra e a logo claras se leem até sobre foto branca. Espelhado no app (`PreviaDaArte`). */
+    private static final Color SOMBRA_DO_DESFOQUE = new Color(0, 0, 0, 140);
 
     private RenderizadorDeArte() {
     }
@@ -52,6 +54,12 @@ public final class RenderizadorDeArte {
                         g.fill(arredondado(f.lugar(), f.raio()));
                     }
                     case Arte.Foto f -> desenharFoto(g, f, fotos.get(f.indice()));
+                    case Arte.Desfoque d -> {
+                        Retangulo l = d.lugar();
+                        g.drawImage(fotos.get(d.indice()).desfocada(l.largura(), l.altura()), l.x(), l.y(), null);
+                        g.setColor(SOMBRA_DO_DESFOQUE);
+                        g.fillRect(l.x(), l.y(), l.largura(), l.altura());
+                    }
                     case Arte.Logo l -> desenharLogo(g, l, logo);
                     case Arte.Texto t -> escrever(g, t);
                 }

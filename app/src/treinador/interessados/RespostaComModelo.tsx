@@ -1,4 +1,3 @@
-import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { Copy, LayoutTemplate } from 'lucide-react-native';
 import { useState } from 'react';
@@ -29,6 +28,7 @@ import { Folha } from '../../ui/Folha';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
+import { copiarOuFalhar } from '../../ui/copiarOuFalhar';
 
 /**
  * "Responder com modelo": escolhe um layout ativo de `INTERESSADO` (`WHATSAPP`), troca as tags
@@ -92,7 +92,7 @@ export function RespostaComModelo({ visivel, dados, consultoria, aoFechar, aoReg
   };
 
   const copiar = () => {
-    Clipboard.setStringAsync(texto).then(
+    copiarOuFalhar(texto).then(
       () => registrar('COPIADA', 'Mensagem copiada. Registre o envio numa nota quando mandar.'),
       () => avisar('Não foi possível copiar. Selecione e copie à mão.', 'perigo'),
     );

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { ErroApi } from '../api/cliente';
-import { excluirPeso, pesosAluno, pesosDoAluno, registrarPeso } from '../api/rotas';
+import { excluirPeso, meusDados, pesosAluno, pesosDoAluno, registrarPeso } from '../api/rotas';
 import type { MetaDoPeso, RegistroPeso } from '../api/tipos';
 import { dataDaTelaNaFaixa } from '../dominio/datasValidas';
 import { dataParaTela, hojeIso } from '../dominio/formatos';
@@ -13,10 +13,11 @@ import { linhaDaMeta, linhaDaMetaEmKg } from '../dominio/metaDoPesoNaFicha';
 import { noPeriodo, type Periodo } from '../dominio/periodoDaEvolucao';
 import { escalar } from '../dominio/preferencias';
 import { avisoDoGrafico } from '../dominio/progresso';
-import { corDoTom } from '../dominio/corDaVariacaoDoPeso';
+import { corDoTom, type TomDoPeso } from '../dominio/corDaVariacaoDoPeso';
 import {
   celulaDaVariacao, escalaDoPeso, legendaDaEscala, linhaDoHistorico, pesoComCasas, pontosDoPeso, resumoCurtoDoPeso, variacaoFalada,
 } from '../dominio/resumoDoPeso';
+import type { SetaDoPeso } from '../dominio/variacaoDoPeso';
 import { useSessao } from '../sessao/SessaoProvider';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, fontes } from '../tema/tokens';
@@ -40,6 +41,7 @@ import { Selo } from '../ui/Selo';
 import { Tabela, type ColunaDaTabela } from '../ui/Tabela';
 import { Texto } from '../ui/Texto';
 import { useDestaques } from '../ui/NumeroDeDestaque';
+import { useCarregar } from '../ui/useCarregar';
 import { useFaixaDeLargura } from '../ui/useFaixaDeLargura';
 import { useCarregarDaFicha } from './cacheDaFicha';
 import { VazioNoPeriodo } from './evolucao/VazioNoPeriodo';
@@ -59,12 +61,13 @@ const VAO = espaco(3);
  * ao lado da data, o "desde dd/mm" só no título da coluna e no leitor de tela). Nos dois, a variação tem seta e sinal e a cor da meta
  * efetiva que vem em cada item da lista (o app não calcula a meta; sem meta ou `SEM_META`, sem cor). O peso em si é medida,
  * não resultado: vai no azul de indicador (cores-de-destaque D12), que nunca diz bom nem ruim, e o gráfico
- * acompanha a mesma cor. Ordem (peso-visual D3 a D6): resumo (último registro e desde o anterior, com a meta escrita),
+ * acompanha a mesma cor. Ordem (peso-visual D3 a D6 e D8): resumo (último registro, desde o anterior e desde o começo, com a meta escrita),
  * Lista ou Gráfico (linha reta, sem área, escala com as pontas escritas) e, na Lista, o histórico com a observação da
  * equipe como detalhe do registro. Textos e contas vêm de `dominio/resumoDoPeso`. `style` vai ao `Cartao` (o Corpo do
  * Histórico estica o cartão até a altura das Fotos, ao lado). No cartão largo (23/12) não há abas: a lista na largura dela e
  * o gráfico no resto, terminando na mesma base; "Mostrar todos" rola dentro da lista, sem crescer o cartão. Com `periodo` (a aba Evolução da ficha, 22/12) só aparecem os
- * registros dele; a diferença de cada um continua contra o registro anterior de verdade, mesmo o de antes do período.
+ * registros dele; a diferença de cada um continua contra o registro anterior de verdade, mesmo o de antes do período, e o
+ * "Desde o começo" do resumo, contra o primeiro registro de todos.
  */
 export function CartaoPeso({ alunoId, metaDoPesoKg, style, periodo, aoVerTudo }: { alunoId?: string; metaDoPesoKg?: number | null; style?: StyleProp<ViewStyle>; periodo?: Periodo; aoVerTudo?: () => void }) {
   const { cores, fatorTexto, preferencias, escolherPreferencia } = useTema();
@@ -79,6 +82,8 @@ export function CartaoPeso({ alunoId, metaDoPesoKg, style, periodo, aoVerTudo }:
   const semConexao = !daEquipe && erro instanceof ErroApi && erro.semConexao;
   // A largura do cartão (não a da janela) decide o arranjo; medida desde antes de os dados chegarem, já nasce no certo.
   const { largura, aoMedir } = useFaixaDeLargura();
+  // Sem nenhum registro a lista não traz a meta: o aluno a lê no próprio cadastro (a ficha da equipe a recebe por prop).
+  const cadastro = useCarregar(!daEquipe && dados?.length === 0 ? 'meta-do-peso' : null, () => meusDados());
   const [data, setData] = useState(dataParaTela(hojeIso()));
   const [peso, setPeso] = useState<number | null>(null);
   const [observacao, setObservacao] = useState('');
@@ -141,7 +146,7 @@ export function CartaoPeso({ alunoId, metaDoPesoKg, style, periodo, aoVerTudo }:
   const registros = periodo ? todosOsRegistros.filter((p) => noPeriodo(p.data, periodo)) : todosOsRegistros;
   const cronologico = [...registros].sort((a, b) => a.data.localeCompare(b.data));
   const lista = [...cronologico].reverse();
-  // O resumo é o último do período contra o anterior a ele, que pode ser de antes do período.
+  // O resumo é o último do período contra o anterior a ele e o primeiro de todos, que podem ser de antes do período.
   const ateOFim = periodo ? todosOsRegistros.filter((p) => p.data <= periodo.ate) : todosOsRegistros;
   const [todos, setTodos] = useState(false);
   // Um registro já tem gráfico: só o ponto, sem linha nem variação inventada (D5, como a Evolução por medida).
@@ -164,7 +169,7 @@ export function CartaoPeso({ alunoId, metaDoPesoKg, style, periodo, aoVerTudo }:
   const meta = registros.find((p) => p.metaDoPeso)?.metaDoPeso;
   const fraseDaMeta = registros.length > 1 ? linhaDaMeta(meta, daEquipe ? 'equipe' : 'aluno') : null;
   // A meta em kg é igual em todos os itens; a da ficha (`metaDoPesoKg`) aparece também sem nenhum registro.
-  const metaEmKg = dados && (registros.length > 0 || dados.length === 0) ? linhaDaMetaEmKg(metaDoPesoKg ?? dados[0]?.metaDoPesoKg, ateOFim) : null;
+  const metaEmKg = dados && (registros.length > 0 || dados.length === 0) ? linhaDaMetaEmKg(metaDoPesoKg ?? dados[0]?.metaDoPesoKg ?? cadastro.dados?.metaDoPesoKg, ateOFim) : null;
   // Só o aviso dos gráficos desligados: com um registro o gráfico mostra o ponto, então "pelo menos duas datas" não vale aqui.
   const aviso = registros.length > 0 && !preferencias.graficos ? avisoDoGrafico(registros.length, false, daEquipe ? 'TREINADOR' : 'ALUNO') : null;
   const maisRecente = lista[0]?.id;
@@ -288,7 +293,7 @@ export function CartaoPeso({ alunoId, metaDoPesoKg, style, periodo, aoVerTudo }:
 
   return (
     <Cartao preencher style={style} titulo="Peso" periodo={dados && !periodo ? periodoDesdeOPrimeiro(dados.map((p) => p.data)) : undefined} descricao={daEquipe && !periodo ? 'Evolução do peso ao longo do tempo.' : undefined}
-      aoLadoDoTitulo={periodo ? <DicaDeTexto rotulo="Sobre o peso" texto="Os registros de peso do período. A diferença é sempre contra o registro anterior." /> : undefined}
+      aoLadoDoTitulo={periodo ? <DicaDeTexto rotulo="Sobre o peso" texto="Os registros de peso do período. A diferença de cada registro é contra o anterior; Desde o começo conta do primeiro de todos." /> : undefined}
       acoes={podeGravar ? <Botao ref={botaoRegistrar} rotulo="Registrar peso" tipo="acao" Icone={Plus} aoTocar={abrirRegistro} /> : null}>
       <View onLayout={aoMedir} style={estilos.corpo}>
       {erro && !semConexao ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} /> : null}
@@ -349,8 +354,9 @@ export function CartaoPeso({ alunoId, metaDoPesoKg, style, periodo, aoVerTudo }:
 
 /**
  * Resumo do Histórico do aluno: o último peso grande e, pequeno embaixo, "11/11 · ▼ −1,1 kg desde 16/06" (a variação
- * na cor da meta, `corDoTom`; o zero, "sem mudança", neutro). Com meta, a legenda "● No caminho da meta" ao lado, uma
- * vez: o ponto é sempre o verde, porque explica a cor e não diz como foi este registro. Textos de `resumoCurtoDoPeso`.
+ * na cor da meta, `corDoTom`; o zero, "sem mudança", neutro). A partir de 3 registros, outra linha com o total desde o
+ * primeiro ("▼ −2,4 kg desde 18/11"), elemento à parte para o leitor de tela. Com meta, a legenda "● No caminho da meta"
+ * ao lado, uma vez: o ponto é sempre o verde, porque explica a cor e não diz como foi este registro. Textos de `resumoCurtoDoPeso`.
  */
 function ResumoCurto({ registros, meta, legenda }: {
   registros: readonly RegistroPeso[];
@@ -361,21 +367,28 @@ function ResumoCurto({ registros, meta, legenda }: {
   const { cores } = useTema();
   const r = resumoCurtoDoPeso(registros, meta);
   if (!r) return null;
-  const v = r.variacao;
-  const pintada = v && v.tom !== 'neutro';
+  const variacao = (v: { seta: SetaDoPeso; texto: string; desde: string; tom: TomDoPeso }) => {
+    const pintada = v.tom !== 'neutro';
+    return (
+      <>
+        <Texto variante="pequeno" numerico cor={pintada ? corDoTom(v.tom, cores) : undefined} style={pintada ? estilos.negrito : null}>
+          {v.seta === 'igual' ? v.texto : `${SETA_DO_PESO[v.seta]} ${v.texto}`}
+        </Texto>
+        <Texto variante="pequeno" numerico>{v.desde}</Texto>
+      </>
+    );
+  };
   return (
     <View style={estilos.resumoCurto}>
-      <View style={estilos.resumoValor} accessible accessibilityLabel={r.falado}>
-        <Texto variante="destaque" numerico>{r.peso}</Texto>
-        <View style={estilos.resumoLinha}>
-          <Texto variante="pequeno" numerico>{v ? `${r.data} ·` : r.data}</Texto>
-          {v ? (
-            <Texto variante="pequeno" numerico cor={pintada ? corDoTom(v.tom, cores) : undefined} style={pintada ? estilos.negrito : null}>
-              {v.seta === 'igual' ? v.texto : `${SETA_DO_PESO[v.seta]} ${v.texto}`}
-            </Texto>
-          ) : null}
-          {v ? <Texto variante="pequeno" numerico>{v.desde}</Texto> : null}
+      <View style={estilos.resumoValor}>
+        <View style={estilos.resumoBloco} accessible accessibilityLabel={r.falado}>
+          <Texto variante="destaque" numerico>{r.peso}</Texto>
+          <View style={estilos.resumoLinha}>
+            <Texto variante="pequeno" numerico>{r.variacao ? `${r.data} ·` : r.data}</Texto>
+            {r.variacao ? variacao(r.variacao) : null}
+          </View>
         </View>
+        {r.comeco ? <View style={estilos.resumoLinha} accessible accessibilityLabel={r.comeco.falado}>{variacao(r.comeco)}</View> : null}
       </View>
       {legenda ? (
         <View style={estilos.legenda} accessible accessibilityLabel={legenda}>
@@ -399,6 +412,7 @@ const estilos = StyleSheet.create({
   dataEmLinha: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1), rowGap: 2 },
   resumoCurto: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', columnGap: espaco(2), rowGap: espaco(1) },
   resumoValor: { gap: 2, flexShrink: 1 },
+  resumoBloco: { gap: 2 },
   resumoLinha: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 4 },
   legenda: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75) },
   ponto: { width: 8, height: 8, borderRadius: 4 },

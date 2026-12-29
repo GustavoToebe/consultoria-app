@@ -19,7 +19,7 @@ import { notaDoCadastro } from '../../dominio/anamnese';
 import { enderecoParaForm, errosDoEndereco, mascaraCpf, respostaDeEndereco } from '../../dominio/cadastroDoAluno';
 import { avaliarRespostas, tamanhoDoTexto } from '../../dominio/respostasAtualizacao';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco, fontes, RAIO } from '../../tema/tokens';
+import { espaco, fontes, RAIO, LARGURA_LEITURA_DO_ALUNO } from '../../tema/tokens';
 import { BarraProgresso } from '../../ui/BarraProgresso';
 import { Botao } from '../../ui/Botao';
 import { CabecalhoDeGrupo } from '../../ui/CabecalhoDeGrupo';
@@ -407,7 +407,7 @@ const estilos = StyleSheet.create({
   pergunta: { gap: espaco(1) },
   // Leitura (guia de 11/11, pág. 5): pergunta em peso médio e resposta na largura de leitura do projeto (720).
   perguntaLida: { fontFamily: fontes.medio },
-  respostaLida: { maxWidth: 720 },
+  respostaLida: { maxWidth: LARGURA_LEITURA_DO_ALUNO },
   parte: { gap: espaco(0.75) },
   linhaDaParte: { flexDirection: 'row', justifyContent: 'space-between', gap: espaco(1), flexWrap: 'wrap' },
   documento: { borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5) },

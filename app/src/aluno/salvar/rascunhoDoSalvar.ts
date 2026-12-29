@@ -3,13 +3,15 @@ import { useRef, useState } from 'react';
 
 import type { ResultadoDoTreino } from '../../dominio/conclusaoDoTreino';
 import type { MidiaEscolhida } from '../../dominio/salvarTreino';
+import { registrarOcupacao } from '../../plataforma/ocupado';
 
 /** O que o aluno preencheu na tela "Salvar treino". */
 export interface RascunhoDoSalvar {
   nome: string;
   comentario: string;
   esforco: number | null;
-  resultado: ResultadoDoTreino;
+  /** Nulo = o aluno não escolheu: vale a sugestão pelas séries marcadas agora. */
+  resultado: ResultadoDoTreino | null;
   diaDoInicio: string;
   horaDoInicio: string;
   minutos: string;
@@ -24,6 +26,8 @@ export interface RascunhoDoSalvar {
  * A chave leva o usuário, então outra conta no mesmo navegador nunca o vê.
  */
 const rascunhos = new Map<string, RascunhoDoSalvar>();
+// Só em memória: o recarregar da versão nova o perderia.
+registrarOcupacao(() => (rascunhos.size ? 'alteracao' : null));
 
 export const chaveDoRascunho = (usuarioId: string, versaoId: string, sessaoUid: string, data: string) =>
   [usuarioId, versaoId, sessaoUid, data].join('|');

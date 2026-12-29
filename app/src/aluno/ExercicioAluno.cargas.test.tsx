@@ -327,13 +327,13 @@ describe('B1 · o Back off acompanha a WS? (cartão real, estado por estado)', (
     expect(t.sugestao(2)).toBe('32');
   });
 
-  it('(2c) sem repetições o ✓ fica desabilitado e não grava; com as reps, habilita', async () => {
+  it('(2c) sem nada digitado e sem repetições o ✓ fica desabilitado e não grava; com o peso digitado, habilita (28/12)', async () => {
     const t = await montar(treino(ws('w'), backOff('b1')));
     expect(t.habilitado(1)).toBe(false);
     await t.marcar(1); // mesmo se o toque chegasse ao onPress
     expect(t.controle.gravacoes).toEqual([]);
     await t.digitarPeso(1, '45');
-    expect(t.habilitado(1)).toBe(false);
+    expect(t.habilitado(1)).toBe(true);
     await t.digitarReps(1, '5');
     expect(t.habilitado(1)).toBe(true);
     await t.marcar(1);
@@ -721,9 +721,9 @@ describe('A8/A9 · o cartão da série diz o que é meta, o que é hoje e de ond
     expect(t.arvore.root.findAll((x) => x.props.accessibilityLabel === 'Carga da série 1, em quilos')).toHaveLength(0);
   });
 
-  it('com peso digitado e sem ✓ a WS avisa que as seguintes só acompanham depois de marcar; o Back off não avisa', async () => {
+  it('com peso digitado e sem ✓ a WS avisa que as seguintes só acompanham depois de salvar; o Back off não avisa', async () => {
     const t = await montar(treino(ws('w'), backOff('b1')));
-    const aviso = 'As séries seguintes só usam este peso depois que você marcar a série como feita.';
+    const aviso = 'As séries seguintes usam este peso depois que esta série for salva.';
     expect(textos(t)).not.toContain(aviso);
     await t.digitarPeso(1, '41');
     expect(textos(t).filter((x) => x === aviso)).toHaveLength(1);
@@ -787,11 +787,11 @@ describe('A8/A9 · o cartão da série diz o que é meta, o que é hoje e de ond
       expect(chipsDa(3)).toHaveLength(0);
     });
 
-    it('o toque preenche as reps e habilita o ✓, sem marcar; os chips ficam, com o escolhido (ou o digitado) marcado', async () => {
+    it('o toque preenche as reps, sem marcar; os chips ficam, com o escolhido (ou o digitado) marcado', async () => {
       const t = await montar(treino(ws('w')), null);
       const ligado = (n: number) => porRotulo(t, `Preencher ${n} repetições na série 1`)[0]!.props['aria-pressed'];
       await t.digitarPeso(1, '40');
-      expect(t.habilitado(1)).toBe(false);
+      expect(t.habilitado(1)).toBe(true); // só o peso já pode ser marcado (28/12)
       expect([ligado(3), ligado(6)]).toEqual([false, false]);
       await Renderer.act(async () => porRotulo(t, 'Preencher 6 repetições na série 1')[0]!.props.onPress());
       expect(t.controle.rascunhos.get('w')).toMatchObject({ repeticoes: 6 });
@@ -873,19 +873,20 @@ describe('A8/A9 · o cartão da série diz o que é meta, o que é hoje e de ond
       expect(t.controle.gravacoes).toHaveLength(antes);
     });
 
-    it('Salvar fica desabilitado com as reps vazias, com o motivo no nome', async () => {
+    it('Salvar aceita só o peso (28/12); com os dois vazios fica desabilitado, com o motivo no nome', async () => {
       const t = await montar(treino(ws('w')));
       await t.fazer(1, '42', '6');
       await t.tocar('Editar série 1');
       await t.digitarReps(1, '');
-      const salvar = t.arvore.root.findAll((x) => x.props.accessibilityLabel === 'Salvar série 1: digite as repetições' && typeof x.props.onPress === 'function')[0]!;
+      expect(porRotulo(t, 'Salvar série 1')[0]!.props.accessibilityState.disabled).toBe(false);
+      await t.digitarPeso(1, '');
+      const salvar = t.arvore.root.findAll((x) => x.props.accessibilityLabel === 'Salvar série 1: digite o peso ou as repetições' && typeof x.props.onPress === 'function')[0]!;
       expect(salvar.props.accessibilityState.disabled).toBe(true);
     });
 
     it('✓ desabilitado: o motivo vai no nome acessível, não na tela', async () => {
       const t = await montar(treino(ws('w')), null);
-      await t.digitarPeso(1, '40');
-      const check = t.arvore.root.findAll((x) => x.props.accessibilityLabel === 'Marcar série 1 como feita: digite as repetições' && typeof x.props.onPress === 'function')[0]!;
+      const check = t.arvore.root.findAll((x) => x.props.accessibilityLabel?.startsWith?.('Marcar série 1 como feita: digite') && typeof x.props.onPress === 'function')[0]!;
       expect(check.props.accessibilityState).toMatchObject({ disabled: true, checked: false });
       expect(textos(t).some((x) => x.startsWith('Digite'))).toBe(false);
     });
@@ -931,11 +932,11 @@ describe('N6 · série marcada sem kg avisa que não entra no progresso (D3 e D6
     expect(b.avisoSemCarga()).toBe(false);
   });
 
-  it('kg sem reps: o ✓ não marca (o pedido de 25/11 troca o "Sem carga" do painel por esta regra)', async () => {
+  it('kg sem reps: o ✓ marca sem inventar repetição (28/12)', async () => {
     const t = await montar(treino(ws('w')), null);
     await t.digitarPeso(1, '40');
     await t.marcar(1);
-    expect(t.controle.gravacoes).toEqual([]);
+    expect(t.controle.gravacoes).toEqual([{ serieUid: 'w', dados: { carga: 40, repeticoes: null, concluida: true } }]);
     expect(t.avisoSemCarga()).toBe(false);
   });
 
@@ -1395,6 +1396,7 @@ describe('"Anotar aquecimento e feeder" (23/12)', () => {
     await t.tocar('Repetir a última vez na série 1, sem marcar');
     expect(t.peso(1)).toBe('60');
     expect(t.controle.gravacoes).toEqual([]);
+    expect(t.controle.rascunhos.get('f1')).toMatchObject({ carga: 60, repeticoes: 3, repetido: true }); // não se salva sozinha
     t.abrir(2);
     expect(textosDaTela(t.arvore).join('')).not.toMatch(/Última vez|Sem registro anterior/);
   });

@@ -61,8 +61,8 @@ describe('filtros das cobranças', () => {
     expect(semOFiltroDeCobrancas(f, 'plano').planoId).toBeNull();
     expect(semOFiltroDeCobrancas(f, 'forma').forma).toBeNull();
     expect(descricaoDasCobrancas({ ...SEM_FILTROS_DE_COBRANCAS, situacoes: ['A_VENCER'], proximos7Dias: true }, HOJE, 1))
-      .toBe('A vencer, vencimento de hoje até 26/10/2026: 1 cobrança, por vencimento. Toque na linha para abrir.');
-    expect(descricaoDasCobrancas(SEM_FILTROS_DE_COBRANCAS, HOJE, 2)).toBe('Todas: 2 cobranças, por vencimento. Toque na linha para abrir.');
+      .toBe('A vencer, vencimento de hoje até 26/10/2026: 1 cobrança, do vencimento mais antigo ao mais novo. Toque na linha para abrir.');
+    expect(descricaoDasCobrancas(SEM_FILTROS_DE_COBRANCAS, HOJE, 2)).toBe('Todas: 2 cobranças, do vencimento mais novo ao mais antigo. Toque na linha para abrir.');
   });
   test('o vencimento: mês, próximos 7 dias, período ou todos, um tira o outro', () => {
     const f = { ...SEM_FILTROS_DE_COBRANCAS, meus: true, mesVencimento: '2026-10' };

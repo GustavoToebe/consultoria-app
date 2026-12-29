@@ -27,13 +27,16 @@ export const ITEM_ANAMNESE: ItemParaFazer = {
   responder: true,
 };
 
+const FALTA_ENVIAR = 'Suas respostas estão neste aparelho, mas ainda não foram enviadas.';
+
 /**
  * Atualização em "Suas pendências" do início do aluno. O título é sempre o mesmo ("Atualização do período"); o selo é
  * curto e diz de quê ("Até 20/10", "Atrasada 2 dias") e a frase vai no detalhe. Cor pela regra da seção 4.5 (D2): âmbar só
  * para quem precisa agir (responder até a data, nova data avisada), vermelho para atrasada, verde para resposta nova e
- * neutro para quem espera ("Enviada · aguardando revisão"). O detalhe diz quem age.
+ * neutro para quem espera ("Enviada · aguardando revisão"). O detalhe diz quem age. `faltaEnviar`: há respostas guardadas
+ * neste aparelho que não foram enviadas; o detalhe diz isso, porque quem preencheu costuma achar que já mandou.
  */
-export function itemDaAtualizacao(a: Atualizacao, hoje: string = hojeIso()): ItemParaFazer {
+export function itemDaAtualizacao(a: Atualizacao, hoje: string = hojeIso(), faltaEnviar = false): ItemParaFazer {
   const titulo = 'Atualização do período';
   const data = a.atrasoAte ?? a.dataAtualizacao;
   const dia = data ? dataCurta(data) : '—';
@@ -45,10 +48,10 @@ export function itemDaAtualizacao(a: Atualizacao, hoje: string = hojeIso()): Ite
   }
   if (a.fase === 'ATRASADA') {
     const dias = a.diasDeAtraso > DIAS_MAXIMOS_PARA_CONTAR_ATRASO ? `desde ${desdeQuandoAtrasou(a.diasDeAtraso, hoje)}` : `${a.diasDeAtraso} ${a.diasDeAtraso === 1 ? 'dia' : 'dias'}`;
-    return { titulo, detalhe: `Era para ${dia}. O rascunho fica salvo neste aparelho.`, selo: { texto: `Atrasada ${dias}`, tipo: 'perigo' }, responder: true };
+    return { titulo, detalhe: `Era para ${dia}. ${faltaEnviar ? FALTA_ENVIAR : 'O rascunho fica salvo neste aparelho.'}`, selo: { texto: `Atrasada ${dias}`, tipo: 'perigo' }, responder: true };
   }
   if (a.fase === 'ABERTA') {
-    const detalhe = a.atrasoAte ? `Você avisou que vai responder até ${dia}.` : 'Questionário disponível. O rascunho fica salvo neste aparelho.';
+    const detalhe = faltaEnviar ? FALTA_ENVIAR : a.atrasoAte ? `Você avisou que vai responder até ${dia}.` : 'Questionário disponível. O rascunho fica salvo neste aparelho.';
     return { titulo, detalhe, selo: { texto: `Até ${dia}`, tipo: 'atencao' }, responder: true };
   }
   if (a.atrasoAte) {

@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { AlunoDetalhe, ConsultoriaResponse, EuResponse, MetaDoPeso, RegistroPeso } from '../src/api/tipos';
 import { AREIA, CLARO, ESCURO, type Cores } from '../src/tema/tokens';
 import { ALUNO, json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
-import { sessaoDeAluno } from './aluno';
+import { MEUS_DADOS_VAZIOS, sessaoDeAluno } from './aluno';
 
 /**
  * Cor da variação do peso pela meta que o treinador decide (plano cor-da-variacao-do-peso): campo em Configurações › Padrões do acompanhamento (na Marca até 27/11) e na ficha,
@@ -152,6 +152,23 @@ for (const tema of Object.keys(TEMAS) as NomeDoTema[]) {
         expect(errosDaPagina).toEqual([]);
       });
 
+      test('Histórico do aluno sem nenhum peso: a meta em kg aparece', async ({ page }) => {
+        await preparar(page, largura, tema, ALUNO.id);
+        const base = await sessaoDeAluno(page);
+        const { errosDaPagina, naoTratadas } = await simularApi(page, {
+          ...base,
+          'GET /aluno/pesos': { corpo: [] },
+          'GET /aluno/meus-dados': { corpo: { ...MEUS_DADOS_VAZIOS, metaDoPesoKg: 70 } },
+          'GET /aluno/fotos/linha-do-tempo': { corpo: [] },
+          'GET /aluno/avaliacoes-fisicas': { corpo: [] },
+          'GET /aluno/atualizacoes': { corpo: [] },
+        });
+        await page.goto('/aluno/historico?aba=corpo');
+        await expect(page.getByText('Meta: 70,0 kg · faltam —')).toBeVisible();
+        expect(naoTratadas).toEqual([]);
+        expect(errosDaPagina).toEqual([]);
+      });
+
       test('Histórico do aluno com AUMENTAR: queda vermelha, aumento verde e a legenda "● No caminho da meta" em verde', async ({ page }) => {
         await preparar(page, largura, tema, ALUNO.id);
         const { errosDaPagina } = await simularApi(page, {
@@ -167,6 +184,9 @@ for (const tema of Object.keys(TEMAS) as NomeDoTema[]) {
         // O resumo do aluno é um só (04/12): a variação fica na linha pequena dele, na mesma cor.
         const resumo = page.getByLabel('Último registro: 80,5 kg em 26/10/2026. Desceu 0,7 kg desde 19/10, contra a meta.', { exact: true });
         expect(await resumo.getByText('▼ −0,7 kg', { exact: true }).evaluate((e) => getComputedStyle(e).color)).toBe(rgb(cores.perigo));
+        // O total desde o primeiro (subiu 0,5) também segue a meta: com AUMENTAR, verde.
+        const total = page.getByLabel('Desde o começo: subiu 0,5 kg, comparado a 80,0 kg em 12/10/2026, a favor da meta', { exact: true });
+        expect(await total.getByText('▲ +0,5 kg', { exact: true }).evaluate((e) => getComputedStyle(e).color)).toBe(rgb(cores.sucesso));
         // A legenda explica o verde uma vez: o ponto é sempre o verde, mesmo quando o último registro foi contra a meta.
         const legenda = page.getByLabel('Verde: no caminho da sua meta', { exact: true });
         await expect(legenda.getByText('No caminho da meta', { exact: true })).toBeVisible();

@@ -11,7 +11,7 @@ import type { RegraDaPeca } from './colunasMedidas';
  *   a Dieta de hoje, os compromissos, Sua semana e Seu nível numa pilha; apoio (380, fixo ao rolar) só com pendências e
  *   Água. Com a semana e o nível também no apoio ele passava da altura da janela (1280x720, 1536x864) e era cortado.
  * - `colunas` (faixas `larga` e `ultralarga`): todos os blocos em colunas da mesma largura, empilhados pela altura MEDIDA
- *   (`aluno/inicio/ColunasMedidas`, regra em `colunasMedidas`): o Hoje abre a primeira, a Dieta de hoje a segunda e as
+ *   (`aluno/inicio/ColunasMedidas`, regra em `colunasMedidas`): o Hoje abre a primeira, com a Mobilidade embaixo, a Dieta de hoje a segunda e as
  *   pendências (sem elas, a Água) a última; Água, semana, nível e compromissos vão para onde as colunas terminam mais perto
  *   (auditoria de 27/11: com o apoio fixo e a principal por peso estimado sobravam 120 a 230 px de vão embaixo do Hoje, da
  *   Dieta e da Água). Sempre três (`COLUNAS_DO_INICIO_LARGO`): em 3440, quatro de ~760 deixavam ~90 px sob o Hoje (o bloco
@@ -28,18 +28,18 @@ export function arranjoDoInicioLargo(largura: number, faixa: FaixaDeLargura): Ar
   return faixa === 'larga' || faixa === 'ultralarga' ? 'colunas' : 'duas';
 }
 
-export type BlocoDoInicioLargo = 'hoje' | 'dieta' | 'compromissos' | 'pendencias' | 'agua' | 'semana' | 'nivel';
+export type BlocoDoInicioLargo = 'hoje' | 'mobilidade' | 'dieta' | 'compromissos' | 'pendencias' | 'agua' | 'semana' | 'nivel';
 
 /** `duas`: a principal (pilha, na ordem de leitura) e o apoio (o que pede ação), fixo ao rolar. */
 export const PECAS_DE_DUAS: { principal: BlocoDoInicioLargo[]; apoio: BlocoDoInicioLargo[] } = {
-  principal: ['hoje', 'dieta', 'compromissos', 'semana', 'nivel'],
+  principal: ['hoje', 'mobilidade', 'dieta', 'compromissos', 'semana', 'nivel'],
   apoio: ['pendencias', 'agua'],
 };
 
 /** `colunas`: a ordem de leitura (a do DOM e a de empilhar dentro de cada coluna) e a regra de cada bloco. */
-export const PECAS_DAS_COLUNAS: BlocoDoInicioLargo[] = ['hoje', 'dieta', 'pendencias', 'agua', 'semana', 'nivel', 'compromissos'];
+export const PECAS_DAS_COLUNAS: BlocoDoInicioLargo[] = ['hoje', 'mobilidade', 'dieta', 'pendencias', 'agua', 'semana', 'nivel', 'compromissos'];
 export const REGRAS_DAS_COLUNAS: Partial<Record<BlocoDoInicioLargo, RegraDaPeca>> = {
-  hoje: { coluna: 0 }, dieta: { coluna: 1 }, pendencias: { abreAUltima: true }, agua: { abreAUltima: true },
+  hoje: { coluna: 0 }, mobilidade: { coluna: 0 }, dieta: { coluna: 1 }, pendencias: { abreAUltima: true }, agua: { abreAUltima: true },
 };
 
 export const COLUNAS_DO_INICIO_LARGO = 3;

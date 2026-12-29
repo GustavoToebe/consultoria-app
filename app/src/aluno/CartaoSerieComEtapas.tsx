@@ -1,5 +1,5 @@
 import { Pencil, RotateCcw, Timer } from 'lucide-react-native';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 
 import type { Configuracao, EtapaRegistrada } from '../api/tipos';
@@ -16,7 +16,9 @@ import { lerCargaExtra, textoDaCarga, textoDaCargaExtra, type CargaExtra } from 
 import { TEXTO_CARGA_ILEGIVEL } from '../dominio/modoDeCarga';
 import { nomeDaSerieDeTrabalho } from '../dominio/metodologia';
 import { aplicarEscolhaDoPainel, type EscolhaDoPainel } from '../dominio/painelDoCheck';
-import { decidirCheckDaEtapa, dicaDaEtapa, extraJaDado, pesoDoCampo, pesoJaDado, primeiroCheckFeito } from '../dominio/pesoDasEtapas';
+import { decidirCheckDaEtapa, dicaDaEtapa, extraJaDado, gravacaoDasDigitadas, pesoDoCampo, pesoJaDado, primeiroCheckFeito } from '../dominio/pesoDasEtapas';
+import { textoDaSituacao } from '../dominio/preenchidas';
+import type { EtapaDigitada, MudancaDoRascunho, ValoresDoRascunho } from '../dominio/rascunhoDaSerie';
 import { estruturaDaSerie } from '../dominio/resumoDaSerie';
 import { temEtapaEmPercentual } from '../dominio/validacaoDeSerie';
 import { acompanharPendente, digitarPendente, valorExibido, type ValorPendente } from '../dominio/valorPendente';
@@ -59,6 +61,11 @@ interface Props {
   /** O descanso da série vale (falso no grupo cujo descanso é depois da volta). */
   descansoNaSerie: boolean;
   registro: RegistroLocal | undefined;
+  /** O digitado das etapas ainda sem o ✓ delas, guardado no aparelho a cada tecla (28/12). */
+  rascunho: ValoresDoRascunho | null;
+  salvarRascunho: (mudanca: MudancaDoRascunho | null) => void;
+  /** Há internet? (a situação da série); ausente (prévia) = sem a linha. */
+  online?: boolean;
   /** Versão do plano, série e data (`versaoId|serieUid|data`): com a posição da etapa, a identidade da pausa dela. */
   execucao: string;
   aoRegistrar: (d: DadosSerie) => void;
@@ -84,7 +91,8 @@ interface Props {
  * fiz" marca a etapa como não realizada. Toda mudança grava no aparelho na hora (execução parcial salva), com o total e a
  * carga calculados como no servidor; o descanso da série só começa em "Concluir série"; a pausa entre etapas começa a cada
  * marcação de uma etapa que não é a última e acaba ao desfazer essa etapa (só a pausa dela). Editar, recarregar ou
- * sincronizar não a reinicia. O peso de cada etapa nasce vazio com a sugestão ao lado (D17, `dominio/pesoDasEtapas`). Em máquina,
+ * sincronizar não a reinicia. O digitado sem o ✓ da etapa fica no rascunho e vira etapa feita ao trocar de série ou sair
+ * ("digitou, salvou", `dominio/pesoDasEtapas.gravacaoDasDigitadas`), sem iniciar a pausa. O peso de cada etapa nasce vazio com a sugestão ao lado (D17, `dominio/pesoDasEtapas`). Em máquina,
  * cada etapa pode levar a própria carga extra (`CargaExtraDaSerie`), e a seguinte repete a montagem da anterior.
  */
 export function CartaoSerieComEtapas(p: Props) {
@@ -94,6 +102,13 @@ export function CartaoSerieComEtapas(p: Props) {
   const alvoDoFoco = useFocoAoAbrir(!!p.ativa);
   // O último registro montado aqui (com a execução dele): a prop pode atrasar o salvamento e a próxima etapa nasceria do dado velho.
   const ultimoLocal = useRef<UltimoLocalDeEtapas | null>(null);
+  // O registro que o digitado forma: o salvamento automático grava este, sem passar por `agir`.
+  const ultimaDigitada = useRef<UltimoLocalDeEtapas | null>(null);
+  // A prop alcançou o local (ou o digitado salvo por cima dele): ela manda de novo, senão a próxima etapa apagaria a salva.
+  useEffect(() => {
+    const alcancou = (u: UltimoLocalDeEtapas | null) => !!u && baseDaProximaAcao(p.registro, u, p.execucao).alcancou;
+    if (alcancou(ultimoLocal.current) || alcancou(ultimaDigitada.current)) ultimoLocal.current = null;
+  }, [p.registro, p.execucao]);
   const s = p.calculada.serie;
   const previstas = etapasDaSerie(s) ?? [];
   const quantas = previstas.length;
@@ -127,9 +142,22 @@ export function CartaoSerieComEtapas(p: Props) {
   const falta = feita ? null : faltaParaConcluir(etapas, previstas);
   const nomeDoGrupo = cluster ? `Blocos do Cluster, série ${p.numero}` : `Etapas do Rest-pause, série ${p.numero}`;
 
+  const digitadas = p.rascunho?.etapas ?? [];
+  /** Guarda o digitado com o registro que ele forma por cima de `base` (o de agora ou o que esta ação acabou de montar). */
+  const guardar = (etapasDigitadas: EtapaDigitada[], base: Parameters<typeof gravacaoDasDigitadas>[0]['registro']) => {
+    const gravacao = gravacaoDasDigitadas({ registro: base, digitadas: etapasDigitadas, previstas, semCarga: p.semCarga, referencia: p.calculada.referencia });
+    ultimaDigitada.current = gravacao && { execucao: p.execucao, gravacao };
+    p.salvarRascunho(etapasDigitadas.length ? { etapas: etapasDigitadas, gravacao } : null);
+  };
+  const digitar = (posicao: number, mudanca: Partial<EtapaDigitada>) => {
+    const etapa: EtapaDigitada = { repeticoes: null, ...digitadas.find((d) => d.posicao === posicao), ...mudanca, posicao, desfeita: undefined };
+    const vazia = etapa.repeticoes === null && etapa.carga === undefined && !etapa.invalido;
+    guardar([...digitadas.filter((d) => d.posicao !== posicao), ...(vazia ? [] : [etapa])], baseDaProximaAcao(registro, ultimoLocal.current, p.execucao).base);
+  };
   const agir = (acao: AcaoNaEtapa) => {
     const { base, alcancou } = baseDaProximaAcao(registro, ultimoLocal.current, p.execucao);
     if (alcancou) ultimoLocal.current = null;
+    ultimaDigitada.current = null;
     const gravacao = aplicarAcao(base, acao, quantas, p.calculada.referencia);
     if (!gravacao) return;
     ultimoLocal.current = { execucao: p.execucao, gravacao };
@@ -142,6 +170,11 @@ export function CartaoSerieComEtapas(p: Props) {
       referenciaCarga: gravacao.referenciaCarga,
       referenciaOrigem: gravacao.referenciaOrigem,
     });
+    // Gravar a série apaga o rascunho dela: o digitado das outras etapas volta, por cima do registro novo.
+    const resto = digitadas.filter((d) => !('posicao' in acao) || d.posicao !== acao.posicao);
+    const desfeita = acao.tipo === 'DESFAZER' ? base?.etapas?.find((x) => x.posicao === acao.posicao && x.situacao === 'FEITA') : undefined;
+    if (desfeita) resto.push({ posicao: desfeita.posicao, repeticoes: desfeita.repeticoes, carga: desfeita.carga, cargaExtra: desfeita.cargaExtra ?? null, desfeita: true });
+    if (resto.length) guardar(resto, gravacao);
     if (!pausaDeAgora) return;
     if ('iniciar' in pausaDeAgora) {
       if (pausa !== null) p.aoIniciarPausa?.(pausa, rotuloDaPausa, { origem: origemDaPausa(p.execucao, pausaDeAgora.iniciar), automatica: true });
@@ -150,6 +183,9 @@ export function CartaoSerieComEtapas(p: Props) {
     }
   };
 
+  const situacao = p.online === undefined ? null : textoDaSituacao({ registro, rascunho: p.rascunho, pronta: false, online: p.online });
+  const linhaDaSituacao = situacao ? <Texto variante="pequeno" cor={cores.textoSuave}>{situacao}</Texto> : null;
+
   // Etapa parcial recolhida: o andamento ("1 de 2 etapas feitas") vem antes da estrutura, para não parecer que nada foi feito.
   const feitasAteAgora = etapas.filter((e) => e.situacao === 'FEITA').length;
   const previaDaFechada = [feitasAteAgora > 0 ? `${feitasAteAgora} de ${quantas} ${cluster ? (quantas === 1 ? 'bloco feito' : 'blocos feitos') : (quantas === 1 ? 'etapa feita' : 'etapas feitas')}` : null, estruturaDaSerie(s, p.metodologia)].filter(Boolean).join(' · ');
@@ -157,6 +193,7 @@ export function CartaoSerieComEtapas(p: Props) {
     return (
       <CartaoDaSerie testID={`serie-${s.uid}`} corDoTipo={selos.tipo?.cor ?? null} feita={false} ativa={false} compacto>
         <LinhaFechadaDaSerie titulo={`Série ${p.numero}`} tipo={selos.tipo} previa={previaDaFechada} aoAbrir={p.aoAbrir} />
+        {linhaDaSituacao}
       </CartaoDaSerie>
     );
   }
@@ -190,6 +227,7 @@ export function CartaoSerieComEtapas(p: Props) {
                 </View>
               ) : null}
               <LinhaDaEtapa prevista={prevista} numeroDaSerie={p.numero} registrada={etapas.find((e) => e.posicao === prevista.posicao)}
+                digitada={digitadas.find((d) => d.posicao === prevista.posicao)} aoDigitar={(m) => digitar(prevista.posicao, m)}
                 atual={daVez} comDivisao={i > 0 && !temPausa} sugestao={sugestaoDe(prevista)} semCarga={p.semCarga} agir={agir}
                 cargaPrevista={cargaPrevista}
                 // A sugestão fica na etapa da vez (com a origem) e nas de carga própria, que têm outra conta (D17).
@@ -218,15 +256,19 @@ export function CartaoSerieComEtapas(p: Props) {
       </View>
       {feita ? <Texto variante="pequeno" cor={agora ? cores.sucesso : cores.textoSuave}>Série concluída.</Texto> : null}
       {p.descansoNaSerie && s.descansoSegundos != null && s.descansoSegundos > 0 ? <Texto variante="pequeno">Descanso depois da série: {rotuloDescanso(s.descansoSegundos)}</Texto> : null}
+      {linhaDaSituacao}
       {registro?.situacao === 'FALHOU' ? <Texto numerico variante="pequeno" cor={cores.perigo}>Não enviado: {registro.motivo}</Texto> : null}
     </CartaoDaSerie>
   );
 }
 
-function LinhaDaEtapa({ prevista, numeroDaSerie, registrada, atual, comDivisao, sugestao, cargaPrevista, semCarga, agir, mostrarDica, origem, pesoDaSerie, extraDaSerie, extraAnterior, modalidade, serieConcluida, painelJaUsado }: {
+function LinhaDaEtapa({ prevista, numeroDaSerie, registrada, digitada, aoDigitar, atual, comDivisao, sugestao, cargaPrevista, semCarga, agir, mostrarDica, origem, pesoDaSerie, extraDaSerie, extraAnterior, modalidade, serieConcluida, painelJaUsado }: {
   prevista: EtapaPrevista;
   numeroDaSerie: number;
   registrada: EtapaRegistrada | undefined;
+  /** O digitado antes do ✓ desta etapa e a gravação dele. */
+  digitada: EtapaDigitada | undefined;
+  aoDigitar: (mudanca: Partial<EtapaDigitada>) => void;
   /** A próxima etapa a fazer: fundo da superfície, barra à esquerda e "agora". */
   atual: boolean;
   /** Linha fina em cima (entre duas etapas sem a linha da pausa no meio). */
@@ -256,10 +298,10 @@ function LinhaDaEtapa({ prevista, numeroDaSerie, registrada, atual, comDivisao, 
   const emPrevia = useEmPrevia();
   // Antes de marcar: as repetições começam vazias (a meta não vira realizado) e o peso também (D17): a sugestão é só dica.
   // `undefined` = o aluno ainda não mexeu no campo de peso (vale o peso já dado na série); `null` = apagou de propósito.
-  const [repsDigitadas, setRepsDigitadas] = useState<number | null>(null);
-  const [cargaDigitada, setCargaDigitada] = useState<number | null | undefined>(undefined);
+  const repsDigitadas = digitada?.repeticoes ?? null;
+  const cargaDigitada = digitada?.carga;
   // Anda junto com `cargaDigitada`: a composição do que foi digitado (nula = carga simples).
-  const [extraDigitado, setExtraDigitado] = useState<CargaExtra | null>(null);
+  const extraDigitado = digitada?.cargaExtra ?? null;
   const [extraAberto, setExtraAberto] = useState(false);
   const [repsInvalidas, setRepsInvalidas] = useState(false);
   const [cargaInvalida, setCargaInvalida] = useState(false);
@@ -296,8 +338,13 @@ function LinhaDaEtapa({ prevista, numeroDaSerie, registrada, atual, comDivisao, 
   const digitarCarga = (v: number | null, composicao: CargaExtra | null = null) => {
     setPainel(null);
     if (feita) return editar({ carga: v, cargaExtra: composicao });
-    setCargaDigitada(v);
-    setExtraDigitado(composicao);
+    // A validade vai junto: `aoValidade` e `aoMudar` saem no mesmo evento, e esta mudança parte do digitado de antes dele.
+    aoDigitar({ carga: v, cargaExtra: composicao, invalido: repsInvalidas });
+  };
+  const validar = (cargaRuim: boolean, repsRuins: boolean) => {
+    setCargaInvalida(cargaRuim);
+    setRepsInvalidas(repsRuins);
+    if (!feita && (cargaRuim || repsRuins) !== !!digitada?.invalido) aoDigitar({ invalido: cargaRuim || repsRuins });
   };
   const nome = `${prevista.rotulo.toLowerCase()} da série ${numeroDaSerie}`;
   // "Bloco 1 feito", "Etapa inicial feita", "Rest-pause feito".
@@ -352,11 +399,11 @@ function LinhaDaEtapa({ prevista, numeroDaSerie, registrada, atual, comDivisao, 
             ) : (
               <CampoDeCarga ref={campoDoPeso} rotulo="Peso" rotuloOculto rotuloAcessivel={`Peso, ${nome}`} valorKg={carga}
                 aoMudarKg={(v) => digitarCarga(v)}
-                aoValidade={(ok) => setCargaInvalida(!ok)} />
+                aoValidade={(ok) => validar(!ok, repsInvalidas)} />
             )}
             <CampoNumericoGrande rotulo="Reps" rotuloOculto rotuloAcessivel={`Repetições feitas, ${nome}`} sufixo="reps" inteiro valor={reps}
-              aoMudar={(v) => { if (feita) editar({ repeticoes: v }); else setRepsDigitadas(v); }}
-              aoValidade={(ok) => setRepsInvalidas(!ok)} />
+              aoMudar={(v) => { if (feita) editar({ repeticoes: v }); else aoDigitar({ repeticoes: v, invalido: cargaInvalida }); }}
+              aoValidade={(ok) => validar(cargaInvalida, !ok)} />
             <BotaoMarcar feito={feita} agora={agora} desabilitado={invalido} semVibrar={abrePainel}
               rotulo={invalido ? `${prevista.rotulo} ${feito}: corrija o número antes de marcar` : `${prevista.rotulo} ${feito}, série ${numeroDaSerie}`}
               aoTocar={marcar} />
@@ -377,7 +424,7 @@ function LinhaDaEtapa({ prevista, numeroDaSerie, registrada, atual, comDivisao, 
             // Recolhida, a montagem é uma linha só (a etapa seguinte já nasce com a da anterior).
             <Botao rotulo={textoDaCargaExtra(extra)} rotuloAcessivel={`Alterar a carga extra ${daEtapa}: ${textoDaCargaExtra(extra)}`} tipo="fantasma" tamanho="pequeno" Icone={Pencil}
               aoTocar={() => setExtraAberto(true)} />
-          ) : !serieConcluida ? <BotaoDaCargaExtra de={daEtapa} aoTocar={() => { setCargaInvalida(false); setExtraAberto(true); }} /> : null}
+          ) : !serieConcluida ? <BotaoDaCargaExtra de={daEtapa} aoTocar={() => { validar(false, repsInvalidas); setExtraAberto(true); }} /> : null}
         </LinhaDeAcoes>
       ) : null}
     </View>

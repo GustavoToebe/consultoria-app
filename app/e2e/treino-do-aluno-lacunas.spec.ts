@@ -44,6 +44,8 @@ async function abrir(page: Page, opcoes: { equipamentos?: (string | null)[]; ret
         ...(retorno ? { recordes: RECORDES, anteriores: ANTERIORES } : {}),
       },
     },
+    'GET /aluno/notas-de-exercicio/ultimas': { corpo: { ultimas: [] } },
+    'GET /aluno/notas-de-exercicio': { corpo: { notas: [{ id: 'n1', planoVersaoId: 'v-antiga', sessaoUid: 'sx', exercicioUid: 'sxe1', exercicioId: 'x1', data: '2026-10-09', texto: 'Banco no furo 4', alteradoNoAparelhoEm: '2026-10-09T12:00:00Z' }] } },
     'GET /aluno/progresso': opcoes.progresso ?? { corpo: PONTOS },
     ...(retorno ? { 'GET /aluno/sessoes-concluidas': { corpo: { totalConcluidos: 0, sessoes: [] } satisfies SessoesConcluidasResponse } } : {}),
     'POST /aluno/execucoes/lote': (p, route) => {
@@ -80,6 +82,9 @@ for (const largura of [390, 1280]) {
     await expect(folha(page).getByText('62,5 kg', { exact: true })).toBeVisible();
     await expect(folha(page).getByText('10 com 60 kg', { exact: true })).toBeVisible();
     await expect(folha(page).getByText('09/10/2026', { exact: true })).toBeVisible();
+    // A nota do dia marca o ponto do gráfico e fica embaixo da linha da data.
+    await expect(folha(page).getByRole('button', { name: '09/10: 57,5 kg, com nota', exact: true })).toBeVisible();
+    await expect(folha(page).getByText('Nota: Banco no furo 4', { exact: true })).toBeVisible();
     expect(api.pedidos.some((p) => p.caminho === '/aluno/progresso' && p.busca.get('exercicioId') === 'x1')).toBe(true);
     await page.screenshot({ path: testInfo.outputPath(`historico-${largura}.png`), fullPage: true });
     expect(api.errosDaPagina).toEqual([]);
@@ -176,9 +181,10 @@ test('orientações do treinador: abertas no apoio, com o objetivo e todas as se
   await expect(page.getByRole('button', { name: 'Orientações do treinador, recolhido' })).toHaveCount(0);
   await expect(page.getByText('Objetivo: Ganhar força (fictício)', { exact: true })).toBeVisible();
   await expect(page.getByText('Leia antes do primeiro treino.', { exact: true })).toBeVisible();
+  // O botão do cabeçalho também se chama "Cardio" (28/12): aqui vale o título da seção, sem botão de abrir.
   for (const titulo of ['FS', 'WS', 'Cardio']) {
-    await expect(page.getByText(titulo, { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: titulo, exact: true })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: titulo, exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: titulo, exact: true }).and(page.locator('[aria-expanded]'))).toHaveCount(0);
   }
   await expect(page.getByText('Série de força, pesada e curta.', { exact: true })).toBeVisible();
   await expect(page.getByText('Série de trabalho até perto da falha.', { exact: true })).toBeVisible();

@@ -13,7 +13,7 @@ import { linhasDeEvidencia, seloDoContratoDoAluno } from '../../dominio/contrato
 import { dataParaTela } from '../../dominio/formatos';
 import { useAluno } from '../../offline/AlunoProvider';
 import { useSessao } from '../../sessao/SessaoProvider';
-import { espaco, LARGURA_MENU_LATERAL, LARGURA_TEXTO_CORRIDO } from '../../tema/tokens';
+import { espaco, LARGURA_MENU_LATERAL, LARGURA_TEXTO_CORRIDO, LARGURA_LEITURA_DO_ALUNO } from '../../tema/tokens';
 import { NUMERICO } from '../../ui/tipografia';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
@@ -216,7 +216,7 @@ export function TelaDoContrato({ id }: { id: string }) {
   };
 
   return (
-    <Tela largura={720} bordas={['top']}>
+    <Tela largura={LARGURA_LEITURA_DO_ALUNO} bordas={['top']}>
       <Cabecalho titulo={d?.titulo ?? 'Contrato'} voltar="/aluno" />
       {corpo()}
     </Tela>

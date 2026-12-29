@@ -43,7 +43,8 @@ import java.util.stream.Collectors;
 
 /**
  * Os colegas na comunidade (V070; plano {@code perfil-estilo-steam}, passos 4 a 6): perfil, foto e lista de quem não reservou o
- * perfil. {@code autorId} é o id de usuário que o mural expõe. Equipe, inexistente, inativo, anonimizado e de outra consultoria dão
+ * perfil. {@code autorId} é o id de usuário que o mural expõe. Equipe, inexistente, de outra consultoria e quem está fora
+ * ({@link ForaDaComunidade}) dão
  * o mesmo 404 ({@link #NAO_ENCONTRADO}); na foto, o perfil reservado e a falta de foto também (a resposta não distingue). A
  * data de nascimento decide a reserva aqui dentro e nunca sai. Só leitura. Patente e emblemas vêm prontos da gamificação (nunca
  * a família Diário para o colega; o XP, só o do ranking em vigor e quando o dono e quem olha participam); com ela desligada na
@@ -64,10 +65,12 @@ public class ColegasDaComunidadeService {
     private final PerfilDoAlunoService perfis;
     private final GamificacaoService gamificacao;
     private final CampeonatoMedalhaRepository medalhas;
+    private final ForaDaComunidade fora;
 
     public ColegasDaComunidadeService(AlunoRepository alunos, SessaoConcluidaRepository sessoes, ConquistaAlunoRepository conquistas,
                                       FotoPerfilService fotos, PerfilDoAlunoService perfis,
-                                      GamificacaoService gamificacao, CampeonatoMedalhaRepository medalhas) {
+                                      GamificacaoService gamificacao, CampeonatoMedalhaRepository medalhas, ForaDaComunidade fora) {
+        this.fora = fora;
         this.medalhas = medalhas;
         this.alunos = alunos;
         this.sessoes = sessoes;
@@ -81,8 +84,8 @@ public class ColegasDaComunidadeService {
      * Perfil de um aluno ativo da mesma consultoria. Reservado (e não é o próprio aluno): só o nome (já montado) e {@code reservado}.
      * Senão traz a patente, emblemas, destaques, cor, moldura, foto (só se tem), atividade (só datas), semanas seguidas, XP e posição
      * (só com os dois no ranking), recordes de carga (todos, e os até 3 em destaque) e, só se o dono ligou a opção em Meus dados e é maior de idade (ou é o próprio aluno), as redes preenchidas (V129). De um menor
-     * ou sem data de nascimento, o colega não recebe as semanas seguidas e os recordes param nas 10 maiores cargas. Quem está sem
-     * acesso não tem perfil (404). O filtro é daqui, nunca da tela.
+     * ou sem data de nascimento, o colega não recebe as semanas seguidas e os recordes param nas 10 maiores cargas. Quem está fora
+     * ({@link ForaDaComunidade}) não tem perfil (404). O filtro é daqui, nunca da tela.
      */
     @Transactional(readOnly = true)
     public PerfilResponse perfil(UUID autorId, UsuarioAutenticado eu) {
@@ -160,13 +163,14 @@ public class ColegasDaComunidadeService {
     /**
      * Dos alunos votantes, os usuários cuja foto {@code quemPede} receberia em {@link #foto}: aluno ativo e não anonimizado, com
      * foto, acesso e perfil não reservado (ou o próprio). É a mesma regra da rota da foto, em lote (uma consulta de fotos);
-     * equipe, inativo, anonimizado, sem acesso e reservado ficam de fora. Quem não é aluno nem entra aqui.
+     * equipe, quem está fora ({@link ForaDaComunidade}) e reservado ficam de fora. Quem não é aluno nem entra aqui.
      */
     @Transactional(readOnly = true)
     public Set<UUID> comFotoVisivel(java.util.Collection<VotanteDaComunidade> votantes, UUID quemPede) {
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
+        Set<UUID> semAcesso = fora.porPrazoOuContrato();
         List<VotanteDaComunidade> elegiveis = votantes.stream()
-                .filter(v -> v.ativo() && v.anonimizadoEm() == null && v.acessoDesativado() == null
+                .filter(v -> v.ativo() && v.anonimizadoEm() == null && v.acessoDesativado() == null && !semAcesso.contains(v.alunoId())
                         && podeVerAFoto(v.usuarioId().equals(quemPede), v.perfilReservado(), v.dataNascimento(), hoje))
                 .toList();
         Set<UUID> comFoto = fotos.comFoto(elegiveis.stream().map(VotanteDaComunidade::alunoId).toList());
@@ -186,7 +190,9 @@ public class ColegasDaComunidadeService {
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
         // Ordena pelo nome que o colega escolheu mostrar: ordenar pelo completo diria a ordem dos sobrenomes.
         record Linha(ColegaDaComunidade colega, String nome) {}
+        Set<UUID> semAcesso = fora.porPrazoOuContrato();
         List<Linha> visiveis = alunos.colegasDaComunidade(eu.usuarioId()).stream()
+                .filter(c -> !semAcesso.contains(c.alunoId()))
                 .filter(c -> !RegrasDoPerfil.reservadoEfetivo(c.perfilReservado(), c.dataNascimento(), hoje))
                 .map(c -> new Linha(c, NomeExibido.paraColegas(c.exibicaoDoNome(), c.nome(), c.apelido())))
                 .sorted(Comparator.comparing((Linha l) -> Buscas.semAcento(l.nome())).thenComparing(l -> l.colega().alunoId()))
@@ -208,7 +214,7 @@ public class ColegasDaComunidadeService {
 
     private Aluno exigirColega(UUID autorId) {
         return alunos.findByUsuarioId(autorId)
-                .filter(a -> a.isAtivo() && !a.isAnonimizado() && a.getAcessoDesativadoMotivo() == null)
+                .filter(a -> !fora.fora(a))
                 .orElseThrow(() -> new NaoEncontradoException(NAO_ENCONTRADO));
     }
 

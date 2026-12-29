@@ -17,7 +17,7 @@ export const NOME_DA_RARIDADE: Record<Raridade, string> = { COMUM: 'Comum', RARO
 
 export const NOME_DA_FAMILIA: Record<FamiliaDoEmblema, string> = {
   PRESENCA: 'Presença', SEQUENCIA: 'Sequência', SEMANA: 'Semana cumprida', RECORDE: 'Recorde', SERIES: 'Séries',
-  MOBILIDADE: 'Mobilidade', CICLO: 'Ciclo fechado', ACOMPANHAMENTO: 'Acompanhamento', TEMPO_DE_CASA: 'Tempo de casa',
+  MOBILIDADE: 'Mobilidade', CARDIO: 'Cardio', CICLO: 'Ciclo fechado', ACOMPANHAMENTO: 'Acompanhamento', TEMPO_DE_CASA: 'Tempo de casa',
   TURMA: 'Turma', DIARIO: 'Diário', SECRETO: 'Secretos',
 };
 

@@ -5,7 +5,7 @@ import type { AvaliacaoFisica } from '../src/api/avaliacaoFisicaTipos';
 import type { Atualizacao, DiaDeTreino, PastaDoAluno, ProgressoPonto, RegistroPeso } from '../src/api/tipos';
 import { medidasVazias } from '../src/dominio/avaliacaoFisica';
 import { somarDias } from '../src/dominio/formatos';
-import { ALUNO, erroApi, simularApi, type RespostasApi } from './api-falsa';
+import { ALUNO, erroApi, sessao, simularApi, type RespostasApi } from './api-falsa';
 import { fixarHoje, sessaoDeAlunoComTreino, SESSOES_COM_DIAS } from './aluno';
 
 /**
@@ -19,6 +19,7 @@ import { fixarHoje, sessaoDeAlunoComTreino, SESSOES_COM_DIAS } from './aluno';
  * Só dados fictícios; fotos vazias. Capturas só com `E2E_CAPTURAS` apontando uma pasta fora do git.
  */
 
+const PASTA = process.env.E2E_CAPTURAS;
 const PASTAS: PastaDoAluno[] = [{ id: 'p-out', titulo: 'Outubro', inicio: '2026-10-05', fim: '2026-11-01', concluidaEm: null, atual: true, temTreino: true, temDieta: true }];
 const serie = (id: string, carga: number) => ({ id, serieUid: 's', tipo: 'WS', trabalho: true, carga, unidade: 'kg' as const, repeticoes: 8, concluida: true, observacao: null });
 const exercicio = (uid: string, i: number) => ({ exercicioUid: uid, exercicioId: uid, nome: `Exercício ${uid}`, series: [serie(`${uid}-${i}`, 40 + i * 2)] });
@@ -298,8 +299,51 @@ test('1920: erro ao carregar as atualizações e peso vazio mostram o estado na 
   expect(errosDaPagina).toEqual([]);
 });
 
+// Marca de nota no Progresso por exercício (28/12): anel no ponto, começo da nota no balão e a nota inteira na tabela.
+// Com o retorno do treino ligado, as séries fictícias de 19/10 contam como treino aberto: a pergunta é fechada antes de conferir.
+const fecharAindaTreinando = (page: Page) => page.getByRole('alertdialog', { name: 'Ainda treinando?' }).getByText('Fechar', { exact: true }).click();
+const NOTA = 'Banco no furo 4 e pegada um pouco mais fechada; na última série o ombro direito cansou antes do peito.';
+for (const largura of [390, 1280]) {
+  for (const tema of ['CLARO', 'ESCURO'] as const) {
+    test(`Progresso: o dia com nota aparece no gráfico e na tabela (${largura}, ${tema})`, async ({ page }) => {
+      const nota = { id: 'n1', planoVersaoId: 't0000000-0000-4000-8000-000000000002', sessaoUid: 'sa', exercicioUid: 'sae1', exercicioId: 'sae1', data: '2026-10-12', texto: NOTA, alteradoNoAparelhoEm: '2026-10-12T12:00:00Z' };
+      const { errosDaPagina } = await abrir(page, largura, '/aluno/historico', { tema, ricos: true, extra: {
+        ...(await sessao(page, ALUNO, { retornoHabilitado: true })),
+        'GET /aluno/notas-de-exercicio': { corpo: { notas: [nota] } },
+        'GET /aluno/notas-de-exercicio/ultimas': { corpo: { ultimas: [] } },
+      } });
+      await fecharAindaTreinando(page);
+      await page.getByRole('button', { name: /^Progresso por exercício, / }).click();
+      const ponto = page.getByRole('button', { name: '12/10: 42 kg, com nota', exact: true });
+      await expect(ponto).toBeVisible();
+      await expect(page.getByText('Dia com nota', { exact: true })).toBeVisible();
+      await expect(page.getByText(`Nota: ${NOTA}`, { exact: true })).toBeVisible();
+      await ponto.focus();
+      await expect(page.getByText(/^Nota: Banco no furo 4.*…$/)).toBeVisible();
+      if (PASTA) {
+        fs.mkdirSync(PASTA, { recursive: true });
+        await ponto.scrollIntoViewIfNeeded();
+        await page.screenshot({ path: `${PASTA}/progresso-aluno-nota-${largura}-${tema.toLowerCase()}.png` });
+      }
+      expect(errosDaPagina).toEqual([]);
+    });
+  }
+}
+
+test('Progresso: as notas falharam, e o gráfico e a tabela seguem sem a marca', async ({ page }) => {
+  const { errosDaPagina } = await abrir(page, 390, '/aluno/historico', { ricos: true, extra: {
+    ...(await sessao(page, ALUNO, { retornoHabilitado: true })),
+    'GET /aluno/notas-de-exercicio': erroApi(500, 'Erro inesperado no servidor.'),
+    'GET /aluno/notas-de-exercicio/ultimas': { corpo: { ultimas: [] } },
+  } });
+  await fecharAindaTreinando(page);
+  await page.getByRole('button', { name: /^Progresso por exercício, / }).click();
+  await expect(page.getByRole('button', { name: '12/10: 42 kg', exact: true })).toBeVisible();
+  await expect(page.getByText('Dia com nota', { exact: true })).toHaveCount(0);
+  expect(errosDaPagina).toEqual([]);
+});
+
 // Capturas para conferir (pasta fora do git): `E2E_CAPTURAS=<pasta> npx playwright test aluno-layout-historico -g capturas`.
-const PASTA = process.env.E2E_CAPTURAS;
 const CASOS_DAS_CAPTURAS: { largura: number; altura?: number; tema: 'ESCURO' | 'CLARO'; ricos?: boolean; menuRecolhido?: boolean; nome?: string }[] = [
   { largura: 390, altura: 844, tema: 'ESCURO', ricos: true },
   { largura: 1280, altura: 800, tema: 'ESCURO', ricos: true }, { largura: 1280, altura: 800, tema: 'CLARO', ricos: true },

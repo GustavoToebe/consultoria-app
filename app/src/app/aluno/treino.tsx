@@ -3,14 +3,17 @@ import { FileDown, Play, Trophy } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 
-import { BotaoRegistrarCardio } from '../../aluno/cardio/BotaoRegistrarCardio';
+import { BotaoDoCardio } from '../../aluno/cardio/BotaoDoCardio';
 import { FaixaCardioEmAndamento } from '../../aluno/cardio/FaixaCardioEmAndamento';
 import { ExerciciosDoDia } from '../../aluno/ExerciciosDoDia';
 import { CartaoDivisaoLeitura, LinhaDaDivisao } from '../../aluno/LinhaDaDivisao';
+import { CartaoDaMobilidade } from '../../aluno/mobilidade/CartaoDaMobilidade';
+import { ConteudoDaMobilidade } from '../../aluno/mobilidade/ConteudoDaMobilidade';
 import { OrientacoesDoTreinador } from '../../aluno/OrientacoesDoTreinador';
 import { SecaoDoInicio } from '../../aluno/SecaoDoInicio';
 import { SeletorPlano } from '../../aluno/SeletorPlano';
 import { TelaDoAluno } from '../../aluno/TelaDoAluno';
+import { AtalhosDoTreino } from '../../aluno/treino/AtalhosDoTreino';
 import { linhaDaSemana } from '../../aluno/treino/arranjoDoTreino';
 import { DivisaoDaSemana } from '../../aluno/treino/DivisaoDaSemana';
 import { OrientacoesAbertas } from '../../aluno/treino/OrientacoesAbertas';
@@ -54,7 +57,6 @@ import { Selo } from '../../ui/Selo';
 import { useFaixaDaTela } from '../../ui/Tela';
 import { Texto } from '../../ui/Texto';
 import { useUnidadeDeCarga } from '../../ui/unidadeDeCargaEmUso';
-import { ConteudoDaMobilidade } from './mobilidade';
 
 /**
  * Aba Treino: as divisões da semana, as orientações, o PDF e a mobilidade. O seletor de outro plano fica aqui e é só
@@ -63,7 +65,7 @@ import { ConteudoDaMobilidade } from './mobilidade';
  * escolhida à direita, preenchendo; a escolha fica no endereço (`?divisao=`, sobrevive ao voltar do exercício). Orientações
  * e PDF vão embaixo da lista (coluna de 380/420) na `normal` e na `larga` e viram a 3ª coluna (440) na `ultralarga`; a
  * mobilidade fica onde as colunas terminam juntas (`ondeFicaAMobilidade`: depois das duas colunas na `normal`, embaixo do
- * treino da `larga` em diante). Celular e faixa `compacta`: como antes.
+ * treino da `larga` em diante). Celular e faixa `compacta`: uma coluna, com a mobilidade e o cardio em duas linhas no topo (28/12).
  */
 export default function TreinoAluno() {
   return (
@@ -153,10 +155,9 @@ function ConteudoDoTreino() {
       <Botao rotulo="Baixar PDF do treino" tipo="secundario" cheio={cheio} Icone={FileDown} carregando={gerandoPdf} aoTocar={() => void pdf()} />
     </NoPlano>
   );
-  const secaoMobilidade = (largo: boolean) => mostrarMobilidade ? (
+  const secaoMobilidade = mostrarMobilidade ? (
     <SecaoDoInicio titulo="Mobilidade">
-      <Texto variante="suave">Mobilidade e alongamentos do seu treinador, com vídeo quando houver.</Texto>
-      {versaoMobilidade ? <ConteudoDaMobilidade versao={versaoMobilidade} largo={largo} /> : <Vazio titulo="Sem mobilidade" texto="Este plano não tem mobilidade publicada." />}
+      {versaoMobilidade ? <ConteudoDaMobilidade versao={versaoMobilidade} noTreino /> : <Vazio titulo="Sem mobilidade" texto="Este plano não tem mobilidade publicada." />}
     </SecaoDoInicio>
   ) : null;
   // A mobilidade depois das duas colunas (normal) ou embaixo do treino (larga em diante): `ondeFicaAMobilidade`.
@@ -183,13 +184,13 @@ function ConteudoDoTreino() {
         </View>
       ) : <Vazio titulo="Sem dia de treino" texto="Este plano só tem dias de descanso." />}
       {/* Larga em diante: a mobilidade em grade, embaixo do treino (com a largura dele, as seções lado a lado). */}
-      {mobilidadeAbaixo ? null : secaoMobilidade(true)}
+      {mobilidadeAbaixo ? null : secaoMobilidade}
     </View>
   );
   const largura = larguraDoApoioDaFaixa(faixa);
 
   return (<>
-      <Cabecalho titulo="Treino" descricao="As divisões da semana, do jeito que o treinador montou." acoes={<BotaoRegistrarCardio />} />
+      <Cabecalho titulo="Treino" descricao="As divisões da semana, do jeito que o treinador montou." acoes={colunas === 'pilha' ? undefined : <BotaoDoCardio />} />
       <FaixaCardioEmAndamento />
       {!pacote && pacoteRecusado ? <View testID="pacote-recusado"><Alerta tom="atencao" texto={TEXTO_PACOTE_RECUSADO} /></View> : null}
       {!pacote && !pacoteRecusado && carregando ? <Esqueleto texto="Carregando seu treino" cartoes={2} /> : null}
@@ -199,6 +200,8 @@ function ConteudoDoTreino() {
       {/* Sem o título do plano (nome de trabalho do treinador, 25/11): o seletor mostra a pasta pelo nome limpo da API e, sem ela, só o período. */}
       {pacote ? <SeletorPlano soComVarios rotulo={treino ? periodo : null} /> : null}
       {somenteLeitura ? <Texto variante="suave">Você está vendo outro plano. Para registrar uma série, volte ao plano em uso.</Texto> : null}
+      {/* Celular: mobilidade e cardio em duas linhas, no topo; cada uma abre a tela dela. */}
+      {colunas === 'pilha' ? <AtalhosDoTreino mobilidade={<CartaoDaMobilidade versao={versaoMobilidade} consulta />} /> : null}
       {conteudo && treino && quantas > 1 ? (
         <Abas abas={Array.from({ length: quantas }, (_, i) => ({ valor: String(i + 1), rotulo: rotuloDaSemana(i), ...(i === sugerida ? { detalhe: 'Agora' } : {}) }))}
           ativa={String(semana + 1)} aoMudar={(v) => router.setParams({ semana: v })} />
@@ -213,7 +216,7 @@ function ConteudoDoTreino() {
           {detalhe}
         </View>
       ) : null}
-      {conteudo && treino && colunas === 'duas' && mobilidadeAbaixo ? secaoMobilidade(true) : null}
+      {conteudo && treino && colunas === 'duas' && mobilidadeAbaixo ? secaoMobilidade : null}
       {conteudo && treino && colunas === 'tres' ? (
         <PrincipalComApoio
           rotuloDoApoio={rotuloDoApoio}
@@ -230,7 +233,8 @@ function ConteudoDoTreino() {
           {botaoPdf(true)}
         </>
       ) : null}
-      {colunas === 'pilha' || !conteudo || !treino ? secaoMobilidade(false) : null}
+      {/* Computador sem treino publicado: a mobilidade em grade, na largura toda. */}
+      {colunas !== 'pilha' && !(conteudo && treino) ? secaoMobilidade : null}
   </>);
 }
 

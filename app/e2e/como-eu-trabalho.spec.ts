@@ -116,7 +116,7 @@ for (const largura of [390, 1280]) {
     test('vazio: o Começo rápido guarda no toque, deixa pular, voltar e trocar a resposta', async ({ page }) => {
       const { s, rotas } = servidor({});
       const api = await abrirTela(page, { largura, rotas });
-      await expect(page.getByText('3 perguntas com respostas prontas para tocar.', { exact: false })).toBeVisible();
+      await expect(page.getByText('perguntas com respostas prontas', { exact: false })).toBeVisible();
       await capturar(page, `trabalho-vazio-${largura}`);
       await page.getByRole('button', { name: 'Começo rápido' }).click();
       const folha = page.getByRole('dialog', { name: /^Começo rápido/ });
@@ -380,7 +380,8 @@ for (const largura of [360, 390, 430, 1280, 1366, 1920, 2560, 3440]) {
         return caixas;
       };
       if (largura >= 1280) {
-        const caixas = await encheALargura(tela(page).getByTestId('cartao'));
+        // As seções e o texto; o cartão do topo é das três abas.
+        const caixas = await encheALargura(tela(page).getByTestId('cartao').filter({ hasNot: page.getByRole('heading', { name: 'Como o Over aprende com você' }) }));
         expect(caixas).toHaveLength(2);
         expect(Math.abs(caixas[0].base - caixas[1].base)).toBeLessThanOrEqual(1);
       }

@@ -77,10 +77,37 @@ class PixELinkProprioDoAlunoIntegrationTest extends AbstractIntegrationTest {
         return api.post("/financeiro/planos", admin, corpo, 200);
     }
 
+    @Test
+    void planoDoAlunoTrazAVigenciaSoForaDoMensal() throws Exception {
+        UUID mensal = api.criarAluno(admin, "Aluno Mensal " + UUID.randomUUID());
+        contratar(mensal, plano(null, 15_000));
+        JsonNode doMensal = api.get("/aluno/financeiro", api.convidarEEntrar(admin, mensal), 200).get("plano");
+        assertThat(nulo(doMensal.get("terminoVigencia"))).isTrue();
+
+        UUID trimestral = api.criarAluno(admin, "Aluno Trimestral " + UUID.randomUUID());
+        contratar(trimestral, api.post("/financeiro/planos", admin, Map.of("nome", "Plano " + UUID.randomUUID(),
+                "valorCentavos", 40_000, "periodicidade", "TRIMESTRAL"), 200));
+        JsonNode doTrimestral = api.get("/aluno/financeiro", api.convidarEEntrar(admin, trimestral), 200).get("plano");
+        assertThat(doTrimestral.get("terminoVigencia").asString()).isEqualTo(hoje.plusMonths(3).minusDays(1).toString());
+        assertThat(doTrimestral.get("diasRestantesVigencia").asLong()).isPositive();
+        assertThat(doTrimestral.get("alertaRenovacao").asString()).isEqualTo("EM_DIA");
+
+        // Início no futuro: ainda não há vigência para mostrar.
+        UUID futuro = api.criarAluno(admin, "Aluno Futuro " + UUID.randomUUID());
+        contratar(futuro, api.post("/financeiro/planos", admin, Map.of("nome", "Plano " + UUID.randomUUID(),
+                "valorCentavos", 40_000, "periodicidade", "TRIMESTRAL"), 200), hoje.plusDays(35));
+        JsonNode doFuturo = api.get("/aluno/financeiro", api.convidarEEntrar(admin, futuro), 200).get("plano");
+        assertThat(nulo(doFuturo.get("terminoVigencia"))).isTrue();
+    }
+
     private void contratar(UUID aluno, JsonNode plano) throws Exception {
+        contratar(aluno, plano, hoje);
+    }
+
+    private void contratar(UUID aluno, JsonNode plano, LocalDate inicio) throws Exception {
         Map<String, Object> corpo = new LinkedHashMap<>();
         corpo.put("planoComercialId", plano.get("id").asString());
-        corpo.put("inicio", hoje.toString());
+        corpo.put("inicio", inicio.toString());
         corpo.put("diaVencimento", hoje.getDayOfMonth());
         api.post("/alunos/" + aluno + "/contratacoes", admin, corpo, 200);
     }

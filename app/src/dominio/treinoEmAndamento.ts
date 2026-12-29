@@ -62,7 +62,7 @@ export interface TreinoIniciado {
   ultimaSerieEm: string | null;
 }
 
-/** Quatro horas sem série marcada: o treino foi esquecido aberto ("Ainda treinando?"). */
+/** 90 minutos sem série marcada nem preenchida: o treino foi esquecido aberto ("Ainda treinando?"). */
 export const ESQUECIDO_APOS_MS = 90 * 60 * 1000;
 
 const ontem = (iso: string): string => {
@@ -116,7 +116,7 @@ export function treinoIniciado({ versaoId, sessoes, registros, inicios, hoje, co
   return escolhido ? { sessao: escolhido.sessao, data: escolhido.data, inicio: escolhido.inicio, ultimaSerieEm: escolhido.ultimaSerieEm } : null;
 }
 
-/** "Ainda treinando?": mais de 4 h desde a última série marcada (ou desde o início, sem série nenhuma). */
+/** "Ainda treinando?": mais de 90 min desde a última série marcada (ou desde o início, sem série nenhuma). */
 export function treinoEsquecido(t: Pick<TreinoIniciado, 'inicio' | 'ultimaSerieEm'>, agora: Date): boolean {
   const referencia = Date.parse(t.ultimaSerieEm ?? t.inicio ?? '');
   return !Number.isNaN(referencia) && agora.getTime() - referencia > ESQUECIDO_APOS_MS;

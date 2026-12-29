@@ -379,6 +379,15 @@ export function textoDoMinimoAte(minimoAte: string | null | undefined): string {
 export const TEXTO_GENERICO_DO_INATIVAR =
   'As mensalidades e as parcelas de cobrança avulsa que vencem de hoje em diante serão canceladas. As já vencidas e a cobrança de saída continuam em aberto: a equipe ainda pode dar baixa, desfazer ou cancelar.';
 
+/** A importação só inativa quem já é aluno: destino Alunos, "Atualizar", coluna Situação escolhida e alguém a atualizar. */
+export function importacaoPodeInativar(destino: string, existentes: string, colunaDaSituacao: number | null | undefined, atualizados: number): boolean {
+  return destino === 'alunos' && existentes === 'ATUALIZAR' && (colunaDaSituacao ?? -1) >= 0 && atualizados > 0;
+}
+
+/** O aviso antes de confirmar essa importação; vem com o `TEXTO_GENERICO_DO_INATIVAR`, o mesmo da ficha e do lote. */
+export const AVISO_DE_INATIVAR_NA_IMPORTACAO =
+  'Quem já é aluno e está como inativo na planilha sai do app na hora e não entra mais, e os compromissos futuros são cancelados. Planos e registros ficam guardados; dá para reativar depois. Para quem for inativado, as cobranças ficam assim:';
+
 /** O código do 409 do inativar (aluno ou lote) com contrato fechado vigente (D13 de `docs/planos/contrato-fechado.md`). */
 export const CODIGO_CONTRATO_FECHADO_VIGENTE = 'CONTRATO_FECHADO_VIGENTE';
 /** O aviso do painel de inativar com contrato fechado vigente (o mesmo texto da API). */

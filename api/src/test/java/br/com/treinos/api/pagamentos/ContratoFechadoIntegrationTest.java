@@ -317,7 +317,7 @@ class ContratoFechadoIntegrationTest extends AbstractIntegrationTest {
 
         assertThat(contrato.doTipo(aluno, "MENSALIDADE")).isEmpty();
         assertThat(contrato.cobrancas(aluno)).hasSize(1);
-        assertThat(criada.get("terminoVigencia").asString()).isEqualTo(HOJE.plusMonths(3).toString());
+        assertThat(criada.get("terminoVigencia").asString()).isEqualTo(HOJE.plusMonths(3).minusDays(1).toString());
         assertThat(criada.get("diasRestantesVigencia").asLong()).isPositive();
     }
 

@@ -1,7 +1,7 @@
 import { Text } from 'react-native';
 import type { ReactTestInstance } from 'react-test-renderer';
 
-import type { Alimento, AlimentoRequest } from '../../api/tipos';
+import type { Alimento, AlimentoRequest, CatalogoAlimento } from '../../api/tipos';
 import { FolhaCriarAlimento } from './FolhaCriarAlimento';
 
 /**
@@ -28,9 +28,11 @@ jest.mock('../../ui/Texto', () => ({ Texto: ({ children }: { children?: unknown 
 const mockPermissoes = new Set<string>(['BIBLIOTECA_LER', 'BIBLIOTECA_ALTERAR']);
 jest.mock('../../sessao/SessaoProvider', () => ({ useSessao: () => ({ pode: (p: string) => mockPermissoes.has(p) }) }));
 const mockSimilares = jest.fn<Promise<Alimento[]>, [string, string]>(async () => []);
+const mockDaTaco = jest.fn<Promise<CatalogoAlimento[]>, [string]>(async () => []);
 const mockCriar = jest.fn<Promise<Alimento>, [AlimentoRequest, unknown]>(async (dados) => ({ ...dados, id: 'novo', origem: 'MANUAL' }));
 jest.mock('../../api/rotas', () => ({
   similaresDeAlimento: (n: string, g: string) => mockSimilares(n, g),
+  similaresDaTaco: (n: string) => mockDaTaco(n),
   gruposDoCatalogo: async () => ['Frutas e derivados'],
   criarAlimentoNaMontagem: (d: AlimentoRequest, e: unknown) => mockCriar(d, e),
 }));
@@ -124,6 +126,25 @@ describe('FolhaCriarAlimento', () => {
     await digitar('Calorias', '85');
     expect(aviso()).toHaveLength(1);
     expect(aviso()[0]!.props.tom).toBe('atencao');
+  });
+
+  it('parecido da TACO sem cópia na biblioteca: "Usar este" entrega o item da TACO', async () => {
+    mockDaTaco.mockResolvedValueOnce([{ id: 't1', nome: 'Granola fictícia da tabela', baseQuantidade: 100, baseUnidade: 'g', kcal: 400, proteina: 10, carboidrato: 60, gordura: 12 } as CatalogoAlimento]);
+    jest.useFakeTimers();
+    await abrir();
+    await Renderer.act(async () => { jest.advanceTimersByTime(1000); });
+    jest.useRealTimers();
+    expect(textos()).toContain('Já existe parecido: Granola fictícia da tabela (TACO)');
+    await Renderer.act(async () => { peca('Botao', 'Usar este').props.aoTocar(); });
+    expect(aoUsar).toHaveBeenCalledWith(expect.objectContaining({ id: 't1', origem: 'TACO' }));
+  });
+
+  it('a marca digitada vai no alimento criado', async () => {
+    await abrir();
+    await digitar('Calorias', '400');
+    await digitar('Marca (opcional)', ' Marca Fictícia ');
+    await tocarSalvar();
+    expect(mockCriar).toHaveBeenCalledWith(expect.objectContaining({ marca: 'Marca Fictícia' }), null);
   });
 
   it('parecido da biblioteca: "Já existe parecido: … (TACO)" e "Usar este"', async () => {

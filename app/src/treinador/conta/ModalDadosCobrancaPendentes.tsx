@@ -24,7 +24,7 @@ import { CampoDeTelefone } from '../../ui/CampoDeTelefone';
 import { Escolha } from '../../ui/Escolha';
 import { focarPrimeiroComErro, separarErros, textoDoErro } from '../../ui/erros';
 import { MensagemErro } from '../../ui/Estados';
-import { LARGURA_FOLHA } from '../../ui/Folha';
+import { LARGURA_FOLHA, semPapelNoModal } from '../../ui/Folha';
 import { RolagemComTopo } from '../../ui/RolagemComTopo';
 import { useTecladoDaWeb } from '../../ui/tecladoDaWeb';
 import { Texto } from '../../ui/Texto';
@@ -33,23 +33,6 @@ const OPCOES_DO_TIPO: { valor: TipoPessoa; rotulo: string }[] = [
   { valor: 'PF', rotulo: 'Pessoa física' },
   { valor: 'PJ', rotulo: 'Pessoa jurídica' },
 ];
-
-/**
- * Remove `role="dialog"` / `aria-modal` do wrapper externo do `Modal` do react-native-web para que o leitor de tela
- * anuncie apenas o painel interno como diálogo modal nomeado (mesmo cuidado da `Folha`).
- */
-function semPapelNoModal(modal: Modal | null) {
-  if (Platform.OS !== 'web' || typeof MutationObserver === 'undefined' || !modal) return;
-  const no = modal as unknown as HTMLElement;
-  const limpar = () => {
-    if (no.hasAttribute('role')) no.removeAttribute('role');
-    if (no.hasAttribute('aria-modal')) no.removeAttribute('aria-modal');
-  };
-  limpar();
-  const observador = new MutationObserver(limpar);
-  observador.observe(no, { attributes: true, attributeFilter: ['role', 'aria-modal'] });
-  return () => observador.disconnect();
-}
 
 /**
  * Modal bloqueante para consultorias em teste que entraram antes do cadastro completo (V159).

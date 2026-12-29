@@ -31,7 +31,9 @@ import { Tela } from '../../ui/Tela';
 import { useAreaDaTela } from '../../ui/useAreaDaTela';
 import { useAtrasado, useCarregar } from '../../ui/useCarregar';
 
-const OPCOES_DE_ACAO=Object.entries(ACOES_AUDITORIA).map(([codigo,nome])=>({valor:codigo,rotulo:nome})).sort((a,b)=>a.rotulo.localeCompare(b.rotulo,'pt-BR'));
+// A API não lista as ações do ciclo para a equipe (28/12): oferecê-las no filtro só daria lista vazia.
+const OCULTAS=new Set(['CICLO_ACOMPANHAMENTO_ATIVADO','CICLO_ACOMPANHAMENTO_DESATIVADO','CICLO_REGISTROS_APAGADOS']);
+const OPCOES_DE_ACAO=Object.entries(ACOES_AUDITORIA).filter(([codigo])=>!OCULTAS.has(codigo)).map(([codigo,nome])=>({valor:codigo,rotulo:nome})).sort((a,b)=>a.rotulo.localeCompare(b.rotulo,'pt-BR'));
 const TAMANHO_DA_PAGINA=50;
 /** Largura útil mínima para o detalhe do evento ficar num painel ao lado da tabela (abaixo, abre na folha). */
 const LARGURA_MINIMA_DO_PAINEL=1280;

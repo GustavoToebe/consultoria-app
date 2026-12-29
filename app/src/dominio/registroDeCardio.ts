@@ -61,6 +61,12 @@ export function camposDoTipo(tipo: TipoDeRegistroDeCardio, sensiveis = BATIMENTO
   ];
 }
 
+/** "7:41" ou "1:05:00". */
+export function tempoDoCardio(segundos: number): string {
+  const s = Math.max(0, Math.floor(segundos));
+  return s < 3600 ? textoDoTempo(s) : `${Math.floor(s / 3600)}:${textoDoTempo(s % 3600).padStart(5, '0')}`;
+}
+
 const PARCIAIS = { MIN_KM: [1000, 'min/km'], POR_500_M: [500, '/500 m'], POR_100_M: [100, '/100 m'] } as const;
 
 /** "6:00 min/km","24,5 km/h", "2:05 /500 m"; sem distância "—"; nulo no tipo que não mostra ritmo. */
@@ -121,7 +127,7 @@ export function lerCampos(
   const duracaoSeg = segundosDoTempo(tempo);
   if (!tempo) erros.duracao = 'Informe o tempo.';
   else if (duracaoSeg == null) erros.duracao = 'Confira o tempo.';
-  else if (duracaoSeg < 10 || duracaoSeg > 36000) erros.duracao = 'O tempo precisa ficar entre 10 segundos e 10 horas.';
+  else if (duracaoSeg < TEMPO.min || duracaoSeg > TEMPO.max) erros.duracao = 'O tempo precisa ficar entre 10 segundos e 10 horas.';
 
   let distanciaM: number | null = null;
   const distancia = texto('distancia');
@@ -162,13 +168,46 @@ export function lerCampos(
 /** O caminho de volta, para corrigir um registro ou abrir o resumo com o tempo do cronômetro, sem perder metro nem segundo. */
 export function textosDoRegistro(tipo: TipoDeRegistroDeCardio, r: Partial<ValoresDoCardio>): CamposDigitados {
   const t: CamposDigitados = {};
-  if (r.duracaoSeg != null) t.duracao = textoDoTempo(r.duracaoSeg);
+  if (r.duracaoSeg != null) t.duracao = tempoDoCardio(r.duracaoSeg);
   if (r.distanciaM != null) t.distancia = REGRAS[tipo].distancia === 'm' ? String(r.distanciaM) : numeroParaTela(r.distanciaM / 1000, 3);
   for (const campo of Object.keys(NUMEROS) as (keyof typeof NUMEROS)[]) {
     const v = r[campo];
     if (v != null) t[campo] = numeroParaTela(v, 1);
   }
   return t;
+}
+
+const TEMPO = { min: 10, max: 36000, passo: 60 };
+/** Metros por toque: 0,1 km ou, no remo e na natação, 50 m. */
+const PASSO_DA_DISTANCIA = { km: 100, m: 50 };
+const PASSOS = { inclinacao: 0.5, nivel: 1, andares: 1 };
+
+/**
+ * "−" e "+" do resumo: soma um passo ao que está escrito, sem arredondar o resto (31:42 vira 32:42). Vazio parte de zero e só
+ * o "+" preenche. Chegar a zero (distância, andares) esvazia; passar do limite ou texto ilegível não muda nada.
+ */
+export function ajustarCampo(tipo: TipoDeRegistroDeCardio, campo: Exclude<CampoDoCardio, 'esforco' | 'batimentoMedio' | 'calorias'>, texto: string, sentido: 1 | -1): string {
+  const vazio = !texto.trim();
+  if (vazio && sentido < 0) return texto;
+  if (campo === 'duracao') {
+    const atual = vazio ? 0 : segundosDoTempo(texto);
+    const novo = atual == null ? null : atual + sentido * TEMPO.passo;
+    return novo == null || novo < TEMPO.min || novo > TEMPO.max ? texto : tempoDoCardio(novo);
+  }
+  if (campo === 'distancia') {
+    const unidade = REGRAS[tipo].distancia;
+    const atual = !unidade ? undefined : vazio ? 0 : metrosDoTexto(texto.trim(), unidade);
+    if (!unidade || atual == null) return texto;
+    const novo = atual + sentido * PASSO_DA_DISTANCIA[unidade];
+    if (novo > 500000) return texto;
+    return novo <= 0 ? '' : textosDoRegistro(tipo, { distanciaM: novo }).distancia!;
+  }
+  const { min, max, casas } = NUMEROS[campo];
+  const atual = vazio ? 0 : numeroDaTela(texto, casas === 0);
+  if (atual == null) return texto;
+  const novo = Math.round((atual + sentido * PASSOS[campo]) * 10) / 10;
+  if (campo === 'andares' && novo < min) return '';
+  return novo < min || novo > max ? texto : numeroParaTela(novo, casas);
 }
 
 const DIAS_PARA_TRAS = 60;

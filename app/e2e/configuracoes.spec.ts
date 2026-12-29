@@ -51,7 +51,7 @@ async function abrir(page: Page, largura: number, perfil: Perfil, caminho = '/tr
     'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
     'GET /consultoria': { corpo: CONSULTORIA },
     'GET /consultoria/contratos': { corpo: { prazoDias: null } },
-    'GET /contratos': { corpo: [] },
+    'GET /contratos': { corpo: { itens: [], total: 0, porSituacao: { PENDENTE: 0, ASSINADO: 0, CANCELADO: 0 } } },
     'GET /contratos/modelos': { corpo: [] },
   });
   await page.goto(caminho);

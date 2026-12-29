@@ -43,6 +43,8 @@ export interface VerificacaoHumana {
   depoisDoEnvio: (falha?: unknown) => void;
   /** O link "Sou treinador, criar conta" só aparece com o cadastro aberto (sem a configuração, não aparece). */
   cadastroAberto: boolean;
+  /** Prazo do link do cadastro, em horas; ausente enquanto a configuração não chega. */
+  cadastroValidadeHoras?: number;
   /** Busca a configuração de novo, sem cache (o widget desistiu ou "Tentar de novo"): se a verificação foi desligada, solta o envio. */
   reconferir: () => void;
 }
@@ -145,5 +147,6 @@ export function useVerificacaoHumana(): VerificacaoHumana {
     depoisDoEnvio,
     reconferir,
     cadastroAberto: config?.cadastroAberto === true,
+    cadastroValidadeHoras: config?.cadastroValidadeHoras,
   };
 }

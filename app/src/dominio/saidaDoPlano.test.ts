@@ -5,7 +5,7 @@ import {
   abertasQueContinuamNaSaida, avisoDeLinkVivo, corpoDoEncerrar, errosDoMinimoDoServidor, fraseDasAbertasQueContinuam, linhasDaConta,
   linhasDoPainelDeInativar, MENSAGEM_OPCAO_ESCOLHIDA_INDISPONIVEL, minimoDoPlanoParaEnvio, minimoDoPlanoParaForm, motivoDaOpcaoEscolhidaIndisponivel, opcoesDoPainel, planoPodeTerMinimo, somarMeses,
   TEXTO_GENERICO_DO_INATIVAR, textoDoMinimoAte, textoDoMinimoDoPlano, textoDosMesesQueFaltam, traduzirErroDoEncerrar,
-  AVISO_CONTRATO_FECHADO_VIGENTE, MOTIVO_DO_INATIVAR_COM_CONTRATO, travaDoInativar, validarMinimoAte, validarVencimentoDaSaida,
+  AVISO_CONTRATO_FECHADO_VIGENTE, importacaoPodeInativar, MOTIVO_DO_INATIVAR_COM_CONTRATO, travaDoInativar, validarMinimoAte, validarVencimentoDaSaida,
 } from './saidaDoPlano';
 
 const HOJE = '2026-11-16';
@@ -271,5 +271,17 @@ describe('trava do inativar (contrato fechado vigente)', () => {
   });
   it('aviso e motivo dizem coisas diferentes (P5)', () => {
     expect(MOTIVO_DO_INATIVAR_COM_CONTRATO).not.toBe(AVISO_CONTRATO_FECHADO_VIGENTE);
+  });
+});
+
+describe('importacaoPodeInativar', () => {
+  it('só Alunos, "Atualizar", com a coluna Situação e alguém a atualizar', () => {
+    expect(importacaoPodeInativar('alunos', 'ATUALIZAR', 0, 1)).toBe(true);
+    expect(importacaoPodeInativar('pesos', 'ATUALIZAR', 0, 1)).toBe(false);
+    expect(importacaoPodeInativar('alunos', 'IGNORAR', 0, 1)).toBe(false);
+    expect(importacaoPodeInativar('alunos', 'COMPLETAR', 0, 1)).toBe(false);
+    expect(importacaoPodeInativar('alunos', 'ATUALIZAR', null, 1)).toBe(false);
+    expect(importacaoPodeInativar('alunos', 'ATUALIZAR', undefined, 1)).toBe(false);
+    expect(importacaoPodeInativar('alunos', 'ATUALIZAR', 0, 0)).toBe(false);
   });
 });

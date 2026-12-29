@@ -14,7 +14,7 @@ describe('inicioLargo', () => {
 describe('inicioLargoDoAluno', () => {
   it('topo: Hoje, Dieta e compromissos na principal; pendências e Água no apoio; embaixo semana e nível, o mapa e a vitrine', () => {
     expect(inicioLargoDoAluno({ retorno: true, vitrine: true })).toEqual({
-      principal: ['hoje', 'dieta', 'compromissos'], apoio: ['pendencias', 'agua'], linhas: ['semanaENivel', 'mapa', 'vitrine'],
+      principal: ['hoje', 'mobilidade', 'dieta', 'compromissos'], apoio: ['pendencias', 'agua'], linhas: ['semanaENivel', 'mapa', 'vitrine'],
     });
   });
 
@@ -26,7 +26,7 @@ describe('inicioLargoDoAluno', () => {
   it('nenhum bloco muda de coluna com o que chega da API (só o retorno e a vitrine decidem as linhas de baixo)', () => {
     for (const retorno of [true, false]) for (const vitrine of [true, false]) {
       const a = inicioLargoDoAluno({ retorno, vitrine });
-      expect(a.principal).toEqual(['hoje', 'dieta', 'compromissos']);
+      expect(a.principal).toEqual(['hoje', 'mobilidade', 'dieta', 'compromissos']);
       expect(a.apoio).toEqual(['pendencias', 'agua']);
       const ordem = emOrdem([...a.principal, ...a.apoio, ...a.linhas]);
       expect(ordem[0]).toBe('hoje');
@@ -49,20 +49,20 @@ describe('colunasDaVitrineDoInicio', () => {
 describe('linhasDoInicio', () => {
   it('celular: uma coluna com o Hoje primeiro, depois Dieta e Água, pendências e compromissos, semana e nível, o mapa e a vitrine', () => {
     for (const retorno of [true, false]) {
-      expect(linhasDoInicio({ retorno, duasColunas: false })).toEqual([[['hoje', 'dieta', 'agua', 'pendencias', 'compromissos', 'semana', 'nivel', 'mapa', 'vitrine']]]);
+      expect(linhasDoInicio({ retorno, duasColunas: false })).toEqual([[['hoje', 'mobilidade', 'dieta', 'agua', 'pendencias', 'compromissos', 'semana', 'nivel', 'mapa', 'vitrine']]]);
     }
   });
 
   it('duas colunas com o retorno: Hoje e Dieta | Água; depois semana e nível lado a lado; o mapa na largura toda', () => {
     expect(linhasDoInicio({ retorno: true, duasColunas: true })).toEqual([
-      [['hoje', 'dieta', 'pendencias'], ['agua', 'compromissos', 'vitrine']],
+      [['hoje', 'mobilidade', 'dieta', 'pendencias'], ['agua', 'compromissos', 'vitrine']],
       [['semanaENivel']],
       [['mapa']],
     ]);
   });
 
   it('duas colunas sem o retorno: sem linha de nível nem de mapa (nada de linha vazia); a semana vai para a pilha da Água', () => {
-    expect(linhasDoInicio({ retorno: false, duasColunas: true })).toEqual([[['hoje', 'dieta', 'pendencias'], ['agua', 'compromissos', 'semana', 'vitrine']]]);
+    expect(linhasDoInicio({ retorno: false, duasColunas: true })).toEqual([[['hoje', 'mobilidade', 'dieta', 'pendencias'], ['agua', 'compromissos', 'semana', 'vitrine']]]);
   });
 
   it('em todo arranjo o Hoje vem primeiro, a Dieta antes da Água e cada bloco aparece uma vez', () => {
@@ -71,7 +71,7 @@ describe('linhasDoInicio', () => {
       expect(ordem[0]).toBe('hoje');
       expect(ordem.indexOf('dieta')).toBeLessThan(ordem.indexOf('agua'));
       expect(new Set(ordem).size).toBe(ordem.length);
-      for (const b of ['hoje', 'dieta', 'agua', 'pendencias', 'compromissos', 'semana', 'vitrine']) expect(ordem).toContain(b);
+      for (const b of ['hoje', 'mobilidade', 'dieta', 'agua', 'pendencias', 'compromissos', 'semana', 'vitrine']) expect(ordem).toContain(b);
       if (retorno) expect(ordem).toEqual(expect.arrayContaining(['nivel', 'mapa']));
     }
   });

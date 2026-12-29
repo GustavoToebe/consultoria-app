@@ -3,6 +3,7 @@ package br.com.treinos.api.auth;
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
 import br.com.treinos.api.EmailDeTeste;
+import br.com.treinos.api.termos.Termos;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -62,7 +63,15 @@ class CadastroFechadoIntegrationTest extends AbstractIntegrationTest {
     @Test
     void confirmacaoFechadaResponde404() throws Exception {
         mvc.perform(post("/auth/cadastro-treinador/confirmar").contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of("codigo", "codigo-ficticio", "senha", ApiDeTeste.SENHA))))
+                        .content(json.writeValueAsString(Map.of("codigo", "codigo-ficticio", "senha", ApiDeTeste.SENHA, "aceitouTermos", true, "versaoTermos", Termos.VERSAO))))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.codigo").value("NAO_ENCONTRADO"));
+    }
+
+    @Test
+    void consultaDoLinkFechadaResponde404() throws Exception {
+        mvc.perform(post("/auth/cadastro-treinador/consultar").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("codigo", "codigo-ficticio"))))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.codigo").value("NAO_ENCONTRADO"));
     }

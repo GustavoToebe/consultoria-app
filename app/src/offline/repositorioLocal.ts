@@ -4,11 +4,12 @@ import type { TimerDoBloco } from '../dominio/cardio';
 import { chaveDoCardio } from '../dominio/registroDeCardio';
 import { chaveDaNota, type UltimaNota } from '../dominio/notaDoExercicio';
 import type { ListaDeComprasSalva } from '../dominio/listaDeComprasDoAluno';
-import { aplicarRascunho, chaveDoRascunhoDaSerie, podarRascunhos, type MudancaDoRascunho, type RascunhosDeSerie } from '../dominio/rascunhoDaSerie';
+import { aplicarRascunho, podarRascunhos, semRascunhosDaSerie, type MudancaDoRascunho, type RascunhosDeSerie } from '../dominio/rascunhoDaSerie';
 import { cargaDasPlacas, pesoEfetivoDaPlaca } from '../dominio/cargaEmPlacas';
 import { somaDaCargaExtra, type CargaExtra } from '../dominio/unidadeDeCarga';
 import { montagemDaSerie, type MontagemDoAparelho } from '../dominio/aparelho';
 import { lerAparelhosLocais, reenviarAparelhos, type AparelhoLocal } from '../dominio/aparelhoSincronizado';
+import { ocupadoAte } from '../plataforma/ocupado';
 import type { ChaveValor } from './armazenamento';
 import { pacoteNoFormatoAtual } from './formatoDoPacote';
 import type { PlacasSalvas } from './placasDoAluno';
@@ -246,6 +247,12 @@ export interface CardioEmAndamento {
   /** A prescrição do bloco, para refazer as fases do intervalado mesmo que o plano mude; ausente no avulso. */
   cardio?: Cardio | null;
   timer: TimerDoBloco;
+  /** O instante em que o aluno tocou em "Começar" (`timer.inicioEm` anda com as pausas); ausente no guardado antes disso. */
+  comecouEm?: number;
+  /** Meta de tempo do cardio por conta própria, em segundos. Só daqui: não vai à API. */
+  metaSeg?: number | null;
+  /** O aviso da meta já foi dado: reabrir a tela não vibra de novo. */
+  avisouMeta?: boolean;
 }
 
 /** Dados de uma mídia nova na fila; o resto (id, estado, tentativas, datas) nasce no repositório. */
@@ -384,12 +391,12 @@ export interface RepositorioLocal {
   lerCargasDeTrabalho(): Promise<Record<string, number>>;
   salvarCargaDeTrabalho(exercicioUid: string, data: string, carga: number | null): Promise<Record<string, number>>;
   /**
-   * Rascunhos das séries (o que o aluno digitou antes do ✓; `dominio/rascunhoDaSerie`). Documento próprio, fora da fila
-   * de envio: nunca vai ao servidor. O digitado antes de `hoje` sai na leitura. `registrar` apaga o rascunho da série.
+   * O digitado das séries ainda sem registro (`dominio/rascunhoDaSerie`). Documento próprio, fora da fila de envio. Só saem
+   * na leitura os de treino com mais de 60 dias. `registrar` apaga o da série.
    */
-  lerRascunhosDeSerie(hoje: string): Promise<RascunhosDeSerie>;
-  /** Junta a mudança ao rascunho da série (`chaveDoRascunhoDaSerie`); `null` ou os dois campos vazios apagam. Devolve todos. */
-  salvarRascunhoDeSerie(chave: string, mudanca: MudancaDoRascunho | null, hoje: string): Promise<RascunhosDeSerie>;
+  lerRascunhosDeSerie(): Promise<RascunhosDeSerie>;
+  /** Junta a mudança ao rascunho da série (`chaveDoRascunhoDaSerie`); `null` ou tudo vazio apaga. `em` = instante da digitação. Devolve todos. */
+  salvarRascunhoDeSerie(chave: string, mudanca: MudancaDoRascunho | null, em: string): Promise<RascunhosDeSerie>;
   /** Na ordem em que foram criados. */
   listar(): Promise<RegistroLocal[]>;
   /**
@@ -397,6 +404,12 @@ export interface RepositorioLocal {
    * valores: reenviar não duplica no servidor.
    */
   registrar(dados: DadosRegistro): Promise<RegistroLocal>;
+  /**
+   * O digitado vira registro sozinho (28/12): só grava se o rascunho `chave` ainda for o de `em`, na mesma operação que o
+   * apaga. Assim a troca de série, o app indo para o fundo, o ✓ e o "Desfazer" não gravam duas vezes. O registro leva o
+   * instante da DIGITAÇÃO: se outro aparelho gravou a série depois, o servidor fica com a dele. `null` = não era mais o mesmo.
+   */
+  registrarPreenchida(dados: DadosRegistro, rascunho: { chave: string; em: string }): Promise<RegistroLocal | null>;
   /** Até `limite` pendentes (LOCAL), os mais antigos primeiro. */
   pendentes(limite?: number): Promise<RegistroLocal[]>;
   /**
@@ -568,6 +581,12 @@ export function proximoInstante(agora: Date, anterior: string | null | undefined
   return new Date(instante).toISOString();
 }
 
+/** O instante do registro salvo sozinho: o da digitação, nunca no futuro (relógio do aparelho atrasado depois de digitar). */
+export function instanteDaDigitacao(em: string, agora: Date): Date {
+  const digitado = Date.parse(em);
+  return Number.isNaN(digitado) || digitado > agora.getTime() ? agora : new Date(digitado);
+}
+
 /** Data (AAAA-MM-DD) a partir da qual registros já enviados ainda ficam no aparelho. */
 export function limiteGuardados(agora: Date): string {
   return new Date(agora.getTime() - DIAS_GUARDADOS * 86_400_000).toISOString().slice(0, 10);
@@ -660,7 +679,8 @@ export class RepositorioChaveValor implements RepositorioLocal {
   private emFila<T>(op: () => Promise<T>): Promise<T> {
     const resultado = this.fila.then(op, op);
     this.fila = resultado.catch(() => undefined);
-    return resultado;
+    // Gravação em curso segura a troca automática da web.
+    return ocupadoAte('gravando', resultado);
   }
 
   private async lerJson<T>(nome: string, padrao: T): Promise<T> {
@@ -764,18 +784,18 @@ export class RepositorioChaveValor implements RepositorioLocal {
 
   // ---- Rascunho das séries (antes do ✓) ----
 
-  lerRascunhosDeSerie(hoje: string): Promise<RascunhosDeSerie> {
+  lerRascunhosDeSerie(): Promise<RascunhosDeSerie> {
     return this.emFila(async () => {
       const lidos = await this.lerJson<unknown>('rascunhosDeSerie', {});
-      const podados = podarRascunhos(lidos, hoje);
+      const podados = podarRascunhos(lidos, limiteGuardados(this.agora()));
       if (lidos && typeof lidos === 'object' && Object.keys(lidos).length !== Object.keys(podados).length) await this.gravarJson('rascunhosDeSerie', podados);
       return podados;
     });
   }
 
-  salvarRascunhoDeSerie(chave: string, mudanca: MudancaDoRascunho | null, hoje: string): Promise<RascunhosDeSerie> {
+  salvarRascunhoDeSerie(chave: string, mudanca: MudancaDoRascunho | null, em: string): Promise<RascunhosDeSerie> {
     return this.emFila(async () => {
-      const novos = aplicarRascunho(podarRascunhos(await this.lerJson<unknown>('rascunhosDeSerie', {}), hoje), chave, mudanca, hoje);
+      const novos = aplicarRascunho(podarRascunhos(await this.lerJson<unknown>('rascunhosDeSerie', {}), limiteGuardados(this.agora())), chave, mudanca, em);
       await this.gravarJson('rascunhosDeSerie', novos);
       return novos;
     });
@@ -788,30 +808,38 @@ export class RepositorioChaveValor implements RepositorioLocal {
   }
 
   registrar(dados: DadosRegistro): Promise<RegistroLocal> {
+    return this.emFila(() => this.gravarRegistro(dados, this.agora()));
+  }
+
+  registrarPreenchida(dados: DadosRegistro, rascunho: { chave: string; em: string }): Promise<RegistroLocal | null> {
     return this.emFila(async () => {
-      const lista = await this.lerJson<RegistroLocal[]>('registros', []);
-      const chave = chaveDoRegistro(dados);
-      const i = lista.findIndex((r) => chaveDoRegistro(r) === chave);
-      const anterior = i >= 0 ? lista[i] : null;
-      const registro: RegistroLocal = {
-        ...registroComPlacas(dados),
-        id: anterior?.id ?? this.novoId(),
-        alteradoEm: proximoInstante(this.agora(), anterior?.alteradoEm),
-        situacao: 'LOCAL',
-        motivo: null,
-      };
-      if (i >= 0) lista[i] = registro;
-      else lista.push(registro);
-      await this.gravarJson('registros', lista);
-      // O registro manda nos campos da série daqui em diante: o rascunho dela sai (mesma fila, sem outra gravação se não há).
-      const rascunhos = await this.lerJson<Record<string, unknown> | null>('rascunhosDeSerie', {});
-      const chaveDoRascunho = chaveDoRascunhoDaSerie(dados);
-      if (rascunhos && typeof rascunhos === 'object' && chaveDoRascunho in rascunhos) {
-        delete rascunhos[chaveDoRascunho];
-        await this.gravarJson('rascunhosDeSerie', rascunhos);
-      }
-      return registro;
+      if (this.encerrado) return null;
+      const atual = podarRascunhos(await this.lerJson<unknown>('rascunhosDeSerie', {}), '')[rascunho.chave];
+      return atual?.em === rascunho.em ? this.gravarRegistro(dados, instanteDaDigitacao(rascunho.em, this.agora())) : null;
     });
+  }
+
+  /** Dentro da fila: o registro da série no dia (mesmo id) e a saída do rascunho dela. */
+  private async gravarRegistro(dados: DadosRegistro, instante: Date): Promise<RegistroLocal> {
+    const lista = await this.lerJson<RegistroLocal[]>('registros', []);
+    const chave = chaveDoRegistro(dados);
+    const i = lista.findIndex((r) => chaveDoRegistro(r) === chave);
+    const anterior = i >= 0 ? lista[i] : null;
+    const registro: RegistroLocal = {
+      ...registroComPlacas(dados),
+      id: anterior?.id ?? this.novoId(),
+      alteradoEm: proximoInstante(instante, anterior?.alteradoEm),
+      situacao: 'LOCAL',
+      motivo: null,
+    };
+    if (i >= 0) lista[i] = registro;
+    else lista.push(registro);
+    await this.gravarJson('registros', lista);
+    // O registro manda nos campos da série daqui em diante: o rascunho dela sai (mesma fila, sem outra gravação se não há).
+    const rascunhos = (await this.lerJson<Record<string, unknown> | null>('rascunhosDeSerie', {})) ?? {};
+    const semOsDela = semRascunhosDaSerie(rascunhos, dados);
+    if (semOsDela !== rascunhos) await this.gravarJson('rascunhosDeSerie', semOsDela);
+    return registro;
   }
 
   pendentes(limite = 300): Promise<RegistroLocal[]> {
@@ -1508,7 +1536,10 @@ export class RepositorioChaveValor implements RepositorioLocal {
 
   reterSoAFila(): Promise<number> {
     return this.emFila(async () => {
-      const series = (await this.lerJson<RegistroLocal[]>('registros', [])).filter((r) => r.situacao === 'LOCAL');
+      // A série recusada e o digitado ainda sem salvar também ficam (28/12): só existem aqui, e o aluno resolve ao voltar.
+      const series = (await this.lerJson<RegistroLocal[]>('registros', [])).filter((r) => r.situacao !== 'ENVIADO');
+      const digitado = podarRascunhos(await this.lerJson<unknown>('rascunhosDeSerie', {}), limiteGuardados(this.agora()));
+      const digitados = Object.keys(digitado).length;
       const mobilidade = (await this.lerJson<RegistroMobilidadeLocal[]>('registrosMobilidade', [])).filter(
         (r) => r.situacao === 'LOCAL',
       );
@@ -1521,7 +1552,7 @@ export class RepositorioChaveValor implements RepositorioLocal {
       const preferenciaPendente = (await this.lerJson<PreferenciaDeMarcacaoLocal | null>('preferenciaDeMarcacao', null))?.situacao === 'LOCAL';
       const aguaPendente = (await this.lerJson<PreferenciaDeAguaLocal | null>('preferenciaDeAgua', null))?.situacao === 'LOCAL';
       const aparelhos = aparelhosRetidos(lerAparelhosLocais(await this.lerJson<unknown>('aparelhos', [])));
-      const total = series.length + mobilidade.length + conclusoes.length + agua.length + marcacoes.length + cardios.length + aparelhos.length + (preferenciaPendente ? 1 : 0) + (aguaPendente ? 1 : 0);
+      const total = series.length + mobilidade.length + conclusoes.length + agua.length + marcacoes.length + cardios.length + aparelhos.length + digitados + (preferenciaPendente ? 1 : 0) + (aguaPendente ? 1 : 0);
       // Grava a fila e a marca antes de apagar o resto: uma falha no meio não perde registro. Os depósitos ficam
       // só com o que está LOCAL (um vazio sai de vez: a chave entra na lista do que fica e levaria os enviados junto).
       // O início do treino (`iniciosDeTreino`) não é fila: sai junto com o resto.
@@ -1533,6 +1564,8 @@ export class RepositorioChaveValor implements RepositorioLocal {
           if (lista.length) await this.kv.gravar(this.chave(nome), JSON.stringify(lista));
           else await this.kv.apagar([this.chave(nome)]);
         }
+        if (digitados) await this.kv.gravar(this.chave('rascunhosDeSerie'), JSON.stringify(digitado));
+        else await this.kv.apagar([this.chave('rascunhosDeSerie')]);
         // A preferência só fica se ainda não foi enviada; a enviada sai com o resto (o servidor a tem).
         if (!preferenciaPendente) await this.kv.apagar([this.chave('preferenciaDeMarcacao')]);
         if (!aguaPendente) await this.kv.apagar([this.chave('preferenciaDeAgua')]);
@@ -1597,7 +1630,7 @@ export const SOBREVIVEM_AO_SAIR: readonly string[] = ['preferencias', 'passeioVi
 /** Linha guardada antes de a marcação virar por refeição (sem `refeicoesMarcadas`): é descartada, nunca lida. */
 const noFormatoAtual = (r: MarcacaoDoDiaLocal) => Array.isArray(r.refeicoesMarcadas);
 
-export const CHAVES_DA_FILA_RETIDA: readonly string[] = ['registros', 'registrosMobilidade', 'sessoesConcluidas', 'registrosAgua', 'marcacoesDaDieta', 'preferenciaDeMarcacao', 'preferenciaDeAgua', 'aparelhos', 'registrosCardio', 'filaRetida'];
+export const CHAVES_DA_FILA_RETIDA: readonly string[] = ['registros', 'rascunhosDeSerie', 'registrosMobilidade', 'sessoesConcluidas', 'registrosAgua', 'marcacoesDaDieta', 'preferenciaDeMarcacao', 'preferenciaDeAgua', 'aparelhos', 'registrosCardio', 'filaRetida'];
 
 /** Na sessão recusada ficam os aparelhos com edição ainda não enviada, sem as últimas montagens (o servidor as tem nas séries). */
 export const aparelhosRetidos = (aparelhos: readonly AparelhoLocal[]): AparelhoLocal[] =>

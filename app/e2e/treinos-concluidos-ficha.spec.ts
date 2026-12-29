@@ -4,7 +4,7 @@ import path from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type {
-  AlunoDetalhe, ComparacaoDoTreino, DiaDeTreino, NotasDoExercicioParaTreinadorResponse, SerieFeita, SessaoConcluidaDoServidor, TreinosMarcadosVistos,
+  AlunoDetalhe, CardioDoTreinador, ComparacaoDoTreino, DiaDeTreino, NotasDoExercicioParaTreinadorResponse, SerieFeita, SessaoConcluidaDoServidor, TreinosMarcadosVistos,
 } from '../src/api/tipos';
 import { fixarHoje } from './aluno';
 import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
@@ -324,3 +324,56 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
     await semRolagemHorizontal(page);
   });
 }
+
+/** docs/planos/cardio-evolucao.md, C2-04: o bloco de cardio com ✓ mostra o pedido e o feito; sem registro, diz que não há tempo. */
+const cardioDaSessao = (n: number, serieUid: string, extra: Partial<CardioDoTreinador> = {}): CardioDoTreinador => ({
+  id: `d0000000-0000-4000-8000-00000000000${n}`, data: '2026-10-15', tipo: 'ESTEIRA', planoVersaoId: VERSAO, sessaoUid: 'sc', exercicioUid: 'k1', serieUid, duracaoSeg: 1860, distanciaM: 5000,
+  removido: false, alteradoNoAparelhoEm: '2026-10-15T10:00:00Z', batimentoMedio: null, calorias: null, esforco: null, doPlano: true, exercicioNome: 'Esteira', restrito: false, pedido: { duracaoSeg: 2400 }, ...extra,
+});
+const serieDeCardio = (n: number): SerieFeita => ({ ...serie(n, 0, 0, 'Cardio'), papel: null, carga: null, unidade: 'nenhuma', repeticoes: null });
+const COM_CARDIO: DiaDeTreino[] = [dia('2026-10-15', 'sc', 'Superiores', [
+  { exercicioUid: 'c1', exercicioId: 'x-rem', nome: 'Remada curva', grupoMuscular: 'Costas', series: [serie(1, 35, 12)] },
+  { exercicioUid: 'k1', exercicioId: 'x-est', nome: 'Esteira', grupoMuscular: null, series: [serieDeCardio(31), serieDeCardio(32), serieDeCardio(33)] },
+])];
+
+for (const [largura, tema] of [[390, 'CLARO'], [1280, 'ESCURO']] as const) {
+  test(`cardio no painel: pedido e feito de cada bloco, sem nota nem opinião (${largura}, ${tema.toLowerCase()})`, async ({ page }) => {
+    const api = await abrir(page, { largura, tema, rotas: {
+      [`GET /alunos/${ID}/execucoes`]: { corpo: COM_CARDIO },
+      // O do avulso e o de outra sessão do mesmo dia não entram no treino.
+      [`GET /alunos/${ID}/cardios`]: { corpo: [
+        cardioDaSessao(1, 'su31'), cardioDaSessao(2, 'su32', { pedido: null, tipo: 'BIKE', distanciaM: 12000, duracaoSeg: 1800 }), cardioDaSessao(3, 'su33', { sessaoUid: 'outra' }),
+      ] },
+    } });
+    await ver(page, 'Superiores · há 4 dias').click();
+    const painel = page.getByRole('dialog', { name: 'Superiores' });
+    await expect(painel.getByText('Cardio · Pedido 40 min · Feito 31 min', { exact: true })).toBeVisible();
+    await expect(painel.getByText('5 km em 31:00 · 6:12 min/km', { exact: true })).toBeVisible();
+    await expect(painel.getByText('Cardio · Bike · 12 km em 30:00 · 24 km/h', { exact: true })).toBeVisible();
+    await expect(painel.getByText('Cardio · Feito, sem tempo informado', { exact: true })).toBeVisible();
+    await expect(painel.getByText('Cardio 3× · feito')).toHaveCount(0);
+    expect(api.pedidos.filter((p) => p.caminho.endsWith('/cardios')).map((p) => [p.busca.get('de'), p.busca.get('ate')])).toContainEqual(['2026-10-15', '2026-10-15']);
+    await semRolagemHorizontal(page);
+    await painelAssentado(page);
+    await capturar(page, `cardio-no-treino-${largura}-${tema.toLowerCase()}`);
+  });
+}
+
+test('cardio no painel: se a busca falha, a série continua "feito" e "Tentar de novo" traz o tempo', async ({ page }) => {
+  let falhar = true;
+  await abrir(page, { rotas: {
+    [`GET /alunos/${ID}/execucoes`]: { corpo: COM_CARDIO },
+    [`GET /alunos/${ID}/cardios`]: (p, route) => {
+      const e = erroApi(500, 'Erro interno.');
+      return falhar && p.busca.get('de') === '2026-10-15' ? json(route, e.corpo, e.status) : json(route, [cardioDaSessao(1, 'su31')]);
+    },
+  } });
+  await ver(page, 'Superiores · há 4 dias').click();
+  const painel = page.getByRole('dialog', { name: 'Superiores' });
+  await expect(painel.getByText('Não foi possível carregar o tempo e a distância do cardio.')).toBeVisible();
+  await expect(painel.getByText('Cardio 3× · feito', { exact: true })).toBeVisible();
+  await expect(painel.getByText(/sem tempo informado/)).toHaveCount(0);
+  falhar = false;
+  await painel.getByRole('button', { name: 'Tentar de novo' }).click();
+  await expect(painel.getByText('Cardio · Pedido 40 min · Feito 31 min', { exact: true })).toBeVisible();
+});

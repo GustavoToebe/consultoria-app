@@ -1,6 +1,5 @@
 import { useAviso } from '../ui/Aviso';
 import { textoDoErro } from '../ui/erros';
-import type { Href } from 'expo-router';
 import { useEffect } from 'react';
 
 import type { ExercicioPlano, Serie, UltimaCarga } from '../api/tipos';
@@ -13,6 +12,7 @@ import { normalizarTreino } from '../dominio/editorTreino';
 import { grupoDaMontagem } from '../dominio/aparelho';
 import { chaveDaBaseDoDia, exercicioDoDia, foiTrocado, podeTrocarNoDia } from '../dominio/exercicioDoDia';
 import { hojeIso } from '../dominio/formatos';
+import { contextoDaSerie, situacaoDaPreenchida } from '../dominio/preenchidas';
 import { rascunhoDaSerie, type MudancaDoRascunho, type ReferenciaDaSerie } from '../dominio/rascunhoDaSerie';
 import { recordesDoExercicio, seriesComRecorde, type Recorde } from '../dominio/recordesPessoais';
 import { podeRegistrarEm } from '../dominio/semana';
@@ -77,7 +77,8 @@ export function useSessaoDoDia(uid: string | undefined, dataDaRota: string | und
   const diaDe = (principal: ExercicioPlano, escolhida?: string | null) => (treino ? exercicioDoDia(principal, contextoDoDia(escolhida)) : principal);
   /** Dá para trocar (ou desfazer) agora: tem alternativa ou a troca livre ligada, e nenhuma série do exercício foi marcada hoje. */
   const podeTrocar = (principal: ExercicioPlano) =>
-    !!treino && podeTrocarNoDia(principal, contextoDoDia(), podeTrocarPorQualquerExercicio({ opcaoDaConsultoria: alunoTrocaLivre, exercicioId: principal.exercicioId }));
+    // Série preenchida vai ser salva como feita (28/12): trocar agora a gravaria no exercício errado.
+    !!treino && !principal.series.some((s) => { const r = rascunhoDe(diaDe(principal), s.uid); return !!r && situacaoDaPreenchida(r) === 'COMPLETA'; }) && podeTrocarNoDia(principal, contextoDoDia(), podeTrocarPorQualquerExercicio({ opcaoDaConsultoria: alunoTrocaLivre, exercicioId: principal.exercicioId }));
   // A base do dia é por exercício do plano e data: no dia trocado ela não vale (a do principal não é da alternativa) e
   // não se grava; a sugestão parte da última carga da alternativa (`ultimaCarga` por `exercicioId`) ou fica sem base.
   const cargaDoDia = (e: ExercicioPlano) => {
@@ -203,11 +204,23 @@ export function useSessaoDoDia(uid: string | undefined, dataDaRota: string | und
   const referenciaDaSerie = (e: ExercicioPlano, serieUid: string): ReferenciaDaSerie => ({
     planoVersaoId: treino?.versaoId ?? '', exercicioUid: e.uid, exercicioId: e.exercicioId, serieUid, data,
   });
-  /** O que o aluno digitou na série antes do ✓ (carga e repetições); nulo = nada. Só vale enquanto a série não tem registro. */
+  /** O que o aluno digitou na série desde a última gravação dela; nulo = nada. */
   const rascunhoDe = (e: ExercicioPlano, serieUid: string) => (treino ? rascunhoDaSerie(aluno.rascunhosDeSerie, referenciaDaSerie(e, serieUid)) : null);
-  /** Guarda no aparelho a cada mudança (`null` apaga). Nunca grava registro: só o ✓ (`registrar`) faz isso. */
+  /**
+   * Guarda no aparelho a cada mudança (`null` apaga), com o que falta para a série valer sem o plano. Vira registro no ✓ ou
+   * sozinho, ao trocar de série, sair ou ir para o fundo (`AlunoProvider.salvarPreenchidas`).
+   */
   const salvarRascunho = (e: ExercicioPlano, serieUid: string, mudanca: MudancaDoRascunho | null) => {
-    if (treino) aluno.salvarRascunhoDaSerie(referenciaDaSerie(e, serieUid), mudanca);
+    const serie = e.series.find((s) => s.uid === serieUid);
+    if (treino && sessao && serie) aluno.salvarRascunhoDaSerie(referenciaDaSerie(e, serieUid), mudanca && { ...mudanca, contexto: contextoDaSerie(sessao, e, serie, config.metodologia) });
+  };
+
+  /** Tem número do aluno ainda sem registro (inclusive só o peso): libera o "Concluir treino", que pergunta por ela. */
+  const estaPreenchida = (serieUid: string) => {
+    if (estaFeita(serieUid)) return false;
+    const e = sessao?.exercicios.find((x) => x.series.some((s) => s.uid === serieUid));
+    const r = e && rascunhoDe(diaDe(e), serieUid);
+    return !!r && !['NADA', 'INVALIDA'].includes(situacaoDaPreenchida(r));
   };
 
   /** Versão do plano, série e data: com a posição da etapa, a identidade da pausa entre etapas (`origemDaPausa`). */
@@ -222,6 +235,7 @@ export function useSessaoDoDia(uid: string | undefined, dataDaRota: string | und
     config,
     registroDe,
     estaFeita,
+    estaPreenchida,
     cargaDoDia,
     placasDoCartao,
     treinouEm,
@@ -255,12 +269,4 @@ export function useSessaoDoDia(uid: string | undefined, dataDaRota: string | und
   };
 }
 
-/** Endereço da sessão (ou de um exercício dela) em uma data. */
-export function caminhoDaSessao(sessaoUid: string, data: string, exercicioUid?: string): Href {
-  return `/aluno/sessao/${sessaoUid}${exercicioUid ? `/${exercicioUid}` : ''}?data=${data}`;
-}
-
-/** Tela "Bom trabalho!" do treino concluído naquele dia (Engajamento 0.4). */
-export function caminhoDaConclusao(sessaoUid: string, data: string): Href {
-  return `/aluno/sessao/${sessaoUid}/concluido?data=${data}`;
-}
+export { caminhoDaConclusao, caminhoDaSessao } from './caminhosDoTreino';

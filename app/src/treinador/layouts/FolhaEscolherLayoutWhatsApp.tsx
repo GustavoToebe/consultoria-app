@@ -1,4 +1,3 @@
-import * as Clipboard from 'expo-clipboard';
 import { Copy } from 'lucide-react-native';
 import { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
@@ -15,6 +14,7 @@ import { Folha } from '../../ui/Folha';
 import { iconeWhatsApp } from '../../ui/IconeWhatsApp';
 import { PreviaBalaoWhatsApp } from '../../ui/editor/EditorWhatsApp';
 import { Texto } from '../../ui/Texto';
+import { copiarOuFalhar } from '../../ui/copiarOuFalhar';
 
 export interface FolhaEscolherLayoutWhatsAppProps {
   visivel: boolean;
@@ -66,7 +66,7 @@ function ConteudoFolhaEscolherLayoutWhatsApp({
   }));
 
   const copiar = () => {
-    Clipboard.setStringAsync(texto).then(
+    copiarOuFalhar(texto).then(
       () => {
         avisar('Mensagem copiada.', 'sucesso');
         aoEnviar?.('COPIADA', layoutId, texto);

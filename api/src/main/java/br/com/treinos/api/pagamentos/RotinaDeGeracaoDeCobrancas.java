@@ -1,5 +1,6 @@
 package br.com.treinos.api.pagamentos;
 
+import br.com.treinos.api.conta.ContaLocalRepositorio;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.Fuso;
 import org.slf4j.Logger;
@@ -49,11 +50,13 @@ public class RotinaDeGeracaoDeCobrancas {
     private final GeradorDeCobrancas gerador;
     private final PagamentosProperties pagamentos;
     private final GeracaoProperties propriedades;
+    private final ContaLocalRepositorio contas;
     private final TransactionTemplate transacao;
 
     RotinaDeGeracaoDeCobrancas(GeracaoRepositorio geracao, ContratacaoAlunoRepository contratacoes, Travas travas,
                                GeradorDeCobrancas gerador, PagamentosProperties pagamentos, GeracaoProperties propriedades,
-                               PlatformTransactionManager transacoes) {
+                               ContaLocalRepositorio contas, PlatformTransactionManager transacoes) {
+        this.contas = contas;
         this.geracao = geracao;
         this.contratacoes = contratacoes;
         this.travas = travas;
@@ -93,8 +96,14 @@ public class RotinaDeGeracaoDeCobrancas {
         return total;
     }
 
-    /** Uma rodada só numa consultoria (a rodada inteira chama uma por uma; os testes chamam a do próprio dado). */
+    /**
+     * Uma rodada só numa consultoria (a rodada inteira chama uma por uma; os testes chamam a do próprio dado). Teste grátis
+     * encerrado = nada; assinando depois, a geração volta pela regra de sempre.
+     */
     public Resultado rodarNa(UUID consultoriaId, LocalDate hoje) {
+        if (contas.testeEncerrado(consultoriaId)) {
+            return new Resultado(true, 0, 0, 0);
+        }
         List<UUID> ids = TenantContext.executarComo(consultoriaId, () -> transacao.execute(
                 s -> contratacoes.idsAtivasRecorrentes(ContratacaoAluno.Situacao.ATIVA, PeriodoDoPlano.PARCELA_UNICA,
                         ModoDeCobranca.RECORRENTE)));

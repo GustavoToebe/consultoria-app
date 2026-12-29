@@ -15,6 +15,7 @@ import {
 import { DESTINOS, destinosPermitidos, faltandoColuna, mapaDasSugestoes, podeCampoSensivel, type Destino, type DestinoDaImportacao } from '../../dominio/mapeamentoDaImportacao';
 import { avisoDosLembretes, CAMINHO_DAS_COBRANCAS, COMO_O_ALUNO_E_RECONHECIDO, contagensDaPrevia, textoDaPreviaDeCobrancas, textoDoResultadoDeCobrancas, type PreviaDeCobrancas } from '../../dominio/importacaoDeCobrancas';
 import { paraSetParams } from '../../dominio/filtrosComuns';
+import { AVISO_DE_INATIVAR_NA_IMPORTACAO, importacaoPodeInativar, TEXTO_GENERICO_DO_INATIVAR } from '../../dominio/saidaDoPlano';
 import {
   ARQUIVOS, CHAVES_DO_ENDERECO, chipsDosFiltros, lerDoEndereco, paraEndereco, pedidoDaApi, SEM_FILTROS, semOFiltro, SITUACOES,
   type ChaveDoFiltro, type FiltrosDaImportacao, type ParametrosDoEndereco, type SituacaoDaImportacao,
@@ -39,8 +40,10 @@ import { EscolhaEmFolha } from '../../ui/EscolhaEmFolha';
 import { EscolhaSuspensa } from '../../ui/EscolhaSuspensa';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { Alerta, MensagemErro, Vazio } from '../../ui/Estados';
+import { IndicadorDeEtapas, modoDasEtapas } from '../../ui/IndicadorDeEtapas';
 import { Folha } from '../../ui/Folha';
 import { useGuardaDeSaida, useSairSemPerguntar, useSaidaGuardada } from '../../ui/GuardaDeSaida';
+import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { EntradaDaImportacao } from './EntradaDaImportacao';
 import { FolhaNovaImportacao } from './FolhaNovaImportacao';
 import { ImportacoesAssistidasEmAberto } from './ImportacoesAssistidasEmAberto';
@@ -74,8 +77,9 @@ const BASE_MODELO = 'https://overtraining.app/modelos/importacao';
 /** Colunas fixas da tabela do mapeamento: o número da linha e a lixeira. */
 const LARGURA_DO_NUMERO = 72;
 const LARGURA_DA_ACAO = 56;
-/** Abaixo desta largura o indicador de etapas vira "Etapa N de 5" e as colunas da tabela ficam mais estreitas. */
+/** Abaixo desta largura as colunas da tabela ficam mais estreitas. */
 const LARGURA_ESTREITA = 600;
+const ETAPAS = ETAPAS_DA_IMPORTACAO.map((rotulo, i) => ({ etapa: (i + 1) as EtapaDaImportacao, rotulo }));
 const ERROS_NA_TELA = 50;
 
 function abrirModelo(nome: string) {
@@ -326,32 +330,6 @@ export function Numeros({ itens }: { itens: { rotulo: string; valor: number; tip
   );
 }
 
-/** Indicador das etapas: número e nome; estreito, só "Etapa N de 5 · Nome". */
-function Etapas({ etapa, estreita }: { etapa: EtapaDaImportacao; estreita: boolean }) {
-  const { cores } = useTema();
-  const nome = ETAPAS_DA_IMPORTACAO[etapa - 1];
-  if (estreita) {
-    return <Texto variante="secao" accessibilityLabel={`Etapa ${etapa} de 5: ${nome}`}>{`Etapa ${etapa} de 5 · ${nome}`}</Texto>;
-  }
-  return (
-    <View style={estilos.etapas} accessible accessibilityLabel={`Etapa ${etapa} de 5: ${nome}`}>
-      {ETAPAS_DA_IMPORTACAO.map((rotulo, i) => {
-        const n = i + 1;
-        const atual = n === etapa;
-        const feita = n < etapa;
-        return (
-          <View key={rotulo} style={[estilos.etapa, { borderBottomColor: atual ? cores.texto : cores.borda }]}>
-            <View style={[estilos.bolinha, { borderColor: atual || feita ? cores.texto : cores.bordaCampo, backgroundColor: atual ? cores.texto : 'transparent' }]}>
-              {feita ? <Check size={14} color={cores.texto} /> : <Texto variante="pequeno" cor={atual ? cores.fundo : cores.textoSuave}>{n}</Texto>}
-            </View>
-            <Texto variante={atual ? 'rotulo' : 'pequeno'} cor={atual ? cores.texto : cores.textoSuave} numberOfLines={2} style={estilos.nomeDaEtapa}>{rotulo}</Texto>
-          </View>
-        );
-      })}
-    </View>
-  );
-}
-
 /**
  * Nova importação manual em tela inteira (reunião de 30/10: na Folha cabiam quatro colunas da planilha e o treinador rolava
  * para os lados sem ver o todo). Entrada única (D2, 26/11): primeiro o arquivo; a API o reconhece e a etapa 1 já vem com
@@ -519,8 +497,11 @@ export function AssistenteDaImportacao() {
     });
   };
 
+  // Importação que pode inativar quem já é aluno: o mesmo aviso de consequência da ficha, antes de gravar.
+  const [avisandoInativar, setAvisandoInativar] = useState(false);
   const confirmar = () => {
     if (!destino || !arquivo || !previa) return;
+    setAvisandoInativar(false);
     setOcupado(true);
     setErro(null);
     formulario(arquivo, configuracao()).then((dados) => confirmarImportacao(destino.id, dados, previa.hash)).then((r) => {
@@ -580,7 +561,8 @@ export function AssistenteDaImportacao() {
         <Botao rotulo={etapa === 3 ? 'Validar' : 'Continuar'} carregando={ocupado && etapa === 2} desabilitado={motivo !== null} motivo={motivo ?? undefined} aoTocar={avancar} />
       ) : (
         <Botao rotulo="Confirmar importação" carregando={ocupado} desabilitado={!previa || !resumo || resumo.corretas === 0}
-          motivo={previa ? 'Nenhuma linha correta para importar.' : ocupado ? 'Aguarde a validação.' : 'A validação não terminou. Tente de novo.'} aoTocar={confirmar} />
+          motivo={previa ? 'Nenhuma linha correta para importar.' : ocupado ? 'Aguarde a validação.' : 'A validação não terminou. Tente de novo.'}
+          aoTocar={destino && previa && importacaoPodeInativar(destino.id, existentes, mapa.situacao, previa.atualizados) ? () => setAvisandoInativar(true) : confirmar} />
       )}
     </>
   );
@@ -592,7 +574,7 @@ export function AssistenteDaImportacao() {
     <TelaDoEditor largura={LARGURA_MAXIMA} rodape={rodape}
       cabecalho={<Cabecalho titulo={titulo} descricao="Nada é gravado antes de Confirmar importação. O arquivo não fica guardado."
         trilha={[{ rotulo: 'Importação', href: '/treinador/importacao' }]} />}
-      barra={<Etapas etapa={etapa} estreita={estreita} />}>
+      barra={<IndicadorDeEtapas etapas={ETAPAS} atual={etapa} modo={modoDasEtapas(largura)} rotuloDaLista="Etapas da importação" />}>
       <View onLayout={(e) => setLargura(e.nativeEvent.layout.width)} style={estilos.coluna}>
         {/* Sem conexão na leitura ou na validação, o "Tentar de novo" repete o mesmo pedido (a confirmação não: o
             treinador confere e toca em Confirmar de novo). */}
@@ -722,6 +704,10 @@ export function AssistenteDaImportacao() {
           </>
         ) : null}
       </View>
+      <PainelConfirmacao visivel={avisandoInativar} titulo="Confirmar a importação?" mensagem={AVISO_DE_INATIVAR_NA_IMPORTACAO}
+        rotuloConfirmar="Confirmar importação" perigo aoCancelar={() => setAvisandoInativar(false)} aoConfirmar={confirmar}>
+        <Texto variante="suave">{TEXTO_GENERICO_DO_INATIVAR}</Texto>
+      </PainelConfirmacao>
     </TelaDoEditor>
   );
 }
@@ -1059,10 +1045,6 @@ const estilos = StyleSheet.create({
   rodape: { width: '100%', marginRight: 'auto', flexDirection: 'row', justifyContent: 'flex-end', flexWrap: 'wrap', gap: espaco(1) },
   linha: { flexDirection: 'row', gap: espaco(1), flexWrap: 'wrap', alignItems: 'center' },
   campo: { gap: espaco(0.5) },
-  etapas: { flexDirection: 'row' },
-  etapa: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: espaco(0.75), paddingBottom: espaco(1), paddingRight: espaco(0.5), borderBottomWidth: 2 },
-  bolinha: { width: 24, height: 24, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  nomeDaEtapa: { flexShrink: 1 },
   numeros: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1.5) },
   numero: { flexGrow: 1, flexBasis: 140, borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5), gap: 2 },
   zona: { borderWidth: 1, borderStyle: 'dashed', borderRadius: RAIO, padding: espaco(2) },

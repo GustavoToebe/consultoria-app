@@ -1,7 +1,7 @@
 import {
   ArrowLeft, ArrowLeftRight, ArrowRight, BadgeCheck, BellDot, BellOff, Bookmark, CalendarClock, CalendarDays, CalendarRange, Camera, ChartColumn, ChevronDown,
   CircleCheck, CircleHelp, CirclePlay, CircleUserRound, CircleX, ClipboardCheck, ClipboardList, CloudUpload, Columns3, ContactRound, Copy, Crosshair, DoorOpen,
-  Dumbbell, ExternalLink, FilePlus, FileDown, FileSpreadsheet, Folder, Folders, GlassWater, KeyRound, LayoutList, LayoutTemplate, Layers, Lightbulb,
+  Dumbbell, FilePlus, FileDown, FileSpreadsheet, Folder, Folders, GlassWater, KeyRound, LayoutList, LayoutTemplate, Layers, Lightbulb,
   Link, ListOrdered, ListTodo, Lock, MapPin, MessageCircle, MessageSquare, MessageSquareText, Minus, MousePointerClick, Palette, PanelLeft,
   PanelRight, PersonStanding, Pill, Plus, RefreshCw, Repeat, RotateCw, Salad, Save, ScrollText, Search, Send, Settings, ShieldCheck, ShoppingCart,
   SlidersHorizontal, Smartphone, Table, Timer, ToggleRight, TrendingUp, TriangleAlert, Trophy, UserCheck, UserCog, UserPlus, UserRound, Users,
@@ -103,7 +103,7 @@ const TREINADOR: Readonly<Record<string, ExtraDoPasso>> = {
     resumo: 'Cada pasta tem um período e junta o treino, a dieta e a mobilidade daquele ciclo.',
     pontos: [
       { icone: Smartphone, texto: 'O aluno usa o último treino, a última dieta e a última mobilidade publicados, não a pasta aberta.' },
-      { icone: RefreshCw, texto: 'Em Mais ações (⋯), "Renovar para o próximo ciclo" cria a próxima pasta, com os planos em rascunho.' },
+      { icone: RefreshCw, texto: 'Em Mais ações (⋯), "Renovar para o próximo ciclo" cria a próxima pasta, com os planos em rascunho ou já iniciada.' },
       { icone: ListOrdered, texto: 'Ordem sugerida: ler a atualização, renovar, revisar, publicar cada plano, dar o retorno e finalizar a anterior.' },
       { icone: SlidersHorizontal, texto: 'O botão Filtros da lista de pastas escolhe Todas, Abertas ou Concluídas.' },
       { icone: ArrowLeft, texto: '"Voltar à pasta" leva do editor do plano de volta à pasta.' },
@@ -273,7 +273,7 @@ const ALUNO: Readonly<Record<string, ExtraDoPasso>> = {
       { icone: ListOrdered, texto: 'As divisões da semana.' },
       { icone: MessageSquareText, texto: 'As orientações do treinador.' },
       { icone: FileDown, texto: 'O PDF do treino.' },
-      { icone: PersonStanding, texto: 'A mobilidade aparece aqui quando o treinador publica um plano.' },
+      { icone: PersonStanding, texto: 'O cartão Mobilidade, quando o treinador publica um plano.' },
     ],
     alvos: ['menu:/aluno/treino'],
     nomes: [],
@@ -312,11 +312,11 @@ const ALUNO: Readonly<Record<string, ExtraDoPasso>> = {
     nomes: ['Lista de compras'],
   },
   Mobilidade: {
-    resumo: 'O plano de mobilidade, na aba Treino, quando o treinador publica um.',
+    resumo: 'O plano de mobilidade, no Início e na aba Treino, quando o treinador publica um.',
     pontos: [
-      { icone: CircleCheck, texto: 'Toque no ✓ de cada item para marcar como feito no dia.' },
-      { icone: CalendarDays, texto: 'No topo, "Hoje: N de M feitos"; dá para escolher outro dia recente.' },
-      { icone: ExternalLink, texto: 'Os vídeos abrem fora do app.' },
+      { icone: CircleCheck, texto: '"Começar mobilidade" mostra um exercício por vez; na lista, o ✓ marca direto.' },
+      { icone: CalendarDays, texto: 'No topo, quantos já foram feitos; dá para escolher outro dia recente.' },
+      { icone: Timer, texto: 'Dose em tempo ganha um relógio, e o vídeo abre dentro do app.' },
     ],
     alvos: ['menu:/aluno/treino'],
     nomes: ['Treino'],

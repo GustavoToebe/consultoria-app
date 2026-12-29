@@ -155,7 +155,7 @@ export function TextoDasAreas({ r }: { r: RascunhoDaSatisfacao }) {
 }
 
 /**
- * A barra de salvar da pesquisa (o desenho da `BarraDeSalvar` dos ajustes do Financeiro, com o fio de borda a borda): com
+ * A barra de salvar da pesquisa (com o fio de borda a borda): com
  * QUALQUER alteração pendente, ligada ou desligada, "● Alterações não salvas" (ponto âmbar), "Descartar" e "Salvar pesquisa"
  * (o principal); sem pendência, "Tudo salvo" e o que falta (desligada ou nunca salva, `textoDaPesquisaSalva`).
  */

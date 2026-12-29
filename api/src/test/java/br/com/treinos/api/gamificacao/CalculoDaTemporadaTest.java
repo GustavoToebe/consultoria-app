@@ -46,7 +46,7 @@ class CalculoDaTemporadaTest {
     private static List<Lancamento> calcular(List<Treino> treinos, Map<UUID, List<SemanaDaVersao>> versoes, List<Periodo> planos,
                                              List<Recorde> recordes) {
         return Calculo.daTemporada(new Fatos(treinos, versoes, planos, recordes, List.of(), List.of(), List.of(), List.of(),
-                List.of(), List.of(), null, List.of()));
+                List.of(), List.of(), null, List.of(), List.of()));
     }
 
     private static int soma(List<Lancamento> lancamentos, String origem) {

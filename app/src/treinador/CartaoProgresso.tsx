@@ -2,6 +2,7 @@ import { CalendarDays, ChevronDown, ChevronUp, ListChecks } from 'lucide-react-n
 import { useState } from 'react';
 import { type LayoutChangeEvent, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { useNotasDoProgresso } from '../aluno/notasNoProgresso';
 import { ErroApi } from '../api/cliente';
 import { historicoAluno } from '../api/rotas';
 import { hojeEmBrasilia } from '../dominio/financeiro';
@@ -55,6 +56,7 @@ export function CartaoProgresso() {
   const hoje = hojeEmBrasilia();
   const de = somarDias(hoje, -DIAS_DA_LISTA);
   const { dados: dias, erro, recarregar } = useCarregar(`exec-progresso:eu:${de}:${hoje}`, () => historicoAluno(de, hoje));
+  const notasDo = useNotasDoProgresso();
   const [grupo, setGrupo] = useState(TODOS);
   const [busca, setBusca] = useState('');
   const [escolhendo, setEscolhendo] = useState(false);
@@ -99,7 +101,7 @@ export function CartaoProgresso() {
   const avisoDosGraficos = textoDoHistoricoVazio({ temRegistros: true, graficosLigados: preferencias.graficos, papel: 'ALUNO' });
 
   const bloco = (o: (typeof mostrados)[number]) => (
-    <ProgressoDoExercicio key={o.valor} exercicioId={o.valor} nome={o.rotulo} grupo={o.grupo} aoTirar={() => tirar(o.valor)} />
+    <ProgressoDoExercicio key={o.valor} exercicioId={o.valor} nome={o.rotulo} grupo={o.grupo} notas={notasDo(o.valor)} aoTirar={() => tirar(o.valor)} />
   );
   return (
     <>

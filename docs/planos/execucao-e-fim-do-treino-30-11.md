@@ -98,8 +98,8 @@ Cada item também está em "Pendências soltas" do README, com o próximo respon
 - Na web, a mídia do Salvar vive só em memória: recarregar a página antes de subir perde as fotos e o vídeo.
 - Cartão "Notas para ver" no Início do treinador: em andamento na branch `feat/notas-para-ver` (07/12; a API já traz `sessaoUid`, `exercicioUid` e `trecho`, D7; falta o cartão no app).
 - `comComentario` ausente para quem não tem `ALUNO_SENSIVEL_LER`.
-- Marcador visual de nota no ponto do `GraficoLinha` do Progresso.
-- Prévia da Marca sem o cartão de compartilhar.
+- ~~Marcador visual de nota no ponto do `GraficoLinha` do Progresso~~: feito em 28/12 (`PontoGrafico.comNota`, `aluno/notasNoProgresso`; branch `melhorias-telas-28-12`). Registro com mais de um ano fica sem a marca (a API aceita 366 dias por consulta).
+- ~~Prévia da Marca sem o cartão de compartilhar~~: feito em 28/12 (terceira opção da segunda tela da prévia; mexer no "via Overtraining" já a mostra).
 - Estender o `@ExigeRetorno` às rotas do aluno se a exceção do `SessaoMidiaAlunoController` no `ArquiteturaTest` passar a depender do prefixo da rota.
 - `useAvisoAoSair` e `LinhaExcluirConta` ainda não avisam de notas e mídia não enviadas.
 - D14 (cascade da nota com a versão): a V122 mudou de checksum. Banco local ou do compose que já aplicou a V122 precisa de `docker compose down -v` (ou `flyway repair`). Testes escritos e ainda não rodados: `ExecucaoEFimDoTreinoMigrationTest` (apagar a versão leva a nota e o aviso), `LimpezaDaProducaoIntegrationTest` (nota, aviso e mídia zeram pela V059), `ReceitasPadraoGarantidasIntegrationTest` (sem o `delete from nota_de_exercicio` manual) e `PrivacidadeIntegrationTest.excluirAContaLimpaOTextoDaNotaEMantemANotaOAvisoEAVersaoDoTreino`. Sem índice em `plano_versao_id`: o cascade varre a tabela, o que é aceitável porque só migration apaga versão.

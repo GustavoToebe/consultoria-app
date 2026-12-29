@@ -141,7 +141,8 @@ public class ConviteService {
         try {
             usuario = usuarios.saveAndFlush(novo);
         } catch (DataIntegrityViolationException corrida) {
-            throw emailEmUso();
+            if (AlunoService.violouEmailDeUsuario(corrida)) throw emailEmUso();
+            throw corrida;
         }
         aluno.ligarUsuario(usuario.getId());
         alunos.saveAndFlush(aluno);
@@ -163,7 +164,8 @@ public class ConviteService {
         try {
             usuarios.saveAndFlush(usuario);
         } catch (DataIntegrityViolationException corrida) {
-            throw emailEmUso();
+            if (AlunoService.violouEmailDeUsuario(corrida)) throw emailEmUso();
+            throw corrida;
         }
         aluno.ligarUsuario(usuario.getId()); // consome o convite: o código não serve de novo
         alunos.saveAndFlush(aluno);

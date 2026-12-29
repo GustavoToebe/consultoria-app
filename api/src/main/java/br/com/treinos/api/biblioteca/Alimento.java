@@ -366,13 +366,13 @@ public class Alimento {
                           BigDecimal fatorCoccao, String grupo, String marca, String link, String cupom,
                           String porcao, String porcoesPorEmbalagem, String saboresJson, String nomeBusca) {
 
-        /** Alimento comum: sem marca, link, cupom, porção de rótulo nem nome de busca. */
+        /** Alimento comum: a marca é opcional; sem link, cupom, porção de rótulo nem nome de busca. */
         public static Valores deAlimento(String nome, BigDecimal baseQuantidade, String baseUnidade, BigDecimal kcal,
                                          BigDecimal proteina, BigDecimal carboidrato, BigDecimal gordura,
                                          BigDecimal fibra, BigDecimal gramasPorUnidade, String fonte,
-                                         BigDecimal fatorCorrecao, BigDecimal fatorCoccao, String grupo) {
+                                         BigDecimal fatorCorrecao, BigDecimal fatorCoccao, String grupo, String marca) {
             return new Valores(nome, baseQuantidade, baseUnidade, kcal, proteina, carboidrato, gordura, fibra,
-                    gramasPorUnidade, fonte, fatorCorrecao, fatorCoccao, grupo, null, null, null, null, null, null, null);
+                    gramasPorUnidade, fonte, fatorCorrecao, fatorCoccao, grupo, marca, null, null, null, null, null, null);
         }
     }
 }

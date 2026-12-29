@@ -22,7 +22,8 @@ public class ConfiguracaoPublicaController {
 
     public static final String CAMINHO = "/publico/configuracao";
 
-    public record Configuracao(boolean verificacaoHumana, String siteKey, boolean cadastroAberto, boolean otpEmailDisponivel,
+    public record Configuracao(boolean verificacaoHumana, String siteKey, boolean cadastroAberto, int cadastroValidadeHoras,
+                               boolean otpEmailDisponivel,
                                @JsonInclude(JsonInclude.Include.NON_EMPTY) String desktopVersaoMinima) {
     }
 
@@ -41,6 +42,7 @@ public class ConfiguracaoPublicaController {
 
     /**
      * {@code cadastroAberto} segue a mesma regra do pedido: aberto pela variável e com envio de e-mail de verdade (senão 503).
+     * {@code cadastroValidadeHoras}: o prazo do link do cadastro.
      * {@code otpEmailDisponivel}: há envio de e-mail de verdade para o código do aluno; sem ele a entrada do aluno fica na senha.
      */
     @GetMapping
@@ -48,6 +50,6 @@ public class ConfiguracaoPublicaController {
         boolean ligada = verificacao.habilitada();
         return ResponseEntity.ok().cacheControl(CacheControl.maxAge(Duration.ofMinutes(5)).cachePublic())
                 .body(new Configuracao(ligada, ligada ? verificacao.siteKey() : "", cadastro.aberto() && cadastro.emailDisponivel(),
-                        otp.disponivel(), desktopVersaoMinima));
+                        cadastro.validadeHoras(), otp.disponivel(), desktopVersaoMinima));
     }
 }

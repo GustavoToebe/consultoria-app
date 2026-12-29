@@ -70,6 +70,35 @@ describe('cartão do treino: os quatro layouts', () => {
     }
   });
 
+  it('transparente: nada atrás, e todo texto, ícone, bolinha e dia com contorno', () => {
+    const contornados = (layout: LayoutDoCartao, fundo: FundoDoCartao) => {
+      let raiz!: import('react-test-renderer').ReactTestRenderer;
+      Renderer.act(() => { raiz = Renderer.create(<CartaoDoTreino dados={BASE} layout={layout} fundo={fundo} proporcao="9:16" largura={360} />); });
+      const nos: No[] = [];
+      const visitar = (no: No | string) => {
+        if (typeof no === 'string') return;
+        nos.push(no);
+        for (const f of no.children ?? []) visitar(f);
+      };
+      visitar(raiz.toJSON() as No);
+      return {
+        cheio: nos.some((n) => n.type === 'RNSVGRect' && Number(n.props.width) === 360 && Number(n.props.height) === 640),
+        textos: nos.filter((n) => n.type === 'RNSVGText'),
+        // Bolinhas, ícones (troféu e raio) e dias: o que leva traço.
+        formas: nos.filter((n) => (n.type === 'RNSVGCircle' || n.type === 'RNSVGPath') && n.props.stroke).length,
+      };
+    };
+    for (const { id } of LAYOUTS_DO_CARTAO) {
+      const t = contornados(id, 'transparente');
+      const escuro = contornados(id, 'escuro');
+      expect(t.cheio).toBe(false);
+      expect(escuro.cheio).toBe(true);
+      // Cada texto vai duas vezes (o traço por baixo), menos as iniciais sobre a placa branca da logo.
+      expect(t.textos.filter((n) => n.props.stroke).length).toBe(escuro.textos.length - 1);
+      if (id !== 'classico') expect(t.formas).toBeGreaterThan(escuro.formas);
+    }
+  });
+
   it('sem duração, volume nem séries: nenhum número no desenho nem no leitor de tela; sem "Overtraining" quando desligado', () => {
     const d = { ...BASE, numeros: [], resumo: 'Costas · 21/12', resumoComVolume: 'Costas · 21/12', via: false };
     for (const { id } of LAYOUTS_DO_CARTAO) {

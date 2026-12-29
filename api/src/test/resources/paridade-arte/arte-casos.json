@@ -821,12 +821,22 @@
     "fundo": "#111111",
     "elementos": [
      {
+      "lugar": {
+       "x": 0,
+       "y": 0,
+       "largura": 1080,
+       "altura": 1920
+      },
+      "indice": 0,
+      "tipo": "desfoque"
+     },
+     {
       "tipo": "foto",
       "lugar": {
        "x": 0,
-       "y": 548,
-       "largura": 536,
-       "altura": 714
+       "y": 285,
+       "largura": 540,
+       "altura": 1350
       },
       "raio": 0,
       "indice": 0
@@ -834,10 +844,10 @@
      {
       "tipo": "foto",
       "lugar": {
-       "x": 544,
-       "y": 548,
-       "largura": 536,
-       "altura": 714
+       "x": 540,
+       "y": 285,
+       "largura": 540,
+       "altura": 1350
       },
       "raio": 0,
       "indice": 1
@@ -846,7 +856,7 @@
       "tipo": "forma",
       "lugar": {
        "x": 20,
-       "y": 568,
+       "y": 305,
        "largura": 130,
        "altura": 52
       },
@@ -857,7 +867,7 @@
       "tipo": "texto",
       "lugar": {
        "x": 20,
-       "y": 568,
+       "y": 305,
        "largura": 130,
        "altura": 52
       },
@@ -871,8 +881,8 @@
      {
       "tipo": "forma",
       "lugar": {
-       "x": 564,
-       "y": 568,
+       "x": 560,
+       "y": 305,
        "largura": 144,
        "altura": 52
       },
@@ -882,8 +892,8 @@
      {
       "tipo": "texto",
       "lugar": {
-       "x": 564,
-       "y": 568,
+       "x": 560,
+       "y": 305,
        "largura": 144,
        "altura": 52
       },
@@ -897,10 +907,116 @@
      {
       "tipo": "logo",
       "lugar": {
-       "x": 240,
-       "y": 1584,
-       "largura": 600,
-       "altura": 86
+       "x": 410,
+       "y": 870,
+       "largura": 260,
+       "altura": 180
+      }
+     }
+    ]
+   }
+  },
+  {
+   "formato": "QUADRADO",
+   "quantidade": 2,
+   "opcoes": {
+    "moldura": null,
+    "titulo": null,
+    "antes": 0,
+    "comMarca": true,
+    "logoLargura": 640,
+    "logoAltura": 214,
+    "nomeDaMarca": "Equipe Fictícia",
+    "corDaMarca": "#E11D48",
+    "fonteDaMarca": "ESPORTIVA",
+    "proporcao": 0.75
+   },
+   "esperado": {
+    "largura": 1080,
+    "altura": 1080,
+    "fundo": "#111111",
+    "elementos": [
+     {
+      "tipo": "foto",
+      "lugar": {
+       "x": 0,
+       "y": 0,
+       "largura": 540,
+       "altura": 1080
+      },
+      "raio": 0,
+      "indice": 0
+     },
+     {
+      "tipo": "foto",
+      "lugar": {
+       "x": 540,
+       "y": 0,
+       "largura": 540,
+       "altura": 1080
+      },
+      "raio": 0,
+      "indice": 1
+     },
+     {
+      "tipo": "forma",
+      "lugar": {
+       "x": 20,
+       "y": 20,
+       "largura": 130,
+       "altura": 52
+      },
+      "cor": "#000000",
+      "raio": 26
+     },
+     {
+      "tipo": "texto",
+      "lugar": {
+       "x": 20,
+       "y": 20,
+       "largura": 130,
+       "altura": 52
+      },
+      "texto": "Antes",
+      "fonte": "TEXTO",
+      "cor": "#FFFFFF",
+      "maximo": 30,
+      "minimo": 30,
+      "linhas": 1
+     },
+     {
+      "tipo": "forma",
+      "lugar": {
+       "x": 560,
+       "y": 20,
+       "largura": 144,
+       "altura": 52
+      },
+      "cor": "#000000",
+      "raio": 26
+     },
+     {
+      "tipo": "texto",
+      "lugar": {
+       "x": 560,
+       "y": 20,
+       "largura": 144,
+       "altura": 52
+      },
+      "texto": "Depois",
+      "fonte": "TEXTO",
+      "cor": "#FFFFFF",
+      "maximo": 30,
+      "minimo": 30,
+      "linhas": 1
+     },
+     {
+      "tipo": "logo",
+      "lugar": {
+       "x": 410,
+       "y": 450,
+       "largura": 260,
+       "altura": 180
       }
      }
     ]
@@ -930,9 +1046,9 @@
       "tipo": "foto",
       "lugar": {
        "x": 0,
-       "y": 372,
-       "largura": 264,
-       "altura": 469
+       "y": 337,
+       "largura": 270,
+       "altura": 675
       },
       "raio": 0,
       "indice": 0
@@ -940,10 +1056,10 @@
      {
       "tipo": "foto",
       "lugar": {
-       "x": 272,
-       "y": 372,
-       "largura": 264,
-       "altura": 469
+       "x": 270,
+       "y": 337,
+       "largura": 270,
+       "altura": 675
       },
       "raio": 0,
       "indice": 1
@@ -951,10 +1067,10 @@
      {
       "tipo": "foto",
       "lugar": {
-       "x": 544,
-       "y": 372,
-       "largura": 264,
-       "altura": 469
+       "x": 540,
+       "y": 337,
+       "largura": 270,
+       "altura": 675
       },
       "raio": 0,
       "indice": 2
@@ -962,10 +1078,10 @@
      {
       "tipo": "foto",
       "lugar": {
-       "x": 816,
-       "y": 372,
-       "largura": 264,
-       "altura": 469
+       "x": 810,
+       "y": 337,
+       "largura": 270,
+       "altura": 675
       },
       "raio": 0,
       "indice": 3
@@ -973,10 +1089,10 @@
      {
       "tipo": "logo",
       "lugar": {
-       "x": 240,
-       "y": 1236,
-       "largura": 600,
-       "altura": 92
+       "x": 410,
+       "y": 584,
+       "largura": 260,
+       "altura": 180
       }
      }
     ]
@@ -1073,9 +1189,9 @@
       "tipo": "foto",
       "lugar": {
        "x": 0,
-       "y": 240,
+       "y": 0,
        "largura": 1080,
-       "altura": 600
+       "altura": 1080
       },
       "raio": 0,
       "indice": 0

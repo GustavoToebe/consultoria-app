@@ -124,7 +124,7 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
   });
 }
 
-test('sem −/+ na série: digita o kg, e o digitado sem ✓ sobrevive a recarregar (390 px)', async ({ page }) => {
+test('sem −/+ na série: digita o kg, o só com peso sobrevive a recarregar e o completo se salva (390 px)', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const { errosDaPagina, enviados } = await abrir(page, 'ESCURO', false);
   await page.goto(EXERCICIO);
@@ -140,18 +140,16 @@ test('sem −/+ na série: digita o kg, e o digitado sem ✓ sobrevive a recarre
   await expect(page.getByRole('button', { name: / em carga da série \d/ })).toHaveCount(0);
   await carga(page, 1).fill('0,5');
   await expect(carga(page, 1)).toHaveValue('0,5');
-  await expect(page.getByRole('checkbox', { name: 'Marcar série 1 como feita: digite as repetições', exact: true })).toBeDisabled();
-  await expect(marcar(page, 1)).toBeDisabled();
-  // Rascunho: o digitado sem ✓ volta depois de recarregar a página, e nada foi enviado.
+  // Só o peso (28/12): o ✓ aceita e grava sem repetições, mas sozinho não se salva.
+  await expect(marcar(page, 1)).toBeEnabled();
+  // 28/12: ao recarregar, a série completa (2) é salva e enviada uma vez; a só com peso (1) volta no campo, sem envio.
   // A série 2 está fechada na sanfona: abre antes de digitar (e de novo depois de recarregar, que volta à primeira não feita).
   await abrirSerie(page, 2);
   await carga(page, 2).fill('85');
   await reps(page, 2).fill('7');
   await page.reload();
-  await abrirSerie(page, 2);
-  await expect(carga(page, 2)).toHaveValue('85');
-  await expect(reps(page, 2)).toHaveValue('7');
-  expect(enviados).toEqual([]);
+  await expect.poll(() => enviados.map((r) => [r.serieUid, r.carga, r.repeticoes, r.concluida])).toEqual([['s2', 85, 7, true]]);
+  await expect(carga(page, 1)).toHaveValue('0,5');
   expect(errosDaPagina).toEqual([]);
 });
 

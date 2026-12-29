@@ -26,7 +26,7 @@ import { textoDoErro } from '../ui/erros';
 import { Folha, LARGURA_FOLHA } from '../ui/Folha';
 import { SeloDePrivacidade } from '../ui/RotuloDoCampo';
 import { Texto } from '../ui/Texto';
-import { ContadorDeCaracteres } from './dieta/ContadorDeCaracteres';
+import { ContadorDeCaracteres } from '../ui/ContadorDeCaracteres';
 
 const SITUACOES: { valor: SituacaoLesao; rotulo: string }[] = [
   { valor: 'ATIVA', rotulo: 'Ativa' },

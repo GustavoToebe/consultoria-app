@@ -23,7 +23,7 @@ describe('filtro padrão das cobranças', () => {
     expect(f.mesVencimento).toBe('2026-11');
     expect(cobrancasParaApi(f, HOJE)).toMatchObject({ situacoes: ['A_VENCER', 'VENCIDA'], de: '2026-11-01', ate: '2026-11-30' });
     expect(chipsDasCobrancas(f)).toEqual([]);
-    expect(descricaoDasCobrancas(f, HOJE, 2)).toBe('A vencer, Vencidas, mês de vencimento 11/2026: 2 cobranças, por vencimento. Toque na linha para abrir.');
+    expect(descricaoDasCobrancas(f, HOJE, 2)).toBe('A vencer, Vencidas, mês de vencimento 11/2026: 2 cobranças, do vencimento mais antigo ao mais novo. Toque na linha para abrir.');
     // Fevereiro de ano bissexto e virada do ano.
     expect(cobrancasParaApi(filtroPadraoDasCobrancas('2028-02-10'), '2028-02-10')).toMatchObject({ de: '2028-02-01', ate: '2028-02-29' });
   });

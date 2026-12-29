@@ -2,7 +2,6 @@ package br.com.treinos.api.integracao;
 
 import br.com.plataforma.comum.auth.EnviadorDeEmail;
 import br.com.treinos.api.conta.DireitosLocais;
-import br.com.treinos.api.listadeespera.ConfirmacaoDaListaDeEspera;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -30,7 +29,7 @@ public class BoasVindasClienteEmail {
             "1. Marca e PDF: coloque o logo e as cores da sua consultoria.",
             "2. Alunos: importe sua planilha ou cadastre o primeiro ciclo.",
             "3. App do aluno: convide seus alunos para registrar os treinos no celular.");
-    private static final String AJUDA = "Precisa de ajuda? Responda este e-mail ou escreva para " + ConfirmacaoDaListaDeEspera.CONTATO + ".";
+    private static final String AJUDA = "Precisa de ajuda? Responda este e-mail ou escreva para " + MolduraDoEmail.CONTATO + ".";
     private static final Logger LOG = LoggerFactory.getLogger(BoasVindasClienteEmail.class);
 
     private final IntegracaoRepositorio repositorio;
@@ -80,17 +79,17 @@ public class BoasVindasClienteEmail {
     }
 
     private EnviadorDeEmail.Mensagem mensagem(IntegracaoRepositorio.NovoCliente cliente) {
-        String saudacao = ConfirmacaoDaListaDeEspera.saudacao(cliente.nome());
+        String saudacao = MolduraDoEmail.saudacao(cliente.nome());
         String abertura = "A " + cliente.consultoria() + " agora é cliente do Overtraining, no plano " + cliente.plano()
                 + ". Três passos para começar:";
         String texto = saudacao + "\n\n" + abertura + "\n\n" + String.join("\n", PASSOS) + "\n\n" + BOTAO + ": " + painel
-                + "\n\n--\nOvertraining · " + ConfirmacaoDaListaDeEspera.CONTATO + '\n' + AJUDA + '\n';
-        StringBuilder miolo = new StringBuilder(ConfirmacaoDaListaDeEspera.paragrafo(abertura, ConfirmacaoDaListaDeEspera.TEXTO, 18, 20));
-        PASSOS.forEach(p -> miolo.append(ConfirmacaoDaListaDeEspera.paragrafo(p, ConfirmacaoDaListaDeEspera.TEXTO_2, 16, 12)));
+                + "\n\n--\nOvertraining · " + MolduraDoEmail.CONTATO + '\n' + AJUDA + '\n';
+        StringBuilder miolo = new StringBuilder(MolduraDoEmail.paragrafo(abertura, MolduraDoEmail.TEXTO, 18, 20));
+        PASSOS.forEach(p -> miolo.append(MolduraDoEmail.paragrafo(p, MolduraDoEmail.TEXTO_2, 16, 12)));
         miolo.append("<div style=\"height:16px;line-height:16px;font-size:0\">&nbsp;</div>")
-                .append(ConfirmacaoDaListaDeEspera.botao(painel, BOTAO));
+                .append(MolduraDoEmail.botao(painel, BOTAO));
         return new EnviadorDeEmail.Mensagem(cliente.email(), ASSUNTO, texto,
-                ConfirmacaoDaListaDeEspera.moldura(ASSUNTO, saudacao, miolo.toString(), AJUDA),
-                null, ConfirmacaoDaListaDeEspera.CONTATO, null);
+                MolduraDoEmail.moldura(ASSUNTO, saudacao, miolo.toString(), AJUDA),
+                null, MolduraDoEmail.CONTATO, null);
     }
 }

@@ -133,6 +133,10 @@ class CobrancaPreAceiteIntegrationTest extends AbstractIntegrationTest {
         sub.put("telefone", "41999991111");
         sub.put("cep", "80010000");
         sub.put("enderecoResumo", "Rua Fictícia, 1");
+        sub.put("endereco", "Rua Fictícia");
+        sub.put("numeroEndereco", "100");
+        sub.put("bairro", "Bairro Fictício");
+        sub.put("dataNascimento", "1985-03-10");
         sub.put("rendaMensalCentavos", 1500000L);
         sub.put("bancoCodigo", "341");
         sub.put("bancoNome", "Itaú");
@@ -297,6 +301,19 @@ class CobrancaPreAceiteIntegrationTest extends AbstractIntegrationTest {
     }
 
     // ---- InfinitePay ----
+
+    @Test
+    void valorPagoMenorQueODoLinkVaiParaConferir() throws Exception {
+        ligarInfinitePay();
+        String cobranca = gerarInfinite(comProposta(VALOR_COMBINADO)).path("id").asString();
+        INFINITE.consultaResponde(InfinitePayFalsa.ModoDaConsulta.PAGO_A_MENOS);
+        String transacao = transacao();
+
+        pagarNaInfinite(cobranca, transacao, VALOR_COMBINADO);
+
+        assertThat(aviso(transacao)).isEqualTo("CONFERIR:VALOR_DIFERENTE");
+        assertThat(link(cobranca).get("situacao")).isEqualTo("ABERTA");
+    }
 
     @Test
     void linkPagoViraPagoOnlineUmaVezEAAprovacaoVinculaAPrimeiraCobrancaSemDuplicar() throws Exception {

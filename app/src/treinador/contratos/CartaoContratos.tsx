@@ -1,6 +1,6 @@
 import { Check, Ellipsis, FilePlus, FileSignature } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { listarContratosDoAluno, renovarLinkDoContrato, type ContratoDetalhe, type ContratoResumo, type LinkDoResponsavel } from '../../api/contratos';
 import { dataEmBrasilia } from '../../dominio/agendaPresencial';
@@ -20,6 +20,7 @@ import { LinhaDaLista, ListaDeLinhas } from '../../ui/LinhaDaLista';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import { depoisDeFecharAsFolhas } from '../../ui/historicoDasFolhas';
+import { useAlturaDaColunaGrudada } from '../../ui/useAlturaDaColunaGrudada';
 import { useCarregar } from '../../ui/useCarregar';
 import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
 import { coresDaSelecao } from '../../ui/selecao';
@@ -80,7 +81,7 @@ export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNa
 }) {
   const { pode } = useSessao();
   const { cores, bordas, modo, preferencias } = useTema();
-  const janela = useWindowDimensions();
+  const alturaDaLista = useAlturaDaColunaGrudada();
   const { avisar } = useAviso();
   const { largura, aoMedir } = useFaixaDeLargura();
   const mestreDetalhe = largura >= AREA_MESTRE_DETALHE;
@@ -273,7 +274,7 @@ export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNa
       <View style={estilos.mestreDetalhe} {...({ dataSet: { colunasLivres: 'sim' } } as object)}>
         {/* A lista gruda ao rolar o contrato comprido (15/12, o padrão das Tags): na altura do conteúdo e, mais alta que a
             janela, no teto dela com a rolagem por dentro (barra fina). `colunaQueGruda`: o guarda de faixas não a cobra. */}
-        <View style={[estilos.colunaLista, Platform.OS === 'web' && [GRUDADA, { maxHeight: janela.height - 2 * TOPO_DA_LISTA }]]}
+        <View style={[estilos.colunaLista, Platform.OS === 'web' && [GRUDADA, { maxHeight: alturaDaLista }]]}
           {...({ dataSet: { colunaQueGruda: 'sim', rolagemFina: modo === 'ESCURO' && !preferencias.barrasEscuras ? 'clara' : 'tema' } } as object)}>
           <Cartao cabecalho={cabecalhoDaLista}>
             <View style={estilos.listaMestre}>

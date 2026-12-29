@@ -16,14 +16,14 @@ describe('seção Cardio e HIIT', () => {
     const treinador = textoDoGuia('treinador');
     for (const termo of ['Escolher cardio', 'Cardio · Escada', 'cardio manual', '+ Novo bloco de cardio', 'all-out', 'Timer do aluno']) expect(treinador).toContain(termo);
     const aluno = textoDoGuia('aluno');
-    for (const termo of ['Iniciar timer', 'Intervalo 3 de 10', 'all-out', 'marcar como feito', 'O tempo continua contando']) expect(aluno).toContain(termo);
+    for (const termo of ['em tela cheia', 'Intervalo 3 de 10', 'all-out', 'marcar como feito', 'O tempo continua contando']) expect(aluno).toContain(termo);
     // O cardio não tem mais a série de antes ("tempo de esforço", "a quantidade" do cardio).
     expect(treinador).not.toMatch(/tempo de esforço|no cardio, a quantidade/);
   });
 
   it('os guias explicam o registro, o histórico e a imagem do cardio, sem prometer batimento nem calorias (D15)', () => {
     const aluno = textoDoGuia('aluno');
-    for (const termo of ['Registrar o que fiz', 'Fazer agora', 'Cardio em andamento', 'Hoje teve', 'transparente']) expect(aluno).toContain(termo);
+    for (const termo of ['Registrar o que fiz', 'Outro cardio', 'Já fiz', 'Cardio em andamento', 'Hoje teve', 'transparente']) expect(aluno).toContain(termo);
     expect(textoDoGuia('treinador')).toContain('Por conta própria');
     for (const publico of ['treinador', 'aluno'] as const) {
       const doCardio = GUIAS[publico].secoes.flatMap((s) => s.itens).filter((i) => /cardio/i.test(i.titulo)).map((i) => i.texto).join('\n');

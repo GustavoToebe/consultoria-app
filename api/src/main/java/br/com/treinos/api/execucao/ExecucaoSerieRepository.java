@@ -15,7 +15,8 @@ public interface ExecucaoSerieRepository extends JpaRepository<ExecucaoSerie, UU
     record UltimoRegistro(UUID alunoId, LocalDate data) {
     }
 
-    record UltimaVez(UUID exercicioId, LocalDate data) {
+    /** O dia mais recente com série de trabalho e carga de um exercício (id nulo = livre) numa versão do plano. */
+    record RegistroDeTrabalho(UUID planoVersaoId, UUID exercicioUid, UUID exercicioId, LocalDate data) {
     }
 
     /** Uma série concluída num dia; se ela faz o dia contar (não é só de guia) só a versão diz. */
@@ -75,24 +76,15 @@ public interface ExecucaoSerieRepository extends JpaRepository<ExecucaoSerie, UU
     List<ExecucaoSerie> findByAlunoIdAndExercicioIdAndContaNoProgressoTrueAndCargaNotNullOrderByDataAsc(
             UUID alunoId, UUID exercicioId);
 
-    /** Última carga de trabalho: a data mais recente de cada exercício (índice {@code ix_exec_aluno_exercicio}). */
-    @Query("select new br.com.treinos.api.execucao.ExecucaoSerieRepository$UltimaVez(e.exercicioId, max(e.data)) "
-            + "from ExecucaoSerie e where e.alunoId = :alunoId and e.exercicioId in :exercicioIds "
-            + "and e.serieTrabalho = true and e.carga is not null and e.data < :antes group by e.exercicioId")
-    List<UltimaVez> ultimaDataDeTrabalho(UUID alunoId, Collection<UUID> exercicioIds, LocalDate antes);
-
-    /** Mesma regra, para exercício livre (fora da biblioteca): a chave é o {@code exercicioUid} do plano (vai em {@code UltimaVez.exercicioId}). */
-    @Query("select new br.com.treinos.api.execucao.ExecucaoSerieRepository$UltimaVez(e.exercicioUid, max(e.data)) "
-            + "from ExecucaoSerie e where e.alunoId = :alunoId and e.exercicioUid in :exercicioUids "
-            + "and e.serieTrabalho = true and e.carga is not null and e.data < :antes group by e.exercicioUid")
-    List<UltimaVez> ultimaDataDeTrabalhoPorUid(UUID alunoId, Collection<UUID> exercicioUids, LocalDate antes);
-
-    List<ExecucaoSerie> findByAlunoIdAndExercicioUidInAndSerieTrabalhoTrueAndCargaNotNullAndDataIn(
-            UUID alunoId, Collection<UUID> exercicioUids, Collection<LocalDate> datas);
+    /** Última carga: um item por exercício e versão do aluno, antes de {@code antes}; quem chama casa por id, uid ou nome. */
+    @Query("select new br.com.treinos.api.execucao.ExecucaoSerieRepository$RegistroDeTrabalho(e.planoVersaoId, e.exercicioUid, "
+            + "e.exercicioId, max(e.data)) from ExecucaoSerie e where e.alunoId = :alunoId and e.serieTrabalho = true "
+            + "and e.carga is not null and e.data < :antes group by e.planoVersaoId, e.exercicioUid, e.exercicioId")
+    List<RegistroDeTrabalho> registrosDeTrabalho(UUID alunoId, LocalDate antes);
 
     /** As séries de trabalho com carga desses exercícios nessas datas (quem chama casa exercício e data). */
-    List<ExecucaoSerie> findByAlunoIdAndExercicioIdInAndSerieTrabalhoTrueAndCargaNotNullAndDataIn(
-            UUID alunoId, Collection<UUID> exercicioIds, Collection<LocalDate> datas);
+    List<ExecucaoSerie> findByAlunoIdAndExercicioUidInAndSerieTrabalhoTrueAndCargaNotNullAndDataIn(
+            UUID alunoId, Collection<UUID> exercicioUids, Collection<LocalDate> datas);
 
     /**
      * Recordes pessoais (Engajamento 0.2): séries feitas com carga e repetições e sem etapas, antes de {@code ate}, dos
