@@ -11,7 +11,6 @@ import br.com.treinos.api.tags.TagsDeAlunoDtos.TagResumo;
 import br.com.treinos.api.atualizacoes.AtualizacaoRepository;
 import br.com.treinos.api.atualizacoes.RegrasAtualizacao;
 import br.com.treinos.api.gamificacao.RelogioDaGamificacao;
-import br.com.plataforma.comum.auth.Autenticador;
 import br.com.treinos.api.auth.Usuario;
 import br.com.treinos.api.auth.UsuarioRepository;
 import br.com.treinos.api.cardio.RegistroCardioRepository;
@@ -59,7 +58,7 @@ public class AlunoService {
 
     private final AlunoRepository alunos;
     private final UsuarioRepository usuarios;
-    private final Autenticador autenticador;
+    private final br.com.treinos.api.auth.AcessoRetirado acessoRetirado;
     private final br.com.treinos.api.push.PushService push;
     private final PlanoTreinoRepository planos;
     private final ExecucaoSerieRepository execucoes;
@@ -82,7 +81,7 @@ public class AlunoService {
 
     private final RelogioDaGamificacao relogio;
 
-    public AlunoService(AlunoRepository alunos, UsuarioRepository usuarios, Autenticador autenticador,
+    public AlunoService(AlunoRepository alunos, UsuarioRepository usuarios, br.com.treinos.api.auth.AcessoRetirado acessoRetirado,
                         PlanoTreinoRepository planos, ExecucaoSerieRepository execucoes,br.com.treinos.api.auditoria.Auditoria auditoria,
                         AtualizacaoRepository atualizacoes, br.com.treinos.api.conta.PlanoDaConsultoria plano,
                         br.com.treinos.api.pagamentos.PagamentosDoAluno pagamentos,
@@ -113,7 +112,7 @@ public class AlunoService {
         this.ciclo = ciclo;
         this.alunos = alunos;
         this.usuarios = usuarios;
-        this.autenticador = autenticador;
+        this.acessoRetirado = acessoRetirado;
         this.planos = planos;
         this.execucoes = execucoes;
         this.auditoria = auditoria;
@@ -557,7 +556,7 @@ public class AlunoService {
         boolean desativadoPelaEquipe = alunos.motivoDoAcessoDesativado(aluno.getId()) == MotivoDoAcessoDesativado.MANUAL;
         aluno.alterarSituacao(ativo, Instant.now());
         if (!ativo) {
-            agenda.cancelarFuturosDoAluno(aluno.getId()); // antes de encerrarSessoes, que não se desfaz
+            agenda.cancelarFuturosDoAluno(aluno.getId()); // antes das sessões: o que vem depois delas não se desfaz
             // Libera a vaga no pod da comunidade; reativar não devolve (a equipe atribui de novo).
             alunos.tirarDoPod(aluno.getConsultoriaId(), aluno.getId());
         }
@@ -567,7 +566,7 @@ public class AlunoService {
             usuarios.buscarParaAlterar(aluno.getUsuarioId()).ifPresent(u -> u.alterarAtivo(ativo && !desativadoPelaEquipe));
             if (!ativo) {
                 push.apagarDoUsuario(aluno.getConsultoriaId(), aluno.getUsuarioId());
-                autenticador.encerrarSessoes(aluno.getUsuarioId().toString());
+                usuarios.findById(aluno.getUsuarioId()).ifPresent(acessoRetirado::encerrarSessoes);
             }
         }
         if (!ativo) {
