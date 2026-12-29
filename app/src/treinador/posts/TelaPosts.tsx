@@ -1,9 +1,9 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { Ellipsis, FilePlus2, Plus, Sparkles, Trash2 } from 'lucide-react-native';
+import { Ellipsis, FilePlus2, Link2, Plus, Sparkles, Trash2 } from 'lucide-react-native';
 import { useCallback, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { baixarImagemDoPost, excluirPost, listarMateriais, temasDeHoje, type DocumentoDoPost, type ResumoDoPost } from '../../api/posts';
+import { baixarImagemDoPost, emAlta, excluirPost, listarMateriais, temasDeHoje, type DocumentoDoPost, type ResumoDoPost } from '../../api/posts';
 import { assistenteVisivel, NOME_DO_AGENTE, quandoDaConversa } from '../../dominio/agente';
 import { alturaDaCapa, capasPorLinha, sugestoesNaTela, VAO_DAS_CAPAS } from '../../dominio/arranjoDosPosts';
 import { ALTURAS, LARGURA_DA_ARTE } from '../../dominio/arte';
@@ -33,7 +33,9 @@ import { FolhaDeAcoes } from '../FolhaDeAcoes';
 import { ehConflito } from '../financeiro/comum';
 import { AbaMateriais } from './AbaMateriais';
 import { listarDepoisDoDescarte } from './descarte';
+import { FolhaTrazerReferencia } from './FolhaTrazerReferencia';
 import { PreviaDaPagina } from './PreviaDaPagina';
+import { SecaoEmAlta } from './SecaoEmAlta';
 import { TemasDeHoje } from './TemasDeHoje';
 import { useMarcaDoPost } from './useMarcaDoPost';
 
@@ -49,7 +51,7 @@ const SEM_IMAGEM = () => Promise.reject(new Error('Sugestão não tem imagem.'))
 let temasLidos: Awaited<ReturnType<typeof temasDeHoje>> | undefined;
 const temasOuOsJaLidos = () => temasDeHoje().then((r) => (temasLidos = r), () => temasLidos ?? { data: null, atualizadoEm: null, temas: [] });
 
-/** Posts da consultoria. Em Materiais (`?aba=materiais`), o que a equipe publicou pronto. Em Criar, os últimos temas buscados (sem nenhum, as sugestões fixas) e os rascunhos guardados no servidor. Abrir um post novo não grava nada. */
+/** Posts da consultoria. Em Materiais (`?aba=materiais`), o que a equipe publicou pronto. Em Criar, o "Em alta" (sem item, a seção some), os últimos temas buscados (sem nenhum, as sugestões fixas) e os rascunhos guardados no servidor. Abrir um post novo não grava nada. */
 export function TelaPosts() {
   const marca = useMarcaDoPost();
   const { agenteHabilitado, pode, suporte } = useSessao();
@@ -63,8 +65,12 @@ export function TelaPosts() {
   const hoje = hojeEmBrasilia();
   const temas = useCarregar(`temas-${hoje}`, temasOuOsJaLidos);
   const { recarregar: recarregarTemas } = temas;
+  // Sem item ou com a leitura falhando, a seção simplesmente não aparece.
+  const alta = useCarregar(`em-alta-${hoje}`, emAlta);
+  const { recarregar: recarregarAlta } = alta;
   // Ao voltar também os temas: os do dia podem ter chegado.
-  useFocusEffect(useCallback(() => { recarregar(); recarregarTemas(); }, [recarregar, recarregarTemas]));
+  useFocusEffect(useCallback(() => { recarregar(); recarregarTemas(); recarregarAlta(); }, [recarregar, recarregarTemas, recarregarAlta]));
+  const [trazendo, setTrazendo] = useState(false);
   const [escolhendo, setEscolhendo] = useState(false);
   const [menu, setMenu] = useState<ResumoDoPost | null>(null);
   const [excluindo, setExcluindo] = useState<ResumoDoPost | null>(null);
@@ -107,6 +113,8 @@ export function TelaPosts() {
 
       {materiaisAbertos ? <AbaMateriais lista={materiais} largura={largura} /> : (
         <>
+          {largura > 0 && alta.dados?.itens.length ? <SecaoEmAlta emAlta={alta.dados} hoje={hoje} largura={largura} comOver={comOver} aoTrazer={comOver ? () => setTrazendo(true) : null} /> : null}
+
           <View style={estilos.secao}>
             <View style={estilos.topo}>
               <Texto variante="subtitulo" nivel={2}>{semTemas ? 'Sugestões' : tituloDosTemas}</Texto>
@@ -147,9 +155,11 @@ export function TelaPosts() {
       {escolhendo ? (
         <FolhaDeAcoes titulo="Novo post" aoFechar={() => setEscolhendo(false)} acoes={[
           { rotulo: `Criar com o ${NOME_DO_AGENTE}`, detalhe: 'Você conta o tema, ele escreve as páginas e a legenda. Gasta créditos.', Icone: Sparkles, aoTocar: () => router.push(COM_O_OVER) },
+          { rotulo: 'Trazer um link ou print', detalhe: `O ${NOME_DO_AGENTE} faz a sua versão do que você viu.`, Icone: Link2, aoTocar: () => setTrazendo(true) },
           { rotulo: 'Em branco', detalhe: 'Você escreve e escolhe a aparência.', Icone: FilePlus2, aoTocar: () => router.push(EM_BRANCO) },
         ]} />
       ) : null}
+      {trazendo && comOver ? <FolhaTrazerReferencia aoFechar={() => setTrazendo(false)} /> : null}
       {menu ? (
         <FolhaDeAcoes titulo={menu.titulo} aoFechar={() => setMenu(null)} acoes={[
           { rotulo: 'Excluir post', Icone: Trash2, perigo: true, aoTocar: () => { setErroAoExcluir(null); setExcluindo(menu); } },

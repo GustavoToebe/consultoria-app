@@ -69,7 +69,7 @@ export function FolhaDoPapelDeParede({ aoFechar }: { aoFechar: () => void }) {
               <OpcaoDeAmostra key={valor} nome={NOMES_DO_MODELO[valor]} selecionada={modelo === valor} largura={largura}
                 altura={Math.round((largura * arte.altura) / arte.largura)} raio={8} aoEscolher={() => { setModelo(valor); setErro(null); }}>
                 <View aria-hidden importantForAccessibility="no-hide-descendants">
-                  <PreviaDaArte arte={arte} largura={largura} nome={NOMES_DO_MODELO[valor]} logoUrl={logoEscura ? logoEscuraUrl : logoUrl} foto={() => null} />
+                  <PreviaDaArte arte={arte} largura={largura} nome={NOMES_DO_MODELO[valor]} logoUrl={(logoEscura ? logoEscuraUrl : logoUrl) ?? null} foto={() => null} />
                 </View>
               </OpcaoDeAmostra>
             ))}

@@ -104,6 +104,15 @@ export type CategoriaDeTema = 'TREINO' | 'ALIMENTACAO' | 'ROTINA' | 'MERCADO';
 /** Assunto de hoje com a fonte, igual para todas as consultorias. `dataDaFonte` (`AAAA-MM-DD`) é nula quando a busca não diz. */
 export interface TemaDeHoje { titulo: string; resumo: string; categoria: CategoriaDeTema; link: string; dataDaFonte: string | null }
 
+export type OrigemEmAlta = 'EQUIPE' | 'YOUTUBE';
+export type RedeEmAlta = 'YOUTUBE' | 'INSTAGRAM' | 'TIKTOK';
+/** Um item do "Em alta". `porQue` e `comoAdaptar` são texto do Overtraining. `canal`: só no vídeo do YouTube. `data`: publicação do vídeo ou dia da escolha. */
+export interface ItemEmAlta { origem: OrigemEmAlta; rede: RedeEmAlta; titulo: string; porQue: string; comoAdaptar: string; link: string; canal: string | null; data: string }
+/** Os da equipe primeiro. `data` e `atualizadoEm`: os da busca no YouTube; nulos sem vídeo na lista. */
+export interface EmAlta { data: string | null; atualizadoEm: string | null; itens: ItemEmAlta[] }
+/** `leImagem` falso: a leitura de imagem está desligada no servidor. */
+export interface PrevisaoDaReferencia { creditosDoPrint: number; creditosDoLink: number; disponivel: number; leImagem: boolean }
+
 /** Faixa de créditos de um pedido e quanto a consultoria ainda tem. */
 export interface ConsumoDaEscrita { minimo: number; maximo: number; disponivel: number; forca: ForcaDoOver }
 
@@ -115,6 +124,15 @@ export const usarEstiloEmTudo = (estilo: EstiloDoPost) => requisicao<void>('/pos
 export const listarPosts = () => requisicao<ResumoDoPost[]>('/posts');
 /** Até 8; vazia quando a busca do dia não trouxe nada. Não depende do assistente ligado. */
 export const temasDeHoje = () => requisicao<{ data: string | null; atualizadoEm: string | null; temas: TemaDeHoje[] }>('/posts/temas');
+/** Vazia sem item válido. Não depende do assistente ligado. */
+export const emAlta = () => requisicao<EmAlta>('/posts/em-alta');
+export const previsaoDaReferencia = () => requisicao<PrevisaoDaReferencia>('/posts/referencia');
+/**
+ * `dados`: FormData com `arquivo` (o print) ou `link` (uma notícia). Repetir lê e cobra de novo. 422 `REFERENCIA_PEDE_PRINT`,
+ * `REFERENCIA_NAO_LIDA`, `REFERENCIA_RECUSADA` ou `REFERENCIA_INVALIDA` não cobram; 409 `CREDITOS_IA_ESGOTADOS`.
+ */
+export const lerReferencia = (dados: FormData) =>
+  requisicao<{ resumo: string; creditos: number }>('/posts/referencia', { metodo: 'POST', corpoBruto: dados, limiteMs: 90_000, semRepetir: true });
 /** 422 `POST_INVALIDO` com `fieldErrors`; 409 `POSTS_LIMITE`. */
 export const criarPost = (corpo: DadosDoPost) => requisicao<Post>('/posts', { metodo: 'POST', corpo, semRepetir: true });
 export const buscarPost = (id: string) => requisicao<Post>(`/posts/${seg(id)}`);

@@ -675,7 +675,7 @@ public class GeracaoDePostService {
     }
 
     /** O nome completo e o primeiro com o último de cada aluno de duas palavras ou mais, no formato de {@link #palavras}. */
-    private List<String> nomesDeAlunos() {
+    List<String> nomesDeAlunos() {
         return posts.nomesDeAlunos().stream().flatMap(nome -> {
             String completo = palavras(nome);
             String[] p = completo.trim().split(" ");
@@ -688,7 +688,7 @@ public class GeracaoDePostService {
         return " " + PONTUACAO.matcher(Buscas.semAcento(texto)).replaceAll(" ").strip() + " ";
     }
 
-    private static boolean citaPessoa(String valor, List<String> nomes) {
+    static boolean citaPessoa(String valor, List<String> nomes) {
         String corrido = ESPACOS.matcher(valor).replaceAll(" ");
         return CONTATO.matcher(DATA.matcher(corrido).replaceAll("data")).find() || nomes.stream().anyMatch(palavras(valor)::contains);
     }

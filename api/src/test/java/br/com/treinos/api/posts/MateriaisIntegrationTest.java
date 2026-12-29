@@ -75,6 +75,7 @@ class MateriaisIntegrationTest extends AbstractIntegrationTest {
     @Autowired private MaterialRepositorio repositorio;
     @Autowired private ObjectProvider<ArmazenamentoDeFotos> armazenamento;
     @Autowired private PlatformTransactionManager transacoes;
+    @Autowired private EmAlta emAlta;
 
     private final Map<String, CentralClient.Resposta> central = new java.util.HashMap<>();
     /** O que acontece enquanto a Central de mentira atende um caminho. */
@@ -237,6 +238,31 @@ class MateriaisIntegrationTest extends AbstractIntegrationTest {
         assertThatThrownBy(() -> materiais.link(id(arte), arquivoId(arte, "FEED"))).isInstanceOf(NaoEncontradoException.class);
     }
 
+    /** O mesmo retrato traz os escolhidos do "Em alta": sem o campo, ficam os que havia; lista vazia limpa. */
+    @Test
+    void oRetratoTrazOsEscolhidosDoEmAlta() throws Exception {
+        jdbc.update("delete from em_alta_da_equipe");
+        JsonNode admin = api.novoTreinador();
+        String hoje = LocalDate.now(br.com.treinos.api.web.Fuso.BRASILIA).toString();
+        String escolhido = "{\"rede\":\"TIKTOK\",\"titulo\":\"Um dia comigo\",\"porQue\":\"p\",\"comoAdaptar\":\"c\","
+                + "\"link\":\"https://www.tiktok.com/@ficticio\",\"data\":\"" + hoje + "\",\"validoAte\":\"" + hoje + "\"}";
+        retratoCru("{\"materiais\":[],\"emAlta\":[" + escolhido + "]}");
+        assertThat(job().buscar()).isZero();
+        assertThat(api.get("/posts/em-alta", admin, 200).get("itens")).hasSize(1);
+
+        retratoCru("{\"materiais\":[]}");
+        job().buscar();
+        assertThat(api.get("/posts/em-alta", admin, 200).get("itens")).hasSize(1);
+
+        retratoCru("{\"materiais\":[],\"emAlta\":[]}");
+        job().buscar();
+        assertThat(api.get("/posts/em-alta", admin, 200).get("itens")).isEmpty();
+    }
+
+    private void retratoCru(String corpo) {
+        central.put(BASE, new CentralClient.Resposta(200, corpo.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    }
+
     private void apagarLinha(Map<String, Object> item) {
         jdbc.update("delete from material where id = ?", id(item));
     }
@@ -249,7 +275,7 @@ class MateriaisIntegrationTest extends AbstractIntegrationTest {
             return central.getOrDefault(caminho, new CentralClient.Resposta(404, new byte[0]));
         });
         var props = new IntegracaoProperties(true, "", "", "", "http://central.invalida", null, null, false);
-        return new MateriaisDaCentral(cliente, props, repositorio, armazenamento, json, transacoes);
+        return new MateriaisDaCentral(cliente, props, repositorio, armazenamento, json, transacoes, emAlta);
     }
 
     @SafeVarargs

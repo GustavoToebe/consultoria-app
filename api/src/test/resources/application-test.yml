@@ -34,6 +34,9 @@ treinos:
   posts:
     temas:
       cron: "-"
+    # Idem para o "Em alta"; a chave do YouTube fica vazia (a classe dele aponta para um servidor local de mentira).
+    em-alta:
+      cron: "-"
   # A rotina da gamificação só roda quando o teste chama.
   gamificacao:
     job-agendado: false

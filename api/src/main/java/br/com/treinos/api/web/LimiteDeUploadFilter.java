@@ -29,6 +29,8 @@ public class LimiteDeUploadFilter extends OncePerRequestFilter {
     private static final Pattern ORIGINAL_DO_EXAME = Pattern.compile(".*/exames/([^/]+/arquivos|leituras)");
     /** Fonte do assistente (PDF, Word, planilha ou imagem de até 10 MB), no envio e na previsão de créditos. */
     private static final Pattern FONTE_DO_ASSISTENTE = Pattern.compile(".*/agente/fontes(/previsao)?");
+    /** O print de "Trazer um link ou print" dos posts: a mesma imagem de até 10 MB das fontes. */
+    private static final Pattern PRINT_DO_POST = Pattern.compile(".*/posts/referencia");
 
     private final JsonMapper jsonMapper;
 
@@ -42,7 +44,8 @@ public class LimiteDeUploadFilter extends OncePerRequestFilter {
         String tipo = request.getContentType();
         boolean multipart = tipo != null && tipo.toLowerCase(Locale.ROOT).startsWith("multipart/");
         if (multipart && request.getContentLengthLong() > LIMITE_PADRAO_BYTES && !ORIGINAL_DO_EXAME.matcher(request.getRequestURI()).matches()
-                && !FONTE_DO_ASSISTENTE.matcher(request.getRequestURI()).matches()) {
+                && !FONTE_DO_ASSISTENTE.matcher(request.getRequestURI()).matches()
+                && !PRINT_DO_POST.matcher(request.getRequestURI()).matches()) {
             CorpoExcedidoException erro = new CorpoExcedidoException();
             RespostaDeErro.escrever(response, request, erro.getStatus(), erro.getMessage(), erro.getCodigo(), jsonMapper);
             return;

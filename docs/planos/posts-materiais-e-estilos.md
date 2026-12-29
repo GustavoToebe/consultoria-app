@@ -1,6 +1,6 @@
 # Posts: materiais, estilos, em alta, força do Over e aprender com os posts
 
-Situação: Em andamento · Onde: branch `posts-parte-4` (partes 2 e 3 em `posts-forca-do-over` e `posts-parte-3`, ainda fora da main) e `posts-materiais` na Central · Atualizado: 29/12/2026
+Situação: Em andamento · Onde: branches `posts-parte-4` a `posts-parte-7` (partes 2 e 3 em `posts-forca-do-over` e `posts-parte-3`, ainda fora da main) e `posts-materiais` na Central · Atualizado: 29/12/2026
 
 ## Objetivo
 Os Posts deixam de ficar sem assunto de madrugada e ganham materiais prontos com a marca, mais um estilo e um Over que escreve do
@@ -26,7 +26,7 @@ jeito do treinador. Oito partes, um pull request por parte, nesta ordem.
   - [x] 6a. Papel de parede parado, pelo motor dos posts (sem migration, sem biblioteca nova) — commit: —
   - [x] 6b. Medição do ffmpeg, sem código de vídeo (números em "Parte 6") — aguarda a decisão do Gustavo
   - [ ] 6c. Vídeo e papel de parede animado (dependem da decisão sobre o ffmpeg e das bases)
-- [ ] 7. "Em alta" e "Trazer um link ou print" — commit/run: —
+- [x] 7. "Em alta" e "Trazer um link ou print" (V563, sem biblioteca nova; branch `posts-parte-7`, detalhes em "Parte 7") — commit/run: —
 - [ ] 8. O Over aprende com os posts do treinador — commit/run: —
 
 ## Parte 4: contrato
@@ -156,10 +156,63 @@ Recomendação (decisão do Gustavo): não pôr o ffmpeg dentro do contêiner da
 Contêiner de vídeo separado, com `mem_limit: 768m` e teto de CPU 2, um vídeo por vez, `-preset veryfast`, `-threads 2`,
 `-filter_complex_threads 1`, `rc-lookahead` curto e prazo de 3 minutos.
 
+## Parte 7: "Em alta" e "Trazer um link ou print"
+
+### O que existe
+- **YouTube** (`posts/EmAlta`, `ClienteDoYoutube`, `EmAltaRepositorio`): uma vez por dia (tentativas de hora em hora das 5h20 às
+  23h20, reserva do dia em `em_alta_do_dia`), 6 buscas com termos fixos e uma chamada de detalhes. Filtro antes e depois da IA,
+  um vídeo por canal, de 4 a 6 itens. A IA recebe só título, descrição e canal. Falha mantém os últimos por até 7 dias, com a
+  data deles; depois são apagados e somem. Sem `TREINOS_YOUTUBE_API_KEY` nada é chamado e nada do YouTube aparece.
+- **Cota:** 6 das 100 buscas diárias de `search.list` e 1 das 10.000 unidades dos demais métodos (documentação da API, 29/12/2026).
+- **API do app:** `GET /posts/em-alta` (`POST_ALTERAR`) → `{data, atualizadoEm, itens: [{origem, rede, titulo, porQue,
+  comoAdaptar, link, canal, data}]}`; `GET` e `POST /posts/referencia` (`POST_ALTERAR` e `AGENTE_USAR`, assistente ligado).
+- **Escolhidos pela equipe:** campo opcional `emAlta` no retrato de `/materiais` da Central
+  (`docs/integracao-central.md`, 5.5). O servidor do app está pronto; **a Central ainda não manda o campo**.
+- **Trazer:** o servidor nunca abre o endereço colado. Notícia: busca do provedor restrita ao domínio dela. Rede social: print ou
+  descrição. Print: a leitura de imagem das fontes do Over; não é guardado.
+
+### Decisões desta parte (Claude, a confirmar)
+- Menos de 4 vídeos aprovados conta como dia sem resultado: ficam os anteriores.
+- O YouTube só é buscado com o assistente disponível no servidor (a análise é escrita pela IA).
+- Créditos: print 2; notícia com previsão de 14 (tokens mais US$ 0,01 da busca), cobrando o usado. Sem idempotência: a tela trava
+  o botão.
+- Só com o texto, sem link nem print, o pedido vai direto ao Over sem gastar. Link recusado sem cobrança, com texto escrito, segue
+  só com o texto.
+- "Criar com o Over" leva o texto do Overtraining (e o título, só nos itens da equipe), nunca o título do canal.
+- Sem item, a seção "Em alta" some; "Trazer um link ou print" continua em "Novo post".
+- A busca na web precisa estar liberada na conta do provedor de IA (já usada pelos Temas de hoje).
+
+### Termos e privacidade: texto proposto (NÃO publicado)
+As regras da API do YouTube pedem isto antes de o recurso ir ao ar. Publicar muda `resources/termos/*.md` e a `Termos.VERSAO`
+(todos aceitam de novo). O Gustavo aprova o texto primeiro; a revisão jurídica continua pendente.
+
+Termo de uso, em "Uso adequado":
+> **Vídeos do YouTube.** A seção "Em alta" dos Posts mostra vídeos obtidos pelos Serviços de API do YouTube (YouTube API
+> Services). Ao usar essa seção, você concorda com os Termos de Serviço do YouTube: https://www.youtube.com/t/terms
+
+Aviso de privacidade, em "Com quem compartilhamos":
+> **YouTube.** A seção "Em alta" usa os Serviços de API do YouTube (YouTube API Services). Nosso servidor faz a busca com termos
+> fixos, uma vez por dia, sem enviar dado seu nem dos seus alunos. O título, a descrição e o canal dos vídeos vão ao provedor de
+> IA para escrevermos a análise, e o que guardamos é apagado em até 7 dias. Ao tocar em "Ver o original" você vai ao YouTube,
+> onde vale a Política de Privacidade do Google: http://www.google.com/policies/privacy
+>
+> **Print e link de referência.** O print enviado em "Trazer um link ou print" vai ao provedor de IA para ser lido e não é
+> guardado. De uma notícia, o provedor recebe o endereço, sem os parâmetros, para buscá-la.
+
+### Criar a chave (Gustavo)
+1. No Google Cloud, um projeto só do Overtraining, com a **YouTube Data API v3** ativada.
+2. Criar uma chave de API restrita a essa API (e, se quiser, ao IP da VPS).
+3. Publicar antes o termo e o aviso com o texto aprovado.
+4. Na VPS: `bash /opt/ecossistema/central-api-back/deploy/gravar-segredo.sh /opt/ecossistema/consultoria.env TREINOS_YOUTUBE_API_KEY`
+   e depois `bash /opt/ecossistema/central-api-back/deploy/recriar.sh consultoria api`.
+
 ## Fora do escopo
 - "Conectar o Instagram" (parte 8): depende da liberação da Meta e não aparece na tela.
 
 ## O que ficou para trás
+- Parte 7: aprovar e publicar o texto de termos e privacidade; depois criar e gravar a chave do YouTube.
+- Parte 7: a Central passar a mandar `emAlta` no retrato de materiais (outro repositório; sem tela lá ainda).
+- Parte 7: com a chave em produção, conferir `em_alta_do_dia` no dia seguinte.
 - Parte 1: conferir em produção se a busca do dia rodou (tabela `tema_do_dia` e o log "Temas do dia").
 - Parte 4: no celular, conferir num aparelho o "Compartilhar" de imagem e de vídeo (só a web foi testada).
 - Parte 4: a Central sobe antes do app (sem a rota o job só registra o 404 e mantém o que tem).
