@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { obterRanking, participarDoRanking } from '../../api/gamificacao';
 import type { ImpedimentoDoRanking, PeriodoDoRanking, PosicaoNoRanking } from '../../api/gamificacaoTipos';
 import { hojeEmBrasilia } from '../../dominio/financeiro';
-import { mesVizinho, nomeDaPatente, nomeDoMes, rotuloDaPosicao, TEXTO_DO_IMPEDIMENTO, textoDoXp } from '../../dominio/gamificacao';
+import { mesVizinho, nomeDaPatente, nomeDoMes, rotuloDaPosicao, TEXTO_DO_IMPEDIMENTO, textoDoMesSemElo, textoDoXp } from '../../dominio/gamificacao';
 import { FaixaDosElos } from '../../gamificacao/explicacao/FaixaDosElos';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
@@ -48,6 +48,7 @@ export function RankingDeXp({ aoAbrirPerfil }: Props) {
  * As posições por XP: todo aluno elegível entra e pode sair; só quem participa vê. Quem não pode entrar lê o motivo que a API
  * mandou. Pede sempre o da temporada: se a API responde com o do mês, vale a regra permanente e a tela é a dos
  * meses, com as setas; se responde com o da temporada, as opções são "Temporada" e "Este mês", sem voltar a mês de outra regra.
+ * No "Este mês" da temporada é outra disputa: a linha vai sem o elo.
  */
 function Posicoes({ aoAbrirPerfil }: Props) {
   const mesAtual = hojeEmBrasilia().slice(0, 7);
@@ -60,7 +61,8 @@ function Posicoes({ aoAbrirPerfil }: Props) {
   const [falha, setFalha] = useState<unknown>(null);
   const ranking = leitura.dados;
   const porTemporada = !mes && (visao === 'MES' || leitura.dadosDeOutraChave || ranking?.periodo === 'TEMPORADA');
-  const titulo = porTemporada ? 'Ranking da temporada' : 'Ranking do mês';
+  const soDoMes = porTemporada && visao === 'MES';
+  const titulo = soDoMes ? 'Quem mais ganhou XP no mês' : porTemporada ? 'Ranking da temporada' : 'Ranking do mês';
   const opcoes = porTemporada ? <Escolha descricao="Período do ranking" opcoes={VISOES} valor={visao} aoMudar={setVisao} distribuida="larguraToda" /> : null;
 
   if (!ranking) {
@@ -117,13 +119,14 @@ function Posicoes({ aoAbrirPerfil }: Props) {
           <IconeBotao Icone={ChevronRight} rotulo="Próximo mês" desabilitado={mesNaTela >= mesAtual} motivo="Este é o mês atual." aoTocar={() => setMes(mesVizinho(mesNaTela, 1))} />
         </View>
       )}
+      {soDoMes ? <Texto variante="suave">{textoDoMesSemElo(mesNaTela)}</Texto> : null}
       {leitura.dadosDeOutraChave ? <Esqueleto texto="Carregando o ranking" cartoes={1} /> : ranking.primeiros.length ? (
         <View role="list" aria-label="Posições" style={estilos.lista}>
           {[...ranking.primeiros, ...(voce ? [voce] : [])].map((p, i) => (
-            <View key={p.autorId ?? i} role="listitem"><Posicao posicao={p} aoAbrirPerfil={aoAbrirPerfil} /></View>
+            <View key={p.autorId ?? i} role="listitem"><Posicao posicao={soDoMes ? { ...p, patente: undefined } : p} aoAbrirPerfil={aoAbrirPerfil} /></View>
           ))}
         </View>
-      ) : <Texto variante="suave">{visao === 'TEMPORADA' && porTemporada ? 'Ninguém pontuou nesta temporada ainda.' : 'Ninguém pontuou neste mês ainda.'}</Texto>}
+      ) : <Texto variante="suave">{porTemporada && !soDoMes ? 'Ninguém pontuou nesta temporada ainda.' : 'Ninguém pontuou neste mês ainda.'}</Texto>}
       {falhou}
       <Botao tipo="fantasma" rotulo="Sair do ranking" carregando={mudando} aoTocar={() => void participar(false)} />
     </Cartao>
