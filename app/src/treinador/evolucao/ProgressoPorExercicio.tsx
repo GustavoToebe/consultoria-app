@@ -143,7 +143,7 @@ function ItemDoExercicio({ exercicio: e, aberto, aoTocar }: { exercicio: Exercic
   const { cores } = useTema();
   const unidade = useUnidadeDeCarga();
   const melhor = textoDaMarca(e.registros[e.registros.length - 1].melhor, unidade);
-  // Com mais de uma posição do seletor, o que se vê é só da última: o cartão diz qual.
+  // Com mais de uma posição da alavanca, o que se vê é só da última: o cartão diz qual.
   const posicao = e.posicoes.length > 1 ? e.posicoes[0].rotulo : null;
   const tendencia = e.tendencia ? textoDaTendencia(e.tendencia, unidade)
     : e.registros.length > 1 ? 'Sem comparação' : posicao ? 'Primeiro nesta posição' : 'Primeiro registro';

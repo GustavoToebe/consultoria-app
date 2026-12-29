@@ -5,13 +5,13 @@ import { Pressable, StyleSheet, View, type TextInput } from 'react-native';
 import { useFecharComAviso } from '../comunidade/useFecharComAviso';
 import { montagemPronta, textoDoPedido, type Lados, type MontagemPronta } from '../dominio/anilhasMontadas';
 import {
-  comAnilha, formularioDaMontagem, NOME_DO_AJUSTE_MAXIMO, perfisDoFormulario, SUPORTES_MAXIMO, suporteNovo, temAnilhas,
+  comAnilha, comMaisUmaPosicao, formularioDaMontagem, NOME_DO_AJUSTE_MAXIMO, perfisDoFormulario, posicaoQueFica, posicoesUsadas, SUPORTES_MAXIMO, suporteNovo, temAnilhas,
   type FormularioDaMontagem, type MontagemDoAparelho, type PerfilDeResistencia, type SuporteDeAnilhas,
 } from '../dominio/aparelho';
 import type { AparelhoLocal } from '../dominio/aparelhoSincronizado';
 import {
-  aoLigarLadosIguais, contaDoPino, contaDosLados, ladosIguais, maquinaNova, maquinasDoExercicio, mesmosLados, montagemDaFolha, nosDoisLados, partesDaFolha, resumoDosAjustes, rodapeDaFolha,
-  semAjustesIntocados, usaSuportes, type PesoMontado,
+  aoLigarLadosIguais, contaDoPino, contaDosLados, erroDoNovoAjuste, ladosIguais, maquinaNova, maquinasDoExercicio, mesmosLados, montagemDaFolha, nosDoisLados, partesDaFolha, resumoDosAjustes, rodapeDaFolha,
+  semAjustesIntocados, usaSuportes, type NovoAjuste, type PesoMontado,
 } from '../dominio/cargaEAjustes';
 import { cargaDigitada, leituraDaCarga, type CargaDigitada, type MudancaDaCarga } from '../dominio/cargaDigitada';
 import { ANILHAS_SUGERIDAS, type Academia, type TipoDeEquipamento } from '../dominio/cargasPossiveis';
@@ -39,10 +39,12 @@ import { DesenhoDasAnilhas } from './DesenhoDasAnilhas';
 import { useEscolherEquipamento } from './EquipamentoDoExercicio';
 import { EscolhaDeAnilhas } from './EscolhaDeAnilhas';
 import { ConviteDasAnilhas, JaMontado, LinhaDoEquipamento, MinhasAnilhas, OndeFicaOPeso, PesoQueNaoFecha } from './PartesDaCarga';
+import { AlavancaDeResistencia, NomesDasPosicoes, OutroAjuste } from './TelasDosAjustes';
 
 const ladosDe = ({ esquerdo, direito }: Lados): Lados => ({ esquerdo, direito });
 /** Os lados para editar: o vazio ganha um suporte para receber as anilhas. */
 const paraEditar = (lados: Lados | null): Lados => ladosDe(formularioDaMontagem(lados && { aparelhoId: '', apelido: '', ajustes: [], ...lados }));
+const SEM_AJUSTE: NovoAjuste = { nome: '', posicao: null };
 const SEM_PESO: PesoMontado = { montagem: null, extra: null };
 const emOrdem = (kg: readonly number[]) => [...kg].sort((a, b) => a - b);
 const iguais = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -71,12 +73,12 @@ export interface PartidaDaFolha {
   extra: CargaExtra | null;
 }
 
-type Tela = 'inicio' | 'ajustes' | 'equipamento' | 'anilhas';
+type Tela = 'inicio' | 'ajustes' | 'equipamento' | 'anilhas' | 'outro' | 'alavanca' | 'nomes';
 
 /**
  * "Carga e ajustes" da série (`docs/planos/carga-e-ajustes.md` e `carga-e-bateria.md`): o total e a conta no topo, o equipamento
- * com "Trocar" (é ele que diz se o peso é no pino ou nas anilhas dos lados) e a linha "Ajustes da máquina". Ajustes, "Onde fica o
- * peso?" e "Minhas anilhas" são outras telas da mesma folha: o voltar volta para cá e nada do que foi montado se perde. Com a
+ * com "Trocar" (é ele que diz se o peso é no pino ou nas anilhas dos lados) e a linha "Ajustes da máquina". Ajustes (com "Outro
+ * ajuste" e a alavanca), "Onde fica o peso?" e "Minhas anilhas" são outras telas da mesma folha: o voltar sobe um nível e nada se perde. Com a
  * academia informada as anilhas já vêm montadas (`dominio/anilhasMontadas`); depois que o aluno mexe, o app não monta por cima.
  * Nada muda na série antes do botão do rodapé, que grava o número que mostra; só com ajustes mudados ele é "Salvar ajustes" e
  * não leva carga. O X avisa se há mudança. As regras são de `dominio/cargaEAjustes`.
@@ -106,7 +108,7 @@ export function FolhaDoAparelho({ numero, exercicioId, exercicio, tipo, modalida
   const { cores, preferencias, escolherPreferencia } = useTema();
   const academia = preferencias.academia;
   const guardarEquipamento = useEscolherEquipamento();
-  const { aparelhos, resolverConflito } = useAparelhosDoAluno();
+  const { aparelhos, resolverConflito, registros, rascunhos, painel } = useAparelhosDoAluno();
   const unidade = useUnidadeDeCarga();
   const { pesoDaPlacaKg } = carga;
   const semAnilhas = pesoDaPlacaKg != null || !exercicioId;
@@ -150,7 +152,11 @@ export function FolhaDoAparelho({ numero, exercicioId, exercicio, tipo, modalida
   const [tentou, setTentou] = useState(false);
   /** "Minhas anilhas" ainda sem salvar: voltar à carga não perde o que foi marcado. */
   const [marcadas, setMarcadas] = useState<number[] | null>(null);
-  const [avisandoDaCarga, setAvisandoDaCarga] = useState(false);
+  /** "Outro ajuste" ainda sem "Adicionar". */
+  const [novo, setNovo] = useState<NovoAjuste>(SEM_AJUSTE);
+  const [tentouAdicionar, setTentouAdicionar] = useState(false);
+  /** O que ficaria para trás ao gravar: o peso do outro equipamento ou o ajuste sem "Adicionar". */
+  const [avisando, setAvisando] = useState<{ de: 'carga' | 'ajuste'; semACarga: boolean } | null>(null);
   const campoDoPino = useRef<TextInput>(null);
   const campoDoAjuste = useRef<TextInput>(null);
 
@@ -166,7 +172,8 @@ export function FolhaDoAparelho({ numero, exercicioId, exercicio, tipo, modalida
   const daAcademia = academia?.anilhasKg ?? [];
   const mexeuNasMinhas = marcadas != null && !iguais(emOrdem(marcadas), emOrdem(daAcademia.length ? daAcademia : ANILHAS_SUGERIDAS));
   const rodape = rodapeDaFolha({ conta, mexeuNaCarga: aba === 'pino' ? mexeuNoPino : aba === 'anilhas' && mexeuNosLados, mexeuNosAjustes, numero });
-  const alterado = mexeuNosAjustes || mexeuNoPino || mexeuNosLados || mexeuNasMinhas;
+  const temNovo = !!novo.nome.trim() || novo.posicao != null;
+  const alterado = mexeuNosAjustes || temNovo || mexeuNoPino || mexeuNosLados || mexeuNasMinhas;
   const { fechar, aviso } = useFecharComAviso(true, alterado, aoFechar);
 
   const doExercicio = exercicioId ? maquinasDoExercicio(aparelhos, exercicioId) : [];
@@ -191,7 +198,9 @@ export function FolhaDoAparelho({ numero, exercicioId, exercicio, tipo, modalida
   // O botão que não leva peso nenhum: o que o aluno pôs antes de trocar de equipamento não some sem ele saber.
   const cargaNoOutro = rodape.mudanca?.carga != null ? null : aba !== 'anilhas' && mexeuNosLados ? 'anilhas' : aba !== 'pino' && mexeuNoPino ? 'pino' : null;
   const naTelaDeAjustes = tela === 'ajustes' || (tela === 'inicio' && !aba);
-  const usar = (semACarga = false) => {
+  /** Com "Ajustes da máquina" no lugar da carga (sem peso na folha), ela é o começo. */
+  const telaDosAjustes: Tela = aba ? 'ajustes' : 'inicio';
+  const usar = (semACarga = false, semONovo = false) => {
     setTentou(true);
     if (rodape.bloqueado || pinoInvalido && aba === 'pino') return void setTimeout(() => campoDoPino.current?.focus(), 0);
     if (erros.ajustes) {
@@ -199,10 +208,30 @@ export function FolhaDoAparelho({ numero, exercicioId, exercicio, tipo, modalida
       if (!naTelaDeAjustes) irPara('ajustes');
       return void setTimeout(() => campoDoAjuste.current?.focus(), 50);
     }
+    if (temNovo && !semONovo) return setAvisando({ de: 'ajuste', semACarga });
     if (Object.keys(erros).length || nadaASalvar) return;
-    if (cargaNoOutro && !semACarga) return setAvisandoDaCarga(true);
+    if (cargaNoOutro && !semACarga) return setAvisando({ de: 'carga', semACarga });
     aoUsar(montagem, rodape.mudanca, perfisDoFormulario(f));
   };
+
+  const erroDoNovo = erroDoNovoAjuste(novo, f.ajustes.length);
+  const adicionar = () => {
+    if (erroDoNovo) {
+      setTentouAdicionar(true);
+      if (erroDoNovo.campo === 'nome') setTimeout(() => campoDoAjuste.current?.focus(), 0);
+      return;
+    }
+    mudar({ ajustes: [...f.ajustes, { nome: novo.nome.trim(), posicao: novo.posicao, limite: null }] });
+    setNovo(SEM_AJUSTE);
+    setTentouAdicionar(false);
+    irPara(telaDosAjustes);
+  };
+  // A alavanca: as posições já salvas desta máquina e a que não pode sair, porque um registro a usa.
+  const salvas = [...(aparelhos.find((a) => a.id === maquina.id)?.perfis ?? []), ...(daPartida?.aparelhoId === maquina.id && daPartida.perfil ? [daPartida.perfil] : [])];
+  const presa = tela === 'alavanca' ? posicaoQueFica(perfisDoFormulario(f), salvas, posicoesUsadas(maquina.id, {
+    aparelhos, recordes: painel?.recordes?.exercicios,
+    montagens: [daSerie, ...[...registros, ...Object.values(rascunhos), ...Object.values(painel?.anteriores?.exercicios ?? {}).flatMap((e) => e.series)].map((r) => r.montagem)],
+  })) : null;
 
   const mudarLados = (lados: Lados) => mudar(lados);
   const mostrarLados = (lados: Lados) => { setLadosCarregados(lados); setJuntos(ladosIguais(lados)); setComSuportes(usaSuportes(lados)); };
@@ -339,11 +368,14 @@ export function FolhaDoAparelho({ numero, exercicioId, exercicio, tipo, modalida
   const botaoDeUsar = <Botao cheio rotulo={rodape.rotulo} aoTocar={() => usar()} />;
   // Na pergunta não há para onde voltar: sem saber onde fica o peso a folha não tem o que mostrar.
   const podeVoltar = tela !== 'inicio' && !partes.pergunta;
-  const voltar = () => irPara('inicio');
-  const titulo = naTelaDeAjustes ? 'Ajustes da máquina' : { inicio: 'Carga e ajustes', ajustes: '', equipamento: 'Onde fica o peso?', anilhas: 'Minhas anilhas' }[tela];
-  const subtitulo = tela === 'inicio' ? `Série ${numero} · ${exercicio}` : { ajustes: 'Ficam salvos para a próxima vez', equipamento: exercicio, anilhas: 'Vale para todos os exercícios' }[tela];
+  const pai: Tela = tela === 'nomes' ? 'alavanca' : tela === 'outro' || tela === 'alavanca' ? telaDosAjustes : 'inicio';
+  const voltar = () => irPara(pai);
+  const nomeDaMaquina = f.apelido.trim() || maquina.apelido;
+  const titulo = naTelaDeAjustes ? 'Ajustes da máquina' : { inicio: 'Carga e ajustes', ajustes: '', equipamento: 'Onde fica o peso?', anilhas: 'Minhas anilhas', outro: 'Outro ajuste', alavanca: 'Alavanca de resistência', nomes: 'Nome das posições' }[tela];
+  const subtitulo = tela === 'inicio' ? `Série ${numero} · ${exercicio}` : { ajustes: 'Ficam salvos para a próxima vez', equipamento: exercicio, anilhas: 'Vale para todos os exercícios', outro: nomeDaMaquina, alavanca: nomeDaMaquina, nomes: nomeDaMaquina }[tela];
   const acaoDaTela = tela === 'inicio' ? botaoDeUsar
     : tela === 'anilhas' ? <Botao cheio rotulo={vaiMontar ? 'Salvar e montar' : 'Salvar anilhas'} aoTocar={salvarMinhas} desabilitado={!minhas.length} motivo={minhas.length ? undefined : 'Marque pelo menos uma anilha.'} />
+      : tela === 'outro' ? <Botao cheio rotulo="Adicionar" aoTocar={adicionar} />
       : <Botao cheio rotulo="Pronto" aoTocar={voltar} desabilitado={partes.pergunta} motivo={partes.pergunta ? 'Escolha onde fica o peso.' : undefined} />;
   const equipamento = partes.equipamento ? <LinhaDoEquipamento tipo={partes.equipamento} aoTrocar={() => irPara('equipamento')} /> : null;
   const naoFecha = aba === 'anilhas' ? pronta?.naoFecha : null;
@@ -352,19 +384,26 @@ export function FolhaDoAparelho({ numero, exercicioId, exercicio, tipo, modalida
 
   return (
     <Folha visivel lateral detalhe titulo={titulo} subtitulo={subtitulo}
-      iconeDoTitulo={podeVoltar ? <IconeBotao Icone={ArrowLeft} rotulo="Voltar para a carga" moldura aoTocar={voltar} /> : undefined}
+      iconeDoTitulo={podeVoltar ? <IconeBotao Icone={ArrowLeft} rotulo={pai === 'alavanca' ? 'Voltar para a alavanca' : pai === 'ajustes' || !aba ? 'Voltar para os ajustes' : 'Voltar para a carga'} moldura aoTocar={voltar} /> : undefined}
       aoFechar={podeVoltar ? voltar : fechar} aoFecharNoX={fechar} rodape={acaoDaTela}>
       {trocouDeTela ? <InicioDaTela key={tela} rotulo={titulo} /> : null}
       {tela === 'equipamento' ? (
         <OndeFicaOPeso tipo={partes.equipamento} academia={academia} aoEscolher={trocarEquipamento} />
       ) : tela === 'anilhas' ? (
         <MinhasAnilhas marcadas={minhas} aoMudar={setMarcadas} />
+      ) : tela === 'outro' ? (
+        <OutroAjuste novo={novo} erro={tentouAdicionar ? erroDoNovo : null} campoDoNome={campoDoAjuste} aoMudar={setNovo} />
+      ) : tela === 'alavanca' ? (
+        <AlavancaDeResistencia f={f} presa={presa} aoMudar={mudar} aoAumentar={() => mudar({ perfis: comMaisUmaPosicao(f.perfis, salvas, novoUid()) })} aoNomear={() => irPara('nomes')} />
+      ) : tela === 'nomes' ? (
+        <NomesDasPosicoes f={f} aoMudar={mudar} />
       ) : naTelaDeAjustes ? (
         <>
           {aba ? null : equipamento}
           <AjustesDaMaquina f={f} aoMudar={mudar} maquinas={maquinas} maquinaId={id} nomeAutomatico={nova.apelido} editando={editando} aoEditar={setEditando}
             erro={tentou ? erros.ajustes ?? null : null} campoComErro={campoDoAjuste} conflitos={conflitos} aoEscolher={escolher} aoAdicionar={() => novaMaquina(true)}
-            aoArquivar={id && doExercicio.some((a) => a.id === id) ? () => { aoArquivar(id); novaMaquina(false); } : null} aoResolver={resolver} podeTerSeletor={!!aba} />
+            aoArquivar={id && doExercicio.some((a) => a.id === id) ? () => { aoArquivar(id); novaMaquina(false); } : null} aoResolver={resolver}
+            aoAbrirOutro={() => irPara('outro')} aoAbrirAlavanca={() => irPara('alavanca')} podeTerAlavanca={!!aba} />
           {aba ? null : tirar}
           {tentou && nadaASalvar && !aba ? <MensagemDeErro erro="Anote pelo menos um ajuste." /> : null}
         </>
@@ -419,8 +458,11 @@ export function FolhaDoAparelho({ numero, exercicioId, exercicio, tipo, modalida
         </View>
       )}
       {aviso}
-      <AvisoSairSemSalvar visivel={avisandoDaCarga} aoContinuar={() => setAvisandoDaCarga(false)} aoSair={() => { setAvisandoDaCarga(false); usar(true); }}
-        textos={{
+      <AvisoSairSemSalvar visivel={!!avisando} aoContinuar={() => { setAvisando(null); if (avisando?.de === 'ajuste') irPara('outro'); }}
+        aoSair={() => { setAvisando(null); usar(avisando?.de === 'carga' || !!avisando?.semACarga, true); }}
+        textos={avisando?.de === 'ajuste' ? {
+          titulo: 'Salvar sem esse ajuste?', sair: 'Salvar sem esse ajuste', mensagem: 'Você começou um ajuste em "Outro ajuste" e não tocou em "Adicionar".',
+        } : {
           titulo: 'Salvar sem esse peso?', sair: 'Salvar sem esse peso',
           mensagem: cargaNoOutro === 'anilhas' ? 'As anilhas que você montou não entram na série. Para usar, toque em "Trocar" e volte para o equipamento com anilhas.' : 'O peso que você pôs no pino não entra na série. Para usar, toque em "Trocar" e volte para "Máquina de pino".',
         }} />

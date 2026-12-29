@@ -26,7 +26,7 @@ export interface CargaEAjustesDoExercicio {
     exercicioId: string;
     /** Data do treino: a confirmação de uma data anterior não substitui a mais recente. */
     data: string;
-    /** A montagem desta série da última vez: é contra ela que a mudança de posição do seletor é sinalizada. */
+    /** A montagem desta série da última vez: é contra ela que a mudança de posição da alavanca é sinalizada. */
     daUltimaVez: MontagemDoAparelho | null;
   } | null;
 }

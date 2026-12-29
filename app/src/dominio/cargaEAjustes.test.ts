@@ -1,6 +1,6 @@
 import { formularioDaMontagem, type Aparelho, type MontagemDoAparelho, type SuporteDeAnilhas } from './aparelho';
 import {
-  aoLigarLadosIguais, comAnilhaNaPilha, comUnidadeNoPino, contaDoPino, contaDosLados, daUltimaVez, ladosIguais, maquinaNova, maquinasDoExercicio, mesmosLados,
+  aoLigarLadosIguais, comAnilhaNaPilha, comUnidadeNoPino, contaDoPino, contaDosLados, daUltimaVez, erroDoNovoAjuste, ladosIguais, maquinaNova, maquinasDoExercicio, mesmosLados,
   montagemDaFolha, partesDaFolha, registroParaRepetir, resumoDaLinha, resumoDosAjustes, rodapeDaFolha, usaSuportes,
 } from './cargaEAjustes';
 import { cargaDigitada } from './cargaDigitada';
@@ -265,4 +265,11 @@ describe('registroParaRepetir', () => {
     const r = registroParaRepetir({ hoje: { carga: 60, montagem: montagem(), concluida: true }, mesmaPrescricao: true, ultima: { carga: 70, montagem: montagem() }, guardada: null, aparelhos: [aparelho('a1', true)] });
     expect(r).toEqual({ montagem: null, cargaExtra: null, carga: 70, deHoje: false });
   });
+});
+
+it('"Outro ajuste" só entra com nome e posição, até o teto de ajustes da máquina', () => {
+  expect(erroDoNovoAjuste({ nome: '  ', posicao: 3 }, 0)?.campo).toBe('nome');
+  expect(erroDoNovoAjuste({ nome: 'Rolo do pé', posicao: null }, 0)?.campo).toBe('posicao');
+  expect(erroDoNovoAjuste({ nome: 'Rolo do pé', posicao: 0 }, 5)).toBeNull();
+  expect(erroDoNovoAjuste({ nome: 'Rolo do pé', posicao: 3 }, 6)?.erro).toBe('Cada máquina guarda até 6 ajustes. Remova um antes.');
 });

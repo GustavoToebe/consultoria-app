@@ -3,7 +3,7 @@
  * conta, os rótulos, o "Da última vez" e a primeira máquina. O formato gravado é o de `aparelho` e `unidadeDeCarga`.
  */
 import {
-  aparelhosDoExercicio, ANILHAS_POR_SUPORTE_MAXIMO, comAnilha, copiarLado, lerMontagem, montagemDoFormulario, PREFIXO_DA_PRIMEIRA_MAQUINA,
+  AJUSTES_MAXIMO, aparelhosDoExercicio, ANILHAS_POR_SUPORTE_MAXIMO, comAnilha, copiarLado, lerMontagem, montagemDoFormulario, PREFIXO_DA_PRIMEIRA_MAQUINA,
   semAparelho, subtotalDoLado, temAnilhas, textoDoAjuste, textoDoPerfil, textoDosLados, totalDaMontagem,
   type AjusteDoAparelho, type Aparelho, type FormularioDaMontagem, type MontagemDoAparelho, type PerfilDeResistencia, type SuporteDeAnilhas,
 } from './aparelho';
@@ -199,6 +199,18 @@ export function maquinaNova(aparelhos: readonly Aparelho[], exercicioId: string,
 
 /** Os ajustes que a tela oferece prontos; "Outro ajuste" recebe o nome do aluno. */
 export const AJUSTES_COMUNS: readonly string[] = ['Banco', 'Encosto', 'Apoio do peito'];
+
+/** Os nomes que a tela "Outro ajuste" sugere; só preenchem o campo. */
+export const NOMES_SUGERIDOS: readonly string[] = ['Rolo do pé', 'Apoio da coxa', 'Altura da polia', 'Pegada'];
+
+export interface NovoAjuste { nome: string; posicao: number | null }
+
+/** O que falta para "Adicionar" em "Outro ajuste"; nulo = pode entrar. `quantos` = os que a máquina já tem. */
+export function erroDoNovoAjuste({ nome, posicao }: NovoAjuste, quantos: number): { campo: 'nome' | 'posicao'; erro: string } | null {
+  if (!nome.trim()) return { campo: 'nome', erro: 'Escreva o nome do ajuste ou toque numa sugestão.' };
+  if (posicao == null) return { campo: 'posicao', erro: 'Informe a posição com − e +.' };
+  return quantos >= AJUSTES_MAXIMO ? { campo: 'posicao', erro: `Cada máquina guarda até ${AJUSTES_MAXIMO} ajustes. Remova um antes.` } : null;
+}
 
 /** Ajuste oferecido pronto em que o aluno não chegou a pôr a posição: some ao gravar, sem virar erro. */
 export const semAjustesIntocados = (f: FormularioDaMontagem): FormularioDaMontagem => ({
