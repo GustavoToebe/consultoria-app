@@ -855,6 +855,10 @@ export const gravarDiaDeCiclo = (
     colica: string | null;
     sintomas: string[];
     observacao: string | null;
+    /** Só depois do aceite do texto atual. O PUT substitui o dia inteiro: o que não for mandado sai. */
+    energia?: import("../dominio/cicloMenstrual").EnergiaDoDia | null;
+    sono?: import("../dominio/cicloMenstrual").SonoDoDia | null;
+    humor?: import("../dominio/cicloMenstrual").HumorDoDia | null;
   },
 ) =>
   requisicao<import("./tipos").DiaDeCicloApi>(
@@ -893,6 +897,9 @@ export const apagarMomentoDoCiclo = (id: string) =>
     `/aluno/ciclo/momentos/${seg(id)}`,
     { metodo: "DELETE" },
   );
+/** "Agora não" no convite, e o aviso de revisão já visto. Vale em todos os aparelhos. */
+export const dispensarConviteDoCiclo = () =>
+  requisicao<void>("/aluno/ciclo/convite/dispensar", { metodo: "POST" });
 /** O arquivo é da titular: não passa por tela nem fica em memória além do download. */
 export const exportarMeuCiclo = () =>
   requisicao<unknown>("/aluno/ciclo/exportacao");
