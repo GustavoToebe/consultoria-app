@@ -13,10 +13,12 @@ import br.com.treinos.api.conta.DadosCobrancaDto.DadosCobrancaRequest;
 import br.com.treinos.api.conta.PagamentoTransparenteDto.GerarPixAsaasRequest;
 import br.com.treinos.api.conta.PagamentoTransparenteDto.PixAsaasResposta;
 import br.com.treinos.api.conta.PagamentoTransparenteDto.SituacaoCobrancaResposta;
+import br.com.treinos.api.dieta.PlanoDietaRepository;
 import br.com.treinos.api.equipe.PermissoesDoUsuario;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.termos.Termos;
+import br.com.treinos.api.treino.PlanoTreinoRepository;
 import br.com.treinos.api.web.Formatos;
 import br.com.plataforma.comum.web.BadRequestException;
 import br.com.plataforma.comum.web.ForbiddenException;
@@ -47,10 +49,12 @@ public class ContaService {
     private final ConsultoriaRepository consultorias;
     private final PermissoesDoUsuario permissoes;
     private final TransactionTemplate transacao;
+    private final PlanoTreinoRepository treinos;
+    private final PlanoDietaRepository dietas;
 
     public ContaService(FonteDaConta fonte, ContaLocalRepositorio contas, PlanoDaConsultoria plano, Auditoria auditoria,
                         UsuarioRepository usuarios, ConsultoriaRepository consultorias, PermissoesDoUsuario permissoes,
-                        PlatformTransactionManager transacoes) {
+                        PlatformTransactionManager transacoes, PlanoTreinoRepository treinos, PlanoDietaRepository dietas) {
         this.fonte = fonte;
         this.contas = contas;
         this.plano = plano;
@@ -59,6 +63,8 @@ public class ContaService {
         this.consultorias = consultorias;
         this.permissoes = permissoes;
         this.transacao = new TransactionTemplate(transacoes);
+        this.treinos = treinos;
+        this.dietas = dietas;
     }
 
     /**
@@ -172,6 +178,19 @@ public class ContaService {
                     "Completou os dados de cobrança da consultoria.");
         });
     }
+
+    /**
+     * O que a consultoria já montou, só em números (tela do fim do teste e escolha do plano). Alunos e equipe pela mesma
+     * contagem que aplica o limite do plano; treinos e dietas são os planos de alunos e os modelos não removidos.
+     */
+    @Transactional(readOnly = true)
+    public ResumoDaConta resumo() {
+        UUID consultoria = consultoria();
+        return new ResumoDaConta(plano.alunosAtivos(), plano.membrosDaEquipe(consultoria),
+                treinos.countByArquivadoFalse(), dietas.countByArquivadoFalse());
+    }
+
+    public record ResumoDaConta(long alunos, long equipe, long treinos, long dietas) {}
 
     /** Uso real contado agora, na consultoria da sessão, contra os limites de {@code direitos_locais}. */
     @Transactional(readOnly = true)

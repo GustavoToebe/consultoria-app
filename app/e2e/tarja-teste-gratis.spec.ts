@@ -46,6 +46,8 @@ for (const width of [390, 1280, 1366, 1920, 2560, 3440]) {
 test('o relógio chega ao fim com hora do servidor e nova leitura do plano pago remove a tarja', async ({ page }) => {
   await page.clock.install();
   let pago = false;
+  // O servidor manda a hora dele a cada `/eu`: depois do salto, ela também já passou do fim (o app relê na hora em que zera).
+  let passou = false;
   const base = await sessao(page, TREINADOR, {
     prazoTeste: { ...prazoTeste, servidorEm: '2026-12-22T02:59:30Z' }, permissoes,
     perfil: { id: 'p1', nome: 'Administrador', acessoTotal: true },
@@ -53,7 +55,8 @@ test('o relógio chega ao fim com hora do servidor e nova leitura do plano pago 
   const eu = (base['GET /eu'] as { corpo: Record<string, unknown> }).corpo;
   await simularApi(page, {
     ...base,
-    'GET /eu': (_p, route) => json(route, pago ? { ...eu, prazoTeste: undefined } : eu),
+    'GET /eu': (_p, route) => json(route, pago ? { ...eu, prazoTeste: undefined }
+      : passou ? { ...eu, prazoTeste: { ...prazoTeste, servidorEm: '2026-12-22T03:00:01Z' } } : eu),
     'GET /alunos': { corpo: { itens: [], total: 0, pagina: 0, tamanho: 20 } },
     'GET /minha-conta': erroApi(404, 'Conta ainda indisponível.'),
     'GET /minha-conta/consumo': erroApi(404, 'Conta ainda indisponível.'),
@@ -61,6 +64,7 @@ test('o relógio chega ao fim com hora do servidor e nova leitura do plano pago 
   });
   await page.goto('/treinador/alunos');
   await expect(page.getByRole('button', { name: /^Teste grátis · 00:00:/ })).toBeVisible();
+  passou = true;
   await page.clock.fastForward(31_000);
   // O `fastForward` às vezes não leva o `Date.now()` junto, e o `/eu` só é relido 10 s depois da última leitura: acerta a hora.
   await page.clock.setSystemTime(new Date((await page.evaluate(() => Date.now())) + 31_000));

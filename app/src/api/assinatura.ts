@@ -49,3 +49,15 @@ export function assinar(pedido: PedidoDeAssinatura, chave: string): Promise<Cobr
     limiteMs: 30_000,
   });
 }
+
+/** O que a consultoria já montou, só em números (`GET /minha-conta/resumo`, `CONTA_LER`). */
+export interface ResumoDaConta {
+  alunos: number;
+  equipe: number;
+  treinos: number;
+  dietas: number;
+}
+
+export function resumoDaConta(): Promise<ResumoDaConta> {
+  return requisicao<ResumoDaConta>('/minha-conta/resumo', { semCache: true });
+}

@@ -495,7 +495,7 @@ class SuporteDaCentralIntegrationTest extends AbstractIntegrationTest {
         }
         // Com o acesso do dono, o que o Início pede abre inteiro (nada de 403 para o suporte).
         for (String caminho : List.of("/eu", "/consultoria", "/painel?meus=false&dias=7", "/alunos", "/inscricoes", "/inscricoes/contagens",
-                "/atualizacoes/contagens", "/usuarios", "/auditoria", "/numeros")) {
+                "/atualizacoes/contagens", "/usuarios", "/auditoria", "/numeros", "/minha-conta/resumo")) {
             assertThat(status("GET", caminho, sessao)).as(caminho).isEqualTo(200);
         }
     }

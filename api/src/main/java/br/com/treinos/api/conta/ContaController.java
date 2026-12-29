@@ -56,6 +56,13 @@ public class ContaController {
         return service.minhaConta();
     }
 
+    /** Só contagens. Fora da lista do pagamento em atraso: aquela tela não mostra números. */
+    @PreAuthorize("hasAuthority('PERM_CONTA_LER')")
+    @GetMapping("/minha-conta/resumo")
+    public ContaService.ResumoDaConta resumo() {
+        return service.resumo();
+    }
+
     @PreAuthorize("hasAuthority('PERM_CONTA_LER')")
     @GetMapping("/minha-conta/consumo")
     public ConsumoPlanoDto consumo() {
