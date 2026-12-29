@@ -9,7 +9,7 @@ Quem está no teste de 7 dias vê quanto falta, é avisado antes do fim e, no fi
 | # | Decisão | Valor | Quem decidiu |
 | --- | --- | --- | --- |
 | D1 | Corte | (1) planos e tela do fim; (2) cartão do Início e janela; (3) avisos por e-mail e notificação; (4) telas da equipe e do aluno | Gustavo (pedido) |
-| D2 | Fonte de nome, preço e limites | `app/src/dominio/planos.ts` no fluxo do WhatsApp (Starter 59,90 até 30 e 1 pessoa; Premium 79,90 até 50 e 3; Pro 189,90 sem limite e 10). O fluxo online continua com a lista da Central. **Não bate com o seed da Central** (`V3__catalogo_starter_premium_pro.sql`: Starter 79,90, Premium 99,90 e 150 alunos, Pro 189,90); o que vale no painel da Central precisa ser conferido | Claude (o pedido proíbe mudar preço) |
+| D2 | Fonte de nome, preço e limites | `app/src/dominio/planos.ts` no fluxo do WhatsApp (Starter 59,90 até 30 e 2 pessoas; Premium 79,90 até 50 e 5; Pro 189,90 sem limite e 10). O fluxo online continua com a lista da Central. Central conferida em 29/12: mesmos preços e limites (D16) | Gustavo (D16) |
 | D3 | Contagem | `GET /minha-conta/resumo` (`CONTA_LER`): alunos ativos e equipe (a mesma conta que aplica o limite), treinos e dietas = planos de alunos e modelos não removidos. Fora da lista do pagamento em atraso | Claude |
 | D4 | Recomendado | O menor plano que comporta alunos **e** equipe; sem contagem, ou se nenhum comporta, nada escolhido e sem selo; com zero aluno, escolhido sem a frase | pedido + Claude (zero) |
 | D4b | Equipe por plano | 2, 5 e 10 (a landing já mostra; o limite de verdade vem da Central, `membros_equipe`) | Gustavo (29/12) |
@@ -34,5 +34,5 @@ Quem está no teste de 7 dias vê quanto falta, é avisado antes do fim e, no fi
 - Mudar preço, ligar chave, mexer na Central ou na VPS.
 
 ## O que ficou para trás
-- Conferir no painel da Central os preços e limites (D2).
+- Preços e limites da Central conferidos em 29/12 (D2).
 - No celular com a chave desligada, o "Pagar pelo WhatsApp" das faturas continua como antes (o pedido cita planos, preços e contratar).
