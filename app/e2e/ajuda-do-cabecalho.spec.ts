@@ -162,7 +162,7 @@ const PERMISSOES_DA_VARREDURA = [
   'FINANCEIRO_LER', 'FINANCEIRO_ALTERAR', 'BIBLIOTECA_LER', 'BIBLIOTECA_ALTERAR', 'AGENDA_LER', 'AGENDA_ALTERAR', 'ATUALIZACAO_LER',
   'ATUALIZACAO_RESPONDER', 'WHATSAPP_ALTERAR', 'VITRINE_LER', 'VITRINE_ALTERAR', 'COMUNIDADE_LER', 'COMUNIDADE_ALTERAR', 'REGISTRO_LER',
   'TREINO_LER', 'TREINO_ALTERAR', 'TREINO_PUBLICAR', 'DIETA_LER', 'DIETA_ALTERAR', 'ERGOGENICO_LER', 'IMPORTACAO_LER', 'IMPORTACAO_ALTERAR', 'USUARIO_LER', 'PERFIL_LER',
-  'CONTRATO_LER', 'CONTRATO_ALTERAR', 'SATISFACAO_LER',
+  'CONTRATO_LER', 'CONTRATO_ALTERAR', 'SATISFACAO_LER', 'WHATSAPP_CONVERSAS_VER',
 ];
 const ALUNO_DA_FICHA = 'a0000000-0000-4000-8000-000000000002';
 const MOBILIDADE_ID = 'p0000000-0000-4000-8000-0000000000m1';
@@ -200,6 +200,7 @@ const TELAS: TelaDaVarredura[] = [
   { caminho: '/treinador', titulo: 'Início', secao: 'inicio' },
   { caminho: '/treinador/alunos', titulo: 'Alunos', secao: 'alunos' },
   { caminho: '/treinador/atualizacoes', titulo: 'Atualizações', secao: 'atualizacoes' },
+  { caminho: '/treinador/mensagens', titulo: 'Mensagens', secao: 'mensagens' },
   // 15/12: o ⓘ com a regra, as faixas e o aviso (sem seção de Ajuda própria).
   { caminho: '/treinador/sem-registro', titulo: 'Sem registro', secao: null },
   { caminho: '/treinador/agenda', titulo: 'Agenda', secao: 'agenda' },
@@ -253,12 +254,15 @@ async function abrirVarredura(page: Page, largura: number, caminho: string, extr
   await page.setViewportSize({ width: largura, height: largura < 768 ? 844 : 800 });
   const { errosDaPagina } = await simularApi(page, {
     ...(await sessao(page, TREINADOR, {
-      permissoes: PERMISSOES_DA_VARREDURA, pagamentosHabilitados: true, vitrineHabilitada: true, whatsappHabilitado: true, contratosHabilitados: true, regrasAtencaoHabilitada: true,
+      permissoes: PERMISSOES_DA_VARREDURA, pagamentosHabilitados: true, vitrineHabilitada: true, whatsappHabilitado: true, contratosHabilitados: true, regrasAtencaoHabilitada: true, whatsappConversasHabilitado: true,
       perfil: { id: 'p1', nome: 'Administrador', acessoTotal: true },
     })),
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
     [`GET /alunos/${ALUNO_DA_FICHA}`]: { corpo: { id: ALUNO_DA_FICHA, nome: 'Aluna Fictícia', email: 'aluna@exemplo.test', ativo: true, temAcesso: true, versao: 1, anonimizado: false } },
+    'GET /whatsapp/conversas': { corpo: { conversas: [], proximoCursor: null } },
+    'GET /whatsapp/conversas/situacao': { corpo: { situacao: 'NAO_CONECTADA' } },
+    'GET /whatsapp/conversas/contadores': { corpo: { naoLidas: 0 } },
     // Contrato digital ligado: os modelos e os contratos da ficha, vazios.
     'GET /contratos/modelos': { corpo: [] },
     'GET /alunos/{id}/contratos': { corpo: [] },

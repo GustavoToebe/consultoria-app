@@ -67,10 +67,12 @@ const DESTINOS_DO_TOQUE: Readonly<Record<string, string>> = {
   nota: DESTINO_DO_TOQUE_DE_NOTA,
   cobranca: DESTINO_DO_TOQUE_DE_COBRANCA,
   pausa: DESTINO_DO_TOQUE_DE_PAUSA,
+  // Mensagem nova no WhatsApp: abre a lista, e nunca uma conversa (o push não diz qual).
+  conversa: '/treinador/mensagens',
 };
 
 /**
- * Regra pura: só o toque no corpo (ação padrão) de um push `atencao`, `nota`, `cobranca` ou `pausa` leva ao destino; o resto
+ * Regra pura: só o toque no corpo (ação padrão) de um push `atencao`, `nota`, `cobranca`, `pausa` ou `conversa` leva ao destino; o resto
  * (compromisso, lembrete local) não.
  */
 export function destinoDoToque(resposta: RespostaDoToque, acaoPadrao: string): string | null {

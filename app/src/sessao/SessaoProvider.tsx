@@ -33,7 +33,7 @@ import { prazoVenceu } from '../dominio/prazoDeAcesso';
 import { criarRecargaDoPerfil, perfilAtualizado, perfilDoEu, type PerfilDaSessao } from '../dominio/perfilDaSessao';
 import type { CorpoDadosCobranca } from '../dominio/dadosCobrancaPendentes';
 import { temFuncionalidade as conferirFuncionalidade } from '../dominio/funcionalidadesDoPlano';
-import { pode as conferirPermissao } from '../dominio/permissoes';
+import { pode as conferirPermissao, podeNaSessao } from '../dominio/permissoes';
 import { varrerFilasRetidas } from '../offline/filasRetidas';
 import { avisoNoCelularLigado } from '../aluno/push/avisoLigado';
 import { registrarPushDoAparelho, removerPushDoAparelho } from '../aluno/push/pushNativo';
@@ -760,7 +760,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       perfilEquipe:perfil?.perfil??null,
       soAlunosProprios:perfil?.perfil?.soAlunosProprios===true,
       aceitarConviteEquipe:async(codigo,senha,codigoEmail)=>abrir(await rotas.aceitarConviteEquipe(codigo,senha,codigoEmail)),
-      pode:(codigo)=>conferirPermissao(perfil?.permissoes,codigo),
+      pode:(codigo)=>podeNaSessao(perfil,codigo),
       temFuncionalidade:(codigo)=>conferirFuncionalidade(perfil?.funcionalidadesDoPlano,codigo),
       funcionalidadesDoPlano:perfil?.funcionalidadesDoPlano,
       pagamentosHabilitados:perfil?.pagamentosHabilitados===true,

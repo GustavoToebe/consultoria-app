@@ -116,6 +116,13 @@ nome nunca no endereço.
 - PR 6: `GET /whatsapp/conversas/modelos`, `POST /whatsapp/conversas/{id}/modelos`; o prazo da janela vem em `respostaLivreAte`.
 - Como a tela se atualiza: consulta periódica pelo cursor `depois`, só com a tela visível (sem biblioteca nova); a tela escolhe o
   mecanismo que o app já usa.
+- **D20 (telas):** uma rota só, `/treinador/mensagens`. A conversa aberta, a busca e o rascunho ficam na memória: nada vai a endereço,
+  título de aba ou aparelho, então recarregar a página volta para a lista. *A confirmar.*
+- **D21 (portão no app):** `podeNaSessao` (`dominio/permissoes`) responde falso às duas permissões com a chave desligada ou em sessão de
+  suporte: menu, atalho do Perfil, aba, Ajuda, editor de perfis, rota e contador somem juntos e nenhum pedido sai.
+- **D22 (fora das 24 horas):** o campo dá lugar ao motivo e a "Continuar no celular" (`wa.me` só com o número, sem o texto digitado).
+  Modelos entram no T-006.
+
 - ✓ Push: texto fixo "Nova mensagem", sem nome nem conteúdo.
 
 ## Passos
@@ -123,6 +130,7 @@ nome nunca no endereço.
 |---|---|---|---|---|---|
 | T-001 | Plano, chave, banco e conexão (token manual, `account_update`) | — | Feito, falta revisão separada | Testes de isolamento e permissão verdes | 29/12, sem commit: 127 testes das classes da área verdes (`mvn test` filtrado; a lista de descrições do Flyway foi corrigida e a classe rodou de novo) |
 | T-002 | Receber e enviar texto, lista e conversa | T-001 | Feito, falta revisão separada | Webhook repetido, fora de ordem e de número desconhecido não duplica nem derruba; anonimizar, excluir conta e exportar cobrem as conversas | 29/12, sem commit: `mvn test` filtrado, 244 testes das classes da área; 4 falharam (texto cifrado sem a consultoria na conversa nova, 3; lista de seções omitidas na exportação, 1), corrigidos e as 2 classes rodaram verdes |
+| T-002b | Telas: lista e conversa com texto | T-002 | Feito, falta revisão separada | Com a chave desligada ou sem permissão nada aparece e nenhum pedido sai; nada da conversa em endereço, título ou aparelho | 29/12, sem commit, sobre `b31043c70`: `e2e/mensagens.spec.ts` 37 verdes (390, 1280, 1440 e 1920 px; claro e escuro; API simulada); guarda de faixa vazia, ⓘ da tela e menu no PC, 33 verdes; jest relacionado, 437 verdes; `FerramentasDeAjudaTest`, 5 verdes. Não visto: iOS e Android, temas areia e contraste alto, API de verdade. Capturas fora do repositório |
 | T-003 | Mídia | T-002 | A fazer | Bucket privado, sem metadados, tipos e tamanho limitados | — |
 | T-004 | Conversas antigas | T-002 | A fazer | Três fases fora de ordem, recusa, reinício no meio | — |
 | T-005 | Sobre o aluno, sem cadastro, ficha e Interessados | T-002 | A fazer | Sem cadastro só o dono vê; dois com o mesmo número, pergunta | — |
@@ -133,7 +141,7 @@ nome nunca no endereço.
 - Texto, telefone, nome e mídia nunca em log, auditoria, endereço, push ou erro; texto cifrado no banco.
 - Antes de ligar: decidir a retenção da conversa de um interessado apagado.
 - Antes de ligar: tirar o envio à Meta da thread dos jobs agendados (`ConversasDaFila`).
-- Antes de ligar: esconder `WHATSAPP_CONVERSAS_VER` e `_RESPONDER` no editor de perfis enquanto a chave estiver desligada.
+- ✓ T-002b: `WHATSAPP_CONVERSAS_VER` e `_RESPONDER` ficam fora do editor de perfis enquanto a chave estiver desligada.
 - Antes de ligar: o proxy de produção (Caddy, no repositório da Central) precisa aceitar 3 MB em `/publico/whatsapp/meta`.
 - Antes de ligar: conferir com o número de teste os formatos de edição, apagada e eco do celular (`AplicadorDeEventos`), escritos sem
   exemplo conferido.
@@ -158,14 +166,15 @@ nome nunca no endereço.
 - Variáveis: `TREINOS_WHATSAPP_CONVERSAS_HABILITADO`, `_CHAVES` (`id:base64` de 32 bytes), `_CHAVE_ATIVA`, `_TOKEN_MANUAL`,
   `TREINOS_WHATSAPP_META_APP_SECRET`, `TREINOS_WHATSAPP_META_VERIFY_TOKEN`. Nenhuma tem valor no git.
 - Teste: no painel do app, WhatsApp › Configuração da API, pegue o número de teste, o Phone Number ID, o ID da conta e um token; com a
-  chave e o token manual ligados, `PUT /whatsapp/conversas/conexao` como Administrador. Ainda não há tela: mande mensagem ao número de
-  teste, confira `GET /whatsapp/conversas` e responda por `POST .../mensagens`. Desligue o token manual depois do teste.
+  chave e o token manual ligados, `PUT /whatsapp/conversas/conexao` como Administrador. Mande mensagem ao número de
+  teste e responda em `/treinador/mensagens`. Desligue o token manual depois do teste.
 - Produção (antes do PR 7): verificação da empresa, Provedor de Tecnologia, Análise do App e a configuração do Cadastro Incorporado
   (`config_id`).
 
 ## Retomada
-- Feito: PR 1 (commit no ramo `mensagens-servidor`) e PR 2 (ramo `mensagens-conversas`, sem commit); testes das classes da área verdes.
+- Feito: PR 1 (commit no ramo `mensagens-servidor`), PR 2 (ramo `mensagens-conversas`) e as telas (ramo `mensagens-telas`, sobre
+  `b31043c70`, sem commit); testes das classes da área verdes.
   `typecheck`, `lint`, `jest` (inclusive a paridade do catálogo de permissões) e `mvn verify` inteiro ficam para o lote.
-- Próximo passo: revisão independente (migrations, tenant, permissão, webhook e LGPD) e fila de lotes; depois T-003 e a tela (T-005/T-006).
+- Próximo passo: revisão independente (migrations, tenant, permissão, webhook e LGPD) e fila de lotes; depois T-003 e as telas de T-005 e T-006.
 - Vale enquanto: a documentação da Meta acima (29/12/2026) e a base `35816b8fb`. Renumerar V441 a V443 e V451 no merge e ajustar o total
   nos testes e em `docs/regras/api-migrations.md`.

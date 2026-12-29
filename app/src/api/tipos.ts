@@ -3135,3 +3135,62 @@ export interface AcessoDoAluno {
   contrato: { plano: string | null; modo: string; renovaEm: string | null; recorrente: boolean } | null;
   financeiroVisivel: boolean;
 }
+
+/** Mensagens (conversas pelo WhatsApp dentro do app, `ConversasDtos`): só com `whatsappConversasHabilitado`. */
+export type FiltroDasConversas = 'TODAS' | 'NAO_LIDAS' | 'ALUNOS' | 'INTERESSADOS' | 'SEM_CADASTRO';
+export type VinculoDaConversa = 'ALUNO' | 'INTERESSADO' | 'SEM_CADASTRO';
+export type TipoDaMensagem =
+  | 'TEXTO' | 'IMAGEM' | 'VIDEO' | 'AUDIO' | 'DOCUMENTO' | 'FIGURINHA' | 'LOCALIZACAO' | 'CONTATO' | 'REACAO' | 'MODELO' | 'NAO_SUPORTADA';
+export type SituacaoDaMensagem = 'RECEBIDA' | 'ENVIANDO' | 'ENVIADA' | 'ENTREGUE' | 'LIDA' | 'NAO_ENVIADA' | 'CONFERIR';
+export type SituacaoDaConexaoDoWhatsApp = 'NAO_CONECTADA' | 'CONECTANDO' | 'TRAZENDO' | 'CONECTADA' | 'ATENCAO' | 'DESCONECTADA' | 'ERRO';
+
+export interface ConversaResumo {
+  id: string;
+  nome: string | null;
+  /** Só dígitos, com o país na frente, como a Meta manda. Nulo quando ela não informou. */
+  telefone: string | null;
+  vinculo: VinculoDaConversa;
+  alunoId: string | null;
+  inscricaoId: string | null;
+  previa: { tipo: TipoDaMensagem; texto: string | null; daConsultoria: boolean; apagada: boolean } | null;
+  ultimaMensagemEm: string;
+  naoLidas: number;
+  arquivada: boolean;
+  /** Até quando dá para responder com texto livre (24 h da última mensagem da pessoa). Nulo = ela nunca escreveu. */
+  respostaLivreAte: string | null;
+}
+
+export interface PaginaDeConversas {
+  conversas: ConversaResumo[];
+  proximoCursor: string | null;
+}
+
+export interface MensagemDaConversa {
+  id: string;
+  /** O id que o app deu ao enviar: reenviar o mesmo não duplica. */
+  idDoAparelho: string | null;
+  origem: 'CONTATO' | 'APP' | 'CELULAR' | 'AVISO';
+  tipo: TipoDaMensagem;
+  situacao: SituacaoDaMensagem;
+  /** Código do que houve com o envio (`dominio/mensagens`, `motivoDoEnvio`). */
+  motivo: string | null;
+  /** O texto, a legenda da mídia ou, na `REACAO`, o emoji. */
+  texto: string | null;
+  autorId: string | null;
+  autorNome: string | null;
+  /** A mensagem citada ou, na `REACAO`, a que recebeu o emoji. */
+  respondeA: string | null;
+  importada: boolean;
+  enviadaEm: string;
+  editadaEm: string | null;
+  apagadaEm: string | null;
+}
+
+export interface PaginaDeMensagens {
+  /** Da mais antiga para a mais nova. */
+  mensagens: MensagemDaConversa[];
+  /** Cursor da página anterior; nulo = não há mais antigas. */
+  antes: string | null;
+  /** O `depois` da próxima consulta das mudanças. */
+  sincronizadoAte: string;
+}

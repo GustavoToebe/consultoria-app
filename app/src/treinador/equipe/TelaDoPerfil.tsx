@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { SearchX } from 'lucide-react-native';
 
 import { catalogoPermissoes, perfisEquipe } from '../../api/rotas';
+import { catalogoDaInstalacao } from '../../dominio/permissoes';
 import { motivoSemEditarPerfil, podeEditarPerfil } from '../../dominio/perfilEquipe';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { LARGURA_LISTA } from '../../tema/tokens';
@@ -25,7 +26,7 @@ const voltarParaALista = () => router.replace(LISTA_DE_PERFIS);
 export function TelaDoPerfil({ id, secoesAbertas }: { id: string; secoesAbertas: readonly string[] }) {
   const novo = id === 'novo';
   const ator = useAtorEquipe();
-  const { temFuncionalidade } = useSessao();
+  const { temFuncionalidade, whatsappConversasHabilitado } = useSessao();
   const { dados, erro, recarregar } = useCarregar('perfil-de-acesso', async () => {
     const [perfis, catalogo] = await Promise.all([perfisEquipe(), catalogoPermissoes()]);
     return { perfis, catalogo };
@@ -33,7 +34,7 @@ export function TelaDoPerfil({ id, secoesAbertas }: { id: string; secoesAbertas:
   const perfil = novo ? null : dados?.perfis.find((p) => p.id === id);
 
   if (dados && (novo ? temFuncionalidade('EQUIPE') : perfil && podeEditarPerfil(ator, perfil))) {
-    return <EditorDePerfil key={id} inicial={perfil ?? null} catalogo={dados.catalogo} secoesAbertas={secoesAbertas} />;
+    return <EditorDePerfil key={id} inicial={perfil ?? null} catalogo={catalogoDaInstalacao(dados.catalogo, whatsappConversasHabilitado)} secoesAbertas={secoesAbertas} />;
   }
 
   const titulo = novo ? 'Novo perfil' : 'Editar perfil';
