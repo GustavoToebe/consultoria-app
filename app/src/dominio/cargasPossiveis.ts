@@ -1,6 +1,7 @@
 /**
  * Cargas que o aluno consegue montar na academia dele (plano `docs/planos/academia-e-cargas-possiveis-21-12.md`).
- * Regra pura, sem tela, sem API: o inventário mora no aparelho (`dominio/preferencias.ts`) e tudo aqui é em kg.
+ * Regra pura, sem tela, sem API: o inventário mora nas preferências do aluno (e na conta dele, `dominio/academiaSincronizada`),
+ * os pesos de cada máquina de pino no cadastro dela (`dominio/pilhaDaMaquina`), e tudo aqui é em kg.
  *
  * Decisões do Gustavo (21/12): só as anilhas contam (a barra e o carrinho ficam fora do total); equipamentos barra, placas
  * por lado, pilha, pilha com pesos auxiliares e halteres; uma academia só, sem limite de anilhas. Sem inventário nada muda:
@@ -40,10 +41,8 @@ export const opcoesDeEquipamento = (academia: Academia | null, atual: TipoDeEqui
   TIPOS_DE_EQUIPAMENTO.filter((t) => t !== 'PILHA_COM_AUXILIARES' || t === atual || !!academia?.pilha.auxiliaresKg.length)
     .map((valor) => ({ valor, rotulo: NOME_DO_EQUIPAMENTO[valor], detalhe: DETALHE_DO_EQUIPAMENTO[valor] }));
 
-/** Pilha (anel de pesos da máquina): o passo é o que o aluno informa; o máximo e os auxiliares são opcionais. */
+/** O que a academia tem para as pilhas; as placas de cada máquina ficam no cadastro dela. */
 export interface PilhaDaAcademia {
-  passoKg: number | null;
-  maximoKg: number | null;
   /** Pesos soltos (ex.: 1 e 2,5) que se somam à pilha, cada um no máximo uma vez. */
   auxiliaresKg: number[];
 }
@@ -84,10 +83,6 @@ function pesosDe(valor: unknown, maximo: number, ordem: 'asc' | 'desc'): number[
   return unicos.slice(0, maximo);
 }
 
-function pesoOuNulo(valor: unknown): number | null {
-  return pesoDoInventarioValido(valor) ? deCentesimos(emCentesimos(valor)) : null;
-}
-
 /** A academia salva (ou qualquer lixo): valor inválido sai, tudo vazio = sem academia (`null`). Sem leitura de formato velho. */
 export function normalizarAcademia(qualquer: unknown): Academia | null {
   if (!qualquer || typeof qualquer !== 'object' || Array.isArray(qualquer)) return null;
@@ -95,10 +90,10 @@ export function normalizarAcademia(qualquer: unknown): Academia | null {
   const p = o.pilha && typeof o.pilha === 'object' && !Array.isArray(o.pilha) ? (o.pilha as Record<string, unknown>) : {};
   const academia: Academia = {
     anilhasKg: pesosDe(o.anilhasKg, ANILHAS_MAXIMO, 'desc'),
-    pilha: { passoKg: pesoOuNulo(p.passoKg), maximoKg: pesoOuNulo(p.maximoKg), auxiliaresKg: pesosDe(p.auxiliaresKg, AUXILIARES_MAXIMO, 'asc') },
+    pilha: { auxiliaresKg: pesosDe(p.auxiliaresKg, AUXILIARES_MAXIMO, 'asc') },
     halteresKg: pesosDe(o.halteresKg, HALTERES_MAXIMO, 'asc'),
   };
-  const vazia = academia.anilhasKg.length === 0 && academia.pilha.passoKg == null && academia.pilha.auxiliaresKg.length === 0 && academia.halteresKg.length === 0;
+  const vazia = academia.anilhasKg.length === 0 && academia.pilha.auxiliaresKg.length === 0 && academia.halteresKg.length === 0;
   return vazia ? null : academia;
 }
 
@@ -109,9 +104,10 @@ export function faltaNaAcademia(tipo: TipoDeEquipamento, academia: Academia | nu
     case 'BARRA':
     case 'PLACAS_POR_LADO':
       return academia.anilhasKg.length > 0 ? null : 'Informe as anilhas da academia.';
+    // As placas são de cada máquina: quem as pede é a folha "Carga e ajustes".
     case 'PILHA':
     case 'PILHA_COM_AUXILIARES':
-      return academia.pilha.passoKg != null ? null : 'Informe o passo da pilha.';
+      return null;
     case 'HALTER':
       return academia.halteresKg.length > 0 ? null : 'Informe os halteres da academia.';
   }
@@ -153,15 +149,13 @@ function totaisComAnilhas(anilhasKg: readonly number[]): Uint8Array {
   });
 }
 
-/** Totais da pilha: passo × k (até o máximo, se informado) mais qualquer subconjunto dos auxiliares. */
-function totaisDaPilha(pilha: PilhaDaAcademia, comAuxiliares: boolean): Uint8Array {
-  const passo = emCentesimos(pilha.passoKg as number);
-  const maximo = pilha.maximoKg != null ? emCentesimos(pilha.maximoKg) : LIMITE_CENTESIMOS;
-  const aux = comAuxiliares ? pilha.auxiliaresKg.map(emCentesimos) : [];
-  return grade(`P:${passo}:${maximo}:${aux.join(',')}`, (reach) => {
+/** Totais da pilha de uma máquina: cada placa mais qualquer subconjunto dos pesos soltos. */
+function totaisDaPilha(placasKg: readonly number[], auxiliaresKg: readonly number[]): Uint8Array {
+  const aux = auxiliaresKg.map(emCentesimos);
+  return grade(`P:${placasKg.join(',')}:${aux.join(',')}`, (reach) => {
     const somas = new Set<number>([0]);
     for (const a of aux) for (const s of [...somas]) somas.add(s + a);
-    for (const s of somas) for (let v = s; v <= Math.min(maximo + s, LIMITE_CENTESIMOS); v += passo) reach[v] = 1;
+    for (const s of somas) for (const p of placasKg) if (emCentesimos(p) + s <= LIMITE_CENTESIMOS) reach[emCentesimos(p) + s] = 1;
   });
 }
 
@@ -204,22 +198,17 @@ function sobre(reach: Uint8Array): CargasPossiveis {
 }
 
 /**
- * As cargas montáveis do `tipo` na `academia`, ou `null` quando falta o cadastro (`faltaNaAcademia`): sem inventário do
- * equipamento o app não sugere nada diferente do de hoje. Pilha com auxiliares sem nenhum auxiliar vale como pilha simples.
+ * As cargas montáveis do `tipo`, ou `null` quando falta o cadastro: sem inventário do equipamento o app não sugere nada
+ * diferente do de hoje. Na máquina de pino valem as placas dela (`placasKg`, `kgDasPlacas`), com ou sem academia; pilha com
+ * auxiliares sem nenhum auxiliar vale como pilha simples.
  */
-export function cargasPossiveis(tipo: TipoDeEquipamento, academia: Academia | null): CargasPossiveis | null {
-  if (!academia || faltaNaAcademia(tipo, academia) != null) return null;
-  switch (tipo) {
-    case 'BARRA':
-    case 'PLACAS_POR_LADO':
-      return sobre(totaisComAnilhas(academia.anilhasKg));
-    case 'PILHA':
-      return sobre(totaisDaPilha(academia.pilha, false));
-    case 'PILHA_COM_AUXILIARES':
-      return sobre(totaisDaPilha(academia.pilha, true));
-    case 'HALTER':
-      return sobre(totaisDosHalteres(academia.halteresKg));
+export function cargasPossiveis(tipo: TipoDeEquipamento, academia: Academia | null, placasKg: readonly number[] = []): CargasPossiveis | null {
+  if (tipo === 'PILHA' || tipo === 'PILHA_COM_AUXILIARES') {
+    if (!placasKg.length) return null;
+    return sobre(totaisDaPilha(placasKg, tipo === 'PILHA_COM_AUXILIARES' ? academia?.pilha.auxiliaresKg ?? [] : []));
   }
+  if (!academia || faltaNaAcademia(tipo, academia) != null) return null;
+  return sobre(tipo === 'HALTER' ? totaisDosHalteres(academia.halteresKg) : totaisComAnilhas(academia.anilhasKg));
 }
 
 const semAcento = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -291,26 +280,28 @@ export function faixaDosHalteres(halteresKg: readonly number[]): { menorKg: numb
 }
 
 /**
- * As cargas possíveis de um exercício na tela do aluno: o tipo escolhido (ou sugerido) e a academia do aparelho. `null` (o
- * arredondamento de sempre) sem academia, sem tipo, sem o inventário do tipo, em exercício sem carga e em placas (as placas já
- * são o que a máquina tem).
+ * As cargas possíveis de um exercício na tela do aluno: o tipo escolhido (ou sugerido), a academia do aluno e as placas da
+ * máquina dele. `null` (o arredondamento de sempre) sem tipo, sem o inventário do tipo, em exercício sem carga e em placas (as
+ * placas já são o que a máquina tem).
  */
 export function cargasPossiveisDoExercicio(
   preferencias: { academia: Academia | null; tipoDeEquipamentoPorExercicio: Readonly<Record<string, TipoDeEquipamento>> },
   exercicio: { exercicioId?: string | null; equipamento?: string | null; modalidade?: string | null; unidade?: string | null },
   emPlacas = false,
+  placasKg: readonly number[] = [],
 ): CargasPossiveis | null {
-  if (emPlacas || exercicio.unidade === 'nenhuma' || !preferencias.academia) return null;
+  if (emPlacas || exercicio.unidade === 'nenhuma' || (!preferencias.academia && !placasKg.length)) return null;
   const tipo = tipoDoExercicio(preferencias.tipoDeEquipamentoPorExercicio, exercicio);
-  return tipo ? cargasPossiveis(tipo, preferencias.academia) : null;
+  return tipo ? cargasPossiveis(tipo, preferencias.academia, placasKg) : null;
 }
 
 /** "Como funciona" da Minha academia (a folha da Conta e a Ajuda leem daqui). */
 export const COMO_FUNCIONA_A_ACADEMIA = [
-  'Com a academia informada, o app sugere só cargas que dá para montar, e você ainda pode mudar.',
+  'O app só sugere o que dá para montar, e você ainda pode digitar outro peso.',
+  'Cada máquina de pino tem os pesos dela, e dá para copiar quando são iguais.',
   'Só as anilhas contam: a barra e o carrinho ficam fora do total.',
   'A carga fixa do treinador não muda: o app só mostra a mais próxima que dá para montar.',
-  'Fica guardada só neste aparelho. Sem academia, a sugestão é a de sempre.',
+  'Fica na sua conta e aparece também em outro celular.',
 ] as const;
 
 /** Pesos oferecidos para marcar no cadastro (o aluno acrescenta outros). */

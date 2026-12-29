@@ -2,7 +2,7 @@ import { anilhasQueSomam, ladosParaOTotal, montagemPronta, pesoAMontar, textoDoP
 import { QUANTIDADE_MAXIMA, type MontagemDoAparelho, type SuporteDeAnilhas } from './aparelho';
 import type { Academia } from './cargasPossiveis';
 
-const academia = (...anilhasKg: number[]): Academia => ({ anilhasKg, halteresKg: [], pilha: { passoKg: null, maximoKg: null, auxiliaresKg: [] } });
+const academia = (...anilhasKg: number[]): Academia => ({ anilhasKg, halteresKg: [], pilha: { auxiliaresKg: [] } });
 const lado = (...anilhas: [number, number][]): SuporteDeAnilhas[] => [{ nome: 'Suporte 1', anilhas: anilhas.map(([kg, quantidade]) => ({ kg, quantidade })) }];
 const montagem = (esquerdo: SuporteDeAnilhas[], direito = esquerdo): MontagemDoAparelho => ({ aparelhoId: 'a1', apelido: 'Máquina 1', ajustes: [], esquerdo, direito });
 const pesos = (p: Partial<PesosDaSerie> = {}): PesosDaSerie => ({ serieKg: null, fixaKg: null, sugestaoKg: null, ultimaKg: null, ...p });

@@ -17,7 +17,7 @@ const academia = (parcial: Omit<Partial<Academia>, 'pilha'> & { pilha?: Partial<
   anilhasKg: [20, 10, 5, 2.5],
   halteresKg: [],
   ...parcial,
-  pilha: { passoKg: null, maximoKg: null, auxiliaresKg: [], ...parcial.pilha },
+  pilha: { auxiliaresKg: [], ...parcial.pilha },
 });
 
 describe('anilhas por lado (barra e placas por lado)', () => {
@@ -74,25 +74,21 @@ describe('anilhas por lado (barra e placas por lado)', () => {
 });
 
 describe('pilha e pilha com pesos auxiliares', () => {
-  it('pilha de 5 em 5: 40 existe, 42 não', () => {
-    const p = cargasPossiveis('PILHA', academia({ pilha: { passoKg: 5 } }))!;
+  const DE_5_EM_5 = Array.from({ length: 20 }, (_, i) => (i + 1) * 5);
+
+  it('só as placas da máquina: 40 existe, 42 não, e não passa da última', () => {
+    const p = cargasPossiveis('PILHA', null, DE_5_EM_5)!;
     expect(p.contem(40)).toBe(true);
     expect(p.contem(42)).toBe(false);
     expect(p.maisProxima(42)).toBe(40);
     expect(p.maisProxima(42.5)).toBe(40); // empate vai para a menor
     expect(p.proximaAcima(40)).toBe(45);
-  });
-
-  it('o máximo da pilha corta o que passa dele', () => {
-    const p = cargasPossiveis('PILHA', academia({ pilha: { passoKg: 5, maximoKg: 50 } }))!;
-    expect(p.contem(50)).toBe(true);
-    expect(p.contem(55)).toBe(false);
-    expect(p.proximaAcima(50)).toBeNull();
-    expect(p.maisProxima(80)).toBe(50);
+    expect(p.proximaAcima(100)).toBeNull();
+    expect(p.maisProxima(180)).toBe(100);
   });
 
   it('com auxiliares 1 e 2,5, cada um no máximo uma vez: 40, 41, 42,5 e 43,5', () => {
-    const p = cargasPossiveis('PILHA_COM_AUXILIARES', academia({ pilha: { passoKg: 5, auxiliaresKg: [1, 2.5] } }))!;
+    const p = cargasPossiveis('PILHA_COM_AUXILIARES', academia({ pilha: { auxiliaresKg: [1, 2.5] } }), DE_5_EM_5)!;
     expect([40, 41, 42.5, 43.5].every((v) => p.contem(v))).toBe(true);
     expect(p.contem(42)).toBe(false);
     expect(p.contem(45)).toBe(true);
@@ -101,14 +97,13 @@ describe('pilha e pilha com pesos auxiliares', () => {
   });
 
   it('o tipo "pilha" ignora os auxiliares; "com auxiliares" sem nenhum vale como pilha', () => {
-    const a = academia({ pilha: { passoKg: 5, auxiliaresKg: [1] } });
-    expect(cargasPossiveis('PILHA', a)!.contem(41)).toBe(false);
-    expect(cargasPossiveis('PILHA_COM_AUXILIARES', academia({ pilha: { passoKg: 5 } }))!.contem(45)).toBe(true);
+    expect(cargasPossiveis('PILHA', academia({ pilha: { auxiliaresKg: [1] } }), DE_5_EM_5)!.contem(41)).toBe(false);
+    expect(cargasPossiveis('PILHA_COM_AUXILIARES', null, DE_5_EM_5)!.contem(45)).toBe(true);
   });
 
-  it('sem o passo da pilha não há inventário', () => {
+  it('sem os pesos da máquina não há pilha', () => {
     expect(cargasPossiveis('PILHA', academia())).toBeNull();
-    expect(faltaNaAcademia('PILHA_COM_AUXILIARES', academia())).toMatch(/passo/);
+    expect(faltaNaAcademia('PILHA_COM_AUXILIARES', academia())).toBeNull();
   });
 });
 
@@ -133,11 +128,11 @@ describe('normalizarAcademia', () => {
     expect(normalizarAcademia({ anilhasKg: [0, -1, 'a', 1001, 2.505] })).toBeNull();
   });
 
-  it('ordena, tira repetidos e limita; a pilha vazia fica nula', () => {
+  it('ordena, tira repetidos e limita; o passo único que existia sai', () => {
     const a = normalizarAcademia({ anilhasKg: [2.5, 20, 20, 10], halteresKg: [10, 2], pilha: { passoKg: 5, auxiliaresKg: [2.5, 1, 1] } })!;
     expect(a.anilhasKg).toEqual([20, 10, 2.5]);
     expect(a.halteresKg).toEqual([2, 10]);
-    expect(a.pilha).toEqual({ passoKg: 5, maximoKg: null, auxiliaresKg: [1, 2.5] });
+    expect(a.pilha).toEqual({ auxiliaresKg: [1, 2.5] });
   });
 
   it('as anilhas sugeridas são as citadas na gravação', () => {

@@ -59,7 +59,7 @@ export function MinhasAnilhas({ marcadas, aoMudar }: { marcadas: readonly number
       <ListaComIcones compacta itens={[
         { icone: Dumbbell, nome: 'A carga já vem montada', texto: 'Só com as anilhas que você marcou.' },
         { icone: Info, nome: 'A barra não entra na conta', texto: 'O total é só o das anilhas.' },
-        { icone: Smartphone, nome: 'Fica neste aparelho', texto: 'É a mesma lista de Conta › Minha academia.' },
+        { icone: Smartphone, nome: 'Fica na sua conta', texto: 'Aparece também em outro celular.' },
       ]} />
     </View>
   );

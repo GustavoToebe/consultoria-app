@@ -175,7 +175,7 @@ export function TelaDaConta() {
       <SecaoDaConta chave="app" titulo={titulo('app')}>
         <LinhaDaConta titulo="Aparência e preferências" resumo="Tema, contraste, tamanho do texto, animações e gráficos" Icone={SlidersHorizontal}
           aoTocar={() => setAberto('aparencia')} />
-        <LinhaDaConta titulo="Minha academia" resumo={preferencias.academia ? 'O app sugere só cargas que dá para montar' : 'Anilhas, pilha das máquinas e halteres'} Icone={Dumbbell}
+        <LinhaDaConta titulo="Minha academia" resumo={preferencias.academia ? 'O app sugere só cargas que dá para montar' : 'Anilhas, halteres e máquinas de pino'} Icone={Dumbbell}
           aoTocar={() => setAberto('academia')} />
         <LinhaDaSincronizacao />
         <LinhaDaConta titulo="Mensagens" resumo="Recados da consultoria e as suas respostas" Icone={MessageCircle} href="/aluno/mensagens" />

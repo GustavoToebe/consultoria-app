@@ -9,7 +9,7 @@ não exige apelido.
 ## Decisões
 | # | Decisão | Valor | Quem decidiu |
 | --- | --- | --- | --- |
-| 1 | Desenho | Pedido e duas prévias de 28/12 (folha com "Pino da máquina" e "Anilhas dos lados", ajustes em segunda tela, cartão "Da última vez" na série). Em 29/12 as abas deram lugar à linha do equipamento com "Trocar" (`carga-e-bateria.md`) | Gustavo |
+| 1 | Desenho | Pedido e duas prévias de 28/12 (folha com "Pino da máquina" e "Anilhas dos lados", ajustes em segunda tela, cartão "Da última vez" na série). Em 29/12 as abas deram lugar à linha do equipamento com "Trocar"; no PR 2 o pino passou a desenhar a pilha da máquina quando as placas são conhecidas (`carga-e-bateria.md`) | Gustavo |
 | 2 | Contrato | Dado gravado, sincronização, offline e contrato com o servidor não mudam; registro antigo abre igual | Gustavo |
 | 3 | Comparação | Anotar só um ajuste com a máquina automática não pode sumir com a última carga nem com o recorde de quem não informava máquina; se depender do servidor, PR separado | Gustavo |
 | 4 | Sem cópia automática | A montagem não vai sozinha para as próximas séries; "Usar" conta como carga digitada pelo aluno. **Mudou em 29/12** (`carga-e-bateria.md`): a folha abre com as anilhas já montadas; nada entra na série antes de "Usar" | Gustavo |

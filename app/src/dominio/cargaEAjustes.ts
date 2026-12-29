@@ -185,12 +185,13 @@ export const maquinasDoExercicio = (aparelhos: readonly Aparelho[], exercicioId:
 /**
  * Id e nome de uma máquina nova. A primeira do exercício leva o id `padrao-` (não separa o histórico, ver `grupoDaMontagem`); as
  * outras, `uid`. O nome é "Máquina N", contando as do exercício, arquivadas e ainda não enviadas inclusive.
+ * `criadas`: as que ganharam os pesos com a folha aberta e ainda não têm série.
  * `selecionada`: a máquina já escolhida na série (pode ter vindo do servidor e não estar na lista): aí a nova nunca é a primeira.
  * O servidor não exige nome único: quem usa não procura arquivada pelo nome automático, o id daqui já vale.
  */
-export function maquinaNova(aparelhos: readonly Aparelho[], exercicioId: string, uid: string, selecionada: string | null = null): { id: string; apelido: string } {
+export function maquinaNova(aparelhos: readonly Aparelho[], exercicioId: string, uid: string, selecionada: string | null = null, criadas: readonly string[] = []): { id: string; apelido: string } {
   const primeira = `${PREFIXO_DA_PRIMEIRA_MAQUINA}${exercicioId}`;
-  const doExercicio = aparelhos.filter((a) => a.ultimas[exercicioId] || a.id === primeira);
+  const doExercicio = aparelhos.filter((a) => a.ultimas[exercicioId] || a.id === primeira || criadas.includes(a.id));
   const quantas = doExercicio.length + (selecionada && !doExercicio.some((a) => a.id === selecionada) ? 1 : 0);
   let n = quantas + 1;
   while (doExercicio.some((a) => a.apelido.toLowerCase() === `máquina ${n}`)) n++;

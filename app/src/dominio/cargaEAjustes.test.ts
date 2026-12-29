@@ -149,6 +149,8 @@ describe('a máquina', () => {
     expect(maquinaNova([aparelho('a1', 'Máquina 2')], 'x1', 'uid')).toEqual({ id: 'uid', apelido: 'Máquina 3' });
     // Escolhida que este celular ainda não conhece (veio do servidor): a nova é a segunda.
     expect(maquinaNova([], 'x1', 'uid', 'do-servidor')).toEqual({ id: 'uid', apelido: 'Máquina 2' });
+    // A que só ganhou os pesos nesta folha conta: a próxima não repete o nome.
+    expect(maquinaNova([{ id: 'so-pesos', apelido: 'Máquina 2', arquivado: false, ultimas: {} }], 'x1', 'uid', null, ['so-pesos'])).toEqual({ id: 'uid', apelido: 'Máquina 3' });
     expect(maquinasDoExercicio([aparelho('a1', 'A'), aparelho('a2', 'B', 'x2'), aparelho('a3', 'C', 'x1', true)], 'x1').map((a) => a.id)).toEqual(['a1']);
   });
 

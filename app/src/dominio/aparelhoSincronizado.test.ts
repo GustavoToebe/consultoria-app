@@ -1,6 +1,6 @@
-import { lembrarMontagem, type Aparelho, type MontagemDoAparelho } from './aparelho';
+import { comPesos, lembrarMontagem, maquinaDoExercicio, nomeDaMaquinaNaLista, type Aparelho, type MontagemDoAparelho } from './aparelho';
 import {
-  anotarEnvio, aposEnvio, comPendencias, diferencasDoConflito, edicoesPendentes, fundirDoServidor, lerAparelhosLocais, resolverConflito,
+  anotarEnvio, aposEnvio, cadastroDe, comPendencias, diferencasDoConflito, edicoesPendentes, fundirDoServidor, lerAparelhosLocais, resolverConflito,
   type AparelhoDoServidor, type AparelhoLocal,
 } from './aparelhoSincronizado';
 
@@ -85,5 +85,32 @@ describe('sincronização dos aparelhos', () => {
     expect(lerAparelhosLocais('lixo')).toEqual([]);
     const antiga: Aparelho[] = [{ id: 'z', apelido: 'Z', arquivado: false, ultimas: {} }];
     expect(lerAparelhosLocais(antiga)).toEqual([{ ...antiga[0], versao: 0, situacao: 'LOCAL' }]);
+  });
+});
+
+describe('placas da pilha no cadastro', () => {
+  const pesos = { unidade: 'kg' as const, placas: [{ kg: 25, escrito: 25 }, { kg: 32, escrito: 32 }] };
+
+  it('salvar numa máquina nova a deixa na fila, com os pesos, e ela é a do exercício', () => {
+    const locais = comPendencias([], comPesos([], { id: 'padrao-x', apelido: 'Remada baixa' }, pesos));
+    expect(edicoesPendentes(locais)[0]).toMatchObject({ id: 'padrao-x', versaoBase: 0, pesos });
+    expect(maquinaDoExercicio(lerAparelhosLocais(JSON.parse(JSON.stringify(locais))), 'x')?.pesos).toEqual(pesos);
+    expect(maquinaDoExercicio(locais, 'y')).toBeNull();
+  });
+
+  it('corrigir uma placa é mudança; chegar do servidor sem pesos (null) é igual a não ter', () => {
+    const doServidor = { id: 'a1', versao: 1, apelido: 'A', ajustes: [], perfis: [], arquivado: false, ultimas: {}, pesos: null } as unknown as AparelhoDoServidor;
+    const [local] = fundirDoServidor([], [doServidor]);
+    expect(local!.pesos).toBeUndefined();
+    expect('pesos' in cadastroDe(local!)).toBe(false);
+    const comNovos = comPendencias([local!], comPesos([local!], local!, pesos));
+    expect(comNovos[0]!.situacao).toBe('LOCAL');
+    expect(diferencasDoConflito({ ...comNovos[0]!, conflito: doServidor })).toEqual([{ campo: 'Pesos', aqui: '25 a 32 kg · 2 placas', servidor: '—' }]);
+  });
+
+  it('o nome automático vira o do exercício na lista', () => {
+    const nomes = new Map([['x', 'Remada baixa']]);
+    expect(nomeDaMaquinaNaLista({ id: 'padrao-x', apelido: 'Máquina 1', ultimas: {} }, nomes)).toBe('Remada baixa');
+    expect(nomeDaMaquinaNaLista({ id: 'padrao-x', apelido: 'Perto da janela', ultimas: {} }, nomes)).toBe('Perto da janela');
   });
 });

@@ -1,5 +1,6 @@
 /**
- * Sincronização da memória de aparelhos (E1, 1C). Regra pura. O cadastro (apelido, ajustes, posições e arquivamento) tem
+ * Sincronização da memória de aparelhos (E1, 1C). Regra pura. O cadastro (apelido, ajustes, posições, arquivamento e as placas
+ * da pilha) tem
  * versão: edição feita sobre versão antiga e diferente da do servidor vira conflito, para o aluno escolher. A última montagem
  * de cada exercício não é enviada: o servidor a tira das séries, e aqui vale a mais nova pela data do treino. Espelho de
  * `aparelhos/AparelhoDtos` (Java).
@@ -7,12 +8,15 @@
 import {
   maisNova, normalizarAparelhos, textoDoAjuste, type AjusteDoAparelho, type Aparelho, type PerfilDeResistencia, type UltimaMontagem,
 } from './aparelho';
+import { textoDaPilha, type PesosDaMaquina } from './pilhaDaMaquina';
 
 export interface CadastroDoAparelho {
   apelido: string;
   ajustes: AjusteDoAparelho[];
   perfis: PerfilDeResistencia[];
   arquivado: boolean;
+  /** Ausente no envio = o servidor mantém os que tem. */
+  pesos?: PesosDaMaquina;
 }
 /** `GET /aluno/aparelhos`. */
 export interface AparelhoDoServidor extends CadastroDoAparelho {
@@ -50,12 +54,13 @@ export interface AparelhoLocal extends Aparelho {
 const SEM_RETORNO_MAXIMO = 5;
 
 export const cadastroDe = (a: Aparelho | CadastroDoAparelho): CadastroDoAparelho => ({
-  apelido: a.apelido, ajustes: a.ajustes ?? [], perfis: a.perfis ?? [], arquivado: a.arquivado,
+  apelido: a.apelido, ajustes: a.ajustes ?? [], perfis: a.perfis ?? [], arquivado: a.arquivado, ...(a.pesos && { pesos: a.pesos }),
 });
 
 const assinatura = (c: Aparelho | CadastroDoAparelho) => {
-  const { apelido, ajustes, perfis, arquivado } = cadastroDe(c);
-  return JSON.stringify([apelido, ajustes.map((a) => [a.nome, a.posicao, a.limite ?? null]), perfis.map((p) => [p.id, p.rotulo]), arquivado]);
+  const { apelido, ajustes, perfis, arquivado, pesos } = cadastroDe(c);
+  return JSON.stringify([apelido, ajustes.map((a) => [a.nome, a.posicao, a.limite ?? null]), perfis.map((p) => [p.id, p.rotulo]), arquivado,
+    pesos ? [pesos.unidade, pesos.placas.map((p) => [p.kg, p.escrito])] : null]);
 };
 export const mesmoCadastro = (a: Aparelho | CadastroDoAparelho, b: Aparelho | CadastroDoAparelho) => assinatura(a) === assinatura(b);
 
@@ -173,7 +178,7 @@ export function resolverConflito(locais: readonly AparelhoLocal[], id: string, e
 }
 
 export interface DiferencaDoConflito {
-  campo: 'Apelido' | 'Ajustes' | 'Posições' | 'Arquivado';
+  campo: 'Apelido' | 'Ajustes' | 'Posições' | 'Arquivado' | 'Pesos';
   aqui: string;
   servidor: string;
 }
@@ -186,6 +191,7 @@ export function diferencasDoConflito(a: AparelhoLocal): DiferencaDoConflito[] {
     ['Ajustes', c.ajustes.map(textoDoAjuste).join(' · ') || '—'],
     ['Posições', c.perfis.map((p) => p.rotulo).join(', ') || '—'],
     ['Arquivado', c.arquivado ? 'Sim' : 'Não'],
+    ['Pesos', c.pesos ? textoDaPilha(c.pesos) : '—'],
   ];
   const deLa = linhas(cadastroDe(a.conflito));
   return linhas(cadastroDe(a)).map(([campo, aqui], i) => ({ campo, aqui, servidor: deLa[i]![1] })).filter((d) => d.aqui !== d.servidor);
