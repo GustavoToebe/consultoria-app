@@ -37,6 +37,7 @@ import { TABULAR } from './NumeroDoDia';
 import { AgendaDaEquipe, PainelDeAgendas, SecaoDaLateral } from './PainelDeAgendas';
 import { useCalendario } from './useCalendario';
 import { useMudancaDeHorario } from './useMudancaDeHorario';
+import { AtalhoDaReserva } from '../reservaOnline/AtalhoDaReserva';
 import { UmaOpcao } from '../SeletoresDeFiltro';
 import { VisaoDoAno } from './VisaoDoAno';
 import { VisaoDoMes } from './VisaoDoMes';
@@ -441,6 +442,7 @@ export function TelaDaAgenda() {
               {painel}
               {daEquipe}
               {atrasadas}
+              {permissoes.agenda ? <AtalhoDaReserva /> : null}
               {Platform.OS === 'web' ? <Botao rotulo="Atalhos do teclado" tipo="fantasma" tamanho="pequeno" Icone={Keyboard} aoTocar={() => setAtalhosAbertos(true)} /> : null}
             </ScrollView>
           ) : null}
@@ -464,6 +466,7 @@ export function TelaDaAgenda() {
         {painel}
         {daEquipe}
         {atrasadas}
+        {permissoes.agenda ? <AtalhoDaReserva aoAbrir={(navegar) => { setAgendasAbertas(false); depoisDeFecharAsFolhas(navegar); }} /> : null}
       </View>
     </Folha>}
     {diaAberto ? <ItensDoDia data={diaAberto.data} itens={itensDoDiaAberto} erros={cal.errosDoDia} hoje={hoje} ancora={diaAberto.ancora}
