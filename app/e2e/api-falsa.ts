@@ -89,7 +89,7 @@ export const PATENTE_BRONZE: ResumoDaGamificacao['patente'] = { codigo: 'BRONZE'
 export const PATENTE_FERRO = RESUMO_SEM_TREINO.patente;
 
 const SEM_TEMPORADAS: HistoricoDeTemporadas = { melhor: null, itens: [] };
-const RANKING_VAZIO: Ranking = { periodo: 'MES', mes: '2026-10', ativo: true, participa: true, podeParticipar: true, impedimentoDoRanking: null, primeiros: [], voce: null };
+const RANKING_VAZIO: Ranking = { periodo: 'TEMPORADA', mes: null, preTemporada: true, ativo: true, participa: true, podeParticipar: true, impedimentoDoRanking: null, primeiros: [], voce: null };
 
 export async function simularApi(page: Page, respostas: RespostasApi = {}) {
   const naoTratadas: string[] = [];

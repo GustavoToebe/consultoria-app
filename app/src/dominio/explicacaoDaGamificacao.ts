@@ -65,13 +65,14 @@ export const EXEMPLO_DA_PATENTE = {
 export const EXEMPLO_DOS_EMBLEMAS: readonly Pick<FaceDoEmblema, 'familia' | 'grau' | 'raridade'>[] = [
   { familia: 'PRESENCA', grau: 1, raridade: 'COMUM' }, { familia: 'SEQUENCIA', grau: 2, raridade: 'RARO' }, { familia: 'RECORDE', grau: 3, raridade: 'EPICO' },
 ];
-/** Na temporada o ranking soma o mesmo XP do elo: o de "você" é o do exemplo acima. */
+/** O ranking soma o mesmo XP do elo (temporada ou pré-temporada): o de "você" é o do exemplo acima. */
 export const exemploDoRanking = (modo: ModoDaGamificacao): PosicaoNoRanking[] => {
-  const { patente } = EXEMPLO_DA_PATENTE[modo];
+  const { patente, xp } = EXEMPLO_DA_PATENTE[modo];
+  const [primeiro, terceiro] = modo === 'TEMPORADA' ? [240, 190] : [520, 370];
   return [
-    { posicao: 1, nome: 'Aluno A', xp: 240, ehVoce: false, patente },
-    { posicao: 2, nome: 'Aluno B', xp: modo === 'TEMPORADA' ? EXEMPLO_DA_PATENTE.TEMPORADA.xp : 215, ehVoce: true, patente },
-    { posicao: 3, nome: 'Aluno C', xp: 190, ehVoce: false, patente: { codigo: patente.codigo, nome: patente.nome, divisao: 3 } },
+    { posicao: 1, nome: 'Aluno A', xp: primeiro, ehVoce: false, patente },
+    { posicao: 2, nome: 'Aluno B', xp, ehVoce: true, patente },
+    { posicao: 3, nome: 'Aluno C', xp: terceiro, ehVoce: false, patente: { codigo: patente.codigo, nome: patente.nome, divisao: 3 } },
   ];
 };
 
@@ -137,10 +138,10 @@ export function regrasDaSequencia(s: RegrasDaGamificacao['sequencia'], leitor: L
 
 export function regrasDoRanking({ ranking: r, modo }: Pick<RegrasDaGamificacao, 'ranking' | 'modo'>, leitor: Leitor) {
   return [
-    `A entrada é automática e dá para sair quando quiser. Aparece quem ganhou XP ${modo === 'TEMPORADA' ? 'na temporada' : 'no mês'}.`,
+    `A entrada é automática e dá para sair quando quiser. Aparece quem ganhou XP ${modo === 'TEMPORADA' ? 'na temporada' : 'na pré-temporada'}.`,
     `Ficam fora: quem saiu, menor de idade, cadastro sem data de nascimento, perfil reservado${leitor === 'aluno' ? '' : ', aluno sem acesso ao app'}, aluno inativo. Os colegas só veem ${leitor === 'aluno' ? 'você depois que o aviso do ranking aparece no seu Início' : 'o aluno depois que o aviso do ranking aparece no Início dele'}.`,
     `Mostra os ${r.tamanho} primeiros e ${leitor === 'aluno' ? 'a sua posição' : 'a posição do próprio aluno'}. Empate divide a posição.`,
-    modo === 'TEMPORADA' ? 'Conta o XP da temporada. Em "Este mês", só o que foi ganho no mês.' : `Conta o XP ganho no mês, ${r.xpDeEmblemaConta ? 'inclusive o' : 'menos o'} de emblema.`,
+    `${modo === 'TEMPORADA' ? 'Conta o XP da temporada' : `Conta todo o XP até aqui, ${r.xpDeEmblemaConta ? 'inclusive o' : 'menos o'} de emblema`}. Em "Este mês", só o que foi ganho no mês.`,
   ] as const;
 }
 

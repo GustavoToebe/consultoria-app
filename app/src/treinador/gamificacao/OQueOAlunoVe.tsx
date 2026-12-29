@@ -23,7 +23,7 @@ const LADO_A_LADO = 640;
 /** Largura de cada cartão em que as frases e o motivo cabem numa linha. */
 const FRASE_NUMA_LINHA = 440;
 
-const RANKING: Record<ModoDaGamificacao, string> = { PERMANENTE: 'Ranking do mês', TEMPORADA: 'Ranking da temporada' };
+const RANKING: Record<ModoDaGamificacao, string> = { PERMANENTE: 'Ranking da pré-temporada', TEMPORADA: 'Ranking da temporada' };
 
 /**
  * As duas chaves da consultoria, gravadas ao marcar, cada uma no seu cartão com um exemplo fixo do que o aluno vê. Sem o `modo`
