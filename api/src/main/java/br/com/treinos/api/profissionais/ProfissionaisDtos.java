@@ -65,6 +65,10 @@ public final class ProfissionaisDtos {
     /** Um link de reserva ativo do profissional (`/reservar/<codigo>`). */
     public record AtendimentoDoPerfil(String codigo, String nome, int duracaoMinutos) { }
 
+    /** Quem atende, na página pública da consultoria: só o que a busca já mostra, mais os links de reserva dele. */
+    public record MembroDaPagina(String codigo, String nome, String especialidades, LocalDate registroConferidoEm, boolean temFoto,
+                                 Instant fotoAtualizadaEm, List<AtendimentoDoPerfil> atendimentos) { }
+
     public record CartaoDoProfissional(String codigo, String nome, String especialidades, boolean atendeOnline, boolean atendePresencial,
                                        String cidade, String uf, Long precoMensalCentavos, LocalDate registroConferidoEm,
                                        boolean temFoto, Instant fotoAtualizadaEm, String consultoria) { }
