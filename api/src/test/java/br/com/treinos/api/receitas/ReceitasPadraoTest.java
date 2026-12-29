@@ -2,6 +2,7 @@ package br.com.treinos.api.receitas;
 
 import br.com.treinos.api.consultoria.ConfiguracaoConsultoria;
 import br.com.treinos.api.treino.ConteudoTreino.Carga;
+import br.com.treinos.api.treino.ConteudoTreino;
 import br.com.treinos.api.treino.ConteudoTreino.Serie;
 import br.com.treinos.api.treino.ValidadorTreino;
 import org.junit.jupiter.api.Test;
@@ -12,11 +13,51 @@ import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** As receitas padrão nascem no contrato novo: códigos de tipo da metodologia padrão, séries válidas, sem Cardio. */
+/** As receitas padrão nascem no contrato novo: códigos de tipo da metodologia padrão, séries e blocos de cardio válidos. */
 class ReceitasPadraoTest {
 
+    /** As de musculação; as de cardio têm os seus testes no fim. */
     private static List<ReceitasPadrao.Padrao> series() {
-        return ReceitasPadrao.todas().stream().filter(p -> p.tipo() == Receita.Tipo.SERIES).toList();
+        List<String> cardio = ReceitasPadrao.cardio().stream().map(ReceitasPadrao.Padrao::nome).toList();
+        return ReceitasPadrao.todas().stream().filter(p -> p.tipo() == Receita.Tipo.SERIES && !cardio.contains(p.nome())).toList();
+    }
+
+    private static List<ConteudoTreino.Cardio> blocosDe(String nome) {
+        return ((ReceitaSeries) ReceitasPadrao.todas().stream().filter(p -> p.nome().equals(nome)).findFirst().orElseThrow().conteudo())
+                .series().stream().map(Serie::cardio).toList();
+    }
+
+    @Test
+    void asReceitasDeCardioSaoSoDeCardioEPassamPelasRegrasDoBloco() {
+        assertThat(ReceitasPadrao.cardio()).extracting(ReceitasPadrao.Padrao::nome).containsExactly("Leve de 30 min", "Leve de 45 min",
+                "HIIT 30/30", "Tabata", "HIIT longo 5 × 3 min", "4 × 4", "SIT 6 × 30 s", "RST 10 × 6 s", "HIIT + leve");
+        assertThat(ReceitasPadrao.todas()).containsAll(ReceitasPadrao.cardio());
+        assertThat(ReceitasPadrao.todas()).extracting(p -> p.tipo() + "/" + p.nome()).doesNotHaveDuplicates();
+        for (ReceitasPadrao.Padrao p : ReceitasPadrao.cardio()) {
+            for (Serie x : ((ReceitaSeries) p.conteudo()).series()) {
+                assertThat(x.cardio()).as(p.nome()).isNotNull();
+                assertThat(ValidadorTreino.problemasDaSerie(x, true)).as(p.nome()).isEmpty();
+            }
+        }
+    }
+
+    @Test
+    void temposEZonasDasReceitasDeCardio() {
+        // O contínuo sai sem chave nova: vale também com o intervalado desligado.
+        assertThat(blocosDe("Leve de 30 min")).containsExactly(new ConteudoTreino.Cardio(30, null, null, 2, null));
+        assertThat(blocosDe("Leve de 45 min")).containsExactly(new ConteudoTreino.Cardio(45, null, null, 2, null));
+        assertThat(blocosDe("4 × 4")).containsExactly(new ConteudoTreino.Cardio(null, null, null, 4,
+                new ConteudoTreino.Cardio.Intervalos(240, 180, 4), ConteudoTreino.ModoDeCardio.INTERVALADO,
+                ConteudoTreino.ProtocoloDeCardio.LONGO, 600, 300, null, null));
+        assertThat(blocosDe("SIT 6 × 30 s")).containsExactly(new ConteudoTreino.Cardio(null, null, null, null,
+                new ConteudoTreino.Cardio.Intervalos(30, 180, 6), ConteudoTreino.ModoDeCardio.INTERVALADO,
+                ConteudoTreino.ProtocoloDeCardio.SIT, 240, 180, null, true));
+        ConteudoTreino.Cardio hiit = blocosDe("HIIT 30/30").getFirst();
+        List<ConteudoTreino.Cardio> dois = blocosDe("HIIT + leve");
+        assertThat(dois).hasSize(2);
+        assertThat(dois.get(0)).isEqualTo(new ConteudoTreino.Cardio(null, null, null, 5, hiit.intervalos(), hiit.modo(),
+                hiit.protocolo(), hiit.aquecimentoSeg(), null, null, null));
+        assertThat(dois.get(1)).isEqualTo(new ConteudoTreino.Cardio(15, null, null, 2, null));
     }
 
     @Test
@@ -41,8 +82,7 @@ class ReceitasPadraoTest {
     }
 
     @Test
-    void restPauseEATecnicaDaPropriaSerieDeTrabalhoENaoTemReceitaDeCardio() {
-        assertThat(series()).extracting(ReceitasPadrao.Padrao::nome).doesNotContain("Cardio");
+    void restPauseEATecnicaDaPropriaSerieDeTrabalho() {
         ReceitaSeries restPause = (ReceitaSeries) series().stream().filter(p -> p.nome().equals("WS + Rest pause"))
                 .findFirst().orElseThrow().conteudo();
         assertThat(restPause.series()).hasSize(1);

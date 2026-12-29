@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, CircleAlert, Copy, Ellipsis, Plus, TriangleAlert } from 'lucide-react-native';
+import { ChevronDown, ChevronUp, CircleAlert, Copy, Ellipsis, NotebookTabs, Plus, TriangleAlert } from 'lucide-react-native';
 import { useContext, useEffect, useId, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
@@ -51,11 +51,13 @@ function nivelDoBloco(c: Cardio, deixados: readonly string[] | undefined): Nivel
  * no aberto fecha; a alça arrasta e o ⋯ move e duplica. "+ Novo bloco de cardio" é a última linha tracejada e nasce contínuo e vazio. O
  * bloco aberto é controlado por quem usa (`blocoAbertoUid`, o mesmo estado da aba de séries, para o "ir ao primeiro").
  */
-export function EditorDoCardio({ series, medidas, aoMudar, blocoAbertoUid, aoAbrirBloco }: {
+export function EditorDoCardio({ series, medidas, aoMudar, aoUsarReceita, blocoAbertoUid, aoAbrirBloco }: {
   series: Serie[];
   /** Medidas do exercício na biblioteca (D12); nulo = cardio manual ou exercício antigo: as duas. */
   medidas: readonly MedidaDeCardio[] | null | undefined;
   aoMudar: (series: Serie[]) => void;
+  /** Abre a folha de receitas; com ela, o estado vazio oferece "Usar receita de cardio" ao lado do bloco novo. */
+  aoUsarReceita?: () => void;
   blocoAbertoUid?: string | null;
   aoAbrirBloco?: (uid: string | null) => void;
 }) {
@@ -171,14 +173,16 @@ export function EditorDoCardio({ series, medidas, aoMudar, blocoAbertoUid, aoAbr
     );
   };
 
+  const vazio = !series.length && !!aoUsarReceita;
   return (
     <View ref={raiz} style={estilos.lista}>
       {series.length ? null : <Texto variante="suave">{`Nenhum bloco ainda. O aluno vê cada bloco na ordem, com a prescrição${cardioIntervaladoHabilitado ? ' e o timer do intervalado' : ''}.`}</Texto>}
-      <View style={estilos.blocos} role="group" aria-label="Blocos de cardio">
+      <View style={[estilos.blocos, vazio ? estilos.semBlocos : null]} role="group" aria-label="Blocos de cardio">
         {series.map(linha)}
+        {vazio ? <Botao rotulo="Usar receita de cardio" tipo="acao" Icone={NotebookTabs} aoTocar={() => aoUsarReceita?.()} /> : null}
         {cheio ? null : (
           <Pressable accessibilityRole="button" accessibilityLabel="Novo bloco de cardio" onPress={novo} testID="novo-bloco-de-cardio"
-            style={(st) => [estilos.novo, { borderColor: cores.bordaCampo, backgroundColor: comMouse(st) ? cores.superficie2 : 'transparent' }]}>
+            style={(st) => [estilos.novo, vazio ? estilos.novoAoLado : null, { borderColor: cores.bordaCampo, backgroundColor: comMouse(st) ? cores.superficie2 : 'transparent' }]}>
             <Plus size={18} color={cores.textoSuave} strokeWidth={2} />
             <Texto style={[estilos.forte, { color: cores.textoSuave }]}>Novo bloco de cardio</Texto>
           </Pressable>
@@ -193,6 +197,7 @@ export function EditorDoCardio({ series, medidas, aoMudar, blocoAbertoUid, aoAbr
 const estilos = StyleSheet.create({
   lista: { gap: espaco(1) },
   blocos: { width: '100%', gap: espaco(0.75) },
+  semBlocos: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1) },
   item: { width: '100%', borderRadius: RAIO_DA_LINHA },
   bloco: { borderRadius: RAIO_DO_BLOCO },
   cabecaDaLinha: { flexDirection: 'row', alignItems: 'stretch' },
@@ -206,4 +211,6 @@ const estilos = StyleSheet.create({
   chevron: { width: 20, alignItems: 'center' },
   menu: { justifyContent: 'center', marginHorizontal: espaco(0.5) },
   novo: { width: '100%', minHeight: ALTURA_DA_LINHA, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: espaco(0.75), borderWidth: 1.5, borderStyle: 'dashed', borderRadius: RAIO_DA_LINHA, paddingHorizontal: espaco(1.5) },
+  // Ao lado de "Usar receita de cardio" quando cabe; no celular, embaixo e na largura toda.
+  novoAoLado: { width: 'auto', flexGrow: 1, flexBasis: 240, minHeight: ALVO_TOQUE },
 });

@@ -9,6 +9,7 @@ import { CONFIGURACAO_PADRAO } from '../../dominio/metodologiaPadrao';
 import { rotaDoEditorDoModelo } from '../../dominio/permissoes';
 import { SUBTITULO_DO_MODELO, tituloDoModelo } from '../../dominio/planoDoAluno';
 import { planoDaReceitaDeSeries } from '../../dominio/previaDoAluno';
+import { blocosDaReceita, ehReceitaDeCardio } from '../../dominio/receitasDeCardio';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco, LARGURA_TEXTO_CORRIDO } from '../../tema/tokens';
 import { Cartao } from '../../ui/Cartao';
@@ -18,6 +19,7 @@ import { MetodologiaEmLeitura } from '../marca/MetodologiaEmLeitura';
 import type { PreviaDoPlano } from '../plano/FolhaVerComoAluno';
 import { TelaDaVisualizacao } from '../plano/TelaDaVisualizacao';
 import { trilhaDoPlano } from '../plano/trilha';
+import { BlocosEmLeitura } from '../treino/BlocosEmLeitura';
 import { SeriesEmLeitura } from '../treino/SeriesEmLeitura';
 import EditorDeTreino from '../treino/EditorDeTreino';
 
@@ -38,7 +40,8 @@ export function VisualizacaoDoModelo({ receita: r }: { receita: Receita }) {
   // Receita de séries: a metodologia da consultoria (a primeira), como no editor; sem nenhuma, a padrão.
   const metodologias = useCarregar(r.tipo === 'SERIES' ? 'metodologias' : null, () => listarReceitas('METODOLOGIA'));
   const configDaConsultoria = (metodologias.dados?.[0]?.conteudo as Configuracao | undefined) ?? CONFIGURACAO_PADRAO;
-  const tipo = tituloDoModelo(r.tipo);
+  const cardio = r.tipo === 'SERIES' && ehReceitaDeCardio(r.conteudo);
+  const tipo = tituloDoModelo(r.tipo, cardio);
   const nome = r.nome.trim();
   const conteudo = treino ? (normalizarTreino(r.conteudo) as ConteudoTreino) : null;
   const series = r.tipo === 'SERIES' ? seriesDaReceita(r.conteudo) : [];
@@ -79,7 +82,8 @@ export function VisualizacaoDoModelo({ receita: r }: { receita: Receita }) {
             <Texto style={estilos.leitura}>{r.descricao?.trim() || '—'}</Texto>
           </View>
         </Cartao>
-      {r.tipo === 'SERIES' ? (
+      {cardio ? <Cartao titulo="Prescrição do cardio"><BlocosEmLeitura blocos={blocosDaReceita(r.conteudo)} /></Cartao> : null}
+      {r.tipo === 'SERIES' && !cardio ? (
         <Cartao titulo="Séries">
           {series.length ? (
             <View style={estilos.series}>

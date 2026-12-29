@@ -900,7 +900,8 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
 
       {leitura ? null : <>
       <FolhasDoTreino folha={folha} abrir={setFolha} fechar={() => setFolha(null)} conteudo={c} config={config} modelo={modelo} unica={unica}
-        planoId={id} salvar={editor.salvar} comDesfazer={comDesfazer} comDesfazerNoAviso={comDesfazerNoAviso} abrirGrupo={abrirGrupo} />
+        planoId={id} salvar={editor.salvar} comDesfazer={comDesfazer} comDesfazerNoAviso={comDesfazerNoAviso} abrirGrupo={abrirGrupo}
+        medidasDoCardio={(exercicioId) => (exercicioId ? demonstracoes.get(exercicioId)?.medidasDeCardio ?? null : null)} />
       {trazendo ? (
         <FolhaTrazerTreino
           conteudo={c}

@@ -25,12 +25,15 @@ export function FolhaSalvarReceita({
   tipo,
   titulo,
   explicacao,
+  cardio = false,
   aoSalvar,
   aoFechar,
 }: {
   tipo: TipoReceita;
   titulo: string;
   explicacao?: string;
+  /** Receita de séries só de cardio: o aviso de salvo diz "receita de cardio". */
+  cardio?: boolean;
   aoSalvar: (nome: string, descricao: string | null, pastaId: string | null) => Promise<Receita>;
   aoFechar: () => void;
 }) {
@@ -53,7 +56,7 @@ export function FolhaSalvarReceita({
       const semColecao = colecao !== null && receita.pastaId !== colecao
         && !(await alterarReceita(receita.id, { ...receita, pastaId: colecao }).then(() => true, () => false));
       aoFechar();
-      avisar(avisoModeloSalvo(tipo, semColecao), semColecao ? 'neutro' : 'sucesso');
+      avisar(avisoModeloSalvo(tipo, semColecao, cardio), semColecao ? 'neutro' : 'sucesso');
     } catch (e) {
       setSalvando(false);
       setErro(e);
