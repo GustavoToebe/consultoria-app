@@ -77,6 +77,8 @@ import { useCarregarAoVivo } from '../../treinador/treinoAoVivo/useCarregarAoViv
 import { enderecoDoSemRegistro } from '../../dominio/semRegistro';
 import { BlocoDoPainel, CorpoDoBloco } from '../../treinador/painel/BlocoDoPainel';
 import { AcoesDaAgenda, CartaoAgendaDoInicio, FolhaFiltroDaAgenda } from '../../treinador/painel/CartaoAgendaDoInicio';
+import { CartaoDoTeste, useCartaoDoTeste } from '../../treinador/conta/CartaoDoTeste';
+import { useDiasDoTeste, useTesteDaConsultoria } from '../../treinador/conta/testeEmCurso';
 import { BlocoPrimeirosPassos } from '../../treinador/painel/BlocoPrimeirosPassos';
 import { BarraDaEdicao } from '../../treinador/painel/edicao/BarraDaEdicao';
 import { EdicaoDoInicio } from '../../treinador/painel/edicao/EdicaoDoInicio';
@@ -154,7 +156,11 @@ export default function InicioTreinador() {
   const verPainel = pode('PAINEL_VER');
 
   // ---- Primeiros passos: a própria consulta e o que ficou guardado no aparelho ----
-  const primeirosPassos = usePrimeirosPassos();
+  // No teste grátis o cartão do teste é o único guia; o bloco dos Primeiros passos volta depois de assinar.
+  const relogioDoTeste = useTesteDaConsultoria();
+  const diasDoTeste = useDiasDoTeste(relogioDoTeste);
+  const cartaoDoTeste = useCartaoDoTeste(diasDoTeste > 0);
+  const primeirosPassos = usePrimeirosPassos(diasDoTeste === 0);
 
   // ---- Consultas: as dos blocos visíveis, o painel de Todos (Início sem alunos) e as do Próximo passo ----
   const painelTodos: ConsultaDoPainel = useMemo(() => ({ fonte: 'painel', meus: false, dias }), [dias]);
@@ -258,6 +264,7 @@ export default function InicioTreinador() {
   });
   const primeiroFoco = useRef(true);
   const recarregarPassos = primeirosPassos.recarregar;
+  const recarregarCartaoDoTeste = cartaoDoTeste.recarregar;
   const recarregarTudo = useCallback(() => {
     recarregar(consultasAtuais.current);
     recarregarAniversarios();
@@ -266,7 +273,8 @@ export default function InicioTreinador() {
     recarregarSemRegistro();
     recarregarTreinando();
     recarregarPassos();
-  }, [recarregar, recarregarAniversarios, recarregarAgenda, recarregarCobrancas, recarregarSemRegistro, recarregarTreinando, recarregarPassos]);
+    recarregarCartaoDoTeste();
+  }, [recarregar, recarregarAniversarios, recarregarAgenda, recarregarCobrancas, recarregarSemRegistro, recarregarTreinando, recarregarPassos, recarregarCartaoDoTeste]);
   useFocusEffect(useCallback(() => {
     if (primeiroFoco.current) {
       primeiroFoco.current = false;
@@ -370,7 +378,9 @@ export default function InicioTreinador() {
   // Os Primeiros passos com um passo que já dá para fazer ocupam o lugar do Próximo passo (um botão principal só); enquanto
   // carregam, nenhum dos dois aparece.
   const { passos } = primeirosPassos;
-  const semProximoPasso = primeirosPassos.situacao === 'carregando' || !!passos?.proximo;
+  // No teste, só some quando repetiria o cartão ("Cadastre o primeiro aluno"): as pendências do dia continuam aparecendo.
+  const semProximoPasso = primeirosPassos.situacao === 'carregando' || !!passos?.proximo
+    || cartaoDoTeste.carregando || (semAlunos && !!cartaoDoTeste.passos?.some((p) => p.destino));
 
   // ---- Grade ----
   const blocos = visiveis
@@ -503,6 +513,9 @@ export default function InicioTreinador() {
         ) : null}
         {aviso ? <Alerta tom="sucesso" texto={aviso} /> : null}
 
+        {!editando && relogioDoTeste && diasDoTeste > 0 ? (
+          <CartaoDoTeste relogio={relogioDoTeste} dias={diasDoTeste} passos={cartaoDoTeste.passos} alunos={cartaoDoTeste.alunos} aoAbrir={primeirosPassos.aoAbrir} />
+        ) : null}
         {!editando && passos ? (
           <BlocoPrimeirosPassos passos={passos} aoAbrir={primeirosPassos.aoAbrir} aoConferir={primeirosPassos.conferir} conferindo={primeirosPassos.conferindo}
             aoDispensar={passos.concluido ? primeirosPassos.dispensar : () => setConfirmarDispensa(true)} />

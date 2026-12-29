@@ -20,6 +20,7 @@ import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.termos.Termos;
 import br.com.treinos.api.treino.PlanoTreinoRepository;
 import br.com.treinos.api.web.Formatos;
+import br.com.treinos.api.web.Fuso;
 import br.com.plataforma.comum.web.BadRequestException;
 import br.com.plataforma.comum.web.ForbiddenException;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -29,6 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -191,6 +193,25 @@ public class ContaService {
     }
 
     public record ResumoDaConta(long alunos, long equipe, long treinos, long dietas) {}
+
+    /**
+     * Janela do fim do teste (2 dias antes e último dia, relógio do servidor em Brasília): reserva o dia para esta pessoa e diz
+     * se é para mostrar, uma vez por dia em qualquer aparelho. Só o Administrador (quem assina) e só o plano {@code TESTE},
+     * o único que fecha sozinho na data.
+     */
+    @Transactional
+    public AvisoDoTeste reservarAvisoDoTeste(UsuarioAutenticado eu) {
+        exigirAdministrador();
+        UUID consultoria = consultoria();
+        LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
+        boolean vale = contas.direitos(consultoria)
+                .filter(d -> "TRIAL".equals(d.situacao()) && "TESTE".equals(d.planoCodigo()) && d.vigenteAte() != null)
+                .map(d -> d.vigenteAte().equals(hoje) || d.vigenteAte().equals(hoje.plusDays(1)))
+                .orElse(false);
+        return new AvisoDoTeste(vale && usuarios.reservarAvisoDoTeste(eu.usuarioId(), consultoria, hoje) == 1);
+    }
+
+    public record AvisoDoTeste(boolean mostrar) {}
 
     /** Uso real contado agora, na consultoria da sessão, contra os limites de {@code direitos_locais}. */
     @Transactional(readOnly = true)

@@ -61,3 +61,8 @@ export interface ResumoDaConta {
 export function resumoDaConta(): Promise<ResumoDaConta> {
   return requisicao<ResumoDaConta>('/minha-conta/resumo', { semCache: true });
 }
+
+/** Janela do fim do teste: o servidor reserva o dia para esta pessoa; `mostrar` só na primeira vez, em qualquer aparelho. */
+export function reservarAvisoDoTeste(): Promise<{ mostrar: boolean }> {
+  return requisicao<{ mostrar: boolean }>('/minha-conta/aviso-do-teste', { metodo: 'POST' });
+}

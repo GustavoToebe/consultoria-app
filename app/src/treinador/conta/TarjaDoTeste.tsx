@@ -1,30 +1,32 @@
-import { router } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { AlertCircle, Hourglass } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { acessoAoAssinar } from '../../dominio/assinatura';
 import { plataformaDoApp } from '../../dominio/financeiro';
-import { DIAS_DO_TESTE, estadoDoPrazo, ultimoDiaDoTeste, type RelogioDoTeste } from '../../dominio/prazoTeste';
+import { estadoDoPrazo, ultimoDiaDoTeste, type RelogioDoTeste } from '../../dominio/prazoTeste';
 import { lugarDaListaDeTags, type Retangulo } from '../../dominio/selosDaLinhaDeAluno';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, RAIO, espaco } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { Texto } from '../../ui/Texto';
+import { BarraDoTeste, useTesteDaConsultoria } from './testeEmCurso';
 
 const FOLGA = 16;
 
 export function TarjaDoTeste({ lateral = false }: { lateral?: boolean }) {
   const sessao = useSessao();
-  if (sessao.usuario?.papel !== 'TREINADOR' || !sessao.prazoTeste || sessao.suporte || sessao.testeJaUsado || !sessao.pode('CONTA_LER')) return null;
+  const relogio = useTesteDaConsultoria();
+  if (!relogio) return null;
   const podeAssinar = acessoAoAssinar({
     administrador: sessao.perfilEquipe?.acessoTotal === true,
     suporte: !!sessao.suporte,
     plataforma: plataformaDoApp(Platform.OS),
     chaves: { pagarNoIos: sessao.pagarNoIos, pagarNoAndroid: sessao.pagarNoAndroid },
   }).pode;
-  return <Selo key={sessao.usuario?.id} lateral={lateral} relogio={sessao.prazoTeste} podeAssinar={podeAssinar} />;
+  return <Selo key={sessao.usuario?.id} lateral={lateral} relogio={relogio} podeAssinar={podeAssinar} />;
 }
 
 function Selo({ lateral, relogio, podeAssinar }: { lateral: boolean; relogio: RelogioDoTeste; podeAssinar: boolean }) {
@@ -34,6 +36,7 @@ function Selo({ lateral, relogio, podeAssinar }: { lateral: boolean; relogio: Re
   const [ancora, setAncora] = useState<Retangulo | null>(null);
   const [altura, setAltura] = useState(0);
   const botao = useRef<View>(null);
+  const caminho = usePathname();
   const estado = estadoDoPrazo(relogio, instante);
   const { dias, cronometro, diasNaBarra, proximaAtualizacao } = estado;
   useEffect(() => {
@@ -50,6 +53,8 @@ function Selo({ lateral, relogio, podeAssinar }: { lateral: boolean; relogio: Re
   const largura = Math.min(320, width - 2 * FOLGA);
   const posicao = ancora && lugarDaListaDeTags(ancora, { largura, altura }, { largura: width, altura: height }, FOLGA);
   const fechar = () => { setAncora(null); botao.current?.focus(); };
+  // No Início o cartão do teste já conta.
+  if (caminho === '/treinador' && dias > 0) return null;
   return (
     <View style={[estilos.rodape, lateral && estilos.lateral]} testID="rodape-teste-gratis">
       <View style={[estilos.selo, !lateral && estilos.faixa, { backgroundColor: fundo, borderColor: cores.borda }]}>
@@ -59,11 +64,7 @@ function Selo({ lateral, relogio, podeAssinar }: { lateral: boolean; relogio: Re
           <Icone color={cor} size={16} />
           <View style={estilos.textos}>
             <Texto variante="pequeno" cor={cor} style={estilos.tabular}>{titulo}</Texto>
-            <View style={estilos.barra} accessibilityRole="progressbar"
-              accessibilityLabel="Dias restantes" accessibilityValue={{ min: 0, max: DIAS_DO_TESTE, now: diasNaBarra }}>
-              {Array.from({ length: DIAS_DO_TESTE }, (_, i) => <View key={i}
-                style={[estilos.segmento, { backgroundColor: i < diasNaBarra ? cor : cores.divisor }]} />)}
-            </View>
+            <BarraDoTeste dias={diasNaBarra} cor={cor} />
           </View>
         </Pressable>
       </View>
@@ -90,8 +91,6 @@ const estilos = StyleSheet.create({
   selo: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: RAIO, maxWidth: '100%' },
   acionador: { minHeight: ALVO_TOQUE, flexDirection: 'row', alignItems: 'center', gap: espaco(0.75), paddingHorizontal: espaco(1.5), flexShrink: 1 },
   textos: { flexShrink: 1, gap: espaco(0.5) },
-  barra: { flexDirection: 'row', gap: 3 },
-  segmento: { height: 3, flex: 1, borderRadius: 2 },
   tabular: { fontVariant: ['tabular-nums'] },
   popover: { position: 'absolute', borderWidth: 1, borderRadius: RAIO, padding: espaco(2), gap: espaco(1) },
 });

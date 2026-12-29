@@ -38,6 +38,10 @@ public class Usuario {
     @Column(nullable = false)
     private String email;
 
+    /** Dia (Brasília) em que a janela do fim do teste já saiu para a pessoa (V472); só a reserva condicional escreve. */
+    @Column(name = "aviso_do_teste_em", insertable = false, updatable = false)
+    private java.time.LocalDate avisoDoTesteEm;
+
     @Column(nullable = false)
     private String nome;
 

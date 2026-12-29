@@ -1,6 +1,6 @@
 # Teste grátis: contagem, avisos e tela do fim
 
-Situação: Em andamento (PR 1 implementado, sem commit) · Onde: branch `teste-gratis-1` · Atualizado: 29/12/2026
+Situação: Em andamento (PR 1 commitado; PR 2 implementado, sem commit) · Onde: branch `teste-gratis-2` · Atualizado: 29/12/2026
 
 ## Objetivo
 Quem está no teste de 7 dias vê quanto falta, é avisado antes do fim e, no fim, encontra o que montou e os planos. Pedido do Gustavo de 29/12 (três imagens).
@@ -15,10 +15,14 @@ Quem está no teste de 7 dias vê quanto falta, é avisado antes do fim e, no fi
 | D5 | Quem vê os planos | Como antes: quem tem `CONTA_LER`. No celular, só com a chave de pagamento da plataforma; desligada, só o suporte | pedido; restringir ao administrador não foi pedido |
 | D6 | Prazo zera com o app aberto | A tela fica, com a faixa "Seu teste acabou..." e "Continuar"; a próxima navegação leva à tela do fim. O atraso de pagamento troca na hora, como antes | pedido |
 | D7 | Já usou o teste e pagamento em atraso | Telas como antes, sem contagem nem planos | pedido ("não quebre") |
+| D8 | Um guia só | Durante o teste, quem vê o cartão não vê o bloco "Primeiros passos" (nem marca, acompanhamento, "Ver como o aluno" e os opcionais dele); volta depois de assinar. O Próximo passo continua, e só some sem nenhum aluno, quando repetiria o cartão. **A confirmar**: a outra leitura é devolver o bloco antigo quando os 4 passos estiverem feitos | Claude |
+| D9 | O que marca cada passo | Aluno: algum aluno; treino e dieta: algum plano, mesmo rascunho ou modelo (fatos novos `TREINO` e `DIETA` em `GET /primeiros-passos`); chamar: o mesmo `ACESSO` do guia | Claude |
+| D10 | Janela | `POST /minha-conta/aviso-do-teste` (só administrador; só plano `TESTE`, o único que fecha sozinho) reserva o dia em `usuario.aviso_do_teste_em` (V472). Conta como vista quando o servidor libera | Claude |
+| D11 | Tela livre | Só as listas do menu (`dominio/testeGratis.telaLivreParaJanela`), sem folha, editor pendente, confirmação ou passeio; a janela de Novidades espera a do teste e vice-versa | Claude |
 
 ## Passos
 - [ ] 1. PR 1: rota de contagem, planos para tocar (tela do fim e Assinatura e faturas), mensagem do WhatsApp, linha do Pay, prazo que zera com o app aberto — commit/run: sem commit. Verificado em 29/12 no PC (base `dd05da3b9`): Java das classes da área, jest relacionado, e2e `assinatura-teste-encerrado` nos modos WhatsApp e online, `tarja-teste-gratis`, `assinatura-e-faturas` e `minha-conta-asaas`; capturas em 390, 1280, 1440 e 1920, claro e escuro. Falta a CI e revisão independente
-- [ ] 2. PR 2: cartão do Início (só com teste em curso e `CONTA_LER`; dias, data final, barra de 7 partes, "N de 10 alunos" pelo limite da API, "Ver planos"; primeiros passos marcados pelo que existe, juntando com o guia que o Início já tiver; etiqueta do canto some no Início) e janela aos 2 dias e no último (uma vez por dia e por pessoa em qualquer aparelho, o que pede marca no servidor e provavelmente migration aditiva a partir de V471; só quem pode assinar; nunca por cima de editor, formulário, janela ou treino) — commit/run: —
+- [ ] 2. PR 2: cartão do Início e janela dos 2 dias e do último dia — commit/run: sem commit. Verificações de 29/12 no PC no relatório da entrega; falta a CI e revisão independente (migration V472, número provisório)
 - [ ] 3. PR 3: e-mail e notificação ao administrador (2 dias antes, último dia e fim), na janela de horário dos lembretes de cobrança; uma vez cada mesmo com job repetido ou reinício (registro no banco); confere a situação na hora; atrasado não sai; só plano `TESTE`; nada retroativo ao publicar; notificação sem nome de aluno nem valor. **Precisa de decisão do dono antes de ligar** (manda e-mail e push a treinador real) — commit/run: —
 - [ ] 4. PR 4: telas da equipe ("O teste desta consultoria acabou") e do aluno ("Seu acesso está pausado", "Falar com o treinador" só após senha correta e com contato público); registro offline do aluno preservado e enviado na volta; sem enfeites de fim de ano. O momento do bloqueio não muda — commit/run: —
 

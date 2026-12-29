@@ -19,6 +19,7 @@ import { podeAcessarTela } from '../../dominio/permissoes';
 import { GuardaDePermissao } from '../../ui/Permitido';
 import { useAviso } from '../../ui/Aviso';
 import { TarjaDoTeste } from '../../treinador/conta/TarjaDoTeste';
+import { JanelaDoFimDoTeste } from '../../treinador/conta/JanelaDoFimDoTeste';
 import { TelaTesteEncerrado } from '../../treinador/conta/TelaTesteEncerrado';
 import { ModalDadosCobrancaPendentes } from '../../treinador/conta/ModalDadosCobrancaPendentes';
 import { GuardaDePapel } from '../../ui/GuardaDePapel';
@@ -206,7 +207,7 @@ function LayoutComMenu({faixa}:{faixa:ReactNode}) {
       <ProvedorDoPasseio key={usuario?.id ?? ''} usuarioId={usuario?.id ?? ''} passos={usuario && !suporte && !dadosCobrancaPendentes ? GUIAS.treinador.passeio : []}>
         <ProvedorDeNovidades valor={novidades}>
         <ProvedorDoSino valor={sino}><ProvedorDoAgente><ContextoDoTopo.Provider value={TOPO}>
-        {dadosCobrancaPendentes ? <ModalDadosCobrancaPendentes /> : <JanelaDeNovidades key={usuario?.id ?? ''} />}
+        {dadosCobrancaPendentes ? <ModalDadosCobrancaPendentes /> : <><JanelaDeNovidades key={usuario?.id ?? ''} /><JanelaDoFimDoTeste key={`teste:${usuario?.id ?? ''}`} /></>}
         <ProvedorDaUnidadeDeCarga>
         {/* Busca global (Ctrl/Cmd+K em qualquer tela) e conta no menu lateral só na web; no celular a busca abre pelo Perfil. */}
         <ProvedorDaBuscaGlobal>

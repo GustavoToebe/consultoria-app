@@ -6,7 +6,7 @@ export interface RelogioDoTeste {
   ancora: number;
 }
 
-const DIA_MS = 86_400_000;
+export const DIA_MS = 86_400_000;
 export const DIAS_DO_TESTE = 7;
 
 export function ancorarPrazoTeste(prazo: EuResponse['prazoTeste'], ancora = performance.now()): RelogioDoTeste | null {
@@ -33,4 +33,9 @@ export function estadoDoPrazo(relogio: RelogioDoTeste, agora: number) {
 export function ultimoDiaDoTeste(fim: number): string {
   return new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' })
     .format(fim - 1);
+}
+
+/** O dia do mês (Brasília) em que o acesso fecha: o seguinte ao último do teste. */
+export function diaDoFechamento(fim: number): string {
+  return new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: 'numeric' }).format(fim);
 }

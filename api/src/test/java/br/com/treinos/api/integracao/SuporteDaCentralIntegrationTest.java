@@ -398,6 +398,7 @@ class SuporteDaCentralIntegrationTest extends AbstractIntegrationTest {
                 new String[]{"POST", "/termos/aceite"}, new String[]{"POST", "/minha-conta/cobrancas/" + UUID.randomUUID() + "/pagar"},
                 new String[]{"POST", "/minha-conta/cobrancas/" + UUID.randomUUID() + "/asaas/pix"},
                 new String[]{"POST", "/minha-conta/assinatura"},
+                new String[]{"POST", "/minha-conta/aviso-do-teste"},
                 // Equipe: nada de convite, membro ou perfil (senão o operador criaria um Administrador permanente para si).
                 new String[]{"POST", "/agenda/google/autorizacao"}, new String[]{"POST", "/usuarios/convites"}, new String[]{"PUT", "/usuarios/" + i.admin().path("usuario").path("id").asString()},
                 new String[]{"POST", "/perfis"},
