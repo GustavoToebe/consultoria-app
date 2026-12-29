@@ -170,6 +170,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 | Frente | Arquivo | Onde | Situação | Atualizado |
 | --- | --- | --- | --- | --- |
+| Mensagens: o WhatsApp do treinador dentro do app (conversas, conexão própria, conversas antigas), em 7 PRs, com a chave desligada | [whatsapp-conversas.md](whatsapp-conversas.md) | branch `mensagens-servidor` | PR 1 (servidor: chave, banco e conexão) escrito, testes da área verdes; falta revisão separada (migration, tenant, webhook) e a fila de lotes | 29/12/2026 |
 | "Montagem" vira "Carga e ajustes" no treino do aluno: peso primeiro, "Máquina 1" sem apelido e "Da última vez" na série (pedido de 28/12) | [carga-e-ajustes.md](carga-e-ajustes.md) | branch `carga-e-ajustes` | Em andamento | 28/12/2026 |
 | A web se atualiza sozinha, sem perder nada nem deslogar (pedido do Gustavo, 28/12) | [web-atualiza-sozinha-28-12.md](web-atualiza-sozinha-28-12.md) | branch `web-atualiza-sozinha` | Em andamento; sobe depois do hotfix; e2e por rodar | 28/12/2026 |
 | Pasta: "Iniciar a pasta nova" ao copiar ou renovar (pedido do Saraiva, 28/12) | [pasta-iniciar-ao-copiar.md](pasta-iniciar-ao-copiar.md) | PR #583 | Falta publicar | 28/12/2026 |
