@@ -243,9 +243,9 @@ offline. Em Java, todo `new Cardio(` com os 11 componentes precisa receber os ca
   - `importarTreinoDeTexto` continua gerando o formato antigo, que é válido (melhoria opcional fora do escopo) — commit/run: —
 
 - [x] P6. (29/12, pedido "cardio e sair", entrega 2) Bloco novo em tom neutro, controles novos e `ui/DesenhoDoTreino` — commit: `51079d0a6`
-- [x] P7. (29/12, pedido "cardio e sair", entrega 3) Receitas de cardio: folha "Usar receita" no modo cardio, "Salvar como receita", Planejamento com o editor de cardio, 9 prontas (`ReceitasPadrao.cardio()`, V373 provisória) e Ajuda — commit/run: — (branch `cardio-bloco-melhor`, sem commit)
-  - Falta o Saraiva conferir os tempos e as zonas das 9 prontas **antes** da V373 ir ao ar (depois, ajuste pede migration nova).
-  - Renumerar a V373 e acertar o total dos dois testes no merge com a `main`.
+- [x] P7. (29/12, pedido "cardio e sair", entrega 3) Receitas de cardio: folha "Usar receita" no modo cardio, "Salvar como receita", Planejamento com o editor de cardio, 9 prontas (`ReceitasPadrao.cardio()`, V395 provisória) e Ajuda — commit/run: — (branch `cardio-bloco-melhor`, sem commit)
+  - As 9 prontas foram aprovadas pelo Gustavo em 29/12, com os tempos e zonas como estão (ajuste depois pede migration nova).
+  - Renumerar a V395 e acertar o total dos dois testes no merge com a `main`.
 
 ## Critérios de aceite
 - Plano antigo com contínuo ou intervalado publica, replica e chega ao aluno como antes, sem nenhuma chave nova no JSON. O contínuo salvo pelo editor novo também sai sem chave nova.

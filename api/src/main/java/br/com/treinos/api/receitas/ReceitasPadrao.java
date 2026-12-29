@@ -191,7 +191,7 @@ public final class ReceitasPadrao {
     }
 
     /**
-     * As receitas de cardio, cada série um bloco. É o único lugar dos tempos e das zonas. A V373 grava estas nas consultorias
+     * As receitas de cardio, cada série um bloco. É o único lugar dos tempos e das zonas. A V395 grava estas nas consultorias
      * que já existem: depois dela em produção, mudar aqui só vale para consultoria nova; nas outras, só com migration nova.
      */
     public static List<Padrao> cardio() {

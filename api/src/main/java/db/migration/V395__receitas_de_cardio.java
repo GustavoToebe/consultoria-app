@@ -21,9 +21,9 @@ import java.util.UUID;
  * Consultoria nova já as recebe por {@link ReceitasPadrao#todas()}; num banco novo que já tinha consultoria na V023, elas entram
  * lá, a V115 as marca como padrão e aqui não se repetem. Só insere, e só quando ainda não há receita {@code SERIES} com o
  * mesmo nome: não apaga nem altera o que o treinador criou ou editou. O {@code consultoria_id} vai explícito. Fica no pacote
- * {@code db.migration}, fora do {@code ArquiteturaTest}. Número provisório: renumerar no merge.
+ * {@code db.migration}, fora do {@code ArquiteturaTest}.
  */
-public class V373__receitas_de_cardio extends BaseJavaMigration {
+public class V395__receitas_de_cardio extends BaseJavaMigration {
 
     @Override
     public void migrate(Context context) throws Exception {

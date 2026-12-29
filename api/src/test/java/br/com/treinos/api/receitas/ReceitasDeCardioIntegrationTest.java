@@ -7,7 +7,7 @@ import br.com.treinos.api.treino.ConteudoTreino.ExercicioPlano;
 import br.com.treinos.api.treino.ConteudoTreino.Serie;
 import br.com.treinos.api.treino.ConteudoTreino.Sessao;
 import db.migration.V023__receitas_padrao_do_formato_novo;
-import db.migration.V373__receitas_de_cardio;
+import db.migration.V395__receitas_de_cardio;
 import org.flywaydb.core.api.configuration.Configuration;
 import org.flywaydb.core.api.migration.BaseJavaMigration;
 import org.flywaydb.core.api.migration.Context;
@@ -30,7 +30,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Receitas de cardio (docs/planos/cardio-e-hiit.md): consultoria nova já nasce com elas, a V373 as leva às que existem sem
+ * Receitas de cardio (docs/planos/cardio-e-hiit.md): consultoria nova já nasce com elas, a V395 as leva às que existem sem
  * duplicar nem mudar o que é do treinador, cada uma publica num exercício de cardio e a da equipe fica na consultoria dela.
  */
 @AutoConfigureMockMvc
@@ -61,12 +61,12 @@ class ReceitasDeCardioIntegrationTest extends AbstractIntegrationTest {
                 .filter(r -> NOMES.contains(r.get("nome").asString())).toList();
         assertThat(daLista).extracting(r -> r.get("nome").asString()).containsExactlyElementsOf(NOMES);
         assertThat(daLista).allSatisfy(r -> assertThat(r.get("origem").asString()).isEqualTo("PADRAO"));
-        rodar(new V373__receitas_de_cardio());
+        rodar(new V395__receitas_de_cardio());
         assertThat(nomes(jdbc)).containsExactlyInAnyOrderElementsOf(NOMES);
     }
 
     @Test
-    void aV373CompletaAConsultoriaQueJaExisteSemMexerNoQueEDoTreinador() throws Exception {
+    void aV395CompletaAConsultoriaQueJaExisteSemMexerNoQueEDoTreinador() throws Exception {
         apagarAsDeCardio(jdbc);
         // Uma receita do treinador com o nome de uma pronta, uma só dele e uma de séries que ele editou.
         jdbc.update("insert into receita (id, consultoria_id, tipo, nome, descricao, conteudo, ordem) values (?, ?, 'SERIES', 'Tabata', "
@@ -74,7 +74,7 @@ class ReceitasDeCardioIntegrationTest extends AbstractIntegrationTest {
         jdbc.update("update receita set descricao = 'Editada.' where consultoria_id = ? and nome = 'GVT 10×10'", consultoria);
         String antes = resto();
 
-        rodar(new V373__receitas_de_cardio());
+        rodar(new V395__receitas_de_cardio());
         assertThat(nomes(jdbc)).containsExactlyInAnyOrderElementsOf(NOMES);
         assertThat(jdbc.queryForMap("select descricao, origem, conteudo #>> '{series,0,cardio,duracaoMin}' as minutos from receita "
                 + "where consultoria_id = ? and nome = 'Tabata'", consultoria))
@@ -86,12 +86,12 @@ class ReceitasDeCardioIntegrationTest extends AbstractIntegrationTest {
         assertThat(jdbc.queryForObject("select count(*)" + DE_CARDIO + " and nome = 'Leve de 30 min' and conteudo #> '{series,0,cardio,modo}' is null",
                 Long.class, consultoria)).isEqualTo(1L);
 
-        rodar(new V373__receitas_de_cardio());
+        rodar(new V395__receitas_de_cardio());
         assertThat(nomes(jdbc)).containsExactlyInAnyOrderElementsOf(NOMES);
         assertThat(resto()).isEqualTo(antes);
     }
 
-    /** Banco novo com consultoria já na V023: ela lê {@code todas()} e traz as de cardio; a V373 não pode repeti-las. */
+    /** Banco novo com consultoria já na V023: ela lê {@code todas()} e traz as de cardio; a V395 não pode repeti-las. */
     @Test
     void bancoNovoComConsultoriaNaV023NaoRecebeDuasVezes() throws Exception {
         try (Connection conexao = dataSource.getConnection()) {
@@ -101,7 +101,7 @@ class ReceitasDeCardioIntegrationTest extends AbstractIntegrationTest {
                 noMesmo.update("delete from receita where consultoria_id = ?", consultoria);
                 new V023__receitas_padrao_do_formato_novo().migrate(contexto(conexao));
                 assertThat(nomes(noMesmo)).containsExactlyInAnyOrderElementsOf(NOMES);
-                new V373__receitas_de_cardio().migrate(contexto(conexao));
+                new V395__receitas_de_cardio().migrate(contexto(conexao));
                 assertThat(nomes(noMesmo)).containsExactlyInAnyOrderElementsOf(NOMES);
             } finally {
                 conexao.rollback();
