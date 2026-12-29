@@ -172,6 +172,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 | Frente | Arquivo | Onde | Situação | Atualizado |
 | --- | --- | --- | --- | --- |
+| Financeiro: aba "Movimentações" (contas, categorias, lançamento com repetição e comprovante; depois extrato, a pagar e resultado), em 3 entregas | [financeiro-movimentacoes.md](financeiro-movimentacoes.md) | branch `financeiro-movimentacoes-1` | Em andamento: entrega 1, servidor e contrato; falta a tela | 29/12 |
 | WhatsApp: histórico dos avisos | [whatsapp-historico-dos-avisos.md](whatsapp-historico-dos-avisos.md) | api e app | Em andamento: servidor e telas prontos, falta integrar | 29/12 |
 | Página pública do treinador: busca e perfil refeitos e, depois, link com nome (pedido do Gustavo, 28/12) | [pagina-do-treinador.md](pagina-do-treinador.md) | branch `pagina-do-treinador` | Em andamento | 28/12/2026 |
 | Mensagens: o WhatsApp do treinador dentro do app (conversas, conexão própria, conversas antigas), em 7 PRs, com a chave desligada | [whatsapp-conversas.md](whatsapp-conversas.md) | branch `mensagens-servidor` | PR 1 (servidor: chave, banco e conexão) escrito, testes da área verdes; falta revisão separada (migration, tenant, webhook) e a fila de lotes | 29/12/2026 |

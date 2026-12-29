@@ -233,7 +233,8 @@ public class CobrancaService {
     public CobrancaResponse baixaManual(UUID id, BaixaManualRequest r, UUID usuarioId) {
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
         exigirDadosDaBaixa(r.data(), r.forma(), hoje);
-        baixaManual.baixar(id, r.data(), r.forma(), Buscas.opcional(r.observacao()), r.versao(), usuarioId);
+        baixaManual.baixar(id, r.data(), r.forma(), Buscas.opcional(r.observacao()), r.versao(), usuarioId,
+                r.contaId());
         return resposta(id, hoje);
     }
 

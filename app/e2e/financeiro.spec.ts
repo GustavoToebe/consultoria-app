@@ -12,7 +12,7 @@ import { fixarHoje, sessaoDeAluno } from './aluno';
 import { abrirCobrar, abrirMaisDaCobranca, botaoMaisDaCobranca, modalDaCobranca } from './modal-da-cobranca';
 import {
   ALUNO_FINANCEIRO_ID, COBRANCA_ATRASADA, CONFERENCIA_ESTORNO_INFORMADO, CONFERENCIA_SEM_COBRANCA, CONFERENCIA_VALOR_DIFERENTE, estadoFinanceiro, INADIMPLENTE,
-  escolherPeriodicidade, LEMBRETES_PADRAO, LINK_DE_PAGAMENTO, PAINEL_COM_DADOS, PAINEL_VAZIO, RECEBIMENTO_CONFIGURADO, rotasDoFinanceiro, sessaoComFinanceiro,
+  escolherPeriodicidade, LANCAMENTO_SIMPLES, LEMBRETES_PADRAO, LINK_DE_PAGAMENTO, PAINEL_COM_DADOS, PAINEL_VAZIO, RECEBIMENTO_CONFIGURADO, rotasDoFinanceiro, sessaoComFinanceiro,
 } from './financeiro-falso';
 import { esperarValorInteiro } from './valor-inteiro';
 import { caixaParada, esperarAssentar } from './layoutEstavel';
@@ -359,7 +359,7 @@ test('lançamento de saída: o app envia centavos e o resultado do mês acompanh
   await expect(page.getByText('Lançamento registrado.')).toBeVisible();
   await expect(page.getByText('Aluguel da sala').first()).toBeVisible();
   const envio = pedidos.find((p) => p.metodo === 'POST' && p.caminho === '/financeiro/lancamentos');
-  expect(envio?.corpo).toEqual({ data: '2026-10-19', descricao: 'Aluguel da sala', valorCentavos: 35_000, tipo: 'SAIDA', categoria: 'Aluguel', versao: null });
+  expect(envio?.corpo).toEqual({ data: '2026-10-19', descricao: 'Aluguel da sala', valorCentavos: 35_000, tipo: 'SAIDA', categoria: 'Aluguel', versao: null, pedidoId: expect.any(String) });
   // Saídas avulsas: 200,00 + 350,00; resultado: 450,00 + 50,00 - 550,00.
   await expect(page.getByText('R$ 550,00', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('-R$ 50,00', { exact: true })).toBeVisible();
@@ -406,9 +406,11 @@ test('lançamento: "Registrar e continuar incluindo" mantém a Folha aberta com 
 
   const envios = pedidos.filter((p) => p.metodo === 'POST' && p.caminho === '/financeiro/lancamentos');
   expect(envios.map((e) => e.corpo)).toEqual([
-    { data: '2026-10-10', descricao: 'Venda de camiseta', valorCentavos: 35_000, tipo: 'ENTRADA', categoria: 'Loja', versao: null },
-    { data: '2026-10-10', descricao: 'Venda de boné', valorCentavos: 12_000, tipo: 'ENTRADA', categoria: 'Loja', versao: null },
+    { data: '2026-10-10', descricao: 'Venda de camiseta', valorCentavos: 35_000, tipo: 'ENTRADA', categoria: 'Loja', versao: null, pedidoId: expect.any(String) },
+    { data: '2026-10-10', descricao: 'Venda de boné', valorCentavos: 12_000, tipo: 'ENTRADA', categoria: 'Loja', versao: null, pedidoId: expect.any(String) },
   ]);
+  // Lançamento novo, pedido novo: o segundo não pode ser descartado como repetição do primeiro.
+  expect(new Set(envios.map((e) => (e.corpo as { pedidoId: string }).pedidoId)).size).toBe(2);
   expect(errosDaPagina).toEqual([]);
 });
 
@@ -416,7 +418,7 @@ test('lançamento existente não oferece "continuar incluindo": só Salvar e Exc
   await fixarHoje(page);
   const estado = estadoFinanceiro({
     painel: PAINEL_COM_DADOS,
-    lancamentos: [{ id: 'd0000000-0000-4000-8000-000000000001', data: '2026-10-10', descricao: 'Água', valorCentavos: 8_000, tipo: 'SAIDA', categoria: null, criadoEm: '2026-10-10T12:00:00Z', versao: 0 }],
+    lancamentos: [{ id: 'd0000000-0000-4000-8000-000000000001', data: '2026-10-10', descricao: 'Água', valorCentavos: 8_000, tipo: 'SAIDA', categoria: null, criadoEm: '2026-10-10T12:00:00Z', versao: 0, ...LANCAMENTO_SIMPLES }],
   });
   const { errosDaPagina } = await simularApi(page, { ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estado) });
   await page.goto('/treinador/financeiro?aba=lancamentos');

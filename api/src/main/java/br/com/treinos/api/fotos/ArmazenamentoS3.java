@@ -68,8 +68,13 @@ final class ArmazenamentoS3 implements ArmazenamentoDeFotos, AutoCloseable {
 
     @Override
     public void gravar(String chave, byte[] jpeg) {
-        s3.putObject(PutObjectRequest.builder().bucket(bucket).key(chave).contentType("image/jpeg")
-                .contentLength((long) jpeg.length).build(), RequestBody.fromBytes(jpeg));
+        gravar(chave, jpeg, "image/jpeg");
+    }
+
+    @Override
+    public void gravar(String chave, byte[] bytes, String contentType) {
+        s3.putObject(PutObjectRequest.builder().bucket(bucket).key(chave).contentType(contentType)
+                .contentLength((long) bytes.length).build(), RequestBody.fromBytes(bytes));
     }
 
     @Override

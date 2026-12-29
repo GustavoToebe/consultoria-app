@@ -83,8 +83,10 @@ public class ExportacaoFinanceiraService {
         StringBuilder csv = new StringBuilder("﻿").append(CABECALHO).append("\r\n");
         cobrancas.paraExportar(de, ate).forEach(l -> cobranca(csv, l, parcial));
         for (LancamentoFinanceiro l : lancamentos.findByDataBetweenOrderByDataAscCriadoEmAscIdAsc(de, ate)) {
-            linha(csv, "LANCAMENTO", l.getData().toString(), l.getDescricao(), null, null, null, null, l.getTipo().name(),
-                    l.getCategoria(), reais(l.getValorCentavos()), parcial);
+            // A pagar não é despesa realizada: sai marcado na coluna da situação (o pago segue como sempre).
+            linha(csv, "LANCAMENTO", l.getData().toString(), l.getDescricao(), null,
+                    l.situacaoEm(LocalDate.now(Fuso.BRASILIA)) == SituacaoDeLancamento.A_PAGAR ? "A_PAGAR" : null, null, null,
+                    l.getTipo().name(), l.getCategoria(), reais(l.getValorCentavos()), parcial);
         }
         auditoria.registrarEvento("FINANCEIRO_EXPORTADO", "FINANCEIRO", null, "Exportou o financeiro em CSV.");
         return new Csv("financeiro-" + de + "-a-" + ate + ".csv", csv.toString().getBytes(StandardCharsets.UTF_8));

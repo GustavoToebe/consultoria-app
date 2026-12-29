@@ -557,4 +557,32 @@ public interface CobrancaAlunoRepository extends JpaRepository<CobrancaAluno, UU
             + "where c.situacao = :paga and c.pagoEm between :de and :ate "
             + "and (:responsavelId is null or a.responsavelId = :responsavelId) group by p.id, p.nome order by p.nome, p.id")
     List<PorPlano> pagasPorPlano(CobrancaAluno.Situacao paga, LocalDate de, LocalDate ate, UUID responsavelId);
+
+    long countByContaIdIsNullAndSituacao(CobrancaAluno.Situacao situacao);
+
+    /** O lote do que ficou "Sem conta": {@code provedor} e {@code forma} nulos não filtram. Repete a consultoria no filtro. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update CobrancaAluno c set c.contaId = :contaId, c.versao = c.versao + 1 where c.consultoriaId = :consultoriaId "
+            + "and c.contaId is null and c.situacao = :paga and c.pagoEm between :de and :ate "
+            + "and (:provedor is null or c.provedor = :provedor) and (:forma is null or c.forma = :forma)")
+    int definirContaNasSemConta(UUID consultoriaId, UUID contaId, CobrancaAluno.Situacao paga, LocalDate de, LocalDate ate,
+                                String provedor, FormaDePagamento forma);
+
+    interface LiquidoDoPeriodo {
+        /** Soma dos líquidos informados. */
+        Long getLiquido();
+
+        /** Quantas cobranças têm líquido informado. */
+        Long getComLiquido();
+
+        Long getTotal();
+    }
+
+    /** Das pagas no período: o líquido informado e quantas existem. {@code semAsaas}: o líquido do Asaas não conta (split ativo). */
+    @Query("select sum(case when c.valorLiquidoCentavos is not null and (:semAsaas = false or c.provedor <> 'ASAAS') "
+            + "then c.valorLiquidoCentavos else 0 end) as liquido, "
+            + "sum(case when c.valorLiquidoCentavos is not null and (:semAsaas = false or c.provedor <> 'ASAAS') then 1 else 0 end) "
+            + "as comLiquido, count(c) as total from CobrancaAluno c, Aluno a where a.id = c.alunoId and c.situacao = :paga "
+            + "and c.pagoEm between :de and :ate and (:responsavelId is null or a.responsavelId = :responsavelId)")
+    LiquidoDoPeriodo liquidoDasPagas(CobrancaAluno.Situacao paga, LocalDate de, LocalDate ate, UUID responsavelId, boolean semAsaas);
 }

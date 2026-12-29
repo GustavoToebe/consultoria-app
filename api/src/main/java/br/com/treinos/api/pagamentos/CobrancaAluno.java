@@ -115,6 +115,9 @@ public class CobrancaAluno {
     private Long valorLiquidoCentavos;
     @Column(name = "pago_em")
     private LocalDate pagoEm;
+    /** A conta em que o pagamento entrou, gravada na baixa; nula = "Sem conta" (fora dos saldos). */
+    @Column(name = "conta_id")
+    private UUID contaId;
     @Column(name = "baixa_por")
     private UUID baixaPor;
     private String observacao;
@@ -300,6 +303,7 @@ public class CobrancaAluno {
         this.situacao = Situacao.ABERTA;
         this.forma = null;
         this.pagoEm = null;
+        this.contaId = null;
         this.baixaPor = null;
         this.observacao = null;
         this.motivo = motivo;
@@ -376,6 +380,10 @@ public class CobrancaAluno {
         return orfas;
     }
 
+    void entrouNaConta(UUID contaId) {
+        this.contaId = contaId;
+    }
+
     void registrarValorLiquido(Long valorLiquidoCentavos) {
         if (valorLiquidoCentavos != null && valorLiquidoCentavos >= 0) {
             this.valorLiquidoCentavos = valorLiquidoCentavos;
@@ -405,6 +413,7 @@ public class CobrancaAluno {
     public String getAsaasCobrancaId() { return asaasCobrancaId; }
     public Long getValorLiquidoCentavos() { return valorLiquidoCentavos; }
     public LocalDate getPagoEm() { return pagoEm; }
+    public UUID getContaId() { return contaId; }
     public UUID getBaixaPor() { return baixaPor; }
     public String getObservacao() { return observacao; }
     public String getMotivo() { return motivo; }

@@ -279,7 +279,7 @@ class LoteDeCobrancasIntegrationTest extends AbstractIntegrationTest {
         String idAvulsa = api.get("/alunos/" + alunoAvulsa + "/cobrancas", admin, 200).get(0).get("id").asString();
         JsonNode outro = api.novoTreinador();
         JsonNode daOutra = mensalidade(outro, plano(outro), "Aluno Exporta Secreto");
-        api.post("/financeiro/lancamentos", admin, Map.of("data", hoje.toString(), "descricao", "Lançamento fora do CSV",
+        api.post("/financeiro/lancamentos", admin, Map.of("pedidoId", UUID.randomUUID(), "data", hoje.toString(), "descricao", "Lançamento fora do CSV",
                 "valorCentavos", 100, "tipo", "ENTRADA"), 200);
 
         String arquivo = csv(admin, List.of(m1.get("id").asString(), idAvulsa, daOutra.get("id").asString(), UUID.randomUUID().toString()));

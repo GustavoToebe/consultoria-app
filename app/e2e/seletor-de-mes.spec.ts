@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { CobrancaResponse, LancamentoResponse } from '../src/api/financeiroTipos';
 import { fixarHoje } from './aluno';
 import { erroApi, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
-import { COBRANCA_ATRASADA, estadoFinanceiro, rotasDoFinanceiro, sessaoComFinanceiro } from './financeiro-falso';
+import { COBRANCA_ATRASADA, LANCAMENTO_SIMPLES, estadoFinanceiro, rotasDoFinanceiro, sessaoComFinanceiro } from './financeiro-falso';
 import { abrirSeletorDeMes, escolherMes, nomeDoMes, painelDoMes } from './seletor-de-mes';
 import { caixaParada } from './layoutEstavel';
 
@@ -322,7 +322,7 @@ for (const [largura, altura] of [[1280, 720], [1366, 768], [1920, 1080], [2560, 
 for (const largura of [390, 1280]) {
   test(`Lançamentos em ${largura}px: o mesmo seletor, sem "Próximos 7 dias"; mês, período e todos os meses vão ao pedido e o vazio oferece todos`, async ({ page }) => {
     const lancamento = (n: number, data: string): LancamentoResponse => ({
-      id: `l0000000-0000-4000-8000-00000000000${n}`, data, descricao: `Lançamento ${n}`, valorCentavos: 5_000, tipo: 'SAIDA', categoria: null, criadoEm: '2026-10-10T12:00:00Z', versao: 0,
+      id: `l0000000-0000-4000-8000-00000000000${n}`, data, descricao: `Lançamento ${n}`, valorCentavos: 5_000, tipo: 'SAIDA', categoria: null, criadoEm: '2026-10-10T12:00:00Z', versao: 0, ...LANCAMENTO_SIMPLES,
     });
     const todos = [lancamento(1, '2026-10-10'), lancamento(2, '2026-09-10')];
     const { pedidos, naoTratadas, errosDaPagina } = await abrir(page, largura, { rotas: {

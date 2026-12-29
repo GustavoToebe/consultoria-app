@@ -2,6 +2,7 @@ package br.com.treinos.api.pagamentos;
 
 import br.com.plataforma.comum.web.BadRequestException;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
+import br.com.treinos.api.conta.ContaLocalRepositorio;
 import br.com.treinos.api.pagamentos.CobrancaAlunoRepository.PorForma;
 import br.com.treinos.api.pagamentos.CobrancaAlunoRepository.PorPlano;
 import br.com.treinos.api.pagamentos.CobrancaAlunoRepository.Soma;
@@ -76,11 +77,15 @@ public class FinanceiroService {
     private final LancamentoFinanceiroRepository lancamentos;
     private final ConsultoriaRepository consultorias;
     private final AlunoRepository alunos;
+    private final ContaLocalRepositorio contasLocais;
+    private final CalculadorDeSplitAsaas split;
 
     public FinanceiroService(CobrancaAlunoRepository cobrancas, ContratacaoAlunoRepository contratacoes,
                              LancamentoFinanceiroRepository lancamentos, ConsultoriaRepository consultorias,
-                             AlunoRepository alunos) {
+                             AlunoRepository alunos, ContaLocalRepositorio contasLocais, CalculadorDeSplitAsaas split) {
         this.alunos = alunos;
+        this.contasLocais = contasLocais;
+        this.split = split;
         this.cobrancas = cobrancas;
         this.contratacoes = contratacoes;
         this.lancamentos = lancamentos;
@@ -188,9 +193,36 @@ public class FinanceiroService {
         return new Painel(new Periodo(inicio, fim), meus, cartoes,
                 serie(primeiro, ultimo, atual, hoje, responsavelId, mesDaCriacao), inadimplencia, porForma, porPlano,
                 movimento(primeiro, ultimo, responsavelId), proximos(hoje, responsavelId),
-                resultadoDoMes(atual, hoje, responsavelId, mesDaCriacao), new Liquido(false,
-                        "O líquido precisa das taxas do provedor, que ainda não estão informadas.", recebidoTotal),
+                resultadoDoMes(atual, hoje, responsavelId, mesDaCriacao),
+                liquido(recebidoTotal, inicio, ateHoje, responsavelId),
                 consultoria.historicoParcial(), contratosTerminamNoMes(hoje, responsavelId));
+    }
+
+    /**
+     * "Líquido para você": só o que as cobranças pagas trazem gravado (o {@code netValue} do Asaas), com a contagem do resto.
+     * Esse valor desconta só a tarifa do Asaas; a retenção da plataforma (split) sai depois e não é gravada por cobrança, então,
+     * com split ativo na consultoria, o líquido do Asaas não é "para você" e fica de fora em vez de ser estimado.
+     */
+    private Liquido liquido(Long recebidoTotal, LocalDate inicio, LocalDate ateHoje, UUID responsavelId) {
+        if (recebidoTotal == null) {
+            return new Liquido(false, "Período sem recebimentos ainda.", null, null, 0);
+        }
+        boolean retem = retencaoDaPlataforma();
+        var linha = cobrancas.liquidoDasPagas(PAGA, inicio, ateHoje, responsavelId, retem);
+        long com = ouZero(linha.getComLiquido());
+        long sem = ouZero(linha.getTotal()) - com;
+        String motivo = com + sem == 0 ? "Nenhum pagamento no período."
+                : sem == 0 ? null
+                : retem ? "A retenção da plataforma não é gravada em cada cobrança, por isso o Overtraining Pay fica de fora."
+                : "Só o Overtraining Pay informa o líquido; nada é estimado.";
+        return new Liquido(com > 0, motivo, recebidoTotal, com > 0 ? ouZero(linha.getLiquido()) : null, sem);
+    }
+
+    /** A mesma regra da criação da cobrança no Asaas: há retenção se o cálculo do split reteria algo de um valor qualquer. */
+    private boolean retencaoDaPlataforma() {
+        UUID consultoriaId = TenantContext.get();
+        return consultoriaId != null && split.calcular(100_00, null, contasLocais.direitos(consultoriaId).orElse(null))
+                .retencaoTotalCentavos() > 0;
     }
 
     /** De hoje ao fim do mês corrente; o mensal fica fora (renova todo mês), pela mesma regra das renovações próximas. */
@@ -250,7 +282,8 @@ public class FinanceiroService {
         Map<YearMonth, Long> entradas = new HashMap<>();
         Map<YearMonth, Long> saidas = new HashMap<>();
         if (!meus) {
-            for (var linha : lancamentos.somaPorMes(inicio, fim)) {
+            // Regime de caixa: só o que já saiu ou entrou, até hoje (nada de data futura).
+            for (var linha : lancamentos.somaPorMes(inicio, fim.isBefore(hoje) ? fim : hoje)) {
                 var destino = linha.getTipo() == TipoDeLancamento.ENTRADA ? entradas : saidas;
                 destino.put(YearMonth.of(linha.getAno(), linha.getMes()), linha.getTotal());
             }
@@ -313,7 +346,7 @@ public class FinanceiroService {
         // da consultoria (D19), ficam nulos.
         Map<YearMonth, Long> totaisDeEntrada = new HashMap<>();
         Map<YearMonth, Long> totaisDeSaida = new HashMap<>();
-        for (var linha : lancamentos.somaPorMes(mes.atDay(1), mes.atEndOfMonth())) {
+        for (var linha : lancamentos.somaPorMes(mes.atDay(1), hoje)) {
             (linha.getTipo() == TipoDeLancamento.ENTRADA ? totaisDeEntrada : totaisDeSaida).put(mes, linha.getTotal());
         }
         Long entradas = avulsoDoMes(totaisDeEntrada, mes, mes, mesDaCriacao);

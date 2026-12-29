@@ -20,6 +20,11 @@ public interface ArmazenamentoDeFotos {
 
     void gravar(String chave, byte[] jpeg);
 
+    /** O que não é sempre JPEG (comprovante do financeiro): o tipo acompanha o objeto, para o link abrir certo. */
+    default void gravar(String chave, byte[] bytes, String contentType) {
+        gravar(chave, bytes);
+    }
+
     /** @throws br.com.treinos.api.web.NaoEncontradoException se o objeto não existe no bucket */
     byte[] ler(String chave);
 

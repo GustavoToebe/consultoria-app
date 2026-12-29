@@ -98,8 +98,14 @@ export const PAINEL_VAZIO: Painel = {
   resultadoDoMes: {
     rotulo: ROTULO_RESULTADO, mes: '2026-10', recebidoCentavos: 0, entradasAvulsasCentavos: 0, saidasAvulsasCentavos: 0, resultadoCentavos: 0,
   },
-  liquido: { disponivel: false, motivo: null, brutoCentavos: null },
+  liquido: { disponivel: false, motivo: null, brutoCentavos: null, liquidoCentavos: null, cobrancasSemLiquido: 0 },
 };
+
+/** O que um lançamento simples (pago, sem conta, sem repetição) traz além do básico. */
+export const LANCAMENTO_SIMPLES = {
+  categoriaId: null, contaId: null, situacao: 'PAGO', vencimento: null, paraQuem: null, forma: null, observacao: null, temComprovante: false,
+  repeticao: null, parcela: null, parcelas: null,
+} as const;
 
 /** Painel com números fictícios (seis meses até outubro de 2026). */
 export const PAINEL_COM_DADOS: Painel = {
@@ -121,7 +127,7 @@ export const PAINEL_COM_DADOS: Painel = {
   resultadoDoMes: {
     rotulo: ROTULO_RESULTADO, mes: '2026-10', recebidoCentavos: 45_000, entradasAvulsasCentavos: 5_000, saidasAvulsasCentavos: 20_000, resultadoCentavos: 30_000,
   },
-  liquido: { disponivel: false, motivo: null, brutoCentavos: 120_000 },
+  liquido: { disponivel: false, motivo: null, brutoCentavos: 120_000, liquidoCentavos: null, cobrancasSemLiquido: 0 },
 };
 
 export const INADIMPLENTE: Inadimplente = {
@@ -925,7 +931,7 @@ export function rotasDoFinanceiro(estado: EstadoFinanceiro): RespostasApi {
       const c = p.corpo as { data: string; descricao: string; valorCentavos: number; tipo: LancamentoResponse['tipo']; categoria?: string | null };
       const novo: LancamentoResponse = {
         id: idFalso('d'), data: c.data, descricao: c.descricao, valorCentavos: c.valorCentavos, tipo: c.tipo, categoria: c.categoria ?? null,
-        criadoEm: '2026-10-19T12:00:00Z', versao: 0,
+        criadoEm: '2026-10-19T12:00:00Z', versao: 0, ...LANCAMENTO_SIMPLES,
       };
       estado.lancamentos.push(novo);
       // O resultado do mês acompanha o lançamento, como o painel de verdade.

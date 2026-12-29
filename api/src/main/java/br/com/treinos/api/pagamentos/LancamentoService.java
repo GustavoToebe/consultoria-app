@@ -3,11 +3,13 @@ package br.com.treinos.api.pagamentos;
 import br.com.plataforma.comum.web.ApiError;
 import br.com.plataforma.comum.web.BadRequestException;
 import br.com.plataforma.comum.web.ConflictException;
-import br.com.treinos.api.auditoria.Auditar;
 import br.com.treinos.api.auditoria.Auditoria;
+import br.com.treinos.api.consultoria.ConsultoriaRepository;
+import br.com.treinos.api.fotos.ArquivosDeComprovante;
 import br.com.treinos.api.pagamentos.PagamentosDtos.LancamentoRequest;
 import br.com.treinos.api.pagamentos.PagamentosDtos.LancamentoResponse;
 import br.com.treinos.api.pagamentos.PagamentosDtos.PaginaLancamentos;
+import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.Buscas;
 import br.com.treinos.api.web.FiltrosDeLista;
 import br.com.treinos.api.web.Fuso;
@@ -19,25 +21,47 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Entradas e saídas avulsas da consultoria (aluguel, equipamento, um recebimento fora das cobranças...). Não têm aluno,
- * não entram na exportação do aluno e a descrição nunca vai a log nem a auditoria. Recebimento de cobrança não vira
- * lançamento: o painel soma as duas fontes, cada uma com o seu rótulo.
+ * não entram na exportação do aluno, e descrição, fornecedor, observação e comprovante nunca vão a log nem a auditoria.
+ * Recebimento de cobrança não vira lançamento: o painel soma as duas fontes, cada uma com o seu rótulo. Regime de caixa:
+ * {@code data} é quando o dinheiro saiu ou entrou (a pagar, o vencimento). O que se repete está em {@link SeriesDeLancamento}.
  */
 @Service
 public class LancamentoService {
 
     public static final int TAMANHO_PAGINA = 50;
+    private static final int MAXIMO_DE_PARCELAS = 24;
     private static final LocalDate PRIMEIRO_DIA = LocalDate.of(1900, 1, 1);
     private static final LocalDate ULTIMO_DIA = LocalDate.of(2999, 12, 31);
+    /** As formas que o treinador escolhe para uma saída ou entrada. */
+    private static final List<FormaDePagamento> FORMAS = List.of(FormaDePagamento.DINHEIRO, FormaDePagamento.PIX,
+            FormaDePagamento.BOLETO, FormaDePagamento.CARTAO, FormaDePagamento.TRANSFERENCIA, FormaDePagamento.OUTRO);
 
     private final LancamentoFinanceiroRepository lancamentos;
+    private final SerieDeLancamentoRepository series;
+    private final SeriesDeLancamento repeticoes;
+    private final CategoriaService categorias;
+    private final ContasDaBaixa contas;
+    private final ConsultoriaRepository consultorias;
+    private final ArquivosDeComprovante comprovantes;
     private final Auditoria auditoria;
 
-    public LancamentoService(LancamentoFinanceiroRepository lancamentos, Auditoria auditoria) {
+    LancamentoService(LancamentoFinanceiroRepository lancamentos, SerieDeLancamentoRepository series,
+                      SeriesDeLancamento repeticoes, CategoriaService categorias, ContasDaBaixa contas,
+                      ConsultoriaRepository consultorias, ArquivosDeComprovante comprovantes, Auditoria auditoria) {
         this.lancamentos = lancamentos;
+        this.series = series;
+        this.repeticoes = repeticoes;
+        this.categorias = categorias;
+        this.contas = contas;
+        this.consultorias = consultorias;
+        this.comprovantes = comprovantes;
         this.auditoria = auditoria;
     }
 
@@ -60,7 +84,12 @@ public class LancamentoService {
         var page = lancamentos.filtrar(inicio, fim, filtroTipo, !categorias.isEmpty(),
                 categorias.isEmpty() ? List.of("") : categorias, temBusca, Buscas.padraoSemAcento(busca),
                 PageRequest.of(Math.max(0, pagina), TAMANHO_PAGINA));
-        return new PaginaLancamentos(page.getContent().stream().map(Respostas::lancamento).toList(),
+        var repetidos = series.findAllById(page.getContent().stream().map(LancamentoFinanceiro::getSerieId)
+                        .filter(Objects::nonNull).distinct().toList()).stream()
+                .collect(Collectors.toMap(SerieDeLancamento::getId, x -> x));
+        LocalDate hoje = hoje();
+        return new PaginaLancamentos(page.getContent().stream()
+                .map(l -> Respostas.lancamento(l, l.getSerieId() == null ? null : repetidos.get(l.getSerieId()), hoje)).toList(),
                 page.getTotalElements(), Math.max(0, pagina));
     }
 
@@ -70,40 +99,179 @@ public class LancamentoService {
         return lancamentos.categorias(PageRequest.of(0, 200));
     }
 
+    /** O mesmo {@code pedidoId} de novo devolve o que já foi gravado, sem gravar nem auditar. */
     @Transactional
-    @Auditar(acao = "LANCAMENTO_FINANCEIRO_CRIADO", entidade = "LANCAMENTO_FINANCEIRO", resumo = "Registrou um lançamento financeiro.")
     public LancamentoResponse criar(LancamentoRequest r, UUID usuarioId) {
+        if (r.pedidoId() == null) {
+            throw invalido("pedidoId", "Informe o identificador do pedido.");
+        }
+        // Trava a consultoria antes de olhar o pedido: o segundo clique espera o primeiro e o enxerga.
+        consultorias.travar(TenantContext.get());
+        LocalDate hoje = hoje();
+        var repetido = lancamentos.findFirstByPedidoId(r.pedidoId());
+        if (repetido.isPresent()) {
+            return resposta(repetido.get(), hoje);
+        }
+        SituacaoDeLancamento situacao = r.situacao() != null ? r.situacao()
+                : r.tipo() == TipoDeLancamento.SAIDA && r.data().isAfter(hoje) ? SituacaoDeLancamento.A_PAGAR
+                : SituacaoDeLancamento.PAGO;
+        conferir(r, situacao, hoje, true);
+        conferirRepeticaoNova(r);
+        var conteudo = conteudo(r, null);
         LancamentoFinanceiro l = new LancamentoFinanceiro(usuarioId);
-        preencher(l, r);
-        return Respostas.lancamento(lancamentos.saveAndFlush(l));
+        l.preencher(conteudo);
+        l.pedido(r.pedidoId());
+        datar(l, situacao, r.data());
+        SerieDeLancamento serie = null;
+        if (r.repeticao() != null) {
+            serie = new SerieDeLancamento(r.repeticao(), r.parcelas(), r.data(), usuarioId);
+            serie.modelo(conteudo);
+            series.saveAndFlush(serie);
+            l.naSerie(serie.getId(), 1);
+        }
+        lancamentos.saveAndFlush(l);
+        if (serie != null) {
+            repeticoes.garantirProxima(serie, hoje);
+        }
+        auditoria.registrarEvento("LANCAMENTO_FINANCEIRO_CRIADO", "LANCAMENTO_FINANCEIRO", l.getId(),
+                "Registrou um lançamento financeiro.");
+        return Respostas.lancamento(l, serie, hoje);
     }
 
+    /**
+     * Substitui o lançamento. Com {@code escopo} "esta e as próximas", muda também o modelo da série e as que estão a pagar
+     * daqui em diante; o que já foi pago não muda, nem este.
+     */
     @Transactional
-    @Auditar(acao = "LANCAMENTO_FINANCEIRO_ALTERADO", entidade = "LANCAMENTO_FINANCEIRO", resumo = "Editou um lançamento financeiro.")
     public LancamentoResponse alterar(UUID id, LancamentoRequest r) {
+        LocalDate hoje = hoje();
         LancamentoFinanceiro l = buscar(id);
         conferirVersao(l, r.versao());
-        preencher(l, r);
-        return Respostas.lancamento(lancamentos.saveAndFlush(l));
+        SerieDeLancamento serie = serieTravada(l);
+        SituacaoDeLancamento antes = l.situacaoEm(hoje);
+        SituacaoDeLancamento situacao = r.situacao() != null ? r.situacao() : antes;
+        conferir(r, situacao, hoje, !r.data().equals(l.getData()));
+        if (serie != null && r.tipo() != TipoDeLancamento.SAIDA) {
+            throw invalido("tipo", "Um lançamento que se repete é sempre uma saída.");
+        }
+        if (r.repeticao() != null && (serie == null || serie.getRepeticao() != r.repeticao())) {
+            throw invalido("repeticao", "A repetição é definida ao criar o lançamento.");
+        }
+        boolean asProximas = serie != null && r.escopo() == EscopoDoLancamento.ESTA_E_PROXIMAS;
+        var conteudo = conteudo(r, l);
+        boolean novoVencimento = false;
+        if (!asProximas || antes == SituacaoDeLancamento.A_PAGAR) {
+            novoVencimento = asProximas && situacao == SituacaoDeLancamento.A_PAGAR && !r.data().equals(l.getData());
+            l.preencher(conteudo);
+            datar(l, situacao, r.data());
+        }
+        if (asProximas) {
+            serie.modelo(conteudo);
+            if (novoVencimento) {
+                serie.reancorar(r.data(), l.getSerieNumero());
+            }
+            for (LancamentoFinanceiro proxima : lancamentos.findBySerieIdAndSerieNumeroGreaterThanEqualAndSituacao(
+                    serie.getId(), l.getSerieNumero() + 1, SituacaoDeLancamento.A_PAGAR)) {
+                proxima.preencher(conteudo);
+                if (novoVencimento) {
+                    proxima.aPagar(serie.data(proxima.getSerieNumero()));
+                }
+            }
+        }
+        lancamentos.flush();
+        if (serie != null) {
+            repeticoes.garantirProxima(serie, hoje);
+            lancamentos.flush();
+        }
+        auditoria.registrarEvento("LANCAMENTO_FINANCEIRO_ALTERADO", "LANCAMENTO_FINANCEIRO", id,
+                "Editou um lançamento financeiro.");
+        return Respostas.lancamento(l, serie, hoje);
     }
 
+    /**
+     * Só este, ou este e as próximas: aí saem as que estão a pagar daqui em diante e a repetição acaba; o que já foi pago
+     * fica. O comprovante sai junto.
+     */
     @Transactional
-    public void excluir(UUID id, Long versao) {
+    public void excluir(UUID id, Long versao, EscopoDoLancamento escopo) {
         LancamentoFinanceiro l = buscar(id);
         conferirVersao(l, versao);
-        lancamentos.delete(l);
+        SerieDeLancamento serie = serieTravada(l);
+        List<LancamentoFinanceiro> saem = List.of(l);
+        if (serie != null && escopo == EscopoDoLancamento.ESTA_E_PROXIMAS) {
+            saem = lancamentos.findBySerieIdAndSerieNumeroGreaterThanEqualAndSituacao(serie.getId(), l.getSerieNumero(),
+                    SituacaoDeLancamento.A_PAGAR);
+            serie.encerrar();
+        }
+        lancamentos.deleteAll(saem);
         lancamentos.flush();
+        comprovantes.enfileirarRemocao(TenantContext.get(),
+                saem.stream().map(LancamentoFinanceiro::getComprovanteId).filter(Objects::nonNull).toList());
         auditoria.registrarEvento("LANCAMENTO_FINANCEIRO_EXCLUIDO", "LANCAMENTO_FINANCEIRO", id,
                 "Excluiu um lançamento financeiro.");
     }
 
-    private void preencher(LancamentoFinanceiro l, LancamentoRequest r) {
-        LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
-        if (r.data().isBefore(hoje.minusYears(10)) || r.data().isAfter(hoje.plusYears(1))) {
-            throw new ValidacaoException("Confira os dados do lançamento.", "LANCAMENTO_INVALIDO",
-                    List.of(new ApiError.FieldError("data", "A data precisa estar entre os últimos 10 anos e o próximo ano.")));
+    /** A janela da data só vale para data escolhida agora: a próxima de uma repetição anual pode passar dela. */
+    private void conferir(LancamentoRequest r, SituacaoDeLancamento situacao, LocalDate hoje, boolean dataNova) {
+        if (dataNova && (r.data().isBefore(hoje.minusYears(10)) || r.data().isAfter(hoje.plusYears(1)))) {
+            throw invalido("data", "A data precisa estar entre os últimos 10 anos e o próximo ano.");
         }
-        l.preencher(r.data(), r.descricao().trim(), r.valorCentavos(), r.tipo(), Buscas.opcional(r.categoria()));
+        if (situacao == SituacaoDeLancamento.A_PAGAR && r.tipo() == TipoDeLancamento.ENTRADA) {
+            throw invalido("situacao", "Uma entrada só pode ser registrada como já recebida.");
+        }
+        if (situacao == SituacaoDeLancamento.PAGO && r.data().isAfter(hoje)) {
+            throw invalido("data", "O que já foi pago ou recebido não pode ter data no futuro.");
+        }
+        if (r.forma() != null && !FORMAS.contains(r.forma())) {
+            throw invalido("forma", "Forma inválida para um lançamento.");
+        }
+    }
+
+    private static void conferirRepeticaoNova(LancamentoRequest r) {
+        if (r.repeticao() != null && r.tipo() != TipoDeLancamento.SAIDA) {
+            throw invalido("repeticao", "Só uma saída pode se repetir.");
+        }
+        boolean parcelado = r.repeticao() == Repeticao.PARCELADO;
+        if (parcelado ? r.parcelas() == null || r.parcelas() < 2 || r.parcelas() > MAXIMO_DE_PARCELAS : r.parcelas() != null) {
+            throw invalido("parcelas", parcelado ? "Escolha de 2 a " + MAXIMO_DE_PARCELAS + " parcelas."
+                    : "Parcelas só valem para o parcelado.");
+        }
+    }
+
+    /** Resolve categoria e conta (404 de outra consultoria); as arquivadas só passam se já eram as dele ({@code atual}). */
+    private LancamentoFinanceiro.Conteudo conteudo(LancamentoRequest r, LancamentoFinanceiro atual) {
+        CategoriaFinanceira categoria = r.categoriaId() != null
+                ? categorias.paraLancamento(r.categoriaId(), r.tipo(), atual == null ? null : atual.getCategoriaId())
+                : Buscas.opcional(r.categoria()) != null ? categorias.porNome(r.categoria(), r.tipo()) : null;
+        return new LancamentoFinanceiro.Conteudo(r.tipo(), r.descricao().trim(), r.valorCentavos(),
+                categoria == null ? null : categoria.getId(), categoria == null ? null : categoria.getNome(),
+                contas.usar(r.contaId(), atual == null ? null : atual.getContaId()), Buscas.opcional(r.paraQuem()), r.forma(),
+                Buscas.opcional(r.observacao()));
+    }
+
+    private static void datar(LancamentoFinanceiro l, SituacaoDeLancamento situacao, LocalDate data) {
+        if (situacao == SituacaoDeLancamento.PAGO) {
+            l.pago(data);
+        } else {
+            l.aPagar(data);
+        }
+    }
+
+    private SerieDeLancamento serieTravada(LancamentoFinanceiro l) {
+        return l.getSerieId() == null ? null : series.travar(l.getSerieId()).orElse(null);
+    }
+
+    private LancamentoResponse resposta(LancamentoFinanceiro l, LocalDate hoje) {
+        return Respostas.lancamento(l, l.getSerieId() == null ? null : series.findById(l.getSerieId()).orElse(null), hoje);
+    }
+
+    private static LocalDate hoje() {
+        return LocalDate.now(Fuso.BRASILIA);
+    }
+
+    private static ValidacaoException invalido(String campo, String mensagem) {
+        return new ValidacaoException("Confira os dados do lançamento.", "LANCAMENTO_INVALIDO",
+                List.of(new ApiError.FieldError(campo, mensagem)));
     }
 
     private LancamentoFinanceiro buscar(UUID id) {

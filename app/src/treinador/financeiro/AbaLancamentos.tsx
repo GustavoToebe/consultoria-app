@@ -14,6 +14,7 @@ import {
   type ChaveDoFiltroDeLancamentos, type FiltrosDeLancamentos,
 } from '../../dominio/filtrosDoFinanceiro';
 import { centavosDaTela, centavosParaCampo, centavosParaTela, dataDaTela, dataParaTela } from '../../dominio/formatos';
+import { novoUid } from '../../dominio/uid';
 import { useTema } from '../../tema/TemaProvider';
 import { corDaEntradaAvulsa, espaco, LARGURA_MENU_LATERAL } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
@@ -227,6 +228,8 @@ function Formulario({ lancamento, podeAlterar, aoFechar, aoMudar }: {
   const [continuando, setContinuando] = useState(false);
   const [registrado, setRegistrado] = useState<string | null>(null);
   const campoDescricao = useRef<TextInput>(null);
+  // Um por lançamento novo, repetido ao reenviar: a API não grava duas vezes o mesmo pedido.
+  const pedidoId = useRef(novoUid());
 
   const iso = dataDaTela(data);
   const centavos = centavosDaTela(valor);
@@ -259,9 +262,12 @@ function Formulario({ lancamento, podeAlterar, aoFechar, aoMudar }: {
     setErro(null);
     setRegistrado(null);
     const corpo = { data: iso, descricao: descricao.trim(), valorCentavos: centavos, tipo, categoria: categoria.trim() || null, versao: lancamento?.versao ?? null };
-    (lancamento ? alterarLancamento(lancamento.id, corpo) : criarLancamento(corpo)).then(
+    // O PUT substitui: o que esta tela ainda não edita volta como veio.
+    const mantido = lancamento ? { contaId: lancamento.contaId, paraQuem: lancamento.paraQuem, forma: lancamento.forma, observacao: lancamento.observacao } : null;
+    (lancamento ? alterarLancamento(lancamento.id, { ...corpo, ...mantido }) : criarLancamento({ ...corpo, pedidoId: pedidoId.current })).then(
       () => {
         if (!continuar) return terminar(lancamento ? 'Lançamento salvo.' : 'Lançamento registrado.');
+        pedidoId.current = novoUid();
         setEnviando(false);
         setRegistrado(`Lançamento registrado: ${descricao.trim()}. Pode incluir o próximo.`);
         aoMudar();
