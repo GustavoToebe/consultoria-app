@@ -14,6 +14,7 @@ import {
   normalizarComentario,
   podeConcluirEm,
   precisaAjustarDuracao,
+  resultadoDaConclusao,
   segundosParaMinutos,
   sugestaoDoResultado,
   validarConclusao,
@@ -77,6 +78,15 @@ describe('sugestaoDoResultado e contagemDeSeries', () => {
     } as unknown as Sessao;
     expect(contagemDeSeries(sessao, (uid) => uid !== 'b')).toEqual({ total: 3, feitas: 2 });
     expect(contagemDeSeries(sessao, () => false)).toEqual({ total: 3, feitas: 0 });
+  });
+
+  it('o resultado conta as séries marcadas na mesma ação; a escolha do aluno vale mais', () => {
+    const sessao = { exercicios: [{ series: [{ uid: 'a' }, { uid: 'b' }] }] } as unknown as Sessao;
+    const soA = (uid: string) => uid === 'a';
+    expect(resultadoDaConclusao(null, sessao, soA, new Set(['b']))).toBe('COMPLETA');
+    expect(resultadoDaConclusao(null, sessao, soA, new Set())).toBe('PARCIAL');
+    expect(resultadoDaConclusao('PARCIAL', sessao, soA, new Set(['b']))).toBe('PARCIAL');
+    expect(resultadoDaConclusao('COMPLETA', sessao, soA, new Set())).toBe('COMPLETA');
   });
 });
 
