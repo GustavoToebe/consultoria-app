@@ -220,7 +220,7 @@ coordenador.
   - Bateria completa, revisão independente (migration, isolamento e LGPD) e PR única (API e app juntos) listando os trechos legais e
     os testes que mudaram por mudança de regra. Larguras 360 a 3440, claro e escuro.
 
-**Como ficou a API (28/12, `84520cbd6`).** Migration **V392** (V390 e V391 são de outras branches). Além do contrato acima: `PUT
+**Como ficou a API (28/12, `84520cbd6`).** Migration **V372** (era V392; renumerada ao entrar na fila). Além do contrato acima: `PUT
 /aluno/meus-dados` com data diferente da gravada dá 409 `DATA_NASCIMENTO_SO_PELO_TREINADOR`; o `PUT .../perfil/recordes` devolve o
 mesmo corpo do `GET` e gasta o balde `comunidade`; `POST .../ranking/aviso/visto` só grava com o aviso pendente; a exportação
 ganhou `gamificacao.rankingAvisadoEm` e `comunidade.perfil.recordesEmDestaque`. Fora da lista do passo mudaram só
@@ -252,7 +252,7 @@ não muda.
 - Na mesma troca de versão entrou o trecho "Avisos pelo WhatsApp (opcional)" (§5), só sobre avisos. A tela da equipe com o
   histórico é de outra entrega: hoje a equipe só o vê na exportação de dados do aluno, sem o motivo.
 - Com o ranking desligado na consultoria ninguém vê o aviso: o colega recebe o perfil no formato de antes.
-- Contagens para o dono (só leitura, antes da V392): `handoff-relatorios/pendencias-28-12/contagem-ranking.sql`.
+- Contagens para o dono (só leitura, antes da V372): `handoff-relatorios/pendencias-28-12/contagem-ranking.sql`.
 
 ## Riscos
 - O B5 depende do texto legal publicado.

@@ -122,3 +122,15 @@ test('a virada do dia é a de Brasília: 23:59 de 25/10 ainda é "amanhã"; 00:0
   await mudarHora('2026-10-27T00:01:00-03:00');
   await expect(aEnviar(page).getByText('Era para 26/10', { exact: true })).toBeVisible();
 });
+
+test('principal revisada com feedback não lido: a próxima de "outras" aparece e abre essa ocorrência (28/12)', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await abrirInicio(page, {
+    ...atualizacao('2026-10-17', 'REVISADA'), id: 'b0000000-0000-4000-8000-000000000001',
+    feedback: { texto: 'Retorno fictício', em: '2026-10-18T12:00:00Z', editadoEm: null, naoLido: true },
+    outras: [{ id: 'b0000000-0000-4000-8000-000000000002', data: '2026-10-26', atrasoAte: null, fase: 'NENHUMA', tipo: 'FIM', semanas: null }],
+  });
+  await expect(proxima(page)).toHaveAccessibleName('Próxima atualização: 26/10, em 7 dias. Ver a atualização');
+  await proxima(page).click();
+  await expect(page).toHaveURL(/\/aluno\/atualizacao\?id=b0000000-0000-4000-8000-000000000002$/);
+});

@@ -100,6 +100,12 @@ gh workflow run desktop.yml --ref main -f versao=0.2.0 -f notas="O que mudou."
 gh workflow run desktop.yml --ref main -f versao=0.2.0 -f modo=promover
 ```
 
+Para conferir a chave e a senha sem compilar nem publicar (assina um arquivo de teste e confere com a chave pública; pede aprovação):
+
+```bash
+gh workflow run desktop.yml --ref main -f versao=0.0.0 -f modo=testar-chave
+```
+
 São recusados: chave pública vazia, versão diferente da do `tauri.conf.json` (ao publicar), versão que não seja maior que a do
 canal, release já existente, publicação direta no estável e promoção de versão que não passou pelo piloto.
 

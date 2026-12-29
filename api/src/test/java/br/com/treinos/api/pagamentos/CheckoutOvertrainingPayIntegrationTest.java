@@ -135,11 +135,6 @@ class CheckoutOvertrainingPayIntegrationTest extends AbstractIntegrationTest {
         sub.put("bairro", "Bairro Fictício");
         sub.put("dataNascimento", "1985-03-10");
         sub.put("rendaMensalCentavos", 1500000L);
-        sub.put("bancoCodigo", "341");
-        sub.put("bancoNome", "Itaú");
-        sub.put("agencia", "1234");
-        sub.put("conta", "12345-6");
-        sub.put("tipoConta", "CORRENTE");
         sub.put("repasseAutomatico", true);
         api.put(ROTA_CONFIG, treinador, sub, 200);
 

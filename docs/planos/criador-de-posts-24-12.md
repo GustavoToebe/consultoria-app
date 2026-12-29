@@ -109,7 +109,7 @@ Adaptações (aprovadas em 24/12):
 - Não copia trecho longo de fonte (o servidor recusa sequência longa igual à da fonte).
 - Mantidos: chave que não cobra duas vezes, devolução em falha, bloqueio de nome de aluno e de contato.
 
-Feito no servidor (24/12, branch `posts-gerar`, sem commit): rotas, fluxo, V380, revisão e bloqueio no download (contrato em `docs/regras`). "Sem ideia?" fica na tela, com perguntas fixas, sem custo. As fontes entram quando existirem.
+Feito no servidor (24/12, branch `posts-gerar`, sem commit): rotas, fluxo, V380, revisão e bloqueio no download (contrato em `docs/regras`). "Sem ideia?" fica na tela, com perguntas fixas, sem custo. As fontes entraram em 28/12 (regra em `docs/regras`).
 
 Feito na tela (24/12, mesma branch, sem commit): "Criar com o Over" num passo só, andamento página a página, "Refazer", números e saúde em destaque, "Conferi o texto" antes de baixar e de copiar a legenda, e a Ajuda. Pedido aceito conta como post guardado: sair não pergunta. A faixa da lista continua "Sugestões de hoje"; o nome "Temas de hoje" entra com o B3.
 

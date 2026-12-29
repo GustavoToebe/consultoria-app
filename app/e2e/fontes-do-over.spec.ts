@@ -109,8 +109,7 @@ for (const largura of [390, 1280]) {
       await expect(f.getByText('Cole o texto.')).toBeVisible();
       await f.getByRole('textbox', { name: /^Nome/ }).fill('Meu método');
       await f.getByRole('textbox', { name: 'Texto', exact: true }).fill('Três séries nos isolados.');
-      // Só onde o Over consulta: o Posts vai desmarcado no pedido (28/12).
-      await expect(f.getByRole('group', { name: 'Usar em' }).getByRole('button')).toHaveText(['Treinos', 'Dietas']);
+      await expect(f.getByRole('group', { name: 'Usar em' }).getByRole('button')).toHaveText(['Treinos', 'Dietas', 'Posts']);
       // Sem a confirmação de uso nada sai, e o botão diz o porquê.
       await expect(f.getByText('Marque “Posso usar este material”.')).toBeVisible();
       await capturar(page, `fontes-colar-${largura}`);
@@ -120,7 +119,7 @@ for (const largura of [390, 1280]) {
       await expect(page.getByText('Fonte adicionada.')).toBeVisible();
       await expect(cartao(page, 'Meu método')).toBeVisible();
       const corpo = api.pedidos.find((p) => p.caminho === '/agente/fontes/texto')?.corpo;
-      expect(corpo).toMatchObject({ nome: 'Meu método', texto: 'Três séries nos isolados.', possoUsar: true, usarEmTreinos: true, usarEmDietas: true, usarEmPosts: false });
+      expect(corpo).toMatchObject({ nome: 'Meu método', texto: 'Três séries nos isolados.', possoUsar: true, usarEmTreinos: true, usarEmDietas: true, usarEmPosts: true });
       expect((corpo as { pedidoId: string }).pedidoId).toMatch(/^[0-9a-f-]{36}$/);
       expect(api.errosDaPagina).toEqual([]);
     });

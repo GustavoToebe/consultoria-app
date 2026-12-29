@@ -788,3 +788,21 @@ for (const [largura, toque] of [[1280, false], [390, true]] as const) {
     });
   });
 }
+
+test('Editar pasta com atualização já enviada e datas novas: avisa, não bloqueia e abre a cópia (28/12)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await abrir(page, ['ATUALIZACAO_LER', 'ALUNO_SENSIVEL_LER']);
+  await page.goto(`/treinador/alunos/${ALUNO_ID}?pastaId=${PASTA_ID}`);
+  await page.getByRole('button', { name: /^Mais ações da pasta/ }).click();
+  await page.getByRole('dialog').getByRole('button').filter({ hasText: 'Editar pasta' }).click();
+  const editar = page.getByRole('dialog', { name: 'Editar pasta' });
+  const aviso = editar.getByText(/^Esta pasta já tem uma atualização enviada em 20\/10(\/2026)?\. Para um novo ciclo, prefira Copiar para outro período\.$/);
+  await expect(editar.getByRole('textbox', { name: 'Fim' })).toHaveValue('20/10/2026');
+  await expect(aviso).toHaveCount(0);
+  await editar.getByRole('textbox', { name: 'Fim' }).fill('05/11/2026');
+  await expect(aviso).toBeVisible();
+  await expect(editar.getByRole('button', { name: 'Salvar' })).toBeEnabled();
+  await editar.getByRole('button', { name: 'Copiar para outro período' }).click();
+  const copia = page.getByRole('dialog', { name: 'Copiar para outro período' });
+  await expect(copia.getByRole('textbox', { name: 'Início' })).toHaveValue('21/10/2026');
+});

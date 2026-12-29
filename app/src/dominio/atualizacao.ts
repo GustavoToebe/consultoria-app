@@ -1,3 +1,4 @@
+import { hojeEmBrasilia } from './financeiro';
 import type { Atualizacao, AtualizacaoDaLista, FaseAtualizacao, OrdemDasAtualizacoes, SituacaoAtualizacao } from '../api/tipos';
 import { comMaiuscula, dataSemAnoCorrente } from './datasRelativas';
 import { ordemDaLista, ORDENS } from './filtrosDeAtualizacoes';
@@ -39,8 +40,8 @@ export function novaDataAtrasoValida(hoje: string, data: string, nova: string) {
   return nova >= minimo && nova <= maximo;
 }
 /** Atualização antiga aberta pelo histórico (`?id=`) só se lê: enviar ou avisar atraso vale só para a atual. */
-export const formularioSomenteLeitura = (idPedido: string | undefined, idAtual: string | null | undefined) =>
-  !!idPedido && idPedido !== idAtual;
+export const formularioSomenteLeitura = (idPedido: string | undefined, idAtual: string | null | undefined, outras?: readonly { id: string }[] | null) =>
+  !!idPedido && idPedido !== idAtual && !outras?.some((o) => o.id === idPedido);
 /** Link do cartão quando ainda não dá para responder (antes da véspera, com ou sem atraso avisado). */
 export const linkCartaoAtualizacao = (a: Atualizacao) =>
   a.fase === 'AVISO' || a.fase === 'NENHUMA' ? 'Ver o que vou responder' : a.feedback ? 'Ler' : 'Ver respostas';
@@ -68,6 +69,18 @@ export const temAcaoAtualizacao = (a: Atualizacao) => a.fase === 'ABERTA' || a.f
 export function atualizacaoDaPasta(pastaId: string, atual: Atualizacao | null | undefined, historico: readonly Atualizacao[]) {
   if (atual?.pastaId === pastaId) return atual;
   return historico.find(a => a.pastaId === pastaId) ?? null;
+}
+/**
+ * Aviso de "Editar pasta" (hotfix de 28/12): com atualização enviada nesta pasta e outras datas, o dia do último envio
+ * (Brasília); senão nulo. Só avisa: não bloqueia salvar.
+ */
+export function envioAntesDeMudarAsDatas(
+  pasta: { id: string; inicio: string | null; fim: string | null }, inicio: string | null, fim: string | null,
+  historico: readonly Pick<Atualizacao, 'pastaId' | 'enviadaEm'>[],
+): string | null {
+  if (inicio === pasta.inicio && fim === pasta.fim) return null;
+  const ultimo = historico.filter((a) => a.pastaId === pasta.id && a.enviadaEm).map((a) => a.enviadaEm!).sort().at(-1);
+  return ultimo ? hojeEmBrasilia(new Date(ultimo)) : null;
 }
 /**
  * Lista de onde o treinador veio: a revisão em fila segue o mesmo filtro (`?situacao=&meus=`, e os responsáveis, o

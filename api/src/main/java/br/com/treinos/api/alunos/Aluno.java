@@ -183,7 +183,7 @@ public class Aluno {
     @Column(name = "perfil_destaques")
     private String perfilDestaques;
 
-    /** Até 3 ids de exercício separados por vírgula, na ordem escolhida (V392); nulo = os mais fortes pela carga. */
+    /** Até 3 ids de exercício separados por vírgula, na ordem escolhida (V372); nulo = os mais fortes pela carga. */
     @OptimisticLock(excluded = true)
     @Column(name = "perfil_recordes")
     private String perfilRecordes;

@@ -127,7 +127,8 @@ function Resumo({ fonte, aoPerguntar }: Pick<DadosDoDetalhe, 'fonte' | 'aoPergun
           <Texto variante="suave" aria-live="polite">{fonte.resumoPendente ? 'Fazendo o resumo. Ele aparece aqui sozinho.' : 'O resumo não foi feito. O texto lido continua valendo.'}</Texto>
         )}
       </Bloco>
-      {fonte.perguntas.length ? (
+      {/* As perguntas abrem a conversa, que só consulta fonte de Treinos ou Dietas. */}
+      {fonte.perguntas.length && (fonte.usarEmTreinos || fonte.usarEmDietas) ? (
         <Bloco titulo="Perguntas para começar">
           <View role="list" aria-label={FALAR_COM_ELE} style={estilos.perguntas}>
             {fonte.perguntas.map((p) => <View key={p} role="listitem"><ItemDeLista titulo={p} rotulo={`Perguntar: ${p}`} aoTocar={() => aoPerguntar(p)} /></View>)}

@@ -98,7 +98,8 @@ public class RotinaDeGeracaoDeCobrancas {
 
     /**
      * Uma rodada só numa consultoria (a rodada inteira chama uma por uma; os testes chamam a do próprio dado). Teste grátis
-     * encerrado = nada; assinando depois, a geração volta pela regra de sempre.
+     * encerrado = nada; assinando depois, a geração recomeça da competência corrente no dia da assinatura, sem os meses
+     * parados. Quem nunca parou recupera todos os meses que a rotina deixou de gerar.
      */
     public Resultado rodarNa(UUID consultoriaId, LocalDate hoje) {
         if (contas.testeEncerrado(consultoriaId)) {
@@ -107,11 +108,12 @@ public class RotinaDeGeracaoDeCobrancas {
         List<UUID> ids = TenantContext.executarComo(consultoriaId, () -> transacao.execute(
                 s -> contratacoes.idsAtivasRecorrentes(ContratacaoAluno.Situacao.ATIVA, PeriodoDoPlano.PARCELA_UNICA,
                         ModoDeCobranca.RECORRENTE)));
+        LocalDate retomadaEm = contas.cobrancasRetomadasEm(consultoriaId);
         int criadas = 0;
         int falhas = 0;
         for (UUID id : ids == null ? List.<UUID>of() : ids) {
             try {
-                Integer n = TenantContext.executarComo(consultoriaId, () -> transacao.execute(s -> gerar(id, hoje)));
+                Integer n = TenantContext.executarComo(consultoriaId, () -> transacao.execute(s -> gerar(id, hoje, retomadaEm)));
                 criadas += n == null ? 0 : n;
             } catch (RuntimeException e) {
                 falhas++;
@@ -121,8 +123,8 @@ public class RotinaDeGeracaoDeCobrancas {
         return new Resultado(true, ids == null ? 0 : ids.size(), criadas, falhas);
     }
 
-    private int gerar(UUID contratacaoId, LocalDate hoje) {
+    private int gerar(UUID contratacaoId, LocalDate hoje, LocalDate retomadaEm) {
         // Já relida sob a trava: pausar ou encerrar depois da lista não gera (o gerador confere a situação).
-        return gerador.garantirAteHoje(travas.daContratacao(contratacaoId).contratacao(), hoje);
+        return gerador.garantirAteHoje(travas.daContratacao(contratacaoId).contratacao(), hoje, retomadaEm);
     }
 }

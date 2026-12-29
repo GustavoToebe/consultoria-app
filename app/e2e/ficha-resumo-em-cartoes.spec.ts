@@ -180,3 +180,17 @@ test('aluno novo, sem nenhum registro: só o cartão Atualização na grade e a 
   await expect(cartao(page, 'Último registro')).toHaveCount(0);
   await expect(page.getByText(/^Treinos: ainda sem registros (nesta semana|desde \d\d\/\d\d)\.$/)).toBeVisible();
 });
+
+test('pasta em uso sem próxima atualização: a ficha avisa e "Adicionar" abre a pasta (28/12)', async ({ page }) => {
+  await abrir(page, { largura: 1280, atualizacao: NENHUMA, permissoes: [...PERMISSOES, 'PASTA_ALTERAR'] });
+  await expect(page.getByText('Sem próxima atualização', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Adicionar atualização na pasta em uso' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Atualizações', exact: true })).toBeVisible();
+});
+
+test('com atualização a enviar, a ficha não diz "Sem próxima atualização"', async ({ page }) => {
+  await abrir(page, { largura: 390, atualizacao: PROXIMA });
+  await expect(cartao(page, 'Atualização')).toBeVisible();
+  await expect(page.getByText('Sem próxima atualização', { exact: true })).toHaveCount(0);
+});

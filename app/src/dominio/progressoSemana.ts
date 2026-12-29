@@ -7,7 +7,10 @@ export function periodoDaSemana(hoje: string) {
  const inicio = somarDias(hoje, 1 - diaDaSemanaIso(hoje));
  return { inicio, fim: somarDias(inicio, 6) };
 }
-/** Cada sessão conta uma vez; registro local desmarcado sobrepõe a versão do histórico. */
+/**
+ * Cada sessão conta uma vez; registro local desmarcado sobrepõe a versão do histórico. Sem nada previsto (plano sem dia
+ * fixo), `total` é 0 e `feitas` são os treinos registrados na semana, um por sessão e dia.
+ */
 export function progressoSemana(treino: TreinoAtual | null, hoje: string, locais: RegistroLocal[], historico: DiaDeTreino[] = []) {
  if (!treino) return null;
  const { inicio } = periodoDaSemana(hoje);
@@ -40,7 +43,14 @@ export function progressoSemana(treino: TreinoAtual | null, hoje: string, locais
   const c = contar(daSemana(conteudo, w).sessoes);
   if (c.feitas > melhor.feitas) melhor = c;
  }
- return melhor;
+ if (melhor.total) return melhor;
+ const treinos = new Set(Array.from({ length: n }, (_, w) => daSemana(conteudo, w).sessoes).flat().filter(s => s.tipo === 'TREINO').map(s => s.uid));
+ const feitos = new Set<string>();
+ for (const [chave, concluida] of registros) {
+  const [sessaoUid, , data] = chave.split('|');
+  if (concluida && treinos.has(sessaoUid) && data >= inicio && data <= hoje) feitos.add(`${sessaoUid}|${data}`);
+ }
+ return { feitas: feitos.size, total: 0 };
 }
 
 /**
