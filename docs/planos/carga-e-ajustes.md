@@ -1,6 +1,6 @@
 # Carga e ajustes (folha do aparelho no treino do aluno)
 
-Situação: Em andamento · Onde: branch `carga-e-ajustes` · Atualizado: 28/12/2026
+Situação: Em andamento · Onde: branch `carga-e-ajustes` · Atualizado: 29/12/2026
 
 ## Objetivo
 A folha "Montagem" vira "Carga e ajustes": o total e o peso vêm primeiro, os nomes deixam de ser técnicos e anotar um ajuste
@@ -9,10 +9,10 @@ não exige apelido.
 ## Decisões
 | # | Decisão | Valor | Quem decidiu |
 | --- | --- | --- | --- |
-| 1 | Desenho | Pedido e duas prévias de 28/12 (folha com "Pino da máquina" e "Anilhas dos lados", ajustes em segunda tela, cartão "Da última vez" na série) | Gustavo |
+| 1 | Desenho | Pedido e duas prévias de 28/12 (folha com "Pino da máquina" e "Anilhas dos lados", ajustes em segunda tela, cartão "Da última vez" na série). Em 29/12 as abas deram lugar à linha do equipamento com "Trocar" (`carga-e-bateria.md`) | Gustavo |
 | 2 | Contrato | Dado gravado, sincronização, offline e contrato com o servidor não mudam; registro antigo abre igual | Gustavo |
 | 3 | Comparação | Anotar só um ajuste com a máquina automática não pode sumir com a última carga nem com o recorde de quem não informava máquina; se depender do servidor, PR separado | Gustavo |
-| 4 | Sem cópia automática | A montagem não vai sozinha para as próximas séries; "Usar" conta como carga digitada pelo aluno | Gustavo |
+| 4 | Sem cópia automática | A montagem não vai sozinha para as próximas séries; "Usar" conta como carga digitada pelo aluno. **Mudou em 29/12** (`carga-e-bateria.md`): a folha abre com as anilhas já montadas; nada entra na série antes de "Usar" | Gustavo |
 | 5 | Primeira máquina | A primeira do exercício tem id `padrao-<exercicioId>` e, sem seletor, não forma grupo de comparação (app e `@Formula`); nenhum registro antigo muda de grupo. A API publica antes do app | executor |
 
 ## Passos

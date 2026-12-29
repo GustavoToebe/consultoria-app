@@ -4,7 +4,7 @@
  * A montagem vai COPIADA em cada série registrada (ajustes e anilhas daquele dia); a lista de aparelhos, com a última montagem
  * confirmada de cada exercício, fica no repositório local e sincroniza entre os celulares (`aparelhoSincronizado`). A `carga` do registro continua sendo o
  * total em kg (os dois lados; a barra e a máquina ficam fora): por lado é só o que se mostra, nunca o que se grava como carga.
- * Sem anilhas nos dois lados = "Pino da máquina" (a carga é a de sempre). Um lado só: não se infere o outro, não há total.
+ * Sem anilhas nos dois lados = peso no pino (a carga é a de sempre). Um lado só: não se infere o outro, não há total.
  * Perfil de resistência (passo 5): a posição do seletor (came) com o nome que a máquina traz. Só registra o que o aluno
  * informa; nunca vira carga. O `id` fica igual ao renomear; a série guarda a cópia do rótulo daquele dia.
  * Espelho de `execucao/RegrasDeMontagem` (Java): os mesmos limites.
@@ -229,7 +229,7 @@ export function montagensDoAparelho(series: readonly { montagem?: unknown }[], u
 export interface FormularioDaMontagem {
   apelido: string;
   ajustes: { nome: string; posicao: number | null; limite: number | null }[];
-  /** "Anilhas dos lados"; falso = "Pino da máquina". */
+  /** Peso em anilhas dos lados; falso = no pino. */
   comAnilhas: boolean;
   esquerdo: SuporteDeAnilhas[];
   direito: SuporteDeAnilhas[];

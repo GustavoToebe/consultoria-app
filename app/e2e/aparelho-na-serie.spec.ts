@@ -17,13 +17,13 @@ const ws = (uid: string): Serie => ({ uid, tipo: 'WORKING', repsMin: 6, repsMax:
 
 function plano(): Sessao[] {
   const s = sessaoFalsa('sa', 'Pernas', 1, 1);
-  s.exercicios[0] = { ...s.exercicios[0]!, uid: 'ex-sup', exercicioId: SUPINO, nome: 'Supino inclinado', modalidade: 'MAQUINA', alternativas: [], series: [ws('w1'), ws('w2'), ws('w3')] };
+  s.exercicios[0] = { ...s.exercicios[0]!, uid: 'ex-sup', exercicioId: SUPINO, nome: 'Supino inclinado', modalidade: 'MAQUINA', equipamento: 'Polia', alternativas: [], series: [ws('w1'), ws('w2'), ws('w3')] };
   return [s];
 }
 
 const carga = (page: Page, n: number) => page.getByRole('textbox', { name: `Carga da série ${n}, em quilos`, exact: true });
 const marcar = (page: Page, n: number) => page.getByRole('checkbox', { name: new RegExp(`^Marcar série ${n} como feita`) });
-const folha = (page: Page) => page.getByRole('dialog', { name: /^(Carga e ajustes|Ajustes da máquina), / });
+const folha = (page: Page) => page.getByRole('dialog', { name: /^(Carga e ajustes|Ajustes da máquina|Onde fica o peso\?|Minhas anilhas), / });
 const anilha = (page: Page, kg: string, suporte: number, lado = 'de cada lado') =>
   folha(page).getByRole('button', { name: new RegExp(`^Adicionar anilha de ${kg} kg do suporte ${suporte}, ${lado}(, \\d+ agora)?$`) });
 const campo = (page: Page, nome: string) => folha(page).getByRole('textbox', { name: nome, exact: true });
@@ -33,6 +33,12 @@ const abrirFolha = (page: Page, n: number) => naSerie(page, n).getByRole('button
 const abrirAjustes = (page: Page) => folha(page).getByRole('button', { name: /^Ajustes da máquina:/ }).click();
 const pronto = (page: Page) => folha(page).getByRole('button', { name: 'Pronto', exact: true }).click();
 const salvarAjustes = (page: Page) => folha(page).getByRole('button', { name: 'Salvar ajustes', exact: true }).click();
+/** "Trocar" o equipamento e voltar à carga. */
+async function trocarPara(page: Page, equipamento: 'Máquina de pino' | 'Máquina com anilhas') {
+  await folha(page).getByRole('button', { name: /^Trocar o equipamento/ }).click();
+  await folha(page).getByRole('radio', { name: new RegExp(`^${equipamento}`) }).click();
+  await folha(page).getByRole('button', { name: 'Pronto', exact: true }).click();
+}
 /** Dá nome à máquina escolhida ("Renomear"). */
 async function renomear(page: Page, nome: string) {
   await folha(page).getByRole('button', { name: 'Renomear a máquina' }).click();
@@ -68,7 +74,7 @@ for (const largura of [390, 1280]) {
     await ajuste(page, 'Encosto', 2, '3');
     await pronto(page);
     await expect(folha(page).getByText('Banco 4/8 · Encosto 2/3')).toBeVisible();
-    await folha(page).getByRole('radio', { name: 'Anilhas dos lados' }).click();
+    await trocarPara(page, 'Máquina com anilhas');
     // Um lado só nunca vira o dobro: o total fica ausente.
     await folha(page).getByRole('switch', { name: 'Os dois lados iguais' }).click();
     await folha(page).getByRole('button', { name: 'Adicionar anilha de 20 kg do lado esquerdo', exact: true }).click();

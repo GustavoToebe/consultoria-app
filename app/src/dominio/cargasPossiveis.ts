@@ -13,15 +13,32 @@
 
 export type TipoDeEquipamento = 'BARRA' | 'PLACAS_POR_LADO' | 'PILHA' | 'PILHA_COM_AUXILIARES' | 'HALTER';
 
-export const TIPOS_DE_EQUIPAMENTO: readonly TipoDeEquipamento[] = ['BARRA', 'PLACAS_POR_LADO', 'PILHA', 'PILHA_COM_AUXILIARES', 'HALTER'];
+/** Na ordem em que a escolha os mostra. */
+export const TIPOS_DE_EQUIPAMENTO: readonly TipoDeEquipamento[] = ['PILHA', 'PILHA_COM_AUXILIARES', 'PLACAS_POR_LADO', 'BARRA', 'HALTER'];
 
 export const NOME_DO_EQUIPAMENTO: Record<TipoDeEquipamento, string> = {
+  PILHA: 'Máquina de pino',
+  PILHA_COM_AUXILIARES: 'Máquina de pino com pesos soltos',
+  PLACAS_POR_LADO: 'Máquina com anilhas',
   BARRA: 'Barra com anilhas',
-  PLACAS_POR_LADO: 'Placas por lado',
-  PILHA: 'Pilha de pesos',
-  PILHA_COM_AUXILIARES: 'Pilha com pesos auxiliares',
   HALTER: 'Halteres',
 };
+
+const DETALHE_DO_EQUIPAMENTO: Record<TipoDeEquipamento, string> = {
+  PILHA: 'A pilha de placas com o pino',
+  PILHA_COM_AUXILIARES: 'A pilha com os pesos soltos da academia',
+  PLACAS_POR_LADO: 'Você coloca anilha dos dois lados',
+  BARRA: 'Só as anilhas entram na conta',
+  HALTER: 'A carga é a de cada mão',
+};
+
+/**
+ * As opções de equipamento, as mesmas na folha "Carga e ajustes" e na linha Equipamento do exercício. A pilha com pesos soltos só
+ * aparece para quem os informou na academia (ou já a escolheu).
+ */
+export const opcoesDeEquipamento = (academia: Academia | null, atual: TipoDeEquipamento | null) =>
+  TIPOS_DE_EQUIPAMENTO.filter((t) => t !== 'PILHA_COM_AUXILIARES' || t === atual || !!academia?.pilha.auxiliaresKg.length)
+    .map((valor) => ({ valor, rotulo: NOME_DO_EQUIPAMENTO[valor], detalhe: DETALHE_DO_EQUIPAMENTO[valor] }));
 
 /** Pilha (anel de pesos da máquina): o passo é o que o aluno informa; o máximo e os auxiliares são opcionais. */
 export interface PilhaDaAcademia {
