@@ -82,7 +82,7 @@ public class RecordesService {
     @Transactional(readOnly = true)
     public List<MaiorCarga> maioresCargas(UUID alunoId, int limite) {
         Map<UUID, BigDecimal> porExercicio = new HashMap<>();
-        // Uma linha por exercício: aqui só se mostra a maior carga levantada, sem comparar posições do seletor.
+        // Uma linha por exercício: aqui só se mostra a maior carga levantada, sem comparar posições da alavanca.
         doPacote(alunoId, execucoes.exerciciosComSerieFeita(alunoId), false, new HashMap<>()).exercicios()
                 .forEach((chave, m) -> porExercicio.merge(UUID.fromString(chave.substring(0, 36)), m.maiorCarga(), BigDecimal::max));
         return porExercicio.entrySet().stream()

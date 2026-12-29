@@ -289,7 +289,7 @@ for (const [nome, modalidade, equipamento, temPino, temLados] of [
     if (!temPino) await expect(folha(page).getByRole('switch', { name: 'Os dois lados iguais' })).toHaveCount(temLados ? 1 : 0);
     if (!temPino && !temLados) {
       await expect(botao(page, 'Adicionar ajuste Banco')).toBeVisible();
-      await expect(folha(page).getByText('Seletor de resistência')).toHaveCount(0);
+      await expect(folha(page).getByText('Alavanca de resistência')).toHaveCount(0);
     }
     await capturar(page, `cea-equipamento-${nome.replace(' ', '-')}`);
   });

@@ -5,7 +5,7 @@
  * confirmada de cada exercício, fica no repositório local e sincroniza entre os celulares (`aparelhoSincronizado`). A `carga` do registro continua sendo o
  * total em kg (os dois lados; a barra e a máquina ficam fora): por lado é só o que se mostra, nunca o que se grava como carga.
  * Sem anilhas nos dois lados = "Pino da máquina" (a carga é a de sempre). Um lado só: não se infere o outro, não há total.
- * Perfil de resistência (passo 5): a posição do seletor (came) com o nome que a máquina traz. Só registra o que o aluno
+ * Perfil de resistência (passo 5): a posição da alavanca (came) com o nome que a máquina traz. Só registra o que o aluno
  * informa; nunca vira carga. O `id` fica igual ao renomear; a série guarda a cópia do rótulo daquele dia.
  * Espelho de `execucao/RegrasDeMontagem` (Java): os mesmos limites.
  */
@@ -36,7 +36,7 @@ export interface MontagemDoAparelho {
   ajustes: AjusteDoAparelho[];
   esquerdo: SuporteDeAnilhas[];
   direito: SuporteDeAnilhas[];
-  /** Posição do seletor de resistência nesta série; ausente/nulo = sem informação. */
+  /** Posição da alavanca de resistência nesta série; ausente/nulo = sem informação. */
   perfil?: PerfilDeResistencia | null;
 }
 
@@ -189,8 +189,8 @@ export function resumoDasAnilhas(m: MontagemDoAparelho, unidade: UnidadeDeCarga 
 export const PREFIXO_DA_PRIMEIRA_MAQUINA = 'padrao-';
 
 /**
- * O que se compara com o quê em recordes e histórico: o aparelho e, com o seletor informado, a posição (`aparelhoId` ou
- * `aparelhoId|posiçãoId`); sem montagem, ou na primeira máquina sem seletor, `undefined` (grupo "sem identificação",
+ * O que se compara com o quê em recordes e histórico: o aparelho e, com a alavanca informada, a posição (`aparelhoId` ou
+ * `aparelhoId|posiçãoId`); sem montagem, ou na primeira máquina sem alavanca, `undefined` (grupo "sem identificação",
  * que nunca se perde). Espelho do `@Formula` de `ExecucaoSerie` (o `perfilId` que a API devolve é este valor).
  */
 export function grupoDaMontagem(montagem: unknown): string | undefined {
@@ -233,7 +233,7 @@ export interface FormularioDaMontagem {
   comAnilhas: boolean;
   esquerdo: SuporteDeAnilhas[];
   direito: SuporteDeAnilhas[];
-  /** As posições do seletor deste aparelho (vazio = máquina sem seletor) e a escolhida nesta série. */
+  /** As posições da alavanca deste aparelho (vazio = máquina sem alavanca) e a escolhida nesta série. */
   perfis: PerfilDeResistencia[];
   perfilId: string | null;
 }
@@ -315,7 +315,7 @@ export interface Aparelho {
   id: string;
   apelido: string;
   arquivado: boolean;
-  /** Posições do seletor de resistência; ausente = não configurado neste celular. */
+  /** Posições da alavanca de resistência; ausente = não configurado neste celular. */
   perfis?: PerfilDeResistencia[];
   /** Os ajustes da montagem mais recente, em qualquer exercício. */
   ajustes?: AjusteDoAparelho[];

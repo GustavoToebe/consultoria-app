@@ -127,13 +127,13 @@ class ExecucoesIntegrationTest extends AbstractIntegrationTest {
         assertThat(api.get(url, comSensivel, 200).toString()).contains("Dor leve", "Cadeira do canto");
         JsonNode lista = api.get(url, semSensivel, 200);
         assertThat(lista.toString()).doesNotContain("Dor leve", "Cadeira do canto");
-        // No progresso, o nome da posição do seletor segue a mesma regra; o ponto e o id continuam.
+        // No progresso, o nome da posição da alavanca segue a mesma regra; o ponto e o id continuam.
         String progresso = "/alunos/" + alunoId + "/progresso?exercicioId=" + treino.exercicioId();
         assertThat(api.get(progresso, comSensivel, 200).toString()).contains("Cadeira do canto · Perfil 5");
         assertThat(api.get(progresso, semSensivel, 200).toString()).contains("p5").doesNotContain("Cadeira do canto");
         // A série continua lá, só sem a observação; e o aluno vê a própria.
         assertThat(lista.get(0).get("sessoes").get(0).get("exercicios").get(0).get("series")).hasSize(1);
-        // Só os ids do aparelho e da posição do seletor, sem montagem nem nome: basta para não comparar aparelhos ou posições diferentes.
+        // Só os ids do aparelho e da posição da alavanca, sem montagem nem nome: basta para não comparar aparelhos ou posições diferentes.
         JsonNode serie = lista.get(0).get("sessoes").get(0).get("exercicios").get(0).get("series").get(0);
         assertThat(serie.get("perfilId").asString()).isEqualTo("a1|p5");
         assertThat(serie.path("montagem").isNull() || serie.path("montagem").isMissingNode()).isTrue();

@@ -226,11 +226,11 @@ class CargaExtraNaExecucaoIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * Perfil de resistência (passo 5): a série guarda a posição do seletor como estava no dia; progresso e recordes não misturam
+     * Perfil de resistência (passo 5): a série guarda a posição da alavanca como estava no dia; progresso e recordes não misturam
      * posições, e o nome da posição (texto do aluno) só sai para quem lê dado sensível.
      */
     @Test
-    void posicaoDoSeletorFicaNaSerieESeparaProgressoERecordes() throws Exception {
+    void posicaoDaAlavancaFicaNaSerieESeparaProgressoERecordes() throws Exception {
         Instant agora = Instant.now();
         Map<String, Object> naCinco = registro(UUID.randomUUID(), ws, "65", agora);
         naCinco.put("data", hoje.minusDays(2).toString());
@@ -265,7 +265,7 @@ class CargaExtraNaExecucaoIntegrationTest extends AbstractIntegrationTest {
      * aluno do histórico sem montagem. Outra máquina continua à parte.
      */
     @Test
-    void primeiraMaquinaSemSeletorNaoSeparaDoHistoricoSemMontagem() throws Exception {
+    void primeiraMaquinaSemAlavancaNaoSeparaDoHistoricoSemMontagem() throws Exception {
         Instant agora = Instant.now();
         Map<String, Object> antes = registro(UUID.randomUUID(), ws, "65", agora);
         antes.put("data", hoje.minusDays(2).toString());

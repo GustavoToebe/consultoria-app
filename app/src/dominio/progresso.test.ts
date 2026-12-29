@@ -89,7 +89,7 @@ test('aviso do gráfico explica por que ele não aparece', () => {
   expect(avisoDoGrafico(5, false, 'ALUNO')).toBe('Os gráficos estão desligados em Conta › Aparência e preferências.');
 });
 
-test('posições do seletor: uma por vez, começando na mais recente; sem posição nenhuma, nada muda', () => {
+test('posições da alavanca: uma por vez, começando na mais recente; sem posição nenhuma, nada muda', () => {
   const p = (data: string, perfilId: string | null, perfil: string | null = null) => ({ data, maiorCargaTrabalho: 65, repeticoes: 9, perfilId, perfil });
   const pontos = [p('2026-10-01', 'p5', 'A · Perfil 5'), p('2026-10-08', 'p3'), p('2026-10-08', null)];
   const inicial = progressoDaPosicao(pontos, null);

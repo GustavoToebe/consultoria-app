@@ -116,7 +116,7 @@ describe('tendência do exercício', () => {
     expect([...datasComRecorde(e.registros)]).toEqual(['2026-12-03', '2026-12-04']);
   });
 
-  it('posições do seletor não se misturam: tendência, melhor série, volume e recordes são de uma por vez', () => {
+  it('posições da alavanca não se misturam: tendência, melhor série, volume e recordes são de uma por vez', () => {
     const na = (id: string, rotulo = id) => ({ montagem: { aparelhoId: 'a', apelido: 'Cadeira', ajustes: [], esquerdo: [], direito: [], perfil: { id, rotulo } } });
     const e = um(
       dia('2026-12-01', 'Leg', serie(80, 10, na('p3', '3')), serie(50, 10, na('p5', '5'))),

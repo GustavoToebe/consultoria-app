@@ -18,7 +18,7 @@ public final class AparelhoDtos {
     private AparelhoDtos() {
     }
 
-    /** O que se sincroniza e se compara: apelido, últimos ajustes, posições do seletor e arquivamento. */
+    /** O que se sincroniza e se compara: apelido, últimos ajustes, posições da alavanca e arquivamento. */
     public record CadastroDoAparelho(String apelido, List<AjusteDoAparelho> ajustes, List<PerfilDeResistencia> perfis, boolean arquivado) {
     }
 

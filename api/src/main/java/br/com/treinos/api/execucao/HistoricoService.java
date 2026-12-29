@@ -128,7 +128,7 @@ public class HistoricoService {
 
     private List<ProgressoPonto> pontos(UUID alunoId, UUID exercicioId, boolean comTexto) {
         exigirAluno(alunoId);
-        // Um ponto por data e posição do seletor: cargas de posições diferentes não se comparam.
+        // Um ponto por data e posição da alavanca: cargas de posições diferentes não se comparam.
         Map<String, ProgressoPonto> porDia = new LinkedHashMap<>();
         for (ExecucaoSerie e : execucoes
                 .findByAlunoIdAndExercicioIdAndContaNoProgressoTrueAndCargaNotNullOrderByDataAsc(alunoId, exercicioId)) {

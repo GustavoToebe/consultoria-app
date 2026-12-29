@@ -143,7 +143,7 @@ describe('aparelhos do aluno', () => {
   });
 });
 
-describe('perfil de resistência (seletor)', () => {
+describe('perfil de resistência (alavanca)', () => {
   const com = (id: string, rotulo: string) => montagem({ esquerdo: [], direito: [], perfil: { id, rotulo } });
   const lista = (rotulo: string): Aparelho[] => [{ id: 'a1', apelido: 'Inclinado A', arquivado: false, perfis: [{ id: 'p5', rotulo }], ultimas: {} }];
 

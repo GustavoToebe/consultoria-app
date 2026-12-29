@@ -167,7 +167,7 @@ export interface RecordeDaWs {
 /**
  * Bateu a WS anterior? Compara a melhor WS de hoje com a última WS registrada ANTES de hoje (`ultimaCarga` do dia):
  * carga maior, ou a mesma carga com mais repetições. Sem WS anterior (ou sem carga nela) não há contra o que bater.
- * Posição diferente do seletor de resistência (ou informada só de um lado) não se compara.
+ * Posição diferente da alavanca de resistência (ou informada só de um lado) não se compara.
  * Não é o recorde pessoal de `recordesPessoais` (melhor de todo o histórico, só com "Concluir treino" ligado).
  */
 export function recordeDaWs(hoje: Marca | null, anterior: UltimaCarga | null): RecordeDaWs | null {

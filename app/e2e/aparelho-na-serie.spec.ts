@@ -7,7 +7,7 @@ import { capturar, prepararAluno, semRolagemHorizontal, SUPINO, ultimoDaSerie } 
 
 /**
  * "Carga e ajustes" da série (`docs/planos/carga-e-ajustes.md`): nome, ajustes, anilhas dos lados com suportes, repetir num
- * toque, alternar entre duas máquinas, conflito e seletor. Só dados fictícios; relógio em 19/10/2026.
+ * toque, alternar entre duas máquinas, conflito e alavanca. Só dados fictícios; relógio em 19/10/2026.
  * Capturas só com `E2E_CAPTURAS=<pasta fora do git>`.
  */
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
@@ -195,7 +195,7 @@ for (const escolha of ['deste aparelho', 'do servidor'] as const) {
 }
 
 /**
- * Perfil de resistência (passo 5): as posições do seletor no cadastro do aparelho, a última sugerida e trocada por série, e
+ * Perfil de resistência (passo 5): as posições da alavanca no cadastro do aparelho, a última sugerida e trocada por série, e
  * o histórico separado por posição. Sem internet até o fim do registro.
  */
 for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
@@ -212,14 +212,14 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
     const reps = (n: number) => page.getByRole('textbox', { name: `Repetições da série ${n}`, exact: true });
     const posicao = (nome: string) => folha(page).getByRole('radio', { name: nome, exact: true });
 
-    const seletor = folha(page).getByRole('button', { name: 'Seletor de resistência' });
+    const alavanca = folha(page).getByRole('button', { name: 'Alavanca de resistência' });
 
-    // Máquina sem seletor configurado: a seção vem recolhida.
+    // Máquina sem posição de alavanca configurada: a seção vem recolhida.
     await abrirFolha(page, 1);
     await abrirAjustes(page);
-    await expect(seletor).toHaveAttribute('aria-expanded', 'false');
+    await expect(alavanca).toHaveAttribute('aria-expanded', 'false');
     await expect(folha(page).getByText('Só para máquina que tem essa alavanca')).toBeVisible();
-    await seletor.click();
+    await alavanca.click();
     await expect(folha(page).getByRole('radiogroup', { name: 'Posição nesta série' })).toHaveCount(0);
     for (let i = 0; i < 5; i++) await folha(page).getByRole('button', { name: 'Adicionar posição', exact: true }).click();
     await posicao('5').click();
@@ -237,7 +237,7 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
     await expect(naSerie(page, 2).getByText(/^65.kg · Perfil 5$/)).toBeVisible();
     await abrirFolha(page, 2);
     await abrirAjustes(page);
-    // Com posição guardada o seletor já vem aberto.
+    // Com posição guardada a seção da alavanca já vem aberta.
     await expect(posicao('5')).toBeChecked();
     await posicao('3').click();
     await renomear(page, 'Inclinado A');
@@ -276,7 +276,7 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
     // A partir de 1920 o histórico já está aberto na coluna do apoio, sem botão.
     if (largura < 1920) await page.getByRole('button', { name: 'Histórico de Supino inclinado' }).click();
     await expect(page.getByText('Inclinado A · Perfil Alongado', { exact: true })).toBeVisible();
-    const posicoes = page.getByRole('radiogroup', { name: 'Posição do seletor' });
+    const posicoes = page.getByRole('radiogroup', { name: 'Posição da alavanca' });
     await expect(posicoes.getByRole('radio', { name: 'Inclinado A · Perfil 5' })).toBeChecked();
     await expect(page.getByText(/^Último: 65 kg/)).toBeVisible();
     await posicoes.getByRole('radio', { name: 'Inclinado A · Perfil 3' }).click();

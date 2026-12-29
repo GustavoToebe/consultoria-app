@@ -120,7 +120,7 @@ public interface ExecucaoSerieRepository extends JpaRepository<ExecucaoSerie, UU
 
     /**
      * Recordes da semana: as de antes do período, dos mesmos alunos e exercícios, já agrupadas por aluno, exercício, versão,
-     * série, posição do seletor e carga com a maior repetição (basta para a maior carga, o maior volume e as repetições por carga).
+     * série, posição da alavanca e carga com a maior repetição (basta para a maior carga, o maior volume e as repetições por carga).
      */
     @Query("select new br.com.treinos.api.execucao.ExecucaoSerieRepository$MelhorRepeticao(e.alunoId, e.exercicioId, "
             + "e.planoVersaoId, e.serieUid, e.perfilId, e.carga, max(e.repeticoes)) from ExecucaoSerie e "

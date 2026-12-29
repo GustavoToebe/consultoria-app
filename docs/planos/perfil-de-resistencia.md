@@ -1,6 +1,6 @@
 # Perfil de resistência: o treinador prescreve e o aluno executa
 
-Situação: Em andamento · Onde: branch `perfil-de-resistencia` · Atualizado: 28/12/2026
+Situação: Em andamento · Onde: branch `perfil-de-resistencia` · Atualizado: 29/12/2026
 
 ## Objetivo
 O treinador pede, por exercício ou por série, como dividir o peso entre os pontos do movimento e em que posição deixar a alavanca. O aluno vê o pedido e registra o que fez.
@@ -29,6 +29,8 @@ O treinador pede, por exercício ou por série, como dividir o peso entre os pon
 - [ ] 6. O que o treinador vê depois (pedido × feito) — commit: —
 
 PR aberto e verde, sem merge até a confirmação do Saraiva sobre nomes e jeito de prescrever.
+
+29/12: `main` juntada no ramo (com "Prescrição no envio" e "Carga e ajustes") e "Seletor de resistência" passou a se chamar "Alavanca de resistência" (o formato gravado não mudou). A tela do aluno vem depois dos três PRs da Parte D do pacote de 29/12.
 
 ## Fora do escopo
 - Novo critério de recorde por divisão em %: recordes seguem por máquina e posição.

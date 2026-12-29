@@ -23,10 +23,10 @@ import { Texto } from '../ui/Texto';
 const SEM_POSICAO = '';
 
 /**
- * A tela "Ajustes da máquina" da folha "Carga e ajustes": qual máquina, as posições (− e +), o seletor de resistência recolhido
+ * A tela "Ajustes da máquina" da folha "Carga e ajustes": qual máquina, as posições (− e +), a alavanca de resistência recolhida
  * e, no topo, a máquina com duas versões. O nome é opcional: a tela só o pede ao pôr a segunda máquina ou em "Renomear".
  */
-export function AjustesDaMaquina({ f, aoMudar, maquinas, maquinaId, nomeAutomatico, editando, aoEditar, erro, campoComErro, conflitos, aoEscolher, aoAdicionar, aoArquivar, aoResolver, podeTerSeletor }: {
+export function AjustesDaMaquina({ f, aoMudar, maquinas, maquinaId, nomeAutomatico, editando, aoEditar, erro, campoComErro, conflitos, aoEscolher, aoAdicionar, aoArquivar, aoResolver, podeTerAlavanca }: {
   f: FormularioDaMontagem;
   aoMudar: (parcial: Partial<FormularioDaMontagem>) => void;
   maquinas: readonly { id: string; apelido: string }[];
@@ -47,12 +47,12 @@ export function AjustesDaMaquina({ f, aoMudar, maquinas, maquinaId, nomeAutomati
   aoArquivar: (() => void) | null;
   aoResolver: (a: AparelhoLocal, escolha: 'APARELHO' | 'SERVIDOR') => void;
   /** Halter e peso do corpo não têm a alavanca; a posição já salva aparece sempre. */
-  podeTerSeletor: boolean;
+  podeTerAlavanca: boolean;
 }) {
   const { cores } = useTema();
   const [renomeando, setRenomeando] = useState(false);
-  const mostraSeletor = podeTerSeletor || f.perfis.length > 0;
-  const [comSeletor, setComSeletor] = useState(f.perfis.length > 0);
+  const mostraAlavanca = podeTerAlavanca || f.perfis.length > 0;
+  const [comAlavanca, setComAlavanca] = useState(f.perfis.length > 0);
   const [editandoPosicoes, setEditandoPosicoes] = useState(false);
   const perfis = perfisDoFormulario(f);
   const trocarDeMaquina = (trocar: () => void) => {
@@ -143,8 +143,8 @@ export function AjustesDaMaquina({ f, aoMudar, maquinas, maquinaId, nomeAutomati
         ) : null}
       </View>
 
-      {mostraSeletor ? <View style={[estilos.ajuste, { backgroundColor: cores.superficie2, borderColor: cores.divisor }]}>
-        <SecaoRecolhivel titulo="Seletor de resistência" seta="na-borda" aberta={comSeletor} aoMudar={setComSeletor}>
+      {mostraAlavanca ? <View style={[estilos.ajuste, { backgroundColor: cores.superficie2, borderColor: cores.divisor }]}>
+        <SecaoRecolhivel titulo="Alavanca de resistência" seta="na-borda" aberta={comAlavanca} aoMudar={setComAlavanca}>
           {perfis.length ? (
             <ChipsDeUmaOpcao rotulo="Posição nesta série" opcoes={[...perfis.map((p) => ({ valor: p.id, rotulo: p.rotulo })), { valor: SEM_POSICAO, rotulo: 'Não informar' }]}
               valor={f.perfilId ?? SEM_POSICAO} aoMudar={(v) => aoMudar({ perfilId: v === SEM_POSICAO ? null : v })} />
@@ -166,7 +166,7 @@ export function AjustesDaMaquina({ f, aoMudar, maquinas, maquinaId, nomeAutomati
             {f.perfis.length && !editandoPosicoes ? <Botao rotulo="Editar posições" tipo="fantasma" tamanho="pequeno" aoTocar={() => setEditandoPosicoes(true)} /> : null}
           </View>
         </SecaoRecolhivel>
-        {comSeletor ? null : <Texto variante="pequeno" style={estilos.explicacao}>Só para máquina que tem essa alavanca</Texto>}
+        {comAlavanca ? null : <Texto variante="pequeno" style={estilos.explicacao}>Só para máquina que tem essa alavanca</Texto>}
       </View> : null}
     </>
   );

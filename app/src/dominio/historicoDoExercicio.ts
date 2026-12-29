@@ -9,7 +9,7 @@ import { textoDaCarga, type UnidadeDeCarga } from './unidadeDeCarga';
  */
 
 /**
- * Os recordes do exercício, um grupo por aparelho e posição do seletor (`chaveDoRecorde`). Sem montagem nenhuma, um
+ * Os recordes do exercício, um grupo por aparelho e posição da alavanca (`chaveDoRecorde`). Sem montagem nenhuma, um
  * grupo só e sem título, como sempre. O nome vem do cadastro de aparelhos do aluno.
  */
 export function gruposDeRecordes(

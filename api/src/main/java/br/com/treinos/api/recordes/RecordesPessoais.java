@@ -21,7 +21,7 @@ import java.util.UUID;
  * </ul>
  * Sem nada antes ({@code base} nulo) não há recorde: o primeiro registro do exercício não conta. Empate não é recorde.
  * Não há 1RM estimado (P7): nada é calculado além de carga × repetições.
- * Com a posição do seletor de resistência informada, a série só se compara com a mesma posição ({@link #chave}).
+ * Com a posição da alavanca de resistência informada, a série só se compara com a mesma posição ({@link #chave}).
  */
 public final class RecordesPessoais {
 
@@ -53,7 +53,7 @@ public final class RecordesPessoais {
     private RecordesPessoais() {
     }
 
-    /** Por onde os recordes se agrupam: o exercício e, se informada, a posição do seletor. Espelho de {@code chaveDoRecorde}. */
+    /** Por onde os recordes se agrupam: o exercício e, se informada, a posição da alavanca. Espelho de {@code chaveDoRecorde}. */
     public static String chave(UUID exercicioId, String perfilId) {
         return perfilId == null ? exercicioId.toString() : exercicioId + "|" + perfilId;
     }

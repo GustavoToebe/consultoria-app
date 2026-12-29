@@ -279,7 +279,7 @@ export function FolhaDoAparelho({ numero, exercicioId, exercicio, tipo, modalida
         <>
           <AjustesDaMaquina f={f} aoMudar={mudar} maquinas={maquinas} maquinaId={id} nomeAutomatico={nova.apelido} editando={editando} aoEditar={setEditando}
             erro={tentou ? erros.ajustes ?? null : null} campoComErro={campoDoAjuste} conflitos={conflitos} aoEscolher={escolher} aoAdicionar={() => novaMaquina(true)}
-            aoArquivar={id && doExercicio.some((a) => a.id === id) ? () => { aoArquivar(id); novaMaquina(false); } : null} aoResolver={resolver} podeTerSeletor={!!partes.aba} />
+            aoArquivar={id && doExercicio.some((a) => a.id === id) ? () => { aoArquivar(id); novaMaquina(false); } : null} aoResolver={resolver} podeTerAlavanca={!!partes.aba} />
           {partes.aba ? null : tirar}
           {tentou && nadaASalvar && !partes.aba ? <MensagemDeErro erro="Anote pelo menos um ajuste." /> : null}
         </>
