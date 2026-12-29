@@ -1,4 +1,4 @@
-import { Sparkles, TrendingUp, Wrench, type LucideIcon } from 'lucide-react-native';
+import { Rocket, TrendingUp, Wrench, type LucideIcon } from 'lucide-react-native';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { plural } from '../dominio/formatos';
@@ -11,7 +11,7 @@ import { Texto } from '../ui/Texto';
 import { TIPOS, type Novidade, type TipoDaNovidade } from './leitura';
 import { PLURAL_DO_TIPO, resumoDoMes, rotuloDoMes } from './regras';
 
-const ICONE_DO_TIPO: Record<TipoDaNovidade, LucideIcon> = { novidade: Sparkles, melhoria: TrendingUp, correcao: Wrench };
+const ICONE_DO_TIPO: Record<TipoDaNovidade, LucideIcon> = { novidade: Rocket, melhoria: TrendingUp, correcao: Wrench };
 
 /**
  * "Neste mês": quantas novidades, melhorias e correções o mês de hoje teve, na `ListaComIcones`. Na coluna direita do arranjo
