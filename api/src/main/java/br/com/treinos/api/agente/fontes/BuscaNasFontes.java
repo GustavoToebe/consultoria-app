@@ -35,8 +35,8 @@ class BuscaNasFontes {
         this.jdbc = jdbc;
     }
 
-    /** Ids dos trechos, do mais ao menos relevante. {@code treinos}/{@code dietas}: em que "Usar em" a fonte precisa estar. */
-    List<UUID> buscar(UUID consultoriaId, Collection<String> termos, boolean treinos, boolean dietas, int limite) {
+    /** Ids dos trechos, do mais ao menos relevante. {@code treinos}/{@code dietas}/{@code posts}: em que "Usar em" a fonte precisa estar. */
+    List<UUID> buscar(UUID consultoriaId, Collection<String> termos, boolean treinos, boolean dietas, boolean posts, int limite) {
         List<String> grupos = grupos(termos);
         if (grupos.isEmpty()) return List.of();
         return jdbc.queryForList("""
@@ -48,14 +48,14 @@ class BuscaNasFontes {
                           from agente_fonte_trecho t
                           join agente_fonte f on f.consultoria_id = t.consultoria_id and f.id = t.fonte_id
                           where t.consultoria_id = ? and f.consultoria_id = ? and f.ligada and f.situacao = 'PRONTA' and not t.bloqueado
-                            and ((? and f.usar_em_treinos) or (? and f.usar_em_dietas))
+                            and ((? and f.usar_em_treinos) or (? and f.usar_em_dietas) or (? and f.usar_em_posts))
                             and to_tsvector('portuguese', t.busca) @@ to_tsquery('portuguese', ?)) c
                     join unnest(string_to_array(?, ';')) as g(grupo) on c.v @@ to_tsquery('portuguese', g.grupo)
                 ) achado
                 group by id, ordem
                 order by sum(peso * (1 + posicao)) desc, ordem, id
                 limit ?""",
-                UUID.class, consultoriaId, consultoriaId, consultoriaId, treinos, dietas, String.join("|", grupos),
+                UUID.class, consultoriaId, consultoriaId, consultoriaId, treinos, dietas, posts, String.join("|", grupos),
                 String.join(";", grupos), limite);
     }
 

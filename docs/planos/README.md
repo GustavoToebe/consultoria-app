@@ -3,6 +3,7 @@
 Toda frente nova ganha um arquivo nesta pasta **antes do primeiro commit de código**. Aqui fica o que está aberto, o que
 foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 
+- [Versão do app e bloqueio do APK antigo](versao-do-app-e-bloqueio-de-apk.md) · Em andamento (branch `versao-do-app-e-bloqueio`; sobe desligado). A API sabe a versão de cada pessoa e o Gustavo pode aposentar o APK antigo em três níveis, começando por uma conta.
 - [Produtividade de desenvolvimento](produtividade-23-12.md) · Em andamento (branch `produtividade-23-12`). Fila de lotes, um teste pesado por vez, export único e e2e mais rápido, back em grupos e regressão rápida com API real.
 - [Criar na montagem](criar-na-montagem.md) — formulários rápidos nos seletores de treino e dieta.
 - [Outras datas sem dia fixo](outras-datas-sem-dia-fixo.md) — aluno registra/retoma treino em outra data também em divisão sem dia fixo.
@@ -169,8 +170,10 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 | Frente | Arquivo | Onde | Situação | Atualizado |
 | --- | --- | --- | --- | --- |
 | Página pública do treinador: busca e perfil refeitos e, depois, link com nome (pedido do Gustavo, 28/12) | [pagina-do-treinador.md](pagina-do-treinador.md) | branch `pagina-do-treinador` | Em andamento | 28/12/2026 |
+| "Montagem" vira "Carga e ajustes" no treino do aluno: peso primeiro, "Máquina 1" sem apelido e "Da última vez" na série (pedido de 28/12) | [carga-e-ajustes.md](carga-e-ajustes.md) | branch `carga-e-ajustes` | Em andamento | 28/12/2026 |
 | A web se atualiza sozinha, sem perder nada nem deslogar (pedido do Gustavo, 28/12) | [web-atualiza-sozinha-28-12.md](web-atualiza-sozinha-28-12.md) | branch `web-atualiza-sozinha` | Em andamento; sobe depois do hotfix; e2e por rodar | 28/12/2026 |
 | Pasta: "Iniciar a pasta nova" ao copiar ou renovar (pedido do Saraiva, 28/12) | [pasta-iniciar-ao-copiar.md](pasta-iniciar-ao-copiar.md) | PR #583 | Falta publicar | 28/12/2026 |
+| Hotfix: o aluno não vê a data da próxima atualização (período mudado depois da resposta; data escondida atrás da enviada) | [proxima-atualizacao.md](proxima-atualizacao.md) | branch `hotfix-proxima-atualizacao` | Feito na branch; falta a fila, o merge e criar as que faltam em produção | 28/12/2026 |
 | Assistente de IA explicado: o que cada aba faz, o que enviar e o que acontece com o arquivo (pedido do Gustavo, 28/12) | [assistente-explicado-28-12.md](assistente-explicado-28-12.md) | branch `tela-assistente-explicada` | Em andamento | 28/12/2026 |
 | Atualização automática do Desktop: o treinador instala uma vez e as versões seguintes chegam pelo app (pedido do Gustavo, 28/12) | [overtraining-desktop-atualizacao.md](overtraining-desktop-atualizacao.md) | branch `desktop-tauri-23-12`, sem push | Em andamento | 28/12/2026 |
 | [Pendências antigas: defeitos, telas e melhorias](pendencias-antigas-27-12.md) | Ondas T1 a T7 | `defeitos-antigos` | Em andamento | 27/12/2026 |
@@ -510,8 +513,9 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 ## Pendências soltas
 
+- **Próxima atualização, sobras da revisão (28/12/2026):** (a) depois de um ciclo novo, o casamento por sequência pode trocar as linhas de semana ao mover o período (o aviso de atraso e o rascunho do aparelho vão junto; respondida não se perde); pede teste próprio; (b) sem internet, abrir pelo cartão a próxima que não é a principal mostra "Conecte-se uma vez para baixar". Próximo: coordenador.
 - **"Anterior" e recordes em exercício livre (28/12/2026):** `SeriesAnterioresService` e `RecordesService` só recebem exercícios da biblioteca; o exercício livre fica sem os dois depois de trocar de plano (a última carga já casa pelo nome). Origem: hotfix da última carga. Próximo: coordenador, quando o Gustavo pedir.
-- **Criador de posts consultar as fontes (28/12/2026):** `usarEmPosts` é gravado e devolvido, mas nada no servidor o lê; a opção "Posts" saiu do envio e do detalhe da fonte. Quando a leitura existir, devolver a opção (as fontes enviadas desde 28/12 têm o campo em `false`). Origem: [assistente-explicado-28-12.md](assistente-explicado-28-12.md). Próximo: coordenador.
+- **Fontes no criador de posts (28/12/2026):** feito no branch `itens-aprovados-28-12` (sem commit nesta data). Sobra: as fontes enviadas enquanto "Posts" esteve fora da tela têm `usarEmPosts` em `false` e precisam ser marcadas à mão; as anteriores têm `true` e passam a ser consultadas. Origem: [assistente-explicado-28-12.md](assistente-explicado-28-12.md). Próximo: Gustavo.
 - **Desktop, visualização dividida (28/12/2026), defeito provável, não testado:** ligar ou desligar a divisão muda `children` de lugar na árvore (`app/src/desktop/ProvedorDesktop.tsx`, render de `estadoAbas.divisao.ativa`), o que deve remontar a tela e perder o formulário sem perguntar. Decidir entre perguntar "Sair sem salvar?" ou manter a tela montada. Origem: passo 5 de [overtraining-desktop-atualizacao.md](overtraining-desktop-atualizacao.md). Próximo: coordenador.
 - **Desktop, teste vermelho (28/12/2026):** `desktopExclusivoTreinador.test.tsx` falha em 1 caso: o mock de `aluno/barra/TreinoEmAndamento` não exporta `useTreinoEmAndamentoAtual`. Próximo: coordenador.
 - **Antes e depois, sobras (28/12/2026):** (a) a comparação usa a logo normal sobre fundo `#111111` (moldura Escura); a `main` já tem a logo para fundo escuro (`LogoRepositorio.lerEscura`), decidir se troca; (b) não verificado: nativo, API real x prévia e 3 ou 4 fotos no "Alinhar corpos" na tela; (c) confirmar D6 e o Stories com moldura (D5 foi recusada e refeita em 28/12). Origem: [antes-e-depois-alinhar.md](antes-e-depois-alinhar.md). Responsável: Gustavo (a e c), coordenador (b).

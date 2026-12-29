@@ -524,13 +524,13 @@ public class AlunoService {
     }
 
     static final String CODIGO_CONTRATO_FECHADO_VIGENTE = "CONTRATO_FECHADO_VIGENTE";
-    static final String MENSAGEM_CONTRATO_FECHADO_VIGENTE = "Encerre o contrato antes de inativar (com ou sem multa).";
+    public static final String MENSAGEM_CONTRATO_FECHADO_VIGENTE = "Encerre o contrato antes de inativar (com ou sem multa).";
 
     /**
-     * Contrato fechado vigente impede o treinador de inativar (rota e lote); o aluno já deve estar travado. Fora de
-     * {@link #aplicarSituacao}, que a importação também usa e não passa por esta recusa.
+     * Contrato fechado vigente impede o treinador de inativar (rota, lote e importação, que recusa a linha); o aluno já deve
+     * estar travado. Fora de {@link #aplicarSituacao}: cada caminho confere antes de qualquer efeito.
      */
-    boolean temContratoFechadoVigente(Aluno aluno) {
+    public boolean temContratoFechadoVigente(Aluno aluno) {
         return pagamentos.temContratoFechadoVigente(aluno.getId());
     }
 

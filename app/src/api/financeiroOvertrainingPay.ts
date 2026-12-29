@@ -3,7 +3,7 @@ import { requisicao } from './cliente';
 
 /**
  * Contrato do Overtraining Pay (Asaas) para o treinador (`/financeiro/overtraining-pay`).
- * Segredos e documentos completos (`documento`, `agencia`, `conta`) são só de escrita:
+ * Segredos e o documento completo (`documento`) são só de escrita:
  * a API nunca os devolve em texto aberto (apenas campos mascarados) e o app nunca os persiste no aparelho.
  */
 
@@ -15,12 +15,10 @@ export type SituacaoHomologacao =
   | 'REJEITADA';
 
 export type TipoPessoaTitular = 'PF' | 'PJ';
-export type TipoContaRepasse = 'CORRENTE' | 'POUPANCA' | 'PAGAMENTO';
 export type SituacaoCobrancaTeste = 'CRIADA' | 'PAGA' | 'HOMOLOGADA';
 
 export interface EtapasHomologacaoApi {
   titular?: boolean;
-  contaRepasse?: boolean;
   documentos?: boolean;
   cobrancaTeste?: boolean;
   /** Nomes equivalentes retornados pelo backend Java. */
@@ -50,11 +48,6 @@ export interface OvertrainingPayConfigResponse {
   cep: string | null;
   enderecoResumo: string | null;
   rendaMensalCentavos: number | null;
-  bancoCodigo: string | null;
-  bancoNome: string | null;
-  tipoConta: TipoContaRepasse | null;
-  agenciaMascarada: string | null;
-  contaMascarada: string | null;
   repasseAutomatico: boolean;
   onboardingUrl: string | null;
   cobrancasLiquidadas: number;
@@ -83,13 +76,6 @@ export interface OvertrainingPayConfigRequest {
   dataNascimento?: string;
   tipoEmpresa?: TipoDeEmpresa;
   rendaMensalCentavos: number;
-  bancoCodigo: string;
-  bancoNome: string;
-  tipoConta: TipoContaRepasse;
-  /** Só de escrita: omitido quando a agência já está salva e não foi alterada. */
-  agencia?: string;
-  /** Só de escrita: omitido quando a conta já está salva e não foi alterada. */
-  conta?: string;
   repasseAutomatico: boolean;
   versao: number | null;
 }

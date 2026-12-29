@@ -49,6 +49,9 @@ it('atualização aberta pelo histórico que não é a atual fica só leitura', 
   expect(formularioSomenteLeitura('atual','atual')).toBe(false);
   expect(formularioSomenteLeitura('antiga','atual')).toBe(true);
   expect(formularioSomenteLeitura('antiga',null)).toBe(true);
+  // A próxima (ainda não enviada, em `outras`) não é "de um período anterior": abre como a atual.
+  expect(formularioSomenteLeitura('proxima','atual',[{id:'proxima'}])).toBe(false);
+  expect(formularioSomenteLeitura('antiga','atual',[{id:'proxima'}])).toBe(true);
 });
 
 it('antes da véspera o cartão convida a ver o que vai responder, inclusive com atraso avisado', () => {

@@ -4,6 +4,7 @@ name: Desktop (testar e publicar)
 # - Pull request que mexe em desktop/: testes e clippy, sem nenhum segredo.
 # - Publicar (só manual, na main, com aprovação no environment `desktop-release`): compila, assina e aponta o canal piloto.
 # - Promover (idem): copia para o estável o manifesto de uma versão que passou pelo piloto, sem recompilar.
+# - Testar a chave (idem): assina um arquivo de teste e confere com a chave pública; não compila nem publica.
 # Como publicar, segredos e redirecionamentos do proxy: desktop/README.md.
 on:
   pull_request:
@@ -14,9 +15,9 @@ on:
         description: 'Versão (1.2.3). Para publicar, igual à do tauri.conf.json'
         required: true
       modo:
-        description: 'publicar (compila) ou promover (piloto para estável, sem compilar)'
+        description: 'publicar (compila), promover (piloto para estável) ou testar-chave (só assina um arquivo de teste)'
         type: choice
-        options: [publicar, promover]
+        options: [publicar, promover, testar-chave]
         default: publicar
       canal:
         description: 'Canal de publicação nova (o estável só recebe por "promover")'
@@ -71,7 +72,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Conferir o pedido
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && inputs.modo != 'testar-chave'
         env:
           GH_TOKEN: ${{ github.token }}
           MODO: ${{ inputs.modo }}
@@ -219,6 +220,40 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSAO: ${{ inputs.versao }}
         run: node desktop/scripts/publicar-release.mjs promover
+
+  # Prova que a chave e a senha dos segredos assinam e que o par bate com a chave pública do app. Nada sai do runner.
+  testar-chave:
+    needs: escopo
+    if: github.event_name == 'workflow_dispatch' && inputs.modo == 'testar-chave' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: desktop-release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: app/.nvmrc
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: desktop
+      - name: Assinar um arquivo de teste
+        working-directory: desktop
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          echo 'teste da chave do atualizador' > "$RUNNER_TEMP/teste.txt"
+          npx --no-install tauri signer sign --app-version 0.0.0 "$RUNNER_TEMP/teste.txt" > /dev/null
+      - name: Conferir com a chave pública do app
+        run: |
+          node --input-type=module -e "
+          import fs from 'node:fs';
+          import { lerConfiguracaoTauri, verificarAssinatura } from './desktop/scripts/gerar-manifesto-updater.mjs';
+          const arquivo = process.env.RUNNER_TEMP + '/teste.txt';
+          verificarAssinatura(fs.readFileSync(arquivo), fs.readFileSync(arquivo + '.sig', 'utf8'), lerConfiguracaoTauri().plugins.updater.pubkey, '0.0.0');
+          console.log('Chave e senha assinam, e a assinatura confere com a chave pública do tauri.conf.json.');
+          "
 
   # shortcut: só compila, assina e guarda o .dmg para teste, sem entrar no manifesto; quando existirem as credenciais da Apple e um
   # Mac para homologar, incluir darwin-aarch64 em publicar-release.mjs (e assinar o .app.tar.gz com a chave do atualizador).

@@ -25,7 +25,6 @@ public class SubcontaAsaas {
 
     public enum TipoPessoa { PF, PJ }
 
-    public enum TipoConta { CORRENTE, POUPANCA, PAGAMENTO }
 
     public enum Situacao { NAO_CONFIGURADA, DOCUMENTOS_PENDENTES, PRONTA_PARA_TESTE, ATIVA, REJEITADA }
 
@@ -88,21 +87,23 @@ public class SubcontaAsaas {
     @Column(name = "renda_mensal_centavos")
     private Long rendaMensalCentavos;
 
+    // shortcut: banco, agência e conta deixaram de ser pedidos (28/12), o Asaas não os recebe. As colunas são NOT NULL:
+    // a conta nova grava vazio e a antiga fica como está, até a migration que as remove num deploy seguinte.
     @Column(name = "banco_codigo", nullable = false, length = 10)
-    private String bancoCodigo;
+    private String bancoCodigo = "";
 
     @Column(name = "banco_nome", nullable = false, length = 80)
-    private String bancoNome;
+    private String bancoNome = "";
 
     @Column(name = "agencia_mascarada", nullable = false, length = 12)
-    private String agenciaMascarada;
+    private String agenciaMascarada = "";
 
     @Column(name = "conta_mascarada", nullable = false, length = 20)
-    private String contaMascarada;
+    private String contaMascarada = "";
 
-    @Enumerated(EnumType.STRING)
+    /** O CHECK exige um dos três valores; este não informa nada. */
     @Column(name = "tipo_conta", nullable = false, length = 20)
-    private TipoConta tipoConta;
+    private String tipoConta = "CORRENTE";
 
     @Column(name = "repasse_automatico", nullable = false)
     private boolean repasseAutomatico;
@@ -148,8 +149,7 @@ public class SubcontaAsaas {
     SubcontaAsaas(String asaasContaId, String walletId, String apiKeyCifrada, String tokenCaminho,
                   String tokenWebhookCifrado, TipoPessoa tipoPessoa, String documentoCifrado,
                   String documentoMascarado, String nomeTitular, String emailFinanceiro, String telefoneMascarado,
-                  String cep, String enderecoResumo, Long rendaMensalCentavos, String bancoCodigo, String bancoNome,
-                  String agenciaMascarada, String contaMascarada, TipoConta tipoConta, boolean repasseAutomatico,
+                  String cep, String enderecoResumo, Long rendaMensalCentavos, boolean repasseAutomatico,
                   Situacao situacao, String onboardingUrl,
                   Instant agora) {
         this.asaasContaId = asaasContaId;
@@ -166,11 +166,6 @@ public class SubcontaAsaas {
         this.cep = cep;
         this.enderecoResumo = enderecoResumo;
         this.rendaMensalCentavos = rendaMensalCentavos;
-        this.bancoCodigo = bancoCodigo;
-        this.bancoNome = bancoNome;
-        this.agenciaMascarada = agenciaMascarada;
-        this.contaMascarada = contaMascarada;
-        this.tipoConta = tipoConta;
         this.repasseAutomatico = repasseAutomatico;
         this.situacao = situacao;
         this.onboardingUrl = onboardingUrl;
@@ -180,8 +175,7 @@ public class SubcontaAsaas {
 
     void atualizarDados(TipoPessoa tipoPessoa, String documentoCifrado, String documentoMascarado, String nomeTitular,
                         String emailFinanceiro, String telefoneMascarado, String cep, String enderecoResumo,
-                        Long rendaMensalCentavos, String bancoCodigo, String bancoNome, String agenciaMascarada,
-                        String contaMascarada, TipoConta tipoConta, boolean repasseAutomatico, Instant agora) {
+                        Long rendaMensalCentavos, boolean repasseAutomatico, Instant agora) {
         this.tipoPessoa = tipoPessoa;
         if (documentoCifrado != null) {
             this.documentoCifrado = documentoCifrado;
@@ -201,15 +195,6 @@ public class SubcontaAsaas {
         if (rendaMensalCentavos != null) {
             this.rendaMensalCentavos = rendaMensalCentavos;
         }
-        this.bancoCodigo = bancoCodigo;
-        this.bancoNome = bancoNome;
-        if (agenciaMascarada != null) {
-            this.agenciaMascarada = agenciaMascarada;
-        }
-        if (contaMascarada != null) {
-            this.contaMascarada = contaMascarada;
-        }
-        this.tipoConta = tipoConta;
         this.repasseAutomatico = repasseAutomatico;
         this.atualizadoEm = agora;
     }
@@ -268,11 +253,6 @@ public class SubcontaAsaas {
     public String getCep() { return cep; }
     public String getEnderecoResumo() { return enderecoResumo; }
     public Long getRendaMensalCentavos() { return rendaMensalCentavos; }
-    public String getBancoCodigo() { return bancoCodigo; }
-    public String getBancoNome() { return bancoNome; }
-    public String getAgenciaMascarada() { return agenciaMascarada; }
-    public String getContaMascarada() { return contaMascarada; }
-    public TipoConta getTipoConta() { return tipoConta; }
     public boolean isRepasseAutomatico() { return repasseAutomatico; }
     public Situacao getSituacao() { return situacao; }
     public String getOnboardingUrl() { return onboardingUrl; }

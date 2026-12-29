@@ -16,7 +16,7 @@ public class Atualizacao {
     @Column(name = "pasta_id", nullable = false, updatable = false) private UUID pastaId;
     /** O item da pasta de que esta linha é uma ocorrência (V152); a FK composta garante que é da mesma pasta. */
     @Column(name = "item_id", nullable = false, updatable = false) private UUID itemId;
-    /** 0 em FIM e DATA; o k da recorrente (1..n), estável quando o período muda. */
+    /** 0 em FIM e DATA e o k da recorrente (1..n); o ciclo novo sobre um já respondido ganha o próximo número livre do item. */
     @Column(nullable = false, updatable = false) private int sequencia;
     @Column(name = "data_atualizacao", nullable = false) private LocalDate dataAtualizacao;
     /** Versão publicada do questionário respondida; nula enquanto ABERTA (a versão vigente é resolvida na hora). */

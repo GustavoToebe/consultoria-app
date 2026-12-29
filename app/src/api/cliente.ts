@@ -31,6 +31,7 @@ import {
   invocarComandoDesktop,
   ouvirEventoDesktop,
 } from '../plataforma/ponteDesktop';
+import { versaoDoCliente } from '../plataforma/versaoDoCliente';
 import { apagarRefresh, lerRefresh, salvarRefresh } from '../sessao/armazenamentoSeguro';
 import {
   devoRepetir,
@@ -802,6 +803,8 @@ async function enviarUmaVez(caminho: string, opcoes: Opcoes, body: BodyInit | un
     ...opcoes.cabecalhos,
     'X-Treinos-Cliente': WEB_NAVEGADOR ? 'web' : 'nativo',
   };
+  const versao = versaoDoCliente();
+  if (versao) headers['X-Treinos-Versao'] = versao;
   if (opcoes.corpoBruto !== undefined) {
     if (opcoes.tipoConteudo) {
       headers['Content-Type'] = opcoes.tipoConteudo;

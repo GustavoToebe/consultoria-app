@@ -14,6 +14,7 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,12 +23,12 @@ import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
 /**
- * As fontes do treinador no assistente (A2), só leitura. Os trechos vão ao provedor como {@code search_result} com citação ligada,
+ * As fontes do treinador no assistente (A2) e no criador de posts, só leitura. Os trechos vão ao provedor como {@code search_result} com citação ligada,
  * envelopados (texto de fonte é DADO, nunca instrução) e limpos de novo (aluno cadastrado depois do envio); o bloqueado nunca vai.
  * Quem usa é quem vê a tela Fontes.
  */
 @Component
-class FerramentasDeFontes implements GrupoDeFerramentas {
+public class FerramentasDeFontes implements GrupoDeFerramentas {
 
     /** Teto de texto e títulos de uma chamada, como o das outras ferramentas. */
     static final int CARACTERES_NO_TOTAL = 12_000;
@@ -67,7 +68,7 @@ class FerramentasDeFontes implements GrupoDeFerramentas {
     }
 
     private static FerramentaDoAgente ferramenta(String nome, String descricao, String esquema, FerramentaDoAgente.Executor executor) {
-        return new FerramentaDoAgente(nome, descricao, esquema, () -> VER.stream().anyMatch(AcessoAtual::pode), executor);
+        return new FerramentaDoAgente(nome, descricao, esquema, FerramentasDeFontes::podeVerAsFontes, executor);
     }
 
     private JsonNode indice(JsonNode in, ContextoDoAgente ctx) {
@@ -108,7 +109,8 @@ class FerramentasDeFontes implements GrupoDeFerramentas {
                 .filter(t -> !t.isBlank() && t.length() <= 200).toList();
         if (termos.isEmpty()) throw new ErroDaFerramenta("Falta o campo 'termos'.");
         String area = Dados.texto(in, "area");
-        List<UUID> ids = busca.buscar(TenantContext.get(), termos, !"DIETA".equals(area), !"TREINO".equals(area), TRECHOS_POR_CHAMADA);
+        List<UUID> ids = busca.buscar(TenantContext.get(), termos, !"DIETA".equals(area), !"TREINO".equals(area), false,
+                TRECHOS_POR_CHAMADA);
         Map<UUID, AgenteFonteTrecho> achados = trechos.findAllById(ids).stream().collect(Collectors.toMap(t -> t.id, t -> t));
         return enviar(ids.stream().map(achados::get).toList(), ctx,
                 "Nada nas fontes com estes termos. Tente outros; se continuar vazio, o material não trata disso.");
@@ -145,6 +147,48 @@ class FerramentasDeFontes implements GrupoDeFerramentas {
         blocos.forEach(ctx::enviarTrecho);
         podeVer(ctx);
         return Dados.objeto();
+    }
+
+    /** Um trecho que o criador de posts consulta, já limpo. */
+    public record TrechoParaPost(UUID fonteId, String titulo, String texto) {
+        @Override
+        public String toString() {
+            return "TrechoParaPost[...]";
+        }
+    }
+
+    /**
+     * Os trechos das fontes marcadas para Posts que casam com os termos, com a permissão, a limpeza e o teto de uma chamada das
+     * ferramentas; bloqueado, fonte desligada ou de outra consultoria nunca saem. Chamar na thread do pedido: lê a permissão.
+     */
+    public List<TrechoParaPost> paraPosts(Collection<String> termos) {
+        if (!podeVerAsFontes()) return List.of();
+        List<UUID> ids = busca.buscar(TenantContext.get(), termos, false, false, true, TRECHOS_POR_CHAMADA);
+        if (ids.isEmpty()) return List.of();
+        LimpezaDaFonte limpeza = servico.limpeza();
+        Map<UUID, AgenteFonteTrecho> achados = trechos.findAllById(ids).stream().collect(Collectors.toMap(t -> t.id, t -> t));
+        Map<UUID, AgenteFonte> de = fontes.findAllById(achados.values().stream().map(t -> t.fonteId).toList()).stream()
+                .collect(Collectors.toMap(x -> x.id, x -> x));
+        List<TrechoParaPost> lidos = new ArrayList<>();
+        int usados = 0;
+        for (UUID id : ids) {
+            AgenteFonteTrecho t = achados.get(id);
+            TrechoParaPost lido = new TrechoParaPost(t.fonteId, titulo(de.get(t.fonteId), t, limpeza), limpo(t.texto, limpeza));
+            usados += lido.titulo().length() + lido.texto().length();
+            if (usados > CARACTERES_NO_TOTAL && !lidos.isEmpty()) break;
+            lidos.add(lido);
+        }
+        return lidos;
+    }
+
+    /** Há fonte que o criador de posts pode consultar (para prever o consumo). */
+    public boolean temParaPosts() {
+        return podeVerAsFontes() && fontes.findAllByOrderByEnviadaEmDesc().stream()
+                .anyMatch(f -> f.ligada && f.situacao == AgenteFonte.Situacao.PRONTA && f.usarEmPosts);
+    }
+
+    private static boolean podeVerAsFontes() {
+        return VER.stream().anyMatch(AcessoAtual::pode);
     }
 
     /** A resposta que usou as fontes só é relida por quem continua podendo vê-las. */

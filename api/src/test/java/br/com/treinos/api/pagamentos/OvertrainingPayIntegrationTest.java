@@ -100,11 +100,6 @@ class OvertrainingPayIntegrationTest extends AbstractIntegrationTest {
         m.put("bairro", "Bairro Fictício");
         m.put("dataNascimento", "1985-03-10");
         m.put("rendaMensalCentavos", 1500000L);
-        m.put("bancoCodigo", "341");
-        m.put("bancoNome", "Itaú Unibanco");
-        m.put("agencia", "1234");
-        m.put("conta", "12345-6");
-        m.put("tipoConta", "CORRENTE");
         m.put("repasseAutomatico", true);
         if (versao != null) {
             m.put("versao", versao);
@@ -220,8 +215,8 @@ class OvertrainingPayIntegrationTest extends AbstractIntegrationTest {
         JsonNode criada = api.put(ROTA, admin, payloadPf(null), 200);
         assertThat(criada.get("situacao").asString()).isEqualTo("DOCUMENTOS_PENDENTES");
         assertThat(criada.get("documentoMascarado").asString()).isEqualTo("***.456.789-**");
-        assertThat(criada.get("agenciaMascarada").asString()).isEqualTo("**34");
-        assertThat(criada.get("contaMascarada").asString()).isEqualTo("****5-6");
+        assertThat(criada.propertyNames()).doesNotContain("bancoCodigo", "bancoNome", "agenciaMascarada", "contaMascarada",
+                "tipoConta");
         assertThat(criada.get("onboardingUrl").asString()).contains("onboarding");
         assertThat(criada.toString()).doesNotContain(CPF_REAL).doesNotContain(CHAVE_MATRIZ).doesNotContain("$aact_fake");
 
@@ -230,6 +225,9 @@ class OvertrainingPayIntegrationTest extends AbstractIntegrationTest {
         assertThat((String) linha.get("api_key_cifrada")).startsWith("v1:teste:");
         assertThat((String) linha.get("token_webhook_cifrado")).startsWith("v1:teste:");
         assertThat((String) linha.get("documento_cifrado")).startsWith("v1:teste:");
+        // Banco, agência e conta não são mais pedidos nem gravados (as colunas ficam até a migration que as remove).
+        assertThat(List.of(linha.get("banco_codigo"), linha.get("banco_nome"), linha.get("agencia_mascarada"),
+                linha.get("conta_mascarada"))).containsOnly("");
         assertThat((String) linha.get("documento_cifrado")).doesNotContain(CPF_REAL);
 
         // 2. Enquanto não estiver ATIVA, Formas de Recebimento bloqueia ligar overtrainingPay=true (422)
@@ -338,24 +336,22 @@ class OvertrainingPayIntegrationTest extends AbstractIntegrationTest {
         assertThat(ASAAS.violacoes()).isEmpty();
     }
     @Test
-    void alterarSemOsCamposOpcionaisMantemORepasseOTelefoneEAContaEOFalseExplicitoMuda() throws Exception {
+    void alterarSemOsCamposOpcionaisMantemORepasseEOTelefoneEOFalseExplicitoMuda() throws Exception {
         Map<String, Object> pedido = payloadPf(null);
         pedido.put("repasseAutomatico", false);
         JsonNode criada = api.put(ROTA, admin, pedido, 200);
         assertThat(criada.get("repasseAutomatico").asBoolean()).isFalse();
         String telefone = criada.get("telefoneMascarado").asString();
-        String conta = criada.get("contaMascarada").asString();
 
         // Só os obrigatórios do corpo e a versão: o repasse (e o que não veio) fica como estava.
         Map<String, Object> minimo = new LinkedHashMap<>();
-        for (String chave : new String[]{"tipoPessoa", "nomeTitular", "emailFinanceiro", "bancoCodigo", "bancoNome", "tipoConta"}) {
+        for (String chave : new String[]{"tipoPessoa", "nomeTitular", "emailFinanceiro"}) {
             minimo.put(chave, payloadPf(null).get(chave));
         }
         minimo.put("versao", criada.get("versao").asLong());
         JsonNode mantida = api.put(ROTA, admin, minimo, 200);
         assertThat(mantida.get("repasseAutomatico").asBoolean()).isFalse();
         assertThat(mantida.get("telefoneMascarado").asString()).isEqualTo(telefone);
-        assertThat(mantida.get("contaMascarada").asString()).isEqualTo(conta);
 
         // Com valor: altera.
         minimo.put("repasseAutomatico", true);

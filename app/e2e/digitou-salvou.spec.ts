@@ -78,7 +78,7 @@ test('só o peso não se salva; o ✓ grava sem repetições', async ({ page }) 
   const api = await abrir(page);
   await page.goto(EXERCICIO);
   await digitar(page, 1, '40');
-  await expect(page.getByText('Falta tocar no ✓', { exact: true })).toBeVisible();
+  await expect(page.getByText('Faltam as repetições. Se não quiser anotar, toque no ✓', { exact: true })).toBeVisible();
   await abrirSerie(page, 2);
   await page.waitForTimeout(500);
   expect(api.enviados).toEqual([]);
