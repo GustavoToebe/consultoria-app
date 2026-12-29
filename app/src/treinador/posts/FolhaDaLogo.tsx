@@ -3,7 +3,7 @@ import { Check, Download, Image, Share2, Sparkles, UserLock } from 'lucide-react
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import { pngDaLogo, previasDeLogo, zipDaLogo, type ArquivoDeLogo, type ModeloDeLogo } from '../../api/posts';
+import { pngDaLogo, previasDeLogo, zipDaLogo, type ModeloDeLogo } from '../../api/posts';
 import { enviarLogo } from '../../api/rotas';
 import { PreviaDaArte } from '../../arte/PreviaDaArte';
 import { erroForaDoTeste, MENSAGEM_FORA_DO_TESTE } from '../../dominio/recursoForaDoTeste';
@@ -27,7 +27,7 @@ import { anexarLogo } from '../marca/anexarLogo';
 import { GradeDeAmostras, OpcaoDeAmostra } from '../marca/GradeDeAmostras';
 
 const WEB = Platform.OS === 'web';
-const NOMES_DO_MODELO: Record<ModeloDeLogo, string> = { MINIMALISTA: 'Minimalista', IMPACTO: 'Impacto', ELEGANTE: 'Elegante', MODERNO: 'Moderno', NEON: 'Neon' };
+export const NOMES_DO_MODELO: Record<ModeloDeLogo, string> = { MINIMALISTA: 'Minimalista', IMPACTO: 'Impacto', ELEGANTE: 'Elegante', MODERNO: 'Moderno', NEON: 'Neon' };
 const POR_LINHA = 3;
 /** O anel de seleção em volta da prévia, dos dois lados. */
 const ANEL = 8;
@@ -76,11 +76,10 @@ export function FolhaDaLogo({ aoFechar }: { aoFechar: () => void }) {
     }
   };
 
-  const enviar = async (variante: ArquivoDeLogo) => {
-    const png = await pngDaLogo(escrito, modelo, variante);
+  const enviar = async (png: Blob, escura: boolean) => {
     const dados = new FormData();
     await anexarLogo(dados, { uri: '', fileName: 'logo.png', file: png }, 'image/png');
-    return enviarLogo(dados, variante === 'PARA_O_APP_ESCURA');
+    return enviarLogo(dados, escura);
   };
   const usar = async () => {
     setConfirmar(false);
@@ -88,9 +87,12 @@ export function FolhaDaLogo({ aoFechar }: { aoFechar: () => void }) {
     setErro(null);
     let trocada = false;
     try {
-      atualizarMarca(await enviar('PARA_O_APP'));
+      // Os dois desenhos antes do primeiro envio: um recusado (429) não deixa só uma das logos trocada.
+      const principal = await pngDaLogo(escrito, modelo, 'PARA_O_APP');
+      const escura = await pngDaLogo(escrito, modelo, 'PARA_O_APP_ESCURA');
+      atualizarMarca(await enviar(principal, false));
       trocada = true;
-      atualizarMarca(await enviar('PARA_O_APP_ESCURA'));
+      atualizarMarca(await enviar(escura, true));
       avisar('Logo trocada.', 'sucesso');
       aoFechar();
     } catch (e) {

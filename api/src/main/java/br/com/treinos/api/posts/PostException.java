@@ -40,6 +40,10 @@ public class PostException extends ApiException {
         return new PostException(HttpStatus.UNPROCESSABLE_CONTENT, mensagem, "LOGO_NOME_INVALIDO");
     }
 
+    static PostException papelDeParede() {
+        return new PostException(HttpStatus.UNPROCESSABLE_CONTENT, "Escolha o estilo e o aparelho.", "PAPEL_INVALIDO");
+    }
+
     static PostException semRevisao() {
         return new PostException(HttpStatus.CONFLICT, "Confira o texto que a IA escreveu antes de baixar.", "POST_SEM_REVISAO");
     }

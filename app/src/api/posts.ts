@@ -184,3 +184,11 @@ export const zipDaLogo = (nome: string, modelo: ModeloDeLogo) =>
 /** PNG de um dos dois arquivos que "Usar como minha logo" envia. */
 export const pngDaLogo = (nome: string, modelo: ModeloDeLogo, variante: ArquivoDeLogo) =>
   requisicao<Blob>('/posts/logos/arquivo', { metodo: 'POST', corpo: { nome, modelo, variante }, binario: true, aceita: 'image/png', limiteMs: 60_000 });
+
+// ---- Papel de parede com o nome, a cor e a logo da consultoria (sem IA e sem créditos) ----
+export type TelaDoPapel = 'COMPUTADOR' | 'CELULAR';
+/** Os cinco estilos nos dois formatos, já montados pelo servidor. `logoEscura`: a arte pede a segunda logo. */
+export const previasDePapel = () =>
+  requisicao<{ modelo: ModeloDeLogo; formato: TelaDoPapel; arte: Arte; logoEscura: boolean }[]>('/posts/papeis-de-parede');
+export const pngDoPapel = (modelo: ModeloDeLogo, formato: TelaDoPapel) =>
+  requisicao<Blob>('/posts/papeis-de-parede/arquivo', { metodo: 'POST', corpo: { modelo, formato }, binario: true, aceita: 'image/png', limiteMs: 60_000 });

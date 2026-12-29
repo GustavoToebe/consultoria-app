@@ -19,6 +19,7 @@ import { Texto } from '../../ui/Texto';
 import type { useCarregar } from '../../ui/useCarregar';
 import { FolhaDaLogo } from './FolhaDaLogo';
 import { FolhaDoMaterial } from './FolhaDoMaterial';
+import { FolhaDoPapelDeParede } from './FolhaDoPapelDeParede';
 
 /** Cada capa é um download: a grade cresce aos poucos. */
 const POR_VEZ = 24;
@@ -38,15 +39,15 @@ function capasBaixadas() {
   };
 }
 
-/** A logo montada com a marca e os materiais que a equipe publica na Central, iguais para todas as consultorias. `largura`: a da área, já medida pela tela. */
+/** A logo e o papel de parede montados com a marca e os materiais que a equipe publica na Central, iguais para todas as consultorias. `largura`: a da área, já medida pela tela. */
 export function AbaMateriais({ lista, largura }: { lista: ReturnType<typeof useCarregar<Material[]>>; largura: number }) {
   const [baixar] = useState(capasBaixadas);
   const [escolhido, setEscolhido] = useState<FiltroDeMateriais>('TUDO');
   const [aVista, setAVista] = useState(POR_VEZ);
   const [aberto, setAberto] = useState<Material | null>(null);
-  const [criandoLogo, setCriandoLogo] = useState(false);
+  const [criando, setCriando] = useState<'LOGO' | 'PAPEL_DE_PAREDE' | null>(null);
   const materiais = lista.dados;
-  const filtros = materiais?.length ? filtrosComItem(materiais, ['LOGO']) : [];
+  const filtros = materiais?.length ? filtrosComItem(materiais, ['PAPEL_DE_PAREDE', 'LOGO']) : [];
   // O filtro pode ficar sem item ao recarregar: volta para Tudo.
   const filtro = filtros.some((f) => f.valor === escolhido) ? escolhido : 'TUDO';
   const noFiltro = materiaisDoFiltro(materiais ?? [], filtro);
@@ -59,13 +60,16 @@ export function AbaMateriais({ lista, largura }: { lista: ReturnType<typeof useC
       {largura > 0 && materiais?.length ? (
         <Escolha<FiltroDeMateriais> chips descricao="Filtrar materiais" valor={filtro} opcoes={filtros} aoMudar={(f) => { setEscolhido(f); setAVista(POR_VEZ); }} />
       ) : null}
-      {largura > 0 && (filtro === 'TUDO' || filtro === 'LOGO') ? (
+      {largura > 0 && (filtro === 'TUDO' || filtro === 'LOGO' || filtro === 'PAPEL_DE_PAREDE') ? (
         <View style={estilos.secao}>
           <View style={estilos.topo}>
             <Texto variante="subtitulo" nivel={2}>Com a sua marca</Texto>
             <Texto variante="suave">Saem com o seu nome e a sua cor, sem gastar créditos.</Texto>
           </View>
-          <CartaoDaLogo capa={capa} aoTocar={() => setCriandoLogo(true)} />
+          <View style={estilos.capas}>
+            {filtro !== 'PAPEL_DE_PAREDE' ? <CartaoDaMarca rotulo="Criar a minha logo" Icone={Plus} capa={capa} aoTocar={() => setCriando('LOGO')} /> : null}
+            {filtro !== 'LOGO' ? <CartaoDaMarca rotulo="Fazer o papel de parede" Icone={Monitor} capa={capa} aoTocar={() => setCriando('PAPEL_DE_PAREDE')} /> : null}
+          </View>
         </View>
       ) : null}
       {materiais?.length === 0 ? (
@@ -85,7 +89,8 @@ export function AbaMateriais({ lista, largura }: { lista: ReturnType<typeof useC
           {noFiltro.length > aVista ? <Botao rotulo="Mostrar mais materiais" tipo="secundario" aoTocar={() => setAVista(aVista + POR_VEZ)} /> : null}
         </>
       ) : null}
-      {criandoLogo ? <FolhaDaLogo aoFechar={() => setCriandoLogo(false)} /> : null}
+      {criando === 'LOGO' ? <FolhaDaLogo aoFechar={() => setCriando(null)} /> : null}
+      {criando === 'PAPEL_DE_PAREDE' ? <FolhaDoPapelDeParede aoFechar={() => setCriando(null)} /> : null}
       {aberto ? (
         <FolhaDoMaterial material={aberto} aoFechar={() => setAberto(null)} aoSumir={lista.recarregar}
           capa={<CapaDoMaterial material={aberto} largura={LARGURA_NA_FOLHA} baixar={baixar} />} />
@@ -97,13 +102,13 @@ export function AbaMateriais({ lista, largura }: { lista: ReturnType<typeof useC
 const LARGURA_NA_FOLHA = 240;
 
 /** O mesmo cartão tracejado do "Novo post". */
-function CartaoDaLogo({ capa, aoTocar }: { capa: number; aoTocar: () => void }) {
+function CartaoDaMarca({ rotulo, Icone, capa, aoTocar }: { rotulo: string; Icone: LucideIcon; capa: number; aoTocar: () => void }) {
   const { cores } = useTema();
   return (
-    <Pressable accessibilityRole="button" aria-haspopup="dialog" accessibilityLabel="Criar a minha logo" onPress={aoTocar}
+    <Pressable accessibilityRole="button" aria-haspopup="dialog" accessibilityLabel={rotulo} onPress={aoTocar}
       style={(estado) => [estilos.semCapa, estilos.novaLogo, { width: capa, height: alturaDaCapa(capa), borderColor: cores.bordaCampo, backgroundColor: sobre(estado) ? cores.sobre : cores.superficie }]}>
-      <Plus size={32} color={cores.acao} strokeWidth={2} />
-      <Texto variante="bloco" style={estilos.centro}>Criar a minha logo</Texto>
+      <Icone size={32} color={cores.acao} strokeWidth={2} aria-hidden />
+      <Texto variante="bloco" style={estilos.centro}>{rotulo}</Texto>
     </Pressable>
   );
 }

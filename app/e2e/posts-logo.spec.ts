@@ -2,7 +2,7 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 
 import type { EuResponse } from '../src/api/tipos';
 import type { Arte } from '../src/dominio/arte';
-import { json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { pngDeCor } from './imagens-falsas';
 import { ACESSO_TOTAL } from './sem-faixa-vazia/base';
 
@@ -19,7 +19,7 @@ const arte = (nome: string): Arte => ({ largura: 1020, altura: 600, fundo: '#111
   { tipo: 'texto', lugar: { x: 80, y: 220, largura: 860, altura: 160 }, texto: nome, fonte: 'PADRAO', cor: '#FFFFFF', maximo: 120, minimo: 24, linhas: 2 },
 ] });
 
-async function abrir(page: Page, { largura, tema = 'CLARO', comLogo = false, admin = true, eu = {} }: { largura: number; tema?: 'CLARO' | 'ESCURO'; comLogo?: boolean; admin?: boolean; eu?: Partial<EuResponse> }) {
+async function abrir(page: Page, { largura, tema = 'CLARO', comLogo = false, admin = true, eu = {}, rotas = {} }: { largura: number; tema?: 'CLARO' | 'ESCURO'; comLogo?: boolean; admin?: boolean; eu?: Partial<EuResponse>; rotas?: RespostasApi }) {
   await page.setViewportSize({ width: largura, height: 900 });
   await page.addInitScript(([id, t]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: t })), [TREINADOR.id, tema]);
   const enviadas: string[] = [];
@@ -50,6 +50,7 @@ async function abrir(page: Page, { largura, tema = 'CLARO', comLogo = false, adm
       enviadas.push(new URL(r.request().url()).search);
       return json(r, { ...marca, logoUrl: LOGO_URL });
     },
+    ...rotas,
   });
   await page.goto('/treinador/posts?aba=materiais');
   await page.getByRole('button', { name: 'Criar a minha logo' }).click();
@@ -100,6 +101,17 @@ for (const largura of [390, 1280] as const) {
     expect(enviadas).toEqual(['', '?escura=true']);
   });
 }
+
+test('o segundo desenho recusado não deixa só uma das logos trocada', async ({ page }) => {
+  const { folha, enviadas } = await abrir(page, { largura: 1280, rotas: {
+    'POST /posts/logos/arquivo': (p, r: Route) => ((p.corpo as { variante?: string }).variante === 'PARA_O_APP_ESCURA'
+      ? json(r, { message: 'Muitas imagens sendo preparadas agora.', codigo: 'DESENHO_OCUPADO' }, 429)
+      : r.fulfill({ status: 200, contentType: 'image/png', body: PNG })),
+  } });
+  await folha.getByRole('button', { name: 'Usar como minha logo' }).click();
+  await expect(folha.getByText('Muitas imagens sendo preparadas agora.')).toBeVisible();
+  expect(enviadas).toEqual([]);
+});
 
 test('quem não é administrador só baixa; nome que a logo não escreve aparece no campo', async ({ page }) => {
   const { folha } = await abrir(page, { largura: 1280, admin: false });
