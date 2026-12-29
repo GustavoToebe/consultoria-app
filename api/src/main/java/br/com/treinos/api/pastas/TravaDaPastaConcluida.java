@@ -19,9 +19,11 @@ import java.util.UUID;
  * aparelho: séries do treino ({@code SincronizacaoService}) e itens da mobilidade ({@code MobilidadeRegistroService}).
  *
  * <p>Regra: o registro é recusado ({@code RECUSADO}, {@link #CODIGO}, {@link #MOTIVO}, sem derrubar o lote) quando a pasta do
- * plano executado está concluída, <b>não é a atual</b> do aluno e a data do registro é <b>depois do dia da conclusão</b>.
- * O que foi feito até o dia da conclusão entra mesmo sincronizado depois (treino offline nunca se perde), e a pasta concluída
- * que ainda é a atual (renovou, mas a pasta nova ainda não foi publicada) segue aceitando tudo (D5).</p>
+ * plano executado está concluída, <b>não é a atual</b> do aluno e a data do registro é <b>depois do dia-limite</b>: o maior
+ * entre o dia da conclusão e o {@code inicio} da pasta atual, quando houver ("Copiar e agendar" com "Finalizar" conclui a
+ * origem dias antes de a nova começar). O que foi feito até o dia-limite, inclusive, entra mesmo sincronizado depois (treino
+ * offline nunca se perde), e a pasta concluída que ainda é a atual (renovou, mas a pasta nova ainda não foi publicada) segue
+ * aceitando tudo (D5).</p>
  *
  * <p>Dia: a data do registro já é o dia do treino no aparelho, e a conclusão ({@code concluida_em}, um instante) vira o dia de
  * Brasília ({@link Fuso#BRASILIA}), o mesmo fuso do "hoje" da janela de 60 dias dos lotes. Comparar por dia, e não pelo
@@ -58,7 +60,7 @@ public class TravaDaPastaConcluida {
     }
 
     /**
-     * Das pastas de um lote (já conferidas como do aluno), o dia da conclusão das concluídas que não são a atual. A atual só é
+     * Das pastas de um lote (já conferidas como do aluno), o dia-limite das concluídas que não são a atual. A atual só é
      * calculada se alguma estiver concluída. Vazio = nada trava. Chamar dentro de uma transação.
      */
     public Map<UUID, LocalDate> travadas(UUID alunoId, Collection<UUID> pastaIds) {
@@ -69,7 +71,12 @@ public class TravaDaPastaConcluida {
             }
         }
         if (!concluidas.isEmpty()) {
-            concluidas.remove(pastaAtual(alunoId));
+            UUID atual = pastaAtual(alunoId);
+            concluidas.remove(atual);
+            if (atual != null) {
+                pastas.findById(atual).map(PastaPlano::getInicio).ifPresent(inicio ->
+                        concluidas.replaceAll((id, dia) -> dia.isBefore(inicio) ? inicio : dia));
+            }
         }
         return concluidas;
     }
