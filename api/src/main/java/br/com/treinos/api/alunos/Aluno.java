@@ -593,7 +593,7 @@ public class Aluno {
         return sexo;
     }
 
-    /** Nulo apaga. A troca que sai de feminino desliga o ciclo no serviço, na mesma transação. */
+    /** Nulo apaga. A troca que sai de feminino ou volta a ele desliga o ciclo no serviço, na mesma transação. */
     public void alterarSexo(Sexo sexo) {
         this.sexo = sexo;
         this.atualizadoEm = Instant.now();

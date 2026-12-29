@@ -1,5 +1,6 @@
 package br.com.treinos.api.ciclo;
 
+import br.com.treinos.api.security.AcessoPausadoInterceptor;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import br.com.plataforma.comum.web.ForbiddenException;
 import jakarta.validation.Valid;
@@ -28,8 +29,11 @@ public class CicloAlunoController {
 
     private final CicloMenstrualService ciclo;
 
-    public CicloAlunoController(CicloMenstrualService ciclo) {
+    private final AcessoPausadoInterceptor travas;
+
+    public CicloAlunoController(CicloMenstrualService ciclo, AcessoPausadoInterceptor travas) {
         this.ciclo = ciclo;
+        this.travas = travas;
     }
 
     @PreAuthorize("hasRole('ALUNO')")
@@ -100,7 +104,7 @@ public class CicloAlunoController {
     @PreAuthorize("hasRole('ALUNO')")
     @PutMapping("/aluno/ciclo/compartilhamento")
     public CicloDtos.CicloDaAluna compartilhar(@AuthenticationPrincipal UsuarioAutenticado eu, @RequestBody @Valid CicloDtos.CompartilhamentoRequest pedido) {
-        return ciclo.compartilhar(aluno(eu), pedido);
+        return ciclo.compartilhar(aluno(eu), pedido, () -> travas.exigirSemTrava(eu)); // a rota passa nas travas só para reduzir
     }
 
     @PreAuthorize("hasRole('ALUNO')")

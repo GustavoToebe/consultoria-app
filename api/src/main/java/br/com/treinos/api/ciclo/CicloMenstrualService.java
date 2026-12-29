@@ -146,10 +146,11 @@ public class CicloMenstrualService {
 
     /** Reduzir vale sempre; ampliar, só depois de aceitar o texto atual. Sem auditoria: a equipe não sabe que ela escolheu. */
     @Transactional
-    public CicloDtos.CicloDaAluna compartilhar(UUID alunoId, CicloDtos.CompartilhamentoRequest pedido) {
+    public CicloDtos.CicloDaAluna compartilhar(UUID alunoId, CicloDtos.CompartilhamentoRequest pedido, Runnable antesDeAmpliar) {
         Aluno aluno = exigirLigado(alunoId);
         CompartilhamentoDoCiclo novo = obrigatorio(pedido.compartilhamento(), CompartilhamentoDoCiclo.class, "compartilhamento");
         if (novo.compareTo(nivel(aluno)) > 0) {
+            antesDeAmpliar.run();
             exigirTextoAtual(aluno);
         }
         aluno.compartilharCiclo(novo);
@@ -329,10 +330,10 @@ public class CicloMenstrualService {
         dias.findByAlunoIdAndData(alunoId, data).ifPresent(dias::delete);
     }
 
-    /** Sexo deixou de ser feminino: desliga na mesma transação. Os registros ficam, invisíveis. */
+    /** Sexo saiu de feminino ou voltou a ele: desliga na mesma transação, e religar pede aceite novo. Os registros ficam. */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void desligarSeDeixouDeSerFeminino(Aluno aluno) {
-        if (aluno.getSexo() == Sexo.FEMININO) {
+    public void desligarSeTrocouDeSexo(Aluno aluno, Sexo anterior) {
+        if (anterior == Sexo.FEMININO && aluno.getSexo() == Sexo.FEMININO) {
             return;
         }
         if (desligar(aluno)) {

@@ -74,7 +74,7 @@ Escolhas da E2 onde o plano não dizia (a confirmar):
 - Ligar ou revisar com um "desde" antigo diz o momento de agora: os momentos informados daquela data em diante saem.
 - Trocar o nível só grava no botão "Salvar o que ele vê": as setas do teclado passam por "Tudo".
 - Desligada com menstruação aberta e voltando em outro momento: liga, e o fim pedido na folha é gravado em seguida.
-- Baixar e apagar com outro sexo no cadastro existem na API; nenhuma tela leva até lá, porque a rota volta para a Conta.
+- Baixar e apagar com o ciclo desligado ou com outro sexo no cadastro existem na API; pela tela, ficam para a E3 (com outro sexo a rota hoje volta para a Conta).
 - Convite do Início: coluna, rota e `mostrarConvite` prontos; o cartão, o atalho com anel e o aviso de revisão no Início ficam para a E3.
 - Voltar a API para antes da E2 ignora os níveis (mostra tudo ou nada). Com a chave desligada em produção não há efeito; depois de liberar, não voltar.
 

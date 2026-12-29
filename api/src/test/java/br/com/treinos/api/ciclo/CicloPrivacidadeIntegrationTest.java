@@ -310,6 +310,38 @@ class CicloPrivacidadeIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void voltarAFemininoNuncaReabreOQueEstavaLigado() throws Exception {
+        comDados("TUDO");
+        banco.update("update aluno set sexo = 'OUTRO' where id = ?", aluna);
+        sexo("FEMININO");
+        assertThat(daEquipe().toString()).isEqualTo(FECHADO);
+        assertThat(exportadoPelaEquipe().toString()).isEqualTo(FECHADO);
+        assertThat(api.get("/aluno/ciclo", login, 200).path("ativo").asBoolean()).isFalse();
+    }
+
+    @Test
+    void salvarAFichaSemTrocarOSexoNaoDesliga() throws Exception {
+        comDados("TUDO");
+        sexo("FEMININO");
+        assertThat(daEquipe().path("dias")).hasSize(1);
+    }
+
+    @Test
+    void comAcessoPausadoElaSoReduzDesligaBaixaEApaga() throws Exception {
+        comDados("MOMENTO_E_FASE");
+        banco.update("update aluno set acesso_desativado_em = now(), acesso_desativado_motivo = 'ATRASO' where id = ?", aluna);
+        assertThat(codigo(nivel("TUDO", 403))).isEqualTo("ACESSO_PAUSADO_POR_ATRASO");
+        assertThat(banco.queryForObject("select ciclo_compartilhamento from aluno where id = ?", String.class, aluna)).isEqualTo("MOMENTO_E_FASE");
+        nivel("NADA", 200);
+        assertThat(codigo(nivel("MOMENTO_E_FASE", 403))).isEqualTo("ACESSO_PAUSADO_POR_ATRASO");
+        api.get("/aluno/ciclo", login, 403);
+        assertThat(api.get("/aluno/ciclo/exportacao", login, 200).toString()).contains(NOTA);
+        api.post("/aluno/ciclo/desativar", login, Map.of(), 200);
+        api.delete("/aluno/ciclo", login, 204);
+        semSobra();
+    }
+
+    @Test
     void baixarTrazTudoMesmoSemCompartilhar() throws Exception {
         comDados("NADA");
         JsonNode arquivo = api.get("/aluno/ciclo/exportacao", login, 200);
