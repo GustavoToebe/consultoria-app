@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import type { AlunoDetalhe, RegistroPeso } from '../src/api/tipos';
+import { CLARO, ESCURO } from '../src/tema/tokens';
 import { ALUNO, json, sessao, simularApi, TREINADOR } from './api-falsa';
 
 /**
@@ -147,3 +148,94 @@ for (const largura of [390, 1280]) {
     expect(errosDaPagina).toEqual([]);
   });
 }
+
+// "Desde o começo" (peso-visual D8): quatro registros, com o primeiro fora dos últimos 30 dias. Meta: reduzir.
+const QUATRO: RegistroPeso[] = ([
+  ['a4', '2026-12-16', 108.5, -1.5], ['a3', '2026-12-02', 110, -1], ['a2', '2026-11-25', 111, 0.1], ['a1', '2026-10-01', 110.9, null],
+] as const).map(([id, data, pesoKg, variacao]) => ({ id, data, pesoKg, variacao, observacao: null, metaDoPeso: 'REDUZIR' }));
+const TOTAL = 'Desde o começo: desceu 2,4 kg, comparado a 110,9 kg em 01/10/2026';
+
+/** As três caixas do resumo, com o número de cada uma numa linha só e nada passando da largura da caixa. */
+async function caixas(page: Page) {
+  const tres = [page.getByLabel(/^Último registro:/), page.getByLabel(/^Desde o registro anterior:/), page.getByLabel(/^Desde o começo:/)];
+  await tres[0].scrollIntoViewIfNeeded();
+  for (const caixa of tres) {
+    expect(await caixa.evaluate((e) => [e, ...e.querySelectorAll('*')].every((n) => n.scrollWidth <= n.clientWidth + 1))).toBe(true);
+  }
+  const numeros = [tres[0].getByText('108,5 kg', { exact: true }), tres[1].getByText('▼ −1,5 kg', { exact: true }), tres[2].getByText('▼ −2,4 kg', { exact: true })];
+  const alturas = await Promise.all(numeros.map(async (n) => (await n.boundingBox())!.height));
+  expect(Math.max(...alturas) - Math.min(...alturas)).toBeLessThan(6);
+  return Promise.all(tres.map(async (c) => (await c.boundingBox())!));
+}
+
+for (const [largura, altura] of [[390, 844], [1280, 900], [1920, 1080], [2560, 1080]]) {
+  for (const tema of ['CLARO', 'ESCURO'] as const) {
+    test(`ficha: "Desde o começo" no resumo, em terços no computador e embaixo no celular (${largura}, ${tema})`, async ({ page }) => {
+      await page.setViewportSize({ width: largura, height: altura });
+      await page.addInitScript(([id, t]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: t })), [TREINADOR.id, tema]);
+      const { errosDaPagina } = await abrirFicha(page, QUATRO);
+      await expect(page.getByLabel(TOTAL, { exact: true })).toBeVisible();
+      await expect(page.getByText('110,9 kg em 01/10/2026', { exact: true })).toBeVisible();
+      const [ultimo, anterior, comeco] = await caixas(page);
+      expect(Math.abs(anterior.y - comeco.y)).toBeLessThan(1);
+      if (largura === 390) {
+        expect(anterior.y).toBeGreaterThanOrEqual(ultimo.y + ultimo.height);
+        expect(Math.abs(anterior.width - comeco.width)).toBeLessThan(1);
+      } else {
+        expect(Math.abs(ultimo.y - anterior.y)).toBeLessThan(1);
+        expect(Math.abs(ultimo.width - comeco.width)).toBeLessThan(2);
+      }
+      const cor = await page.getByLabel(TOTAL, { exact: true }).getByText('▼ −2,4 kg', { exact: true }).evaluate((e) => getComputedStyle(e).color);
+      const sucesso = (tema === 'CLARO' ? CLARO : ESCURO).sucesso;
+      expect(cor).toBe(`rgb(${[1, 3, 5].map((i) => parseInt(sucesso.slice(i, i + 2), 16)).join(', ')})`);
+      await semEstourar(page);
+      if (process.env.E2E_CAPTURAS) await page.screenshot({ path: `${process.env.E2E_CAPTURAS}/ficha-${largura}-${tema}.png` });
+      expect(errosDaPagina).toEqual([]);
+    });
+  }
+}
+
+for (const tamanho of ['GRANDE', 'EXTRA'] as const) {
+  test(`ficha: "Desde o começo" no celular com texto ${tamanho}, sem cortar número nem data`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(([id, t]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tamanhoTexto: t })), [TREINADOR.id, tamanho]);
+    const { errosDaPagina } = await abrirFicha(page, QUATRO);
+    await expect(page.getByLabel(TOTAL, { exact: true })).toBeVisible();
+    const [ultimo, anterior, comeco] = await caixas(page);
+    expect(anterior.y).toBeGreaterThanOrEqual(ultimo.y + ultimo.height);
+    expect(comeco.y).toBeGreaterThanOrEqual(ultimo.y + ultimo.height);
+    await semEstourar(page);
+    if (process.env.E2E_CAPTURAS) await page.screenshot({ path: `${process.env.E2E_CAPTURAS}/ficha-390-${tamanho}.png` });
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+test('ficha: o total ignora o período, e excluir o primeiro ou registrar atualiza na hora; com 2 registros some (1280px)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const { errosDaPagina } = await abrirFicha(page, QUATRO);
+  const total = page.getByLabel(/^Desde o começo:/);
+  await page.getByRole('radiogroup', { name: 'Período da Evolução' }).getByRole('radio', { name: '30 dias', exact: true }).click();
+  await expect(page.getByLabel('Registros de peso').getByText('01/10/2026', { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel(TOTAL, { exact: true })).toBeVisible();
+  await page.getByRole('radiogroup', { name: 'Período da Evolução' }).getByRole('radio', { name: 'Tudo', exact: true }).click();
+
+  const excluir = async (data: string) => {
+    await page.getByRole('button', { name: `Excluir peso de ${data}`, exact: true }).click();
+    await page.getByRole('button', { name: 'Excluir', exact: true }).click();
+  };
+  await excluir('01/10/2026');
+  await expect(total).toHaveAccessibleName('Desde o começo: desceu 2,5 kg, comparado a 111,0 kg em 25/11/2026');
+
+  await page.getByRole('button', { name: 'Registrar peso' }).click();
+  const folha = page.getByRole('dialog', { name: 'Registrar peso' });
+  await folha.getByLabel('Data', { exact: true }).fill('17/12/2026');
+  await folha.getByRole('textbox', { name: 'Peso (kg)', exact: true }).fill('112');
+  await folha.getByRole('button', { name: 'Registrar', exact: true }).click();
+  await expect(total).toHaveAccessibleName('Desde o começo: subiu 1,0 kg, comparado a 111,0 kg em 25/11/2026');
+
+  await excluir('17/12/2026');
+  await excluir('16/12/2026');
+  await expect(page.getByLabel('Último registro: 110,0 kg em 02/12/2026', { exact: true })).toBeVisible();
+  await expect(total).toHaveCount(0);
+  expect(errosDaPagina).toEqual([]);
+});

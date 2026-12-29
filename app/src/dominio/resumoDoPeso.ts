@@ -16,6 +16,7 @@ import { pesoComCasas, textoDaDiferenca, variacaoDoPeso, type SetaDoPeso } from 
 
 export const ROTULO_ULTIMO_REGISTRO = 'Último registro';
 export const ROTULO_DESDE_ANTERIOR = 'Desde o registro anterior';
+export const ROTULO_DESDE_COMECO = 'Desde o começo';
 export const SEM_REGISTRO_ANTERIOR = 'Sem registro anterior';
 
 export interface PesoEmData {
@@ -45,7 +46,7 @@ function anteriorA(data: string, registros: readonly RegistroPeso[]): RegistroPe
 }
 
 export interface DesdeAnterior {
-  /** Último menos o anterior, arredondado a duas casas (o peso tem duas). */
+  /** Último menos a referência (o anterior ou o primeiro), arredondado a duas casas (o peso tem duas). */
   diferenca: number;
   seta: SetaDoPeso;
   /** `+0,6 kg`, `−0,6 kg` ou `0,0 kg · sem alteração`. */
@@ -63,6 +64,11 @@ export interface ResumoDoPeso {
   rotuloDiferenca: typeof ROTULO_DESDE_ANTERIOR;
   /** `null` com um registro só (ou sem data anterior): a tela diz `SEM_REGISTRO_ANTERIOR` e mantém o peso real. */
   desdeAnterior: DesdeAnterior | null;
+  /**
+   * Último menos o PRIMEIRO registro recebido (nunca a soma das variações). `null` quando seria igual ao "desde o
+   * anterior", isto é, sem um registro antes do anterior (menos de 3 datas).
+   */
+  desdeComeco: DesdeAnterior | null;
 }
 
 /** Zero registros: estado vazio explícito, nunca "0 kg". */
@@ -70,26 +76,32 @@ export interface ResumoVazio {
   vazio: true;
 }
 
-/** Último registro e a diferença desde o anterior, com os registros em qualquer ordem. */
+function diferencaDesde(ultimo: RegistroPeso, ref: RegistroPeso): DesdeAnterior {
+  const diferenca = Math.round((ultimo.pesoKg - ref.pesoKg) * 100) / 100;
+  return {
+    diferenca,
+    seta: diferenca > 0 ? 'sobe' : diferenca < 0 ? 'desce' : 'igual',
+    texto: diferenca === 0 ? `${textoDaDiferenca(0)} · sem alteração` : textoDaDiferenca(diferenca),
+    kgReferencia: ref.pesoKg,
+    dataReferencia: ref.data,
+    referencia: `${pesoComCasas(ref.pesoKg)} kg em ${dataParaTela(ref.data)}`,
+  };
+}
+
+/** Último registro e as diferenças desde o anterior e desde o primeiro, com os registros em qualquer ordem. */
 export function resumoDoPeso(registros: readonly RegistroPeso[]): ResumoDoPeso | ResumoVazio {
   const lista = registros.filter(valido);
   const ultimo = maisRecente(lista);
   if (!ultimo) return { vazio: true };
   const ref = anteriorA(ultimo.data, lista);
-  const diferenca = ref ? Math.round((ultimo.pesoKg - ref.pesoKg) * 100) / 100 : null;
+  const primeiro = lista.reduce((p, r) => (r.data < p.data ? r : p), ultimo);
   return {
     vazio: false,
     rotuloUltimo: ROTULO_ULTIMO_REGISTRO,
     ultimo: { ...emData(ultimo), texto: `${pesoComCasas(ultimo.pesoKg)} kg`, dataTexto: dataParaTela(ultimo.data) },
     rotuloDiferenca: ROTULO_DESDE_ANTERIOR,
-    desdeAnterior: ref && diferenca !== null ? {
-      diferenca,
-      seta: diferenca > 0 ? 'sobe' : diferenca < 0 ? 'desce' : 'igual',
-      texto: diferenca === 0 ? `${textoDaDiferenca(0)} · sem alteração` : textoDaDiferenca(diferenca),
-      kgReferencia: ref.pesoKg,
-      dataReferencia: ref.data,
-      referencia: `${pesoComCasas(ref.pesoKg)} kg em ${dataParaTela(ref.data)}`,
-    } : null,
+    desdeAnterior: ref ? diferencaDesde(ultimo, ref) : null,
+    desdeComeco: ref && primeiro.data < ref.data ? diferencaDesde(ultimo, primeiro) : null,
   };
 }
 
@@ -147,11 +159,14 @@ export interface ResumoCurtoDoPeso {
   variacao: { seta: SetaDoPeso; texto: string; desde: string; tom: TomDoPeso } | null;
   /** A frase inteira para o leitor de tela, com a data completa e a meta quando ela pinta. */
   falado: string;
+  /** Linha "−2,4 kg desde 18/11" (3 registros ou mais); ausente sem ela. `falado` é só dela. */
+  comeco?: { seta: SetaDoPeso; texto: string; desde: string; tom: TomDoPeso; falado: string };
 }
 
 /**
  * Resumo do Histórico do aluno (04/12): o último peso grande e, numa linha, a data e a diferença desde o anterior
- * ("11/11 · sem mudança desde 05/08", "05/08 · ▼ −1,1 kg desde 16/06"). As contas são as de `resumoDoPeso` e o tom é o
+ * ("11/11 · sem mudança desde 05/08", "05/08 · ▼ −1,1 kg desde 16/06"), mais a linha do total desde o primeiro
+ * registro quando ele existe. As contas são as de `resumoDoPeso` e o tom é o
  * da meta (`tomDaVariacaoDoPeso`): nada novo é calculado. Sem registro válido, `null`.
  */
 export function resumoCurtoDoPeso(registros: readonly RegistroPeso[], meta: MetaDoPeso | null | undefined): ResumoCurtoDoPeso | null {
@@ -161,12 +176,21 @@ export function resumoCurtoDoPeso(registros: readonly RegistroPeso[], meta: Meta
   const inicio = `${ROTULO_ULTIMO_REGISTRO}: ${r.ultimo.texto} em ${r.ultimo.dataTexto}.`;
   const d = r.desdeAnterior;
   if (!d) return { ...base, variacao: null, falado: `${inicio} ${SEM_REGISTRO_ANTERIOR}.` };
-  const tom = tomDaVariacaoDoPeso(d.diferenca, meta);
-  const desde = `desde ${dataCurta(d.dataReferencia)}`;
-  const igual = d.seta === 'igual';
-  const texto = igual ? SEM_MUDANCA.toLowerCase() : textoDaDiferenca(d.diferenca);
-  const direcao = igual ? SEM_MUDANCA : direcaoFalada(d.seta, texto);
-  return { ...base, variacao: { seta: d.seta, texto, desde, tom }, falado: `${inicio} ${direcao} ${desde}${META_FALADA[tom]}.` };
+  const curta = (v: DesdeAnterior) => {
+    const igual = v.seta === 'igual';
+    const texto = igual ? SEM_MUDANCA.toLowerCase() : textoDaDiferenca(v.diferenca);
+    return {
+      variacao: { seta: v.seta, texto, desde: `desde ${dataCurta(v.dataReferencia)}`, tom: tomDaVariacaoDoPeso(v.diferenca, meta) },
+      direcao: igual ? SEM_MUDANCA : direcaoFalada(v.seta, texto),
+    };
+  };
+  const { variacao, direcao } = curta(d);
+  const resumo = { ...base, variacao, falado: `${inicio} ${direcao} ${variacao.desde}${META_FALADA[variacao.tom]}.` };
+  const t = r.desdeComeco;
+  if (!t) return resumo;
+  const total = curta(t);
+  const falado = `${ROTULO_DESDE_COMECO}: ${total.direcao.toLowerCase()}, comparado a ${t.referencia}${META_FALADA[total.variacao.tom]}`;
+  return { ...resumo, comeco: { ...total.variacao, falado } };
 }
 
 export interface CelulaDaVariacao {

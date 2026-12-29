@@ -25,9 +25,13 @@ public final class PastaDtos {
     /**
      * Replicar a pasta (Renovar e Copiar para outro período). {@code finalizarOrigem}: conclui a pasta de origem no mesmo
      * passo, sem registrar peso; ausente ou nulo = não finaliza. Origem já concluída fica como está.
+     * {@code iniciar}: publica a pasta nova na mesma transação (início depois de hoje, em Brasília, agenda para ele);
+     * ausente ou nulo = planos em rascunho. {@code avisarAluno} (ausente = avisa) e {@code confirmarAvisos} (ausente =
+     * não) só valem com {@code iniciar} e têm o sentido do publicar da pasta.
      */
     public record ReplicarPastaRequest(@NotBlank @Size(max = 120) String titulo, LocalDate inicio, LocalDate fim,
-                                       Boolean finalizarOrigem) {
+                                       Boolean finalizarOrigem, Boolean iniciar, Boolean avisarAluno,
+                                       Boolean confirmarAvisos) {
     }
 
     /**
