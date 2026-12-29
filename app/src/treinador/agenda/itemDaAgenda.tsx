@@ -23,6 +23,7 @@ import { escalar } from '../../dominio/preferencias';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, contraste, corDaAgenda, espaco, fontes, LARGURA_MENU_LATERAL, marcaParaPeca } from '../../tema/tokens';
 import { propsDeLink } from '../../ui/propsDeLink';
+import { IconeDoGoogle } from '../googleAgenda/PecasDoGoogle';
 import { Selo, type TipoSelo } from '../../ui/Selo';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
@@ -97,6 +98,10 @@ export function horarioDoItem(item: ItemDoCalendario): string {
  * quando ele diz algo a mais.
  */
 export function rotuloDoItem(item: ItemDoCalendario, hoje: string): string {
+  return `${rotuloSemOGoogle(item, hoje)}${item.google ? ', no Google Agenda' : ''}`;
+}
+
+function rotuloSemOGoogle(item: ItemDoCalendario, hoje: string): string {
   const f = item.fonte;
   if (f.origem === 'COMPROMISSO') {
     const c = f.compromisso;
@@ -281,6 +286,9 @@ export function rotuloDoItemDaAgenda(item: ItemDaAgenda, hoje: string): string {
   return rotuloDoItem(item, hoje);
 }
 
+/** Abaixo disto (7 colunas num PC estreito) o "G" tiraria o nome do bloco. */
+const LARGURA_PARA_O_GOOGLE = 96;
+
 interface PropsDoBloco<T extends ItemDaAgenda> {
   item: T;
   hoje: string;
@@ -341,6 +349,9 @@ export function BlocoDaAgenda<T extends ItemDaAgenda>({ item, hoje, atualizacaoE
   const iconeDoTipoVisto = <View aria-hidden importantForAccessibility="no-hide-descendants" style={estilos.icone}>
     <IconeDoTipo item={item} cor={corDe(item.cor)} tamanho={TAMANHO_DO_ICONE} />
   </View>;
+  // Decorativo (o nome acessível diz); na coluna muito estreita o título fica com o lugar.
+  const doGoogle = calendario?.google && (altura === undefined || largura >= LARGURA_PARA_O_GOOGLE)
+    ? <View style={estilos.icone}><IconeDoGoogle size={12} color={cores.textoSuave} /></View> : null;
   const tituloVisto = (linhas: number | undefined, comHora: boolean) => (
     <Texto variante="pequeno" cor={corDoTexto} numberOfLines={nomeInteiro ? undefined : linhas}
       style={[estilos.titulo, item.cancelado && estilos.riscado]}>
@@ -365,6 +376,7 @@ export function BlocoDaAgenda<T extends ItemDaAgenda>({ item, hoje, atualizacaoE
         {iconeDoTipoVisto}
         {arranjo.horarioSeparado ? null : icone}
         {tituloVisto(arranjo.linhasDoTitulo, !arranjo.horarioSeparado)}
+        {doGoogle}
       </View>
       {arranjo.status === 'selo' && status ? <View style={estilos.linha}><Selo texto={status.texto} tipo={status.tipo} Icone={status.Icone} /></View> : null}
     </>;
@@ -382,6 +394,7 @@ export function BlocoDaAgenda<T extends ItemDaAgenda>({ item, hoje, atualizacaoE
         {iconeDoTipoVisto}
         {forma === 'icone' && status ? <IconeDoStatus selo={status} /> : null}
         {tituloVisto(1, false)}
+        {doGoogle}
         {horario && !horaEmCima && !compacto && !embaixo ? <Texto variante="pequeno" cor={corDoTexto} numberOfLines={1} style={[estilos.tabular, estilos.aDireita]}>{horario}</Texto> : null}
         {forma === 'selo' ? <View style={horario && !horaEmCima ? estilos.depoisDaHora : estilos.aDireita}>{seloVisto}</View> : null}
       </View>

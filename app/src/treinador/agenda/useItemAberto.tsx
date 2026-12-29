@@ -47,7 +47,8 @@ const MSG_409 = 'Isto mudou em outra aba ou aparelho. Esta é a versão atual: c
  */
 export function useItemAberto(item: ItemDaAgenda, { hoje, agendas, aoAlterado, aoFechar }: OpcoesDoItemAberto) {
   const { pode } = useSessao();
-  const podeAlterar = pode('AGENDA_ALTERAR');
+  // O que nasceu no Google e o app não representa só se edita lá (a API recusa com `EVENTO_SO_NO_GOOGLE`).
+  const podeAlterar = pode('AGENDA_ALTERAR') && !(item.origem !== 'ANIVERSARIO' && item.google === 'SO_LA');
   const f = item.origem === 'COMPROMISSO' || item.origem === 'EVENTO' ? item.fonte : null;
 
   // Compromisso: o da lista, ou o mais novo que voltou de uma mudança (ou da releitura do 409).

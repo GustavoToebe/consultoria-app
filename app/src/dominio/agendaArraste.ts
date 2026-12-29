@@ -17,10 +17,10 @@ export interface FaixaDaGrade { data: string; inicio: number; fim: number }
 
 /**
  * O que se arrasta: o compromisso ainda agendado e o evento com hora, os dois num dia só. A atualização nunca: a data dela é
- * o prazo do aluno. Realizado, falta e cancelado são registro do que houve.
+ * o prazo do aluno. Realizado, falta e cancelado são registro do que houve. O que só se edita no Google também não.
  */
 export function podeArrastar(item: ItemDoCalendario): boolean {
-  if (item.diaInteiro || item.cancelado || item.data !== item.dataFim) return false;
+  if (item.diaInteiro || item.cancelado || item.data !== item.dataFim || item.google === 'SO_LA') return false;
   const f = item.fonte;
   return f.origem === 'EVENTO' || (f.origem === 'COMPROMISSO' && situacaoDoCompromisso(f.compromisso) === 'AGENDADO');
 }

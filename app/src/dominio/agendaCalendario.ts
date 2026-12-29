@@ -473,6 +473,8 @@ export interface ItemDoCalendario {
   cancelado: boolean;
   /** Com "cor por pessoa": de quem é o compromisso (vai no nome acessível, para não depender só da cor). */
   doResponsavel?: string | null;
+  /** Está na agenda "Overtraining" do Google (`marcarDoGoogle`). `SO_LA`: evento criado lá que só se edita no Google. */
+  google?: 'SINCRONIZADO' | 'SO_LA';
 }
 
 const diaDoFim = (fim: string) => dataEmBrasilia(new Date(Date.parse(fim) - 1));

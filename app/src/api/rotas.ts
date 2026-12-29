@@ -1565,6 +1565,9 @@ export const listarAlunosOcupados = (filtro: FiltroAlunosOcupados) => {
     `/agenda/compromissos/alunos-ocupados?${q.toString()}`,
   );
 };
+/** Um compromisso só (o cartão "Mudou no Google": o nome do aluno e a `versao` de quem aplica). */
+export const detalheDoCompromisso = (id: string) =>
+  requisicao<Compromisso>(`/agenda/compromissos/${seg(id)}`);
 /** Criado, remarcado, realizado, falta, cancelado e reaberto, do mais antigo ao mais novo. */
 export const historicoDoCompromisso = (id: string) =>
   requisicao<HistoricoDoCompromisso>(

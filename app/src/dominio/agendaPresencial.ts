@@ -1107,6 +1107,17 @@ export function pedidoDoFormulario(f: FormularioDoCompromisso, comObservacao: bo
   };
 }
 
+/**
+ * O pedido que só muda o quando (e, se vier, o local) do compromisso gravado: o que foi arrastado na grade e o "Aplicar no
+ * app" do Google. O resto vai como está gravado; quem não passa na conferência volta sem pedido, com os erros.
+ */
+export function pedidoNoHorario(c: Compromisso, onde: { data: string; hora: string; duracaoMinutos: number; local?: string | null }, comObservacao: boolean) {
+  return pedidoDoFormulario({
+    ...formularioDoCompromisso(c), data: dataParaTela(onde.data), hora: onde.hora, duracao: String(onde.duracaoMinutos),
+    ...(onde.local === undefined ? {} : { local: onde.local ?? '' }),
+  }, comObservacao, c.versao, c.linkChamada ?? '');
+}
+
 /** Intervalo do pedido (para o aviso de conflito antes de salvar). */
 export function intervaloDoPedido(p: Pick<CompromissoRequest, 'data' | 'hora' | 'duracaoMinutos'>): Intervalo {
   const inicio = instanteDeBrasilia(p.data, p.hora);

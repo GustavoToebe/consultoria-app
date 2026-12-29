@@ -462,6 +462,7 @@ export function textoDoErroDoCalendario(erro: unknown, contexto: 'agenda' | 'eve
     case 'LEMBRETES_SO_NA_SERIE': return 'As notificações valem para a série inteira: escolha "Este e os próximos" ou "Todos".';
     case 'AGENDA_SO_NA_SERIE_TODA': return 'A agenda só muda para a série toda.';
     case 'PERIODO_INVALIDO': return 'O período escolhido é inválido. Volte e tente de novo.';
+    case 'EVENTO_SO_NO_GOOGLE': return 'Este evento vem do Google Agenda e só muda por lá. Edite no Google.';
     case 'FILTRO_INVALIDO': return 'O filtro escolhido é inválido. Tente de novo.';
     case 'CONFLITO_EDICAO':
       return `Outra pessoa ou aba alterou ${contexto === 'agenda' ? 'esta agenda' : 'este evento'}. Feche e abra de novo para ver a versão atual.`;

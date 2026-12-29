@@ -5,6 +5,7 @@ import { API_DA_AGENDA, API_DA_COMUNIDADE, NOMES_DA_AGENDA } from './dados-a/age
 import { API_DA_BIBLIOTECA, prepararBiblioteca } from './dados-a/biblioteca';
 import { API_DA_CONTA } from './dados-a/conta';
 import { apiDaFicha, ID_DA_FICHA } from './dados-a/ficha';
+import { GOOGLE_COM_MUDANCAS, GOOGLE_CONECTADO, GOOGLE_DESCONECTADO } from './dados-a/google-agenda';
 import { API_DA_RESERVA, API_DO_RELATORIO } from './dados-a/relatorio-e-reserva';
 import { API_INICIO_E_ALUNOS, NOMES, TAGS } from './dados-a/inicio-e-alunos';
 import { API_DA_REVISAO, ID_DA_REVISAO } from './dados-a/revisao';
@@ -145,7 +146,9 @@ export const ROTAS_A: RotaDoPainel[] = [
   { arquivo: 'treinador/minha-conta', nome: 'Assinatura e faturas', caminho: '/treinador/minha-conta', api: API_DA_CONTA, ...comRelogio, pronta: /Consultoria Fictícia LTDA/ },
   { arquivo: 'treinador/seguranca', nome: 'Segurança', eu, caminho: '/treinador/seguranca', api: API_DA_CONTA, pronta: /8 códigos/ },
   { arquivo: 'treinador/reserva-online', nome: 'Reserva online', eu, caminho: '/treinador/reserva-online', api: API_DA_RESERVA, pronta: 'Consulta on-line' },
-  { arquivo: 'treinador/google-agenda', nome: 'Google Agenda', eu: { googleAgendaHabilitado: true }, caminho: '/treinador/google-agenda', api: { 'GET /agenda/google': { corpo: { situacao: 'DESCONECTADA' } } }, pronta: 'Conectar ao Google' },
+  { arquivo: 'treinador/google-agenda', nome: 'Google Agenda', eu: { ...eu, googleAgendaHabilitado: true }, caminho: '/treinador/google-agenda', api: GOOGLE_DESCONECTADO, pronta: 'Conectar ao Google' },
+  { arquivo: 'treinador/google-agenda', nome: 'Google Agenda · Conectado', eu: { ...eu, googleAgendaHabilitado: true }, preparar: fixarHoje, caminho: '/treinador/google-agenda', api: GOOGLE_CONECTADO, pronta: 'Sincronizar agora' },
+  { arquivo: 'treinador/google-agenda', nome: 'Google Agenda · Conectado com mudanças', eu: { ...eu, googleAgendaHabilitado: true }, preparar: fixarHoje, caminho: '/treinador/google-agenda', api: GOOGLE_COM_MUDANCAS, pronta: 'Consulta de Ana Fictícia mudou no Google' },
   { arquivo: 'treinador/ajustes', nome: 'Aparência e preferências', eu, caminho: '/treinador/ajustes', api: { 'GET /eu/preferencias-de-push': { corpo: { atencao: true } } }, pronta: 'Tema e cores' },
   { arquivo: 'treinador/ajuda', nome: 'Ajuda', eu, caminho: '/treinador/ajuda', pronta: 'Primeiros passos' },
   // Com um assunto aberto (11/12): índice à esquerda, o artigo e, na área larga, "Nesta página" e as perguntas frequentes.

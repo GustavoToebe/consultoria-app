@@ -14,6 +14,7 @@ import { ALVO_TOQUE, espaco, fontes, LINHA_DA_FAIXA, RAIO } from '../../tema/tok
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 import { elementoDoToque, IconeDoStatus, IconeDoTipo, seloCurtoDoItem, useCorDaAgenda, useCoresDoBloco } from './itemDaAgenda';
+import { IconeDoGoogle } from '../googleAgenda/PecasDoGoogle';
 import { NumeroDoDia, TABULAR } from './NumeroDoDia';
 
 /** Altura de cada linha de item na célula (vezes o tamanho do texto) e o vão entre elas. */
@@ -165,6 +166,7 @@ function ItemNaCelula({ item, hoje, altura, comTipo }: { item: ItemDoCalendario;
           inicioCurto: horasDoItemDoCalendario(item)?.hora ?? '',
         })}
       </Texto>
+      {item.google && comTipo ? <IconeDoGoogle size={12} color={cores.textoSuave} /> : null}
     </View>
   );
 }

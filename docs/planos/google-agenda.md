@@ -1,6 +1,6 @@
 # Google Agenda (ida e volta)
 
-Situação: Em andamento · Onde: parte 1 (só ida) na `main`; parte 2 (servidor da ida e volta) no branch `agenda-criar-parte-2`, sem commit · Atualizado: 29/12/2026
+Situação: Em andamento · Onde: parte 1 (só ida) na `main`; parte 2 (servidor e tela da ida e volta) no branch `agenda-criar-parte-2`, a tela sem commit · Atualizado: 29/12/2026
 
 ## Objetivo
 Cada membro da equipe liga a própria conta do Google e passa a ver os compromissos em que é o responsável numa agenda
@@ -43,7 +43,7 @@ separada ("Overtraining") do Google Agenda, sem nome de aluno. É a opção B de
 - [ ] 3. Gustavo: projeto no Google Cloud, tela de consentimento, verificação do Google e variáveis na VPS — commit/run: —
 
 - [ ] 5. Parte 2, servidor (V461, V462, `GoogleAgendaVolta`, rotas, contrato em `api/tipos.ts` e `api/rotas.ts`) — commit/run: —
-- [ ] 6. Parte 2, tela (imagem 4 do pedido) e textos — commit/run: —
+- [ ] 6. Parte 2, tela (imagem 4 do pedido) e textos — commit/run: —; feito em 29/12, sem commit (e2e `google-agenda.spec.ts`, guarda `sem-faixa-vazia`, Ajuda e novidade em rascunho)
 
 **A parte 2 só entra junto com a tela (revisão, 29/12):** o servidor não sobe sem a tela e os textos ("Nunca vai" e o aviso curto).
 A opção do título já vem ligada no servidor, então a tela **precisa** mostrar o interruptor "Mostrar o título dos meus eventos".
@@ -59,7 +59,18 @@ A opção do título já vem ligada no servidor, então a tela **precisa** mostr
 - Ícone do Google nos itens: `listarItensGoogleAgenda()`; os de `somenteNoGoogle` não têm editar nem excluir ("Edite no Google").
 - Textos aprovados de "Nunca vai" e o aviso curto no título, local e link (ver o pedido); "Abrir no Google Agenda"; dizer para
   escolher a agenda "Overtraining" ao criar no Google; "Criar de novo" na `AGENDA_APAGADA` (mesmo fluxo de conectar).
-- Novidades: uma entrada quando a parte 2 for liberada. Ajustar o texto da Ajuda (`ajuda/conteudo.ts`), que ainda diz só de ida.
+- Novidades: uma entrada quando a parte 2 for liberada. O texto da Ajuda já diz ida e volta.
+
+## Como ficou a tela da parte 2 (29/12; os itens com "a confirmar" são escolha do Claude)
+- Tela: conta (situação, "Conectado desde", última sincronização, Sincronizar agora, Abrir no Google Agenda, Desconectar), "O que vai e o
+  que volta", a opção do título e um cartão por mudança. No celular, na ordem da imagem 4 (as mudanças no fim, a confirmar); no PC,
+  em duas colunas, cada cartão na mais baixa.
+- Agenda: sincroniza ao abrir, avisa quando há mudança à espera ("Ver o que mudou", a confirmar) e marca com o ícone do Google. O evento que
+  só se edita lá não tem editar, excluir, duplicar nem arrastar.
+- A opção do título só muda depois de conectar: sem conta, `PUT /agenda/google/preferencias` não grava nada (a confirmar se a API
+  deve guardar a escolha antes; hoje a primeira cópia já leva os títulos).
+- Reserva mudada no Google volta calada para o horário do app: a tela só diz a regra, porque a API não conta que desfez.
+- Novidade `nov-2026-12-agenda-google-ida-e-volta` em `rascunho`: publicar quando a chave for ligada.
 
 ## Limites conhecidos da parte 2
 - Nenhuma chamada real ao Google: conferir com conta real `events.list`/`instances` sob `calendar.app.created`, os parâmetros

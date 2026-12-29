@@ -9,9 +9,11 @@ import {
   textoDoErroDoCalendario,
 } from '../../dominio/agendaEvento';
 import { errosDosLembretesDaApi, type LinhaDeLembrete } from '../../dominio/antecedenciaDoLembrete';
+import { estaLigada } from '../../dominio/googleAgenda';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { MensagemErro } from '../../ui/Estados';
 import { errosPorCampo, textoDoErro } from '../../ui/erros';
+import { useConexaoGoogle } from '../googleAgenda/useGoogle';
 import { partesDoEvento } from './CamposDoEvento';
 import type { DaJanela } from './LinhasDoFormulario';
 import { useAvisoDeCruzamento } from './useAvisoDeCruzamento';
@@ -43,6 +45,8 @@ const CAMPOS_DA_API: Readonly<Record<string, keyof FormularioDoEvento>> = {
  */
 export function useFormularioDoEvento({ evento: e, inicial, agendas, erroDasAgendas, recarregarAgendas, ativo, hoje }: Opcoes) {
   const { offline } = useSessao();
+  const google = useConexaoGoogle(ativo);
+  const noGoogle = estaLigada(google?.situacao);
   const lista = agendas ?? [];
   const [form, setForm] = useState<FormularioDoEvento>(inicial);
   const [erros, setErros] = useState<ErrosDoEvento>({});
@@ -142,6 +146,7 @@ export function useFormularioDoEvento({ evento: e, inicial, agendas, erroDasAgen
   const mensagem = texto ? <MensagemErro texto={texto} erro={erro ?? undefined} /> : null;
   const partes = (j: DaJanela) => partesDoEvento({
     form: formComAgenda, erros, errosDaRepeticao, errosDosLembretes, mudar, mudarRepeticao, mudarLembretes, agendas, erroDasAgendas, recarregarAgendas, hoje, aviso: textoDoAviso,
+    noGoogle: { titulo: noGoogle && !!google?.mostrarTitulo, local: noGoogle },
   }, j);
 
   return { form: formComAgenda, salvando, mensagem, partes, mudar, substituir, mostrarErro: setErro, enviar };

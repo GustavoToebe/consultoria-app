@@ -13,6 +13,7 @@ import { chaveDoMembro, coresDaEquipe, extrasPermitidas } from '../../dominio/ag
 import { horarioDaFaixa } from '../../dominio/agendaLinhas';
 import { DURACAO_PADRAO, hojeEmBrasilia, minutosDaHora, OPCOES_SITUACAO } from '../../dominio/agendaPresencial';
 import { caminhoListaAtualizacoes } from '../../dominio/atualizacao';
+import { textoDasPendencias } from '../../dominio/googleAgenda';
 import {
   AGENDA_SEM_FILTRO, chipsDaAgenda, comInicioDoTrabalho, enderecoDaAgenda, type ChaveDoFiltroDaAgenda, type ExibicaoDaAgenda, lerFiltrosDaAgenda, type PainelDaAgenda,
   semOFiltroDaAgenda,
@@ -37,6 +38,7 @@ import { TABULAR } from './NumeroDoDia';
 import { AgendaDaEquipe, PainelDeAgendas, SecaoDaLateral } from './PainelDeAgendas';
 import { useCalendario } from './useCalendario';
 import { useMudancaDeHorario } from './useMudancaDeHorario';
+import { useItensDoGoogle, useSincronizarAoAbrir } from '../googleAgenda/useGoogle';
 import { UmaOpcao } from '../SeletoresDeFiltro';
 import { VisaoDoAno } from './VisaoDoAno';
 import { VisaoDoMes } from './VisaoDoMes';
@@ -48,7 +50,8 @@ import { Cabecalho } from '../../ui/Cabecalho';
 import { Interruptor } from '../../ui/Campos';
 import { EscolhaSuspensa } from '../../ui/EscolhaSuspensa';
 import { Esqueleto } from '../../ui/Esqueleto';
-import { MensagemErro } from '../../ui/Estados';
+import { Alerta, MensagemErro } from '../../ui/Estados';
+import { LinkTexto } from '../../ui/LinkTexto';
 import { textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
 import { depoisDeFecharAsFolhas, portalDaFolhaDoTopo } from '../../ui/historicoDasFolhas';
@@ -181,12 +184,16 @@ export function TelaDaAgenda() {
   const [diaTodoAberto, setDiaTodoAberto] = useState(false);
   const [mesDoMini, setMesDoMini] = useState<string | null>(null);
   const corPorResponsavel = verEquipe && preferencias.corPorResponsavel;
+  const google = useItensDoGoogle();
   const cal = useCalendario(permissoes, {
+    doGoogle: google.itens,
     extrasLigadas: preferencias.agendasExtras, corPorResponsavel,
     diaDoAno: visao === 'ano' ? diaAberto?.data : null, mesDoMini,
     visao, data, meus, membro, situacoes, usuarioId: usuario?.id ?? null, ocultasGravadas: preferencias.agendasOcultas, preferenciasLidas,
   });
   const { recarregarTudo } = cal;
+  // Só os eventos pessoais vêm do Google; compromisso e retorno mudados lá esperam a decisão na tela do Google Agenda.
+  useSincronizarAoAbrir(google.ligada, () => { cal.recarregarEventos(); google.recarregarItens(); });
   // A busca fica só na tela: o texto pode ser o nome de um aluno e não vai para o endereço.
   const [busca, setBusca] = useState('');
   const textoDaBusca = useAtrasado(busca.trim(), 350);
@@ -399,6 +406,9 @@ export function TelaDaAgenda() {
     {offline ? <MensagemErro texto="Sem conexão. A agenda precisa de internet; tente de novo quando ela voltar." tentarDeNovo={recarregarTudo} /> : null}
     {offline ? null : cal.erros.map((e) => <MensagemErro key={e.chave} texto={`${NOMES_DAS_FONTES[e.chave] ?? 'Agenda'}: ${textoDoErro(e.erro)}`} erro={e.erro}
       tentarDeNovo={e.tentarDeNovo} />)}
+    {google.ligada && google.conexao?.mudancas ? <Alerta tom="atencao" texto={textoDasPendencias(google.conexao.mudancas)}>
+      <LinkTexto texto="Ver o que mudou" href="/treinador/google-agenda" />
+    </Alerta> : null}
   </>;
   // A barra única: "Hoje", setas e período à esquerda; "Filtros" (com o contador) e a visão à direita. As etiquetas
   // "Filtrando" ficam embaixo da linha inteira. Uma árvore só nas duas larguras (o painel aberto sobrevive à troca).
