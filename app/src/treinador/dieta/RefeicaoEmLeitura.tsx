@@ -38,11 +38,14 @@ const quantidadeNaTela = (i: ItemDieta) => (i.quantidade === null ? SEM_DADO : `
  * por extenso e as opções em abas (a mesma faixa do editor e da dieta do aluno, sem "+ Nova opção" nem ⋯), com os alimentos
  * da aberta e o total dela. Nada é campo nem botão de escrita; o que falta aparece como falta ("—").
  */
-export function RefeicaoEmLeitura({ refeicao: r, posicao, style }: {
+export function RefeicaoEmLeitura({ refeicao: r, posicao, style, aberta: expandida = true, aoAlternar }: {
   refeicao: Refeicao;
   posicao: number;
   /** Na coluna do editor (o editor em leitura, 15/12): estica até a base da linha, como o `CartaoRefeicao` com `preencher`. */
   style?: StyleProp<ViewStyle>;
+  /** Com `aoAlternar` ("Prescrição no envio" em uma coluna, 29/12) o cartão abre e fecha; fechado, ficam o título e o subtotal. */
+  aberta?: boolean;
+  aoAlternar?: () => void;
 }) {
   const { identificacao } = useTema();
   const corDaBarra = identificacao?.[corDaRefeicao(posicao)]?.cor;
@@ -67,7 +70,8 @@ export function RefeicaoEmLeitura({ refeicao: r, posicao, style }: {
     <AlvoDeRolagem chave={r.uid} style={style}>
       <View nativeID={idDaRefeicao(r.uid)} style={style}>
         <Cartao style={[style, corDaBarra ? { borderLeftWidth: BARRA_DA_REFEICAO, borderLeftColor: corDaBarra } : null]}
-          cabecalho={<CabecalhoDoItem faixa titulo={titulo} detalhe={subtotal} aberto nomeDoItem={titulo} />}>
+          cabecalho={<CabecalhoDoItem faixa titulo={titulo} detalhe={subtotal} aberto={expandida} aoAlternar={aoAlternar} nomeDoItem={titulo} />}>
+          {expandida ? <>
           {r.observacao?.trim() ? <Dado rotulo="Observação">{r.observacao.trim()}</Dado> : null}
           {r.modoDePreparo?.trim() ? <Dado rotulo="Modo de preparo">{r.modoDePreparo.trim()}</Dado> : null}
           {varias && aberta ? (
@@ -83,6 +87,7 @@ export function RefeicaoEmLeitura({ refeicao: r, posicao, style }: {
               {alimentos}
             </AbasDasOpcoes>
           ) : alimentos}
+          </> : null}
         </Cartao>
       </View>
     </AlvoDeRolagem>
