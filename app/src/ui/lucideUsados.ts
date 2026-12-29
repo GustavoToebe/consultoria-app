@@ -265,6 +265,7 @@ export { default as RefreshCcw } from 'lucide-react-native/icons/refresh-ccw';
 export { default as RefreshCw } from 'lucide-react-native/icons/refresh-cw';
 export { default as Repeat } from 'lucide-react-native/icons/repeat';
 export { default as Replace } from 'lucide-react-native/icons/replace';
+export { default as Rocket } from 'lucide-react-native/icons/rocket';
 export { default as RotateCcw } from 'lucide-react-native/icons/rotate-ccw';
 export { default as RotateCw } from 'lucide-react-native/icons/rotate-cw';
 export { default as Rows2 } from 'lucide-react-native/icons/rows-2';

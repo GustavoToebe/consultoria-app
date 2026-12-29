@@ -13,6 +13,8 @@ test.use({ storageState: { cookies: [], origins: [] } });
 
 const DIAS = { natal: '2026-12-24T12:00:00-03:00', 'ano-novo': '2026-12-31T12:00:00-03:00', normal: '2027-01-05T00:00:00-03:00' } as const;
 const FESTAS = ['natal', 'ano-novo'] as const;
+const ICONES_DE_SEMPRE = ['/favicon.ico', '/favicon.svg', '/icon-192.png'];
+const iconesDaAba = (page: Page) => page.locator('link[rel="icon"]').evaluateAll((l) => l.map((e) => e.getAttribute('href')));
 const rgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
 
 /** O bundle do app não chega: a camada do HTML fica sozinha na tela. */
@@ -21,7 +23,7 @@ const semRolagem = (page: Page) => page.evaluate(() => document.documentElement.
 
 for (const festa of FESTAS) {
   for (const tema of ['light', 'dark'] as const) {
-    test(`carregamento ${festa} no ${tema === 'light' ? 'claro' : 'escuro'}: enfeites, saudação e ícone da aba, sem piscar a cor errada`, async ({ page }) => {
+    test(`carregamento ${festa} no ${tema === 'light' ? 'claro' : 'escuro'}: enfeites e saudação com o ícone normal na aba, sem piscar a cor errada`, async ({ page }) => {
       await page.clock.setFixedTime(new Date(DIAS[festa]));
       await page.emulateMedia({ colorScheme: tema });
       await simularApi(page);
@@ -36,7 +38,8 @@ for (const festa of FESTAS) {
       // A variação é sorteada: a das frases troca a saudação pelas frases da festa.
       const frases = await page.evaluate(() => document.documentElement.getAttribute('data-carregamento') === '3');
       if (!frases) await expect(page.locator('#abertura').getByText(TEXTOS_DA_FESTA[festa].saudacao)).toBeVisible();
-      expect(await page.locator('link[rel="icon"]').evaluateAll((l) => l.map((e) => e.getAttribute('href')))).toEqual([`/favicon-${festa}.svg`]);
+      // Sem login o ícone é o de sempre (é o que o Google lê); o da festa só entra depois de entrar.
+      expect(await page.locator('link[rel="icon"]').evaluateAll((l) => l.map((e) => e.getAttribute('href')))).toEqual(ICONES_DE_SEMPRE);
       expect((await page.request.get(`/favicon-${festa}.svg`)).headers()['content-type']).toContain('image/svg+xml');
       expect(await semRolagem(page)).toBe(true);
       await expect(page.getByText(TEXTOS_DA_FESTA[festa].demora)).toBeVisible({ timeout: 12_000 });
@@ -137,6 +140,7 @@ test('com o app aberto desde antes, o Over troca de enfeite no dia 28/12 e volta
   await page.clock.setFixedTime(new Date('2026-12-27T23:59:00-03:00'));
   await abrir(page, { largura: 1280, caminho: '/treinador' });
   await expect(botao(page).getByTestId('over-natal')).toBeVisible();
+  await expect.poll(() => iconesDaAba(page)).toEqual(['/favicon-natal.svg']);
   await voltarEm('2026-12-28T00:00:00-03:00');
   await expect(botao(page).getByTestId('over-ano-novo')).toBeVisible();
   await expect(botao(page).getByTestId('over-natal')).toHaveCount(0);
@@ -145,4 +149,5 @@ test('com o app aberto desde antes, o Over troca de enfeite no dia 28/12 e volta
   await voltarEm(DIAS.normal);
   await expect(botao(page).locator(NENHUM_CHAPEU)).toHaveCount(0);
   await expect(botao(page).getByTestId('simbolo-do-over')).toBeVisible();
+  await expect.poll(() => iconesDaAba(page)).toEqual(ICONES_DE_SEMPRE);
 });

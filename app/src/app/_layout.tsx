@@ -25,7 +25,9 @@ import { ErrorBoundaryDesktop } from '../desktop/ErrorBoundaryDesktop';
 import { BarraAtualizacaoPwa } from '../pwa/BarraAtualizacaoPwa';
 import { BarraDeTituloPwa } from '../pwa/BarraDeTituloPwa';
 import { iniciarPwaWeb, sincronizarThemeColorWeb } from '../pwa/estadoPwa';
+import { trocarIconeDaAba } from '../abertura/festas';
 import { SessaoProvider, useSessao } from '../sessao/SessaoProvider';
+import { useFestaAgora } from '../ui/EnfeitesDaFesta';
 import { carregarFamilia } from '../tema/fontesDaMarca';
 import { TemaProvider, useTema } from '../tema/TemaProvider';
 import { AvisoProvider } from '../ui/Aviso';
@@ -128,7 +130,11 @@ function Conteudo() {
   }, [cores.fundo]);
   // Título da aba do navegador: "Tela · Consultoria" (antes era sempre "Treinos", e várias abas abertas se confundiam).
   const caminho = usePathname();
-  const { marca } = useSessao();
+  const { marca, situacao } = useSessao();
+  const festa = useFestaAgora();
+  useEffect(() => {
+    if (Platform.OS === 'web') trocarIconeDaAba(document, situacao === 'autenticado' ? festa : null);
+  }, [situacao, festa]);
   useEffect(() => {
     // A loja pública põe o próprio título (a marca é a da página, não a de quem está logado).
     if (Platform.OS !== 'web' || caminho.startsWith('/loja/')) return;
