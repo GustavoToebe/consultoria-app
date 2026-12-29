@@ -454,11 +454,12 @@ public class InscricaoService {
     }
 
     /**
-     * A inscrição que virou o aluno (404 se ele não veio de uma ou é de outra consultoria), com as mesmas regras de
-     * dado sensível do {@link #detalhe}. A trava "só os próprios alunos" é da rota ({@code {alunoId}} no caminho).
+     * A inscrição que virou o aluno (vazio se ele não veio de uma; 404 se o aluno é de outra consultoria), com as
+     * mesmas regras de dado sensível do {@link #detalhe}. A trava "só os próprios alunos" é da rota ({@code {alunoId}} no caminho).
      */
     @Transactional(readOnly = true)
     public java.util.Optional<InscricaoDetalhe> doAluno(UUID alunoId) {
+        alunos.exigir(alunoId);
         return inscricoes.findByAlunoId(alunoId).map(detalhes::detalhe);
     }
 

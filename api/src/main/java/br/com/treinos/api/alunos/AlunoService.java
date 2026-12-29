@@ -793,6 +793,12 @@ public class AlunoService {
         usuarios.buscarParaAlterar(aluno.getUsuarioId()).ifPresent(u -> u.alterarTelefone(normalizado));
     }
 
+    /** 404 quando o aluno não existe nesta consultoria. */
+    @Transactional(readOnly = true)
+    public void exigir(UUID id) {
+        buscar(id);
+    }
+
     private Aluno buscar(UUID id) {
         return alunos.findById(id).orElseThrow(AlunoService::naoEncontrado);
     }
