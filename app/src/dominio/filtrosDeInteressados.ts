@@ -1,8 +1,8 @@
-import type { FiltroInscricoes, OrdemDaFila, Origem } from '../api/inscricoesTipos';
+import type { ContagensInscricoes, FiltroInscricoes, OrdemDaFila, Origem } from '../api/inscricoesTipos';
 import {
   periodoDoEndereco, periodoParaEndereco, SEM_PERIODO, temPeriodo, textoDoPeriodo, um, validos, type Parametro, type Periodo,
 } from './filtrosComuns';
-import { FILTROS_INSCRICOES, OPCOES_ORIGEM } from './inscricoes';
+import { estaEncerradaSemAluno, FILTROS_INSCRICOES, OPCOES_ORIGEM } from './inscricoes';
 import {
   lerResponsaveis, MEUS, opcoesDeResponsaveis, responsaveisParaApi, responsaveisParaEndereco, SEM_RESPONSAVEL, soMeus,
   textoDosResponsaveis,
@@ -41,6 +41,22 @@ export type VisaoDosFiltros = 'lista' | 'kanban';
 export const SEM_FILTROS: FiltrosDeInteressados = {
   situacao: 'ABERTAS', responsaveis: [], origens: [], entrada: SEM_PERIODO, atividade: SEM_PERIODO, semRetorno: false, esfriando: false,
 };
+
+/** A faixa no alto da Lista: quatro grupos sobre o mesmo `?situacao=`. As situações finas ficam no painel "Filtros". */
+export type GrupoDaSituacao = 'ABERTAS' | 'ACEITA' | 'ENCERRADAS' | 'TODAS';
+const ROTULO_DO_GRUPO: Record<GrupoDaSituacao, string> = { ABERTAS: 'Em atendimento', ACEITA: 'Aceitos', ENCERRADAS: 'Encerrados', TODAS: 'Todos' };
+
+/** O grupo de uma situação: "Novas" marca "Em atendimento", "Recusadas" marca "Encerrados". */
+export function grupoDaSituacao(s: FiltroInscricoes): GrupoDaSituacao {
+  if (s === 'ABERTAS' || s === 'ENCERRADAS' || s === 'TODAS' || s === 'ACEITA') return s;
+  return estaEncerradaSemAluno(s) ? 'ENCERRADAS' : 'ABERTAS';
+}
+
+/** Os grupos da faixa com a contagem do servidor (sem ela enquanto não chega). */
+export function gruposDaFaixa(c: ContagensInscricoes | null | undefined): { valor: GrupoDaSituacao; rotulo: string; contagem?: number }[] {
+  const n: Partial<Record<GrupoDaSituacao, number>> = c ? { ABERTAS: c.abertas, ACEITA: c.porSituacao.ACEITA, ENCERRADAS: c.encerradas, TODAS: c.todas } : {};
+  return (Object.keys(ROTULO_DO_GRUPO) as GrupoDaSituacao[]).map((valor) => ({ valor, rotulo: ROTULO_DO_GRUPO[valor], contagem: n[valor] }));
+}
 
 export const ROTULO_SEM_RETORNO = 'Sem retorno marcado';
 export const ROTULO_ESFRIANDO = 'Esfriando (sem atividade)';
@@ -142,7 +158,8 @@ export interface ChipDeFiltro { chave: ChaveDoFiltro; texto: string }
 export function chipsDosFiltros(f: FiltrosDeInteressados, visao: VisaoDosFiltros, nomeDe: (id: string) => string | null = () => null): ChipDeFiltro[] {
   const visiveis = filtrosVisiveis(visao);
   const chips: ChipDeFiltro[] = [];
-  if (visiveis.includes('situacao') && f.situacao !== 'ABERTAS') {
+  // O grupo já está marcado na faixa da Lista: só a situação fina vira chip.
+  if (visiveis.includes('situacao') && f.situacao !== grupoDaSituacao(f.situacao)) {
     chips.push({ chave: 'situacao', texto: `Situação: ${FILTROS_INSCRICOES.find((o) => o.valor === f.situacao)?.rotulo ?? f.situacao}` });
   }
   if (f.responsaveis.length) chips.push({ chave: 'responsavel', texto: `Responsável: ${textoDosResponsaveis(f.responsaveis, nomeDe, 'Meus')}` });
@@ -158,7 +175,7 @@ export function chipsDosFiltros(f: FiltrosDeInteressados, visao: VisaoDosFiltros
 
 export function semOFiltro(f: FiltrosDeInteressados, chave: ChaveDoFiltro): FiltrosDeInteressados {
   switch (chave) {
-    case 'situacao': return { ...f, situacao: SEM_FILTROS.situacao };
+    case 'situacao': return { ...f, situacao: grupoDaSituacao(f.situacao) };
     case 'responsavel': return { ...f, responsaveis: [] };
     case 'origem': return { ...f, origens: [] };
     case 'entrada': return { ...f, entrada: SEM_PERIODO };
@@ -168,9 +185,9 @@ export function semOFiltro(f: FiltrosDeInteressados, chave: ChaveDoFiltro): Filt
   }
 }
 
-/** "Limpar filtros" tira o que a visão mostra; na Kanban a situação da Lista fica como estava. */
+/** "Limpar filtros" tira o que a visão mostra e fica no grupo da faixa; na Kanban a situação da Lista fica como estava. */
 export function limpos(f: FiltrosDeInteressados, visao: VisaoDosFiltros): FiltrosDeInteressados {
-  return visao === 'lista' ? SEM_FILTROS : { ...SEM_FILTROS, situacao: f.situacao };
+  return { ...SEM_FILTROS, situacao: visao === 'lista' ? grupoDaSituacao(f.situacao) : f.situacao };
 }
 
 /** Meus, as outras pessoas (por nome) e Sem responsável; nada marcado = toda a equipe. */

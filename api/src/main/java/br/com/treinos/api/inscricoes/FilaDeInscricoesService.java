@@ -52,7 +52,8 @@ public class FilaDeInscricoesService {
 
     /**
      * Filtros da fila, crus como vieram da rota (lidos e conferidos por {@link FiltrosDaFila#ler}). {@code situacao}:
-     * {@code ABERTAS} (padrão: nova, em contato, em negociação), {@code TODAS} ou uma situação. {@code meus} = as
+     * {@code ABERTAS} (padrão: nova, em contato, em negociação), {@code ENCERRADAS} (recusadas e desistentes),
+     * {@code TODAS} ou uma situação. {@code meus} = as
      * inscrições com quem pede; {@code responsavel} = ids de membros e/ou {@code nenhum} (não junto de {@code meus});
      * {@code origem} = origens e/ou {@code NAO_INFORMADA}; {@code busca} = nome (sem acento), e-mail ou dígitos do WhatsApp
      * (4 ou mais); {@code de}/{@code ate} = entrada e {@code atividadeDe}/{@code atividadeAte} = última atividade (dias
@@ -101,12 +102,13 @@ public class FilaDeInscricoesService {
             por.put(s, inscricoes.count(filtros.especificacao(EnumSet.of(s)).and(aceitasDoEscopo())));
         }
         long abertas = SituacaoInscricao.ABERTAS.stream().mapToLong(por::get).sum();
+        long encerradas = SituacaoInscricao.ENCERRADAS_SEM_ALUNO.stream().mapToLong(por::get).sum();
         long todas = por.values().stream().mapToLong(Long::longValue).sum();
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
         long atrasados = retornos.contarPendentes(SituacaoInscricao.ABERTAS, f.meus(), LocalDate.of(1900, 1, 1),
                 hoje.minusDays(1));
         long deHoje = retornos.contarPendentes(SituacaoInscricao.ABERTAS, f.meus(), hoje, hoje);
-        return new Contagens(por, abertas, todas, atrasados, deHoje, valorDasPropostas(filtros));
+        return new Contagens(por, abertas, encerradas, todas, atrasados, deHoje, valorDasPropostas(filtros));
     }
 
     /** Soma (centavos) das propostas com valor em cada situação, com os mesmos filtros; zero sem nenhuma. */

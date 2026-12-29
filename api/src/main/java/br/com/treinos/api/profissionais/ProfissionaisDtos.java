@@ -20,7 +20,11 @@ public final class ProfissionaisDtos {
     /** O estado inteiro do formulário; {@code versao} ausente só na primeira gravação. */
     public record PerfilRequest(String nomePublico, String apresentacao, String formacao, String especialidades, Boolean atendeOnline,
                                 Boolean atendePresencial, String cidade, String uf, Long precoMensalCentavos, Boolean mostrarPlanos,
-                                String avaliacaoInicial, String whatsapp, String registroProfissional, Long versao) { }
+                                String avaliacaoInicial, String whatsapp, String registroProfissional, List<ItemDaOferta> oferta,
+                                UUID planoDestacadoId, Long versao) { }
+
+    /** Uma linha de "O que você recebe"; {@code icone} é um código de {@code PerfilProfissionalService.ICONES_DA_OFERTA}. */
+    public record ItemDaOferta(String icone, String texto) { }
 
     public record PublicacaoRequest(boolean publicado) { }
 
@@ -34,17 +38,18 @@ public final class ProfissionaisDtos {
                                  String especialidades, boolean atendeOnline, boolean atendePresencial, String cidade, String uf,
                                  Long precoMensalCentavos, boolean mostrarPlanos, String avaliacaoInicial, String whatsapp,
                                  String registroProfissional, Verificacao verificacao, boolean temFoto, Instant fotoAtualizadaEm,
-                                 Long versao) {
+                                 Long versao, List<ItemDaOferta> oferta, UUID planoDestacadoId, boolean temCapa,
+                                 Instant capaAtualizadaEm) {
 
         /** Para a equipe ver os dos outros: o número só interessa ao dono (e a quem consentiu o contato). */
         PerfilResponse semWhatsapp() {
             return new PerfilResponse(id, codigo, publicado, nomePublico, apresentacao, formacao, especialidades, atendeOnline,
                     atendePresencial, cidade, uf, precoMensalCentavos, mostrarPlanos, avaliacaoInicial, null, registroProfissional,
-                    verificacao, temFoto, fotoAtualizadaEm, versao);
+                    verificacao, temFoto, fotoAtualizadaEm, versao, oferta, planoDestacadoId, temCapa, capaAtualizadaEm);
         }
     }
 
-    public record PlanoDoPerfil(String nome, String periodicidade, Long valorCentavos) { }
+    public record PlanoDoPerfil(String nome, String periodicidade, Long valorCentavos, boolean destaque) { }
 
     /**
      * A página pública do profissional (e a prévia). Sem id de consultoria nem de usuário e <b>sem o WhatsApp</b>: o número só sai
@@ -54,7 +59,8 @@ public final class ProfissionaisDtos {
                                 boolean atendeOnline, boolean atendePresencial, String cidade, String uf, Long precoMensalCentavos,
                                 String avaliacaoInicial, String registroProfissional, LocalDate registroConferidoEm, boolean temFoto,
                                 Instant fotoAtualizadaEm, boolean temWhatsapp, List<PlanoDoPerfil> planos, MarcaDaLoja marca,
-                                String codigoDaLoja, String textoConsentimento, List<AtendimentoDoPerfil> atendimentos) { }
+                                String codigoDaLoja, String textoConsentimento, List<AtendimentoDoPerfil> atendimentos,
+                                List<ItemDaOferta> oferta, boolean temCapa, Instant capaAtualizadaEm) { }
 
     /** Um link de reserva ativo do profissional (`/reservar/<codigo>`). */
     public record AtendimentoDoPerfil(String codigo, String nome, int duracaoMinutos) { }

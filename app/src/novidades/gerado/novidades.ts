@@ -3,6 +3,42 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2026-12-interessados-aceitos",
+    "data": "2026-12-29",
+    "titulo": "Interessados aceitos à vista, com a ficha a um toque",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Interessados",
+    "para": [
+      "INSCRICAO_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/interessados?situacao=ACEITA",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Na Lista de Interessados, uma faixa separa Em atendimento, Aceitos, Encerrados e Todos, com a contagem de cada um. Em Aceitos você vê a data do aceite e abre a ficha do aluno. Na ficha, em Dados, ficam as respostas da inscrição.",
+    "corpo": "- **Aceitos sem abrir o filtro:** a faixa fica acima da busca, na Lista. No Kanban, **Ver aceitos** leva direto a ela.\n- **Data do aceite:** em Aceitos, ela aparece no lugar do próximo retorno, com **Abrir ficha** na linha.\n- **Depois de aprovar:** o app diz onde a inscrição ficou e oferece abrir a ficha do aluno.\n- **Respostas da inscrição:** na ficha do aluno, em Dados, no cartão Objetivo e observações. Aparece só para quem veio de uma inscrição e para quem pode ver dados sensíveis.",
+    "prs": []
+  },
+  {
+    "id": "nov-2026-12-sair-da-pasta",
+    "data": "2026-12-29",
+    "titulo": "Sair dos planos da pasta ficou mais direto",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Planos",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Ao sair com um só plano alterado na pasta, a janela mostra o que mudou e os botões Sair sem salvar, Continuar editando e Salvar e sair. Com mais de um, cada plano tem Descartar e Salvar.",
+    "corpo": "",
+    "prs": []
+  },
+  {
     "id": "nov-2026-12-assistente-explicado",
     "data": "2026-12-28",
     "titulo": "Assistente de IA: a tela agora explica como o Over aprende com você",
@@ -100,6 +136,25 @@ export const NOVIDADES: readonly Novidade[] = [
     "prs": [
       583
     ]
+  },
+  {
+    "id": "nov-2026-12-pagina-do-treinador",
+    "data": "2026-12-28",
+    "titulo": "Sua página de profissional ficou mais completa e fácil de divulgar",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Marca",
+    "para": [
+      "VITRINE_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/vitrine/perfil-profissional",
+    "video": null,
+    "capitulos": [],
+    "resumo": "A página tem capa, foto grande, o que o aluno recebe, planos, horários e os itens da sua página pública. No editor, a prévia acompanha o que você digita, uma lista mostra o que falta e um botão copia o link para divulgar.",
+    "corpo": "A busca de profissionais também mudou: um campo só para cidade, objetivo ou nome, com os botões Todos, Online e Presencial.\n\nQuem abre a página toca em **Quero conversar**, autoriza o envio do contato e só então recebe o seu WhatsApp.\n\nSe o seu perfil já está publicado, ele continua no ar com o que você tinha preenchido. Vale abrir o editor e completar o que falta.",
+    "prs": []
   },
   {
     "id": "nov-2026-12-peso-desde-o-comeco",

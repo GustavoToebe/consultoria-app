@@ -35,6 +35,7 @@ import { Texto } from '../ui/Texto';
 import { useCarregar } from '../ui/useCarregar';
 import { ColunasDaFicha, type ColunaDaFicha } from './BlocosDaFicha';
 import { LinhaDoCicloNaFicha } from './ciclo/CicloNaFicha';
+import { LinhaDaInscricaoNaFicha } from './InscricaoNaFicha';
 import { copiarTexto } from './financeiro/comum';
 import { GrupoDoAlunoNaFicha } from './comunidade/GrupoDoAlunoNaFicha';
 import { ErroDepoisDosDados, FormAluno, TITULO_DAS_REDES } from './FormAluno';
@@ -267,6 +268,7 @@ function Leitura({ aluno, padrao, metaPadrao, questionario, aoAlterar, editando,
               <Par rotulo="Meta em kg" valor={aluno.metaDoPesoKg == null ? null : `${pesoComCasas(aluno.metaDoPesoKg)} kg`} numerico />
               <Par rotulo="Observações" valor={aluno.observacoes}
                 conteudo={aluno.observacoes?.trim() ? <TextoComVerMais texto={aluno.observacoes} /> : undefined} />
+              {aluno.anonimizado ? null : <LinhaDaInscricaoNaFicha alunoId={aluno.id} />}
             </ListaDeDados>
             <IaNosDadosDeSaude aluno={aluno} aoAlterar={aoAlterar} />
           </Cartao>

@@ -30,6 +30,7 @@ export function resumoFalso(n: number, extra: Partial<InscricaoResumo> = {}): In
     responsavelId: null,
     responsavelNome: null,
     alunoId: null,
+    aceitaEm: null,
     criadaEm: '2026-10-18T13:00:00Z',
     ultimaAtividadeEm: '2026-10-18T13:00:00Z',
     ciclo: 1,
@@ -66,7 +67,6 @@ export function detalheFalso(r: InscricaoResumo, extra: Partial<InscricaoDetalhe
     encerradaPorNome: null,
     pagamentoConfirmadoPorNome: null,
     pagamentoConfirmadoEm: null,
-    aceitaEm: null,
     relacionadaA: null,
     proposta: {
       planoId: null, planoNome: null, modalidade: null, periodicidade: null, valorReferenciaCentavos: null, valorCentavos: null,
@@ -88,7 +88,7 @@ export function contagensFalsas(extra: Partial<ContagensInscricoes['porSituacao'
   const abertas = porSituacao.NOVA + porSituacao.EM_CONTATO + porSituacao.EM_NEGOCIACAO;
   const todas = abertas + porSituacao.ACEITA + porSituacao.RECUSADA + porSituacao.DESISTIU;
   const valorPropostasPorSituacao = { NOVA: 0, EM_CONTATO: 0, EM_NEGOCIACAO: 0, ACEITA: 0, RECUSADA: 0, DESISTIU: 0 };
-  return { porSituacao, abertas, todas, retornosAtrasados: 0, retornosHoje: 0, valorPropostasPorSituacao, ...retornos };
+  return { porSituacao, abertas, encerradas: porSituacao.RECUSADA + porSituacao.DESISTIU, todas, retornosAtrasados: 0, retornosHoje: 0, valorPropostasPorSituacao, ...retornos };
 }
 
 /** Rotas de apoio da tela (link, equipe, contagens, retornos); quem testa soma as da lista e da inscrição. */

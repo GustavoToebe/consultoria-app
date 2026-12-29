@@ -1334,6 +1334,10 @@ export const criarInscricaoManual = (corpo: CriarInscricaoManualRequest) =>
 export const inscricao = (id: string) =>
   requisicao<InscricaoDetalhe>(`/inscricoes/${seg(id)}`);
 
+/** A inscrição que virou este aluno (`INSCRICAO_LER` e `ALUNO_LER`); 404 = ele não veio de uma. */
+export const inscricaoDoAluno = (alunoId: string) =>
+  requisicao<InscricaoDetalhe>(`/alunos/${seg(alunoId)}/inscricao`);
+
 export const alterarInscricao = (id: string, corpo: AlterarInscricaoRequest) =>
   requisicao<InscricaoDetalhe>(`/inscricoes/${seg(id)}`, {
     metodo: "PUT",
@@ -3662,8 +3666,12 @@ export const caminhoDaFotoDaLoja = (
   codigo: string,
   itemId: string,
   versao?: string | null,
-) =>
-  `/publico/loja/${seg(codigo)}/itens/${seg(itemId)}/foto${versao ? `?v=${seg(versao)}` : ""}`;
+  /** Versão reduzida (4G); sem ela vai o arquivo inteiro. */
+  largura?: 480 | 800 | 1200,
+) => {
+  const q = [largura ? `largura=${largura}` : null, versao ? `v=${seg(versao)}` : null].filter(Boolean).join("&");
+  return `/publico/loja/${seg(codigo)}/itens/${seg(itemId)}/foto${q ? `?${q}` : ""}`;
+};
 /**
  * Lista pública de consultorias (F3), sem login: `pagina` base 0, `tamanho` até 100 (o servidor corta). 503 `MARKETPLACE_INDISPONIVEL`
  * (chave desligada) e 404 viram "Página não encontrada."; 429 com `Retry-After`. A foto do item é a da loja (`caminhoDaFotoDaLoja`).
