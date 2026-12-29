@@ -25,6 +25,8 @@ export async function dicasForaDaJanela(pagina: Page, limite = 4, toque = false)
       }
       return Number.POSITIVE_INFINITY;
     };
+    // A marca de uma medida anterior na mesma página (outro tamanho) repetiria o número.
+    for (const antigo of document.querySelectorAll('[data-dica-ordem]')) antigo.removeAttribute('data-dica-ordem');
     const gatilhos = [...document.querySelectorAll('[data-dica]')].filter(visivel);
     gatilhos.sort((a, b) => cortaAncestral(a) - cortaAncestral(b)).forEach((g, i) => g.setAttribute('data-dica-ordem', String(i)));
     return gatilhos.length;
