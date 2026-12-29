@@ -153,7 +153,8 @@ test('do perfil profissional se chega à reserva', async ({ page }) => {
   const perfil: PerfilPublico = {
     codigo: 'perfilFicticio_0001', nome: PAGINA.profissional, apresentacao: null, formacao: null, especialidades: 'Musculação',
     atendeOnline: true, atendePresencial: false, cidade: null, uf: null, precoMensalCentavos: null, avaliacaoInicial: null,
-    registroProfissional: null, registroConferidoEm: null, temFoto: false, fotoAtualizadaEm: null, temWhatsapp: false, planos: [],
+    registroProfissional: null, registroConferidoEm: null, temFoto: false, fotoAtualizadaEm: null, temCapa: false, capaAtualizadaEm: null,
+    temWhatsapp: false, planos: [], oferta: [],
     marca, codigoDaLoja: null, textoConsentimento: 'Autorizo o contato.',
     atendimentos: [{ codigo: CODIGO, nome: PAGINA.tipo, duracaoMinutos: 60 }],
   };

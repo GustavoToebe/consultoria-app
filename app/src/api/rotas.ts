@@ -3662,8 +3662,12 @@ export const caminhoDaFotoDaLoja = (
   codigo: string,
   itemId: string,
   versao?: string | null,
-) =>
-  `/publico/loja/${seg(codigo)}/itens/${seg(itemId)}/foto${versao ? `?v=${seg(versao)}` : ""}`;
+  /** Versão reduzida (4G); sem ela vai o arquivo inteiro. */
+  largura?: 480 | 800 | 1200,
+) => {
+  const q = [largura ? `largura=${largura}` : null, versao ? `v=${seg(versao)}` : null].filter(Boolean).join("&");
+  return `/publico/loja/${seg(codigo)}/itens/${seg(itemId)}/foto${q ? `?${q}` : ""}`;
+};
 /**
  * Lista pública de consultorias (F3), sem login: `pagina` base 0, `tamanho` até 100 (o servidor corta). 503 `MARKETPLACE_INDISPONIVEL`
  * (chave desligada) e 404 viram "Página não encontrada."; 429 com `Retry-After`. A foto do item é a da loja (`caminhoDaFotoDaLoja`).
