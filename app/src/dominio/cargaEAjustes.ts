@@ -9,7 +9,7 @@ import {
 } from './aparelho';
 import { leituraDaCarga, textoDaComposicao, type CargaDigitada, type MudancaDaCarga } from './cargaDigitada';
 import { textoDasPlacas } from './cargaEmPlacas';
-import type { TipoDeEquipamento } from './cargasPossiveis';
+import { pesoDoInventarioValido, type TipoDeEquipamento } from './cargasPossiveis';
 import { numeroParaTela, SEM_DADO } from './formatos';
 import { repeticaoDaUltimaVez } from './repetirSerie';
 import { lerCargaExtra, numeroDaCarga, textoDaCarga, textoDoComponente, unidadeColada, type CargaExtra, type ComponenteDeCarga, type UnidadeDeCarga } from './unidadeDeCarga';
@@ -104,8 +104,8 @@ export function contaDosLados({ esquerdo, direito, unidade, tipo, atual }: {
   direito: readonly SuporteDeAnilhas[];
   unidade: UnidadeDeCarga;
   tipo: TipoDeEquipamento | null;
-  /** A carga e a composição que a série tem agora. */
-  atual?: { carga: number | null; cargaExtra: CargaExtra | null };
+  /** A carga, a composição e a montagem que a série tem agora. */
+  atual?: { carga: number | null; cargaExtra: CargaExtra | null; montagem: MontagemDoAparelho | null };
 }): ContaDaCarga {
   const e = subtotalDoLado(esquerdo);
   const d = subtotalDoLado(direito);
@@ -115,8 +115,9 @@ export function contaDosLados({ esquerdo, direito, unidade, tipo, atual }: {
   const conta = e != null && d != null ? (e === d ? `${n(e)} de cada lado, ${fora}` : `${n(e)} à esquerda + ${n(d)} à direita, ${fora}`)
     : e != null ? `só o lado esquerdo: ${n(e)}` : d != null ? `só o lado direito: ${n(d)}` : null;
   if (total == null) {
-    // Um lado só: a carga fica a que estava, sem a composição que valia no pino.
-    const mudanca = conta && atual?.cargaExtra ? { carga: atual.carga, cargaExtra: null, placas: null } : null;
+    // Um lado só: o peso que não veio dos lados fica (sem a composição do pino); o total dos dois lados deixou de valer.
+    const eraDosLados = !!atual?.montagem && atual.carga != null && totalDaMontagem(atual.montagem) === atual.carga;
+    const mudanca = conta && (eraDosLados || atual?.cargaExtra) ? { carga: eraDosLados ? null : atual!.carga, cargaExtra: null, placas: null } : null;
     return { ...semTotal, conta, mudanca, erro: null, faltaABase: false };
   }
   return {
@@ -129,11 +130,12 @@ export function contaDosLados({ esquerdo, direito, unidade, tipo, atual }: {
 
 /**
  * Um toque na grade do pino (`delta` 1) ou no botão de tirar (-1). O adicional digitado em kg vira um peso da lista, com o mesmo
- * total; em lb não há como sem converter: devolve `null` (a tela pede para apagar o valor antes). Também `null` no teto de pesos.
+ * total; em lb não há como sem converter, e um valor que não é peso de anilha (acima de 1000 kg, por exemplo) deixaria a lista
+ * inválida: devolve `null` (a tela pede para apagar o valor antes). Também `null` no teto de pesos.
  */
 export function comAnilhaNaPilha(c: CargaDigitada, kg: number, delta: 1 | -1): CargaDigitada | null {
   const digitado = !c.anilhas && c.adicional.valor != null ? c.adicional : null;
-  if (digitado?.unidade === 'lb') return null;
+  if (digitado && (digitado.unidade === 'lb' || !pesoDoInventarioValido(digitado.valor))) return null;
   const antes = c.anilhas ?? (digitado ? [{ kg: digitado.valor!, quantidade: 1 }] : []);
   if (delta === 1 && antes.length >= ANILHAS_POR_SUPORTE_MAXIMO && !antes.some((a) => a.kg === kg)) return null;
   const { anilhas } = comAnilha({ nome: '', anilhas: antes }, kg, delta);
@@ -150,8 +152,14 @@ export const comUnidadeNoPino = (c: CargaDigitada, unidade: UnidadeDeCarga): Car
 const assinaturaDoLado = (l: readonly SuporteDeAnilhas[]) =>
   JSON.stringify(l.filter((s) => s.anilhas.length).map((s) => [s.nome, [...s.anilhas].sort((a, b) => b.kg - a.kg).map((a) => [a.kg, a.quantidade])]));
 
+type Lados = Pick<MontagemDoAparelho, 'esquerdo' | 'direito'>;
+
+/** As mesmas anilhas nos mesmos suportes. Suporte vazio não conta: criar ou renomear um não é mexer na carga. */
+export const mesmosLados = (a: Lados, b: Lados): boolean =>
+  assinaturaDoLado(a.esquerdo) === assinaturaDoLado(b.esquerdo) && assinaturaDoLado(a.direito) === assinaturaDoLado(b.direito);
+
 /** Como a chave "Os dois lados iguais" abre: ligada em montagem nova; desligada com lados diferentes ou um lado só. */
-export const ladosIguais = (m: Pick<MontagemDoAparelho, 'esquerdo' | 'direito'> | null): boolean =>
+export const ladosIguais = (m: Lados | null): boolean =>
   !m || assinaturaDoLado(m.esquerdo) === assinaturaDoLado(m.direito);
 
 /** Os dois lados com a chave ligada: o `lado` montado vai para os dois. */
@@ -162,7 +170,7 @@ export const aoLigarLadosIguais = (esquerdo: readonly SuporteDeAnilhas[], direit
   nosDoisLados(subtotalDoLado(esquerdo) != null ? esquerdo : direito);
 
 /** O salvo usa mais de um suporte ou um nome próprio: a tela abre com "Mais de um suporte por lado". */
-export const usaSuportes = (m: Pick<MontagemDoAparelho, 'esquerdo' | 'direito'> | null): boolean =>
+export const usaSuportes = (m: Lados | null): boolean =>
   !!m && [m.esquerdo, m.direito].some((l) => l.length > 1 || l.some((s) => s.nome !== 'Suporte 1'));
 
 // ---- A máquina ----
@@ -253,7 +261,7 @@ export function resumoDaLinha(serie: CargaDaSerie, unidade: UnidadeDeCarga = 'kg
 export function rodapeDaFolha({ conta, mexeuNaCarga, mexeuNosAjustes, numero }: {
   /** A da aba ativa; nulo = a folha não tem peso (só ajustes). */
   conta: ContaDaCarga | null;
-  /** O aluno editou o peso ou as anilhas (trocar de aba não conta). */
+  /** O aluno editou o peso ou as anilhas (trocar de aba e suporte vazio não contam: `mesmosLados`). */
   mexeuNaCarga: boolean;
   mexeuNosAjustes: boolean;
   numero: number;
@@ -271,15 +279,18 @@ export function rodapeDaFolha({ conta, mexeuNaCarga, mexeuNosAjustes, numero }: 
 
 // ---- Da última vez ----
 
-interface SerieRegistrada { carga: number | null; etapas?: unknown; cargaExtra?: unknown; montagem?: unknown }
+interface SerieRegistrada { carga: number | null; etapas?: unknown; cargaExtra?: unknown; montagem?: unknown; concluida?: boolean }
 
 /**
- * O registro que o cartão da série repete, inteiro de UMA fonte: a série anterior de hoje (só se ela teve montagem ou carga
- * extra: o peso simples já tem o "Repetir"), a mesma série da última vez ou, sem nada disso nela, a última montagem guardada no
- * aparelho, sozinha. Máquina arquivada não é sugerida; a carga do registro continua valendo sem ela.
+ * O registro que o cartão da série repete, inteiro de UMA fonte: a série anterior de hoje (concluída, com a mesma prescrição e
+ * com montagem ou carga extra: o peso simples já tem o "Repetir") ou a mesma série da última vez. Sem montagem em nenhuma, só a
+ * máquina e os ajustes da anterior de hoje ou da última guardada no aparelho: as anilhas delas podem ser as do aquecimento.
+ * Máquina arquivada não é sugerida; a carga do registro continua valendo sem ela.
  */
-export function registroParaRepetir({ hoje, ultima, guardada, aparelhos }: {
+export function registroParaRepetir({ hoje, mesmaPrescricao, ultima, guardada, aparelhos }: {
   hoje: SerieRegistrada | null | undefined;
+  /** A anterior de hoje e esta série têm a mesma prescrição (`repetirSerie.mesmaPrescricao`). */
+  mesmaPrescricao: boolean;
   ultima: SerieRegistrada | null | undefined;
   /** `ultimaMontagemDe`. */
   guardada: MontagemDoAparelho | null;
@@ -292,8 +303,9 @@ export function registroParaRepetir({ hoje, ultima, guardada, aparelhos }: {
     return { montagem: arquivada ? null : montagem, cargaExtra: lerCargaExtra(r.cargaExtra), carga: r.carga, deHoje };
   };
   const [daAnterior, daUltima] = [ler(hoje, true), ler(ultima, false)];
-  const montado = [daAnterior, daUltima].find((r) => r && (r.montagem || r.cargaExtra));
-  return montado ?? (guardada ? { montagem: guardada, cargaExtra: null, carga: null, deHoje: false } : daUltima);
+  const montado = [hoje?.concluida && mesmaPrescricao ? daAnterior : null, daUltima].find((r) => r && (r.montagem || r.cargaExtra));
+  const maquina = daAnterior?.montagem ?? guardada;
+  return montado ?? (maquina ? { montagem: { ...maquina, esquerdo: [], direito: [] }, cargaExtra: null, carga: null, deHoje: false } : daUltima);
 }
 
 /**

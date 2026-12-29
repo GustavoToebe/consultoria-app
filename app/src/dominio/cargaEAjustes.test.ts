@@ -1,6 +1,6 @@
 import { formularioDaMontagem, type Aparelho, type MontagemDoAparelho, type SuporteDeAnilhas } from './aparelho';
 import {
-  aoLigarLadosIguais, comAnilhaNaPilha, comUnidadeNoPino, contaDoPino, contaDosLados, daUltimaVez, ladosIguais, maquinaNova, maquinasDoExercicio,
+  aoLigarLadosIguais, comAnilhaNaPilha, comUnidadeNoPino, contaDoPino, contaDosLados, daUltimaVez, ladosIguais, maquinaNova, maquinasDoExercicio, mesmosLados,
   montagemDaFolha, partesDaFolha, registroParaRepetir, resumoDaLinha, resumoDosAjustes, rodapeDaFolha, usaSuportes,
 } from './cargaEAjustes';
 import { cargaDigitada } from './cargaDigitada';
@@ -43,6 +43,8 @@ describe('total e conta', () => {
     expect(contaDoPino(mais, 'kg').totalKg).toBe(57.5);
     const sem = comAnilhaNaPilha(comAnilhaNaPilha(mais, 2.5, -1)!, 5, -1)!;
     expect([sem.anilhas, sem.adicional.valor, contaDoPino(sem, 'kg').totalKg]).toEqual([null, null, 50]);
+    // Adicional que não é peso de anilha: a lista ficaria inválida, e o servidor recusaria.
+    for (const valor of [1200, 2.275]) expect(comAnilhaNaPilha({ ...digitado, adicional: { valor, unidade: 'kg' } }, 2.5, 1)).toBeNull();
   });
 
   it('placas: o campo é o número de placas', () => {
@@ -58,8 +60,29 @@ describe('total e conta', () => {
       .toBe('20 à esquerda + 15 à direita, sem contar a barra');
     const um = contaDosLados({ esquerdo: lado([20, 1]), direito: [], unidade: 'kg', tipo: null });
     expect(um).toMatchObject({ numero: '—', total: null, mudanca: null });
-    expect(contaDosLados({ esquerdo: lado([20, 1]), direito: [], unidade: 'kg', tipo: null, atual: { carga: 57.5, cargaExtra: extra } }).mudanca)
+    expect(contaDosLados({ esquerdo: lado([20, 1]), direito: [], unidade: 'kg', tipo: null, atual: { carga: 57.5, cargaExtra: extra, montagem: null } }).mudanca)
       .toEqual({ carga: 57.5, cargaExtra: null, placas: null });
+  });
+
+  it('tirar um lado de 20 + 20 tira os 40 kg da série; o peso que não veio dos lados fica', () => {
+    const tirou = (carga: number, daSerie: MontagemDoAparelho | null) =>
+      contaDosLados({ esquerdo: lado([20, 1]), direito: [], unidade: 'kg', tipo: null, atual: { carga, cargaExtra: null, montagem: daSerie } }).mudanca;
+    expect(tirou(40, montagem({ esquerdo: lado([20, 1]), direito: lado([20, 1]) }))).toEqual({ carga: null, cargaExtra: null, placas: null });
+    expect(tirou(40, montagem())).toBeNull();
+    expect(tirou(45, montagem({ esquerdo: lado([20, 1]) }))).toBeNull();
+  });
+
+  it('suporte vazio ou renomeado não apaga os 60 kg da série; tirar as anilhas da abertura, sim', () => {
+    const vazios = { esquerdo: [{ nome: 'Suporte 1', anilhas: [] }], direito: [{ nome: 'Suporte 1', anilhas: [] }] };
+    const renomeados = { esquerdo: [{ nome: 'Inferior', anilhas: [] }, { nome: 'Suporte 2', anilhas: [] }], direito: [] };
+    const rodape = (antes: Pick<MontagemDoAparelho, 'esquerdo' | 'direito'>) => rodapeDaFolha({
+      conta: contaDosLados({ ...renomeados, unidade: 'kg', tipo: 'BARRA', atual: { carga: 60, cargaExtra: null, montagem: null } }),
+      mexeuNaCarga: !mesmosLados(renomeados, antes), mexeuNosAjustes: false, numero: 1,
+    }).mudanca;
+    expect(rodape(vazios)).toBeNull();
+    expect(rodape({ esquerdo: lado([20, 1]), direito: lado([20, 1]) })).toEqual({ carga: null, cargaExtra: null, placas: null });
+    // Com anilhas, o nome do suporte é mudança.
+    expect(mesmosLados({ esquerdo: lado([20, 1]), direito: [] }, { esquerdo: [{ ...lado([20, 1])[0]!, nome: 'Inferior' }], direito: [] })).toBe(false);
   });
 
   it('a chave dos dois lados: nova ligada; diferente ou um lado só desligada', () => {
@@ -200,20 +223,32 @@ describe('registroParaRepetir', () => {
   const ultima = { carga: 57.5, cargaExtra: extra, montagem: montagem() };
 
   it('montagem, extra e carga saem do mesmo registro', () => {
-    const hoje = { carga: 60, montagem: montagem({ aparelhoId: 'a2' }) };
-    const r = registroParaRepetir({ hoje, ultima, guardada: null, aparelhos: [] })!;
+    const hoje = { carga: 60, montagem: montagem({ aparelhoId: 'a2' }), concluida: true };
+    const r = registroParaRepetir({ hoje, mesmaPrescricao: true, ultima, guardada: null, aparelhos: [] })!;
     expect([r.montagem?.aparelhoId, r.cargaExtra, r.carga, r.deHoje]).toEqual(['a2', null, 60, true]);
   });
 
+  it('aquecimento de 20 kg ou série não concluída não vira carga: vale a última vez; sem ela, só máquina e ajustes', () => {
+    const lados = { esquerdo: lado([10, 1]), direito: lado([10, 1]) };
+    const hoje = { carga: 20, montagem: montagem({ aparelhoId: 'a2', ...lados }), concluida: true };
+    const guardada = montagem({ aparelhoId: 'a2', ...lados });
+    for (const caso of [{ hoje, mesmaPrescricao: false }, { hoje: { ...hoje, concluida: false }, mesmaPrescricao: true }]) {
+      expect(registroParaRepetir({ ...caso, ultima, guardada, aparelhos: [] })).toEqual({ montagem: montagem(), cargaExtra: extra, carga: 57.5, deHoje: false });
+      for (const daMemoria of [guardada, null]) {
+        expect(registroParaRepetir({ ...caso, ultima: { carga: 70 }, guardada: daMemoria, aparelhos: [] })).toEqual({ montagem: montagem({ aparelhoId: 'a2' }), cargaExtra: null, carga: null, deHoje: false });
+      }
+    }
+  });
+
   it('peso simples de hoje não passa na frente da última vez; sem montagem nela, vale a guardada, sem carga', () => {
-    expect(registroParaRepetir({ hoje: { carga: 60 }, ultima, guardada: null, aparelhos: [] })).toMatchObject({ carga: 57.5, deHoje: false });
-    expect(registroParaRepetir({ hoje: null, ultima: { carga: 70 }, guardada: montagem(), aparelhos: [] })).toMatchObject({ montagem: { aparelhoId: 'a1' }, carga: null });
-    expect(registroParaRepetir({ hoje: null, ultima: { carga: 70 }, guardada: null, aparelhos: [] })).toMatchObject({ montagem: null, carga: 70 });
-    expect(registroParaRepetir({ hoje: null, ultima: { carga: 70, etapas: [] }, guardada: null, aparelhos: [] })).toBeNull();
+    expect(registroParaRepetir({ hoje: { carga: 60, concluida: true }, mesmaPrescricao: true, ultima, guardada: null, aparelhos: [] })).toMatchObject({ carga: 57.5, deHoje: false });
+    expect(registroParaRepetir({ hoje: null, mesmaPrescricao: false, ultima: { carga: 70 }, guardada: montagem(), aparelhos: [] })).toMatchObject({ montagem: { aparelhoId: 'a1' }, carga: null });
+    expect(registroParaRepetir({ hoje: null, mesmaPrescricao: false, ultima: { carga: 70 }, guardada: null, aparelhos: [] })).toMatchObject({ montagem: null, carga: 70 });
+    expect(registroParaRepetir({ hoje: null, mesmaPrescricao: false, ultima: { carga: 70, etapas: [] }, guardada: null, aparelhos: [] })).toBeNull();
   });
 
   it('máquina arquivada não volta, nem pela série anterior de hoje', () => {
-    const r = registroParaRepetir({ hoje: { carga: 60, montagem: montagem() }, ultima: { carga: 70, montagem: montagem() }, guardada: null, aparelhos: [aparelho('a1', true)] });
+    const r = registroParaRepetir({ hoje: { carga: 60, montagem: montagem(), concluida: true }, mesmaPrescricao: true, ultima: { carga: 70, montagem: montagem() }, guardada: null, aparelhos: [aparelho('a1', true)] });
     expect(r).toEqual({ montagem: null, cargaExtra: null, carga: 70, deHoje: false });
   });
 });

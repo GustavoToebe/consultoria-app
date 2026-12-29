@@ -19,7 +19,7 @@ import { etapasDaSerie } from '../dominio/etapas';
 import { textosDeExecucao } from '../dominio/execucaoDoExercicio';
 import { aplicarRascunho, type MudancaDoRascunho, type RascunhosDeSerie, type ValoresDoRascunho } from '../dominio/rascunhoDaSerie';
 import type { Recorde } from '../dominio/recordesPessoais';
-import { repeticaoDaAnterior, repeticaoDaUltimaVez } from '../dominio/repetirSerie';
+import { mesmaPrescricao, repeticaoDaAnterior, repeticaoDaUltimaVez } from '../dominio/repetirSerie';
 import { anteriorDaSerie, textoDoAnterior } from '../dominio/seriesAnteriores';
 import { cabecalhoDoExercicio, contaEmBlocos, indiceDaSerieAtiva, placasDaBase, melhorWsDeHoje, metaDaLinhaDaSerie, recordeDaWs, textoDasSeriesFeitas, textoDoRecordeDaWs } from '../dominio/telaDoExercicio';
 import { acompanharPendente, digitarPendente, type ValorPendente } from '../dominio/valorPendente';
@@ -272,7 +272,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
     const id = p.previa ? null : e.exercicioId;
     const daUltimaVez = anteriorDaSerie(ultima, e, i);
     const anterior = registroParaRepetir({
-      hoje: i > 0 ? p.registroDe(e.series[i - 1]!.uid) : null, ultima: daUltimaVez, guardada: id ? ultimaMontagemDe(aparelhos, id) : null, aparelhos,
+      hoje: i > 0 ? p.registroDe(e.series[i - 1]!.uid) : null, mesmaPrescricao: i > 0 && mesmaPrescricao(e.series[i - 1]!, e.series[i]!), ultima: daUltimaVez, guardada: id ? ultimaMontagemDe(aparelhos, id) : null, aparelhos,
     });
     return {
       tipo: tipoDeEquipamento,

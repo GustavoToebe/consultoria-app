@@ -120,6 +120,113 @@ test('peso editado no pino não zera a série ao tocar em "Usar" na aba vazia do
   await expect(carga(page, 1)).toHaveValue('59');
 });
 
+test('peso editado no pino avisa antes de se perder pela aba vazia dos lados, também com a máquina já escolhida', async ({ page }) => {
+  await comUltimaVez(page, { carga: 50, montagem: maquina() });
+  await naSerie(page, 1).getByRole('button', { name: /^Usar / }).click();
+  await abrirFolha(page);
+  await pino(page).fill('60');
+  await aba(page, 'Anilhas dos lados').click();
+  await botao(page, 'Usar na série 1').click();
+  await expect(page.getByText('O que você mudou em "Pino da máquina" não entra na série. Para usar, volte para essa aba.')).toBeVisible();
+  await page.getByRole('button', { name: 'Continuar editando' }).click();
+  await aba(page, 'Pino da máquina').click();
+  await botao(page, /^Usar 60.kg na série 1$/).click();
+  await expect(carga(page, 1)).toHaveValue('60');
+});
+
+test('tirar um lado de 20 + 20 tira os 40 kg da série, e o ✓ não os devolve pela sugestão', async ({ page }) => {
+  const api = await comUltimaVez(page, { carga: 40, montagem: maquina({ esquerdo: lado(20), direito: lado(20) }) });
+  Object.assign(api.f.painel!, { ultimasCargas: { [LEG]: { carga: 40, repeticoes: 7, data: '2026-10-12' } } });
+  await page.reload();
+  await expect(carga(page, 1)).toHaveAttribute('placeholder', '40');
+  await naSerie(page, 1).getByRole('button', { name: /^Usar / }).click();
+  await expect(carga(page, 1)).toHaveValue('40');
+  await abrirFolha(page);
+  await folha(page).getByRole('switch', { name: 'Os dois lados iguais' }).click();
+  await botao(page, 'Tirar uma anilha de 20 kg do lado direito').click();
+  await expect(folha(page).getByText('só o lado esquerdo: 20')).toBeVisible();
+  await botao(page, 'Usar na série 1').click();
+  await expect(carga(page, 1)).toHaveValue('');
+  await expect(carga(page, 1)).not.toHaveAttribute('placeholder', '40');
+  await reps(page, 1).fill('8');
+  await expect(page.getByRole('checkbox', { name: /^Marcar série 1 como feita/ })).toBeDisabled();
+  expect(ultimoDaSerie(api.pedidos, 'w1')?.carga ?? null).toBeNull();
+});
+
+test('"Salvar ajustes" a partir do cartão não grava na série as anilhas da última vez', async ({ page }) => {
+  await comUltimaVez(page, { carga: 40, montagem: maquina({ esquerdo: lado(20), direito: lado(20) }) });
+  await abrirFolha(page);
+  await botao(page, 'Ajustes da máquina: Banco 4').click();
+  await botao(page, 'Aumentar 1 posição em Banco').click();
+  await botao(page, 'Pronto').click();
+  await botao(page, 'Salvar ajustes').click();
+  await expect(naSerie(page, 1).getByRole('button', { name: 'Carga e ajustes da série 1: Banco 5' })).toBeVisible();
+  await expect(carga(page, 1)).toHaveValue('');
+});
+
+test('aquecimento de 20 kg com anilhas não vira "Da série 1" na de trabalho: vale a última vez', async ({ page }) => {
+  const sessoes = plano();
+  Object.assign(sessoes[0]!.exercicios[0]!.series[0]!, { repsMin: 12, repsMax: 15 });
+  await comUltimaVez(page, { ordem: 2, carga: 57.5, cargaExtra: { base: { valor: 50, unidade: 'kg' }, adicional: { valor: 7.5, unidade: 'kg' } }, montagem: maquina() }, { sessoes });
+  await abrirFolha(page);
+  await aba(page, 'Anilhas dos lados').click();
+  await botao(page, /^Adicionar anilha de 10 kg de cada lado/).click();
+  await botao(page, /^Usar 20.kg na série 1$/).click();
+  await reps(page, 1).fill('12');
+  await page.getByRole('checkbox', { name: /^Marcar série 1 como feita/ }).click();
+  await abrirSerie(page, 2);
+  await expect(naSerie(page, 2).getByText('Da última vez')).toBeVisible();
+  await expect(naSerie(page, 2).getByText('Da série 1')).toHaveCount(0);
+  await naSerie(page, 2).getByRole('button', { name: /^Usar 50 \+ 7,5.kg · Banco 4 na série 2$/ }).click();
+  await expect(naSerie(page, 2).getByText(/50 \+ 7,5.kg · Banco 4/)).toBeVisible();
+});
+
+test('trocar de máquina e voltar desfaz as anilhas que vieram dela; carga digitada não as recebe', async ({ page }) => {
+  await prepararAluno(page, { sessoes: plano() });
+  await page.goto(DO_DIA);
+  // Máquina 1 com 15 de cada lado; Máquina 2 só com o pino.
+  await abrirFolha(page);
+  await botao(page, 'Ajustes da máquina: Nenhum anotado').click();
+  await botao(page, 'Adicionar ajuste Banco').click();
+  await botao(page, 'Aumentar 1 posição em Banco').click();
+  await botao(page, 'Pronto').click();
+  await aba(page, 'Anilhas dos lados').click();
+  await botao(page, /^Adicionar anilha de 15 kg de cada lado/).click();
+  await botao(page, /^Usar 30.kg na série 1$/).click();
+  await abrirFolha(page);
+  await botao(page, 'Ajustes da máquina: Banco 1').click();
+  await botao(page, 'Outra máquina').click();
+  await botao(page, 'Pronto').click();
+  await aba(page, 'Pino da máquina').click();
+  await pino(page).fill('50');
+  await botao(page, /^Usar 50.kg na série 1$/).click();
+
+  const trocarPara = async (nome: string) => {
+    await botao(page, /^Ajustes da máquina:/).click();
+    await folha(page).getByRole('radio', { name: nome }).click();
+    await botao(page, 'Pronto').click();
+  };
+  // Os 50 kg foram digitados: a Máquina 1 não traz os 30 dela.
+  await abrirFolha(page);
+  await trocarPara('Máquina 1');
+  await expect(aba(page, 'Pino da máquina')).toBeChecked();
+  await expect(pino(page)).toHaveValue('50');
+  await botao(page, 'Fechar').click();
+  await page.getByRole('button', { name: 'Sair sem salvar' }).click();
+
+  // Série 2 vazia: a Máquina 1 traz os 15 por lado, e voltar à 2 os leva embora.
+  await abrirSerie(page, 2);
+  await abrirFolha(page, 2);
+  await trocarPara('Máquina 1');
+  await expect(aba(page, 'Anilhas dos lados')).toBeChecked();
+  await expect(folha(page).getByText('15 de cada lado, sem contar a máquina')).toBeVisible();
+  await trocarPara('Máquina 2');
+  await expect(aba(page, 'Pino da máquina')).toBeChecked();
+  await aba(page, 'Anilhas dos lados').click();
+  await expect(folha(page).getByRole('button', { name: /^Tirar uma anilha/ })).toHaveCount(0);
+  await expect(folha(page).getByText('15 de cada lado, sem contar a máquina')).toHaveCount(0);
+});
+
 test('segunda máquina sem nome e sem ajuste existe; a arquivada não volta na outra série', async ({ page }) => {
   const api = await comUltimaVez(page, { carga: 50, montagem: maquina() });
   await naSerie(page, 1).getByRole('button', { name: /^Usar / }).click();

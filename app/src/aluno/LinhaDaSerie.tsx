@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { Configuracao, Serie } from '../api/tipos';
-import { lerMontagem } from '../dominio/aparelho';
+import { lerMontagem, temAnilhas, totalDaMontagem } from '../dominio/aparelho';
 import { avisoDeSerieSemCarga, textoDoNumeroInvalido } from '../dominio/avisoDaSerie';
 import { erroDasPlacas, foiEmPlacas, pesoEfetivoDaPlaca, placasDaSugestao, podeTerCargaExtra, textoDasPlacas, textoDoRegistro } from '../dominio/cargaEmPlacas';
 import { avisoDeRepeticoes } from '../dominio/avisoDeRepeticoes';
@@ -182,6 +182,8 @@ export function LinhaDaSerie({
   const mostraExtra = podeTerCargaExtra({ modalidade, semCampoDePeso, montagemGravada: extraAtual != null });
   const comExtra = mostraExtra && extraAtual != null;
   const montagemAtual = lerMontagem(feita ? registro.montagem : aberto?.montagem);
+  // Anilhas de um lado só não têm total: o ✓ não pode gravar com elas o peso sugerido, que é o dos dois.
+  const umLadoSo = !!montagemAtual && temAnilhas(montagemAtual) && totalDaMontagem(montagemAtual) == null;
   const s = calculada.serie;
   const numero = indice + 1;
   const daSerie = `da série ${numero}`;
@@ -197,7 +199,7 @@ export function LinhaDaSerie({
   // Em placas a regra do ✓ é a mesma, com as placas no lugar dos kg (`comPlacas` faz a conta ao gravar).
   const entrada: EntradaDaMarcacao = emPlacasNaLinha
     ? { feita, carga: placas, repeticoes: reps, sugestaoKg: sugestaoDePlacas, sugestaoReps: calculada.sugestaoReps, semCampoDePeso: false, dispensaCarga, invalido }
-    : { feita, carga, repeticoes: reps, sugestaoKg: semCampoDePeso ? null : calculada.sugestao, sugestaoReps: calculada.sugestaoReps, semCampoDePeso, dispensaCarga, invalido };
+    : { feita, carga, repeticoes: reps, sugestaoKg: semCampoDePeso || umLadoSo ? null : calculada.sugestao, sugestaoReps: calculada.sugestaoReps, semCampoDePeso, dispensaCarga, invalido };
   const valores = valoresDaSerie(entrada);
   const pronta = checkHabilitado(entrada);
   const motivo = feita || pronta || invalido ? null : !semCampoDePeso && !dispensaCarga && valores.carga === null ? (emPlacasNaLinha ? 'digite as placas' : 'digite a carga') : 'digite as repetições';

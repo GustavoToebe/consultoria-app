@@ -92,7 +92,7 @@ export function CamposDoPino({ de, carga, pesoDaPlacaKg = null, passoKg, comAnil
   ));
   const naPilha = (kg: number, delta: 1 | -1) => {
     const proxima = comAnilhaNaPilha(carga, kg, delta);
-    if (!proxima) return setAviso(carga.anilhas ? 'Esse é o limite de pesos diferentes.' : 'Apague o adicional em lb para somar anilhas em kg.');
+    if (!proxima) return setAviso(carga.anilhas ? 'Esse é o limite de pesos diferentes.' : adicional.unidade === 'lb' ? 'Apague o adicional em lb para somar anilhas em kg.' : 'Apague o adicional digitado para somar anilhas.');
     mudar(proxima);
   };
   const rotulo = emPlacas ? 'Placas no pino' : 'Peso no pino';

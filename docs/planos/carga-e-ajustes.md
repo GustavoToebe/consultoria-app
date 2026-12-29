@@ -18,8 +18,8 @@ não exige apelido.
 ## Passos
 - [ ] 1. Comparação por máquina (item 7): teste primeiro, depois a correção — commit/run: —
 - [ ] 2. Regras puras da folha em `dominio/` — commit/run: —
-- [ ] 3. Folha, ajustes, série e séries com etapas, com os e2e — commit/run: feito na pasta de trabalho em 28/12, sem commit;
-  e2e de `carga-e-ajustes`, `aparelho-na-serie` e `carga-extra-e-academia` com 42 aprovados no PC
+- [ ] 3. Folha, ajustes, série e séries com etapas, com os e2e — commit/run: PR #589; correções da revisão de 28/12 ainda sem commit;
+  e2e de `carga-e-ajustes`, `aparelho-na-serie` e `carga-extra-e-academia` com 47 aprovados no PC
 - [ ] 4. Ajuda, novidade e `docs/regras`; revisão independente; PR — commit/run: textos e geradores feitos em 28/12, sem commit;
   faltam a revisão independente, as suítes completas e o PR (a novidade está com `prs: []`)
 
@@ -29,4 +29,6 @@ não exige apelido.
 ## O que ficou para trás
 - Conferir no celular de verdade (Android e iOS): arrastar para fechar a partir dos ajustes, teclado e leitor de tela. Só a web foi
   vista.
+- Celular: arrastar a folha para baixo na tela "Ajustes da máquina" volta ao peso em vez de fechar; acertar pede mexer em `ui/Folha`,
+  usada em outras telas (revisão do PR #589, 28/12).
 - A anilha de 0,5 kg não está na grade (nove pesos e o "Outro"); entra pelo "Outro" ou pela Minha academia.

@@ -122,7 +122,7 @@ export function AparelhoDaSerie({ numero, exercicio, modalidade, tipo, anterior,
       )}
       {mudou ? <Texto numerico variante="pequeno">{mudou}</Texto> : null}
       {aberta ? (
-        <FolhaDoAparelho numero={numero} exercicioId={aparelho?.exercicioId ?? null} exercicio={exercicio} tipo={tipo} modalidade={modalidade} passoKg={passoKg} partida={partida} carga={carga}
+        <FolhaDoAparelho numero={numero} exercicioId={aparelho?.exercicioId ?? null} exercicio={exercicio} tipo={tipo} modalidade={modalidade} passoKg={passoKg} partida={partida} daSerie={montagem} carga={carga}
           aoUsar={usar} aoTirar={gravada ? tirar : null} aoArquivar={(id) => void alterar((atuais) => arquivarAparelho(atuais, id))} aoFechar={() => setAberta(false)} />
       ) : null}
     </View>

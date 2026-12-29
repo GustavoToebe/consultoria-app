@@ -9,7 +9,7 @@ import {
 } from '../dominio/aparelho';
 import type { AparelhoLocal } from '../dominio/aparelhoSincronizado';
 import {
-  aoLigarLadosIguais, contaDoPino, contaDosLados, ladosIguais, maquinaNova, maquinasDoExercicio, montagemDaFolha, nosDoisLados, partesDaFolha, resumoDosAjustes, rodapeDaFolha,
+  aoLigarLadosIguais, contaDoPino, contaDosLados, ladosIguais, maquinaNova, maquinasDoExercicio, mesmosLados, montagemDaFolha, nosDoisLados, partesDaFolha, resumoDosAjustes, rodapeDaFolha,
   semAjustesIntocados, usaSuportes,
 } from '../dominio/cargaEAjustes';
 import { cargaDigitada, leituraDaCarga, type CargaDigitada, type MudancaDaCarga } from '../dominio/cargaDigitada';
@@ -73,7 +73,7 @@ export interface PartidaDaFolha {
  * cá). Nada muda na série antes do botão do rodapé, que grava o número que mostra; só com ajustes mudados ele é "Salvar
  * ajustes" e não leva carga. O X avisa se há mudança. As regras são de `dominio/cargaEAjustes`.
  */
-export function FolhaDoAparelho({ numero, exercicioId, exercicio, tipo, modalidade, passoKg, partida: aoAbrir, carga, aoUsar, aoTirar, aoArquivar, aoFechar }: {
+export function FolhaDoAparelho({ numero, exercicioId, exercicio, tipo, modalidade, passoKg, partida: aoAbrir, daSerie, carga, aoUsar, aoTirar, aoArquivar, aoFechar }: {
   numero: number;
   /** Nulo = sem memória de máquina (fora da biblioteca ou prévia): só o pino. */
   exercicioId: string | null;
@@ -82,6 +82,8 @@ export function FolhaDoAparelho({ numero, exercicioId, exercicio, tipo, modalida
   modalidade: string | null | undefined;
   passoKg: number;
   partida: PartidaDaFolha;
+  /** A montagem gravada na série (a `partida` pode ser só a sugestão do cartão). */
+  daSerie: MontagemDoAparelho | null;
   /** A carga que a série tem agora. */
   carga: CargaDaMontagem;
   /** Carga nula = a da série não muda. */
@@ -129,9 +131,9 @@ export function FolhaDoAparelho({ numero, exercicioId, exercicio, tipo, modalida
   const mudar = (parcial: Partial<FormularioDaMontagem>) => { setTentou(false); setF((antes) => ({ ...antes, ...parcial })); };
 
   const conta = aba === 'pino' ? contaDoPino(pino, unidade, pesoDaPlacaKg)
-    : aba === 'anilhas' ? contaDosLados({ ...ladosDe(f), unidade, tipo, atual: { carga: carga.valor, cargaExtra: carga.extra } }) : null;
+    : aba === 'anilhas' ? contaDosLados({ ...ladosDe(f), unidade, tipo, atual: { carga: carga.valor, cargaExtra: carga.extra, montagem: daSerie } }) : null;
   const mexeuNoPino = pinoInvalido || !iguais(valorDoPino(pino, pesoDaPlacaKg), valorDoPino(pinoDaAbertura, pesoDaPlacaKg));
-  const mexeuNosLados = !iguais(ladosDe(f), ladosDe(abertura.f));
+  const mexeuNosLados = !mesmosLados(f, abertura.f);
   const prontos = semAjustesIntocados(f);
   const dosAjustes = (qual: string | null, x: FormularioDaMontagem) => [qual, x.apelido, x.ajustes, x.perfis, x.perfilId];
   const mexeuNosAjustes = outra || !iguais(dosAjustes(id, prontos), dosAjustes(abertura.id, abertura.f));
@@ -146,19 +148,20 @@ export function FolhaDoAparelho({ numero, exercicioId, exercicio, tipo, modalida
     && (id === daPartida.aparelhoId || !aparelhos.some((a) => a.arquivado && a.id === daPartida.aparelhoId));
   const maquinas = [...doExercicio, ...(foraDaLista ? [{ id: daPartida.aparelhoId, apelido: aparelhos.find((a) => a.id === daPartida.aparelhoId)?.apelido ?? daPartida.apelido }] : [])];
   const nova = maquinaNova(aparelhos, exercicioId ?? '', uid, daPartida?.aparelhoId ?? null);
-  // Digitar o nome de uma arquivada a traz de volta (é a mesma máquina); o nome automático nunca passa por aqui.
-  const arquivada = id ? undefined : aparelhos.find((a) => a.arquivado && !!f.apelido.trim() && a.apelido.toLowerCase() === f.apelido.trim().toLowerCase());
+  // Digitar o nome de uma arquivada deste exercício a traz de volta (é a mesma máquina); o nome automático nunca passa por aqui.
+  const arquivada = id || !exercicioId ? undefined : aparelhos.find((a) => a.arquivado && !!a.ultimas[exercicioId] && !!f.apelido.trim() && a.apelido.toLowerCase() === f.apelido.trim().toLowerCase());
   const maquina = id ? { id, apelido: maquinas.find((m) => m.id === id)?.apelido ?? abertura.f.apelido } : { id: arquivada?.id ?? nova.id, apelido: nova.apelido };
 
-  // Só os ajustes: os lados que valem são os que a série já tinha, não os da aba em que a folha parou.
+  // Só os ajustes: os lados que valem são os que a série já tem, não os da aba em que a folha parou nem os da sugestão.
   const soAjustes = rodape.mudanca === null && !rodape.bloqueado && mexeuNosAjustes && rodape.rotulo === 'Salvar ajustes';
-  const aGravar = { ...prontos, ...(outra && !f.apelido.trim() && { apelido: nova.apelido }), ...(soAjustes && ladosDe(abertura.f)) };
-  const { montagem, erros } = exercicioId ? montagemDaFolha(aGravar, soAjustes ? partes.aba : aba, maquina) : { montagem: null, erros: {} };
+  const aGravar = { ...prontos, ...(outra && !f.apelido.trim() && { apelido: nova.apelido }), ...(soAjustes && { esquerdo: daSerie?.esquerdo ?? [], direito: daSerie?.direito ?? [] }) };
+  const { montagem, erros } = exercicioId ? montagemDaFolha(aGravar, soAjustes ? 'anilhas' : aba, maquina) : { montagem: null, erros: {} };
   const nadaASalvar = !montagem && !rodape.mudanca && !(aoTirar && mexeuNosAjustes);
 
-  const irPara = (qual: 'carga' | 'ajustes') => { setTrocouDeTela(true); setTela(qual); };
-  // "Salvar ajustes" não leva a carga: a que o aluno montou na outra aba não some sem ele saber.
-  const cargaNaOutraAba = soAjustes && (aba === 'pino' ? mexeuNosLados : partes.pino && mexeuNoPino);
+  // O texto inválido do peso some com o campo: não pode travar a volta.
+  const irPara = (qual: 'carga' | 'ajustes') => { setTrocouDeTela(true); setPinoInvalido(false); setTela(qual); };
+  // O botão que não leva peso nenhum: o que o aluno montou na outra aba não some sem ele saber.
+  const cargaNaOutraAba = rodape.mudanca?.carga == null && (aba === 'pino' ? partes.anilhas && mexeuNosLados : aba === 'anilhas' && partes.pino && mexeuNoPino);
   const usar = (semACarga = false) => {
     setTentou(true);
     if (rodape.bloqueado || pinoInvalido && aba === 'pino') return void setTimeout(() => campoDoPino.current?.focus(), 0);
@@ -173,16 +176,29 @@ export function FolhaDoAparelho({ numero, exercicioId, exercicio, tipo, modalida
   };
 
   const mudarLados = (lados: Lados) => mudar(lados);
+  // As anilhas de uma máquina valem enquanto o aluno não montou nem digitou a carga; daí em diante a escolha é dele.
+  const ladosIntocados = !mexeuNoPino && mesmosLados(f, ladosCarregados);
+  /** Os lados que vieram de outra máquina saem com ela: voltam os da abertura. */
+  const ladosDaAbertura = (): Lados | null => {
+    if (!ladosIntocados || mesmosLados(ladosCarregados, abertura.f)) return null;
+    const dela = ladosDe(abertura.f);
+    setLadosCarregados(dela);
+    setJuntos(ladosIguais(partida.montagem));
+    setComSuportes(usaSuportes(partida.montagem));
+    setAba(partes.aba);
+    return dela;
+  };
   const escolher = (novo: string) => {
     const a = aparelhos.find((x) => x.id === novo);
-    const daqui = (exercicioId ? a?.ultimas[exercicioId]?.montagem : null) ?? (novo === daPartida?.aparelhoId ? daPartida : null);
+    // A da abertura volta como estava nela, não como a memória a guardou depois.
+    const daqui = novo === daPartida?.aparelhoId ? daPartida : (exercicioId ? a?.ultimas[exercicioId]?.montagem : null) ?? null;
     const dela = { ...formularioDaMontagem(daqui, semAnilhas, a?.perfis), apelido: a?.apelido ?? daqui?.apelido ?? '' };
-    // As anilhas dela vêm junto, menos quando o aluno já montou a carga nesta folha.
-    const trazLados = partes.anilhas && !!daqui && temAnilhas(daqui) && !mexeuNoPino && iguais(ladosDe(f), ladosCarregados);
+    const digitada = carga.digitada && !(daPartida && temAnilhas(daPartida));
+    const trazLados = partes.anilhas && !!daqui && temAnilhas(daqui) && ladosIntocados && !digitada;
     setId(novo);
     setOutra(false);
     setTentou(false);
-    setF({ ...dela, ...(!trazLados && ladosDe(f)) });
+    setF({ ...dela, ...(!trazLados && (ladosDaAbertura() ?? ladosDe(f))) });
     if (!trazLados) return;
     setLadosCarregados(ladosDe(dela));
     setJuntos(ladosIguais(daqui));
@@ -193,7 +209,7 @@ export function FolhaDoAparelho({ numero, exercicioId, exercicio, tipo, modalida
     setId(null);
     setOutra(escolhida);
     setTentou(false);
-    setF({ ...formularioDaMontagem(null), ...ladosDe(f) });
+    setF({ ...formularioDaMontagem(null), ...(ladosDaAbertura() ?? ladosDe(f)) });
   };
   const resolver = (a: AparelhoLocal, escolha: 'APARELHO' | 'SERVIDOR') => {
     void resolverConflito(a.id, escolha);
@@ -316,7 +332,7 @@ export function FolhaDoAparelho({ numero, exercicioId, exercicio, tipo, modalida
       {aviso}
       <AvisoSairSemSalvar visivel={avisandoDaCarga} aoContinuar={() => setAvisandoDaCarga(false)} aoSair={() => { setAvisandoDaCarga(false); usar(true); }}
         textos={{
-          titulo: 'Salvar só os ajustes?', sair: 'Salvar só os ajustes',
+          titulo: 'Salvar sem esse peso?', sair: 'Salvar sem esse peso',
           mensagem: aba === 'pino' ? 'O que você mudou em "Anilhas dos lados" não entra na série. Para usar, volte para essa aba.' : 'O que você mudou em "Pino da máquina" não entra na série. Para usar, volte para essa aba.',
         }} />
     </Folha>
