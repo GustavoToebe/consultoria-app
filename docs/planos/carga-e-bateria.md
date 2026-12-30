@@ -22,7 +22,7 @@ que ela tem de verdade, e os ajustes ficam mais curtos. Pedido do Gustavo de 29/
 | 11 | Ajustes | Uma linha por posição com −, número e +; nome, total e remover no ⋯. "Outro ajuste" e a alavanca são outras telas da folha; "Não informar" sai (tocar de novo tira) | Gustavo |
 | 12 | Diminuir a quantidade | Tira só a última posição, e para na que algum registro usa: últimas montagens, registros e rascunhos do aparelho, última vez e recordes do pacote (`posicoesUsadas`). Pacote sem recordes: toda posição salva fica. Apagar o nome volta ao número, nunca tira a posição | executor-front |
 | 13 | "Outro ajuste" sem "Adicionar" | Voltar guarda o que foi escrito; gravar a série assim pergunta antes ("Salvar sem esse ajuste?") | executor-front |
-| 14 | Onde ficam os dados | Placas no `cadastro` do aparelho; academia e equipamento por exercício numa tabela nova (V611 `academia_do_aluno`, uma linha por aluno, versionada) | executor (avisado ao Gustavo) |
+| 14 | Onde ficam os dados | Placas no `cadastro` do aparelho; academia e equipamento por exercício numa tabela nova (V609 `academia_do_aluno`, uma linha por aluno, versionada) | executor (avisado ao Gustavo) |
 | 15 | Juntar celular e conta | Parte por parte, sem perguntar: vale o que o celular mudou desde a última vez; na primeira vez a conta vence e o celular completa | executor |
 | 16 | Pesos soltos | Em Minha academia, uma linha "Anilhas em cima da pilha" | executor |
 

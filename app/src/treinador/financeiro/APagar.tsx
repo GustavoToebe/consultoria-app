@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { Categoria, Contas, LancamentoResponse } from '../../api/financeiroTipos';
 import { contasAPagar } from '../../api/rotas';
-import { hojeEmBrasilia } from '../../dominio/financeiro';
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { centavosParaTela } from '../../dominio/formatos';
 import { gruposAPagar, quandoVence, quantasContas, repeticaoParaTela, type GrupoDeVencimento } from '../../dominio/movimentacoes';
 import { useTema } from '../../tema/TemaProvider';
@@ -37,7 +37,7 @@ export function APagar({ podeAlterar, contas, categorias, aberto, aoAbrir, aoMud
   const [pagando, setPagando] = useState<LancamentoResponse | null>(null);
   const { cores } = useTema();
   const celular = useWindowDimensions().width < LARGURA_MENU_LATERAL;
-  const hoje = hojeEmBrasilia();
+  const hoje = useHojeEmBrasilia();
   const dados = lista.dados;
   const aoMudar = () => { recarregar(); aoMudouAlgo(); };
   const corDoGrupo: Record<GrupoDeVencimento, string> = { atrasadas: cores.perigo, hoje: cores.atencao, proximos7: cores.textoSuave, depois: cores.textoSuave };

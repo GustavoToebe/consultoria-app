@@ -2,10 +2,11 @@ import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import type { CicloCompartilhado } from '../../api/tipos';
 import { LARGURA_DA_GRADE, LARGURA_MINIMA_DO_LADO } from '../../dominio/arranjoDoInicioLargo';
 import { duracoesDoCiclo, emDias, leituraDoDia, linhasDoDia, periodoDaMenstruacao, resumoDeHoje, sintomasRecentes } from '../../dominio/cicloDoTreinador';
-import { configDoCiclo, janelasPrevistas, textoDoMomentoInformado } from '../../dominio/cicloMenstrual';
+import { configDoCiclo, type ConfigDoCiclo, janelasPrevistas, textoDoMomentoInformado } from '../../dominio/cicloMenstrual';
 import { comMaiuscula } from '../../dominio/datasRelativas';
 import { dataParaTela } from '../../dominio/formatos';
 import { useTema } from '../../tema/TemaProvider';
@@ -26,8 +27,9 @@ const DUAS_COLUNAS = LARGURA_MINIMA_DO_LADO + espaco(3) + LARGURA_DA_GRADE;
  * momentos. O que ela não liberou não veio na resposta e não aparece nem como vazio. No PC, resumo e dia à esquerda do calendário.
  */
 export function FolhaDoCiclo({ dados, aoFechar }: { dados: CicloCompartilhado; aoFechar: () => void }) {
-  const config = configDoCiclo(dados);
-  const { hoje } = config;
+  // O dia vem do relógio do app: lido por `configDoCiclo` no desenho, o React Compiler o guardaria.
+  const hoje = useHojeEmBrasilia();
+  const config = { ...configDoCiclo(dados), hoje };
   const [mes, setMes] = useState(`${hoje.slice(0, 8)}01`);
   const [dia, setDia] = useState(hoje);
   const [largura, setLargura] = useState(0);
@@ -55,7 +57,7 @@ export function FolhaDoCiclo({ dados, aoFechar }: { dados: CicloCompartilhado; a
     </View>
   );
   const datas = dados.registros.length ? <Menstruacoes registros={dados.registros} /> : null;
-  const doDia = dados.dias ? <DiaLido dados={dados} data={dia} /> : null;
+  const doDia = dados.dias ? <DiaLido dados={dados} config={config} data={dia} /> : null;
   const duracoes = dados.dias ? <Duracoes dados={dados} /> : null;
   const momentos = dados.momentos?.length ? (
     <Secao titulo="Momentos">
@@ -105,8 +107,7 @@ function Duracoes({ dados }: { dados: CicloCompartilhado }) {
   );
 }
 
-function DiaLido({ dados, data }: { dados: CicloCompartilhado; data: string }) {
-  const config = configDoCiclo(dados);
+function DiaLido({ dados, config, data }: { dados: CicloCompartilhado; config: ConfigDoCiclo; data: string }) {
   const leitura = leituraDoDia(dados, config, data);
   const linhas = linhasDoDia(dados.dias?.find((d) => d.data === data));
   return (

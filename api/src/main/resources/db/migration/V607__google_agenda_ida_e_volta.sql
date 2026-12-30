@@ -1,6 +1,6 @@
 -- Google Agenda, ida e volta (docs/planos/google-agenda.md, 29/12): o que liga um item daqui a um evento da agenda
--- "Overtraining", o que mudou no Google e espera decisão, e o andamento da leitura. Só aditiva. Número provisório: renumerar no
--- merge. Título e local não são guardados aqui (só o hash), salvo o local da mudança que a pessoa ainda vai decidir.
+-- "Overtraining", o que mudou no Google e espera decisão, e o andamento da leitura. Só aditiva.
+-- Título e local não são guardados aqui (só o hash), salvo o local da mudança que a pessoa ainda vai decidir.
 -- O código curto que a tela mostra: leva ao registro, sem título, nome ou e-mail. Sem FK: sai sozinho em 180 dias.
 CREATE TABLE google_agenda_erro (
     codigo         varchar(12) PRIMARY KEY,

@@ -97,7 +97,7 @@ public final class PrivacidadeDtos {
                              Secao<br.com.treinos.api.avaliacoes.ColetaDtos.Coleta> coletasDeAvaliacao,
                              /** Aparelhos do aluno (V270): com {@code REGISTRO_LER}, como as séries, que já trazem a montagem. */
                              Secao<br.com.treinos.api.aparelhos.AparelhoDtos.Aparelho> aparelhos,
-                             /** A academia do aluno (V611), no máximo uma: com {@code REGISTRO_LER}. */
+                             /** A academia do aluno (V609), no máximo uma: com {@code REGISTRO_LER}. */
                              Secao<br.com.treinos.api.academia.AcademiaDtos.Academia> academia,
                              /** O último sinal do "Treinando agora" (no máximo um). */
                              Secao<br.com.treinos.api.treinoaovivo.TreinoAoVivoDtos.SinalExportado> ultimoSinalDeTreino,

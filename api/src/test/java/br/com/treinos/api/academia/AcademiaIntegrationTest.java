@@ -19,7 +19,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Academia do aluno na conta dele (V611): versão e conflito, reenvio sem duplicar, cada aluno só vê a sua, sai na exportação
+ * Academia do aluno na conta dele (V609): versão e conflito, reenvio sem duplicar, cada aluno só vê a sua, sai na exportação
  * e some na anonimização. Dados fictícios.
  */
 @AutoConfigureMockMvc

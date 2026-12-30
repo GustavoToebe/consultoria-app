@@ -201,7 +201,7 @@ public class ExportacaoService {
                 () -> placas.doAluno(alunoId));
         // Aparelhos (V270): apelido, ajustes, posições e anilhas da última vez; o que as séries já mostram, no cadastro do aluno.
         var aparelhosDoAluno = secao(AcessoAtual.pode("REGISTRO_LER"), "aparelhos", omitidas, () -> aparelhos.doAluno(alunoId));
-        // Academia do aluno (V611): anilhas, pesos soltos, halteres e equipamento por exercício; a permissão dos aparelhos.
+        // Academia do aluno (V609): anilhas, pesos soltos, halteres e equipamento por exercício; a permissão dos aparelhos.
         var academiaDoAluno = secao(AcessoAtual.pode("REGISTRO_LER"), "academia", omitidas, () -> academia.paraExportar(alunoId));
         // Presença do "Treinando agora": quando ele treinou pela última vez com o app aberto, na permissão dos registros.
         var ultimoSinal = secao(AcessoAtual.pode("REGISTRO_LER"), "ultimoSinalDeTreino", omitidas, () -> aoVivo.findById(alunoId).stream()

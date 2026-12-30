@@ -22,7 +22,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * A academia do aluno na conta dele (V611). Quem grava trava o aluno ({@code buscarParaAlterar}): serializa dois celulares e a
+ * A academia do aluno na conta dele (V609). Quem grava trava o aluno ({@code buscarParaAlterar}): serializa dois celulares e a
  * anonimização. Reenviar o que já está gravado não muda nada; mudança sobre uma versão antiga devolve {@code CONFLITO} com a
  * cópia do servidor, para o celular juntar e reenviar.
  */

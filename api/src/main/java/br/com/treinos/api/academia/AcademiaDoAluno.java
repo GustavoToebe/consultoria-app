@@ -11,7 +11,7 @@ import org.hibernate.type.SqlTypes;
 import java.time.Instant;
 import java.util.UUID;
 
-/** A academia de um aluno (V611): uma linha por aluno. Some com ele (cascade) e na anonimização. */
+/** A academia de um aluno (V609): uma linha por aluno. Some com ele (cascade) e na anonimização. */
 @Entity
 @Table(name = "academia_do_aluno")
 public class AcademiaDoAluno {

@@ -266,7 +266,7 @@ public class AnonimizacaoService {
         placas.apagarDoAluno(consultoriaId, alunoId);
         // Aparelhos (V270): o apelido é texto do aluno; a cópia nas séries é apagada com os textos livres abaixo.
         aparelhos.apagarDoAluno(consultoriaId, alunoId);
-        // Academia do aluno (V611): cadastro de quem não usa mais o app.
+        // Academia do aluno (V609): cadastro de quem não usa mais o app.
         academia.apagarDoAluno(consultoriaId, alunoId);
         // Pesquisa de satisfação (V142): o motivo e o relato são texto livre sensível e o aceite de contato some; as notas ficam nos agregados.
         satisfacao.apagarDoAluno(alunoId);
