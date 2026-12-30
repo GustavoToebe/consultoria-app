@@ -59,7 +59,8 @@ export function BarraDescanso({ proximo, coluna }: {
     };
   }, [descanso]);
   const relogio = relogioDoDescanso(descanso, agora);
-  const naColuna = (conteudo: ReactNode) => (coluna ? <View style={[estilos.coluna, { marginLeft: coluna.esquerda - espaco(2), width: coluna.largura }]}>{conteudo}</View> : conteudo);
+  // A `View` existe sempre: a coluna é medida depois do primeiro desenho, e criar a caixa só então remontaria o conteúdo.
+  const naColuna = (conteudo: ReactNode) => <View style={[estilos.coluna, coluna && { marginLeft: coluna.esquerda - espaco(2), width: coluna.largura }]}>{conteudo}</View>;
   if (relogio.fase !== 'CONTANDO') return proximo ? <View style={[estilos.barra, { backgroundColor: cores.superficie, borderColor: cores.divisor }]}>{naColuna(proximo)}</View> : null;
   const pintada = superficiePintada(cores.informacao, cores.superficie, variante, cores);
   const duracao = Math.round((descanso?.duracaoMs ?? 0) / 1000);

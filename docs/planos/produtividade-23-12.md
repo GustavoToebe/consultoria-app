@@ -69,3 +69,6 @@ Em 30/12, 9 de 14 rodadas terminadas falharam; 6 delas por um spec só (não o m
 
 **Depois:** os mesmos números na primeira suíte inteira do PR #612 e no primeiro rascunho real
 (`gh run view <id> --json createdAt,updatedAt,jobs`).
+Medido em 30/12: rascunho com mudança em uma tela, 8 min (3 specs); suíte inteira, 26 min no #612 e 27 no #588
+(maior parte 22 min, menor 12). O 2º PR (`velocidade-e2e-2`) atualiza os tempos e divide o guarda do painel: projeção de ~17 min
+em todas as partes, a confirmar na primeira suíte dele.
