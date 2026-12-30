@@ -37,7 +37,7 @@ O treinador pede, por exercício ou por série, como dividir o peso entre os pon
 - [ ] 5. Aluno: peso por ponto, back-off, "Onde pesa mais" e Ajuda (`dominio/pesoPorPonto`, e2e `perfil-no-treino-do-aluno.spec.ts`) — commit: —
 - [ ] 6. O que o treinador vê depois (pedido × feito) — commit: —
 
-PR #588. **Não mesclar** até o Gustavo confirmar a resposta do Saraiva (29/12).
+PR #588. Telas aprovadas pelo Gustavo em 30/12, que liberou o merge com a CI verde e a revisão separada.
 
 29/12: `main` juntada no ramo (com "Prescrição no envio" e "Carga e ajustes") e "Seletor de resistência" passou a se chamar "Alavanca de resistência" (o formato gravado não mudou).
 
@@ -56,5 +56,5 @@ PR #588. **Não mesclar** até o Gustavo confirmar a resposta do Saraiva (29/12)
 - Novo critério de recorde por divisão em %: recordes seguem por máquina e posição.
 
 ## O que ficou para trás
-- App de treinador desatualizado que abre e salva o plano apaga o campo (só a OTA resolve).
+- App de treinador desatualizado que abre e salva o plano apaga o campo (basta recarregar a página).
 - Quem usava a alavanca passa a gravar sem ela: os registros novos formam outro grupo de comparação (o recorde antigo continua no histórico).
