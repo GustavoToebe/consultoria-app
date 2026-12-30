@@ -3198,7 +3198,7 @@ export type VinculoDaConversa = 'ALUNO' | 'INTERESSADO' | 'SEM_CADASTRO';
 export type TipoDaMensagem =
   | 'TEXTO' | 'IMAGEM' | 'VIDEO' | 'AUDIO' | 'DOCUMENTO' | 'FIGURINHA' | 'LOCALIZACAO' | 'CONTATO' | 'REACAO' | 'MODELO' | 'NAO_SUPORTADA';
 export type SituacaoDaMensagem = 'RECEBIDA' | 'ENVIANDO' | 'ENVIADA' | 'ENTREGUE' | 'LIDA' | 'NAO_ENVIADA' | 'CONFERIR';
-export type SituacaoDaConexaoDoWhatsApp = 'NAO_CONECTADA' | 'CONECTANDO' | 'TRAZENDO' | 'CONECTADA' | 'ATENCAO' | 'DESCONECTADA' | 'ERRO';
+export type SituacaoDaConexaoDoWhatsApp = 'NAO_CONECTADA' | 'CONECTANDO' | 'TRAZENDO' | 'CONECTADA' | 'ATENCAO' | 'DESCONECTADA' | 'ERRO' | 'SUSPENSA';
 
 export interface ConversaResumo {
   id: string;

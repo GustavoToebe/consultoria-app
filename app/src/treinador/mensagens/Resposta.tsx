@@ -34,6 +34,7 @@ const web = Platform.OS === 'web';
 /** Por que não dá para escrever por aqui agora; `null` = dá. */
 function bloqueio(c: ConversaResumo, livre: string | null, pode: boolean, situacao: Props['situacao']): { titulo: string; texto?: string; celular: boolean } | null {
   if (!pode) return { titulo: 'Seu perfil lê as conversas, mas não responde.', celular: false };
+  if (situacao === 'SUSPENSA') return { titulo: 'A conta da consultoria está suspensa.', texto: 'Os envios pelo app estão parados.', celular: true };
   if (situacao === 'DESCONECTADA' || situacao === 'NAO_CONECTADA') return { titulo: 'O WhatsApp da consultoria está desconectado.', texto: 'Enquanto isso, responda pelo celular.', celular: true };
   if (!c.telefone) return { titulo: 'O WhatsApp não informou o telefone desta pessoa.', texto: 'Responda pelo celular da consultoria.', celular: false };
   if (!c.respostaLivreAte) return { titulo: 'Esta pessoa ainda não escreveu.', texto: 'O WhatsApp só libera a resposta por aqui depois que ela mandar uma mensagem.', celular: true };

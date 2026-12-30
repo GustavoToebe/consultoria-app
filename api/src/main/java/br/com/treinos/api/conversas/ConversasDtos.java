@@ -14,8 +14,8 @@ public final class ConversasDtos {
     private ConversasDtos() {
     }
 
-    /** {@code NAO_CONECTADA} só existe na resposta (não há linha); as outras são as gravadas. */
-    public enum Situacao { NAO_CONECTADA, CONECTANDO, TRAZENDO, CONECTADA, ATENCAO, DESCONECTADA, ERRO }
+    /** {@code NAO_CONECTADA} (não há linha) e {@code SUSPENSA} (a consultoria) só existem na resposta; as outras são as gravadas. */
+    public enum Situacao { NAO_CONECTADA, CONECTANDO, TRAZENDO, CONECTADA, ATENCAO, DESCONECTADA, ERRO, SUSPENSA }
 
     public record ConexaoRequest(@NotNull @Size(max = 40) String phoneNumberId, @NotNull @Size(max = 40) String wabaId,
                                  @NotNull @Size(max = 1024) String accessToken, Long versao) {

@@ -33,6 +33,11 @@ public class ConversasException extends ApiException {
                 "WHATSAPP_DESCONECTADO");
     }
 
+    static ConversasException suspensa() {
+        return new ConversasException(HttpStatus.CONFLICT, "A conta da consultoria está suspensa: os envios pelo app estão parados.",
+                "WHATSAPP_CONSULTORIA_SUSPENSA");
+    }
+
     static ConversasException foraDaJanela() {
         return new ConversasException(HttpStatus.CONFLICT, "Passaram 24 horas da última mensagem da pessoa. Continue pelo celular.",
                 "WHATSAPP_FORA_DA_JANELA");

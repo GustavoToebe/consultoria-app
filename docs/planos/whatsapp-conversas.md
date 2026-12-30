@@ -1,6 +1,6 @@
 # Mensagens: o WhatsApp do treinador dentro do app
 
-Situação: Em andamento · Onde: worktree `consultoria-app-mensagens-2`, ramo `mensagens-conversas` (sai de `mensagens-servidor`, PR 1) · Atualizado: 30/12/2026 (ramo `mensagens-telas` sobre `aff14f211`; decisões D19 e D23 sem commit)
+Situação: Em andamento · Onde: worktree `consultoria-app-mensagens-2`, ramo `mensagens-conversas` (sai de `mensagens-servidor`, PR 1) · Atualizado: 30/12/2026 (ramo `mensagens-telas`; D19 e D23 em `b8839a073`, correções da revisão sem commit)
 
 ## Objetivo
 - O treinador conecta o próprio WhatsApp Business (coexistência oficial: o celular segue com o mesmo número) e conversa com o aluno e o
@@ -50,14 +50,18 @@ Situação: Em andamento · Onde: worktree `consultoria-app-mensagens-2`, ramo `
 
 - **D18 (LGPD, PR 2):** a anonimização apaga também a conversa sem aluno com o telefone dele, mesmo ligada à inscrição de outra pessoa
   com o mesmo número (lado conservador). A exportação só leva a do próprio aluno (vínculo, a própria inscrição ou, sem vínculo, para o
-  dono). A sem cadastro cujo telefone está na inscrição de outra pessoa não sai na exportação.
+  dono). A sem cadastro cujo telefone está na inscrição de outra pessoa não sai na exportação. Conversa retida leva
+  `conversasDoWhatsApp` a `secoesOmitidas`, sem dizer de quem.
 - **D19 (vínculo automático, decisão do dono de 30/12):** pelo telefone, **só aluno** é ligado sozinho, e só na conversa que está
   nascendo (inscrição aberta não conta). Inscrição aberta ou aceita é **sugestão**: a conversa continua sem cadastro, só do dono, até ele
   confirmar (`PUT /whatsapp/conversas/{id}/vinculo`); a aceita leva ao aluno. Com "só os próprios alunos", aluno de outro responsável não
-  é sugerido. Aceite e aprovação levam para o aluno a conversa já ligada ao interessado. Ligar não se desfaz pelo app (PR 5).
+  é sugerido. Número que já é de aluno (no cadastro ou na inscrição aceita) só sugere a inscrição que virou esse mesmo aluno; de mais de um aluno, não sugere nada. Aceite e
+  aprovação levam para o aluno a conversa já ligada ao interessado. Ligar não se desfaz pelo app (PR 5).
 - **D23 (consultoria suspensa, decisão do dono de 30/12):** suspensa (`ContaLocalRepositorio.suspensaSql`) não grava conversa: o webhook
   responde 200 sem guardar o evento, e o que estava na caixa é apagado sem ser lido. O que chega durante a suspensão não é recuperado.
-  `account_update` segue valendo.
+  `account_update` segue valendo. Edição e apagamento feitos pelo contato durante a suspensão também não são aplicados. A suspensão
+  bloqueia o envio: enviar e reenviar dão 409 `WHATSAPP_CONSULTORIA_SUSPENSA`, o que estava na fila vira "Não enviada" (`SUSPENSA`) e
+  `GET /whatsapp/conversas/situacao` responde `SUSPENSA`.
 
 ## O que a documentação da Meta diz (conferido em 29/12/2026)
 - Coexistência exige ser **Provedor de Tecnologia** ou **Parceiro de Soluções**, com acesso avançado a `whatsapp_business_messaging` e
@@ -144,7 +148,7 @@ nome nunca no endereço.
 | T-002b | Telas: lista e conversa com texto | T-002 | Feito, falta revisão separada | Com a chave desligada ou sem permissão nada aparece e nenhum pedido sai; nada da conversa em endereço, título ou aparelho | 29/12, sem commit, sobre `b31043c70`: `e2e/mensagens.spec.ts` 37 verdes (390, 1280, 1440 e 1920 px; claro e escuro; API simulada); guarda de faixa vazia, ⓘ da tela e menu no PC, 33 verdes; jest relacionado, 437 verdes; `FerramentasDeAjudaTest`, 5 verdes. Não visto: iOS e Android, temas areia e contraste alto, API de verdade. Capturas fora do repositório |
 | T-003 | Mídia | T-002 | A fazer | Bucket privado, sem metadados, tipos e tamanho limitados | — |
 | T-004 | Conversas antigas | T-002 | A fazer | Três fases fora de ordem, recusa, reinício no meio | — |
-| T-005a | Inscrição como sugestão que o dono liga (D19) e consultoria suspensa sem gravar (D23) | T-002b | Feito, falta revisão separada | Só aluno liga sozinho; suspensa não guarda evento; outra consultoria segue recebendo | 30/12, sem commit: 98 testes Java (`Conversas*`, `WhatsApp*`, `ArquiteturaTest`, `FerramentasDeAjudaTest`) e `e2e/mensagens.spec.ts` (39) verdes; capturas a 390 e 1280 px, tema claro |
+| T-005a | Inscrição como sugestão que o dono liga (D19) e consultoria suspensa sem gravar (D23) | T-002b | Feito, falta revisão separada | Só aluno liga sozinho; suspensa não guarda evento; outra consultoria segue recebendo | 30/12, correções da revisão sem commit: 119 testes Java (`Conversas*`, `WhatsApp*`, `Privacidade*`, `ExclusaoDeConta*`, `ArquiteturaTest`) e `dominio/mensagens` (15) verdes. Antes, em `b8839a073`: 98 testes Java (`Conversas*`, `WhatsApp*`, `ArquiteturaTest`, `FerramentasDeAjudaTest`) e `e2e/mensagens.spec.ts` (39) verdes; capturas a 390 e 1280 px, tema claro |
 | T-005 | Sobre o aluno, sem cadastro, ficha e Interessados (falta a escolha livre do vínculo e desfazer) | T-002 | A fazer | Sem cadastro só o dono vê; dois com o mesmo número, pergunta | — |
 | T-006 | Botão +, respostas prontas e 24 horas | T-002 | A fazer | Prazo do servidor; nunca sai "{plano}" | — |
 | T-007 | Embedded Signup e Configurar | T-002 | A fazer | `state` de uso único; token nunca devolvido | — |
@@ -160,7 +164,6 @@ nome nunca no endereço.
 - Um evento ainda na caixa no momento da anonimização, ou reentregue pela Meta depois dela, recria uma conversa sem cadastro com o
   telefone e o texto da pessoa. Resolver antes de ligar a chave.
 - ✓ Decisões do dono de 30/12: só aluno vincula sozinho (D19) e consultoria suspensa não grava conversa (D23).
-- Antes do lote: `relogioDoDesenho.test.ts` falha em `TelaMensagens.tsx` (`hojeEmBrasilia()` lido no desenho), já em `aff14f211`.
 - Contato que a Meta só identifica por `user_id` (sem telefone) não recebe resposta nem é achado pela anonimização (vínculo à mão no PR 5).
 - Não assinar `history`, `smb_app_state_sync` nem `smb_message_echoes` na Meta antes do PR que os processa.
 - Proposta de retenção (a confirmar): guardar até a pessoa apagar, a consultoria sair ou o aluno ser anonimizado.

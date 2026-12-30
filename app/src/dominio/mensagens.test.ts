@@ -74,6 +74,8 @@ describe('a lista', () => {
     expect(conexaoNaTela('CONECTADA')).toEqual({ selo: { texto: 'Conectado', tipo: 'sucesso' } });
     expect(conexaoNaTela('DESCONECTADA').aviso?.tom).toBe('perigo');
     expect(conexaoNaTela('ATENCAO').aviso?.tom).toBe('atencao');
+    expect(conexaoNaTela('SUSPENSA').selo).toBeUndefined();
+    expect(conexaoNaTela('SUSPENSA').aviso?.titulo).toBe('Conta suspensa');
     expect(conexaoNaTela(undefined)).toEqual({});
   });
 });
@@ -122,6 +124,7 @@ describe('a conversa', () => {
   it('o motivo do envio nunca mostra o código da Meta', () => {
     expect(motivoDoEnvio({ situacao: 'NAO_ENVIADA', motivo: 'META_131047' })).toBe('O WhatsApp recusou o envio.');
     expect(motivoDoEnvio({ situacao: 'NAO_ENVIADA', motivo: 'DEMOROU' })).toBe('Demorou demais na fila e não saiu.');
+    expect(motivoDoEnvio({ situacao: 'NAO_ENVIADA', motivo: 'SUSPENSA' })).toBe('A conta da consultoria está suspensa.');
     expect(motivoDoEnvio({ situacao: 'CONFERIR', motivo: null })).toContain('Pode ter chegado');
     expect(motivoDoEnvio({ situacao: 'LIDA', motivo: null })).toBeNull();
   });

@@ -90,7 +90,7 @@ export function ConversaAberta({ inicial, emFolha, comEspaco, situacao, aoMudar,
   } else {
     corpo = (
       <Mensagens ref={rolagem} comBalao={comBalao} linhas={c.linhas} haAntigas={c.haAntigas} antigas={c.antigas} aoCarregarAntigas={c.carregarAntigas} novas={c.novas} aoRolar={c.aoRolar}
-        podeReenviar={responde && !offline && respostaLivreAte(conversa.respostaLivreAte, c.agora) !== null} aoTentarDeNovo={c.tentarDeNovo} />
+        podeReenviar={responde && !offline && situacao !== 'SUSPENSA' && respostaLivreAte(conversa.respostaLivreAte, c.agora) !== null} aoTentarDeNovo={c.tentarDeNovo} />
     );
   }
   // Sem internet, a tela e o campo já dizem.

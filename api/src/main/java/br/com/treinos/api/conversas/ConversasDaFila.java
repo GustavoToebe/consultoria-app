@@ -222,6 +222,9 @@ public class ConversasDaFila {
         if (e.criadoEm().isBefore(Instant.now().minus(VALIDADE_DO_ENVIO))) {
             return Preparo.recusado("DEMOROU");
         }
+        if (contas.suspensa(e.consultoriaId())) {
+            return Preparo.recusado("SUSPENSA");
+        }
         Conversa c = conversas.findById(m.getConversaId()).orElseThrow();
         ConexaoDeConversas conexao = conexoes.findFirstBy().filter(ConexaoDeConversas::temToken)
                 .filter(x -> x.getPhoneNumberId().equals(c.getPhoneNumberId())).orElse(null);

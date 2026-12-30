@@ -37,25 +37,27 @@ public class VinculoDasConversas {
         if (curto(telefone)) {
             return;
         }
-        Set<String> mesmos = NumeroDoWhatsApp.variantes(telefone);
-        Set<UUID> alunos = new HashSet<>();
-        for (Object[] a : conversas.alunosComFinal(fim(telefone))) {
-            if (casa(mesmos, (String) a[1]) || casa(mesmos, (String) a[2])) {
-                alunos.add((UUID) a[0]);
-            }
-        }
-        inscricoes(telefone, Set.of(SituacaoInscricao.ACEITA)).stream().map(InscricaoDoTelefone::alunoId)
-                .filter(Objects::nonNull).forEach(alunos::add);
+        Set<UUID> alunos = alunosDoNumero(telefone);
         if (alunos.size() == 1) {
             c.vincularAluno(alunos.iterator().next());
         }
     }
 
-    /** As inscrições, abertas ou aceitas, que o dono pode ligar à conversa deste telefone. */
+    /**
+     * As inscrições, abertas ou aceitas, que o dono pode ligar à conversa deste telefone. Número que já é de aluno só sugere a
+     * inscrição que virou esse mesmo aluno; de mais de um aluno, nada.
+     */
     List<InscricaoDoTelefone> sugeridas(String telefone) {
+        if (curto(telefone)) {
+            return List.of();
+        }
         Set<SituacaoInscricao> situacoes = new HashSet<>(SituacaoInscricao.ABERTAS);
         situacoes.add(SituacaoInscricao.ACEITA);
-        return inscricoes(telefone, situacoes);
+        List<InscricaoDoTelefone> achadas = inscricoes(telefone, situacoes);
+        Set<UUID> alunos = alunosDoNumero(telefone);
+        boolean cabe = alunos.isEmpty()
+                || (alunos.size() == 1 && achadas.stream().allMatch(i -> alunos.contains(i.alunoId())));
+        return cabe ? achadas : List.of();
     }
 
     /** A confirmação do dono: a inscrição que já virou aluno leva ao aluno. */
@@ -79,6 +81,20 @@ public class VinculoDasConversas {
         Set<String> mesmos = NumeroDoWhatsApp.variantes(telefone);
         return conversas.inscricoesComFinal(fim(telefone), situacoes).stream().filter(i -> casa(mesmos, (String) i[1]))
                 .map(i -> new InscricaoDoTelefone((UUID) i[0], (UUID) i[2])).toList();
+    }
+
+    /** Pelo telefone do cadastro do aluno ou pelo da inscrição aceita que o trouxe. */
+    private Set<UUID> alunosDoNumero(String telefone) {
+        Set<String> mesmos = NumeroDoWhatsApp.variantes(telefone);
+        Set<UUID> alunos = new HashSet<>();
+        for (Object[] a : conversas.alunosComFinal(fim(telefone))) {
+            if (casa(mesmos, (String) a[1]) || casa(mesmos, (String) a[2])) {
+                alunos.add((UUID) a[0]);
+            }
+        }
+        inscricoes(telefone, Set.of(SituacaoInscricao.ACEITA)).stream().map(InscricaoDoTelefone::alunoId)
+                .filter(Objects::nonNull).forEach(alunos::add);
+        return alunos;
     }
 
     private static boolean curto(String telefone) {

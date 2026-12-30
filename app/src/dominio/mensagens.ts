@@ -76,6 +76,7 @@ export function conexaoNaTela(situacao: SituacaoDaConexaoDoWhatsApp | undefined)
     case 'CONECTADA': return { selo: { texto: 'Conectado', tipo: 'sucesso' } };
     case 'CONECTANDO': return { selo: { texto: 'Conectando', tipo: 'neutro' } };
     case 'TRAZENDO': return { selo: { texto: 'Trazendo conversas', tipo: 'neutro' } };
+    case 'SUSPENSA': return { aviso: { tom: 'perigo', titulo: 'Conta suspensa', texto: 'As conversas continuam aqui para ler. Mensagens novas não são guardadas e não dá para responder pelo app.' } };
     case 'ATENCAO': return { aviso: { tom: 'atencao', titulo: 'O WhatsApp pede atenção', texto: 'A Meta restringiu a conta da consultoria. Confira a conta no celular ou no painel da Meta; até resolver, um envio pode falhar.' } };
     case 'DESCONECTADA': return { aviso: { tom: 'perigo', titulo: 'WhatsApp desconectado', texto: 'As conversas continuam aqui para ler. Mensagens novas não chegam e não dá para responder pelo app.' } };
     case 'ERRO': return { aviso: { tom: 'perigo', titulo: 'A conexão com o WhatsApp falhou', texto: 'As conversas continuam aqui para ler. Mensagens novas podem não chegar.' } };
@@ -198,6 +199,7 @@ export function motivoDoEnvio(m: Pick<MensagemDaConversa, 'situacao' | 'motivo'>
   switch (m.motivo) {
     case 'SEM_RESPOSTA': return 'Não deu para falar com o servidor.';
     case 'DEMOROU': return 'Demorou demais na fila e não saiu.';
+    case 'SUSPENSA': return 'A conta da consultoria está suspensa.';
     case 'DESCONECTADO': return 'O WhatsApp da consultoria está desconectado.';
     case 'SEM_TELEFONE': return 'O WhatsApp não informou o telefone desta pessoa.';
     case 'FORA_DA_JANELA': return 'Passaram 24 horas da última mensagem desta pessoa.';

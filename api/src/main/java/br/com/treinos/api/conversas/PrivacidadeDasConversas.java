@@ -26,6 +26,10 @@ public class PrivacidadeDasConversas {
 
     private static final UUID NENHUMA = new UUID(0, 0);
 
+    /** {@code retidas}: há conversa achada pelo aluno que não sai no arquivo (não se diz de quem). */
+    public record Exportadas(List<MensagemDoWhatsAppExportada> mensagens, boolean retidas) {
+    }
+
     private final ConversaRepository conversas;
     private final MensagemRepository mensagens;
     private final CifraDasConversas cifra;
@@ -54,21 +58,23 @@ public class PrivacidadeDasConversas {
      * dono do número.
      */
     @Transactional(readOnly = true)
-    public List<MensagemDoWhatsAppExportada> exportar(UUID alunoId, UUID eu, int limite) {
+    public Exportadas exportar(UUID alunoId, UUID eu, int limite) {
         List<Object[]> inscricoes = conversas.inscricaoDoAluno(alunoId);
         Set<UUID> dele = inscricoes.stream().map(i -> (UUID) i[0]).collect(Collectors.toSet());
         Map<UUID, Conversa> visiveis = new HashMap<>();
-        doAluno(alunoId, inscricoes).stream().filter(c -> c.getAlunoId() != null
-                        || (c.getInscricaoId() != null ? dele.contains(c.getInscricaoId()) : c.getDonoId().equals(eu) && !vinculo.emOutraInscricao(c.getContatoTelefone(), dele)))
+        List<Conversa> achadas = doAluno(alunoId, inscricoes);
+        achadas.stream().filter(c -> c.getAlunoId() != null || (c.getInscricaoId() != null ? dele.contains(c.getInscricaoId())
+                        : c.getDonoId().equals(eu) && !vinculo.emOutraInscricao(c.getContatoTelefone(), dele)))
                 .forEach(c -> visiveis.put(c.getId(), c));
+        boolean retidas = visiveis.size() < achadas.size();
         if (visiveis.isEmpty()) {
-            return List.of();
+            return new Exportadas(List.of(), retidas);
         }
-        return mensagens.findByConversaIdInOrderByEnviadaEmAsc(visiveis.keySet(), Limit.of(limite)).stream().map(m -> {
+        return new Exportadas(mensagens.findByConversaIdInOrderByEnviadaEmAsc(visiveis.keySet(), Limit.of(limite)).stream().map(m -> {
             Conversa c = visiveis.get(m.getConversaId());
             return new MensagemDoWhatsAppExportada(c.getContatoTelefone(), m.getOrigem() != Origem.CONTATO, m.getTipo(),
                     cifra.decifrar(c.getConsultoriaId(), m.getTextoCifrado()), m.getEnviadaEm(), m.getEditadaEm(), m.getApagadaEm());
-        }).toList();
+        }).toList(), retidas);
     }
 
     private List<Conversa> doAluno(UUID alunoId, List<Object[]> inscricoes) {

@@ -6,6 +6,7 @@ import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.auth.Usuario;
 import br.com.treinos.api.auth.UsuarioRepository;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
+import br.com.treinos.api.conta.ContaLocalRepositorio;
 import br.com.treinos.api.conversas.ConversasDtos.ContadoresResponse;
 import br.com.treinos.api.conversas.ConversasDtos.ConversaResumo;
 import br.com.treinos.api.conversas.ConversasDtos.EnviarRequest;
@@ -78,10 +79,12 @@ public class ConversasService {
     private final FilaDasConversas fila;
     private final VinculoDasConversas vinculo;
     private final Auditoria auditoria;
+    private final ContaLocalRepositorio contas;
 
     ConversasService(ConversaRepository conversas, MensagemRepository mensagens, ConexaoDeConversasRepository conexoes,
                      ConsultoriaRepository consultorias, UsuarioRepository usuarios, CifraDasConversas cifra, FilaDasConversas fila,
-                     VinculoDasConversas vinculo, Auditoria auditoria) {
+                     VinculoDasConversas vinculo, Auditoria auditoria, ContaLocalRepositorio contas) {
+        this.contas = contas;
         this.vinculo = vinculo;
         this.auditoria = auditoria;
         this.conversas = conversas;
@@ -129,7 +132,9 @@ public class ConversasService {
         Instant inicioDoMes = LocalDate.now(Fuso.BRASILIA).withDayOfMonth(1).atStartOfDay(Fuso.BRASILIA).toInstant();
         long enviadas = conexao == null ? 0 : mensagens.enviadas(conexao.getPhoneNumberId(), Origem.APP,
                 Set.of(SituacaoDaMensagem.ENVIADA, SituacaoDaMensagem.ENTREGUE, SituacaoDaMensagem.LIDA), inicioDoMes);
-        return new SituacaoResponse(conexao == null ? Situacao.NAO_CONECTADA : conexao.getSituacao(),
+        Situacao situacao = contas.suspensa(TenantContext.get()) ? Situacao.SUSPENSA
+                : conexao == null ? Situacao.NAO_CONECTADA : conexao.getSituacao();
+        return new SituacaoResponse(situacao,
                 new UsoDoMes(enviadas, GRATIS_POR_MES, true));
     }
 
@@ -231,6 +236,9 @@ public class ConversasService {
     }
 
     private void exigirPodeResponder(Conversa c) {
+        if (contas.suspensa(c.getConsultoriaId())) {
+            throw ConversasException.suspensa();
+        }
         boolean conectado = conexoes.findFirstBy().filter(ConexaoDeConversas::temToken)
                 .filter(x -> x.getPhoneNumberId().equals(c.getPhoneNumberId())).isPresent();
         if (!conectado) {

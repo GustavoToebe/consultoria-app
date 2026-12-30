@@ -311,8 +311,14 @@ public class ExportacaoService {
         // Conversas do WhatsApp: a mesma permissão de quem as lê; o suporte não lê conversa nem por aqui.
         var eu = (br.com.treinos.api.security.UsuarioAutenticado) org.springframework.security.core.context.SecurityContextHolder
                 .getContext().getAuthentication().getPrincipal();
-        var conversas = secao(AcessoAtual.pode("WHATSAPP_CONVERSAS_VER") && !eu.suporte(), "conversasDoWhatsApp", omitidas,
-                () -> conversasDoWhatsApp.exportar(alunoId, eu.usuarioId(), LIMITE_POR_LISTA + 1));
+        // Conversa retida (de outro dono ou de outra inscrição) marca a seção como omitida, com o que pôde sair dentro dela.
+        var conversas = secao(AcessoAtual.pode("WHATSAPP_CONVERSAS_VER") && !eu.suporte(), "conversasDoWhatsApp", omitidas, () -> {
+            var exportadas = conversasDoWhatsApp.exportar(alunoId, eu.usuarioId(), LIMITE_POR_LISTA + 1);
+            if (exportadas.retidas()) {
+                omitidas.add("conversasDoWhatsApp");
+            }
+            return exportadas.mensagens();
+        });
         return new Exportacao(Instant.now(), List.copyOf(omitidas), cadastro, pastasDoAluno, treino, dieta, mobilidade,
                 registros, mobilidadeFeita, sessaoConcluida, peso, lesao, atualizacao, anamnese, inscricaoDoAluno, financeiro, fotoDePerfil,
                 cicloMenstrual, compromissos, avisos, avaliacaoFisica, aguaDoDia, pushDoCelular, versoes, comunidadeDoAluno, indicacao,
