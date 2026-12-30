@@ -12,17 +12,18 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, ExitRequestApi, Manager, State, WebviewWindow};
+use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_updater::{Update, UpdaterExt};
 use tokio::sync::{Notify, mpsc};
 use url::Url;
 
 use crate::banco::EstadoBanco;
-use crate::config::ConfigDesktop;
+use crate::config::{AmbienteDesktop, ConfigDesktop};
 use crate::erro::ErroDesktop;
 use crate::inicio::LABEL_JANELA_INICIO;
 use crate::janelas::LABEL_JANELA_PRINCIPAL;
 use crate::sessao::EstadoSessao;
-use crate::sistema::EstadoSistema;
+use crate::sistema::{EstadoSistema, executando_fora_de_aplicativos};
 use crate::verificacao::PREFIXO_LABEL_VERIFICACAO;
 
 /// Emitido a cada mudança, com o mesmo corpo de `atualizacao_estado`.
@@ -143,6 +144,21 @@ struct Preferencias {
     instalar_ao_sair: bool,
     versao_esperada: Option<String>,
     versao_que_falhou: Option<String>,
+    /// "Instalar ao sair" e "Iniciar com o sistema" já foram ligados uma vez neste computador: daí em diante vale a
+    /// escolha da pessoa.
+    padroes_aplicados: bool,
+}
+
+impl Preferencias {
+    /// Primeira abertura neste computador: o que ajuda nasce ligado. Devolve se há o que ligar no sistema.
+    fn aplicar_padroes(&mut self) -> bool {
+        if self.padroes_aplicados {
+            return false;
+        }
+        self.padroes_aplicados = true;
+        self.instalar_ao_sair = true;
+        true
+    }
 }
 
 fn ler_preferencias(arquivo: &Path) -> Preferencias {
@@ -174,6 +190,8 @@ struct Interno {
     versao_esperada: Option<String>,
     /// Não terminou de instalar: a janela de início não tenta de novo sozinha, só a pessoa ou uma versão mais nova.
     versao_que_falhou: Option<String>,
+    /// Vai e volta do arquivo sem mudar (`Preferencias`).
+    padroes_aplicados: bool,
     /// A primeira busca deste início terminou.
     procurou: bool,
     /// Fica no retrato até o usuário dispensar ou tentar de novo, mesmo com a verificação seguinte dando certo.
@@ -233,6 +251,7 @@ impl Interno {
             instalar_ao_sair: self.retrato.instalar_ao_sair,
             versao_esperada: self.versao_esperada.clone(),
             versao_que_falhou: self.versao_que_falhou.clone(),
+            padroes_aplicados: self.padroes_aplicados,
         }
     }
 
@@ -955,7 +974,16 @@ pub fn iniciar(app: &AppHandle) -> Result<(), ErroDesktop> {
             )
         })?
         .join("atualizacao.json");
-    let preferencias = ler_preferencias(&arquivo);
+    let mut preferencias = ler_preferencias(&arquivo);
+    // Em desenvolvimento e homologação não: ligaria o executável da pasta de compilação junto com o Windows. No Mac, fora de
+    // Aplicativos, fica para quando o aplicativo estiver no lugar: o caminho registrado deixaria de existir.
+    let mudou_padroes = app.state::<ConfigDesktop>().ambiente == AmbienteDesktop::Producao
+        && !executando_fora_de_aplicativos()
+        && preferencias.aplicar_padroes();
+    if mudou_padroes {
+        // Política da empresa ou antivírus pode recusar: o interruptor aparece desligado e a pessoa tenta por ele.
+        let _ = app.autolaunch().enable();
+    }
     let versao_atual = app.package_info().version.to_string();
     let nao_concluida =
         instalacao_nao_concluida(preferencias.versao_esperada.as_deref(), &versao_atual);
@@ -977,10 +1005,11 @@ pub fn iniciar(app: &AppHandle) -> Result<(), ErroDesktop> {
         } else {
             preferencias.versao_que_falhou
         },
+        padroes_aplicados: preferencias.padroes_aplicados,
         ..Interno::default()
     };
-    if preferencias.versao_esperada.is_some() {
-        // O marcador vale uma abertura.
+    if mudou_padroes || preferencias.versao_esperada.is_some() {
+        // O marcador da versão vale uma abertura.
         let _ = gravar_preferencias(&arquivo, &interno.preferencias());
     }
     app.manage(EstadoAtualizacao {
@@ -1296,6 +1325,7 @@ mod tests {
             instalar_ao_sair: true,
             versao_esperada: Some("0.3.0".to_string()),
             versao_que_falhou: Some("0.3.0".to_string()),
+            padroes_aplicados: true,
         };
         gravar_preferencias(&arquivo, &preferencias).expect("deve gravar");
         gravar_preferencias(&arquivo, &preferencias).expect("deve regravar por cima");
@@ -1304,6 +1334,21 @@ mod tests {
         fs::write(&arquivo, b"{ cortado").expect("deve corromper");
         assert_eq!(ler_preferencias(&arquivo), Preferencias::default());
         let _ = fs::remove_dir_all(pasta);
+    }
+
+    #[test]
+    fn padroes_ligam_uma_vez_e_depois_vale_a_escolha() {
+        // Arquivo de uma versão anterior, sem a marca: também liga uma vez.
+        let mut preferencias: Preferencias =
+            serde_json::from_str(r#"{"canal":"piloto","instalarAoSair":false}"#)
+                .expect("deve ler o arquivo antigo");
+        assert!(preferencias.aplicar_padroes());
+        assert!(preferencias.instalar_ao_sair);
+        assert_eq!(preferencias.canal, Canal::Piloto);
+
+        preferencias.instalar_ao_sair = false;
+        assert!(!preferencias.aplicar_padroes());
+        assert!(!preferencias.instalar_ao_sair);
     }
 
     #[test]

@@ -94,6 +94,10 @@
 :focus:not(:focus-visible) {
  outline: none;
 }
+/* Foco posto pela tela depois de um clique ou toque (`ui/focoPeloPonteiro`): sem anel. Campo de texto continua com o dele. */
+:root[data-ponteiro] :focus-visible:not(input, textarea, select, [contenteditable='true']) {
+ outline: none;
+}
 /* Partes dentro de uma borda só (`ui/SeletorDeMes`): o anel fica por dentro, no contorno do realce da parte, sem passar da borda
    nem ficar debaixo da parte vizinha. */
 [data-partes] :focus-visible {

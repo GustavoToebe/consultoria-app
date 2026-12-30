@@ -84,7 +84,7 @@ export function gerarResumoDiagnosticoSanitizado(
     `Sistema operacional: ${dados.sistemaOperacional}`,
     `Arquitetura: ${dados.arquitetura}`,
     `Iniciar com o sistema: ${dados.inicioAutomatico ? 'Ativado' : 'Desativado'}`,
-    `Computador compartilhado: ${dados.computadorCompartilhado ? 'Ativado (cache privado offline desativado)' : 'Desativado'}`,
+    `Guardar dados neste computador: ${dados.computadorCompartilhado ? 'Desativado (computador compartilhado)' : 'Ativado'}`,
   ];
 
   if (dados.estadoSync) {
@@ -134,7 +134,7 @@ function FalhaAoGuardar() {
 /**
  * Painel "Sobre o Overtraining Desktop e Diagnóstico".
  * Exibe metadados do ambiente desktop, controles de inicialização e privacidade
- * (computador compartilhado), verificação de atualizações e cópia de diagnóstico sanitizado.
+ * (guardar dados neste computador), verificação de atualizações e cópia de diagnóstico sanitizado.
  */
 export function TelaSobreEDiagnostico({
   visivel,
@@ -245,13 +245,13 @@ export function TelaSobreEDiagnostico({
         await aoAlterarComputadorCompartilhado?.(novoValor);
         if (novoValor) {
           setAvisoPrivacidade(
-            'Modo computador compartilhado aplicado imediatamente: os dados locais deste computador foram removidos do disco.',
+            'Pronto: os dados que estavam guardados neste computador foram apagados.',
           );
         }
       } catch {
         setComputadorCompartilhado(!novoValor);
         setAvisoPrivacidade(
-          'Não foi possível atualizar o modo computador compartilhado agora. Tente novamente.',
+          'Não foi possível mudar isso agora. Tente de novo.',
         );
       }
     },
@@ -494,10 +494,10 @@ export function TelaSobreEDiagnostico({
           <View style={estilos.linhaToggle}>
             <View style={estilos.textoFlex}>
               <Texto variante="corpo" style={estilos.rotuloToggle}>
-                Computador compartilhado
+                Guardar dados neste computador
               </Texto>
               <Texto variante="pequeno" cor="suave">
-                Desativa o cache privado offline neste computador para proteger dados de alunos.
+                Permite usar sem internet. Desligue se mais gente usa este computador: o que está guardado aqui é apagado.
               </Texto>
               {avisoPrivacidade ? (
                 <Texto
@@ -511,12 +511,12 @@ export function TelaSobreEDiagnostico({
               ) : null}
             </View>
             <Switch
-              checked={computadorCompartilhado}
-              onCheckedChange={(valor) => {
-                void alternarComputadorCompartilhado(valor);
+              checked={!computadorCompartilhado}
+              onCheckedChange={(guardar) => {
+                void alternarComputadorCompartilhado(!guardar);
               }}
-              accessibilityLabel="Computador compartilhado (desativar cache privado offline)"
-              testID="toggle-computador-compartilhado"
+              accessibilityLabel="Guardar dados neste computador"
+              testID="toggle-guardar-dados"
             />
           </View>
         </View>

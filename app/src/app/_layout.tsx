@@ -35,6 +35,7 @@ import { TemaProvider, useTema } from '../tema/TemaProvider';
 import { AvisoProvider } from '../ui/Aviso';
 import { ComFaixaDeAtualizacao } from '../ui/FaixaDeAtualizacao';
 import { capturaDoGatilho } from '../ui/focoDaFolha';
+import { acompanharPonteiro } from '../ui/focoPeloPonteiro';
 import { FAMILIAS } from '../ui/MarcaTitulo';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -42,6 +43,7 @@ SplashScreen.preventAutoHideAsync().catch(() => undefined);
 // O index.html do export sai em inglês; leitor de tela e tradutor do navegador precisam saber que é português.
 if (Platform.OS === 'web' && typeof document !== 'undefined') {
   document.documentElement.lang = 'pt-BR';
+  acompanharPonteiro(document);
 }
 
 // Abertura animada só na abertura a frio (abrir o app, carregar a página): voltar do segundo plano ou navegar entre telas
