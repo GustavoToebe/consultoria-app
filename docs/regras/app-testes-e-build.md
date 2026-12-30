@@ -12,3 +12,11 @@ Trecho do `AGENTS.md` movido **sem alteração de texto** em 21/12/2026. Vale co
   e o CORS recusava o login.
 
 - E2e local com `app/node_modules` em link de outro worktree: monte com `npx expo export --platform web --output-dir dist-e2e --clear`; sem o `--clear`, o cache do Metro, compartilhado, pode montar o código do outro worktree.
+- **Pacote da web por área (30/12/2026; plano `docs/planos/pacote-por-area-30-12.md`):** na exportação da web (não no celular nem no modo de
+  desenvolvimento) o `metro.config.js` troca o `expo-router/_ctx` por `src/roteador/rotasPorArea.ts`. Pedaços: inicial (raiz e entrada), `aluno`,
+  `treinador` (com o montador), `publicas` e o comum, que só vem junto com uma área (`scripts/pos-export-pwa.mjs` o tira do HTML e grava a
+  `<meta name="overtraining-pedacos">`). Tela nova em `src/app/aluno`, `treinador` ou pública entra sozinha no pedaço certo; **pasta nova de primeiro
+  nível** cai em `publicas`: para mudar, ajuste a expressão de `areas/*.ts`, `areaDaRota.ts` (o teste cobra que batam). O que `_layout`, `index`, `entrar`
+  ou a entrada importam vai para todo mundo: não importe dali tela nem conteúdo pesado. `import()` novo a partir do pacote inicial faz o comum
+  voltar ao HTML (aviso no pós-export). Área que não chega repete uma vez, recarrega uma vez por minuto no máximo e depois explica com "Tentar de novo".
+  O `sw.js` guarda a área usada e, na versão nova, baixa de antemão as que o aparelho já tinha. Teste: `e2e/pacote-por-area.spec.ts`.
