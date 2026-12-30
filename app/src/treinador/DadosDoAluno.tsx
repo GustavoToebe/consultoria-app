@@ -47,6 +47,7 @@ import { gravarTags } from './tags/gravarTags';
 import { nomesDasTags } from './tags/textosDasTags';
 import { LinhaDosAvisosNaFicha } from './whatsapp/LinhaDosAvisosNaFicha';
 import { useCarregarDaFicha } from './cacheDaFicha';
+import { marcaDaPecaMovel } from './useColunasEquilibradas';
 
 const PADRAO = 'Padrão da consultoria';
 
@@ -292,7 +293,9 @@ function Leitura({ aluno, padrao, metaPadrao, questionario, aoAlterar, editando,
       return {
         proporcao: c.proporcao, teto: c.teto,
         conteudo: [
-          ...(editando ? [] : c.secoes.filter((s) => secoes[s]).map((s) => <Fragment key={s}>{secoes[s]?.(s === estica ? estilos.esticar : undefined)}</Fragment>)),
+          ...(editando ? [] : c.secoes.filter((s) => secoes[s]).map((s) => (s === 'objetivo'
+            ? <View key={s} {...marcaDaPecaMovel(s)} style={s === estica ? estilos.esticar : undefined}>{secoes[s]?.(s === estica ? estilos.esticar : undefined)}</View>
+            : <Fragment key={s}>{secoes[s]?.(s === estica ? estilos.esticar : undefined)}</Fragment>))),
           ...c.blocos,
         ],
       };

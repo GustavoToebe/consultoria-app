@@ -1,5 +1,6 @@
 import * as Sharing from 'expo-sharing';
 
+import { bytesDoBlob } from '../api/bytesDoBlob';
 import type { TipoDoArquivoDoExame } from '../api/exames';
 import { nomeDoArquivoBaixado } from '../dominio/exames';
 import { novoArquivoTemporario } from '../offline/arquivosTemporarios';
@@ -11,7 +12,7 @@ import { novoArquivoTemporario } from '../offline/arquivosTemporarios';
 export async function baixarOriginal(baixar: () => Promise<Blob>, tipo: TipoDoArquivoDoExame, nome?: string): Promise<void> {
   const blob = await baixar();
   const arquivo = novoArquivoTemporario(nomeDoArquivoBaixado(tipo, nome));
-  arquivo.write(new Uint8Array(await blob.arrayBuffer()));
+  arquivo.write(new Uint8Array(await bytesDoBlob(blob)));
   if (!(await Sharing.isAvailableAsync())) throw new Error('Este aparelho não consegue abrir o arquivo.');
   const pdf = tipo !== 'JPEG';
   await Sharing.shareAsync(arquivo.uri, {

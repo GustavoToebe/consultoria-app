@@ -152,7 +152,7 @@ public class CuidadoService {
     public List<AnotacaoInterna> anotacoesInternas(UUID alunoId) {
         exigirAluno(alunoId);
         return cuidados.doAluno(alunoId).stream()
-                // A cópia das lesões (V700) pode ter trazido observação em branco: não é anotação.
+                // A cópia das lesões (V612) pode ter trazido observação em branco: não é anotação.
                 .filter(c -> c.getDados().anotacaoInterna() != null && !c.getDados().anotacaoInterna().isBlank())
                 .map(c -> {
                     DadosDoCuidado d = c.getDados();

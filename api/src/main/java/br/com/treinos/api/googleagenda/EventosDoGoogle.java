@@ -18,7 +18,8 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * O único ponto que monta o que sai do app: o título é só o tipo; nunca o título escrito, nome, observação ou contato.
+ * O único ponto que monta o que sai do app. Compromisso e retorno vão só com o tipo, nunca nome, observação ou contato; o
+ * evento pessoal leva o título escrito, a menos que a opção esteja desligada (aí quem chama o tira e vai "Compromisso").
  * A série de um evento pessoal vai como uma regra do Google (RRULE); a ocorrência cancelada ou remarcada vira data de
  * exceção (EXDATE) e a remarcada vai como um evento à parte.
  */
@@ -43,7 +44,7 @@ final class EventosDoGoogle {
 
     /** Evento pessoal, avulso ou a série inteira. */
     static GoogleCliente.Evento serie(String id, Serie s, List<Excecao> excecoes) {
-        return pessoal(id, s.data(), s.hora(), s.duracao(), s.local(), regra(s, excecoes));
+        return pessoal(id, s.titulo(), s.data(), s.hora(), s.duracao(), s.local(), regra(s, excecoes));
     }
 
     /**
@@ -64,7 +65,7 @@ final class EventosDoGoogle {
     static GoogleCliente.Evento ocorrencia(String id, Serie s, Excecao x) {
         boolean diaInteiro = x.diaInteiro() != null ? x.diaInteiro() : s.hora() == null;
         String local = x.local() == null ? s.local() : x.local().isEmpty() ? null : x.local();
-        return pessoal(id, x.dataNova() != null ? x.dataNova() : x.dataOriginal(),
+        return pessoal(id, x.titulo() != null ? x.titulo() : s.titulo(), x.dataNova() != null ? x.dataNova() : x.dataOriginal(),
                 diaInteiro ? null : x.hora() != null ? x.hora() : s.hora(),
                 x.duracao() != null ? x.duracao() : s.duracao(), local, List.of());
     }
@@ -74,10 +75,10 @@ final class EventosDoGoogle {
         return new GoogleCliente.Evento(id, "Retorno", null, null, data, data.plusDays(1), List.of());
     }
 
-    /** A ocorrência mudou algo que vai ao Google? Só título ou descrição não conta. */
+    /** A ocorrência mudou algo que vai ao Google? Descrição não conta; o título só quando ele vai (senão já veio tirado). */
     static boolean muda(Excecao x) {
         return !x.cancelada() && (x.dataNova() != null || x.diaInteiro() != null || x.hora() != null || x.duracao() != null
-                || x.local() != null);
+                || x.local() != null || x.titulo() != null);
     }
 
     /** Excluída ou remarcada: a data sai da série. */
@@ -85,15 +86,15 @@ final class EventosDoGoogle {
         return x.cancelada() || muda(x);
     }
 
-    private static GoogleCliente.Evento pessoal(String id, LocalDate data, LocalTime hora, Integer duracao, String local,
-                                                List<String> recorrencia) {
+    private static GoogleCliente.Evento pessoal(String id, String titulo, LocalDate data, LocalTime hora, Integer duracao,
+                                                String local, List<String> recorrencia) {
         Temporal inicio = data;
         Temporal fim = data.plusDays(1);
         if (hora != null && duracao != null) {
             inicio = data.atTime(hora).atZone(Fuso.BRASILIA).toInstant();
             fim = data.atTime(hora).atZone(Fuso.BRASILIA).toInstant().plusSeconds(duracao * 60L);
         }
-        return new GoogleCliente.Evento(id, "Compromisso", local, null, inicio, fim, recorrencia);
+        return new GoogleCliente.Evento(id, titulo == null ? "Compromisso" : titulo, local, null, inicio, fim, recorrencia);
     }
 
     static List<String> regra(Serie s, List<Excecao> excecoes) {

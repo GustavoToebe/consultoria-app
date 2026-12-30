@@ -1,9 +1,11 @@
+import { router } from 'expo-router';
 import { Archive, Banknote, Ellipsis, Landmark, type LucideIcon, Pencil, Smartphone, Trash2, WalletCards } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { ContaFinanceira, Contas, OrigemDoRecebimento, TipoDeConta, Transferencia } from '../../api/financeiroTipos';
 import { arquivarConta, definirContaPadrao, excluirConta, listarTransferencias } from '../../api/rotas';
+import { SEM_CONTA } from '../../dominio/filtrosDoFinanceiro';
 import { centavosParaTela, dataParaTela } from '../../dominio/formatos';
 import { contagemParaTela, contasParaEscolher, origensParaEscolher, ROTULO_DA_ORIGEM, ROTULO_DO_TIPO_DE_CONTA } from '../../dominio/movimentacoes';
 import { paginar, textoDaPagina } from '../../dominio/paginacao';
@@ -119,7 +121,13 @@ export function ContasDoFinanceiro({ podeAlterar, contas, acao, aoMudarAcao }: {
       {contas.erro ? <MensagemErro texto={textoDoErro(contas.erro)} erro={contas.erro} tentarDeNovo={contas.recarregar} /> : null}
       {semConta ? (
         <Alerta tom="atencao" titulo={`${semConta} sem conta`} texto="Ficam fora dos saldos até você dizer em que conta entraram ou saíram.">
-          {podeAlterar && ativas.length > 0 ? <View style={estilos.acaoDoAlerta}><Botao rotulo="Definir conta" tipo="secundario" aoTocar={() => setDefinindo(true)} /></View> : null}
+          {podeAlterar && ativas.length > 0 ? (
+            <View style={estilos.acaoDoAlerta}>
+              <Botao rotulo="Definir conta" tipo="secundario" aoTocar={() => setDefinindo(true)} />
+              {/* Um a um: o Extrato de todos os meses, só com o que está sem conta, com a caixa de marcar. */}
+              <Botao rotulo="Escolher um a um" tipo="secundario" aoTocar={() => router.setParams({ parte: undefined, conta: SEM_CONTA, mes: 'todos', de: undefined, ate: undefined, tipo: undefined, categoria: undefined, busca: undefined })} />
+            </View>
+          ) : null}
         </Alerta>
       ) : null}
       <View style={estilos.saldo} accessible accessibilityLabel={`Saldo somado: ${centavosParaTela(dados.saldoSomadoCentavos)}. Calculado pelo que está registrado no app, não pelo banco.`}>
@@ -232,7 +240,7 @@ function OndeCai({ dados, origens, podeAlterar, aoMudar, nomeDa }: {
 const estilos = StyleSheet.create({
   coluna: { gap: espaco(2) },
   saldo: { gap: espaco(0.25) },
-  acaoDoAlerta: { alignSelf: 'flex-start', marginTop: espaco(1) },
+  acaoDoAlerta: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1), marginTop: espaco(1) },
   cresce: { flexGrow: 1 },
   linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5) },
   textos: { flex: 1, minWidth: 0, gap: 2 },

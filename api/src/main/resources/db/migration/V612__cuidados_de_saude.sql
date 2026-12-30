@@ -1,4 +1,4 @@
--- Cuidados de saúde, entrega A1 (docs/planos/cuidados-de-saude.md). Número PROVISÓRIO: renumerar no merge com a main.
+-- Cuidados de saúde, entrega A1 (docs/planos/cuidados-de-saude.md).
 -- Dado de saúde (LGPD): nunca em log, auditoria, URL ou mensagem de erro.
 -- Tabelas novas e a cópia das lesões com a tabela travada (decisão 1): o classificador marca `quebra` de propósito, e o deploy para a
 -- API anterior antes (cerca de 1 min), para nada registrado no meio se perder. lesao_aluno fica parada, sem DROP; só a anonimização

@@ -98,6 +98,8 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
   const errosDaPagina: string[] = [];
   page.on('pageerror', (erro) => errosDaPagina.push(erro.stack ?? erro.message));
   await vigiarConfirmacoes(page);
+  // A academia na conta guarda o que o aparelho enviou, como o servidor: um GET depois do envio não pode "esquecer".
+  let academiaNaConta: Record<string, unknown> = { versao: 0, academia: null, equipamentos: {} };
   const mapa: RespostasApi = {
     'GET /actuator/health': { corpo: { status: 'UP' } },
     'GET /publico/configuracao': { corpo: { verificacaoHumana: false, siteKey: '', cadastroAberto: false } },
@@ -199,6 +201,8 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'DELETE /primeiros-passos/marcas/DISPENSADO': { status: 204 },
     // Sino (N4/N5): nada por ler e lista vazia nos testes que não conferem isso (`e2e/sino-*.spec.ts` trocam).
     'GET /notificacoes/contagem': { corpo: { naoLidas: 0 } },
+    // O cartão "Contas a pagar" do Início (quem vê o financeiro): sem nada a pagar, ele não aparece.
+    'GET /financeiro/a-pagar': { corpo: { itens: [], atrasadas: { valorCentavos: 0, quantidade: 0 }, hoje: { valorCentavos: 0, quantidade: 0 }, proximos7: { valorCentavos: 0, quantidade: 0 }, depois: { valorCentavos: 0, quantidade: 0 } } },
     'GET /notificacoes': { corpo: { itens: [], naoLidas: 0, novidades: null } },
     'PUT /alunos/{id}/tags': { corpo: [] },
     // Overtraining Pay do aluno: cartão pela página de pagamento do Asaas (nunca formulário no app); URL https fictícia.
@@ -233,6 +237,13 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'GET /alunos/{id}/placas': { corpo: [] },
     // Aparelhos do aluno (V270): nada no servidor; o envio do cadastro é aceito como veio.
     'GET /aluno/aparelhos': { corpo: [] },
+    // A academia na conta: nada lá ainda; o que o aparelho enviar é aceito.
+    'GET /aluno/academia': (_pedido, route) => json(route, academiaNaConta),
+    'POST /aluno/academia': (pedido, route) => {
+      const { versaoBase, ...academia } = pedido.corpo as { versaoBase: number } & Record<string, unknown>;
+      academiaNaConta = { ...academia, versao: versaoBase + 1 };
+      return json(route, { situacao: 'ACEITO', academia: academiaNaConta });
+    },
     'POST /aluno/aparelhos': (pedido, route) => {
       const { aparelhos } = pedido.corpo as { aparelhos: ({ id: string; versaoBase: number } & Record<string, unknown>)[] };
       return json(route, {

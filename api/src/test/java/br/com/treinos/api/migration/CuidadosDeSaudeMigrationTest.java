@@ -21,7 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * V700: cada lesão vira um cuidado de saúde com o mesmo id, na mesma consultoria e no mesmo aluno; a região só vira a da lista quando
+ * V612: cada lesão vira um cuidado de saúde com o mesmo id, na mesma consultoria e no mesmo aluno; a região só vira a da lista quando
  * é exatamente o texto que o app montava; lesao_aluno fica como estava. Só dados fictícios.
  */
 class CuidadosDeSaudeMigrationTest extends AbstractIntegrationTest {
@@ -39,13 +39,14 @@ class CuidadosDeSaudeMigrationTest extends AbstractIntegrationTest {
 
     @Test
     void copiaAsLesoesSemPerderNenhumaNemInventarRegiao() throws Exception {
-        String banco = "v700_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        String banco = "v612_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
         try {
             admin("postgres", "CREATE DATABASE " + banco);
-            flyway(banco).target("606").load().migrate();
+            // Até a anterior. A V611 é de outra branch: o "?" deixa o alvo valer também onde ela ainda não existe.
+            flyway(banco).target("611?").load().migrate();
             try (Connection c = DriverManager.getConnection(urlDe(banco), usuarioAdmin, senhaAdmin); Statement st = c.createStatement()) {
-                st.execute("insert into consultoria(id, nome, slug) values ('" + A + "', 'Consultoria fictícia A', 'v700-" + A + "'), ('"
-                        + B + "', 'Consultoria fictícia B', 'v700-" + B + "')");
+                st.execute("insert into consultoria(id, nome, slug) values ('" + A + "', 'Consultoria fictícia A', 'v612-" + A + "'), ('"
+                        + B + "', 'Consultoria fictícia B', 'v612-" + B + "')");
                 st.execute("insert into aluno(id, consultoria_id, nome) values ('" + ALUNO_A + "', '" + A + "', 'Aluno fictício A'), ('"
                         + ALUNO_B + "', '" + B + "', 'Aluno fictício B')");
                 usuario(st, USUARIO_A, A);
@@ -72,7 +73,7 @@ class CuidadosDeSaudeMigrationTest extends AbstractIntegrationTest {
                 esperadas.add(linha(B, "joelho Direito", "OUTRA", "joelho Direito", "-", "CONFIRMADO", false));
                 String antes = copiaDasLesoes(c);
 
-                assertThat(flyway(banco).target("700").load().migrate().migrationsExecuted).isEqualTo(1);
+                assertThat(flyway(banco).target("612").load().migrate().migrationsExecuted).isEqualTo(1);
 
                 assertThat(cuidados(c)).containsExactlyInAnyOrderElementsOf(esperadas);
                 assertThat(copiaDasLesoes(c)).isEqualTo(antes);
@@ -99,10 +100,10 @@ class CuidadosDeSaudeMigrationTest extends AbstractIntegrationTest {
         UUID alimentoB = UUID.randomUUID();
         UUID exercicioA = UUID.randomUUID();
         UUID exercicioB = UUID.randomUUID();
-        st.execute("insert into alimento(id, consultoria_id, nome, kcal) values ('" + alimentoA + "', '" + A + "', 'Item fictício V700', 1), "
-                + "('" + alimentoB + "', '" + B + "', 'Item fictício V700', 1)");
-        st.execute("insert into exercicio(id, consultoria_id, nome) values ('" + exercicioA + "', '" + A + "', 'Exercício fictício V700'), "
-                + "('" + exercicioB + "', '" + B + "', 'Exercício fictício V700')");
+        st.execute("insert into alimento(id, consultoria_id, nome, kcal) values ('" + alimentoA + "', '" + A + "', 'Item fictício V612', 1), "
+                + "('" + alimentoB + "', '" + B + "', 'Item fictício V612', 1)");
+        st.execute("insert into exercicio(id, consultoria_id, nome) values ('" + exercicioA + "', '" + A + "', 'Exercício fictício V612'), "
+                + "('" + exercicioB + "', '" + B + "', 'Exercício fictício V612')");
         String cuidado = um(c, "select id::text from cuidado_saude where consultoria_id = '" + A + "' limit 1");
         String evento = "insert into cuidado_evento(id, consultoria_id, cuidado_id, tipo, autor_id, exercicio_id) values (gen_random_uuid(), '"
                 + A + "', '" + cuidado + "', 'EDITADO', '";

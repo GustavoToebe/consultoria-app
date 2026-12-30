@@ -155,6 +155,12 @@ public final class RecorrenciaDeEvento {
         return !fora.containsAll(expandir(inicio, regra, inicio, ate == null ? ULTIMO_DIA : ate));
     }
 
+    /** {@link #ocorre} para quem só tem a regra como está no banco (o Google Agenda). */
+    public static boolean temNoDia(LocalDate inicio, TipoDeRecorrencia tipo, int mascara, LocalDate ate, Integer vezes,
+                                   LocalDate data) {
+        return ocorre(inicio, new Regra(tipo, dias(mascara), ate, vezes), data);
+    }
+
     /** {@code data} é um dia da regra (uma ocorrência possível, ainda que cancelada ou movida)? */
     static boolean ocorre(LocalDate inicio, Regra r, LocalDate data) {
         return !expandir(inicio, r, data, data).isEmpty();

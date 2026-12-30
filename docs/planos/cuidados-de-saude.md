@@ -370,6 +370,12 @@ regra mudou.
 - [ ] A1. **Cadastro único** (`cuidados-a1-cadastro`) — commits 3ff85a50d, c74f1d930 e 9953656c8; falta o lote (PR, CI) e a hora do merge
   - 30/12: API, V700 (provisória) e regra pura (`dominio/cuidados.ts`) prontas (`3ff85a50d`, `c74f1d930`);
     falta o limite do anexo no proxy da Central.
+  - 30/12: junção com o lote 6: a migration virou V612 (a V611 é do ciclo E3 e sobe antes ou junto); 274 migrations nesta branch,
+    275 com a V611.
+    Sobre a junção: typecheck e jest verdes; das classes Java só `ArquiteturaTest` tem resultado válido (as demais na CI).
+    E2e com 2 falhas em `ficha-colunas-equilibradas` (2560 e 3440), a decidir antes do merge: o cartão vazio de cuidados com as
+    liberações mede 412 px, e o melhor arranjo sobra 259 e 247 px (limite 240) com o Prazo de acesso na terceira coluna, quando
+    o teste também o exige embaixo do Plano contratado. Opções: atualizar o teste por mudança de regra ou enxugar o cartão vazio.
   - 30/12: telas prontas na pasta de trabalho, sem commit: cartão, folha, liberação médica, Resumo, fila "Para validar", download
     "Anotações internas (só equipe)", Ajuda, `docs/regras` e e2e. Guia do treinador em PDF regerado (em conflito no lote, gerar de novo).
   - Tabelas, migração das lesões, rotas, cartão e folha da ficha, liberação médica, `ver_cuidados_aluno`, fila "Para

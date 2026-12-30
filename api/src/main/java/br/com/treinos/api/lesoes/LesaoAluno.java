@@ -9,7 +9,7 @@ import org.hibernate.annotations.TenantId;
 import java.util.UUID;
 
 /**
- * O cadastro antigo de lesões, parado desde a V700 (os registros foram para {@code cuidado_saude}, com o mesmo id): ninguém grava nem
+ * O cadastro antigo de lesões, parado desde a V612 (os registros foram para {@code cuidado_saude}, com o mesmo id): ninguém grava nem
  * lê o conteúdo. Fica só porque as linhas ainda guardam dado de saúde, que a anonimização apaga, e prendem o aluno pela FK, que a
  * importação completa confere. Sai com a tabela, depois da conferência em produção.
  */

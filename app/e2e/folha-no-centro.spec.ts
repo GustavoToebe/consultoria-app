@@ -152,8 +152,8 @@ for (const [largura, altura, noTeto] of [[1280, 900, false], [390, 1400, false],
     await fixarHoje(page);
     const { errosDaPagina } = await simularApi(page, { ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estadoFinanceiro({ painel: PAINEL_COM_DADOS })) });
     await page.goto('/treinador/financeiro?aba=lancamentos');
-    // O cartão do resultado chega depois e empurra o botão: clicar antes dele cai no lugar errado.
-    await expect(page.getByText('Recebido das cobranças', { exact: true })).toBeVisible();
+    // Os totais do Extrato chegam depois e empurram a lista: esperar o estado dela.
+    await expect(page.getByText('Nenhuma movimentação neste período')).toBeVisible();
     await page.getByRole('button', { name: 'Novo lançamento' }).click();
     const folha = page.getByRole('dialog', { name: 'Novo lançamento' });
     await folha.getByLabel('Descrição').fill('Venda de camiseta');

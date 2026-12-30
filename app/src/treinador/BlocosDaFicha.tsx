@@ -1,10 +1,11 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useRef, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { abaixoDasColunas, colunaUnica, colunasDaAbaDados, colunasDoFormulario, formularioEmLinha, larguraMaximaDasColunas, ordemNumaColuna, pecaQueEstica, tetoDaColunaUnica, type ColunaDaAbaDados, type SecaoDosDados } from '../dominio/colunasDaFicha';
 import type { BlocoDaFicha } from '../dominio/fichaDoAluno';
 import { espaco, LARGURA_EDITOR_DE_CAMPOS } from '../tema/tokens';
 import { useFaixaMedidaDaTela } from '../ui/Tela';
+import { marcaDaPecaMovel, useColunasEquilibradas } from './useColunasEquilibradas';
 
 /**
  * Uma coluna da aba: as seções dos Dados que a abrem (postas pelo `DadosDoAluno`) e os blocos que vêm depois; `teto`, a largura
@@ -31,9 +32,11 @@ const VAO = espaco(3);
  * `compacta`): os Dados e, depois, Cuidados de saúde › Plano › Acesso › Prazo › Anamnese. Só aparece o que
  * `blocos` traz (`blocosDaAba`). Em duas colunas com a esquerda vazia (na
  * edição, sem o Plano contratado), uma coluna só, com os Cuidados de saúde, na largura que a esquerda teria (`colunaUnica`, 24/11).
+ * Desde 30/12, "Objetivo e observações" e "Prazo de acesso" vão para a coluna que deixa todas terminarem mais perto, medida
+ * uma vez com os dados na tela (`useColunasEquilibradas`).
  */
-export function BlocosDaFicha({ blocos, largura, editando, bloco }: {
-  blocos: readonly BlocoDaFicha[];
+export function BlocosDaFicha({ alunoId, blocos, largura, editando, bloco }: {
+  alunoId: string; blocos: readonly BlocoDaFicha[];
   /** A ficha está editando os Dados: as seções saem das colunas (o formulário fica em cima). */
   editando: boolean;
   /** Largura medida da aba: decide entre duas e três colunas. */
@@ -46,9 +49,10 @@ export function BlocosDaFicha({ blocos, largura, editando, bloco }: {
 }) {
   const faixa = useFaixaMedidaDaTela();
   const tem = (b: BlocoDaFicha) => blocos.includes(b);
+  const raiz = useRef<View>(null);
+  const arranjo = useColunasEquilibradas(raiz, faixa ? colunasDaAbaDados(faixa, largura, VAO, blocos) : null, { alunoId, largura, vao: VAO, parado: editando });
   // Sem a medida da `Tela`, espera: montar numa coluna e remontar em duas buscaria tudo de novo.
   if (!faixa) return null;
-  const arranjo = colunasDaAbaDados(faixa, largura, VAO, blocos);
   const maximo = larguraMaximaDasColunas(arranjo, VAO, faixa);
   // Numa só (a esquerda vazia), na largura que a esquerda teria nas duas.
   const formulario = colunasDoFormulario(arranjo);
@@ -63,13 +67,15 @@ export function BlocosDaFicha({ blocos, largura, editando, bloco }: {
       : (editando ? 0 : c.secoes.length) === 0 && c.blocos.length === 1 ? c.blocos[0] : null;
     return {
       secoes: c.secoes, proporcao: c.proporcao, teto, noFormulario: formulario?.[i], formularioEmLinha: emLinha, arranjo: c,
-      blocos: c.blocos.map((b) => <Fragment key={b}>{bloco(b, undefined, b === estica)}</Fragment>),
+      blocos: c.blocos.map((b) => (b === 'prazoDeAcesso'
+        ? <View key={b} style={b === estica ? estilos.cresce : undefined} {...marcaDaPecaMovel(b)}>{bloco(b, undefined, b === estica)}</View>
+        : <Fragment key={b}>{bloco(b, undefined, b === estica)}</Fragment>)),
     };
   });
   return (
     // Em duas colunas (normal e larga) a aba ocupa a largura do conteúdo (D1, 25/11); em três, cada coluna para no editor de
     // campos; com a coluna única, ela e os Cuidados de saúde (o formulário de edição tem a mesma largura da leitura, 25/11).
-    <View style={[estilos.aba, { maxWidth: maximo }]}>
+    <View ref={raiz} style={[estilos.aba, { maxWidth: maximo }]}>
       {tem('dadosDoAluno') ? bloco('dadosDoAluno', colunas) : colunas ? <ColunasDaFicha colunas={colunas.map((c) => ({ conteudo: c.blocos, proporcao: c.proporcao, teto: c.teto }))} /> : null}
       {/* Embaixo das colunas, na largura delas somada (ou na da coluna única): a Anamnese (15/12) e, em duas colunas, os
           Cuidados de saúde (em três, eles ficam no meio, e a Anamnese ocupa as três, sem o teto de cada coluna). O embrulho fica sempre, para
@@ -106,4 +112,5 @@ const estilos = StyleSheet.create({
   aba: { gap: VAO },
   colunas: { flexDirection: 'row', alignItems: 'stretch', gap: VAO },
   coluna: { minWidth: 0, gap: VAO },
+  cresce: { flexGrow: 1 },
 });
