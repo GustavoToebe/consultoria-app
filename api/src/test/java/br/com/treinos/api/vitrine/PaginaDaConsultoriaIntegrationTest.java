@@ -126,6 +126,14 @@ class PaginaDaConsultoriaIntegrationTest extends AbstractIntegrationTest {
         api.post("/alunos/" + c.aluno() + "/acesso/desativar", c.admin(), Map.of(), 200);
     }
 
+    private void inativar(Conta c) throws Exception {
+        api.patch("/alunos/" + c.aluno() + "/situacao", c.admin(), Map.of("ativo", false), 200);
+    }
+
+    private String hashDoLink(Conta c) {
+        return jdbc.queryForObject("select hash from link_de_retirada where aluno_id = ?", String.class, c.aluno());
+    }
+
     private void nascimento(UUID aluno, LocalDate data) {
         jdbc.update("update aluno set data_nascimento = ? where id = ?", data, aluno);
     }
@@ -629,6 +637,36 @@ class PaginaDaConsultoriaIntegrationTest extends AbstractIntegrationTest {
         api.post("/alunos/" + c.aluno() + "/anonimizar", c.admin(), Map.of("nomeConfirmado", "Ana de Souza Modelo"), 200);
         retirarPeloLink(novo, 404);
         assertThat(contar("avaliacao_da_consultoria", c)).isZero();
+    }
+
+    @Test
+    void inativarOCadastroMandaOLinkUmaVezSo() throws Exception {
+        Conta c = conta();
+        Conta semNada = conta();
+        Conta desativada = conta();
+        avaliar(c, 5, "Texto.", "NOME", true);
+        avaliar(desativada, 4, "Texto.", "NOME", true);
+        String email = emailDeAcesso(c);
+
+        inativar(c);
+        inativar(semNada);
+        assertThat(links(c)).isEqualTo(1);
+        assertThat(links(semNada)).isZero();
+
+        // Link novo teria outro hash: repetir a inativação ou desativar o acesso depois não manda outro.
+        String enviado = hashDoLink(c);
+        inativar(c);
+        assertThat(hashDoLink(c)).isEqualTo(enviado);
+        desativar(c);
+        assertThat(hashDoLink(c)).isEqualTo(enviado);
+        retirarPeloLink(aguardarLink(email, 1), true, false, 204);
+        assertThat(contar("avaliacao_da_consultoria", c)).isZero();
+
+        // Na ordem inversa também não.
+        desativar(desativada);
+        String daDesativacao = hashDoLink(desativada);
+        inativar(desativada);
+        assertThat(hashDoLink(desativada)).isEqualTo(daDesativacao);
     }
 
     /** Autoriza as fotos e põe um antes e depois; devolve o id dele. */

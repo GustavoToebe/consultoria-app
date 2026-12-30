@@ -4,6 +4,7 @@ import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
 import br.com.treinos.api.agente.ProvedorDoAgente;
 import br.com.treinos.api.agente.ProvedorDoAgenteDeTeste;
+import br.com.treinos.api.agente.UsoDoProvedor;
 import br.com.treinos.api.equipe.CatalogoPermissoes;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -92,12 +93,16 @@ class ReferenciaIntegrationTest extends AbstractIntegrationTest {
 
     /** A resposta de uma busca que devolveu {@code endereco}. */
     private void busca(String endereco, String texto) {
+        busca(endereco, texto, ProvedorDoAgenteDeTeste.USO);
+    }
+
+    private void busca(String endereco, String texto, UsoDoProvedor uso) {
         ArrayNode c = json.createArrayNode();
         c.addObject().put("type", "server_tool_use").put("name", "web_search").put("id", "srvtoolu_1");
         c.addObject().put("type", "web_search_tool_result").put("tool_use_id", "srvtoolu_1").putArray("content")
                 .addObject().put("type", "web_search_result").put("url", endereco);
         c.addObject().put("type", "text").put("text", texto);
-        ProvedorDoAgenteDeTeste.enfileirar(new ProvedorDoAgente.Resposta(c, "end_turn", ProvedorDoAgenteDeTeste.USO));
+        ProvedorDoAgenteDeTeste.enfileirar(new ProvedorDoAgente.Resposta(c, "end_turn", uso));
     }
 
     @Test
@@ -167,6 +172,19 @@ class ReferenciaIntegrationTest extends AbstractIntegrationTest {
         assertThat(ProvedorDoAgenteDeTeste.ENVIADOS.getFirst())
                 .contains("web_search_20250305", "\"max_uses\":1", "\"allowed_domains\":[\"exemplo.org\"]", NOTICIA)
                 .doesNotContain("abc123");
+    }
+
+    @Test
+    void naoCobraMaisQueOPrevistoMostradoNaTela() throws Exception {
+        saldo(50);
+        long antes = disponivel();
+        long previsto = api.get("/posts/referencia", admin, 200).get("creditosDoLink").asLong();
+        // A busca gastou muito além do previsto.
+        busca("https://exemplo.org/noticias/rotina-de-treino/", "Matéria sobre organizar a rotina.",
+                new UsoDoProvedor(100_000, 1_500, 0, 0));
+
+        assertThat(enviar(admin, NOTICIA, null, 200).get("creditos").asLong()).isEqualTo(previsto);
+        assertThat(disponivel()).isEqualTo(antes - previsto);
     }
 
     @Test

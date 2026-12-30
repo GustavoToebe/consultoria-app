@@ -179,7 +179,7 @@ aprovados pelo Gustavo em 30/12. Os dois estão no aviso, na versão 2026-12-30.
 ### Decisões desta parte (Claude, a confirmar)
 - Menos de 4 vídeos aprovados conta como dia sem resultado: ficam os anteriores.
 - O YouTube só é buscado com o assistente disponível no servidor (a análise é escrita pela IA).
-- Créditos: print 2; notícia com previsão de 14 (tokens mais US$ 0,01 da busca), cobrando o usado. Sem idempotência: a tela trava
+- Créditos: print 2; notícia com previsão de 14 (tokens mais US$ 0,01 da busca), cobrando o usado, sem passar do previsto na tela. Sem idempotência: a tela trava
   o botão.
 - Só com o texto, sem link nem print, o pedido vai direto ao Over sem gastar. Link recusado sem cobrança, com texto escrito, segue
   só com o texto.

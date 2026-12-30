@@ -18,7 +18,7 @@ antes e depois autorizados, equipe e "Quero conversar". Aprovado pelo Gustavo em
 | 6 | Rosto | Sem a autorização do rosto, a equipe tem de afirmar `semRosto` (não há detecção de rosto) | agente, 29/12 |
 | 7 | Alunos ativos | Só com a chave ligada; de 10 em 10, para baixo (abaixo de 10, exato) | rascunho da nuvem |
 | 10 | Menor de idade | Avalia só como anônimo e não autoriza fotos | Gustavo, 29/12 |
-| 11 | Acesso desativado | A avaliação e as fotos já publicadas ficam; o aluno retira uma ou as duas por link seguro no e-mail. Excluir ou anonimizar o aluno tira as duas. Resultado novo não entra e o e-mail de acesso não troca (com avaliação ou fotos) sem reativar | Gustavo, 29/12; revisão de segurança |
+| 11 | Acesso desativado ou cadastro inativo | A avaliação e as fotos já publicadas ficam; o aluno retira uma ou as duas por link seguro no e-mail. Excluir ou anonimizar o aluno tira as duas. Resultado novo não entra e o e-mail de acesso não troca (com avaliação ou fotos) sem reativar | Gustavo, 29/12; revisão de segurança |
 | 12 | Cartão da equipe | Especialidades do perfil, sem campo novo; sem especialidade, nada | Gustavo, 29/12 |
 | 13 | Endereços | A aba fica em `/profissionais?aba=consultorias` e a página em `/consultorias/{codigo}`; `/consultorias` sozinho continua a lista de lojas | agente, 29/12 |
 | 14 | Ordem | Só com botões de subir e descer, sem arrastar | agente, 29/12 |

@@ -602,7 +602,13 @@ public class AlunoService {
         if (aluno.getUsuarioId() != null) {
             // Acesso desativado pela equipe (MANUAL) não volta com a situação do aluno: só "Reativar acesso" libera o usuário.
             // A pausa por atraso (ATRASO) não mexe no login e também sobrevive a inativar e reativar: só quitar ou "Reativar acesso" a tira.
-            usuarios.buscarParaAlterar(aluno.getUsuarioId()).ifPresent(u -> u.alterarAtivo(ativo && !desativadoPelaEquipe));
+            usuarios.buscarParaAlterar(aluno.getUsuarioId()).ifPresent(u -> {
+                // Só na passagem de quem entrava para quem não entra: repetir, ou já desativado, não manda outro link.
+                if (!ativo && u.isAtivo()) {
+                    retirada.aoDesativar(aluno.getId(), u.getEmail());
+                }
+                u.alterarAtivo(ativo && !desativadoPelaEquipe);
+            });
             if (!ativo) {
                 push.apagarDoUsuario(aluno.getConsultoriaId(), aluno.getUsuarioId());
                 usuarios.findById(aluno.getUsuarioId()).ifPresent(acessoRetirado::encerrarSessoes);

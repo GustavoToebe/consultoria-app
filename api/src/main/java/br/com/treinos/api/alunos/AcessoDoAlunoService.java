@@ -165,10 +165,13 @@ public class AcessoDoAlunoService {
             return alunoService.detalheDe(aluno); // já MANUAL
         }
         aluno.desativarAcesso(quando, MotivoDoAcessoDesativado.MANUAL);
+        boolean entrava = usuario.isAtivo(); // o inativo já recebeu o link de retirada na inativação
         usuario.alterarAtivo(false);
         usuarios.saveAndFlush(usuario);
         auditoria.registrarEvento("ALUNO_ACESSO_DESATIVADO", "ALUNO", aluno.getId(), RESUMO_DESATIVADO);
-        retirada.aoDesativar(aluno.getId(), usuario.getEmail());
+        if (entrava) {
+            retirada.aoDesativar(aluno.getId(), usuario.getEmail());
+        }
         encerrarAcesso(usuario);
         return alunoService.detalheDe(aluno);
     }

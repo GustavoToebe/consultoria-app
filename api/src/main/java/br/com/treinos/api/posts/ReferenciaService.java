@@ -149,7 +149,9 @@ public class ReferenciaService {
                 BigDecimal gasto = CustoDoAgente.usd(resposta.uso(), ModeloDoOver.HAIKU)
                         .add(USD_POR_BUSCA.multiply(BigDecimal.valueOf(buscas(resposta.conteudo()))));
                 long cobrado = transacao.execute(s -> {
-                    long total = creditos.liquidar(reserva, CustoDoAgente.creditos(gasto, propriedades));
+                    // O previsto mostrado na tela é o teto: o que passar dele não é cobrado.
+                    long total = creditos.liquidar(reserva,
+                            Math.min(CustoDoAgente.creditos(gasto, propriedades), reserva.total()));
                     auditoria.registrarEvento("POST_REFERENCIA_LIDA", "CONSULTORIA", TenantContext.get(),
                             comPrint ? "Leu um print com IA para um post." : "Leu uma notícia com IA para um post.");
                     return total;
