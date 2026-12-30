@@ -143,7 +143,7 @@ for (const largura of LARGURAS) {
       await expect(faixa.getByText('Texto fictício da folicular.')).toBeVisible();
       await faixa.getByRole('button', { name: 'Próxima fase' }).click();
       await expect(faixa.getByRole('button', { name: 'Ovulatória, 09 a 11/01' })).toHaveAttribute('aria-pressed', 'true');
-      await expect(faixa.getByText('Você ainda não escreveu um texto para esta fase em Padrões do acompanhamento.')).toBeVisible();
+      await expect(faixa.getByText('Sem texto da consultoria para esta fase.')).toBeVisible();
       await faixa.getByRole('button', { name: 'Previsão da menstruação, 23 a 25/01' }).click();
       await expect(faixa.getByText('Previsão da menstruação, 23 a 25/01')).toBeVisible();
       await semEstourar(page);
@@ -207,6 +207,17 @@ for (const largura of LARGURAS) {
       await abrir(page);
       await expect(page.getByText(/Ciclo menstrual|Ciclo nas próximas semanas/)).toHaveCount(0);
     }
+  });
+
+  test(`retirou o compartilhamento com a ficha aberta: a folha não abre (${largura})`, async ({ page }) => {
+    let retirou = false;
+    await montar(page, largura, (_p, route) => json(route, retirou ? NAO : TUDO));
+    await abrirFicha(page);
+    await expect(linhaDaFicha(page)).toBeVisible();
+    retirou = true;
+    await page.getByRole('button', { name: 'Ver ciclo' }).click();
+    await expect(page.getByText('A aluna não compartilha o ciclo')).toBeVisible();
+    await expect(folha(page)).toHaveCount(0);
   });
 
   test(`falha do servidor: a linha diz e tenta de novo (${largura})`, async ({ page }) => {

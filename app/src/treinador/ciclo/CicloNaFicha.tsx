@@ -32,7 +32,7 @@ export function useCicloDoTreinador(alunoId: string | null | undefined) {
   const dados = resposta?.situacao === 'COMPARTILHA' ? resposta : null;
   // Recusa (sem acesso) não é falha: some, como o módulo desligado, que já tira o `ver`.
   const falhou = ver && !!carga.erro && valeTentarDeNovo(carga.erro) && !ehCicloDesligado(carga.erro);
-  return { dados, naoCompartilha: resposta?.situacao === 'NAO_COMPARTILHA', falhou, recarregar: carga.recarregar };
+  return { dados, naoCompartilha: resposta?.situacao === 'NAO_COMPARTILHA', falhou, carregando: carga.carregando, recarregar: carga.recarregar };
 }
 
 /**
@@ -58,8 +58,9 @@ export function LinhaDoCicloNaFicha({ alunoId, sexo }: { alunoId: string; sexo?:
       nota={notas.length ? <>{notas.map((n) => <Texto key={n} variante="pequeno" numerico>{n}</Texto>)}</> : undefined}
       acoes={(
         <>
-          <Botao rotulo="Ver ciclo" tipo="secundario" tamanho="pequeno" aoTocar={() => setAberto(true)} />
-          {aberto ? <FolhaDoCiclo dados={ciclo.dados} aoFechar={() => setAberto(false)} /> : null}
+          {/* A folha só abre com a resposta de agora: a aluna pode ter retirado o compartilhamento depois da leitura. */}
+          <Botao rotulo="Ver ciclo" tipo="secundario" tamanho="pequeno" aoTocar={() => { ciclo.recarregar(); setAberto(true); }} />
+          {aberto && !ciclo.carregando ? <FolhaDoCiclo dados={ciclo.dados} aoFechar={() => setAberto(false)} /> : null}
         </>
       )} />
   );

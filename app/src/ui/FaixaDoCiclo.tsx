@@ -93,7 +93,7 @@ export function FaixaDoCiclo({ faixa, textos }: {
               </View>
             </View>
             {texto ? <TextoFormatado texto={texto} />
-              : aberto.fase && textos !== undefined ? <Texto variante="pequeno">Você ainda não escreveu um texto para esta fase em Padrões do acompanhamento.</Texto> : null}
+              : aberto.fase && textos !== undefined ? <Texto variante="pequeno">Sem texto da consultoria para esta fase.</Texto> : null}
           </View>
         </>
       ) : null}
