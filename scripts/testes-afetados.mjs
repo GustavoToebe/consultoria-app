@@ -67,8 +67,8 @@ export function citaRota(fonte, { partes, layout }) {
   const pedaco = (p) => (p.startsWith('[') ? String.raw`(?:\$\{[^}]+\}|[^/'"\x60?\s\\]+)` : p.replace(/[.*+^$()|]/g, '\\$&'));
   const fim = layout ? String.raw`(?=['"\x60?#/\\])` : String.raw`(?=['"\x60?#\\]|/['"\x60?#])`;
   const casa = (lista) => new RegExp(`\\\\?/${lista.map(pedaco).join('\\\\?/')}${fim}`).test(fonte);
-  // Também o endereço de cima: o spec pode abrir a lista e chegar à tela clicando.
-  return casa(partes) || (partes.length > 2 && partes.at(-1).startsWith('[') && casa(partes.slice(0, -1)));
+  // Também o endereço de cima, em rota aninhada: o spec pode abrir a lista (ou a tela de antes) e chegar clicando.
+  return casa(partes) || (partes.length > 2 && casa(partes.slice(0, -1)));
 }
 
 const memoria = new WeakMap(); // o mesmo spec é consultado uma vez por arquivo mudado
@@ -220,6 +220,10 @@ function proprio() {
   const rota = rotaDe('app/src/app/treinador/alunos/[id].tsx');
   assert.ok(citaRota('page.goto(`/treinador/alunos/${ALUNO_ID}?aba=ficha`)', rota));
   assert.ok(citaRota("page.goto('/treinador/alunos')", rota), 'a lista leva à ficha');
+  const salvar = rotaDe('app/src/app/aluno/sessao/[uid]/salvar.tsx');
+  assert.ok(citaRota("page.goto('/aluno/sessao/sx?data=2026-10-19')", salvar), 'a tela de antes leva ao salvar');
+  assert.ok(!citaRota("page.goto('/aluno/sessao/sx/sxe1')", salvar), 'tela irmã não conta');
+  assert.ok(!citaRota("page.goto('/treinador')", rotaDe('app/src/app/treinador/agenda.tsx')), 'só rota aninhada aceita o pai');
   assert.ok(!citaRota("page.goto('/treinador/agenda')", rota));
   assert.ok(!citaRota("page.goto('/treinador/alunos')", rotaDe('app/src/app/treinador/index.tsx')));
   assert.ok(citaRota("page.goto('/treinador/agenda')", rotaDe('app/src/app/treinador/_layout.tsx')), 'layout vale para baixo');
