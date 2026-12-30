@@ -61,8 +61,7 @@ async function transacionar<T>(modo: IDBTransactionMode, usar: (deposito: IDBObj
   }
 }
 
-/** Falha é engolida: a próxima varredura tenta de novo. */
-const apagarOnde = (sai: (uri: string, guardada: Guardada) => boolean): Promise<void> =>
+const apagarOuFalhar = (sai: (uri: string, guardada: Guardada) => boolean): Promise<void> =>
   noDeposito('readwrite', (deposito) => {
     const pedido = deposito.openCursor();
     pedido.onsuccess = () => {
@@ -71,7 +70,10 @@ const apagarOnde = (sai: (uri: string, guardada: Guardada) => boolean): Promise<
       if (sai(String(cursor.key), cursor.value as Guardada)) cursor.delete();
       cursor.continue();
     };
-  }).then(() => undefined, () => undefined);
+  }).then(() => undefined);
+
+/** Falha é engolida: a próxima varredura tenta de novo. */
+const apagarOnde = (sai: (uri: string, guardada: Guardada) => boolean): Promise<void> => apagarOuFalhar(sai).catch(() => undefined);
 
 export async function guardarMidiaLocal(usuarioId: string, origemUri: string, _tipo: TipoDeMidia, arquivo?: Blob | null): Promise<string> {
   if (arquivo && (await midiaSoNaAba())) {
@@ -116,7 +118,15 @@ export async function apagarTodasAsMidiasLocais(usuarioId: string): Promise<void
   encerrados.add(usuarioId);
   emMemoria.clear();
   soNaAba.clear();
-  await apagarOnde((_, guardada) => guardada.usuarioId === usuarioId);
+  // Sem IndexedDB nada foi ao disco.
+  if (typeof indexedDB === 'undefined') return;
+  try {
+    // Rejeita quando não apaga: quem pediu o "Sair e apagar" não pode ouvir que apagou.
+    await apagarOuFalhar((_, guardada) => guardada.usuarioId === usuarioId);
+  } catch (erro) {
+    encerrados.delete(usuarioId);
+    throw erro;
+  }
 }
 
 /**

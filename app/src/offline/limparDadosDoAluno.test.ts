@@ -12,7 +12,8 @@ jest.mock('../aluno/treinoForaDoApp/notificacoes', () => ({ removerNotificacoesD
 jest.mock('../aluno/atualizacao/fotos/fotosLocais', () => ({ apagarTodasAsFotosLocais: jest.fn(() => Promise.resolve()) }));
 jest.mock('../aluno/atualizacao/fotos/configuracaoSalva', () => ({ esquecerConfiguracaoDeFotos: jest.fn(() => Promise.resolve()) }));
 jest.mock('./arquivoDeMidia', () => ({ apagarTodasAsMidiasLocais: jest.fn() }));
-jest.mock('./filasRetidas', () => ({ registrarFilaRetida: jest.fn(() => Promise.resolve()) }));
+jest.mock('./filasRetidas', () => ({ registrarFilaRetida: jest.fn(() => Promise.resolve()), esquecerFilaRetida: jest.fn(() => Promise.resolve()) }));
+jest.mock('./armazenamento', () => ({ asyncStorage: { chaves: async () => [], apagar: async () => undefined } }));
 jest.mock('./abrirRepositorio', () => ({ abrirRepositorio: jest.fn() }));
 
 function repositorioFalso() {
@@ -45,7 +46,7 @@ describe('limparDadosDoAluno', () => {
       throw new Error('sem acesso');
     });
     const outro = repositorioFalso();
-    await expect(limparDadosDoAluno('u1', 'excluida', outro as unknown as RepositorioLocal)).resolves.toBeUndefined();
+    await expect(limparDadosDoAluno('u1', 'excluida', outro as unknown as RepositorioLocal)).rejects.toThrow('sem acesso');
     expect(outro.apagarTudo).toHaveBeenCalledTimes(1);
   });
 

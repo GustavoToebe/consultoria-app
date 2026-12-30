@@ -132,7 +132,7 @@ export function descreverNaoEnviados(
   diasDeMobilidade = 0,
   diasDeAgua = 0,
   { marcacao = 0, notas = 0, fotos = 0, videos = 0, aparelhos = 0, cardios = 0 }: OutrosNaoEnviados = {},
-): { texto: string; enviado: string; esse: string; ele: string; sera: string } | null {
+): { texto: string; enviado: string; esse: string; ele: string; sera: string; vai: string } | null {
   const partes = [
     treinos > 0 ? { texto: contado(treinos, 'treino', 'treinos'), feminino: false, plural: treinos > 1 } : null,
     diasDeMobilidade > 0 ? { texto: `mobilidade de ${dias(diasDeMobilidade)}`, feminino: true, plural: false } : null,
@@ -152,6 +152,7 @@ export function descreverNaoEnviados(
   return {
     texto: textos.length > 2 ? `${textos.slice(0, -1).join(', ')} e ${textos[textos.length - 1]}` : textos.join(' e '),
     enviado: plural ? (feminino ? 'enviadas' : 'enviados') : feminino ? 'enviada' : 'enviado',
+    vai: plural ? 'serão' : 'será',
     esse: registros === 1 ? 'esse registro' : 'esses registros',
     ele: plural ? (feminino ? 'elas' : 'eles') : feminino ? 'ela' : 'ele',
     sera: plural ? (feminino ? 'serão apagadas' : 'serão apagados') : feminino ? 'será apagada' : 'será apagado',
@@ -180,4 +181,22 @@ export function avisoAoSairComPendencias(
     ? `Você tem ${texto}. ${apaga ? `Sair ${outros.digitados === 1 ? 'o apaga' : 'os apaga'}: abra o app e salve antes.` : `Se sair, o que foi digitado ${guardado}.`}`
     : null;
   return [envio, digitado, cardio].filter(Boolean).join(' ') || null;
+}
+
+/** O que "Sair e apagar deste aparelho" perde; nulo = nada por enviar, e o painel não oferece a opção. */
+export function perdaAoApagar(
+  treinos: number,
+  diasDeMobilidade = 0,
+  diasDeAgua = 0,
+  outros: OutrosNaoEnviados = {},
+): string | null {
+  const d = descreverNaoEnviados(treinos, diasDeMobilidade, diasDeAgua, outros);
+  const digitado = textoDosDigitados(outros.digitados);
+  if (!d && !digitado) return null;
+  const fila = d ? `${d.texto} não ${d.vai} ${d.enviado}.` : null;
+  return [
+    fila && fila.charAt(0).toUpperCase() + fila.slice(1),
+    digitado && `Você ${d ? 'também ' : ''}perde ${digitado}.`,
+    outros.cardioEmAndamento ? 'O cardio em andamento também é apagado.' : null,
+  ].filter(Boolean).join(' ');
 }

@@ -233,6 +233,29 @@ it('"Excluir minha conta" com a resposta lenta não mexe em quem entrou depois, 
   expect(await chaves()).toEqual([]);
 });
 
+it('"Sair e apagar" não deixa nada do aluno: nem fila, nem preferência, nem a marca de retida', async () => {
+  jest.mocked(apagarTodasAsMidiasLocais).mockClear();
+  comProvedor()();
+  await AsyncStorage.setItem(`${CHAVE}preferencias`, '{}');
+  await Renderer.act(async () => sessao().sair({ apagar: true }));
+  expect(sessao().situacao).toBe('anonimo');
+  expect((await AsyncStorage.getAllKeys()).filter((c) => c.includes('aluno-1'))).toEqual([]);
+  expect(await AsyncStorage.getItem('treinos:filasRetidas')).toBeNull();
+  expect(apagarTodasAsMidiasLocais).toHaveBeenCalledWith('aluno-1');
+});
+
+it('"Sair e apagar" que não consegue apagar a foto rejeita: a sessão continua e a fila fica', async () => {
+  comProvedor()();
+  jest.mocked(apagarTodasAsMidiasLocais).mockRejectedValueOnce(new Error('preso'));
+  jest.mocked(limparSessaoLocal).mockClear();
+  await Renderer.act(async () => {
+    await expect(sessao().sair({ apagar: true })).rejects.toThrow('preso');
+  });
+  expect(sessao().situacao).toBe('autenticado');
+  expect(limparSessaoLocal).not.toHaveBeenCalled();
+  expect(await AsyncStorage.getItem(`${CHAVE}registros`)).not.toBeNull();
+});
+
 describe('treinador na tela de bloqueio, sem o `LembretesDoTreinador` montado', () => {
   const aluno = mockLogin.usuario;
   beforeAll(() => {

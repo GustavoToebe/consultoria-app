@@ -891,7 +891,7 @@ const ALUNO: Guia = {
       itens: [
         { titulo: 'Registro no aparelho', texto: 'Cada série marcada, item de mobilidade marcado e cardio registrado é gravado na hora no aparelho.' },
         { titulo: 'Envio', texto: 'Com conexão, o app envia sozinho. Reenviar não duplica o registro.' },
-        { titulo: 'Antes de sair da conta', texto: 'Se sair com treinos, marcas de mobilidade ou cardios ainda não enviados, o envio fica guardado neste aparelho por até 30 dias e segue quando você entrar de novo. No computador marcado como compartilhado, sair apaga: sincronize antes. O cardio ainda em andamento é apagado ao sair.' },
+        { titulo: 'Antes de sair da conta', texto: 'Com internet, o app tenta enviar o que falta antes de sair; se enviar tudo, sai direto. Se sobrar algo, toque em **Sair e guardar**: o envio fica neste aparelho por até 30 dias e segue quando você entrar de novo. Em aparelho emprestado, use **Sair e apagar deste aparelho**: o app diz o que se perde, pede confirmação e apaga a fila, os rascunhos, as fotos e os vídeos; o que não foi enviado não tem volta. No computador marcado como compartilhado, sair apaga: sincronize antes. O cardio ainda em andamento é apagado ao sair.' },
       ],
     },
     {

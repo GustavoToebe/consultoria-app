@@ -4,6 +4,7 @@ import * as rotas from '../api/rotas';
 import { avisarBancoMaisNovo } from '../desktop/estadoDaAtualizacao';
 import { apagarDadosDaSessaoLocal } from '../dominio/encerrarSessaoLocal';
 import { apagarTodasAsMidiasLocais } from '../offline/arquivoDeMidia';
+import { varrerFilasRetidas } from '../offline/filasRetidas';
 import { limparDadosDoAluno } from '../offline/limparDadosDoAluno';
 import { SessaoProvider, useSessao } from './SessaoProvider';
 
@@ -117,7 +118,7 @@ jest.mock('../offline/filasRetidas', () => ({
   esquecerFilaRetida: jest.fn(async () => undefined),
 }));
 jest.mock('../offline/arquivoDeMidia', () => ({ apagarTodasAsMidiasLocais: jest.fn(async () => undefined) }));
-jest.mock('../offline/limparDadosDoAluno', () => ({ limparDadosDoAluno: jest.fn(async () => undefined) }));
+jest.mock('../offline/limparDadosDoAluno', () => ({ limparDadosDoAluno: jest.fn(async () => undefined), apagarArquivosDoAluno: jest.fn(async () => undefined) }));
 jest.mock('../offline/arquivosTemporarios', () => ({ apagarArquivosTemporarios: jest.fn() }));
 jest.mock('../pdf/logoEmMemoria', () => ({ limparLogosEmMemoria: jest.fn() }));
 jest.mock('./armazenamentoSeguro', () => ({ lerRefresh: jest.fn(async () => null) }));
@@ -470,6 +471,48 @@ describe('SessaoProvider — banco que o "Sair" do aluno guarda no desktop', () 
     expect(mockApagarBanco).toHaveBeenCalledTimes(vezes);
     expect(apagarTodasAsMidiasLocais).toHaveBeenCalledTimes(vezes);
     expect(await AsyncStorage.getItem(CHAVE_RETIDO)).toEqual(vezes ? null : expect.any(String));
+  });
+
+  it('"Sair e apagar" com envio pendente: o banco sai na hora, sem prazo guardado', async () => {
+    const sessao = await montar();
+    sessao().aoSair(jest.fn(async () => undefined), true);
+    comFila(diasAtras(1));
+
+    await Renderer.act(async () => sessao().sair({ apagar: true }));
+
+    expect(mockApagarBanco).toHaveBeenCalledWith(CONTA);
+    expect(await AsyncStorage.getItem(CHAVE_RETIDO)).toBeNull();
+  });
+
+  it('computador compartilhado: o banco que um "Sair" guardou sai ao abrir, com a foto e o vídeo', async () => {
+    await AsyncStorage.setItem(CHAVE_COMPUTADOR_COMPARTILHADO, 'true');
+    await AsyncStorage.setItem(CHAVE_RETIDO, diasAtras(2));
+    mockRenovarSessao.mockResolvedValueOnce(null as never);
+
+    await montar();
+
+    expect(mockApagarBanco).toHaveBeenCalledWith(CONTA);
+    expect(apagarTodasAsMidiasLocais).toHaveBeenCalledWith('treinador-1');
+  });
+
+  it('computador compartilhado: recusado pelo Rust, tenta o banco de novo sem repetir a da mídia', async () => {
+    await AsyncStorage.setItem(CHAVE_COMPUTADOR_COMPARTILHADO, 'true');
+    await AsyncStorage.setItem(CHAVE_RETIDO, diasAtras(2));
+    mockRenovarSessao.mockResolvedValue(null as never);
+    mockApagarBanco.mockRejectedValueOnce(new Error('outra conta aberta'));
+
+    await montar();
+    expect(await AsyncStorage.getItem('treinos:banco_a_apagar:consultoria-99:treinador-1')).toBe('1');
+    await montar();
+
+    expect(mockApagarBanco).toHaveBeenCalledTimes(2);
+    expect(apagarTodasAsMidiasLocais).toHaveBeenCalledTimes(1);
+  });
+
+  it('a varredura da abertura sabe quem é o dono do perfil salvo', async () => {
+    await AsyncStorage.setItem('treinos:perfil', JSON.stringify({ usuario: mockLogin.usuario }));
+    await montar();
+    expect(varrerFilasRetidas).toHaveBeenCalledWith({ dono: 'treinador-1' });
   });
 
   it('o login do dono tira a marca', async () => {
