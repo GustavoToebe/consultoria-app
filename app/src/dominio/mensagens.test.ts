@@ -121,6 +121,7 @@ describe('a conversa', () => {
 
   it('o motivo do envio nunca mostra o código da Meta', () => {
     expect(motivoDoEnvio({ situacao: 'NAO_ENVIADA', motivo: 'META_131047' })).toBe('O WhatsApp recusou o envio.');
+    expect(motivoDoEnvio({ situacao: 'NAO_ENVIADA', motivo: 'DEMOROU' })).toBe('Demorou demais na fila e não saiu.');
     expect(motivoDoEnvio({ situacao: 'CONFERIR', motivo: null })).toContain('Pode ter chegado');
     expect(motivoDoEnvio({ situacao: 'LIDA', motivo: null })).toBeNull();
   });

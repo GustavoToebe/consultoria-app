@@ -197,6 +197,7 @@ export function motivoDoEnvio(m: Pick<MensagemDaConversa, 'situacao' | 'motivo'>
   if (m.situacao !== 'NAO_ENVIADA') return null;
   switch (m.motivo) {
     case 'SEM_RESPOSTA': return 'Não deu para falar com o servidor.';
+    case 'DEMOROU': return 'Demorou demais na fila e não saiu.';
     case 'DESCONECTADO': return 'O WhatsApp da consultoria está desconectado.';
     case 'SEM_TELEFONE': return 'O WhatsApp não informou o telefone desta pessoa.';
     case 'FORA_DA_JANELA': return 'Passaram 24 horas da última mensagem desta pessoa.';

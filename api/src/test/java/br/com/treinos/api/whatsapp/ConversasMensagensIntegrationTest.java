@@ -528,6 +528,56 @@ class ConversasMensagensIntegrationTest extends WhatsAppIntegrationTestBase {
     }
 
     @Test
+    void renovarOTokenDoMesmoNumeroNaoDescartaOQueEstavaNaCaixa() throws Exception {
+        ligar();
+        UUID consultoria = consultoriaDe(admin);
+        String conta = jdbc.queryForObject("select waba_id from whatsapp_conversas_conexao where consultoria_id = ?", String.class,
+                consultoria);
+        jdbc.update("update whatsapp_conversas_conexao set conectada_em = now() - interval '1 hour', "
+                + "recebe_desde = now() - interval '1 hour' where consultoria_id = ?", consultoria);
+        long antes = Instant.now().minusSeconds(1800).getEpochSecond();
+        receber(mensagem(telefoneQualquer(), wamid(), antes, "text", Map.of("body", "antes da renovação")));
+        reconectar(conta);
+        fila.rodar();
+        assertThat(conversas(admin)).hasSize(1);
+
+        // Desconectou e voltou: o que era de antes pode ser de quando o número era de outra consultoria.
+        jdbc.update("update whatsapp_conversas_conexao set recebe_desde = now() - interval '1 hour' where consultoria_id = ?", consultoria);
+        receber(mensagem(telefoneQualquer(), wamid(), antes, "text", Map.of("body", "antes da volta")));
+        api.delete("/whatsapp/conversas/conexao", admin, 204);
+        reconectar(conta);
+        fila.rodar();
+        assertThat(linhas("whatsapp_conversas_evento", consultoria)).isZero();
+        assertThat(conversas(admin)).hasSize(1);
+    }
+
+    private void reconectar(String conta) throws Exception {
+        long versao = api.get("/whatsapp/conversas/conexao", admin, 200).path("versao").asLong();
+        api.put("/whatsapp/conversas/conexao", admin,
+                Map.of("phoneNumberId", numero, "wabaId", conta, "accessToken", token, "versao", versao), 200);
+    }
+
+    @Test
+    void envioParadoMaisDe15MinutosNaoSaiSozinho() throws Exception {
+        ligar();
+        receber(texto(telefoneQualquer(), wamid(), "oi"));
+        fila.rodar();
+        String id = conversas(admin).getFirst().path("id").asString();
+        JsonNode velha = enviar(id, "ficou na fila", 200);
+        jdbc.update("update whatsapp_conversas_envio set criado_em = now() - interval '16 minutes' where consultoria_id = ?",
+                consultoriaDe(admin));
+        fila.rodar();
+        assertThat(mensagemDe(id, velha).path("situacao").asString()).isEqualTo("NAO_ENVIADA");
+        assertThat(mensagemDe(id, velha).path("motivo").asString()).isEqualTo("DEMOROU");
+        assertThat(saidas()).isEmpty();
+
+        api.post("/whatsapp/conversas/" + id + "/mensagens/" + velha.path("id").asString() + "/reenviar", admin, null, 200);
+        fila.rodar();
+        assertThat(mensagemDe(id, velha).path("situacao").asString()).isEqualTo("ENVIADA");
+        assertThat(saidas()).hasSize(1);
+    }
+
+    @Test
     void desativarODonoApagaOToken() throws Exception {
         ligar();
         JsonNode segundo = outroAdministrador();

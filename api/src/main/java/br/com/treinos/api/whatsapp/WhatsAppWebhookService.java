@@ -91,15 +91,19 @@ public class WhatsAppWebhookService {
         return desafio;
     }
 
-    /** O {@code POST}: confere a assinatura do corpo cru e só então o interpreta. */
-    @Transactional
-    public void receber(byte[] corpo, String assinatura) {
+    /** Antes de abrir transação (e de pedir conexão ao banco): o tamanho e a assinatura do corpo cru. */
+    public void conferir(byte[] corpo, String assinatura) {
         if (corpo.length > maximoDoCorpo()) {
             throw new CorpoExcedidoException();
         }
         if (!assinaturaValida(corpo, assinatura)) {
             throw new UnauthorizedException("Assinatura inválida.", "ASSINATURA_INVALIDA");
         }
+    }
+
+    /** Interpreta o corpo e grava. Quem chama já passou por {@link #conferir}. */
+    @Transactional
+    public void receber(byte[] corpo) {
         JsonNode raiz;
         try {
             raiz = json.readTree(corpo);

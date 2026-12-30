@@ -3,7 +3,6 @@ package br.com.treinos.api.agente.ferramentas;
 import br.com.treinos.api.atencao.RegrasAtencaoProperties;
 import br.com.treinos.api.ciclo.CicloProperties;
 import br.com.treinos.api.contratos.ContratosProperties;
-import br.com.treinos.api.conversas.ConversasProperties;
 import br.com.treinos.api.dominioemail.DominioDeEmailProperties;
 import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.fotos.FotosProperties;
@@ -17,6 +16,7 @@ import br.com.treinos.api.retorno.RetornoProperties;
 import br.com.treinos.api.vitrine.VitrineProperties;
 import br.com.treinos.api.whatsapp.WhatsAppProperties;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
@@ -110,7 +110,9 @@ class FerramentasDeAjuda implements GrupoDeFerramentas {
     FerramentasDeAjuda(JsonMapper json, CicloProperties ciclo, RetornoProperties retorno, VitrineProperties vitrine, ContratosProperties contratos,
                        GoogleAgendaProperties google, DominioDeEmailProperties dominio, WhatsAppProperties whatsapp, FotosProperties fotos,
                        RegrasAtencaoProperties atencao, PagamentosProperties pagamentos, InfinitePayProperties infinitePay, KiwifyProperties kiwify,
-                       AsaasProperties asaas, PushProperties push, ConversasProperties conversas) {
+                       AsaasProperties asaas, PushProperties push,
+                       // Só a chave: o assistente não depende do pacote das conversas (ArquiteturaTest).
+                       @Value("${treinos.whatsapp-conversas.habilitado:false}") boolean conversas) {
         this(json, desligadas(Map.ofEntries(Map.entry("ciclo", ciclo.habilitado()), Map.entry("retorno", retorno.habilitado()),
                 Map.entry("vitrine", vitrine.habilitada()), Map.entry("loja", vitrine.lojaEfetiva()), Map.entry("marketplace", vitrine.marketplaceEfetivo()),
                 Map.entry("contratos", contratos.habilitado()), Map.entry("googleAgenda", google.habilitado()), Map.entry("dominioDeEmail", dominio.habilitado()),
@@ -119,7 +121,7 @@ class FerramentasDeAjuda implements GrupoDeFerramentas {
                 Map.entry("kiwify", pagamentos.habilitado() && kiwify.habilitado()), Map.entry("asaas", pagamentos.habilitado() && asaas.habilitado()),
                 Map.entry("push", push.habilitado()),
                 // Fora de RECURSOS de propósito: desligada, nem o nome aparece.
-                Map.entry("whatsappConversas", conversas.habilitado()))));
+                Map.entry("whatsappConversas", conversas))));
     }
 
     /** {@code chavesDesligadas}: recursos desligados nesta instalação (as chaves de {@code RECURSOS}). */

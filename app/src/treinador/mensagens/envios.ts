@@ -4,7 +4,7 @@ import { ErroApi } from '../../api/cliente';
 import { enviarMensagemDoWhatsApp } from '../../api/rotas';
 import type { MensagemDaConversa } from '../../api/tipos';
 import { devolverAoRascunho, type EnvioNoAparelho } from '../../dominio/mensagens';
-import { aoConfirmarNaSessao, gravarNaSessao, lerDaSessao, lerNaVersao, useVersaoDaSessao } from '../../ui/cacheDaSessao';
+import { aoConfirmarNaSessao, gravarNaSessao, lerDaSessao, lerNaVersao, marcaDaSessao, useVersaoDaSessao } from '../../ui/cacheDaSessao';
 
 /**
  * Rascunho e envios sem resposta de cada conversa, só na memória da sessão (somem ao sair da conta e ao recarregar): trocar de
@@ -58,7 +58,10 @@ export function enviarNaFila(conversaId: string, envio: EnvioNoAparelho, aoTermi
   const devolver = aoConfirmarNaSessao((texto: string) => guardarRascunho(conversaId, devolverAoRascunho(texto, lerRascunho(conversaId))));
   const semEste = (envios: EnvioNoAparelho[]) => envios.filter((e) => e.idDoAparelho !== envio.idDoAparelho);
   mudar((envios) => [...semEste(envios), { ...envio, falhou: false }]);
+  const mesmaSessao = marcaDaSessao();
   fila = fila.then(async () => {
+    // Saiu da conta enquanto esperava a vez: o POST sairia com o token de quem entrou depois.
+    if (!mesmaSessao()) return;
     try {
       const mensagem = await enviarMensagemDoWhatsApp(conversaId, { idDoAparelho: envio.idDoAparelho, texto: envio.texto });
       aoTerminar({ mensagem });

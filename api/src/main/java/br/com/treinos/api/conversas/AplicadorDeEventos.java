@@ -61,7 +61,7 @@ class AplicadorDeEventos {
         }
         Instant quando = hora(m.path("timestamp").asString(""));
         // A Meta reentrega por dias: o que é de antes desta conexão pode ser de quando o número era de outra consultoria.
-        if (!quando.plusSeconds(1).isAfter(conexao.getConectadaEm())) {
+        if (!quando.plusSeconds(1).isAfter(conexao.getRecebeDesde())) {
             return;
         }
         String telefone = m.path(peloCelular ? "to" : "from").asString("");

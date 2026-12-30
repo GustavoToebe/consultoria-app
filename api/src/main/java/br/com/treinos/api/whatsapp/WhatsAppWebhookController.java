@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.concurrent.Semaphore;
 
 /**
  * Rotas públicas que a Meta chama (webhook). A autoridade não é um login: o {@code GET} confere o verify token e o {@code POST}
@@ -21,11 +22,15 @@ import java.io.InputStream;
  * reinterpretaria antes da assinatura): 64 KiB só com os avisos e 3 MiB com as conversas, fora do limite geral de 1 MiB
  * ({@code LimiteDoWebhookDaMeta}). É a exceção ao {@link ExigeWhatsApp}: o webhook também serve as
  * conversas, então responde 503 só com as duas chaves desligadas ({@link WhatsAppWebhookService#exigirLigado}).
+ * Como é anônima e o corpo é grande, só {@value #CORPOS_AO_MESMO_TEMPO} são lidos e tratados por vez: sem vaga, 503 e a Meta reentrega.
  */
 @RestController
 public class WhatsAppWebhookController {
 
+    static final int CORPOS_AO_MESMO_TEMPO = 8;
+
     private final WhatsAppWebhookService webhook;
+    private final Semaphore vagas = new Semaphore(CORPOS_AO_MESMO_TEMPO);
 
     public WhatsAppWebhookController(WhatsAppWebhookService webhook) {
         this.webhook = webhook;
@@ -51,12 +56,20 @@ public class WhatsAppWebhookController {
         if (http.getContentLengthLong() > maximo) {
             throw new CorpoExcedidoException();
         }
-        byte[] corpo;
-        try (InputStream entrada = http.getInputStream()) {
-            // Um byte a mais que o teto basta para saber que passou; o resto não é lido.
-            corpo = entrada.readNBytes(maximo + 1);
+        if (!vagas.tryAcquire()) {
+            throw new WhatsAppIndisponivelException();
         }
-        webhook.receber(corpo, assinatura);
+        try {
+            byte[] corpo;
+            try (InputStream entrada = http.getInputStream()) {
+                // Um byte a mais que o teto basta para saber que passou; o resto não é lido.
+                corpo = entrada.readNBytes(maximo + 1);
+            }
+            webhook.conferir(corpo, assinatura);
+            webhook.receber(corpo);
+        } finally {
+            vagas.release();
+        }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).build();
     }
 }

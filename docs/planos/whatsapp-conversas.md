@@ -75,7 +75,9 @@ Situação: Em andamento · Onde: worktree `consultoria-app-mensagens-2`, ramo `
   (`MetaCliente.VERSAO_DA_API`); os exemplos novos usam `v27.0`. Conferir o prazo da `v23.0` antes de ligar.
 
 ## Banco
-- V620 (PR 2; era V451): `whatsapp_conversas_evento` (caixa do webhook) e `whatsapp_conversas_envio` (fila de envio); só tabelas novas.
+- V620 e V621 (PR 2; eram a V451; classificador: `compativel`): `whatsapp_conversas_evento` (caixa do webhook) com a coluna
+  `whatsapp_conversas_conexao.recebe_desde` (`NOT NULL DEFAULT now()`, desde quando a mensagem é aceita), e `whatsapp_conversas_envio`
+  (fila de envio). Uma tabela nova com FK por arquivo.
 - V441 `whatsapp_conversas_conexao`, V442 `whatsapp_conversa`, V443 `whatsapp_mensagem`: já na `main` (PR 1), **não renumerar nem editar**;
   só tabelas novas (classificador: `compativel`). Texto só em `texto_cifrado`; telefone e nome do contato em claro, como no cadastro do aluno (a busca e o
   casamento precisam deles).
@@ -147,6 +149,9 @@ nome nunca no endereço.
   exemplo conferido.
 - Um evento ainda na caixa no momento da anonimização, ou reentregue pela Meta depois dela, recria uma conversa sem cadastro com o
   telefone e o texto da pessoa. Resolver antes de ligar a chave.
+- Antes de ligar, **decisão do dono pendente** (não implementada): vincular a conversa sozinho só a aluno, deixando interessado como
+  sugestão, porque o telefone do interessado vem do link público.
+- Antes de ligar, **decisão do dono pendente** (não implementada): consultoria suspensa continua ou não recebendo mensagens.
 - Contato que a Meta só identifica por `user_id` (sem telefone) não recebe resposta nem é achado pela anonimização (vínculo à mão no PR 5).
 - Não assinar `history`, `smb_app_state_sync` nem `smb_message_echoes` na Meta antes do PR que os processa.
 - Proposta de retenção (a confirmar): guardar até a pessoa apagar, a consultoria sair ou o aluno ser anonimizado.
@@ -173,8 +178,8 @@ nome nunca no endereço.
 
 ## Retomada
 - Feito: PR 1 (commit no ramo `mensagens-servidor`), PR 2 (ramo `mensagens-conversas`) e as telas (ramo `mensagens-telas`, sobre
-  `b31043c70`, sem commit); testes das classes da área verdes.
+  `b31043c70`, commit `c270ba9bd`), a `main` de 30/12 neste ramo e as correções da revisão; testes das classes da área verdes.
   `typecheck`, `lint`, `jest` (inclusive a paridade do catálogo de permissões) e `mvn verify` inteiro ficam para o lote.
 - Próximo passo: revisão independente (migrations, tenant, permissão, webhook e LGPD) e fila de lotes; depois T-003 e as telas de T-005 e T-006.
 - Vale enquanto: a documentação da Meta acima (29/12/2026) e a `main` trazida em 30/12 (merge neste ramo). V441 a V443 são definitivas (já na `main`);
-  a antiga V451 virou V620, com o total nos testes e em `docs/regras/api-migrations.md` em 270.
+  a antiga V451 virou V620 e V621, com o total nos testes e em `docs/regras/api-migrations.md` em 271.

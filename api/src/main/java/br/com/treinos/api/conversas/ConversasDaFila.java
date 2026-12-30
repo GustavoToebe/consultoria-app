@@ -26,7 +26,8 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * O job das conversas: aplica os eventos guardados pelo webhook e envia o que está na fila, só com a chave ligada. Cada item roda na
+ * O job das conversas: aplica os eventos guardados pelo webhook e envia o que está na fila, só com a chave ligada (apagar o evento
+ * vencido vale sempre). Cada item roda na
  * consultoria dele, com a transação dentro. A chamada à Meta é fora de transação e nunca se repete sozinha quando o resultado é
  * incerto. Log só com a classe da exceção ou o código: o detalhe do banco traz telefone.
  */
@@ -41,6 +42,8 @@ public class ConversasDaFila {
     static final int SEGUNDOS_SEM_CONCLUIR = 120;
     static final Duration ESPERA_PELO_ID = Duration.ofMinutes(2);
     static final Duration LIMITE_DE_TAXA = Duration.ofMinutes(5);
+    /** Parado mais que isto na fila (job fora do ar, chave desligada), já não sai sozinho: quem escreveu decide de novo. */
+    static final Duration VALIDADE_DO_ENVIO = Duration.ofMinutes(15);
 
     private record Preparo(String motivo, String token, String numero, String para, String texto, String respondeA) {
         static Preparo recusado(String motivo) {
@@ -98,8 +101,9 @@ public class ConversasDaFila {
         }
     }
 
-    /** Uma rodada. Chave desligada = não faz nada. Os testes a chamam à mão. */
+    /** Uma rodada. Chave desligada = só apaga o que venceu. Os testes a chamam à mão. */
     public void rodar() {
+        fila.apagarEventosVencidos();
         if (!propriedades.habilitado()) {
             return;
         }
@@ -108,7 +112,6 @@ public class ConversasDaFila {
     }
 
     private void processarEventos() {
-        fila.apagarEventosVencidos();
         for (FilaDasConversas.Evento e : fila.eventosProntos(EVENTOS_POR_RODADA)) {
             try {
                 Set<UUID> novas = naConsultoria(e.consultoriaId(), () -> aplicar(e));
@@ -211,6 +214,9 @@ public class ConversasDaFila {
         Mensagem m = mensagens.findById(e.mensagemId()).orElse(null);
         if (m == null || m.getSituacao() != SituacaoDaMensagem.ENVIANDO) {
             return null;
+        }
+        if (e.criadoEm().isBefore(Instant.now().minus(VALIDADE_DO_ENVIO))) {
+            return Preparo.recusado("DEMOROU");
         }
         Conversa c = conversas.findById(m.getConversaId()).orElseThrow();
         ConexaoDeConversas conexao = conexoes.findFirstBy().filter(ConexaoDeConversas::temToken)
