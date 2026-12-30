@@ -377,9 +377,12 @@ for (const largura of [390, 1280]) {
     expect(await fundo('Ombro direito')).not.toBe('rgba(0, 0, 0, 0)');
     if (emTabela) expect(await fundo('Joelho esquerdo')).toBe('rgba(0, 0, 0, 0)');
     // A ativa vem antes da recuperada (no celular, no cartão do topo).
-    const ativa = (await caixaParada(page.getByText('Ombro direito', { exact: true })))!;
-    const recuperada = (await caixaParada(page.getByText('Joelho esquerdo', { exact: true })))!;
-    expect(ativa.y).toBeLessThan(recuperada.y);
+    // Repete até as colunas de cima assentarem (30/12: uma peça pode trocar de coluna ~300 ms depois dos dados, e a lista sobe).
+    await expect(async () => {
+      const ativa = (await caixaParada(page.getByText('Ombro direito', { exact: true })))!;
+      const recuperada = (await caixaParada(page.getByText('Joelho esquerdo', { exact: true })))!;
+      expect(ativa.y).toBeLessThan(recuperada.y);
+    }).toPass({ timeout: 10_000 });
     // Observação com rótulo, em duas linhas, e o texto inteiro ao pedir.
     const observacao = page.getByLabel(`Cuidados no treino: ${OBSERVACAO_LONGA}`);
     await expect(observacao).toBeVisible();
