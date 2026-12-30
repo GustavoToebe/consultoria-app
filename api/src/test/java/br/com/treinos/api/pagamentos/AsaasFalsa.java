@@ -15,7 +15,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
@@ -218,7 +218,7 @@ public final class AsaasFalsa implements AutoCloseable {
         }
         p.status = novoStatus;
         if ("RECEIVED".equals(novoStatus) || "CONFIRMED".equals(novoStatus)) {
-            p.confirmedDate = LocalDate.now(ZoneOffset.UTC);
+            p.confirmedDate = LocalDate.now(ZoneId.of("America/Sao_Paulo")); // o Asaas real responde na data de Brasília
         }
     }
 
@@ -235,7 +235,7 @@ public final class AsaasFalsa implements AutoCloseable {
         String id = "pay_fake_" + seqPagamento.incrementAndGet();
         PagamentoFake p = new PagamentoFake(id, billingType, value, externalReference, 1, status);
         if ("RECEIVED".equals(status) || "CONFIRMED".equals(status)) {
-            p.confirmedDate = LocalDate.now(ZoneOffset.UTC);
+            p.confirmedDate = LocalDate.now(ZoneId.of("America/Sao_Paulo")); // o Asaas real responde na data de Brasília
         }
         pagamentos.put(id, p);
         return id;
