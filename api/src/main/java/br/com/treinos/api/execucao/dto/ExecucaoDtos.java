@@ -127,7 +127,7 @@ public final class ExecucaoDtos {
     public record SuporteDeAnilhas(String nome, List<AnilhaNoSuporte> anilhas) {
     }
 
-    /** Posição do seletor de resistência (came): o {@code id} fica ao renomear; o rótulo é a cópia daquele dia. */
+    /** Posição da alavanca de resistência (came): o {@code id} fica ao renomear; o rótulo é a cópia daquele dia. */
     public record PerfilDeResistencia(String id, String rotulo) {
     }
 
@@ -169,7 +169,7 @@ public final class ExecucaoDtos {
      * {@code placas}/{@code pesoDaPlacaKg}: registro em placas com o peso usado naquele dia; nulos = em kg.
      * {@code cargaExtra}: a composição digitada (a {@code carga} é a soma em kg); nulo = carga simples.
      * {@code montagem}: aparelho, ajustes e anilhas daquele dia; nulo = sem aparelho ou sem {@code ALUNO_SENSIVEL_LER}.
-     * {@code perfilId}: a posição do seletor, sem o nome; vem mesmo sem a permissão, para não comparar posições diferentes.
+     * {@code perfilId}: a posição da alavanca, sem o nome; vem mesmo sem a permissão, para não comparar posições diferentes.
      */
     public record SerieFeita(UUID id, UUID serieUid, String tipo, boolean trabalho, BigDecimal carga, String unidade,
                              Integer repeticoes, boolean concluida, String observacao, List<EtapaRegistrada> etapas,
@@ -224,7 +224,7 @@ public final class ExecucaoDtos {
     public record VistoDaTroca(Instant vistoEm) {
     }
 
-    /** Um por data e posição do seletor; {@code perfil} ("Inclinado A · Perfil 5") é texto do aluno, dado sensível. */
+    /** Um por data e posição da alavanca; {@code perfil} ("Inclinado A · Perfil 5") é texto do aluno, dado sensível. */
     public record ProgressoPonto(LocalDate data, BigDecimal maiorCargaTrabalho, Integer repeticoes, String perfilId, String perfil) {
     }
 

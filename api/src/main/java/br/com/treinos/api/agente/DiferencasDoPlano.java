@@ -40,7 +40,9 @@ final class DiferencasDoPlano {
             Map.entry("fatorCorrecao", "Fator de correção"), Map.entry("fatorCoccao", "Fator de cocção"),
             Map.entry("diaSemana", "Dia da semana"), Map.entry("cardio", "Cardio"), Map.entry("modo", "Modo"), Map.entry("valor", "Valor"),
             Map.entry("titulo", "Título"), Map.entry("texto", "Texto"), Map.entry("modalidade", "Modalidade"), Map.entry("videoUrl", "Vídeo"),
-            Map.entry("manual", "Item manual"));
+            Map.entry("manual", "Item manual"),
+            Map.entry("perfilDeResistencia", "Perfil de resistência"), Map.entry("divisao", "Divisão do peso"),
+            Map.entry("percentual", "Percentual"), Map.entry("recado", "Recado para o aluno"));
 
     private DiferencasDoPlano() {
     }

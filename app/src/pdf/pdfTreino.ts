@@ -1,4 +1,4 @@
-import type { Configuracao, ConteudoTreino, ExercicioPlano, Marca, Serie, Sessao } from '../api/tipos';
+import type { Configuracao, ConteudoTreino, ExercicioPlano, Marca, PerfilPrescrito, Serie, Sessao } from '../api/tipos';
 import { agrupar, descreverGrupo } from '../dominio/agrupamento';
 import type { UnidadeDeCarga } from '../dominio/unidadeDeCarga';
 import { estruturaDaSerie, linhasDasEtapas, ROTULO_DA_OBSERVACAO_DA_SERIE } from '../dominio/resumoDaSerie';
@@ -7,6 +7,7 @@ import { gruposDaSessao } from '../dominio/combinacoes';
 import { rotuloDescanso } from '../dominio/descanso';
 import { DIAS_SEMANA } from '../dominio/editorTreino';
 import { textoExecucao } from '../dominio/execucaoDoExercicio';
+import { textoDoPerfil } from '../dominio/perfilDeResistencia';
 import { dataParaTela } from '../dominio/formatos';
 import {
   explicacaoDaCombinacao,
@@ -81,13 +82,23 @@ export function seriesDoPdf(e: Pick<ExercicioPlano, 'series'>, config: Configura
     if (descanso) detalhes.push(`Descanso depois da série: ${descanso}`);
     const observacao = primeira.alvoExtra?.trim();
     if (observacao) detalhes.push(`${ROTULO_DA_OBSERVACAO_DA_SERIE}: ${observacao}`);
+    detalhes.push(...linhasDoPerfil(primeira.perfilDeResistencia, 'Perfil desta série'));
     return { linha: descreverGrupo(g, config, { etapasAParte: true, semObservacao: true, unidade }), detalhes };
   });
 }
 
-/** Coluna "Obs": só a observação do exercício (a técnica fica nas séries e no glossário, sem repetir). */
+/** O pedido do treinador e o recado; nada preenchido, nada sai. */
+function linhasDoPerfil(perfil: PerfilPrescrito | null | undefined, rotulo: string): string[] {
+  const texto = textoDoPerfil(perfil);
+  const recado = perfil?.recado?.trim();
+  return [texto && `${rotulo}: ${texto}`, recado && `Recado: ${recado}`].filter((x): x is string => !!x);
+}
+
+/** Coluna "Obs": a observação do exercício e o perfil de resistência dele (a técnica fica nas séries e no glossário, sem repetir). */
 export function obsDoExercicio(e: ExercicioPlano): string[] {
-  return [e.observacao, e.progressao ? null : 'Foco em controle, não em carga'].filter((x): x is string => !!x);
+  // Se toda série tem o próprio, o do exercício não vale para nenhuma.
+  const doExercicio = !e.series?.length || e.series.some((s) => !s.perfilDeResistencia) ? linhasDoPerfil(e.perfilDeResistencia, 'Perfil de resistência') : [];
+  return [e.observacao, e.progressao ? null : 'Foco em controle, não em carga', ...doExercicio].filter((x): x is string => !!x);
 }
 
 const TEXTO_RIR =

@@ -26,6 +26,7 @@ import { LinkTexto } from '../../ui/LinkTexto';
 import { useRolagem } from '../../ui/RolagemComTopo';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
+import { TextoDoAparelho } from '../../ui/TextoDoAparelho';
 import { useCarregar } from '../../ui/useCarregar';
 import { useUnidadeDeCarga } from '../../ui/unidadeDeCargaEmUso';
 import { pesosDasPlacas } from '../placasNaFicha';
@@ -205,8 +206,9 @@ function Exercicio({ exercicio: e, cardioDaSerie, primeiro }: {
   const unidade = useUnidadeDeCarga();
   const anterior = textoDoAnterior(e.anterior, unidade);
   const detalhes: [string, string | null][] = [
-    ['Em placas', pesosDasPlacas(e.series)], ['Carga extra', montagensDaCargaExtra(e.series)], ['Aparelho', montagensDoAparelho(e.series, unidade)],
+    ['Em placas', pesosDasPlacas(e.series)], ['Carga extra', montagensDaCargaExtra(e.series)],
   ];
+  const aparelhos = montagensDoAparelho(e.series, unidade);
   let nota: ReactNode = null;
   if (e.nota?.texto) nota = <TextoDoAluno rotulo={ROTULO_DA_NOTA} texto={e.nota.texto} dor={!!e.nota.dor} />;
   else if (e.nota) nota = <View style={estilos.linha}><Selo texto={SELO_COM_NOTA} /><Texto variante="pequeno">{SEM_PERMISSAO_PARA_O_TEXTO}</Texto></View>;
@@ -225,6 +227,7 @@ function Exercicio({ exercicio: e, cardioDaSerie, primeiro }: {
       {/* Linha própria: ao lado das séries ele parecia ser o "antes" da primeira (o aquecimento). */}
       {anterior && e.series.length ? <Texto variante="pequeno" style={TABULAR}>{anterior}</Texto> : null}
       {detalhes.map(([rotulo, texto]) => (texto ? <Texto key={rotulo} variante="pequeno" style={TABULAR}>{`${rotulo}: ${texto}`}</Texto> : null))}
+      {aparelhos ? <TextoDoAparelho style={TABULAR} texto={aparelhos} /> : null}
       {nota}
     </View>
   );

@@ -73,4 +73,16 @@ class DiferencasDoPlanoTest {
     private static Previa previa(JsonNode antes, JsonNode depois) {
         return new Previa(AgenteAlteracao.TREINO, UUID.randomUUID(), UUID.randomUUID(), 1, (ObjectNode) antes, (ObjectNode) depois);
     }
+
+    @Test
+    void perfilDeResistenciaApareceComRotuloEmPortugues() {
+        String treino = "{'sessoes':[{'uid':'s','nome':'A','exercicios':[{'uid':'e','nome':'Exercício fictício'%s}]}]}";
+
+        var r = DiferencasDoPlano.treino(no(treino.formatted("")), no(treino.formatted(
+                ",'perfilDeResistencia':{'divisao':[{'nome':'Alongado','percentual':100}],'recado':'recado fictício'}")));
+
+        assertThat(r).hasSize(1);
+        assertThat(r.getFirst().depois()).contains("Perfil de resistência", "Divisão do peso", "Percentual 100",
+                "Recado para o aluno recado fictício");
+    }
 }
