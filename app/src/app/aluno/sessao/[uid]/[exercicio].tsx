@@ -255,8 +255,8 @@ export default function ExercicioDaSessao() {
       <View style={estilos.nome}>
         <View style={estilos.nomeTexto}>
           <TituloDoExercicio nome={e.nome} />
-          {trocado ? <Texto numerico variante="suave">{data === dia.hoje ? 'Só hoje' : `Só em ${dataCurta(data)}`} · no lugar de {principal.nome}</Texto> : null}
-          {data !== dia.hoje ? <Texto numerico variante="suave">Registro de {dataCurta(data)}</Texto> : null}
+          {trocado ? <Texto numerico>{data === dia.hoje ? 'Só hoje' : `Só em ${dataCurta(data)}`} · no lugar de {principal.nome}</Texto> : null}
+          {data !== dia.hoje ? <Texto numerico>Registro de {dataCurta(data)}</Texto> : null}
         </View>
         <TrocarSoHoje principal={principal} doDia={e} podeTrocar={dia.podeTrocar(principal)} outroDia={data === dia.hoje ? undefined : dataCurta(data)}
           aoEscolher={(exercicioId) => setEscolha({ chave: chaveDaEscolha, exercicioId })} />

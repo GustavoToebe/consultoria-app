@@ -169,7 +169,7 @@ function blocoSessao(s: Sessao, config: Configuracao, unidade: UnidadeDeCarga, n
   // Sem dia fixo: acrescenta "2x na semana" só se o nome ainda não diz.
   const dia = rotuloDoDia(s);
   const titulo = s.diaSemana || s.nome.toLowerCase().includes(dia.toLowerCase()) ? s.nome : `${s.nome} (${dia})`;
-  const extras = [s.cardio ? `<div><strong>Cardio:</strong> ${esc(s.cardio)}</div>` : '', s.observacao ? `<div class="suave">${escLinhas(s.observacao)}</div>` : ''].join('');
+  const extras = [s.cardio ? `<div><strong>Cardio:</strong> ${esc(s.cardio)}</div>` : '', s.observacao ? `<div class="recado">${escLinhas(s.observacao)}</div>` : ''].join('');
   if (!s.exercicios.length) {
     return `<div class="${classes('bloco', novaPagina && NOVA_PAGINA)}"><h2>${esc(titulo)}</h2><div class="suave">${esc(rotuloDoTipo(s))}</div>${extras}</div>`;
   }
@@ -258,7 +258,7 @@ export function documentoTreino(d: DadosPdfTreino): Documento {
       emitidoEm: d.emitidoEm,
     }),
     ...secoesMontadas('treino', valores, {
-      APRESENTACAO: [c.objetivo ? `<div><strong>Objetivo:</strong> ${esc(c.objetivo)}</div>` : '', c.orientacoes ? `<div class="suave">${escLinhas(c.orientacoes)}</div>` : ''].join('\n'),
+      APRESENTACAO: [c.objetivo ? `<div><strong>Objetivo:</strong> ${esc(c.objetivo)}</div>` : '', c.orientacoes ? `<div>${escLinhas(c.orientacoes)}</div>` : ''].join('\n'),
       SESSOES: semanas.join('\n'),
       GLOSSARIO: blocoGlossario(c, metodologia ?? CONFIGURACAO_PADRAO),
       INSTRUCOES: d.instrucoesTreino?.trim() ? blocoInstrucoes(d.instrucoesTreino) : '',

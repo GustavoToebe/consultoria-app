@@ -32,7 +32,7 @@ export function ColetaDoAluno() {
     <View style={[estilos.pedido, { borderColor: cores.bordaCampo, backgroundColor: cores.superficie2 }]}>
       <View style={estilos.textos}>
         <Texto variante="subtitulo" nivel={3}>{pedida ? 'Nova avaliação pedida' : 'Avaliação enviada'}</Texto>
-        <Texto variante="suave">
+        <Texto>
           {pedida ? 'Seu treinador pediu medidas novas. Preencha quando puder.' : 'Aguardando a revisão do seu treinador.'}
         </Texto>
       </View>

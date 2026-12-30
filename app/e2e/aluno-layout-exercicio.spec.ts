@@ -282,8 +282,11 @@ for (const caso of [{ largura: 390, menu: '' }, { largura: 1024, menu: 'aberto' 
     const { errosDaPagina } = await abrir(page, caso.largura, { menuMinimizado: caso.menu === 'minimizado' });
     await expect(apoio(page)).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Vídeo de Remada curvada de teste' })).toBeVisible();
+    // O recado do treinador fica na tela (30/12), não atrás do Guia, que segue com o "Como fazer".
+    await expect(page.getByText('Tronco firme e cotovelos junto ao corpo.')).toBeVisible();
     await page.getByRole('button', { name: 'Como fazer Remada curvada de teste' }).click();
-    await expect(page.getByRole('dialog').getByText('Tronco firme e cotovelos junto ao corpo.')).toBeVisible();
+    await expect(page.getByRole('dialog').getByText('Foco em controle, não em carga.')).toBeVisible();
+    await expect(page.getByRole('dialog').getByText('Tronco firme e cotovelos junto ao corpo.')).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
     const series = await Promise.all((await cartoes(page).all()).map(caixa));

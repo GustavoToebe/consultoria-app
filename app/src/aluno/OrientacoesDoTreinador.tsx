@@ -8,9 +8,10 @@ import { ALVO_TOQUE, espaco, fontes, LARGURA_TEXTO_CORRIDO, RAIO_CONTROLE } from
 import { Cartao } from '../ui/Cartao';
 import { sobre } from '../ui/sobre';
 import { Texto } from '../ui/Texto';
+import { ComecoDoRecado } from './RecadoDoTreinador';
 
 /**
- * "Orientações do treinador" na aba Treino (Gustavo, 25/11): nasce recolhido, com o objetivo à vista no resumo da faixa.
+ * "Orientações do treinador" na aba Treino (Gustavo, 25/11): nasce recolhido, com o objetivo e o começo do texto à vista.
  * Aberto, mostra a introdução e as seções do texto ("FS:", "WS:", "Cardio:", `dominio/secoesDasOrientacoes`), cada uma
  * recolhível e fechada. Só objetivo, sem orientações: o cartão não recolhe (não haveria o que abrir).
  */
@@ -20,8 +21,8 @@ export function OrientacoesDoTreinador({ objetivo, orientacoes }: { objetivo: st
   if (!orientacoes?.trim()) return <Cartao titulo="Orientações do treinador" resumo={resumo}>{null}</Cartao>;
   const { introducao, secoes } = secoesDasOrientacoes(orientacoes);
   return (
-    <Cartao titulo="Orientações do treinador" resumo={resumo} recolhivel>
-      {introducao ? <Texto variante="suave" style={estilos.corrido}>{introducao}</Texto> : null}
+    <Cartao titulo="Orientações do treinador" resumo={resumo} recolhivel resumoFechado={<ComecoDoRecado texto={orientacoes} />}>
+      {introducao ? <Texto style={estilos.corrido}>{introducao}</Texto> : null}
       {secoes.length ? (
         <View style={estilos.secoes}>
           {/* A chave leva o texto: outro plano com o mesmo título nasce fechado. */}
@@ -49,7 +50,8 @@ function SecaoRecolhivel({ titulo, texto, primeira }: { titulo: string; texto: s
         <Texto style={estilos.titulo}>{titulo}</Texto>
         <Seta size={18} color={cores.textoSuave} aria-hidden />
       </Pressable>
-      {aberta && texto ? <Texto variante="suave" style={[estilos.corrido, estilos.texto]}>{texto}</Texto> : null}
+      {/* Fechada, a primeira linha da seção continua à vista (30/12). */}
+      {texto ? <Texto numberOfLines={aberta ? undefined : 1} style={[estilos.corrido, estilos.texto]}>{texto}</Texto> : null}
     </View>
   );
 }

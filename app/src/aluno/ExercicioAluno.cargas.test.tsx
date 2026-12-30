@@ -892,10 +892,11 @@ describe('A8/A9 · o cartão da série diz o que é meta, o que é hoje e de ond
     });
   });
 
-  it('observação do treinador aparece como "Observação desta série", nunca "Alvo extra"', async () => {
+  it('observação da série aparece no recado "Do seu treinador", nunca como "Alvo extra"', async () => {
     const comObservacao = serieDeTeste('o', { tipo: 'WORKING', repsMin: 3, repsMax: 6, carga: carga('CARGA_TRABALHO'), alvoExtra: 'Segure 2 s embaixo' });
     const t = await montar(treino(comObservacao));
-    expect(textos(t)).toContain('Observação desta série: Segure 2 s embaixo');
+    expect(textos(t)).toContain('Do seu treinador');
+    expect(textos(t)).toContain('Segure 2 s embaixo');
     expect(textos(t).some((x) => x.includes('Alvo extra'))).toBe(false);
   });
 

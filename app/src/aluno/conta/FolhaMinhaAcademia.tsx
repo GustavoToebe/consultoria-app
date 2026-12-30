@@ -121,13 +121,13 @@ export function FolhaMinhaAcademia({ aoFechar }: { aoFechar: () => void }) {
 
       <View style={estilos.secao}>
         <Texto variante="bloco" nivel={3}>Anilhas</Texto>
-        <Texto variante="pequeno">Marque os pesos que existem. Vale para barra e para máquina com anilhas dos dois lados.</Texto>
+        <Texto>Marque os pesos que existem. Vale para barra e para máquina com anilhas dos dois lados.</Texto>
         <AnilhasDaAcademia marcadas={f.anilhas} aoMudar={(anilhas) => mudar({ anilhas })} />
       </View>
 
       <View style={estilos.secao}>
         <Texto variante="bloco" nivel={3}>Pilha das máquinas</Texto>
-        <Texto variante="pequeno">Máquina de pino: um passo só para a academia toda.</Texto>
+        <Texto>Máquina de pino: um passo só para a academia toda.</Texto>
         <View style={estilos.dois}>
           <View style={estilos.campo}>
             <CampoNumerico ref={passoRef} rotulo="Passo da pilha" sufixo="kg" sufixoNaCaixa valor={f.passo} aoMudar={(v) => mudar({ passo: v })} mascara={mascara}
@@ -145,7 +145,7 @@ export function FolhaMinhaAcademia({ aoFechar }: { aoFechar: () => void }) {
 
       <View style={estilos.secao}>
         <Texto variante="bloco" nivel={3}>Halteres</Texto>
-        <Texto variante="pequeno">Do mais leve ao mais pesado, de quanto em quanto.</Texto>
+        <Texto>Do mais leve ao mais pesado, de quanto em quanto.</Texto>
         <View style={estilos.tres}>
           <View style={estilos.campo}>
             <CampoNumerico ref={menorRef} rotulo="Menor" sufixo="kg" sufixoNaCaixa valor={f.halterMenor} aoMudar={(v) => mudar({ halterMenor: v })} mascara={mascara} />

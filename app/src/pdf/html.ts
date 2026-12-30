@@ -105,6 +105,8 @@ export function cssDoDoc(cor: string, tema?: unknown, opcoes?: unknown): string 
 .doc .doc-titulo { font-size: 11pt; font-weight: 700; margin-top: 3pt; }
 .doc .topo-dados { flex: 0 1 40%; min-width: 0; text-align: right; overflow-wrap: anywhere; }
 .doc .suave { color: #555; }
+/* O que o treinador escreveu para o aluno: no tamanho e na cor do texto, com a faixa lateral da tela (nunca cinza). */
+.doc .recado { margin: 3pt 0; padding-left: 6pt; border-left: 3px solid #777; }
 .doc .pequeno { font-size: 9pt; color: #555; }
 .doc table { width: 100%; border-collapse: collapse; margin: 4pt 0; }
 .doc thead { display: table-header-group; }

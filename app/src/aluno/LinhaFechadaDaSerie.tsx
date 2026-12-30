@@ -36,7 +36,7 @@ export function LinhaFechadaDaSerie({ titulo, tipo, previa, aoAbrir }: {
         {tipo ? <SeloDoTipo tipo={tipo} /> : null}
       </View>
       <View style={estilos.direita} aria-hidden>
-        {previa ? <Texto numerico variante="pequeno" cor={cores.texto} style={estilos.previa}>{previa}</Texto> : null}
+        {previa ? <Texto numerico style={estilos.previa}>{previa}</Texto> : null}
         <ChevronDown size={18} color={cores.textoSuave} />
       </View>
     </Pressable>

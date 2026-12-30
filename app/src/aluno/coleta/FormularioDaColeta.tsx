@@ -9,7 +9,6 @@ import {
 import { GRUPOS_DE_MEDIDAS } from '../../dominio/comparacaoDeAvaliacoes';
 import { dataNaFaixa, mensagemDaFaixa } from '../../dominio/datasValidas';
 import { dataDaTela, dataParaTela, hojeIso, mascaraDeNumero } from '../../dominio/formatos';
-import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
 import { abrirLinkExterno } from '../../ui/abrirLinkExterno';
 import { Botao } from '../../ui/Botao';
@@ -39,7 +38,6 @@ interface Props {
  */
 export function FormularioDaColeta({ coleta, carregarFoto, subirFoto, removerFoto, enviar, aoEnviado }: Props) {
   const hoje = useHojeIso();
-  const { cores } = useTema();
   const [data, setData] = useState(dataParaTela(hojeIso()));
   const [medidas, setMedidas] = useState<MedidasCorporais>(medidasVazias());
   const [observacao, setObservacao] = useState('');
@@ -85,7 +83,7 @@ export function FormularioDaColeta({ coleta, carregarFoto, subirFoto, removerFot
 
       {coleta.medidas.length ? (
         <View style={estilos.secao}>
-          <Texto variante="pequeno">{`Preencha em ${coleta.unidade === 'CM' ? 'centímetros' : 'polegadas'}, só o que você mediu.`}</Texto>
+          <Texto>{`Preencha em ${coleta.unidade === 'CM' ? 'centímetros' : 'polegadas'}, só o que você mediu.`}</Texto>
           {campos.medidas ? <MensagemErro texto={campos.medidas} /> : null}
           {GRUPOS_DE_MEDIDAS.map((g) => {
             const pedidas = g.campos.filter((c) => coleta.medidas.includes(c));
@@ -134,7 +132,7 @@ export function FormularioDaColeta({ coleta, carregarFoto, subirFoto, removerFot
       <CampoQueCresce rotulo="Observação (opcional)" valor={observacao} aoMudar={setObservacao} maxLength={OBSERVACAO_MAXIMA}
         linhas={2} maximoDeLinhas={8} erro={campos.observacao} />
       {erro && Object.keys(daApi).length === 0 ? <MensagemErro texto={textoDoErro(erro)} /> : null}
-      <Texto variante="pequeno" cor={cores.textoSuave}>Depois de enviar não dá para alterar. O treinador revisa antes de entrar no seu histórico.</Texto>
+      <Texto>Depois de enviar não dá para alterar. O treinador revisa antes de entrar no seu histórico.</Texto>
       <Botao rotulo="Enviar avaliação" aoTocar={confirmar} carregando={enviando} />
     </View>
   );

@@ -16,6 +16,7 @@ import { sobre } from '../ui/sobre';
 import { Texto } from '../ui/Texto';
 import { coresDoFeito } from './coresDoFeito';
 import { LinhaQueAbre } from './mobilidade/LinhaQueAbre';
+import { ComecoDoRecado, RecadoDoTreinador } from './RecadoDoTreinador';
 
 export type SecaoDaMobilidade = ConteudoMobilidadeApi['secoes'][number];
 type Item = SecaoDaMobilidade['itens'][number];
@@ -60,21 +61,23 @@ export function CartaoDaSecaoDaMobilidade({ secao, aoVerVideo, feitos, marcar, a
     const nome = <Texto numerico style={estilos.nome}>{`${indice + 1}. `}<Texto numerico style={estilos.nome}>{i.nome}</Texto></Texto>;
     return (
       <View key={item.uid} testID={`mobilidade-item-${item.uid}`}
-        style={[estilos.linha, { paddingHorizontal: recuo, borderTopColor: cores.divisor, borderTopWidth: indice ? 1 : 0, backgroundColor: feito ? verde.fundo : 'transparent' }]}>
-        <View style={estilos.item}>
-          {aoAbrirItem ? (
-            <Pressable accessibilityRole="button" accessibilityLabel={`Abrir ${i.nome} no passo a passo`} onPress={() => aoAbrirItem(item)}
-              style={(estado) => [estilos.abrir, { backgroundColor: sobre(estado) ? cores.sobre : 'transparent' }]}>{nome}</Pressable>
-          ) : nome}
-          {item.prescricao?.trim() ? (
-            <View style={[estilos.pilula, { backgroundColor: cores.superficie3, borderColor: cores.divisor }]}>
-              <Texto numerico variante="pequeno" cor={cores.texto}>{i.prescricao}</Texto>
-            </View>
-          ) : null}
-          {i.observacao ? <Texto variante="pequeno" style={estilos.corrido}>{i.observacao}</Texto> : null}
+        style={[estilos.bloco, { paddingHorizontal: recuo, borderTopColor: cores.divisor, borderTopWidth: indice ? 1 : 0, backgroundColor: feito ? verde.fundo : 'transparent' }]}>
+        <View style={estilos.linha}>
+          <View style={estilos.item}>
+            {aoAbrirItem ? (
+              <Pressable accessibilityRole="button" accessibilityLabel={`Abrir ${i.nome} no passo a passo`} onPress={() => aoAbrirItem(item)}
+                style={(estado) => [estilos.abrir, { backgroundColor: sobre(estado) ? cores.sobre : 'transparent' }]}>{nome}</Pressable>
+            ) : nome}
+            {item.prescricao?.trim() ? (
+              <View style={[estilos.pilula, { backgroundColor: cores.superficie3, borderColor: cores.divisor }]}>
+                <Texto numerico>{i.prescricao}</Texto>
+              </View>
+            ) : null}
+          </View>
+          {i.video ? <IconeBotao Icone={Play} rotulo={`Ver vídeo de ${i.nome}`} moldura aoTocar={() => aoVerVideo(i.video!, i.nome)} /> : null}
+          {marcar?.(item, !!contagem && !feito && contagem.feitos === contagem.total - 1)}
         </View>
-        {i.video ? <IconeBotao Icone={Play} rotulo={`Ver vídeo de ${i.nome}`} moldura aoTocar={() => aoVerVideo(i.video!, i.nome)} /> : null}
-        {marcar?.(item, !!contagem && !feito && contagem.feitos === contagem.total - 1)}
+        <RecadoDoTreinador texto={i.observacao} />
       </View>
     );
   };
@@ -93,7 +96,7 @@ export function CartaoDaSecaoDaMobilidade({ secao, aoVerVideo, feitos, marcar, a
 }
 
 /**
- * As orientações do treinador numa linha que abre no toque; sem texto, nada. Sem `aoAlternar` (a prévia e a leitura do
+ * As orientações do treinador numa linha que abre no toque, com o começo do texto à vista fechada (30/12); sem texto, nada. Sem `aoAlternar` (a prévia e a leitura do
  * treinador) o texto fica sempre à vista.
  */
 export function CartaoDasOrientacoesDaMobilidade({ texto, aberta = true, aoAlternar }: { texto: string | null; aberta?: boolean; aoAlternar?: () => void }) {
@@ -101,13 +104,14 @@ export function CartaoDasOrientacoesDaMobilidade({ texto, aberta = true, aoAlter
   if (!texto?.trim()) return null;
   return (
     <Cartao cabecalho={<LinhaQueAbre titulo="Orientações do treinador" inicio={<MessageSquare size={20} color={cores.textoSuave} />} aberta={aberta} aoAlternar={aoAlternar} />}>
-      {aberta ? <Texto numerico style={[estilos.corrido, estilos.orientacoes]}>{texto}</Texto> : null}
+      <View style={estilos.orientacoes}>{aberta ? <Texto numerico style={estilos.corrido}>{texto}</Texto> : <ComecoDoRecado texto={texto} />}</View>
     </Cartao>
   );
 }
 
 const estilos = StyleSheet.create({
-  linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), paddingVertical: espaco(1.25) },
+  bloco: { gap: espaco(1), paddingVertical: espaco(1.25) },
+  linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
   item: { flex: 1, minWidth: 0, gap: espaco(0.5), alignItems: 'flex-start' },
   nome: { fontFamily: fontes.semi, fontSize: 16 },
   // O alvo cresce para fora do texto, sem afastar a dose do nome.

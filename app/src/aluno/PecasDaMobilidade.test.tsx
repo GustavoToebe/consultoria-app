@@ -14,7 +14,7 @@ jest.mock('../ui/Texto', () => ({ Texto: (props: object) => require('react').cre
 jest.mock('../ui/Cartao', () => ({ Cartao: ({ cabecalho, children }: { cabecalho?: unknown; children?: unknown }) => require('react').createElement(require('react-native').View, null, cabecalho, children) }));
 jest.mock('../tema/TemaProvider', () => {
   const t = require('../tema/tokens');
-  return { useTema: () => ({ cores: t.ESCURO, fatorTexto: 1 }) };
+  return { useTema: () => ({ cores: t.ESCURO, variante: 'escuro', fatorTexto: 1 }) };
 });
 
 beforeAll(() => { (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true; });
@@ -32,6 +32,8 @@ const montar = (elemento: React.ReactElement) => {
 };
 const botoes = (r: ReactTestRenderer) => r.root.findAll((n) => n.props.accessibilityRole === 'button' && typeof n.props.onPress === 'function');
 const temTexto = (r: ReactTestRenderer, texto: string) => r.root.findAll((n) => n.props.children === texto).length > 0;
+/** Só o começo do texto (duas linhas), como na linha fechada. */
+const cortado = (r: ReactTestRenderer) => r.root.findAll((n) => n.props.children === TEXTO && n.props.numberOfLines === 2).length > 0;
 const fundo = (r: ReactTestRenderer, uid: string) => StyleSheet.flatten(r.root.findByProps({ testID: `mobilidade-item-${uid}` }).props.style).backgroundColor;
 
 describe('orientações', () => {
@@ -46,15 +48,16 @@ describe('orientações', () => {
     expect(botoes(r)).toHaveLength(0);
   });
 
-  it('no aluno são uma linha que abre no toque, com o estado anunciado', () => {
+  it('no aluno são uma linha que abre no toque, com o estado anunciado; fechada, o começo do texto continua à vista (30/12)', () => {
     const alternar = jest.fn();
     const r = montar(<CartaoDasOrientacoesDaMobilidade texto={TEXTO} aberta={false} aoAlternar={alternar} />);
-    expect(temTexto(r, TEXTO)).toBe(false);
+    expect(cortado(r)).toBe(true);
     expect(botoes(r)[0].props.accessibilityState).toEqual({ expanded: false });
     act(() => botoes(r)[0].props.onPress());
     expect(alternar).toHaveBeenCalledTimes(1);
     act(() => r.update(<CartaoDasOrientacoesDaMobilidade texto={TEXTO} aberta aoAlternar={alternar} />));
     expect(temTexto(r, TEXTO)).toBe(true);
+    expect(cortado(r)).toBe(false);
   });
 });
 

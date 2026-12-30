@@ -97,7 +97,7 @@ export function CampoFotos({ pergunta: p, valor, carregarDaEquipe, rotulo, respo
   };
 
   const cabecalho = <Texto variante="rotulo" cor={cores.texto}>{rotulo}</Texto>;
-  const ajuda = p.ajuda ? <Texto variante="pequeno">{p.ajuda}</Texto> : null;
+  const ajuda = p.ajuda ? <Texto>{p.ajuda}</Texto> : null;
   const folhaAmpliada = (usuarioId: string) => (
     <Ampliada item={ampliada?.item ?? null} titulo={ampliada?.titulo ?? 'Foto'} lado={lado} aoFechar={() => setAmpliada(null)} carregarDe={carregar} usuarioId={usuarioId} />
   );
@@ -110,7 +110,7 @@ export function CampoFotos({ pergunta: p, valor, carregarDaEquipe, rotulo, respo
       <View style={estilos.pergunta}>
         {cabecalho}
         {ajuda}
-        {guiaVazio ? <Texto variante="pequeno">{TEXTO_DO_GUIA}</Texto> : null}
+        {guiaVazio ? <Texto>{TEXTO_DO_GUIA}</Texto> : null}
         {comLugares && (itens.length || guiaVazio) ? (
           <View style={estilos.grade}>{espacos.map((e, i) => espacoDoGuia(e, i, ladoDaLeitura, { proximo: !!guiaVazio && e.proximo, semFoto: guiaVazio ? '' : '—' }))}</View>
         ) : itens.length ? (
@@ -128,7 +128,7 @@ export function CampoFotos({ pergunta: p, valor, carregarDaEquipe, rotulo, respo
       <View style={estilos.pergunta}>
         {cabecalho}
         <Texto>{TEXTO_FOTOS_INDISPONIVEIS}</Texto>
-        {controle.habilitado === null && !controle.online ? <Texto variante="pequeno">{TEXTO_FOTOS_SEM_CONEXAO}</Texto> : null}
+        {controle.habilitado === null && !controle.online ? <Texto>{TEXTO_FOTOS_SEM_CONEXAO}</Texto> : null}
       </View>
     );
   }
@@ -166,13 +166,13 @@ export function CampoFotos({ pergunta: p, valor, carregarDaEquipe, rotulo, respo
         Só você e seu treinador veem as fotos. {controle.guardaNoAparelho ? 'Elas ficam neste aparelho até você enviar.' : 'Elas sobem assim que você escolhe.'}
       </Texto>
       {comLugares ? <>
-        <Texto variante="pequeno">{TEXTO_DO_GUIA}</Texto>
+        <Texto>{TEXTO_DO_GUIA}</Texto>
         <View style={estilos.grade}>
           {espacos.map((e, i) => espacoDoGuia(e, i, MINIATURA, { proximo: e.proximo, semFoto: '' }, e.item ? (
             <View style={estilos.acoesDaFoto}>{ajustar(e.item, e.nome)}{e.removivel ? remover(e.item, e.nome) : null}</View>
           ) : undefined))}
         </View>
-        {itens.length > 1 ? <Texto variante="pequeno">Para refazer uma foto, remova antes as que vêm depois dela.</Texto> : null}
+        {itens.length > 1 ? <Texto>Para refazer uma foto, remova antes as que vêm depois dela.</Texto> : null}
       </> : itens.length ? (
         <View style={estilos.grade}>
           {itens.map((item, i) => (
@@ -197,7 +197,7 @@ export function CampoFotos({ pergunta: p, valor, carregarDaEquipe, rotulo, respo
         </Alerta>
       ) : null}
       {limite > 1 ? <Texto variante="pequeno" numerico>{contagemDeFotos(itens.length, limite)}</Texto> : null}
-      {mostrarBotoes && proximo ? <Texto variante="pequeno" cor={cores.texto}>{`Próxima foto: ${proximo.nome}`}</Texto> : null}
+      {mostrarBotoes && proximo ? <Texto>{`Próxima foto: ${proximo.nome}`}</Texto> : null}
       {mostrarBotoes ? <LinhaDeAcoes>
         <Botao rotulo={controle.guardaNoAparelho ? 'Escolher da galeria' : 'Adicionar foto'} tipo="secundario" Icone={ImagePlus}
           carregando={controle.ocupado} desabilitado={bloqueado} motivo={motivo} aoTocar={() => void controle.anexar(p.id, 'galeria', anexarAte)} />
