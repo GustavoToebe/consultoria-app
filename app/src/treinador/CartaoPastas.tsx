@@ -41,7 +41,7 @@ import { Campo } from '../ui/Campo';
 import { CampoData, CampoNumerico } from '../ui/Campos';
 import { ParDeDatas } from '../ui/CamposEmLinha';
 import { CampoLeitura } from '../ui/CampoLeitura';
-import { CartaoCicloNoPeriodo } from './ciclo/CicloNaFicha';
+import { CartaoDasProximasSemanas } from './ciclo/CicloNaFicha';
 import { Cartao } from '../ui/Cartao';
 import { DicaDeTexto } from '../ui/DicaDeTexto';
 import type { ItemComIcone } from '../ui/ListaComIcones';
@@ -330,7 +330,7 @@ export function CartaoPastas({ alunoId, alunoNome = '', diasAtualizacao = null, 
               {temAcaoNoMenuDaPasta(pode) ? <IconeBotao Icone={Ellipsis} moldura rotulo={`Mais ações da ${tituloDaAberta.replace(/^Pasta/, 'pasta')}`} aoTocar={() => { setAbertaId(null); setMenuPasta(aberta); }} /> : null}
             </View>
           </View>
-          <CartaoCicloNoPeriodo alunoId={alunoId} inicio={aberta.inicio} fim={aberta.fim} />
+          <CartaoDasProximasSemanas alunoId={alunoId} />
           {/* As atualizações da pasta (passo 3 de `docs/planos/atualizacoes-recorrentes-11-12.md`) são o motivo de abrir a pasta:
               logo abaixo do topo. Cada item tem o próprio questionário, trocado na linha dele. */}
           <AtualizacoesDaPasta pasta={aberta} destaque={revisarNaFolha} geracao={geracao + geracaoExterna}
