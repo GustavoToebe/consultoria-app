@@ -224,14 +224,12 @@ export default function FichaAluno() {
   const acessoRef = useRef<View>(null);
   // O bloco só monta depois de a aba medir a largura (`BlocosDaFicha`): a rolagem espera ele aparecer.
   const [acessoMedido, setAcessoMedido] = useState(0);
-  // As colunas ainda podem trocar peças de lugar depois da primeira rolagem: rola de novo quando assentam, e só então tira o `?secao`.
-  const [colunasAssentadas, setColunasAssentadas] = useState(false);
   useEffect(() => {
     if (secao !== 'acesso' || aba !== 'ficha' || !alunoChegou || !acessoRef.current) return;
     // shortcut: só a web rola até o bloco; no celular a aba abre no topo, rolar exige o ScrollView da Tela.
     if (Platform.OS === 'web') (acessoRef.current as unknown as HTMLElement | null)?.scrollIntoView?.({ block: 'start' });
-    if (colunasAssentadas) router.setParams({ secao: undefined });
-  }, [secao, aba, alunoChegou, acessoMedido, colunasAssentadas]);
+    router.setParams({ secao: undefined });
+  }, [secao, aba, alunoChegou, acessoMedido]);
   const temMenu = !!aluno &&((pode('ALUNO_ALTERAR') && !aluno.anonimizado) || pode('ALUNO_EXPORTAR') || (pode('ALUNO_ANONIMIZAR') && !aluno.ativo && !aluno.anonimizado));
 
   // `esticar`: o último cartão de uma coluna dos Dados ou de uma pilha do Acompanhamento ou da Evolução cresce até a base da linha (09/12; 11/12 Treinos e Recordes);
@@ -303,7 +301,7 @@ export default function FichaAluno() {
     }
     const lista = blocosDaAba(aba, contexto);
     // Ficha › Dados (24/11): as colunas independentes (duas, ou três pela largura medida) e a ordem no celular moram no `BlocosDaFicha`.
-    if (aba === 'ficha') return <BlocosDaFicha alunoId={a.id} blocos={lista} largura={largura} editando={editando} aoAssentar={setColunasAssentadas} bloco={(b, colunas, esticar) => bloco(b, a, colunas, esticar)} />;
+    if (aba === 'ficha') return <BlocosDaFicha alunoId={a.id} blocos={lista} largura={largura} editando={editando} bloco={(b, colunas, esticar) => bloco(b, a, colunas, esticar)} />;
     const seletor = aba === 'evolucao' ? (
       <View style={estilos.topoDaEvolucao}>
         <View style={estilos.periodo}><SeletorDePeriodo valor={periodoDaAba} aoMudar={(p) => setPeriodoDaAba({ ...p, mexeu: true })} /></View>
