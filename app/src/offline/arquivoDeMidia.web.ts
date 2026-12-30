@@ -116,17 +116,16 @@ export function apagarMidiaLocal(uri: string): void {
 
 export async function apagarTodasAsMidiasLocais(usuarioId: string): Promise<void> {
   encerrados.add(usuarioId);
-  emMemoria.clear();
-  soNaAba.clear();
-  // Sem IndexedDB nada foi ao disco.
-  if (typeof indexedDB === 'undefined') return;
   try {
-    // Rejeita quando não apaga: quem pediu o "Sair e apagar" não pode ouvir que apagou.
-    await apagarOuFalhar((_, guardada) => guardada.usuarioId === usuarioId);
+    // Sem IndexedDB nada foi ao disco. Rejeita quando não apaga: quem pediu o "Sair e apagar" não pode ouvir que apagou.
+    if (typeof indexedDB !== 'undefined') await apagarOuFalhar((_, guardada) => guardada.usuarioId === usuarioId);
   } catch (erro) {
     encerrados.delete(usuarioId);
     throw erro;
   }
+  // Só depois de apagado: falhando, a pessoa continua na conta com as fotos que a tela mostra.
+  emMemoria.clear();
+  soNaAba.clear();
 }
 
 /**

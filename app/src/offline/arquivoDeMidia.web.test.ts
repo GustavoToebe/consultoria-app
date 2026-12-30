@@ -162,6 +162,7 @@ it('IndexedDB que não apaga: rejeita (o "Sair e apagar" não diz que apagou) e 
   await pagina.guardarMidiaLocal('ana', 'blob:a', 'FOTO', foto);
   banco.estado.preso = true;
   await expect(pagina.apagarTodasAsMidiasLocais('ana')).rejects.toThrow('UnknownError');
+  expect(pagina.midiaLocalDisponivel('blob:a')).toBe(true);
   banco.estado.preso = false;
   await pagina.guardarMidiaLocal('ana', 'blob:b', 'VIDEO', foto);
   expect(banco.dados.size).toBe(2);

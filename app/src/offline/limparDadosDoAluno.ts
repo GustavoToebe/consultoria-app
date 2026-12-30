@@ -16,7 +16,7 @@ import type { RepositorioLocal } from './repositorioLocal';
  * compromisso), as notificações do treino em andamento, fotos locais, configuração de fotos, plano, dieta, mobilidade e o
  * que já foi enviado; fica só o que falta enviar (registros, notas, placas, fotos e vídeo do treino), para o mesmo aluno
  * enviar ao entrar de novo (`DIAS_FILA_RETIDA`). Em `excluida` (conta excluída, acesso retirado ou "Sair e apagar deste
- * aparelho") não sobra nada, nem as preferências; se algo não sair, o resto sai mesmo assim e a função rejeita.
+ * aparelho") não sobra nada, nem as preferências; se a mídia não sair, o resto sai mesmo assim e a função rejeita.
  * `repositorio` é o já aberto pelo `AlunoProvider`; sem ele (abertura do app com a sessão já recusada) abre o do usuário.
  */
 export async function limparDadosDoAluno(
@@ -46,9 +46,16 @@ export async function limparDadosDoAluno(
       await registrarFilaRetida(usuarioId);
       await alvo.reterSoAFila();
     } else {
-      await alvo.apagarTudo();
-      await esquecerFilaRetida(usuarioId);
       await apagarChavesSoltas(usuarioId);
+      await esquecerFilaRetida(usuarioId);
+      // Por último: apagado, o repositório ignora gravação; nada depois dele pode falhar com a pessoa ainda na conta.
+      try {
+        await alvo.apagarTudo();
+      } catch (erro) {
+        // Sobrou no aparelho: volta à lista, para a varredura dos 30 dias ainda achar a fila.
+        await registrarFilaRetida(usuarioId).catch(() => undefined);
+        throw erro;
+      }
     }
   } finally {
     if (!repositorio) await alvo.fechar().catch(() => undefined);

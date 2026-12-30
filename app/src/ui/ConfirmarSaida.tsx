@@ -102,7 +102,7 @@ export function ConfirmarSaida({ visivel, aoFechar, aviso, perda }: { visivel: b
       // Apagando, o painel fica: é nele que a falha aparece.
       aoCancelar={confirmaApagar && saindo ? () => undefined : fechar}
     >
-      {confirmaApagar && falhou ? <MensagemDeErro erro="Não foi possível apagar tudo deste aparelho. Você continua na conta: tente de novo." /> : null}
+      {confirmaApagar && falhou ? <MensagemDeErro erro="Não foi possível apagar tudo deste aparelho. Parte pode já ter sido apagada. Você continua na conta: tente de novo." /> : null}
       {perda && !apagando ? (
         <View style={estilos.apagar}>
           <Botao rotulo="Sair e apagar deste aparelho" tipo="perigo" Icone={Trash2} desabilitado={saindo} aoTocar={() => setApagando(perda)} />

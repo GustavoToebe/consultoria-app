@@ -515,13 +515,38 @@ describe('SessaoProvider — banco que o "Sair" do aluno guarda no desktop', () 
     expect(varrerFilasRetidas).toHaveBeenCalledWith({ dono: 'treinador-1' });
   });
 
-  it('o login do dono tira a marca', async () => {
+  it('o login do dono esvazia a marca: sem prazo, e o banco segue conhecido', async () => {
     await AsyncStorage.setItem(CHAVE_RETIDO, diasAtras(2));
 
     await montar();
 
-    expect(await AsyncStorage.getItem(CHAVE_RETIDO)).toBeNull();
+    expect(AsyncStorage.setItem).toHaveBeenCalledWith(CHAVE_RETIDO, '');
+    expect(await AsyncStorage.getAllKeys()).toContain(CHAVE_RETIDO);
     expect(mockApagarBanco).not.toHaveBeenCalled();
+  });
+
+  it('computador compartilhado ligado depois: o banco sem prazo (sessão recusada) sai ao abrir o app', async () => {
+    await montar();
+    await AsyncStorage.setItem(CHAVE_COMPUTADOR_COMPARTILHADO, 'true');
+    mockRenovarSessao.mockResolvedValueOnce(null as never);
+
+    await montar();
+
+    expect(mockApagarBanco).toHaveBeenCalledWith(CONTA);
+  });
+
+  it('a marca vazia do login não vira prazo vazio: "Sair" com envio pendente anota a data', async () => {
+    const sessao = await montar();
+    const ler = jest.mocked(AsyncStorage.getItem);
+    const original = ler.getMockImplementation()!;
+    // O armazenamento de verdade devolve ''; o falso devolve nulo.
+    ler.mockImplementation(async (chave) => (chave === CHAVE_RETIDO ? ((await original(chave)) ?? '') : original(chave)));
+    mockChaves.mockRejectedValueOnce(new Error('banco fechado'));
+
+    await Renderer.act(async () => sessao().sair());
+
+    ler.mockImplementation(original);
+    expect(await AsyncStorage.getItem(CHAVE_RETIDO)).toEqual(expect.any(String));
   });
 
   it('outra conta entra antes de a saída responder: o "Sair" atrasado não marca o banco para apagar nem a desloga', async () => {

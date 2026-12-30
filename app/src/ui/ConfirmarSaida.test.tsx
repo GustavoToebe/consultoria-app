@@ -88,7 +88,7 @@ it('com algo por enviar: "Sair e guardar" é o padrão; "Sair e apagar" confirma
   await Renderer.act(async () => mockPainel.aoConfirmar());
   expect(mockSair).toHaveBeenCalledWith({ apagar: true });
   expect(router.replace).not.toHaveBeenCalled();
-  expect(tela.root.findAll((n) => String(n.type) === 'erro')[0]!.props.erro).toContain('Você continua na conta');
+  expect(tela.root.findAll((n) => String(n.type) === 'erro')[0]!.props.erro).toContain('Parte pode já ter sido apagada. Você continua na conta');
 
   await Renderer.act(async () => mockPainel.aoConfirmar());
   expect(router.replace).toHaveBeenCalledWith('/entrar');
