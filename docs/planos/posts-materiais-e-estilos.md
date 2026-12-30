@@ -25,7 +25,9 @@ jeito do treinador. Oito partes, um pull request por parte, nesta ordem.
 - [ ] 6. Vídeo e papel de parede com a marca (medir o ffmpeg antes) — commit/run: —
   - [x] 6a. Papel de parede parado, pelo motor dos posts (sem migration, sem biblioteca nova) — commit: —
   - [x] 6b. Medição do ffmpeg, sem código de vídeo (números em "Parte 6") — aguarda a decisão do Gustavo
-  - [ ] 6c. Vídeo e papel de parede animado (dependem da decisão sobre o ffmpeg e das bases)
+  - [ ] 6c. Vídeo e papel de parede animado, ffmpeg em contêiner separado (decisão do Gustavo, 30/12; desenho em "Parte 6c")
+    - [x] Servidor, contêiner `video/`, contrato no app e regra pura (branch `posts-video`) — commit/run: —
+    - [ ] Tela "Com a sua marca"; Central (contrato em "Parte 6c"); bases do dono; VPS e `deploy.yml` — commit/run: —
 - [x] 7. "Em alta" e "Trazer um link ou print" (V563, sem biblioteca nova; branch `posts-parte-7`, detalhes em "Parte 7") — commit/run: —
 - [x] 8. O Over aprende com os posts do treinador — commit/run: —
   - [x] 8a. Servidor, contrato e regra pura (branch `posts-parte-8`, detalhes em "Parte 8") — commit/run: —
@@ -157,6 +159,69 @@ Não medido: o tempo na CPU da VPS (6 vCPU, 15 GB em 02/11, segundo o repositór
 Recomendação (decisão do Gustavo): não pôr o ffmpeg dentro do contêiner da API, que tem `mem_limit: 768m` com heap de até 75%.
 Contêiner de vídeo separado, com `mem_limit: 768m` e teto de CPU 2, um vídeo por vez, `-preset veryfast`, `-threads 2`,
 `-filter_complex_threads 1`, `rc-lookahead` curto e prazo de 3 minutos.
+
+## Parte 6c: vídeo e papel de parede animado (desenho, 30/12/2026)
+
+- **Base:** é um material da Central (tipo `VIDEO` ou `PAPEL_DE_PAREDE`) com um arquivo de formato `BASE` (MP4 até 5 MiB) e, no
+  vídeo, o campo `roteiro`. Reaproveita cópia, conferência, período e arquivamento dos materiais. Sem base, nada aparece.
+- **Conversa com o contêiner:** só uma pasta num volume (`TREINOS_VIDEOS_PASTA`; vazia = desligado). Sem HTTP, rede nem segredo.
+  A API monta `montando/<uuid>/` (`base.mp4`, `0.png`..`n.png`, `filtro.txt`) e renomeia para `fila/<pedido>`; o contêiner
+  (`video/`, ffmpeg num laço `sh` de comando fixo) passa para `fazendo/`, grava `prontos/<pedido>.mp4` ou `falhas/<pedido>`.
+- **Estado = arquivos** (sem tabela): `<pedido>` = `consultoria.material.estilo.resumo`, e o resumo leva base, cor, nome, @,
+  versão da logo e versão do desenho. Mudou a marca, é outro pedido. Vídeo pronto vale 30 dias (o contêiner apaga). O que estava em `fazendo/`
+  quando o contêiner subiu vira falha; pedido parado há mais de 60 min também.
+- **Texto é PNG** desenhado pelo motor dos posts; o ffmpeg só recebe números calculados no servidor e nomes fixos de arquivo.
+- **Limites:** um vídeo por vez, `nice`, 2 threads, `veryfast`, `rc-lookahead=10`, prazo de 3 min, 768 MB; 3 pedidos na fila e
+  12 por hora por consultoria.
+- **API** (`POST_ALTERAR`): `GET /posts/videos`, `POST /posts/videos/{id}/pedido {modelo}`,
+  `GET /posts/videos/{id}/arquivo?modelo=`. No papel não há estilo (`modelo` nulo).
+- **Banco:** só a coluna nula `material.roteiro` (número provisório).
+
+### Formato da base (para o dono produzir)
+- **Vídeo:** gravação da tela do celular, em pé, sem texto; MP4 H.264, 30 fps, até 1080x2340, até 5 MiB, áudio é descartado.
+  Saída: 1080x1920, com a gravação num quadro de até 960x1440.
+- **Roteiro** (segundos, ponto decimal):
+  ```json
+  {"cenas": [{"inicio": 0, "fim": 4.5, "titulo": "Seu treino no celular"},
+             {"inicio": 4.5, "fim": 9, "titulo": "Marque cada série"}],
+   "encerramento": 3}
+  ```
+  1 a 10 cenas, em ordem e sem sobrepor (pode haver intervalo sem título); `titulo` de 1 a 60 caracteres, sem emoji;
+  `encerramento` (cena final com logo, nome e @) de 1 a 8 s, 3 se faltar; última cena + encerramento até 60 s.
+- **Papel animado:** MP4 em tons de cinza, sem roteiro: preto fica preto e branco vira a cor da marca. Até 1080x2340 (celular) ou
+  1920x1080 (computador), até 5 MiB; passa de 60 s, corta. Curto e em laço é o melhor.
+
+### Central: contrato a fazer (outro repositório, não editado)
+- `material.roteiro` (JSON, opcional) no rascunho (`POST`/`PUT /materiais`), na lista do painel e no retrato 6.11.
+- Formato de arquivo novo `BASE` (só MP4, até 5 MiB), aceito em `VIDEO` e `PAPEL_DE_PAREDE`.
+- Publicar `VIDEO` com `BASE` exige `roteiro` válido (regras acima); o app descarta o item inteiro fora disso. `SEM_ARQUIVO` aceita
+  só a `BASE`. Na tela, o campo "Base" e a caixa do roteiro.
+- Ordem: o app pode subir antes. App antigo descarta o material com `BASE`, sem efeito nos outros.
+
+### VPS e CI para ligar (nada mexido)
+- Imagem nova `consultoria-video` (`video/`): construir, varrer (Trivy) e publicar no `deploy.yml`, como as outras duas.
+  `.github/scripts/partes-mudadas.sh` precisa contar `video/`: hoje uma mudança só nela não dispara nada.
+- Compose da Central (`deploy/apps/consultoria`): serviço `consultoria-video` como o `video` do `docker-compose.yml` daqui
+  (`network_mode: none`, `mem_limit`/`memswap_limit` 768m, `cpus: 2`), um só (fora do blue-green), volume `consultoria-videos` em
+  `/videos` nele e nos dois slots da API, e `TREINOS_VIDEOS_PASTA=/videos` no `consultoria.env`.
+- A API passou a rodar com o usuário 10001 (o mesmo do contêiner de vídeo), para os dois gravarem no volume.
+- Depende de `TREINOS_INTEGRACAO_ATIVA` e `TREINOS_FOTOS_HABILITADO`, como os materiais. O volume é cache: fora do backup.
+
+### Medição do que foi feito (30/12, notebook, ffmpeg 8.1.4 do Alpine 3.24, com as travas do compose)
+| Caso | Tempo | Pico de memória | Processos |
+| --- | --- | --- | --- |
+| Vídeo de 10 cenas e 60 s, 1080x1920 | cerca de 22 s | 332 MiB | 33 |
+| Papel animado de 60 s, 1080x2340 | cerca de 36 s | 318 MiB | não medido |
+
+Cor conferida numa faixa da marca: 34,197,94 no PNG e 33,195,92 no MP4 lido como BT.709. Base que não é vídeo e contêiner morto
+no meio viram falha. Não medido: a CPU da VPS e uma gravação de tela real.
+
+### Decisões desta parte (Claude, a confirmar)
+- A base chega pela Central, como material; até a Central mudar, não há como publicá-la.
+- O vídeo pronto fica no volume da VPS, fora do bucket e do backup, e expira em 30 dias (é só gerar de novo).
+- 3 pedidos na fila e 12 por hora por consultoria; parado há 60 min vira falha. Até 10 cenas e 60 s.
+- O papel animado não tem estilo, nome nem logo: só a base pintada com a cor.
+- 5 MiB em 60 s dá perto de 0,7 Mbps: a base precisa ser curta ou bem comprimida.
 
 ## Parte 7: "Em alta" e "Trazer um link ou print"
 

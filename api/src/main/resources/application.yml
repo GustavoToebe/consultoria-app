@@ -221,6 +221,10 @@ treinos:
     retencao-agendada: ${TREINOS_AGENTE_RETENCAO_AGENDADA:true}
   # Temas de hoje dos posts (docs/planos/criador-de-posts-24-12.md, B3): uma busca na web por dia, paga pela plataforma, só com o
   # assistente ligado e com chave. "-" no cron desliga.
+  # Vídeo e papel de parede animado dos posts (docs/planos/posts-materiais-e-estilos.md, parte 6c): a pasta do volume dividido com
+  # o contêiner de vídeo (video/). Vazia = desligado.
+  videos:
+    pasta: ${TREINOS_VIDEOS_PASTA:}
   posts:
     temas:
       cron: ${TREINOS_POSTS_TEMAS_CRON:0 10 5-23 * * *}

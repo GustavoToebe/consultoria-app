@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /**
  * O que o treinador vê dos materiais da Central: globais e só de leitura, sem nada de consultoria. Sem a integração ou sem
@@ -26,6 +27,8 @@ public class MateriaisService {
 
     private static final Duration VALIDADE_DO_LINK = Duration.ofMinutes(5);
     private static final String CAPA = "CAPA";
+    /** A gravação crua que o servidor usa para montar o vídeo com a marca: não é para o treinador baixar. */
+    private static final String BASE = "BASE";
     private static final String NAO_ENCONTRADO = "Material não encontrado.";
 
     public record ArquivoResponse(UUID id, String formato, String tipoDeConteudo, int tamanho) { }
@@ -45,6 +48,9 @@ public class MateriaisService {
         }
     }
 
+    /** Material com base, para {@link VideosDaMarcaService}. */
+    record ComBase(MaterialRepositorio.Material material, MaterialRepositorio.Arquivo base, boolean temCapa) { }
+
     private final MaterialRepositorio repositorio;
     private final ObjectProvider<ArmazenamentoDeFotos> armazenamento;
     private final IntegracaoProperties integracao;
@@ -61,12 +67,30 @@ public class MateriaisService {
             return List.of();
         }
         // shortcut: uma consulta de arquivos por material (até 100, o teto da Central); juntar numa só se o teto subir.
-        return repositorio.visiveis(hoje()).stream().map(m -> {
+        return repositorio.visiveis(hoje()).stream().flatMap(m -> {
             List<MaterialRepositorio.Arquivo> arquivos = repositorio.arquivos(m.id());
-            return new MaterialResponse(m.id(), m.titulo(), m.tipo(), m.legenda(), m.ate(), capaDe(arquivos).isPresent(),
-                    arquivos.stream().filter(a -> !CAPA.equals(a.formato()))
-                            .map(a -> new ArquivoResponse(a.id(), a.formato(), a.tipoDeConteudo(), a.tamanho())).toList());
+            List<ArquivoResponse> paraBaixar = arquivos.stream().filter(a -> !CAPA.equals(a.formato()) && !BASE.equals(a.formato()))
+                    .map(a -> new ArquivoResponse(a.id(), a.formato(), a.tipoDeConteudo(), a.tamanho())).toList();
+            // Só a base: aparece em "Com a sua marca" (/posts/videos), não aqui.
+            return paraBaixar.isEmpty() && arquivos.stream().anyMatch(a -> BASE.equals(a.formato())) ? Stream.empty()
+                    : Stream.of(new MaterialResponse(m.id(), m.titulo(), m.tipo(), m.legenda(), m.ate(), capaDe(arquivos).isPresent(),
+                    paraBaixar));
         }).toList();
+    }
+
+    List<ComBase> comBase() {
+        if (disponivel() == null) {
+            return List.of();
+        }
+        return repositorio.visiveis(hoje()).stream().flatMap(m -> {
+            List<MaterialRepositorio.Arquivo> arquivos = repositorio.arquivos(m.id());
+            return arquivos.stream().filter(a -> BASE.equals(a.formato())).findFirst().stream()
+                    .map(base -> new ComBase(m, base, capaDe(arquivos).isPresent()));
+        }).toList();
+    }
+
+    byte[] bytes(ComBase base) {
+        return bucket().ler(MateriaisDaCentral.chave(base.material().id(), base.base().id()));
     }
 
     public Capa capa(UUID id) {
@@ -80,7 +104,8 @@ public class MateriaisService {
     public LinkDoMaterial link(UUID id, UUID arquivoId) {
         ArmazenamentoDeFotos bucket = bucket();
         String titulo = tituloVisivel(id);
-        MaterialRepositorio.Arquivo arquivo = repositorio.arquivos(id).stream().filter(a -> a.id().equals(arquivoId)).findFirst()
+        MaterialRepositorio.Arquivo arquivo = repositorio.arquivos(id).stream()
+                .filter(a -> a.id().equals(arquivoId) && !BASE.equals(a.formato())).findFirst()
                 .orElseThrow(() -> new NaoEncontradoException(NAO_ENCONTRADO));
         var link = bucket.urlParaBaixar(MateriaisDaCentral.chave(id, arquivoId), nomeDoArquivo(titulo, arquivo), VALIDADE_DO_LINK);
         return new LinkDoMaterial(link.url(), link.expiraEm());
