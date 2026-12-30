@@ -57,6 +57,7 @@ jest.mock('../../plataforma/ponteDesktop', () => ({
 
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
 jest.mock('../../ui/useMovimentoReduzido', () => ({ useMovimentoReduzido: () => true }));
+jest.mock('../../ui/Aviso', () => ({ useAviso: () => ({ avisar: jest.fn() }) }));
 jest.mock('../../ui/usoWeb', () => ({ useTeclado: jest.fn() }));
 jest.mock('../../ui/Estados', () => {
   const React = require('react');

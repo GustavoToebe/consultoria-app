@@ -13,12 +13,13 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, ExitRequestApi, Manager, State, WebviewWindow};
 use tauri_plugin_updater::{Update, UpdaterExt};
-use tokio::sync::mpsc;
+use tokio::sync::{Notify, mpsc};
 use url::Url;
 
 use crate::banco::EstadoBanco;
 use crate::config::ConfigDesktop;
 use crate::erro::ErroDesktop;
+use crate::inicio::LABEL_JANELA_INICIO;
 use crate::janelas::LABEL_JANELA_PRINCIPAL;
 use crate::sessao::EstadoSessao;
 use crate::sistema::EstadoSistema;
@@ -42,8 +43,11 @@ const PRAZOS_DA_SAIDA: PrazosDaSaida = PrazosDaSaida {
 };
 /// Curto: as respostas "nada pendente" das janelas envelhecem enquanto se espera.
 const PRAZO_RENOVACAO: Duration = Duration::from_secs(5);
-const PRIMEIRA_VERIFICACAO: Duration = Duration::from_secs(10);
+/// Quanto a janela de início espera pela busca; o download, uma vez começado, só a pessoa interrompe ("Abrir agora").
+const PRAZO_DA_BUSCA_NO_INICIO: Duration = Duration::from_secs(6);
 const INTERVALO_VERIFICACAO: Duration = Duration::from_secs(6 * 60 * 60);
+/// Faltou rede na busca ou no download.
+const INTERVALO_SEM_REDE: Duration = Duration::from_secs(10 * 60);
 const PRAZO_CONEXAO: Duration = Duration::from_secs(15);
 /// Silêncio máximo no meio de uma resposta; não limita a duração do download.
 const PRAZO_LEITURA: Duration = Duration::from_secs(60);
@@ -126,6 +130,9 @@ pub struct Retrato {
     pub adiada_por: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub versao_minima: Option<String>,
+    /// A janela de início já decidiu: a principal está abrindo.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub abrindo: bool,
 }
 
 /// O que sobrevive ao reinício: `atualizacao.json` na pasta de dados do aplicativo, fora do banco da conta.
@@ -135,6 +142,7 @@ struct Preferencias {
     canal: Canal,
     instalar_ao_sair: bool,
     versao_esperada: Option<String>,
+    versao_que_falhou: Option<String>,
 }
 
 fn ler_preferencias(arquivo: &Path) -> Preferencias {
@@ -164,6 +172,10 @@ struct Interno {
     retrato: Retrato,
     /// Versão que a última instalação prometeu (o marcador).
     versao_esperada: Option<String>,
+    /// Não terminou de instalar: a janela de início não tenta de novo sozinha, só a pessoa ou uma versão mais nova.
+    versao_que_falhou: Option<String>,
+    /// A primeira busca deste início terminou.
+    procurou: bool,
     /// Fica no retrato até o usuário dispensar ou tentar de novo, mesmo com a verificação seguinte dando certo.
     nao_concluida: bool,
     pacote: Option<Arc<Pacote>>,
@@ -171,7 +183,40 @@ struct Interno {
     respostas: Option<mpsc::UnboundedSender<(String, u32)>>,
 }
 
+/// O que a janela de início faz agora.
+#[derive(Debug, PartialEq)]
+enum PassoDoInicio {
+    Esperar,
+    Instalar,
+    Abrir,
+}
+
 impl Interno {
+    /// `esgotou`: a busca passou do prazo.
+    fn passo_do_inicio(&self, esgotou: bool) -> PassoDoInicio {
+        let ja_falhou = self.retrato.nova_versao.is_some()
+            && self.retrato.nova_versao == self.versao_que_falhou;
+        if self.retrato.abrindo || self.nao_concluida || ja_falhou {
+            return PassoDoInicio::Abrir;
+        }
+        match self.retrato.fase {
+            Fase::Pronta => PassoDoInicio::Instalar,
+            Fase::Baixando => PassoDoInicio::Esperar,
+            Fase::Erro => PassoDoInicio::Abrir,
+            _ if self.procurou || esgotou => PassoDoInicio::Abrir,
+            _ => PassoDoInicio::Esperar,
+        }
+    }
+
+    fn intervalo_ate_a_proxima(&self) -> Duration {
+        match self.retrato.erro {
+            Some(ErroAtualizacao {
+                codigo: CodigoErro::VerificacaoFalhou | CodigoErro::DownloadFalhou,
+            }) => INTERVALO_SEM_REDE,
+            _ => INTERVALO_VERIFICACAO,
+        }
+    }
+
     fn publicar(&self) -> Retrato {
         let mut retrato = self.retrato.clone();
         if retrato.erro.is_none() && self.nao_concluida {
@@ -187,6 +232,7 @@ impl Interno {
             canal: self.retrato.canal,
             instalar_ao_sair: self.retrato.instalar_ao_sair,
             versao_esperada: self.versao_esperada.clone(),
+            versao_que_falhou: self.versao_que_falhou.clone(),
         }
     }
 
@@ -264,6 +310,8 @@ impl Interno {
 
 pub struct EstadoAtualizacao {
     interno: Mutex<Interno>,
+    /// Acorda a janela de início a cada mudança do estado.
+    mudou: Notify,
     /// Uma verificação por vez.
     verificacao: tokio::sync::Mutex<()>,
     arquivo: PathBuf,
@@ -288,6 +336,7 @@ fn mudar<T>(app: &AppHandle, alterar: impl FnOnce(&mut Interno) -> T) -> T {
         let estado = app.state::<EstadoAtualizacao>();
         let mut interno = estado.travar();
         let saida = alterar(&mut interno);
+        estado.mudou.notify_one();
         (saida, interno.publicar())
     };
     let _ = app.emit(EVENTO_ESTADO, retrato);
@@ -553,7 +602,10 @@ async fn verificar(app: &AppHandle) {
     let Ok(_vez) = estado.verificacao.try_lock() else {
         return;
     };
-    atualizar_versao_minima(app).await;
+    // Ao lado, e não antes: a API lenta não segura a janela de início.
+    let da_minima = app.clone();
+    let minima =
+        tauri::async_runtime::spawn(async move { atualizar_versao_minima(&da_minima).await });
     loop {
         let canal = estado.travar().retrato.canal;
         if let Err(codigo) = verificar_canal(app, canal).await {
@@ -564,15 +616,66 @@ async fn verificar(app: &AppHandle) {
             break;
         }
     }
+    mudar(app, |i| i.procurou = true);
+    let _ = minima.await;
+}
+
+// ---- Início do aplicativo ----
+
+/// Conduz a janela de início: espera a busca e o download e instala sem perguntar. Volta quando é hora de abrir a
+/// principal; `false`, o processo está saindo para instalar.
+pub(crate) async fn preparar_abertura(app: &AppHandle) -> bool {
+    let estado = app.state::<EstadoAtualizacao>();
+    let prazo = tokio::time::Instant::now() + PRAZO_DA_BUSCA_NO_INICIO;
+    let passo = loop {
+        let esgotou = tokio::time::Instant::now() >= prazo;
+        let passo = estado.travar().passo_do_inicio(esgotou);
+        if passo != PassoDoInicio::Esperar {
+            break passo;
+        }
+        let mudou = estado.mudou.notified();
+        if esgotou {
+            mudou.await;
+        } else {
+            let _ = tokio::time::timeout_at(prazo, mudou).await;
+        }
+    };
+    if passo == PassoDoInicio::Instalar {
+        instalar(app, true).await;
+        if instalando(app) {
+            return false;
+        }
+        mudar(app, |i| {
+            i.versao_que_falhou = i.retrato.nova_versao.clone();
+            let _ = estado.gravar(i);
+        });
+    }
+    mudar(app, |i| i.retrato.abrindo = true);
+    true
+}
+
+/// "Abrir agora". Com a instalação em curso já não vale.
+pub(crate) fn abrir_ja(app: &AppHandle) {
+    mudar(app, |i| {
+        i.retrato.abrindo |= !i.instalacao_em_curso();
+    });
+}
+
+pub(crate) fn instalando(app: &AppHandle) -> bool {
+    app.state::<EstadoAtualizacao>()
+        .travar()
+        .instalacao_em_curso()
 }
 
 // ---- Instalação ----
 
-/// Janelas que precisam responder. A da verificação humana não tem capability e nunca responderia.
+/// Janelas que precisam responder. A da verificação humana e a de início não têm edição e nunca responderiam.
 fn janelas_abertas(app: &AppHandle) -> Vec<(String, String)> {
     app.webview_windows()
         .into_iter()
-        .filter(|(label, _)| !label.starts_with(PREFIXO_LABEL_VERIFICACAO))
+        .filter(|(label, _)| {
+            label != LABEL_JANELA_INICIO && !label.starts_with(PREFIXO_LABEL_VERIFICACAO)
+        })
         .map(|(label, janela)| {
             let titulo = janela.title().unwrap_or_else(|_| label.clone());
             (label, titulo)
@@ -869,6 +972,11 @@ pub fn iniciar(app: &AppHandle) -> Result<(), ErroDesktop> {
             ..Retrato::default()
         },
         nao_concluida,
+        versao_que_falhou: if nao_concluida {
+            preferencias.versao_esperada.clone()
+        } else {
+            preferencias.versao_que_falhou
+        },
         ..Interno::default()
     };
     if preferencias.versao_esperada.is_some() {
@@ -877,6 +985,7 @@ pub fn iniciar(app: &AppHandle) -> Result<(), ErroDesktop> {
     }
     app.manage(EstadoAtualizacao {
         interno: Mutex::new(interno),
+        mudou: Notify::new(),
         verificacao: tokio::sync::Mutex::new(()),
         arquivo,
         interface_desmontada: AtomicBool::new(false),
@@ -885,10 +994,13 @@ pub fn iniciar(app: &AppHandle) -> Result<(), ErroDesktop> {
 
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        tokio::time::sleep(PRIMEIRA_VERIFICACAO).await;
         loop {
             verificar(&app).await;
-            tokio::time::sleep(INTERVALO_VERIFICACAO).await;
+            let intervalo = app
+                .state::<EstadoAtualizacao>()
+                .travar()
+                .intervalo_ate_a_proxima();
+            tokio::time::sleep(intervalo).await;
         }
     });
     Ok(())
@@ -906,9 +1018,12 @@ fn so_principal(janela: &WebviewWindow) -> Result<(), ErroDesktop> {
     Ok(())
 }
 
+/// A janela de início só lê.
 #[tauri::command]
 pub fn atualizacao_estado(app: AppHandle, janela: WebviewWindow) -> Result<Retrato, ErroDesktop> {
-    so_principal(&janela)?;
+    if janela.label() != LABEL_JANELA_INICIO {
+        so_principal(&janela)?;
+    }
     Ok(retrato_atual(&app))
 }
 
@@ -1180,6 +1295,7 @@ mod tests {
             canal: Canal::Piloto,
             instalar_ao_sair: true,
             versao_esperada: Some("0.3.0".to_string()),
+            versao_que_falhou: Some("0.3.0".to_string()),
         };
         gravar_preferencias(&arquivo, &preferencias).expect("deve gravar");
         gravar_preferencias(&arquivo, &preferencias).expect("deve regravar por cima");
@@ -1197,6 +1313,71 @@ mod tests {
         assert!(!abaixo_da_minima("0.2.0", "0.2.0"));
         for invalida in ["", "0.3", "0.3.0.1", "0.3.0-beta", "nova"] {
             assert!(!abaixo_da_minima("0.2.0", invalida), "aceitou {invalida}");
+        }
+    }
+
+    #[test]
+    fn inicio_espera_instala_ou_abre() {
+        let em = |fase, alterar: fn(&mut Interno)| {
+            let mut interno = Interno::default();
+            interno.retrato.fase = fase;
+            alterar(&mut interno);
+            (
+                interno.passo_do_inicio(false),
+                interno.passo_do_inicio(true),
+            )
+        };
+        use PassoDoInicio::{Abrir, Esperar, Instalar};
+        let nada = |_: &mut Interno| {};
+        let nova = |i: &mut Interno| i.retrato.nova_versao = Some("0.3.0".to_string());
+
+        // Busca lenta: espera até o prazo. Terminou sem novidade ou falhou (sem internet, assinatura recusada): abre já.
+        assert_eq!(em(Fase::Ociosa, nada), (Esperar, Abrir));
+        assert_eq!(em(Fase::Verificando, nada), (Esperar, Abrir));
+        assert_eq!(em(Fase::Ociosa, |i| i.procurou = true), (Abrir, Abrir));
+        assert_eq!(em(Fase::Erro, nada), (Abrir, Abrir));
+
+        // O download não tem prazo; quem não quer esperar abre agora, e aí nem a pronta instala sozinha.
+        assert_eq!(em(Fase::Baixando, nova), (Esperar, Esperar));
+        assert_eq!(em(Fase::Pronta, nova), (Instalar, Instalar));
+        for fase in [Fase::Baixando, Fase::Pronta] {
+            assert_eq!(em(fase, |i| i.retrato.abrindo = true), (Abrir, Abrir));
+        }
+    }
+
+    #[test]
+    fn instalacao_que_falhou_nao_se_repete_sozinha() {
+        // Na abertura seguinte à falha, e em todas as outras enquanto a versão do canal for a mesma.
+        let mut interno = Interno {
+            nao_concluida: true,
+            ..Interno::default()
+        };
+        assert_eq!(interno.passo_do_inicio(false), PassoDoInicio::Abrir);
+
+        interno.nao_concluida = false;
+        interno.versao_que_falhou = Some("0.3.0".to_string());
+        assert_eq!(interno.passo_do_inicio(false), PassoDoInicio::Esperar);
+        for (versao, passo) in [
+            ("0.3.0", PassoDoInicio::Abrir),
+            ("0.3.1", PassoDoInicio::Instalar),
+        ] {
+            interno.retrato.fase = Fase::Pronta;
+            interno.retrato.nova_versao = Some(versao.to_string());
+            assert_eq!(interno.passo_do_inicio(false), passo, "{versao}");
+        }
+    }
+
+    #[test]
+    fn sem_rede_tenta_de_novo_logo() {
+        let mut interno = Interno::default();
+        assert_eq!(interno.intervalo_ate_a_proxima(), INTERVALO_VERIFICACAO);
+        for (codigo, intervalo) in [
+            (CodigoErro::VerificacaoFalhou, INTERVALO_SEM_REDE),
+            (CodigoErro::DownloadFalhou, INTERVALO_SEM_REDE),
+            (CodigoErro::AssinaturaInvalida, INTERVALO_VERIFICACAO),
+        ] {
+            interno.falhar_verificacao(Canal::Estavel, codigo);
+            assert_eq!(interno.intervalo_ate_a_proxima(), intervalo);
         }
     }
 

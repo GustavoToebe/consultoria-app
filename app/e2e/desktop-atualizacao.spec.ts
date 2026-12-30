@@ -4,8 +4,8 @@ import type { EstadoAtualizacao } from '../src/desktop/estadoDaAtualizacao';
 import { PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 
 /**
- * Atualização do aplicativo desktop com o Tauri simulado: a faixa, a tela Sobre e o bloqueio da edição, com os eventos
- * do Rust emitidos pelo teste. `CAPTURAS=<pasta>` grava as telas. Só dados fictícios.
+ * Atualização do aplicativo desktop com o Tauri simulado: a janela de início, a seta da barra de cima, a faixa, a tela Sobre e
+ * o bloqueio da edição, com os eventos do Rust emitidos pelo teste. `CAPTURAS=<pasta>` grava as telas. Só dados fictícios.
  */
 const NOTAS = '- O editor de dieta guarda o rascunho mais rápido\n- A lista de alunos abre com menos espera\n- Correção no PDF do treino com nome longo';
 const BASE: EstadoAtualizacao = { fase: 'ociosa', versaoAtual: '0.1.0', canal: 'estavel', instalarAoSair: false };
@@ -119,6 +119,8 @@ const foto = async (page: Page, nome: string) => {
 };
 
 const faixa = (page: Page) => page.getByTestId('faixa-atualizacao-desktop');
+const seta = (page: Page) => page.getByTestId('seta-atualizacao');
+const painel = (page: Page) => page.getByRole('dialog', { name: 'Versão 0.2.0 pronta' });
 const bloqueio = (page: Page) => page.getByTestId('bloqueio-atualizacao-desktop');
 const abrirSobre = async (page: Page) => {
   await page.getByTestId('barra-menu-opcoes').click();
@@ -129,27 +131,20 @@ const abrirSobre = async (page: Page) => {
 for (const largura of [1280, 390]) {
   for (const escuro of [false, true]) {
     const sufixo = `${largura}-${escuro ? 'escuro' : 'claro'}`;
-    test(`faixa: versão pronta, novidades, falhas e versão mínima (${sufixo})`, async ({ page }) => {
+    test(`faixa: calada com a versão pronta; falhas e versão mínima (${sufixo})`, async ({ page }) => {
       const { errosDaPagina } = await abrir(page, { largura, escuro });
       await expect(faixa(page)).toHaveCount(0);
 
       await emitir(page, PRONTA);
-      await expect(faixa(page)).toContainText('Versão 0.2.0 pronta para instalar.');
-      await foto(page, `faixa-pronta-${sufixo}`);
-      // A janela tem mínimo de 1024 px; em 390 confere só que as ações da faixa quebram a linha em vez de sair da tela.
-      const instalar = (await page.getByTestId('faixa-instalar').boundingBox())!;
-      expect(instalar.x + instalar.width).toBeLessThanOrEqual(largura);
-
-      await faixa(page).getByRole('button', { name: 'Ver novidades' }).click();
-      const novidades = page.getByRole('dialog', { name: 'Novidades da versão 0.2.0' });
-      await expect(novidades).toContainText('Correção no PDF do treino');
-      await foto(page, `novidades-${sufixo}`);
-      await page.keyboard.press('Escape');
-      await expect(novidades).toHaveCount(0);
+      await expect(seta(page)).toBeVisible();
+      await expect(faixa(page)).toHaveCount(0);
 
       await emitir(page, { ...PRONTA, adiadaPor: ['Overtraining — Dieta', 'Overtraining — Treino'] });
       await expect(faixa(page)).toContainText('Salve ou feche o que está aberto em: Dieta e Treino.');
       await foto(page, `faixa-adiada-${sufixo}`);
+      // A janela tem mínimo de 1024 px; em 390 confere só que as ações da faixa quebram a linha em vez de sair da tela.
+      const instalar = (await page.getByTestId('faixa-instalar').boundingBox())!;
+      expect(instalar.x + instalar.width).toBeLessThanOrEqual(largura);
 
       await emitir(page, { ...BASE, erro: { codigo: 'ATUALIZACAO_NAO_CONCLUIDA' } });
       await expect(faixa(page)).toContainText('A última atualização não terminou.');
@@ -318,14 +313,173 @@ test('banco de uma versão mais nova: avisa e não abre os dados guardados', asy
   await foto(page, 'faixa-banco-mais-novo-1280-claro');
 });
 
-test('piloto confirmado troca o canal; "Instalar ao sair" pela faixa guarda e esconde o aviso', async ({ page }) => {
+test('piloto confirmado troca o canal; "Instalar ao sair" pela seta guarda e o painel passa a dizer', async ({ page }) => {
   await abrir(page);
   await emitir(page, PRONTA);
-  await faixa(page).getByRole('button', { name: 'Instalar ao sair' }).click();
-  await expect(faixa(page)).toHaveCount(0);
+  await seta(page).click();
+  await painel(page).getByRole('button', { name: 'Instalar ao sair' }).click();
+  await expect(painel(page)).toHaveCount(0);
+  await expect(seta(page)).toBeFocused();
+  await seta(page).click();
+  await expect(painel(page)).toContainText('Entra quando você sair do Overtraining.');
+  await expect(painel(page).getByRole('button', { name: 'Instalar ao sair' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await abrirSobre(page);
   await expect(page.getByTestId('sobre-mensagem-atualizacao')).toContainText('Entra quando você sair');
   await page.getByTestId('toggle-canal-piloto').click();
   await page.getByRole('alertdialog').getByRole('button').last().click();
   await expect.poll(async () => (await comandos(page)).includes('atualizacao_definir_canal')).toBe(true);
+});
+
+for (const escuro of [false, true]) {
+  const sufixo = escuro ? 'escuro' : 'claro';
+  test(`seta: baixando, pronta, painel e novidades pelo teclado (${sufixo})`, async ({ page }) => {
+    const { errosDaPagina } = await abrir(page, { escuro });
+    const baixando = page.getByTestId('seta-baixando');
+    await expect(baixando).toHaveCount(0);
+    await expect(seta(page)).toHaveCount(0);
+
+    await emitir(page, { ...BASE, fase: 'baixando', novaVersao: '0.2.0', progresso: { baixado: 3_500_000, total: 8_700_000 } });
+    await expect(page.getByRole('progressbar', { name: 'Baixando a versão 0.2.0' })).toHaveAttribute('aria-valuenow', '40');
+    await expect(faixa(page)).toHaveCount(0);
+    await baixando.hover();
+    await expect(page.getByText('Baixando a versão 0.2.0: 3,3 de 8,3 MB')).toBeVisible();
+    await foto(page, `seta-baixando-${sufixo}`);
+
+    await emitir(page, PRONTA);
+    await expect(baixando).toHaveCount(0);
+    // Foi o que o leitor de tela anunciou.
+    await expect(page.getByRole('status').filter({ hasText: 'Versão 0.2.0 pronta para instalar.' })).toHaveCount(1);
+    await seta(page).focus();
+    await expect(page.getByTestId('dica-da-seta')).toHaveText('Versão 0.2.0 pronta para instalar');
+    await foto(page, `seta-pronta-${sufixo}`);
+
+    await page.keyboard.press('Enter');
+    await expect(painel(page)).toBeFocused();
+    await expect(seta(page)).toHaveAttribute('aria-expanded', 'true');
+    await foto(page, `seta-painel-${sufixo}`);
+    await page.keyboard.press('Escape');
+    await expect(painel(page)).toHaveCount(0);
+    await expect(seta(page)).toBeFocused();
+
+    await page.keyboard.press('Enter');
+    await expect(painel(page)).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.getByTestId('seta-instalar')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    const novidades = page.getByRole('dialog', { name: 'Novidades da versão 0.2.0' });
+    await expect(novidades).toContainText('Correção no PDF do treino');
+    await foto(page, `novidades-${sufixo}`);
+    await page.keyboard.press('Escape');
+    await expect(novidades).toHaveCount(0);
+
+    await seta(page).click();
+    await page.getByRole('heading', { level: 1 }).first().click();
+    await expect(painel(page)).toHaveCount(0);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+test('seta: "Reiniciar e atualizar" segue o preparo de sempre e devolve o foco à seta ao adiar', async ({ page }) => {
+  await abrir(page);
+  await emitir(page, PRONTA);
+  await seta(page).click();
+  await page.getByTestId('seta-instalar').click();
+  await expect(painel(page)).toHaveCount(0);
+  await expect.poll(async () => (await comandos(page)).includes('atualizacao_instalar_agora')).toBe(true);
+  await emitir(page, { ...PRONTA, fase: 'preparando' });
+  await pedirPreparo(page);
+  await expect(bloqueio(page)).toBeVisible();
+  await page.getByTestId('bloqueio-adiar').click();
+  await expect(bloqueio(page)).toHaveCount(0);
+  await expect(seta(page)).toBeFocused();
+});
+
+// 585 px é a janela mínima (1024) com o zoom do app no máximo (175%).
+for (const largura of [1024, 585]) {
+  test(`seta: em ${largura} px cabe inteira e não empurra os botões da janela`, async ({ page }) => {
+    await abrir(page, { largura });
+    const fechar = page.getByTestId('janela-btn-fechar');
+    const antes = await fechar.boundingBox();
+    expect(antes!.x + antes!.width).toBeLessThanOrEqual(largura);
+    await emitir(page, PRONTA);
+    await expect(seta(page)).toBeInViewport({ ratio: 1 });
+    expect(await fechar.boundingBox()).toEqual(antes);
+    const s = (await seta(page).boundingBox())!;
+    const pilula = (await page.getByTestId('barra-sync-pill').boundingBox())!;
+    expect(s.width).toBeGreaterThanOrEqual(24);
+    expect(s.x + s.width).toBeLessThanOrEqual(pilula.x);
+    await seta(page).click();
+    await expect(painel(page)).toBeInViewport({ ratio: 1 });
+    await foto(page, `seta-painel-${largura}`);
+  });
+}
+
+test.describe('janela de início', () => {
+  type EstadoDoInicio = EstadoAtualizacao & { abrindo?: boolean };
+
+  async function abrirInicio(page: Page, estado: EstadoDoInicio) {
+    await page.setViewportSize({ width: 300, height: 340 });
+    await page.clock.install();
+    await page.addInitScript((inicial) => {
+      const chamadas: Chamada[] = [];
+      let receber: ((e: unknown) => void) | undefined;
+      Object.assign(window, {
+        tauriFalso: { estado: inicial, chamadas, saidas: [], emitir: (_: string, payload: unknown) => receber?.({ payload }) },
+        __TAURI_INTERNALS__: {
+          invoke: async (comando: string, args?: Record<string, unknown>) => {
+            chamadas.push({ comando, args });
+            return comando === 'atualizacao_estado' ? inicial : 1;
+          },
+          transformCallback: (f: (e: unknown) => void) => { receber = f; return 1; },
+        },
+      });
+    }, estado);
+    await page.goto('/inicio-desktop.html');
+    await expect.poll(async () => (await comandos(page)).includes('atualizacao_estado')).toBe(true);
+  }
+  const situacao = (page: Page) => page.getByRole('status');
+  const abrirAgora = (page: Page) => page.getByRole('button', { name: 'Abrir agora' });
+
+  test('procura, baixa, instala e abre, com o "Abrir agora" só no download lento', async ({ page }) => {
+    await abrirInicio(page, { ...BASE, fase: 'verificando' });
+    await expect(situacao(page)).toHaveText('Procurando atualizações…');
+    await foto(page, 'inicio-procurando');
+
+    const baixando: EstadoAtualizacao = { ...BASE, fase: 'baixando', novaVersao: '0.2.0' };
+    await emitir(page, { ...baixando, progresso: { baixado: 0 } });
+    await expect(situacao(page)).toHaveText('Baixando a versão 0.2.0…');
+    await expect(page.getByRole('progressbar')).toHaveCount(0);
+    await emitir(page, { ...baixando, progresso: { baixado: 6_400_000, total: 10_000_000 } });
+    await expect(page.getByRole('progressbar', { name: 'Download da atualização' })).toHaveAttribute('aria-valuenow', '64');
+    await expect(page.getByText('64%')).toBeVisible();
+    await expect(abrirAgora(page)).toHaveCount(0);
+    await foto(page, 'inicio-baixando');
+
+    await page.clock.fastForward(5_000);
+    await expect(abrirAgora(page)).toBeInViewport({ ratio: 1 });
+    await foto(page, 'inicio-abrir-agora');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    expect(await comandos(page)).toContain('inicio_abrir_agora');
+
+    await emitir(page, { ...PRONTA, fase: 'instalando' });
+    await expect(situacao(page)).toHaveText('Instalando…');
+    await expect(page.getByText('O app abre sozinho em seguida')).toBeVisible();
+    await expect(abrirAgora(page)).toHaveCount(0);
+    await foto(page, 'inicio-instalando');
+
+    // Pediu para abrir no meio do download: o andamento que ainda chega não volta a tela para trás.
+    await emitir(page, { ...baixando, progresso: { baixado: 7_000_000, total: 10_000_000 }, abrindo: true } as EstadoDoInicio);
+    await expect(situacao(page)).toHaveText('Abrindo…');
+    await expect(page.getByRole('progressbar')).toHaveCount(0);
+    await foto(page, 'inicio-abrindo');
+  });
+
+  test('movimento reduzido: as anilhas ficam paradas e visíveis', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await abrirInicio(page, BASE);
+    expect(await page.locator('.p').evaluateAll((ps) => ps.map((p) => [getComputedStyle(p).animationName, getComputedStyle(p).opacity]))).toEqual(Array(6).fill(['none', '1']));
+  });
 });
