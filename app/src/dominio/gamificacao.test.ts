@@ -1,7 +1,7 @@
 import type { Emblema, PatenteDasRegras } from '../api/gamificacaoTipos';
 import {
-  maisProximos, mesVizinho, nomeDaPatente, numerosDaTemporada, periodoDaTemporada, porFamilia, progressoDaPatente, resumoDoXp, textoDoFimDaTemporada, textoDoXp,
-  elosDoAluno, rotuloDaPosicao,
+  maisProximos, nomeDaPatente, numerosDaTemporada, periodoDaTemporada, porFamilia, progressoDaPatente, resumoDoXp, textoDoFimDaTemporada, textoDoXp,
+  elosDoAluno, rotuloDaPosicao, textoDoRankingDoMes,
 } from './gamificacao';
 
 const emblema = (tipo: string, atual: number, alvo: number, extra: Partial<Emblema> = {}): Emblema =>
@@ -39,11 +39,6 @@ describe('gamificação (exibição)', () => {
     expect(numerosDaTemporada({ xp: 1170, semanasCumpridas: 1, treinos: 52, recordes: 0 }).map((n) => `${n.valor} ${n.rotulo}`))
       .toEqual(['1.170 XP', '1 Semana cumprida', '52 Treinos', '0 Recordes']);
   });
-
-  it('anda entre os meses virando o ano', () => {
-    expect(mesVizinho('2026-01', -1)).toBe('2025-12');
-    expect(mesVizinho('2025-12', 1)).toBe('2026-01');
-  });
 });
 
 describe('tela Elos e ranking', () => {
@@ -61,5 +56,10 @@ describe('tela Elos e ranking', () => {
   it('a linha do ranking diz posição, nome, elo e XP', () => {
     const p = { posicao: 1, nome: 'Aluno A', xp: 1240, ehVoce: true, patente: { codigo: 'OURO', nome: 'Ouro', divisao: 2 } } as const;
     expect(rotuloDaPosicao(p)).toBe('1º, Aluno A, você, Ouro II, 1.240 XP');
+  });
+
+  it('o "Este mês" diz o mês, sem o ano, e de quem é o elo', () => {
+    expect(textoDoRankingDoMes('2026-12', true)).toBe('Conta só o XP de dezembro. O elo é o da pré-temporada.');
+    expect(textoDoRankingDoMes('2027-02', false)).toBe('Conta só o XP de fevereiro. O elo é o da temporada.');
   });
 });

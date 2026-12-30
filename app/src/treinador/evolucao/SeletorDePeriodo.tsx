@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { hojeEmBrasilia } from '../../dominio/financeiro';
 import { dataParaTela } from '../../dominio/formatos';
 import { OPCOES_DE_PERIODO, PERIODO_PADRAO, periodoDaEscolha, periodoDigitado, type EscolhaDePeriodo, type Periodo } from '../../dominio/periodoDaEvolucao';
@@ -36,7 +37,7 @@ export function EscolhaComDatas<E extends string>({ valor, aoMudar, opcoes, peri
   descricao: string;
   testID?: string;
 }) {
-  const hoje = hojeEmBrasilia();
+  const hoje = useHojeEmBrasilia();
   // `null` = nada digitado: os campos mostram o período em vigor.
   const [digitado, setDigitado] = useState<{ de: string; ate: string } | null>(null);
   const textos = digitado ?? { de: valor.periodo.de ? dataParaTela(valor.periodo.de) : '', ate: dataParaTela(valor.periodo.ate) };

@@ -2,13 +2,13 @@ import { X } from 'lucide-react-native';
 import { useRef, useState, type RefObject } from 'react';
 import { StyleSheet, useWindowDimensions, View, type TextInput } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { criarCobrancasAvulsas, listarAlunos } from '../../api/rotas';
 import {
   confirmacaoDaAvulsa, corpoDaAvulsa, errosDaEtapa, foraDosAtivos, LIMITES_DA_AVULSA, previaDasParcelas, primeiraEtapaComErro, textoDaAvulsaGerada,
   traduzirErroDaAvulsa, type CampoDaAvulsa, type EntradaDaAvulsa, type ErrosDaAvulsa, type EtapaDaAvulsa,
 } from '../../dominio/cobrancaAvulsa';
 import { dadosEmDia } from '../../dominio/dadosEmDia';
-import { hojeEmBrasilia } from '../../dominio/financeiro';
 import { centavosDaTela, centavosParaTela, dataDaTela, dataParaTela } from '../../dominio/formatos';
 import { novoUid } from '../../dominio/uid';
 import { espaco } from '../../tema/tokens';
@@ -75,6 +75,7 @@ async function idsDosAtivos(): Promise<Set<string> | null> {
  * gerou em vez de gerar em dobro. O app não calcula nada que o servidor grava.
  */
 export function FolhaDaCobrancaAvulsa({ aoFechar, aoGerar }: { aoFechar: () => void; aoGerar: () => void }) {
+  const hoje = useHojeEmBrasilia();
   const { avisar } = useAviso();
   const { width } = useWindowDimensions();
   const [etapa, setEtapa] = useState<EtapaDaAvulsa>(1);
@@ -118,7 +119,6 @@ export function FolhaDaCobrancaAvulsa({ aoFechar, aoGerar }: { aoFechar: () => v
   const refVencimento = useRef<TextInput>(null);
   const refParcelas = useRef<TextInput>(null);
 
-  const hoje = hojeEmBrasilia();
   const entrada: EntradaDaAvulsa = {
     alunoIds: escolhidos.map((e) => e.id), descricao, valorTexto: valor, primeiroVencimentoTexto: vencimento, parcelasTexto: parcelas,
   };

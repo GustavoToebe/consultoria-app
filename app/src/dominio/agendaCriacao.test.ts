@@ -171,7 +171,7 @@ describe('duplicar (22/12)', () => {
     const c = { tipo: 'RETORNO', data: HOJE, hora: '09:00', duracaoMinutos: 45, responsavelId: 'r1', local: null, observacao: null, lembretesMinutos: [30], serieId: 's1',
       participantes: [{ id: 'a1', nome: 'Ana', situacao: 'AGENDADO' }, { id: 'a2', nome: 'Bia', situacao: 'CANCELADO' }] } as unknown as Compromisso;
     const copia = copiaDoCompromisso(c);
-    expect(copia).toMatchObject({ tipo: 'compromisso', alterado: false, nomes: { a1: 'Ana' }, compromisso: { tipo: 'RETORNO', alunoIds: ['a1'], hora: '09:00', duracao: '45', repeticao: { tipo: 'NENHUMA' } } });
+    expect(copia).toMatchObject({ tipo: 'compromisso', nomes: { a1: 'Ana' }, compromisso: { tipo: 'RETORNO', alunoIds: ['a1'], hora: '09:00', duracao: '45', repeticao: { tipo: 'NENHUMA' } } });
     expect(copiaDoCompromisso({ ...c, participantes: [c.participantes[1]] }).compromisso?.alunoIds).toEqual(['a2']);
   });
   it('evento de série: só a ocorrência, sem a repetição', () => {

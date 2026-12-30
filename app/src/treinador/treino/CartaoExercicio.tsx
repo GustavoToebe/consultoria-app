@@ -34,7 +34,7 @@ import { SecaoRecolhivel } from '../../ui/SecaoRecolhivel';
 import { BotaoDeInfo, Explicacao } from './BotaoDeAbrir';
 import { EditorDoCardio } from './EditorDoCardio';
 import { EditorSeries } from './EditorSeries';
-import { DadosDoExercicioEmLeitura } from './ExercicioEmLeitura';
+import { DadosDoExercicioEmLeitura, temDadosDoExercicio } from './ExercicioEmLeitura';
 import { SeriesEmLeitura } from './SeriesEmLeitura';
 import { ContextoDosBlocosNovos } from './blocosNovos';
 import { estadoDoExercicio } from './estadoDoExercicio';
@@ -93,6 +93,11 @@ export interface PropsDoCartaoExercicio {
    * em texto e as séries na mesma tabela, abrindo cada linha com os valores (`SeriesEmLeitura`).
    */
   leitura?: boolean;
+  /**
+   * Com `leitura` ("Prescrição no envio", 29/12): as séries sem nada a abrir (`SeriesEmLeitura direta`), sem o "Sem
+   * instruções." e com o resumo também no cartão aberto que fecha.
+   */
+  direta?: boolean;
 }
 
 /**
@@ -272,6 +277,7 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
           accessibilityRole={p.aoAbrir ? 'button' : undefined}
           accessibilityLabel={p.aoAbrir ? `${p.aberto ? 'Fechar' : leitura ? 'Ver' : 'Editar'} ${e.nome || 'exercício sem nome'}` : undefined}
           accessibilityState={p.aoAbrir ? { expanded: p.aberto } : undefined}
+          aria-expanded={p.aoAbrir ? p.aberto : undefined}
           disabled={!p.aoAbrir}
           onPress={p.aoAbrir}
           style={estilos.titulo}>
@@ -284,7 +290,7 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
           </View>
           {/* Fechado, o resumo e os atributos; aberto, eles estão nos próprios campos logo abaixo. "Fora da biblioteca" não
               tem campo: fica também aberto. */}
-          {!p.aberto ? resumo.map((r, i) => <Texto key={i} variante="suave">{r}</Texto>) : null}
+          {!p.aberto || (p.direta && p.aoAbrir) ? resumo.map((r, i) => <Texto key={i} variante="suave">{r}</Texto>) : null}
           {!p.aberto && execucao ? <Texto variante="suave">{execucao}</Texto> : null}
           {/* O "Cardio" já está na linha de cima (a modalidade, 27/11): sem o selo repetido. */}
           {foraDaBiblioteca ? (
@@ -323,14 +329,17 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
       ) : null}
       {p.aberto ? (
         <View style={estilos.corpo}>
-          {leitura ? <DadosDoExercicioEmLeitura exercicio={e} /> : dados}
-          <Divisor style={estilos.divisor} />
+          {p.direta && !temDadosDoExercicio(e) ? null : <>
+            {leitura ? <DadosDoExercicioEmLeitura exercicio={e} /> : dados}
+            <Divisor style={estilos.divisor} />
+          </>}
           {leitura ? <>
-            <View style={estilos.tituloETotal}>
+            {/* No cartão que abre e fecha da leitura direta, o total já está no resumo do título. */}
+            {p.direta && p.aoAbrir && !cardio ? null : <View style={estilos.tituloETotal}>
               <Texto variante="secao" nivel={3}>{cardio ? 'Prescrição do cardio' : 'Séries'}</Texto>
               {total ? <Texto variante="pequeno" numerico>{cardio ? `· ${resumoDoCardio}` : `· ${total} no total`}</Texto> : null}
-            </View>
-            {total ? <SeriesEmLeitura series={e.series} config={p.config} semCarga={semCarga} semPendencias /> : <Texto variante="suave">Sem séries.</Texto>}
+            </View>}
+            {total ? <SeriesEmLeitura series={e.series} config={p.config} semCarga={semCarga} semPendencias direta={p.direta} /> : <Texto variante="suave">Sem séries.</Texto>}
           </> : series}
         </View>
       ) : null}

@@ -269,11 +269,12 @@ public class CheckoutTransparenteAsaasService {
                     || fila.temDaCobranca(ctx.consultoriaId(), cobrancaId)) {
                 return 0;
             }
+            long retencao = ctx.split().retencaoTotalCentavos();
             int gravadas = ctx.asaasCobrancaId() == null
-                    ? cobrancas.registrarPrimeiraCobrancaAsaas(cobrancaId, ctx.valorCentavos(), paymentId,
+                    ? cobrancas.registrarPrimeiraCobrancaAsaas(cobrancaId, ctx.valorCentavos(), paymentId, retencao,
                             CobrancaAluno.Situacao.ABERTA)
                     : cobrancas.trocarCobrancaAsaas(cobrancaId, ctx.valorCentavos(), ctx.asaasCobrancaId(), paymentId,
-                            CobrancaAluno.Situacao.ABERTA);
+                            retencao, CobrancaAluno.Situacao.ABERTA);
             if (gravadas > 0 && anteriorPagavel) {
                 fila.enfileirar(ctx.consultoriaId(), cobrancaId, ctx.asaasCobrancaId());
             }

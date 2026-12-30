@@ -1,6 +1,7 @@
 import {
   aparelhosDoExercicio, APARELHOS_MAXIMO, arquivarAparelho, comAnilha, lembrarMontagem, lerMontagem, montagemDaSerie, normalizarAparelhos, subtotalDoLado,
-  textoDaMontagem, totalDaMontagem, ultimaMontagemDe, chaveDoRecorde, grupoDaMontagem, resumoDasAnilhas, comCadastro, mudancaDePosicao, perfilNovo, formularioDaMontagem, montagemDoFormulario, semAparelho, suporteNovo, type Aparelho, type MontagemDoAparelho, type SuporteDeAnilhas,
+  textoDaMontagem, totalDaMontagem, ultimaMontagemDe, chaveDoRecorde, grupoDaMontagem, resumoDasAnilhas, comCadastro, mudancaDePosicao, perfilNovo, formularioDaMontagem, montagemDoFormulario, semAparelho, suporteNovo,
+  comMaisUmaPosicao, perfisDoFormulario, posicaoQueFica, posicoesUsadas, type Aparelho, type MontagemDoAparelho, type PerfilDeResistencia, type SuporteDeAnilhas,
 } from './aparelho';
 
 const suporte = (nome: string, kg: number, quantidade = 1): SuporteDeAnilhas => ({ nome, anilhas: [{ kg, quantidade }] });
@@ -178,6 +179,35 @@ describe('perfil de resistência (seletor)', () => {
     expect(montagemDoFormulario({ ...f, perfilId: 'p3' }, 'a1').montagem?.perfil).toEqual({ id: 'p3', rotulo: '3' });
     expect(montagemDoFormulario({ ...f, perfilId: null }, 'a1').montagem).not.toHaveProperty('perfil');
     expect(perfilNovo([{ id: 'a', rotulo: '2' }], 'b')).toEqual({ id: 'b', rotulo: '3' });
+  });
+
+  it('dar nome é opcional: apagar o nome volta ao número, e a posição nunca sai do cadastro', () => {
+    const f = { ...formularioDaMontagem(null), perfis: [{ id: 'a', rotulo: ' ' }, { id: 'b', rotulo: ' Leve ' }, { id: 'c', rotulo: '' }] };
+    expect(perfisDoFormulario(f)).toEqual([{ id: 'a', rotulo: '1' }, { id: 'b', rotulo: 'Leve' }, { id: 'c', rotulo: '3' }]);
+    // O número já é o nome de outra: o próximo livre.
+    expect(perfisDoFormulario({ ...f, perfis: [{ id: 'a', rotulo: '' }, { id: 'b', rotulo: '' }, { id: 'c', rotulo: '1' }] }).map((p) => p.rotulo)).toEqual(['2', '3', '1']);
+  });
+
+  it('posições usadas: a última de cada exercício, os registros e os recordes, só desta máquina; sem recordes não dá para saber', () => {
+    const aparelhos: Aparelho[] = [{ id: 'a1', apelido: 'A', arquivado: false, ultimas: { outro: { montagem: com('p1', '1'), data: '2026-10-01', em: 'x' } } }];
+    const montagens = [com('p3', '3'), null, 'lixo', { ...com('p4', '4'), aparelhoId: 'a2' }, pino];
+    const recordes = { 'e|a1|p5': {}, 'e|a1': {}, e: {}, 'e|a2|p6': {} };
+    expect([...posicoesUsadas('a1', { aparelhos, montagens, recordes })!].sort()).toEqual(['p1', 'p3', 'p5']);
+    expect(posicoesUsadas('a1', { aparelhos, montagens, recordes: undefined })).toBeNull();
+  });
+
+  it('diminuir para na posição que um registro usa; a que saiu volta com o mesmo id', () => {
+    const [p1, p2, p3] = ['1', '2', '3'].map((n) => ({ id: `p${n}`, rotulo: n })) as [PerfilDeResistencia, PerfilDeResistencia, PerfilDeResistencia];
+    const salvas = [p1, { ...p2, rotulo: 'Pesada' }, p3];
+    expect(posicaoQueFica(salvas, salvas, new Set(['p2']))).toBeNull();
+    expect(posicaoQueFica(salvas.slice(0, 2), salvas, new Set(['p2']))?.rotulo).toBe('Pesada');
+    // Sem saber o que foi usado, a salva fica; a criada agora sai.
+    expect(posicaoQueFica(salvas, salvas, null)).toEqual(p3);
+    expect(posicaoQueFica([...salvas, { id: 'nova', rotulo: '4' }], salvas, null)).toBeNull();
+    expect(posicaoQueFica([], salvas, null)).toBeNull();
+    expect(comMaisUmaPosicao([p1], salvas, 'nova')).toEqual([p1, salvas[1]]);
+    expect(comMaisUmaPosicao(salvas, salvas, 'nova').at(-1)).toEqual({ id: 'nova', rotulo: '4' });
+    expect(comMaisUmaPosicao([], [], 'nova')).toEqual([{ id: 'nova', rotulo: '1' }]);
   });
 
   it('sinaliza a mudança de posição só no mesmo aparelho', () => {

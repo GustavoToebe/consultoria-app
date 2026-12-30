@@ -5,7 +5,7 @@ import { alterarRegistroDeCiclo, ativarCiclo, configurarCiclo } from '../../api/
 import type { CicloDaAluna } from '../../api/tipos';
 import { ehCicloDesligado } from '../../dominio/cicloDesligado';
 import {
-  faltaNoMomento, hojeDoCiclo, NIVEIS_DO_CICLO, registroEmAndamento, TEXTO_DO_CONSENTIMENTO, VERSAO_CONSENTIMENTO, type CompartilhamentoDoCiclo,
+  faltaNoMomento, NIVEIS_DO_CICLO, registroEmAndamento, TEXTO_DO_CONSENTIMENTO, VERSAO_CONSENTIMENTO, type CompartilhamentoDoCiclo,
 } from '../../dominio/cicloMenstrual';
 import { dataDaTela, dataParaTela } from '../../dominio/formatos';
 import { novoUid } from '../../dominio/uid';
@@ -17,6 +17,7 @@ import { Folha } from '../../ui/Folha';
 import { comIcones, ListaComIcones } from '../../ui/ListaComIcones';
 import { textoDoErro } from '../../ui/erros';
 import { Texto } from '../../ui/Texto';
+import { useHojeEmBrasilia } from '../useDiaDeHoje';
 import { CamposDoMomento, fimAGravar, type FormDoMomento } from './CamposDoMomento';
 
 const COMO_FUNCIONA = comIcones(TEXTO_DO_CONSENTIMENTO, [ToggleRight, CalendarHeart, EyeOff, HandHeart, Sparkles, Trash2]);
@@ -27,9 +28,9 @@ const OPCOES_DO_NIVEL = NIVEIS_DO_CICLO.map((n) => ({ ...n }));
  * vê. Momento e nível abrem sem nada marcado, inclusive na revisão, e o botão diz o que falta. Monte só com a folha aberta.
  */
 export function FolhaDeLigar({ dados, aoFechar, aoSalvar }: { dados: CicloDaAluna; aoFechar: () => void; aoSalvar: (dados: CicloDaAluna) => void }) {
+  const hoje = useHojeEmBrasilia();
   const { avisar } = useAviso();
   const revisar = dados.ativo === true;
-  const hoje = hojeDoCiclo();
   const aberta = registroEmAndamento(dados.registros ?? []);
   // Um id por folha aberta: tentar de novo não cria outro momento.
   const [id] = useState(novoUid);

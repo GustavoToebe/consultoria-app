@@ -9,6 +9,10 @@ import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Texto } from '../../ui/Texto';
 
+/** Há o que mostrar além das séries: execução, observação, alternativas ou vídeo. */
+export const temDadosDoExercicio = (e: ExercicioPlano) =>
+  !!(textoExecucao(e) || e.observacao?.trim() || e.alternativas?.some((a) => a.nome) || e.videoUrl);
+
 /**
  * "Nome de exibição e instruções" do exercício aberto, só para ler (visualização = editor em leitura, 14/12): no lugar dos
  * campos da `SecaoRecolhivel` do `CartaoExercicio`, os valores (execução, observação, alternativas de troca) e o vídeo,
@@ -20,10 +24,9 @@ export function DadosDoExercicioEmLeitura({ exercicio: e }: { exercicio: Exercic
   const alternativas = (e.alternativas ?? []).map((a) => a.nome).filter(Boolean);
   const nome = e.nome.trim() || 'Exercício sem nome';
   const abrirVideo = (url: string) => void abrirLinkExterno(url).then((ok) => { if (!ok) avisar('Não foi possível abrir o vídeo.', 'perigo'); });
-  const nada = !execucao && !e.observacao?.trim() && !alternativas.length && !e.videoUrl;
   return (
     <View style={estilos.dados} testID="dados-do-exercicio-leitura">
-      {nada ? <Texto variante="suave">Sem instruções.</Texto> : null}
+      {!temDadosDoExercicio(e) ? <Texto variante="suave">Sem instruções.</Texto> : null}
       {execucao ? <Dado rotulo="Execução">{execucao}</Dado> : null}
       {e.observacao?.trim() ? <Dado rotulo="Observação para o aluno">{e.observacao.trim()}</Dado> : null}
       {alternativas.length ? <Dado rotulo="Alternativas de troca">{alternativas.join(' · ')}</Dado> : null}

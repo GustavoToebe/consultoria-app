@@ -3,7 +3,6 @@ import { useRef, useState } from 'react';
 
 import type { TipoDeRegistroDeCardio } from '../../api/tipos';
 import { ultimaVezDoTipo } from '../../dominio/cardioDoAluno';
-import { hojeDoCiclo } from '../../dominio/cicloMenstrual';
 import { dataDaTela, dataParaTela } from '../../dominio/formatos';
 import { ajustarCampo, camposDoTipo, erroDaData, lerCampos, ritmoDoRegistro, unidadeDaDistancia, type CampoDoCardio } from '../../dominio/registroDeCardio';
 import { novoUid } from '../../dominio/uid';
@@ -11,6 +10,7 @@ import { useAluno } from '../../offline/AlunoProvider';
 import type { RegistroCardioLocal } from '../../offline/repositorioLocal';
 import { useAviso } from '../../ui/Aviso';
 import { focarPrimeiroComErro } from '../../ui/erros';
+import { useHojeEmBrasilia } from '../useDiaDeHoje';
 import { caminhoDaImagem, pedidoDosCampos, type AlvoDoCardio } from './alvoDoCardio';
 
 type Focavel = { focus: () => void };
@@ -26,6 +26,7 @@ const ORDEM_DO_FOCO: readonly CampoDaTela[] = ['tipo', 'data', 'duracao', 'dista
  * nada que o aluno não escolheu é gravado.
  */
 export function useFormularioDoCardio(alvo: AlvoDoCardio, aoSalvo: (salvo: RegistroCardioLocal) => void) {
+  const hoje = useHojeEmBrasilia();
   const { cardios, salvarCardio, definirCardioEmAndamento } = useAluno();
   const { avisar } = useAviso();
   const [tipo, setTipo] = useState(alvo.tipo);
@@ -44,7 +45,7 @@ export function useFormularioDoCardio(alvo: AlvoDoCardio, aoSalvo: (salvo: Regis
   const campos: CampoDoCardio[] = tipo ? camposDoTipo(tipo) : ['duracao', 'esforco'];
   const lido = lerCampos(tipo ?? 'OUTRO', Object.fromEntries(campos.map((c) => [c, textos[c]])));
   const dataIso = alvo.dataEditavel ? dataDaTela(data) : alvo.data;
-  const problemaDaData = dataIso ? erroDaData(dataIso, hojeDoCiclo()) : 'Informe a data (DD/MM/AAAA).';
+  const problemaDaData = dataIso ? erroDaData(dataIso, hoje) : 'Informe a data (DD/MM/AAAA).';
   const problemas: Partial<Record<CampoDaTela, string>> = {
     ...lido.erros, ...(tipo ? null : { tipo: 'Escolha o tipo de cardio.' }), ...(problemaDaData ? { data: problemaDaData } : null),
   };

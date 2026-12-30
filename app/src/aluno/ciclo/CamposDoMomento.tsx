@@ -4,7 +4,8 @@ import { pedeOFimDaAberta, ROTULO_DO_MOMENTO, type RegistroDeCiclo, type TipoDeM
 import { dataDaTela, dataParaTela } from '../../dominio/formatos';
 import { espaco } from '../../tema/tokens';
 import { CampoData } from '../../ui/Campos';
-import { Escolha } from '../../ui/Escolha';
+import { EscolhaSuspensa } from '../../ui/EscolhaSuspensa';
+import { RotuloDoCampo } from '../../ui/RotuloDoCampo';
 import { Texto } from '../../ui/Texto';
 
 export interface FormDoMomento {
@@ -22,7 +23,11 @@ export function CamposDoMomento({ form, aoMudar, aberta }: {
 }) {
   return (
     <View style={estilos.campos}>
-      <Escolha<TipoDeMomento | null> rotulo="Meu momento" chips opcoes={OPCOES} valor={form.tipo} aoMudar={(tipo) => aoMudar({ ...form, tipo })} />
+      <View style={estilos.campo}>
+        <RotuloDoCampo rotulo="Meu momento" />
+        <EscolhaSuspensa<TipoDeMomento | null> rotulo="Meu momento" rotuloFora semBusca semEscolha="Escolher" opcoes={OPCOES} valor={form.tipo}
+          aoMudar={(tipo) => aoMudar({ ...form, tipo })} />
+      </View>
       <CampoData rotulo="Desde quando" regra="REGISTRO" valor={form.desde} aoMudar={(desde) => aoMudar({ ...form, desde })} />
       {pedeOFimDaAberta(form.tipo, aberta) ? (
         <>
@@ -39,4 +44,4 @@ export function fimAGravar(form: FormDoMomento, aberta: RegistroDeCiclo | null):
   return pedeOFimDaAberta(form.tipo, aberta) ? dataDaTela(form.fimDaAberta) ?? null : null;
 }
 
-const estilos = StyleSheet.create({ campos: { gap: espaco(2) } });
+const estilos = StyleSheet.create({ campos: { gap: espaco(2) }, campo: { gap: espaco(0.5) } });

@@ -2,6 +2,7 @@ import { CalendarClock, Receipt } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { previaDoContrato, type PreviaDoContrato, type PreviaDoContratoRequest } from '../../api/financeiroContrato';
 import type { FormaDePagamento, ModoDeCobranca } from '../../api/financeiroTipos';
 import {
@@ -10,7 +11,7 @@ import {
   validarContrato,
   type CampoDoContrato, type ContratoDigitado, type ErrosDoContrato, type ParcelaDigitada,
 } from '../../dominio/contratoFechado';
-import { FORMAS_MANUAIS, hojeEmBrasilia } from '../../dominio/financeiro';
+import { FORMAS_MANUAIS } from '../../dominio/financeiro';
 import { centavosDaTela, centavosParaTela, dataParaTela } from '../../dominio/formatos';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, RAIO } from '../../tema/tokens';
@@ -40,7 +41,7 @@ const DA_LEGENDA = comIcones(LEGENDA_DAS_PARCELAS, [Receipt, CalendarClock]);
  * mudar o total ou a entrada mantém a edição, e a conferência mostra a soma errada.
  */
 export function useContrato(modo: ModoDeCobranca) {
-  const hoje = hojeEmBrasilia();
+  const hoje = useHojeEmBrasilia();
   const [totalTexto, setTotalTexto] = useState('');
   const [semEntrada, setSemEntrada] = useState(false);
   const [entradaTexto, setEntradaTexto] = useState('');

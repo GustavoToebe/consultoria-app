@@ -20,6 +20,16 @@ public interface ArmazenamentoDeFotos {
 
     void gravar(String chave, byte[] jpeg);
 
+    /** O que não é sempre JPEG (comprovante do financeiro): o tipo acompanha o objeto, para o link abrir certo. */
+    default void gravar(String chave, byte[] bytes, String contentType) {
+        gravar(chave, bytes);
+    }
+
+    /** GET pré-assinado que o navegador salva com {@code nome} (só letras, números, ponto e hífen) em vez de abrir. */
+    default LinkAssinado urlParaBaixar(String chave, String nome, Duration validade) {
+        throw new UnsupportedOperationException();
+    }
+
     /** @throws br.com.treinos.api.web.NaoEncontradoException se o objeto não existe no bucket */
     byte[] ler(String chave);
 

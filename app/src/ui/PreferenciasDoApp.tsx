@@ -8,6 +8,7 @@ import { avisoDeMarcaPertoDeStatus } from '../dominio/paletas';
 import type { ModoDoEditor, Preferencias, TamanhoTexto } from '../dominio/preferencias';
 import { fatorDoTexto } from '../dominio/preferencias';
 import { SecaoInstalarApp, useTemSecaoInstalarApp } from '../pwa/CartaoInstalarPwa';
+import { LinhaDaVersao, useDiaDaVersao } from '../pwa/LinhaDaVersao';
 import { useSessao } from '../sessao/SessaoProvider';
 import { ComCorDeAcao, useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, CLARO, CODIGOS_DA_COR_DE_ACAO, CODIGOS_PALETAS_VISIVEIS, coresDaAcao, ESCURO, espaco, fontes, misturar, NOMES_DA_COR_DE_ACAO, PALETAS, paletaDe, RAIO, RAIO_CONTROLE, type Cores, type FaixaDeLargura } from '../tema/tokens';
@@ -116,6 +117,7 @@ export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], noLa
   // Escuras e Claras com a mesma cara (11/12): em coluna só quando todos os grupos ficam com mais de uma opção na linha.
   const variacoesEmColuna = VARIACOES_DE_TOM.every(({ codigos }) => colunasSemBuraco(codigos.length, larguraDasVariacoes, celulaDaVariacao, espaco(1)) > 1);
   const temInstalar = useTemSecaoInstalarApp();
+  const diaDaVersao = useDiaDaVersao();
 
   // Em 3 colunas a cor de ação ganha um cartão próprio (22/12): junto do tema, o cartão empurrava o fim das colunas.
   const tresColunas = duasColunas && largura > 0 && colunasDasSecoes(largura, VAO, TETO_DE_COLUNAS[faixa], 3) === 3;
@@ -228,13 +230,14 @@ export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], noLa
     {
       // "Navegador e app" (15/12): as barras e o "Instalar o app" num cartão só, logo depois de Leitura (antes, o cartão de
       // instalar ficava numa linha própria na largura toda, embaixo das colunas).
-      chave: 'navegador', titulo: 'Navegador e app', linhas: [
+      chave: 'navegador', titulo: Platform.OS === 'web' ? 'Navegador e app' : 'App', linhas: [
         Platform.OS === 'web' ? (
           <LinhaDeConfiguracao key="barras" nome="Barras de rolagem escuras" descricao="No tema escuro. Desligado, as barras ficam claras." forma="interruptor">
             <Switch checked={preferencias.barrasEscuras} onCheckedChange={(barrasEscuras) => mudar({ barrasEscuras })} accessibilityLabel="Barras de rolagem escuras" />
           </LinhaDeConfiguracao>
         ) : null,
         temInstalar ? <SecaoInstalarApp key="instalar" /> : null,
+        diaDaVersao ? <LinhaDaVersao key="versao" dia={diaDaVersao} /> : null,
       ],
     },
     {

@@ -2,6 +2,7 @@ import { CheckCircle2, CircleAlert, CircleCheck, Ellipsis, Eye, FileCheck, FileD
 import { useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { listarPlanos, versaoPlano } from '../../api/rotas';
 import type { ConteudoDieta, ConteudoTreino, Problema, ResultadoValidacao, TipoPlano } from '../../api/tipos';
 import type { ConteudoMobilidade } from '../../dominio/mobilidade';
@@ -47,7 +48,6 @@ import { useVoltarParaAPasta } from './VoltarParaAPasta';
 import { depoisDeFecharAsFolhas } from '../../ui/historicoDasFolhas';
 import { avisoDosOutrosPendentes, outrosPendentesDaPasta, planosDaPasta, TIPOS_DA_PASTA } from '../../dominio/publicarPasta';
 import { contagemPublicavel, estadoDaBarra, juntarComE, TEXTO_DO_CONFLITO_DO_PLANO, type EstadoDaBarra } from '../../dominio/editorDaPasta';
-import { hojeEmBrasilia } from '../../dominio/financeiro';
 import { dataSemAnoCorrente } from '../../dominio/periodoCurto';
 import { useUnidadeDeCarga } from '../../ui/unidadeDeCargaEmUso';
 
@@ -71,6 +71,7 @@ interface Props<C> {
  * plano carregar.
  */
 export function useAcoesDoPlano<C>({ tipo, editor, aoProblemas }: Props<C>) {
+  const hoje = useHojeEmBrasilia();
   const { avisar } = useAviso();
   const unidade = useUnidadeDeCarga();
   const { temFuncionalidade } = useSessao();
@@ -171,7 +172,7 @@ export function useAcoesDoPlano<C>({ tipo, editor, aoProblemas }: Props<C>) {
   const semPublicarBase = motivoSemPublicar(editor.situacao, { versao: e.plano.versaoPublicada, alterado: e.plano.rascunhoAlteradoDepoisDePublicar, ativo: e.plano.ativo });
   // Com versão agendada o aluno ainda não vê a última: o motivo diz isso e onde mudar a data.
   const semPublicar = semPublicarBase && agendado
-    ? `Nada novo para publicar: a v${e.plano.versaoPublicada} está agendada para ${dataSemAnoCorrente(e.plano.liberarEm ?? '', hojeEmBrasilia())}. Para mudar a data, use o ⋯ do plano na pasta.`
+    ? `Nada novo para publicar: a v${e.plano.versaoPublicada} está agendada para ${dataSemAnoCorrente(e.plano.liberarEm ?? '', hoje)}. Para mudar a data, use o ⋯ do plano na pasta.`
     : semPublicarBase;
   const abrirComData = () => {
     setComData(escolhaInicial(e.plano, 'agora'));
@@ -256,7 +257,7 @@ export function useAcoesDoPlano<C>({ tipo, editor, aoProblemas }: Props<C>) {
           versao={e.plano.versaoPublicada > 0 ? e.plano.versaoPublicada : null}
           aoBaixar={async (lista, variacaoUid) => {
             if (e.plano.versaoPublicada === 0 && escritaLiberada) await editor.salvar();
-            await gerarPdfDoPlano(tipo, e.plano, e.conteudo, lista, undefined, variacaoUid);
+            return gerarPdfDoPlano(tipo, e.plano, e.conteudo, lista, undefined, variacaoUid);
           }}
         />
       ) : null}

@@ -82,6 +82,8 @@ public class FotosManutencao {
                 ChaveDeFoto.deTreinoTodas(objeto.consultoriaId(), objeto.fotoId()).forEach(bucket::apagar);
                 // O original do exame de sangue (ArquivosDeExame) também entra pela fila; o id é gerado no servidor, não colide com os outros.
                 ChaveDeFoto.deExameTodas(objeto.consultoriaId(), objeto.fotoId()).forEach(bucket::apagar);
+                // O comprovante do financeiro (ArquivosDeComprovante), mesma fila.
+                ChaveDeFoto.deComprovanteTodas(objeto.consultoriaId(), objeto.fotoId()).forEach(bucket::apagar);
                 // O vídeo de tentativa de campeonato (VideoCurto): nome sorteado no servidor.
                 bucket.apagar(ChaveDeFoto.deCampeonato(objeto.consultoriaId(), objeto.fotoId()));
                 transacao.executeWithoutResult(s -> remocoes.concluir(objeto));

@@ -1,12 +1,13 @@
 import { Check } from 'lucide-react-native';
-import { type ComponentProps, useId, useState } from 'react';
+import { type ComponentProps, type ReactNode, useId, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { DiaDaSemana, TipoDeRepeticaoDeEvento } from '../../api/agendaTipos';
 import type { TipoDaCriacao } from '../../dominio/agendaCriacao';
 import { textoDaDuracaoDoHorario } from '../../dominio/agendaCriacao';
 import { type ErrosDaRepeticaoDoEvento, type FormularioDaRepeticaoDoEvento, trocarTipoDaRepeticaoDoEvento } from '../../dominio/agendaEvento';
-import { ATALHOS_DE_DURACAO, duracaoDoFim, erroDoHorarioGuardado, opcoesDoFimDoTipo } from '../../dominio/agendaHorario';
+import { duracaoDoFim, erroDoHorarioGuardado, opcoesDoFimDoTipo } from '../../dominio/agendaHorario';
+import { diaDaSemanaCurto } from '../../dominio/agendaLinhas';
 import {
   AJUDA_DIAS_UTEIS, alternarDiaDaRepeticao, fimDaHora, horaValida, OPCOES_DE_DIA_DA_SEMANA, opcoesDoInicio, PERSONALIZAR_REPETICAO,
 } from '../../dominio/agendaPresencial';
@@ -19,21 +20,15 @@ import { escalar } from '../../dominio/preferencias';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO } from '../../tema/tokens';
 import { Campo, MensagemDeErro } from '../../ui/Campo';
-import { CampoData, Interruptor } from '../../ui/Campos';
+import { CaixaSelecao } from '../../ui/CaixaSelecao';
+import { CampoData } from '../../ui/Campos';
 import { Escolha } from '../../ui/Escolha';
 import { EscolhaEmFolha } from '../../ui/EscolhaEmFolha';
 import { coresDaSelecao } from '../../ui/selecao';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
-import { ESTILOS_TEXTO } from '../../ui/tipografia';
 import { CampoDeHora } from './CampoDeHora';
 import { TABULAR } from './NumeroDoDia';
-
-/** Título de uma parte do editor ("Quem", "Quando", "Detalhes"): `secao`, h3, na cor do texto. */
-export function TituloDaParte({ texto }: { texto: string }) {
-  const { cores } = useTema();
-  return <Texto variante="secao" nivel={3} cor={cores.texto}>{texto}</Texto>;
-}
 
 /** Erro de um campo que não é `Campo` (alunos, responsável, repetição): ícone e texto, como o `MensagemDeErro` dos campos. */
 export function ErroDoCampo({ texto }: { texto: string }) {
@@ -45,19 +40,26 @@ export function MotivoDaTrava({ texto }: { texto: string | null }) {
   return texto ? <Texto variante="pequeno">{texto}</Texto> : null;
 }
 
-/**
- * Observação do compromisso e descrição do evento: o mesmo campo, com a nota de quem vê sempre na altura de duas linhas. É o
- * que deixa a janela "Criar" com a mesma altura nos dois tipos (21/12).
- */
+/** Observação do compromisso e descrição do evento: o campo com a nota de quem vê embaixo, sempre escrita. */
 export function CampoDeNotas({ nota, ...campo }: { nota: string } & ComponentProps<typeof Campo>) {
-  const { fatorTexto } = useTema();
   const id = useId();
   return (
     <View style={{ gap: espaco(0.5) }}>
       <Campo linhas={3} {...campo} ajudaForaDoCampo={{ id, texto: nota }} />
-      <Texto variante="pequeno" nativeID={id} style={{ minHeight: escalar((ESTILOS_TEXTO.pequeno.lineHeight ?? 18) * 2, fatorTexto) }}>{nota}</Texto>
+      <Texto variante="pequeno" nativeID={id}>{nota}</Texto>
     </View>
   );
+}
+
+/** Onde os campos do horário estão: a linha aberta da janela pequena, a folha do celular ou o topo da janela grande. */
+export type ArranjoDoHorario = 'pequeno' | 'celular' | 'largo';
+
+/** O que foi digitado e o formulário ainda não guarda; mora no editor para sobreviver a fechar a linha e a "Mais opções". */
+export interface Digitacao {
+  /** O fim ainda sem valer ("10:"); `null` = o do formulário. */
+  fim: string | null;
+  /** "Personalizar…" escolhido na repetição. */
+  personalizando: boolean;
 }
 
 interface PropsDoHorario {
@@ -80,20 +82,23 @@ interface PropsDoHorario {
   /** O "Dia inteiro" do evento (sem ele, não aparece). */
   diaInteiro?: { valor: boolean; aoMudar: (v: boolean) => void };
   aoEnviar?: () => void;
-  /** Criação rápida: só o início e o fim (o dia já foi escolhido na grade). */
-  soAsHoras?: boolean;
+  arranjo: ArranjoDoHorario;
+  fimDigitado: string | null;
+  aoMudarFimDigitado: (fim: string | null) => void;
+  /** A lista "Não se repete ▾", na mesma linha quando cabe. */
+  repeticao?: ReactNode;
 }
 
 /**
- * Data, início e fim digitáveis (HH:MM, com a lista de 15 em 15 min como apoio), a duração escrita ao lado e os atalhos
- * (30 min, 45 min, 1 h, 1h30). O formulário guarda `hora` + `duracao`: o fim digitado vira duração por `duracaoDoFim`
- * (`dominio/agendaHorario`). Enquanto o fim digitado não vale, a duração fica vazia (salvar nunca grava o fim antigo) e o
- * erro aparece no próprio campo quando o texto está completo ou ao sair dele. No compromisso o fim não passa da meia-noite
- * ("O compromisso precisa terminar no mesmo dia", também no gravado assim: o erro aparece ao abrir, antes de salvar).
+ * Data, início, "até" e fim numa linha (29/12), digitáveis (HH:MM) e com a lista de 15 em 15 min; a do fim diz a duração de cada
+ * opção. O formulário guarda `hora` + `duracao`: o fim digitado vira duração por `duracaoDoFim` (`dominio/agendaHorario`).
+ * Enquanto o fim digitado não vale, a duração fica vazia (salvar nunca grava o fim antigo) e o erro aparece quando o texto está
+ * completo ou ao sair dele. No compromisso o fim não passa da meia-noite ("O compromisso precisa terminar no mesmo dia", também
+ * no gravado assim: o erro aparece ao abrir, antes de salvar).
  */
 export function CamposDoHorario(p: PropsDoHorario) {
   const { fatorTexto } = useTema();
-  const [fimDigitado, setFimDigitado] = useState<string | null>(null);
+  const { fimDigitado, aoMudarFimDigitado: setFimDigitado } = p;
   const [saiuDoFim, setSaiuDoFim] = useState(false);
   const [saiuDoInicio, setSaiuDoInicio] = useState(false);
 
@@ -118,38 +123,54 @@ export function CamposDoHorario(p: PropsDoHorario) {
   const inicios = opcoesDoInicio(horaValida(p.hora) ? p.hora : undefined).map((o) => ({ valor: o.valor, hora: o.valor }));
   const fins = opcoesDoFimDoTipo(p.tipo, p.hora, p.duracao)
     .map((o) => ({ valor: o.valor, hora: o.fim, detalhe: textoDaDuracaoDoHorario(p.hora, o.valor) ?? undefined }));
-  // Com erro no fim, a duração ("1 h, dia seguinte") contradiria a mensagem: só o erro fala.
-  const duracao = fimDigitado === null && !erroDoFim ? textoDaDuracaoDoHorario(p.hora, p.duracao) : null;
   const semHoras = !!p.diaInteiro?.valor;
-  const atalho = ATALHOS_DE_DURACAO.some((a) => String(a.minutos) === p.duracao.trim()) ? p.duracao.trim() : null;
+  // Com erro no fim, a duração ("1 h, dia seguinte") contradiria a mensagem: só o erro fala.
+  const duracao = !semHoras && fimDigitado === null && !erroDoFim ? textoDaDuracaoDoHorario(p.hora, p.duracao) : null;
+  const iso = dataDaTela(p.data);
+  const resumo = [iso ? diaDaSemanaCurto(iso) : null, duracao].filter(Boolean).join(' · ');
 
-  return (
+  const data = <View style={{ width: escalar(164, fatorTexto), maxWidth: '100%' }}>
+    <CampoData rotulo="Data" rotuloOculto nome={p.nomeDaData} regra="PLANEJAMENTO" valor={p.data} aoMudar={p.aoMudarData} erro={p.erros.data} desabilitado={!!p.dataTravada} />
+  </View>;
+  const horas = semHoras ? null : <View style={estilos.horas}>
+    <CampoDeHora rotulo="Início" titulo="Início (Brasília)" texto={p.hora} aoDigitar={mudarInicio} aoSair={() => setSaiuDoInicio(true)}
+      opcoes={inicios} atual={p.hora} aoEscolher={mudarInicio} erro={erroDoInicio} aoEnviar={p.aoEnviar} />
+    <Texto variante="suave" aria-hidden>até</Texto>
+    <CampoDeHora rotulo="Fim" titulo="Fim (Brasília)" texto={fimDigitado ?? fimDoFormulario} aoDigitar={(t) => { setSaiuDoFim(false); digitarFim(t); }}
+      aoSair={() => setSaiuDoFim(true)} opcoes={fins} atual={p.duracao.trim()} aoEscolher={escolherDuracao} erro={erroDoFim}
+      aoEnviar={() => { setSaiuDoFim(true); p.aoEnviar?.(); }} />
+  </View>;
+  const diaInteiro = p.diaInteiro ? <CaixaSelecao semMoldura rotulo="Dia inteiro" marcado={p.diaInteiro.valor} aoMudar={p.diaInteiro.aoMudar} /> : null;
+  const quanto = resumo ? <Texto variante="suave" accessibilityLiveRegion="polite" aria-live="polite" style={p.arranjo === 'largo' ? estilos.aoLado : undefined}>{resumo}</Texto> : null;
+  const erros = <>
+    <MotivoDaTrava texto={p.dataTravada ?? null} />
+    {erroDoInicio ? <MensagemDeErro erro={`Início: ${erroDoInicio}`} /> : null}
+    {erroDoFim ? <MensagemDeErro erro={`Fim: ${erroDoFim}`} /> : null}
+  </>;
+  if (p.arranjo === 'largo') return (
     <View style={estilos.horario}>
-      {p.soAsHoras ? null : <View style={estilos.linha}>
-        <View style={[estilos.data, { width: escalar(190, fatorTexto) }]}>
-          <CampoData rotulo="Data" nome={p.nomeDaData} regra="PLANEJAMENTO" valor={p.data} aoMudar={p.aoMudarData} erro={p.erros.data}
-            desabilitado={!!p.dataTravada} />
-        </View>
-        {p.diaInteiro ? <View style={estilos.naBase}><Interruptor rotulo="Dia inteiro" valor={p.diaInteiro.valor} aoMudar={p.diaInteiro.aoMudar} /></View> : null}
-      </View>}
-      <MotivoDaTrava texto={p.dataTravada ?? null} />
-      {semHoras ? null : <>
-        <View style={estilos.linha}>
-          <CampoDeHora rotulo="Início" titulo="Início (Brasília)" texto={p.hora} aoDigitar={mudarInicio} aoSair={() => setSaiuDoInicio(true)}
-            opcoes={inicios} atual={p.hora} aoEscolher={mudarInicio} erro={erroDoInicio} aoEnviar={p.aoEnviar} />
-          <Texto variante="suave" aria-hidden style={estilos.traco}>–</Texto>
-          <CampoDeHora rotulo="Fim" titulo="Fim (Brasília)" texto={fimDigitado ?? fimDoFormulario} aoDigitar={(t) => { setSaiuDoFim(false); digitarFim(t); }}
-            aoSair={() => setSaiuDoFim(true)} opcoes={fins} atual={p.duracao.trim()} aoEscolher={escolherDuracao} erro={erroDoFim}
-            aoEnviar={() => { setSaiuDoFim(true); p.aoEnviar?.(); }} />
-          {duracao ? <Texto variante="suave" style={estilos.duracao} accessibilityLiveRegion="polite">{duracao}</Texto> : null}
-        </View>
-        {erroDoInicio ? <MensagemDeErro erro={`Início: ${erroDoInicio}`} /> : null}
-        {erroDoFim ? <MensagemDeErro erro={`Fim: ${erroDoFim}`} /> : null}
-        {p.soAsHoras ? null : <Escolha<string | null> rotulo="Duração" compacta chips valor={atalho} aoMudar={(v) => { if (v) escolherDuracao(v); }}
-          opcoes={ATALHOS_DE_DURACAO.map((a) => ({ valor: String(a.minutos), rotulo: a.rotulo }))} />}
-      </>}
+      <View style={estilos.linha}>{data}{horas}{quanto}{diaInteiro}{p.repeticao}</View>
+      {erros}
     </View>
   );
+  const embaixo = p.arranjo === 'pequeno' ? diaInteiro : null;
+  return (
+    <View style={estilos.horario}>
+      <View style={estilos.linha}>{data}{p.arranjo === 'celular' ? diaInteiro : horas}</View>
+      {p.arranjo === 'celular' ? horas : null}
+      {erros}
+      {quanto}
+      {embaixo || p.repeticao ? <View style={estilos.linha}>{embaixo}{p.repeticao}</View> : null}
+    </View>
+  );
+}
+
+/** O primeiro erro do horário (o que a tela conferiu, o fim digitado que não vale ou o compromisso que passaria da meia-noite), para a linha fechada. */
+export function erroDoHorario(tipo: TipoDaCriacao, f: { hora: string; duracao: string; diaInteiro?: boolean }, fimDigitado: string | null, daTela: readonly (string | undefined)[]): string | null {
+  const conferido = daTela.find(Boolean);
+  if (conferido || f.diaInteiro) return conferido ?? null;
+  const fim = fimDigitado === null ? null : duracaoDoFim(tipo, f.hora, fimDigitado);
+  return fim && 'erro' in fim ? fim.erro : erroDoHorarioGuardado(tipo, f.hora, f.duracao);
 }
 
 interface PropsDaRepeticao {
@@ -163,60 +184,59 @@ interface PropsDaRepeticao {
   /** A prévia da série ("6 compromissos, de 05/11 a 10/12"), da regra de cada tipo; `null` = nada a mostrar. */
   previa: string | null;
   aoMudar: (r: FormularioDaRepeticaoDoEvento) => void;
+  personalizando: boolean;
+  aoPersonalizar: (v: boolean) => void;
+}
+
+const comOutroTipo = (r: FormularioDaRepeticaoDoEvento, tipo: TipoDeRepeticaoDeEvento, data: string) => trocarTipoDaRepeticaoDoEvento({ ...r, dias: [] }, tipo, data);
+
+/** A lista "Não se repete / Todo dia / Toda semana / Todo mês / Personalizar…". Toda regra é de `dominio/agendaRepeticao`. */
+export function SeletorDaRepeticao({ repeticao: r, data, aoMudar, personalizando, aoPersonalizar }: Pick<PropsDaRepeticao, 'repeticao' | 'data' | 'aoMudar' | 'personalizando' | 'aoPersonalizar'>) {
+  const escolher = (v: OpcaoDaRepeticao) => {
+    aoPersonalizar(v === PERSONALIZAR_REPETICAO);
+    if (v === PERSONALIZAR_REPETICAO) { if (r.tipo === 'NENHUMA') aoMudar(comOutroTipo(r, 'SEMANAL', data)); return; }
+    if (v !== r.tipo) aoMudar(comOutroTipo(r, v, data));
+  };
+  return <EscolhaEmFolha<OpcaoDaRepeticao> rotulo="Repetição" rotuloFora style={estilos.noConteudo} valor={opcaoDaRepeticao(r.tipo, personalizando)} opcoes={OPCOES_DA_REPETICAO} aoMudar={escolher} />;
 }
 
 /**
- * Repetição do editor: a lista "Não se repete / Todo dia / Toda semana / Todo mês / Personalizar…" (o padrão do "Responsável",
- * `EscolhaEmFolha`), os dias marcáveis no semanal, os outros tipos da API em "Personalizar…" (dias úteis, todo ano) e o
- * término (nunca, em uma data ou após N vezes; o compromisso exige fim). Embaixo, o resumo ("Repete toda segunda, 10 vezes")
- * e a prévia. Toda regra é de `dominio/agendaRepeticao`.
+ * O resto da repetição, só quando repete: os dias marcáveis no semanal, os outros tipos da API em "Personalizar…" (dias úteis,
+ * todo ano), o término (nunca, em uma data ou após N vezes; o compromisso exige fim), o resumo ("Repete toda segunda, 10 vezes") e a prévia.
  */
-export function RepeticaoDoFormulario({ tipoDoItem, repeticao: r, data, hoje, erros, previa, aoMudar }: PropsDaRepeticao) {
-  const [personalizando, setPersonalizando] = useState(() => opcaoDaRepeticao(r.tipo, false) === PERSONALIZAR_REPETICAO);
-  const trocar = (tipo: TipoDeRepeticaoDeEvento) => aoMudar(trocarTipoDaRepeticaoDoEvento({ ...r, dias: [] }, tipo, data));
-  const escolher = (v: OpcaoDaRepeticao) => {
-    if (v === PERSONALIZAR_REPETICAO) {
-      setPersonalizando(true);
-      if (r.tipo === 'NENHUMA') trocar('SEMANAL');
-      return;
-    }
-    setPersonalizando(false);
-    if (v !== r.tipo) trocar(v);
-  };
-  const dataIso = dataDaTela(data) || null;
+export function DetalhesDaRepeticao({ tipoDoItem, repeticao: r, data, hoje, erros, previa, aoMudar, personalizando }: Omit<PropsDaRepeticao, 'aoPersonalizar'>) {
+  if (r.tipo === 'NENHUMA') return erros.tipo ? <ErroDoCampo texto={erros.tipo} /> : null;
   const maximo = vezesMaximas(tipoDoItem);
-  const repete = r.tipo !== 'NENHUMA';
-  const resumo = resumoDaRepeticao({ ...r, ate: dataDaTela(r.ate) || '' }, dataIso, hoje);
   return (
     <View style={estilos.grupo}>
-      <EscolhaEmFolha<OpcaoDaRepeticao> rotulo="Repetição" titulo="Repetição" valor={opcaoDaRepeticao(r.tipo, personalizando)}
-        opcoes={OPCOES_DA_REPETICAO} aoMudar={escolher} />
       {erros.tipo ? <ErroDoCampo texto={erros.tipo} /> : null}
-      {personalizando && r.tipo !== 'NENHUMA' ? (
+      {personalizando ? (
         <Escolha<Exclude<TipoDeRepeticaoDeEvento, 'NENHUMA'>> rotulo="Repete" chips valor={r.tipo} opcoes={[...OPCOES_DO_PERSONALIZAR]}
-          aoMudar={(t) => { if (t !== r.tipo) trocar(t); }} />
+          aoMudar={(t) => { if (t !== r.tipo) aoMudar(comOutroTipo(r, t, data)); }} />
       ) : null}
       {r.tipo === 'DIAS_UTEIS' ? <Texto variante="suave">{AJUDA_DIAS_UTEIS}</Texto> : null}
       {r.tipo === 'SEMANAL' ? <DiasDaSemana dias={r.dias} aoMudar={(dias) => aoMudar({ ...r, dias })} /> : null}
       {erros.dias ? <ErroDoCampo texto={erros.dias} /> : null}
-      {repete ? <>
-        <Escolha rotulo="Termina" valor={r.fim} opcoes={opcoesDeTermino(tipoDoItem)} aoMudar={(fim) => aoMudar({ ...r, fim })} />
-        {r.fim === 'DATA' ? <CampoData rotulo="Última data" nome="Última data da repetição" regra="PLANEJAMENTO" valor={r.ate}
-          aoMudar={(ate) => aoMudar({ ...r, ate })} erro={erros.ate} /> : null}
-        {r.fim === 'VEZES' ? <View style={{ maxWidth: 200 }}>
-          <Campo rotulo="Quantas vezes" valor={r.vezes} aoMudar={(t) => aoMudar({ ...r, vezes: t.replace(/\D/g, '').slice(0, String(maximo).length) })}
-            erro={erros.vezes} ajuda={`De ${VEZES_MINIMAS} a ${maximo}, contando a primeira.`} keyboardType="number-pad" inputMode="numeric"
-            maxLength={String(maximo).length} numerico />
-        </View> : null}
-        {erros.fim ? <ErroDoCampo texto={erros.fim} /> : null}
-      </> : null}
+      <Escolha rotulo="Termina" valor={r.fim} opcoes={opcoesDeTermino(tipoDoItem)} aoMudar={(fim) => aoMudar({ ...r, fim })} />
+      {r.fim === 'DATA' ? <View style={{ maxWidth: 200 }}><CampoData rotulo="Última data" nome="Última data da repetição" regra="PLANEJAMENTO" valor={r.ate}
+        aoMudar={(ate) => aoMudar({ ...r, ate })} erro={erros.ate} /></View> : null}
+      {r.fim === 'VEZES' ? <View style={{ maxWidth: 200 }}>
+        <Campo rotulo="Quantas vezes" valor={r.vezes} aoMudar={(t) => aoMudar({ ...r, vezes: t.replace(/\D/g, '').slice(0, String(maximo).length) })}
+          erro={erros.vezes} ajuda={`De ${VEZES_MINIMAS} a ${maximo}, contando a primeira.`} keyboardType="number-pad" inputMode="numeric"
+          maxLength={String(maximo).length} numerico />
+      </View> : null}
+      {erros.fim ? <ErroDoCampo texto={erros.fim} /> : null}
       <View accessibilityLiveRegion="polite" aria-live="polite" style={estilos.resumo}>
-        {repete ? <Texto variante="bloco">{resumo}</Texto> : null}
-        {repete && previa ? <Texto variante="suave" style={TABULAR}>{previa}</Texto> : null}
+        <Texto variante="bloco">{textoDaRepeticaoDoFormulario(r, data, hoje)}</Texto>
+        {previa ? <Texto variante="suave" style={TABULAR}>{previa}</Texto> : null}
       </View>
     </View>
   );
 }
+
+/** "Não se repete", "Repete toda segunda, 10 vezes": a repetição como está no formulário. */
+export const textoDaRepeticaoDoFormulario = (r: FormularioDaRepeticaoDoEvento, data: string, hoje: string): string =>
+  resumoDaRepeticao({ ...r, ate: dataDaTela(r.ate) || '' }, dataDaTela(data) || null, hoje);
 
 /** Dias da semana do "Toda semana", de segunda a domingo: caixas de marcar com o nome por extenso para o leitor. */
 export function DiasDaSemana({ dias, aoMudar }: { dias: readonly DiaDaSemana[]; aoMudar: (dias: DiaDaSemana[]) => void }) {
@@ -247,11 +267,10 @@ export function DiasDaSemana({ dias, aoMudar }: { dias: readonly DiaDaSemana[]; 
 
 const estilos = StyleSheet.create({
   horario: { gap: espaco(1) },
-  linha: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: espaco(1) },
-  data: { maxWidth: '100%' },
-  naBase: { alignSelf: 'flex-end' },
-  traco: { alignSelf: 'flex-end', minHeight: ALVO_TOQUE, lineHeight: ALVO_TOQUE },
-  duracao: { alignSelf: 'flex-end', minHeight: ALVO_TOQUE, lineHeight: ALVO_TOQUE, flexShrink: 0 },
+  linha: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: espaco(0.75), columnGap: espaco(1) },
+  horas: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75) },
+  aoLado: { minHeight: ALVO_TOQUE, lineHeight: ALVO_TOQUE },
+  noConteudo: { alignSelf: 'flex-start' },
   grupo: { gap: espaco(1) },
   resumo: { gap: espaco(0.5) },
   dias: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(0.75) },

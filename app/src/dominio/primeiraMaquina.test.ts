@@ -44,7 +44,7 @@ describe('primeira máquina do exercício (sem nome)', () => {
     expect(gruposDeRecordes(pacote.exercicios, 'x1', []).map((g) => g.titulo)).toEqual([null]);
   });
 
-  it('máquina diferente e posição do seletor continuam sem se comparar', () => {
+  it('máquina diferente e posição da alavanca continuam sem se comparar', () => {
     expect(grupoDaMontagem(primeira)).toBeUndefined();
     expect(grupoDaMontagem(montagem('a2', { apelido: 'Máquina 2' }))).toBe('a2');
     expect(grupoDaMontagem(montagem('a1'))).toBe('a1');

@@ -2,13 +2,13 @@ import { ChevronLeft, ChevronRight, Trophy } from 'lucide-react-native';
 import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { useHojeIso } from '../../aluno/useDiaDeHoje';
 import { ErroApi } from '../../api/cliente';
 import { cardiosParaTreinador, comparacaoDoTreino, linkDoVideoParaTreinador } from '../../api/rotas';
 import type { CardioDoTreinador, SerieFeita, SessaoConcluidaDoServidor } from '../../api/tipos';
 import { montagensDoAparelho } from '../../dominio/aparelho';
 import { FEITO_SEM_TEMPO, textoPedidoXFeito } from '../../dominio/evolucaoDoCardio';
 import { linhaDoCardio } from '../../dominio/fichaDoAluno';
-import { hojeIso } from '../../dominio/formatos';
 import { exerciciosDoPainel, gruposDeSeries, textoDoAnterior, type ExercicioDoPainel } from '../../dominio/painelDoTreinoConcluido';
 import {
   nomeRegistrado, O_QUE_FICA_RESTRITO, ROTULO_DA_NOTA, ROTULO_DO_COMENTARIO, SELO_COM_NOTA, SEM_PERMISSAO_PARA_O_TEXTO, separarMidias, tituloDoTreino,
@@ -67,6 +67,7 @@ export function FolhaTreinoConcluido({ alunoId, sessao, aoFechar, naMidia, naveg
 
 /** Anterior · "2 de 4" · Próximo e o "Visto": tudo com lugar e largura fixos, para passar de treino em treino sem tirar o mouse do botão. */
 function Rodape({ sessao, navegacao: n, visto }: { sessao: SessaoConcluidaDoServidor; navegacao?: Navegacao; visto?: Visto }) {
+  const hojeDeAgora = useHojeIso();
   const largo = useWindowDimensions().width >= LARGURA_MENU_LATERAL;
   const seta = (passo: -1 | 1) => {
     const anterior = passo === -1;
@@ -89,7 +90,7 @@ function Rodape({ sessao, navegacao: n, visto }: { sessao: SessaoConcluidaDoServ
           {seta(1)}
         </View>
       ) : <View />}
-      {visto ? <BotaoDeVisto sessao={sessao} treino={tituloDoTreino(sessao)} hoje={hojeIso()} salvando={visto.salvando} aoAlternar={visto.aoAlternar} style={largo ? null : estilos.vistoNoCelular} /> : null}
+      {visto ? <BotaoDeVisto sessao={sessao} treino={tituloDoTreino(sessao)} hoje={hojeDeAgora} salvando={visto.salvando} aoAlternar={visto.aoAlternar} style={largo ? null : estilos.vistoNoCelular} /> : null}
     </View>
   );
 }
@@ -101,6 +102,7 @@ const semComparacao = (e: unknown) => e instanceof ErroApi && (e.status === 403 
 const ehCardio = (s: SerieFeita) => s.tipo === 'Cardio' && s.unidade === 'nenhuma';
 
 function CorpoDoTreino({ alunoId, sessao, naMidia }: { alunoId: string; sessao: SessaoConcluidaDoServidor; naMidia: boolean }) {
+  const hojeDeAgora = useHojeIso();
   const { restrito, exec, notas, midias, comMidias, exercicios, aberta, setAberta, erroDasNotas, regra, verRegras } = useRegistroDoTreino(alunoId, sessao);
   const sessaoId = sessao.id;
   const comparacao = useCarregar(sessaoId ? `comparacao-treino:${alunoId}:${sessaoId}` : null, () => comparacaoDoTreino(alunoId, sessaoId!));
@@ -133,7 +135,7 @@ function CorpoDoTreino({ alunoId, sessao, naMidia }: { alunoId: string; sessao: 
   const prontos = exercicios && (comparacao.dados || comparacao.erro) && (!temCardio || cardios.dados || cardios.erro) ? exerciciosDoPainel(exercicios, comparacao.dados, sessao.resultado) : null;
   return (
     <View style={estilos.corpo}>
-      <ChipsDoTreino sessao={sessao} hoje={hojeIso()} comQuando />
+      <ChipsDoTreino sessao={sessao} hoje={hojeDeAgora} comQuando />
 
       {comentario ? <TextoDoAluno rotulo={ROTULO_DO_COMENTARIO} texto={comentario} dor={!!sessao.comentarioComDor} grande /> : null}
 
@@ -182,7 +184,8 @@ function TextoDoAluno({ rotulo, texto, dor, grande }: { rotulo: string; texto: s
 
 /** Um bloco de cardio com ✓: o pedido e o feito, sem nota nem opinião, e o resto do que o aluno registrou. */
 function BlocoDoCardio({ cardio }: { cardio: CardioDoTreinador | undefined }) {
-  const feito = cardio ? linhaDoCardio(cardio, hojeIso()).metadados : FEITO_SEM_TEMPO;
+  const hoje = useHojeIso();
+  const feito = cardio ? linhaDoCardio(cardio, hoje).metadados : FEITO_SEM_TEMPO;
   const comparado = textoPedidoXFeito(cardio?.pedido, cardio);
   return (
     <>

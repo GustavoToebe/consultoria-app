@@ -120,3 +120,23 @@ describe('TabelaDeBlocos: somente leitura (exercício avançado no modo Simples)
     expect(raiz.root.findAll((x) => x.props.accessibilityRole === 'button').length).toBeGreaterThan(0);
   });
 });
+
+describe('leitura direta ("Prescrição no envio", 29/12)', () => {
+  const ws = linha('1', { quantidade: 2, descanso: '3 min', repeticoes: '3 a 5' }, { esforco: 'falha', nota: 'Pausa de 20 s', carga: '80 kg' });
+  it('em colunas: o esforço, a nota e nenhuma linha que abra', () => {
+    const raiz = montar({ linhas: [ws], somenteLeitura: true });
+    expect(textos(raiz)).toEqual(expect.arrayContaining(['80 kg', 'falha', '3 a 5', '3\u00a0min', 'Pausa de 20 s']));
+    expect(raiz.root.findAll((x) => x.props.accessibilityRole === 'button')).toHaveLength(0);
+  });
+  it('sem o nome por extenso nem o "Varia entre as séries", que a tabela do editor mostra', () => {
+    const varia = linha('1', { nome: 'Preparação · FS', variacao: ['carga'] });
+    const extras = (duasPontas: boolean) => textos(montar({ linhas: [varia], somenteLeitura: true, duasPontas })).filter((t) => /^(Preparação|Varia)/.test(t));
+    expect(extras(false)).toHaveLength(2);
+    expect(extras(true)).toEqual([]);
+  });
+  it('em duas pontas: séries e carga de um lado, esforço e descanso do outro; o que falta não vira "—" solto', () => {
+    const t = textos(montar({ linhas: [ws, linha('2', { descanso: '—' }, { carga: '—' })], somenteLeitura: true, empilhado: true, duasPontas: true }));
+    expect(t).toEqual(expect.arrayContaining(['2 séries · 80 kg', 'falha · 3\u00a0min', '1 série']));
+    expect(t).not.toContain('—');
+  });
+});

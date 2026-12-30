@@ -26,7 +26,8 @@ export function dividir(specs, tempos, total) {
   const inteiros = [];
   // O mais demorado primeiro. A ordem é a mesma em todas as máquinas.
   for (const arquivo of [...specs].sort((a, b) => peso(b) - peso(a) || (a < b ? -1 : 1))) {
-    const fatias = Math.round(peso(arquivo) / alvo);
+    // Para cima: arredondar para o mais perto deixava as fatias do guarda até 50% acima da média (30 min contra 19).
+    const fatias = Math.ceil(peso(arquivo) / alvo);
     if (fatias < 2) inteiros.push(arquivo);
     else
       for (let i = 1; i <= fatias; i++)

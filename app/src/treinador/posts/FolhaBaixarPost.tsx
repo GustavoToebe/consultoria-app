@@ -50,7 +50,7 @@ export function FolhaBaixarPost({ visivel, post, problemas, alterado, conferir, 
   const formato = saida === 'TODOS' ? null : saida;
   const total = post.documento.paginas.length;
   const alertas = problemas.flatMap((p, i) => daSaida(p, saida).map((x) => `Página ${i + 1}: ${textoDoProblema(x)}`));
-  if (contrasteBaixo(post.documento.cores)) alertas.push('As cores do fundo e do texto têm pouco contraste. Corrija em Aparência.');
+  if (post.documento.estilo !== 'NEON' && contrasteBaixo(post.documento.cores)) alertas.push('As cores do fundo e do texto têm pouco contraste. Corrija em Aparência.');
   const uma = total === 1 && formato !== null;
   const conteudo = uma ? 'Sai uma imagem JPEG.'
     : formato ? `Saem ${total} imagens numeradas na ordem das páginas, num arquivo ZIP com a legenda.`

@@ -36,7 +36,8 @@ export const PAINEL_DO_ADICIONAR = 'editor:adicionar-exercicio';
 interface Props {
   /** Os itens (`ItemDaListaDeExercicios`), com os grupos de exercícios (`GrupoNaLista`: linha do grupo e os membros embaixo). */
   children: ReactNode;
-  adicionar: AcoesDeAdicionar;
+  /** Só a leitura fica sem. */
+  adicionar?: AcoesDeAdicionar;
   /** Quantos exercícios a sessão tem: o título "Exercícios" com o selo do número. Sem ele, a lista fica sem título. */
   total?: number;
   /**
@@ -48,6 +49,8 @@ interface Props {
   numeros?: readonly ItemDoTrilho[];
   /** Visualização (o editor em leitura, 14/12): sem o bloco "Adicionar próximo exercício" nem o "+" do trilho. */
   leitura?: boolean;
+  /** Fora da `TelaDoEditor` ("Prescrição no envio", 29/12): rola com a página, sem grudar nem rolar por dentro. */
+  noFluxo?: boolean;
 }
 
 /**
@@ -57,7 +60,7 @@ interface Props {
  * Na web a coluna gruda abaixo da barra ao rolar, com a altura do conteúdo, e rola por dentro se passar da janela (09/12,
  * sem faixa vazia: antes ela acabava centenas de px antes do inspetor, que é mais alto; agora acompanha o exercício aberto).
  */
-export function ListaDeExercicios({ children, adicionar, total, recolhivel = false, numeros = [], leitura = false }: Props) {
+export function ListaDeExercicios({ children, adicionar, total, recolhivel = false, numeros = [], leitura = false, noFluxo = false }: Props) {
   const lista = usePainelRecolhivel(PAINEL_DA_LISTA, recolhivel);
   const bloco = usePainelRecolhivel(PAINEL_DO_ADICIONAR, recolhivel);
   const [menu, setMenu] = useState(false);
@@ -65,8 +68,9 @@ export function ListaDeExercicios({ children, adicionar, total, recolhivel = fal
   const titulo = total != null
     ? <TituloComContagens titulo="Exercícios" nivel={3} variante="rotulo" contagens={[{ texto: String(total), Icone: Dumbbell, cor: 'CIANO' }]} />
     : null;
-  return (
-    <FixoAbaixoDaBarra rola style={lista.recolhido ? estilos.colunaRecolhida : estilos.coluna} testID="lista-de-exercicios">
+  const estilo = lista.recolhido ? estilos.colunaRecolhida : estilos.coluna;
+  const conteudo = (
+    <>
       <PainelRecolhivel painel={lista} nome="lista de exercícios" lado="esquerda" cabecalho={titulo}
         trilho={(expandir) => (
           <TrilhoDoPainel rotulo="Lista de exercícios recolhida">
@@ -76,7 +80,7 @@ export function ListaDeExercicios({ children, adicionar, total, recolhivel = fal
           </TrilhoDoPainel>
         )}>
         <View style={estilos.itens} role="group" accessibilityLabel="Exercícios da sessão">{children}</View>
-        {leitura ? null : <PainelRecolhivel painel={bloco} nome="opções de adicionar" lado="vertical"
+        {leitura || !adicionar ? null : <PainelRecolhivel painel={bloco} nome="opções de adicionar" lado="vertical"
           trilho={(expandir) => (
             <View style={estilos.linhaAdicionar}>
               <Botao rotulo="Adicionar" tipo="secundario" Icone={Plus} aoTocar={abrirMenu} style={estilos.adicionar} />
@@ -86,9 +90,12 @@ export function ListaDeExercicios({ children, adicionar, total, recolhivel = fal
           {(recolher) => <AdicionarProximoExercicio {...adicionar} acao={recolher} />}
         </PainelRecolhivel>}
       </PainelRecolhivel>
-      {menu ? <FolhaDeAcoes titulo="Adicionar à sessão" acoes={acoesDeAdicionar(adicionar)} aoFechar={() => setMenu(false)} /> : null}
-    </FixoAbaixoDaBarra>
+      {menu && adicionar ? <FolhaDeAcoes titulo="Adicionar à sessão" acoes={acoesDeAdicionar(adicionar)} aoFechar={() => setMenu(false)} /> : null}
+    </>
   );
+  return noFluxo
+    ? <View style={estilo} testID="lista-de-exercicios">{conteudo}</View>
+    : <FixoAbaixoDaBarra rola style={estilo} testID="lista-de-exercicios">{conteudo}</FixoAbaixoDaBarra>;
 }
 
 interface PropsDoItem {
@@ -137,7 +144,7 @@ export function ItemDaListaDeExercicios({ exercicio: e, posicao, total, config, 
     : linhaDoExercicio(e, config)), [e, config]);
   const nome = e.nome || 'sem nome';
   return (
-    <ItemDaListaDoEditor numero={posicao + 1} titulo={nome} selo={selo} linha={linha} escolhido={escolhido}
+    <ItemDaListaDoEditor numero={posicao + 1} titulo={nome} selo={selo} linha={linha.replace(/(\d) (s|min)(?![a-zà-ú])/g, '$1\u00a0$2')} escolhido={escolhido}
       Icone={e.modalidade === 'CARDIO' ? HeartPulse : undefined}
       comProblema={!semPendencias && (comProblema || estado.tipo === 'perigo')} aoEscolher={aoEscolher} alca={alca} leitura={semPendencias}
       rotulo={`Exercício ${posicao + 1} de ${total}: ${nome}${selo ? `, ${selo.texto}` : ''}. ${linha}`} />

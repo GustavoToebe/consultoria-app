@@ -25,7 +25,8 @@ public final class AgenteDtos {
     public record ConversaCriada(UUID id) {
     }
 
-    public record EnviarMensagem(@NotBlank @Size(max = 2000) String texto) {
+    /** {@code forca}: RAPIDO, EQUILIBRADO ou FORTE, só quando a pessoa trocou nesta conversa. */
+    public record EnviarMensagem(@NotBlank @Size(max = 2000) String texto, String forca) {
     }
 
     /** Para o lembrete junto do campo: a saúde deste aluno está fora da IA hoje. Sem o motivo. */
@@ -157,7 +158,8 @@ public final class AgenteDtos {
                                      PropostaDoPlano proposta, boolean oculta) {
     }
 
-    public record ConversaDetalhe(UUID id, UUID alunoContextoId, List<MensagemDaConversa> mensagens) {
+    /** {@code forca}: a escolhida nesta conversa; nula = a da consultoria. */
+    public record ConversaDetalhe(UUID id, UUID alunoContextoId, ForcaDoOver forca, List<MensagemDaConversa> mensagens) {
     }
 
     /**

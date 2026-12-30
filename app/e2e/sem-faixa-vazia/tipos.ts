@@ -70,4 +70,9 @@ export interface RotaDoPainel {
    * 1366×650, notebook pequeno e com pouca altura).
    */
   resolucoesExtras?: Resolucao[];
+  /**
+   * A tela guarda o que calculou num tamanho (não acompanha o redimensionamento): o guarda a reabre em cada um. Diga o porquê
+   * no comentário da entrada. Rota com `depoisDeAbrir` ou `modal` já reabre sem isto.
+   */
+  reabrirAoRedimensionar?: boolean;
 }

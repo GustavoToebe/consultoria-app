@@ -77,7 +77,7 @@ export function TelaAjuda({ publico, videos = VIDEOS_DA_AJUDA }: { publico: Publ
 /** Dentro da `Tela`: só aqui o `useRolagem` enxerga a rolagem da tela. */
 function CorpoDaAjuda({ publico, videos, folga }: { publico: Publico; videos: VideosDaAjuda; folga: number | undefined }) {
   const guia = GUIAS[publico];
-  const { cicloHabilitado, cicloPeloSexo, retornoHabilitado, vitrineHabilitada, lojaHabilitada, marketplaceHabilitado, contratosHabilitados, agenteHabilitado, googleAgendaHabilitado, emailDominioProprioHabilitado, pode } = useSessao();
+  const { cicloHabilitado, cicloPeloSexo, retornoHabilitado, vitrineHabilitada, lojaHabilitada, marketplaceHabilitado, contratosHabilitados, agenteHabilitado, googleAgendaHabilitado, emailDominioProprioHabilitado, whatsappHabilitado, pode } = useSessao();
   const contextoDosPassos = useContextoDosPassos();
   const { rever } = usePasseio();
   const { width: larguraDaJanela } = useWindowDimensions();
@@ -98,7 +98,7 @@ function CorpoDaAjuda({ publico, videos, folga }: { publico: Publico; videos: Vi
 
   // Textos como a tela mostra (sem a frase do ciclo, sem as seções das chaves desligadas): a busca procura no que se vê.
   const secoes: SecaoGuia[] = secoesDoGuia(guia, retornoHabilitado, vitrineHabilitada, lojaHabilitada, contratosHabilitados, assistenteVisivel(agenteHabilitado, pode), marketplaceHabilitado,
-    { googleAgenda: googleAgendaHabilitado, dominioDeEmail: emailDominioProprioHabilitado, ciclo: cicloHabilitado && (publico !== 'aluno' || cicloPeloSexo) })
+    { googleAgenda: googleAgendaHabilitado, dominioDeEmail: emailDominioProprioHabilitado, whatsapp: whatsappHabilitado, ciclo: cicloHabilitado && (publico !== 'aluno' || cicloPeloSexo) })
     .map((s) => ({ ...s, itens: s.itens.map((i) => ({ ...i, texto: textoDoItem(i.texto, cicloHabilitado && (publico !== 'aluno' || cicloPeloSexo)) })) }));
   const todos = artigosDaAjuda(secoes, guia.perguntas);
   // Com área a partir de 1760 px as perguntas vão para a coluna à direita (nem no índice, nem na grade, nem na lista da

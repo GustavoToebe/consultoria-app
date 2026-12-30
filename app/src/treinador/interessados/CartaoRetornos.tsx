@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import type { ResponsavelEquipe } from '../../api/equipeTipos';
 import type { RetornoPendente } from '../../api/inscricoesTipos';
 import { concluirRetorno, marcarRetorno } from '../../api/rotas';
-import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
 import { dataParaTela } from '../../dominio/formatos';
 import { seloDoRetorno } from '../../dominio/inscricoes';
 import { espaco } from '../../tema/tokens';
@@ -36,6 +36,7 @@ export function CartaoRetornos({ retornos, podeAlterar, responsaveis, aoAbrir, a
   /** Concluiu ou marcou: a fila, as contagens e os retornos recarregam. */
   aoMudou: () => void;
 }) {
+  const hoje = useHojeEmBrasilia();
   const { avisar } = useAviso();
   // Concluídos aqui: a recarga os tira de `retornos`, mas eles ficam no lugar até a pessoa marcar o próximo ou dispensar.
   const [concluidos, setConcluidos] = useState<readonly RetornoPendente[]>([]);
@@ -64,7 +65,6 @@ export function CartaoRetornos({ retornos, podeAlterar, responsaveis, aoAbrir, a
   const marcar = (r: RetornoPendente, corpo: CorpoDoRetorno) =>
     enviar(r, () => marcarRetorno(r.inscricaoId, corpo), `Retorno marcado para ${dataParaTela(corpo.data)}.`, () => tirar(r.id));
 
-  const hoje = hojeEmBrasilia();
   const atrasados = pendentes.filter((r) => r.data < hoje).length;
   return (
     <Cartao titulo="Retornos" descricao={`${pendentes.length} ${pendentes.length === 1 ? 'pendente' : 'pendentes'}${atrasados ? `, ${atrasados} ${atrasados === 1 ? 'atrasado' : 'atrasados'}` : ''}.`}>

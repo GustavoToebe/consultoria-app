@@ -9,6 +9,7 @@ import { Campo, MensagemDeErro } from '../../../ui/Campo';
 import { EscolhaEmFolha } from '../../../ui/EscolhaEmFolha';
 import { IconeBotao } from '../../../ui/IconeBotao';
 import { Texto } from '../../../ui/Texto';
+import { ComAvisoDeTelefone } from './ComAvisoDeTelefone';
 
 /** "O que você recebe": até cinco linhas com ícone. Nada é sugerido nem preenchido; linha sem texto não aparece na página. */
 export function OfertaDoPerfil({ itens, aoMudar, erro }: { itens: ItemDaOferta[]; aoMudar: (itens: ItemDaOferta[]) => void; erro?: string }) {
@@ -17,17 +18,19 @@ export function OfertaDoPerfil({ itens, aoMudar, erro }: { itens: ItemDaOferta[]
     <>
       <Texto variante="suave">{`O que o aluno leva ao contratar você, em até ${LINHAS_DA_OFERTA} linhas curtas.`}</Texto>
       {itens.map((item, i) => (
-        <View key={i} role="group" aria-label={`Linha ${i + 1}`} style={estilos.linha}>
-          <View style={estilos.icone}>
-            <EscolhaEmFolha<IconeDaOferta> rotulo={`Ícone da linha ${i + 1}`} titulo="Escolha o ícone" valor={item.icone} opcoes={ICONES_DA_OFERTA}
-              aoMudar={(icone) => trocar(i, { icone })} rotuloFora />
+        <ComAvisoDeTelefone key={i} texto={item.texto}>
+          <View role="group" aria-label={`Linha ${i + 1}`} style={estilos.linha}>
+            <View style={estilos.icone}>
+              <EscolhaEmFolha<IconeDaOferta> rotulo={`Ícone da linha ${i + 1}`} titulo="Escolha o ícone" valor={item.icone} opcoes={ICONES_DA_OFERTA}
+                aoMudar={(icone) => trocar(i, { icone })} rotuloFora />
+            </View>
+            <View style={estilos.texto}>
+              <Campo rotulo={`Linha ${i + 1}`} rotuloOculto rotuloAcessivel={`Texto da linha ${i + 1}`} valor={item.texto} maxLength={LETRAS_DA_OFERTA}
+                placeholder={i === 0 ? 'Ex.: Treino novo todo mês' : undefined} aoMudar={(texto) => trocar(i, { texto })} />
+            </View>
+            <IconeBotao Icone={X} rotulo={`Tirar linha ${i + 1}`} aoTocar={() => aoMudar(itens.filter((_, j) => j !== i))} />
           </View>
-          <View style={estilos.texto}>
-            <Campo rotulo={`Linha ${i + 1}`} rotuloOculto rotuloAcessivel={`Texto da linha ${i + 1}`} valor={item.texto} maxLength={LETRAS_DA_OFERTA}
-              placeholder={i === 0 ? 'Ex.: Treino novo todo mês' : undefined} aoMudar={(texto) => trocar(i, { texto })} />
-          </View>
-          <IconeBotao Icone={X} rotulo={`Tirar linha ${i + 1}`} aoTocar={() => aoMudar(itens.filter((_, j) => j !== i))} />
-        </View>
+        </ComAvisoDeTelefone>
       ))}
       {erro ? <MensagemDeErro erro={erro} /> : null}
       <Botao rotulo="Adicionar linha" tipo="acao" Icone={Plus} desabilitado={itens.length >= LINHAS_DA_OFERTA} motivo={`Até ${LINHAS_DA_OFERTA} linhas.`}

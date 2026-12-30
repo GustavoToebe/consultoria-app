@@ -4,7 +4,7 @@ import { CartaoAguaDoDia } from '../../aluno/CartaoAguaDoDia';
 import { DietaDoAluno } from '../../aluno/DietaDoAluno';
 import { SeletorPlano } from '../../aluno/SeletorPlano';
 import { useContatoDoPdf } from '../../aluno/useContatoDoPdf';
-import { useDietaDoAluno } from '../../aluno/useDietaDoAluno';
+import { type DietaSalva, useDietaDoAluno } from '../../aluno/useDietaDoAluno';
 import { ErroApi } from '../../api/cliente';
 import { pesosAluno } from '../../api/rotas';
 import type { ConteudoDieta, VersaoDetalhe } from '../../api/tipos';
@@ -13,6 +13,7 @@ import { useAluno } from '../../offline/AlunoProvider';
 import { imprimir } from '../../pdf/imprimir';
 import { logoComoDataUri } from '../../pdf/logo';
 import { documentoDieta, type DadosPdfDieta } from '../../pdf/pdfDieta';
+import { useAviso } from '../../ui/Aviso';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { Alerta, MensagemErro, Vazio } from '../../ui/Estados';
@@ -25,7 +26,7 @@ import { TelaDoAluno } from '../../aluno/TelaDoAluno';
  */
 export default function DietaAluno() {
   const { escolhida } = useAluno();
-  const { dados, erro, carregando, recarregar } = useDietaDoAluno();
+  const { dados, erro, carregando, recarregar } = useDietaDoAluno({ aoVoltar: true });
   // A água marcada é por dia, contra a meta da dieta em uso (a pasta escolhida para consulta não muda o registro); sem ela,
   // a meta do aluno (18/12). O cartão espera a dieta ser lida (do servidor ou a salva), para a meta não trocar na tela.
   const meta = dados?.dieta?.conteudo.aguaLitros ?? null;
@@ -68,14 +69,18 @@ export default function DietaAluno() {
 }
 
 /** A dieta do aluno com o PDF montado pelo pacote (marca e nome do aluno) e o peso dele, que só o servidor tem. */
-function Dieta({ versao, salva, aguaNoCartao, lado }: { versao: VersaoDetalhe<ConteudoDieta>; salva: boolean; aguaNoCartao: boolean; lado: (noApoio: boolean) => ReactNode }) {
+function Dieta({ versao, salva, aguaNoCartao, lado }: { versao: VersaoDetalhe<ConteudoDieta>; salva: DietaSalva; aguaNoCartao: boolean; lado: (noApoio: boolean) => ReactNode }) {
   const { pacote } = useAluno();
   const contato = useContatoDoPdf();
+  const { avisar } = useAviso();
   const pdf = async (lista?: DadosPdfDieta['lista'], variacaoUid: string | null = null) => {
     if (!pacote) return;
     const marca = pacote.pacote.marca;
-    // Sem internet o PDF sai sem o acompanhamento de peso (que vem do servidor).
-    const pesos = await pesosAluno().catch(() => []);
+    // Sem internet o PDF sai sem o acompanhamento de peso (que vem do servidor), e a tela diz isso.
+    const pesos = await pesosAluno().catch(() => {
+      avisar('O PDF saiu sem o histórico de peso: não foi possível buscá-lo.', 'atencao');
+      return [];
+    });
     await imprimir(
       documentoDieta({
         marca,

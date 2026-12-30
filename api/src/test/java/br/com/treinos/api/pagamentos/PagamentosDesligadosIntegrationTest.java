@@ -60,7 +60,7 @@ class PagamentosDesligadosIntegrationTest extends AbstractIntegrationTest {
         }
         api.post("/financeiro/planos", admin, Map.of("nome", "Plano", "valorCentavos", 100, "periodicidade", "MENSAL"), 503);
         api.post("/financeiro/lancamentos", admin,
-                Map.of("data", hoje.toString(), "descricao", "x", "valorCentavos", 1, "tipo", "ENTRADA"), 503);
+                Map.of("pedidoId", UUID.randomUUID(), "data", hoje.toString(), "descricao", "x", "valorCentavos", 1, "tipo", "ENTRADA"), 503);
         api.post("/cobrancas/" + UUID.randomUUID() + "/cancelar", admin, Map.of("motivo", "x", "versao", 0), 503);
         // Renegociar (D14): as três rotas também fecham com o financeiro desligado.
         api.post("/cobrancas/renegociar/previa", admin, Map.of(), 503);

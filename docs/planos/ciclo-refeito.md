@@ -54,6 +54,22 @@ Escolhas da E1 onde o plano não dizia (a confirmar):
 - Com previsão e sem fase por duração fora de 21 a 45 dias, nenhuma frase explica (a E3 precisa do motivo no anel).
 - "Fase só no Ciclo natural" só fica garantida na E2, quando existir o momento.
 
+### E5, telas do treinador (29/12)
+
+Escolhas onde o plano não dizia (a confirmar):
+- Com Tudo, a linha da ficha mostra a previsão **e** os sintomas; na imagem os sintomas tomam o lugar da previsão.
+- Os dias projetados da menstruação, depois da janela, seguem sem cor (regra da E1). A imagem 3 os pinta como menstruação.
+- Durações só de ciclos registrados; a duração que ela informou não aparece como medida.
+- Revisão com "Só o momento e a fase" e data anterior ao momento atual: a linha não aparece, porque o histórico de momentos não veio.
+
+Conferido em captura, 390 e 1280: ficha, folha e pasta no claro e no escuro; editores, revisão, peso e erro só no claro. Areia, contraste alto e aparelho nativo não foram
+vistos. Capturas pelo `E2E_CAPTURAS` de `ciclo-do-treinador.spec.ts`.
+
+Depois que a E3 entrar:
+- Trocar `ROTULO_DA_SENSACAO` de `dominio/cicloDoTreinador.ts` pelos rótulos de energia, sono e humor de `cicloMenstrual.ts`.
+- Prévia "Como a aluna vê" dos Padrões do acompanhamento com o anel novo.
+- Gerar de novo a Ajuda do assistente, que as duas entregas mudam.
+
 ### Conferência antes da E2 (29/12, sobre `a90e1deef`)
 
 O que o plano diz e o código tinha de diferente:
@@ -80,9 +96,9 @@ Escolhas da E2 onde o plano não dizia (a confirmar):
 
 ### E3, API e regra (29/12, sobre `84b3caf32`)
 
-Feito: V543, os campos na API, `dominio/registroDoDiaDoCiclo.ts`, `anelDoCiclo`, tipos e rotas. Falta a tela.
+Feito: V611, os campos na API, `dominio/registroDoDiaDoCiclo.ts`, `anelDoCiclo`, tipos e rotas. Falta a tela.
 
-**O que para no merge (D5).** A V543 refaz dois CHECK de `ciclo_dia`, tabela que já existe: pela regra do
+**O que para no merge (D5).** A V611 refaz dois CHECK de `ciclo_dia`, tabela que já existe: pela regra do
 `classificar-migrations.sh` ela é `quebra` (conferir depois do commit; o script só enxerga o que está commitado) e o `atualizar.sh`
 da Central (`trocar_slot_da_api`, modo `parar-antes`, lido em `origin/main` no commit `cd26310`) para e remove o slot no ar **antes**
 de subir o novo.
@@ -98,7 +114,8 @@ de subir o novo.
   compartilhamento**: só é seguro voltar com a chave do ciclo desligada.
 - **Hora e ordem:** quem escolhe a hora do merge é o Gustavo. Se a V541 e a V542 forem no mesmo deploy, entram juntas na parada.
   A Parte H pede juntar aqui, se der, a parada da cópia das lesões.
-- **Número:** V543 é provisório. Há uma `V561` em outra branch: se ela entrar antes na `main`, renumerar V541 a V543.
+- **Número:** a V543 virou **V611** no merge com o lote 6 (30/12); V541 e V542 já estão na `main`. Na revisão: fila do dia presa à
+  sessão, `CicloMomento` segura o "Desfazer" da importação, faixas do gráfico de peso sem sobreposição e "Meu momento" em lista.
 
 Escolhas onde o plano não dizia (a confirmar):
 - Os três sintomas aposentados continuam aceitos pela API (regravar um dia antigo não pode perdê-los). Os dois novos não pedem o
@@ -399,7 +416,7 @@ Uma branch por entrega, cada uma completa. Ordem: E1, E2, E3; depois E4 e E5 em 
     que leia o ciclo; lembrete em cada momento e desligado junto.
   - Jest: fase só no Ciclo natural; troca de momento reinicia a conta; sem momento informado.
   - E2e: ligar escolhendo nível; quem já usa vê o aviso e nada muda; masculino, Outro e não informado sem nada do ciclo; Meus dados explica.
-- [x] E3. **Tela da aluna** (`ciclo-e3`): anel, registro do dia, calendário, Início e convite; migration de `ciclo_dia`. API e regra em 9f0ad63ba (V543 provisória); tela pronta no worktree, aguarda o lote — commit/run: —
+- [x] E3. **Tela da aluna** (`ciclo-e3`): anel, registro do dia, calendário, Início e convite; migration de `ciclo_dia`. API e regra em 9f0ad63ba (migration hoje V611); tela pronta no worktree, aguarda o lote — commit/run: —
   - Executor: `executor` (migration, campos e regra de salvar), depois `executor-front`.
   - Jest: fila de salvar (um por vez, vale o último), Desfazer, dia vazio apaga, seleção do período.
   - API: dia só com energia; valores inválidos; sintomas antigos legíveis; aceite da versão 2 exigido.
@@ -407,7 +424,7 @@ Uma branch por entrega, cada uma completa. Ordem: E1, E2, E3; depois E4 e E5 em 
     sem fase; teclado; convite dispensado não volta; nada do ciclo no armazenamento do navegador; oito larguras, claro e escuro.
 - [ ] E4. **Resumo** (`ciclo-e4-resumo`): duração, barras e sintomas por fase — commit/run: —
   - Executor: `executor` (contagem), depois `executor-front`. Jest: menos de três ciclos, fase sem registro, momento sem fase. E2e: vazio e cheio.
-- [ ] E5. **Treinador** (`ciclo-e5-treinador`): ficha, folha, faixa das próximas semanas, gráfico e revisão — commit/run: —
+- [x] E5. **Treinador** (branch `ciclo-e5`): ficha, folha, faixa das próximas semanas, gráfico e revisão, sem mudança no servidor — commit/run: — (no worktree, aguarda o lote)
   - Executor: `executor-front`. Jest: textos por nível. E2e: cada nível em cada lugar da tabela; sem permissão; o plano não muda ao tocar na faixa.
 - [ ] E6. **Ligação com os cuidados** (`ciclo-e6-cuidados`), depois do cadastro da frente A — commit/run: —
   - Executor: `executor`. API: só cria com o sim; recusar não cria; apagar o ciclo não apaga o cuidado. E2e: as duas respostas.

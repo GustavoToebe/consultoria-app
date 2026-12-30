@@ -53,8 +53,10 @@ async function abrir(page: Page, largura: number, altura: number, estado: Estado
  * ultralarga), e a sobra fica no fim da mais curta, sem espalhar nem esticar cartão. O teto aqui segura que não piore.
  * 29/12: "Avisos no celular" ganhou três interruptores de interessados (de ~133 para 313). Em três colunas nenhuma ordem com o
  * Navegador no topo da última fecha em menos de 129 (2560) e 91 (3440); o teto das duas subiu para esses valores.
+ * 29/12, lote seguinte: "Versão do app" somou 69 ao "Navegador e app"; nenhuma ordem que mantenha "Botões e destaques" sob o Tema
+ * fecha menos que o medido (103 em 1366, 123 em 1920, 198 em 2560 e 144 em 3440).
  */
-const DIFERENCA_MAXIMA: Record<number, number> = { 1280: 90, 1366: 60, 1920: 68, 2560: 132, 3440: 94 };
+const DIFERENCA_MAXIMA: Record<number, number> = { 1280: 90, 1366: 104, 1920: 124, 2560: 200, 3440: 146 };
 
 for (const r of RESOLUCOES) for (const estado of ['prompt', 'instalado', 'menu'] as const) {
   test(`${r.nome}, ${estado}: "Navegador e app" com o "Instalar o app", colunas próximas, vão padrão, estável e sem área vazia`, async ({ page }) => {

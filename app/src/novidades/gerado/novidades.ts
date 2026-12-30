@@ -3,6 +3,61 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2026-12-agenda-google-ida-e-volta",
+    "data": "2026-12-29",
+    "titulo": "Google Agenda: agora nos dois sentidos",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Agenda",
+    "para": [
+      "AGENDA_LER"
+    ],
+    "status": "rascunho",
+    "link": "/treinador/google-agenda",
+    "video": null,
+    "capitulos": [],
+    "resumo": "O que você criar ou mudar na agenda Overtraining do Google volta para o app. Compromisso com aluno mudado lá espera a sua decisão antes de mudar aqui.",
+    "corpo": "- **Criou no Google, apareceu aqui:** escolha a agenda Overtraining ao criar.\n- **Compromisso mudado no Google** não avisa o aluno sozinho: você vê o antes e o depois e escolhe Aplicar no app ou Manter.\n- **Mostrar o título dos meus eventos** vem ligado; desligue para o Google receber só \"Compromisso\".\n- **O ícone do Google** marca o que está nas duas agendas.\n- Nome de aluno, observação e dados de saúde não são enviados.",
+    "prs": []
+  },
+  {
+    "id": "nov-2026-12-agenda-janela-criar",
+    "data": "2026-12-29",
+    "titulo": "Agenda: criar compromisso e evento ficou mais rápido",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Agenda",
+    "para": [
+      "AGENDA_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/agenda",
+    "video": null,
+    "capitulos": [],
+    "resumo": "O Criar abre uma janela pequena, com o próximo horário livre já sugerido e marcado na grade. O resto fica em linhas que abrem ao tocar, e Mais opções mostra o seu dia ao lado: arraste o compromisso para mudar o horário.",
+    "corpo": "- **Tudo na mesma janela:** alunos ou título em cima; horário, local, observação, notificações e responsável em linhas. Toque para abrir, toque no ícone para fechar: nada se perde.\n- **A lista do fim diz a duração**, como \"10:00 · 1 h\". Digitar a hora continua valendo.\n- **Mais opções** (no computador) leva o que você já preencheu para a janela grande, com o dia do responsável à direita.\n- **Editar** usa a mesma janela.\n- **No celular** é uma tela só, com o Salvar sempre à vista.",
+    "prs": []
+  },
+  {
+    "id": "nov-2026-12-app-do-aluno-na-ficha",
+    "data": "2026-12-29",
+    "titulo": "Veja na ficha se o app do aluno está atualizado",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Alunos",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "A ficha do aluno mostra se ele está no app atualizado ou num Android antigo, com uma mensagem pronta de WhatsApp para a troca. Em Aparência e preferências, você e seus alunos veem o dia da versão e podem procurar atualização.",
+    "corpo": "",
+    "prs": []
+  },
+  {
     "id": "nov-2026-12-avisos-de-interessados",
     "data": "2026-12-29",
     "titulo": "Aviso na hora quando chega um interessado",
@@ -19,6 +74,25 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "O sino e o celular avisam quando alguém se inscreve, quando pagam antes do aceite e, às 8h, quantos retornos você tem no dia.",
     "corpo": "- **Interessado novo:** o aviso vai para o responsável; sem responsável, para quem atende interessados.\n- **Pagou antes do aceite:** \"Pagamento recebido, falta aprovar\".\n- **Retornos do dia:** às 8h (Brasília), um resumo com a quantidade.\n- **Sem dados da pessoa:** o aviso não mostra nome, telefone nem respostas.\n- **Para desligar:** em Aparência e preferências, no cartão **Avisos no celular**.",
+    "prs": []
+  },
+  {
+    "id": "nov-2026-12-extrato-e-contas-a-pagar",
+    "data": "2026-12-29",
+    "titulo": "Extrato completo e contas a pagar no Financeiro",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Financeiro",
+    "para": [
+      "FINANCEIRO_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/financeiro",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Movimentações, o Extrato junta pagamentos dos alunos, lançamentos, transferências e taxas, com o quanto entrou e saiu. Em A pagar, veja o que está atrasado e marque como paga; o Início avisa.",
+    "corpo": "",
     "prs": []
   },
   {
@@ -60,6 +134,25 @@ export const NOVIDADES: readonly Novidade[] = [
     "prs": []
   },
   {
+    "id": "nov-2026-12-movimentacoes-e-contas",
+    "data": "2026-12-29",
+    "titulo": "Contas, saídas a pagar e comprovante no Financeiro",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Financeiro",
+    "para": [
+      "FINANCEIRO_LER"
+    ],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "A aba Lançamentos agora é Movimentações. Cadastre suas contas e veja o saldo registrado de cada uma, transfira entre elas e diga onde cai cada recebimento. Nas saídas, marque o que está a pagar, repita todo mês ou em parcelas e guarde o comprovante.",
+    "corpo": "",
+    "prs": []
+  },
+  {
     "id": "nov-2026-12-profissao-do-aluno",
     "data": "2026-12-29",
     "titulo": "Profissão na ficha e nos filtros",
@@ -93,6 +186,25 @@ export const NOVIDADES: readonly Novidade[] = [
     "video": null,
     "capitulos": [],
     "resumo": "No exercício de cardio, Usar receita de cardio traz 9 prontas (leve, HIIT, SIT, RST e mais) e as que você salvar, com o tempo total e o desenho de cada bloco. O editor também mostra o desenho do treino, e o bloco novo não aparece mais com erro antes de você preencher.",
+    "corpo": "",
+    "prs": []
+  },
+  {
+    "id": "nov-2026-12-reserva-online-telas",
+    "data": "2026-12-29",
+    "titulo": "Reserva online mais fácil de configurar",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Agenda",
+    "para": [
+      "AGENDA_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/reserva-online",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Ligue os dias em que atende, escolha os horários e copie para os outros dias. Férias e feriados vão num calendário, cada link fica num cartão com Copiar e Ver página, e a Agenda ganhou o atalho Reserva online.",
     "corpo": "",
     "prs": []
   },

@@ -180,7 +180,7 @@ export function ehCicloNatural(momentos: readonly MomentoDoCiclo[], data: string
 }
 
 /** Os registros do período de Ciclo natural que contém a data, e se ele já acabou. Nulo = a data está em outro momento. */
-function cicloNaturalNaData(registros: readonly RegistroDeCiclo[], momentos: readonly MomentoDoCiclo[], data: string) {
+export function cicloNaturalNaData(registros: readonly RegistroDeCiclo[], momentos: readonly MomentoDoCiclo[], data: string) {
   if (!ehCicloNatural(momentos, data)) return null;
   const outros = momentosOrdenados(momentos).filter((m) => m.tipo !== 'CICLO_NATURAL');
   const anterior = outros.filter((m) => m.inicio <= data).at(-1);
@@ -212,13 +212,18 @@ export interface IntervaloDoCiclo {
   origem: 'REGISTROS' | 'INFORMADA';
 }
 
-/** O ciclo mais curto e o mais longo esperados. Nunca iguais: a previsão não sai em data única. */
-export function intervaloDoCiclo(registros: readonly RegistroDeCiclo[], habitual: number | null): IntervaloDoCiclo | null {
+/** Em dias, os ciclos que contam: os seis últimos. */
+export function duracoesDosCiclos(registros: readonly RegistroDeCiclo[]): number[] {
   const lista = ordenados(registros);
-  const ciclos = lista.slice(1)
+  return lista.slice(1)
     .map((r, i) => diferencaEmDias(lista[i].inicio, r.inicio))
     .filter((dias) => dias >= CICLO_QUE_CONTA.minimo && dias <= CICLO_QUE_CONTA.maximo)
     .slice(-CICLOS_CONSIDERADOS);
+}
+
+/** O ciclo mais curto e o mais longo esperados. Nunca iguais: a previsão não sai em data única. */
+export function intervaloDoCiclo(registros: readonly RegistroDeCiclo[], habitual: number | null): IntervaloDoCiclo | null {
+  const ciclos = duracoesDosCiclos(registros);
   if (ciclos.length >= CICLOS_PARA_PREVER_PELOS_REGISTROS) {
     const menor = Math.min(...ciclos);
     const maior = Math.max(...ciclos);
@@ -230,7 +235,7 @@ export function intervaloDoCiclo(registros: readonly RegistroDeCiclo[], habitual
   return { menor: habitual - FOLGA_DA_DURACAO_INFORMADA, maior: habitual + FOLGA_DA_DURACAO_INFORMADA, origem: 'INFORMADA' };
 }
 
-function mediaDaMenstruacao(registros: readonly RegistroDeCiclo[]): number | null {
+export function mediaDaMenstruacao(registros: readonly RegistroDeCiclo[]): number | null {
   const dias = registros.filter((r) => r.fim).map((r) => diferencaEmDias(r.inicio, r.fim!) + 1);
   if (dias.length === 0) return null;
   return Math.round(dias.reduce((a, b) => a + b, 0) / dias.length);

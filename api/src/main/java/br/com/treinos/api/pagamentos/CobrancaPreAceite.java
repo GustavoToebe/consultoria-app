@@ -45,6 +45,8 @@ public class CobrancaPreAceite {
     private long valorCentavos;
     @Column(name = "valor_liquido_centavos")
     private Long valorLiquidoCentavos;
+    @Column(name = "retencao_centavos")
+    private Long retencaoCentavos;
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Situacao situacao = Situacao.ABERTA;
@@ -81,6 +83,10 @@ public class CobrancaPreAceite {
         this.valorCentavos = valorCentavos;
         this.validoAte = validoAte;
         this.criadaPor = criadaPor;
+    }
+
+    void reter(Long retencaoCentavos) {
+        this.retencaoCentavos = retencaoCentavos;
     }
 
     void pagar(String transacao, FormaDePagamento forma, LocalDate pagaEm, Long valorLiquidoCentavos) {
@@ -128,6 +134,7 @@ public class CobrancaPreAceite {
     public String getSlug() { return slug; }
     public long getValorCentavos() { return valorCentavos; }
     public Long getValorLiquidoCentavos() { return valorLiquidoCentavos; }
+    public Long getRetencaoCentavos() { return retencaoCentavos; }
     public Situacao getSituacao() { return situacao; }
     public LocalDate getPagaEm() { return pagaEm; }
     public FormaDePagamento getForma() { return forma; }

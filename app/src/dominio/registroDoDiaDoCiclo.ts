@@ -57,6 +57,8 @@ export function criarFilaDoDia(porta: {
   apagar: (data: string) => Promise<unknown>;
   novoId: () => string;
   aoMudar: () => void;
+  /** Falso depois do "Sair" ou da troca de usuário: o que é de uma pessoa nunca sai com a sessão de outra. */
+  mesmaSessao: () => boolean;
 }) {
   interface Item {
     id: string;
@@ -72,8 +74,10 @@ export function criarFilaDoDia(porta: {
     const item = itens.get(data);
     if (!item || item.enviando) return;
     item.enviando = true;
-    let dia: DiaMarcado;
+    let dia: DiaMarcado | undefined;
     do {
+      // Antes de cada envio, inclusive o que ficou na fila durante o anterior. Mudou a sessão: a fila se esvazia.
+      if (!porta.mesmaSessao()) { itens.clear(); break; }
       dia = item.atual;
       item.situacao = 'SALVANDO';
       item.erro = undefined;

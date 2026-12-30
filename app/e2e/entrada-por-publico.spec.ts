@@ -352,7 +352,8 @@ test('aba do navegador, manifesto PWA e símbolo vetorial do Overtraining nas en
   await page.goto('/aluno/entrar');
 
   // Links do <head> vindos de public/index.html (sem favicon duplicado).
-  await expect(page.locator('head link[rel="icon"]')).toHaveCount(2);
+  await expect(page.locator('head link[rel="icon"]')).toHaveCount(3);
+  await expect(page.locator('head link[rel="icon"][href="/icon-192.png"][sizes="192x192"]')).toHaveCount(1);
   await expect(page.locator('head link[rel="icon"][href="/favicon.ico"]')).toHaveCount(1);
   await expect(page.locator('head link[rel="icon"][href="/favicon.svg"][type="image/svg+xml"]')).toHaveCount(1);
   await expect(page.locator('head link[rel="apple-touch-icon"][href="/apple-touch-icon.png"]')).toHaveCount(1);

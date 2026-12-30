@@ -154,6 +154,8 @@ let semRenovacao = false;
  * cada tentativa e desiste se mudou, para nunca mandar o pedido de A com o token de B (nem o de A depois do "Sair").
  */
 let geracaoDaSessao = 0;
+/** Para quem guarda envio para depois: compare com a de quando o guardou. A renovação da mesma pessoa não a muda. */
+export const geracaoAtualDaSessao = () => geracaoDaSessao;
 let canceladorEventoDesktop: (() => void) | null = null;
 let ouvinteDesktopIniciado = false;
 let encerrandoVoluntariamente = false;

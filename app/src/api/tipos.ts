@@ -3,6 +3,7 @@
  */
 
 import type { OpcoesPdf } from '../dominio/configuracaoPdf';
+import type { EstiloDoPost } from './posts';
 import type { ModoDoEditor } from '../dominio/preferencias';
 import type { CargaExtra } from '../dominio/unidadeDeCarga';
 import type { MontagemDoAparelho } from '../dominio/aparelho';
@@ -29,6 +30,8 @@ export interface Marca {
   opcoesPdf?: OpcoesPdf | null;
   /** "via Overtraining" nos cartões de compartilhar (D8); ausente (pacote salvo antes do campo) = `true`, ver `dominio/viaOvertraining`. */
   mostrarViaOvertraining?: boolean;
+  /** Estilo em que os posts novos começam ("Usar este estilo em tudo"); ausente = `MINIMALISTA`. */
+  estiloDosPosts?: EstiloDoPost;
 }
 
 export interface UsuarioResumo {
@@ -607,6 +610,8 @@ export interface AlunoDetalhe {
   pausaAutomaticaNunca?: boolean;
   /** "Não usar IA com os dados de saúde deste aluno". Só com `ALUNO_SENSIVEL_LER`; ausente = falso. */
   semIaNaSaude?: boolean;
+  /** App usado por último (ficha); ausente sem registro ou sem como afirmar. `apkUrl`: destino da migração, se houver APK. */
+  appDoAluno?: { situacao: 'ATUALIZADO' | 'DESATUALIZADO' | 'ANDROID_ANTIGO'; desde?: string; apkUrl?: string };
   /** Usuário (sem `@`) no Instagram e no TikTok; opcionais, só quem lê dados de contato (`ALUNO_LER`). */
   instagram?: string | null;
   tiktok?: string | null;
@@ -1687,7 +1692,7 @@ export interface SerieFeita {
   cargaExtra?: CargaExtra | null;
   /** Aparelho, ajustes e anilhas daquele dia (`dominio/aparelho`); nulo/ausente = sem aparelho ou sem `ALUNO_SENSIVEL_LER`. */
   montagem?: MontagemDoAparelho | null;
-  /** Posição do seletor de resistência, sem o nome (vem mesmo sem a permissão); nulo/ausente = sem informação. */
+  /** Posição da alavanca de resistência, sem o nome (vem mesmo sem a permissão); nulo/ausente = sem informação. */
   perfilId?: string | null;
 }
 
@@ -1701,7 +1706,7 @@ export interface DiaDeTreino {
   }[];
 }
 
-/** Um ponto por data e posição do seletor de resistência. */
+/** Um ponto por data e posição da alavanca de resistência. */
 export interface ProgressoPonto {
   data: string;
   maiorCargaTrabalho: number | null;
@@ -1762,7 +1767,7 @@ export interface UltimaCarga {
   pesoDaPlacaKg?: number | null;
   /** Carga extra (base + adicional, cada um na unidade digitada): a `carga` em kg é a soma. Nulo/ausente = carga simples. */
   cargaExtra?: CargaExtra | null;
-  /** Posição do seletor de resistência naquele registro; nulo/ausente = sem informação. */
+  /** Posição da alavanca de resistência naquele registro; nulo/ausente = sem informação. */
   perfilId?: string | null;
 }
 
@@ -2868,7 +2873,7 @@ export type ErgogenicoDaBibliotecaRequest = Omit<ErgogenicoDaBiblioteca, 'id'>;
 /** Fato dos Primeiros passos que a API diz ter acontecido na consultoria (`dominio/primeirosPassos.PASSOS`). */
 export type FatoDosPrimeirosPassos =
   | 'MARCA' | 'ALUNO' | 'PLANO' | 'ANAMNESE' | 'FREQUENCIA' | 'VER_COMO_ALUNO' | 'ACESSO' | 'RECEBER' | 'PLANO_COMERCIAL' | 'CONTRATO'
-  | 'LEMBRETES' | 'REENGAJAMENTO' | 'AGENDA' | 'EQUIPE' | 'METODOLOGIA' | 'ALIMENTOS' | 'COMUNIDADE' | 'LINK';
+  | 'LEMBRETES' | 'REENGAJAMENTO' | 'AGENDA' | 'EQUIPE' | 'METODOLOGIA' | 'ALIMENTOS' | 'COMUNIDADE' | 'LINK' | 'TREINO' | 'DIETA';
 /** Os que não têm dado que os prove: a pessoa abriu ou disse que já conferiu, e vale para a consultoria toda. */
 export type MarcaDosPrimeirosPassos = 'VER_COMO_ALUNO' | 'FREQUENCIA' | 'ACESSO' | 'METODOLOGIA' | 'ALIMENTOS';
 /** `GET /primeiros-passos`: o que a consultoria já fez (só o que o perfil pode saber) e se esta pessoa dispensou. */
@@ -2925,11 +2930,15 @@ export interface ContagemDoSino {
 
 export type EstiloDoAgente = 'ORBE' | 'PRISMA' | 'PULSO' | 'ESCUDO' | 'LOGO_CONSULTORIA' | 'AVATAR_PROPRIO';
 export type TomDoAgente = 'DIRETO' | 'DETALHISTA' | 'PARCEIRO';
+/** Quanto o Over se esforça, e quanto gasta. O servidor escolhe o modelo: o app só manda a força. */
+export type ForcaDoOver = 'RAPIDO' | 'EQUILIBRADO' | 'FORTE';
 /** A identidade que a consultoria deu ao assistente (`GET /agente/configuracao`). */
 export interface IdentidadeDoAgente {
   nome: string;
   estiloAvatar: EstiloDoAgente;
   tom: TomDoAgente;
+  /** O padrão da consultoria; a conversa e o post podem trocar. */
+  forca: ForcaDoOver;
   temAvatarProprio: boolean;
   /** Nula enquanto ninguém mudou o padrão. */
   versao: number | null;
@@ -3129,6 +3138,8 @@ export interface ConversaDoAgente {
   id: string;
   /** O aluno fixado na criação; nulo = conversa geral. */
   alunoContextoId: string | null;
+  /** A força trocada nesta conversa; nula = a da consultoria. */
+  forca: ForcaDoOver | null;
   /** `oculta`: o acesso de agora não permite mais ler; vem sem `texto`. */
   mensagens: { id: string; papel: 'USUARIO' | 'ASSISTENTE'; texto: string | null; citacoes: CitacaoDoAgente[]; oculta?: boolean; criadoEm: string; proposta: PropostaDoPlano | null }[];
 }
@@ -3168,9 +3179,67 @@ export interface DominioDeEmail {
 
 /**
  * `REVOGADO` e `AGENDA_APAGADA`: parou de sincronizar, é preciso conectar de novo. `DESCONECTANDO`: o Google ainda não
- * confirmou. `FALHA_NO_ENVIO`: ligada, mas algum compromisso não chegou ao Google.
+ * confirmou. `FALHA_NO_ENVIO`: ligada, mas algum compromisso não chegou ao Google. `NAO_TERMINOU`: a autorização venceu
+ * sem uso, foi recusada ou não foi concluída.
  */
-export type SituacaoGoogleAgenda = 'DESCONECTADA' | 'CONECTADA' | 'DESCONECTANDO' | 'FALHA_NO_ENVIO' | 'REVOGADO' | 'AGENDA_APAGADA';
+export type SituacaoGoogleAgenda = 'DESCONECTADA' | 'CONECTADA' | 'DESCONECTANDO' | 'FALHA_NO_ENVIO' | 'REVOGADO' | 'AGENDA_APAGADA' | 'NAO_TERMINOU';
+
+/**
+ * A última falha, para mostrar com "Copiar código". Nas recusas ao conectar, o código vem em `ErroApi.campos`, no campo
+ * `codigoDeSuporte`.
+ */
+export interface FalhaGoogleAgenda {
+  codigo: string | null;
+  tipo: 'GOOGLE_FORA' | 'LEITURA' | 'CONTA_RECUSADA' | 'ITEM_IGNORADO' | 'LIMITE_DE_EVENTOS' | 'FALHA_NO_ENVIO' | 'REVOGADO' | 'AGENDA_APAGADA';
+  mensagem: string;
+  oQueFazer: string;
+}
+
+/** `GET /agenda/google` (e a resposta de conectar, preferências e sincronizar). */
+export interface ConexaoGoogleAgenda {
+  situacao: SituacaoGoogleAgenda;
+  conectadoEm: string | null;
+  /** Última leitura que entrou inteira. */
+  sincronizadoEm: string | null;
+  mostrarTitulo: boolean;
+  /** Falso: sem `AGENDA_ALTERAR`, o que mudar no Google não entra no app. */
+  sincronizaDeVolta: boolean;
+  /** Quantas mudanças do Google esperam decisão. */
+  mudancas: number;
+  falha: FalhaGoogleAgenda | null;
+}
+
+export interface HorarioGoogleAgenda {
+  data: string;
+  /** Nulo no retorno (só tem data). */
+  hora: string | null;
+  duracaoMinutos: number | null;
+  local: string | null;
+}
+
+/** Compromisso ou retorno mudado no Google: nada muda no app até a pessoa decidir. `depois` nulo = apagado lá. */
+export interface MudancaGoogleAgenda {
+  /** Id do compromisso ou do retorno. */
+  id: string;
+  origem: 'COMPROMISSO' | 'RETORNO';
+  /** Tipo do compromisso, ou `RETORNO`. */
+  tipo: string;
+  apagado: boolean;
+  antes: HorarioGoogleAgenda;
+  depois: HorarioGoogleAgenda | null;
+}
+
+/** Ids do app que estão no Google (ícone); `somenteNoGoogle`: eventos que não se editam aqui ("Edite no Google"). */
+export interface ItensGoogleAgenda {
+  sincronizados: string[];
+  somenteNoGoogle: string[];
+}
+
+export interface RecusaGoogleAgenda {
+  codigo: string;
+  mensagem: string;
+  oQueFazer: string;
+}
 
 /** De onde veio o prazo de acesso do aluno. */
 export type OrigemDoPrazo = 'TESTE' | 'LIBERACAO';

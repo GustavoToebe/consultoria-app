@@ -111,15 +111,16 @@ export interface PosicaoNoRanking {
   ehVoce: boolean;
   /** Id do usuário: abre o perfil do colega. A API sempre manda. */
   autorId?: string;
-  /** O elo de hoje, mesmo vendo mês passado. A API sempre manda. */
+  /** O elo de hoje, o mesmo nas duas listas. A API sempre manda. */
   patente?: Rank;
 }
 
 export type PeriodoDoRanking = 'TEMPORADA' | 'MES';
 
 export interface Ranking {
-  /** O que a API respondeu: em `PERMANENTE`, pedir `TEMPORADA` devolve `MES`. */
   periodo: PeriodoDoRanking;
+  /** O `TEMPORADA` em vigor é o da Pré-temporada. */
+  preTemporada?: boolean;
   /** `AAAA-MM`; nulo no da temporada. */
   mes?: string | null;
   ativo: boolean;

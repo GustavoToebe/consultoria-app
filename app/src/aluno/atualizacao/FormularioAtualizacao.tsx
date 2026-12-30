@@ -30,6 +30,7 @@ import { textoDoErro } from '../../ui/erros';
 import { useMovimentoReduzido } from '../../ui/useMovimentoReduzido';
 import { useCicloDaAluna } from '../useCicloDaAluna';
 import { ItemDeLista } from '../../ui/ItemDeLista';
+import { useHojeIso } from '../useDiaDeHoje';
 import { FeedbackAtualizacao } from './FeedbackAtualizacao';
 import { ContextoDeFotos } from './fotos/ControleDeFotos';
 import { useFotosDoFormulario, type EstadoDasFotos } from './fotos/useFotosDoFormulario';
@@ -41,6 +42,7 @@ const ESPERA_DOS_TREINOS_MS=10_000;
 export function FormularioAtualizacao({atualizacao,somenteLeitura=false,rascunho,abrirAtraso,recarregar}: {
   atualizacao:Atualizacao;somenteLeitura?:boolean;rascunho:RascunhoAtualizacao|null;abrirAtraso:boolean;recarregar:()=>void;
 }) {
+  const hoje = useHojeIso();
   const {repositorio,online,atualizarAtualizacao,pendentes,sincronizarAgora}=useAluno();
   const {avisar}=useAviso();
   const reduzido=useMovimentoReduzido();
@@ -65,12 +67,12 @@ export function FormularioAtualizacao({atualizacao,somenteLeitura=false,rascunho
   const deslocamento=useRef(0);
   const leitura=somenteLeitura||atual.fase==='ENVIADA'||atual.fase==='REVISADA';
   const rascunhoAdaptado=vigente.adaptado&&!leitura&&!atual.enviadaEm;
-  const liberada=podeResponderAtualizacao(atual,hojeIso());
+  const liberada=podeResponderAtualizacao(atual,hoje);
   // Fica no alto da tela até o envio dar certo. Reabriu com respostas guardadas (envio que falhou, app fechado no meio ou
   // só o rascunho): já nasce ligado, senão o aluno acha que mandou.
   const [naoEnviada,setNaoEnviada]=useState<NaoEnviada|null>(()=>!leitura&&liberada&&rascunhoTemRespostas(rascunho)?{motivo:'RASCUNHO'}:null);
-  const dataOriginal=atual.dataAtualizacao??hojeIso();
-  const limites=limitesNovaDataAtraso(hojeIso(),dataOriginal);
+  const dataOriginal=atual.dataAtualizacao??hoje;
+  const limites=limitesNovaDataAtraso(hoje,dataOriginal);
   useEffect(()=>{
     if (!atual.id || !atual.feedback?.naoLido || !online) return;
     const id=atual.id;

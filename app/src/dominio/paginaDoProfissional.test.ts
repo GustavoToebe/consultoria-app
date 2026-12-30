@@ -2,7 +2,7 @@ import type { PerfilProfissional, PerfilPublico } from '../api/profissionais';
 import { CLARO, contraste, ESCURO } from '../tema/tokens';
 import {
   BUSCA_VAZIA, buscaDoEndereco, coresDaMarcaNaPagina, enderecoDaBusca, filtrosDaPagina, linkDoProfissional, oQueFaltaNaPagina,
-  planoEmPartes, precoNoCartao, previaAoVivo, secoesDoPerfil,
+  pareceTerTelefone, planoEmPartes, precoNoCartao, previaAoVivo, secoesDoPerfil,
 } from './paginaDoProfissional';
 import { rascunhoDoPerfil } from './profissionais';
 
@@ -90,4 +90,20 @@ describe('página do profissional', () => {
     expect(linkDoProfissional('abc')).toBe('https://overtraining.app/profissionais/abc');
     expect(linkDoProfissional('abc', 'http://localhost:8088/')).toBe('http://localhost:8088/profissionais/abc');
   });
+});
+
+describe('telefone em texto público', () => {
+  it.each([
+    '98888-7777', '988887777', '9 8888-7777', '98888 - 7777', '3333-4444', '3333 4444', '3333.4444',
+    '45988887777', '4533334444', '045 98888 7777', '45.98888.7777', '(45) 98888-7777', '(45)3333-4444', '(45) 9 8888 7777',
+    '+55 45 98888-7777', '+55 (45) 98888-7777', '+5545988887777', 'wa.me/5545988887777',
+    'Chame no (45) 98888-7777.', 'Zap:98888-7777', 'Formado em 2019-2023.\nFone 3333-4444', 'R$ 200,00 ou ligue 98888-7777',
+  ])('avisa: %s', (texto) => expect(pareceTerTelefone(texto)).toBe(true));
+
+  it.each([
+    '', 'Treino novo todo mês', 'Desde 2015', 'Graduação 2019-2023', 'Pós 2019 – 2023', 'Turmas de 10.12.2019-2023', '2018 2019 2020',
+    'R$ 200,00', 'R$ 1.200,00 por mês', 'R$ 2500 - 3000', 'R$2500,00-3000,00', 'CREF 012345-G/PR', 'CREF 000000-G/PR', 'CRN-8 12345',
+    'CEP 85801-000', 'CEP 85.800-000', 'CEP 99010-090', 'CEP 22041001', 'Mais de 10.000 treinos', 'Atendo das 08:00 às 18:00', '12/05/2020',
+    'Turma 3333\n4444',
+  ])('não avisa: %s', (texto) => expect(pareceTerTelefone(texto)).toBe(false));
 });

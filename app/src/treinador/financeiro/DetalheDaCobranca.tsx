@@ -6,6 +6,7 @@ import {
 import { useState, type ReactNode } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { desfazerAcordo } from '../../api/financeiroRenegociar';
 import type { CobrancaResponse, FormaDePagamento, LembretesDaCobranca, RecebimentoOnline } from '../../api/financeiroTipos';
 import {
@@ -52,6 +53,7 @@ import { Texto } from '../../ui/Texto';
 import { NUMERICO } from '../../ui/tipografia';
 import { useCarregar } from '../../ui/useCarregar';
 import { FolhaDeAcoes, type AcaoDoMenu } from '../FolhaDeAcoes';
+import { useContaDaBaixa } from './CampoDaConta';
 import { avisoDeConflito, copiarTexto, ehConflito } from './comum';
 import { FolhaDarDesconto } from './FolhaDarDesconto';
 import { FolhaMudarVencimento } from './FolhaMudarVencimento';
@@ -171,6 +173,7 @@ const DUAS_COLUNAS = 560;
 export function DetalheDaCobranca({
   cobranca, podeAlterar, abrirEmBaixa, mostrarFicha, alunoAcessoMotivo, aoAlterarAluno, querLink, recebimento, larguraDoCorpo, aoFechar, aoMudar,
 }: PropsDoDetalhe) {
+  const hoje = useHojeEmBrasilia();
   const { avisar } = useAviso();
   const { pode } = useSessao();
   const { cores } = useTema();
@@ -292,7 +295,6 @@ export function DetalheDaCobranca({
   const perguntar = (p: Exclude<Pergunta, null>) => { setMotivo(''); setErro(null); setUltimaPergunta(p); setPergunta(p); };
   const voltar = () => setPorCima(null);
 
-  const hoje = hojeEmBrasilia();
   const ajuste = ajusteNaFolha(cobranca, podeAlterar);
   const cpf = cpfMascarado(cobranca.alunoCpf);
   const nome = cobranca.alunoNome ?? '—';
@@ -572,12 +574,13 @@ export function DetalheDaCobranca({
 function FolhaDaBaixa({ cobranca, nome, aoVoltar, aoFechar, aoMudar }: {
   cobranca: CobrancaResponse; nome: string; aoVoltar: () => void; aoFechar: () => void; aoMudar: () => void;
 }) {
+  const hoje = useHojeEmBrasilia();
   const [data, setData] = useState(dataParaTela(hojeEmBrasilia()));
   const [forma, setForma] = useState<FormaDePagamento | null>('PIX_DIRETO');
   const [observacao, setObservacao] = useState('');
   const [tentou, setTentou] = useState(false);
   const { enviando, erro, concluir } = useConcluir(aoMudar, aoFechar);
-  const hoje = hojeEmBrasilia();
+  const conta = useContaDaBaixa(forma);
   const iso = dataDaTela(data);
   const erroDaBaixa = validarBaixa({ data: iso ?? null, forma }, hoje);
   const dataInvalida = tentou && (!iso || iso > hoje) ? erroDaBaixa : null;
@@ -585,7 +588,7 @@ function FolhaDaBaixa({ cobranca, nome, aoVoltar, aoFechar, aoMudar }: {
     setTentou(true);
     if (erroDaBaixa || !iso || !forma) return;
     concluir(
-      () => registrarPagamentoManual(cobranca.id, { data: iso, forma, observacao: observacao.trim() || null, versao: cobranca.versao }),
+      () => registrarPagamentoManual(cobranca.id, { data: iso, forma, observacao: observacao.trim() || null, versao: cobranca.versao, ...conta.noPedido }),
       'Pagamento registrado.',
     );
   };
@@ -602,6 +605,7 @@ function FolhaDaBaixa({ cobranca, nome, aoVoltar, aoFechar, aoMudar }: {
       <CampoData rotulo="Data do pagamento" valor={data} aoMudar={setData} erro={dataInvalida} />
       <Escolha rotulo="Forma de pagamento" opcoes={FORMAS_MANUAIS.map((f) => ({ valor: f.valor as FormaDePagamento | null, rotulo: f.rotulo }))}
         valor={forma} aoMudar={setForma} />
+      {conta.campo}
       <Campo rotulo="Observação (opcional)" valor={observacao} aoMudar={setObservacao} linhas={3} maxLength={LIMITES.observacao}
         ajuda="Só a equipe vê; o aluno não." />
     </Folha>

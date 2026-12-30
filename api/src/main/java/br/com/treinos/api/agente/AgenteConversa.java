@@ -36,6 +36,10 @@ public class AgenteConversa {
     @Enumerated(EnumType.STRING)
     @Column(updatable = false, length = 6)
     private Tipo tipo;
+    /** A força escolhida nesta conversa; nula = a da consultoria. */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 12)
+    private ForcaDoOver forca;
     /** Trava do turno. O {@code save} da entidade não a escreve: só {@code pegarTurno} e {@code soltarTurno} do repositório. */
     @Column(name = "turno_ate", insertable = false, updatable = false)
     private Instant turnoAte;
@@ -75,6 +79,14 @@ public class AgenteConversa {
      */
     public Tipo getTipo() {
         return tipo != null ? tipo : alunoContextoId == null ? Tipo.GERAL : Tipo.ALUNO;
+    }
+
+    public ForcaDoOver getForca() {
+        return forca;
+    }
+
+    void escolher(ForcaDoOver forca) {
+        this.forca = forca;
     }
 
     public Instant getCriadoEm() {

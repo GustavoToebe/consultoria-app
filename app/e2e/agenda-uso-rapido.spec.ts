@@ -6,6 +6,7 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import type { AgendaPessoal, Compromisso, CompromissoRequest, OcorrenciaDeEvento, SituacaoCompromisso } from '../src/api/agendaTipos';
 import type { AtualizacaoDaLista } from '../src/api/tipos';
 import { fixarHoje } from './aluno';
+import { abrirLinha, campoDeHora } from './criarNaAgenda';
 import { erroApi, json, PERMISSOES_TREINADOR, type PedidoFalso, type RespostasApi, sessao, simularApi, TREINADOR } from './api-falsa';
 import { caixaParada } from './layoutEstavel';
 
@@ -162,9 +163,11 @@ for (const [largura, altura] of LARGURAS) {
       await page.mouse.click(p.x, p.y + 10);
       const rapida = page.getByTestId('criacao-rapida');
       await dentroDaJanela(page, rapida);
-      await expect(rapida.getByRole('heading', { name: 'Criar · Quarta-feira, 21/10' })).toBeVisible();
-      await expect(rapida.getByRole('textbox', { name: 'Início', exact: true })).toHaveValue('14:00');
-      await expect(rapida.getByRole('textbox', { name: 'Fim', exact: true })).toHaveValue('15:00');
+      await expect(rapida.getByRole('heading', { name: 'Criar', exact: true })).toBeVisible();
+      await abrirLinha(rapida, 'Horário');
+      await expect(rapida.getByLabel('Data', { exact: true })).toHaveValue('21/10/2026');
+      await expect(campoDeHora(rapida, 'Início')).toHaveValue('14:00');
+      await expect(campoDeHora(rapida, 'Fim')).toHaveValue('15:00');
       await expect(rapida.getByRole('button', { name: 'Salvar', exact: true })).toBeDisabled();
       await expect(rapida.getByText('Falta escolher o aluno')).toBeVisible();
       // A marca fica na grade, ao lado do cartão (nunca embaixo dele).
@@ -176,11 +179,11 @@ for (const [largura, altura] of LARGURAS) {
       await escolherAluno(page, rapida, 'Carla Teste');
       await rapida.getByRole('radio', { name: 'Avaliação', exact: true }).click();
       await rapida.getByRole('button', { name: 'Mais opções' }).click();
-      const criar = page.getByRole('dialog', { name: 'Criar', exact: true });
-      await expect(criar.getByText('Carla Teste')).toBeVisible();
+      const criar = page.getByRole('dialog', { name: 'Compromisso com aluno', exact: true });
+      await expect(criar.getByText('Carla Teste').first()).toBeVisible();
       await expect(criar.getByRole('radio', { name: 'Avaliação', exact: true })).toBeChecked();
       await expect(criar.getByLabel('Data', { exact: true })).toHaveValue('21/10/2026');
-      await expect(criar.getByRole('textbox', { name: 'Início', exact: true })).toHaveValue('14:00');
+      await expect(campoDeHora(criar, 'Início')).toHaveValue('14:00');
       await dentroDaJanela(page, criar);
       await foto(page, `${largura}-mais-opcoes`);
       await criar.getByRole('button', { name: 'Salvar', exact: true }).click();
@@ -198,7 +201,7 @@ for (const [largura, altura] of LARGURAS) {
       await page.mouse.up();
       const rapida = page.getByTestId('criacao-rapida');
       await dentroDaJanela(page, rapida);
-      await expect(rapida.getByRole('textbox', { name: 'Fim', exact: true })).toHaveValue('15:30');
+      await expect(rapida.getByRole('button', { name: /^Horário: Quarta, 21 de outubro · 14:00 – 15:30/ })).toBeVisible();
       await escolherAluno(page, rapida, 'Ana Fictícia');
       await rapida.getByRole('button', { name: 'Salvar', exact: true }).click();
       await expect(rapida).toBeHidden();
@@ -375,8 +378,9 @@ test('balão: a atualização abre ali, com a ficha; duplicar abre o Criar preen
   await expect(balao.getByRole('radio', { name: 'Realizado' })).toBeVisible();
   await foto(page, '1366-balao-compromisso');
   await balao.getByRole('button', { name: 'Duplicar' }).click();
-  const criar = page.getByRole('dialog', { name: 'Criar', exact: true });
-  await expect(criar.getByText('Ana Fictícia')).toBeVisible();
+  // Duplicar abre direto a janela grande, com tudo à vista.
+  const criar = page.getByRole('dialog', { name: 'Compromisso com aluno', exact: true });
+  await expect(criar.getByText('Ana Fictícia').first()).toBeVisible();
   await expect(criar.getByLabel('Local (opcional)')).toHaveValue('Sala 2');
   await foto(page, '1366-duplicar');
   await criar.getByRole('button', { name: 'Cancelar', exact: true }).click();
@@ -476,15 +480,16 @@ test('janela Criar às 22:57: o próximo horário livre do expediente; passando 
   await page.clock.setFixedTime(new Date('2026-10-19T22:57:00-03:00'));
   await page.keyboard.press('c');
   const criar = page.getByRole('dialog', { name: 'Criar', exact: true });
+  await abrirLinha(criar, 'Horário');
   await expect(criar.getByLabel('Data', { exact: true })).toHaveValue('20/10/2026');
-  await expect(criar.getByRole('textbox', { name: 'Início', exact: true })).toHaveValue('07:00');
+  await expect(campoDeHora(criar, 'Início')).toHaveValue('07:00');
   await expect(criar.getByText('Falta escolher o aluno')).toBeVisible();
   // O compromisso com aluno não passa da meia-noite (regra da API): o erro diz. O evento passa, e a tela avisa.
-  await criar.getByRole('textbox', { name: 'Início', exact: true }).fill('23:30');
+  await campoDeHora(criar, 'Início').fill('23:30');
   await page.keyboard.press('Tab');
   await expect(criar.getByText('Fim: O compromisso precisa terminar no mesmo dia')).toBeVisible();
   await criar.getByRole('radio', { name: 'Evento pessoal' }).click();
-  await criar.getByRole('textbox', { name: 'Início', exact: true }).fill('23:30');
+  await campoDeHora(criar, 'Início').fill('23:30');
   await page.keyboard.press('Tab');
   await expect(criar.getByText(/termina no dia seguinte/)).toBeVisible();
   await foto(page, '1366-criar-meia-noite');

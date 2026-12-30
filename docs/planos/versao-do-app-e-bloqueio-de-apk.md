@@ -1,6 +1,6 @@
 # Versão do app e bloqueio do APK antigo
 
-Situação: Em andamento · Onde: branch `versao-do-app-e-bloqueio` · Atualizado: 28/12/2026
+Situação: Em andamento · Onde: branch `bloqueio-de-versao-resto` · Atualizado: 29/12/2026
 
 ## Objetivo
 Saber que versão cada pessoa usa e poder aposentar o APK antigo do Android sem perder treino guardado no aparelho. Sobe **desligado**.
@@ -15,6 +15,7 @@ Saber que versão cada pessoa usa e poder aposentar o APK antigo do Android sem 
 | D5 | Número que cresce | `AAAAMMDDHHmm` em UTC: na web, a hora do export; no celular, a data da atualização em execução (embutida ou pelo ar) | Executor |
 | D6 | Registro | Tabela `versao_do_app`, uma linha por usuário e tipo, no máximo uma gravação a cada 12 h por versão e instância; sai na anonimização e entra na exportação | Gustavo (sem gravar a cada chamada) |
 | D7 | Push do AVISO | Segunda chave, `TREINOS_ANDROID_AVISO_PUSH`; não sai sem o ok do Gustavo | Gustavo, 28/12 |
+| D8 | Linha "App" na ficha (`appDoAluno`) | Último app usado. Android sem versão: "antigo". Abaixo da mínima (vale com o nível desligado): "desatualizado desde". Na mínima ou acima, e a web: "atualizado". Sem mínima, iPhone, computador e aba web de antes da versão: sem linha | Pedido de 28/12; a régua é escolha do executor, a confirmar |
 
 ## Contrato
 - Cabeçalho `X-Treinos-Versao: tipo/AAAAMMDDHHmm[/runtime]` (`web`, `android`, `ios`). O computador já traz a versão no user agent. `X-Treinos-Cliente` não muda.
@@ -61,10 +62,15 @@ select count(distinct v.usuario_id) as pessoas, count(*) as aparelhos from versa
 - Ordem recomendada: AVISO, esperar a contagem cair, BLOQUEIO por pelo menos 30 dias, e TOTAL só com APK novo para oferecer.
 
 ## Passos
-- [ ] 1. API, app e testes — commit/run: —
+- [x] 1. API, app e testes — PR #587 (`d8adb13ac`)
+- [x] 1b. Linha "App" na ficha com a mensagem de WhatsApp e "Versão do app" em Aparência e preferências — commit/run: — (sem commit). Em 29/12, sobre `357474ad4`: Java da área 113, Jest relacionado 51 e e2e de ficha, Ajustes e barra de versão, sem falha; typecheck e lint ficam para o lote
 - [ ] 2. Testar na conta de teste com um APK antigo de verdade (Gustavo)
 - [ ] 3. Ok do Gustavo para o push do AVISO
 - [ ] 4. BLOQUEIO para todos
+
+## O que falta, com o Gustavo
+- Contagem por tipo e versão: este app não tem tela de dados da plataforma; o que existe é o painel da Central, que lê `GET /integracao/v1/instancias/{tenantId}/consumo`. Proposta: a contagem ir para lá. Até ele decidir, SQL (acima).
+- APK novo (PR 4 do pedido: OTA no momento seguro, tela de "versão antiga", OTA automática depois do deploy e endereço fixo do APK): fica para quando ele voltar a distribuir APK.
 
 ## Fora do escopo
 - Tela de versões no painel: a contagem é por SQL.

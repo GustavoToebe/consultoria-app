@@ -1,5 +1,6 @@
-import type { FormatoDaArte, FonteDaArte } from '../dominio/arte';
+import type { Arte, FormatoDaArte, FonteDaArte } from '../dominio/arte';
 import { requisicao } from './cliente';
+import type { ForcaDoOver } from './tipos';
 
 /**
  * Editor de posts da consultoria (`POST_ALTERAR`; E7 de `docs/planos/videos-plano-unico-23-12.md`). Rascunhos no servidor; nada
@@ -9,8 +10,11 @@ export type FundoDaPagina = 'LISO' | 'DESTAQUE' | 'IMAGEM';
 export type FocoDaImagem = 'CENTRO' | 'CIMA' | 'BAIXO' | 'ESQUERDA' | 'DIREITA';
 export type PosicaoDoTexto = 'TOPO' | 'MEIO' | 'BASE';
 
-/** `TEXTO` é o "Post de texto": foto ou logo, nome e @, sem a marca no pé. */
-export type EstiloDoPost = 'IMPACTO' | 'ELEGANTE' | 'MODERNO' | 'MINIMALISTA' | 'TEXTO';
+/**
+ * `TEXTO` é o "Post de texto": foto ou logo, nome e @, sem a marca no pé. No `NEON` o fundo é quase preto e o texto claro,
+ * sejam quais forem as cores do post: o destaque vira o brilho.
+ */
+export type EstiloDoPost = 'IMPACTO' | 'ELEGANTE' | 'MODERNO' | 'NEON' | 'MINIMALISTA' | 'TEXTO';
 export type TipoDePagina = 'CAPA' | 'TEXTO' | 'LISTA' | 'MITO_REALIDADE' | 'COMPARACAO' | 'FRASE' | 'CHAMADA_FINAL';
 export type TamanhoDaMarca = 'PEQUENA' | 'MEDIA' | 'GRANDE' | 'SO_NOME';
 /** Quem assina o "Post de texto". Nome vazio = o da consultoria; `arroba` sem o "@"; `imagemId` é uma imagem do post. */
@@ -73,6 +77,8 @@ export interface GeracaoDoPost {
   creditos: number | null;
   codigo: string | null;
   mensagem: string | null;
+  /** A força pedida neste post: refazer uma página a repete. */
+  forca?: ForcaDoOver;
 }
 
 /** Trecho para a pessoa conferir. `pagina` nula: legenda ou hashtags. `bloqueia`: número sem fonte, que trava o download até ser editado ou tirado. */
@@ -92,17 +98,19 @@ export interface Post extends DadosDoPost {
 /** `capa`: o documento só com a primeira página. */
 export interface ResumoDoPost { id: string; titulo: string; paginas: number; capa: DocumentoDoPost; atualizadoEm: string; versao: number }
 
-export interface PedidoDePost { chave: string; versao: number; ideia: string; objetivo: string | null; publico: string | null; paginas: number }
+export interface PedidoDePost { chave: string; versao: number; ideia: string; objetivo: string | null; publico: string | null; paginas: number; forca?: ForcaDoOver }
 
 export type CategoriaDeTema = 'TREINO' | 'ALIMENTACAO' | 'ROTINA' | 'MERCADO';
 /** Assunto de hoje com a fonte, igual para todas as consultorias. `dataDaFonte` (`AAAA-MM-DD`) é nula quando a busca não diz. */
 export interface TemaDeHoje { titulo: string; resumo: string; categoria: CategoriaDeTema; link: string; dataDaFonte: string | null }
 
 /** Faixa de créditos de um pedido e quanto a consultoria ainda tem. */
-export interface ConsumoDaEscrita { minimo: number; maximo: number; disponivel: number }
+export interface ConsumoDaEscrita { minimo: number; maximo: number; disponivel: number; forca: ForcaDoOver }
 
 const seg = (valor: string) => encodeURIComponent(valor);
 
+/** "Usar este estilo em tudo": os posts novos da consultoria começam nele; os já criados não mudam. */
+export const usarEstiloEmTudo = (estilo: EstiloDoPost) => requisicao<void>('/posts/estilo-padrao', { metodo: 'PUT', corpo: { estilo } });
 /** Do mais recente para o mais antigo; no máximo 100. */
 export const listarPosts = () => requisicao<ResumoDoPost[]>('/posts');
 /** Até 8; vazia quando a busca do dia não trouxe nada. Não depende do assistente ligado. */
@@ -123,7 +131,8 @@ export const baixarImagemDoPost = (id: string, imagemId: string) =>
 export const exportarPost = (id: string, formato: FormatoDaArte | null) =>
   requisicao<Blob>(`/posts/${seg(id)}/exportar${formato ? `?formato=${formato}` : ''}`, { metodo: 'POST', binario: true, limiteMs: 120_000 });
 /** Refazer uma página é `paginas` 1. 503 `AGENTE_INDISPONIVEL` com o assistente desligado. */
-export const consumoDaEscrita = (paginas: number) => requisicao<ConsumoDaEscrita>(`/posts/geracao/consumo?paginas=${paginas}`);
+export const consumoDaEscrita = (paginas: number, forca?: ForcaDoOver) =>
+  requisicao<ConsumoDaEscrita>(`/posts/geracao/consumo?paginas=${paginas}${forca ? `&forca=${forca}` : ''}`);
 /**
  * Pede o post inteiro e volta na hora, com o post em `GERANDO`: o texto chega página a página por `buscarPost`. Repetir com a mesma
  * `chave` não cobra de novo; falha não cobra. 422 `POST_PEDIDO_INVALIDO` por campo; 409 `POST_GERACAO_EM_ANDAMENTO`,
@@ -131,7 +140,55 @@ export const consumoDaEscrita = (paginas: number) => requisicao<ConsumoDaEscrita
  */
 export const gerarPost = (id: string, corpo: PedidoDePost) => requisicao<Post>(`/posts/${seg(id)}/gerar`, { metodo: 'POST', corpo, semRepetir: true });
 /** Outro texto para uma página, no mesmo tipo. `indice` a partir de 0; o resto como em `gerarPost`. */
-export const refazerPagina = (id: string, indice: number, corpo: { chave: string; versao: number }) =>
+export const refazerPagina = (id: string, indice: number, corpo: { chave: string; versao: number; forca?: ForcaDoOver }) =>
   requisicao<Post>(`/posts/${seg(id)}/paginas/${indice}/refazer`, { metodo: 'POST', corpo, semRepetir: true });
 /** "Conferi": libera o download do texto da IA. Não muda a versão. */
 export const conferirPost = (id: string, versao: number) => requisicao<Post>(`/posts/${seg(id)}/revisao`, { metodo: 'POST', corpo: { versao } });
+
+// ---- Materiais prontos, publicados pela equipe na Central (só leitura; globais) ----
+
+export type TipoDeMaterial = 'VIDEO' | 'ARTE' | 'PAPEL_DE_PAREDE' | 'LOGO';
+export type FormatoDoMaterial = 'STORIES' | 'FEED' | 'COMPUTADOR' | 'CELULAR' | 'CLARO' | 'ESCURO';
+export interface ArquivoDeMaterial { id: string; formato: FormatoDoMaterial; tipoDeConteudo: 'image/jpeg' | 'image/png' | 'video/mp4'; tamanho: number }
+/** `ate` (AAAA-MM-DD) é o último dia em que aparece; com ele, entra no filtro "Datas". `arquivos` não traz a capa. */
+export interface Material {
+  id: string;
+  titulo: string;
+  tipo: TipoDeMaterial;
+  legenda: string | null;
+  ate: string | null;
+  temCapa: boolean;
+  arquivos: ArquivoDeMaterial[];
+}
+
+/** Mais novos primeiro; vazia sem material publicado ou sem bucket no servidor. */
+export const listarMateriais = () => requisicao<Material[]>('/posts/materiais');
+/** Imagem de prévia; só chame com `temCapa`. */
+export const capaDoMaterial = (id: string) => requisicao<Blob>(`/posts/materiais/${seg(id)}/capa`, { binario: true, limiteMs: 30_000 });
+/** URL de 5 min que baixa o arquivo (`Content-Disposition: attachment`), sem token. Peça só no toque. */
+export const linkDoMaterial = (id: string, arquivoId: string) =>
+  requisicao<{ url: string; expiraEm: string }>(`/posts/materiais/${seg(id)}/arquivos/${seg(arquivoId)}/link`, { metodo: 'POST' });
+
+// ---- Logo montada com o nome e a cor da consultoria (sem IA e sem créditos) ----
+
+export type ModeloDeLogo = 'MINIMALISTA' | 'IMPACTO' | 'ELEGANTE' | 'MODERNO' | 'NEON';
+/** `PARA_O_APP`: a escolhida com o fundo dela, justa (lê nos dois temas); `..._ESCURA`: clara sem fundo, para os posts escuros. */
+export type ArquivoDeLogo = 'PARA_O_APP' | 'PARA_O_APP_ESCURA';
+
+/** As cinco opções, já desenhadas pelo servidor. 422 `LOGO_NOME_INVALIDO`. */
+export const previasDeLogo = (nome: string) =>
+  requisicao<{ modelo: ModeloDeLogo; arte: Arte }[]>('/posts/logos/previas', { metodo: 'POST', corpo: { nome } });
+/** ZIP com clara, escura, fundo transparente e quadrada. */
+export const zipDaLogo = (nome: string, modelo: ModeloDeLogo) =>
+  requisicao<Blob>('/posts/logos/arquivo', { metodo: 'POST', corpo: { nome, modelo }, binario: true, limiteMs: 60_000 });
+/** PNG de um dos dois arquivos que "Usar como minha logo" envia. */
+export const pngDaLogo = (nome: string, modelo: ModeloDeLogo, variante: ArquivoDeLogo) =>
+  requisicao<Blob>('/posts/logos/arquivo', { metodo: 'POST', corpo: { nome, modelo, variante }, binario: true, aceita: 'image/png', limiteMs: 60_000 });
+
+// ---- Papel de parede com o nome, a cor e a logo da consultoria (sem IA e sem créditos) ----
+export type TelaDoPapel = 'COMPUTADOR' | 'CELULAR';
+/** Os cinco estilos nos dois formatos, já montados pelo servidor. `logoEscura`: a arte pede a segunda logo. */
+export const previasDePapel = () =>
+  requisicao<{ modelo: ModeloDeLogo; formato: TelaDoPapel; arte: Arte; logoEscura: boolean }[]>('/posts/papeis-de-parede');
+export const pngDoPapel = (modelo: ModeloDeLogo, formato: TelaDoPapel) =>
+  requisicao<Blob>('/posts/papeis-de-parede/arquivo', { metodo: 'POST', corpo: { modelo, formato }, binario: true, aceita: 'image/png', limiteMs: 60_000 });

@@ -57,6 +57,8 @@ export function dietaNoInicio(entrada: { conteudo: ConteudoDieta | null | undefi
  * frase no Início e no Treino, em vez de uma tela vazia ou "treino sendo preparado".
  */
 export const TEXTO_PACOTE_RECUSADO = 'Seu treinador usou algo novo. Atualize o app para ver o plano.';
+/** O plano novo não é legível por este app e o anterior continua na tela. */
+export const TEXTO_PLANO_NOVO_RECUSADO = 'Atualize o app para ver o plano novo.';
 
 export type EstadoDoHoje =
   | { tipo: 'carregando' }

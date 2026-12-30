@@ -10,7 +10,7 @@ use serde::Serialize;
 use tauri::menu::SubmenuBuilder;
 use tauri::menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
@@ -19,6 +19,7 @@ use url::Url;
 use crate::atualizacao;
 use crate::config::{AmbienteDesktop, ConfigDesktop};
 use crate::erro::{ErroDesktop, sanitizar_mensagem};
+use crate::inicio::LABEL_JANELA_INICIO;
 
 /// Evento emitido quando o usuário aciona "Verificar atualizações" pela bandeja ou menu nativo.
 pub const EVENTO_VERIFICAR_ATUALIZACOES: &str = "overtraining:verificar-atualizacoes";
@@ -205,7 +206,17 @@ pub fn emitir_visibilidade_janela_principal(app: &AppHandle, visivel: bool) {
     );
 }
 
+/// Com a janela de início aberta, é ela que vem para a frente: a principal ainda não está pronta.
 pub(crate) fn focar_janela_principal(app: &AppHandle) {
+    match app.get_webview_window(LABEL_JANELA_INICIO) {
+        Some(inicio) => {
+            let _ = inicio.set_focus();
+        }
+        None => mostrar_janela_principal(app),
+    }
+}
+
+pub(crate) fn mostrar_janela_principal(app: &AppHandle) {
     if let Some(janela) = app.get_webview_window("main") {
         let _ = janela.unminimize();
         let _ = janela.show();
@@ -375,24 +386,24 @@ pub fn configurar_bandeja_e_menu(app: &tauri::App) -> Result<(), ErroDesktop> {
         _ => {}
     });
 
-    // Comportamento estilo Discord: fechar a janela principal no "X" oculta para a bandeja
-    // (sai da barra de tarefas e continua ativo em segundo plano até clicar em "Sair do Overtraining").
-    if let Some(janela_principal) = app.get_webview_window("main") {
-        let app_handle = app.handle().clone();
-        let janela_ref = janela_principal.clone();
-        janela_principal.on_window_event(move |evento| {
-            if let WindowEvent::CloseRequested { api, .. } = evento
-                && let Some(estado) = app_handle.try_state::<EstadoSistema>()
-                && estado.deve_ocultar_ao_fechar()
-            {
-                api.prevent_close();
-                let _ = janela_ref.hide();
-                emitir_visibilidade_janela_principal(&app_handle, false);
-            }
-        });
-    }
-
     Ok(())
+}
+
+/// Comportamento estilo Discord: fechar a janela principal no "X" oculta para a bandeja
+/// (sai da barra de tarefas e continua ativo em segundo plano até clicar em "Sair do Overtraining").
+pub(crate) fn ligar_janela_principal(janela: &WebviewWindow) {
+    let app_handle = janela.app_handle().clone();
+    let janela_ref = janela.clone();
+    janela.on_window_event(move |evento| {
+        if let WindowEvent::CloseRequested { api, .. } = evento
+            && let Some(estado) = app_handle.try_state::<EstadoSistema>()
+            && estado.deve_ocultar_ao_fechar()
+        {
+            api.prevent_close();
+            let _ = janela_ref.hide();
+            emitir_visibilidade_janela_principal(&app_handle, false);
+        }
+    });
 }
 
 #[tauri::command]

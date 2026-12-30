@@ -51,6 +51,18 @@ describe('EscolhaSuspensa', () => {
     expect(bolinhas()).toHaveLength(2);
   });
 
+  it('sem busca e sem nada escolhido, nenhuma opção abre com cara de escolhida', () => {
+    const { ESCURO } = require('../tema/tokens') as typeof import('../tema/tokens');
+    const abrir = (valor: string | null) => {
+      const { raiz, botao } = montar({ valor, semEscolha: 'Escolher' });
+      Renderer.act(() => botao().props.onPress());
+      return raiz.root.findAllByType(RN.Pressable).filter((x) => x.props.role === 'option')
+        .map((x) => [x.props['aria-selected'], RN.StyleSheet.flatten(x.props.style).backgroundColor]);
+    };
+    expect(abrir(null)).toEqual([[false, 'transparent'], [false, 'transparent']]);
+    expect(abrir('WS')).toEqual([[true, ESCURO.sobre], [false, 'transparent']]);
+  });
+
   it('aoSair: avisa quando a lista fecha sem escolha; escolher não é sair', () => {
     const aoSair = jest.fn();
     const { raiz, botao } = montar({ aoSair });

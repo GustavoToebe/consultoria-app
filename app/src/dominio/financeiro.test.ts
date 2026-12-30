@@ -367,10 +367,17 @@ describe('contas do painel', () => {
     expect(sem.detalhe).toContain(NOTA_CONSIDERA_GERADAS);
   });
   it('líquido é "indisponível", sem desconto inventado', () => {
-    const l = liquidoParaTela({ disponivel: false, motivo: 'Sem taxa conhecida.', brutoCentavos: 100000 });
+    const l = liquidoParaTela({ disponivel: false, motivo: 'Sem taxa conhecida.', brutoCentavos: 100000, liquidoCentavos: null, cobrancasSemLiquido: 0 });
     expect(l.valor).toBe('indisponível');
     expect(l.detalhe).toContain('Sem taxa conhecida.');
     expect(liquidoParaTela(null).valor).toBe('indisponível');
+  });
+  it('líquido informado: mostra o que há e quantas cobranças ficaram de fora', () => {
+    const l = liquidoParaTela({ disponivel: false, motivo: null, brutoCentavos: 100000, liquidoCentavos: 40100, cobrancasSemLiquido: 2 });
+    expect(l.valor).toBe('R$\u00a0401,00');
+    expect(l.detalhe).toBe('2 cobranças sem líquido informado.');
+    const completo = liquidoParaTela({ disponivel: false, motivo: null, brutoCentavos: 500, liquidoCentavos: 401, cobrancasSemLiquido: 0 });
+    expect(completo.detalhe).toBe('');
   });
   it('resultado do mês leva o rótulo fixo e "—" onde não há dado', () => {
     const r = resultadoDoMesParaTela({

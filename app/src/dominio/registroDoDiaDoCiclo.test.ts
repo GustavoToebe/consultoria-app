@@ -28,13 +28,15 @@ function fila() {
     });
   });
   let ids = 0;
+  const sessao = { mesma: true };
   const f = criarFilaDoDia({
     gravar: (data, id, dia) => porta(data, dia, id),
     apagar: (data) => porta(data, 'APAGAR'),
     novoId: () => `id-${++ids}`,
     aoMudar: () => {},
+    mesmaSessao: () => sessao.mesma,
   });
-  return { f, envios };
+  return { f, envios, sessao };
 }
 
 describe('salvar o dia sozinho', () => {
@@ -94,6 +96,22 @@ describe('salvar o dia sozinho', () => {
     await envios[3].ok();
     void f.desfazer('2027-01-01');
     expect(envios[4].dia).toBe('APAGAR');
+  });
+
+  it('mudou a sessão: o que ainda ia sair não sai com a outra pessoa, nem por tentar de novo ou desfazer', async () => {
+    const { f, envios, sessao } = fila();
+    void f.marcar(HOJE, leve);
+    void f.marcar(HOJE, comColica);
+    void f.marcar('2027-01-02', leve);
+    await envios[1].falha();
+    sessao.mesma = false;
+    await envios[0].ok();
+    await f.tentarDeNovo('2027-01-02');
+    await f.desfazer(HOJE);
+    await f.marcar(HOJE, comEnergia);
+    expect(envios).toHaveLength(2);
+    expect(f.estado(HOJE)).toBeNull();
+    expect(f.estado('2027-01-02')).toBeNull();
   });
 
   it('dia sem nada marcado é apagado; "Sem cólica" conta como marca', async () => {

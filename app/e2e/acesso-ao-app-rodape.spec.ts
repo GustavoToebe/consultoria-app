@@ -182,3 +182,15 @@ for (const tema of ['ESCURO', 'AREIA'] as const) {
     });
   }
 }
+
+/** Linha "App" (28/12): o que a API afirma sobre o app do aluno e a mensagem pronta para sair do Android antigo. */
+for (const largura of [390, 1280]) {
+  test(`${largura}px: linha "App" com o Android antigo e a mensagem no WhatsApp`, async ({ page }) => {
+    const { acesso, errosDaPagina } = await abrir(page, { ...LIBERADO, telefone: TELEFONE, appDoAluno: { situacao: 'DESATUALIZADO', desde: '2026-10-12T15:00:00Z' } }, largura);
+    await expect(acesso.getByText('Desatualizado desde 12/10', { exact: true })).toBeVisible();
+    await expect(acesso.getByRole('button', { name: 'Enviar no WhatsApp a mensagem para trocar de app' })).toBeEnabled();
+    await acesso.screenshot({ path: test.info().outputPath(`app-desatualizado-${largura}.png`) });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(errosDaPagina).toEqual([]);
+  });
+}

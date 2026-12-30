@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 
 import type { CobrancaResponse, ContratacaoResponse, Inadimplente, PlanoResponse, PreviaDoEncerramento } from '../src/api/financeiroTipos';
 import type { AlunoDetalhe } from '../src/api/tipos';
@@ -11,8 +11,8 @@ import { ALUNO, erroApi, sessao, simularApi, TREINADOR, type RespostasApi } from
 import { fixarHoje, sessaoDeAluno } from './aluno';
 import { abrirCobrar, abrirMaisDaCobranca, botaoMaisDaCobranca, modalDaCobranca } from './modal-da-cobranca';
 import {
-  ALUNO_FINANCEIRO_ID, COBRANCA_ATRASADA, CONFERENCIA_ESTORNO_INFORMADO, CONFERENCIA_SEM_COBRANCA, CONFERENCIA_VALOR_DIFERENTE, estadoFinanceiro, INADIMPLENTE,
-  escolherPeriodicidade, LEMBRETES_PADRAO, LINK_DE_PAGAMENTO, PAINEL_COM_DADOS, PAINEL_VAZIO, RECEBIMENTO_CONFIGURADO, rotasDoFinanceiro, sessaoComFinanceiro,
+  ALUNO_FINANCEIRO_ID, CATEGORIAS_PRONTAS, COBRANCA_ATRASADA, CONFERENCIA_ESTORNO_INFORMADO, CONFERENCIA_SEM_COBRANCA, CONFERENCIA_VALOR_DIFERENTE, estadoFinanceiro, INADIMPLENTE,
+  escolherPeriodicidade, LANCAMENTO_SIMPLES, LEMBRETES_PADRAO, LINK_DE_PAGAMENTO, PAINEL_COM_DADOS, PAINEL_VAZIO, RECEBIMENTO_CONFIGURADO, rotasDoFinanceiro, sessaoComFinanceiro,
 } from './financeiro-falso';
 import { esperarValorInteiro } from './valor-inteiro';
 import { caixaParada, esperarAssentar } from './layoutEstavel';
@@ -340,39 +340,50 @@ test('zero, "—" e nenhum registro continuam distintos na visão geral', async 
   expect(errosDaPagina).toEqual([]);
 });
 
+/** Tudo que o app sempre manda num lançamento novo, mesmo sem a pessoa abrir "Mais detalhes". */
+const LANCAMENTO_NO_PEDIDO = {
+  situacao: 'PAGO', categoriaId: null, categoria: null, contaId: null, paraQuem: null, forma: null, observacao: null, repeticao: null, parcelas: null, pedidoId: expect.any(String),
+};
+async function escolherCategoria(page: Page, folha: Locator, busca: string, opcao = busca) {
+  await folha.getByRole('button', { name: /^Categoria: .*Escolher\.$/ }).click();
+  await page.getByLabel('Buscar ou criar categoria').fill(busca);
+  await page.getByRole('option', { name: opcao, exact: true }).click();
+}
+
 test('lançamento de saída: o app envia centavos e o resultado do mês acompanha', async ({ page }) => {
   await fixarHoje(page);
   const estado = estadoFinanceiro({ painel: PAINEL_COM_DADOS });
   const { pedidos, errosDaPagina } = await simularApi(page, { ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estado) });
   await page.goto('/treinador/financeiro?aba=lancamentos');
 
-  // O "Resultado do mês" chega depois e entra acima do botão: um toque dado antes se perde.
-  await expect(page.getByText('Resultado do mês (entradas − saídas registradas)')).toBeVisible();
-  await expect(page.getByText('Nenhum lançamento')).toBeVisible();
+  // Os totais chegam depois e entram acima da lista.
+  await expect(page.getByText('Nenhuma movimentação neste período')).toBeVisible();
   await page.getByRole('button', { name: 'Novo lançamento' }).click();
   const folha = page.getByRole('dialog');
   await folha.getByLabel('Descrição').fill('Aluguel da sala');
   await folha.getByLabel('Valor', { exact: true }).fill('350,00');
-  await folha.getByLabel('Categoria (opcional)').fill('Aluguel');
-  await folha.getByRole('button', { name: 'Registrar lançamento' }).click();
+  await escolherCategoria(page, folha, 'Aluguel');
+  await folha.getByRole('button', { name: 'Salvar lançamento' }).click();
 
   await expect(page.getByText('Lançamento registrado.')).toBeVisible();
   await expect(page.getByText('Aluguel da sala').first()).toBeVisible();
   const envio = pedidos.find((p) => p.metodo === 'POST' && p.caminho === '/financeiro/lancamentos');
-  expect(envio?.corpo).toEqual({ data: '2026-10-19', descricao: 'Aluguel da sala', valorCentavos: 35_000, tipo: 'SAIDA', categoria: 'Aluguel', versao: null });
-  // Saídas avulsas: 200,00 + 350,00; resultado: 450,00 + 50,00 - 550,00.
-  await expect(page.getByText('R$ 550,00', { exact: true }).first()).toBeVisible();
-  await expect(page.getByText('-R$ 50,00', { exact: true })).toBeVisible();
+  expect(envio?.corpo).toEqual({
+    ...LANCAMENTO_NO_PEDIDO, data: '2026-10-19', descricao: 'Aluguel da sala', valorCentavos: 35_000, tipo: 'SAIDA', categoriaId: CATEGORIAS_PRONTAS.find((c) => c.nome === 'Aluguel')?.id,
+  });
+  // Os totais do Extrato acompanham: saiu 350,00 no mês.
+  await expect(page.getByText('R$ 350,00', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('−R$ 350,00').first()).toBeVisible();
   expect(errosDaPagina).toEqual([]);
 });
 
-test('lançamento: "Registrar e continuar incluindo" mantém a Folha aberta com tipo, data e categoria, limpa descrição e valor e devolve o foco', async ({ page }) => {
+test('lançamento: "Salvar e incluir outro" mantém a Folha aberta com tipo, data e categoria, limpa descrição e valor e devolve o foco', async ({ page }) => {
   await fixarHoje(page);
   const estado = estadoFinanceiro({ painel: PAINEL_COM_DADOS });
   const { pedidos, errosDaPagina } = await simularApi(page, { ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estado) });
   await page.goto('/treinador/financeiro?aba=lancamentos');
 
-  await expect(page.getByText('Resultado do mês (entradas − saídas registradas)')).toBeVisible();
+  await expect(page.getByText('Nenhuma movimentação neste período')).toBeVisible();
   await page.getByRole('button', { name: 'Novo lançamento' }).click();
   const folha = page.getByRole('dialog');
   // Fora do padrão (Saída, hoje): o que ficar para o segundo lançamento tem de ser o que a pessoa escolheu.
@@ -380,35 +391,37 @@ test('lançamento: "Registrar e continuar incluindo" mantém a Folha aberta com 
   await folha.getByLabel('Data').fill('10/10/2026');
   await folha.getByLabel('Descrição').fill('Venda de camiseta');
   await folha.getByLabel('Valor', { exact: true }).fill('350,00');
-  await folha.getByLabel('Categoria (opcional)').fill('Loja');
-  await folha.getByRole('button', { name: 'Registrar e continuar incluindo' }).click();
+  await escolherCategoria(page, folha, 'Loja', 'Criar “Loja”');
+  await folha.getByRole('button', { name: 'Salvar e incluir outro' }).click();
 
   // O recado fica dentro da Folha: o aviso do app ficaria atrás do véu dela.
   await expect(folha.getByText('Lançamento registrado: Venda de camiseta. Pode incluir o próximo.')).toBeVisible();
   await expect(folha.getByLabel('Descrição')).toHaveValue('');
   await expect(folha.getByLabel('Descrição')).toBeFocused();
   await expect(folha.getByLabel('Valor', { exact: true })).toHaveValue('');
-  await expect(folha.getByLabel('Categoria (opcional)')).toHaveValue('Loja');
+  await expect(folha.getByRole('button', { name: 'Categoria: Loja. Escolher.' })).toBeVisible();
   await expect(folha.getByLabel('Data')).toHaveValue('10/10/2026');
   await expect(folha.getByRole('radio', { name: 'Entrada', exact: true })).toBeChecked();
   // Folha limpa não mostra erro de campo vazio antes de a pessoa tentar de novo.
   await expect(folha.getByText('Descreva o lançamento.')).toHaveCount(0);
-  // A lista e o resultado do mês já foram recarregados por trás da Folha.
-  await expect.poll(() => pedidos.filter((p) => p.metodo === 'GET' && p.caminho === '/financeiro/lancamentos').length).toBeGreaterThanOrEqual(2);
+  // O Extrato já foi recarregado por trás da Folha.
+  await expect.poll(() => pedidos.filter((p) => p.metodo === 'GET' && p.caminho === '/financeiro/extrato').length).toBeGreaterThanOrEqual(2);
 
   // Digitar de novo apaga o recado.
   await folha.getByLabel('Descrição').fill('Venda de boné');
   await expect(folha.getByText(/Lançamento registrado: /)).toHaveCount(0);
   await folha.getByLabel('Valor', { exact: true }).fill('120,00');
-  await folha.getByRole('button', { name: 'Registrar lançamento' }).click();
+  await folha.getByRole('button', { name: 'Salvar lançamento' }).click();
   await expect(page.getByText('Lançamento registrado.', { exact: true })).toBeVisible();
   await expect(folha).toHaveCount(0);
 
   const envios = pedidos.filter((p) => p.metodo === 'POST' && p.caminho === '/financeiro/lancamentos');
   expect(envios.map((e) => e.corpo)).toEqual([
-    { data: '2026-10-10', descricao: 'Venda de camiseta', valorCentavos: 35_000, tipo: 'ENTRADA', categoria: 'Loja', versao: null },
-    { data: '2026-10-10', descricao: 'Venda de boné', valorCentavos: 12_000, tipo: 'ENTRADA', categoria: 'Loja', versao: null },
+    { ...LANCAMENTO_NO_PEDIDO, data: '2026-10-10', descricao: 'Venda de camiseta', valorCentavos: 35_000, tipo: 'ENTRADA', categoria: 'Loja' },
+    { ...LANCAMENTO_NO_PEDIDO, data: '2026-10-10', descricao: 'Venda de boné', valorCentavos: 12_000, tipo: 'ENTRADA', categoria: 'Loja' },
   ]);
+  // Lançamento novo, pedido novo: o segundo não pode ser descartado como repetição do primeiro.
+  expect(new Set(envios.map((e) => (e.corpo as { pedidoId: string }).pedidoId)).size).toBe(2);
   expect(errosDaPagina).toEqual([]);
 });
 
@@ -416,16 +429,15 @@ test('lançamento existente não oferece "continuar incluindo": só Salvar e Exc
   await fixarHoje(page);
   const estado = estadoFinanceiro({
     painel: PAINEL_COM_DADOS,
-    lancamentos: [{ id: 'd0000000-0000-4000-8000-000000000001', data: '2026-10-10', descricao: 'Água', valorCentavos: 8_000, tipo: 'SAIDA', categoria: null, criadoEm: '2026-10-10T12:00:00Z', versao: 0 }],
+    lancamentos: [{ id: 'd0000000-0000-4000-8000-000000000001', data: '2026-10-10', descricao: 'Água', valorCentavos: 8_000, tipo: 'SAIDA', categoria: null, criadoEm: '2026-10-10T12:00:00Z', versao: 0, ...LANCAMENTO_SIMPLES }],
   });
   const { errosDaPagina } = await simularApi(page, { ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estado) });
   await page.goto('/treinador/financeiro?aba=lancamentos');
 
-  await expect(page.getByText('Resultado do mês (entradas − saídas registradas)')).toBeVisible();
   await page.getByText('Água').first().click();
   const folha = page.getByRole('dialog');
   await expect(folha.getByRole('button', { name: 'Salvar lançamento' })).toBeVisible();
-  await expect(folha.getByRole('button', { name: 'Registrar e continuar incluindo' })).toHaveCount(0);
+  await expect(folha.getByRole('button', { name: 'Salvar e incluir outro' })).toHaveCount(0);
   expect(errosDaPagina).toEqual([]);
 });
 

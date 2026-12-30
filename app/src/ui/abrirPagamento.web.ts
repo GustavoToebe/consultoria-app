@@ -1,5 +1,5 @@
 import { linkParaAbrir } from '../dominio/links';
-import type { BuscarLinkDePagamento, ResultadoDoPagamento } from './abrirPagamentoTipos';
+import type { BuscarLinkDePagamento, ResultadoDoPagamento, TextosDaEspera } from './abrirPagamentoTipos';
 
 /**
  * Web: abre o pagamento em outra aba, sem token nem cookie. Tem de ser chamada **dentro do clique**: a aba é aberta na
@@ -10,13 +10,13 @@ import type { BuscarLinkDePagamento, ResultadoDoPagamento } from './abrirPagamen
  * Sem `noopener` (com ele `window.open` devolve `null` e não dá para navegar a aba depois): o `opener` é zerado à mão
  * antes de sair do nosso site, para a página de pagamento não alcançar o app.
  */
-export async function abrirPagamento(buscar: BuscarLinkDePagamento): Promise<ResultadoDoPagamento> {
+export async function abrirPagamento(buscar: BuscarLinkDePagamento, espera: TextosDaEspera = { titulo: 'Pagamento', texto: 'Abrindo o pagamento...' }): Promise<ResultadoDoPagamento> {
   const aba = window.open('about:blank', '_blank');
   if (!aba) return 'bloqueada';
   try {
     aba.opener = null;
-    aba.document.title = 'Pagamento';
-    aba.document.body.textContent = 'Abrindo o pagamento...';
+    aba.document.title = espera.titulo;
+    aba.document.body.textContent = espera.texto;
   } catch {
     // A aba em branco é nossa; se o navegador não deixar escrever nela, ela só fica vazia até a navegação.
   }

@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import type { Painel } from '../../api/financeiroTipos';
 import { exportarFinanceiro } from '../../api/rotas';
-import { ATALHOS_DE_PERIODO, avisoDaExportacao, hojeEmBrasilia, nomeDoCsv, periodoDoPainel, type AtalhoDePeriodo } from '../../dominio/financeiro';
+import { ATALHOS_DE_PERIODO, avisoDaExportacao, nomeDoCsv, periodoDoPainel, type AtalhoDePeriodo } from '../../dominio/financeiro';
 import { dataParaTela } from '../../dominio/formatos';
 import { espaco } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
@@ -26,12 +27,13 @@ export function FolhaDeExportacao({ visivel, aoFechar, painel }: {
   /** O painel do mês (só o `historicoFinanceiroParcial` importa): com o histórico parcial, a folha explica a coluna nova do CSV. */
   painel?: Pick<Painel, 'historicoFinanceiroParcial'>;
 }) {
+  const hoje = useHojeEmBrasilia();
   const { avisar } = useAviso();
   const [atalho, setAtalho] = useState<AtalhoDePeriodo>('6m');
   const [baixando, setBaixando] = useState(false);
   const [erro, setErro] = useState<unknown>(null);
   if (!visivel) return null;
-  const periodo = periodoDoPainel(atalho, hojeEmBrasilia());
+  const periodo = periodoDoPainel(atalho, hoje);
 
   const baixar = () => {
     setBaixando(true);

@@ -45,6 +45,33 @@ describe('anexarLogo no celular', () => {
   });
 });
 
+describe('anexarLogo no celular, com a logo que veio do servidor', () => {
+  beforeEach(() => { jest.replaceProperty(Platform, 'OS', 'ios'); });
+
+  it('manda os bytes do Blob do aparelho, que não tem arrayBuffer(), sem arquivo no aparelho', async () => {
+    // O `fetch().blob()` do Expo devolve o Blob do React Native: só o `FileReader` o lê.
+    const original = globalThis.FileReader;
+    globalThis.FileReader = class {
+      result: ArrayBuffer | null = null;
+      onload: (() => void) | null = null;
+      readAsArrayBuffer(blob: { bytes: number[] }) {
+        this.result = new Uint8Array(blob.bytes).buffer;
+        this.onload?.();
+      }
+    } as unknown as typeof FileReader;
+    try {
+      const dados = new FormData();
+      const file = { size: 3, type: 'image/png', bytes: [9, 8, 7] } as unknown as Blob;
+      await anexarLogo(dados, { uri: '', fileName: 'logo.png', file }, 'image/png');
+      const { texto, bytes } = await multipartDe(dados);
+      expect(texto).toContain('filename="logo.png"');
+      expect(bytes.join()).toContain('9,8,7');
+    } finally {
+      globalThis.FileReader = original;
+    }
+  });
+});
+
 describe('anexarLogo na web', () => {
   beforeEach(() => { jest.replaceProperty(Platform, 'OS', 'web'); });
 

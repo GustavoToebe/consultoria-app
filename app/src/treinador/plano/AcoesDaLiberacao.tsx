@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { ErroApi } from '../../api/cliente';
 import { alterarLiberacao, liberarAgora } from '../../api/liberacaoDePlano';
 import type { PlanoResumo, TipoPlano } from '../../api/tipos';
@@ -45,6 +46,7 @@ function tratarErro(erro: unknown, avisar: ReturnType<typeof useAviso>['avisar']
  */
 export function FolhaAlterarLiberacao({ tipo, plano, aoFechar, aoMudou }: { tipo: TipoPlano; plano: PlanoResumo; aoFechar: () => void; aoMudou: () => void }) {
   const { avisar } = useAviso();
+  const hoje = useHojeEmBrasilia();
   const [texto, setTexto] = useState(plano.liberarEm ? dataParaTela(plano.liberarEm) : '');
   const [tentou, setTentou] = useState(false);
   const [erroDaApi, setErroDaApi] = useState<string | null>(null);
@@ -85,7 +87,7 @@ export function FolhaAlterarLiberacao({ tipo, plano, aoFechar, aoMudou }: { tipo
       <View style={estilos.campo}>
         <CampoData ref={ref} rotulo="Liberar em" valor={texto} erro={erro}
           aoMudar={(t) => { setTexto(t); setErroDaApi(null); }} />
-        {erro ? null : <Texto variante="pequeno">{textoDaFaixa()}</Texto>}
+        {erro ? null : <Texto variante="pequeno">{textoDaFaixa(hoje)}</Texto>}
       </View>
     </Folha>
   );

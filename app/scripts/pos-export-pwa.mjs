@@ -18,7 +18,11 @@ const ICONES_CANDIDATOS = [
 
 const PLACEHOLDER_VERSAO = '__OVERTRAINING_SW_VERSION__';
 const REGEX_PRECACHE = /\/\*__OVERTRAINING_PRECACHE__\*\/\s*\[[\s\S]*?\];/;
+const REGEX_AREAS = /\/\*__OVERTRAINING_AREAS__\*\/\s*\{[^}]*\}/;
 const REGEX_META_VERSAO = /\s*<meta name="overtraining-(?:version|build)"[^>]*>/g;
+const PASTA_JS = '/_expo/static/js/web/';
+/** Áreas da web baixadas à parte (src/roteador/areas/). As públicas não funcionam sem internet: ficam fora do sw.js. */
+const AREAS = ['aluno', 'treinador', 'publicas'];
 
 /** Número que cresce a cada publicação (`AAAAMMDDHHmm` em UTC): o app o manda à API. O hash continua sendo a identidade do build. */
 export const numeroDoBuild = (agora) => agora.toISOString().replace(/\D/g, '').slice(0, 12);
@@ -33,6 +37,36 @@ export function injetarMetaDeVersao(indexHtml, versao, build = numeroDoBuild(new
     '</head>',
     `  <meta name="overtraining-version" content="${versao}" />\n    <meta name="overtraining-build" content="${build}" />\n  </head>`,
   );
+}
+
+/** Acha o pedaço de cada área e o comum (`aluno-<hash>.js`, `__common-<hash>.js`) entre os arquivos do export. */
+export function acharPedacos(assets) {
+  const achar = (nome) => assets.find((a) => a.startsWith(PASTA_JS) && new RegExp(`^${nome}-[0-9a-f]+\\.js$`).test(a.slice(PASTA_JS.length)));
+  return Object.fromEntries(
+    [...AREAS.map((area) => [area, achar(area)]), ['comum', achar('__common')]].filter(([, caminho]) => caminho),
+  );
+}
+
+/**
+ * O Expo põe no HTML o pedaço comum (o que duas áreas usam), mas a tela de entrada não usa nada dele. Tira do HTML e deixa o
+ * endereço numa `<meta>`, para `src/roteador/pedacoComum.ts` buscá-lo junto com a área. Só quando é seguro: se o pacote
+ * inicial busca algum outro pedaço por conta própria (que poderia depender do comum), o HTML fica como o Expo escreveu.
+ */
+export function adiarPedacoComum(indexHtml, pedacos, lerArquivo) {
+  const { comum } = pedacos;
+  if (!comum || !AREAS.every((area) => pedacos[area])) return indexHtml;
+  const etiqueta = new RegExp(`\\s*<script[^>]*src="${comum.replaceAll('.', '\\.')}"[^>]*></script>`);
+  if (!etiqueta.test(indexHtml)) return indexHtml;
+  const conhecidos = new Set(Object.values(pedacos));
+  const iniciais = extrairReferenciasDoHtml(indexHtml).filter((a) => a.startsWith(PASTA_JS) && a !== comum);
+  const buscados = iniciais.flatMap((a) => lerArquivo(a).match(/\/_expo\/static\/js\/web\/[^"'`\s]+?\.js/g) ?? []);
+  const outros = buscados.filter((a) => !conhecidos.has(a) && !iniciais.includes(a));
+  if (outros.length > 0) {
+    console.warn(`[pos-export-pwa] pedaço comum mantido no HTML: o pacote inicial busca ${[...new Set(outros)].join(', ')}`);
+    return indexHtml;
+  }
+  const meta = `  <meta name="overtraining-pedacos" content='${JSON.stringify(pedacos)}' />\n  </head>`;
+  return indexHtml.replace(etiqueta, '').replace('</head>', () => meta);
 }
 
 function normalizarCaminhoPublico(caminhoBruto) {
@@ -121,7 +155,13 @@ export function carimbarServiceWorker(distDir) {
   }
 
   // A versão sai do HTML sem as metas (senão dependeria de si mesma e mudaria ao rodar de novo).
-  const indexHtml = readFileSync(caminhoIndex, 'utf8').replace(REGEX_META_VERSAO, '');
+  const assetsEstaticos = listarAssetsEstaticos(raiz);
+  const pedacos = acharPedacos(assetsEstaticos);
+  const indexHtml = adiarPedacoComum(
+    readFileSync(caminhoIndex, 'utf8').replace(REGEX_META_VERSAO, ''),
+    pedacos,
+    (caminho) => readFileSync(join(raiz, caminho), 'utf8'),
+  );
   const swOriginal = readFileSync(caminhoSw, 'utf8');
 
   if (!swOriginal.includes(PLACEHOLDER_VERSAO)) {
@@ -131,12 +171,13 @@ export function carimbarServiceWorker(distDir) {
     throw new Error(`Placeholder /*__OVERTRAINING_PRECACHE__*/ ausente em ${caminhoSw}`);
   }
 
-  const assetsEstaticos = listarAssetsEstaticos(raiz);
   const versao = calcularVersaoPwa(indexHtml, assetsEstaticos);
   const precache = montarListaPrecache(raiz, indexHtml);
 
+  const { publicas: _publicas, ...areasDoSw } = pedacos;
   const swCarimbado = swOriginal
     .replaceAll(PLACEHOLDER_VERSAO, versao)
+    .replace(REGEX_AREAS, () => JSON.stringify(areasDoSw))
     .replace(REGEX_PRECACHE, () => `${JSON.stringify(precache, null, 2)};`);
 
   writeFileSync(caminhoSw, swCarimbado, 'utf8');

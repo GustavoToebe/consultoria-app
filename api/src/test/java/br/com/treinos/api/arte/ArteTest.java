@@ -66,6 +66,46 @@ class ArteTest {
         }
     }
 
+    /** O brilho do Neon sai no arquivo: perto da letra o fundo ganha a cor, longe não; o halo tinge o meio e some na borda. */
+    @Test
+    void desenhaOBrilhoEmVoltaDaLetraEOHaloNoFundo() throws Exception {
+        var lugar = new Retangulo(0, 200, 1080, 300);
+        var liso = new Arte.Texto(lugar, "IIII", FonteDaArte.TEXTO, "#FFFFFF", 200, 200, 1);
+        var comBrilho = new Arte.Texto(lugar, "IIII", FonteDaArte.TEXTO, "#FFFFFF", 200, 200, 1, null, null,
+                new Arte.Brilho("#00FFFF", 30, 10, 8));
+
+        BufferedImage sem = desenhar(new Arte(1080, 1080, "#000000", List.of(liso)));
+        BufferedImage com = desenhar(new Arte(1080, 1080, "#000000",
+                List.of(new Arte.Halo(new Retangulo(0, 600, 1080, 400), "#FF0000", 60), comBrilho)));
+
+        // O primeiro ponto da letra, da esquerda para a direita, numa linha que corta as quatro.
+        int y = lugar.y() + 100;
+        while (y < lugar.y() + lugar.altura() && primeiroClaro(sem, y) < 0) {
+            y += 10;
+        }
+        int x = primeiroClaro(sem, y);
+        assertThat(x).isPositive();
+        assertThat(new Color(com.getRGB(x - 8, y)).getGreen()).isGreaterThan(40);
+        assertThat(perto(sem, x - 8, y, Color.BLACK)).isTrue();
+        assertThat(perto(com, x - 60, y, Color.BLACK)).isTrue();
+        assertThat(new Color(com.getRGB(540, 800)).getRed()).isGreaterThan(120);
+        assertThat(perto(com, 5, 610, Color.BLACK)).isTrue();
+    }
+
+    private static BufferedImage desenhar(Arte arte) throws Exception {
+        return ImageIO.read(new ByteArrayInputStream(RenderizadorDeArte.jpeg(arte, List.of(), null)));
+    }
+
+    private static int primeiroClaro(BufferedImage img, int y) {
+        for (int x = 0; x < img.getWidth(); x++) {
+            Color c = new Color(img.getRGB(x, y));
+            if (c.getRed() > 200 && c.getGreen() > 200 && c.getBlue() > 200) {
+                return x;
+            }
+        }
+        return -1;
+    }
+
     @Test
     void desenhaFundoFormaFotoArredondadaTextoELogoSemMetadados() throws Exception {
         var foto = new Retangulo(100, 100, 400, 400);

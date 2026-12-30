@@ -100,5 +100,7 @@ export function capasPorLinha(largura: number): { colunas: number; capa: number 
   const colunas = largura < 480 ? 2 : Math.max(3, Math.min(CAPAS_NO_MAXIMO, cabem));
   return { colunas, capa: Math.floor((largura - (colunas - 1) * VAO_DAS_CAPAS) / colunas) };
 }
+/** Todas as capas ocupam o lugar de um Feed (4:5): a grade fica alinhada e o Stories aparece inteiro, sem corte. */
+export const alturaDaCapa = (largura: number): number => Math.round(largura / FEED);
 /** Uma linha de sugestões; no celular, duas linhas de duas. */
 export const sugestoesNaTela = (colunas: number): number => (colunas < 3 ? 4 : colunas);

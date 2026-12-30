@@ -54,11 +54,11 @@ export function linhasDaTabela(pontos: ProgressoPonto[], limite: number | null):
   return limite === null ? recentes : recentes.slice(0, limite);
 }
 
-/** O grupo das séries em que o aluno não disse a posição do seletor de resistência. */
+/** O grupo das séries em que o aluno não disse a posição da alavanca de resistência. */
 export const SEM_POSICAO = 'Sem posição informada';
 
 /**
- * Cargas de aparelhos ou posições diferentes do seletor não se comparam (`perfilId` é o grupo, `grupoDaMontagem`): com mais
+ * Cargas de aparelhos ou posições diferentes da alavanca não se comparam (`perfilId` é o grupo, `grupoDaMontagem`): com mais
  * de um nos registros, resumo, gráfico e tabela mostram um por vez (começa na do registro mais recente). `opcoes` vazio = nada a escolher, tudo como está.
  */
 export function progressoDaPosicao(pontos: ProgressoPonto[], escolhida: string | null) {

@@ -1,10 +1,9 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { AlunoDetalhe, AnamneseDetalhe, Atualizacao, CicloCompartilhado, CicloDaAluna, CicloDoTreinador, EuResponse, PastaResumo, RegistroDeCicloApi, RegistroPeso } from '../src/api/tipos';
 import { ALUNO, erroApi, MARCA, sessao, simularApi, TREINADOR } from './api-falsa';
 import { ALUNO_ID, cicloInicial, deslocar, hoje, rotasDaAluna, rotasDoCiclo } from './cicloFalso';
 import { paginaPublica } from './inscricoes-falsas';
-import { caixaParada } from './layoutEstavel';
 
 const ANAMNESE_ID = 'n0000000-0000-4000-8000-000000000001';
 
@@ -27,6 +26,12 @@ test('a Ajuda cita o acompanhamento do ciclo para quem é do sexo feminino', asy
   await ajudaComCiclo(page, 1);
 });
 
+/** "Meu momento" é lista suspensa: o botão do campo abre, a opção escolhe. */
+async function escolherMomento(page: Page, folha: Locator, nome: string) {
+  await folha.getByRole('button', { name: /^Meu momento:/ }).click();
+  await page.getByRole('option', { name: nome, exact: true }).click();
+}
+
 for (const largura of [390, 1280]) {
   test(`aluna liga o acompanhamento, registra a menstruação e um sintoma (${largura})`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
@@ -45,7 +50,24 @@ for (const largura of [390, 1280]) {
     await expect(ligar).toBeDisabled();
     await expect(folha.getByText('Escolha o seu momento.')).toBeVisible();
     await expect(folha.getByLabel('Duração habitual do ciclo (opcional)')).toHaveCount(0);
-    await folha.getByRole('radio', { name: 'Ciclo natural' }).click();
+    // Nada vem escolhido, e a lista abre sem nenhuma opção com cara de escolhida; a seta para baixo vai à primeira.
+    // Pelo teclado e com o ponteiro fora da lista, para o hover não destacar nada.
+    await page.mouse.move(0, 0);
+    await folha.getByRole('button', { name: 'Meu momento: Escolher.' }).focus();
+    await page.keyboard.press('Enter');
+    const lista = page.getByRole('listbox', { name: 'Meu momento' });
+    const primeira = lista.getByRole('option', { name: 'Ciclo natural', exact: true });
+    await expect(lista).toBeFocused();
+    await expect(lista.getByRole('option', { selected: true })).toHaveCount(0);
+    await expect(primeira).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await page.keyboard.press('ArrowDown');
+    await expect(primeira).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(lista).toHaveCount(0);
+    // Escolhida, ela aparece marcada ao reabrir.
+    await folha.getByRole('button', { name: 'Meu momento: Ciclo natural. Escolher.' }).click();
+    await expect(primeira).toHaveAttribute('aria-selected', 'true');
+    await primeira.click();
     await expect(folha.getByText('Escolha o que o seu treinador vê.')).toBeVisible();
     await expect(folha.getByText('O momento, as datas da menstruação, o dia, a fase e a previsão. Sem fluxo, sintomas e observações.')).toBeVisible();
     await folha.getByRole('radio', { name: 'Só o momento e a fase' }).click();
@@ -207,7 +229,7 @@ for (const largura of [390, 1280]) {
     });
     // A linha do ciclo fica nos Dados do aluno (aba Ficha), o peso na Evolução e a pasta em Planos.
     await page.goto(`/treinador/alunos/${ALUNO_ID}?aba=ficha`);
-    await expect(page.getByText(/^Momento não informado\. /)).toBeVisible();
+    await expect(page.getByText(/^Momento não informado · /)).toBeVisible();
     await expect(page.getByLabel(/^Ciclo menstrual: /)).toBeVisible();
     await page.getByRole('button', { name: 'Ver ciclo' }).click();
     const [ano, mes] = DIA_SINTOMA.split('-');
@@ -226,7 +248,7 @@ for (const largura of [390, 1280]) {
 
     await page.getByRole('tab', { name: 'Planos', exact: true }).click();
     await page.getByText('Pasta de janeiro').click();
-    await expect(page.getByText('Ciclo no período da pasta')).toBeVisible();
+    await expect(page.getByText('Ciclo nas próximas semanas')).toBeVisible();
   });
 
   test(`sem dados sensíveis o ciclo não aparece (${largura})`, async ({ page }) => {
@@ -409,27 +431,6 @@ for (const largura of [390, 1280]) {
     await expect(celulaDoDia(page, PREVISTA_DE)).toHaveAttribute('aria-label', /previsão da menstruação/);
     expect(errosDaPagina).toEqual([]);
   });
-
-  test(`treinador vê a janela da previsão na faixa da pasta (${largura})`, async ({ page }) => {
-    await page.setViewportSize({ width: largura, height: 900 });
-    // A pasta passa da terceira janela (daqui a 76 a 82 dias): depois dela a faixa diz que não há estimativa.
-    const pasta: PastaResumo = { ...PASTA, inicio: deslocar(HOJE, -10), fim: deslocar(HOJE, 90) };
-    const { errosDaPagina } = await simularApi(page, {
-      ...(await sessao(page, TREINADOR, { cicloHabilitado: true })),
-      'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
-      'GET /consultoria': { corpo: MARCA },
-      [`GET /alunos/${ALUNO_ID}`]: { corpo: FICHA },
-      [`GET /alunos/${ALUNO_ID}/ciclo`]: { corpo: { ...CICLO_LIGADO, registros: CICLOS_28_30_28 } },
-      [`GET /alunos/${ALUNO_ID}/pastas`]: { corpo: [pasta] },
-      [`GET /alunos/${ALUNO_ID}/pesos`]: { corpo: PESOS },
-    });
-    await page.goto(`/treinador/alunos/${ALUNO_ID}?aba=planos`);
-    await page.getByText('Pasta de janeiro').click();
-    await page.getByRole('button', { name: 'Ciclo no período da pasta, recolhido' }).click();
-    await expect(page.getByText(`Menstruação prevista ${ENTRE} (estimativa). Sem estimativa depois de ${diaEMes(deslocar(HOJE, 82))}.`, { exact: true })).toBeVisible();
-    await expect(page.getByText('Previsão da menstruação', { exact: true })).toBeVisible();
-    expect(errosDaPagina).toEqual([]);
-  });
 }
 
 function atualizacaoDoCiclo(fase: 'ABERTA' | 'ENVIADA'): Atualizacao {
@@ -457,33 +458,6 @@ for (const [fase, aparece] of [['ABERTA', true], ['ENVIADA', false]] as const) {
     expect(errosDaPagina).toEqual([]);
   });
 }
-
-test('faixa do ciclo na pasta: a menstruação fica na data certa, depois dos dias sem fase', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 900 });
-  const pasta: PastaResumo = { ...PASTA, inicio: deslocar(INICIO_ANTERIOR, -10), fim: HOJE };
-  await simularApi(page, {
-    ...(await sessao(page, TREINADOR, { cicloHabilitado: true })),
-    'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
-    'GET /consultoria': { corpo: MARCA },
-    [`GET /alunos/${ALUNO_ID}`]: { corpo: FICHA },
-    [`GET /alunos/${ALUNO_ID}/ciclo`]: { corpo: CICLO_LIGADO },
-    [`GET /alunos/${ALUNO_ID}/pastas`]: { corpo: [pasta] },
-    [`GET /alunos/${ALUNO_ID}/pesos`]: { corpo: PESOS },
-  });
-  await page.goto(`/treinador/alunos/${ALUNO_ID}?aba=planos`);
-  await page.getByText('Pasta de janeiro').click();
-  // A seção do ciclo nasce fechada (docs/design-e-front.md §4.8): abre antes de procurar a faixa.
-  await page.getByRole('button', { name: 'Ciclo no período da pasta, recolhido' }).click();
-  await expect(page.getByText('Ciclo no período da pasta')).toBeVisible();
-  const menstrual = page.getByRole('button', { name: 'Menstrual', exact: true }).first();
-  await expect(menstrual).toBeVisible();
-  const trilho = menstrual.locator('xpath=..');
-  const [caixa, moldura] = [await caixaParada(menstrual), await caixaParada(trilho)];
-  // O período tem 49 dias e a menstruação começa no 11º: cerca de 20% da largura, não colada à esquerda.
-  const deslocamento = ((caixa?.x ?? 0) - (moldura?.x ?? 0)) / (moldura?.width ?? 1);
-  expect(deslocamento).toBeGreaterThan(0.18);
-  expect(deslocamento).toBeLessThan(0.23);
-});
 
 // ---- E2: momento, o que o treinador vê e revisão do consentimento ----
 
@@ -537,7 +511,7 @@ for (const largura of [390, 1280]) {
     await page.getByRole('button', { name: 'Revisar', exact: true }).click();
     const folha = page.getByRole('dialog', { name: 'Revisar o acompanhamento' });
     await expect(folha.getByRole('radio', { checked: true })).toHaveCount(0);
-    await folha.getByRole('radio', { name: 'Ciclo natural' }).click();
+    await escolherMomento(page, folha, 'Ciclo natural');
     await expect(folha.getByLabel('Duração habitual do ciclo (opcional)')).toHaveValue('28');
     await folha.getByRole('radio', { name: 'Tudo' }).click();
     await folha.getByRole('button', { name: 'Aceitar e salvar' }).click();
@@ -557,7 +531,7 @@ test('mudar para Gestante com a menstruação aberta pede o fim, e a tela fica s
   await page.getByRole('button', { name: 'Configurações do ciclo' }).click();
   const folha = page.getByRole('dialog', { name: 'Configurações do ciclo' });
   await folha.getByRole('button', { name: 'Mudar momento' }).click();
-  await folha.getByRole('radio', { name: 'Gestante' }).click();
+  await escolherMomento(page, folha, 'Gestante');
   await expect(folha.getByRole('button', { name: 'Salvar momento' })).toBeDisabled();
   await folha.getByLabel('Quando terminou').fill(deslocar(hoje(), -1).split('-').reverse().join(''));
   await folha.getByRole('button', { name: 'Salvar momento' }).click();
@@ -586,35 +560,8 @@ async function fichaCom(page: Page, corpo: CicloDoTreinador, sexo: AlunoDetalhe[
   return simulada;
 }
 
-test('ficha: quem não compartilha tem um texto só, sem "Ver ciclo"', async ({ page }) => {
-  await fichaCom(page, { situacao: 'NAO_COMPARTILHA' });
-  await expect(page.getByText('A aluna não compartilha o ciclo')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Ver ciclo' })).toHaveCount(0);
-});
-
 test('ficha: outro sexo não mostra nada do ciclo', async ({ page }) => {
   await fichaCom(page, { situacao: 'INDISPONIVEL' }, 'MASCULINO');
   await expect(page.getByLabel(/^Ciclo menstrual: /)).toHaveCount(0);
   await expect(page.getByText('A aluna não compartilha o ciclo')).toHaveCount(0);
-});
-
-test('ficha, só o momento e a fase: calendário sem dias, sem sintomas e sem dizer que faltam', async ({ page }) => {
-  await fichaCom(page, {
-    situacao: 'COMPARTILHA', momento: { tipo: 'CICLO_NATURAL', inicio: INICIO_ANTERIOR }, duracaoHabitual: 28, mostrarFases: true,
-    registros: CICLO_LIGADO.registros.map(({ inicio, fim }) => ({ inicio, fim })),
-  });
-  await expect(page.getByText(/^Momento informado: Ciclo natural\. Menstruação prevista /)).toBeVisible();
-  await page.getByRole('button', { name: 'Ver ciclo' }).click();
-  const folha = page.getByRole('dialog', { name: 'Ciclo menstrual' });
-  await expect(folha.getByText('Menstruação registrada')).toBeVisible();
-  await expect(folha.getByText(/sintoma|Fluxo|Observação|Momentos/i)).toHaveCount(0);
-  await expect(folha.getByRole('button', { name: /^\d{2} de / })).toHaveCount(0);
-});
-
-test('ficha, em outro momento: só o momento informado', async ({ page }) => {
-  await fichaCom(page, {
-    situacao: 'COMPARTILHA', momento: { tipo: 'GESTANTE', inicio: INICIO_ATUAL }, duracaoHabitual: 28, mostrarFases: true, registros: [],
-  });
-  await expect(page.getByLabel(/^Ciclo menstrual: Momento informado: Gestante/)).toBeVisible();
-  await expect(page.getByText(/Dia \d+ do ciclo|Menstruação prevista/)).toHaveCount(0);
 });

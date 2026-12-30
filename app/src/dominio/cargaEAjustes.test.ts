@@ -1,6 +1,6 @@
 import { formularioDaMontagem, type Aparelho, type MontagemDoAparelho, type SuporteDeAnilhas } from './aparelho';
 import {
-  aoLigarLadosIguais, comAnilhaNaPilha, comUnidadeNoPino, contaDoPino, contaDosLados, daUltimaVez, ladosIguais, maquinaNova, maquinasDoExercicio, mesmosLados,
+  aoLigarLadosIguais, comAnilhaNaPilha, comUnidadeNoPino, contaDoPino, contaDosLados, daUltimaVez, erroDoNovoAjuste, ladosIguais, maquinaNova, maquinasDoExercicio, mesmosLados,
   montagemDaFolha, partesDaFolha, registroParaRepetir, resumoDaLinha, resumoDosAjustes, rodapeDaFolha, usaSuportes,
 } from './cargaEAjustes';
 import { cargaDigitada } from './cargaDigitada';
@@ -101,28 +101,39 @@ describe('total e conta', () => {
 });
 
 describe('o que a folha mostra', () => {
-  const base = { modalidade: 'MAQUINA', salva: null, extraSalva: null, ultima: null, temAparelho: true, emPlacas: false, semCampoDePeso: false, podeExtra: true };
-  const comLados = montagem({ esquerdo: lado([20, 1]), direito: lado([20, 1]) });
+  const nada = { montagem: null, extra: null };
+  const base = { modalidade: 'MAQUINA', salva: nada, ultima: nada, temAparelho: true, emPlacas: false, podeExtra: true };
+  const comLados = { montagem: montagem({ esquerdo: lado([20, 1]), direito: lado([20, 1]) }), extra: null };
+  const comPino = { montagem: montagem(), extra };
 
-  it('por tipo de exercício', () => {
-    expect(partesDaFolha({ ...base, tipo: 'PILHA' })).toEqual({ pino: true, anilhas: true, aba: 'pino', anilhasNaPilha: true, ajustes: true });
-    expect(partesDaFolha({ ...base, tipo: 'BARRA', modalidade: 'LIVRE', podeExtra: false })).toMatchObject({ pino: false, aba: 'anilhas' });
-    expect(partesDaFolha({ ...base, tipo: 'HALTER' })).toMatchObject({ pino: false, anilhas: false, aba: null, ajustes: true });
-    expect(partesDaFolha({ ...base, tipo: null, modalidade: 'PESO_CORPORAL' })).toMatchObject({ aba: null });
-    expect(partesDaFolha({ ...base, tipo: null })).toMatchObject({ pino: true, anilhas: true, aba: 'pino' });
-    expect(partesDaFolha({ ...base, tipo: null, ultima: comLados }).aba).toBe('anilhas');
+  it('o equipamento diz onde fica o peso', () => {
+    expect(partesDaFolha({ ...base, tipo: 'PILHA' })).toEqual({ aba: 'pino', equipamento: 'PILHA', pergunta: false, anilhasNaPilha: true, ajustes: true });
+    expect(partesDaFolha({ ...base, tipo: 'PILHA_COM_AUXILIARES' })).toMatchObject({ aba: 'pino', equipamento: 'PILHA_COM_AUXILIARES' });
+    expect(partesDaFolha({ ...base, tipo: 'BARRA', modalidade: 'LIVRE', podeExtra: false })).toMatchObject({ aba: 'anilhas', equipamento: 'BARRA', anilhasNaPilha: false });
+    expect(partesDaFolha({ ...base, tipo: 'PLACAS_POR_LADO' })).toMatchObject({ aba: 'anilhas', equipamento: 'PLACAS_POR_LADO' });
+    expect(partesDaFolha({ ...base, tipo: 'HALTER' })).toMatchObject({ aba: null, equipamento: 'HALTER', pergunta: false, ajustes: true });
   });
 
-  it('o que está salvo aparece seja qual for o tipo, e manda na aba', () => {
-    expect(partesDaFolha({ ...base, tipo: 'HALTER', salva: comLados })).toMatchObject({ anilhas: true, aba: 'anilhas' });
-    expect(partesDaFolha({ ...base, tipo: 'BARRA', extraSalva: extra })).toMatchObject({ pino: true, anilhas: true, aba: 'pino' });
-    expect(partesDaFolha({ ...base, tipo: null, salva: montagem(), ultima: comLados }).aba).toBe('pino');
+  it('sem tipo conhecido, a última vez responde; sem ela, pergunta; peso do corpo não pergunta', () => {
+    expect(partesDaFolha({ ...base, tipo: null })).toMatchObject({ aba: null, equipamento: null, pergunta: true });
+    expect(partesDaFolha({ ...base, tipo: null, ultima: comLados })).toMatchObject({ aba: 'anilhas', equipamento: 'PLACAS_POR_LADO', pergunta: false });
+    expect(partesDaFolha({ ...base, tipo: null, ultima: comPino })).toMatchObject({ aba: 'pino', equipamento: 'PILHA', pergunta: false });
+    expect(partesDaFolha({ ...base, tipo: null, modalidade: 'PESO_CORPORAL' })).toMatchObject({ aba: null, equipamento: null, pergunta: false });
   });
 
-  it('em placas, sem memória de máquina ou sem campo de peso não há anilhas dos lados', () => {
-    expect(partesDaFolha({ ...base, tipo: 'PILHA', emPlacas: true })).toMatchObject({ pino: true, anilhas: false, aba: 'pino' });
-    expect(partesDaFolha({ ...base, tipo: 'BARRA', temAparelho: false })).toMatchObject({ pino: true, anilhas: false, ajustes: false });
-    expect(partesDaFolha({ ...base, tipo: null, semCampoDePeso: true })).toMatchObject({ pino: false, anilhas: false, aba: null, ajustes: true });
+  it('o que está na série manda no equipamento; o da última vez não', () => {
+    expect(partesDaFolha({ ...base, tipo: 'PILHA', salva: comLados })).toMatchObject({ aba: 'anilhas', equipamento: 'PLACAS_POR_LADO' });
+    expect(partesDaFolha({ ...base, tipo: 'BARRA', salva: comLados })).toMatchObject({ aba: 'anilhas', equipamento: 'BARRA' });
+    expect(partesDaFolha({ ...base, tipo: 'HALTER', salva: comLados }).aba).toBe('anilhas');
+    expect(partesDaFolha({ ...base, tipo: 'BARRA', salva: comPino })).toMatchObject({ aba: 'pino', equipamento: 'PILHA' });
+    expect(partesDaFolha({ ...base, tipo: 'PILHA_COM_AUXILIARES', salva: comPino }).equipamento).toBe('PILHA_COM_AUXILIARES');
+    expect(partesDaFolha({ ...base, tipo: 'PILHA', ultima: comLados })).toMatchObject({ aba: 'pino', equipamento: 'PILHA' });
+  });
+
+  it('em placas ou sem memória de máquina: só o campo do peso, sem equipamento para trocar', () => {
+    expect(partesDaFolha({ ...base, tipo: 'PILHA', emPlacas: true })).toMatchObject({ aba: 'pino', equipamento: null });
+    expect(partesDaFolha({ ...base, tipo: 'BARRA', temAparelho: false })).toMatchObject({ aba: 'pino', equipamento: null, ajustes: false });
+    expect(partesDaFolha({ ...base, tipo: null, temAparelho: false }).pergunta).toBe(false);
   });
 });
 
@@ -138,6 +149,8 @@ describe('a máquina', () => {
     expect(maquinaNova([aparelho('a1', 'Máquina 2')], 'x1', 'uid')).toEqual({ id: 'uid', apelido: 'Máquina 3' });
     // Escolhida que este celular ainda não conhece (veio do servidor): a nova é a segunda.
     expect(maquinaNova([], 'x1', 'uid', 'do-servidor')).toEqual({ id: 'uid', apelido: 'Máquina 2' });
+    // A que só ganhou os pesos nesta folha conta: a próxima não repete o nome.
+    expect(maquinaNova([{ id: 'so-pesos', apelido: 'Máquina 2', arquivado: false, ultimas: {} }], 'x1', 'uid', null, ['so-pesos'])).toEqual({ id: 'uid', apelido: 'Máquina 3' });
     expect(maquinasDoExercicio([aparelho('a1', 'A'), aparelho('a2', 'B', 'x2'), aparelho('a3', 'C', 'x1', true)], 'x1').map((a) => a.id)).toEqual(['a1']);
   });
 
@@ -254,4 +267,11 @@ describe('registroParaRepetir', () => {
     const r = registroParaRepetir({ hoje: { carga: 60, montagem: montagem(), concluida: true }, mesmaPrescricao: true, ultima: { carga: 70, montagem: montagem() }, guardada: null, aparelhos: [aparelho('a1', true)] });
     expect(r).toEqual({ montagem: null, cargaExtra: null, carga: 70, deHoje: false });
   });
+});
+
+it('"Outro ajuste" só entra com nome e posição, até o teto de ajustes da máquina', () => {
+  expect(erroDoNovoAjuste({ nome: '  ', posicao: 3 }, 0)?.campo).toBe('nome');
+  expect(erroDoNovoAjuste({ nome: 'Rolo do pé', posicao: null }, 0)?.campo).toBe('posicao');
+  expect(erroDoNovoAjuste({ nome: 'Rolo do pé', posicao: 0 }, 5)).toBeNull();
+  expect(erroDoNovoAjuste({ nome: 'Rolo do pé', posicao: 3 }, 6)?.erro).toBe('Cada máquina guarda até 6 ajustes. Remova um antes.');
 });

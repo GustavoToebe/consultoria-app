@@ -26,7 +26,7 @@ export const ANO_MINIMO = 2000;
 export const ANO_MAXIMO = 2100;
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'] as const;
-const MESES_CURTOS = ['jan.', 'fev.', 'mar.', 'abr.', 'mai.', 'jun.', 'jul.', 'ago.', 'set.', 'out.', 'nov.', 'dez.'] as const;
+export const MESES_CURTOS = ['jan.', 'fev.', 'mar.', 'abr.', 'mai.', 'jun.', 'jul.', 'ago.', 'set.', 'out.', 'nov.', 'dez.'] as const;
 /** Segunda a domingo, como o cabeçalho do Mês e do mini calendário. */
 export const DIAS_DA_SEMANA_CURTOS = ['seg.', 'ter.', 'qua.', 'qui.', 'sex.', 'sáb.', 'dom.'] as const;
 export const DIAS_DA_SEMANA_POR_EXTENSO = ['segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado', 'domingo'] as const;
@@ -473,6 +473,8 @@ export interface ItemDoCalendario {
   cancelado: boolean;
   /** Com "cor por pessoa": de quem é o compromisso (vai no nome acessível, para não depender só da cor). */
   doResponsavel?: string | null;
+  /** Está na agenda "Overtraining" do Google (`marcarDoGoogle`). `SO_LA`: evento criado lá que só se edita no Google. */
+  google?: 'SINCRONIZADO' | 'SO_LA';
 }
 
 const diaDoFim = (fim: string) => dataEmBrasilia(new Date(Date.parse(fim) - 1));

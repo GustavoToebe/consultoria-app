@@ -47,6 +47,7 @@ import {
   type AbaDesktop,
   type IconeAbaDesktop,
 } from './gerenciadorDeAbas';
+import { SetaAtualizacaoDesktop } from './SetaAtualizacaoDesktop';
 
 export interface BarraSuperiorDesktopProps {
   abas: readonly AbaDesktop[];
@@ -662,8 +663,9 @@ export function BarraSuperiorDesktop({
         <View {...propsArrasteLivre} />
       </View>
 
-      {/* Direita: sync pill + split view + menu ⋮ + controles nativos */}
+      {/* Direita: atualização + sync pill + split view + menu ⋮ + controles nativos */}
       <View style={estilos.direita}>
+        <SetaAtualizacaoDesktop />
         <Pressable
           testID="barra-sync-pill"
           accessibilityRole="button"
@@ -679,7 +681,7 @@ export function BarraSuperiorDesktop({
           ]}
         >
           <IconeSync size={12} color={corSync} strokeWidth={2} />
-          <Texto variante="pequeno" style={[estilos.syncTexto, { color: cores.texto }]}>
+          <Texto variante="pequeno" numberOfLines={1} style={[estilos.syncTexto, { color: cores.texto }]}>
             {rotuloSync(estadoSync, pendencias)}
           </Texto>
         </Pressable>
@@ -1158,15 +1160,19 @@ const estilos = StyleSheet.create({
     minWidth: 24,
     height: '100%',
   },
+  // Sem espaço, quem cede é o texto da sincronização (o rótulo acessível continua inteiro), nunca os botões da janela.
   direita: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    flexShrink: 0,
+    flexShrink: 1,
+    minWidth: 0,
     height: '100%',
   },
   syncPill: {
     height: 24,
+    flexShrink: 1,
+    minWidth: 30,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
@@ -1175,6 +1181,7 @@ const estilos = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   syncTexto: {
+    flexShrink: 1,
     fontSize: 11,
     fontFamily: fontes.medio,
   },

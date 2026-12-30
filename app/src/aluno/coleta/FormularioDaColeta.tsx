@@ -20,6 +20,7 @@ import { MensagemErro } from '../../ui/Estados';
 import { errosPorCampo, textoDoErro } from '../../ui/erros';
 import { Texto } from '../../ui/Texto';
 import type { FotoPronta } from '../atualizacao/fotos/prepararFoto';
+import { useHojeIso } from '../useDiaDeHoje';
 
 interface Props {
   coleta: ColetaDeAvaliacao;
@@ -37,6 +38,7 @@ interface Props {
  * só as medidas e as vistas pedidas e uma observação. Nada é calculado nem comentado; o envio vai para a revisão da equipe.
  */
 export function FormularioDaColeta({ coleta, carregarFoto, subirFoto, removerFoto, enviar, aoEnviado }: Props) {
+  const hoje = useHojeIso();
   const { cores } = useTema();
   const [data, setData] = useState(dataParaTela(hojeIso()));
   const [medidas, setMedidas] = useState<MedidasCorporais>(medidasVazias());
@@ -55,7 +57,7 @@ export function FormularioDaColeta({ coleta, carregarFoto, subirFoto, removerFot
   if (!alguma && coleta.medidas.length) locaisDeErro.medidas = 'Preencha ao menos uma medida.';
   if (!coleta.medidas.length && !fotos.length && !Object.keys(locais).length) locaisDeErro.fotos = 'Envie ao menos uma foto.';
   if (!dataIso) locaisDeErro.data = 'Informe a data no formato DD/MM/AAAA.';
-  else if (!dataNaFaixa(dataIso, 'REGISTRO', hojeIso())) locaisDeErro.data = mensagemDaFaixa('Data', 'REGISTRO', hojeIso());
+  else if (!dataNaFaixa(dataIso, 'REGISTRO', hoje)) locaisDeErro.data = mensagemDaFaixa('Data', 'REGISTRO', hoje);
   const daApi = errosPorCampo(erro);
   const campos: Record<string, string | undefined> = { ...(tentou ? locaisDeErro : {}), ...daApi };
 

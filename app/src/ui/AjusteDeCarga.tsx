@@ -12,6 +12,7 @@ import { Botao } from './Botao';
 import { MensagemDeErro } from './Campo';
 import { CampoNumericoGrande } from './Campos';
 import { CampoDeCarga } from './CampoDeCarga';
+import { coresDoDesabilitado } from './desabilitado';
 import { sobre } from './sobre';
 import { useUnidadeDeCarga } from './unidadeDeCargaEmUso';
 
@@ -43,7 +44,7 @@ const estilos = StyleSheet.create({
  * Um lado do ajuste, quadrado e só com o ícone, para ficar ao lado do campo (carga de trabalho): `[−] campo [+]` cabe
  * numa linha em 360 px, e o leitor de tela ouve "Diminuir 0,5 kg em …".
  */
-export function BotaoDePasso({ sentido, passo, rotulo, aoAjustar, aoPressionar, aoSoltar, estreito, textoDoPassoNaTela }: {
+export function BotaoDePasso({ sentido, passo, rotulo, aoAjustar, aoPressionar, aoSoltar, estreito, textoDoPassoNaTela, desabilitado = false }: {
   sentido: 1 | -1; passo: number; rotulo: string; aoAjustar: (sentido: 1 | -1) => void;
   /** O passo dito no nome do botão quando não é carga ("1 placa"); sem ele, o passo na unidade do aluno. */
   textoDoPassoNaTela?: string;
@@ -52,9 +53,12 @@ export function BotaoDePasso({ sentido, passo, rotulo, aoAjustar, aoPressionar, 
   aoSoltar?: () => void;
   /** 44 × 52 (ao lado do campo da série, onde a linha de 390 px não cabe com 52 × 52). */
   estreito?: boolean;
+  /** O passo não vale agora; o motivo fica à vista com quem usa. */
+  desabilitado?: boolean;
 }) {
   const { cores } = useTema();
   const unidade = useUnidadeDeCarga();
+  const inativo = coresDoDesabilitado(cores);
   const texto = textoDoPassoNaTela ?? textoDoPasso(passo, unidade);
   const Icone = sentido === 1 ? Plus : Minus;
   return (
@@ -64,8 +68,10 @@ export function BotaoDePasso({ sentido, passo, rotulo, aoAjustar, aoPressionar, 
       onPress={() => aoAjustar(sentido)}
       onPressIn={aoPressionar}
       onPressOut={aoSoltar}
-      style={(estado) => [estilos.passo, estreito && estilos.passoEstreito, { borderColor: cores.bordaCampo, backgroundColor: sobre(estado) ? cores.sobre : cores.campo }]}>
-      <Icone size={22} color={cores.texto} strokeWidth={2.5} />
+      disabled={desabilitado}
+      accessibilityState={desabilitado ? { disabled: true } : undefined}
+      style={(estado) => [estilos.passo, estreito && estilos.passoEstreito, desabilitado ? { borderColor: inativo.borda, backgroundColor: inativo.fundo } : { borderColor: cores.bordaCampo, backgroundColor: sobre(estado) ? cores.sobre : cores.campo }]}>
+      <Icone size={22} color={desabilitado ? inativo.texto : cores.texto} strokeWidth={2.5} />
     </Pressable>
   );
 }

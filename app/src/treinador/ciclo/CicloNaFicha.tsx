@@ -2,25 +2,23 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { cicloDoAluno, consultoria, listarPastas } from '../../api/rotas';
-import type { DiaDeCicloApi } from '../../api/tipos';
+import { ehCicloDesligado } from '../../dominio/cicloDesligado';
+import { cicloNaAtualizacao, faixaDasSemanas, resumoDeHoje, sintomasNoPeriodo, sintomasRecentes } from '../../dominio/cicloDoTreinador';
 import {
-  configDoCiclo, contarSintomas, ehCicloNatural, faseNaData, fasesNoPeriodo, hojeDoCiclo, janelasPrevistas, momentoNaData, ROTULO_DA_COLICA,
-  ROTULO_DA_FASE, ROTULO_DO_FLUXO, ROTULO_DO_SINTOMA, textoDaContagem, textoDaLeitura, textoDaPrevisao, textoDoMomentoInformado,
-  type FaixaDoGrafico,
+  configDoCiclo, ehCicloNatural, faseNaData, fasesNoPeriodo, momentoNaData, ROTULO_DA_FASE, textoDoMomentoInformado, type FaixaDoGrafico,
 } from '../../dominio/cicloMenstrual';
-import { dataCurta, dataParaTela } from '../../dominio/formatos';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
-import { CalendarioDoCiclo, mesSeguinte, rotuloDoMes } from '../../ui/CalendarioDoCiclo';
 import { Cartao } from '../../ui/Cartao';
+import { valeTentarDeNovo } from '../../ui/Estados';
 import { FaixaDoCiclo, corDaFase } from '../../ui/FaixaDoCiclo';
-import { Folha } from '../../ui/Folha';
 import { LinhaDeDado } from '../../ui/ListaDeDados';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
+import { FolhaDoCiclo } from './FolhaDoCiclo';
 
 export function useCicloDoTreinador(alunoId: string | null | undefined) {
   const { pode, cicloHabilitado } = useSessao();
@@ -32,7 +30,9 @@ export function useCicloDoTreinador(alunoId: string | null | undefined) {
   const resposta = ver && !carga.dadosDeOutraChave ? carga.dados : undefined;
   /** Só o que ela compartilha; o que o nível não libera não veio na resposta. */
   const dados = resposta?.situacao === 'COMPARTILHA' ? resposta : null;
-  return { dados, naoCompartilha: resposta?.situacao === 'NAO_COMPARTILHA' };
+  // Recusa (sem acesso) não é falha: some, como o módulo desligado, que já tira o `ver`.
+  const falhou = ver && !!carga.erro && valeTentarDeNovo(carga.erro) && !ehCicloDesligado(carga.erro);
+  return { dados, naoCompartilha: resposta?.situacao === 'NAO_COMPARTILHA', falhou, carregando: carga.carregando, recarregar: carga.recarregar };
 }
 
 /**
@@ -43,95 +43,50 @@ export function LinhaDoCicloNaFicha({ alunoId, sexo }: { alunoId: string; sexo?:
   const ciclo = useCicloDoTreinador(sexo === 'FEMININO' ? alunoId : null);
   const [aberto, setAberto] = useState(false);
   if (ciclo.naoCompartilha) return <LinhaDeDado rotulo="Ciclo menstrual" valor="A aluna não compartilha o ciclo" />;
+  if (ciclo.falhou) {
+    return <LinhaDeDado rotulo="Ciclo menstrual" valor="Não foi possível carregar"
+      acoes={<Botao rotulo="Tentar de novo" rotuloAcessivel="Tentar de novo carregar o ciclo menstrual" tipo="secundario" tamanho="pequeno" aoTocar={ciclo.recarregar} />} />;
+  }
   if (!ciclo.dados) return null;
-  const { registros } = ciclo.dados;
   const config = configDoCiclo(ciclo.dados);
-  const natural = ehCicloNatural(config.momentos, config.hoje);
+  const hoje = resumoDeHoje(ciclo.dados, config);
+  const sintomas = sintomasRecentes(ciclo.dados.dias, config.hoje);
+  const notas = sintomas ? [...hoje.notas, sintomas] : hoje.notas;
   // Linha da `ListaDeDados` (24/11): a leitura de hoje como valor e "Ver ciclo" na coluna de ações.
   return (
-    <LinhaDeDado rotulo="Ciclo menstrual" valor={natural ? textoDaLeitura(faseNaData(registros, config, config.hoje)) : textoDoMomentoInformado(ciclo.dados.momento)}
-      nota={natural ? `${textoDoMomentoInformado(ciclo.dados.momento)}. ${textoDaPrevisao(registros, config, 'TREINADOR')}` : undefined}
+    <LinhaDeDado rotulo="Ciclo menstrual" valor={hoje.valor} numerico
+      nota={notas.length ? <>{notas.map((n) => <Texto key={n} variante="pequeno" numerico>{n}</Texto>)}</> : undefined}
       acoes={(
         <>
-          <Botao rotulo="Ver ciclo" tipo="secundario" tamanho="pequeno" aoTocar={() => setAberto(true)} />
-          {aberto ? <FolhaDoCiclo alunoId={alunoId} aoFechar={() => setAberto(false)} /> : null}
+          {/* A folha só abre com a resposta de agora: a aluna pode ter retirado o compartilhamento depois da leitura. */}
+          <Botao rotulo="Ver ciclo" tipo="secundario" tamanho="pequeno" aoTocar={() => { ciclo.recarregar(); setAberto(true); }} />
+          {aberto && !ciclo.carregando ? <FolhaDoCiclo dados={ciclo.dados} aoFechar={() => setAberto(false)} /> : null}
         </>
       )} />
   );
 }
 
-/** Folha só de leitura: calendário, histórico e, quando ela libera tudo, o dia tocado e os momentos. O treinador não grava. */
-export function FolhaDoCiclo({ alunoId, aoFechar }: { alunoId: string; aoFechar: () => void }) {
-  const ciclo = useCicloDoTreinador(alunoId);
-  const hoje = hojeDoCiclo();
-  const [mes, setMes] = useState(`${hoje.slice(0, 8)}01`);
-  const [dia, setDia] = useState<string | null>(null);
-  const dados = ciclo.dados;
-  if (!dados) return null;
-  const config = configDoCiclo(dados);
-  const escolhido = dia ? dados.dias?.find((d) => d.data === dia) : undefined;
-  return (
-    <Folha visivel titulo="Ciclo menstrual" aoFechar={aoFechar}>
-      <Texto variante="suave">Só leitura. Quem registra é a aluna.</Texto>
-      <View style={estilos.mes}>
-        <Botao rotulo="Mês anterior" tipo="secundario" aoTocar={() => setMes(mesSeguinte(mes, -1))} />
-        <Texto>{rotuloDoMes(mes)}</Texto>
-        <Botao rotulo="Próximo mês" tipo="secundario" aoTocar={() => setMes(mesSeguinte(mes, 1))} />
-      </View>
-      <CalendarioDoCiclo mes={mes} registros={dados.registros} dias={dados.dias} config={config} aoTocarDia={dados.dias ? setDia : undefined} />
-      {dia && dados.dias ? <DiaLido data={dia} dia={escolhido ?? null} /> : null}
-      <Texto variante="secao">Histórico</Texto>
-      {dados.registros.length === 0 ? <Texto variante="suave">—</Texto> : dados.registros.map((r) => (
-        <Texto key={r.inicio} numerico>{dataParaTela(r.inicio)} a {r.fim ? dataParaTela(r.fim) : 'em andamento'}</Texto>
-      ))}
-      {dados.momentos?.length ? (
-        <>
-          <Texto variante="secao">Momentos</Texto>
-          {dados.momentos.map((m) => <Texto key={m.id}>{textoDoMomentoInformado(m)}, desde {dataParaTela(m.inicio)}</Texto>)}
-        </>
-      ) : null}
-    </Folha>
-  );
-}
-
-function DiaLido({ data, dia }: { data: string; dia: DiaDeCicloApi | null }) {
-  const sintomas = (dia?.sintomas ?? []).map((s) => ROTULO_DO_SINTOMA[s] ?? s).join(', ');
-  return (
-    <View style={estilos.linha}>
-      <Texto variante="rotulo">{dataParaTela(data)}</Texto>
-      <Texto>Fluxo: {dia?.fluxo ? ROTULO_DO_FLUXO[dia.fluxo] ?? '—' : '—'}</Texto>
-      <Texto>Cólica: {dia?.colica ? ROTULO_DA_COLICA[dia.colica] ?? '—' : '—'}</Texto>
-      <Texto>Sintomas: {sintomas || '—'}</Texto>
-      <Texto>Observação: {dia?.observacao?.trim() || '—'}</Texto>
-    </View>
-  );
-}
-
-/** Faixa na pasta e nos editores do plano do aluno. Não entra no modelo do Planejamento. */
-export function CartaoCicloNoPeriodo({ alunoId, inicio, fim }: { alunoId: string; inicio: string | null; fim: string | null }) {
+/** Faixa na pasta e nos editores do plano do aluno: só informa. Não entra no modelo do Planejamento. */
+export function CartaoDasProximasSemanas({ alunoId }: { alunoId: string }) {
   const ciclo = useCicloDoTreinador(alunoId);
   const textos = useCarregar(ciclo.dados ? 'textos-fases' : null, () => consultoria());
-  if (!inicio || !fim || !ciclo.dados) return null;
+  if (!ciclo.dados) return null;
   const config = configDoCiclo(ciclo.dados);
   if (!ehCicloNatural(config.momentos, config.hoje)) {
-    return <Cartao titulo="Ciclo no período da pasta" recolhivel><Texto>{textoDoMomentoInformado(ciclo.dados.momento)}</Texto></Cartao>;
+    return <Cartao titulo="Ciclo menstrual" resumo={textoDoMomentoInformado(momentoNaData(config.momentos, config.hoje))}>{null}</Cartao>;
   }
-  const faixas = fasesNoPeriodo(ciclo.dados.registros, config, inicio, fim);
-  const janelas = janelasPrevistas(ciclo.dados.registros, config);
-  const ultima = janelas.at(-1);
-  // Depois da última janela não há fase nem previsão: o trecho neutro da faixa precisa dizer o porquê.
-  const semEstimativa = ultima && ultima.ate >= config.hoje && fim > ultima.ate ? ` Sem estimativa depois de ${dataCurta(ultima.ate)}.` : '';
-  const texto = textoDaPrevisao(ciclo.dados.registros, config, 'TREINADOR');
+  const faixa = faixaDasSemanas(ciclo.dados, config);
   return (
-    <Cartao titulo="Ciclo no período da pasta" recolhivel>
-      <FaixaDoCiclo faixas={faixas} de={inicio} ate={fim} janelas={janelas} textos={textos.dados?.textosFasesCiclo}
-        previsto={semEstimativa ? `${texto.replace(/\.$/, '')}.${semEstimativa}` : texto} />
+    <Cartao titulo="Ciclo nas próximas semanas" aoLadoDoTitulo={faixa.trechos.length ? <Texto variante="pequeno">estimativa</Texto> : undefined} recolhivel>
+      <FaixaDoCiclo faixa={faixa} textos={textos.dados ? textos.dados.textosFasesCiclo ?? null : undefined} />
     </Cartao>
   );
 }
 
-/** Faixas do gráfico de peso e o selo de cada data. Só com o acompanhamento ligado. */
-/** Sem `alunoId` (o Histórico do próprio aluno) nada é consultado e não há fases. */
+/**
+ * Faixas do gráfico de peso e o selo de cada data. Sem nenhuma data de menstruação (fora do Ciclo natural, ela não libera) não há fase
+ * nenhuma, e o interruptor não aparece. Sem `alunoId` (o Histórico do próprio aluno) nada é consultado.
+ */
 export function useCicloNoPeso(alunoId: string | undefined) {
   const { cores } = useTema();
   const ciclo = useCicloDoTreinador(alunoId);
@@ -151,30 +106,28 @@ export function useCicloNoPeso(alunoId: string | undefined) {
     if (!leitura.fase) return `dia ${leitura.diaDoCiclo}`;
     return `${ROTULO_DA_FASE[leitura.fase]} · dia ${leitura.diaDoCiclo}`;
   };
-  return { ativo: dados !== null, faixasDe, selo };
+  return { ativo: !!dados?.registros.length, faixasDe, selo };
 }
 
-/** Linha da atualização: fase (ou o momento) na data e, quando ela libera tudo, a contagem de sintomas no período da pasta. */
+/** Na revisão da atualização: a fase (ou o momento) na data e, quando ela libera tudo, a contagem de sintomas no período da pasta. */
 export function LinhaDoCicloNaAtualizacao({ alunoId, pastaId, data }: { alunoId: string; pastaId: string | null; data: string | null }) {
   const ciclo = useCicloDoTreinador(alunoId);
   const pastas = useCarregar(ciclo.dados?.dias && pastaId ? `pastas-ciclo:${alunoId}` : null, () => listarPastas(alunoId));
   if (!ciclo.dados || !data) return null;
-  const config = configDoCiclo(ciclo.dados);
-  const { dias } = ciclo.dados;
-  const pasta = pastas.dados?.find((p) => p.id === pastaId);
-  const contagem = dias && pasta?.inicio && pasta.fim ? textoDaContagem(contarSintomas(dias, pasta.inicio, pasta.fim)) : null;
+  const naData = cicloNaAtualizacao(ciclo.dados, configDoCiclo(ciclo.dados), data);
+  const sintomas = sintomasNoPeriodo(ciclo.dados, pastas.dados?.find((p) => p.id === pastaId));
+  if (!naData && !sintomas) return null;
   return (
-    <View style={estilos.linha}>
-      {ehCicloNatural(config.momentos, data) ? <Texto>Ciclo na data: {textoDaLeitura(faseNaData(ciclo.dados.registros, config, data))}</Texto>
-        : <Texto>{textoDoMomentoInformado(momentoNaData(config.momentos, data))}</Texto>}
-      {contagem ? <Texto>Sintomas no período da pasta: {contagem}</Texto> : null}
+    <View testID="ciclo-na-atualizacao" style={estilos.linha}>
+      <Texto variante="rotulo">Ciclo menstrual na data da atualização</Texto>
+      {naData ? <Texto numerico>{naData}</Texto> : null}
+      {sintomas ? <Texto variante="suave" numerico>Sintomas no período da pasta: {sintomas}</Texto> : null}
     </View>
   );
 }
 
 const estilos = StyleSheet.create({
   linha: { gap: espaco(0.5) },
-  mes: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), flexWrap: 'wrap' },
 });
 
 export function SeloDaFase({ texto }: { texto: string }) {

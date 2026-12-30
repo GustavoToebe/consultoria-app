@@ -3,6 +3,12 @@ package br.com.treinos.api.versao;
 import br.com.treinos.api.security.DestinoCliente;
 import jakarta.servlet.http.HttpServletRequest;
 
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Matcher;
@@ -19,6 +25,8 @@ public record ClienteDoApp(Tipo tipo, String versao, String runtime) {
     public enum Tipo { WEB, ANDROID, IOS, COMPUTADOR }
 
     public static final String HEADER = "X-Treinos-Versao";
+
+    private static final DateTimeFormatter DATA = DateTimeFormatter.ofPattern("uuuuMMddHHmm").withResolverStyle(ResolverStyle.STRICT);
 
     private static final Pattern CABECALHO = Pattern.compile("(web|android|ios)/(\\d{12})(?:/([A-Za-z0-9._-]{1,64}))?");
     private static final Pattern COMPUTADOR = Pattern.compile("OvertrainingDesktop/(\\d{1,4}\\.\\d{1,4}\\.\\d{1,4})\\b.*");
@@ -49,6 +57,15 @@ public record ClienteDoApp(Tipo tipo, String versao, String runtime) {
             return Optional.of(new ClienteDoApp(Tipo.ANDROID, null, null));
         }
         return agente.contains("CFNetwork/") ? Optional.of(new ClienteDoApp(Tipo.IOS, null, null)) : Optional.empty();
+    }
+
+    /** Data da versão {@code AAAAMMDDHHmm} (UTC) de web, Android ou iPhone; nula sem versão ou com data que não existe. */
+    Instant publicadaEm() {
+        try {
+            return versao == null ? null : LocalDateTime.parse(versao, DATA).toInstant(ZoneOffset.UTC);
+        } catch (DateTimeParseException e) {
+            return null;
+        }
     }
 
     /** Android sem versão ou abaixo da mínima (as duas com 12 dígitos: a ordem do texto é a do tempo). */

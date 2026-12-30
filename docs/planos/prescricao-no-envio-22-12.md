@@ -1,10 +1,12 @@
-# Prescrição no envio em cartões (22/12)
+# Prescrição no envio (22/12; nas peças do treino em leitura desde 29/12)
 
-Situação: Em andamento · Onde: branch `prescricao-envio-22-12` (base `origin/main` dba955460) · Atualizado: 22/12/2026
+Situação: Em andamento (passo 5) · Onde: branch `prescricao-no-envio` (base `origin/main` 7a5982333); passos 1 a 4 no branch `prescricao-envio-22-12` · Atualizado: 29/12/2026
 
 ## Objetivo
-O painel "Prescrição no envio" da revisão usa a largura da tela: cada sessão, refeição ou momento é um cartão lado a lado,
-com o total do dia, as opções, os substitutos, as variações, a mobilidade e o aviso de que o plano mudou depois do envio.
+O painel "Prescrição no envio" da revisão mostra o que o aluno via no envio com as mesmas peças da tela do treino em leitura
+(29/12, no lugar dos cartões lado a lado de 22/12): um dia, uma variação ou uma seção por vez, com a lista e o item aberto ao
+lado no computador e, no celular e em "Ver ao lado", uma coluna em que cada item abre e fecha. Seguem o total do dia, as
+opções, os substitutos, as variações, a mobilidade e o aviso de que o plano mudou depois do envio.
 
 ## Decisões
 | # | Decisão | Valor | Quem decidiu |
@@ -20,6 +22,22 @@ com o total do dia, as opções, os substitutos, as variações, a mobilidade e 
 | P9 | Mobilidade | a versão do envio já é recuperável (`plano_mobilidade_versao` é imutável e guarda `publicado_em`, como treino e dieta); aba com `TREINO_LER` e a funcionalidade `MOBILIDADE` | conferido no código |
 | P10 | Aviso "O plano mudou" | outra versão ou outro plano publicado na mesma pasta depois do envio; leva à visualização do plano | Gustavo (pedido) |
 
+### Decisão de 29/12: as peças do treino em leitura (Gustavo, pedido e duas telas aprovadas)
+**Substitui P1, P2, P4, P5 e P6** (colunas de cartões, folgas num cartão, atalhos e selos das séries no painel). P3, P7, P8, P9 e
+P10 continuam.
+
+| # | Decisão | Valor | Quem decidiu |
+| --- | --- | --- | --- |
+| P11 | Topo | o plano, "Versão N", o previsto e o enviado, e "Abrir no editor"; no PC numa linha, com o plano no título; no estreito, "Prescrição no envio" e o resto embaixo | Gustavo (telas aprovadas) |
+| P12 | Abas | contagem em todas; a vazia apagada, com 0 (também quando nada foi publicado) | Gustavo (pedido) |
+| P13 | Treino no computador | chips dos dias, faixa da sessão, lista à esquerda e o exercício aberto à direita, a partir de 512 px de área medida (`listaEDetalhe`: vale já em 1280 com o feedback ao lado; a tabela da série vira linhas empilhadas quando a coluna não a comporta) | Gustavo (pedido); limite: executor-front |
+| P14 | Celular e "Ver ao lado" | uma coluna; o primeiro item nasce aberto e um não fecha o outro (`useAbertos`) | Gustavo (pedido) |
+| P15 | Folgas | um chip apagado no lugar da linha própria; a contagem da aba segue só com as sessões de treino; o painel abre no primeiro dia que não é folga | executor-front (é o que o seletor do editor já faz) |
+| P16 | Séries | a tabela do editor sem nada a abrir (`SeriesEmLeitura direta`): esforço embaixo da carga e, numa linha, a técnica por extenso, a observação da série ou o cardio; "—" na carga e no descanso que faltam (nas linhas empilhadas somem, como na tela aprovada); sem repetições, "por tempo", o texto da tela do treino | Gustavo (telas); variante: executor-front |
+| P17 | Dieta | o total do dia, a lista de refeições (`ListaDeRefeicoes`, saída do editor) e a `RefeicaoEmLeitura`; substitutos por extenso sob o alimento, no lugar do popover | Gustavo ("a mesma ideia, com as peças que já existem") |
+| P18 | Suplementos e medicação | um cartão por momento, um embaixo do outro; sem lista e detalhe: são linhas curtas, que se leem de uma vez | executor-front |
+| P19 | Mobilidade | os chips das seções do editor e o cartão da seção que o aluno vê | executor-front |
+
 ## Contrato da API
 - `GET /atualizacoes/{id}/prescricao/mobilidade`: a mesma resposta de treino e dieta, com `TREINO_LER`.
 - Nas três respostas, `atual: { planoId, numero } | null`: a versão publicada agora na mesma pasta. Sem o campo, o aviso não aparece.
@@ -29,6 +47,7 @@ com o total do dia, as opções, os substitutos, as variações, a mobilidade e 
 - [x] 2. Telas (`treinador/revisao/`) — commit/run: —
 - [x] 3. API: rota da mobilidade e campo `atual` — PrescricaoDaEpocaIntegrationTest 6/6 local em 22/12 — commit/run: —
 - [x] 4. e2e `prescricao-em-cartoes.spec.ts` (3, 5 e 7 sessões em 390, 1280, 1366, 1920, 2560 e 3440) e os specs antigos ajustados — 209 de 209 local em 22/12 (área, `treinos-concluidos-modal` e `sem-faixa-vazia` filtrados) — commit/run: —
+- [ ] 5. Peças do treino em leitura (29/12): `treinador/revisao/`, variante `direta` das séries, e2e `prescricao-no-envio.spec.ts` (no lugar de `prescricao-em-cartoes` e `prescricao-chips`). No PC em 29/12, sem commit: tsc e eslint limpos, jest da área verde no código final (545 testes; `treinosConcluidos` e `ajuda` antes dos últimos ajustes), e2e no código final: 130/130 em `prescricao-no-envio`, `revisao-da-atualizacao` e `sem-faixa-vazia` filtrados por esta tela e pelas de treino; `treinos-concluidos-modal`, `prescricao-lado-a-lado` e os casos fora do filtro passaram na rodada anterior, antes dos últimos ajustes das séries. Falta a suíte completa na CI — commit/run: —
 
 ## Fora do escopo
 - Campo de frequência no cadastro de suplemento e medicação.

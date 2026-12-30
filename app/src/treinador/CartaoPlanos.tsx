@@ -1,3 +1,4 @@
+import { useHojeIso } from '../aluno/useDiaDeHoje';
 import { Permitido } from '../ui/Permitido';
 import { propsDeLink } from '../ui/propsDeLink';
 import { EntradaEmCascata, usePrimeiraLista } from '../ui/EntradaEmCascata';
@@ -10,7 +11,7 @@ import { excluirPlano, criarPlano, listarPlanos, listarReceitas, replicarPlano, 
 import type { ConteudoDieta, PastaResumo, PlanoResumo, TipoPlano } from '../api/tipos';
 import { normalizarDieta } from '../dominio/dieta';
 import { dataDaTelaNaFaixa } from '../dominio/datasValidas';
-import { dataParaTela, hojeIso } from '../dominio/formatos';
+import { dataParaTela } from '../dominio/formatos';
 import { rotuloDoNovoPlano, tituloDaFolhaDaPasta, vazioDoTipo } from '../dominio/folhaDaPasta';
 import { linhaDoPlano } from '../dominio/linhaDoPlano';
 import { proximoPeriodo } from '../dominio/periodo';
@@ -84,6 +85,7 @@ export function CartaoPlanos({ tipo, alunoId, pasta, geracao = 0, aoNavegar, car
   /** "Novo …" controlado por quem chama (o botão fica no cabeçalho de "Planos desta pasta"); aqui só a folha do plano novo e o do vazio. */
   novo: { aberto: boolean; aoMudar: (aberto: boolean) => void };
 }) {
+  const hoje = useHojeIso();
   const { cores } = useTema();
   const unidade = useUnidadeDeCarga();
   const propria = useCarregarDaFicha(carga ? null : `${tipo}:${alunoId}:${geracao}`, () => listarPlanos(tipo, alunoId));
@@ -134,7 +136,6 @@ export function CartaoPlanos({ tipo, alunoId, pasta, geracao = 0, aoNavegar, car
     podeAlterar ? { rotulo: 'Excluir plano', Icone: Trash2, perigo: true, aoTocar: () => setExcluir(p) } : null,
   ];
 
-  const hoje = hojeIso();
   return (
     <View style={estilos.painel}>
       {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} /> : null}
@@ -181,7 +182,7 @@ export function CartaoPlanos({ tipo, alunoId, pasta, geracao = 0, aoNavegar, car
           aoFechar={() => setPdfDieta(null)}
           conteudo={conteudoPdf}
           versao={pdfDieta?.versaoPublicada ?? null}
-          aoBaixar={async (lista, variacaoUid) => { if (pdfDieta) await gerarPdfDoPlano('dieta', pdfDieta, undefined, lista, undefined, variacaoUid); }}
+          aoBaixar={async (lista, variacaoUid) => { if (pdfDieta) return gerarPdfDoPlano('dieta', pdfDieta, undefined, lista, undefined, variacaoUid); }}
         />
       ) : null}
       <PainelConfirmacao visivel={!!excluir} titulo={`Excluir “${excluir?.titulo ?? ''}”?`} mensagem="O plano sai da lista e deixa de estar ativo. As versões publicadas e o histórico de registros são preservados." rotuloConfirmar="Excluir plano" perigo aoCancelar={() => setExcluir(null)} aoConfirmar={() => {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 
+import { geracaoAtualDaSessao } from '../../api/cliente';
 import { apagarDiaDeCiclo, gravarDiaDeCiclo } from '../../api/rotas';
 import type { DiaDeCicloApi } from '../../api/tipos';
 import { criarFilaDoDia, diaMarcado, type DiaMarcado, type SalvamentoDoDia } from '../../dominio/registroDoDiaDoCiclo';
@@ -13,6 +14,7 @@ export type Marcados = Readonly<Record<string, SalvamentoDoDia>>;
 /** A fila de envios e uma cópia do estado dela para a tela (a fila muda por dentro; o React só enxerga a cópia). */
 function criar(copiar: (marcados: Marcados) => void) {
   const datas = new Set<string>();
+  const sessao = geracaoAtualDaSessao();
   const fila = criarFilaDoDia({
     // Nulo não vai no corpo: com o texto de consentimento antigo a API recusa o dia que traz energia, sono ou humor.
     gravar: (data, id, dia) => gravarDiaDeCiclo(data, {
@@ -20,6 +22,7 @@ function criar(copiar: (marcados: Marcados) => void) {
     }),
     apagar: apagarDiaDeCiclo,
     novoId: novoUid,
+    mesmaSessao: () => geracaoAtualDaSessao() === sessao,
     aoMudar: () => copiar(Object.fromEntries([...datas].flatMap((d) => { const s = fila.estado(d); return s ? [[d, s]] : []; }))),
   });
   return { fila, datas };

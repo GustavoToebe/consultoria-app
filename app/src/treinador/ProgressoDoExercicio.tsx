@@ -55,7 +55,7 @@ export function ProgressoDoExercicio({ exercicioId, nome, grupo, notas, aoTirar 
       </View>
       {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} /> : null}
       {carregando && !dados && !erro ? <Esqueleto /> : null}
-      {daPosicao.opcoes.length ? <ChipsDeUmaOpcao rotulo="Posição do seletor" opcoes={daPosicao.opcoes} valor={daPosicao.valor} aoMudar={setPosicao} /> : null}
+      {daPosicao.opcoes.length ? <ChipsDeUmaOpcao rotulo="Posição da alavanca" opcoes={daPosicao.opcoes} valor={daPosicao.valor} aoMudar={setPosicao} /> : null}
       {dados && !resumo ? <Texto variante="suave">Sem registros com carga.</Texto> : null}
       {resumo ? <Texto variante="suave" numerico>{resumo}</Texto> : null}
       {preferencias.graficos && pontos.length >= 2 ? (

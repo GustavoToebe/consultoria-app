@@ -50,6 +50,17 @@ Os limites são critérios de exibição, não clínicos. Nunca sai data única.
 
 Exemplo: inícios em 01/10, 29/10, 28/11 e 26/12 (ciclos de 28, 30 e 28 dias), menstruação até 30/12. Folicular de 31/12 a 08/01, ovulatória de 09 a 11/01, lútea de 12 a 22/01 e previsão entre 23 e 25/01.
 
+## Onde o treinador vê
+
+Textos e regras por nível em `app/src/dominio/cicloDoTreinador.ts`. Campo que não veio na resposta não vira texto, nem de vazio.
+
+- **Ficha, Dados do aluno:** dia, fase, momento e previsão; com Tudo, os sintomas dos últimos 7 dias. Falha do servidor diz isso, com "Tentar de novo".
+- **"Ver ciclo":** calendário e menstruações; com Tudo, também durações registradas (a que ela informou não entra), o dia tocado e os momentos.
+- **Pasta e editores de treino e dieta, "Ciclo nas próximas semanas":** 42 dias a partir de hoje, qualquer que seja o período do plano. Tocar numa fase mostra
+  as datas e o texto da consultoria; nada muda no plano. Em outro momento, só o momento informado.
+- **Peso:** o interruptor das fases só aparece com menstruação registrada na resposta.
+- **Revisão da atualização:** a leitura na data do envio; com Tudo, os sintomas no período da pasta. Com o nível menor, data anterior ao momento atual não tem leitura.
+
 ## O que fica de fora
 
 Não há lembrete nem notificação da menstruação prevista (existe só o lembrete diário genérico de registro, opt-in: `docs/planos/lembrete-diario-do-ciclo.md`). O treinador não registra data nem sintoma. Não há gráfico de sintomas nem relação automática entre sintoma e fase. Nada do ciclo fica no aparelho. O app não ajusta treino nem dieta por fase.
