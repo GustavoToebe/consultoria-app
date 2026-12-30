@@ -122,4 +122,20 @@ public final class PostDtos {
             return "ReferenciaResponse[creditos=" + creditos + "]";
         }
     }
+
+    /** Antes de gastar em "Ensinar com os seus posts": {@code maximo} é o teto deste envio. */
+    public record PrevisaoDoAprendizado(long minimo, long maximo, long disponivel, boolean leImagem) {
+    }
+
+    /**
+     * O que a IA achou nos posts, sem rótulo, para a pessoa editar. Nada está gravado. {@code creditos}: o cobrado.
+     */
+    public record Aprendizado(List<String> jeitoDeFalar, List<String> assuntos, List<String> formatos, List<String> evitar,
+                              long creditos) {
+
+        @Override
+        public String toString() {
+            return "Aprendizado[creditos=" + creditos + "]";
+        }
+    }
 }

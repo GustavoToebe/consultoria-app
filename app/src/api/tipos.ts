@@ -2911,7 +2911,7 @@ export interface IdentidadeDoAgente {
 }
 
 export type CategoriaDaPreferencia = 'TREINO' | 'DIETA' | 'APELIDO' | 'ESTILO';
-export type SecaoDoMetodo = 'DIVISAO' | 'VOLUME' | 'DESCANSO' | 'TECNICAS' | 'EXERCICIOS' | 'DIETA' | 'JEITO_DE_FALAR' | 'OUTROS';
+export type SecaoDoMetodo = 'DIVISAO' | 'VOLUME' | 'DESCANSO' | 'TECNICAS' | 'EXERCICIOS' | 'DIETA' | 'JEITO_DE_FALAR' | 'OUTROS' | 'POSTS';
 /** Um combinado do "Como eu trabalho", como `POST /agente/preferencias` o devolve. */
 export interface PreferenciaDoAgente {
   id: string;

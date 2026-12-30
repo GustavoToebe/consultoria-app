@@ -1,6 +1,6 @@
 # Posts: materiais, estilos, em alta, força do Over e aprender com os posts
 
-Situação: Em andamento · Onde: branches `posts-parte-4` a `posts-parte-7` (partes 2 e 3 em `posts-forca-do-over` e `posts-parte-3`, ainda fora da main) e `posts-materiais` na Central · Atualizado: 29/12/2026
+Situação: Em andamento · Onde: branches `posts-parte-4` a `posts-parte-8` (partes 2 e 3 em `posts-forca-do-over` e `posts-parte-3`, ainda fora da main) e `posts-materiais` na Central · Atualizado: 30/12/2026
 
 ## Objetivo
 Os Posts deixam de ficar sem assunto de madrugada e ganham materiais prontos com a marca, mais um estilo e um Over que escreve do
@@ -28,6 +28,8 @@ jeito do treinador. Oito partes, um pull request por parte, nesta ordem.
   - [ ] 6c. Vídeo e papel de parede animado (dependem da decisão sobre o ffmpeg e das bases)
 - [x] 7. "Em alta" e "Trazer um link ou print" (V563, sem biblioteca nova; branch `posts-parte-7`, detalhes em "Parte 7") — commit/run: —
 - [ ] 8. O Over aprende com os posts do treinador — commit/run: —
+  - [x] 8a. Servidor, contrato e regra pura (branch `posts-parte-8`, detalhes em "Parte 8") — commit/run: —
+  - [ ] 8b. Tela
 
 ## Parte 4: contrato
 
@@ -206,6 +208,43 @@ Aviso de privacidade, em "Com quem compartilhamos":
 4. Na VPS: `bash /opt/ecossistema/central-api-back/deploy/gravar-segredo.sh /opt/ecossistema/consultoria.env TREINOS_YOUTUBE_API_KEY`
    e depois `bash /opt/ecossistema/central-api-back/deploy/recriar.sh consultoria api`.
 
+## Parte 8: o Over aprende com os posts
+
+Regra e rotas em `docs/regras/api-importacao-vitrine-e-inscricao.md` (Posts). Memória: seção nova `POSTS` do "Como eu trabalho",
+sem migration e sem outro lugar de memória.
+
+### Para a tela (8b)
+- Entrada "Ensinar com os seus posts" em Posts, só com o assistente disponível e `POST_ALTERAR`, `AGENTE_USAR` e
+  `MARCA_ALTERAR`; na sessão de suporte, não aparece.
+- Um campo por legenda (legenda tem linha em branco; um campo só não separa) e prints de 5 a 20 ao todo. Cada print vira JPG no
+  aparelho antes do envio (`prepararFoto` com `bytesMaximo: bytesPorPrint(n)`: o proxy corta o envio em 6 MiB, então sem mudança
+  no Caddy); sem `leImagem`, sem print. Regras em `dominio/aprenderComPosts`.
+- Previsto (`previsaoDoAprendizado`), confirmação, `aprenderComPosts` com o botão travado. Quatro grupos editáveis e
+  "Usar nos meus posts" (`textoDaSecaoDosPosts` em `salvarSecaoDoMetodo('POSTS', {texto, versao})`, com a `versao` de
+  `comoEuTrabalho()`). Erro "Linha N" é da linha do texto montado (`erroComALinha` mostra o trecho).
+- Antes de cobrar, compare `total` e `maximo` de `comoEuTrabalho()`: o resultado tem até 14 linhas e, perto dos 100 combinados,
+  a pessoa pagaria e receberia `AGENTE_PREFERENCIAS_LIMITE` ao confirmar. "Refazer" substitui; "Apagar" salva texto vazio, com painel
+  de confirmação.
+- Sair antes de "Usar nos meus posts" perde a leitura já paga: avisar.
+- "O que o Over lê não fica guardado; os prints são apagados depois da leitura."
+- A aba "Como eu trabalho" passa a mostrar a seção "Nos meus posts" sem mudança de código; o "vale em toda conversa" do topo não
+  vale para ela (ajustar o texto). A Ajuda desta função entra com a tela.
+
+### Decisões desta parte (Claude, a confirmar)
+- 5 a 20 é o total, legendas mais prints. O resultado é da consultoria, não de cada membro.
+- Gravar (e ler) pede `MARCA_ALTERAR`, como os demais combinados do Over.
+- A seção vale só na escrita de post, nunca na conversa.
+- Modelo Haiku, como na leitura do print; a força do Over não muda o preço.
+- Dados de aluno: saem o contato e o nome completo antes de enviar; linha com o primeiro nome de aluno é descartada. **Nome de
+  quem não é aluno** só o pedido à IA e a conferência do treinador seguram. No print, o nome vai à IA como está na imagem.
+- As travas dos combinados recusam palavras como "público", "publicar" e "regra": a linha da IA com elas é descartada antes de
+  aparecer, e a editada pela pessoa dá erro na linha.
+
+### Termos e privacidade: texto proposto (NÃO publicado)
+Junto do texto da parte 7, em "Com quem compartilhamos":
+> **Seus posts.** Em "Ensinar com os seus posts", as legendas e os prints que você envia vão ao provedor de IA para serem lidos e
+> não são guardados. Guardamos só o que você confirmar em "Usar nos meus posts".
+
 ## Fora do escopo
 - "Conectar o Instagram" (parte 8): depende da liberação da Meta e não aparece na tela.
 
@@ -215,5 +254,6 @@ Aviso de privacidade, em "Com quem compartilhamos":
 - Parte 7: com a chave em produção, conferir `em_alta_do_dia` no dia seguinte.
 - Parte 1: conferir em produção se a busca do dia rodou (tabela `tema_do_dia` e o log "Temas do dia").
 - Parte 4: no celular, conferir num aparelho o "Compartilhar" de imagem e de vídeo (só a web foi testada).
+- Parte 8: a tela (8b) e aprovar o texto de privacidade proposto em "Parte 8".
 - Parte 4: a Central sobe antes do app (sem a rota o job só registra o 404 e mantém o que tem).
 - Parte 4: conferir em produção se `TREINOS_FOTOS_HABILITADO` está ligado; sem o bucket a aba fica vazia.

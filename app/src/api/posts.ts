@@ -113,6 +113,10 @@ export interface EmAlta { data: string | null; atualizadoEm: string | null; iten
 /** `leImagem` falso: a leitura de imagem está desligada no servidor. */
 export interface PrevisaoDaReferencia { creditosDoPrint: number; creditosDoLink: number; disponivel: number; leImagem: boolean }
 
+export interface PrevisaoDoAprendizado { minimo: number; maximo: number; disponivel: number; leImagem: boolean }
+/** O que a IA achou nos posts, sem rótulo, para a pessoa editar. `creditos`: o cobrado. */
+export interface Aprendizado { jeitoDeFalar: string[]; assuntos: string[]; formatos: string[]; evitar: string[]; creditos: number }
+
 /** Faixa de créditos de um pedido e quanto a consultoria ainda tem. */
 export interface ConsumoDaEscrita { minimo: number; maximo: number; disponivel: number; forca: ForcaDoOver }
 
@@ -133,6 +137,20 @@ export const previsaoDaReferencia = () => requisicao<PrevisaoDaReferencia>('/pos
  */
 export const lerReferencia = (dados: FormData) =>
   requisicao<{ resumo: string; creditos: number }>('/posts/referencia', { metodo: 'POST', corpoBruto: dados, limiteMs: 90_000, semRepetir: true });
+/**
+ * "Ensinar com os seus posts" (`POST_ALTERAR`, `AGENTE_USAR` e `MARCA_ALTERAR`; assistente ligado). `caracteres`: soma das
+ * legendas; `maximo` é o teto do que o envio pode custar.
+ */
+export const previsaoDoAprendizado = (caracteres: number, prints: number) =>
+  requisicao<PrevisaoDoAprendizado>(`/posts/aprendizado/previsao?caracteres=${caracteres}&prints=${prints}`);
+/**
+ * `dados`: FormData com um campo `legenda` por legenda e um `arquivo` (JPG ou PNG) por print, de 5 a 20 posts ao todo; o envio
+ * inteiro não passa de 6 MiB (`dominio/aprenderComPosts.bytesPorPrint`). Nada é gravado: para valer, salve com `salvarSecaoDoMetodo('POSTS', ...)` (`dominio/aprenderComPosts`). Repetir lê e
+ * cobra de novo. 422 `APRENDIZADO_INVALIDO`, `APRENDIZADO_RECUSADO`, `APRENDIZADO_PRINT_DESLIGADO` ou `FONTE_*`; 409
+ * `CREDITOS_IA_ESGOTADOS`; 429 `DESENHO_OCUPADO`; 502 `POST_IA_FALHOU`. Falha e recusa não cobram.
+ */
+export const aprenderComPosts = (dados: FormData) =>
+  requisicao<Aprendizado>('/posts/aprendizado', { metodo: 'POST', corpoBruto: dados, limiteMs: 150_000, semRepetir: true });
 /** 422 `POST_INVALIDO` com `fieldErrors`; 409 `POSTS_LIMITE`. */
 export const criarPost = (corpo: DadosDoPost) => requisicao<Post>('/posts', { metodo: 'POST', corpo, semRepetir: true });
 export const buscarPost = (id: string) => requisicao<Post>(`/posts/${seg(id)}`);

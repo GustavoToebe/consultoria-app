@@ -66,7 +66,7 @@ public class ReferenciaService {
     /** Nome com ponto e final de letras: fora endereço IP, {@code localhost} e nome de rede interna. */
     private static final Pattern DOMINIO = Pattern.compile("(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,24}");
     private static final Pattern INTERNO = Pattern.compile(".*\\.(?:local|localhost|internal|lan|home|arpa|test|invalid)");
-    private static final Pattern ARROBA = Pattern.compile("(?<![\\p{L}\\p{N}])@[\\p{L}\\p{N}_.]*[\\p{L}\\p{N}_]");
+    static final Pattern ARROBA = Pattern.compile("(?<![\\p{L}\\p{N}])@[\\p{L}\\p{N}_.]*[\\p{L}\\p{N}_]");
     private static final Pattern FRASES = Pattern.compile("(?<=[.!?])\\s+");
 
     private static final String REGRAS = """
