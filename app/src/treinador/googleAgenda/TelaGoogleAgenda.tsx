@@ -224,6 +224,7 @@ function CartaoDaConta({ conexao: c, problema, ocupado, offline, aoConectar, aoS
           <Botao rotulo="Desconectar" tipo="perigoTexto" Icone={Unplug} aoTocar={aoDesconectar} desabilitado={!!bloqueio} motivo={bloqueio} />
         </LinhaDeAcoes>
       ) : cartao.acao === null ? null : Platform.OS === 'web' ? <>
+        {['DESCONECTADA', 'NAO_TERMINOU'].includes(c.situacao) ? <Texto variante="suave">Ao conectar, criamos no seu Google uma agenda separada, chamada “Overtraining”.</Texto> : null}
         <Texto variante="suave">O Google abre para você autorizar e depois traz você de volta para cá.</Texto>
         <LinhaDeAcoes>
           <Botao rotulo={cartao.rotulo} tipo="primario" Icone={CalendarPlus} carregando={ocupado === 'conectar'} aoTocar={aoConectar} desabilitado={!!bloqueio} motivo={bloqueio} />

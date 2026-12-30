@@ -105,6 +105,7 @@ for (const largura of [390, 1280]) {
       await expect(page.getByText('Ao criar lá, escolha essa agenda', { exact: false })).toBeVisible();
       await expect(page.getByText('compromissos em que você é o responsável', { exact: false })).toBeVisible();
       await expect(page.getByText('os compromissos delas não aparecem no Overtraining.', { exact: false })).toBeVisible();
+      await expect(page.getByText('criamos no seu Google uma agenda separada', { exact: false })).toBeVisible();
       await expect(page.getByText('Não apareceu no celular?', { exact: false })).toHaveCount(0);
       await expect(interruptor(page)).toBeDisabled();
       await expect(page.getByText('Dá para mudar depois de conectar.', { exact: true })).toBeVisible();
