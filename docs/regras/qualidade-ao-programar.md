@@ -57,6 +57,7 @@ Outro agente, que não fez, lê a mudança procurando erro antes de seguir. Obri
 |---|---|---|---|---|
 | 30/12 | Colunas iguais na ficha (#610) | A tabela de lesões pulava à vista e o e2e `ficha-lesoes-tabela` falhou no lote | 4: não se rodou a e2e de todas as telas que usam a peça | Script de afetados |
 | 30/12 | Correção do salto das colunas (#609) | "Abrir acesso ao app" rolava uma vez e a troca de coluna tirava o bloco da tela | 4: a correção subiu sem rodar `acesso-aluno` | Script de afetados; a rolagem espera as colunas assentarem |
+| 30/12 | Rolagem que espera as colunas (#609) | Na tela estreita (uma coluna) o `?secao=acesso` ficava preso no endereço; `cadastro-aluno` falhou na CI | 4: de novo se subiu rodando só o teste que tinha falhado | Segunda vez do mesmo tipo: vira teste automático (o script de afetados passa a rodar antes de subir) |
 
 ## Correção urgente
 Erro no ar pode pular o lote, mas **não** pula o teste que falhava, a revisão e a CI verde.
