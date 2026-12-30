@@ -1,5 +1,6 @@
 import { Directory, File, Paths } from 'expo-file-system';
 
+import { bytesDoBlob } from '../../../api/bytesDoBlob';
 import { novoUid } from '../../../dominio/uid';
 import { excluirDoBackup } from '../../../offline/excluirDoBackup';
 
@@ -55,7 +56,7 @@ export async function abrirParaAjustar(usuarioId: string, foto: Blob): Promise<{
   destino.create({ intermediates: true, idempotent: true });
   await excluirDoBackup(raiz().uri);
   const arquivo = new File(destino, `${novoUid()}.jpg`);
-  arquivo.write(new Uint8Array(await foto.arrayBuffer()));
+  arquivo.write(new Uint8Array(await bytesDoBlob(foto)));
   return { uri: arquivo.uri, descartar: () => apagarTemporaria(arquivo.uri) };
 }
 
