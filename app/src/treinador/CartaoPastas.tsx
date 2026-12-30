@@ -1,3 +1,4 @@
+import { useHojeIso } from '../aluno/useDiaDeHoje';
 import { PERMISSOES_DO_PLANO } from '../dominio/permissoes';
 import { podeAplicarModelo, podeSalvarPastaComoModelo, temAcaoNoMenuDaPasta } from '../dominio/modelos';
 import { Permitido } from '../ui/Permitido';
@@ -110,11 +111,12 @@ interface PropsPastas {
  * coloca onde quiser.
  */
 export function useRenovarPasta(diasAtualizacao: number | null, aoRenovar: () => void) {
+  const hoje = useHojeIso();
   const { height } = useWindowDimensions();
   const [renovar, setRenovar] = useState<PastaResumo | null>(null);
   const [finalizarOrigem, setFinalizarOrigem] = useState(FINALIZAR_ORIGEM_INICIAL);
   const [erro, setErro] = useState<unknown>(null);
-  const dados = renovar ? dadosDaRenovacao(renovar, hojeIso(), diasAtualizacao) : null;
+  const dados = renovar ? dadosDaRenovacao(renovar, hoje, diasAtualizacao) : null;
   const copia = useCopiaDaPasta({
     origem: dados?.erro ? null : renovar,
     dados: { titulo: dados?.titulo ?? '', inicio: dados?.inicio ?? null, fim: dados?.fim ?? null },
@@ -149,6 +151,7 @@ export function useRenovarPasta(diasAtualizacao: number | null, aoRenovar: () =>
  * período da pasta acompanha os rascunhos dos planos dela; replicar a pasta copia todos para o próximo ciclo.
  */
 export function CartaoPastas({ alunoId, alunoNome = '', diasAtualizacao = null, aoGravarPeso, aoMudar, geracao: geracaoExterna = 0, pastaInicialId, acompanhamento }: PropsPastas) {
+  const hoje = useHojeIso();
   const { pode, temFuncionalidade } = useSessao();
   // A lista e a vigente vêm da busca do Resumo da ficha (`acompanhamento`), que já traz as duas: o cartão só busca sozinho
   // sem ela ou com ela em erro. Toda mudança de pasta daqui passa por `recarregar`, que chama `aoMudar` (a ficha refaz a
@@ -238,7 +241,6 @@ export function CartaoPastas({ alunoId, alunoNome = '', diasAtualizacao = null, 
     recarregar();
   };
   const podePublicarAlgo = pode(PERMISSOES_DO_PLANO.treino.publicar) || pode(PERMISSOES_DO_PLANO.dieta.publicar);
-  const hoje = hojeIso();
   // Cabeçalho da Folha (27/11): o título é a pasta pelo período, nunca o nome técnico; um selo só na linha de situação.
   const tituloDaAberta = aberta ? tituloDaFolhaDaPasta(aberta, hoje) : '';
   const situacaoDaAberta = aberta ? situacaoDaPasta(aberta, dados ?? [], aberta.id === idDaVigente, hoje) : null;
@@ -461,10 +463,11 @@ function FolhaPasta({ alunoId, modo, diasAtualizacao, pastas, historico, aoCopia
   alunoId: string; modo: Modo; diasAtualizacao: number | null; pastas: readonly PastaResumo[]; historico: readonly Atualizacao[];
   aoCopiar: (pasta: PastaResumo) => void; aoFechar: () => void; aoSalvar: () => void;
 }) {
+  const hoje = useHojeIso();
   const { avisar } = useAviso();
   const origem = modo.tipo === 'nova' ? null : modo.pasta;
   const origens = modo.tipo === 'nova' ? pastasParaCopiarNaNova(pastas) : [];
-  const sugestao = modo.tipo === 'replicar' && origem ? proximoPeriodo(origem) : modo.tipo === 'nova' ? periodoInicial(hojeIso(), diasAtualizacao) : null;
+  const sugestao = modo.tipo === 'replicar' && origem ? proximoPeriodo(origem) : modo.tipo === 'nova' ? periodoInicial(hoje, diasAtualizacao) : null;
   const [titulo, setTitulo] = useState(modo.tipo === 'editar' && origem ? origem.titulo : '');
   const [inicio, setInicio] = useState(sugestao ? sugestao.inicio : origem && modo.tipo === 'editar' ? dataParaTela(origem.inicio) : '');
   const [fim, setFim] = useState(sugestao ? sugestao.fim : origem && modo.tipo === 'editar' ? dataParaTela(origem.fim) : '');
@@ -605,7 +608,7 @@ function FolhaPasta({ alunoId, modo, diasAtualizacao, pastas, historico, aoCopia
         </View>
       ) : null}
       {modo.tipo === 'editar' && enviadaEm ? (
-        <Alerta tom="atencao" texto={`Esta pasta já tem uma atualização enviada em ${dataSemAnoCorrente(enviadaEm, hojeIso())}. Para um novo ciclo, prefira Copiar para outro período.`}>
+        <Alerta tom="atencao" texto={`Esta pasta já tem uma atualização enviada em ${dataSemAnoCorrente(enviadaEm, hoje)}. Para um novo ciclo, prefira Copiar para outro período.`}>
           <View style={estilos.fimManual}>
             <Botao rotulo="Copiar para outro período" tipo="secundario" Icone={Copy} aoTocar={() => aoCopiar(modo.pasta)} />
           </View>

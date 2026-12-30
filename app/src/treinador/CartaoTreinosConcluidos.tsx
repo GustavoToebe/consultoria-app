@@ -2,8 +2,9 @@ import { CheckCheck, Dumbbell } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useHojeIso } from '../aluno/useDiaDeHoje';
 import { desmarcarTreinoVisto, marcarTreinosVistos, marcarTreinoVisto, sessoesConcluidasDoAlunoParaTreinador } from '../api/rotas';
-import { dataHoraParaTela, hojeIso, somarDias } from '../dominio/formatos';
+import { dataHoraParaTela, somarDias } from '../dominio/formatos';
 import { textoDosMarcados, treinosParaVer } from '../dominio/painelDoTreinoConcluido';
 import { textoDoTotalDeTreinos, treinosConcluidos } from '../dominio/retornoDoTreinador';
 import { useSessao } from '../sessao/SessaoProvider';
@@ -26,8 +27,7 @@ const DIAS = 14;
 const MARCAR_TODOS = 'Marcar todos como vistos';
 
 /** A chave e a busca do cartão (as mesmas do pré-carregamento da ficha). */
-export function consultaDosTreinosConcluidos(alunoId: string) {
-  const hoje = hojeIso();
+export function consultaDosTreinosConcluidos(alunoId: string, hoje: string) {
   return { hoje, chave: `treinos-concluidos:${alunoId}:${hoje}`, buscar: () => sessoesConcluidasDoAlunoParaTreinador(alunoId, somarDias(hoje, -(DIAS - 1)), hoje) };
 }
 
@@ -42,7 +42,7 @@ export function consultaDosTreinosConcluidos(alunoId: string) {
 export function CartaoTreinosConcluidos({ alunoId, esticar }: { alunoId: string; esticar?: boolean }) {
   const { pode, usuario } = useSessao();
   const { avisar } = useAviso();
-  const consulta = consultaDosTreinosConcluidos(alunoId);
+  const consulta = consultaDosTreinosConcluidos(alunoId, useHojeIso());
   const { hoje } = consulta;
   const { dados, erro, recarregar, definir } = useCarregarDaFicha(consulta.chave, consulta.buscar);
   /** O id do treino que está salvando o "Visto", ou `todos`. */

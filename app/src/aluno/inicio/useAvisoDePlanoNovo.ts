@@ -7,6 +7,7 @@ import {
   chaveDoPlanoVisto, destinoDoPlanoNovo, lerVersoesVistas, planosNovos, precisaDaBase, TITULO_DO_PLANO_NOVO,
   versoesParaGravar, type TipoDoPlanoNovo, type VersoesAtuais,
 } from '../../dominio/avisoDePlanoNovo';
+import { useAluno } from '../../offline/AlunoProvider';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useCarregar } from '../../ui/useCarregar';
 import { subtituloDoPlanoNovo } from '../../dominio/avisosDoInicio';
@@ -20,6 +21,7 @@ import type { Aviso } from './CartaoDeAviso';
  */
 export function useAvisoDePlanoNovo({ atuais, publicadoEm }: { atuais: VersoesAtuais; publicadoEm: Partial<Record<TipoDoPlanoNovo, string | null>> }): Aviso | null {
   const { usuario } = useSessao();
+  const { atualizarPlano } = useAluno();
   const chave = usuario ? chaveDoPlanoVisto(usuario.id) : null;
   const leitura = useCarregar(chave, (c) => AsyncStorage.getItem(c));
   const { definir } = leitura;
@@ -52,7 +54,7 @@ export function useAvisoDePlanoNovo({ atuais, publicadoEm }: { atuais: VersoesAt
     detalhe: subtituloDoPlanoNovo(quando),
     Icone: Dumbbell,
     cor: 'acao',
-    acao: { rotulo: 'Ver o plano', aoTocar: () => { marcarVisto(); router.push(destinoDoPlanoNovo(novos)); } },
+    acao: { rotulo: 'Ver o plano', aoTocar: () => { marcarVisto(); void atualizarPlano(); router.push(destinoDoPlanoNovo(novos)); } },
     dispensar: { rotulo: 'Fechar o aviso do plano novo', aoTocar: marcarVisto },
   };
 }

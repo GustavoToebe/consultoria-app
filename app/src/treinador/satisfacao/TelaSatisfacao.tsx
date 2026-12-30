@@ -4,8 +4,8 @@ import { Send, Settings2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { configuracaoDaSatisfacao, painelDaSatisfacao, pedirAvaliacao, salvarSatisfacao, type ConfiguracaoDaSatisfacao as Configuracao } from '../../api/satisfacao';
-import { hojeEmBrasilia } from '../../dominio/financeiro';
 import {
   AVISO_DESLIGADA, AVISO_POUCAS_RESPOSTAS, estadoDaTelaDeSatisfacao, lerEnderecoDaSatisfacao, linhaDaTaxa, motivoDeAlterarConfiguracao, motivoDeQuemPede,
   PERIODO_PADRAO, PERIODOS, periodoDaChave, textoDoPedido, type ChaveDoPeriodo,
@@ -44,12 +44,13 @@ type PassoAPasso = 'nao' | 'aberto' | 'concluido';
  * `SATISFACAO_ALTERAR` e não ter a trava "Só os próprios alunos" (a API nega o PUT da configuração, a prévia e o envio).
  */
 export function TelaSatisfacao() {
+  const hoje = useHojeEmBrasilia();
   const { pode, soAlunosProprios } = useSessao();
   const { avisar } = useAviso();
   const podeAlterar = pode('SATISFACAO_ALTERAR');
   const parametros = useLocalSearchParams<{ periodo?: string; filtro?: string; pagina?: string }>();
   const { periodo: chaveDoPeriodo, filtro, pagina } = lerEnderecoDaSatisfacao(parametros);
-  const periodo = periodoDaChave(chaveDoPeriodo, hojeEmBrasilia());
+  const periodo = periodoDaChave(chaveDoPeriodo, hoje);
 
   const config = useCarregar('satisfacao-configuracao', () => configuracaoDaSatisfacao());
   const painel = useCarregar(`satisfacao-painel:${JSON.stringify(periodo)}`, () => painelDaSatisfacao(periodo));

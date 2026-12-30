@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { AppState, View } from 'react-native';
 
 import { diaDaSemana } from '../../dominio/agenda';
-import { dataParaTela, hojeIso } from '../../dominio/formatos';
+import { dataParaTela } from '../../dominio/formatos';
 import { treinosSemSalvar, type SerieDigitada } from '../../dominio/preenchidas';
 import { textoDaCarga, type UnidadeDeCarga } from '../../dominio/unidadeDeCarga';
 import { useAluno } from '../../offline/AlunoProvider';
@@ -13,6 +13,7 @@ import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { espaco } from '../../tema/tokens';
 import { Texto } from '../../ui/Texto';
 import { useUnidadeDeCarga } from '../../ui/unidadeDeCargaEmUso';
+import { useHojeIso, useMinuto } from '../useDiaDeHoje';
 import { AindaTreinando } from './AindaTreinando';
 import { ehTelaDaExecucao } from './TreinoEmAndamento';
 
@@ -33,6 +34,8 @@ export function linhaDaDigitada({ rascunho: r }: SerieDigitada, unidade: Unidade
  * execução. "Agora não" pergunta de novo na próxima abertura.
  */
 export function TreinoDeOutroDia() {
+  const hoje = useHojeIso();
+  const minuto = useMinuto();
   const { rascunhosDeSerie, registroDe, salvarPreenchidas, descartarRascunhos, carregando } = useAluno();
   const { avisar } = useAviso();
   const unidade = useUnidadeDeCarga();
@@ -45,7 +48,7 @@ export function TreinoDeOutroDia() {
     return () => assinatura.remove();
   }, []);
   const treino = carregando || adiado || execucao ? undefined
-    : treinosSemSalvar(rascunhosDeSerie, (ref) => !!registroDe(ref.planoVersaoId, ref.serieUid, ref.data)?.concluida, hojeIso(), new Date())[0];
+    : treinosSemSalvar(rascunhosDeSerie, (ref) => !!registroDe(ref.planoVersaoId, ref.serieUid, ref.data)?.concluida, hoje, new Date(minuto))[0];
   if (!treino) return <AindaTreinando />;
 
   const chaves = treino.series.map((s) => s.chave);

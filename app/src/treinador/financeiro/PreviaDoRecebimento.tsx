@@ -6,7 +6,7 @@ import { ConteudoDoMeuPlano } from '../../aluno/financeiro/CartaoMeuPlano';
 import { ConteudoDoAcessoPausado } from '../../aluno/financeiro/ConteudoDoAcessoPausado';
 import { pagamentoDoAluno } from '../../aluno/financeiro/pagamentoDoAluno';
 import { BlocoDaConta, SecaoDaConta } from '../../aluno/conta/SecaoDaConta';
-import { hojeEmBrasilia } from '../../dominio/financeiro';
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import {
   comInfinitePayDeExemplo, FALTA_SALVAR_A_INFINITETAG, faltaSalvarAInfiniteTag, financeiroDeExemplo, oQueFaltaNaPrevia, podeCompararComInfinitePay, resumoDaPrevia,
   SITUACOES_DA_PREVIA, WHATSAPP_DE_EXEMPLO, type FormasNaTela, type SituacaoDaPrevia,
@@ -45,6 +45,7 @@ export function PreviaDoRecebimento({ formas, naoSalvo, aoIrParaATag }: {
   /** Leva ao campo da InfiniteTag; ausente para quem só lê (não há campo, nem o que configurar). */
   aoIrParaATag?: () => void;
 }) {
+  const hoje = useHojeEmBrasilia();
   const { cores, bordas } = useTema();
   const { pagarNoIos, pagarNoAndroid } = useSessao();
   const [situacao, setSituacao] = useState<SituacaoDaPrevia>('A_VENCER');
@@ -55,7 +56,7 @@ export function PreviaDoRecebimento({ formas, naoSalvo, aoIrParaATag }: {
   // Configurou de verdade com o exemplo aberto: a prévia volta sozinha ao que está na tela.
   const exemplo = comparar && verExemplo;
   const mostradas = exemplo ? comInfinitePayDeExemplo(formas) : formas;
-  const dados = financeiroDeExemplo(situacao, mostradas, hojeEmBrasilia());
+  const dados = financeiroDeExemplo(situacao, mostradas, hoje);
   const pagamento = pagamentoDoAluno(dados, 'web', {});
   const resumo = resumoDaPrevia(situacao, dados.abertas.flatMap((c) => pagamento.acoesDaCobranca(c)));
   const celular = avisoDoCelular({ pagarNoIos, pagarNoAndroid });

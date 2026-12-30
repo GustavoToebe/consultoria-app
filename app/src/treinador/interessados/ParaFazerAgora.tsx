@@ -2,9 +2,9 @@ import { BadgeCheck, CalendarClock, CalendarX2, CircleCheck, Hourglass, Inbox, R
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import type { AcaoParaFazer, ItemParaFazer, MotivoParaFazer } from '../../api/inscricoesTipos';
 import { paraFazerAgora } from '../../api/rotas';
-import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
 import { ACAO_PARA_FAZER, detalheDoParaFazer, seloDoParaFazer } from '../../dominio/atendimentoDoDia';
 import { linkDoWhatsApp } from '../../dominio/inscricoes';
 import { useSessao } from '../../sessao/SessaoProvider';
@@ -46,6 +46,7 @@ export function ParaFazerAgora({ meus, rodada, aoAbrir }: {
   rodada: number;
   aoAbrir: (id: string, pedido?: PedidoDaFolha) => void;
 }) {
+  const hoje = useHojeEmBrasilia();
   const { pode } = useSessao();
   const { cores } = useTema();
   const abrirWhatsApp = useAbrirWhatsApp();
@@ -53,7 +54,6 @@ export function ParaFazerAgora({ meus, rodada, aoAbrir }: {
   const [todos, setTodos] = useState(false);
   const soMeus = escolha ? escolha === 'meus' : meus;
   const fila = useCarregar(`para-fazer|${soMeus}|${todos}|${rodada}`, () => paraFazerAgora(soMeus, todos ? TODOS : NO_CARTAO));
-  const hoje = hojeEmBrasilia();
   const dados = fila.dados;
   const itens = dados?.itens.slice(0, todos ? TODOS : NO_CARTAO) ?? [];
 

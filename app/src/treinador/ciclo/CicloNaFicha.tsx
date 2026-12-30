@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { cicloDoAluno, consultoria, listarPastas } from '../../api/rotas';
 import type { DiaDeCicloApi } from '../../api/tipos';
 import {
-  configDoCiclo, contarSintomas, ehCicloNatural, faseNaData, fasesNoPeriodo, hojeDoCiclo, janelasPrevistas, momentoNaData, ROTULO_DA_COLICA,
+  configDoCiclo, contarSintomas, ehCicloNatural, faseNaData, fasesNoPeriodo, janelasPrevistas, momentoNaData, ROTULO_DA_COLICA,
   ROTULO_DA_FASE, ROTULO_DO_FLUXO, ROTULO_DO_SINTOMA, textoDaContagem, textoDaLeitura, textoDaPrevisao, textoDoMomentoInformado,
   type FaixaDoGrafico,
 } from '../../dominio/cicloMenstrual';
@@ -62,8 +63,8 @@ export function LinhaDoCicloNaFicha({ alunoId, sexo }: { alunoId: string; sexo?:
 
 /** Folha só de leitura: calendário, histórico e, quando ela libera tudo, o dia tocado e os momentos. O treinador não grava. */
 export function FolhaDoCiclo({ alunoId, aoFechar }: { alunoId: string; aoFechar: () => void }) {
+  const hoje = useHojeEmBrasilia();
   const ciclo = useCicloDoTreinador(alunoId);
-  const hoje = hojeDoCiclo();
   const [mes, setMes] = useState(`${hoje.slice(0, 8)}01`);
   const [dia, setDia] = useState<string | null>(null);
   const dados = ciclo.dados;

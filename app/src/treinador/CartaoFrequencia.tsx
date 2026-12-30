@@ -1,8 +1,8 @@
 import { StyleSheet, View } from 'react-native';
 
+import { useHojeIso } from '../aluno/useDiaDeHoje';
 import { execucoesDoAluno, listarPastas, listarPlanos, mobilidadeFeitaDoAluno, pastaVigenteDoAluno, versaoPlano } from '../api/rotas';
 import type { ConteudoTreino, PastaResumo } from '../api/tipos';
-import { hojeIso } from '../dominio/formatos';
 import { frequenciaDe, planejarFrequencia, resumoDaFrequencia, treinosPrevistosNaSemana, type Frequencia } from '../dominio/frequencia';
 import { diasComAlgoFeito } from '../dominio/mobilidadeFeita';
 import { useSessao } from '../sessao/SessaoProvider';
@@ -75,9 +75,9 @@ export function consultaDosTreinosPrevistos(alunoId: string, pastaId: string) {
  * treinos da semana, da semana passada e da pasta (e o último registro da semana e da pasta), mais a lista de pastas. `geracao` muda quando a ficha altera as pastas.
  */
 export function useAcompanhamentoDoAluno(alunoId: string, geracao = 0) {
+  const hoje = useHojeIso();
   const { pode } = useSessao();
   const lerRegistros = pode('REGISTRO_LER');
-  const hoje = hojeIso();
   const c = consultaDoAcompanhamento(alunoId, hoje, lerRegistros, geracao);
   const carga = useCarregarDaFicha(c.chave, c.buscar);
   // A busca anterior continua na tela até a nova chegar: só vale a do aluno em tela.
@@ -98,12 +98,12 @@ export function CartaoFrequencia({ alunoId, acompanhamento, comMobilidade, estic
   /** Cresce até a base de quem o contém (a linha das contagens, ou o fim de uma pilha da ficha); `false` no meio de uma pilha. */
   esticar?: boolean;
 }) {
+  const hoje = useHojeIso();
   const { pode } = useSessao();
   const destaques = useDestaques();
   const { dados, erro, recarregar } = acompanhamento;
   const f = dados?.frequencia ?? null;
   const vigente = dados?.pasta ?? null;
-  const hoje = hojeIso();
   // Sem permissão, sem o resumo da ficha (o erro dele já aparece aqui) ou sem pasta vigente, nada a buscar.
   const cMob = vigente ? consultaDaMobilidadeFeita(alunoId, vigente.id, hoje) : null;
   const mob = useCarregarDaFicha(comMobilidade && cMob && !erro ? cMob.chave : null, () => cMob!.buscar());

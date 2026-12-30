@@ -2,9 +2,10 @@ import { Ellipsis, Pencil, Plus, Weight } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { useHojeIso } from '../aluno/useDiaDeHoje';
 import type { FotoDaLinha } from '../api/tipos';
 import { blocosDeFotos, haQuantoTempoDaFoto, type BlocoDeFotos } from '../dominio/blocosDeFotos';
-import { dataParaTela, hojeIso } from '../dominio/formatos';
+import { dataParaTela } from '../dominio/formatos';
 import { pesoComCasas } from '../dominio/variacaoDoPeso';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, RAIO } from '../tema/tokens';
@@ -80,13 +81,14 @@ export function ListaDeFotos({ fotos, todas, baixar, aoAbrir, aoAbrirMenu, peso 
 }
 
 function Cabecalho({ bloco: b, diferenca, peso }: { bloco: BlocoDeFotos; diferenca: string | null; peso?: PesoNasFotos }) {
+  const hoje = useHojeIso();
   const { cores } = useTema();
   const data = dataParaTela(b.data);
   const editavel = peso?.podeEditar(b.data);
   return (
     <View style={estilos.cabecalho}>
       <Texto variante="bloco" nivel={3} numerico>{data}</Texto>
-      <Texto variante="suave">{haQuantoTempoDaFoto(b.data, hojeIso())}</Texto>
+      <Texto variante="suave">{haQuantoTempoDaFoto(b.data, hoje)}</Texto>
       {b.pesoKg !== null ? (
         <View style={estilos.peso}>
           {/* O selo se alinha ao topo sozinho: a caixa em volta o põe no meio da linha. */}

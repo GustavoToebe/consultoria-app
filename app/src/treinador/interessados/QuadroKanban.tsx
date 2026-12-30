@@ -3,9 +3,9 @@ import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import type { ContagensInscricoes, FiltroDaFila, InscricaoResumo, SituacaoInscricao } from '../../api/inscricoesTipos';
 import { etapaDaInscricao, listarInscricoes } from '../../api/rotas';
-import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
 import { textoDeTentativas } from '../../dominio/atendimentoDoDia';
 import { instanteRelativo } from '../../dominio/datasRelativas';
 import { textoDoDestaque } from '../../dominio/destaquesDaInscricao';
@@ -286,10 +286,10 @@ function CartaoDoQuadro({ item, arraste, movendo, aoAbrir, aoMover }: {
   aoAbrir: () => void;
   aoMover: () => void;
 }) {
+  const hoje = useHojeEmBrasilia();
   const { cores } = useTema();
   // Soltar depois de arrastar não pode valer também como clique (abriria a folha da inscrição por cima da mudança).
   const tocar = () => { if (!arraste.arrastouHaPouco()) aoAbrir(); };
-  const hoje = hojeEmBrasilia();
   const retorno = item.proximoRetorno;
   const seloRetorno = retorno ? seloDoRetorno(retorno.data, hoje) : null;
   const esfriando = seloEsfriando(item);

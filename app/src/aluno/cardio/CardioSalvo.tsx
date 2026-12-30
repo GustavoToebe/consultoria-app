@@ -2,7 +2,6 @@ import type { Href } from 'expo-router';
 import { Check, Share2, Trophy } from 'lucide-react-native';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { hojeEmBrasilia } from '../../dominio/financeiro';
 import { comemoracaoDoCardio, rotuloDoRitmo, semanaDoCardio } from '../../dominio/evolucaoDoCardio';
 import { chaveDoCardio, distanciaDoRegistro, ehDoPlano, ritmoDoRegistro, tempoDoCardio } from '../../dominio/registroDeCardio';
 import { useAluno } from '../../offline/AlunoProvider';
@@ -13,6 +12,7 @@ import { Botao } from '../../ui/Botao';
 import { Cartao } from '../../ui/Cartao';
 import { Texto } from '../../ui/Texto';
 import { caminhoDaSessao } from '../caminhosDoTreino';
+import { useHojeEmBrasilia } from '../useDiaDeHoje';
 import { caminhoDaImagem, rotuloDoTipo } from './alvoDoCardio';
 import { ALTURA_DO_BOTAO, EtapaDaJanela } from './EtapaDaJanela';
 import { NumerosDaSemana } from './SemanaDoCardio';
@@ -29,6 +29,7 @@ export function CardioSalvo({ registro, historico, noExercicio, aoFechar, aoIrPa
   aoFechar: () => void;
   aoIrPara: (caminho: Href) => void;
 }) {
+  const hoje = useHojeEmBrasilia();
   const { cores } = useTema();
   const { width } = useWindowDimensions();
   const { cardios, pacote } = useAluno();
@@ -37,7 +38,7 @@ export function CardioSalvo({ registro, historico, noExercicio, aoFechar, aoIrPa
   const [principal, ...outros] = recordes;
   const titulo = principal?.titulo ?? (comemoracao?.tipo === 'PRIMEIRO' ? comemoracao.titulo : 'Cardio salvo');
   // O recém-salvo entra uma vez só, já esteja ou não na lista.
-  const semana = semanaDoCardio([...cardios.filter((c) => chaveDoCardio(c) !== chaveDoCardio(registro)), registro], hojeEmBrasilia());
+  const semana = semanaDoCardio([...cardios.filter((c) => chaveDoCardio(c) !== chaveDoCardio(registro)), registro], hoje);
   const tempo = tempoDoCardio(registro.duracaoSeg);
   const [numero, unidade] = registro.distanciaM ? distanciaDoRegistro(registro.tipo, registro.distanciaM).split(' ') : [tempo];
   const ritmo = registro.distanciaM ? ritmoDoRegistro(registro.tipo, registro.duracaoSeg, registro.distanciaM) : null;

@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 
+import { useHojeEmBrasilia } from '../aluno/useDiaDeHoje';
 import { atalhosQueCabem, periodoDoAtalho } from '../dominio/atalhosDePeriodo';
 import { type RegraDeData, dataDaTelaNaFaixa } from '../dominio/datasValidas';
-import { hojeEmBrasilia } from '../dominio/financeiro';
 import { periodoDigitado, type Periodo } from '../dominio/filtrosComuns';
 import { dataDaTela, dataParaTela } from '../dominio/formatos';
 import { errosDoPeriodoDigitado } from '../dominio/painelDeFiltros';
@@ -106,9 +106,9 @@ export function usePeriodoDoFiltro({ rotulo, valor, aoMudar, osDois = false, max
 export function CamposDePeriodo({ rotulo = 'Período', valor, aoMudar, osDois, maximoDias, regra, nomeUnico }: RegrasDoCampo & {
   rotulo?: string; valor: Periodo; aoMudar: (p: Periodo) => void; nomeUnico?: boolean;
 }) {
+  const hoje = useHojeEmBrasilia();
   const p = usePeriodoDoFiltro({ rotulo, valor, aoMudar, osDois, maximoDias, regra });
   const campoDe = useRef<TextInput>(null);
-  const hoje = hojeEmBrasilia();
   return (
     <View style={estilos.periodo} role="group" aria-label={rotulo}>
       <Texto variante="rotulo">{rotulo}</Texto>

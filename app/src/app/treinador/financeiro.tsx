@@ -3,9 +3,10 @@ import { CircleCheck, Clock, Download, Hash, List, TriangleAlert } from 'lucide-
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { painelFinanceiro } from '../../api/rotas';
 import { REGRAS_DOS_SEGMENTOS } from '../../dominio/atalhosDeCobrancas';
-import { hojeEmBrasilia, periodoDoMes } from '../../dominio/financeiro';
+import { periodoDoMes } from '../../dominio/financeiro';
 import { podeChamarApi } from '../../dominio/permissoes';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco, LARGURA_LISTA } from '../../tema/tokens';
@@ -47,6 +48,7 @@ const ICONES_DOS_SEGMENTOS = [Clock, TriangleAlert, CircleCheck, List, Hash] as 
  * assinatura da consultoria, que fica em Assinatura e faturas.
  */
 export default function FinanceiroDoTreinador() {
+  const hoje = useHojeEmBrasilia();
   const { pode, soAlunosProprios } = useSessao();
   // A aba mora no endereço (`?aba=`): tocar numa aba é um passo do histórico, então o voltar a desfaz. Os filtros das
   // Cobranças e dos Lançamentos moram no endereço também (cada aba lê os seus); os mini-cartões do Início trazem o ponto
@@ -64,7 +66,7 @@ export default function FinanceiroDoTreinador() {
   // (`historicoFinanceiroParcial` só vem no `/financeiro/painel`). As abas não mostram mais a ressalva do histórico parcial nem
   // a frase dos registros disponíveis (25/11, pedido do Gustavo); o campo continua vindo da API. Falha aqui não esconde lista
   // nem bloqueia aba.
-  const mes = periodoDoMes(hojeEmBrasilia());
+  const mes = periodoDoMes(hoje);
   const painelDoMes = useCarregar(`financeiro-painel-do-mes|${mes.de}`, () => painelFinanceiro({ ...mes, meus: false }));
 
   return (

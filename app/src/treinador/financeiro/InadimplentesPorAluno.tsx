@@ -3,9 +3,9 @@ import { ClipboardCheck, Ellipsis, Handshake, UserRound } from 'lucide-react-nat
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import type { CobrancaResponse, Inadimplente, OrdemDosInadimplentes, PaginaInadimplentes } from '../../api/financeiroTipos';
 import { lembretesDaCobranca, listarCobrancasDoAluno, listarInadimplentes } from '../../api/rotas';
-import { hojeEmBrasilia } from '../../dominio/financeiro';
 import { centavosParaTela } from '../../dominio/formatos';
 import {
   atrasoDoAlunoParaTela, cobrancasEmAbertoParaTela, diasParaTela, lembreteNaColuna, nomeDoInadimplente, ORDENS_DOS_INADIMPLENTES,
@@ -56,6 +56,7 @@ export function InadimplentesPorAluno({ meus, aoMudar, inicial }: {
   /** A primeira página já buscada por quem abre (aba Cobranças): a lista aparece pronta, sem esqueleto no meio da troca. */
   inicial?: PaginaInadimplentes;
 }) {
+  const hoje = useHojeEmBrasilia();
   const { pode } = useSessao();
   const { avisar } = useAviso();
   const { width } = useWindowDimensions();
@@ -63,7 +64,6 @@ export function InadimplentesPorAluno({ meus, aoMudar, inicial }: {
   const podeAlterar = pode('FINANCEIRO_ALTERAR');
   const veFicha = pode('ALUNO_LER');
   const celular = width < LARGURA_MENU_LATERAL;
-  const hoje = hojeEmBrasilia();
 
   const [ordem, setOrdem] = useState<OrdemDosInadimplentes>('DIAS');
   // A página pertence ao filtro (escopo e ordem): trocar um dos dois volta à primeira sem efeito nem remontagem.

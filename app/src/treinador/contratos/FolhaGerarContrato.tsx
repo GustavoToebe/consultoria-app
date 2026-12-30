@@ -3,6 +3,7 @@ import { FileSignature, FileText, FileUp } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import {
   gerarContrato, gerarContratoPdf, LIMITES_DO_CONTRATO, listarModelosDeContrato, previaDoContratoDoAluno, type ContratoDetalhe,
   type OrigemDoContrato, type PdfEscolhido, type SignatarioDoContrato,
@@ -10,7 +11,6 @@ import {
 import { conferirPdfDaWeb, descartarPdf, escolherPdf, type PdfConferido } from '../../contratos/escolherPdf';
 import { tamanhoParaTela } from '../../dominio/assistenteDaImportacao';
 import { listarContratacoesDoAluno } from '../../api/rotas';
-import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
 import {
   contratacoesParaEscolher, faixaDoMenor, modalidadeDaContratacao, modeloPadraoDeContrato, motivoDaTagDesconhecida, NOTA_DO_MENOR, NOTA_DOS_MENORES, notaDasFaltas,
   podeCompletarOCadastro, podeCompletarOResponsavel, rotuloDaContratacao, temTagDesconhecida, TEXTO_DO_MENOR_SEM_FINANCEIRO, type FaixaDoMenor,
@@ -57,6 +57,7 @@ export function FolhaGerarContrato({ alunoId, dataNascimento, contratacaoInicial
   aoGerado: (c: ContratoDetalhe) => void;
   aoFechar: () => void;
 }) {
+  const hoje = useHojeEmBrasilia();
   const { cores } = useTema();
   const { avisar } = useAviso();
   const { pode, pagamentosHabilitados } = useSessao();
@@ -70,7 +71,7 @@ export function FolhaGerarContrato({ alunoId, dataNascimento, contratacaoInicial
   const comPdf = origem === 'PDF';
   const comContratacao = pagamentosHabilitados && pode('FINANCEIRO_LER');
   // Com o Financeiro desligado só o aluno assina (D12): nada de responsável na folha.
-  const faixa = pagamentosHabilitados ? faixaDoMenor(dataNascimento, hojeEmBrasilia()) : null;
+  const faixa = pagamentosHabilitados ? faixaDoMenor(dataNascimento, hoje) : null;
   const [quemAssina, setQuemAssina] = useState<SignatarioDoContrato>('ALUNO');
   // Vai o que a pessoa escolheu; para o menor o servidor decide (vai sem).
   const signatario = comContratacao && !faixa ? quemAssina : undefined;

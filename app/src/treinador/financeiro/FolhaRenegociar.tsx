@@ -2,9 +2,10 @@ import { Calculator, ListFilter } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View, type TextInput } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { previaDaRenegociacao, renegociarCobrancas, type PreviaDaRenegociacao, type PreviaDaRenegociacaoRequest } from '../../api/financeiroRenegociar';
 import type { CobrancaResponse } from '../../api/financeiroTipos';
-import { hojeEmBrasilia, referenciaDaCobranca, resumoDaCobranca, seloDaCobranca, seloDoTipoDaCobranca } from '../../dominio/financeiro';
+import { referenciaDaCobranca, resumoDaCobranca, seloDaCobranca, seloDoTipoDaCobranca } from '../../dominio/financeiro';
 import { centavosParaTela, dataParaTela } from '../../dominio/formatos';
 import {
   corpoDaPrevia, LIMITES_DA_RENEGOCIACAO, mesmaPrevia, oQueAcontece, quantasCobrancas, rotuloDoConfirmar, separarParaRenegociar,
@@ -62,6 +63,7 @@ export function FolhaRenegociar({ cobrancas, aoFechar, aoCancelar = aoFechar, ao
   /** Depois do sucesso (as renegociadas) ou de um 404/409 (lista vazia): quem chamou recarrega a lista. */
   aoMudar: (renegociadas: string[]) => void;
 }) {
+  const hoje = useHojeEmBrasilia();
   const { avisar } = useAviso();
   const { width } = useWindowDimensions();
   const [etapa, setEtapa] = useState<Etapa>(1);
@@ -94,7 +96,6 @@ export function FolhaRenegociar({ cobrancas, aoFechar, aoCancelar = aoFechar, ao
   const refVencimento = useRef<TextInput>(null);
   const refMotivo = useRef<TextInput>(null);
 
-  const hoje = hojeEmBrasilia();
   const separacao = separarParaRenegociar(cobrancas);
   const { entram } = separacao;
   const digitado = { acrescimoTexto: acrescimo, descontoTexto: desconto, parcelasTexto: parcelas, primeiroVencimentoTexto: vencimento, motivo };
