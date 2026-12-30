@@ -38,12 +38,10 @@ export function afetados(mudados, fontes) {
       usadoPor.get(alvo).add(arquivo);
     }
   }
-  const vistos = new Set(mudados);
-  const fila = [...mudados];
-  while (fila.length) {
-    for (const quem of usadoPor.get(fila.pop()) ?? []) {
-      if (!vistos.has(quem)) { vistos.add(quem); fila.push(quem); }
-    }
+  // Em largura: o valor é o número de passos até o arquivo mudado.
+  const vistos = new Map(mudados.map((a) => [a, 0]));
+  for (const [a, passos] of vistos) {
+    for (const quem of usadoPor.get(a) ?? []) if (!vistos.has(quem)) vistos.set(quem, passos + 1);
   }
   return vistos;
 }
@@ -76,6 +74,29 @@ export function comAuxiliares(spec, fontes) {
   return [...vistos].map((a) => fontes.get(a)).join('\n');
 }
 
+// Palavras que estão em tudo e não dizem qual é a peça.
+const GENERICAS = new Set(['aluno', 'alunos', 'treinador', 'index', 'cartao', 'tela', 'folha', 'lista', 'spec', 'test', 'layout', 'painel']);
+export const palavrasDe = (arquivo) => posix.basename(arquivo).replace(/\..*$/, '').split(/(?=[A-Z])|[-_[\]]/)
+  .map((p) => p.toLowerCase()).filter((p) => p.length >= 4 && !GENERICAS.has(p));
+
+/**
+ * Direto: o spec mudou (ou o auxiliar dele), ou abre uma tela a até 2 passos da mudança e tem no nome uma palavra da peça.
+ * Possível: chega à tela mudada por um caminho mais longo, ou só passa por ela. Os possíveis ficam para a CI.
+ */
+export function separarTelas(specs, mudados, v, fontes) {
+  const rotas = [...v].map(([a, passos]) => ({ rota: rotaDe(a), passos })).filter((r) => r.rota);
+  const palavras = new Set(mudados.flatMap(palavrasDe));
+  const diretos = [];
+  const possiveis = [];
+  for (const s of specs) {
+    const texto = comAuxiliares(s, fontes);
+    const citadas = rotas.filter((r) => citaRota(texto, r.rota));
+    if (v.get(s) <= 1 || (citadas.some((r) => r.passos <= 2) && palavrasDe(s).some((p) => palavras.has(p)))) diretos.push(s);
+    else if (v.has(s) || citadas.length) possiveis.push(s);
+  }
+  return { diretos, possiveis };
+}
+
 /** Classes Java de teste ligadas às classes mudadas: pelo nome, pelo pacote e pelo endereço dos controllers. */
 export function testesJava(mudados, principais, testes) {
   const nomeDe = (a) => posix.basename(a, '.java');
@@ -103,6 +124,11 @@ function proprio() {
   const v = afetados(['app/src/dominio/colunas.ts'], fontes);
   assert.ok(v.has('app/src/app/treinador/alunos/[id].tsx') && v.has('app/src/dominio/colunas.test.ts'));
   assert.ok(!v.has('app/src/outro.ts'), 'import type não conta');
+  assert.equal(v.get('app/src/app/treinador/alunos/[id].tsx'), 2);
+  const sp = separarTelas(['app/e2e/ficha-x.spec.ts', 'app/e2e/convites.spec.ts', 'app/e2e/agenda.spec.ts'], ['app/src/treinador/BlocosDaFicha.tsx'],
+    new Map([['app/src/treinador/BlocosDaFicha.tsx', 0], ['app/src/app/treinador/alunos/[id].tsx', 1]]),
+    new Map([['app/e2e/ficha-x.spec.ts', "goto('/treinador/alunos/abc')"], ['app/e2e/convites.spec.ts', "goto('/treinador/alunos/abc')"], ['app/e2e/agenda.spec.ts', "goto('/treinador/agenda')"]]));
+  assert.deepEqual(sp, { diretos: ['app/e2e/ficha-x.spec.ts'], possiveis: ['app/e2e/convites.spec.ts'] });
   const rota = rotaDe('app/src/app/treinador/alunos/[id].tsx');
   assert.ok(citaRota('page.goto(`/treinador/alunos/${ALUNO_ID}?aba=ficha`)', rota));
   assert.ok(citaRota("page.goto('/treinador/alunos')", rota), 'a lista leva à ficha');
@@ -158,16 +184,11 @@ function principal(ramo, base = 'origin/main') {
     const unidades = [...fontes.keys()].filter((a) => a.startsWith('app/src/') && /\.test\.tsx?$/.test(a));
     const tudo = doApp.find((a) => APP_INTEIRO.test(a));
     const v = afetados(doApp, fontes);
-    const rotas = [...v].map(rotaDe).filter(Boolean);
-    const telas = tudo ? specs : specs.filter((s) => {
-      if (v.has(s)) return true;
-      const texto = comAuxiliares(s, fontes);
-      return rotas.some((r) => citaRota(texto, r));
-    });
+    const { diretos, possiveis } = tudo ? { diretos: [], possiveis: specs } : separarTelas(specs, doApp, v, fontes);
     imprimir('Unidade (jest)', tudo ? unidades : unidades.filter((a) => v.has(a)));
-    imprimir('Telas (e2e)', telas);
+    imprimir('Telas DIRETAS (rode no PC)', diretos);
+    imprimir('Telas possíveis (ficam para a CI do PR em rascunho)', possiveis);
     if (tudo) console.log(`\nTudo por causa de ${tudo}.`);
-    if (telas.length > specs.length / 2) console.log(`\n${telas.length} de ${specs.length} telas: grande demais para o PC, a CI do PR em rascunho roda.`);
   }
 
   if (lista.some((a) => a.startsWith('api/'))) {

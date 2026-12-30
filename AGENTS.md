@@ -90,8 +90,8 @@ Detalhe em `docs/regras/qualidade-ao-programar.md`. Quem coordena manda estas re
 1. Antes: leia a regra e quem usa a peça; 5 linhas com o que muda, o que não pode mudar e o que pode quebrar; casos chatos.
 2. Um passo por vez, com typecheck e teste do arquivo; regra e conta começam pelo teste que falha.
 3. Tela: abra e olhe em 390 e 1366 px, com dado normal, vazio, enorme e com erro. Releia a própria mudança e faça commit pequeno.
-4. Antes de "pronto": junte a `main`, rode `node scripts/testes-afetados.mjs`, lint, unitários ligados e a e2e de **todas** as telas
-   afetadas; teste novo 5 vezes; correção vem com o teste que falhava. Relate o que rodou e o que não rodou.
+4. Antes de "pronto": junte a `main`, rode `node scripts/testes-afetados.mjs`, lint, unitários ligados e a e2e direta de **todas** as telas
+   afetadas (as possíveis ficam para a CI); teste novo 5 vezes; correção vem com o teste que falhava. Relate o que rodou e o que não rodou.
 5. Revisão de outro agente, obrigatória em dinheiro, permissão, saúde, banco, login e envio do treino do aluno.
 6. PR em rascunho: a CI inteira testa a entrega sozinha; um push, com tudo pronto. Só entra no lote o que ficou verde.
 7. Lote de no máximo 3 entregas, nunca duas na mesma tela. Antes de mudar teste: código errado, tela mudou ou teste instável?

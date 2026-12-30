@@ -25,7 +25,7 @@ Regra do Gustavo (30/12). Vale para toda entrega, de qualquer pessoa ou agente. 
 - Junte a `main` atual na branch e resolva ali.
 - Liste o que a mudança afeta: `node scripts/testes-afetados.mjs` (na branch da entrega).
 - Rode o lint dos arquivos mexidos e os testes ligados a eles (`npx jest --findRelatedTests <arquivos>`; no Java, as classes listadas).
-- Rode a e2e de **todas** as telas que usam o que mudou, não só a que você abriu. Exemplo de 30/12: mudaram as colunas da ficha, ninguém rodou o `ficha-lesoes-tabela` e ele falhou no lote.
+- Rode no PC a e2e **direta** de todas as telas que usam o que mudou, não só a que você abriu; as **possíveis** rodam no PR em rascunho (item 7). Exemplo de 30/12: mudaram as colunas da ficha, ninguém rodou o `ficha-lesoes-tabela` e ele falhou no lote.
 - Teste novo, ou de tela que se mexe sozinha: 5 vezes seguidas (`--repeat-each=5 --retries=0`), com a máquina normal e lenta. Falhou uma, não está pronto.
 - Correção de erro vem com um teste que falhava antes.
 - Relatório curto: o que mudou, o que mais pode ter sido afetado, o que rodou e o que **não** rodou.
@@ -33,7 +33,7 @@ Regra do Gustavo (30/12). Vale para toda entrega, de qualquer pessoa ou agente. 
 ## 5. Script de afetados
 `node scripts/testes-afetados.mjs [branch]` compara com a `origin/main` e lista os testes de unidade, de tela e Java afetados. Na dúvida ele inclui; o que ele lista a mais se corta lendo, o que ele não listar e quebrar vira linha na tabela do item 9.
 
-Quando a lista de telas for grande demais para o PC, ela roda no PR em rascunho (item 7).
+As telas saem em duas listas. **Diretas** (rode no PC): o teste mudou, ou abre uma tela a até 2 passos da mudança e tem no nome uma palavra da peça. **Possíveis** (CI do PR em rascunho): o resto que chega à tela mudada. Um possível ainda pode quebrar: por isso o rascunho tem de ficar verde antes do lote.
 
 ## 6. Revisão
 Outro agente, que não fez, lê a mudança procurando erro antes de seguir. Obrigatória em dinheiro, permissão, dado de saúde, banco, login e envio do treino do aluno.
@@ -57,7 +57,7 @@ Outro agente, que não fez, lê a mudança procurando erro antes de seguir. Obri
 |---|---|---|---|---|
 | 30/12 | Colunas iguais na ficha (#610) | A tabela de lesões pulava à vista e o e2e `ficha-lesoes-tabela` falhou no lote | 4: não se rodou a e2e de todas as telas que usam a peça | Script de afetados |
 | 30/12 | Correção do salto das colunas (#609) | "Abrir acesso ao app" rolava uma vez e a troca de coluna tirava o bloco da tela | 4: a correção subiu sem rodar `acesso-aluno` | Script de afetados; a rolagem espera as colunas assentarem |
-| 30/12 | Rolagem que espera as colunas (#609) | Na tela estreita (uma coluna) o `?secao=acesso` ficava preso no endereço; `cadastro-aluno` falhou na CI | 4: de novo se subiu rodando só o teste que tinha falhado | Segunda vez do mesmo tipo: **falta automatizar** (o script de afetados rodar sozinho antes do push) |
+| 30/12 | Rolagem que espera as colunas (#609) | Na tela estreita (uma coluna) o `?secao=acesso` ficava preso no endereço; `cadastro-aluno` falhou na CI | 4: a correção não foi testada em 390 px | Segunda vez do mesmo tipo: **falta automatizar** (o script de afetados rodar sozinho antes do push) |
 
 ## Correção urgente
 Erro no ar pode pular o lote, mas **não** pula o teste que falhava, a revisão e a CI verde.
