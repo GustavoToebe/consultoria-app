@@ -25,7 +25,7 @@ const CAMPOS = ['nota', 'texto', 'publicar', 'exibicao'] as const;
 
 /**
  * A nota de 1 a 5 e o texto. Nada vem ligado; quem não tem 18 anos (ou está sem a data de nascimento) só aparece anônimo. Quem pode
- * avaliar é o servidor que decide: a recusa dele aparece aqui, com o que foi escrito no lugar.
+ * avaliar é o servidor que decide (`podeAvaliar` e a recusa do envio): o aviso aparece aqui, com o que foi escrito no lugar.
  */
 export function BlocoDaAvaliacao({ dados, aoMudar }: { dados: AvaliacaoDoAluno; aoMudar: (d: AvaliacaoDoAluno) => void }) {
   const { avisar } = useAviso();
@@ -70,13 +70,12 @@ export function BlocoDaAvaliacao({ dados, aoMudar }: { dados: AvaliacaoDoAluno; 
   useGuardaDeSaida(JSON.stringify(r) !== JSON.stringify(inicial), salvar, { nome: 'Avaliação da consultoria' });
 
   const opcoes = opcoesDeExibicao(dados);
-  const nomeGuardado = opcoes.length === 1 && !!dados.avaliacao && dados.avaliacao.exibicao !== 'ANONIMO';
   const semMudanca = !avaliacaoMudou(r, dados);
   return (
     <Cartao titulo="Sua avaliação">
       <View style={estilos.partes}>
-        {dados.avaliacao ? null : (
-          <Texto variante="suave">Para avaliar, você precisa ter pelo menos um plano publicado e 14 dias de acompanhamento.</Texto>
+        {dados.podeAvaliar ? null : (
+          <Texto>Você ainda não pode avaliar. Para avaliar, você precisa ter pelo menos um plano publicado e 14 dias de acompanhamento.</Texto>
         )}
         <EscolhaDeEstrelas rotulo="Sua nota" valor={r.nota} aoMudar={(nota) => mudar({ nota })} erro={erros.nota} />
         <View style={estilos.campo}>
@@ -95,7 +94,6 @@ export function BlocoDaAvaliacao({ dados, aoMudar }: { dados: AvaliacaoDoAluno; 
               <>
                 <Texto variante="rotulo">Como você aparece: anônimo</Texto>
                 <Texto variante="pequeno">Nome e iniciais são só para quem tem 18 anos ou mais, pela data de nascimento do cadastro.</Texto>
-                {nomeGuardado ? <Texto variante="pequeno">Salve para o seu nome sair da página.</Texto> : null}
                 {erros.exibicao ? <MensagemErro texto={erros.exibicao} /> : null}
               </>
             )}
@@ -106,7 +104,8 @@ export function BlocoDaAvaliacao({ dados, aoMudar }: { dados: AvaliacaoDoAluno; 
         ) : null}
         {geral ? <MensagemErro texto={geral} /> : null}
         <LinhaDeAcoes>
-          <Botao rotulo="Salvar avaliação" carregando={salvando} desabilitado={semMudanca} motivo="Nada mudou na avaliação." aoTocar={() => { void salvar(); }} />
+          <Botao rotulo="Salvar avaliação" carregando={salvando} desabilitado={!dados.podeAvaliar || semMudanca}
+            motivo={dados.podeAvaliar ? 'Nada mudou na avaliação.' : 'Você ainda não pode avaliar.'} aoTocar={() => { void salvar(); }} />
           {dados.avaliacao ? <BotaoRetirar oque="avaliacao" aoRetirar={() => recomecar({ ...dados, avaliacao: null })} /> : null}
         </LinhaDeAcoes>
       </View>

@@ -152,7 +152,7 @@ for (const largura of [390, 1280]) {
 // ---- Aluno ----
 
 const DO_ALUNO: AvaliacaoDoAluno = {
-  paginaPublicada: true, nomeCurto: 'Ana F.', iniciais: 'A. F.', avaliacao: null, podeAutorizarFotos: true, fotosNaPagina: false, rostoNaPagina: false, resultados: [],
+  paginaPublicada: true, nomeCurto: 'Ana F.', iniciais: 'A. F.', avaliacao: null, podeAvaliar: true, podeAutorizarFotos: true, fotosNaPagina: false, rostoNaPagina: false, resultados: [],
 };
 const AUTORIZO = /^Autorizo a minha consultoria a mostrar na página pública/;
 
@@ -183,7 +183,7 @@ for (const largura of [390, 1280]) {
         },
       });
       await expect(page.getByRole('heading', { level: 1, name: 'Página da consultoria' })).toBeVisible();
-      await expect(page.getByText('Para avaliar, você precisa ter pelo menos um plano publicado e 14 dias de acompanhamento.')).toBeVisible();
+      await expect(page.getByText('Você ainda não pode avaliar.', { exact: false })).toHaveCount(0);
       // Nada vem ligado.
       await expect(page.getByRole('switch', { name: 'Mostrar na página pública' })).not.toBeChecked();
       await expect(page.getByRole('checkbox', { name: AUTORIZO })).not.toBeChecked();
@@ -234,6 +234,64 @@ test('aluno: recusa do servidor fica na tela com o que foi escrito', async ({ pa
   await page.getByRole('button', { name: 'Salvar avaliação' }).click();
   await expect(page.getByText('Tire telefone, e-mail e documento do texto.')).toBeVisible();
   await expect(comentario).toHaveValue('Chame no 45 97777-6666');
+});
+
+test('aluno: quem ainda não pode avaliar é avisado, sem perder o que digitou', async ({ page }) => {
+  const { pedidos } = await abrirAluno(page, { dados: { ...DO_ALUNO, podeAvaliar: false } });
+  await expect(page.getByText('Você ainda não pode avaliar. Para avaliar, você precisa ter pelo menos um plano publicado e 14 dias de acompanhamento.')).toBeVisible();
+  await page.getByRole('radio', { name: '4 estrelas' }).click();
+  const comentario = page.getByRole('textbox', { name: 'Comentário (opcional)' });
+  await comentario.fill('Rascunho fictício.');
+  await expect(page.getByRole('button', { name: 'Salvar avaliação' })).toBeDisabled();
+  await expect(comentario).toHaveValue('Rascunho fictício.');
+  await capturarInteira(page, 'aluno-ainda-nao-claro-390', 1300);
+  expect(pedidos.filter((p) => p.metodo === 'PUT')).toEqual([]);
+});
+
+for (const [largura, escuro] of [[390, false], [1280, true]] as const) {
+  test(`retirar pelo link: abrir não apaga, só o botão (${largura}px)`, async ({ page }) => {
+    const { pedidos, naoTratadas, errosDaPagina } = await abrirPublico(page, '/retirar-avaliacao#codigo=codigo-ficticio', {
+      largura, escuro, extra: { 'POST /publico/retirada-de-avaliacao': { status: 204 } },
+    });
+    const botao = page.getByRole('button', { name: 'Retirar a minha avaliação' });
+    await expect(botao).toBeVisible();
+    await expect(page).toHaveURL(/\/retirar-avaliacao$/);
+    expect(pedidos.filter((p) => p.metodo === 'POST' && p.caminho.startsWith('/publico/'))).toEqual([]);
+    await capturar(page, `retirar-link-${escuro ? 'escuro' : 'claro'}-${largura}`);
+    await botao.click();
+    await expect(page.getByText('Avaliação retirada. Ela saiu da página e foi apagada.')).toBeVisible();
+    expect(pedidos.filter((p) => p.caminho === '/publico/retirada-de-avaliacao').map((p) => p.corpo)).toEqual([{ codigo: 'codigo-ficticio' }]);
+    expect(await semRolagemLateral(page)).toBe(true);
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+test('retirar: link vencido pede outro, e a resposta não diz se o e-mail existe', async ({ page }) => {
+  const resposta = 'Se houver uma avaliação com este e-mail numa conta sem acesso ao app, enviamos o link para retirar.';
+  const { pedidos } = await abrirPublico(page, '/retirar-avaliacao#codigo=vencido', {
+    largura: 390, extra: {
+      'POST /publico/retirada-de-avaliacao': erroApi(404, 'Este link não vale mais. Peça outro nesta página.', 'NAO_ENCONTRADO'),
+      'POST /publico/retirada-de-avaliacao/link': { status: 202, corpo: { mensagem: resposta } },
+    },
+  });
+  await page.getByRole('button', { name: 'Retirar a minha avaliação' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Este link não vale mais.' })).toBeVisible();
+  await page.getByRole('button', { name: 'Pedir outro link' }).click();
+  await page.getByRole('button', { name: 'Enviar link' }).click();
+  await expect(page.getByText('Informe o e-mail.')).toBeVisible();
+  await page.getByRole('textbox', { name: 'E-mail de acesso' }).fill('aluno.ficticio@exemplo.com');
+  await expect(page.getByText('Informe o e-mail.')).toHaveCount(0);
+  await capturar(page, 'retirar-pedir-claro-390');
+  await page.getByRole('button', { name: 'Enviar link' }).click();
+  await expect(page.getByText(resposta)).toBeVisible();
+  expect(pedidos.filter((p) => p.caminho === '/publico/retirada-de-avaliacao/link').map((p) => p.corpo)).toEqual([{ email: 'aluno.ficticio@exemplo.com' }]);
+});
+
+test('pública: a seção de avaliações leva à retirada sem login', async ({ page }) => {
+  await abrirPublico(page, `/consultorias/${CODIGO}`);
+  await page.getByRole('link', { name: 'Avaliou e não entra mais no app? Retire a sua avaliação' }).click();
+  await expect(page.getByRole('textbox', { name: 'E-mail de acesso' })).toBeVisible();
 });
 
 test('aluno: menor de idade só aparece anônimo e não autoriza fotos', async ({ page }) => {

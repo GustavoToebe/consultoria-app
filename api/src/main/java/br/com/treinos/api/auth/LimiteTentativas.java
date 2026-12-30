@@ -132,6 +132,17 @@ public class LimiteTentativas {
         porIp("convite-ip", ip, limites.conviteIp());
     }
 
+    /** Página pública de retirada da avaliação (pedir o link e usar): balde próprio, com o teto do convite. */
+    public void retiradaDeAvaliacao(String ip) {
+        porIp("retirada-avaliacao-ip", ip, limites.conviteIp());
+    }
+
+    /** Links de retirada por e-mail na hora: não lança, quem chama responde igual sem enviar. */
+    public boolean retiradaPorEmailCabe(String emailNormalizado) {
+        return contador.tentar(chave("retirada-email-hora", emailNormalizado), clock.millis(), 3_600_000L).tentativas()
+                <= limites.otpEmailHora();
+    }
+
     /** Pedido de código de login do aluno por e-mail: por IP, 429 com {@code Retry-After}. */
     public void otp(String ip) {
         porIp("otp-ip", ip, limites.otpIp());

@@ -1,6 +1,6 @@
 # Página da consultoria, avaliações e antes e depois
 
-Situação: Em andamento (servidor e telas prontos; faltam as regras novas no servidor e o ok final dos textos) · Onde: branch vitrines-publicas · Atualizado: 29/12/2026
+Situação: Em andamento (servidor e telas prontos; falta o ok final dos textos) · Onde: branch vitrines-publicas · Atualizado: 29/12/2026
 
 ## Objetivo
 A vitrine ganha a aba Consultorias ao lado de Profissionais. Cada consultoria pode publicar uma página com capa, nota dos alunos,
@@ -10,15 +10,15 @@ antes e depois autorizados, equipe e "Quero conversar". Aprovado pelo Gustavo em
 | # | Decisão | Valor | Quem decidiu |
 | --- | --- | --- | --- |
 | 1 | Publicação | Chave própria; ligar a loja não publica a consultoria. O código do link é o mesmo da loja | agente, 29/12 |
-| 2 | Quem avalia | Só o aluno logado, uma avaliação por aluno, só com plano publicado e 14 dias de acompanhamento | Gustavo, 29/12 (a tela já diz; falta o servidor) |
+| 2 | Quem avalia | Só o aluno logado, uma avaliação por aluno, só com plano publicado e 14 dias de acompanhamento | Gustavo, 29/12 "Acompanhamento" conta do cadastro do aluno (`aluno.criado_em`) |
 | 3 | Texto | Só aparece depois que a consultoria o escolhe; editar tira da página. A nota publicada conta sempre | agente, 29/12 |
 | 4 | Sem o "publicar" do aluno | Não entra na média nem aparece para a equipe | agente, 29/12 |
 | 5 | Fotos | "Sim" próprio do aluno, separado do uso de imagem; revogar o uso de imagem retira também o da página | agente, 29/12 |
 | 9 | Idade | Fotos só de maior de 18 com data de nascimento no cadastro; conferido ao autorizar, ao montar e em toda leitura da imagem | revisão, 29/12 |
 | 6 | Rosto | Sem a autorização do rosto, a equipe tem de afirmar `semRosto` (não há detecção de rosto) | agente, 29/12 |
 | 7 | Alunos ativos | Só com a chave ligada; de 10 em 10, para baixo (abaixo de 10, exato) | rascunho da nuvem |
-| 10 | Menor de idade | Avalia só como anônimo e não autoriza fotos | Gustavo, 29/12 (falta o servidor recusar nome e iniciais) |
-| 11 | Acesso desativado | A avaliação fica; o aluno retira por link seguro no e-mail. Excluir ou anonimizar o aluno tira a avaliação | Gustavo, 29/12 (falta o servidor e a página do link) |
+| 10 | Menor de idade | Avalia só como anônimo e não autoriza fotos | Gustavo, 29/12 |
+| 11 | Acesso desativado | A avaliação fica; o aluno retira por link seguro no e-mail. Excluir ou anonimizar o aluno tira a avaliação | Gustavo, 29/12 |
 | 12 | Cartão da equipe | Especialidades do perfil, sem campo novo; sem especialidade, nada | Gustavo, 29/12 |
 | 13 | Endereços | A aba fica em `/profissionais?aba=consultorias` e a página em `/consultorias/{codigo}`; `/consultorias` sozinho continua a lista de lojas | agente, 29/12 |
 | 14 | Ordem | Só com botões de subir e descer, sem arrastar | agente, 29/12 |
@@ -31,7 +31,7 @@ antes e depois autorizados, equipe e "Quero conversar". Aprovado pelo Gustavo em
 - [x] 4. Tela do treinador (o que aparece, ordem, capa, resultados): `/treinador/vitrine/pagina-da-consultoria`. Commit: —
   - Conferido em 29/12, sem commit: `e2e/pagina-da-consultoria.spec.ts` e os e2e vizinhos (262 testes), em 390 e 1280 px, claro e escuro, com captura. Claro areia, contraste alto e aparelho de verdade não foram vistos. Java: as três classes de `termos` (27 testes), `FerramentasDeAjudaTest` e `ValidadorDaRespostaTest`.
 - [ ] 5. Textos de termos e privacidade: escritos com `Termos.VERSAO` 2026-12-30, junto com os do YouTube; publicar só com o ok final do Gustavo
-- [ ] 6. Servidor: regras das decisões 2, 10 e 11 (mínimo para avaliar, menor só anônimo, desativado não some e o link do e-mail)
+- [x] 6. Servidor: regras das decisões 2, 10 e 11 (mínimo para avaliar, menor só anônimo, desativado não some e o link do e-mail), V636 e a página `/retirar-avaliacao`. Commit: —
 
 ## Contrato das rotas
 Erro de validação é 422 com `codigo` e `fieldErrors` (exceção: `POST .../interesse`, abaixo). Recurso de outra consultoria é 404. Imagens são JPEG com `no-store`; `largura` fora de 480, 800 e 1200 é 400 `LARGURA_INVALIDA`. Acima do limite por IP, as rotas públicas dão 429 com `Retry-After`.
@@ -57,8 +57,8 @@ Com a chave desligada, estas rotas dão 503 `MARKETPLACE_INDISPONIVEL` (vitrine 
 
 | Rota | Corpo e resposta |
 | --- | --- |
-| `GET /aluno/avaliacao` | `{paginaPublicada, nomeCurto, iniciais, avaliacao{nota,texto,publicar,exibicao}\|null, podeAutorizarFotos, fotosNaPagina, rostoNaPagina, resultados[{id,intervaloDias}]}` |
-| `PUT /aluno/avaliacao` | `{nota 1..5, texto (até 600), publicar, exibicao: NOME\|INICIAIS\|ANONIMO}`; 422 `AVALIACAO_INVALIDA` |
+| `GET /aluno/avaliacao` | `{paginaPublicada, nomeCurto, iniciais, avaliacao{nota,texto,publicar,exibicao}\|null, podeAvaliar, podeAutorizarFotos, fotosNaPagina, rostoNaPagina, resultados[{id,intervaloDias}]}` |
+| `PUT /aluno/avaliacao` | `{nota 1..5, texto (até 600), publicar, exibicao: NOME\|INICIAIS\|ANONIMO}`; 422 `AVALIACAO_INVALIDA` (inclusive menor com nome ou iniciais); 409 `AVALIACAO_AINDA_NAO` na primeira sem plano publicado e 14 dias |
 | `DELETE /aluno/avaliacao` | 204, idempotente |
 | `PUT /aluno/avaliacao/fotos` | `{autorizadas, comRosto}`; devolve o mesmo do `GET`. Retirar apaga os resultados. Ligar com menos de 18 anos ou sem data de nascimento: 409 `FOTOS_NA_PAGINA_SO_MAIOR_DE_IDADE` (a tela usa `podeAutorizarFotos` para explicar) |
 | `GET /aluno/avaliacao/resultados/{id}` | imagem |
@@ -66,6 +66,12 @@ Com a chave desligada, estas rotas dão 503 `MARKETPLACE_INDISPONIVEL` (vitrine 
 Com o acesso pausado por atraso ou encerrado, ler (inclusive as imagens), apagar a avaliação e retirar as fotos continuam; avaliar e autorizar, não.
 
 "Anônimo" vale na página e na lista de avaliações da equipe. A exportação dos dados do aluno (LGPD), que a equipe gera, mostra a avaliação dele: a tela não pode prometer que a consultoria nunca saberá quem escreveu.
+
+### Retirada sem login (limite por IP; vale com as chaves desligadas)
+| Rota | Resposta |
+| --- | --- |
+| `POST /publico/retirada-de-avaliacao/link` `{email}` | 202 `{mensagem}`, sempre a mesma |
+| `POST /publico/retirada-de-avaliacao` `{codigo}` | 204; link errado, vencido, trocado, usado ou de quem voltou a ter acesso: 404 |
 
 ### Equipe
 As mesmas chaves e os mesmos 503 valem aqui.
@@ -97,5 +103,7 @@ As fotos para escolher vêm da linha do tempo que a comparação de fotos já us
 - A lista `/publico/lojas` e as rotas de `/publico/profissionais` não mudaram.
 
 ## O que ficou para trás
-- O aviso antecipado de quem ainda não pode avaliar: sem um campo no `GET /aluno/avaliacao`, a tela diz a regra a quem nunca avaliou e mostra a recusa do `PUT`.
+- Aluno **inativo** (não só com o acesso desativado) segue fora dos textos e não recebe o link sozinho; pode pedi-lo na página. A decidir.
+- Quem só autorizou as fotos, sem avaliar, não tem link (as fotos já ficam escondidas sem acesso).
+- Aviso de privacidade (proposta, depende do ok do Gustavo; o texto não foi mudado): ao fim de "Avaliação da consultoria", "Se o seu acesso ao aplicativo for desativado, a avaliação continua valendo e enviamos ao seu e-mail de acesso um link para você retirá-la sem entrar; ele vale por 7 dias e você pode pedir outro."
 - Prévia da página antes de publicar, como a do perfil profissional: não foi pedida; hoje a equipe confere em "Ver página" depois de publicar.

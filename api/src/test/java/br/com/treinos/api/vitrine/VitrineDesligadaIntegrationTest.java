@@ -41,6 +41,10 @@ class VitrineDesligadaIntegrationTest extends AbstractIntegrationTest {
         JsonNode login = api.convidarEEntrar(treinador, aluno);
         UUID qualquer = UUID.randomUUID();
 
+        // Retirar a avaliação pelo link vale com a chave desligada: nunca 503.
+        api.post("/publico/retirada-de-avaliacao/link", null, Map.of("email", "ninguem.ficticio@exemplo.com"), 202);
+        api.post("/publico/retirada-de-avaliacao", null, Map.of("codigo", "token-que-nao-existe"), 404);
+
         Map<String, Object> item = Map.of("nome", "Item fictício", "tipo", "FISICO", "ativo", true);
         assertThat(api.get("/vitrine/itens", treinador, 503).path("codigo").asString()).isEqualTo("VITRINE_INDISPONIVEL");
         assertThat(api.post("/vitrine/itens", treinador, item, 503).path("codigo").asString()).isEqualTo("VITRINE_INDISPONIVEL");

@@ -41,6 +41,10 @@ class MarketplaceDesligadoIntegrationTest extends AbstractIntegrationTest {
         UUID aluno = api.criarAluno(treinador, "Aluno Fictício Marketplace Desligado");
         JsonNode login = api.convidarEEntrar(treinador, aluno);
 
+        // Retirar a avaliação pelo link vale com a chave desligada: nunca 503.
+        api.post("/publico/retirada-de-avaliacao/link", null, Map.of("email", "ninguem.ficticio@exemplo.com"), 202);
+        api.post("/publico/retirada-de-avaliacao", null, Map.of("codigo", "token-que-nao-existe"), 404);
+
         for (String caminho : new String[] {"/publico/lojas", "/publico/lojas?pagina=0&tamanho=10", "/publico/lojas?pagina=999999999"}) {
             assertThat(api.get(caminho, null, 503).path("codigo").asString()).isEqualTo("MARKETPLACE_INDISPONIVEL");
         }

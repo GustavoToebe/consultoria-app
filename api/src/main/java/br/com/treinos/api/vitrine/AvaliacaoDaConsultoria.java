@@ -61,6 +61,13 @@ public class AvaliacaoDaConsultoria {
     @Column(name = "atualizada_em", nullable = false)
     private Instant atualizadaEm = criadaEm;
 
+    /** O link de retirada por e-mail (V636): só o hash. Quem grava é o update do repositório, para o salvar da entidade nunca desfazer. */
+    @Column(name = "retirada_hash", insertable = false, updatable = false)
+    private String retiradaHash;
+
+    @Column(name = "retirada_expira_em", insertable = false, updatable = false)
+    private Instant retiradaExpiraEm;
+
     @Version
     private Long versao;
 

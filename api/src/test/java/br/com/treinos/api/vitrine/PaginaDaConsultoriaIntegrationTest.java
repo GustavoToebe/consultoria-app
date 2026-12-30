@@ -2,12 +2,14 @@ package br.com.treinos.api.vitrine;
 
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
+import br.com.treinos.api.EmailDeTeste;
 import br.com.treinos.api.fotos.FotosDeTeste;
 import br.com.treinos.api.web.Fuso;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
@@ -17,15 +19,20 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.awt.Color;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -36,6 +43,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * lista é global e o banco é da suíte: cada afirmação filtra por uma cidade única. Só dados fictícios.
  */
 @AutoConfigureMockMvc
+@Import(EmailDeTeste.class)
 class PaginaDaConsultoriaIntegrationTest extends AbstractIntegrationTest {
 
     private static final String PAGINA = "/vitrine/consultoria";
@@ -43,6 +51,8 @@ class PaginaDaConsultoriaIntegrationTest extends AbstractIntegrationTest {
     private static final String LISTA = "/publico/consultorias";
     private static final String MINHA = "/aluno/avaliacao";
     private static final String FOTOS = MINHA + "/fotos";
+    private static final String RETIRADA = "/publico/retirada-de-avaliacao";
+    private static final Pattern CODIGO_DO_LINK = Pattern.compile("/retirar-avaliacao#codigo=([A-Za-z0-9_-]+)");
     private static final String WHATSAPP = "(45) 97777-6666";
 
     @Autowired private MockMvc mvc;
@@ -66,7 +76,41 @@ class PaginaDaConsultoriaIntegrationTest extends AbstractIntegrationTest {
         UUID consultoria = jdbc.queryForObject("select consultoria_id from aluno where id = ?", UUID.class, aluno);
         jdbc.update("update consultoria set nome = ?, whatsapp = ? where id = ?", "Consultoria Fictícia " + id, WHATSAPP, consultoria);
         nascimento(aluno, LocalDate.of(1990, 1, 1));
+        // O mínimo para avaliar: um plano publicado e acompanhamento há mais de 14 dias.
+        api.publicarTreino(admin, aluno, ApiDeTeste.treino().conteudo());
+        cadastradoHa(aluno, 20);
         return new Conta(admin, consultoria, aluno, api.convidarEEntrar(admin, aluno));
+    }
+
+    private void cadastradoHa(UUID aluno, int dias) {
+        jdbc.update("update aluno set criado_em = now() - make_interval(days => ?) where id = ?", dias, aluno);
+    }
+
+    private String emailDeAcesso(Conta c) {
+        return jdbc.queryForObject("select email from usuario where aluno_id = ?", String.class, c.aluno());
+    }
+
+    private List<String> linksRecebidos(String email) {
+        return EmailDeTeste.para(email).stream().map(m -> CODIGO_DO_LINK.matcher(m.texto())).filter(Matcher::find)
+                .map(m -> m.group(1)).toList();
+    }
+
+    /** O envio é em outra thread: espera chegar a quantidade pedida e devolve o código do último. */
+    private String aguardarLink(String email, int quantos) {
+        await().atMost(Duration.ofSeconds(15)).until(() -> linksRecebidos(email).size() >= quantos);
+        return linksRecebidos(email).get(quantos - 1);
+    }
+
+    private void retirarPeloLink(String codigoDoLink, int esperado) throws Exception {
+        api.post(RETIRADA, null, Map.of("codigo", codigoDoLink), esperado);
+    }
+
+    private JsonNode pedirLink(String email) throws Exception {
+        return api.post(RETIRADA + "/link", null, Map.of("email", email), 202);
+    }
+
+    private void desativar(Conta c) throws Exception {
+        api.post("/alunos/" + c.aluno() + "/acesso/desativar", c.admin(), Map.of(), 200);
     }
 
     private void nascimento(UUID aluno, LocalDate data) {
@@ -277,9 +321,9 @@ class PaginaDaConsultoriaIntegrationTest extends AbstractIntegrationTest {
         assertThat(anonima.get("iniciais").asString()).isEmpty();
         assertThat(anonima.get("mesesDeAluno").isNull()).isTrue();
 
-        // Quem não entra mais no app não tem como retirar: o texto sai (a nota fica).
+        // Com o acesso desativado a avaliação fica (quem não entra mais retira pelo link do e-mail).
         jdbc.update("update aluno set acesso_desativado_em = now(), acesso_desativado_motivo = 'MANUAL' where id = ?", c.aluno());
-        assertThat(pagina(codigo).get("avaliacoes")).isEmpty();
+        assertThat(pagina(codigo).get("avaliacoes")).hasSize(1);
         assertThat(pagina(codigo).get("notas").get("total").asLong()).isEqualTo(1);
         jdbc.update("update aluno set acesso_desativado_em = null, acesso_desativado_motivo = null where id = ?", c.aluno());
 
@@ -422,6 +466,133 @@ class PaginaDaConsultoriaIntegrationTest extends AbstractIntegrationTest {
         api.get(MINHA, c.login(), 200);
         autorizar(c, false, false);
         api.delete(MINHA, c.login(), 204);
+    }
+
+    @Test
+    void avaliarPedePlanoPublicadoE14Dias() throws Exception {
+        Conta c = conta();
+        Map<String, Object> nota = Map.of("nota", 5, "publicar", true, "exibicao", "NOME");
+        cadastradoHa(c.aluno(), 13);
+        assertThat(api.get(MINHA, c.login(), 200).get("podeAvaliar").asBoolean()).isFalse();
+        assertThat(api.put(MINHA, c.login(), nota, 409).get("codigo").asString()).isEqualTo("AVALIACAO_AINDA_NAO");
+        cadastradoHa(c.aluno(), 14);
+        jdbc.update("update plano_treino set versao_liberada = 0, versao_publicada = 0 where aluno_id = ?", c.aluno());
+        assertThat(api.get(MINHA, c.login(), 200).get("podeAvaliar").asBoolean()).isFalse();
+        api.put(MINHA, c.login(), nota, 409);
+        assertThat(contar("avaliacao_da_consultoria", c)).isZero();
+        jdbc.update("update plano_treino set versao_publicada = 1 where aluno_id = ?", c.aluno());
+        assertThat(api.get(MINHA, c.login(), 200).get("podeAvaliar").asBoolean()).isTrue();
+        api.put(MINHA, c.login(), nota, 200);
+        // Quem já avaliou continua podendo mudar.
+        cadastradoHa(c.aluno(), 0);
+        assertThat(api.put(MINHA, c.login(), nota, 200).get("podeAvaliar").asBoolean()).isTrue();
+    }
+
+    @Test
+    void menorDeIdadeSoApareceAnonimo() throws Exception {
+        Conta c = conta();
+        String codigo = publicada(c);
+        LocalDate menor = LocalDate.now(Fuso.BRASILIA).minusYears(18).plusDays(1);
+        for (LocalDate data : new LocalDate[] {null, menor}) {
+            nascimento(c.aluno(), data);
+            for (String exibicao : List.of("NOME", "INICIAIS")) {
+                JsonNode recusa = api.put(MINHA, c.login(), Map.of("nota", 5, "publicar", true, "exibicao", exibicao), 422);
+                assertThat(recusa.get("fieldErrors").get(0).get("field").asString()).isEqualTo("exibicao");
+            }
+        }
+        avaliar(c, 5, "Texto fictício.", "ANONIMO", true);
+
+        // A data corrigida depois também vale para o nome que já estava salvo.
+        nascimento(c.aluno(), LocalDate.of(1990, 1, 1));
+        avaliar(c, 5, "Texto fictício.", "NOME", true);
+        api.put(PAGINA + "/avaliacoes", c.admin(), escolha(c), 204);
+        assertThat(pagina(codigo).get("avaliacoes").get(0).get("nome").asString()).isEqualTo("Ana M.");
+        nascimento(c.aluno(), menor);
+        JsonNode anonima = pagina(codigo).get("avaliacoes").get(0);
+        assertThat(anonima.get("nome").asString()).isEqualTo("Aluno");
+        assertThat(anonima.get("iniciais").asString()).isEmpty();
+        assertThat(anonima.get("mesesDeAluno").isNull()).isTrue();
+        assertThat(api.get(PAGINA + "/avaliacoes", c.admin(), 200).get("avaliacoes").get(0).get("nome").asString()).isEqualTo("Aluno");
+    }
+
+    @Test
+    void semAcessoAAvaliacaoFicaESoOBotaoDoLinkARetira() throws Exception {
+        Conta c = conta();
+        Conta outra = conta();
+        String codigo = publicada(c);
+        avaliar(c, 4, "Texto que fica.", "NOME", true);
+        avaliar(outra, 5, "Texto da outra.", "NOME", true);
+        api.put(PAGINA + "/avaliacoes", c.admin(), escolha(c), 204);
+        autorizar(c, true, false);
+        String resultado = api.post(resultados(c), c.admin(), Map.of("fotoIds", duasFotos(c), "semRosto", true), 201)
+                .get("id").asString();
+        String email = emailDeAcesso(c);
+
+        desativar(c);
+        String doAviso = aguardarLink(email, 1);
+        var mensagem = EmailDeTeste.para(email).stream().filter(m -> m.texto().contains(doAviso)).findFirst().orElseThrow();
+        assertThat(mensagem.responderPara()).isNull();
+        assertThat(pagina(codigo).get("avaliacoes")).hasSize(1);
+        assertThat(jdbc.queryForObject("select retirada_hash from avaliacao_da_consultoria where aluno_id = ?", String.class,
+                c.aluno())).hasSize(64).isNotEqualTo(doAviso);
+
+        // Abrir o endereço não apaga, e um token errado não diz nada.
+        mvc.perform(get(RETIRADA).param("codigo", doAviso)).andExpect(status().is4xxClientError());
+        retirarPeloLink("token-que-nao-existe", 404);
+        assertThat(contar("avaliacao_da_consultoria", c)).isEqualTo(1);
+
+        // Pedir de novo troca o link; a resposta é a mesma para quem não existe.
+        assertThat(pedirLink(ApiDeTeste.emailUnico("ninguem"))).isEqualTo(pedirLink(email.toUpperCase(Locale.ROOT)));
+        String pedido = aguardarLink(email, 2);
+        retirarPeloLink(doAviso, 404);
+        jdbc.update("update avaliacao_da_consultoria set retirada_expira_em = now() - interval '1 minute' where aluno_id = ?",
+                c.aluno());
+        retirarPeloLink(pedido, 404);
+        pedirLink(email);
+        String valido = aguardarLink(email, 3);
+
+        retirarPeloLink(valido, 204);
+        retirarPeloLink(valido, 404);
+        assertThat(contar("avaliacao_da_consultoria", c)).isZero();
+        assertThat(contar("vitrine_resultado", c)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from aluno where id = ? and fotos_na_pagina_em is not null", Integer.class,
+                c.aluno())).isZero();
+        assertThat(pagina(codigo).get("avaliacoes")).isEmpty();
+        assertThat(imagem(LISTA + "/" + codigo + "/resultados/" + resultado, null)).isEqualTo(404);
+        assertThat(contar("avaliacao_da_consultoria", outra)).isEqualTo(1);
+        List<String> trilha = jdbc.queryForList("select resumo from auditoria where consultoria_id = ?", String.class, c.consultoria());
+        assertThat(trilha).contains("Retirou as fotos da página pelo link do e-mail.")
+                .noneMatch(r -> r.contains(email) || r.contains(valido));
+    }
+
+    @Test
+    void linkSoValeSemAcessoEMorreComAAnonimizacao() throws Exception {
+        Conta c = conta();
+        avaliar(c, 5, "Texto.", "NOME", true);
+        String email = emailDeAcesso(c);
+        desativar(c);
+        String antigo = aguardarLink(email, 1);
+        api.post("/alunos/" + c.aluno() + "/acesso/reativar", c.admin(), Map.of(), 200);
+        retirarPeloLink(antigo, 404);
+        assertThat(contar("avaliacao_da_consultoria", c)).isEqualTo(1);
+
+        desativar(c);
+        String novo = aguardarLink(email, 2);
+        jdbc.update("update aluno set ativo = false where id = ?", c.aluno());
+        api.post("/alunos/" + c.aluno() + "/anonimizar", c.admin(), Map.of("nomeConfirmado", "Ana de Souza Modelo"), 200);
+        retirarPeloLink(novo, 404);
+        assertThat(contar("avaliacao_da_consultoria", c)).isZero();
+    }
+
+    @Test
+    void excluirAPropriaContaTiraAAvaliacaoEAsFotos() throws Exception {
+        Conta c = conta();
+        avaliar(c, 5, "Texto.", "NOME", true);
+        autorizar(c, true, false);
+        api.post(resultados(c), c.admin(), Map.of("fotoIds", duasFotos(c), "semRosto", true), 201);
+        api.post("/aluno/conta/excluir", c.login(), Map.of("senha", ApiDeTeste.SENHA, "confirmacao", "EXCLUIR"), 204);
+        assertThat(contar("avaliacao_da_consultoria", c)).isZero();
+        assertThat(contar("vitrine_resultado", c)).isZero();
     }
 
     @Test

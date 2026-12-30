@@ -11,7 +11,7 @@ const EQUIPE: PaginaDaEquipe = {
   capaAtualizadaEm: null, versao: null,
 };
 const ALUNO: AvaliacaoDoAluno = {
-  paginaPublicada: true, nomeCurto: 'Ana F.', iniciais: 'A. F.', avaliacao: null, podeAutorizarFotos: true, fotosNaPagina: false,
+  paginaPublicada: true, nomeCurto: 'Ana F.', iniciais: 'A. F.', avaliacao: null, podeAvaliar: true, podeAutorizarFotos: true, fotosNaPagina: false,
   rostoNaPagina: false, resultados: [],
 };
 

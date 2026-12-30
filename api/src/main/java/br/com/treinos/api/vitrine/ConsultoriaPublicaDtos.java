@@ -1,5 +1,7 @@
 package br.com.treinos.api.vitrine;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import br.com.treinos.api.fotos.ComparacaoDeFotosService.Ajuste;
 import br.com.treinos.api.profissionais.ProfissionaisDtos.MembroDaPagina;
 import br.com.treinos.api.vitrine.VitrineDtos.MarcaDaLoja;
@@ -94,7 +96,7 @@ public final class ConsultoriaPublicaDtos {
      * não avaliou. {@code podeAutorizarFotos} falso = menor de idade ou sem data de nascimento no cadastro.
      */
     public record MinhaAvaliacaoResponse(boolean paginaPublicada, String nomeCurto, String iniciais, MinhaAvaliacao avaliacao,
-                                         boolean podeAutorizarFotos, boolean fotosNaPagina, boolean rostoNaPagina, List<ResultadoPublico> resultados) { }
+                                         boolean podeAvaliar, boolean podeAutorizarFotos, boolean fotosNaPagina, boolean rostoNaPagina, List<ResultadoPublico> resultados) { }
 
     public record MinhaAvaliacao(int nota, String texto, boolean publicar, String exibicao) { }
 
@@ -106,6 +108,24 @@ public final class ConsultoriaPublicaDtos {
     }
 
     public record AutorizacaoRequest(Boolean autorizadas, Boolean comRosto) { }
+
+    /** Pedido público do link de retirada. */
+    public record LinkDeRetiradaRequest(@NotBlank @Size(max = 254) String email) {
+        @Override
+        public String toString() {
+            return "LinkDeRetiradaRequest[...]";
+        }
+    }
+
+    /** O token do link do e-mail, só no corpo. */
+    public record RetiradaPorLinkRequest(@NotBlank @Size(max = 100) String codigo) {
+        @Override
+        public String toString() {
+            return "RetiradaPorLinkRequest[...]";
+        }
+    }
+
+    public record LinkDeRetiradaPedido(String mensagem) { }
 
     // ---- Exportação do titular ----
 

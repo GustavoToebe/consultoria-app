@@ -232,8 +232,8 @@ public class PaginaDaConsultoriaService {
 
     private List<AvaliacaoPublica> textos(int pagina, int tamanho) {
         return avaliacoes.aMostra(PageRequest.of(pagina, tamanho)).stream().map(a -> new AvaliacaoPublica(a.nota(), a.texto(),
-                NomeNaPagina.de(a.nomeDoAluno(), a.exibicao()), NomeNaPagina.iniciais(a.nomeDoAluno(), a.exibicao()),
-                a.exibicao() == AvaliacaoDaConsultoria.Exibicao.ANONIMO ? null
+                NomeNaPagina.de(a.nomeDoAluno(), a.comoAparece()), NomeNaPagina.iniciais(a.nomeDoAluno(), a.comoAparece()),
+                a.comoAparece() == AvaliacaoDaConsultoria.Exibicao.ANONIMO ? null
                         : Math.toIntExact(ChronoUnit.MONTHS.between(a.alunoDesde().atZone(Fuso.BRASILIA).toLocalDate(),
                         FaixaDeData.hoje())))).toList();
     }
@@ -325,7 +325,7 @@ public class PaginaDaConsultoriaService {
     @Transactional(readOnly = true)
     public AvaliacoesDaEquipeResponse avaliacoesDaEquipe() {
         return new AvaliacoesDaEquipeResponse(notas(), avaliacoes.daEquipe().stream().map(a -> new AvaliacaoDaEquipe(a.id(), a.nota(),
-                a.texto(), NomeNaPagina.de(a.nomeDoAluno(), a.exibicao()), a.textoEscolhido(), a.atualizadaEm())).toList());
+                a.texto(), NomeNaPagina.de(a.nomeDoAluno(), a.comoAparece()), a.textoEscolhido(), a.atualizadaEm())).toList());
     }
 
     /**

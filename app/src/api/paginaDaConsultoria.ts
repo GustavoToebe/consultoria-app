@@ -133,6 +133,8 @@ export interface AvaliacaoDoAluno {
   nomeCurto: string;
   iniciais: string;
   avaliacao: MinhaAvaliacao | null;
+  /** Falso = ainda sem plano publicado ou sem 14 dias de acompanhamento (quem já avaliou segue podendo mudar). */
+  podeAvaliar: boolean;
   /** Falso = menor de idade ou sem data de nascimento no cadastro. */
   podeAutorizarFotos: boolean;
   fotosNaPagina: boolean;
@@ -166,6 +168,13 @@ export const queroConversarComAConsultoria = (codigo: string, corpo: {
 }) => requisicao<{ mensagem: string; whatsapp: string | null }>(`${daPagina(codigo)}/interesse`, { metodo: 'POST', corpo, semRenovar: true });
 
 // ---- Aluno ----
+
+/** Sem login: o link vai ao e-mail e a resposta é a mesma exista a conta ou não. */
+export const pedirLinkDeRetirada = (email: string) =>
+  requisicao<{ mensagem: string }>('/publico/retirada-de-avaliacao/link', { metodo: 'POST', corpo: { email }, semRenovar: true });
+/** O token do link do e-mail, só no corpo. */
+export const retirarPeloLink = (codigo: string) =>
+  requisicao<void>('/publico/retirada-de-avaliacao', { metodo: 'POST', corpo: { codigo }, semRenovar: true });
 
 export const minhaAvaliacao = () => requisicao<AvaliacaoDoAluno>('/aluno/avaliacao');
 export const avaliarConsultoria = (corpo: { nota: number; texto: string; publicar: boolean; exibicao: Exibicao }) =>

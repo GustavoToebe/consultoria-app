@@ -215,4 +215,10 @@ class VitrinePublicaRepositorio {
                 }, valores.toArray());
         return new ConsultoriasDoBanco(linhas, total);
     }
+
+    /** O link de retirada é público: primeiro se descobre a consultoria, pelo hash. Suspensa também vale: retirar vale sempre. */
+    Optional<UUID> consultoriaDaRetirada(String hash) {
+        return jdbc.query("select consultoria_id from avaliacao_da_consultoria where retirada_hash = ?",
+                (rs, n) -> rs.getObject(1, UUID.class), hash).stream().findFirst();
+    }
 }

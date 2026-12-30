@@ -43,11 +43,15 @@ public class AcessoDoAlunoService {
     private final PagamentosDoAluno pagamentos;
     private final CodigoLoginEmailRepositorio codigosDeLogin;
 
+    private final br.com.treinos.api.vitrine.RetiradaPorLinkService retirada;
+
     public AcessoDoAlunoService(AlunoRepository alunos, UsuarioRepository usuarios, AlunoService alunoService,
                                 PasswordEncoder passwordEncoder, AcessoRetirado acessoRetirado, br.com.treinos.api.push.PushService push,
                                 Auditoria auditoria, AvisoDeTrocaDeEmailDeAcesso aviso,
                                 PlatformTransactionManager transacoes, PagamentosDoAluno pagamentos,
-                                CodigoLoginEmailRepositorio codigosDeLogin) {
+                                CodigoLoginEmailRepositorio codigosDeLogin,
+                                br.com.treinos.api.vitrine.RetiradaPorLinkService retirada) {
+        this.retirada = retirada;
         this.codigosDeLogin = codigosDeLogin;
         this.transacao = new TransactionTemplate(transacoes);
         this.pagamentos = pagamentos;
@@ -134,6 +138,7 @@ public class AcessoDoAlunoService {
             throw corrida;
         }
         auditoria.registrarEvento("ALUNO_EMAIL_DE_ACESSO_ALTERADO", "ALUNO", aluno.getId(), RESUMO_EMAIL);
+        retirada.revogar(aluno.getId()); // o link enviado ao endereço antigo não vale mais
         var preparado = aviso.preparar(aluno.getConsultoriaId(), anterior, novo);
         encerrarAcesso(usuario);
         return new Troca(alunoService.detalheDe(aluno), preparado);
@@ -159,6 +164,7 @@ public class AcessoDoAlunoService {
         usuario.alterarAtivo(false);
         usuarios.saveAndFlush(usuario);
         auditoria.registrarEvento("ALUNO_ACESSO_DESATIVADO", "ALUNO", aluno.getId(), RESUMO_DESATIVADO);
+        retirada.aoDesativar(aluno.getId(), usuario.getEmail());
         encerrarAcesso(usuario);
         return alunoService.detalheDe(aluno);
     }

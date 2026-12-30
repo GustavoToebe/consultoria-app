@@ -25,6 +25,7 @@ import { MensagemErro } from '../../ui/Estados';
 import { EstrelaCheia, Estrelas } from '../../ui/Estrelas';
 import { Grade } from '../../ui/Grade';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
+import { LinkTexto } from '../../ui/LinkTexto';
 import { RedesSociais } from '../../ui/RedesSociais';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
@@ -166,6 +167,7 @@ function Avaliacoes({ pagina: p, notas, largo }: { pagina: PaginaDaConsultoria; 
           <Botao rotulo={falhou ? ROTULO_TENTAR_DE_NOVO : 'Ver mais avaliações'} tipo="secundario" carregando={carregando} aoTocar={carregar} />
         </LinhaDeAcoes>
       ) : null}
+      <LinkTexto href="/retirar-avaliacao" texto="Avaliou e não entra mais no app? Retire a sua avaliação" />
     </Cartao>
   );
 }

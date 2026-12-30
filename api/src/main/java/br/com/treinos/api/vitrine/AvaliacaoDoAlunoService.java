@@ -4,6 +4,7 @@ import br.com.plataforma.comum.web.ApiError.FieldError;
 import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.comunidade.RegrasDoPerfil;
 import br.com.treinos.api.web.FaixaDeData;
+import br.com.treinos.api.web.Fuso;
 import br.com.treinos.api.posts.GeracaoDePostService;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
@@ -41,6 +42,8 @@ import java.util.UUID;
 public class AvaliacaoDoAlunoService {
 
     static final int TEXTO_MAXIMO = 600;
+    /** Contados do cadastro do aluno ({@code aluno.criado_em}), a mesma data do "Aluno há" da página. */
+    static final int DIAS_DE_ACOMPANHAMENTO = 14;
 
     private final AvaliacaoDaConsultoriaRepository avaliacoes;
     private final VitrineResultadoRepository resultados;
@@ -87,8 +90,16 @@ public class AvaliacaoDoAlunoService {
             throw invalida(erros);
         }
         Aluno aluno = travar(eu); // dois toques seguidos não criam duas
-        AvaliacaoDaConsultoria avaliacao = avaliacoes.findByAlunoId(aluno.getId())
-                .orElseGet(() -> new AvaliacaoDaConsultoria(aluno.getId()));
+        if (exibicao != Exibicao.ANONIMO && !maiorDeIdade(aluno)) {
+            throw invalida(List.of(new FieldError("exibicao", "Só quem tem 18 anos ou mais aparece com nome ou iniciais.")));
+        }
+        var existente = avaliacoes.findByAlunoId(aluno.getId());
+        // Só a primeira: quem já avaliou continua podendo mudar ou despublicar.
+        if (existente.isEmpty() && !cumpreOMinimo(aluno)) {
+            throw new ConflictException("Para avaliar, você precisa ter pelo menos um plano publicado e " + DIAS_DE_ACOMPANHAMENTO
+                    + " dias de acompanhamento.", "AVALIACAO_AINDA_NAO");
+        }
+        AvaliacaoDaConsultoria avaliacao = existente.orElseGet(() -> new AvaliacaoDaConsultoria(aluno.getId()));
         avaliacao.escrever(r.nota(), texto, r.publicar(), exibicao);
         avaliacoes.saveAndFlush(avaliacao);
         return resposta(aluno);
@@ -164,9 +175,15 @@ public class AvaliacaoDoAlunoService {
                 .map(a -> new MinhaAvaliacao(a.getNota(), a.getTexto(), a.isPublicar(), a.getExibicao().name())).orElse(null);
         return new MinhaAvaliacaoResponse(paginas.daConsultoria().filter(VitrinePagina::isConsultoriaPublicada).isPresent(),
                 NomeNaPagina.de(aluno.getNome(), Exibicao.NOME), NomeNaPagina.de(aluno.getNome(), Exibicao.INICIAIS), avaliacao,
+                avaliacao != null || cumpreOMinimo(aluno),
                 maiorDeIdade(aluno), aluno.getFotosNaPaginaEm() != null, aluno.isRostoNaPagina(),
                 resultados.doAluno(aluno.getId(), VitrineResultadoRepository.adultos()).stream()
                         .map(r -> new ResultadoPublico(r.id(), r.intervaloDias())).toList());
+    }
+
+    private boolean cumpreOMinimo(Aluno aluno) {
+        return !aluno.getCriadoEm().atZone(Fuso.BRASILIA).toLocalDate().plusDays(DIAS_DE_ACOMPANHAMENTO).isAfter(FaixaDeData.hoje())
+                && avaliacoes.temPlanoPublicado(aluno.getId());
     }
 
     private static boolean maiorDeIdade(Aluno aluno) {
