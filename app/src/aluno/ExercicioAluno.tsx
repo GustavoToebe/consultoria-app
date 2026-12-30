@@ -1,6 +1,6 @@
 import { BookOpen, Play, StickyNotePlus, Trophy } from 'lucide-react-native';
 import { Fragment, useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import type { AnteriorDoExercicio, Configuracao, DemonstracaoDoAluno, EtapaRegistrada, ExercicioPlano, OrigemDaReferencia, Serie, UltimaCarga } from '../api/tipos';
 import { maquinaDoExercicio, ultimaMontagemDe, type MontagemDoAparelho } from '../dominio/aparelho';
@@ -32,7 +32,6 @@ import type { RegistroLocal } from '../offline/repositorioLocal';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, fontes, LARGURA_FORMULARIO, RAIO } from '../tema/tokens';
 import { useUnidadeDeCarga } from '../ui/unidadeDeCargaEmUso';
-import { useAviso } from '../ui/Aviso';
 import { Botao } from '../ui/Botao';
 import { DemonstracaoDoExercicio } from '../ui/DemonstracaoDoExercicio';
 import { Folha } from '../ui/Folha';
@@ -45,6 +44,7 @@ import { BlocoDaCargaDeTrabalho } from './BlocoDaCargaDeTrabalho';
 import { exercicioPodeEmPlacas } from './exercicioEmPlacas';
 import { CartaoSerieComEtapas } from './CartaoSerieComEtapas';
 import { colunasDoExercicio, TOPO_DA_COLUNA_DO_EXERCICIO } from './exercicio/colunasDoExercicio';
+import { useVideoNaFolha } from './exercicio/useVideoNaFolha';
 import { VideoDoExercicio } from './exercicio/VideoDoExercicio';
 import { BlocoDeCardio } from './cardio/BlocoDeCardio';
 import { CartaoSerieDeCardio } from './CartaoSerieDeCardio';
@@ -193,7 +193,6 @@ function CorpoComPlacas(p: Props) {
  */
 function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   const unidade = useUnidadeDeCarga();
-  const { avisar } = useAviso();
   const { cores, variante, preferencias } = useTema();
   const { aparelhos } = useAparelhosDoAluno();
   const area = useAreaDaTela();
@@ -273,6 +272,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   const cargaIlegivel = (s: Serie) => !semCarga && !cardio && cargaDeFormaDesconhecida(s.carga);
   const escolhaDePlacas = useEscolhaDePlacas(placasDisponiveis && p.placas && !p.previa ? { nome: e.nome, emPlacas, pesoDaPlacaKg, definir: p.placas.definir, avisoNoCartao: usaCargaDeTrabalho(e) } : null);
   const video = videoValido(e.videoUrl);
+  const videoNaFolha = useVideoNaFolha(video ? e.videoUrl : null, 'Vídeo', e.nome);
   const comoFazer = [...(!e.progressao ? ['Foco em controle, não em carga.'] : []), ...textosDeExecucao(e)];
   // No cardio as instruções do treinador ficam à vista, junto dos blocos (não atrás do "Como fazer").
   const temComoFazer = (!cardio && !!e.observacao) || comoFazer.length > 0 || !!p.demonstracao;
@@ -299,14 +299,8 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   const textoDoRecorde = recorde ? textoDoRecordeDaWs(recorde, p.config.tipoTrabalho, unidade) : null;
   const pintadoDoRecorde = superficiePintada(cores.atencao, cores.superficie, variante, cores);
 
-  const abrirVideo = () => {
-    if (!e.videoUrl || !videoValido(e.videoUrl)) return;
-    // Abre fora do app (navegador ou app do YouTube), sem token nem cookie.
-    Linking.openURL(e.videoUrl).catch(() => avisar('Não foi possível abrir o vídeo.', 'perigo'));
-  };
-  const abrirFora = (url: string) => { Linking.openURL(url).catch(() => avisar('Não foi possível abrir o vídeo.', 'perigo')); };
   const acoes: { chave: string; peca: ReactNode }[] = [];
-  if (video) acoes.push({ chave: 'video', peca: <Botao rotulo="Vídeo" Icone={Play} rotuloAcessivel={`Vídeo de ${e.nome}`} tipo="secundario" cheio style={ESTREITO} aoTocar={abrirVideo} /> });
+  if (video) acoes.push({ chave: 'video', peca: <Botao rotulo="Vídeo" Icone={Play} rotuloAcessivel={`Vídeo de ${e.nome}`} tipo="secundario" cheio style={ESTREITO} aoTocar={videoNaFolha.abrir} /> });
   if (temComoFazer) acoes.push({ chave: 'como', peca: <Botao rotulo="Guia" Icone={BookOpen} rotuloAcessivel={`Como fazer ${e.nome}`} tipo="secundario" cheio style={ESTREITO} aoTocar={() => abrirComoFazer(true)} /> });
   if (p.acaoDescanso) acoes.push({ chave: 'descanso', peca: p.acaoDescanso });
   // Na prévia, a Nota aparece onde o aluno a tem: só com "Concluir treino" ligado (é quando a tela dele recebe `nota`).
@@ -567,7 +561,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
                 {painelDaNota}
               </View>
             )) : null}
-            {video && e.videoUrl ? secao('Vídeo', <VideoDoExercicio videoUrl={e.videoUrl} nome={e.nome} aoAbrirFora={abrirFora} />) : null}
+            {video && e.videoUrl ? secao('Vídeo', <VideoDoExercicio videoUrl={e.videoUrl} nome={e.nome} aoAbrirFora={videoNaFolha.abrirFora} />) : null}
             {temComoFazer ? secao('Como fazer', conteudoDoComoFazer) : null}
           </>
         }
@@ -595,6 +589,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
         </View>
       ) : null}
       {painelDaNota}
+      {videoNaFolha.folha}
       <Folha visivel={comoFazerAberto} titulo="Como fazer" aoFechar={() => abrirComoFazer(false)}>
         {conteudoDoComoFazer}
       </Folha>
