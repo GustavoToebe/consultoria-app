@@ -1,10 +1,10 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { Ellipsis, FilePlus2, Link2, Plus, Sparkles, Trash2 } from 'lucide-react-native';
+import { Ellipsis, FilePlus2, GraduationCap, Link2, Plus, Sparkles, Trash2 } from 'lucide-react-native';
 import { useCallback, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { baixarImagemDoPost, emAlta, excluirPost, listarMateriais, temasDeHoje, type DocumentoDoPost, type ResumoDoPost } from '../../api/posts';
-import { assistenteVisivel, NOME_DO_AGENTE, quandoDaConversa } from '../../dominio/agente';
+import { assistenteVisivel, NOME_DO_AGENTE, podeAlterarPreferencias, quandoDaConversa } from '../../dominio/agente';
 import { alturaDaCapa, capasPorLinha, sugestoesNaTela, VAO_DAS_CAPAS } from '../../dominio/arranjoDosPosts';
 import { ALTURAS, LARGURA_DA_ARTE } from '../../dominio/arte';
 import { hojeEmBrasilia } from '../../dominio/financeiro';
@@ -22,6 +22,7 @@ import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { IconeBotao } from '../../ui/IconeBotao';
+import { ItemDeLista } from '../../ui/ItemDeLista';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { propsDeLink } from '../../ui/propsDeLink';
 import { sobre } from '../../ui/sobre';
@@ -33,6 +34,7 @@ import { FolhaDeAcoes } from '../FolhaDeAcoes';
 import { ehConflito } from '../financeiro/comum';
 import { AbaMateriais } from './AbaMateriais';
 import { listarDepoisDoDescarte } from './descarte';
+import { FolhaEnsinarPosts } from './FolhaEnsinarPosts';
 import { FolhaTrazerReferencia } from './FolhaTrazerReferencia';
 import { PreviaDaPagina } from './PreviaDaPagina';
 import { SecaoEmAlta } from './SecaoEmAlta';
@@ -71,6 +73,7 @@ export function TelaPosts() {
   // Ao voltar também os temas: os do dia podem ter chegado.
   useFocusEffect(useCallback(() => { recarregar(); recarregarTemas(); recarregarAlta(); }, [recarregar, recarregarTemas, recarregarAlta]));
   const [trazendo, setTrazendo] = useState(false);
+  const [ensinando, setEnsinando] = useState(false);
   const [escolhendo, setEscolhendo] = useState(false);
   const [menu, setMenu] = useState<ResumoDoPost | null>(null);
   const [excluindo, setExcluindo] = useState<ResumoDoPost | null>(null);
@@ -84,6 +87,8 @@ export function TelaPosts() {
   const tituloDosTemas = cabecalho?.titulo ?? 'Temas';
   const semTemas = !!temas.dados && !comTemas;
   const comOver = assistenteVisivel(agenteHabilitado, pode) && !suporte;
+  // Guardar o que ele aprendeu muda os combinados da consultoria.
+  const ensina = comOver && podeAlterarPreferencias(pode);
   const { colunas, capa } = capasPorLinha(largura);
 
   const excluir = () => {
@@ -139,6 +144,7 @@ export function TelaPosts() {
                 </Texto>
               ) : null}
             </View>
+            {ensina ? <ItemDeLista titulo="Ensinar com os seus posts" detalhe={`O ${NOME_DO_AGENTE} lê posts que você já fez e passa a escrever do seu jeito.`} Icone={GraduationCap} aoTocar={() => setEnsinando(true)} /> : null}
             {lista.erro ? <MensagemErro texto={textoDoErro(lista.erro)} erro={lista.erro} tentarDeNovo={recarregar} /> : null}
             {!posts && lista.carregando ? <Esqueleto texto="Carregando os posts" /> : null}
             {largura > 0 && (posts || lista.erro) ? (
@@ -160,6 +166,7 @@ export function TelaPosts() {
         ]} />
       ) : null}
       {trazendo && comOver ? <FolhaTrazerReferencia aoFechar={() => setTrazendo(false)} /> : null}
+      {ensinando && ensina ? <FolhaEnsinarPosts aoFechar={() => setEnsinando(false)} /> : null}
       {menu ? (
         <FolhaDeAcoes titulo={menu.titulo} aoFechar={() => setMenu(null)} acoes={[
           { rotulo: 'Excluir post', Icone: Trash2, perigo: true, aoTocar: () => { setErroAoExcluir(null); setExcluindo(menu); } },

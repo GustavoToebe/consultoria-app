@@ -27,9 +27,9 @@ jeito do treinador. Oito partes, um pull request por parte, nesta ordem.
   - [x] 6b. Medição do ffmpeg, sem código de vídeo (números em "Parte 6") — aguarda a decisão do Gustavo
   - [ ] 6c. Vídeo e papel de parede animado (dependem da decisão sobre o ffmpeg e das bases)
 - [x] 7. "Em alta" e "Trazer um link ou print" (V563, sem biblioteca nova; branch `posts-parte-7`, detalhes em "Parte 7") — commit/run: —
-- [ ] 8. O Over aprende com os posts do treinador — commit/run: —
+- [x] 8. O Over aprende com os posts do treinador — commit/run: —
   - [x] 8a. Servidor, contrato e regra pura (branch `posts-parte-8`, detalhes em "Parte 8") — commit/run: —
-  - [ ] 8b. Tela
+  - [x] 8b. Tela (`treinador/posts/FolhaEnsinarPosts`; e2e `posts-ensinar.spec.ts`) — commit/run: —
 
 ## Parte 4: contrato
 
@@ -254,6 +254,6 @@ Junto do texto da parte 7, em "Com quem compartilhamos":
 - Parte 7: com a chave em produção, conferir `em_alta_do_dia` no dia seguinte.
 - Parte 1: conferir em produção se a busca do dia rodou (tabela `tema_do_dia` e o log "Temas do dia").
 - Parte 4: no celular, conferir num aparelho o "Compartilhar" de imagem e de vídeo (só a web foi testada).
-- Parte 8: a tela (8b) e aprovar o texto de privacidade proposto em "Parte 8".
+- Parte 8: aprovar o texto de privacidade proposto em "Parte 8"; conferir uma leitura de verdade (custo e qualidade), que os testes simulam.
 - Parte 4: a Central sobe antes do app (sem a rota o job só registra o 404 e mantém o que tem).
 - Parte 4: conferir em produção se `TREINOS_FOTOS_HABILITADO` está ligado; sem o bucket a aba fica vazia.

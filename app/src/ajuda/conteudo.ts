@@ -49,7 +49,7 @@ export const LIMITES_DO_OVER = ['Não publica e não exclui: isso se faz nas tel
 export const COMO_O_OVER_APRENDE = 'Como o Over aprende com você';
 export const ABAS_DO_OVER = [
   { aba: 'fontes', titulo: 'Fontes', antes: 'O que ele', forte: 'consulta', detalhe: 'Seu método, apostila e planilhas.' },
-  { aba: 'trabalho', titulo: 'Como eu trabalho', antes: 'O que vale em', forte: 'toda conversa', detalhe: 'Os combinados da sua consultoria.' },
+  { aba: 'trabalho', titulo: 'Como eu trabalho', antes: 'O que vale em', forte: 'toda conversa', detalhe: 'Os combinados da sua consultoria. “Nos meus posts” vale só nos posts.' },
   { aba: 'percebeu', titulo: 'O que o Over percebeu', antes: 'O que ele', forte: 'sugere', detalhe: 'Hábitos seus que podem virar combinado.' },
 ] as const;
 /** No lugar dos botões de quem só vê. */
@@ -84,6 +84,7 @@ export const FONTE_OU_COMBINADO = [
 ] as const;
 /** Só no editor da seção, para não se repetir na explicação ao lado. */
 export const CUIDADO_NO_COMBINADO = 'Não escreva nome, contato nem dado de aluno';
+export const SO_NOS_POSTS = 'Esta seção vale só quando o Over escreve um post, não na conversa';
 
 export const PASSOS_DAS_SUGESTOES: readonly PassoDoOver[] = [
   { nome: 'O Over nota um hábito seu', texto: 'Nos planos, nos ajustes, nas recusas ou numa fonte.' },
@@ -695,6 +696,7 @@ const TREINADOR: Guia = {
         { titulo: 'Salvar e sair', texto: 'O topo diz **Não salvo**, **Alterações não salvas** ou **Salvo às** e a hora (no celular, na barra de baixo, junto do **Salvar**). O nome do post se muda no lápis ao lado do título. Se você sair com mudanças, o app pergunta: **Salvar rascunho**, **Sair sem salvar** ou **Continuar editando**. Num post que você nunca salvou nem baixou, **Sair sem salvar** apaga também as imagens enviadas. O rascunho salvo abre em qualquer aparelho; cada consultoria guarda até 100.' },
         { titulo: 'Baixar', texto: 'Toque em **Baixar**, escolha Quadrado, Feed, Stories ou os três, e confira os avisos. O app salva o post antes de baixar. Uma página num formato sai em JPEG; o resto vem num arquivo ZIP, numerado na ordem das páginas e com a legenda.' },
         { titulo: 'Criar com o Over', texto: 'Escreva o tema, escolha o formato, o número de páginas, o estilo e a força, veja quantos créditos gasta e toque em **Gerar post**. Em **Sem ideia?**, até três perguntas montam o tema para você, sem gastar créditos. As páginas aparecem uma a uma. Você pode sair da tela: o post continua sendo escrito e fica em **Seus posts**. Num post que já tem texto, gerar troca as páginas, a legenda e as hashtags; a aparência fica. Se falhar, nada é cobrado e o app diz o que houve. Não escreva nome, resultado nem saúde de aluno: o que você escreve ali vai para a IA.' },
+        { titulo: 'Ensinar com os seus posts', texto: 'Em **Seus posts**, com o Over ligado, para quem altera a marca e usa o assistente. Cole de 5 a 20 legendas de posts seus, uma por campo, ou envie os prints deles; dá para misturar. **Ler os posts** mostra os créditos previstos e só lê depois que você confirma; se falhar, nada é cobrado.\n\nO resultado vem em quatro grupos, só com o que está nos posts enviados:\n- **Jeito de falar**\n- **Assuntos que mais aparecem**\n- **Formato que mais usa**\n- **O que evitar**\n\nEle não diz qual post foi melhor. Mude, tire ou adicione o que quiser: só passa a valer depois de **Usar nos meus posts**, para toda a consultoria e só na escrita de post. Se você sair antes, a leitura se perde e os créditos dela não voltam. Abra de novo para mudar, **Refazer com outros posts** ou **Apagar**. O que foi guardado também aparece em **Como eu trabalho**, na seção Nos meus posts, e conta nos 100 combinados.\n\n! As legendas e os prints vão ao provedor de IA para serem lidos e não ficam guardados. O print vai inteiro: não envie um com nome, foto ou dado de aluno. Nome, @ e telefone de outras pessoas não são guardados; confira antes de usar.' },
         { titulo: 'Refazer uma página', texto: 'Embaixo da prévia, **Refazer** pede ao Over outro texto só para a página aberta, no mesmo tipo, e mostra antes quantos créditos gasta. As outras páginas continuam abertas para editar. Quando terminar, **Desfazer** volta o texto de antes.' },
         { titulo: 'Conferir o texto do Over', texto: 'O post que o Over escreve só baixa, e a legenda só copia, depois que você confere: ele pode consultar as fontes marcadas em Posts, mas não diz de onde veio cada frase. Toque em **Conferir texto**: números e afirmações de saúde aparecem sublinhados. Número escrito por ele trava o download até você editar ou tirar, mesmo que esteja numa fonte. Leia tudo e toque em **Conferi o texto**. Se o Over escrever de novo, a conferência recomeça.' },
         { titulo: 'Excluir', texto: 'Na lista, toque nos três pontos do post e em **Excluir post**. As imagens enviadas para ele saem junto, e não dá para desfazer.' },

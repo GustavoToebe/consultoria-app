@@ -1,4 +1,4 @@
-import { bytesPorPrint, caberNoItem, caracteresDasLegendas, erroDoEnvio, gruposDaSecaoDosPosts, textoDaSecaoDosPosts } from './aprenderComPosts';
+import { bytesPorPrint, caberNoItem, caracteresDasLegendas, comCampoLivre, erroDaLegenda, erroDoEnvio, gruposDaSecaoDosPosts, itemDoErro, linhasQueCabem, textoDaSecaoDosPosts } from './aprenderComPosts';
 import { OPCOES_DE_SECAO, TITULOS_DAS_SECOES } from './comoEuTrabalho';
 
 describe('Ensinar com os seus posts', () => {
@@ -8,6 +8,29 @@ describe('Ensinar com os seus posts', () => {
     expect(erroDoEnvio([], 21)).toBe('Envie no máximo 20 posts (há 21).');
     expect(erroDoEnvio(['x'.repeat(2201)], 4)).toBe('A legenda 1 passa de 2200 caracteres.');
     expect(caracteresDasLegendas([' abc ', '', 'de'])).toBe(5);
+  });
+
+  it('conta o campo da tela no erro e deixa sempre um campo livre', () => {
+    expect(erroDoEnvio(['a', '', 'x'.repeat(2201), 'b', 'c', 'd'], 0)).toBe('A legenda 3 passa de 2200 caracteres.');
+    expect(erroDaLegenda('x'.repeat(2200))).toBeNull();
+    expect(erroDaLegenda('x'.repeat(8400))).toBe('Tem 8.400 caracteres e cabem 2.200. Cole uma legenda por campo.');
+    expect(comCampoLivre([], 0)).toEqual(['']);
+    expect(comCampoLivre(['a', ''], 0)).toEqual(['a', '']);
+    expect(comCampoLivre(['a'], 18)).toEqual(['a', '']);
+    expect(comCampoLivre(['a'], 19)).toEqual(['a']);
+  });
+
+  it('diz quantas linhas cabem: ler de novo troca as que a seção já tem', () => {
+    const secoes = [{ secao: 'POSTS' as const, titulo: 'Nos meus posts', texto: 'Jeito: a\nJeito: b', versao: '1' }];
+    expect(linhasQueCabem({ secoes, total: 95, maximo: 100 })).toBe(7);
+    expect(linhasQueCabem({ secoes: [], total: 100, maximo: 100 })).toBe(0);
+  });
+
+  it('acha o item da linha recusada, mesmo com vazia e repetida no caminho', () => {
+    const grupos = { jeitoDeFalar: ['Frases curtas', '', 'frases curtas'], assuntos: ['Fale  com a Ana'], formatos: [], evitar: [] };
+    const enviado = 'Jeito: Frases curtas\nAssunto frequente: Fale com a Ana';
+    expect(itemDoErro('Linha 2: não guarde nome.', enviado, grupos)).toEqual({ grupo: 'assuntos', indice: 0 });
+    expect(itemDoErro('Cabem 100 combinados na consultoria.', enviado, grupos)).toBeNull();
   });
 
   it('divide o teto do envio entre os prints', () => {
