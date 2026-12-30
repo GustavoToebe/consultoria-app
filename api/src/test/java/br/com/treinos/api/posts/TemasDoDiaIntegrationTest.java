@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -75,10 +76,84 @@ class TemasDoDiaIntegrationTest extends AbstractIntegrationTest {
         ProvedorDoAgenteDeTeste.enfileirar(resposta(json.writeValueAsString(lista), "end_turn", enderecos));
     }
 
+    private JsonNode lido() throws Exception {
+        return api.get("/posts/temas", admin, 200);
+    }
+
+    /** Os temas; havendo algum, são os de hoje. */
     private JsonNode ler() throws Exception {
-        JsonNode r = api.get("/posts/temas", admin, 200);
-        assertThat(r.get("data").asString()).isEqualTo(hoje.toString());
+        JsonNode r = lido();
+        if (!r.get("temas").isEmpty()) {
+            assertThat(r.get("data").asString()).isEqualTo(hoje.toString());
+        }
         return r.get("temas");
+    }
+
+    /** Um dia já guardado, buscado às 05:10 de Brasília; sem título, a busca daquele dia não trouxe nada. */
+    private void guardar(LocalDate dia, String... titulos) {
+        List<Map<String, String>> lista = Stream.of(titulos).map(t -> tema(t, BOA)).toList();
+        jdbc.update("insert into tema_do_dia (data, temas, criada_em) values (?, ?::jsonb, ?::timestamptz)",
+                dia, json.writeValueAsString(lista), dia + "T05:10:00-03:00");
+    }
+
+    private void esperar(LocalDate dia, String... titulos) throws Exception {
+        JsonNode r = lido();
+        assertThat(r.get("data").asString()).isEqualTo(dia.toString());
+        assertThat(r.get("atualizadoEm").asString()).isEqualTo(dia + "T08:10:00Z");
+        assertThat(r.get("temas")).extracting(t -> t.get("titulo").asString()).containsExactly(titulos);
+    }
+
+    @Test
+    void antesDaBuscaDoDiaValemOsUltimosComADataDeles() throws Exception {
+        guardar(hoje.minusDays(2), "De anteontem");
+        guardar(hoje.minusDays(1), "De ontem");
+
+        esperar(hoje.minusDays(1), "De ontem");
+    }
+
+    @Test
+    void depoisDaBuscaValemOsDeHoje() throws Exception {
+        guardar(hoje.minusDays(1), "De ontem");
+        enfileirar(List.of(tema("De hoje", BOA)), BOA);
+        temas.rodar();
+
+        assertThat(lido().get("data").asString()).isEqualTo(hoje.toString());
+        assertThat(lido().get("atualizadoEm").isNull()).isFalse();
+        assertThat(titulos()).containsExactly("De hoje");
+    }
+
+    @Test
+    void buscaQueFalhaOuNaoAchaNadaMantemOsAnteriores() throws Exception {
+        guardar(hoje.minusDays(1), "De ontem");
+        ProvedorDoAgenteDeTeste.enfileirarFalha();
+        temas.rodar();
+        esperar(hoje.minusDays(1), "De ontem");
+
+        jdbc.update("delete from tema_do_dia where data = ?", hoje);
+        enfileirar(List.of(), BOA);
+        temas.rodar();
+        esperar(hoje.minusDays(1), "De ontem");
+    }
+
+    @Test
+    void semNadaGuardadoVemVazioESemData() throws Exception {
+        JsonNode r = lido();
+        assertThat(r.get("temas")).isEmpty();
+        assertThat(r.path("data").asString("")).isEmpty();
+        assertThat(r.path("atualizadoEm").asString("")).isEmpty();
+    }
+
+    @Test
+    void aLimpezaNaoApagaOUltimoDiaComTema() throws Exception {
+        guardar(hoje.minusDays(40), "Mais velho ainda");
+        guardar(hoje.minusDays(30), "O último que deu certo");
+        guardar(hoje.minusDays(20));
+        ProvedorDoAgenteDeTeste.enfileirarFalha();
+        temas.rodar();
+
+        assertThat(jdbc.queryForList("select data from tema_do_dia order by data", java.sql.Date.class))
+                .extracting(java.sql.Date::toLocalDate).containsExactly(hoje.minusDays(30), hoje);
+        esperar(hoje.minusDays(30), "O último que deu certo");
     }
 
     private List<String> titulos() throws Exception {

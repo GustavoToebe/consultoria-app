@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
+import { useEffect } from 'react';
 import { Pressable } from 'react-native';
 import type { ReactTestRenderer } from 'react-test-renderer';
 
@@ -27,8 +28,8 @@ jest.mock('./Botao', () => {
   const React = require('react') as typeof import('react');
   const { Pressable: P } = require('react-native') as typeof import('react-native');
   return {
-    Botao: React.forwardRef(function Botao({ rotulo, aoTocar, carregando }: { rotulo: string; aoTocar: () => void; carregando?: boolean }, _ref) {
-      return React.createElement(P, { accessibilityLabel: rotulo, accessibilityState: { disabled: !!carregando }, onPress: () => { if (!carregando) aoTocar(); } });
+    Botao: React.forwardRef(function Botao({ rotulo, rotuloAcessivel, aoTocar, carregando }: { rotulo: string; rotuloAcessivel?: string; aoTocar: () => void; carregando?: boolean }, _ref) {
+      return React.createElement(P, { accessibilityLabel: rotuloAcessivel ?? rotulo, accessibilityState: { disabled: !!carregando }, onPress: () => { if (!carregando) aoTocar(); } });
     }),
   };
 });
@@ -149,6 +150,58 @@ describe('janela "Sair sem salvar?"', () => {
     const r2 = await abrir(() => Promise.resolve(true), { rotuloDoSalvar: 'Salvar rascunho', descartar });
     await tocar(r2, 'Sair sem salvar');
     expect(descartar).toHaveBeenCalledTimes(1);
+    expect(saiu).toHaveBeenCalledTimes(1);
+  });
+});
+
+type Item = { rotulo: string; salvar: () => Promise<boolean>; descartar: () => void };
+const item = (rotulo: string, salvar = () => Promise.resolve(true)): Item => ({ rotulo, salvar: jest.fn(salvar), descartar: jest.fn() });
+
+function Pasta({ itens }: { itens: Item[] }) {
+  const { registrar, confirmar } = useSaidaGuardada();
+  useEffect(() => {
+    const soltar = itens.map((i) => registrar(i.rotulo, i.salvar, () => ({ item: i.rotulo, nome: 'Plano 16', alteracoes: 2 }), i.descartar));
+    return () => { for (const f of soltar) f(); };
+  }, [registrar, itens]);
+  return <Pressable accessibilityLabel="Ir para Alunos" onPress={() => confirmar(saiu)} />;
+}
+
+async function abrirPasta(itens: Item[]) {
+  let r!: ReactTestRenderer;
+  await Renderer.act(async () => { r = Renderer.create(<GuardaDeSaida><Pasta itens={itens} /></GuardaDeSaida>); });
+  await tocar(r, 'Ir para Alunos');
+  return r;
+}
+const tela = (r: ReactTestRenderer) => JSON.stringify(r.toJSON());
+
+describe('janela dos editores da pasta', () => {
+  it('um pendente: cartão sem ações próprias e "Salvar e sair"; a falha fica no cartão e ninguém sai', async () => {
+    const treino = item('Treino', () => Promise.reject(new Error('Falha fictícia.')));
+    const r = await abrirPasta([treino]);
+    for (const texto of ['Treino · 2 alterações', 'Plano 16', 'O aluno só vê depois que você publicar.']) expect(tela(r)).toContain(texto);
+    expect(achar(r, 'Descartar: Treino')).toBeUndefined();
+    expect(achar(r, 'Salvar: Treino')).toBeUndefined();
+    await tocar(r, 'Salvar e sair');
+    expect(tela(r)).toContain('Falha fictícia.');
+    expect(aberta(r)).toBe(true);
+    expect(saiu).not.toHaveBeenCalled();
+    await tocar(r, 'Sair sem salvar');
+    expect(treino.descartar).toHaveBeenCalledTimes(1);
+    expect(saiu).toHaveBeenCalledTimes(1);
+  });
+
+  it('dois pendentes: descartar um só não toca no outro; o principal salva o que sobrou e sai', async () => {
+    const treino = item('Treino');
+    const dieta = item('Dieta');
+    const r = await abrirPasta([treino, dieta]);
+    await tocar(r, 'Descartar: Treino');
+    expect(treino.descartar).toHaveBeenCalledTimes(1);
+    expect(dieta.descartar).not.toHaveBeenCalled();
+    expect(tela(r)).toContain('Descartado');
+    expect(saiu).not.toHaveBeenCalled();
+    await tocar(r, 'Salvar tudo e sair');
+    expect(dieta.salvar).toHaveBeenCalledTimes(1);
+    expect(treino.salvar).not.toHaveBeenCalled();
     expect(saiu).toHaveBeenCalledTimes(1);
   });
 });

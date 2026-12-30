@@ -27,8 +27,8 @@ import java.util.stream.Collectors;
 /**
  * Retornos (próxima ação) das inscrições: marcar, reagendar e concluir. Só inscrição em atendimento recebe retorno novo
  * (409 {@code INSCRICAO_ENCERRADA}); o retorno tem a própria versão (409 {@code CONFLITO_EDICAO}). Marcar, reagendar e
- * concluir renovam a atividade da inscrição (sem subir a versão dela) e viram evento. Só aparecem na tela: nada de
- * notificação.
+ * concluir renovam a atividade da inscrição (sem subir a versão dela) e viram evento. Aparecem na tela e no resumo diário
+ * do responsável ({@code push.ResumoDeRetornos}), às 8h de Brasília.
  */
 @Service
 public class RetornosService {

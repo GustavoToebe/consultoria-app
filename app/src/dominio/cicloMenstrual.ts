@@ -1,5 +1,6 @@
 import { hojeEmBrasilia } from './financeiro';
-import { somarDias } from './formatos';
+import { erroDaData } from './datasValidas';
+import { dataCurta, dataDaTela, dataParaTela, somarDias } from './formatos';
 
 /** Estimativa só no app. A API guarda datas e nunca calcula fase. Sem dado, a tela mostra "—". */
 export type FaseDoCiclo = 'MENSTRUAL' | 'FOLICULAR' | 'OVULATORIA' | 'LUTEA';
@@ -10,7 +11,19 @@ export interface RegistroDeCiclo {
   fim: string | null;
 }
 
+export type TipoDeMomento =
+  | 'CICLO_NATURAL' | 'ANTICONCEPCIONAL_HORMONAL' | 'GESTANTE' | 'POS_PARTO' | 'MENOPAUSA' | 'SEM_MENSTRUAR' | 'PREFIRO_NAO_DIZER';
+
+export interface MomentoDoCiclo {
+  id?: string;
+  tipo: TipoDeMomento;
+  /** O fim é a véspera do início do seguinte. */
+  inicio: string;
+}
+
 export interface ConfigDoCiclo {
+  /** Os informados, em qualquer ordem. Vazio, ou antes do primeiro: conta como Ciclo natural (quem já usava e não revisou). */
+  momentos: readonly MomentoDoCiclo[];
   duracaoHabitual: number | null;
   mostrarFases: boolean;
   /** Data de hoje em Brasília, ISO. A menstruação em andamento vai até este dia. */
@@ -21,6 +34,8 @@ export interface LeituraDaFase {
   fase: FaseDoCiclo | null;
   diaDoCiclo: number | null;
   estimada: boolean;
+  /** Dia da janela em que a próxima menstruação é esperada: não tem fase. */
+  previsao?: true;
 }
 
 export interface FaixaDeFase {
@@ -42,11 +57,39 @@ export interface ContagemDeSintoma {
   dias: number;
 }
 
-export const VERSAO_CONSENTIMENTO = 1;
+export const VERSAO_CONSENTIMENTO = 2;
 
-export const TEXTO_DO_CONSENTIMENTO =
-  'O acompanhamento é opcional. Quem vê: seu treinador e a equipe com acesso a dados sensíveis. '
-  + 'Para quê: acompanhar seu treino e sua dieta. Você pode desligar e apagar quando quiser.';
+/** O texto que ela aceita. Mudou o sentido: sobe `VERSAO_CONSENTIMENTO` aqui e em `CicloMenstrual` na API. */
+export const TEXTO_DO_CONSENTIMENTO = [
+  'É opcional. Só você liga, registra e apaga.',
+  'Guardamos o seu momento, as datas, o fluxo, os sintomas, como você se sentiu e as suas observações.',
+  'Você escolhe o que o seu treinador e a equipe com acesso a dados sensíveis veem. Pode trocar quando quiser.',
+  'Serve para acompanhar o seu treino e a sua dieta. O app não faz diagnóstico e não muda o seu plano sozinho.',
+  'Fase e previsão são estimativas. Não servem para evitar nem para planejar gravidez.',
+  'Você pode desligar e apagar tudo quando quiser.',
+] as const;
+
+export const ROTULO_DO_MOMENTO: Record<TipoDeMomento, string> = {
+  CICLO_NATURAL: 'Ciclo natural',
+  ANTICONCEPCIONAL_HORMONAL: 'Anticoncepcional hormonal',
+  GESTANTE: 'Gestante',
+  POS_PARTO: 'Pós-parto',
+  MENOPAUSA: 'Menopausa',
+  SEM_MENSTRUAR: 'Sem menstruar',
+  PREFIRO_NAO_DIZER: 'Prefiro não dizer',
+};
+
+export type CompartilhamentoDoCiclo = 'NADA' | 'MOMENTO_E_FASE' | 'TUDO';
+
+/** "O que meu treinador vê": o que cada nível inclui. O corte é da API; aqui só o texto. */
+export const NIVEIS_DO_CICLO: readonly { valor: CompartilhamentoDoCiclo; titulo: string; descricao: string }[] = [
+  { valor: 'NADA', titulo: 'Nada', descricao: 'Para ele, fica igual a quem não usa.' },
+  {
+    valor: 'MOMENTO_E_FASE', titulo: 'Só o momento e a fase',
+    descricao: 'O momento, as datas da menstruação, o dia, a fase e a previsão. Sem fluxo, sintomas e observações.',
+  },
+  { valor: 'TUDO', titulo: 'Tudo', descricao: 'Inclui fluxo, sintomas, como você se sentiu, observações e o histórico de momentos.' },
+];
 
 export const AJUDA_MOSTRAR_FASES =
   'Se você usa anticoncepcional hormonal ou tem ciclo irregular, as fases estimadas podem não valer para você.';
@@ -105,17 +148,69 @@ function ordenados(registros: readonly RegistroDeCiclo[]): RegistroDeCiclo[] {
   return [...registros].sort((a, b) => (a.inicio < b.inicio ? -1 : a.inicio > b.inicio ? 1 : 0));
 }
 
-/** Média das diferenças de 21 a 45 dias entre os últimos inícios. Sem isso, a duração habitual. */
-export function duracaoDoCiclo(registros: readonly RegistroDeCiclo[], habitual: number | null): number | null {
+function momentosOrdenados(momentos: readonly MomentoDoCiclo[]): MomentoDoCiclo[] {
+  return [...momentos].sort((a, b) => (a.inicio < b.inicio ? -1 : a.inicio > b.inicio ? 1 : 0));
+}
+
+/** O momento que vale na data; nulo antes do primeiro informado. */
+export function momentoNaData(momentos: readonly MomentoDoCiclo[], data: string): MomentoDoCiclo | null {
+  return momentosOrdenados(momentos).filter((m) => m.inicio <= data).at(-1) ?? null;
+}
+
+/** Só no Ciclo natural existem dia do ciclo, fase e previsão. */
+export function ehCicloNatural(momentos: readonly MomentoDoCiclo[], data: string): boolean {
+  return (momentoNaData(momentos, data)?.tipo ?? 'CICLO_NATURAL') === 'CICLO_NATURAL';
+}
+
+/** Os registros do período de Ciclo natural que contém a data, e se ele já acabou. Nulo = a data está em outro momento. */
+function cicloNaturalNaData(registros: readonly RegistroDeCiclo[], momentos: readonly MomentoDoCiclo[], data: string) {
+  if (!ehCicloNatural(momentos, data)) return null;
+  const outros = momentosOrdenados(momentos).filter((m) => m.tipo !== 'CICLO_NATURAL');
+  const anterior = outros.filter((m) => m.inicio <= data).at(-1);
+  // Depois de outro momento, o período começa no primeiro Ciclo natural seguinte (os seguidos contam como um só).
+  const de = anterior ? momentosOrdenados(momentos).find((m) => m.inicio > anterior.inicio)!.inicio : '';
+  const seguinte = outros.find((m) => m.inicio > data)?.inicio;
+  return {
+    registros: ordenados(registros).filter((r) => r.inicio >= de && (!seguinte || r.inicio < seguinte)),
+    encerrado: seguinte !== undefined,
+  };
+}
+
+/** Critérios de exibição da previsão, não clínicos (`docs/ciclo-menstrual.md`). */
+const CICLO_QUE_CONTA = { minimo: 15, maximo: 90 };
+const CICLOS_CONSIDERADOS = 6;
+const CICLOS_PARA_PREVER_PELOS_REGISTROS = 3;
+const FOLGA_DA_DURACAO_INFORMADA = 3;
+/** Fase só com ciclos nesta faixa; fora dela, só a menstruação. */
+const CICLO_COM_FASE = { minimo: 21, maximo: 45 };
+/** Acima disto entre o mais curto e o mais longo, sem fase. */
+const VARIACAO_COM_FASE = 7;
+/** Acima disto, sem previsão. */
+const VARIACAO_COM_PREVISAO = 14;
+const DIAS_DE_REGISTRO_RECENTE = 60;
+
+export interface IntervaloDoCiclo {
+  menor: number;
+  maior: number;
+  origem: 'REGISTROS' | 'INFORMADA';
+}
+
+/** O ciclo mais curto e o mais longo esperados. Nunca iguais: a previsão não sai em data única. */
+export function intervaloDoCiclo(registros: readonly RegistroDeCiclo[], habitual: number | null): IntervaloDoCiclo | null {
   const lista = ordenados(registros);
-  const validos: number[] = [];
-  for (let i = 1; i < lista.length; i++) {
-    const dias = diferencaEmDias(lista[i - 1].inicio, lista[i].inicio);
-    if (dias >= 21 && dias <= 45) validos.push(dias);
+  const ciclos = lista.slice(1)
+    .map((r, i) => diferencaEmDias(lista[i].inicio, r.inicio))
+    .filter((dias) => dias >= CICLO_QUE_CONTA.minimo && dias <= CICLO_QUE_CONTA.maximo)
+    .slice(-CICLOS_CONSIDERADOS);
+  if (ciclos.length >= CICLOS_PARA_PREVER_PELOS_REGISTROS) {
+    const menor = Math.min(...ciclos);
+    const maior = Math.max(...ciclos);
+    if (maior - menor >= 2) return { menor, maior, origem: 'REGISTROS' };
+    const media = Math.round(ciclos.reduce((a, b) => a + b, 0) / ciclos.length);
+    return { menor: media - 1, maior: media + 1, origem: 'REGISTROS' };
   }
-  const ultimos = validos.slice(-6);
-  if (ultimos.length > 0) return Math.round(ultimos.reduce((a, b) => a + b, 0) / ultimos.length);
-  return habitual != null && habitual >= 21 && habitual <= 45 ? habitual : null;
+  if (habitual == null || habitual < CICLO_COM_FASE.minimo || habitual > CICLO_COM_FASE.maximo) return null;
+  return { menor: habitual - FOLGA_DA_DURACAO_INFORMADA, maior: habitual + FOLGA_DA_DURACAO_INFORMADA, origem: 'INFORMADA' };
 }
 
 function mediaDaMenstruacao(registros: readonly RegistroDeCiclo[]): number | null {
@@ -124,62 +219,103 @@ function mediaDaMenstruacao(registros: readonly RegistroDeCiclo[]): number | nul
   return Math.round(dias.reduce((a, b) => a + b, 0) / dias.length);
 }
 
-export function semRegistroRecente(registros: readonly RegistroDeCiclo[], hoje: string): boolean {
-  const lista = ordenados(registros);
-  const ultimo = lista[lista.length - 1];
-  return !ultimo || diferencaEmDias(ultimo.inicio, hoje) > 60;
-}
-
-export function proximaMenstruacaoPrevista(registros: readonly RegistroDeCiclo[], config: ConfigDoCiclo): string | null {
-  if (semRegistroRecente(registros, config.hoje)) return null;
-  const duracao = duracaoDoCiclo(registros, config.duracaoHabitual);
+/** Passados 60 dias do último início, ou o ciclo mais longo mais 15 se for mais: a previsão e o dia somem. */
+export function semRegistroRecente(registros: readonly RegistroDeCiclo[], hoje: string, habitual: number | null = null): boolean {
   const ultimo = ordenados(registros).at(-1);
-  if (!duracao || !ultimo) return null;
-  return somarDias(ultimo.inicio, duracao);
+  if (!ultimo) return true;
+  const maior = intervaloDoCiclo(registros, habitual)?.maior ?? 0;
+  return diferencaEmDias(ultimo.inicio, hoje) > Math.max(DIAS_DE_REGISTRO_RECENTE, maior + DIAS_MAXIMOS_DA_MENSTRUACAO);
 }
 
-/** Início e fim previstos da próxima menstruação. O fim usa a média dos registros que já têm fim. */
-export function menstruacaoPrevista(registros: readonly RegistroDeCiclo[], config: ConfigDoCiclo): { inicio: string; fim: string | null } | null {
-  const inicio = proximaMenstruacaoPrevista(registros, config);
-  if (!inicio) return null;
-  const media = mediaDaMenstruacao(registros);
-  return { inicio, fim: media ? somarDias(inicio, media - 1) : null };
+export type Previsao =
+  | { tipo: 'OUTRO_MOMENTO' }
+  | { tipo: 'SEM_REGISTRO_RECENTE' }
+  | { tipo: 'POUCOS_CICLOS' }
+  | ({ tipo: 'VARIA_DEMAIS' } & IntervaloDoCiclo)
+  /** `de`..`ate`: a janela em que a próxima menstruação é esperada. `PASSOU`: hoje já é depois dela. */
+  | ({ tipo: 'PREVISTA' | 'PASSOU'; de: string; ate: string } & IntervaloDoCiclo);
+
+export function previsaoDoCiclo(todos: readonly RegistroDeCiclo[], config: ConfigDoCiclo): Previsao {
+  const natural = cicloNaturalNaData(todos, config.momentos, config.hoje);
+  if (!natural) return { tipo: 'OUTRO_MOMENTO' };
+  const { registros } = natural;
+  if (semRegistroRecente(registros, config.hoje, config.duracaoHabitual)) return { tipo: 'SEM_REGISTRO_RECENTE' };
+  const intervalo = intervaloDoCiclo(registros, config.duracaoHabitual);
+  if (!intervalo) return { tipo: 'POUCOS_CICLOS' };
+  if (intervalo.maior - intervalo.menor > VARIACAO_COM_PREVISAO) return { tipo: 'VARIA_DEMAIS', ...intervalo };
+  const ultimo = ordenados(registros).at(-1)!.inicio;
+  const de = somarDias(ultimo, intervalo.menor);
+  const ate = somarDias(ultimo, intervalo.maior);
+  return { tipo: config.hoje > ate ? 'PASSOU' : 'PREVISTA', de, ate, ...intervalo };
 }
 
-export function faseNaData(registros: readonly RegistroDeCiclo[], config: ConfigDoCiclo, data: string): LeituraDaFase {
-  const lista = ordenados(registros);
+/**
+ * Janelas de previsão da menstruação. O ciclo `n` à frente usa `n × menor` e `n × maior` e só aparece enquanto essa soma
+ * variar até 7 dias. Passada a primeira janela, não se projeta o ciclo seguinte.
+ */
+export function janelasPrevistas(registros: readonly RegistroDeCiclo[], config: ConfigDoCiclo): { de: string; ate: string }[] {
+  const previsao = previsaoDoCiclo(registros, config);
+  if (previsao.tipo !== 'PREVISTA' && previsao.tipo !== 'PASSOU') return [];
+  const janelas = [{ de: previsao.de, ate: previsao.ate }];
+  if (previsao.tipo === 'PASSOU') return janelas;
+  const ultimo = ordenados(registros).at(-1)!.inicio;
+  for (let n = 2; n * (previsao.maior - previsao.menor) <= VARIACAO_COM_FASE; n++) {
+    janelas.push({ de: somarDias(ultimo, n * previsao.menor), ate: somarDias(ultimo, n * previsao.maior) });
+  }
+  return janelas;
+}
+
+export function faseNaData(todos: readonly RegistroDeCiclo[], config: ConfigDoCiclo, data: string): LeituraDaFase {
+  const natural = cicloNaturalNaData(todos, config.momentos, data);
+  if (!natural) return { fase: null, diaDoCiclo: null, estimada: false };
+  const { registros } = natural;
+  const lista = registros;
   const anteriores = lista.filter((r) => r.inicio <= data);
   const atual = anteriores[anteriores.length - 1];
   if (!atual) return { fase: null, diaDoCiclo: null, estimada: false };
-  const indice = lista.findIndex((r) => r.inicio === atual.inicio);
-  const seguinte = lista[indice + 1];
-  const real = seguinte != null;
+  const seguinte = lista[anteriores.length];
   // O último ciclo, sem próximo início registrado e já além da janela de registro recente, não tem como dizer em que dia está.
-  const diaDoCiclo = !real && semRegistroRecente(registros, data) ? null : diferencaEmDias(atual.inicio, data) + 1;
+  let diaDoCiclo: number | null = !seguinte && semRegistroRecente(registros, data, config.duracaoHabitual)
+    ? null : diferencaEmDias(atual.inicio, data) + 1;
   const fimMenstrual = atual.fim ?? fimDaMenstruacaoEmAndamento(atual.inicio, config.hoje);
-  const naMenstrual = fimMenstrual != null && data >= atual.inicio && data <= fimMenstrual;
-  if (!config.mostrarFases) {
-    return { fase: naMenstrual ? 'MENSTRUAL' : null, diaDoCiclo, estimada: false };
+  if (fimMenstrual != null && data <= fimMenstrual) return { fase: 'MENSTRUAL', diaDoCiclo, estimada: false };
+
+  if (seguinte) {
+    // Ciclo fechado por um início real: as fases saem pela data real.
+    const comprimento = diferencaEmDias(atual.inicio, seguinte.inicio);
+    if (!config.mostrarFases || comprimento < CICLO_COM_FASE.minimo || comprimento > CICLO_COM_FASE.maximo) {
+      return { fase: null, diaDoCiclo, estimada: false };
+    }
+    return { fase: faseEstimada(data, somarDias(seguinte.inicio, -15), somarDias(seguinte.inicio, -13)), diaDoCiclo, estimada: true };
   }
-  // Sem registro recente só a previsão (o ciclo depois do último início) some; ciclos fechados por um início real ficam.
-  if (!real && semRegistroRecente(registros, config.hoje) && data > (fimMenstrual ?? atual.inicio)) {
-    return { fase: naMenstrual ? 'MENSTRUAL' : null, diaDoCiclo, estimada: false };
+
+  // Ela mudou de momento antes do próximo início: aquele ciclo não se projeta.
+  if (natural.encerrado) return { fase: null, diaDoCiclo, estimada: false };
+  const previsao = previsaoDoCiclo(registros, config);
+  // Depois da primeira janela o que aparece é projeção: não há "Dia N" de um ciclo que ela ainda não registrou.
+  if (previsao.tipo === 'PREVISTA' && data > previsao.ate) diaDoCiclo = null;
+  const semFase: LeituraDaFase = { fase: null, diaDoCiclo, estimada: false };
+  const janelas = janelasPrevistas(registros, config);
+  if (janelas.some((j) => data >= j.de && data <= j.ate)) return { ...semFase, previsao: true };
+  if (!config.mostrarFases || previsao.tipo !== 'PREVISTA') return semFase;
+  const { menor, maior } = previsao;
+  if (maior - menor > VARIACAO_COM_FASE || menor < CICLO_COM_FASE.minimo || maior > CICLO_COM_FASE.maximo) return semFase;
+  // `n` = o ciclo que contém a data (1 = o atual): o da primeira janela que ainda vem depois dela.
+  const n = janelas.findIndex((j) => data < j.de) + 1;
+  if (n === 0) return semFase;
+  if (n > 1) {
+    // A menstruação projetada não vira fase: ficam sem fase os dias até a média dela depois da janela.
+    const media = mediaDaMenstruacao(registros);
+    if (media == null || data <= somarDias(janelas[n - 2].ate, media - 1)) return semFase;
   }
-  const duracao = duracaoDoCiclo(registros, config.duracaoHabitual);
-  const proximo = real ? seguinte.inicio : duracao ? somarDias(atual.inicio, duracao) : null;
-  if (!proximo || data >= proximo) {
-    return { fase: naMenstrual ? 'MENSTRUAL' : null, diaDoCiclo, estimada: false };
-  }
-  const comprimento = diferencaEmDias(atual.inicio, proximo);
-  if (comprimento < 21 || comprimento > 45) {
-    return { fase: naMenstrual ? 'MENSTRUAL' : null, diaDoCiclo, estimada: false };
-  }
-  if (naMenstrual) return { fase: 'MENSTRUAL', diaDoCiclo, estimada: false };
-  const ovulatoria = somarDias(proximo, -14);
-  if (data === ovulatoria) return { fase: 'OVULATORIA', diaDoCiclo, estimada: true };
-  if (fimMenstrual && data > fimMenstrual && data < ovulatoria) return { fase: 'FOLICULAR', diaDoCiclo, estimada: true };
-  if (data > ovulatoria) return { fase: 'LUTEA', diaDoCiclo, estimada: true };
-  return { fase: null, diaDoCiclo, estimada: false };
+  const fase = faseEstimada(data, somarDias(atual.inicio, n * menor - 14), somarDias(atual.inicio, n * maior - 14));
+  return { fase, diaDoCiclo, estimada: true };
+}
+
+/** Depois da menstruação: folicular até a véspera da ovulatória, e lútea depois dela. */
+function faseEstimada(data: string, ovulatoriaDe: string, ovulatoriaAte: string): FaseDoCiclo {
+  if (data < ovulatoriaDe) return 'FOLICULAR';
+  return data <= ovulatoriaAte ? 'OVULATORIA' : 'LUTEA';
 }
 
 export function fasesNoPeriodo(registros: readonly RegistroDeCiclo[], config: ConfigDoCiclo, de: string, ate: string): FaixaDeFase[] {
@@ -228,23 +364,93 @@ export function registroEmAndamento(registros: readonly RegistroDeCiclo[]): Regi
   return ordenados(registros).find((r) => r.fim == null) ?? null;
 }
 
+export const PREVISAO_DA_MENSTRUACAO = 'Previsão da menstruação';
+
+export const AVISO_DA_ESTIMATIVA = 'Estimativa pelos seus registros. Não serve para evitar nem para planejar gravidez.';
+
 /** "Dia 9 do ciclo · Folicular (estimativa)". Sem dia, "—". */
 export function textoDaLeitura(leitura: LeituraDaFase, curto = false): string {
   if (leitura.diaDoCiclo == null) return '—';
   const dia = curto ? `Dia ${leitura.diaDoCiclo}` : `Dia ${leitura.diaDoCiclo} do ciclo`;
+  if (leitura.previsao) return `${dia} · ${PREVISAO_DA_MENSTRUACAO}`;
   if (!leitura.fase) return dia;
   const nome = ROTULO_DA_FASE[leitura.fase];
   return `${dia} · ${nome}${leitura.estimada ? ' (estimativa)' : ''}`;
 }
 
-export function textoDaPrevisao(registros: readonly RegistroDeCiclo[], config: ConfigDoCiclo, dataParaTela: (iso: string) => string): string {
-  if (semRegistroRecente(registros, config.hoje)) return 'Sem registro recente';
-  const prevista = menstruacaoPrevista(registros, config);
-  if (!prevista) return '—';
-  const inicio = dataParaTela(prevista.inicio);
-  return prevista.fim
-    ? `Próxima menstruação prevista: ${inicio} a ${dataParaTela(prevista.fim)} (estimativa)`
-    : `Próxima menstruação prevista: ${inicio} (estimativa)`;
+/** "entre 23 e 25/01"; na virada do mês, "entre 30/12 e 02/01". */
+function entreDatas(de: string, ate: string): string {
+  return `entre ${de.slice(0, 7) === ate.slice(0, 7) ? de.slice(8) : dataCurta(de)} e ${dataCurta(ate)}`;
+}
+
+/** A previsão em texto, na voz de quem lê: a aluna (as telas dela) ou o treinador. Sem culpa, motivo ou "atraso". */
+export function textoDaPrevisao(registros: readonly RegistroDeCiclo[], config: ConfigDoCiclo, quem: 'ALUNA' | 'TREINADOR'): string {
+  const previsao = previsaoDoCiclo(registros, config);
+  const aluna = quem === 'ALUNA';
+  if (previsao.tipo === 'OUTRO_MOMENTO') return 'Sem previsão neste momento';
+  if (previsao.tipo === 'SEM_REGISTRO_RECENTE') return 'Sem registro recente';
+  if (previsao.tipo === 'POUCOS_CICLOS') return aluna ? 'Registre mais ciclos para ver a previsão' : 'Ainda sem ciclos suficientes para prever';
+  if (previsao.tipo === 'VARIA_DEMAIS') {
+    return `${aluna ? 'Seus últimos ciclos' : 'Os últimos ciclos dela'} variaram de ${previsao.menor} a ${previsao.maior} dias. Ainda não dá para prever.`;
+  }
+  const entre = entreDatas(previsao.de, previsao.ate);
+  if (previsao.tipo === 'PASSOU') return `A previsão era ${entre}`;
+  const base = aluna ? `Próxima menstruação ${entre}` : `Menstruação prevista ${entre} (estimativa)`;
+  const origem = previsao.origem === 'INFORMADA' ? `, pela duração que ${aluna ? 'você' : 'ela'} informou` : '';
+  const varia = config.mostrarFases && previsao.maior - previsao.menor > VARIACAO_COM_FASE
+    ? `. ${aluna ? 'Seus ciclos variam. Por isso não mostramos a fase.' : 'Os ciclos dela variam. Por isso a fase não aparece.'}` : '';
+  return `${base}${origem}${varia}`;
+}
+
+/** No lugar do dia e da fase, na voz da aluna: "Gestante · desde 10/10/2026". */
+export function textoDoMomento(momento: MomentoDoCiclo): string {
+  return `${ROTULO_DO_MOMENTO[momento.tipo]} · desde ${dataParaTela(momento.inicio)}`;
+}
+
+/** Na voz do treinador. Quem ainda não informou e quem preferiu não dizer saem iguais. */
+export function textoDoMomentoInformado(momento: MomentoDoCiclo | null | undefined): string {
+  return !momento || momento.tipo === 'PREFIRO_NAO_DIZER' ? 'Momento não informado' : `Momento informado: ${ROTULO_DO_MOMENTO[momento.tipo]}`;
+}
+
+/** A linha de resumo da aluna: o momento, ou a leitura do dia no Ciclo natural. */
+export function textoDeHoje(registros: readonly RegistroDeCiclo[], config: ConfigDoCiclo): string {
+  const momento = momentoNaData(config.momentos, config.hoje);
+  return momento && momento.tipo !== 'CICLO_NATURAL' ? textoDoMomento(momento) : textoDaLeitura(faseNaData(registros, config, config.hoje));
+}
+
+/** O que falta para gravar o momento, em uma frase para o botão; nulo = pode gravar. As datas vêm como na tela (dd/mm/aaaa). */
+export function faltaNoMomento(
+  form: { tipo: TipoDeMomento | null; desde: string; fimDaAberta: string }, aberta: RegistroDeCiclo | null, hoje: string,
+): string | null {
+  if (!form.tipo) return 'Escolha o seu momento.';
+  if (!dataDaTela(form.desde)) return 'Informe desde quando.';
+  if (erroDaData(form.desde, 'Desde quando', 'REGISTRO', hoje)) return 'Confira desde quando.';
+  if (!pedeOFimDaAberta(form.tipo, aberta)) return null;
+  const fim = dataDaTela(form.fimDaAberta);
+  if (!fim) return 'Informe quando a sua menstruação terminou.';
+  return fim < aberta!.inicio || fim > fimDaMenstruacaoEmAndamento(aberta!.inicio, hoje)! ? 'Confira quando a sua menstruação terminou.' : null;
+}
+
+/** Fora do Ciclo natural não fica menstruação em andamento: o fim é pedido antes da troca. */
+export function pedeOFimDaAberta(tipo: TipoDeMomento | null, aberta: RegistroDeCiclo | null): boolean {
+  return !!tipo && tipo !== 'CICLO_NATURAL' && aberta != null;
+}
+
+/**
+ * Como gravar o "Mudar momento": outro momento a partir de uma data nova entra no histórico; o mesmo momento, ou uma data até o
+ * início do atual, é correção do atual.
+ */
+export function comoMudarMomento(
+  momentos: readonly MomentoDoCiclo[], tipo: TipoDeMomento, inicio: string,
+): { acao: 'NOVO' } | { acao: 'CORRIGIR'; id: string } | { acao: 'RECUSAR'; motivo: string } {
+  const lista = momentosOrdenados(momentos);
+  const atual = lista.at(-1);
+  if (!atual?.id || (tipo !== atual.tipo && inicio > atual.inicio)) return { acao: 'NOVO' };
+  const anterior = lista.at(-2);
+  if (anterior && inicio <= anterior.inicio) {
+    return { acao: 'RECUSAR', motivo: `Use uma data depois de ${dataParaTela(anterior.inicio)}, quando começou o momento anterior.` };
+  }
+  return { acao: 'CORRIGIR', id: atual.id };
 }
 
 export interface FaixaDoGrafico {
@@ -273,6 +479,19 @@ export function faixasSobrePontos(
     if (de >= 0) saida.push({ de, ate, rotulo: faixa.rotulo, tom: faixa.tom });
   }
   return saida;
+}
+
+/** Os dados da API (da aluna ou do treinador, em qualquer nível) como a regra os lê. */
+export function configDoCiclo(dados: {
+  duracaoHabitual?: number | null; mostrarFases?: boolean | null;
+  momentos?: readonly MomentoDoCiclo[] | null; momento?: MomentoDoCiclo | null;
+}): ConfigDoCiclo {
+  return {
+    momentos: dados.momentos ?? (dados.momento ? [dados.momento] : []),
+    duracaoHabitual: dados.duracaoHabitual ?? null,
+    mostrarFases: dados.mostrarFases !== false,
+    hoje: hojeDoCiclo(),
+  };
 }
 
 /** "Hoje" das telas do ciclo: data de Brasília (UTC−3), nunca a do fuso do aparelho. A API também confere por ela. */
@@ -321,22 +540,29 @@ export interface SegmentoDaFaixa {
   fase: FaseDoCiclo | null;
   estimada: boolean;
   dias: number;
+  previsao?: true;
 }
 
 /**
- * Segmentos do período `de`..`ate` na ordem das datas: cada fase e, entre elas, os dias sem fase (espaçadores), para que a
- * faixa desenhe cada fase na data certa. As faixas vêm de `fasesNoPeriodo` (ordenadas e dentro do período).
+ * Segmentos do período `de`..`ate` na ordem das datas: cada fase, cada janela de previsão e, entre elas, os dias sem fase
+ * (espaçadores), para que a faixa desenhe cada trecho na data certa. As faixas vêm de `fasesNoPeriodo` (ordenadas e dentro
+ * do período); as janelas vêm de `janelasPrevistas` e são recortadas aqui.
  */
-export function segmentosDoPeriodo(faixas: readonly FaixaDeFase[], de: string, ate: string): SegmentoDaFaixa[] {
+export function segmentosDoPeriodo(
+  faixas: readonly FaixaDeFase[], de: string, ate: string, janelas: readonly { de: string; ate: string }[] = [],
+): SegmentoDaFaixa[] {
   const segmentos: SegmentoDaFaixa[] = [];
   const vazio = (inicio: string, fim: string) => {
     if (inicio <= fim) segmentos.push({ de: inicio, ate: fim, fase: null, estimada: false, dias: diferencaEmDias(inicio, fim) + 1 });
   };
+  const trechos: Omit<SegmentoDaFaixa, 'dias'>[] = [...faixas, ...janelas
+    .map((j) => ({ de: j.de > de ? j.de : de, ate: j.ate < ate ? j.ate : ate, fase: null, estimada: true, previsao: true as const }))
+    .filter((j) => j.de <= j.ate)].sort((a, b) => (a.de < b.de ? -1 : 1));
   let cursor = de;
-  for (const f of faixas) {
-    vazio(cursor, somarDias(f.de, -1));
-    segmentos.push({ ...f, dias: diferencaEmDias(f.de, f.ate) + 1 });
-    cursor = somarDias(f.ate, 1);
+  for (const trecho of trechos) {
+    vazio(cursor, somarDias(trecho.de, -1));
+    segmentos.push({ ...trecho, dias: diferencaEmDias(trecho.de, trecho.ate) + 1 });
+    cursor = somarDias(trecho.ate, 1);
   }
   vazio(cursor, ate);
   return segmentos;

@@ -54,7 +54,7 @@ export function FolhaPdfDieta({
   conteudo: ConteudoDieta | null;
   versao: number | null;
   /** `variacaoUid` nulo = todas as variações (ou a dieta sem variação). */
-  aoBaixar: (lista: DadosPdfDieta['lista'] | undefined, variacaoUid: string | null) => Promise<void>;
+  aoBaixar: (lista: DadosPdfDieta['lista'] | undefined, variacaoUid: string | null) => Promise<string | void>;
 }) {
   return (
     <Folha visivel={visivel} titulo="PDF da dieta" aoFechar={aoFechar}>
@@ -71,7 +71,7 @@ function Corpo({
 }: {
   conteudo: ConteudoDieta | null;
   versao: number | null;
-  aoBaixar: (lista: DadosPdfDieta['lista'] | undefined, variacaoUid: string | null) => Promise<void>;
+  aoBaixar: (lista: DadosPdfDieta['lista'] | undefined, variacaoUid: string | null) => Promise<string | void>;
   aoFechar: () => void;
 }) {
   const { preferencias, escolherPreferencia } = useTema();
@@ -108,7 +108,8 @@ function Corpo({
       const lista = modo === 'DETALHADO'
         ? { periodo, opcoes: textosDasOpcoes(base, escolhas), linhas: listaDeCompras(base, escolhas, periodo), mostrarFatores: fatores }
         : undefined;
-      await aoBaixar(lista, uidDaVariacao);
+      const aviso = await aoBaixar(lista, uidDaVariacao);
+      if (aviso) avisar(aviso, 'atencao');
       aoFechar();
     } catch (e) {
       avisar(textoDoErro(e), 'perigo');

@@ -1,8 +1,9 @@
+import { useHojeEmBrasilia } from '../aluno/useDiaDeHoje';
 import { useSessao } from '../sessao/SessaoProvider';
 import { router, useLocalSearchParams } from 'expo-router';
 import { CircleAlert, CircleCheck, Settings } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { StyleSheet, useWindowDimensions, View, type TextInput } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View, type TextInput } from 'react-native';
 
 import type { AlunoDetalhe, AlunoRequest, MetaDoPeso, TagDeAluno } from '../api/tipos';
 import { responsaveisEquipe } from '../api/rotas';
@@ -10,7 +11,6 @@ import {
   CAMPOS_DO_ENDERECO, CPF_EM_USO, ENDERECO_VAZIO, MENSAGEM_CPF_EM_USO, enderecoParaEnvio, enderecoParaForm, erroDoCpf, erroDoTelefone, errosDoEndereco,
   mascaraCpf, mascaraTelefone, nascimentoParaEnvio, SECOES_DO_ALUNO,
 } from '../dominio/cadastroDoAluno';
-import { hojeEmBrasilia } from '../dominio/agendaPresencial';
 import { dataDaTela, dataParaTela, mascaraDeNumero, numeroParaTela } from '../dominio/formatos';
 import { idadeEmAnos, textoDaIdade } from '../dominio/idade';
 import { cicloDoAluno, periodoInicial } from '../dominio/periodo';
@@ -25,6 +25,7 @@ import { metaEmKgParaEnvio, metaParaEnvio, opcaoDaMeta, opcoesDaMetaDoAluno, typ
 import { idsDasTags } from '../dominio/tagsDeAluno';
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, LARGURA_MENU_LATERAL } from '../tema/tokens';
+import { CampoDaProfissao } from './CampoDaProfissao';
 import { Botao } from '../ui/Botao';
 import { Cartao } from '../ui/Cartao';
 import { EscolhaEmFolha } from '../ui/EscolhaEmFolha';
@@ -104,13 +105,14 @@ function diasDoCampo(texto: string): number | null {
 
 /**
  * Dados do aluno nas quatro seções da ficha (`SECOES_DO_ALUNO`, a mesma ordem da leitura): Identificação (nome,
- * nascimento, CPF, sexo), Contato e endereço, Configuração do acompanhamento (responsável, questionário e tags na ficha, dias) e
+ * nascimento, CPF, sexo, profissão), Contato e endereço, Configuração do acompanhamento (responsável, questionário e tags na ficha, dias) e
  * Objetivo e observações (objetivo, meta, observações). O cartão "Redes sociais" vai embaixo das duas colunas, na largura toda, com
  * todas as redes à mostra (21/12). O Salvar do fim vale para tudo o que está aqui, tags e questionário inclusive. CPF, endereço e a seção 4 inteira só com permissão de alterar
  * dado sensível; seção sem campo não aparece. O e-mail é opcional (o aluno escolhe o dele ao aceitar o convite).
  * Objetivo, observações, CPF e endereço são dado sensível: ficam só no banco, nunca em log.
  */
 export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPadrao = null, metaPadrao, questionarios, comTags, nivel = 2, colunas, emLinha = false, topo }: Props) {
+  const hoje = useHojeEmBrasilia();
   const {pode,usuario}=useSessao();
   const { cores } = useTema();
   const { width } = useWindowDimensions();
@@ -119,9 +121,10 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
   const {dados:responsaveis,erro:erroResponsaveis,recarregar}=useCarregar('responsaveis-form',()=>responsaveisEquipe());
   const [nome, setNome] = useState(inicial?.nome ?? '');
   const [sexo, setSexo] = useState(inicial?.sexo ?? '');
+  const [profissao, setProfissao] = useState(inicial?.profissao ?? '');
   const [nascimento, setNascimento] = useState(dataParaTela(inicial?.dataNascimento ?? null));
   // A idade ao lado da data, no "hoje" de Brasília: só exibição, da data que está no campo (completa e válida).
-  const idade = idadeEmAnos(dataDaTela(nascimento) ?? null, hojeEmBrasilia());
+  const idade = idadeEmAnos(dataDaTela(nascimento) ?? null, hoje);
   const [larguraDaIdentificacao, setLarguraDaIdentificacao] = useState(0);
   const [larguraDoAcompanhamento, setLarguraDoAcompanhamento] = useState(0);
   const duasNoAcompanhamento = larguraDoAcompanhamento >= LARGURA_DA_GRADE_DUPLA;
@@ -156,7 +159,7 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
   const campos = errosPorCampo(erro);
   const diasInvalidos = dias.trim() !== '' && diasDoCampo(dias) === null;
   // O fim de um plano que começasse hoje, com hoje contando como dia 1 (só exibição); sem ciclo, ''.
-  const fimDoPlano = diasInvalidos ? '' : periodoInicial(hojeEmBrasilia(), cicloDoAluno(diasDoCampo(dias), diasPadrao)).fim.slice(0, 5);
+  const fimDoPlano = diasInvalidos ? '' : periodoInicial(hoje, cicloDoAluno(diasDoCampo(dias), diasPadrao)).fim.slice(0, 5);
   // Sem acesso, o telefone fica no cadastro e passa ao usuário quando o aluno entrar; CPF e endereço seguem a permissão de dados sensíveis.
   const comTelefone = !inicial?.anonimizado;
   const comSensivel = pode('ALUNO_SENSIVEL_ALTERAR');
@@ -174,10 +177,15 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
   const nascimentoIncompleto = nascimento.trim().length > 0 && nascimento.trim().length < 10;
   const dadosInvalidos = !!erroTelefone || redeComErroLocal || !!erroCpf || Object.keys(errosEndereco).length > 0 || nascimentoEnvio === undefined;
   const cpfEmUso = codigoApi(erro) === CPF_EM_USO ? MENSAGEM_CPF_EM_USO : undefined;
+  // Web: o erro do campo empurra o rodapé e o aviso ao lado do Salvar saía da janela; traz o rodapé à vista (só o que faltar).
+  const refBarra = useRef<View>(null);
+  useEffect(() => {
+    if (erro && !cpfEmUso && Platform.OS === 'web') (refBarra.current as unknown as HTMLElement | null)?.scrollIntoView?.({ block: 'nearest' });
+  }, [erro, cpfEmUso]);
   // C7: qualquer campo diferente do que abriu deixa a saída guardada ("Sair sem salvar?"). O retrato é o da primeira
   // renderização. Quem salva e sai usa `useSairSemPerguntar`.
   // As redes pelo valor de cada uma (rede vazia = sem rede): remover e adicionar de novo, ou adicionar sem escrever, não muda nada.
-  const retrato = JSON.stringify([nome, sexo, nascimento, email, telefone, REDES_SOCIAIS_DO_ALUNO.map((r) => (redes[r] ?? '').trim()), objetivo, cpf, endereco, observacoes, meta, metaKg, dias, responsavelId, questionarioId, chaveDasTags(tags)]);
+  const retrato = JSON.stringify([nome, sexo, profissao, nascimento, email, telefone, REDES_SOCIAIS_DO_ALUNO.map((r) => (redes[r] ?? '').trim()), objetivo, cpf, endereco, observacoes, meta, metaKg, dias, responsavelId, questionarioId, chaveDasTags(tags)]);
   const [retratoInicial] = useState(retrato);
   // Gravou só uma parte: ainda há o que salvar, mesmo com os campos de volta ao que abriram.
   const mudou = retrato !== retratoInicial || erro instanceof ErroDepoisDosDados;
@@ -205,6 +213,8 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
       ...(comMeta && (inicial || metaKg) ? { metaDoPesoKg: metaEmKgParaEnvio(metaKg) } : {}),
       versao: inicial?.versao ?? null,
       sexo: sexoDoCampo(sexo),
+      // Só se mudou (ausente não mexe, em branco apaga).
+      ...(profissao !== (inicial?.profissao ?? '') ? { profissao } : {}),
       dataNascimento: nascimentoEnvio ?? null,
       diasAtualizacao: diasDoCampo(dias),
       responsavelId:responsavelId||null,
@@ -240,7 +250,7 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
         {...({ dataSet: { colunasLivres: 'sim' } } as object)}>
         <View style={coluna(0)} {...livresNaLinha}>
           <Cartao titulo={SECOES_DO_ALUNO.identificacao} nivel={nivel} style={cartao}>
-            {/* Nome; Data de nascimento · CPF; Sexo (21/12). Uma coluna no estreito. */}
+            {/* Nome; Data de nascimento · CPF; Sexo; Profissão. Uma coluna no estreito. */}
             <View style={estilos.grade} onLayout={(e) => setLarguraDaIdentificacao(e.nativeEvent.layout.width)}>
               <Campo rotulo="Nome" valor={nome} aoMudar={setNome} erro={campos.nome} autoComplete="off" maxLength={120} />
               <View style={duasNaIdentificacao ? estilos.linhaDaGrade : estilos.pilhaDaGrade}>
@@ -260,6 +270,7 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
                 ) : null}
               </View>
               <Escolha rotulo="Sexo" segmentosIguais valor={sexo} aoMudar={setSexo} opcoes={[{ valor: '', rotulo: 'Não informado' }, ...OPCOES_DE_SEXO]} />
+              <CampoDaProfissao valor={profissao} aoMudar={setProfissao} erro={campos.profissao} />
             </View>
           </Cartao>
           <Cartao titulo={SECOES_DO_ALUNO.contato} nivel={nivel} style={cartao}>
@@ -377,7 +388,7 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
       ) : null}
       {/* Barra no fim do formulário, no fluxo (não fixa): nunca cobre o último campo e não disputa o canto com o
           "Voltar ao início" da rolagem. Erro geral à esquerda; no celular em cima, com os botões em coluna. */}
-      <View style={[estilos.barra, { borderTopColor: cores.divisor }]}>
+      <View ref={refBarra} style={[estilos.barra, { borderTopColor: cores.divisor }]}>
         <RodapeDeAcoes empilhar={width < LARGURA_MENU_LATERAL}
           status={erro && !cpfEmUso ? <MensagemErro texto={inicial && Object.keys(campos).length > 0 ? 'Corrija os campos marcados.' : erro instanceof ErroDepoisDosDados ? erro.message : textoDoErro(erro)} /> : null}>
           {aoCancelar ? <Botao rotulo="Cancelar" tipo="secundario" aoTocar={aoCancelar} /> : null}

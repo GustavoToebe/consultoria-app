@@ -75,7 +75,8 @@ describe('ItemDaListaDeExercicios', () => {
   it('todas com descanso: sem selo e a linha nova do exercício', () => {
     const p = propsDoItem(exercicio('a', { nome: 'Supino', series: [comDescanso('s1'), comDescanso('s2'), comDescanso('s3')] }));
     expect(p.selo).toBeUndefined();
-    expect(p.linha).toBe('3 séries · 3 WS · 90 s');
+    // Espaço não separável no descanso: na coluna estreita, o "s" não desce sozinho.
+    expect(p.linha).toBe('3 séries · 3 WS · 90\u00a0s');
   });
 
   it('cardio leva o ícone antes do título e o resumo "Cardio · …"; musculação, sem ícone', () => {

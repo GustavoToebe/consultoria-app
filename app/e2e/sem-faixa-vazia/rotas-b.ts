@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 
 import { fixarHoje } from '../aluno';
-import { TREINADOR } from '../api-falsa';
+import { erroApi, TREINADOR } from '../api-falsa';
 import { ACESSO_TOTAL } from './base';
 import { DO_BATEL, FEIJAO_DA_TACO, SEM_KCAL_DA_TACO } from '../taco-falsa';
 import type { RotaDoPainel } from './tipos';
@@ -224,7 +224,8 @@ export const ROTAS_B: RotaDoPainel[] = [
       },
     },
   },
-  financeiro('Lançamentos', 'lancamentos', 'Lançamento fictício 01'),
+  financeiro('Movimentações · Extrato', 'lancamentos', 'Lançamento fictício 01'),
+  financeiro('Movimentações · Contas', 'lancamentos&parte=contas', 'Onde cai cada recebimento'),
   financeiro('Lembretes', 'lembretes', 'Lembretes 3 dias antes, no dia e 3 dias depois do vencimento.'),
   financeiro('Recebimento', 'recebimento', 't***@exemplo.invalid'),
 
@@ -254,8 +255,11 @@ export const ROTAS_B: RotaDoPainel[] = [
   { arquivo: 'treinador/vitrine/index', nome: 'Vitrine', caminho: '/treinador/vitrine', api: ROTAS_VITRINE, eu: { lojaHabilitada: true, marketplaceHabilitado: true }, pronta: 'Item fictício 01' },
   { arquivo: 'treinador/vitrine/perfil-profissional', nome: 'Perfil profissional', caminho: '/treinador/vitrine/perfil-profissional', eu: { lojaHabilitada: true, marketplaceHabilitado: true },
     api: { 'GET /perfil-profissional': { corpo: { id: 'f0000000-0000-4000-8000-000000000001', codigo: 'codigo-ficticio', publicado: false, nomePublico: 'Profissional Fictício', apresentacao: 'Apresentação fictícia.',
-      formacao: 'Formação fictícia', especialidades: ['Musculação'], atendeOnline: true, atendePresencial: false, cidade: null, uf: null, precoMensalCentavos: 20000, mostrarPlanos: true, avaliacaoInicial: null,
-      whatsapp: '(45) 98888-7777', registroProfissional: 'CREF 000000-G/PR', verificacao: null, temFoto: false, fotoAtualizadaEm: null, versao: 1 } }, 'GET /perfis-profissionais': { corpo: [] } }, pronta: 'Nome que aparece' },
+      formacao: 'Formação fictícia', especialidades: 'Musculação', atendeOnline: true, atendePresencial: false, cidade: null, uf: null, precoMensalCentavos: 20000, mostrarPlanos: true, avaliacaoInicial: null,
+      whatsapp: '(45) 98888-7777', registroProfissional: 'CREF 000000-G/PR', verificacao: null, temFoto: false, fotoAtualizadaEm: null, temCapa: false, capaAtualizadaEm: null,
+      oferta: [{ icone: 'TREINO', texto: 'Treino novo todo mês' }], planoDestacadoId: null, versao: 1 } }, 'GET /perfis-profissionais': { corpo: [] },
+      'GET /perfil-profissional/previa': erroApi(503, 'Falha fictícia.', 'INDISPONIVEL'),
+      'GET /perfil-profissional/planos': { corpo: [{ id: 'a0000000-0000-4000-8000-000000000001', nome: 'Acompanhamento', periodicidade: 'MENSAL', valorCentavos: 20000 }] } }, pronta: 'Nome que aparece' },
   { arquivo: 'treinador/whatsapp', nome: 'WhatsApp', caminho: '/treinador/whatsapp', api: ROTAS_WHATSAPP, pronta: 'Lembrete antes do vencimento' },
   { arquivo: 'treinador/marca/dominio-de-email', nome: 'Domínio de e-mail · sem domínio', caminho: '/treinador/marca/dominio-de-email', eu: { emailDominioProprioHabilitado: true },
     api: { 'GET /consultoria/dominio-de-email': { corpo: { configurado: false, registros: [] } } }, pronta: 'Seu domínio' },

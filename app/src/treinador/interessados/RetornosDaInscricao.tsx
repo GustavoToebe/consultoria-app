@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import type { ResponsavelEquipe } from '../../api/equipeTipos';
 import type { InscricaoDetalhe, RetornoInscricao } from '../../api/inscricoesTipos';
 import { alterarRetorno, concluirRetorno, marcarRetorno } from '../../api/rotas';
-import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
 import { dataHoraParaTela, dataParaTela, SEM_DADO } from '../../dominio/formatos';
 import { estaAberta, seloDoRetorno } from '../../dominio/inscricoes';
 import { useTema } from '../../tema/TemaProvider';
@@ -20,7 +20,7 @@ import { FormularioDoRetorno } from './FormularioDoRetorno';
 import { ProximoPasso } from './ProximoPasso';
 
 /**
- * Retornos (próxima ação): o que fazer, quando e quem faz. Fica só na tela (sem notificação); atrasado em vermelho,
+ * Retornos (próxima ação): o que fazer, quando e quem faz. Entra no resumo diário do responsável; atrasado em vermelho,
  * hoje em âmbar. Concluir guarda quem e quando e pergunta o próximo no mesmo lugar (`ProximoPasso`); reagendar muda data,
  * texto ou responsável.
  */
@@ -31,18 +31,18 @@ export function RetornosDaInscricao({ dados, podeAlterar, responsaveis, executar
   executar: Executar;
   ocupado: string | null;
 }) {
+  const hoje = useHojeEmBrasilia();
   const [editando, setEditando] = useState<RetornoInscricao | 'novo' | null>(null);
   const [verConcluidos, setVerConcluidos] = useState(false);
   // Concluídos agora, à espera de "marcar próximo" ou "dispensar": ficam no lugar deles até a escolha.
   const [aSeguir, setASeguir] = useState<readonly string[]>([]);
   const tirar = (id: string) => setASeguir((ids) => ids.filter((x) => x !== id));
-  const hoje = hojeEmBrasilia();
   const pendentes = dados.retornos.filter((r) => !r.concluidoEm || aSeguir.includes(r.id)).sort((a, b) => a.data.localeCompare(b.data));
   const concluidos = dados.retornos.filter((r) => r.concluidoEm && !aSeguir.includes(r.id));
   const pode = podeAlterar && estaAberta(dados.situacao);
   return (
     <Cartao titulo="Retornos" nivel={3}
-      aoLadoDoTitulo={<DicaDeTexto rotulo="Sobre os retornos" texto="Ficam só aqui: o app não manda lembrete." />}>
+      aoLadoDoTitulo={<DicaDeTexto rotulo="Sobre os retornos" texto="No dia (ou atrasado), a pessoa aparece em Para fazer agora. Quem ligou os avisos de Interessados também recebe um resumo às 8h." />}>
       {pendentes.length === 0 && !editando ? <Texto variante="suave">Nenhum retorno marcado.</Texto> : null}
       {pendentes.map((r) => (editando !== 'novo' && editando?.id === r.id ? (
         <FormularioDoRetorno key={r.id} inicial={r} rotuloSalvar="Salvar retorno" responsaveis={responsaveis} ocupado={ocupado === 'retorno'}

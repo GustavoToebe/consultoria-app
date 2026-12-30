@@ -4,6 +4,7 @@ import type { AgendaPessoal, Compromisso, EventoDetalhe, OcorrenciaDeEvento } fr
 import type { AlunoResumo } from '../src/api/tipos';
 import { erroApi, json, PERMISSOES_TREINADOR, type PedidoFalso, type RespostasApi, sessao, simularApi, TREINADOR } from './api-falsa';
 import { fixarHoje } from './aluno';
+import { abrirCriar, abrirLinhas, campoDeHora, escolherHora, type TipoDoCriar } from './criarNaAgenda';
 
 /**
  * agenda: editor unificado (30/11; `docs/planos/agenda-lista-e-editor-unificado-30-11.md`, G3): o `EditorDaAgenda` para o
@@ -75,11 +76,9 @@ async function abrir(page: Page, o: { escuro?: boolean; extra?: RespostasApi; co
 
 const pedidosDe = (pedidos: PedidoFalso[], metodo: string, caminho: string) => pedidos.filter((p) => p.metodo === metodo && p.caminho === caminho);
 
-async function criar(page: Page, tipo: 'Compromisso com aluno' | 'Evento pessoal'): Promise<Locator> {
-  await page.getByRole('button', { name: 'Criar', exact: true }).click();
-  await page.getByRole('menu', { name: 'Criar' }).getByRole('menuitem', { name: new RegExp(`^${tipo}\\.`) }).click();
-  const folha = page.getByRole('dialog', { name: 'Criar', exact: true });
-  await expect(folha.getByRole('radio', { name: tipo, exact: true, checked: true })).toBeVisible();
+async function criar(page: Page, tipo: TipoDoCriar): Promise<Locator> {
+  const folha = await abrirCriar(page, tipo);
+  await abrirLinhas(folha);
   return folha;
 }
 
@@ -88,10 +87,11 @@ async function editar(page: Page, bloco: RegExp, resumo: string, titulo: string)
   await page.getByRole('dialog', { name: resumo }).getByRole('button', { name: 'Editar', exact: true }).click();
   const folha = page.getByRole('dialog', { name: titulo, exact: true });
   await expect(folha).toBeVisible();
+  await abrirLinhas(folha);
   return folha;
 }
 
-const hora = (folha: Locator, nome: 'Início' | 'Fim') => folha.getByRole('textbox', { name: nome, exact: true });
+const hora = campoDeHora;
 
 for (const [largura, altura, escuro] of [[1920, 1080, false], [1920, 1080, true], [390, 844, false], [390, 844, true]] as const) {
   const tema = escuro ? 'escuro' : 'claro';
@@ -103,26 +103,22 @@ for (const [largura, altura, escuro] of [[1920, 1080, false], [1920, 1080, true]
       const folha = await criar(page, 'Compromisso com aluno');
       // Sem título nem dia inteiro no compromisso (A2).
       await expect(folha.getByRole('textbox', { name: 'Título', exact: true })).toHaveCount(0);
-      await expect(folha.getByRole('switch', { name: 'Dia inteiro' })).toHaveCount(0);
-      await expect(folha.getByText('Alunos · 0 de 20')).toBeVisible();
+      await expect(folha.getByRole('checkbox', { name: 'Dia inteiro' })).toHaveCount(0);
 
       // Hora digitável com máscara: "0930" vira 09:30; o fim acompanha (1 h).
       await hora(folha, 'Início').fill('0930');
       await expect(hora(folha, 'Início')).toHaveValue('09:30');
       await expect(hora(folha, 'Fim')).toHaveValue('10:30');
       // A lista continua de apoio.
-      await folha.getByRole('button', { name: 'Escolher início na lista', exact: true }).click();
-      await page.getByRole('dialog', { name: 'Início (Brasília)', exact: true }).getByRole('radio', { name: '09:00', exact: true }).click();
-      await expect(hora(folha, 'Início')).toHaveValue('09:00');
-      // Atalhos de duração.
-      await folha.getByRole('radio', { name: '1h30', exact: true }).click();
-      await expect(hora(folha, 'Fim')).toHaveValue('10:30');
+      await escolherHora(page, folha, 'Início', '09:00');
+      // A lista do fim diz a duração (29/12, no lugar dos botões).
+      await escolherHora(page, folha, 'Fim', '10:30, 1 h 30 min');
       // Fim antes do início: erro curto no próprio campo.
       await hora(folha, 'Fim').fill('08:00');
       await expect(folha.getByText('Fim: O fim precisa ser depois do início.', { exact: true })).toBeVisible();
       await hora(folha, 'Fim').fill('09:45');
       await expect(folha.getByText('Fim: O fim precisa ser depois do início.', { exact: true })).toHaveCount(0);
-      await expect(folha.getByText('45 min', { exact: true }).first()).toBeVisible();
+      await expect(folha.getByText('Segunda · 45 min', { exact: true })).toBeVisible();
 
       // Repetição: Toda semana com a segunda marcada; "Nunca" desabilitado no compromisso; após 4 vezes.
       await folha.getByRole('button', { name: /^Repetição: Não se repete/ }).click();
@@ -138,7 +134,7 @@ for (const [largura, altura, escuro] of [[1920, 1080, false], [1920, 1080, true]
       await folha.getByRole('button', { name: /^Aluno: Adicionar/ }).click();
       await page.getByRole('dialog', { name: 'Adicionar aluno' }).getByRole('radio', { name: ANA.nome }).click();
       for (let i = 0; i < 4; i += 1) await folha.getByRole('button', { name: 'Adicionar notificação', exact: true }).click();
-      await expect(folha.getByText('Notificações · 5 de 5')).toBeVisible();
+      await expect(folha.getByRole('group', { name: 'Notificações, 5 de 5' })).toBeVisible();
       await expect(folha.getByRole('button', { name: 'Adicionar notificação', exact: true })).toBeDisabled();
       await page.screenshot({ path: captura(`editor-compromisso-${largura}-${tema}.png`), fullPage: true });
 
@@ -155,8 +151,8 @@ for (const [largura, altura, escuro] of [[1920, 1080, false], [1920, 1080, true]
       const { pedidos, errosDaPagina } = await abrir(page, { escuro });
       const folha = await criar(page, 'Evento pessoal');
       await folha.getByRole('textbox', { name: 'Título', exact: true }).fill('Estudo de teste');
-      await expect(folha.getByText('Notificações · 1 de 5')).toBeVisible();
-      await folha.getByRole('switch', { name: 'Dia inteiro' }).click();
+      await expect(folha.getByRole('group', { name: 'Notificações, 1 de 5' })).toBeVisible();
+      await folha.getByRole('checkbox', { name: 'Dia inteiro' }).click();
       await expect(hora(folha, 'Início')).toHaveCount(0);
       await folha.getByRole('button', { name: /^Repetição: / }).click();
       await page.getByRole('dialog', { name: 'Repetição', exact: true }).getByRole('radio', { name: 'Todo dia', exact: true }).click();
@@ -181,7 +177,7 @@ for (const [largura, altura] of [[1920, 1080], [390, 844]] as const) {
     test(`editar compromisso de série: Só este, Este e os próximos, Todos; a data só muda em Só este (${tema})`, async ({ page }) => {
       const { pedidos, errosDaPagina } = await abrir(page, { escuro });
       const folha = await editar(page, /^Abrir compromisso de Ana Fictícia/, 'Resumo do compromisso', 'Editar compromisso');
-      await expect(folha.getByRole('radio', { name: 'Compromisso com aluno' })).toHaveCount(0);
+      await expect(folha.getByRole('radio', { name: 'Compromisso', exact: true })).toHaveCount(0);
       await expect(folha.getByRole('radio', { name: 'Só este', exact: true, checked: true })).toBeVisible();
       await expect(folha.getByRole('button', { name: /^Repetição:/ })).toHaveCount(0);
       const data = folha.getByRole('textbox', { name: 'Data', exact: true });
@@ -219,7 +215,7 @@ for (const [largura, altura] of [[1920, 1080], [390, 844]] as const) {
       // Fim 00:00 é a meia-noite do fim do dia: vale (30 min).
       await hora(folha, 'Fim').fill('00:00');
       await expect(erroDoFim(folha)).toHaveCount(0);
-      await expect(folha.getByText('30 min', { exact: true }).first()).toBeVisible();
+      await expect(folha.getByText(/^Segunda · 30 min/)).toBeVisible();
       await page.screenshot({ path: captura(`editor-meia-noite-${largura}-${tema}.png`), fullPage: true });
       await folha.getByRole('button', { name: 'Salvar', exact: true }).click();
       await expect(folha).toBeHidden();

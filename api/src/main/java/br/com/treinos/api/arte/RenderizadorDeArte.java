@@ -7,11 +7,17 @@ import javax.imageio.ImageIO;
 import javax.imageio.ImageWriteParam;
 import javax.imageio.ImageWriter;
 import javax.imageio.stream.MemoryCacheImageOutputStream;
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics2D;
+import java.awt.MultipleGradientPaint;
+import java.awt.RadialGradientPaint;
 import java.awt.RenderingHints;
 import java.awt.TexturePaint;
+import java.awt.geom.AffineTransform;
+import java.awt.geom.Path2D;
+import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
@@ -39,20 +45,44 @@ public final class RenderizadorDeArte {
      */
     public static byte[] jpeg(Arte arte, List<FotoDaArte> fotos, BufferedImage logo) {
         BufferedImage quadro = new BufferedImage(arte.largura(), arte.altura(), BufferedImage.TYPE_INT_RGB);
+        desenhar(quadro, arte, fotos, logo, true);
+        return comprimir(quadro);
+    }
+
+    /** PNG sem metadado, para o desenho sem foto (a logo montada); com {@code semFundo}, o que ele não cobre fica transparente. */
+    public static byte[] png(Arte arte, boolean semFundo) {
+        BufferedImage quadro = new BufferedImage(arte.largura(), arte.altura(),
+                semFundo ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB);
+        desenhar(quadro, arte, List.of(), null, !semFundo);
+        ByteArrayOutputStream saida = new ByteArrayOutputStream();
+        try {
+            if (!ImageIO.write(quadro, "png", saida)) {
+                throw FotoDaArte.imagemInvalida();
+            }
+        } catch (IOException e) {
+            throw FotoDaArte.imagemInvalida();
+        }
+        return saida.toByteArray();
+    }
+
+    private static void desenhar(BufferedImage quadro, Arte arte, List<FotoDaArte> fotos, BufferedImage logo, boolean comFundo) {
         Graphics2D g = quadro.createGraphics();
         try {
             g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
             g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
-            g.setColor(Color.decode(arte.fundo()));
-            g.fillRect(0, 0, arte.largura(), arte.altura());
+            if (comFundo) {
+                g.setColor(Color.decode(arte.fundo()));
+                g.fillRect(0, 0, arte.largura(), arte.altura());
+            }
             for (Arte.Elemento elemento : arte.elementos()) {
                 switch (elemento) {
                     case Arte.Forma f -> {
                         g.setColor(Color.decode(f.cor()));
                         g.fill(arredondado(f.lugar(), f.raio()));
                     }
+                    case Arte.Halo h -> desenharHalo(g, h);
                     case Arte.Foto f -> desenharFoto(g, f, fotos.get(f.indice()));
                     case Arte.Desfoque d -> {
                         Retangulo l = d.lugar();
@@ -67,11 +97,27 @@ public final class RenderizadorDeArte {
         } finally {
             g.dispose();
         }
-        return comprimir(quadro);
     }
 
     private static RoundRectangle2D arredondado(Retangulo l, int raio) {
         return new RoundRectangle2D.Double(l.x(), l.y(), l.largura(), l.altura(), raio * 2.0, raio * 2.0);
+    }
+
+    private static Color comOpacidade(Color cor, int porCento) {
+        return new Color(cor.getRed(), cor.getGreen(), cor.getBlue(), Math.round(porCento * 255 / 100f));
+    }
+
+    /** As paradas do degradê são as da prévia ({@code PreviaDaArte}): cheio no meio, 40% disso na metade do caminho, nada na borda. */
+    private static void desenharHalo(Graphics2D g, Arte.Halo h) {
+        Retangulo l = h.lugar();
+        Color cor = Color.decode(h.cor());
+        Point2D meio = new Point2D.Double(0.5, 0.5);
+        // Num quadrado de lado 1 levado até o lugar: o círculo vira a elipse dele.
+        g.setPaint(new RadialGradientPaint(meio, 0.5f, meio, new float[] {0f, 0.5f, 1f},
+                new Color[] {comOpacidade(cor, h.opacidade()), comOpacidade(cor, h.opacidade() * 2 / 5), comOpacidade(cor, 0)},
+                MultipleGradientPaint.CycleMethod.NO_CYCLE, MultipleGradientPaint.ColorSpaceType.SRGB,
+                new AffineTransform(l.largura(), 0, 0, l.altura(), l.x(), l.y())));
+        g.fillRect(l.x(), l.y(), l.largura(), l.altura());
     }
 
     private static void desenharFoto(Graphics2D g, Arte.Foto f, FotoDaArte foto) {
@@ -109,14 +155,25 @@ public final class RenderizadorDeArte {
     private static void escrever(Graphics2D g, Arte.Texto t) {
         TextoDaArte.Resultado r = TextoDaArte.ajustar(t);
         Font fonte = t.fonte().fonte().deriveFont((float) r.tamanho());
-        g.setColor(Color.decode(t.cor()));
+        Path2D contorno = new Path2D.Double();
         for (TextoDaArte.Linha linha : r.linhas()) {
             double sobra = t.lugar().largura() - t.fonte().largura(linha.texto()) * r.tamanho() / 1000.0;
             double x = t.lugar().x() + (t.alinhar() == Arte.Alinhamento.ESQUERDA ? 0
                     : t.alinhar() == Arte.Alinhamento.DIREITA ? sobra : sobra / 2);
             // Pelo contorno das letras: sem o ajuste à grade de pixels, que muda a largura de cada letra.
-            g.fill(fonte.createGlyphVector(g.getFontRenderContext(), linha.texto()).getOutline((float) x, (float) linha.base()));
+            contorno.append(fonte.createGlyphVector(g.getFontRenderContext(), linha.texto()).getOutline((float) x, (float) linha.base()),
+                    false);
         }
+        Arte.Brilho b = t.brilho();
+        if (b != null) {
+            g.setColor(comOpacidade(Color.decode(b.cor()), b.opacidade()));
+            for (int i = b.camadas(); i > 0; i--) {
+                g.setStroke(new BasicStroke(2f * b.raio() * i / b.camadas(), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g.draw(contorno);
+            }
+        }
+        g.setColor(Color.decode(t.cor()));
+        g.fill(contorno);
     }
 
     /** JPEG sem metadados. */

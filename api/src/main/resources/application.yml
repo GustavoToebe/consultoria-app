@@ -214,8 +214,6 @@ treinos:
   agente:
     habilitado: ${TREINOS_AGENTE_HABILITADO:false}
     claude-api-key: ${TREINOS_AGENTE_CLAUDE_API_KEY:}
-    # montar ou revisar treino e dieta (o resto da conversa fica no modelo padrão); os preços dele estão em AgenteProperties
-    modelo-de-plano: ${TREINOS_AGENTE_MODELO_DE_PLANO:claude-sonnet-5-5}
     franquia-mensal-padrao: ${TREINOS_AGENTE_FRANQUIA_MENSAL:0}
     franquia-teste: ${TREINOS_AGENTE_FRANQUIA_TESTE:500}
     franquia-entrada: ${TREINOS_AGENTE_FRANQUIA_ENTRADA:1500}

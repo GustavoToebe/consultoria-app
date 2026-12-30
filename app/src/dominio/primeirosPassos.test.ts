@@ -3,14 +3,14 @@ import { join } from 'node:path';
 
 import type { FatoDosPrimeirosPassos, PrimeirosPassosDaApi } from '../api/tipos';
 import {
-  chavePrimeirosPassos, dispensar, ESTADO_INICIAL, estadoDaLeitura, lerEstado, montarPrimeirosPassos, mostrarDeNovo, PASSOS, resumoDosFeitos,
+  chavePrimeirosPassos, dispensar, ESTADO_INICIAL, estadoDaLeitura, lerEstado, montarPrimeirosPassos, montarPassosDoTeste, mostrarDeNovo, PASSOS, PASSOS_DO_TESTE, resumoDosFeitos,
   serializarEstado, temPrimeirosPassos, type ContextoDosPassos,
 } from './primeirosPassos';
 import { itemDoCaminho, ehItemEmbutido } from './rotasDasConfiguracoes';
 
 /** Todas as permissões que os passos citam e as de leitura que as telas pedem. */
 const LER = ['ALUNO_LER', 'TREINO_LER', 'DIETA_LER', 'MODELO_LER', 'QUESTIONARIO_LER', 'FINANCEIRO_LER', 'CONTRATO_LER', 'AGENDA_LER', 'EQUIPE_LER', 'BIBLIOTECA_LER', 'INSCRICAO_LER'];
-const TODAS = [...LER, ...new Set(PASSOS.flatMap((p) => p.acoes.flatMap((a) => a.permissoes.flat())))];
+const TODAS = [...LER, ...new Set([...PASSOS.flatMap((p) => p.acoes), ...PASSOS_DO_TESTE.map((p) => p.acao)].flatMap((a) => a.permissoes.flat()))];
 
 const dono = (sobre: Partial<ContextoDosPassos> = {}): ContextoDosPassos => ({
   pode: (c) => TODAS.includes(c), administrador: true, soAlunosProprios: false, pagamentosHabilitados: true, contratosHabilitados: true, funcionalidades: undefined, ...sobre,
@@ -34,7 +34,10 @@ describe('destinos', () => {
   const rotasDe = (destino: string) => (destino.includes('{plano}')
     ? ['/treinador/treinos/{id}', '/treinador/dietas/{id}', '/treinador/mobilidades/{id}'] : [destino.replace('{aluno}', '{id}')]).map((r) => r.split('?')[0]);
 
-  it.each(PASSOS.flatMap((p) => p.acoes.map((a) => [`${p.id}: ${a.rotulo}`, a.destino] as const)))('%s abre uma rota que existe (%s)', (_, destino) => {
+  it.each([
+    ...PASSOS.flatMap((p) => p.acoes.map((a) => [`${p.id}: ${a.rotulo}`, a.destino] as const)),
+    ...PASSOS_DO_TESTE.map((p) => [`teste: ${p.titulo}`, p.acao.destino] as const),
+  ])('%s abre uma rota que existe (%s)', (_, destino) => {
     for (const rota of rotasDe(destino)) expect({ rota, existe: rotaExiste(rota) }).toEqual({ rota, existe: true });
   });
 
@@ -144,4 +147,28 @@ describe('guardado no aparelho', () => {
 
 it('singular e plural dos feitos', () => {
   expect([resumoDosFeitos(1), resumoDosFeitos(4)]).toEqual(['1 feito', '4 feitos']);
+});
+
+describe('passos do teste grátis', () => {
+  it('consultoria nova: só o cadastro leva a algum lugar; o resto diz o motivo', () => {
+    const r = montarPassosDoTeste(dono(), api());
+    expect(r.map((p) => [p.titulo, p.feito, p.destino, p.bloqueio])).toEqual([
+      ['Cadastrar o primeiro aluno', false, '/treinador/alunos/novo', null],
+      ['Montar um treino', false, null, 'Cadastre um aluno primeiro.'],
+      ['Montar uma dieta', false, null, 'Cadastre um aluno primeiro.'],
+      ['Chamar o aluno para o app', false, null, 'Cadastre um aluno primeiro.'],
+    ]);
+  });
+
+  it('marca pelo que existe e leva à ficha do aluno', () => {
+    const r = montarPassosDoTeste(dono(), api(['ALUNO', 'TREINO'], { alunoId: 'a1' }));
+    expect(r.map((p) => p.feito)).toEqual([true, true, false, false]);
+    expect(r[2].destino).toBe('/treinador/alunos/a1?aba=planos');
+    expect(r[3]).toMatchObject({ destino: '/treinador/alunos/a1?aba=ficha&secao=acesso', marca: 'ACESSO' });
+  });
+
+  it('passo sem permissão não aparece', () => {
+    const r = montarPassosDoTeste(membro(['ALUNO_LER', 'ALUNO_ALTERAR', 'TREINO_LER', 'TREINO_ALTERAR']), api());
+    expect(r.map((p) => p.titulo)).toEqual(['Cadastrar o primeiro aluno', 'Montar um treino']);
+  });
 });

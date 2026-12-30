@@ -98,6 +98,15 @@ public class PagamentosDoAluno {
                 .map(p -> new PlanosAtivos(p.isIncluiTreino(), p.isIncluiDieta()));
     }
 
+    /** Dos pedidos, os alunos cujo plano ativo não inclui treino (vazio com o Financeiro desligado), numa consulta só. */
+    @Transactional(readOnly = true)
+    public java.util.Set<UUID> semTreino(java.util.Collection<UUID> alunoIds) {
+        if (!propriedades.habilitado() || alunoIds.isEmpty()) {
+            return java.util.Set.of();
+        }
+        return new java.util.HashSet<>(contratacoes.alunosSemTreino(alunoIds, ContratacaoAluno.Situacao.ATIVA));
+    }
+
     /** O que a ficha mostra em "Como paga" e "Quando renovar": o plano, a modalidade e o fim do ciclo (exclusivo), sem valor. */
     public record ContratoDoAcesso(String plano, String modo, LocalDate renovaEm, boolean recorrente) { }
 

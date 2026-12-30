@@ -1,8 +1,9 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import type { DiaDeCicloApi, RegistroDeCicloApi } from '../api/tipos';
+import type { DiaDeCicloApi } from '../api/tipos';
 import {
-  diasDeMenstruacaoRegistrada, diaTemMarca, faseNaData, menstruacaoPrevista, ROTULO_DA_FASE, type ConfigDoCiclo, type FaseDoCiclo,
+  diasDeMenstruacaoRegistrada, diaTemMarca, ehCicloNatural, faseNaData, janelasPrevistas, PREVISAO_DA_MENSTRUACAO, ROTULO_DA_FASE,
+  type ConfigDoCiclo, type FaseDoCiclo, type RegistroDeCiclo,
 } from '../dominio/cicloMenstrual';
 import { somarDias } from '../dominio/formatos';
 import { useTema } from '../tema/TemaProvider';
@@ -33,25 +34,24 @@ function celulas(mes: string): (string | null)[] {
 }
 
 /**
- * Mês do ciclo: menstruação registrada em tom próprio, previsto com contorno tracejado, fases estimadas e ponto
- * no dia que tem sintoma. A legenda é texto. O toque devolve a data.
+ * Mês do ciclo: menstruação registrada em tom próprio, janela da previsão com contorno tracejado, fases estimadas e ponto
+ * no dia que tem sintoma. A legenda é texto. O toque devolve a data; sem `aoTocarDia` o calendário só mostra. Sem `dias` (a aluna
+ * não liberou), nem o ponto nem a legenda dele existem.
  */
 export function CalendarioDoCiclo({ mes, registros, dias, config, aoTocarDia }: {
   mes: string;
-  registros: readonly RegistroDeCicloApi[];
-  dias: readonly DiaDeCicloApi[];
+  registros: readonly RegistroDeCiclo[];
+  dias?: readonly DiaDeCicloApi[];
   config: ConfigDoCiclo;
-  aoTocarDia: (data: string) => void;
+  aoTocarDia?: (data: string) => void;
 }) {
   const { cores } = useTema();
   const registrados = diasDeMenstruacaoRegistrada(registros, config.hoje);
-  const prevista = menstruacaoPrevista(registros, config);
   const previstos = new Set<string>();
-  if (prevista) {
-    const fim = prevista.fim ?? prevista.inicio;
-    for (let dia = prevista.inicio; dia <= fim; dia = somarDias(dia, 1)) previstos.add(dia);
+  for (const janela of janelasPrevistas(registros, config)) {
+    for (let dia = janela.de; dia <= janela.ate; dia = somarDias(dia, 1)) previstos.add(dia);
   }
-  const porData = new Map(dias.map((d) => [d.data, d]));
+  const porData = new Map((dias ?? []).map((d) => [d.data, d]));
   const fasesVistas = new Set<FaseDoCiclo>();
   return (
     <View style={estilos.bloco}>
@@ -64,14 +64,15 @@ export function CalendarioDoCiclo({ mes, registros, dias, config, aoTocarDia }: 
           const registrada = registrados.has(data);
           const previsto = !registrada && previstos.has(data);
           const fase = leitura.fase;
+          const notaDaPrevisao = previsto ? `, ${PREVISAO_DA_MENSTRUACAO.toLowerCase()}` : '';
           // Dia depois de hoje (Brasília) não se registra: a API recusa (422). Fica desabilitado, com o motivo no rótulo.
           const futuro = data > config.hoje;
           const fundo = registrada || (fase && !previsto) ? corDaFase(cores, registrada ? 'MENSTRUAL' : fase!) : cores.superficie2;
           const letra = registrada || (fase && !previsto) ? textoSobre(fundo) : cores.texto;
           return (
-            <Pressable key={data} accessibilityRole="button" accessibilityState={{ disabled: futuro }} disabled={futuro}
-              accessibilityLabel={`${data.slice(8)} de ${rotuloDoMes(mes)}${futuro ? ', ainda não chegou' : ''}`}
-              onPress={() => aoTocarDia(data)}
+            <Pressable key={data} accessibilityRole={aoTocarDia ? 'button' : 'text'} accessibilityState={{ disabled: futuro }} disabled={futuro || !aoTocarDia}
+              accessibilityLabel={`${data.slice(8)} de ${rotuloDoMes(mes)}${notaDaPrevisao}${futuro ? ', ainda não chegou' : ''}`}
+              onPress={() => aoTocarDia?.(data)}
               style={[estilos.celula, {
                 backgroundColor: previsto ? cores.superficie : fundo,
                 borderColor: previsto ? cores.textoSuave : 'transparent',
@@ -86,9 +87,9 @@ export function CalendarioDoCiclo({ mes, registros, dias, config, aoTocarDia }: 
       </View>
       <View style={estilos.legenda}>
         <Item cor={cores.fase1} texto="Menstruação registrada" />
-        <Item cor={cores.superficie} borda texto="Menstruação prevista" />
+        {ehCicloNatural(config.momentos, config.hoje) ? <Item cor={cores.superficie} borda texto={PREVISAO_DA_MENSTRUACAO} /> : null}
         {[...fasesVistas].filter((f) => f !== 'MENSTRUAL').map((f) => <Item key={f} cor={corDaFase(cores, f)} texto={`${ROTULO_DA_FASE[f]} (estimativa)`} />)}
-        <Item cor={cores.texto} ponto texto="Dia com sintoma" />
+        {dias ? <Item cor={cores.texto} ponto texto="Dia com sintoma" /> : null}
       </View>
     </View>
   );

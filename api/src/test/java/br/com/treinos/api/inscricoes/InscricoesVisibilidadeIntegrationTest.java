@@ -182,7 +182,7 @@ class InscricoesVisibilidadeIntegrationTest extends AbstractIntegrationTest {
         assertThat(ids("?busca=(11) 98765-0013")).containsExactly(luiza);
         assertThat(ids("?busca=11987650013")).containsExactly(luiza);
         assertThat(ids("?busca=0013")).containsExactly(luiza);
-        assertThat(total("?busca=013")).isZero(); // menos de 4 dígitos não busca WhatsApp
+        assertThat(total("?busca=(013)")).isZero(); // menos de 4 dígitos não busca WhatsApp; os parênteses evitam casar com o UUID do e-mail
 
         // As contagens usam a mesma busca e mostram onde a encerrada está: é o que a tela exibe nos chips de situação.
         JsonNode daBusca = api.get("/inscricoes/contagens?busca=maria", admin, 200);
@@ -194,6 +194,40 @@ class InscricoesVisibilidadeIntegrationTest extends AbstractIntegrationTest {
         assertThat(geral.path("porSituacao").path("ACEITA").asLong()).isEqualTo(1);
         assertThat(geral.path("porSituacao").path("RECUSADA").asLong()).isEqualTo(1);
         assertThat(geral.path("todas").asLong()).isEqualTo(3);
+    }
+
+    @Test
+    void encerradasJuntaRecusadasEDesistentesComContagemESegundaPaginaEAAceitaTrazADataDoAceite() throws Exception {
+        String aberta = inscrever("Pessoa Teste Aberta", "11987650101");
+        String aceita = inscrever("Pessoa Teste Aceita", "11987650102");
+        String recusada = inscrever("Pessoa Teste Recusada", "11987650103");
+        String desistente = inscrever("Pessoa Teste Desistente", "11987650104");
+        String outraRecusada = inscrever("Pessoa Teste Outra Recusada", "11987650105");
+        aceitar(aceita);
+        encerrar(recusada, "RECUSADA");
+        encerrar(desistente, "DESISTIU");
+        encerrar(outraRecusada, "RECUSADA");
+
+        assertThat(ids("?situacao=encerradas")).containsExactly(outraRecusada, desistente, recusada);
+        assertThat(ids("?situacao=ENCERRADAS&tamanho=2")).containsExactly(outraRecusada, desistente);
+        assertThat(ids("?situacao=ENCERRADAS&tamanho=2&pagina=1")).containsExactly(recusada);
+        assertThat(total("?situacao=ENCERRADAS&tamanho=2&pagina=1")).isEqualTo(3);
+
+        JsonNode contagens = api.get("/inscricoes/contagens", admin, 200);
+        assertThat(contagens.path("abertas").asLong()).isEqualTo(1);
+        assertThat(contagens.path("porSituacao").path("ACEITA").asLong()).isEqualTo(1);
+        assertThat(contagens.path("encerradas").asLong()).isEqualTo(3);
+        assertThat(contagens.path("todas").asLong()).isEqualTo(5);
+        JsonNode deFora = api.novoTreinador();
+        assertThat(api.get("/inscricoes?situacao=ENCERRADAS", deFora, 200).path("total").asLong()).isZero();
+        assertThat(api.get("/inscricoes/contagens", deFora, 200).path("encerradas").asLong()).isZero();
+
+        JsonNode linha = api.get("/inscricoes?situacao=ACEITA", admin, 200).path("itens").get(0);
+        assertThat(linha.path("aceitaEm").asString()).isNotBlank().isEqualTo(detalhe(aceita).path("aceitaEm").asString());
+        assertThat(linha.path("alunoId").asString()).isNotBlank().isEqualTo(detalhe(aceita).path("alunoId").asString());
+        JsonNode daAberta = api.get("/inscricoes", admin, 200).path("itens").get(0);
+        assertThat(daAberta.path("id").asString()).isEqualTo(aberta);
+        assertThat(daAberta.path("aceitaEm").isNull()).isTrue();
     }
 
     @Test

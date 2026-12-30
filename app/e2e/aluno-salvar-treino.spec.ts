@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { RegistroEnvio, RegistroSessaoConcluidaEnvio, SessoesConcluidasResponse } from '../src/api/tipos';
-import { fazerSerie, fixarHoje, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
+import { abrirSerie, fazerSerie, fixarHoje, sessaoComTecnicas, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
 import { ALUNO, erroApi, json, sessao, simularApi } from './api-falsa';
 
 /**
@@ -24,7 +24,7 @@ const FOTO = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQV
 type Tema = 'CLARO' | 'ESCURO';
 
 /** `recusarFoto`: o servidor recusa (422) o n-ésimo envio de foto e o início do vídeo, e a nota não sobe (fica no aparelho). */
-async function abrir(page: Page, { tema = 'CLARO' as Tema, fotos = true, recusarFoto = 0, semInternet = false } = {}) {
+async function abrir(page: Page, { tema = 'CLARO' as Tema, fotos = true, recusarFoto = 0, semInternet = false, sessoes = [sessaoFalsa('sx', 'Treino curto', 1, 1)] } = {}) {
   await fixarHoje(page);
   await page.addInitScript(([id, t]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: t })), [ALUNO.id, tema]);
   let envios = 0;
@@ -34,7 +34,7 @@ async function abrir(page: Page, { tema = 'CLARO' as Tema, fotos = true, recusar
   const mensagens: string[] = [];
   page.on('console', (m) => mensagens.push(m.text()));
   const api = await simularApi(page, {
-    ...(await sessaoDeAlunoComTreino(page, [sessaoFalsa('sx', 'Treino curto', 1, 1)])),
+    ...(await sessaoDeAlunoComTreino(page, sessoes)),
     ...(await sessao(page, ALUNO, { retornoHabilitado: true })),
     'POST /aluno/execucoes/lote': (p, route) => {
       if (semInternet) return route.abort('internetdisconnected');
@@ -166,7 +166,8 @@ for (const [largura, tema] of [[390, 'CLARO'], [1280, 'ESCURO']] as const) {
     await expect(page).toHaveURL(CONCLUIDO);
     await expect.poll(() => api.conclusoes.length, { timeout: 15_000 }).toBe(1);
     expect(api.conclusoes[0]).toMatchObject({
-      sessaoUid: 'sx', data: '2026-10-19', concluida: true, resultado: 'PARCIAL', duracaoSegundos: 2400,
+      // Com a série 2 marcada na mesma ação são as três: o resultado sugerido conta as marcadas agora.
+      sessaoUid: 'sx', data: '2026-10-19', concluida: true, resultado: 'COMPLETA', duracaoSegundos: 2400,
       comentario: 'Comentario-ficticio do treino.', nome: 'Treino curto pesado', esforco: 8, inicioEm: '2026-10-19T15:00:00.000Z',
     });
     // A série preenchida foi marcada pela mesma gravação do ✓.
@@ -398,3 +399,147 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
     expect(api.errosDaPagina).toEqual([]);
   });
 }
+
+const pesoDaSerie = (page: Page, n: number) => page.getByRole('textbox', { name: new RegExp(`^Carga da série ${n}, em `) });
+const repsDaSerie = (page: Page, n: number) => campo(page, `Repetições da série ${n}`);
+async function digitar(page: Page, n: number, carga: string, reps = '') {
+  await abrirSerie(page, n);
+  await pesoDaSerie(page, n).fill(carga);
+  if (reps) await repsDaSerie(page, n).fill(reps);
+}
+
+for (const escolha of [null, 'Fiz em parte'] as const) {
+  test(`só o peso em todas as séries e "Marcar e salvar": ${escolha ? `vale a escolha "${escolha}"` : 'o treino sai completo'}`, async ({ page }) => {
+    await page.setViewportSize({ width: escolha ? 1280 : 390, height: 900 });
+    const api = await abrir(page);
+    await page.goto(EXERCICIO);
+    for (const n of [1, 2, 3]) await digitar(page, n, '40');
+    await page.clock.setFixedTime(new Date('2026-10-19T12:40:00-03:00'));
+    await page.goto(SALVAR_DIRETO);
+    await expect(titulo(page)).toBeVisible();
+    await expect(page.getByLabel('Fiz em parte', { exact: true })).toHaveAttribute('aria-checked', 'true');
+    if (escolha) await page.getByLabel(escolha, { exact: true }).click();
+    await salvar(page).click();
+    await page.getByRole('alertdialog', { name: 'Séries sem marcar' }).getByRole('button', { name: 'Marcar e salvar' }).click();
+    await expect(page).toHaveURL(CONCLUIDO);
+    await expect.poll(() => api.conclusoes.length, { timeout: 15_000 }).toBe(1);
+    expect(api.conclusoes[0]).toMatchObject({ resultado: escolha ? 'PARCIAL' : 'COMPLETA' });
+    expect(api.errosDaPagina).toEqual([]);
+  });
+}
+
+const invalidas = (page: Page) => page.getByRole('alertdialog', { name: 'Número inválido' });
+
+for (const [largura, tema] of [[390, 'CLARO'], [1280, 'ESCURO']] as const) {
+  test(`número inválido: o Salvar diz quais séries e deixa corrigir sem perder nada (${largura}px)`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    const api = await abrir(page, { tema });
+    await page.goto(EXERCICIO);
+    await fazerSerie(page, 1, '40', '8');
+    await digitar(page, 2, '2001', '8');
+    await digitar(page, 3, '30', 'abc');
+    await page.clock.setFixedTime(new Date('2026-10-19T12:40:00-03:00'));
+    await page.goto(SALVAR_DIRETO);
+    await salvar(page).click();
+    await expect(invalidas(page)).toContainText('Exercício sxe1, série 2: A carga passa do limite de 2000 kg.');
+    await expect(invalidas(page)).toContainText('Exercício sxe1, série 3: há um campo com texto que não é número.');
+    await semEstourar(page);
+    await capturar(page, 'numero-invalido', largura, tema);
+    await invalidas(page).getByRole('button', { name: 'Voltar' }).click();
+    await expect(page).toHaveURL(SALVAR);
+
+    await salvar(page).click();
+    await invalidas(page).getByRole('button', { name: 'Corrigir' }).click();
+    await expect(page).toHaveURL(/\/aluno\/sessao\/sx\/sxe1\?data=2026-10-19$/);
+    // O digitado continua lá, com o motivo na própria série.
+    await abrirSerie(page, 2);
+    await expect(pesoDaSerie(page, 2)).toHaveValue('2001');
+    await expect(page.getByText('A carga passa do limite de 2000 kg.').last()).toBeVisible();
+    await expect(page.getByText('Confira o número').last()).toBeVisible();
+    await capturar(page, 'numero-invalido-na-serie', largura, tema);
+    await pesoDaSerie(page, 2).fill('42');
+    await abrirSerie(page, 3);
+    await repsDaSerie(page, 3).fill('8');
+
+    await page.getByRole('button', { name: 'Concluir treino', exact: true }).last().click();
+    await expect(page.getByLabel(/^3 séries · /)).toBeVisible();
+    await salvar(page).click();
+    await expect(page).toHaveURL(CONCLUIDO);
+    await expect.poll(() => api.conclusoes.length, { timeout: 15_000 }).toBe(1);
+    expect(api.conclusoes[0]).toMatchObject({ resultado: 'COMPLETA' });
+    await expect.poll(() => ['sxe1-s2', 'sxe1-s3'].every((uid) => api.series.some((r) => r.serieUid === uid && r.concluida)), { timeout: 15_000 }).toBe(true);
+    expect(api.series.some((r) => (r.carga ?? 0) > 2000)).toBe(false);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+}
+
+test('número inválido: "Salvar sem elas" não marca a série e guarda o digitado', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  const api = await abrir(page);
+  await page.goto(EXERCICIO);
+  await fazerSerie(page, 1, '40', '8');
+  await digitar(page, 2, '2001', '8');
+  await page.clock.setFixedTime(new Date('2026-10-19T12:40:00-03:00'));
+  await page.goto(SALVAR_DIRETO);
+  await salvar(page).click();
+  await invalidas(page).getByRole('button', { name: 'Salvar sem elas' }).click();
+  await expect(page).toHaveURL(CONCLUIDO);
+  await expect.poll(() => api.conclusoes.length, { timeout: 15_000 }).toBe(1);
+  expect(api.conclusoes[0]).toMatchObject({ resultado: 'PARCIAL' });
+  expect(api.series.some((r) => r.serieUid === 'sxe1-s2')).toBe(false);
+  await page.goto(EXERCICIO);
+  await abrirSerie(page, 2);
+  await expect(pesoDaSerie(page, 2)).toHaveValue('2001');
+  expect(api.errosDaPagina).toEqual([]);
+});
+
+test('número inválido em série já feita: só dá para corrigir, e o corrigido é o que vai', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  const api = await abrir(page);
+  await page.goto(EXERCICIO);
+  await fazerSerie(page, 1, '40', '8');
+  await page.getByRole('button', { name: 'Editar série 1' }).click();
+  await pesoDaSerie(page, 1).fill('2001');
+  await page.clock.setFixedTime(new Date('2026-10-19T12:40:00-03:00'));
+  await page.goto(SALVAR_DIRETO);
+  await salvar(page).click();
+  await expect(invalidas(page)).toContainText('série 1: A carga passa do limite de 2000 kg.');
+  await expect(invalidas(page).getByRole('button', { name: 'Salvar sem elas' })).toHaveCount(0);
+  await invalidas(page).getByRole('button', { name: 'Corrigir' }).click();
+  await page.getByRole('button', { name: 'Editar série 1' }).click();
+  await pesoDaSerie(page, 1).fill('42');
+  await page.getByRole('button', { name: 'Salvar série 1', exact: true }).click();
+  await page.getByRole('button', { name: 'Concluir treino', exact: true }).last().click();
+  await salvar(page).click();
+  await expect(page).toHaveURL(CONCLUIDO);
+  await expect.poll(() => api.conclusoes.length, { timeout: 15_000 }).toBe(1);
+  await expect.poll(() => api.series.filter((r) => r.serieUid === 'sxe1-s1').at(-1)?.carga, { timeout: 15_000 }).toBe(42);
+  expect(api.errosDaPagina).toEqual([]);
+});
+
+test('número inválido sem nenhuma série marcada: o Salvar abre a pergunta, só para corrigir', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  const api = await abrir(page);
+  await page.goto(EXERCICIO);
+  await digitar(page, 1, '2001', '8');
+  await page.clock.setFixedTime(new Date('2026-10-19T12:40:00-03:00'));
+  await page.goto(SALVAR_DIRETO);
+  await salvar(page).click();
+  await expect(invalidas(page)).toContainText('série 1: A carga passa do limite de 2000 kg.');
+  await expect(invalidas(page).getByRole('button', { name: 'Salvar sem elas' })).toHaveCount(0);
+  await expect(invalidas(page).getByRole('button', { name: 'Corrigir' })).toBeVisible();
+  expect(api.conclusoes).toEqual([]);
+  expect(api.errosDaPagina).toEqual([]);
+});
+
+test('etapa acima do limite: o ✓ da etapa trava e diz o motivo', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  const api = await abrir(page, { sessoes: sessaoComTecnicas() });
+  await page.goto('/aluno/sessao/tecnicas/exemplo?data=2026-10-19');
+  await abrirSerie(page, 3);
+  await page.getByRole('textbox', { name: 'Repetições feitas, bloco 1 da série 3' }).fill('600');
+  await expect(page.getByText('Use até 500 repetições.')).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: /corrija o número antes de marcar/ })).toBeDisabled();
+  expect(api.series).toEqual([]);
+  expect(api.errosDaPagina).toEqual([]);
+});

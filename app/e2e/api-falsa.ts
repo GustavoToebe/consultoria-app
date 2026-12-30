@@ -89,7 +89,7 @@ export const PATENTE_BRONZE: ResumoDaGamificacao['patente'] = { codigo: 'BRONZE'
 export const PATENTE_FERRO = RESUMO_SEM_TREINO.patente;
 
 const SEM_TEMPORADAS: HistoricoDeTemporadas = { melhor: null, itens: [] };
-const RANKING_VAZIO: Ranking = { periodo: 'MES', mes: '2026-10', ativo: true, participa: true, podeParticipar: true, impedimentoDoRanking: null, primeiros: [], voce: null };
+const RANKING_VAZIO: Ranking = { periodo: 'TEMPORADA', mes: null, preTemporada: true, ativo: true, participa: true, podeParticipar: true, impedimentoDoRanking: null, primeiros: [], voce: null };
 
 export async function simularApi(page: Page, respostas: RespostasApi = {}) {
   const naoTratadas: string[] = [];
@@ -103,6 +103,10 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'GET /publico/configuracao': { corpo: { verificacaoHumana: false, siteKey: '', cadastroAberto: false } },
     'POST /auth/refresh': erroApi(401, 'Sessão expirada.'),
     // O app do aluno busca as séries já gravadas no servidor ao abrir; sem histórico nos testes.
+    // Só contagens, na tela do fim do teste e nos planos; o `assinatura-teste-encerrado.spec.ts` troca.
+    'GET /minha-conta/resumo': { corpo: { alunos: 0, equipe: 1, treinos: 0, dietas: 0 } },
+    // Janela do fim do teste: nunca, para não cobrir as telas; o `cartao-do-teste.spec.ts` troca.
+    'POST /minha-conta/aviso-do-teste': { corpo: { mostrar: false } },
     'GET /aluno/cardios': { corpo: [] },
     'GET /aluno/execucoes': { corpo: [] },
     // "Treinando agora": o sinal do aluno e o bloco do Início; ninguém nos testes que não conferem isso.
@@ -138,7 +142,9 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'GET /comunidade/playlists': { corpo: [] },
     'GET /aluno/comunidade/playlists': { corpo: [] },
     // A faixa do ciclo na pasta e nos editores do aluno consulta isto; desligado não desenha nada.
-    'GET /alunos/{id}/ciclo': { corpo: { ativo: false, registros: [], dias: [] } },
+    'GET /alunos/{id}/ciclo': { corpo: { situacao: 'INDISPONIVEL' } },
+    // Ficha: a linha "Avisos pelo WhatsApp" (só com a chave ligada e `WHATSAPP_ALTERAR`).
+    'GET /alunos/{id}/avisos-pelo-whatsapp': { corpo: { ligado: false, ultimoAviso: null } },
     // Ficha: o cartão "Prazo de acesso" (V245). Sem prazo nos testes que não conferem isso.
     'GET /alunos/{id}/acesso-ate': { corpo: { motivoBloqueio: null, ate: null, origem: null, contrato: null, financeiroVisivel: false } },
     // Editor da Inscrição: o cartão "Oferta do link", sem oferta por padrão.
@@ -174,6 +180,9 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'GET /alunos/{id}/cardios': { corpo: [] },
     // Aniversariantes do Início (com ALUNO_LER): ninguém nos testes que não conferem isso (o bloco diz que não há).
     'GET /alunos/aniversariantes': { corpo: [] },
+    // Sugestões do campo e opções do filtro "Profissão"; o `profissao.spec.ts` troca.
+    'GET /alunos/profissoes': { corpo: { itens: [], naoInformada: 0 } },
+    'GET /inscricoes/profissoes': { corpo: { itens: [], naoInformada: 0 } },
     // Bloco Satisfação do Início (com SATISFACAO_LER): nenhuma resposta nos testes que não conferem isso.
     'GET /satisfacao/painel': { corpo: { totalRespostas: 0, nps: null, promotores: 0, neutros: 0, detratores: 0, convidados: 0, respondidos: 0, taxaDeResposta: null, comAtencao: 0, poucasRespostas: true, areas: [] } },
     // Tags de aluno: nenhuma na consultoria nem no aluno nos testes que não conferem isso (o `e2e/tags-de-aluno.spec.ts` troca).
@@ -231,6 +240,8 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     },
     // Meta de água do treinador no cadastro (21/12): nenhuma nos testes que não conferem isso (`agua-do-aluno.spec.ts` troca).
     'GET /alunos/{id}/agua/meta': { corpo: { metaMl: null, atualizadaEm: null } },
+    // A inscrição que virou o aluno: ele não veio de uma nos testes que não conferem isso (`interessados-aceitos.spec.ts` troca).
+    'GET /alunos/{id}/inscricao': { status: 204 },
     // Lembrete de saúde da conversa com o assistente: liberado nos testes que não conferem isso.
     'GET /agente/alunos/{id}/saude': { corpo: { bloqueada: false } },
     // Blocos do formulário e coleta de avaliação (4A): padrões e nenhuma coleta.
@@ -242,6 +253,8 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     },
     'GET /alunos/{id}/coletas-de-avaliacao': { corpo: [] },
     'GET /aluno/coleta-de-avaliacao': { status: 204 },
+    // Avisos no celular (Ajustes): quem tem `INSCRICAO_LER` vê o cartão; tudo ligado nos testes que não conferem isso.
+    'GET /eu/preferencias-de-push': { corpo: { atencao: true, inscricao: true, inscricaoPaga: true, retornos: true } },
     ...respostas,
   };
   const rotas = Object.keys(mapa).sort((a, b) => b.length - a.length);
@@ -347,9 +360,11 @@ export async function sessao(page: Page, usuario: UsuarioResumo, extra: Partial<
     ...extra,
   };
   // O Início do treinador conta os interessados novos e os retornos pelas contagens da fila (zeradas aqui; o teste que
-  // precisa de outro número a substitui). A Agenda pede os retornos do período.
+  // precisa de outro número a substitui). A Agenda pede os retornos do período;
+  // Interessados, a fila "Para fazer agora" e as perguntas em destaque.
   const contagens: RespostasApi = usuario.papel === 'TREINADOR'
-    ? { 'GET /inscricoes/contagens': { corpo: { porSituacao: { NOVA: 0, EM_CONTATO: 0, EM_NEGOCIACAO: 0, ACEITA: 0, RECUSADA: 0, DESISTIU: 0 }, abertas: 0, todas: 0, retornosAtrasados: 0, retornosHoje: 0 } }, 'GET /inscricoes/retornos': { corpo: [] } }
+    ? { 'GET /inscricoes/contagens': { corpo: { porSituacao: { NOVA: 0, EM_CONTATO: 0, EM_NEGOCIACAO: 0, ACEITA: 0, RECUSADA: 0, DESISTIU: 0 }, abertas: 0, encerradas: 0, todas: 0, retornosAtrasados: 0, retornosHoje: 0 } }, 'GET /inscricoes/retornos': { corpo: [] },
+      'GET /inscricoes/para-fazer': { corpo: { itens: [], total: 0 } }, 'GET /inscricoes/destaques': { corpo: { escolhidas: [], disponiveis: [] } } }
     : {};
   return { 'POST /auth/refresh': { corpo: login }, 'GET /eu': { corpo: eu }, ...contagens };
 }

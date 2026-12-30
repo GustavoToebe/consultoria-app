@@ -12,7 +12,6 @@ import { Campo, MensagemDeErro } from '../../ui/Campo';
 import { EscolhaEmFolha } from '../../ui/EscolhaEmFolha';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { Texto } from '../../ui/Texto';
-import { TABULAR } from './NumeroDoDia';
 
 interface Props {
   lembretes: readonly LinhaDeLembrete[];
@@ -21,7 +20,7 @@ interface Props {
   /** Erro da lista inteira (o 422 `lembretesMinutos`). */
   erroDaLista?: string;
   aoMudar: (lembretes: LinhaDeLembrete[]) => void;
-  /** Quem recebe, abaixo do título ("No app do celular, antes do início, só para você."). */
+  /** Quem recebe, abaixo da lista ("No app do celular, antes do início, só para você."). */
   ajuda: string;
   /** O texto da lista vazia ("Sem notificação: você não recebe lembrete deste evento."). */
   textoVazio: string;
@@ -44,9 +43,7 @@ export function ListaDeNotificacoes({ lembretes, erros, erroDaLista, aoMudar, aj
     if (Platform.OS === 'web') setTimeout(() => (adicionarRef.current as unknown as HTMLElement | null)?.focus?.(), 0);
   };
   return (
-    <View style={estilos.grupo}>
-      <Texto variante="rotulo" style={TABULAR}>{`Notificações · ${lembretes.length} de ${LEMBRETES_MAXIMO}`}</Texto>
-      <Texto variante="pequeno">{ajuda}</Texto>
+    <View role="group" aria-label={`Notificações, ${lembretes.length} de ${LEMBRETES_MAXIMO}`} style={estilos.grupo}>
       {travada ? <Texto variante="pequeno">{travada}</Texto> : null}
       {lembretes.length ? lembretes.map((l, i) => {
         const nome = `Notificação ${i + 1}`;
@@ -61,9 +58,10 @@ export function ListaDeNotificacoes({ lembretes, erros, erroDaLista, aoMudar, aj
                   aoMudar={(t) => aoMudar(mudarLembrete(lembretes, l.id, { valor: t }))}
                   keyboardType="number-pad" inputMode="numeric" maxLength={DIGITOS_DA_ANTECEDENCIA} numerico />
               </View>
-              <EscolhaEmFolha<UnidadeDaAntecedencia> rotulo="Unidade" titulo={`Unidade da ${nome.toLowerCase()}`} valor={l.unidade}
+              <EscolhaEmFolha<UnidadeDaAntecedencia> rotulo="Unidade" rotuloFora style={estilos.unidade} titulo={`Unidade da ${nome.toLowerCase()}`} valor={l.unidade}
                 opcoes={opcoes} aoMudar={(unidade) => aoMudar(mudarLembrete(lembretes, l.id, { unidade }))} desabilitado={!!travada} />
-              <IconeBotao moldura Icone={X} rotulo={`Remover a ${nome.toLowerCase()}`} aoTocar={() => remover(l.id)} desabilitado={!!travada} />
+              <Texto variante="suave" aria-hidden>antes</Texto>
+              <IconeBotao Icone={X} rotulo={`Remover a ${nome.toLowerCase()}`} aoTocar={() => remover(l.id)} desabilitado={!!travada} />
             </View>
             {erro ? <MensagemDeErro erro={erro} /> : null}
           </View>
@@ -72,6 +70,7 @@ export function ListaDeNotificacoes({ lembretes, erros, erroDaLista, aoMudar, aj
       {erroDaLista ? <MensagemDeErro erro={erroDaLista} /> : null}
       <Botao ref={adicionarRef} rotulo="Adicionar notificação" tipo="acao" Icone={Plus} aoTocar={() => aoMudar(adicionarLembrete(lembretes))}
         desabilitado={!!motivo} motivo={motivo ?? undefined} />
+      <Texto variante="pequeno">{ajuda}</Texto>
     </View>
   );
 }
@@ -81,5 +80,6 @@ const estilos = StyleSheet.create({
   linha: { gap: espaco(0.5), alignSelf: 'stretch' },
   // Número, unidade e o X numa linha (cabe em 390 px); se a letra estiver grande, quebra sem estourar a folha.
   campos: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1) },
-  numero: { width: 88 },
+  numero: { width: 64 },
+  unidade: { alignSelf: 'auto' },
 });

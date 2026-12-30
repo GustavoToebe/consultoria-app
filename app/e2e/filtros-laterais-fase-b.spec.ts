@@ -4,7 +4,7 @@ import type { MembroEquipe, PerfilEquipe } from '../src/api/equipeTipos';
 import type { AlunoResumo, AtualizacaoDaLista } from '../src/api/tipos';
 import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { fixarHoje } from './aluno';
-import { estadoFinanceiro, rotasDoFinanceiro, sessaoComFinanceiro } from './financeiro-falso';
+import { estadoFinanceiro, LANCAMENTO_SIMPLES, rotasDoFinanceiro, sessaoComFinanceiro } from './financeiro-falso';
 import { contagensFalsas, resumoFalso, rotasDaTela } from './inscricoes-falsas';
 
 /**
@@ -86,7 +86,7 @@ function membro(n: number, nome: string): MembroEquipe {
 }
 const lancamento = (n: number, descricao: string) => ({
   id: `l0000000-0000-4000-8000-00000000000${n}`, data: '2026-10-10', descricao, valorCentavos: 5_000, tipo: 'ENTRADA' as const,
-  categoria: 'Consultoria', criadoEm: '2026-10-10T12:00:00Z', versao: 0,
+  categoria: 'Consultoria', criadoEm: '2026-10-10T12:00:00Z', versao: 0, ...LANCAMENTO_SIMPLES,
 });
 
 const CASOS: Caso[] = [

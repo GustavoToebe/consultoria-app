@@ -405,7 +405,7 @@ for (const largura of process.env.CAPTURAS_DIR ? [390, 768, 1280] : [390, 1280])
       await page.getByRole('tab', { name: 'Inscrição' }).click();
       await expect(page.getByText('Tô só de passagem', { exact: true })).toBeVisible();
       await expect(page.getByText('TikTok · Link: tt', { exact: true })).toBeVisible();
-      await page.getByRole('tab', { name: 'Atendimento' }).click();
+      await page.getByRole('tab', { name: 'Atendimento', exact: true }).click();
       // Origem é uma lista de escolha única (sem busca): o campo fechado já mostra a salva, e a lista tem as dez opções.
       const origem = page.getByRole('button', { name: 'Origem: TikTok. Escolher.', exact: true });
       await expect(origem).toBeVisible();

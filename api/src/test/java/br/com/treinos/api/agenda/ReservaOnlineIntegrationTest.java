@@ -157,6 +157,9 @@ class ReservaOnlineIntegrationTest extends AbstractIntegrationTest {
         // Reservar de novo com o mesmo e-mail não duplica o interessado.
         reservar(inicio, email);
         assertThat(total("inscricao")).isEqualTo(1);
+        // Só o contato que nasceu avisa o treinador: nem remarcar, nem cancelar, nem reservar de novo.
+        assertThat(jdbc.queryForObject("select count(*) from notificacao where consultoria_id = ? and tipo = 'INSCRICAO_NOVA'",
+                Integer.class, consultoria())).isEqualTo(1);
         api.post("/publico/agenda/gerenciar", null, Map.of("credencial", "inexistente"), 404);
     }
 

@@ -7,7 +7,6 @@ import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.dto.AlunoDtos.AlunoDetalhe;
 import br.com.treinos.api.atualizacoes.AtualizacaoRepository;
 import br.com.treinos.api.auditoria.Auditar;
-import br.com.plataforma.comum.auth.Autenticador;
 import br.com.treinos.api.auth.UsuarioRepository;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.tenant.TenantContext;
@@ -47,7 +46,7 @@ public class AnonimizacaoService {
     private final AlunoRepository alunos;
     private final ConsultoriaRepository consultorias;
     private final UsuarioRepository usuarios;
-    private final Autenticador autenticador;
+    private final br.com.treinos.api.auth.AcessoRetirado acessoRetirado;
     private final br.com.treinos.api.push.PushService push;
     private final br.com.treinos.api.versao.VersaoDoAppRepositorio versoesDoApp;
     private final PasswordEncoder senhas;
@@ -85,7 +84,7 @@ public class AnonimizacaoService {
     private final br.com.treinos.api.agenda.ReservaDoAluno reservas;
     private final br.com.treinos.api.conversas.PrivacidadeDasConversas conversasDoWhatsApp;
 
-    public AnonimizacaoService(AlunoRepository alunos, ConsultoriaRepository consultorias, UsuarioRepository usuarios, Autenticador autenticador,
+    public AnonimizacaoService(AlunoRepository alunos, ConsultoriaRepository consultorias, UsuarioRepository usuarios, br.com.treinos.api.auth.AcessoRetirado acessoRetirado,
                                PasswordEncoder senhas, RegistroPesoRepository pesos,
                                LesaoRepository lesoes, AtualizacaoRepository atualizacoes, PlanoDietaRepository dietas,
                                PlanoDietaVersaoRepository versoesDeDieta, AnonimizacaoRepositorio nativo,
@@ -144,7 +143,7 @@ public class AnonimizacaoService {
         this.alunos = alunos;
         this.consultorias = consultorias;
         this.usuarios = usuarios;
-        this.autenticador = autenticador;
+        this.acessoRetirado = acessoRetirado;
         this.senhas = senhas;
         this.pesos = pesos;
         this.lesoes = lesoes;
@@ -169,7 +168,7 @@ public class AnonimizacaoService {
                     List.of(new ApiError.FieldError("nomeConfirmado", "Digite o nome do aluno exatamente como está no cadastro.")));
         }
         // O telefone do usuário acabou de ser apagado (Usuario.anonimizar): não há o que mostrar.
-        return AlunoDetalhe.de(apagar(aluno), null, null, null, null, null);
+        return AlunoDetalhe.de(apagar(aluno), null, null, null, null, null, null);
     }
 
     /**
@@ -296,7 +295,7 @@ public class AnonimizacaoService {
             codigosDeLogin.apagarDoUsuario(aluno.getUsuarioId());
             // Posts e comentários da comunidade (autor_nome e texto) e as reações dele; as conquistas não têm texto e ficam.
             nativo.anonimizarComunidade(consultoriaId, aluno.getUsuarioId(), Aluno.NOME_ANONIMIZADO);
-            autenticador.encerrarSessoes(aluno.getUsuarioId().toString());
+            usuarios.findById(aluno.getUsuarioId()).ifPresent(acessoRetirado::encerrarSessoes);
         }
         aluno.anonimizar(Instant.now());
         Aluno salvo = alunos.saveAndFlush(aluno);

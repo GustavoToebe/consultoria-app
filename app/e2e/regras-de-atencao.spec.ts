@@ -304,6 +304,8 @@ for (const [largura, tema] of [[1920, 'ESCURO'], [2560, 'CLARO']] as const) {
 // ---------------------------------------------------------------- Aparência e preferências › Avisos no celular
 
 const ROTULO_DO_PUSH = 'Avisar quando a atualização de um aluno tiver pontos de atenção';
+// O cartão também abre por `INSCRICAO_LER` (avisos de interessados): os cenários "não aparece" são de quem não a tem.
+const SEM_INTERESSADOS = ALTERAR.filter((p) => p !== 'INSCRICAO_LER');
 
 async function abrirAjustes(page: Page, largura: number, chave: boolean, rotas: RespostasApi = {}, permissoes = ALTERAR) {
   await page.setViewportSize({ width: largura, height: 900 });
@@ -321,7 +323,7 @@ async function abrirAjustes(page: Page, largura: number, chave: boolean, rotas: 
 for (const largura of [390, 1280]) {
   test.describe(`Avisos no celular em ${largura} px`, () => {
     test('chave desligada: não aparece e não consulta', async ({ page }) => {
-      const api = await abrirAjustes(page, largura, false);
+      const api = await abrirAjustes(page, largura, false, {}, SEM_INTERESSADOS);
       await expect(page.getByRole('heading', { name: 'Navegador e app', level: 2 })).toBeVisible();
       await expect(page.getByRole('switch', { name: ROTULO_DO_PUSH })).toHaveCount(0);
       expect(api.pedidos.filter((p) => p.caminho === '/eu/preferencias-de-push')).toEqual([]);
@@ -348,7 +350,7 @@ for (const largura of [390, 1280]) {
 }
 
 test('Avisos no celular: sem ALUNO_SENSIVEL_LER não aparece', async ({ page }) => {
-  const api = await abrirAjustes(page, 1280, true, {}, ALTERAR.filter((p) => p !== 'ALUNO_SENSIVEL_LER'));
+  const api = await abrirAjustes(page, 1280, true, {}, SEM_INTERESSADOS.filter((p) => p !== 'ALUNO_SENSIVEL_LER'));
   await expect(page.getByRole('heading', { name: 'Navegador e app', level: 2 })).toBeVisible();
   await expect(page.getByRole('switch', { name: ROTULO_DO_PUSH })).toHaveCount(0);
   expect(api.pedidos.filter((p) => p.caminho === '/eu/preferencias-de-push')).toEqual([]);

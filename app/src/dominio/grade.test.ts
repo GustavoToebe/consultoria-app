@@ -1,4 +1,4 @@
-import { colunasDe, colunasDosIndicadores, colunasPorLargura, duasColunasCom } from './grade';
+import { colunasDe, colunasDosIndicadores, colunasPorLargura, duasColunasCom, tresColunasOuUma } from './grade';
 
 describe('colunasPorLargura', () => {
   it('1 coluna abaixo de 760 px (inclui a largura ainda não medida)', () => {
@@ -39,6 +39,14 @@ describe('duasColunasCom', () => {
     const colunas = duasColunasCom(360, 24);
     expect(colunas(743)).toBe(1);
     expect(colunas(744)).toBe(2);
+  });
+});
+
+describe('tresColunasOuUma', () => {
+  it('três quando cada uma tem o mínimo, senão uma (nunca 2 + 1)', () => {
+    const colunas = tresColunasOuUma(176, 12);
+    expect(colunas(551)).toBe(1);
+    expect(colunas(552)).toBe(3);
   });
 });
 

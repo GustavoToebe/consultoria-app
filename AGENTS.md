@@ -31,7 +31,7 @@ Quem coordena envia aos subagentes o escopo e as regras pertinentes.
 - `docs/regras/api-auditoria-sessao-e-limites.md` — auditoria, erros, sessão e refresh, e-mail de acesso, senha provisória, MFA, `TenantContext`, limites, rota pública que grava, qualidade (ArchUnit, JaCoCo).
 - `docs/regras/app-design-e-pecas.md` — tokens, níveis, tipografia, botões, seleção, tela larga, peças de `ui/`, preferências pessoais, movimento.
 - `docs/regras/app-sessao-e-offline.md` — dado sensível no aparelho, renovação da sessão entre abas, "Sair" × sessão recusada, fila de envio, aluno offline.
-- `docs/regras/app-testes-e-build.md` — lint do React 19, pastas do app, e2e (Playwright), build do celular (EAS).
+- `docs/regras/app-testes-e-build.md` — lint do React 19, pastas do app, pacote da web por área, e2e (Playwright), build do celular (EAS).
 - `docs/regras/lote-01-12.md` — itens do lote de 01/12.
 - `docs/regras/codex.md` — orquestração no Codex (perfis, agentes). Vale só para o Codex.
 

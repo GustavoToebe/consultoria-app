@@ -38,6 +38,10 @@ public class Usuario {
     @Column(nullable = false)
     private String email;
 
+    /** Dia (Brasília) em que a janela do fim do teste já saiu para a pessoa (V472); só a reserva condicional escreve. */
+    @Column(name = "aviso_do_teste_em", insertable = false, updatable = false)
+    private java.time.LocalDate avisoDoTesteEm;
+
     @Column(nullable = false)
     private String nome;
 
@@ -74,6 +78,16 @@ public class Usuario {
     /** Aviso no celular quando a atualização de um aluno tem pontos de atenção (V112); o Hibernate insere a coluna: nasce ligado aqui. */
     @Column(name = "push_atencao", nullable = false)
     private boolean pushAtencao = true;
+
+    /** Avisos no celular de interessado novo, pagamento antes do aceite e resumo dos retornos (V411). */
+    @Column(name = "push_inscricao", nullable = false)
+    private boolean pushInscricao = true;
+
+    @Column(name = "push_inscricao_paga", nullable = false)
+    private boolean pushInscricaoPaga = true;
+
+    @Column(name = "push_retornos", nullable = false)
+    private boolean pushRetornos = true;
 
     /** Lembrete diário de registro (V214): opt-in da própria aluna, nasce desligado. */
     @Column(name = "push_lembrete_diario", nullable = false)
@@ -204,6 +218,24 @@ public class Usuario {
 
     public boolean isPushAtencao() {
         return pushAtencao;
+    }
+
+    public boolean isPushInscricao() {
+        return pushInscricao;
+    }
+
+    public boolean isPushInscricaoPaga() {
+        return pushInscricaoPaga;
+    }
+
+    public boolean isPushRetornos() {
+        return pushRetornos;
+    }
+
+    public void alterarPushDeInteressados(boolean nova, boolean paga, boolean retornos) {
+        this.pushInscricao = nova;
+        this.pushInscricaoPaga = paga;
+        this.pushRetornos = retornos;
     }
 
     public void alterarPushAtencao(boolean ligado) {

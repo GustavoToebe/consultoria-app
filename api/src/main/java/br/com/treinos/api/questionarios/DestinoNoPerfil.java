@@ -14,6 +14,8 @@ public enum DestinoNoPerfil {
     CPF(TipoPergunta.TEXTO, "ALUNO_SENSIVEL_ALTERAR"),
     ENDERECO(TipoPergunta.ENDERECO, "ALUNO_SENSIVEL_ALTERAR"),
     OBJETIVO(TipoPergunta.TEXTO, "ALUNO_SENSIVEL_ALTERAR"),
+    /** O único destino que a inscrição aceita (o aceite leva a resposta para a ficha). */
+    PROFISSAO(TipoPergunta.TEXTO, "ALUNO_ALTERAR"),
     OBSERVACOES(TipoPergunta.TEXTO_LONGO, "ALUNO_SENSIVEL_ALTERAR");
 
     private final TipoPergunta tipo;
@@ -35,13 +37,13 @@ public enum DestinoNoPerfil {
     /**
      * Se o sistema grava este campo no cadastro (o envio cria pendência ou preenche, ver {@code PerfilDaAnamnese}). Nome,
      * e-mail, altura e observações não têm onde gravar: a publicação recusa e o editor não os oferece. A data de nascimento
-     * (V070) passa a ter efeito, mas só na anamnese: o link público da inscrição não aceita destino nenhum (o
-     * {@code ValidadorQuestionario} confere a finalidade antes de chamar este método) e o aceite não copia respostas.
+     * (V070) passa a ter efeito, mas só na anamnese: na inscrição o único destino aceito é {@code PROFISSAO} (o
+     * {@code ValidadorQuestionario} confere a finalidade antes de chamar este método) e o aceite só copia essa resposta.
      * As constantes ficam no enum porque versão publicada é imutável e ainda pode citá-las.
      */
     public boolean temEfeito() {
         return switch (this) {
-            case TELEFONE, SEXO, PESO, CPF, ENDERECO, OBJETIVO, DATA_NASCIMENTO -> true;
+            case TELEFONE, SEXO, PESO, CPF, ENDERECO, OBJETIVO, DATA_NASCIMENTO, PROFISSAO -> true;
             case NOME, EMAIL, ALTURA, OBSERVACOES -> false;
         };
     }

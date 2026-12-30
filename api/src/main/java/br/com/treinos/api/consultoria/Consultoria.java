@@ -25,6 +25,10 @@ import java.util.UUID;
 @Table(name = "consultoria")
 public class Consultoria {
 
+    /** Ids das perguntas da inscrição em destaque (V422), separados por vírgula; gravado só pelo {@code ConsultoriaRepository}. */
+    @jakarta.persistence.Column(name = "inscricao_destaques", insertable = false, updatable = false)
+    private String inscricaoDestaques;
+
     public enum Fonte { PADRAO, METAL, ESPORTIVA, CONDENSADA, BLOCO, IMPACTO, VELOCIDADE, TECNICA, MILITAR, GOTICA, PINCEL, UNIVERSITARIA,
         ELEGANTE, ARREDONDADA, FUTURISTA, QUADRINHOS }
 
@@ -141,6 +145,10 @@ public class Consultoria {
      */
     @Column(name = "mostrar_via_overtraining", nullable = false)
     private boolean mostrarViaOvertraining = true;
+
+    /** Estilo em que os posts novos começam (V482). O padrão Java é o do banco: o Hibernate grava todas as colunas. */
+    @Column(name = "estilo_dos_posts", nullable = false)
+    private String estiloDosPosts = "MINIMALISTA";
 
     /**
      * O que entra nos totais de volume e séries do treino (V125); a conta é do app. Padrão Java igual ao do banco: o Hibernate
@@ -407,6 +415,14 @@ public class Consultoria {
 
     public void definirMostrarViaOvertraining(boolean mostrar) {
         this.mostrarViaOvertraining = mostrar;
+    }
+
+    public String getEstiloDosPosts() {
+        return estiloDosPosts;
+    }
+
+    public void definirEstiloDosPosts(String estilo) {
+        this.estiloDosPosts = estilo;
     }
 
     public TotaisContam getTotaisContam() {

@@ -86,12 +86,16 @@ public class AvisosDoAlunoService {
         return resposta(aluno);
     }
 
-    /** Exportação do aluno (LGPD): quando autorizou e o histórico dos avisos (tipo, situação, datas), sem texto, telefone ou nome. */
+    /**
+     * Exportação do aluno (LGPD): quando autorizou e o histórico dos avisos (tipo, situação, datas), sem texto, telefone ou nome.
+     * Os de cobrança só com {@code FINANCEIRO_LER} ({@code financeiro} já sai em {@code omitidas} sem ela).
+     */
     @Transactional(readOnly = true)
     public AvisosExportados exportarDoAluno(UUID alunoId) {
         Aluno aluno = alunos.findById(alunoId).orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado."));
         return new AvisosExportados(aluno.getWhatsappAvisosAutorizadoEm(),
-                envios.findByAlunoIdOrderByCriadoEmAscIdAsc(alunoId).stream()
+                envios.findByAlunoIdAndTipoInOrderByCriadoEmAscIdAsc(alunoId, TipoDeAviso.visiveisParaAEquipe())
+                        .stream()
                         .map(e -> new EnvioExportado(e.getTipo(), e.getSituacao().name(), e.getCriadoEm(), e.getEnviadoEm(),
                                 e.getEntregueEm(), e.getLidoEm())).toList());
     }

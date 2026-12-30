@@ -102,6 +102,9 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-chromium-ubuntu-24.04-${{ steps.playwright.outputs.versao }}
+      # O `--with-deps` roda o apt: um espelho parado segurou uma parte por 16 min (29/12). Prazo curto e nova tentativa.
+      - name: Prazo curto para o apt
+        run: printf 'Acquire::Retries "3";\nAcquire::http::Timeout "15";\nAcquire::https::Timeout "15";\n' | sudo tee /etc/apt/apt.conf.d/99-prazo-curto > /dev/null
       - name: Chromium do Playwright
         run: npx playwright install --with-deps chromium
       - name: Testes de tela (parte ${{ matrix.parte }} de 16)

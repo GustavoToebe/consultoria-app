@@ -17,6 +17,8 @@ export interface PerfilDaSessao {
   pagarNoIos?: boolean;
   pagarNoAndroid?: boolean;
   cicloHabilitado?: boolean;
+  /** Só do aluno: o ciclo existe para o sexo do cadastro? Fica no perfil salvo no aparelho no lugar do sexo; ausente = o servidor decide. */
+  cicloPeloSexo?: boolean;
   retornoHabilitado?: boolean;
   vitrineHabilitada?: boolean;
   lojaHabilitada?: boolean;
@@ -86,6 +88,7 @@ export function perfilDoEu(eu: EuResponse): PerfilDaSessao {
     pagarNoIos: eu.pagarNoIos,
     pagarNoAndroid: eu.pagarNoAndroid,
     cicloHabilitado: eu.cicloHabilitado,
+    cicloPeloSexo: eu.aluno?.sexo === undefined ? undefined : eu.aluno.sexo === 'FEMININO',
     retornoHabilitado: eu.retornoHabilitado,
     vitrineHabilitada: eu.vitrineHabilitada,
     lojaHabilitada: eu.lojaHabilitada,

@@ -85,6 +85,16 @@ public interface AlunoRepository extends JpaRepository<Aluno, UUID>, JpaSpecific
 
     long countByAtivoTrue();
 
+    /** A profissão de cada aluno (nula = não informada), para as opções do filtro; {@code ativo} e responsável nulos = todos. */
+    @Query("select a.profissao from Aluno a where (:ativo is null or a.ativo = :ativo) "
+            + "and (:responsavelId is null or a.responsavelId = :responsavelId)")
+    List<String> profissoesDoEscopo(Boolean ativo, UUID responsavelId);
+
+    /** Quem o preenchimento da profissão olha (não anonimizados sem ela), em ordem de id para travar sem círculo. */
+    @Query("select a.id from Aluno a where a.profissao is null and a.anonimizadoEm is null "
+            + "and (:responsavelId is null or a.responsavelId = :responsavelId) order by a.id")
+    List<UUID> idsSemProfissao(UUID responsavelId);
+
     List<Aluno> findByAtivoTrueOrderByNomeAsc();
 
     /** Alunos ativos; com {@code responsavelId} só os dele ("Meus alunos"). Painel e listas usam esta mesma consulta. */

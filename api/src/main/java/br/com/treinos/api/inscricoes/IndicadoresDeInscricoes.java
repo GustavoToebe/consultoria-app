@@ -2,7 +2,12 @@ package br.com.treinos.api.inscricoes;
 
 import br.com.plataforma.comum.web.BadRequestException;
 import br.com.treinos.api.inscricoes.Crm.MotivoEncerramento;
+import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.inscricoes.Crm.TipoEvento;
+import br.com.treinos.api.inscricoes.InscricaoDtos.Contatos;
+import br.com.treinos.api.inscricoes.InscricaoDtos.ConversaoPorOpcao;
+import br.com.treinos.api.inscricoes.InscricaoDtos.ConversaoPorResposta;
+import br.com.treinos.api.inscricoes.InscricaoDtos.RespostaDestaque;
 import br.com.treinos.api.inscricoes.InscricaoDtos.Funil;
 import br.com.treinos.api.inscricoes.InscricaoDtos.Indicadores;
 import br.com.treinos.api.inscricoes.InscricaoDtos.MedianaEMedia;
@@ -23,6 +28,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -57,9 +63,14 @@ public class IndicadoresDeInscricoes {
     private final InscricaoRepository inscricoes;
     private final InscricaoEventoRepository eventos;
     private final ResponsaveisDaInscricao responsaveis;
+    private final InscricaoContatoRepository contatos;
+    private final DestaquesDaInscricao destaques;
 
-    public IndicadoresDeInscricoes(InscricaoRepository inscricoes, InscricaoEventoRepository eventos,
-                                   ResponsaveisDaInscricao responsaveis) {
+    IndicadoresDeInscricoes(InscricaoRepository inscricoes, InscricaoEventoRepository eventos,
+                            ResponsaveisDaInscricao responsaveis, InscricaoContatoRepository contatos,
+                            DestaquesDaInscricao destaques) {
+        this.contatos = contatos;
+        this.destaques = destaques;
         this.inscricoes = inscricoes;
         this.eventos = eventos;
         this.responsaveis = responsaveis;
@@ -116,7 +127,45 @@ public class IndicadoresDeInscricoes {
         return new Indicadores(inicioDia, fimDia, entradas, pessoas, aceites, recusadas, desistencias, reaberturas,
                 aceitesDasEntradas, conversao, diasAteAceite(inicio, fim), motivos, origens,
                 aguardandoPagamento, pagaram, cortesias, horasAtePrimeiroContato(inicio, fim), funil(inicio, fim),
-                inscricoes.porOrigemCadastro(inicio, fim), porResponsavel(inicio, fim), propostas(inicio, fim));
+                inscricoes.porOrigemCadastro(inicio, fim), porResponsavel(inicio, fim), propostas(inicio, fim),
+                contatos(inicio, fim), porResposta(inicio, fim));
+    }
+
+    private Contatos contatos(Instant inicio, Instant fim) {
+        long registrados = contatos.registrados(inicio, fim);
+        long respondidos = contatos.comResultado(inicio, fim, Crm.ResultadoDoContato.RESPONDEU);
+        return new Contatos(registrados, respondidos, registrados == 0 ? null : (double) respondidos / registrados);
+    }
+
+    /**
+     * Entradas do período por resposta de cada pergunta em destaque, e quantas viraram aluno. Com a trava "só os próprios
+     * alunos", a aceita de outro responsável fica de fora (como na fila); sem {@code ALUNO_SENSIVEL_LER}, nada.
+     * shortcut: lê as entradas do período inteiras; contar por consulta se passar de alguns milhares.
+     */
+    private List<ConversaoPorResposta> porResposta(Instant inicio, Instant fim) {
+        if (destaques.escolhidas().isEmpty() || !AcessoAtual.pode("ALUNO_SENSIVEL_LER")) return List.of();
+        List<Inscricao> entradas = inscricoes.findAll(FilaDeInscricoesService.aceitasDoEscopo().and((root, consulta, cb) ->
+                cb.and(cb.greaterThanOrEqualTo(root.<Instant>get("criadaEm"), inicio), cb.lessThan(root.<Instant>get("criadaEm"), fim))));
+        var respostas = destaques.de(entradas.stream().map(ProfissaoDaInscricao.Linha::de).toList());
+        return destaques.ler().escolhidas().stream().map(p -> {
+            Map<String, long[]> porValor = new LinkedHashMap<>();
+            p.opcoes().forEach(o -> porValor.put(o.valor(), new long[2]));
+            porValor.put(DestaquesDaInscricao.SEM_RESPOSTA, new long[2]);
+            for (Inscricao i : entradas) {
+                String valor = respostas.getOrDefault(i.getId(), List.of()).stream()
+                        .filter(r -> r.perguntaId().equals(p.perguntaId())).map(RespostaDestaque::valor).findFirst()
+                        .orElse(DestaquesDaInscricao.SEM_RESPOSTA);
+                long[] total = porValor.computeIfAbsent(valor, v -> new long[2]);
+                total[0]++;
+                if (i.getAceitaEm() != null) total[1]++;
+            }
+            Map<String, String> rotulos = new HashMap<>();
+            p.opcoes().forEach(o -> rotulos.put(o.valor(), o.rotulo()));
+            rotulos.put(DestaquesDaInscricao.SEM_RESPOSTA, "Não respondeu");
+            return new ConversaoPorResposta(p.perguntaId(), p.rotulo(), porValor.entrySet().stream()
+                    .map(e -> new ConversaoPorOpcao(e.getKey(), rotulos.get(e.getKey()), e.getValue()[0], e.getValue()[1],
+                            e.getValue()[0] == 0 ? null : (double) e.getValue()[1] / e.getValue()[0])).toList());
+        }).toList();
     }
 
     private MedianaEMedia diasAteAceite(Instant inicio, Instant fim) {

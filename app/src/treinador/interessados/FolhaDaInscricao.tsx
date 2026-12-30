@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import type { ResponsavelEquipe } from '../../api/equipeTipos';
 import type {
   Encerramento,
@@ -19,7 +20,7 @@ import {
   origemDaInscricao,
   reabrirInscricao,
 } from '../../api/rotas';
-import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
+import { chamarDeNovoDaTela, motivoDeChamarDeNovo, textoDeTentativas } from '../../dominio/atendimentoDoDia';
 import { planoDoInteressado, podeGerarCobranca } from '../../dominio/cobrancaDoInteressado';
 import { centavosParaTela, dataHoraParaTela, dataParaTela, SEM_DADO } from '../../dominio/formatos';
 import {
@@ -51,6 +52,7 @@ import { Abas } from '../../ui/Abas';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
+import { CampoData } from '../../ui/Campos';
 import { CampoLeitura } from '../../ui/CampoLeitura';
 import { Cartao } from '../../ui/Cartao';
 import { DicaDeTexto } from '../../ui/DicaDeTexto';
@@ -69,6 +71,7 @@ import { Texto } from '../../ui/Texto';
 import { useAvisoDoPlano } from '../../ui/useAvisoDoPlano';
 import { useCarregar } from '../../ui/useCarregar';
 import { BarraDeEtapas } from './BarraDeEtapas';
+import { ComoFoi, pedidoDeContato, type PedidoDeContato } from './ComoFoi';
 import { ContatoDaInscricao } from './ContatoDaInscricao';
 import type { Executar } from './executar';
 import { FolhaAprovarAluno } from './FolhaAprovarAluno';
@@ -79,6 +82,7 @@ import { RespostaComModelo } from './RespostaComModelo';
 import { RespostasDaInscricao, temRespostas } from './RespostasDaInscricao';
 import { RetornosDaInscricao } from './RetornosDaInscricao';
 import { SemelhantesDaInscricao } from './SemelhantesDaInscricao';
+import { useAbrirWhatsApp } from './useAbrirWhatsApp';
 
 /** Largura do detalhe do interessado no PC (pedido de 14/12): cabem duas colunas de cartões por aba. */
 export const LARGURA_DO_MODAL_DO_INTERESSADO = 1100;
@@ -95,12 +99,16 @@ export function larguraDoCorpoDoInteressado(larguraDaJanela: number): number {
 const SEM_RESPONSAVEL = '';
 const SEM_ORIGEM = '';
 
-/** O que abrir junto com a folha (Kanban): a aprovação do aluno, a confirmação do encerramento ou da reabertura, ou a resposta com modelo. */
+/**
+ * O que abrir junto com a folha (fila, Lista e Kanban): a aprovação do aluno, a confirmação do encerramento ou da reabertura
+ * (`chamar`: reaberta, oferece o WhatsApp), a resposta com modelo ou o resultado de um contato ("Como foi?").
+ */
 export type PedidoDaFolha =
   | { tipo: 'aprovar' }
   | { tipo: 'encerrar'; situacao: Encerramento }
-  | { tipo: 'reabrir' }
-  | { tipo: 'responder_modelo' };
+  | { tipo: 'reabrir'; chamar?: boolean }
+  | { tipo: 'responder_modelo' }
+  | PedidoDeContato;
 
 type AbaDaInscricao = 'atendimento' | 'inscricao' | 'historico';
 
@@ -165,7 +173,7 @@ export function FolhaDaInscricao({ id, pedidoInicial, responsaveis, aoFechar, ao
       {dados ? (
         <Conteudo key={dados.id} dados={dados} responsaveis={responsaveis} aoFechar={fechar} rascunhos={rascunhos}
           topo={noCabecalho ? null : selos} larguraDoCorpo={larguraDoCorpoDoInteressado(width)}
-          pedido={pedido} aoFecharPedido={() => setPedido(null)} aprovadaAqui={aceitaId === dados.id}
+          pedido={pedido} aoPedir={setPedido} aoFecharPedido={() => setPedido(null)} aprovadaAqui={aceitaId === dados.id}
           aoDecidindo={setDecidindo} aoAceitar={() => setAceitaId(dados.id)}
           aoMudarLista={aoMudar} aoAtualizar={(d) => { detalhe.definir(d, `inscricao:${d.id}`); aoMudar(); }}
           aoRecarregar={() => { detalhe.recarregar(); aoMudar(); }} aoAbrirOutra={aoAbrirOutra} />
@@ -177,6 +185,7 @@ export function FolhaDaInscricao({ id, pedidoInicial, responsaveis, aoFechar, ao
 /** Etapa (ou situação final), cortesia, ciclo e pagamento acompanhado; "Não controlado" (o padrão) não tem selo. */
 function SelosDaInscricao({ dados }: { dados: InscricaoDetalhe }) {
   const situacao = seloDaSituacao(dados.situacao);
+  const tentativas = estaAberta(dados.situacao) ? textoDeTentativas(dados.tentativasSemResposta) : null;
   const pagamento = seloDoPagamentoNoCabecalho(dados.pagamento, dados.cobrancaOnline?.situacao === 'ABERTA');
   return (
     <View style={estilos.selos}>
@@ -184,11 +193,12 @@ function SelosDaInscricao({ dados }: { dados: InscricaoDetalhe }) {
       {dados.situacao === 'ACEITA' && dados.aceitaSemCobranca ? <Selo texto="Aceita sem cobrança (cortesia)" tipo="neutro" /> : null}
       {dados.ciclo > 1 ? <Selo texto={`${dados.ciclo}º atendimento`} tipo="neutro" /> : null}
       {pagamento ? <Selo texto={pagamento.texto} tipo={pagamento.tipo} /> : null}
+      {tentativas ? <Selo texto={tentativas} tipo="neutro" /> : null}
     </View>
   );
 }
 
-function Conteudo({ dados, responsaveis, rascunhos, topo, larguraDoCorpo, aoFechar, aoMudarLista, aoAtualizar, aoRecarregar, pedido, aoFecharPedido, aprovadaAqui, aoDecidindo, aoAceitar, aoAbrirOutra }: {
+function Conteudo({ dados, responsaveis, rascunhos, topo, larguraDoCorpo, aoFechar, aoMudarLista, aoAtualizar, aoRecarregar, pedido, aoPedir, aoFecharPedido, aprovadaAqui, aoDecidindo, aoAceitar, aoAbrirOutra }: {
   dados: InscricaoDetalhe;
   /** Notas não enviadas, por inscrição (da folha, em memória). */
   rascunhos: Map<string, string>;
@@ -198,6 +208,7 @@ function Conteudo({ dados, responsaveis, rascunhos, topo, larguraDoCorpo, aoFech
   larguraDoCorpo: number;
   /** Botão do cabeçalho tocado (ou pedido do Kanban): abre a confirmação correspondente. */
   pedido: PedidoDaFolha | null;
+  aoPedir: (p: PedidoDaFolha) => void;
   aoFecharPedido: () => void;
   /** Aprovada nesta folha: o resultado (com o link da anamnese, que não volta) fica aberto mesmo que o detalhe já diga ACEITA. */
   aprovadaAqui: boolean;
@@ -212,11 +223,13 @@ function Conteudo({ dados, responsaveis, rascunhos, topo, larguraDoCorpo, aoFech
   aoRecarregar: () => void;
   aoAbrirOutra: (id: string) => void;
 }) {
+  const hoje = useHojeEmBrasilia();
   const { pode, marca } = useSessao();
   const { avisar } = useAviso();
   const avisoDoPlano = useAvisoDoPlano(aoFechar);
   const podeAlterar = pode('INSCRICAO_ALTERAR');
   const podeVerAluno = pode('ALUNO_LER');
+  const abrirWhatsApp = useAbrirWhatsApp();
   const duasColunas = larguraDoCorpo >= DUAS_COLUNAS;
 
   const [situacao, setSituacao] = useState<SituacaoInscricao>(dados.situacao);
@@ -259,17 +272,22 @@ function Conteudo({ dados, responsaveis, rascunhos, topo, larguraDoCorpo, aoFech
   };
   // Encerrar: a situação vem do pedido (Kanban) e pode ser trocada no painel; o motivo é obrigatório.
   const [encerramento, setEncerramento] = useState<Encerramento>(pedido?.tipo === 'encerrar' ? pedido.situacao : 'RECUSADA');
+  // Quem combinou uma data já chega com o porquê escrito (dá para trocar).
+  const [motivoReabertura, setMotivoReabertura] = useState(() => motivoDeChamarDeNovo(dados.chamarDeNovoEm));
   const [pedidoVisto, setPedidoVisto] = useState(pedido);
   if (pedidoVisto !== pedido) {
     setPedidoVisto(pedido);
     if (pedido?.tipo === 'encerrar') setEncerramento(pedido.situacao);
+    if (pedido?.tipo === 'reabrir') setMotivoReabertura(motivoDeChamarDeNovo(dados.chamarDeNovoEm));
   }
   const [motivo, setMotivo] = useState<MotivoEncerramento | null>(null);
   const [motivoDetalhe, setMotivoDetalhe] = useState('');
+  // "Chamar de novo em" é só da desistência: em "Recusada" o campo some e a data não vai.
+  const [chamarEm, setChamarEm] = useState('');
+  const chamar = chamarDeNovoDaTela(encerramento === 'DESISTIU' ? chamarEm : '', hoje);
   // O dinheiro do link já entrou e não volta sozinho: a API só encerra com esta ciência.
   const pagouOnline = dados.pagamento === 'PAGO_ONLINE';
   const [ciente, setCiente] = useState(false);
-  const [motivoReabertura, setMotivoReabertura] = useState('');
 
   const mudouOrigem = origem !== (dados.origem ?? SEM_ORIGEM);
   const mudouAndamento = situacao !== dados.situacao || pagamento !== dados.pagamento
@@ -335,21 +353,22 @@ function Conteudo({ dados, responsaveis, rascunhos, topo, larguraDoCorpo, aoFech
   };
 
   const encerrar = () => {
-    if (!motivo || (pagouOnline && !ciente)) return;
+    if (!motivo || chamar.erro || (pagouOnline && !ciente)) return;
     aoFecharPedido();
     aoDecidindo('encerrar');
     executar('encerrar', () => encerrarInscricao(dados.id, {
       situacao: encerramento, motivo, detalhe: motivoDetalhe.trim() || null, versao: dados.versao,
-      ...(pagouOnline ? { cienteDoPagamento: true } : {}),
-    }), encerramento === 'RECUSADA' ? 'Inscrição recusada.' : 'Desistência registrada.', () => { setMotivo(null); setMotivoDetalhe(''); setCiente(false); });
+      ...(pagouOnline ? { cienteDoPagamento: true } : {}), ...(chamar.data ? { chamarDeNovoEm: chamar.data } : {}),
+    }), encerramento === 'RECUSADA' ? 'Inscrição recusada.' : 'Desistência registrada.', () => { setMotivo(null); setMotivoDetalhe(''); setChamarEm(''); setCiente(false); });
   };
 
   const reabrir = () => {
     if (!motivoReabertura.trim()) return;
+    const vaiChamar = pedido?.tipo === 'reabrir' && pedido.chamar;
     aoFecharPedido();
     aoDecidindo('reabrir');
     executar('reabrir', () => reabrirInscricao(dados.id, motivoReabertura.trim(), dados.versao), 'Atendimento reaberto.',
-      () => setMotivoReabertura(''));
+      () => { if (vaiChamar) aoPedir(pedidoDeContato('chamar')); });
   };
 
   const abrirFicha = (alunoId: string) => {
@@ -364,7 +383,7 @@ function Conteudo({ dados, responsaveis, rascunhos, topo, larguraDoCorpo, aoFech
   const retornoMaisAntigo = dados.retornos.filter((r) => !r.concluidoEm).map((r) => r.data).sort()[0];
   const abas = [
     { valor: 'atendimento' as const, rotulo: 'Atendimento',
-      detalhe: estaAberta(dados.situacao) && retornoMaisAntigo ? seloDoRetorno(retornoMaisAntigo, hojeEmBrasilia())?.texto : undefined },
+      detalhe: estaAberta(dados.situacao) && retornoMaisAntigo ? seloDoRetorno(retornoMaisAntigo, hoje)?.texto : undefined },
     ...(temRespostas(dados) ? [{ valor: 'inscricao' as const, rotulo: 'Inscrição' }] : []),
     { valor: 'historico' as const, rotulo: 'Proposta e histórico', detalhe: temProposta(proposta) ? 'Com proposta' : undefined },
   ];
@@ -394,6 +413,7 @@ function Conteudo({ dados, responsaveis, rascunhos, topo, larguraDoCorpo, aoFech
           aoLadoDoTitulo={<DicaDeTexto rotulo="Sobre o encerramento" texto={pagouOnline ? 'Quem pagou pelo link não é apagado: 180 dias depois da última atividade saem as respostas, o objetivo, as notas e o histórico do atendimento, e ficam só a identificação e o pagamento.' : 'Recusadas e desistentes sem atividade são apagadas sozinhas depois de 180 dias.'} />}>
           <CampoLeitura rotulo="Motivo" valor={rotuloDoMotivo(dados.motivoEncerramento)} />
           <CampoLeitura rotulo="Detalhe" valor={dados.motivoDetalhe} />
+          {dados.chamarDeNovoEm ? <CampoLeitura rotulo="Chamar de novo em" valor={dataParaTela(dados.chamarDeNovoEm)} /> : null}
           <Texto variante="pequeno">
             {dados.encerradaEm ? `Encerrada por ${dados.encerradaPorNome ?? SEM_DADO} em ${dataHoraParaTela(dados.encerradaEm)}.` : 'Encerramento sem registro de quem e quando.'}
           </Texto>
@@ -401,6 +421,10 @@ function Conteudo({ dados, responsaveis, rascunhos, topo, larguraDoCorpo, aoFech
       ) : null}
     </>
   );
+
+  const contato = podeAlterar && estaAberta(dados.situacao) && pedido && 'pedidoId' in pedido ? pedido : null;
+  const perguntarComoFoi = () => aoPedir(pedidoDeContato('como_foi'));
+  const abrirConversa = () => abrirWhatsApp(dados, () => { perguntarComoFoi(); aoRecarregar(); });
 
   return (
     <View style={estilos.corpo}>
@@ -414,6 +438,10 @@ function Conteudo({ dados, responsaveis, rascunhos, topo, larguraDoCorpo, aoFech
           <Botao rotulo="Abrir ficha do aluno" tipo="secundario" aoTocar={() => abrirFicha(alunoExistente)} />
         </LinhaDeAcoes>
       ) : null}
+      {contato ? (
+        <ComoFoi key={contato.pedidoId} pedido={contato} dados={dados} responsaveis={responsaveis} executar={executar} ocupado={ocupado}
+          aoAbrirWhatsApp={abrirConversa} aoFechar={aoFecharPedido} />
+      ) : null}
 
       <Abas abas={abas} ativa={aba} aoMudar={setAba} vao={espaco(2)}>
         {/* Atendimento e proposta ficam montadas (só escondidas): trocar de aba não perde o que está sendo preenchido. */}
@@ -425,7 +453,8 @@ function Conteudo({ dados, responsaveis, rascunhos, topo, larguraDoCorpo, aoFech
           ) : null}
           <View style={colunas}>
             <View style={coluna}>
-              <ContatoDaInscricao dados={dados} podeAlterar={podeAlterar} aoResponder={() => setRespondendo(true)} />
+              <ContatoDaInscricao dados={dados} podeAlterar={podeAlterar} aoAbrirWhatsApp={abrirConversa} aoResponder={() => setRespondendo(true)}
+                aoRegistrar={() => aoPedir(pedidoDeContato('registrar_contato'))} />
               <Andamento dados={dados} podeAlterar={podeAlterar} responsaveis={responsaveis} situacao={situacao} aoMudarSituacao={setSituacao}
                 pagamento={pagamento} aoMudarPagamento={setPagamento} responsavelId={responsavelId} aoMudarResponsavel={setResponsavelId}
                 origem={origem} aoMudarOrigem={setOrigem} mudou={mudouAndamento} salvando={ocupado === 'andamento'} aoSalvar={salvarAndamento} preencher={duasColunas} />
@@ -451,7 +480,7 @@ function Conteudo({ dados, responsaveis, rascunhos, topo, larguraDoCorpo, aoFech
 
       <RespostaComModelo visivel={respondendo || (pedido?.tipo === 'responder_modelo' && podeAlterar)} dados={dados} consultoria={marca?.nome ?? null}
         aoFechar={() => { setRespondendo(false); if (pedido?.tipo === 'responder_modelo') aoFecharPedido(); }}
-        aoRegistrar={aoRecarregar} />
+        aoRegistrar={aoRecarregar} aoAbriuWhatsApp={estaAberta(dados.situacao) ? perguntarComoFoi : undefined} />
 
       <FolhaAprovarAluno visivel={pedido?.tipo === 'aprovar' && (aprovadaAqui || (podeAlterar && pode('ALUNO_ALTERAR') && podeAprovar(dados.situacao)))}
         dados={dados} aoFechar={(aprovou) => { aoFecharPedido(); if (aprovou) aoRecarregar(); }}
@@ -459,15 +488,22 @@ function Conteudo({ dados, responsaveis, rascunhos, topo, larguraDoCorpo, aoFech
       <PainelConfirmacao visivel={pedido?.tipo === 'encerrar' && podeAlterar && podeEncerrar(dados.situacao)} titulo="Encerrar atendimento?" perigo
         mensagem={mensagemDoEncerramento(dados)}
         rotuloConfirmar={encerramento === 'RECUSADA' ? 'Recusar' : 'Registrar desistência'} aoConfirmar={encerrar} aoCancelar={aoFecharPedido}
-        desabilitado={!motivo || (pagouOnline && !ciente)} motivo={motivo ? 'Confirme que está ciente do pagamento.' : 'Escolha o motivo.'}>
+        desabilitado={!motivo || !!chamar.erro || (pagouOnline && !ciente)}
+        motivo={!motivo ? 'Escolha o motivo.' : chamar.erro ? 'Confira a data de chamar de novo.' : 'Confirme que está ciente do pagamento.'}>
         <Escolha rotulo="Como encerrar" opcoes={ENCERRAMENTOS} valor={encerramento} aoMudar={setEncerramento} />
         <Escolha rotulo="Motivo" opcoes={OPCOES_MOTIVO} valor={motivo} aoMudar={setMotivo} />
         <Campo rotulo="Detalhe (opcional)" valor={motivoDetalhe} aoMudar={setMotivoDetalhe} maxLength={LIMITES_INSCRICAO.motivoDetalhe} linhas={2} />
+        {encerramento === 'DESISTIU' ? (
+          <View style={estilos.campoComNota}>
+            <CampoData rotulo="Chamar de novo em (opcional)" valor={chamarEm} aoMudar={setChamarEm} erro={chamarEm.length === 10 ? chamar.erro : null} />
+            <Texto variante="pequeno">No dia, a pessoa volta em Para fazer agora. Vale até 179 dias.</Texto>
+          </View>
+        ) : null}
         {pagouOnline ? (
           <CaixaSelecao rotulo="Sei que o dinheiro foi recebido e que o estorno não é automático" marcado={ciente} aoMudar={setCiente} />
         ) : null}
       </PainelConfirmacao>
-      <PainelConfirmacao visivel={pedido?.tipo === 'reabrir' && podeAlterar && podeReabrir(dados.situacao)} titulo="Reabrir atendimento?"
+      <PainelConfirmacao visivel={pedido?.tipo === 'reabrir' && podeAlterar && podeReabrir(dados.situacao)} titulo={pedido?.tipo === 'reabrir' && pedido.chamar ? 'Reabrir e chamar?' : 'Reabrir atendimento?'}
         mensagem="A inscrição volta para Em contato num novo ciclo. O encerramento anterior fica no histórico."
         rotuloConfirmar="Reabrir" aoConfirmar={reabrir} aoCancelar={aoFecharPedido}
         desabilitado={!motivoReabertura.trim()} motivo="Escreva por que está reabrindo.">

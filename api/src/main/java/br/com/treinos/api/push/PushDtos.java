@@ -36,8 +36,12 @@ public final class PushDtos {
         }
     }
 
-    /** {@code GET|PUT /eu/preferencias-de-push}: o aviso de pontos de atenção na conta do membro ({@code usuario.push_atencao}). */
-    public record PreferenciasDePush(@NotNull(message = "Informe se quer o aviso.") Boolean atencao) { }
+    /**
+     * {@code GET|PUT /eu/preferencias-de-push}: os avisos na conta do membro (pontos de atenção, interessado novo, pagamento antes
+     * do aceite e resumo dos retornos). No {@code PUT}, os três de interessados são opcionais (ausente mantém).
+     */
+    public record PreferenciasDePush(@NotNull(message = "Informe se quer o aviso.") Boolean atencao, Boolean inscricao,
+                                     Boolean inscricaoPaga, Boolean retornos) { }
 
     /** {@code GET|PUT /aluno/preferencias-de-push}: o lembrete diário da aluna e se ele faz sentido para ela. */
     public record PreferenciaDoLembrete(boolean lembreteDiario, boolean lembreteDisponivel) { }

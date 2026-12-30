@@ -24,10 +24,16 @@ public class BaixaDeCobranca {
 
     /**
      * O pagamento a registrar. {@code versaoEsperada} só a baixa do treinador traz (o provedor não tem versão a conferir) e
-     * {@code idExterno} só a do provedor (a transação dele).
+     * {@code idExterno} só a do provedor (a transação dele). {@code contaId} é a conta que o treinador escolheu; nula = a padrão
+     * da forma ({@link ContasDaBaixa}).
      */
     public record Baixa(String provedor, FormaDePagamento forma, LocalDate pagoEm, UUID baixaPor, String observacao,
-                        Long versaoEsperada, String idExterno) {
+                        Long versaoEsperada, String idExterno, UUID contaId) {
+
+        public Baixa(String provedor, FormaDePagamento forma, LocalDate pagoEm, UUID baixaPor, String observacao,
+                     Long versaoEsperada, String idExterno) {
+            this(provedor, forma, pagoEm, baixaPor, observacao, versaoEsperada, idExterno, null);
+        }
 
         public Baixa(String provedor, FormaDePagamento forma, LocalDate pagoEm, UUID baixaPor, String observacao,
                      Long versaoEsperada) {
@@ -43,9 +49,11 @@ public class BaixaDeCobranca {
     private final ProvedoresDePagamento provedores;
     private final CobrancaAlunoRepository cobrancas;
     private final PagamentosDoAluno pagamentos;
+    private final ContasDaBaixa contas;
 
     BaixaDeCobranca(Travas travas, ProvedoresDePagamento provedores, CobrancaAlunoRepository cobrancas,
-                    PagamentosDoAluno pagamentos) {
+                    PagamentosDoAluno pagamentos, ContasDaBaixa contas) {
+        this.contas = contas;
         this.travas = travas;
         this.provedores = provedores;
         this.cobrancas = cobrancas;
@@ -76,7 +84,10 @@ public class BaixaDeCobranca {
         }
         exigirAberta(c);
         conferirVersao(c, baixa.versaoEsperada());
+        // Resolvida antes de pagar: conta recusada (404/409) não deixa a cobrança pela metade.
+        UUID conta = contas.resolver(baixa.contaId(), baixa.provedor(), baixa.forma());
         c.pagar(baixa.provedor(), baixa.forma(), baixa.pagoEm(), baixa.baixaPor(), baixa.observacao(), baixa.idExterno());
+        c.entrouNaConta(conta);
         encerrarSeParcelaUnica(c, t.contratacao());
         Resultado res = resultado(t, true);
         pagamentos.reativarSeQuitou(t.aluno(), baixa.baixaPor() == null);

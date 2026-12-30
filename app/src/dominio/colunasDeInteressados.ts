@@ -1,10 +1,10 @@
 /**
  * Indicadores de Interessados em quatro grupos (14/12, `docs/planos/glossario-de-metricas-15-12.md`, e o Comercial do lote 4
- * do CRM): Funil (5), Comercial (3), Saídas (3) e Pagamento (4). Lado a lado quando os cartões cabem com o mínimo cada: os 15
- * numa linha; senão Funil + Comercial (8) e Saídas + Pagamento (7); senão o Comercial desce para a própria linha; senão cada
+ * do CRM): Funil (5), Comercial (4), Saídas (3) e Pagamento (4). Lado a lado quando os cartões cabem com o mínimo cada: os 16
+ * numa linha; senão Funil + Comercial (9) e Saídas + Pagamento (7); senão o Comercial desce para a própria linha; senão cada
  * grupo na sua grade. Cartões da mesma linha têm a mesma largura.
  */
-export const TAMANHOS_DOS_GRUPOS = { funil: 5, comercial: 3, saidas: 3, pagamento: 4 } as const;
+export const TAMANHOS_DOS_GRUPOS = { funil: 5, comercial: 4, saidas: 3, pagamento: 4 } as const;
 /** Cartão `medio` ("Conversão das entradas" em duas linhas, "R$ 100.000,00" inteiro): 200 px, crescendo com o texto ampliado. */
 export const MINIMO_DO_CARTAO = 200;
 export const VAO_DOS_CARTOES = 12;

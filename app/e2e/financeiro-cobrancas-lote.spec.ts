@@ -73,7 +73,7 @@ test('lançamento: o valor ganha a máscara enquanto digita e a lista diz Entrad
   await expect(valor).toHaveValue('R$\u00a035,00');
   await valor.pressSequentially('0');
   await folha.getByRole('radiogroup', { name: 'Tipo' }).getByRole('radio', { name: 'Saída', exact: true }).click();
-  await folha.getByRole('button', { name: 'Registrar lançamento' }).click();
+  await folha.getByRole('button', { name: 'Salvar lançamento' }).click();
 
   await expect(page.getByText('Lançamento registrado.')).toBeVisible();
   const envio = pedidos.find((p) => p.metodo === 'POST' && p.caminho === '/financeiro/lancamentos');

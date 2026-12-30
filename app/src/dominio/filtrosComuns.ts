@@ -13,6 +13,18 @@ export function lista(valor: Parametro): string[] {
   return partes.map((v) => v.trim()).filter(Boolean);
 }
 
+/**
+ * Texto livre (categoria, profissão) pode ter vírgula: no endereço os valores vão separados por vírgula, com `~` escrito `~0`
+ * e a vírgula de dentro escrita `~1` (`categoria=Aluguel~1 luz,Aulas`); a leitura desfaz. Escape de `%` não serve: o
+ * endereço decodifica `%2C` antes de a tela ler.
+ */
+export const textosParaEndereco = (textos: readonly string[]): string =>
+  textos.map((t) => t.replace(/~/g, '~0').replace(/,/g, '~1')).join(',');
+
+/** Os textos de {@link textosParaEndereco}, sem repetir; vazio ou acima de `tamanho` é ignorado. */
+export const textosDoEndereco = (valor: Parametro, tamanho: number): string[] =>
+  [...new Set(lista(valor).map((p) => p.replace(/~1/g, ',').replace(/~0/g, '~').trim()).filter((t) => t && t.length <= tamanho))];
+
 /** Só os valores conhecidos (sem diferença de caixa), sem repetir, na ordem do endereço. */
 export function validos<T extends string>(valor: Parametro, opcoes: readonly { valor: T }[]): T[] {
   const porChave = new Map(opcoes.map((o) => [o.valor.toUpperCase(), o.valor]));

@@ -7,6 +7,7 @@ import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, LARGURA_MENU_LATERAL, RAIO, RAIO_CONTROLE } from '../tema/tokens';
 import type { Ancora } from './Calendario';
 import { Campo, MensagemDeErro, useAnunciarErro } from './Campo';
+import { depoisDoToque } from './depoisDoToque';
 import { coresDoDesabilitado } from './desabilitado';
 import { Folha } from './Folha';
 import { sobre } from './sobre';
@@ -59,6 +60,8 @@ interface Props<T> {
   semEscolha?: string;
   /** Borda de erro e a mensagem embaixo do botão (quem usa deixa o campo numa coluna). */
   erro?: string | null;
+  /** Saiu do campo: o foco foi para outro lugar, ou a lista fechou sem escolha. Para mostrar o erro do que ficou vazio. */
+  aoSair?: () => void;
   /** Para levar o foco ao botão (o primeiro campo que falta). */
   ref?: Ref<{ focus: () => void } | null>;
 }
@@ -77,7 +80,7 @@ const ALTURA_DA_BUSCA = 92;
  */
 export function EscolhaSuspensa<T extends string | number | null>({
   rotulo, valor, opcoes, aoMudar, titulo, semBusca, rotuloDaBusca, textoVazio, digitado, linhasDoValor = 1, rotuloAcessivel, style, desabilitado, motivo, gatilho, rotuloFora,
-  iconeDaOpcao, focarDepoisDeEscolher, semEscolha, erro, ref,
+  iconeDaOpcao, focarDepoisDeEscolher, semEscolha, erro, aoSair, ref,
 }: Props<T>) {
   const { cores } = useTema();
   const { width } = useWindowDimensions();
@@ -103,6 +106,7 @@ export function EscolhaSuspensa<T extends string | number | null>({
   useImperativeHandle(ref, () => ({ focus: focar }));
   const fechar = (escolheu = false) => {
     setAberta(null);
+    if (!escolheu) aoSair?.();
     // O foco volta ao botão que abriu a lista (teclado e leitor de tela continuam de onde estavam), ou vai a quem chama pediu
     // depois de uma escolha: no mesmo quadro, senão este foco no botão venceria o de lá.
     if (escolheu && focarDepoisDeEscolher) {
@@ -124,6 +128,8 @@ export function EscolhaSuspensa<T extends string | number | null>({
         aria-haspopup="listbox"
         disabled={desabilitado}
         onPress={abrir}
+        // Com a lista aberta o foco foi para ela, não para outro campo.
+        onBlur={aoSair ? () => { if (!aberta) depoisDoToque(aoSair); } : undefined}
         style={(estado) => [estilos.botao, rotuloFora ? estilos.botaoSoValor : null, desabilitado ? { borderColor: inativo.borda, backgroundColor: inativo.fundo }
           : { borderColor: cores.bordaCampo, backgroundColor: sobre(estado) ? cores.sobre : cores.campo },
           erro && !desabilitado ? [estilos.comErro, { borderColor: cores.perigo }] : null, style]}>

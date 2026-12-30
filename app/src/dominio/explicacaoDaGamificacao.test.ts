@@ -41,8 +41,8 @@ describe('explicação da gamificação', () => {
     expect(regrasDaSemana(regras)[1]).toContain('até 5.');
     expect(regrasDaSequencia(regras.sequencia, 'equipe')[1]).toBe('A cada 8 semanas seguidas, o aluno ganha uma folga e guarda até 2.');
     expect(regrasDaSequencia({ ...regras.sequencia, semanasPorFolga: 6 }, 'aluno')[1]).toBe('A cada 6 semanas seguidas, você ganha uma folga e guarda até 2.');
-    expect(regrasDoRanking(regras, 'aluno').slice(2)).toEqual(['Mostra os 10 primeiros e a sua posição. Empate divide a posição.', 'Conta o XP ganho no mês, inclusive o de emblema.']);
-    expect(regrasDoRanking({ ...regras, ranking: { ...regras.ranking, xpDeEmblemaConta: false } }, 'equipe')[3]).toBe('Conta o XP ganho no mês, menos o de emblema.');
+    expect(regrasDoRanking(regras, 'aluno').slice(2)).toEqual(['Mostra os 10 primeiros e a sua posição. Empate divide a posição.', 'Conta todo o XP até aqui, inclusive o de emblema. Em "Este mês", só o que foi ganho no mês.']);
+    expect(regrasDoRanking({ ...regras, ranking: { ...regras.ranking, xpDeEmblemaConta: false } }, 'equipe')[3]).toBe('Conta todo o XP até aqui, menos o de emblema. Em "Este mês", só o que foi ganho no mês.');
     expect([0, 1, 2].map(textoDosParticipantes)).toEqual(['Nenhum aluno participa hoje', '1 aluno participa hoje', '2 alunos participam hoje']);
     expect([0, 1, 2].map(textoDeQuemGanhou)).toEqual(['Ninguém ganhou ainda', '1 aluno ganhou', '2 alunos ganharam']);
   });
@@ -56,10 +56,12 @@ describe('explicação da gamificação', () => {
       const doRanking = exemploDoRanking(modo).map((p) => p.xp);
       expect(doRanking).toEqual([...doRanking].sort((a, b) => b - a));
     }
-    expect(exemploDoRanking('TEMPORADA')[1].xp).toBe(EXEMPLO_DA_PATENTE.TEMPORADA.xp);
-    // Na temporada o ranking é o XP do elo: cada posição mostra o degrau em que o XP dela cai.
-    for (const p of exemploDoRanking('TEMPORADA')) {
-      expect(p.patente?.divisao).toBe(degraus(PATENTES_DA_TEMPORADA).findLast((d) => d.inicio <= p.xp)?.divisao);
+    // O ranking é o XP do elo nos dois modos: "você" é o do exemplo, e cada posição mostra o degrau em que o XP dela cai.
+    for (const [modo, patentes] of [['PERMANENTE', PATENTES], ['TEMPORADA', PATENTES_DA_TEMPORADA]] as const) {
+      expect(exemploDoRanking(modo)[1].xp).toBe(EXEMPLO_DA_PATENTE[modo].xp);
+      for (const p of exemploDoRanking(modo)) {
+        expect(p.patente?.divisao).toBe(degraus(patentes).findLast((d) => d.inicio <= p.xp)?.divisao);
+      }
     }
     expect(degraus(PATENTES).at(-1)?.proximo).toBeNull();
   });

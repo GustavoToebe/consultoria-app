@@ -1,4 +1,4 @@
-import type { Cardio, ModoDeCardio, ProtocoloDeCardio, TipoDeCardio, MedidaDeCardio, TipoDeRecuperacao } from '../api/tipos';
+import type { Cardio, ModoDeCardio, ProtocoloDeCardio, Serie, TipoDeCardio, MedidaDeCardio, TipoDeRecuperacao } from '../api/tipos';
 import { rotuloDescanso, textoDoTempo } from './descanso';
 import { numeroParaTela } from './formatos';
 import { problemasDoCardio, type Problemas } from './validacaoDeSerie';
@@ -384,6 +384,39 @@ export function erroDoBloco(c: Cardio): Problemas {
 }
 
 /**
+ * Bloco que só espera uma escolha (nenhum valor inválido): o texto que a linha dele mostra em tom neutro enquanto é novo.
+ * Nulo no bloco pronto, no que tem outro erro e no intervalado antigo (sem `modo`). Só apresentação: `erroDoBloco` não muda.
+ */
+export function faltaEscolher(c: Cardio): string | null {
+  const campos = Object.keys(erroDoBloco(c));
+  if (!campos.length || (c.modo == null && c.intervalos != null)) return null;
+  if (modoDoBloco(c) === 'CONTINUO') return c.duracaoMin == null && campos.every((k) => k === 'duracaoMin') ? 'Escolha a duração ou a distância' : null;
+  const i = c.intervalos;
+  const vazio = (k: string) => (k === 'intervalos.trabalhoSeg' && i?.trabalhoSeg == null) || (k === 'intervalos.voltas' && i?.voltas == null);
+  return campos.every(vazio) ? 'Escolha o tiro e os intervalos' : null;
+}
+
+/** Blocos criados nesta edição e ainda não conferidos: uid da série → campos obrigatórios de que a pessoa já saiu sem preencher. */
+export type BlocosNovos = Readonly<Record<string, readonly string[]>>;
+
+/** Os erros que a tela mostra: todos, menos os de um bloco novo (`deixados` definido) em campos de que ninguém saiu ainda. */
+export function errosAMostrar(c: Cardio, deixados: readonly string[] | undefined): Problemas {
+  const erros = erroDoBloco(c);
+  if (!deixados || !faltaEscolher(c)) return erros;
+  return Object.fromEntries(Object.entries(erros).filter(([campo]) => deixados.includes(campo)));
+}
+
+/** O erro no `caminho` (relativo a `raiz`: o plano ou o exercício) é de um bloco novo que ainda só espera a escolha: conta e impede publicar, sem vermelho. */
+export function esperandoEscolha(raiz: unknown, caminho: string, novos: BlocosNovos): boolean {
+  const m = /^(.*\bseries\[\d+\])\.cardio\.(.+)$/.exec(caminho);
+  if (!m) return false;
+  const serie = m[1].split(/[.[\]]+/).filter(Boolean)
+    .reduce<unknown>((v, p) => (v != null && typeof v === 'object' ? (v as Record<string, unknown>)[p] : undefined), raiz) as Serie | undefined;
+  const deixados = serie ? novos[serie.uid] : undefined;
+  return !!deixados && !!serie?.cardio && !!faltaEscolher(serie.cardio) && !deixados.includes(m[2]);
+}
+
+/**
  * Tempo digitado em segundos: "75" (na unidade padrão do campo: segundos no estímulo e na recuperação, minutos no
  * aquecimento), "1:30", "2 min", "90 s", "1 min 30 s", "1,5 min". Vazio ou ilegível = nulo (a tela diferencia pelo
  * texto: digitado e nulo = "Tempo inválido").
@@ -519,6 +552,25 @@ export function lerTempo(campo: CampoDeTempo, texto: string): number | null {
   if (s == null || s > 3600 || s < (campo === 'estimulo' ? 1 : 0)) return null;
   return s;
 }
+
+const ATALHOS_DE_DURACAO: readonly number[] = [10, 15, 20, 25, 30, 40, 45, 50, 60, 90];
+
+/** As opções da duração do contínuo (minutos), com o valor gravado entre elas; "Sem duração" só quando há o que limpar. */
+export function opcoesDeDuracao(atual: number | null | undefined): { valor: number | null; rotulo: string }[] {
+  const lista = atual != null && !ATALHOS_DE_DURACAO.includes(atual) ? [...ATALHOS_DE_DURACAO, atual].sort((a, b) => a - b) : ATALHOS_DE_DURACAO;
+  return [...(atual != null ? [{ valor: null, rotulo: 'Sem duração' }] : []), ...lista.map((n) => ({ valor: n as number | null, rotulo: `${n} min` }))];
+}
+
+/** "35" ou "35 min" → 35; fora do limite do contrato (inteiro de 1 a 600) ou ilegível, nulo. */
+export function lerDuracao(texto: string): number | null {
+  const m = /^(\d{1,3})\s*(?:min|m)?$/i.exec(texto.trim());
+  return m && inteiroEntre(Number(m[1]), 1, 600) ? Number(m[1]) : null;
+}
+
+/** Tipo da recuperação, com a opção de limpar primeiro (como os "Sem …" dos tempos). */
+export const OPCOES_DA_RECUPERACAO: readonly { valor: TipoDeRecuperacao | null; rotulo: string }[] = [
+  { valor: null, rotulo: 'Sem tipo' }, { valor: 'ATIVA', rotulo: 'Ativa' }, { valor: 'PASSIVA', rotulo: 'Passiva' },
+];
 
 /** Ritmo como o aluno lê: "6" ou "5:30" ganham " min/km"; texto já escrito fica como está; vazio = nulo. */
 export function ritmoTexto(entrada: string | null | undefined): string | null {

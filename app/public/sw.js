@@ -9,6 +9,9 @@ const PRECACHE = /*__OVERTRAINING_PRECACHE__*/ [
   '/icon-512.png',
 ];
 
+// Pedaços da web por área (scripts/pos-export-pwa.mjs preenche): { aluno: '/_expo/...', treinador: '/_expo/...', comum: '/_expo/...' }.
+const AREAS = /*__OVERTRAINING_AREAS__*/ {};
+
 const PREFIXO_CACHE = 'overtraining-';
 const CACHE_SHELL = 'overtraining-shell-' + VERSAO;
 const CACHE_ESTATICO = 'overtraining-static-' + VERSAO;
@@ -41,13 +44,30 @@ function ehRecursoPublicoDoShell(pathname) {
   );
 }
 
+// Numa versão nova, baixa de antemão as áreas que este aparelho já usa: sem isso, quem atualizasse e perdesse a internet
+// abriria o app sem as telas. Sem pista nenhuma (vinha da versão de arquivo único), guarda todas, como era antes.
+async function pedacosDasAreasUsadas() {
+  if (!self.registration.active) {
+    return [];
+  }
+  const nomes = (await caches.keys()).filter((nome) => nome.startsWith(PREFIXO_CACHE));
+  const listas = await Promise.all(nomes.map(async (nome) => (await caches.open(nome)).keys()));
+  const guardados = listas.flat().map((req) => new URL(req.url).pathname);
+  const areas = Object.keys(AREAS).filter((area) => area !== 'comum');
+  const usadas = areas.filter((area) => guardados.some((c) => c.startsWith('/_expo/static/js/web/' + area + '-')));
+  return [AREAS.comum, ...(usadas.length > 0 ? usadas : areas).map((area) => AREAS[area])].filter(Boolean);
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(CACHE_SHELL);
+      const areas = await pedacosDasAreasUsadas().catch(() => []);
       await Promise.allSettled(
-        PRECACHE.map(async (caminho) => {
-          const resposta = await fetch(new Request(caminho, { cache: 'reload' }));
+        [...PRECACHE, ...areas].map(async (caminho) => {
+          // Arquivo com hash no nome nunca muda: aproveita o que o navegador acabou de baixar, em vez de baixar de novo.
+          const cacheHttp = ehAssetEstaticoHashado(caminho) ? 'default' : 'reload';
+          const resposta = await fetch(new Request(caminho, { cache: cacheHttp }));
           if (podeCachear(resposta)) {
             await cache.put(caminho, resposta.clone());
           }
@@ -174,6 +194,25 @@ self.addEventListener('message', (event) => {
   const tipo = event.data && event.data.type;
   if (tipo === 'SKIP_WAITING') {
     event.waitUntil(self.skipWaiting());
+    return;
+  }
+  // Primeira visita: a página baixou a área antes de este SW assumir. Só arquivos públicos com hash, da própria origem.
+  if (tipo === 'GUARDAR_ESTATICOS') {
+    const enderecos = Array.isArray(event.data.enderecos) ? event.data.enderecos : [];
+    event.waitUntil(
+      (async () => {
+        const cache = await caches.open(CACHE_ESTATICO);
+        await Promise.allSettled(
+          enderecos
+            .filter((caminho) => typeof caminho === 'string' && caminho.startsWith('/_expo/static/'))
+            .map(async (caminho) => {
+              if (await caches.match(caminho)) return;
+              const resposta = await fetch(caminho);
+              if (podeCachear(resposta)) await cache.put(caminho, resposta);
+            })
+        );
+      })()
+    );
     return;
   }
   if (tipo === 'LIMPAR_CACHE_SESSAO') {

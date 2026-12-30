@@ -204,7 +204,7 @@ public class ValidadorAtualizacao {
     }
 
     /**
-     * O texto que vai para o cadastro cabe nele (anamnese com destino OBJETIVO ou CPF). O CPF ainda precisa ser válido
+     * O texto que vai para o cadastro cabe nele (anamnese com destino OBJETIVO, CPF ou PROFISSAO; a inscrição tira o destino antes). O CPF ainda precisa ser válido
      * ({@link Formatos#cpf}: dígitos verificadores, com ou sem pontuação).
      */
     private static int tamanhoDoTexto(String tipo, JsonNode p) {
@@ -214,6 +214,9 @@ public class ValidadorAtualizacao {
         }
         if ("CPF".equals(destino)) {
             return LimitesQuestionario.CPF_TAMANHO;
+        }
+        if ("PROFISSAO".equals(destino)) {
+            return LimitesQuestionario.PROFISSAO_TAMANHO;
         }
         return "TEXTO".equals(tipo) ? LimitesQuestionario.TEXTO_CURTO_CAPACIDADE : LimitesQuestionario.TEXTO_LONGO_CAPACIDADE;
     }

@@ -6,6 +6,7 @@ import br.com.treinos.api.agente.ProvedorDoAgenteDeTeste;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
@@ -24,13 +25,16 @@ class PostsSemAgenteIntegrationTest extends AbstractIntegrationTest {
     @Autowired private MockMvc mvc;
     @Autowired private JsonMapper json;
     @Autowired private TemasDoDia temas;
+    @Autowired private JdbcTemplate jdbc;
 
     @Test
     void temasDeHojeNaoChamamOProvedor() {
         ProvedorDoAgenteDeTeste.limpar();
+        // O banco é das classes todas: tema guardado por outra apareceria aqui.
+        jdbc.update("delete from tema_do_dia");
         temas.rodar();
         assertThat(ProvedorDoAgenteDeTeste.ENVIADOS).isEmpty();
-        assertThat(temas.deHoje().temas()).isEmpty();
+        assertThat(temas.ultimos().temas()).isEmpty();
     }
 
     @Test

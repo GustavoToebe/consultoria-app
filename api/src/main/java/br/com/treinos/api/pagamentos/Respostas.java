@@ -68,9 +68,13 @@ final class Respostas {
         return c.getContratacaoId() != null && CobrancaAluno.DO_CONTRATO.contains(c.getTipo());
     }
 
-    static LancamentoResponse lancamento(LancamentoFinanceiro l) {
+    /** {@code serie} nula: não se repete. {@code hoje} resolve a situação da linha anterior a esta frente. */
+    static LancamentoResponse lancamento(LancamentoFinanceiro l, SerieDeLancamento serie, LocalDate hoje) {
         return new LancamentoResponse(l.getId(), l.getData(), l.getDescricao(), l.getValorCentavos(), l.getTipo(),
-                l.getCategoria(), l.getCriadoEm(), l.getVersao());
+                l.getCategoria(), l.getCriadoEm(), l.getVersao(), l.getCategoriaId(), l.getContaId(), l.situacaoEm(hoje),
+                l.getVencimento(), l.getParaQuem(), l.getForma(), l.getObservacao(), l.getComprovanteId() != null,
+                serie == null ? null : serie.getRepeticao(), serie == null ? null : l.getSerieNumero(),
+                serie == null ? null : serie.getParcelas());
     }
 
     static long diasDeAtraso(CobrancaAluno c, LocalDate hoje) {

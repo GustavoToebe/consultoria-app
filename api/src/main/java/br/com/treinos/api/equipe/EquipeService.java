@@ -29,6 +29,7 @@ public class EquipeService {
     private final UsuarioConviteRepository convites;
     private final ConsultoriaRepository consultorias;
     private final Autenticador autenticador;
+    private final AcessoRetirado acessoRetirado;
     private final PasswordEncoder senhas;
     private final String appUrl;
     private final br.com.treinos.api.auditoria.Auditoria auditoria;
@@ -38,7 +39,7 @@ public class EquipeService {
     private final br.com.treinos.api.profissionais.PerfilProfissionalService perfisPublicos;
     private final br.com.treinos.api.conversas.ConexaoDeConversasService conversasDoWhatsApp;
     public EquipeService(PerfilRepository perfis,UsuarioRepository usuarios,UsuarioConviteRepository convites,
-                        ConsultoriaRepository consultorias,Autenticador autenticador,
+                        ConsultoriaRepository consultorias,Autenticador autenticador,AcessoRetirado acessoRetirado,
                         PasswordEncoder senhas,@Value("${treinos.app-url}") String appUrl,br.com.treinos.api.auditoria.Auditoria auditoria,PermissoesDoUsuario permissoesDoUsuario,
                         br.com.treinos.api.conta.PlanoDaConsultoria plano,br.com.treinos.api.push.PushService push,
                         br.com.treinos.api.profissionais.PerfilProfissionalService perfisPublicos,
@@ -46,7 +47,7 @@ public class EquipeService {
         this.conversasDoWhatsApp=conversasDoWhatsApp;this.perfisPublicos=perfisPublicos;
         this.plano=plano;this.push=push;this.auditoria=auditoria;this.permissoesDoUsuario=permissoesDoUsuario;
         this.perfis=perfis;this.usuarios=usuarios;this.convites=convites;this.consultorias=consultorias;
-        this.autenticador=autenticador;this.senhas=senhas;this.appUrl=appUrl.replaceAll("/+$","");
+        this.autenticador=autenticador;this.acessoRetirado=acessoRetirado;this.senhas=senhas;this.appUrl=appUrl.replaceAll("/+$","");
     }
     @Transactional(readOnly=true)
     public List<PerfilResponse> perfis() { return perfis.findAllByOrderByNomeAsc().stream().map(this::perfilResponse).toList(); }
@@ -178,7 +179,7 @@ public class EquipeService {
         boolean troca=!u.getPerfilId().equals(p.getId());boolean desativar=u.isAtivo() && !r.ativo();
         u.alterarNome(r.nome().trim());u.alterarPerfil(p.getId());u.alterarAtivo(r.ativo());
         // Quem perdeu ou mudou de acesso deixa de receber push (o aviso de atenção depende do perfil); o app registra de novo ao abrir.
-        if(troca || desativar) { autenticador.encerrarSessoes(u.getId().toString());push.apagarDoUsuario(TenantContext.get(),u.getId()); }
+        if(troca || desativar) { acessoRetirado.encerrarSessoes(u);push.apagarDoUsuario(TenantContext.get(),u.getId()); }
         if(troca) auditoria.registrarEvento("USUARIO_PERFIL_ALTERADO","USUARIO",u.getId(),"Trocou o perfil de um membro.");
         if(desativar) auditoria.registrarEvento("USUARIO_DESATIVADO","USUARIO",u.getId(),"Desativou um membro.");
         usuarios.saveAndFlush(u);

@@ -19,6 +19,7 @@ import { secoesDaDieta } from '../../dominio/variacoesDaDieta';
 import { limparAquecimento } from '../../dominio/camposDoAquecimento';
 import { mover, normalizarTreino, novoExercicio, seriesDaReceita, seriesParaReceita } from '../../dominio/editorTreino';
 import { validarExercicio } from '../../dominio/validacaoDoTreino';
+import { ehReceitaDeCardio } from '../../dominio/receitasDeCardio';
 import { planoDaReceitaDeSeries } from '../../dominio/previaDoAluno';
 import { mobilidadeParaApi, normalizarMobilidade } from '../../dominio/mobilidade';
 import { useAviso } from '../../ui/Aviso';
@@ -43,14 +44,22 @@ import { CartaoMetodologia } from '../marca/CartaoMetodologia';
 import { listaDeProblemas, motivoDoSalvar } from '../marca/problemasDaTela';
 import { SobreOModelo } from '../mobilidade/SobreAMobilidade';
 import { AvisoDoAquecimento } from '../treino/AvisoDoAquecimento';
+import { ContextoDosBlocosNovos, useBlocosNovos } from '../treino/blocosNovos';
+import { EditorDoCardio } from '../treino/EditorDoCardio';
 import { EditorSeries } from '../treino/EditorSeries';
 
-/** Editor dos modelos do Planejamento que não têm editor próprio (séries, metodologia, pacote); a mobilidade tem o seu. */
+/**
+ * Editor dos modelos do Planejamento que não têm editor próprio (séries, metodologia, pacote); a mobilidade tem o seu. A receita
+ * de séries que é só de cardio abre no editor de cardio, nunca na tabela de séries.
+ */
 export function EditorModelo({ receita: r, aoRecarregar, salvoAs, aoSalvar }: { receita: Receita; aoRecarregar: () => void; salvoAs: Date | null; aoSalvar: (quando: Date) => void }) {
   const [nome, setNome] = useState(r.nome); const [descricao, setDescricao] = useState(r.descricao ?? '');
   // O conteúdo em edição e o histórico do desfazer (R1128-C08) andam juntos; `salvo` é o que o servidor tem.
   const [edicao, setEdicao] = useState(() => ({ conteudo: r.tipo === 'SERIES' ? { series: seriesDaReceita(r.conteudo) } as unknown : r.conteudo, historico: historicoVazio<unknown>() }));
   const conteudo = edicao.conteudo;
+  // Pelo que está salvo: tirar todos os blocos não vira a receita para séries.
+  const cardio = r.tipo === 'SERIES' && ehReceitaDeCardio(r.conteudo);
+  const blocosNovos = useBlocosNovos();
   const [salvo, setSalvo] = useState({ conteudo, nome: r.nome, descricao: r.descricao ?? '' });
   const [salvando, setSalvando] = useState(false); const [erro, setErro] = useState<unknown>(null);
   // Nada é salvo sozinho: qualquer mudança fica pendente até "Salvar modelo" e sair da tela pergunta antes ("Salvar e sair"
@@ -81,11 +90,12 @@ export function EditorModelo({ receita: r, aoRecarregar, salvoAs, aoSalvar }: { 
   const metodologia = r.tipo === 'METODOLOGIA' ? (conteudo as MetodologiaEmEdicao) : null;
   // Séries do modelo: as mesmas regras da publicação (a API as confere também na receita), por campo no editor.
   const errosDasSeries = r.tipo === 'SERIES'
-    ? validarExercicio({ ...novoExercicio(), nome: 'Modelo', series: (conteudo as { series: ReturnType<typeof seriesDaReceita> }).series }, configDaConsultoria).erros.filter((e) => e.caminho.startsWith('series[')).length
+    ? validarExercicio({ ...novoExercicio(), nome: 'Modelo', modalidade: cardio ? 'CARDIO' : null, series: (conteudo as { series: ReturnType<typeof seriesDaReceita> }).series }, configDaConsultoria).erros.filter((e) => e.caminho.startsWith('series[')).length
     : 0;
   // Um só motivo para o "Salvar modelo" desabilitado, o mesmo em todo tipo.
   const motivo = !nome.trim() ? 'Informe o nome do modelo.'
-    : r.tipo === 'SERIES' && !(conteudo as { series: unknown[] }).series.length ? 'Adicione ao menos uma série.'
+    : r.tipo === 'SERIES' && !(conteudo as { series: unknown[] }).series.length ? (cardio ? 'Adicione ao menos um bloco.' : 'Adicione ao menos uma série.')
+      : cardio && errosDasSeries > 0 ? 'Complete ou corrija os blocos antes de salvar.'
       : r.tipo === 'SERIES' && errosDasSeries > 0 ? `Corrija ${errosDasSeries === 1 ? '1 problema' : `${errosDasSeries} problemas`} nas séries (marcados em vermelho) antes de salvar.`
       : metodologia ? motivoDoSalvar(listaDeProblemas(metodologia, problemasDaMetodologia(metodologia))) : null;
   const paraApi = (c: unknown) => r.tipo === 'SERIES' ? seriesParaReceita((c as { series: ReturnType<typeof seriesDaReceita> }).series)
@@ -109,9 +119,9 @@ export function EditorModelo({ receita: r, aoRecarregar, salvoAs, aoSalvar }: { 
   const situacao: SituacaoDoEditor = salvando ? 'salvando' : erro ? 'erro' : pendente ? 'pendente' : 'salvo';
   // O aviso do molde no subtítulo do cabeçalho, como no modelo de treino (28/11), não mais numa faixa no corpo.
   const doModelo: ComponentProps<typeof Cabecalho> = {
-    titulo: tituloDoModelo(r.tipo), subtitulo: SUBTITULO_DO_MODELO, voltar: '/treinador/planejamento',
+    titulo: tituloDoModelo(r.tipo, cardio), subtitulo: SUBTITULO_DO_MODELO, voltar: '/treinador/planejamento',
     descricao: 'O molde que você reaproveita: monte aqui e aplique a um aluno, que recebe uma cópia sem ligação com o modelo.',
-    trilha: [{ rotulo: 'Planejamento', href: '/treinador/planejamento' }, { rotulo: tituloDoModelo(r.tipo) }],
+    trilha: [{ rotulo: 'Planejamento', href: '/treinador/planejamento' }, { rotulo: tituloDoModelo(r.tipo, cardio) }],
   };
   // O arranjo do editor de treino (10/12): na web a partir de 768 px, as ações na linha do título, que rola com a página.
   const topo = (comCabecalho: boolean) => (
@@ -127,9 +137,12 @@ export function EditorModelo({ receita: r, aoRecarregar, salvoAs, aoSalvar }: { 
     {cartaoDoNome}
     {erro ? <Botao rotulo="Recarregar modelo (descartar alterações)" tipo="secundario" aoTocar={aoRecarregar} /> : null}
     {metodologia ? <CartaoMetodologia configuracao={metodologia} aoMudar={mudarConteudo} codigosSalvos={codigosDaVersaoSalva(r.conteudo)} /> : null}
-    {r.tipo === 'SERIES' ? <AvisoDoAquecimento series={(conteudo as { series: Serie[] }).series} config={configDaConsultoria}
+    {cardio ? <Cartao titulo="Prescrição do cardio"><ContextoDosBlocosNovos value={blocosNovos}>
+      <EditorDoCardio series={(conteudo as { series: Serie[] }).series} medidas={null} aoMudar={(series) => mudarConteudo({ series })} />
+    </ContextoDosBlocosNovos></Cartao> : null}
+    {r.tipo === 'SERIES' && !cardio ? <AvisoDoAquecimento series={(conteudo as { series: Serie[] }).series} config={configDaConsultoria}
       aoLimpar={() => mudarConteudo({ series: limparAquecimento((conteudo as { series: Serie[] }).series, configDaConsultoria) })} /> : null}
-    {r.tipo === 'SERIES' ? <Cartao titulo="Séries"><EditorSeries series={(conteudo as { series: ReturnType<typeof seriesDaReceita> }).series} config={configDaConsultoria} cardio={false} aoMudar={(series) => mudarConteudo({ series })} /></Cartao> : null}
+    {r.tipo === 'SERIES' && !cardio ? <Cartao titulo="Séries"><EditorSeries series={(conteudo as { series: ReturnType<typeof seriesDaReceita> }).series} config={configDaConsultoria} cardio={false} aoMudar={(series) => mudarConteudo({ series })} /></Cartao> : null}
     {r.tipo === 'PASTA_PLANO' ? <Cartao titulo="Planos do pacote" descricao="Cópias dos modelos de semana, dieta e mobilidade. Mudar o modelo original depois não muda o pacote: para atualizar um item, remova e adicione de novo.">
       {pasta.planos.length === 0 ? <Texto variante="suave">Pacote vazio. Adicione uma semana de treino, uma dieta ou uma mobilidade.</Texto> : null}
       {pasta.planos.map((p, i) => <ItemDoPacote key={i} posicao={i} total={pasta.planos.length} plano={p}

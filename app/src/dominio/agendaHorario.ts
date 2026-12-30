@@ -34,14 +34,6 @@ export function mascaraDaHora(texto: string): string {
   return separada ? `${separada[1].padStart(2, '0')}:${separada[2]}` : mascaraHora(texto);
 }
 
-/** Atalhos de duração ao lado do fim. */
-export const ATALHOS_DE_DURACAO: readonly { minutos: number; rotulo: string }[] = [
-  { minutos: 30, rotulo: '30 min' },
-  { minutos: 45, rotulo: '45 min' },
-  { minutos: 60, rotulo: '1 h' },
-  { minutos: 90, rotulo: '1h30' },
-];
-
 /**
  * O fim digitado vira a duração: `{ duracao }`, `{ erro }` (texto curto para o próprio campo) ou `null` quando o início ainda
  * não vale (o erro é do início, não do fim). Aceita "1030", "10:30", "10h30". No compromisso, fim igual ou antes do início é

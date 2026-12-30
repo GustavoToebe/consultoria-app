@@ -89,10 +89,11 @@ const enderecoEmBranco = (v: unknown) =>
   typeof v === 'object' && v !== null && !Array.isArray(v)
   && Object.entries(v).every(([campo, texto]) => (CAMPOS_DO_ENDERECO as readonly string[]).includes(campo) && typeof texto === 'string' && texto.trim() === '');
 
-/** Tamanho máximo da resposta de texto: o do objetivo ou do CPF do cadastro quando a resposta vai para lá (anamnese). */
+/** Tamanho máximo da resposta de texto: o do objetivo, do CPF ou da profissão do cadastro quando a resposta vai para lá (a página de inscrição não recebe o destino). */
 export function tamanhoDoTexto(p: Pick<PerguntaAtualizacao, 'tipo' | 'destino'>) {
   if (p.destino === 'OBJETIVO') return LIMITES_QUESTIONARIO.objetivoTamanho;
   if (p.destino === 'CPF') return LIMITES_QUESTIONARIO.cpfTamanho;
+  if (p.destino === 'PROFISSAO') return LIMITES_QUESTIONARIO.profissaoTamanho;
   return p.tipo === 'TEXTO' ? LIMITES_QUESTIONARIO.textoCurtoCapacidade : LIMITES_QUESTIONARIO.textoLongoCapacidade;
 }
 

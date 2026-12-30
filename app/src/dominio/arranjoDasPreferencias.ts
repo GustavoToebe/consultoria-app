@@ -33,22 +33,23 @@ export function colunasDasSecoes(largura: number, vao: number, teto: number, pec
  * aparece sai do seu lugar sem mover as outras; peça fora da lista (cartão novo de quem usa) vai para o fim da última coluna.
  * A diferença de altura entre as colunas fica no fim da mais curta, nunca espalhada entre os cartões.
  */
-export const ORDEM_POR_COLUNAS: Record<'2' | '3' | '3-ultralarga', readonly (readonly string[])[]> = {
-  // Cores em bolinhas (22/12): o Tema encolheu (1280/1366 ~1016; 1920 em diante ~860) e a ordem das duas colunas mudou.
-  // 1280 (~476): Tema 1016 + Navegador 310 + Layout 240 ≈ Leitura 791 + Treino 662 + Avisos 163 (diferença ~50; nenhuma outra
-  // ordem fecha menos); 1366: ~16; 1920 (~796): ~52.
-  '2': [['tema', 'navegador', 'layout'], ['leitura', 'treino', 'treino-em-andamento', 'avisos', 'lembretes']],
-  // 2560 (~740, faixa larga): desde o "Modo daltônico" (21/12, +88 na Leitura) a mesma ordem da ultralarga: Tema 860 | Leitura
-  // 721 + Layout 222 | Navegador 310 + Treino 513 + Avisos 133 (diferença ~128; é a menor com estes cartões).
-  '3': [['tema', 'cor'], ['leitura', 'layout'], ['navegador', 'treino', 'treino-em-andamento', 'avisos', 'lembretes']],
-  // 3440 (~1020, ultralarga): Tema 860 | Leitura 710 + Layout 222 | Navegador 310 + Treino 459 + Avisos 133 (diferença ~88; idem).
-  '3-ultralarga': [['tema', 'cor'], ['leitura', 'layout'], ['navegador', 'treino', 'treino-em-andamento', 'avisos', 'lembretes']],
+export const ORDEM_POR_COLUNAS: Record<'2' | '2-sem-avisos' | '3' | '3-ultralarga', readonly (readonly string[])[]> = {
+  // Alturas medidas em 29/12, com os quatro interruptores de "Avisos no celular" (379 em 1280, 313 de 1920 em diante).
+  // 1280: Tema 1016 + Navegador 310 + Avisos 379 ≈ Leitura 791 + Treino 662 + Layout 240 (diferença 12); 1366: 30; 1920: 54.
+  '2': [['tema', 'navegador', 'avisos'], ['leitura', 'treino', 'treino-em-andamento', 'layout', 'lembretes']],
+  // Quem não recebe aviso nenhum (sem o cartão): o Layout na primeira coluna fecha melhor.
+  '2-sem-avisos': [['tema', 'navegador', 'layout'], ['leitura', 'treino', 'treino-em-andamento', 'lembretes']],
+  // 2560: Tema + Cor | Leitura + Avisos | Navegador + Treino + Layout (diferença 129, a menor com o Navegador no topo da
+  // última coluna); 3440: 91. "Avisos" carrega depois, por isso fecha a coluna dele.
+  '3': [['tema', 'cor'], ['leitura', 'avisos'], ['navegador', 'treino', 'treino-em-andamento', 'layout', 'lembretes']],
+  '3-ultralarga': [['tema', 'cor'], ['leitura', 'avisos'], ['navegador', 'treino', 'treino-em-andamento', 'layout', 'lembretes']],
 };
 
 /** As chaves de cada coluna (só as presentes, na ordem fixa); com 1 coluna, a ordem dada. `ultralarga`: a faixa da `Tela`. */
 export function pecasPorColuna(chaves: readonly string[], colunas: number, ultralarga = false): string[][] {
   if (colunas !== 2 && colunas !== 3) return [[...chaves]];
-  const ordem = ORDEM_POR_COLUNAS[colunas === 3 && ultralarga ? '3-ultralarga' : colunas === 3 ? '3' : '2'];
+  const duas = chaves.includes('avisos') ? '2' : '2-sem-avisos';
+  const ordem = ORDEM_POR_COLUNAS[colunas === 2 ? duas : ultralarga ? '3-ultralarga' : '3'];
   const grupos = ordem.map((col) => col.filter((c) => chaves.includes(c)));
   grupos[grupos.length - 1].push(...chaves.filter((c) => !ordem.some((col) => col.includes(c))));
   return grupos;

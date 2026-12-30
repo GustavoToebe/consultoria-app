@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import type { Configuracao, ExercicioPlano } from '../../api/tipos';
 import { lerDescanso, lerQuantidade, opcoesDeQuantidade, opcoesDoDescanso, textoCurtoDoDescanso } from '../../dominio/camposDaSerie';
+import { lerDuracao } from '../../dominio/cardio';
 import { LIMITE_SERIES, novoExercicio } from '../../dominio/editorTreino';
 import { aplicarLinhaSimples, lerReps, linhaSimples, OPCOES_DE_REPS, textoDeReps, type LinhaSimples } from '../../dominio/modoSimples';
 import { escalar } from '../../dominio/preferencias';
@@ -47,8 +48,8 @@ export function larguraDosCampos(cardio: boolean, fatorTexto = 1): number {
 }
 
 const opcaoDaDuracao = (t: string) => {
-  const n = Number(t.replace(/\s*min\s*$/i, '').trim());
-  return Number.isInteger(n) && n >= 1 && n <= 600 ? { valor: n, rotulo: `${n} min` } : null;
+  const n = lerDuracao(t);
+  return n ? { valor: n, rotulo: `${n} min` } : null;
 };
 
 /**

@@ -9287,6 +9287,117 @@
   "finalidade": "INSCRICAO"
  },
  {
+  "nome": "inscricao_destino_profissao_ok",
+  "conteudo": {
+   "formato": 2,
+   "instrucoes": [],
+   "secoes": [
+    {
+     "uid": "s1",
+     "titulo": "Geral",
+     "perguntas": [
+      {
+       "id": "p",
+       "tipo": "TEXTO",
+       "rotulo": "Pergunta p",
+       "obrigatoria": false,
+       "destino": "PROFISSAO"
+      }
+     ]
+    }
+   ]
+  },
+  "erros": [],
+  "avisos": [],
+  "finalidade": "INSCRICAO"
+ },
+ {
+  "nome": "inscricao_destino_profissao_repetido",
+  "conteudo": {
+   "formato": 2,
+   "instrucoes": [],
+   "secoes": [
+    {
+     "uid": "s1",
+     "titulo": "Geral",
+     "perguntas": [
+      {
+       "id": "a",
+       "tipo": "TEXTO",
+       "rotulo": "Pergunta a",
+       "obrigatoria": false,
+       "destino": "PROFISSAO"
+      },
+      {
+       "id": "b",
+       "tipo": "TEXTO",
+       "rotulo": "Pergunta b",
+       "obrigatoria": false,
+       "destino": "PROFISSAO"
+      }
+     ]
+    }
+   ]
+  },
+  "erros": [
+   "secoes[0].perguntas[1].destino"
+  ],
+  "avisos": [],
+  "finalidade": "INSCRICAO"
+ },
+ {
+  "nome": "destino_profissao_ok",
+  "conteudo": {
+   "formato": 2,
+   "instrucoes": [],
+   "secoes": [
+    {
+     "uid": "s1",
+     "titulo": "Geral",
+     "perguntas": [
+      {
+       "id": "p",
+       "tipo": "TEXTO",
+       "rotulo": "Pergunta p",
+       "obrigatoria": false,
+       "destino": "PROFISSAO"
+      }
+     ]
+    }
+   ]
+  },
+  "erros": [],
+  "avisos": [],
+  "finalidade": "ANAMNESE"
+ },
+ {
+  "nome": "destino_profissao_tipo_errado",
+  "conteudo": {
+   "formato": 2,
+   "instrucoes": [],
+   "secoes": [
+    {
+     "uid": "s1",
+     "titulo": "Geral",
+     "perguntas": [
+      {
+       "id": "p",
+       "tipo": "TEXTO_LONGO",
+       "rotulo": "Pergunta p",
+       "obrigatoria": false,
+       "destino": "PROFISSAO"
+      }
+     ]
+    }
+   ]
+  },
+  "erros": [
+   "secoes[0].perguntas[0].destino"
+  ],
+  "avisos": [],
+  "finalidade": "ANAMNESE"
+ },
+ {
   "nome": "inscricao_ajuda_automatica",
   "conteudo": {
    "formato": 2,

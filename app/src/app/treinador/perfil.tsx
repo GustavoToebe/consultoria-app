@@ -1,5 +1,5 @@
 import { router, type Href } from 'expo-router';
-import { CalendarDays, CircleHelp, Inbox, MessagesSquare, Search, Settings, Sparkles, Wallet } from 'lucide-react-native';
+import { CalendarDays, CircleHelp, Inbox, MessagesSquare, Search, Settings, Rocket, Wallet } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -79,7 +79,7 @@ export default function PerfilTreinador() {
         <ItemDeLista href="/treinador/configuracoes" Icone={Settings} titulo="Configurações" />
         <ItemDeLista href="/treinador/ajuda" Icone={CircleHelp} titulo="Ajuda" detalhe="Primeiros passos, tutorial e perguntas" />
         {/* A contagem das não vistas mora só no sino (N4, 21/12). */}
-        <ItemDeLista href="/treinador/novidades" Icone={Sparkles} titulo="Novidades" detalhe="O que mudou no app" />
+        <ItemDeLista href="/treinador/novidades" Icone={Rocket} titulo="Novidades" detalhe="O que mudou no app" />
       </View>
       {sair ? (
         <View style={estilos.sair}>

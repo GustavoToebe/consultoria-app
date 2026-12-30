@@ -35,6 +35,7 @@ import { Texto } from '../ui/Texto';
 import { useCarregar } from '../ui/useCarregar';
 import { ColunasDaFicha, type ColunaDaFicha } from './BlocosDaFicha';
 import { LinhaDoCicloNaFicha } from './ciclo/CicloNaFicha';
+import { LinhaDaInscricaoNaFicha } from './InscricaoNaFicha';
 import { copiarTexto } from './financeiro/comum';
 import { GrupoDoAlunoNaFicha } from './comunidade/GrupoDoAlunoNaFicha';
 import { ErroDepoisDosDados, FormAluno, TITULO_DAS_REDES } from './FormAluno';
@@ -44,6 +45,7 @@ import { RegrasDoAlunoNaFicha } from './regras/RegrasDoAlunoNaFicha';
 import { ChipDeTag } from './tags/ChipDeTag';
 import { gravarTags } from './tags/gravarTags';
 import { nomesDasTags } from './tags/textosDasTags';
+import { LinhaDosAvisosNaFicha } from './whatsapp/LinhaDosAvisosNaFicha';
 import { useCarregarDaFicha } from './cacheDaFicha';
 
 const PADRAO = 'Padrão da consultoria';
@@ -214,6 +216,7 @@ function Leitura({ aluno, padrao, metaPadrao, questionario, aoAlterar, editando,
             <Par rotulo="Nome" valor={aluno.nome} />
             <Par rotulo="Data de nascimento" valor={dataParaTela(aluno.dataNascimento ?? null)} numerico />
             <Par rotulo="Sexo" valor={aluno.sexo ? rotuloDoSexo(aluno.sexo) : null} />
+            <Par rotulo="Profissão" valor={aluno.profissao} />
             {sensivel ? <Par rotulo="CPF" valor={aluno.cpf} numerico /> : null}
           </ListaDeDados>
         </Cartao>
@@ -226,6 +229,7 @@ function Leitura({ aluno, padrao, metaPadrao, questionario, aoAlterar, editando,
               nota={!aluno.temAcesso && !aluno.anonimizado ? NOTA_TELEFONE_SEM_ACESSO : undefined}
               acoes={telefone ? <BotoesDeContato tipo="telefone" valor={telefone} nome={aluno.nome} comWhatsapp={!redes.whatsappNoCartao} /> : undefined} />
             {sensivel ? <Par rotulo="Endereço" valor={enderecoParaLeitura(aluno.endereco)} /> : null}
+            {aluno.anonimizado ? null : <LinhaDosAvisosNaFicha alunoId={aluno.id} />}
           </ListaDeDados>
         </Cartao>
     ),
@@ -248,8 +252,8 @@ function Leitura({ aluno, padrao, metaPadrao, questionario, aoAlterar, editando,
                 conteudo={tags.length ? <View style={estilos.tags}>{tags.map((t) => <ChipDeTag key={t.id} tag={t} />)}</View> : undefined} />
             ) : null}
             <RegrasDoAlunoNaFicha aluno={aluno} />
-            {/* Por último no grupo: some sozinha (acompanhamento desligado), e o fio só fica entre linhas que existem. */}
-            <LinhaDoCicloNaFicha alunoId={aluno.id} />
+            {/* Por último no grupo: some sozinha (outro sexo no cadastro, módulo desligado), e o fio só fica entre linhas que existem. */}
+            <LinhaDoCicloNaFicha alunoId={aluno.id} sexo={aluno.sexo} />
             {linhaDosPlanos ? <SubtituloDeDados>Plano</SubtituloDeDados> : null}
             {linhaDosPlanos ? <Par rotulo="Planos ativos" valor={linhaDosPlanos} acoes={comFinanceiro ? <VerNoFinanceiro alunoId={aluno.id} /> : undefined} /> : null}
             {comGrupo ? <SubtituloDeDados>Comunidade</SubtituloDeDados> : null}
@@ -267,6 +271,7 @@ function Leitura({ aluno, padrao, metaPadrao, questionario, aoAlterar, editando,
               <Par rotulo="Meta em kg" valor={aluno.metaDoPesoKg == null ? null : `${pesoComCasas(aluno.metaDoPesoKg)} kg`} numerico />
               <Par rotulo="Observações" valor={aluno.observacoes}
                 conteudo={aluno.observacoes?.trim() ? <TextoComVerMais texto={aluno.observacoes} /> : undefined} />
+              {aluno.anonimizado ? null : <LinhaDaInscricaoNaFicha alunoId={aluno.id} />}
             </ListaDeDados>
             <IaNosDadosDeSaude aluno={aluno} aoAlterar={aoAlterar} />
           </Cartao>

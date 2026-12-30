@@ -14,8 +14,10 @@ import {
   houveMudanca, mensagemDeErroMeusDados, ROTULO_REDES_NA_COMUNIDADE, subtituloDasRedes, temErros, TEXTO_SO_LEITURA, type ErrosMeusDados,
   type FormMeusDados,
 } from '../../dominio/meusDados';
+import { LIMITES_QUESTIONARIO } from '../../dominio/questionario';
 import { redesDoAluno, REDES_SOCIAIS_DO_ALUNO } from '../../dominio/redesSociais';
 import { OPCOES_DE_SEXO, rotuloDoSexo, sexoDoCampo } from '../../dominio/sexo';
+import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
@@ -44,7 +46,7 @@ const RECARREGAM = new Set([CPF_SO_PELO_TREINADOR, DATA_NASCIMENTO_SO_PELO_TREIN
 /**
  * Detalhe "Meus dados" da Conta (23/11; antes o cartão `CartaoMeusDados`): lê primeiro (nome e e-mail só leitura, com quem
  * muda) numa `ListaDeDados` (24/11) e, em "Editar", data de nascimento e CPF (só se vazios), telefone,
- * redes sociais, sexo e endereço com a busca de CEP. A data diz o efeito dela antes de salvar e, salva, chama `aoSalvarNascimento`: a reserva do perfil pode ter mudado.
+ * redes sociais, sexo, profissão e endereço com a busca de CEP. A data diz o efeito dela antes de salvar e, salva, chama `aoSalvarNascimento`: a reserva do perfil pode ter mudado.
  * As redes (26/11) são uma seção própria depois do telefone, com a dica de privacidade no subtítulo ("Só a sua consultoria vê."
  * ou, com o interruptor "Mostrar minhas redes no meu perfil na Comunidade" ligado, V129, "A sua consultoria e os colegas da
  * Comunidade veem."): na edição, a peça `RedesSociais` (uma linha por rede adicionada, "Adicionar rede") e o interruptor, que
@@ -56,6 +58,7 @@ const RECARREGAM = new Set([CPF_SO_PELO_TREINADOR, DATA_NASCIMENTO_SO_PELO_TREIN
 export function DetalheMeusDados({ dados, aoFechar, aoSalvarNascimento }: { dados: Carga<MeusDadosResponse>; aoFechar: () => void; aoSalvarNascimento: () => void }) {
   const { cores } = useTema();
   const { avisar } = useAviso();
+  const { cicloHabilitado, recarregarPerfil } = useSessao();
   const [form, setForm] = useState<FormMeusDados | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [doServidor, setDoServidor] = useState<ErrosMeusDados>(SEM_ERROS);
@@ -80,7 +83,10 @@ export function DetalheMeusDados({ dados, aoFechar, aoSalvarNascimento }: { dado
         setSalvando(false);
         dados.definir(novo);
         setForm(null);
-        if (sexoDoCampo(novo.sexo) !== sexoAntes) avisarQueOSexoMudou();
+        if (sexoDoCampo(novo.sexo) !== sexoAntes) {
+          avisarQueOSexoMudou();
+          void recarregarPerfil().catch(() => undefined);
+        }
         if (novo.dataNascimento !== resp.dataNascimento) aoSalvarNascimento();
         avisar('Seus dados foram salvos.', 'sucesso');
       },
@@ -162,8 +168,11 @@ export function DetalheMeusDados({ dados, aoFechar, aoSalvarNascimento }: { dado
                   </SecaoDeRedes>
                   <View style={estilos.campo}>
                     <Escolha rotulo="Sexo" valor={form.sexo} aoMudar={(sexo) => mudar({ sexo })} opcoes={OPCOES_DO_SEXO} />
+                    {cicloHabilitado && !form.sexo ? <Texto variante="pequeno">Alguns recursos, como o ciclo menstrual, dependem deste campo.</Texto> : null}
                     {doServidor.sexo ? <Texto variante="pequeno" cor={cores.perigo} accessibilityLiveRegion="polite">{doServidor.sexo}</Texto> : null}
                   </View>
+                  <Campo rotulo="Profissão (opcional)" valor={form.profissao} aoMudar={(profissao) => mudar({ profissao })} erro={doServidor.profissao}
+                    maxLength={LIMITES_QUESTIONARIO.profissaoTamanho} autoComplete="organization-title" />
                   {cpfEditavel(resp) ? (
                     <Campo rotulo="CPF (opcional)" valor={form.cpf} aoMudar={(t) => mudar({ cpf: mascaraCpf(t) })} erro={locais.cpf ?? doServidor.cpf}
                       keyboardType="number-pad" inputMode="numeric" maxLength={14} numerico ajuda="Depois de salvo, só o seu treinador pode mudar." />
@@ -191,6 +200,7 @@ export function DetalheMeusDados({ dados, aoFechar, aoSalvarNascimento }: { dado
                   ) : null}
                   <ListaDeDados>
                     <LinhaDeDado rotulo="Sexo" valor={rotuloDoSexo(resp.sexo)} />
+                    <LinhaDeDado rotulo="Profissão" valor={resp.profissao} />
                     {linhaDoCpf}
                     <LinhaDeDado rotulo="Endereço" valor={enderecoParaLeitura(resp.endereco)} />
                   </ListaDeDados>

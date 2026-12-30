@@ -216,7 +216,7 @@ test('Ações de uma encerrada: contato e "Reabrir atendimento", que abre a conf
       json(route, p.busca.get('situacao') === 'RECUSADA' ? { itens: [recusada], total: 1 } : { itens: [], total: 0 }),
     [`GET /inscricoes/${recusada.id}`]: { corpo: detalheFalso(recusada, { motivoEncerramento: 'SEM_RETORNO', encerradaEm: '2026-10-29T13:00:00Z' }) },
   });
-  await page.getByRole('checkbox', { name: 'Mostrar encerradas' }).click();
+  await page.getByRole('checkbox', { name: 'Mostrar aceitas e encerradas' }).click();
   await page.getByRole('button', { name: `Ações de ${recusada.nome}` }).click();
   const folha = page.getByRole('dialog', { name: `Ações de ${recusada.nome}` });
   await expect(folha.getByText('Etapa atual: Recusada.')).toBeVisible();

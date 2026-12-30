@@ -232,7 +232,8 @@ public class ExportacaoService {
             omitidas.add("financeiro");
         }
         var fotoDePerfil = fotoPerfil.atualizadaEm(alunoId).map(PrivacidadeDtos.FotoPerfilExportada::new).orElse(null);
-        var cicloMenstrual = AcessoAtual.pode("ALUNO_SENSIVEL_LER") ? ciclo.exportar(alunoId) : null;
+        // Só o que a aluna escolheu mostrar, o mesmo corte da ficha: "Nada" sai igual a quem não usa. O completo é dela (GET /aluno/ciclo/exportacao).
+        var cicloMenstrual = AcessoAtual.pode("ALUNO_SENSIVEL_LER") ? ciclo.exportarParaAEquipe(alunoId) : null;
         if (cicloMenstrual == null) {
             omitidas.add("cicloMenstrual");
         }
@@ -262,10 +263,13 @@ public class ExportacaoService {
         // Tags do aluno (V093): os nomes, com a permissão da ficha (ALUNO_LER). Anonimizado: a ligação já saiu, a seção vai vazia.
         var tagsDoAluno = secao(AcessoAtual.pode("ALUNO_LER"), "tags", omitidas, () -> tags.nomesDoAluno(alunoId));
         // Quando o aluno autorizou os avisos pelo WhatsApp e o histórico deles (tipo, situação, datas; nunca texto nem telefone),
-        // com a permissão da ficha (ALUNO_LER). Roda com a chave do WhatsApp ligada ou não: o dado fica.
+        // com a permissão da ficha (ALUNO_LER); os de cobrança pedem também FINANCEIRO_LER.
+        // Roda com a chave do WhatsApp ligada ou não: o dado fica.
         var avisosWhatsApp = AcessoAtual.pode("ALUNO_LER") ? avisosPeloWhatsApp.exportarDoAluno(alunoId) : null;
         if (avisosWhatsApp == null) {
             omitidas.add("avisosPeloWhatsApp");
+        } else if (!AcessoAtual.pode("FINANCEIRO_LER")) {
+            omitidas.add("avisosPeloWhatsApp.cobranca");
         }
         // Avisos de "plano liberado" (V106): só as datas de criação e de visto, sem texto; com a permissão da ficha (ALUNO_LER).
         var avisosDePlanoLiberado = secao(AcessoAtual.pode("ALUNO_LER"), "avisosDePlanoLiberado", omitidas,

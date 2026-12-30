@@ -1,13 +1,14 @@
 import { useRef, useState } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import type { CobrancaResponse } from '../../api/financeiroTipos';
 import { mudarVencimento } from '../../api/rotas';
 import {
   avisoDoVencimentoMudado, LIMITE_DO_MOTIVO_DO_AJUSTE, limiteDoNovoVencimento, motivoParaEnvio, resumoDoVencimento, traduzirErroDoAjuste,
   validarNovoVencimento, type ErroDoAjuste,
 } from '../../dominio/ajusteDeCobranca';
-import { hojeEmBrasilia, referenciaDaCobranca, resumoDaCobranca } from '../../dominio/financeiro';
+import { referenciaDaCobranca, resumoDaCobranca } from '../../dominio/financeiro';
 import { dataParaTela } from '../../dominio/formatos';
 import { espaco } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
@@ -37,6 +38,7 @@ export function FolhaMudarVencimento({ cobranca, aoCancelar, aoFechar, aoMudar }
   /** Quem chamou recarrega as listas. */
   aoMudar: () => void;
 }) {
+  const hoje = useHojeEmBrasilia();
   const { avisar } = useAviso();
   const [texto, setTexto] = useState('');
   const [motivo, setMotivo] = useState('');
@@ -50,7 +52,6 @@ export function FolhaMudarVencimento({ cobranca, aoCancelar, aoFechar, aoMudar }
   const refData = useRef<TextInput>(null);
   const refMotivo = useRef<TextInput>(null);
 
-  const hoje = hojeEmBrasilia();
   const validacao = validarNovoVencimento(texto, cobranca.vencimento, hoje);
   // Antes de tentar, só o erro da data completa (digitando "1" ainda não é erro).
   const erroLocal = tentou || texto.length === 10 ? validacao.erro : null;

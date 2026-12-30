@@ -95,7 +95,7 @@
   var brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
   var brl0 = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
   // nome, limite de alunos ativos, base mensal, valor por aluno, base anual, pessoas na equipe
-  var PLANOS = [['Starter', 30, 59.9, 1, 599, 1], ['Premium', 50, 79.9, 0.7, 799, 3], ['Pro', Infinity, 189.9, 0.5, 1899, 10]];
+  var PLANOS = [['Starter', 30, 59.9, 1, 599, 2], ['Premium', 50, 79.9, 0.7, 799, 5], ['Pro', Infinity, 189.9, 0.5, 1899, 10]];
   var alunos = doc.getElementById('alunos');
   var per = 'm';
   var secPrecos = doc.getElementById('precos');
@@ -111,7 +111,7 @@
     var quantos = n + (n === 1 ? ' aluno' : ' alunos') + ' × ' + brl.format(f[3]);
     doc.getElementById('fx-mensal').textContent = brl.format(Math.round(((anual ? f[4] / 12 : f[2]) + n * f[3]) * 100) / 100);
     doc.getElementById('fx-anual').textContent = anual ? brl0.format(f[4]) + ' de base no ano (' + brl.format(f[4] / 12) + ' por mês) + ' + quantos : brl.format(f[2]) + ' de base + ' + quantos;
-    doc.getElementById('fx-equipe').textContent = f[5] === 1 ? 'Para 1 treinador' : 'Equipe de até ' + f[5] + ' pessoas';
+    doc.getElementById('fx-equipe').textContent = 'Equipe de até ' + f[5] + ' pessoas';
     doc.getElementById('fx-equiv').textContent = anual ? 'Economia de ' + brl.format(f[2] * 12 - f[4]) + ' no ano' : 'No 1º mês, só a base: ' + brl.format(f[2]);
     doc.getElementById('fx-econ').textContent = anual ? 'A base é paga uma vez, à vista ou parcelada. Os alunos seguem por mês.' : 'No anual, a base sai por ' + brl0.format(f[4]) + ' (economia de ' + brl.format(f[2] * 12 - f[4]) + ' no ano)';
     doc.querySelector('.faixas thead th:nth-child(4)').textContent = anual ? 'Base no ano' : 'Base';

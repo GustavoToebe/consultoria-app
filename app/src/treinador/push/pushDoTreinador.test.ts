@@ -5,7 +5,7 @@ import {
   ativarPushDoTreinador, DESTINO_DO_TOQUE_DE_ATENCAO, DESTINO_DO_TOQUE_DE_NOTA, destinoDoToque, ouvirToqueNaNotificacao, registrarPushDoTreinador,
   removerPushDoTreinadorAoSair,
 } from './pushDoTreinador';
-import { recebePushDeAtencao } from './regraDoPushDoTreinador';
+import { recebePushDaEquipe } from './regraDoPushDoTreinador';
 
 /**
  * Push de atenção no aparelho do treinador (C7): só `/eu/push-token`, token só no corpo, permissão pedida só ao ativar, o
@@ -37,12 +37,15 @@ beforeEach(() => {
 describe('regra de quem registra', () => {
   it('só no celular, com push e regras ligados e as duas permissões', () => {
     const base = { os: 'android', pushHabilitado: true, regrasAtencaoHabilitada: true, podeVer: true };
-    expect(recebePushDeAtencao(base)).toBe(true);
-    expect(recebePushDeAtencao({ ...base, os: 'ios' })).toBe(true);
-    expect(recebePushDeAtencao({ ...base, os: 'web' })).toBe(false);
-    expect(recebePushDeAtencao({ ...base, pushHabilitado: false })).toBe(false);
-    expect(recebePushDeAtencao({ ...base, regrasAtencaoHabilitada: false })).toBe(false);
-    expect(recebePushDeAtencao({ ...base, podeVer: false })).toBe(false);
+    expect(recebePushDaEquipe(base)).toBe(true);
+    expect(recebePushDaEquipe({ ...base, os: 'ios' })).toBe(true);
+    expect(recebePushDaEquipe({ ...base, os: 'web' })).toBe(false);
+    expect(recebePushDaEquipe({ ...base, pushHabilitado: false })).toBe(false);
+    expect(recebePushDaEquipe({ ...base, regrasAtencaoHabilitada: false })).toBe(false);
+    expect(recebePushDaEquipe({ ...base, podeVer: false })).toBe(false);
+    // Quem só atende interessados registra também, com as regras de atenção desligadas; na web, nunca.
+    expect(recebePushDaEquipe({ ...base, regrasAtencaoHabilitada: false, podeVer: false, atendeInteressados: true })).toBe(true);
+    expect(recebePushDaEquipe({ ...base, os: 'web', atendeInteressados: true })).toBe(false);
   });
 });
 
@@ -99,6 +102,15 @@ describe('toque na notificação', () => {
     expect(destinoDoToque(resposta('1', { tipo: 'pausa' }), 'padrao')).toBe('/treinador/alunos?emAtraso=true');
     expect(destinoDoToque(resposta('1', { tipo: 'conversa' }), 'padrao')).toBe('/treinador/mensagens');
     expect(destinoDoToque(resposta('1', { tipo: 'toString' }), 'padrao')).toBeNull();
+  });
+
+  it('o toque num push "interessado" abre a inscrição; sem id (vários) ou com id torto, a lista', () => {
+    const id = '0b6f1d2e-1111-4222-8333-944445555666';
+    expect(destinoDoToque(resposta('1', { tipo: 'interessado', inscricao: id }), 'padrao')).toBe(`/treinador/interessados/${id}`);
+    expect(destinoDoToque(resposta('1', { tipo: 'interessado' }), 'padrao')).toBe('/treinador/interessados');
+    expect(destinoDoToque(resposta('1', { tipo: 'interessado', inscricao: '../alunos' }), 'padrao')).toBe('/treinador/interessados');
+    expect(destinoDoToque(resposta('1', { tipo: 'retornos' }), 'padrao')).toBe('/treinador/interessados?retornos=ATE_HOJE&meus=true');
+    expect(destinoDoToque(resposta('1', { tipo: 'responsavel' }), 'padrao')).toBe('/treinador/alunos?meus=true');
   });
 
   it('o ouvinte navega para a lista de alunos no push "nota"', async () => {

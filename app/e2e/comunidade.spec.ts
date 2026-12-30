@@ -64,7 +64,7 @@ const PERFIL: PerfilDaComunidade = {
   temFoto: false, atividade: { diasTreinadosUltimos30: [], ultimasConquistas: [] }, recordes: [],
 };
 const RANKING: Ranking = {
-  periodo: 'MES', mes: '2026-10', ativo: true, participa: true, podeParticipar: true, impedimentoDoRanking: null,
+  periodo: 'TEMPORADA', mes: null, preTemporada: true, ativo: true, participa: true, podeParticipar: true, impedimentoDoRanking: null,
   voce: { posicao: 2, nome: 'Aluno Fictício', xp: 80, ehVoce: true, autorId: ALUNO.id, patente: PATENTE_BRONZE },
   primeiros: [
     { posicao: 1, nome: NOME_DO_COLEGA, xp: 130, ehVoce: false, autorId: 'u2', patente: PATENTE_BRONZE },
@@ -194,7 +194,7 @@ for (const largura of [390, 1280]) {
   test.describe(`${largura} px`, () => {
     test.use({ viewport: { width: largura, height: 900 } });
 
-    test('aluno: mural, vídeos e o ranking do mês; um h1 e selos neutros', async ({ page }) => {
+    test('aluno: mural, vídeos e o ranking da pré-temporada; um h1 e selos neutros', async ({ page }) => {
       await tema(page, ALUNO.id, 'CLARO');
       const api = await simularApi(page, { ...(await sessaoDeAluno(page)), ...(await sessao(page, ALUNO, { retornoHabilitado: true })), ...cheia,
         // Com o retorno ligado (o elo e o ranking pedem), o app do aluno também lê as conclusões e as notas.
@@ -231,7 +231,7 @@ for (const largura of [390, 1280]) {
       await expect(page.getByRole('button', { name: /^Assistir aqui/ })).toHaveCount(0);
 
       await page.getByRole('tab', { name: 'Ranking' }).click();
-      await expect(page.getByRole('heading', { name: 'Ranking do mês' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Ranking da pré-temporada' })).toBeVisible();
       await expect(page.getByLabel('2º, Aluno Fictício, você, Bronze II, 80 XP')).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Seu elo' })).toBeVisible();
       await capturar(page, `aluno-ranking-${largura}`);
@@ -335,14 +335,14 @@ for (const largura of [390, 1280]) {
       await page.getByRole('tab', { name: 'Vídeos' }).click();
       await expect(page.getByText('Nenhum vídeo por enquanto.')).toBeVisible();
       await page.getByRole('tab', { name: 'Ranking' }).click();
-      await expect(page.getByText('Ninguém pontuou neste mês ainda.')).toBeVisible();
+      await expect(page.getByText('Ninguém pontuou nesta pré-temporada ainda.')).toBeVisible();
       await capturar(page, `aluno-vazio-${largura}`);
 
       await page.context().setOffline(true);
       await expect(page.getByText(/^Sem conexão\. O mural/)).toBeVisible();
       // As abas ficam (dá para ir aos campeonatos já lidos); o conteúdo das outras some.
       await expect(page.getByRole('tab', { name: 'Campeonatos' })).toBeVisible();
-      await expect(page.getByText('Ninguém pontuou neste mês ainda.')).toHaveCount(0);
+      await expect(page.getByText('Ninguém pontuou nesta pré-temporada ainda.')).toHaveCount(0);
       await capturar(page, `aluno-offline-${largura}`);
       await page.context().setOffline(false);
       expect(api.errosDaPagina).toEqual([]);
@@ -1039,7 +1039,7 @@ for (const largura of [390, 1280]) {
         const api = await simularApi(page, { ...(await sessaoDeAluno(page)), ...(await sessao(page, ALUNO, { retornoHabilitado: true })), ...cheia });
         await page.goto('/aluno/comunidade');
         await page.getByRole('tab', { name: 'Ranking' }).click();
-        await expect(page.getByRole('heading', { name: 'Ranking do mês' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Ranking da pré-temporada' })).toBeVisible();
         await capturar(page, `aluno-tema-${nome}-${largura}`);
         expect(api.errosDaPagina).toEqual([]);
       });

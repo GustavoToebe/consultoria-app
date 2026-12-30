@@ -398,6 +398,7 @@ class SuporteDaCentralIntegrationTest extends AbstractIntegrationTest {
                 new String[]{"POST", "/termos/aceite"}, new String[]{"POST", "/minha-conta/cobrancas/" + UUID.randomUUID() + "/pagar"},
                 new String[]{"POST", "/minha-conta/cobrancas/" + UUID.randomUUID() + "/asaas/pix"},
                 new String[]{"POST", "/minha-conta/assinatura"},
+                new String[]{"POST", "/minha-conta/aviso-do-teste"},
                 // Equipe: nada de convite, membro ou perfil (senão o operador criaria um Administrador permanente para si).
                 new String[]{"POST", "/agenda/google/autorizacao"}, new String[]{"POST", "/usuarios/convites"}, new String[]{"PUT", "/usuarios/" + i.admin().path("usuario").path("id").asString()},
                 new String[]{"POST", "/perfis"},
@@ -501,7 +502,7 @@ class SuporteDaCentralIntegrationTest extends AbstractIntegrationTest {
         }
         // Com o acesso do dono, o que o Início pede abre inteiro (nada de 403 para o suporte).
         for (String caminho : List.of("/eu", "/consultoria", "/painel?meus=false&dias=7", "/alunos", "/inscricoes", "/inscricoes/contagens",
-                "/atualizacoes/contagens", "/usuarios", "/auditoria", "/numeros")) {
+                "/atualizacoes/contagens", "/usuarios", "/auditoria", "/numeros", "/minha-conta/resumo")) {
             assertThat(status("GET", caminho, sessao)).as(caminho).isEqualTo(200);
         }
     }

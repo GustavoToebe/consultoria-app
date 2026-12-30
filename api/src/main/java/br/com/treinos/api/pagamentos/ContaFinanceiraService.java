@@ -1,0 +1,209 @@
+package br.com.treinos.api.pagamentos;
+
+import br.com.plataforma.comum.web.ApiError;
+import br.com.plataforma.comum.web.BadRequestException;
+import br.com.plataforma.comum.web.ConflictException;
+import br.com.treinos.api.auditoria.Auditoria;
+import br.com.treinos.api.consultoria.ConsultoriaRepository;
+import br.com.treinos.api.fotos.ArquivosDeComprovante;
+import br.com.treinos.api.pagamentos.ContaFinanceiraRepository.Movimento;
+import br.com.treinos.api.pagamentos.MovimentacoesDtos.ContaRequest;
+import br.com.treinos.api.pagamentos.MovimentacoesDtos.ContaResponse;
+import br.com.treinos.api.pagamentos.MovimentacoesDtos.ContasDefinidas;
+import br.com.treinos.api.pagamentos.MovimentacoesDtos.ContasResponse;
+import br.com.treinos.api.pagamentos.MovimentacoesDtos.DefinirContaRequest;
+import br.com.treinos.api.pagamentos.MovimentacoesDtos.PadraoDoRecebimento;
+import br.com.treinos.api.pagamentos.MovimentacoesDtos.PadraoRequest;
+import br.com.treinos.api.pagamentos.MovimentacoesDtos.SemConta;
+import br.com.treinos.api.tenant.TenantContext;
+import br.com.treinos.api.web.Fuso;
+import br.com.treinos.api.web.NaoEncontradoException;
+import br.com.treinos.api.web.ValidacaoException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Contas e o saldo registrado: saldo inicial + entradas - saídas ± transferências, da data inicial até hoje. Entram as
+ * cobranças pagas (o líquido quando informado, senão o bruto, menos a retenção; desfazer a baixa ou estornar as tira) e os lançamentos
+ * realizados. Quem não tem conta fica fora. O nome da conta nunca vai a log nem a auditoria.
+ */
+@Service
+public class ContaFinanceiraService {
+
+    private final ContaFinanceiraRepository contas;
+    private final ContaPadraoRepository padroes;
+    private final ContasDaBaixa daBaixa;
+    private final CobrancaAlunoRepository cobrancas;
+    private final LancamentoFinanceiroRepository lancamentos;
+    private final SerieDeLancamentoRepository series;
+    private final ConsultoriaRepository consultorias;
+    private final ArquivosDeComprovante comprovantes;
+    private final Auditoria auditoria;
+
+    ContaFinanceiraService(ContaFinanceiraRepository contas, ContaPadraoRepository padroes, ContasDaBaixa daBaixa,
+                 CobrancaAlunoRepository cobrancas, LancamentoFinanceiroRepository lancamentos,
+                 SerieDeLancamentoRepository series, ConsultoriaRepository consultorias,
+                 ArquivosDeComprovante comprovantes, Auditoria auditoria) {
+        this.contas = contas;
+        this.padroes = padroes;
+        this.daBaixa = daBaixa;
+        this.cobrancas = cobrancas;
+        this.lancamentos = lancamentos;
+        this.series = series;
+        this.consultorias = consultorias;
+        this.comprovantes = comprovantes;
+        this.auditoria = auditoria;
+    }
+
+    @Transactional(readOnly = true)
+    public ContasResponse listar() {
+        LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
+        Map<UUID, Long> movimento = new HashMap<>();
+        somar(movimento, contas.recebidoPorConta(CobrancaAluno.Situacao.PAGA, hoje), 1);
+        somar(movimento, contas.lancadoPorConta(TipoDeLancamento.ENTRADA, hoje), 1);
+        somar(movimento, contas.transferidoPara(hoje), 1);
+        somar(movimento, contas.transferidoDe(hoje), -1);
+        Set<UUID> comMovimento = new HashSet<>(contas.comMovimentacao());
+        List<ContaResponse> itens = contas.findAllByOrderByNomeAscIdAsc().stream()
+                .map(k -> new ContaResponse(k.getId(), k.getNome(), k.getTipo(), k.getSaldoInicialCentavos(), k.getDataInicial(),
+                        k.arquivada(), k.getSaldoInicialCentavos() + movimento.getOrDefault(k.getId(), 0L),
+                        comMovimento.contains(k.getId()), k.getVersao()))
+                .toList();
+        long somado = itens.stream().filter(k -> !k.arquivada()).mapToLong(ContaResponse::saldoCentavos).sum();
+        return new ContasResponse(itens, somado,
+                padroes.findAll().stream().map(p -> new PadraoDoRecebimento(p.getOrigem(), p.getContaId())).toList(),
+                new SemConta(cobrancas.countByContaIdIsNullAndSituacao(CobrancaAluno.Situacao.PAGA),
+                        lancamentos.realizadosSemConta(hoje)),
+                comprovantes.disponivel());
+    }
+
+    @Transactional
+    public ContaResponse criar(ContaRequest r) {
+        ContaFinanceira conta = new ContaFinanceira();
+        preencher(conta, r);
+        contas.saveAndFlush(conta);
+        auditoria.registrarEvento("CONTA_FINANCEIRA_CRIADA", "CONTA_FINANCEIRA", conta.getId(), "Criou uma conta do financeiro.");
+        return resposta(conta.getId());
+    }
+
+    @Transactional
+    public ContaResponse alterar(UUID id, ContaRequest r) {
+        ContaFinanceira conta = paraAlterar(id);
+        conferirVersao(conta, r.versao());
+        preencher(conta, r);
+        contas.saveAndFlush(conta);
+        auditoria.registrarEvento("CONTA_FINANCEIRA_ALTERADA", "CONTA_FINANCEIRA", id, "Editou uma conta do financeiro.");
+        return resposta(id);
+    }
+
+    /**
+     * Arquivar tira a conta dos padrões, das repetições ativas e do que está a pagar: nada novo cai nela. O histórico e o saldo
+     * ficam.
+     */
+    @Transactional
+    public ContaResponse arquivar(UUID id, boolean arquivar) {
+        consultorias.travar(TenantContext.get());
+        ContaFinanceira conta = paraAlterar(id);
+        if (conta.arquivada() != arquivar) {
+            conta.arquivar(arquivar);
+            if (arquivar) {
+                padroes.deleteAll(padroes.findByContaId(id));
+            }
+            contas.saveAndFlush(conta);
+            if (arquivar) {
+                // Séries antes: a ocorrência que a rotina estiver criando nasce antes do update dos lançamentos.
+                series.tirarConta(TenantContext.get(), id);
+                lancamentos.tirarContaDosAPagar(TenantContext.get(), id);
+            }
+            auditoria.registrarEvento("CONTA_FINANCEIRA_ALTERADA", "CONTA_FINANCEIRA", id,
+                    arquivar ? "Arquivou uma conta do financeiro." : "Desarquivou uma conta do financeiro.");
+        }
+        return resposta(id);
+    }
+
+    @Transactional
+    public void excluir(UUID id, Long versao) {
+        ContaFinanceira conta = paraAlterar(id);
+        conferirVersao(conta, versao);
+        if (contas.comMovimentacao().contains(id)) {
+            throw new ConflictException("Esta conta tem movimentação. Arquive em vez de excluir.", "CONTA_COM_MOVIMENTACAO");
+        }
+        padroes.deleteAll(padroes.findByContaId(id));
+        padroes.flush();
+        contas.delete(conta);
+        contas.flush();
+        auditoria.registrarEvento("CONTA_FINANCEIRA_EXCLUIDA", "CONTA_FINANCEIRA", id, "Excluiu uma conta do financeiro.");
+    }
+
+    /** Mudar o padrão não toca no passado: a conta já está gravada em cada pagamento. */
+    @Transactional
+    public void definirPadrao(PadraoRequest r) {
+        consultorias.travar(TenantContext.get());
+        var atual = padroes.findByOrigem(r.origem());
+        if (r.contaId() == null) {
+            atual.ifPresent(padroes::delete);
+        } else {
+            UUID conta = daBaixa.usar(r.contaId(), null);
+            ContaPadraoDoRecebimento padrao = atual.orElseGet(() -> new ContaPadraoDoRecebimento(r.origem()));
+            padrao.usar(conta);
+            padroes.saveAndFlush(padrao);
+        }
+        auditoria.registrarEvento("CONTA_FINANCEIRA_ALTERADA", "CONTA_FINANCEIRA", r.contaId(),
+                "Definiu onde cai uma forma de recebimento.");
+    }
+
+    /** A ação em lote do que ficou "Sem conta": só o que o filtro pede, sem adivinhar nada. */
+    @Transactional
+    public ContasDefinidas definirSemConta(UUID contaId, DefinirContaRequest r) {
+        LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
+        LocalDate de = r.de() == null ? LocalDate.of(1900, 1, 1) : r.de();
+        LocalDate ate = r.ate() == null || r.ate().isAfter(hoje) ? hoje : r.ate();
+        if (ate.isBefore(de)) {
+            throw new BadRequestException("Período inválido.");
+        }
+        UUID conta = daBaixa.usar(contaId, null);
+        OrigemDoRecebimento origem = r.origem();
+        int pagamentos = cobrancas.definirContaNasSemConta(TenantContext.get(), conta, CobrancaAluno.Situacao.PAGA, de, ate,
+                origem == null ? null : origem.provedor(), origem == null ? null : origem.forma());
+        int semOrigem = origem == null ? lancamentos.definirContaNosSemConta(TenantContext.get(), conta, de, ate) : 0;
+        auditoria.registrarEvento("CONTA_FINANCEIRA_ALTERADA", "CONTA_FINANCEIRA", contaId,
+                "Definiu a conta de movimentações que estavam sem conta.");
+        return new ContasDefinidas(pagamentos, semOrigem);
+    }
+
+    private ContaResponse resposta(UUID id) {
+        return listar().contas().stream().filter(k -> k.id().equals(id)).findFirst().orElseThrow();
+    }
+
+    private static void somar(Map<UUID, Long> saldos, List<Movimento> linhas, int sinal) {
+        linhas.forEach(l -> saldos.merge(l.getContaId(), sinal * l.getTotal(), Long::sum));
+    }
+
+    private static void preencher(ContaFinanceira conta, ContaRequest r) {
+        LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
+        if (r.dataInicial().isAfter(hoje) || r.dataInicial().isBefore(hoje.minusYears(10))) {
+            throw new ValidacaoException("Confira os dados da conta.", "CONTA_INVALIDA",
+                    List.of(new ApiError.FieldError("dataInicial", "A data precisa estar entre os últimos 10 anos e hoje.")));
+        }
+        conta.preencher(r.nome().strip(), r.tipo(), r.saldoInicialCentavos(), r.dataInicial());
+    }
+
+    private ContaFinanceira paraAlterar(UUID id) {
+        return contas.travarParaAlterar(id).orElseThrow(() -> new NaoEncontradoException("Conta não encontrada."));
+    }
+
+    private static void conferirVersao(ContaFinanceira conta, Long versao) {
+        if (versao == null || !versao.equals(conta.getVersao())) {
+            throw new ConflictException("Outra pessoa ou aba alterou esta conta. Recarregue para ver a versão atual.",
+                    "CONFLITO_EDICAO");
+        }
+    }
+}

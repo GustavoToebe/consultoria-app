@@ -1,11 +1,11 @@
 import { useNavigation } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Dumbbell, PersonStanding, Utensils } from 'lucide-react-native';
+import { Dumbbell, Info, PersonStanding, Utensils } from 'lucide-react-native';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { resumoDasAlteracoes, textoDaSaidaDaPasta } from '../dominio/editorDaPasta';
 import { useTema } from '../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, fontes } from '../tema/tokens';
+import { ALVO_TOQUE, espaco, fontes, RAIO } from '../tema/tokens';
 import { Botao } from './Botao';
 import { criarGuarda, SEM_GUARDA, type Guarda, type SobreDaSaida } from './guarda';
 import { devolverGuardaDoHistorico, portalDaFolhaDoTopo, useGuardaNoHistorico } from './historicoDasFolhas';
@@ -282,10 +282,11 @@ const FALHA_DO_ITEM = 'Não deu para salvar. Confira o título e as datas.';
 const ICONE_DO_ITEM = { Treino: Dumbbell, Dieta: Utensils, Mobilidade: PersonStanding } as const;
 
 /**
- * "Sair sem salvar?" dos editores da pasta (18/12; 20/12 o nome da pasta uma vez só no topo e o resumo "N alterações" na linha):
- * uma linha por pendente com [Salvar rascunho] [Descartar] e o rodapé [Descartar tudo] · [Cancelar] · [Salvar tudo]. A linha
- * resolvida fica com "✓ Rascunho salvo" ou "Descartado", sem botões; resolvidas todas, sai da tela. O que falha fica
- * com o motivo na linha e ninguém sai. Salvando, nada fecha a janela.
+ * "Sair sem salvar?" dos editores da pasta (18/12; 28/12 sem ações repetidas), com o rodapé das outras telas. Com UM
+ * pendente, um cartão ("Treino · 2 alterações" e o nome da pasta) e [Salvar e sair]. Com dois ou mais, o nome da pasta
+ * uma vez só no topo, uma linha por item com [Descartar] [Salvar] e [Salvar tudo e sair]; a linha resolvida fica com
+ * "✓ Rascunho salvo" ou "Descartado", sem botões, e resolvidas todas sai da tela. Salvar grava só o rascunho; o que
+ * falha fica com o motivo na linha e ninguém sai. Salvando, nada fecha a janela.
  */
 function AvisoSairPorItem({ itens, portal, aoSair, aoContinuar }: {
   itens: ItemDaSaida[]; portal?: PortalDaFolhaValor; aoSair: () => void; aoContinuar: () => void;
@@ -294,6 +295,8 @@ function AvisoSairPorItem({ itens, portal, aoSair, aoContinuar }: {
   const [situacao, setSituacao] = useState<Record<string, SituacaoDaLinha>>({});
   const resolvidas = useRef(new Set<string>());
   const abertas = itens.filter((i) => situacao[i.id]?.tipo !== 'resolvida');
+  // O desenho é o da abertura: resolver uma linha não troca a janela no meio.
+  const unico = itens.length === 1 ? itens[0] : undefined;
   const pasta = itens.find((i) => i.nome)?.nome;
   const salvando = Object.values(situacao).some((s) => s.tipo === 'salvando');
   const marcar = (id: string, s: SituacaoDaLinha) => setSituacao((a) => ({ ...a, [id]: s }));
@@ -315,57 +318,81 @@ function AvisoSairPorItem({ itens, portal, aoSair, aoContinuar }: {
     for (const i of abertas) i.descartar();
     aoSair();
   };
+  const icone = (rotulo: string) => {
+    const Icone = ICONE_DO_ITEM[rotulo as keyof typeof ICONE_DO_ITEM];
+    return Icone ? <Icone size={18} color={cores.atencao} strokeWidth={2} aria-hidden /> : null;
+  };
+  const motivoDaFalha = (s?: SituacaoDaLinha) => (s?.tipo === 'erro'
+    ? <Texto variante="pequeno" cor={cores.perigo} accessibilityLiveRegion="polite">{s.mensagem}</Texto>
+    : null);
   return (
     <PainelConfirmacao
       variante="saida"
       visivel
-      titulo="Sair sem salvar?"
-      mensagem={textoDaSaidaDaPasta(itens.map((i) => i.rotulo), pasta)}
-      rotuloConfirmar="Descartar tudo"
-      rotuloCancelar="Cancelar"
+      titulo={TEXTOS_DA_SAIDA.titulo}
+      mensagem={unico ? textoDaSaida({}) : textoDaSaidaDaPasta(itens.map((i) => i.rotulo), pasta)}
+      rotuloConfirmar={TEXTOS_DA_SAIDA.sair}
+      rotuloCancelar={TEXTOS_DA_SAIDA.continuar}
       portal={portal}
-      acaoPrincipal={{ rotulo: salvando ? 'Salvando…' : 'Salvar tudo', aoTocar: () => { if (!salvando) void salvarTudo(); }, carregando: salvando }}
+      acaoPrincipal={{ rotulo: salvando ? 'Salvando…' : unico ? TEXTOS_DA_SAIDA.salvar : 'Salvar tudo e sair', aoTocar: () => { if (!salvando) void salvarTudo(); }, carregando: salvando }}
       aoConfirmar={() => { if (!salvando) descartarTudo(); }}
       aoCancelar={() => { if (!salvando) aoContinuar(); }}>
-      <View style={estilos.itens} accessibilityRole="list">
-        {itens.map((i) => {
-          const s = situacao[i.id];
-          const Icone = ICONE_DO_ITEM[i.rotulo as keyof typeof ICONE_DO_ITEM];
-          return (
-            <View key={i.id} accessibilityRole="none" role="listitem" testID="linha-da-saida" style={[estilos.item, { borderColor: cores.divisor }]}>
-              <View style={estilos.nomeDoItem}>
-                <View style={estilos.cabecaDoItem}>
-                  {Icone ? <Icone size={18} color={cores.atencao} strokeWidth={2} aria-hidden /> : null}
-                  <Texto style={estilos.rotuloDoItem}>{i.rotulo}</Texto>
+      {unico ? (
+        <View testID="linha-da-saida" style={[estilos.cartao, { borderColor: cores.divisor }]}>
+          {icone(unico.rotulo)}
+          <View style={estilos.textoDoCartao}>
+            <Texto testID="resumo-da-saida" style={estilos.rotuloDoItem}>{`${unico.rotulo} · ${resumoDasAlteracoes(unico.alteracoes)}`}</Texto>
+            {unico.nome ? <Texto variante="pequeno" cor={cores.textoSuave}>{unico.nome}</Texto> : null}
+            {motivoDaFalha(situacao[unico.id])}
+          </View>
+        </View>
+      ) : (
+        <View accessibilityRole="list">
+          {itens.map((i) => {
+            const s = situacao[i.id];
+            return (
+              <View key={i.id} accessibilityRole="none" role="listitem" testID="linha-da-saida" style={[estilos.item, { borderColor: cores.divisor }]}>
+                <View style={estilos.nomeDoItem}>
+                  <View style={estilos.cabecaDoItem}>
+                    {icone(i.rotulo)}
+                    <Texto style={estilos.rotuloDoItem}>{i.rotulo}</Texto>
+                  </View>
+                  {s?.tipo === 'resolvida'
+                    ? <Texto variante="pequeno" cor={s.como === 'salvo' ? cores.sucesso : cores.textoSuave} accessibilityLiveRegion="polite">{s.como === 'salvo' ? '✓ Rascunho salvo' : 'Descartado'}</Texto>
+                    : <Texto variante="pequeno" testID="resumo-da-saida">{resumoDasAlteracoes(i.alteracoes)}</Texto>}
+                  {motivoDaFalha(s)}
                 </View>
-                {s?.tipo === 'resolvida'
-                  ? <Texto variante="pequeno" cor={s.como === 'salvo' ? cores.sucesso : cores.textoSuave} accessibilityLiveRegion="polite">{s.como === 'salvo' ? '✓ Rascunho salvo' : 'Descartado'}</Texto>
-                  : <Texto variante="pequeno" testID="resumo-da-saida">{resumoDasAlteracoes(i.alteracoes)}</Texto>}
-                {s?.tipo === 'erro' ? <Texto variante="pequeno" cor={cores.perigo} accessibilityLiveRegion="polite">{s.mensagem}</Texto> : null}
+                {s?.tipo === 'resolvida' ? null : (
+                  <View style={estilos.acoesDoItem}>
+                    <Pressable accessibilityRole="button" accessibilityLabel={`Descartar: ${i.rotulo}`} disabled={salvando} onPress={() => descartar(i)}
+                      style={[estilos.descartar, salvando ? { opacity: 0.5 } : null]}>
+                      <Texto style={[estilos.textoDoDescartar, { color: cores.perigo }]}>Descartar</Texto>
+                    </Pressable>
+                    <Botao rotulo="Salvar" rotuloAcessivel={`Salvar: ${i.rotulo}`} tipo="secundario" carregando={s?.tipo === 'salvando'}
+                      desabilitado={salvando && s?.tipo !== 'salvando'} motivo={salvando ? 'Aguarde o salvamento em curso.' : undefined}
+                      aoTocar={() => void salvar(i)} />
+                  </View>
+                )}
               </View>
-              {s?.tipo === 'resolvida' ? null : (
-                <View style={estilos.acoesDoItem}>
-                  <Botao rotulo="Salvar rascunho" rotuloAcessivel={`Salvar rascunho: ${i.rotulo}`} tipo="secundario" carregando={s?.tipo === 'salvando'}
-                    desabilitado={salvando && s?.tipo !== 'salvando'} motivo={salvando ? 'Aguarde o salvamento em curso.' : undefined}
-                    aoTocar={() => void salvar(i)} />
-                  <Pressable accessibilityRole="button" accessibilityLabel={`Descartar: ${i.rotulo}`} disabled={salvando} onPress={() => descartar(i)}
-                    style={[estilos.descartar, salvando ? { opacity: 0.5 } : null]}>
-                    <Texto style={[estilos.textoDoDescartar, { color: cores.perigo }]}>Descartar</Texto>
-                  </Pressable>
-                </View>
-              )}
-            </View>
-          );
-        })}
+            );
+          })}
+        </View>
+      )}
+      <View style={estilos.nota}>
+        <Info size={18} color={cores.textoSuave} aria-hidden />
+        <Texto variante="pequeno" cor={cores.textoSuave} style={estilos.textoDaNota}>O aluno só vê depois que você publicar.</Texto>
       </View>
     </PainelConfirmacao>
   );
 }
 
 const estilos = StyleSheet.create({
-  itens: { gap: 0 },
+  cartao: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1.25), padding: espaco(1.5), borderWidth: 1, borderRadius: RAIO },
+  textoDoCartao: { flex: 1, minWidth: 0, gap: 2 },
+  nota: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
+  textoDaNota: { flex: 1 },
   item: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1), paddingVertical: espaco(1), borderTopWidth: 1 },
-  nomeDoItem: { flexGrow: 1, flexShrink: 1, flexBasis: 140, minWidth: 0, gap: 2 },
+  nomeDoItem: { flexGrow: 1, flexShrink: 1, flexBasis: 120, minWidth: 0, gap: 2 },
   cabecaDoItem: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75) },
   rotuloDoItem: { fontFamily: fontes.semi },
   descartar: { minHeight: ALVO_TOQUE, minWidth: ALVO_TOQUE, paddingHorizontal: espaco(1), alignItems: 'center', justifyContent: 'center' },

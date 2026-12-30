@@ -17,6 +17,7 @@ import {
   definirSessaoSemRenovacao,
   definirUsuarioDaSessao,
   ErroApi,
+  fimDefinitivoDaSessao,
   guardarSessao,
   limparSessaoLocal,
   recusadaPorTrocaDeUsuario,
@@ -28,7 +29,6 @@ import type { CredencialDaExclusao, EscolhaDeConta, EuResponse, LoginResponse, R
 import { apagarDadosDaSessaoLocal, type MotivoDoEncerramento } from '../dominio/encerrarSessaoLocal';
 import { mesmaMarca } from '../dominio/marcaDaSessao';
 import { ancorarPrazoTeste, type RelogioDoTeste } from '../dominio/prazoTeste';
-import { hojeEmBrasilia } from '../dominio/agendaPresencial';
 import { prazoVenceu } from '../dominio/prazoDeAcesso';
 import { criarRecargaDoPerfil, perfilAtualizado, perfilDoEu, type PerfilDaSessao } from '../dominio/perfilDaSessao';
 import type { CorpoDadosCobranca } from '../dominio/dadosCobrancaPendentes';
@@ -38,12 +38,15 @@ import { varrerFilasRetidas } from '../offline/filasRetidas';
 import { avisoNoCelularLigado } from '../aluno/push/avisoLigado';
 import { registrarPushDoAparelho, removerPushDoAparelho } from '../aluno/push/pushNativo';
 import { registrarPushDoTreinador, removerPushDoTreinadorAoSair } from '../treinador/push/pushDoTreinador';
-import { recebePushDeAtencao } from '../treinador/push/regraDoPushDoTreinador';
+import { recebePushDaEquipe } from '../treinador/push/regraDoPushDoTreinador';
 import { limparDadosDoAluno } from '../offline/limparDadosDoAluno';
 import { encerrarLembretesDeCompromisso } from '../aluno/compromissos/lembretes';
+import { useHojeEmBrasilia } from '../aluno/useDiaDeHoje';
 import { apagarArquivosTemporarios } from '../offline/arquivosTemporarios';
 import {
   abrirBancoContaDesktop,
+  apagarBancoContaDesktop,
+  type ContaDoBancoDesktop,
   fecharBancoContaDesktop,
   registrarAutorizacaoOnlineDesktop,
   verificarDesbloqueioOfflineDesktop,
@@ -66,7 +69,8 @@ import { lerRefresh } from './armazenamentoSeguro';
  * - sem conexão: abre offline com o último perfil salvo (o aluno precisa treinar sem internet).
  * O perfil salvo (nome, papel e marca) serve só para isso e é apagado ao sair.
  * Sessão recusada pelo servidor no meio do uso apaga os dados do aparelho como o "Sair", menos a fila de registros de
- * treino ainda não enviados (`MotivoDoEncerramento`).
+ * treino ainda não enviados (`MotivoDoEncerramento`). No desktop a recusa não apaga nada do banco cifrado, que só sai do
+ * disco no "Sair", na exclusão da conta e com o acesso retirado pela API (no computador compartilhado ele é em memória).
  */
 export type Situacao = 'carregando' | 'anonimo' | 'autenticado';
 
@@ -101,6 +105,8 @@ interface ValorSessao {
   pagarNoAndroid: boolean;
   /** Ciclo menstrual ligado? Desligado ou desconhecido, o app esconde tudo dele e não o consulta. */
   cicloHabilitado: boolean;
+  /** Só do aluno: falso = o sexo do cadastro não é Feminino, e nada do ciclo aparece nem é consultado. */
+  cicloPeloSexo: boolean;
   /** "Concluir treino" ligado? Desligado ou desconhecido, o app esconde tudo e nunca consulta nem enfileira conclusões. */
   retornoHabilitado: boolean;
   /** Vitrine da consultoria ligada? Desligada ou desconhecida, o app esconde tudo dela e não a consulta. */
@@ -255,9 +261,10 @@ async function abrirBancoDesktopParaPerfil(
   opcoes: { validadoOnline: boolean },
 ): Promise<void> {
   if (!ehDesktop()) return;
-  const usuarioId = alvo.usuario?.id?.trim();
-  if (!usuarioId) return;
-  const consultoriaId = alvo.marca?.id?.trim() || usuarioId;
+  const conta = contaDoBanco(alvo);
+  if (!conta) return;
+  // Exclusão que ficou devida sai antes de abrir: depois levaria junto o que for gravado agora.
+  await apagarBancosPendentes();
   try {
     const [ambiente, computadorCompartilhado] = await Promise.all([
       resolverAmbienteDesktop(),
@@ -265,8 +272,7 @@ async function abrirBancoDesktopParaPerfil(
     ]);
     await abrirBancoContaDesktop({
       ambiente,
-      consultoriaId,
-      usuarioId,
+      ...conta,
       computadorCompartilhado,
     });
     avisarBancoMaisNovo(false);
@@ -279,24 +285,49 @@ async function abrirBancoDesktopParaPerfil(
   }
 }
 
-/**
- * Fecha o banco SQLite da conta ativa no desktop.
- * Apaga arquivos + chave do cofre em revogação, exclusão de conta ou computador compartilhado.
- * Fora do desktop (`!ehDesktop()`), é no-op completo.
- */
-async function fecharBancoDesktopAoEncerrar(
-  motivo: MotivoDoEncerramento,
-  forcarLimpezaArquivos = false,
-): Promise<void> {
-  if (!ehDesktop()) return;
+function contaDoBanco(perfil: Perfil | null): ContaDoBancoDesktop | null {
+  const usuarioId = perfil?.usuario?.id?.trim();
+  return usuarioId ? { usuarioId, consultoriaId: perfil?.marca?.id?.trim() || usuarioId } : null;
+}
+
+/** Banco que tem de sair do disco e ainda não saiu (app fechado no meio, arquivo preso). Uma chave por conta, só ids. */
+const PREFIXO_BANCO_A_APAGAR = 'treinos:banco_a_apagar:';
+const chaveDoBancoAApagar = (conta: ContaDoBancoDesktop) => `${PREFIXO_BANCO_A_APAGAR}${conta.consultoriaId}:${conta.usuarioId}`;
+
+async function marcarBancoAApagar(conta: ContaDoBancoDesktop): Promise<void> {
+  await AsyncStorage.setItem(chaveDoBancoAApagar(conta), '1').catch(() => undefined);
+}
+
+/** A marca só sai com o banco apagado; falhando, a próxima abertura tenta de novo. */
+async function apagarBancoMarcado(conta: ContaDoBancoDesktop): Promise<void> {
   try {
-    const computadorCompartilhado = await lerComputadorCompartilhadoDesktop();
-    const limparArquivos =
-      forcarLimpezaArquivos || motivo === 'recusada' || computadorCompartilhado;
-    await fecharBancoContaDesktop(limparArquivos);
+    await apagarBancoContaDesktop(conta);
+    await AsyncStorage.removeItem(chaveDoBancoAApagar(conta));
   } catch {
-    // Ignora falha ao fechar caso o banco não estivesse aberto.
+    // Fica marcada.
   }
+}
+
+async function apagarBancosPendentes(): Promise<void> {
+  const chaves = await AsyncStorage.getAllKeys().catch(() => []);
+  for (const chave of chaves.filter((c) => c.startsWith(PREFIXO_BANCO_A_APAGAR))) {
+    const [consultoriaId = '', usuarioId = ''] = chave.slice(PREFIXO_BANCO_A_APAGAR.length).split(':');
+    await apagarBancoMarcado({ consultoriaId, usuarioId });
+  }
+}
+
+/**
+ * Fecha o banco SQLite da conta no desktop; com `apagar`, remove arquivos e chave do cofre pelo id da conta (o banco pode
+ * não estar aberto: abertura do app, ou outra janela já o fechou). Fora do desktop (`!ehDesktop()`), é no-op completo.
+ */
+async function encerrarBancoDesktop(conta: ContaDoBancoDesktop | null, apagar: boolean): Promise<void> {
+  if (!ehDesktop()) return;
+  if (apagar && conta) {
+    await marcarBancoAApagar(conta);
+    await apagarBancoMarcado(conta);
+    return;
+  }
+  await fecharBancoContaDesktop(false).catch(() => undefined);
 }
 
 /** Grava o perfil para abrir offline; a sessão de suporte da Central nunca fica no aparelho (sem renovação, morre ao recarregar). */
@@ -305,12 +336,12 @@ function salvarPerfil(perfil: Perfil): Promise<void> {
   return AsyncStorage.setItem(CHAVE_PERFIL, JSON.stringify(perfil)).catch(() => undefined);
 }
 
-/** Id e papel de um perfil salvo (texto do AsyncStorage); nulo se não há ou está ilegível. */
-function donoDoPerfilSalvo(salvo: string | null): Pick<UsuarioResumo, 'id' | 'papel'> | null {
+/** O perfil salvo (texto do AsyncStorage) com o dono; nulo se não há ou está ilegível. */
+function perfilComDono(salvo: string | null): Perfil | null {
   if (!salvo) return null;
   try {
-    const { usuario } = JSON.parse(salvo) as Partial<Perfil>;
-    return usuario?.id ? usuario : null;
+    const perfil = JSON.parse(salvo) as Perfil;
+    return perfil.usuario?.id ? perfil : null;
   } catch {
     return null;
   }
@@ -322,11 +353,12 @@ async function comAvisoNoCelular(perfil: Perfil | null): Promise<boolean> {
   return perfil?.usuario.papel === 'ALUNO' && perfil.pushHabilitado === true && (await avisoNoCelularLigado(perfil.usuario.id));
 }
 
-/** Treinador que registra o token do push de atenção (C7): a mesma regra do `SincronizarPushDoTreinador`. */
-function treinadorRecebeAtencao(perfil: Perfil | null): boolean {
-  return perfil?.usuario.papel === 'TREINADOR' && recebePushDeAtencao({
+/** Treinador que registra o token do push da equipe (C7): a mesma regra do `SincronizarPushDoTreinador`. */
+function treinadorRecebePush(perfil: Perfil | null): boolean {
+  return perfil?.usuario.papel === 'TREINADOR' && recebePushDaEquipe({
     os: Platform.OS, pushHabilitado: perfil.pushHabilitado === true, regrasAtencaoHabilitada: perfil.regrasAtencaoHabilitada === true,
     podeVer: conferirPermissao(perfil.permissoes, 'ATUALIZACAO_LER') && conferirPermissao(perfil.permissoes, 'ALUNO_SENSIVEL_LER'),
+    atendeInteressados: conferirPermissao(perfil.permissoes, 'INSCRICAO_LER'),
   });
 }
 
@@ -336,7 +368,7 @@ function treinadorRecebeAtencao(perfil: Perfil | null): boolean {
  */
 async function registrarPushDepoisDeMudarASenha(perfil: Perfil | null): Promise<void> {
   if (await comAvisoNoCelular(perfil)) await registrarPushDoAparelho().catch(() => undefined);
-  else if (treinadorRecebeAtencao(perfil)) await registrarPushDoTreinador().catch(() => undefined);
+  else if (treinadorRecebePush(perfil)) await registrarPushDoTreinador().catch(() => undefined);
 }
 
 /**
@@ -358,6 +390,7 @@ function recarregarSeTrocouDeConta() {
 }
 
 export function SessaoProvider({ children }: { children: ReactNode }) {
+  const hoje = useHojeEmBrasilia();
   const [situacao, setSituacao] = useState<Situacao>('carregando');
   const [perfil, setPerfil] = useState<Perfil | null>(null);
   const [prazoTeste, setPrazoTeste] = useState<ValorSessao['prazoTeste']>(null);
@@ -424,28 +457,37 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
   // a mesma execução. O id vem da ref na hora da chamada, não de uma cópia do registro do callback. Se a sessão já
   // está sendo encerrada como `recusada` e a pessoa pede "Sair", este segundo pedido roda depois, para apagar também a
   // fila que a recusa preservou.
-  const encerrando = useRef<{ motivo: MotivoDoEncerramento; usuarioId: string | undefined; execucao: Promise<void> } | null>(null);
-  const iniciarEncerramento = useCallback((motivo: MotivoDoEncerramento, usuarioId: string | undefined, forcarLimpezaDesktop = false): Promise<void> => {
+  const encerrando = useRef<{ motivo: MotivoDoEncerramento; usuarioId: string | undefined; conta: ContaDoBancoDesktop | null; execucao: Promise<void> } | null>(null);
+  const iniciarEncerramento = useCallback((motivo: MotivoDoEncerramento, usuarioId: string | undefined, conta: ContaDoBancoDesktop | null, apagarBanco: boolean): Promise<void> => {
     const execucao = (async () => {
       // `AlunoProvider` fora da árvore (acesso pausado, termos por aceitar): ninguém registrou a limpeza nem avisou da fila não
       // enviada, então sai tudo menos ela, como na sessão recusada.
       const papel = perfilAtual.current?.usuario.papel;
       const alunoSemProvedor = papel === 'ALUNO' && limpezasDoAluno.current.size === 0;
+      const retirado = ehDesktop() && fimDefinitivoDaSessao() === 'retirado';
+      const compartilhado = ehDesktop() && (await lerComputadorCompartilhadoDesktop());
+      // Desktop: sessão recusada só pede novo login e não apara os dados do aluno: a fila e os rascunhos ficam no banco
+      // cifrado; fotos e vídeos ficam no IndexedDB, fora dele.
+      const guardar = ehDesktop() && motivo === 'recusada' && !compartilhado;
+      // O "Sair" sem `AlunoProvider` preserva a fila (abaixo), que no desktop mora no banco.
+      const apagar = apagarBanco || retirado || (motivo === 'sair' && !alunoSemProvedor);
+      // Marcado antes de a credencial sair: se o app fechar no meio, a próxima abertura termina.
+      if (ehDesktop() && apagar && conta) await marcarBancoAApagar(conta);
       try {
         await apagarDadosDaSessaoLocal({
           usuarioId,
           motivo,
           limparSessaoLocal,
           removerPerfilSalvo: () => AsyncStorage.removeItem(CHAVE_PERFIL),
-          limpezas: limpezas.current,
+          limpezas: guardar ? [...limpezas.current].filter((limpeza) => !limpezasDoAluno.current.has(limpeza)) : limpezas.current,
         });
-        if (alunoSemProvedor && usuarioId) await limparDadosDoAluno(usuarioId, 'recusada').catch(() => undefined);
+        if (alunoSemProvedor && usuarioId && !guardar) await limparDadosDoAluno(usuarioId, retirado ? 'sair' : 'recusada').catch(() => undefined);
         // Na tela de bloqueio o `LembretesDoTreinador`, que registra esta limpeza, não está montado.
         if (papel === 'TREINADOR' && usuarioId) await encerrarLembretesDeCompromisso(usuarioId).catch(() => undefined);
         // PDFs e exportação LGPD gravados para o compartilhar: nada de dado de aluno sobrando no cache.
         try { apagarArquivosTemporarios(); } catch { /* sem a pasta, nada a apagar */ }
       } finally {
-        await fecharBancoDesktopAoEncerrar(motivo, forcarLimpezaDesktop);
+        await encerrarBancoDesktop(conta, apagar);
         // Mesmo se apagar falhar, a pessoa sai: manter a tela aberta com a sessão morta é pior.
         limparLogosEmMemoria();
         cacheImagensDesktop.limparTudo();
@@ -459,15 +501,17 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
     })().finally(() => {
       encerrando.current = null;
     });
-    encerrando.current = { motivo, usuarioId, execucao };
+    encerrando.current = { motivo, usuarioId, conta, execucao };
     return execucao;
   }, []);
   const encerrarLocal = useCallback(
-    (motivo: MotivoDoEncerramento, forcarLimpezaDesktop = false): Promise<void> => {
+    (pedido: MotivoDoEncerramento, apagarBanco = false): Promise<void> => {
+      // Desktop: acesso retirado pela API, ou "Sair" em outra janela, vale como "Sair" nesta.
+      const motivo = ehDesktop() && fimDefinitivoDaSessao() ? 'sair' : pedido;
       const andamento = encerrando.current;
-      if (!andamento) return iniciarEncerramento(motivo, perfilAtual.current?.usuario.id, forcarLimpezaDesktop);
+      if (!andamento) return iniciarEncerramento(motivo, perfilAtual.current?.usuario.id, contaDoBanco(perfilAtual.current), apagarBanco);
       if (motivo === 'sair' && andamento.motivo === 'recusada') {
-        return andamento.execucao.then(() => iniciarEncerramento('sair', andamento.usuarioId, forcarLimpezaDesktop));
+        return andamento.execucao.then(() => iniciarEncerramento('sair', andamento.usuarioId, andamento.conta, apagarBanco));
       }
       return andamento.execucao;
     },
@@ -481,10 +525,13 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       // O refresh foi recusado (401/403) no meio do uso: sessão encerrada no servidor, sem a pessoa ter pedido. Apaga os
       // dados do aparelho como no "Sair", mas guarda os registros de treino ainda não enviados. Erro de rede ou 5xx
       // não chega aqui (o cliente só avisa quando o servidor recusa).
+      // Desktop sem perfil: a abertura do app (abaixo) cuida da própria recusa, com o perfil salvo ainda no lugar.
+      if (ehDesktop() && !perfilAtual.current) return;
       void encerrarLocal('recusada').then(recarregarSeTrocouDeConta, () => undefined);
     });
     (async () => {
       try {
+        if (ehDesktop()) await apagarBancosPendentes();
         const sessao = await renovarSessao();
         if (!ativo) return;
         if (sessao) {
@@ -494,14 +541,17 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
           // ausência: do aluno, apaga o que é dado sensível e guarda só a fila de registros não enviados; do treinador,
           // cancela os lembretes de compromisso agendados no aparelho.
           const salvo = await AsyncStorage.getItem(CHAVE_PERFIL).catch(() => null);
+          const anterior = perfilComDono(salvo);
+          const dono = anterior?.usuario;
+          const retirado = ehDesktop() && fimDefinitivoDaSessao() === 'retirado';
+          // Antes de o perfil salvo sair: é dele que vem a conta.
+          if (retirado) await encerrarBancoDesktop(contaDoBanco(anterior), true);
           await AsyncStorage.removeItem(CHAVE_PERFIL).catch(() => undefined);
-          const dono = donoDoPerfilSalvo(salvo);
-          if (dono?.papel === 'ALUNO') await limparDadosDoAluno(dono.id, 'recusada').catch(() => undefined);
+          const compartilhado = ehDesktop() && (await lerComputadorCompartilhadoDesktop());
+          const guardar = ehDesktop() && !retirado && !compartilhado;
+          if (dono?.papel === 'ALUNO' && !guardar) await limparDadosDoAluno(dono.id, retirado ? 'sair' : 'recusada').catch(() => undefined);
           else if (dono?.papel === 'TREINADOR') await encerrarLembretesDeCompromisso(dono.id).catch(() => undefined);
-          if (ehDesktop() && salvo) {
-            await fecharBancoDesktopAoEncerrar('recusada', true);
-            cacheImagensDesktop.limparTudo();
-          }
+          if (ehDesktop() && salvo) cacheImagensDesktop.limparTudo();
           if (!ativo) return;
           setSituacao('anonimo');
         }
@@ -770,6 +820,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       pagarNoIos:perfil?.pagarNoIos===true,
       pagarNoAndroid:perfil?.pagarNoAndroid===true,
       cicloHabilitado:perfil?.cicloHabilitado===true,
+      cicloPeloSexo:perfil?.cicloPeloSexo!==false,
       retornoHabilitado:perfil?.retornoHabilitado===true,
       vitrineHabilitada:perfil?.vitrineHabilitada===true,
       lojaHabilitada:perfil?.lojaHabilitada===true,
@@ -799,7 +850,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       modoDoEditorDaConta:perfil?.modoDoEditor??null,
       acessoPausado:perfil?.acessoPausado===true,
       // Pelo dia de Brasília também sem internet: o prazo salvo no aparelho fecha no dia certo.
-      acessoEncerrado:perfil?.acessoEncerrado===true||prazoVenceu(perfil?.acessoAte,hojeEmBrasilia())?perfil?.acessoOrigem??'LIBERACAO':null,
+      acessoEncerrado:perfil?.acessoEncerrado===true||prazoVenceu(perfil?.acessoAte,hoje)?perfil?.acessoOrigem??'LIBERACAO':null,
       contratoPendenteVencido:perfil?.contratosHabilitados===true&&perfil?.contratoPendenteVencido===true,
       testeEncerrado:perfil?.testeEncerrado===true,
       testeJaUsado:perfil?.testeEncerrado===true&&perfil?.testeJaUsado===true,
@@ -848,6 +899,11 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
           await encerrarLocal('sair');
           return;
         }
+        // Desktop: a exclusão fica marcada antes de qualquer chamada, e antes de a credencial sair (`sairDaApi`). O aluno
+        // sem o `AlunoProvider` preserva o banco (mesma regra do encerramento).
+        const conta = contaDoBanco(perfilAtual.current);
+        const preservaAFila = perfilAtual.current?.usuario.papel === 'ALUNO' && limpezasDoAluno.current.size === 0;
+        if (ehDesktop() && conta && !preservaAFila) await marcarBancoAApagar(conta);
         // Aluno que ligou o aviso neste aparelho: apaga o token dele na API enquanto a sessão ainda vale, mesmo com a chave
         // da plataforma desligada depois. Quem não ligou nem toca no Expo. Falha ou demora não bloqueiam a saída (o token sem
         // uso vence sozinho no servidor em 30 dias).
@@ -872,7 +928,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
         };
       },
     }),
-    [situacao, perfil, prazoTeste, offline, abrir, abrirOuEscolher, encerrarLocal,recarregarPerfil,relerAoTrocarDeTela,aceitarTermos,concluirDadosCobranca,atualizarMarca],
+    [situacao, perfil, prazoTeste, offline, abrir, abrirOuEscolher, encerrarLocal,recarregarPerfil,relerAoTrocarDeTela,aceitarTermos,concluirDadosCobranca,atualizarMarca,hoje],
   );
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;

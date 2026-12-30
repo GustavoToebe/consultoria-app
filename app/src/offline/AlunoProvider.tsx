@@ -378,6 +378,8 @@ interface ValorAluno {
   falhasDeAparelhos: AparelhoLocal[];
   sincronizarAgora: () => Promise<void>;
   tentarDeNovo: () => Promise<void>;
+  /** Baixa o plano de novo, se o último download não for de agora. */
+  atualizarPlano: () => Promise<void>;
 }
 
 const Contexto = createContext<ValorAluno | null>(null);
@@ -400,6 +402,9 @@ export interface SerieSalva extends SerieDigitada {
  * aparelho na hora e vai para o servidor depois. Envia 2 s depois de gravar, quando a rede volta, quando o app volta
  * para a frente, a cada 60 s se houver pendência e no "Sincronizar agora". Falha de rede espera 5 s, 15 s, 60 s, 5 min.
  */
+/** Ao voltar para o app, o plano é baixado de novo no máximo uma vez neste intervalo. */
+export const INTERVALO_ENTRE_DOWNLOADS_MS = 60_000;
+
 export function AlunoProvider({ usuarioId, children }: { usuarioId: string; children: ReactNode }) {
   const sessao = useSessao();
   const { atualizarMarca, offline: sessaoOffline, retornoHabilitado, recarregarPerfil, contratoPendenteVencido } = sessao;
@@ -831,7 +836,9 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     }
   }, [repositorio]);
 
+  const ultimoDownload = useRef(0);
   const baixarPacote = useCallback(async () => {
+    ultimoDownload.current = Date.now();
     // As conclusões não dependem do pacote: começam juntas (o mapa do Início espera por elas) e nunca falham para fora.
     const conclusoes = baixarSessoesConcluidas();
     const ultimas = baixarUltimasNotas();
@@ -846,8 +853,10 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       const novo = pacoteParaGuardar({ salvo: salvo?.pacote ?? null, novo: recebido, andamento: { registros, inicios, conclusoes, rascunhos: rascunhosRef.current }, hoje: hojeIso(), agora: new Date() });
       await repositorio.salvarPacote(novo);
       if(novo.atualizacao)await atualizarAtualizacao(novo.atualizacao);
-      setPacote(await repositorio.lerPacote());
-      // A marca vem depois da leitura: `salvarPacote` a limpa e `lerPacote` a põe de novo se o pacote novo também for recusado.
+      // Pacote num formato que este app não lê não entra: aqui volta o anterior, e a marca diz para atualizar o app.
+      const guardado = await repositorio.lerPacote();
+      setPacote(guardado);
+      // A marca vem depois da leitura: `lerPacote` também a põe quando o guardado já não é legível.
       setPacoteRecusado(await repositorio.lerPacoteRecusado());
       setErroPacote(null);
       atualizarMarca(novo.marca);
@@ -857,8 +866,10 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       await baixarAgua();
       await baixarMarcacoes();
       await baixarCardios();
-      await carregarSemanaDoServidor(hojeIso(), true, desdeDoPlano(novo.treino?.inicio ?? null));
+      await carregarSemanaDoServidor(hojeIso(), true, desdeDoPlano(guardado?.pacote.treino?.inicio ?? null));
     } catch (erro) {
+      // Falhou: a próxima volta ao app tenta de novo, sem esperar o intervalo.
+      ultimoDownload.current = 0;
       // A trava do contrato chegou antes do perfil: busca o /eu para a tela de assinar aparecer (sem esperar o `cliente`).
       if (ehContratoPendente(erro)) void recarregarPerfil().catch(() => undefined);
       // Sem conexão: segue com o pacote salvo. Sem pacote salvo, a tela explica.
@@ -915,6 +926,13 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       setMensagemEnvio(r.mensagem);
     }
   }, [sincronizador, repositorio, recarregarRegistros, baixarPacote, enviarMidias, enviarPlacas]);
+
+  /** O treinador pode ter publicado com o app aberto. Quem acabou de baixar (envio, abertura) não baixa de novo. */
+  const atualizarPlano = useCallback(async () => {
+    if (Date.now() - ultimoDownload.current >= INTERVALO_ENTRE_DOWNLOADS_MS) await baixarPacote();
+  }, [baixarPacote]);
+  /** App de volta à frente ou internet de volta: primeiro envia (o envio já baixa), depois baixa se ainda não baixou. */
+  const aoVoltar = useCallback(() => void sincronizar().finally(() => void atualizarPlano()), [sincronizar, atualizarPlano]);
 
   // Liga/desliga a chave. Na abertura quem baixa as conclusões é o `baixarPacote`; aqui só quando a chave vira `true`
   // depois (o /eu chegou com a sessão já aberta offline, ou voltou a ligar): baixa as conclusões do servidor e retoma o
@@ -992,25 +1010,29 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       setOnline(conectado);
       if (conectado && anterior === false) {
         falhasSeguidas.current = 0;
-        void sincronizar();
+        aoVoltar();
       }
       anterior = conectado;
     });
     const app = AppState.addEventListener('change', (estado) => {
-      if (estado === 'active') void sincronizar();
+      if (estado === 'active') aoVoltar();
     });
     return () => {
       cancelarRede();
       app.remove();
     };
-  }, [sincronizar]);
+  }, [aoVoltar]);
 
+  const estavaOffline = useRef(sessaoOffline);
   useEffect(() => {
-    if (!sessaoOffline) {
-      const relogio = setTimeout(() => void sincronizar(), 0);
+    if (sessaoOffline) estavaOffline.current = true;
+    else {
+      const voltou = estavaOffline.current;
+      estavaOffline.current = false;
+      const relogio = setTimeout(() => (voltou ? aoVoltar() : void sincronizar()), 0);
       return () => clearTimeout(relogio);
     }
-  }, [sessaoOffline, sincronizar]);
+  }, [sessaoOffline, sincronizar, aoVoltar]);
 
   // Chave desligada: as conclusões seguem no aparelho e na fila, mas ficam fora da conta (selo, Conta, "Sair", excluir conta).
   const { pendentes: pendentesDaFila, falhasDeConclusao, sessoesConcluidasNoAparelho } = useMemo(
@@ -1630,8 +1652,9 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       falhasDeAparelhos: aparelhos.filter((a) => a.situacao === 'FALHOU'),
       sincronizarAgora: sincronizar,
       tentarDeNovo,
+      atualizarPlano,
     };
-  }, [cardiosLocais, cardiosRemotos, salvarCardio, cardioEmAndamento, definirCardioEmAndamento, aparelhos, alterarAparelhos, resolverConflitoDoAparelho, placas, definirPlacas, atualizacao,atualizarAtualizacao,descanso, iniciarDescanso, reservarDescanso, cancelarDescansoDe, ajustarDescanso, pularDescanso, repositorio, escolhida, escolherPasta, pacote, mobilidade, demonstracoes, carregando, erroPacote, pacoteRecusado, registros, doServidor, mobilidadeLocal, marcasDoServidor, marcarMobilidade, aguaLocal, aguaDoServidor, marcarAgua, preferenciaDeAgua, definirPreferenciaDeAgua, marcacaoDaDieta, marcacoesLocais, conclusoesLocais, conclusoesDoServidor, conclusoesLidas, totalDoServidor, inicios, retornoHabilitado, sessoesConcluidasNoAparelho, falhasDeConclusao, concluirTreino, reabrirTreino, iniciarTreino, moverTreinoParaHoje, descartarTreino, descartarAndamento, notasLocais, ultimasNotas, notasDoServidor, midiasLocais, salvarNotaDoExercicio, adicionarMidia, reenviarMidia, removerMidia, carregarSemanaDoServidor, semanaDoAparelho, cargas, pendentes, envio, mensagemEnvio, online, registrar, salvarCargaDeTrabalho, rascunhos, salvarRascunhoDaSerie, salvarPreenchidas, descartarRascunhos, sincronizar, tentarDeNovo]);
+  }, [cardiosLocais, cardiosRemotos, salvarCardio, cardioEmAndamento, definirCardioEmAndamento, aparelhos, alterarAparelhos, resolverConflitoDoAparelho, placas, definirPlacas, atualizacao,atualizarAtualizacao,descanso, iniciarDescanso, reservarDescanso, cancelarDescansoDe, ajustarDescanso, pularDescanso, repositorio, escolhida, escolherPasta, pacote, mobilidade, demonstracoes, carregando, erroPacote, pacoteRecusado, registros, doServidor, mobilidadeLocal, marcasDoServidor, marcarMobilidade, aguaLocal, aguaDoServidor, marcarAgua, preferenciaDeAgua, definirPreferenciaDeAgua, marcacaoDaDieta, marcacoesLocais, conclusoesLocais, conclusoesDoServidor, conclusoesLidas, totalDoServidor, inicios, retornoHabilitado, sessoesConcluidasNoAparelho, falhasDeConclusao, concluirTreino, reabrirTreino, iniciarTreino, moverTreinoParaHoje, descartarTreino, descartarAndamento, notasLocais, ultimasNotas, notasDoServidor, midiasLocais, salvarNotaDoExercicio, adicionarMidia, reenviarMidia, removerMidia, carregarSemanaDoServidor, semanaDoAparelho, cargas, pendentes, envio, mensagemEnvio, online, registrar, salvarCargaDeTrabalho, rascunhos, salvarRascunhoDaSerie, salvarPreenchidas, descartarRascunhos, sincronizar, tentarDeNovo, atualizarPlano]);
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 }
@@ -1642,16 +1665,20 @@ export function useAluno(): ValorAluno {
   return valor;
 }
 
-const SEM_APARELHOS = { aparelhos: [] as AparelhoLocal[], alterar: async () => undefined, resolverConflito: async () => undefined };
+const SEM_APARELHOS = { aparelhos: [] as AparelhoLocal[], alterar: async () => undefined, resolverConflito: async () => undefined, registros: [], rascunhos: {}, painel: null };
 
 /** A memória de aparelhos; fora do `AlunoProvider` ("ver como o aluno") fica vazia e nada é gravado. */
 export function useAparelhosDoAluno(): {
   aparelhos: AparelhoLocal[];
   alterar: ValorAluno['alterarAparelhos'];
   resolverConflito: ValorAluno['resolverConflitoDoAparelho'];
+  /** O que se sabe do que já foi feito: é o que diz se uma posição da alavanca pode sair (`posicoesUsadas`). */
+  registros: readonly RegistroLocal[];
+  rascunhos: RascunhosDeSerie;
+  painel: PacoteSalvo['pacote'] | null;
 } {
   const valor = useContext(Contexto);
-  return valor ? { aparelhos: valor.aparelhos, alterar: valor.alterarAparelhos, resolverConflito: valor.resolverConflitoDoAparelho } : SEM_APARELHOS;
+  return valor ? { aparelhos: valor.aparelhos, alterar: valor.alterarAparelhos, resolverConflito: valor.resolverConflitoDoAparelho, registros: valor.registros, rascunhos: valor.rascunhosDeSerie, painel: valor.pacote?.pacote ?? null } : SEM_APARELHOS;
 }
 
 /** Atalho da tela do exercício: a escolha de placas dele e como mudá-la (sem `exercicioId` não há preferência). */

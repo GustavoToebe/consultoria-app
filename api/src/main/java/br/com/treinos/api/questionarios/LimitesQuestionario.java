@@ -46,6 +46,8 @@ public final class LimitesQuestionario {
     public static final int TEXTO_LONGO_CAPACIDADE = 2000;
     /** Resposta do TEXTO com destino OBJETIVO: o tamanho de {@code aluno.objetivo} (o mesmo do cadastro na ficha). */
     public static final int OBJETIVO_TAMANHO = 200;
+    /** Profissão: o tamanho de {@code aluno.profissao} (o mesmo do cadastro na ficha). */
+    public static final int PROFISSAO_TAMANHO = 80;
     /** Resposta do TEXTO com destino CPF: o CPF formatado (123.456.789-09) tem 14 caracteres, o tamanho de {@code aluno.cpf}. */
     public static final int CPF_TAMANHO = 14;
     /**

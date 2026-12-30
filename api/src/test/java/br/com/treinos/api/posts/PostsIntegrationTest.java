@@ -3,6 +3,8 @@ package br.com.treinos.api.posts;
 import br.com.treinos.api.arte.VagaDeDesenho;
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.agente.AgenteProvedorIndisponivelException;
+import br.com.treinos.api.agente.ModeloDoOver;
+import br.com.treinos.api.agente.MotoresDoOver;
 import br.com.treinos.api.agente.ProvedorDoAgente;
 import br.com.treinos.api.agente.ProvedorDoAgenteDeTeste;
 import br.com.treinos.api.equipe.CatalogoPermissoes;
@@ -23,12 +25,16 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import javax.imageio.ImageIO;
+import javax.sql.DataSource;
 import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Function;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -66,6 +72,7 @@ class PostsIntegrationTest extends AbstractIntegrationTest {
     @Autowired private JsonMapper json;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private GeracaoDePostService geracao;
+    @Autowired private DataSource dataSource;
 
     private ApiDeTeste api;
     private JsonNode admin;
@@ -301,6 +308,32 @@ class PostsIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void usarEsteEstiloEmTudoGuardaOPadraoSoDaConsultoriaENaoMexeNosPosts() throws Exception {
+        String id = criar(admin).get("id").asString();
+        JsonNode vizinho = api.novoTreinador();
+        assertThat(api.get("/consultoria", admin, 200).at("/marca/estiloDosPosts").asString()).isEqualTo("MINIMALISTA");
+
+        api.put("/posts/estilo-padrao", membro(Set.of("POST_ALTERAR")), Map.of("estilo", "NEON"), 204);
+        assertThat(api.get("/consultoria", admin, 200).at("/marca/estiloDosPosts").asString()).isEqualTo("NEON");
+        assertThat(api.get("/consultoria", vizinho, 200).at("/marca/estiloDosPosts").asString()).isEqualTo("MINIMALISTA");
+        JsonNode antigo = api.get("/posts/" + id, admin, 200);
+        assertThat(antigo.at("/documento/estilo").asString()).isEqualTo("MINIMALISTA");
+        assertThat(antigo.get("versao").asLong()).isZero();
+
+        for (Map<String, String> ruim : List.of(Map.of("estilo", "TEXTO"), Map.of("estilo", "ROSA"), Map.<String, String>of())) {
+            assertThat(api.put("/posts/estilo-padrao", admin, ruim, 422).get("codigo").asString()).isEqualTo("POST_INVALIDO");
+        }
+        api.put("/posts/estilo-padrao", membro(Set.of("TREINO_LER")), Map.of("estilo", "IMPACTO"), 403);
+
+        // O post no Neon volta como foi e sai no arquivo com o fundo quase preto, sejam quais forem as cores dele.
+        Map<String, Object> documento = documento(List.of(pagina("Título", "LISO", null)));
+        documento.put("estilo", "NEON");
+        String neon = api.post("/posts", admin, comDocumento(documento, null), 200).get("id").asString();
+        assertThat(api.get("/posts/" + neon, admin, 200).at("/documento/estilo").asString()).isEqualTo("NEON");
+        perto(imagem(exportar(neon, admin, "FEED")), new Color(0x07090A));
+    }
+
+    @Test
     void outraConsultoriaNaoVeNemMexe() throws Exception {
         String id = criar(admin).get("id").asString();
         String foto = enviarImagem(id, admin, FotosDeTeste.jpeg(Color.GREEN), 200).get("id").asString();
@@ -330,6 +363,8 @@ class PostsIntegrationTest extends AbstractIntegrationTest {
         api.get("/posts", sem, 403);
         api.post("/posts", sem, corpo("#111318", "#C8102E", List.of(pagina("", "LISO", null)), null), 403);
         api.post("/posts/" + id + "/exportar", sem, null, 403);
+        api.post("/posts/logos/previas", sem, Map.of("nome", "Aurora"), 403);
+        api.post("/posts/logos/arquivo", sem, Map.of("nome", "Aurora", "modelo", "NEON"), 403);
         // Só os posts não dá direito a gastar os créditos do assistente.
         JsonNode semAgente = membro(Set.of("POST_ALTERAR"));
         api.get("/posts/geracao/consumo", semAgente, 403);
@@ -469,6 +504,88 @@ class PostsIntegrationTest extends AbstractIntegrationTest {
             assertThat(falhou.get("legenda").asString()).isEqualTo("Legenda do post");
         }
         assertThat(usados()).isZero();
+    }
+
+    @Test
+    void aForcaEscolheOModeloOPrevistoEOPrecoDoPost() throws Exception {
+        for (var caso : Map.of("RAPIDO", List.of(2, 5), "EQUILIBRADO", List.of(32, 99), "FORTE", List.of(64, 268)).entrySet()) {
+            JsonNode previsto = api.get("/posts/geracao/consumo?paginas=10&forca=" + caso.getKey(), admin, 200);
+            assertThat(List.of(previsto.get("minimo").asInt(), previsto.get("maximo").asInt())).isEqualTo(caso.getValue());
+            assertThat(previsto.get("forca").asString()).isEqualTo(caso.getKey());
+        }
+        api.get("/posts/geracao/consumo?forca=claude-opus-5-6", admin, 422);
+        // o padrão é o da consultoria, e só o dela
+        api.put("/agente/configuracao", admin, Map.of("forca", "FORTE"), 200);
+        assertThat(api.get("/posts/geracao/consumo", admin, 200).get("forca").asString()).isEqualTo("FORTE");
+        assertThat(api.get("/posts/geracao/consumo", api.novoTreinador(), 200).get("forca").asString()).isEqualTo("EQUILIBRADO");
+
+        // sem saldo para o Forte: recusa antes de chamar, sem trocar de força
+        String id = criar(admin).get("id").asString();
+        Map<String, Object> forte = new HashMap<>(pedido(UUID.randomUUID(), "Bastidores", ler(id).get("versao").asLong()));
+        assertThat(codigo("/posts/" + id + "/gerar", forte)).isEqualTo("CREDITOS_IA_INSUFICIENTES_PARA_A_FORCA");
+        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS).isEmpty();
+        assertThat(usados()).isZero();
+
+        List<MotoresDoOver.Motor> motores = new CopyOnWriteArrayList<>();
+        Function<ProvedorDoAgente.Pedido, ProvedorDoAgente.Resposta> escreve = p -> {
+            motores.add(p.motor());
+            return ProvedorDoAgenteDeTeste.texto(TEXTO_DA_IA);
+        };
+        // só neste post
+        forte.put("forca", "RAPIDO");
+        ProvedorDoAgenteDeTeste.ROTEIRO.addLast(escreve);
+        api.post("/posts/" + id + "/gerar", admin, forte, 200);
+        assertThat(esperar(id).at("/geracao/forca").asString()).isEqualTo("RAPIDO");
+        assertThat(usados()).isEqualTo(1);
+
+        jdbc.update("update agente_saldo set saldo_avulso = 500 where consultoria_id = "
+                + "(select consultoria_id from usuario where id = ?::uuid)", admin.path("usuario").path("id").asString());
+        forte.put("chave", UUID.randomUUID().toString());
+        forte.put("versao", ler(id).get("versao").asLong());
+        forte.put("forca", "FORTE");
+        ProvedorDoAgenteDeTeste.ROTEIRO.addLast(escreve);
+        api.post("/posts/" + id + "/gerar", admin, forte, 200);
+        assertThat(esperar(id).at("/geracao/creditos").asLong()).isEqualTo(8);
+
+        // refazer sem dizer a força segue a do post, mesmo com outro padrão
+        api.put("/agente/configuracao", admin, Map.of("forca", "EQUILIBRADO"), 200);
+        ProvedorDoAgenteDeTeste.ROTEIRO.addLast(p -> {
+            motores.add(p.motor());
+            return ProvedorDoAgenteDeTeste.texto("{\"tipo\":\"CAPA\",\"titulo\":\"Outra capa\"}");
+        });
+        api.post("/posts/" + id + "/paginas/0/refazer", admin, Map.of("chave", UUID.randomUUID(), "versao", ler(id).get("versao").asLong()), 200);
+        esperar(id);
+        var opus = new MotoresDoOver.Motor(ModeloDoOver.OPUS, "medium");
+        assertThat(motores).containsExactly(new MotoresDoOver.Motor(ModeloDoOver.HAIKU, "high"), opus, opus);
+    }
+
+    @Test
+    void oForteComOSaldoEmUsoPorOutroPedidoEsperaATravaEmVezDeFalhar() throws Exception {
+        String id = criar(admin).get("id").asString();
+        gerar(id, UUID.randomUUID(), "Bastidores");
+        String dono = "consultoria_id = (select consultoria_id from usuario where id = '" + admin.path("usuario").path("id").asString() + "')";
+        jdbc.update("update agente_saldo set saldo_avulso = 500 where " + dono);
+        Map<String, Object> forte = new HashMap<>(pedido(UUID.randomUUID(), "Bastidores", ler(id).get("versao").asLong()));
+        forte.put("forca", "FORTE");
+        ProvedorDoAgenteDeTeste.ROTEIRO.addLast(p -> ProvedorDoAgenteDeTeste.texto(TEXTO_DA_IA));
+
+        // outro pedido segura o saldo e o muda enquanto este chega
+        try (var outro = dataSource.getConnection(); var sql = outro.createStatement()) {
+            outro.setAutoCommit(false);
+            sql.executeUpdate("update agente_saldo set versao = versao + 1 where " + dono);
+            var resposta = CompletableFuture.supplyAsync(() -> {
+                try {
+                    return api.post("/posts/" + id + "/gerar", admin, forte, 200);
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+            await().atMost(Duration.ofSeconds(20)).until(() ->
+                    jdbc.queryForObject("select count(*) from pg_locks where not granted", Integer.class) > 0);
+            outro.commit();
+            resposta.get(20, TimeUnit.SECONDS);
+        }
+        esperar(id);
     }
 
     private static Map<String, Object> pedido(UUID chave, String ideia) {

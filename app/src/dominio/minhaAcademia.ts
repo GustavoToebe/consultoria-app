@@ -45,6 +45,9 @@ export function errosDaAcademia(f: FormularioDaAcademia): ErrosDaAcademia {
   return erros;
 }
 
+/** A academia com as anilhas de "Minhas anilhas" (a tela do treino); o resto do cadastro fica como estava. */
+export const comAnilhasDaAcademia = (a: Academia | null, anilhasKg: readonly number[]): Academia | null => normalizarAcademia({ ...a, anilhasKg });
+
 /** A academia que o formulário salva; tudo vazio = sem academia (`null`, a sugestão de sempre). */
 export function academiaDoFormulario(f: FormularioDaAcademia): Academia | null {
   return normalizarAcademia({

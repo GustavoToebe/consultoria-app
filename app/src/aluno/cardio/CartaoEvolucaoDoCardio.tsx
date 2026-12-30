@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ErroApi } from '../../api/cliente';
-import { hojeEmBrasilia } from '../../dominio/financeiro';
 import { useAluno } from '../../offline/AlunoProvider';
 import { espaco } from '../../tema/tokens';
 import { Cartao } from '../../ui/Cartao';
@@ -10,6 +9,7 @@ import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro, Vazio } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { Texto } from '../../ui/Texto';
+import { useHojeEmBrasilia } from '../useDiaDeHoje';
 import { EvolucaoDoCardio } from './EvolucaoDoCardio';
 import { useHistoricoDoCardio } from './useHistoricoDoCardio';
 
@@ -20,8 +20,8 @@ const VAZIO = 'Os totais, os recordes e os gráficos aparecem depois do primeiro
  * internet, ou enquanto a busca falha, mostra o que há aqui e diz que é parcial.
  */
 export function CartaoEvolucaoDoCardio({ naFolha = false }: { naFolha?: boolean }) {
+  const hoje = useHojeEmBrasilia();
   const { cardios, online } = useAluno();
-  const hoje = hojeEmBrasilia();
   const { completo, erro, recarregar } = useHistoricoDoCardio();
   const semInternet = !completo && (!online || (erro instanceof ErroApi && erro.semConexao));
   const comErro = !completo && !!erro && !semInternet;

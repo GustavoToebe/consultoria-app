@@ -290,6 +290,12 @@ ci('inscricao_imagem_na_pergunta_e_na_opcao', so(P('e', 'ESCOLHA_UNICA', { image
 ci('inscricao_destinos', so(P('o', 'TEXTO', { destino: 'OBJETIVO' }), DCPF('c'), DTEL('f'), DSEXO('s')),
   ['secoes[0].perguntas[0].destino', 'secoes[0].perguntas[1].destino', 'secoes[0].perguntas[2].destino', 'secoes[0].perguntas[3].destino']);
 ci('inscricao_destino_nascimento', so(DNASC()), ['secoes[0].perguntas[0].destino']);
+// Profissão: o único destino que também vale na inscrição; TEXTO e um por formulário.
+const DPROF = (id = 'p') => P(id, 'TEXTO', { destino: 'PROFISSAO' });
+ci('inscricao_destino_profissao_ok', so(DPROF()));
+ci('inscricao_destino_profissao_repetido', so(DPROF('a'), DPROF('b')), ['secoes[0].perguntas[1].destino']);
+ca('destino_profissao_ok', so(DPROF()));
+ca('destino_profissao_tipo_errado', so(P('p', 'TEXTO_LONGO', { destino: 'PROFISSAO' })), ['secoes[0].perguntas[0].destino']);
 ci('inscricao_ajuda_automatica', so(P('t', 'TEXTO', { ajudaAutomatica: 'MEDIA_DIAS_TREINO' })), ['secoes[0].perguntas[0].ajudaAutomatica']);
 // O padrão de inscrição que a V050 cria em toda consultoria (a mesma pergunta "Observação").
 ci('inscricao_padrao_da_v050', JSON.parse(readFileSync(`${RAIZ}/api/src/main/resources/db/migration/V050__inscricao_com_perguntas_proprias.sql`, 'utf8')
@@ -501,6 +507,9 @@ const OB = (extra = {}) => ({ id: 'o', tipo: 'TEXTO', rotulo: 'o', obrigatoria: 
 r('objetivo_200_ok', Q(OB()), { o: 'x'.repeat(200) });
 r('objetivo_201', Q(OB()), { o: 'x'.repeat(201) }, ['o']);
 r('texto_sem_destino_500_ok', Q(TX('t')), { t: 'x'.repeat(500) });
+const PF = () => OB({ destino: 'PROFISSAO' });
+r('profissao_80_ok', Q(PF()), { o: 'x'.repeat(80) });
+r('profissao_81', Q(PF()), { o: 'x'.repeat(81) }, ['o']);
 
 // CPF, telefone e endereço que alimentam o cadastro (dados fictícios; os CPFs têm dígitos verificadores corretos).
 const CP = (extra = {}) => ({ id: 'c', tipo: 'TEXTO', rotulo: 'c', obrigatoria: false, destino: 'CPF', ...extra });
@@ -653,7 +662,7 @@ const limites = {
   notaMaxPadrao: 10, rotuloPontaTamanho: 40, descricaoSecaoTamanho: 4000, linhasMinimo: 1, linhasMaximo: 30, colunasMinimo: 2, colunasMaximo: 10,
   textoInformativoTamanho: 4000, declaracaoTamanho: 200, telefoneTamanho: 25, telefoneDigitosMinimo: 10,
   telefoneDigitosMaximo: 13, emailTamanho: 254, dataAnoMinimo: 1900, dataAnosAFrente: 5, imagemBytes: 300000, imagemLado: 1600,
-  objetivoTamanho: 200, cpfTamanho: 14, enderecoCepTamanho: 9, enderecoLogradouroTamanho: 200, enderecoNumeroTamanho: 20,
+  objetivoTamanho: 200, profissaoTamanho: 80, cpfTamanho: 14, enderecoCepTamanho: 9, enderecoLogradouroTamanho: 200, enderecoNumeroTamanho: 20,
   enderecoComplementoTamanho: 100, enderecoBairroTamanho: 100, enderecoCidadeTamanho: 100, enderecoUfTamanho: 2,
 };
 writeFileSync(`${SAIDA}/limites.json`, JSON.stringify(limites, null, 1) + '\n');

@@ -1,7 +1,7 @@
 // agenda: editor unificado (30/11)
 import { formularioDeEventoNovo, pedidoDoEvento } from './agendaEvento';
 import {
-  ATALHOS_DE_DURACAO, duracaoDoFim, erroDoHorarioGuardado, FIM_ANTES_DO_INICIO, MESMO_DIA, horarioAoSairDoDiaInteiro, LIMITES_DO_HORARIO, mascaraDaHora, opcoesDoFimDoTipo,
+  duracaoDoFim, erroDoHorarioGuardado, FIM_ANTES_DO_INICIO, MESMO_DIA, horarioAoSairDoDiaInteiro, LIMITES_DO_HORARIO, mascaraDaHora, opcoesDoFimDoTipo,
 } from './agendaHorario';
 import { fimDaHora } from './agendaPresencial';
 
@@ -58,9 +58,9 @@ describe('lista de apoio e horário guardado', () => {
     expect(erroDoHorarioGuardado('compromisso', '23:00', '60')).toBeNull(); // termina às 00:00, o fim do dia
     expect(erroDoHorarioGuardado('evento', '23:30', '60')).toBeNull();
   });
-  it('atalhos de duração: 30 min, 45 min, 1 h e 1h30, todos dentro dos dois limites', () => {
-    expect(ATALHOS_DE_DURACAO.map((a) => [a.minutos, a.rotulo])).toEqual([[30, '30 min'], [45, '45 min'], [60, '1 h'], [90, '1h30']]);
-    expect(ATALHOS_DE_DURACAO.every((a) => a.minutos <= LIMITES_DO_HORARIO.compromisso.duracaoMaxima)).toBe(true);
+  it('a lista do fim traz as durações dos antigos botões: 30 min, 45 min, 1 h e 1h30', () => {
+    const duracoes = opcoesDoFimDoTipo('compromisso', '09:00').map((o) => o.valor);
+    expect(duracoes).toEqual(expect.arrayContaining(['30', '45', '60', '90']));
   });
 });
 

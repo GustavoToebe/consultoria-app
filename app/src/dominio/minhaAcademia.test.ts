@@ -1,4 +1,4 @@
-import { academiaDoFormulario, errosDaAcademia, formularioDaAcademia } from './minhaAcademia';
+import { academiaDoFormulario, comAnilhasDaAcademia, errosDaAcademia, formularioDaAcademia } from './minhaAcademia';
 
 describe('formulário da Minha academia', () => {
   it('sem academia começa com as anilhas sugeridas; com academia, volta ao que foi salvo', () => {
@@ -20,5 +20,11 @@ describe('formulário da Minha academia', () => {
 
   it('desmarcar tudo tira a academia', () => {
     expect(academiaDoFormulario({ ...formularioDaAcademia(null), anilhas: [] })).toBeNull();
+  });
+
+  it('"Minhas anilhas" troca só as anilhas: pilha e halteres ficam', () => {
+    const salva = { anilhasKg: [20, 10], pilha: { passoKg: 5, maximoKg: 100, auxiliaresKg: [1] }, halteresKg: [2, 4] };
+    expect(comAnilhasDaAcademia(salva, [25, 15])).toEqual({ ...salva, anilhasKg: [25, 15] });
+    expect(comAnilhasDaAcademia(null, [20, 5])).toEqual({ anilhasKg: [20, 5], pilha: { passoKg: null, maximoKg: null, auxiliaresKg: [] }, halteresKg: [] });
   });
 });

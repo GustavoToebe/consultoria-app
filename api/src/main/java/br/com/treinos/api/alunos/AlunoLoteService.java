@@ -75,18 +75,19 @@ public class AlunoLoteService {
             long chegando = selecionados.stream().filter(Aluno::isAtivo).filter(a -> !novo.equals(a.getResponsavelId())).count();
             limiteDoTreinador.exigirVaga(novo, chegando, null);
         }
-        int alterados = 0;
+        List<UUID> alterados = new ArrayList<>();
         for (Aluno aluno : selecionados) {
             UUID anterior = aluno.getResponsavelId();
             alunoService.definirResponsavel(aluno, responsavelId);
             if (!Objects.equals(anterior, aluno.getResponsavelId())) {
                 alunos.save(aluno);
                 auditoria.registrarEvento("ALUNO_RESPONSAVEL_ALTERADO", "ALUNO", aluno.getId(), "Alterou o responsável do aluno.");
-                alterados++;
+                alterados.add(aluno.getId());
             }
         }
         alunos.flush();
-        return new Resultado(selecionados.size(), alterados, List.of());
+        alunoService.avisarNovoResponsavel(responsavelId, alterados);
+        return new Resultado(selecionados.size(), alterados.size(), List.of());
     }
 
     /** {@code questionarioId} nulo devolve os alunos ao padrão da consultoria. */

@@ -36,6 +36,10 @@ public class PostException extends ApiException {
         return ("POST_IA_RECUSOU".equals(codigo) ? iaRecusou() : iaFalhou()).getMessage();
     }
 
+    static PostException nomeDaLogo(String mensagem) {
+        return new PostException(HttpStatus.UNPROCESSABLE_CONTENT, mensagem, "LOGO_NOME_INVALIDO");
+    }
+
     static PostException semRevisao() {
         return new PostException(HttpStatus.CONFLICT, "Confira o texto que a IA escreveu antes de baixar.", "POST_SEM_REVISAO");
     }

@@ -23,7 +23,7 @@ import { useSessao } from '../../sessao/SessaoProvider';
 import { ALVO_TOQUE, espaco, LARGURA_EDITOR } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { useTema } from '../../tema/TemaProvider';
-import { AlcaDeArraste, ItemArrastavel, ListaArrastavel, useArrasteDaLista } from '../../ui/ArrasteDaLista';
+import { AlcaDeArraste, ItemArrastavel, ListaArrastavel } from '../../ui/ArrasteDaLista';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { Esqueleto } from '../../ui/Esqueleto';
@@ -48,7 +48,6 @@ import { BlocoAdicionar, BotaoDoBloco } from '../plano/BlocoAdicionar';
 import { BotaoDeEstadoDaValidacao } from '../plano/BotaoDeEstadoDaValidacao';
 import { ComColunas } from '../plano/ColunasDoEditor';
 import { FaixaDoPlanoDoAluno, useNomeDoAluno } from '../plano/FaixaDoPlano';
-import { ItemDaListaDoEditor } from '../plano/ItemDaListaDoEditor';
 import { PainelRecolhivel, usePainelRecolhivel } from '../plano/PainelRecolhivel';
 import { NumerosDoTrilho, TrilhoDoPainel, type ItemDoTrilho } from '../plano/TrilhoDoPainel';
 import { TelaDaVisualizacao, visibilidadeDoEstado } from '../plano/TelaDaVisualizacao';
@@ -60,13 +59,14 @@ import { trilhaDoPlano } from '../plano/trilha';
 import { usePlanoEditor } from '../plano/usePlanoEditor';
 import { useVoltarParaAPasta } from '../plano/VoltarParaAPasta';
 import { ESPERA_DA_SELECAO } from '../treino/ContadoresDoTreino';
-import { CartaoRefeicao, contagensDasRefeicoes, idDaRefeicao, resumoDaRefeicao, tituloDaRefeicao } from './CartaoRefeicao';
+import { CartaoRefeicao, contagensDasRefeicoes, idDaRefeicao, tituloDaRefeicao } from './CartaoRefeicao';
 import { ComplementoNoEditor, ComplementosDaDieta } from './ComplementosDaDieta';
 import { ComplementosEmLeitura } from './ComplementosEmLeitura';
 import { ConfiguracaoDoPlanoDaDieta } from './ConfiguracaoDoPlanoDaDieta';
 import { type FolhaDaDieta, FolhasDaDieta } from './FolhasDaDieta';
 import { ItemDoComplemento } from './ItemDoComplemento';
 import { LapisDoNome } from './NomeDoModeloDeDieta';
+import { ListaDeRefeicoes } from './ListaDeRefeicoes';
 import { RefeicaoEmLeitura } from './RefeicaoEmLeitura';
 import { TotalDoDia } from './TotalDoDia';
 import { ResumoDaSemanaDaDieta } from './ResumoDaSemanaDaDieta';
@@ -604,40 +604,6 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita, 
     <TelaDoEditor colunas={!unica} cabecalhoRola cabecalho={cabecalho} barra={cabecalhoUnico ? null : topoDoModelo(false)}>{corpo}</TelaDoEditor>
   ) : (
     <ConteudoDaMoldura colunas={!unica}>{topoDoAluno}{corpo}</ConteudoDaMoldura>
-  );
-}
-
-/**
- * Lista (mestre) das refeições em duas colunas: um item por refeição, com a alça de arrastar (arrastar, 18/11). Soltar
- * leva a refeição pela mesma regra das setas (`moverPara`, de uma casa em uma); as setas ficam no ⋯ da refeição.
- */
-function ListaDeRefeicoes({ refs, escolhidaUid, comErro, aoEscolher, aoSoltar, leitura }: {
-  refs: Refeicao[];
-  /** O editor em leitura: sem a alça de arrastar nem o selo "Editando". */
-  leitura: boolean;
-  /** Nulo: um complemento está na coluna do editor. */
-  escolhidaUid: string | null;
-  comErro: ReadonlySet<string>;
-  aoEscolher: (uid: string) => void;
-  aoSoltar: (de: number, para: number) => () => void;
-}) {
-  const arraste = useArrasteDaLista({ total: refs.length, aoSoltar });
-  return (
-    <View style={estilos.itens} role="group" accessibilityLabel="Refeições do plano">
-      {refs.map((r, ri) => {
-        const tituloDaLinha = tituloDaRefeicao(r, ri);
-        const resumo = resumoDaRefeicao(r);
-        const problema = comErro.has(r.uid);
-        return (
-          <ItemArrastavel key={r.uid} arraste={arraste} indice={ri}>
-            <ItemDaListaDoEditor numero={ri + 1} titulo={tituloDaLinha} linha={resumo} escolhido={r.uid === escolhidaUid}
-              comProblema={problema} selo={problema ? { texto: 'Corrigir', tipo: 'perigo' } : undefined}
-              rotulo={`Refeição ${ri + 1} de ${refs.length}: ${tituloDaLinha}${problema ? ', corrigir' : ''}. ${resumo}`}
-              aoEscolher={() => aoEscolher(r.uid)} alca={leitura ? undefined : <AlcaDeArraste arraste={arraste} indice={ri} />} leitura={leitura} />
-          </ItemArrastavel>
-        );
-      })}
-    </View>
   );
 }
 

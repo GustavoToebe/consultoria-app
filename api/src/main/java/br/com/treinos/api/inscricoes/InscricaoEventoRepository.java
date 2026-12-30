@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -33,6 +34,11 @@ public interface InscricaoEventoRepository extends JpaRepository<InscricaoEvento
             + "group by i.id, i.criadaEm")
     List<PrimeiroContato> primeirosContatos(Instant inicio, Instant fim, TipoEvento mensagem, TipoEvento etapa,
                                             Pageable limite);
+
+    /** Quais destas têm um evento deste tipo no ciclo atual. */
+    @Query("select e.inscricaoId from InscricaoEvento e join Inscricao i on i.id = e.inscricaoId "
+            + "and i.consultoriaId = e.consultoriaId where i.id in :ids and e.ciclo = i.ciclo and e.tipo = :tipo")
+    List<UUID> comEventoNoCiclo(TipoEvento tipo, Collection<UUID> ids);
 
     @Query("select new br.com.treinos.api.inscricoes.InscricaoEventoRepository$PorChave(e.para, e.motivo, count(e)) "
             + "from InscricaoEvento e where e.tipo = :tipo and e.criadoEm >= :inicio and e.criadoEm < :fim "

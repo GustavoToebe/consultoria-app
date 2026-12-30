@@ -62,6 +62,7 @@ public class AuthService {
     private final AlunoRepository alunos;
     private final PasswordEncoder passwordEncoder;
     private final Autenticador autenticador;
+    private final AcessoRetirado acessoRetirado;
     private final Mfa mfa;
     private final EscolhaDeContaRepositorio escolhas;
     private volatile String hashFalso;
@@ -128,7 +129,9 @@ public class AuthService {
                        br.com.treinos.api.integracao.SuporteService suporte,
                        br.com.treinos.api.agente.AgenteDisponibilidade agente,
                        br.com.treinos.api.alunos.PoliticaDeAcesso politicaDeAcesso,
-                       br.com.treinos.api.versao.BloqueioDoAndroid bloqueioDoAndroid) {
+                       br.com.treinos.api.versao.BloqueioDoAndroid bloqueioDoAndroid,
+                       AcessoRetirado acessoRetirado) {
+        this.acessoRetirado = acessoRetirado;
         this.bloqueioDoAndroid = bloqueioDoAndroid;
         this.politicaDeAcesso = politicaDeAcesso;
         this.agente = agente;
@@ -338,15 +341,21 @@ public class AuthService {
 
     public Sessao renovar(String refreshTokenBruto, String ip) {
         // A conferência da consultoria roda dentro da rotação: se ela recusar, o refresh antigo continua valendo.
-        Autenticador.Sessao sessao = autenticador.renovar(refreshTokenBruto, ip, sujeito -> {
-            Usuario usuario = carregar(sujeito);
-            if (usuario.isTrocarSenha()) { // não deveria acontecer: definir a senha provisória já encerra as sessões
-                throw new UnauthorizedException(SESSAO_INVALIDA);
-            }
-            liberarAcesso(usuario, true);
-            return Map.of();
-        });
-        return montar(carregar(sessao.sujeito()), sessao);
+        try {
+            Autenticador.Sessao sessao = autenticador.renovar(refreshTokenBruto, ip, sujeito -> {
+                Usuario usuario = carregar(sujeito);
+                if (usuario.isTrocarSenha()) { // não deveria acontecer: definir a senha provisória já encerra as sessões
+                    throw new UnauthorizedException(SESSAO_INVALIDA);
+                }
+                liberarAcesso(usuario, true);
+                return Map.of();
+            });
+            return montar(carregar(sessao.sujeito()), sessao);
+        } catch (UnauthorizedException recusada) {
+            // Todo 401 da renovação leva código: o app de computador só encerra a sessão com ele (um HTML de borda não é recusa).
+            throw new UnauthorizedException(recusada.getMessage(),
+                    acessoRetirado.foiRetirado(refreshTokenBruto) ? "ACESSO_RETIRADO" : "SESSAO_EXPIRADA");
+        }
     }
 
     public void sair(String refreshTokenBruto) {

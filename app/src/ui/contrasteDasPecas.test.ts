@@ -1,7 +1,7 @@
 import { aparenciaDoChip, superficiesDoChip } from '../dominio/corDaTag';
 import { coresComBordasReforcadas, coresComContraste } from '../dominio/preferencias';
 import { COR_DAS_TAGS } from '../dominio/tagsDeAluno';
-import { coresDaFase } from '../aluno/cardio/coresDaFase';
+import { coresDaFase } from './coresDaFase';
 import { aparenciaDoIndicador } from './aparenciaDoIndicador';
 import { coresDoBotaoDePerigo } from './botaoDePerigo';
 import { superficiePintada } from './superficiePintada';
@@ -518,6 +518,8 @@ describe.each(BASES)('fase do cardio intervalado no tema %s', (_nome, base, escu
           expect(contraste(contorno, fundo)).toBeGreaterThanOrEqual(3);
         }
         expect(contraste(contorno, cores.fundo)).toBeGreaterThanOrEqual(3);
+        // As barras do `DesenhoDoTreino`: no "Para o aluno" (`superficie2`) e na prévia da receita (`superficie`).
+        for (const atras of [cores.superficie, cores.superficie2]) expect(contraste(contorno, atras)).toBeGreaterThanOrEqual(3);
       }
       // Pausado, o número fica em `textoSuave` no cartão neutro; o anel da meta e as barras da semana usam `informacao`.
       expect(contraste(cores.textoSuave, cores.superficie)).toBeGreaterThanOrEqual(4.5);

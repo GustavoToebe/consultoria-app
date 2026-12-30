@@ -1,0 +1,29 @@
+import { Platform, Share } from 'react-native';
+
+import { compartilharFoiCancelado } from '../../dominio/convidarAmigo';
+import { linkDoProfissional } from '../../dominio/paginaDoProfissional';
+import { useAviso } from '../../ui/Aviso';
+import { copiarOuFalhar } from '../../ui/copiarOuFalhar';
+
+/**
+ * "Copiar link" e "Compartilhar" da página do profissional (a página e o editor). Na web, com a origem aberta. Sem a folha do sistema,
+ * ou se ela recusar (o navegador de dentro do Instagram), compartilhar copia; se nem copiar der, o aviso mostra o link.
+ */
+export function useLinkDaPagina(codigo: string, nome: string) {
+  const { avisar } = useAviso();
+  const link = linkDoProfissional(codigo, Platform.OS === 'web' ? window.location.origin : undefined);
+  const copiar = () => copiarOuFalhar(link).then(
+    () => avisar('Link copiado.', 'sucesso'),
+    () => avisar(`Não foi possível copiar. O link é ${link}`, 'neutro'),
+  );
+  const compartilhar = async () => {
+    try {
+      if (Platform.OS !== 'web') await Share.share({ message: link });
+      else if (typeof navigator.share === 'function') await navigator.share({ title: nome, url: link });
+      else await copiar();
+    } catch (e) {
+      if (!compartilharFoiCancelado(e)) await copiar();
+    }
+  };
+  return { link, copiar, compartilhar };
+}

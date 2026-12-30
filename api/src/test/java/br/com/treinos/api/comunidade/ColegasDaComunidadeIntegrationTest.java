@@ -212,7 +212,7 @@ class ColegasDaComunidadeIntegrationTest extends AbstractIntegrationTest {
         // A não tem data: não participa e não vê; B, o próprio, vê o dele.
         assertThat(api.get(caminho, loginA, 200).has("ranking")).isFalse();
         JsonNode proprio = api.get(caminho, loginB, 200).get("ranking");
-        assertThat(campos(proprio)).containsExactlyInAnyOrder("periodo", "xp", "posicao");
+        assertThat(campos(proprio)).containsExactlyInAnyOrder("periodo", "xp", "posicao", "preTemporada");
         assertThat(proprio.get("xp").asLong()).isPositive();
         assertThat(proprio.get("posicao").asInt()).isEqualTo(1);
 

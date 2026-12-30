@@ -1,9 +1,9 @@
 import { Image } from 'expo-image';
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Rect, Text as SvgTexto } from 'react-native-svg';
+import Svg, { Defs, G, RadialGradient, Rect, Stop, Text as SvgTexto } from 'react-native-svg';
 
-import { ajustarTexto, DESFOQUE_DA_ARTE, SOMBRA_DO_DESFOQUE, type Arte, type FonteDaArte, type Retangulo, type TextoDaArte } from '../dominio/arte';
+import { ajustarTexto, DESFOQUE_DA_ARTE, SOMBRA_DO_DESFOQUE, type Arte, type BrilhoDaArte, type FonteDaArte, type Retangulo, type TextoDaArte } from '../dominio/arte';
 import { FAMILIA_SERIFADA, useFamiliaCarregada } from '../tema/fontesDaMarca';
 import { fontes } from '../tema/tokens';
 import { FAMILIAS } from '../ui/MarcaTitulo';
@@ -46,6 +46,9 @@ export function PreviaDaArte({ arte, largura, nome, logoUrl, aoMedirLogo, foto, 
   return (
     <View role="group" accessibilityLabel={nome} style={[estilos.quadro, { width: largura, height: altura, backgroundColor: arte.fundo }]}>
       {arte.elementos.map((e, i) => {
+        if (e.tipo === 'halo') {
+          return <Halo key={i} lugar={e.lugar} cor={e.cor} opacidade={e.opacidade / 100} largura={largura} altura={altura} proporcao={`0 0 ${arte.largura} ${arte.altura}`} />;
+        }
         if (e.tipo === 'foto') {
           return foto(e.indice, { ...naTela(e.lugar), borderRadius: e.raio * escala, backgroundColor: '#000' }, e.lugar);
         }
@@ -82,10 +85,30 @@ export function PreviaDaArte({ arte, largura, nome, logoUrl, aoMedirLogo, foto, 
         }
         const texto = ajustarTexto(e);
         return (
-          <LinhasDeTexto key={i} fonte={e.fonte} cor={e.cor} tamanho={texto.tamanho} linhas={texto.linhas} {...ancora(e)}
+          <LinhasDeTexto key={i} fonte={e.fonte} cor={e.cor} brilho={e.brilho} tamanho={texto.tamanho} linhas={texto.linhas} {...ancora(e)}
             largura={largura} altura={altura} proporcao={`0 0 ${arte.largura} ${arte.altura}`} />
         );
       })}
+    </View>
+  );
+}
+
+/** As paradas do degradê são as do arquivo (`RenderizadorDeArte.desenharHalo`): cheio no meio, 40% disso na metade do caminho. */
+function Halo({ lugar, cor, opacidade, largura, altura, proporcao }: { lugar: Retangulo; cor: string; opacidade: number; largura: number; altura: number; proporcao: string }) {
+  // Várias prévias na mesma página: cada uma com o seu degradê. Os ":" do `useId` não valem em `url(#...)`.
+  const id = `halo-${useId().replace(/[^A-Za-z0-9]/g, '')}`;
+  return (
+    <View pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
+      <Svg width={largura} height={altura} viewBox={proporcao}>
+        <Defs>
+          <RadialGradient id={id} cx="50%" cy="50%" r="50%">
+            <Stop offset="0" stopColor={cor} stopOpacity={opacidade} />
+            <Stop offset="0.5" stopColor={cor} stopOpacity={opacidade * 0.4} />
+            <Stop offset="1" stopColor={cor} stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Rect x={lugar.x} y={lugar.y} width={lugar.largura} height={lugar.altura} fill={`url(#${id})`} />
+      </Svg>
     </View>
   );
 }
@@ -98,16 +121,23 @@ function ancora({ lugar, alinhar }: TextoDaArte): { x: number; ancorado: 'start'
 }
 
 /** As linhas na linha de base do arquivo (SVG: o `Text` do React Native não deixa escolher a base). O `nome` do grupo já as lê. */
-function LinhasDeTexto({ fonte, cor, tamanho, linhas, x, ancorado, largura, altura, proporcao }: {
-  fonte: FonteDaArte; cor: string; tamanho: number; linhas: { texto: string; base: number }[]; x: number; ancorado: 'start' | 'middle' | 'end'; largura: number; altura: number; proporcao: string;
+function LinhasDeTexto({ fonte, cor, brilho, tamanho, linhas, x, ancorado, largura, altura, proporcao }: {
+  fonte: FonteDaArte; cor: string; brilho?: BrilhoDaArte; tamanho: number; linhas: { texto: string; base: number }[]; x: number; ancorado: 'start' | 'middle' | 'end'; largura: number; altura: number; proporcao: string;
 }) {
   const familia = useFamiliaCarregada(FAMILIAS_DA_ARTE[fonte]);
+  const escrever = (traco: object) => linhas.map((linha, i) => (
+    <SvgTexto key={i} x={x} y={linha.base} fontSize={tamanho} fontFamily={familia} textAnchor={ancorado} {...traco}>{linha.texto}</SvgTexto>
+  ));
   return (
     <View pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
       <Svg width={largura} height={altura} viewBox={proporcao}>
-        {linhas.map((linha, i) => (
-          <SvgTexto key={i} x={x} y={linha.base} fontSize={tamanho} fontFamily={familia} fill={cor} textAnchor={ancorado}>{linha.texto}</SvgTexto>
-        ))}
+        {/* A opacidade é do grupo: os contornos de letras vizinhas não somam, como no arquivo. Do mais largo ao mais fino. */}
+        {brilho ? Array.from({ length: brilho.camadas }, (_, i) => (
+          <G key={`brilho-${i}`} opacity={brilho.opacidade / 100}>
+            {escrever({ fill: 'none', stroke: brilho.cor, strokeWidth: (2 * brilho.raio * (brilho.camadas - i)) / brilho.camadas, strokeLinejoin: 'round', strokeLinecap: 'round' })}
+          </G>
+        )) : null}
+        {escrever({ fill: cor })}
       </Svg>
     </View>
   );

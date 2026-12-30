@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import type { ResponsavelEquipe } from '../../api/equipeTipos';
-import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
 import { dataDaTelaNaFaixa, erroDaData } from '../../dominio/datasValidas';
 import { dataParaTela, somarDias } from '../../dominio/formatos';
 import { ATALHOS_DO_RETORNO, LIMITES_INSCRICAO } from '../../dominio/inscricoes';
@@ -27,6 +27,7 @@ export function FormularioDoRetorno({ inicial, rotuloSalvar, responsaveis, ocupa
   aoCancelar: () => void;
   aoSalvar: (corpo: CorpoDoRetorno) => void;
 }) {
+  const hoje = useHojeEmBrasilia();
   const [descricao, setDescricao] = useState(inicial.descricao);
   const [data, setData] = useState(inicial.data ? dataParaTela(inicial.data) : '');
   const [responsavelId, setResponsavelId] = useState(inicial.responsavelId ?? SEM_RESPONSAVEL);
@@ -34,7 +35,7 @@ export function FormularioDoRetorno({ inicial, rotuloSalvar, responsaveis, ocupa
   const iso = dataDaTelaNaFaixa(data, 'PLANEJAMENTO');
   const erroDescricao = !descricao.trim() ? 'Escreva o que fazer.' : null;
   const erroData = !iso ? erroDaData(data, 'Data do retorno', 'PLANEJAMENTO') ?? 'Informe a data.' : null;
-  const atalhos = ATALHOS_DO_RETORNO.map((a) => ({ valor: dataParaTela(somarDias(hojeEmBrasilia(), a.dias)), rotulo: a.rotulo }));
+  const atalhos = ATALHOS_DO_RETORNO.map((a) => ({ valor: dataParaTela(somarDias(hoje, a.dias)), rotulo: a.rotulo }));
   const salvar = () => {
     setTentou(true);
     if (erroDescricao || erroData || !iso) return;

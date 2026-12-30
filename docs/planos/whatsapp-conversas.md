@@ -75,9 +75,9 @@ Situação: Em andamento · Onde: worktree `consultoria-app-mensagens-2`, ramo `
   (`MetaCliente.VERSAO_DA_API`); os exemplos novos usam `v27.0`. Conferir o prazo da `v23.0` antes de ligar.
 
 ## Banco
-- V451 (PR 2, provisória): `whatsapp_conversas_evento` (caixa do webhook) e `whatsapp_conversas_envio` (fila de envio); só tabelas novas.
-- V441 `whatsapp_conversas_conexao`, V442 `whatsapp_conversa`, V443 `whatsapp_mensagem`: números **provisórios**, só tabelas novas
-  (classificador: `compativel`). Texto só em `texto_cifrado`; telefone e nome do contato em claro, como no cadastro do aluno (a busca e o
+- V620 (PR 2; era V451): `whatsapp_conversas_evento` (caixa do webhook) e `whatsapp_conversas_envio` (fila de envio); só tabelas novas.
+- V441 `whatsapp_conversas_conexao`, V442 `whatsapp_conversa`, V443 `whatsapp_mensagem`: já na `main` (PR 1), **não renumerar nem editar**;
+  só tabelas novas (classificador: `compativel`). Texto só em `texto_cifrado`; telefone e nome do contato em claro, como no cadastro do aluno (a busca e o
   casamento precisam deles).
 - Mídia, histórico e contatos escondidos entram nos PRs que os usam. Índice novo nestas três tabelas,
   depois do merge, sai `quebra`.
@@ -176,5 +176,5 @@ nome nunca no endereço.
   `b31043c70`, sem commit); testes das classes da área verdes.
   `typecheck`, `lint`, `jest` (inclusive a paridade do catálogo de permissões) e `mvn verify` inteiro ficam para o lote.
 - Próximo passo: revisão independente (migrations, tenant, permissão, webhook e LGPD) e fila de lotes; depois T-003 e as telas de T-005 e T-006.
-- Vale enquanto: a documentação da Meta acima (29/12/2026) e a base `35816b8fb`. Renumerar V441 a V443 e V451 no merge e ajustar o total
-  nos testes e em `docs/regras/api-migrations.md`.
+- Vale enquanto: a documentação da Meta acima (29/12/2026) e a `main` trazida em 30/12 (merge neste ramo). V441 a V443 são definitivas (já na `main`);
+  a antiga V451 virou V620, com o total nos testes e em `docs/regras/api-migrations.md` em 270.

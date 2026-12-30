@@ -1,12 +1,12 @@
 import { analisesEmUmaLinha, arranjoDosGrupos } from './colunasDeInteressados';
 
 describe('arranjoDosGrupos', () => {
-  it('15 numa linha, em duas, em três, ou empilhado, pela largura', () => {
-    // 15 × 200 + 11 × 12 + 3 × 24 = 3204; 8 × 200 + 6 × 12 + 24 = 1696; 7 × 200 + 5 × 12 + 24 = 1484.
-    expect(arranjoDosGrupos(3204)).toBe('umaLinha');
-    expect(arranjoDosGrupos(3203)).toBe('duasLinhas');
-    expect(arranjoDosGrupos(1696)).toBe('duasLinhas');
-    expect(arranjoDosGrupos(1695)).toBe('tresLinhas');
+  it('16 numa linha, em duas, em três, ou empilhado, pela largura', () => {
+    // 16 × 200 + 12 × 12 + 3 × 24 = 3416; 9 × 200 + 7 × 12 + 24 = 1908; 7 × 200 + 5 × 12 + 24 = 1484.
+    expect(arranjoDosGrupos(3416)).toBe('umaLinha');
+    expect(arranjoDosGrupos(3415)).toBe('duasLinhas');
+    expect(arranjoDosGrupos(1908)).toBe('duasLinhas');
+    expect(arranjoDosGrupos(1907)).toBe('tresLinhas');
     expect(arranjoDosGrupos(1484)).toBe('tresLinhas');
     expect(arranjoDosGrupos(1483)).toBe('empilhado');
     expect(arranjoDosGrupos(0)).toBe('empilhado');

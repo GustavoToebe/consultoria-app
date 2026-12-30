@@ -32,7 +32,8 @@ export function EscolhaDoResultado({ valor, aoMudar, erro }: Props) {
     <View style={[estilos.campo, erro ? { borderWidth: 1, borderColor: cores.perigo, borderRadius: RAIO, padding: espaco(1) } : null]} aria-invalid={!!erro}>
       <Texto variante="rotulo" cor={cores.texto}>{ROTULO}</Texto>
       <ToggleGroup type="single" role="radiogroup" accessibilityRole="radiogroup" accessibilityLabel={ROTULO} accessibilityHint={erro ?? undefined}
-        value={valor} onValueChange={(v) => { if (v === 'COMPLETA' || v === 'PARCIAL') aoMudar(v); }}
+        // Tocar na já marcada (a sugestão) chega sem valor e também é escolha do aluno: fica ela.
+        value={valor} onValueChange={(v) => aoMudar(v === 'COMPLETA' || v === 'PARCIAL' ? v : valor)}
         style={[estilos.trilha, { backgroundColor: cores.superficie2 }]}>
         {OPCOES.map((o) => {
           const ativo = o === valor;

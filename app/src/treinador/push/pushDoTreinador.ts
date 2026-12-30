@@ -62,24 +62,37 @@ export const DESTINO_DO_TOQUE_DE_COBRANCA = '/treinador/financeiro?aba=cobrancas
 /** O toque num push `pausa` ("Acesso pausado por atraso", `TipoDePush.ACESSO_PAUSADO`): os alunos com cobrança vencida. */
 export const DESTINO_DO_TOQUE_DE_PAUSA = '/treinador/alunos?emAtraso=true';
 
+/** O toque num push de interessado (`TipoDePush.INSCRICAO_NOVA` e `INSCRICAO_PAGA`) sem id: a lista (vários juntos). */
+export const DESTINO_DO_TOQUE_DE_INTERESSADO = '/treinador/interessados';
+/** O toque no resumo diário (`TipoDePush.RETORNOS_DO_DIA`): os seus retornos de hoje e atrasados. */
+export const DESTINO_DO_TOQUE_DE_RETORNOS = '/treinador/interessados?retornos=ATE_HOJE&meus=true';
+/** O toque num push `responsavel` (`TipoDePush.ALUNO_RECEBIDO`): os seus alunos. */
+export const DESTINO_DO_TOQUE_DE_ALUNOS_RECEBIDOS = '/treinador/alunos?meus=true';
+const ID_DA_INSCRICAO = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
 const DESTINOS_DO_TOQUE: Readonly<Record<string, string>> = {
   atencao: DESTINO_DO_TOQUE_DE_ATENCAO,
   nota: DESTINO_DO_TOQUE_DE_NOTA,
   cobranca: DESTINO_DO_TOQUE_DE_COBRANCA,
   pausa: DESTINO_DO_TOQUE_DE_PAUSA,
+  interessado: DESTINO_DO_TOQUE_DE_INTERESSADO,
+  retornos: DESTINO_DO_TOQUE_DE_RETORNOS,
+  responsavel: DESTINO_DO_TOQUE_DE_ALUNOS_RECEBIDOS,
   // Mensagem nova no WhatsApp: abre a lista, e nunca uma conversa (o push não diz qual).
   conversa: '/treinador/mensagens',
 };
 
 /**
- * Regra pura: só o toque no corpo (ação padrão) de um push `atencao`, `nota`, `cobranca`, `pausa` ou `conversa` leva ao destino; o resto
- * (compromisso, lembrete local) não.
+ * Regra pura: só o toque no corpo (ação padrão) de um push `atencao`, `nota`, `cobranca`, `pausa`, `conversa`, `interessado`, `retornos` ou
+ * `responsavel` leva ao destino; o resto (compromisso, lembrete local) não. O de um interessado só traz o id e abre a inscrição dele.
  */
 export function destinoDoToque(resposta: RespostaDoToque, acaoPadrao: string): string | null {
   if (resposta.actionIdentifier !== acaoPadrao) return null;
   const dados = resposta.notification.request.content.data;
-  const tipo = dados && typeof dados === 'object' ? (dados as { tipo?: unknown }).tipo : undefined;
-  return typeof tipo === 'string' && Object.hasOwn(DESTINOS_DO_TOQUE, tipo) ? DESTINOS_DO_TOQUE[tipo] : null;
+  const { tipo, inscricao } = (dados && typeof dados === 'object' ? dados : {}) as { tipo?: unknown; inscricao?: unknown };
+  if (typeof tipo !== 'string' || !Object.hasOwn(DESTINOS_DO_TOQUE, tipo)) return null;
+  return tipo === 'interessado' && typeof inscricao === 'string' && ID_DA_INSCRICAO.test(inscricao)
+    ? `${DESTINO_DO_TOQUE_DE_INTERESSADO}/${inscricao}` : DESTINOS_DO_TOQUE[tipo];
 }
 
 // O mesmo toque pode chegar pelo ouvinte e pela "última resposta" (app aberto pela notificação): navega uma vez só.

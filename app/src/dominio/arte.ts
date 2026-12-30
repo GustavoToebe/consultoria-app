@@ -27,6 +27,8 @@ export interface Retangulo {
 
 export type ElementoDaArte =
   | { tipo: 'forma'; lugar: Retangulo; cor: string; raio: number }
+  /** Luz difusa atrás de tudo: degradê radial na elipse do lugar, da cor no meio (`opacidade` em %) até sumir na borda. */
+  | { tipo: 'halo'; lugar: Retangulo; cor: string; opacidade: number }
   | { tipo: 'foto'; lugar: Retangulo; raio: number; indice: number }
   /** A foto `indice` inteira (girada, sem zoom nem centro) cobrindo o lugar, desfocada e escurecida: é fundo. */
   | { tipo: 'desfoque'; lugar: Retangulo; indice: number }
@@ -34,6 +36,12 @@ export type ElementoDaArte =
   | TextoDaArte;
 
 export type Alinhamento = 'ESQUERDA' | 'DIREITA';
+
+/**
+ * Brilho em volta das letras: `camadas` contornos da cor, um sobre o outro, cada um com a `opacidade` em %; o mais largo passa
+ * `raio` px do desenho da letra. Sem desfoque: a tela e o arquivo fazem a mesma conta.
+ */
+export interface BrilhoDaArte { cor: string; raio: number; camadas: number; opacidade: number }
 
 /**
  * No meio do lugar, ou encostado num lado com `alinhar`: o maior tamanho entre `minimo` e `maximo` que cabe em até `linhas`.
@@ -50,6 +58,7 @@ export interface TextoDaArte {
   linhas: number;
   alinhar?: Alinhamento;
   entrelinha?: number;
+  brilho?: BrilhoDaArte;
 }
 
 export interface Arte {

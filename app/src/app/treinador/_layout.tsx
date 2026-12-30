@@ -1,13 +1,17 @@
-import { BookOpen, CalendarDays, ChartColumn, CircleHelp, CircleUserRound, ClipboardCheck, ContactRound, FileSignature, GalleryHorizontalEnd, House, Inbox, MessagesSquare, NotebookTabs, Settings, UsersRound, Smile, Sparkles, Store, UserX, Wallet, Zap } from 'lucide-react-native';
+import { BookOpen, CalendarDays, ChartColumn, CircleHelp, CircleUserRound, ClipboardCheck, ContactRound, FileSignature, GalleryHorizontalEnd, House, Inbox, MessagesSquare, NotebookTabs, Settings, UsersRound, Smile, Rocket, Store, UserX, Wallet, Zap } from 'lucide-react-native';
 
 import { Navigator, Redirect, Slot, usePathname } from 'expo-router';
 import { Platform, View } from 'react-native';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { naOrdemDoMenu } from '../../dominio/gruposDoMenu';
 import { primeiraTelaPermitida } from '../../dominio/primeiraTela';
 import { telasDaOrigem, telasPermitidas } from '../../dominio/telas';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
+import { espaco } from '../../tema/tokens';
+import { Botao } from '../../ui/Botao';
+import { Alerta } from '../../ui/Estados';
 import { LembretesDoTreinador } from '../../treinador/agenda/lembretes/LembretesDoTreinador';
 import { SincronizarPushDoTreinador } from '../../treinador/push/SincronizarPushDoTreinador';
 import { revalidarContadoresDoMenu, useContadoresDoMenu } from '../../treinador/contadoresDoMenu';
@@ -17,6 +21,7 @@ import { podeAcessarTela } from '../../dominio/permissoes';
 import { GuardaDePermissao } from '../../ui/Permitido';
 import { useAviso } from '../../ui/Aviso';
 import { TarjaDoTeste } from '../../treinador/conta/TarjaDoTeste';
+import { JanelaDoFimDoTeste } from '../../treinador/conta/JanelaDoFimDoTeste';
 import { TelaTesteEncerrado } from '../../treinador/conta/TelaTesteEncerrado';
 import { ModalDadosCobrancaPendentes } from '../../treinador/conta/ModalDadosCobrancaPendentes';
 import { GuardaDePapel } from '../../ui/GuardaDePapel';
@@ -73,7 +78,7 @@ const ITENS: ItemMenu[] = naOrdemDoMenu<ItemMenu>([
   // Rodapé do menu lateral (acima da conta); no celular os três abrem pelo Perfil.
   { rotulo: 'Configurações', rotuloCurto: 'Ajustes', href: '/treinador/configuracoes', caminho: '/treinador/configuracoes', Icone: Settings, soLateral: true },
   { rotulo: 'Ajuda', href: '/treinador/ajuda', caminho: '/treinador/ajuda', Icone: CircleHelp, soLateral: true },
-  { rotulo: 'Novidades', href: '/treinador/novidades', caminho: '/treinador/novidades', Icone: Sparkles, soLateral: true },
+  { rotulo: 'Novidades', href: '/treinador/novidades', caminho: '/treinador/novidades', Icone: Rocket, soLateral: true },
   // A conta no rodapé do menu lateral é só da web; num tablet nativo largo o Perfil fica no rodapé do menu lateral.
   { rotulo: 'Perfil', href: '/treinador/perfil', caminho: '/treinador/perfil', Icone: CircleUserRound, soCelular: Platform.OS === 'web',
     tambemNoCelular: [...telasDaOrigem('/treinador/perfil'), ...telasDaOrigem('/treinador/configuracoes')] },
@@ -101,9 +106,28 @@ function SemInicio() {
  * que abre sem menu para assinar ou pagar. Quando o `/eu` volta sem o bloqueio, o app inteiro volta e avisa.
  */
 export default function LayoutTreinador() {
-  const {relerAoTrocarDeTela,testeEncerrado,pagamentoAtrasado,usuario}=useSessao();const caminho=usePathname();
+  const {relerAoTrocarDeTela,testeEncerrado,pagamentoAtrasado,usuario,prazoTeste,recarregarPerfil}=useSessao();const caminho=usePathname();
   const bloqueado=testeEncerrado||pagamentoAtrasado;
   const {avisar}=useAviso();
+  // O teste que acaba com o app aberto não troca a tela na hora: o que está escrito fica até a próxima navegação (ou o
+  // "Continuar"). Decidido no próprio render, porque num efeito a árvore já teria sido desmontada. Quem abre o app já
+  // bloqueado vai direto à tela do fim.
+  const dentro=!!usuario;
+  const [visto,setVisto]=useState({dentro,testeEncerrado});
+  const [seguraEm,setSeguraEm]=useState<string|null>(null);
+  if(visto.dentro!==dentro||visto.testeEncerrado!==testeEncerrado){
+    setVisto({dentro,testeEncerrado});
+    setSeguraEm(testeEncerrado&&visto.dentro&&!visto.testeEncerrado?caminho:null);
+  } else if(seguraEm!==null&&seguraEm!==caminho) setSeguraEm(null);
+  const segurando=testeEncerrado&&seguraEm===caminho;
+  // O prazo zerou com o app aberto: pergunta ao servidor na hora, sem esperar a próxima troca de tela.
+  useEffect(()=>{
+    if(!prazoTeste||bloqueado) return;
+    const resta=prazoTeste.fim-prazoTeste.servidor-(performance.now()-prazoTeste.ancora);
+    if(resta<=0) return;
+    const relogio=setTimeout(()=>void recarregarPerfil().catch(()=>undefined),Math.min(resta+1000,2_147_000_000));
+    return ()=>clearTimeout(relogio);
+  },[prazoTeste,bloqueado,recarregarPerfil]);
   // Permissão nova do perfil vale na próxima tela, sem F5 (R1130-C27/C28): relê o `/eu` a cada troca de caminho, com piso de
   // 10 s e nunca offline. No teste encerrado o menu não monta, então esta é a releitura que tira o bloqueio depois de pagar,
   // sem recarregar; com o menu montado, a do `LayoutComMenu` basta.
@@ -113,8 +137,17 @@ export default function LayoutTreinador() {
     if(estavaBloqueado.current&&!bloqueado&&usuario) avisar('O acesso da consultoria está liberado.','sucesso');
     estavaBloqueado.current=bloqueado;
   },[bloqueado,usuario,avisar]);
-  if(bloqueado) return <Navigator><GuardaDePapel papel="TREINADOR"><View style={{ flex: 1 }}><View style={{ flex: 1 }}><AreaDoTesteEncerrado /></View><TarjaDoTeste lateral={web} /></View></GuardaDePapel></Navigator>;
-  return <LayoutComMenu />;
+  if(bloqueado&&!segurando) return <Navigator><GuardaDePapel papel="TREINADOR"><View style={{ flex: 1 }}><View style={{ flex: 1 }}><AreaDoTesteEncerrado /></View><TarjaDoTeste lateral={web} /></View></GuardaDePapel></Navigator>;
+  return <LayoutComMenu faixa={segurando?<FaixaDoFimDoTeste aoSeguir={()=>setSeguraEm(null)} />:null} />;
+}
+
+function FaixaDoFimDoTeste({aoSeguir}:{aoSeguir:()=>void}) {
+  const {top}=useSafeAreaInsets();
+  return <View role="alert" style={{ paddingTop: top + espaco(1), paddingHorizontal: espaco(1) }}>
+    <Alerta tom="atencao" texto="Seu teste acabou. Se você escreveu algo aqui e não salvou, copie antes de continuar.">
+      <View style={{ alignItems: 'flex-start' }}><Botao rotulo="Continuar" tipo="secundario" aoTocar={aoSeguir} /></View>
+    </Alerta>
+  </View>;
 }
 
 /** Decide pela rota do navegador, não pelo endereço: no voltar o endereço muda um quadro depois e a tela de trás montaria (e chamaria a API). */
@@ -123,7 +156,8 @@ function AreaDoTesteEncerrado() {
   return state.routes[state.index]?.name==='minha-conta' ? <GuardaDePermissao><Slot /></GuardaDePermissao> : <TelaTesteEncerrado />;
 }
 
-function LayoutComMenu() {
+/** `faixa`: o aviso do fim do teste, ao lado da do suporte; entra e sai sem remontar a tela aberta. */
+function LayoutComMenu({faixa}:{faixa:ReactNode}) {
   const {pode,usuario,pagamentosHabilitados,vitrineHabilitada,contratosHabilitados,soAlunosProprios,suporte,aoSair,relerAoTrocarDeTela,perfilEquipe,dadosCobrancaPendentes,offline}=useSessao();const {preferencias}=useTema();const caminho=usePathname();
   useLimparFavoritosAoSair();
   // O cache dos editores (só em memória: aluno, listas da pasta, bibliotecas, planos) some ao sair da conta.
@@ -180,7 +214,7 @@ function LayoutComMenu() {
       <ProvedorDoPasseio key={usuario?.id ?? ''} usuarioId={usuario?.id ?? ''} passos={usuario && !suporte && !dadosCobrancaPendentes ? GUIAS.treinador.passeio : []}>
         <ProvedorDeNovidades valor={novidades}>
         <ProvedorDoSino valor={sino}><ProvedorDoAgente><ContextoDoTopo.Provider value={TOPO}>
-        {dadosCobrancaPendentes ? <ModalDadosCobrancaPendentes /> : <JanelaDeNovidades key={usuario?.id ?? ''} />}
+        {dadosCobrancaPendentes ? <ModalDadosCobrancaPendentes /> : <><JanelaDeNovidades key={usuario?.id ?? ''} /><JanelaDoFimDoTeste key={`teste:${usuario?.id ?? ''}`} /></>}
         <ProvedorDaUnidadeDeCarga>
         {/* Busca global (Ctrl/Cmd+K em qualquer tela) e conta no menu lateral só na web; no celular a busca abre pelo Perfil. */}
         <ProvedorDaBuscaGlobal>
@@ -188,6 +222,7 @@ function LayoutComMenu() {
         {/* Sessão de suporte da Central: a faixa fica acima de tudo, em toda tela, enquanto ela durar. */}
         <View style={{ flex: 1 }}>
         <FaixaDoSuporte />
+        {faixa}
         <View style={{ flex: 1 }}>
         {/* "Instalar o app" fixo no rodapé, acima da conta (só aparece com como instalar neste navegador). */}
         <Navegacao rodape={<TarjaDoTeste />} rodapeLateral={<TarjaDoTeste lateral />} busca={web ? <BotaoDaBusca /> : undefined} conta={web ? <><ItemInstalarNoMenu /><CartaoDoUsuario atalhos={atalhosDaConta} /></> : undefined}

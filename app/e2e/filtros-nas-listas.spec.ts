@@ -4,7 +4,7 @@ import type { MembroEquipe, PerfilEquipe } from '../src/api/equipeTipos';
 import type { AtualizacaoDaLista, QuestionarioResumo } from '../src/api/tipos';
 import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso } from './api-falsa';
 import { fixarHoje } from './aluno';
-import { COBRANCA_ATRASADA, estadoFinanceiro, rotasDoFinanceiro, sessaoComFinanceiro } from './financeiro-falso';
+import { COBRANCA_ATRASADA, estadoFinanceiro, LANCAMENTO_SIMPLES, rotasDoFinanceiro, sessaoComFinanceiro } from './financeiro-falso';
 import { contagensFalsas, resumoFalso, rotasDaTela } from './inscricoes-falsas';
 
 /**
@@ -316,7 +316,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await fixarHoje(page);
       const lancamento = (n: number, descricao: string, categoria: string | null) => ({
         id: `l0000000-0000-4000-8000-00000000000${n}`, data: '2026-10-10', descricao, valorCentavos: 5_000, tipo: 'SAIDA' as const,
-        categoria, criadoEm: '2026-10-10T12:00:00Z', versao: 0,
+        categoria, criadoEm: '2026-10-10T12:00:00Z', versao: 0, ...LANCAMENTO_SIMPLES,
       });
       const estado = estadoFinanceiro({ lancamentos: [lancamento(1, 'Aluguel da sala', 'Aluguel, luz e água'), lancamento(2, 'Halteres', 'Equipamento')] });
       const { pedidos, naoTratadas, errosDaPagina } = await simularApi(page, {

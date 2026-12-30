@@ -56,7 +56,7 @@ public final class PrivacidadeDtos {
                              Secao<br.com.treinos.api.inscricoes.InscricaoDtos.InscricaoExportada> inscricao,
                              br.com.treinos.api.pagamentos.PagamentosDtos.FinanceiroExportado financeiro,
                              FotoPerfilExportada fotoDePerfil,
-                             br.com.treinos.api.ciclo.CicloDtos.CicloExportado cicloMenstrual,
+                             br.com.treinos.api.ciclo.CicloDtos.CicloDoTreinador cicloMenstrual,
                              Secao<br.com.treinos.api.agenda.AgendaDtos.CompromissoExportado> compromissos,
                              Secao<br.com.treinos.api.agenda.AgendaDtos.AvisoExportado> avisosDeCompromisso,
                              Secao<br.com.treinos.api.avaliacoes.AvaliacaoFisicaDtos.AvaliacaoResponse> avaliacoesFisicas,

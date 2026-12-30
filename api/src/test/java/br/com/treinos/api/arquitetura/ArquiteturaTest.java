@@ -139,6 +139,8 @@ class ArquiteturaTest {
      */
     private static final Set<String> SQL_NATIVO_PERMITIDO = Set.of(
             "br.com.treinos.api.auth.ContadorBanco",
+            // plataforma.refresh_token (sem tenant, só hash e sujeito): marca as sessões de quem perdeu o acesso e acha a marca pelo hash
+            "br.com.treinos.api.auth.AcessoRetirado",
             // V244: suspensão do Over (a linha global não tem consultoria; a leitura e a gravação filtram a consultoria atual)
             "br.com.treinos.api.agente.SuspensaoDoAgente",
             // V360: fila das fontes do Over (FOR UPDATE SKIP LOCKED) e retenção dos bytes temporários; consultoria_id em tudo
@@ -157,6 +159,8 @@ class ArquiteturaTest {
             "br.com.treinos.api.listadeespera.ListaDeEsperaRepositorio",
             // V299: temas de hoje dos posts (tabela global, iguais para todas as consultorias, sem dado de ninguém)
             "br.com.treinos.api.posts.TemaDoDiaRepositorio",
+            // V561: materiais da Central (tabelas globais, gravadas pelo job sem TenantContext; o treinador só lê)
+            "br.com.treinos.api.posts.MaterialRepositorio",
             "br.com.treinos.api.execucao.ExecucaoUpsert",
             // V368: registro de cardio (upsert pela chave natural ou pelo id, consultoria e aluno explícitos)
             "br.com.treinos.api.cardio.CardioUpsert",

@@ -7,7 +7,9 @@ import org.springframework.stereotype.Component;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -152,6 +154,42 @@ class PushRepositorio {
                 + "and exists (select 1 from push_token t where t.consultoria_id = u.consultoria_id and t.usuario_id = u.id) "
                 + "on conflict (consultoria_id, usuario_id, tipo, referencia) where situacao = 'PENDENTE' and reservado_por is null do nothing",
                 UUID.randomUUID(), tipo.name(), corpo, referencia, consultoriaId, usuarioId) > 0;
+    }
+
+    /**
+     * Aviso de interessados (V411) para o membro ATIVO com token; as permissões e a preferência já foram conferidas em Java, e o job
+     * confere de novo. A primeira sai na hora; a que chega menos de {@code minutos} depois de um envio espera o fim da janela, e
+     * as que esperam juntas saem num push só, com a quantidade. Roda na transação de quem chama.
+     */
+    void enfileirarDeInteressados(UUID consultoriaId, UUID usuarioId, TipoDePush tipo, UUID referencia, int minutos) {
+        jdbc.update("insert into push_envio (id, consultoria_id, usuario_id, tipo, referencia, proxima_tentativa) "
+                + "select ?, u.consultoria_id, u.id, ?, ?, greatest(now(), (select max(e.enviado_em) from push_envio e "
+                + "where e.consultoria_id = u.consultoria_id and e.usuario_id = u.id and e.tipo = ?) + make_interval(mins => ?)) "
+                + "from usuario u where u.consultoria_id = ? and u.id = ? and u.ativo and u.papel = 'TREINADOR' "
+                + "and exists (select 1 from push_token t where t.consultoria_id = u.consultoria_id and t.usuario_id = u.id) "
+                + "on conflict (consultoria_id, usuario_id, tipo, referencia) where situacao = 'PENDENTE' and reservado_por is null do nothing",
+                UUID.randomUUID(), tipo.name(), referencia, tipo.name(), minutos, consultoriaId, usuarioId);
+    }
+
+    /** Retornos de hoje ou atrasados, não concluídos, de inscrição em atendimento (parâmetros: consultoria e o dia). */
+    private static final String RETORNOS_ATE = "from inscricao_retorno r join inscricao i on i.consultoria_id = r.consultoria_id "
+            + "and i.id = r.inscricao_id where r.consultoria_id = ? and r.concluido_em is null and r.data <= ? "
+            + "and i.situacao in ('NOVA', 'EM_CONTATO', 'EM_NEGOCIACAO') ";
+
+    /** Quantos retornos até {@code hoje} cada responsável tem; a ordem fixa evita que duas instâncias se travem. */
+    Map<UUID, Integer> retornosPorResponsavel(UUID consultoriaId, LocalDate hoje) {
+        Map<UUID, Integer> porMembro = new LinkedHashMap<>();
+        jdbc.query("select r.responsavel_id, count(*) " + RETORNOS_ATE + "and r.responsavel_id is not null "
+                + "group by r.responsavel_id order by r.responsavel_id",
+                rs -> { porMembro.put(rs.getObject(1, UUID.class), rs.getInt(2)); }, consultoriaId, hoje);
+        return porMembro;
+    }
+
+    /** O mesmo, de um membro só: reconferido na hora do envio. */
+    int retornosPendentes(UUID consultoriaId, UUID usuarioId, LocalDate hoje) {
+        Integer n = jdbc.queryForObject("select count(*) " + RETORNOS_ATE + "and r.responsavel_id = ?", Integer.class,
+                consultoriaId, hoje, usuarioId);
+        return n == null ? 0 : n;
     }
 
     /** O nome do aluno (para o corpo do aviso de nota, que só leva o primeiro), ou nulo. */

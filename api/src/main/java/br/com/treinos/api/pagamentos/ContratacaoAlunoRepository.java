@@ -80,4 +80,8 @@ public interface ContratacaoAlunoRepository extends JpaRepository<ContratacaoAlu
             + "where c.encerradaEm >= :inicio and c.encerradaEm < :fim "
             + "and (:responsavelId is null or a.responsavelId = :responsavelId)")
     List<Instant> encerradasNaJanela(Instant inicio, Instant fim, UUID responsavelId);
+
+    @org.springframework.data.jpa.repository.Query("select c.alunoId from ContratacaoAluno c, PlanoComercial p "
+            + "where p.id = c.planoComercialId and c.situacao = :situacao and p.incluiTreino = false and c.alunoId in :alunoIds")
+    java.util.List<java.util.UUID> alunosSemTreino(java.util.Collection<java.util.UUID> alunoIds, ContratacaoAluno.Situacao situacao);
 }

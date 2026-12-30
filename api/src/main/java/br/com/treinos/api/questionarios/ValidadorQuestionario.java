@@ -266,13 +266,14 @@ public class ValidadorQuestionario {
     }
 
     /**
-     * Destino no perfil (só na anamnese): o tipo precisa alimentar o campo e cada campo vem de uma pergunta só, para o
+     * Destino no perfil (só na anamnese; na inscrição, só a profissão): o tipo precisa alimentar o campo e cada campo vem de uma pergunta só, para o
      * envio nunca ter de escolher entre duas respostas. {@code destinoData} só no PESO com destino.
      */
     private static void destino(ResultadoValidacao.Coletor c, Estado estado, Pergunta p, String cp) {
         DestinoNoPerfil d = p.destino();
         if (d != null) {
-            if (estado.finalidade != Finalidade.ANAMNESE) {
+            if (estado.finalidade != Finalidade.ANAMNESE
+                    && !(estado.finalidade == Finalidade.INSCRICAO && d == DestinoNoPerfil.PROFISSAO)) {
                 c.erro(cp + ".destino", "O campo do perfil só vale na anamnese.");
             } else if (!d.temEfeito()) {
                 c.erro(cp + ".destino", "O sistema ainda não grava este campo no cadastro do aluno.");

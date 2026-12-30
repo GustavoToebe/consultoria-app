@@ -20,10 +20,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
 /**
- * Medida e versão reduzida das fotos do mural. Só fluxos em memória (nenhum arquivo temporário com foto de aluno). A entrada
+ * Medida e versão reduzida das fotos do mural (e das públicas do perfil profissional e da loja). Só fluxos em memória (nenhum arquivo temporário com foto de aluno). A entrada
  * já passou pelo {@code JpegSemMetadados} no envio, que limita o lado a 1600 px.
  */
-final class JpegDoMural {
+public final class JpegDoMural {
 
     static final Set<Integer> LARGURAS = Set.of(480, 800, 1200);
 
@@ -33,6 +33,7 @@ final class JpegDoMural {
      */
     static final Semaphore REDUZINDO = new Semaphore(Math.clamp(Runtime.getRuntime().availableProcessors() - 1, 1, 2), true);
     private static final int ESPERA_EM_SEGUNDOS = 2;
+    private static final int MAXIMO_NA_FILA = 20;
 
     record Medida(Integer largura, Integer altura) {
     }
@@ -56,7 +57,7 @@ final class JpegDoMural {
     }
 
     /** As duas rotas da foto (equipe e aluno): recusa a largura antes de ler e reduz fora da transação, sem segurar conexão do banco. */
-    static byte[] naLargura(Integer largura, Supplier<byte[]> ler) {
+    public static byte[] naLargura(Integer largura, Supplier<byte[]> ler) {
         if (largura != null && !LARGURAS.contains(largura)) {
             throw new BadRequestException("Largura não aceita: use 480, 800 ou 1200.", "LARGURA_INVALIDA");
         }
@@ -102,6 +103,10 @@ final class JpegDoMural {
     }
 
     private static boolean pegarVaga() {
+        // Rota pública também reduz: com a fila cheia, devolve o original na hora em vez de segurar mais fotos na memória.
+        if (REDUZINDO.getQueueLength() >= MAXIMO_NA_FILA) {
+            return false;
+        }
         try {
             return REDUZINDO.tryAcquire(ESPERA_EM_SEGUNDOS, TimeUnit.SECONDS);
         } catch (InterruptedException e) {

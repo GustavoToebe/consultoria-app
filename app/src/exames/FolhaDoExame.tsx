@@ -2,8 +2,8 @@ import { CircleAlert, Eye, FileText, ScanText, ServerCog, ShieldCheck, UserRound
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../aluno/useDiaDeHoje';
 import type { ColetaLida, Exame, FonteDeExames, PropostaDoExame, SerieDoMarcador } from '../api/exames';
-import { hojeEmBrasilia } from '../dominio/agendaPresencial';
 import {
   analisarRascunho, avisoDeArquivosDemais, avisoDeExameRepetido, AVISO_DOS_VALORES, AVISOS_DA_LEITURA_POR_IA, AVISOS_DA_PROPOSTA, DICA_DA_DATA_DA_COLETA,
   erroDoTamanhoDaLeitura, exameRepetido, laboratoriosConhecidos, LIMITES_DO_EXAME, marcadoresConhecidos, NADA_LIDO_NO_LAUDO, outraDataNoLaudo, PRIVACIDADE_DO_EXAME, rascunhoAlterado,
@@ -91,8 +91,8 @@ function LeituraDoExame({ fonte, exame, aoFechar }: Props & { exame: Exame }) {
 }
 
 function EdicaoDoExame({ fonte, exame, proposta, leituraPorIa, exames, series, arquivoHabilitado, aoAbrir, aoFechar, aoSalvar }: Props) {
+  const hoje = useHojeEmBrasilia();
   const { cores } = useTema();
-  const hoje = hojeEmBrasilia();
   const [aberto] = useState(() => (exame ? rascunhoDoExame(exame) : rascunhoVazio()));
   // A leitura em conferência: a proposta, o formulário de antes dela (trocar de coleta refaz as linhas) e a coleta escolhida.
   const [leitura, setLeitura] = useState(() => (proposta ? { proposta, base: aberto, escolhida: proposta.coletas.length === 1 ? proposta.coletas[0] : null } : null));

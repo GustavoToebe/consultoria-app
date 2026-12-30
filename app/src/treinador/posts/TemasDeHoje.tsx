@@ -22,7 +22,7 @@ import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 
 /** Categoria e título de cada tema; o toque abre o resumo com a fonte. `largura`: a da seção, já medida pela tela. */
-export function TemasDeHoje({ temas, largura, comOver }: { temas: TemaDeHoje[]; largura: number; comOver: boolean }) {
+export function TemasDeHoje({ titulo, temas, largura, comOver }: { titulo: string; temas: TemaDeHoje[]; largura: number; comOver: boolean }) {
   const { fatorTexto } = useTema();
   const [todos, setTodos] = useState(false);
   const [aberto, setAberto] = useState<TemaDeHoje | null>(null);
@@ -31,7 +31,7 @@ export function TemasDeHoje({ temas, largura, comOver }: { temas: TemaDeHoje[]; 
   const cortar = colunas(largura) === 1 && temas.length > TEMAS_NO_CELULAR + 1;
   return (
     <>
-      <View role="list" aria-label="Temas de hoje">
+      <View role="list" aria-label={titulo}>
         <Grade gap={VAO_DOS_TEMAS} ultimaLinha="esticar" colunas={colunas}>
           {(cortar && !todos ? temas.slice(0, TEMAS_NO_CELULAR) : temas).map((t) => <CartaoDoTema key={t.link + t.titulo} tema={t} aoTocar={() => setAberto(t)} />)}
         </Grade>

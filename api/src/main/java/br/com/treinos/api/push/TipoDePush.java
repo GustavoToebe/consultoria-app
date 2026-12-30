@@ -68,7 +68,25 @@ public enum TipoDePush {
      * A quem usa um APK antigo ({@link AvisoDeAndroidAntigo}): sai direto, fora da fila, com o texto de {@code BloqueioDoAndroid}
      * (o daqui não é usado). O app antigo não conhece o código e só abre.
      */
-    ATUALIZE_O_APP("Atualize o app", "Abra o app para ver como atualizar.", "versao");
+    ATUALIZE_O_APP("Atualize o app", "Abra o app para ver como atualizar.", "versao"),
+    /**
+     * À equipe quando chega um interessado (V411). Texto fixo, sem nome, telefone nem resposta; o {@code data} leva só o id da
+     * inscrição, para o toque abri-la. Vários do mesmo membro saem num push só, com a quantidade.
+     */
+    INSCRICAO_NOVA("Novo interessado", "Alguém acabou de se inscrever.", "interessado"),
+    /** À equipe quando o pagamento online é confirmado antes do aceite (V411); o toque leva ao mesmo lugar do de cima. */
+    INSCRICAO_PAGA("Pagamento recebido, falta aprovar", "Abra o app para aprovar a inscrição.", "interessado"),
+    /**
+     * Resumo diário das 8h a quem tem retorno de interessado para hoje ou atrasado (V411, {@link ResumoDeRetornos}). Só a
+     * contagem ({@link #corpoDosRetornos}), refeita no envio; este corpo é o de quando ela faltar.
+     */
+    RETORNOS_DO_DIA("Retornos de hoje", "Você tem retornos para hoje.", "retornos"),
+    /**
+     * Ao membro que passou a ser o responsável por interessados (V411): um por troca, sem nome nem quantidade. O push abre a lista.
+     */
+    INSCRICAO_RECEBIDA("Você agora é o responsável", "Abra o app para ver os interessados.", "interessado"),
+    /** O mesmo, por alunos (V411). */
+    ALUNO_RECEBIDO("Você agora é o responsável", "Abra o app para ver os alunos.", "responsavel");
 
     private final String titulo;
     private final String corpo;
@@ -105,13 +123,24 @@ public enum TipoDePush {
             case MENSAGEM -> "/aluno/mensagens";
             case EMBLEMAS -> "/aluno/conquistas";
             case REENGAJAMENTO, CONVERSA, ATUALIZACAO_ATENCAO, NOTA_NO_TREINO, COBRANCA_ATRASADA, ACESSO_PAUSADO, LEMBRETE_DIARIO,
-                 ATUALIZE_O_APP -> null;
+                 ATUALIZE_O_APP, INSCRICAO_NOVA, INSCRICAO_PAGA, RETORNOS_DO_DIA, INSCRICAO_RECEBIDA, ALUNO_RECEBIDO -> null;
         };
     }
 
     /** Vai a um membro da equipe (o job confere o membro, não o aluno): senão o join com {@code aluno} apagaria o token do treinador. */
     boolean paraMembro() {
-        return this == ATUALIZACAO_ATENCAO || this == NOTA_NO_TREINO || this == COBRANCA_ATRASADA || this == ACESSO_PAUSADO;
+        return this == ATUALIZACAO_ATENCAO || this == NOTA_NO_TREINO || this == COBRANCA_ATRASADA || this == ACESSO_PAUSADO
+                || this == ALUNO_RECEBIDO || deInteressados();
+    }
+
+    /** De interessados: o job confere {@code INSCRICAO_LER} e a preferência do tipo. */
+    boolean deInteressados() {
+        return daInscricao() || this == RETORNOS_DO_DIA || this == INSCRICAO_RECEBIDA;
+    }
+
+    /** De uma inscrição: a {@code referencia} é ela. */
+    boolean daInscricao() {
+        return this == INSCRICAO_NOVA || this == INSCRICAO_PAGA;
     }
 
     /** Do financeiro do aluno: o job confere {@code FINANCEIRO_LER} do membro, e não as permissões da atenção. */
@@ -120,11 +149,11 @@ public enum TipoDePush {
     }
 
     /**
-     * Tem uma linha por referência (aluno, ou cobrança e marco) com o corpo guardado; as do mesmo membro reservadas juntas saem num
-     * push só, com {@link #corpoDeVarios}.
+     * Tem uma linha por referência (aluno, cobrança e marco, ou inscrição); as do mesmo membro reservadas juntas saem num push
+     * só, com {@link #corpoDeVarios}.
      */
     boolean juntaPorDestino() {
-        return this == NOTA_NO_TREINO || this == COBRANCA_ATRASADA || this == ACESSO_PAUSADO;
+        return this == NOTA_NO_TREINO || this == COBRANCA_ATRASADA || this == ACESSO_PAUSADO || daInscricao();
     }
 
     /**
@@ -160,11 +189,18 @@ public enum TipoDePush {
         return n <= 1 ? EMBLEMAS.corpo : "Você ganhou " + n + " emblemas.";
     }
 
+    /** "Você tem 1 retorno hoje" ou "Você tem 3 retornos hoje" (os atrasados entram na conta): sem nome nem descrição. */
+    static String corpoDosRetornos(int n) {
+        return n <= 0 ? RETORNOS_DO_DIA.corpo : "Você tem " + n + (n == 1 ? " retorno hoje" : " retornos hoje");
+    }
+
     /** O corpo que junta {@code n} (2 ou mais) linhas do mesmo membro reservadas juntas ({@link #juntaPorDestino}); sem nome nem valor. */
     String corpoDeVarios(int n) {
         return switch (this) {
             case COBRANCA_ATRASADA -> n + " avisos de pagamento atrasado. Abra o app para ver.";
             case ACESSO_PAUSADO -> n + " alunos tiveram o acesso pausado por atraso.";
+            case INSCRICAO_NOVA -> n + " pessoas se inscreveram.";
+            case INSCRICAO_PAGA -> n + " pagamentos recebidos, falta aprovar.";
             default -> corpoDeVariasNotas(n);
         };
     }

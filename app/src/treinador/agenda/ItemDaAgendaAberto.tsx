@@ -4,7 +4,7 @@ import { Platform } from 'react-native';
 import type { AgendaPessoal } from '../../api/agendaTipos';
 import type { RetanguloNaJanela } from '../../dominio/agendaCalendario';
 import type { RascunhoDaCriacao } from '../../dominio/agendaCriacao';
-import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { depoisDeFecharAsFolhas } from '../../ui/historicoDasFolhas';
 import { BalaoDoItem } from './BalaoDoItem';
 import { FolhaDosDetalhes } from './DetalhesDoItem';
@@ -45,7 +45,9 @@ export function ItemDaAgendaAberto(props: PropsDoItemAberto) {
   return <Aberto key={props.item.chave} {...props} item={props.item} />;
 }
 
-function Aberto({ item, ancora = null, aoFechar, aoEditar, aoDuplicar, meus = false, aoAlterado, hoje = hojeEmBrasilia(), agendas, aoAbrirDetalhesNaPagina }: PropsDoItemAberto & { item: ItemDaAgenda }) {
+function Aberto({ item, ancora = null, aoFechar, aoEditar, aoDuplicar, meus = false, aoAlterado, hoje: hojeDado, agendas, aoAbrirDetalhesNaPagina }: PropsDoItemAberto & { item: ItemDaAgenda }) {
+  const hojeDoRelogio = useHojeEmBrasilia();
+  const hoje = hojeDado ?? hojeDoRelogio;
   const [fase, setFase] = useState<'balao' | 'trocando' | 'detalhes'>('balao');
   // Quem tinha o foco ao abrir (o bloco tocado): o balão ancorado é um `Modal` sem volta de foco própria (a `Folha` tem).
   const [quemAbriu] = useState(() => (Platform.OS === 'web' && typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null));

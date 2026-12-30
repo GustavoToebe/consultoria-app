@@ -15,8 +15,8 @@ import java.util.UUID;
 
 /**
  * Retorno marcado numa inscrição (a próxima ação do atendimento): descrição curta, data de Brasília e responsável.
- * Concluir guarda quem e quando; reagendar troca data, descrição e responsável (com a versão). Só aparece na tela, sem
- * notificação. Sai junto com a inscrição.
+ * Concluir guarda quem e quando; reagendar troca data, descrição e responsável (com a versão). Aparece na tela e entra no resumo diário do
+ * responsável ({@code push.ResumoDeRetornos}). Sai junto com a inscrição.
  */
 @Entity
 @Table(name = "inscricao_retorno")

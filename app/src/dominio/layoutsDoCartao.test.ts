@@ -50,7 +50,7 @@ it('melhores séries: recorde primeiro, com a diferença, até 3', () => {
   expect(textoDaMelhorSerie(linhas[1]!, 'kg').aMais).toBeNull();
 });
 
-it('melhores séries: a diferença só compara a mesma posição do seletor', () => {
+it('melhores séries: a diferença só compara a mesma posição da alavanca', () => {
   const naPosicao = (id: string) => ({ montagem: JSON.stringify({ perfil: { id, rotulo: id } }) });
   const linha = (data: string, carga: number, id: string) =>
     ({ planoVersaoId: 'v', exercicioUid: 'b', serieUid: 'b-2', exercicioId: 'ex-b', data, ...feita(carga, 8), ...naPosicao(id) });

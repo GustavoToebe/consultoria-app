@@ -8,10 +8,12 @@ import br.com.treinos.api.alunos.dto.AlunoDtos.DefinirAcessoRequest;
 import br.com.treinos.api.alunos.dto.AlunoDtos.DesativarAcessoRequest;
 import br.com.treinos.api.alunos.dto.AlunoDtos.EmailDeAcessoAlteradoResponse;
 import br.com.treinos.api.alunos.dto.AlunoDtos.PaginaAlunos;
+import br.com.treinos.api.alunos.dto.AlunoDtos.Profissoes;
 import br.com.treinos.api.alunos.dto.AlunoDtos.IaNaSaudeRequest;
 import br.com.treinos.api.alunos.dto.AlunoDtos.SituacaoRequest;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -46,7 +48,9 @@ public class AlunoController {
      * lista e SEM_PASTA; ATUALIZACAO_LER + ALUNO_SENSIVEL_LER), {@code plano} (COM, SEM; TREINO_LER), {@code pasta}
      * (A_RENOVAR; TREINO_LER), {@code registro} (NUNCA, HA_MAIS_DE_7, HA_MAIS_DE_14, HA_MAIS_DE_30; REGISTRO_LER) e {@code tag}
      * (repetível, ids de tag de aluno; OU entre as tags; id de outra consultoria = 404), {@code patente} (FERRO a LENDA;
-     * COMUNIDADE_MODERAR) e {@code semNascimento} (só quem está sem data de nascimento; basta ALUNO_LER). Sem a permissão do filtro = 403; valor desconhecido ou malformado = 400 {@code FILTRO_INVALIDO}.
+     * COMUNIDADE_MODERAR), {@code semNascimento} (só quem está sem data de nascimento; basta ALUNO_LER) e {@code profissao}
+     * (repetível, o valor vai inteiro, {@code NAO_INFORMADA} vale; OU entre elas, ver {@link FiltroDeProfissao}). Sem a permissão
+     * do filtro = 403; valor desconhecido ou malformado = 400 {@code FILTRO_INVALIDO}.
      */
     @PreAuthorize("hasAuthority('PERM_ALUNO_LER')")
     @GetMapping
@@ -66,10 +70,20 @@ public class AlunoController {
                                @RequestParam(required = false) String ordem,
                                @RequestParam(required = false) List<String> planoComercial,
                                @RequestParam(required = false) String patente,
-                               @RequestParam(defaultValue = "false") boolean semNascimento) {
+                               @RequestParam(defaultValue = "false") boolean semNascimento,
+                               // Como veio: um List<String> com um valor só seria partido na vírgula ("Personal, professor").
+                               @RequestParam MultiValueMap<String, String> parametros) {
         return alunos.listar(busca, situacao, pagina, tamanho, meus,
                 new FiltrosDaListaDeAlunos.Pedido(responsavel, acesso, atualizacao, plano, pasta, registro, tag, emAtraso, ordem,
-                        planoComercial, patente, semNascimento));
+                        planoComercial, patente, semNascimento, parametros.get("profissao")));
+    }
+
+    /** Opções do filtro "Profissão" (com contagem) e sugestões ao digitar. */
+    @PreAuthorize("hasAuthority('PERM_ALUNO_LER')")
+    @GetMapping("/profissoes")
+    public Profissoes profissoes(@RequestParam(required = false) String situacao,
+                                 @RequestParam(defaultValue = "false") boolean meus) {
+        return alunos.profissoes(situacao, meus);
     }
 
     @PreAuthorize("hasAuthority('PERM_ALUNO_ALTERAR')")

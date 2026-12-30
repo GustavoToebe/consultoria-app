@@ -314,6 +314,8 @@ test('o descanso do treino e o cronômetro do cardio não apagam um ao outro', a
   await page.getByRole('dialog', { name: 'Iniciar descanso' }).getByRole('button').filter({ hasText: /min|s$/ }).last().click();
   await expect(page.getByRole('dialog', { name: 'Iniciar descanso' })).toHaveCount(0);
   expect(await guardado()).toBe(antes);
+  // Fechar a folha volta no histórico depois; abrir outra página antes disso aborta o goto.
+  await page.waitForFunction(() => !(window.history.state as { folhaNivel?: number } | null)?.folhaNivel);
   await page.goto('/aluno/cardio');
   await expect(botao(page, 'Continuar cardio: Cardio')).toBeVisible();
 });

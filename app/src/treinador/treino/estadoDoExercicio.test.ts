@@ -17,6 +17,15 @@ describe('estadoDoExercicio', () => {
     expect(estadoDoExercicio({ ...pronto, nome: ' ' }, CONFIGURACAO_PADRAO)).toMatchObject({ tipo: 'perigo', texto: 'Exercício sem nome' });
   });
 
+  it('bloco de cardio recém-criado e vazio: neutro, com o que escolher; antigo, deixado vazio ou com outro erro: vermelho', () => {
+    const cardio = { duracaoMin: null, distanciaKm: null, ritmo: null, zona: null, intervalos: null };
+    const esteira = exercicio('c', { nome: 'Esteira fictícia', modalidade: 'CARDIO', series: [serie('b1', { tipo: null, carga: null, esforco: null, repsMin: null, repsMax: null, descansoSegundos: null, cardio })] });
+    expect(estadoDoExercicio(esteira, CONFIGURACAO_PADRAO, { b1: [] })).toMatchObject({ tipo: 'neutro', texto: 'Escolha a duração ou a distância' });
+    expect(estadoDoExercicio(esteira, CONFIGURACAO_PADRAO)).toMatchObject({ tipo: 'perigo', texto: 'Informe a duração ou a distância' });
+    expect(estadoDoExercicio(esteira, CONFIGURACAO_PADRAO, { b1: ['duracaoMin'] })).toMatchObject({ tipo: 'perigo' });
+    expect(estadoDoExercicio({ ...esteira, nome: '' }, CONFIGURACAO_PADRAO, { b1: [] })).toMatchObject({ tipo: 'perigo' });
+  });
+
   it('frase longa ou vários problemas: conta', () => {
     const doisProblemas = { ...pronto, nome: '', series: [serie('s1', { tipo: null })] };
     expect(estadoDoExercicio(doisProblemas, CONFIGURACAO_PADRAO).texto).toMatch(/^\d+ problemas a corrigir$/);

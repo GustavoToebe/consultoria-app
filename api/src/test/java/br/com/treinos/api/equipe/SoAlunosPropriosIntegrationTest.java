@@ -345,10 +345,15 @@ class SoAlunosPropriosIntegrationTest extends AbstractIntegrationTest {
         assertThat(semRequestId(api.post("/inscricoes/" + aceitaPeloAdmin + "/aceitar", travado, Map.of(), 404)))
                 .isEqualTo(semRequestId(api.post("/inscricoes/" + UUID.randomUUID() + "/aceitar", travado, Map.of(), 404)));
         api.post("/inscricoes/" + aceitaPeloAdmin + "/retornos", travado, Map.of(), 404);
+        // Pela ficha do aluno: a de outro responsável responde como a do aluno inexistente.
+        String alheio = api.get("/inscricoes/" + aceitaPeloAdmin, admin, 200).path("alunoId").asString();
+        assertThat(semRequestId(api.get("/alunos/" + alheio + "/inscricao", travado, 404)))
+                .isEqualTo(semRequestId(api.get("/alunos/" + UUID.randomUUID() + "/inscricao", travado, 404)));
         // Aceitar a aberta: o aluno novo fica com quem aceitou (senão sumiria da vista dele).
         var aceite = api.post("/inscricoes/" + aberta + "/aceitar", travado, Map.of("convidar", false,
                 "versao", api.get("/inscricoes/" + aberta, travado, 200).path("versao").asLong(), "semCobranca", true), 200);
         api.get("/alunos/" + aceite.path("alunoId").asString(), travado, 200);
+        api.get("/alunos/" + aceite.path("alunoId").asString() + "/inscricao", travado, 200);
     }
 
     @Test

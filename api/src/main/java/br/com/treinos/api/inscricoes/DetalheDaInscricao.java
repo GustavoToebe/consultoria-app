@@ -22,6 +22,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -31,6 +32,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Monta o detalhe e os resumos da fila (chamado dentro da transação de quem lê ou altera). Sempre poucas consultas por
@@ -57,13 +59,22 @@ class DetalheDaInscricao {
     private final br.com.treinos.api.alunos.AlunosDoEscopo escopo;
     private final LinkPreAceiteService links;
     private final OfertaDeInscricaoService ofertas;
+    private final ProfissaoDaInscricao profissoes;
+    private final InscricaoContatoRepository contatos;
+    private final DestaquesDaInscricao destaques;
+    private final PassosDoAluno passos;
 
     DetalheDaInscricao(InscricaoRepository inscricoes, InscricaoNotaRepository notas, InscricaoEventoRepository eventos,
                        InscricaoRetornoRepository retornos, ResponsaveisDaInscricao responsaveis,
                        QuestionarioResolver questionarios, PlanosDaInscricao planosComerciais, JsonMapper json,
                        br.com.treinos.api.alunos.AlunosDoEscopo escopo, LinkPreAceiteService links,
-                       OfertaDeInscricaoService ofertas) {
+                       OfertaDeInscricaoService ofertas, ProfissaoDaInscricao profissoes,
+                       InscricaoContatoRepository contatos, DestaquesDaInscricao destaques, PassosDoAluno passos) {
+        this.contatos = contatos;
+        this.destaques = destaques;
+        this.passos = passos;
         this.ofertas = ofertas;
+        this.profissoes = profissoes;
         this.links = links;
         this.escopo = escopo;
         this.questionarios = questionarios;
@@ -87,6 +98,9 @@ class DetalheDaInscricao {
                 Objects.requireNonNullElse(i.getCriadaPor(), ZERO)));
         listaNotas.forEach(n -> pessoas.add(n.getAutorId()));
         listaEventos.forEach(e -> pessoas.add(e.getAutorId()));
+        List<InscricaoContato> listaContatos = contatos.findByInscricaoIdOrderByCriadoEmDesc(i.getId(),
+                PageRequest.of(0, EVENTOS));
+        listaContatos.forEach(c -> pessoas.add(c.getAutorId()));
         listaRetornos.forEach(r -> {
             pessoas.add(r.getResponsavelId());
             pessoas.add(r.getConcluidoPor());
@@ -109,14 +123,28 @@ class DetalheDaInscricao {
                 listaNotas.stream().map(n -> new Nota(n.getId(), n.getTexto(), n.getAutorId(), nomes.get(n.getAutorId()),
                         n.getCriadaEm())).toList(),
                 listaRetornos.stream().map(r -> retorno(r, nomes)).toList(),
-                listaEventos.stream().map(e -> new Evento(e.getId(), e.getTipo(), e.getCiclo(), e.getDe(), e.getPara(),
-                        e.getMotivo() == null ? null : MotivoEncerramento.valueOf(e.getMotivo()), e.getDetalhe(),
-                        nomes.get(e.getAutorId()), e.getCriadoEm())).toList(),
+                historico(listaEventos, listaContatos, nomes),
                 respostas(i),
                 i.getQuestionarioId(), i.getQuestionarioNome(), i.getIndicadoPor(), indicadoPorAluno(i), i.getInstagram(),
                 i.isAceitaSemCobranca(), i.getPlanoComercialId(),
                 planosComerciais.nome(i.getPlanoComercialId()), i.getPlanoOutroTexto(), camposOcultos(i),
-                i.getOrigemCadastro(), nomes.get(i.getCriadaPor()), links.daInscricao(i.getId()), provedoresDoLink(i), oferta(i));
+                i.getOrigemCadastro(), nomes.get(i.getCriadaPor()), links.daInscricao(i.getId()), provedoresDoLink(i), oferta(i),
+                profissoes.de(List.of(ProfissaoDaInscricao.Linha.de(i))).get(i.getId()),
+                ContatosService.semResposta(contatos, List.of(i)).getOrDefault(i.getId(), 0),
+                destaques.de(List.of(ProfissaoDaInscricao.Linha.de(i))).getOrDefault(i.getId(), List.of()),
+                i.getChamarDeNovoEm());
+    }
+
+    /** Os eventos gravados e os contatos, do mais novo ao mais antigo, no mesmo teto. */
+    private static List<Evento> historico(List<InscricaoEvento> eventos, List<InscricaoContato> contatos,
+                                          Map<UUID, String> nomes) {
+        return Stream.concat(
+                        eventos.stream().map(e -> new Evento(e.getId(), e.getTipo(), e.getCiclo(), e.getDe(), e.getPara(),
+                                e.getMotivo() == null ? null : MotivoEncerramento.valueOf(e.getMotivo()), e.getDetalhe(),
+                                nomes.get(e.getAutorId()), e.getCriadoEm())),
+                        contatos.stream().map(c -> new Evento(c.getId(), Crm.TipoEvento.CONTATO, c.getCiclo(), c.getCanal().name(),
+                                c.getResultado().name(), null, null, nomes.get(c.getAutorId()), c.getCriadoEm())))
+                .sorted(Comparator.comparing(Evento::criadoEm).reversed()).limit(EVENTOS).toList();
     }
 
     private InscricaoDtos.OfertaDaEntrada oferta(Inscricao i) {
@@ -161,6 +189,11 @@ class DetalheDaInscricao {
         Set<UUID> comRetornoEmDia = new java.util.HashSet<>();
         Map<UUID, ProximoRetorno> proximos = proximosRetornos(lista, comRetornoEmDia);
         Map<UUID, String> planos = planosComerciais.nomes(lista.stream().map(Inscricao::getPlanoComercialId).toList());
+        List<ProfissaoDaInscricao.Linha> linhas = lista.stream().map(ProfissaoDaInscricao.Linha::de).toList();
+        Map<UUID, String> profissao = profissoes.de(linhas);
+        Map<UUID, Integer> semResposta = ContatosService.semResposta(contatos, lista);
+        var destaque = destaques.de(linhas);
+        var dosAlunos = passos.de(linhas);
         return lista.stream().map(i -> new InscricaoResumo(i.getId(), i.getNome(), textoLivre(i, i.getObjetivo()),
                 i.getWhatsapp(), i.getEmail(), i.getSituacao(), i.getPagamento(), i.getResponsavelId(),
                 nomes.get(i.getResponsavelId()), alunoVisivel(i.getAlunoId()), i.getCriadaEm(), i.getUltimaAtividadeEm(),
@@ -168,7 +201,11 @@ class DetalheDaInscricao {
                 duplicidades.getOrDefault(i.getId(), Duplicidade.NENHUMA),
                 i.getQuestionarioId(), i.getQuestionarioNome(), i.getIndicadoPor(), i.isAceitaSemCobranca(),
                 i.getPlanoComercialId(), planos.get(i.getPlanoComercialId()), i.getPlanoOutroTexto(),
-                i.getOrigemCadastro(), comRetornoEmDia.contains(i.getId()))).toList();
+                i.getOrigemCadastro(), comRetornoEmDia.contains(i.getId()), i.getAceitaEm(),
+                profissao.get(i.getId()),
+                semResposta.getOrDefault(i.getId(), 0), destaque.getOrDefault(i.getId(), List.of()),
+                i.getSituacao() == SituacaoInscricao.ACEITA ? dosAlunos.get(i.getAlunoId()) : null,
+                i.getChamarDeNovoEm())).toList();
     }
 
     static Retorno retorno(InscricaoRetorno r, Map<UUID, String> nomes) {

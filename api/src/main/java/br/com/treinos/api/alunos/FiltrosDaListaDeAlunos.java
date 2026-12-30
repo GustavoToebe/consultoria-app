@@ -39,12 +39,12 @@ import java.util.UUID;
  * vão para a {@link Specification}, pela subconsulta de {@link AtrasoDosAlunos} (a cobrança só se lê em {@code pagamentos/}).
  * {@code planoComercial} (repetível, OU entre os planos) também: contratação ATIVA no plano, por {@link AlunosDoPlanoComercial}. É o
  * plano comercial do Financeiro, separado do {@code plano} (o plano de treino em uso). {@code patente}: a da gamificação,
- * pela faixa de XP, em subconsulta.
+ * pela faixa de XP, em subconsulta. {@code profissao} (repetível, {@link FiltroDeProfissao}) também.
  */
 public record FiltrosDaListaDeAlunos(Set<UUID> responsaveis, boolean semResponsavel, Set<Acesso> acesso,
                                      Set<String> atualizacao, Plano plano, boolean pastaARenovar, Registro registro,
                                      Set<UUID> tags, boolean emAtraso, Ordem ordem, Set<UUID> planosComerciais, Patente patente,
-                                     boolean semNascimento) {
+                                     boolean semNascimento, FiltroDeProfissao profissao) {
 
     public static final String CODIGO = "FILTRO_INVALIDO";
     public static final String SEM_RESPONSAVEL = "nenhum";
@@ -79,10 +79,10 @@ public record FiltrosDaListaDeAlunos(Set<UUID> responsaveis, boolean semResponsa
     /** O que veio na URL, cru. */
     public record Pedido(List<String> responsavel, List<String> acesso, List<String> atualizacao, String plano, String pasta,
                          String registro, List<String> tag, boolean emAtraso, String ordem, List<String> planoComercial,
-                         String patente, boolean semNascimento) {
+                         String patente, boolean semNascimento, List<String> profissao) {
 
         public static Pedido vazio() {
-            return new Pedido(null, null, null, null, null, null, null, false, null, null, null, false);
+            return new Pedido(null, null, null, null, null, null, null, false, null, null, null, false, null);
         }
     }
 
@@ -123,7 +123,8 @@ public record FiltrosDaListaDeAlunos(Set<UUID> responsaveis, boolean semResponsa
         Ordem ordem = vazio(p.ordem()) ? null : valor(Ordem.class, p.ordem().trim(), "ordem");
         Patente patente = vazio(p.patente()) ? null : valor(Patente.class, p.patente().trim(), "patente");
         return new FiltrosDaListaDeAlunos(Set.copyOf(ids), nenhum, acesso, Set.copyOf(fases), plano, aRenovar, registro,
-                Set.copyOf(tags), p.emAtraso(), ordem, Set.copyOf(planosComerciais), patente, p.semNascimento());
+                Set.copyOf(tags), p.emAtraso(), ordem, Set.copyOf(planosComerciais), patente, p.semNascimento(),
+                FiltroDeProfissao.ler(p.profissao()));
     }
 
     /** Algum filtro que precisa de conta fora do banco: a lista inteira do escopo é lida e paginada em memória. */
@@ -134,7 +135,7 @@ public record FiltrosDaListaDeAlunos(Set<UUID> responsaveis, boolean semResponsa
     /** O mesmo pedido só com os alunos deste responsável (a trava "só os próprios alunos", {@link AlunosDoEscopo}). */
     FiltrosDaListaDeAlunos soDoResponsavel(UUID responsavelId) {
         return new FiltrosDaListaDeAlunos(Set.of(responsavelId), false, acesso, atualizacao, plano, pastaARenovar, registro, tags,
-                emAtraso, ordem, planosComerciais, patente, semNascimento);
+                emAtraso, ordem, planosComerciais, patente, semNascimento, profissao);
     }
 
     public boolean filtraResponsavel() {
@@ -156,10 +157,13 @@ public record FiltrosDaListaDeAlunos(Set<UUID> responsaveis, boolean semResponsa
         return (root, query, cb) -> {
             List<Predicate> e = new ArrayList<>();
             // sem coluna gerada (reescreveria a tabela na migration): mesmo cálculo de Buscas.semAcento, na consulta
-            var semAcento = cb.lower(cb.function("regexp_replace", String.class,
-                    cb.trim(cb.function("translate", String.class, root.<String>get("nome"), cb.literal(Buscas.DE), cb.literal(Buscas.PARA))),
-                    cb.literal("[[:space:]]+"), cb.literal(" "), cb.literal("g")));
-            e.add(cb.like(semAcento, padrao, '\\'));
+            e.add(cb.like(semAcento(cb, root.get("nome")), padrao, '\\'));
+            if (profissao.filtra()) {
+                List<Predicate> ou = new ArrayList<>();
+                if (!profissao.nomes().isEmpty()) ou.add(semAcento(cb, root.get("profissao")).in(profissao.nomes()));
+                if (profissao.naoInformada()) ou.add(cb.isNull(root.get("profissao")));
+                e.add(cb.or(ou.toArray(Predicate[]::new)));
+            }
             if ("ATIVO".equals(situacao)) e.add(cb.isTrue(root.get("ativo")));
             if ("INATIVO".equals(situacao)) e.add(cb.isFalse(root.get("ativo")));
             if (!responsaveisDoFiltro.isEmpty() || semResponsavel) {
@@ -213,6 +217,13 @@ public record FiltrosDaListaDeAlunos(Set<UUID> responsaveis, boolean semResponsa
             }
             return cb.and(e.toArray(Predicate[]::new));
         };
+    }
+
+    private static jakarta.persistence.criteria.Expression<String> semAcento(CriteriaBuilder cb,
+                                                                             jakarta.persistence.criteria.Path<String> campo) {
+        return cb.lower(cb.function("regexp_replace", String.class,
+                cb.trim(cb.function("translate", String.class, campo, cb.literal(Buscas.DE), cb.literal(Buscas.PARA))),
+                cb.literal("[[:space:]]+"), cb.literal(" "), cb.literal("g")));
     }
 
     /** O XP do aluno já alcança o começo desta patente; o {@code @TenantId} de {@link GamificacaoAluno} vale na subconsulta. */
